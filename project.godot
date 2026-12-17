@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="D4D"
-run/main_scene="uid://dsqmww8llyihb"
+run/main_scene="res://crawler.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
