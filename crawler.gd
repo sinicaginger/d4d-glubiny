@@ -5,7 +5,7 @@ extends Node3D
 # 10 этажей цельного подземелья в 5 биомах, на каждом втором — босс биома. Залы, пещеры, норы, тайники
 # за хрупкими стенами, бочки с золотом, сундуки, торговцы, алтари с реликвиями, кровавые алтари, фонтаны,
 # колёса фортуны, святилища, ловушки. 4 класса героя, 22 вида оружия, 41 реликвия, 20 неопознанных зелий,
-# 17 видов врагов и 5 боссов. Золото между забегами тратится в лагере на постоянные улучшения.
+# 17 видов врагов и 5 боссов. Между забегами — таверна «Последний огонёк» с хозяйкой Лилит.
 #
 # WASD — ходьба | Shift — бег | мышь — обзор | ЛКМ — удар/выстрел | ПКМ или F (держать) — щит, вовремя = парирование
 # 1-6 / колесо — хотбар (зелье в хотбаре выпивается цифрой) | Q — зелье лечения | E — действие
@@ -17,6 +17,8 @@ const MAP_H := 64
 const ROCK := 0
 const FLOOR := 1
 const CRACK := 2
+const CHASM := 3
+const DOOR := 4
 const LAST_FLOOR := 10
 const MOVE_SPEED := 4.3
 const SPRINT_MULT := 1.55
@@ -344,6 +346,29 @@ var traps: Array[Dictionary] = []
 var spirit_t := 0.0
 var mouse_sens := MOUSE_SENS
 var boss_alive := false
+var hole_map := PackedByteArray()
+var ore_map := PackedByteArray()
+var chunk_nodes: Dictionary = {}
+var geo_mat: StandardMaterial3D
+var coll_body: StaticBody3D
+var rock_hp: Dictionary = {}
+var doors: Dictionary = {}
+var plates: Array[Dictionary] = []
+var boulders: Array[Dictionary] = []
+var stalactites: Array[Dictionary] = []
+var weak_floors: Dictionary = {}
+var falling_rocks: Array[Dictionary] = []
+var cavein_t := 30.0
+var hunt_t := 80.0
+var hunt_n := 3
+var floor_time := 0.0
+var kick_cd := 0.0
+var kick_t := 0.0
+var falling := 0.0
+var compass_on := false
+var pend_k := 0
+var tav_portrait: Texture2D
+var bridge_cells: Array = []
 
 # ───────────────────────── СТАРТ И СОХРАНЕНИЕ ─────────────────────────
 
@@ -702,7 +727,8 @@ func _make_weapon(rar: int, kind := "") -> Dictionary:
 		{"n": "Метательные ножи", "g": "p", "icon": "dagger", "type": "bow", "dmg": 4.0, "cd": 0.45, "stam": 5.0, "speed": 24.0, "fan": 3},
 		{"n": "Посох яда", "g": "m", "icon": "staff", "type": "magic", "elem": "poison", "dmg": 5.0, "cd": 0.55, "mana": 6.0, "speed": 18.0},
 		{"n": "Посох крови", "g": "m", "icon": "staff", "type": "magic", "elem": "blood", "dmg": 7.0, "cd": 0.65, "mana": 8.0, "speed": 26.0},
-		{"n": "Посох бури", "g": "m", "icon": "staff", "type": "magic", "elem": "storm", "dmg": 12.0, "cd": 1.3, "mana": 16.0, "speed": 10.0}]
+		{"n": "Посох бури", "g": "m", "icon": "staff", "type": "magic", "elem": "storm", "dmg": 12.0, "cd": 1.3, "mana": 16.0, "speed": 10.0},
+		{"n": "Кирка", "g": "f", "icon": "axe", "type": "melee", "dmg": 5.0, "cd": 0.7, "reach": 2.4, "stam": 9.0, "arc": 0.45, "dig": 1, "tint": Color(0.55, 0.5, 0.45)}]
 	var t: Dictionary = w[randi() % w.size()]
 	if kind != "":
 		for c: Dictionary in w:
@@ -1499,6 +1525,14 @@ func _new_run(c: int) -> void:
 		S["armor"] = float(S["armor"]) + 2.0
 	if pk.has("merchant"):
 		S["shop"] = 0.8
+	var drink := _apply_drink()
+	# у каждого героя есть кирка: копать породу, руду и короткие пути
+	for ki in range(3, INV_SIZE):
+		if inv[ki].is_empty():
+			var pick := _make_weapon(0, "Кирка")
+			pick["name"] = "Старая кирка"
+			inv[ki] = pick
+			break
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana
@@ -1509,6 +1543,14 @@ func _new_run(c: int) -> void:
 	_build_floor()
 	if pk.has("relic"):
 		_apply_relic(_roll_relic())
+	if drink == "mystery":
+		if randf() < 0.65:
+			_apply_relic(_roll_relic())
+		else:
+			timed["confuse"] = 25.0
+			_recalc()
+			_say("Мутное варево ударило в голову... Похмелье!", 3.0)
+			return
 	_say("%s · этаж 1/%d\nИщи люк вниз. Бей бочки — в них золото. Алтари хранят реликвии." % [biome["name"], LAST_FLOOR], 6.0)
 
 func _is_boss_floor() -> bool:
@@ -1542,7 +1584,9 @@ func _end_run(won: bool) -> void:
 	_save()
 	_clear_world()
 	_set_scr("end")
-	_set_menu(["Новый забег", "Лагерь", "Главное меню"], ["again", "camp", "title"])
+	sv["last_end"] = "win" if won else "lose"
+	_save()
+	_set_menu(["В таверну «Последний огонёк»", "Сразу в новый забег", "Главное меню"], ["tavern", "again", "title"])
 
 func _make_theme() -> Dictionary:
 	var b: Dictionary = BIOMES[clampi((floor_level - 1) / 2, 0, BIOMES.size() - 1)]
@@ -1579,6 +1623,7 @@ func _build_floor() -> void:
 	theme = _make_theme()
 	traps.clear()
 	boss_alive = false
+	Engine.time_scale = 1.0
 	var th := theme
 	_gen_pools()
 	explored = PackedByteArray()
@@ -1591,13 +1636,15 @@ func _build_floor() -> void:
 	flow_from = Vector2i(-999, -999)
 	env.background_color = th["fog"]
 	env.fog_light_color = th["fog"]
-	_build_geometry(th)
-	_build_collision()
 	var far_f: Dictionary = feats[0]
 	for f: Dictionary in feats:
 		if int(f["dist"]) > int(far_f["dist"]):
 			far_f = f
 	stairs_cell = far_f["center"]
+	bridge_cells.clear()
+	_gen_world_features(far_f)
+	_build_geometry(th)
+	_build_collision()
 	if not _is_boss_floor():
 		_spawn_hatch(stairs_cell)
 	merchant_cell = Vector2i(-1, -1)
@@ -1641,8 +1688,18 @@ func _build_floor() -> void:
 			var cc := _edge_cell_in(f3)
 			if cc.x >= 0:
 				_spawn_chest(cc, 0, Vector2i.ZERO)
+	_spawn_bridges()
+	_spawn_weak_floors()
+	_spawn_doors()
+	_spawn_plates()
+	_spawn_stalactites()
 	_decorate(th)
 	_spawn_traps()
+	floor_time = 0.0
+	cavein_t = randf_range(10.0, 20.0)
+	hunt_t = randf_range(60.0, 90.0) - float(floor_level) * 2.0
+	hunt_n = 3 + floor_level / 3
+	falling = 0.0
 	_populate(far_f)
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, 1.0, sp.z)
@@ -1827,7 +1884,7 @@ func _decorate(th: Dictionary) -> void:
 	for y in range(MAP_H):
 		for x in range(MAP_W):
 			var c2 := Vector2i(x, y)
-			if not _walk(c2) or pool_map[_idx(x, y)] == 1 or c2.distance_to(start_cell) < 2.0 or c2 == stairs_cell or c2.distance_to(merchant_cell) < 1.5:
+			if not _walk(c2) or weak_floors.has(c2) or pool_map[_idx(x, y)] == 1 or c2.distance_to(start_cell) < 2.0 or c2 == stairs_cell or c2.distance_to(merchant_cell) < 1.5:
 				continue
 			var wn := _wall_neighbors(c2)
 			var h := ceil_h[_idx(x, y)]
@@ -1934,7 +1991,7 @@ func _spawn_traps() -> void:
 	while n > 0 and tries < 400:
 		tries += 1
 		var c := Vector2i(randi_range(1, MAP_W - 2), randi_range(1, MAP_H - 2))
-		if not _walk(c) or c.distance_to(start_cell) < 6.0 or c == stairs_cell or _has_prop(c):
+		if not _walk(c) or c.distance_to(start_cell) < 6.0 or c == stairs_cell or _has_prop(c) or weak_floors.has(c):
 			continue
 		if pool_map[_idx(c.x, c.y)] == 1 or _wall_neighbors(c) < 2:
 			continue
@@ -1985,7 +2042,7 @@ func _populate(far_f: Dictionary) -> void:
 	for f: Dictionary in feats:
 		if f == feats[0] or f.get("merchant", false):
 			continue
-		var n := clampi(int(f["cells"]) / 24, 1, 3) + (fl - 1) / 4
+		var n := clampi(int(f["cells"]) / 16, 2, 5) + fl / 4
 		if f == far_f and _is_boss_floor():
 			_spawn_enemy(_cc(f["center"]), "boss")
 			boss_alive = true
@@ -2000,8 +2057,12 @@ func _populate(far_f: Dictionary) -> void:
 			if c.x < 0 or c.distance_to(start_cell) < 7.0:
 				continue
 			var k2: String = mobs[randi() % mobs.size()]
-			if (k2 == "rat" or k2 == "spider" or k2 == "imp") and randf() < 0.5:
-				_spawn_enemy(_cc(c) + Vector3(0.5, 0, 0), k2)
+			# стаи мелочи: 3–5 особей
+			if (k2 == "rat" or k2 == "spider" or k2 == "imp" or k2 == "bat") and randf() < 0.7:
+				for pk2 in range(randi_range(2, 4)):
+					var pc2 := c + Vector2i(randi_range(-1, 1), randi_range(-1, 1))
+					if _walk(pc2):
+						_spawn_enemy(_cc(pc2) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)), k2)
 			_spawn_enemy(_cc(c), k2)
 			# редкий элитный враг: крупнее, сильнее, богаче
 			if randf() < 0.06 + 0.015 * float(fl):
@@ -2016,7 +2077,7 @@ func _populate(far_f: Dictionary) -> void:
 				(el["node"] as Node3D).scale = Vector3.ONE * 1.3
 				(el["spr"] as Sprite3D).modulate = Color(1.0, 0.85, 0.5, (el["base_mod"] as Color).a)
 				el["base_mod"] = (el["spr"] as Sprite3D).modulate
-	for t in range(4 + fl / 2):
+	for t in range(8 + fl / 2):
 		var c2 := Vector2i(randi_range(1, MAP_W - 2), randi_range(1, MAP_H - 2))
 		if _walk(c2) and c2.distance_to(start_cell) > 9.0 and _is_cave(c2.x, c2.y):
 			_spawn_enemy(_cc(c2), mobs[randi() % 4])
@@ -2052,7 +2113,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 			var bhp := {"skelking": 220.0, "sporemother": 260.0, "sorrow": 240.0, "forgelord": 320.0, "abyss": 420.0}
 			st = {"hp": float(bhp.get(bk, 250.0)), "dmg": 12.0, "speed": 2.1, "reach": 2.8, "windup": 0.85, "xp": 150, "gold": 120, "name": _boss_name(bk)}
 	st["hp"] = float(st["hp"]) * mult
-	st["dmg"] = float(st["dmg"]) * (1.0 + 0.15 * float(floor_level - 1))
+	st["dmg"] = float(st["dmg"]) * (1.0 + 0.15 * float(floor_level - 1)) * 1.25
+	st["speed"] = float(st["speed"]) * 1.1
 	e.merge(st, true)
 	e["max_hp"] = e["hp"]
 	var root := Node3D.new()
@@ -2250,9 +2312,10 @@ func _kill_enemy(i: int) -> void:
 	var pos := en.global_position
 	pos.y = 0.0
 	kills += 1
+	var fell := bool(e.get("fell", false))
 	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
 	var g: int = int(e["gold"])
-	if g > 0 and randf() < 0.75:
+	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
 	var roll := randf()
 	if roll < 0.05 + float(S.get("luck", 0.0)) * 0.3:
@@ -2292,8 +2355,28 @@ func _kill_enemy(i: int) -> void:
 	_gain_xp(int(e["xp"]))
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
-	en.queue_free()
 	enemies.remove_at(i)
+	# тело отлетает по инерции удара и тает (или падает в пропасть)
+	var spr: Sprite3D = e["spr"]
+	var vel: Vector3 = e["vel"]
+	var tw := en.create_tween()
+	tw.set_parallel(true)
+	if fell:
+		tw.tween_property(en, "position:y", en.position.y - 9.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(spr, "rotation:z", 4.0, 0.9)
+	else:
+		var fling := Vector3(vel.x, 0, vel.z) * 0.12
+		var dst := en.position + fling
+		if not _walk(_cell_of(dst)):
+			dst = en.position
+		tw.tween_property(en, "position:x", dst.x, 0.35).set_ease(Tween.EASE_OUT)
+		tw.tween_property(en, "position:z", dst.z, 0.35).set_ease(Tween.EASE_OUT)
+		tw.tween_property(spr, "rotation:z", (1.4 if randf() < 0.5 else -1.4), 0.3)
+		tw.tween_property(spr, "position:y", float(e["h"]) * 0.2, 0.3)
+		tw.tween_property(spr, "modulate:a", 0.0, 0.6).set_delay(0.3)
+	tw.chain().tween_callback(en.queue_free)
+	if kind != "rat" and kind != "bat" and kind != "spider":
+		_hitstop(0.035)
 	if kind == "boss":
 		_on_boss_dead(pos)
 
@@ -2466,9 +2549,45 @@ func _update_enemies(delta: float) -> void:
 		if timed.has("slowtime"):
 			sl *= 0.5
 		var v: Vector3 = e["vel"]
+		var flyer := kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or kind == "boss"
+		e["kicked"] = maxf(0.0, float(e.get("kicked", 0.0)) - delta)
 		if v.length_squared() > 0.01:
-			pos = _slide(pos, v * delta, rad)
+			var want := pos + v * delta
+			var np := _slide(pos, v * delta, rad)
+			var fast := v.length() > 4.5 and (float(e["kicked"]) > 0.0 or float(e.get("hp", 1.0)) <= 0.0)
+			if fast and not flyer and _tile(_cell_of(want + v.normalized() * rad)) == CHASM:
+				# сбит в пропасть
+				e["fell"] = true
+				e["hp"] = 0.0
+				_popup(pos + Vector3(0, 1.4, 0), "в пропасть!", Color(1.0, 0.8, 0.4))
+			elif fast and np.distance_to(want) > v.length() * delta * 0.5 and float(e.get("slam_cd", 0.0)) <= 0.0:
+				# удар о стену
+				e["slam_cd"] = 0.5
+				e["hp"] = float(e["hp"]) - (6.0 + v.length()) * _power()
+				e["stun"] = maxf(float(e["stun"]), 1.1)
+				_burst(np + Vector3(0, 0.8, 0) + v.normalized() * rad, Color(0.6, 0.55, 0.5), 12, 4.0)
+				_popup(np + Vector3(0, 1.5, 0), "БАМ!", Color(1.0, 0.6, 0.3))
+				shake = maxf(shake, 0.25)
+				_flash_enemy(e)
+				v = Vector3.ZERO
+			pos = np
 			e["vel"] = v.move_toward(Vector3.ZERO, 18.0 * delta)
+		e["slam_cd"] = maxf(0.0, float(e.get("slam_cd", 0.0)) - delta)
+		var ecell := _cell_of(pos)
+		if not flyer:
+			if _tile(ecell) == CHASM and not bool(e.get("fell", false)):
+				e["fell"] = true
+				e["hp"] = 0.0
+				_popup(pos + Vector3(0, 1.4, 0), "в пропасть!", Color(1.0, 0.8, 0.4))
+			elif pool_map.size() > 0 and _inb(ecell.x, ecell.y) and pool_map[_idx(ecell.x, ecell.y)] == 1:
+				var epn: String = theme.get("pn", "")
+				if epn == "лава" or epn == "кислота" or epn == "пустота":
+					e["pool_t"] = float(e.get("pool_t", 0.0)) - delta
+					if float(e["pool_t"]) <= 0.0:
+						e["pool_t"] = 0.6
+						e["hp"] = float(e["hp"]) - (3.0 + float(floor_level)) * (3.0 if float(e["kicked"]) > 0.0 else 1.0)
+						_burst(pos + Vector3(0, 0.3, 0), theme["pit"], 5, 2.0)
+						_flash_enemy(e)
 		e["cd"] = maxf(0.0, float(e["cd"]) - delta)
 		var spr: Sprite3D = e["spr"]
 		if float(e["stun"]) > 0.0:
@@ -2501,6 +2620,14 @@ func _update_enemies(delta: float) -> void:
 		else:
 			if dist > 32.0:
 				e["aggro"] = false
+			if float(e["think"]) <= 0.0:
+				e["think"] = 0.3
+				if not doors.is_empty() and not flyer and kind != "rat" and kind != "spider" and kind != "slime":
+					for dn: Vector2i in N4:
+						var dc := ecell + dn
+						if doors.has(dc) and not bool((doors[dc] as Dictionary)["open"]) and dist < 18.0:
+							_open_door(doors[dc], false, kind == "ogre" or kind == "golem")
+							break
 			_enemy_ai(e, en, pos, dir, dist, delta * sl)
 			pos = en.global_position
 		for o: Dictionary in enemies:
@@ -2557,7 +2684,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 				pos = _slide(pos, (-dir).rotated(Vector3.UP, 0.8) * spd * delta, rad)
 			if float(e["tt"]) <= 0.0:
 				e["state"] = "chase"
-				e["cd"] = randf_range(0.5, 1.1)
+				e["cd"] = randf_range(0.3, 0.85)
 		"charge":
 			e["tt"] = float(e["tt"]) - delta
 			var cdir: Vector3 = e["cdir"]
@@ -2863,6 +2990,8 @@ func _do_melee_hit() -> void:
 			_break_barrel(i)
 			hit_any = true
 	var dist := 0.6
+	var dig := int(w.get("dig", 0))
+	var look3 := -cam.global_transform.basis.z
 	while dist <= reach + 0.6:
 		var c := _cell_of(pp + look * dist)
 		var tl := _tile(c)
@@ -2870,8 +2999,15 @@ func _do_melee_hit() -> void:
 			_break_crack(c)
 			hit_any = true
 			break
+		if tl == DOOR:
+			_hit_door(c, 1 + dig)
+			hit_any = true
+			break
 		if tl == ROCK:
-			if dist < 1.4:
+			if dig > 0 and look3.y > -0.8:
+				_mine_hit(c, dig + (1 if float(w["rarity"]) >= 2 else 0))
+				hit_any = true
+			elif dist < 1.4:
 				_burst(pp + look * (dist - 0.2) + Vector3(0, 0.6, 0), Color(0.7, 0.7, 0.7), 3, 2.0)
 			break
 		dist += 0.3
@@ -2961,9 +3097,11 @@ func _update_projectiles(delta: float) -> void:
 		var c := _cell_of(pos)
 		var dead := float(p["life"]) <= 0.0 or pos.y < 0.05
 		var tl := _tile(c)
-		if tl != FLOOR or pos.y > ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))]:
+		if (tl != FLOOR and tl != CHASM) or pos.y > ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))]:
 			if tl == CRACK and fp:
 				_break_crack(c)
+			if tl == DOOR and fp:
+				_hit_door(c, 1)
 			if fp and int(p.get("bounce", 0)) > 0 and tl != CRACK and pos.y > 0.05:
 				p["bounce"] = int(p["bounce"]) - 1
 				var oc := _cell_of(old)
@@ -3251,6 +3389,7 @@ func _interact_text(it: Dictionary) -> String:
 		"fountain": return "[E] Испить из фонтана"
 		"wheel": return "[E] Крутануть колесо фортуны (%d зол.)" % _wheel_cost()
 		"shrine": return "[E] Помолиться в святилище"
+		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
 	return ""
 
 func _interact() -> void:
@@ -3258,6 +3397,8 @@ func _interact() -> void:
 	if it.is_empty():
 		return
 	match String(it["kind"]):
+		"door":
+			_open_door(it["door"], true)
 		"chest":
 			it["open"] = true
 			var lid: Node3D = it["lid"]
@@ -3408,7 +3549,7 @@ func _set_scr(s: String) -> void:
 func _go_title() -> void:
 	_set_scr("title")
 	dlg = ""
-	_set_menu(["Новый забег", "Лагерь — улучшения", "Как играть", "Настройки", "Выход"], ["play", "camp", "help", "settings", "quit"])
+	_set_menu(["Новый забег", "Таверна «Последний огонёк»", "Как играть", "Настройки", "Выход"], ["play", "tavern", "help", "settings", "quit"])
 
 func _go_classes() -> void:
 	_set_scr("classes")
@@ -3454,11 +3595,14 @@ func _pick(i: int) -> void:
 	if i < 0 or i >= menu.size():
 		return
 	var id := menu_ids[i]
+	if scr.begins_with("tav"):
+		_tav_pick(id)
+		return
 	match scr:
 		"title":
 			match id:
 				"play": _go_classes()
-				"camp": _go_camp()
+				"tavern": _go_tavern()
 				"help":
 					help_from = "title"
 					_set_scr("help")
@@ -3474,7 +3618,8 @@ func _pick(i: int) -> void:
 				_new_run(int(id))
 		"camp":
 			if id == "back":
-				_go_title()
+				_go_tavern(" ")
+				_tav_say("Потратил золото с умом? Тогда садись, расскажи, что купил.")
 				return
 			var pk: Dictionary = sv["perks"]
 			var p: Array = PERKS[id]
@@ -3526,7 +3671,7 @@ func _pick(i: int) -> void:
 		"end":
 			match id:
 				"again": _go_classes()
-				"camp": _go_camp()
+				"tavern": _go_tavern()
 				"title": _go_title()
 		"pause":
 			match id:
@@ -3545,7 +3690,8 @@ func _pick(i: int) -> void:
 
 func _back() -> void:
 	match scr:
-		"classes", "camp", "reset", "end": _go_title()
+		"classes", "reset", "end", "tavern": _go_title()
+		"camp", "tav_talk", "tav_drink", "tav_reply": _go_tavern(" ")
 		"help":
 			if help_from == "pause":
 				_go_pause()
@@ -3599,6 +3745,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif k == KEY_Q:
 		_quick_heal()
+	elif k == KEY_V:
+		_kick()
 	elif k >= KEY_1 and k <= KEY_6:
 		var n := int(k - KEY_1)
 		var it: Dictionary = inv[n]
@@ -3683,6 +3831,21 @@ func _physics_process(delta: float) -> void:
 			poison_tick = 1.0
 			player_hp = maxf(1.0, player_hp - 1.5)
 			hurt_flash = maxf(hurt_flash, 0.25)
+	kick_cd = maxf(0.0, kick_cd - delta)
+	kick_t = maxf(0.0, kick_t - delta)
+	floor_time += delta
+	if not compass_on and floor_time > 50.0:
+		compass_on = true
+		_say("Чутьё подсказывает дорогу: стрелка вверху показывает путь к выходу.", 3.5)
+	# падение в пропасть
+	if falling > 0.0:
+		falling += delta
+		player.position.y = 1.0 - falling * falling * 18.0
+		cam.rotation.z = falling * 0.6
+		if falling > 0.6:
+			cam.rotation.z = 0.0
+			_fall_through()
+		return
 	env.fog_density = 0.035 + (0.25 if timed.has("blind") else 0.0)
 	lantern.light_energy = 0.4 if timed.has("blind") else 1.5
 
@@ -3753,6 +3916,11 @@ func _physics_process(delta: float) -> void:
 	player.velocity = wish * spd + knock
 	player.move_and_slide()
 	player.position.y = 1.0
+	if _tile(_cell_of(player.global_position)) == CHASM:
+		falling = 0.001
+		knock = Vector3.ZERO
+		_say("А-а-а!..", 1.0)
+		return
 	var moving := wish.length() * (spd / MOVE_SPEED)
 	bob += delta * 7.5 * moving
 	cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5),
@@ -3774,6 +3942,11 @@ func _physics_process(delta: float) -> void:
 	_update_barrels(delta)
 	_update_traps(delta)
 	if scr != "play":
+		return
+	_update_traps2(delta)
+	_update_hazards(delta)
+	_update_hunts(delta)
+	if scr != "play" or falling > 0.0:
 		return
 	_update_orbs(delta)
 	cur_interact = _find_interact()
@@ -3829,6 +4002,7 @@ func _draw_overlay() -> void:
 		"help": _draw_help(s)
 		"classes": _draw_classes(s)
 		"camp": _draw_camp(s)
+		"tavern", "tav_talk", "tav_drink", "tav_reply": _draw_tavern(s)
 		"settings": _draw_settings(s)
 		"end": _draw_end(s)
 		_: _draw_plain(s)
@@ -3877,7 +4051,7 @@ func _draw_classes(s: Vector2) -> void:
 
 func _draw_camp(s: Vector2) -> void:
 	_draw_bg(s, Color(0.5, 0.85, 0.5))
-	_txt(Vector2(0, 20), "ЛАГЕРЬ — постоянные улучшения", 32, Color.WHITE, s.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt(Vector2(0, 20), "ДОСКА УЛУЧШЕНИЙ — постоянные навсегда", 32, Color.WHITE, s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt(Vector2(0, 62), dlg if dlg != "" else "Золото, найденное в глубинах, остаётся навсегда. Улучшения действуют в каждом забеге.", 16, Color(0.85, 0.95, 0.8), s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	var acc := Color(0.5, 0.85, 0.5)
 	var mp := overlay.get_local_mouse_position()
@@ -3905,13 +4079,13 @@ func _draw_end(s: Vector2) -> void:
 	_draw_bg(s, acc)
 	_txt(Vector2(0, s.y * 0.14), "ПОБЕДА! ТЫ ВЫБРАЛСЯ ИЗ ГЛУБИН" if end_won else "ТЫ ПОГИБ", 46, acc, s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_txt(Vector2(0, s.y * 0.14 + 70), end_stats, 20, Color(0.92, 0.9, 0.88), s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_txt(Vector2(0, s.y * 0.14 + 130), "Золото сохранено — потрать его в лагере.", 16, Color(1.0, 0.85, 0.35), s.x, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt(Vector2(0, s.y * 0.14 + 130), "Золото сохранено. Лилит ждёт в таверне — там улучшения, напитки и разговоры.", 16, Color(1.0, 0.85, 0.35), s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_menu(s.x * 0.5 - 200.0, s.y * 0.48, 400.0, 52.0, acc)
 
 func _draw_help(s: Vector2) -> void:
 	_draw_bg(s, Color(0.6, 0.7, 1.0))
-	var t := "КАК ИГРАТЬ\n\nЦЕЛЬ. Спустись на 10 этажей через 5 биомов: крипта, грибные пещеры, затопленные чертоги, огненная кузня и Бездна. На каждом втором этаже — босс биома, люк вниз открывается после победы над ним.\n\nДОБЫЧА. Бей бочки — там золото и сюрпризы. Сундуки, торговцы, тайники за хрупкими стенами. Реликвии меняют правила (снаряды отскакивают, поджигают, взрываются...). Кровавый алтарь даёт реликвию за здоровье, колесо фортуны — азарт, святилище — благословение, фонтан — исцеление (или нет). Зелья неопознаны: каждый забег цвет значит другое. Берегись шипов в полу.\n\nЛАГЕРЬ. Золото остаётся навсегда — покупай постоянные улучшения. Вещи и реликвии — только на забег.\n\nУПРАВЛЕНИЕ. WASD · Shift бег · мышь обзор · ЛКМ удар/выстрел · ПКМ или F щит (вовремя — парирование) · 1-6 / колесо хотбар (зелье в хотбаре — выпить) · Q лечение · E действие · Tab/I инвентарь · M карта · Esc пауза.\nИНВЕНТАРЬ как в Minecraft: ЛКМ взять/положить, Shift+ЛКМ быстро переложить, ПКМ надеть/выпить, вынести за окно — выбросить."
-	_txt(Vector2(s.x * 0.08, s.y * 0.04), t, 17, Color.WHITE, s.x * 0.84)
+	var t := "КАК ИГРАТЬ\n\nЦЕЛЬ. Спустись на 10 этажей через 5 биомов: крипта, грибные пещеры, затопленные чертоги, огненная кузня и Бездна. На каждом втором этаже — босс, люк вниз открывается после победы. Заблудился — через минуту появится компас к выходу.\n\nОПАСНОСТИ. Глубина хочет тебя убить: сталактиты срываются с потолка (смотри на дрожь и тень), в пещерах бывают обвалы, нажимные плиты спускают валуны и дротики, треснувший пол проваливается. Двери бывают с засадой или руной. Пропасти ведут на этаж ниже — прыгнуть можно, но больно. Чем дольше стоишь на месте, тем чаще приходят стаи охотников.\n\nФИЗИКА. V — пинок: отбрасывает врагов в стены (оглушение и урон), в пропасти и лаву, выбивает двери, ломает бочки. Взрывы ломают породу. Кирка (есть у всех) копает стены — в жилах золото и кристаллы, иногда реликвии.\n\nТАВЕРНА. Между забегами — Лилит: разговоры, её история, напиток на следующий забег и доска постоянных улучшений за золото.\n\nУПРАВЛЕНИЕ. WASD · Shift бег · мышь обзор · ЛКМ удар/выстрел · ПКМ или F щит (вовремя — парирование) · V пинок · 1-6 / колесо хотбар · Q лечение · E действие · Tab/I инвентарь (как в Minecraft) · M карта · Esc пауза."
+	_txt(Vector2(s.x * 0.08, s.y * 0.03), t, 16, Color.WHITE, s.x * 0.84)
 	_draw_menu(s.x * 0.5 - 160.0, s.y - 80.0, 320.0, 52.0, Color(0.6, 0.7, 1.0))
 
 func _bar(pos: Vector2, size: Vector2, ratio: float, col: Color, text: String) -> void:
@@ -4025,6 +4199,35 @@ func _draw_hud(s: Vector2) -> void:
 	# подсказка взаимодействия
 	if not cur_interact.is_empty():
 		_txt(Vector2(0, s.y * 0.6), _interact_text(cur_interact), 18, Color(1.0, 0.95, 0.75), s.x, HORIZONTAL_ALIGNMENT_CENTER)
+	# пинок
+	if kick_t > 0.0:
+		var kp := sin(kick_t / 0.25 * PI)
+		var bsz := minf(s.y * 0.42, 300.0)
+		overlay.draw_texture_rect(_tex("boots"), Rect2(Vector2(c.x - bsz * 0.3, s.y - bsz * 0.35 * kp - 10.0), Vector2(bsz, bsz)), false)
+	# компас к выходу (появляется, если долго бродишь)
+	if compass_on:
+		var tgt := Vector3.INF
+		for it: Dictionary in interacts:
+			if String(it["kind"]) == "stairs" or String(it["kind"]) == "exit":
+				tgt = it["pos"]
+		if tgt == Vector3.INF and boss_alive:
+			for e: Dictionary in enemies:
+				if String(e["kind"]) == "boss" and is_instance_valid(e["node"]):
+					tgt = (e["node"] as Node3D).global_position
+		if tgt != Vector3.INF:
+			var d3 := tgt - player.global_position
+			d3.y = 0.0
+			var fw := _look_flat()
+			var rt := player.global_transform.basis.x
+			var v2 := Vector2(d3.dot(rt), -d3.dot(fw)).normalized()
+			var cc := Vector2(c.x, 92.0)
+			overlay.draw_circle(cc, 22.0, Color(0.05, 0.04, 0.03, 0.7))
+			overlay.draw_arc(cc, 22.0, 0.0, TAU, 32, Color(0.3, 1.0, 0.5, 0.7), 2.0)
+			var sd2 := Vector2(-v2.y, v2.x)
+			overlay.draw_colored_polygon(PackedVector2Array([cc + v2 * 17.0, cc - v2 * 8.0 + sd2 * 8.0, cc - v2 * 4.0, cc - v2 * 8.0 - sd2 * 8.0]), Color(0.3, 1.0, 0.5))
+			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(d3.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
+	if falling > 0.0:
+		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(falling * 1.6, 0.0, 0.95)))
 	if banner_t > 0.0:
 		var a := clampf(banner_t, 0.0, 1.0)
 		_txt(Vector2(230, 110), banner_text, 22, Color(1, 1, 1, a), s.x - 460.0, HORIZONTAL_ALIGNMENT_CENTER)
@@ -4076,6 +4279,12 @@ func _draw_map(s: Vector2) -> void:
 			var col := Color(0.55, 0.5, 0.45) if cave_map[i] == 0 else Color(0.45, 0.4, 0.33)
 			if grid[i] == CRACK:
 				col = Color(0.75, 0.55, 0.3)
+			elif grid[i] == CHASM:
+				col = Color(0.06, 0.05, 0.05)
+			elif grid[i] == DOOR:
+				col = Color(0.6, 0.38, 0.18)
+			elif hole_map.size() > i and hole_map[i] == 1 and grid[i] == FLOOR and not weak_floors.has(Vector2i(x, y)):
+				col = Color(0.5, 0.36, 0.2)
 			elif pool_map.size() > i and pool_map[i] == 1:
 				col = pitc.darkened(0.2)
 			overlay.draw_rect(Rect2(p, Vector2(cell_px, cell_px)), col)
@@ -4091,6 +4300,7 @@ func _draw_map(s: Vector2) -> void:
 			"stairs", "exit": kc = Color(0.3, 1.0, 0.5)
 			"merchant": kc = Color(0.5, 0.7, 1.0)
 			"item": kc = Color(0.9, 0.9, 0.9)
+			"door": continue
 			"altar": kc = Color(1.0, 0.4, 1.0) if not bool(it["taken"]) else Color(0.4, 0.3, 0.4)
 			"chest":
 				if bool(it["open"]):
@@ -4103,7 +4313,7 @@ func _draw_map(s: Vector2) -> void:
 	var sz := maxf(5.0, cell_px * 1.2)
 	overlay.draw_colored_polygon(PackedVector2Array([pp + fd * sz, pp - fd * sz * 0.6 + sd * sz * 0.6, pp - fd * sz * 0.6 - sd * sz * 0.6]), Color(1.0, 0.3, 0.2))
 	if big_map:
-		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 # ───────────────────────── КАРТА, ГЕОМЕТРИЯ, ЭФФЕКТЫ ─────────────────────────
 func _idx(x: int, y: int) -> int:
@@ -4160,7 +4370,7 @@ func _gen_map() -> void:
 	noise.frequency = 0.09
 	var want := 12 + mini(floor_level, 4)
 	var tries := 0
-	var boss_floor := floor_level >= LAST_FLOOR
+	var boss_floor := floor_level % 2 == 0
 	while feats.size() < want and tries < 400:
 		tries += 1
 		var kinds: Array[String] = ["hall", "hall", "round", "cave", "cave", "pillars", "cross"]
@@ -4515,20 +4725,76 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: V
 
 func _build_geometry(th: Dictionary) -> void:
 	# уровень режется на куски 8x8 клеток: так и отсечение работает, и свет считается точнее
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.roughness = 0.95
-	var ch := 8
-	for cy in range(0, MAP_H, ch):
-		for cx in range(0, MAP_W, ch):
-			var st := SurfaceTool.new()
-			st.begin(Mesh.PRIMITIVE_TRIANGLES)
-			if _build_chunk(st, th, cx, cy, ch):
-				var mi := MeshInstance3D.new()
-				mi.mesh = st.commit()
-				mi.material_override = mat
-				world_root.add_child(mi)
+	geo_mat = StandardMaterial3D.new()
+	geo_mat.vertex_color_use_as_albedo = true
+	geo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	geo_mat.roughness = 0.95
+	chunk_nodes.clear()
+	for cy in range(0, MAP_H, 8):
+		for cx in range(0, MAP_W, 8):
+			_make_chunk(Vector2i(cx, cy))
+
+func _make_chunk(key: Vector2i) -> void:
+	if chunk_nodes.has(key):
+		var old: Node = chunk_nodes[key]
+		if is_instance_valid(old):
+			old.queue_free()
+		chunk_nodes.erase(key)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if _build_chunk(st, theme, key.x, key.y, 8):
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = geo_mat
+		world_root.add_child(mi)
+		chunk_nodes[key] = mi
+
+func _rebuild_around(c: Vector2i, r := 1) -> void:
+	var keys := {}
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var n := c + Vector2i(dx, dy)
+			if _inb(n.x, n.y):
+				keys[Vector2i((n.x / 8) * 8, (n.y / 8) * 8)] = true
+	for key: Vector2i in keys.keys():
+		_make_chunk(key)
+	_build_collision()
+	flow_from = Vector2i(-999, -999)
+
+func _wall_face(st: SurfaceTool, x: int, y: int, d: Vector2i, lo: float, hi: float, cavey: bool, wcol: Color, ccol: Color, ore: int) -> void:
+	var x0 := float(x) * CELL
+	var z0 := float(y) * CELL
+	var x1 := x0 + CELL
+	var z1 := z0 + CELL
+	var nrm := Vector3(-d.x, 0, -d.y)
+	var band := lo
+	var k := 0
+	while band < hi - 0.001:
+		var top := minf(hi, floorf(band + 1.0))
+		if top - band < 0.05:
+			top = minf(hi, band + 1.0)
+		var bc := _shade(ccol if cavey else wcol, x * 4 + d.x, y * 4 + d.y, k + int(band * 3.0 + 9.0), 0.32 if cavey else 0.2)
+		if not cavey and k % 2 == 1:
+			bc = bc.darkened(0.06)
+		if band < -0.01:
+			bc = bc.darkened(clampf(-band / 7.0, 0.0, 1.0) * 0.85)
+		if ore > 0 and band >= 0.0 and (k + x + y) % 2 == 0:
+			bc = Color(1.0, 0.8, 0.25) if ore == 1 else Color(0.4, 0.9, 1.0)
+		var ax: float
+		var az: float
+		var bx: float
+		var bz: float
+		if d.x == 1:
+			ax = x1; az = z0; bx = x1; bz = z1
+		elif d.x == -1:
+			ax = x0; az = z1; bx = x0; bz = z0
+		elif d.y == 1:
+			ax = x1; az = z1; bx = x0; bz = z1
+		else:
+			ax = x0; az = z0; bx = x1; bz = z0
+		_quad(st, Vector3(ax, band, az), Vector3(bx, band, bz), Vector3(bx, top, bz), Vector3(ax, top, az), nrm, bc)
+		band = top
+		k += 1
 
 func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) -> bool:
 	var fcol: Color = th["floor"]
@@ -4543,56 +4809,44 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 			any = true
 			var h := ceil_h[i]
 			var cavey := _is_cave(x, y)
+			var hole := hole_map.size() > i and hole_map[i] == 1
 			var x0 := float(x) * CELL
 			var z0 := float(y) * CELL
 			var x1 := x0 + CELL
 			var z1 := z0 + CELL
-			# пол: в залах — плитка, в пещерах — неровный камень
-			var fc := _shade(fcol, x, y, 0, 0.25)
-			if not cavey and (x + y) % 2 == 0:
-				fc = fc.darkened(0.08)
-			_quad(st, Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3.UP, fc)
+			if not hole:
+				# пол: в залах — плитка, в пещерах — неровный камень
+				var fc := _shade(fcol, x, y, 0, 0.25)
+				if not cavey and (x + y) % 2 == 0:
+					fc = fc.darkened(0.08)
+				_quad(st, Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3.UP, fc)
+			else:
+				_quad(st, Vector3(x0, -7, z0), Vector3(x1, -7, z0), Vector3(x1, -7, z1), Vector3(x0, -7, z1), Vector3.UP, Color(0.02, 0.015, 0.02))
 			var cc := _shade((ccol if cavey else wcol).darkened(0.35), x, y, 1, 0.3)
 			_quad(st, Vector3(x0, h, z0), Vector3(x0, h, z1), Vector3(x1, h, z1), Vector3(x1, h, z0), Vector3.DOWN, cc)
 			for d: Vector2i in N4:
 				var nc := Vector2i(x, y) + d
 				var nt := _tile(nc)
+				var nhole := _inb(nc.x, nc.y) and hole_map.size() > 0 and hole_map[_idx(nc.x, nc.y)] == 1
+				if hole and not nhole:
+					_wall_face(st, x, y, d, -7.0, 0.0, cavey, wcol, ccol, 0)
 				var lo := 0.0
 				if nt != ROCK:
 					var nh := ceil_h[_idx(nc.x, nc.y)]
 					if nh >= h:
 						continue
 					lo = nh
-				# стена из «блоков» высотой 1 м — каменная кладка / порода
-				var nrm := Vector3(-d.x, 0, -d.y)
-				var band := lo
-				var k := 0
-				while band < h - 0.001:
-					var top := minf(h, floorf(band + 1.0))
-					if top - band < 0.05:
-						top = minf(h, band + 1.0)
-					var bc := _shade(ccol if cavey else wcol, x * 4 + d.x, y * 4 + d.y, k + int(band * 3.0), 0.32 if cavey else 0.2)
-					if not cavey and k % 2 == 1:
-						bc = bc.darkened(0.06)
-					var ax: float
-					var az: float
-					var bx: float
-					var bz: float
-					if d.x == 1:
-						ax = x1; az = z0; bx = x1; bz = z1
-					elif d.x == -1:
-						ax = x0; az = z1; bx = x0; bz = z0
-					elif d.y == 1:
-						ax = x1; az = z1; bx = x0; bz = z1
-					else:
-						ax = x0; az = z0; bx = x1; bz = z0
-					_quad(st, Vector3(ax, band, az), Vector3(bx, band, bz), Vector3(bx, top, bz), Vector3(ax, top, az), nrm, bc)
-					band = top
-					k += 1
+				var ore := 0
+				if nt == ROCK and _inb(nc.x, nc.y) and ore_map.size() > 0:
+					ore = ore_map[_idx(nc.x, nc.y)]
+				_wall_face(st, x, y, d, lo, h, cavey, wcol, ccol, ore)
 	return any
 
 func _build_collision() -> void:
+	if is_instance_valid(coll_body):
+		coll_body.queue_free()
 	var body := StaticBody3D.new()
+	coll_body = body
 	world_root.add_child(body)
 	for y in range(MAP_H):
 		var x := 0
@@ -4829,7 +5083,8 @@ func _los(a: Vector3, b: Vector3) -> bool:
 	for i in range(1, steps):
 		var t := float(i) / float(steps)
 		var p := Vector2(a.x, a.z) + d * t
-		if not _walk(Vector2i(floori(p.x / CELL), floori(p.y / CELL))):
+		var lt := _tile(Vector2i(floori(p.x / CELL), floori(p.y / CELL)))
+		if lt != FLOOR and lt != CHASM:
 			return false
 	return true
 
@@ -4899,6 +5154,7 @@ func _explode(pos: Vector3) -> void:
 		var en: Node3D = e["node"]
 		if is_instance_valid(en) and en.global_position.distance_to(pos) < 4.0:
 			_hit_enemy(e, 18.0 + floor_level * 4.0, en.global_position - pos, 10.0)
+			e["kicked"] = 0.4
 	var pd := player.global_position - pos
 	pd.y = 0.0
 	if pd.length() < 3.5:
@@ -4906,6 +5162,18 @@ func _explode(pos: Vector3) -> void:
 	for b: Dictionary in barrels:
 		if (b["pos"] as Vector3).distance_to(pos) < 3.5 and not b.has("boom"):
 			b["boom"] = 0.25
+	# взрыв прорывает соседнюю породу
+	var ec := _cell_of(pos)
+	var dug := false
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var dc := ec + Vector2i(dx, dy)
+			if _tile(dc) == ROCK and _dig(dc, true, false):
+				dug = true
+			elif doors.has(dc):
+				_hit_door(dc, 9)
+	if dug:
+		_rebuild_around(ec, 2)
 
 func _update_barrels(delta: float) -> void:
 	for i in range(barrels.size() - 1, -1, -1):
@@ -5006,6 +5274,1013 @@ func _look_flat() -> Vector3:
 	var l := -player.global_transform.basis.z
 	l.y = 0.0
 	return l.normalized()
+
+
+# ───────────────────────── ЖИВОЙ МИР: ПРОПАСТИ, ДВЕРИ, ЛОВУШКИ, ОБВАЛЫ, РУДА ─────────────────────────
+
+func _gen_world_features(far_f: Dictionary) -> void:
+	hole_map = PackedByteArray()
+	hole_map.resize(MAP_W * MAP_H)
+	hole_map.fill(0)
+	ore_map = PackedByteArray()
+	ore_map.resize(MAP_W * MAP_H)
+	ore_map.fill(0)
+	rock_hp.clear()
+	doors.clear()
+	plates.clear()
+	boulders.clear()
+	stalactites.clear()
+	weak_floors.clear()
+	bridge_cells.clear()
+	falling_rocks.clear()
+	# руда в стенах
+	for y in range(1, MAP_H - 1):
+		for x in range(1, MAP_W - 1):
+			var c := Vector2i(x, y)
+			if _tile(c) == ROCK and _touches_open(c):
+				var r := gen_rng.randf()
+				if r < 0.035:
+					ore_map[_idx(x, y)] = 1
+				elif r < 0.045:
+					ore_map[_idx(x, y)] = 2
+	if _is_boss_floor() and floor_level >= LAST_FLOOR:
+		return
+	# пропасти и реки поперёк залов, с мостами
+	for f: Dictionary in feats:
+		if f == feats[0] or f == far_f or String(f["kind"]) == "cave" or String(f["kind"]) == "cross":
+			continue
+		if gen_rng.randf() > 0.5:
+			continue
+		_try_river(f, far_f)
+	# проваливающийся пол в коридорах
+	if not _is_boss_floor():
+		var n := 2 + floor_level / 3
+		for t in range(300):
+			if n <= 0:
+				break
+			var c2 := Vector2i(gen_rng.randi_range(1, MAP_W - 2), gen_rng.randi_range(1, MAP_H - 2))
+			if not _walk(c2) or _wall_neighbors(c2) < 2 or c2.distance_to(start_cell) < 8.0 or c2 == stairs_cell:
+				continue
+			if _in_feature(c2) or pool_map[_idx(c2.x, c2.y)] == 1:
+				continue
+			hole_map[_idx(c2.x, c2.y)] = 1
+			weak_floors[c2] = {"t": -1.0}
+			n -= 1
+
+func _in_feature(c: Vector2i) -> bool:
+	for f: Dictionary in feats:
+		if (f["rect"] as Rect2i).has_point(c):
+			return true
+	return false
+
+func _try_river(f: Dictionary, far_f: Dictionary) -> void:
+	var r: Rect2i = f["rect"]
+	var horiz := gen_rng.randf() < 0.5
+	var span := r.size.y if horiz else r.size.x
+	if span < 6:
+		return
+	var mid := (r.position.y if horiz else r.position.x) + span / 2 - 1
+	var chasm := gen_rng.randf() < 0.55
+	var pit: String = theme["pn"]
+	var changed: Array[Vector2i] = []
+	var along := r.size.x if horiz else r.size.y
+	var b1 := gen_rng.randi_range(1, along - 2)
+	var b2 := -1
+	if along > 8 and gen_rng.randf() < 0.5:
+		b2 = (b1 + along / 2) % along
+	for k in range(along):
+		for w in range(2):
+			var c := Vector2i(r.position.x + k, mid + w) if horiz else Vector2i(mid + w, r.position.y + k)
+			if not _walk(c) or c == start_cell or c == stairs_cell:
+				continue
+			if k == b1 or k == b2:
+				continue
+			changed.append(c)
+	if changed.size() < 4:
+		return
+	var saved := []
+	var before := 0
+	if chasm:
+		var d0 := _bfs(start_cell, 9999)
+		for v in d0:
+			if v >= 0:
+				before += 1
+	for c: Vector2i in changed:
+		saved.append(grid[_idx(c.x, c.y)])
+		if chasm:
+			grid[_idx(c.x, c.y)] = CHASM
+			hole_map[_idx(c.x, c.y)] = 1
+		else:
+			pool_map[_idx(c.x, c.y)] = 1
+	if chasm:
+		# проверка: всё, что было достижимо, достижимо и сейчас
+		var dist := _bfs(start_cell, 9999)
+		var after := 0
+		for v2 in dist:
+			if v2 >= 0:
+				after += 1
+		var ok := after >= before - changed.size()
+		if not ok:
+			for i in changed.size():
+				var c2: Vector2i = changed[i]
+				grid[_idx(c2.x, c2.y)] = saved[i]
+				hole_map[_idx(c2.x, c2.y)] = 0
+			return
+	# мосты
+	for k2 in [b1, b2]:
+		if k2 < 0:
+			continue
+		for w2 in range(2):
+			var bc := Vector2i(r.position.x + k2, mid + w2) if horiz else Vector2i(mid + w2, r.position.y + k2)
+			if _walk(bc):
+				f["bridge_" + str(bc)] = true
+				bridge_cells.append([bc, horiz])
+	f["river"] = "chasm" if chasm else pit
+
+func _spawn_bridges() -> void:
+	for b: Array in bridge_cells:
+		var c: Vector2i = b[0]
+		var horiz: bool = b[1]
+		var p := _cc(c)
+		var root := Node3D.new()
+		root.position = Vector3(p.x, 0, p.z)
+		world_root.add_child(root)
+		for k in range(5):
+			var off := -0.8 + float(k) * 0.4
+			var pl := _mesh_box(root, Vector3(0, 0.03, off) if horiz else Vector3(off, 0.03, 0), Vector3(1.9, 0.06, 0.34) if horiz else Vector3(0.34, 0.06, 1.9), Color(0.45, 0.3, 0.17).darkened(float(k % 2) * 0.12))
+			pl.rotation.y = 0.0
+		for s in [-0.95, 0.95]:
+			_mesh_box(root, Vector3(s, 0.45, 0) if horiz else Vector3(0, 0.45, s), Vector3(0.08, 0.9, 0.08), Color(0.35, 0.22, 0.12))
+
+func _spawn_weak_floors() -> void:
+	for c: Vector2i in weak_floors.keys():
+		var p := _cc(c)
+		var slab := Node3D.new()
+		slab.position = Vector3(p.x, 0, p.z)
+		world_root.add_child(slab)
+		var fc: Color = (theme["floor"] as Color)
+		for k in range(4):
+			var piece := _mesh_box(slab, Vector3(-0.5 + float(k % 2), -0.06, -0.5 + float(k / 2)), Vector3(0.96, 0.12, 0.96), _shade(fc, c.x + k, c.y, 3, 0.15))
+			piece.rotation.y = randf_range(-0.04, 0.04)
+		for k2 in range(5):
+			var cr := _mesh_box(slab, Vector3(randf_range(-0.7, 0.7), 0.005, randf_range(-0.7, 0.7)), Vector3(randf_range(0.3, 0.7), 0.01, 0.05), Color(0.05, 0.04, 0.04))
+			cr.rotation.y = randf() * TAU
+		weak_floors[c] = {"t": -1.0, "node": slab}
+
+func _spawn_doors() -> void:
+	var n := 4 + floor_level / 2
+	var cands: Array[Vector2i] = []
+	for y in range(1, MAP_H - 1):
+		for x in range(1, MAP_W - 1):
+			var c := Vector2i(x, y)
+			if not _walk(c) or _in_feature(c) or c.distance_to(start_cell) < 4.0 or weak_floors.has(c) or pool_map[_idx(x, y)] == 1:
+				continue
+			var ew := _walk(c + Vector2i(1, 0)) and _walk(c + Vector2i(-1, 0)) and _tile(c + Vector2i(0, 1)) == ROCK and _tile(c + Vector2i(0, -1)) == ROCK
+			var ns := _walk(c + Vector2i(0, 1)) and _walk(c + Vector2i(0, -1)) and _tile(c + Vector2i(1, 0)) == ROCK and _tile(c + Vector2i(-1, 0)) == ROCK
+			if not ew and not ns:
+				continue
+			var near_room := false
+			for d: Vector2i in N4:
+				if _in_feature(c + d):
+					near_room = true
+			if near_room:
+				cands.append(c)
+	cands.shuffle()
+	for c2: Vector2i in cands:
+		if n <= 0:
+			break
+		var too_close := false
+		for o: Vector2i in doors.keys():
+			if o.distance_to(c2) < 4.0:
+				too_close = true
+		if too_close:
+			continue
+		_make_door(c2)
+		n -= 1
+
+func _make_door(c: Vector2i) -> void:
+	var ew := _walk(c + Vector2i(1, 0))
+	var p := _cc(c)
+	var root := Node3D.new()
+	root.position = Vector3(p.x, 0, p.z)
+	if ew:
+		root.rotation.y = PI * 0.5
+	world_root.add_child(root)
+	var wood := Color(0.42, 0.27, 0.14)
+	_mesh_box(root, Vector3(-0.95, 1.3, 0), Vector3(0.12, 2.6, 0.3), wood.darkened(0.3))
+	_mesh_box(root, Vector3(0.95, 1.3, 0), Vector3(0.12, 2.6, 0.3), wood.darkened(0.3))
+	_mesh_box(root, Vector3(0, 2.55, 0), Vector3(2.0, 0.14, 0.3), wood.darkened(0.3))
+	var hinge := Node3D.new()
+	hinge.position = Vector3(-0.88, 0, 0)
+	root.add_child(hinge)
+	var panel := _mesh_box(hinge, Vector3(0.88, 1.22, 0), Vector3(1.76, 2.44, 0.12), wood)
+	for k in range(3):
+		_mesh_box(panel, Vector3(0, -0.8 + float(k) * 0.8, 0.07), Vector3(1.7, 0.1, 0.02), Color(0.25, 0.25, 0.27))
+	_mesh_box(panel, Vector3(0.65, 0, 0.09), Vector3(0.1, 0.1, 0.06), Color(0.8, 0.7, 0.3))
+	var body := _static_box(Vector3(p.x, 1.2, p.z), Vector3(2.0 if not ew else 0.3, 2.4, 0.3 if not ew else 2.0))
+	grid[_idx(c.x, c.y)] = DOOR
+	var trap := ""
+	if randf() < 0.18 + 0.02 * float(floor_level):
+		trap = ["ambush", "rune", "ambush"][randi() % 3]
+	var dd := {"cell": c, "node": root, "hinge": hinge, "body": body, "open": false, "hp": 3, "trap": trap, "ew": ew}
+	doors[c] = dd
+	interacts.append({"kind": "door", "pos": Vector3(p.x, 0.5, p.z), "node": root, "door": dd})
+
+func _open_door(dd: Dictionary, by_player: bool, smash := false) -> void:
+	if bool(dd["open"]):
+		return
+	dd["open"] = true
+	var c: Vector2i = dd["cell"]
+	grid[_idx(c.x, c.y)] = FLOOR
+	flow_from = Vector2i(-999, -999)
+	var body: Node = dd["body"]
+	if is_instance_valid(body):
+		body.queue_free()
+	var hinge: Node3D = dd["hinge"]
+	if smash:
+		hinge.visible = false
+		_burst(_cc(c) + Vector3(0, 1.0, 0), Color(0.42, 0.27, 0.14), 22, 6.0)
+		shake = maxf(shake, 0.25)
+	else:
+		var tw := hinge.create_tween()
+		var side := 1.0
+		if by_player:
+			var to_p := player.global_position - _cc(c)
+			var root: Node3D = dd["node"]
+			var fwd := root.global_transform.basis.z
+			side = -1.0 if to_p.dot(fwd) > 0.0 else 1.0
+		tw.tween_property(hinge, "rotation:y", 1.6 * side, 0.3).set_trans(Tween.TRANS_BACK)
+	for it: Dictionary in interacts:
+		if it.has("door") and is_same(it["door"], dd):
+			interacts.erase(it)
+			break
+	_noise_at(_cc(c), 8.0)
+	var trap: String = dd["trap"]
+	if trap != "" and by_player:
+		dd["trap"] = ""
+		match trap:
+			"ambush":
+				var away := _cc(c) - player.global_position
+				away.y = 0.0
+				var behind := _cc(c) + away.normalized() * 2.2
+				_summon(behind, String((biome["mobs"] as Array)[randi() % (biome["mobs"] as Array).size()]), 3)
+				_say("Засада!", 1.5)
+			"rune":
+				_say("Руна на двери вспыхнула!", 1.2)
+				var pos := _cc(c)
+				var t := get_tree().create_timer(0.7)
+				t.timeout.connect(func() -> void:
+					if scr == "play" and is_instance_valid(world_root):
+						_explode(pos))
+
+func _hit_door(c: Vector2i, power: int) -> bool:
+	if not doors.has(c):
+		return false
+	var dd: Dictionary = doors[c]
+	if bool(dd["open"]):
+		return false
+	dd["hp"] = int(dd["hp"]) - power
+	_burst(_cc(c) + Vector3(0, 1.0, 0), Color(0.42, 0.27, 0.14), 6, 3.0)
+	if int(dd["hp"]) <= 0:
+		_open_door(dd, true, true)
+	return true
+
+# нажимные плиты: валун или дротики
+func _spawn_plates() -> void:
+	var n := 2 + floor_level / 3
+	for t in range(400):
+		if n <= 0:
+			break
+		var c := Vector2i(gen_rng.randi_range(1, MAP_W - 2), gen_rng.randi_range(1, MAP_H - 2))
+		if not _walk(c) or c.distance_to(start_cell) < 7.0 or _has_prop(c) or weak_floors.has(c) or pool_map[_idx(c.x, c.y)] == 1:
+			continue
+		var kind := ""
+		var dir := Vector2i.ZERO
+		var far := Vector2i.ZERO
+		for d: Vector2i in N4:
+			var L := 0
+			while L < 14 and _walk(c + d * (L + 1)):
+				L += 1
+			if L >= 7:
+				kind = "boulder"
+				dir = d
+				far = c + d * L
+				break
+		if kind == "":
+			for d2: Vector2i in N4:
+				if _tile(c + d2) == ROCK and _walk(c - d2):
+					kind = "darts"
+					dir = d2
+					break
+		if kind == "":
+			continue
+		var p := _cc(c)
+		var plate := _mesh_box(world_root, Vector3(p.x, 0.03, p.z), Vector3(0.9, 0.06, 0.9), (theme["floor"] as Color).lightened(0.08))
+		plates.append({"cell": c, "kind": kind, "dir": dir, "far": far, "node": plate, "used": false})
+		n -= 1
+
+func _trigger_plate(pl: Dictionary) -> void:
+	pl["used"] = true
+	var plate: Node3D = pl["node"]
+	plate.position.y = 0.0
+	var c: Vector2i = pl["cell"]
+	var d: Vector2i = pl["dir"]
+	if String(pl["kind"]) == "boulder":
+		var far: Vector2i = pl["far"]
+		var fp := _cc(far)
+		var m := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.85
+		sp.height = 1.7
+		sp.radial_segments = 10
+		sp.rings = 6
+		m.mesh = sp
+		m.material_override = _mat((theme["wall"] as Color).lightened(0.1))
+		m.position = Vector3(fp.x, 3.5, fp.z)
+		world_root.add_child(m)
+		_burst(Vector3(fp.x, 3.0, fp.z), Color(0.5, 0.45, 0.4), 16, 3.0)
+		boulders.append({"node": m, "dir": Vector3(-d.x, 0, -d.y), "t": 0.0, "drop": true})
+		_say("Щёлк... Сверху что-то грохочет!", 1.5)
+	else:
+		var wp := _cc(c) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.05)
+		for k in range(3):
+			var tm := get_tree().create_timer(0.12 * float(k))
+			tm.timeout.connect(func() -> void:
+				if scr == "play" and is_instance_valid(world_root):
+					_spawn_proj(wp + Vector3(0, 0.7 + 0.25 * float(k), 0), Vector3(-d.x, 0, -d.y), 16.0, false, 5.0 + float(floor_level), Color(0.5, 0.9, 0.3), 0.4, {"elem": "arrow", "poison": true}))
+		_say("Щёлк!", 0.8)
+
+func _update_traps2(delta: float) -> void:
+	var pc := _cell_of(player.global_position)
+	for pl: Dictionary in plates:
+		if not bool(pl["used"]) and pc == (pl["cell"] as Vector2i):
+			_trigger_plate(pl)
+	# валуны
+	for i in range(boulders.size() - 1, -1, -1):
+		var b: Dictionary = boulders[i]
+		var m: MeshInstance3D = b["node"]
+		if not is_instance_valid(m):
+			boulders.remove_at(i)
+			continue
+		if bool(b["drop"]):
+			m.position.y = maxf(0.85, m.position.y - 12.0 * delta)
+			if m.position.y <= 0.86:
+				b["drop"] = false
+				shake = maxf(shake, 0.4)
+			continue
+		var dir: Vector3 = b["dir"]
+		var np := m.position + dir * 9.0 * delta
+		m.rotate(dir.cross(Vector3.UP).normalized(), -9.0 * delta / 0.85)
+		var ahead := _cell_of(np + dir * 0.85)
+		if not _walk(ahead) and _tile(ahead) != CHASM:
+			_burst(m.position, Color(0.5, 0.45, 0.4), 24, 5.0)
+			shake = maxf(shake, 0.5)
+			m.queue_free()
+			boulders.remove_at(i)
+			continue
+		m.position = np
+		var dp := player.global_position - m.position
+		dp.y = 0.0
+		if dp.length() < 1.3 and iframes <= 0.0:
+			knock += dir * 10.0
+			_hurt_player(22.0 + float(floor_level) * 3.0, m.position - dir, {}, false)
+		var pd := dp.length()
+		if pd < 12.0:
+			shake = maxf(shake, 0.25 * (1.0 - pd / 12.0))
+		for e: Dictionary in enemies:
+			var en: Node3D = e["node"]
+			if is_instance_valid(en) and Vector2(en.global_position.x - m.position.x, en.global_position.z - m.position.z).length() < 1.3 and String(e["kind"]) != "boss":
+				e["hp"] = 0.0
+				e["vel"] = dir * 8.0
+		for bi in range(barrels.size() - 1, -1, -1):
+			if (barrels[bi]["pos"] as Vector3).distance_to(Vector3(m.position.x, 0.5, m.position.z)) < 1.2:
+				_break_barrel(bi)
+	# проваливающийся пол
+	for c: Vector2i in weak_floors.keys():
+		var wf: Dictionary = weak_floors[c]
+		if float(wf["t"]) < 0.0:
+			if pc == c:
+				wf["t"] = 0.0
+				_burst(_cc(c) + Vector3(0, 0.1, 0), Color(0.5, 0.45, 0.4), 8, 2.0)
+				_popup(_cc(c) + Vector3(0, 1.2, 0), "трещит!", Color(1.0, 0.8, 0.5))
+		else:
+			wf["t"] = float(wf["t"]) + delta
+			var slab: Node3D = wf["node"]
+			slab.position.y = -sin(float(wf["t"]) * 60.0) * 0.02
+			if float(wf["t"]) > 0.55:
+				grid[_idx(c.x, c.y)] = CHASM
+				_burst(_cc(c), Color(0.45, 0.4, 0.36), 18, 3.0)
+				var tw := slab.create_tween()
+				tw.tween_property(slab, "position:y", -6.0, 0.6)
+				tw.tween_callback(slab.queue_free)
+				weak_floors.erase(c)
+				flow_from = Vector2i(-999, -999)
+				return
+
+# сталактиты и обвалы
+func _spawn_stalactites() -> void:
+	var n := 5 + floor_level
+	for t in range(300):
+		if n <= 0:
+			break
+		var c := Vector2i(gen_rng.randi_range(1, MAP_W - 2), gen_rng.randi_range(1, MAP_H - 2))
+		if not _walk(c) or c.distance_to(start_cell) < 5.0 or _has_prop(c) or not _is_cave(c.x, c.y):
+			continue
+		var h := ceil_h[_idx(c.x, c.y)]
+		var p := _cc(c) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+		var m := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.35
+		cm.bottom_radius = 0.0
+		cm.height = 1.3
+		cm.radial_segments = 6
+		m.mesh = cm
+		m.material_override = _mat((theme["cave"] as Color).darkened(0.1))
+		m.position = Vector3(p.x, h - 0.65, p.z)
+		world_root.add_child(m)
+		stalactites.append({"node": m, "state": "idle", "t": 0.0, "base": m.position, "vy": 0.0})
+		n -= 1
+
+func _update_hazards(delta: float) -> void:
+	var pp := player.global_position
+	for i in range(stalactites.size() - 1, -1, -1):
+		var s: Dictionary = stalactites[i]
+		var m: MeshInstance3D = s["node"]
+		if not is_instance_valid(m):
+			stalactites.remove_at(i)
+			continue
+		var base: Vector3 = s["base"]
+		match String(s["state"]):
+			"idle":
+				if Vector2(pp.x - base.x, pp.z - base.z).length() < 1.8:
+					s["state"] = "shake"
+					s["t"] = 0.55
+					_burst(base + Vector3(0, -0.5, 0), Color(0.5, 0.45, 0.4), 5, 1.0)
+			"shake":
+				s["t"] = float(s["t"]) - delta
+				m.position = base + Vector3(randf_range(-0.05, 0.05), 0, randf_range(-0.05, 0.05))
+				if float(s["t"]) <= 0.0:
+					s["state"] = "fall"
+			"fall":
+				s["vy"] = float(s["vy"]) + 22.0 * delta
+				m.position.y -= float(s["vy"]) * delta
+				if m.position.y <= 0.6:
+					_rock_impact(m.position, 1.2, 14.0 + float(floor_level) * 2.0)
+					m.queue_free()
+					stalactites.remove_at(i)
+	# обвалы в пещерах: тень на полу, затем камень
+	var pc := _cell_of(pp)
+	if _inb(pc.x, pc.y) and _is_cave(pc.x, pc.y):
+		cavein_t -= delta
+		if cavein_t <= 0.0:
+			cavein_t = randf_range(14.0, 28.0) - float(floor_level)
+			var tgt := pp + player.velocity * 0.7
+			tgt.y = 0.0
+			if _walk(_cell_of(tgt)):
+				var sh := MeshInstance3D.new()
+				var cyl := CylinderMesh.new()
+				cyl.top_radius = 1.1
+				cyl.bottom_radius = 1.1
+				cyl.height = 0.02
+				sh.mesh = cyl
+				var mt := StandardMaterial3D.new()
+				mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mt.albedo_color = Color(0, 0, 0, 0.55)
+				mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				sh.material_override = mt
+				sh.position = tgt + Vector3(0, 0.03, 0)
+				sh.scale = Vector3(0.3, 1, 0.3)
+				world_root.add_child(sh)
+				falling_rocks.append({"shadow": sh, "t": 0.9, "pos": tgt})
+				_burst(tgt + Vector3(0, ceil_h[_idx(_cell_of(tgt).x, _cell_of(tgt).y)] - 0.3, 0), Color(0.5, 0.45, 0.4), 8, 1.0)
+	for i2 in range(falling_rocks.size() - 1, -1, -1):
+		var fr: Dictionary = falling_rocks[i2]
+		fr["t"] = float(fr["t"]) - delta
+		var shn: MeshInstance3D = fr["shadow"]
+		var k := clampf(1.0 - float(fr["t"]) / 0.9, 0.0, 1.0)
+		shn.scale = Vector3(0.3 + 0.7 * k, 1, 0.3 + 0.7 * k)
+		if float(fr["t"]) <= 0.0:
+			shn.queue_free()
+			_rock_impact(fr["pos"], 1.3, 10.0 + float(floor_level) * 2.0)
+			var rb := _mesh_box(world_root, (fr["pos"] as Vector3) + Vector3(0, 0.2, 0), Vector3(0.6, 0.4, 0.5), (theme["cave"] as Color))
+			rb.rotation.y = randf() * TAU
+			falling_rocks.remove_at(i2)
+
+func _rock_impact(pos: Vector3, rad: float, dmg: float) -> void:
+	_burst(pos + Vector3(0, 0.3, 0), Color(0.5, 0.45, 0.4), 22, 5.0)
+	var dp := player.global_position - pos
+	dp.y = 0.0
+	shake = maxf(shake, 0.45 * clampf(1.0 - dp.length() / 10.0, 0.0, 1.0))
+	if dp.length() < rad:
+		_hurt_player(dmg, pos, {}, false)
+	for e: Dictionary in enemies:
+		var en: Node3D = e["node"]
+		if is_instance_valid(en) and Vector2(en.global_position.x - pos.x, en.global_position.z - pos.z).length() < rad:
+			e["hp"] = float(e["hp"]) - dmg * 1.5
+			e["stun"] = 1.0
+			_flash_enemy(e)
+
+# охота: время от времени из темноты выходит стая
+func _update_hunts(delta: float) -> void:
+	if boss_alive:
+		return
+	hunt_t -= delta
+	if hunt_t > 0.0:
+		return
+	hunt_t = randf_range(55.0, 80.0) - float(floor_level) * 2.0
+	var pp := player.global_position
+	for t in range(80):
+		var c := Vector2i(randi_range(1, MAP_W - 2), randi_range(1, MAP_H - 2))
+		var p := _cc(c)
+		if _walk(c) and p.distance_to(pp) > 18.0 and p.distance_to(pp) < 40.0 and not _los(p, pp):
+			var mobs: Array = biome["mobs"]
+			for k in range(hunt_n):
+				var cc := c + Vector2i(randi_range(-1, 1), randi_range(-1, 1))
+				if _walk(cc):
+					_spawn_enemy(_cc(cc), mobs[randi() % mobs.size()])
+					var e: Dictionary = enemies[enemies.size() - 1]
+					e["aggro"] = true
+			hunt_n = mini(hunt_n + 1, 8)
+			_say("Из темноты доносится вой... Стая вышла на охоту.", 2.5)
+			return
+
+# копание киркой и взрывами
+func _dig(c: Vector2i, quiet := false, rebuild := true) -> bool:
+	if c.x < 1 or c.y < 1 or c.x >= MAP_W - 1 or c.y >= MAP_H - 1 or _tile(c) != ROCK:
+		return false
+	var i := _idx(c.x, c.y)
+	grid[i] = FLOOR
+	var hmin := 9.0
+	for d: Vector2i in N4:
+		var n := c + d
+		if _open(n):
+			hmin = minf(hmin, ceil_h[_idx(n.x, n.y)])
+	ceil_h[i] = clampf(hmin, 2.6, 4.0)
+	cave_map[i] = 1
+	var ore := ore_map[i]
+	ore_map[i] = 0
+	var p := _cc(c)
+	_burst(p + Vector3(0, 1.0, 0), (theme["cave"] as Color).lightened(0.1), 20, 4.0)
+	if ore == 1:
+		_drop_gold(p, randi_range(8, 15) + floor_level * 3)
+		if not quiet:
+			_popup(p + Vector3(0, 1.4, 0), "золотая жила!", Color(1.0, 0.85, 0.3))
+	elif ore == 2:
+		if randf() < 0.5:
+			_drop_item(p, _make_potion())
+		else:
+			_gain_xp(10 + floor_level * 4)
+			mana = max_mana
+		if not quiet:
+			_popup(p + Vector3(0, 1.4, 0), "кристалл!", Color(0.5, 0.9, 1.0))
+	elif randf() < 0.04:
+		_drop_relic(p, _roll_relic())
+		_say("В породе что-то было замуровано!", 2.0)
+	elif randf() < 0.05:
+		_spawn_enemy(p, "rat" if floor_level < 5 else "beetle")
+		enemies[enemies.size() - 1]["aggro"] = true
+	explored[i] = 1
+	if rebuild:
+		_rebuild_around(c)
+	return true
+
+func _mine_hit(c: Vector2i, power: int) -> bool:
+	if c.x < 1 or c.y < 1 or c.x >= MAP_W - 1 or c.y >= MAP_H - 1 or _tile(c) != ROCK:
+		return false
+	var hp := int(rock_hp.get(c, 3)) - power
+	_burst(_cc(c) + Vector3(0, 1.0, 0) - Vector3(0, 0, 0), (theme["cave"] as Color).lightened(0.2), 5, 2.0)
+	if hp <= 0:
+		rock_hp.erase(c)
+		_dig(c)
+	else:
+		rock_hp[c] = hp
+	return true
+
+# пинок (как в Barony): отбрасывает врагов в стены, пропасти и лаву, ломает двери и бочки
+func _kick() -> void:
+	if kick_cd > 0.0 or stamina < 10.0:
+		return
+	kick_cd = 0.7
+	kick_t = 0.25
+	stamina -= 10.0
+	var look := _look_flat()
+	var pp := player.global_position
+	var hit := false
+	for e: Dictionary in enemies.duplicate():
+		var en: Node3D = e["node"]
+		if not is_instance_valid(en):
+			continue
+		var to_e := en.global_position - pp
+		to_e.y = 0.0
+		if to_e.length() < 1.9 + float(e["rad"]) and look.dot(to_e.normalized()) > 0.5:
+			var heavy := String(e["kind"]) == "boss" or String(e["kind"]) == "golem" or String(e["kind"]) == "ogre"
+			_hit_enemy(e, 2.0 + float(level) * 0.3, look, 0.0, 0.7)
+			e["vel"] = look * (3.0 if heavy else 11.0)
+			e["kicked"] = 0.6
+			hit = true
+	for i in range(barrels.size() - 1, -1, -1):
+		var tb := (barrels[i]["pos"] as Vector3) - pp
+		tb.y = 0.0
+		if tb.length() < 2.0 and look.dot(tb.normalized()) > 0.4:
+			_break_barrel(i)
+			hit = true
+	var fc := _cell_of(pp + look * 1.4)
+	if doors.has(fc):
+		_hit_door(fc, 2)
+		hit = true
+	if hit:
+		shake = maxf(shake, 0.15)
+		_hitstop(0.05)
+
+func _hitstop(t: float) -> void:
+	Engine.time_scale = 0.08
+	var tm := get_tree().create_timer(t, true, false, true)
+	tm.timeout.connect(func() -> void: Engine.time_scale = 1.0)
+
+func _fall_through() -> void:
+	falling = 0.0
+	var dmg := max_hp * 0.2
+	_say("Ты провалился на этаж ниже!", 3.0)
+	if floor_level >= LAST_FLOOR or _is_boss_floor() and boss_alive:
+		player_hp = maxf(1.0, player_hp - dmg)
+		var sp := _cc(start_cell)
+		player.position = Vector3(sp.x, 1.0, sp.z)
+		return
+	_next_floor()
+	_hurt_player(dmg, player.global_position + Vector3(0, -1, 0), {}, false)
+
+# ───────────────────────── ТАВЕРНА «ПОСЛЕДНИЙ ОГОНЁК» ─────────────────────────
+# Между забегами: хозяйка-суккуб Лилит, разговоры с выбором ответов, её история,
+# напитки-модификаторы на следующий забег и постоянные улучшения.
+
+const KEEPER := {"id": "lilith", "skin": Color(0.96, 0.8, 0.78), "hair": Color(0.14, 0.07, 0.17), "eye": Color(1.0, 0.35, 0.3),
+	"dress": Color(0.7, 0.1, 0.2), "horn": Color(0.92, 0.82, 0.72), "hs": 0, "hn": 1}
+const TAV_ACC := Color(1.0, 0.45, 0.4)
+
+const TAV_GREET := [
+	"Новое лицо у моего порога. Садись к огню, герой. Я кусаюсь только по приглашению.",
+	"О, ты снова. Я почти начала скучать. Почти.",
+	"Ты задержался дольше обычного. Мне это... нравится. Не воображай лишнего.",
+	"Подойди ближе. Рядом с тобой даже камень этой таверны кажется тёплым."]
+const TAV_LOSE := [
+	"Опять тебя притащили по частям? Садись. Полы я только отмыла, так что не капай.",
+	"Глубина тебя выплюнула. Значит, ты ей невкусный — это хорошая новость.",
+	"Я видела, как погас твой факел внизу. Не делай так больше. У меня сердце... ну, то, что вместо него.",
+	"Умер? Бывает. Здесь никто не умирает насовсем — только гордость."]
+const TAV_WIN := [
+	"Ты дошёл до самого дна и вернулся. Такое не забывают. Первая кружка — за мой счёт.",
+	"Владыка Бездны повержен... а ты всё равно пришёл ко мне, а не к славе. Приятно."]
+const TAV_TOPICS := [
+	{"q": "Скажи, зачем ты лезешь в глубины? За золотом? Или тебе просто нравится, как я злюсь, когда ты возвращаешься с дырой в боку?",
+		"o": [["«За тобой. Золото — приятный бонус.»", "Какая самоуверенность... Продолжай, я ещё не решила: смеяться или выставить тебя за дверь.", 2],
+			["«Мне интересно, что прячется за твоей дерзостью.»", "Осторожно. За ней обычно ничего нет. Или слишком много — угадаешь?", 3],
+			["«Из любопытства. Там тихо.»", "Тихо... В глубинах это слово звучит как приговор.", 1]]},
+	{"q": "Внизу есть двери, за которыми ждут. Ты открываешь их сразу или сначала прислушиваешься?",
+		"o": [["«Сначала пинаю. Потом прислушиваюсь.»", "Ха! Грубо, но честно. Засаде тоже неприятно получать дверью по лицу.", 2],
+			["«Прислушиваюсь. Мне хочется жить.»", "Умно. Я люблю умных. Они дольше возвращаются.", 3],
+			["«Я не открываю. Я выбиваю.»", "Только не мою дверь, ладно? Её мне чинил последний, кто так говорил.", 1]]},
+	{"q": "Ты видел, как с потолка падают сталактиты? Говорят, это глубина плачет. Я думаю — злится.",
+		"o": [["«Пусть злится. Я быстрее.»", "Быстрее камня? Посмотрим. Я поставлю на тебя пару монет.", 2],
+			["«Может, ей просто одиноко?»", "...Ты странный. Хороший странный. Я подумаю над этим.", 3],
+			["«Я смотрю на тени на полу. Помогает.»", "Наблюдательный. Тень всегда приходит раньше камня — как и я.", 3]]},
+	{"q": "Ты видел мои глаза, когда я злюсь. Тебя не пугает стена, которую я построила вокруг себя?",
+		"o": [["«Огонь тебе к лицу. А стену можно перепрыгнуть.»", "Прыгуны мне встречались. Ты, пожалуй, первый, кто приземлился.", 3],
+			["«Пугает. Но я здесь не из-за страха.»", "Честно. Это ценнее любого комплимента.", 3],
+			["«Это защита. Я понимаю.»", "Не смей понимать меня так быстро. ...Но спасибо.", 2]]},
+	{"q": "Пропасти внизу бездонные. Падающих я слышу до самой таверны. Ты когда-нибудь прыгал сам?",
+		"o": [["«Да. Это самый короткий путь вниз.»", "Безумец. Обожаю безумцев. Только приземляйся мягче — лечить тебя мне.", 2],
+			["«Нет. Я хочу вернуться к тебе целым.»", "...Ладно, это было мило. Не повторяй при других.", 3],
+			["«Я сбрасываю туда врагов.»", "Практично! Пинок в нужную сторону решает половину проблем. Вторую половину решаю я.", 2]]},
+	{"q": "Знаешь, кем я была до таверны? Нет, не отвечай. Лучше скажи, кем ты хочешь быть после глубин?",
+		"o": [["«Тем, кто сидит у твоего огня.»", "Опасный ответ. Слишком хороший, чтобы быть правдой. Но я сделаю вид, что поверила.", 3],
+			["«Богатым. Очень богатым.»", "Хотя бы честно! Только не забудь, кто тебя кормил в долг.", 1],
+			["«Не знаю. Пока хочу просто выжить.»", "Это лучший ответ. Те, кто знают, обычно не возвращаются.", 2]]},
+	{"q": "Если я попрошу тебя не исчезать после следующего забега... что ты ответишь?",
+		"o": [["«Я вернусь. Всегда.»", "Лучше бы ты не обещал. ...Но я запомню.", 2],
+			["«А если я попрошу тебя пойти со мной?»", "Смелый. Подумаю. Слишком давно я сижу у этого огня.", 3],
+			["«Смотря как ты попросишь.»", "Вот так, значит? Ладно. Тише, ближе. Останься.", 3]]},
+	{"q": "Почему все, кто спускается, берут кирку? Камень же не враг.",
+		"o": [["«Камень прячет золото. И короткие пути.»", "Хитро. Говорят, в стенах иногда замурованы реликвии... и не только они.", 2],
+			["«Чтобы проложить путь к тебе, если завалит.»", "Ты сегодня в ударе. Налей себе сам — я покраснела и не встану.", 3],
+			["«Просто люблю долбить стены.»", "Только не мои. Мои стены и так натерпелись.", 1]]}]
+const TAV_STORY := [
+	["Я стояла у порога так давно, что забыла: за ним — не пустота, а дом. Каждого, кто уходил вниз, я провожала взглядом. Никто не возвращался.", 2, 2],
+	["Я решила не привязываться. Колкость — удобная броня: пока смеёшься над гостями, они не замечают, что ты просто ждёшь. Глупо, правда?", 4, 6],
+	["Когда-то эта таверна стояла на дне. Я — то, что осталось от стража Бездны. Огонёк в очаге — последний кусочек моей силы. Пока он горит, вы возвращаетесь.", 7, 10],
+	["Ты вернулся. Снова и снова. Знаешь, впервые за века мне перестало быть холодно у этого огня. Не потому что огонь стал ярче.", 11, 14]]
+const DRINKS := {
+	"ale": ["Тёмный эль", "+15 здоровья", 15],
+	"fire": ["Огненная настойка", "+20% урона, −10 здоровья", 20],
+	"luck": ["Слеза фортуны", "+10% удачи", 20],
+	"gold": ["Медовуха должника", "+50% золота", 25],
+	"stone": ["Каменный грог", "+3 брони, −8% скорости", 15],
+	"mystery": ["Мутное варево", "реликвия... или похмелье", 30]}
+
+func _tav_aff() -> int:
+	return int(sv.get("aff", 0))
+
+func _tav_tier() -> int:
+	var a := _tav_aff()
+	return 3 if a >= 14 else (2 if a >= 8 else (1 if a >= 3 else 0))
+
+func _tav_story_ready() -> int:
+	var seen := int(sv.get("story", 0))
+	if seen >= TAV_STORY.size():
+		return -1
+	var ch: Array = TAV_STORY[seen]
+	var need_floor: int = ch[1]
+	if seen == 3 and int(sv.get("wins", 0)) < 1 and int(sv.get("best", 0)) < LAST_FLOOR:
+		return -2
+	if int(sv.get("best", 0)) >= need_floor and _tav_aff() >= int(ch[2]):
+		return seen
+	return -2
+
+func _tav_say(t: String) -> void:
+	dlg = t
+	dchars = 0.0
+
+func _go_tavern(note := "") -> void:
+	_set_scr("tavern")
+	if tav_portrait == null:
+		tav_portrait = _make_portrait(KEEPER)
+	if note != "":
+		_tav_say(note)
+	else:
+		var last: String = sv.get("last_end", "")
+		if last == "win":
+			_tav_say(TAV_WIN[randi() % TAV_WIN.size()])
+		elif last == "lose":
+			_tav_say(TAV_LOSE[randi() % TAV_LOSE.size()])
+		else:
+			_tav_say(TAV_GREET[_tav_tier()])
+		sv["last_end"] = ""
+	var labels: Array = []
+	var ids: Array = []
+	if int(sv.get("talk_run", -1)) != int(sv.get("runs", 0)):
+		labels.append("Поговорить с Лилит ♥")
+		ids.append("talk")
+	var st := _tav_story_ready()
+	if st >= 0:
+		labels.append("Попросить рассказать о себе (глава %d)" % (st + 1))
+		ids.append("story")
+	var dr: String = sv.get("drink", "")
+	if dr == "":
+		labels.append("Заказать напиток на удачу")
+		ids.append("drink")
+	else:
+		labels.append("Напиток выпит: %s" % DRINKS[dr][0])
+		ids.append("drunk")
+	labels.append("Доска улучшений (постоянные)")
+	ids.append("perks")
+	labels.append("Спуститься в глубины")
+	ids.append("go")
+	labels.append("Главное меню")
+	ids.append("title")
+	_set_menu(labels, ids)
+
+func _tav_pick(id: String) -> void:
+	match scr:
+		"tavern":
+			match id:
+				"talk":
+					var ti := int(sv.get("topic", 0)) % TAV_TOPICS.size()
+					var tp: Dictionary = TAV_TOPICS[ti]
+					_set_scr("tav_talk")
+					_tav_say(String(tp["q"]))
+					var labels: Array = []
+					var ids: Array = []
+					for k in (tp["o"] as Array).size():
+						labels.append(String(tp["o"][k][0]))
+						ids.append(str(k))
+					_set_menu(labels, ids)
+				"story":
+					var si := _tav_story_ready()
+					if si < 0:
+						_go_tavern()
+						return
+					sv["story"] = si + 1
+					_save()
+					_set_scr("tav_reply")
+					_tav_say("«" + String(TAV_STORY[si][0]) + "»")
+					_set_menu(["…"], ["ok"])
+				"drink":
+					_set_scr("tav_drink")
+					_tav_say("Что налить? Действует один забег. Выбирай с умом — или не выбирай, у меня всё вкусное.")
+					var labels2: Array = []
+					var ids2: Array = []
+					for k2: String in DRINKS.keys():
+						var d: Array = DRINKS[k2]
+						labels2.append("%s (%d зол.): %s" % [d[0], int(d[2]), d[1]])
+						ids2.append(k2)
+					labels2.append("Передумал")
+					ids2.append("back")
+					_set_menu(labels2, ids2)
+				"drunk":
+					_go_tavern("Хватит с тебя. Ещё одна — и ты пойдёшь в глубины на четвереньках.")
+				"perks": _go_camp()
+				"go": _go_classes()
+				"title": _go_title()
+		"tav_talk":
+			var ti2 := int(sv.get("topic", 0)) % TAV_TOPICS.size()
+			var op: Array = (TAV_TOPICS[ti2]["o"] as Array)[int(id)]
+			var t0 := _tav_tier()
+			sv["aff"] = _tav_aff() + int(op[2])
+			sv["topic"] = int(sv.get("topic", 0)) + 1
+			sv["talk_run"] = int(sv.get("runs", 0))
+			_save()
+			_set_scr("tav_reply")
+			var up := "   [♥ +%d]" % int(op[2])
+			if _tav_tier() > t0:
+				up += "  Лилит смотрит на тебя теплее."
+			_tav_say(String(op[1]) + up)
+			_set_menu(["Улыбнуться"], ["ok"])
+		"tav_reply":
+			_go_tavern(" ")
+			_tav_say("Ну что, ещё что-нибудь? Или снова вниз — геройствовать?")
+		"tav_drink":
+			if id == "back":
+				_go_tavern(" ")
+				_tav_say("Как знаешь. Вода тоже полезна. Говорят.")
+				return
+			var d2: Array = DRINKS[id]
+			if int(sv["gold"]) < int(d2[2]):
+				_go_tavern("В долг не наливаю. Ну... тебе — может быть, но не сегодня. Нужно %d золота." % int(d2[2]))
+				return
+			sv["gold"] = int(sv["gold"]) - int(d2[2])
+			sv["drink"] = id
+			_save()
+			_go_tavern("«%s». До дна, герой. Эффект — до конца следующего забега." % d2[0])
+
+func _apply_drink() -> String:
+	var dr: String = sv.get("drink", "")
+	sv["drink"] = ""
+	match dr:
+		"ale": S["hp"] = float(S["hp"]) + 15.0
+		"fire":
+			S["dmg"] = float(S["dmg"]) + 0.2
+			S["hp"] = float(S["hp"]) - 10.0
+		"luck": S["luck"] = float(S["luck"]) + 0.1
+		"gold": S["goldm"] = float(S["goldm"]) + 0.5
+		"stone":
+			S["armor"] = float(S["armor"]) + 3.0
+			S["spd"] = float(S["spd"]) - 0.08
+	return dr
+
+func _draw_tavern(s: Vector2) -> void:
+	# тёплый зал: очаг, балки, свечи
+	overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0.07, 0.035, 0.03))
+	for i in 9:
+		overlay.draw_rect(Rect2(0, s.y * 0.08 * float(i) - 4.0, s.x, 8), Color(0.16, 0.09, 0.05))
+	var fire := Vector2(s.x * 0.24, s.y - 8.0)
+	for i in 6:
+		var r := s.y * (0.3 - 0.04 * float(i)) + sin(_t * 3.0 + float(i)) * 6.0
+		overlay.draw_circle(fire, r, Color(1.0, 0.45 + 0.07 * float(i), 0.15, 0.05))
+	for i in 7:
+		var fx := fire.x + float(i - 3) * 14.0
+		var fh := 22.0 + sin(_t * 7.0 + float(i) * 1.3) * 8.0 + float(3 - absi(i - 3)) * 9.0
+		overlay.draw_colored_polygon(PackedVector2Array([Vector2(fx - 12, fire.y), Vector2(fx + 12, fire.y), Vector2(fx + sin(_t * 5.0 + float(i)) * 6.0, fire.y - fh)]), Color(1.0, 0.55 + 0.05 * float(i % 3), 0.15, 0.85))
+	overlay.draw_rect(Rect2(fire.x - 90, fire.y, 180, 18), Color(0.25, 0.22, 0.2))
+	# портрет хозяйки
+	var ps := minf(s.y * 0.5, s.x * 0.34)
+	var pp := Vector2(s.x * 0.24 - ps * 0.5, s.y * 0.07 + sin(_t * 1.4) * 4.0)
+	overlay.draw_rect(Rect2(pp - Vector2(8, 8), Vector2(ps + 16, ps + 16)), Color(0.2, 0.06, 0.08, 0.9))
+	overlay.draw_rect(Rect2(pp - Vector2(8, 8), Vector2(ps + 16, ps + 16)), TAV_ACC, false, 3.0)
+	if tav_portrait:
+		overlay.draw_texture_rect(tav_portrait, Rect2(pp, Vector2(ps, ps)), false)
+	_txt(Vector2(pp.x - 40, pp.y + ps + 14), "Лилит", 30, TAV_ACC, ps + 80, HORIZONTAL_ALIGNMENT_CENTER)
+	_txt(Vector2(pp.x - 60, pp.y + ps + 52), "хозяйка таверны «Последний огонёк»", 15, Color(0.95, 0.8, 0.75), ps + 120, HORIZONTAL_ALIGNMENT_CENTER)
+	var hearts := _tav_tier() + 1
+	for i in 4:
+		_heart(Vector2(pp.x + ps * 0.5 + (float(i) - 1.5) * 30.0, pp.y + ps + 84), 22.0, TAV_ACC if i < hearts else Color(0.3, 0.15, 0.18))
+	# речь и выбор
+	var bx := s.x * 0.46
+	var bw := s.x * 0.5
+	var shown := dlg.substr(0, int(dchars))
+	overlay.draw_rect(Rect2(bx - 16, s.y * 0.08 - 12, bw + 32, s.y * 0.3), Color(0.12, 0.05, 0.06, 0.92))
+	overlay.draw_rect(Rect2(bx - 16, s.y * 0.08 - 12, bw + 32, s.y * 0.3), TAV_ACC.darkened(0.4), false, 2.0)
+	_txt(Vector2(bx, s.y * 0.08), shown, 20, Color(1.0, 0.94, 0.9), bw)
+	var title := "ТАВЕРНА «ПОСЛЕДНИЙ ОГОНЁК»"
+	match scr:
+		"tav_talk": title = "Лилит спрашивает:"
+		"tav_drink": title = "Напитки (на один забег)"
+		"tav_reply": title = ""
+	_txt(Vector2(bx, s.y * 0.4), title, 18, TAV_ACC.lightened(0.3), bw)
+	var mh := minf(52.0, (s.y * 0.6 - 86.0) / maxf(1.0, float(menu.size())))
+	_draw_menu(bx, s.y * 0.4 + 32.0, bw, mh, TAV_ACC)
+	_txt(Vector2(bx, s.y - 34), "Близость: %d  ·  Лучший этаж: %d  ·  Глав истории: %d/%d" % [_tav_aff(), int(sv.get("best", 0)), int(sv.get("story", 0)), TAV_STORY.size()], 14, Color(0.85, 0.7, 0.65), bw)
+func _px(img: Image, x: int, y: int, c: Color) -> void:
+	if x >= 0 and x < img.get_width() and y >= 0 and y < img.get_height():
+		img.set_pixel(x, y, c)
+
+func _rect(img: Image, x0: int, y0: int, x1: int, y1: int, c: Color) -> void:
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			_px(img, x, y, c)
+
+func _ell(img: Image, cx: float, cy: float, rx: float, ry: float, c: Color) -> void:
+	for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+		for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+			var dx := (float(x) - cx) / rx
+			var dy := (float(y) - cy) / ry
+			if dx * dx + dy * dy <= 1.0:
+				_px(img, x, y, c)
+
+func _ln(img: Image, x0: float, y0: float, x1: float, y1: float, c: Color, th: int = 1) -> void:
+	var n := int(maxf(absf(x1 - x0), absf(y1 - y0))) + 1
+	for i in range(n + 1):
+		var t := float(i) / float(n)
+		var px := int(round(lerpf(x0, x1, t)))
+		var py := int(round(lerpf(y0, y1, t)))
+		_rect(img, px, py, px + th - 1, py + th - 1, c)
+
+func _outline(img: Image, shade: bool) -> Image:
+	var w := img.get_width()
+	var h := img.get_height()
+	var o := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	o.fill(Color(0, 0, 0, 0))
+	var ol := Color(0.1, 0.04, 0.14)
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5:
+				if shade and x >= w * 5 / 8 and y > h / 3:
+					c = c.darkened(0.1)
+				o.set_pixel(x, y, c)
+			else:
+				for d in N4:
+					var nx := x + d.x
+					var ny := y + d.y
+					if nx >= 0 and nx < w and ny >= 0 and ny < h and img.get_pixel(nx, ny).a > 0.5:
+						o.set_pixel(x, y, ol)
+						break
+	return o
+
+func _make_portrait(g: Dictionary) -> Texture2D:
+	var path := SPR + "portrait_" + str(g["id"]) + ".png"
+	if ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var skin: Color = g["skin"]
+	var hair: Color = g["hair"]
+	var dress: Color = g["dress"]
+	var eye: Color = g["eye"]
+	var horn: Color = g["horn"]
+	var hs: int = g["hs"]
+	var hn: int = g["hn"]
+	match hs:
+		0:
+			_ell(img, 16, 14, 11, 12, hair)
+			_rect(img, 5, 14, 26, 31, hair)
+		1:
+			_ell(img, 16, 14, 10, 11, hair)
+			_rect(img, 6, 14, 25, 22, hair)
+		2:
+			_ell(img, 16, 13, 10, 11, hair)
+			_ell(img, 5, 19, 4, 9, hair)
+			_ell(img, 27, 19, 4, 9, hair)
+		3:
+			_ell(img, 16, 13, 11, 11, hair)
+			for i in 5:
+				_ln(img, 6 + i * 5, 10, 6 + i * 5, [4, 1, 0, 1, 4][i], hair, 3)
+		_:
+			_ell(img, 16, 14, 12, 13, hair)
+			_ell(img, 5, 24, 4, 6, hair)
+			_ell(img, 27, 24, 4, 6, hair)
+	_rect(img, 7, 27, 25, 31, dress)
+	_ell(img, 16, 29, 10, 5, dress)
+	_rect(img, 14, 21, 17, 27, skin.darkened(0.12))
+	_ell(img, 16, 27, 4, 2.5, skin)
+	_ell(img, 16, 15, 7, 8, skin)
+	var segs: Array = []
+	match hn:
+		0: segs = [[10, 6, 8, 2, 2]]
+		1: segs = [[10, 7, 6, 4, 2], [6, 4, 4, 8, 2], [4, 8, 6, 10, 1]]
+		2: segs = [[11, 6, 9, 1, 2]]
+		3: segs = [[9, 8, 4, 0, 2]]
+		_: segs = [[10, 5, 8, 1, 2]]
+	for sg in segs:
+		_ln(img, sg[0], sg[1], sg[2], sg[3], horn, sg[4])
+		_ln(img, 31 - sg[0], sg[1], 31 - sg[2], sg[3], horn, sg[4])
+	if hn == 4:
+		_ln(img, 16, 4, 16, 0, horn, 2)
+	_ell(img, 16, 8, 8, 4, hair)
+	_ell(img, 16, 11, 5, 2, skin)
+	if hs == 0 or hs >= 4:
+		_rect(img, 8, 11, 9, 23, hair)
+		_rect(img, 22, 11, 23, 23, hair)
+	for ex in [11, 18]:
+		_rect(img, ex, 14, ex + 2, 16, Color.WHITE)
+		_rect(img, ex + 1, 14, ex + 2, 16, eye)
+		_px(img, ex + 1, 15, Color(0.1, 0.05, 0.1))
+		_rect(img, ex - 1, 13, ex + 3, 13, Color(0.12, 0.05, 0.12))
+	_px(img, 16, 17, skin.darkened(0.15))
+	_rect(img, 15, 20, 17, 20, Color(0.82, 0.2, 0.32))
+	_px(img, 14, 19, Color(0.82, 0.2, 0.32))
+	_px(img, 18, 19, Color(0.82, 0.2, 0.32))
+	_px(img, 10, 18, skin.lerp(Color(1, 0.4, 0.5), 0.5))
+	_px(img, 22, 18, skin.lerp(Color(1, 0.4, 0.5), 0.5))
+	return ImageTexture.create_from_image(_outline(img, true))
 
 # ───────────────────────── ОТРИСОВКА МЕНЮ ─────────────────────────
 func _set_menu(labels: Array, ids: Array) -> void:
