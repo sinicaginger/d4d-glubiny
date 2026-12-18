@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07b_voxel_walls.gd"
+extends "res://scripts/dungeon/07c_prefabs.gd"
 # ГЛУБИНЫ · подземелье · пропасти, мосты, двери, плиты, валуны, сталактиты, обвалы, охотники, пинок
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -21,7 +21,7 @@ func _gen_world_features(far_f: Dictionary) -> void:
 	falling_rocks.clear()
 	# пропасти и реки поперёк залов, с мостами
 	for f: Dictionary in feats:
-		if f == feats[0] or f == far_f or String(f["kind"]) == "cave" or String(f["kind"]) == "cross":
+		if f == feats[0] or f == far_f or String(f["kind"]) == "cave" or String(f["kind"]) == "cross" or String(f["kind"]) == "prefab":
 			continue
 		var plain := String(f.get("room", "hall")) == "hall" or String(f.get("room", "hall")) == "pillars"
 		if not bool(f.get("force_river", false)) and (not plain or gen_rng.randf() > 0.3):

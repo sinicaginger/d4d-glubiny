@@ -14,6 +14,12 @@ extends Resource
 @export var xp := 3
 @export var gold := 1
 
+@export_group("Где встречается")
+## в каких биомах появляется сам, без правки биомов: crypt, shroom, flooded, forge, abyss, forest.
+## (Ещё враг попадает в биом, если его id есть в списке mobs у биома — config/biomes/*.tres.)
+@export var appears_in: Array[String] = []
+@export_range(1, 10) var appear_weight := 1     ## насколько часто среди врагов биома (2 — вдвое чаще)
+
 @export_group("Поведение")
 ## как враг воюет:
 ## melee — подходит и бьёт; swarm — стайный, окружает и кусает с флангов; ranged — держит дистанцию, стрейфит;
@@ -58,6 +64,11 @@ extends Resource
 @export_range(1, 12) var threat := 2
 ## стая: сколько особей приходит вместе (1–1 — одиночка). Стая стоит threat × число особей
 @export var pack_size := Vector2i(1, 1)
+
+@export_group("Своё поведение (скрипт)")
+## Скрипт-«мозг» поверх встроенного ИИ: свои правила, когда идти, бить, убегать, звать подмогу.
+## Как сделать — в начале scripts/config/enemy_brain.gd. Пример — scripts/enemy_brains/hit_and_run.gd.
+@export var brain: EnemyBrain
 
 @export_group("Сцена")
 ## Своя сцена врага (scenes/entities/enemies/<id>.tscn). Внутри нужен Sprite3D с именем Sprite

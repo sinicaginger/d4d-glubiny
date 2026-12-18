@@ -63,6 +63,8 @@ func _assign_rooms(far_f: Dictionary) -> void:
 			f["room"] = "start"
 		elif f == far_f:
 			f["room"] = "boss" if _is_boss_floor() else "exit"
+		elif f.has("fixed_room"):
+			f["room"] = f["fixed_room"]   # тип задан в сцене комнаты-заготовки
 		else:
 			rest.append(f)
 	rest.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["dist"]) < int(y["dist"]))
@@ -126,6 +128,8 @@ func _room_fits(id: String, f: Dictionary) -> bool:
 	var big := r.size.x >= 7 and r.size.y >= 7
 	var kind: String = f["kind"]
 	var classic := CFG.gen_style == 0
+	if kind == "prefab":
+		return PREFAB_FURNISH.has(id)   # заготовке — только обстановка, форму и высоты она держит свою
 	match id:
 		# комнаты с перепадами — только в стиле «Пещеры и залы» и если включены height_rooms
 		"terraces": return classic and CFG.height_rooms
@@ -160,15 +164,20 @@ func _shape_rooms() -> void:
 		f["zone"] = zone
 		var base := -CFG.zone_drop * float(zone)
 		# «Пещеры и залы»: комнаты одного яруса чуть выше или ниже друг друга, коридоры между ними — спуски
-		if classic and f != feats[0] and String(f["room"]) != "gallery":
+		if CFG.gen_style != 1 and f != feats[0] and String(f["room"]) != "gallery":
 			var j := int(CFG.room_height_jitter * 2.0)
 			base += float(gen_rng.randi_range(-j, j)) * 0.5
 		f["base"] = base
+		if String(f["kind"]) == "prefab":
+			_shape_prefab(f, base)
+			continue
 		for c: Vector2i in _cells_of(f):
 			floor_h[_idx(c.x, c.y)] = base
 	for f: Dictionary in feats:
 		var base: float = f["base"]
 		var r: Rect2i = f["rect"]
+		if String(f["kind"]) == "prefab":
+			continue
 		match String(f["room"]):
 			"hall":
 				if classic and gen_rng.randf() < CFG.podium_chance and r.size.x >= 7 and r.size.y >= 7:
@@ -377,7 +386,7 @@ func _storeys() -> void:
 			floor_h[i] = -CFG.zone_drop * float(zone[i])
 	if CFG.flights:
 		_place_flights(zone, in_room)
-	if CFG.gen_style == 0 and CFG.tunnel_slopes:
+	if CFG.gen_style != 1 and CFG.tunnel_slopes:
 		_slope_corridors(zone, in_room)
 	cell_zone = zone
 	_zone_cliffs(zone)
@@ -611,7 +620,8 @@ func _ensure_reach() -> void:
 	# что так и осталось недостижимым — засыпаем (кроме тайников: туда ведёт трещина, её разбивают)
 	var d2 := _bfs(start_cell, 99999)
 	for i in grid.size():
-		if grid[i] == FLOOR and d2[i] < 0 and not closet_cells.has(Vector2i(i % MAP_W, i / MAP_W)):
+		if grid[i] == FLOOR and d2[i] < 0 and not closet_cells.has(Vector2i(i % MAP_W, i / MAP_W)) \
+				and not (prefab_mask.size() > 0 and prefab_mask[i] == 1):
 			grid[i] = ROCK
 			pool_map[i] = 0
 
@@ -667,6 +677,8 @@ func _dry_h(c: Vector2i) -> float:
 func _flight_free(c: Vector2i, h: float) -> bool:
 	if not _walk(c) or not is_equal_approx(_dry_h(c), h) or _near_flight(c) or closet_cells.has(c):
 		return false
+	if prefab_mask.size() > 0 and prefab_mask[_idx(c.x, c.y)] == 1:
+		return false   # комнату-заготовку не перестраиваем
 	return c != start_cell and c != stairs_cell
 
 func _add_climb(a: Vector2i, b: Vector2i) -> void:

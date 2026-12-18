@@ -16,6 +16,7 @@ var sv: Dictionary = {}
 # выбор для следующего забега (заполняет окно отправления в таверне, редактор уровней или сцена уровня)
 var run_loc: Dictionary = {}
 var run_cls := 0
+var test_room := ""   # F6 на комнате-заготовке: этаж начинается с неё
 # чем кончился последний забег: "win", "lose" или ""
 var last_result := ""
 
@@ -47,10 +48,32 @@ func reload_config() -> void:
 	for e: EnemyDef in cfg.enemies:
 		if e != null:
 			enemy_defs[e.id] = e
+	# любой .tres из config/enemies подхватывается сам — в список game_config добавлять не обязательно
+	for path in _list_res("res://config/enemies"):
+		var r := load(path)
+		if r is EnemyDef and not enemy_defs.has((r as EnemyDef).id):
+			enemy_defs[(r as EnemyDef).id] = r
+	# «Где встречается»: враг сам добавляется в список врагов своих биомов
+	for e2: EnemyDef in enemy_defs.values():
+		for bid in e2.appears_in:
+			if biomes.has(bid):
+				var mobs: Array = biomes[bid]["mobs"]
+				for k in range(e2.appear_weight):
+					mobs.append(e2.id)
 	perk_defs.clear()
 	for p: PerkDef in cfg.perks:
 		if p != null:
 			perk_defs[p.id] = p
+
+# все ресурсы папки (в собранной игре у файлов бывает суффикс .remap)
+func _list_res(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		var n := f.trim_suffix(".remap")
+		if n.ends_with(".tres") or n.ends_with(".tscn"):
+			out.append(dir.path_join(n))
+	out.sort()
+	return out
 
 func biome(id: String) -> Dictionary:
 	if biomes.has(id):
@@ -138,7 +161,8 @@ func buy_perk(p: PerkDef) -> String:
 	save_game()
 	return "Куплено: %s — %s." % [p.title, p.description]
 
-func start_run(loc: Dictionary, cls: int) -> void:
+func start_run(loc: Dictionary, cls: int, room := "") -> void:
+	test_room = room   # F6 на комнате-заготовке: этаж начинается с неё
 	run_loc = loc.duplicate(true)
 	run_cls = cls
 	go(SCENE_DUNGEON)

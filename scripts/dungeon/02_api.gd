@@ -151,3 +151,12 @@ func _ray_solid(_from: Vector3, _dir: Vector3, _max_dist: float) -> Vector3:
 
 func _make_pool(_c: Vector2i, _depth: float, _kind: String) -> void:
 	pass  # → 08b_rooms.gd
+
+func _spawn_mark(_c: Vector2i, _ch: String, _th: Dictionary) -> void:
+	pass  # → 09_custom_level.gd
+
+func _prefab_mode() -> bool:
+	return false  # → 07c_prefabs.gd
+
+func _place_prefabs(_want: int) -> bool:
+	return false  # → 07c_prefabs.gd

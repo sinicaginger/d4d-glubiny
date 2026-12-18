@@ -226,6 +226,9 @@ func _build_floor() -> void:
 	for f: Dictionary in feats:
 		if int(f["dist"]) > int(far_f["dist"]):
 			far_f = f
+	for f: Dictionary in feats:
+		if bool(f.get("is_last", false)) and int(f["dist"]) >= 0:
+			far_f = f   # комната-заготовка «выход»/«босс»
 	stairs_cell = far_f["center"]
 	# комнаты из каталога: форма, высоты, жидкости (08b_rooms.gd)
 	_assign_rooms(far_f)
@@ -236,6 +239,7 @@ func _build_floor() -> void:
 	_ensure_reach()
 	bridge_cells.clear()
 	_gen_world_features(far_f)   # пропасти поперёк залов — только если ничего не отрезают (проверка внутри)
+	_apply_prefab_holes()         # пропасти, мосты и хрупкие стены из комнат-заготовок
 	var fixes_before := reach_fixes
 	_ensure_reach()              # вторая проверка: пропасть могла сделать обрыв односторонним
 	reach_fixes += fixes_before
@@ -315,6 +319,7 @@ func _build_floor() -> void:
 	_spawn_bridges()
 	_spawn_weak_floors()
 	_spawn_doors()
+	_spawn_prefab_marks(th)       # объекты, нарисованные в комнатах-заготовках
 	_furnish_rooms()
 	_spawn_climbs()
 	_spawn_liquids()
@@ -515,6 +520,8 @@ func _decorate(th: Dictionary, props := true) -> void:
 	var glow: Color = th["glow"]
 	var torches := 0
 	for f: Dictionary in (feats if props else []):
+		if bool(f.get("no_decor", false)):
+			continue
 		var kind: String = f["kind"]
 		var r: Rect2i = f["rect"]
 		var n_t := 2 + rng.randi() % 2

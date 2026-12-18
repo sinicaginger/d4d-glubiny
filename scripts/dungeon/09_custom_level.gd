@@ -128,53 +128,8 @@ func _build_custom_floor(path: String) -> void:
 		env.fog_light_color = th["fog"]
 	_build_geometry(th)
 	_build_collision()
-	var mobs: Array = biome["mobs"]
 	for sp: Array in spawns:
-		var c: Vector2i = sp[0]
-		var ch: String = sp[1]
-		match ch:
-			"%": _spawn_crack(c, th)
-			"D", "d":
-				_make_door(c)
-				if doors.has(c):
-					(doors[c] as Dictionary)["trap"] = "" if ch == "D" else ["ambush", "rune"][randi() % 2]
-			"C": _spawn_chest(c, 1, Vector2i.ZERO)
-			"G": _spawn_chest(c, 2, Vector2i.ZERO)
-			"B": _spawn_barrel(c, Vector3.ZERO, randf() < 0.3)
-			"T":
-				var placed := false
-				for d: Vector2i in N4:
-					if not placed and _tile(c + d) == ROCK:
-						_spawn_torch(c, d, th["light"])
-						placed = true
-				if not placed:
-					var l := OmniLight3D.new()
-					l.light_color = th["light"]
-					l.light_energy = 1.6
-					l.omni_range = 9.0
-					l.position = _cc(c) + Vector3(0, 2.2, 0)
-					world_root.add_child(l)
-			"M":
-				merchant_cell = c
-				_spawn_merchant(c)
-			"A": _spawn_altar(c, _roll_relic())
-			"E": _spawn_event(c, ["devil", "fountain", "wheel", "shrine"][randi() % 4])
-			"^": _make_spikes(c)
-			"o":
-				if not _make_plate(c):
-					_make_spikes(c)
-			"v": _make_stalactite(c)
-			"Z":
-				_spawn_enemy(_cc(c), "boss")
-				boss_alive = true
-			"1": _spawn_enemy(_cc(c), String(mobs[randi() % mobs.size()]))
-			"2":
-				var k2: String = mobs[randi() % mobs.size()]
-				for q in range(randi_range(3, 4)):
-					_spawn_enemy(_cc(c) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), k2)
-			_:
-				if LevelFile.ENEMIES.has(ch):
-					_spawn_enemy(_cc(c), String(LevelFile.ENEMIES[ch]))
+		_spawn_mark(sp[0], sp[1], th)
 	_spawn_bridges()
 	_spawn_weak_floors()
 	_spawn_liquids()
@@ -182,3 +137,50 @@ func _build_custom_floor(path: String) -> void:
 		_spawn_hatch(stairs_cell)
 	_decorate(th, int(lv.get("decor", 0)) != 0)
 	_finish_floor()
+
+# объект на клетке по символу палитры (свои уровни и комнаты-заготовки)
+func _spawn_mark(c: Vector2i, ch: String, th: Dictionary) -> void:
+	var mobs: Array = biome["mobs"]
+	match ch:
+		"%": _spawn_crack(c, th)
+		"D", "d":
+			_make_door(c)
+			if doors.has(c):
+				(doors[c] as Dictionary)["trap"] = "" if ch == "D" else ["ambush", "rune"][randi() % 2]
+		"C": _spawn_chest(c, 1, Vector2i.ZERO)
+		"G": _spawn_chest(c, 2, Vector2i.ZERO)
+		"B": _spawn_barrel(c, Vector3.ZERO, randf() < 0.3)
+		"T":
+			var placed := false
+			for d: Vector2i in N4:
+				if not placed and _tile(c + d) == ROCK:
+					_spawn_torch(c, d, th["light"])
+					placed = true
+			if not placed:
+				var l := OmniLight3D.new()
+				l.light_color = th["light"]
+				l.light_energy = 1.6
+				l.omni_range = 9.0
+				l.position = _cc(c) + Vector3(0, 2.2, 0)
+				world_root.add_child(l)
+		"M":
+			merchant_cell = c
+			_spawn_merchant(c)
+		"A": _spawn_altar(c, _roll_relic())
+		"E": _spawn_event(c, ["devil", "fountain", "wheel", "shrine"][randi() % 4])
+		"^": _make_spikes(c)
+		"o":
+			if not _make_plate(c):
+				_make_spikes(c)
+		"v": _make_stalactite(c)
+		"Z":
+			_spawn_enemy(_cc(c), "boss")
+			boss_alive = true
+		"1": _spawn_enemy(_cc(c), String(mobs[randi() % mobs.size()]))
+		"2":
+			var k2: String = mobs[randi() % mobs.size()]
+			for q in range(randi_range(3, 4)):
+				_spawn_enemy(_cc(c) + Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6)), k2)
+		_:
+			if LevelFile.ENEMIES.has(ch):
+				_spawn_enemy(_cc(c), String(LevelFile.ENEMIES[ch]))

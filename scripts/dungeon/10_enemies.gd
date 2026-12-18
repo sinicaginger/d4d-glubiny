@@ -202,6 +202,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	st["speed"] = float(st["speed"]) * CFG.enemy_speed_mult
 	e.merge(st, true)
 	e["max_hp"] = e["hp"]
+	if edef != null and edef.brain != null:
+		e["brain"] = edef.brain   # своё поведение (EnemyDef → «Своё поведение»)
 	if String(e["ai"]) == "auto":
 		e["ai"] = _auto_ai(kind)
 	if kind == "boss":
@@ -371,6 +373,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		"fire_el", "imp": bc = Color(1.0, 0.5, 0.15)
 	e["base_color"] = bc
 	enemies.append(e)
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
 	return e
 
 func _auto_ai(kind: String) -> String:
@@ -442,6 +446,8 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
 	dmg *= 1.0 - float(e.get("arm", 0.0))
 	e["hp"] = float(e["hp"]) - dmg
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_hurt(EnemyHandle.new(self, e), dmg)
 	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
 	# лёгкий удар не сбивает замах: замахнувшегося врага останавливают только тяжёлое оружие, пинок или оглушение
 	var winding := String(e["state"]) == "windup" and stun <= 0.0 and push < 9.0
@@ -474,6 +480,8 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 
 func _kill_enemy(i: int) -> void:
 	var e: Dictionary = enemies[i]
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_death(EnemyHandle.new(self, e))
 	var en: Node3D = e["node"]
 	var pos := _ground(en.global_position)
 	kills += 1
@@ -1022,6 +1030,8 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 				e["gy"] = _fh(_cell_of(pos))
 			return
 		_:
+			if e.has("brain") and (e["brain"] as EnemyBrain).think(EnemyHandle.new(self, e), delta):
+				return
 			_enemy_chase(e, en, pos, dir, dist, delta, see, dy)
 			return
 	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
@@ -1150,25 +1160,7 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		e["hp"] = 0.0   # взрыв или споры — в _kill_enemy по on_death
 		return
 	if ai == "ranged" or ai == "caster":
-		var from := pos + Vector3(0, 1.1, 0)
-		# стреляют с упреждением
-		var lead := player.velocity * clampf(dist / 14.0, 0.0, 0.8)
-		lead.y = 0.0
-		var aim := pp + lead + Vector3(0, -0.2, 0) - from
-		var sh: Dictionary = e["shot"]
-		var n := int(sh.get("n", 1))
-		var ex := {"src": String(e["name"])}
-		match String(sh.get("fx", "none")):
-			"arrow": ex["elem"] = "arrow"
-			"burn": ex["burn"] = true
-			"poison": ex["poison"] = true
-			"slow": ex["slow"] = true
-			"homing": ex["ehoming"] = 1.6
-		for k in range(n):
-			var a := (float(k) - float(n - 1) * 0.5) * 0.16
-			_spawn_proj(from + dir * 0.5, aim.rotated(Vector3.UP, a), float(sh.get("speed", 10.0)), false, float(e["dmg"]),
-				sh.get("color", Color(0.9, 0.8, 0.5)), float(sh.get("size", 0.8)), ex.duplicate())
-		e["cd"] = randf_range(1.4, 2.4) / float(e["aggr"])
+		_enemy_shoot(e, pos, dir, dist)
 		return
 	if kind == "ogre" or kind == "boss" or kind == "golem":
 		_burst(pos + dir * 1.5, Color(0.6, 0.5, 0.4), 14, 5.0)
@@ -1180,6 +1172,29 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		if ai == "guard":
 			knock += dir * 6.0
 	e["cd"] = randf_range(0.6, 1.3) / float(e["aggr"])
+
+# выстрел по группе «Выстрел» из EnemyDef (стрелки, колдуны, скрипты-«мозги»)
+func _enemy_shoot(e: Dictionary, pos: Vector3, dir: Vector3, dist: float) -> void:
+	var pp := player.global_position
+	var from := pos + Vector3(0, 1.1, 0)
+	# стреляют с упреждением
+	var lead := player.velocity * clampf(dist / 14.0, 0.0, 0.8)
+	lead.y = 0.0
+	var aim := pp + lead + Vector3(0, -0.2, 0) - from
+	var sh: Dictionary = e["shot"]
+	var n := int(sh.get("n", 1))
+	var ex := {"src": String(e["name"])}
+	match String(sh.get("fx", "none")):
+		"arrow": ex["elem"] = "arrow"
+		"burn": ex["burn"] = true
+		"poison": ex["poison"] = true
+		"slow": ex["slow"] = true
+		"homing": ex["ehoming"] = 1.6
+	for k in range(n):
+		var a := (float(k) - float(n - 1) * 0.5) * 0.16
+		_spawn_proj(from + dir * 0.5, aim.rotated(Vector3.UP, a), float(sh.get("speed", 10.0)), false, float(e["dmg"]),
+			sh.get("color", Color(0.9, 0.8, 0.5)), float(sh.get("size", 0.8)), ex.duplicate())
+	e["cd"] = randf_range(1.4, 2.4) / float(e["aggr"])
 
 func _summon(pos: Vector3, kind: String, n: int) -> void:
 	var cnt := 0

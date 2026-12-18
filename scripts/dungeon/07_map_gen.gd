@@ -119,7 +119,11 @@ func _gen_map() -> void:
 	var want := CFG.rooms_per_floor - 1 + mini(floor_level, 4)
 	var tries := 0
 	var boss_floor := _is_boss_floor()
-	while feats.size() < want and tries < 400:
+	# «Готовые комнаты»: сцены из res://rooms (07c_prefabs.gd); если их нет — обычный генератор
+	var prefabs: bool = _prefab_mode() and _place_prefabs(want)
+	if not prefabs:
+		prefab_mask = PackedByteArray()
+	while not prefabs and feats.size() < want and tries < 400:
 		tries += 1
 		var kind := "hall"
 		var roll := rng.randf() * total
@@ -165,30 +169,31 @@ func _gen_map() -> void:
 		_carve_feature(f2, noise)
 		feats.append(f2)
 
-	# соединяем: минимальное остовное дерево + пара петель
-	var connected: Array[int] = [0]
-	var rest: Array[int] = []
-	for i in range(1, feats.size()):
-		rest.append(i)
-	while not rest.is_empty():
-		var best_a := 0
-		var best_b := 0
-		var bd := 1e9
-		for a: int in connected:
-			for b: int in rest:
-				var d := Vector2(feats[a]["center"] - feats[b]["center"]).length()
-				if d < bd:
-					bd = d
-					best_a = a
-					best_b = b
-		_carve_tunnel(feats[best_a]["center"], feats[best_b]["center"], noise)
-		connected.append(best_b)
-		rest.erase(best_b)
-	for k in range(rng.randi_range(mini(CFG.extra_loops_min, CFG.extra_loops_max), maxi(CFG.extra_loops_min, CFG.extra_loops_max))):
-		var a2 := rng.randi() % feats.size()
-		var b2 := rng.randi() % feats.size()
-		if a2 != b2:
-			_carve_tunnel(feats[a2]["center"], feats[b2]["center"], noise)
+	if not prefabs:
+		# соединяем: минимальное остовное дерево + пара петель
+		var connected: Array[int] = [0]
+		var rest: Array[int] = []
+		for i in range(1, feats.size()):
+			rest.append(i)
+		while not rest.is_empty():
+			var best_a := 0
+			var best_b := 0
+			var bd := 1e9
+			for a: int in connected:
+				for b: int in rest:
+					var d := Vector2(feats[a]["center"] - feats[b]["center"]).length()
+					if d < bd:
+						bd = d
+						best_a = a
+						best_b = b
+			_carve_tunnel(feats[best_a]["center"], feats[best_b]["center"], noise)
+			connected.append(best_b)
+			rest.erase(best_b)
+		for k in range(rng.randi_range(mini(CFG.extra_loops_min, CFG.extra_loops_max), maxi(CFG.extra_loops_min, CFG.extra_loops_max))):
+			var a2 := rng.randi() % feats.size()
+			var b2 := rng.randi() % feats.size()
+			if a2 != b2:
+				_carve_tunnel(feats[a2]["center"], feats[b2]["center"], noise)
 
 	# убираем недостижимые клетки
 	start_cell = feats[0]["center"]
@@ -427,7 +432,7 @@ func _add_closets() -> Array[Dictionary]:
 		var room_c := c + d * (plen + 2)
 		for k in range(1, plen + 1):
 			var pc := c + d * k
-			if not _inb(pc.x, pc.y):
+			if not _inb(pc.x, pc.y) or (prefab_mask.size() > 0 and prefab_mask[_idx(pc.x, pc.y)] == 1):
 				ok = false
 			for s in [-1, 1]:
 				if _tile(pc + side * s) != ROCK:
@@ -437,6 +442,8 @@ func _add_closets() -> Array[Dictionary]:
 				var cc := room_c + Vector2i(xx, yy)
 				if not _inb(cc.x, cc.y) or _tile(cc) != ROCK:
 					ok = false
+				elif prefab_mask.size() > 0 and prefab_mask[_idx(cc.x, cc.y)] == 1:
+					ok = false   # не врезаться в комнату-заготовку
 		if not ok:
 			continue
 		var secret := rng.randf() < 0.45
