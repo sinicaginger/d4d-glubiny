@@ -1,0 +1,752 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tavern/tavern.gd" id="1_tav"]
+[ext_resource type="Script" path="res://scripts/tavern/station.gd" id="2_st"]
+[ext_resource type="Script" path="res://scripts/common/fps_player.gd" id="3_pl"]
+
+[sub_resource type="StandardMaterial3D" id="m_floor"]
+albedo_color = Color(0.36, 0.24, 0.14, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_plank"]
+albedo_color = Color(0.3, 0.2, 0.12, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_wall"]
+albedo_color = Color(0.42, 0.36, 0.3, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_stone"]
+albedo_color = Color(0.38, 0.36, 0.34, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_wood"]
+albedo_color = Color(0.45, 0.29, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_dark"]
+albedo_color = Color(0.2, 0.13, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_black"]
+albedo_color = Color(0.05, 0.04, 0.04, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_fire"]
+albedo_color = Color(1.0, 0.5, 0.15, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1.0, 0.45, 0.1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="StandardMaterial3D" id="m_candle"]
+albedo_color = Color(1.0, 0.9, 0.7, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1.0, 0.8, 0.4, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="StandardMaterial3D" id="m_iron"]
+albedo_color = Color(0.3, 0.3, 0.32, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="m_green"]
+albedo_color = Color(0.3, 0.8, 0.4, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(0.3, 0.9, 0.4, 1)
+emission_energy_multiplier = 1.0
+
+[sub_resource type="StandardMaterial3D" id="m_red"]
+albedo_color = Color(0.8, 0.2, 0.25, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(0.9, 0.2, 0.2, 1)
+emission_energy_multiplier = 1.0
+
+[sub_resource type="StandardMaterial3D" id="m_blue"]
+albedo_color = Color(0.3, 0.4, 0.9, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(0.3, 0.5, 1.0, 1)
+emission_energy_multiplier = 1.0
+
+[sub_resource type="StandardMaterial3D" id="m_paper"]
+albedo_color = Color(0.85, 0.78, 0.6, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_door"]
+albedo_color = Color(0.4, 0.25, 0.12, 1)
+roughness = 0.9
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.03, 0.02, 0.02, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.33, 0.25, 1)
+ambient_light_energy = 0.3
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.6
+fog_enabled = true
+fog_light_color = Color(0.08, 0.05, 0.03, 1)
+fog_density = 0.02
+
+[sub_resource type="CapsuleShape3D" id="cap"]
+radius = 0.35
+height = 1.6
+
+[node name="Tavern" type="Node3D"]
+script = ExtResource("1_tav")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="Floor" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(16.4, 0.2, 12.4)
+material = SubResource("m_floor")
+
+[node name="Plank0" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank1" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank2" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank3" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank4" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank5" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank6" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank7" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.005, 0)
+use_collision = false
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Ceiling" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7, 0)
+use_collision = true
+size = Vector3(16.4, 0.2, 12.4)
+material = SubResource("m_dark")
+
+[node name="WallNorth" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -6.2)
+use_collision = true
+size = Vector3(16.4, 3.6, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallSouthL" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 1.8, 6.2)
+use_collision = true
+size = Vector3(7.2, 3.6, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallSouthR" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 1.8, 6.2)
+use_collision = true
+size = Vector3(7.2, 3.6, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallSouthTop" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 6.2)
+use_collision = true
+size = Vector3(2.0, 1.2, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 1.8, 0)
+use_collision = true
+size = Vector3(0.4, 3.6, 12.4)
+material = SubResource("m_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 1.8, 0)
+use_collision = true
+size = Vector3(0.4, 3.6, 12.4)
+material = SubResource("m_wall")
+
+[node name="Beam0" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.45, 0)
+use_collision = false
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam1" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 3.45, 0)
+use_collision = false
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam2" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 0)
+use_collision = false
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam3" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 3.45, 0)
+use_collision = false
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam4" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.45, 0)
+use_collision = false
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Door" type="CSGBox3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 6.3)
+use_collision = true
+size = Vector3(2.0, 2.5, 0.12)
+material = SubResource("m_door")
+
+[node name="Bar" type="Node3D" parent="."]
+
+[node name="Counter" type="CSGBox3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, -3.9)
+use_collision = true
+size = Vector3(6.4, 1.1, 0.9)
+material = SubResource("m_wood")
+
+[node name="CounterTop" type="CSGBox3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, -3.9)
+use_collision = true
+size = Vector3(6.6, 0.08, 1.1)
+material = SubResource("m_dark")
+
+[node name="ShelfLow" type="CSGBox3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -5.85)
+use_collision = false
+size = Vector3(6.0, 0.08, 0.5)
+material = SubResource("m_dark")
+
+[node name="ShelfHigh" type="CSGBox3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, -5.85)
+use_collision = false
+size = Vector3(6.0, 0.08, 0.5)
+material = SubResource("m_dark")
+
+[node name="Bottle0" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle1" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle2" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9000000000000001, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_blue")
+
+[node name="Bottle3" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.050000000000000266, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle4" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7999999999999998, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_green")
+
+[node name="Bottle5" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_green")
+
+[node name="Bottle6" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4999999999999996, 1.5999999999999999, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle7" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_blue")
+
+[node name="Bottle8" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle9" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9000000000000001, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle10" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.050000000000000266, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle11" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.7999999999999998, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle12" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle13" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4999999999999996, 2.4000000000000004, -5.85)
+use_collision = false
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="BarrelL" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.55, -5.2)
+use_collision = true
+radius = 0.5
+height = 1.1
+sides = 12
+material = SubResource("m_wood")
+
+[node name="BarrelR" type="CSGCylinder3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0.55, -5.2)
+use_collision = true
+radius = 0.5
+height = 1.1
+sides = 12
+material = SubResource("m_wood")
+
+[node name="Barkeeper" type="Node3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, -4.9)
+script = ExtResource("2_st")
+shop_id = "bar"
+sprite = "merchant"
+tint = Color(0.9, 1.0, 0.9, 1)
+
+[node name="Trader" type="Node3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0, -4.9)
+script = ExtResource("2_st")
+shop_id = "trader"
+sprite = "merchant"
+tint = Color(1.0, 0.9, 0.6, 1)
+
+[node name="BarLight" type="OmniLight3D" parent="Bar"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -4.4)
+light_color = Color(1.0, 0.75, 0.45, 1)
+light_energy = 1.1
+omni_range = 7.0
+shadow_enabled = true
+
+[node name="Fireplace" type="Node3D" parent="."]
+
+[node name="Stone" type="CSGBox3D" parent="Fireplace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 1.3, 0)
+use_collision = true
+size = Vector3(0.8, 2.6, 2.6)
+material = SubResource("m_stone")
+
+[node name="Hearth" type="CSGBox3D" parent="Fireplace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.25, 0.5, 0)
+use_collision = false
+size = Vector3(0.2, 1.0, 1.5)
+material = SubResource("m_black")
+
+[node name="Fire" type="CSGBox3D" parent="Fireplace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.15, 0.3, 0)
+use_collision = false
+size = Vector3(0.3, 0.45, 1.0)
+material = SubResource("m_fire")
+
+[node name="Mantel" type="CSGBox3D" parent="Fireplace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4, 1.6, 0)
+use_collision = false
+size = Vector3(1.0, 0.12, 2.8)
+material = SubResource("m_dark")
+
+[node name="FireLight" type="OmniLight3D" parent="Fireplace"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.9, 0)
+light_color = Color(1.0, 0.55, 0.2, 1)
+light_energy = 2.2
+omni_range = 10.0
+shadow_enabled = true
+
+[node name="Tables" type="Node3D" parent="."]
+
+[node name="Table0" type="Node3D" parent="Tables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 0.5)
+
+[node name="Top" type="CSGCylinder3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+use_collision = true
+radius = 0.85
+height = 0.08
+sides = 16
+material = SubResource("m_wood")
+
+[node name="Leg" type="CSGCylinder3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+use_collision = true
+radius = 0.12
+height = 0.8
+sides = 8
+material = SubResource("m_dark")
+
+[node name="Stool0" type="CSGCylinder3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.25, 0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Stool1" type="CSGCylinder3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, 1.0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Stool2" type="CSGCylinder3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, -1.0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Candle" type="CSGCylinder3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.93, 0.1)
+use_collision = false
+radius = 0.05
+height = 0.18
+sides = 6
+material = SubResource("m_candle")
+
+[node name="CandleLight" type="OmniLight3D" parent="Tables/Table0"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.25, 0.1)
+light_color = Color(1.0, 0.75, 0.4, 1)
+light_energy = 1.0
+omni_range = 4.5
+shadow_enabled = true
+
+[node name="Table1" type="Node3D" parent="Tables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0, 2.2)
+
+[node name="Top" type="CSGCylinder3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+use_collision = true
+radius = 0.85
+height = 0.08
+sides = 16
+material = SubResource("m_wood")
+
+[node name="Leg" type="CSGCylinder3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+use_collision = true
+radius = 0.12
+height = 0.8
+sides = 8
+material = SubResource("m_dark")
+
+[node name="Stool0" type="CSGCylinder3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.25, 0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Stool1" type="CSGCylinder3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, 1.0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Stool2" type="CSGCylinder3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, -1.0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Candle" type="CSGCylinder3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.93, 0.1)
+use_collision = false
+radius = 0.05
+height = 0.18
+sides = 6
+material = SubResource("m_candle")
+
+[node name="CandleLight" type="OmniLight3D" parent="Tables/Table1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.25, 0.1)
+light_color = Color(1.0, 0.75, 0.4, 1)
+light_energy = 1.0
+omni_range = 4.5
+shadow_enabled = true
+
+[node name="Table2" type="Node3D" parent="Tables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.0, 0, 0.3)
+
+[node name="Top" type="CSGCylinder3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+use_collision = true
+radius = 0.85
+height = 0.08
+sides = 16
+material = SubResource("m_wood")
+
+[node name="Leg" type="CSGCylinder3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+use_collision = true
+radius = 0.12
+height = 0.8
+sides = 8
+material = SubResource("m_dark")
+
+[node name="Stool0" type="CSGCylinder3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.25, 0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Stool1" type="CSGCylinder3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, 1.0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Stool2" type="CSGCylinder3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, -1.0)
+use_collision = false
+radius = 0.25
+height = 0.5
+sides = 8
+material = SubResource("m_wood")
+
+[node name="Candle" type="CSGCylinder3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.93, 0.1)
+use_collision = false
+radius = 0.05
+height = 0.18
+sides = 6
+material = SubResource("m_candle")
+
+[node name="CandleLight" type="OmniLight3D" parent="Tables/Table2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.25, 0.1)
+light_color = Color(1.0, 0.75, 0.4, 1)
+light_energy = 1.0
+omni_range = 4.5
+shadow_enabled = true
+
+[node name="Merchants" type="Node3D" parent="."]
+
+[node name="Smith" type="Node3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6, 0, -2.6)
+script = ExtResource("2_st")
+shop_id = "smith"
+sprite = "merchant"
+tint = Color(0.85, 0.75, 0.7, 1)
+
+[node name="Anvil" type="CSGBox3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.4, -2.6)
+use_collision = true
+size = Vector3(0.9, 0.8, 0.5)
+material = SubResource("m_iron")
+
+[node name="Alchemist" type="Node3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6, 0, 2.6)
+script = ExtResource("2_st")
+shop_id = "alchemist"
+sprite = "merchant"
+tint = Color(0.7, 1.0, 0.8, 1)
+
+[node name="AlchemyTable" type="CSGBox3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.45, 2.6)
+use_collision = true
+size = Vector3(0.8, 0.9, 1.6)
+material = SubResource("m_wood")
+
+[node name="Flask0" type="CSGCylinder3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 2.0)
+use_collision = false
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_green")
+
+[node name="Flask1" type="CSGCylinder3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 2.4)
+use_collision = false
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_red")
+
+[node name="Flask2" type="CSGCylinder3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 2.8)
+use_collision = false
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_blue")
+
+[node name="Flask3" type="CSGCylinder3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 3.2)
+use_collision = false
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_green")
+
+[node name="Scout" type="Node3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0, 4.6)
+script = ExtResource("2_st")
+shop_id = "scout"
+sprite = "merchant"
+tint = Color(0.8, 0.85, 1.0, 1)
+
+[node name="MapTable" type="CSGBox3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.45, 3.4)
+use_collision = true
+size = Vector3(1.6, 0.9, 0.9)
+material = SubResource("m_wood")
+
+[node name="MapPaper" type="CSGBox3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.91, 3.4)
+use_collision = false
+size = Vector3(1.3, 0.02, 0.7)
+material = SubResource("m_paper")
+
+[node name="ShopLight1" type="OmniLight3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 2.6, 0)
+light_color = Color(1.0, 0.8, 0.55, 1)
+light_energy = 1.0
+omni_range = 7.0
+shadow_enabled = true
+
+[node name="ShopLight2" type="OmniLight3D" parent="Merchants"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2.6, 4.0)
+light_color = Color(1.0, 0.8, 0.55, 1)
+light_energy = 1.2
+omni_range = 6.0
+shadow_enabled = true
+
+[node name="Exit" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.4)
+script = ExtResource("2_st")
+shop_id = "exit"
+sprite = ""
+tint = Color(1, 1, 1, 1)
+
+[node name="DoorLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 5.2)
+light_color = Color(0.6, 1.0, 0.7, 1)
+light_energy = 0.8
+omni_range = 4.0
+shadow_enabled = true
+
+[node name="Player" type="CharacterBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 2.5)
+script = ExtResource("3_pl")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = SubResource("cap")
+
+[node name="Head" type="Node3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Player/Head"]
+current = true
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Overlay" type="Control" parent="UI"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

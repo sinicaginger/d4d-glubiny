@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://dsqmww8llyihb"]
 
-[ext_resource type="Script" uid="uid://bs3i7f28plf3b" path="res://roguelike.gd" id="1_ig7tw"]
+[ext_resource type="Script" uid="uid://bs3i7f28plf3b" path="res://prototypes/roguelike.gd" id="1_ig7tw"]
 
 [node name="Node3D" type="Node3D" unique_id=996080884]
 script = ExtResource("1_ig7tw")

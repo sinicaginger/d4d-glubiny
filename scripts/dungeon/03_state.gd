@@ -1,0 +1,162 @@
+extends "res://scripts/dungeon/02_api.gd"
+# ГЛУБИНЫ · подземелье · все переменные состояния подземелья
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
+
+# ───────────────────────── СОСТОЯНИЕ ─────────────────────────
+
+var scr := "play"
+var sv: Dictionary = {}
+var cls := 0
+var biome: Dictionary = {}
+var end_won := false
+var end_stats := ""
+var menu_from := "title"
+var menu: Array[String] = []
+var menu_ids: Array[String] = []
+var rects: Array[Rect2] = []
+var dlg := ""
+var dchars := 0.0
+var tcache: Dictionary = {}
+
+var floor_level := 1
+var kills := 0
+var run_gold := 0
+var level := 1
+var xp := 0
+var player_hp := BASE_HP
+var max_hp := BASE_HP
+var stamina := MAX_STAMINA
+var mana := BASE_MANA
+var max_mana := BASE_MANA
+var armor := 0.0
+var dmg_bonus := 0.0
+var crit := 0.03
+var speed_bonus := 0.0
+var lifesteal := 0.0
+var stam_regen_bonus := 0.0
+var S: Dictionary = {}
+var relics: Array[String] = []
+var timed: Dictionary = {}
+var potion_map: Dictionary = {}
+var identified: Dictionary = {}
+
+var inv: Array[Dictionary] = []
+var equip: Dictionary = {}
+var hot_sel := 0
+var held: Dictionary = {}
+var shop_offers: Array[Dictionary] = []
+
+# карта
+var grid := PackedByteArray()
+var ceil_h := PackedFloat32Array()
+var cave_map := PackedByteArray()
+var pool_map := PackedByteArray()
+var explored := PackedByteArray()
+var flow := PackedInt32Array()
+var feats: Array[Dictionary] = []
+var start_cell := Vector2i.ZERO
+var stairs_cell := Vector2i(-1, -1)
+var merchant_cell := Vector2i(-1, -1)
+var crack_nodes: Dictionary = {}
+var gen_rng := RandomNumberGenerator.new()
+var theme: Dictionary = {}
+
+# сцена
+var player: CharacterBody3D
+var head: Node3D
+var cam: Camera3D
+var lantern: OmniLight3D
+var env: Environment
+var world_root: Node3D
+var fx_mesh: BoxMesh
+var orb_nodes: Array[Sprite3D] = []
+var orb_ang := 0.0
+
+var enemies: Array[Dictionary] = []
+var projectiles: Array[Dictionary] = []
+var pickups: Array[Dictionary] = []
+var barrels: Array[Dictionary] = []
+var interacts: Array[Dictionary] = []
+var fx: Array[Dictionary] = []
+var torch_lights: Array[OmniLight3D] = []
+
+# игрок
+var attack_cd := 0.0
+var swing_t := 0.0
+var swing_pending := false
+var blocking := false
+var block_t := 0.0
+var block_vis := 0.0
+var guard_break := 0.0
+var iframes := 0.0
+var knock := Vector3.ZERO
+var bob := 0.0
+var shake := 0.0
+var hurt_flash := 0.0
+var gold_flash := 0.0
+var relic_flash := 0.0
+var banner_t := 0.0
+var banner_text := ""
+var focus_enemy: Dictionary = {}
+var focus_t := 0.0
+var cur_interact: Dictionary = {}
+var reveal_t := 0.0
+var flow_t := 0.0
+var flow_from := Vector2i(-999, -999)
+var big_map := false
+var crack_hint_t := 0.0
+var pool_tick := 0.0
+var poison_tick := 0.0
+var _t := 0.0
+
+# интерфейс
+var overlay: Control
+var hud_layer: CanvasLayer
+var hot_slots: Array[Dictionary] = []
+var inv_root: Control
+var inv_title: Label
+var stats_label: Label
+var detail_label: Label
+var inv_hint: Label
+var slot_w: Dictionary = {}
+var shop_panel: Control
+var shop_slots: Array[Dictionary] = []
+var held_icon: TextureRect
+var relic_box: HFlowContainer
+var tex_bat: Texture2D
+var tex_slime: Texture2D
+var help_from := "title"
+var pool_hint_t := 0.0
+var traps: Array[Dictionary] = []
+var spirit_t := 0.0
+var mouse_sens := MOUSE_SENS
+var boss_alive := false
+var hole_map := PackedByteArray()
+var ore_map := PackedByteArray()
+var chunk_nodes: Dictionary = {}
+var geo_mat: StandardMaterial3D
+var coll_body: StaticBody3D
+var rock_hp: Dictionary = {}
+var doors: Dictionary = {}
+var plates: Array[Dictionary] = []
+var boulders: Array[Dictionary] = []
+var stalactites: Array[Dictionary] = []
+var weak_floors: Dictionary = {}
+var falling_rocks: Array[Dictionary] = []
+var cavein_t := 30.0
+var hunt_t := 80.0
+var hunt_n := 3
+var floor_time := 0.0
+var kick_cd := 0.0
+var kick_t := 0.0
+var falling := 0.0
+var compass_on := false
+var pend_k := 0
+var tav_portrait: Texture2D
+# текущая локация (выбрана на карте мира) и этаж внутри неё
+var loc: Dictionary = {}
+var run_floor := 1
+var last_floor := 3
+var level_boss := false
+var level_hunters := true
+var bridge_cells: Array = []

@@ -10,10 +10,14 @@ config_version=5
 
 [application]
 
-config/name="D4D"
-run/main_scene="res://crawler.tscn"
+config/name="Глубины"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+Game="*res://scripts/autoload/game.gd"
 
 [display]
 

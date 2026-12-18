@@ -1,0 +1,138 @@
+extends "res://scripts/dungeon/01_data.gd"
+# ГЛУБИНЫ · подземелье · объявления функций, которые вызываются раньше, чем определены (генерируется автоматически)
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
+
+# Эти функции вызываются из «ранних» файлов, а написаны в «поздних».
+# GDScript требует, чтобы функция была объявлена в классе или его предках, поэтому здесь —
+# пустые заготовки; настоящий код в файле, указанном справа (он их переопределяет).
+# Файл генерируется автоматически — если добавишь функцию и Godot скажет «Function not found in base self»,
+# просто добавь сюда такую же заготовку.
+
+func _inv_bg_input(ev: InputEvent) -> void:
+	pass  # → 06_inventory.gd
+
+func _slot_hover(kind: String, key: Variant) -> void:
+	pass  # → 06_inventory.gd
+
+func _slot_input(ev: InputEvent, kind: String, key: Variant) -> void:
+	pass  # → 06_inventory.gd
+
+func _burst(pos: Vector3, col: Color, n: int, spd := 4.0) -> void:
+	pass  # → 07_map_gen.gd
+
+func _cc(c: Vector2i) -> Vector3:
+	return Vector3()  # → 07_map_gen.gd
+
+func _cell_of(p: Vector3) -> Vector2i:
+	return Vector2i()  # → 07_map_gen.gd
+
+func _idx(x: int, y: int) -> int:
+	return 0  # → 07_map_gen.gd
+
+func _look_flat() -> Vector3:
+	return Vector3()  # → 07_map_gen.gd
+
+func _popup(pos: Vector3, text: String, col: Color) -> void:
+	pass  # → 07_map_gen.gd
+
+func _walk(c: Vector2i) -> bool:
+	return false  # → 07_map_gen.gd
+
+func _wall_neighbors(c: Vector2i) -> int:
+	return 0  # → 07_map_gen.gd
+
+func _hit_door(c: Vector2i, power: int) -> bool:
+	return false  # → 08_hazards.gd
+
+func _flash_enemy(e: Dictionary) -> void:
+	pass  # → 10_enemies.gd
+
+func _gain_xp(amount: int) -> void:
+	pass  # → 10_enemies.gd
+
+func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
+	pass  # → 10_enemies.gd
+
+func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
+	pass  # → 10_enemies.gd
+
+func _noise_at(p: Vector3, radius: float) -> void:
+	pass  # → 10_enemies.gd
+
+func _spawn_enemy(pos: Vector3, kind: String) -> void:
+	pass  # → 10_enemies.gd
+
+func _summon(pos: Vector3, kind: String, n: int) -> void:
+	pass  # → 10_enemies.gd
+
+func _xp_need() -> int:
+	return 0  # → 10_enemies.gd
+
+func _break_barrel(i: int) -> void:
+	pass  # → 11_combat.gd
+
+func _drop_gold(pos: Vector3, amount: int) -> void:
+	pass  # → 11_combat.gd
+
+func _drop_item(pos: Vector3, it: Dictionary, thrown := false) -> void:
+	pass  # → 11_combat.gd
+
+func _drop_relic(pos: Vector3, rid: String) -> void:
+	pass  # → 11_combat.gd
+
+func _nearest_enemy(pos: Vector3, maxd: float, skip: Array) -> Dictionary:
+	return {}  # → 11_combat.gd
+
+func _spawn_proj(pos: Vector3, dir: Vector3, spd: float, fp: bool, dmg: float, col: Color, big := 1.0, ex: Dictionary = {}) -> void:
+	pass  # → 11_combat.gd
+
+func _decorate(th: Dictionary, props := true) -> void:
+	pass  # → 12_run.gd
+
+func _end_run(won: bool) -> void:
+	pass  # → 12_run.gd
+
+func _finish_floor() -> void:
+	pass  # → 12_run.gd
+
+func _is_boss_floor() -> bool:
+	return false  # → 12_run.gd
+
+func _label3d(text: String, col: Color, y: float, size := 40) -> Label3D:
+	return null  # → 12_run.gd
+
+func _make_spikes(c: Vector2i) -> void:
+	pass  # → 12_run.gd
+
+func _make_theme() -> Dictionary:
+	return {}  # → 12_run.gd
+
+func _new_run(c: int) -> void:
+	pass  # → 12_run.gd
+
+func _next_floor() -> void:
+	pass  # → 12_run.gd
+
+func _spawn_altar(c: Vector2i, rid: String) -> void:
+	pass  # → 12_run.gd
+
+func _spawn_event(c: Vector2i, kind: String) -> void:
+	pass  # → 12_run.gd
+
+func _spawn_hatch(c: Vector2i) -> void:
+	pass  # → 12_run.gd
+
+func _spawn_merchant(c: Vector2i) -> void:
+	pass  # → 12_run.gd
+
+func _sprite3d(tex: Texture2D, px: float, y: float) -> Sprite3D:
+	return null  # → 12_run.gd
+
+func _draw_overlay() -> void:
+	pass  # → 13_hud.gd
+
+func _set_menu(labels: Array, ids: Array) -> void:
+	pass  # → 13_hud.gd
+
+func _set_scr(s: String) -> void:
+	pass  # → dungeon.gd
