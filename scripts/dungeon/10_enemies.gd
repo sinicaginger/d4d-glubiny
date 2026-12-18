@@ -16,7 +16,9 @@ func _populate(far_f: Dictionary) -> void:
 	for f: Dictionary in feats:
 		if f == feats[0] or f.get("merchant", false):
 			continue
-		var n := clampi(int(f["cells"]) / 16, 2, 5) + fl / 4
+		var n := int(round(float(clampi(int(f["cells"]) / 16, 2, 5) + fl / 4) * float(f.get("emult", 1.0))))
+		if bool(f.get("no_mobs", false)):
+			n = 0
 		if f == far_f and _is_boss_floor():
 			_spawn_enemy(_cc(f["center"]), "boss")
 			boss_alive = true
@@ -61,7 +63,9 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
 		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
 		"stun": 0.0, "think": randf() * 0.4, "y": 0.0, "rad": 0.4, "burn_t": 0.0, "burn_tick": 0.0, "slow_t": 0.0,
-		"poison_t": 0.0, "face": Vector3.FORWARD, "orb_cd": 0.0, "skill_cd": randf_range(2.0, 4.0), "arm": 0.0}
+		"poison_t": 0.0, "face": Vector3.FORWARD, "orb_cd": 0.0, "skill_cd": randf_range(2.0, 4.0), "arm": 0.0,
+		"ai": "auto", "flying": false, "climb": 0.65, "poise": 0.0, "aggr": 1.0, "gy": pos.y, "vy": 0.0,
+		"slot": randf_range(-PI, PI), "dodge_cd": randf_range(1.0, 3.0)}
 	var st := {}
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if kind == "boss":
@@ -78,7 +82,17 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 	st["speed"] = float(st["speed"]) * CFG.enemy_speed_mult
 	e.merge(st, true)
 	e["max_hp"] = e["hp"]
-	var root := Node3D.new()
+	if String(e["ai"]) == "auto":
+		e["ai"] = _auto_ai(kind)
+	if kind in ["bat", "ghost", "wraith", "fire_el"]:
+		e["flying"] = true
+	if kind == "boss":
+		e["flying"] = true
+		e["poise"] = 1.0
+	if kind == "spider" and float(e["climb"]) < 2.4:
+		e["climb"] = 2.5
+	if kind in ["ogre", "golem"]:
+		e["poise"] = maxf(float(e["poise"]), 0.8)
 	var tex: Texture2D
 	var px := 0.07
 	var hpx := 16.0
@@ -185,7 +199,31 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 		hpx = float(tex.get_height())
 		px = edef.height_m / hpx
 		by = edef.hover_m
-	var spr := _sprite3d(tex, px, hpx * px * 0.5)
+	# враг — сцена: своя (EnemyDef.scene), иначе scenes/entities/enemies/<id>.tscn, иначе общая enemy.tscn
+	var root: Node3D = null
+	if edef != null and edef.scene != null:
+		root = edef.scene.instantiate() as Node3D
+	if root == null:
+		root = _inst("res://scenes/entities/enemies/%s.tscn" % kind)
+	if root == null:
+		root = _inst("res://scenes/entities/enemy.tscn")
+	var spr := root.get_node_or_null("Sprite") as Sprite3D
+	if spr == null:
+		spr = _sprite3d(tex, px, hpx * px * 0.5)
+		root.add_child(spr)
+	if edef != null and edef.texture != null:
+		spr.texture = null
+	if spr.texture == null:
+		# картинки в сцене нет — рисуем кодом (или берём sprites/<имя>.png), сохраняя задуманный рост
+		if tex.get_height() != int(hpx):
+			px = hpx * px / float(tex.get_height())
+			hpx = float(tex.get_height())
+		spr.texture = tex
+		spr.pixel_size = px
+		spr.position.y = hpx * px * 0.5
+	else:
+		hpx = float(spr.texture.get_height())
+		px = spr.pixel_size
 	if kind == "ghost" or kind == "wraith" or (kind == "boss" and String(e["bk"]) == "sorrow"):
 		spr.modulate = Color(1, 1, 1, 0.75)
 		spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
@@ -198,12 +236,17 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 		fl2.omni_range = 4.0
 		fl2.position.y = 0.6
 		root.add_child(fl2)
-	root.add_child(spr)
 	e["spr"] = spr
+	e["spr_y"] = spr.position.y
+	e["shadow"] = root.get_node_or_null("Shadow")
 	e["base_mod"] = spr.modulate
 	e["h"] = hpx * px
 	e["y"] = by
-	root.position = Vector3(pos.x, by, pos.z)
+	var g := _fh(_cell_of(pos))
+	e["gy"] = g
+	e["home"] = Vector3(pos.x, g, pos.z)
+	e["wander"] = e["home"]
+	root.position = Vector3(pos.x, g + by, pos.z)
 	world_root.add_child(root)
 	e["node"] = root
 	var bc := Color(0.7, 0.15, 0.15)
@@ -214,14 +257,33 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 	e["base_color"] = bc
 	enemies.append(e)
 
+func _auto_ai(kind: String) -> String:
+	match kind:
+		"rat", "bat", "imp", "hound": return "swarm"
+		"spider": return "leaper"
+		"archer", "ghost", "fire_el": return "ranged"
+		"cultist", "necro": return "caster"
+		"ogre", "golem", "beetle": return "charger"
+		"bloater": return "exploder"
+		"guard": return "guard"
+		"mimic": return "ambusher"
+	return "melee"
+
 func _flash_enemy(e: Dictionary) -> void:
 	var spr: Sprite3D = e["spr"]
 	spr.modulate = Color(1, 0.3, 0.3, (e["base_mod"] as Color).a)
 	var tw := spr.create_tween()
 	tw.tween_property(spr, "modulate", e["base_mod"], 0.15)
 
+func _pool_hurts(c: Vector2i) -> bool:
+	var pn := _liq(c)
+	return pn == "лава" or pn == "кислота" or pn == "пустота"
+
+func _in_water(c: Vector2i) -> bool:
+	return pool_map.size() > 0 and _inb(c.x, c.y) and pool_map[_idx(c.x, c.y)] == 1 and not _pool_hurts(c)
+
 func _alert(e: Dictionary) -> void:
-	if bool(e["aggro"]) or timed.has("invis"):
+	if bool(e["aggro"]) or timed.has("invis") or bool(e.get("dormant", false)):
 		return
 	e["aggro"] = true
 	var en: Node3D = e["node"]
@@ -229,13 +291,17 @@ func _alert(e: Dictionary) -> void:
 	for o: Dictionary in enemies:
 		if not bool(o["aggro"]):
 			var on: Node3D = o["node"]
-			if on.global_position.distance_to(en.global_position) < 7.0:
+			if on.global_position.distance_to(en.global_position) < 7.0 and not bool(o.get("dormant", false)):
 				o["aggro"] = true
 
 func _noise_at(p: Vector3, radius: float) -> void:
 	for e: Dictionary in enemies:
 		var en: Node3D = e["node"]
-		if not bool(e["aggro"]) and en.global_position.distance_to(p) < radius and _los(en.global_position, p):
+		if bool(e.get("dormant", false)):
+			if bool(e.get("sleeper", false)) and en.global_position.distance_to(p) < radius * 0.6:
+				_wake(e)
+			continue
+		if not bool(e["aggro"]) and en.global_position.distance_to(p) < radius and _los(en.global_position + Vector3(0, 0.6, 0), p):
 			_alert(e)
 
 func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
@@ -245,15 +311,25 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	var is_crit := randf() < crit
 	if is_crit:
 		dmg *= 2.0
-	if not bool(e["aggro"]):
+	if bool(e.get("dormant", false)):
+		dmg *= 2.5   # удар по спящему
+		_wake(e)
+	elif not bool(e["aggro"]):
 		dmg *= 1.5
 		_alert(e)
+	# щитоносец: спереди почти неуязвим — заходи сбоку, бей пинком или стреляй в спину
+	if String(e["ai"]) == "guard" and float(e.get("guard_down", 0.0)) <= 0.0:
+		var face: Vector3 = e["face"]
+		var hd := Vector3(dir.x, 0, dir.z).normalized()
+		if face.dot(hd) < -0.3:
+			dmg *= 0.12
+			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
 	if String(e["kind"]) == "boss" and not focus_enemy.is_empty() and not is_same(focus_enemy, e):
 		pass
 	dmg *= 1.0 - float(e.get("arm", 0.0))
 	e["hp"] = float(e["hp"]) - dmg
-	var heavy := String(e["kind"]) == "ogre" or String(e["kind"]) == "boss"
-	e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * push * (0.2 if heavy else 1.0)
+	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
+	e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * push * (1.0 - float(e.get("poise", 0.0)) * 0.8)
 	if stun > 0.0 and not heavy:
 		e["stun"] = maxf(float(e["stun"]), stun)
 		e["state"] = "chase"
@@ -272,7 +348,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	_flash_enemy(e)
 	var en: Node3D = e["node"]
 	var top := float(e["h"]) + float(e["y"])
-	_popup(en.global_position + Vector3(0, top - float(e["y"]), 0), str(int(round(dmg))) + ("!" if is_crit else ""),
+	_dmg_popup(en.global_position + Vector3(0, top - float(e["y"]), 0), str(int(round(dmg))) + ("!" if is_crit else ""),
 		Color(1.0, 0.8, 0.2) if is_crit else Color.WHITE)
 	_burst(en.global_position + Vector3(0, float(e["h"]) * 0.5, 0), e["base_color"], 5)
 	focus_enemy = e
@@ -281,9 +357,11 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 func _kill_enemy(i: int) -> void:
 	var e: Dictionary = enemies[i]
 	var en: Node3D = e["node"]
-	var pos := en.global_position
-	pos.y = 0.0
+	var pos := _ground(en.global_position)
 	kills += 1
+	if String(e["ai"]) == "exploder" and not bool(e.get("exploded", false)) and not bool(e.get("fell", false)):
+		e["exploded"] = true
+		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
 	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
 	var g: int = int(e["gold"])
@@ -294,6 +372,8 @@ func _kill_enemy(i: int) -> void:
 		_drop_item(pos, _make_heal())
 	elif roll < 0.09 + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_potion())
+	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell:
+		_drop_item(pos + Vector3(0.3, 0, 0), _make_arrows(randi_range(2, 5)))
 	if bool(S.get("whisper", false)):
 		mana = minf(max_mana, mana + 6.0)
 	var kind: String = e["kind"]
@@ -398,6 +478,7 @@ func _spore_cloud(pos: Vector3, rad: float, hurt_enemies: bool) -> void:
 	pd.y = 0.0
 	if not hurt_enemies and pd.length() < rad:
 		timed["poison"] = maxf(float(timed.get("poison", 0.0)), 4.0)
+		last_hit_by = "ядовитые споры"
 		_hurt_player(3.0 + float(floor_level), pos, {}, false)
 
 func _gain_xp(amount: int) -> void:
@@ -480,9 +561,31 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		player_hp = 0.0
 		_end_run(false)
 
+func _e_climb(e: Dictionary) -> float:
+	return 99.0 if bool(e["flying"]) else float(e["climb"])
+
+# сдвиг врага с учётом стен, высот и лестниц
+func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
+	if bool(e["flying"]):
+		return _slide(pos, mv, float(e["rad"]))
+	var drop := 99.0 if float(e.get("kicked", 0.0)) > 0.0 else 4.6
+	return _slide(pos, mv, float(e["rad"]), _e_climb(e), drop)
+
+# сколько врагов сейчас «в атаке» рядом с героем (не больше N одновременно — остальные кружат и ждут)
+func _attackers() -> int:
+	var n := 0
+	for o: Dictionary in enemies:
+		var st: String = o["state"]
+		if st == "windup" or st == "charge" or st == "leap" or bool(o.get("token", false)):
+			n += 1
+	return n
+
 func _update_enemies(delta: float) -> void:
 	var pp := player.global_position
+	var pfeet := pp.y - 0.9
 	var invis := timed.has("invis")
+	var max_tokens := 2 + floor_level / 4
+	var tokens := _attackers()
 	for i in range(enemies.size() - 1, -1, -1):
 		var e: Dictionary = enemies[i]
 		var en: Node3D = e["node"]
@@ -504,6 +607,7 @@ func _update_enemies(delta: float) -> void:
 		e["slow_t"] = maxf(0.0, float(e["slow_t"]) - delta)
 		e["skill_cd"] = float(e["skill_cd"]) - delta
 		e["orb_cd"] = maxf(0.0, float(e["orb_cd"]) - delta)
+		e["dodge_cd"] = float(e["dodge_cd"]) - delta
 		if float(e["hp"]) <= 0.0:
 			_kill_enemy(i)
 			continue
@@ -516,23 +620,31 @@ func _update_enemies(delta: float) -> void:
 		var dir := to_p.normalized() if dist > 0.01 else Vector3.FORWARD
 		var rad: float = e["rad"]
 		var kind: String = e["kind"]
+		var flyer: bool = e["flying"]
 		var sl := 0.5 if float(e["slow_t"]) > 0.0 else 1.0
 		sl *= 1.0 - float(S.get("eslow", 0.0))
 		if timed.has("slowtime"):
 			sl *= 0.5
+		if webs.has(_cell_of(pos)) and kind != "spider":
+			sl *= 0.5
 		var v: Vector3 = e["vel"]
-		var flyer := kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or kind == "boss"
 		e["kicked"] = maxf(0.0, float(e.get("kicked", 0.0)) - delta)
+		# спящие и засады: ждут, пока не разбудят
+		if bool(e.get("dormant", false)):
+			if float(e["hp"]) < float(e["max_hp"]) or (dist < float(e.get("wake_r", 0.0)) and not invis):
+				_wake(e)
+			else:
+				_ground_enemy(e, en, pos, delta)
+				continue
 		if v.length_squared() > 0.01:
 			var want := pos + v * delta
-			var np := _slide(pos, v * delta, rad)
+			var np := _emove(e, pos, v * delta)
 			var fast := v.length() > 4.5 and (float(e["kicked"]) > 0.0 or float(e.get("hp", 1.0)) <= 0.0)
 			if fast and not flyer and _tile(_cell_of(want + v.normalized() * rad)) == CHASM:
-				# сбит в пропасть
 				e["fell"] = true
 				e["hp"] = 0.0
 				_popup(pos + Vector3(0, 1.4, 0), "в пропасть!", Color(1.0, 0.8, 0.4))
-			elif fast and np.distance_to(want) > v.length() * delta * 0.5 and float(e.get("slam_cd", 0.0)) <= 0.0:
+			elif fast and Vector2(np.x - want.x, np.z - want.z).length() > v.length() * delta * 0.5 and float(e.get("slam_cd", 0.0)) <= 0.0:
 				# удар о стену
 				e["slam_cd"] = 0.5
 				e["hp"] = float(e["hp"]) - (6.0 + v.length()) * _power()
@@ -542,18 +654,19 @@ func _update_enemies(delta: float) -> void:
 				shake = maxf(shake, 0.25)
 				_flash_enemy(e)
 				v = Vector3.ZERO
+				if String(e["ai"]) == "guard":
+					e["guard_down"] = 2.0
 			pos = np
 			e["vel"] = v.move_toward(Vector3.ZERO, 18.0 * delta)
 		e["slam_cd"] = maxf(0.0, float(e.get("slam_cd", 0.0)) - delta)
+		e["guard_down"] = maxf(0.0, float(e.get("guard_down", 0.0)) - delta)
 		var ecell := _cell_of(pos)
 		if not flyer:
 			if _tile(ecell) == CHASM and not bool(e.get("fell", false)):
 				e["fell"] = true
 				e["hp"] = 0.0
-				_popup(pos + Vector3(0, 1.4, 0), "в пропасть!", Color(1.0, 0.8, 0.4))
 			elif pool_map.size() > 0 and _inb(ecell.x, ecell.y) and pool_map[_idx(ecell.x, ecell.y)] == 1:
-				var epn: String = theme.get("pn", "")
-				if epn == "лава" or epn == "кислота" or epn == "пустота":
+				if _pool_hurts(ecell):
 					e["pool_t"] = float(e.get("pool_t", 0.0)) - delta
 					if float(e["pool_t"]) <= 0.0:
 						e["pool_t"] = 0.6
@@ -565,7 +678,11 @@ func _update_enemies(delta: float) -> void:
 		if float(e["stun"]) > 0.0:
 			e["stun"] = float(e["stun"]) - delta
 			spr.rotation.z = sin(_t * 20.0) * 0.15
+			if String(e["state"]) != "chase":
+				e["state"] = "chase"
+				e["token"] = false
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+			_ground_enemy(e, en, en.global_position, delta)
 			continue
 		spr.rotation.z = 0.0
 		if invis and bool(e["aggro"]):
@@ -588,20 +705,30 @@ func _update_enemies(delta: float) -> void:
 			var wd := wt - pos
 			wd.y = 0.0
 			if wd.length() > 0.3:
-				pos = _slide(pos, wd.normalized() * float(e["speed"]) * 0.35 * delta, rad)
+				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * 0.35 * delta)
+			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
 			if dist > 32.0:
 				e["aggro"] = false
 			if float(e["think"]) <= 0.0:
 				e["think"] = 0.3
+				# жетон атаки: ближний бой — не больше max_tokens врагов одновременно
+				if not bool(e.get("token", false)) and tokens < max_tokens and dist < 6.0:
+					e["token"] = true
+					tokens += 1
+				elif bool(e.get("token", false)) and dist > 9.0:
+					e["token"] = false
+					tokens -= 1
 				if not doors.is_empty() and not flyer and kind != "rat" and kind != "spider" and kind != "slime":
 					for dn: Vector2i in N4:
 						var dc := ecell + dn
 						if doors.has(dc) and not bool((doors[dc] as Dictionary)["open"]) and dist < 18.0:
 							_open_door(doors[dc], false, kind == "ogre" or kind == "golem")
 							break
+			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 			_enemy_ai(e, en, pos, dir, dist, delta * sl)
 			pos = en.global_position
+		# не налезать друг на друга
 		for o: Dictionary in enemies:
 			if is_same(o, e):
 				continue
@@ -612,27 +739,93 @@ func _update_enemies(delta: float) -> void:
 			dd.y = 0.0
 			var md := rad + float(o["rad"])
 			if dd.length() < md and dd.length() > 0.001:
-				pos = _slide(pos, dd.normalized() * (md - dd.length()) * 0.5, rad)
-		var y: float = e["y"]
-		if kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or (kind == "boss" and String(e["bk"]) == "sorrow"):
-			y += sin(_t * (5.0 if kind == "bat" else 2.0) + float(e["ph"])) * 0.3
-		elif kind == "slime":
+				pos = _emove(e, pos, dd.normalized() * (md - dd.length()) * 0.5)
+		# и на героя
+		var dp := pos - pp
+		dp.y = 0.0
+		if dp.length() < rad + 0.35 and dp.length() > 0.001 and absf(en.global_position.y - pfeet) < 1.5:
+			pos = _emove(e, pos, dp.normalized() * (rad + 0.35 - dp.length()))
+		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+		_ground_enemy(e, en, en.global_position, delta)
+		if kind == "slime":
 			var sq := absf(sin(_t * 4.0 + float(e["ph"])))
 			spr.scale = Vector3(1.0 + (1.0 - sq) * 0.15, 0.85 + sq * 0.15, 1.0)
 		elif bool(e["aggro"]) and String(e["state"]) == "chase":
-			spr.position.y = float(e["h"]) * 0.5 + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
-		en.global_position = Vector3(pos.x, y, pos.z)
+			spr.position.y = float(e["spr_y"]) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
+
+# высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
+func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
+	var c := _cell_of(pos)
+	var target := _bottom(c)
+	var gy: float = e["gy"]
+	var kind: String = e["kind"]
+	if String(e["state"]) == "leap":
+		return
+	if bool(e["flying"]):
+		gy = lerpf(gy, maxf(target, player.global_position.y - 1.2 if bool(e["aggro"]) else target), minf(1.0, delta * 3.0))
+		e["vy"] = 0.0
+	elif target >= gy - 0.05:
+		gy = lerpf(gy, target, minf(1.0, delta * 14.0)) if target - gy < 0.8 else target
+		e["vy"] = 0.0
+	else:
+		var vy := float(e["vy"]) - CFG.gravity * delta
+		e["vy"] = vy
+		gy += vy * delta
+		if not e.has("fall_from"):
+			e["fall_from"] = float(e["gy"])
+		if gy <= target:
+			var drop := float(e["fall_from"]) - target
+			e.erase("fall_from")
+			gy = target
+			e["vy"] = 0.0
+			if drop > CFG.fall_safe_height and not _in_water(c):
+				e["hp"] = float(e["hp"]) - (drop - CFG.fall_safe_height) * CFG.fall_damage_per_m * 1.5
+				e["stun"] = maxf(float(e["stun"]), 0.8)
+				_burst(Vector3(pos.x, gy + 0.2, pos.z), e["base_color"], 10, 3.0)
+				_flash_enemy(e)
+		if gy < _fh(c) - 5.0:
+			e["fell"] = true
+			e["hp"] = 0.0
+	e["gy"] = gy
+	var y: float = e["y"]
+	if kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or (kind == "boss" and String(e.get("bk", "")) == "sorrow"):
+		y += sin(_t * (5.0 if kind == "bat" else 2.0) + float(e["ph"])) * 0.3
+	en.global_position = Vector3(pos.x, gy + y, pos.z)
+	var shn: Node3D = e.get("shadow")
+	if shn != null and is_instance_valid(shn):
+		shn.global_position = Vector3(pos.x, target + 0.03 if not _in_water(c) else target + 0.5, pos.z)
+		shn.visible = target > _fh(c) - 1.0
+
+func _wake(e: Dictionary) -> void:
+	e["dormant"] = false
+	e["aggro"] = true
+	e["cd"] = 0.0
+	var spr: Sprite3D = e["spr"]
+	spr.visible = true
+	if String(e["kind"]) == "mimic":
+		_say("Это не сундук!", 1.5)
+		if e.has("wake_tex"):
+			spr.texture = e["wake_tex"]
+			spr.pixel_size = e["wake_px"]
+		if is_instance_valid(e.get("chest_node")):
+			(e["chest_node"] as Node3D).queue_free()
+		for it: Dictionary in interacts:
+			if it.get("mimic") != null and is_same(it["mimic"], e):
+				it["used"] = true
+	_burst((e["node"] as Node3D).global_position + Vector3(0, 0.8, 0), Color(0.8, 0.8, 0.8), 8, 2.0)
 
 func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float) -> void:
 	var kind: String = e["kind"]
+	var ai: String = e["ai"]
 	var st: String = e["state"]
 	var spd: float = e["speed"]
-	var rad: float = e["rad"]
 	var reach: float = e["reach"]
 	var pp := player.global_position
-	var see := _los(pos + Vector3(0, 0.5, 0), pp)
+	var pfeet := pp.y - 0.9
+	var see := _los(pos + Vector3(0, 0.8, 0), pp)
 	var spr: Sprite3D = e["spr"]
-	if st != "windup":
+	var dy := pfeet - float(e["gy"])
+	if st != "windup" and st != "leap":
 		e["face"] = dir
 	match st:
 		"windup":
@@ -640,79 +833,163 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 			var on := int(_t * 14.0) % 2 == 0
 			var bm: Color = e["base_mod"]
 			spr.modulate = Color(1.0, 0.95, 0.5, bm.a) if on else bm
-			spr.scale = Vector3.ONE * (1.0 + 0.08 * (1.0 - float(e["tt"]) / maxf(0.01, float(e["windup"]))))
-			if kind == "bat" or kind == "rat" or kind == "spider":
-				pos = _slide(pos, -dir * 0.6 * delta, rad)
-			if float(e["tt"]) <= 0.0:
+			var grow := 0.08 if ai != "exploder" else 0.35
+			spr.scale = Vector3.ONE * (1.0 + grow * (1.0 - float(e["tt"]) / maxf(0.01, float(e["windup"]))))
+			if ai == "swarm":
+				pos = _emove(e, pos, -dir * 0.6 * delta)
+			# взрывник: отойди подальше — и он передумает (как крипер)
+			if ai == "exploder" and dist > 4.6:
+				e["state"] = "chase"
+				spr.modulate = bm
+				spr.scale = Vector3.ONE
+				e["token"] = false
+			elif float(e["tt"]) <= 0.0:
 				spr.modulate = bm
 				spr.scale = Vector3.ONE
 				_enemy_strike(e, en, pos, dir, dist)
 				if String(e["state"]) == "windup":
 					e["state"] = "recover"
-					e["tt"] = 0.6 if kind != "rat" else 0.4
+					e["tt"] = 0.7 if ai != "swarm" else 0.45
+					e["token"] = false
 		"recover":
+			# «ударил — отскочил»: после удара враг отходит и заходит снова
 			e["tt"] = float(e["tt"]) - delta
-			if kind == "bat":
-				pos = _slide(pos, (-dir).rotated(Vector3.UP, 0.8) * spd * delta, rad)
+			var back := -dir.rotated(Vector3.UP, 0.6 * (1.0 if float(e["slot"]) > 0.0 else -1.0))
+			if ai == "swarm" or ai == "melee" or ai == "guard":
+				pos = _emove(e, pos, back * spd * 0.55 * delta)
 			if float(e["tt"]) <= 0.0:
 				e["state"] = "chase"
-				e["cd"] = randf_range(0.3, 0.85)
+				e["cd"] = randf_range(0.5, 1.1) / float(e["aggr"])
 		"charge":
 			e["tt"] = float(e["tt"]) - delta
 			var cdir: Vector3 = e["cdir"]
-			var np := _slide(pos, cdir * 11.0 * delta, rad)
+			var np := _emove(e, pos, cdir * 11.0 * delta)
 			if np.distance_to(pos) < 0.05:
 				e["tt"] = 0.0
+				e["stun"] = 0.9   # врезался в стену — оглушён, бей!
 				shake = maxf(shake, 0.25)
+				_burst(np + Vector3(0, 1.0, 0) + cdir * 0.6, Color(0.6, 0.55, 0.5), 12, 4.0)
 			pos = np
-			if not bool(e.get("hit", false)) and pos.distance_to(pp) < rad + 1.0:
+			if not bool(e.get("hit", false)) and Vector2(pos.x - pp.x, pos.z - pp.z).length() < float(e["rad"]) + 0.9 and absf(dy) < 1.6:
 				e["hit"] = true
-				_hurt_player(float(e["dmg"]) * 1.2, pos, e)
+				knock += cdir * 9.0
+				_hurt_player(float(e["dmg"]) * 1.3, pos, e)
 			if float(e["tt"]) <= 0.0:
 				e["state"] = "recover"
 				e["tt"] = 1.0
+		"leap":
+			# прыжок по дуге к тому месту, где герой будет
+			e["tt"] = float(e["tt"]) + delta
+			var t := clampf(float(e["tt"]) / 0.55, 0.0, 1.0)
+			var a: Vector3 = e["leap_a"]
+			var b: Vector3 = e["leap_b"]
+			var np2 := a.lerp(b, t)
+			var flat := _emove(e, pos, Vector3(np2.x - pos.x, 0, np2.z - pos.z))
+			e["gy"] = lerpf(a.y, b.y, t) + sin(t * PI) * 1.6
+			pos = flat
+			en.global_position = Vector3(pos.x, float(e["gy"]) + float(e["y"]), pos.z)
+			if not bool(e.get("hit", false)) and Vector2(pos.x - pp.x, pos.z - pp.z).length() < 1.0 and absf(float(e["gy"]) - pfeet) < 1.2:
+				e["hit"] = true
+				_hurt_player(float(e["dmg"]) * 1.2, pos, e)
+			if t >= 1.0:
+				e["state"] = "recover"
+				e["tt"] = 0.8
+				e["gy"] = _fh(_cell_of(pos))
+			return
 		_:
-			var want_dist := 0.0
-			if kind == "archer" or kind == "cultist":
-				want_dist = 7.0
-			elif kind == "ghost" or kind == "fire_el":
-				want_dist = 5.0
-			elif kind == "necro":
-				want_dist = 8.0
-			# особые умения
-			if float(e["skill_cd"]) <= 0.0 and see and dist < 16.0:
-				_enemy_skill(e, pos, dir, dist)
-				pos = en.global_position
-			var mv := Vector3.ZERO
-			if see and dist < 14.0:
-				mv = dir
-				if want_dist > 0.0 and dist < want_dist:
-					mv = -dir + dir.rotated(Vector3.UP, PI * 0.5) * sin(_t + float(e["ph"]))
-				elif want_dist > 0.0 and dist < want_dist + 3.0:
-					mv = dir.rotated(Vector3.UP, PI * 0.5) * sin(_t * 0.7 + float(e["ph"])) * 0.6
-			else:
-				mv = _path_dir(pos)
-				if mv == Vector3.ZERO:
-					mv = dir
-			if kind == "bat":
-				mv = mv.rotated(Vector3.UP, sin(_t * 3.0 + float(e["ph"])) * 0.9)
-			if dist > reach * 0.8 or want_dist > 0.0:
-				pos = _slide(pos, mv.normalized() * spd * delta, rad)
-			var can_atk := float(e["cd"]) <= 0.0 and see
-			if can_atk and want_dist > 0.0 and dist < 14.0:
-				e["state"] = "windup"
-				e["tt"] = float(e["windup"])
-			elif can_atk and dist < reach:
-				e["state"] = "windup"
-				e["tt"] = float(e["windup"])
-			elif can_atk and (kind == "ogre" or kind == "boss" or kind == "golem" or kind == "beetle") and dist > 4.0 and dist < 11.0 and randf() < 0.012:
-				e["state"] = "windup"
-				e["tt"] = 0.9
-				e["pending_charge"] = true
+			_enemy_chase(e, en, pos, dir, dist, delta, see, dy)
+			return
 	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+
+func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float, see: bool, dy: float) -> void:
+	var kind: String = e["kind"]
+	var ai: String = e["ai"]
+	var spd: float = e["speed"]
+	var reach: float = e["reach"]
+	var pp := player.global_position
+	var has_token := bool(e.get("token", false))
+	var ranged := ai == "ranged" or ai == "caster"
+	# особые умения
+	if float(e["skill_cd"]) <= 0.0 and see and dist < 16.0:
+		_enemy_skill(e, pos, dir, dist)
+		pos = en.global_position
+	var mv := Vector3.ZERO
+	var side := dir.rotated(Vector3.UP, PI * 0.5) * (1.0 if float(e["slot"]) > 0.0 else -1.0)
+	var reachable := absf(dy) < 1.2 or bool(e["flying"])
+	if see and dist < 16.0:
+		if ranged:
+			# держат дистанцию, стрейфят, отступают, если подошёл
+			var want_d := 8.0 if kind != "necro" else 9.0
+			if dist < want_d - 2.5:
+				mv = -dir + side * 0.6
+			elif dist > want_d + 2.0:
+				mv = dir + side * 0.3
+			else:
+				mv = side * sin(_t * 0.8 + float(e["ph"]))
+		elif ai == "exploder":
+			mv = dir
+		elif not has_token and dist < 5.5 and ai != "swarm":
+			# ждут своей очереди: кружат на расстоянии и не дают зайти за спину
+			var want := pp + (-dir).rotated(Vector3.UP, float(e["slot"]) * 0.5) * 3.4
+			mv = (want - pos).normalized() + side * 0.4
+		elif ai == "swarm" and dist < 6.0:
+			# стая обходит с флангов: целится в точку сбоку/за спиной героя
+			var look := _look_flat()
+			var flank := pp + look.rotated(Vector3.UP, PI + float(e["slot"]) * 0.9) * 1.3
+			mv = (flank - pos)
+			mv.y = 0.0
+			mv = mv.normalized() if mv.length() > 0.3 else dir
+		else:
+			mv = dir
+		if not reachable and not ranged:
+			# герой на уступе — ищем обход по карте
+			var pd := _path_dir(pos)
+			if pd != Vector3.ZERO:
+				mv = pd
+	else:
+		mv = _path_dir(pos)
+		if mv == Vector3.ZERO:
+			mv = dir
+	if kind == "bat":
+		mv = mv.rotated(Vector3.UP, sin(_t * 3.0 + float(e["ph"])) * 0.9)
+	# увернуться от замаха героя
+	if (ai == "swarm" or ai == "melee" or ai == "leaper") and swing_t > 0.6 and dist < 3.2 and float(e["dodge_cd"]) <= 0.0 and randf() < 0.35:
+		e["dodge_cd"] = randf_range(2.0, 4.0)
+		e["vel"] = (-dir + side).normalized() * 6.0
+	var speed_k := 1.0 if (dist > reach * 0.8 or ranged or not has_token) else 0.0
+	if ai == "guard":
+		speed_k *= 0.8
+	if mv != Vector3.ZERO:
+		pos = _emove(e, pos, mv.normalized() * spd * delta * speed_k)
+	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+	var can_atk := float(e["cd"]) <= 0.0 and see
+	if not can_atk:
+		return
+	if ranged and dist < 15.0:
+		e["state"] = "windup"
+		e["tt"] = float(e["windup"])
+	elif ai == "exploder" and dist < 2.3 and reachable:
+		e["state"] = "windup"
+		e["tt"] = 1.1
+		e["windup"] = 1.1
+		_noise_at(pos, 6.0)
+	elif ai == "leaper" and dist > 2.5 and dist < 7.5 and dy < 2.6 and randf() < 0.03:
+		e["state"] = "windup"
+		e["tt"] = 0.5
+		e["pending_leap"] = true
+	elif ai == "charger" and dist > 4.0 and dist < 11.0 and reachable and randf() < 0.02:
+		e["state"] = "windup"
+		e["tt"] = 0.9
+		e["pending_charge"] = true
+	elif (has_token or ai == "swarm") and dist < reach and reachable:
+		e["state"] = "windup"
+		e["tt"] = float(e["windup"])
 
 func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
 	var kind: String = e["kind"]
+	var ai: String = e["ai"]
+	var pp := player.global_position
+	var dy := (pp.y - 0.9) - float(e["gy"])
 	if bool(e.get("pending_charge", false)):
 		e["pending_charge"] = false
 		e["state"] = "charge"
@@ -720,27 +997,52 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		e["cdir"] = dir
 		e["hit"] = false
 		return
-	if kind == "archer" or kind == "ghost" or kind == "fire_el" or kind == "cultist" or kind == "necro":
+	if bool(e.get("pending_leap", false)):
+		e["pending_leap"] = false
+		e["state"] = "leap"
+		e["tt"] = 0.0
+		e["hit"] = false
+		var tgt := pp + player.velocity * 0.35
+		tgt = _ground(tgt)
+		if not _walk(_cell_of(tgt)):
+			tgt = _ground(pp)
+		e["leap_a"] = Vector3(pos.x, float(e["gy"]), pos.z)
+		e["leap_b"] = tgt
+		return
+	if ai == "exploder":
+		e["hp"] = 0.0
+		e["exploded"] = true
+		_explode(pos, String(e["name"]))
+		return
+	if ai == "ranged" or ai == "caster" or kind == "archer" or kind == "ghost" or kind == "fire_el" or kind == "cultist" or kind == "necro":
 		var from := pos + Vector3(0, 1.1, 0)
-		var aim := player.global_position + Vector3(0, -0.2, 0) - from
+		# стреляют с упреждением
+		var lead := player.velocity * clampf(dist / 14.0, 0.0, 0.8)
+		lead.y = 0.0
+		var aim := pp + lead + Vector3(0, -0.2, 0) - from
 		match kind:
-			"archer": _spawn_proj(from + dir * 0.5, aim, 11.0, false, float(e["dmg"]), Color(0.9, 0.8, 0.5), 0.6, {"elem": "arrow"})
-			"ghost": _spawn_proj(from + dir * 0.5, aim, 7.0, false, float(e["dmg"]), Color(0.6, 0.8, 1.0), 1.0)
-			"fire_el": _spawn_proj(from + dir * 0.5, aim, 9.0, false, float(e["dmg"]), Color(1.0, 0.5, 0.15), 1.2, {"burn": true})
-			"cultist": _spawn_proj(from + dir * 0.5, aim, 6.0, false, float(e["dmg"]), Color(0.7, 0.3, 1.0), 1.0, {"ehoming": 1.6})
-			"necro": _spawn_proj(from + dir * 0.5, aim, 8.0, false, float(e["dmg"]), Color(0.4, 1.0, 0.5), 0.9)
-		e["cd"] = randf_range(1.6, 2.6)
+			"archer": _spawn_proj(from + dir * 0.5, aim, 13.0, false, float(e["dmg"]), Color(0.9, 0.8, 0.5), 0.6, {"elem": "arrow", "src": "стрела гоблина"})
+			"ghost": _spawn_proj(from + dir * 0.5, aim, 7.0, false, float(e["dmg"]), Color(0.6, 0.8, 1.0), 1.0, {"src": "призрак"})
+			"fire_el": _spawn_proj(from + dir * 0.5, aim, 9.0, false, float(e["dmg"]), Color(1.0, 0.5, 0.15), 1.2, {"burn": true, "src": "огненный дух"})
+			"cultist": _spawn_proj(from + dir * 0.5, aim, 6.0, false, float(e["dmg"]), Color(0.7, 0.3, 1.0), 1.0, {"ehoming": 1.6, "src": "культист"})
+			"necro": _spawn_proj(from + dir * 0.5, aim, 8.0, false, float(e["dmg"]), Color(0.4, 1.0, 0.5), 0.9, {"src": "некромант"})
+			_: _spawn_proj(from + dir * 0.5, aim, 10.0, false, float(e["dmg"]), Color(0.9, 0.8, 0.5), 0.8, {"src": String(e["name"])})
+		e["cd"] = randf_range(1.4, 2.4) / float(e["aggr"])
 		return
 	if kind == "shroom":
 		_spore_cloud(pos, 2.6, false)
 		e["hp"] = 0.0
 		return
-	if kind == "ogre" or kind == "boss":
+	if kind == "ogre" or kind == "boss" or kind == "golem":
 		_burst(pos + dir * 1.5, Color(0.6, 0.5, 0.4), 14, 5.0)
 		shake = maxf(shake, 0.3)
 	var face: Vector3 = e["face"]
-	if dist < float(e["reach"]) + 0.5 and face.dot(dir) > 0.4:
+	if dist < float(e["reach"]) + 0.5 and face.dot(dir) > 0.4 and absf(dy) < 1.4:
+		last_hit_by = String(e["name"])
 		_hurt_player(float(e["dmg"]), pos, e)
+		if ai == "guard":
+			knock += dir * 6.0
+	e["cd"] = randf_range(0.6, 1.3) / float(e["aggr"])
 
 func _summon(pos: Vector3, kind: String, n: int) -> void:
 	var cnt := 0
@@ -780,7 +1082,8 @@ func _blink(e: Dictionary, near: float) -> void:
 		var p := _cc(c)
 		if _walk(c) and p.distance_to(player.global_position) > near and _free_at(p, float(e["rad"])):
 			_burst(en.global_position + Vector3(0, 0.6, 0), Color(0.7, 0.3, 1.0), 10, 3.0)
-			en.global_position = Vector3(p.x, en.global_position.y, p.z)
+			en.global_position = Vector3(p.x, p.y + float(e["y"]), p.z)
+			e["gy"] = p.y
 			_burst(p + Vector3(0, 0.6, 0), Color(0.7, 0.3, 1.0), 10, 3.0)
 			return
 

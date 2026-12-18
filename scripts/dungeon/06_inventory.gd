@@ -10,15 +10,18 @@ func _stackable(a: Dictionary, b: Dictionary) -> bool:
 	var sa: String = a["slot"]
 	if sa != String(b["slot"]):
 		return false
-	if sa == "heal":
+	if sa == "heal" or sa == "ammo" or sa == "bomb":
 		return true
 	if sa == "potion":
 		return int(a["pc"]) == int(b["pc"])
 	return false
 
+func _stack_max(it: Dictionary) -> int:
+	return 99 if String(it.get("slot", "")) == "ammo" else 9
+
 func _add_to_inv(it: Dictionary) -> bool:
 	for i in INV_SIZE:
-		if _stackable(inv[i], it) and int(inv[i]["count"]) + int(it["count"]) <= 9:
+		if _stackable(inv[i], it) and int(inv[i]["count"]) + int(it["count"]) <= _stack_max(it):
 			inv[i]["count"] = int(inv[i]["count"]) + int(it["count"])
 			return true
 	var slot: String = it["slot"]
@@ -172,7 +175,7 @@ func _slot_input(ev: InputEvent, kind: String, key: Variant) -> void:
 			if cur.is_empty():
 				_set_slot(kind, key, held)
 				held = {}
-			elif _stackable(cur, held) and int(cur["count"]) + int(held["count"]) <= 9:
+			elif _stackable(cur, held) and int(cur["count"]) + int(held["count"]) <= _stack_max(cur):
 				cur["count"] = int(cur["count"]) + int(held["count"])
 				held = {}
 			else:

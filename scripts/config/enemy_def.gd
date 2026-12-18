@@ -14,6 +14,22 @@ extends Resource
 @export var xp := 3
 @export var gold := 1
 
+@export_group("Поведение")
+## как враг воюет:
+## melee — подходит и бьёт; swarm — стайный, окружает и кусает с флангов; ranged — держит дистанцию, стрейфит;
+## leaper — прыгает издалека; exploder — подкрадывается и взрывается; guard — щит спереди, бить сбоку/пинком;
+## charger — разбег; caster — колдует и призывает; ambusher — прячется (мимик, лежит в засаде)
+@export_enum("auto", "melee", "swarm", "ranged", "leaper", "exploder", "guard", "charger", "caster", "ambusher") var ai := "auto"
+@export var flying := false                      ## летает: не боится пропастей и высот
+@export_range(0.0, 10.0, 0.1) var climb := 0.65  ## на какую высоту запрыгивает (м). Пауки — 2.5
+@export_range(0.0, 1.0, 0.05) var poise := 0.0   ## устойчивость: 1 — удары не сбивают замах
+@export_range(0.5, 2.0, 0.05) var aggression := 1.0   ## как часто атакует (кулдаун делится на это)
+
+@export_group("Сцена")
+## Своя сцена врага (scenes/entities/enemies/<id>.tscn). Внутри нужен Sprite3D с именем Sprite
+## и (необязательно) Shadow. Пусто — общая сцена scenes/entities/enemy.tscn.
+@export var scene: PackedScene
+
 @export_group("Графика")
 ## Своя картинка врага (билборд). Пусто — нарисованный кодом спрайт.
 @export var texture: Texture2D
@@ -24,4 +40,9 @@ func to_stats() -> Dictionary:
 	var st := {"hp": hp, "dmg": damage, "speed": speed, "reach": reach, "windup": windup, "xp": xp, "gold": gold, "name": title}
 	if armor > 0.0:
 		st["arm"] = armor
+	st["ai"] = ai
+	st["flying"] = flying
+	st["climb"] = climb
+	st["poise"] = poise
+	st["aggr"] = aggression
 	return st

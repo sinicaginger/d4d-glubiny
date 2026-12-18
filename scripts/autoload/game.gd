@@ -6,7 +6,8 @@ extends Node
 const SAVE := "user://glubiny2.save"
 const CONFIG := "res://config/game_config.tres"
 const SCENE_MENU := "res://scenes/main_menu.tscn"
-const SCENE_TAVERN := "res://scenes/tavern.tscn"
+const SCENE_TAVERN := "res://scenes/tavern.tscn"   # старая таверна (сейчас не используется)
+const SCENE_HUB := "res://scenes/mascot.tscn"      # куда попадаешь между забегами: разговор с ней
 const SCENE_DUNGEON := "res://scenes/dungeon.tscn"
 const SCENE_EDITOR := "res://scenes/level_editor.tscn"
 

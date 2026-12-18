@@ -25,7 +25,7 @@ func _voxelize(c: Vector2i) -> bool:
 		if _open(nc):
 			h = maxf(h, ceil_h[_idx(nc.x, nc.y)])
 	var n := _vn()
-	var layers := int(ceil(h / _vs()))
+	var layers := int(ceil((h - VOX_BASE) / _vs()))
 	var arr := PackedByteArray()
 	arr.resize(n * n * layers)
 	arr.fill(1)
@@ -46,8 +46,9 @@ func _vget(c: Vector2i, i: int, j: int, k: int) -> bool:
 			if not vox_cells.has(nc):
 				return true
 			return _vget(nc, posmod(i, n), posmod(j, n), k)
-		# открытая клетка: пусто ниже её потолка, выше — камень
-		return float(k) * _vs() >= ceil_h[_idx(nc.x, nc.y)] - 0.001
+		# открытая клетка: пусто между дном и потолком, остальное — камень
+		var wy := VOX_BASE + float(k) * _vs()
+		return wy >= ceil_h[_idx(nc.x, nc.y)] - 0.001 or wy + _vs() <= _bottom(nc) + 0.001
 	var layers: int = vox_layers[c]
 	if k >= layers:
 		return true
@@ -74,7 +75,7 @@ func _emit_voxels(st: SurfaceTool, c: Vector2i, wcol: Color, ccol: Color) -> voi
 				if arr[(k * n + j) * n + i] == 0:
 					continue
 				var col := _shade(base, c.x * n + i, c.y * n + j, k, 0.3)
-				var p0 := Vector3(x0 + float(i) * vs, float(k) * vs, z0 + float(j) * vs)
+				var p0 := Vector3(x0 + float(i) * vs, VOX_BASE + float(k) * vs, z0 + float(j) * vs)
 				var p1 := p0 + Vector3(vs, vs, vs)
 				for dv: Vector3i in _VDIRS:
 					# вокселю нужна грань с этой стороны, только если сосед пуст (y: dv.y — слой, z: dv.z — j)
@@ -99,14 +100,14 @@ func _emit_voxels(st: SurfaceTool, c: Vector2i, wcol: Color, ccol: Color) -> voi
 func _solid_at(p: Vector3) -> bool:
 	var c := _cell_of(p)
 	if _tile(c) != ROCK:
-		return p.y >= ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))] or p.y < 0.0
+		return p.y >= ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))] or p.y < _bottom(c)
 	if not vox_cells.has(c):
 		return true
 	var n := _vn()
 	var vs := _vs()
 	var i := clampi(int((p.x - float(c.x) * CELL) / vs), 0, n - 1)
 	var j := clampi(int((p.z - float(c.y) * CELL) / vs), 0, n - 1)
-	var k := int(p.y / vs)
+	var k := floori((p.y - VOX_BASE) / vs)
 	return _vget(c, i, j, k)
 
 # луч до первого камня; Vector3.INF — не попали
@@ -151,7 +152,7 @@ func _dig(pos: Vector3, radius: float) -> bool:
 						var idx := (k * n + j) * n + i
 						if arr[idx] == 0:
 							continue
-						var vc := Vector3(float(c.x) * CELL + (float(i) + 0.5) * vs, (float(k) + 0.5) * vs, float(c.y) * CELL + (float(j) + 0.5) * vs)
+						var vc := Vector3(float(c.x) * CELL + (float(i) + 0.5) * vs, VOX_BASE + (float(k) + 0.5) * vs, float(c.y) * CELL + (float(j) + 0.5) * vs)
 						if vc.distance_to(pos) <= radius:
 							arr[idx] = 0
 							hit += 1
@@ -162,10 +163,12 @@ func _dig(pos: Vector3, radius: float) -> bool:
 			removed += hit
 			vox_cells[c] = arr
 			changed.append(c)
-			# проход открылся, если выбита большая часть «роста человека» (до 2.4 м)
-			var body := mini(layers, int(ceil(2.4 / vs)))
+			# проход открылся, если выбита большая часть «роста человека» (2.4 м над полом соседа)
+			var ref := _dig_floor_ref(c)
+			var k0 := clampi(floori((ref - VOX_BASE) / vs), 0, layers - 1)
+			var body := mini(layers - k0, int(ceil(2.4 / vs)))
 			var empty := 0
-			for k in body:
+			for k in range(k0, k0 + body):
 				for j in n:
 					for i in n:
 						if arr[(k * n + j) * n + i] == 0:
@@ -190,9 +193,18 @@ func _dig(pos: Vector3, radius: float) -> bool:
 	return true
 
 # клетка стены стала проходом
+func _dig_floor_ref(c: Vector2i) -> float:
+	var ref := 999.0
+	for d: Vector2i in N4:
+		var nc := c + d
+		if _open(nc):
+			ref = minf(ref, _fh(nc))
+	return ref if ref < 900.0 else 0.0
+
 func _open_cell(c: Vector2i) -> void:
 	var i := _idx(c.x, c.y)
-	var h := 0.0
+	var f := _dig_floor_ref(c)
+	var h := f + 3.0
 	var cave := false
 	for d: Vector2i in N4:
 		var nc := c + d
@@ -200,7 +212,8 @@ func _open_cell(c: Vector2i) -> void:
 			h = maxf(h, ceil_h[_idx(nc.x, nc.y)])
 			cave = cave or _is_cave(nc.x, nc.y)
 	grid[i] = FLOOR
-	ceil_h[i] = h if h > 0.0 else 3.6
+	floor_h[i] = f
+	ceil_h[i] = h
 	cave_map[i] = 1 if cave else 0
 	vox_cells.erase(c)
 	vox_layers.erase(c)

@@ -35,13 +35,20 @@ func _attack() -> void:
 				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
 				attack_cd = 0.3
 				return
+			var needs_ammo := not w.has("noammo")
+			if needs_ammo and not _take_one("ammo"):
+				_say("Нет стрел! Подбери выпущенные — они лежат там, куда попали.", 1.6)
+				attack_cd = 0.5
+				return
 			if not bool(S.get("quiver", false)):
 				stamina -= sc
 			attack_cd = float(w["cd"]) / rate
 			swing_t = 0.6
-			var knives := w.has("fan")
+			var knives := String(w["n"]) == "Метательные ножи" if w.has("n") else w.has("fan")
+			var extra := {"ammo": needs_ammo, "wstun": float(w.get("stun", 0.0)), "wpoison": bool(w.get("poison", false)),
+				"chain": bool(w.get("chain", false)), "wboom": int(w.get("boom", 0))}
 			_fire(from, dir, float(w["speed"]), dmg, Color(0.85, 0.88, 0.95) if knives else Color(0.95, 0.9, 0.7), 0.6, "arrow",
-				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)))
+				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)), extra)
 		_:
 			var cost: float = w["stam"]
 			if stamina < cost * 0.4:
@@ -53,7 +60,7 @@ func _attack() -> void:
 			swing_t = 1.0
 			swing_pending = true
 
-func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size: float, elem: String, pierce: int, spread: float, n: int) -> void:
+func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size: float, elem: String, pierce: int, spread: float, n: int, extra: Dictionary = {}) -> void:
 	for k in range(n):
 		var a := (float(k) - float(n - 1) * 0.5) * spread
 		var d := dir.rotated(Vector3.UP, a)
@@ -61,6 +68,9 @@ func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size
 			"bomb": bool(S.get("bomb", false))}
 		if elem == "dark":
 			ex["homing"] = float(ex["homing"]) + 3.0
+		ex.merge(extra)
+		if k > 0:
+			ex["ammo"] = false
 		var big := float(S.get("big", 1.0))
 		_spawn_proj(from, d, spd, true, dmg * (1.0 if n == 1 else 0.8), col, size * big, ex)
 
@@ -74,6 +84,10 @@ func _do_melee_hit() -> void:
 	var stun: float = w.get("stun", 0.0)
 	dmg *= 1.0 + float(S.get("melee", 0.0))
 	var ench: String = w.get("ench", "")
+	var push := 6.0 * float(w.get("push", 1.0))
+	var boom_every := int(w.get("boom", 0))
+	if boom_every > 0:
+		swing_count += 1
 	var look := _look_flat()
 	var pp := player.global_position
 	var hit_any := false
@@ -83,8 +97,15 @@ func _do_melee_hit() -> void:
 			continue
 		var to_e := en.global_position - pp
 		to_e.y = 0.0
-		if to_e.length() <= reach + float(e["rad"]) and look.dot(to_e.normalized()) >= arc and _los(pp, en.global_position):
-			_hit_enemy(e, dmg, look, 6.0, stun, ench)
+		var vdy := en.global_position.y - float(e["y"]) - (pp.y - 0.9)
+		if to_e.length() <= reach + float(e["rad"]) and look.dot(to_e.normalized()) >= arc and vdy > -2.0 and vdy < 1.9 and _los(pp, en.global_position + Vector3(0, float(e["h"]) * 0.5, 0)):
+			_hit_enemy(e, dmg, look, push, stun, ench)
+			if float(w.get("push", 1.0)) > 2.0:
+				e["kicked"] = 0.5
+			if bool(w.get("chain", false)):
+				_chain_bolt(e, dmg * 0.5, 2)
+			if boom_every > 0 and swing_count % boom_every == 0:
+				_blast(en.global_position + Vector3(0, 0.6, 0), dmg * 0.6, 2.2, Color(1.0, 0.55, 0.15))
 			if randf() < float(S.get("double", 0.0)):
 				_hit_enemy(e, dmg * 0.7, look, 2.0, 0.0, ench)
 			hit_any = true
@@ -123,7 +144,7 @@ func _do_melee_hit() -> void:
 			# удар по стене выбивает воксели там, куда смотрит камера
 			var cf := -cam.global_transform.basis.z
 			var hp3 := _ray_solid(cam.global_position, cf, reach + 0.8)
-			var dr := CFG.melee_dig_radius * clampf(dmg / 8.0, 0.7, 1.8)
+			var dr := CFG.melee_dig_radius * clampf(dmg / 8.0, 0.7, 1.8) * sqrt(float(w.get("dig", 1.0)))
 			if hp3 != Vector3.INF and _dig(hp3 + cf * 0.15, dr):
 				hit_any = true
 			elif dist < 1.4:
@@ -214,14 +235,20 @@ func _update_projectiles(delta: float) -> void:
 		var pos := old + vel * delta
 		pn.global_position = pos
 		var c := _cell_of(pos)
-		var dead := float(p["life"]) <= 0.0 or pos.y < 0.05
 		var tl := _tile(c)
-		if (tl != FLOOR and tl != CHASM) or pos.y > ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))]:
+		var low := _bottom(c) if tl != ROCK else 0.0
+		var dead := float(p["life"]) <= 0.0
+		var floor_hit := tl != ROCK and pos.y < low + 0.03
+		if floor_hit and fp and String(p.get("elem", "")) == "arrow":
+			_stick_arrow(p, Vector3(pos.x, low + 0.05, pos.z), vel)
+		if (tl != FLOOR and tl != CHASM) or floor_hit or pos.y > ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))]:
+			if tl == ROCK and fp and String(p.get("elem", "")) == "arrow":
+				_stick_arrow(p, old, vel)
 			if tl == CRACK and fp:
 				_break_crack(c)
 			if tl == DOOR and fp:
 				_hit_door(c, 1)
-			if fp and int(p.get("bounce", 0)) > 0 and tl != CRACK and pos.y > 0.05:
+			if fp and int(p.get("bounce", 0)) > 0 and tl != CRACK and not floor_hit:
 				p["bounce"] = int(p["bounce"]) - 1
 				var oc := _cell_of(old)
 				if _cell_of(Vector3(pos.x, 0, old.z)) != oc and not _walk(_cell_of(Vector3(pos.x, 0, old.z))):
@@ -245,8 +272,15 @@ func _update_projectiles(delta: float) -> void:
 				var cy := en.global_position.y + float(e["h"]) * 0.5
 				if Vector2(d.x, d.z).length() < float(e["rad"]) + 0.25 * float(p["big"]) and absf(cy - pos.y) < float(e["h"]) * 0.5 + 0.5:
 					hits.append(en.get_instance_id())
-					_hit_enemy(e, float(p["dmg"]), vel, 4.0, 0.0, elem)
+					_hit_enemy(e, float(p["dmg"]), vel, 4.0, float(p.get("wstun", 0.0)), "poison" if bool(p.get("wpoison", false)) else elem)
 					_proj_effect(p, pos, e)
+					if bool(p.get("chain", false)):
+						_chain_bolt(e, float(p["dmg"]) * 0.5, 2)
+					if int(p.get("wboom", 0)) > 0 and randf() < 1.0 / float(p["wboom"]):
+						_blast(pos, float(p["dmg"]) * 0.6, 2.2, Color(1.0, 0.55, 0.15))
+					if bool(p.get("ammo", false)) and randf() < 0.4:
+						p["ammo"] = false
+						_drop_arrows(_ground(en.global_position), 1)
 					if int(p.get("pierce", 0)) > 0:
 						p["pierce"] = int(p["pierce"]) - 1
 					else:
@@ -254,15 +288,16 @@ func _update_projectiles(delta: float) -> void:
 						break
 			if not dead:
 				for bi in range(barrels.size() - 1, -1, -1):
-					if (barrels[bi]["pos"] as Vector3).distance_to(Vector3(pos.x, 0.5, pos.z)) < 0.7:
+					if (barrels[bi]["pos"] as Vector3).distance_to(pos) < 0.8:
 						_break_barrel(bi)
 						dead = true
 						break
 		elif not dead:
 			var pd := player.global_position - pos
 			pd.y = 0.0
-			if pd.length() < 0.55 and absf(pos.y - 1.0) < 1.2:
+			if pd.length() < 0.55 and absf(pos.y - player.global_position.y) < 1.0:
 				var hp0 := player_hp
+				last_hit_by = String(p.get("src", "снаряд"))
 				_hurt_player(float(p["dmg"]), pos - vel.normalized() * 2.0)
 				if player_hp < hp0:
 					if bool(p.get("poison", false)):
@@ -313,7 +348,7 @@ func _break_barrel(i: int) -> void:
 	_burst(pos, Color(0.5, 0.35, 0.2), 14, 4.0)
 	_noise_at(pos, 9.0)
 	if bool(b["explosive"]):
-		_explode(pos)
+		_explode(pos, "взрывная бочка")
 		return
 	var luck := float(S.get("luck", 0.0))
 	var roll := randf() - luck
@@ -321,8 +356,13 @@ func _break_barrel(i: int) -> void:
 		_drop_gold(pos, randi_range(2 + floor_level * 2, 6 + floor_level * 5))
 		if luck > 0.0 and randf() < luck * 2.0:
 			_drop_gold(pos, randi_range(2, 6))
+	elif roll < 0.55:
+		_drop_item(pos, _make_arrows(randi_range(3, 8)))
 	elif roll < 0.58:
-		_drop_item(pos, _make_potion())
+		if randf() < 0.3:
+			_drop_item(pos, _make_bombs(1))
+		else:
+			_drop_item(pos, _make_potion())
 	elif roll < 0.63:
 		_drop_item(pos, _make_heal())
 	elif roll < 0.67 and bool(b["crate"]):
@@ -342,22 +382,19 @@ func _break_barrel(i: int) -> void:
 func _drop_gold(pos: Vector3, amount: int) -> void:
 	amount = maxi(1, int(round(float(amount) * float(S.get("goldm", 1.0)))))
 	var p := _scatter(pos)
-	var root := Node3D.new()
-	root.position = Vector3(p.x, 0.0, p.z)
+	# золото — сцена scenes/entities/gold.tscn
+	var root := _inst("res://scenes/entities/gold.tscn")
+	root.position = p
 	world_root.add_child(root)
-	var n := clampi(amount / 6 + 1, 1, 4)
-	for k in range(n):
-		var s := _sprite3d(_tex("coin"), 0.022, 0.2 + float(k) * 0.06)
-		s.shaded = false
-		s.position.x = randf_range(-0.15, 0.15)
-		s.position.z = randf_range(-0.15, 0.15)
-		root.add_child(s)
-	pickups.append({"node": root, "kind": "gold", "amount": amount, "t": 0.4})
+	var gs := root.get_node_or_null("Sprite") as Sprite3D
+	if gs != null and gs.texture == null:
+		gs.texture = _tex("coin")
+	pickups.append({"node": root, "kind": "gold", "amount": amount, "t": 0.4, "spr": gs, "sy": gs.position.y if gs else 0.3})
 
 func _drop_relic(pos: Vector3, rid: String) -> void:
 	var p := _scatter(pos)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, 0.0, p.z)
+	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
 	var s := _sprite3d(_relic_tex(rid), 0.03, 0.6)
 	s.shaded = false
@@ -368,23 +405,24 @@ func _drop_relic(pos: Vector3, rid: String) -> void:
 	l.omni_range = 3.0
 	l.position.y = 0.6
 	root.add_child(l)
-	pickups.append({"node": root, "kind": "relic", "id": rid, "t": 0.8, "spr": s})
+	pickups.append({"node": root, "kind": "relic", "id": rid, "t": 0.8, "spr": s, "sy": 0.6})
 
 func _drop_item(pos: Vector3, it: Dictionary, thrown := false) -> void:
 	if it.is_empty():
 		return
 	var p := _scatter(pos)
-	var root := Node3D.new()
-	root.position = Vector3(p.x, 0.0, p.z)
+	# предмет на полу — сцена scenes/entities/item.tscn (Sprite получает иконку предмета)
+	var root := _inst("res://scenes/entities/item.tscn")
+	root.position = p
 	world_root.add_child(root)
 	var col: Color = RARITY_COLORS[int(it.get("rarity", 0))]
-	var s := _sprite3d(_item_tex(it), 0.028, 0.35)
-	s.shaded = false
-	root.add_child(s)
-	var lab := _label3d(_iname(it), col, 0.85, 30)
-	lab.pixel_size = 0.006
-	lab.visibility_range_end = 6.0
-	root.add_child(lab)
+	var s := root.get_node("Sprite") as Sprite3D
+	s.texture = _item_tex(it)
+	if CFG.world_labels:
+		var lab := _label3d(_iname(it), col, 0.85, 24)
+		lab.pixel_size = 0.005
+		lab.visibility_range_end = 6.0
+		root.add_child(lab)
 	if int(it.get("rarity", 0)) >= 2:
 		var l := OmniLight3D.new()
 		l.light_color = col
@@ -392,9 +430,9 @@ func _drop_item(pos: Vector3, it: Dictionary, thrown := false) -> void:
 		l.omni_range = 3.0
 		l.position.y = 0.4
 		root.add_child(l)
-	var pk := {"node": root, "kind": "item", "item": it, "t": 2.5 if thrown else 0.6, "thrown": thrown, "spr": s}
+	var pk := {"node": root, "kind": "item", "item": it, "t": 2.5 if thrown else 0.6, "thrown": thrown, "spr": s, "sy": s.position.y}
 	pickups.append(pk)
-	interacts.append({"kind": "item", "pos": Vector3(p.x, 0.5, p.z), "node": root, "pickup": pk})
+	interacts.append({"kind": "item", "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root, "pickup": pk})
 
 func _take_item(pk: Dictionary) -> bool:
 	var item: Dictionary = pk["item"]
@@ -427,10 +465,11 @@ func _update_pickups(delta: float) -> void:
 		var kind: String = pk["kind"]
 		pk["t"] = maxf(0.0, float(pk["t"]) - delta)
 		if pk.has("spr"):
-			(pk["spr"] as Node3D).position.y = (0.6 if kind == "relic" else 0.35) + sin(_t * 3.0 + float(i)) * 0.06
+			(pk["spr"] as Node3D).position.y = float(pk.get("sy", 0.6 if kind == "relic" else 0.35)) + sin(_t * 3.0 + float(i)) * 0.06
 		var d := pp - n.global_position
+		var vdy := absf(d.y - 0.9)
 		d.y = 0.0
-		if float(pk["t"]) > 0.0:
+		if float(pk["t"]) > 0.0 or vdy > 1.7:
 			continue
 		if kind == "item":
 			if not bool(pk.get("thrown", false)) and d.length() < 0.9:
@@ -443,6 +482,12 @@ func _update_pickups(delta: float) -> void:
 		var mrad := 9.0 if bool(S.get("magnet", false)) else 2.5
 		if kind == "gold" and d.length() < mrad:
 			n.global_position += d.normalized() * minf(d.length(), (14.0 if mrad > 3.0 else 6.0) * delta)
+			n.global_position.y = _fh(_cell_of(n.global_position))
+		if kind == "ammo":
+			if d.length() < 1.0 and _pick_ammo(pk):
+				n.queue_free()
+				pickups.remove_at(i)
+			continue
 		if d.length() < 0.8:
 			if kind == "gold":
 				var a: int = pk["amount"]
@@ -458,6 +503,11 @@ func _update_pickups(delta: float) -> void:
 					_say("%s\n%s" % [RELICS[rid][0], RELICS[rid][1]], 3.5)
 			n.queue_free()
 			pickups.remove_at(i)
+
+func _pick_ammo(pk: Dictionary) -> bool:
+	if _add_to_inv(_make_arrows(int(pk["amount"]))):
+		return true
+	return false
 
 func _add_to_inv_check(it: Dictionary) -> bool:
 	for x: Dictionary in inv:
@@ -477,6 +527,8 @@ func _find_interact() -> Dictionary:
 		if (k == "chest" and bool(it["open"])) or (k == "altar" and bool(it["taken"])) or bool(it.get("used", false)):
 			continue
 		var d: Vector3 = (it["pos"] as Vector3) - pp
+		if absf(d.y + 0.4) > 1.6:
+			continue
 		d.y = 0.0
 		var dist := d.length()
 		if dist > 2.6:
@@ -519,10 +571,22 @@ func _interact() -> void:
 		"door":
 			_open_door(it["door"], true)
 		"chest":
+			if it.get("mimic") != null:
+				var me: Dictionary = it["mimic"]
+				it["used"] = true
+				_wake(me)
+				_hurt_player(float(me["dmg"]) * 1.2, (it["pos"] as Vector3), me)
+				return
 			it["open"] = true
-			var lid: Node3D = it["lid"]
-			var tw := lid.create_tween()
-			tw.tween_property(lid, "rotation:x", -1.9, 0.35).set_trans(Tween.TRANS_BACK)
+			var cnode: Node3D = it["node"]
+			var o_spr := cnode.get_node_or_null("Open") as Sprite3D
+			var c_spr := cnode.get_node_or_null("Sprite") as Sprite3D
+			if o_spr != null and o_spr.texture != null:
+				o_spr.visible = true
+				if c_spr != null:
+					c_spr.visible = false
+			elif c_spr != null:
+				c_spr.modulate = Color(0.6, 0.55, 0.5)
 			var q: int = it["quality"]
 			var pos: Vector3 = it["pos"]
 			var toward := player.global_position - pos
@@ -660,3 +724,82 @@ func _interact() -> void:
 
 func _wheel_cost() -> int:
 	return 10 + floor_level * 4
+
+# ───────────────────────── СТРЕЛЫ И БОМБЫ ─────────────────────────
+
+func _chain_bolt(e: Dictionary, dmg: float, n: int) -> void:
+	var en: Node3D = e["node"]
+	var skip: Array = [en.get_instance_id()]
+	var from := en.global_position
+	for k in range(n):
+		var nx := _nearest_enemy(from, 6.0, skip)
+		if nx.is_empty():
+			break
+		var nn: Node3D = nx["node"]
+		skip.append(nn.get_instance_id())
+		for st in range(5):
+			_burst(from.lerp(nn.global_position, float(st) / 5.0) + Vector3(0, 0.8, 0), ELEM["bolt"], 1, 0.5)
+		nx["hp"] = float(nx["hp"]) - dmg
+		_flash_enemy(nx)
+		from = nn.global_position
+
+# стрела воткнулась: часто её можно подобрать
+func _stick_arrow(p: Dictionary, pos: Vector3, vel: Vector3) -> void:
+	if not bool(p.get("ammo", false)) or p.has("stuck"):
+		return
+	p["stuck"] = true
+	if randf() > 0.7:
+		return
+	var back := pos - vel.normalized() * 0.3
+	if not _walk(_cell_of(back)):
+		back = pos - vel.normalized() * 0.8
+	_drop_arrows(_ground(back), 1)
+
+func _drop_arrows(pos: Vector3, n: int) -> void:
+	if not _walk(_cell_of(pos)):
+		return
+	var root := _inst("res://scenes/entities/item.tscn")
+	root.position = pos
+	world_root.add_child(root)
+	var s := root.get_node("Sprite") as Sprite3D
+	s.texture = _tex("arrows")
+	s.pixel_size *= 0.8
+	s.position.y = 0.2
+	pickups.append({"node": root, "kind": "ammo", "amount": n, "t": 0.3, "spr": s, "sy": 0.2})
+
+func _throw_bomb() -> void:
+	if not _take_one("bomb"):
+		_say("Бомб нет", 1.0)
+		return
+	var b := RigidBody3D.new()
+	b.mass = 1.0
+	b.collision_layer = 0
+	b.collision_mask = 1
+	b.continuous_cd = true
+	var pm := PhysicsMaterial.new()
+	pm.bounce = 0.35
+	pm.friction = 0.8
+	b.physics_material_override = pm
+	var cs := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = 0.16
+	cs.shape = sh
+	b.add_child(cs)
+	var spr := _sprite3d(_tex("bomb"), 0.03, 0.0)
+	spr.shaded = false
+	b.add_child(spr)
+	var dir := -cam.global_transform.basis.z
+	b.position = cam.global_position + dir * 0.6
+	world_root.add_child(b)
+	b.linear_velocity = dir * 11.0 + Vector3(0, 3.0, 0) + player.velocity * 0.5
+	b.angular_velocity = Vector3(randf_range(-5, 5), 0, randf_range(-5, 5))
+	var tw := b.create_tween()
+	tw.tween_property(spr, "modulate", Color(1.6, 0.6, 0.4), 0.2).set_delay(1.0)
+	tw.tween_property(spr, "modulate", Color.WHITE, 0.1)
+	tw.tween_property(spr, "modulate", Color(1.8, 0.5, 0.3), 0.1)
+	tw.tween_property(spr, "modulate", Color.WHITE, 0.1)
+	tw.tween_property(spr, "modulate", Color(2.0, 0.4, 0.2), 0.1)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(b) and scr == "play":
+			_explode(b.global_position, "своя бомба")
+			b.queue_free())

@@ -2,18 +2,15 @@ extends "res://scripts/dungeon/12_run.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
-var _hand_weapon: Sprite3D
-var _hand_shield: Sprite3D
 
 # ───────────────────────── ИНТЕРФЕЙС ─────────────────────────
 
 func _ensure_hand_sprites() -> void:
+	# руки живут в сцене игрока (scenes/player.tscn → Head/Camera/HandWeapon, HandShield)
 	if cam == null:
 		return
 	if _hand_weapon == null or not is_instance_valid(_hand_weapon):
 		_hand_weapon = Sprite3D.new()
-		_hand_weapon.shaded = true
-		_hand_weapon.double_sided = true
 		_hand_weapon.flip_h = true
 		_hand_weapon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		_hand_weapon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -22,20 +19,22 @@ func _ensure_hand_sprites() -> void:
 		cam.add_child(_hand_weapon)
 	if _hand_shield == null or not is_instance_valid(_hand_shield):
 		_hand_shield = Sprite3D.new()
-		_hand_shield.shaded = true
-		_hand_shield.double_sided = true
 		_hand_shield.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 		_hand_shield.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		_hand_shield.pixel_size = 0.025
 		_hand_shield.render_priority = 11
 		cam.add_child(_hand_shield)
 
+func _rig(key: String, def: Variant) -> Variant:
+	var v: Variant = player.get(key) if player != null else null
+	return def if v == null else v
+
 func _draw_overlay() -> void:
 	var s := overlay.size
 	rects.clear()
 	var in_run := scr == "play" or scr == "pause" or scr == "inv" or scr == "shop"
 	for hs: Dictionary in hot_slots:
-		(hs["p"] as Control).visible = in_run and scr != "inv" and scr != "shop"
+		(hs["p"] as Control).visible = CFG.show_hotbar and in_run and scr != "inv" and scr != "shop"
 	if in_run:
 		_draw_hud(s)
 
@@ -53,7 +52,11 @@ func _update_hud_ui() -> void:
 		eff.append("%s  %d с" % [tn[0], int(ceil(float(timed[key])))])
 	hud_ui.set_effects(eff)
 	var w := _weapon()
-	hud_ui.set_weapon(_iname(w), RARITY_COLORS[int(w.get("rarity", 0))], blocking)
+	# название оружия — только с хотбаром; без него внизу лишь счётчик стрел у лука
+	var wt := _iname(w) if CFG.show_hotbar else ""
+	if String(w.get("type", "")) == "bow" and not w.has("noammo"):
+		wt = ("%s · " % wt if wt != "" else "") + "стрел: %d  ·  бомб: %d" % [_arrow_count(), _bomb_count()]
+	hud_ui.set_weapon(wt, RARITY_COLORS[int(w.get("rarity", 0))] if CFG.show_hotbar else Color(0.85, 0.8, 0.7), blocking)
 	hud_ui.set_interact(_interact_text(cur_interact) if not cur_interact.is_empty() else "")
 	hud_ui.set_banner(banner_text, banner_t)
 	var fb := focus_t > 0.0 and not focus_enemy.is_empty() and float(focus_enemy["hp"]) > 0.0
@@ -82,16 +85,21 @@ func _draw_held(s: Vector2) -> void:
 	var w := _weapon()
 	var typ: String = w.get("type", "melee")
 	var tex: Texture2D = _item_tex(w) if w.has("icon") else null
-	var sc := clampf(s.y / 720.0, 0.7, 1.6)
-	var bob_x := cos(bob * 0.5) * 0.015
-	var bob_y := -absf(sin(bob * 0.5)) * 0.02
+	# при другом FOV сдвигаем и масштабируем руки, чтобы на экране они стояли там же (иначе «висят в воздухе»)
+	var tuned: float = _rig("tuned_fov", 78.0)
+	var k := tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_rad(tuned) * 0.5)
+	var fk := Vector3(k, k, 1.0)
+	var sc := float(_rig("hand_scale", 1.0)) * k
+	var sw := float(_rig("sway", 1.0))
+	var bob_x := cos(bob * 0.5) * 0.015 * sw
+	var bob_y := -absf(sin(bob * 0.5)) * 0.02 * sw
 
 	# щит слева (ближе к камере)
 	var sh := _shield()
 	if not sh.is_empty():
 		var stex := _item_tex(sh)
 		var up := 1.0 if blocking else 0.0
-		var sp := Vector3(-0.34, -0.28, -0.38).lerp(Vector3(-0.18, -0.14, -0.32), up) + Vector3(bob_x * 0.6, bob_y * 0.6, 0.0)
+		var sp := ((_rig("shield_pos", Vector3(-0.34, -0.28, -0.38)) as Vector3).lerp(_rig("shield_block_pos", Vector3(-0.18, -0.14, -0.32)), up) + Vector3(bob_x * 0.6, bob_y * 0.6, 0.0)) * fk
 		_hand_shield.visible = stex != null
 		_hand_shield.texture = stex
 		_hand_shield.position = sp
@@ -111,7 +119,7 @@ func _draw_held(s: Vector2) -> void:
 		overlay.draw_rect(Rect2(fp - Vector2(40, 40), Vector2(80, 90)), Color(0.3, 0.18, 0.15), false, 4.0)
 		return
 
-	var base_pos := Vector3(0.36, -0.26, -0.52) + Vector3(bob_x, bob_y, 0.0)
+	var base_pos: Vector3 = _rig("weapon_pos", Vector3(0.36, -0.26, -0.52)) + Vector3(bob_x, bob_y, 0.0)
 	var ang := 0.1
 	var off := Vector3.ZERO
 	if typ == "melee" and t > 0.0:
@@ -134,7 +142,7 @@ func _draw_held(s: Vector2) -> void:
 	_hand_weapon.visible = true
 	_hand_weapon.flip_h = true
 	_hand_weapon.texture = tex
-	_hand_weapon.position = base_pos + off
+	_hand_weapon.position = (base_pos + off) * fk
 	_hand_weapon.rotation = Vector3(0.0, 0.0, ang)
 	_hand_weapon.scale = Vector3.ONE * sc
 	_hand_weapon.modulate = Color.WHITE

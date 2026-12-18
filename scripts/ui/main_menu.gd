@@ -2,7 +2,7 @@ extends Control
 ## ГЛАВНОЕ МЕНЮ (scenes/main_menu.tscn). Все кнопки и картинки — узлы сцены: меняй фон (%Background),
 ## шрифты и стиль кнопок (тема res://scenes/ui/game_theme.tres), расположение — как угодно.
 
-@export_file("*.tscn") var play_scene := "res://scenes/tavern.tscn"
+@export_file("*.tscn") var play_scene := "res://scenes/mascot.tscn"
 @export var show_editor_button := true
 
 func _ready() -> void:

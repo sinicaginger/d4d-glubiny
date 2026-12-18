@@ -14,6 +14,22 @@ extends Resource
 @export var mana_regen := 3.0
 @export var mouse_sensitivity := 0.0022
 @export var start_gold := 40
+@export var start_arrows := 30                    ## стрел в колчане у лучника/на старте с луком
+
+@export_group("Движение и падения")
+@export var gravity := 20.0
+@export var jump_velocity := 6.6                  ## прыжок ≈ 1.1 м — хватает, чтобы залезть на уступ в 1 м
+@export var step_height := 0.65                   ## на такие ступеньки герой заходит сам
+@export var climb_speed := 3.2                    ## скорость на лестницах и лианах
+@export var fall_safe_height := 3.2               ## падение выше этого — урон
+@export var fall_damage_per_m := 7.5              ## урон за каждый метр сверх безопасного
+@export var water_breaks_fall := true             ## в воду можно прыгать с любой высоты
+
+@export_group("Интерфейс")
+@export var text_popups := false                  ## всплывающие надписи («+золото», «блок», «пусто»…)
+@export var damage_numbers := false               ## цифры урона над врагами
+@export var world_labels := false                 ## надписи над предметами, люком, торговцем
+@export var show_hotbar := false                  ## ряд слотов 1-6 внизу экрана (клавиши 1-6 работают всегда)
 
 @export_group("Сложность")
 @export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 1.0
@@ -34,6 +50,10 @@ extends Resource
 @export_range(0.1, 1.0, 0.05) var open_at := 0.45             ## доля выбитой стены, после которой клетка становится проходом
 @export var debris := true                         ## разлетающиеся кубики
 
+@export_group("Генерация уровней")
+@export var rooms_per_floor := 13                  ## сколько комнат на этаже (плюс коридоры)
+@export_range(0.0, 1.0, 0.05) var tunnel_trap_chance := 0.35   ## шанс сюрприза в коридоре (ловушка, лужа, обвал)
+
 @export_group("Содержимое")
 @export var classes: Array[HeroClassDef] = []
 @export var biomes: Array[BiomeDef] = []
@@ -41,3 +61,5 @@ extends Resource
 @export var locations: Array[LocationDef] = []
 ## все улучшения (торговцы в таверне берут из своих списков, а этот нужен для сохранения)
 @export var perks: Array[PerkDef] = []
+## каталог комнат: из них собирается каждый этаж (вес, биомы, с какого этажа)
+@export var rooms: Array[RoomDef] = []

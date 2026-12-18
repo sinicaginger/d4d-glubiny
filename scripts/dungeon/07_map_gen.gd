@@ -37,7 +37,50 @@ func _cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 
 func _cc(c: Vector2i) -> Vector3:
-	return Vector3((float(c.x) + 0.5) * CELL, 0.0, (float(c.y) + 0.5) * CELL)
+	return Vector3((float(c.x) + 0.5) * CELL, _fh(c), (float(c.y) + 0.5) * CELL)
+
+# высота пола клетки (у ям и пропастей — край, дно на 7 м ниже)
+func _fh(c: Vector2i) -> float:
+	if c.x < 0 or c.y < 0 or c.x >= MAP_W or c.y >= MAP_H or floor_h.is_empty():
+		return 0.0
+	return floor_h[c.y * MAP_W + c.x]
+
+func _set_fh(c: Vector2i, h: float) -> void:
+	if not _inb(c.x, c.y):
+		return
+	var i := _idx(c.x, c.y)
+	var room := ceil_h[i] - floor_h[i]
+	floor_h[i] = h
+	ceil_h[i] = h + maxf(room, 3.0)
+
+# дно клетки: у дыры/пропасти — глубоко внизу
+func _bottom(c: Vector2i) -> float:
+	var i := _idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))
+	if hole_map.size() > i and hole_map[i] == 1:
+		return _fh(c) - 7.0
+	return _fh(c)
+
+# точка на земле под p
+func _ground(p: Vector3) -> Vector3:
+	return Vector3(p.x, _fh(_cell_of(p)), p.z)
+
+# связь лестницей/лианой между двумя соседними клетками
+func _climb_key(a: Vector2i, b: Vector2i) -> Vector4i:
+	if a.x < b.x or (a.x == b.x and a.y < b.y):
+		return Vector4i(a.x, a.y, b.x, b.y)
+	return Vector4i(b.x, b.y, a.x, a.y)
+
+func _linked(a: Vector2i, b: Vector2i) -> bool:
+	return climb_links.has(_climb_key(a, b))
+
+# можно ли пройти из a в соседнюю b (up — на сколько можно подняться без лестницы)
+func _can_step(a: Vector2i, b: Vector2i, up: float, down := 4.6) -> bool:
+	if not _walk(b):
+		return false
+	var dh := _fh(b) - _fh(a)
+	if dh <= up and dh >= -down:
+		return true
+	return _linked(a, b)
 
 func _gen_map() -> void:
 	var rng := gen_rng
@@ -50,11 +93,15 @@ func _gen_map() -> void:
 	cave_map = PackedByteArray()
 	cave_map.resize(MAP_W * MAP_H)
 	cave_map.fill(0)
+	floor_h = PackedFloat32Array()
+	floor_h.resize(MAP_W * MAP_H)
+	floor_h.fill(0.0)
+	climb_links.clear()
 	feats.clear()
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi()
 	noise.frequency = 0.09
-	var want := 12 + mini(floor_level, 4)
+	var want := CFG.rooms_per_floor - 1 + mini(floor_level, 4)
 	var tries := 0
 	var boss_floor := _is_boss_floor()
 	while feats.size() < want and tries < 400:
@@ -295,7 +342,8 @@ func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 			qy += signi(b.y - qy)
 			_carve(prev.x, qy, 4.0, true)
 
-func _bfs(from: Vector2i, maxd: int) -> PackedInt32Array:
+func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32Array:
+	# toward=false: куда можно дойти ИЗ from; toward=true: откуда можно прийти В from (поток для врагов)
 	var d := PackedInt32Array()
 	d.resize(MAP_W * MAP_H)
 	d.fill(-1)
@@ -312,7 +360,9 @@ func _bfs(from: Vector2i, maxd: int) -> PackedInt32Array:
 			continue
 		for n: Vector2i in N4:
 			var nc := c + n
-			if _walk(nc) and d[_idx(nc.x, nc.y)] < 0:
+			if not _walk(nc) or d[_idx(nc.x, nc.y)] >= 0:
+				continue
+			if (toward and _can_step(nc, c, up)) or (not toward and _can_step(c, nc, up)):
 				d[_idx(nc.x, nc.y)] = cd + 1
 				q.append(nc)
 	return d
@@ -486,7 +536,7 @@ func _rebuild_around(c: Vector2i, r := 1) -> void:
 	_build_collision()
 	flow_from = Vector2i(-999, -999)
 
-func _wall_face(st: SurfaceTool, x: int, y: int, d: Vector2i, lo: float, hi: float, cavey: bool, wcol: Color, ccol: Color, ore: int) -> void:
+func _wall_face(st: SurfaceTool, x: int, y: int, d: Vector2i, lo: float, hi: float, cavey: bool, wcol: Color, ccol: Color, ore: int, dark_below := -999.0) -> void:
 	var x0 := float(x) * CELL
 	var z0 := float(y) * CELL
 	var x1 := x0 + CELL
@@ -498,11 +548,11 @@ func _wall_face(st: SurfaceTool, x: int, y: int, d: Vector2i, lo: float, hi: flo
 		var top := minf(hi, floorf(band + 1.0))
 		if top - band < 0.05:
 			top = minf(hi, band + 1.0)
-		var bc := _shade(ccol if cavey else wcol, x * 4 + d.x, y * 4 + d.y, k + int(band * 3.0 + 9.0), 0.32 if cavey else 0.2)
+		var bc := _shade(ccol if cavey else wcol, x * 4 + d.x, y * 4 + d.y, k + int(band * 3.0 + 40.0), 0.32 if cavey else 0.2)
 		if not cavey and k % 2 == 1:
 			bc = bc.darkened(0.06)
-		if band < -0.01:
-			bc = bc.darkened(clampf(-band / 7.0, 0.0, 1.0) * 0.85)
+		if band < dark_below - 0.01:
+			bc = bc.darkened(clampf((dark_below - band) / 7.0, 0.0, 1.0) * 0.85)
 		if ore > 0 and band >= 0.0 and (k + x + y) % 2 == 0:
 			bc = Color(1.0, 0.8, 0.25) if ore == 1 else Color(0.4, 0.9, 1.0)
 		var ax: float
@@ -521,6 +571,8 @@ func _wall_face(st: SurfaceTool, x: int, y: int, d: Vector2i, lo: float, hi: flo
 		band = top
 		k += 1
 
+# Каждая открытая клетка — «столб» пустоты от дна до потолка. Стенки рисуем там, где соседний столб
+# не перекрывает наш: снизу — уступ (сосед выше), сверху — перемычка (у соседа потолок ниже), камень — целиком.
 func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) -> bool:
 	var fcol: Color = th["floor"]
 	var wcol: Color = th["wall"]
@@ -536,8 +588,10 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 				continue
 			any = true
 			var h := ceil_h[i]
+			var f := floor_h[i]
 			var cavey := _is_cave(x, y)
 			var hole := hole_map.size() > i and hole_map[i] == 1
+			var b := f - 7.0 if hole else f
 			var x0 := float(x) * CELL
 			var z0 := float(y) * CELL
 			var x1 := x0 + CELL
@@ -547,29 +601,29 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 				var fc := _shade(fcol, x, y, 0, 0.25)
 				if not cavey and (x + y) % 2 == 0:
 					fc = fc.darkened(0.08)
-				_quad(st, Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3.UP, fc)
+				_quad(st, Vector3(x0, f, z0), Vector3(x1, f, z0), Vector3(x1, f, z1), Vector3(x0, f, z1), Vector3.UP, fc)
 			else:
-				_quad(st, Vector3(x0, -7, z0), Vector3(x1, -7, z0), Vector3(x1, -7, z1), Vector3(x0, -7, z1), Vector3.UP, Color(0.02, 0.015, 0.02))
+				_quad(st, Vector3(x0, b, z0), Vector3(x1, b, z0), Vector3(x1, b, z1), Vector3(x0, b, z1), Vector3.UP, Color(0.02, 0.015, 0.02))
 			var cc := _shade((ccol if cavey else wcol).darkened(0.35), x, y, 1, 0.3)
 			_quad(st, Vector3(x0, h, z0), Vector3(x0, h, z1), Vector3(x1, h, z1), Vector3(x1, h, z0), Vector3.DOWN, cc)
 			for d: Vector2i in N4:
 				var nc := Vector2i(x, y) + d
 				var nt := _tile(nc)
-				var nhole := _inb(nc.x, nc.y) and hole_map.size() > 0 and hole_map[_idx(nc.x, nc.y)] == 1
-				if hole and not nhole:
-					_wall_face(st, x, y, d, -7.0, 0.0, cavey, wcol, ccol, 0)
-				if nt == ROCK and vox_cells.has(nc):
-					continue   # разбитую стену рисуют её воксели
-				var lo := 0.0
-				if nt != ROCK:
-					var nh := ceil_h[_idx(nc.x, nc.y)]
-					if nh >= h:
-						continue
-					lo = nh
-				var ore := 0
-				if nt == ROCK and _inb(nc.x, nc.y) and ore_map.size() > 0:
-					ore = ore_map[_idx(nc.x, nc.y)]
-				_wall_face(st, x, y, d, lo, h, cavey, wcol, ccol, ore)
+				if nt == ROCK:
+					if vox_cells.has(nc):
+						continue   # разбитую стену рисуют её воксели
+					var ore := 0
+					if _inb(nc.x, nc.y) and ore_map.size() > 0:
+						ore = ore_map[_idx(nc.x, nc.y)]
+					_wall_face(st, x, y, d, b, h, cavey, wcol, ccol, ore, f if hole else -999.0)
+					continue
+				var ni := _idx(nc.x, nc.y)
+				var nb := _bottom(nc)
+				var nh := ceil_h[ni]
+				if nb > b + 0.001:
+					_wall_face(st, x, y, d, b, minf(nb, h), cavey, wcol, ccol, 0, f if hole else -999.0)
+				if nh < h - 0.001:
+					_wall_face(st, x, y, d, maxf(nh, b), h, cavey, wcol, ccol, 0)
 	return any
 
 func _build_collision() -> void:
@@ -578,10 +632,11 @@ func _build_collision() -> void:
 	var body := StaticBody3D.new()
 	coll_body = body
 	world_root.add_child(body)
-	# пол для обломков (слой 2 — герой и враги его не замечают)
+	# «пол бездны» для обломков (слой 2 — герой и враги его не замечают)
 	var fl := StaticBody3D.new()
 	fl.collision_layer = 2
 	fl.collision_mask = 0
+	fl.position.y = -40.0
 	var fcs := CollisionShape3D.new()
 	fcs.shape = WorldBoundaryShape3D.new()
 	fl.add_child(fcs)
@@ -590,20 +645,36 @@ func _build_collision() -> void:
 		var x := 0
 		while x < MAP_W:
 			var c := Vector2i(x, y)
-			if _tile(c) == ROCK and _touches_open(c):
+			var t := _tile(c)
+			if t == ROCK and _touches_open(c):
+				# стена: высокий столб
 				var x2 := x
 				while x2 + 1 < MAP_W and _tile(Vector2i(x2 + 1, y)) == ROCK and _touches_open(Vector2i(x2 + 1, y)):
 					x2 += 1
-				var cs := CollisionShape3D.new()
-				var sh := BoxShape3D.new()
-				var span := float(x2 - x + 1) * CELL
-				sh.size = Vector3(span, 8.0, CELL)
-				cs.shape = sh
-				cs.position = Vector3(float(x) * CELL + span * 0.5, 2.0, (float(y) + 0.5) * CELL)
-				body.add_child(cs)
+				_coll_box(body, x, x2, y, -40.0, 40.0)
 				x = x2 + 1
+			elif t != ROCK and not (hole_map.size() > 0 and hole_map[_idx(x, y)] == 1):
+				# пол: от глубины до высоты клетки, соседи с той же высотой — одним ящиком
+				var fh := _fh(c)
+				var x3 := x
+				while x3 + 1 < MAP_W:
+					var n := Vector2i(x3 + 1, y)
+					if _tile(n) == ROCK or hole_map[_idx(n.x, n.y)] == 1 or absf(_fh(n) - fh) > 0.01:
+						break
+					x3 += 1
+				_coll_box(body, x, x3, y, -40.0, fh)
+				x = x3 + 1
 			else:
 				x += 1
+
+func _coll_box(body: Node3D, x: int, x2: int, y: int, lo: float, hi: float) -> void:
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	var span := float(x2 - x + 1) * CELL
+	sh.size = Vector3(span, hi - lo, CELL)
+	cs.shape = sh
+	cs.position = Vector3(float(x) * CELL + span * 0.5, (hi + lo) * 0.5, (float(y) + 0.5) * CELL)
+	body.add_child(cs)
 
 func _touches_open(c: Vector2i) -> bool:
 	for d: Vector2i in N8:
@@ -646,7 +717,7 @@ func _spawn_crack(c: Vector2i, th: Dictionary) -> void:
 		return
 	var p := _cc(c)
 	var h := 4.0
-	var b := _static_box(Vector3(p.x, h * 0.5, p.z), Vector3(CELL, h, CELL))
+	var b := _static_box(Vector3(p.x, p.y + h * 0.5, p.z), Vector3(CELL, h, CELL))
 	var wc: Color = th["wall"]
 	_mesh_box(b, Vector3.ZERO, Vector3(CELL, h, CELL), wc.lightened(0.06))
 	for k in range(7):
@@ -674,175 +745,54 @@ func _break_crack(c: Vector2i) -> void:
 	flow_from = Vector2i(-999, -999)
 
 func _spawn_torch(c: Vector2i, d: Vector2i, col: Color) -> void:
+	# факел — сцена scenes/entities/torch.tscn (картинка и свет правятся в ней)
 	var p := _cc(c) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.12)
-	var root := Node3D.new()
-	root.position = Vector3(p.x, 2.1, p.z)
+	var root := _inst("res://scenes/entities/torch.tscn")
+	if root == null:
+		return
+	root.position = Vector3(p.x, p.y + 2.0, p.z)
 	world_root.add_child(root)
-	var stick := _mesh_box(root, Vector3(0, -0.15, 0), Vector3(0.09, 0.45, 0.09), Color(0.3, 0.2, 0.12))
-	stick.rotation = Vector3(-d.y * 0.35, 0, d.x * 0.35)
-	_mesh_box(root, Vector3(-d.x * 0.08, 0.15, -d.y * 0.08), Vector3(0.16, 0.2, 0.16), col, 4.0)
-	var l := OmniLight3D.new()
-	l.position = Vector3(-d.x * 0.5, 0.2, -d.y * 0.5)
-	l.light_color = col
-	l.light_energy = 1.7
-	l.omni_range = 9.0
-	l.omni_attenuation = 1.2
-	root.add_child(l)
-	torch_lights.append(l)
+	var l := root.get_node_or_null("Light") as OmniLight3D
+	if l != null:
+		l.position = Vector3(-d.x, 0.0, -d.y) * l.position.length()
+		l.light_color = col
+		torch_lights.append(l)
 
-#func _spawn_barrel(c: Vector2i, offset: Vector3, crate := false) -> void:
-	#var p := _cc(c) + offset
-	#var explosive := not crate and randf() < 0.1
-	#var b := StaticBody3D.new()
-	#b.position = Vector3(p.x, 0.0, p.z)
-	#var cs := CollisionShape3D.new()
-	#if crate:
-		#var bs := BoxShape3D.new()
-		#bs.size = Vector3(0.8, 0.8, 0.8)
-		#cs.shape = bs
-		#cs.position.y = 0.4
-		#b.add_child(cs)
-		#var m := _mesh_box(b, Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), Color(0.5, 0.36, 0.2))
-		#m.rotation.y = randf() * TAU
-		#_mesh_box(m, Vector3(0, 0, 0.41), Vector3(0.82, 0.1, 0.02), Color(0.32, 0.22, 0.12))
-		#_mesh_box(m, Vector3(0, 0, -0.41), Vector3(0.82, 0.1, 0.02), Color(0.32, 0.22, 0.12))
-	#else:
-		#var shp := CylinderShape3D.new()
-		#shp.radius = 0.4
-		#shp.height = 1.0
-		#cs.shape = shp
-		#cs.position.y = 0.5
-		#b.add_child(cs)
-		#var m2 := MeshInstance3D.new()
-		#var cyl := CylinderMesh.new()
-		#cyl.top_radius = 0.36
-		#cyl.bottom_radius = 0.36
-		#cyl.height = 1.0
-		#cyl.radial_segments = 10
-		#m2.mesh = cyl
-		#m2.material_override = _mat(Color(0.6, 0.2, 0.15) if explosive else Color(0.48, 0.32, 0.18))
-		#m2.position.y = 0.5
-		#b.add_child(m2)
-		#for yy in [0.2, 0.8]:
-			#var ring := MeshInstance3D.new()
-			#var rc := CylinderMesh.new()
-			#rc.top_radius = 0.39
-			#rc.bottom_radius = 0.39
-			#rc.height = 0.07
-			#rc.radial_segments = 10
-			#ring.mesh = rc
-			#ring.material_override = _mat(Color(0.2, 0.18, 0.16))
-			#ring.position.y = yy
-			#b.add_child(ring)
-		#if explosive:
-			#_mesh_box(b, Vector3(0, 0.55, 0.37), Vector3(0.3, 0.3, 0.02), Color(1.0, 0.85, 0.2), 1.5)
-	#world_root.add_child(b)
-	#barrels.append({"node": b, "pos": Vector3(p.x, 0.5, p.z), "explosive": explosive, "crate": crate})
-#
-#func _spawn_chest(c: Vector2i, quality: int, face: Vector2i) -> void:
-	#var p := _cc(c)
-	#var b := _static_box(Vector3(p.x, 0.35, p.z), Vector3(1.1, 0.7, 0.75))
-	#if face != Vector2i.ZERO:
-		#b.rotation.y = atan2(float(face.x), float(face.y))
-	#var wood := Color(0.45, 0.28, 0.14) if quality < 2 else Color(0.35, 0.2, 0.3)
-	#var trim := Color(0.75, 0.6, 0.25) if quality >= 1 else Color(0.3, 0.3, 0.32)
-	#_mesh_box(b, Vector3(0, -0.05, 0), Vector3(1.1, 0.6, 0.75), wood)
-	#var lid_pivot := Node3D.new()
-	#lid_pivot.position = Vector3(0, 0.25, -0.375)
-	#b.add_child(lid_pivot)
-	#_mesh_box(lid_pivot, Vector3(0, 0.1, 0.375), Vector3(1.14, 0.22, 0.78), wood.lightened(0.08))
-	#_mesh_box(lid_pivot, Vector3(0, 0.1, 0.77), Vector3(0.18, 0.2, 0.04), trim, 0.4)
-	#_mesh_box(b, Vector3(0.5, -0.05, 0), Vector3(0.08, 0.62, 0.78), trim)
-	#_mesh_box(b, Vector3(-0.5, -0.05, 0), Vector3(0.08, 0.62, 0.78), trim)
-	#interacts.append({"kind": "chest", "pos": Vector3(p.x, 0.5, p.z), "node": b, "lid": lid_pivot,
-		#"quality": quality, "open": false})
+## бочки и ящики стоят строго по сетке: одна на клетку, и никогда две рядом
+func _barrel_near(c: Vector2i) -> bool:
+	for b: Dictionary in barrels:
+		var bc := _cell_of(b["pos"])
+		if absi(bc.x - c.x) <= 1 and absi(bc.y - c.y) <= 1:
+			return true
+	return false
 
-func _prop_tex(name: String) -> Texture2D:
-	var res_path := "res://sprites/%s.png" % name
-	if ResourceLoader.exists(res_path):
-		var res := load(res_path)
-		if res is Texture2D:
-			return res
-	var abs_path := ProjectSettings.globalize_path(res_path)
-	if FileAccess.file_exists(abs_path):
-		var img := Image.load_from_file(abs_path)
-		if img != null and not img.is_empty():
-			return ImageTexture.create_from_image(img)
-	return null
-
-func _spawn_barrel(c: Vector2i, offset: Vector3, crate := false) -> void:
-	var p := _cc(c) + offset
-	var explosive := not crate and randf() < 0.1
-	var b := StaticBody3D.new()
-	b.position = Vector3(p.x, 0.0, p.z)
-	var cs := CollisionShape3D.new()
-	if crate:
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(0.8, 0.8, 0.8)
-		cs.shape = bs
-		cs.position.y = 0.4
-	else:
-		var shp := CylinderShape3D.new()
-		shp.radius = 0.4
-		shp.height = 1.0
-		cs.shape = shp
-		cs.position.y = 0.5
-	b.add_child(cs)
-
-	var spr := Sprite3D.new()
-	var tex_name := "crate" if crate else ("barrel_explosive" if explosive else "barrel")
-	var tex := _prop_tex(tex_name)
-	if tex == null and explosive:
-		tex = _prop_tex("barrel")
-	if tex != null:
-		spr.texture = tex
-		spr.pixel_size = (1.3 if crate else 1.3) / float(maxi(tex.get_height(), 1))
-		spr.centered = false
-		spr.offset = Vector2(-tex.get_width() * 0.5, 0.0)
-	else:
-		spr.pixel_size = 1.3 / 32.0
-		spr.centered = false
-	spr.position = Vector3.ZERO
-	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	spr.shaded = true
-	if explosive and tex_name == "barrel":
-		spr.modulate = Color(1.0, 0.45, 0.35)
-	b.add_child(spr)
-
-	world_root.add_child(b)
-	barrels.append({"node": b, "pos": Vector3(p.x, 0.5, p.z), "explosive": explosive, "crate": crate})
-
-func _spawn_chest(c: Vector2i, quality: int, face: Vector2i) -> void:
+func _spawn_barrel(c: Vector2i, _offset := Vector3.ZERO, crate := false, explosive := false) -> bool:
+	if not _walk(c) or _barrel_near(c):
+		return false
 	var p := _cc(c)
-	var b := _static_box(Vector3(p.x, 0.35, p.z), Vector3(1.1, 0.7, 0.75))
-	if face != Vector2i.ZERO:
-		b.rotation.y = atan2(float(face.x), float(face.y))
+	if not crate and not explosive:
+		explosive = randf() < 0.1
+	var path := "res://scenes/entities/%s.tscn" % ("crate" if crate else ("barrel_explosive" if explosive else "barrel"))
+	var b := _inst(path)
+	if b == null:
+		return false
+	b.position = p
+	b.rotation.y = randf() * TAU
+	world_root.add_child(b)
+	barrels.append({"node": b, "pos": p + Vector3(0, 0.5, 0), "explosive": explosive, "crate": crate})
+	return true
 
-	var lid_pivot := Node3D.new()
-	lid_pivot.position = Vector3(0, 0.25, -0.375)
-	b.add_child(lid_pivot)
-
-	var spr := Sprite3D.new()
-	var tex := _prop_tex("chest_%d" % quality)
-	if tex == null:
-		tex = _prop_tex("chest")
-	if tex != null:
-		spr.texture = tex
-		spr.pixel_size = 1.0 / float(maxi(tex.get_height(), 1))
-		spr.centered = false
-		spr.offset = Vector2(-tex.get_width() * 0.5, 0.0)
-	else:
-		spr.pixel_size = 1.0 / 32.0
-		spr.centered = false
-	spr.position = Vector3(0.0, -0.35, 0.0)
-	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	spr.shaded = true
-	b.add_child(spr)
-
+func _spawn_chest(c: Vector2i, quality: int, _face := Vector2i.ZERO) -> void:
+	# сундук — сцена scenes/entities/chest.tscn (Sprite — закрытый, Open — открытый)
+	var p := _cc(c)
+	var b := _inst("res://scenes/entities/chest.tscn")
+	b.position = p
+	world_root.add_child(b)
+	var spr := b.get_node_or_null("Sprite") as Sprite3D
+	if spr != null and quality >= 2:
+		spr.modulate = Color(1.0, 0.85, 1.0)
 	interacts.append({
-		"kind": "chest", "pos": Vector3(p.x, 0.5, p.z), "node": b, "lid": lid_pivot,
+		"kind": "chest", "pos": p + Vector3(0, 0.5, 0), "node": b, "lid": b,
 		"sprite": spr, "quality": quality, "open": false
 	})
 
@@ -904,14 +854,18 @@ func _has_prop(c: Vector2i) -> bool:
 	return false
 
 func _los(a: Vector3, b: Vector3) -> bool:
-	var d := Vector2(b.x - a.x, b.z - a.z)
-	var l := d.length()
+	var d := b - a
+	var l := Vector2(d.x, d.z).length()
 	var steps := int(l / 0.5) + 1
 	for i in range(1, steps):
 		var t := float(i) / float(steps)
-		var p := Vector2(a.x, a.z) + d * t
-		var lt := _tile(Vector2i(floori(p.x / CELL), floori(p.y / CELL)))
+		var p := a + d * t
+		var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+		var lt := _tile(c)
 		if lt != FLOOR and lt != CHASM:
+			return false
+		# уступы и перемычки тоже закрывают обзор
+		if p.y < _bottom(c) - 0.25 or p.y > ceil_h[_idx(c.x, c.y)] + 0.1:
 			return false
 	return true
 
@@ -922,12 +876,29 @@ func _free_at(p: Vector3, rad: float) -> bool:
 			return false
 	return true
 
-func _slide(p: Vector3, mv: Vector3, rad: float) -> Vector3:
+# то же для существа на высоте from_h: не залезает выше climb (кроме лестниц) и не прыгает в обрывы глубже drop
+func _free_at_h(p: Vector3, rad: float, from_c: Vector2i, climb: float, drop: float) -> bool:
+	var fh := _fh(from_c)
+	for o in [Vector2(-rad, -rad), Vector2(rad, -rad), Vector2(-rad, rad), Vector2(rad, rad), Vector2.ZERO]:
+		var q := Vector2(p.x, p.z) + (o as Vector2)
+		var c := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
+		if not _walk(c):
+			return false
+		if c == from_c:
+			continue
+		var dh := _fh(c) - fh
+		if (dh > climb or dh < -drop) and not _linked(from_c, c):
+			return false
+	return true
+
+func _slide(p: Vector3, mv: Vector3, rad: float, climb := 99.0, drop := 99.0) -> Vector3:
+	var fc := _cell_of(p)
+	var hcheck := climb < 90.0 or drop < 90.0
 	var nx := p + Vector3(mv.x, 0, 0)
-	if _free_at(nx, rad):
+	if (_free_at_h(nx, rad, fc, climb, drop) if hcheck else _free_at(nx, rad)):
 		p = nx
 	var nz := p + Vector3(0, 0, mv.z)
-	if _free_at(nz, rad):
+	if (_free_at_h(nz, rad, fc, climb, drop) if hcheck else _free_at(nz, rad)):
 		p = nz
 	return p
 
@@ -937,7 +908,7 @@ func _update_flow(delta: float) -> void:
 	if pc != flow_from or flow_t <= 0.0:
 		flow_from = pc
 		flow_t = 0.6
-		flow = _bfs(pc, 30)
+		flow = _bfs(pc, 34, true, 0.7)
 
 func _path_dir(from: Vector3) -> Vector3:
 	var c := _cell_of(from)
@@ -954,6 +925,10 @@ func _path_dir(from: Vector3) -> Vector3:
 			continue
 		if d.x != 0 and d.y != 0 and (not _walk(c + Vector2i(d.x, 0)) or not _walk(c + Vector2i(0, d.y))):
 			continue
+		if d.x != 0 and d.y != 0 and (absf(_fh(n) - _fh(c)) > 0.01 or absf(_fh(c + Vector2i(d.x, 0)) - _fh(c)) > 0.01 or absf(_fh(c + Vector2i(0, d.y)) - _fh(c)) > 0.01):
+			continue
+		if not _can_step(c, n, 0.7):
+			continue
 		var v := flow[_idx(n.x, n.y)]
 		if v >= 0 and v < bd:
 			bd = v
@@ -964,7 +939,7 @@ func _path_dir(from: Vector3) -> Vector3:
 	t.y = 0.0
 	return t.normalized()
 
-func _explode(pos: Vector3) -> void:
+func _explode(pos: Vector3, who := "взрыв") -> void:
 	_burst(pos, Color(1.0, 0.55, 0.15), 30, 8.0)
 	_burst(pos, Color(0.3, 0.3, 0.3), 14, 4.0)
 	shake = maxf(shake, 0.6)
@@ -985,6 +960,7 @@ func _explode(pos: Vector3) -> void:
 	var pd := player.global_position - pos
 	pd.y = 0.0
 	if pd.length() < 3.5:
+		last_hit_by = who
 		_hurt_player(8.0 + floor_level * 2.0, pos, {}, false)
 	for b: Dictionary in barrels:
 		if (b["pos"] as Vector3).distance_to(pos) < 3.5 and not b.has("boom"):
@@ -1009,11 +985,12 @@ func _update_barrels(delta: float) -> void:
 				return
 
 func _scatter(pos: Vector3) -> Vector3:
+	var c0 := _cell_of(pos)
 	for t in range(6):
 		var p := pos + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8))
-		if _free_at(p, 0.2):
-			return p
-	return pos
+		if _free_at(p, 0.2) and absf(_fh(_cell_of(p)) - _fh(c0)) < 0.1:
+			return _ground(p)
+	return _ground(pos)
 
 func _burst(pos: Vector3, col: Color, n: int, spd := 4.0) -> void:
 	if fx.size() > 240:
@@ -1046,20 +1023,39 @@ func _update_fx(delta: float) -> void:
 		v.y -= 9.0 * delta
 		f["vel"] = v
 		n.position += v * delta
-		if n.position.y < 0.05:
-			n.position.y = 0.05
+		var gy := _fh(_cell_of(n.position)) + 0.05
+		if n.position.y < gy and n.position.y > gy - 0.6:
+			n.position.y = gy
 			f["vel"] = Vector3(v.x * 0.5, 0, v.z * 0.5)
 		n.scale = Vector3.ONE * (float(f["life"]) / float(f["max"]))
 
+# сцена из res://scenes/entities (кэшируется)
+func _inst(path: String) -> Node3D:
+	if not _scene_cache.has(path):
+		_scene_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	var ps: PackedScene = _scene_cache[path]
+	if ps == null:
+		return null
+	return ps.instantiate() as Node3D
+
+func _dmg_popup(pos: Vector3, text: String, col: Color) -> void:
+	if CFG.damage_numbers:
+		_popup_raw(pos, text, col)
+
 func _popup(pos: Vector3, text: String, col: Color) -> void:
+	# всплывающие надписи выключены по умолчанию (game_config → Интерфейс → text_popups)
+	if CFG.text_popups:
+		_popup_raw(pos, text, col)
+
+func _popup_raw(pos: Vector3, text: String, col: Color) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.modulate = col
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.font_size = 44
-	l.pixel_size = 0.008
+	l.font_size = 24
+	l.pixel_size = 0.006
 	l.no_depth_test = true
-	l.outline_size = 10
+	l.outline_size = 6
 	l.position = pos
 	world_root.add_child(l)
 	var tw := l.create_tween()
@@ -1098,3 +1094,12 @@ func _look_flat() -> Vector3:
 	var l := -player.global_transform.basis.z
 	l.y = 0.0
 	return l.normalized()
+
+# картинка предмета обстановки из res://sprites/<name>.png (нет файла — null)
+func _prop_tex(sname: String) -> Texture2D:
+	var path := SPR + sname + ".png"
+	if tcache.has(path):
+		return tcache[path]
+	var tx: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	tcache[path] = tx
+	return tx

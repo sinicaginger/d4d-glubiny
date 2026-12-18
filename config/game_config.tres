@@ -30,6 +30,31 @@
 [ext_resource type="Resource" path="res://config/enemies/cultist.tres" id="28_suurc"]
 [ext_resource type="Resource" path="res://config/enemies/necro.tres" id="29_ni56b"]
 [ext_resource type="Resource" path="res://config/enemies/wraith.tres" id="30_phtys"]
+[ext_resource type="Resource" path="res://config/enemies/bloater.tres" id="31_blo"]
+[ext_resource type="Resource" path="res://config/enemies/guard.tres" id="32_grd"]
+[ext_resource type="Resource" path="res://config/enemies/hound.tres" id="33_hnd"]
+[ext_resource type="Resource" path="res://config/enemies/mimic.tres" id="34_mim"]
+[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="40_rdef"]
+[ext_resource type="Resource" path="res://config/rooms/hall.tres" id="41_room"]
+[ext_resource type="Resource" path="res://config/rooms/pillars.tres" id="42_room"]
+[ext_resource type="Resource" path="res://config/rooms/terraces.tres" id="43_room"]
+[ext_resource type="Resource" path="res://config/rooms/pit.tres" id="44_room"]
+[ext_resource type="Resource" path="res://config/rooms/lava_lake.tres" id="45_room"]
+[ext_resource type="Resource" path="res://config/rooms/flooded.tres" id="46_room"]
+[ext_resource type="Resource" path="res://config/rooms/cascade.tres" id="47_room"]
+[ext_resource type="Resource" path="res://config/rooms/crypt.tres" id="48_room"]
+[ext_resource type="Resource" path="res://config/rooms/nest.tres" id="49_room"]
+[ext_resource type="Resource" path="res://config/rooms/gauntlet.tres" id="50_room"]
+[ext_resource type="Resource" path="res://config/rooms/vault.tres" id="51_room"]
+[ext_resource type="Resource" path="res://config/rooms/arena.tres" id="52_room"]
+[ext_resource type="Resource" path="res://config/rooms/barracks.tres" id="53_room"]
+[ext_resource type="Resource" path="res://config/rooms/gallery.tres" id="54_room"]
+[ext_resource type="Resource" path="res://config/rooms/shaft.tres" id="55_room"]
+[ext_resource type="Resource" path="res://config/rooms/collapsed.tres" id="56_room"]
+[ext_resource type="Resource" path="res://config/rooms/grove.tres" id="57_room"]
+[ext_resource type="Resource" path="res://config/rooms/library.tres" id="58_room"]
+[ext_resource type="Resource" path="res://config/rooms/chasm_bridge.tres" id="59_room"]
+[ext_resource type="Resource" path="res://config/rooms/shrine.tres" id="60_room"]
 [ext_resource type="Script" uid="uid://b3b5n1ewm3xdw" path="res://scripts/config/location_def.gd" id="31_jbcs4"]
 [ext_resource type="Resource" path="res://config/locations/crypt.tres" id="32_vro2u"]
 [ext_resource type="Resource" path="res://config/locations/forest.tres" id="33_7v3nw"]
@@ -62,6 +87,7 @@ script = ExtResource("56_v6jxw")
 move_speed = 5.3
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
 biomes = Array[ExtResource("1_qqhp8")]([ExtResource("2_bxoeb"), ExtResource("3_nc1c4"), ExtResource("4_obliw"), ExtResource("5_xowa8"), ExtResource("6_v5agd"), ExtResource("7_fa28k")])
-enemies = Array[ExtResource("13_e8uph")]([ExtResource("14_0ltd6"), ExtResource("15_uk2cf"), ExtResource("16_t5w24"), ExtResource("17_tgg2e"), ExtResource("18_nowj5"), ExtResource("19_mcoii"), ExtResource("20_q7igw"), ExtResource("21_ohsk6"), ExtResource("22_8psxy"), ExtResource("23_okabr"), ExtResource("24_kws4d"), ExtResource("25_bvc6s"), ExtResource("26_ddaxk"), ExtResource("27_ft2ur"), ExtResource("28_suurc"), ExtResource("29_ni56b"), ExtResource("30_phtys")])
+enemies = Array[ExtResource("13_e8uph")]([ExtResource("14_0ltd6"), ExtResource("15_uk2cf"), ExtResource("16_t5w24"), ExtResource("17_tgg2e"), ExtResource("18_nowj5"), ExtResource("19_mcoii"), ExtResource("20_q7igw"), ExtResource("21_ohsk6"), ExtResource("22_8psxy"), ExtResource("23_okabr"), ExtResource("24_kws4d"), ExtResource("25_bvc6s"), ExtResource("26_ddaxk"), ExtResource("27_ft2ur"), ExtResource("28_suurc"), ExtResource("29_ni56b"), ExtResource("30_phtys"), ExtResource("31_blo"), ExtResource("32_grd"), ExtResource("33_hnd"), ExtResource("34_mim")])
+rooms = Array[ExtResource("40_rdef")]([ExtResource("41_room"), ExtResource("42_room"), ExtResource("43_room"), ExtResource("44_room"), ExtResource("45_room"), ExtResource("46_room"), ExtResource("47_room"), ExtResource("48_room"), ExtResource("49_room"), ExtResource("50_room"), ExtResource("51_room"), ExtResource("52_room"), ExtResource("53_room"), ExtResource("54_room"), ExtResource("55_room"), ExtResource("56_room"), ExtResource("57_room"), ExtResource("58_room"), ExtResource("59_room"), ExtResource("60_room")])
 locations = Array[ExtResource("31_jbcs4")]([ExtResource("32_vro2u"), ExtResource("33_7v3nw"), ExtResource("34_g6kne"), ExtResource("35_kn4sd"), ExtResource("36_yt45y"), ExtResource("37_4jlv7"), ExtResource("38_lxaxo")])
 perks = Array[ExtResource("39_31wml")]([ExtResource("40_iq0j7"), ExtResource("41_6b3kw"), ExtResource("42_arsow"), ExtResource("43_gjp6o"), ExtResource("44_lh8r3"), ExtResource("45_na31q"), ExtResource("46_vpnfr"), ExtResource("47_ibgu2"), ExtResource("48_lo888"), ExtResource("49_fm308"), ExtResource("50_7oftb"), ExtResource("51_p7c1c"), ExtResource("52_6jh7b"), ExtResource("53_ayn70"), ExtResource("54_5n8mg"), ExtResource("55_rxpgp")])

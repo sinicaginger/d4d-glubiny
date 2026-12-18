@@ -1,0 +1,23 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/shadow.png" id="sh"]
+
+[node name="ogre" type="Node3D"]
+
+[node name="Sprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6000, 0)
+pixel_size = 0.07000
+billboard = 1
+shaded = true
+alpha_cut = 1
+texture_filter = 0
+
+[node name="Shadow" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, 0)
+modulate = Color(1, 1, 1, 0.75)
+pixel_size = 0.08750
+shaded = false
+texture_filter = 0
+render_priority = -1
+texture = ExtResource("sh")
+

@@ -14,6 +14,7 @@ func _new_run(c: int) -> void:
 	run_floor = 1
 	floor_level = 1 + int(loc.get("tier", 0)) * 2
 	kills = 0
+	last_hit_by = ""
 	run_gold = 0
 	level = 1
 	xp = 0
@@ -87,6 +88,21 @@ func _new_run(c: int) -> void:
 		equip["shield"] = sh
 	equip["body"] = {"slot": "body", "rarity": 0, "name": "Потёртая стёганка", "armor": 2.0, "value": 8, "icon": "chest", "ov": (ARMOR_TINT[0] as Dictionary).duplicate()}
 	inv[2] = _make_heal(heals)
+	# стрелы: лучнику — полный колчан, остальным немного (вдруг найдёт лук)
+	var has_bow := false
+	for i in 2:
+		if not inv[i].is_empty() and String(inv[i].get("type", "")) == "bow" and not inv[i].has("noammo"):
+			has_bow = true
+	inv[3] = _make_arrows(CFG.start_arrows if has_bow else 8)
+	inv[4] = _make_bombs(2)
+	# случайное запасное оружие — каждый забег начинается немного по-разному
+	var spare := _make_weapon(0)
+	if not spare.has("mod") and randf() < 0.6:
+		_weapon_mod(spare, String(spare.get("g", "m")))
+	if slot < 2:
+		inv[slot] = spare
+	else:
+		inv[5] = spare
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana
@@ -139,7 +155,7 @@ func _end_run(won: bool) -> void:
 	if won:
 		Game.mark_cleared(String(loc.get("id", "")))
 	_save()
-	end_ui.open(won, end_stats, String(loc.get("return", "")) != "")
+	end_ui.open(won, end_stats, String(loc.get("return", "")) != "", last_hit_by)
 
 func _make_theme() -> Dictionary:
 	var b: Dictionary = Game.biome(String(loc.get("biome", "crypt")))
@@ -169,6 +185,14 @@ func _clear_world() -> void:
 	vox_cells.clear()
 	vox_layers.clear()
 	debris_nodes.clear()
+	climbs.clear()
+	climb_links.clear()
+	liq_kind.clear()
+	liquid_lvl.clear()
+	waterfalls.clear()
+	ambush_spots.clear()
+	waves.clear()
+	webs.clear()
 	focus_enemy = {}
 
 func _build_floor() -> void:
@@ -186,7 +210,25 @@ func _build_floor() -> void:
 	boss_alive = false
 	Engine.time_scale = 1.0
 	var th := theme
+	pool_map = PackedByteArray()
+	pool_map.resize(MAP_W * MAP_H)
+	pool_map.fill(0)
+	var far_f: Dictionary = feats[0]
+	for f: Dictionary in feats:
+		if int(f["dist"]) > int(far_f["dist"]):
+			far_f = f
+	stairs_cell = far_f["center"]
+	# комнаты из каталога: форма, высоты, жидкости (08b_rooms.gd)
+	_assign_rooms(far_f)
+	_shape_rooms()
 	_gen_pools()
+	_slope_tunnels()
+	for i in grid.size():
+		if grid[i] != ROCK:
+			ceil_h[i] += maxf(floor_h[i], float(liquid_lvl.get(Vector2i(i % MAP_W, i / MAP_W), floor_h[i])))
+	bridge_cells.clear()
+	_gen_world_features(far_f)
+	_ensure_reach()
 	explored = PackedByteArray()
 	explored.resize(MAP_W * MAP_H)
 	explored.fill(0)
@@ -195,15 +237,9 @@ func _build_floor() -> void:
 			if grid[i] != ROCK:
 				explored[i] = 1
 	flow_from = Vector2i(-999, -999)
-	env.background_color = th["fog"]
-	env.fog_light_color = th["fog"]
-	var far_f: Dictionary = feats[0]
-	for f: Dictionary in feats:
-		if int(f["dist"]) > int(far_f["dist"]):
-			far_f = f
-	stairs_cell = far_f["center"]
-	bridge_cells.clear()
-	_gen_world_features(far_f)
+	if not own_env:
+		env.background_color = th["fog"]
+		env.fog_light_color = th["fog"]
 	_build_geometry(th)
 	_build_collision()
 	if not _is_boss_floor():
@@ -252,10 +288,14 @@ func _build_floor() -> void:
 	_spawn_bridges()
 	_spawn_weak_floors()
 	_spawn_doors()
+	_furnish_rooms()
+	_spawn_climbs()
+	_spawn_liquids()
 	_spawn_plates()
 	_spawn_stalactites()
 	_decorate(th)
 	_spawn_traps()
+	_tunnel_surprises()
 	_populate(far_f)
 	_finish_floor()
 
@@ -268,8 +308,11 @@ func _finish_floor() -> void:
 	falling = 0.0
 	compass_on = false
 	var sp := _cc(start_cell)
-	player.position = Vector3(sp.x, 1.0, sp.z)
+	player.position = Vector3(sp.x, sp.y + 1.0, sp.z)
 	player.velocity = Vector3.ZERO
+	vel_y = 0.0
+	fall_peak = player.position.y
+	was_floor = true
 	player.rotation = Vector3.ZERO
 	head.rotation = Vector3.ZERO
 	knock = Vector3.ZERO
@@ -279,27 +322,62 @@ func _finish_floor() -> void:
 			explored[_idx(ic.x, ic.y)] = 1
 	_reveal()
 
+# лужи в пещерах: только внутри просторных мест (вокруг 8 клеток пола) — их всегда можно обойти
 func _gen_pools() -> void:
-	pool_map = PackedByteArray()
-	pool_map.resize(MAP_W * MAP_H)
-	pool_map.fill(0)
 	var noise := FastNoiseLite.new()
 	noise.seed = gen_rng.randi()
 	noise.frequency = 0.16
-	for y in range(MAP_H):
-		for x in range(MAP_W):
+	var made: Array[Vector2i] = []
+	for y in range(1, MAP_H - 1):
+		for x in range(1, MAP_W - 1):
+			var c := Vector2i(x, y)
 			var i := _idx(x, y)
-			if grid[i] != FLOOR or cave_map[i] == 0:
+			if grid[i] != FLOOR or cave_map[i] == 0 or pool_map[i] == 1:
 				continue
-			if Vector2i(x, y).distance_to(start_cell) < 5.0 or Vector2i(x, y).distance_to(stairs_cell) < 3.0:
+			if c.distance_to(start_cell) < 5.0 or c.distance_to(stairs_cell) < 3.0:
 				continue
-			if noise.get_noise_2d(float(x), float(y)) > 0.32 and _wall_neighbors(Vector2i(x, y)) >= 1:
-				pool_map[i] = 1
+			var room := ""
+			for f: Dictionary in feats:
+				if (f["rect"] as Rect2i).has_point(c):
+					room = String(f.get("room", ""))
+			if room != "" and room != "hall" and room != "terraces" and room != "collapsed":
+				continue
+			if noise.get_noise_2d(float(x), float(y)) <= 0.3:
+				continue
+			var inner := true
+			for d: Vector2i in N8:
+				if not _walk(c + d) or absf(_fh(c + d) - _fh(c)) > 0.01:
+					inner = false
+			if inner:
+				made.append(c)
+	for c: Vector2i in made:
+		_make_pool(c, 0.6, String(theme.get("pn", "вода")))
+	# обходимость: если без луж куда-то не попасть — убираем лужи
+	if not made.is_empty():
+		var ok := true
+		var dry := _bfs_dry(start_cell)
+		var full := _bfs(start_cell, 99999)
+		for i in grid.size():
+			if grid[i] == FLOOR and pool_map[i] == 0 and dry[i] < 0 and full[i] >= 0:
+				ok = false
+				break
+		if not ok:
+			for c: Vector2i in made:
+				_unpool(c)
+
+func _bfs_dry(from: Vector2i) -> PackedInt32Array:
+	var saved := grid.duplicate()
+	for i in grid.size():
+		if pool_map[i] == 1 and liq_kind.get(Vector2i(i % MAP_W, i / MAP_W), "") != "":
+			grid[i] = ROCK
+	var d := _bfs(from, 99999)
+	grid = saved
+	return d
 
 func _spawn_hatch(c: Vector2i) -> void:
 	var p := _cc(c)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, 0, p.z)
+	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
 	_mesh_box(root, Vector3(0, 0.04, 0), Vector3(1.8, 0.08, 1.8), Color(0.25, 0.25, 0.27))
 	_mesh_box(root, Vector3(0, 0.09, 0), Vector3(1.4, 0.04, 1.4), Color(0.02, 0.02, 0.02))
@@ -314,15 +392,18 @@ func _spawn_hatch(c: Vector2i) -> void:
 	l.omni_range = 5.0
 	root.add_child(l)
 	root.add_child(_label3d("Спуск ▼", Color(0.6, 1.0, 0.7), 1.3))
-	interacts.append({"kind": "stairs", "pos": Vector3(p.x, 0.5, p.z), "node": root})
+	interacts.append({"kind": "stairs", "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root})
 
 func _label3d(text: String, col: Color, y: float, size := 40) -> Label3D:
+	# надписи над объектами выключены по умолчанию (game_config → Интерфейс → world_labels)
 	var lab := Label3D.new()
+	lab.visible = CFG.world_labels
+	size = mini(size, 26)
 	lab.text = text
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lab.font_size = size
-	lab.pixel_size = 0.008
-	lab.outline_size = 8
+	lab.pixel_size = 0.006
+	lab.outline_size = 6
 	lab.modulate = col
 	lab.position = Vector3(0, y, 0)
 	return lab
@@ -341,7 +422,7 @@ func _sprite3d(tex: Texture2D, px: float, y: float) -> Sprite3D:
 func _spawn_merchant(c: Vector2i) -> void:
 	var p := _cc(c)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, 0, p.z)
+	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
 	var tex := _tex("merchant")
 	root.add_child(_sprite3d(tex, 0.08, 24.0 * 0.08 * 0.5))
@@ -353,8 +434,8 @@ func _spawn_merchant(c: Vector2i) -> void:
 	lamp.add_child(l)
 	_mesh_box(root, Vector3(0.75, 0.35, 0.2), Vector3(0.7, 0.7, 0.5), Color(0.45, 0.3, 0.18))
 	root.add_child(_label3d("Торговец", Color(1.0, 0.85, 0.5), 2.3))
-	_static_box(Vector3(p.x, 1.0, p.z), Vector3(0.9, 2.0, 0.9))
-	interacts.append({"kind": "merchant", "pos": Vector3(p.x, 0.5, p.z), "node": root})
+	_static_box(Vector3(p.x, p.y + 1.0, p.z), Vector3(0.9, 2.0, 0.9))
+	interacts.append({"kind": "merchant", "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root})
 	shop_offers.clear()
 	var hp := _make_heal(1)
 	hp["value"] = 20 + floor_level * 5
@@ -362,7 +443,13 @@ func _spawn_merchant(c: Vector2i) -> void:
 	var mp := _make_potion()
 	mp["value"] = 15 + floor_level * 4
 	shop_offers.append(mp)
-	for k in range(5):
+	var ar := _make_arrows(15)
+	ar["value"] = 12 + floor_level * 2
+	shop_offers.append(ar)
+	var bm := _make_bombs(2)
+	bm["value"] = 25 + floor_level * 4
+	shop_offers.append(bm)
+	for k in range(4):
 		var it := _make_item(_random_slot(), 1)
 		it["value"] = int(float(it["value"]) * 1.8)
 		shop_offers.append(it)
@@ -376,7 +463,7 @@ func _spawn_merchant(c: Vector2i) -> void:
 func _spawn_altar(c: Vector2i, rid: String) -> void:
 	var p := _cc(c)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, 0, p.z)
+	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
 	var stone: Color = (theme["wall"] as Color).lightened(0.15)
 	_mesh_box(root, Vector3(0, 0.35, 0), Vector3(0.9, 0.7, 0.9), stone)
@@ -392,8 +479,8 @@ func _spawn_altar(c: Vector2i, rid: String) -> void:
 	l.omni_range = 5.0
 	l.position.y = 1.3
 	root.add_child(l)
-	_static_box(Vector3(p.x, 0.4, p.z), Vector3(0.9, 0.8, 0.9))
-	interacts.append({"kind": "altar", "pos": Vector3(p.x, 0.5, p.z), "node": root, "relic": rid, "spr": spr, "taken": false})
+	_static_box(Vector3(p.x, p.y + 0.4, p.z), Vector3(0.9, 0.8, 0.9))
+	interacts.append({"kind": "altar", "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root, "relic": rid, "spr": spr, "taken": false})
 
 func _decorate(th: Dictionary, props := true) -> void:
 	var rng := gen_rng
@@ -421,32 +508,6 @@ func _decorate(th: Dictionary, props := true) -> void:
 			_spawn_torch(c, dirs[rng.randi() % dirs.size()], lc)
 			n_t -= 1
 			torches += 1
-	# лужи (лава, вода, кислота...) — светятся
-	var pit: Color = th["pit"]
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = pit
-	pmat.emission_enabled = true
-	pmat.emission = pit
-	pmat.emission_energy_multiplier = 1.2
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(CELL, CELL)
-	var lit := 0
-	for y in range(MAP_H):
-		for x in range(MAP_W):
-			if pool_map[_idx(x, y)] == 1:
-				var mi := MeshInstance3D.new()
-				mi.mesh = pm
-				mi.material_override = pmat
-				mi.position = _cc(Vector2i(x, y)) + Vector3(0, 0.03, 0)
-				world_root.add_child(mi)
-				if (x + y * 3) % 7 == 0 and lit < 20:
-					lit += 1
-					var pl := OmniLight3D.new()
-					pl.light_color = pit
-					pl.light_energy = 0.8
-					pl.omni_range = 4.0
-					pl.position = mi.position + Vector3(0, 0.5, 0)
-					world_root.add_child(pl)
 	for y in range(MAP_H if props else 0):
 		for x in range(MAP_W):
 			var c2 := Vector2i(x, y)
@@ -458,15 +519,9 @@ func _decorate(th: Dictionary, props := true) -> void:
 			if _has_prop(c2):
 				continue
 			var roll := rng.randf()
-			if wn == 1 and roll < (0.05 if cavey else 0.075):
-				var off := Vector3.ZERO
-				for d2: Vector2i in N4:
-					if _tile(c2 + d2) == ROCK:
-						off += Vector3(d2.x, 0, d2.y) * 0.45
-				var crate := rng.randf() < 0.35
-				_spawn_barrel(c2, off, crate)
-				if rng.randf() < 0.4:
-					_spawn_barrel(c2, off * 0.2 + Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6)) * 0.6, false)
+			if wn >= 1 and roll < (0.06 if cavey else 0.09):
+				# по сетке: одна бочка на клетку, рядом с другой не ставим
+				_spawn_barrel(c2, Vector3.ZERO, rng.randf() < 0.35)
 			elif cavey and roll < 0.13:
 				_spawn_mushrooms(c2, glow, rng.randf() < 0.25)
 			elif cavey and wn == 1 and roll < 0.17:
@@ -484,16 +539,16 @@ func _decorate(th: Dictionary, props := true) -> void:
 				cm.radial_segments = 6
 				sc.mesh = cm
 				sc.material_override = _mat((th["cave"] as Color).darkened(0.2))
-				sc.position = _cc(c2) + Vector3(rng.randf_range(-0.6, 0.6), h - cm.height * 0.5, rng.randf_range(-0.6, 0.6))
+				sc.position = _cc(c2) + Vector3(rng.randf_range(-0.6, 0.6), h - _fh(c2) - cm.height * 0.5, rng.randf_range(-0.6, 0.6))
 				world_root.add_child(sc)
 
 func _spawn_event(c: Vector2i, kind: String) -> void:
 	var p := _cc(c)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, 0, p.z)
+	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
 	var stone: Color = (theme["wall"] as Color).lightened(0.12)
-	var it := {"kind": kind, "pos": Vector3(p.x, 0.5, p.z), "node": root, "used": false}
+	var it := {"kind": kind, "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root, "used": false}
 	var lc := Color(1, 1, 1)
 	match kind:
 		"devil":
@@ -511,7 +566,7 @@ func _spawn_event(c: Vector2i, kind: String) -> void:
 			it["relic"] = rid
 			it["spr"] = spr
 			root.add_child(_label3d("Кровавый алтарь", lc, 2.0, 34))
-			_static_box(Vector3(p.x, 0.4, p.z), Vector3(0.9, 0.8, 0.9))
+			_static_box(Vector3(p.x, p.y + 0.4, p.z), Vector3(0.9, 0.8, 0.9))
 		"fountain":
 			lc = Color(0.4, 0.8, 1.0)
 			_mesh_box(root, Vector3(0, 0.25, 0), Vector3(1.4, 0.5, 1.4), stone)
@@ -519,7 +574,7 @@ func _spawn_event(c: Vector2i, kind: String) -> void:
 			it["water"] = water
 			_mesh_box(root, Vector3(0, 0.8, 0), Vector3(0.25, 0.7, 0.25), stone.lightened(0.1))
 			root.add_child(_label3d("Фонтан", lc, 1.7, 34))
-			_static_box(Vector3(p.x, 0.3, p.z), Vector3(1.4, 0.6, 1.4))
+			_static_box(Vector3(p.x, p.y + 0.3, p.z), Vector3(1.4, 0.6, 1.4))
 		"wheel":
 			lc = Color(1.0, 0.85, 0.3)
 			_mesh_box(root, Vector3(0, 0.5, 0), Vector3(0.9, 1.0, 0.5), Color(0.35, 0.2, 0.12))
@@ -532,7 +587,7 @@ func _spawn_event(c: Vector2i, kind: String) -> void:
 			it["wheel"] = wheel
 			it["uses"] = 0
 			root.add_child(_label3d("Колесо фортуны", lc, 2.2, 34))
-			_static_box(Vector3(p.x, 0.5, p.z), Vector3(0.9, 1.0, 0.6))
+			_static_box(Vector3(p.x, p.y + 0.5, p.z), Vector3(0.9, 1.0, 0.6))
 		"shrine":
 			lc = Color(0.9, 0.9, 1.0)
 			_mesh_box(root, Vector3(0, 0.15, 0), Vector3(1.3, 0.3, 1.3), stone)
@@ -541,7 +596,7 @@ func _spawn_event(c: Vector2i, kind: String) -> void:
 			gem.rotation = Vector3(0.6, 0.6, 0)
 			it["gem"] = gem
 			root.add_child(_label3d("Святилище", lc, 2.3, 34))
-			_static_box(Vector3(p.x, 0.6, p.z), Vector3(1.0, 1.2, 0.6))
+			_static_box(Vector3(p.x, p.y + 0.6, p.z), Vector3(1.0, 1.2, 0.6))
 	var l := OmniLight3D.new()
 	l.light_color = lc
 	l.light_energy = 1.2
@@ -565,11 +620,11 @@ func _spawn_traps() -> void:
 		n -= 1
 
 # шипы в полу (выдвигаются по таймеру)
-func _make_spikes(c: Vector2i) -> void:
+func _make_spikes(c: Vector2i, fixed := false) -> void:
 	if true:
 		var p := _cc(c)
 		var root := Node3D.new()
-		root.position = Vector3(p.x, 0, p.z)
+		root.position = Vector3(p.x, p.y, p.z)
 		world_root.add_child(root)
 		_mesh_box(root, Vector3(0, 0.02, 0), Vector3(1.6, 0.04, 1.6), (theme["floor"] as Color).darkened(0.35))
 		var spikes := Node3D.new()
@@ -578,22 +633,29 @@ func _make_spikes(c: Vector2i) -> void:
 		for k in range(16):
 			var sp := _mesh_box(spikes, Vector3(-0.6 + float(k % 4) * 0.4, 0.25, -0.6 + float(k / 4) * 0.4), Vector3(0.07, 0.5, 0.07), Color(0.7, 0.7, 0.72))
 			sp.rotation.y = 0.78
-		traps.append({"cell": c, "node": spikes, "t": randf() * 3.0, "hit": false})
+		if fixed:
+			spikes.position.y = 0.0
+		traps.append({"cell": c, "node": spikes, "t": randf() * 3.0, "hit": false, "fixed": fixed})
 
 func _update_traps(delta: float) -> void:
 	var pc := _cell_of(player.global_position)
 	for tr: Dictionary in traps:
 		tr["t"] = float(tr["t"]) + delta
 		var ph := fmod(float(tr["t"]), 3.0)
-		var up := ph > 2.2 and ph < 2.9
+		var fixed := bool(tr.get("fixed", false))
+		var up := fixed or (ph > 2.2 and ph < 2.9)
 		var sp: Node3D = tr["node"]
-		sp.position.y = lerpf(sp.position.y, 0.0 if up else (-0.32 if ph > 1.8 else -0.45), clampf(delta * 18.0, 0.0, 1.0))
+		if not fixed:
+			sp.position.y = lerpf(sp.position.y, 0.0 if up else (-0.32 if ph > 1.8 else -0.45), clampf(delta * 18.0, 0.0, 1.0))
+		elif ph < 0.05:
+			tr["hit"] = false
 		if not up:
 			tr["hit"] = false
 		elif not bool(tr["hit"]):
-			if pc == (tr["cell"] as Vector2i):
+			if pc == (tr["cell"] as Vector2i) and player.global_position.y - 0.9 < _fh(pc) + 0.5:
+				last_hit_by = "шипы"
 				tr["hit"] = true
-				_hurt_player(4.0 + float(floor_level), player.global_position + Vector3(0, -1, 0), {}, false)
+				_hurt_player((4.0 + float(floor_level)) * (2.5 if fixed else 1.0), player.global_position + Vector3(0, -1, 0), {}, false)
 				if scr != "play":
 					return
 			for e: Dictionary in enemies:

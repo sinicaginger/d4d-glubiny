@@ -40,11 +40,17 @@ unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
 
+[node name="Cause" type="Label" parent="Center/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.55, 0.45, 1)
+horizontal_alignment = 1
+
 [node name="Hint" type="Label" parent="Center/VBox" unique_id=532138320]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
-text = "Золото сохранено — потрать его в таверне у торговцев улучшений."
+text = "Золото сохранено — потрать его у неё на улучшения."
 horizontal_alignment = 1
 
 [node name="Buttons" type="VBoxContainer" parent="Center/VBox" unique_id=656525534]
@@ -53,11 +59,17 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 10
 
+[node name="Restart" type="Button" parent="Center/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Ещё раз (тот же герой и место)"
+
 [node name="Tavern" type="Button" parent="Center/VBox/Buttons" unique_id=154482214]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
-text = "Вернуться в таверну"
+text = "Вернуться к ней"
 
 [node name="Editor" type="Button" parent="Center/VBox/Buttons" unique_id=44843980]
 unique_name_in_owner = true

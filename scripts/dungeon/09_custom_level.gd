@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/08_hazards.gd"
+extends "res://scripts/dungeon/08b_rooms.gd"
 # ГЛУБИНЫ · подземелье · загрузка своих уровней из редактора
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -40,6 +40,17 @@ func _build_custom_floor(path: String) -> void:
 	ore_map = PackedByteArray()
 	ore_map.resize(n)
 	ore_map.fill(0)
+	floor_h = PackedFloat32Array()
+	floor_h.resize(n)
+	floor_h.fill(0.0)
+	climb_links.clear()
+	climbs.clear()
+	liq_kind.clear()
+	liquid_lvl.clear()
+	waterfalls.clear()
+	ambush_spots.clear()
+	waves.clear()
+	webs.clear()
 	rock_hp.clear()
 	doors.clear()
 	plates.clear()
@@ -53,6 +64,7 @@ func _build_custom_floor(path: String) -> void:
 	stairs_cell = Vector2i(-1, -1)
 	merchant_cell = Vector2i(-1, -1)
 	var spawns: Array = []
+	var pools_later: Array[Vector2i] = []
 	var cells := 0
 	for y in range(1, MAP_H - 1):
 		for x in range(1, MAP_W - 1):
@@ -67,7 +79,7 @@ func _build_custom_floor(path: String) -> void:
 					spawns.append([c, ch])
 					continue
 				"~":
-					pool_map[i] = 1
+					pools_later.append(c)
 				"_":
 					grid[i] = CHASM
 					hole_map[i] = 1
@@ -99,7 +111,9 @@ func _build_custom_floor(path: String) -> void:
 			for x2 in range(MAP_W):
 				if _walk(Vector2i(x2, y2)) and not _walk(start_cell):
 					start_cell = Vector2i(x2, y2)
-	feats.append({"rect": Rect2i(0, 0, MAP_W, MAP_H), "kind": "hall", "center": start_cell, "cells": cells, "dist": 0})
+	for pc: Vector2i in pools_later:
+		_make_pool(pc, 0.6, String(theme.get("pn", "вода")))
+	feats.append({"rect": Rect2i(0, 0, MAP_W, MAP_H), "kind": "hall", "center": start_cell, "cells": cells, "dist": 0, "room": "custom"})
 	explored = PackedByteArray()
 	explored.resize(n)
 	explored.fill(0)
@@ -108,8 +122,9 @@ func _build_custom_floor(path: String) -> void:
 			if grid[k] != ROCK:
 				explored[k] = 1
 	flow_from = Vector2i(-999, -999)
-	env.background_color = th["fog"]
-	env.fog_light_color = th["fog"]
+	if not own_env:
+		env.background_color = th["fog"]
+		env.fog_light_color = th["fog"]
 	_build_geometry(th)
 	_build_collision()
 	var mobs: Array = biome["mobs"]
@@ -161,6 +176,7 @@ func _build_custom_floor(path: String) -> void:
 					_spawn_enemy(_cc(c), String(LevelFile.ENEMIES[ch]))
 	_spawn_bridges()
 	_spawn_weak_floors()
+	_spawn_liquids()
 	if stairs_cell.x >= 0 and not level_boss:
 		_spawn_hatch(stairs_cell)
 	_decorate(th, int(lv.get("decor", 0)) != 0)

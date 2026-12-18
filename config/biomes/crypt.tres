@@ -8,5 +8,5 @@ script = ExtResource("1_v2vbj")
 wall_texture = ExtResource("1_tabtq")
 floor_texture = ExtResource("1_tabtq")
 ceiling_texture = ExtResource("1_tabtq")
-mobs = Array[String](["rat", "rat", "skeleton", "skeleton", "bat", "spider", "slime", "archer"])
+mobs = Array[String](["rat", "rat", "skeleton", "skeleton", "bat", "spider", "slime", "archer", "bloater", "guard", "hound"])
 boss_hp = 220.0

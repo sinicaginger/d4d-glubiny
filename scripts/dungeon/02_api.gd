@@ -101,7 +101,7 @@ func _is_boss_floor() -> bool:
 func _label3d(text: String, col: Color, y: float, size := 40) -> Label3D:
 	return null  # → 12_run.gd
 
-func _make_spikes(c: Vector2i) -> void:
+func _make_spikes(c: Vector2i, fixed := false) -> void:
 	pass  # → 12_run.gd
 
 func _make_theme() -> Dictionary:
@@ -148,3 +148,6 @@ func _dig(_pos: Vector3, _radius: float) -> bool:
 
 func _ray_solid(_from: Vector3, _dir: Vector3, _max_dist: float) -> Vector3:
 	return Vector3.INF
+
+func _make_pool(_c: Vector2i, _depth: float, _kind: String) -> void:
+	pass  # → 08b_rooms.gd

@@ -23,9 +23,10 @@ func _gen_world_features(far_f: Dictionary) -> void:
 	for f: Dictionary in feats:
 		if f == feats[0] or f == far_f or String(f["kind"]) == "cave" or String(f["kind"]) == "cross":
 			continue
-		if gen_rng.randf() > 0.5:
+		var plain := String(f.get("room", "hall")) == "hall" or String(f.get("room", "hall")) == "pillars"
+		if not bool(f.get("force_river", false)) and (not plain or gen_rng.randf() > 0.3):
 			continue
-		_try_river(f, far_f)
+		_try_river(f, far_f, bool(f.get("force_river", false)))
 	# проваливающийся пол в коридорах
 	if not _is_boss_floor():
 		var n := 2 + floor_level / 3
@@ -35,11 +36,17 @@ func _gen_world_features(far_f: Dictionary) -> void:
 			var c2 := Vector2i(gen_rng.randi_range(1, MAP_W - 2), gen_rng.randi_range(1, MAP_H - 2))
 			if not _walk(c2) or _wall_neighbors(c2) < 2 or c2.distance_to(start_cell) < 8.0 or c2 == stairs_cell:
 				continue
-			if _in_feature(c2) or pool_map[_idx(c2.x, c2.y)] == 1:
+			if _in_feature(c2) or pool_map[_idx(c2.x, c2.y)] == 1 or _climb_cell(c2):
 				continue
 			hole_map[_idx(c2.x, c2.y)] = 1
 			weak_floors[c2] = {"t": -1.0}
 			n -= 1
+
+func _climb_cell(c: Vector2i) -> bool:
+	for cz: Dictionary in climbs:
+		if cz["a"] == c or cz["b"] == c:
+			return true
+	return false
 
 func _in_feature(c: Vector2i) -> bool:
 	for f: Dictionary in feats:
@@ -47,14 +54,14 @@ func _in_feature(c: Vector2i) -> bool:
 			return true
 	return false
 
-func _try_river(f: Dictionary, far_f: Dictionary) -> void:
+func _try_river(f: Dictionary, far_f: Dictionary, force_chasm := false) -> void:
 	var r: Rect2i = f["rect"]
 	var horiz := gen_rng.randf() < 0.5
 	var span := r.size.y if horiz else r.size.x
 	if span < 6:
 		return
 	var mid := (r.position.y if horiz else r.position.x) + span / 2 - 1
-	var chasm := gen_rng.randf() < 0.55
+	var chasm := force_chasm or gen_rng.randf() < 0.55
 	var pit: String = theme["pn"]
 	var changed: Array[Vector2i] = []
 	var along := r.size.x if horiz else r.size.y
@@ -85,7 +92,7 @@ func _try_river(f: Dictionary, far_f: Dictionary) -> void:
 			grid[_idx(c.x, c.y)] = CHASM
 			hole_map[_idx(c.x, c.y)] = 1
 		else:
-			pool_map[_idx(c.x, c.y)] = 1
+			_make_pool(c, 0.8, String(theme.get("pn", "вода")))
 	if chasm:
 		# проверка: всё, что было достижимо, достижимо и сейчас
 		var dist := _bfs(start_cell, 9999)
@@ -117,7 +124,7 @@ func _spawn_bridges() -> void:
 		var horiz: bool = b[1]
 		var p := _cc(c)
 		var root := Node3D.new()
-		root.position = Vector3(p.x, 0, p.z)
+		root.position = Vector3(p.x, p.y, p.z)
 		world_root.add_child(root)
 		for k in range(5):
 			var off := -0.8 + float(k) * 0.4
@@ -130,7 +137,7 @@ func _spawn_weak_floors() -> void:
 	for c: Vector2i in weak_floors.keys():
 		var p := _cc(c)
 		var slab := Node3D.new()
-		slab.position = Vector3(p.x, 0, p.z)
+		slab.position = Vector3(p.x, p.y, p.z)
 		world_root.add_child(slab)
 		var fc: Color = (theme["floor"] as Color)
 		for k in range(4):
@@ -176,7 +183,7 @@ func _make_door(c: Vector2i) -> void:
 	var ew := _walk(c + Vector2i(1, 0))
 	var p := _cc(c)
 	var root := Node3D.new()
-	root.position = Vector3(p.x, 0, p.z)
+	root.position = Vector3(p.x, p.y, p.z)
 	if ew:
 		root.rotation.y = PI * 0.5
 	world_root.add_child(root)
@@ -191,14 +198,14 @@ func _make_door(c: Vector2i) -> void:
 	for k in range(3):
 		_mesh_box(panel, Vector3(0, -0.8 + float(k) * 0.8, 0.07), Vector3(1.7, 0.1, 0.02), Color(0.25, 0.25, 0.27))
 	_mesh_box(panel, Vector3(0.65, 0, 0.09), Vector3(0.1, 0.1, 0.06), Color(0.8, 0.7, 0.3))
-	var body := _static_box(Vector3(p.x, 1.2, p.z), Vector3(2.0 if not ew else 0.3, 2.4, 0.3 if not ew else 2.0))
+	var body := _static_box(Vector3(p.x, p.y + 1.2, p.z), Vector3(2.0 if not ew else 0.3, 2.4, 0.3 if not ew else 2.0))
 	grid[_idx(c.x, c.y)] = DOOR
 	var trap := ""
 	if randf() < 0.18 + 0.02 * float(floor_level):
 		trap = ["ambush", "rune", "ambush"][randi() % 3]
 	var dd := {"cell": c, "node": root, "hinge": hinge, "body": body, "open": false, "hp": 3, "trap": trap, "ew": ew}
 	doors[c] = dd
-	interacts.append({"kind": "door", "pos": Vector3(p.x, 0.5, p.z), "node": root, "door": dd})
+	interacts.append({"kind": "door", "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root, "door": dd})
 
 func _open_door(dd: Dictionary, by_player: bool, smash := false) -> void:
 	if bool(dd["open"]):
@@ -245,7 +252,7 @@ func _open_door(dd: Dictionary, by_player: bool, smash := false) -> void:
 				var t := get_tree().create_timer(0.7)
 				t.timeout.connect(func() -> void:
 					if scr == "play" and is_instance_valid(world_root):
-						_explode(pos))
+						_explode(pos, "руна на двери"))
 
 func _hit_door(c: Vector2i, power: int) -> bool:
 	if not doors.has(c):
@@ -295,14 +302,14 @@ func _make_plate(c: Vector2i) -> bool:
 		if kind == "":
 			return false
 		var p := _cc(c)
-		var plate := _mesh_box(world_root, Vector3(p.x, 0.03, p.z), Vector3(0.9, 0.06, 0.9), (theme["floor"] as Color).lightened(0.08))
+		var plate := _mesh_box(world_root, Vector3(p.x, p.y + 0.03, p.z), Vector3(0.9, 0.06, 0.9), (theme["floor"] as Color).lightened(0.08))
 		plates.append({"cell": c, "kind": kind, "dir": dir, "far": far, "node": plate, "used": false})
 	return true
 
 func _trigger_plate(pl: Dictionary) -> void:
 	pl["used"] = true
 	var plate: Node3D = pl["node"]
-	plate.position.y = 0.0
+	plate.position.y -= 0.03
 	var c: Vector2i = pl["cell"]
 	var d: Vector2i = pl["dir"]
 	if String(pl["kind"]) == "boulder":
@@ -316,9 +323,9 @@ func _trigger_plate(pl: Dictionary) -> void:
 		sp.rings = 6
 		m.mesh = sp
 		m.material_override = _mat((theme["wall"] as Color).lightened(0.1))
-		m.position = Vector3(fp.x, 3.5, fp.z)
+		m.position = Vector3(fp.x, fp.y + 3.5, fp.z)
 		world_root.add_child(m)
-		_burst(Vector3(fp.x, 3.0, fp.z), Color(0.5, 0.45, 0.4), 16, 3.0)
+		_burst(Vector3(fp.x, fp.y + 3.0, fp.z), Color(0.5, 0.45, 0.4), 16, 3.0)
 		boulders.append({"node": m, "dir": Vector3(-d.x, 0, -d.y), "t": 0.0, "drop": true})
 		_say("Щёлк... Сверху что-то грохочет!", 1.5)
 	else:
@@ -343,8 +350,9 @@ func _update_traps2(delta: float) -> void:
 			boulders.remove_at(i)
 			continue
 		if bool(b["drop"]):
-			m.position.y = maxf(0.85, m.position.y - 12.0 * delta)
-			if m.position.y <= 0.86:
+			var gy := _fh(_cell_of(m.position)) + 0.85
+			m.position.y = maxf(gy, m.position.y - 12.0 * delta)
+			if m.position.y <= gy + 0.01:
 				b["drop"] = false
 				shake = maxf(shake, 0.4)
 			continue
@@ -358,11 +366,13 @@ func _update_traps2(delta: float) -> void:
 			m.queue_free()
 			boulders.remove_at(i)
 			continue
+		np.y = lerpf(np.y, _fh(_cell_of(np)) + 0.85, minf(1.0, delta * 10.0))
 		m.position = np
 		var dp := player.global_position - m.position
 		dp.y = 0.0
 		if dp.length() < 1.3 and iframes <= 0.0:
 			knock += dir * 10.0
+			last_hit_by = "катящийся валун"
 			_hurt_player(22.0 + float(floor_level) * 3.0, m.position - dir, {}, false)
 		var pd := dp.length()
 		if pd < 12.0:
@@ -373,7 +383,7 @@ func _update_traps2(delta: float) -> void:
 				e["hp"] = 0.0
 				e["vel"] = dir * 8.0
 		for bi in range(barrels.size() - 1, -1, -1):
-			if (barrels[bi]["pos"] as Vector3).distance_to(Vector3(m.position.x, 0.5, m.position.z)) < 1.2:
+			if (barrels[bi]["pos"] as Vector3).distance_to(m.position - Vector3(0, 0.35, 0)) < 1.2:
 				_break_barrel(bi)
 	# проваливающийся пол
 	for c: Vector2i in weak_floors.keys():
@@ -448,7 +458,7 @@ func _update_hazards(delta: float) -> void:
 			"fall":
 				s["vy"] = float(s["vy"]) + 22.0 * delta
 				m.position.y -= float(s["vy"]) * delta
-				if m.position.y <= 0.6:
+				if m.position.y <= _fh(_cell_of(m.position)) + 0.6:
 					_rock_impact(m.position, 1.2, 14.0 + float(floor_level) * 2.0)
 					m.queue_free()
 					stalactites.remove_at(i)
@@ -458,8 +468,7 @@ func _update_hazards(delta: float) -> void:
 		cavein_t -= delta
 		if cavein_t <= 0.0:
 			cavein_t = randf_range(14.0, 28.0) - float(floor_level)
-			var tgt := pp + player.velocity * 0.7
-			tgt.y = 0.0
+			var tgt := _ground(pp + Vector3(player.velocity.x, 0, player.velocity.z) * 0.7)
 			if _walk(_cell_of(tgt)):
 				var sh := MeshInstance3D.new()
 				var cyl := CylinderMesh.new()
@@ -476,7 +485,7 @@ func _update_hazards(delta: float) -> void:
 				sh.scale = Vector3(0.3, 1, 0.3)
 				world_root.add_child(sh)
 				falling_rocks.append({"shadow": sh, "t": 0.9, "pos": tgt})
-				_burst(tgt + Vector3(0, ceil_h[_idx(_cell_of(tgt).x, _cell_of(tgt).y)] - 0.3, 0), Color(0.5, 0.45, 0.4), 8, 1.0)
+				_burst(Vector3(tgt.x, ceil_h[_idx(_cell_of(tgt).x, _cell_of(tgt).y)] - 0.3, tgt.z), Color(0.5, 0.45, 0.4), 8, 1.0)
 	for i2 in range(falling_rocks.size() - 1, -1, -1):
 		var fr: Dictionary = falling_rocks[i2]
 		fr["t"] = float(fr["t"]) - delta
@@ -496,6 +505,7 @@ func _rock_impact(pos: Vector3, rad: float, dmg: float) -> void:
 	dp.y = 0.0
 	shake = maxf(shake, 0.45 * clampf(1.0 - dp.length() / 10.0, 0.0, 1.0))
 	if dp.length() < rad:
+		last_hit_by = "камни с потолка"
 		_hurt_player(dmg, pos, {}, false)
 	for e: Dictionary in enemies:
 		var en: Node3D = e["node"]
@@ -583,7 +593,10 @@ func _fall_through() -> void:
 	if run_floor >= last_floor or _is_boss_floor() and boss_alive:
 		player_hp = maxf(1.0, player_hp - dmg)
 		var sp := _cc(start_cell)
-		player.position = Vector3(sp.x, 1.0, sp.z)
+		player.position = Vector3(sp.x, sp.y + 1.0, sp.z)
+		vel_y = 0.0
+		fall_peak = player.position.y
 		return
 	_next_floor()
+	last_hit_by = "падение в пропасть"
 	_hurt_player(dmg, player.global_position + Vector3(0, -1, 0), {}, false)

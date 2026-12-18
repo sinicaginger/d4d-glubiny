@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+
+[resource]
+script = ExtResource("1_room")
+id = "flooded"
+title = "Затопленный зал"
+weight = 0.8
+min_floor = 1
+max_per_floor = 2
+enemy_mult = 1.0

@@ -54,10 +54,17 @@ func _make_weapon(rar: int, kind := "") -> Dictionary:
 		{"n": "Двуручный меч", "g": "m", "icon": "sword", "type": "melee", "dmg": 14.0, "cd": 1.15, "reach": 3.1, "stam": 20.0, "arc": 0.2, "tint": Color(0.6, 0.6, 0.7)},
 		{"n": "Коса", "g": "f", "icon": "axe", "type": "melee", "dmg": 11.0, "cd": 1.05, "reach": 3.2, "stam": 18.0, "arc": 0.05, "tint": Color(0.5, 0.5, 0.55)},
 		{"n": "Кистень", "g": "m", "icon": "mace", "type": "melee", "dmg": 12.0, "cd": 0.95, "reach": 2.9, "stam": 16.0, "arc": 0.35, "stun": 0.6, "tint": Color(0.45, 0.45, 0.5)},
-		{"n": "Метательные ножи", "g": "p", "icon": "dagger", "type": "bow", "dmg": 4.0, "cd": 0.45, "stam": 5.0, "speed": 24.0, "fan": 3},
+		{"n": "Метательные ножи", "g": "p", "icon": "dagger", "type": "bow", "dmg": 4.0, "cd": 0.45, "stam": 5.0, "speed": 24.0, "fan": 3, "noammo": true},
 		{"n": "Посох яда", "g": "m", "icon": "staff", "type": "magic", "elem": "poison", "dmg": 5.0, "cd": 0.55, "mana": 6.0, "speed": 18.0},
 		{"n": "Посох крови", "g": "m", "icon": "staff", "type": "magic", "elem": "blood", "dmg": 7.0, "cd": 0.65, "mana": 8.0, "speed": 26.0},
-		{"n": "Посох бури", "g": "m", "icon": "staff", "type": "magic", "elem": "storm", "dmg": 12.0, "cd": 1.3, "mana": 16.0, "speed": 10.0}]
+		{"n": "Посох бури", "g": "m", "icon": "staff", "type": "magic", "elem": "storm", "dmg": 12.0, "cd": 1.3, "mana": 16.0, "speed": 10.0},
+		{"n": "Кнут", "g": "m", "icon": "spear", "type": "melee", "dmg": 5.0, "cd": 0.6, "reach": 4.2, "stam": 8.0, "arc": 0.85, "push": 0.2, "tint": Color(0.5, 0.33, 0.2)},
+		{"n": "Глефа", "g": "f", "icon": "spear", "type": "melee", "dmg": 11.0, "cd": 1.05, "reach": 3.7, "stam": 17.0, "arc": 0.1, "tint": Color(0.7, 0.7, 0.75)},
+		{"n": "Катана", "g": "f", "icon": "sword", "type": "melee", "dmg": 8.0, "cd": 0.5, "reach": 2.8, "stam": 10.0, "arc": 0.5, "crit": 0.12, "tint": Color(0.85, 0.85, 0.95)},
+		{"n": "Кирка", "g": "f", "icon": "axe", "type": "melee", "dmg": 8.0, "cd": 0.9, "reach": 2.4, "stam": 12.0, "arc": 0.45, "dig": 2.4, "tint": Color(0.6, 0.6, 0.62)},
+		{"n": "Секира", "g": "f", "icon": "axe", "type": "melee", "dmg": 13.0, "cd": 1.4, "reach": 2.6, "stam": 26.0, "arc": -1.0, "push": 1.6, "tint": Color(0.55, 0.3, 0.25)},
+		{"n": "Праща", "g": "f", "icon": "orb", "type": "bow", "dmg": 5.0, "cd": 0.75, "stam": 6.0, "speed": 20.0, "noammo": true, "stun": 0.4},
+		{"n": "Духовая трубка", "g": "f", "icon": "wand", "type": "bow", "dmg": 2.5, "cd": 0.5, "stam": 4.0, "speed": 30.0, "noammo": true, "poison": true}]
 	var t: Dictionary = w[randi() % w.size()]
 	if kind != "":
 		for c: Dictionary in w:
@@ -97,8 +104,91 @@ func _make_weapon(rar: int, kind := "") -> Dictionary:
 		it["ench"] = el
 		it["name"] = _adj(String(ENCH[el]), String(t["g"])) + " " + String(t["n"]).to_lower()
 		it["ov"]["W"] = (ELEM[el] as Color).lightened(0.4)
+	# случайный модификатор: из-за них два одинаковых меча играются по-разному
+	if randf() < 0.35 + 0.2 * float(rar):
+		_weapon_mod(it, String(t["g"]))
 	it["value"] = int(18.0 * m * (1.0 + float(rar) * 1.6))
 	return it
+
+const WEAPON_MODS := {
+	"heavy": ["Тяжёлый", "урон ×1.35, медленнее, сильно отбрасывает"],
+	"quick": ["Быстрый", "бьёт на 25% чаще, но слабее"],
+	"vamp": ["Вампирский", "вампиризм 6%"],
+	"boom": ["Взрывной", "каждый 4-й удар взрывается"],
+	"chain": ["Грозовой", "молния перескакивает на соседей"],
+	"cursed": ["Проклятый", "урон ×1.6, но −10 здоровья"],
+	"long": ["Длинный", "дальше бьёт и летит"],
+	"sharp": ["Острый", "+10% крита"],
+	"push": ["Таранный", "отшвыривает врагов в стены и пропасти"],
+	"digger": ["Шахтёрский", "рушит стены втрое лучше"],
+	"multi": ["Многозарядный", "+2 снаряда веером"],
+	"pierce": ["Пронзающий", "пробивает врагов насквозь"],
+}
+
+func _weapon_mod(it: Dictionary, g: String) -> void:
+	var typ: String = it.get("type", "melee")
+	var pool: Array = ["heavy", "quick", "vamp", "boom", "chain", "cursed", "long", "sharp"]
+	if typ == "melee":
+		pool += ["push", "push", "digger"]
+	else:
+		pool += ["multi", "pierce"]
+	var mid: String = pool[randi() % pool.size()]
+	it["mod"] = mid
+	match mid:
+		"heavy":
+			it["dmg"] = snappedf(float(it["dmg"]) * 1.35, 0.1)
+			it["cd"] = float(it["cd"]) * 1.25
+			it["push"] = float(it.get("push", 1.0)) * 1.8
+		"quick":
+			it["dmg"] = snappedf(float(it["dmg"]) * 0.85, 0.1)
+			it["cd"] = float(it["cd"]) * 0.75
+		"vamp": it["steal"] = float(it.get("steal", 0.0)) + 0.06
+		"boom": it["boom"] = 4
+		"chain": it["chain"] = true
+		"cursed":
+			it["dmg"] = snappedf(float(it["dmg"]) * 1.6, 0.1)
+			it["hp"] = float(it.get("hp", 0.0)) - 10.0
+		"long":
+			if it.has("reach"):
+				it["reach"] = float(it["reach"]) + 0.7
+			if it.has("speed"):
+				it["speed"] = float(it["speed"]) * 1.35
+		"sharp": it["crit"] = float(it.get("crit", 0.0)) + 0.1
+		"push": it["push"] = float(it.get("push", 1.0)) * 2.5
+		"digger": it["dig"] = float(it.get("dig", 1.0)) * 3.0
+		"multi": it["fan"] = int(it.get("fan", 1)) + 2
+		"pierce": it["pierce"] = int(it.get("pierce", 0)) + 1
+	it["name"] = _adj(String(WEAPON_MODS[mid][0]), g) + " " + String(it["name"]).to_lower()
+
+func _make_arrows(n := 10) -> Dictionary:
+	return {"slot": "ammo", "name": "Стрелы", "rarity": 0, "count": n, "icon": "arrows", "ov": {}, "value": 1}
+
+func _make_bombs(n := 1) -> Dictionary:
+	return {"slot": "bomb", "name": "Бомба", "rarity": 1, "count": n, "icon": "bomb", "ov": {}, "value": 12}
+
+func _bomb_count() -> int:
+	var n := 0
+	for it: Dictionary in inv:
+		if not it.is_empty() and String(it["slot"]) == "bomb":
+			n += int(it["count"])
+	return n
+
+func _arrow_count() -> int:
+	var n := 0
+	for it: Dictionary in inv:
+		if not it.is_empty() and String(it["slot"]) == "ammo":
+			n += int(it["count"])
+	return n
+
+func _take_one(slot: String) -> bool:
+	for i in inv.size():
+		var it: Dictionary = inv[i]
+		if not it.is_empty() and String(it["slot"]) == slot:
+			it["count"] = int(it["count"]) - 1
+			if int(it["count"]) <= 0:
+				inv[i] = {}
+			return true
+	return false
 
 func _add_affix(it: Dictionary, rar: int) -> void:
 	if rar < 2:
@@ -216,6 +306,10 @@ func _item_desc(it: Dictionary) -> String:
 	var slot: String = it["slot"]
 	if slot == "relic":
 		return "Реликвия: %s — %s\nЦена %d зол." % [RELICS[it["id"]][0], RELICS[it["id"]][1], int(it["value"])]
+	if slot == "ammo":
+		return "Стрелы ×%d — для луков и арбалетов. Выпущенные стрелы часто можно подобрать снова." % int(it["count"])
+	if slot == "bomb":
+		return "Бомба ×%d — G: бросить. Через 1.6 с взрывается, ранит всех рядом (и тебя!) и рушит стены." % int(it["count"])
 	if slot == "heal":
 		return "Зелье лечения ×%d — восстанавливает 45%% здоровья. Пить: Q, правый клик или цифра в хотбаре." % int(it["count"])
 	if slot == "potion":
@@ -243,6 +337,10 @@ func _item_desc(it: Dictionary) -> String:
 			lines.append("Веер из %d снарядов" % int(it["fan"]))
 		if it.has("ench"):
 			lines.append("Зачарование: %s" % String(ENCH[it["ench"]]).to_lower())
+		if it.has("mod"):
+			lines.append("%s: %s" % [WEAPON_MODS[it["mod"]][0], WEAPON_MODS[it["mod"]][1]])
+		if typ == "bow" and not it.has("noammo"):
+			lines.append("Нужны стрелы (сейчас %d)" % _arrow_count())
 	if it.has("block"):
 		lines.append("Блок %d%% урона | Угол %d° | Расход выносливости x%.2f" % [int(float(it["block"]) * 100.0), int(it["angle"]), float(it["smult"])])
 	if it.has("armor"):

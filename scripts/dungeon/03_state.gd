@@ -179,3 +179,32 @@ var _n_ceil := 0
 var vox_cells: Dictionary = {}
 var vox_layers: Dictionary = {}
 var debris_nodes: Array[Node3D] = []
+
+# ── v7: высоты, лазание, жидкости ──
+const VOX_BASE := -12.0                  # нижняя граница вокселей (самые глубокие ямы выше)
+var floor_h := PackedFloat32Array()      # высота пола каждой клетки (м), шаг 0.5
+var climbs: Array[Dictionary] = []       # лестницы и лианы: {cell, dir, bottom, top, kind}
+var liquid_lvl: Dictionary = {}          # клетка лужи → высота поверхности
+var vel_y := 0.0
+var fall_peak := 0.0
+var was_floor := true
+var climbing := false
+var coyote := 0.0
+var last_hit_by := ""                    # кто/что ранил последним (для экрана смерти)
+var room_jobs: Array[Dictionary] = []    # обстановка комнат после постройки геометрии
+var waves: Array[Dictionary] = []        # комнаты-арены с волнами
+var sleepers: Array[Dictionary] = []     # спящие враги и засады
+var ambush_spots: Array[Dictionary] = [] # саркофаги, коконы: открываются, когда подходишь
+var webs: Dictionary = {}                # клетки с паутиной (замедляют)
+var player_scene_ok := false
+var climb_links: Dictionary = {}       # пары клеток, связанные лестницей
+var lantern_energy := 1.5
+var _hand_weapon: Sprite3D
+var _hand_shield: Sprite3D
+var _scene_cache: Dictionary = {}
+var base_fog := 0.035
+var own_env := false
+var jump_buf := 0.0
+var swing_count := 0
+var liq_kind: Dictionary = {}            # клетка лужи → вид жидкости («вода», «лава»…)
+var waterfalls: Array[Dictionary] = []

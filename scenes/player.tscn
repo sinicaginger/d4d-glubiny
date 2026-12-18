@@ -1,0 +1,45 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_rig.gd" id="1"]
+
+[sub_resource type="CapsuleShape3D" id="cap"]
+radius = 0.36
+height = 1.8
+
+[node name="Player" type="CharacterBody3D"]
+floor_snap_length = 0.55
+floor_max_angle = 0.9
+script = ExtResource("1")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+shape = SubResource("cap")
+
+[node name="Head" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+
+[node name="Camera" type="Camera3D" parent="Head"]
+fov = 78.0
+near = 0.05
+
+[node name="HandWeapon" type="Sprite3D" parent="Head/Camera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.36, -0.26, -0.52)
+flip_h = true
+pixel_size = 0.025
+render_priority = 10
+alpha_cut = 1
+texture_filter = 0
+
+[node name="HandShield" type="Sprite3D" parent="Head/Camera"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.34, -0.28, -0.38)
+pixel_size = 0.025
+render_priority = 11
+alpha_cut = 1
+texture_filter = 0
+
+[node name="Lantern" type="OmniLight3D" parent="Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0.1, 0.3)
+light_color = Color(1, 0.82, 0.6, 1)
+light_energy = 1.5
+shadow_enabled = true
+omni_range = 12.0
+omni_attenuation = 1.1

@@ -115,44 +115,37 @@ func _relic_tex(id: String) -> Texture2D:
 # ───────────────────────── СЦЕНА ─────────────────────────
 
 func _init_scene() -> void:
-	var we := WorldEnvironment.new()
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.3, 0.28, 0.33)
-	env.ambient_light_energy = 0.9
-	env.fog_enabled = true
-	env.fog_density = 0.035
-	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	we.environment = env
-	add_child(we)
+	# окружение: если в dungeon.tscn есть свой WorldEnvironment — берём его (туман, свечение, экспозиция правятся там)
+	var own := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if own != null and own.environment != null:
+		env = own.environment
+		own_env = true
+	else:
+		var we := WorldEnvironment.new()
+		env = Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.3, 0.28, 0.33)
+		env.ambient_light_energy = 0.9
+		env.fog_enabled = true
+		env.fog_density = 0.035
+		env.glow_enabled = true
+		env.glow_intensity = 0.7
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		we.environment = env
+		add_child(we)
+	base_fog = env.fog_density
 	world_root = Node3D.new()
 	add_child(world_root)
-	player = CharacterBody3D.new()
-	var col := CollisionShape3D.new()
-	var cap := CapsuleShape3D.new()
-	cap.radius = 0.36
-	cap.height = 1.6
-	col.shape = cap
-	player.add_child(col)
-	head = Node3D.new()
-	head.position = Vector3(0.0, 0.6, 0.0)
-	player.add_child(head)
-	cam = Camera3D.new()
-	cam.fov = 78.0
-	cam.near = 0.05
-	head.add_child(cam)
-	lantern = OmniLight3D.new()
-	lantern.light_color = Color(1.0, 0.82, 0.6)
-	lantern.light_energy = 1.5
-	lantern.omni_range = 12.0
-	lantern.omni_attenuation = 1.1
-	lantern.shadow_enabled = true
-	lantern.position = Vector3(-0.3, 0.1, 0.3)
-	head.add_child(lantern)
+	# игрок — отдельная сцена scenes/player.tscn (фонарь, камера, руки настраиваются там)
+	player = (load("res://scenes/player.tscn") as PackedScene).instantiate() as CharacterBody3D
 	add_child(player)
+	head = player.get_node("Head")
+	cam = player.get_node("Head/Camera")
+	lantern = player.get_node("Head/Lantern")
+	lantern_energy = lantern.light_energy
+	_hand_weapon = player.get_node_or_null("Head/Camera/HandWeapon")
+	_hand_shield = player.get_node_or_null("Head/Camera/HandShield")
 	fx_mesh = BoxMesh.new()
 	fx_mesh.size = Vector3(0.12, 0.12, 0.12)
 
