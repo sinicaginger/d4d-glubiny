@@ -15,6 +15,7 @@ func _new_run(c: int) -> void:
 	floor_level = 1 + int(loc.get("tier", 0)) * 2
 	kills = 0
 	last_hit_by = ""
+	rarity_pity = 0
 	run_gold = 0
 	level = 1
 	xp = 0
@@ -190,6 +191,7 @@ func _clear_world() -> void:
 	liq_kind.clear()
 	liquid_lvl.clear()
 	waterfalls.clear()
+	decks.clear()
 	ambush_spots.clear()
 	waves.clear()
 	webs.clear()
@@ -223,9 +225,7 @@ func _build_floor() -> void:
 	_shape_rooms()
 	_gen_pools()
 	_slope_tunnels()
-	for i in grid.size():
-		if grid[i] != ROCK:
-			ceil_h[i] += maxf(floor_h[i], float(liquid_lvl.get(Vector2i(i % MAP_W, i / MAP_W), floor_h[i])))
+	_finalize_ceilings()
 	bridge_cells.clear()
 	_gen_world_features(far_f)
 	_ensure_reach()
@@ -247,10 +247,14 @@ func _build_floor() -> void:
 	merchant_cell = Vector2i(-1, -1)
 	var cands: Array[Dictionary] = []
 	for f2: Dictionary in feats:
-		if f2 != feats[0] and f2 != far_f and int(f2["dist"]) > 6:
+		if f2 != feats[0] and f2 != far_f and int(f2["dist"]) > 6 and not PLANNED.has(String(f2.get("room", ""))):
 			cands.append(f2)
-	cands.shuffle()
-	if not cands.is_empty() and (not _is_boss_floor() or randf() < 0.5):
+	for i in range(cands.size() - 1, 0, -1):
+		var j := gen_rng.randi_range(0, i)
+		var tmp: Dictionary = cands[i]
+		cands[i] = cands[j]
+		cands[j] = tmp
+	if not cands.is_empty() and (not _is_boss_floor() or gen_rng.randf() < 0.5):
 		var mf: Dictionary = cands.pop_back()
 		mf["merchant"] = true
 		merchant_cell = _free_cell_near(mf["center"])
@@ -263,8 +267,9 @@ func _build_floor() -> void:
 			_spawn_altar(ac, _roll_relic())
 	# комнаты-события: кровавый алтарь, фонтан, колесо фортуны, святилище
 	var evs: Array[String] = ["devil", "fountain", "wheel", "shrine"]
-	evs.shuffle()
-	var n_ev := 1 + (1 if randf() < 0.6 else 0) + (1 if randf() < 0.25 else 0)
+	var ev0 := gen_rng.randi() % evs.size()
+	evs = evs.slice(ev0) + evs.slice(0, ev0)
+	var n_ev := 2
 	for k in range(n_ev):
 		if cands.is_empty():
 			break
@@ -274,17 +279,27 @@ func _build_floor() -> void:
 			_spawn_event(ec, evs[k % evs.size()])
 	for cl: Dictionary in closets:
 		var secret := bool(cl["secret"])
-		if secret and randf() < 0.45:
+		if secret and gen_rng.randf() < 0.45:
 			_spawn_altar(cl["cell"], _roll_relic())
 		else:
 			_spawn_chest(cl["cell"], 2 if secret else 1, -(cl["dir"] as Vector2i))
 		if secret:
 			_spawn_crack(cl["crack"], th)
+	# два сундука на этаже: оружейный в первой трети пути и обычный во второй
+	var path: Array[Dictionary] = []
 	for f3: Dictionary in feats:
-		if f3 != feats[0] and String(f3["kind"]) != "cave" and gen_rng.randf() < 0.22:
-			var cc := _edge_cell_in(f3)
-			if cc.x >= 0:
-				_spawn_chest(cc, 0, Vector2i.ZERO)
+		if f3 != feats[0] and f3 != far_f:
+			path.append(f3)
+	path.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["dist"]) < int(y["dist"]))
+	for k in range(2):
+		if path.is_empty():
+			break
+		var pf: Dictionary = path[clampi(path.size() * (1 + k) / 3, 0, path.size() - 1)]
+		var cc := _edge_cell_in(pf)
+		if cc.x >= 0 and not _has_prop(cc):
+			_spawn_chest(cc, 0, Vector2i.ZERO)
+			if k == 0:
+				(interacts[interacts.size() - 1] as Dictionary)["weapon"] = true
 	_spawn_bridges()
 	_spawn_weak_floors()
 	_spawn_doors()
@@ -303,8 +318,8 @@ func _build_floor() -> void:
 func _finish_floor() -> void:
 	floor_time = 0.0
 	cavein_t = randf_range(10.0, 20.0)
-	hunt_t = randf_range(60.0, 90.0) - float(floor_level) * 2.0
-	hunt_n = 3 + floor_level / 3
+	hunt_t = CFG.hunt_after_sec
+	hunt_n = CFG.hunt_size
 	falling = 0.0
 	compass_on = false
 	var sp := _cc(start_cell)

@@ -25,6 +25,7 @@ extends Resource
 @export_enum("вода", "лава", "кислота", "пустота", "чернила") var liquid := "вода"
 @export_range(1.5, 12.0, 0.1) var ceiling_height := 0.0   ## 0 = как обычно (зал 3.6 м, пещеры выше)
 @export var mobs: Array[String] = ["rat", "skeleton"]     ## id врагов из списка enemies в game_config (повтор = чаще)
+@export var elite := ""                                   ## сильный враг у выхода (пусто — огр, с 5-го этажа голем)
 @export var boss := "skelking"                             ## id босса
 @export var boss_title := "Костяной король"
 @export var boss_hp := 250.0
@@ -32,7 +33,7 @@ extends Resource
 func to_dict() -> Dictionary:
 	var d := {"id": id, "name": title, "wall": wall_color, "floor": floor_color, "light": light_color, "fog": fog_color,
 		"glow": glow_color, "pit": liquid_color, "pn": liquid, "mobs": mobs.duplicate(), "boss": boss,
-		"boss_name": boss_title, "boss_hp": boss_hp, "wall_tex": wall_texture, "floor_tex": floor_texture,
+		"boss_name": boss_title, "elite": elite, "boss_hp": boss_hp, "wall_tex": wall_texture, "floor_tex": floor_texture,
 		"ceil_tex": ceiling_texture}
 	if ceiling_height > 0.0:
 		d["ceil"] = ceiling_height

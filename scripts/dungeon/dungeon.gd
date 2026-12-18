@@ -15,7 +15,7 @@ func _connect_ui() -> void:
 		scr = "play"
 		_end_run(false))
 	pause_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
-	end_ui.tavern_requested.connect(func() -> void: _leave_to(Game.SCENE_HUB))
+	end_ui.hub_requested.connect(func() -> void: _leave_to(Game.SCENE_HUB))
 	end_ui.restart_requested.connect(func() -> void: Game.start_run(loc, cls))
 	end_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))

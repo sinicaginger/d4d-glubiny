@@ -45,14 +45,6 @@ func _fh(c: Vector2i) -> float:
 		return 0.0
 	return floor_h[c.y * MAP_W + c.x]
 
-func _set_fh(c: Vector2i, h: float) -> void:
-	if not _inb(c.x, c.y):
-		return
-	var i := _idx(c.x, c.y)
-	var room := ceil_h[i] - floor_h[i]
-	floor_h[i] = h
-	ceil_h[i] = h + maxf(room, 3.0)
-
 # дно клетки: у дыры/пропасти — глубоко внизу
 func _bottom(c: Vector2i) -> float:
 	var i := _idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))
@@ -523,18 +515,6 @@ func _make_chunk(key: Vector2i) -> void:
 	_st_wall = null
 	_st_floor = null
 	_st_ceil = null
-
-func _rebuild_around(c: Vector2i, r := 1) -> void:
-	var keys := {}
-	for dy in range(-r, r + 1):
-		for dx in range(-r, r + 1):
-			var n := c + Vector2i(dx, dy)
-			if _inb(n.x, n.y):
-				keys[Vector2i((n.x / 8) * 8, (n.y / 8) * 8)] = true
-	for key: Vector2i in keys.keys():
-		_make_chunk(key)
-	_build_collision()
-	flow_from = Vector2i(-999, -999)
 
 func _wall_face(st: SurfaceTool, x: int, y: int, d: Vector2i, lo: float, hi: float, cavey: bool, wcol: Color, ccol: Color, ore: int, dark_below := -999.0) -> void:
 	var x0 := float(x) * CELL
@@ -1085,7 +1065,7 @@ func _reveal() -> void:
 func _rand_cell_in(f: Dictionary) -> Vector2i:
 	var r: Rect2i = f["rect"]
 	for t in range(30):
-		var c := Vector2i(randi_range(r.position.x, r.end.x - 1), randi_range(r.position.y, r.end.y - 1))
+		var c := Vector2i(gen_rng.randi_range(r.position.x, r.end.x - 1), gen_rng.randi_range(r.position.y, r.end.y - 1))
 		if _walk(c):
 			return c
 	return Vector2i(-1, -1)

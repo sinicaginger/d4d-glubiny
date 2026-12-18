@@ -86,11 +86,11 @@ func _do_melee_hit() -> void:
 	var ench: String = w.get("ench", "")
 	var push := 6.0 * float(w.get("push", 1.0))
 	var boom_every := int(w.get("boom", 0))
-	if boom_every > 0:
-		swing_count += 1
+	swing_count += 1
 	var look := _look_flat()
 	var pp := player.global_position
 	var hit_any := false
+	var hit_enemy := false
 	for e: Dictionary in enemies.duplicate():
 		var en: Node3D = e["node"]
 		if not is_instance_valid(en):
@@ -109,6 +109,10 @@ func _do_melee_hit() -> void:
 			if randf() < float(S.get("double", 0.0)):
 				_hit_enemy(e, dmg * 0.7, look, 2.0, 0.0, ench)
 			hit_any = true
+			hit_enemy = true
+	if hit_enemy:
+		_hitstop(0.045 if stun <= 0.0 else 0.08)
+		shake = maxf(shake, clampf(dmg * 0.012, 0.06, 0.2))
 	# клинок сбивает вражеские снаряды
 	for p: Dictionary in projectiles:
 		if bool(p["fp"]):
@@ -373,8 +377,8 @@ func _break_barrel(i: int) -> void:
 	elif roll < 0.7:
 		# сюрприз: крысы!
 		for k in range(2):
-			_spawn_enemy(_scatter(pos), "rat")
-			enemies[enemies.size() - 1]["aggro"] = true
+			var _se: Dictionary = _spawn_enemy(_scatter(pos), "rat")
+			_se["aggro"] = true
 		_popup(pos + Vector3(0, 0.8, 0), "крысы!", Color(1.0, 0.5, 0.4))
 	elif randf() < 0.3:
 		_popup(pos + Vector3(0, 0.6, 0), "пусто", Color(0.7, 0.7, 0.7))
@@ -544,7 +548,7 @@ func _find_interact() -> Dictionary:
 
 func _interact_text(it: Dictionary) -> String:
 	match String(it["kind"]):
-		"chest": return "[E] Открыть сундук"
+		"chest": return "[E] Открыть оружейный сундук" if it.has("weapon") else "[E] Открыть сундук"
 		"stairs": return "[E] Спуститься на этаж %d" % (floor_level + 1)
 		"merchant": return "[E] Торговать (золото: %d)" % int(sv["gold"])
 		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
@@ -594,7 +598,10 @@ func _interact() -> void:
 			var drop_at := pos + toward.normalized() * 0.9
 			var luck := float(S.get("luck", 0.0))
 			_drop_gold(drop_at, int(randi_range(8, 18) * (1.0 + float(floor_level) * 0.5) * (1.0 + float(q) * 0.6)))
-			if q >= 1 or randf() < 0.55 + luck:
+			if it.has("weapon"):
+				# оружейный сундук: на каждом этаже гарантированно другое оружие, чем в руках
+				_drop_item(drop_at, _make_weapon_unlike(_weapon(), _roll_rarity(1)))
+			elif q >= 1 or randf() < 0.55 + luck:
 				_drop_item(drop_at, _make_item(_random_slot(), q + 1))
 			if randf() < 0.4 + 0.2 * float(q) + luck:
 				_drop_item(drop_at, _make_potion())
@@ -604,10 +611,10 @@ func _interact() -> void:
 				_drop_relic(drop_at, _roll_relic())
 			if q >= 2:
 				_say("Тайник! Здесь кто-то прятал ценности", 2.5)
-			elif randf() < 0.08:
+			elif randf() < 0.08 and not it.has("weapon"):
 				# сундук-мимик
-				_spawn_enemy(_scatter(drop_at), "spider")
-				enemies[enemies.size() - 1]["aggro"] = true
+				var _se: Dictionary = _spawn_enemy(_scatter(drop_at), "spider")
+				_se["aggro"] = true
 				_say("Из сундука выползает паук!", 1.8)
 			_burst(pos + Vector3(0, 0.8, 0), Color(1.0, 0.85, 0.4), 12, 3.0)
 			_noise_at(pos, 6.0)

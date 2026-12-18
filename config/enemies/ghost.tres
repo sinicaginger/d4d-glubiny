@@ -14,3 +14,6 @@ windup = 0.9
 xp = 9
 gold = 5
 hover_m = 0.5
+ai = "ranged"
+flying = true
+threat = 3

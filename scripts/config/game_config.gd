@@ -41,6 +41,20 @@ extends Resource
 @export var compass_after_sec := 50.0             ## через сколько секунд на этаже появляется компас
 @export var hunters := true                       ## стаи охотников, если долго бродишь
 
+@export_group("Темп и враги")
+## Комната получает бюджет угрозы: base + per_floor × этаж. Враг стоит своё threat (крыса 1, огр 6).
+@export_range(0, 30) var room_budget_base := 3
+@export_range(0.0, 5.0, 0.1) var room_budget_per_floor := 1.0
+@export_range(0, 12) var max_bodies_per_room := 6          ## больше врагов в одной комнате не будет
+@export_range(0.0, 0.9, 0.05) var quiet_room_share := 0.35 ## доля тихих комнат (без врагов, только находки)
+@export_range(0, 60) var min_enemies := 10                 ## меньше врагов на этаже не будет (+1 за этаж): тихие комнаты оживут
+@export_range(1, 4) var max_ranged_per_room := 1           ## стрелков и колдунов в одной комнате (с 5-го этажа +1)
+@export_range(1, 4) var max_attackers := 2                 ## сколько врагов бьют одновременно, остальные ждут
+@export_range(0, 3) var max_shooters := 1                  ## сколько стрелков стреляют одновременно
+@export var hunt_after_sec := 240.0                ## охота выходит, если пробыл на этаже дольше (один раз за этаж)
+@export_range(0, 8) var hunt_size := 3
+@export_range(10, 200) var max_alive := 40         ## потолок живых врагов на этаже (призыв и охота не превысят)
+
 @export_group("Разрушаемые стены")
 @export var destructible_walls := true            ## стены из вокселей можно разбивать
 @export_range(0.1, 2.0, 0.05) var voxel_size := 0.5   ## размер вокселя, м (клетка = 2 м)
@@ -51,7 +65,10 @@ extends Resource
 @export var debris := true                         ## разлетающиеся кубики
 
 @export_group("Генерация уровней")
-@export var rooms_per_floor := 13                  ## сколько комнат на этаже (плюс коридоры)
+@export_range(1, 4) var zones := 3                  ## этаж делится на столько зон по пути к выходу, каждая ниже предыдущей
+@export_range(0.0, 10.0, 0.5) var zone_drop := 5.0  ## на сколько метров следующая зона ниже (между ними обрыв с водопадом)
+@export_range(2.0, 10.0, 0.5) var atrium_depth := 5.5   ## глубина нижнего зала в атриуме под балконом
+@export var rooms_per_floor := 9                  ## сколько комнат на этаже (плюс коридоры)
 @export_range(0.0, 1.0, 0.05) var tunnel_trap_chance := 0.35   ## шанс сюрприза в коридоре (ловушка, лужа, обвал)
 
 @export_group("Содержимое")

@@ -4,7 +4,6 @@ extends CharacterBody3D
 
 @export var speed := 4.2
 @export var sprint_mult := 1.5
-const MOUSE_SENS := 0.0022
 
 var enabled := true
 @onready var head: Node3D = $Head
@@ -18,7 +17,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if not enabled:
 		return
 	if ev is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var s := MOUSE_SENS * float(Game.sv.get("sens", 1.0))
+		var s := Game.cfg.mouse_sensitivity * float(Game.sv.get("sens", 1.0))
 		rotate_y(-(ev as InputEventMouseMotion).relative.x * s)
 		head.rotate_x(-(ev as InputEventMouseMotion).relative.y * s)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))

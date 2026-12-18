@@ -13,3 +13,5 @@ reach = 1.5
 windup = 0.7
 xp = 8
 gold = 4
+ai = "melee"
+threat = 2

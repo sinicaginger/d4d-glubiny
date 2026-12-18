@@ -20,6 +20,6 @@ extends Resource
 @export var mana_bonus := 0.0
 @export var mana_regen_bonus := 0.0
 @export_range(-0.5, 1.0, 0.01) var speed_bonus := 0.0
-@export var stamina_regen_bonus := 0.0
+@export var stamina_regen_bonus := 0.0   ## + единиц выносливости в секунду (у улучшений PerkDef это доля, а не единицы)
 @export_range(0.0, 1.0, 0.01) var crit_bonus := 0.0
 @export_range(0.0, 2.0, 0.01) var gold_bonus := 0.0

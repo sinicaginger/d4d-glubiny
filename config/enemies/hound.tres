@@ -14,3 +14,5 @@ windup = 0.25
 xp = 4
 ai = "swarm"
 climb = 1.1
+threat = 1
+pack_size = Vector2i(3, 4)

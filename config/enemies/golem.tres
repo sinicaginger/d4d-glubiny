@@ -14,3 +14,6 @@ windup = 1.0
 armor = 0.3
 xp = 45
 gold = 30
+ai = "charger"
+poise = 0.8
+threat = 7

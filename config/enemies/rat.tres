@@ -4,3 +4,6 @@
 
 [resource]
 script = ExtResource("1_3ek7x")
+ai = "swarm"
+threat = 1
+pack_size = Vector2i(3, 4)

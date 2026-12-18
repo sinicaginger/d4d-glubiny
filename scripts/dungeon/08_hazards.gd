@@ -514,30 +514,42 @@ func _rock_impact(pos: Vector3, rad: float, dmg: float) -> void:
 			e["stun"] = 1.0
 			_flash_enemy(e)
 
-# охота: время от времени из темноты выходит стая
+# охота: если долго бродить по этажу, один раз выходит стая (game_config → «Темп и враги»)
 func _update_hunts(delta: float) -> void:
-	if not level_hunters or not CFG.hunters:
-		return
-	if boss_alive:
+	if not level_hunters or not CFG.hunters or boss_alive or hunt_n <= 0:
 		return
 	hunt_t -= delta
 	if hunt_t > 0.0:
 		return
-	hunt_t = randf_range(55.0, 80.0) - float(floor_level) * 2.0
+	if hunt_t > -1.0:
+		_say("Где-то далеко завыли. Пора уходить с этажа.", 2.5)
+		hunt_t = -1.0
+		hunt_warn = 12.0
+	hunt_warn -= delta
+	if hunt_warn > 0.0:
+		return
 	var pp := player.global_position
+	var mobs: Array = biome["mobs"]
+	var swarm: Array[String] = []
+	for k: String in mobs:
+		if Game.enemy_defs.has(k) and (Game.enemy_defs[k] as EnemyDef).pack_size.y > 1:
+			swarm.append(k)
+	if swarm.is_empty():
+		swarm.assign(mobs)
 	for t in range(80):
 		var c := Vector2i(randi_range(1, MAP_W - 2), randi_range(1, MAP_H - 2))
 		var p := _cc(c)
 		if _walk(c) and p.distance_to(pp) > 18.0 and p.distance_to(pp) < 40.0 and not _los(p, pp):
-			var mobs: Array = biome["mobs"]
+			var kind: String = swarm[randi() % swarm.size()]
 			for k in range(hunt_n):
+				if enemies.size() >= CFG.max_alive:
+					break
 				var cc := c + Vector2i(randi_range(-1, 1), randi_range(-1, 1))
 				if _walk(cc):
-					_spawn_enemy(_cc(cc), mobs[randi() % mobs.size()])
-					var e: Dictionary = enemies[enemies.size() - 1]
+					var e: Dictionary = _spawn_enemy(_cc(cc), kind)
 					e["aggro"] = true
-			hunt_n = mini(hunt_n + 1, 8)
-			_say("Из темноты доносится вой... Стая вышла на охоту.", 2.5)
+			hunt_n = 0
+			_say("Стая вышла на охоту.", 2.0)
 			return
 
 # копание киркой и взрывами
@@ -581,10 +593,17 @@ func _kick() -> void:
 		shake = maxf(shake, 0.15)
 		_hitstop(0.05)
 
+# короткая заморозка кадра при сильном ударе; наложенные заморозки не обрывают друг друга
 func _hitstop(t: float) -> void:
+	var until := Time.get_ticks_msec() + int(t * 1000.0)
+	if until <= hitstop_until:
+		return
+	hitstop_until = until
 	Engine.time_scale = 0.08
 	var tm := get_tree().create_timer(t, true, false, true)
-	tm.timeout.connect(func() -> void: Engine.time_scale = 1.0)
+	tm.timeout.connect(func() -> void:
+		if Time.get_ticks_msec() >= hitstop_until - 5:
+			Engine.time_scale = 1.0)
 
 func _fall_through() -> void:
 	falling = 0.0

@@ -13,3 +13,5 @@ reach = 10.0
 windup = 1.0
 xp = 20
 gold = 14
+ai = "caster"
+threat = 5

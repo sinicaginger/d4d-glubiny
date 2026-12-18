@@ -13,3 +13,6 @@ reach = 2.6
 windup = 0.95
 xp = 50
 gold = 50
+ai = "charger"
+poise = 0.8
+threat = 6

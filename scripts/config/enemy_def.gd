@@ -25,6 +25,12 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var poise := 0.0   ## устойчивость: 1 — удары не сбивают замах
 @export_range(0.5, 2.0, 0.05) var aggression := 1.0   ## как часто атакует (кулдаун делится на это)
 
+@export_group("Встречи")
+## «цена» врага в бюджете комнаты: крыса 1, скелет 2, лучник 3, огр 6. Чем больше, тем меньше врагов рядом с ним
+@export_range(1, 12) var threat := 2
+## стая: сколько особей приходит вместе (1–1 — одиночка). Стая стоит threat × число особей
+@export var pack_size := Vector2i(1, 1)
+
 @export_group("Сцена")
 ## Своя сцена врага (scenes/entities/enemies/<id>.tscn). Внутри нужен Sprite3D с именем Sprite
 ## и (необязательно) Shadow. Пусто — общая сцена scenes/entities/enemy.tscn.
@@ -45,4 +51,5 @@ func to_stats() -> Dictionary:
 	st["climb"] = climb
 	st["poise"] = poise
 	st["aggr"] = aggression
+	st["threat"] = threat
 	return st

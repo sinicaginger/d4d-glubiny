@@ -10,55 +10,152 @@ func _boss_name(bk: String) -> String:
 	return {"skelking": "Костяной король", "sporemother": "Матка-грибница", "sorrow": "Тоска Глубины",
 		"forgelord": "Владыка кузни", "abyss": "Владыка Бездны", "thornking": "Терновый король"}.get(bk, "Страж")
 
+# Враги на этаже собираются «встречами»: у каждой комнаты бюджет угрозы (game_config → «Темп и враги»),
+# на него покупаются враги по их threat. Часть комнат тихие. У выхода один сильный враг, на последнем этаже босс.
 func _populate(far_f: Dictionary) -> void:
 	var fl := floor_level
 	var mobs: Array = biome["mobs"]
+	var fight: Array[Dictionary] = []
 	for f: Dictionary in feats:
-		if f == feats[0] or f.get("merchant", false):
+		if f == feats[0] or bool(f.get("merchant", false)) or bool(f.get("no_mobs", false)):
 			continue
-		var n := int(round(float(clampi(int(f["cells"]) / 16, 2, 5) + fl / 4) * float(f.get("emult", 1.0))))
-		if bool(f.get("no_mobs", false)):
-			n = 0
 		if f == far_f and _is_boss_floor():
 			_spawn_enemy(_cc(f["center"]), "boss")
 			boss_alive = true
 			continue
-		if f == far_f and randf() < 0.6:
+		fight.append(f)
+	# тихие комнаты: передышка, находки, иногда спящие
+	var quiet_n := int(round(float(fight.size()) * CFG.quiet_room_share))
+	var order := fight.duplicate()
+	for i in range(order.size() - 1, 0, -1):
+		var j := gen_rng.randi_range(0, i)
+		var tmp: Dictionary = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	for f: Dictionary in order:
+		if quiet_n <= 0:
+			break
+		if f != far_f and float(f.get("emult", 1.0)) <= 1.0:
+			f["quiet"] = true
+			quiet_n -= 1
+	for f: Dictionary in fight:
+		if bool(f.get("quiet", false)):
+			continue
+		var budget := (float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl)) * clampf(float(f.get("emult", 1.0)), 0.0, 1.3)
+		if f == far_f:
+			var ek := String(biome.get("elite", ""))
+			if ek == "" or not Game.enemy_defs.has(ek):
+				ek = "ogre" if fl < 5 else "golem"
 			var oc := _rand_cell_in(f)
 			if oc.x >= 0:
-				_spawn_enemy(_cc(oc), "ogre" if fl < 5 else "golem")
-				enemies[enemies.size() - 1]["elite"] = true
-		for i in range(n):
-			var c := _rand_cell_in(f)
-			if c.x < 0 or c.distance_to(start_cell) < 7.0:
+				_make_elite(_spawn_enemy(_cc(oc), ek))
+				budget -= float(_threat_of(ek))
+		_fill_encounter(f, budget, mobs)
+	# слишком пусто (много тихих комнат и засад, комнаты у старта) — сначала оживляем тихие, потом добавляем в остальные
+	for pass_n in range(2):
+		for f: Dictionary in order:
+			if enemies.size() >= CFG.min_enemies + fl:
+				break
+			if pass_n == 0 and not bool(f.get("quiet", false)):
 				continue
-			var k2: String = mobs[randi() % mobs.size()]
-			# стаи мелочи: 3–5 особей
-			if (k2 == "rat" or k2 == "spider" or k2 == "imp" or k2 == "bat") and randf() < 0.7:
-				for pk2 in range(randi_range(2, 4)):
-					var pc2 := c + Vector2i(randi_range(-1, 1), randi_range(-1, 1))
-					if _walk(pc2):
-						_spawn_enemy(_cc(pc2) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)), k2)
-			_spawn_enemy(_cc(c), k2)
-			# редкий элитный враг: крупнее, сильнее, богаче
-			if randf() < 0.06 + 0.015 * float(fl):
-				var el: Dictionary = enemies[enemies.size() - 1]
-				el["elite"] = true
-				el["hp"] = float(el["hp"]) * 2.2
-				el["max_hp"] = el["hp"]
-				el["dmg"] = float(el["dmg"]) * 1.4
-				el["gold"] = int(el["gold"]) * 3
-				el["xp"] = int(el["xp"]) * 2
-				el["name"] = "Элитный: " + String(el["name"])
-				(el["node"] as Node3D).scale = Vector3.ONE * 1.3
-				(el["spr"] as Sprite3D).modulate = Color(1.0, 0.85, 0.5, (el["base_mod"] as Color).a)
-				el["base_mod"] = (el["spr"] as Sprite3D).modulate
-	for t in range(8 + fl / 2):
-		var c2 := Vector2i(randi_range(1, MAP_W - 2), randi_range(1, MAP_H - 2))
-		if _walk(c2) and c2.distance_to(start_cell) > 9.0 and _is_cave(c2.x, c2.y):
-			_spawn_enemy(_cc(c2), mobs[randi() % 4])
+			if f == far_f:
+				continue
+			f["quiet"] = false
+			_fill_encounter(f, float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl), mobs)
 
-func _spawn_enemy(pos: Vector3, kind: String) -> void:
+func _threat_of(kind: String) -> int:
+	var d: EnemyDef = Game.enemy_defs.get(kind)
+	return d.threat if d != null else 2
+
+func _pack_of(kind: String) -> int:
+	var d: EnemyDef = Game.enemy_defs.get(kind)
+	if d == null or d.pack_size.y <= 1:
+		return 1
+	return gen_rng.randi_range(maxi(1, d.pack_size.x), d.pack_size.y)
+
+func _role_of(kind: String) -> String:
+	var d: EnemyDef = Game.enemy_defs.get(kind)
+	var ai := d.ai if d != null else "auto"
+	if ai == "auto":
+		ai = _auto_ai(kind)
+	return "back" if ai == "ranged" or ai == "caster" else "front"
+
+# одна встреча: «передний край» (1–2 вида ближнего боя) + максимум один стрелок/колдун сзади
+func _fill_encounter(f: Dictionary, budget: float, mobs: Array) -> void:
+	var front: Array[String] = []
+	var back: Array[String] = []
+	for k: String in mobs:
+		if k == "mimic" or not Game.enemy_defs.has(k):
+			continue
+		if _role_of(k) == "back":
+			back.append(k)
+		else:
+			front.append(k)
+	if front.is_empty():
+		return
+	var kinds: Array[String] = [front[gen_rng.randi() % front.size()]]
+	if gen_rng.randf() < 0.5:
+		kinds.append(front[gen_rng.randi() % front.size()])
+	var shooters := 0
+	var max_sh := CFG.max_ranged_per_room + (1 if floor_level >= 5 else 0)
+	var bodies := 0
+	var tries := 0
+	while budget >= 1.0 and bodies < CFG.max_bodies_per_room and tries < 12:
+		tries += 1
+		var k: String = kinds[gen_rng.randi() % kinds.size()]
+		var want_back := not back.is_empty() and shooters < max_sh and gen_rng.randf() < 0.45
+		if want_back:
+			k = back[gen_rng.randi() % back.size()]
+		var n := _pack_of(k)
+		n = mini(n, CFG.max_bodies_per_room - bodies)
+		var cost := float(_threat_of(k) * n)
+		if cost > budget + 0.5:
+			if n > 1:
+				n = maxi(1, int(budget) / maxi(1, _threat_of(k)))
+				cost = float(_threat_of(k) * n)
+			if cost > budget + 0.5:
+				continue
+		var c := _encounter_cell(f, want_back)
+		if c.x < 0:
+			continue
+		for i in range(n):
+			var pc := c + (Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1)) if i > 0 else Vector2i.ZERO)
+			if not _walk(pc) or absf(_fh(pc) - _fh(c)) > 0.6:
+				pc = c
+			_spawn_enemy(_cc(pc) + Vector3(gen_rng.randf_range(-0.3, 0.3), 0, gen_rng.randf_range(-0.3, 0.3)), k)
+		bodies += n
+		budget -= cost
+		if want_back:
+			shooters += 1
+
+# стрелки занимают высокие места комнаты (балконы, уступы), остальные — где угодно, но не у входа героя
+func _encounter_cell(f: Dictionary, high: bool) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_h := -INF
+	for t in range(8 if high else 3):
+		var c := _rand_cell_in(f)
+		if c.x < 0 or c.distance_to(start_cell) < 7.0 or pool_map[_idx(c.x, c.y)] == 1:
+			continue
+		if not high:
+			return c
+		if _fh(c) > best_h:
+			best_h = _fh(c)
+			best = c
+	return best
+
+func _make_elite(el: Dictionary) -> void:
+	el["elite"] = true
+	el["hp"] = float(el["hp"]) * 1.8
+	el["max_hp"] = el["hp"]
+	el["dmg"] = float(el["dmg"]) * 1.3
+	el["gold"] = int(el["gold"]) * 3
+	el["xp"] = int(el["xp"]) * 2
+	el["name"] = "Элитный: " + String(el["name"])
+	(el["node"] as Node3D).scale = Vector3.ONE * 1.3
+	(el["spr"] as Sprite3D).modulate = Color(1.0, 0.85, 0.5, (el["base_mod"] as Color).a)
+	el["base_mod"] = (el["spr"] as Sprite3D).modulate
+
+func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	var mult := (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1)) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
 	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
 		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
@@ -84,15 +181,9 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 	e["max_hp"] = e["hp"]
 	if String(e["ai"]) == "auto":
 		e["ai"] = _auto_ai(kind)
-	if kind in ["bat", "ghost", "wraith", "fire_el"]:
-		e["flying"] = true
 	if kind == "boss":
 		e["flying"] = true
 		e["poise"] = 1.0
-	if kind == "spider" and float(e["climb"]) < 2.4:
-		e["climb"] = 2.5
-	if kind in ["ogre", "golem"]:
-		e["poise"] = maxf(float(e["poise"]), 0.8)
 	var tex: Texture2D
 	var px := 0.07
 	var hpx := 16.0
@@ -256,6 +347,7 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 		"fire_el", "imp": bc = Color(1.0, 0.5, 0.15)
 	e["base_color"] = bc
 	enemies.append(e)
+	return e
 
 func _auto_ai(kind: String) -> String:
 	match kind:
@@ -324,11 +416,13 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 		if face.dot(hd) < -0.3:
 			dmg *= 0.12
 			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
-	if String(e["kind"]) == "boss" and not focus_enemy.is_empty() and not is_same(focus_enemy, e):
-		pass
 	dmg *= 1.0 - float(e.get("arm", 0.0))
 	e["hp"] = float(e["hp"]) - dmg
 	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
+	# лёгкий удар не сбивает замах: замахнувшегося врага останавливают только тяжёлое оружие, пинок или оглушение
+	var winding := String(e["state"]) == "windup" and stun <= 0.0 and push < 9.0
+	if winding:
+		push *= 0.15
 	e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * push * (1.0 - float(e.get("poise", 0.0)) * 0.8)
 	if stun > 0.0 and not heavy:
 		e["stun"] = maxf(float(e["stun"]), stun)
@@ -398,8 +492,7 @@ func _kill_enemy(i: int) -> void:
 		_spore_cloud(pos, 2.2, false)
 	if kind == "slime" and not e.has("small"):
 		for s in [-0.5, 0.5]:
-			_spawn_enemy(pos + Vector3(s, 0, 0), "slime")
-			var ne: Dictionary = enemies[enemies.size() - 1]
+			var ne: Dictionary = _spawn_enemy(pos + Vector3(s, 0, 0), "slime")
 			ne["small"] = true
 			ne["hp"] = float(ne["hp"]) * 0.35
 			ne["aggro"] = true
@@ -584,8 +677,12 @@ func _update_enemies(delta: float) -> void:
 	var pp := player.global_position
 	var pfeet := pp.y - 0.9
 	var invis := timed.has("invis")
-	var max_tokens := 2 + floor_level / 4
+	var max_tokens := CFG.max_attackers + (1 if floor_level >= 6 else 0)
 	var tokens := _attackers()
+	shooters_now = 0
+	for o: Dictionary in enemies:
+		if String(o["state"]) == "windup" and (String(o["ai"]) == "ranged" or String(o["ai"]) == "caster"):
+			shooters_now += 1
 	for i in range(enemies.size() - 1, -1, -1):
 		var e: Dictionary = enemies[i]
 		var en: Node3D = e["node"]
@@ -953,9 +1050,13 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	if kind == "bat":
 		mv = mv.rotated(Vector3.UP, sin(_t * 3.0 + float(e["ph"])) * 0.9)
 	# увернуться от замаха героя
-	if (ai == "swarm" or ai == "melee" or ai == "leaper") and swing_t > 0.6 and dist < 3.2 and float(e["dodge_cd"]) <= 0.0 and randf() < 0.35:
-		e["dodge_cd"] = randf_range(2.0, 4.0)
-		e["vel"] = (-dir + side).normalized() * 6.0
+	# один бросок на каждый замах героя (раньше бросали каждый кадр — увороты зависели от FPS)
+	if (ai == "swarm" or ai == "melee" or ai == "leaper") and swing_t > 0.6 and dist < 3.2 and float(e["dodge_cd"]) <= 0.0 \
+			and int(e.get("seen_swing", -1)) != swing_count:
+		e["seen_swing"] = swing_count
+		if randf() < 0.35:
+			e["dodge_cd"] = randf_range(2.0, 4.0)
+			e["vel"] = (-dir + side).normalized() * 6.0
 	var speed_k := 1.0 if (dist > reach * 0.8 or ranged or not has_token) else 0.0
 	if ai == "guard":
 		speed_k *= 0.8
@@ -966,6 +1067,11 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	if not can_atk:
 		return
 	if ranged and dist < 15.0:
+		# стреляют по очереди: не больше max_shooters одновременно, остальные держат дистанцию
+		if shooters_now >= CFG.max_shooters:
+			e["cd"] = randf_range(0.4, 0.9)
+			return
+		shooters_now += 1
 		e["state"] = "windup"
 		e["tt"] = float(e["windup"])
 	elif ai == "exploder" and dist < 2.3 and reachable:
@@ -973,11 +1079,11 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		e["tt"] = 1.1
 		e["windup"] = 1.1
 		_noise_at(pos, 6.0)
-	elif ai == "leaper" and dist > 2.5 and dist < 7.5 and dy < 2.6 and randf() < 0.03:
+	elif ai == "leaper" and dist > 2.5 and dist < 7.5 and dy < 2.6:
 		e["state"] = "windup"
 		e["tt"] = 0.5
 		e["pending_leap"] = true
-	elif ai == "charger" and dist > 4.0 and dist < 11.0 and reachable and randf() < 0.02:
+	elif ai == "charger" and dist > 4.0 and dist < 11.0 and reachable:
 		e["state"] = "windup"
 		e["tt"] = 0.9
 		e["pending_charge"] = true
@@ -1050,13 +1156,12 @@ func _summon(pos: Vector3, kind: String, n: int) -> void:
 		if bool(o.get("minion", false)):
 			cnt += 1
 	for k in range(n):
-		if cnt >= 8:
+		if cnt >= 4 or enemies.size() >= CFG.max_alive:
 			return
 		var c := _cell_of(pos) + Vector2i(randi_range(-2, 2), randi_range(-2, 2))
 		if not _walk(c):
 			continue
-		_spawn_enemy(_cc(c), kind)
-		var m: Dictionary = enemies[enemies.size() - 1]
+		var m: Dictionary = _spawn_enemy(_cc(c), kind)
 		m["aggro"] = true
 		m["minion"] = true
 		m["gold"] = 0

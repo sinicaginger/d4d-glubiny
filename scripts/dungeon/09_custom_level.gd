@@ -48,6 +48,7 @@ func _build_custom_floor(path: String) -> void:
 	liq_kind.clear()
 	liquid_lvl.clear()
 	waterfalls.clear()
+	decks.clear()
 	ambush_spots.clear()
 	waves.clear()
 	webs.clear()

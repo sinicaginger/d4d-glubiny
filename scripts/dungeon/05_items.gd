@@ -19,15 +19,34 @@ func _adj(word: String, g: String) -> String:
 func _tier_bonus() -> int:
 	return 0
 
+# редкость вещи; после 4 обычных подряд следующая будет не ниже редкой (жалость)
 func _roll_rarity(bonus: int) -> int:
 	var r := randf() + float(bonus) * 0.14 + float(floor_level - 1) * 0.05 + float(_tier_bonus()) * 0.06 + float(S.get("luck", 0.0))
+	var rar := 0
 	if r > 1.08:
-		return 3
-	if r > 0.9:
-		return 2
-	if r > 0.6:
-		return 1
-	return 0
+		rar = 3
+	elif r > 0.9:
+		rar = 2
+	elif r > 0.6:
+		rar = 1
+	if rar >= 2:
+		rarity_pity = 0
+	else:
+		rarity_pity += 1
+		if rarity_pity >= 5:
+			rarity_pity = 0
+			rar = 2
+	return rar
+
+# оружие другого типа, чем в руках (ближний бой → лук или посох и наоборот)
+func _make_weapon_unlike(held_w: Dictionary, rar: int) -> Dictionary:
+	var t := String(held_w.get("type", ""))
+	var w := _make_weapon(rar)
+	for k in range(12):
+		if String(w.get("type", "")) != t:
+			break
+		w = _make_weapon(rar)
+	return w
 
 func _power() -> float:
 	return 1.0 + 0.16 * float(floor_level - 1)
@@ -568,8 +587,8 @@ func _potion_effect(eff: String) -> void:
 			for k in range(3):
 				var c := _cell_of(pp) + Vector2i(randi_range(-3, 3), randi_range(-3, 3))
 				if _walk(c):
-					_spawn_enemy(_cc(c), ["rat", "spider", "skeleton"][randi() % 3])
-					enemies[enemies.size() - 1]["aggro"] = true
+					var _se: Dictionary = _spawn_enemy(_cc(c), ["rat", "spider", "skeleton"][randi() % 3])
+					_se["aggro"] = true
 		"teleport":
 			for t in range(200):
 				var c2 := Vector2i(randi_range(1, MAP_W - 2), randi_range(1, MAP_H - 2))

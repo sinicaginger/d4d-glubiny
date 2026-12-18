@@ -12,3 +12,6 @@ speed = 3.9
 reach = 1.4
 windup = 0.35
 xp = 4
+ai = "leaper"
+climb = 2.5
+threat = 2

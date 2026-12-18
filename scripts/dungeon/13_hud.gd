@@ -66,12 +66,6 @@ func _update_hud_ui() -> void:
 	else:
 		hud_ui.set_boss("", 0.0, Color.WHITE, false)
 
-func _bar(pos: Vector2, size: Vector2, ratio: float, col: Color, text: String) -> void:
-	overlay.draw_rect(Rect2(pos - Vector2(2, 2), size + Vector2(4, 4)), Color(0, 0, 0, 0.6))
-	overlay.draw_rect(Rect2(pos, Vector2(size.x * clampf(ratio, 0.0, 1.0), size.y)), col)
-	if text != "":
-		overlay.draw_string(ThemeDB.fallback_font, pos + Vector2(6, size.y - 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.95))
-
 func _draw_held(s: Vector2) -> void:
 	_ensure_hand_sprites()
 	if _hand_weapon == null or _hand_shield == null:
@@ -299,7 +293,3 @@ func _txt(p: Vector2, s: String, sz: int = 18, col: Color = Color.WHITE, w: floa
 	overlay.draw_multiline_string(f, p + Vector2(1.5, float(sz) + 1.5), s, al, w, sz, -1, Color(0, 0, 0, 0.85))
 	overlay.draw_multiline_string(f, p + Vector2(0, float(sz)), s, al, w, sz, -1, col)
 
-func _heart(p: Vector2, sz: float, col: Color) -> void:
-	overlay.draw_circle(p + Vector2(-sz * 0.25, 0), sz * 0.28, col)
-	overlay.draw_circle(p + Vector2(sz * 0.25, 0), sz * 0.28, col)
-	overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-sz * 0.5, sz * 0.08), p + Vector2(sz * 0.5, sz * 0.08), p + Vector2(0, sz * 0.62)]), col)

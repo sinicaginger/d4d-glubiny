@@ -14,3 +14,4 @@ windup = 0.35
 xp = 14
 ai = "ambusher"
 poise = 0.6
+threat = 5

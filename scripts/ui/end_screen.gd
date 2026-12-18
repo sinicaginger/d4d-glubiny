@@ -1,7 +1,7 @@
 extends Control
 ## ЭКРАН КОНЦА ЗАБЕГА (scenes/ui/end_screen.tscn): победа или смерть.
 
-signal tavern_requested
+signal hub_requested
 signal restart_requested
 signal menu_requested
 signal editor_requested
@@ -13,7 +13,7 @@ signal editor_requested
 
 func _ready() -> void:
 	%Restart.pressed.connect(func() -> void: restart_requested.emit())
-	%Tavern.pressed.connect(func() -> void: tavern_requested.emit())
+	%Tavern.pressed.connect(func() -> void: hub_requested.emit())
 	%MainMenu.pressed.connect(func() -> void: menu_requested.emit())
 	%Editor.pressed.connect(func() -> void: editor_requested.emit())
 

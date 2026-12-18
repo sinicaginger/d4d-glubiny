@@ -12,7 +12,7 @@ const ROOM_DEFAULTS := [
 	["hall", "Зал", 2.0], ["pillars", "Колоннада", 1.0], ["terraces", "Уступы", 1.6], ["pit", "Яма", 1.0],
 	["lava_lake", "Огненное озеро", 0.7], ["flooded", "Затопленный зал", 0.8], ["cascade", "Каскад", 0.8],
 	["crypt", "Склеп", 0.9], ["nest", "Гнездо", 0.7], ["gauntlet", "Коридор ловушек", 0.8], ["vault", "Сокровищница", 0.5],
-	["arena", "Арена", 0.6], ["barracks", "Казарма", 0.7], ["gallery", "Галерея", 0.9], ["shaft", "Шахта", 0.6],
+	["arena", "Арена", 0.6], ["barracks", "Казарма", 0.7], ["gallery", "Атриум", 0.9], ["shaft", "Шахта", 0.6],
 	["collapsed", "Обвал", 0.8], ["grove", "Грибная роща", 0.6], ["library", "Библиотека", 0.5],
 	["chasm_bridge", "Мост над бездной", 0.7], ["shrine", "Святилище", 0.5]]
 
@@ -40,21 +40,64 @@ func _cells_of(f: Dictionary, inset := 0) -> Array[Vector2i]:
 				out.append(Vector2i(x, y))
 	return out
 
+# Этаж собирается по плану, а не одним броском на комнату:
+#   старт (зона 0) → обычные комнаты → атриум с балконом в середине пути → засада по биому → награда в тупике →
+#   арена перед выходом (со 2-го этажа) → выход/босс. Остальное — из каталога с весами (config/rooms).
+const AMBUSH_BY_BIOME := {"crypt": "crypt", "abyss": "crypt", "shroom": "nest", "forest": "nest", "forge": "barracks", "flooded": "flooded"}
+const REWARD_ROOMS := ["vault", "library", "shrine"]
+const PLANNED := ["gallery", "arena", "crypt", "nest", "barracks", "vault", "library", "shrine"]
+
 func _assign_rooms(far_f: Dictionary) -> void:
 	var defs := _room_defs()
+	var by_id := {}
+	for d: RoomDef in defs:
+		by_id[d.id] = d
 	var bid := String(biome.get("id", ""))
 	var used := {}
+	var rest: Array[Dictionary] = []
 	for f: Dictionary in feats:
 		if f == feats[0]:
 			f["room"] = "start"
-			continue
-		if f == far_f:
+		elif f == far_f:
 			f["room"] = "boss" if _is_boss_floor() else "exit"
+		else:
+			rest.append(f)
+	rest.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["dist"]) < int(y["dist"]))
+	var plan := func(id: String, f: Dictionary) -> bool:
+		var d: RoomDef = by_id.get(id)
+		if d == null or d.weight <= 0.0 or floor_level < d.min_floor or f.has("room") or not _room_fits(id, f):
+			return false
+		if not d.biomes.is_empty() and not d.biomes.has(bid):
+			return false
+		f["room"] = id
+		f["emult"] = d.enemy_mult
+		used[id] = int(used.get(id, 0)) + 1
+		return true
+	if not rest.is_empty():
+		# арена — последняя комната перед выходом
+		plan.call("arena", rest[rest.size() - 1])
+		# атриум — самая большая комната в середине пути
+		var mid: Array[Dictionary] = rest.slice(rest.size() / 4, maxi(rest.size() / 4 + 1, rest.size() * 3 / 4))
+		mid.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["cells"]) > int(y["cells"]))
+		for f: Dictionary in mid:
+			if plan.call("gallery", f):
+				break
+		# засада по биому и одна комната-награда (лучше в тупике — там, где меньше всего соседних комнат)
+		var amb := String(AMBUSH_BY_BIOME.get(bid, "crypt"))
+		for f: Dictionary in rest:
+			if plan.call(amb, f):
+				break
+		var reward: String = REWARD_ROOMS[gen_rng.randi() % REWARD_ROOMS.size()]
+		for i in range(rest.size() - 1, -1, -1):
+			if plan.call(reward, rest[i]):
+				break
+	for f: Dictionary in rest:
+		if f.has("room"):
 			continue
 		var pool: Array = []
 		var total := 0.0
 		for d: RoomDef in defs:
-			if d.weight <= 0.0 or floor_level < d.min_floor or int(used.get(d.id, 0)) >= d.max_per_floor:
+			if PLANNED.has(d.id) or d.weight <= 0.0 or floor_level < d.min_floor or int(used.get(d.id, 0)) >= d.max_per_floor:
 				continue
 			if not d.biomes.is_empty() and not d.biomes.has(bid):
 				continue
@@ -83,6 +126,7 @@ func _room_fits(id: String, f: Dictionary) -> bool:
 		"pit", "lava_lake", "gallery", "shaft", "arena", "cascade", "flooded": return big
 		"chasm_bridge": return big and kind != "cave" and kind != "cross"
 		"terraces", "grove", "collapsed": return true
+		"pillars": return kind == "pillars"   # колонны вырезает генератор формы, тип только обставляет
 		"nest": return kind == "cave" or kind == "round"
 		"crypt", "library", "barracks", "gauntlet", "vault": return kind != "cave"
 	return true
@@ -94,11 +138,19 @@ func _shape_rooms() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = gen_rng.randi()
 	noise.frequency = 0.22
-	# каждая комната получает свою «отметку» высоты — коридоры между ними станут лестницами
+	# Этаж делится на зоны по пути от старта к выходу. Каждая следующая зона ниже на zone_drop метров,
+	# между зонами — обрыв с водопадом (_zone_cliffs). Внутри зоны комнаты отличаются на полметра-метр.
+	var maxd := 1
 	for f: Dictionary in feats:
-		var base := 0.0
+		maxd = maxi(maxd, int(f["dist"]))
+	for f: Dictionary in feats:
+		var zone := 0
 		if f != feats[0]:
-			base = float(gen_rng.randi_range(-4, 4)) * 0.5
+			zone = clampi(int(float(f["dist"]) / float(maxd + 1) * float(CFG.zones)), 0, CFG.zones - 1)
+		f["zone"] = zone
+		var base := -CFG.zone_drop * float(zone)
+		if f != feats[0]:
+			base += float(gen_rng.randi_range(-2, 2)) * 0.5
 		f["base"] = base
 		for c: Vector2i in _cells_of(f):
 			floor_h[_idx(c.x, c.y)] = base
@@ -171,11 +223,28 @@ func _shape_rooms() -> void:
 					if absi(off) <= 0 or (absi(off) == 1 and gen_rng.randf() < 0.3):
 						_make_pool(c, 0.5, "вода")
 			"gallery":
-				# балкон по периметру на 2.5 м, внизу — яма-арена
+				# атриум: балкон по периметру, нижний зал на atrium_depth ниже, общий высокий потолок,
+				# через зал — мост на уровне балкона, с балкона в нижний зал падает водопад
+				var low := base - CFG.atrium_depth
 				for c: Vector2i in _cells_of(f):
 					var ring2 := mini(mini(c.x - r.position.x, r.end.x - 1 - c.x), mini(c.y - r.position.y, r.end.y - 1 - c.y))
-					if ring2 <= 1:
-						_fset(c, base + 2.5)
+					_fset(c, base if ring2 <= 1 else low)
+				f["headroom"] = 2.0
+				var horiz := r.size.x >= r.size.y
+				var cc4: Vector2i = f["center"]
+				if horiz:
+					f["deck"] = [Vector2i(r.position.x + 2, cc4.y), Vector2i(r.end.x - 3, cc4.y), base]
+				else:
+					f["deck"] = [Vector2i(cc4.x, r.position.y + 2), Vector2i(cc4.x, r.end.y - 3), base]
+				# водопад: ручей на балконе у края, внизу — озерцо (в воду можно прыгнуть без урона)
+				var top := Vector2i(r.position.x + 1, cc4.y + 2) if not horiz else Vector2i(cc4.x + 2, r.position.y + 1)
+				var bot := top + (Vector2i(1, 0) if not horiz else Vector2i(0, 1))
+				if _walk(top) and _walk(bot):
+					_make_pool(top, 0.4, "вода")
+					for k in range(3):
+						var pc4 := bot + (Vector2i(k, 0) if not horiz else Vector2i(0, k))
+						if _walk(pc4):
+							_make_pool(pc4, 0.9, "вода")
 			"crypt", "library", "barracks", "gauntlet", "vault", "arena", "shrine", "pillars", "nest":
 				pass
 			"chasm_bridge":
@@ -207,20 +276,41 @@ func _unpool(c: Vector2i) -> void:
 func _liq(c: Vector2i) -> String:
 	return String(liq_kind.get(c, theme.get("pn", "вода")))
 
-# коридоры между комнатами на разной высоте превращаются в плавные спуски/подъёмы (ступени по 0.5 м)
+# Коридоры внутри одной зоны превращаются в плавные спуски (ступени по 0.5 м).
+# На границе зон коридор обрывается: наверху ручей, внизу озерцо — получается водопад (_spawn_liquids).
 func _slope_tunnels() -> void:
 	var fixed := PackedByteArray()
 	fixed.resize(MAP_W * MAP_H)
 	fixed.fill(0)
+	# зона каждой открытой клетки — по ближайшей комнате
+	var zone := PackedInt32Array()
+	zone.resize(MAP_W * MAP_H)
+	zone.fill(-1)
+	var q: Array[Vector2i] = []
 	for f: Dictionary in feats:
 		var r: Rect2i = f["rect"]
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				fixed[_idx(x, y)] = 1
+				if grid[_idx(x, y)] != ROCK and zone[_idx(x, y)] < 0:
+					zone[_idx(x, y)] = int(f.get("zone", 0))
+					q.append(Vector2i(x, y))
+	var qi := 0
+	while qi < q.size():
+		var c0: Vector2i = q[qi]
+		qi += 1
+		for d: Vector2i in N4:
+			var n := c0 + d
+			if _open(n) and zone[_idx(n.x, n.y)] < 0:
+				zone[_idx(n.x, n.y)] = zone[_idx(c0.x, c0.y)]
+				q.append(n)
+	cell_zone = zone
 	var free: Array[int] = []
 	for i in grid.size():
 		if grid[i] != ROCK and fixed[i] == 0 and pool_map[i] == 0:
 			free.append(i)
+			if zone[i] >= 0:
+				floor_h[i] = -CFG.zone_drop * float(zone[i])
 	for it in range(80):
 		for i: int in free:
 			var x := i % MAP_W
@@ -229,13 +319,66 @@ func _slope_tunnels() -> void:
 			var n := 0
 			for d: Vector2i in N4:
 				var c := Vector2i(x, y) + d
-				if _open(c) and pool_map[_idx(c.x, c.y)] == 0:
-					sum += floor_h[_idx(c.x, c.y)]
+				var ci := _idx(c.x, c.y)
+				if _open(c) and pool_map[ci] == 0 and zone[ci] == zone[i]:
+					sum += floor_h[ci]
 					n += 1
 			if n > 0:
 				floor_h[i] = sum / float(n)
 	for i: int in free:
 		floor_h[i] = snappedf(floor_h[i], 0.5)
+	_zone_cliffs(zone)
+
+func _zone_cliffs(zone: PackedInt32Array) -> void:
+	var done := {}
+	for y in range(1, MAP_H - 1):
+		for x in range(1, MAP_W - 1):
+			var a := Vector2i(x, y)
+			if not _walk(a) or pool_map[_idx(x, y)] == 1:
+				continue
+			for d: Vector2i in N4:
+				var b := a + d
+				if not _walk(b) or zone[_idx(b.x, b.y)] != zone[_idx(x, y)] + 1:
+					continue
+				if _fh(a) - _fh(b) < 2.0:
+					continue
+				var key := Vector2i(zone[_idx(x, y)], (x / 6) * 100 + y / 6)
+				if done.has(key):
+					continue
+				done[key] = true
+				# ручей наверху (две клетки вдоль коридора) и озерцо внизу
+				_make_pool(a, 0.35, "вода")
+				if _walk(a - d) and absf(_fh(a - d) - _fh(a) - 0.35) < 0.6:
+					_make_pool(a - d, 0.35, "вода")
+				_make_pool(b, 1.0, "вода")
+				if _walk(b + d) and absf(_fh(b + d) - _fh(b) - 1.0) < 0.6:
+					_make_pool(b + d, 1.0, "вода")
+
+# Потолки: у клетки потолок над самой высокой точкой рядом (иначе обрыв упрётся в потолок),
+# у комнаты — общий над её самым высоким полом: с балкона виден низ, снизу — балкон.
+func _finalize_ceilings() -> void:
+	var rel := ceil_h.duplicate()
+	for i in grid.size():
+		if grid[i] == ROCK:
+			continue
+		var c := Vector2i(i % MAP_W, i / MAP_W)
+		var top := maxf(floor_h[i], float(liquid_lvl.get(c, floor_h[i])))
+		for d: Vector2i in N4:
+			var n := c + d
+			if _open(n):
+				top = maxf(top, floor_h[_idx(n.x, n.y)])
+		ceil_h[i] = top + rel[i]
+	for f: Dictionary in feats:
+		var cells := _cells_of(f)
+		if cells.is_empty():
+			continue
+		var mx := -INF
+		for c: Vector2i in cells:
+			mx = maxf(mx, floor_h[_idx(c.x, c.y)])
+		var extra := float(f.get("headroom", 0.0))
+		for c: Vector2i in cells:
+			var i := _idx(c.x, c.y)
+			ceil_h[i] = maxf(ceil_h[i], mx + rel[i] + extra)
 
 # всё достижимо: там, где не допрыгнуть, ставим лестницу (в залах) или лиану (в пещерах)
 func _ensure_reach() -> void:
@@ -476,8 +619,7 @@ func _furnish_rooms() -> void:
 						continue
 					_bed(c)
 					var k: String = mobs[gen_rng.randi() % mobs.size()]
-					_spawn_enemy(_cc(c) + Vector3(0, 0.45, 0), k)
-					var e: Dictionary = enemies[enemies.size() - 1]
+					var e: Dictionary = _spawn_enemy(_cc(c) + Vector3(0, 0.45, 0), k)
 					e["dormant"] = true
 					e["sleeper"] = true
 					e["wake_r"] = 2.2
@@ -488,12 +630,14 @@ func _furnish_rooms() -> void:
 				_drop_item(_cc(cc), w)
 				f["no_mobs"] = true
 			"gallery":
-				# лучники на балконе
+				# лучники на балконе, мост над нижним залом
 				var ring: Array[Vector2i] = []
 				for c in cells:
-					if _fh(c) > float(f["base"]) + 2.0:
+					if _fh(c) > float(f["base"]) - 0.1:
 						ring.append(c)
-				for k in range(mini(3, ring.size())):
+				if f.has("deck"):
+					_build_deck(f["deck"][0], f["deck"][1], float(f["deck"][2]))
+				for k in range(mini(2, ring.size())):
 					var rc: Vector2i = ring[gen_rng.randi() % ring.size()]
 					_spawn_enemy(_cc(rc), "archer" if Game.enemy_defs.has("archer") else String(mobs[0]))
 				_spawn_chest(cc, 1)
@@ -512,9 +656,9 @@ func _furnish_rooms() -> void:
 						_spawn_mushrooms(c, theme["glow"], gen_rng.randf() < 0.3)
 				for k in range(2):
 					var gc: Vector2i = cells[gen_rng.randi() % cells.size()]
-					_spawn_enemy(_cc(gc), "shroom" if Game.enemy_defs.has("shroom") else String(mobs[0]))
-					enemies[enemies.size() - 1]["dormant"] = true
-					enemies[enemies.size() - 1]["wake_r"] = 2.5
+					var _se: Dictionary = _spawn_enemy(_cc(gc), "shroom" if Game.enemy_defs.has("shroom") else String(mobs[0]))
+					_se["dormant"] = true
+					_se["wake_r"] = 2.5
 			"library":
 				for c in cells:
 					if _wall_neighbors(c) >= 1 and gen_rng.randf() < 0.45 and not _has_prop(c) and c != cc:
@@ -530,8 +674,7 @@ func _furnish_rooms() -> void:
 					var wc: Vector2i = cells[gen_rng.randi() % cells.size()]
 					if pool_map[_idx(wc.x, wc.y)] == 1:
 						var kk := "drowned" if Game.enemy_defs.has("drowned") else String(mobs[0])
-						_spawn_enemy(_cc(wc), kk)
-						var e2: Dictionary = enemies[enemies.size() - 1]
+						var e2: Dictionary = _spawn_enemy(_cc(wc), kk)
 						e2["dormant"] = true
 						e2["sleeper"] = true
 						e2["wake_r"] = 3.0
@@ -603,8 +746,7 @@ func _bookshelf(c: Vector2i) -> void:
 	barrels.append({"node": b, "pos": pos + Vector3(0, 0.8, 0), "explosive": false, "crate": true, "shelf": true})
 
 func _spawn_mimic(c: Vector2i) -> void:
-	_spawn_enemy(_cc(c), "mimic" if Game.enemy_defs.has("mimic") else "spider")
-	var e: Dictionary = enemies[enemies.size() - 1]
+	var e: Dictionary = _spawn_enemy(_cc(c), "mimic" if Game.enemy_defs.has("mimic") else "spider")
 	e["dormant"] = true
 	e["wake_r"] = 0.0
 	var spr: Sprite3D = e["spr"]
@@ -638,8 +780,7 @@ func _update_rooms(delta: float) -> void:
 				var mobs: Array = biome["mobs"]
 				if randf() < 0.3 and not mobs.is_empty():
 					kind = String(mobs[randi() % mobs.size()])
-				_spawn_enemy(ap + Vector3(0, 0.8, 0), kind)
-				var e: Dictionary = enemies[enemies.size() - 1]
+				var e: Dictionary = _spawn_enemy(ap + Vector3(0, 0.8, 0), kind)
 				e["aggro"] = true
 				e["cd"] = 0.6
 				_burst(ap + Vector3(0, 1.0, 0), Color(0.6, 0.6, 0.55), 14, 3.0)
@@ -650,8 +791,8 @@ func _update_rooms(delta: float) -> void:
 					n.queue_free()
 				_burst(ap + Vector3(0, 0.4, 0), Color(0.85, 0.85, 0.6), 18, 4.0)
 				for k in range(3):
-					_spawn_enemy(_scatter(ap), "spider")
-					enemies[enemies.size() - 1]["aggro"] = true
+					var _se: Dictionary = _spawn_enemy(_scatter(ap), "spider")
+					_se["aggro"] = true
 				_say("Кладка лопнула!", 1.2)
 	for wv: Dictionary in waves:
 		_update_wave(wv, delta)
@@ -693,8 +834,7 @@ func _update_wave(wv: Dictionary, delta: float) -> void:
 				var c := _rand_cell_in(f)
 				if c.x < 0 or c.distance_to(pc) < 3.0:
 					continue
-				_spawn_enemy(_cc(c), String(mobs[randi() % mobs.size()]))
-				var e2: Dictionary = enemies[enemies.size() - 1]
+				var e2: Dictionary = _spawn_enemy(_cc(c), String(mobs[randi() % mobs.size()]))
 				e2["aggro"] = true
 				e2["arena"] = true
 				e2["gold"] = 0
@@ -762,10 +902,44 @@ func _tunnel_surprises() -> void:
 		elif roll < 0.82:
 			_web(c)
 		elif roll < 0.9:
-			_spawn_enemy(_cc(c), String((biome["mobs"] as Array)[randi() % (biome["mobs"] as Array).size()]))
-			var e: Dictionary = enemies[enemies.size() - 1]
+			var e: Dictionary = _spawn_enemy(_cc(c), String((biome["mobs"] as Array)[randi() % (biome["mobs"] as Array).size()]))
 			e["dormant"] = true
 			e["sleeper"] = true
 			e["wake_r"] = 3.5
 		else:
 			_spawn_barrel(c, Vector3.ZERO, randf() < 0.5)
+
+# мост-настил над нижним залом: своя коллизия, под ним можно пройти. Враги по нему не ходят (летуны — могут).
+func _build_deck(a: Vector2i, b: Vector2i, h: float) -> void:
+	var pa := _cc(a)
+	var pb := _cc(b)
+	var horiz := a.y == b.y
+	var along := (pb - pa)
+	along.y = 0.0
+	var length := along.length() + CELL + 1.0
+	var mid := (pa + pb) * 0.5
+	var root := StaticBody3D.new()
+	root.position = Vector3(mid.x, h, mid.z)
+	if not horiz:
+		root.rotation.y = PI * 0.5
+	world_root.add_child(root)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(length, 0.3, 1.6)
+	cs.shape = bs
+	cs.position = Vector3(0, -0.15, 0)
+	root.add_child(cs)
+	var wood := Color(0.45, 0.3, 0.17)
+	var nplanks := int(length / 0.4)
+	for k in range(nplanks):
+		var x := -length * 0.5 + 0.2 + float(k) * 0.4
+		_mesh_box(root, Vector3(x, -0.04, 0), Vector3(0.36, 0.08, 1.6), wood.darkened(float(k % 3) * 0.08))
+	_mesh_box(root, Vector3(0, -0.2, 0.7), Vector3(length, 0.2, 0.15), wood.darkened(0.3))
+	_mesh_box(root, Vector3(0, -0.2, -0.7), Vector3(length, 0.2, 0.15), wood.darkened(0.3))
+	for side in [-0.75, 0.75]:
+		_mesh_box(root, Vector3(0, 0.85, side), Vector3(length, 0.06, 0.06), wood.darkened(0.2))
+		var x2 := -length * 0.5 + 0.3
+		while x2 < length * 0.5:
+			_mesh_box(root, Vector3(x2, 0.45, side), Vector3(0.08, 0.9, 0.08), wood.darkened(0.35))
+			x2 += 1.6
+	decks.append({"a": a, "b": b, "h": h, "node": root})
