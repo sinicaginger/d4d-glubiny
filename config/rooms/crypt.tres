@@ -6,7 +6,7 @@
 script = ExtResource("1_room")
 id = "crypt"
 title = "Склеп"
-weight = 0.9
+weight = 0.0
 min_floor = 1
 max_per_floor = 2
 enemy_mult = 0.7

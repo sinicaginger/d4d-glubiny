@@ -14,4 +14,4 @@ windup = 0.9
 xp = 5
 ai = "exploder"
 poise = 0.3
-threat = 2
+threat = 3

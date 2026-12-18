@@ -125,6 +125,8 @@ func _do_melee_hit() -> void:
 				p["life"] = 0.0
 				_popup(pn.global_position, "отбито", Color(0.8, 0.9, 1.0))
 	for i in range(barrels.size() - 1, -1, -1):
+		if i >= barrels.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		var b: Dictionary = barrels[i]
 		var bp: Vector3 = b["pos"]
 		var tb := bp - pp
@@ -168,6 +170,8 @@ func _blast(pos: Vector3, dmg: float, rad: float, col: Color) -> void:
 		if is_instance_valid(en) and en.global_position.distance_to(pos) < rad:
 			_hit_enemy(e, dmg, en.global_position - pos, 6.0)
 	for i in range(barrels.size() - 1, -1, -1):
+		if i >= barrels.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		if (barrels[i]["pos"] as Vector3).distance_to(pos) < rad:
 			_break_barrel(i)
 
@@ -214,6 +218,8 @@ func _nearest_enemy(pos: Vector3, maxd: float, skip: Array) -> Dictionary:
 
 func _update_projectiles(delta: float) -> void:
 	for i in range(projectiles.size() - 1, -1, -1):
+		if i >= projectiles.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		if i >= projectiles.size():
 			continue
 		var p: Dictionary = projectiles[i]
@@ -459,6 +465,8 @@ func _take_item(pk: Dictionary) -> bool:
 func _update_pickups(delta: float) -> void:
 	var pp := player.global_position
 	for i in range(pickups.size() - 1, -1, -1):
+		if i >= pickups.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		if i >= pickups.size():
 			continue
 		var pk: Dictionary = pickups[i]
@@ -549,7 +557,10 @@ func _find_interact() -> Dictionary:
 func _interact_text(it: Dictionary) -> String:
 	match String(it["kind"]):
 		"chest": return "[E] Открыть оружейный сундук" if it.has("weapon") else "[E] Открыть сундук"
-		"stairs": return "[E] Спуститься на этаж %d" % (floor_level + 1)
+		"stairs":
+			if not floor_key:
+				return "Люк заперт: ключ у стража выхода"
+			return "[E] Спуститься на этаж %d" % (floor_level + 1)
 		"merchant": return "[E] Торговать (золото: %d)" % int(sv["gold"])
 		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
 		"altar":
@@ -720,6 +731,9 @@ func _interact() -> void:
 			_recalc()
 			relic_flash = 0.5
 		"stairs":
+			if not floor_key:
+				_say("Заперто. Ключ носит страж выхода — он где-то рядом", 2.5)
+				return
 			if run_floor >= last_floor:
 				_end_run(true)
 			else:

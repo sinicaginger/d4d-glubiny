@@ -38,6 +38,7 @@ func _populate(far_f: Dictionary) -> void:
 		if f != far_f and float(f.get("emult", 1.0)) <= 1.0:
 			f["quiet"] = true
 			quiet_n -= 1
+			_stash(f)
 	for f: Dictionary in fight:
 		if bool(f.get("quiet", false)):
 			continue
@@ -48,8 +49,14 @@ func _populate(far_f: Dictionary) -> void:
 				ek = "ogre" if fl < 5 else "golem"
 			var oc := _rand_cell_in(f)
 			if oc.x >= 0:
-				_make_elite(_spawn_enemy(_cc(oc), ek))
+				var g := _spawn_enemy(_cc(oc), ek)
+				_make_elite(g)
 				budget -= float(_threat_of(ek))
+				# страж выхода носит ключ от люка (game_config → «Темп и враги» → exit_key)
+				if CFG.exit_key and not _is_boss_floor():
+					g["key"] = true
+					g["name"] = "Страж выхода: " + String(g["name"]).trim_prefix("Элитный: ")
+					floor_key = false
 		_fill_encounter(f, budget, mobs)
 	# слишком пусто (много тихих комнат и засад, комнаты у старта) — сначала оживляем тихие, потом добавляем в остальные
 	for pass_n in range(2):
@@ -62,6 +69,20 @@ func _populate(far_f: Dictionary) -> void:
 				continue
 			f["quiet"] = false
 			_fill_encounter(f, float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl), mobs)
+
+# находка в тихой комнате: сундук или ящики у стены (за передышку — награда)
+func _stash(f: Dictionary) -> void:
+	var c := _edge_cell_in(f)
+	if c.x < 0 or _has_prop(c):
+		return
+	if gen_rng.randf() < 0.45:
+		_spawn_chest(c, 0)
+		return
+	var placed := 0
+	for d: Vector2i in [Vector2i.ZERO] + N4:
+		if placed < 3 and _walk(c + d) and _wall_neighbors(c + d) >= 1 and not _has_prop(c + d):
+			if _spawn_barrel(c + d, Vector3.ZERO, true):
+				placed += 1
 
 func _threat_of(kind: String) -> int:
 	var d: EnemyDef = Game.enemy_defs.get(kind)
@@ -471,6 +492,10 @@ func _kill_enemy(i: int) -> void:
 	if bool(S.get("whisper", false)):
 		mana = minf(max_mana, mana + 6.0)
 	var kind: String = e["kind"]
+	if bool(e.get("key", false)):
+		floor_key = true
+		_say("Ключ от люка у тебя — спуск открыт", 3.0)
+		_burst(pos + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.3), 20, 4.0)
 	if bool(e.get("elite", false)):
 		_drop_item(pos + Vector3(0.6, 0, 0), _make_item(_random_slot(), 2))
 		if randf() < 0.25:
@@ -684,6 +709,8 @@ func _update_enemies(delta: float) -> void:
 		if String(o["state"]) == "windup" and (String(o["ai"]) == "ranged" or String(o["ai"]) == "caster"):
 			shooters_now += 1
 	for i in range(enemies.size() - 1, -1, -1):
+		if i >= enemies.size() or scr == "end":   # герой погиб посреди цикла — список врагов уже очищен
+			break
 		var e: Dictionary = enemies[i]
 		var en: Node3D = e["node"]
 		if not is_instance_valid(en):
@@ -853,7 +880,7 @@ func _update_enemies(delta: float) -> void:
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
 	var c := _cell_of(pos)
-	var target := _bottom(c)
+	var target := _walk_h(pos) if flight_at.has(c) else _bottom(c)
 	var gy: float = e["gy"]
 	var kind: String = e["kind"]
 	if String(e["state"]) == "leap":

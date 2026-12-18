@@ -188,6 +188,9 @@ func _clear_world() -> void:
 	debris_nodes.clear()
 	climbs.clear()
 	climb_links.clear()
+	flights.clear()
+	flight_at.clear()
+	closet_cells.clear()
 	liq_kind.clear()
 	liquid_lvl.clear()
 	waterfalls.clear()
@@ -200,6 +203,7 @@ func _clear_world() -> void:
 func _build_floor() -> void:
 	_clear_world()
 	gen_rng.seed = randi()
+	floor_key = true   # запрёт люк _populate, если на этаже есть страж с ключом
 	level_boss = false
 	level_hunters = true
 	theme = _make_theme()
@@ -223,12 +227,11 @@ func _build_floor() -> void:
 	# комнаты из каталога: форма, высоты, жидкости (08b_rooms.gd)
 	_assign_rooms(far_f)
 	_shape_rooms()
-	_gen_pools()
-	_slope_tunnels()
-	_finalize_ceilings()
+	_storeys()
 	bridge_cells.clear()
 	_gen_world_features(far_f)
 	_ensure_reach()
+	_finalize_ceilings()
 	explored = PackedByteArray()
 	explored.resize(MAP_W * MAP_H)
 	explored.fill(0)
@@ -242,6 +245,7 @@ func _build_floor() -> void:
 		env.fog_light_color = th["fog"]
 	_build_geometry(th)
 	_build_collision()
+	_spawn_flights()
 	if not _is_boss_floor():
 		_spawn_hatch(stairs_cell)
 	merchant_cell = Vector2i(-1, -1)
@@ -336,58 +340,6 @@ func _finish_floor() -> void:
 			var ic: Vector2i = _cell_of(it["pos"])
 			explored[_idx(ic.x, ic.y)] = 1
 	_reveal()
-
-# лужи в пещерах: только внутри просторных мест (вокруг 8 клеток пола) — их всегда можно обойти
-func _gen_pools() -> void:
-	var noise := FastNoiseLite.new()
-	noise.seed = gen_rng.randi()
-	noise.frequency = 0.16
-	var made: Array[Vector2i] = []
-	for y in range(1, MAP_H - 1):
-		for x in range(1, MAP_W - 1):
-			var c := Vector2i(x, y)
-			var i := _idx(x, y)
-			if grid[i] != FLOOR or cave_map[i] == 0 or pool_map[i] == 1:
-				continue
-			if c.distance_to(start_cell) < 5.0 or c.distance_to(stairs_cell) < 3.0:
-				continue
-			var room := ""
-			for f: Dictionary in feats:
-				if (f["rect"] as Rect2i).has_point(c):
-					room = String(f.get("room", ""))
-			if room != "" and room != "hall" and room != "terraces" and room != "collapsed":
-				continue
-			if noise.get_noise_2d(float(x), float(y)) <= 0.3:
-				continue
-			var inner := true
-			for d: Vector2i in N8:
-				if not _walk(c + d) or absf(_fh(c + d) - _fh(c)) > 0.01:
-					inner = false
-			if inner:
-				made.append(c)
-	for c: Vector2i in made:
-		_make_pool(c, 0.6, String(theme.get("pn", "вода")))
-	# обходимость: если без луж куда-то не попасть — убираем лужи
-	if not made.is_empty():
-		var ok := true
-		var dry := _bfs_dry(start_cell)
-		var full := _bfs(start_cell, 99999)
-		for i in grid.size():
-			if grid[i] == FLOOR and pool_map[i] == 0 and dry[i] < 0 and full[i] >= 0:
-				ok = false
-				break
-		if not ok:
-			for c: Vector2i in made:
-				_unpool(c)
-
-func _bfs_dry(from: Vector2i) -> PackedInt32Array:
-	var saved := grid.duplicate()
-	for i in grid.size():
-		if pool_map[i] == 1 and liq_kind.get(Vector2i(i % MAP_W, i / MAP_W), "") != "":
-			grid[i] = ROCK
-	var d := _bfs(from, 99999)
-	grid = saved
-	return d
 
 func _spawn_hatch(c: Vector2i) -> void:
 	var p := _cc(c)

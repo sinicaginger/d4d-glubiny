@@ -36,11 +36,20 @@ func _gen_world_features(far_f: Dictionary) -> void:
 			var c2 := Vector2i(gen_rng.randi_range(1, MAP_W - 2), gen_rng.randi_range(1, MAP_H - 2))
 			if not _walk(c2) or _wall_neighbors(c2) < 2 or c2.distance_to(start_cell) < 8.0 or c2 == stairs_cell:
 				continue
-			if _in_feature(c2) or pool_map[_idx(c2.x, c2.y)] == 1 or _climb_cell(c2):
+			if _in_feature(c2) or pool_map[_idx(c2.x, c2.y)] == 1 or _climb_cell(c2) or _near_flight(c2):
 				continue
 			hole_map[_idx(c2.x, c2.y)] = 1
 			weak_floors[c2] = {"t": -1.0}
 			n -= 1
+
+# клетка марша или соседняя с ним (площадки): туда не ставим двери и проваливающийся пол
+func _near_flight(c: Vector2i) -> bool:
+	if flight_at.has(c):
+		return true
+	for d: Vector2i in N4:
+		if flight_at.has(c + d):
+			return true
+	return false
 
 func _climb_cell(c: Vector2i) -> bool:
 	for cz: Dictionary in climbs:
@@ -154,7 +163,7 @@ func _spawn_doors() -> void:
 	for y in range(1, MAP_H - 1):
 		for x in range(1, MAP_W - 1):
 			var c := Vector2i(x, y)
-			if not _walk(c) or _in_feature(c) or c.distance_to(start_cell) < 4.0 or weak_floors.has(c) or pool_map[_idx(x, y)] == 1:
+			if not _walk(c) or _in_feature(c) or c.distance_to(start_cell) < 4.0 or weak_floors.has(c) or pool_map[_idx(x, y)] == 1 or _near_flight(c):
 				continue
 			var ew := _walk(c + Vector2i(1, 0)) and _walk(c + Vector2i(-1, 0)) and _tile(c + Vector2i(0, 1)) == ROCK and _tile(c + Vector2i(0, -1)) == ROCK
 			var ns := _walk(c + Vector2i(0, 1)) and _walk(c + Vector2i(0, -1)) and _tile(c + Vector2i(1, 0)) == ROCK and _tile(c + Vector2i(-1, 0)) == ROCK
@@ -350,7 +359,7 @@ func _update_traps2(delta: float) -> void:
 			boulders.remove_at(i)
 			continue
 		if bool(b["drop"]):
-			var gy := _fh(_cell_of(m.position)) + 0.85
+			var gy := _walk_h(m.position) + 0.85
 			m.position.y = maxf(gy, m.position.y - 12.0 * delta)
 			if m.position.y <= gy + 0.01:
 				b["drop"] = false
@@ -366,7 +375,7 @@ func _update_traps2(delta: float) -> void:
 			m.queue_free()
 			boulders.remove_at(i)
 			continue
-		np.y = lerpf(np.y, _fh(_cell_of(np)) + 0.85, minf(1.0, delta * 10.0))
+		np.y = lerpf(np.y, _walk_h(np) + 0.85, minf(1.0, delta * 10.0))
 		m.position = np
 		var dp := player.global_position - m.position
 		dp.y = 0.0
@@ -576,6 +585,8 @@ func _kick() -> void:
 			e["kicked"] = 0.6
 			hit = true
 	for i in range(barrels.size() - 1, -1, -1):
+		if i >= barrels.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		var tb := (barrels[i]["pos"] as Vector3) - pp
 		tb.y = 0.0
 		if tb.length() < 2.0 and look.dot(tb.normalized()) > 0.4:

@@ -54,7 +54,19 @@ func _bottom(c: Vector2i) -> float:
 
 # точка на земле под p
 func _ground(p: Vector3) -> Vector3:
-	return Vector3(p.x, _fh(_cell_of(p)), p.z)
+	return Vector3(p.x, _walk_h(p), p.z)
+
+# высота, на которой стоят в точке p: на лестничном марше — по наклону, иначе пол клетки
+func _walk_h(p: Vector3) -> float:
+	var c := _cell_of(p)
+	if not flight_at.has(c):
+		return _fh(c)
+	var fl: Dictionary = flight_at[c]
+	var d: Vector2i = fl["dir"]
+	var fx := p.x / CELL - float(c.x)
+	var fz := p.z / CELL - float(c.y)
+	var t := fx if d.x > 0 else 1.0 - fx if d.x < 0 else fz if d.y > 0 else 1.0 - fz
+	return lerpf(float(fl["top"]), float(fl["bot"]), clampf(t, 0.0, 1.0))
 
 # связь лестницей/лианой между двумя соседними клетками
 func _climb_key(a: Vector2i, b: Vector2i) -> Vector4i:
@@ -90,31 +102,27 @@ func _gen_map() -> void:
 	floor_h.fill(0.0)
 	climb_links.clear()
 	feats.clear()
-	var noise := FastNoiseLite.new()
-	noise.seed = rng.randi()
-	noise.frequency = 0.09
+	# Комнаты — прямоугольные коробки (зал, колоннада, крест), коридоры — прямые с одним поворотом.
+	# Высоты (этажи-ярусы, лестницы) раздаёт 08b_rooms.gd, здесь только план.
 	var want := CFG.rooms_per_floor - 1 + mini(floor_level, 4)
 	var tries := 0
 	var boss_floor := _is_boss_floor()
 	while feats.size() < want and tries < 400:
 		tries += 1
-		var kinds: Array[String] = ["hall", "hall", "round", "cave", "cave", "pillars", "cross"]
+		var kinds: Array[String] = ["hall", "hall", "hall", "pillars", "cross"]
 		var kind: String = kinds[rng.randi() % kinds.size()]
 		if feats.is_empty():
 			kind = "hall"
-		var w := rng.randi_range(5, 9)
-		var h := rng.randi_range(5, 9)
-		if kind == "cave":
-			w = rng.randi_range(10, 17)
-			h = rng.randi_range(10, 17)
-		elif kind == "round":
-			w = rng.randi_range(7, 11)
-			h = w
-		elif kind == "pillars":
+		var w := rng.randi_range(6, 10)
+		var h := rng.randi_range(6, 10)
+		if kind == "pillars":
 			w = rng.randi_range(8, 11)
-			h = rng.randi_range(7, 10)
+			h = rng.randi_range(8, 10)
+		elif kind == "cross":
+			w = rng.randi_range(7, 9)
+			h = rng.randi_range(7, 9)
 		if boss_floor and feats.size() == want - 1:
-			kind = "round"
+			kind = "hall"
 			w = 13
 			h = 13
 		var x := rng.randi_range(2, MAP_W - w - 3)
@@ -122,13 +130,13 @@ func _gen_map() -> void:
 		var r := Rect2i(x, y, w, h)
 		var ok := true
 		for f: Dictionary in feats:
-			if (f["rect"] as Rect2i).grow(1).intersects(r):
+			if (f["rect"] as Rect2i).grow(2).intersects(r):
 				ok = false
 				break
 		if not ok:
 			continue
 		var f2 := {"rect": r, "kind": kind, "center": r.position + r.size / 2, "cells": 0}
-		_carve_feature(f2, noise)
+		_carve_feature(f2)
 		feats.append(f2)
 
 	# соединяем: минимальное остовное дерево + пара петель
@@ -147,14 +155,14 @@ func _gen_map() -> void:
 					bd = d
 					best_a = a
 					best_b = b
-		_carve_tunnel(feats[best_a]["center"], feats[best_b]["center"], noise)
+		_carve_tunnel(feats[best_a]["center"], feats[best_b]["center"])
 		connected.append(best_b)
 		rest.erase(best_b)
-	for k in range(2 + rng.randi() % 3):
+	for k in range(2 + rng.randi() % 2):
 		var a2 := rng.randi() % feats.size()
 		var b2 := rng.randi() % feats.size()
 		if a2 != b2:
-			_carve_tunnel(feats[a2]["center"], feats[b2]["center"], noise)
+			_carve_tunnel(feats[a2]["center"], feats[b2]["center"])
 
 	# убираем недостижимые клетки
 	start_cell = feats[0]["center"]
@@ -175,37 +183,13 @@ func _gen_map() -> void:
 		f3["cells"] = cnt
 		f3["dist"] = dist[_idx(int(f3["center"].x), int(f3["center"].y))]
 
-func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
+func _carve_feature(f: Dictionary) -> void:
 	var r: Rect2i = f["rect"]
-	var kind: String = f["kind"]
-	var rng := gen_rng
-	match kind:
+	match String(f["kind"]):
 		"hall":
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
 					_carve(x, y, 4.0)
-			# ниши и обвалы, чтобы зал не был идеальной коробкой
-			for k in range(rng.randi_range(2, 5)):
-				var side: Vector2i = N4[rng.randi() % 4]
-				var ax := rng.randi_range(r.position.x + 1, r.end.x - 2)
-				var ay := rng.randi_range(r.position.y + 1, r.end.y - 2)
-				var ec := Vector2i(ax, ay)
-				if side.x != 0:
-					ec.x = r.end.x if side.x > 0 else r.position.x - 1
-				else:
-					ec.y = r.end.y if side.y > 0 else r.position.y - 1
-				_carve(ec.x, ec.y, 3.4)
-				if rng.randf() < 0.5:
-					var perp := Vector2i(side.y, side.x)
-					_carve(ec.x + perp.x, ec.y + perp.y, 3.4)
-			if rng.randf() < 0.5:
-				# обвал в углу
-				var cx0 := r.position.x if rng.randf() < 0.5 else r.end.x - 2
-				var cy0 := r.position.y if rng.randf() < 0.5 else r.end.y - 2
-				for y in range(cy0, cy0 + 2):
-					for x in range(cx0, cx0 + 2):
-						if rng.randf() < 0.75:
-							grid[_idx(x, y)] = ROCK
 		"pillars":
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
@@ -221,118 +205,28 @@ func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 			for x in range(r.position.x, r.end.x):
 				for y in range(c.y - 1, c.y + 2):
 					_carve(x, y, 4.0)
-			for y in range(c.y - 2, c.y + 3):
-				for x in range(c.x - 2, c.x + 3):
-					_carve(x, y, 4.4)
-		"round":
-			var cf := Vector2(r.position) + Vector2(r.size) * 0.5
-			var rad := float(r.size.x) * 0.5
-			for y in range(r.position.y, r.end.y):
-				for x in range(r.position.x, r.end.x):
-					var d := Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(cf)
-					if d < rad - 0.2 + noise.get_noise_2d(float(x), float(y)) * 1.2:
-						_carve(x, y, 5.2 + (1.0 - d / rad) * 1.5, true)
-		"cave":
-			var w := r.size.x
-			var h := r.size.y
-			var cells := PackedByteArray()
-			cells.resize(w * h)
-			var cf2 := Vector2(w, h) * 0.5
-			for y in range(h):
-				for x in range(w):
-					var e := Vector2((float(x) - cf2.x) / cf2.x, (float(y) - cf2.y) / cf2.y).length()
-					cells[y * w + x] = 1 if (e < 0.95 and rng.randf() < 0.58) else 0
-			for it in range(4):
-				var nxt := cells.duplicate()
-				for y in range(h):
-					for x in range(w):
-						var n := 0
-						for dy in range(-1, 2):
-							for dx in range(-1, 2):
-								var xx := x + dx
-								var yy := y + dy
-								if xx >= 0 and yy >= 0 and xx < w and yy < h and cells[yy * w + xx] == 1:
-									n += 1
-						nxt[y * w + x] = 1 if n >= 5 else 0
-				cells = nxt
-			for y in range(h):
-				for x in range(w):
-					if cells[y * w + x] == 1:
-						var gx := r.position.x + x
-						var gy := r.position.y + y
-						_carve(gx, gy, 4.3 + (noise.get_noise_2d(float(gx) * 1.7, float(gy) * 1.7) + 0.5) * 2.4, true)
-			var c2: Vector2i = f["center"]
-			for y in range(c2.y - 1, c2.y + 2):
-				for x in range(c2.x - 1, c2.x + 2):
-					_carve(x, y, 4.6, true)
 
-func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
+# коридор шириной в клетку с одним поворотом; половина коридоров — «пещерные» (другие стены, сталактиты)
+func _carve_tunnel(a: Vector2i, b: Vector2i) -> void:
 	var rng := gen_rng
-	if rng.randf() < 0.35:
-		# каменный коридор с поворотом (иногда двойной ширины)
-		var ch := 3.4
-		var w2 := rng.randf() < 0.35
-		var p := a
-		var horiz_first := rng.randf() < 0.5
-		var steps := 0
-		while p != b and steps < 400:
-			steps += 1
-			_carve(p.x, p.y, ch)
-			if w2:
-				_carve(p.x + 1, p.y + 1, ch)
-				_carve(p.x + 1, p.y, ch)
-				_carve(p.x, p.y + 1, ch)
-			if horiz_first:
-				if p.x != b.x:
-					p.x += signi(b.x - p.x)
-				else:
-					p.y += signi(b.y - p.y)
+	var cave := rng.randf() < 0.5
+	var p := a
+	var horiz_first := rng.randf() < 0.5
+	var steps := 0
+	while p != b and steps < 400:
+		steps += 1
+		_carve(p.x, p.y, 3.4, cave)
+		if horiz_first:
+			if p.x != b.x:
+				p.x += signi(b.x - p.x)
 			else:
-				if p.y != b.y:
-					p.y += signi(b.y - p.y)
-				else:
-					p.x += signi(b.x - p.x)
-		_carve(b.x, b.y, ch)
-	else:
-		# извилистая пещерная нора
-		var pos := Vector2(a) + Vector2(0.5, 0.5)
-		var tgt := Vector2(b) + Vector2(0.5, 0.5)
-		var ang := (tgt - pos).angle()
-		var guard := 0
-		var prev := a
-		var wide := rng.randf() < 0.45
-		while pos.distance_to(tgt) > 1.0 and guard < 900:
-			guard += 1
-			var want := (tgt - pos).angle()
-			ang = lerp_angle(ang, want, 0.22) + rng.randf_range(-0.7, 0.7)
-			pos += Vector2.from_angle(ang) * 0.7
-			pos.x = clampf(pos.x, 2.0, float(MAP_W) - 3.0)
-			pos.y = clampf(pos.y, 2.0, float(MAP_H) - 3.0)
-			var cx := int(pos.x)
-			var cy := int(pos.y)
-			var hh := 3.8 + (noise.get_noise_2d(float(cx) * 2.0, float(cy) * 2.0) + 0.5) * 1.8
-			# без диагональных «щелей»: соединяем по стороне клетки
-			if cx != prev.x and cy != prev.y:
-				_carve(prev.x, cy, hh, true)
-			_carve(cx, cy, hh, true)
-			prev = Vector2i(cx, cy)
-			if wide or rng.randf() < 0.3:
-				var side := Vector2.from_angle(ang + PI * 0.5)
-				var sx := int(pos.x + side.x)
-				var sy := int(pos.y + side.y)
-				if sx != cx and sy != cy:
-					_carve(sx, cy, hh, true)
-				_carve(sx, sy, hh, true)
-		_carve(prev.x, b.y, 4.0, true)
-		var py := b.y
-		var px := prev.x
-		while px != b.x:
-			px += signi(b.x - px)
-			_carve(px, py, 4.0, true)
-		var qy := prev.y
-		while qy != b.y:
-			qy += signi(b.y - qy)
-			_carve(prev.x, qy, 4.0, true)
+				p.y += signi(b.y - p.y)
+		else:
+			if p.y != b.y:
+				p.y += signi(b.y - p.y)
+			else:
+				p.x += signi(b.x - p.x)
+	_carve(b.x, b.y, 3.4, cave)
 
 func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32Array:
 	# toward=false: куда можно дойти ИЗ from; toward=true: откуда можно прийти В from (поток для врагов)
@@ -370,6 +264,7 @@ func _wall_neighbors(c: Vector2i) -> int:
 
 func _add_closets() -> Array[Dictionary]:
 	var rng := gen_rng
+	closet_cells.clear()
 	var out: Array[Dictionary] = []
 	var want := 3 + mini(floor_level, 3)
 	var tries := 0
@@ -404,9 +299,11 @@ func _add_closets() -> Array[Dictionary]:
 		for k in range(1, plen + 1):
 			var pc2 := c + d * k
 			_carve(pc2.x, pc2.y, 3.0)
+			closet_cells[pc2] = true
 		for yy in range(-1, 2):
 			for xx in range(-1, 2):
 				_carve(room_c.x + xx, room_c.y + yy, 3.2)
+				closet_cells[room_c + Vector2i(xx, yy)] = true
 		if secret:
 			var sc := c + d
 			grid[_idx(sc.x, sc.y)] = CRACK
@@ -747,7 +644,7 @@ func _barrel_near(c: Vector2i) -> bool:
 	return false
 
 func _spawn_barrel(c: Vector2i, _offset := Vector3.ZERO, crate := false, explosive := false) -> bool:
-	if not _walk(c) or _barrel_near(c):
+	if not _walk(c) or _barrel_near(c) or flight_at.has(c):
 		return false
 	var p := _cc(c)
 	if not crate and not explosive:
@@ -828,6 +725,8 @@ func _spawn_stalagmite(c: Vector2i, th: Dictionary) -> void:
 	world_root.add_child(b)
 
 func _has_prop(c: Vector2i) -> bool:
+	if flight_at.has(c):
+		return true   # на ступенях ничего не ставим
 	for it: Dictionary in interacts:
 		if _cell_of(it["pos"]) == c:
 			return true
@@ -957,6 +856,8 @@ func _explode(pos: Vector3, who := "взрыв") -> void:
 
 func _update_barrels(delta: float) -> void:
 	for i in range(barrels.size() - 1, -1, -1):
+		if i >= barrels.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		var b: Dictionary = barrels[i]
 		if b.has("boom"):
 			b["boom"] = float(b["boom"]) - delta
@@ -989,6 +890,8 @@ func _burst(pos: Vector3, col: Color, n: int, spd := 4.0) -> void:
 
 func _update_fx(delta: float) -> void:
 	for i in range(fx.size() - 1, -1, -1):
+		if i >= fx.size():   # список мог очиститься посреди цикла (смерть героя, новый этаж)
+			continue
 		var f: Dictionary = fx[i]
 		var n: MeshInstance3D = f["node"]
 		if not is_instance_valid(n):
