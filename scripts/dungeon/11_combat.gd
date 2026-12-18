@@ -510,9 +510,8 @@ func _update_pickups(delta: float) -> void:
 			elif kind == "relic":
 				var rid: String = pk["id"]
 				_apply_relic(rid)
-				relic_flash = 1.0
-				if rid != "chaos":
-					_say("%s\n%s" % [RELICS[rid][0], RELICS[rid][1]], 3.5)
+				relic_flash = 0.6
+				relic_card = {"id": rid, "t": 2.6}
 			n.queue_free()
 			pickups.remove_at(i)
 

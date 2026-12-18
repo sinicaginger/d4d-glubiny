@@ -15,3 +15,5 @@ xp = 8
 gold = 4
 ai = "melee"
 threat = 2
+on_death = "split"
+opens_doors = false

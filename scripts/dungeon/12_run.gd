@@ -13,6 +13,9 @@ func _new_run(c: int) -> void:
 	last_floor = lv.size() if not lv.is_empty() else maxi(1, int(loc.get("floors", 3)))
 	run_floor = 1
 	floor_level = 1 + int(loc.get("tier", 0)) * 2
+	stat_prev = {}
+	stat_notes.clear()
+	relic_card = {}
 	kills = 0
 	last_hit_by = ""
 	rarity_pity = 0
@@ -192,6 +195,7 @@ func _clear_world() -> void:
 	flight_at.clear()
 	closet_cells.clear()
 	liq_kind.clear()
+	room_tint.clear()
 	liquid_lvl.clear()
 	waterfalls.clear()
 	decks.clear()
@@ -228,10 +232,11 @@ func _build_floor() -> void:
 	_assign_rooms(far_f)
 	_shape_rooms()
 	_storeys()
-	bridge_cells.clear()
-	_gen_world_features(far_f)
 	_ensure_reach()
+	bridge_cells.clear()
+	_gen_world_features(far_f)   # пропасти поперёк залов — только если ничего не отрезают (проверка внутри)
 	_finalize_ceilings()
+	_style_rooms()
 	explored = PackedByteArray()
 	explored.resize(MAP_W * MAP_H)
 	explored.fill(0)
@@ -308,6 +313,7 @@ func _build_floor() -> void:
 	_spawn_weak_floors()
 	_spawn_doors()
 	_furnish_rooms()
+	_light_rooms()
 	_spawn_climbs()
 	_spawn_liquids()
 	_spawn_plates()

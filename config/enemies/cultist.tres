@@ -15,3 +15,7 @@ xp = 14
 gold = 10
 ai = "caster"
 threat = 4
+shot_speed = 6.0
+shot_size = 1.0
+shot_color = Color(0.7, 0.3, 1, 1)
+shot_effect = "homing"

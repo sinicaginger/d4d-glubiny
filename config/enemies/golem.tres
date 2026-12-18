@@ -17,3 +17,4 @@ gold = 30
 ai = "charger"
 poise = 0.8
 threat = 7
+smashes_doors = true

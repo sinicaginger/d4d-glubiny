@@ -15,3 +15,6 @@ gold = 8
 ai = "melee"
 flying = true
 threat = 3
+skill = "blink"
+skill_cooldown = Vector2(4, 6)
+ghostly = true

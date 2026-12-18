@@ -17,3 +17,7 @@ hover_m = 0.5
 ai = "ranged"
 flying = true
 threat = 3
+shot_speed = 7.0
+shot_size = 1.0
+shot_color = Color(0.6, 0.8, 1, 1)
+ghostly = true

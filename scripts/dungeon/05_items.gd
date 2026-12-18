@@ -421,6 +421,26 @@ func _recalc() -> void:
 	player_hp = minf(player_hp, max_hp)
 	max_mana = BASE_MANA + float(level - 1) * 3.0 + mana_b
 	mana = minf(mana, max_mana)
+	_note_stats()
+
+# Что изменилось после пересчёта: каждая характеристика — строкой слева («+25% урона», «−5 брони»)
+func _stat_snapshot() -> Dictionary:
+	return {"урона": [dmg_bonus * 100.0, "%"], "к скорости": [speed_bonus * 100.0, "%"], "брони": [armor, ""],
+		"к здоровью": [max_hp, ""], "крит": [crit * 100.0, "%"], "вампиризм": [lifesteal * 100.0, "%"],
+		"к скорости атаки": [(float(S.get("rate", 1.0)) - 1.0) * 100.0, "%"]}
+
+func _note_stats() -> void:
+	var now := _stat_snapshot()
+	if not stat_prev.is_empty():
+		for k: String in now:
+			var dv := float(now[k][0]) - float(stat_prev[k][0])
+			if absf(dv) < 0.5:
+				continue
+			var txt := "%s%d%s %s" % ["+" if dv > 0.0 else "−", int(round(absf(dv))), String(now[k][1]), k]
+			stat_notes.append({"text": txt, "col": Color(0.5, 1.0, 0.55) if dv > 0.0 else Color(1.0, 0.45, 0.4), "t": 3.0})
+	stat_prev = now
+	while stat_notes.size() > 5:
+		stat_notes.pop_front()
 
 func _weapon() -> Dictionary:
 	if inv.size() > hot_sel:

@@ -13,5 +13,6 @@ reach = 1.6
 windup = 0.8
 xp = 6
 gold = 2
-ai = "melee"
+ai = "exploder"
 threat = 2
+on_death = "spores"

@@ -638,6 +638,148 @@ func _spawn_flights() -> void:
 			var size := Vector3(CELL, h - lo, tread) if d.x == 0 else Vector3(tread, h - lo, CELL)
 			_mesh_box(world_root, Vector3(centre.x, (h + lo) * 0.5, centre.z), size, _shade(stone, k, cells.size(), 5, 0.12).lightened(0.05 if k % 2 == 0 else 0.0))
 
+# ───── ЛИЦО КОМНАТЫ: пол, свет, центральная вещь ─────
+# У каждого типа комнаты свой цвет пола с узором и свой свет; обычный зал получает одну из «центральных вещей»
+# (статуя, жаровня, стол, трон, клетки), чтобы два зала подряд не были одинаковыми.
+const ROOM_STYLE := {
+	"pillars": [Color(0.42, 0.48, 0.6), Color(0.55, 0.65, 1.0), "checker"],
+	"library": [Color(0.5, 0.16, 0.14), Color(1.0, 0.7, 0.4), "rug"],
+	"vault": [Color(0.62, 0.5, 0.2), Color(1.0, 0.85, 0.35), "border"],
+	"arena": [Color(0.66, 0.56, 0.38), Color(1.0, 0.4, 0.3), "border"],
+	"barracks": [Color(0.45, 0.3, 0.18), Color(1.0, 0.75, 0.45), "planks"],
+	"shrine": [Color(0.78, 0.78, 0.82), Color(0.6, 0.8, 1.0), "rug"],
+	"nest": [Color(0.3, 0.36, 0.22), Color(0.6, 1.0, 0.4), "none"],
+	"gauntlet": [Color(0.25, 0.22, 0.24), Color(1.0, 0.3, 0.25), "stripes"],
+	"gallery": [Color(0.4, 0.44, 0.5), Color(0.6, 0.75, 1.0), "checker"],
+	"lava_lake": [Color(0.2, 0.17, 0.17), Color(1.0, 0.5, 0.2), "none"],
+	"flooded": [Color(0.25, 0.42, 0.42), Color(0.4, 0.9, 1.0), "none"],
+	"grove": [Color(0.3, 0.45, 0.25), Color(0.6, 1.0, 0.7), "none"],
+	"collapsed": [Color(0.45, 0.4, 0.34), Color(0.9, 0.8, 0.6), "none"],
+	"chasm_bridge": [Color(0.3, 0.25, 0.38), Color(0.75, 0.5, 1.0), "none"],
+	"crypt": [Color(0.35, 0.35, 0.33), Color(0.6, 1.0, 0.8), "border"],
+}
+const HALL_PALETTES := [[Color(0.55, 0.42, 0.32), Color(1.0, 0.7, 0.45)], [Color(0.4, 0.44, 0.48), Color(0.7, 0.8, 1.0)],
+	[Color(0.38, 0.45, 0.32), Color(0.8, 1.0, 0.6)], [Color(0.6, 0.55, 0.42), Color(1.0, 0.9, 0.6)]]
+const CENTERPIECES := ["statue", "brazier", "table", "throne", "cages"]
+
+func _style_rooms() -> void:
+	room_tint.clear()
+	for f: Dictionary in feats:
+		var id := String(f.get("room", "hall"))
+		var st: Array = ROOM_STYLE.get(id, [])
+		if st.is_empty():
+			var pal: Array = HALL_PALETTES[gen_rng.randi() % HALL_PALETTES.size()]
+			st = [pal[0], pal[1], ["border", "checker", "rug"][gen_rng.randi() % 3]]
+		f["light"] = st[1]
+		var r: Rect2i = f["rect"]
+		for c: Vector2i in _cells_of(f):
+			var ring := mini(mini(c.x - r.position.x, r.end.x - 1 - c.x), mini(c.y - r.position.y, r.end.y - 1 - c.y))
+			var col: Color = st[0]
+			match String(st[2]):
+				"checker":
+					if (c.x + c.y) % 2 == 0:
+						col = col.darkened(0.22)
+				"border":
+					if ring == 0:
+						col = col.darkened(0.35)
+					elif ring == 1:
+						col = col.lightened(0.12)
+				"rug":
+					if ring >= 2:
+						col = col.lightened(0.1) if ring % 2 == 0 else col
+					else:
+						col = Color(0.42, 0.38, 0.34)
+				"planks":
+					if (c.y if r.size.x >= r.size.y else c.x) % 2 == 0:
+						col = col.darkened(0.15)
+				"stripes":
+					if (c.x - r.position.x) % 3 == 0:
+						col = Color(0.5, 0.12, 0.1)
+			room_tint[c] = col
+
+# свет комнаты и центральная вещь (после геометрии: свет и меши)
+func _light_rooms() -> void:
+	for f: Dictionary in feats:
+		if not f.has("light"):
+			continue
+		var r: Rect2i = f["rect"]
+		var cc := _free_cell_near(f["center"])
+		var l := OmniLight3D.new()
+		l.light_color = f["light"]
+		l.light_energy = 1.6
+		l.omni_range = float(maxi(r.size.x, r.size.y)) * CELL * 0.75
+		l.omni_attenuation = 1.2
+		var top := -INF
+		for c: Vector2i in _cells_of(f):
+			top = maxf(top, _fh(c))
+		l.position = Vector3(_cc(cc).x, top + 3.2, _cc(cc).z)
+		world_root.add_child(l)
+		if String(f.get("room", "")) == "hall" and f != feats[0] and r.size.x >= 7 and r.size.y >= 7:
+			var piece: String = CENTERPIECES[gen_rng.randi() % CENTERPIECES.size()]
+			_centerpiece(piece, f["center"], f)
+
+func _centerpiece(piece: String, c: Vector2i, f: Dictionary) -> void:
+	if not _walk(c) or _has_prop(c) or c == stairs_cell:
+		return
+	var p := _cc(c)
+	var stone: Color = (theme["wall"] as Color).lightened(0.15)
+	var wood := Color(0.42, 0.27, 0.14)
+	match piece:
+		"statue":
+			# постамент и фигура с поднятым мечом
+			_mesh_box(world_root, p + Vector3(0, 0.4, 0), Vector3(1.4, 0.8, 1.4), stone.darkened(0.2))
+			_mesh_box(world_root, p + Vector3(0, 1.5, 0), Vector3(0.6, 1.4, 0.4), stone)
+			_mesh_box(world_root, p + Vector3(0, 2.4, 0), Vector3(0.4, 0.4, 0.4), stone)
+			_mesh_box(world_root, p + Vector3(0.45, 2.6, 0), Vector3(0.1, 1.2, 0.1), stone.lightened(0.2))
+			_static_box(p + Vector3(0, 1.3, 0), Vector3(1.4, 2.6, 1.4))
+		"brazier":
+			# чаша с огнём на треноге: яркий тёплый свет на весь зал
+			_mesh_box(world_root, p + Vector3(0, 0.5, 0), Vector3(0.25, 1.0, 0.25), Color(0.2, 0.2, 0.22))
+			_mesh_box(world_root, p + Vector3(0, 1.05, 0), Vector3(1.0, 0.25, 1.0), Color(0.3, 0.28, 0.26))
+			var fire := _mesh_box(world_root, p + Vector3(0, 1.35, 0), Vector3(0.6, 0.45, 0.6), Color(1.0, 0.55, 0.15), 2.5)
+			fire.rotation.y = 0.6
+			var fl := OmniLight3D.new()
+			fl.light_color = Color(1.0, 0.6, 0.25)
+			fl.light_energy = 2.0
+			fl.omni_range = 9.0
+			fl.position = p + Vector3(0, 1.8, 0)
+			world_root.add_child(fl)
+			torch_lights.append(fl)
+			_static_box(p + Vector3(0, 0.6, 0), Vector3(1.0, 1.2, 1.0))
+		"table":
+			# длинный стол со свечами и бочки вокруг
+			var horiz := (f["rect"] as Rect2i).size.x >= (f["rect"] as Rect2i).size.y
+			var sz := Vector3(3.6, 0.12, 1.1) if horiz else Vector3(1.1, 0.12, 3.6)
+			_mesh_box(world_root, p + Vector3(0, 0.85, 0), sz, wood)
+			for k in [-1.4, 1.4]:
+				_mesh_box(world_root, p + (Vector3(k, 0.4, 0) if horiz else Vector3(0, 0.4, k)), Vector3(0.15, 0.8, 0.9) if horiz else Vector3(0.9, 0.8, 0.15), wood.darkened(0.3))
+				_mesh_box(world_root, p + (Vector3(k * 0.6, 1.05, 0) if horiz else Vector3(0, 1.05, k * 0.6)), Vector3(0.08, 0.25, 0.08), Color(1.0, 0.95, 0.8), 1.5)
+			_static_box(p + Vector3(0, 0.45, 0), Vector3(sz.x, 0.9, sz.z))
+			for d: Vector2i in N4:
+				if gen_rng.randf() < 0.5:
+					_spawn_barrel(c + d * 2, Vector3.ZERO, gen_rng.randf() < 0.5)
+		"throne":
+			# трон на ступени у дальней стены не помещается в любой зал — ставим в центр, спинкой к входу
+			_mesh_box(world_root, p + Vector3(0, 0.15, 0), Vector3(1.8, 0.3, 1.8), stone.darkened(0.25))
+			_mesh_box(world_root, p + Vector3(0, 0.6, 0), Vector3(0.9, 0.6, 0.8), Color(0.45, 0.1, 0.12))
+			_mesh_box(world_root, p + Vector3(0, 1.3, -0.4), Vector3(0.9, 1.6, 0.15), Color(0.55, 0.45, 0.15))
+			_mesh_box(world_root, p + Vector3(0, 0.75, 0.05), Vector3(0.25, 0.3, 0.25), Color(0.85, 0.83, 0.75))
+			_static_box(p + Vector3(0, 0.6, 0), Vector3(1.2, 1.2, 1.2))
+			_drop_gold(p + Vector3(0.6, 0.3, 0.6), 6 + floor_level * 3)
+		"cages":
+			# клетки на цепях под потолком, в одной — скелет
+			var ch := ceil_h[_idx(c.x, c.y)]
+			for k in range(3):
+				var q := p + Vector3(-2.0 + float(k) * 2.0, 0, 0.5 * float(k % 2))
+				var y := ch - 1.6 - float(k % 2) * 0.5
+				_mesh_box(world_root, Vector3(q.x, (y + ch) * 0.5 + 0.5, q.z), Vector3(0.04, ch - y - 1.0, 0.04), Color(0.25, 0.25, 0.27))
+				for sx in [-0.35, 0.35]:
+					for sz2 in [-0.35, 0.35]:
+						_mesh_box(world_root, Vector3(q.x + sx, y, q.z + sz2), Vector3(0.05, 1.1, 0.05), Color(0.3, 0.3, 0.32))
+				_mesh_box(world_root, Vector3(q.x, y - 0.55, q.z), Vector3(0.8, 0.05, 0.8), Color(0.3, 0.3, 0.32))
+				if k == 1:
+					_mesh_box(world_root, Vector3(q.x, y - 0.3, q.z), Vector3(0.25, 0.45, 0.2), Color(0.85, 0.83, 0.75))
+
 # ───── ЖИДКОСТИ И ВОДОПАДЫ ─────
 
 var _liquid_shader: Shader

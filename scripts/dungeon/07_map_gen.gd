@@ -476,7 +476,9 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 			if not hole:
 				# пол: в залах — плитка, в пещерах — неровный камень
 				var fc := _shade(fcol, x, y, 0, 0.25)
-				if not cavey and (x + y) % 2 == 0:
+				if room_tint.has(Vector2i(x, y)):
+					fc = _shade(fcol.lerp(room_tint[Vector2i(x, y)], 0.6), x, y, 0, 0.12)
+				elif not cavey and (x + y) % 2 == 0:
 					fc = fc.darkened(0.08)
 				_quad(st, Vector3(x0, f, z0), Vector3(x1, f, z0), Vector3(x1, f, z1), Vector3(x0, f, z1), Vector3.UP, fc)
 			else:

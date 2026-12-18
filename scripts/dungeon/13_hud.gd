@@ -139,7 +139,22 @@ func _draw_held(s: Vector2) -> void:
 	_hand_weapon.position = (base_pos + off) * fk
 	_hand_weapon.rotation = Vector3(0.0, 0.0, ang)
 	_hand_weapon.scale = Vector3.ONE * sc
-	_hand_weapon.modulate = Color.WHITE
+	# эффекты видно по рукам: сила — красное оружие, огонь/лёд реликвий — отсвет, камень — серые руки, невидимость — прозрачные
+	var pulse := 0.5 + 0.5 * sin(_t * 6.0)
+	var wm := Color.WHITE
+	if timed.has("strength") or timed.has("berserk"):
+		wm = Color(1.0 + 0.6 * pulse, 0.55, 0.5)
+	elif bool(S.get("burn", false)):
+		wm = Color(1.0 + 0.3 * pulse, 0.85, 0.6)
+	elif bool(S.get("chill", false)):
+		wm = Color(0.7, 0.9, 1.0 + 0.3 * pulse)
+	if timed.has("stone"):
+		wm = wm * Color(0.65, 0.65, 0.7)
+		_hand_shield.modulate = _hand_shield.modulate * Color(0.65, 0.65, 0.7)
+	if timed.has("invis"):
+		wm.a = 0.35
+		_hand_shield.modulate.a = 0.35
+	_hand_weapon.modulate = wm
 
 func _draw_hud(s: Vector2) -> void:
 	var c := s * 0.5
@@ -158,15 +173,37 @@ func _draw_hud(s: Vector2) -> void:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(1.0, 1.0, 1.0, relic_flash * 0.25))
 	if scr != "play":
 		return
-	# реликвии
+	# реликвии (последняя подобранная сначала показывается крупно и улетает в свой слот)
 	var rx := s.x - 202.0
 	var ry := 210.0
+	var slot_pos := Vector2(rx, ry)
 	for id: String in relics:
-		overlay.draw_texture_rect(_relic_tex(id), Rect2(rx, ry, 24, 24), false)
+		var flying_in := not relic_card.is_empty() and String(relic_card["id"]) == id
+		slot_pos = Vector2(rx, ry)
+		if not flying_in:
+			overlay.draw_texture_rect(_relic_tex(id), Rect2(rx, ry, 24, 24), false)
 		rx += 26.0
 		if rx > s.x - 40.0:
 			rx = s.x - 202.0
 			ry += 26.0
+	if not relic_card.is_empty():
+		var rid: String = relic_card["id"]
+		var ct: float = relic_card["t"]
+		var fly := clampf((0.6 - ct) / 0.6, 0.0, 1.0)     # последние 0.6 с — полёт в слот
+		var big := Vector2(c.x - 40.0, 150.0)
+		var pos := big.lerp(slot_pos, fly)
+		var sz := lerpf(80.0, 24.0, fly)
+		overlay.draw_texture_rect(_relic_tex(rid), Rect2(pos, Vector2(sz, sz)), false)
+		if fly <= 0.0 and RELICS.has(rid):
+			_txt(Vector2(c.x - 260.0, 236.0), RELICS[rid][0], 22, Color(1.0, 0.85, 0.4), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(Vector2(c.x - 260.0, 264.0), RELICS[rid][1], 16, Color(0.9, 0.88, 0.8), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
+	# что изменилось в характеристиках
+	var ny := 170.0
+	for n: Dictionary in stat_notes:
+		var col: Color = n["col"]
+		col.a = clampf(float(n["t"]), 0.0, 1.0)
+		_txt(Vector2(18.0, ny), String(n["text"]), 16, col)
+		ny += 20.0
 	# пинок
 	if kick_t > 0.0:
 		var kp := sin(kick_t / 0.25 * PI)

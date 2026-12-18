@@ -183,7 +183,9 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		"stun": 0.0, "think": randf() * 0.4, "y": 0.0, "rad": 0.4, "burn_t": 0.0, "burn_tick": 0.0, "slow_t": 0.0,
 		"poison_t": 0.0, "face": Vector3.FORWARD, "orb_cd": 0.0, "skill_cd": randf_range(2.0, 4.0), "arm": 0.0,
 		"ai": "auto", "flying": false, "climb": 0.65, "poise": 0.0, "aggr": 1.0, "gy": pos.y, "vy": 0.0,
-		"slot": randf_range(-PI, PI), "dodge_cd": randf_range(1.0, 3.0)}
+		"slot": randf_range(-PI, PI), "dodge_cd": randf_range(1.0, 3.0),
+		"sight": 13.0, "dodge": 0.35, "flee_below": 0.0, "erratic": false, "opens_doors": true, "smashes_doors": false,
+		"keep_d": 8.0, "shot": {}, "skill": "none", "on_death": "none", "ghostly": false, "light": Color(0, 0, 0, 0)}
 	var st := {}
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if kind == "boss":
@@ -336,14 +338,15 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	else:
 		hpx = float(spr.texture.get_height())
 		px = spr.pixel_size
-	if kind == "ghost" or kind == "wraith" or (kind == "boss" and String(e["bk"]) == "sorrow"):
+	if bool(e["ghostly"]) or (kind == "boss" and String(e["bk"]) == "sorrow"):
 		spr.modulate = Color(1, 1, 1, 0.75)
 		spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 		spr.shaded = false
-	if kind == "fire_el":
+	var lc: Color = e["light"]
+	if lc.a > 0.0:
 		spr.shaded = false
 		var fl2 := OmniLight3D.new()
-		fl2.light_color = Color(1.0, 0.5, 0.2)
+		fl2.light_color = Color(lc.r, lc.g, lc.b)
 		fl2.light_energy = 0.8
 		fl2.omni_range = 4.0
 		fl2.position.y = 0.6
@@ -474,8 +477,7 @@ func _kill_enemy(i: int) -> void:
 	var en: Node3D = e["node"]
 	var pos := _ground(en.global_position)
 	kills += 1
-	if String(e["ai"]) == "exploder" and not bool(e.get("exploded", false)) and not bool(e.get("fell", false)):
-		e["exploded"] = true
+	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
 	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
@@ -513,11 +515,11 @@ func _kill_enemy(i: int) -> void:
 				_burst(pos.lerp(nn.global_position, float(s) / 5.0) + Vector3(0, 0.8, 0), ELEM["bolt"], 1, 0.5)
 			nx["hp"] = float(nx["hp"]) - 8.0 * _power()
 			_flash_enemy(nx)
-	if kind == "shroom":
-		_spore_cloud(pos, 2.2, false)
-	if kind == "slime" and not e.has("small"):
+	if String(e["on_death"]) == "spores" and not fell:
+		_spore_cloud(pos, 2.6, false)
+	if String(e["on_death"]) == "split" and not e.has("small"):
 		for s in [-0.5, 0.5]:
-			var ne: Dictionary = _spawn_enemy(pos + Vector3(s, 0, 0), "slime")
+			var ne: Dictionary = _spawn_enemy(pos + Vector3(s, 0, 0), kind)
 			ne["small"] = true
 			ne["hp"] = float(ne["hp"]) * 0.35
 			ne["aggro"] = true
@@ -815,8 +817,7 @@ func _update_enemies(delta: float) -> void:
 		if not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
-				var sight := 13.0 if kind != "bat" else 9.0
-				if dist < sight and _los(pos + Vector3(0, 1, 0), pp):
+				if dist < float(e["sight"]) and _los(pos + Vector3(0, 1, 0), pp):
 					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
 					if not sneaky or dist < 7.0:
 						_alert(e)
@@ -843,11 +844,11 @@ func _update_enemies(delta: float) -> void:
 				elif bool(e.get("token", false)) and dist > 9.0:
 					e["token"] = false
 					tokens -= 1
-				if not doors.is_empty() and not flyer and kind != "rat" and kind != "spider" and kind != "slime":
+				if not doors.is_empty() and not flyer and bool(e["opens_doors"]):
 					for dn: Vector2i in N4:
 						var dc := ecell + dn
 						if doors.has(dc) and not bool((doors[dc] as Dictionary)["open"]) and dist < 18.0:
-							_open_door(doors[dc], false, kind == "ogre" or kind == "golem")
+							_open_door(doors[dc], false, bool(e["smashes_doors"]))
 							break
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 			_enemy_ai(e, en, pos, dir, dist, delta * sl)
@@ -1040,10 +1041,11 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	var mv := Vector3.ZERO
 	var side := dir.rotated(Vector3.UP, PI * 0.5) * (1.0 if float(e["slot"]) > 0.0 else -1.0)
 	var reachable := absf(dy) < 1.2 or bool(e["flying"])
+	var fleeing := float(e["flee_below"]) > 0.0 and float(e["hp"]) < float(e["max_hp"]) * float(e["flee_below"])
 	if see and dist < 16.0:
 		if ranged:
 			# держат дистанцию, стрейфят, отступают, если подошёл
-			var want_d := 8.0 if kind != "necro" else 9.0
+			var want_d: float = e["keep_d"]
 			if dist < want_d - 2.5:
 				mv = -dir + side * 0.6
 			elif dist > want_d + 2.0:
@@ -1065,7 +1067,9 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 			mv = mv.normalized() if mv.length() > 0.3 else dir
 		else:
 			mv = dir
-		if not reachable and not ranged:
+		if fleeing:
+			mv = -dir + side * 0.5   # ранен — убегает (EnemyDef → flee_below)
+		elif not reachable and not ranged:
 			# герой на уступе — ищем обход по карте
 			var pd := _path_dir(pos)
 			if pd != Vector3.ZERO:
@@ -1074,14 +1078,14 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		mv = _path_dir(pos)
 		if mv == Vector3.ZERO:
 			mv = dir
-	if kind == "bat":
+	if bool(e["erratic"]):
 		mv = mv.rotated(Vector3.UP, sin(_t * 3.0 + float(e["ph"])) * 0.9)
 	# увернуться от замаха героя
 	# один бросок на каждый замах героя (раньше бросали каждый кадр — увороты зависели от FPS)
 	if (ai == "swarm" or ai == "melee" or ai == "leaper") and swing_t > 0.6 and dist < 3.2 and float(e["dodge_cd"]) <= 0.0 \
 			and int(e.get("seen_swing", -1)) != swing_count:
 		e["seen_swing"] = swing_count
-		if randf() < 0.35:
+		if randf() < float(e["dodge"]):
 			e["dodge_cd"] = randf_range(2.0, 4.0)
 			e["vel"] = (-dir + side).normalized() * 6.0
 	var speed_k := 1.0 if (dist > reach * 0.8 or ranged or not has_token) else 0.0
@@ -1090,7 +1094,7 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	if mv != Vector3.ZERO:
 		pos = _emove(e, pos, mv.normalized() * spd * delta * speed_k)
 	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
-	var can_atk := float(e["cd"]) <= 0.0 and see
+	var can_atk := float(e["cd"]) <= 0.0 and see and not fleeing
 	if not can_atk:
 		return
 	if ranged and dist < 15.0:
@@ -1143,28 +1147,28 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		e["leap_b"] = tgt
 		return
 	if ai == "exploder":
-		e["hp"] = 0.0
-		e["exploded"] = true
-		_explode(pos, String(e["name"]))
+		e["hp"] = 0.0   # взрыв или споры — в _kill_enemy по on_death
 		return
-	if ai == "ranged" or ai == "caster" or kind == "archer" or kind == "ghost" or kind == "fire_el" or kind == "cultist" or kind == "necro":
+	if ai == "ranged" or ai == "caster":
 		var from := pos + Vector3(0, 1.1, 0)
 		# стреляют с упреждением
 		var lead := player.velocity * clampf(dist / 14.0, 0.0, 0.8)
 		lead.y = 0.0
 		var aim := pp + lead + Vector3(0, -0.2, 0) - from
-		match kind:
-			"archer": _spawn_proj(from + dir * 0.5, aim, 13.0, false, float(e["dmg"]), Color(0.9, 0.8, 0.5), 0.6, {"elem": "arrow", "src": "стрела гоблина"})
-			"ghost": _spawn_proj(from + dir * 0.5, aim, 7.0, false, float(e["dmg"]), Color(0.6, 0.8, 1.0), 1.0, {"src": "призрак"})
-			"fire_el": _spawn_proj(from + dir * 0.5, aim, 9.0, false, float(e["dmg"]), Color(1.0, 0.5, 0.15), 1.2, {"burn": true, "src": "огненный дух"})
-			"cultist": _spawn_proj(from + dir * 0.5, aim, 6.0, false, float(e["dmg"]), Color(0.7, 0.3, 1.0), 1.0, {"ehoming": 1.6, "src": "культист"})
-			"necro": _spawn_proj(from + dir * 0.5, aim, 8.0, false, float(e["dmg"]), Color(0.4, 1.0, 0.5), 0.9, {"src": "некромант"})
-			_: _spawn_proj(from + dir * 0.5, aim, 10.0, false, float(e["dmg"]), Color(0.9, 0.8, 0.5), 0.8, {"src": String(e["name"])})
+		var sh: Dictionary = e["shot"]
+		var n := int(sh.get("n", 1))
+		var ex := {"src": String(e["name"])}
+		match String(sh.get("fx", "none")):
+			"arrow": ex["elem"] = "arrow"
+			"burn": ex["burn"] = true
+			"poison": ex["poison"] = true
+			"slow": ex["slow"] = true
+			"homing": ex["ehoming"] = 1.6
+		for k in range(n):
+			var a := (float(k) - float(n - 1) * 0.5) * 0.16
+			_spawn_proj(from + dir * 0.5, aim.rotated(Vector3.UP, a), float(sh.get("speed", 10.0)), false, float(e["dmg"]),
+				sh.get("color", Color(0.9, 0.8, 0.5)), float(sh.get("size", 0.8)), ex.duplicate())
 		e["cd"] = randf_range(1.4, 2.4) / float(e["aggr"])
-		return
-	if kind == "shroom":
-		_spore_cloud(pos, 2.6, false)
-		e["hp"] = 0.0
 		return
 	if kind == "ogre" or kind == "boss" or kind == "golem":
 		_burst(pos + dir * 1.5, Color(0.6, 0.5, 0.4), 14, 5.0)
@@ -1222,18 +1226,26 @@ func _blink(e: Dictionary, near: float) -> void:
 func _enemy_skill(e: Dictionary, pos: Vector3, _dir: Vector3, dist: float) -> void:
 	var kind: String = e["kind"]
 	var dmg: float = e["dmg"]
+	if kind != "boss":
+		# умение из EnemyDef (группа «Умение»)
+		var cdr: Vector2 = e.get("skill_cdr", Vector2(3.0, 5.0))
+		e["skill_cd"] = randf_range(cdr.x, cdr.y)
+		var sh: Dictionary = e["shot"]
+		var col: Color = sh.get("color", Color(0.7, 0.3, 1.0))
+		match String(e["skill"]):
+			"blink":
+				if dist > 3.0:
+					_blink(e, 2.0)
+			"summon":
+				var sid := String(e.get("summon_id", "skeleton"))
+				if Game.enemy_defs.has(sid):
+					_summon(pos, sid, int(e.get("summon_n", 2)))
+			"ring":
+				_ring(pos, 12, 7.0, dmg * 0.5, col)
+			"spray":
+				_spray(pos, 5, 8.0, dmg * 0.5, col)
+		return
 	match kind:
-		"imp":
-			e["skill_cd"] = randf_range(3.0, 5.0)
-			if dist > 3.0:
-				_blink(e, 2.0)
-		"necro":
-			e["skill_cd"] = randf_range(6.0, 9.0)
-			_summon(pos, "skeleton", 2)
-		"wraith":
-			e["skill_cd"] = randf_range(4.0, 6.0)
-			if dist > 4.0:
-				_blink(e, 2.5)
 		"boss":
 			var half := float(e["hp"]) < float(e["max_hp"]) * 0.5
 			e["skill_cd"] = randf_range(3.0, 4.5) * (0.65 if half else 1.0)

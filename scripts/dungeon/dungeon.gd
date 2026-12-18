@@ -129,6 +129,14 @@ func _physics_process(delta: float) -> void:
 	hurt_flash = maxf(0.0, hurt_flash - delta * 1.5)
 	gold_flash = maxf(0.0, gold_flash - delta * 2.0)
 	relic_flash = maxf(0.0, relic_flash - delta * 1.5)
+	if not relic_card.is_empty():
+		relic_card["t"] = float(relic_card["t"]) - delta
+		if float(relic_card["t"]) <= 0.0:
+			relic_card = {}
+	for n: Dictionary in stat_notes:
+		n["t"] = float(n["t"]) - delta
+	while not stat_notes.is_empty() and float(stat_notes[0]["t"]) <= 0.0:
+		stat_notes.pop_front()
 	shake = maxf(0.0, shake - delta * 2.0)
 	focus_t = maxf(0.0, focus_t - delta)
 	for i in range(torch_lights.size()):
@@ -220,7 +228,8 @@ func _physics_process(delta: float) -> void:
 	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
 	var bfov := float(sv.get("fov", 78.0))
-	cam.fov = lerpf(cam.fov, bfov + 6.0 if sprinting else bfov, delta * 6.0)
+	var fov_add := (6.0 if sprinting else 0.0) + (8.0 if timed.has("speed") else 0.0)   # зелье скорости — шире обзор
+	cam.fov = lerpf(cam.fov, bfov + fov_add, delta * 6.0)
 	# лужи: лава/кислота/пустота жгут
 	if in_pool and (pn == "лава" or pn == "кислота" or pn == "пустота"):
 		pool_tick -= delta

@@ -15,3 +15,4 @@ xp = 5
 ai = "exploder"
 poise = 0.3
 threat = 3
+on_death = "explode"
