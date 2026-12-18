@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/help_panel.tscn" id="5_5dd4i"]
 [ext_resource type="Texture2D" uid="uid://ck2bqun4t72p3" path="res://sprites/logo.png" id="5_8ln24"]
 [ext_resource type="Script" uid="uid://dyn1afr2fum1l" path="res://scenes/logo.gd" id="6_rtw2f"]
+[ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="7_oa1go"]
+[ext_resource type="AudioStream" uid="uid://3i1i5dgu5sm5" path="res://sounds/menu.mp3" id="8_tbmy8"]
 
 [node name="MainMenu" type="Control" unique_id=1953297518]
 layout_mode = 3
@@ -36,6 +38,8 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 95.0
+offset_bottom = 95.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_top = 40
@@ -128,9 +132,20 @@ anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 
+[node name="Logo2" type="Sprite2D" parent="." unique_id=84764368]
+texture_filter = 1
+position = Vector2(637, 190)
+scale = Vector2(4, 4)
+texture = ExtResource("7_oa1go")
+script = ExtResource("6_rtw2f")
+
 [node name="Logo" type="Sprite2D" parent="." unique_id=459683503]
 texture_filter = 1
-position = Vector2(620, 180)
+position = Vector2(620, 290)
 scale = Vector2(3, 3)
 texture = ExtResource("5_8ln24")
 script = ExtResource("6_rtw2f")
+
+[node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=1304742822]
+stream = ExtResource("8_tbmy8")
+autoplay = true
