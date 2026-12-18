@@ -55,6 +55,11 @@ extends Resource
 @export_range(0, 8) var hunt_size := 3
 @export_range(10, 200) var max_alive := 40         ## потолок живых врагов на этаже (призыв и охота не превысят)
 
+@export_group("Удар")
+@export var hitstop := true                               ## короткое замедление при попадании (выключи — не будет совсем)
+@export_range(0.0, 3.0, 0.05) var hitstop_length := 1.0   ## длительность: 1 — около 0.05 с, 0.5 — вдвое короче
+@export_range(0.01, 1.0, 0.01) var hitstop_speed := 0.08  ## скорость игры во время замедления (1 — без замедления)
+
 @export_group("Разрушаемые стены")
 @export var destructible_walls := true            ## стены из вокселей можно разбивать
 @export_range(0.1, 2.0, 0.05) var voxel_size := 0.5   ## размер вокселя, м (клетка = 2 м)

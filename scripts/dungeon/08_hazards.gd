@@ -593,17 +593,21 @@ func _kick() -> void:
 		shake = maxf(shake, 0.15)
 		_hitstop(0.05)
 
-# короткая заморозка кадра при сильном ударе; наложенные заморозки не обрывают друг друга
+# Хитстоп: на долю секунды замедляем игру при попадании, чтобы удар ощущался.
+# Скорость возвращает _end_hitstop() каждый кадр (dungeon.gd → _process). Настройки — game_config → «Удар».
 func _hitstop(t: float) -> void:
-	var until := Time.get_ticks_msec() + int(t * 1000.0)
+	if not CFG.hitstop or t <= 0.0:
+		return
+	var until := Time.get_ticks_msec() + int(t * CFG.hitstop_length * 1000.0)
 	if until <= hitstop_until:
 		return
 	hitstop_until = until
-	Engine.time_scale = 0.08
-	var tm := get_tree().create_timer(t, true, false, true)
-	tm.timeout.connect(func() -> void:
-		if Time.get_ticks_msec() >= hitstop_until - 5:
-			Engine.time_scale = 1.0)
+	Engine.time_scale = CFG.hitstop_speed
+
+func _end_hitstop() -> void:
+	if hitstop_until > 0 and Time.get_ticks_msec() >= hitstop_until:
+		hitstop_until = 0
+		Engine.time_scale = 1.0
 
 func _fall_through() -> void:
 	falling = 0.0

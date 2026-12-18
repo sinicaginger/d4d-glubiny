@@ -286,6 +286,7 @@ func _physics_process(delta: float) -> void:
 				break
 
 func _process(_d: float) -> void:
+	_end_hitstop()
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()
