@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3 uid="uid://csuhvn56u350b"]
+
+[ext_resource type="Texture2D" uid="uid://c28rb1dfbmfrr" path="res://sprites/wall.png" id="1_tabtq"]
+[ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_v2vbj"]
+
+[resource]
+script = ExtResource("1_v2vbj")
+wall_texture = ExtResource("1_tabtq")
+floor_texture = ExtResource("1_tabtq")
+ceiling_texture = ExtResource("1_tabtq")
+mobs = Array[String](["rat", "rat", "skeleton", "skeleton", "bat", "spider", "slime", "archer"])
+boss_hp = 220.0

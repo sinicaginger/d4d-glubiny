@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_jv3au"]
+
+[resource]
+script = ExtResource("1_jv3au")
+id = "necro"
+title = "Некромант"
+hp = 20.0
+damage = 5.0
+speed = 2.0
+reach = 10.0
+windup = 1.0
+xp = 20
+gold = 14

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07_map_gen.gd"
+extends "res://scripts/dungeon/07b_voxel_walls.gd"
 # ГЛУБИНЫ · подземелье · пропасти, мосты, двери, плиты, валуны, сталактиты, обвалы, охотники, пинок
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -506,7 +506,7 @@ func _rock_impact(pos: Vector3, rad: float, dmg: float) -> void:
 
 # охота: время от времени из темноты выходит стая
 func _update_hunts(delta: float) -> void:
-	if not level_hunters:
+	if not level_hunters or not CFG.hunters:
 		return
 	if boss_alive:
 		return
@@ -563,6 +563,10 @@ func _kick() -> void:
 	if doors.has(fc):
 		_hit_door(fc, 2)
 		hit = true
+	else:
+		var kp := _ray_solid(pp + Vector3(0, -0.4, 0), look, 2.0)
+		if kp != Vector3.INF and _dig(kp + look * 0.2, CFG.kick_dig_radius):
+			hit = true
 	if hit:
 		shake = maxf(shake, 0.15)
 		_hitstop(0.05)

@@ -63,8 +63,7 @@ func _accepts(kind: String, key: Variant, it: Dictionary) -> bool:
 	return false
 
 func _open_inv(shop: bool) -> void:
-	scr = "shop" if shop else "inv"
-	inv_root.visible = true
+	_set_scr("shop" if shop else "inv")
 	blocking = false
 	held = {}
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -76,10 +75,8 @@ func _close_inv() -> void:
 		if not _add_to_inv(held):
 			_drop_item(player.global_position + _look_flat(), held, true)
 		held = {}
-	inv_root.visible = false
 	_recalc()
-	scr = "play"
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_set_scr("play")
 
 func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	var ic: TextureRect = w["ic"]

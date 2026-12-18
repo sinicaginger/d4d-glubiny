@@ -1,4 +1,6 @@
-# ФОРМАТ УРОВНЕЙ — обычный текстовый файл (.txt), его можно править и в редакторе уровней, и в любом блокноте.
+# ФОРМАТ УРОВНЕЙ. Уровень бывает двух видов:
+#   1) сцена .tscn с GridMap (делается в редакторе Godot, см. scripts/levels/dungeon_level.gd)
+#   2) текстовый файл .txt (делается в игровом редакторе уровней или в блокноте) — формат ниже.
 #
 #   ; комментарий
 #   name = Моя пещера         — название (показывается при входе)
@@ -77,6 +79,17 @@ static func empty_level() -> Dictionary:
 	return {"name": "Новый уровень", "biome": "crypt", "ceiling": 3.6, "hunters": 0, "decor": 0, "rows": rows}
 
 static func load_level(path: String) -> Dictionary:
+	# уровень-сцена из редактора Godot (scripts/levels/dungeon_level.gd)
+	if path.ends_with(".tscn") or path.ends_with(".scn"):
+		if not ResourceLoader.exists(path):
+			return {}
+		var ps := load(path) as PackedScene
+		if ps == null:
+			return {}
+		var n := ps.instantiate()
+		var out: Dictionary = n.to_level_dict() if n.has_method("to_level_dict") else {}
+		n.free()
+		return out
 	if not FileAccess.file_exists(path):
 		return {}
 	var f := FileAccess.open(path, FileAccess.READ)

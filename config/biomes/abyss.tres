@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_def.gd" id="1_7fjtd"]
+
+[resource]
+script = ExtResource("1_7fjtd")
+id = "abyss"
+title = "Бездна"
+wall_color = Color(0.26, 0.2, 0.34, 1)
+floor_color = Color(0.18, 0.14, 0.24, 1)
+light_color = Color(0.8, 0.45, 1, 1)
+fog_color = Color(0.05, 0.02, 0.08, 1)
+glow_color = Color(0.75, 0.35, 1, 1)
+liquid_color = Color(0.1, 0.02, 0.15, 1)
+liquid = "пустота"
+mobs = Array[String](["wraith", "wraith", "cultist", "necro", "imp", "ghost", "golem", "beetle"])
+boss = "abyss"
+boss_title = "Владыка Бездны"
+boss_hp = 420.0

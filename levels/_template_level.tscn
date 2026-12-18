@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/dungeon_level.gd" id="1_oaagj"]
+[ext_resource type="MeshLibrary" path="res://levels/tiles/level_tiles.tres" id="2_a6ped"]
+
+[node name="TemplateLevel" type="Node3D" unique_id=1250472511]
+script = ExtResource("1_oaagj")
+level_name = "Новый уровень"
+
+[node name="Tiles" type="GridMap" parent="." unique_id=884375539]
+mesh_library = ExtResource("2_a6ped")
+cell_center_y = false
+data = {
+"cells": PackedInt32Array(1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 6, 1, 1)
+}
+
+[node name="Objects" type="GridMap" parent="." unique_id=1970242346]
+mesh_library = ExtResource("2_a6ped")
+cell_center_y = false
+data = {
+"cells": PackedInt32Array(1, 1, 10, 6, 1, 11)
+}

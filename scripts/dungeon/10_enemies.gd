@@ -5,6 +5,8 @@ extends "res://scripts/dungeon/09_custom_level.gd"
 # ───────────────────────── ВРАГИ ─────────────────────────
 
 func _boss_name(bk: String) -> String:
+	if String(biome.get("boss", "")) == bk and String(biome.get("boss_name", "")) != "":
+		return String(biome["boss_name"])
 	return {"skelking": "Костяной король", "sporemother": "Матка-грибница", "sorrow": "Тоска Глубины",
 		"forgelord": "Владыка кузни", "abyss": "Владыка Бездны", "thornking": "Терновый король"}.get(bk, "Страж")
 
@@ -55,38 +57,25 @@ func _populate(far_f: Dictionary) -> void:
 			_spawn_enemy(_cc(c2), mobs[randi() % 4])
 
 func _spawn_enemy(pos: Vector3, kind: String) -> void:
-	var mult := (1.0 + 0.22 * float(floor_level - 1)) * (1.0 + float(S.get("ehp", 0.0)))
+	var mult := (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1)) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
 	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
 		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
 		"stun": 0.0, "think": randf() * 0.4, "y": 0.0, "rad": 0.4, "burn_t": 0.0, "burn_tick": 0.0, "slow_t": 0.0,
 		"poison_t": 0.0, "face": Vector3.FORWARD, "orb_cd": 0.0, "skill_cd": randf_range(2.0, 4.0), "arm": 0.0}
 	var st := {}
-	match kind:
-		"rat": st = {"hp": 6.0, "dmg": 3.0, "speed": 3.4, "reach": 1.3, "windup": 0.4, "xp": 3, "gold": 1, "name": "Пещерная крыса"}
-		"spider": st = {"hp": 7.0, "dmg": 4.0, "speed": 3.9, "reach": 1.4, "windup": 0.35, "xp": 4, "gold": 1, "name": "Паук"}
-		"bat": st = {"hp": 5.0, "dmg": 3.0, "speed": 3.6, "reach": 1.4, "windup": 0.3, "xp": 4, "gold": 1, "name": "Нетопырь"}
-		"slime": st = {"hp": 18.0, "dmg": 5.0, "speed": 1.5, "reach": 1.5, "windup": 0.7, "xp": 8, "gold": 4, "name": "Слизень"}
-		"ghost": st = {"hp": 12.0, "dmg": 5.0, "speed": 2.0, "reach": 9.0, "windup": 0.9, "xp": 9, "gold": 5, "name": "Призрак"}
-		"skeleton": st = {"hp": 16.0, "dmg": 6.0, "speed": 2.3, "reach": 1.9, "windup": 0.6, "xp": 10, "gold": 6, "name": "Скелет"}
-		"archer": st = {"hp": 11.0, "dmg": 5.0, "speed": 2.2, "reach": 12.0, "windup": 0.8, "xp": 10, "gold": 8, "name": "Гоблин-лучник"}
-		"ogre": st = {"hp": 75.0, "dmg": 12.0, "speed": 1.9, "reach": 2.6, "windup": 0.95, "xp": 50, "gold": 50, "name": "Огр"}
-		"shroom": st = {"hp": 9.0, "dmg": 9.0, "speed": 2.6, "reach": 1.6, "windup": 0.8, "xp": 6, "gold": 2, "name": "Гриб-пыхтун"}
-		"beetle": st = {"hp": 22.0, "dmg": 6.0, "speed": 2.0, "reach": 1.6, "windup": 0.7, "xp": 12, "gold": 5, "name": "Панцирный жук", "arm": 0.5}
-		"drowned": st = {"hp": 26.0, "dmg": 7.0, "speed": 1.8, "reach": 1.9, "windup": 0.75, "xp": 12, "gold": 7, "name": "Утопленник"}
-		"imp": st = {"hp": 10.0, "dmg": 5.0, "speed": 3.8, "reach": 1.5, "windup": 0.35, "xp": 9, "gold": 4, "name": "Бес"}
-		"fire_el": st = {"hp": 16.0, "dmg": 7.0, "speed": 1.8, "reach": 10.0, "windup": 0.8, "xp": 12, "gold": 6, "name": "Огненный дух"}
-		"golem": st = {"hp": 90.0, "dmg": 14.0, "speed": 1.5, "reach": 2.6, "windup": 1.0, "xp": 45, "gold": 30, "name": "Каменный голем", "arm": 0.3}
-		"cultist": st = {"hp": 15.0, "dmg": 6.0, "speed": 2.1, "reach": 11.0, "windup": 0.9, "xp": 14, "gold": 10, "name": "Культист"}
-		"necro": st = {"hp": 20.0, "dmg": 5.0, "speed": 2.0, "reach": 10.0, "windup": 1.0, "xp": 20, "gold": 14, "name": "Некромант"}
-		"wraith": st = {"hp": 18.0, "dmg": 8.0, "speed": 3.4, "reach": 1.8, "windup": 0.45, "xp": 16, "gold": 8, "name": "Призрачный жнец"}
-		"boss":
-			var bk: String = biome["boss"]
-			e["bk"] = bk
-			var bhp := {"skelking": 220.0, "sporemother": 260.0, "sorrow": 240.0, "forgelord": 320.0, "abyss": 420.0}
-			st = {"hp": float(bhp.get(bk, 250.0)), "dmg": 12.0, "speed": 2.1, "reach": 2.8, "windup": 0.85, "xp": 150, "gold": 120, "name": _boss_name(bk)}
+	var edef: EnemyDef = Game.enemy_defs.get(kind)
+	if kind == "boss":
+		var bk: String = biome["boss"]
+		e["bk"] = bk
+		st = {"hp": float(biome.get("boss_hp", 250.0)), "dmg": 12.0, "speed": 2.1, "reach": 2.8, "windup": 0.85, "xp": 150, "gold": 120, "name": _boss_name(bk)}
+	elif edef != null:
+		st = edef.to_stats()
+	else:
+		push_warning("Враг не найден в game_config: " + kind)
+		st = {"hp": 10.0, "dmg": 4.0, "speed": 2.5, "reach": 1.5, "windup": 0.6, "xp": 5, "gold": 2, "name": kind}
 	st["hp"] = float(st["hp"]) * mult
-	st["dmg"] = float(st["dmg"]) * (1.0 + 0.15 * float(floor_level - 1)) * 1.25
-	st["speed"] = float(st["speed"]) * 1.1
+	st["dmg"] = float(st["dmg"]) * (1.0 + CFG.enemy_damage_per_floor * float(floor_level - 1)) * CFG.enemy_damage_mult
+	st["speed"] = float(st["speed"]) * CFG.enemy_speed_mult
 	e.merge(st, true)
 	e["max_hp"] = e["hp"]
 	var root := Node3D.new()
@@ -188,6 +177,14 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 				_:
 					tex = _tex("demon", {"S": gc.darkened(0.15), "C": gc.darkened(0.6), "e": Color(1, 1, 0.6)})
 					px = 0.16
+	if tex == null:
+		tex = _tex("skeleton")
+	# своя картинка врага из game_config (EnemyDef.texture)
+	if edef != null and edef.texture != null:
+		tex = edef.texture
+		hpx = float(tex.get_height())
+		px = edef.height_m / hpx
+		by = edef.hover_m
 	var spr := _sprite3d(tex, px, hpx * px * 0.5)
 	if kind == "ghost" or kind == "wraith" or (kind == "boss" and String(e["bk"]) == "sorrow"):
 		spr.modulate = Color(1, 1, 1, 0.75)

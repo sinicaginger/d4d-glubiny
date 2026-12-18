@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="LocationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/location_def.gd" id="1_h6rs6"]
+
+[resource]
+script = ExtResource("1_h6rs6")
+id = "tower"
+title = "Башня мастера"
+description = "Уровни, сделанные вручную. Добавь свои сцены из levels/ в поле levels этой локации."
+floors = 1
+levels = Array[String](["res://levels/example_tower.tscn"])

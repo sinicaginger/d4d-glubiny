@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_orqin"]
+
+[resource]
+script = ExtResource("1_orqin")
+id = "fire_el"
+title = "Огненный дух"
+hp = 16.0
+damage = 7.0
+speed = 1.8
+reach = 10.0
+windup = 0.8
+xp = 12
+gold = 6
+hover_m = 0.5

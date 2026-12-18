@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Глубины"
+config/name="D Is 4 Dungeon"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
@@ -21,9 +21,15 @@ Game="*res://scripts/autoload/game.gd"
 
 [display]
 
+window/size/viewport_width=1280
+window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/dpi/allow_hidpi=false
+
+[gui]
+
+theme/custom="res://scenes/ui/game_theme.tres"
 
 [input_devices]
 

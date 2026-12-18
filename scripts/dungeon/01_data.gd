@@ -8,16 +8,16 @@ extends Node3D
 # 10 этажей цельного подземелья в 5 биомах, на каждом втором — босс биома. Залы, пещеры, норы, тайники
 # за хрупкими стенами, бочки с золотом, сундуки, торговцы, алтари с реликвиями, кровавые алтари, фонтаны,
 # колёса фортуны, святилища, ловушки. 4 класса героя, 22 вида оружия, 41 реликвия, 20 неопознанных зелий,
-# 17 видов врагов и 5 боссов. Между забегами — таверна «Последний огонёк» с хозяйкой Лилит.
+# 17 видов врагов и 5 боссов. Между забегами — таверна «Последний огонёк».
 #
 # WASD — ходьба | Shift — бег | мышь — обзор | ЛКМ — удар/выстрел | ПКМ или F (держать) — щит, вовремя = парирование
 # 1-6 / колесо — хотбар (зелье в хотбаре выпивается цифрой) | Q — зелье лечения | E — действие
 # Tab / I — инвентарь | M — карта | Esc — пауза
 
-const GameData = preload("res://scripts/data/game_data.gd")
-const CLASSES := GameData.CLASSES
-const PERKS := GameData.PERKS
-const BIOMES := GameData.BIOMES
+# Классы, биомы, враги и улучшения берутся из res://config/game_config.tres (через автозагрузку Game).
+var CLASSES: Array = Game.classes
+var BIOMES: Dictionary = Game.biomes
+var CFG: GameConfig = Game.cfg
 const LevelFile = preload("res://scripts/data/level_file.gd")
 const CELL := 2.0
 const MAP_W := 64
@@ -27,15 +27,16 @@ const FLOOR := 1
 const CRACK := 2
 const CHASM := 3
 const DOOR := 4
-const MOVE_SPEED := 4.3
-const SPRINT_MULT := 1.55
-const MOUSE_SENS := 0.0022
-const BASE_HP := 30.0
-const MAX_STAMINA := 100.0
-const BASE_MANA := 40.0
-const STAMINA_REGEN := 15.0
-const MANA_REGEN := 3.0
-const SPRINT_COST := 13.0
+# параметры героя — из game_config.tres (группа «Герой»)
+var MOVE_SPEED: float = Game.cfg.move_speed
+var SPRINT_MULT: float = Game.cfg.sprint_mult
+var MOUSE_SENS: float = Game.cfg.mouse_sensitivity
+var BASE_HP: float = Game.cfg.base_hp
+var MAX_STAMINA: float = Game.cfg.max_stamina
+var BASE_MANA: float = Game.cfg.base_mana
+var STAMINA_REGEN: float = Game.cfg.stamina_regen
+var MANA_REGEN: float = Game.cfg.mana_regen
+var SPRINT_COST: float = Game.cfg.sprint_cost
 const INV_SIZE := 24
 const HOTBAR := 6
 const SPR := "res://sprites/"

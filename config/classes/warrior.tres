@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hero_class_def.gd" id="1_k2tem"]
+
+[resource]
+script = ExtResource("1_k2tem")
+description = "Меч и железный щит. +10 к здоровью, +1 брони."
+shield_level = 1
+hp_bonus = 10.0
+armor_bonus = 1.0

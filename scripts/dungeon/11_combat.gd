@@ -120,7 +120,13 @@ func _do_melee_hit() -> void:
 			hit_any = true
 			break
 		if tl == ROCK:
-			if dist < 1.4:
+			# удар по стене выбивает воксели там, куда смотрит камера
+			var cf := -cam.global_transform.basis.z
+			var hp3 := _ray_solid(cam.global_position, cf, reach + 0.8)
+			var dr := CFG.melee_dig_radius * clampf(dmg / 8.0, 0.7, 1.8)
+			if hp3 != Vector3.INF and _dig(hp3 + cf * 0.15, dr):
+				hit_any = true
+			elif dist < 1.4:
 				_burst(pp + look * (dist - 0.2) + Vector3(0, 0.6, 0), Color(0.7, 0.7, 0.7), 3, 2.0)
 			break
 		dist += 0.3

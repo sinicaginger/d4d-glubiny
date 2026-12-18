@@ -14,6 +14,7 @@ func _ready() -> void:
 	_init_scene()
 	_init_hud()
 	_init_inventory()
+	_connect_ui()
 	_apply_settings()
 	_new_run(Game.run_cls)
 
@@ -26,6 +27,35 @@ func _save() -> void:
 
 # ───────────────────────── ПИКСЕЛЬ-АРТ ─────────────────────────
 
+#func _tex(sname: String, over: Dictionary = {}) -> Texture2D:
+	#var key := sname
+	#for k in over.keys():
+		#key += "|" + str(k) + (over[k] as Color).to_html()
+	#if tcache.has(key):
+		#return tcache[key]
+	#var path := SPR + sname + ".png"
+	#if over.is_empty() and ResourceLoader.exists(path):
+		#tcache[key] = load(path)
+		#return tcache[key]
+	#var rows: Array = SPR_ROWS[sname]
+	#var pal: Dictionary = SPR_PAL[sname]
+	#var w := String(rows[0]).length()
+	#var img := Image.create(w, rows.size(), false, Image.FORMAT_RGBA8)
+	#img.fill(Color(0, 0, 0, 0))
+	#for y in rows.size():
+		#var r: String = rows[y]
+		#for x in w:
+			#var ch := r[x]
+			#if ch == ".":
+				#continue
+			#var c := Color(0.1, 0.047, 0.118)
+			#if ch != "k":
+				#c = over.get(ch, pal.get(ch, Color.MAGENTA))
+			#img.set_pixel(x, y, c)
+	#var tx := ImageTexture.create_from_image(img)
+	#tcache[key] = tx
+	#return tx
+
 func _tex(sname: String, over: Dictionary = {}) -> Texture2D:
 	var key := sname
 	for k in over.keys():
@@ -33,9 +63,10 @@ func _tex(sname: String, over: Dictionary = {}) -> Texture2D:
 	if tcache.has(key):
 		return tcache[key]
 	var path := SPR + sname + ".png"
-	if over.is_empty() and ResourceLoader.exists(path):
-		tcache[key] = load(path)
-		return tcache[key]
+	if ResourceLoader.exists(path):
+		var tx: Texture2D = load(path)
+		tcache[key] = tx
+		return tx
 	var rows: Array = SPR_ROWS[sname]
 	var pal: Dictionary = SPR_PAL[sname]
 	var w := String(rows[0]).length()
@@ -118,7 +149,8 @@ func _init_scene() -> void:
 	lantern.light_energy = 1.5
 	lantern.omni_range = 12.0
 	lantern.omni_attenuation = 1.1
-	lantern.position = Vector3(0.0, 0.1, 0.3)
+	lantern.shadow_enabled = true
+	lantern.position = Vector3(-0.3, 0.1, 0.3)
 	head.add_child(lantern)
 	add_child(player)
 	fx_mesh = BoxMesh.new()
@@ -132,6 +164,8 @@ func _mk_label(pos: Vector2, fsize: int, parent: Node, col := Color.WHITE, outli
 	if outline:
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 5)
+	else:
+		l.add_theme_constant_override("outline_size", 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l

@@ -400,21 +400,44 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: V
 		var tmp := b
 		b = d
 		d = tmp
+	# пол и потолок идут в свои поверхности (у каждой своя текстура биома)
+	if n.y > 0.5 and _st_floor != null:
+		st = _st_floor
+		_n_floor += 1
+	elif n.y < -0.5 and _st_ceil != null:
+		st = _st_ceil
+		_n_ceil += 1
+	elif st == _st_wall:
+		_n_wall += 1
 	st.set_normal(n)
 	st.set_color(col)
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-	st.add_vertex(a)
-	st.add_vertex(c)
-	st.add_vertex(d)
+	for v: Vector3 in [a, b, c, a, c, d]:
+		# UV по мировым координатам: текстура повторяется каждую клетку (2 м)
+		if absf(n.y) > 0.5:
+			st.set_uv(Vector2(v.x, v.z) / CELL)
+		elif absf(n.x) > 0.5:
+			st.set_uv(Vector2(v.z, -v.y) / CELL)
+		else:
+			st.set_uv(Vector2(v.x, -v.y) / CELL)
+		st.add_vertex(v)
+
+func _geo_material(tex: Texture2D) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.0#0.95
+	if tex != null:
+		m.albedo_texture = tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		m.texture_repeat = true
+	return m
 
 func _build_geometry(th: Dictionary) -> void:
 	# уровень режется на куски 8x8 клеток: так и отсечение работает, и свет считается точнее
-	geo_mat = StandardMaterial3D.new()
-	geo_mat.vertex_color_use_as_albedo = true
-	geo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	geo_mat.roughness = 0.95
+	# у стен, пола и потолка свои материалы: текстуры берутся из биома (BiomeDef в game_config)
+	geo_mat = _geo_material(biome.get("wall_tex"))
+	floor_mat = _geo_material(biome.get("floor_tex"))
+	ceil_mat = _geo_material(biome.get("ceil_tex", biome.get("wall_tex")))
 	chunk_nodes.clear()
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
@@ -428,12 +451,28 @@ func _make_chunk(key: Vector2i) -> void:
 		chunk_nodes.erase(key)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if _build_chunk(st, theme, key.x, key.y, 8):
+	_st_wall = st
+	_st_floor = SurfaceTool.new()
+	_st_floor.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st_ceil = SurfaceTool.new()
+	_st_ceil.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_n_wall = 0
+	_n_floor = 0
+	_n_ceil = 0
+	var any := _build_chunk(st, theme, key.x, key.y, 8)
+	if any:
+		var mesh := ArrayMesh.new()
+		for part: Array in [[st, _n_wall, geo_mat], [_st_floor, _n_floor, floor_mat], [_st_ceil, _n_ceil, ceil_mat]]:
+			if int(part[1]) > 0:
+				(part[0] as SurfaceTool).commit(mesh)
+				mesh.surface_set_material(mesh.get_surface_count() - 1, part[2])
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = geo_mat
+		mi.mesh = mesh
 		world_root.add_child(mi)
 		chunk_nodes[key] = mi
+	_st_wall = null
+	_st_floor = null
+	_st_ceil = null
 
 func _rebuild_around(c: Vector2i, r := 1) -> void:
 	var keys := {}
@@ -491,6 +530,9 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 		for x in range(cx, mini(cx + ch, MAP_W)):
 			var i := _idx(x, y)
 			if grid[i] == ROCK:
+				if vox_cells.has(Vector2i(x, y)):
+					_emit_voxels(st, Vector2i(x, y), wcol, ccol)
+					any = true
 				continue
 			any = true
 			var h := ceil_h[i]
@@ -516,6 +558,8 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 				var nhole := _inb(nc.x, nc.y) and hole_map.size() > 0 and hole_map[_idx(nc.x, nc.y)] == 1
 				if hole and not nhole:
 					_wall_face(st, x, y, d, -7.0, 0.0, cavey, wcol, ccol, 0)
+				if nt == ROCK and vox_cells.has(nc):
+					continue   # разбитую стену рисуют её воксели
 				var lo := 0.0
 				if nt != ROCK:
 					var nh := ceil_h[_idx(nc.x, nc.y)]
@@ -534,6 +578,14 @@ func _build_collision() -> void:
 	var body := StaticBody3D.new()
 	coll_body = body
 	world_root.add_child(body)
+	# пол для обломков (слой 2 — герой и враги его не замечают)
+	var fl := StaticBody3D.new()
+	fl.collision_layer = 2
+	fl.collision_mask = 0
+	var fcs := CollisionShape3D.new()
+	fcs.shape = WorldBoundaryShape3D.new()
+	fl.add_child(fcs)
+	body.add_child(fl)
 	for y in range(MAP_H):
 		var x := 0
 		while x < MAP_W:
@@ -638,6 +690,86 @@ func _spawn_torch(c: Vector2i, d: Vector2i, col: Color) -> void:
 	root.add_child(l)
 	torch_lights.append(l)
 
+#func _spawn_barrel(c: Vector2i, offset: Vector3, crate := false) -> void:
+	#var p := _cc(c) + offset
+	#var explosive := not crate and randf() < 0.1
+	#var b := StaticBody3D.new()
+	#b.position = Vector3(p.x, 0.0, p.z)
+	#var cs := CollisionShape3D.new()
+	#if crate:
+		#var bs := BoxShape3D.new()
+		#bs.size = Vector3(0.8, 0.8, 0.8)
+		#cs.shape = bs
+		#cs.position.y = 0.4
+		#b.add_child(cs)
+		#var m := _mesh_box(b, Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), Color(0.5, 0.36, 0.2))
+		#m.rotation.y = randf() * TAU
+		#_mesh_box(m, Vector3(0, 0, 0.41), Vector3(0.82, 0.1, 0.02), Color(0.32, 0.22, 0.12))
+		#_mesh_box(m, Vector3(0, 0, -0.41), Vector3(0.82, 0.1, 0.02), Color(0.32, 0.22, 0.12))
+	#else:
+		#var shp := CylinderShape3D.new()
+		#shp.radius = 0.4
+		#shp.height = 1.0
+		#cs.shape = shp
+		#cs.position.y = 0.5
+		#b.add_child(cs)
+		#var m2 := MeshInstance3D.new()
+		#var cyl := CylinderMesh.new()
+		#cyl.top_radius = 0.36
+		#cyl.bottom_radius = 0.36
+		#cyl.height = 1.0
+		#cyl.radial_segments = 10
+		#m2.mesh = cyl
+		#m2.material_override = _mat(Color(0.6, 0.2, 0.15) if explosive else Color(0.48, 0.32, 0.18))
+		#m2.position.y = 0.5
+		#b.add_child(m2)
+		#for yy in [0.2, 0.8]:
+			#var ring := MeshInstance3D.new()
+			#var rc := CylinderMesh.new()
+			#rc.top_radius = 0.39
+			#rc.bottom_radius = 0.39
+			#rc.height = 0.07
+			#rc.radial_segments = 10
+			#ring.mesh = rc
+			#ring.material_override = _mat(Color(0.2, 0.18, 0.16))
+			#ring.position.y = yy
+			#b.add_child(ring)
+		#if explosive:
+			#_mesh_box(b, Vector3(0, 0.55, 0.37), Vector3(0.3, 0.3, 0.02), Color(1.0, 0.85, 0.2), 1.5)
+	#world_root.add_child(b)
+	#barrels.append({"node": b, "pos": Vector3(p.x, 0.5, p.z), "explosive": explosive, "crate": crate})
+#
+#func _spawn_chest(c: Vector2i, quality: int, face: Vector2i) -> void:
+	#var p := _cc(c)
+	#var b := _static_box(Vector3(p.x, 0.35, p.z), Vector3(1.1, 0.7, 0.75))
+	#if face != Vector2i.ZERO:
+		#b.rotation.y = atan2(float(face.x), float(face.y))
+	#var wood := Color(0.45, 0.28, 0.14) if quality < 2 else Color(0.35, 0.2, 0.3)
+	#var trim := Color(0.75, 0.6, 0.25) if quality >= 1 else Color(0.3, 0.3, 0.32)
+	#_mesh_box(b, Vector3(0, -0.05, 0), Vector3(1.1, 0.6, 0.75), wood)
+	#var lid_pivot := Node3D.new()
+	#lid_pivot.position = Vector3(0, 0.25, -0.375)
+	#b.add_child(lid_pivot)
+	#_mesh_box(lid_pivot, Vector3(0, 0.1, 0.375), Vector3(1.14, 0.22, 0.78), wood.lightened(0.08))
+	#_mesh_box(lid_pivot, Vector3(0, 0.1, 0.77), Vector3(0.18, 0.2, 0.04), trim, 0.4)
+	#_mesh_box(b, Vector3(0.5, -0.05, 0), Vector3(0.08, 0.62, 0.78), trim)
+	#_mesh_box(b, Vector3(-0.5, -0.05, 0), Vector3(0.08, 0.62, 0.78), trim)
+	#interacts.append({"kind": "chest", "pos": Vector3(p.x, 0.5, p.z), "node": b, "lid": lid_pivot,
+		#"quality": quality, "open": false})
+
+func _prop_tex(name: String) -> Texture2D:
+	var res_path := "res://sprites/%s.png" % name
+	if ResourceLoader.exists(res_path):
+		var res := load(res_path)
+		if res is Texture2D:
+			return res
+	var abs_path := ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_path):
+		var img := Image.load_from_file(abs_path)
+		if img != null and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
 func _spawn_barrel(c: Vector2i, offset: Vector3, crate := false) -> void:
 	var p := _cc(c) + offset
 	var explosive := not crate and randf() < 0.1
@@ -649,41 +781,35 @@ func _spawn_barrel(c: Vector2i, offset: Vector3, crate := false) -> void:
 		bs.size = Vector3(0.8, 0.8, 0.8)
 		cs.shape = bs
 		cs.position.y = 0.4
-		b.add_child(cs)
-		var m := _mesh_box(b, Vector3(0, 0.4, 0), Vector3(0.8, 0.8, 0.8), Color(0.5, 0.36, 0.2))
-		m.rotation.y = randf() * TAU
-		_mesh_box(m, Vector3(0, 0, 0.41), Vector3(0.82, 0.1, 0.02), Color(0.32, 0.22, 0.12))
-		_mesh_box(m, Vector3(0, 0, -0.41), Vector3(0.82, 0.1, 0.02), Color(0.32, 0.22, 0.12))
 	else:
 		var shp := CylinderShape3D.new()
 		shp.radius = 0.4
 		shp.height = 1.0
 		cs.shape = shp
 		cs.position.y = 0.5
-		b.add_child(cs)
-		var m2 := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.36
-		cyl.bottom_radius = 0.36
-		cyl.height = 1.0
-		cyl.radial_segments = 10
-		m2.mesh = cyl
-		m2.material_override = _mat(Color(0.6, 0.2, 0.15) if explosive else Color(0.48, 0.32, 0.18))
-		m2.position.y = 0.5
-		b.add_child(m2)
-		for yy in [0.2, 0.8]:
-			var ring := MeshInstance3D.new()
-			var rc := CylinderMesh.new()
-			rc.top_radius = 0.39
-			rc.bottom_radius = 0.39
-			rc.height = 0.07
-			rc.radial_segments = 10
-			ring.mesh = rc
-			ring.material_override = _mat(Color(0.2, 0.18, 0.16))
-			ring.position.y = yy
-			b.add_child(ring)
-		if explosive:
-			_mesh_box(b, Vector3(0, 0.55, 0.37), Vector3(0.3, 0.3, 0.02), Color(1.0, 0.85, 0.2), 1.5)
+	b.add_child(cs)
+
+	var spr := Sprite3D.new()
+	var tex_name := "crate" if crate else ("barrel_explosive" if explosive else "barrel")
+	var tex := _prop_tex(tex_name)
+	if tex == null and explosive:
+		tex = _prop_tex("barrel")
+	if tex != null:
+		spr.texture = tex
+		spr.pixel_size = (1.3 if crate else 1.3) / float(maxi(tex.get_height(), 1))
+		spr.centered = false
+		spr.offset = Vector2(-tex.get_width() * 0.5, 0.0)
+	else:
+		spr.pixel_size = 1.3 / 32.0
+		spr.centered = false
+	spr.position = Vector3.ZERO
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	spr.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	spr.shaded = true
+	if explosive and tex_name == "barrel":
+		spr.modulate = Color(1.0, 0.45, 0.35)
+	b.add_child(spr)
+
 	world_root.add_child(b)
 	barrels.append({"node": b, "pos": Vector3(p.x, 0.5, p.z), "explosive": explosive, "crate": crate})
 
@@ -692,18 +818,33 @@ func _spawn_chest(c: Vector2i, quality: int, face: Vector2i) -> void:
 	var b := _static_box(Vector3(p.x, 0.35, p.z), Vector3(1.1, 0.7, 0.75))
 	if face != Vector2i.ZERO:
 		b.rotation.y = atan2(float(face.x), float(face.y))
-	var wood := Color(0.45, 0.28, 0.14) if quality < 2 else Color(0.35, 0.2, 0.3)
-	var trim := Color(0.75, 0.6, 0.25) if quality >= 1 else Color(0.3, 0.3, 0.32)
-	_mesh_box(b, Vector3(0, -0.05, 0), Vector3(1.1, 0.6, 0.75), wood)
+
 	var lid_pivot := Node3D.new()
 	lid_pivot.position = Vector3(0, 0.25, -0.375)
 	b.add_child(lid_pivot)
-	_mesh_box(lid_pivot, Vector3(0, 0.1, 0.375), Vector3(1.14, 0.22, 0.78), wood.lightened(0.08))
-	_mesh_box(lid_pivot, Vector3(0, 0.1, 0.77), Vector3(0.18, 0.2, 0.04), trim, 0.4)
-	_mesh_box(b, Vector3(0.5, -0.05, 0), Vector3(0.08, 0.62, 0.78), trim)
-	_mesh_box(b, Vector3(-0.5, -0.05, 0), Vector3(0.08, 0.62, 0.78), trim)
-	interacts.append({"kind": "chest", "pos": Vector3(p.x, 0.5, p.z), "node": b, "lid": lid_pivot,
-		"quality": quality, "open": false})
+
+	var spr := Sprite3D.new()
+	var tex := _prop_tex("chest_%d" % quality)
+	if tex == null:
+		tex = _prop_tex("chest")
+	if tex != null:
+		spr.texture = tex
+		spr.pixel_size = 1.0 / float(maxi(tex.get_height(), 1))
+		spr.centered = false
+		spr.offset = Vector2(-tex.get_width() * 0.5, 0.0)
+	else:
+		spr.pixel_size = 1.0 / 32.0
+		spr.centered = false
+	spr.position = Vector3(0.0, -0.35, 0.0)
+	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	spr.shaded = true
+	b.add_child(spr)
+
+	interacts.append({
+		"kind": "chest", "pos": Vector3(p.x, 0.5, p.z), "node": b, "lid": lid_pivot,
+		"sprite": spr, "quality": quality, "open": false
+	})
 
 func _spawn_mushrooms(c: Vector2i, col: Color, lit: bool) -> void:
 	var base := _cc(c)
@@ -848,6 +989,8 @@ func _explode(pos: Vector3) -> void:
 	for b: Dictionary in barrels:
 		if (b["pos"] as Vector3).distance_to(pos) < 3.5 and not b.has("boom"):
 			b["boom"] = 0.25
+	# взрыв выбивает стены
+	_dig(pos + Vector3(0, 0.8, 0), CFG.blast_dig_radius)
 	# взрыв выносит соседние двери
 	var ec := _cell_of(pos)
 	for dy in range(-1, 2):

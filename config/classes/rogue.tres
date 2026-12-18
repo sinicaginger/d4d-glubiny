@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hero_class_def.gd" id="1_kck1p"]
+
+[resource]
+script = ExtResource("1_kck1p")
+id = "rogue"
+title = "Разбойник"
+description = "Кинжал и метательные ножи. +12% крита, +25% золота, нет щита."
+icon_sprite = "dagger"
+start_weapons = Array[String](["Кинжал", "Метательные ножи"])
+shield_level = -1
+crit_bonus = 0.12
+gold_bonus = 0.25
