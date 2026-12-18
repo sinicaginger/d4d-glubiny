@@ -102,27 +102,53 @@ func _gen_map() -> void:
 	floor_h.fill(0.0)
 	climb_links.clear()
 	feats.clear()
-	# Комнаты — прямоугольные коробки (зал, колоннада, крест), коридоры — прямые с одним поворотом.
-	# Высоты (этажи-ярусы, лестницы) раздаёт 08b_rooms.gd, здесь только план.
+	# План этажа: комнаты разных форм и коридоры между ними. Настройки — game_config → «Генератор подземелья».
+	# Высоты (ярусы, лестницы, перепады в комнатах) раздаёт 08b_rooms.gd, здесь только план.
+	var classic := CFG.gen_style == 0
+	var noise := FastNoiseLite.new()
+	noise.seed = rng.randi()
+	noise.frequency = 0.09
+	var shapes := {"hall": CFG.shape_hall, "pillars": CFG.shape_pillars, "cross": CFG.shape_cross}
+	if classic:
+		shapes["round"] = CFG.shape_round
+		shapes["cave"] = CFG.shape_cave
+	var total := 0.0
+	for k: String in shapes:
+		total += float(shapes[k])
+	var gap := CFG.room_gap if classic else maxi(CFG.room_gap, 2)
 	var want := CFG.rooms_per_floor - 1 + mini(floor_level, 4)
 	var tries := 0
 	var boss_floor := _is_boss_floor()
 	while feats.size() < want and tries < 400:
 		tries += 1
-		var kinds: Array[String] = ["hall", "hall", "hall", "pillars", "cross"]
-		var kind: String = kinds[rng.randi() % kinds.size()]
-		if feats.is_empty():
+		var kind := "hall"
+		var roll := rng.randf() * total
+		for k: String in shapes:
+			roll -= float(shapes[k])
+			if roll < 0.0:
+				kind = k
+				break
+		if feats.is_empty() or total <= 0.0:
 			kind = "hall"
-		var w := rng.randi_range(6, 10)
-		var h := rng.randi_range(6, 10)
-		if kind == "pillars":
-			w = rng.randi_range(8, 11)
-			h = rng.randi_range(8, 10)
-		elif kind == "cross":
-			w = rng.randi_range(7, 9)
-			h = rng.randi_range(7, 9)
+		var lo := mini(CFG.hall_size_min, CFG.hall_size_max)
+		var hi := maxi(CFG.hall_size_min, CFG.hall_size_max)
+		var w := rng.randi_range(lo, hi)
+		var h := rng.randi_range(lo, hi)
+		match kind:
+			"cave":
+				w = rng.randi_range(mini(CFG.cave_size_min, CFG.cave_size_max), maxi(CFG.cave_size_min, CFG.cave_size_max))
+				h = rng.randi_range(mini(CFG.cave_size_min, CFG.cave_size_max), maxi(CFG.cave_size_min, CFG.cave_size_max))
+			"round":
+				w = rng.randi_range(mini(CFG.round_size_min, CFG.round_size_max), maxi(CFG.round_size_min, CFG.round_size_max))
+				h = w
+			"pillars":
+				w = maxi(w, 8)
+				h = maxi(h, 7)
+			"cross":
+				w = maxi(w, 7)
+				h = maxi(h, 7)
 		if boss_floor and feats.size() == want - 1:
-			kind = "hall"
+			kind = "round" if classic else "hall"
 			w = 13
 			h = 13
 		var x := rng.randi_range(2, MAP_W - w - 3)
@@ -130,13 +156,13 @@ func _gen_map() -> void:
 		var r := Rect2i(x, y, w, h)
 		var ok := true
 		for f: Dictionary in feats:
-			if (f["rect"] as Rect2i).grow(2).intersects(r):
+			if (f["rect"] as Rect2i).grow(gap).intersects(r):
 				ok = false
 				break
 		if not ok:
 			continue
 		var f2 := {"rect": r, "kind": kind, "center": r.position + r.size / 2, "cells": 0}
-		_carve_feature(f2)
+		_carve_feature(f2, noise)
 		feats.append(f2)
 
 	# соединяем: минимальное остовное дерево + пара петель
@@ -155,14 +181,14 @@ func _gen_map() -> void:
 					bd = d
 					best_a = a
 					best_b = b
-		_carve_tunnel(feats[best_a]["center"], feats[best_b]["center"])
+		_carve_tunnel(feats[best_a]["center"], feats[best_b]["center"], noise)
 		connected.append(best_b)
 		rest.erase(best_b)
-	for k in range(2 + rng.randi() % 2):
+	for k in range(rng.randi_range(mini(CFG.extra_loops_min, CFG.extra_loops_max), maxi(CFG.extra_loops_min, CFG.extra_loops_max))):
 		var a2 := rng.randi() % feats.size()
 		var b2 := rng.randi() % feats.size()
 		if a2 != b2:
-			_carve_tunnel(feats[a2]["center"], feats[b2]["center"])
+			_carve_tunnel(feats[a2]["center"], feats[b2]["center"], noise)
 
 	# убираем недостижимые клетки
 	start_cell = feats[0]["center"]
@@ -183,13 +209,40 @@ func _gen_map() -> void:
 		f3["cells"] = cnt
 		f3["dist"] = dist[_idx(int(f3["center"].x), int(f3["center"].y))]
 
-func _carve_feature(f: Dictionary) -> void:
+func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 	var r: Rect2i = f["rect"]
-	match String(f["kind"]):
+	var kind: String = f["kind"]
+	var rng := gen_rng
+	match kind:
 		"hall":
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
 					_carve(x, y, 4.0)
+			# ниши и обвалы, чтобы зал не был идеальной коробкой (только «Пещеры и залы»)
+			var niches := rng.randi_range(mini(CFG.hall_niches_min, CFG.hall_niches_max), maxi(CFG.hall_niches_min, CFG.hall_niches_max))
+			if CFG.gen_style != 0:
+				niches = 0
+			for k in range(niches):
+				var side: Vector2i = N4[rng.randi() % 4]
+				var ax := rng.randi_range(r.position.x + 1, r.end.x - 2)
+				var ay := rng.randi_range(r.position.y + 1, r.end.y - 2)
+				var ec := Vector2i(ax, ay)
+				if side.x != 0:
+					ec.x = r.end.x if side.x > 0 else r.position.x - 1
+				else:
+					ec.y = r.end.y if side.y > 0 else r.position.y - 1
+				_carve(ec.x, ec.y, 3.4)
+				if rng.randf() < 0.5:
+					var perp := Vector2i(side.y, side.x)
+					_carve(ec.x + perp.x, ec.y + perp.y, 3.4)
+			if CFG.gen_style == 0 and rng.randf() < CFG.hall_rubble_chance:
+				# обвал в углу
+				var cx0 := r.position.x if rng.randf() < 0.5 else r.end.x - 2
+				var cy0 := r.position.y if rng.randf() < 0.5 else r.end.y - 2
+				for y in range(cy0, cy0 + 2):
+					for x in range(cx0, cx0 + 2):
+						if rng.randf() < 0.75:
+							grid[_idx(x, y)] = ROCK
 		"pillars":
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):
@@ -205,28 +258,119 @@ func _carve_feature(f: Dictionary) -> void:
 			for x in range(r.position.x, r.end.x):
 				for y in range(c.y - 1, c.y + 2):
 					_carve(x, y, 4.0)
+			for y in range(c.y - 2, c.y + 3):
+				for x in range(c.x - 2, c.x + 3):
+					_carve(x, y, 4.4)
+		"round":
+			var cf := Vector2(r.position) + Vector2(r.size) * 0.5
+			var rad := float(r.size.x) * 0.5
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					var d := Vector2(float(x) + 0.5, float(y) + 0.5).distance_to(cf)
+					if d < rad - 0.2 + noise.get_noise_2d(float(x), float(y)) * 1.2:
+						_carve(x, y, 5.2 + (1.0 - d / rad) * 1.5, true)
+		"cave":
+			var w := r.size.x
+			var h := r.size.y
+			var cells := PackedByteArray()
+			cells.resize(w * h)
+			var cf2 := Vector2(w, h) * 0.5
+			for y in range(h):
+				for x in range(w):
+					var e := Vector2((float(x) - cf2.x) / cf2.x, (float(y) - cf2.y) / cf2.y).length()
+					cells[y * w + x] = 1 if (e < 0.95 and rng.randf() < 0.58) else 0
+			for it in range(4):
+				var nxt := cells.duplicate()
+				for y in range(h):
+					for x in range(w):
+						var n := 0
+						for dy in range(-1, 2):
+							for dx in range(-1, 2):
+								var xx := x + dx
+								var yy := y + dy
+								if xx >= 0 and yy >= 0 and xx < w and yy < h and cells[yy * w + xx] == 1:
+									n += 1
+						nxt[y * w + x] = 1 if n >= 5 else 0
+				cells = nxt
+			for y in range(h):
+				for x in range(w):
+					if cells[y * w + x] == 1:
+						var gx := r.position.x + x
+						var gy := r.position.y + y
+						_carve(gx, gy, 4.3 + (noise.get_noise_2d(float(gx) * 1.7, float(gy) * 1.7) + 0.5) * 2.4, true)
+			var c2: Vector2i = f["center"]
+			for y in range(c2.y - 1, c2.y + 2):
+				for x in range(c2.x - 1, c2.x + 2):
+					_carve(x, y, 4.6, true)
 
-# коридор шириной в клетку с одним поворотом; половина коридоров — «пещерные» (другие стены, сталактиты)
-func _carve_tunnel(a: Vector2i, b: Vector2i) -> void:
+func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 	var rng := gen_rng
-	var cave := rng.randf() < 0.5
-	var p := a
-	var horiz_first := rng.randf() < 0.5
-	var steps := 0
-	while p != b and steps < 400:
-		steps += 1
-		_carve(p.x, p.y, 3.4, cave)
-		if horiz_first:
-			if p.x != b.x:
-				p.x += signi(b.x - p.x)
+	if CFG.gen_style != 0 or rng.randf() < CFG.straight_tunnels:
+		# каменный коридор с поворотом (иногда двойной ширины); в «Коробках» — всегда, в одну клетку
+		var ch := 3.4
+		var w2 := CFG.gen_style == 0 and rng.randf() < CFG.wide_straight_chance
+		var cave := CFG.gen_style != 0 and rng.randf() < 0.5   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
+		var p := a
+		var horiz_first := rng.randf() < 0.5
+		var steps := 0
+		while p != b and steps < 400:
+			steps += 1
+			_carve(p.x, p.y, ch, cave)
+			if w2:
+				_carve(p.x + 1, p.y + 1, ch)
+				_carve(p.x + 1, p.y, ch)
+				_carve(p.x, p.y + 1, ch)
+			if horiz_first:
+				if p.x != b.x:
+					p.x += signi(b.x - p.x)
+				else:
+					p.y += signi(b.y - p.y)
 			else:
-				p.y += signi(b.y - p.y)
-		else:
-			if p.y != b.y:
-				p.y += signi(b.y - p.y)
-			else:
-				p.x += signi(b.x - p.x)
-	_carve(b.x, b.y, 3.4, cave)
+				if p.y != b.y:
+					p.y += signi(b.y - p.y)
+				else:
+					p.x += signi(b.x - p.x)
+		_carve(b.x, b.y, ch, cave)
+	else:
+		# извилистая пещерная нора
+		var pos := Vector2(a) + Vector2(0.5, 0.5)
+		var tgt := Vector2(b) + Vector2(0.5, 0.5)
+		var ang := (tgt - pos).angle()
+		var guard := 0
+		var prev := a
+		var wide := rng.randf() < CFG.wide_burrow_chance
+		while pos.distance_to(tgt) > 1.0 and guard < 900:
+			guard += 1
+			var want := (tgt - pos).angle()
+			ang = lerp_angle(ang, want, 0.22) + rng.randf_range(-CFG.burrow_wiggle, CFG.burrow_wiggle)
+			pos += Vector2.from_angle(ang) * 0.7
+			pos.x = clampf(pos.x, 2.0, float(MAP_W) - 3.0)
+			pos.y = clampf(pos.y, 2.0, float(MAP_H) - 3.0)
+			var cx := int(pos.x)
+			var cy := int(pos.y)
+			var hh := 3.8 + (noise.get_noise_2d(float(cx) * 2.0, float(cy) * 2.0) + 0.5) * 1.8
+			# без диагональных «щелей»: соединяем по стороне клетки
+			if cx != prev.x and cy != prev.y:
+				_carve(prev.x, cy, hh, true)
+			_carve(cx, cy, hh, true)
+			prev = Vector2i(cx, cy)
+			if wide or rng.randf() < 0.3:
+				var side := Vector2.from_angle(ang + PI * 0.5)
+				var sx := int(pos.x + side.x)
+				var sy := int(pos.y + side.y)
+				if sx != cx and sy != cy:
+					_carve(sx, cy, hh, true)
+				_carve(sx, sy, hh, true)
+		_carve(prev.x, b.y, 4.0, true)
+		var py := b.y
+		var px := prev.x
+		while px != b.x:
+			px += signi(b.x - px)
+			_carve(px, py, 4.0, true)
+		var qy := prev.y
+		while qy != b.y:
+			qy += signi(b.y - qy)
+			_carve(prev.x, qy, 4.0, true)
 
 func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32Array:
 	# toward=false: куда можно дойти ИЗ from; toward=true: откуда можно прийти В from (поток для врагов)
@@ -476,9 +620,7 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 			if not hole:
 				# пол: в залах — плитка, в пещерах — неровный камень
 				var fc := _shade(fcol, x, y, 0, 0.25)
-				if room_tint.has(Vector2i(x, y)):
-					fc = _shade(fcol.lerp(room_tint[Vector2i(x, y)], 0.6), x, y, 0, 0.12)
-				elif not cavey and (x + y) % 2 == 0:
+				if not cavey and (x + y) % 2 == 0:
 					fc = fc.darkened(0.08)
 				_quad(st, Vector3(x0, f, z0), Vector3(x1, f, z0), Vector3(x1, f, z1), Vector3(x0, f, z1), Vector3.UP, fc)
 			else:

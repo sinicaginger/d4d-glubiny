@@ -2,19 +2,20 @@ extends "res://scripts/dungeon/08_hazards.gd"
 # ГЛУБИНЫ · подземелье · КАТАЛОГ КОМНАТ («лего») и ЯРУСЫ
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 #
-# Генератор вырезает прямоугольные комнаты и прямые коридоры, а потом каждой комнате выдаётся ТИП из каталога
-# (config/rooms/*.tres → game_config → rooms): у типа свои жидкости, ловушки, враги и награда.
-# Высоты: этаж делится на ярусы (game_config → «Генерация уровней»: zones, zone_drop). Внутри яруса пол
-# ровный, ярусы соединены ступенчатыми лестницами в коридорах; атриум — зал на два яруса с балконами и мостом.
-# Порядок: _assign_rooms → _shape_rooms (ярус комнаты, атриум, озёра) → _storeys (ярусы коридоров и лестницы,
-# на оставшихся стыках — обрыв с водопадом) → _ensure_reach (запасная лестница-стремянка, если всё же не дойти)
-# → геометрия → _spawn_flights (ступени) → _furnish_rooms → _spawn_climbs → _spawn_liquids.
+# Генератор (07_map_gen.gd) вырезает комнаты и коридоры, а потом каждой комнате выдаётся ТИП из каталога
+# (config/rooms/*.tres → game_config → rooms): у типа свои высоты, жидкости, ловушки, враги и награда.
+# Высоты: этаж делится на ярусы (game_config → «Генератор подземелья»: zones, zone_drop), ярусы соединены
+# ступенчатыми лестницами в коридорах; атриум — зал на два яруса с балконами и мостом. В стиле «Пещеры и залы»
+# комнаты яруса ещё и разной высоты, коридоры между ними — спуски, есть уступы, ямы, шахты и каскады.
+# Порядок: _assign_rooms → _shape_rooms (высоты комнат, атриум, озёра) → _storeys (ярусы коридоров, лестницы,
+# спуски, на оставшихся стыках — обрыв с водопадом) → _gen_pools (лужи в пещерах) → _ensure_reach (стремянки
+# и лианы туда, куда не зайти) → геометрия → _spawn_flights (ступени) → _furnish_rooms → _spawn_climbs → _spawn_liquids.
 
 const ROOM_DEFAULTS := [
-	["hall", "Зал", 2.0], ["pillars", "Колоннада", 1.0],
-	["lava_lake", "Огненное озеро", 0.7], ["flooded", "Затопленный зал", 0.8],
-	["crypt", "Склеп", 0.0], ["nest", "Гнездо", 0.7], ["gauntlet", "Коридор ловушек", 0.8], ["vault", "Сокровищница", 0.5],
-	["arena", "Арена", 0.6], ["barracks", "Казарма", 0.7], ["gallery", "Атриум", 0.9],
+	["hall", "Зал", 2.0], ["pillars", "Колоннада", 1.0], ["terraces", "Уступы", 1.6], ["pit", "Яма", 1.0],
+	["lava_lake", "Огненное озеро", 0.7], ["flooded", "Затопленный зал", 0.8], ["cascade", "Каскад", 0.8],
+	["nest", "Гнездо", 0.7], ["gauntlet", "Коридор ловушек", 0.8], ["vault", "Сокровищница", 0.5],
+	["arena", "Арена", 0.6], ["barracks", "Казарма", 0.7], ["gallery", "Атриум", 0.9], ["shaft", "Шахта", 0.6],
 	["collapsed", "Обвал", 0.8], ["grove", "Грибная роща", 0.6], ["library", "Библиотека", 0.5],
 	["chasm_bridge", "Мост над бездной", 0.7], ["shrine", "Святилище", 0.5]]
 
@@ -47,7 +48,7 @@ func _cells_of(f: Dictionary, inset := 0) -> Array[Vector2i]:
 #   арена перед выходом (со 2-го этажа) → выход/босс. Остальное — из каталога с весами (config/rooms).
 const AMBUSH_BY_BIOME := {"crypt": "barracks", "abyss": "gauntlet", "shroom": "nest", "forest": "nest", "forge": "barracks", "flooded": "flooded"}
 const REWARD_ROOMS := ["vault", "library", "shrine"]
-const PLANNED := ["gallery", "arena", "crypt", "nest", "barracks", "vault", "library", "shrine"]
+const PLANNED := ["gallery", "arena", "nest", "barracks", "vault", "library", "shrine"]
 
 func _assign_rooms(far_f: Dictionary) -> void:
 	var defs := _room_defs()
@@ -124,11 +125,17 @@ func _room_fits(id: String, f: Dictionary) -> bool:
 	var r: Rect2i = f["rect"]
 	var big := r.size.x >= 7 and r.size.y >= 7
 	var kind: String = f["kind"]
+	var classic := CFG.gen_style == 0
 	match id:
-		"lava_lake", "arena", "flooded", "nest": return big
+		# комнаты с перепадами — только в стиле «Пещеры и залы» и если включены height_rooms
+		"terraces": return classic and CFG.height_rooms
+		"pit", "shaft", "cascade": return classic and CFG.height_rooms and big
+		"lava_lake", "arena", "flooded": return big
+		"nest": return big or kind == "cave" or kind == "round"
+		"library", "barracks", "gauntlet", "vault": return kind != "cave"
 		# атриум — только цельный зал: балконы по длинным сторонам, лестница вниз вдоль балкона
 		"gallery": return kind == "hall" and big and maxi(r.size.x, r.size.y) >= 8
-		"chasm_bridge": return big and kind != "cross"
+		"chasm_bridge": return big and kind != "cave" and kind != "cross"
 		"pillars": return kind == "pillars"   # колонны вырезает генератор формы, тип только обставляет
 	return true
 
@@ -138,10 +145,11 @@ func _shape_rooms() -> void:
 	liq_kind.clear()
 	flights.clear()
 	flight_at.clear()
+	var classic := CFG.gen_style == 0
 	var noise := FastNoiseLite.new()
 	noise.seed = gen_rng.randi()
 	noise.frequency = 0.22
-	# ярус комнаты — по пути от старта к выходу; пол комнаты ровный, на высоте своего яруса
+	# ярус комнаты — по пути от старта к выходу; в «Коробках» пол ровный, на высоте яруса
 	var maxd := 1
 	for f: Dictionary in feats:
 		maxd = maxi(maxd, int(f["dist"]))
@@ -151,13 +159,69 @@ func _shape_rooms() -> void:
 			zone = clampi(int(float(f["dist"]) / float(maxd + 1) * float(CFG.zones)), 0, CFG.zones - 1)
 		f["zone"] = zone
 		var base := -CFG.zone_drop * float(zone)
+		# «Пещеры и залы»: комнаты одного яруса чуть выше или ниже друг друга, коридоры между ними — спуски
+		if classic and f != feats[0] and String(f["room"]) != "gallery":
+			var j := int(CFG.room_height_jitter * 2.0)
+			base += float(gen_rng.randi_range(-j, j)) * 0.5
 		f["base"] = base
 		for c: Vector2i in _cells_of(f):
 			floor_h[_idx(c.x, c.y)] = base
 	for f: Dictionary in feats:
 		var base: float = f["base"]
+		var r: Rect2i = f["rect"]
 		match String(f["room"]):
+			"hall":
+				if classic and gen_rng.randf() < CFG.podium_chance and r.size.x >= 7 and r.size.y >= 7:
+					# помост в центре со ступенями
+					var pc: Vector2i = f["center"]
+					for c: Vector2i in _cells_of(f):
+						var d := maxi(absi(c.x - pc.x), absi(c.y - pc.y))
+						if d <= 1:
+							_fset(c, base + 1.0)
+						elif d == 2:
+							_fset(c, base + 0.5)
+			"terraces", "collapsed":
+				if not classic:
+					continue
+				var step := 2.0 if String(f["room"]) == "terraces" else 0.5
+				var lv := 3 if String(f["room"]) == "terraces" else 2
+				for c: Vector2i in _cells_of(f, 1):
+					var n := (noise.get_noise_2d(float(c.x), float(c.y)) + 1.0) * 0.5
+					_fset(c, base + floorf(n * float(lv)) * step)
+			"pit":
+				var depth := float(gen_rng.randi_range(6, 10)) * 0.5
+				for c: Vector2i in _cells_of(f, 2):
+					_fset(c, base - depth)
+				f["pit_depth"] = depth
+			"shaft":
+				# спиральный спуск по краю, в центре — глубокое дно
+				var cc2: Vector2i = f["center"]
+				for c: Vector2i in _cells_of(f, 1):
+					var ring := mini(mini(c.x - r.position.x, r.end.x - 1 - c.x), mini(c.y - r.position.y, r.end.y - 1 - c.y))
+					if ring >= 2:
+						_fset(c, base - 8.0)
+					else:
+						var ang := atan2(float(c.y - cc2.y), float(c.x - cc2.x))
+						var t := (ang + PI) / TAU
+						_fset(c, base - snappedf(t * 6.0 + float(ring) * 0.5, 0.5))
+			"cascade":
+				# полосы, каждая на 1.5 м ниже предыдущей; по центру течёт ручей с водопадами
+				var horiz := r.size.x >= r.size.y
+				var along := r.size.x if horiz else r.size.y
+				var bands := clampi(along / 3, 2, 4)
+				var mid := (r.position.y + r.size.y / 2) if horiz else (r.position.x + r.size.x / 2)
+				for c: Vector2i in _cells_of(f):
+					var k := (c.x - r.position.x) if horiz else (c.y - r.position.y)
+					var band := clampi(k * bands / along, 0, bands - 1)
+					_fset(c, base + 1.5 * float(bands - 1) - 1.5 * float(band))
+					var off := (c.y if horiz else c.x) - mid
+					if absi(off) <= 0 or (absi(off) == 1 and gen_rng.randf() < 0.3):
+						_make_pool(c, 0.5, "вода")
 			"grove":
+				if classic:
+					for c: Vector2i in _cells_of(f, 1):
+						var n2 := (noise.get_noise_2d(float(c.x), float(c.y)) + 1.0) * 0.5
+						_fset(c, base + floorf(n2 * 2.0) * 0.5)
 				for c2: Vector2i in _cells_of(f, 2):
 					if noise.get_noise_2d(float(c2.x) * 2.0, float(c2.y) * 2.0) > 0.35:
 						_make_pool(c2, 0.6, "вода")
@@ -174,7 +238,7 @@ func _shape_rooms() -> void:
 					for c3: Vector2i in [cc3, cc3 + Vector2i(1, 0)]:
 						_unpool(c3)
 						if _walk(c3):
-							floor_h[_idx(c3.x, c3.y)] = base
+							floor_h[_idx(c3.x, c3.y)] = base + (0.5 if classic else 0.0)
 			"gallery":
 				_shape_atrium(f)
 			"chasm_bridge":
@@ -201,7 +265,7 @@ func _shape_atrium(f: Dictionary) -> void:
 	f["low"] = low
 	# с каждого балкона лестница вниз: в крайнем нижнем ряду, площадка у короткой стены на уровне балкона.
 	# Первая — от левой стены, вторая — от правой у дальнего балкона: балконы связаны и без моста.
-	for side in [0, 1]:
+	for side in ([0, 1] if CFG.flights else []):
 		var row := r.position + v * (2 if side == 0 else nv - 3) + u * (0 if side == 0 else nu - 1)
 		var dir := u if side == 0 else -u
 		var steps: Array[Vector2i] = []
@@ -227,6 +291,10 @@ func _shape_atrium(f: Dictionary) -> void:
 # Лестничный марш: с площадки top_c (высота top) вниз по клеткам steps до клетки after (высота bot).
 # Пол клетки марша — высота её нижнего края (по нему считаются стены и потолок), а ходят по наклонной
 # плоскости, которую кладёт _spawn_flights. Соседние клетки марша связаны, как лестницей: враги проходят.
+func _fset(c: Vector2i, h: float) -> void:
+	if _walk(c) and c != start_cell:
+		floor_h[_idx(c.x, c.y)] = h
+
 func _make_flight(top_c: Vector2i, steps: Array[Vector2i], after: Vector2i, top: float, bot: float) -> void:
 	var d := steps[0] - top_c
 	var s := (top - bot) / float(steps.size())
@@ -307,9 +375,41 @@ func _storeys() -> void:
 	for i in grid.size():
 		if grid[i] != ROCK and in_room[i] == 0 and zone[i] >= 0 and pool_map[i] == 0:
 			floor_h[i] = -CFG.zone_drop * float(zone[i])
-	_place_flights(zone, in_room)
+	if CFG.flights:
+		_place_flights(zone, in_room)
+	if CFG.gen_style == 0 and CFG.tunnel_slopes:
+		_slope_corridors(zone, in_room)
 	cell_zone = zone
 	_zone_cliffs(zone)
+
+# «Пещеры и залы»: коридор внутри яруса — плавный спуск от одной комнаты к другой (ступени по 0.5 м).
+# Комнаты, лестничные марши и их площадки не трогаем.
+func _slope_corridors(zone: PackedInt32Array, in_room: PackedByteArray) -> void:
+	var keep := {}
+	for fl: Dictionary in flights:
+		keep[fl["from"]] = true
+		keep[fl["to"]] = true
+	var free: Array[int] = []
+	for i in grid.size():
+		var c := Vector2i(i % MAP_W, i / MAP_W)
+		if grid[i] != ROCK and in_room[i] == 0 and pool_map[i] == 0 and zone[i] >= 0 \
+				and not flight_at.has(c) and not keep.has(c) and not closet_cells.has(c):
+			free.append(i)
+	for it in range(80):
+		for i: int in free:
+			var c := Vector2i(i % MAP_W, i / MAP_W)
+			var sum := 0.0
+			var n := 0
+			for d: Vector2i in N4:
+				var nb := c + d
+				var ni := _idx(nb.x, nb.y)
+				if _open(nb) and pool_map[ni] == 0 and zone[ni] == zone[i] and not flight_at.has(nb):
+					sum += floor_h[ni]
+					n += 1
+			if n > 0:
+				floor_h[i] = sum / float(n)
+	for i: int in free:
+		floor_h[i] = snappedf(floor_h[i], 0.5)
 
 # клетка коридора без развилок: не комната, не тайник, не лужа, ровно два открытых соседа
 func _corridor_cell(c: Vector2i, in_room: PackedByteArray) -> bool:
@@ -494,7 +594,7 @@ func _ensure_reach() -> void:
 			break
 		var done := false
 		for p: Vector4i in pairs:
-			if _cliff_flight(Vector2i(p.x, p.y), Vector2i(p.z, p.w)):
+			if CFG.flights and _cliff_flight(Vector2i(p.x, p.y), Vector2i(p.z, p.w)):
 				done = true
 				break
 		if done:
@@ -638,148 +738,6 @@ func _spawn_flights() -> void:
 			var size := Vector3(CELL, h - lo, tread) if d.x == 0 else Vector3(tread, h - lo, CELL)
 			_mesh_box(world_root, Vector3(centre.x, (h + lo) * 0.5, centre.z), size, _shade(stone, k, cells.size(), 5, 0.12).lightened(0.05 if k % 2 == 0 else 0.0))
 
-# ───── ЛИЦО КОМНАТЫ: пол, свет, центральная вещь ─────
-# У каждого типа комнаты свой цвет пола с узором и свой свет; обычный зал получает одну из «центральных вещей»
-# (статуя, жаровня, стол, трон, клетки), чтобы два зала подряд не были одинаковыми.
-const ROOM_STYLE := {
-	"pillars": [Color(0.42, 0.48, 0.6), Color(0.55, 0.65, 1.0), "checker"],
-	"library": [Color(0.5, 0.16, 0.14), Color(1.0, 0.7, 0.4), "rug"],
-	"vault": [Color(0.62, 0.5, 0.2), Color(1.0, 0.85, 0.35), "border"],
-	"arena": [Color(0.66, 0.56, 0.38), Color(1.0, 0.4, 0.3), "border"],
-	"barracks": [Color(0.45, 0.3, 0.18), Color(1.0, 0.75, 0.45), "planks"],
-	"shrine": [Color(0.78, 0.78, 0.82), Color(0.6, 0.8, 1.0), "rug"],
-	"nest": [Color(0.3, 0.36, 0.22), Color(0.6, 1.0, 0.4), "none"],
-	"gauntlet": [Color(0.25, 0.22, 0.24), Color(1.0, 0.3, 0.25), "stripes"],
-	"gallery": [Color(0.4, 0.44, 0.5), Color(0.6, 0.75, 1.0), "checker"],
-	"lava_lake": [Color(0.2, 0.17, 0.17), Color(1.0, 0.5, 0.2), "none"],
-	"flooded": [Color(0.25, 0.42, 0.42), Color(0.4, 0.9, 1.0), "none"],
-	"grove": [Color(0.3, 0.45, 0.25), Color(0.6, 1.0, 0.7), "none"],
-	"collapsed": [Color(0.45, 0.4, 0.34), Color(0.9, 0.8, 0.6), "none"],
-	"chasm_bridge": [Color(0.3, 0.25, 0.38), Color(0.75, 0.5, 1.0), "none"],
-	"crypt": [Color(0.35, 0.35, 0.33), Color(0.6, 1.0, 0.8), "border"],
-}
-const HALL_PALETTES := [[Color(0.55, 0.42, 0.32), Color(1.0, 0.7, 0.45)], [Color(0.4, 0.44, 0.48), Color(0.7, 0.8, 1.0)],
-	[Color(0.38, 0.45, 0.32), Color(0.8, 1.0, 0.6)], [Color(0.6, 0.55, 0.42), Color(1.0, 0.9, 0.6)]]
-const CENTERPIECES := ["statue", "brazier", "table", "throne", "cages"]
-
-func _style_rooms() -> void:
-	room_tint.clear()
-	for f: Dictionary in feats:
-		var id := String(f.get("room", "hall"))
-		var st: Array = ROOM_STYLE.get(id, [])
-		if st.is_empty():
-			var pal: Array = HALL_PALETTES[gen_rng.randi() % HALL_PALETTES.size()]
-			st = [pal[0], pal[1], ["border", "checker", "rug"][gen_rng.randi() % 3]]
-		f["light"] = st[1]
-		var r: Rect2i = f["rect"]
-		for c: Vector2i in _cells_of(f):
-			var ring := mini(mini(c.x - r.position.x, r.end.x - 1 - c.x), mini(c.y - r.position.y, r.end.y - 1 - c.y))
-			var col: Color = st[0]
-			match String(st[2]):
-				"checker":
-					if (c.x + c.y) % 2 == 0:
-						col = col.darkened(0.22)
-				"border":
-					if ring == 0:
-						col = col.darkened(0.35)
-					elif ring == 1:
-						col = col.lightened(0.12)
-				"rug":
-					if ring >= 2:
-						col = col.lightened(0.1) if ring % 2 == 0 else col
-					else:
-						col = Color(0.42, 0.38, 0.34)
-				"planks":
-					if (c.y if r.size.x >= r.size.y else c.x) % 2 == 0:
-						col = col.darkened(0.15)
-				"stripes":
-					if (c.x - r.position.x) % 3 == 0:
-						col = Color(0.5, 0.12, 0.1)
-			room_tint[c] = col
-
-# свет комнаты и центральная вещь (после геометрии: свет и меши)
-func _light_rooms() -> void:
-	for f: Dictionary in feats:
-		if not f.has("light"):
-			continue
-		var r: Rect2i = f["rect"]
-		var cc := _free_cell_near(f["center"])
-		var l := OmniLight3D.new()
-		l.light_color = f["light"]
-		l.light_energy = 1.6
-		l.omni_range = float(maxi(r.size.x, r.size.y)) * CELL * 0.75
-		l.omni_attenuation = 1.2
-		var top := -INF
-		for c: Vector2i in _cells_of(f):
-			top = maxf(top, _fh(c))
-		l.position = Vector3(_cc(cc).x, top + 3.2, _cc(cc).z)
-		world_root.add_child(l)
-		if String(f.get("room", "")) == "hall" and f != feats[0] and r.size.x >= 7 and r.size.y >= 7:
-			var piece: String = CENTERPIECES[gen_rng.randi() % CENTERPIECES.size()]
-			_centerpiece(piece, f["center"], f)
-
-func _centerpiece(piece: String, c: Vector2i, f: Dictionary) -> void:
-	if not _walk(c) or _has_prop(c) or c == stairs_cell:
-		return
-	var p := _cc(c)
-	var stone: Color = (theme["wall"] as Color).lightened(0.15)
-	var wood := Color(0.42, 0.27, 0.14)
-	match piece:
-		"statue":
-			# постамент и фигура с поднятым мечом
-			_mesh_box(world_root, p + Vector3(0, 0.4, 0), Vector3(1.4, 0.8, 1.4), stone.darkened(0.2))
-			_mesh_box(world_root, p + Vector3(0, 1.5, 0), Vector3(0.6, 1.4, 0.4), stone)
-			_mesh_box(world_root, p + Vector3(0, 2.4, 0), Vector3(0.4, 0.4, 0.4), stone)
-			_mesh_box(world_root, p + Vector3(0.45, 2.6, 0), Vector3(0.1, 1.2, 0.1), stone.lightened(0.2))
-			_static_box(p + Vector3(0, 1.3, 0), Vector3(1.4, 2.6, 1.4))
-		"brazier":
-			# чаша с огнём на треноге: яркий тёплый свет на весь зал
-			_mesh_box(world_root, p + Vector3(0, 0.5, 0), Vector3(0.25, 1.0, 0.25), Color(0.2, 0.2, 0.22))
-			_mesh_box(world_root, p + Vector3(0, 1.05, 0), Vector3(1.0, 0.25, 1.0), Color(0.3, 0.28, 0.26))
-			var fire := _mesh_box(world_root, p + Vector3(0, 1.35, 0), Vector3(0.6, 0.45, 0.6), Color(1.0, 0.55, 0.15), 2.5)
-			fire.rotation.y = 0.6
-			var fl := OmniLight3D.new()
-			fl.light_color = Color(1.0, 0.6, 0.25)
-			fl.light_energy = 2.0
-			fl.omni_range = 9.0
-			fl.position = p + Vector3(0, 1.8, 0)
-			world_root.add_child(fl)
-			torch_lights.append(fl)
-			_static_box(p + Vector3(0, 0.6, 0), Vector3(1.0, 1.2, 1.0))
-		"table":
-			# длинный стол со свечами и бочки вокруг
-			var horiz := (f["rect"] as Rect2i).size.x >= (f["rect"] as Rect2i).size.y
-			var sz := Vector3(3.6, 0.12, 1.1) if horiz else Vector3(1.1, 0.12, 3.6)
-			_mesh_box(world_root, p + Vector3(0, 0.85, 0), sz, wood)
-			for k in [-1.4, 1.4]:
-				_mesh_box(world_root, p + (Vector3(k, 0.4, 0) if horiz else Vector3(0, 0.4, k)), Vector3(0.15, 0.8, 0.9) if horiz else Vector3(0.9, 0.8, 0.15), wood.darkened(0.3))
-				_mesh_box(world_root, p + (Vector3(k * 0.6, 1.05, 0) if horiz else Vector3(0, 1.05, k * 0.6)), Vector3(0.08, 0.25, 0.08), Color(1.0, 0.95, 0.8), 1.5)
-			_static_box(p + Vector3(0, 0.45, 0), Vector3(sz.x, 0.9, sz.z))
-			for d: Vector2i in N4:
-				if gen_rng.randf() < 0.5:
-					_spawn_barrel(c + d * 2, Vector3.ZERO, gen_rng.randf() < 0.5)
-		"throne":
-			# трон на ступени у дальней стены не помещается в любой зал — ставим в центр, спинкой к входу
-			_mesh_box(world_root, p + Vector3(0, 0.15, 0), Vector3(1.8, 0.3, 1.8), stone.darkened(0.25))
-			_mesh_box(world_root, p + Vector3(0, 0.6, 0), Vector3(0.9, 0.6, 0.8), Color(0.45, 0.1, 0.12))
-			_mesh_box(world_root, p + Vector3(0, 1.3, -0.4), Vector3(0.9, 1.6, 0.15), Color(0.55, 0.45, 0.15))
-			_mesh_box(world_root, p + Vector3(0, 0.75, 0.05), Vector3(0.25, 0.3, 0.25), Color(0.85, 0.83, 0.75))
-			_static_box(p + Vector3(0, 0.6, 0), Vector3(1.2, 1.2, 1.2))
-			_drop_gold(p + Vector3(0.6, 0.3, 0.6), 6 + floor_level * 3)
-		"cages":
-			# клетки на цепях под потолком, в одной — скелет
-			var ch := ceil_h[_idx(c.x, c.y)]
-			for k in range(3):
-				var q := p + Vector3(-2.0 + float(k) * 2.0, 0, 0.5 * float(k % 2))
-				var y := ch - 1.6 - float(k % 2) * 0.5
-				_mesh_box(world_root, Vector3(q.x, (y + ch) * 0.5 + 0.5, q.z), Vector3(0.04, ch - y - 1.0, 0.04), Color(0.25, 0.25, 0.27))
-				for sx in [-0.35, 0.35]:
-					for sz2 in [-0.35, 0.35]:
-						_mesh_box(world_root, Vector3(q.x + sx, y, q.z + sz2), Vector3(0.05, 1.1, 0.05), Color(0.3, 0.3, 0.32))
-				_mesh_box(world_root, Vector3(q.x, y - 0.55, q.z), Vector3(0.8, 0.05, 0.8), Color(0.3, 0.3, 0.32))
-				if k == 1:
-					_mesh_box(world_root, Vector3(q.x, y - 0.3, q.z), Vector3(0.25, 0.45, 0.2), Color(0.85, 0.83, 0.75))
-
 # ───── ЖИДКОСТИ И ВОДОПАДЫ ─────
 
 var _liquid_shader: Shader
@@ -884,17 +842,27 @@ func _furnish_rooms() -> void:
 		var r: Rect2i = f["rect"]
 		var cc := _free_cell_near(f["center"])
 		match String(f["room"]):
+			"pit":
+				# внизу — сундук, иногда шипы
+				var low: Array[Vector2i] = []
+				for c in _cells_of(f, 2):
+					low.append(c)
+				if not low.is_empty():
+					_spawn_chest(low[gen_rng.randi() % low.size()], 1)
+					if gen_rng.randf() < 0.5:
+						for k in range(mini(3, low.size())):
+							var sc: Vector2i = low[gen_rng.randi() % low.size()]
+							if not _has_prop(sc):
+								_make_spikes(sc, true)
+			"shaft":
+				var bottom_cells := _cells_of(f, 2)
+				if not bottom_cells.is_empty():
+					_spawn_chest(bottom_cells[0], 2)
+					if gen_rng.randf() < 0.5:
+						_spawn_altar(bottom_cells[bottom_cells.size() - 1], _roll_relic())
 			"lava_lake":
 				if _walk(f["center"]):
 					_spawn_chest(f["center"], 2)
-			"crypt":
-				# саркофаги рядами: когда подходишь — крышка сдвигается и встаёт мертвец
-				var n := 0
-				for c in _cells_of(f, 1):
-					if (c.x - r.position.x) % 3 == 1 and (c.y - r.position.y) % 2 == 1 and n < 6 and not _has_prop(c) and c != cc:
-						_sarcophagus(c)
-						n += 1
-				f["no_mobs"] = true
 			"nest":
 				for c in cells:
 					if gen_rng.randf() < 0.35:
@@ -931,24 +899,9 @@ func _furnish_rooms() -> void:
 				waves.append({"feat": f, "state": "idle", "wave": 0, "bars": [], "t": 0.0})
 				f["no_mobs"] = true
 			"barracks":
-				var placed := 0
-				for c in _cells_of(f, 1):
-					if _wall_neighbors(c) >= 1 or placed >= 6:
-						continue
-					if (c.x + c.y) % 3 != 0 or _has_prop(c) or c == cc:
-						continue
-					_bed(c)
-					var k: String = mobs[gen_rng.randi() % mobs.size()]
-					var e: Dictionary = _spawn_enemy(_cc(c) + Vector3(0, 0.45, 0), k)
-					e["dormant"] = true
-					e["sleeper"] = true
-					e["wake_r"] = 2.2
-					(e["spr"] as Sprite3D).rotation.z = PI * 0.5
-					e["zz"] = true
-					placed += 1
+				# оружейная стойка: награда за обычную стычку
 				var w := _make_weapon(_roll_rarity(1))
 				_drop_item(_cc(cc), w)
-				f["no_mobs"] = true
 			"gallery":
 				# лучники на балконе, мост над нижним залом, сундук внизу
 				var ring: Array[Vector2i] = []
@@ -1000,17 +953,6 @@ func _furnish_rooms() -> void:
 						e2["wake_r"] = 3.0
 						(e2["spr"] as Sprite3D).visible = false
 
-func _sarcophagus(c: Vector2i) -> void:
-	var p := _cc(c)
-	var root := Node3D.new()
-	root.position = p
-	world_root.add_child(root)
-	var stone: Color = (theme["wall"] as Color).lightened(0.1)
-	_mesh_box(root, Vector3(0, 0.35, 0), Vector3(0.9, 0.7, 1.8), stone)
-	var lid := _mesh_box(root, Vector3(0, 0.76, 0), Vector3(1.0, 0.12, 1.9), stone.lightened(0.12))
-	_static_box(p + Vector3(0, 0.4, 0), Vector3(0.9, 0.8, 1.8))
-	ambush_spots.append({"pos": p, "kind": "sarc", "lid": lid, "r": 3.0, "done": false})
-
 func _egg_sac(c: Vector2i) -> void:
 	var p := _cc(c)
 	var m := MeshInstance3D.new()
@@ -1034,11 +976,6 @@ func _web(c: Vector2i) -> void:
 	spr.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	spr.position = _cc(c) + Vector3(0, 0.04, 0)
 	world_root.add_child(spr)
-
-func _bed(c: Vector2i) -> void:
-	var p := _cc(c)
-	_mesh_box(world_root, p + Vector3(0, 0.2, 0), Vector3(0.9, 0.4, 1.8), Color(0.4, 0.26, 0.15))
-	_mesh_box(world_root, p + Vector3(0, 0.42, 0.1), Vector3(0.8, 0.06, 1.4), Color(0.55, 0.2, 0.2))
 
 func _bookshelf(c: Vector2i) -> void:
 	var p := _cc(c)
@@ -1091,20 +1028,6 @@ func _update_rooms(delta: float) -> void:
 			continue
 		a["done"] = true
 		match String(a["kind"]):
-			"sarc":
-				var lid: Node3D = a["lid"]
-				var tw := lid.create_tween()
-				tw.tween_property(lid, "position:x", 0.9, 0.4).set_trans(Tween.TRANS_BACK)
-				tw.parallel().tween_property(lid, "rotation:z", 0.4, 0.4)
-				var kind := "skeleton"
-				var mobs: Array = biome["mobs"]
-				if randf() < 0.3 and not mobs.is_empty():
-					kind = String(mobs[randi() % mobs.size()])
-				var e: Dictionary = _spawn_enemy(ap + Vector3(0, 0.8, 0), kind)
-				e["aggro"] = true
-				e["cd"] = 0.6
-				_burst(ap + Vector3(0, 1.0, 0), Color(0.6, 0.6, 0.55), 14, 3.0)
-				shake = maxf(shake, 0.15)
 			"eggs":
 				var n: Node3D = a["node"]
 				if is_instance_valid(n):

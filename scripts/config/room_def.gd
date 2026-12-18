@@ -5,8 +5,8 @@ extends Resource
 ## а потом каждая комната «обставляется» по своему типу (высоты, жидкости, ловушки, враги, награда).
 ## Список типов и что они делают — README, раздел «Каталог комнат».
 
-@export_enum("hall", "pillars", "lava_lake", "flooded", "crypt", "nest",
-	"gauntlet", "vault", "arena", "barracks", "gallery", "collapsed", "grove", "library", "chasm_bridge", "shrine")
+@export_enum("hall", "pillars", "terraces", "pit", "lava_lake", "flooded", "cascade", "nest",
+	"gauntlet", "vault", "arena", "barracks", "gallery", "shaft", "collapsed", "grove", "library", "chasm_bridge", "shrine")
 var id := "hall"
 @export var title := "Зал"
 @export_range(0.0, 10.0, 0.1) var weight := 1.0      ## как часто встречается (0 — никогда)
