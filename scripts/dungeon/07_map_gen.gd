@@ -400,21 +400,44 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: V
 		var tmp := b
 		b = d
 		d = tmp
+	# пол и потолок идут в свои поверхности (у каждой своя текстура биома)
+	if n.y > 0.5 and _st_floor != null:
+		st = _st_floor
+		_n_floor += 1
+	elif n.y < -0.5 and _st_ceil != null:
+		st = _st_ceil
+		_n_ceil += 1
+	elif st == _st_wall:
+		_n_wall += 1
 	st.set_normal(n)
 	st.set_color(col)
-	st.add_vertex(a)
-	st.add_vertex(b)
-	st.add_vertex(c)
-	st.add_vertex(a)
-	st.add_vertex(c)
-	st.add_vertex(d)
+	for v: Vector3 in [a, b, c, a, c, d]:
+		# UV по мировым координатам: текстура повторяется каждую клетку (2 м)
+		if absf(n.y) > 0.5:
+			st.set_uv(Vector2(v.x, v.z) / CELL)
+		elif absf(n.x) > 0.5:
+			st.set_uv(Vector2(v.z, -v.y) / CELL)
+		else:
+			st.set_uv(Vector2(v.x, -v.y) / CELL)
+		st.add_vertex(v)
+
+func _geo_material(tex: Texture2D) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.95
+	if tex != null:
+		m.albedo_texture = tex
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		m.texture_repeat = true
+	return m
 
 func _build_geometry(th: Dictionary) -> void:
 	# уровень режется на куски 8x8 клеток: так и отсечение работает, и свет считается точнее
-	geo_mat = StandardMaterial3D.new()
-	geo_mat.vertex_color_use_as_albedo = true
-	geo_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	geo_mat.roughness = 0.95
+	# у стен, пола и потолка свои материалы: текстуры берутся из биома (BiomeDef в game_config)
+	geo_mat = _geo_material(biome.get("wall_tex"))
+	floor_mat = _geo_material(biome.get("floor_tex"))
+	ceil_mat = _geo_material(biome.get("ceil_tex", biome.get("wall_tex")))
 	chunk_nodes.clear()
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
@@ -428,12 +451,28 @@ func _make_chunk(key: Vector2i) -> void:
 		chunk_nodes.erase(key)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	if _build_chunk(st, theme, key.x, key.y, 8):
+	_st_wall = st
+	_st_floor = SurfaceTool.new()
+	_st_floor.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st_ceil = SurfaceTool.new()
+	_st_ceil.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_n_wall = 0
+	_n_floor = 0
+	_n_ceil = 0
+	var any := _build_chunk(st, theme, key.x, key.y, 8)
+	if any:
+		var mesh := ArrayMesh.new()
+		for part: Array in [[st, _n_wall, geo_mat], [_st_floor, _n_floor, floor_mat], [_st_ceil, _n_ceil, ceil_mat]]:
+			if int(part[1]) > 0:
+				(part[0] as SurfaceTool).commit(mesh)
+				mesh.surface_set_material(mesh.get_surface_count() - 1, part[2])
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
-		mi.material_override = geo_mat
+		mi.mesh = mesh
 		world_root.add_child(mi)
 		chunk_nodes[key] = mi
+	_st_wall = null
+	_st_floor = null
+	_st_ceil = null
 
 func _rebuild_around(c: Vector2i, r := 1) -> void:
 	var keys := {}
@@ -491,6 +530,9 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 		for x in range(cx, mini(cx + ch, MAP_W)):
 			var i := _idx(x, y)
 			if grid[i] == ROCK:
+				if vox_cells.has(Vector2i(x, y)):
+					_emit_voxels(st, Vector2i(x, y), wcol, ccol)
+					any = true
 				continue
 			any = true
 			var h := ceil_h[i]
@@ -516,6 +558,8 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 				var nhole := _inb(nc.x, nc.y) and hole_map.size() > 0 and hole_map[_idx(nc.x, nc.y)] == 1
 				if hole and not nhole:
 					_wall_face(st, x, y, d, -7.0, 0.0, cavey, wcol, ccol, 0)
+				if nt == ROCK and vox_cells.has(nc):
+					continue   # разбитую стену рисуют её воксели
 				var lo := 0.0
 				if nt != ROCK:
 					var nh := ceil_h[_idx(nc.x, nc.y)]
@@ -534,6 +578,14 @@ func _build_collision() -> void:
 	var body := StaticBody3D.new()
 	coll_body = body
 	world_root.add_child(body)
+	# пол для обломков (слой 2 — герой и враги его не замечают)
+	var fl := StaticBody3D.new()
+	fl.collision_layer = 2
+	fl.collision_mask = 0
+	var fcs := CollisionShape3D.new()
+	fcs.shape = WorldBoundaryShape3D.new()
+	fl.add_child(fcs)
+	body.add_child(fl)
 	for y in range(MAP_H):
 		var x := 0
 		while x < MAP_W:
@@ -848,6 +900,8 @@ func _explode(pos: Vector3) -> void:
 	for b: Dictionary in barrels:
 		if (b["pos"] as Vector3).distance_to(pos) < 3.5 and not b.has("boom"):
 			b["boom"] = 0.25
+	# взрыв выбивает стены
+	_dig(pos + Vector3(0, 0.8, 0), CFG.blast_dig_radius)
 	# взрыв выносит соседние двери
 	var ec := _cell_of(pos)
 	for dy in range(-1, 2):

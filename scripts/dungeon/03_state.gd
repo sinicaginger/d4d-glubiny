@@ -160,3 +160,22 @@ var last_floor := 3
 var level_boss := false
 var level_hunters := true
 var bridge_cells: Array = []
+
+# окна интерфейса из dungeon.tscn (сцены scenes/ui/hud.tscn, pause_menu.tscn, end_screen.tscn)
+@onready var hud_ui: Control = %Hud
+@onready var pause_ui: Control = %PauseMenu
+@onready var end_ui: Control = %EndScreen
+
+# геометрия: поверхности текущего куска и материалы (стены/пол/потолок)
+var floor_mat: StandardMaterial3D
+var ceil_mat: StandardMaterial3D
+var _st_wall: SurfaceTool
+var _st_floor: SurfaceTool
+var _st_ceil: SurfaceTool
+var _n_wall := 0
+var _n_floor := 0
+var _n_ceil := 0
+# разрушаемые стены: клетка → воксели (см. 07b_voxel_walls.gd)
+var vox_cells: Dictionary = {}
+var vox_layers: Dictionary = {}
+var debris_nodes: Array[Node3D] = []

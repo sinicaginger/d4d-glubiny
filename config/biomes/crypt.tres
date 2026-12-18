@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_def.gd" id="1_v2vbj"]
+
+[resource]
+script = ExtResource("1_v2vbj")
+mobs = Array[String](["rat", "rat", "skeleton", "skeleton", "bat", "spider", "slime", "archer"])
+boss_hp = 220.0

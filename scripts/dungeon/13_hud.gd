@@ -12,38 +12,30 @@ func _draw_overlay() -> void:
 		(hs["p"] as Control).visible = in_run and scr != "inv" and scr != "shop"
 	if in_run:
 		_draw_hud(s)
-		if scr == "pause":
-			overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.01, 0.04, 0.72))
-			var acc: Color = biome["glow"]
-			_txt(Vector2(0, s.y * 0.14), "ПАУЗА", 44, acc, s.x, HORIZONTAL_ALIGNMENT_CENTER)
-			_txt(Vector2(0, s.y * 0.14 + 56), "%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor], 18, Color(0.85, 0.8, 0.9), s.x, HORIZONTAL_ALIGNMENT_CENTER)
-			_draw_menu(s.x * 0.5 - 200.0, s.y * 0.36, 400.0, 52.0, acc)
+
+# обновляет узлы сцены scenes/ui/hud.tscn (полоски, надписи, босс)
+func _update_hud_ui() -> void:
+	var play := scr == "play"
+	hud_ui.set_play_visible(play)
+	if not play:
 		return
-	match scr:
-		"help": _draw_help(s)
-		"settings": _draw_settings(s)
-		"end": _draw_end(s)
-		_: _draw_plain(s)
-	_txt(Vector2(s.x - 300, 14), "Золото: %d" % int(sv["gold"]), 18, Color(1.0, 0.85, 0.3), 280.0, HORIZONTAL_ALIGNMENT_RIGHT)
-
-func _draw_settings(s: Vector2) -> void:
-	_draw_bg(s, Color(0.6, 0.7, 1.0))
-	_txt(Vector2(0, s.y * 0.12), "НАСТРОЙКИ", 40, Color.WHITE, s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_menu(s.x * 0.5 - 260.0, s.y * 0.28, 520.0, 52.0, Color(0.6, 0.7, 1.0))
-
-func _draw_end(s: Vector2) -> void:
-	var acc := Color(1.0, 0.85, 0.35) if end_won else Color(0.9, 0.25, 0.25)
-	_draw_bg(s, acc)
-	_txt(Vector2(0, s.y * 0.14), "ПОБЕДА! ТЫ ВЫБРАЛСЯ ИЗ ГЛУБИН" if end_won else "ТЫ ПОГИБ", 46, acc, s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_txt(Vector2(0, s.y * 0.14 + 70), end_stats, 20, Color(0.92, 0.9, 0.88), s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_txt(Vector2(0, s.y * 0.14 + 130), "Золото сохранено — потрать его в таверне у торговцев улучшений.", 16, Color(1.0, 0.85, 0.35), s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_menu(s.x * 0.5 - 200.0, s.y * 0.48, 400.0, 52.0, acc)
-
-func _draw_help(s: Vector2) -> void:
-	_draw_bg(s, Color(0.6, 0.7, 1.0))
-	var t := "КАК ИГРАТЬ\n\nЦЕЛЬ. На карте мира выбери локацию: в каждой несколько этажей, на последнем — босс. Победил — локация пройдена, открываются новые. Заблудился — через минуту появится компас к выходу.\n\nОПАСНОСТИ. Сталактиты срываются с потолка (смотри на дрожь и тень), в пещерах бывают обвалы, плиты спускают валуны и дротики, треснувший пол проваливается. За дверями бывает засада или руна. Пропасть ведёт на этаж ниже — можно прыгнуть, но больно. Кто долго бродит, к тому приходят стаи охотников.\n\nФИЗИКА. V — пинок: отбрасывает врагов в стены, пропасти и лаву, выбивает двери, ломает бочки.\n\nТАВЕРНА. Золото сохраняется — трать его у торговцев в таверне на постоянные улучшения. Вещи и реликвии живут только один забег.\n\nУПРАВЛЕНИЕ. WASD · Shift бег · мышь обзор · ЛКМ удар/выстрел · ПКМ или F щит (вовремя — парирование) · V пинок · 1-6 / колесо хотбар · Q лечение · E действие · Tab/I инвентарь · M карта · Esc пауза."
-	_txt(Vector2(s.x * 0.08, s.y * 0.03), t, 16, Color.WHITE, s.x * 0.84)
-	_draw_menu(s.x * 0.5 - 160.0, s.y - 80.0, 320.0, 52.0, Color(0.6, 0.7, 1.0))
+	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
+	hud_ui.set_info("Ур. %d   Золото %d   Этаж %d/%d" % [level, int(sv["gold"]), run_floor, last_floor])
+	var eff: Array = []
+	for key: String in timed.keys():
+		var tn: Array = TIMED_NAMES.get(key, [key, Color.WHITE])
+		eff.append("%s  %d с" % [tn[0], int(ceil(float(timed[key])))])
+	hud_ui.set_effects(eff)
+	var w := _weapon()
+	hud_ui.set_weapon(_iname(w), RARITY_COLORS[int(w.get("rarity", 0))], blocking)
+	hud_ui.set_interact(_interact_text(cur_interact) if not cur_interact.is_empty() else "")
+	hud_ui.set_banner(banner_text, banner_t)
+	var fb := focus_t > 0.0 and not focus_enemy.is_empty() and float(focus_enemy["hp"]) > 0.0
+	if fb:
+		var boss := String(focus_enemy["kind"]) == "boss"
+		hud_ui.set_boss(String(focus_enemy["name"]), float(focus_enemy["hp"]) / float(focus_enemy["max_hp"]), biome["glow"] if boss else Color(0.8, 0.2, 0.2), true)
+	else:
+		hud_ui.set_boss("", 0.0, Color.WHITE, false)
 
 func _bar(pos: Vector2, size: Vector2, ratio: float, col: Color, text: String) -> void:
 	overlay.draw_rect(Rect2(pos - Vector2(2, 2), size + Vector2(4, 4)), Color(0, 0, 0, 0.6))
@@ -119,43 +111,15 @@ func _draw_hud(s: Vector2) -> void:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(1.0, 1.0, 1.0, relic_flash * 0.25))
 	if scr != "play":
 		return
-	overlay.draw_circle(c, 2.5, Color(1, 1, 1, 0.85))
-	# полосы
-	_bar(Vector2(20, 20), Vector2(260, 20), player_hp / max_hp, Color(0.75, 0.12, 0.15), "Здоровье %d / %d" % [int(ceil(player_hp)), int(max_hp)])
-	_bar(Vector2(20, 48), Vector2(260, 10), stamina / MAX_STAMINA, Color(0.9, 0.75, 0.2) if guard_break <= 0.0 else Color(0.5, 0.4, 0.2), "")
-	_bar(Vector2(20, 64), Vector2(260, 10), mana / max_mana, Color(0.25, 0.45, 1.0), "")
-	_bar(Vector2(20, 80), Vector2(260, 5), float(xp) / float(_xp_need()), Color(0.5, 1.0, 0.4), "")
-	_txt(Vector2(20, 90), "Ур. %d   Золото %d   Этаж %d/%d" % [level, int(sv["gold"]), run_floor, last_floor], 15, Color(1.0, 0.9, 0.6))
 	# реликвии
-	var rx := 20.0
-	var ry := 116.0
+	var rx := s.x - 202.0
+	var ry := 210.0
 	for id: String in relics:
 		overlay.draw_texture_rect(_relic_tex(id), Rect2(rx, ry, 24, 24), false)
 		rx += 26.0
-		if rx > 270.0:
-			rx = 20.0
+		if rx > s.x - 40.0:
+			rx = s.x - 202.0
 			ry += 26.0
-	# эффекты
-	var ty := ry + 32.0
-	for key: String in timed.keys():
-		var tn: Array = TIMED_NAMES.get(key, [key, Color.WHITE])
-		_txt(Vector2(20, ty), "%s  %d с" % [tn[0], int(ceil(float(timed[key])))], 14, tn[1])
-		ty += 20.0
-	# хотбар
-	var w := _weapon()
-	_txt(Vector2(0, s.y - 104), _iname(w), 16, RARITY_COLORS[int(w.get("rarity", 0))], s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	if blocking:
-		_txt(Vector2(0, s.y - 126), "БЛОК", 15, Color(0.8, 0.9, 1.0), s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	# враг в фокусе
-	if focus_t > 0.0 and not focus_enemy.is_empty() and float(focus_enemy["hp"]) > 0.0:
-		var boss := String(focus_enemy["kind"]) == "boss"
-		var bw := 520.0 if boss else 360.0
-		var bp := Vector2(c.x - bw * 0.5, 40.0)
-		_bar(bp, Vector2(bw, 14 if boss else 10), float(focus_enemy["hp"]) / float(focus_enemy["max_hp"]), biome["glow"] if boss else Color(0.8, 0.2, 0.2), "")
-		_txt(Vector2(bp.x, bp.y - 24), String(focus_enemy["name"]), 16, Color(1, 0.9, 0.85), bw, HORIZONTAL_ALIGNMENT_CENTER)
-	# подсказка взаимодействия
-	if not cur_interact.is_empty():
-		_txt(Vector2(0, s.y * 0.6), _interact_text(cur_interact), 18, Color(1.0, 0.95, 0.75), s.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# пинок
 	if kick_t > 0.0:
 		var kp := sin(kick_t / 0.25 * PI)
@@ -185,9 +149,6 @@ func _draw_hud(s: Vector2) -> void:
 			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(d3.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
 	if falling > 0.0:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(falling * 1.6, 0.0, 0.95)))
-	if banner_t > 0.0:
-		var a := clampf(banner_t, 0.0, 1.0)
-		_txt(Vector2(230, 110), banner_text, 22, Color(1, 1, 1, a), s.x - 460.0, HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_map(s)
 
 func _layout_hud() -> void:
@@ -290,24 +251,3 @@ func _heart(p: Vector2, sz: float, col: Color) -> void:
 	overlay.draw_circle(p + Vector2(sz * 0.25, 0), sz * 0.28, col)
 	overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-sz * 0.5, sz * 0.08), p + Vector2(sz * 0.5, sz * 0.08), p + Vector2(0, sz * 0.62)]), col)
 
-func _draw_bg(s: Vector2, acc: Color) -> void:
-	overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0.04, 0.025, 0.06))
-	for i in 7:
-		var a := _t * 0.15 + float(i) * 0.9
-		overlay.draw_circle(Vector2(s.x * (0.5 + 0.45 * sin(a * 1.3 + float(i))), s.y * (0.5 + 0.4 * cos(a))), s.y * (0.2 + 0.05 * float(i % 3)), Color(acc.r, acc.g, acc.b, 0.045))
-	overlay.draw_rect(Rect2(0, s.y - 6, s.x, 6), Color(acc.r, acc.g, acc.b, 0.5))
-
-func _draw_menu(x: float, y: float, w: float, h: float, acc: Color, from: int = 0) -> void:
-	var mp := overlay.get_local_mouse_position()
-	for i in range(from, menu.size()):
-		var r := Rect2(x, y + float(i - from) * h, w, h - 6.0)
-		rects.append(r)
-		var hov := r.has_point(mp)
-		overlay.draw_rect(r, Color(acc.r * 0.3, acc.g * 0.3, acc.b * 0.3, 0.95) if hov else Color(0.07, 0.04, 0.09, 0.92))
-		overlay.draw_rect(r, acc if hov else acc.darkened(0.55), false, 2.0)
-		_txt(r.position + Vector2(14, (h - 6.0 - 20.0) * 0.5 - 2.0), "[%d] %s" % [i + 1, menu[i]], 18, Color.WHITE if hov else Color(0.88, 0.84, 0.92), w - 24.0)
-
-func _draw_plain(s: Vector2) -> void:
-	_draw_bg(s, Color(1.0, 0.3, 0.3))
-	_txt(Vector2(0, s.y * 0.28), dlg, 28, Color.WHITE, s.x, HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_menu(s.x * 0.5 - 200.0, s.y * 0.42, 400.0, 52.0, Color(1.0, 0.3, 0.3))

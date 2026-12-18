@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="1_mcyrc"]
+
+[resource]
+script = ExtResource("1_mcyrc")
+id = "shield"
+title = "Оберег"
+description = "щит на уровень лучше"
+price = 110
+shield_upgrade = 1

@@ -136,3 +136,15 @@ func _set_menu(labels: Array, ids: Array) -> void:
 
 func _set_scr(s: String) -> void:
 	pass  # → dungeon.gd
+
+func _connect_ui() -> void:
+	pass
+
+func _emit_voxels(_st: SurfaceTool, _c: Vector2i, _wcol: Color, _ccol: Color) -> void:
+	pass
+
+func _dig(_pos: Vector3, _radius: float) -> bool:
+	return false
+
+func _ray_solid(_from: Vector3, _dir: Vector3, _max_dist: float) -> Vector3:
+	return Vector3.INF

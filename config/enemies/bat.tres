@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_bpuqc"]
+
+[resource]
+script = ExtResource("1_bpuqc")
+id = "bat"
+title = "Нетопырь"
+hp = 5.0
+speed = 3.6
+reach = 1.4
+windup = 0.3
+xp = 4
+hover_m = 1.3

@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_qm286"]
+[ext_resource type="Script" path="res://scripts/ui/settings_panel.gd" id="2_i3lpr"]
+
+[node name="SettingsPanel" type="Control" unique_id=163648491]
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_qm286")
+script = ExtResource("2_i3lpr")
+
+[node name="Center" type="CenterContainer" parent="." unique_id=1502524842]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center" unique_id=371239049]
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel" unique_id=852058531]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="Label" parent="Center/Panel/VBox" unique_id=2131922301]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "НАСТРОЙКИ"
+horizontal_alignment = 1
+
+[node name="SensRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=160341758]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Center/Panel/VBox/SensRow" unique_id=85781191]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+text = "Чувствительность мыши"
+
+[node name="Sens" type="HSlider" parent="Center/Panel/VBox/SensRow" unique_id=1906318266]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 0.25
+max_value = 3.0
+step = 0.05
+value = 0.25
+
+[node name="SensValue" type="Label" parent="Center/Panel/VBox/SensRow" unique_id=951478233]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="FovRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=1869297536]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Center/Panel/VBox/FovRow" unique_id=208925589]
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+text = "Поле зрения"
+
+[node name="Fov" type="HSlider" parent="Center/Panel/VBox/FovRow" unique_id=53669398]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+min_value = 60.0
+max_value = 110.0
+value = 60.0
+
+[node name="FovValue" type="Label" parent="Center/Panel/VBox/FovRow" unique_id=940817097]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="Fullscreen" type="CheckButton" parent="Center/Panel/VBox" unique_id=133456027]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Полный экран"
+
+[node name="Reset" type="Button" parent="Center/Panel/VBox" unique_id=1246376684]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Сбросить весь прогресс"
+
+[node name="Back" type="Button" parent="Center/Panel/VBox" unique_id=1265746377]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Назад"
+
+[node name="ResetConfirm" type="ConfirmationDialog" parent="." unique_id=1427342595]
+unique_name_in_owner = true
+title = "Сброс"
+ok_button_text = "Да, удалить"
+dialog_text = "Удалить весь прогресс: золото, улучшения, пройденные локации?"
+cancel_button_text = "Нет"

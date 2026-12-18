@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_4inpj"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="2_8fwbo"]
+[ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="3_2rlsb"]
+[ext_resource type="Script" path="res://scripts/ui/settings_panel.gd" id="4_coo1x"]
+[ext_resource type="PackedScene" path="res://scenes/ui/help_panel.tscn" id="5_2jkta"]
+[ext_resource type="Script" path="res://scripts/ui/help_panel.gd" id="6_ht4ye"]
+
+[node name="PauseMenu" type="Control" unique_id=1144759417]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_4inpj")
+script = ExtResource("2_8fwbo")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=305295355]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.01, 0.03, 0.65)
+
+[node name="Center" type="CenterContainer" parent="." unique_id=1735457903]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Box" type="PanelContainer" parent="Center" unique_id=1702601860]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Box" unique_id=1861378538]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="Center/Box/VBox" unique_id=712459796]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "ПАУЗА"
+horizontal_alignment = 1
+
+[node name="Info" type="Label" parent="Center/Box/VBox" unique_id=716952641]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+
+[node name="Resume" type="Button" parent="Center/Box/VBox" unique_id=599103308]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Продолжить"
+
+[node name="Inventory" type="Button" parent="Center/Box/VBox" unique_id=582578371]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Инвентарь"
+
+[node name="Help" type="Button" parent="Center/Box/VBox" unique_id=588436023]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Как играть"
+
+[node name="Settings" type="Button" parent="Center/Box/VBox" unique_id=1580053033]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Настройки"
+
+[node name="Leave" type="Button" parent="Center/Box/VBox" unique_id=1498245984]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Сдаться (вернуться в таверну)"
+
+[node name="MainMenu" type="Button" parent="Center/Box/VBox" unique_id=738721269]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Главное меню"
+
+[node name="SettingsPanel" type="Control" parent="." unique_id=163648491 instance=ExtResource("3_2rlsb")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_4inpj")
+script = ExtResource("4_coo1x")
+allow_reset = false
+
+[node name="HelpPanel" type="Control" parent="." unique_id=1877896373 instance=ExtResource("5_2jkta")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_4inpj")
+script = ExtResource("6_ht4ye")

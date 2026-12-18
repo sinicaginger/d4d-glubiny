@@ -6,7 +6,6 @@ extends "res://scripts/dungeon/11_combat.gd"
 
 func _new_run(c: int) -> void:
 	cls = clampi(c, 0, CLASSES.size() - 1)
-	var cid: String = CLASSES[cls]["id"]
 	loc = Game.run_loc.duplicate(true)
 	if loc.is_empty():
 		loc = {"id": "crypt", "name": "Забытая крипта", "biome": "crypt", "floors": 3, "tier": 0, "levels": []}
@@ -46,33 +45,39 @@ func _new_run(c: int) -> void:
 	for i in INV_SIZE:
 		inv.append({})
 	equip.clear()
-	var pk: Dictionary = sv["perks"]
-	var sh_lvl := 1 if pk.has("shield") else 0
-	match cid:
-		"warrior":
-			var sw := _make_weapon(0, "Меч")
-			sw["name"] = "Солдатский меч"
-			inv[0] = sw
-			sh_lvl += 1
-			S["hp"] = 10.0
-			S["armor"] = 1.0
-		"ranger":
-			inv[0] = _make_weapon(0, "Короткий лук")
-			inv[1] = _make_weapon(0, "Кинжал")
-			S["spd"] = 0.12
-			S["sregen"] = 5.0
-		"mage":
-			inv[0] = _make_weapon(0, "Посох льда")
-			inv[1] = _make_weapon(0, "Жезл искр")
-			S["mana"] = 30.0
-			S["mregen"] = 1.0
-			S["hp"] = -6.0
-		"rogue":
-			inv[0] = _make_weapon(0, "Кинжал")
-			inv[1] = _make_weapon(0, "Метательные ножи")
-			S["crit"] = 0.12
-			S["goldm"] = 1.25
-			sh_lvl = -1
+	# класс героя и купленные улучшения — из game_config (HeroClassDef, PerkDef)
+	var cdef: HeroClassDef = CLASSES[cls]["def"]
+	var perks := Game.owned_perks()
+	var slot := 0
+	for wn: String in cdef.start_weapons:
+		if slot < 2:
+			inv[slot] = _make_weapon(0, wn)
+			slot += 1
+	var sh_lvl := cdef.shield_level
+	S["hp"] = cdef.hp_bonus
+	S["armor"] = cdef.armor_bonus
+	S["mana"] = cdef.mana_bonus
+	S["mregen"] = cdef.mana_regen_bonus
+	S["spd"] = cdef.speed_bonus
+	S["sregen"] = cdef.stamina_regen_bonus
+	S["crit"] = cdef.crit_bonus
+	S["goldm"] = (1.0 + cdef.gold_bonus) * CFG.gold_mult
+	var heals := 1
+	for p: PerkDef in perks:
+		S["hp"] = float(S["hp"]) + p.hp_bonus
+		S["mana"] = float(S["mana"]) + p.mana_bonus
+		S["armor"] = float(S["armor"]) + p.armor_bonus
+		S["dmg"] = float(S["dmg"]) + p.damage_bonus
+		S["spd"] = float(S["spd"]) + p.speed_bonus
+		S["goldm"] = float(S["goldm"]) + p.gold_bonus
+		S["sregen"] = float(S["sregen"]) + STAMINA_REGEN * p.stamina_regen_bonus
+		S["luck"] = float(S["luck"]) + p.luck_bonus
+		S["shop"] = float(S["shop"]) * (1.0 - p.shop_discount)
+		heals += p.extra_heal_potions
+		if p.reveal_map:
+			S["map"] = true
+		if sh_lvl >= 0:
+			sh_lvl += p.shield_upgrade
 	if sh_lvl >= 0:
 		var shs := [{"slot": "shield", "rarity": 0, "name": "Деревянный щит", "block": 0.75, "angle": 80.0, "smult": 1.25, "slow": 0.65, "armor": 1.0, "value": 10},
 			{"slot": "shield", "rarity": 1, "name": "Железный щит", "block": 0.88, "angle": 85.0, "smult": 1.0, "slow": 0.6, "armor": 2.0, "value": 30},
@@ -81,32 +86,7 @@ func _new_run(c: int) -> void:
 		_shield_look(sh)
 		equip["shield"] = sh
 	equip["body"] = {"slot": "body", "rarity": 0, "name": "Потёртая стёганка", "armor": 2.0, "value": 8, "icon": "chest", "ov": (ARMOR_TINT[0] as Dictionary).duplicate()}
-	var heals := 1 + (1 if pk.has("potion") else 0) + (1 if pk.has("potion2") else 0)
 	inv[2] = _make_heal(heals)
-	if pk.has("hp"):
-		S["hp"] = float(S["hp"]) + 10.0
-	if pk.has("hp2"):
-		S["hp"] = float(S["hp"]) + 15.0
-	if pk.has("mana"):
-		S["mana"] = float(S["mana"]) + 20.0
-	if pk.has("gold"):
-		S["goldm"] = float(S["goldm"]) + 0.25
-	if pk.has("dmg"):
-		S["dmg"] = float(S["dmg"]) + 0.15
-	if pk.has("dmg2"):
-		S["dmg"] = float(S["dmg"]) + 0.15
-	if pk.has("map"):
-		S["map"] = true
-	if pk.has("spd"):
-		S["spd"] = float(S["spd"]) + 0.08
-	if pk.has("dash"):
-		S["sregen"] = float(S["sregen"]) + STAMINA_REGEN * 0.3
-	if pk.has("luck"):
-		S["luck"] = float(S["luck"]) + 0.08
-	if pk.has("armor"):
-		S["armor"] = float(S["armor"]) + 2.0
-	if pk.has("merchant"):
-		S["shop"] = 0.8
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana
@@ -115,7 +95,7 @@ func _new_run(c: int) -> void:
 	_save()
 	_set_scr("play")
 	_build_floor()
-	if pk.has("relic"):
+	if perks.any(func(p: PerkDef) -> bool: return p.start_relic):
 		_apply_relic(_roll_relic())
 	_say("%s · этаж 1/%d\nИщи люк вниз. Бей бочки — в них золото. Алтари хранят реликвии." % [loc["name"], last_floor], 6.0)
 
@@ -159,13 +139,10 @@ func _end_run(won: bool) -> void:
 	if won:
 		Game.mark_cleared(String(loc.get("id", "")))
 	_save()
-	if String(loc.get("return", "")) != "":
-		_set_menu(["Вернуться в редактор", "В таверну", "Главное меню"], ["return", "tavern", "title"])
-	else:
-		_set_menu(["Вернуться в таверну", "Главное меню"], ["tavern", "title"])
+	end_ui.open(won, end_stats, String(loc.get("return", "")) != "")
 
 func _make_theme() -> Dictionary:
-	var b: Dictionary = BIOMES.get(String(loc.get("biome", "crypt")), BIOMES["crypt"])
+	var b: Dictionary = Game.biome(String(loc.get("biome", "crypt")))
 	biome = b
 	var wall: Color = b["wall"]
 	var fl: Color = b["floor"]
@@ -189,6 +166,9 @@ func _clear_world() -> void:
 	fx.clear()
 	torch_lights.clear()
 	crack_nodes.clear()
+	vox_cells.clear()
+	vox_layers.clear()
+	debris_nodes.clear()
 	focus_enemy = {}
 
 func _build_floor() -> void:

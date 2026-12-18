@@ -4,93 +4,44 @@ extends "res://scripts/dungeon/13_hud.gd"
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
+# окна интерфейса — сцены из scenes/ui (лежат в dungeon.tscn → Menus)
+
+func _connect_ui() -> void:
+	pause_ui.resumed.connect(func() -> void:
+		_apply_settings()
+		_set_scr("play"))
+	pause_ui.inventory_requested.connect(func() -> void: _open_inv(false))
+	pause_ui.leave_requested.connect(func() -> void:
+		scr = "play"
+		_end_run(false))
+	pause_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
+	end_ui.tavern_requested.connect(func() -> void: _leave_to(Game.SCENE_TAVERN))
+	end_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
+	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_TAVERN))))
+
 func _set_scr(s: String) -> void:
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
+	pause_ui.visible = s == "pause"
+	end_ui.visible = s == "end"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
 
 # переход в другую сцену (таверна, главное меню)
 func _leave_to(scene_path: String) -> void:
-	Engine.time_scale = 1.0
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_save()
-	get_tree().change_scene_to_file(scene_path)
-
-func _go_settings() -> void:
-	_set_scr("settings")
-	_set_menu(["Чувствительность мыши: %.1f  (клик — больше)" % float(sv.get("sens", 1.0)),
-		"Поле зрения: %d°  (клик — шире)" % int(sv.get("fov", 78.0)),
-		"Полный экран: %s" % ("да" if bool(sv.get("full", false)) else "нет"), "Назад"], ["sens", "fov", "full", "back"])
+	Game.go(scene_path)
 
 func _go_pause() -> void:
 	_set_scr("pause")
-	dlg = ""
-	_set_menu(["Продолжить", "Инвентарь", "Как играть", "Настройки", "Сдаться (вернуться в таверну)"], ["resume", "inv", "help", "settings", "quit"])
-
-func _pick(i: int) -> void:
-	if i < 0 or i >= menu.size():
-		return
-	var id := menu_ids[i]
-	match scr:
-		"settings":
-			match id:
-				"sens":
-					var v := float(sv.get("sens", 1.0)) + 0.25
-					sv["sens"] = 0.25 if v > 3.01 else v
-				"fov":
-					var fv := float(sv.get("fov", 78.0)) + 6.0
-					sv["fov"] = 66.0 if fv > 102.0 else fv
-				"full":
-					sv["full"] = not bool(sv.get("full", false))
-				"back":
-					_save()
-					_go_pause()
-					return
-			_apply_settings()
-			_save()
-			_go_settings()
-		"help":
-			_go_pause()
-		"end":
-			match id:
-				"return": _leave_to(String(loc["return"]))
-				"tavern": _leave_to(Game.SCENE_TAVERN)
-				"title": _leave_to(Game.SCENE_MENU)
-		"pause":
-			match id:
-				"resume": _set_scr("play")
-				"inv": _open_inv(false)
-				"help":
-					_set_scr("help")
-					_set_menu(["Назад"], ["back"])
-				"settings":
-					_go_settings()
-				"quit":
-					scr = "play"
-					_end_run(false)
-
-func _back() -> void:
-	match scr:
-		"end": _leave_to(String(loc.get("return", Game.SCENE_TAVERN)))
-		"help": _go_pause()
-		"settings":
-			_save()
-			_go_pause()
-		"pause": _set_scr("play")
+	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
-	if ev is InputEventKey and ev.pressed and not ev.echo:
-		var k := int((ev as InputEventKey).physical_keycode)
-		if k >= KEY_1 and k <= KEY_9:
-			_pick(k - KEY_1)
-		elif k == KEY_ESCAPE:
-			_back()
-	if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-		var mp := overlay.get_local_mouse_position()
-		for i in rects.size():
-			if rects[i].has_point(mp):
-				_pick(i)
-				return
+	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
+		if scr == "pause":
+			pause_ui.back()
+		elif scr == "end":
+			_leave_to(String(loc.get("return", Game.SCENE_TAVERN)))
 
 # ───────────────────────── ВВОД ─────────────────────────
 
@@ -207,7 +158,7 @@ func _physics_process(delta: float) -> void:
 	kick_cd = maxf(0.0, kick_cd - delta)
 	kick_t = maxf(0.0, kick_t - delta)
 	floor_time += delta
-	if not compass_on and floor_time > 50.0:
+	if not compass_on and floor_time > CFG.compass_after_sec:
 		compass_on = true
 		_say("Чутьё подсказывает дорогу: стрелка вверху показывает путь к выходу.", 3.5)
 	# падение в пропасть
@@ -339,6 +290,7 @@ func _physics_process(delta: float) -> void:
 func _process(_d: float) -> void:
 	if scr == "play" or scr == "pause":
 		_layout_hud()
+		_update_hud_ui()
 	if inv_root.visible and held_icon.visible:
 		held_icon.position = inv_root.get_local_mouse_position() - Vector2(22, 22)
 	if inv_root.visible and (not held.is_empty()) != held_icon.visible:

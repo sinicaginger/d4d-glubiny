@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="1_y2cn3"]
+
+[resource]
+script = ExtResource("1_y2cn3")
+id = "hp2"
+title = "Стальное сердце"
+description = "ещё +15 к здоровью"
+price = 220
+hp_bonus = 15.0

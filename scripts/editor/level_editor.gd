@@ -2,11 +2,11 @@ extends Control
 # РЕДАКТОР УРОВНЕЙ. Рисуешь клетками, сохраняешь в res://levels/*.txt и сразу играешь.
 #   ЛКМ — рисовать выбранным, ПКМ — стереть (стена), Shift+ЛКМ (тянуть) — прямоугольник,
 #   G — заливка области, Ctrl+Z — отменить, колесо — сменить кисть, Esc — в меню.
-# Формат файла и все символы — в scripts/data/level_file.gd. Уровень можно повесить на карту мира:
-# в сцене world_map.tscn у локации заполни поле levels.
+# Формат файла и все символы — в scripts/data/level_file.gd.
+#   «+ В игру» — добавляет уровень в локацию target_location (res://config/locations/<id>.tres → levels).
+#   «→ Сцена» — сохраняет уровень ещё и как сцену levels/<имя>.tscn: дальше её можно править в редакторе Godot (GridMap).
 
 const LevelFile = preload("res://scripts/data/level_file.gd")
-const GameData = preload("res://scripts/data/game_data.gd")
 const UiDraw = preload("res://scripts/common/ui_draw.gd")
 const W := 64
 const H := 64
@@ -26,6 +26,7 @@ var rect_start := Vector2i(-1, -1)
 var hover_cell := Vector2i(-1, -1)
 var buttons: Array = []      # [Rect2, id]
 var open_list: Array = []    # файлы для «Открыть»
+@export var target_location := "tower"   ## куда «+ В игру» добавляет уровень
 var name_edit: LineEdit
 var path_edit: LineEdit
 
@@ -126,6 +127,40 @@ func _play() -> void:
 		return
 	Game.start_run({"id": "editor_test", "name": String(lv.get("name", "Свой уровень")), "biome": String(lv.get("biome", "crypt")),
 		"floors": 1, "tier": 0, "levels": [path], "return": Game.SCENE_EDITOR}, Game.run_cls)
+
+# добавить уровень в локацию из game_config (по умолчанию «Башня мастера»)
+func _add_to_game() -> void:
+	if not _save():
+		return
+	for l in Game.locations():
+		if l.id == target_location:
+			if not l.levels.has(path):
+				l.levels.append(path)
+			var e := ResourceSaver.save(l)
+			if e == OK:
+				_say("Уровень добавлен в «%s» (этажей: %d). Выбери это место у двери таверны." % [l.title, l.levels.size()])
+			else:
+				_say("Добавлено до перезапуска (не удалось записать %s — запусти игру из редактора Godot)." % l.resource_path)
+			return
+	_say("Нет локации с id «%s» в game_config." % target_location)
+
+# сохранить как сцену Godot (GridMap), чтобы дорабатывать в редакторе
+func _export_scene() -> void:
+	if not _save():
+		return
+	lv["rows"] = _rows_to_save()
+	var root: Node = DungeonLevel.from_level_dict(lv)
+	root.name = path.get_file().get_basename().to_pascal_case()
+	var ps := PackedScene.new()
+	ps.pack(root)
+	root.free()
+	var out := path.get_basename() + ".tscn"
+	if not out.begins_with("res://"):
+		out = "res://levels/" + out.get_file()
+	if ResourceSaver.save(ps, out) == OK:
+		_say("Сцена сохранена: %s — открой её в Godot и рисуй дальше в GridMap." % out)
+	else:
+		_say("Не удалось сохранить сцену %s (нужен запуск из редактора Godot)." % out)
 
 func _say(t: String) -> void:
 	msg = t
@@ -259,9 +294,11 @@ func _button(id: String) -> void:
 				_say("В res://levels/ и user://levels/ пока нет уровней.")
 		"save": _save()
 		"play": _play()
+		"addgame": _add_to_game()
+		"scene": _export_scene()
 		"menu": Game.go(Game.SCENE_MENU)
 		"biome":
-			var bs: Array = GameData.BIOMES.keys()
+			var bs: Array = Game.biomes.keys()
 			lv["biome"] = bs[(bs.find(String(lv.get("biome", "crypt"))) + 1) % bs.size()]
 		"ceil-":
 			lv["ceiling"] = clampf(float(lv.get("ceiling", 3.6)) - 0.4, 2.4, 12.0)
@@ -298,13 +335,13 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.06, 0.08))
 	# панель кнопок
 	var bx := 8.0
-	for b in [["Новый", "new"], ["Открыть", "open"], ["Сохранить", "save"], ["▶ Играть", "play"], ["В меню", "menu"]]:
-		_btn(Rect2(bx, 8, 104, 30), b[0], b[1], false, Color(0.5, 1.0, 0.6) if b[1] == "play" else ACC)
-		bx += 110.0
+	for b in [["Новый", "new"], ["Открыть", "open"], ["Сохранить", "save"], ["▶ Играть", "play"], ["+ В игру", "addgame"], ["→ Сцена", "scene"], ["В меню", "menu"]]:
+		_btn(Rect2(bx, 8, 98, 30), b[0], b[1], false, Color(0.5, 1.0, 0.6) if b[1] == "play" else ACC)
+		bx += 103.0
 	if msg_t > 0.0:
 		UiDraw.txt(self, Vector2(bx + 10, 14), msg, 14, Color(1, 0.95, 0.7, clampf(msg_t, 0.0, 1.0)))
 	# сетка
-	var bc: Dictionary = GameData.BIOMES.get(String(lv.get("biome", "crypt")), GameData.BIOMES["crypt"])
+	var bc: Dictionary = Game.biome(String(lv.get("biome", "crypt")))
 	draw_rect(Rect2(origin - Vector2(2, 2), Vector2(W, H) * cs + Vector2(4, 4)), Color(0.3, 0.3, 0.35))
 	for y in H:
 		var r: String = grid[y]

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LocationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/location_def.gd" id="1_gqmft"]
+
+[resource]
+script = ExtResource("1_gqmft")
+id = "forge"
+title = "Огненная кузня"
+description = "Лава, бесы и големы. Владыка кузни куёт оружие для Бездны."
+biome = "forge"
+tier = 3
+requires = Array[String](["shroom", "flooded"])

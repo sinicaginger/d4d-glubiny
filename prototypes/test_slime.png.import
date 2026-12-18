@@ -3,7 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1uvcqnnk4tsc"
-path="res://.godot/imported/test_slime.png-ec3365155bbd83582b1dff3786cb9ca5.ctex"
+path="res://.godot/imported/test_slime.png-c2c09ffe314eabaeb49275baafaba3b3.ctex"
 metadata={
 "vram_texture": false
 }
@@ -11,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://prototypes/test_slime.png"
-dest_files=["res://.godot/imported/test_slime.png-ec3365155bbd83582b1dff3786cb9ca5.ctex"]
+dest_files=["res://.godot/imported/test_slime.png-c2c09ffe314eabaeb49275baafaba3b3.ctex"]
 
 [params]
 
@@ -26,6 +26,8 @@ compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1
+mipmaps/preserve_alpha_test_coverage=false
+mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
 process/channel_remap/red=0

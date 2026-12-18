@@ -14,6 +14,7 @@ func _ready() -> void:
 	_init_scene()
 	_init_hud()
 	_init_inventory()
+	_connect_ui()
 	_apply_settings()
 	_new_run(Game.run_cls)
 
@@ -132,6 +133,8 @@ func _mk_label(pos: Vector2, fsize: int, parent: Node, col := Color.WHITE, outli
 	if outline:
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 5)
+	else:
+		l.add_theme_constant_override("outline_size", 0)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
