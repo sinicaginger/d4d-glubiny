@@ -209,6 +209,9 @@ func _draw_hud(s: Vector2) -> void:
 		var kp := sin(kick_t / 0.25 * PI)
 		var bsz := minf(s.y * 0.42, 300.0)
 		overlay.draw_texture_rect(_tex("boots"), Rect2(Vector2(c.x - bsz * 0.3, s.y - bsz * 0.35 * kp - 10.0), Vector2(bsz, bsz)), false)
+	# строительный жезл: сколько кубиков осталось
+	if _bld_active():
+		_txt(Vector2(c.x - 100.0, c.y + 22.0), "кубики: %d" % bld_left, 14, Color(0.6, 1.0, 0.8) if bld_left > 0 else Color(1.0, 0.5, 0.4), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
 	# компас к выходу (появляется, если долго бродишь)
 	if compass_on:
 		var tgt := Vector3.INF

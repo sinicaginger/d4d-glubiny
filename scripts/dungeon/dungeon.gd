@@ -181,7 +181,7 @@ func _physics_process(delta: float) -> void:
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	guard_break = maxf(0.0, guard_break - delta)
 	var want_block := (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured) or Input.is_physical_key_pressed(KEY_F)
-	want_block = want_block and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3
+	want_block = want_block and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
 	if want_block and not blocking:
 		block_t = 0.0
 	blocking = want_block
@@ -258,6 +258,7 @@ func _physics_process(delta: float) -> void:
 
 	if captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_attack()
+	_bld_update(delta)
 	if swing_pending and swing_t < 0.78:
 		swing_pending = false
 		_do_melee_hit()

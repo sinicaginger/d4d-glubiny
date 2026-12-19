@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/11_combat.gd"
+extends "res://scripts/dungeon/11b_builder.gd"
 # ГЛУБИНЫ · подземелье · забег: старт, этажи, конец забега, расстановка объектов
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -105,8 +105,12 @@ func _new_run(c: int) -> void:
 		_weapon_mod(spare, String(spare.get("g", "m")))
 	if slot < 2:
 		inv[slot] = spare
-	else:
+	elif not CFG.builder:
 		inv[5] = spare
+	else:
+		inv[HOTBAR] = spare   # в рюкзак: слот 6 хотбара — строительный жезл
+	if CFG.builder:
+		inv[5] = _make_builder()
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana
@@ -199,6 +203,7 @@ func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 
 func _clear_world() -> void:
 	key_holder = {}
+	_bld_reset()
 	for c in world_root.get_children():
 		c.queue_free()
 	for o in orb_nodes:

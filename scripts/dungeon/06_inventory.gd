@@ -75,7 +75,7 @@ func _open_inv(shop: bool) -> void:
 
 func _close_inv() -> void:
 	if not held.is_empty():
-		if not _add_to_inv(held):
+		if not _add_to_inv(held) and not held.has("keep"):
 			_drop_item(player.global_position + _look_flat(), held, true)
 		held = {}
 	_recalc()
@@ -185,7 +185,9 @@ func _slot_input(ev: InputEvent, kind: String, key: Variant) -> void:
 		if cur.is_empty():
 			return
 		var slot: String = cur["slot"]
-		if scr == "shop" and kind == "inv":
+		if scr == "shop" and kind == "inv" and cur.has("keep"):
+			detail_label.text = "Это не продаётся"
+		elif scr == "shop" and kind == "inv":
 			var price := int(cur["value"]) / 2
 			sv["gold"] = int(sv["gold"]) + price
 			if cur.has("count") and int(cur["count"]) > 1:
@@ -228,6 +230,9 @@ func _inv_bg_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and not held.is_empty():
 		var win: Panel = inv_root.get_node("win")
 		if not Rect2(win.position, win.size).has_point((ev as InputEventMouseButton).position):
+			if held.has("keep"):
+				detail_label.text = "%s остаётся с тобой" % _iname(held)
+				return
 			_drop_item(player.global_position + _look_flat() * 1.2, held, true)
 			detail_label.text = "Выброшено: %s" % _iname(held)
 			held = {}

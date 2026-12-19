@@ -9,6 +9,8 @@ func _attack() -> void:
 		return
 	var w := _weapon()
 	var typ: String = w.get("type", "melee")
+	if typ == "builder":
+		return   # строительный жезл работает в 11b_builder.gd (держать кнопки)
 	var dmg: float = float(w["dmg"]) + float(level - 1) * 0.5
 	var rate: float = maxf(0.3, float(S.get("rate", 1.0)))
 	var dir := -cam.global_transform.basis.z

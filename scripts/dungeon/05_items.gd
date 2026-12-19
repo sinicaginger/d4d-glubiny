@@ -325,6 +325,8 @@ func _item_desc(it: Dictionary) -> String:
 	var slot: String = it["slot"]
 	if slot == "relic":
 		return "Реликвия: %s — %s\nЦена %d зол." % [RELICS[it["id"]][0], RELICS[it["id"]][1], int(it["value"])]
+	if String(it.get("type", "")) == "builder":
+		return "%s — всегда с тобой. Держи левую кнопку: ставит кубики (к стене, в воздух перед собой, под ноги, если смотришь вниз). Держи правую: убирает кубики и копает стену. Осталось кубиков: %d" % [it["name"], bld_left]
 	if slot == "ammo":
 		return "Стрелы ×%d — для луков и арбалетов. Выпущенные стрелы часто можно подобрать снова." % int(it["count"])
 	if slot == "bomb":

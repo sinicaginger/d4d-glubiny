@@ -224,6 +224,7 @@ var prefab_mask := PackedByteArray()      # 1 — клетка комнаты-з
 var prefab_cache: Array[Dictionary] = []  # разобранные сцены из res://rooms
 var closet_cells: Dictionary = {}        # клетки тайников: их не засыпать, даже если за трещиной не пройти
 var floor_key := false                   # ключ от люка этого этажа (у стража выхода)
+var bld_left := 0                        # кубиков строительного жезла в запасе (11b_builder.gd)
 var key_holder: Dictionary = {}          # враг с ключом (для компаса)
 var path_detour := PackedInt32Array()    # на сколько клеток крюк через клетку по сравнению с прямым путём старт → люк (-1 — недоступна)
 var reach_fixes := 0                     # сколько запасных стремянок понадобилось на этаже (должно быть 0)

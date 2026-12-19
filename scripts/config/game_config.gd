@@ -170,6 +170,15 @@ extends Resource
 @export_range(10, 28) var cavern_size_max := 18
 @export_range(0.0, 1.0, 0.05) var cavern_lake := 0.3  ## озеро на дне: и шанс (+10%), и доля дна под водой
 
+@export_group("Строительный жезл")
+## всегда в слоте 6 хотбара. Левая кнопка (держать) — ставит кубики, правая — убирает их и копает стену
+@export var builder := true
+@export_range(0, 999) var builder_blocks := 60              ## кубиков на этаж (убранные возвращаются)
+@export_range(0.25, 2.0, 0.25) var builder_block := 0.5    ## размер кубика, м
+@export_range(2.0, 10.0, 0.5) var builder_reach := 5.0      ## на каком расстоянии ставит и копает
+@export_range(0.03, 1.0, 0.01) var builder_rate := 0.12     ## пауза между кубиками при удержании, с
+@export_range(0.2, 1.5, 0.05) var builder_dig_radius := 0.6 ## сколько выкапывает за раз
+
 @export_group("Воксельный вид")
 ## стены, пол и потолок из маленьких кубиков с неровными краями (как в Levers and Chests).
 ## Ходить можно там же, где и без галочки: меняется только вид.
