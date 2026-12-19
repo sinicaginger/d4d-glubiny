@@ -90,7 +90,10 @@ void vertex() {
 void fragment() {
 	vec3 p = wpos * cell / 16.0;
 	vec2 uv = abs(wnrm.y) > 0.5 ? p.xz : (abs(wnrm.x) > 0.5 ? p.zy : p.xy);
-	ALBEDO = COLOR.rgb * texture(tex, uv).rgb;
+	// цвета вершин заданы как в инспекторе (sRGB), а ALBEDO — линейный: переводим, иначе цвета биома бледнеют
+	vec3 c = COLOR.rgb;
+	vec3 lin = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
+	ALBEDO = lin * texture(tex, uv).rgb;
 	ROUGHNESS = 0.95;
 }
 """

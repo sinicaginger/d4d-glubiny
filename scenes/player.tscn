@@ -38,7 +38,7 @@ texture_filter = 0
 
 [node name="Lantern" type="OmniLight3D" parent="Head"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 0.1, 0.3)
-light_color = Color(1, 0.82, 0.6, 1)
+light_color = Color(1, 0.95, 0.88, 1)
 light_energy = 1.5
 shadow_enabled = true
 omni_range = 12.0

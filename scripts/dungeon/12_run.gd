@@ -192,7 +192,7 @@ func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 	var wall: Color = b["wall"]
 	var fl: Color = b["floor"]
 	var depth := float(run_floor - 1) * 0.05 + extra_dark
-	return {"wall": wall.darkened(depth), "floor": fl.darkened(depth), "cave": wall.lerp(Color(0.35, 0.32, 0.3), 0.35).darkened(depth),
+	return {"wall": wall.darkened(depth), "floor": fl.darkened(depth), "cave": wall.darkened(depth + 0.08),
 		"light": b["light"], "fog": b["fog"], "glow": b["glow"], "pit": b["pit"], "pn": b["pn"]}
 
 # ───────────────────────── ПОСТРОЕНИЕ ЭТАЖА ─────────────────────────
