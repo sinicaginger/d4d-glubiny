@@ -108,6 +108,10 @@ extends Resource
 @export_range(0.0, 1.5, 0.05) var burrow_wiggle := 0.7          ## насколько петляют коридоры (0 — почти прямые)
 ## коридоры между комнатами разной высоты на одном ярусе — плавные спуски ступенями по 0.5 м (не в «Коробках»)
 @export var tunnel_slopes := true
+@export_range(2.4, 8.0, 0.1) var tunnel_height := 3.4        ## высота каменного коридора, м
+@export_range(2.4, 8.0, 0.1) var cave_tunnel_height := 3.8   ## высота пещерного коридора и самого низкого места норы, м
+@export_range(0.0, 6.0, 0.1) var burrow_height_var := 1.8    ## на сколько метров нора местами выше (по шуму)
+@export_range(1, 3) var prefab_corridor_width := 1           ## ширина коридоров между готовыми комнатами, клеток по 2 м
 
 @export_subgroup("Ярусы и лестницы")
 @export_range(1, 4) var zones := 3                  ## ярусов на этаже: чем дальше от старта, тем ниже ярус

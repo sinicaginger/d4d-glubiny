@@ -385,7 +385,7 @@ func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 	var rng := gen_rng
 	if not _classic() or rng.randf() < CFG.straight_tunnels:
 		# каменный коридор с поворотом (иногда двойной ширины); в «Коробках» — всегда, в одну клетку
-		var ch := 3.4
+		var ch: float = CFG.tunnel_height
 		var w2 := _classic() and rng.randf() < CFG.wide_straight_chance
 		var cave := not _classic() and rng.randf() < 0.5   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
 		var p := a
@@ -426,7 +426,7 @@ func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 			pos.y = clampf(pos.y, 2.0, float(MAP_H) - 3.0)
 			var cx := int(pos.x)
 			var cy := int(pos.y)
-			var hh := 3.8 + (noise.get_noise_2d(float(cx) * 2.0, float(cy) * 2.0) + 0.5) * 1.8
+			var hh: float = CFG.cave_tunnel_height + (noise.get_noise_2d(float(cx) * 2.0, float(cy) * 2.0) + 0.5) * CFG.burrow_height_var
 			# без диагональных «щелей»: соединяем по стороне клетки
 			if cx != prev.x and cy != prev.y:
 				_carve(prev.x, cy, hh, true)
@@ -439,7 +439,7 @@ func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 				if sx != cx and sy != cy:
 					_carve(sx, cy, hh, true)
 				_carve(sx, sy, hh, true)
-		_carve(prev.x, b.y, 4.0, true)
+		_carve(prev.x, b.y, CFG.cave_tunnel_height + 0.2, true)
 		var py := b.y
 		var px := prev.x
 		while px != b.x:
