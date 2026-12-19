@@ -346,6 +346,7 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		root = _inst("res://scenes/entities/enemies/%s.tscn" % kind)
 	if root == null:
 		root = _inst("res://scenes/entities/enemy.tscn")
+	root.set_meta("enemy", true)   # воксельные модели врагов поворачиваются к игроку (13b_voxel_sprites.gd)
 	var spr := root.get_node_or_null("Sprite") as Sprite3D
 	if spr == null:
 		spr = _sprite3d(tex, px, hpx * px * 0.5)

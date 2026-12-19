@@ -83,6 +83,7 @@ func _tex(sname: String, over: Dictionary = {}) -> Texture2D:
 				c = over.get(ch, pal.get(ch, Color.MAGENTA))
 			img.set_pixel(x, y, c)
 	var tx := ImageTexture.create_from_image(img)
+	tx.resource_name = sname   # по этому имени ищется модель models/<имя>.vox (13b_voxel_sprites.gd)
 	tcache[key] = tx
 	return tx
 
