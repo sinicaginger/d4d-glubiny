@@ -35,6 +35,7 @@ func _gen_noise_map(want: int) -> void:
 	ceil_h.resize(n)
 	ceil_h.fill(4.0)
 	cave_map = PackedByteArray()
+	corr_map = PackedByteArray()
 	cave_map.resize(n)
 	cave_map.fill(0)
 	floor_h = PackedFloat32Array()

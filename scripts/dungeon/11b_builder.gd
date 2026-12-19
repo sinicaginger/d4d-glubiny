@@ -5,8 +5,9 @@ extends "res://scripts/dungeon/11_combat.gd"
 # Жезл всегда лежит в хотбаре (слот 6), выбросить и продать его нельзя. Запас не ограничен.
 # Кубики — того же размера и цвета, что стены (в воксельном виде — look_voxel и цвет биома, тот же материал).
 # Левая кнопка (держать):
-#   • смотришь вперёд — из точки, куда смотришь, вырастает «червь»: труба толщиной builder_radius тянется
-#     туда, куда поворачиваешь взгляд, со скоростью builder_speed, не дальше builder_reach от тебя;
+#   • смотришь в стену, пол или потолок — из этой точки к тебе растёт «червь», труба толщиной builder_radius;
+#     смотришь в пустоту — труба растёт от тебя вперёд, до builder_reach. Голова трубы всегда на линии прицела:
+#     поворачиваешь взгляд — труба гнётся в любую сторону (вверх, вбок, вниз, через пропасть). Скорость builder_speed;
 #   • смотришь круто вниз — под ногами растёт столб и поднимает тебя вверх.
 # Правая кнопка (держать) — стирает поставленное шаром builder_radius, а если там камень — выкапывает его.
 # Коллизия — столбики из кубиков, по кускам 4×4 м: стоять на построенном можно, враги ходят по карте клеток.
@@ -21,6 +22,8 @@ var bld_mat: ShaderMaterial
 var bld_t := 0.0
 var bld_head := Vector3.ZERO
 var bld_growing := false
+var bld_dist := 2.5                # на каком расстоянии от глаз голова трубы
+var bld_out := true                # труба растёт от героя (true) или к герою (false)
 var bld_was_down := false
 var bld_warn_t := 0.0
 var bld_theme_cache := {}
@@ -61,11 +64,17 @@ void fragment() {
 		bld_mat.shader = sh
 	return bld_mat
 
-func _bld_ray(reach: float) -> Dictionary:
+# луч из глаз по прицелу; world_only — не замечать уже построенное (чтобы голова трубы не цеплялась за саму трубу)
+func _bld_ray(reach: float, world_only := false) -> Dictionary:
 	var dir := -cam.global_transform.basis.z
 	var from := cam.global_position
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach)
-	q.exclude = [player.get_rid()]
+	var ex: Array[RID] = [player.get_rid()]
+	if world_only:
+		for ch: Dictionary in bld_chunks.values():
+			if ch.has("body") and is_instance_valid(ch["body"]):
+				ex.append((ch["body"] as StaticBody3D).get_rid())
+	q.exclude = ex
 	return player.get_world_3d().direct_space_state.intersect_ray(q)
 
 func _bld_key(p: Vector3) -> Vector3i:
@@ -197,22 +206,43 @@ func _bld_lift() -> void:
 	fall_peak = player.global_position.y
 	_bld_support()
 
-# червь: голова растёт туда, куда смотришь, оставляя за собой трубу из кубиков
+# червь: голова трубы всегда на линии прицела, на расстоянии bld_dist от глаз; поворачиваешь взгляд — труба гнётся
+# куда угодно (вверх, вбок, вниз). Начал на стене/полу/потолке — труба растёт из неё к тебе (bld_dist убывает до 1.8 м);
+# начал в пустоту — растёт от тебя вперёд (bld_dist растёт до builder_reach). В камень голова не уходит.
 func _bld_worm() -> void:
 	var r: float = CFG.builder_radius
 	var dir := -cam.global_transform.basis.z
+	var eye := cam.global_position
+	var step: float = CFG.builder_speed * CFG.builder_rate
 	if not bld_growing:
 		bld_growing = true
 		var hit := _bld_ray(CFG.builder_reach)
 		if not hit.is_empty():
 			bld_head = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * r * 0.5
+			bld_dist = maxf(1.8, eye.distance_to(bld_head))
+			bld_out = false
 		else:
-			bld_head = player.global_position + _look_flat() * 1.4 + Vector3(0, -0.9 - r * 0.6, 0)
+			bld_dist = 2.5
+			bld_head = eye + dir * bld_dist
+			bld_out = true
 	else:
-		var nxt := bld_head + dir * CFG.builder_speed * CFG.builder_rate
-		if nxt.distance_to(cam.global_position) <= CFG.builder_reach or nxt.distance_to(cam.global_position) < bld_head.distance_to(cam.global_position):
-			bld_head = nxt
-	if _bld_ball(bld_head, r, true) == 0 and bld_vox.size() >= CFG.builder_max and bld_warn_t <= 0.0:
+		if bld_out:
+			bld_dist = minf(CFG.builder_reach, bld_dist + step)
+		else:
+			bld_dist = maxf(1.8, bld_dist - step)
+	var tgt := eye + dir * bld_dist
+	var wall := _bld_ray(bld_dist + r, true)
+	if not wall.is_empty():
+		tgt = (wall["position"] as Vector3) + (wall["normal"] as Vector3) * r * 0.5
+	# от старой головы к новой — шарами через полрадиуса, чтобы труба была сплошной при резком повороте
+	var from := bld_head
+	var dist := from.distance_to(tgt)
+	var n := clampi(ceili(dist / maxf(r * 0.5, 0.05)), 1, 24)
+	var placed := 0
+	for i in range(1, n + 1):
+		bld_head = from.lerp(tgt, float(i) / float(n))
+		placed += _bld_ball(bld_head, r, true)
+	if placed == 0 and bld_vox.size() >= CFG.builder_max and bld_warn_t <= 0.0:
 		_say("Слишком много кубиков на этаже — сотри лишнее правой кнопкой", 2.0)
 		bld_warn_t = 2.0
 

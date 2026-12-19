@@ -283,7 +283,8 @@ func _prefab_corridor(astar: AStarGrid2D, fa: Dictionary, fb: Dictionary) -> boo
 			continue
 		var cave := gen_rng.randf() >= CFG.straight_tunnels
 		var ch: float = CFG.cave_tunnel_height if cave else CFG.tunnel_height
-		var w: int = CFG.prefab_corridor_width
+		var w: int = _corr_cells()
+		corr_carving = true
 		for c2: Vector2i in path:
 			_carve(c2.x, c2.y, ch, cave)
 			prefab_mask[_idx(c2.x, c2.y)] = 0
@@ -294,6 +295,7 @@ func _prefab_corridor(astar: AStarGrid2D, fa: Dictionary, fb: Dictionary) -> boo
 					var e := c2 + Vector2i(ox, oy)
 					if (ox != 0 or oy != 0) and _inb(e.x, e.y) and e.x > 1 and e.y > 1 and e.x < MAP_W - 2 and e.y < MAP_H - 2 and prefab_mask[_idx(e.x, e.y)] == 0:
 						_carve(e.x, e.y, ch, cave)
+		corr_carving = false
 		return true
 	return false
 

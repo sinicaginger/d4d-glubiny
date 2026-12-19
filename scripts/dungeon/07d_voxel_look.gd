@@ -12,6 +12,7 @@ extends "res://scripts/dungeon/07c_prefabs.gd"
 
 var _lk_n := 8                         # столбиков на клетку
 var _lk_vs := 0.25                     # размер кубика, м
+var _lk_ins := 0.0                     # на сколько стены коридора выступают внутрь, м
 var _lk_w := 0                         # ширина карт шума в столбиках
 var _lk_h := 0
 var _lk_edge := PackedByteArray()      # 2D: неровность края
@@ -53,6 +54,7 @@ func _lk_prepare() -> void:
 	_lk_cg = _cave_gen()
 	_lk_n = maxi(1, int(round(CELL / CFG.look_voxel)))
 	_lk_vs = CELL / float(_lk_n)
+	_lk_ins = _corr_inset()
 	_lk_w = MAP_W * _lk_n
 	_lk_h = MAP_H * _lk_n
 	var s := gen_rng.randi() % 100000
@@ -194,6 +196,9 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 		for d: Vector2i in nd:
 			dmin = minf(dmin, _lk_dist(lx, lz, d))
 		sd = -dmin
+		# коридор уже сетки: стены выступают внутрь на corridor_inset (как и столкновения)
+		if _lk_ins > 0.0 and _is_corr(c):
+			sd += _lk_ins
 		if not (info[1] as Array).is_empty() or not (info[2] as Array).is_empty() or not (info[3] as Array).is_empty():
 			return _lk_open(gx, gz, ref, sd, lx, lz, info)
 	else:
@@ -205,6 +210,8 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 			if dd < dmin2:
 				dmin2 = dd
 				ref = c + d
+		if _lk_ins > 0.0 and _is_corr(ref):
+			dmin2 += _lk_ins
 		if dmin2 >= _lk_cg.wall_out:
 			return PackedFloat32Array()
 		sd = dmin2

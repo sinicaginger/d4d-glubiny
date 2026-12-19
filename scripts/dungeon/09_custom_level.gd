@@ -29,6 +29,7 @@ func _build_custom_floor(path: String) -> void:
 	ceil_h.resize(n)
 	ceil_h.fill(float(lv.get("ceiling", 3.6)))
 	cave_map = PackedByteArray()
+	corr_map = PackedByteArray()
 	cave_map.resize(n)
 	cave_map.fill(0)
 	pool_map = PackedByteArray()
@@ -172,7 +173,7 @@ func _spawn_mark(c: Vector2i, ch: String, th: Dictionary) -> void:
 		"o":
 			if not _make_plate(c):
 				_make_spikes(c)
-		"v": _make_stalactite(c)
+		"v": _make_stalactite(c, true)
 		"Z":
 			_spawn_enemy(_cc(c), "boss")
 			boss_alive = true

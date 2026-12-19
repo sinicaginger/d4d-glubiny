@@ -25,12 +25,15 @@ func _carve(x: int, y: int, ch: float, cave := false) -> void:
 	if not _inb(x, y):
 		return
 	var i := _idx(x, y)
+	var k := 1.0 if corr_carving else _ceil_k
 	if grid[i] == ROCK:
 		grid[i] = FLOOR
-		ceil_h[i] = maxf(ch * _ceil_k, 2.4)
+		ceil_h[i] = maxf(ch * k, 2.4)
 		cave_map[i] = 1 if cave else 0
+		if corr_carving and corr_map.size() == grid.size():
+			corr_map[i] = 1
 	else:
-		ceil_h[i] = maxf(ceil_h[i], maxf(ch * _ceil_k, 2.4))
+		ceil_h[i] = maxf(ceil_h[i], maxf(ch * k, 2.4))
 
 func _is_cave(x: int, y: int) -> bool:
 	return cave_map[_idx(x, y)] == 1
@@ -122,6 +125,9 @@ func _gen_map() -> void:
 	cave_map = PackedByteArray()
 	cave_map.resize(MAP_W * MAP_H)
 	cave_map.fill(0)
+	corr_map = PackedByteArray()
+	corr_map.resize(MAP_W * MAP_H)
+	corr_map.fill(0)
 	floor_h = PackedFloat32Array()
 	floor_h.resize(MAP_W * MAP_H)
 	floor_h.fill(0.0)
@@ -386,22 +392,37 @@ func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 					_carve(x, y, 4.6, true)
 
 func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
+	corr_carving = true
+	_carve_tunnel_main(a, b, noise)
+	corr_carving = false
+
+# ширина коридора в клетках (3 м → 2 клетки) и на сколько метров стена выступает внутрь с каждой стороны
+func _corr_cells() -> int:
+	return clampi(ceili(CFG.corridor_width / CELL - 0.001), 1, 3)
+
+func _corr_inset() -> float:
+	if not CFG.voxel_look:
+		return 0.0
+	return clampf((float(_corr_cells()) * CELL - CFG.corridor_width) * 0.5, 0.0, 0.9)
+
+func _is_corr(c: Vector2i) -> bool:
+	return corr_map.size() == grid.size() and _inb(c.x, c.y) and corr_map[_idx(c.x, c.y)] == 1
+
+func _carve_tunnel_main(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 	var rng := gen_rng
 	if not _classic() or rng.randf() < CFG.straight_tunnels:
 		# каменный коридор с поворотом (иногда двойной ширины); в «Коробках» — всегда, в одну клетку
 		var ch: float = CFG.tunnel_height
-		var w2 := _classic() and rng.randf() < CFG.wide_straight_chance
+		var wn := _corr_cells()
 		var cave := not _classic() and rng.randf() < 0.5   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
 		var p := a
 		var horiz_first := rng.randf() < 0.5
 		var steps := 0
 		while p != b and steps < 400:
 			steps += 1
-			_carve(p.x, p.y, ch, cave)
-			if w2:
-				_carve(p.x + 1, p.y + 1, ch)
-				_carve(p.x + 1, p.y, ch)
-				_carve(p.x, p.y + 1, ch)
+			for oy in range(wn):
+				for ox in range(wn):
+					_carve(p.x + ox, p.y + oy, ch, cave)
 			if horiz_first:
 				if p.x != b.x:
 					p.x += signi(b.x - p.x)
@@ -420,7 +441,7 @@ func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 		var ang := (tgt - pos).angle()
 		var guard := 0
 		var prev := a
-		var wide := rng.randf() < CFG.wide_burrow_chance
+		var wn2 := _corr_cells()
 		while pos.distance_to(tgt) > 1.0 and guard < 900:
 			guard += 1
 			var want := (tgt - pos).angle()
@@ -436,8 +457,10 @@ func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 				_carve(prev.x, cy, hh, true)
 			_carve(cx, cy, hh, true)
 			prev = Vector2i(cx, cy)
-			if wide or rng.randf() < 0.3:
-				var side := Vector2.from_angle(ang + PI * 0.5)
+			# ширина норы: ещё клетки сбоку (на 3 м — одна, изредка две: нора неровная)
+			var extra := wn2 - 1 + (1 if rng.randf() < 0.15 else 0)
+			for e in range(1, extra + 1):
+				var side := Vector2.from_angle(ang + PI * 0.5) * float(e) * (1.0 if e % 2 == 1 else -0.5)
 				var sx := int(pos.x + side.x)
 				var sy := int(pos.y + side.y)
 				if sx != cx and sy != cy:
@@ -784,6 +807,33 @@ func _build_collision() -> void:
 				x = x3 + 1
 			else:
 				x += 1
+	_corr_walls(body)
+
+# коридор уже сетки (3 м в двух клетках): у каменных сторон клеток коридора — тонкая стена толщиной corridor_inset
+func _corr_walls(body: Node3D) -> void:
+	var ins := _corr_inset()
+	if ins <= 0.01 or corr_map.size() != grid.size():
+		return
+	for y in range(MAP_H):
+		for x in range(MAP_W):
+			var c := Vector2i(x, y)
+			if not _is_corr(c) or _tile(c) == ROCK:
+				continue
+			var cx := (float(x) + 0.5) * CELL
+			var cz := (float(y) + 0.5) * CELL
+			for d: Vector2i in N4:
+				if _tile(c + d) != ROCK:
+					continue
+				var cs := CollisionShape3D.new()
+				var sh := BoxShape3D.new()
+				if d.x != 0:
+					sh.size = Vector3(ins, 80.0, CELL)
+					cs.position = Vector3(cx + float(d.x) * (CELL - ins) * 0.5, 0.0, cz)
+				else:
+					sh.size = Vector3(CELL, 80.0, ins)
+					cs.position = Vector3(cx, 0.0, cz + float(d.y) * (CELL - ins) * 0.5)
+				cs.shape = sh
+				body.add_child(cs)
 
 func _coll_box(body: Node3D, x: int, x2: int, y: int, lo: float, hi: float) -> void:
 	var cs := CollisionShape3D.new()

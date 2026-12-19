@@ -165,10 +165,11 @@ func _mk_label(pos: Vector2, fsize: int, parent: Node, col := Color.WHITE, outli
 	return l
 
 func _slot_style(sel: bool) -> StyleBoxFlat:
+	# минимализм: полупрозрачный чёрный, белая рамка в 1 пиксель; выбранная ячейка — светлее и рамка ярче
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.55, 0.55, 0.57) if not sel else Color(0.72, 0.72, 0.74)
-	sb.border_color = Color(0.22, 0.22, 0.24) if not sel else Color(1, 1, 1)
-	sb.set_border_width_all(3 if sel else 2)
+	sb.bg_color = Color(0, 0, 0, 0.45) if not sel else Color(1, 1, 1, 0.16)
+	sb.border_color = Color(1, 1, 1, 0.35) if not sel else Color(1, 1, 1, 1)
+	sb.set_border_width_all(1)
 	return sb
 
 func _mk_slot(parent: Control, pos: Vector2, sz: float, interactive: bool) -> Dictionary:
@@ -189,7 +190,7 @@ func _mk_slot(parent: Control, pos: Vector2, sz: float, interactive: bool) -> Di
 	var lb := _mk_label(Vector2(2, sz - 21), 14, p)
 	lb.size = Vector2(sz - 6, 18)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	var hint := _mk_label(Vector2(0, 0), 10, p, Color(0.2, 0.2, 0.22), false)
+	var hint := _mk_label(Vector2(0, 0), 10, p, Color(1, 1, 1, 0.4), false)
 	hint.size = Vector2(sz, 14)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return {"p": p, "ic": ic, "lb": lb, "hint": hint}
@@ -217,7 +218,7 @@ func _init_inventory() -> void:
 	inv_root.gui_input.connect(_inv_bg_input)
 	layer.add_child(inv_root)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color(0, 0, 0, 0.35)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inv_root.add_child(dim)
@@ -225,13 +226,12 @@ func _init_inventory() -> void:
 	win.name = "win"
 	win.size = Vector2(760, 490)
 	var ws := StyleBoxFlat.new()
-	ws.bg_color = Color(0.78, 0.78, 0.78)
-	ws.border_color = Color(0.1, 0.1, 0.1)
-	ws.set_border_width_all(3)
-	ws.set_corner_radius_all(4)
+	ws.bg_color = Color(0, 0, 0, 0.6)
+	ws.border_color = Color(1, 1, 1)
+	ws.set_border_width_all(1)
 	win.add_theme_stylebox_override("panel", ws)
 	inv_root.add_child(win)
-	var dark := Color(0.22, 0.22, 0.24)
+	var dark := Color(0.92, 0.92, 0.92)
 	inv_title = _mk_label(Vector2(16, 8), 20, win, dark, false)
 	var pos_eq := {"head": Vector2(16, 44), "body": Vector2(16, 100), "feet": Vector2(16, 156),
 		"shield": Vector2(74, 44), "ring": Vector2(74, 100), "amulet": Vector2(74, 156)}
@@ -276,7 +276,7 @@ func _init_inventory() -> void:
 		var w4 := _mk_slot(shop_panel, Vector2((i % 4) * 58, 24 + (i / 4) * 74), 52.0, true)
 		(w4["p"] as Panel).gui_input.connect(_slot_input.bind("shop", i))
 		(w4["p"] as Panel).mouse_entered.connect(_slot_hover.bind("shop", i))
-		var price := _mk_label(Vector2(0, 52), 12, w4["p"], Color(0.45, 0.3, 0.0), false)
+		var price := _mk_label(Vector2(0, 52), 12, w4["p"], Color(1, 0.85, 0.4), false)
 		price.size = Vector2(52, 16)
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		w4["price"] = price
@@ -284,7 +284,7 @@ func _init_inventory() -> void:
 	detail_label = _mk_label(Vector2(16, 310), 14, win, dark, false)
 	detail_label.size = Vector2(728, 130)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	inv_hint = _mk_label(Vector2(16, 450), 12, win, Color(0.3, 0.3, 0.32), false)
+	inv_hint = _mk_label(Vector2(16, 450), 12, win, Color(1, 1, 1, 0.5), false)
 	inv_hint.size = Vector2(728, 34)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	held_icon = TextureRect.new()

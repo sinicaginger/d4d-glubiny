@@ -7,12 +7,12 @@ content_margin_left = 12.0
 content_margin_top = 4.8
 content_margin_right = 12.0
 content_margin_bottom = 4.8
-bg_color = Color(0.09, 0.06, 0.1, 0.9)
+bg_color = Color(0, 0, 0, 0.45)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.39999998, 0.24799998, 0.099999994, 1)
+border_color = Color(1, 1, 1, 0.35)
 
 [node name="ShopItem" type="PanelContainer" unique_id=1706350940]
 custom_minimum_size = Vector2(0, 64)
@@ -40,7 +40,7 @@ theme_override_constants/separation = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-theme_override_colors/font_color = Color(1, 0.62, 0.25, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "Улучшение"
 
 [node name="Desc" type="Label" parent="Row/Text" unique_id=792996884]

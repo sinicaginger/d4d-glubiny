@@ -58,7 +58,7 @@ func _update_hud_ui() -> void:
 		wt = ("%s · " % wt if wt != "" else "") + "стрел: %d  ·  бомб: %d" % [_arrow_count(), _bomb_count()]
 	hud_ui.set_weapon(wt, RARITY_COLORS[int(w.get("rarity", 0))] if CFG.show_hotbar else Color(0.85, 0.8, 0.7), blocking)
 	hud_ui.set_interact(_interact_text(cur_interact) if not cur_interact.is_empty() else "")
-	hud_ui.set_banner(banner_text, banner_t)
+	hud_ui.set_banner(banner_text, banner_t if scr == "play" else 0.0)   # под меню и инвентарём надпись не просвечивает
 	var fb := focus_t > 0.0 and not focus_enemy.is_empty() and float(focus_enemy["hp"]) > 0.0
 	if fb:
 		var boss := String(focus_enemy["kind"]) == "boss"
@@ -230,8 +230,8 @@ func _draw_hud(s: Vector2) -> void:
 			var rt := player.global_transform.basis.x
 			var v2 := Vector2(d3.dot(rt), -d3.dot(fw)).normalized()
 			var cc := Vector2(c.x, 92.0)
-			overlay.draw_circle(cc, 22.0, Color(0.05, 0.04, 0.03, 0.7))
-			overlay.draw_arc(cc, 22.0, 0.0, TAU, 32, Color(0.3, 1.0, 0.5, 0.7), 2.0)
+			overlay.draw_circle(cc, 22.0, Color(0, 0, 0, 0.6))
+			overlay.draw_arc(cc, 22.0, 0.0, TAU, 48, Color(1, 1, 1), 1.0)
 			var sd2 := Vector2(-v2.y, v2.x)
 			overlay.draw_colored_polygon(PackedVector2Array([cc + v2 * 17.0, cc - v2 * 8.0 + sd2 * 8.0, cc - v2 * 4.0, cc - v2 * 8.0 - sd2 * 8.0]), Color(0.3, 1.0, 0.5))
 			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["ключ" if to_key else "босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(d3.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
@@ -262,7 +262,9 @@ func _draw_map(s: Vector2) -> void:
 	if big_map:
 		cell_px = floorf(minf(s.x, s.y) * 0.85 / float(MAP_W))
 		origin = s * 0.5 - Vector2(MAP_W, MAP_H) * cell_px * 0.5
-		overlay.draw_rect(Rect2(origin - Vector2(8, 8), Vector2(MAP_W, MAP_H) * cell_px + Vector2(16, 16)), Color(0.05, 0.04, 0.03, 0.85))
+		var mr := Rect2(origin - Vector2(8, 8), Vector2(MAP_W, MAP_H) * cell_px + Vector2(16, 16))
+		overlay.draw_rect(mr, Color(0, 0, 0, 0.6))
+		overlay.draw_rect(mr.grow(-0.5), Color(1, 1, 1), false, 1.0)
 	else:
 		var rad := 22
 		x0 = maxi(0, pc.x - rad)
@@ -271,7 +273,8 @@ func _draw_map(s: Vector2) -> void:
 		y1 = mini(MAP_H, pc.y + rad + 1)
 		var center := Vector2(s.x - 110.0, 110.0)
 		origin = center - (Vector2(pc) + Vector2(0.5, 0.5)) * cell_px
-		overlay.draw_rect(Rect2(center - Vector2(92, 92), Vector2(184, 184)), Color(0.05, 0.04, 0.03, 0.7))
+		overlay.draw_rect(Rect2(center - Vector2(92, 92), Vector2(184, 184)), Color(0, 0, 0, 0.6))
+		overlay.draw_rect(Rect2(center - Vector2(92, 92), Vector2(184, 184)).grow(-0.5), Color(1, 1, 1), false, 1.0)
 	var clip := Rect2(Vector2(s.x - 202.0, 18.0), Vector2(184, 184))
 	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
 	for y in range(y0, y1):

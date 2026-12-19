@@ -62,7 +62,28 @@ func _ready() -> void:
 	Game.save_game()
 	_set_portrait(stage)
 	name_label.text = def.title if first else def.name_after_meeting
+	$Descent.visible = not _dialog_on()
+	if not _dialog_on():
+		# разговор выключен (game_config → «Интерфейс» → mascot_dialog): только меню по центру
+		%PortraitArea.hide()
+		text_label.hide()
+		more.hide()
+		var box: Control = %Box
+		box.set_anchors_preset(Control.PRESET_CENTER)
+		box.offset_left = -170.0
+		box.offset_right = 170.0
+		box.offset_top = -97.0      # 3 кнопки по 46 + отступы рамки
+		box.offset_bottom = 97.0
+		box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		box.grow_vertical = Control.GROW_DIRECTION_BOTH
+		(choices as Control).custom_minimum_size.x = 280.0
+		(choices as VBoxContainer).add_theme_constant_override("separation", 10)
+		_menu()
+		return
 	_say(lines, _menu)
+
+func _dialog_on() -> bool:
+	return Game.cfg.mascot_dialog
 
 func display_name() -> String:
 	return def.name_after_meeting
@@ -149,22 +170,27 @@ func _clear_choices() -> void:
 
 func _menu() -> void:
 	%Box.show()
-	$NameTag.show()
+	$NameTag.visible = _dialog_on()
 	if not _is_typing() and text_label.text == "":
 		text_label.text = "…"
 	_clear_choices()
 	_choice("В путь", _go)
 	_choice("Улучшения", _open_shop)
-	_choice("Поговорить", _talk)
+	if _dialog_on():
+		_choice("Поговорить", _talk)
 	_choice("Главное меню", func() -> void: Game.go(Game.SCENE_MENU))
 	var first := choices.get_child(0) as Button
 	_focus.call_deferred(first)
 
 func _choice(t: String, cb: Callable) -> void:
 	var b := Button.new()
-	b.text = "▸ " + t
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.flat = true
+	if _dialog_on():
+		b.text = "▸ " + t
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.flat = true
+	else:
+		b.text = t
+		b.custom_minimum_size.y = 46.0
 	b.focus_mode = Control.FOCUS_ALL
 	b.pressed.connect(cb)
 	choices.add_child(b)

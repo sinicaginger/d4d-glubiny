@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://dyn1afr2fum1l" path="res://scenes/logo.gd" id="6_rtw2f"]
 [ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="7_oa1go"]
 [ext_resource type="AudioStream" uid="uid://3i1i5dgu5sm5" path="res://sounds/menu.mp3" id="8_tbmy8"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu_descent.tscn" id="9_desc"]
 
 [node name="MainMenu" type="Control" unique_id=1953297518]
 layout_mode = 3
@@ -24,6 +25,9 @@ layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.029948825, 0.02994731, 0.04767315, 1)
+
+[node name="Descent" parent="." instance=ExtResource("9_desc")]
+layout_mode = 1
 
 [node name="Background" type="TextureRect" parent="." unique_id=1436604297]
 unique_name_in_owner = true

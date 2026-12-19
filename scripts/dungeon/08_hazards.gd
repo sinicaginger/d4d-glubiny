@@ -297,7 +297,7 @@ func _make_plate(c: Vector2i) -> bool:
 			var L := 0
 			while L < 14 and _walk(c + d * (L + 1)):
 				L += 1
-			if L >= 7:
+			if L >= 7 and CFG.boulders:
 				kind = "boulder"
 				dir = d
 				far = c + d * L
@@ -418,6 +418,8 @@ func _update_traps2(delta: float) -> void:
 
 # сталактиты и обвалы
 func _spawn_stalactites() -> void:
+	if not CFG.stalactites:
+		return
 	var n := 5 + floor_level
 	for t in range(300):
 		if n <= 0:
@@ -428,8 +430,8 @@ func _spawn_stalactites() -> void:
 		_make_stalactite(c)
 		n -= 1
 
-func _make_stalactite(c: Vector2i) -> void:
-	if true:
+func _make_stalactite(c: Vector2i, forced := false) -> void:
+	if forced or CFG.stalactites:
 		var h := ceil_h[_idx(c.x, c.y)]
 		var p := _cc(c) + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
 		var m := MeshInstance3D.new()
@@ -473,7 +475,7 @@ func _update_hazards(delta: float) -> void:
 					stalactites.remove_at(i)
 	# обвалы в пещерах: тень на полу, затем камень
 	var pc := _cell_of(pp)
-	if _inb(pc.x, pc.y) and _is_cave(pc.x, pc.y):
+	if CFG.cave_ins and _inb(pc.x, pc.y) and _is_cave(pc.x, pc.y):
 		cavein_t -= delta
 		if cavein_t <= 0.0:
 			cavein_t = randf_range(14.0, 28.0) - float(floor_level)
