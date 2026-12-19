@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="CaveGenDef" format=3]
+[gd_resource type="Resource" script_class="CaveGenDef" format=3 uid="uid://cyhjc3fenkrnk"]
 
-[ext_resource type="Script" path="res://scripts/config/cave_gen_def.gd" id="1_ebnwt"]
+[ext_resource type="Script" uid="uid://cab66jq2qu2s" path="res://scripts/config/cave_gen_def.gd" id="1_ebnwt"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_5ghes"]
 frequency = 0.06
@@ -58,8 +58,11 @@ fractal_octaves = 2
 [resource]
 script = ExtResource("1_ebnwt")
 chamber_noise = SubResource("FastNoiseLite_afly5")
+chamber_threshold = 0.48
 tunnel_noise = SubResource("FastNoiseLite_bw78r")
+tunnel_width = 0.245
 pillar_noise = SubResource("FastNoiseLite_3uy3o")
+pillar_threshold = 0.35
 height_noise = SubResource("FastNoiseLite_upwe4")
 ravine_noise = SubResource("FastNoiseLite_lx21r")
 ceiling_noise = SubResource("FastNoiseLite_5ghes")

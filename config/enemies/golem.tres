@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://b3vlcux62jm83"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_iro5k"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_iro5k"]
 
 [resource]
 script = ExtResource("1_iro5k")
@@ -16,5 +16,5 @@ xp = 45
 gold = 30
 ai = "charger"
 poise = 0.8
-threat = 7
 smashes_doors = true
+threat = 7

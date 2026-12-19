@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dvc3ergyypvhd"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_1vhn8"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_1vhn8"]
 
 [resource]
 script = ExtResource("1_1vhn8")
@@ -14,7 +14,5 @@ windup = 0.35
 xp = 9
 gold = 4
 ai = "swarm"
-threat = 2
-pack_size = Vector2i(2, 3)
 skill = "blink"
-skill_cooldown = Vector2(3, 5)
+pack_size = Vector2i(2, 3)

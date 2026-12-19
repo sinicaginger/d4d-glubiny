@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dov3in7ih1wri"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_1lla7"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_1lla7"]
 
 [resource]
 script = ExtResource("1_1lla7")
@@ -14,5 +14,4 @@ windup = 0.8
 xp = 6
 gold = 2
 ai = "exploder"
-threat = 2
 on_death = "spores"

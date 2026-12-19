@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://cx4f7a4jdtuwr"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_csfsg"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_csfsg"]
 
 [resource]
 script = ExtResource("1_csfsg")
@@ -14,8 +14,8 @@ windup = 0.9
 xp = 14
 gold = 10
 ai = "caster"
-threat = 4
 shot_speed = 6.0
 shot_size = 1.0
 shot_color = Color(0.7, 0.3, 1, 1)
 shot_effect = "homing"
+threat = 4
