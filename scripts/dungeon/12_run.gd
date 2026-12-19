@@ -198,6 +198,7 @@ func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 # ───────────────────────── ПОСТРОЕНИЕ ЭТАЖА ─────────────────────────
 
 func _clear_world() -> void:
+	key_holder = {}
 	for c in world_root.get_children():
 		c.queue_free()
 	for o in orb_nodes:
@@ -272,6 +273,7 @@ func _build_floor() -> void:
 	_ensure_reach()              # вторая проверка: пропасть могла сделать обрыв односторонним
 	reach_fixes += fixes_before
 	_finalize_ceilings()
+	_compute_detour()
 	explored = PackedByteArray()
 	explored.resize(MAP_W * MAP_H)
 	explored.fill(0)
@@ -357,7 +359,47 @@ func _build_floor() -> void:
 	_spawn_traps()
 	_tunnel_surprises()
 	_populate(far_f)
+	_loot_by_path()
 	_finish_floor()
+
+# крюк через клетку: (от старта до неё) + (от неё до люка) − (от старта до люка), в шагах по клеткам
+func _compute_detour() -> void:
+	var ds := _bfs(start_cell, 99999)
+	var de := _bfs(stairs_cell, 99999, true)
+	path_detour = PackedInt32Array()
+	path_detour.resize(MAP_W * MAP_H)
+	path_detour.fill(-1)
+	var direct := ds[_idx(stairs_cell.x, stairs_cell.y)]
+	if direct < 0:
+		return
+	for i in path_detour.size():
+		if ds[i] >= 0 and de[i] >= 0:
+			path_detour[i] = ds[i] + de[i] - direct
+
+func _detour_at(c: Vector2i) -> int:
+	if path_detour.is_empty() or not _inb(c.x, c.y):
+		return -1
+	return path_detour[_idx(c.x, c.y)]
+
+# game_config → loot_off_path: на прямом пути сундуки беднее, в дальних ответвлениях богаче
+func _loot_by_path() -> void:
+	if not CFG.loot_off_path:
+		return
+	for it: Dictionary in interacts:
+		if String(it["kind"]) != "chest" or it.has("weapon"):
+			continue
+		var d := _detour_at(_cell_of(it["pos"]))
+		if d < 0:
+			continue
+		var q := int(it["quality"])
+		if d <= 3:
+			q = maxi(0, q - 1)
+		elif d >= 14:
+			q = mini(2, q + 1)
+		it["quality"] = q
+		var spr := it.get("sprite") as Sprite3D
+		if spr != null:
+			spr.modulate = Color(1.0, 0.85, 1.0) if q >= 2 else Color.WHITE
 
 # общее завершение постройки этажа (и для случайного, и для своего уровня)
 func _finish_floor() -> void:

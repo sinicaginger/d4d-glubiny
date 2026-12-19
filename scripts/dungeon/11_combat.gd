@@ -558,7 +558,7 @@ func _interact_text(it: Dictionary) -> String:
 		"chest": return "[E] Открыть оружейный сундук" if it.has("weapon") else "[E] Открыть сундук"
 		"stairs":
 			if not floor_key:
-				return "Люк заперт: ключ у стража выхода"
+				return "Люк заперт: ключ у хранителя (компас покажет)" if not key_holder.is_empty() and String(key_holder.get("name", "")).begins_with("Хранитель") else "Люк заперт: ключ у стража выхода"
 			return "[E] Спуститься на этаж %d" % (floor_level + 1)
 		"merchant": return "[E] Торговать (золото: %d)" % int(sv["gold"])
 		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
@@ -731,7 +731,7 @@ func _interact() -> void:
 			relic_flash = 0.5
 		"stairs":
 			if not floor_key:
-				_say("Заперто. Ключ носит страж выхода — он где-то рядом", 2.5)
+				_say("Заперто. Ключ у хранителя где-то в стороне, повыше" if not key_holder.is_empty() and String(key_holder.get("name", "")).begins_with("Хранитель") else "Заперто. Ключ носит страж выхода — он где-то рядом", 2.5)
 				return
 			if run_floor >= last_floor:
 				_end_run(true)

@@ -14,6 +14,8 @@ func _boss_name(bk: String) -> String:
 # на него покупаются враги по их threat. Часть комнат тихие. У выхода один сильный враг, на последнем этаже босс.
 func _populate(far_f: Dictionary) -> void:
 	var fl := floor_level
+	key_holder = {}
+	var key_f := _key_room(far_f) if CFG.exit_key and CFG.key_far and not _is_boss_floor() else {}
 	var mobs: Array = biome["mobs"]
 	var fight: Array[Dictionary] = []
 	for f: Dictionary in feats:
@@ -35,7 +37,7 @@ func _populate(far_f: Dictionary) -> void:
 	for f: Dictionary in order:
 		if quiet_n <= 0:
 			break
-		if f != far_f and float(f.get("emult", 1.0)) <= 1.0:
+		if f != far_f and f != key_f and float(f.get("emult", 1.0)) <= 1.0:
 			f["quiet"] = true
 			quiet_n -= 1
 			_stash(f)
@@ -43,7 +45,7 @@ func _populate(far_f: Dictionary) -> void:
 		if bool(f.get("quiet", false)):
 			continue
 		var budget := (float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl)) * clampf(float(f.get("emult", 1.0)), 0.0, 1.3)
-		if f == far_f:
+		if (f == far_f and key_f.is_empty()) or f == key_f:
 			var ek := String(biome.get("elite", ""))
 			if ek == "" or not Game.enemy_defs.has(ek):
 				ek = "ogre" if fl < 5 else "golem"
@@ -55,8 +57,9 @@ func _populate(far_f: Dictionary) -> void:
 				# страж выхода носит ключ от люка (game_config → «Темп и враги» → exit_key)
 				if CFG.exit_key and not _is_boss_floor():
 					g["key"] = true
-					g["name"] = "Страж выхода: " + String(g["name"]).trim_prefix("Элитный: ")
+					g["name"] = ("Хранитель ключа: " if f == key_f else "Страж выхода: ") + String(g["name"]).trim_prefix("Элитный: ")
 					floor_key = false
+					key_holder = g
 		_fill_encounter(f, budget, _mobs_at(f["center"]))
 	# слишком пусто (много тихих комнат и засад, комнаты у старта) — сначала оживляем тихие, потом добавляем в остальные
 	for pass_n in range(2):
@@ -65,10 +68,29 @@ func _populate(far_f: Dictionary) -> void:
 				break
 			if pass_n == 0 and not bool(f.get("quiet", false)):
 				continue
-			if f == far_f:
+			if f == far_f or f == key_f:
 				continue
 			f["quiet"] = false
 			_fill_encounter(f, float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl), mobs)
+
+# комната хранителя ключа (game_config → key_far): в стороне от прямого пути к люку и повыше, но не у старта.
+# Очки: крюк (клеток, не больше 50) + высота пола над люком ×3. Нужна дорога туда и оттуда к люку.
+func _key_room(far_f: Dictionary) -> Dictionary:
+	var best := {}
+	var bs := -INF
+	var exit_h := _fh(far_f["center"])
+	for f: Dictionary in feats:
+		if f == feats[0] or f == far_f or bool(f.get("merchant", false)) or bool(f.get("no_mobs", false)) or String(f["kind"]) == "cavern":
+			continue
+		var c: Vector2i = f["center"]
+		var d := _detour_at(c)
+		if d < 0 or Vector2(c - feats[0]["center"]).length() < 8.0:
+			continue
+		var sc := minf(float(d), 50.0) + (_fh(c) - exit_h) * 3.0 + gen_rng.randf() * 4.0   # слишком далёкий крюк — скучно
+		if sc > bs:
+			bs = sc
+			best = f
+	return best
 
 # находка в тихой комнате: сундук или ящики у стены (за передышку — награда)
 func _stash(f: Dictionary) -> void:

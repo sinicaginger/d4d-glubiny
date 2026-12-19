@@ -181,3 +181,6 @@ func _bfs_dry(_from: Vector2i) -> PackedInt32Array:
 
 func _unpool(_c: Vector2i) -> void:
 	pass  # → 08b_rooms.gd
+
+func _detour_at(_c: Vector2i) -> int:
+	return -1

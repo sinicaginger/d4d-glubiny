@@ -215,6 +215,10 @@ func _draw_hud(s: Vector2) -> void:
 		for it: Dictionary in interacts:
 			if String(it["kind"]) == "stairs" or String(it["kind"]) == "exit":
 				tgt = it["pos"]
+		var to_key := false
+		if not floor_key and not key_holder.is_empty() and is_instance_valid(key_holder.get("node")):
+			tgt = (key_holder["node"] as Node3D).global_position   # люк заперт — сначала к хранителю ключа
+			to_key = true
 		if tgt == Vector3.INF and boss_alive:
 			for e: Dictionary in enemies:
 				if String(e["kind"]) == "boss" and is_instance_valid(e["node"]):
@@ -230,7 +234,7 @@ func _draw_hud(s: Vector2) -> void:
 			overlay.draw_arc(cc, 22.0, 0.0, TAU, 32, Color(0.3, 1.0, 0.5, 0.7), 2.0)
 			var sd2 := Vector2(-v2.y, v2.x)
 			overlay.draw_colored_polygon(PackedVector2Array([cc + v2 * 17.0, cc - v2 * 8.0 + sd2 * 8.0, cc - v2 * 4.0, cc - v2 * 8.0 - sd2 * 8.0]), Color(0.3, 1.0, 0.5))
-			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(d3.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["ключ" if to_key else "босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(d3.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
 	if falling > 0.0:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(falling * 1.6, 0.0, 0.95)))
 	_draw_map(s)
