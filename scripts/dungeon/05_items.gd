@@ -330,7 +330,7 @@ func _item_desc(it: Dictionary) -> String:
 	if slot == "bomb":
 		return "Бомба ×%d — G: бросить. Через 1.6 с взрывается, ранит всех рядом (и тебя!) и рушит стены." % int(it["count"])
 	if slot == "heal":
-		return "Зелье лечения ×%d — восстанавливает 45%% здоровья. Пить: Q, правый клик или цифра в хотбаре." % int(it["count"])
+		return "Зелье лечения ×%d — восстанавливает %d%% здоровья. Пить: Q, правый клик или цифра в хотбаре." % [int(it["count"]), int(round(CFG.heal_potion * 100.0))]
 	if slot == "potion":
 		var pc: int = it["pc"]
 		if identified.has(pc):
@@ -559,7 +559,7 @@ func _drink(it: Dictionary) -> void:
 		if player_hp >= max_hp:
 			_say("Здоровье и так полное", 1.0)
 			return
-		player_hp = minf(max_hp, player_hp + max_hp * 0.45)
+		player_hp = minf(max_hp, player_hp + max_hp * CFG.heal_potion)
 		_burst(player.global_position + _look_flat(), Color(1.0, 0.3, 0.4), 10, 2.0)
 	elif slot == "potion":
 		var pc: int = it["pc"]

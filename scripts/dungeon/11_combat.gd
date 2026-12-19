@@ -615,7 +615,7 @@ func _interact() -> void:
 				_drop_item(drop_at, _make_item(_random_slot(), q + 1))
 			if randf() < 0.4 + 0.2 * float(q) + luck:
 				_drop_item(drop_at, _make_potion())
-			if randf() < 0.25:
+			if randf() < CFG.chest_heal_drop:
 				_drop_item(drop_at, _make_heal())
 			if randf() < 0.06 + 0.12 * float(q) + luck * 0.5:
 				_drop_relic(drop_at, _roll_relic())

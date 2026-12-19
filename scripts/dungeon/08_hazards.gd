@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07c_prefabs.gd"
+extends "res://scripts/dungeon/07d_voxel_look.gd"
 # ГЛУБИНЫ · подземелье · пропасти, мосты, двери, плиты, валуны, сталактиты, обвалы, охотники, пинок
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -101,7 +101,7 @@ func _try_river(f: Dictionary, far_f: Dictionary, force_chasm := false) -> void:
 			grid[_idx(c.x, c.y)] = CHASM
 			hole_map[_idx(c.x, c.y)] = 1
 		else:
-			_make_pool(c, 0.8, String(theme.get("pn", "вода")))
+			_make_pool(c, 0.8, String(_theme_at(c).get("pn", "вода")))
 	if chasm:
 		# проверка: всё, что было достижимо, достижимо и сейчас
 		var dist := _bfs(start_cell, 9999)
@@ -538,7 +538,7 @@ func _update_hunts(delta: float) -> void:
 	if hunt_warn > 0.0:
 		return
 	var pp := player.global_position
-	var mobs: Array = biome["mobs"]
+	var mobs: Array = _mobs_at(_cell_of(pp))
 	var swarm: Array[String] = []
 	for k: String in mobs:
 		if Game.enemy_defs.has(k) and (Game.enemy_defs[k] as EnemyDef).pack_size.y > 1:

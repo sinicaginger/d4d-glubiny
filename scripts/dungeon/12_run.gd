@@ -164,9 +164,34 @@ func _end_run(won: bool) -> void:
 func _make_theme() -> Dictionary:
 	var b: Dictionary = Game.biome(String(loc.get("biome", "crypt")))
 	biome = b
+	return _theme_of(b)
+
+# Ярусы этажа — разные биомы (game_config → «Биомы на этаже»): верхний — биом локации,
+# нижние — следующие по biome_order, со сдвигом на номер этажа, чтобы этажи не повторялись.
+func _setup_zone_biomes() -> void:
+	zone_themes.clear()
+	zone_biomes.clear()
+	if not CFG.layered_biomes or _is_boss_floor() or _is_custom_floor():
+		return
+	var order: Array[String] = []
+	for id: String in CFG.biome_order:
+		if Game.biomes.has(id) and id != String(biome.get("id", "")):
+			order.append(id)
+	if order.is_empty():
+		return
+	zone_themes.append(theme)
+	zone_biomes.append(biome)
+	var start := maxi(0, CFG.biome_order.find(String(biome.get("id", ""))))
+	for z in range(1, CFG.zones):
+		var id: String = order[(start + z - 1 + run_floor - 1) % order.size()]
+		var b: Dictionary = Game.biome(id)
+		zone_biomes.append(b)
+		zone_themes.append(_theme_of(b, 0.06 * float(z)))   # ниже — темнее
+
+func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 	var wall: Color = b["wall"]
 	var fl: Color = b["floor"]
-	var depth := float(run_floor - 1) * 0.05
+	var depth := float(run_floor - 1) * 0.05 + extra_dark
 	return {"wall": wall.darkened(depth), "floor": fl.darkened(depth), "cave": wall.lerp(Color(0.35, 0.32, 0.3), 0.35).darkened(depth),
 		"light": b["light"], "fog": b["fog"], "glow": b["glow"], "pit": b["pit"], "pn": b["pn"]}
 
@@ -210,6 +235,7 @@ func _build_floor() -> void:
 	level_boss = false
 	level_hunters = true
 	theme = _make_theme()
+	_setup_zone_biomes()
 	if _is_custom_floor():
 		_build_custom_floor(String((loc["levels"] as Array)[run_floor - 1]))
 		return
@@ -224,7 +250,7 @@ func _build_floor() -> void:
 	pool_map.fill(0)
 	var far_f: Dictionary = feats[0]
 	for f: Dictionary in feats:
-		if int(f["dist"]) > int(far_f["dist"]):
+		if int(f["dist"]) > int(far_f["dist"]) and String(f["kind"]) != "cavern":
 			far_f = f
 	for f: Dictionary in feats:
 		if bool(f.get("is_last", false)) and int(f["dist"]) >= 0:
@@ -263,7 +289,7 @@ func _build_floor() -> void:
 	merchant_cell = Vector2i(-1, -1)
 	var cands: Array[Dictionary] = []
 	for f2: Dictionary in feats:
-		if f2 != feats[0] and f2 != far_f and int(f2["dist"]) > 6 and not PLANNED.has(String(f2.get("room", ""))):
+		if f2 != feats[0] and f2 != far_f and int(f2["dist"]) > 6 and not PLANNED.has(String(f2.get("room", ""))) and String(f2["kind"]) != "cavern":
 			cands.append(f2)
 	for i in range(cands.size() - 1, 0, -1):
 		var j := gen_rng.randi_range(0, i)
@@ -383,7 +409,7 @@ func _gen_pools() -> void:
 			if inner:
 				made.append(c)
 	for c: Vector2i in made:
-		_make_pool(c, 0.6, String(theme.get("pn", "вода")))
+		_make_pool(c, 0.6, String(_theme_at(c).get("pn", "вода")))
 	# обходимость: если без луж куда-то не попасть — убираем лужи
 	if not made.is_empty():
 		var ok := true
@@ -539,7 +565,7 @@ func _decorate(th: Dictionary, props := true) -> void:
 					dirs.append(d)
 			if dirs.is_empty():
 				continue
-			_spawn_torch(c, dirs[rng.randi() % dirs.size()], lc)
+			_spawn_torch(c, dirs[rng.randi() % dirs.size()], _theme_at(c)["light"] if zone_themes.size() > 1 else lc)
 			n_t -= 1
 			torches += 1
 	for y in range(MAP_H if props else 0):
@@ -557,13 +583,9 @@ func _decorate(th: Dictionary, props := true) -> void:
 				# по сетке: одна бочка на клетку, рядом с другой не ставим
 				_spawn_barrel(c2, Vector3.ZERO, rng.randf() < 0.35)
 			elif cavey and roll < 0.13:
-				_spawn_mushrooms(c2, glow, rng.randf() < 0.25)
+				_spawn_mushrooms(c2, _theme_at(c2)["glow"] if zone_themes.size() > 1 else glow, rng.randf() < 0.25)
 			elif cavey and wn == 1 and roll < 0.17:
 				_spawn_stalagmite(c2, th)
-			elif roll < 0.2:
-				var bone := _mesh_box(world_root, _cc(c2) + Vector3(rng.randf_range(-0.7, 0.7), 0.03, rng.randf_range(-0.7, 0.7)),
-					Vector3(rng.randf_range(0.2, 0.5), 0.06, 0.08), Color(0.82, 0.8, 0.72))
-				bone.rotation.y = rng.randf() * TAU
 			if cavey and rng.randf() < 0.06:
 				var sc := MeshInstance3D.new()
 				var cm := CylinderMesh.new()

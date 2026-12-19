@@ -57,7 +57,7 @@ func _populate(far_f: Dictionary) -> void:
 					g["key"] = true
 					g["name"] = "Страж выхода: " + String(g["name"]).trim_prefix("Элитный: ")
 					floor_key = false
-		_fill_encounter(f, budget, mobs)
+		_fill_encounter(f, budget, _mobs_at(f["center"]))
 	# слишком пусто (много тихих комнат и засад, комнаты у старта) — сначала оживляем тихие, потом добавляем в остальные
 	for pass_n in range(2):
 		for f: Dictionary in order:
@@ -199,7 +199,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		st = {"hp": 10.0, "dmg": 4.0, "speed": 2.5, "reach": 1.5, "windup": 0.6, "xp": 5, "gold": 2, "name": kind}
 	st["hp"] = float(st["hp"]) * mult
 	st["dmg"] = float(st["dmg"]) * (1.0 + CFG.enemy_damage_per_floor * float(floor_level - 1)) * CFG.enemy_damage_mult
-	st["speed"] = float(st["speed"]) * CFG.enemy_speed_mult
+	# не медленнее доли шага героя (game_config → «Сложность» → enemy_min_speed): от врага не уйти просто шагом
+	st["speed"] = maxf(float(st["speed"]) * CFG.enemy_speed_mult, CFG.move_speed * CFG.enemy_min_speed)
 	e.merge(st, true)
 	e["max_hp"] = e["hp"]
 	if edef != null and edef.brain != null:
@@ -493,9 +494,9 @@ func _kill_enemy(i: int) -> void:
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
 	var roll := randf()
-	if roll < 0.05 + float(S.get("luck", 0.0)) * 0.3:
+	if roll < CFG.enemy_heal_drop + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_heal())
-	elif roll < 0.09 + float(S.get("luck", 0.0)) * 0.3:
+	elif roll < CFG.enemy_heal_drop + 0.04 + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_potion())
 	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell:
 		_drop_item(pos + Vector3(0.3, 0, 0), _make_arrows(randi_range(2, 5)))
@@ -616,7 +617,7 @@ func _gain_xp(amount: int) -> void:
 		xp -= need
 		level += 1
 		_recalc()
-		player_hp = minf(max_hp, player_hp + max_hp * 0.5)
+		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
 		mana = max_mana
 		_say("Новый уровень: %d!\n+5 к здоровью, +3 к мане, +0.5 к урону" % level, 3.0)
 		relic_flash = 0.6

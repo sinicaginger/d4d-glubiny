@@ -163,3 +163,9 @@ func _place_prefabs(_want: int) -> bool:
 
 func _connect_prefabs() -> void:
 	pass  # → 07c_prefabs.gd
+
+func _lk_prepare() -> void:
+	pass  # → 07d_voxel_look.gd
+
+func _make_chunk_vox(_key: Vector2i) -> void:
+	pass  # → 07d_voxel_look.gd

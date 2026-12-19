@@ -298,7 +298,7 @@ func _shape_prefab(f: Dictionary, base: float) -> void:
 			floor_h[_idx(c.x, c.y)] = base + float(ph[c])
 	for c2: Vector2i in marks:
 		if String(marks[c2]) == "~":
-			_make_pool(c2, 0.6, String(theme.get("pn", "вода")))
+			_make_pool(c2, 0.6, String(_theme_at(c2).get("pn", "вода")))
 
 # пропасти, мосты, проваливающийся пол и хрупкие стены из сцен (после пропастей генератора — те всё сбрасывают)
 func _apply_prefab_holes() -> void:

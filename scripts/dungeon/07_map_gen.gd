@@ -87,6 +87,23 @@ func _can_step(a: Vector2i, b: Vector2i, up: float, down := 4.6) -> bool:
 	return _linked(a, b)
 
 # случайные комнаты «как в Пещерах и залах»: сам стиль или смешанный с такими случайными комнатами
+# ───── БИОМЫ ЯРУСОВ ─────
+# Ярус клетки — по высоте пола (ярус 0 у старта, каждый следующий на zone_drop ниже).
+func _zone_at(c: Vector2i) -> int:
+	if zone_themes.size() <= 1:
+		return 0
+	return clampi(int(round(-_fh(c) / CFG.zone_drop)), 0, zone_themes.size() - 1)
+
+func _theme_at(c: Vector2i) -> Dictionary:
+	return theme if zone_themes.size() <= 1 else zone_themes[_zone_at(c)]
+
+func _biome_at(c: Vector2i) -> Dictionary:
+	return biome if zone_biomes.size() <= 1 else zone_biomes[_zone_at(c)]
+
+func _mobs_at(c: Vector2i) -> Array:
+	var m: Array = _biome_at(c).get("mobs", [])
+	return m if not m.is_empty() else (biome["mobs"] as Array)
+
 func _classic() -> bool:
 	return CFG.gen_style == 0 or (CFG.gen_style == 2 and CFG.mix_style == 0)
 
@@ -130,8 +147,15 @@ func _gen_map() -> void:
 		prefab_mask = PackedByteArray()
 	else:
 		gap = maxi(CFG.room_gap, 3)   # у готовой комнаты своя стена, между ними нужно место под коридор
-	while feats.size() < want and tries < 400:
+	var cavern_tried := false
+	while (feats.size() < want or not cavern_tried) and tries < 400:
 		tries += 1
+		# большая пещера через все ярусы (game_config → «Большая пещера»): ставится второй, после старта
+		if not cavern_tried and not feats.is_empty():
+			cavern_tried = true
+			if CFG.big_cavern and not boss_floor:
+				_place_cavern(gap, noise, prefabs)
+			continue
 		var kind := "hall"
 		var roll := rng.randf() * total
 		for k: String in shapes:
@@ -226,6 +250,39 @@ func _gen_map() -> void:
 					cnt += 1
 		f3["cells"] = cnt
 		f3["dist"] = dist[_idx(int(f3["center"].x), int(f3["center"].y))]
+
+# Большая пещера: пятно 14–18 клеток с неровным краем и потолком на 6.5 м выше края.
+# Высоты (спираль по краю, уступы, дно с озером) раздаёт _shape_cavern в 08b_rooms.gd.
+func _place_cavern(gap: int, noise: FastNoiseLite, prefabs: bool) -> bool:
+	var lo := mini(CFG.cavern_size_min, CFG.cavern_size_max)
+	var hi := maxi(CFG.cavern_size_min, CFG.cavern_size_max)
+	for t in range(80):
+		var s := gen_rng.randi_range(lo, hi) - t / 20   # не влезает — пробуем поменьше
+		var w := s
+		var h := s - gen_rng.randi_range(0, 2)
+		if MAP_W - w - 3 < 2 or MAP_H - h - 3 < 2:
+			continue
+		var r := Rect2i(gen_rng.randi_range(2, MAP_W - w - 3), gen_rng.randi_range(2, MAP_H - h - 3), w, h)
+		var ok := true
+		for f: Dictionary in feats:
+			if (f["rect"] as Rect2i).grow(gap).intersects(r):
+				ok = false
+				break
+		if not ok:
+			continue
+		var cf := Vector2(r.position) + Vector2(r.size) * 0.5
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var e := Vector2((float(x) + 0.5 - cf.x) / (float(w) * 0.5), (float(y) + 0.5 - cf.y) / (float(h) * 0.5)).length()
+				if e < 0.97 + noise.get_noise_2d(float(x) * 1.3, float(y) * 1.3) * 0.18:
+					_carve(x, y, 6.5, true)
+		var f2 := {"rect": r, "kind": "cavern", "center": r.position + r.size / 2, "cells": 0, "fixed_room": "cavern", "emult": 1.3}
+		if prefabs:
+			f2["doors"] = [f2["center"]] as Array[Vector2i]
+			f2["ph"] = {}
+		feats.append(f2)
+		return true
+	return false
 
 func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 	var r: Rect2i = f["rect"]
@@ -542,11 +599,16 @@ func _build_geometry(th: Dictionary) -> void:
 	floor_mat = _geo_material(biome.get("floor_tex"))
 	ceil_mat = _geo_material(biome.get("ceil_tex", biome.get("wall_tex")))
 	chunk_nodes.clear()
+	if CFG.voxel_look:
+		_lk_prepare()   # воксельный вид: 07d_voxel_look.gd
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
 			_make_chunk(Vector2i(cx, cy))
 
 func _make_chunk(key: Vector2i) -> void:
+	if CFG.voxel_look:
+		_make_chunk_vox(key)
+		return
 	if chunk_nodes.has(key):
 		var old: Node = chunk_nodes[key]
 		if is_instance_valid(old):
@@ -628,6 +690,11 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 					any = true
 				continue
 			any = true
+			if zone_themes.size() > 1:
+				var zt := _theme_at(Vector2i(x, y))
+				fcol = zt["floor"]
+				wcol = zt["wall"]
+				ccol = zt["cave"]
 			var h := ceil_h[i]
 			var f := floor_h[i]
 			var cavey := _is_cave(x, y)
@@ -842,7 +909,7 @@ func _spawn_mushrooms(c: Vector2i, col: Color, lit: bool) -> void:
 	for k in range(randi_range(2, 4)):
 		var p := base + Vector3(randf_range(-0.7, 0.7), 0, randf_range(-0.7, 0.7))
 		var hgt := randf_range(0.15, 0.45)
-		_mesh_box(world_root, p + Vector3(0, hgt * 0.5, 0), Vector3(0.06, hgt, 0.06), Color(0.8, 0.8, 0.7))
+		_mesh_box(world_root, p + Vector3(0, hgt * 0.5, 0), Vector3(0.1, hgt, 0.1), col.darkened(0.55))   # ножка в цвет шляпки, не белая
 		var cap := MeshInstance3D.new()
 		var sm := SphereMesh.new()
 		sm.radius = randf_range(0.1, 0.2)

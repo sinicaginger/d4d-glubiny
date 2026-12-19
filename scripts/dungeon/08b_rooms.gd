@@ -129,7 +129,9 @@ func _room_fits(id: String, f: Dictionary) -> bool:
 	var kind: String = f["kind"]
 	var classic := _classic()
 	if kind == "prefab":
-		return PREFAB_FURNISH.has(id)   # заготовке — только обстановка, форму и высоты она держит свою
+		return PREFAB_FURNISH.has(id)
+	if kind == "cavern" or id == "cavern":
+		return kind == "cavern" and id == "cavern"   # заготовке — только обстановка, форму и высоты она держит свою
 	match id:
 		# комнаты с перепадами — только в стиле «Пещеры и залы» и если включены height_rooms
 		"terraces": return classic and CFG.height_rooms
@@ -250,8 +252,71 @@ func _shape_rooms() -> void:
 							floor_h[_idx(c3.x, c3.y)] = base + (0.5 if classic else 0.0)
 			"gallery":
 				_shape_atrium(f)
+			"cavern":
+				_shape_cavern(f)
 			"chasm_bridge":
 				f["force_river"] = true
+
+# Большая пещера — через все ярусы этажа. Край (2 клетки) — спуск по спирали ступенями по 0.5 м от верхнего
+# яруса до нижнего; между краем и дном — уступы среднего яруса; дно — нижний ярус, часть дна под озером
+# (жидкость биома нижнего яруса: вода, а может и лава). Потолок общий, на 6.5 м выше края: всё видно сверху.
+func _shape_cavern(f: Dictionary) -> void:
+	var cells := _cells_of(f)
+	if cells.is_empty():
+		return
+	var depth := float(maxi(CFG.zones - 1, 2)) * CFG.zone_drop
+	var top := 0.0
+	f["base"] = top
+	f["zone"] = 0
+	# расстояние до края пещеры (в клетках): от клеток у камня внутрь
+	var edge := {}
+	var q: Array[Vector2i] = []
+	for c: Vector2i in cells:
+		for d: Vector2i in N4:
+			if _tile(c + d) == ROCK:
+				edge[c] = 0
+				q.append(c)
+				break
+	var qi := 0
+	while qi < q.size():
+		var c0: Vector2i = q[qi]
+		qi += 1
+		for d: Vector2i in N4:
+			var n := c0 + d
+			if not edge.has(n) and _walk(n) and (f["rect"] as Rect2i).has_point(n):
+				edge[n] = int(edge[c0]) + 1
+				q.append(n)
+	var cf := Vector2(f["center"]) + Vector2(0.5, 0.5)
+	var phase := gen_rng.randf()
+	var noise := FastNoiseLite.new()
+	noise.seed = gen_rng.randi()
+	noise.frequency = 0.25
+	var bottom_pn := String((zone_themes[zone_themes.size() - 1] if zone_themes.size() > 1 else theme).get("pn", "вода"))
+	var lake: Array[Vector2i] = []
+	for c: Vector2i in cells:
+		var e := int(edge.get(c, 9))
+		var ang := atan2(float(c.y) + 0.5 - cf.y, float(c.x) + 0.5 - cf.x)
+		var t := fposmod(ang / TAU + phase, 1.0)
+		if e <= 1:
+			_fset(c, top - snappedf(t * depth, 0.5))                   # спираль по краю
+		elif e <= 3 and noise.get_noise_2d(float(c.x), float(c.y)) > -0.1:
+			_fset(c, top - CFG.zone_drop)                              # уступы среднего яруса
+		else:
+			_fset(c, top - depth)                                      # дно
+			if e >= 4 and noise.get_noise_2d(float(c.x) * 1.7 + 50.0, float(c.y) * 1.7) > 0.6 - CFG.cavern_lake * 1.2:
+				lake.append(c)
+	# 1–3 колонны от дна до потолка
+	var inner: Array[Vector2i] = []
+	for c: Vector2i in cells:
+		if int(edge.get(c, 0)) >= 4 and not lake.has(c) and c != f["center"]:
+			inner.append(c)
+	for k in range(mini(gen_rng.randi_range(1, 3), inner.size() / 12)):
+		var pc: Vector2i = inner[gen_rng.randi() % inner.size()]
+		grid[_idx(pc.x, pc.y)] = ROCK
+	for c: Vector2i in lake:
+		if _walk(c) and c != f["center"]:
+			_make_pool(c, 0.8, bottom_pn)
+	f["cavern_depth"] = depth
 
 # Атриум — зал на два яруса. Вдоль длинных стен балконы (2 клетки) на уровне яруса комнаты, между ними
 # нижний зал на ярус ниже. Через нижний зал — мост с балкона на балкон, с каждого балкона — лестница вниз.
@@ -340,7 +405,7 @@ func _unpool(c: Vector2i) -> void:
 	liquid_lvl.erase(c)
 
 func _liq(c: Vector2i) -> String:
-	return String(liq_kind.get(c, theme.get("pn", "вода")))
+	return String(liq_kind.get(c, _theme_at(c).get("pn", "вода")))
 
 func _in_room(c: Vector2i) -> bool:
 	for f: Dictionary in feats:
@@ -781,6 +846,10 @@ void fragment() {
 	var m := ShaderMaterial.new()
 	m.shader = _liquid_shader
 	var c: Color = theme.get("pit", Color(0.2, 0.4, 0.8))
+	for zt: Dictionary in zone_themes:
+		if String(zt.get("pn", "")) == kind:
+			c = zt["pit"]   # цвет жидкости — от биома яруса, где она своя
+			break
 	match kind:
 		"вода": c = Color(0.18, 0.38, 0.62) if String(theme.get("pn", "")) != "вода" else c
 		"лава": c = Color(1.0, 0.38, 0.08)
@@ -853,7 +922,32 @@ func _furnish_rooms() -> void:
 			continue
 		var r: Rect2i = f["rect"]
 		var cc := _free_cell_near(f["center"])
+		mobs = _mobs_at(f["center"])
 		match String(f["room"]):
+			"cavern":
+				# дно освещено: сверху видно, кто там ходит. На уступе среднего яруса — сундук
+				var low: Array[Vector2i] = []
+				var mid: Array[Vector2i] = []
+				var dep := float(f.get("cavern_depth", 9.0))
+				for c: Vector2i in cells:
+					if pool_map[_idx(c.x, c.y)] == 1 or _has_prop(c):
+						continue
+					if _fh(c) <= -dep + 0.01:
+						low.append(c)
+					elif absf(_fh(c) + CFG.zone_drop) < 0.01:
+						mid.append(c)
+				var gc: Color = _theme_at(f["center"])["glow"]
+				for k in range(mini(4, low.size())):
+					var lc2: Vector2i = low[gen_rng.randi() % low.size()]
+					var l := OmniLight3D.new()
+					l.light_color = gc
+					l.light_energy = 1.6
+					l.omni_range = 9.0
+					l.position = _cc(lc2) + Vector3(0, 1.5, 0)
+					world_root.add_child(l)
+					_spawn_mushrooms(lc2, gc, false)
+				if not mid.is_empty():
+					_spawn_chest(mid[gen_rng.randi() % mid.size()], 1)
 			"pit":
 				# внизу — сундук, иногда шипы
 				var low: Array[Vector2i] = []
@@ -1083,7 +1177,7 @@ func _update_wave(wv: Dictionary, delta: float) -> void:
 				return
 			wv["wave"] = int(wv["wave"]) + 1
 			wv["t"] = 1.2
-			var mobs: Array = biome["mobs"]
+			var mobs: Array = _mobs_at(f["center"])
 			var n := 2 + int(wv["wave"]) + floor_level / 3
 			for k in range(n):
 				var c := _rand_cell_in(f)
@@ -1157,7 +1251,7 @@ func _tunnel_surprises() -> void:
 		elif roll < 0.82:
 			_web(c)
 		elif roll < 0.9:
-			var e: Dictionary = _spawn_enemy(_cc(c), String((biome["mobs"] as Array)[randi() % (biome["mobs"] as Array).size()]))
+			var e: Dictionary = _spawn_enemy(_cc(c), String(_mobs_at(c)[randi() % _mobs_at(c).size()]))
 			e["dormant"] = true
 			e["sleeper"] = true
 			e["wake_r"] = 3.5

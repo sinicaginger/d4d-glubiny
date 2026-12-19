@@ -6,7 +6,7 @@ extends Resource
 @export_group("Герой")
 @export var move_speed := 4.3
 @export var sprint_mult := 1.55
-@export var sprint_cost := 13.0                  ## выносливость в секунду бега
+@export var sprint_cost := 20.0                  ## выносливость в секунду бега (100 выносливости — 5 с бега)
 @export var base_hp := 30.0
 @export var max_stamina := 100.0
 @export var stamina_regen := 15.0
@@ -33,23 +33,33 @@ extends Resource
 
 @export_group("Сложность")
 @export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 1.0
-@export_range(0.1, 5.0, 0.05) var enemy_damage_mult := 1.25
-@export_range(0.1, 3.0, 0.05) var enemy_speed_mult := 1.1
+@export_range(0.1, 5.0, 0.05) var enemy_damage_mult := 1.5
+@export_range(0.1, 3.0, 0.05) var enemy_speed_mult := 1.25
+## враг идёт не медленнее этой доли шага героя (0.6 при шаге 5.3 — 3.2 м/с); быстрые остаются быстрыми.
+## Шагом от погони не уйти, бегом — пока хватает выносливости
+@export_range(0.0, 1.2, 0.05) var enemy_min_speed := 0.6
 @export_range(0.0, 1.0, 0.01) var enemy_hp_per_floor := 0.22      ## +22% здоровья врагов за этаж
 @export_range(0.0, 1.0, 0.01) var enemy_damage_per_floor := 0.15
 @export_range(0.0, 5.0, 0.05) var gold_mult := 1.0
 @export var compass_after_sec := 50.0             ## через сколько секунд на этаже появляется компас
 @export var hunters := true                       ## стаи охотников, если долго бродишь
 
+@export_group("Лечение")
+## лечение — редкость: зелье, уровень и находки возвращают меньше, чем отнимает ошибка
+@export_range(0.05, 1.0, 0.05) var heal_potion := 0.35          ## зелье лечения: доля от максимума здоровья
+@export_range(0.0, 1.0, 0.05) var level_up_heal := 0.25         ## новый уровень лечит на эту долю
+@export_range(0.0, 0.3, 0.01) var enemy_heal_drop := 0.02       ## шанс, что враг уронит зелье лечения
+@export_range(0.0, 1.0, 0.05) var chest_heal_drop := 0.15       ## шанс зелья лечения в сундуке
+
 @export_group("Темп и враги")
 ## Комната получает бюджет угрозы: base + per_floor × этаж. Враг стоит своё threat (крыса 1, огр 6).
 @export_range(0, 30) var room_budget_base := 3
 @export_range(0.0, 5.0, 0.1) var room_budget_per_floor := 1.0
 @export_range(0, 12) var max_bodies_per_room := 6          ## больше врагов в одной комнате не будет
-@export_range(0.0, 0.9, 0.05) var quiet_room_share := 0.35 ## доля тихих комнат (без врагов, только находки)
+@export_range(0.0, 0.9, 0.05) var quiet_room_share := 0.25 ## доля тихих комнат (без врагов, только находки)
 @export_range(0, 60) var min_enemies := 10                 ## меньше врагов на этаже не будет (+1 за этаж): тихие комнаты оживут
 @export_range(1, 4) var max_ranged_per_room := 1           ## стрелков и колдунов в одной комнате (с 5-го этажа +1)
-@export_range(1, 4) var max_attackers := 2                 ## сколько врагов бьют одновременно, остальные ждут
+@export_range(1, 4) var max_attackers := 3                 ## сколько врагов бьют одновременно, остальные ждут
 @export_range(0, 3) var max_shooters := 1                  ## сколько стрелков стреляют одновременно
 @export var exit_key := true                       ## люк заперт, пока не убит страж выхода (он носит ключ)
 @export var hunt_after_sec := 240.0                ## охота выходит, если пробыл на этаже дольше (один раз за этаж)
@@ -131,6 +141,29 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var hall_rubble_chance := 0.5     ## завал камней в углу зала
 ## комнаты с перепадами из каталога: уступы, яма, шахта, каскад — с лестницами и лианами
 @export var height_rooms := true
+
+@export_group("Биомы на этаже")
+## ярусы одного этажа — разные биомы: верх — биом локации, ниже — следующие по списку biome_order
+## (свои враги, цвета, жидкость). На этаже с боссом — только биом локации.
+@export var layered_biomes := true
+@export var biome_order: Array[String] = ["crypt", "forest", "shroom", "flooded", "forge", "abyss"]
+
+@export_group("Большая пещера")
+## на каждом этаже одна огромная пещера через все ярусы: с края видно дно и врагов внизу,
+## вниз ведут уступы, лестницы и лианы, на дне — озеро (в него можно прыгнуть сверху)
+@export var big_cavern := true
+@export_range(10, 24) var cavern_size_min := 14     ## клеток по 2 м
+@export_range(10, 28) var cavern_size_max := 18
+@export_range(0.0, 1.0, 0.05) var cavern_lake := 0.3  ## доля дна под озером
+
+@export_group("Воксельный вид")
+## стены, пол и потолок из маленьких кубиков с неровными краями (как в Levers and Chests).
+## Ходить можно там же, где и без галочки: меняется только вид.
+@export var voxel_look := true
+@export_range(0.1, 1.0, 0.05) var look_voxel := 0.25          ## размер кубика, м (клетка — 2 м). Меньше — красивее и медленнее
+@export_range(0.0, 1.0, 0.05) var look_roughness := 0.6        ## насколько неровные стены и потолок пещер
+@export_range(0.0, 1.0, 0.05) var look_halls := 0.35           ## неровность залов и коридоров-штолен (доля от пещерной)
+@export_range(0.0, 3.0, 0.1) var look_stalactites := 1.0       ## сосульки с потолка пещер, м
 
 @export_group("Содержимое")
 @export var classes: Array[HeroClassDef] = []
