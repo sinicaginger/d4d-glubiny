@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="GameConfig" format=3 uid="uid://b7qxuy518y0h6"]
 
 [ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_qqhp8"]
+[ext_resource type="Resource" path="res://config/cave_gen.tres" id="cave_gen_1"]
 [ext_resource type="Resource" uid="uid://csuhvn56u350b" path="res://config/biomes/crypt.tres" id="2_bxoeb"]
 [ext_resource type="Resource" path="res://config/biomes/forest.tres" id="3_nc1c4"]
 [ext_resource type="Resource" path="res://config/biomes/shroom.tres" id="4_obliw"]
@@ -84,6 +85,7 @@
 [resource]
 script = ExtResource("56_v6jxw")
 move_speed = 5.3
+cave_gen = ExtResource("cave_gen_1")
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
 biomes = Array[ExtResource("1_qqhp8")]([ExtResource("2_bxoeb"), ExtResource("3_nc1c4"), ExtResource("4_obliw"), ExtResource("5_xowa8"), ExtResource("6_v5agd"), ExtResource("7_fa28k")])
 enemies = Array[ExtResource("13_e8uph")]([ExtResource("14_0ltd6"), ExtResource("15_uk2cf"), ExtResource("16_t5w24"), ExtResource("17_tgg2e"), ExtResource("18_nowj5"), ExtResource("19_mcoii"), ExtResource("20_q7igw"), ExtResource("21_ohsk6"), ExtResource("22_8psxy"), ExtResource("23_okabr"), ExtResource("24_kws4d"), ExtResource("25_bvc6s"), ExtResource("26_ddaxk"), ExtResource("27_ft2ur"), ExtResource("28_suurc"), ExtResource("29_ni56b"), ExtResource("30_phtys"), ExtResource("31_blo"), ExtResource("32_grd"), ExtResource("33_hnd"), ExtResource("34_mim")])

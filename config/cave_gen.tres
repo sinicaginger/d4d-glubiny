@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="CaveGenDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cave_gen_def.gd" id="1_ebnwt"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_5ghes"]
+frequency = 0.06
+fractal_octaves = 2
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_18e0y"]
+frequency = 0.3
+fractal_octaves = 2
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_afly5"]
+frequency = 0.045
+fractal_octaves = 3
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_thxt5"]
+frequency = 0.65
+fractal_octaves = 2
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_gm106"]
+frequency = 0.4
+fractal_octaves = 2
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_upwe4"]
+frequency = 0.022
+fractal_octaves = 2
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_3uy3o"]
+noise_type = 2
+frequency = 0.12
+fractal_octaves = 1
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_lx21r"]
+noise_type = 3
+frequency = 0.018
+fractal_octaves = 1
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_vhxa4"]
+noise_type = 2
+frequency = 1.1
+fractal_octaves = 1
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_qqm3d"]
+noise_type = 3
+frequency = 1.4
+fractal_octaves = 2
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_e5ovg"]
+frequency = 0.08
+fractal_octaves = 1
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_bw78r"]
+noise_type = 3
+frequency = 0.035
+fractal_octaves = 2
+
+[resource]
+script = ExtResource("1_ebnwt")
+chamber_noise = SubResource("FastNoiseLite_afly5")
+tunnel_noise = SubResource("FastNoiseLite_bw78r")
+pillar_noise = SubResource("FastNoiseLite_3uy3o")
+height_noise = SubResource("FastNoiseLite_upwe4")
+ravine_noise = SubResource("FastNoiseLite_lx21r")
+ceiling_noise = SubResource("FastNoiseLite_5ghes")
+edge_noise = SubResource("FastNoiseLite_thxt5")
+strata_noise = SubResource("FastNoiseLite_qqm3d")
+strata_tilt_noise = SubResource("FastNoiseLite_e5ovg")
+floor_noise = SubResource("FastNoiseLite_gm106")
+ceiling_relief_noise = SubResource("FastNoiseLite_18e0y")
+stalactite_noise = SubResource("FastNoiseLite_vhxa4")

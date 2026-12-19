@@ -169,3 +169,15 @@ func _lk_prepare() -> void:
 
 func _make_chunk_vox(_key: Vector2i) -> void:
 	pass  # → 07d_voxel_look.gd
+
+func _gen_noise_map(_want: int) -> void:
+	pass  # → 07e_noise_caves.gd
+
+func _noise_lakes() -> void:
+	pass  # → 07e_noise_caves.gd
+
+func _bfs_dry(_from: Vector2i) -> PackedInt32Array:
+	return PackedInt32Array()  # → 12_run.gd
+
+func _unpool(_c: Vector2i) -> void:
+	pass  # → 08b_rooms.gd

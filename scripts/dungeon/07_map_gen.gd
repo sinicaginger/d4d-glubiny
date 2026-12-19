@@ -142,6 +142,9 @@ func _gen_map() -> void:
 	var boss_floor := _is_boss_floor()
 	# «Готовые комнаты»: сцены из res://rooms (07c_prefabs.gd); если их нет — обычный генератор
 	# доля prefab_share — готовые, остальное добирается случайными комнатами
+	if CFG.gen_style == 3:
+		_gen_noise_map(want)   # «Шумовые пещеры»: 07e_noise_caves.gd
+		return
 	var prefabs: bool = _prefab_mode() and _place_prefabs(want)
 	if not prefabs:
 		prefab_mask = PackedByteArray()
@@ -153,7 +156,7 @@ func _gen_map() -> void:
 		# большая пещера через все ярусы (game_config → «Большая пещера»): ставится второй, после старта
 		if not cavern_tried and not feats.is_empty():
 			cavern_tried = true
-			if CFG.big_cavern and not boss_floor:
+			if CFG.big_cavern and not boss_floor and rng.randf() < CFG.cavern_chance:
 				_place_cavern(gap, noise, prefabs)
 			continue
 		var kind := "hall"
@@ -517,13 +520,16 @@ func _add_closets() -> Array[Dictionary]:
 		if not ok:
 			continue
 		var secret := rng.randf() < 0.45
+		var fh0 := _fh(c)   # тайник на высоте прохода, от которого отходит (в шумовых пещерах пол не на нуле)
 		for k in range(1, plen + 1):
 			var pc2 := c + d * k
 			_carve(pc2.x, pc2.y, 3.0)
+			floor_h[_idx(pc2.x, pc2.y)] = fh0
 			closet_cells[pc2] = true
 		for yy in range(-1, 2):
 			for xx in range(-1, 2):
 				_carve(room_c.x + xx, room_c.y + yy, 3.2)
+				floor_h[_idx(room_c.x + xx, room_c.y + yy)] = fh0
 				closet_cells[room_c + Vector2i(xx, yy)] = true
 		if secret:
 			var sc := c + d

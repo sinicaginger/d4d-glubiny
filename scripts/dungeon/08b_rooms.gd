@@ -128,8 +128,8 @@ func _room_fits(id: String, f: Dictionary) -> bool:
 	var big := r.size.x >= 7 and r.size.y >= 7
 	var kind: String = f["kind"]
 	var classic := _classic()
-	if kind == "prefab":
-		return PREFAB_FURNISH.has(id)
+	if kind == "prefab" or kind == "noise":
+		return PREFAB_FURNISH.has(id)   # форму и высоты держит сама комната (сцена или шум), тип только обставляет
 	if kind == "cavern" or id == "cavern":
 		return kind == "cavern" and id == "cavern"   # заготовке — только обстановка, форму и высоты она держит свою
 	match id:
@@ -151,6 +151,8 @@ func _shape_rooms() -> void:
 	liq_kind.clear()
 	flights.clear()
 	flight_at.clear()
+	if CFG.gen_style == 3:
+		_noise_lakes()   # «Шумовые пещеры»: озёра в низинах (07e_noise_caves.gd)
 	var classic := _classic()
 	var noise := FastNoiseLite.new()
 	noise.seed = gen_rng.randi()
@@ -173,12 +175,15 @@ func _shape_rooms() -> void:
 		if String(f["kind"]) == "prefab":
 			_shape_prefab(f, base)
 			continue
+		if String(f["kind"]) == "noise":
+			f["base"] = _fh(f["center"])   # высоты из шума не трогаем
+			continue
 		for c: Vector2i in _cells_of(f):
 			floor_h[_idx(c.x, c.y)] = base
 	for f: Dictionary in feats:
 		var base: float = f["base"]
 		var r: Rect2i = f["rect"]
-		if String(f["kind"]) == "prefab":
+		if String(f["kind"]) == "prefab" or String(f["kind"]) == "noise":
 			continue
 		match String(f["room"]):
 			"hall":
@@ -257,9 +262,10 @@ func _shape_rooms() -> void:
 			"chasm_bridge":
 				f["force_river"] = true
 
-# Большая пещера — через все ярусы этажа. Край (2 клетки) — спуск по спирали ступенями по 0.5 м от верхнего
-# яруса до нижнего; между краем и дном — уступы среднего яруса; дно — нижний ярус, часть дна под озером
-# (жидкость биома нижнего яруса: вода, а может и лава). Потолок общий, на 6.5 м выше края: всё видно сверху.
+# Большая пещера — через все ярусы этажа, каждый раз одна из четырёх: спираль (спуск по краю ступенями по 0.5 м,
+# уступы среднего яруса), чаша (кольца-уступы к середине), трещина (провал поперёк, по сторонам верх),
+# провал с колоннами. Дно — нижний ярус; иногда озеро (жидкость биома нижнего яруса: вода, а может и лава).
+# Потолок общий, на 6.5 м выше края: всё видно сверху. Где не зайти пешком, генератор ставит стремянки и лианы.
 func _shape_cavern(f: Dictionary) -> void:
 	var cells := _cells_of(f)
 	if cells.is_empty():
@@ -292,25 +298,56 @@ func _shape_cavern(f: Dictionary) -> void:
 	noise.seed = gen_rng.randi()
 	noise.frequency = 0.25
 	var bottom_pn := String((zone_themes[zone_themes.size() - 1] if zone_themes.size() > 1 else theme).get("pn", "вода"))
+	# каждый раз другая: спираль по краю / чаша уступами / трещина поперёк / провал с колоннами
+	var kinds := ["spiral", "bowl", "rift", "pillars"]
+	var kind: String = kinds[gen_rng.randi() % kinds.size()]
+	f["cavern_kind"] = kind
+	var rift_dir := Vector2.from_angle(gen_rng.randf() * PI)
+	var maxe := 1
+	for c0: Vector2i in cells:
+		maxe = maxi(maxe, int(edge.get(c0, 0)))
 	var lake: Array[Vector2i] = []
 	for c: Vector2i in cells:
 		var e := int(edge.get(c, 9))
-		var ang := atan2(float(c.y) + 0.5 - cf.y, float(c.x) + 0.5 - cf.x)
-		var t := fposmod(ang / TAU + phase, 1.0)
-		if e <= 1:
-			_fset(c, top - snappedf(t * depth, 0.5))                   # спираль по краю
-		elif e <= 3 and noise.get_noise_2d(float(c.x), float(c.y)) > -0.1:
-			_fset(c, top - CFG.zone_drop)                              # уступы среднего яруса
-		else:
-			_fset(c, top - depth)                                      # дно
-			if e >= 4 and noise.get_noise_2d(float(c.x) * 1.7 + 50.0, float(c.y) * 1.7) > 0.6 - CFG.cavern_lake * 1.2:
-				lake.append(c)
-	# 1–3 колонны от дна до потолка
+		var nz := noise.get_noise_2d(float(c.x), float(c.y))
+		var h := top - depth
+		match kind:
+			"spiral":
+				var ang := atan2(float(c.y) + 0.5 - cf.y, float(c.x) + 0.5 - cf.x)
+				var t := fposmod(ang / TAU + phase, 1.0)
+				if e <= 1:
+					h = top - snappedf(t * depth, 0.5)                   # спуск по краю
+				elif e <= 3 and nz > -0.1:
+					h = top - CFG.zone_drop                              # уступы среднего яруса
+			"bowl":
+				# кольца-уступы по 1.5 м к середине, границы колец гуляют по шуму
+				var ring := clampi(int(float(e) / float(maxe) * 6.0 + nz * 1.4), 0, 6)
+				h = top - snappedf(depth * float(ring) / 6.0, 0.5)
+			"rift":
+				# трещина поперёк пещеры шириной 3–4 клетки; по сторонам — ровный верх с выступами
+				var off := Vector2(float(c.x) + 0.5, float(c.y) + 0.5) - cf
+				var across := absf(off.dot(rift_dir.orthogonal())) + nz * 1.2
+				if across > 2.2:
+					h = top - (CFG.zone_drop if e >= 2 and nz > 0.3 else 0.0)
+			"pillars":
+				# верх по краю, середина — провал, из него до потолка поднимаются колонны
+				if e <= 1 or (e <= 2 and nz > 0.2):
+					h = top
+				elif e <= 3 and nz < -0.35:
+					h = top - CFG.zone_drop
+		_fset(c, h)
+		if h <= top - depth + 0.01 and e >= 3 and noise.get_noise_2d(float(c.x) * 1.7 + 50.0, float(c.y) * 1.7) > 0.6 - CFG.cavern_lake * 1.2:
+			lake.append(c)
+	# озеро на дне — не всегда (cavern_lake — и как часто, и сколько дна)
+	if gen_rng.randf() > CFG.cavern_lake + 0.1:
+		lake.clear()
+	# колонны от дна до потолка: в «провале с колоннами» много, в остальных 0–2
 	var inner: Array[Vector2i] = []
 	for c: Vector2i in cells:
-		if int(edge.get(c, 0)) >= 4 and not lake.has(c) and c != f["center"]:
+		if int(edge.get(c, 0)) >= 3 and _fh(c) <= top - depth + 0.01 and not lake.has(c) and c != f["center"]:
 			inner.append(c)
-	for k in range(mini(gen_rng.randi_range(1, 3), inner.size() / 12)):
+	var n_pil := gen_rng.randi_range(4, 8) if kind == "pillars" else gen_rng.randi_range(0, 2)
+	for k in range(mini(n_pil, inner.size() / 8)):
 		var pc: Vector2i = inner[gen_rng.randi() % inner.size()]
 		grid[_idx(pc.x, pc.y)] = ROCK
 	for c: Vector2i in lake:
@@ -421,6 +458,13 @@ func _storeys() -> void:
 	var zone := PackedInt32Array()
 	zone.resize(MAP_W * MAP_H)
 	zone.fill(-1)
+	if CFG.gen_style == 3:
+		# «Шумовые пещеры»: высоты уже из шума, ярус — по высоте пола; ничего не выравниваем
+		for i in grid.size():
+			if grid[i] != ROCK:
+				zone[i] = clampi(int(round(-floor_h[i] / CFG.zone_drop)), 0, CFG.zones - 1)
+		cell_zone = zone
+		return
 	var in_room := PackedByteArray()
 	in_room.resize(MAP_W * MAP_H)
 	in_room.fill(0)

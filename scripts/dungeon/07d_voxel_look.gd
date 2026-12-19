@@ -6,8 +6,8 @@ extends "res://scripts/dungeon/07c_prefabs.gd"
 # Каждая клетка 2×2 м делится на столбики шириной look_voxel. У столбика — промежуток пустоты [пол, потолок]
 # (или несколько). У стен граница неровная: столбик открыт, если он ближе к проходу, чем порог из шума.
 # Порог меняется по высоте слоями (strata), поэтому стены выглядят как срез горной породы.
-# Внутрь прохода стена выступает не больше чем на 0.3 м × look_roughness (меньше радиуса героя 0.36 м),
-# наружу уходит до 0.7 м × look_roughness. В залах (не пещерах) неровность × look_halls.
+# Все шумы и пределы — в config/cave_gen.tres (CaveGenDef, группы «Кубики: …»): стена выступает в проход
+# не больше wall_in (меньше радиуса героя 0.36 м), уходит в камень до wall_out. Выкопанное (lk_digs) — сферы.
 # Грани строятся из разности промежутков соседних столбиков: одна грань на весь перепад, а не на каждый кубик.
 
 var _lk_n := 8                         # столбиков на клетку
@@ -18,8 +18,13 @@ var _lk_edge := PackedByteArray()      # 2D: неровность края
 var _lk_off := PackedByteArray()       # 2D: наклон слоёв
 var _lk_ceil := PackedByteArray()      # 2D: неровность потолка
 var _lk_spike := PackedByteArray()     # 2D: сосульки
-var _lk_strata := PackedFloat32Array() # 1D: слои по высоте
-var _lk_mat: StandardMaterial3D
+var _lk_floor := PackedByteArray()     # 2D: рельеф пола
+var _lk_strata := PackedFloat32Array() # 1D: слои по высоте (индекс — кубик по высоте + 512)
+var _lk_mat: ShaderMaterial
+var _lk_cg: CaveGenDef
+var _lk_cinfo := {}                    # клетка → соседи (на время сборки куска)
+var _lk_cdigs: Array[Vector4] = []     # выбоины, задевающие текущий кусок
+var _lk_cfloor: Array[float] = []
 # сборка одного куска
 var _lk_v := PackedVector3Array()
 var _lk_nm := PackedVector3Array()
@@ -27,33 +32,40 @@ var _lk_c := PackedColorArray()
 var _lk_uv := PackedVector2Array()
 var _lk_i := PackedInt32Array()
 
-func _lk_noise(seed_: int, freq: float, ntype := FastNoiseLite.TYPE_SIMPLEX_SMOOTH) -> PackedByteArray:
-	var nz := FastNoiseLite.new()
-	nz.seed = seed_
-	nz.noise_type = ntype
-	nz.frequency = freq
+func _cave_gen() -> CaveGenDef:
+	if CFG.cave_gen == null:
+		CFG.cave_gen = load("res://config/cave_gen.tres") as CaveGenDef
+		if CFG.cave_gen == null:
+			CFG.cave_gen = CaveGenDef.new()
+	return CFG.cave_gen
+
+# карта шума в столбиках: частота шума — в 1/м, а картинка — в столбиках, поэтому × размер кубика
+func _lk_noise(src: FastNoiseLite, seed_add: int) -> PackedByteArray:
+	var nz := src.duplicate() as FastNoiseLite
+	nz.seed = src.seed + seed_add
+	nz.frequency = src.frequency * _lk_vs
 	var img := nz.get_image(_lk_w, _lk_h)
 	if img.get_format() != Image.FORMAT_L8:
 		img.convert(Image.FORMAT_L8)
 	return img.get_data()
 
 func _lk_prepare() -> void:
+	_lk_cg = _cave_gen()
 	_lk_n = maxi(1, int(round(CELL / CFG.look_voxel)))
 	_lk_vs = CELL / float(_lk_n)
 	_lk_w = MAP_W * _lk_n
 	_lk_h = MAP_H * _lk_n
-	var s := gen_rng.randi()
-	# частоты — в столбиках: пятна по краю ~1.5 м, слои наклонены на масштабе ~5 м
-	_lk_edge = _lk_noise(s, _lk_vs / 1.5)
-	_lk_off = _lk_noise(s + 1, _lk_vs / 5.0)
-	_lk_ceil = _lk_noise(s + 2, _lk_vs / 2.0)
-	_lk_spike = _lk_noise(s + 3, _lk_vs / 0.9, FastNoiseLite.TYPE_CELLULAR)
-	_lk_strata.resize(256)
-	var nz := FastNoiseLite.new()
-	nz.seed = s + 4
-	nz.frequency = 0.35
-	for k in 256:
-		_lk_strata[k] = clampf(nz.get_noise_1d(float(k)) * 0.8 + 0.5, 0.0, 1.0)
+	var s := gen_rng.randi() % 100000
+	_lk_edge = _lk_noise(_lk_cg.edge_noise, s)
+	_lk_off = _lk_noise(_lk_cg.strata_tilt_noise, s + 1)
+	_lk_ceil = _lk_noise(_lk_cg.ceiling_relief_noise, s + 2)
+	_lk_spike = _lk_noise(_lk_cg.stalactite_noise, s + 3)
+	_lk_floor = _lk_noise(_lk_cg.floor_noise, s + 4)
+	_lk_strata.resize(1024)
+	var sn := _lk_cg.strata_noise.duplicate() as FastNoiseLite
+	sn.seed += s + 5
+	for k in 1024:
+		_lk_strata[k] = clampf(sn.get_noise_1d(float(k - 512) * _lk_vs) * 0.8 + 0.5, 0.0, 1.0)
 	if _lk_mat == null:
 		# лёгкая пестрота «по кубику»: текстура 16×16, один тексель — один кубик
 		var img := Image.create(16, 16, false, Image.FORMAT_RGB8)
@@ -63,16 +75,80 @@ func _lk_prepare() -> void:
 			for x in 16:
 				var v := r.randf_range(0.82, 1.0)
 				img.set_pixel(x, y, Color(v, v, v))
-		_lk_mat = StandardMaterial3D.new()
-		_lk_mat.albedo_texture = ImageTexture.create_from_image(img)
-		_lk_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		_lk_mat.texture_repeat = true
-		_lk_mat.vertex_color_use_as_albedo = true
-		_lk_mat.roughness = 0.95
+		# текстура берётся по мировым координатам (без UV в сетке — так сборка быстрее)
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+uniform sampler2D tex : filter_nearest, repeat_enable;
+uniform float cell = 4.0;
+varying vec3 wpos;
+varying vec3 wnrm;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = NORMAL;
+}
+void fragment() {
+	vec3 p = wpos * cell / 16.0;
+	vec2 uv = abs(wnrm.y) > 0.5 ? p.xz : (abs(wnrm.x) > 0.5 ? p.zy : p.xy);
+	ALBEDO = COLOR.rgb * texture(tex, uv).rgb;
+	ROUGHNESS = 0.95;
+}
+"""
+		_lk_mat = ShaderMaterial.new()
+		_lk_mat.shader = sh
+		_lk_mat.set_shader_parameter("tex", ImageTexture.create_from_image(img))
+	_lk_mat.set_shader_parameter("cell", 1.0 / _lk_vs)
 
 # Промежутки пустоты столбика (gx, gz): [низ, верх, низ, верх…]. Пусто — сплошной камень.
-# null — столбик в разбитой стене (её рисуют воксели 07b): соседи к нему граней не ставят.
-func _lk_col(gx: int, gz: int) -> Variant:
+func _lk_col(gx: int, gz: int) -> PackedFloat32Array:
+	var out := _lk_col_base(gx, gz)
+	if _lk_cdigs.is_empty():
+		return out
+	# выбоины от ударов: шар вычитается из камня
+	var px := (float(gx) + 0.5) * _lk_vs
+	var pz := (float(gz) + 0.5) * _lk_vs
+	for di in _lk_cdigs.size():
+		var dg: Vector4 = _lk_cdigs[di]
+		var dx := px - dg.x
+		var dz := pz - dg.z
+		var r2 := dg.w * dg.w - dx * dx - dz * dz
+		if r2 <= 0.0:
+			continue
+		var hh := sqrt(r2)
+		var a := maxf(floorf((dg.y - hh) / _lk_vs) * _lk_vs, _lk_cfloor[di])
+		var b := ceilf((dg.y + hh) / _lk_vs) * _lk_vs
+		if b > a + 0.01:
+			out = _lk_union(out, a, b)
+	return out
+
+# добавить промежуток [a, b] к отсортированному списку
+func _lk_union(iv: PackedFloat32Array, a: float, b: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var placed := false
+	var i := 0
+	while i < iv.size():
+		var x0 := iv[i]
+		var x1 := iv[i + 1]
+		i += 2
+		if x1 < a - 0.001:
+			out.append(x0)
+			out.append(x1)
+		elif x0 > b + 0.001:
+			if not placed:
+				out.append(a)
+				out.append(b)
+				placed = true
+			out.append(x0)
+			out.append(x1)
+		else:
+			a = minf(a, x0)
+			b = maxf(b, x1)
+	if not placed:
+		out.append(a)
+		out.append(b)
+	return out
+
+func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 	var n := _lk_n
 	var vs := _lk_vs
 	var c := Vector2i(floori(float(gx) / n), floori(float(gz) / n))
@@ -81,25 +157,31 @@ func _lk_col(gx: int, gz: int) -> Variant:
 	var lz := (float(gz - c.y * n) + 0.5) * vs
 	var ref := c
 	var sd := 0.0
+	var info: Array = _lk_cinfo.get(c, [])
+	if info.is_empty():
+		# соседи клетки (для прохода — каменные, для камня — открытые) считаем один раз на кусок
+		var dirs: Array[Vector2i] = []
+		for d: Vector2i in N8:
+			if (_tile(c + d) == ROCK) == (t != ROCK):
+				dirs.append(d)
+		info = [dirs]
+		_lk_cinfo[c] = info
+	var nd: Array[Vector2i] = info[0]
 	if t != ROCK:
 		var dmin := 9.0
-		for d: Vector2i in N8:
-			if _tile(c + d) == ROCK and not vox_cells.has(c + d):
-				dmin = minf(dmin, _lk_dist(lx, lz, d))
+		for d: Vector2i in nd:
+			dmin = minf(dmin, _lk_dist(lx, lz, d))
 		sd = -dmin
-		if dmin > 1.0:
-			return _lk_open(gx, gz, c, -9.0)
 	else:
-		if vox_cells.has(c):
-			return null
+		if nd.is_empty():
+			return PackedFloat32Array()
 		var dmin2 := 9.0
-		for d: Vector2i in N8:
-			if _open(c + d):
-				var dd := _lk_dist(lx, lz, d)
-				if dd < dmin2:
-					dmin2 = dd
-					ref = c + d
-		if dmin2 > 0.75:
+		for d: Vector2i in nd:
+			var dd := _lk_dist(lx, lz, d)
+			if dd < dmin2:
+				dmin2 = dd
+				ref = c + d
+		if dmin2 >= _lk_cg.wall_out:
 			return PackedFloat32Array()
 		sd = dmin2
 	return _lk_open(gx, gz, ref, sd)
@@ -122,29 +204,35 @@ func _lk_dist(lx: float, lz: float, d: Vector2i) -> float:
 
 func _lk_open(gx: int, gz: int, ref: Vector2i, sd: float) -> PackedFloat32Array:
 	var vs := _lk_vs
+	var cg := _lk_cg
 	var ri := _idx(clampi(ref.x, 0, MAP_W - 1), clampi(ref.y, 0, MAP_H - 1))
 	var fh := floor_h[ri]
 	var lo := _bottom(ref)
 	var hi := ceil_h[ri]
-	var cave := cave_map[ri] == 1
-	var rough := CFG.look_roughness * (1.0 if cave else CFG.look_halls)
-	var in_max := 0.3 * rough
-	var out_max := 0.7 * rough
+	var in_max := cg.wall_in
+	var out_max := cg.wall_out
 	var pi := clampi(gz, 0, _lk_h - 1) * _lk_w + clampi(gx, 0, _lk_w - 1)
-	# потолок: неровный, в пещерах — сосульки; над полом остаётся не меньше 2.6 м
-	var drop := rough * float(_lk_ceil[pi]) / 255.0 * 0.9
-	if cave and CFG.look_stalactites > 0.0:
-		var sp := float(_lk_spike[pi]) / 255.0
-		if sp < 0.22:
-			drop += (0.22 - sp) / 0.22 * CFG.look_stalactites
+	# пол: кочки по шуму (±floor_relief кубиков) и осыпь у стен; в яме — дно без рельефа
+	if lo >= fh - 0.01:
+		var bump := int(round((float(_lk_floor[pi]) / 255.0 * 2.0 - 1.0) * float(cg.floor_relief) * 1.4))
+		bump = clampi(bump, -cg.floor_relief, cg.floor_relief)
+		var scree := cg.floor_scree * clampf((sd + 0.9) / 0.9, 0.0, 1.0)
+		lo = fh + float(bump) * vs + floorf(scree / vs) * vs
+	# потолок: неровный, сосульки; над полом остаётся не меньше 2.6 м
+	var drop := cg.ceiling_relief * float(_lk_ceil[pi]) / 255.0
+	var sp := float(_lk_spike[pi]) / 255.0
+	if sp < cg.stalactite_threshold and cg.stalactite_threshold > 0.0:
+		drop += (cg.stalactite_threshold - sp) / cg.stalactite_threshold * cg.stalactite_length
 	drop = minf(drop, maxf(0.0, hi - fh - 2.6))
-	hi = maxf(fh + 2.6, floorf((hi - drop) / vs + 0.001) * vs) if hi - fh >= 2.6 else hi
+	if hi - fh >= 2.6:
+		hi = maxf(fh + 2.6, floorf((hi - drop) / vs + 0.001) * vs)
 	if sd <= -in_max:
 		return PackedFloat32Array([lo, hi])
 	if sd >= out_max:
 		return PackedFloat32Array()
 	var base_w := float(_lk_edge[pi]) / 255.0
-	var off := int(float(_lk_off[pi]) / 255.0 * 40.0)
+	var off := int((float(_lk_off[pi]) / 255.0 * 2.0 - 1.0) * cg.strata_tilt / vs)
+	var sw := cg.strata_weight
 	var out := PackedFloat32Array()
 	var k0 := floori(lo / vs + 0.001)
 	var k1 := ceili(hi / vs - 0.001)
@@ -152,7 +240,7 @@ func _lk_open(gx: int, gz: int, ref: Vector2i, sd: float) -> PackedFloat32Array:
 	for k in range(k0, k1):
 		var y0 := maxf(lo, float(k) * vs)
 		var y1 := minf(hi, float(k + 1) * vs)
-		var w := base_w * 0.55 + _lk_strata[(k + off) & 255] * 0.45
+		var w := base_w * (1.0 - sw) + _lk_strata[clampi(k + off + 512, 0, 1023)] * sw
 		var above := y0 - fh
 		if above >= 0.0 and above < 0.5:
 			w *= 0.55 + above * 0.9   # у пола стена чуть выступает — как осыпь
@@ -200,21 +288,24 @@ func _lk_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Co
 		cb = cd
 		cd = tc
 	var base := _lk_v.size()
-	var inv := 1.0 / (_lk_vs * 16.0)
-	for p: Vector3 in [a, b, c, d]:
-		_lk_v.append(p)
-		_lk_nm.append(n)
-		if absf(n.y) > 0.5:
-			_lk_uv.append(Vector2(p.x, p.z) * inv)
-		elif absf(n.x) > 0.5:
-			_lk_uv.append(Vector2(p.z, -p.y) * inv)
-		else:
-			_lk_uv.append(Vector2(p.x, -p.y) * inv)
+	_lk_v.append(a)
+	_lk_v.append(b)
+	_lk_v.append(c)
+	_lk_v.append(d)
+	_lk_nm.append(n)
+	_lk_nm.append(n)
+	_lk_nm.append(n)
+	_lk_nm.append(n)
 	_lk_c.append(ca)
 	_lk_c.append(cb)
 	_lk_c.append(cc)
 	_lk_c.append(cd)
-	_lk_i.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	_lk_i.append(base)
+	_lk_i.append(base + 1)
+	_lk_i.append(base + 2)
+	_lk_i.append(base)
+	_lk_i.append(base + 2)
+	_lk_i.append(base + 3)
 
 func _make_chunk_vox(key: Vector2i) -> void:
 	if chunk_nodes.has(key):
@@ -228,15 +319,25 @@ func _make_chunk_vox(key: Vector2i) -> void:
 	var z0 := key.y * n
 	var w := mini(8, MAP_W - key.x) * n
 	var d := mini(8, MAP_H - key.y) * n
+	# выбоины, задевающие кусок
+	_lk_cdigs.clear()
+	_lk_cfloor.clear()
+	var bb := Rect2(float(x0) * vs, float(z0) * vs, float(w) * vs, float(d) * vs).grow(vs)
+	for di in lk_digs.size():
+		var dg: Vector4 = lk_digs[di]
+		if bb.grow(dg.w).has_point(Vector2(dg.x, dg.z)):
+			_lk_cdigs.append(dg)
+			_lk_cfloor.append(lk_dig_floor[di])
 	# быстрый выход: в куске только камень
-	var anyc := false
+	var anyc := not _lk_cdigs.is_empty()
 	for cy in range(key.y, mini(key.y + 8, MAP_H)):
 		for cx in range(key.x, mini(key.x + 8, MAP_W)):
-			if grid[_idx(cx, cy)] != ROCK or vox_cells.has(Vector2i(cx, cy)) or _touches_open(Vector2i(cx, cy)):
+			if grid[_idx(cx, cy)] != ROCK or _touches_open(Vector2i(cx, cy)):
 				anyc = true
 	if not anyc:
 		return
 	# столбики куска с полосой в один столбик вокруг
+	_lk_cinfo.clear()
 	var W := w + 2
 	var cols: Array = []
 	cols.resize(W * (d + 2))
@@ -306,22 +407,7 @@ func _make_chunk_vox(key: Vector2i) -> void:
 					var cb := _lk_shade(wc, y0, fh)
 					var ct := _lk_shade(wc, y1, fh)
 					_lk_quad(Vector3(ax, y0, az), Vector3(bx, y0, bz), Vector3(bx, y1, bz), Vector3(ax, y1, az), nrm, cb, cb, ct, ct)
-	# разбитые стены (07b) — своими вокселями
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_st_wall = st
-	_st_floor = null
-	_st_ceil = null
-	_n_wall = 0
-	for cy in range(key.y, mini(key.y + 8, MAP_H)):
-		for cx in range(key.x, mini(key.x + 8, MAP_W)):
-			var vc := Vector2i(cx, cy)
-			if vox_cells.has(vc):
-				var vt := _lk_theme(vc, cell_th)
-				_emit_voxels(st, vc, vt["c"], vt["c"])
-				_n_wall += 1
-	_st_wall = null
-	if _lk_v.is_empty() and _n_wall == 0:
+	if _lk_v.is_empty():
 		return
 	var mesh := ArrayMesh.new()
 	if not _lk_v.is_empty():
@@ -330,13 +416,9 @@ func _make_chunk_vox(key: Vector2i) -> void:
 		arr[Mesh.ARRAY_VERTEX] = _lk_v
 		arr[Mesh.ARRAY_NORMAL] = _lk_nm
 		arr[Mesh.ARRAY_COLOR] = _lk_c
-		arr[Mesh.ARRAY_TEX_UV] = _lk_uv
 		arr[Mesh.ARRAY_INDEX] = _lk_i
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(0, _lk_mat)
-	if _n_wall > 0:
-		st.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, geo_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	world_root.add_child(mi)

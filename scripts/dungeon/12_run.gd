@@ -213,6 +213,8 @@ func _clear_world() -> void:
 	crack_nodes.clear()
 	vox_cells.clear()
 	vox_layers.clear()
+	lk_digs.clear()
+	lk_dig_floor.clear()
 	debris_nodes.clear()
 	climbs.clear()
 	climb_links.clear()
