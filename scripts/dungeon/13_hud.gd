@@ -340,4 +340,3 @@ func _txt(p: Vector2, s: String, sz: int = 18, col: Color = Color.WHITE, w: floa
 	var f := ThemeDB.fallback_font
 	overlay.draw_multiline_string(f, p + Vector2(1.5, float(sz) + 1.5), s, al, w, sz, -1, Color(0, 0, 0, 0.85))
 	overlay.draw_multiline_string(f, p + Vector2(0, float(sz)), s, al, w, sz, -1, col)
-

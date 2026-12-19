@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://ka8jnkxxtpnx"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_5bwly"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_5bwly"]
 
 [resource]
 script = ExtResource("1_5bwly")
@@ -14,5 +14,4 @@ windup = 0.35
 xp = 4
 ai = "leaper"
 climb = 2.5
-threat = 2
 opens_doors = false

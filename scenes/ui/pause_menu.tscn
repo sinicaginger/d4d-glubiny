@@ -1,16 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://b5ltkcq8axps5"]
 
-[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_4inpj"]
-[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="2_8fwbo"]
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_4inpj"]
+[ext_resource type="Script" uid="uid://cboe2u0eqktip" path="res://scripts/ui/pause_menu.gd" id="2_8fwbo"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="3_2rlsb"]
-[ext_resource type="Script" path="res://scripts/ui/settings_panel.gd" id="4_coo1x"]
 [ext_resource type="PackedScene" path="res://scenes/ui/help_panel.tscn" id="5_2jkta"]
-[ext_resource type="Script" path="res://scripts/ui/help_panel.gd" id="6_ht4ye"]
 
 [node name="PauseMenu" type="Control" unique_id=1144759417]
-visible = false
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme = ExtResource("1_4inpj")
@@ -39,7 +36,7 @@ theme_override_constants/separation = 10
 [node name="Header" type="Label" parent="Center/Box/VBox" unique_id=712459796]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
-text = "ПАУЗА"
+text = "Пауза"
 horizontal_alignment = 1
 
 [node name="Info" type="Label" parent="Center/Box/VBox" unique_id=716952641]
@@ -84,23 +81,19 @@ custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 text = "Главное меню"
 
-[node name="SettingsPanel" type="Control" parent="." unique_id=163648491 instance=ExtResource("3_2rlsb")]
+[node name="SettingsPanel" parent="." unique_id=163648491 instance=ExtResource("3_2rlsb")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
 anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-theme = ExtResource("1_4inpj")
-script = ExtResource("4_coo1x")
+grow_horizontal = 2
+grow_vertical = 2
 allow_reset = false
 
-[node name="HelpPanel" type="Control" parent="." unique_id=1877896373 instance=ExtResource("5_2jkta")]
+[node name="HelpPanel" parent="." unique_id=1877896373 instance=ExtResource("5_2jkta")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
 anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-theme = ExtResource("1_4inpj")
-script = ExtResource("6_ht4ye")
+grow_horizontal = 2
+grow_vertical = 2

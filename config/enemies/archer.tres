@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dxd5h8ugl4g0o"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_uh0ia"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_uh0ia"]
 
 [resource]
 script = ExtResource("1_uh0ia")
@@ -14,8 +14,7 @@ windup = 0.8
 xp = 10
 gold = 8
 ai = "ranged"
-threat = 3
 shot_speed = 13.0
 shot_size = 0.6
-shot_color = Color(0.9, 0.8, 0.5, 1)
 shot_effect = "arrow"
+threat = 3

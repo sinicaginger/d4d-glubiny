@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://bdk23wsfvxjt3"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_5d464"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_5d464"]
 
 [resource]
 script = ExtResource("1_5d464")
@@ -14,6 +14,5 @@ windup = 0.7
 xp = 8
 gold = 4
 ai = "melee"
-threat = 2
-on_death = "split"
 opens_doors = false
+on_death = "split"

@@ -1,10 +1,10 @@
-[gd_resource type="Resource" script_class="EnemyDef" format=3]
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://o11w8pxjbha7"]
 
-[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_3ek7x"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_3ek7x"]
 
 [resource]
 script = ExtResource("1_3ek7x")
 ai = "swarm"
+opens_doors = false
 threat = 1
 pack_size = Vector2i(3, 4)
-opens_doors = false

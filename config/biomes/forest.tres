@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="BiomeDef" format=3]
+[gd_resource type="Resource" script_class="BiomeDef" format=3 uid="uid://faivmjgjvajm"]
 
-[ext_resource type="Script" path="res://scripts/config/biome_def.gd" id="1_grg0j"]
+[ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_grg0j"]
 
 [resource]
 script = ExtResource("1_grg0j")
