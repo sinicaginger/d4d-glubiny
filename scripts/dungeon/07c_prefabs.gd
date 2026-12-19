@@ -195,16 +195,17 @@ func _place_prefabs(want: int) -> bool:
 	if not last.is_empty() and _place_one(last, gap, feats[0]["center"]):
 		used[last["path"]] = int(used.get(last["path"], 0)) + 1
 		feats[feats.size() - 1]["is_last"] = true
+	# сколько готовых: старт и выход всегда, из остальных — доля prefab_share (для F6 — тоже)
+	var n_pref := feats.size() + int(round(float(maxi(0, want - feats.size())) * CFG.prefab_share))
 	var tries := 0
-	while feats.size() < want and tries < 120:
+	while feats.size() < n_pref and tries < 120:
 		tries += 1
 		var pf2 := _pick_prefab(by_role["any"], used)
 		if pf2.is_empty():
 			break
 		if _place_one(pf2, gap):
 			used[pf2["path"]] = int(used.get(pf2["path"], 0)) + 1
-	_connect_prefabs()
-	return true
+	return true   # остальное доберёт _gen_map случайными комнатами, потом _connect_prefabs
 
 # коридоры: остовное дерево между комнатами + петли; путь в обход чужих комнат (AStarGrid2D)
 func _connect_prefabs() -> void:

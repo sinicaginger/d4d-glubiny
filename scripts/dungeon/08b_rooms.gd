@@ -127,7 +127,7 @@ func _room_fits(id: String, f: Dictionary) -> bool:
 	var r: Rect2i = f["rect"]
 	var big := r.size.x >= 7 and r.size.y >= 7
 	var kind: String = f["kind"]
-	var classic := CFG.gen_style == 0
+	var classic := _classic()
 	if kind == "prefab":
 		return PREFAB_FURNISH.has(id)   # заготовке — только обстановка, форму и высоты она держит свою
 	match id:
@@ -149,7 +149,7 @@ func _shape_rooms() -> void:
 	liq_kind.clear()
 	flights.clear()
 	flight_at.clear()
-	var classic := CFG.gen_style == 0
+	var classic := _classic()
 	var noise := FastNoiseLite.new()
 	noise.seed = gen_rng.randi()
 	noise.frequency = 0.22

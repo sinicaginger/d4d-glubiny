@@ -86,6 +86,10 @@ func _can_step(a: Vector2i, b: Vector2i, up: float, down := 4.6) -> bool:
 		return true
 	return _linked(a, b)
 
+# случайные комнаты «как в Пещерах и залах»: сам стиль или смешанный с такими случайными комнатами
+func _classic() -> bool:
+	return CFG.gen_style == 0 or (CFG.gen_style == 2 and CFG.mix_style == 0)
+
 func _gen_map() -> void:
 	var rng := gen_rng
 	grid = PackedByteArray()
@@ -104,7 +108,7 @@ func _gen_map() -> void:
 	feats.clear()
 	# План этажа: комнаты разных форм и коридоры между ними. Настройки — game_config → «Генератор подземелья».
 	# Высоты (ярусы, лестницы, перепады в комнатах) раздаёт 08b_rooms.gd, здесь только план.
-	var classic := CFG.gen_style == 0
+	var classic := _classic()
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi()
 	noise.frequency = 0.09
@@ -120,10 +124,13 @@ func _gen_map() -> void:
 	var tries := 0
 	var boss_floor := _is_boss_floor()
 	# «Готовые комнаты»: сцены из res://rooms (07c_prefabs.gd); если их нет — обычный генератор
+	# доля prefab_share — готовые, остальное добирается случайными комнатами
 	var prefabs: bool = _prefab_mode() and _place_prefabs(want)
 	if not prefabs:
 		prefab_mask = PackedByteArray()
-	while not prefabs and feats.size() < want and tries < 400:
+	else:
+		gap = maxi(CFG.room_gap, 3)   # у готовой комнаты своя стена, между ними нужно место под коридор
+	while feats.size() < want and tries < 400:
 		tries += 1
 		var kind := "hall"
 		var roll := rng.randf() * total
@@ -151,7 +158,7 @@ func _gen_map() -> void:
 			"cross":
 				w = maxi(w, 7)
 				h = maxi(h, 7)
-		if boss_floor and feats.size() == want - 1:
+		if boss_floor and feats.size() == want - 1 and not prefabs:
 			kind = "round" if classic else "hall"
 			w = 13
 			h = 13
@@ -167,7 +174,13 @@ func _gen_map() -> void:
 			continue
 		var f2 := {"rect": r, "kind": kind, "center": r.position + r.size / 2, "cells": 0}
 		_carve_feature(f2, noise)
+		if prefabs:
+			f2["doors"] = [f2["center"]] as Array[Vector2i]   # коридор к случайной комнате идёт в её центр
+			f2["ph"] = {}
 		feats.append(f2)
+
+	if prefabs:
+		_connect_prefabs()
 
 	if not prefabs:
 		# соединяем: минимальное остовное дерево + пара петель
@@ -225,7 +238,7 @@ func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 					_carve(x, y, 4.0)
 			# ниши и обвалы, чтобы зал не был идеальной коробкой (только «Пещеры и залы»)
 			var niches := rng.randi_range(mini(CFG.hall_niches_min, CFG.hall_niches_max), maxi(CFG.hall_niches_min, CFG.hall_niches_max))
-			if CFG.gen_style != 0:
+			if not _classic():
 				niches = 0
 			for k in range(niches):
 				var side: Vector2i = N4[rng.randi() % 4]
@@ -240,7 +253,7 @@ func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 				if rng.randf() < 0.5:
 					var perp := Vector2i(side.y, side.x)
 					_carve(ec.x + perp.x, ec.y + perp.y, 3.4)
-			if CFG.gen_style == 0 and rng.randf() < CFG.hall_rubble_chance:
+			if _classic() and rng.randf() < CFG.hall_rubble_chance:
 				# обвал в углу
 				var cx0 := r.position.x if rng.randf() < 0.5 else r.end.x - 2
 				var cy0 := r.position.y if rng.randf() < 0.5 else r.end.y - 2
@@ -310,11 +323,11 @@ func _carve_feature(f: Dictionary, noise: FastNoiseLite) -> void:
 
 func _carve_tunnel(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 	var rng := gen_rng
-	if CFG.gen_style != 0 or rng.randf() < CFG.straight_tunnels:
+	if not _classic() or rng.randf() < CFG.straight_tunnels:
 		# каменный коридор с поворотом (иногда двойной ширины); в «Коробках» — всегда, в одну клетку
 		var ch := 3.4
-		var w2 := CFG.gen_style == 0 and rng.randf() < CFG.wide_straight_chance
-		var cave := CFG.gen_style != 0 and rng.randf() < 0.5   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
+		var w2 := _classic() and rng.randf() < CFG.wide_straight_chance
+		var cave := not _classic() and rng.randf() < 0.5   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
 		var p := a
 		var horiz_first := rng.randf() < 0.5
 		var steps := 0

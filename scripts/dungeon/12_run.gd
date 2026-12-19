@@ -234,7 +234,7 @@ func _build_floor() -> void:
 	_assign_rooms(far_f)
 	_shape_rooms()
 	_storeys()
-	if CFG.gen_style == 0 and CFG.cave_puddles:
+	if _classic() and CFG.cave_puddles:
 		_gen_pools()   # лужи в пещерах, когда высоты уже на месте
 	_ensure_reach()
 	bridge_cells.clear()

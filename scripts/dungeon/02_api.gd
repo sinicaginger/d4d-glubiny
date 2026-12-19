@@ -160,3 +160,6 @@ func _prefab_mode() -> bool:
 
 func _place_prefabs(_want: int) -> bool:
 	return false  # → 07c_prefabs.gd
+
+func _connect_prefabs() -> void:
+	pass  # → 07c_prefabs.gd
