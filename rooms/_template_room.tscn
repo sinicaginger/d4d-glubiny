@@ -3,18 +3,18 @@
 [ext_resource type="Script" path="res://scripts/levels/room_prefab.gd" id="1_4iwbs"]
 [ext_resource type="MeshLibrary" path="res://levels/tiles/level_tiles.tres" id="2_bt1v5"]
 
-[node name="TemplateRoom" type="Node3D" unique_id=29174149]
+[node name="TemplateRoom" type="Node3D" unique_id=220311254]
 script = ExtResource("1_4iwbs")
 
-[node name="Tiles" type="GridMap" parent="." unique_id=1018000986]
+[node name="Tiles" type="GridMap" parent="." unique_id=1236758276]
 mesh_library = ExtResource("2_bt1v5")
 cell_size = Vector3(2, 0.5, 2)
 cell_center_y = false
 data = {
-"cells": PackedInt32Array(3, 0, 42, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 0, 2, 42, 1, 2, 1, 2, 2, 1, 3, 2, 1, 4, 2, 1, 5, 2, 1, 6, 2, 42, 1, 3, 1, 2, 3, 1, 3, 3, 1, 4, 3, 1, 5, 3, 1, 3, 4, 42)
+"cells": PackedInt32Array(0, 65534, 42, 65534, 65535, 1, 65535, 65535, 1, 0, 65535, 1, 1, 65535, 1, 2, 65535, 1, 65533, 0, 42, 65534, 0, 1, 65535, 0, 1, 0, 0, 1, 1, 0, 1, 2, 0, 1, 3, 0, 42, 65534, 1, 1, 65535, 1, 1, 0, 1, 1, 1, 1, 1, 2, 1, 1, 0, 2, 42)
 }
 
-[node name="Objects" type="GridMap" parent="." unique_id=94219841]
+[node name="Objects" type="GridMap" parent="." unique_id=2141042229]
 mesh_library = ExtResource("2_bt1v5")
 cell_size = Vector3(2, 0.5, 2)
 cell_center_y = false

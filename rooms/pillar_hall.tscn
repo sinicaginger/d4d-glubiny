@@ -3,21 +3,21 @@
 [ext_resource type="Script" path="res://scripts/levels/room_prefab.gd" id="1_e3h7v"]
 [ext_resource type="MeshLibrary" path="res://levels/tiles/level_tiles.tres" id="2_044me"]
 
-[node name="PillarHall" type="Node3D" unique_id=112981247]
+[node name="PillarHall" type="Node3D" unique_id=440851186]
 script = ExtResource("1_e3h7v")
 
-[node name="Tiles" type="GridMap" parent="." unique_id=629625503]
+[node name="Tiles" type="GridMap" parent="." unique_id=1487710519]
 mesh_library = ExtResource("2_044me")
 cell_size = Vector3(2, 0.5, 2)
 cell_center_y = false
 data = {
-"cells": PackedInt32Array(5, 0, 42, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 6, 1, 1, 7, 1, 1, 8, 1, 1, 9, 1, 1, 1, 2, 1, 3, 2, 1, 4, 2, 1, 6, 2, 1, 7, 2, 1, 9, 2, 1, 1, 3, 1, 2, 3, 1, 3, 3, 1, 4, 3, 1, 5, 3, 1, 6, 3, 1, 7, 3, 1, 8, 3, 1, 9, 3, 1, 0, 4, 42, 1, 4, 1, 2, 4, 1, 3, 4, 1, 4, 4, 1, 5, 4, 1, 6, 4, 1, 7, 4, 1, 8, 4, 1, 9, 4, 1, 10, 4, 42, 1, 5, 1, 2, 5, 1, 3, 5, 1, 4, 5, 1, 5, 5, 1, 6, 5, 1, 7, 5, 1, 8, 5, 1, 9, 5, 1, 1, 6, 1, 3, 6, 1, 4, 6, 1, 6, 6, 1, 7, 6, 1, 9, 6, 1, 1, 7, 1, 2, 7, 1, 3, 7, 1, 4, 7, 1, 5, 7, 1, 6, 7, 1, 7, 7, 1, 8, 7, 1, 9, 7, 1, 5, 8, 42)
+"cells": PackedInt32Array(0, 65532, 42, 65532, 65533, 1, 65533, 65533, 1, 65534, 65533, 1, 65535, 65533, 1, 0, 65533, 1, 1, 65533, 1, 2, 65533, 1, 3, 65533, 1, 4, 65533, 1, 65532, 65534, 1, 65534, 65534, 1, 65535, 65534, 1, 1, 65534, 1, 2, 65534, 1, 4, 65534, 1, 65532, 65535, 1, 65533, 65535, 1, 65534, 65535, 1, 65535, 65535, 1, 0, 65535, 1, 1, 65535, 1, 2, 65535, 1, 3, 65535, 1, 4, 65535, 1, 65531, 0, 42, 65532, 0, 1, 65533, 0, 1, 65534, 0, 1, 65535, 0, 1, 0, 0, 1, 1, 0, 1, 2, 0, 1, 3, 0, 1, 4, 0, 1, 5, 0, 42, 65532, 1, 1, 65533, 1, 1, 65534, 1, 1, 65535, 1, 1, 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 65532, 2, 1, 65534, 2, 1, 65535, 2, 1, 1, 2, 1, 2, 2, 1, 4, 2, 1, 65532, 3, 1, 65533, 3, 1, 65534, 3, 1, 65535, 3, 1, 0, 3, 1, 1, 3, 1, 2, 3, 1, 3, 3, 1, 4, 3, 1, 0, 4, 42)
 }
 
-[node name="Objects" type="GridMap" parent="." unique_id=72211346]
+[node name="Objects" type="GridMap" parent="." unique_id=1746125636]
 mesh_library = ExtResource("2_044me")
 cell_size = Vector3(2, 0.5, 2)
 cell_center_y = false
 data = {
-"cells": PackedInt32Array(4, 4, 22, 6, 4, 22)
+"cells": PackedInt32Array(65535, 0, 22, 1, 0, 22)
 }

@@ -3,21 +3,21 @@
 [ext_resource type="Script" path="res://scripts/levels/room_prefab.gd" id="1_q4p7j"]
 [ext_resource type="MeshLibrary" path="res://levels/tiles/level_tiles.tres" id="2_2bslu"]
 
-[node name="LongGallery" type="Node3D" unique_id=1245304776]
+[node name="LongGallery" type="Node3D" unique_id=1120195885]
 script = ExtResource("1_q4p7j")
 
-[node name="Tiles" type="GridMap" parent="." unique_id=1086843508]
+[node name="Tiles" type="GridMap" parent="." unique_id=1047608661]
 mesh_library = ExtResource("2_2bslu")
 cell_size = Vector3(2, 0.5, 2)
 cell_center_y = false
 data = {
-"cells": PackedInt32Array(1, 0, 42, 65537, 1, 1, 131074, 1, 1, 131075, 1, 1, 131076, 1, 1, 131077, 1, 1, 131078, 1, 1, 131079, 1, 1, 131080, 1, 1, 131081, 1, 1, 131082, 1, 1, 131083, 1, 1, 131084, 1, 1, 131085, 1, 42, 1, 2, 1, 2, 2, 1, 3, 2, 1, 4, 2, 1, 5, 2, 1, 6, 2, 1, 7, 2, 1, 8, 2, 1, 9, 2, 1, 10, 2, 1, 11, 2, 1, 12, 2, 1, 1, 3, 1, 2, 3, 1, 3, 3, 1, 4, 3, 1, 5, 3, 1, 6, 3, 1, 7, 3, 1, 8, 3, 1, 9, 3, 1, 10, 3, 1, 11, 3, 1, 12, 3, 1, 6, 4, 42)
+"cells": PackedInt32Array(65530, 65534, 42, 131066, 65535, 1, 196603, 65535, 1, 196604, 65535, 1, 196605, 65535, 1, 196606, 65535, 1, 196607, 65535, 1, 131072, 65535, 1, 131073, 65535, 1, 131074, 65535, 1, 131075, 65535, 1, 131076, 65535, 1, 131077, 65535, 1, 131078, 65535, 42, 65530, 0, 1, 65531, 0, 1, 65532, 0, 1, 65533, 0, 1, 65534, 0, 1, 65535, 0, 1, 0, 0, 1, 1, 0, 1, 2, 0, 1, 3, 0, 1, 4, 0, 1, 5, 0, 1, 65530, 1, 1, 65531, 1, 1, 65532, 1, 1, 65533, 1, 1, 65534, 1, 1, 65535, 1, 1, 0, 1, 1, 1, 1, 1, 2, 1, 1, 3, 1, 1, 4, 1, 1, 5, 1, 1, 65535, 2, 42)
 }
 
-[node name="Objects" type="GridMap" parent="." unique_id=419957252]
+[node name="Objects" type="GridMap" parent="." unique_id=643309793]
 mesh_library = ExtResource("2_2bslu")
 cell_size = Vector3(2, 0.5, 2)
 cell_center_y = false
 data = {
-"cells": PackedInt32Array(4, 2, 22, 9, 2, 22, 2, 3, 14, 11, 3, 14)
+"cells": PackedInt32Array(65533, 0, 22, 2, 0, 22, 65531, 1, 14, 4, 1, 14)
 }

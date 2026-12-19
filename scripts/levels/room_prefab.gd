@@ -27,9 +27,20 @@ extends Node3D
 @export var auto_enemies := true                          ## кроме нарисованных врагов, генератор добавит свою встречу
 @export var auto_decor := true                            ## генератор добавит факелы, бочки и кости
 
+## в редакторе: тёмные стены вокруг пола и тумбы под приподнятым полом, чтобы комнату было видно объёмно
+@export var show_walls_in_editor := true:
+	set(v):
+		show_walls_in_editor = v
+		_sig = -1
+
+var _sig := -1
+var _t := 0.0
+
 func _ready() -> void:
 	if Engine.is_editor_hint():
+		set_process(true)
 		return
+	set_process(false)
 	if get_tree().current_scene == self:
 		var g := get_node("/root/Game")
 		var locs: Array = g.locations()
@@ -79,3 +90,82 @@ func to_prefab() -> Dictionary:
 		"room_type": room_type, "role": role, "weight": weight, "min_floor": min_floor, "max": max_per_floor,
 		"biomes": biomes.duplicate(), "rotate": can_rotate, "ceiling": ceiling, "auto_enemies": auto_enemies,
 		"auto_decor": auto_decor}
+
+# ───── превью в редакторе (не сохраняется в сцену, в игре не создаётся) ─────
+
+func _process(delta: float) -> void:
+	if not Engine.is_editor_hint():
+		return
+	_t += delta
+	if _t < 0.3:
+		return
+	_t = 0.0
+	var tiles: GridMap = get_node_or_null("Tiles")
+	var sig := 0
+	if tiles != null and show_walls_in_editor:
+		sig = hash([tiles.get_used_cells(), tiles.cell_size, ceiling])
+	if sig != _sig:
+		_sig = sig
+		_build_preview(tiles)
+
+func _build_preview(tiles: GridMap) -> void:
+	var old := get_node_or_null("_EditorPreview")
+	if old != null:
+		old.free()
+	if tiles == null or not show_walls_in_editor:
+		return
+	var floor_h := {}
+	var lo := INF
+	for v: Vector3i in tiles.get_used_cells():
+		var ch := DungeonLevel.item_char(tiles.mesh_library, tiles.get_cell_item(v))
+		if ch == "" or ch == "#":
+			continue
+		var k := Vector2i(v.x, v.z)
+		var h := float(v.y) * tiles.cell_size.y
+		floor_h[k] = maxf(float(floor_h.get(k, -INF)), h)
+		lo = minf(lo, h)
+	if floor_h.is_empty():
+		return
+	var cs := Vector2(tiles.cell_size.x, tiles.cell_size.z)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wall_c := Color(0.32, 0.27, 0.22)
+	var base_c := Color(0.45, 0.4, 0.34)
+	for k: Vector2i in floor_h:
+		var h: float = floor_h[k]
+		# тумба под приподнятым полом
+		if h - lo > 0.01:
+			_box(st, Vector3(k.x * cs.x, lo, k.y * cs.y), Vector3(cs.x, h - lo, cs.y), base_c)
+	# стены там, где рядом нет пола
+	var walls := {}
+	for k2: Vector2i in floor_h:
+		for dy2 in range(-1, 2):
+			for dx2 in range(-1, 2):
+				var n2 := k2 + Vector2i(dx2, dy2)
+				if floor_h.has(n2):
+					continue
+				walls[n2] = maxf(float(walls.get(n2, -INF)), float(floor_h[k2]))
+	for w: Vector2i in walls:
+		var top: float = walls[w] + minf(ceiling, 2.5)
+		_box(st, Vector3(w.x * cs.x, lo - 0.5, w.y * cs.y), Vector3(cs.x, top - lo + 0.5, cs.y), wall_c)
+	var mi := MeshInstance3D.new()
+	mi.name = "_EditorPreview"
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi, false, Node.INTERNAL_MODE_BACK)   # без owner: в сцену не сохраняется
+
+func _box(st: SurfaceTool, p: Vector3, sz: Vector3, c: Color) -> void:
+	var v := [p, p + Vector3(sz.x, 0, 0), p + Vector3(sz.x, 0, sz.z), p + Vector3(0, 0, sz.z)]
+	var t := [p + Vector3(0, sz.y, 0), p + Vector3(sz.x, sz.y, 0), p + Vector3(sz.x, sz.y, sz.z), p + Vector3(0, sz.y, sz.z)]
+	var quads := [[t[0], t[1], t[2], t[3]], [v[0], v[3], v[2], v[1]], [v[0], v[1], t[1], t[0]],
+		[v[1], v[2], t[2], t[1]], [v[2], v[3], t[3], t[2]], [v[3], v[0], t[0], t[3]]]
+	for i in quads.size():
+		var q: Array = quads[i]
+		st.set_color(c.lightened(0.15) if i == 0 else c)
+		st.set_normal(((q[1] - q[0]) as Vector3).cross(q[3] - q[0]).normalized() * -1.0)
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(q[idx])
