@@ -1131,6 +1131,9 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	var can_atk := float(e["cd"]) <= 0.0 and see and not fleeing
 	if not can_atk:
 		return
+	if ranged and dist < 15.0 and not _los_shot(pos + Vector3(0, 1.1, 0), pp + Vector3(0, -0.2, 0)):
+		e["cd"] = randf_range(0.3, 0.6)   # стену видно насквозь только по карте клеток — стрелять не через что
+		return
 	if ranged and dist < 15.0:
 		# стреляют по очереди: не больше max_shooters одновременно, остальные держат дистанцию
 		if shooters_now >= CFG.max_shooters:
@@ -1184,7 +1187,9 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		e["hp"] = 0.0   # взрыв или споры — в _kill_enemy по on_death
 		return
 	if ai == "ranged" or ai == "caster":
-		_enemy_shoot(e, pos, dir, dist)
+		# за время замаха герой мог уйти за угол — тогда выстрела нет
+		if _los_shot(pos + Vector3(0, 1.1, 0), player.global_position + Vector3(0, -0.2, 0)):
+			_enemy_shoot(e, pos, dir, dist)
 		return
 	if kind == "ogre" or kind == "boss" or kind == "golem":
 		_burst(pos + dir * 1.5, Color(0.6, 0.5, 0.4), 14, 5.0)

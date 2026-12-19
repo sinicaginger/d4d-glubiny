@@ -19,6 +19,18 @@ bg_color = Color(0.5, 1, 0.4, 1)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kicr4"]
 bg_color = Color(1, 1, 1, 1)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0, 0, 0, 0.6)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 1)
+
 [node name="Hud" type="Control" unique_id=389507413]
 layout_mode = 3
 anchors_preset = 0
@@ -28,11 +40,28 @@ mouse_filter = 2
 theme = ExtResource("1_bo48s")
 script = ExtResource("2_8qguk")
 
+[node name="PortraitBox" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 108.0
+offset_bottom = 108.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_portrait")
+
+[node name="Portrait" type="TextureRect" parent="PortraitBox"]
+unique_name_in_owner = true
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Bars" type="VBoxContainer" parent="." unique_id=1707741346]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 0)
 layout_mode = 0
-offset_left = 20.0
+offset_left = 120.0
 offset_top = 20.0
 offset_right = 20.0
 offset_bottom = 20.0

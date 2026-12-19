@@ -21,10 +21,9 @@ func open() -> void:
 		b.toggle_mode = true
 		b.text = String(Game.classes[i]["name"])
 		var d: HeroClassDef = Game.classes[i]["def"]
-		if d.portrait != null:
-			b.icon = d.portrait
-			b.expand_icon = true
-		b.custom_minimum_size = Vector2(150, 48)
+		b.icon = ClassPortraits.texture(d.id, d.portrait)
+		b.expand_icon = true
+		b.custom_minimum_size = Vector2(150, 56)
 		b.pressed.connect(_pick_cls.bind(i))
 		%Classes.add_child(b)
 	for c in %Locations.get_children():
@@ -67,6 +66,7 @@ func _refresh() -> void:
 		b.set_pressed_no_signal(i == loc_sel)
 		i += 1
 	var t := ""
+	_show_portrait()
 	if cls < Game.classes.size():
 		t += "%s — %s\n\n" % [Game.classes[cls]["name"], Game.classes[cls]["desc"]]
 	if loc_sel < loc_list.size():
@@ -75,6 +75,26 @@ func _refresh() -> void:
 		t += "%s · этажей: %d · сложность %d\n%s" % [l.title, fl, l.tier + 1, l.description]
 	%Info.text = t
 	%Go.disabled = loc_sel >= loc_list.size() or not Game.is_open(loc_list[loc_sel])
+
+# большой портрет выбранного класса слева от описания (узел %Portrait, если есть в сцене, иначе создаётся)
+func _show_portrait() -> void:
+	if cls >= Game.classes.size():
+		return
+	var pr := get_node_or_null("%Portrait") as TextureRect
+	if pr == null:
+		pr = TextureRect.new()
+		pr.name = "Portrait"
+		pr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pr.custom_minimum_size = Vector2(144, 144)
+		var body: Control = %Info.get_parent()
+		body.add_child(pr)
+		body.move_child(pr, %Info.get_index())
+		pr.unique_name_in_owner = true
+		pr.owner = self
+	var d: HeroClassDef = Game.classes[cls]["def"]
+	pr.texture = ClassPortraits.texture(d.id, d.portrait)
 
 func _go() -> void:
 	if loc_sel < loc_list.size():

@@ -184,3 +184,15 @@ func _unpool(_c: Vector2i) -> void:
 
 func _detour_at(_c: Vector2i) -> int:
 	return -1
+
+func _use_rope() -> void:
+	pass
+
+func _spawn_climb(_cz: Dictionary) -> void:
+	pass
+
+func _rope_tex() -> Texture2D:
+	return null
+
+func _bld_solid(_p: Vector3) -> bool:
+	return false

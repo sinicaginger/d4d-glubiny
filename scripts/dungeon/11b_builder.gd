@@ -4,12 +4,15 @@ extends "res://scripts/dungeon/11_combat.gd"
 #
 # Жезл всегда лежит в хотбаре (слот 6), выбросить и продать его нельзя. Запас не ограничен.
 # Кубики — того же размера и цвета, что стены (в воксельном виде — look_voxel и цвет биома, тот же материал).
-# Левая кнопка (держать):
+# Левая кнопка, клик — один кубик builder_cube (по сетке этого размера) к грани, в которую смотришь, или в воздух
+#   перед собой: так кладутся мосты через ущелья, ступени, стенки.
+# Левая кнопка (держать дольше builder_hold):
 #   • смотришь в стену, пол или потолок — из этой точки к тебе растёт «червь», труба толщиной builder_radius;
 #     смотришь в пустоту — труба растёт от тебя вперёд, до builder_reach. Голова трубы всегда на линии прицела:
 #     поворачиваешь взгляд — труба гнётся в любую сторону (вверх, вбок, вниз, через пропасть). Скорость builder_speed;
 #   • смотришь круто вниз — под ногами растёт столб и поднимает тебя вверх.
-# Правая кнопка (держать) — стирает поставленное шаром builder_radius, а если там камень — выкапывает его.
+# Правая кнопка (держать) — стирает поставленное шаром builder_radius; если там стена — выкапывает её шаром,
+#   если пол или потолок — опускает пол / поднимает потолок клетки на builder_dig_step (не больше builder_dig_depth).
 # Коллизия — столбики из кубиков, по кускам 4×4 м: стоять на построенном можно, враги ходят по карте клеток.
 
 const BLD_CH := 16                 # кубиков в куске по каждой оси
@@ -24,6 +27,10 @@ var bld_head := Vector3.ZERO
 var bld_growing := false
 var bld_dist := 2.5                # на каком расстоянии от глаз голова трубы
 var bld_out := true                # труба растёт от героя (true) или к герою (false)
+var bld_hold := 0.0                # сколько держится левая кнопка
+var bld_dig_t := 0.0               # пауза между выкапываниями пола/потолка
+var bld_floor0 := {}               # клетка → исходная высота пола (копать не глубже builder_dig_depth)
+var bld_ceil0 := {}
 var bld_was_down := false
 var bld_warn_t := 0.0
 var bld_theme_cache := {}
@@ -45,6 +52,9 @@ func _bld_reset() -> void:
 	bld_theme_cache.clear()
 	bld_ghost = null
 	bld_growing = false
+	bld_hold = 0.0
+	bld_floor0.clear()
+	bld_ceil0.clear()
 	bld_left = 0
 
 func _bld_material() -> Material:
@@ -80,6 +90,9 @@ func _bld_ray(reach: float, world_only := false) -> Dictionary:
 func _bld_key(p: Vector3) -> Vector3i:
 	var vs := _bld_vs()
 	return Vector3i(floori(p.x / vs), floori(p.y / vs), floori(p.z / vs))
+
+func _bld_solid(p: Vector3) -> bool:
+	return not bld_vox.is_empty() and bld_vox.has(_bld_key(p))
 
 func _bld_center(k: Vector3i) -> Vector3:
 	return (Vector3(k) + Vector3.ONE * 0.5) * _bld_vs()
@@ -158,10 +171,17 @@ func _bld_update(delta: float) -> void:
 	var lmb := captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	var rmb := captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var steep := head.rotation.x < deg_to_rad(-55.0)
-	if not lmb:
-		bld_growing = false
 	bld_t = maxf(0.0, bld_t - delta)
-	if lmb and bld_t <= 0.0:
+	bld_dig_t = maxf(0.0, bld_dig_t - delta)
+	# клик (отпустил быстрее builder_hold) — один кубик; держишь дольше — червь или столб
+	if lmb:
+		bld_hold += delta
+	elif bld_hold > 0.0:
+		if bld_hold < CFG.builder_hold and not bld_growing:
+			_bld_place_cube()
+		bld_hold = 0.0
+		bld_growing = false
+	if lmb and bld_hold >= CFG.builder_hold and bld_t <= 0.0:
 		bld_t = CFG.builder_rate
 		if steep:
 			_bld_lift()
@@ -251,11 +271,85 @@ func _bld_erase() -> void:
 	if hit.is_empty():
 		return
 	var pos := hit["position"] as Vector3
-	var removed := _bld_ball(pos - (hit["normal"] as Vector3) * 0.05, CFG.builder_radius + _bld_vs(), false)
+	var nrm := hit["normal"] as Vector3
+	var removed := _bld_ball(pos - nrm * 0.05, CFG.builder_radius + _bld_vs(), false)
 	if removed > 0:
 		_burst(pos, Color(0.7, 0.7, 0.7), 4, 1.5)
 		return
-	_dig(pos - (hit["normal"] as Vector3) * 0.1, CFG.builder_dig_radius)
+	# не своё: стена — выкапываем шаром; пол и потолок — клетку на builder_dig_step глубже/выше
+	if absf(nrm.y) > 0.7:
+		if bld_dig_t <= 0.0:
+			bld_dig_t = 0.22
+			_bld_dig_surface(pos, nrm)
+		return
+	_dig(pos - nrm * 0.1, CFG.builder_dig_radius)
+
+func _bld_dig_surface(pos: Vector3, nrm: Vector3) -> void:
+	var c := _cell_of(pos - nrm * 0.05)
+	if not _walk(c) or c == start_cell or c == stairs_cell or _has_prop(c) or flight_at.has(c):
+		return
+	var i := _idx(c.x, c.y)
+	if pool_map.size() > 0 and pool_map[i] == 1:
+		return
+	var step: float = CFG.builder_dig_step
+	if nrm.y > 0.0:
+		var f0: float = bld_floor0.get(c, floor_h[i])
+		bld_floor0[c] = f0
+		if floor_h[i] - step < f0 - CFG.builder_dig_depth - 0.001:
+			if bld_warn_t <= 0.0:
+				_say("Глубже тут не прокопать", 1.2)
+				bld_warn_t = 1.5
+			return
+		floor_h[i] -= step
+	else:
+		var c0: float = bld_ceil0.get(c, ceil_h[i])
+		bld_ceil0[c] = c0
+		if ceil_h[i] + step > c0 + CFG.builder_dig_depth + 0.001:
+			return
+		ceil_h[i] += step
+	_burst(pos, (theme.get("floor", Color.GRAY) as Color).lightened(0.1), 10, 2.5)
+	_bld_cell_changed(c, nrm.y > 0.0)
+
+# клетка изменила пол или потолок: перестроить её кусок (и соседние) и столкновения
+func _bld_cell_changed(c: Vector2i, floor_changed: bool) -> void:
+	var keys := {}
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var nc := c + Vector2i(dx, dy)
+			keys[Vector2i(clampi(nc.x, 0, MAP_W - 1) / 8 * 8, clampi(nc.y, 0, MAP_H - 1) / 8 * 8)] = true
+	for key: Vector2i in keys.keys():
+		_make_chunk(key)
+	if floor_changed:
+		_coll_set_floor(c)   # потолок без столкновений — его не трогаем
+	flow_from = Vector2i(-999, -999)
+
+# один кубик размером builder_cube по сетке этого размера: к грани, в которую смотришь, или в воздух перед собой
+func _bld_place_cube() -> void:
+	var sz: float = CFG.builder_cube
+	var vs := _bld_vs()
+	var hit := _bld_ray(CFG.builder_reach)
+	var pt: Vector3
+	if not hit.is_empty():
+		pt = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * sz * 0.5
+	else:
+		pt = cam.global_position - cam.global_transform.basis.z * 2.5
+	var cc := (pt / sz).floor() * sz + Vector3.ONE * sz * 0.5
+	var pp := player.global_position
+	if absf(cc.x - pp.x) < sz * 0.5 + 0.35 and absf(cc.z - pp.z) < sz * 0.5 + 0.35 and cc.y + sz * 0.5 > pp.y - 0.9 and cc.y - sz * 0.5 < pp.y + 0.9:
+		if bld_warn_t <= 0.0:
+			_say("Кубик встал бы в тебя — отойди или посмотри в сторону", 1.2)
+			bld_warn_t = 1.2
+		return
+	var k0 := _bld_key(cc - Vector3.ONE * (sz * 0.5 - vs * 0.5))
+	var k1 := _bld_key(cc + Vector3.ONE * (sz * 0.5 - vs * 0.5))
+	var placed := 0
+	for y in range(k0.y, k1.y + 1):
+		for z in range(k0.z, k1.z + 1):
+			for x in range(k0.x, k1.x + 1):
+				if _bld_set(Vector3i(x, y, z), true):
+					placed += 1
+	if placed > 0:
+		_burst(cc, Color(0.8, 0.8, 0.8), 5, 1.2)
 
 # пересборка изменённых кусков: грани между кубиками не рисуются, коллизия — столбики
 func _bld_flush() -> void:
@@ -347,3 +441,57 @@ func _bld_rebuild_chunk(ck: Vector3i) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, _bld_material())
 	mesh_i.mesh = mesh
+
+# ───── верёвка: повесить с края обрыва до низа (по ней лазают, как по лиане) ─────
+func _use_rope() -> void:
+	var p := player.global_position
+	var lf := _look_flat()
+	var d := Vector2i(signi(roundi(lf.x)), 0) if absf(lf.x) > absf(lf.z) else Vector2i(0, signi(roundi(lf.z)))
+	var c := _cell_of(p)
+	for k in range(0, 3):
+		var a := c + d * k
+		var b := a + d
+		if not _walk(a) or absf(_fh(a) - _fh(c)) > 0.6:
+			break
+		if not _walk(b) or (hole_map.size() > 0 and hole_map[_idx(b.x, b.y)] == 1):
+			continue
+		var drop := _fh(a) - _fh(b)
+		if drop < 1.2:
+			continue
+		if _linked(a, b):
+			_say("Тут уже можно спуститься", 1.2)
+			return
+		if not _take_one("rope"):
+			return
+		var cz := {"a": b, "b": a, "dir": a - b, "bottom": _fh(b), "top": _fh(a), "kind": "rope"}
+		climbs.append(cz)
+		climb_links[_climb_key(a, b)] = true
+		_spawn_climb(cz)
+		_burst(_cc(a) + Vector3(d.x, 0, d.y) * CELL * 0.5, Color(0.78, 0.62, 0.38), 8, 1.5)
+		_say("Верёвка висит до низа: подойди к краю и держи S, вверх — W", 2.0)
+		_recalc()
+		return
+	_say("Подойди к краю обрыва (вниз хотя бы на 1.2 м) и смотри туда", 1.6)
+
+var _rope_t: Texture2D
+
+func _rope_tex() -> Texture2D:
+	if _rope_t != null:
+		return _rope_t
+	var path := SPR + "rope_hang.png"
+	if ResourceLoader.exists(path):
+		_rope_t = load(path)
+		return _rope_t
+	# 16×32: витая верёвка по центру, остальное прозрачно
+	var img := Image.create(16, 32, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var a := Color(0.78, 0.62, 0.38)
+	var b := Color(0.55, 0.4, 0.22)
+	for y in 32:
+		for x in range(6, 10):
+			var tw := posmod(x + y, 4) < 2
+			img.set_pixel(x, y, a if tw else b)
+		img.set_pixel(5, y, Color(0.1, 0.05, 0.1))
+		img.set_pixel(10, y, Color(0.1, 0.05, 0.1))
+	_rope_t = ImageTexture.create_from_image(img)
+	return _rope_t

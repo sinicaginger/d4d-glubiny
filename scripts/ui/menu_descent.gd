@@ -7,9 +7,9 @@ extends SubViewportContainer
 
 @export_group("Движение")
 @export_range(0.0, 10.0, 0.1) var descent_speed := 2.2      ## м/с вниз
-@export_range(-1.0, 1.0, 0.01) var turn_speed := 0.12       ## рад/с поворот вокруг оси колодца
-@export_range(0.0, 5.0, 0.1) var orbit_radius := 1.6        ## на сколько камера отстоит от оси (больше — круче спираль)
-@export_range(-89.0, 0.0, 1.0) var pitch_deg := -52.0       ## наклон камеры вниз
+@export_range(-1.0, 1.0, 0.01) var turn_speed := 0.15       ## рад/с поворот вокруг оси колодца (картинка медленно кружится)
+@export_range(0.0, 5.0, 0.1) var orbit_radius := 0.4        ## на сколько камера отстоит от оси (0 — ровно по центру дыры)
+@export_range(-89.0, 0.0, 1.0) var pitch_deg := -87.0       ## наклон камеры вниз (-90 — строго вниз, в дыру)
 @export_range(30.0, 110.0, 1.0) var fov := 75.0
 
 @export_group("Колодец")

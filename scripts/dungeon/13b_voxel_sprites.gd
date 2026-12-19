@@ -317,7 +317,9 @@ func _vs_update() -> void:
 			continue
 		var to := cp - s.global_position
 		var yaw := atan2(to.x, to.z)
-		if not s.shaded:
+		if s.get_parent() != null and s.get_parent().has_meta("fixed_yaw"):
+			yaw = float(s.get_parent().get_meta("fixed_yaw"))   # факел на стене смотрит в комнату и не крутится
+		elif not s.shaded:
 			# светящиеся вещи на полу (предметы, реликвии, золото) медленно крутятся
 			yaw = float(Time.get_ticks_msec()) * 0.0015 + float(sid % 97)
 		elif mode == 2 and not s.get_parent().has_meta("enemy"):

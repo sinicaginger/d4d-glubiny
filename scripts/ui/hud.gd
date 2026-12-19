@@ -51,3 +51,9 @@ func set_play_visible(on: bool) -> void:
 	if not on:
 		%Interact.visible = false
 		%Boss.visible = false
+
+## портрет героя в рамке слева вверху (как в старых данжн-кроулерах); узел %Portrait в hud.tscn
+func set_portrait(tex: Texture2D) -> void:
+	var pr := get_node_or_null("%Portrait") as TextureRect
+	if pr != null:
+		pr.texture = tex

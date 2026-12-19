@@ -56,6 +56,7 @@ func _assign_rooms(far_f: Dictionary) -> void:
 	for d: RoomDef in defs:
 		by_id[d.id] = d
 	var bid := String(biome.get("id", ""))
+	var allowed := _floor_rooms()   # «Этажи»: свой набор типов комнат на каждом этаже
 	var used := {}
 	var rest: Array[Dictionary] = []
 	for f: Dictionary in feats:
@@ -71,6 +72,8 @@ func _assign_rooms(far_f: Dictionary) -> void:
 	var plan := func(id: String, f: Dictionary) -> bool:
 		var d: RoomDef = by_id.get(id)
 		if d == null or d.weight <= 0.0 or floor_level < d.min_floor or f.has("room") or not _room_fits(id, f):
+			return false
+		if not allowed.is_empty() and not allowed.has(id):
 			return false
 		if not d.biomes.is_empty() and not d.biomes.has(bid):
 			return false
@@ -108,13 +111,15 @@ func _assign_rooms(far_f: Dictionary) -> void:
 				continue
 			if not _room_fits(d.id, f):
 				continue
+			if not allowed.is_empty() and not allowed.has(d.id):
+				continue
 			pool.append(d)
-			total += d.weight
+			total += _room_w(d)
 		var pick := "hall"
 		var mult := 1.0
 		var roll := gen_rng.randf() * total
 		for d: RoomDef in pool:
-			roll -= d.weight
+			roll -= _room_w(d)
 			if roll <= 0.0:
 				pick = d.id
 				mult = d.enemy_mult
@@ -122,6 +127,12 @@ func _assign_rooms(far_f: Dictionary) -> void:
 		f["room"] = pick
 		f["emult"] = mult
 		used[pick] = int(used.get(pick, 0)) + 1
+
+# вес типа комнаты; комнаты с жидкостью — с множителем water_rooms («Вода и спуски»)
+func _room_w(d: RoomDef) -> float:
+	if d.id == "flooded" or d.id == "lava_lake" or d.id == "cascade":
+		return d.weight * CFG.water_rooms
+	return d.weight
 
 func _room_fits(id: String, f: Dictionary) -> bool:
 	var r: Rect2i = f["rect"]
@@ -164,7 +175,7 @@ func _shape_rooms() -> void:
 	for f: Dictionary in feats:
 		var zone := 0
 		if f != feats[0]:
-			zone = clampi(int(float(f["dist"]) / float(maxd + 1) * float(CFG.zones)), 0, CFG.zones - 1)
+			zone = clampi(int(float(f["dist"]) / float(maxd + 1) * float(_zones())), 0, _zones() - 1)
 		f["zone"] = zone
 		var base := -CFG.zone_drop * float(zone)
 		# «Пещеры и залы»: комнаты одного яруса чуть выше или ниже друг друга, коридоры между ними — спуски
@@ -270,7 +281,7 @@ func _shape_cavern(f: Dictionary) -> void:
 	var cells := _cells_of(f)
 	if cells.is_empty():
 		return
-	var depth := float(maxi(CFG.zones - 1, 2)) * CFG.zone_drop
+	var depth := float(maxi(_zones() - 1, 2)) * CFG.zone_drop
 	var top := 0.0
 	f["base"] = top
 	f["zone"] = 0
@@ -393,7 +404,7 @@ func _shape_atrium(f: Dictionary) -> void:
 	# водопад с дальнего балкона в нижний зал (в озерцо можно прыгнуть без урона)
 	var top := r.position + u * (nu - 3) + v * (nv - 2)
 	var bot := top - v
-	if _walk(top) and _walk(bot) and not flight_at.has(bot):
+	if CFG.atrium_waterfall and _walk(top) and _walk(bot) and not flight_at.has(bot):
 		_make_pool(top, 0.4, "вода")
 		_make_pool(bot, 0.9, "вода")
 		if _walk(bot - v) and not flight_at.has(bot - v):
@@ -462,7 +473,7 @@ func _storeys() -> void:
 		# «Шумовые пещеры»: высоты уже из шума, ярус — по высоте пола; ничего не выравниваем
 		for i in grid.size():
 			if grid[i] != ROCK:
-				zone[i] = clampi(int(round(-floor_h[i] / CFG.zone_drop)), 0, CFG.zones - 1)
+				zone[i] = clampi(int(round(-floor_h[i] / CFG.zone_drop)), 0, _zones() - 1)
 		cell_zone = zone
 		return
 	var in_room := PackedByteArray()
@@ -650,6 +661,8 @@ func _zone_cliffs(zone: PackedInt32Array) -> void:
 				if done.has(key):
 					continue
 				done[key] = true
+				if gen_rng.randf() >= CFG.cliff_waterfalls:
+					continue   # просто обрыв: вниз прыжком или по верёвке, наверх — стремянка (_ensure_reach)
 				_make_pool(a, 0.35, "вода")
 				if _walk(a - d) and not flight_at.has(a - d) and absf(_fh(a - d) - _fh(a) - 0.35) < 0.01:
 					_make_pool(a - d, 0.35, "вода")
@@ -799,6 +812,10 @@ func _add_climb(a: Vector2i, b: Vector2i) -> void:
 
 func _spawn_climbs() -> void:
 	for cz: Dictionary in climbs:
+		_spawn_climb(cz)
+
+func _spawn_climb(cz: Dictionary) -> void:
+	if true:
 		var a: Vector2i = cz["a"]
 		var d: Vector2i = cz["dir"]
 		var bottom: float = cz["bottom"]
@@ -809,7 +826,7 @@ func _spawn_climbs() -> void:
 		qm.size = Vector2(0.9, hgt)
 		mi.mesh = qm
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = _prop_tex(String(cz["kind"]))
+		m.albedo_texture = _rope_tex() if String(cz["kind"]) == "rope" else _prop_tex(String(cz["kind"]))
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED

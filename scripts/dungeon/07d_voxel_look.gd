@@ -13,6 +13,7 @@ extends "res://scripts/dungeon/07c_prefabs.gd"
 var _lk_n := 8                         # столбиков на клетку
 var _lk_vs := 0.25                     # размер кубика, м
 var _lk_ins := 0.0                     # на сколько стены коридора выступают внутрь, м
+var _lk_grid := false                  # ровная сетка (grid_cubes): без шума, стены по клеткам
 var _lk_w := 0                         # ширина карт шума в столбиках
 var _lk_h := 0
 var _lk_edge := PackedByteArray()      # 2D: неровность края
@@ -52,7 +53,8 @@ func _lk_noise(src: FastNoiseLite, seed_add: int) -> PackedByteArray:
 
 func _lk_prepare() -> void:
 	_lk_cg = _cave_gen()
-	_lk_n = maxi(1, int(round(CELL / CFG.look_voxel)))
+	_lk_grid = CFG.grid_cubes
+	_lk_n = maxi(1, int(round(CELL / (CFG.grid_cube if _lk_grid else CFG.look_voxel))))
 	_lk_vs = CELL / float(_lk_n)
 	_lk_ins = _corr_inset()
 	_lk_w = MAP_W * _lk_n
@@ -83,6 +85,7 @@ func _lk_prepare() -> void:
 shader_type spatial;
 uniform sampler2D tex : filter_nearest, repeat_enable;
 uniform float cell = 4.0;
+uniform float edge = 0.0;   // ровная сетка: тёмные грани между кубами
 varying vec3 wpos;
 varying vec3 wnrm;
 void vertex() {
@@ -96,6 +99,11 @@ void fragment() {
 	vec3 c = COLOR.rgb;
 	vec3 lin = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
 	ALBEDO = lin * texture(tex, uv).rgb;
+	if (edge > 0.0) {
+		vec2 f = fract(uv * 16.0);
+		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+		ALBEDO *= mix(1.0, 0.6 + 0.4 * smoothstep(0.0, 0.06, e), edge);
+	}
 	ROUGHNESS = 0.95;
 }
 """
@@ -103,6 +111,7 @@ void fragment() {
 		_lk_mat.shader = sh
 		_lk_mat.set_shader_parameter("tex", ImageTexture.create_from_image(img))
 	_lk_mat.set_shader_parameter("cell", 1.0 / _lk_vs)
+	_lk_mat.set_shader_parameter("edge", 1.0 if _lk_grid else 0.0)
 
 # Промежутки пустоты столбика (gx, gz): [низ, верх, низ, верх…]. Пусто — сплошной камень.
 func _lk_col(gx: int, gz: int) -> PackedFloat32Array:
@@ -160,6 +169,15 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 	var t := _lk_t(c)
 	var lx := (float(gx - c.x * n) + 0.5) * vs
 	var lz := (float(gz - c.y * n) + 0.5) * vs
+	if _lk_grid:
+		# ровная сетка: камень — сплошной, проход — от пола (или дна ямы) до потолка, без кочек и выступов
+		if t == ROCK:
+			return PackedFloat32Array()
+		if _lk_ins > 0.0 and _is_corr(c):
+			for d: Vector2i in N4:
+				if _lk_t(c + d) == ROCK and _lk_dist(lx, lz, d) < _corr_side_inset(d):
+					return PackedFloat32Array()
+		return PackedFloat32Array([_bottom(c), ceil_h[_idx(c.x, c.y)]])
 	var ref := c
 	var sd := 0.0
 	var info: Array = _lk_cinfo.get(c, [])

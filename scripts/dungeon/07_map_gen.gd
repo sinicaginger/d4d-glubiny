@@ -405,6 +405,41 @@ func _corr_inset() -> float:
 		return 0.0
 	return clampf((float(_corr_cells()) * CELL - CFG.corridor_width) * 0.5, 0.0, 0.9)
 
+# этаж локации 1..3 (дальше — как 3-й) → индекс для настроек «Этажи»
+func _floor_idx() -> int:
+	return clampi(run_floor - 1, 0, 2)
+
+func _zones() -> int:
+	if CFG.floor_progression and CFG.zones_by_floor.size() > _floor_idx():
+		return clampi(CFG.zones_by_floor[_floor_idx()], 1, 4)
+	return CFG.zones
+
+# типы комнат, разрешённые на этом этаже (пусто — весь каталог): сначала список биома, потом game_config
+func _floor_rooms() -> Array:
+	var bl: Array = biome.get("rooms_f", [])
+	if bl.size() > _floor_idx() and not (bl[_floor_idx()] as Array).is_empty():
+		return bl[_floor_idx()]
+	if not CFG.floor_progression:
+		return []
+	var cl: PackedStringArray = [CFG.rooms_floor_1, CFG.rooms_floor_2, CFG.rooms_floor_3][_floor_idx()]
+	return Array(cl)
+
+func _floor_prefabs() -> Array:
+	var bl: Array = biome.get("prefabs_f", [])
+	if bl.size() > _floor_idx():
+		return bl[_floor_idx()]
+	return []
+
+# на сколько выступает стена коридора с этой стороны клетки. В ровной сетке кубы не режутся пополам:
+# весь излишек (1 м при 3 м) уходит в сторону +x/+z, с другой стороны стена по клетке
+func _corr_side_inset(d: Vector2i) -> float:
+	var ins := _corr_inset()
+	if ins <= 0.0:
+		return 0.0
+	if CFG.grid_cubes:
+		return ins * 2.0 if (d.x > 0 or d.y > 0) else 0.0
+	return ins
+
 func _is_corr(c: Vector2i) -> bool:
 	return corr_map.size() == grid.size() and _inb(c.x, c.y) and corr_map[_idx(c.x, c.y)] == 1
 
@@ -768,6 +803,7 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 	return any
 
 func _build_collision() -> void:
+	coll_floor.clear()
 	if is_instance_valid(coll_body):
 		coll_body.queue_free()
 	var body := StaticBody3D.new()
@@ -803,7 +839,9 @@ func _build_collision() -> void:
 					if _tile(n) == ROCK or hole_map[_idx(n.x, n.y)] == 1 or absf(_fh(n) - fh) > 0.01:
 						break
 					x3 += 1
-				_coll_box(body, x, x3, y, -40.0, fh)
+				var rcs := _coll_box(body, x, x3, y, -40.0, fh)
+				for xx in range(x, x3 + 1):
+					coll_floor[Vector2i(xx, y)] = {"cs": rcs, "x0": x, "x1": x3}
 				x = x3 + 1
 			else:
 				x += 1
@@ -824,6 +862,9 @@ func _corr_walls(body: Node3D) -> void:
 			for d: Vector2i in N4:
 				if _tile(c + d) != ROCK:
 					continue
+				ins = _corr_side_inset(d)
+				if ins <= 0.01:
+					continue
 				var cs := CollisionShape3D.new()
 				var sh := BoxShape3D.new()
 				if d.x != 0:
@@ -835,7 +876,7 @@ func _corr_walls(body: Node3D) -> void:
 				cs.shape = sh
 				body.add_child(cs)
 
-func _coll_box(body: Node3D, x: int, x2: int, y: int, lo: float, hi: float) -> void:
+func _coll_box(body: Node3D, x: int, x2: int, y: int, lo: float, hi: float) -> CollisionShape3D:
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
 	var span := float(x2 - x + 1) * CELL
@@ -843,6 +884,28 @@ func _coll_box(body: Node3D, x: int, x2: int, y: int, lo: float, hi: float) -> v
 	cs.shape = sh
 	cs.position = Vector3(float(x) * CELL + span * 0.5, (hi + lo) * 0.5, (float(y) + 0.5) * CELL)
 	body.add_child(cs)
+	return cs
+
+# пол одной клетки поменял высоту: режем ящик ряда на части (слева, сама клетка, справа) — без полной пересборки
+func _coll_set_floor(c: Vector2i) -> void:
+	if not coll_floor.has(c) or not is_instance_valid(coll_body):
+		_build_collision()
+		return
+	var info: Dictionary = coll_floor[c]
+	var cs: CollisionShape3D = info["cs"]
+	var x0: int = info["x0"]
+	var x1: int = info["x1"]
+	if is_instance_valid(cs):
+		cs.queue_free()
+	var parts: Array = [[x0, c.x - 1], [c.x, c.x], [c.x + 1, x1]]
+	for pr: Array in parts:
+		var a: int = pr[0]
+		var b: int = pr[1]
+		if b < a:
+			continue
+		var ncs := _coll_box(coll_body, a, b, c.y, -40.0, _fh(Vector2i(a, c.y)))
+		for xx in range(a, b + 1):
+			coll_floor[Vector2i(xx, c.y)] = {"cs": ncs, "x0": a, "x1": b}
 
 func _touches_open(c: Vector2i) -> bool:
 	for d: Vector2i in N8:
@@ -930,6 +993,7 @@ func _spawn_torch(c: Vector2i, d: Vector2i, col: Color) -> void:
 	if root == null:
 		return
 	root.position = Vector3(p.x, p.y + 2.0, p.z)
+	root.set_meta("fixed_yaw", atan2(-float(d.x), -float(d.y)))
 	world_root.add_child(root)
 	var l := root.get_node_or_null("Light") as OmniLight3D
 	if l != null:
@@ -1047,6 +1111,48 @@ func _los(a: Vector3, b: Vector3) -> bool:
 			return false
 		# уступы и перемычки тоже закрывают обзор
 		if p.y < _bottom(c) - 0.25 or p.y > ceil_h[_idx(c.x, c.y)] + 0.1:
+			return false
+	return true
+
+# строгая линия выстрела: шаг 0.2 м (не срезает углы клеток по диагонали) и не ближе margin к камню —
+# в воксельном виде стены выступают в проход до wall_in, у коридоров уже сетки — ещё на corridor_inset
+func _los_shot(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var l := d.length()
+	var steps := int(l / 0.2) + 1
+	var m := _shot_margin()
+	for i in range(1, steps):
+		var p := a + d * (float(i) / float(steps))
+		if not _shot_free(p, m):
+			return false
+	return true
+
+func _shot_margin() -> float:
+	return 0.3 if CFG.voxel_look else 0.05
+
+# точка свободна для снаряда: клетка открыта, по высоте между полом и потолком и не вплотную к камню
+func _shot_free(p: Vector3, m: float) -> bool:
+	var c := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	var lt := _tile(c)
+	if lt != FLOOR and lt != CHASM:
+		return false
+	if p.y < _bottom(c) - 0.25 or p.y > ceil_h[_idx(c.x, c.y)] + 0.1:
+		return false
+	var lx := p.x - float(c.x) * CELL
+	var lz := p.z - float(c.y) * CELL
+	var corr := _is_corr(c)
+	for dd: Vector2i in N8:
+		var nt := _tile(c + dd)
+		if nt == FLOOR or nt == CHASM:
+			continue
+		var ax := 0.0
+		var az := 0.0
+		if dd.x == 1: ax = CELL - lx
+		elif dd.x == -1: ax = lx
+		if dd.y == 1: az = CELL - lz
+		elif dd.y == -1: az = lz
+		var dist := sqrt(ax * ax + az * az) if (dd.x != 0 and dd.y != 0) else ax + az
+		if dist < m + (_corr_side_inset(dd) if corr and (dd.x == 0 or dd.y == 0) else 0.0):
 			return false
 	return true
 

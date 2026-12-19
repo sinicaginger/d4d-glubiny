@@ -7,6 +7,23 @@ extends "res://scripts/dungeon/10_enemies.gd"
 func _attack() -> void:
 	if attack_cd > 0.0 or blocking or guard_break > 0.0:
 		return
+	# в руке не оружие: зелье — выпить, бомба — бросить, верёвка — спустить
+	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
+	if not held.is_empty():
+		match String(held["slot"]):
+			"heal", "potion":
+				_drink(held)
+				attack_cd = 0.35
+				swing_t = 0.35
+				return
+			"bomb":
+				_throw_bomb()
+				attack_cd = 0.6
+				return
+			"rope":
+				_use_rope()
+				attack_cd = 0.4
+				return
 	var w := _weapon()
 	var typ: String = w.get("type", "melee")
 	if typ == "builder":
@@ -253,6 +270,11 @@ func _update_projectiles(delta: float) -> void:
 		var floor_hit := tl != ROCK and pos.y < low + 0.03
 		if floor_hit and fp and String(p.get("elem", "")) == "arrow":
 			_stick_arrow(p, Vector3(pos.x, low + 0.05, pos.z), vel)
+		# снаряд врага гаснет у самой стены (её кубики выступают в проход) и не проскакивает угол клетки
+		if not fp and not floor_hit and (tl == FLOOR or tl == CHASM) and not _shot_free(pos, _shot_margin() * 0.5):
+			dead = true
+		if _bld_solid(pos):
+			dead = true   # кубики строительного жезла — укрытие
 		if (tl != FLOOR and tl != CHASM) or floor_hit or pos.y > ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))]:
 			if tl == ROCK and fp and String(p.get("elem", "")) == "arrow":
 				_stick_arrow(p, old, vel)
@@ -371,8 +393,11 @@ func _break_barrel(i: int) -> void:
 	elif roll < 0.55:
 		_drop_item(pos, _make_arrows(randi_range(3, 8)))
 	elif roll < 0.58:
-		if randf() < 0.3:
+		var r2 := randf()
+		if r2 < 0.3:
 			_drop_item(pos, _make_bombs(1))
+		elif r2 < 0.5:
+			_drop_item(pos, _make_rope(1))
 		else:
 			_drop_item(pos, _make_potion())
 	elif roll < 0.63:

@@ -52,6 +52,8 @@ func _new_run(c: int) -> void:
 	equip.clear()
 	# класс героя и купленные улучшения — из game_config (HeroClassDef, PerkDef)
 	var cdef: HeroClassDef = CLASSES[cls]["def"]
+	if hud_ui.has_method("set_portrait"):
+		hud_ui.set_portrait(ClassPortraits.texture(cdef.id, cdef.portrait))   # портрет в рамке слева вверху
 	var perks := Game.owned_perks()
 	var slot := 0
 	for wn: String in cdef.start_weapons:
@@ -111,6 +113,8 @@ func _new_run(c: int) -> void:
 		inv[HOTBAR] = spare   # в рюкзак: слот 6 хотбара — строительный жезл
 	if CFG.builder:
 		inv[5] = _make_builder()
+	if CFG.start_ropes > 0:
+		inv[HOTBAR + 1] = _make_rope(CFG.start_ropes)
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana
@@ -186,7 +190,7 @@ func _setup_zone_biomes() -> void:
 	zone_themes.append(theme)
 	zone_biomes.append(biome)
 	var start := maxi(0, CFG.biome_order.find(String(biome.get("id", ""))))
-	for z in range(1, CFG.zones):
+	for z in range(1, _zones()):
 		var id: String = order[(start + z - 1 + run_floor - 1) % order.size()]
 		var b: Dictionary = Game.biome(id)
 		zone_biomes.append(b)
@@ -449,7 +453,7 @@ func _gen_pools() -> void:
 					room = String(f.get("room", ""))
 			if room != "" and room != "hall" and room != "terraces" and room != "collapsed":
 				continue
-			if noise.get_noise_2d(float(x), float(y)) <= 0.3:
+			if CFG.puddle_amount <= 0.0 or noise.get_noise_2d(float(x), float(y)) <= 0.6 - 0.6 * CFG.puddle_amount:
 				continue
 			var inner := true
 			for d: Vector2i in N8:
@@ -556,7 +560,10 @@ func _spawn_merchant(c: Vector2i) -> void:
 	var bm := _make_bombs(2)
 	bm["value"] = 25 + floor_level * 4
 	shop_offers.append(bm)
-	for k in range(4):
+	var rp := _make_rope(2)
+	rp["value"] = 10 + floor_level * 2
+	shop_offers.append(rp)
+	for k in range(2):   # всего 8 мест на прилавке
 		var it := _make_item(_random_slot(), 1)
 		it["value"] = int(float(it["value"]) * 1.8)
 		shop_offers.append(it)
@@ -633,9 +640,9 @@ func _decorate(th: Dictionary, props := true) -> void:
 				_spawn_barrel(c2, Vector3.ZERO, rng.randf() < 0.35)
 			elif cavey and roll < 0.13:
 				_spawn_mushrooms(c2, _theme_at(c2)["glow"] if zone_themes.size() > 1 else glow, rng.randf() < 0.25)
-			elif cavey and wn == 1 and roll < 0.17:
+			elif cavey and wn == 1 and roll < 0.17 and CFG.cone_decor:
 				_spawn_stalagmite(c2, th)
-			if cavey and rng.randf() < 0.06:
+			if cavey and rng.randf() < 0.06 and CFG.cone_decor:
 				var sc := MeshInstance3D.new()
 				var cm := CylinderMesh.new()
 				cm.top_radius = 0.25

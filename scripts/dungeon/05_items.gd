@@ -199,6 +199,9 @@ func _arrow_count() -> int:
 			n += int(it["count"])
 	return n
 
+func _make_rope(n: int) -> Dictionary:
+	return {"slot": "rope", "name": "Верёвка", "rarity": 0, "count": n, "icon": "rope", "ov": {}, "value": 6}
+
 func _take_one(slot: String) -> bool:
 	for i in inv.size():
 		var it: Dictionary = inv[i]
@@ -326,18 +329,20 @@ func _item_desc(it: Dictionary) -> String:
 	if slot == "relic":
 		return "Реликвия: %s — %s\nЦена %d зол." % [RELICS[it["id"]][0], RELICS[it["id"]][1], int(it["value"])]
 	if String(it.get("type", "")) == "builder":
-		return "%s — всегда с тобой. Держи левую кнопку: из точки, куда смотришь, растёт каменный «червь» — веди его взглядом. Смотришь вниз — под ногами растёт столб и поднимает тебя. Держи правую: стирает построенное и копает камень." % it["name"]
+		return "%s — всегда с тобой. Клик левой — кубик туда, куда смотришь (к стене, полу или над пропастью). Держи левую — растёт каменный «червь», веди его взглядом; смотришь вниз — столб поднимает тебя. Правая — убрать кубик: свой или стены, пола, потолка." % it["name"]
+	if slot == "rope":
+		return "Верёвка ×%d — подойди к краю обрыва, возьми в руку и нажми левую кнопку: верёвка повиснет до низа, по ней можно спуститься и подняться (W/S)." % int(it["count"])
 	if slot == "ammo":
 		return "Стрелы ×%d — для луков и арбалетов. Выпущенные стрелы часто можно подобрать снова." % int(it["count"])
 	if slot == "bomb":
-		return "Бомба ×%d — G: бросить. Через 1.6 с взрывается, ранит всех рядом (и тебя!) и рушит стены." % int(it["count"])
+		return "Бомба ×%d — G или левая кнопка с бомбой в руке: бросить. Через 1.6 с взрывается, ранит всех рядом (и тебя!) и рушит стены." % int(it["count"])
 	if slot == "heal":
-		return "Зелье лечения ×%d — восстанавливает %d%% здоровья. Пить: Q, правый клик или цифра в хотбаре." % [int(it["count"]), int(round(CFG.heal_potion * 100.0))]
+		return "Зелье лечения ×%d — восстанавливает %d%% здоровья. Пить: H или левая кнопка с зельем в руке." % [int(it["count"]), int(round(CFG.heal_potion * 100.0))]
 	if slot == "potion":
 		var pc: int = it["pc"]
 		if identified.has(pc):
 			return "%s ×%d — %s." % [_potion_name(it), int(it["count"]), POTION_FX[potion_map[pc]][1]]
-		return "%s ×%d — неизвестно, что будет. Выпей и узнаешь (правый клик или цифра в хотбаре)." % [_potion_name(it), int(it["count"])]
+		return "%s ×%d — неизвестно, что будет. Выпей и узнаешь (возьми в руку цифрой, потом левая кнопка)." % [_potion_name(it), int(it["count"])]
 	var lines: Array[String] = []
 	lines.append("%s  (%s, %s)" % [it["name"], SLOT_NAMES[slot], RARITY_NAMES[int(it["rarity"])]])
 	if it.has("dmg"):

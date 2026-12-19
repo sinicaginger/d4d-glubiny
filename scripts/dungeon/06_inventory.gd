@@ -10,7 +10,7 @@ func _stackable(a: Dictionary, b: Dictionary) -> bool:
 	var sa: String = a["slot"]
 	if sa != String(b["slot"]):
 		return false
-	if sa == "heal" or sa == "ammo" or sa == "bomb":
+	if sa == "heal" or sa == "ammo" or sa == "bomb" or sa == "rope":
 		return true
 	if sa == "potion":
 		return int(a["pc"]) == int(b["pc"])

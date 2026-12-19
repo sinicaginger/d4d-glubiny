@@ -77,6 +77,10 @@ func _draw_held(s: Vector2) -> void:
 		return
 
 	var w := _weapon()
+	# в руке зелье, бомба, верёвка, стрелы — рисуем сам предмет
+	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
+	if not held.is_empty() and String(held["slot"]) != "weapon" and held.has("icon"):
+		w = held
 	var typ: String = w.get("type", "melee")
 	var tex: Texture2D = _item_tex(w) if w.has("icon") else null
 	# при другом FOV сдвигаем и масштабируем руки, чтобы на экране они стояли там же (иначе «висят в воздухе»)

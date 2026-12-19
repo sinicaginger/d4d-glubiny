@@ -24,11 +24,11 @@ func _gen_world_features(far_f: Dictionary) -> void:
 		if f == feats[0] or f == far_f or String(f["kind"]) == "cave" or String(f["kind"]) == "cross" or String(f["kind"]) == "prefab":
 			continue
 		var plain := String(f.get("room", "hall")) == "hall" or String(f.get("room", "hall")) == "pillars"
-		if not bool(f.get("force_river", false)) and (not plain or gen_rng.randf() > 0.3):
+		if not bool(f.get("force_river", false)) and (not plain or gen_rng.randf() > CFG.river_chance):
 			continue
 		_try_river(f, far_f, bool(f.get("force_river", false)))
-	# проваливающийся пол в коридорах
-	if not _is_boss_floor():
+	# проваливающийся пол в коридорах (game_config → «Ловушки» → weak_floors)
+	if not _is_boss_floor() and CFG.weak_floors:
 		var n := 2 + floor_level / 3
 		for t in range(300):
 			if n <= 0:
@@ -70,7 +70,7 @@ func _try_river(f: Dictionary, far_f: Dictionary, force_chasm := false) -> void:
 	if span < 6:
 		return
 	var mid := (r.position.y if horiz else r.position.x) + span / 2 - 1
-	var chasm := force_chasm or gen_rng.randf() < 0.55
+	var chasm := force_chasm or gen_rng.randf() < CFG.river_chasm_share
 	var pit: String = theme["pn"]
 	var changed: Array[Vector2i] = []
 	var along := r.size.x if horiz else r.size.y

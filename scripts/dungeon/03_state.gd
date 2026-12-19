@@ -52,6 +52,7 @@ var ceil_h := PackedFloat32Array()
 var cave_map := PackedByteArray()
 var corr_map := PackedByteArray()   # 1 — клетка коридора (стены в ней выступают на corridor_inset)
 var corr_carving := false
+var coll_floor := {}                 # клетка → {"cs", "x0", "x1"}: ящик пола ряда, где она (07_map_gen.gd)
 var pool_map := PackedByteArray()
 var explored := PackedByteArray()
 var flow := PackedInt32Array()

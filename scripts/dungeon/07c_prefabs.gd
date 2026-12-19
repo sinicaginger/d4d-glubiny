@@ -176,7 +176,10 @@ func _place_prefabs(want: int) -> bool:
 	var gap := maxi(CFG.room_gap, 3)   # между стенами двух комнат остаётся место под коридор
 	var used := {}
 	var by_role := {"any": [] as Array[Dictionary], "start": [] as Array[Dictionary], "exit": [] as Array[Dictionary], "boss": [] as Array[Dictionary]}
+	var only := _floor_prefabs()   # биом → «Комнаты по этажам» → prefabs_floor_N (пусто — все)
 	for pf: Dictionary in all:
+		if String(pf["role"]) == "any" and not only.is_empty() and not only.has(String(pf["path"])):
+			continue
 		(by_role[String(pf["role"])] as Array).append(pf)
 	# старт: комната для F6, иначе комната со стартом, иначе любая
 	var first: Dictionary = {}

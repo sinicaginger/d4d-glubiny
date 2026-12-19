@@ -26,6 +26,8 @@ func _set_scr(s: String) -> void:
 	pause_ui.visible = s == "pause"
 	end_ui.visible = s == "end"
 	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop"
+	if s != "play":
+		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
 
 # переход в другую сцену (таверна, главное меню)
@@ -69,7 +71,12 @@ func _input(event: InputEvent) -> void:
 		_go_pause()
 		get_viewport().set_input_as_handled()
 	elif k == KEY_Q:
+		_drop_held(Input.is_physical_key_pressed(KEY_CTRL))
+	elif k == KEY_H:
 		_quick_heal()
+	elif k == KEY_R and CFG.r_restart:
+		_build_floor()   # тот же этаж заново, новая раскладка (герой и вещи те же)
+		_say("Этаж перезапущен", 1.2)
 	elif k == KEY_V:
 		_kick()
 	elif k == KEY_SPACE:
@@ -77,13 +84,26 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_G:
 		_throw_bomb()
 	elif k >= KEY_1 and k <= KEY_6:
-		var n := int(k - KEY_1)
-		var it: Dictionary = inv[n]
-		if not it.is_empty() and (String(it["slot"]) == "heal" or String(it["slot"]) == "potion"):
-			_drink(it)
-		else:
-			hot_sel = n
-			_recalc()
+		# цифра только берёт предмет в руку; пьёт, бросает и бьёт левая кнопка
+		hot_sel = int(k - KEY_1)
+		_recalc()
+
+# Q — выбросить предмет из руки (один из стопки; Ctrl+Q — всю стопку). Жезл не выбрасывается
+func _drop_held(all: bool) -> void:
+	var it: Dictionary = inv[hot_sel]
+	if it.is_empty():
+		return
+	if it.has("keep"):
+		_say("Это не выбросить", 1.0)
+		return
+	var out := it.duplicate(true)
+	if it.has("count") and int(it["count"]) > 1 and not all:
+		out["count"] = 1
+		it["count"] = int(it["count"]) - 1
+	else:
+		inv[hot_sel] = {}
+	_drop_item(player.global_position + _look_flat() * 0.8 + Vector3(0, 0.6, 0), out, true)
+	_recalc()
 
 func _quick_heal() -> void:
 	for it: Dictionary in inv:
