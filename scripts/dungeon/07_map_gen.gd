@@ -19,16 +19,18 @@ func _open(c: Vector2i) -> bool:
 func _walk(c: Vector2i) -> bool:
 	return _tile(c) == FLOOR
 
+var _ceil_k := 1.0   # множитель высоты потолков случайных комнат и коридоров (из биома)
+
 func _carve(x: int, y: int, ch: float, cave := false) -> void:
 	if not _inb(x, y):
 		return
 	var i := _idx(x, y)
 	if grid[i] == ROCK:
 		grid[i] = FLOOR
-		ceil_h[i] = ch
+		ceil_h[i] = maxf(ch * _ceil_k, 2.4)
 		cave_map[i] = 1 if cave else 0
 	else:
-		ceil_h[i] = maxf(ceil_h[i], ch)
+		ceil_h[i] = maxf(ceil_h[i], maxf(ch * _ceil_k, 2.4))
 
 func _is_cave(x: int, y: int) -> bool:
 	return cave_map[_idx(x, y)] == 1
@@ -114,7 +116,9 @@ func _gen_map() -> void:
 	grid.fill(ROCK)
 	ceil_h = PackedFloat32Array()
 	ceil_h.resize(MAP_W * MAP_H)
-	ceil_h.fill(3.6 * float(biome.get("ceil", 1.0)))
+	ceil_h.fill(3.6)
+	# biome → ceiling_height: высота обычного зала в метрах (3.6); коридоры и пещеры — в той же пропорции
+	_ceil_k = float(biome.get("ceil", 3.6)) / 3.6
 	cave_map = PackedByteArray()
 	cave_map.resize(MAP_W * MAP_H)
 	cave_map.fill(0)
@@ -832,6 +836,9 @@ func _spawn_crack(c: Vector2i, th: Dictionary) -> void:
 	var p := _cc(c)
 	var h := 4.0
 	var b := _static_box(Vector3(p.x, p.y + h * 0.5, p.z), Vector3(CELL, h, CELL))
+	crack_nodes[c] = b
+	if CFG.voxel_look:
+		return   # в воксельном виде трещина — кубики чуть светлее камня (07d_voxel_look.gd), здесь только коллизия
 	var wc: Color = th["wall"]
 	_mesh_box(b, Vector3.ZERO, Vector3(CELL, h, CELL), wc.lightened(0.06))
 	for k in range(7):
@@ -857,6 +864,14 @@ func _break_crack(c: Vector2i) -> void:
 		b.queue_free()
 	_say("Тайный проход!", 2.0)
 	flow_from = Vector2i(-999, -999)
+	if CFG.voxel_look:
+		var keys := {}
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var nc := c + Vector2i(dx, dy)
+				keys[Vector2i(clampi(nc.x, 0, MAP_W - 1) / 8 * 8, clampi(nc.y, 0, MAP_H - 1) / 8 * 8)] = true
+		for key: Vector2i in keys.keys():
+			_make_chunk(key)
 
 func _spawn_torch(c: Vector2i, d: Vector2i, col: Color) -> void:
 	# факел — сцена scenes/entities/torch.tscn (картинка и свет правятся в ней)

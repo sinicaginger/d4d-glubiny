@@ -155,7 +155,7 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 	var n := _lk_n
 	var vs := _lk_vs
 	var c := Vector2i(floori(float(gx) / n), floori(float(gz) / n))
-	var t := _tile(c)
+	var t := _lk_t(c)
 	var lx := (float(gx - c.x * n) + 0.5) * vs
 	var lz := (float(gz - c.y * n) + 0.5) * vs
 	var ref := c
@@ -165,9 +165,28 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 		# соседи клетки (для прохода — каменные, для камня — открытые) считаем один раз на кусок
 		var dirs: Array[Vector2i] = []
 		for d: Vector2i in N8:
-			if (_tile(c + d) == ROCK) == (t != ROCK):
+			if (_lk_t(c + d) == ROCK) == (t != ROCK):
 				dirs.append(d)
-		info = [dirs]
+		# обрывы: открытые соседи выше (их пол) и ниже (их пол) — чтобы срез обрыва тоже был неровным
+		var ups: Array = []
+		var downs: Array = []
+		var cups: Array = []
+		if t != ROCK and not flight_at.has(c):
+			var fh0 := _fh(c)
+			var ch0 := ceil_h[_idx(c.x, c.y)]
+			for d2: Vector2i in N8:
+				var n2 := c + d2
+				if _lk_t(n2) == ROCK or flight_at.has(n2) or not _inb(n2.x, n2.y):
+					continue
+				var fh2 := _fh(n2)
+				if fh2 > fh0 + 0.3:
+					ups.append([d2, fh2])
+				elif fh2 < fh0 - 0.3 and _bottom(n2) >= fh2 - 0.01:
+					downs.append([d2, fh2])
+				var ch2 := ceil_h[_idx(n2.x, n2.y)]
+				if ch2 < ch0 - 0.3 and ch2 > fh0 + 2.6:
+					cups.append([d2, ch2])
+		info = [dirs, ups, downs, cups]
 		_lk_cinfo[c] = info
 	var nd: Array[Vector2i] = info[0]
 	if t != ROCK:
@@ -175,6 +194,8 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 		for d: Vector2i in nd:
 			dmin = minf(dmin, _lk_dist(lx, lz, d))
 		sd = -dmin
+		if not (info[1] as Array).is_empty() or not (info[2] as Array).is_empty() or not (info[3] as Array).is_empty():
+			return _lk_open(gx, gz, ref, sd, lx, lz, info)
 	else:
 		if nd.is_empty():
 			return PackedFloat32Array()
@@ -190,6 +211,11 @@ func _lk_col_base(gx: int, gz: int) -> PackedFloat32Array:
 	return _lk_open(gx, gz, ref, sd)
 
 # расстояние от точки (lx, lz) внутри клетки до соседней клетки в направлении d, м
+# клетка для кубиков: трещина (разбиваемая стена) рисуется как камень
+func _lk_t(c: Vector2i) -> int:
+	var t := _tile(c)
+	return ROCK if t == CRACK else t
+
 func _lk_dist(lx: float, lz: float, d: Vector2i) -> float:
 	var ax := 0.0
 	var az := 0.0
@@ -205,7 +231,55 @@ func _lk_dist(lx: float, lz: float, d: Vector2i) -> float:
 		return sqrt(ax * ax + az * az)
 	return ax + az
 
-func _lk_open(gx: int, gz: int, ref: Vector2i, sd: float) -> PackedFloat32Array:
+# Срез обрыва под верхней площадкой: ниже её пола (с запасом 0.5 м) камень уходит внутрь неровно, как у стен.
+# Ходить туда нельзя (коллизия — по клеткам), это только вид: обрыв не выглядит ровной плитой.
+func _lk_open(gx: int, gz: int, ref: Vector2i, sd: float, lx := 0.0, lz := 0.0, info: Array = []) -> PackedFloat32Array:
+	var out := _lk_open_main(gx, gz, ref, sd, lx, lz, info)
+	if info.is_empty() or (info[2] as Array).is_empty():
+		return out
+	var vs := _lk_vs
+	var cg := _lk_cg
+	var fh := _fh(ref)
+	var top := fh - 0.5
+	if not out.is_empty():
+		top = minf(top, out[0] - 0.5)
+	var lowest := top
+	for dn: Array in info[2]:
+		lowest = minf(lowest, float(dn[1]))
+	if lowest >= top:
+		return out
+	var pi := clampi(gz, 0, _lk_h - 1) * _lk_w + clampi(gx, 0, _lk_w - 1)
+	var base_w := float(_lk_edge[pi]) / 255.0
+	var off := int((float(_lk_off[pi]) / 255.0 * 2.0 - 1.0) * cg.strata_tilt / vs)
+	var sw := cg.strata_weight
+	var below := PackedFloat32Array()
+	var start := 1e9
+	var k0 := floori(lowest / vs + 0.001)
+	var k1 := floori(top / vs + 0.001)
+	for k in range(k0, k1):
+		var y0 := float(k) * vs
+		var w := base_w * (1.0 - sw) + _lk_strata[clampi(k + off + 512, 0, 1023)] * sw
+		var thr := lerpf(-cg.wall_in, cg.wall_out, w)
+		var op := false
+		for dn: Array in info[2]:
+			if y0 >= float(dn[1]) - 0.001 and _lk_dist(lx, lz, dn[0]) < thr:
+				op = true
+				break
+		if op and start > 1e8:
+			start = y0
+		elif not op and start < 1e8:
+			below.append(start)
+			below.append(y0)
+			start = 1e9
+	if start < 1e8:
+		below.append(start)
+		below.append(float(k1) * vs)
+	if below.is_empty():
+		return out
+	below.append_array(out)
+	return below
+
+func _lk_open_main(gx: int, gz: int, ref: Vector2i, sd: float, lx := 0.0, lz := 0.0, info: Array = []) -> PackedFloat32Array:
 	var vs := _lk_vs
 	var cg := _lk_cg
 	var ri := _idx(clampi(ref.x, 0, MAP_W - 1), clampi(ref.y, 0, MAP_H - 1))
@@ -229,7 +303,23 @@ func _lk_open(gx: int, gz: int, ref: Vector2i, sd: float) -> PackedFloat32Array:
 	drop = minf(drop, maxf(0.0, hi - fh - 2.6))
 	if hi - fh >= 2.6:
 		hi = maxf(fh + 2.6, floorf((hi - drop) / vs + 0.001) * vs)
-	if sd <= -in_max:
+	var pi_w := float(_lk_edge[pi]) / 255.0
+	# обрывы: край верхней площадки осыпается, с соседнего нижнего потолка свисает неровный край
+	var ups: Array = []
+	if not info.is_empty():
+		ups = info[1]
+		for dn: Array in info[2]:
+			var dd := _lk_dist(lx, lz, dn[0])
+			var reach := 0.1 + pi_w * 0.35
+			if dd < reach:
+				var er := floorf((reach - dd) / reach * (0.4 + pi_w * 0.9) / vs) * vs
+				lo = maxf(float(dn[1]), lo - er)
+		for cu: Array in info[3]:
+			var dc := _lk_dist(lx, lz, cu[0])
+			var reach2 := 0.2 + pi_w * 0.5
+			if dc < reach2:
+				hi = maxf(fh + 2.6, minf(hi, float(cu[1]) + floorf(dc / reach2 * (hi - float(cu[1])) / vs) * vs))
+	if sd <= -in_max and ups.is_empty():
 		return PackedFloat32Array([lo, hi])
 	if sd >= out_max:
 		return PackedFloat32Array()
@@ -247,7 +337,14 @@ func _lk_open(gx: int, gz: int, ref: Vector2i, sd: float) -> PackedFloat32Array:
 		var above := y0 - fh
 		if above >= 0.0 and above < 0.5:
 			w *= 0.55 + above * 0.9   # у пола стена чуть выступает — как осыпь
-		var op := sd < lerpf(-in_max, out_max, w)
+		var thr := lerpf(-in_max, out_max, w)
+		var op := sd < thr
+		# ниже пола соседа-обрыва срез ведёт себя как стена: выступает в проход до wall_in
+		if op:
+			for up: Array in ups:
+				if y0 < float(up[1]) - 0.01 and -_lk_dist(lx, lz, up[0]) >= thr:
+					op = false
+					break
 		if op and start > 1e8:
 			start = y0
 		elif not op and start < 1e8:
@@ -438,7 +535,7 @@ func _lk_theme(c: Vector2i, cache: Dictionary) -> Dictionary:
 	if cache.has(c):
 		return cache[c]
 	var ref := c
-	if _tile(c) == ROCK:
+	if _lk_t(c) == ROCK:
 		for d: Vector2i in N8:
 			if _open(c + d):
 				ref = c + d
@@ -449,6 +546,8 @@ func _lk_theme(c: Vector2i, cache: Dictionary) -> Dictionary:
 	var fc := _shade(th["floor"] as Color, ref.x, ref.y, 0, 0.25 if cave else 0.12)
 	var out := {"c": _shade(wc, ref.x, ref.y, 3, 0.2), "f": fc, "ce": wc.darkened(0.35), "fh": _fh(ref),
 		"hole": hole_map.size() > 0 and _inb(ref.x, ref.y) and hole_map[_idx(ref.x, ref.y)] == 1}
+	if _tile(c) == CRACK:
+		out["c"] = (out["c"] as Color).lightened(0.2)   # разбиваемая стена заметно светлее
 	cache[c] = out
 	return out
 
@@ -470,7 +569,7 @@ func _lk_caps(gx_from: int, gx_to: int, gz: int, iv: PackedFloat32Array, cache: 
 		var fc: Color = th["f"]
 		if bool(th["hole"]) and lo < float(th["fh"]) - 0.5:
 			fc = Color(0.02, 0.015, 0.02)
-		elif _tile(c) == ROCK:
+		elif _lk_t(c) == ROCK:
 			fc = th["c"]   # уступ из породы у стены
 		_lk_quad(Vector3(xa, lo, za), Vector3(xb, lo, za), Vector3(xb, lo, zb), Vector3(xa, lo, zb), Vector3.UP, fc, fc, fc, fc)
 		var cc: Color = th["ce"]

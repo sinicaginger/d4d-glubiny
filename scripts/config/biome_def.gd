@@ -23,7 +23,9 @@ extends Resource
 
 @export_group("Мир")
 @export_enum("вода", "лава", "кислота", "пустота", "чернила") var liquid := "вода"
-@export_range(1.5, 12.0, 0.1) var ceiling_height := 0.0   ## 0 = как обычно (зал 3.6 м, пещеры выше)
+## высота потолка обычного зала, м (0 = как обычно, 3.6). Коридоры и пещеры меняются в той же пропорции.
+## Только случайные комнаты; у готовых комнат высота — поле ceiling в их сцене, в шумовых пещерах — cave_gen
+@export_range(0.0, 12.0, 0.1) var ceiling_height := 0.0
 @export var mobs: Array[String] = ["rat", "skeleton"]     ## id врагов из списка enemies в game_config (повтор = чаще)
 @export var elite := ""                                   ## сильный враг у выхода (пусто — огр, с 5-го этажа голем)
 @export var boss := "skelking"                             ## id босса

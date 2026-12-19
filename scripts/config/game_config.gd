@@ -172,6 +172,9 @@ extends Resource
 @export var voxel_look := true
 @export_range(0.1, 1.0, 0.05) var look_voxel := 0.25          ## размер кубика, м (клетка — 2 м). Меньше — красивее и медленнее
 ## как лежат кубики (неровность стен, слои, рельеф пола, сосульки) — шумы в cave_gen (группа «Генератор пещер»)
+## враги, предметы, бочки, сундуки, факелы — объёмные из кубиков (пиксель = кубик). Сними галочку — вернутся плоские спрайты
+@export var voxel_sprites := true
+@export_range(1, 8) var voxel_sprite_depth := 2   ## толщина в пикселях картинки
 
 @export_group("Содержимое")
 @export var classes: Array[HeroClassDef] = []

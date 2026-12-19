@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13_hud.gd"
+extends "res://scripts/dungeon/13b_voxel_sprites.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -296,6 +296,8 @@ func _physics_process(delta: float) -> void:
 
 func _process(_d: float) -> void:
 	_end_hitstop()
+	_vs_hook()
+	_vs_update()
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()
