@@ -1,0 +1,47 @@
+[gd_scene format=3 uid="uid://dk6qgb2dif0i6"]
+
+[ext_resource type="Script" uid="uid://bygevxr53cs22" path="res://scripts/dungeon/dungeon.gd" id="1_dung"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="3_pause"]
+[ext_resource type="PackedScene" path="res://scenes/ui/end_screen.tscn" id="4_end"]
+
+[sub_resource type="Environment" id="Environment_o6csg"]
+background_energy_multiplier = 0.07
+tonemap_exposure = 2.0
+glow_enabled = true
+glow_intensity = 0.41
+glow_bloom = 0.38
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.3377634, 0.0009189123, 0.8416046, 1)
+fog_light_energy = 7.56
+fog_density = 1.0
+
+[node name="Dungeon" type="Node3D" unique_id=1331282025]
+script = ExtResource("1_dung")
+
+[node name="HudLayer" type="CanvasLayer" parent="." unique_id=1519388962]
+
+[node name="Hud" parent="HudLayer" unique_id=2014478088 instance=ExtResource("2_hud")]
+unique_name_in_owner = true
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Menus" type="CanvasLayer" parent="." unique_id=694196254]
+layer = 10
+
+[node name="PauseMenu" parent="Menus" unique_id=1204978650 instance=ExtResource("3_pause")]
+unique_name_in_owner = true
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EndScreen" parent="Menus" unique_id=375471396 instance=ExtResource("4_end")]
+unique_name_in_owner = true
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=253623718]
+environment = SubResource("Environment_o6csg")

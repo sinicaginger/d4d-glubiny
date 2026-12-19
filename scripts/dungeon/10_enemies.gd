@@ -1,0 +1,1347 @@
+extends "res://scripts/dungeon/09_custom_level.gd"
+# ГЛУБИНЫ · подземелье · враги, боссы, ИИ
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
+
+# ───────────────────────── ВРАГИ ─────────────────────────
+
+func _boss_name(bk: String) -> String:
+	if String(biome.get("boss", "")) == bk and String(biome.get("boss_name", "")) != "":
+		return String(biome["boss_name"])
+	return {"skelking": "Костяной король", "sporemother": "Матка-грибница", "sorrow": "Тоска Глубины",
+		"forgelord": "Владыка кузни", "abyss": "Владыка Бездны", "thornking": "Терновый король"}.get(bk, "Страж")
+
+# Враги на этаже собираются «встречами»: у каждой комнаты бюджет угрозы (game_config → «Темп и враги»),
+# на него покупаются враги по их threat. Часть комнат тихие. У выхода один сильный враг, на последнем этаже босс.
+func _populate(far_f: Dictionary) -> void:
+	var fl := floor_level
+	key_holder = {}
+	var key_f := _key_room(far_f) if CFG.exit_key and CFG.key_far and not _is_boss_floor() else {}
+	var mobs: Array = biome["mobs"]
+	var fight: Array[Dictionary] = []
+	for f: Dictionary in feats:
+		if f == feats[0] or bool(f.get("merchant", false)) or bool(f.get("no_mobs", false)):
+			continue
+		if f == far_f and _is_boss_floor():
+			_spawn_enemy(_cc(f["center"]), "boss")
+			boss_alive = true
+			continue
+		fight.append(f)
+	# тихие комнаты: передышка, находки, иногда спящие
+	var quiet_n := int(round(float(fight.size()) * CFG.quiet_room_share))
+	var order := fight.duplicate()
+	for i in range(order.size() - 1, 0, -1):
+		var j := gen_rng.randi_range(0, i)
+		var tmp: Dictionary = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	for f: Dictionary in order:
+		if quiet_n <= 0:
+			break
+		if f != far_f and f != key_f and float(f.get("emult", 1.0)) <= 1.0:
+			f["quiet"] = true
+			quiet_n -= 1
+			_stash(f)
+	for f: Dictionary in fight:
+		if bool(f.get("quiet", false)):
+			continue
+		var budget := (float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl)) * clampf(float(f.get("emult", 1.0)), 0.0, 1.3)
+		if (f == far_f and key_f.is_empty()) or f == key_f:
+			var ek := String(biome.get("elite", ""))
+			if ek == "" or not Game.enemy_defs.has(ek):
+				ek = "ogre" if fl < 5 else "golem"
+			var oc := _rand_cell_in(f)
+			if oc.x >= 0:
+				var g := _spawn_enemy(_cc(oc), ek)
+				_make_elite(g)
+				budget -= float(_threat_of(ek))
+				# страж выхода носит ключ от люка (game_config → «Темп и враги» → exit_key)
+				if CFG.exit_key and not _is_boss_floor():
+					g["key"] = true
+					g["name"] = ("Хранитель ключа: " if f == key_f else "Страж выхода: ") + String(g["name"]).trim_prefix("Элитный: ")
+					floor_key = false
+					key_holder = g
+		_fill_encounter(f, budget, _mobs_at(f["center"]))
+	# слишком пусто (много тихих комнат и засад, комнаты у старта) — сначала оживляем тихие, потом добавляем в остальные
+	for pass_n in range(2):
+		for f: Dictionary in order:
+			if enemies.size() >= CFG.min_enemies + fl:
+				break
+			if pass_n == 0 and not bool(f.get("quiet", false)):
+				continue
+			if f == far_f or f == key_f:
+				continue
+			f["quiet"] = false
+			_fill_encounter(f, float(CFG.room_budget_base) + CFG.room_budget_per_floor * float(fl), mobs)
+
+# комната хранителя ключа (game_config → key_far): в стороне от прямого пути к люку и повыше, но не у старта.
+# Очки: крюк (клеток, не больше 50) + высота пола над люком ×3. Нужна дорога туда и оттуда к люку.
+func _key_room(far_f: Dictionary) -> Dictionary:
+	var best := {}
+	var bs := -INF
+	var exit_h := _fh(far_f["center"])
+	for f: Dictionary in feats:
+		if f == feats[0] or f == far_f or bool(f.get("merchant", false)) or bool(f.get("no_mobs", false)) or String(f["kind"]) == "cavern":
+			continue
+		var c: Vector2i = f["center"]
+		var d := _detour_at(c)
+		if d < 0 or Vector2(c - feats[0]["center"]).length() < 8.0:
+			continue
+		var sc := minf(float(d), 50.0) + (_fh(c) - exit_h) * 3.0 + gen_rng.randf() * 4.0   # слишком далёкий крюк — скучно
+		if sc > bs:
+			bs = sc
+			best = f
+	return best
+
+# находка в тихой комнате: сундук или ящики у стены (за передышку — награда)
+func _stash(f: Dictionary) -> void:
+	var c := _edge_cell_in(f)
+	if c.x < 0 or _has_prop(c):
+		return
+	if gen_rng.randf() < 0.45:
+		_spawn_chest(c, 0)
+		return
+	var placed := 0
+	for d: Vector2i in [Vector2i.ZERO] + N4:
+		if placed < 3 and _walk(c + d) and _wall_neighbors(c + d) >= 1 and not _has_prop(c + d):
+			if _spawn_barrel(c + d, Vector3.ZERO, true):
+				placed += 1
+
+func _threat_of(kind: String) -> int:
+	var d: EnemyDef = Game.enemy_defs.get(kind)
+	return d.threat if d != null else 2
+
+func _pack_of(kind: String) -> int:
+	var d: EnemyDef = Game.enemy_defs.get(kind)
+	if d == null or d.pack_size.y <= 1:
+		return 1
+	return gen_rng.randi_range(maxi(1, d.pack_size.x), d.pack_size.y)
+
+func _role_of(kind: String) -> String:
+	var d: EnemyDef = Game.enemy_defs.get(kind)
+	var ai := d.ai if d != null else "auto"
+	if ai == "auto":
+		ai = _auto_ai(kind)
+	return "back" if ai == "ranged" or ai == "caster" else "front"
+
+# одна встреча: «передний край» (1–2 вида ближнего боя) + максимум один стрелок/колдун сзади
+func _fill_encounter(f: Dictionary, budget: float, mobs: Array) -> void:
+	var front: Array[String] = []
+	var back: Array[String] = []
+	for k: String in mobs:
+		if k == "mimic" or not Game.enemy_defs.has(k):
+			continue
+		if _role_of(k) == "back":
+			back.append(k)
+		else:
+			front.append(k)
+	if front.is_empty():
+		return
+	var kinds: Array[String] = [front[gen_rng.randi() % front.size()]]
+	if gen_rng.randf() < 0.5:
+		kinds.append(front[gen_rng.randi() % front.size()])
+	var shooters := 0
+	var max_sh := CFG.max_ranged_per_room + (1 if floor_level >= 5 else 0)
+	var bodies := 0
+	var tries := 0
+	while budget >= 1.0 and bodies < CFG.max_bodies_per_room and tries < 12:
+		tries += 1
+		var k: String = kinds[gen_rng.randi() % kinds.size()]
+		var want_back := not back.is_empty() and shooters < max_sh and gen_rng.randf() < 0.45
+		if want_back:
+			k = back[gen_rng.randi() % back.size()]
+		var n := _pack_of(k)
+		n = mini(n, CFG.max_bodies_per_room - bodies)
+		var cost := float(_threat_of(k) * n)
+		if cost > budget + 0.5:
+			if n > 1:
+				n = maxi(1, int(budget) / maxi(1, _threat_of(k)))
+				cost = float(_threat_of(k) * n)
+			if cost > budget + 0.5:
+				continue
+		var c := _encounter_cell(f, want_back)
+		if c.x < 0:
+			continue
+		for i in range(n):
+			var pc := c + (Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1)) if i > 0 else Vector2i.ZERO)
+			if not _walk(pc) or absf(_fh(pc) - _fh(c)) > 0.6:
+				pc = c
+			_spawn_enemy(_cc(pc) + Vector3(gen_rng.randf_range(-0.3, 0.3), 0, gen_rng.randf_range(-0.3, 0.3)), k)
+		bodies += n
+		budget -= cost
+		if want_back:
+			shooters += 1
+
+# стрелки занимают высокие места комнаты (балконы, уступы), остальные — где угодно, но не у входа героя
+func _encounter_cell(f: Dictionary, high: bool) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_h := -INF
+	for t in range(8 if high else 3):
+		var c := _rand_cell_in(f)
+		if c.x < 0 or c.distance_to(start_cell) < 7.0 or pool_map[_idx(c.x, c.y)] == 1:
+			continue
+		if not high:
+			return c
+		if _fh(c) > best_h:
+			best_h = _fh(c)
+			best = c
+	return best
+
+func _make_elite(el: Dictionary) -> void:
+	el["elite"] = true
+	el["hp"] = float(el["hp"]) * 1.8
+	el["max_hp"] = el["hp"]
+	el["dmg"] = float(el["dmg"]) * 1.3
+	el["gold"] = int(el["gold"]) * 3
+	el["xp"] = int(el["xp"]) * 2
+	el["name"] = "Элитный: " + String(el["name"])
+	(el["node"] as Node3D).scale = Vector3.ONE * 1.3
+	(el["spr"] as Sprite3D).modulate = Color(1.0, 0.85, 0.5, (el["base_mod"] as Color).a)
+	el["base_mod"] = (el["spr"] as Sprite3D).modulate
+
+func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
+	var mult := (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1)) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
+	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
+		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
+		"stun": 0.0, "think": randf() * 0.4, "y": 0.0, "rad": 0.4, "burn_t": 0.0, "burn_tick": 0.0, "slow_t": 0.0,
+		"poison_t": 0.0, "face": Vector3.FORWARD, "orb_cd": 0.0, "skill_cd": randf_range(2.0, 4.0), "arm": 0.0,
+		"ai": "auto", "flying": false, "climb": 0.65, "poise": 0.0, "aggr": 1.0, "gy": pos.y, "vy": 0.0,
+		"slot": randf_range(-PI, PI), "dodge_cd": randf_range(1.0, 3.0),
+		"sight": 13.0, "dodge": 0.35, "flee_below": 0.0, "erratic": false, "opens_doors": true, "smashes_doors": false,
+		"keep_d": 8.0, "shot": {}, "skill": "none", "on_death": "none", "ghostly": false, "light": Color(0, 0, 0, 0)}
+	var st := {}
+	var edef: EnemyDef = Game.enemy_defs.get(kind)
+	if kind == "boss":
+		var bk: String = biome["boss"]
+		e["bk"] = bk
+		st = {"hp": float(biome.get("boss_hp", 250.0)), "dmg": 12.0, "speed": 2.1, "reach": 2.8, "windup": 0.85, "xp": 150, "gold": 120, "name": _boss_name(bk)}
+	elif edef != null:
+		st = edef.to_stats()
+	else:
+		push_warning("Враг не найден в game_config: " + kind)
+		st = {"hp": 10.0, "dmg": 4.0, "speed": 2.5, "reach": 1.5, "windup": 0.6, "xp": 5, "gold": 2, "name": kind}
+	st["hp"] = float(st["hp"]) * mult
+	st["dmg"] = float(st["dmg"]) * (1.0 + CFG.enemy_damage_per_floor * float(floor_level - 1)) * CFG.enemy_damage_mult
+	# не медленнее доли шага героя (game_config → «Сложность» → enemy_min_speed): от врага не уйти просто шагом
+	st["speed"] = maxf(float(st["speed"]) * CFG.enemy_speed_mult, CFG.move_speed * CFG.enemy_min_speed)
+	e.merge(st, true)
+	e["max_hp"] = e["hp"]
+	if edef != null and edef.brain != null:
+		e["brain"] = edef.brain   # своё поведение (EnemyDef → «Своё поведение»)
+	if String(e["ai"]) == "auto":
+		e["ai"] = _auto_ai(kind)
+	if kind == "boss":
+		e["flying"] = true
+		e["poise"] = 1.0
+	var tex: Texture2D
+	var px := 0.07
+	var hpx := 16.0
+	var by := 0.0
+	var gc: Color = biome.get("glow", Color.WHITE)
+	match kind:
+		"bat":
+			tex = tex_bat if tex_bat != null else _tex("ghost", {"W": Color(0.4, 0.35, 0.5)})
+			px = 0.035 if tex_bat != null else 0.06
+			hpx = 32.0 if tex_bat != null else 16.0
+			by = 1.3
+		"slime":
+			tex = tex_slime if tex_slime != null else _tex("ghost", {"W": Color(0.3, 0.9, 0.4)})
+			px = 0.045 if tex_slime != null else 0.07
+			hpx = 32.0 if tex_slime != null else 16.0
+		"rat":
+			tex = _tex("rat")
+			px = 0.06
+		"spider":
+			tex = _tex("spider")
+			px = 0.065
+		"ghost":
+			tex = _tex("ghost")
+			px = 0.075
+			by = 0.5
+		"skeleton":
+			tex = _tex("skeleton")
+			px = 0.075
+			hpx = 24.0
+		"archer":
+			tex = _tex("goblin")
+			px = 0.065
+			hpx = 24.0
+		"ogre":
+			tex = _tex("ogre")
+			px = 0.11
+			hpx = 24.0
+			e["rad"] = 0.7
+		"shroom":
+			tex = _tex("mushroom", {"R": Color(0.75, 0.3, 0.9), "W": Color(0.95, 0.9, 0.7)})
+			px = 0.07
+		"beetle":
+			tex = _tex("spider", {"B": Color(0.25, 0.4, 0.3), "e": Color(1.0, 0.85, 0.2)})
+			px = 0.08
+			e["rad"] = 0.5
+		"drowned":
+			tex = _tex("skeleton", {"W": Color(0.45, 0.7, 0.65), "e": Color(0.6, 1.0, 1.0)})
+			px = 0.078
+			hpx = 24.0
+		"imp":
+			tex = _tex("demon", {"S": Color(0.85, 0.25, 0.15), "C": Color(0.3, 0.08, 0.05), "e": Color(1, 0.9, 0.3)})
+			px = 0.05
+			hpx = 24.0
+		"fire_el":
+			tex = _tex("orb", {"O": Color(1.0, 0.45, 0.1), "L": Color(1.0, 0.9, 0.4), "D": Color(0.6, 0.15, 0.05)})
+			px = 0.07
+			by = 0.6
+		"golem":
+			tex = _tex("ogre", {"O": Color(0.5, 0.5, 0.52), "L": Color(0.65, 0.65, 0.68), "B": Color(0.3, 0.3, 0.32), "e": Color(1.0, 0.5, 0.1)})
+			px = 0.12
+			hpx = 24.0
+			e["rad"] = 0.75
+		"cultist":
+			tex = _tex("goblin", {"G": Color(0.45, 0.25, 0.6), "L": Color(0.6, 0.4, 0.75), "B": Color(0.2, 0.1, 0.25), "e": Color(1.0, 0.3, 0.3)})
+			px = 0.068
+			hpx = 24.0
+		"necro":
+			tex = _tex("skeleton", {"W": Color(0.7, 0.55, 0.85), "e": Color(0.4, 1.0, 0.5)})
+			px = 0.08
+			hpx = 24.0
+		"wraith":
+			tex = _tex("ghost", {"W": Color(0.35, 0.3, 0.45)})
+			px = 0.085
+			by = 0.3
+		"boss":
+			hpx = 24.0
+			e["rad"] = 0.85
+			match String(e["bk"]):
+				"skelking":
+					tex = _tex("skeleton", {"W": Color(0.95, 0.88, 0.6), "e": Color(1.0, 0.3, 0.2)})
+					px = 0.15
+				"sporemother":
+					tex = _tex("ogre", {"O": Color(0.4, 0.65, 0.35), "L": Color(0.6, 0.85, 0.5), "B": Color(0.25, 0.4, 0.2), "e": Color(1, 0.9, 0.3)})
+					px = 0.15
+				"sorrow":
+					tex = _tex("ghost", {"W": Color(0.5, 0.75, 1.0)})
+					px = 0.2
+					hpx = 16.0
+					by = 0.4
+				"thornking":
+					tex = _tex("ogre", {"O": Color(0.35, 0.28, 0.16), "L": Color(0.45, 0.6, 0.25), "B": Color(0.2, 0.14, 0.08), "e": Color(1.0, 0.85, 0.2)})
+					px = 0.16
+				"forgelord":
+					tex = _tex("ogre", {"O": Color(0.55, 0.25, 0.15), "L": Color(0.9, 0.45, 0.2), "B": Color(0.3, 0.1, 0.05), "e": Color(1, 0.9, 0.3)})
+					px = 0.16
+				_:
+					tex = _tex("demon", {"S": gc.darkened(0.15), "C": gc.darkened(0.6), "e": Color(1, 1, 0.6)})
+					px = 0.16
+	if tex == null:
+		tex = _tex("skeleton")
+	# своя картинка врага из game_config (EnemyDef.texture)
+	if edef != null and edef.texture != null:
+		tex = edef.texture
+		hpx = float(tex.get_height())
+		px = edef.height_m / hpx
+		by = edef.hover_m
+	# враг — сцена: своя (EnemyDef.scene), иначе scenes/entities/enemies/<id>.tscn, иначе общая enemy.tscn
+	var root: Node3D = null
+	if edef != null and edef.scene != null:
+		root = edef.scene.instantiate() as Node3D
+	if root == null:
+		root = _inst("res://scenes/entities/enemies/%s.tscn" % kind)
+	if root == null:
+		root = _inst("res://scenes/entities/enemy.tscn")
+	root.set_meta("enemy", true)   # воксельные модели врагов поворачиваются к игроку (13b_voxel_sprites.gd)
+	var spr := root.get_node_or_null("Sprite") as Sprite3D
+	if spr == null:
+		spr = _sprite3d(tex, px, hpx * px * 0.5)
+		root.add_child(spr)
+	if edef != null and edef.texture != null:
+		spr.texture = null
+	if spr.texture == null:
+		# картинки в сцене нет — рисуем кодом (или берём sprites/<имя>.png), сохраняя задуманный рост
+		if tex.get_height() != int(hpx):
+			px = hpx * px / float(tex.get_height())
+			hpx = float(tex.get_height())
+		spr.texture = tex
+		spr.pixel_size = px
+		spr.position.y = hpx * px * 0.5
+	else:
+		hpx = float(spr.texture.get_height())
+		px = spr.pixel_size
+	if bool(e["ghostly"]) or (kind == "boss" and String(e["bk"]) == "sorrow"):
+		spr.modulate = Color(1, 1, 1, 0.75)
+		spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		spr.shaded = false
+	var lc: Color = e["light"]
+	if lc.a > 0.0:
+		spr.shaded = false
+		var fl2 := OmniLight3D.new()
+		fl2.light_color = Color(lc.r, lc.g, lc.b)
+		fl2.light_energy = 0.8
+		fl2.omni_range = 4.0
+		fl2.position.y = 0.6
+		root.add_child(fl2)
+	e["spr"] = spr
+	e["spr_y"] = spr.position.y
+	e["shadow"] = root.get_node_or_null("Shadow")
+	e["base_mod"] = spr.modulate
+	e["h"] = hpx * px
+	e["y"] = by
+	var g := _fh(_cell_of(pos))
+	e["gy"] = g
+	e["home"] = Vector3(pos.x, g, pos.z)
+	e["wander"] = e["home"]
+	root.position = Vector3(pos.x, g + by, pos.z)
+	world_root.add_child(root)
+	e["node"] = root
+	var bc := Color(0.7, 0.15, 0.15)
+	match kind:
+		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
+		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
+		"fire_el", "imp": bc = Color(1.0, 0.5, 0.15)
+	e["base_color"] = bc
+	enemies.append(e)
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
+	return e
+
+func _auto_ai(kind: String) -> String:
+	match kind:
+		"rat", "bat", "imp", "hound": return "swarm"
+		"spider": return "leaper"
+		"archer", "ghost", "fire_el": return "ranged"
+		"cultist", "necro": return "caster"
+		"ogre", "golem", "beetle": return "charger"
+		"bloater": return "exploder"
+		"guard": return "guard"
+		"mimic": return "ambusher"
+	return "melee"
+
+func _flash_enemy(e: Dictionary) -> void:
+	var spr: Sprite3D = e["spr"]
+	spr.modulate = Color(1, 0.3, 0.3, (e["base_mod"] as Color).a)
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "modulate", e["base_mod"], 0.15)
+
+func _pool_hurts(c: Vector2i) -> bool:
+	var pn := _liq(c)
+	return pn == "лава" or pn == "кислота" or pn == "пустота"
+
+func _in_water(c: Vector2i) -> bool:
+	return pool_map.size() > 0 and _inb(c.x, c.y) and pool_map[_idx(c.x, c.y)] == 1 and not _pool_hurts(c)
+
+func _alert(e: Dictionary) -> void:
+	if bool(e["aggro"]) or timed.has("invis") or bool(e.get("dormant", false)):
+		return
+	e["aggro"] = true
+	var en: Node3D = e["node"]
+	_popup(en.global_position + Vector3(0, float(e["h"]) + 0.3, 0), "!", Color(1.0, 0.4, 0.2))
+	for o: Dictionary in enemies:
+		if not bool(o["aggro"]):
+			var on: Node3D = o["node"]
+			if on.global_position.distance_to(en.global_position) < 7.0 and not bool(o.get("dormant", false)):
+				o["aggro"] = true
+
+func _noise_at(p: Vector3, radius: float) -> void:
+	for e: Dictionary in enemies:
+		var en: Node3D = e["node"]
+		if bool(e.get("dormant", false)):
+			if bool(e.get("sleeper", false)) and en.global_position.distance_to(p) < radius * 0.6:
+				_wake(e)
+			continue
+		if not bool(e["aggro"]) and en.global_position.distance_to(p) < radius and _los(en.global_position + Vector3(0, 0.6, 0), p):
+			_alert(e)
+
+func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
+	var dmg := base * (1.0 + dmg_bonus)
+	if bool(S.get("rage", false)):
+		dmg *= 1.0 + (1.0 - player_hp / max_hp) * 0.8
+	var is_crit := randf() < crit
+	if is_crit:
+		dmg *= 2.0
+	if bool(e.get("dormant", false)):
+		dmg *= 2.5   # удар по спящему
+		_wake(e)
+	elif not bool(e["aggro"]):
+		dmg *= 1.5
+		_alert(e)
+	# щитоносец: спереди почти неуязвим — заходи сбоку, бей пинком или стреляй в спину
+	if String(e["ai"]) == "guard" and float(e.get("guard_down", 0.0)) <= 0.0:
+		var face: Vector3 = e["face"]
+		var hd := Vector3(dir.x, 0, dir.z).normalized()
+		if face.dot(hd) < -0.3:
+			dmg *= 0.12
+			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
+	dmg *= 1.0 - float(e.get("arm", 0.0))
+	e["hp"] = float(e["hp"]) - dmg
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_hurt(EnemyHandle.new(self, e), dmg)
+	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
+	# лёгкий удар не сбивает замах: замахнувшегося врага останавливают только тяжёлое оружие, пинок или оглушение
+	var winding := String(e["state"]) == "windup" and stun <= 0.0 and push < 9.0
+	if winding:
+		push *= 0.15
+	e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * push * (1.0 - float(e.get("poise", 0.0)) * 0.8)
+	if stun > 0.0 and not heavy:
+		e["stun"] = maxf(float(e["stun"]), stun)
+		e["state"] = "chase"
+	if bool(S.get("burn", false)) or elem == "fire":
+		e["burn_t"] = 3.0
+	if bool(S.get("chill", false)) or elem == "ice":
+		e["slow_t"] = 2.5
+	if bool(S.get("venom", false)) or elem == "poison":
+		e["poison_t"] = 4.0
+	if elem == "blood":
+		player_hp = minf(max_hp, player_hp + dmg * 0.2)
+	if float(S.get("crystal", 0.0)) > 0.0:
+		mana = minf(max_mana, mana + float(S["crystal"]))
+	if lifesteal > 0.0:
+		player_hp = minf(max_hp, player_hp + dmg * lifesteal)
+	_flash_enemy(e)
+	var en: Node3D = e["node"]
+	var top := float(e["h"]) + float(e["y"])
+	_dmg_popup(en.global_position + Vector3(0, top - float(e["y"]), 0), str(int(round(dmg))) + ("!" if is_crit else ""),
+		Color(1.0, 0.8, 0.2) if is_crit else Color.WHITE)
+	_burst(en.global_position + Vector3(0, float(e["h"]) * 0.5, 0), e["base_color"], 5)
+	focus_enemy = e
+	focus_t = 4.0
+
+func _kill_enemy(i: int) -> void:
+	var e: Dictionary = enemies[i]
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_death(EnemyHandle.new(self, e))
+	var en: Node3D = e["node"]
+	var pos := _ground(en.global_position)
+	kills += 1
+	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
+		_explode(pos, String(e["name"]))
+	var fell := bool(e.get("fell", false))
+	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+	var g: int = int(e["gold"])
+	if g > 0 and randf() < 0.75 and not fell:
+		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
+	var roll := randf()
+	if roll < CFG.enemy_heal_drop + float(S.get("luck", 0.0)) * 0.3:
+		_drop_item(pos, _make_heal())
+	elif roll < CFG.enemy_heal_drop + 0.04 + float(S.get("luck", 0.0)) * 0.3:
+		_drop_item(pos, _make_potion())
+	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell:
+		_drop_item(pos + Vector3(0.3, 0, 0), _make_arrows(randi_range(2, 5)))
+	if bool(S.get("whisper", false)):
+		mana = minf(max_mana, mana + 6.0)
+	var kind: String = e["kind"]
+	if bool(e.get("key", false)):
+		floor_key = true
+		_say("Ключ от люка у тебя — спуск открыт", 3.0)
+		_burst(pos + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.3), 20, 4.0)
+	if bool(e.get("elite", false)):
+		_drop_item(pos + Vector3(0.6, 0, 0), _make_item(_random_slot(), 2))
+		if randf() < 0.25:
+			_drop_relic(pos + Vector3(-0.6, 0, 0), _roll_relic())
+	if bool(S.get("bloodbath", false)):
+		player_hp = minf(max_hp, player_hp + 2.0)
+	if bool(S.get("trophy_on", false)) and int(S.get("trophy", 0)) < 40:
+		S["trophy"] = int(S.get("trophy", 0)) + 1
+		_recalc()
+	if bool(S.get("storm", false)):
+		var nx := _nearest_enemy(pos, 7.0, [en.get_instance_id()])
+		if not nx.is_empty():
+			var nn: Node3D = nx["node"]
+			for s in range(5):
+				_burst(pos.lerp(nn.global_position, float(s) / 5.0) + Vector3(0, 0.8, 0), ELEM["bolt"], 1, 0.5)
+			nx["hp"] = float(nx["hp"]) - 8.0 * _power()
+			_flash_enemy(nx)
+	if String(e["on_death"]) == "spores" and not fell:
+		_spore_cloud(pos, 2.6, false)
+	if String(e["on_death"]) == "split" and not e.has("small"):
+		for s in [-0.5, 0.5]:
+			var ne: Dictionary = _spawn_enemy(pos + Vector3(s, 0, 0), kind)
+			ne["small"] = true
+			ne["hp"] = float(ne["hp"]) * 0.35
+			ne["aggro"] = true
+			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
+	_gain_xp(int(e["xp"]))
+	if is_same(focus_enemy, e):
+		focus_enemy = {}
+	enemies.remove_at(i)
+	# тело отлетает по инерции удара и тает (или падает в пропасть)
+	var spr: Sprite3D = e["spr"]
+	var vel: Vector3 = e["vel"]
+	var tw := en.create_tween()
+	tw.set_parallel(true)
+	if fell:
+		tw.tween_property(en, "position:y", en.position.y - 9.0, 0.9).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(spr, "rotation:z", 4.0, 0.9)
+	else:
+		var fling := Vector3(vel.x, 0, vel.z) * 0.12
+		var dst := en.position + fling
+		if not _walk(_cell_of(dst)):
+			dst = en.position
+		tw.tween_property(en, "position:x", dst.x, 0.35).set_ease(Tween.EASE_OUT)
+		tw.tween_property(en, "position:z", dst.z, 0.35).set_ease(Tween.EASE_OUT)
+		tw.tween_property(spr, "rotation:z", (1.4 if randf() < 0.5 else -1.4), 0.3)
+		tw.tween_property(spr, "position:y", float(e["h"]) * 0.2, 0.3)
+		tw.tween_property(spr, "modulate:a", 0.0, 0.6).set_delay(0.3)
+	tw.chain().tween_callback(en.queue_free)
+	if kind != "rat" and kind != "bat" and kind != "spider":
+		_hitstop(0.035)
+	if kind == "boss":
+		_on_boss_dead(pos)
+
+func _on_boss_dead(pos: Vector3) -> void:
+	boss_alive = false
+	shake = 0.8
+	relic_flash = 1.0
+	_drop_item(pos + Vector3(1.0, 0, 0), _make_item(_random_slot(), 3))
+	_drop_gold(pos, 40 + floor_level * 15)
+	for e: Dictionary in enemies:
+		if bool(e.get("minion", false)):
+			e["hp"] = 0.0
+	var ac := _cell_of(pos) + Vector2i(0, 2)
+	if not _walk(ac):
+		ac = _free_cell_near(ac)
+	_spawn_altar(ac, _roll_relic())
+	if run_floor >= last_floor:
+		_say("%s повержен!\nЛокация пройдена. Войди в портал — вернёшься в таверну с победой." % _boss_name(String(biome["boss"])), 6.0)
+		var root := Node3D.new()
+		root.position = Vector3(pos.x, 0, pos.z)
+		world_root.add_child(root)
+		var ring := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.3
+		cyl.bottom_radius = 1.3
+		cyl.height = 0.1
+		ring.mesh = cyl
+		ring.material_override = _mat(Color(1.0, 0.9, 0.5), 2.0)
+		root.add_child(ring)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.9, 0.5)
+		l.position.y = 1.0
+		l.omni_range = 9.0
+		root.add_child(l)
+		root.add_child(_label3d("Портал на поверхность", Color(1.0, 0.9, 0.5), 1.8))
+		interacts.append({"kind": "exit", "pos": Vector3(pos.x, 0.5, pos.z), "node": root})
+	else:
+		_say("%s повержен!\nЛюк вниз открыт. Не забудь реликвию." % _boss_name(String(biome["boss"])), 5.0)
+		var hc := _cell_of(pos)
+		if not _walk(hc):
+			hc = _free_cell_near(hc)
+		_spawn_hatch(hc)
+
+func _spore_cloud(pos: Vector3, rad: float, hurt_enemies: bool) -> void:
+	_burst(pos + Vector3(0, 0.5, 0), Color(0.6, 0.9, 0.3), 22, 3.0)
+	var pd := player.global_position - pos
+	pd.y = 0.0
+	if not hurt_enemies and pd.length() < rad:
+		timed["poison"] = maxf(float(timed.get("poison", 0.0)), 4.0)
+		last_hit_by = "ядовитые споры"
+		_hurt_player(3.0 + float(floor_level), pos, {}, false)
+
+func _gain_xp(amount: int) -> void:
+	xp += amount
+	var need := _xp_need()
+	while xp >= need:
+		xp -= need
+		level += 1
+		_recalc()
+		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
+		mana = max_mana
+		_say("Новый уровень: %d!\n+5 к здоровью, +3 к мане, +0.5 к урону" % level, 3.0)
+		relic_flash = 0.6
+		need = _xp_need()
+
+func _xp_need() -> int:
+	return 20 + level * 18
+
+func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
+	if scr != "play" or iframes > 0.0:
+		return
+	if not src.is_empty() and float(S.get("thorns", 0.0)) > 0.0:
+		src["hp"] = float(src["hp"]) - float(S["thorns"]) * _power()
+		_flash_enemy(src)
+	if bool(S.get("spirit", false)) and spirit_t <= 0.0:
+		spirit_t = 12.0
+		_popup(player.global_position + _look_flat() * 1.2 + Vector3(0, 0.8, 0), "дух-хранитель", Color(0.9, 0.95, 1.0))
+		_burst(player.global_position + Vector3(0, 0.6, 0), Color(0.9, 0.95, 1.0), 12, 3.0)
+		iframes = 0.4
+		return
+	var sh := _shield()
+	if blockable and blocking and not sh.is_empty():
+		var to_src := from_pos - player.global_position
+		to_src.y = 0.0
+		var look := _look_flat()
+		if look.dot(to_src.normalized()) >= cos(deg_to_rad(float(sh["angle"]) * 0.5)):
+			if block_t < 0.22 and not src.is_empty():
+				src["stun"] = 1.6
+				src["state"] = "chase"
+				src["vel"] = -to_src.normalized() * 5.0
+				_popup(player.global_position + look * 1.2 + Vector3(0, 0.8, 0), "ПАРИРОВАНИЕ", Color(0.5, 1.0, 1.0))
+				_burst(player.global_position + look * 0.9 + Vector3(0, 0.6, 0), Color(1.0, 1.0, 0.7), 10, 4.0)
+				shake = maxf(shake, 0.15)
+				return
+			var cost := amount * 2.4 * float(sh["smult"])
+			if stamina >= cost:
+				stamina -= cost
+				amount *= 1.0 - float(sh["block"])
+				_burst(player.global_position + look * 0.9 + Vector3(0, 0.6, 0), Color(0.9, 0.8, 0.5), 5, 3.0)
+				shake = maxf(shake, 0.12)
+				knock += -to_src.normalized() * 2.5
+				block_vis = 1.0
+				if amount < 0.5:
+					_popup(player.global_position + look * 1.2 + Vector3(0, 0.8, 0), "блок", Color(0.8, 0.8, 0.8))
+					return
+			else:
+				stamina = 0.0
+				guard_break = 1.0
+				blocking = false
+				amount *= 0.7
+				_say("Щит пробит!", 1.2)
+	var dmg := amount * 10.0 / (10.0 + armor)
+	if timed.has("berserk"):
+		dmg *= 1.5
+	player_hp -= dmg
+	iframes = 0.3
+	hurt_flash = 0.6
+	shake = maxf(shake, 0.3)
+	var kb := player.global_position - from_pos
+	kb.y = 0.0
+	knock += kb.normalized() * 4.0
+	if player_hp <= 0.0:
+		if int(S.get("revive", 0)) > 0:
+			S["revive"] = int(S["revive"]) - 1
+			player_hp = max_hp * 0.5
+			iframes = 2.0
+			_say("Второе сердце забилось!", 2.5)
+			_burst(player.global_position, Color(1.0, 0.3, 0.4), 30, 6.0)
+			return
+		player_hp = 0.0
+		_end_run(false)
+
+func _e_climb(e: Dictionary) -> float:
+	return 99.0 if bool(e["flying"]) else float(e["climb"])
+
+# сдвиг врага с учётом стен, высот и лестниц
+func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
+	if bool(e["flying"]):
+		return _slide(pos, mv, float(e["rad"]))
+	var drop := 99.0 if float(e.get("kicked", 0.0)) > 0.0 else 4.6
+	return _slide(pos, mv, float(e["rad"]), _e_climb(e), drop)
+
+# сколько врагов сейчас «в атаке» рядом с героем (не больше N одновременно — остальные кружат и ждут)
+func _attackers() -> int:
+	var n := 0
+	for o: Dictionary in enemies:
+		var st: String = o["state"]
+		if st == "windup" or st == "charge" or st == "leap" or bool(o.get("token", false)):
+			n += 1
+	return n
+
+func _update_enemies(delta: float) -> void:
+	var pp := player.global_position
+	var pfeet := pp.y - 0.9
+	var invis := timed.has("invis")
+	var max_tokens := CFG.max_attackers + (1 if floor_level >= 6 else 0)
+	var tokens := _attackers()
+	shooters_now = 0
+	for o: Dictionary in enemies:
+		if String(o["state"]) == "windup" and (String(o["ai"]) == "ranged" or String(o["ai"]) == "caster"):
+			shooters_now += 1
+	for i in range(enemies.size() - 1, -1, -1):
+		if i >= enemies.size() or scr == "end":   # герой погиб посреди цикла — список врагов уже очищен
+			break
+		var e: Dictionary = enemies[i]
+		var en: Node3D = e["node"]
+		if not is_instance_valid(en):
+			enemies.remove_at(i)
+			continue
+		if float(e["burn_t"]) > 0.0:
+			e["burn_t"] = float(e["burn_t"]) - delta
+			e["burn_tick"] = float(e["burn_tick"]) - delta
+			if float(e["burn_tick"]) <= 0.0:
+				e["burn_tick"] = 0.5
+				e["hp"] = float(e["hp"]) - 1.5 * _power()
+				_burst(en.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), 2, 2.0)
+		if float(e["poison_t"]) > 0.0:
+			e["poison_t"] = float(e["poison_t"]) - delta
+			if fmod(float(e["poison_t"]), 0.7) < delta:
+				e["hp"] = float(e["hp"]) - 1.2 * _power()
+				_burst(en.global_position + Vector3(0, 0.6, 0), Color(0.4, 1.0, 0.2), 2, 1.5)
+		e["slow_t"] = maxf(0.0, float(e["slow_t"]) - delta)
+		e["skill_cd"] = float(e["skill_cd"]) - delta
+		e["orb_cd"] = maxf(0.0, float(e["orb_cd"]) - delta)
+		e["dodge_cd"] = float(e["dodge_cd"]) - delta
+		if float(e["hp"]) <= 0.0:
+			_kill_enemy(i)
+			continue
+		var pos := en.global_position
+		var to_p := pp - pos
+		to_p.y = 0.0
+		var dist := to_p.length()
+		if dist > 45.0:
+			continue
+		var dir := to_p.normalized() if dist > 0.01 else Vector3.FORWARD
+		var rad: float = e["rad"]
+		var kind: String = e["kind"]
+		var flyer: bool = e["flying"]
+		var sl := 0.5 if float(e["slow_t"]) > 0.0 else 1.0
+		sl *= 1.0 - float(S.get("eslow", 0.0))
+		if timed.has("slowtime"):
+			sl *= 0.5
+		if webs.has(_cell_of(pos)) and kind != "spider":
+			sl *= 0.5
+		var v: Vector3 = e["vel"]
+		e["kicked"] = maxf(0.0, float(e.get("kicked", 0.0)) - delta)
+		# спящие и засады: ждут, пока не разбудят
+		if bool(e.get("dormant", false)):
+			if float(e["hp"]) < float(e["max_hp"]) or (dist < float(e.get("wake_r", 0.0)) and not invis):
+				_wake(e)
+			else:
+				_ground_enemy(e, en, pos, delta)
+				continue
+		if v.length_squared() > 0.01:
+			var want := pos + v * delta
+			var np := _emove(e, pos, v * delta)
+			var fast := v.length() > 4.5 and (float(e["kicked"]) > 0.0 or float(e.get("hp", 1.0)) <= 0.0)
+			if fast and not flyer and _tile(_cell_of(want + v.normalized() * rad)) == CHASM:
+				e["fell"] = true
+				e["hp"] = 0.0
+				_popup(pos + Vector3(0, 1.4, 0), "в пропасть!", Color(1.0, 0.8, 0.4))
+			elif fast and Vector2(np.x - want.x, np.z - want.z).length() > v.length() * delta * 0.5 and float(e.get("slam_cd", 0.0)) <= 0.0:
+				# удар о стену
+				e["slam_cd"] = 0.5
+				e["hp"] = float(e["hp"]) - (6.0 + v.length()) * _power()
+				e["stun"] = maxf(float(e["stun"]), 1.1)
+				_burst(np + Vector3(0, 0.8, 0) + v.normalized() * rad, Color(0.6, 0.55, 0.5), 12, 4.0)
+				_popup(np + Vector3(0, 1.5, 0), "БАМ!", Color(1.0, 0.6, 0.3))
+				shake = maxf(shake, 0.25)
+				_flash_enemy(e)
+				v = Vector3.ZERO
+				if String(e["ai"]) == "guard":
+					e["guard_down"] = 2.0
+			pos = np
+			e["vel"] = v.move_toward(Vector3.ZERO, 18.0 * delta)
+		e["slam_cd"] = maxf(0.0, float(e.get("slam_cd", 0.0)) - delta)
+		e["guard_down"] = maxf(0.0, float(e.get("guard_down", 0.0)) - delta)
+		var ecell := _cell_of(pos)
+		if not flyer:
+			if _tile(ecell) == CHASM and not bool(e.get("fell", false)):
+				e["fell"] = true
+				e["hp"] = 0.0
+			elif pool_map.size() > 0 and _inb(ecell.x, ecell.y) and pool_map[_idx(ecell.x, ecell.y)] == 1:
+				if _pool_hurts(ecell):
+					e["pool_t"] = float(e.get("pool_t", 0.0)) - delta
+					if float(e["pool_t"]) <= 0.0:
+						e["pool_t"] = 0.6
+						e["hp"] = float(e["hp"]) - (3.0 + float(floor_level)) * (3.0 if float(e["kicked"]) > 0.0 else 1.0)
+						_burst(pos + Vector3(0, 0.3, 0), theme["pit"], 5, 2.0)
+						_flash_enemy(e)
+		e["cd"] = maxf(0.0, float(e["cd"]) - delta)
+		var spr: Sprite3D = e["spr"]
+		if float(e["stun"]) > 0.0:
+			e["stun"] = float(e["stun"]) - delta
+			spr.rotation.z = sin(_t * 20.0) * 0.15
+			if String(e["state"]) != "chase":
+				e["state"] = "chase"
+				e["token"] = false
+			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+			_ground_enemy(e, en, en.global_position, delta)
+			continue
+		spr.rotation.z = 0.0
+		if invis and bool(e["aggro"]):
+			e["aggro"] = false
+		e["think"] = float(e["think"]) - delta
+		if not bool(e["aggro"]):
+			if float(e["think"]) <= 0.0 and not invis:
+				e["think"] = 0.35
+				if dist < float(e["sight"]) and _los(pos + Vector3(0, 1, 0), pp):
+					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
+					if not sneaky or dist < 7.0:
+						_alert(e)
+			e["wander_t"] = float(e["wander_t"]) - delta
+			if float(e["wander_t"]) <= 0.0:
+				e["wander_t"] = randf_range(2.0, 5.0)
+				var h: Vector3 = e["home"]
+				e["wander"] = h + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
+			var wt: Vector3 = e["wander"]
+			var wd := wt - pos
+			wd.y = 0.0
+			if wd.length() > 0.3:
+				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * 0.35 * delta)
+			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+		else:
+			if dist > 32.0:
+				e["aggro"] = false
+			if float(e["think"]) <= 0.0:
+				e["think"] = 0.3
+				# жетон атаки: ближний бой — не больше max_tokens врагов одновременно
+				if not bool(e.get("token", false)) and tokens < max_tokens and dist < 6.0:
+					e["token"] = true
+					tokens += 1
+				elif bool(e.get("token", false)) and dist > 9.0:
+					e["token"] = false
+					tokens -= 1
+				if not doors.is_empty() and not flyer and bool(e["opens_doors"]):
+					for dn: Vector2i in N4:
+						var dc := ecell + dn
+						if doors.has(dc) and not bool((doors[dc] as Dictionary)["open"]) and dist < 18.0:
+							_open_door(doors[dc], false, bool(e["smashes_doors"]))
+							break
+			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+			_enemy_ai(e, en, pos, dir, dist, delta * sl)
+			pos = en.global_position
+		# не налезать друг на друга
+		for o: Dictionary in enemies:
+			if is_same(o, e):
+				continue
+			var on: Node3D = o["node"]
+			if not is_instance_valid(on):
+				continue
+			var dd := pos - on.global_position
+			dd.y = 0.0
+			var md := rad + float(o["rad"])
+			if dd.length() < md and dd.length() > 0.001:
+				pos = _emove(e, pos, dd.normalized() * (md - dd.length()) * 0.5)
+		# и на героя
+		var dp := pos - pp
+		dp.y = 0.0
+		if dp.length() < rad + 0.35 and dp.length() > 0.001 and absf(en.global_position.y - pfeet) < 1.5:
+			pos = _emove(e, pos, dp.normalized() * (rad + 0.35 - dp.length()))
+		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+		_ground_enemy(e, en, en.global_position, delta)
+		if kind == "slime":
+			var sq := absf(sin(_t * 4.0 + float(e["ph"])))
+			spr.scale = Vector3(1.0 + (1.0 - sq) * 0.15, 0.85 + sq * 0.15, 1.0)
+		elif bool(e["aggro"]) and String(e["state"]) == "chase":
+			spr.position.y = float(e["spr_y"]) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
+
+# высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
+func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
+	var c := _cell_of(pos)
+	var target := _walk_h(pos) if flight_at.has(c) else _bottom(c)
+	var gy: float = e["gy"]
+	var kind: String = e["kind"]
+	if String(e["state"]) == "leap":
+		return
+	if bool(e["flying"]):
+		gy = lerpf(gy, maxf(target, player.global_position.y - 1.2 if bool(e["aggro"]) else target), minf(1.0, delta * 3.0))
+		e["vy"] = 0.0
+	elif target >= gy - 0.05:
+		gy = lerpf(gy, target, minf(1.0, delta * 14.0)) if target - gy < 0.8 else target
+		e["vy"] = 0.0
+	else:
+		var vy := float(e["vy"]) - CFG.gravity * delta
+		e["vy"] = vy
+		gy += vy * delta
+		if not e.has("fall_from"):
+			e["fall_from"] = float(e["gy"])
+		if gy <= target:
+			var drop := float(e["fall_from"]) - target
+			e.erase("fall_from")
+			gy = target
+			e["vy"] = 0.0
+			if drop > CFG.fall_safe_height and not _in_water(c):
+				e["hp"] = float(e["hp"]) - (drop - CFG.fall_safe_height) * CFG.fall_damage_per_m * 1.5
+				e["stun"] = maxf(float(e["stun"]), 0.8)
+				_burst(Vector3(pos.x, gy + 0.2, pos.z), e["base_color"], 10, 3.0)
+				_flash_enemy(e)
+		if gy < _fh(c) - 5.0:
+			e["fell"] = true
+			e["hp"] = 0.0
+	e["gy"] = gy
+	var y: float = e["y"]
+	if kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or (kind == "boss" and String(e.get("bk", "")) == "sorrow"):
+		y += sin(_t * (5.0 if kind == "bat" else 2.0) + float(e["ph"])) * 0.3
+	en.global_position = Vector3(pos.x, gy + y, pos.z)
+	var shn: Node3D = e.get("shadow")
+	if shn != null and is_instance_valid(shn):
+		shn.global_position = Vector3(pos.x, target + 0.03 if not _in_water(c) else target + 0.5, pos.z)
+		shn.visible = target > _fh(c) - 1.0
+
+func _wake(e: Dictionary) -> void:
+	e["dormant"] = false
+	e["aggro"] = true
+	e["cd"] = 0.0
+	var spr: Sprite3D = e["spr"]
+	spr.visible = true
+	if String(e["kind"]) == "mimic":
+		_say("Это не сундук!", 1.5)
+		if e.has("wake_tex"):
+			spr.texture = e["wake_tex"]
+			spr.pixel_size = e["wake_px"]
+		if is_instance_valid(e.get("chest_node")):
+			(e["chest_node"] as Node3D).queue_free()
+		for it: Dictionary in interacts:
+			if it.get("mimic") != null and is_same(it["mimic"], e):
+				it["used"] = true
+	_burst((e["node"] as Node3D).global_position + Vector3(0, 0.8, 0), Color(0.8, 0.8, 0.8), 8, 2.0)
+
+func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float) -> void:
+	var kind: String = e["kind"]
+	var ai: String = e["ai"]
+	var st: String = e["state"]
+	var spd: float = e["speed"]
+	var reach: float = e["reach"]
+	var pp := player.global_position
+	var pfeet := pp.y - 0.9
+	var see := _los(pos + Vector3(0, 0.8, 0), pp)
+	var spr: Sprite3D = e["spr"]
+	var dy := pfeet - float(e["gy"])
+	if st != "windup" and st != "leap":
+		e["face"] = dir
+	match st:
+		"windup":
+			e["tt"] = float(e["tt"]) - delta
+			var on := int(_t * 14.0) % 2 == 0
+			var bm: Color = e["base_mod"]
+			spr.modulate = Color(1.0, 0.95, 0.5, bm.a) if on else bm
+			var grow := 0.08 if ai != "exploder" else 0.35
+			spr.scale = Vector3.ONE * (1.0 + grow * (1.0 - float(e["tt"]) / maxf(0.01, float(e["windup"]))))
+			if ai == "swarm":
+				pos = _emove(e, pos, -dir * 0.6 * delta)
+			# взрывник: отойди подальше — и он передумает (как крипер)
+			if ai == "exploder" and dist > 4.6:
+				e["state"] = "chase"
+				spr.modulate = bm
+				spr.scale = Vector3.ONE
+				e["token"] = false
+			elif float(e["tt"]) <= 0.0:
+				spr.modulate = bm
+				spr.scale = Vector3.ONE
+				_enemy_strike(e, en, pos, dir, dist)
+				if String(e["state"]) == "windup":
+					e["state"] = "recover"
+					e["tt"] = 0.7 if ai != "swarm" else 0.45
+					e["token"] = false
+		"recover":
+			# «ударил — отскочил»: после удара враг отходит и заходит снова
+			e["tt"] = float(e["tt"]) - delta
+			var back := -dir.rotated(Vector3.UP, 0.6 * (1.0 if float(e["slot"]) > 0.0 else -1.0))
+			if ai == "swarm" or ai == "melee" or ai == "guard":
+				pos = _emove(e, pos, back * spd * 0.55 * delta)
+			if float(e["tt"]) <= 0.0:
+				e["state"] = "chase"
+				e["cd"] = randf_range(0.5, 1.1) / float(e["aggr"])
+		"charge":
+			e["tt"] = float(e["tt"]) - delta
+			var cdir: Vector3 = e["cdir"]
+			var np := _emove(e, pos, cdir * 11.0 * delta)
+			if np.distance_to(pos) < 0.05:
+				e["tt"] = 0.0
+				e["stun"] = 0.9   # врезался в стену — оглушён, бей!
+				shake = maxf(shake, 0.25)
+				_burst(np + Vector3(0, 1.0, 0) + cdir * 0.6, Color(0.6, 0.55, 0.5), 12, 4.0)
+			pos = np
+			if not bool(e.get("hit", false)) and Vector2(pos.x - pp.x, pos.z - pp.z).length() < float(e["rad"]) + 0.9 and absf(dy) < 1.6:
+				e["hit"] = true
+				knock += cdir * 9.0
+				_hurt_player(float(e["dmg"]) * 1.3, pos, e)
+			if float(e["tt"]) <= 0.0:
+				e["state"] = "recover"
+				e["tt"] = 1.0
+		"leap":
+			# прыжок по дуге к тому месту, где герой будет
+			e["tt"] = float(e["tt"]) + delta
+			var t := clampf(float(e["tt"]) / 0.55, 0.0, 1.0)
+			var a: Vector3 = e["leap_a"]
+			var b: Vector3 = e["leap_b"]
+			var np2 := a.lerp(b, t)
+			var flat := _emove(e, pos, Vector3(np2.x - pos.x, 0, np2.z - pos.z))
+			e["gy"] = lerpf(a.y, b.y, t) + sin(t * PI) * 1.6
+			pos = flat
+			en.global_position = Vector3(pos.x, float(e["gy"]) + float(e["y"]), pos.z)
+			if not bool(e.get("hit", false)) and Vector2(pos.x - pp.x, pos.z - pp.z).length() < 1.0 and absf(float(e["gy"]) - pfeet) < 1.2:
+				e["hit"] = true
+				_hurt_player(float(e["dmg"]) * 1.2, pos, e)
+			if t >= 1.0:
+				e["state"] = "recover"
+				e["tt"] = 0.8
+				e["gy"] = _fh(_cell_of(pos))
+			return
+		_:
+			if e.has("brain") and (e["brain"] as EnemyBrain).think(EnemyHandle.new(self, e), delta):
+				return
+			_enemy_chase(e, en, pos, dir, dist, delta, see, dy)
+			return
+	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+
+func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float, see: bool, dy: float) -> void:
+	var kind: String = e["kind"]
+	var ai: String = e["ai"]
+	var spd: float = e["speed"]
+	var reach: float = e["reach"]
+	var pp := player.global_position
+	var has_token := bool(e.get("token", false))
+	var ranged := ai == "ranged" or ai == "caster"
+	# особые умения
+	if float(e["skill_cd"]) <= 0.0 and see and dist < 16.0:
+		_enemy_skill(e, pos, dir, dist)
+		pos = en.global_position
+	var mv := Vector3.ZERO
+	var side := dir.rotated(Vector3.UP, PI * 0.5) * (1.0 if float(e["slot"]) > 0.0 else -1.0)
+	var reachable := absf(dy) < 1.2 or bool(e["flying"])
+	var fleeing := float(e["flee_below"]) > 0.0 and float(e["hp"]) < float(e["max_hp"]) * float(e["flee_below"])
+	if see and dist < 16.0:
+		if ranged:
+			# держат дистанцию, стрейфят, отступают, если подошёл
+			var want_d: float = e["keep_d"]
+			if dist < want_d - 2.5:
+				mv = -dir + side * 0.6
+			elif dist > want_d + 2.0:
+				mv = dir + side * 0.3
+			else:
+				mv = side * sin(_t * 0.8 + float(e["ph"]))
+		elif ai == "exploder":
+			mv = dir
+		elif not has_token and dist < 5.5 and ai != "swarm":
+			# ждут своей очереди: кружат на расстоянии и не дают зайти за спину
+			var want := pp + (-dir).rotated(Vector3.UP, float(e["slot"]) * 0.5) * 3.4
+			mv = (want - pos).normalized() + side * 0.4
+		elif ai == "swarm" and dist < 6.0:
+			# стая обходит с флангов: целится в точку сбоку/за спиной героя
+			var look := _look_flat()
+			var flank := pp + look.rotated(Vector3.UP, PI + float(e["slot"]) * 0.9) * 1.3
+			mv = (flank - pos)
+			mv.y = 0.0
+			mv = mv.normalized() if mv.length() > 0.3 else dir
+		else:
+			mv = dir
+		if fleeing:
+			mv = -dir + side * 0.5   # ранен — убегает (EnemyDef → flee_below)
+		elif not reachable and not ranged:
+			# герой на уступе — ищем обход по карте
+			var pd := _path_dir(pos)
+			if pd != Vector3.ZERO:
+				mv = pd
+	else:
+		mv = _path_dir(pos)
+		if mv == Vector3.ZERO:
+			mv = dir
+	if bool(e["erratic"]):
+		mv = mv.rotated(Vector3.UP, sin(_t * 3.0 + float(e["ph"])) * 0.9)
+	# увернуться от замаха героя
+	# один бросок на каждый замах героя (раньше бросали каждый кадр — увороты зависели от FPS)
+	if (ai == "swarm" or ai == "melee" or ai == "leaper") and swing_t > 0.6 and dist < 3.2 and float(e["dodge_cd"]) <= 0.0 \
+			and int(e.get("seen_swing", -1)) != swing_count:
+		e["seen_swing"] = swing_count
+		if randf() < float(e["dodge"]):
+			e["dodge_cd"] = randf_range(2.0, 4.0)
+			e["vel"] = (-dir + side).normalized() * 6.0
+	var speed_k := 1.0 if (dist > reach * 0.8 or ranged or not has_token) else 0.0
+	if ai == "guard":
+		speed_k *= 0.8
+	if mv != Vector3.ZERO:
+		pos = _emove(e, pos, mv.normalized() * spd * delta * speed_k)
+	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+	var can_atk := float(e["cd"]) <= 0.0 and see and not fleeing
+	if not can_atk:
+		return
+	if ranged and dist < 15.0:
+		# стреляют по очереди: не больше max_shooters одновременно, остальные держат дистанцию
+		if shooters_now >= CFG.max_shooters:
+			e["cd"] = randf_range(0.4, 0.9)
+			return
+		shooters_now += 1
+		e["state"] = "windup"
+		e["tt"] = float(e["windup"])
+	elif ai == "exploder" and dist < 2.3 and reachable:
+		e["state"] = "windup"
+		e["tt"] = 1.1
+		e["windup"] = 1.1
+		_noise_at(pos, 6.0)
+	elif ai == "leaper" and dist > 2.5 and dist < 7.5 and dy < 2.6:
+		e["state"] = "windup"
+		e["tt"] = 0.5
+		e["pending_leap"] = true
+	elif ai == "charger" and dist > 4.0 and dist < 11.0 and reachable:
+		e["state"] = "windup"
+		e["tt"] = 0.9
+		e["pending_charge"] = true
+	elif (has_token or ai == "swarm") and dist < reach and reachable:
+		e["state"] = "windup"
+		e["tt"] = float(e["windup"])
+
+func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
+	var kind: String = e["kind"]
+	var ai: String = e["ai"]
+	var pp := player.global_position
+	var dy := (pp.y - 0.9) - float(e["gy"])
+	if bool(e.get("pending_charge", false)):
+		e["pending_charge"] = false
+		e["state"] = "charge"
+		e["tt"] = 0.9
+		e["cdir"] = dir
+		e["hit"] = false
+		return
+	if bool(e.get("pending_leap", false)):
+		e["pending_leap"] = false
+		e["state"] = "leap"
+		e["tt"] = 0.0
+		e["hit"] = false
+		var tgt := pp + player.velocity * 0.35
+		tgt = _ground(tgt)
+		if not _walk(_cell_of(tgt)):
+			tgt = _ground(pp)
+		e["leap_a"] = Vector3(pos.x, float(e["gy"]), pos.z)
+		e["leap_b"] = tgt
+		return
+	if ai == "exploder":
+		e["hp"] = 0.0   # взрыв или споры — в _kill_enemy по on_death
+		return
+	if ai == "ranged" or ai == "caster":
+		_enemy_shoot(e, pos, dir, dist)
+		return
+	if kind == "ogre" or kind == "boss" or kind == "golem":
+		_burst(pos + dir * 1.5, Color(0.6, 0.5, 0.4), 14, 5.0)
+		shake = maxf(shake, 0.3)
+	var face: Vector3 = e["face"]
+	if dist < float(e["reach"]) + 0.5 and face.dot(dir) > 0.4 and absf(dy) < 1.4:
+		last_hit_by = String(e["name"])
+		_hurt_player(float(e["dmg"]), pos, e)
+		if ai == "guard":
+			knock += dir * 6.0
+	e["cd"] = randf_range(0.6, 1.3) / float(e["aggr"])
+
+# выстрел по группе «Выстрел» из EnemyDef (стрелки, колдуны, скрипты-«мозги»)
+func _enemy_shoot(e: Dictionary, pos: Vector3, dir: Vector3, dist: float) -> void:
+	var pp := player.global_position
+	var from := pos + Vector3(0, 1.1, 0)
+	# стреляют с упреждением
+	var lead := player.velocity * clampf(dist / 14.0, 0.0, 0.8)
+	lead.y = 0.0
+	var aim := pp + lead + Vector3(0, -0.2, 0) - from
+	var sh: Dictionary = e["shot"]
+	var n := int(sh.get("n", 1))
+	var ex := {"src": String(e["name"])}
+	match String(sh.get("fx", "none")):
+		"arrow": ex["elem"] = "arrow"
+		"burn": ex["burn"] = true
+		"poison": ex["poison"] = true
+		"slow": ex["slow"] = true
+		"homing": ex["ehoming"] = 1.6
+	for k in range(n):
+		var a := (float(k) - float(n - 1) * 0.5) * 0.16
+		_spawn_proj(from + dir * 0.5, aim.rotated(Vector3.UP, a), float(sh.get("speed", 10.0)), false, float(e["dmg"]),
+			sh.get("color", Color(0.9, 0.8, 0.5)), float(sh.get("size", 0.8)), ex.duplicate())
+	e["cd"] = randf_range(1.4, 2.4) / float(e["aggr"])
+
+func _summon(pos: Vector3, kind: String, n: int) -> void:
+	var cnt := 0
+	for o: Dictionary in enemies:
+		if bool(o.get("minion", false)):
+			cnt += 1
+	for k in range(n):
+		if cnt >= 4 or enemies.size() >= CFG.max_alive:
+			return
+		var c := _cell_of(pos) + Vector2i(randi_range(-2, 2), randi_range(-2, 2))
+		if not _walk(c):
+			continue
+		var m: Dictionary = _spawn_enemy(_cc(c), kind)
+		m["aggro"] = true
+		m["minion"] = true
+		m["gold"] = 0
+		_burst(_cc(c) + Vector3(0, 0.5, 0), Color(0.5, 1.0, 0.6), 10, 3.0)
+		cnt += 1
+
+func _ring(pos: Vector3, n: int, spd: float, dmg: float, col: Color, ex: Dictionary = {}) -> void:
+	for k in range(n):
+		var ang := TAU * float(k) / float(n) + _t
+		_spawn_proj(pos + Vector3(0, 1.2, 0), Vector3(cos(ang), 0, sin(ang)), spd, false, dmg, col, 1.0, ex)
+
+func _spray(pos: Vector3, n: int, spd: float, dmg: float, col: Color, ex: Dictionary = {}) -> void:
+	var from := pos + Vector3(0, 1.2, 0)
+	var aim := player.global_position - from
+	for k in range(n):
+		var a := (float(k) - float(n - 1) * 0.5) * 0.16
+		_spawn_proj(from, aim.rotated(Vector3.UP, a), spd, false, dmg, col, 1.0, ex)
+
+func _blink(e: Dictionary, near: float) -> void:
+	var en: Node3D = e["node"]
+	for t in range(20):
+		var c := _cell_of(player.global_position) + Vector2i(randi_range(-3, 3), randi_range(-3, 3))
+		var p := _cc(c)
+		if _walk(c) and p.distance_to(player.global_position) > near and _free_at(p, float(e["rad"])):
+			_burst(en.global_position + Vector3(0, 0.6, 0), Color(0.7, 0.3, 1.0), 10, 3.0)
+			en.global_position = Vector3(p.x, p.y + float(e["y"]), p.z)
+			e["gy"] = p.y
+			_burst(p + Vector3(0, 0.6, 0), Color(0.7, 0.3, 1.0), 10, 3.0)
+			return
+
+func _enemy_skill(e: Dictionary, pos: Vector3, _dir: Vector3, dist: float) -> void:
+	var kind: String = e["kind"]
+	var dmg: float = e["dmg"]
+	if kind != "boss":
+		# умение из EnemyDef (группа «Умение»)
+		var cdr: Vector2 = e.get("skill_cdr", Vector2(3.0, 5.0))
+		e["skill_cd"] = randf_range(cdr.x, cdr.y)
+		var sh: Dictionary = e["shot"]
+		var col: Color = sh.get("color", Color(0.7, 0.3, 1.0))
+		match String(e["skill"]):
+			"blink":
+				if dist > 3.0:
+					_blink(e, 2.0)
+			"summon":
+				var sid := String(e.get("summon_id", "skeleton"))
+				if Game.enemy_defs.has(sid):
+					_summon(pos, sid, int(e.get("summon_n", 2)))
+			"ring":
+				_ring(pos, 12, 7.0, dmg * 0.5, col)
+			"spray":
+				_spray(pos, 5, 8.0, dmg * 0.5, col)
+		return
+	match kind:
+		"boss":
+			var half := float(e["hp"]) < float(e["max_hp"]) * 0.5
+			e["skill_cd"] = randf_range(3.0, 4.5) * (0.65 if half else 1.0)
+			var gc: Color = biome["glow"]
+			match String(e["bk"]):
+				"skelking":
+					if randf() < 0.5:
+						_summon(pos, "skeleton", 2 if not half else 3)
+					else:
+						_ring(pos, 12, 7.0, dmg * 0.5, Color(0.95, 0.9, 0.7))
+				"sporemother":
+					if randf() < 0.45:
+						_summon(pos, "shroom", 3)
+					else:
+						_spray(pos, 7 if half else 5, 8.0, dmg * 0.5, Color(0.6, 1.0, 0.3), {"poison": true})
+				"sorrow":
+					_ring(pos, 18 if half else 14, 6.5, dmg * 0.5, Color(0.5, 0.75, 1.0), {"slow": true})
+					if randf() < 0.5:
+						_blink(e, 4.0)
+				"thornking":
+					if randf() < 0.4:
+						_summon(pos, "spider", 3)
+					else:
+						_spray(pos, 9 if half else 6, 9.0, dmg * 0.5, Color(0.5, 0.8, 0.25), {"poison": true})
+				"forgelord":
+					_spray(pos, 9 if half else 7, 10.0, dmg * 0.55, Color(1.0, 0.45, 0.1), {"burn": true})
+					if half and randf() < 0.4:
+						_summon(pos, "fire_el", 2)
+				_:
+					var r := randf()
+					if r < 0.35:
+						_ring(pos, 20 if half else 16, 7.0, dmg * 0.5, gc)
+					elif r < 0.65:
+						for k in range(3):
+							_spawn_proj(pos + Vector3(0, 1.5, 0), Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)), 5.0, false, dmg * 0.6, Color(0.7, 0.3, 1.0), 1.3, {"ehoming": 1.8})
+					else:
+						_summon(pos, "wraith", 2)
+		_:
+			e["skill_cd"] = 99.0
+
+func _update_orbs(delta: float) -> void:
+	var n := int(S.get("orbs", 0))
+	while orb_nodes.size() < n:
+		var s := _sprite3d(_relic_tex("orbs"), 0.03, 0.0)
+		s.shaded = false
+		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		add_child(s)
+		orb_nodes.append(s)
+	while orb_nodes.size() > n:
+		orb_nodes.pop_back().queue_free()
+	orb_ang += delta * 3.0
+	for i in orb_nodes.size():
+		var a := orb_ang + TAU * float(i) / float(orb_nodes.size())
+		var o := orb_nodes[i]
+		o.global_position = player.global_position + Vector3(cos(a) * 1.8, 0.0, sin(a) * 1.8)
+		for e: Dictionary in enemies:
+			var en: Node3D = e["node"]
+			if is_instance_valid(en) and float(e["orb_cd"]) <= 0.0 and Vector2(o.global_position.x - en.global_position.x, o.global_position.z - en.global_position.z).length() < 0.9:
+				e["orb_cd"] = 0.5
+				_hit_enemy(e, 3.0 * _power(), en.global_position - player.global_position, 4.0)

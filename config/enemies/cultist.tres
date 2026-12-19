@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_csfsg"]
+
+[resource]
+script = ExtResource("1_csfsg")
+id = "cultist"
+title = "Культист"
+hp = 15.0
+damage = 6.0
+speed = 2.1
+reach = 11.0
+windup = 0.9
+xp = 14
+gold = 10
+ai = "caster"
+threat = 4
+shot_speed = 6.0
+shot_size = 1.0
+shot_color = Color(0.7, 0.3, 1, 1)
+shot_effect = "homing"

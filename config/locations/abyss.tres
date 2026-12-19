@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LocationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/location_def.gd" id="1_l5nof"]
+
+[resource]
+script = ExtResource("1_l5nof")
+id = "abyss"
+title = "Бездна"
+description = "Последний спуск. Победи Владыку Бездны."
+biome = "abyss"
+floors = 4
+tier = 4
+requires = Array[String](["forge"])

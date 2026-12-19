@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_uh0ia"]
+
+[resource]
+script = ExtResource("1_uh0ia")
+id = "archer"
+title = "Гоблин-лучник"
+hp = 11.0
+damage = 5.0
+speed = 2.2
+reach = 12.0
+windup = 0.8
+xp = 10
+gold = 8
+ai = "ranged"
+threat = 3
+shot_speed = 13.0
+shot_size = 0.6
+shot_color = Color(0.9, 0.8, 0.5, 1)
+shot_effect = "arrow"

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="1_qwott"]
+
+[resource]
+script = ExtResource("1_qwott")
+id = "potion2"
+title = "Аптечка"
+description = "ещё +1 зелье лечения на старте"
+price = 140
+extra_heal_potions = 1

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_jv3au"]
+
+[resource]
+script = ExtResource("1_jv3au")
+id = "necro"
+title = "Некромант"
+hp = 20.0
+damage = 5.0
+speed = 2.0
+reach = 10.0
+windup = 1.0
+xp = 20
+gold = 14
+ai = "caster"
+threat = 5
+shot_speed = 8.0
+shot_size = 0.9
+shot_color = Color(0.4, 1, 0.5, 1)
+keep_distance = 9.0
+skill = "summon"
+skill_cooldown = Vector2(6, 9)
+summon_id = "skeleton"
+summon_count = 2

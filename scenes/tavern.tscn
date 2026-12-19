@@ -1,0 +1,814 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tavern/tavern.gd" id="1_tav"]
+[ext_resource type="Script" path="res://scripts/tavern/station.gd" id="2_st"]
+[ext_resource type="Script" path="res://scripts/common/fps_player.gd" id="3_pl"]
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="3_sdyde"]
+[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="23_8ndtt"]
+[ext_resource type="Script" path="res://scripts/ui/shop_panel.gd" id="24_hpm58"]
+[ext_resource type="Script" path="res://scripts/ui/dialog_panel.gd" id="26_1nelu"]
+[ext_resource type="Script" path="res://scripts/ui/departure_panel.gd" id="28_gnpbg"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="30_4okkg"]
+[ext_resource type="Resource" path="res://config/perks/armor.tres" id="p_armor"]
+[ext_resource type="Resource" path="res://config/perks/dash.tres" id="p_dash"]
+[ext_resource type="Resource" path="res://config/perks/dmg.tres" id="p_dmg"]
+[ext_resource type="Resource" path="res://config/perks/dmg2.tres" id="p_dmg2"]
+[ext_resource type="Resource" path="res://config/perks/gold.tres" id="p_gold"]
+[ext_resource type="Resource" path="res://config/perks/hp.tres" id="p_hp"]
+[ext_resource type="Resource" path="res://config/perks/hp2.tres" id="p_hp2"]
+[ext_resource type="Resource" path="res://config/perks/luck.tres" id="p_luck"]
+[ext_resource type="Resource" path="res://config/perks/mana.tres" id="p_mana"]
+[ext_resource type="Resource" path="res://config/perks/map.tres" id="p_map"]
+[ext_resource type="Resource" path="res://config/perks/merchant.tres" id="p_merchant"]
+[ext_resource type="Resource" path="res://config/perks/potion.tres" id="p_potion"]
+[ext_resource type="Resource" path="res://config/perks/potion2.tres" id="p_potion2"]
+[ext_resource type="Resource" path="res://config/perks/relic.tres" id="p_relic"]
+[ext_resource type="Resource" path="res://config/perks/shield.tres" id="p_shield"]
+[ext_resource type="Resource" path="res://config/perks/spd.tres" id="p_spd"]
+[ext_resource type="Texture2D" path="res://sprites/ui/crosshair.png" id="ui_cross"]
+[ext_resource type="PackedScene" path="res://scenes/ui/departure_panel.tscn" id="ui_departure_panel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/dialog_panel.tscn" id="ui_dialog_panel"]
+[ext_resource type="PackedScene" path="res://scenes/ui/pause_menu.tscn" id="ui_pause_menu"]
+[ext_resource type="PackedScene" path="res://scenes/ui/shop_panel.tscn" id="ui_shop_panel"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.03, 0.02, 0.02, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.33, 0.25, 1)
+ambient_light_energy = 0.3
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 0.6
+fog_enabled = true
+fog_light_color = Color(0.08, 0.05, 0.03, 1)
+fog_density = 0.02
+
+[sub_resource type="StandardMaterial3D" id="m_floor"]
+albedo_color = Color(0.36, 0.24, 0.14, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_plank"]
+albedo_color = Color(0.3, 0.2, 0.12, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_dark"]
+albedo_color = Color(0.2, 0.13, 0.08, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_wall"]
+albedo_color = Color(0.42, 0.36, 0.3, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_door"]
+albedo_color = Color(0.4, 0.25, 0.12, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_wood"]
+albedo_color = Color(0.45, 0.29, 0.16, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_red"]
+albedo_color = Color(0.8, 0.2, 0.25, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(0.9, 0.2, 0.2, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_blue"]
+albedo_color = Color(0.3, 0.4, 0.9, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(0.3, 0.5, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_candle"]
+albedo_color = Color(1, 0.9, 0.7, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1, 0.8, 0.4, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="StandardMaterial3D" id="m_green"]
+albedo_color = Color(0.3, 0.8, 0.4, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(0.3, 0.9, 0.4, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_stone"]
+albedo_color = Color(0.38, 0.36, 0.34, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_black"]
+albedo_color = Color(0.05, 0.04, 0.04, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="m_fire"]
+albedo_color = Color(1, 0.5, 0.15, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1, 0.45, 0.1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="StandardMaterial3D" id="m_iron"]
+albedo_color = Color(0.3, 0.3, 0.32, 1)
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="m_paper"]
+albedo_color = Color(0.85, 0.78, 0.6, 1)
+roughness = 0.9
+
+[sub_resource type="CapsuleShape3D" id="cap"]
+radius = 0.35
+height = 1.6
+
+[node name="Tavern" type="Node3D" unique_id=496537367]
+script = ExtResource("1_tav")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1618409522]
+environment = SubResource("env")
+
+[node name="Room" type="Node3D" parent="." unique_id=1189311796]
+
+[node name="Floor" type="CSGBox3D" parent="Room" unique_id=1139576560]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+use_collision = true
+size = Vector3(16.4, 0.2, 12.4)
+material = SubResource("m_floor")
+
+[node name="Plank0" type="CSGBox3D" parent="Room" unique_id=707050479]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank1" type="CSGBox3D" parent="Room" unique_id=324999514]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank2" type="CSGBox3D" parent="Room" unique_id=257008877]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank3" type="CSGBox3D" parent="Room" unique_id=1014045687]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank4" type="CSGBox3D" parent="Room" unique_id=112564144]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank5" type="CSGBox3D" parent="Room" unique_id=1929055892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank6" type="CSGBox3D" parent="Room" unique_id=601090446]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Plank7" type="CSGBox3D" parent="Room" unique_id=1744665574]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7, 0.005, 0)
+size = Vector3(0.05, 0.01, 12.2)
+material = SubResource("m_plank")
+
+[node name="Ceiling" type="CSGBox3D" parent="Room" unique_id=366371665]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7, 0)
+use_collision = true
+size = Vector3(16.4, 0.2, 12.4)
+material = SubResource("m_dark")
+
+[node name="WallNorth" type="CSGBox3D" parent="Room" unique_id=806356781]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -6.2)
+use_collision = true
+size = Vector3(16.4, 3.6, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallSouthL" type="CSGBox3D" parent="Room" unique_id=1671469913]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 1.8, 6.2)
+use_collision = true
+size = Vector3(7.2, 3.6, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallSouthR" type="CSGBox3D" parent="Room" unique_id=1673041899]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.6, 1.8, 6.2)
+use_collision = true
+size = Vector3(7.2, 3.6, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallSouthTop" type="CSGBox3D" parent="Room" unique_id=931242432]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.1, 6.2)
+use_collision = true
+size = Vector3(2, 1.2, 0.4)
+material = SubResource("m_wall")
+
+[node name="WallWest" type="CSGBox3D" parent="Room" unique_id=667101424]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.2, 1.8, 0)
+use_collision = true
+size = Vector3(0.4, 3.6, 12.4)
+material = SubResource("m_wall")
+
+[node name="WallEast" type="CSGBox3D" parent="Room" unique_id=836737721]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 1.8, 0)
+use_collision = true
+size = Vector3(0.4, 3.6, 12.4)
+material = SubResource("m_wall")
+
+[node name="Beam0" type="CSGBox3D" parent="Room" unique_id=601704182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.45, 0)
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam1" type="CSGBox3D" parent="Room" unique_id=337606909]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 3.45, 0)
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam2" type="CSGBox3D" parent="Room" unique_id=728887410]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.45, 0)
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam3" type="CSGBox3D" parent="Room" unique_id=1308612901]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 3.45, 0)
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Beam4" type="CSGBox3D" parent="Room" unique_id=458156148]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.45, 0)
+size = Vector3(0.3, 0.3, 12.2)
+material = SubResource("m_dark")
+
+[node name="Door" type="CSGBox3D" parent="Room" unique_id=493045616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 6.3)
+use_collision = true
+size = Vector3(2, 2.5, 0.12)
+material = SubResource("m_door")
+
+[node name="Bar" type="Node3D" parent="." unique_id=978567405]
+
+[node name="Counter" type="CSGBox3D" parent="Bar" unique_id=1085719485]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, -3.9)
+use_collision = true
+size = Vector3(6.4, 1.1, 0.9)
+material = SubResource("m_wood")
+
+[node name="CounterTop" type="CSGBox3D" parent="Bar" unique_id=243841596]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, -3.9)
+use_collision = true
+size = Vector3(6.6, 0.08, 1.1)
+material = SubResource("m_dark")
+
+[node name="ShelfLow" type="CSGBox3D" parent="Bar" unique_id=559722437]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -5.85)
+size = Vector3(6, 0.08, 0.5)
+material = SubResource("m_dark")
+
+[node name="ShelfHigh" type="CSGBox3D" parent="Bar" unique_id=5486420]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, -5.85)
+size = Vector3(6, 0.08, 0.5)
+material = SubResource("m_dark")
+
+[node name="Bottle0" type="CSGCylinder3D" parent="Bar" unique_id=1345367012]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle1" type="CSGCylinder3D" parent="Bar" unique_id=1417004766]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle2" type="CSGCylinder3D" parent="Bar" unique_id=727860101]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_blue")
+
+[node name="Bottle3" type="CSGCylinder3D" parent="Bar" unique_id=1199230898]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle4" type="CSGCylinder3D" parent="Bar" unique_id=136298222]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_green")
+
+[node name="Bottle5" type="CSGCylinder3D" parent="Bar" unique_id=1484601021]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_green")
+
+[node name="Bottle6" type="CSGCylinder3D" parent="Bar" unique_id=1247711616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 1.6, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle7" type="CSGCylinder3D" parent="Bar" unique_id=1799466562]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.6, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_blue")
+
+[node name="Bottle8" type="CSGCylinder3D" parent="Bar" unique_id=912267417]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.75, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle9" type="CSGCylinder3D" parent="Bar" unique_id=1836383477]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="Bottle10" type="CSGCylinder3D" parent="Bar" unique_id=1169551385]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle11" type="CSGCylinder3D" parent="Bar" unique_id=1384383441]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle12" type="CSGCylinder3D" parent="Bar" unique_id=323663158]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.65, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_candle")
+
+[node name="Bottle13" type="CSGCylinder3D" parent="Bar" unique_id=1944638574]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 2.4, -5.85)
+radius = 0.08
+height = 0.34
+sides = 6
+material = SubResource("m_red")
+
+[node name="BarrelL" type="CSGCylinder3D" parent="Bar" unique_id=1016554384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.8, 0.55, -5.2)
+use_collision = true
+height = 1.1
+sides = 12
+material = SubResource("m_wood")
+
+[node name="BarrelR" type="CSGCylinder3D" parent="Bar" unique_id=136761864]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.8, 0.55, -5.2)
+use_collision = true
+height = 1.1
+sides = 12
+material = SubResource("m_wood")
+
+[node name="Barkeeper" type="Node3D" parent="Bar" unique_id=1052931227]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.4, 0, -4.9)
+script = ExtResource("2_st")
+kind = "talk"
+title = "Бармен Густав"
+lines = Array[String](["Говорят, сталактит сначала дрожит, а потом падает. Услышал треск — отойди.", "Пинок (V) — лучший друг героя. Особенно у края пропасти.", "Двери в глубинах любят засады. Слышишь шорох — открывай с мечом наготове.", "Треснувший пол долго не держит. Зато это короткий путь вниз... если выживешь.", "Долго топчешься на этаже — приходят охотники. Не задерживайся.", "Стены в глубинах можно проломить: бей, пинай, взрывай. Иногда за ними тайник.", "Зелья неопознаны: каждый поход цвет значит другое. Пробуй, когда здоровья в запасе.", "Лес на севере кишит пауками. Возьми лук.", "Кто выйдет из Бездны живым, тому я налью бесплатно. Пока никто не выходил.", "Кузнец Борг точит клинки так, что они режут даже скуку."])
+tint = Color(0.9, 1, 0.9, 1)
+
+[node name="Trader" type="Node3D" parent="Bar" unique_id=397264731]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0, -4.9)
+script = ExtResource("2_st")
+title = "Меняла Оскар"
+greeting = "Золото любит счёт. А я люблю золото."
+perks = Array[ExtResource("3_sdyde")]([ExtResource("p_gold"), ExtResource("p_merchant"), ExtResource("p_relic")])
+tint = Color(1, 0.9, 0.6, 1)
+
+[node name="BarLight" type="OmniLight3D" parent="Bar" unique_id=1925998892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -4.4)
+light_color = Color(1, 0.75, 0.45, 1)
+light_energy = 1.1
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="Fireplace" type="Node3D" parent="." unique_id=356446264]
+
+[node name="Stone" type="CSGBox3D" parent="Fireplace" unique_id=504408929]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 1.3, 0)
+use_collision = true
+size = Vector3(0.8, 2.6, 2.6)
+material = SubResource("m_stone")
+
+[node name="Hearth" type="CSGBox3D" parent="Fireplace" unique_id=685948724]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.25, 0.5, 0)
+size = Vector3(0.2, 1, 1.5)
+material = SubResource("m_black")
+
+[node name="Fire" type="CSGBox3D" parent="Fireplace" unique_id=1761427527]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.15, 0.3, 0)
+size = Vector3(0.3, 0.45, 1)
+material = SubResource("m_fire")
+
+[node name="Mantel" type="CSGBox3D" parent="Fireplace" unique_id=50957198]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4, 1.6, 0)
+size = Vector3(1, 0.12, 2.8)
+material = SubResource("m_dark")
+
+[node name="FireLight" type="OmniLight3D" parent="Fireplace" unique_id=156275293]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.9, 0)
+light_color = Color(1, 0.55, 0.2, 1)
+light_energy = 2.2
+shadow_enabled = true
+omni_range = 10.0
+
+[node name="Tables" type="Node3D" parent="." unique_id=1792575991]
+
+[node name="Table0" type="Node3D" parent="Tables" unique_id=310771999]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 0.5)
+
+[node name="Top" type="CSGCylinder3D" parent="Tables/Table0" unique_id=2025248138]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+use_collision = true
+radius = 0.85
+height = 0.08
+sides = 16
+material = SubResource("m_wood")
+
+[node name="Leg" type="CSGCylinder3D" parent="Tables/Table0" unique_id=211428141]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+use_collision = true
+radius = 0.12
+height = 0.8
+material = SubResource("m_dark")
+
+[node name="Stool0" type="CSGCylinder3D" parent="Tables/Table0" unique_id=2081467834]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.25, 0)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Stool1" type="CSGCylinder3D" parent="Tables/Table0" unique_id=1007810192]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, 1)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Stool2" type="CSGCylinder3D" parent="Tables/Table0" unique_id=161574211]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, -1)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Candle" type="CSGCylinder3D" parent="Tables/Table0" unique_id=1697656733]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.93, 0.1)
+radius = 0.05
+height = 0.18
+sides = 6
+material = SubResource("m_candle")
+
+[node name="CandleLight" type="OmniLight3D" parent="Tables/Table0" unique_id=911017874]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.25, 0.1)
+light_color = Color(1, 0.75, 0.4, 1)
+shadow_enabled = true
+omni_range = 4.5
+
+[node name="Table1" type="Node3D" parent="Tables" unique_id=1482767729]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0, 2.2)
+
+[node name="Top" type="CSGCylinder3D" parent="Tables/Table1" unique_id=1632287591]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+use_collision = true
+radius = 0.85
+height = 0.08
+sides = 16
+material = SubResource("m_wood")
+
+[node name="Leg" type="CSGCylinder3D" parent="Tables/Table1" unique_id=1102924577]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+use_collision = true
+radius = 0.12
+height = 0.8
+material = SubResource("m_dark")
+
+[node name="Stool0" type="CSGCylinder3D" parent="Tables/Table1" unique_id=1966240953]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.25, 0)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Stool1" type="CSGCylinder3D" parent="Tables/Table1" unique_id=931439615]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, 1)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Stool2" type="CSGCylinder3D" parent="Tables/Table1" unique_id=1419996062]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, -1)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Candle" type="CSGCylinder3D" parent="Tables/Table1" unique_id=1383312466]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.93, 0.1)
+radius = 0.05
+height = 0.18
+sides = 6
+material = SubResource("m_candle")
+
+[node name="CandleLight" type="OmniLight3D" parent="Tables/Table1" unique_id=142956448]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.25, 0.1)
+light_color = Color(1, 0.75, 0.4, 1)
+shadow_enabled = true
+omni_range = 4.5
+
+[node name="Table2" type="Node3D" parent="Tables" unique_id=15786042]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0.3)
+
+[node name="Top" type="CSGCylinder3D" parent="Tables/Table2" unique_id=1357665260]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+use_collision = true
+radius = 0.85
+height = 0.08
+sides = 16
+material = SubResource("m_wood")
+
+[node name="Leg" type="CSGCylinder3D" parent="Tables/Table2" unique_id=2120949600]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+use_collision = true
+radius = 0.12
+height = 0.8
+material = SubResource("m_dark")
+
+[node name="Stool0" type="CSGCylinder3D" parent="Tables/Table2" unique_id=502178570]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.2, 0.25, 0)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Stool1" type="CSGCylinder3D" parent="Tables/Table2" unique_id=475023924]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, 1)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Stool2" type="CSGCylinder3D" parent="Tables/Table2" unique_id=1892152276]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.7, 0.25, -1)
+radius = 0.25
+height = 0.5
+material = SubResource("m_wood")
+
+[node name="Candle" type="CSGCylinder3D" parent="Tables/Table2" unique_id=854034812]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 0.93, 0.1)
+radius = 0.05
+height = 0.18
+sides = 6
+material = SubResource("m_candle")
+
+[node name="CandleLight" type="OmniLight3D" parent="Tables/Table2" unique_id=1150076185]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.25, 0.1)
+light_color = Color(1, 0.75, 0.4, 1)
+shadow_enabled = true
+omni_range = 4.5
+
+[node name="Merchants" type="Node3D" parent="." unique_id=101719206]
+
+[node name="Smith" type="Node3D" parent="Merchants" unique_id=899915802]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6, 0, -2.6)
+script = ExtResource("2_st")
+title = "Кузнец Борг"
+greeting = "Сталь не врёт. Выбирай, что наточить."
+perks = Array[ExtResource("3_sdyde")]([ExtResource("p_dmg"), ExtResource("p_dmg2"), ExtResource("p_armor"), ExtResource("p_shield")])
+tint = Color(0.85, 0.75, 0.7, 1)
+
+[node name="Anvil" type="CSGBox3D" parent="Merchants" unique_id=214392434]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.4, 0.4, -2.6)
+use_collision = true
+size = Vector3(0.9, 0.8, 0.5)
+material = SubResource("m_iron")
+
+[node name="Alchemist" type="Node3D" parent="Merchants" unique_id=1624176590]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.6, 0, 2.6)
+script = ExtResource("2_st")
+title = "Алхимичка Мира"
+greeting = "Зелья, настойки, эликсиры. Всё проверено на добровольцах."
+perks = Array[ExtResource("3_sdyde")]([ExtResource("p_potion"), ExtResource("p_potion2"), ExtResource("p_mana"), ExtResource("p_hp"), ExtResource("p_hp2")])
+tint = Color(0.7, 1, 0.8, 1)
+
+[node name="AlchemyTable" type="CSGBox3D" parent="Merchants" unique_id=195907648]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0.45, 2.6)
+use_collision = true
+size = Vector3(0.8, 0.9, 1.6)
+material = SubResource("m_wood")
+
+[node name="Flask0" type="CSGCylinder3D" parent="Merchants" unique_id=1040431321]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 2)
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_green")
+
+[node name="Flask1" type="CSGCylinder3D" parent="Merchants" unique_id=1398350683]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 2.4)
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_red")
+
+[node name="Flask2" type="CSGCylinder3D" parent="Merchants" unique_id=488671488]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 2.8)
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_blue")
+
+[node name="Flask3" type="CSGCylinder3D" parent="Merchants" unique_id=40228261]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.05, 3.2)
+radius = 0.08
+height = 0.25
+sides = 6
+material = SubResource("m_green")
+
+[node name="Scout" type="Node3D" parent="Merchants" unique_id=1940875384]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0, 4.6)
+script = ExtResource("2_st")
+title = "Следопыт Ян"
+greeting = "Глубины коварны. Научу видеть и бегать."
+perks = Array[ExtResource("3_sdyde")]([ExtResource("p_map"), ExtResource("p_spd"), ExtResource("p_dash"), ExtResource("p_luck")])
+tint = Color(0.8, 0.85, 1, 1)
+
+[node name="MapTable" type="CSGBox3D" parent="Merchants" unique_id=195286174]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.45, 3.4)
+use_collision = true
+size = Vector3(1.6, 0.9, 0.9)
+material = SubResource("m_wood")
+
+[node name="MapPaper" type="CSGBox3D" parent="Merchants" unique_id=1516436138]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0.91, 3.4)
+size = Vector3(1.3, 0.02, 0.7)
+material = SubResource("m_paper")
+
+[node name="ShopLight1" type="OmniLight3D" parent="Merchants" unique_id=2093107263]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.6, 2.6, 0)
+light_color = Color(1, 0.8, 0.55, 1)
+shadow_enabled = true
+omni_range = 7.0
+
+[node name="ShopLight2" type="OmniLight3D" parent="Merchants" unique_id=47292245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 2.6, 4)
+light_color = Color(1, 0.8, 0.55, 1)
+light_energy = 1.2
+shadow_enabled = true
+omni_range = 6.0
+
+[node name="Exit" type="Node3D" parent="." unique_id=1920584000]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.4)
+script = ExtResource("2_st")
+kind = "exit"
+title = "Дверь: в путь"
+sprite = ""
+
+[node name="DoorLight" type="OmniLight3D" parent="." unique_id=462276735]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 5.2)
+light_color = Color(0.6, 1, 0.7, 1)
+light_energy = 0.8
+shadow_enabled = true
+omni_range = 4.0
+
+[node name="Player" type="CharacterBody3D" parent="." unique_id=687235521]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 2.5)
+script = ExtResource("3_pl")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=851305533]
+shape = SubResource("cap")
+
+[node name="Head" type="Node3D" parent="Player" unique_id=1785364809]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Player/Head" unique_id=1740208895]
+current = true
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=708862781]
+
+[node name="Crosshair" type="TextureRect" parent="UI" unique_id=135182563]
+unique_name_in_owner = true
+texture_filter = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -8.0
+offset_top = -8.0
+offset_right = 8.0
+offset_bottom = 8.0
+mouse_filter = 2
+texture = ExtResource("ui_cross")
+
+[node name="Gold" type="Label" parent="UI" unique_id=443294802]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -320.0
+offset_top = 14.0
+offset_right = -20.0
+offset_bottom = 40.0
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+text = "Золото: 0"
+horizontal_alignment = 2
+
+[node name="Banner" type="Label" parent="UI" unique_id=368466188]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -420.0
+offset_top = 40.0
+offset_right = 420.0
+offset_bottom = 110.0
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Prompt" type="Label" parent="UI" unique_id=107553059]
+unique_name_in_owner = true
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = 60.0
+offset_right = 400.0
+offset_bottom = 100.0
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 0.95, 0.75, 1)
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="UI" unique_id=878291014]
+unique_name_in_owner = true
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -36.0
+offset_right = 800.0
+offset_bottom = -12.0
+theme_type_variation = &"SmallLabel"
+text = "WASD — ходить · мышь — смотреть · E — говорить · Esc — меню"
+
+[node name="ShopPanel" type="Control" parent="UI" unique_id=1719705754 instance=ExtResource("ui_shop_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("23_8ndtt")
+script = ExtResource("24_hpm58")
+
+[node name="DialogPanel" type="Control" parent="UI" unique_id=824867304 instance=ExtResource("ui_dialog_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("23_8ndtt")
+script = ExtResource("26_1nelu")
+
+[node name="DeparturePanel" type="Control" parent="UI" unique_id=1196558279 instance=ExtResource("ui_departure_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("23_8ndtt")
+script = ExtResource("28_gnpbg")
+
+[node name="PauseMenu" type="Control" parent="UI" unique_id=1173211183 instance=ExtResource("ui_pause_menu")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("23_8ndtt")
+script = ExtResource("30_4okkg")

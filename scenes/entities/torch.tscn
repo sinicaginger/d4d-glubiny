@@ -1,0 +1,21 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/torch.png" id="tex"]
+
+[node name="Torch" type="Node3D"]
+
+[node name="Sprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0000, 0)
+pixel_size = 0.04412
+billboard = 2
+shaded = false
+alpha_cut = 1
+texture_filter = 0
+texture = ExtResource("tex")
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0.45)
+light_color = Color(1, 0.7, 0.4, 1)
+light_energy = 1.7
+omni_range = 9.0
+omni_attenuation = 1.2

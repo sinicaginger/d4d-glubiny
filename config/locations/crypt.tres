@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="LocationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/location_def.gd" id="1_wclcw"]
+
+[resource]
+script = ExtResource("1_wclcw")
+description = "Старое кладбище за таверной. Крысы, скелеты и Костяной король внизу."

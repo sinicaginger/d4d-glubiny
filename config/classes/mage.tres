@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hero_class_def.gd" id="1_oqdfc"]
+
+[resource]
+script = ExtResource("1_oqdfc")
+id = "mage"
+title = "Маг"
+description = "Посох льда и жезл искр. +30 маны и быстрый её реген, но меньше здоровья."
+icon_sprite = "staff"
+start_weapons = Array[String](["Посох льда", "Жезл искр"])
+hp_bonus = -6.0
+mana_bonus = 30.0
+mana_regen_bonus = 1.0

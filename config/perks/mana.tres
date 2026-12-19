@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="1_232m0"]
+
+[resource]
+script = ExtResource("1_232m0")
+id = "mana"
+title = "Источник"
+description = "+20 маны"
+price = 70
+mana_bonus = 20.0

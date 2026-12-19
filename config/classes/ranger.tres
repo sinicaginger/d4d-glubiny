@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hero_class_def.gd" id="1_qx3wq"]
+
+[resource]
+script = ExtResource("1_qx3wq")
+id = "ranger"
+title = "Следопыт"
+description = "Короткий лук и кинжал. +12% скорости, выносливость восстанавливается быстрее."
+icon_sprite = "bow"
+start_weapons = Array[String](["Короткий лук", "Кинжал"])
+speed_bonus = 0.12
+stamina_regen_bonus = 5.0

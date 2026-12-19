@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_def.gd" id="1_fxu8k"]
+
+[resource]
+script = ExtResource("1_fxu8k")
+id = "shroom"
+title = "Грибные пещеры"
+wall_color = Color(0.3, 0.38, 0.33, 1)
+floor_color = Color(0.26, 0.3, 0.24, 1)
+light_color = Color(0.6, 1, 0.7, 1)
+fog_color = Color(0.03, 0.07, 0.05, 1)
+glow_color = Color(0.4, 1, 0.6, 1)
+liquid_color = Color(0.45, 0.95, 0.2, 1)
+liquid = "кислота"
+mobs = Array[String](["spider", "spider", "slime", "shroom", "shroom", "beetle", "bat", "archer", "bloater", "bloater", "hound"])
+boss = "sporemother"
+boss_title = "Матка-грибница"
+boss_hp = 260.0

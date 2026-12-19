@@ -1,0 +1,413 @@
+extends "res://scripts/dungeon/13b_voxel_sprites.gd"
+# ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → dungeon.gd (каждый расширяет предыдущий).
+
+# ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
+
+# окна интерфейса — сцены из scenes/ui (лежат в dungeon.tscn → Menus)
+
+func _connect_ui() -> void:
+	pause_ui.resumed.connect(func() -> void:
+		_apply_settings()
+		_set_scr("play"))
+	pause_ui.inventory_requested.connect(func() -> void: _open_inv(false))
+	pause_ui.leave_requested.connect(func() -> void:
+		scr = "play"
+		_end_run(false))
+	pause_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
+	end_ui.hub_requested.connect(func() -> void: _leave_to(Game.SCENE_HUB))
+	end_ui.restart_requested.connect(func() -> void: Game.start_run(loc, cls))
+	end_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
+	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
+
+func _set_scr(s: String) -> void:
+	scr = s
+	inv_root.visible = s == "inv" or s == "shop"
+	pause_ui.visible = s == "pause"
+	end_ui.visible = s == "end"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop"
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
+
+# переход в другую сцену (таверна, главное меню)
+func _leave_to(scene_path: String) -> void:
+	_save()
+	Game.go(scene_path)
+
+func _go_pause() -> void:
+	_set_scr("pause")
+	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
+
+func _menu_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
+		if scr == "pause":
+			pause_ui.back()
+		elif scr == "end":
+			_leave_to(String(loc.get("return", Game.SCENE_HUB)))
+
+# ───────────────────────── ВВОД ─────────────────────────
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var k: Key = (event as InputEventKey).physical_keycode
+	if scr == "inv" or scr == "shop":
+		if k == KEY_TAB or k == KEY_I or k == KEY_ESCAPE or (k == KEY_E and scr == "shop"):
+			_close_inv()
+			get_viewport().set_input_as_handled()
+		elif k >= KEY_1 and k <= KEY_6:
+			hot_sel = int(k - KEY_1)
+			_recalc()
+			_refresh_inv()
+			get_viewport().set_input_as_handled()
+		return
+	if scr != "play":
+		return
+	if k == KEY_TAB or k == KEY_I:
+		_open_inv(false)
+		get_viewport().set_input_as_handled()
+	elif k == KEY_ESCAPE:
+		_go_pause()
+		get_viewport().set_input_as_handled()
+	elif k == KEY_Q:
+		_quick_heal()
+	elif k == KEY_V:
+		_kick()
+	elif k == KEY_SPACE:
+		jump_buf = 0.18
+	elif k == KEY_G:
+		_throw_bomb()
+	elif k >= KEY_1 and k <= KEY_6:
+		var n := int(k - KEY_1)
+		var it: Dictionary = inv[n]
+		if not it.is_empty() and (String(it["slot"]) == "heal" or String(it["slot"]) == "potion"):
+			_drink(it)
+		else:
+			hot_sel = n
+			_recalc()
+
+func _quick_heal() -> void:
+	for it: Dictionary in inv:
+		if not it.is_empty() and String(it["slot"]) == "heal":
+			_drink(it)
+			return
+	_say("Нет зелий лечения", 1.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if scr != "play" and scr != "inv" and scr != "shop":
+		_menu_input(event)
+		return
+	if scr != "play":
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k: Key = (event as InputEventKey).physical_keycode
+		if k == KEY_E:
+			_interact()
+		elif k == KEY_M:
+			big_map = not big_map
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var mm := event as InputEventMouseMotion
+		player.rotate_y(-mm.relative.x * mouse_sens)
+		head.rotate_x(-mm.relative.y * mouse_sens)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			hot_sel = posmod(hot_sel + (1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), HOTBAR)
+			_recalc()
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			_attack()
+
+# ───────────────────────── ГЛАВНЫЙ ЦИКЛ ─────────────────────────
+
+func _physics_process(delta: float) -> void:
+	_t += delta
+	dchars += delta * 55.0
+	banner_t = maxf(0.0, banner_t - delta)
+	hurt_flash = maxf(0.0, hurt_flash - delta * 1.5)
+	gold_flash = maxf(0.0, gold_flash - delta * 2.0)
+	relic_flash = maxf(0.0, relic_flash - delta * 1.5)
+	if not relic_card.is_empty():
+		relic_card["t"] = float(relic_card["t"]) - delta
+		if float(relic_card["t"]) <= 0.0:
+			relic_card = {}
+	for n: Dictionary in stat_notes:
+		n["t"] = float(n["t"]) - delta
+	while not stat_notes.is_empty() and float(stat_notes[0]["t"]) <= 0.0:
+		stat_notes.pop_front()
+	shake = maxf(0.0, shake - delta * 2.0)
+	focus_t = maxf(0.0, focus_t - delta)
+	for i in range(torch_lights.size()):
+		if is_instance_valid(torch_lights[i]):
+			torch_lights[i].light_energy = 1.7 + sin(_t * 9.0 + float(i) * 1.7) * 0.2 + sin(_t * 23.0 + float(i)) * 0.1
+	if world_root.get_child_count() > 0:
+		_update_fx(delta)
+	if scr != "play":
+		return
+	# временные эффекты зелий
+	var changed := false
+	for key: String in timed.keys():
+		timed[key] = float(timed[key]) - delta
+		if float(timed[key]) <= 0.0:
+			timed.erase(key)
+			changed = true
+	if changed:
+		_recalc()
+	spirit_t = maxf(0.0, spirit_t - delta)
+	if timed.has("regen"):
+		player_hp = minf(max_hp, player_hp + 2.0 * delta)
+	if timed.has("burn"):
+		if fmod(float(timed["burn"]), 0.5) < delta:
+			player_hp = maxf(1.0, player_hp - 1.0)
+			hurt_flash = maxf(hurt_flash, 0.2)
+	if timed.has("poison"):
+		poison_tick -= delta
+		if poison_tick <= 0.0:
+			poison_tick = 1.0
+			player_hp = maxf(1.0, player_hp - 1.5)
+			hurt_flash = maxf(hurt_flash, 0.25)
+	kick_cd = maxf(0.0, kick_cd - delta)
+	kick_t = maxf(0.0, kick_t - delta)
+	floor_time += delta
+	if not compass_on and floor_time > CFG.compass_after_sec:
+		compass_on = true
+		_say("Чутьё подсказывает дорогу: стрелка вверху показывает путь к выходу.", 3.5)
+	env.fog_density = base_fog * (4.0 if timed.has("blind") else 1.0) + (0.2 if timed.has("blind") else 0.0)
+	lantern.light_energy = lantern_energy * (0.27 if timed.has("blind") else 1.0)
+
+	var sh := _shield()
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	guard_break = maxf(0.0, guard_break - delta)
+	var want_block := (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured) or Input.is_physical_key_pressed(KEY_F)
+	want_block = want_block and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
+	if want_block and not blocking:
+		block_t = 0.0
+	blocking = want_block
+	if blocking:
+		block_t += delta
+	attack_cd = maxf(0.0, attack_cd - delta)
+	iframes = maxf(0.0, iframes - delta)
+	block_vis = maxf(0.0, block_vis - delta * 4.0)
+
+	var move_in := Vector2(
+		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	if timed.has("confuse"):
+		move_in = -move_in
+	var fwd := _look_flat()
+	var right := player.global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var wish := fwd * (-move_in.y) + right * move_in.x
+	if wish.length() > 1.0:
+		wish = wish.normalized()
+	var spd := MOVE_SPEED * (1.0 + speed_bonus)
+	var pc := _cell_of(player.global_position)
+	var in_pool := _inb(pc.x, pc.y) and pool_map.size() > 0 and pool_map[_idx(pc.x, pc.y)] == 1 and player.global_position.y - 0.9 < float(liquid_lvl.get(pc, -99.0))
+	var pn: String = _liq(pc)
+	if in_pool and (pn == "вода" or pn == "чернила"):
+		spd *= 0.6
+	if webs.has(pc):
+		spd *= 0.4
+	if timed.has("slowed"):
+		spd *= 0.6
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
+	if sprinting:
+		spd *= SPRINT_MULT
+		if not bool(S.get("feather", false)):
+			stamina = maxf(0.0, stamina - SPRINT_COST * delta)
+	elif blocking:
+		spd *= float(sh["slow"])
+	var regen := STAMINA_REGEN + stam_regen_bonus
+	if blocking:
+		regen *= 0.35
+	if not sprinting and attack_cd <= 0.0:
+		stamina = minf(MAX_STAMINA, stamina + regen * delta)
+	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
+	mana = minf(max_mana, mana + mr * delta)
+	var bfov := float(sv.get("fov", 78.0))
+	var fov_add := (6.0 if sprinting else 0.0) + (8.0 if timed.has("speed") else 0.0)   # зелье скорости — шире обзор
+	cam.fov = lerpf(cam.fov, bfov + fov_add, delta * 6.0)
+	# лужи: лава/кислота/пустота жгут
+	if in_pool and (pn == "лава" or pn == "кислота" or pn == "пустота"):
+		pool_tick -= delta
+		if pool_tick <= 0.0:
+			pool_tick = 0.6
+			last_hit_by = pn
+			_hurt_player((2.0 + float(floor_level)) * (2.5 if pn == "лава" else 1.0), player.global_position - fwd, {}, false)
+			if pn == "лава":
+				timed["burn"] = 2.0
+			if scr != "play":
+				return
+			if pool_hint_t <= 0.0:
+				_say("Осторожно: %s жжётся!" % pn, 1.5)
+				pool_hint_t = 12.0
+	pool_hint_t = maxf(0.0, pool_hint_t - delta)
+
+	knock = knock.move_toward(Vector3.ZERO, 14.0 * delta)
+	_move_player(wish * spd + knock, move_in, delta)
+	if scr != "play":
+		return
+	var moving := wish.length() * (spd / MOVE_SPEED)
+	bob += delta * 7.5 * moving
+	var hb := float(_rig("head_bob", 1.0)) * (0.0 if climbing or not player.is_on_floor() else 1.0)
+	cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5),
+		0.0) * hb + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.12
+
+	if captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_attack()
+	_bld_update(delta)
+	if swing_pending and swing_t < 0.78:
+		swing_pending = false
+		_do_melee_hit()
+	swing_t = maxf(0.0, swing_t - delta * 2.2)
+
+	_update_flow(delta)
+	_update_enemies(delta)
+	if scr != "play":
+		return
+	_update_projectiles(delta)
+	_update_pickups(delta)
+	_update_barrels(delta)
+	_update_traps(delta)
+	if scr != "play":
+		return
+	_update_traps2(delta)
+	_update_hazards(delta)
+	_update_rooms(delta)
+	_update_hunts(delta)
+	if scr != "play" or falling > 0.0:
+		return
+	_update_orbs(delta)
+	cur_interact = _find_interact()
+	reveal_t -= delta
+	if reveal_t <= 0.0:
+		reveal_t = 0.15
+		_reveal()
+	crack_hint_t = maxf(0.0, crack_hint_t - delta)
+	if crack_hint_t <= 0.0:
+		for c: Vector2i in crack_nodes.keys():
+			var cp := _cc(c)
+			if Vector2(cp.x - player.global_position.x, cp.z - player.global_position.z).length() < 2.6:
+				_say("Эта стена выглядит хрупкой... может, её получится разбить?", 2.5)
+				crack_hint_t = 15.0
+				break
+
+func _process(_d: float) -> void:
+	_end_hitstop()
+	_vs_hook()
+	_vs_update()
+	if scr == "play" or scr == "pause":
+		_layout_hud()
+		_update_hud_ui()
+	if inv_root.visible and held_icon.visible:
+		held_icon.position = inv_root.get_local_mouse_position() - Vector2(22, 22)
+	if inv_root.visible and (not held.is_empty()) != held_icon.visible:
+		held_icon.texture = _item_tex(held)
+		held_icon.visible = not held.is_empty()
+	overlay.queue_redraw()
+
+# ───────────────────────── ДВИЖЕНИЕ: ГРАВИТАЦИЯ, ПРЫЖОК, СТУПЕНИ, ЛЕСТНИЦЫ, ПАДЕНИЯ ─────────────────────────
+
+func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
+	var on_floor := player.is_on_floor()
+	jump_buf = maxf(0.0, jump_buf - delta)
+	coyote = maxf(0.0, coyote - delta)
+	var pc := _cell_of(player.global_position)
+	var feet := player.global_position.y - 0.9
+	var water := _in_water(pc) and feet < _fh(pc) + 0.6
+	# лестницы и лианы
+	var cl := _climb_zone()
+	var up_key := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_SPACE)
+	var down_key := Input.is_physical_key_pressed(KEY_S)
+	climbing = not cl.is_empty() and (up_key or down_key or not on_floor)
+	if climbing:
+		if up_key and feet < float(cl["top"]) + 0.15:
+			vel_y = CFG.climb_speed
+		elif down_key:
+			vel_y = -CFG.climb_speed
+		else:
+			vel_y = 0.0
+		hv *= 0.55
+		fall_peak = player.global_position.y
+		jump_buf = 0.0
+	else:
+		if on_floor:
+			coyote = 0.12
+		if jump_buf > 0.0 and coyote > 0.0 and stamina >= 4.0:
+			jump_buf = 0.0
+			coyote = 0.0
+			vel_y = CFG.jump_velocity * (0.75 if water else 1.0)
+			stamina -= 4.0
+			on_floor = false
+		elif on_floor and vel_y <= 0.0:
+			vel_y = -1.0
+		else:
+			vel_y -= CFG.gravity * delta * (0.55 if water else 1.0)
+			if water:
+				vel_y = maxf(vel_y, -3.0)
+		if on_floor or water:
+			fall_peak = player.global_position.y
+		else:
+			fall_peak = maxf(fall_peak, player.global_position.y)
+	var pre := player.global_position
+	player.velocity = Vector3(hv.x, vel_y, hv.z)
+	player.move_and_slide()
+	# ступеньки: упёрся в уступ не выше step_height — заходим на него
+	var flat := Vector3(hv.x, 0, hv.z)
+	if on_floor and flat.length() > 0.2 and not climbing:
+		var moved := Vector2(player.global_position.x - pre.x, player.global_position.z - pre.z).length()
+		if moved < flat.length() * delta * 0.6:
+			var ahead := pre + flat.normalized() * 0.62
+			var ac := _cell_of(ahead)
+			var dh := _fh(ac) - (pre.y - 0.9)
+			if _open(ac) and _tile(ac) != CRACK and hole_map[_idx(ac.x, ac.y)] == 0 and dh > 0.05 and dh <= CFG.step_height:
+				player.global_position = pre + Vector3(0, dh + 0.04, 0)
+				player.velocity = flat
+				player.move_and_slide()
+	if player.is_on_ceiling() and vel_y > 0.0:
+		vel_y = 0.0
+	# приземление
+	if player.is_on_floor() and not was_floor and not climbing:
+		var drop := fall_peak - player.global_position.y
+		var pc2 := _cell_of(player.global_position)
+		if drop > CFG.fall_safe_height and not (CFG.water_breaks_fall and _in_water(pc2)):
+			var dmg := (drop - CFG.fall_safe_height) * CFG.fall_damage_per_m
+			shake = maxf(shake, 0.5)
+			last_hit_by = "падение с высоты %d м" % int(round(drop))
+			_burst(player.global_position + Vector3(0, -0.8, 0), Color(0.5, 0.45, 0.4), 10, 3.0)
+			_hurt_player(dmg, player.global_position + Vector3(0, -1, 0), {}, false)
+		elif drop > 1.2:
+			shake = maxf(shake, 0.12)
+		fall_peak = player.global_position.y
+	was_floor = player.is_on_floor()
+	if player.is_on_floor():
+		vel_y = minf(vel_y, 0.0)
+	# пропасти: провалился — следующий этаж
+	var pc3 := _cell_of(player.global_position)
+	var depth := _fh(pc3) - (player.global_position.y - 0.9)
+	falling = clampf(depth / 6.0, 0.0, 1.0) if depth > 1.0 else 0.0
+	if depth > 5.0 or player.global_position.y < -45.0:
+		falling = 0.0
+		last_hit_by = "пропасть"
+		_fall_through()
+
+# лестница или лиана, у которой стоит герой
+func _climb_zone() -> Dictionary:
+	var p := player.global_position
+	var feet := p.y - 0.9
+	for cz: Dictionary in climbs:
+		var a: Vector2i = cz["a"]
+		var d: Vector2i = cz["dir"]
+		var edge := _cc(a) + Vector3(d.x, 0, d.y) * CELL * 0.5
+		var off := Vector2(p.x - edge.x, p.z - edge.z)
+		var along := absf(off.x * float(d.y) + off.y * float(d.x))
+		var across := off.x * float(d.x) + off.y * float(d.y)   # <0 — со стороны низа
+		if along > 0.9 or across > 0.55 or across < -0.75:
+			continue
+		if feet < float(cz["bottom"]) - 0.3 or feet > float(cz["top"]) + 0.35:
+			continue
+		return cz
+	return {}

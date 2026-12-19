@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="MascotDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/mascot_def.gd" id="1_msc"]
+[ext_resource type="Texture2D" path="res://sprites/girl.png" id="2_girl"]
+
+[resource]
+script = ExtResource("1_msc")
+portraits = Array[Texture2D]([ExtResource("2_girl")])

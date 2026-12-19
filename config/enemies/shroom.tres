@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_1lla7"]
+
+[resource]
+script = ExtResource("1_1lla7")
+id = "shroom"
+title = "Гриб-пыхтун"
+hp = 9.0
+damage = 9.0
+speed = 2.6
+reach = 1.6
+windup = 0.8
+xp = 6
+gold = 2
+ai = "exploder"
+threat = 2
+on_death = "spores"

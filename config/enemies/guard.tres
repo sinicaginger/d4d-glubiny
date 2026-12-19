@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1_5bwly"]
+
+[resource]
+script = ExtResource("1_5bwly")
+id = "guard"
+title = "Щитоносец"
+hp = 22.0
+damage = 7.0
+speed = 2.0
+reach = 1.6
+windup = 0.55
+xp = 8
+armor = 0.2
+ai = "guard"
+poise = 0.7
+threat = 3

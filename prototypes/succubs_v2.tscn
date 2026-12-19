@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://crram0hoa862s"]
+
+[ext_resource type="Script" uid="uid://6d3nm3dwujf8" path="res://prototypes/succubs_v_2.gd" id="1_7mpj0"]
+
+[node name="Node3D" type="Node3D" unique_id=996080884]
+script = ExtResource("1_7mpj0")

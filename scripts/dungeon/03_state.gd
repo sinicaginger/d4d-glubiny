@@ -1,0 +1,235 @@
+extends "res://scripts/dungeon/02_api.gd"
+# ГЛУБИНЫ · подземелье · все переменные состояния подземелья
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
+
+# ───────────────────────── СОСТОЯНИЕ ─────────────────────────
+
+var scr := "play"
+var sv: Dictionary = {}
+var cls := 0
+var biome: Dictionary = {}
+var end_won := false
+var end_stats := ""
+var menu_from := "title"
+var menu: Array[String] = []
+var menu_ids: Array[String] = []
+var rects: Array[Rect2] = []
+var dlg := ""
+var dchars := 0.0
+var tcache: Dictionary = {}
+
+var floor_level := 1
+var kills := 0
+var run_gold := 0
+var level := 1
+var xp := 0
+var player_hp := BASE_HP
+var max_hp := BASE_HP
+var stamina := MAX_STAMINA
+var mana := BASE_MANA
+var max_mana := BASE_MANA
+var armor := 0.0
+var dmg_bonus := 0.0
+var crit := 0.03
+var speed_bonus := 0.0
+var lifesteal := 0.0
+var stam_regen_bonus := 0.0
+var S: Dictionary = {}
+var relics: Array[String] = []
+var timed: Dictionary = {}
+var potion_map: Dictionary = {}
+var identified: Dictionary = {}
+
+var inv: Array[Dictionary] = []
+var equip: Dictionary = {}
+var hot_sel := 0
+var held: Dictionary = {}
+var shop_offers: Array[Dictionary] = []
+
+# карта
+var grid := PackedByteArray()
+var ceil_h := PackedFloat32Array()
+var cave_map := PackedByteArray()
+var corr_map := PackedByteArray()   # 1 — клетка коридора (стены в ней выступают на corridor_inset)
+var corr_carving := false
+var pool_map := PackedByteArray()
+var explored := PackedByteArray()
+var flow := PackedInt32Array()
+var feats: Array[Dictionary] = []
+var start_cell := Vector2i.ZERO
+var stairs_cell := Vector2i(-1, -1)
+var merchant_cell := Vector2i(-1, -1)
+var crack_nodes: Dictionary = {}
+var gen_rng := RandomNumberGenerator.new()
+var theme: Dictionary = {}
+
+# сцена
+var player: CharacterBody3D
+var head: Node3D
+var cam: Camera3D
+var lantern: OmniLight3D
+var env: Environment
+var world_root: Node3D
+var fx_mesh: BoxMesh
+var orb_nodes: Array[Sprite3D] = []
+var orb_ang := 0.0
+
+var enemies: Array[Dictionary] = []
+var projectiles: Array[Dictionary] = []
+var pickups: Array[Dictionary] = []
+var barrels: Array[Dictionary] = []
+var interacts: Array[Dictionary] = []
+var fx: Array[Dictionary] = []
+var torch_lights: Array[OmniLight3D] = []
+
+# игрок
+var attack_cd := 0.0
+var swing_t := 0.0
+var swing_pending := false
+var blocking := false
+var block_t := 0.0
+var block_vis := 0.0
+var guard_break := 0.0
+var iframes := 0.0
+var knock := Vector3.ZERO
+var bob := 0.0
+var shake := 0.0
+var hurt_flash := 0.0
+var gold_flash := 0.0
+var relic_flash := 0.0
+var banner_t := 0.0
+var banner_text := ""
+var focus_enemy: Dictionary = {}
+var focus_t := 0.0
+var cur_interact: Dictionary = {}
+var reveal_t := 0.0
+var flow_t := 0.0
+var flow_from := Vector2i(-999, -999)
+var big_map := false
+var crack_hint_t := 0.0
+var pool_tick := 0.0
+var poison_tick := 0.0
+var _t := 0.0
+
+# интерфейс
+var overlay: Control
+var hud_layer: CanvasLayer
+var hot_slots: Array[Dictionary] = []
+var inv_root: Control
+var inv_title: Label
+var stats_label: Label
+var detail_label: Label
+var inv_hint: Label
+var slot_w: Dictionary = {}
+var shop_panel: Control
+var shop_slots: Array[Dictionary] = []
+var held_icon: TextureRect
+var relic_box: HFlowContainer
+var tex_bat: Texture2D
+var tex_slime: Texture2D
+var help_from := "title"
+var pool_hint_t := 0.0
+var traps: Array[Dictionary] = []
+var spirit_t := 0.0
+var mouse_sens := MOUSE_SENS
+var boss_alive := false
+var hole_map := PackedByteArray()
+var ore_map := PackedByteArray()
+var chunk_nodes: Dictionary = {}
+var geo_mat: StandardMaterial3D
+var coll_body: StaticBody3D
+var rock_hp: Dictionary = {}
+var doors: Dictionary = {}
+var plates: Array[Dictionary] = []
+var boulders: Array[Dictionary] = []
+var stalactites: Array[Dictionary] = []
+var weak_floors: Dictionary = {}
+var falling_rocks: Array[Dictionary] = []
+var cavein_t := 30.0
+var hunt_t := 80.0
+var hunt_n := 3
+var hunt_warn := 0.0
+var floor_time := 0.0
+var kick_cd := 0.0
+var kick_t := 0.0
+var falling := 0.0
+var compass_on := false
+var pend_k := 0
+var tav_portrait: Texture2D
+# текущая локация (выбрана на карте мира) и этаж внутри неё
+var loc: Dictionary = {}
+var run_floor := 1
+var last_floor := 3
+var level_boss := false
+var level_hunters := true
+var bridge_cells: Array = []
+
+# окна интерфейса из dungeon.tscn (сцены scenes/ui/hud.tscn, pause_menu.tscn, end_screen.tscn)
+@onready var hud_ui: Control = %Hud
+@onready var pause_ui: Control = %PauseMenu
+@onready var end_ui: Control = %EndScreen
+
+# геометрия: поверхности текущего куска и материалы (стены/пол/потолок)
+var floor_mat: StandardMaterial3D
+var ceil_mat: StandardMaterial3D
+var _st_wall: SurfaceTool
+var _st_floor: SurfaceTool
+var _st_ceil: SurfaceTool
+var _n_wall := 0
+var _n_floor := 0
+var _n_ceil := 0
+# разрушаемые стены: клетка → воксели (см. 07b_voxel_walls.gd)
+var vox_cells: Dictionary = {}
+var vox_layers: Dictionary = {}
+var debris_nodes: Array[Node3D] = []
+
+# ── v7: высоты, лазание, жидкости ──
+const VOX_BASE := -12.0                  # нижняя граница вокселей (самые глубокие ямы выше)
+var floor_h := PackedFloat32Array()      # высота пола каждой клетки (м), шаг 0.5
+var climbs: Array[Dictionary] = []       # лестницы и лианы: {cell, dir, bottom, top, kind}
+var liquid_lvl: Dictionary = {}          # клетка лужи → высота поверхности
+var vel_y := 0.0
+var fall_peak := 0.0
+var was_floor := true
+var climbing := false
+var coyote := 0.0
+var last_hit_by := ""                    # кто/что ранил последним (для экрана смерти)
+var room_jobs: Array[Dictionary] = []    # обстановка комнат после постройки геометрии
+var waves: Array[Dictionary] = []        # комнаты-арены с волнами
+var sleepers: Array[Dictionary] = []     # спящие враги и засады
+var ambush_spots: Array[Dictionary] = [] # саркофаги, коконы: открываются, когда подходишь
+var webs: Dictionary = {}                # клетки с паутиной (замедляют)
+var player_scene_ok := false
+var climb_links: Dictionary = {}       # пары клеток, связанные лестницей
+var lantern_energy := 1.5
+var _hand_weapon: Sprite3D
+var _hand_shield: Sprite3D
+var _scene_cache: Dictionary = {}
+var base_fog := 0.035
+var own_env := false
+var jump_buf := 0.0
+var swing_count := 0
+var hitstop_until := 0
+var rarity_pity := 0
+var lk_digs: Array[Vector4] = []       # выбоины от ударов: центр и радиус (воксельный вид рисует их кубиками)
+var lk_dig_floor: Array[float] = []    # ниже этого выбоина не идёт (пол прохода рядом)
+var zone_themes: Array[Dictionary] = []  # тема (цвета, жидкость) каждого яруса: ярусы этажа — разные биомы
+var zone_biomes: Array[Dictionary] = []  # биом каждого яруса (враги)
+var cell_zone := PackedInt32Array()      # зона высоты каждой клетки (0 — у старта)
+var decks: Array[Dictionary] = []        # мосты над нижними залами (атриумы)
+var shooters_now := 0                     # стрелков, которые сейчас целятся
+var liq_kind: Dictionary = {}            # клетка лужи → вид жидкости («вода», «лава»…)
+var waterfalls: Array[Dictionary] = []
+var flights: Array[Dictionary] = []      # лестничные марши между ярусами: клетки сверху вниз, высоты концов
+var flight_at: Dictionary = {}           # клетка марша → {"dir", "top", "bot"} (высота у входа и у выхода)
+var prefab_mask := PackedByteArray()      # 1 — клетка комнаты-заготовки или её стены (коридоры и тайники обходят)
+var prefab_cache: Array[Dictionary] = []  # разобранные сцены из res://rooms
+var closet_cells: Dictionary = {}        # клетки тайников: их не засыпать, даже если за трещиной не пройти
+var floor_key := false                   # ключ от люка этого этажа (у стража выхода)
+var bld_left := 0                        # кубиков строительного жезла в запасе (11b_builder.gd)
+var key_holder: Dictionary = {}          # враг с ключом (для компаса)
+var path_detour := PackedInt32Array()    # на сколько клеток крюк через клетку по сравнению с прямым путём старт → люк (-1 — недоступна)
+var reach_fixes := 0                     # сколько запасных стремянок понадобилось на этаже (должно быть 0)
+var stat_prev: Dictionary = {}           # характеристики до последнего пересчёта (чтобы показать, что изменилось)
+var stat_notes: Array[Dictionary] = []   # «+25% урона» слева на экране, гаснут за 3 с
+var relic_card: Dictionary = {}          # только что подобранная реликвия: крупно сверху, потом улетает в ряд реликвий
