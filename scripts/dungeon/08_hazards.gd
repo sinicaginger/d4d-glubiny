@@ -624,6 +624,13 @@ func _end_hitstop() -> void:
 
 func _fall_through() -> void:
 	falling = 0.0
+	if surface:
+		# надмир: провалиться некуда — ставим обратно на землю там же, без урона
+		var gp := player.global_position
+		player.global_position = Vector3(gp.x, _surf_raw(gp.x, gp.z) + 1.0, gp.z)
+		vel_y = 0.0
+		fall_peak = player.global_position.y
+		return
 	var dmg := max_hp * 0.2
 	_say("Ты провалился на этаж ниже!", 3.0)
 	if run_floor >= last_floor or _is_boss_floor() and boss_alive:

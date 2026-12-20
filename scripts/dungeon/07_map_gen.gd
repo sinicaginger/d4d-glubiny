@@ -63,6 +63,8 @@ func _ground(p: Vector3) -> Vector3:
 
 # высота, на которой стоят в точке p: на лестничном марше — по наклону, иначе пол клетки
 func _walk_h(p: Vector3) -> float:
+	if surface:
+		return _surf_h(p)   # надмир: земля по карте высот (07f_surface.gd)
 	var c := _cell_of(p)
 	if not flight_at.has(c):
 		return _fh(c)

@@ -59,6 +59,13 @@ func _lk_prepare() -> void:
 	_lk_ins = _corr_inset()
 	_lk_w = MAP_W * _lk_n
 	_lk_h = MAP_H * _lk_n
+	if surface:
+		# надмир: шумы стен не нужны, только размер кубика и материал (07f_surface.gd)
+		_lk_w = 0
+		_lk_h = 0
+		_lk_floor = PackedByteArray()
+		_lk_make_mat()
+		return
 	var s := gen_rng.randi() % 100000
 	_lk_edge = _lk_noise(_lk_cg.edge_noise, s)
 	_lk_off = _lk_noise(_lk_cg.strata_tilt_noise, s + 1)
@@ -70,6 +77,9 @@ func _lk_prepare() -> void:
 	sn.seed += s + 5
 	for k in 1024:
 		_lk_strata[k] = clampf(sn.get_noise_1d(float(k - 512) * _lk_vs) * 0.8 + 0.5, 0.0, 1.0)
+	_lk_make_mat()
+
+func _lk_make_mat() -> void:
 	if _lk_mat == null:
 		# лёгкая пестрота «по кубику»: текстура 16×16, один тексель — один кубик
 		var img := Image.create(16, 16, false, Image.FORMAT_RGB8)
@@ -408,6 +418,8 @@ const LK_SEAM := 0.006
 
 # высота видимого пола в точке (кочки и осыпь у стен воксельного вида); без вокселей — пол клетки
 func _vis_floor(p: Vector3) -> float:
+	if surface:
+		return _surf_h(p)
 	var c := _cell_of(p)
 	var fh := _fh(c)
 	if not CFG.voxel_look or _lk_grid or _lk_floor.is_empty() or _lk_cg == null or _bottom(c) < fh - 0.01 or flight_at.has(c):

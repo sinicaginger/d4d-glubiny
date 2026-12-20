@@ -254,8 +254,8 @@ func _layout_hud() -> void:
 		(hs["hint"] as Label).text = str(i + 1)
 
 func _draw_map(s: Vector2) -> void:
-	if explored.is_empty():
-		return
+	if explored.size() != MAP_W * MAP_H or grid.size() != MAP_W * MAP_H:
+		return   # карта ещё строится (размер мира поменялся)
 	var pc := _cell_of(player.global_position)
 	var cell_px := 4.0
 	var origin: Vector2
@@ -300,6 +300,13 @@ func _draw_map(s: Vector2) -> void:
 				col = Color(0.5, 0.36, 0.2)
 			elif pool_map.size() > i and pool_map[i] == 1:
 				col = pitc.darkened(0.2)
+			if surface and surf_bmap.size() == grid.size() and not surf_themes.is_empty():
+				# надмир: цвет биома, выше — светлее, вода — синяя
+				if pool_map[i] == 1:
+					col = Color(0.2, 0.45, 0.8)
+				else:
+					var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"]
+					col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
 			overlay.draw_rect(Rect2(p, Vector2(cell_px, cell_px)), col)
 	for it: Dictionary in interacts:
 		var ic := _cell_of(it["pos"])

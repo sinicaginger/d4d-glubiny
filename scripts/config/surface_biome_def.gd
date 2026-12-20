@@ -20,10 +20,14 @@ extends Resource
 @export_range(0.0, 20.0, 0.5) var hill_height := 2.0      ## размах холмов, м (± от средней)
 ## шаг высоты: 0.5 — плавные склоны (заходишь пешком), 2–4 — террасы с обрывами (обрывы получают лестницы)
 @export_range(0.5, 6.0, 0.5) var terrace := 0.5
+## перепад между соседними клетками в этом биоме, м (0 — как max_step мира). 3–6 — обрывы и скалы
+@export_range(0.0, 8.0, 0.5) var max_step := 0.0
 
 @export_group("Наполнение")
 @export_range(0.0, 0.5, 0.01) var tree_chance := 0.03     ## доля клеток с деревом
 @export_range(0.0, 0.5, 0.01) var boulder_chance := 0.0   ## доля клеток с валуном
+@export_range(0.0, 0.5, 0.005) var flowers := 0.03         ## цветы (вблизи): доля мест
+@export_range(0.0, 0.5, 0.005) var grass_tufts := 0.06     ## пучки травы (вблизи): доля мест
 @export var mobs: Array[String] = ["rat", "slime"]        ## id врагов из config/enemies (повтор = чаще)
 @export_range(0, 20) var packs := 4                       ## стай на биом за один выход на поверхность
 @export_range(0, 10) var danger := 0                      ## сила врагов: как на этаже 1 + danger

@@ -929,7 +929,7 @@ func _update_enemies(delta: float) -> void:
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
 	var c := _cell_of(pos)
-	var target := _walk_h(pos) if flight_at.has(c) else _bottom(c)
+	var target := _walk_h(pos) if flight_at.has(c) or surface else _bottom(c)
 	var wading := not bool(e["flying"]) and target >= _fh(c) - 0.01 and _efh(c) > _fh(c) + 0.01
 	if wading:
 		target = _efh(c) - 0.25   # в воде по колено, а не на дне

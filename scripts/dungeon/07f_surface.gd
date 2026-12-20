@@ -1,20 +1,43 @@
 extends "res://scripts/dungeon/07e_noise_caves.gd"
-# ГЛУБИНЫ · НАДМИР: поверхность над подземельями — рельеф из шумов, биомы, деревня, входы в пещеры
+# ГЛУБИНЫ · НАДМИР: поверхность над подземельями — рельеф из шумов, биомы, озёра, деревня, входы в пещеры
 # Настройки — res://config/world.tres (WorldDef, биомы — SurfaceBiomeDef). Ход игры (герой, таверна, квесты) — 12b_world.gd.
 # Цепочка файлов: 01_data → 02_api → … → 07e → 07f_surface → 08_hazards → … → dungeon.gd.
+#
+# Как устроено. Игровая карта — те же клетки 2×2 м, что в подземелье (для врагов, предметов, карты).
+# Рельеф для глаз и для ходьбы — отдельная карта высот surf_hm с шагом 0.5 м: из высот клеток
+# (биомы, холмы, сглаживание) плавным увеличением, плюс мелкая рябь. Видимая земля — столбики
+# размером в кубик пещер (look_voxel), высота каждого округлена до кубика: так и выходят террасы.
+# Вблизи столбики мелкие, дальше — крупнее (куски 16×16 м перестраиваются на ходу, _surf_stream).
+# Под ногами — HeightMapShape3D с шагом 1 м (плавная, без ступенек).
 
-const SKY_CEIL := 80.0   # «потолок» поверхности: выше любых холмов, грани потолка не рисуются
+const SKY_CEIL := 120.0  # «потолок» поверхности: выше любых холмов, грани потолка не рисуются
+const HM_RES := 0.5      # шаг карты высот, м
+
+var surf_hm := PackedFloat32Array()   # высоты с шагом HM_RES
+var surf_hn := 0                      # сторона surf_hm в отсчётах
+var surf_lod := {}                    # кусок → его шаг (1, 2, 4, 8 столбиков-кубиков)
+var _surf_queue: Array[Vector2i] = []
+var _surf_t := 0.0
+var _surf_pc := Vector2i(-99, -99)
+var clouds_root: Node3D
+var poi_done: Array = []   # открытые сундуки надмира («x,y»), хранятся в герое
+var mill_blades: Node3D   # крылья мельницы, крутятся в _world_tick
 
 func _wdef() -> WorldDef:
 	return Game.world if Game.world != null else WorldDef.new()
 
+var _sb_cache: Array[SurfaceBiomeDef] = []
+
 func _surf_biomes() -> Array[SurfaceBiomeDef]:
+	if not _sb_cache.is_empty():
+		return _sb_cache
 	var out: Array[SurfaceBiomeDef] = []
 	for b: SurfaceBiomeDef in _wdef().biomes:
 		if b != null:
 			out.append(b)
 	if out.is_empty():
 		out.append(SurfaceBiomeDef.new())
+	_sb_cache = out
 	return out
 
 func _surf_biome_at(c: Vector2i) -> SurfaceBiomeDef:
@@ -24,12 +47,35 @@ func _surf_biome_at(c: Vector2i) -> SurfaceBiomeDef:
 	var cc := Vector2i(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))
 	return bs[mini(surf_bmap[_idx(cc.x, cc.y)], bs.size() - 1)]
 
+# высота земли в точке (x, z): плавно по карте высот
+func _surf_raw(x: float, z: float) -> float:
+	if surf_hn == 0:
+		return 0.0
+	var fx := clampf(x / HM_RES, 0.0, float(surf_hn - 1) - 0.001)
+	var fz := clampf(z / HM_RES, 0.0, float(surf_hn - 1) - 0.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - float(ix)
+	var tz := fz - float(iz)
+	var i := iz * surf_hn + ix
+	var a := lerpf(surf_hm[i], surf_hm[i + 1], tx)
+	var b := lerpf(surf_hm[i + surf_hn], surf_hm[i + surf_hn + 1], tx)
+	return lerpf(a, b, tz)
+
+# видимая высота: округлена до кубика (так её рисует меш)
+func _surf_h(p: Vector3) -> float:
+	var vs := _lk_vs if _lk_vs > 0.0 else 0.25
+	return roundf(_surf_raw(p.x, p.z) / vs) * vs
+
 # ───── ПОСТРОЕНИЕ ─────
 
 func _build_surface() -> void:
+	var wd := _wdef()
+	_sb_cache.clear()
+	MAP_W = wd.size_cells
+	MAP_H = wd.size_cells
 	_clear_world()
 	surface = true
-	var wd := _wdef()
 	gen_rng.seed = int(surf_loc.get("seed", 1))
 	floor_key = true
 	level_boss = false
@@ -49,17 +95,13 @@ func _build_surface() -> void:
 	theme = surf_themes[0]
 	zone_themes.clear()
 	zone_biomes.clear()
-	_gen_surface_map()
-	# служебные карты, как после генерации подземелья
+	var n := MAP_W * MAP_H
 	hole_map = PackedByteArray()
-	hole_map.resize(MAP_W * MAP_H)
-	hole_map.fill(0)
+	hole_map.resize(n)
 	ore_map = PackedByteArray()
-	ore_map.resize(MAP_W * MAP_H)
-	ore_map.fill(0)
+	ore_map.resize(n)
 	pool_map = PackedByteArray()
-	pool_map.resize(MAP_W * MAP_H)
-	pool_map.fill(0)
+	pool_map.resize(n)
 	prefab_mask = PackedByteArray()
 	rock_hp.clear()
 	doors.clear()
@@ -69,35 +111,40 @@ func _build_surface() -> void:
 	weak_floors.clear()
 	bridge_cells.clear()
 	falling_rocks.clear()
-	_ensure_reach()   # террасы и обрывы получают марши и лестницы, как в подземелье
+	_gen_surface_map()
 	explored = PackedByteArray()
-	explored.resize(MAP_W * MAP_H)
+	explored.resize(n)
 	explored.fill(1)   # поверхность видна на карте целиком
 	flow_from = Vector2i(-999, -999)
 	_surface_env(true)
-	_build_geometry(theme)
-	_build_collision()
-	_spawn_flights()
-	_spawn_climbs()
+	_lk_prepare()
+	# старт: у входа, из которого вышли, иначе на площади у таверны
+	start_cell = village_cell + Vector2i(0, 3)
 	_surf_props()
 	_surf_village()
 	_surf_cave_entrances()
-	_surf_mobs()
-	# старт: у входа, из которого вышли, иначе у таверны
-	start_cell = village_cell + Vector2i(0, 3)
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
 			if (cv["cell"] as Vector2i) == cave_from:
 				start_cell = cv["front"]
+	_surf_water()
+	_surf_clouds()
+	_surf_collision()
+	_surf_build_all(start_cell)
+	_surf_mobs()
+	_surf_pois()
 	_finish_floor()
+	var sp := _cc(start_cell)
+	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
+	fall_peak = player.position.y
 	hunt_t = 1.0e9      # охотников на поверхности нет
 	cavein_t = 1.0e9    # обвалов тоже
 	if cave_from.x >= 0:
-		# лицом от входа
 		var d := start_cell - cave_from
 		player.rotation.y = atan2(-float(d.x), -float(d.y))
 
-# Высоты и биомы. Деревня в центре (ровная), к краю земля поднимается (горы), между — холмы по шуму.
+# Высоты. Клетки: биом по шуму, высота = большие формы + холмы биома (+ террасы), деревня ровная,
+# перепад соседей не больше max_step. Потом — карта высот 0.5 м: плавное увеличение + рябь.
 func _gen_surface_map() -> void:
 	var wd := _wdef()
 	var bs := _surf_biomes()
@@ -110,10 +157,8 @@ func _gen_surface_map() -> void:
 	ceil_h.fill(SKY_CEIL)
 	cave_map = PackedByteArray()
 	cave_map.resize(n)
-	cave_map.fill(0)
 	corr_map = PackedByteArray()
 	corr_map.resize(n)
-	corr_map.fill(0)
 	floor_h = PackedFloat32Array()
 	floor_h.resize(n)
 	surf_bmap = PackedByteArray()
@@ -122,10 +167,15 @@ func _gen_surface_map() -> void:
 	feats.clear()
 	surf_props.clear()
 	surf_caves.clear()
+	liquid_lvl.clear()
 	var hn := FastNoiseLite.new()
 	hn.seed = gen_rng.randi()
 	hn.frequency = wd.height_freq
 	hn.fractal_octaves = 3
+	var ln := FastNoiseLite.new()
+	ln.seed = gen_rng.randi()
+	ln.frequency = wd.land_freq
+	ln.fractal_octaves = 2
 	var bn := FastNoiseLite.new()
 	bn.seed = gen_rng.randi()
 	bn.frequency = wd.biome_freq
@@ -157,28 +207,29 @@ func _gen_surface_map() -> void:
 				while bi < cuts.size() - 1 and vals[i] > cuts[bi]:
 					bi += 1
 			surf_bmap[i] = bi
-	# высоты: средняя биома + холмы, ступенями биома; у деревни ровно 0; к краю подъём
+	# высоты клеток
 	for y in MAP_H:
 		for x in MAP_W:
 			var i := _idx(x, y)
 			var b: SurfaceBiomeDef = bs[surf_bmap[i]]
-			var h := b.base_height + hn.get_noise_2d(float(x), float(y)) * b.hill_height
-			var step := maxf(0.5, b.terrace)
-			h = floorf(h / step) * step
+			var h := b.base_height + hn.get_noise_2d(float(x), float(y)) * b.hill_height + ln.get_noise_2d(float(x), float(y)) * wd.land_height
+			if b.terrace > 0.5:
+				h = floorf(h / b.terrace) * b.terrace
 			var dv := Vector2(x, y).distance_to(Vector2(village_cell))
 			if dv < vr:
-				h = 0.0
-			elif dv < vr + 4.0:
-				h = lerpf(0.0, h, (dv - vr) / 4.0)
+				h = wd.village_height
+			elif dv < vr + 5.0:
+				h = lerpf(wd.village_height, h, (dv - vr) / 5.0)
 			var edge := mini(mini(x, y), mini(MAP_W - 1 - x, MAP_H - 1 - y))
-			if edge < wd.edge_width:
+			if wd.edge_rise > 0.0 and edge < wd.edge_width:
 				h += wd.edge_rise * pow(1.0 - float(edge) / float(wd.edge_width), 2.0)
-			floor_h[i] = roundf(h * 2.0) / 2.0
-			if edge < 1:
-				grid[i] = ROCK   # самый край — стена гор
-	# сглаживание: перепад между соседями не больше max_step (вершины срезаются, ямы не трогаем)
-	var ms := wd.max_step
-	for it in 12:
+			floor_h[i] = h
+	# перепад между соседями не больше max_step: вершины срезаются
+	var msb := PackedFloat32Array()
+	msb.resize(bs.size())
+	for bi2 in bs.size():
+		msb[bi2] = maxf(wd.max_step, (bs[bi2] as SurfaceBiomeDef).max_step)
+	for it in 16:
 		var changed := false
 		for y in MAP_H:
 			for x in MAP_W:
@@ -189,15 +240,51 @@ func _gen_surface_map() -> void:
 					var ny := y + d.y
 					if nx >= 0 and ny >= 0 and nx < MAP_W and ny < MAP_H:
 						lo = minf(lo, floor_h[_idx(nx, ny)])
+				var ms := msb[surf_bmap[i]]
 				if floor_h[i] > lo + ms + 0.01:
 					floor_h[i] = lo + ms
 					changed = true
 		if not changed:
 			break
+	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
+	var k := int(round(CELL / HM_RES))
+	surf_hn = MAP_W * k
+	var img := Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RF, floor_h.to_byte_array())
+	img.resize(surf_hn, surf_hn, Image.INTERPOLATE_CUBIC)
+	surf_hm = img.get_data().to_float32_array()
+	var dn := FastNoiseLite.new()
+	dn.seed = gen_rng.randi()
+	dn.frequency = 0.05
+	dn.fractal_octaves = 2
+	var dimg := dn.get_image(surf_hn, surf_hn)
+	var dd := dimg.get_data()
+	var amp := wd.detail_height
+	for j in surf_hn:
+		for i in surf_hn:
+			var q := j * surf_hn + i
+			surf_hm[q] += (float(dd[q]) / 255.0 - 0.5) * 2.0 * amp
+	# площадь деревни — ровная
+	var vc := Vector2(village_cell) * CELL + Vector2(CELL, CELL) * 0.5
+	var vrm := vr * CELL
+	var j0 := maxi(0, int((vc.y - vrm) / HM_RES))
+	var j1 := mini(surf_hn - 1, int((vc.y + vrm) / HM_RES))
+	for j in range(j0, j1 + 1):
+		for i in range(maxi(0, int((vc.x - vrm) / HM_RES)), mini(surf_hn - 1, int((vc.x + vrm) / HM_RES)) + 1):
+			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
+			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
+			surf_hm[j * surf_hn + i] = lerpf(wd.village_height, surf_hm[j * surf_hn + i], t)
+	# высота клетки — как у земли в её центре; ниже воды — озеро
+	for y in MAP_H:
+		for x in MAP_W:
+			var c := Vector2i(x, y)
+			var p := _cc(c)
+			var h := _surf_raw(p.x, p.z)
+			floor_h[_idx(x, y)] = h
+			if h < wd.water_level - 0.1:
+				pool_map[_idx(x, y)] = 1
+				liquid_lvl[c] = wd.water_level
 	start_cell = village_cell
 	feats.append({"kind": "hall", "center": village_cell, "rect": Rect2i(village_cell - Vector2i(3, 3), Vector2i(7, 7)), "dist": 0})
-
-# ───── НЕБО ─────
 
 var _surf_env: Environment
 
@@ -237,7 +324,7 @@ func _surface_env(on: bool) -> void:
 		e.fog_density = wd.fog_density
 		e.fog_sky_affect = 0.0
 		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_color = wd.sky_horizon
+		e.ambient_light_color = wd.sky_horizon.lerp(Color(1, 1, 1), 0.5)   # не чисто голубой: тени не синеют
 		e.ambient_light_energy = wd.ambient
 		if we != null:
 			we.environment = e
@@ -263,6 +350,10 @@ func _surface_env(on: bool) -> void:
 # ───── ВОКСЕЛЬНЫЕ ПОСТРОЙКИ (деревья, дома, входы) ─────
 # Все кубики копятся в _lk_* массивах и сдаются одним мешем (_vox_flush).
 
+
+# ───── ВОКСЕЛЬНЫЕ ПОСТРОЙКИ (деревья, дома, входы, облака) ─────
+# Кубики копятся в _lk_* массивах и сдаются одним мешем (_vox_flush). Размер кубика — look_voxel × prop_voxel.
+
 func _vox_begin() -> void:
 	if _lk_mat == null:
 		_lk_prepare()
@@ -271,9 +362,9 @@ func _vox_begin() -> void:
 	_lk_c = PackedColorArray()
 	_lk_i = PackedInt32Array()
 
-func _vox_flush() -> void:
+func _vox_flush(parent: Node3D = null) -> MeshInstance3D:
 	if _lk_v.is_empty():
-		return
+		return null
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = _lk_v
@@ -285,43 +376,96 @@ func _vox_flush() -> void:
 	mesh.surface_set_material(0, _lk_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	world_root.add_child(mi)
+	(parent if parent != null else world_root).add_child(mi)
 	_lk_v = PackedVector3Array()
+	_lk_nm = PackedVector3Array()
+	_lk_c = PackedColorArray()
+	_lk_i = PackedInt32Array()
+	return mi
 
-# ящик из кубиков по 0.25 м с лёгкой пестротой (крона, камень)
-func _vox_lumpy(mn: Vector3, mx: Vector3, col: Color, rng: RandomNumberGenerator, holes := 0.0) -> void:
-	var s := 0.5
-	var x := mn.x
-	while x < mx.x - 0.01:
-		var z := mn.z
-		while z < mx.z - 0.01:
-			var y := mn.y
-			while y < mx.y - 0.01:
-				var edge := x <= mn.x + 0.01 or z <= mn.z + 0.01 or x + s >= mx.x - 0.01 or z + s >= mx.z - 0.01 or y + s >= mx.y - 0.01
-				if edge and not (holes > 0.0 and rng.randf() < holes):
-					var c := col * rng.randf_range(0.85, 1.08)
-					c.a = 1.0
-					_vox_box(Vector3(x, y, z), Vector3(minf(x + s, mx.x), minf(y + s, mx.y), minf(z + s, mx.z)), c)
-				y += s
-			z += s
-		x += s
+func _pv() -> float:
+	return _lk_vs * float(_wdef().prop_voxel)
+
+# «капля» из кубиков: эллипсоид с центром c и полуосями r (крона, облако, валун). Рисуются только внешние грани.
+func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, flat_bottom := false) -> void:
+	var s := _pv()
+	var nx := int(ceil(r.x / s))
+	var ny := int(ceil(r.y / s))
+	var nz := int(ceil(r.z / s))
+	# маска «внутри» с полосой в один кубик вокруг
+	var wx := nx * 2 + 2
+	var wy := ny * 2 + 2
+	var wz := nz * 2 + 2
+	var m := PackedByteArray()
+	m.resize(wx * wy * wz)
+	for iy in range(-ny, ny):
+		if flat_bottom and iy < -ny / 3:
+			continue
+		var vy := (float(iy) + 0.5) * s / r.y
+		for iz in range(-nz, nz):
+			var vz := (float(iz) + 0.5) * s / r.z
+			for ix in range(-nx, nx):
+				var vx := (float(ix) + 0.5) * s / r.x
+				if vx * vx + vy * vy + vz * vz <= 1.0:
+					m[((iy + ny + 1) * wz + (iz + nz + 1)) * wx + (ix + nx + 1)] = 1
+	var sy := wz * wx
+	for iy in range(-ny, ny):
+		for iz in range(-nz, nz):
+			for ix in range(-nx, nx):
+				var q := ((iy + ny + 1) * wz + (iz + nz + 1)) * wx + (ix + nx + 1)
+				if m[q] == 0:
+					continue
+				var up := m[q + sy] == 0
+				var dn := m[q - sy] == 0
+				var fz := m[q - wx] == 0
+				var bz := m[q + wx] == 0
+				var lx := m[q - 1] == 0
+				var rx := m[q + 1] == 0
+				if not (up or dn or fz or bz or lx or rx):
+					continue
+				var mn := c + Vector3(ix, iy, iz) * s
+				var mx := mn + Vector3(s, s, s)
+				var k := _shade(col, ix * 7 + iy, iz * 5 - iy, 3, 0.16)
+				var sd := k.darkened(0.08)
+				if up:
+					var top := k.lightened(0.08)
+					_lk_quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, top, top, top, top)
+				if dn:
+					var b := k.darkened(0.3)
+					_lk_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mn.x, mn.y, mx.z), Vector3.DOWN, b, b, b, b)
+				if fz:
+					_lk_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mn.x, mx.y, mn.z), Vector3.FORWARD, sd, sd, k, k)
+				if bz:
+					_lk_quad(Vector3(mn.x, mn.y, mx.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.BACK, sd, sd, k, k)
+				if lx:
+					_lk_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mn.x, mn.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3(mn.x, mx.y, mn.z), Vector3.LEFT, sd, sd, k, k)
+				if rx:
+					_lk_quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, k, k)
 
 func _surf_props() -> void:
 	_vox_begin()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen_rng.randi()
-	var vr := _wdef().village_radius + 2
+	var vr := _wdef().village_radius + 3
+	var wl := _wdef().water_level
+	var count := 0
 	for y in range(2, MAP_H - 2):
 		for x in range(2, MAP_W - 2):
 			var c := Vector2i(x, y)
-			if not _walk(c) or Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or flight_at.has(c) or _climb_cell(c):
+			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.5:
 				continue
 			var b := _surf_biome_at(c)
 			var r := rng.randf()
 			if r < b.tree_chance:
 				_surf_tree(c, b, rng)
+				count += 1
 			elif r < b.tree_chance + b.boulder_chance:
 				_surf_boulder(c, b, rng)
+				count += 1
+			if count >= 60:   # меш не больше ~60 деревьев: так быстрее отсекается невидимое
+				_vox_flush()
+				_vox_begin()
+				count = 0
 	_vox_flush()
 
 func _climb_cell(c: Vector2i) -> bool:
@@ -331,22 +475,29 @@ func _climb_cell(c: Vector2i) -> bool:
 	return false
 
 func _surf_tree(c: Vector2i, b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> void:
-	var p := _cc(c) + Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
-	var th := rng.randf_range(2.5, 4.0)
-	_vox_box(Vector3(p.x - 0.25, p.y - 0.2, p.z - 0.25), Vector3(p.x + 0.25, p.y + th, p.z + 0.25), b.trunk_color)
-	var cw := rng.randf_range(1.0, 1.5)
-	_vox_lumpy(Vector3(p.x - cw, p.y + th - 0.5, p.z - cw), Vector3(p.x + cw, p.y + th + 1.5, p.z + cw), b.leaf_color, rng, 0.12)
-	_vox_lumpy(Vector3(p.x - cw * 0.5, p.y + th + 1.5, p.z - cw * 0.5), Vector3(p.x + cw * 0.5, p.y + th + 2.0, p.z + cw * 0.5), b.leaf_color.lightened(0.05), rng, 0.2)
+	var s := _pv()
+	var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+	p.y = _surf_h(p)
+	var th := rng.randf_range(2.2, 4.0)
+	var tw := s * 2.0
+	_vox_box(Vector3(p.x - tw * 0.5, p.y - 0.3, p.z - tw * 0.5), Vector3(p.x + tw * 0.5, p.y + th, p.z + tw * 0.5), b.trunk_color)
+	var cw := rng.randf_range(1.4, 2.2)
+	_vox_blob(p + Vector3(0, th + cw * 0.45, 0), Vector3(cw, cw * 0.8, cw), b.leaf_color, rng)
 	_static_box(Vector3(p.x, p.y + 1.5, p.z), Vector3(0.6, 3.0, 0.6))
 	surf_props[c] = "tree"
 
 func _surf_boulder(c: Vector2i, b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> void:
 	var p := _cc(c)
-	var w := rng.randf_range(0.6, 0.9)
-	var h := rng.randf_range(0.6, 1.3)
-	_vox_lumpy(Vector3(p.x - w, p.y - 0.2, p.z - w), Vector3(p.x + w, p.y + h, p.z + w), b.cliff_color.lightened(0.08), rng)
-	_static_box(Vector3(p.x, p.y + h * 0.5, p.z), Vector3(w * 2.0, h + 0.2, w * 2.0))
+	p.y = _surf_h(p)
+	var w := rng.randf_range(0.7, 1.1)
+	var h := rng.randf_range(0.6, 1.2)
+	_vox_blob(p + Vector3(0, h * 0.4, 0), Vector3(w, h, w * rng.randf_range(0.8, 1.2)), b.cliff_color.lightened(0.12), rng, true)
+	_static_box(Vector3(p.x, p.y + h * 0.4, p.z), Vector3(w * 1.6, h * 1.2, w * 1.6))
 	surf_props[c] = "rock"
+
+# стена дома: ящик (кубики рисует шейдер), с лёгкой разницей цвета по рядам
+func _vox_wall(mn: Vector3, mx: Vector3, col: Color) -> void:
+	_vox_box(mn, mx, col)
 
 # дом: стены с проёмом двери (смотрит на d), двускатная крыша уступами. size — в клетках
 func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Color, rng: RandomNumberGenerator) -> Vector3:
@@ -354,13 +505,12 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 	var z0 := float(c.y) * CELL + 0.3
 	var x1 := float(c.x + size.x) * CELL - 0.3
 	var z1 := float(c.y + size.y) * CELL - 0.3
-	var y0 := 0.0
-	var wh := 3.0
-	var t := 0.5
+	var y0 := _fh(c) - 0.3
+	var wh := 3.3
+	var t := 0.45
 	var mid := Vector3((x0 + x1) * 0.5, y0, (z0 + z1) * 0.5)
 	var door := Vector3(mid.x + float(d.x) * ((x1 - x0) * 0.5), y0, mid.z + float(d.y) * ((z1 - z0) * 0.5))
 	var dw := 0.8   # полуширина двери
-	# четыре стены (передняя — двумя кусками вокруг двери) + столкновения
 	var walls: Array = []
 	for side: Vector2i in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]:
 		var mn: Vector3
@@ -374,41 +524,307 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 			if d.x == 0:
 				walls.append([mn, Vector3(door.x - dw, mx.y, mx.z)])
 				walls.append([Vector3(door.x + dw, mn.y, mn.z), mx])
-				walls.append([Vector3(door.x - dw, y0 + 2.2, mn.z), Vector3(door.x + dw, mx.y, mx.z)])
+				walls.append([Vector3(door.x - dw, y0 + 2.5, mn.z), Vector3(door.x + dw, mx.y, mx.z)])
 			else:
 				walls.append([mn, Vector3(mx.x, mx.y, door.z - dw)])
 				walls.append([Vector3(mn.x, mn.y, door.z + dw), mx])
-				walls.append([Vector3(mn.x, y0 + 2.2, door.z - dw), Vector3(mx.x, mx.y, door.z + dw)])
+				walls.append([Vector3(mn.x, y0 + 2.5, door.z - dw), Vector3(mx.x, mx.y, door.z + dw)])
 		else:
 			walls.append([mn, mx])
 	for w: Array in walls:
 		var a: Vector3 = w[0]
 		var b: Vector3 = w[1]
-		_vox_lumpy(a, b, wall, rng)
+		_vox_wall(a, b, wall)
 		_static_box((a + b) * 0.5, b - a)
-	# тёмный проём
+	# балки по углам и низ стен темнее
+	for cx: float in [x0, x1 - t]:
+		for cz: float in [z0, z1 - t]:
+			_vox_box(Vector3(cx - 0.05, y0, cz - 0.05), Vector3(cx + t + 0.05, y0 + wh + 0.05, cz + t + 0.05), wall.darkened(0.35))
 	var dark := Color(0.06, 0.04, 0.03)
 	if d.x == 0:
-		_vox_box(Vector3(door.x - dw, y0, door.z - 0.05), Vector3(door.x + dw, y0 + 2.2, door.z + 0.05), dark)
+		_vox_box(Vector3(door.x - dw, y0, door.z - 0.05), Vector3(door.x + dw, y0 + 2.5, door.z + 0.05), dark)
 	else:
-		_vox_box(Vector3(door.x - 0.05, y0, door.z - dw), Vector3(door.x + 0.05, y0 + 2.2, door.z + dw), dark)
-	# крыша уступами вдоль длинной стороны
+		_vox_box(Vector3(door.x - 0.05, y0, door.z - dw), Vector3(door.x + 0.05, y0 + 2.5, door.z + dw), dark)
+	# крыша уступами вдоль длинной стороны, шаг — кубик построек
+	var s := _pv()
 	var along_x := (x1 - x0) >= (z1 - z0)
-	var half := ((z1 - z0) if along_x else (x1 - x0)) * 0.5 + 0.4
+	var half := ((z1 - z0) if along_x else (x1 - x0)) * 0.5 + 0.45
 	var k := 0
 	var ry := y0 + wh
-	while half > 0.2:
+	while half > s:
+		var rc := roof.darkened(0.06 * float(k % 2))
 		if along_x:
-			_vox_lumpy(Vector3(x0 - 0.4, ry, mid.z - half), Vector3(x1 + 0.4, ry + 0.5, mid.z + half), roof.darkened(0.04 * float(k % 2)), rng)
+			_vox_box(Vector3(x0 - 0.45, ry, mid.z - half), Vector3(x1 + 0.45, ry + s, mid.z + half), rc)
 		else:
-			_vox_lumpy(Vector3(mid.x - half, ry, z0 - 0.4), Vector3(mid.x + half, ry + 0.5, z1 + 0.4), roof.darkened(0.04 * float(k % 2)), rng)
-		half -= 0.5
-		ry += 0.5
+			_vox_box(Vector3(mid.x - half, ry, z0 - 0.45), Vector3(mid.x + half, ry + s, z1 + 0.45), rc)
+		half -= s
+		ry += s
 		k += 1
 	for yy in range(size.y):
 		for xx in range(size.x):
 			surf_props[c + Vector2i(xx, yy)] = "house"
 	return door
+
+# ───── ВОДА, ОБЛАКА, СТОЛКНОВЕНИЯ ─────
+
+func _surf_water() -> void:
+	var wd := _wdef()
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	var side := float(MAP_W) * CELL + 400.0
+	pm.size = Vector2(side, side)
+	mi.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(wd.water_color.r, wd.water_color.g, wd.water_color.b, 0.78)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.15
+	m.metallic_specular = 0.8
+	mi.material_override = m
+	mi.position = Vector3(float(MAP_W) * CELL * 0.5, wd.water_level - 0.05, float(MAP_H) * CELL * 0.5)
+	world_root.add_child(mi)
+
+func _surf_clouds() -> void:
+	var wd := _wdef()
+	clouds_root = Node3D.new()
+	world_root.add_child(clouds_root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = gen_rng.randi()
+	var span := float(MAP_W) * CELL
+	for k in wd.clouds:
+		_vox_begin()
+		var c := Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-6.0, 10.0), rng.randf_range(-60.0, span + 60.0))
+		var big := rng.randf_range(4.0, 9.0)
+		for part in rng.randi_range(2, 4):
+			var off := Vector3(rng.randf_range(-big, big), rng.randf_range(-0.5, 1.0), rng.randf_range(-big * 0.5, big * 0.5))
+			_vox_blob(off, Vector3(big * rng.randf_range(0.5, 0.9), big * 0.28, big * rng.randf_range(0.4, 0.6)), Color(1, 1, 1), rng)
+		var mi := _vox_flush(clouds_root)
+		if mi != null:
+			mi.position = c
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# земля под ногами: HeightMapShape3D с шагом 1 м + невидимые стены по краю карты
+func _surf_collision() -> void:
+	if is_instance_valid(coll_body):
+		coll_body.queue_free()
+	coll_floor.clear()
+	var body := StaticBody3D.new()
+	coll_body = body
+	world_root.add_child(body)
+	var wm := int(float(MAP_W) * CELL)
+	var hs := HeightMapShape3D.new()
+	hs.map_width = wm + 1
+	hs.map_depth = wm + 1
+	var data := PackedFloat32Array()
+	data.resize((wm + 1) * (wm + 1))
+	for z in wm + 1:
+		for x in wm + 1:
+			data[z * (wm + 1) + x] = _surf_raw(float(x), float(z))
+	hs.map_data = data
+	var cs := CollisionShape3D.new()
+	cs.shape = hs
+	cs.position = Vector3(float(wm) * 0.5, 0.0, float(wm) * 0.5)
+	body.add_child(cs)
+	var fw := float(wm)
+	for wall: Array in [[Vector3(-0.5, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw + 0.5, 0, fw * 0.5), Vector3(1, 400, fw)],
+			[Vector3(fw * 0.5, 0, -0.5), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw + 0.5), Vector3(fw, 400, 1)]]:
+		var w := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = wall[1]
+		w.shape = b
+		w.position = wall[0]
+		body.add_child(w)
+
+# ───── МЕШ ЗЕМЛИ: куски 16×16 м, столбики в кубик пещер, дальние — крупнее ─────
+
+func _surf_want(key: Vector2i, pc: Vector2i) -> int:
+	var wd := _wdef()
+	var d := maxi(absi(key.x / 8 - pc.x / 8), absi(key.y / 8 - pc.y / 8))
+	if d <= wd.lod_near:
+		return 1
+	if d <= wd.lod_mid:
+		return 2
+	if d <= wd.lod_far:
+		return 4
+	return 8
+
+func _surf_build_all(pc: Vector2i) -> void:
+	chunk_nodes.clear()
+	surf_lod.clear()
+	_surf_queue.clear()
+	_surf_pc = Vector2i(pc.x / 8, pc.y / 8)
+	for cy in range(0, MAP_H, 8):
+		for cx in range(0, MAP_W, 8):
+			var key := Vector2i(cx, cy)
+			var want := _surf_want(key, pc)
+			# сразу — подробно только рядом, остальное грубо; уточнится на ходу
+			_make_chunk_surf(key, want if want == 1 else 8)
+			if surf_lod[key] != want:
+				_surf_queue.append(key)
+
+# каждые 0.3 с: куски, чья подробность не та, что нужна на этом расстоянии, — в очередь; 2 куска за кадр
+func _surf_stream(delta: float) -> void:
+	if not surface:
+		return
+	_surf_t += delta
+	var pc := _cell_of(player.global_position)
+	var pk := Vector2i(pc.x / 8, pc.y / 8)
+	if _surf_t > 0.3 and pk != _surf_pc:
+		_surf_t = 0.0
+		_surf_pc = pk
+		_surf_queue.clear()
+		for key: Vector2i in surf_lod.keys():
+			if surf_lod[key] != _surf_want(key, pc):
+				_surf_queue.append(key)
+		_surf_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return (a - pc).length_squared() < (b - pc).length_squared())
+	for k in 2:
+		if _surf_queue.is_empty():
+			break
+		var key: Vector2i = _surf_queue.pop_front()
+		_make_chunk_surf(key, _surf_want(key, pc))
+
+func _surf_col(px: float, pz: float, vs: float) -> float:
+	return roundf(_surf_raw(px, pz) / vs) * vs
+
+func _make_chunk_surf(key: Vector2i, step := 0) -> void:
+	if step <= 0:
+		step = int(surf_lod.get(key, 1))
+	if chunk_nodes.has(key):
+		var old: Node = chunk_nodes[key]
+		if is_instance_valid(old):
+			old.queue_free()
+		chunk_nodes.erase(key)
+	surf_lod[key] = step
+	var wd := _wdef()
+	var bs := _surf_biomes()
+	var vs := _lk_vs
+	var cs := vs * float(step)
+	var ox := float(key.x) * CELL
+	var oz := float(key.y) * CELL
+	var n := int(round(8.0 * CELL / cs))
+	var wl := wd.water_level
+	var beach := wd.beach_height
+	var sand := wd.sand_color
+	# высоты столбиков с полосой в один столбик вокруг; цвета верха и обрыва — для внутренних
+	var w := n + 2
+	var hh := PackedFloat32Array()
+	hh.resize(w * w)
+	for j in range(-1, n + 1):
+		for i in range(-1, n + 1):
+			hh[(j + 1) * w + (i + 1)] = _surf_col(ox + (float(i) + 0.5) * cs, oz + (float(j) + 0.5) * cs, vs)
+	var tops := PackedColorArray()
+	tops.resize(n * n)
+	var cliffs := PackedColorArray()
+	cliffs.resize(n * n)
+	for j in n:
+		for i in n:
+			var h := hh[(j + 1) * w + (i + 1)]
+			var cx := clampi(int((ox + (float(i) + 0.5) * cs) / CELL), 0, MAP_W - 1)
+			var cz := clampi(int((oz + (float(j) + 0.5) * cs) / CELL), 0, MAP_H - 1)
+			var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
+			var col: Color
+			if h < wl + beach:
+				col = sand if h >= wl - 1.5 else sand.darkened(0.25)
+			else:
+				col = b.grass_color
+				if int(round(h / vs)) % 4 >= 2:
+					col = col.lightened(0.05)
+			tops[j * n + i] = col
+			cliffs[j * n + i] = b.cliff_color
+	_vox_begin()
+	# верх: ряды столбиков одной высоты и одного цвета — одной гранью
+	for j in n:
+		var run := -1
+		var rh := 0.0
+		var rc := Color()
+		for i in n + 1:
+			var h := 0.0
+			var col := Color()
+			if i < n:
+				h = hh[(j + 1) * w + (i + 1)]
+				col = tops[j * n + i]
+			if i < n and run >= 0 and h == rh and col == rc:
+				continue
+			if run >= 0:
+				var a := Vector3(ox + float(run) * cs, rh, oz + float(j) * cs)
+				var b := Vector3(ox + float(i) * cs, rh, oz + float(j + 1) * cs)
+				_lk_quad(a, Vector3(b.x, rh, a.z), b, Vector3(a.x, rh, b.z), Vector3.UP, rc, rc, rc, rc)
+			run = i if i < n else -1
+			rh = h
+			rc = col
+	# бока: столбик выше соседа — грань от соседа до верха; на краю куска — ещё «юбка» вниз (стык с другой подробностью)
+	for j in n:
+		for i in n:
+			var h := hh[(j + 1) * w + (i + 1)]
+			var x0 := ox + float(i) * cs
+			var z0 := oz + float(j) * cs
+			var x1 := x0 + cs
+			var z1 := z0 + cs
+			for d: Vector2i in N4:
+				var nh := hh[(j + 1 + d.y) * w + (i + 1 + d.x)]
+				var edge := (d.x == -1 and i == 0) or (d.x == 1 and i == n - 1) or (d.y == -1 and j == 0) or (d.y == 1 and j == n - 1)
+				var lo := nh
+				if edge:
+					lo = minf(nh, h) - cs
+				if lo >= h - 0.001:
+					continue
+				var ax: float
+				var az: float
+				var bx: float
+				var bz: float
+				if d.x == 1:
+					ax = x1; az = z0; bx = x1; bz = z1
+				elif d.x == -1:
+					ax = x0; az = z1; bx = x0; bz = z0
+				elif d.y == 1:
+					ax = x1; az = z1; bx = x0; bz = z1
+				else:
+					ax = x0; az = z0; bx = x1; bz = z0
+				var top := tops[j * n + i]
+				var drop := h - lo
+				var nrm := Vector3(d.x, 0, d.y)
+				var sc := top.darkened(0.16)
+				if drop <= vs * 2.5 or h < wl + beach:
+					_lk_quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
+				else:
+					# обрыв: верхняя полоса — трава, ниже — порода биома, к низу темнее
+					var g := h - vs * 2.0
+					_lk_quad(Vector3(ax, g, az), Vector3(bx, g, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
+					var cc := cliffs[j * n + i]
+					var cb := cc.darkened(clampf(drop / 12.0, 0.0, 0.35))
+					_lk_quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, g, bz), Vector3(ax, g, az), nrm, cb, cb, cc, cc)
+	# вблизи: трава пучками и белые цветы на лугах (по хэшу места — одни и те же при перестройке)
+	if step <= 2:
+		var fc := wd.flower_color
+		for j in range(0, n, 2):
+			for i in range(0, n, 2):
+				var h := hh[(j + 1) * w + (i + 1)]
+				if h < wl + beach:
+					continue
+				var gx := int(ox / vs) + i * step
+				var gz := int(oz / vs) + j * step
+				var hv := absi(hash(Vector2i(gx, gz))) % 1000
+				var px := ox + (float(i) + 0.5) * cs
+				var pz := oz + (float(j) + 0.5) * cs
+				var cx := clampi(int(px / CELL), 0, MAP_W - 1)
+				var cz := clampi(int(pz / CELL), 0, MAP_H - 1)
+				var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
+				var f := float(hv) / 1000.0
+				if f < b.flowers:
+					var p := Vector3(px, h, pz)
+					_vox_box(p + Vector3(-vs * 0.15, 0, -vs * 0.15), p + Vector3(vs * 0.15, vs * 1.4, vs * 0.15), b.grass_color.darkened(0.25))
+					var pc := fc if hv % 5 != 0 else wd.flower_color_2
+					_vox_box(p + Vector3(-vs * 0.5, vs * 1.4, -vs * 0.5), p + Vector3(vs * 0.5, vs * 2.1, vs * 0.5), pc)
+				elif f < b.flowers + b.grass_tufts:
+					var p2 := Vector3(px, h, pz)
+					var gc := b.grass_color.lightened(0.12)
+					var th := vs * float(1 + hv % 2)
+					_vox_box(p2 + Vector3(-vs * 0.5, 0, -vs * 0.2), p2 + Vector3(-vs * 0.2, th, vs * 0.2), gc)
+					_vox_box(p2 + Vector3(vs * 0.2, 0, -vs * 0.2), p2 + Vector3(vs * 0.5, th * 0.8, vs * 0.2), gc)
+					_vox_box(p2 + Vector3(-vs * 0.15, 0, vs * 0.2), p2 + Vector3(vs * 0.15, th * 1.2, vs * 0.5), gc.darkened(0.08))
+	var mi := _vox_flush()
+	if mi != null:
+		chunk_nodes[key] = mi
 
 func _surf_village() -> void:
 	_vox_begin()
@@ -424,7 +840,7 @@ func _surf_village() -> void:
 	_surf_house(v + Vector2i(5, -1), Vector2i(3, 3), Vector2i(-1, 0), Color(0.6, 0.55, 0.45), Color(0.3, 0.42, 0.3), rng)
 	# колодец посреди площади
 	var wp := _cc(v)
-	_vox_lumpy(Vector3(wp.x - 0.75, wp.y, wp.z - 0.75), Vector3(wp.x + 0.75, wp.y + 0.8, wp.z + 0.75), Color(0.5, 0.5, 0.52), rng)
+	_vox_box(Vector3(wp.x - 0.75, wp.y - 0.3, wp.z - 0.75), Vector3(wp.x + 0.75, wp.y + 0.8, wp.z + 0.75), Color(0.55, 0.55, 0.58))
 	_vox_box(Vector3(wp.x - 0.5, wp.y + 0.6, wp.z - 0.5), Vector3(wp.x + 0.5, wp.y + 0.7, wp.z + 0.5), Color(0.15, 0.3, 0.5))
 	_static_box(Vector3(wp.x, wp.y + 0.4, wp.z), Vector3(1.5, 0.8, 1.5))
 	surf_props[v] = "well"
@@ -442,11 +858,12 @@ func _surf_village() -> void:
 	interacts.append({"kind": "tavern", "pos": door + Vector3(0, 1.0, 0.3), "node": sign})
 	# доска заданий у таверны
 	var bp := door + Vector3(2.6, 0, 1.2)
+	bp.y = _surf_h(bp)
 	_vox_begin()
-	_vox_box(Vector3(bp.x - 0.08, 0, bp.z - 0.08), Vector3(bp.x + 0.08, 1.6, bp.z + 0.08), Color(0.35, 0.24, 0.14))
-	_vox_box(Vector3(bp.x - 0.7, 1.0, bp.z - 0.06), Vector3(bp.x + 0.7, 1.9, bp.z + 0.06), Color(0.5, 0.36, 0.2))
+	_vox_box(Vector3(bp.x - 0.08, bp.y - 0.2, bp.z - 0.08), Vector3(bp.x + 0.08, bp.y + 1.6, bp.z + 0.08), Color(0.35, 0.24, 0.14))
+	_vox_box(Vector3(bp.x - 0.7, bp.y + 1.0, bp.z - 0.06), Vector3(bp.x + 0.7, bp.y + 1.9, bp.z + 0.06), Color(0.5, 0.36, 0.2))
 	for k in 4:
-		_vox_box(Vector3(bp.x - 0.6 + 0.32 * k, 1.15 + 0.1 * (k % 2), bp.z + 0.06), Vector3(bp.x - 0.38 + 0.32 * k, 1.5 + 0.1 * (k % 2), bp.z + 0.08), Color(0.92, 0.88, 0.75))
+		_vox_box(Vector3(bp.x - 0.6 + 0.32 * k, bp.y + 1.15 + 0.1 * (k % 2), bp.z + 0.06), Vector3(bp.x - 0.38 + 0.32 * k, bp.y + 1.5 + 0.1 * (k % 2), bp.z + 0.08), Color(0.92, 0.88, 0.75))
 	_vox_flush()
 	var bl := _label3d("Доска заданий", Color(0.95, 0.9, 0.75), 0.0, 40)
 	bl.position = bp + Vector3(0, 2.3, 0)
@@ -458,6 +875,76 @@ func _surf_village() -> void:
 	merchant_cell = v + Vector2i(3, 2)
 	_spawn_merchant(merchant_cell)
 	surf_props[merchant_cell] = "merchant"
+	if _wdef().windmill:
+		_surf_windmill(rng)
+
+# Мельница за краем площади: каменный низ, деревянная башня, крыша уступами, крылья смотрят на деревню.
+func _surf_windmill(rng: RandomNumberGenerator) -> void:
+	var wd := _wdef()
+	var v := village_cell
+	var vr := wd.village_radius
+	var c := Vector2i(-1, -1)
+	for off: Vector2i in [Vector2i(vr + 3, 3), Vector2i(-vr - 4, 3), Vector2i(2, vr + 4), Vector2i(vr + 3, -6), Vector2i(-vr - 4, -6)]:
+		var t := v + off
+		if t.x < 2 or t.y < 2 or t.x >= MAP_W - 2 or t.y >= MAP_H - 2:
+			continue
+		if _fh(t) < wd.water_level + 1.0 or surf_props.has(t):
+			continue
+		c = t
+		break
+	if c.x < 0:
+		return
+	var p := _cc(c)
+	p.y = _surf_h(p) - 0.4
+	var to_v := Vector2(v - c).normalized()
+	var fw := Vector3(to_v.x, 0, to_v.y)
+	_vox_begin()
+	var stone := Color(0.62, 0.6, 0.56)
+	var wood := Color(0.86, 0.8, 0.66)
+	var roof := Color(0.5, 0.22, 0.16)
+	_vox_box(p + Vector3(-1.6, 0, -1.6), p + Vector3(1.6, 1.6, 1.6), stone)
+	# башня сужается кверху
+	var h := 1.6
+	var r := 1.4
+	while h < 7.4:
+		_vox_box(p + Vector3(-r, h, -r), p + Vector3(r, h + 1.2, r), wood if int(h) % 2 == 0 else wood.darkened(0.06))
+		h += 1.2
+		r -= 0.12
+	var dk := Color(0.08, 0.06, 0.05)
+	var dp := p + fw * 1.62
+	_vox_box(dp - Vector3(0.45, 0, 0.45) + Vector3(0, 0, 0), dp + Vector3(0.45, 2.0, 0.45), dk)
+	# крыша
+	var rr := r + 0.35
+	var ry := h
+	while rr > 0.2:
+		_vox_box(p + Vector3(-rr, ry, -rr), p + Vector3(rr, ry + 0.4, rr), roof.darkened(0.05 * float(int(ry * 2.5) % 2)))
+		rr -= 0.35
+		ry += 0.4
+	_vox_flush()
+	_static_box(p + Vector3(0, 4.0, 0), Vector3(3.2, 8.0, 3.2))
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			surf_props[c + Vector2i(dx, dy)] = "mill"
+	# крылья: отдельный узел, ось смотрит на деревню
+	mill_blades = Node3D.new()
+	world_root.add_child(mill_blades)
+	mill_blades.position = p + Vector3(0, h - 0.8, 0) + fw * (r + 0.6)
+	mill_blades.look_at(mill_blades.position + fw, Vector3.UP)
+	_vox_begin()
+	_vox_box(Vector3(-0.25, -0.25, -0.7), Vector3(0.25, 0.25, 0.1), Color(0.35, 0.24, 0.14))
+	for k in 4:
+		var a := float(k) * PI * 0.5
+		var dir := Vector3(cos(a), sin(a), 0)
+		var side := Vector3(-dir.y, dir.x, 0)
+		for st in 10:
+			var q := dir * (0.4 + float(st) * 0.5)
+			_vox_box(q - Vector3(0.1, 0.1, 0.05), q + Vector3(0.1, 0.1, 0.05), Color(0.4, 0.28, 0.16))
+			if st >= 2:
+				var sq := q + side * 0.55
+				_vox_box(sq - Vector3(0.24, 0.24, 0.02) + Vector3(0, 0, 0.06), sq + Vector3(0.24, 0.24, 0.02) + Vector3(0, 0, 0.06), Color(0.95, 0.93, 0.86))
+	var bm := _vox_flush(mill_blades)
+	if bm != null:
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 # Входы в пещеры: подземелья из config/locations (или world.caves). Чем сложнее, тем дальше от деревни.
 func _surf_cave_entrances() -> void:
@@ -479,7 +966,12 @@ func _surf_cave_entrances() -> void:
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
 					var n := c + Vector2i(dx, dy)
-					if not _walk(n) or absf(_fh(n) - h) > 0.01 or flight_at.has(n) or surf_props.has(n):
+					if not _walk(n) or absf(_fh(n) - h) > 0.7 or pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n):
+						ok = false
+			# подход к входу свободен: в 5×5 нет деревьев и камней (иначе проём прячет крона)
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					if ok and surf_props.has(c + Vector2i(dx, dy)):
 						ok = false
 			if ok:
 				cands.append(c)
@@ -517,20 +1009,35 @@ func _surf_cave(c: Vector2i, l: LocationDef) -> void:
 	var fw := Vector3(d.x, 0, d.y)
 	var sd := Vector3(absf(fw.z), 0, absf(fw.x))
 	# холм-курган из кубиков и тёмный проём в нём
-	_vox_lumpy(p - sd * 2.2 - fw * 2.0 + Vector3(0, -0.3, 0), p + sd * 2.2 - fw * 0.2 + Vector3(0, 3.2, 0), stone, rng, 0.05)
+	p.y = _surf_h(p) - 0.2
+	_vox_blob(p - fw * 1.3 + Vector3(0, 0.6, 0), Vector3(2.5, 3.0, 2.5), stone, rng, true)
 	var lo := p - sd * 2.2 - fw * 2.0
-	var hi := p + sd * 2.2 - fw * 0.2
+	var hi := p + sd * 2.2 + fw * 1.0
 	_static_box((Vector3(minf(lo.x, hi.x), p.y, minf(lo.z, hi.z)) + Vector3(maxf(lo.x, hi.x), p.y + 3.2, maxf(lo.z, hi.z))) * 0.5,
 		Vector3(absf(hi.x - lo.x), 3.2, absf(hi.z - lo.z)))
-	var dc := p - fw * 0.15
+	# проём — на передней стороне кургана, в каменной раме (иначе его прячут кубики холма)
+	var dc := p + fw * 1.45
 	var dark := Color(0.02, 0.015, 0.02)
-	if d.x == 0:
-		_vox_box(Vector3(dc.x - 0.9, p.y, dc.z - 0.05), Vector3(dc.x + 0.9, p.y + 2.3, dc.z + 0.05), dark)
-	else:
-		_vox_box(Vector3(dc.x - 0.05, p.y, dc.z - 0.9), Vector3(dc.x + 0.05, p.y + 2.3, dc.z + 0.9), dark)
+	var frame := stone.darkened(0.25)
+	var hw := 0.9
+	var ht := 2.3
+	var hole := MeshInstance3D.new()   # проём без освещения: всегда чёрный, читается как глубина
+	var hb := BoxMesh.new()
+	hb.size = (sd * hw * 2.0 + fw * 0.1).abs() + Vector3(0, ht, 0)
+	hole.mesh = hb
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.albedo_color = dark
+	hole.material_override = hm
+	hole.position = dc + Vector3(0, ht * 0.5, 0)
+	world_root.add_child(hole)
+	for s2: float in [-1.0, 1.0]:
+		var jc: Vector3 = dc + sd * (hw + 0.2) * s2
+		_vox_box(jc - sd * 0.2 - fw * 0.1, jc + sd * 0.2 + fw * 0.25 + Vector3(0, ht + 0.4, 0), frame)
+	_vox_box(dc - sd * (hw + 0.4) - fw * 0.1 + Vector3(0, ht, 0), dc + sd * (hw + 0.4) + fw * 0.25 + Vector3(0, ht + 0.45, 0), frame)
 	# столбы-факелы по бокам
 	for s: float in [-1.0, 1.0]:
-		var tp: Vector3 = dc + sd * 1.4 * s + fw * 0.4
+		var tp: Vector3 = dc + sd * 1.8 * s + fw * 0.6
 		_vox_box(Vector3(tp.x - 0.1, p.y, tp.z - 0.1), Vector3(tp.x + 0.1, p.y + 1.6, tp.z + 0.1), Color(0.3, 0.2, 0.12))
 		_vox_box(Vector3(tp.x - 0.14, p.y + 1.6, tp.z - 0.14), Vector3(tp.x + 0.14, p.y + 1.85, tp.z + 0.14), Color(1.0, 0.7, 0.25))
 	_vox_flush()
@@ -562,7 +1069,7 @@ func _surf_mobs() -> void:
 		for y in range(2, MAP_H - 2):
 			for x in range(2, MAP_W - 2):
 				var c := Vector2i(x, y)
-				if surf_bmap[_idx(x, y)] == bi and _walk(c) and not surf_props.has(c) \
+				if surf_bmap[_idx(x, y)] == bi and _walk(c) and not surf_props.has(c) and pool_map[_idx(x, y)] == 0 \
 						and Vector2(c).distance_to(Vector2(village_cell)) > float(wd.village_radius + 6):
 					cells.append(c)
 		if cells.is_empty():
@@ -580,95 +1087,155 @@ func _surf_mobs() -> void:
 				_spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
 	floor_level = keep_fl
 
+# ───── НАХОДКИ: сундуки на холмах и лагеря врагов ─────
+# Награда за то, чтобы свернуть с дороги. Чем дальше от деревни, тем лучше сундук.
+
+func _poi_key(c: Vector2i) -> String:
+	return "%d,%d" % [c.x, c.y]
+
+func _poi_quality(c: Vector2i) -> int:
+	var d := Vector2(c).distance_to(Vector2(village_cell)) / (float(MAP_W) * 0.5)
+	return clampi(int(d * 3.0), 0, 2)
+
+func _poi_chest(c: Vector2i, q: int) -> void:
+	if poi_done.has(_poi_key(c)):
+		return
+	var n := interacts.size()
+	_spawn_chest(c, q)
+	if interacts.size() > n:
+		var it: Dictionary = interacts[interacts.size() - 1]
+		var nd: Node3D = it["node"]
+		var y := _surf_h(_cc(c))
+		nd.position.y = y
+		it["pos"] = Vector3((it["pos"] as Vector3).x, y + 0.5, (it["pos"] as Vector3).z)
+		it["poi"] = _poi_key(c)
+		surf_props[c] = "chest"
+
+# сундук открыт: запомнить, чтобы после пещеры он не появился снова
+func _poi_opened(key: String) -> void:
+	if not poi_done.has(key):
+		poi_done.append(key)
+
+func _surf_pois() -> void:
+	var wd := _wdef()
+	var vr := float(wd.village_radius + 4)
+	var free := func(c: Vector2i) -> bool:
+		return c.x > 2 and c.y > 2 and c.x < MAP_W - 3 and c.y < MAP_H - 3 and _walk(c) \
+			and pool_map[_idx(c.x, c.y)] == 0 and not surf_props.has(c)
+	# вершины: клетка не ниже всех в радиусе 3 и заметно выше их среднего
+	var tops: Array = []
+	for y in range(3, MAP_H - 3):
+		for x in range(3, MAP_W - 3):
+			var c := Vector2i(x, y)
+			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not free.call(c):
+				continue
+			var h := _fh(c)
+			var top := true
+			var sum := 0.0
+			for dy in range(-3, 4):
+				for dx in range(-3, 4):
+					var nh := _fh(c + Vector2i(dx, dy))
+					sum += nh
+					if nh > h + 0.01:
+						top = false
+			if top and h - sum / 49.0 > 0.8:
+				tops.append([h - sum / 49.0, c])
+	tops.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	var placed: Array[Vector2i] = []
+	for t: Array in tops:
+		if placed.size() >= wd.hill_chests:
+			break
+		var c: Vector2i = t[1]
+		var near := false
+		for p: Vector2i in placed:
+			if Vector2(c).distance_to(Vector2(p)) < 14.0:
+				near = true
+				break
+		if near:
+			continue
+		placed.append(c)
+		_poi_chest(c, _poi_quality(c))
+	# лагеря: ровное место 3×3 вдали от деревни, в биоме с врагами
+	var bs := _surf_biomes()
+	var camps := 0
+	var tries := 0
+	var keep_fl := floor_level
+	while camps < wd.camps and tries < 4000:
+		tries += 1
+		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0:
+			continue
+		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
+		if b.mobs.is_empty():
+			continue
+		var ok := true
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var n := c + Vector2i(dx, dy)
+				if not free.call(n) or absf(_fh(n) - _fh(c)) > 0.6:
+					ok = false
+		for p: Vector2i in placed:
+			if Vector2(c).distance_to(Vector2(p)) < 12.0:
+				ok = false
+		if not ok:
+			continue
+		placed.append(c)
+		camps += 1
+		_surf_camp(c, b)
+	floor_level = keep_fl
+
+func _surf_camp(c: Vector2i, b: SurfaceBiomeDef) -> void:
+	var wd := _wdef()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(c)
+	var p := _cc(c)
+	p.y = _surf_h(p)
+	_vox_begin()
+	# костёр: брёвна крестом и огонь
+	var log_c := Color(0.35, 0.22, 0.12)
+	_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
+	_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
+	_vox_box(p + Vector3(-0.25, 0.2, -0.25), p + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
+	_vox_box(p + Vector3(-0.12, 0.6, -0.12), p + Vector3(0.12, 0.85, 0.12), Color(1.0, 0.85, 0.3))
+	# две палатки по сторонам: треугольник уступами
+	var tent := Color(0.55, 0.45, 0.3) if rng.randf() < 0.5 else Color(0.5, 0.25, 0.22)
+	for s: float in [-1.0, 1.0]:
+		var tp := p + Vector3(s * 2.6, 0, rng.randf_range(-0.6, 0.6))
+		tp.y = _surf_h(tp) - 0.1
+		var hw := 1.1
+		var yy := tp.y
+		while hw > 0.1:
+			_vox_box(Vector3(tp.x - hw, yy, tp.z - 1.2), Vector3(tp.x + hw, yy + 0.3, tp.z + 1.2), tent.darkened(0.08 * float(int(hw * 4.0) % 2)))
+			hw -= 0.3
+			yy += 0.3
+		_static_box(tp + Vector3(0, 0.6, 0), Vector3(2.0, 1.2, 2.4))
+	_vox_flush()
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.6, 0.25)
+	l.light_energy = 1.6
+	l.omni_range = 7.0
+	l.position = p + Vector3(0, 0.9, 0)
+	world_root.add_child(l)
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			surf_props[c + Vector2i(dx, dy)] = "camp"
+	# сундук за костром и стая чуть сильнее обычной
+	var cc := c + Vector2i(0, -2)
+	if _walk(cc) and pool_map[_idx(cc.x, cc.y)] == 0:
+		surf_props.erase(cc)
+		_poi_chest(cc, mini(2, _poi_quality(c) + 1))
+	floor_level = 2 + b.danger
+	for k in wd.camp_mobs:
+		var kind: String = b.mobs[rng.randi() % b.mobs.size()]
+		if not Game.enemy_defs.has(kind):
+			continue
+		var a := float(k) / float(wd.camp_mobs) * TAU
+		var mp := p + Vector3(cos(a) * 2.0, 0, sin(a) * 2.0 + 1.5)
+		mp.y = _surf_h(mp)
+		_spawn_enemy(mp, kind)
+
 # ───── МЕШ ПОВЕРХНОСТИ ─────
 # Свой быстрый построитель вместо столбиков 07d: верх клетки — четыре плитки по 1 м, бока — там, где сосед ниже.
 # Пестрота «по кубику» — из шейдера кубиков (_lk_mat), поэтому вид тот же, что в пещерах.
 # Край карты (камень) рисуется стеной на 3 м выше соседней земли.
 
-func _surf_vh(c: Vector2i) -> float:
-	if c.x < 0 or c.y < 0 or c.x >= MAP_W or c.y >= MAP_H:
-		return -INF
-	if _tile(c) != ROCK:
-		return _fh(c)
-	var mx := -INF
-	for d: Vector2i in N8:
-		var n := c + d
-		if n.x >= 0 and n.y >= 0 and n.x < MAP_W and n.y < MAP_H and _tile(n) != ROCK:
-			mx = maxf(mx, _fh(n))
-	return mx + 3.0 if mx > -INF else -INF
-
-func _make_chunk_surf(key: Vector2i) -> void:
-	if chunk_nodes.has(key):
-		var old: Node = chunk_nodes[key]
-		if is_instance_valid(old):
-			old.queue_free()
-		chunk_nodes.erase(key)
-	_vox_begin()
-	for y in range(key.y, mini(key.y + 8, MAP_H)):
-		for x in range(key.x, mini(key.x + 8, MAP_W)):
-			var c := Vector2i(x, y)
-			var h := _surf_vh(c)
-			if h == -INF:
-				continue
-			var rock := _tile(c) == ROCK
-			var th := _theme_at(c)
-			var top: Color = (th["wall"] as Color).lightened(0.1) if rock else th["floor"]
-			var side: Color = th["wall"]
-			var x0 := float(x) * CELL
-			var z0 := float(y) * CELL
-			for sy in 2:
-				for sx in 2:
-					var tc := _shade(top, x * 2 + sx, y * 2 + sy, 7, 0.14)
-					var a := Vector3(x0 + sx, h, z0 + sy)
-					_lk_quad(a, a + Vector3(1, 0, 0), a + Vector3(1, 0, 1), a + Vector3(0, 0, 1), Vector3.UP, tc, tc, tc, tc)
-			for d: Vector2i in N4:
-				var nh := _surf_vh(c + d)
-				if nh == -INF or nh >= h - 0.01:
-					continue
-				_surf_side(c, d, nh, h, side, top, rock)
-	if _lk_v.is_empty():
-		return
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = _lk_v
-	arr[Mesh.ARRAY_NORMAL] = _lk_nm
-	arr[Mesh.ARRAY_COLOR] = _lk_c
-	arr[Mesh.ARRAY_INDEX] = _lk_i
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	mesh.surface_set_material(0, _lk_mat)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	world_root.add_child(mi)
-	chunk_nodes[key] = mi
-	_lk_v = PackedVector3Array()
-
-# бок клетки c в сторону d от lo до hi: полосы по 0.5 м, верхняя — цвета травы (как у блока травы)
-func _surf_side(c: Vector2i, d: Vector2i, lo: float, hi: float, side: Color, top: Color, rock: bool) -> void:
-	var x0 := float(c.x) * CELL
-	var z0 := float(c.y) * CELL
-	var x1 := x0 + CELL
-	var z1 := z0 + CELL
-	var ax: float
-	var az: float
-	var bx: float
-	var bz: float
-	if d.x == 1:
-		ax = x1; az = z0; bx = x1; bz = z1
-	elif d.x == -1:
-		ax = x0; az = z1; bx = x0; bz = z0
-	elif d.y == 1:
-		ax = x1; az = z1; bx = x0; bz = z1
-	else:
-		ax = x0; az = z0; bx = x1; bz = z0
-	var nrm := Vector3(d.x, 0, d.y)
-	var y := hi
-	var k := 0
-	while y > lo + 0.001:
-		var b := maxf(lo, y - 0.5)
-		var col := top.darkened(0.12) if k == 0 and not rock else _shade(side, c.x * 3 + d.x, c.y * 3 + d.y, k, 0.16)
-		if k > 0:
-			col = col.darkened(clampf((hi - y) / 10.0, 0.0, 0.4))
-		_lk_quad(Vector3(ax, b, az), Vector3(bx, b, bz), Vector3(bx, y, bz), Vector3(ax, y, az), nrm, col, col, col, col)
-		y = b
-		k += 1

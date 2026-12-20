@@ -9,13 +9,37 @@ extends Resource
 @export var world_seed := 0                               ## 0 — у каждого нового героя свой мир; число — один мир для всех
 
 @export_group("Рельеф")
-@export_range(0.005, 0.2, 0.005) var height_freq := 0.06  ## частота шума высот: больше — мельче холмы
-@export_range(0.005, 0.2, 0.005) var biome_freq := 0.045  ## частота шума биомов: больше — мельче пятна
-@export_range(2, 16) var village_radius := 7              ## ровная площадь деревни, клеток (клетка 2 м)
-@export_range(0.0, 30.0, 0.5) var edge_rise := 9.0        ## насколько земля поднимается к краю карты (горы по краю), м
+@export_range(64, 320, 8) var size_cells := 192           ## сторона карты в клетках (клетка 2 м): 192 — 384 м
+@export_range(0.005, 0.2, 0.005) var height_freq := 0.03  ## частота шума холмов: больше — мельче холмы
+@export_range(0.002, 0.05, 0.001) var land_freq := 0.008  ## частота шума «больших форм» (долины и возвышенности)
+@export_range(0.0, 30.0, 0.5) var land_height := 8.0      ## размах больших форм, м
+@export_range(0.0, 3.0, 0.05) var detail_height := 0.5    ## мелкая рябь поверх холмов, м (даёт террасные ступеньки)
+@export_range(0.005, 0.2, 0.005) var biome_freq := 0.02   ## частота шума биомов: больше — мельче пятна
+@export_range(2, 16) var village_radius := 8              ## ровная площадь деревни, клеток (клетка 2 м)
+@export_range(-5.0, 20.0, 0.5) var village_height := 3.0  ## высота площади деревни, м
+@export_range(0.0, 30.0, 0.5) var edge_rise := 0.0        ## подъём земли к краю карты, м (0 — края нет, только дымка)
 @export_range(1, 12) var edge_width := 6                  ## ширина подъёма у края, клеток
 ## самый большой перепад между соседними клетками, м. До 1 м — запрыгиваешь сам; больше — обрывы, им ставятся лестницы
 @export_range(0.5, 6.0, 0.5) var max_step := 1.0
+
+@export_group("Вода")
+@export_range(-10.0, 10.0, 0.25) var water_level := -2.5   ## ниже этой высоты — озёра
+@export var water_color := Color(0.15, 0.45, 0.85)
+@export var sand_color := Color(0.93, 0.82, 0.5)          ## берег: земля на 0.6 м выше воды и ниже
+@export_range(0.0, 3.0, 0.1) var beach_height := 0.6
+
+@export_group("Вид")
+## подробность кусков 16×16 м по расстоянию (в кусках): ближе lod_near — кубики как в пещерах (look_voxel),
+## до lod_mid — вдвое крупнее, до lod_far — вчетверо, дальше — в восемь раз
+@export_range(0, 4) var lod_near := 1
+@export_range(1, 8) var lod_mid := 3
+@export_range(2, 16) var lod_far := 6
+@export var flower_color := Color(1.0, 1.0, 0.97)         ## цветы на лугах
+@export var flower_color_2 := Color(1.0, 0.86, 0.3)       ## каждый пятый цветок
+@export var windmill := true                              ## мельница у деревни
+@export_range(1, 4) var prop_voxel := 2                   ## кубики деревьев, домов, облаков: × look_voxel
+@export_range(0, 40) var clouds := 14
+@export_range(20.0, 120.0, 1.0) var cloud_height := 45.0
 
 @export_group("Биомы")
 @export var biomes: Array[SurfaceBiomeDef] = []
@@ -23,18 +47,18 @@ extends Resource
 @export_group("Пещеры")
 ## какие подземелья стоят входами на поверхности (пусто — все из config/locations)
 @export var caves: Array[LocationDef] = []
-@export_range(6, 40) var cave_min_dist := 12              ## входы не ближе этого к деревне и друг к другу, клеток
+@export_range(6, 60) var cave_min_dist := 20              ## входы не ближе этого к деревне и друг к другу, клеток
 @export_range(1, 6) var levels_per_tier := 2              ## рекомендуемый уровень героя: 1 + tier × это
 
 @export_group("Небо и свет")
-@export var sky_top := Color(0.32, 0.52, 0.85)
-@export var sky_horizon := Color(0.72, 0.8, 0.9)
-@export var fog_color := Color(0.7, 0.78, 0.88)
-@export_range(0.0, 0.05, 0.001) var fog_density := 0.004
-@export_range(0.0, 3.0, 0.05) var sun_energy := 1.1
+@export var sky_top := Color(0.05, 0.3, 0.95)
+@export var sky_horizon := Color(0.45, 0.7, 1.0)
+@export var fog_color := Color(0.6, 0.75, 1.0)
+@export_range(0.0, 0.05, 0.001) var fog_density := 0.0012
+@export_range(0.0, 3.0, 0.05) var sun_energy := 1.3
 @export var sun_color := Color(1.0, 0.95, 0.85)
 @export_range(5.0, 90.0, 1.0) var sun_height_deg := 50.0
-@export_range(0.0, 2.0, 0.05) var ambient := 0.6
+@export_range(0.0, 2.0, 0.05) var ambient := 0.55
 
 @export_group("Смерть в пещере")
 ## умерла в пещере — просыпаешься в таверне: уровень и надетое остаются
@@ -49,3 +73,17 @@ extends Resource
 @export_range(2, 40) var hunt_max := 9                    ## …до стольких врагов одного вида
 @export_range(0, 500) var gold_per_quest := 40            ## награда золотом (× сложность)
 @export_range(0, 500) var xp_per_quest := 30              ## награда опытом (× сложность)
+
+@export_group("Находки на поверхности")
+## сундуки на вершинах холмов: видно издалека и на карте, лезть — награда. Открытые не появляются снова
+@export_range(0, 60) var hill_chests := 14
+## лагеря врагов: костёр, палатки, стая побольше и сундук получше
+@export_range(0, 30) var camps := 6
+@export_range(2, 10) var camp_mobs := 4                   ## врагов в лагере
+
+@export_group("Кузнец")
+## в таверне: улучшить оружие в руке за золото. Цена = smith_cost × smith_growth^(уровень заточки)
+@export_range(0, 1000) var smith_cost := 30
+@export_range(1.0, 3.0, 0.05) var smith_growth := 1.7
+@export_range(0.0, 1.0, 0.01) var smith_dmg := 0.15       ## +урон за ступень (доля от текущего)
+@export_range(0, 20) var smith_max := 5                   ## максимум ступеней (+5)

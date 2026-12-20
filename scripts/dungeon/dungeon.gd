@@ -426,7 +426,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		vel_y = minf(vel_y, 0.0)
 	# пропасти: провалился — следующий этаж
 	var pc3 := _cell_of(player.global_position)
-	var depth := _fh(pc3) - (player.global_position.y - 0.9)
+	var gh := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(pc3)   # надмир: земля под ногами, а не середина клетки
+	var depth := gh - (player.global_position.y - 0.9)
 	falling = clampf(depth / 6.0, 0.0, 1.0) if depth > 1.0 else 0.0
 	if depth > 5.0 or player.global_position.y < -45.0:
 		falling = 0.0

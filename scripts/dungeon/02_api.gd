@@ -234,8 +234,11 @@ func _quest_on_floor() -> void:
 func _world_end_run(_won: bool) -> bool:
 	return false
 
+func _surf_h(_p: Vector3) -> float:
+	return 0.0  # → 07f_surface.gd
+
 func _world_begin() -> void:
 	pass  # → 12b_world.gd
 
-func _make_chunk_surf(_key: Vector2i) -> void:
+func _make_chunk_surf(_key: Vector2i, _step := 0) -> void:
 	pass  # → 07f_surface.gd

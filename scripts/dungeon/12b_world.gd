@@ -44,7 +44,8 @@ func _hero_save() -> void:
 	(sv["heroes"] as Dictionary)[_hero_id()] = {
 		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(inv), "equip": _plain(equip),
 		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board),
-		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified)}
+		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
+		"pois": poi_done.duplicate()}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -57,11 +58,13 @@ func _hero_load() -> void:
 		if seed == 0:
 			seed = randi() % 1000000 + 1
 		surf_loc["seed"] = seed
+		poi_done.clear()
 		quests.clear()
 		quest_board.clear()
 		return
 	surf_loc["seed"] = seed if seed != 0 else int(h.get("seed", 1))
 	level = int(h.get("level", 1))
+	poi_done = (h.get("pois", []) as Array).duplicate()
 	xp = int(h.get("xp", 0))
 	var si: Array = h.get("inv", [])
 	for i in INV_SIZE:
@@ -307,6 +310,11 @@ func _refresh_tavern(tab := "") -> void:
 	for q: Dictionary in quest_board:
 		rows.append({"text": _quest_text(q) + "\n   награда: " + _quest_reward_text(q), "button": "Взять", "enabled": quests.size() < wd.quests_active})
 		_tavern_actions.append(["take", q])
+	if tab != "board":
+		var sr := _smith_row()
+		if not sr.is_empty():
+			rows.append(sr)
+			_tavern_actions.append(["smith", {}])
 	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
 		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
@@ -323,6 +331,8 @@ func _tavern_action(i: int) -> void:
 				quest_board.erase(q)
 				quests.append(q)
 				_log("Взято задание: %s" % _quest_text(q), Color(0.95, 0.9, 0.7))
+		"smith":
+			_smith_upgrade()
 		"turn_in":
 			if bool(q.get("done", false)):
 				quests.erase(q)
@@ -333,6 +343,43 @@ func _tavern_action(i: int) -> void:
 	_quest_hud()
 	_hero_save()
 	_refresh_tavern("board" if not tavern_ui.get_node("%Rest").visible else "")
+
+# ───── КУЗНЕЦ: оружие в руке +1 за золото ─────
+
+func _smith_cost(w: Dictionary) -> int:
+	var wd := _wdef()
+	return int(round(float(wd.smith_cost) * pow(wd.smith_growth, float(int(w.get("plus", 0))))))
+
+func _smith_row() -> Dictionary:
+	var wd := _wdef()
+	var w := _weapon()
+	if not w.has("slot") or not inv.has(w):
+		return {"text": "Кузнец: возьми оружие в руку, и он его заточит", "button": "", "enabled": false}
+	var pl := int(w.get("plus", 0))
+	if pl >= wd.smith_max:
+		return {"text": "Кузнец: «%s» заточено до предела" % String(w["name"]), "button": "", "enabled": false}
+	var cost := _smith_cost(w)
+	var nd := float(w["dmg"]) * (1.0 + wd.smith_dmg)
+	return {"text": "Кузнец: «%s» → +%d, урон %.1f → %.1f\n   цена: %d зол." % [String(w["name"]), pl + 1, float(w["dmg"]), nd, cost],
+		"button": "Заточить", "enabled": int(sv.get("gold", 0)) >= cost}
+
+func _smith_upgrade() -> void:
+	var wd := _wdef()
+	var w := _weapon()
+	if not w.has("slot") or not inv.has(w):
+		return
+	var pl := int(w.get("plus", 0))
+	var cost := _smith_cost(w)
+	if pl >= wd.smith_max or int(sv.get("gold", 0)) < cost:
+		return
+	sv["gold"] = int(sv.get("gold", 0)) - cost
+	w["plus"] = pl + 1
+	w["dmg"] = snappedf(float(w["dmg"]) * (1.0 + wd.smith_dmg), 0.1)
+	var base := String(w.get("base_name", w["name"]))
+	w["base_name"] = base
+	w["name"] = "%s +%d" % [base, pl + 1]
+	_log("Кузнец заточил: %s (урон %.1f)" % [String(w["name"]), float(w["dmg"])], Color(1.0, 0.8, 0.45))
+	_recalc()
 
 func _tavern_rest() -> void:
 	var cost := _wdef().rest_cost
@@ -357,6 +404,11 @@ func _close_tavern() -> void:
 func _world_tick(delta: float) -> void:
 	if not world_on or scr != "play":
 		return
+	_surf_stream(delta)
+	if is_instance_valid(clouds_root):
+		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
+	if is_instance_valid(mill_blades):
+		mill_blades.rotate_object_local(Vector3.FORWARD, delta * 0.6)
 	_autosave_t += delta
 	if _autosave_t > 60.0:
 		_autosave_t = 0.0

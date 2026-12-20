@@ -631,6 +631,8 @@ func _interact() -> void:
 				_hurt_player(float(me["dmg"]) * 1.2, (it["pos"] as Vector3), me)
 				return
 			it["open"] = true
+			if it.has("poi"):
+				_poi_opened(String(it["poi"]))
 			var cnode: Node3D = it["node"]
 			var o_spr := cnode.get_node_or_null("Open") as Sprite3D
 			var c_spr := cnode.get_node_or_null("Sprite") as Sprite3D
