@@ -662,6 +662,27 @@ func _atmo_target() -> Dictionary:
 		out["lm"] = float(out["lm"]) * float(r.light_mul)
 	return out
 
+# пишет значение суток в окружение/солнце. Если с прошлого кадра его поменяли руками (инспектор Remote
+# во время игры) — это новое дневное значение: запоминаем его, а не затираем
+var _dn_written := {}
+func _dn_put(obj: Object, prop: String, key: String, val: Variant) -> void:
+	var wk := "%d:%s" % [obj.get_instance_id(), prop]
+	if _dn_written.has(wk):
+		var cur: Variant = obj.get(prop)
+		var was: Variant = _dn_written[wk]
+		var changed: bool = not (cur as Color).is_equal_approx(was) if cur is Color else absf(float(cur) - float(was)) > 0.0005
+		if changed and _dn_base.has(key):
+			if cur is Color:
+				_dn_base[key] = cur
+			elif absf(float(was)) > 0.0001:
+				_dn_base[key] = float(_dn_base[key]) * float(cur) / float(was)
+			else:
+				_dn_base[key] = cur
+			_dn_written.erase(wk)
+			return   # этот кадр — как поставили руками; дальше сутки считают от нового значения
+	obj.set(prop, val)
+	_dn_written[wk] = obj.get(prop)
+
 func _day_sun() -> DirectionalLight3D:
 	if is_instance_valid(_surf_look) and _surf_look.get_node_or_null("Sun") is DirectionalLight3D:
 		return _surf_look.get_node("Sun")
@@ -697,25 +718,27 @@ func _day_tick(delta: float) -> void:
 			_dn_base["ghor"] = ps.ground_horizon_color
 			_dn_base["gbot"] = ps.ground_bottom_color
 		_atmo = {}
+		_dn_written.clear()
 	var v := _day_vals()
 	var tgt := _atmo_target()
 	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, minf(1.0, delta * 0.6))
 	var a := _atmo
-	_surf_env.ambient_light_energy = float(v["amb"]) * float(a["lm"])
-	_surf_env.ambient_light_color = (v["ambc"] as Color) * (a["light"] as Color)
-	_surf_env.background_energy_multiplier = float(v["bg"])
-	_surf_env.fog_light_color = (v["fog"] as Color) * (a["fog"] as Color)
-	_surf_env.fog_density = float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"])
-	_surf_env.fog_sky_affect = float(v["fsky"])
-	_surf_env.tonemap_exposure = float(v["exp"])
-	var sm2 := _surf_env.sky.sky_material if _surf_env.sky != null else null
+	var lm := float(a["lm"])
+	var e := _surf_env
+	_dn_put(e, "ambient_light_energy", "amb", float(v["amb"]) * lm)
+	_dn_put(e, "ambient_light_color", "ambc", (v["ambc"] as Color) * (a["light"] as Color))
+	_dn_put(e, "background_energy_multiplier", "bg", float(v["bg"]))
+	_dn_put(e, "fog_light_color", "fog", (v["fog"] as Color) * (a["fog"] as Color))
+	_dn_put(e, "fog_density", "fogd", float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"]))
+	_dn_put(e, "fog_sky_affect", "fsky", float(v["fsky"]))
+	_dn_put(e, "tonemap_exposure", "exp", float(v["exp"]))
+	var sm2 := e.sky.sky_material if e.sky != null else null
 	if sm2 is ProceduralSkyMaterial:
-		var ps2 := sm2 as ProceduralSkyMaterial
 		var st := a["sky"] as Color
-		ps2.sky_top_color = (v["top"] as Color) * st
-		ps2.sky_horizon_color = (v["hor"] as Color) * st
-		ps2.ground_horizon_color = (v["ghor"] as Color) * st
-		ps2.ground_bottom_color = (v["gbot"] as Color) * st
+		_dn_put(sm2, "sky_top_color", "top", (v["top"] as Color) * st)
+		_dn_put(sm2, "sky_horizon_color", "hor", (v["hor"] as Color) * st)
+		_dn_put(sm2, "ground_horizon_color", "ghor", (v["ghor"] as Color) * st)
+		_dn_put(sm2, "ground_bottom_color", "gbot", (v["gbot"] as Color) * st)
 	if sn != null:
 		# солнце идёт по небу с востока на запад; высоту задают фазы (ночью это луна)
 		var br: Vector3 = _dn_base["sun_r"]
@@ -723,8 +746,8 @@ func _day_tick(delta: float) -> void:
 		if _is_night():
 			u = 0.5
 		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, float(v["elev"]))), br.y + (u - 0.5) * 1.6, br.z)
-		sn.light_energy = float(v["sun"]) * float(a["lm"])
-		sn.light_color = (v["sunc"] as Color) * (a["light"] as Color)
+		_dn_put(sn, "light_energy", "sun_e", float(v["sun"]) * lm)
+		_dn_put(sn, "light_color", "sun_c", (v["sunc"] as Color) * (a["light"] as Color))
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
