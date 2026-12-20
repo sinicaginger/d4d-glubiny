@@ -236,6 +236,7 @@ var stat_notes: Array[Dictionary] = []   # «+25% урона» слева на �
 var relic_card: Dictionary = {}          # только что подобранная реликвия: крупно сверху, потом улетает в ряд реликвий
 
 # вид от третьего лица (F5; game_config → «Камера»)
+var log_acc := {}                       # лог: ключ → [сумма, время] (золото и урон склеиваются в одну строку)
 var tp_on := false
 var tp_root: Node3D          # герой со стороны: Body (Sprite3D) и Weapon (Sprite3D)
 var tp_anim := 0.0

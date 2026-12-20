@@ -561,6 +561,8 @@ func _kill_enemy(i: int) -> void:
 			ne["hp"] = float(ne["hp"]) * 0.35
 			ne["aggro"] = true
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
+	if CFG.log_kills and not e.has("small"):
+		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
 	_gain_xp(int(e["xp"]))
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
@@ -701,6 +703,11 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	if timed.has("berserk"):
 		dmg *= 1.5
 	player_hp -= dmg
+	if CFG.log_damage:
+		var who := String(src.get("name", last_hit_by)) if not src.is_empty() else last_hit_by
+		if who == "":
+			who = "что-то"
+		_log_sum("hurt:" + who, dmg, who.left(1).to_upper() + who.substr(1) + ": −%d здоровья", Color(1.0, 0.55, 0.5))
 	iframes = 0.3
 	hurt_flash = 0.6
 	shake = maxf(shake, 0.3)

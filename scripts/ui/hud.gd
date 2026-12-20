@@ -31,20 +31,41 @@ func set_interact(text: String) -> void:
 ## Строка ещё и гаснет сама через log_time секунд (0 — не гаснет). Шрифт/цвет — тема, вариант SmallLabel.
 var log_lines := 5
 var log_time := 8.0
+## подложка строки лога (альфа 0 — без подложки)
+var log_bg := Color(0, 0, 0, 0.5)
 var _log_age: Array[float] = []
 
-func add_log(text: String, col := Color.WHITE) -> void:
+func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 	var box := get_node_or_null("%Log") as VBoxContainer
 	if box == null:
 		return
+	# merge_key: строка с тем же ключом, если она последняя, заменяется (золото не спамит лог)
+	if merge_key != "" and box.get_child_count() > 0:
+		var last := box.get_child(box.get_child_count() - 1) as Label
+		if last != null and String(last.get_meta("mk", "")) == merge_key:
+			last.text = text
+			last.add_theme_color_override("font_color", col)
+			_log_age[_log_age.size() - 1] = 0.0
+			_log_fade()
+			return
 	for line in text.split("\n", false):
 		var l := Label.new()
 		l.theme_type_variation = &"SmallLabel"
 		l.text = line
+		l.set_meta("mk", merge_key)
+		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		l.add_theme_color_override("font_color", col)
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 		l.add_theme_constant_override("shadow_offset_x", 1)
 		l.add_theme_constant_override("shadow_offset_y", 1)
+		# тёмная подложка под строкой, чтобы текст читался поверх рук и светлого пола
+		var bg := StyleBoxFlat.new()
+		bg.bg_color = log_bg
+		bg.content_margin_left = 6
+		bg.content_margin_right = 6
+		bg.content_margin_top = 1
+		bg.content_margin_bottom = 1
+		l.add_theme_stylebox_override("normal", bg)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(l)
 		_log_age.append(0.0)

@@ -298,6 +298,21 @@ func _init_inventory() -> void:
 	inv_root.add_child(held_icon)
 
 # сообщение в лог слева внизу (hud.tscn → %Log)
+## строка в лог без баннера; key — склеивать подряд идущие строки с тем же ключом
+func _log(text: String, col := Color(0.85, 0.85, 0.85), key := "") -> void:
+	if hud_ui != null and hud_ui.has_method("add_log"):
+		hud_ui.add_log(text, col, key)
+
+## складывает число в одну строку лога, пока строки с тем же ключом идут подряд и не прошло 4 с
+func _log_sum(key: String, add: float, fmt: String, col: Color) -> void:
+	var a: Array = log_acc.get(key, [0.0, -99.0])
+	if _t - float(a[1]) > 4.0:
+		a[0] = 0.0
+	a[0] = float(a[0]) + add
+	a[1] = _t
+	log_acc[key] = a
+	_log(fmt % roundi(float(a[0])), col, key)
+
 func _say(text: String, _t := 2.5, col := Color(1, 1, 1)) -> void:
 	if hud_ui != null and hud_ui.has_method("add_log"):
 		hud_ui.add_log(text, col)

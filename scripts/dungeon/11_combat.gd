@@ -477,6 +477,8 @@ func _take_item(pk: Dictionary) -> bool:
 		_say("Инвентарь полон!", 1.5)
 		return false
 	_popup((pk["node"] as Node3D).global_position + Vector3(0, 0.9, 0), "+ " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
+	if CFG.log_pickups:
+		_log("Подобрано: " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
 	var n: Node3D = pk["node"]
 	if is_instance_valid(n):
 		n.queue_free()
@@ -534,9 +536,13 @@ func _update_pickups(delta: float) -> void:
 				run_gold += a
 				gold_flash = 0.4
 				_popup(n.global_position + Vector3(0, 0.8, 0), "+%d зол." % a, Color(1.0, 0.85, 0.3))
+				if CFG.log_pickups:
+					_log_sum("gold", a, "Золото: +%d", Color(1.0, 0.85, 0.3))
 			elif kind == "relic":
 				var rid: String = pk["id"]
 				_apply_relic(rid)
+				if CFG.log_pickups:
+					_log("Реликвия: %s — %s" % [RELICS[rid][0], RELICS[rid][1]], Color(1.0, 0.8, 1.0))
 				relic_flash = 0.6
 				relic_card = {"id": rid, "t": 2.6}
 			n.queue_free()
