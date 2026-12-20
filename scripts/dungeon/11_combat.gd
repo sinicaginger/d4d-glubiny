@@ -608,6 +608,12 @@ func _interact_text(it: Dictionary) -> String:
 		"wheel": return "[E] Крутануть колесо фортуны (%d зол.)" % _wheel_cost()
 		"shrine": return "[E] Помолиться в святилище"
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
+		"tavern": return "[E] Войти в таверну"
+		"board": return "[E] Посмотреть задания"
+		"cave":
+			var cl: Dictionary = it["loc"]
+			var fl := (cl["levels"] as Array).size() if not (cl["levels"] as Array).is_empty() else int(cl["floors"])
+			return "[E] Спуститься: %s (этажей %d)" % [cl["name"], fl]
 	return ""
 
 func _interact() -> void:
@@ -774,6 +780,12 @@ func _interact() -> void:
 			_open_inv(true)
 		"exit":
 			_end_run(true)
+		"tavern":
+			_open_tavern()
+		"board":
+			_open_tavern("board")
+		"cave":
+			_enter_cave(it)
 
 func _wheel_cost() -> int:
 	return 10 + floor_level * 4

@@ -100,6 +100,9 @@ func _zone_at(c: Vector2i) -> int:
 	return clampi(int(round(-_fh(c) / CFG.zone_drop)), 0, zone_themes.size() - 1)
 
 func _theme_at(c: Vector2i) -> Dictionary:
+	if surface and surf_bmap.size() == MAP_W * MAP_H and not surf_themes.is_empty():
+		var cc := Vector2i(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))
+		return surf_themes[mini(surf_bmap[_idx(cc.x, cc.y)], surf_themes.size() - 1)]
 	return theme if zone_themes.size() <= 1 else zone_themes[_zone_at(c)]
 
 func _biome_at(c: Vector2i) -> Dictionary:
@@ -675,13 +678,16 @@ func _build_geometry(th: Dictionary) -> void:
 	floor_mat = _geo_material(biome.get("floor_tex"))
 	ceil_mat = _geo_material(biome.get("ceil_tex", biome.get("wall_tex")))
 	chunk_nodes.clear()
-	if CFG.voxel_look:
+	if CFG.voxel_look or surface:
 		_lk_prepare()   # воксельный вид: 07d_voxel_look.gd
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
 			_make_chunk(Vector2i(cx, cy))
 
 func _make_chunk(key: Vector2i) -> void:
+	if surface:
+		_make_chunk_surf(key)   # надмир: свой быстрый построитель (07f_surface.gd)
+		return
 	if CFG.voxel_look:
 		_make_chunk_vox(key)
 		return
@@ -766,7 +772,7 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 					any = true
 				continue
 			any = true
-			if zone_themes.size() > 1:
+			if zone_themes.size() > 1 or surface:
 				var zt := _theme_at(Vector2i(x, y))
 				fcol = zt["floor"]
 				wcol = zt["wall"]
@@ -789,7 +795,8 @@ func _build_chunk(st: SurfaceTool, th: Dictionary, cx: int, cy: int, ch: int) ->
 			else:
 				_quad(st, Vector3(x0, b, z0), Vector3(x1, b, z0), Vector3(x1, b, z1), Vector3(x0, b, z1), Vector3.UP, Color(0.02, 0.015, 0.02))
 			var cc := _shade((ccol if cavey else wcol).darkened(0.35), x, y, 1, 0.3)
-			_quad(st, Vector3(x0, h, z0), Vector3(x0, h, z1), Vector3(x1, h, z1), Vector3(x1, h, z0), Vector3.DOWN, cc)
+			if not surface:   # наверху потолка нет — небо
+				_quad(st, Vector3(x0, h, z0), Vector3(x0, h, z1), Vector3(x1, h, z1), Vector3(x1, h, z0), Vector3.DOWN, cc)
 			for d: Vector2i in N4:
 				var nc := Vector2i(x, y) + d
 				var nt := _tile(nc)

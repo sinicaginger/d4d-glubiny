@@ -632,4 +632,6 @@ func _lk_caps(gx_from: int, gx_to: int, gz: int, iv: PackedFloat32Array, cache: 
 			fc = th["c"]   # уступ из породы у стены
 		_lk_quad(Vector3(xa, lo, za), Vector3(xb, lo, za), Vector3(xb, lo, zb), Vector3(xa, lo, zb), Vector3.UP, fc, fc, fc, fc)
 		var cc: Color = th["ce"]
+		if surface:
+			continue   # наверху потолка нет — небо
 		_lk_quad(Vector3(xa, hi, za), Vector3(xa, hi, zb), Vector3(xb, hi, zb), Vector3(xb, hi, za), Vector3.DOWN, cc, cc, cc, cc)

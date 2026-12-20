@@ -531,6 +531,7 @@ func _kill_enemy(i: int) -> void:
 	if bool(S.get("whisper", false)):
 		mana = minf(max_mana, mana + 6.0)
 	var kind: String = e["kind"]
+	_quest_on_kill(kind)
 	if bool(e.get("key", false)):
 		floor_key = true
 		_say("Ключ от люка у тебя — спуск открыт", 3.0)

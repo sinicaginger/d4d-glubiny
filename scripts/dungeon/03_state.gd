@@ -236,6 +236,21 @@ var stat_notes: Array[Dictionary] = []   # «+25% урона» слева на �
 var relic_card: Dictionary = {}          # только что подобранная реликвия: крупно сверху, потом улетает в ряд реликвий
 
 # вид от третьего лица (F5; game_config → «Камера»)
+# ───── НАДМИР (07f_surface.gd, 12b_world.gd) ─────
+var surface := false                    # сейчас построена поверхность (открытое небо, без потолков)
+var world_on := false                   # герой живёт в надмире: пещеры возвращают наверх, смерть мягкая
+var surf_loc: Dictionary = {}           # «локация» поверхности
+var surf_bmap := PackedByteArray()      # клетка → номер биома надмира
+var surf_themes: Array = []             # тема (цвета) каждого биома надмира
+var surf_props := {}                    # клетка → что стоит (дерево, дом, вход в пещеру): туда ничего не ставим
+var surf_caves: Array = []              # [{cell, loc}] входы в пещеры
+var cave_from := Vector2i(-1, -1)       # из какого входа спустились (туда и вернёмся)
+var village_cell := Vector2i(32, 32)
+var tavern_cell := Vector2i(-1, -1)
+var quests: Array = []                  # взятые задания
+var quest_board: Array = []             # задания на доске в таверне
+var env_saved := {}                     # окружение подземелья (туман, фон), пока мы наверху
+var sun: DirectionalLight3D
 var log_acc := {}                       # лог: ключ → [сумма, время] (золото и урон склеиваются в одну строку)
 var tp_on := false
 var tp_root: Node3D          # герой со стороны: Body (Sprite3D) и Weapon (Sprite3D)

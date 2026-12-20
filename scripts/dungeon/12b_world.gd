@@ -1,0 +1,363 @@
+extends "res://scripts/dungeon/12_run.gd"
+# ГЛУБИНЫ · НАДМИР: ход игры наверху — постоянный герой, таверна, задания, спуск в пещеры и возврат
+# Поверхность строит 07f_surface.gd, настройки — res://config/world.tres.
+# Цепочка файлов: 01_data → … → 12_run → 12b_world → 13_hud → … → dungeon.gd.
+
+var tavern_ui: Control
+var _tavern_actions: Array = []   # что делает кнопка каждой строки окна таверны
+var _autosave_t := 0.0
+
+func _world_loc() -> Dictionary:
+	var first := String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt"
+	return {"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}
+
+func _is_surface_loc() -> bool:
+	return bool(loc.get("surface", false))
+
+# ───── ГЕРОЙ (у каждого класса свой, хранится в сохранении) ─────
+
+func _hero_id() -> String:
+	return String((CLASSES[cls]["def"] as HeroClassDef).id)
+
+# только простые значения: сохранение не умеет ресурсы и узлы
+func _plain(v: Variant) -> Variant:
+	if v is Dictionary:
+		var d := {}
+		for k in (v as Dictionary).keys():
+			var x: Variant = (v as Dictionary)[k]
+			if x is Object:
+				continue
+			d[k] = _plain(x)
+		return d
+	if v is Array:
+		var a := []
+		for x: Variant in (v as Array):
+			a.append(null if x is Object else _plain(x))
+		return a
+	return v
+
+func _hero_save() -> void:
+	if not world_on:
+		return
+	if not (sv.get("heroes") is Dictionary):
+		sv["heroes"] = {}
+	(sv["heroes"] as Dictionary)[_hero_id()] = {
+		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(inv), "equip": _plain(equip),
+		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board),
+		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified)}
+	_save()
+
+# после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
+func _hero_load() -> void:
+	var hs: Dictionary = sv.get("heroes", {}) if sv.get("heroes") is Dictionary else {}
+	var h: Dictionary = hs.get(_hero_id(), {})
+	var wd := _wdef()
+	var seed := wd.world_seed
+	if h.is_empty():
+		if seed == 0:
+			seed = randi() % 1000000 + 1
+		surf_loc["seed"] = seed
+		quests.clear()
+		quest_board.clear()
+		return
+	surf_loc["seed"] = seed if seed != 0 else int(h.get("seed", 1))
+	level = int(h.get("level", 1))
+	xp = int(h.get("xp", 0))
+	var si: Array = h.get("inv", [])
+	for i in INV_SIZE:
+		inv[i] = (si[i] as Dictionary).duplicate(true) if i < si.size() and si[i] is Dictionary else {}
+	equip = (h.get("equip", {}) as Dictionary).duplicate(true)
+	if equip.has("shield"):
+		_shield_look(equip["shield"])
+	if h.get("potions") is Dictionary and not (h["potions"] as Dictionary).is_empty():
+		potion_map = (h["potions"] as Dictionary).duplicate()
+	if h.get("known") is Dictionary:
+		identified = (h["known"] as Dictionary).duplicate()
+	relics.clear()
+	for rid: String in h.get("relics", []):
+		if RELICS.has(rid):
+			_apply_relic(rid)
+	quests = (h.get("quests", []) as Array).duplicate(true)
+	quest_board = (h.get("board", []) as Array).duplicate(true)
+	_recalc()
+	player_hp = clampf(float(h.get("hp", max_hp)), 1.0, max_hp)
+	mana = max_mana
+
+# ───── НАЧАЛО: из _new_run, когда локация — надмир ─────
+
+func _world_begin() -> void:
+	world_on = true
+	surf_loc = loc.duplicate(true)
+	cave_from = Vector2i(-1, -1)
+	floor_level = 1
+	last_floor = 1
+	_hero_load()
+	loc = surf_loc
+	if tavern_ui == null:
+		var ps := load("res://scenes/ui/tavern_panel.tscn") as PackedScene
+		if ps != null:
+			tavern_ui = ps.instantiate()
+			pause_ui.get_parent().add_child(tavern_ui)
+			tavern_ui.hide()
+			tavern_ui.rest_requested.connect(_tavern_rest)
+			tavern_ui.quest_pressed.connect(_tavern_action)
+			tavern_ui.closed.connect(_close_tavern)
+	_fill_board()
+	_build_floor()
+	_title("Надмир", 3.5)
+	_say("Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
+	_quest_hud()
+	_hero_save()
+
+# ───── ПЕЩЕРЫ ─────
+
+func _enter_cave(it: Dictionary) -> void:
+	_hero_save()
+	cave_from = it["cell"]
+	loc = (it["loc"] as Dictionary).duplicate(true)
+	var lv: Array = loc.get("levels", [])
+	last_floor = lv.size() if not lv.is_empty() else maxi(1, int(loc.get("floors", 3)))
+	run_floor = 1
+	floor_level = 1 + int(loc.get("tier", 0)) * 2
+	_build_floor()
+	_title("%s · этаж 1/%d" % [loc["name"], last_floor], 3.5)
+	_say("Ищи люк вниз. Пройдёшь последний этаж — выйдешь обратно наверх.")
+	_quest_on_floor()
+
+func _back_to_surface() -> void:
+	loc = surf_loc
+	run_floor = 1
+	last_floor = 1
+	floor_level = 1
+	_build_floor()
+	_set_scr("play")
+	_title("Надмир", 3.0)
+	_quest_hud()
+	_hero_save()
+
+# вместо экрана конца забега: победа — наверх с отметкой, смерть — мягкая (таверна, потеря части золота)
+func _world_end_run(won: bool) -> bool:
+	if not world_on:
+		return false
+	if won and not _is_surface_loc():
+		var id := String(loc.get("id", ""))
+		Game.mark_cleared(id)
+		_say("%s пройдено!" % String(loc.get("name", "")), 3.0, Color(0.7, 1.0, 0.7))
+		_quest_on_clear(id)
+		_back_to_surface()
+		return true
+	# смерть
+	var wd := _wdef()
+	var lost := int(float(int(sv.get("gold", 0))) * wd.death_gold_loss)
+	sv["gold"] = int(sv.get("gold", 0)) - lost
+	var bag := 0
+	if wd.death_lose_backpack:
+		for i in range(HOTBAR, inv.size()):
+			if not (inv[i] as Dictionary).is_empty():
+				bag += 1
+			inv[i] = {}
+	timed.clear()
+	_recalc()
+	player_hp = max_hp
+	mana = max_mana
+	stamina = MAX_STAMINA
+	cave_from = Vector2i(-1, -1)
+	var who := last_hit_by if last_hit_by != "" else "что-то"
+	_back_to_surface()
+	_say("Тебя убил: %s. Очнулась в таверне." % who, 3.0, Color(1.0, 0.6, 0.55))
+	if lost > 0 or bag > 0:
+		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
+	return true
+
+# ───── ЗАДАНИЯ ─────
+# hunt — убить N врагов вида; clear — пройти пещеру до конца; delve — дойти до этажа K пещеры
+
+func _enemy_title(id: String) -> String:
+	var d: EnemyDef = Game.enemy_defs.get(id)
+	return d.title if d != null else id
+
+func _loc_def(id: String) -> LocationDef:
+	for l: LocationDef in Game.locations():
+		if l.id == id:
+			return l
+	return null
+
+func _quest_text(q: Dictionary) -> String:
+	var t := ""
+	match String(q["kind"]):
+		"hunt": t = "Охота: %s — %d/%d" % [_enemy_title(q["mob"]), int(q["have"]), int(q["need"])]
+		"clear": t = "Зачистка: пройти «%s» до конца" % String(q["title"])
+		"delve": t = "Спуск: дойти до этажа %d в «%s»" % [int(q["need"]), String(q["title"])]
+	if bool(q.get("done", false)):
+		t += " — готово, сдай в таверне"
+	return t
+
+func _quest_reward_text(q: Dictionary) -> String:
+	return "%d зол., %d опыта" % [int(q["gold"]), int(q["xp"])]
+
+func _new_quest() -> Dictionary:
+	var wd := _wdef()
+	var kinds: Array[String] = ["hunt", "hunt", "clear", "delve"]
+	var kind: String = kinds[randi() % kinds.size()]
+	var open_locs: Array[LocationDef] = []
+	for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
+		if l != null and Game.is_open(l):
+			open_locs.append(l)
+	if open_locs.is_empty():
+		kind = "hunt"
+	var q := {"kind": kind, "have": 0, "done": false}
+	var tier := 0
+	match kind:
+		"hunt":
+			# враги поверхности или открытых пещер
+			var pool: Array = []
+			for b: SurfaceBiomeDef in _surf_biomes():
+				for m: String in b.mobs:
+					pool.append([m, b.danger])
+			for l: LocationDef in open_locs:
+				for m: String in Game.biome(l.biome).get("mobs", []):
+					pool.append([m, l.tier * 2])
+			if pool.is_empty():
+				return {}
+			var pick: Array = pool[randi() % pool.size()]
+			if not Game.enemy_defs.has(String(pick[0])):
+				return {}
+			q["mob"] = pick[0]
+			q["need"] = randi_range(wd.hunt_min, maxi(wd.hunt_min, wd.hunt_max))
+			tier = int(pick[1]) / 2
+		"clear", "delve":
+			var l: LocationDef = open_locs[randi() % open_locs.size()]
+			q["loc"] = l.id
+			q["title"] = l.title
+			tier = l.tier
+			var fl := l.levels.size() if not l.levels.is_empty() else l.floors
+			if kind == "delve":
+				if fl < 2:
+					q["kind"] = "clear"
+				else:
+					q["need"] = randi_range(2, fl)
+			tier += 1
+	q["gold"] = int(float(wd.gold_per_quest) * (1.0 + float(tier)))
+	q["xp"] = int(float(wd.xp_per_quest) * (1.0 + float(tier)))
+	return q
+
+func _fill_board() -> void:
+	var wd := _wdef()
+	var tries := 0
+	while quest_board.size() < wd.quests_offered and tries < 30:
+		tries += 1
+		var q := _new_quest()
+		if q.is_empty():
+			continue
+		var same := false
+		for o: Dictionary in quest_board + quests:
+			if _quest_text(o) == _quest_text(q):
+				same = true
+		if not same:
+			quest_board.append(q)
+
+func _quest_progress(q: Dictionary) -> void:
+	if not bool(q.get("done", false)) and int(q.get("have", 0)) >= int(q.get("need", 1)):
+		q["done"] = true
+		_log("Задание выполнено: %s" % _quest_text(q), Color(0.7, 1.0, 0.7))
+	_quest_hud()
+
+func _quest_on_kill(kind: String) -> void:
+	for q: Dictionary in quests:
+		if String(q["kind"]) == "hunt" and String(q.get("mob", "")) == kind and not bool(q.get("done", false)):
+			q["have"] = int(q["have"]) + 1
+			_quest_progress(q)
+
+func _quest_on_floor() -> void:
+	for q: Dictionary in quests:
+		if String(q["kind"]) == "delve" and String(q.get("loc", "")) == String(loc.get("id", "")):
+			q["have"] = maxi(int(q["have"]), run_floor)
+			_quest_progress(q)
+
+func _quest_on_clear(id: String) -> void:
+	for q: Dictionary in quests:
+		if String(q.get("loc", "")) == id and String(q["kind"]) != "hunt":
+			q["have"] = int(q.get("need", 1))
+			_quest_progress(q)
+
+func _quest_hud() -> void:
+	if not hud_ui.has_method("set_quests"):
+		return
+	var lines: Array[String] = []
+	for q: Dictionary in quests:
+		lines.append(_quest_text(q))
+	hud_ui.set_quests("\n".join(lines))
+
+# ───── ТАВЕРНА ─────
+
+func _open_tavern(tab := "") -> void:
+	if tavern_ui == null:
+		return
+	_set_scr("tavern")
+	_refresh_tavern(tab)
+
+func _refresh_tavern(tab := "") -> void:
+	var wd := _wdef()
+	_tavern_actions.clear()
+	var rows: Array = []
+	for q: Dictionary in quests:
+		var done := bool(q.get("done", false))
+		rows.append({"text": "▸ " + _quest_text(q) + "\n   награда: " + _quest_reward_text(q), "button": "Сдать" if done else "", "enabled": done})
+		_tavern_actions.append(["turn_in", q])
+	for q: Dictionary in quest_board:
+		rows.append({"text": _quest_text(q) + "\n   награда: " + _quest_reward_text(q), "button": "Взять", "enabled": quests.size() < wd.quests_active})
+		_tavern_actions.append(["take", q])
+	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
+		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
+	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
+	tavern_ui.show_tavern("Доска заданий" if tab == "board" else "Таверна", info, rest, rows)
+
+func _tavern_action(i: int) -> void:
+	if i < 0 or i >= _tavern_actions.size():
+		return
+	var a: Array = _tavern_actions[i]
+	var q: Dictionary = a[1]
+	match String(a[0]):
+		"take":
+			if quests.size() < _wdef().quests_active:
+				quest_board.erase(q)
+				quests.append(q)
+				_log("Взято задание: %s" % _quest_text(q), Color(0.95, 0.9, 0.7))
+		"turn_in":
+			if bool(q.get("done", false)):
+				quests.erase(q)
+				sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
+				_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+				_gain_xp(int(q["xp"]))
+				_fill_board()
+	_quest_hud()
+	_hero_save()
+	_refresh_tavern("board" if not tavern_ui.get_node("%Rest").visible else "")
+
+func _tavern_rest() -> void:
+	var cost := _wdef().rest_cost
+	if int(sv.get("gold", 0)) < cost:
+		_log("Не хватает золота на отдых (нужно %d)" % cost, Color(1.0, 0.6, 0.5))
+		return
+	sv["gold"] = int(sv.get("gold", 0)) - cost
+	player_hp = max_hp
+	mana = max_mana
+	stamina = MAX_STAMINA
+	timed.clear()
+	_recalc()
+	_log("Отдохнула: здоровье и мана полные", Color(0.7, 1.0, 0.7))
+	_hero_save()
+	_refresh_tavern()
+
+func _close_tavern() -> void:
+	if tavern_ui != null:
+		tavern_ui.hide()
+	_set_scr("play")
+
+func _world_tick(delta: float) -> void:
+	if not world_on or scr != "play":
+		return
+	_autosave_t += delta
+	if _autosave_t > 60.0:
+		_autosave_t = 0.0
+		_hero_save()

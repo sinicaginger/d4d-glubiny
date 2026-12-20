@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="WorldDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/config/world_def.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2_sbiome"]
+
+[sub_resource type="Resource" id="Resource_meadow"]
+script = ExtResource("2_sbiome")
+id = "meadow"
+title = "Луга"
+weight = 1.0
+grass_color = Color(0.36, 0.58, 0.24, 1)
+cliff_color = Color(0.45, 0.34, 0.23, 1)
+trunk_color = Color(0.38, 0.25, 0.14, 1)
+leaf_color = Color(0.3, 0.52, 0.2, 1)
+base_height = 0.0
+hill_height = 1.5
+terrace = 0.5
+tree_chance = 0.02
+boulder_chance = 0.01
+mobs = Array[String](["rat", "rat", "slime", "hound"])
+packs = 4
+danger = 0
+
+[sub_resource type="Resource" id="Resource_forest"]
+script = ExtResource("2_sbiome")
+id = "forest"
+title = "Лес"
+weight = 1.0
+grass_color = Color(0.2, 0.4, 0.16, 1)
+cliff_color = Color(0.33, 0.25, 0.17, 1)
+trunk_color = Color(0.3, 0.2, 0.12, 1)
+leaf_color = Color(0.13, 0.33, 0.13, 1)
+base_height = 1.0
+hill_height = 2.5
+terrace = 0.5
+tree_chance = 0.16
+boulder_chance = 0.0
+mobs = Array[String](["spider", "spider", "archer", "beetle", "hound"])
+packs = 5
+danger = 1
+
+[sub_resource type="Resource" id="Resource_rocks"]
+script = ExtResource("2_sbiome")
+id = "rocks"
+title = "Скалы"
+weight = 0.9
+grass_color = Color(0.5, 0.5, 0.47, 1)
+cliff_color = Color(0.4, 0.38, 0.36, 1)
+trunk_color = Color(0.3, 0.22, 0.15, 1)
+leaf_color = Color(0.25, 0.35, 0.2, 1)
+base_height = 4.0
+hill_height = 7.0
+terrace = 1.0
+tree_chance = 0.01
+boulder_chance = 0.05
+mobs = Array[String](["skeleton", "skeleton", "bat", "beetle"])
+packs = 4
+danger = 2
+
+[resource]
+script = ExtResource("1_world")
+biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow"), SubResource("Resource_forest"), SubResource("Resource_rocks")])

@@ -104,6 +104,28 @@ func _process(delta: float) -> void:
 		_log_age[i] += delta
 	_log_fade()
 
+## задания надмира справа вверху, под картой (узел %Quests в hud.tscn; если его нет — создаётся)
+func set_quests(text: String) -> void:
+	var l := get_node_or_null("%Quests") as Label
+	if l == null:
+		l = Label.new()
+		l.name = "Quests"
+		l.theme_type_variation = &"SmallLabel"
+		l.anchor_left = 1.0
+		l.anchor_right = 1.0
+		l.offset_left = -430.0
+		l.offset_right = -16.0
+		l.offset_top = 196.0
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(l)
+		l.unique_name_in_owner = true
+		l.owner = self
+	l.text = text
+	l.visible = text != ""
+
 func set_banner(text: String, alpha: float) -> void:
 	%Banner.text = text
 	%Banner.modulate.a = clampf(alpha, 0.0, 1.0)

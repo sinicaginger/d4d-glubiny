@@ -12,9 +12,15 @@ func _connect_ui() -> void:
 		_set_scr("play"))
 	pause_ui.inventory_requested.connect(func() -> void: _open_inv(false))
 	pause_ui.leave_requested.connect(func() -> void:
+		if world_on:   # надмир: герой сохраняется, выход в меню
+			_hero_save()
+			_leave_to(Game.SCENE_MENU)
+			return
 		scr = "play"
 		_end_run(false))
-	pause_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
+	pause_ui.menu_requested.connect(func() -> void:
+		_hero_save()
+		_leave_to(Game.SCENE_MENU))
 	end_ui.hub_requested.connect(func() -> void: _leave_to(Game.SCENE_HUB))
 	end_ui.restart_requested.connect(func() -> void: Game.start_run(loc, cls))
 	end_ui.menu_requested.connect(func() -> void: _leave_to(Game.SCENE_MENU))
@@ -37,6 +43,9 @@ func _leave_to(scene_path: String) -> void:
 
 func _go_pause() -> void:
 	_set_scr("pause")
+	var lv := pause_ui.get_node_or_null("%Leave") as Button
+	if lv != null:
+		lv.text = "Сохранить героя и выйти в меню" if world_on else "Сдаться (вернуться в таверну)"
 	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
@@ -52,6 +61,11 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
+	if scr == "tavern":
+		if k == KEY_ESCAPE or k == KEY_E:
+			_close_tavern()
+			get_viewport().set_input_as_handled()
+		return
 	if scr == "inv" or scr == "shop":
 		if k == KEY_TAB or k == KEY_I or k == KEY_ESCAPE or (k == KEY_E and scr == "shop"):
 			_close_inv()
@@ -320,6 +334,7 @@ func _physics_process(delta: float) -> void:
 
 func _process(_d: float) -> void:
 	_tp_update(_d)
+	_world_tick(_d)
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()

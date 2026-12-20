@@ -12,6 +12,7 @@ const SCENE_DUNGEON := "res://scenes/dungeon.tscn"
 const SCENE_EDITOR := "res://scenes/level_editor.tscn"
 
 var cfg: GameConfig
+var world: WorldDef              # надмир: res://config/world.tres
 var sv: Dictionary = {}
 # выбор для следующего забега (заполняет окно отправления в таверне, редактор уровней или сцена уровня)
 var run_loc: Dictionary = {}
@@ -32,6 +33,7 @@ func _ready() -> void:
 	apply_settings()
 
 func reload_config() -> void:
+	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 	cfg = load(CONFIG) as GameConfig
 	if cfg == null:
 		push_error("Не найден " + CONFIG)
@@ -166,6 +168,14 @@ func start_run(loc: Dictionary, cls: int, room := "") -> void:
 	run_loc = loc.duplicate(true)
 	run_cls = cls
 	go(SCENE_DUNGEON)
+
+## надмир (config/world.tres): деревня, таверна, входы в пещеры; герой класса cls — постоянный
+func start_world(cls: int) -> void:
+	var first := String(biomes.keys()[0]) if not biomes.is_empty() else "crypt"
+	start_run({"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}, cls)
+
+func world_enabled() -> bool:
+	return world != null and world.enabled
 
 func go(scene: String) -> void:
 	Engine.time_scale = 1.0

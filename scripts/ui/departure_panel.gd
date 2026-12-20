@@ -69,6 +69,18 @@ func _refresh() -> void:
 	_show_portrait()
 	if cls < Game.classes.size():
 		t += "%s — %s\n\n" % [Game.classes[cls]["name"], Game.classes[cls]["desc"]]
+	if Game.world_enabled():
+		# надмир: список подземелий не нужен, входы в них — на поверхности (выкл. — config/world.tres → enabled)
+		%Locations.visible = false
+		var hs: Dictionary = Game.sv.get("heroes", {}) if Game.sv.get("heroes") is Dictionary else {}
+		var d: HeroClassDef = Game.classes[cls]["def"] if cls < Game.classes.size() else null
+		var h: Dictionary = hs.get(d.id, {}) if d != null else {}
+		t += ("Надмир: деревня с таверной, вокруг — входы в пещеры.\n" +
+			("Герой этого класса: уровень %d. Продолжить." % int(h.get("level", 1)) if not h.is_empty() else "Новый герой."))
+		%Info.text = t
+		%Go.disabled = false
+		return
+	%Locations.visible = true
 	if loc_sel < loc_list.size():
 		var l := loc_list[loc_sel]
 		var fl := l.levels.size() if not l.levels.is_empty() else l.floors
@@ -97,6 +109,9 @@ func _show_portrait() -> void:
 	pr.texture = ClassPortraits.texture(d.id, d.portrait)
 
 func _go() -> void:
+	if Game.world_enabled():
+		Game.start_world(cls)   # надмир: пещеры выбираются на месте
+		return
 	if loc_sel < loc_list.size():
 		Game.start_run(loc_list[loc_sel].to_dict(), cls)
 

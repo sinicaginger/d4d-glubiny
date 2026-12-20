@@ -202,3 +202,40 @@ func _vs_climb_mesh(_tex: Texture2D, _tiles: int) -> ArrayMesh:
 
 func _vs_material(_lit: bool) -> ShaderMaterial:
 	return null
+
+func _clear_world() -> void:
+	pass  # → 12_run.gd
+
+func _ensure_reach() -> void:
+	pass  # → 08b_rooms.gd
+
+func _spawn_flights() -> void:
+	pass  # → 08b_rooms.gd
+
+func _spawn_climbs() -> void:
+	pass  # → 08b_rooms.gd
+
+func _vox_box(_mn: Vector3, _mx: Vector3, _col: Color) -> void:
+	pass  # → 08b_rooms.gd
+
+# надмир (12b_world.gd)
+func _enter_cave(_it: Dictionary) -> void:
+	pass
+
+func _open_tavern(_tab := "") -> void:
+	pass
+
+func _quest_on_kill(_kind: String) -> void:
+	pass
+
+func _quest_on_floor() -> void:
+	pass
+
+func _world_end_run(_won: bool) -> bool:
+	return false
+
+func _world_begin() -> void:
+	pass  # → 12b_world.gd
+
+func _make_chunk_surf(_key: Vector2i) -> void:
+	pass  # → 07f_surface.gd

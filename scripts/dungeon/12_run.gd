@@ -129,6 +129,10 @@ func _new_run(c: int) -> void:
 		hud_ui.log_bg = Color(0, 0, 0, CFG.log_bg)
 		log_acc.clear()
 		hud_ui.clear_log()
+	world_on = false
+	if bool(loc.get("surface", false)):
+		_world_begin()   # надмир: 12b_world.gd
+		return
 	_build_floor()
 	if perks.any(func(p: PerkDef) -> bool: return p.start_relic):
 		_apply_relic(_roll_relic())
@@ -140,6 +144,8 @@ func _is_custom_floor() -> bool:
 	return run_floor - 1 < lv.size()
 
 func _is_boss_floor() -> bool:
+	if bool(loc.get("surface", false)):
+		return false
 	if _is_custom_floor():
 		return level_boss
 	return run_floor >= last_floor
@@ -156,9 +162,12 @@ func _next_floor() -> void:
 		_say("Здесь логово: %s. Выход откроется после победы." % _boss_name(String(biome["boss"])), 5.0, Color(1.0, 0.6, 0.5))
 	else:
 		_title("%s · этаж %d/%d" % [bn, run_floor, last_floor], 3.0)
+	_quest_on_floor()
 
 func _end_run(won: bool) -> void:
 	if scr != "play" and scr != "pause" and scr != "inv" and scr != "shop":
+		return
+	if _world_end_run(won):   # надмир: наверх или в таверну, без экрана конца (12b_world.gd)
 		return
 	inv_root.visible = false
 	end_won = won
@@ -250,6 +259,12 @@ func _clear_world() -> void:
 	focus_enemy = {}
 
 func _build_floor() -> void:
+	if bool(loc.get("surface", false)):
+		_build_surface()   # надмир: 07f_surface.gd
+		return
+	if surface:
+		surface = false
+		_surface_env(false)
 	_clear_world()
 	gen_rng.seed = randi()
 	floor_key = true   # запрёт люк _populate, если на этаже есть страж с ключом
