@@ -117,6 +117,7 @@ func _build_surface() -> void:
 	bridge_cells.clear()
 	falling_rocks.clear()
 	_gen_surface_map()
+	_surf_reach_fill()
 	explored = PackedByteArray()
 	explored.resize(n)
 	# карта: открыта там, где герой уже был (surf_seen хранится в герое); туман выкл — вся сразу
@@ -320,6 +321,42 @@ func _gen_surface_map() -> void:
 					inq[nb] = 1
 					qn.append(nb)
 	floor_h = fhl
+	# горы и скальные места (по клеткам): горы поднимают землю, в обоих местах склоны потом станут уступами
+	var rock := PackedFloat32Array()
+	rock.resize(n)
+	if wd.mountains or wd.cliffs:
+		var mn := FastNoiseLite.new()
+		mn.seed = gen_rng.randi()
+		mn.frequency = wd.mountain_freq
+		mn.fractal_octaves = 3
+		mn.fractal_type = FastNoiseLite.FRACTAL_RIDGED   # хребты, а не купола
+		var gn := FastNoiseLite.new()   # разрывы хребтов: проходы между горами, чтобы ни один край не был отрезан
+		gn.seed = gen_rng.randi()
+		gn.frequency = wd.mountain_freq * 2.5
+		var cn := FastNoiseLite.new()
+		cn.seed = gen_rng.randi()
+		cn.frequency = wd.cliff_freq
+		cn.fractal_octaves = 2
+		# пороги по долям карты: шум -1..1 примерно равномерен в середине
+		var m_thr := 0.75 - wd.mountain_amount * 2.0
+		var c_thr := 0.35 - wd.cliff_amount * 1.0
+		for y in MAP_H:
+			for x in MAP_W:
+				var i := _idx(x, y)
+				var fade := clampf((Vector2(x, y).distance_to(Vector2(village_cell)) - wd.cliff_free_radius) / 10.0, 0.0, 1.0)
+				if fade <= 0.0:
+					continue
+				var r := 0.0
+				if wd.mountains:
+					var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + 0.15) / 0.2, 0.0, 1.0)
+					if mv > 0.0:
+						var m := clampf(mv, 0.0, 1.0)
+						fhl[i] += wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
+						r = 2.0   # горы: уступы вдвое выше
+				if wd.cliffs and r < 1.0:
+					r = maxf(r, clampf((cn.get_noise_2d(float(x), float(y)) - c_thr) / 0.08, 0.0, 1.0))
+				rock[i] = r * fade if r < 1.5 else 1.0 + fade
+		floor_h = fhl
 	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
 	var k := int(round(CELL / HM_RES))
 	surf_hn = MAP_W * k
@@ -337,6 +374,30 @@ func _gen_surface_map() -> void:
 	var k2 := 2.0 * amp / 255.0
 	for q in hml.size():
 		hml[q] += float(dd[q]) * k2 - amp
+	# уступы: в скальных местах высота ступенями по cliff_height — между ступенями отвесная стена
+	var wl2 := wd.water_level + 0.5
+	var on := FastNoiseLite.new()   # сдвиг уступов: края стен неровные, а не по линиям высоты
+	on.seed = gen_rng.randi()
+	on.frequency = 0.06
+	for ci in n:
+		var r := rock[ci]
+		if r <= 0.0:
+			continue
+		var tier := wd.cliff_height * (2.0 if r > 1.0 else 1.0)
+		r = minf(r, 1.0)
+		var cx := ci % MAP_W
+		var cy := ci / MAP_W
+		for jj in k:
+			var row := (cy * k + jj) * surf_hn + cx * k
+			for ii in k:
+				var q := row + ii
+				var h := hml[q]
+				if h < wl2 + tier:
+					continue
+				var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier
+				var base := floorf((h + off) / tier) * tier - off
+				var t := base + (h - base) * 0.12
+				hml[q] = lerpf(h, t, r)
 	surf_hm = hml
 	# площадь деревни — ровная
 	var vc := Vector2(village_cell) * CELL + Vector2(CELL, CELL) * 0.5
@@ -1754,7 +1815,7 @@ func _surf_cave_entrances() -> void:
 	for y in range(4, MAP_H - 4, 2):
 		for x in range(4, MAP_W - 4, 2):
 			var c := Vector2i(x, y)
-			if Vector2(c).distance_to(Vector2(village_cell)) < float(wd.cave_min_dist) or surf_props.has(c):
+			if Vector2(c).distance_to(Vector2(village_cell)) < float(wd.cave_min_dist) or surf_props.has(c) or not _reach(c):
 				continue
 			var ok := true
 			var h := _fh(c)
@@ -2074,7 +2135,7 @@ func _surf_pois() -> void:
 	var vr := float(wd.village_radius + 4)
 	var free := func(c: Vector2i) -> bool:
 		return c.x > 2 and c.y > 2 and c.x < MAP_W - 3 and c.y < MAP_H - 3 and _walk(c) \
-			and pool_map[_idx(c.x, c.y)] == 0 and not surf_props.has(c)
+			and pool_map[_idx(c.x, c.y)] == 0 and not surf_props.has(c) and _reach(c)
 	# вершины: клетка не ниже всех в радиусе 3 и заметно выше их среднего (максимум и сумма окна 7×7 — по строкам, потом по столбцам)
 	var tops: Array = []
 	var nn := MAP_W * MAP_H
@@ -2422,7 +2483,7 @@ func _surf_landmarks() -> void:
 		var bsc := -INF
 		for t in 500:
 			var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
-			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _surf_far(c, towers, float(MAP_W) / 3.5) \
+			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, towers, float(MAP_W) / 3.5) \
 					or not _surf_far(c, taken, 8.0) or not _surf_free3(c, 1.6):
 				continue
 			var sc := _fh(c) + rng.randf() * 3.0
@@ -2440,7 +2501,7 @@ func _surf_landmarks() -> void:
 		if placed >= wd.shrines:
 			break
 		var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
 			continue
 		taken.append(c)
 		placed += 1
@@ -2451,7 +2512,7 @@ func _surf_landmarks() -> void:
 		if placed >= wd.ruins:
 			break
 		var c := Vector2i(rng.randi_range(6, MAP_W - 7), rng.randi_range(6, MAP_H - 7))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _surf_far(c, taken, 22.0):
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _reach(c) or not _surf_far(c, taken, 22.0):
 			continue
 		var ok := true
 		for dy in range(-2, 3):
@@ -2713,7 +2774,7 @@ func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 
 		var c := Vector2i(int(p.x), int(p.y))
 		if c.x < free_r + 3 or c.y < free_r + 3 or c.x >= MAP_W - free_r - 3 or c.y >= MAP_H - free_r - 3:
 			continue
-		if _fh(c) < wd.water_level + 0.8:
+		if _fh(c) < wd.water_level + 0.8 or not _reach(c):
 			continue
 		var far_ok := true
 		for o: Vector2i in away:
@@ -2731,6 +2792,31 @@ func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 
 		if ok:
 			return c
 	return Vector2i(-1, -1)
+
+# куда можно дойти от дома пешком (вверх не больше 1.3 м за клетку, вода — вплавь). Вершины гор за отвесными
+# уступами недоступны — места (вышки, сундуки, деревни, пещеры) туда не ставятся
+var surf_reach := PackedByteArray()
+func _surf_reach_fill() -> void:
+	var n := MAP_W * MAP_H
+	surf_reach = PackedByteArray()
+	surf_reach.resize(n)
+	var fh := floor_h
+	var st := PackedInt32Array([_idx(village_cell.x, village_cell.y)])
+	surf_reach[st[0]] = 1
+	while not st.is_empty():
+		var i := st[st.size() - 1]
+		st.resize(st.size() - 1)
+		var x := i % MAP_W
+		for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
+			if nb < 0 or nb >= n or surf_reach[nb] == 1 or (nb / MAP_W != i / MAP_W and nb % MAP_W != x):
+				continue
+			if pool_map[nb] == 0 and fh[nb] - fh[i] > 1.3:
+				continue
+			surf_reach[nb] = 1
+			st.append(nb)
+
+func _reach(c: Vector2i) -> bool:
+	return surf_reach.size() == MAP_W * MAP_H and surf_reach[_idx(c.x, c.y)] == 1
 
 # занятые места: деревни, башня, дом — чтобы новые места не липли к ним
 func _busy_cells() -> Array:
@@ -2882,7 +2968,7 @@ func _surf_zone_mobs() -> void:
 	for y in range(3, MAP_H - 3, 2):
 		for x in range(3, MAP_W - 3, 2):
 			var c := Vector2i(x, y)
-			if _walk(c) and not surf_props.has(c) and pool_map[_idx(x, y)] == 0 and Vector2(c).distance_to(Vector2(village_cell)) > 14.0:
+			if _walk(c) and not surf_props.has(c) and pool_map[_idx(x, y)] == 0 and _reach(c) and Vector2(c).distance_to(Vector2(village_cell)) > 14.0:
 				var near_v := false
 				for vz: Dictionary in surf_villages:
 					if Vector2(c).distance_to(Vector2(vz["cell"] as Vector2i)) < 10.0:
