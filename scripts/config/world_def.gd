@@ -59,6 +59,9 @@ extends Resource
 ## Вид надмира — сцена (по умолчанию scenes/surface_look.tscn): окружение, размытие, солнце, камера.
 ## Задана — поля неба, дымки, солнца и ambient ниже не используются. Пусто — всё собирается из полей ниже.
 @export var look_scene: PackedScene
+@export_subgroup("Только если look_scene пусто")
+## Пока look_scene задана, поля ниже НЕ действуют: небо — config/surface_env.tres → Sky → Sky Material
+## (Sky Top Color, Sky Horizon Color), дымка и ambient — там же, солнце — узел Sun в scenes/surface_look.tscn.
 @export var sky_top := Color(0.05, 0.3, 0.95)
 @export var sky_horizon := Color(0.45, 0.7, 1.0)
 @export var fog_color := Color(0.6, 0.75, 1.0)
