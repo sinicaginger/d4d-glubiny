@@ -588,6 +588,7 @@ func _world_tick(delta: float) -> void:
 			var sn := _day_sun()
 			if sn != null:
 				_cirrus_mat.set_shader_parameter("light", clampf(sn.light_energy / 2.0, 0.12, 1.0))
+	_crystal_tick(delta)
 	if is_instance_valid(mill_blades):
 		mill_blades.rotate_object_local(Vector3.FORWARD, delta * 0.6)
 	_autosave_t += delta

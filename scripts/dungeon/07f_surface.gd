@@ -156,6 +156,8 @@ func _build_surface() -> void:
 	_surf_pois()
 	_surf_landmarks()
 	_surf_field_bosses()
+	_surf_crystal()
+	_surf_sky_islands()
 	_respawn_lights()
 	_surf_mount_spawn()
 	_finish_floor()
@@ -1151,6 +1153,212 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 			mi.material_override = cm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			clouds_root.add_child(mi)
+
+# ───── КРИСТАЛЛ НАД ДЕРЕВНЕЙ ─────
+var crystal_node: Node3D
+var _crystal_y := 0.0
+
+# граненый кристалл: два шестигранных конуса основаниями друг к другу (верх длиннее), грани плоские
+func _crystal_mesh(h_up: float, h_dn: float, r: float, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 6
+	var top := Vector3(0, h_up, 0)
+	var bot := Vector3(0, -h_dn, 0)
+	for k in n:
+		var a0 := float(k) / float(n) * TAU
+		var a1 := float(k + 1) / float(n) * TAU
+		var p0 := Vector3(cos(a0) * r, 0, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, 0, sin(a1) * r)
+		for tri: Array in [[top, p1, p0], [bot, p0, p1]]:
+			var nr := ((tri[1] as Vector3) - (tri[0] as Vector3)).cross((tri[2] as Vector3) - (tri[0] as Vector3)).normalized()
+			for v: Vector3 in tri:
+				st.set_normal(-nr)
+				st.add_vertex(v)
+	st.set_material(mat)
+	return st.commit()
+
+func _surf_crystal() -> void:
+	crystal_node = null
+	var wd := _wdef()
+	if not wd.village_crystal:
+		return
+	var p := _cc(village_cell)
+	var gy := _surf_raw(p.x, p.z)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = wd.crystal_color
+	m.emission_enabled = true
+	m.emission = wd.crystal_color
+	m.emission_energy_multiplier = wd.crystal_glow * 0.3
+	m.metallic = 0.4
+	m.roughness = 0.08
+	m.rim_enabled = true
+	m.rim = 0.6
+	var root := Node3D.new()
+	world_root.add_child(root)
+	var sz := wd.crystal_size
+	var mi := MeshInstance3D.new()
+	mi.mesh = _crystal_mesh(1.5 * sz, 0.9 * sz, 0.5 * sz, m)
+	root.add_child(mi)
+	# три осколка кружат вокруг
+	for k in 3:
+		var sh := MeshInstance3D.new()
+		sh.mesh = _crystal_mesh(0.35 * sz, 0.25 * sz, 0.13 * sz, m)
+		var a := float(k) / 3.0 * TAU
+		sh.position = Vector3(cos(a) * 1.3 * sz, sin(a * 2.0) * 0.3 * sz, sin(a) * 1.3 * sz)
+		mi.add_child(sh)
+	var l := OmniLight3D.new()
+	l.light_color = wd.crystal_color
+	l.light_energy = wd.crystal_glow * 0.8
+	l.omni_range = 9.0 * sz
+	l.shadow_enabled = false
+	root.add_child(l)
+	_crystal_y = gy + wd.crystal_height
+	root.position = Vector3(p.x, _crystal_y, p.z)
+	crystal_node = root
+
+func _crystal_tick(delta: float) -> void:
+	if crystal_node == null or not is_instance_valid(crystal_node):
+		return
+	var mi := crystal_node.get_child(0) as Node3D
+	mi.rotate_y(delta * 0.8)
+	crystal_node.position.y = _crystal_y + sin(_t * 1.3) * 0.25
+
+# ───── ЛЕТАЮЩИЕ ОСТРОВА ─────
+# Столбики-кубики (крупнее, чем у земли: острова далеко): сверху трава, под ней земля, ниже скала конусом.
+# Рисуются только видимые грани. Встать можно на верх (плоский цилиндр-коллизия).
+func _surf_sky_islands() -> void:
+	var wd := _wdef()
+	if wd.sky_islands <= 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = gen_rng.randi()
+	var bs := _surf_biomes()
+	var grass: Color = bs[0].grass_color if not bs.is_empty() else Color(0.35, 0.6, 0.3)
+	var rock: Color = bs[0].cliff_color if not bs.is_empty() else Color(0.5, 0.45, 0.42)
+	var dirt := Color(0.45, 0.32, 0.22)
+	var s := _pv() * 2.0
+	var nz := FastNoiseLite.new()
+	nz.seed = rng.randi()
+	nz.frequency = 0.12
+	var placed: Array[Vector2i] = []
+	var tries := 0
+	while placed.size() < wd.sky_islands and tries < wd.sky_islands * 30:
+		tries += 1
+		var c := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
+		if Vector2(c).distance_to(Vector2(village_cell)) < 10.0:
+			continue
+		var ok := true
+		for o: Vector2i in placed:
+			if Vector2(o).distance_to(Vector2(c)) < float(MAP_W) / sqrt(float(wd.sky_islands)) * 0.6:
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(c)
+		var R := rng.randf_range(5.0, 11.0) * wd.island_size
+		var D := R * rng.randf_range(1.0, 1.6)   # глубина конуса
+		var cp := _cc(c)
+		# верх — над самой высокой землёй под островом
+		var gmax := -INF
+		for k in 9:
+			var a := float(k) / 8.0 * TAU
+			var q := cp + Vector3(cos(a), 0, sin(a)) * R * (0.0 if k == 8 else 1.0)
+			gmax = maxf(gmax, _surf_raw(q.x, q.z))
+		var top := gmax + wd.island_height + rng.randf_range(-4.0, 6.0)
+		var n := int(ceil(R * 1.25 / s))
+		var w := n * 2 + 1
+		var tops := PackedFloat32Array()
+		var bots := PackedFloat32Array()
+		tops.resize(w * w)
+		bots.resize(w * w)
+		tops.fill(-INF)
+		bots.fill(INF)
+		for iz in w:
+			for ix in w:
+				var lx := float(ix - n) * s
+				var lz := float(iz - n) * s
+				var ang := atan2(lz, lx)
+				var edge := R * (0.85 + 0.25 * nz.get_noise_2d(cos(ang) * 6.0 + float(c.x), sin(ang) * 6.0 + float(c.y)))
+				var t := sqrt(lx * lx + lz * lz) / edge
+				if t > 1.0:
+					continue
+				var depth := 1.2 + D * pow(1.0 - t, 1.4) * (0.75 + 0.35 * nz.get_noise_2d(lx * 3.0 + 50.0, lz * 3.0))
+				tops[iz * w + ix] = top
+				bots[iz * w + ix] = top - depth
+		_vox_begin()
+		var lay := func(y: float) -> Color:
+			if y > top - s * 0.5:
+				return grass
+			if y > top - 1.4:
+				return dirt
+			return rock.darkened(clampf((top - 1.4 - y) / (D * 2.0), 0.0, 0.35))
+		var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+		for iz in w:
+			for ix in w:
+				var i := iz * w + ix
+				if tops[i] == -INF:
+					continue
+				var x0 := cp.x + float(ix - n) * s - s * 0.5
+				var z0 := cp.z + float(iz - n) * s - s * 0.5
+				var tp := tops[i]
+				var bt := bots[i]
+				var gc := grass.lightened(0.04) if (ix + iz) % 2 == 0 else grass
+				_lk_quad(Vector3(x0, tp, z0), Vector3(x0 + s, tp, z0), Vector3(x0 + s, tp, z0 + s), Vector3(x0, tp, z0 + s), Vector3.UP, gc, gc, gc, gc)
+				var bc := lay.call(bt) as Color
+				_lk_quad(Vector3(x0, bt, z0), Vector3(x0 + s, bt, z0), Vector3(x0 + s, bt, z0 + s), Vector3(x0, bt, z0 + s), Vector3.DOWN, bc, bc, bc, bc)
+				for d: Vector2i in dirs:
+					var jx: int = ix + d.x
+					var jz: int = iz + d.y
+					var nb := INF   # низ соседа (нет соседа — открыто всё)
+					if jx >= 0 and jz >= 0 and jx < w and jz < w and tops[jz * w + jx] != -INF:
+						nb = bots[jz * w + jx]
+					var y1 := tp if nb == INF else minf(nb, tp)
+					if nb != INF and nb <= bt:
+						continue
+					# открытая часть бока: от низа столбика до низа соседа (или до верха, если соседа нет)
+					var ya := bt
+					var yb := tp if nb == INF else y1
+					var nrm := Vector3(d.x, 0, d.y)
+					var ax := x0 + (s if d.x > 0 else 0.0)
+					var az := z0 + (s if d.y > 0 else 0.0)
+					var ca := lay.call(yb) as Color
+					var cb := lay.call(ya) as Color
+					if d.x != 0:
+						_lk_quad(Vector3(ax, ya, z0), Vector3(ax, ya, z0 + s), Vector3(ax, yb, z0 + s), Vector3(ax, yb, z0), nrm, cb, cb, ca, ca)
+					else:
+						_lk_quad(Vector3(x0, ya, az), Vector3(x0 + s, ya, az), Vector3(x0 + s, yb, az), Vector3(x0, yb, az), nrm, cb, cb, ca, ca)
+		# пара деревьев
+		for k in rng.randi_range(0, 2):
+			var a := rng.randf() * TAU
+			var q := cp + Vector3(cos(a), 0, sin(a)) * R * rng.randf_range(0.3, 0.6)
+			var th := rng.randf_range(2.0, 3.2)
+			_vox_box(Vector3(q.x - 0.2, top, q.z - 0.2), Vector3(q.x + 0.2, top + th, q.z + 0.2), Color(0.4, 0.28, 0.17))
+			_vox_blob(Vector3(q.x, top + th + 0.6, q.z), Vector3(1.4, 1.1, 1.4), grass.darkened(0.15), rng)
+		var mi := _vox_flush()
+		if mi != null:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		# встать можно на верх
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var cyl := CylinderShape3D.new()
+		cyl.radius = R * 0.8
+		cyl.height = 1.0
+		cs.shape = cyl
+		cs.position = Vector3(cp.x, top - 0.5, cp.z)
+		body.add_child(cs)
+		world_root.add_child(body)
+		if wd.island_chests:
+			var key := "sky:" + _poi_key(c)
+			if not poi_done.has(key):
+				var nchest := interacts.size()
+				_spawn_chest(c, 2)
+				if interacts.size() > nchest:
+					var it: Dictionary = interacts[interacts.size() - 1]
+					var nd: Node3D = it["node"]
+					nd.position = Vector3(cp.x, top, cp.z)
+					it["pos"] = Vector3(cp.x, top + 0.5, cp.z)
+					it["poi"] = key
 
 # земля под ногами: HeightMapShape3D с шагом 1 м + невидимые стены по краю карты
 func _surf_collision() -> void:
@@ -2367,7 +2575,7 @@ func _mount_toggle() -> void:
 		# птица остаётся под тобой, ты — рядом
 		var side := player.global_transform.basis.x
 		var gp := player.global_position + side * 1.1
-		player.global_position = Vector3(gp.x, _surf_raw(gp.x, gp.z) + 1.0, gp.z)
+		player.global_position = Vector3(gp.x, maxf(_surf_raw(gp.x, gp.z) + 1.0, player.global_position.y), gp.z)   # на острове — не вниз
 		_mount_it["pos"] = mount_node.global_position + Vector3(0, 1.2, 0)
 		interacts.append(_mount_it)
 		_log("Птица подождёт здесь", Color(0.8, 0.9, 1.0))
@@ -2377,7 +2585,7 @@ func _mount_toggle() -> void:
 		interacts.erase(_mount_it)
 		cur_interact = {}
 		var mp := mount_node.global_position
-		player.global_position = Vector3(mp.x, _surf_raw(mp.x, mp.z) + 1.0, mp.z)
+		player.global_position = Vector3(mp.x, maxf(_surf_raw(mp.x, mp.z) + 1.0, mp.y + 0.95), mp.z)
 		_log("В седле: быстрее, прыжок выше. E — слезть", Color(0.8, 0.9, 1.0))
 
 func _mount_tick(delta: float) -> void:

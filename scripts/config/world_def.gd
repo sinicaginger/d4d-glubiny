@@ -175,6 +175,19 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var smith_dmg := 0.15       ## +урон за ступень (доля от текущего)
 @export_range(0, 20) var smith_max := 5                   ## максимум ступеней (+5)
 
+@export_group("Кристалл и острова")
+## Летающий кристалл над колодцем в центре деревни: светится, крутится и покачивается
+@export var village_crystal := true
+@export var crystal_color := Color(0.45, 0.85, 1.0)
+@export_range(0.3, 4.0, 0.05) var crystal_size := 1.0
+@export_range(1.0, 15.0, 0.1) var crystal_height := 4.5    ## на сколько выше земли висит, м
+@export_range(0.0, 8.0, 0.1) var crystal_glow := 2.0       ## сила свечения (и света вокруг)
+## Летающие острова: трава сверху, скала конусом снизу. На них можно встать — долететь на птице (пробел).
+@export_range(0, 40) var sky_islands := 8
+@export_range(0.3, 3.0, 0.05) var island_size := 1.0
+@export_range(10.0, 120.0, 1.0) var island_height := 30.0  ## верх острова над самой высокой землёй под ним, м (птица летает до mount_fly_max)
+@export var island_chests := true                         ## сундук на каждом острове — награда за полёт
+
 @export_group("Ездовая птица")
 ## Птица у деревни: E — сесть/слезть. Своя сцена — scenes/entities/mount.tscn (корень — ноги птицы, смотрит по −Z),
 ## без неё птица собирается из кубиков. Оставишь её у входа в пещеру — она там и ждёт.
