@@ -977,8 +977,8 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	sp.radial_segments = 14
-	sp.rings = 7
+	sp.radial_segments = 10   # облака далеко: шару хватает 10×5 (сглаживают нормали); 14×7 давало ~270 тыс. треугольников на небо
+	sp.rings = 5
 	var src := sp.get_mesh_arrays()
 	var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
@@ -1014,9 +1014,17 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 	var vv := PackedVector3Array()
 	var nn := PackedVector3Array()
 	var ii := PackedInt32Array()
-	for p: Array in puffs:
+	for pi in puffs.size():
+		var p: Array = puffs[pi]
 		var c: Vector3 = p[0]
 		var r: float = p[1]
+		var inside := false   # шар целиком внутри другого — не виден, не рисуем
+		for q: Array in puffs:
+			if not is_same(q, p) and (q[0] as Vector3).distance_to(c) + r <= float(q[1]) * 0.98:
+				inside = true
+				break
+		if inside:
+			continue
 		var base := vv.size()
 		for j in sv.size():
 			var v := c + sv[j] * r
@@ -1026,8 +1034,24 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 				nr = Vector3.DOWN
 			vv.append(v)
 			nn.append(nr)
-		for j in si.size():
+		for j in range(0, si.size(), 3):
+			# треугольник целиком ниже дна — вместо него плоская крышка снизу
+			if c.y + sv[si[j]].y * r < 0.0 and c.y + sv[si[j + 1]].y * r < 0.0 and c.y + sv[si[j + 2]].y * r < 0.0:
+				continue
 			ii.append(base + si[j])
+			ii.append(base + si[j + 1])
+			ii.append(base + si[j + 2])
+		if c.y < r:
+			var cr := sqrt(r * r - c.y * c.y)
+			var b0 := vv.size()
+			vv.append(Vector3(c.x, 0.0, c.z))
+			nn.append(Vector3.DOWN)
+			for k in 10:
+				var a := float(k) / 10.0 * TAU
+				vv.append(Vector3(c.x + cos(a) * cr, 0.0, c.z + sin(a) * cr))
+				nn.append(Vector3.DOWN)
+			for k in 10:
+				ii.append_array([b0, b0 + 1 + k, b0 + 1 + (k + 1) % 10])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = vv
