@@ -4,7 +4,8 @@ extends Resource
 ## Одна фаза суток (рассвет, день, закат, ночь). Между фазами всё плавно перетекает.
 ## Файл со всеми фазами: res://config/day_cycle.tres.
 
-## взять небо, туман, свет и солнце как есть из config/surface_env.tres и солнца сцены вида (обычно у «Дня»)
+## ВКЛ — все поля ниже НЕ действуют: небо, туман, свет и солнце берутся из config/surface_env.tres
+## и узла Sun в scenes/surface_look.tscn. ВЫКЛ (обычно) — действуют поля ниже.
 @export var use_scene := false
 
 @export_group("Небо")
