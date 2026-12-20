@@ -276,7 +276,8 @@ func _physics_process(delta: float) -> void:
 	var regen := STAMINA_REGEN + stam_regen_bonus
 	if blocking:
 		regen *= 0.35
-	if not sprinting and attack_cd <= 0.0:
+	_flap_t = maxf(0.0, _flap_t - delta)
+	if not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0:   # пока птица машет крыльями — не восстанавливается
 		stamina = minf(MAX_STAMINA, stamina + regen * delta)
 	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
@@ -366,6 +367,8 @@ func _process(_d: float) -> void:
 
 # ───────────────────────── ДВИЖЕНИЕ: ГРАВИТАЦИЯ, ПРЫЖОК, СТУПЕНИ, ЛЕСТНИЦЫ, ПАДЕНИЯ ─────────────────────────
 
+var _flap_t := 0.0   # >0 — птица только что махала крыльями (выносливость не восстанавливается)
+
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	var on_floor := player.is_on_floor()
 	jump_buf = maxf(0.0, jump_buf - delta)
@@ -397,6 +400,18 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump if riding else 1.0)
 			stamina -= 0.0 if riding else 4.0
 			on_floor = false
+		elif riding and not on_floor and not water and _wdef().mount_fly:
+			# полёт на птице: пробел в воздухе — взмахи вверх, без пробела — планирование
+			var wd := _wdef()
+			var gnd := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(pc)
+			var can := wd.mount_fly_cost <= 0.0 or stamina > 1.0
+			if Input.is_physical_key_pressed(KEY_SPACE) and can and feet - gnd < wd.mount_fly_max:
+				vel_y = move_toward(vel_y, wd.mount_fly_lift, maxf(wd.mount_fly_lift, CFG.gravity) * 2.0 * delta)
+				stamina = maxf(0.0, stamina - wd.mount_fly_cost * delta)
+				_flap_t = 0.2
+			else:
+				vel_y = maxf(vel_y - CFG.gravity * delta, -wd.mount_glide)
+			fall_peak = player.global_position.y   # планирование — падения нет
 		elif on_floor and vel_y <= 0.0:
 			vel_y = -1.0
 		else:

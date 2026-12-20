@@ -842,6 +842,7 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 
 const FAR_SKIP := 70.0   # м: дальше враги спят и не рисуются (на поверхности их сотни)
 var _att_prev := 0
+var _sep_prev: Array = []   # враги, которых в прошлом кадре расталкивали (не спят и рядом)
 var _shoot_prev := 0
 
 func _update_enemies(delta: float) -> void:
@@ -854,6 +855,8 @@ func _update_enemies(delta: float) -> void:
 	shooters_now = _shoot_prev
 	var att_n := 0
 	var shoot_n := 0
+	var sep: Array = _sep_prev
+	var sep_now: Array = []
 	for i in range(enemies.size() - 1, -1, -1):
 		if i >= enemies.size() or scr == "end":   # герой погиб посреди цикла — список врагов уже очищен
 			break
@@ -1016,13 +1019,15 @@ func _update_enemies(delta: float) -> void:
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 			_enemy_ai(e, en, pos, dir, dist, delta * sl)
 			pos = en.global_position
-		# не налезать друг на друга
-		for o: Dictionary in enemies:
+		# не налезать друг на друга: сверяемся только с теми, кто в прошлом кадре дошёл до этого места
+		# (на надмире врагов ~600; обход всех для каждого стоил ~1 мс на врага)
+		sep_now.append(e)
+		for o: Dictionary in sep:
 			if is_same(o, e):
 				continue
-			var on: Node3D = o["node"]
-			if not is_instance_valid(on):
+			if not is_instance_valid(o["node"]):   # убит или этаж сменился с прошлого кадра
 				continue
+			var on: Node3D = o["node"]
 			var dd := pos - on.global_position
 			dd.y = 0.0
 			var md := rad + float(o["rad"])
@@ -1045,6 +1050,7 @@ func _update_enemies(delta: float) -> void:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
 	_att_prev = att_n
 	_shoot_prev = shoot_n
+	_sep_prev = sep_now
 
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:

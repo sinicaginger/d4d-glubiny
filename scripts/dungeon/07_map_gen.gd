@@ -527,27 +527,63 @@ func _carve_tunnel_main(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 
 func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32Array:
 	# toward=false: куда можно дойти ИЗ from; toward=true: откуда можно прийти В from (поток для врагов)
+	# Всё на индексах и локальных массивах: на надмире зовётся при каждом шаге героя на новую клетку,
+	# через _walk/_fh/_can_step обход радиуса 34 стоил 10–20 мс кадра.
+	var w := MAP_W
+	var h := MAP_H
 	var d := PackedInt32Array()
-	d.resize(MAP_W * MAP_H)
+	d.resize(w * h)
 	d.fill(-1)
 	if not _walk(from):
 		return d
-	d[_idx(from.x, from.y)] = 0
-	var q: Array[Vector2i] = [from]
+	var gr := grid
+	var fh := floor_h
+	var has_fh := fh.size() == w * h
+	var links := not climb_links.is_empty()
+	var down := 4.6
+	var q := PackedInt32Array()
+	q.resize(mini(w * h, (2 * maxd + 1) * (2 * maxd + 1)))
+	var qn := 1
+	var i0 := from.y * w + from.x
+	q[0] = i0
+	d[i0] = 0
 	var head_i := 0
-	while head_i < q.size():
-		var c: Vector2i = q[head_i]
+	while head_i < qn:
+		var ci := q[head_i]
 		head_i += 1
-		var cd := d[_idx(c.x, c.y)]
+		var cd := d[ci]
 		if cd >= maxd:
 			continue
-		for n: Vector2i in N4:
-			var nc := c + n
-			if not _walk(nc) or d[_idx(nc.x, nc.y)] >= 0:
+		var cx := ci % w
+		var cy := ci / w
+		var ch := fh[ci] if has_fh else 0.0
+		for k in 4:
+			var nx := cx
+			var ny := cy
+			if k == 0:
+				nx += 1
+			elif k == 1:
+				nx -= 1
+			elif k == 2:
+				ny += 1
+			else:
+				ny -= 1
+			if nx < 0 or ny < 0 or nx >= w or ny >= h:
 				continue
-			if (toward and _can_step(nc, c, up)) or (not toward and _can_step(c, nc, up)):
-				d[_idx(nc.x, nc.y)] = cd + 1
-				q.append(nc)
+			var ni := ny * w + nx
+			if d[ni] >= 0 or gr[ni] != FLOOR:
+				continue
+			var nh := fh[ni] if has_fh else 0.0
+			var dh := (ch - nh) if toward else (nh - ch)
+			var ok := dh <= up and dh >= -down
+			if not ok and links:
+				ok = _linked(Vector2i(cx, cy), Vector2i(nx, ny))
+			if ok:
+				d[ni] = cd + 1
+				if qn >= q.size():
+					q.resize(q.size() * 2)
+				q[qn] = ni
+				qn += 1
 	return d
 
 func _wall_neighbors(c: Vector2i) -> int:

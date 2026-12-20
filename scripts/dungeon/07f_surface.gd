@@ -1075,7 +1075,9 @@ class SBuf:
 		quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, col, col)
 
 func _surf_level(d: int) -> int:
-	var wd := _wdef()
+	return _surf_lvl_wd(_wdef(), d)
+
+func _surf_lvl_wd(wd: WorldDef, d: int) -> int:
 	if d <= wd.lod_near:
 		return 1
 	if d <= wd.lod_mid:
@@ -1124,14 +1126,27 @@ func _surf_stream(delta: float) -> void:
 		_surf_t = 0.0
 		_surf_pc = pk
 		_surf_queue.clear()
+		# ключ сортировки — одно число (расстояние² × 2^20 + номер куска): встроенная сортировка вместо лямбды
+		# (на большой карте ~1300 кусков сортировка лямбдой стоила ~5 мс при каждом переходе на новый кусок)
+		var wd := _wdef()
+		var keys := PackedInt64Array()
 		for cy in range(0, MAP_H, 8):
 			for cx in range(0, MAP_W, 8):
 				var key := Vector2i(cx, cy)
 				var cur := int(surf_lod.get(key, 0))   # 0 — ещё не построен
-				if cur != _surf_want_h(key, pc, cur if cur > 0 else 8):
-					_surf_queue.append(key)
-		_surf_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-			return (a - pc).length_squared() < (b - pc).length_squared())
+				var cmp := cur if cur > 0 else 8
+				var d := maxi(absi(cx / 8 - pk.x), absi(cy / 8 - pk.y))
+				var w := _surf_lvl_wd(wd, d)
+				if w > cmp and _surf_lvl_wd(wd, d - 1) <= cmp:
+					w = cmp
+				if cur != w:
+					var dx := cx - pc.x
+					var dy := cy - pc.y
+					keys.append((dx * dx + dy * dy) * 1048576 + (cy / 8) * 1024 + cx / 8)
+		keys.sort()
+		for k: int in keys:
+			var lo := k & 1048575
+			_surf_queue.append(Vector2i((lo & 1023) * 8, (lo >> 10) * 8))
 	# готовые куски — на место
 	# готовые куски ставим, пока укладываемся в ~3 мс кадра (не меньше SURF_APPLY)
 	var t0 := Time.get_ticks_usec()
@@ -1149,10 +1164,16 @@ func _surf_stream(delta: float) -> void:
 			WorkerThreadPool.wait_for_task_completion(int(_surf_jobs[key]))   # уже готова: только освобождает задачу
 			_surf_jobs.erase(key)
 		if int(r[2]) == _surf_gen:
+			var nv := (r[3] as SBuf).vv.size()
+			# за кадр — не больше ~30 тыс. вершин (сборка меша ≈ 1 мс на 10–15 тыс. вершин); тяжёлый кусок идёт один
+			if n_vtx > 0 and n_vtx + nv > 30000:
+				_surf_mx.lock()
+				_surf_ready.push_front(r)
+				_surf_mx.unlock()
+				break
 			_surf_chunk_apply(key, int(r[1]), r[3])
-			n_vtx += (r[3] as SBuf).vv.size()
-		# за кадр — не больше ~50 тыс. вершин и ~3 мс (кусок с горой вблизи — до 60 тыс. вершин, он идёт один)
-		if n_vtx > 50000 or Time.get_ticks_usec() - t0 > 3000:
+			n_vtx += nv
+		if n_vtx > 30000 or Time.get_ticks_usec() - t0 > 3000:
 			break
 	# перекраска (поменяли цвета в world.tres): все куски заново, ближние первыми
 	var guard := _surf_redo.size()
