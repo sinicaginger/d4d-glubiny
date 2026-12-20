@@ -53,6 +53,8 @@ extends Resource
 @export var hero_model: PackedScene
 @export_range(0.05, 10.0, 0.05) var hero_model_scale := 1.0   ## масштаб модели
 @export_range(-180.0, 180.0, 5.0) var hero_model_yaw := 0.0   ## поворот, если модель смотрит не туда (обычно 0 или 180)
+@export_range(-5.0, 5.0, 0.01) var hero_model_offset_y := 0.0   ## поднять/опустить модель, м
+@export var hero_model_feet := true   ## сама ставит ноги модели на пол (по нижней точке модели)
 @export var hero_model_weapon := true             ## рисовать оружие в руке поверх модели (картинкой)
 ## анимации из AnimationPlayer внутри модели (имена как в модели; пусто — не играть)
 @export var anim_idle := "idle"

@@ -512,10 +512,51 @@ func _tp_build() -> void:
 		model.name = "Model"
 		model.scale = Vector3.ONE * CFG.hero_model_scale
 		model.rotation.y = deg_to_rad(CFG.hero_model_yaw)
+		_tp_strip_physics(model)
 		tp_root.add_child(model)
+		var lift := CFG.hero_model_offset_y
+		if CFG.hero_model_feet:
+			var bb := _tp_aabb(model, Transform3D(Basis.from_scale(model.scale), Vector3.ZERO))
+			if bb.size != Vector3.ZERO:
+				lift -= bb.position.y
+		model.position.y = lift
 		body.visible = false
 		wpn.set_meta("hide", not CFG.hero_model_weapon)
 	world_root.add_child(tp_root)
+
+# у модели не должно быть своих тел и коллизий: герой на них встаёт и его выталкивает вверх
+func _tp_strip_physics(n: Node) -> void:
+	for ch in n.get_children():
+		_tp_strip_physics(ch)
+	if n is CollisionObject3D:
+		(n as CollisionObject3D).collision_layer = 0
+		(n as CollisionObject3D).collision_mask = 0
+		if n is RigidBody3D:
+			(n as RigidBody3D).freeze = true
+		if n is PhysicsBody3D or n is Area3D:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+	elif n is CollisionShape3D or n is CollisionPolygon3D:
+		n.set("disabled", true)
+	elif n is AnimationMixer:
+		(n as AnimationMixer).root_motion_track = NodePath()
+
+# рамка всех мешей модели в осях tp_root (по ней ноги ставятся на пол)
+func _tp_aabb(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	var any := false
+	if n is VisualInstance3D and n is GeometryInstance3D:
+		var b := xf * (n as VisualInstance3D).get_aabb()
+		out = b
+		any = true
+	for ch in n.get_children():
+		var cx := xf
+		if ch is Node3D:
+			cx = xf * (ch as Node3D).transform
+		var b2 := _tp_aabb(ch, cx)
+		if b2.size != Vector3.ZERO:
+			out = out.merge(b2) if any else b2
+			any = true
+	return out
 
 # своя модель героя: поле hero_model в «Камера», иначе models/hero_<класс>.vox / models/hero.vox
 func _tp_model() -> Node3D:

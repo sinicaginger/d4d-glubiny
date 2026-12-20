@@ -568,6 +568,8 @@ game_config → «Камера»:
 - `hero_model` — перетащите .glb / .gltf / .fbx / .tscn. Спрайт героя прячется.
 - `hero_model_scale`, `hero_model_yaw` — размер и поворот, если модель смотрит не туда.
 - Анимации берутся из AnimationPlayer внутри модели по именам `anim_idle`, `anim_walk`, `anim_run`, `anim_jump`, `anim_attack` (по умолчанию idle / walk / run / jump / attack). Нет такой — остаётся текущая.
+- `hero_model_feet` — сама ставит ноги модели на пол; `hero_model_offset_y` — поднять или опустить вручную.
+- Коллизии и физические тела внутри модели игра отключает (иначе герой на них встаёт и взлетает), root motion тоже.
 - `hero_model_weapon` — показывать ли спрайт оружия поверх модели.
 - Без `hero_model` игра ищет `models/hero_<класс>.vox`, потом `models/hero.vox`.
 
