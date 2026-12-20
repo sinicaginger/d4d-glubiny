@@ -1,12 +1,17 @@
-[gd_resource type="Resource" script_class="ZoneDef" format=3]
+[gd_resource type="Resource" script_class="ZoneDef" format=3 uid="uid://e71vlcwnccd4"]
 
-[ext_resource type="Script" path="res://scripts/config/zone_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1_6uy6x"]
+
+[sub_resource type="Resource" id="Resource_5wft7"]
+script = ExtResource("1_6uy6x")
+tree_chance = 0.0
+metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]
 script = ExtResource("1")
 title = "Родные луга"
-from = 0.0
-level = 1
+biome = SubResource("Resource_5wft7")
 level_span = 2
 mobs = Array[String](["slime", "slime", "rat"])
 packs = 14
