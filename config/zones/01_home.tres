@@ -9,4 +9,4 @@ from = 0.0
 level = 1
 level_span = 2
 mobs = Array[String](["slime", "slime", "rat"])
-packs = 10
+packs = 14

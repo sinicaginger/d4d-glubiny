@@ -49,13 +49,18 @@ extends Resource
 @export_group("Биомы")
 @export var biomes: Array[SurfaceBiomeDef] = []
 
-@export_group("Путешествие")
-## родная деревня и башня колдуна — в долях карты (0..1). Между ними — земли (config/zones), всё дальше и опаснее
-@export var home_pos := Vector2(0.5, 0.86)
-@export var tower_pos := Vector2(0.5, 0.1)
-## подземелье за дверью башни (на последнем этаже — колдун). Пусто — config/locations/wizard.tres
+@export_group("Открытый мир")
+## родная деревня (старт) — в долях карты (0..1). Земли (config/zones) — кольцами вокруг неё во все стороны:
+## чем дальше от дома, тем выше уровень. Идти можно куда угодно с самого начала
+@export var home_pos := Vector2(0.5, 0.5)
+@export_range(0.0, 0.5, 0.01) var land_warp := 0.14       ## неровность границ земель (0 — ровные кольца)
+@export_range(0.5, 4.0, 0.1) var mob_density := 1.0       ## множитель стай во всех землях
+@export_range(0.0, 0.5, 0.01) var elite_chance := 0.1     ## доля стай с элитным (крупнее, сильнее, больше золота и опыта)
+@export var wizard_tower := true                          ## башня колдуна — одно из мест на карте (подземелье внутри)
+@export_range(0.1, 1.0, 0.01) var wizard_ring := 0.62     ## на какой доле пути от дома до края стоит башня
+## подземелье за дверью башни. Пусто — config/locations/wizard.tres
 @export var final_location: LocationDef
-@export_range(0, 10) var shards_needed := 3               ## осколков печати, чтобы открыть башню (роняют боссы земель)
+@export_range(0, 10) var shards_needed := 0               ## осколков печати, чтобы открыть башню (0 — открыта всегда)
 
 @export_group("День и ночь")
 @export var day_night := true
@@ -106,9 +111,9 @@ extends Resource
 
 @export_group("Находки на поверхности")
 ## сундуки на вершинах холмов: видно издалека и на карте, лезть — награда. Открытые не появляются снова
-@export_range(0, 60) var hill_chests := 14
+@export_range(0, 60) var hill_chests := 36
 ## лагеря врагов: костёр, палатки, стая побольше и сундук получше
-@export_range(0, 30) var camps := 6
+@export_range(0, 60) var camps := 18
 @export_range(2, 10) var camp_mobs := 4                   ## врагов в лагере
 
 @export_group("Мир: что искать")
@@ -127,12 +132,12 @@ extends Resource
 @export_range(0, 4) var road_relief := 0                  ## кочки на дороге, ± кубиков (0 — гладкая)
 @export var road_relief_noise: FastNoiseLite              ## шум кочек дороги (пусто — свой мелкий)
 ## смотровые вышки на холмах: залезь по лестнице — на карте откроется большая округа
-@export_range(0, 12) var towers := 4
+@export_range(0, 20) var towers := 7
 @export_range(10, 80) var tower_reveal := 40              ## радиус, клеток
 ## святилища: один раз на героя — благословение навсегда (урон, здоровье, крит, скорость или броня)
-@export_range(0, 20) var shrines := 5
+@export_range(0, 40) var shrines := 12
 ## руины: остатки стен, внутри сундук получше и страж (враг сильнее обычных)
-@export_range(0, 12) var ruins := 4
+@export_range(0, 30) var ruins := 10
 
 @export_group("Кузнец")
 ## в таверне: улучшить оружие в руке за золото. Цена = smith_cost × smith_growth^(уровень заточки)
