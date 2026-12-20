@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "shaft"
 title = "Шахта"
+what_inside = "Шахта: спуск по краю спиралью (шаг 0.5 м), дно на 8 м ниже, там хороший сундук и в 50% алтарь."
 weight = 0.6
 min_floor = 1
 max_per_floor = 1

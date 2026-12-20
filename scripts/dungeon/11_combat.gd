@@ -31,7 +31,7 @@ func _attack() -> void:
 	var dmg: float = float(w["dmg"]) + float(level - 1) * 0.5
 	var rate: float = maxf(0.3, float(S.get("rate", 1.0)))
 	var dir := -cam.global_transform.basis.z
-	var from := cam.global_position + dir * 0.6 + Vector3(0, -0.15, 0)
+	var from := _eye() + dir * 0.6 + Vector3(0, -0.15, 0)
 	match typ:
 		"magic":
 			var mc: float = float(w["mana"]) * (0.6 if bool(S.get("grimoire", false)) else 1.0)
@@ -168,7 +168,7 @@ func _do_melee_hit() -> void:
 		if tl == ROCK:
 			# удар по стене выбивает воксели там, куда смотрит камера
 			var cf := -cam.global_transform.basis.z
-			var hp3 := _ray_solid(cam.global_position, cf, reach + 0.8)
+			var hp3 := _ray_solid(_eye(), cf, reach + 0.8)
 			var dr := CFG.melee_dig_radius * clampf(dmg / 8.0, 0.7, 1.8) * sqrt(float(w.get("dig", 1.0)))
 			if hp3 != Vector3.INF and _dig(hp3 + cf * 0.15, dr):
 				hit_any = true
@@ -511,7 +511,7 @@ func _update_pickups(delta: float) -> void:
 		if float(pk["t"]) > 0.0 or vdy > 1.7:
 			continue
 		if kind == "item":
-			if not bool(pk.get("thrown", false)) and d.length() < 0.9:
+			if CFG.auto_pickup and not bool(pk.get("thrown", false)) and d.length() < 0.9:
 				if _add_to_inv_check(pk["item"]):
 					_take_item(pk)
 				elif not bool(pk.get("full_warned", false)):
@@ -836,7 +836,7 @@ func _throw_bomb() -> void:
 	spr.shaded = false
 	b.add_child(spr)
 	var dir := -cam.global_transform.basis.z
-	b.position = cam.global_position + dir * 0.6
+	b.position = _eye() + dir * 0.6
 	world_root.add_child(b)
 	b.linear_velocity = dir * 11.0 + Vector3(0, 3.0, 0) + player.velocity * 0.5
 	b.angular_velocity = Vector3(randf_range(-5, 5), 0, randf_range(-5, 5))

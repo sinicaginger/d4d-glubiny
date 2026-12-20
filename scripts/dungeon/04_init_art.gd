@@ -12,6 +12,9 @@ func _ready() -> void:
 	if ResourceLoader.exists(SPR + "slime.png"):
 		tex_slime = load(SPR + "slime.png")
 	_init_scene()
+	# на наклоне лестничного марша вверх и вниз одна скорость (без этого вверх медленнее)
+	player.floor_constant_speed = true
+	player.floor_max_angle = maxf(player.floor_max_angle, deg_to_rad(46.0))
 	_init_hud()
 	_init_inventory()
 	_connect_ui()
@@ -294,6 +297,15 @@ func _init_inventory() -> void:
 	held_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inv_root.add_child(held_icon)
 
-func _say(text: String, t := 2.5) -> void:
+# сообщение в лог слева внизу (hud.tscn → %Log)
+func _say(text: String, _t := 2.5, col := Color(1, 1, 1)) -> void:
+	if hud_ui != null and hud_ui.has_method("add_log"):
+		hud_ui.add_log(text, col)
+	else:
+		banner_text = text
+		banner_t = _t
+
+# крупная надпись сверху — только название этажа
+func _title(text: String, t := 3.0) -> void:
 	banner_text = text
 	banner_t = t

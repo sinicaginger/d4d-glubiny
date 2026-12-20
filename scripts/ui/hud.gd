@@ -26,6 +26,63 @@ func set_interact(text: String) -> void:
 	%Interact.text = text
 	%Interact.visible = text != ""
 
+## ЛОГ слева внизу (узел %Log, VBoxContainer): видно log_lines строк, новая — снизу.
+## Чем выше строка, тем прозрачнее; самая верхняя исчезает, когда приходит новая.
+## Строка ещё и гаснет сама через log_time секунд (0 — не гаснет). Шрифт/цвет — тема, вариант SmallLabel.
+var log_lines := 5
+var log_time := 8.0
+var _log_age: Array[float] = []
+
+func add_log(text: String, col := Color.WHITE) -> void:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null:
+		return
+	for line in text.split("\n", false):
+		var l := Label.new()
+		l.theme_type_variation = &"SmallLabel"
+		l.text = line
+		l.add_theme_color_override("font_color", col)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		l.add_theme_constant_override("shadow_offset_x", 1)
+		l.add_theme_constant_override("shadow_offset_y", 1)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(l)
+		_log_age.append(0.0)
+	while box.get_child_count() > log_lines:
+		var old := box.get_child(0)
+		box.remove_child(old)
+		old.queue_free()
+		_log_age.pop_front()
+	_log_fade()
+
+func clear_log() -> void:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null:
+		return
+	for ch in box.get_children():
+		box.remove_child(ch)
+		ch.queue_free()
+	_log_age.clear()
+
+func _log_fade() -> void:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null:
+		return
+	var n := box.get_child_count()
+	for i in n:
+		var from_bottom := n - 1 - i
+		var a := 1.0 - float(from_bottom) / float(maxi(1, log_lines)) * 0.85   # снизу 1.0, сверху ~0.3
+		if log_time > 0.0 and i < _log_age.size():
+			a *= clampf((log_time - _log_age[i]) / 1.0, 0.0, 1.0)            # последняя секунда — гаснет
+		(box.get_child(i) as CanvasItem).modulate.a = a
+
+func _process(delta: float) -> void:
+	if _log_age.is_empty():
+		return
+	for i in _log_age.size():
+		_log_age[i] += delta
+	_log_fade()
+
 func set_banner(text: String, alpha: float) -> void:
 	%Banner.text = text
 	%Banner.modulate.a = clampf(alpha, 0.0, 1.0)
@@ -48,6 +105,9 @@ func set_play_visible(on: bool) -> void:
 	%Bars.visible = on
 	%Crosshair.visible = on
 	%Bottom.visible = on
+	var lg := get_node_or_null("%Log")
+	if lg != null:
+		lg.visible = on
 	if not on:
 		%Interact.visible = false
 		%Boss.visible = false

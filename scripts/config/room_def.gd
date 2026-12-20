@@ -9,6 +9,8 @@ extends Resource
 	"gauntlet", "vault", "arena", "barracks", "gallery", "shaft", "collapsed", "grove", "library", "chasm_bridge", "shrine")
 var id := "hall"
 @export var title := "Зал"
+## что в комнате (описание для тебя, на игру не влияет; правила обстановки — 08b_rooms.gd → _furnish_rooms)
+@export_multiline var what_inside := ""
 @export_range(0.0, 10.0, 0.1) var weight := 1.0      ## как часто встречается (0 — никогда)
 @export var min_floor := 1                           ## с какого этажа (сквозной номер с учётом сложности локации)
 @export var max_per_floor := 3                       ## не больше стольких на этаже

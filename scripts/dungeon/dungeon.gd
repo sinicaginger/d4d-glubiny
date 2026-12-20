@@ -77,6 +77,9 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_R and CFG.r_restart:
 		_build_floor()   # тот же этаж заново, новая раскладка (герой и вещи те же)
 		_say("Этаж перезапущен", 1.2)
+	elif k == KEY_F5:
+		tp_on = not tp_on
+		tp_dist = 0.0
 	elif k == KEY_V:
 		_kick()
 	elif k == KEY_SPACE:
@@ -316,6 +319,7 @@ func _physics_process(delta: float) -> void:
 				break
 
 func _process(_d: float) -> void:
+	_tp_update(_d)
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()
@@ -431,3 +435,99 @@ func _climb_zone() -> Dictionary:
 			continue
 		return cz
 	return {}
+
+# ───────────────────────── ВИД ОТ ТРЕТЬЕГО ЛИЦА (F5) ─────────────────────────
+# Камера отъезжает назад вдоль взгляда (не сквозь стены: луч до препятствия), героя видно спрайтом:
+# стоит — hero, идёт — hero_w1/hero_w2 по очереди, в руке — текущее оружие. С воксельными спрайтами
+# (sprite_look) герой тоже из кубиков и смотрит туда же, куда смотришь ты.
+
+const TP_CLASS_COLORS := {
+	"warrior": {"A": Color(0.62, 0.64, 0.7), "L": Color(0.35, 0.33, 0.38), "W": Color(0.85, 0.7, 0.25)},
+	"mage": {"A": Color(0.25, 0.32, 0.72), "L": Color(0.2, 0.24, 0.55), "W": Color(0.9, 0.85, 0.4)},
+	"ranger": {"A": Color(0.3, 0.52, 0.28), "L": Color(0.42, 0.3, 0.18), "W": Color(0.75, 0.6, 0.3)},
+	"rogue": {"A": Color(0.26, 0.23, 0.3), "L": Color(0.18, 0.16, 0.2), "W": Color(0.7, 0.2, 0.25)},
+}
+
+func _tp_class_id() -> String:
+	var cd: HeroClassDef = CLASSES[cls].get("def") if CLASSES.size() > cls else null
+	return cd.id if cd != null else "warrior"
+
+func _tp_tex(frame: String) -> Texture2D:
+	var cid := _tp_class_id()
+	var own := SPR + "hero_%s%s.png" % [cid, frame]   # например sprites/hero_mage_back_w1.png
+	if ResourceLoader.exists(own):
+		return load(own)
+	return _tex("hero" + frame, TP_CLASS_COLORS.get(cid, {}))
+
+func _tp_build() -> void:
+	tp_root = Node3D.new()
+	tp_root.name = "HeroThirdPerson"
+	var body := Sprite3D.new()
+	body.name = "Body"
+	body.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	body.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	body.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	body.shaded = false   # фонарь светит вперёд, со спины герой был бы чёрным
+	body.texture = _tp_tex("")
+	body.pixel_size = 1.75 / float(body.texture.get_height())
+	body.position.y = 0.875
+	tp_root.add_child(body)
+	var wpn := Sprite3D.new()
+	wpn.name = "Weapon"
+	wpn.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	wpn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	wpn.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	wpn.shaded = true
+	wpn.pixel_size = 0.03
+	tp_root.add_child(wpn)
+	world_root.add_child(tp_root)
+
+func _tp_update(delta: float) -> void:
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop") and falling <= 0.0
+	if not on:
+		if tp_root != null and is_instance_valid(tp_root):
+			tp_root.visible = false
+		return
+	if tp_root == null or not is_instance_valid(tp_root) or tp_root.get_parent() != world_root:
+		_tp_build()
+	tp_root.visible = true
+	var feet := player.global_position - Vector3(0, 0.9, 0)
+	tp_root.global_position = feet
+	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
+	tp_root.set_meta("fixed_yaw", player.rotation.y + PI)   # воксельный герой смотрит туда же, куда ты
+	# шаги
+	var hv := Vector2(player.velocity.x, player.velocity.z).length()
+	var body := tp_root.get_node("Body") as Sprite3D
+	# камера всегда позади — герой виден со спины (hero_back*); спереди (hero*) — на экране выбора и т. п.
+	var pre := "_back"
+	if hv > 0.5 and player.is_on_floor():
+		tp_anim += delta * hv * 1.1
+		body.texture = _tp_tex(pre + ("_w1" if int(tp_anim) % 2 == 0 else "_w2"))
+	else:
+		body.texture = _tp_tex(pre)
+	body.modulate = Color(1.0, 0.45, 0.45) if iframes > 0.0 and iframes < 5.0 and fmod(_t, 0.2) < 0.1 else Color(0.85, 0.85, 0.85)
+	# оружие в правой руке; замах — вперёд и вверх
+	var wpn := tp_root.get_node("Weapon") as Sprite3D
+	var w := _weapon()
+	wpn.visible = not w.is_empty()
+	if wpn.visible:
+		wpn.texture = _item_tex(w)
+		var sw := clampf(swing_t, 0.0, 1.0)
+		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
+	# камера: назад вдоль взгляда, но не дальше стены
+	var want := CFG.tp_distance
+	var hp := head.global_position
+	var back := head.global_transform.basis.z
+	var side := head.global_transform.basis.x
+	var target := hp + back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side
+	var q := PhysicsRayQueryParameters3D.create(hp, target)
+	q.exclude = [player.get_rid()]
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	var dist := want
+	if not hit.is_empty():
+		dist = maxf(0.3, hp.distance_to(hit["position"]) - 0.25)
+	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
+	var k := tp_dist / maxf(0.01, want)
+	cam.position = head.global_transform.basis.inverse() * ((back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side) * k)
+	# камера совсем близко — героя не рисуем, иначе он закроет экран
+	tp_root.visible = tp_dist > 0.9

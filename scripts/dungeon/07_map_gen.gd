@@ -406,6 +406,14 @@ func _corr_inset() -> float:
 	return clampf((float(_corr_cells()) * CELL - CFG.corridor_width) * 0.5, 0.0, 0.9)
 
 # этаж локации 1..3 (дальше — как 3-й) → индекс для настроек «Этажи»
+# длина марша на один ярус в клетках: не меньше flight_cells и такая, чтобы уклон был не круче flight_max_deg
+func _flight_n() -> int:
+	return maxi(CFG.flight_cells, int(ceil(CFG.zone_drop / (CELL * tan(deg_to_rad(CFG.flight_max_deg))) - 0.001)))
+
+# глаза героя: откуда бьют, стреляют и строят (в виде от 3-го лица камера позади, а глаза — в голове)
+func _eye() -> Vector3:
+	return head.global_position if tp_on else cam.global_position
+
 func _floor_idx() -> int:
 	return clampi(run_floor - 1, 0, 2)
 
@@ -550,7 +558,7 @@ func _add_closets() -> Array[Dictionary]:
 	var rng := gen_rng
 	closet_cells.clear()
 	var out: Array[Dictionary] = []
-	var want := 3 + mini(floor_level, 3)
+	var want := CFG.closets_base + mini(floor_level, CFG.closets_extra_max)
 	var tries := 0
 	while out.size() < want and tries < 600:
 		tries += 1
@@ -1010,11 +1018,11 @@ func _barrel_near(c: Vector2i) -> bool:
 	return false
 
 func _spawn_barrel(c: Vector2i, _offset := Vector3.ZERO, crate := false, explosive := false) -> bool:
-	if not _walk(c) or _barrel_near(c) or flight_at.has(c):
+	if not _walk(c) or _barrel_near(c) or _has_prop(c):
 		return false
 	var p := _cc(c)
 	if not crate and not explosive:
-		explosive = randf() < 0.1
+		explosive = randf() < CFG.explosive_share
 	var path := "res://scenes/entities/%s.tscn" % ("crate" if crate else ("barrel_explosive" if explosive else "barrel"))
 	var b := _inst(path)
 	if b == null:
@@ -1027,6 +1035,10 @@ func _spawn_barrel(c: Vector2i, _offset := Vector3.ZERO, crate := false, explosi
 
 func _spawn_chest(c: Vector2i, quality: int, _face := Vector2i.ZERO) -> void:
 	# сундук — сцена scenes/entities/chest.tscn (Sprite — закрытый, Open — открытый)
+	if _has_prop(c):
+		c = _spot_near(c, false)   # на месте уже что-то стоит — ставим рядом
+		if c.x < 0:
+			return
 	var p := _cc(c)
 	var b := _inst("res://scenes/entities/chest.tscn")
 	b.position = p
@@ -1090,13 +1102,39 @@ func _spawn_stalagmite(c: Vector2i, th: Dictionary) -> void:
 	b.add_child(m)
 	world_root.add_child(b)
 
+# клетка занята: ступени, сундук/алтарь/торговец/люк (interacts), бочка, низ или верх лестницы/лианы
 func _has_prop(c: Vector2i) -> bool:
 	if flight_at.has(c):
 		return true   # на ступенях ничего не ставим
 	for it: Dictionary in interacts:
 		if _cell_of(it["pos"]) == c:
 			return true
+	for b: Dictionary in barrels:
+		if _cell_of(b["pos"]) == c:
+			return true
+	for cz: Dictionary in climbs:
+		if cz.get("a") == c or cz.get("b") == c:
+			return true
 	return false
+
+# свободная клетка для вещи рядом с c: пол, не лужа, не яма, ничего не стоит, высота как у c (не через обрыв)
+func _spot_near(c: Vector2i, avoid_closets := true) -> Vector2i:
+	var h := _fh(c) if _inb(c.x, c.y) else 0.0
+	for r in range(0, 5):
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				if maxi(absi(x), absi(y)) != r:
+					continue
+				var n := c + Vector2i(x, y)
+				if not _walk(n) or _has_prop(n) or n == start_cell or n == stairs_cell:
+					continue
+				var i := _idx(n.x, n.y)
+				if pool_map[i] == 1 or (hole_map.size() > i and hole_map[i] == 1) or absf(_fh(n) - h) > 0.01:
+					continue
+				if avoid_closets and closet_cells.has(n) and n != c:
+					continue
+				return n
+	return Vector2i(-1, -1)
 
 func _los(a: Vector3, b: Vector3) -> bool:
 	var d := b - a
@@ -1164,8 +1202,14 @@ func _free_at(p: Vector3, rad: float) -> bool:
 	return true
 
 # то же для существа на высоте from_h: не залезает выше climb (кроме лестниц) и не прыгает в обрывы глубже drop
+# пол для врагов: в луже/озере — уровень жидкости (бредут по воде и выходят на берег, а не застревают на дне)
+func _efh(c: Vector2i) -> float:
+	if _inb(c.x, c.y) and pool_map.size() > 0 and pool_map[_idx(c.x, c.y)] == 1 and liquid_lvl.has(c):
+		return float(liquid_lvl[c])
+	return _fh(c)
+
 func _free_at_h(p: Vector3, rad: float, from_c: Vector2i, climb: float, drop: float) -> bool:
-	var fh := _fh(from_c)
+	var fh := _efh(from_c)
 	for o in [Vector2(-rad, -rad), Vector2(rad, -rad), Vector2(-rad, rad), Vector2(rad, rad), Vector2.ZERO]:
 		var q := Vector2(p.x, p.z) + (o as Vector2)
 		var c := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
@@ -1173,7 +1217,7 @@ func _free_at_h(p: Vector3, rad: float, from_c: Vector2i, climb: float, drop: fl
 			return false
 		if c == from_c:
 			continue
-		var dh := _fh(c) - fh
+		var dh := _efh(c) - fh
 		if (dh > climb or dh < -drop) and not _linked(from_c, c):
 			return false
 	return true

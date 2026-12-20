@@ -150,6 +150,26 @@ func _vs_grid_mesh(w: int, h: int, d: int, cols: PackedColorArray, k: float, fli
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return mesh
 
+# лестница/лиана/верёвка объёмными кубиками: картинка повторена tiles раз по высоте и выдавлена
+func _vs_climb_mesh(tex: Texture2D, tiles: int) -> ArrayMesh:
+	var key := "climb|%d|%d" % [tex.get_rid().get_id(), tiles]
+	if _vs_mesh_cache.has(key):
+		return _vs_mesh_cache[key]
+	var img := tex.get_image()
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var big := Image.create(w, h * tiles, false, Image.FORMAT_RGBA8)
+	img.convert(Image.FORMAT_RGBA8)
+	for t in tiles:
+		big.blit_rect(img, Rect2i(0, 0, w, h), Vector2i(0, t * h))
+	var mesh := _vs_extrude(big, false)
+	_vs_mesh_cache[key] = mesh
+	return mesh
+
 func _vs_solid(img: Image, x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and img.get_pixel(x, y).a > 0.5
 

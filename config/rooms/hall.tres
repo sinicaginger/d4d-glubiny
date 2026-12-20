@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "hall"
 title = "Зал"
+what_inside = "Обычный зал. В «Пещерах и залах» иногда (podium_chance) помост в центре со ступенями 0.5 и 1 м. Сама обстановка — общая: факелы, бочки у стен, враги по бюджету."
 weight = 2.0
 min_floor = 1
 max_per_floor = 3

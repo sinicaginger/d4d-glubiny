@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "chasm_bridge"
 title = "Мост над бездной"
+what_inside = "Мост над пропастью: через комнату идёт расщелина (река или провал, см. «Вода и спуски»), через неё мост."
 weight = 0.7
 min_floor = 1
 max_per_floor = 1

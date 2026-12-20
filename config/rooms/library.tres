@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "library"
 title = "Библиотека"
+what_inside = "Библиотека: книжные шкафы вдоль стен (45% клеток у стены), в 50% алтарь с реликвией."
 weight = 0.5
 min_floor = 1
 max_per_floor = 1

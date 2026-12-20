@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "grove"
 title = "Грибная роща"
+what_inside = "Грибная роща: светящиеся грибы (20% клеток), лужи, 2 спящих гриба-врага (просыпаются в 2.5 м)."
 weight = 0.6
 min_floor = 1
 max_per_floor = 2

@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "cascade"
 title = "Каскад"
+what_inside = "Каскад: 2–4 полосы, каждая на 1.5 м ниже, по центру ручей с водопадами."
 weight = 0.8
 min_floor = 1
 max_per_floor = 2

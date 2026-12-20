@@ -196,3 +196,9 @@ func _rope_tex() -> Texture2D:
 
 func _bld_solid(_p: Vector3) -> bool:
 	return false
+
+func _vs_climb_mesh(_tex: Texture2D, _tiles: int) -> ArrayMesh:
+	return null
+
+func _vs_material(_lit: bool) -> ShaderMaterial:
+	return null

@@ -77,7 +77,7 @@ void fragment() {
 # луч из глаз по прицелу; world_only — не замечать уже построенное (чтобы голова трубы не цеплялась за саму трубу)
 func _bld_ray(reach: float, world_only := false) -> Dictionary:
 	var dir := -cam.global_transform.basis.z
-	var from := cam.global_position
+	var from := _eye()
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach)
 	var ex: Array[RID] = [player.get_rid()]
 	if world_only:
@@ -232,7 +232,7 @@ func _bld_lift() -> void:
 func _bld_worm() -> void:
 	var r: float = CFG.builder_radius
 	var dir := -cam.global_transform.basis.z
-	var eye := cam.global_position
+	var eye := _eye()
 	var step: float = CFG.builder_speed * CFG.builder_rate
 	if not bld_growing:
 		bld_growing = true
@@ -332,7 +332,7 @@ func _bld_place_cube() -> void:
 	if not hit.is_empty():
 		pt = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * sz * 0.5
 	else:
-		pt = cam.global_position - cam.global_transform.basis.z * 2.5
+		pt = _eye() - cam.global_transform.basis.z * 2.5
 	var cc := (pt / sz).floor() * sz + Vector3.ONE * sz * 0.5
 	var pp := player.global_position
 	if absf(cc.x - pp.x) < sz * 0.5 + 0.35 and absf(cc.z - pp.z) < sz * 0.5 + 0.35 and cc.y + sz * 0.5 > pp.y - 0.9 and cc.y - sz * 0.5 < pp.y + 0.9:

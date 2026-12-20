@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "barracks"
 title = "Казарма"
+what_inside = "Казарма: оружие на стойке посередине (редкость как у сундука 1-го качества) и обычная стычка."
 weight = 0.7
 max_per_floor = 1
 enemy_mult = 1.3

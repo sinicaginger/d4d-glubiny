@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "flooded"
 title = "Затопленный зал"
+what_inside = "Затопленная: вода 0.6 м с островками; в воде прячутся 2–3 утопленника (спят, просыпаются в 3 м)."
 weight = 0.8
 min_floor = 1
 max_per_floor = 2

@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "gallery"
 title = "Атриум"
+what_inside = "Атриум: два яруса, балконы вдоль длинных стен, лестницы вниз с каждого балкона, мост поверху. 2 лучника на балконе, сундук внизу."
 weight = 0.9
 min_floor = 1
 max_per_floor = 2

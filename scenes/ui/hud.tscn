@@ -191,6 +191,19 @@ theme_type_variation = &"SmallLabel"
 theme_override_colors/font_color = Color(1, 0.95, 0.75, 0.85)
 horizontal_alignment = 1
 
+[node name="Log" type="VBoxContainer" parent="." unique_id=1427119077]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = -150.0
+offset_right = 498.0
+offset_bottom = -16.0
+mouse_filter = 2
+theme_override_constants/separation = 2
+alignment = 2
+
 [node name="Banner" type="Label" parent="." unique_id=1227119032]
 unique_name_in_owner = true
 layout_mode = 0

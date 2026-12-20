@@ -234,3 +234,9 @@ var reach_fixes := 0                     # сколько запасных ст�
 var stat_prev: Dictionary = {}           # характеристики до последнего пересчёта (чтобы показать, что изменилось)
 var stat_notes: Array[Dictionary] = []   # «+25% урона» слева на экране, гаснут за 3 с
 var relic_card: Dictionary = {}          # только что подобранная реликвия: крупно сверху, потом улетает в ряд реликвий
+
+# вид от третьего лица (F5; game_config → «Камера»)
+var tp_on := false
+var tp_root: Node3D          # герой со стороны: Body (Sprite3D) и Weapon (Sprite3D)
+var tp_anim := 0.0
+var tp_dist := 0.0           # текущее расстояние камеры (плавно, не сквозь стены)

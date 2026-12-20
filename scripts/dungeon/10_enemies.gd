@@ -199,6 +199,11 @@ func _make_elite(el: Dictionary) -> void:
 	el["base_mod"] = (el["spr"] as Sprite3D).modulate
 
 func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
+	# не внутри сундука, бочки, торговца, лестницы (мимик — нарочно на месте сундука)
+	if kind != "mimic" and _has_prop(_cell_of(pos)):
+		var sc := _spot_near(_cell_of(pos), false)
+		if sc.x >= 0:
+			pos = _cc(sc)
 	var mult := (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1)) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
 	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
 		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
@@ -907,13 +912,19 @@ func _update_enemies(delta: float) -> void:
 		if kind == "slime":
 			var sq := absf(sin(_t * 4.0 + float(e["ph"])))
 			spr.scale = Vector3(1.0 + (1.0 - sq) * 0.15, 0.85 + sq * 0.15, 1.0)
+			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
 		elif bool(e["aggro"]) and String(e["state"]) == "chase":
-			spr.position.y = float(e["spr_y"]) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
+			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0)) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
+		else:
+			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
 
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
 	var c := _cell_of(pos)
 	var target := _walk_h(pos) if flight_at.has(c) else _bottom(c)
+	var wading := not bool(e["flying"]) and target >= _fh(c) - 0.01 and _efh(c) > _fh(c) + 0.01
+	if wading:
+		target = _efh(c) - 0.25   # в воде по колено, а не на дне
 	var gy: float = e["gy"]
 	var kind: String = e["kind"]
 	if String(e["state"]) == "leap":
@@ -948,10 +959,44 @@ func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> voi
 	if kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or (kind == "boss" and String(e.get("bk", "")) == "sorrow"):
 		y += sin(_t * (5.0 if kind == "bat" else 2.0) + float(e["ph"])) * 0.3
 	en.global_position = Vector3(pos.x, gy + y, pos.z)
+	_enemy_visual_fix(e, en, pos, gy)
 	var shn: Node3D = e.get("shadow")
 	if shn != null and is_instance_valid(shn):
 		shn.global_position = Vector3(pos.x, target + 0.03 if not _in_water(c) else target + 0.5, pos.z)
 		shn.visible = target > _fh(c) - 1.0
+
+# картинку врага не прячут стены и пол: она чуть выдвинута к камере (enemy_nudge, м) и приподнята над
+# кочками воксельного пола; на столкновения и попадания это не влияет (двигается только Sprite)
+func _enemy_visual_fix(e: Dictionary, en: Node3D, pos: Vector3, gy: float) -> void:
+	var spr: Node3D = e.get("spr")
+	if spr == null or not is_instance_valid(spr) or cam == null:
+		return
+	var off := Vector3.ZERO
+	if CFG.enemy_nudge > 0.0:
+		var to := cam.global_position - pos
+		to.y = 0.0
+		var dl := to.length()
+		if dl > 0.6:
+			off = to / dl * minf(CFG.enemy_nudge, dl * 0.25)
+	# от стен: картинка шире радиуса врага — отодвигаем её от ближних стен (сам враг стоит где стоял)
+	var gap := minf(float(e.get("h", 1.0)) * 0.3, CFG.enemy_wall_gap)
+	if gap > float(e["rad"]):
+		var c := _cell_of(pos)
+		var lx := pos.x - float(c.x) * CELL
+		var lz := pos.z - float(c.y) * CELL
+		for d: Vector2i in N4:
+			if _walk(c + d):
+				continue
+			var dd := (CELL - lx) if d.x == 1 else lx if d.x == -1 else (CELL - lz) if d.y == 1 else lz
+			if dd < gap:
+				off -= Vector3(d.x, 0, d.y) * (gap - dd)
+	var lift := 0.0
+	if not bool(e["flying"]):
+		lift = maxf(0.0, _vis_floor(pos) - gy)
+	var lp := en.global_basis.inverse() * Vector3(off.x, lift, off.z)
+	spr.position.x = lp.x
+	spr.position.z = lp.z
+	e["lift"] = lp.y
 
 func _wake(e: Dictionary) -> void:
 	e["dormant"] = false
@@ -1126,7 +1171,14 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	if ai == "guard":
 		speed_k *= 0.8
 	if mv != Vector3.ZERO:
-		pos = _emove(e, pos, mv.normalized() * spd * delta * speed_k)
+		var step := mv.normalized() * spd * delta * speed_k
+		var np := _emove(e, pos, step)
+		# напрямую не пройти (обрыв, угол, уступ) — идём по карте путей к герою, а не упираемся
+		if step.length() > 0.0001 and (np - pos).length() < step.length() * 0.3:
+			var pd := _path_dir(pos)
+			if pd != Vector3.ZERO:
+				np = _emove(e, pos, pd * step.length())
+		pos = np
 	en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 	var can_atk := float(e["cd"]) <= 0.0 and see and not fleeing
 	if not can_atk:

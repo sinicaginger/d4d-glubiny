@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "nest"
 title = "Гнездо"
+what_inside = "Гнездо: паутина (замедляет, 35% клеток), 2–4 кокона — подойдёшь ближе 2.6 м, вылупятся пауки. Обычных врагов нет."
 weight = 0.7
 min_floor = 1
 max_per_floor = 2

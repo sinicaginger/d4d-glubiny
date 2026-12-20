@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "pit"
 title = "Яма"
+what_inside = "Яма: середина комнаты на 3–5 м ниже, внизу сундук, в половине случаев шипы на дне."
 weight = 1.0
 min_floor = 1
 max_per_floor = 2

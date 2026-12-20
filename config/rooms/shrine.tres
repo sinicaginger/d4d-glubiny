@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "shrine"
 title = "Святилище"
+what_inside = "Святилище: одно событие — фонтан, святилище, кровавый алтарь или колесо фортуны. Врагов нет."
 weight = 0.5
 min_floor = 1
 max_per_floor = 1

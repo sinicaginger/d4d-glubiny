@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "arena"
 title = "Арена"
+what_inside = "Арена: входы перекрывают решётки, враги идут волнами; после последней волны — хороший сундук. Обычных врагов нет."
 weight = 0.6
 min_floor = 2
 max_per_floor = 1

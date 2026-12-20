@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "gauntlet"
 title = "Коридор ловушек"
+what_inside = "Испытание: шипы (18%) и нажимные плиты (12%) по полу, в 60% случаев сундук."
 weight = 0.8
 min_floor = 1
 max_per_floor = 2

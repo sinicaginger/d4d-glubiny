@@ -122,10 +122,16 @@ func _new_run(c: int) -> void:
 	sv["runs"] = int(sv.get("runs", 0)) + 1
 	_save()
 	_set_scr("play")
+	tp_on = CFG.third_person
+	if hud_ui.has_method("clear_log"):
+		hud_ui.log_lines = CFG.log_lines
+		hud_ui.log_time = CFG.log_time
+		hud_ui.clear_log()
 	_build_floor()
 	if perks.any(func(p: PerkDef) -> bool: return p.start_relic):
 		_apply_relic(_roll_relic())
-	_say("%s · этаж 1/%d\nИщи люк вниз. Бей бочки — в них золото. Алтари хранят реликвии." % [loc["name"], last_floor], 6.0)
+	_title("%s · этаж 1/%d" % [loc["name"], last_floor], 3.5)
+	_say("Ищи люк вниз. Бей бочки — в них золото. Алтари хранят реликвии.")
 
 func _is_custom_floor() -> bool:
 	var lv: Array = loc.get("levels", [])
@@ -144,9 +150,10 @@ func _next_floor() -> void:
 	_build_floor()
 	var bn: String = loc["name"]
 	if _is_boss_floor():
-		_say("%s · этаж %d/%d\nЗдесь логово: %s. Выход откроется после победы." % [bn, run_floor, last_floor, _boss_name(String(biome["boss"]))], 5.0)
+		_title("%s · этаж %d/%d" % [bn, run_floor, last_floor], 3.5)
+		_say("Здесь логово: %s. Выход откроется после победы." % _boss_name(String(biome["boss"])), 5.0, Color(1.0, 0.6, 0.5))
 	else:
-		_say("%s · этаж %d/%d" % [bn, run_floor, last_floor], 4.0)
+		_title("%s · этаж %d/%d" % [bn, run_floor, last_floor], 3.0)
 
 func _end_run(won: bool) -> void:
 	if scr != "play" and scr != "pause" and scr != "inv" and scr != "shop":
@@ -309,32 +316,33 @@ func _build_floor() -> void:
 		var tmp: Dictionary = cands[i]
 		cands[i] = cands[j]
 		cands[j] = tmp
-	if not cands.is_empty() and (not _is_boss_floor() or gen_rng.randf() < 0.5):
+	if CFG.merchant and not cands.is_empty() and (not _is_boss_floor() or gen_rng.randf() < CFG.merchant_boss_chance):
 		var mf: Dictionary = cands.pop_back()
 		mf["merchant"] = true
-		merchant_cell = _free_cell_near(mf["center"])
-		_spawn_merchant(merchant_cell)
+		merchant_cell = _spot_near(_free_cell_near(mf["center"]))
+		if merchant_cell.x >= 0:
+			_spawn_merchant(merchant_cell)
 	# алтарь с реликвией на каждом этаже
-	if not cands.is_empty():
+	if CFG.relic_altar and not cands.is_empty():
 		var af: Dictionary = cands.pop_back()
-		var ac := _free_cell_near(af["center"])
-		if ac != merchant_cell:
+		var ac := _spot_near(_free_cell_near(af["center"]))
+		if ac.x >= 0:
 			_spawn_altar(ac, _roll_relic())
 	# комнаты-события: кровавый алтарь, фонтан, колесо фортуны, святилище
 	var evs: Array[String] = ["devil", "fountain", "wheel", "shrine"]
 	var ev0 := gen_rng.randi() % evs.size()
 	evs = evs.slice(ev0) + evs.slice(0, ev0)
-	var n_ev := 2
+	var n_ev := CFG.events_per_floor
 	for k in range(n_ev):
 		if cands.is_empty():
 			break
 		var ef: Dictionary = cands.pop_back()
-		var ec := _free_cell_near(ef["center"])
-		if ec != merchant_cell and not _has_prop(ec):
+		var ec := _spot_near(_free_cell_near(ef["center"]))
+		if ec.x >= 0:
 			_spawn_event(ec, evs[k % evs.size()])
 	for cl: Dictionary in closets:
 		var secret := bool(cl["secret"])
-		if secret and gen_rng.randf() < 0.45:
+		if secret and gen_rng.randf() < CFG.secret_altar_chance and not _has_prop(cl["cell"]):
 			_spawn_altar(cl["cell"], _roll_relic())
 		else:
 			_spawn_chest(cl["cell"], 2 if secret else 1, -(cl["dir"] as Vector2i))
@@ -346,14 +354,14 @@ func _build_floor() -> void:
 		if f3 != feats[0] and f3 != far_f:
 			path.append(f3)
 	path.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x["dist"]) < int(y["dist"]))
-	for k in range(2):
+	for k in range(CFG.path_chests):
 		if path.is_empty():
 			break
-		var pf: Dictionary = path[clampi(path.size() * (1 + k) / 3, 0, path.size() - 1)]
+		var pf: Dictionary = path[clampi(path.size() * (1 + k) / (CFG.path_chests + 1), 0, path.size() - 1)]
 		var cc := _edge_cell_in(pf)
 		if cc.x >= 0 and not _has_prop(cc):
 			_spawn_chest(cc, 0, Vector2i.ZERO)
-			if k == 0:
+			if k == 0 and CFG.weapon_chest:
 				(interacts[interacts.size() - 1] as Dictionary)["weapon"] = true
 	_spawn_bridges()
 	_spawn_weak_floors()
@@ -606,11 +614,11 @@ func _decorate(th: Dictionary, props := true) -> void:
 			continue
 		var kind: String = f["kind"]
 		var r: Rect2i = f["rect"]
-		var n_t := 2 + rng.randi() % 2
+		var n_t := rng.randi_range(CFG.torches_min, maxi(CFG.torches_min, CFG.torches_max))
 		if kind == "cave":
 			n_t = rng.randi() % 2
 		for t in range(30):
-			if n_t <= 0 or torches > 46:
+			if n_t <= 0 or torches >= CFG.torches_floor_max:
 				break
 			var c := Vector2i(rng.randi_range(r.position.x, r.end.x - 1), rng.randi_range(r.position.y, r.end.y - 1))
 			if not _walk(c):
@@ -635,10 +643,11 @@ func _decorate(th: Dictionary, props := true) -> void:
 			if _has_prop(c2):
 				continue
 			var roll := rng.randf()
-			if wn >= 1 and roll < (0.06 if cavey else 0.09):
+			var bch := CFG.barrel_chance_cave if cavey else CFG.barrel_chance
+			if wn >= 1 and roll < bch:
 				# по сетке: одна бочка на клетку, рядом с другой не ставим
-				_spawn_barrel(c2, Vector3.ZERO, rng.randf() < 0.35)
-			elif cavey and roll < 0.13:
+				_spawn_barrel(c2, Vector3.ZERO, rng.randf() < CFG.crate_share)
+			elif cavey and roll < bch + CFG.mushroom_chance:
 				_spawn_mushrooms(c2, _theme_at(c2)["glow"] if zone_themes.size() > 1 else glow, rng.randf() < 0.25)
 			elif cavey and wn == 1 and roll < 0.17 and CFG.cone_decor:
 				_spawn_stalagmite(c2, th)

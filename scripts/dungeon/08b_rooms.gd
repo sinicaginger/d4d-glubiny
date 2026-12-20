@@ -391,12 +391,12 @@ func _shape_atrium(f: Dictionary) -> void:
 		var row := r.position + v * (2 if side == 0 else nv - 3) + u * (0 if side == 0 else nu - 1)
 		var dir := u if side == 0 else -u
 		var steps: Array[Vector2i] = []
-		for i in range(1, 1 + CFG.flight_cells):
+		for i in range(1, 1 + _flight_n()):
 			steps.append(row + dir * i)
 		floor_h[_idx(row.x, row.y)] = base
-		_make_flight(row, steps, row + dir * (1 + CFG.flight_cells), base, low)
+		_make_flight(row, steps, row + dir * (1 + _flight_n()), base, low)
 	# мост через нижний зал — только если с обеих сторон его ждёт балкон
-	var mid := nu / 2 + (1 if nu / 2 <= CFG.flight_cells + 1 else 0)
+	var mid := nu / 2 + (1 if nu / 2 <= _flight_n() + 1 else 0)
 	var a := r.position + u * mid + v * 2
 	var b := r.position + u * mid + v * (nv - 3)
 	if _walk(a - v) and _walk(b + v) and is_equal_approx(_fh(a - v), base) and is_equal_approx(_fh(b + v), base):
@@ -585,7 +585,7 @@ func _place_flights(zone: PackedInt32Array, in_room: PackedByteArray) -> void:
 # Стык ярусов: a — верхняя клетка, b — нижняя. Собираем коридор по обе стороны стыка (с поворотами, без развилок)
 # и ищем на нём прямой участок нужной длины. Клетки между стыком и лестницей переходят на ярус своей стороны.
 func _try_flight(a: Vector2i, b: Vector2i, dz: int, zone: PackedInt32Array, in_room: PackedByteArray) -> bool:
-	var n := CFG.flight_cells * dz
+	var n := _flight_n() * dz
 	var za := zone[_idx(a.x, a.y)]
 	var zb := za + dz
 	var up := _chain(a, b, in_room, 14)
@@ -761,7 +761,7 @@ func _cliff_flight(p: Vector2i, q: Vector2i) -> bool:
 	var dz := int(round((top - bot) / CFG.zone_drop))
 	if dz < 1 or dz > 2 or absf(top - bot - float(dz) * CFG.zone_drop) > 0.01:
 		return false
-	var n := CFG.flight_cells * dz
+	var n := _flight_n() * dz
 	var d := lo - hi
 	var steps: Array[Vector2i] = []
 	var land := hi
@@ -822,11 +822,27 @@ func _spawn_climb(cz: Dictionary) -> void:
 		var top: float = cz["top"]
 		var hgt := top - bottom + 0.6
 		var mi := MeshInstance3D.new()
+		var ctex: Texture2D = _rope_tex() if String(cz["kind"]) == "rope" else _prop_tex(String(cz["kind"]))
+		var edge0 := _cc(a) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.06)
+		if CFG.sprite_look != 0 and ctex != null:
+			# объёмные кубики, как у остальных спрайтов (sprite_look); картинка повторяется по высоте шагом 1.8 м
+			var tiles := maxi(1, int(round(hgt / 1.8)))
+			var vm := _vs_climb_mesh(ctex, tiles)
+			if vm != null:
+				var px := 0.9 / float(ctex.get_width())
+				var ky := hgt / (float(ctex.get_height() * tiles) * px)
+				mi.mesh = vm
+				mi.material_override = _vs_material(true)
+				var depth_off := float(CFG.voxel_sprite_depth) * px * 0.5
+				var e2 := edge0 - Vector3(d.x, 0, d.y) * depth_off
+				mi.transform = Transform3D(Basis(Vector3.UP, atan2(float(d.x), float(d.y))).scaled(Vector3(px, px * ky, px)), Vector3(e2.x, bottom + hgt * 0.5, e2.z))
+				world_root.add_child(mi)
+				return
 		var qm := QuadMesh.new()
 		qm.size = Vector2(0.9, hgt)
 		mi.mesh = qm
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = _rope_tex() if String(cz["kind"]) == "rope" else _prop_tex(String(cz["kind"]))
+		m.albedo_texture = ctex
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -865,6 +881,9 @@ func _spawn_flights() -> void:
 		var mid := Vector3(start.x, top, start.z) + slope * 0.5
 		body.transform = Transform3D(Basis(side, nrm, z), mid - nrm * 0.2)
 		world_root.add_child(body)
+		if CFG.voxel_look and _lk_mat != null:
+			_flight_voxels(fl, stone)
+			continue
 		var per := 4
 		var n := cells.size() * per
 		var rise := (top - bot) / float(n)
@@ -875,6 +894,69 @@ func _spawn_flights() -> void:
 			var centre := Vector3(start.x, 0, start.z) + fwd * tread * (float(k) + 0.5)
 			var size := Vector3(CELL, h - lo, tread) if d.x == 0 else Vector3(tread, h - lo, CELL)
 			_mesh_box(world_root, Vector3(centre.x, (h + lo) * 0.5, centre.z), size, _shade(stone, k, cells.size(), 5, 0.12).lightened(0.05 if k % 2 == 0 else 0.0))
+
+# воксельный марш (воксельный вид): ступени высотой в кубик look_voxel, каждая ступень — ряд кубиков
+# с пестротой, как стены; ходят всё так же по невидимой наклонной плоскости
+func _flight_voxels(fl: Dictionary, stone: Color) -> void:
+	var cells: Array = fl["cells"]
+	var d: Vector2i = fl["dir"]
+	var top: float = fl["top"]
+	var bot: float = fl["bot"]
+	var vs := _lk_vs
+	var fwd := Vector3(d.x, 0, d.y)
+	var side := Vector3(absf(fwd.z), 0, absf(fwd.x))
+	var run := float(cells.size()) * CELL
+	var start := _cc(cells[0]) - fwd * CELL * 0.5
+	var n := maxi(cells.size() * 2, int(round((top - bot) / vs)))    # ступенек
+	var rise := (top - bot) / float(n)
+	var tread := run / float(n)
+	_lk_v = PackedVector3Array()
+	_lk_nm = PackedVector3Array()
+	_lk_c = PackedColorArray()
+	_lk_i = PackedInt32Array()
+	var across := int(round(CELL / vs))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(cells[0])
+	for k in range(n):
+		var h := top - rise * float(k + 1)
+		var lo := top - rise * float(k + 2) - 0.02 if k < n - 1 else bot - 0.3
+		var c0 := start + fwd * tread * float(k)
+		var c1 := c0 + fwd * tread
+		var base := _shade(stone, k, cells.size(), 5, 0.1)
+		for j in range(across):
+			# поперёк марша — кубики своего оттенка, у края чуть темнее
+			var a := c0 - side * (CELL * 0.5) + side * vs * float(j)
+			var b := c1 - side * (CELL * 0.5) + side * vs * float(j + 1)
+			var col := base * rng.randf_range(0.86, 1.04)
+			if j == 0 or j == across - 1:
+				col = col.darkened(0.12)
+			col.a = 1.0
+			var mn := Vector3(minf(a.x, b.x), lo, minf(a.z, b.z))
+			var mx := Vector3(maxf(a.x, b.x), h, maxf(a.z, b.z))
+			_vox_box(mn, mx, col)
+	if _lk_v.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = _lk_v
+	arr[Mesh.ARRAY_NORMAL] = _lk_nm
+	arr[Mesh.ARRAY_COLOR] = _lk_c
+	arr[Mesh.ARRAY_INDEX] = _lk_i
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.surface_set_material(0, _lk_mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	world_root.add_child(mi)
+
+func _vox_box(mn: Vector3, mx: Vector3, col: Color) -> void:
+	var top_c := col.lightened(0.06)
+	var sd := col.darkened(0.15)
+	_lk_quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, top_c, top_c, top_c, top_c)
+	_lk_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mn.x, mx.y, mn.z), Vector3.FORWARD, sd, sd, col, col)
+	_lk_quad(Vector3(mn.x, mn.y, mx.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.BACK, sd, sd, col, col)
+	_lk_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mn.x, mn.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3(mn.x, mx.y, mn.z), Vector3.LEFT, sd, sd, col, col)
+	_lk_quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, col, col)
 
 # ───── ЖИДКОСТИ И ВОДОПАДЫ ─────
 

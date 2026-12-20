@@ -6,6 +6,7 @@
 script = ExtResource("1_room")
 id = "vault"
 title = "Сокровищница"
+what_inside = "Сокровищница: сундук получше (в 30% — мимик), 3 нажимные плиты и 2 сосульки над полом."
 weight = 0.5
 min_floor = 2
 max_per_floor = 1

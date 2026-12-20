@@ -404,6 +404,33 @@ func _lk_diff(a: PackedFloat32Array, b: PackedFloat32Array) -> PackedFloat32Arra
 		i += 2
 	return out
 
+const LK_SEAM := 0.006
+
+# высота видимого пола в точке (кочки и осыпь у стен воксельного вида); без вокселей — пол клетки
+func _vis_floor(p: Vector3) -> float:
+	var c := _cell_of(p)
+	var fh := _fh(c)
+	if not CFG.voxel_look or _lk_grid or _lk_floor.is_empty() or _lk_cg == null or _bottom(c) < fh - 0.01 or flight_at.has(c):
+		return fh
+	var gx := floori(p.x / _lk_vs)
+	var gz := floori(p.z / _lk_vs)
+	var pi := clampi(gz, 0, _lk_h - 1) * _lk_w + clampi(gx, 0, _lk_w - 1)
+	var bump := int(round((float(_lk_floor[pi]) / 255.0 * 2.0 - 1.0) * float(_lk_cg.floor_relief) * 1.4))
+	bump = clampi(bump, -_lk_cg.floor_relief, _lk_cg.floor_relief)
+	var lx := p.x - float(c.x) * CELL
+	var lz := p.z - float(c.y) * CELL
+	var dmin := 9.0
+	for d: Vector2i in N8:
+		if _lk_t(c + d) == ROCK:
+			dmin = minf(dmin, _lk_dist(lx, lz, d))
+	var sd := -dmin + (_lk_ins if _lk_ins > 0.0 and _is_corr(c) else 0.0)
+	var scree := _lk_cg.floor_scree * clampf((sd + 0.9) / 0.9, 0.0, 1.0)
+	return fh + float(bump) * _lk_vs + floorf(scree / _lk_vs) * _lk_vs
+
+func _lk_grow(v: Vector3, m: Vector3, n: Vector3) -> Vector3:
+	var e := Vector3(signf(v.x - m.x), signf(v.y - m.y), signf(v.z - m.z)) * LK_SEAM
+	return v + e - n * e.dot(n)
+
 func _lk_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:
 	if (b - a).cross(c - a).dot(n) > 0.0:
 		var tmp := b
@@ -412,6 +439,13 @@ func _lk_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Co
 		var tc := cb
 		cb = cd
 		cd = tc
+	# каждая грань чуть (LK_SEAM) шире своей клетки: иначе в стыках разных по размеру граней (Т-образных)
+	# при малом разрешении (scaling 3D) проскакивают пиксели фона — «мерцающие точки», туман за стеной
+	var m := (a + b + c + d) * 0.25
+	a = _lk_grow(a, m, n)
+	b = _lk_grow(b, m, n)
+	c = _lk_grow(c, m, n)
+	d = _lk_grow(d, m, n)
 	var base := _lk_v.size()
 	_lk_v.append(a)
 	_lk_v.append(b)
