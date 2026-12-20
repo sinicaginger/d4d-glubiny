@@ -939,20 +939,26 @@ uniform vec3 lit_col : source_color = vec3(1.0);
 uniform vec3 shade_col : source_color = vec3(0.66, 0.7, 0.9);
 uniform float soft = 0.12;
 uniform float sun_tint = 0.3;   // сколько цвета солнца берут облака (0 — всегда белые)
+uniform vec3 warm_col : source_color = vec3(1.0, 0.78, 0.7);
+uniform float warm = 0.5;
+uniform float bright = 0.75;
 varying float hgt;
 void vertex() {
 	hgt = VERTEX.y;
 }
 void fragment() {
 	// низ облака темнее: плоское дно и нижние бока — в тени
-	ALBEDO = mix(shade_col, vec3(1.0), smoothstep(0.0, 2.5, hgt));
+	ALBEDO = mix(shade_col * 0.85, vec3(1.0), smoothstep(0.0, 30.0, hgt));
 	ROUGHNESS = 1.0;
 }
 void light() {
-	float t = smoothstep(-soft, soft, dot(NORMAL, LIGHT) - 0.05);
+	float t = smoothstep(-soft, soft, dot(NORMAL, LIGHT) - 0.2);
 	float lum = dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11));
 	vec3 lc = mix(vec3(lum), LIGHT_COLOR, sun_tint);
-	DIFFUSE_LIGHT += mix(shade_col, lit_col, t) * lc * ATTENUATION / PI;
+	float nl = dot(NORMAL, LIGHT);
+	float band = exp(-pow((nl - 0.27) / 0.16, 2.0)) * warm;   // тёплая полоса у границы света
+	vec3 c = mix(mix(shade_col, lit_col, t), warm_col, band * 0.8);
+	DIFFUSE_LIGHT += c * lc * ATTENUATION / PI * bright;
 }
 """
 		_cloud_mat = ShaderMaterial.new()
@@ -961,37 +967,53 @@ void light() {
 	_cloud_mat.set_shader_parameter("shade_col", wd.cloud_shade)
 	_cloud_mat.set_shader_parameter("soft", wd.cloud_soft)
 	_cloud_mat.set_shader_parameter("sun_tint", wd.cloud_sun_tint)
+	_cloud_mat.set_shader_parameter("warm_col", wd.cloud_warm)
+	_cloud_mat.set_shader_parameter("warm", wd.cloud_warm_amount)
+	_cloud_mat.set_shader_parameter("bright", wd.cloud_bright)
 	return _cloud_mat
 
-func _cloud_mesh(rng: RandomNumberGenerator, size: float) -> ArrayMesh:
+# кучевое облако: гряда больших шаров внизу, над ней башня из шаров поменьше, по поверхности — мелкие бугры
+func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> ArrayMesh:
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	sp.radial_segments = 16
-	sp.rings = 8
+	sp.radial_segments = 14
+	sp.rings = 7
 	var src := sp.get_mesh_arrays()
 	var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
 	var si: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	var puffs: Array = []
+	var big := rng.randf_range(14.0, 24.0) * size
+	var half := big * rng.randf_range(1.6, 2.6)
+	var n := rng.randi_range(6, 9)
+	for k in n:
+		var x := lerpf(-half, half, float(k) / float(n - 1)) + rng.randf_range(-0.2, 0.2) * big
+		var r := big * (1.0 - pow(x / half, 2.0) * 0.5) * rng.randf_range(0.6, 0.85)
+		puffs.append([Vector3(x, r * 0.35, rng.randf_range(-0.4, 0.4) * big), r])
+	# башни: 1–2 столба, каждый ярус выше и уже
+	for tw in rng.randi_range(1, 2):
+		var x0 := rng.randf_range(-0.5, 0.5) * half
+		var y := big * 0.6
+		var r := big * rng.randf_range(0.75, 0.95)
+		var levels := int(round(lerpf(0.0, 4.0, tower) * rng.randf_range(0.6, 1.2)))
+		for lv in levels:
+			for j in rng.randi_range(2, 3):
+				puffs.append([Vector3(x0 + rng.randf_range(-0.6, 0.6) * r, y + rng.randf_range(-0.15, 0.2) * r, rng.randf_range(-0.4, 0.4) * r), r * rng.randf_range(0.75, 1.0)])
+			y += r * 0.85
+			r *= rng.randf_range(0.68, 0.82)
+			x0 += rng.randf_range(-0.3, 0.3) * r
+	# бугры по верху и бокам — неровный «рисованный» край
+	var base_n := puffs.size()
+	for k in base_n:
+		var c: Vector3 = puffs[k][0]
+		var r: float = puffs[k][1]
+		for j in 2:
+			var d := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(0.1, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
+			puffs.append([c + d * r * 0.85, r * rng.randf_range(0.3, 0.45)])
 	var vv := PackedVector3Array()
 	var nn := PackedVector3Array()
 	var ii := PackedInt32Array()
-	# шары: тело вытянуто по X (крупные в середине), сверху 1–3 «башенки»
-	var puffs: Array = []
-	var big := rng.randf_range(6.0, 11.0) * size
-	var half := big * rng.randf_range(1.2, 2.0)
-	var n := rng.randi_range(5, 8)
-	for k in n:
-		var x := lerpf(-half, half, float(k) / float(n - 1)) + rng.randf_range(-1.0, 1.0) * size
-		var r := big * (1.0 - pow(x / half, 2.0) * 0.55) * rng.randf_range(0.75, 1.0)
-		puffs.append([Vector3(x, r * 0.3, rng.randf_range(-0.35, 0.35) * big), r])
-	for k in rng.randi_range(1, 3):
-		var r := big * rng.randf_range(0.5, 0.8)
-		puffs.append([Vector3(rng.randf_range(-0.5, 0.5) * half, big * rng.randf_range(0.7, 1.05), rng.randf_range(-0.25, 0.25) * big), r])
-	for k in rng.randi_range(2, 4):   # мелкие шарики по краям — неровный силуэт
-		var r := big * rng.randf_range(0.3, 0.45)
-		var a := rng.randf() * TAU
-		puffs.append([Vector3(cos(a) * half * 0.8, r * 0.4, sin(a) * big * 0.7), r])
 	for p: Array in puffs:
 		var c: Vector3 = p[0]
 		var r: float = p[1]
@@ -1015,31 +1037,96 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
+# перистые штрихи: тонкая изогнутая лента по дуге вокруг героя, края растворяются
+var _cirrus_mat: ShaderMaterial
+
+func _cirrus_material() -> ShaderMaterial:
+	var wd := _wdef()
+	if _cirrus_mat == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 col : source_color = vec3(1.0);
+uniform float alpha = 0.55;
+uniform float light = 1.0;
+void fragment() {
+	float a = sin(UV.x * PI) * (1.0 - pow(abs(UV.y * 2.0 - 1.0), 1.5));
+	ALBEDO = col * light;
+	ALPHA = clamp(a, 0.0, 1.0) * alpha;
+}
+"""
+		_cirrus_mat = ShaderMaterial.new()
+		_cirrus_mat.shader = sh
+	_cirrus_mat.set_shader_parameter("col", wd.cloud_lit)
+	_cirrus_mat.set_shader_parameter("alpha", wd.cirrus_alpha)
+	return _cirrus_mat
+
+func _cirrus_mesh(r: float, a0: float, span: float, w: float, y: float, bend: float) -> ArrayMesh:
+	var vv := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ii := PackedInt32Array()
+	var seg := 24
+	for k in seg + 1:
+		var u := float(k) / float(seg)
+		var a := a0 + span * u
+		var rr := r + sin(u * PI) * bend
+		var c := Vector3(cos(a) * rr, y + sin(u * PI * 2.0) * w * 0.6, sin(a) * rr)
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var ww := w * (0.4 + 0.6 * sin(u * PI))
+		vv.append(c - out * ww)
+		vv.append(c + out * ww)
+		uv.append(Vector2(u, 0.0))
+		uv.append(Vector2(u, 1.0))
+		if k < seg:
+			var b := k * 2
+			ii.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vv
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = ii
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
 func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 	var wd := _wdef()
 	var mat := _cloud_material()
 	var shapes: Array[ArrayMesh] = []
-	for k in 6:
-		shapes.append(_cloud_mesh(rng, wd.cloud_size))
+	for k in 8:
+		shapes.append(_cloud_mesh(rng, wd.cloud_size, wd.cloud_tower))
 	var ring := wd.cloud_layout == 0
 	for k in wd.clouds:
 		var mi := MeshInstance3D.new()
 		mi.mesh = shapes[k % shapes.size()]
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.rotation.y = rng.randf() * TAU
+		var sc := rng.randf_range(0.7, 1.3)
+		mi.scale = Vector3.ONE * sc
 		clouds_root.add_child(mi)
 		if ring:
-			# по кругу вокруг героя, длинной стороной (ось X меша) — от центра
-			var a := (float(k) + rng.randf_range(-0.35, 0.35)) / float(maxi(1, wd.clouds)) * TAU
-			var r := wd.cloud_ring * rng.randf_range(1.0, 2.0)
-			var sc := rng.randf_range(0.7, 1.2)
-			mi.position = Vector3(cos(a) * r, wd.cloud_height + rng.randf_range(8.0, 30.0), sin(a) * r)
-			mi.rotation.y = -a
-			mi.scale = Vector3(sc * wd.cloud_stretch, sc * 0.7, sc * 0.65)
-			continue
-		mi.rotation.y = rng.randf() * TAU
-		mi.scale = Vector3.ONE * rng.randf_range(0.75, 1.35)
-		mi.position = Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-4.0, 14.0), rng.randf_range(-60.0, span + 60.0))
+			# кольцом у горизонта; ближние пониже и поменьше, дальние — громады
+			var a := (float(k) + rng.randf_range(-0.4, 0.4)) / float(maxi(1, wd.clouds)) * TAU
+			var t := rng.randf()
+			var r := wd.cloud_ring * lerpf(1.0, 1.6, t)
+			# размер растёт с расстоянием: на экране облака одной величины, громады до трети неба
+			mi.scale = Vector3.ONE * sc * r / 140.0
+			mi.position = Vector3(cos(a) * r, wd.cloud_height + r * rng.randf_range(0.03, 0.08), sin(a) * r)
+		else:
+			mi.position = Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-4.0, 14.0), rng.randf_range(-60.0, span + 60.0))
+	# перистые штрихи высоко — дугами вокруг героя
+	if wd.cirrus > 0:
+		var cm := _cirrus_material()
+		for k in wd.cirrus:
+			var r := wd.cloud_ring * rng.randf_range(0.5, 1.3)
+			var mi := MeshInstance3D.new()
+			mi.mesh = _cirrus_mesh(r, rng.randf() * TAU, rng.randf_range(0.25, 0.7), rng.randf_range(2.0, 6.0) * wd.cloud_size,
+				wd.cloud_height + rng.randf_range(110.0, 220.0), rng.randf_range(-0.15, 0.15) * r)
+			mi.material_override = cm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			clouds_root.add_child(mi)
 
 # земля под ногами: HeightMapShape3D с шагом 1 м + невидимые стены по краю карты
 func _surf_collision() -> void:
@@ -1322,7 +1409,7 @@ func _surf_stream(delta: float) -> void:
 # F9 — то же принудительно (перестроить надмир целиком).
 
 const HOT_LOOK := ["grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
-	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint"]
+	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha"]
 var _hot_t := 0.0
 var _hot_mt := {}
 
@@ -1401,6 +1488,8 @@ func _surf_hot(delta: float, force := false) -> void:
 		# только цвета и подробность: перекрасить куски в фоне
 		if _cloud_mat != null:
 			_cloud_material()   # цвета облаков — сразу
+		if _cirrus_mat != null:
+			_cirrus_material()
 		for i in surf_themes.size():
 			var bs := _surf_biomes()
 			if i < bs.size():

@@ -580,7 +580,11 @@ func _world_tick(delta: float) -> void:
 		if wdc.anime_clouds and wdc.cloud_layout == 0:
 			# кольцо облаков идёт за героем и медленно поворачивается
 			clouds_root.position = Vector3(player.global_position.x, 0.0, player.global_position.z)
-			clouds_root.rotation.y += delta * 0.006
+			clouds_root.rotation.y += delta * 0.004
+		if _cirrus_mat != null and _dn_t >= 0.19:   # перистые сами не освещаются: яркость — по солнцу, 5 раз в секунду
+			var sn := _day_sun()
+			if sn != null:
+				_cirrus_mat.set_shader_parameter("light", clampf(sn.light_energy / 2.0, 0.12, 1.0))
 		else:
 			clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
 	if is_instance_valid(mill_blades):
