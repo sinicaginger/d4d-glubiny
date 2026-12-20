@@ -265,6 +265,7 @@ func _build_floor() -> void:
 	if surface:
 		surface = false
 		_surface_env(false)
+		_surf_wait_all()   # фоновые куски надмира больше не нужны
 	MAP_W = 64
 	MAP_H = 64
 	_clear_world()

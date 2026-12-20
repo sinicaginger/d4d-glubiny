@@ -296,54 +296,104 @@ func _world_env_node() -> WorldEnvironment:
 			return ch
 	return null
 
+# окружение надмира из полей «Небо и свет» (так же собран config/surface_env.tres)
+func _make_surf_env(wd: WorldDef) -> Environment:
+	var e := Environment.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = wd.sky_top
+	sm.sky_horizon_color = wd.sky_horizon
+	sm.ground_horizon_color = wd.sky_horizon
+	sm.ground_bottom_color = wd.sky_horizon.darkened(0.3)
+	var sk := Sky.new()
+	sk.sky_material = sm
+	e.background_mode = Environment.BG_SKY
+	e.sky = sk
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.0
+	e.glow_enabled = true
+	e.glow_intensity = 0.25
+	e.glow_bloom = 0.0
+	e.fog_enabled = wd.fog_density > 0.0
+	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	e.fog_light_color = wd.fog_color
+	e.fog_light_energy = 1.0
+	e.fog_density = wd.fog_density
+	e.fog_sky_affect = 0.0
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = wd.sky_horizon.lerp(Color(1, 1, 1), 0.5)   # не чисто голубой: тени не синеют
+	e.ambient_light_energy = wd.ambient
+	return e
+
+var _surf_look: Node3D           # экземпляр look_scene (солнце и настройки камеры)
+var _surf_cattr: CameraAttributes
+var _surf_on := false
+var _dg_cattr: CameraAttributes   # что было в пещерах — вернуть при спуске
+var _dg_fov := 75.0
+var _dg_far := 4000.0
+
 func _surface_env(on: bool) -> void:
 	var wd := _wdef()
 	var we := _world_env_node()
 	if on:
+		if not _surf_on and we != null:
+			_dg_cattr = we.camera_attributes
+		if not _surf_on and cam != null:
+			_dg_fov = cam.fov
+			_dg_far = cam.far
+		_surf_on = true
+		var look: SurfaceLook = null
+		if wd.look_scene != null:
+			if not is_instance_valid(_surf_look):
+				_surf_look = wd.look_scene.instantiate()
+				# WorldEnvironment сцены не ставим в дерево (их было бы два): берём его ресурсы для нашего
+				var lwe := _surf_look.get_node_or_null("WorldEnvironment") as WorldEnvironment
+				if lwe != null:
+					_surf_env = lwe.environment
+					_surf_cattr = lwe.camera_attributes
+					_surf_look.remove_child(lwe)
+					lwe.queue_free()
+				add_child(_surf_look)
+			_surf_look.visible = true
+			look = _surf_look as SurfaceLook
+		elif _surf_env == null:
+			_surf_env = _make_surf_env(wd)
 		if _surf_env == null:
-			_surf_env = Environment.new()
-		var e := _surf_env
-		var sm := ProceduralSkyMaterial.new()
-		sm.sky_top_color = wd.sky_top
-		sm.sky_horizon_color = wd.sky_horizon
-		sm.ground_horizon_color = wd.sky_horizon
-		sm.ground_bottom_color = wd.sky_horizon.darkened(0.3)
-		var sk := Sky.new()
-		sk.sky_material = sm
-		e.background_mode = Environment.BG_SKY
-		e.sky = sk
-		e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		e.tonemap_exposure = 1.0
-		e.glow_enabled = true
-		e.glow_intensity = 0.25
-		e.glow_bloom = 0.0
-		e.fog_enabled = wd.fog_density > 0.0
-		e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-		e.fog_light_color = wd.fog_color
-		e.fog_light_energy = 1.0
-		e.fog_density = wd.fog_density
-		e.fog_sky_affect = 0.0
-		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		e.ambient_light_color = wd.sky_horizon.lerp(Color(1, 1, 1), 0.5)   # не чисто голубой: тени не синеют
-		e.ambient_light_energy = wd.ambient
+			_surf_env = _make_surf_env(wd)
 		if we != null:
-			we.environment = e
-		if not is_instance_valid(sun):
-			sun = DirectionalLight3D.new()
-			sun.shadow_enabled = true
-			sun.directional_shadow_max_distance = 60.0
-			add_child(sun)
-		sun.visible = true
-		sun.light_energy = wd.sun_energy
-		sun.light_color = wd.sun_color
-		sun.rotation = Vector3(-deg_to_rad(wd.sun_height_deg), deg_to_rad(35.0), 0.0)
+			we.environment = _surf_env
+			we.camera_attributes = _surf_cattr
+		if cam != null and look != null:
+			cam.fov = look.fov if look.fov > 0.0 else _dg_fov
+			cam.far = look.view_distance if look.view_distance > 0.0 else _dg_far
+		# солнце из сцены; без сцены — своё, по полям «Небо и свет»
+		if look == null or _surf_look.get_node_or_null("Sun") == null:
+			if not is_instance_valid(sun):
+				sun = DirectionalLight3D.new()
+				sun.shadow_enabled = true
+				sun.directional_shadow_max_distance = 60.0
+				add_child(sun)
+			sun.visible = true
+			sun.light_energy = wd.sun_energy
+			sun.light_color = wd.sun_color
+			sun.rotation = Vector3(-deg_to_rad(wd.sun_height_deg), deg_to_rad(35.0), 0.0)
+		elif is_instance_valid(sun):
+			sun.visible = false
 		if is_instance_valid(lantern):
 			lantern.visible = false
 	else:
+		if not _surf_on:
+			return
+		_surf_on = false
 		if we != null:
 			we.environment = env
+			we.camera_attributes = _dg_cattr
+		if cam != null:
+			cam.fov = _dg_fov
+			cam.far = _dg_far
 		if is_instance_valid(sun):
 			sun.visible = false
+		if is_instance_valid(_surf_look):
+			_surf_look.visible = false
 		if is_instance_valid(lantern):
 			lantern.visible = true
 
@@ -648,6 +698,7 @@ func _surf_want(key: Vector2i, pc: Vector2i) -> int:
 	return 8
 
 func _surf_build_all(pc: Vector2i) -> void:
+	_surf_wait_all()
 	chunk_nodes.clear()
 	surf_lod.clear()
 	_surf_queue.clear()
@@ -656,12 +707,110 @@ func _surf_build_all(pc: Vector2i) -> void:
 		for cx in range(0, MAP_W, 8):
 			var key := Vector2i(cx, cy)
 			var want := _surf_want(key, pc)
-			# сразу — подробно только рядом, остальное грубо; уточнится на ходу
+			# сразу — подробно только рядом, остальное грубо; уточнится на ходу (в фоне)
 			_make_chunk_surf(key, want if want == 1 else 8)
 			if surf_lod[key] != want:
 				_surf_queue.append(key)
 
-# каждые 0.3 с: куски, чья подробность не та, что нужна на этом расстоянии, — в очередь; 2 куска за кадр
+# ───── ПОДГРУЗКА КУСКОВ В ФОНЕ ─────
+# Меш куска считается в рабочем потоке (WorkerThreadPool): там только чтение карты высот и запись в свой буфер.
+# В основном потоке — лишь сборка ArrayMesh и подмена узла (1–3 мс), поэтому при ходьбе нет рывков.
+
+const SURF_JOBS := 3          # сколько кусков считается одновременно
+const SURF_APPLY := 2         # сколько готовых кусков ставится за кадр
+var _surf_jobs := {}          # кусок → id задачи
+var _surf_ready: Array = []   # [кусок, шаг, поколение, SBuf]
+var _surf_mx := Mutex.new()
+var _surf_gen := 0            # растёт при перестройке мира: старые результаты выбрасываются
+
+# буфер меша куска: у каждой задачи свой (общие _lk_* из потока трогать нельзя)
+class SBuf:
+	const SEAM := 0.006
+	var vv := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var cc := PackedColorArray()
+	var ii := PackedInt32Array()
+
+	func _grow(v: Vector3, m: Vector3, n: Vector3) -> Vector3:
+		var e := Vector3(signf(v.x - m.x), signf(v.y - m.y), signf(v.z - m.z)) * SEAM
+		return v + e - n * e.dot(n)
+
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Color, cb: Color, c3: Color, cd: Color) -> void:
+		if (b - a).cross(c - a).dot(n) > 0.0:
+			var tmp := b
+			b = d
+			d = tmp
+			var tc := cb
+			cb = cd
+			cd = tc
+		var m := (a + b + c + d) * 0.25
+		var base := vv.size()
+		vv.append(_grow(a, m, n))
+		vv.append(_grow(b, m, n))
+		vv.append(_grow(c, m, n))
+		vv.append(_grow(d, m, n))
+		for k in 4:
+			nn.append(n)
+		cc.append(ca)
+		cc.append(cb)
+		cc.append(c3)
+		cc.append(cd)
+		ii.append(base)
+		ii.append(base + 1)
+		ii.append(base + 2)
+		ii.append(base)
+		ii.append(base + 2)
+		ii.append(base + 3)
+
+	func box(mn: Vector3, mx: Vector3, col: Color) -> void:
+		var t := col.lightened(0.06)
+		var sd := col.darkened(0.15)
+		quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, t, t, t, t)
+		quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mn.x, mx.y, mn.z), Vector3.FORWARD, sd, sd, col, col)
+		quad(Vector3(mn.x, mn.y, mx.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.BACK, sd, sd, col, col)
+		quad(Vector3(mn.x, mn.y, mn.z), Vector3(mn.x, mn.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3(mn.x, mx.y, mn.z), Vector3.LEFT, sd, sd, col, col)
+		quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, col, col)
+
+func _surf_level(d: int) -> int:
+	var wd := _wdef()
+	if d <= wd.lod_near:
+		return 1
+	if d <= wd.lod_mid:
+		return 2
+	if d <= wd.lod_far:
+		return 4
+	return 8
+
+# нужная подробность с запасом: огрубляем кусок, только когда отошли на кусок дальше порога
+# (иначе на границе кусок перестраивается туда-сюда)
+func _surf_want_h(key: Vector2i, pc: Vector2i, cur: int) -> int:
+	var d := maxi(absi(key.x / 8 - pc.x / 8), absi(key.y / 8 - pc.y / 8))
+	var w := _surf_level(d)
+	if w > cur and _surf_level(d - 1) <= cur:
+		return cur
+	return w
+
+func _surf_job(key: Vector2i, step: int, gen: int) -> void:
+	var b := _surf_chunk_data(key, step)
+	_surf_mx.lock()
+	_surf_ready.append([key, step, gen, b])
+	_surf_mx.unlock()
+
+# дождаться всех задач и выбросить их результаты (перестройка мира, уход в пещеру, выход)
+func _surf_wait_all() -> void:
+	_surf_gen += 1
+	for key: Vector2i in _surf_jobs.keys():
+		WorkerThreadPool.wait_for_task_completion(int(_surf_jobs[key]))
+	_surf_jobs.clear()
+	_surf_mx.lock()
+	_surf_ready.clear()
+	_surf_mx.unlock()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE or what == NOTIFICATION_EXIT_TREE:
+		_surf_wait_all()
+
+# каждые 0.3 с при смене куска: какие куски не той подробности — в очередь (ближние первыми)
 func _surf_stream(delta: float) -> void:
 	if not surface:
 		return
@@ -673,45 +822,98 @@ func _surf_stream(delta: float) -> void:
 		_surf_pc = pk
 		_surf_queue.clear()
 		for key: Vector2i in surf_lod.keys():
-			if surf_lod[key] != _surf_want(key, pc):
+			if surf_lod[key] != _surf_want_h(key, pc, int(surf_lod[key])):
 				_surf_queue.append(key)
 		_surf_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 			return (a - pc).length_squared() < (b - pc).length_squared())
-	for k in 2:
-		if _surf_queue.is_empty():
-			break
+	# готовые куски — на место
+	_surf_mx.lock()
+	var done: Array = []
+	while not _surf_ready.is_empty() and done.size() < SURF_APPLY:
+		done.append(_surf_ready.pop_front())
+	_surf_mx.unlock()
+	for r: Array in done:
+		var key: Vector2i = r[0]
+		if _surf_jobs.has(key):
+			WorkerThreadPool.wait_for_task_completion(int(_surf_jobs[key]))   # уже готова: только освобождает задачу
+			_surf_jobs.erase(key)
+		if int(r[2]) == _surf_gen:
+			_surf_chunk_apply(key, int(r[1]), r[3])
+	# новые задачи
+	while _surf_jobs.size() < SURF_JOBS and not _surf_queue.is_empty():
 		var key: Vector2i = _surf_queue.pop_front()
-		_make_chunk_surf(key, _surf_want(key, pc))
+		if _surf_jobs.has(key):
+			continue
+		var want := _surf_want_h(key, pc, int(surf_lod.get(key, 8)))
+		if want == int(surf_lod.get(key, 0)):
+			continue
+		_surf_jobs[key] = WorkerThreadPool.add_task(_surf_job.bind(key, want, _surf_gen))
 
 func _surf_col(px: float, pz: float, vs: float) -> float:
 	return roundf(_surf_raw(px, pz) / vs) * vs
 
+# сразу, в основном потоке (первая сборка мира)
 func _make_chunk_surf(key: Vector2i, step := 0) -> void:
 	if step <= 0:
 		step = int(surf_lod.get(key, 1))
+	_surf_chunk_apply(key, step, _surf_chunk_data(key, step))
+
+func _surf_chunk_apply(key: Vector2i, step: int, sb: SBuf) -> void:
 	if chunk_nodes.has(key):
 		var old: Node = chunk_nodes[key]
 		if is_instance_valid(old):
 			old.queue_free()
 		chunk_nodes.erase(key)
 	surf_lod[key] = step
+	if sb.vv.is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = sb.vv
+	arr[Mesh.ARRAY_NORMAL] = sb.nn
+	arr[Mesh.ARRAY_COLOR] = sb.cc
+	arr[Mesh.ARRAY_INDEX] = sb.ii
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.surface_set_material(0, _lk_mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	world_root.add_child(mi)
+	chunk_nodes[key] = mi
+
+# Меш куска 16×16 м. Только чтение общих данных — можно звать из потока.
+# Столбики шириной cs = кубик × шаг; последний столбик обрезан по краю куска: края кусков совпадают
+# точно при любой подробности (16 м не делится на кубик 0.15 — без обрезки оставались щели до 0.4 м).
+func _surf_chunk_data(key: Vector2i, step: int) -> SBuf:
+	var sb := SBuf.new()
 	var wd := _wdef()
 	var bs := _surf_biomes()
 	var vs := _lk_vs
 	var cs := vs * float(step)
+	var size := 8.0 * CELL
 	var ox := float(key.x) * CELL
 	var oz := float(key.y) * CELL
-	var n := int(round(8.0 * CELL / cs))
+	var n := int(ceil(size / cs - 0.001))
 	var wl := wd.water_level
 	var beach := wd.beach_height
 	var sand := wd.sand_color
-	# высоты столбиков с полосой в один столбик вокруг; цвета верха и обрыва — для внутренних
+	# края столбиков (n + 1) и середины (с полосой в один столбик вокруг)
+	var ex := PackedFloat32Array()
+	ex.resize(n + 1)
+	for i in n + 1:
+		ex[i] = minf(float(i) * cs, size)
+	var mid := PackedFloat32Array()
+	mid.resize(n + 2)
+	mid[0] = -cs * 0.5
+	for i in n:
+		mid[i + 1] = (ex[i] + ex[i + 1]) * 0.5
+	mid[n + 1] = size + cs * 0.5
 	var w := n + 2
 	var hh := PackedFloat32Array()
 	hh.resize(w * w)
-	for j in range(-1, n + 1):
-		for i in range(-1, n + 1):
-			hh[(j + 1) * w + (i + 1)] = _surf_col(ox + (float(i) + 0.5) * cs, oz + (float(j) + 0.5) * cs, vs)
+	for j in w:
+		for i in w:
+			hh[j * w + i] = _surf_col(ox + mid[i], oz + mid[j], vs)
 	var tops := PackedColorArray()
 	tops.resize(n * n)
 	var cliffs := PackedColorArray()
@@ -719,8 +921,8 @@ func _make_chunk_surf(key: Vector2i, step := 0) -> void:
 	for j in n:
 		for i in n:
 			var h := hh[(j + 1) * w + (i + 1)]
-			var cx := clampi(int((ox + (float(i) + 0.5) * cs) / CELL), 0, MAP_W - 1)
-			var cz := clampi(int((oz + (float(j) + 0.5) * cs) / CELL), 0, MAP_H - 1)
+			var cx := clampi(int((ox + mid[i + 1]) / CELL), 0, MAP_W - 1)
+			var cz := clampi(int((oz + mid[j + 1]) / CELL), 0, MAP_H - 1)
 			var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
 			var col: Color
 			if h < wl + beach:
@@ -731,7 +933,6 @@ func _make_chunk_surf(key: Vector2i, step := 0) -> void:
 					col = col.lightened(0.05)
 			tops[j * n + i] = col
 			cliffs[j * n + i] = b.cliff_color
-	_vox_begin()
 	# верх: ряды столбиков одной высоты и одного цвета — одной гранью
 	for j in n:
 		var run := -1
@@ -746,26 +947,26 @@ func _make_chunk_surf(key: Vector2i, step := 0) -> void:
 			if i < n and run >= 0 and h == rh and col == rc:
 				continue
 			if run >= 0:
-				var a := Vector3(ox + float(run) * cs, rh, oz + float(j) * cs)
-				var b := Vector3(ox + float(i) * cs, rh, oz + float(j + 1) * cs)
-				_lk_quad(a, Vector3(b.x, rh, a.z), b, Vector3(a.x, rh, b.z), Vector3.UP, rc, rc, rc, rc)
+				var a := Vector3(ox + ex[run], rh, oz + ex[j])
+				var b := Vector3(ox + ex[i], rh, oz + ex[j + 1])
+				sb.quad(a, Vector3(b.x, rh, a.z), b, Vector3(a.x, rh, b.z), Vector3.UP, rc, rc, rc, rc)
 			run = i if i < n else -1
 			rh = h
 			rc = col
-	# бока: столбик выше соседа — грань от соседа до верха; на краю куска — ещё «юбка» вниз (стык с другой подробностью)
+	# бока: столбик выше соседа — грань от соседа до верха; на краю куска — «юбка» вниз (стык с другой подробностью)
 	for j in n:
 		for i in n:
 			var h := hh[(j + 1) * w + (i + 1)]
-			var x0 := ox + float(i) * cs
-			var z0 := oz + float(j) * cs
-			var x1 := x0 + cs
-			var z1 := z0 + cs
+			var x0 := ox + ex[i]
+			var z0 := oz + ex[j]
+			var x1 := ox + ex[i + 1]
+			var z1 := oz + ex[j + 1]
 			for d: Vector2i in N4:
 				var nh := hh[(j + 1 + d.y) * w + (i + 1 + d.x)]
 				var edge := (d.x == -1 and i == 0) or (d.x == 1 and i == n - 1) or (d.y == -1 and j == 0) or (d.y == 1 and j == n - 1)
 				var lo := nh
 				if edge:
-					lo = minf(nh, h) - cs
+					lo = minf(nh, h) - cs * 2.0 - 0.3
 				if lo >= h - 0.001:
 					continue
 				var ax: float
@@ -784,16 +985,16 @@ func _make_chunk_surf(key: Vector2i, step := 0) -> void:
 				var drop := h - lo
 				var nrm := Vector3(d.x, 0, d.y)
 				var sc := top.darkened(0.16)
-				if drop <= vs * 2.5 or h < wl + beach:
-					_lk_quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
+				if drop <= vs * 2.5 or h < wl + beach or edge and nh >= h - vs * 2.5:
+					sb.quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
 				else:
 					# обрыв: верхняя полоса — трава, ниже — порода биома, к низу темнее
 					var g := h - vs * 2.0
-					_lk_quad(Vector3(ax, g, az), Vector3(bx, g, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
-					var cc := cliffs[j * n + i]
-					var cb := cc.darkened(clampf(drop / 12.0, 0.0, 0.35))
-					_lk_quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, g, bz), Vector3(ax, g, az), nrm, cb, cb, cc, cc)
-	# вблизи: трава пучками и белые цветы на лугах (по хэшу места — одни и те же при перестройке)
+					sb.quad(Vector3(ax, g, az), Vector3(bx, g, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
+					var c2 := cliffs[j * n + i]
+					var cb := c2.darkened(clampf(drop / 12.0, 0.0, 0.35))
+					sb.quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, g, bz), Vector3(ax, g, az), nrm, cb, cb, c2, c2)
+	# вблизи: трава пучками и цветы на лугах (по хэшу места — одни и те же при перестройке)
 	if step <= 2:
 		var fc := wd.flower_color
 		for j in range(0, n, 2):
@@ -804,27 +1005,25 @@ func _make_chunk_surf(key: Vector2i, step := 0) -> void:
 				var gx := int(ox / vs) + i * step
 				var gz := int(oz / vs) + j * step
 				var hv := absi(hash(Vector2i(gx, gz))) % 1000
-				var px := ox + (float(i) + 0.5) * cs
-				var pz := oz + (float(j) + 0.5) * cs
+				var px := ox + mid[i + 1]
+				var pz := oz + mid[j + 1]
 				var cx := clampi(int(px / CELL), 0, MAP_W - 1)
 				var cz := clampi(int(pz / CELL), 0, MAP_H - 1)
 				var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
 				var f := float(hv) / 1000.0
 				if f < b.flowers:
 					var p := Vector3(px, h, pz)
-					_vox_box(p + Vector3(-vs * 0.15, 0, -vs * 0.15), p + Vector3(vs * 0.15, vs * 1.4, vs * 0.15), b.grass_color.darkened(0.25))
+					sb.box(p + Vector3(-vs * 0.15, 0, -vs * 0.15), p + Vector3(vs * 0.15, vs * 1.4, vs * 0.15), b.grass_color.darkened(0.25))
 					var pc := fc if hv % 5 != 0 else wd.flower_color_2
-					_vox_box(p + Vector3(-vs * 0.5, vs * 1.4, -vs * 0.5), p + Vector3(vs * 0.5, vs * 2.1, vs * 0.5), pc)
+					sb.box(p + Vector3(-vs * 0.5, vs * 1.4, -vs * 0.5), p + Vector3(vs * 0.5, vs * 2.1, vs * 0.5), pc)
 				elif f < b.flowers + b.grass_tufts:
 					var p2 := Vector3(px, h, pz)
 					var gc := b.grass_color.lightened(0.12)
 					var th := vs * float(1 + hv % 2)
-					_vox_box(p2 + Vector3(-vs * 0.5, 0, -vs * 0.2), p2 + Vector3(-vs * 0.2, th, vs * 0.2), gc)
-					_vox_box(p2 + Vector3(vs * 0.2, 0, -vs * 0.2), p2 + Vector3(vs * 0.5, th * 0.8, vs * 0.2), gc)
-					_vox_box(p2 + Vector3(-vs * 0.15, 0, vs * 0.2), p2 + Vector3(vs * 0.15, th * 1.2, vs * 0.5), gc.darkened(0.08))
-	var mi := _vox_flush()
-	if mi != null:
-		chunk_nodes[key] = mi
+					sb.box(p2 + Vector3(-vs * 0.5, 0, -vs * 0.2), p2 + Vector3(-vs * 0.2, th, vs * 0.2), gc)
+					sb.box(p2 + Vector3(vs * 0.2, 0, -vs * 0.2), p2 + Vector3(vs * 0.5, th * 0.8, vs * 0.2), gc)
+					sb.box(p2 + Vector3(-vs * 0.15, 0, vs * 0.2), p2 + Vector3(vs * 0.15, th * 1.2, vs * 0.5), gc.darkened(0.08))
+	return sb
 
 func _surf_village() -> void:
 	_vox_begin()

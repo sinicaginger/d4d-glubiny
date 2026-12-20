@@ -51,6 +51,9 @@ extends Resource
 @export_range(1, 6) var levels_per_tier := 2              ## рекомендуемый уровень героя: 1 + tier × это
 
 @export_group("Небо и свет")
+## Вид надмира — сцена (по умолчанию scenes/surface_look.tscn): окружение, размытие, солнце, камера.
+## Задана — поля неба, дымки, солнца и ambient ниже не используются. Пусто — всё собирается из полей ниже.
+@export var look_scene: PackedScene
 @export var sky_top := Color(0.05, 0.3, 0.95)
 @export var sky_horizon := Color(0.45, 0.7, 1.0)
 @export var fog_color := Color(0.6, 0.75, 1.0)

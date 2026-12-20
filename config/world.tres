@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="WorldDef" load_steps=6 format=3]
+[gd_resource type="Resource" script_class="WorldDef" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/config/world_def.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2_sbiome"]
+[ext_resource type="PackedScene" path="res://scenes/surface_look.tscn" id="3_look"]
 
 [sub_resource type="Resource" id="Resource_meadow"]
 script = ExtResource("2_sbiome")
@@ -66,4 +67,5 @@ danger = 2
 
 [resource]
 script = ExtResource("1_world")
+look_scene = ExtResource("3_look")
 biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow"), SubResource("Resource_forest"), SubResource("Resource_rocks")])
