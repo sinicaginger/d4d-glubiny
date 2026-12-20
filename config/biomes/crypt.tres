@@ -5,6 +5,8 @@
 
 [resource]
 script = ExtResource("1_v2vbj")
+wall_color = Color(0.23079252, 0.1945849, 0.18143034, 1)
+floor_color = Color(0.5163571, 0.24715623, 0.15009475, 1)
 wall_texture = ExtResource("1_tabtq")
 floor_texture = ExtResource("1_tabtq")
 ceiling_texture = ExtResource("1_tabtq")
@@ -12,3 +14,9 @@ liquid = "лава"
 ceiling_height = 6.0
 mobs = Array[String](["rat", "rat", "skeleton", "skeleton", "bat", "spider", "slime", "archer", "bloater", "guard", "hound"])
 boss_hp = 220.0
+rooms_floor_1 = null
+rooms_floor_2 = null
+rooms_floor_3 = null
+prefabs_floor_1 = null
+prefabs_floor_2 = null
+prefabs_floor_3 = null

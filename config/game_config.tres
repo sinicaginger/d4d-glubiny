@@ -8,7 +8,7 @@
 [ext_resource type="Resource" uid="uid://ci2r40d0ojoye" path="res://config/biomes/forge.tres" id="6_v5agd"]
 [ext_resource type="Resource" uid="uid://3877fw0ecpyw" path="res://config/biomes/abyss.tres" id="7_fa28k"]
 [ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="8_d4xln"]
-[ext_resource type="Resource" path="res://config/classes/warrior.tres" id="9_wte2p"]
+[ext_resource type="Resource" uid="uid://b64d3lj2m32fd" path="res://config/classes/warrior.tres" id="9_wte2p"]
 [ext_resource type="Resource" path="res://config/classes/ranger.tres" id="10_jykwh"]
 [ext_resource type="Resource" path="res://config/classes/mage.tres" id="11_urhky"]
 [ext_resource type="Resource" path="res://config/classes/rogue.tres" id="12_7q621"]
@@ -84,22 +84,45 @@
 
 [resource]
 script = ExtResource("56_v6jxw")
-move_speed = 5.3
+r_restart = null
 mascot_dialog = null
+show_hotbar = true
 boulders = null
 stalactites = null
+weak_floors = null
+cone_decor = null
 cave_ins = null
+min_enemies = 20
+destructible_walls = false
 gen_style = 0
 prefab_share = 1.0
-tunnel_height = 6.0
-cave_tunnel_height = 6.0
-corridor_width = 6.0
+tunnel_height = 4.0
+cave_tunnel_height = 4.0
+corridor_width = 4.0
+zones = 4
+zone_drop = 8.0
+cliff_waterfalls = null
+atrium_waterfall = null
+river_chance = null
+river_chasm_share = null
+puddle_amount = null
+water_rooms = null
+floor_progression = false
+rooms_floor_1 = PackedStringArray("hall", "pillars", "terraces", "barracks", "library", "shrine", "grove", "collapsed")
+rooms_floor_2 = PackedStringArray()
+rooms_floor_3 = null
+zones_by_floor = null
 layered_biomes = false
 cave_gen = ExtResource("cave_gen_1")
 big_cavern = false
+start_ropes = null
 builder = false
-voxel_look = false
-sprite_look = 0
+builder_cube = null
+builder_hold = null
+builder_dig_step = null
+builder_dig_depth = null
+look_voxel = 0.15000000000000002
+sprite_look = 1
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
 biomes = Array[ExtResource("1_qqhp8")]([ExtResource("2_bxoeb"), ExtResource("3_nc1c4"), ExtResource("4_obliw"), ExtResource("5_xowa8"), ExtResource("6_v5agd"), ExtResource("7_fa28k")])
 enemies = Array[ExtResource("13_e8uph")]([ExtResource("14_0ltd6"), ExtResource("15_uk2cf"), ExtResource("16_t5w24"), ExtResource("17_tgg2e"), ExtResource("18_nowj5"), ExtResource("19_mcoii"), ExtResource("20_q7igw"), ExtResource("21_ohsk6"), ExtResource("22_8psxy"), ExtResource("23_okabr"), ExtResource("24_kws4d"), ExtResource("25_bvc6s"), ExtResource("26_ddaxk"), ExtResource("27_ft2ur"), ExtResource("28_suurc"), ExtResource("29_ni56b"), ExtResource("30_phtys"), ExtResource("31_blo"), ExtResource("32_grd"), ExtResource("33_hnd"), ExtResource("34_mim")])

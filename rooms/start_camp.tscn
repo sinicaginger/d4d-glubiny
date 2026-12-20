@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://c0df63500c8fj"]
 
-[ext_resource type="Script" path="res://scripts/levels/room_prefab.gd" id="1_ksrq4"]
-[ext_resource type="MeshLibrary" path="res://levels/tiles/level_tiles.tres" id="2_n5rvp"]
+[ext_resource type="Script" uid="uid://c6bcu5rg3we6x" path="res://scripts/levels/room_prefab.gd" id="1_ksrq4"]
+[ext_resource type="MeshLibrary" uid="uid://cialssv44eldx" path="res://levels/tiles/level_tiles.tres" id="2_n5rvp"]
 
 [node name="StartCamp" type="Node3D" unique_id=1749527265]
 script = ExtResource("1_ksrq4")

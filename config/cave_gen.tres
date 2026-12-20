@@ -58,11 +58,8 @@ fractal_octaves = 2
 [resource]
 script = ExtResource("1_ebnwt")
 chamber_noise = SubResource("FastNoiseLite_afly5")
-chamber_threshold = 0.48
 tunnel_noise = SubResource("FastNoiseLite_bw78r")
-tunnel_width = 0.245
 pillar_noise = SubResource("FastNoiseLite_3uy3o")
-pillar_threshold = 0.35
 height_noise = SubResource("FastNoiseLite_upwe4")
 ravine_noise = SubResource("FastNoiseLite_lx21r")
 ceiling_noise = SubResource("FastNoiseLite_5ghes")
