@@ -32,7 +32,7 @@ func set_interact(text: String) -> void:
 var log_lines := 5
 var log_time := 8.0
 ## подложка строки лога (альфа 0 — без подложки)
-var log_bg := Color(0, 0, 0, 0.5)
+var log_bg := Color(0, 0, 0, 0)
 var _log_age: Array[float] = []
 
 func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
@@ -53,19 +53,20 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 		l.theme_type_variation = &"SmallLabel"
 		l.text = line
 		l.set_meta("mk", merge_key)
-		l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		l.add_theme_color_override("font_color", col)
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 		l.add_theme_constant_override("shadow_offset_x", 1)
 		l.add_theme_constant_override("shadow_offset_y", 1)
 		# тёмная подложка под строкой, чтобы текст читался поверх рук и светлого пола
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = log_bg
-		bg.content_margin_left = 6
-		bg.content_margin_right = 6
-		bg.content_margin_top = 1
-		bg.content_margin_bottom = 1
-		l.add_theme_stylebox_override("normal", bg)
+		if log_bg.a > 0.0:
+			var bg := StyleBoxFlat.new()
+			bg.bg_color = log_bg
+			bg.content_margin_left = 6
+			bg.content_margin_right = 6
+			bg.content_margin_top = 1
+			bg.content_margin_bottom = 1
+			l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			l.add_theme_stylebox_override("normal", bg)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(l)
 		_log_age.append(0.0)
