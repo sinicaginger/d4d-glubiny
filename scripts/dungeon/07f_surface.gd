@@ -134,6 +134,7 @@ func _build_surface() -> void:
 	_surf_build_all(start_cell)
 	_surf_mobs()
 	_surf_pois()
+	_surf_mount_spawn()
 	_finish_floor()
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
@@ -1434,6 +1435,102 @@ func _surf_mobs() -> void:
 					cc = c0
 				_spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
 	floor_level = keep_fl
+
+# ───── ЕЗДОВАЯ ПТИЦА ─────
+# Стоит у деревни (или там, где её оставили). E — сесть, E ещё раз (когда рядом нечего делать) — слезть.
+# В седле: быстрее (mount_speed), прыжок выше, бег без выносливости, глаза выше. В пещеру не спускается — ждёт у входа.
+
+var mount_node: Node3D
+var riding := false
+var mount_cell := Vector2i(-1, -1)   # где птица ждёт (−1 — у деревни)
+var _mount_it: Dictionary = {}
+var _mount_ph := 0.0
+
+func _surf_mount_spawn() -> void:
+	var wd := _wdef()
+	riding = false
+	head.position.y = 0.7
+	mount_node = null
+	_mount_it = {}
+	if not wd.mount:
+		return
+	var c := mount_cell
+	if c.x < 0 or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1:
+		c = _spot_near(village_cell + Vector2i(-4, 4), false)
+		if c.x < 0:
+			c = village_cell + Vector2i(-4, 4)
+	var sc := _inst("res://scenes/entities/mount.tscn") if ResourceLoader.exists("res://scenes/entities/mount.tscn") else null
+	if sc != null:
+		mount_node = sc
+		world_root.add_child(mount_node)
+	else:
+		mount_node = Node3D.new()
+		world_root.add_child(mount_node)
+		_mount_build(mount_node)
+	var p := _cc(c)
+	mount_node.global_position = Vector3(p.x, _surf_h(p), p.z)
+	mount_node.rotation.y = randf() * TAU
+	_mount_it = {"kind": "mount", "pos": mount_node.global_position + Vector3(0, 1.2, 0), "node": mount_node}
+	interacts.append(_mount_it)
+
+# птица из кубиков: длинные ноги, круглое тело, шея вперёд, хохолок. Своя — не копия известных ездовых птиц
+func _mount_build(n: Node3D) -> void:
+	var wd := _wdef()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	var fe := wd.mount_color
+	var be := wd.mount_belly
+	var leg := Color(0.3, 0.25, 0.22)
+	_vox_begin()
+	for s2: float in [-1.0, 1.0]:
+		_vox_box(Vector3(s2 * 0.22 - 0.06, 0.0, -0.1), Vector3(s2 * 0.22 + 0.06, 1.0, 0.02), leg)
+		_vox_box(Vector3(s2 * 0.22 - 0.1, 0.0, -0.28), Vector3(s2 * 0.22 + 0.1, 0.08, 0.06), leg.darkened(0.2))   # лапа
+	_vox_blob(Vector3(0, 1.3, 0.05), Vector3(0.55, 0.42, 0.72), fe, rng)
+	_vox_blob(Vector3(0, 1.18, -0.35), Vector3(0.38, 0.3, 0.3), be, rng)        # грудка
+	_vox_blob(Vector3(0, 1.45, 0.72), Vector3(0.22, 0.2, 0.2), be.darkened(0.05), rng)   # хвост
+	_vox_box(Vector3(-0.12, 1.45, -0.85), Vector3(0.12, 1.85, -0.6), fe.darkened(0.08))  # шея
+	_vox_blob(Vector3(0, 1.92, -0.92), Vector3(0.22, 0.2, 0.24), fe, rng)       # голова
+	_vox_box(Vector3(-0.06, 1.86, -1.3), Vector3(0.06, 1.95, -1.1), Color(0.95, 0.75, 0.3))   # клюв
+	_vox_box(Vector3(-0.17, 1.95, -1.02), Vector3(0.17, 2.0, -0.98), Color(0.05, 0.05, 0.05))   # глаза полосой
+	_vox_box(Vector3(-0.04, 2.08, -0.95), Vector3(0.04, 2.35, -0.8), be)        # хохолок
+	_vox_box(Vector3(-0.3, 1.68, -0.15), Vector3(0.3, 1.78, 0.35), Color(0.45, 0.28, 0.15))   # седло
+	var mi := _vox_flush(n)
+	if mi != null:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+func _mount_toggle() -> void:
+	if not is_instance_valid(mount_node):
+		return
+	var wd := _wdef()
+	if riding:
+		riding = false
+		head.position.y = 0.7
+		# птица остаётся под тобой, ты — рядом
+		var side := player.global_transform.basis.x
+		var gp := player.global_position + side * 1.1
+		player.global_position = Vector3(gp.x, _surf_raw(gp.x, gp.z) + 1.0, gp.z)
+		_mount_it["pos"] = mount_node.global_position + Vector3(0, 1.2, 0)
+		interacts.append(_mount_it)
+		_log("Птица подождёт здесь", Color(0.8, 0.9, 1.0))
+	else:
+		riding = true
+		head.position.y = 0.7 + wd.mount_eye
+		interacts.erase(_mount_it)
+		cur_interact = {}
+		var mp := mount_node.global_position
+		player.global_position = Vector3(mp.x, _surf_raw(mp.x, mp.z) + 1.0, mp.z)
+		_log("В седле: быстрее, прыжок выше. E — слезть", Color(0.8, 0.9, 1.0))
+
+func _mount_tick(delta: float) -> void:
+	if not riding or not is_instance_valid(mount_node):
+		return
+	var pp := player.global_position
+	var v := Vector2(player.velocity.x, player.velocity.z).length()
+	_mount_ph += delta * v * 1.6
+	var bob := absf(sin(_mount_ph)) * 0.08 * clampf(v / 4.0, 0.0, 1.0)
+	mount_node.global_position = Vector3(pp.x, pp.y - 0.9 + bob, pp.z)
+	mount_node.rotation.y = player.rotation.y
+	mount_cell = _cell_of(pp)
 
 # ───── НАХОДКИ: сундуки на холмах и лагеря врагов ─────
 # Награда за то, чтобы свернуть с дороги. Чем дальше от деревни, тем лучше сундук.

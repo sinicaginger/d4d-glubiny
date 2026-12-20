@@ -140,7 +140,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: Key = (event as InputEventKey).physical_keycode
 		if k == KEY_E:
-			_interact()
+			if riding and cur_interact.is_empty():
+				_mount_toggle()   # слезть с птицы
+			else:
+				_interact()
 		elif k == KEY_M:
 			big_map = not big_map
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -243,6 +246,8 @@ func _physics_process(delta: float) -> void:
 	if wish.length() > 1.0:
 		wish = wish.normalized()
 	var spd := MOVE_SPEED * (1.0 + speed_bonus)
+	if riding:
+		spd *= _wdef().mount_speed
 	var pc := _cell_of(player.global_position)
 	var in_pool := _inb(pc.x, pc.y) and pool_map.size() > 0 and pool_map[_idx(pc.x, pc.y)] == 1 and player.global_position.y - 0.9 < float(liquid_lvl.get(pc, -99.0))
 	var pn: String = _liq(pc)
@@ -255,7 +260,7 @@ func _physics_process(delta: float) -> void:
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
 	if sprinting:
 		spd *= SPRINT_MULT
-		if not bool(S.get("feather", false)):
+		if not bool(S.get("feather", false)) and not riding:
 			stamina = maxf(0.0, stamina - SPRINT_COST * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
@@ -380,8 +385,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		if jump_buf > 0.0 and coyote > 0.0 and stamina >= 4.0:
 			jump_buf = 0.0
 			coyote = 0.0
-			vel_y = CFG.jump_velocity * (0.75 if water else 1.0)
-			stamina -= 4.0
+			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump if riding else 1.0)
+			stamina -= 0.0 if riding else 4.0
 			on_floor = false
 		elif on_floor and vel_y <= 0.0:
 			vel_y = -1.0

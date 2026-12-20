@@ -95,3 +95,13 @@ extends Resource
 @export_range(1.0, 3.0, 0.05) var smith_growth := 1.7
 @export_range(0.0, 1.0, 0.01) var smith_dmg := 0.15       ## +урон за ступень (доля от текущего)
 @export_range(0, 20) var smith_max := 5                   ## максимум ступеней (+5)
+
+@export_group("Ездовая птица")
+## Птица у деревни: E — сесть/слезть. Своя сцена — scenes/entities/mount.tscn (корень — ноги птицы, смотрит по −Z),
+## без неё птица собирается из кубиков. Оставишь её у входа в пещеру — она там и ждёт.
+@export var mount := true
+@export_range(1.0, 4.0, 0.05) var mount_speed := 2.1     ## во сколько раз быстрее пешком (бег на ней не тратит выносливость)
+@export_range(1.0, 2.5, 0.05) var mount_jump := 1.35     ## во сколько раз выше прыжок
+@export_range(0.0, 2.0, 0.05) var mount_eye := 0.7       ## на сколько выше глаза в седле, м
+@export var mount_color := Color(0.25, 0.58, 0.66)       ## перья
+@export var mount_belly := Color(0.92, 0.9, 0.8)         ## грудка и хвост

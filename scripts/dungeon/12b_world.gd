@@ -116,6 +116,10 @@ func _world_begin() -> void:
 
 func _enter_cave(it: Dictionary) -> void:
 	_hero_save()
+	if is_instance_valid(mount_node):
+		mount_cell = (it["cell"] as Vector2i) + Vector2i(1, 1) if riding else _cell_of(mount_node.global_position)   # птица ждёт у входа
+	riding = false
+	head.position.y = 0.7
 	cave_from = it["cell"]
 	loc = (it["loc"] as Dictionary).duplicate(true)
 	var lv: Array = loc.get("levels", [])
@@ -405,6 +409,7 @@ func _world_tick(delta: float) -> void:
 	if not world_on or scr != "play":
 		return
 	_surf_stream(delta)
+	_mount_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)

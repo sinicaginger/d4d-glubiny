@@ -610,6 +610,7 @@ func _interact_text(it: Dictionary) -> String:
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
 		"tavern": return "[E] Войти в таверну"
 		"board": return "[E] Посмотреть задания"
+		"mount": return "[E] Сесть на птицу"
 		"cave":
 			var cl: Dictionary = it["loc"]
 			var fl := (cl["levels"] as Array).size() if not (cl["levels"] as Array).is_empty() else int(cl["floors"])
@@ -788,6 +789,8 @@ func _interact() -> void:
 			_open_tavern("board")
 		"cave":
 			_enter_cave(it)
+		"mount":
+			_mount_toggle()
 
 func _wheel_cost() -> int:
 	return 10 + floor_level * 4
