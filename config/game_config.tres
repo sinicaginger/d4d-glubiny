@@ -85,6 +85,7 @@
 [resource]
 script = ExtResource("56_v6jxw")
 move_speed = 3.3
+plate_hp_always = null
 show_hotbar = true
 third_person = true
 min_enemies = 20
