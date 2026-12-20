@@ -278,3 +278,6 @@ func _wizard_door(_it: Dictionary) -> void:
 
 func _village_saved(_vi: int) -> bool:
 	return false  # → 12b_world.gd
+
+func _phase_name() -> String:
+	return ""

@@ -607,6 +607,17 @@ func _cycle() -> DayCycleDef:
 var _dc_default: DayCycleDef
 var _atmo := {}          # текущая атмосфера земли/биома (плавно догоняет нужную)
 
+# какая фаза из day_cycle сейчас действует (для подсказки при F7)
+func _phase_name() -> String:
+	var dc := _cycle()
+	var t := day_time
+	if t < dc.dawn_start or t >= dc.night_start: return "ночь"
+	if t < dc.dawn: return "ночь → рассвет"
+	if t < dc.day_start: return "рассвет → день"
+	if t < dc.dusk_start: return "день"
+	if t < dc.dusk: return "день → закат"
+	return "закат → ночь"
+
 func _is_night() -> bool:
 	var dc := _cycle()
 	return day_time < dc.dawn or day_time > dc.dusk

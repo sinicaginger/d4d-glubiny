@@ -91,6 +91,11 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_R and CFG.r_restart:
 		_build_floor()   # тот же этаж заново, новая раскладка (герой и вещи те же)
 		_say("Этаж перезапущен", 1.2)
+	elif k == KEY_F7 and surface:
+		# перемотка суток на 3 часа — проверять рассвет/день/закат/ночь из config/day_cycle.tres
+		day_time = fmod(day_time + 0.125, 1.0)
+		var hh := int(day_time * 24.0)
+		_log("Время: %02d:00 — %s" % [hh, _phase_name()], Color(0.8, 0.85, 1.0))
 	elif k == KEY_F9 and surface:
 		_surf_hot(0.0, true)   # надмир заново по world.tres (только из редактора)
 	elif k == KEY_F5:
