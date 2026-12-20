@@ -716,11 +716,12 @@ func _surf_build_all(pc: Vector2i) -> void:
 # Меш куска считается в рабочем потоке (WorkerThreadPool): там только чтение карты высот и запись в свой буфер.
 # В основном потоке — лишь сборка ArrayMesh и подмена узла (1–3 мс), поэтому при ходьбе нет рывков.
 
-const SURF_JOBS := 3          # сколько кусков считается одновременно
+var SURF_JOBS := clampi(OS.get_processor_count() - 2, 2, 6)   # сколько кусков считается одновременно
 const SURF_APPLY := 2         # сколько готовых кусков ставится за кадр
 var _surf_jobs := {}          # кусок → id задачи
 var _surf_ready: Array = []   # [кусок, шаг, поколение, SBuf]
 var _surf_mx := Mutex.new()
+var _surf_redo: Array[Vector2i] = []   # куски на перекраску
 var _surf_gen := 0            # растёт при перестройке мира: старые результаты выбрасываются
 
 # буфер меша куска: у каждой задачи свой (общие _lk_* из потока трогать нельзя)
@@ -790,8 +791,8 @@ func _surf_want_h(key: Vector2i, pc: Vector2i, cur: int) -> int:
 		return cur
 	return w
 
-func _surf_job(key: Vector2i, step: int, gen: int) -> void:
-	var b := _surf_chunk_data(key, step)
+func _surf_job(key: Vector2i, step: int, gen: int, bs: Array[SurfaceBiomeDef]) -> void:
+	var b := _surf_chunk_data(key, step, bs)
 	_surf_mx.lock()
 	_surf_ready.append([key, step, gen, b])
 	_surf_mx.unlock()
@@ -839,6 +840,15 @@ func _surf_stream(delta: float) -> void:
 			_surf_jobs.erase(key)
 		if int(r[2]) == _surf_gen:
 			_surf_chunk_apply(key, int(r[1]), r[3])
+	# перекраска (поменяли цвета в world.tres): все куски заново, ближние первыми
+	var guard := _surf_redo.size()
+	while _surf_jobs.size() < SURF_JOBS and not _surf_redo.is_empty() and guard > 0:
+		guard -= 1
+		var key: Vector2i = _surf_redo.pop_front()
+		if _surf_jobs.has(key):
+			_surf_redo.append(key)   # старая задача ещё считается — позже
+			continue
+		_surf_jobs[key] = WorkerThreadPool.add_task(_surf_job.bind(key, _surf_want_h(key, pc, int(surf_lod.get(key, 8))), _surf_gen, _surf_biomes().duplicate()))
 	# новые задачи
 	while _surf_jobs.size() < SURF_JOBS and not _surf_queue.is_empty():
 		var key: Vector2i = _surf_queue.pop_front()
@@ -847,7 +857,116 @@ func _surf_stream(delta: float) -> void:
 		var want := _surf_want_h(key, pc, int(surf_lod.get(key, 8)))
 		if want == int(surf_lod.get(key, 0)):
 			continue
-		_surf_jobs[key] = WorkerThreadPool.add_task(_surf_job.bind(key, want, _surf_gen))
+		_surf_jobs[key] = WorkerThreadPool.add_task(_surf_job.bind(key, want, _surf_gen, _surf_biomes().duplicate()))
+
+# ───── ПРАВКА НА ХОДУ (только при запуске из редактора) ─────
+# Сохранила world.tres или surface_look.tscn (Ctrl+S) — игра через секунду подхватывает:
+#  • поменялись только цвета земли/песка/цветов, частота цветов и травы, подробность вдали — куски перекрашиваются в фоне;
+#  • поменялось что-то ещё (рельеф, вода, деревья, биомы, враги) — надмир строится заново (несколько секунд), герой на месте;
+#  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
+# F9 — то же принудительно (перестроить надмир целиком).
+
+const HOT_LOOK := ["grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+	"lod_near", "lod_mid", "lod_far"]
+var _hot_t := 0.0
+var _hot_mt := {}
+
+func _hot_mtime(path: String) -> int:
+	return int(FileAccess.get_modified_time(ProjectSettings.globalize_path(path)))
+
+# всё, кроме «косметики», в одну строку — чтобы понять, нужен ли рельеф заново
+func _hot_sig(r: Resource) -> String:
+	var out := ""
+	for p: Dictionary in r.get_property_list():
+		var nm := String(p["name"])
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or nm == "look_scene":
+			continue
+		var v: Variant = r.get(nm)
+		if v is Array:
+			for it: Variant in v:
+				out += _hot_sig(it) if it is Resource else str(it)
+				out += ";"
+		elif v is Resource:
+			out += _hot_sig(v)
+		else:
+			out += nm + "=" + str(v) + ";"
+	return out
+
+func _surf_hot(delta: float, force := false) -> void:
+	if not surface or not OS.has_feature("editor"):
+		return
+	_hot_t += delta
+	if _hot_t < 1.0 and not force:
+		return
+	_hot_t = 0.0
+	var wp := "res://config/world.tres"
+	var wd := _wdef()
+	var lp := wd.look_scene.resource_path if wd.look_scene != null else ""
+	var mw := _hot_mtime(wp)
+	var ml := _hot_mtime(lp) if lp != "" else 0
+	if _hot_mt.is_empty():
+		_hot_mt = {"w": mw, "l": ml}
+		if not force:
+			return
+	var w_changed := mw != int(_hot_mt["w"]) or force
+	var l_changed := ml != int(_hot_mt["l"])
+	_hot_mt = {"w": mw, "l": ml}
+	if l_changed and lp != "":
+		var ls := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as PackedScene
+		if ls != null:
+			wd.look_scene = ls
+		_surf_look_reset()
+		_log("Вид надмира обновлён", Color(0.7, 0.9, 1.0))
+	if not w_changed:
+		return
+	var old_sig := _hot_sig(wd)
+	var nw := ResourceLoader.load(wp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as WorldDef
+	if nw == null:
+		return
+	Game.world = nw
+	_sb_cache = []   # новый массив: старый ещё читают фоновые задачи
+	if _hot_sig(nw) == old_sig and not force:
+		# только цвета и подробность: перекрасить куски в фоне
+		for i in surf_themes.size():
+			var bs := _surf_biomes()
+			if i < bs.size():
+				surf_themes[i]["floor"] = bs[i].grass_color
+				surf_themes[i]["wall"] = bs[i].cliff_color
+		_surf_gen += 1
+		_surf_redo.clear()
+		var pc := _cell_of(player.global_position)
+		for key: Vector2i in surf_lod.keys():
+			_surf_redo.append(key)
+		_surf_redo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return (a - pc).length_squared() < (b - pc).length_squared())
+		_log("Цвета надмира обновлены", Color(0.7, 0.9, 1.0))
+		return
+	# рельеф и прочее: заново, герой остаётся где стоял
+	var pp := player.global_position
+	var ry := player.rotation.y
+	_surf_look_reset()
+	_build_floor()
+	player.global_position = Vector3(pp.x, _surf_raw(pp.x, pp.z) + 1.0, pp.z)
+	player.rotation.y = ry
+	vel_y = 0.0
+	fall_peak = player.global_position.y
+	_log("Надмир перестроен по world.tres", Color(0.7, 0.9, 1.0))
+
+func _surf_look_reset() -> void:
+	if is_instance_valid(_surf_look):
+		_surf_look.queue_free()
+	_surf_look = null
+	_surf_env = null
+	_surf_cattr = null
+	if _surf_on:
+		_surf_on = false
+		var we := _world_env_node()
+		if we != null:
+			we.camera_attributes = _dg_cattr
+		if cam != null:
+			cam.fov = _dg_fov
+			cam.far = _dg_far
+	_surface_env(true)
 
 func _surf_col(px: float, pz: float, vs: float) -> float:
 	return roundf(_surf_raw(px, pz) / vs) * vs
@@ -884,10 +1003,12 @@ func _surf_chunk_apply(key: Vector2i, step: int, sb: SBuf) -> void:
 # Меш куска 16×16 м. Только чтение общих данных — можно звать из потока.
 # Столбики шириной cs = кубик × шаг; последний столбик обрезан по краю куска: края кусков совпадают
 # точно при любой подробности (16 м не делится на кубик 0.15 — без обрезки оставались щели до 0.4 м).
-func _surf_chunk_data(key: Vector2i, step: int) -> SBuf:
+# bs — список биомов, снятый в основном потоке (кэш _sb_cache из потока не трогаем)
+func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = []) -> SBuf:
 	var sb := SBuf.new()
 	var wd := _wdef()
-	var bs := _surf_biomes()
+	if bs.is_empty():
+		bs = _surf_biomes()
 	var vs := _lk_vs
 	var cs := vs * float(step)
 	var size := 8.0 * CELL

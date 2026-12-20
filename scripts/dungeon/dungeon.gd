@@ -91,6 +91,8 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_R and CFG.r_restart:
 		_build_floor()   # тот же этаж заново, новая раскладка (герой и вещи те же)
 		_say("Этаж перезапущен", 1.2)
+	elif k == KEY_F9 and surface:
+		_surf_hot(0.0, true)   # надмир заново по world.tres (только из редактора)
 	elif k == KEY_F5:
 		tp_on = not tp_on
 		tp_dist = 0.0

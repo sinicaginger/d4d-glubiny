@@ -405,6 +405,7 @@ func _world_tick(delta: float) -> void:
 	if not world_on or scr != "play":
 		return
 	_surf_stream(delta)
+	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
 	if is_instance_valid(mill_blades):

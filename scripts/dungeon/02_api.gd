@@ -245,3 +245,6 @@ func _make_chunk_surf(_key: Vector2i, _step := 0) -> void:
 
 func _surf_wait_all() -> void:
 	pass  # → 07f_surface.gd
+
+func _build_floor() -> void:
+	pass  # → 12_run.gd
