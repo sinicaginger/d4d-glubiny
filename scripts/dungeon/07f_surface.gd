@@ -38,6 +38,10 @@ func _surf_biomes() -> Array[SurfaceBiomeDef]:
 			out.append(b)
 	if out.is_empty():
 		out.append(SurfaceBiomeDef.new())
+	# биомы земель (config/zones → biome) — в тот же список, после биомов мира
+	for z: ZoneDef in _lands():
+		if z.biome != null and not out.has(z.biome):
+			out.append(z.biome)
 	_sb_cache = out
 	return out
 
@@ -216,11 +220,12 @@ func _gen_surface_map() -> void:
 	var sorted := vals.duplicate()
 	sorted.sort()
 	var tw := 0.0
-	for b: SurfaceBiomeDef in bs:
+	var wbs := bs.slice(0, maxi(1, _wdef().biomes.filter(func(b: Variant) -> bool: return b != null).size()))   # только биомы мира
+	for b: SurfaceBiomeDef in wbs:
 		tw += maxf(0.01, b.weight)
 	var cuts: Array[float] = []
 	var acc := 0.0
-	for b: SurfaceBiomeDef in bs:
+	for b: SurfaceBiomeDef in wbs:
 		acc += maxf(0.01, b.weight) / tw
 		cuts.append(sorted[clampi(int(acc * float(n)) - 1, 0, n - 1)])
 	# дом — рядом с home_pos, но там, где вокруг больше суши (не на берегу посреди озёр)
@@ -243,13 +248,25 @@ func _gen_surface_map() -> void:
 			if sc > best_s:
 				best_s = sc
 				village_cell = cand
+	# у земли свой биом — он и стоит на всей земле; иначе биомы мира по шуму
+	var zbi: Array[int] = []
+	var nwb := 0
+	for b: SurfaceBiomeDef in wd.biomes:
+		if b != null:
+			nwb += 1
+	nwb = maxi(nwb, 1)
+	for z: ZoneDef in _lands():
+		zbi.append(bs.find(z.biome) if z.biome != null else -1)
 	for y in MAP_H:
 		for x in MAP_W:
 			var i := _idx(x, y)
 			var dv := Vector2(x, y).distance_to(Vector2(village_cell))
 			var bi := 0
-			if dv > vr + 3.0:
-				while bi < cuts.size() - 1 and vals[i] > cuts[bi]:
+			var lz := zbi[_land_index(Vector2i(x, y))] if not zbi.is_empty() else -1
+			if lz >= 0 and dv > vr + 3.0:
+				bi = lz
+			elif dv > vr + 3.0:
+				while bi < mini(cuts.size(), nwb) - 1 and vals[i] > cuts[bi]:
 					bi += 1
 			surf_bmap[i] = bi
 	# высоты клеток
