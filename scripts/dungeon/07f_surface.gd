@@ -1060,6 +1060,17 @@ func _hot_sig(r: Resource) -> String:
 			out += nm + "=" + str(v) + ";"
 	return out
 
+# сцена вида + её .tres (surface_env.tres и т. п.): правка любого из них — пересобрать вид
+func _hot_look_md5(lp: String) -> String:
+	var out := _hot_mtime(lp)
+	for d: String in ResourceLoader.get_dependencies(lp):
+		var pth := d.get_slice("::", d.get_slice_count("::") - 1)
+		if pth.begins_with("uid://"):
+			pth = ResourceUID.uid_to_path(pth)
+		if pth.ends_with(".tres") and FileAccess.file_exists(pth):
+			out += _hot_mtime(pth)
+	return out
+
 func _surf_hot(delta: float, force := false) -> void:
 	if not surface or not OS.has_feature("editor"):
 		return
@@ -1071,7 +1082,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	var wd := _wdef()
 	var lp := wd.look_scene.resource_path if wd.look_scene != null else ""
 	var mw := _hot_mtime(wp)
-	var ml := _hot_mtime(lp) if lp != "" else ""
+	var ml := _hot_look_md5(lp) if lp != "" else ""
 	if _hot_mt.is_empty():
 		_hot_mt = {"w": mw, "l": ml}
 		if not force:
