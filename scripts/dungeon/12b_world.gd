@@ -578,15 +578,16 @@ func _world_tick(delta: float) -> void:
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()
 		if wdc.anime_clouds and wdc.cloud_layout == 0:
-			# кольцо облаков идёт за героем и медленно поворачивается
-			clouds_root.position = Vector3(player.global_position.x, 0.0, player.global_position.z)
+			# кольцо облаков идёт за камерой и медленно поворачивается
+			var cp := cam.global_position
+			clouds_root.global_position = Vector3(cp.x, 0.0, cp.z)
 			clouds_root.rotation.y += delta * 0.004
+		else:
+			clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
 		if _cirrus_mat != null and _dn_t >= 0.19:   # перистые сами не освещаются: яркость — по солнцу, 5 раз в секунду
 			var sn := _day_sun()
 			if sn != null:
 				_cirrus_mat.set_shader_parameter("light", clampf(sn.light_energy / 2.0, 0.12, 1.0))
-		else:
-			clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
 	if is_instance_valid(mill_blades):
 		mill_blades.rotate_object_local(Vector3.FORWARD, delta * 0.6)
 	_autosave_t += delta
