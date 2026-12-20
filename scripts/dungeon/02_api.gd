@@ -248,3 +248,6 @@ func _surf_wait_all() -> void:
 
 func _build_floor() -> void:
 	pass  # → 12_run.gd
+
+func _tavern_rest() -> void:
+	pass  # → 12b_world.gd

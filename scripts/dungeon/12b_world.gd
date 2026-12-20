@@ -396,9 +396,10 @@ func _tavern_rest() -> void:
 	stamina = MAX_STAMINA
 	timed.clear()
 	_recalc()
-	_log("Отдохнула: здоровье и мана полные", Color(0.7, 1.0, 0.7))
+	_log("Отдых: здоровье и мана полные", Color(0.7, 1.0, 0.7))
 	_hero_save()
-	_refresh_tavern()
+	if tavern_ui != null and tavern_ui.visible:
+		_refresh_tavern()
 
 func _close_tavern() -> void:
 	if tavern_ui != null:

@@ -608,7 +608,8 @@ func _interact_text(it: Dictionary) -> String:
 		"wheel": return "[E] Крутануть колесо фортуны (%d зол.)" % _wheel_cost()
 		"shrine": return "[E] Помолиться в святилище"
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
-		"tavern": return "[E] Войти в таверну"
+		"tavern": return "[E] Поговорить с хозяйкой: задания, отдых"
+		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
 		"mount": return "[E] Сесть на птицу"
 		"cave":
@@ -791,6 +792,8 @@ func _interact() -> void:
 			_enter_cave(it)
 		"mount":
 			_mount_toggle()
+		"bed":
+			_tavern_rest()
 
 func _wheel_cost() -> int:
 	return 10 + floor_level * 4

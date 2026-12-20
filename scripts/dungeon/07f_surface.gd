@@ -119,6 +119,7 @@ func _build_surface() -> void:
 	_surface_env(true)
 	_lk_prepare()
 	_surf_relief_prep()
+	_surf_cut = []
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
 	_surf_props()
@@ -498,7 +499,7 @@ func _surf_props() -> void:
 	_vox_begin()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen_rng.randi()
-	var vr := _wdef().village_radius + 3
+	var vr := maxi(_wdef().village_radius + 3, 11)   # дома стоят до ~9 клеток от колодца
 	var wl := _wdef().water_level
 	var count := 0
 	for y in range(2, MAP_H - 2):
@@ -552,13 +553,33 @@ func _vox_wall(mn: Vector3, mx: Vector3, col: Color) -> void:
 	_vox_box(mn, mx, col)
 
 # дом: стены с проёмом двери (смотрит на d), двускатная крыша уступами. size — в клетках
-func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Color, rng: RandomNumberGenerator) -> Vector3:
+var _house_box: Array = []   # внутренность последнего дома: x0, z0, x1, z1, пол, высота стен, дверь
+
+# выровнять карту высот в прямоугольнике до h, с плавным переходом шириной blend
+func _surf_flatten(r: Rect2, h: float, blend: float) -> void:
+	var i0 := maxi(0, int((r.position.x - blend) / HM_RES))
+	var i1 := mini(surf_hn - 1, int((r.end.x + blend) / HM_RES) + 1)
+	var j0 := maxi(0, int((r.position.y - blend) / HM_RES))
+	var j1 := mini(surf_hn - 1, int((r.end.y + blend) / HM_RES) + 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
+			var dx := maxf(0.0, maxf(r.position.x - p.x, p.x - r.end.x))
+			var dz := maxf(0.0, maxf(r.position.y - p.y, p.y - r.end.y))
+			var t := clampf(Vector2(dx, dz).length() / blend, 0.0, 1.0)
+			t = t * t * (3.0 - 2.0 * t)
+			surf_hm[j * surf_hn + i] = lerpf(h, surf_hm[j * surf_hn + i], t)
+
+func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Color, rng: RandomNumberGenerator, floors := 1) -> Vector3:
 	var x0 := float(c.x) * CELL + 0.3
 	var z0 := float(c.y) * CELL + 0.3
 	var x1 := float(c.x + size.x) * CELL - 0.3
 	var z1 := float(c.y + size.y) * CELL - 0.3
-	var y0 := _fh(c) - 0.3
-	var wh := 3.3
+	# земля под домом — ровная (площадь деревни может быть меньше домов)
+	var hg := _surf_raw((x0 + x1) * 0.5, (z0 + z1) * 0.5)
+	_surf_flatten(Rect2(x0, z0, x1 - x0, z1 - z0).grow(1.0), hg, 3.0)
+	var y0 := hg - 0.3
+	var wh := 3.3 * float(floors)
 	var t := 0.45
 	var mid := Vector3((x0 + x1) * 0.5, y0, (z0 + z1) * 0.5)
 	var door := Vector3(mid.x + float(d.x) * ((x1 - x0) * 0.5), y0, mid.z + float(d.y) * ((z1 - z0) * 0.5))
@@ -576,11 +597,11 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 			if d.x == 0:
 				walls.append([mn, Vector3(door.x - dw, mx.y, mx.z)])
 				walls.append([Vector3(door.x + dw, mn.y, mn.z), mx])
-				walls.append([Vector3(door.x - dw, y0 + 2.5, mn.z), Vector3(door.x + dw, mx.y, mx.z)])
+				walls.append([Vector3(door.x - dw, y0 + 2.8, mn.z), Vector3(door.x + dw, mx.y, mx.z)])
 			else:
 				walls.append([mn, Vector3(mx.x, mx.y, door.z - dw)])
 				walls.append([Vector3(mn.x, mn.y, door.z + dw), mx])
-				walls.append([Vector3(mn.x, y0 + 2.5, door.z - dw), Vector3(mx.x, mx.y, door.z + dw)])
+				walls.append([Vector3(mn.x, y0 + 2.8, door.z - dw), Vector3(mx.x, mx.y, door.z + dw)])
 		else:
 			walls.append([mn, mx])
 	for w: Array in walls:
@@ -592,11 +613,42 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 	for cx: float in [x0, x1 - t]:
 		for cz: float in [z0, z1 - t]:
 			_vox_box(Vector3(cx - 0.05, y0, cz - 0.05), Vector3(cx + t + 0.05, y0 + wh + 0.05, cz + t + 0.05), wall.darkened(0.35))
-	var dark := Color(0.06, 0.04, 0.03)
+	# проём открыт — в дом можно зайти; вокруг — тёмная деревянная рама
+	var fr := wall.darkened(0.45)
 	if d.x == 0:
-		_vox_box(Vector3(door.x - dw, y0, door.z - 0.05), Vector3(door.x + dw, y0 + 2.5, door.z + 0.05), dark)
+		for sx: float in [-1.0, 1.0]:
+			_vox_box(Vector3(door.x + sx * dw - 0.12, y0, door.z - t * 0.5 - 0.08), Vector3(door.x + sx * dw + 0.12, y0 + 2.8, door.z + t * 0.5 + 0.08), fr)
+		_vox_box(Vector3(door.x - dw - 0.12, y0 + 2.7, door.z - t * 0.5 - 0.08), Vector3(door.x + dw + 0.12, y0 + 2.95, door.z + t * 0.5 + 0.08), fr)
 	else:
-		_vox_box(Vector3(door.x - 0.05, y0, door.z - dw), Vector3(door.x + 0.05, y0 + 2.5, door.z + dw), dark)
+		for sz: float in [-1.0, 1.0]:
+			_vox_box(Vector3(door.x - t * 0.5 - 0.08, y0, door.z + sz * dw - 0.12), Vector3(door.x + t * 0.5 + 0.08, y0 + 2.8, door.z + sz * dw + 0.12), fr)
+		_vox_box(Vector3(door.x - t * 0.5 - 0.08, y0 + 2.7, door.z - dw - 0.12), Vector3(door.x + t * 0.5 + 0.08, y0 + 2.95, door.z + dw + 0.12), fr)
+	# пол из досок внутри (выше кочек земли)
+	var fl := y0 + 0.45
+	var plank := Color(0.5, 0.36, 0.22)
+	var px0 := x0 + t
+	var px1 := x1 - t
+	var pz0 := z0 + t
+	var pz1 := z1 - t
+	var k2 := 0
+	if (x1 - x0) >= (z1 - z0):
+		var zz := pz0
+		while zz < pz1 - 0.01:
+			_vox_box(Vector3(px0, y0, zz), Vector3(px1, fl, minf(zz + 0.5, pz1)), plank.darkened(0.06 * float(k2 % 2)))
+			zz += 0.5
+			k2 += 1
+	else:
+		var xx := px0
+		while xx < px1 - 0.01:
+			_vox_box(Vector3(xx, y0, pz0), Vector3(minf(xx + 0.5, px1), fl, pz1), plank.darkened(0.06 * float(k2 % 2)))
+			xx += 0.5
+			k2 += 1
+	_static_box(Vector3((px0 + px1) * 0.5, (y0 + fl) * 0.5, (pz0 + pz1) * 0.5), Vector3(px1 - px0, fl - y0, pz1 - pz0))
+	_house_box = [px0, pz0, px1, pz1, fl, wh, d]
+	_surf_cut.append(Rect2(x0, z0, x1 - x0, z1 - z0))
+	# потолок изнутри (у кубиков-ящиков нет нижних граней — без него изнутри видно небо сквозь крышу)
+	var ceil_c := roof.darkened(0.35)
+	_lk_quad(Vector3(x0, y0 + wh, z0), Vector3(x1, y0 + wh, z0), Vector3(x1, y0 + wh, z1), Vector3(x0, y0 + wh, z1), Vector3.DOWN, ceil_c, ceil_c, ceil_c, ceil_c)
 	# крыша уступами вдоль длинной стороны, шаг — кубик построек
 	var s := _pv()
 	var along_x := (x1 - x0) >= (z1 - z0)
@@ -977,11 +1029,15 @@ func _surf_look_reset() -> void:
 # высота столбика: земля, округлённая до кубика, + кочки ±voxel_relief кубиков по шуму (как пол в пещерах)
 func _surf_col(px: float, pz: float, vs: float) -> float:
 	var h := roundf(_surf_raw(px, pz) / vs) * vs
+	for r: Rect2 in _surf_cut:
+		if r.has_point(Vector2(px, pz)):
+			return h - vs   # под деревянным полом дома
 	if _surf_rel > 0 and _surf_rn != null:
 		var b := clampi(int(round(_surf_rn.get_noise_2d(px, pz) * 2.2 * float(_surf_rel))), -_surf_rel, _surf_rel)
 		h += float(b) * vs
 	return h
 
+var _surf_cut: Array[Rect2] = []   # пол домов: земля под ним без кочек и травы (из потоков только читается)
 var _surf_rn: FastNoiseLite   # шум кочек (копия: из потоков только читается)
 var _surf_rel := 0            # кочки, ± кубиков
 
@@ -1152,6 +1208,12 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 					continue
 				if mid[i + 1] < 0.0 or mid[i + 1] >= size or mid[j + 1] < 0.0 or mid[j + 1] >= size:
 					continue   # столбик на стыке: цветок ставит тот кусок, где его середина
+				var in_house := false
+				for r: Rect2 in _surf_cut:
+					if r.has_point(Vector2(ox + mid[i + 1], oz + mid[j + 1])):
+						in_house = true
+				if in_house:
+					continue
 				var gx := (g0 + i) * step
 				var gz := int(floor(oz / cs + 0.0001) + j) * step
 				var hv := absi(hash(Vector2i(gx, gz))) % 1000
@@ -1175,6 +1237,168 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 					sb.box(p2 + Vector3(-vs * 0.15, 0, vs * 0.2), p2 + Vector3(vs * 0.15, th * 1.2, vs * 0.5), gc.darkened(0.08))
 	return sb
 
+# ───── ВНУТРИ ДОМОВ ─────
+# Мебель из кубиков (в общий меш деревни), на столы и стойку можно запрыгнуть. Свет — свечи и очаг.
+
+func _light_at(p: Vector3, col: Color, energy: float, rng_m: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng_m
+	l.position = p
+	world_root.add_child(l)
+
+func _f_table(p: Vector3, w: float, dpt: float) -> void:
+	var wood := Color(0.45, 0.3, 0.17)
+	_vox_box(p + Vector3(-w * 0.5, 0.7, -dpt * 0.5), p + Vector3(w * 0.5, 0.8, dpt * 0.5), wood)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var lp := p + Vector3(sx * (w * 0.5 - 0.1), 0, sz * (dpt * 0.5 - 0.1))
+			_vox_box(lp + Vector3(-0.05, 0, -0.05), lp + Vector3(0.05, 0.7, 0.05), wood.darkened(0.2))
+	_static_box(p + Vector3(0, 0.4, 0), Vector3(w, 0.8, dpt))
+
+func _f_bench(p: Vector3, len_x: float) -> void:
+	var wood := Color(0.42, 0.28, 0.16)
+	_vox_box(p + Vector3(-len_x * 0.5, 0.38, -0.17), p + Vector3(len_x * 0.5, 0.46, 0.17), wood)
+	for sx: float in [-1.0, 1.0]:
+		var lp := p + Vector3(sx * (len_x * 0.5 - 0.1), 0, 0)
+		_vox_box(lp + Vector3(-0.05, 0, -0.12), lp + Vector3(0.05, 0.38, 0.12), wood.darkened(0.2))
+
+func _f_bed(p: Vector3, along_x: bool, blanket: Color) -> Vector3:
+	var wood := Color(0.4, 0.26, 0.15)
+	var hl := Vector3(1.0, 0, 0.5) if along_x else Vector3(0.5, 0, 1.0)
+	_vox_box(p - hl, p + hl + Vector3(0, 0.4, 0), wood)
+	_vox_box(p - hl + Vector3(0.05, 0.4, 0.05), p + hl + Vector3(-0.05, 0.55, -0.05), blanket)
+	var pil := p - Vector3(hl.x - 0.3, 0, 0) if along_x else p - Vector3(0, 0, hl.z - 0.3)
+	_vox_box(pil + Vector3(-0.25, 0.55, -0.25) * (Vector3(0.6, 1, 1) if along_x else Vector3(1, 1, 0.6)), pil + Vector3(0.25, 0.68, 0.25) * (Vector3(0.6, 1, 1) if along_x else Vector3(1, 1, 0.6)), Color(0.92, 0.9, 0.84))
+	_static_box(p + Vector3(0, 0.28, 0), Vector3(hl.x * 2.0, 0.55, hl.z * 2.0))
+	return p + Vector3(0, 0.9, 0)
+
+func _f_candle(p: Vector3) -> void:
+	_vox_box(p + Vector3(-0.04, 0, -0.04), p + Vector3(0.04, 0.16, 0.04), Color(0.95, 0.92, 0.8))
+	_vox_box(p + Vector3(-0.025, 0.16, -0.025), p + Vector3(0.025, 0.22, 0.025), Color(1.0, 0.8, 0.3))
+	_light_at(p + Vector3(0, 0.35, 0), Color(1.0, 0.72, 0.4), 1.4, 5.5)
+
+# человечек из кубиков (хозяйка таверны); смотрит по −dir
+func _f_person(p: Vector3, face: Vector3, cloth: Color, hair: Color) -> void:
+	var side := Vector3(-face.z, 0, face.x)
+	var skin := Color(0.93, 0.78, 0.65)
+	_vox_box(p + Vector3(-0.2, 0, -0.2), p + Vector3(0.2, 0.85, 0.2), cloth.darkened(0.3))
+	_vox_box(p + Vector3(-0.24, 0.85, -0.18), p + Vector3(0.24, 1.45, 0.18), cloth)
+	_vox_box(p + face * 0.19 + Vector3(-0.17, 0.9, -0.17) * (side.abs() + Vector3(0, 1, 0)) - face.abs() * 0.0, p + face * 0.2 + Vector3(0.17, 1.35, 0.17) * (side.abs() + Vector3(0, 1, 0)), Color(0.95, 0.93, 0.88))   # фартук
+	_vox_box(p + Vector3(-0.15, 1.45, -0.15), p + Vector3(0.15, 1.75, 0.15), skin)
+	_vox_box(p + Vector3(-0.17, 1.68, -0.17), p + Vector3(0.17, 1.82, 0.17), hair)
+	_vox_box(p - face * 0.17 + Vector3(-0.17, 1.3, -0.17) * (side.abs() + Vector3(0, 1, 0)), p - face * 0.12 + Vector3(0.17, 1.78, 0.17) * (side.abs() + Vector3(0, 1, 0)), hair)   # коса сзади
+	_static_box(p + Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.5))
+
+# Таверна: внизу стойка с хозяйкой, очаг, столы с лавками; лестница вдоль задней стены на второй этаж,
+# там коридор с перилами и две спальни. Кровать — отдых (как у хозяйки). Возвращает, где говорить с хозяйкой.
+func _tavern_interior(hb: Array) -> Vector3:
+	var x0: float = hb[0]
+	var z0: float = hb[1]
+	var x1: float = hb[2]
+	var z1: float = hb[3]
+	var fl: float = hb[4]
+	var zm := (z0 + z1) * 0.5
+	var wood := Color(0.42, 0.28, 0.16)
+	# стойка у восточной стены и хозяйка за ней
+	var cx := x1 - 1.7
+	_vox_box(Vector3(cx - 0.3, fl, z0 + 1.4), Vector3(cx + 0.3, fl + 1.1, z1 - 1.2), wood)
+	_vox_box(Vector3(cx - 0.4, fl + 1.1, z0 + 1.35), Vector3(cx + 0.4, fl + 1.2, z1 - 1.15), wood.lightened(0.1))
+	_static_box(Vector3(cx, fl + 0.6, (z0 + 1.4 + z1 - 1.2) * 0.5), Vector3(0.6, 1.2, z1 - 1.2 - z0 - 1.4))
+	var kp := Vector3(x1 - 0.75, fl, zm + 0.2)
+	_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), Color(0.35, 0.2, 0.12))
+	# бочки за стойкой
+	for k in 2:
+		var bp := Vector3(x1 - 0.45, fl, z0 + 1.7 + float(k) * 0.75)
+		_vox_box(bp + Vector3(-0.3, 0, -0.3), bp + Vector3(0.3, 0.8, 0.3), Color(0.5, 0.33, 0.18))
+		_vox_box(bp + Vector3(-0.32, 0.15, -0.32), bp + Vector3(0.32, 0.22, 0.32), Color(0.3, 0.3, 0.32))
+		_vox_box(bp + Vector3(-0.32, 0.58, -0.32), bp + Vector3(0.32, 0.65, 0.32), Color(0.3, 0.3, 0.32))
+	_f_candle(Vector3(cx, fl + 1.2, zm - 0.6))
+	# очаг у западной стены
+	var stone := Color(0.5, 0.48, 0.45)
+	_vox_box(Vector3(x0, fl, zm - 0.9), Vector3(x0 + 0.7, fl + 1.5, zm + 0.9), stone)
+	_vox_box(Vector3(x0 + 0.1, fl, zm - 0.5), Vector3(x0 + 0.72, fl + 0.9, zm + 0.5), Color(0.08, 0.06, 0.05))
+	_vox_box(Vector3(x0 + 0.25, fl, zm - 0.3), Vector3(x0 + 0.6, fl + 0.35, zm + 0.3), Color(1.0, 0.5, 0.12))
+	_vox_box(Vector3(x0, fl + 1.5, zm - 0.4), Vector3(x0 + 0.5, fl + 3.2, zm + 0.4), stone.darkened(0.1))   # труба
+	_static_box(Vector3(x0 + 0.35, fl + 0.75, zm), Vector3(0.7, 1.5, 1.8))
+	_light_at(Vector3(x0 + 1.0, fl + 0.6, zm), Color(1.0, 0.55, 0.25), 2.6, 9.0)
+	_light_at(Vector3((x0 + x1) * 0.5, fl + 2.7, zm), Color(1.0, 0.8, 0.55), 1.6, 9.0)   # лампа под потолком зала
+	# столы с лавками (проход от двери к стойке свободен)
+	for tz: float in [z0 + 2.4, z1 - 1.0]:
+		var tp := Vector3(x0 + 2.0, fl, tz)
+		_f_table(tp, 1.4, 0.8)
+		_f_bench(tp + Vector3(0, 0, -0.65), 1.4)
+		_f_bench(tp + Vector3(0, 0, 0.65), 1.4)
+		_f_candle(tp + Vector3(0, 0.8, 0))
+	# лестница вдоль северной стены: 11 ступеней по 0.3 м, наверх на этаж
+	var up := fl + 3.3
+	var sx0 := x0 + 0.2
+	var run := 0.34
+	for i in 11:
+		var a := sx0 + float(i) * run
+		var top := fl + 0.3 * float(i + 1)
+		_vox_box(Vector3(a, top - 0.3, z0), Vector3(a + run, top, z0 + 1.0), wood.darkened(0.08 * float(i % 2)))
+		_static_box(Vector3(a + run * 0.5, (fl + top) * 0.5, z0 + 0.5), Vector3(run, top - fl, 1.0))
+	var sx1 := sx0 + 11.0 * run
+	# перекрытие второго этажа: всё, кроме проёма над лестницей
+	var slab := Color(0.48, 0.34, 0.2)
+	_vox_box(Vector3(x0, up - 0.25, z0 + 1.1), Vector3(x1, up, z1), slab)
+	_lk_quad(Vector3(x0, up - 0.25, z0 + 1.1), Vector3(x1, up - 0.25, z0 + 1.1), Vector3(x1, up - 0.25, z1), Vector3(x0, up - 0.25, z1), Vector3.DOWN, slab.darkened(0.3), slab.darkened(0.3), slab.darkened(0.3), slab.darkened(0.3))
+	_static_box(Vector3((x0 + x1) * 0.5, up - 0.125, (z0 + 1.1 + z1) * 0.5), Vector3(x1 - x0, 0.25, z1 - z0 - 1.1))
+	_vox_box(Vector3(sx1, up - 0.25, z0), Vector3(x1, up, z0 + 1.1), slab)
+	_static_box(Vector3((sx1 + x1) * 0.5, up - 0.125, z0 + 0.55), Vector3(x1 - sx1, 0.25, 1.1))
+	# перила над проёмом
+	_vox_box(Vector3(x0, up, z0 + 1.05), Vector3(sx1, up + 0.95, z0 + 1.15), wood.darkened(0.15))
+	_static_box(Vector3((x0 + sx1) * 0.5, up + 0.5, z0 + 1.1), Vector3(sx1 - x0, 1.0, 0.1))
+	# спальни: стена вдоль коридора с двумя дверями и перегородка между комнатами
+	var wall := Color(0.6, 0.5, 0.38)
+	var zw := z0 + 2.2
+	var xm := (x0 + x1) * 0.5
+	for seg: Array in [[x0, xm - 1.5], [xm - 0.6, x1 - 1.4]]:
+		_vox_box(Vector3(seg[0], up, zw - 0.08), Vector3(seg[1], up + 2.8, zw + 0.08), wall)
+		_static_box(Vector3((float(seg[0]) + float(seg[1])) * 0.5, up + 1.4, zw), Vector3(float(seg[1]) - float(seg[0]), 2.8, 0.16))
+	_vox_box(Vector3(xm - 0.08, up, zw), Vector3(xm + 0.08, up + 2.8, z1), wall)
+	_static_box(Vector3(xm, up + 1.4, (zw + z1) * 0.5), Vector3(0.16, 2.8, z1 - zw))
+	var beds: Array[Vector3] = []
+	beds.append(_f_bed(Vector3(x0 + 1.2, up, z1 - 0.65), true, Color(0.6, 0.15, 0.2)))
+	beds.append(_f_bed(Vector3(x1 - 1.2, up, z1 - 0.65), true, Color(0.2, 0.35, 0.6)))
+	for bp2: Vector3 in beds:
+		interacts.append({"kind": "bed", "pos": bp2})
+	_f_candle(Vector3(xm - 0.5, up, z1 - 0.3))
+	_f_candle(Vector3(xm + 0.5, up, z1 - 0.3))
+	_light_at(Vector3(xm, up + 2.2, z0 + 1.1), Color(1.0, 0.75, 0.45), 1.4, 7.0)
+	for lx: float in [(x0 + xm) * 0.5, (xm + x1) * 0.5]:
+		_light_at(Vector3(lx, up + 2.2, (zw + z1) * 0.5), Color(1.0, 0.75, 0.45), 1.3, 5.0)
+	return kp + Vector3(-1.0, 1.0, 0)
+
+# жилой дом: кровать, стол с табуреткой, полка, свеча
+func _home_interior(hb: Array, rng: RandomNumberGenerator) -> void:
+	var x0: float = hb[0]
+	var z0: float = hb[1]
+	var x1: float = hb[2]
+	var z1: float = hb[3]
+	var fl: float = hb[4]
+	var d: Vector2i = hb[6]
+	# всё — у стены напротив двери
+	var back := x1 - 0.6 if d.x < 0 else x0 + 0.6
+	if d.x == 0:
+		back = z0 + 0.6
+	var zm := (z0 + z1) * 0.5
+	var xm := (x0 + x1) * 0.5
+	if d.x != 0:
+		_f_bed(Vector3(back, fl, z0 + 1.2), false, Color(0.3 + rng.randf() * 0.4, 0.3, 0.35 + rng.randf() * 0.3))
+		_f_table(Vector3(back, fl, z1 - 1.0), 0.9, 0.9)
+		_f_candle(Vector3(back, fl + 0.8, z1 - 1.0))
+		_vox_box(Vector3(back - 0.3, fl + 1.5, zm - 0.6), Vector3(back + 0.3, fl + 1.6, zm + 0.6), Color(0.4, 0.27, 0.15))   # полка
+		for k in 3:
+			_vox_box(Vector3(back - 0.15, fl + 1.6, zm - 0.5 + float(k) * 0.35), Vector3(back + 0.15, fl + 1.8, zm - 0.3 + float(k) * 0.35), Color(0.4 + 0.2 * float(k), 0.3, 0.6 - 0.15 * float(k)))
+	else:
+		_f_bed(Vector3(x0 + 1.2, fl, back), true, Color(0.5, 0.3, 0.3))
+		_f_table(Vector3(x1 - 1.0, fl, back), 0.9, 0.9)
+		_f_candle(Vector3(x1 - 1.0, fl + 0.8, back))
+	_light_at(Vector3(xm, fl + 2.2, zm), Color(1.0, 0.78, 0.5), 1.3, 6.5)
+
 func _surf_village() -> void:
 	_vox_begin()
 	var rng := RandomNumberGenerator.new()
@@ -1182,11 +1406,14 @@ func _surf_village() -> void:
 	var v := village_cell
 	# таверна: 4×3 клетки к северу от площади, дверь на юг
 	var tc := v + Vector2i(-2, -5)
-	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), Color(0.55, 0.42, 0.28), Color(0.55, 0.2, 0.16), rng)
+	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), Color(0.55, 0.42, 0.28), Color(0.55, 0.2, 0.16), rng, 2)
 	tavern_cell = _cell_of(door + Vector3(0, 0, 1.0))
-	# два жилых дома по бокам
+	var keeper := _tavern_interior(_house_box)
+	# два жилых дома по бокам — тоже можно зайти
 	_surf_house(v + Vector2i(-7, -1), Vector2i(3, 3), Vector2i(1, 0), Color(0.6, 0.55, 0.45), Color(0.35, 0.3, 0.45), rng)
+	_home_interior(_house_box, rng)
 	_surf_house(v + Vector2i(5, -1), Vector2i(3, 3), Vector2i(-1, 0), Color(0.6, 0.55, 0.45), Color(0.3, 0.42, 0.3), rng)
+	_home_interior(_house_box, rng)
 	# колодец посреди площади
 	var wp := _cc(v)
 	_vox_box(Vector3(wp.x - 0.75, wp.y - 0.3, wp.z - 0.75), Vector3(wp.x + 0.75, wp.y + 0.8, wp.z + 0.75), Color(0.55, 0.55, 0.58))
@@ -1204,7 +1431,7 @@ func _surf_village() -> void:
 	lamp.omni_range = 6.0
 	lamp.position = door + Vector3(0, 2.6, 0.6)
 	world_root.add_child(lamp)
-	interacts.append({"kind": "tavern", "pos": door + Vector3(0, 1.0, 0.3), "node": sign})
+	interacts.append({"kind": "tavern", "pos": keeper, "node": sign})   # задания и отдых — у хозяйки за стойкой
 	# доска заданий у таверны
 	var bp := door + Vector3(2.6, 0, 1.2)
 	bp.y = _surf_h(bp)
