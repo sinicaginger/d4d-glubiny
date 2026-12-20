@@ -7,6 +7,8 @@ extends Resource
 @export var title := "Земли"
 ## откуда начинается: доля пути от дома (0) до края карты (1)
 @export_range(0.0, 1.0, 0.01) var from := 0.0
+## как выглядит эта земля: свой биом (трава, обрывы, деревья, холмы). Пусто — биомы из world.tres по шуму, как раньше
+@export var biome: SurfaceBiomeDef
 @export_range(1, 80) var level := 1                       ## уровень врагов у начала земли
 @export_range(0, 20) var level_span := 3                  ## к дальнему краю земли враги сильнее на столько уровней
 @export var mobs: Array[String] = ["slime", "rat"]        ## id врагов из config/enemies (повтор = чаще)
