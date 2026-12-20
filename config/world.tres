@@ -7,10 +7,11 @@
 
 [sub_resource type="Resource" id="Resource_meadow"]
 script = ExtResource("2_sbiome")
+grass_color = Color(0.34833437, 0.5782466, 0.23222584, 1)
 cliff_color = Color(0.55, 0.4, 0.24, 1)
 trunk_color = Color(0.38, 0.25, 0.14, 1)
 leaf_color = Color(0.25, 0.62, 0.16, 1)
-base_height = 8.0
+base_height = 1.0
 hill_height = 11.0
 terrace = 1.5
 tree_chance = 0.0
@@ -20,90 +21,23 @@ grass_tufts = 0.08
 mobs = Array[String](["slime"])
 packs = 10
 
-[sub_resource type="Resource" id="Resource_birch"]
-script = ExtResource("2_sbiome")
-id = "birch"
-title = "Берёзовая роща"
-weight = 0.8
-grass_color = Color(0.45, 0.62, 0.27, 1)
-cliff_color = Color(0.56, 0.46, 0.33, 1)
-trunk_color = Color(0.9, 0.88, 0.82, 1)
-leaf_color = Color(0.58, 0.78, 0.28, 1)
-base_height = 9.0
-hill_height = 7.0
-terrace = 1.0
-tree_chance = 0.07
-boulder_chance = 0.004
-flowers = 0.02
-grass_tufts = 0.1
-mobs = Array[String](["rat", "hound", "shroom"])
-packs = 6
-danger = 1
-
-[sub_resource type="Resource" id="Resource_autumn"]
-script = ExtResource("2_sbiome")
-id = "autumn"
-title = "Осенний лес"
-weight = 0.8
-grass_color = Color(0.52, 0.5, 0.24, 1)
-cliff_color = Color(0.5, 0.36, 0.24, 1)
-trunk_color = Color(0.3, 0.2, 0.13, 1)
-leaf_color = Color(0.96, 0.66, 0.22, 1)
-base_height = 7.0
-hill_height = 9.0
-terrace = 1.5
-tree_chance = 0.12
-boulder_chance = 0.006
-flowers = 0.0
-grass_tufts = 0.07
-mobs = Array[String](["spider", "hound", "archer"])
-packs = 6
-danger = 2
-
-[sub_resource type="Resource" id="Resource_highlands"]
-script = ExtResource("2_sbiome")
-id = "highlands"
-title = "Скалистое нагорье"
-weight = 0.8
-grass_color = Color(0.5, 0.56, 0.4, 1)
-cliff_color = Color(0.6, 0.58, 0.56, 1)
-trunk_color = Color(0.34, 0.26, 0.18, 1)
-leaf_color = Color(0.26, 0.42, 0.26, 1)
-base_height = 14.0
-hill_height = 16.0
-terrace = 3.0
-max_step = 4.0
-tree_chance = 0.01
-boulder_chance = 0.04
-flowers = 0.005
-grass_tufts = 0.03
-mobs = Array[String](["golem", "ogre", "archer"])
-packs = 5
-danger = 3
-
-[sub_resource type="Resource" id="Resource_swamp"]
-script = ExtResource("2_sbiome")
-id = "swamp"
-title = "Топь"
-weight = 0.8
-grass_color = Color(0.28, 0.38, 0.2, 1)
-cliff_color = Color(0.32, 0.28, 0.2, 1)
-trunk_color = Color(0.25, 0.2, 0.15, 1)
-leaf_color = Color(0.22, 0.33, 0.16, 1)
-base_height = -1.5
-hill_height = 2.0
-tree_chance = 0.05
-boulder_chance = 0.0
-flowers = 0.0
-grass_tufts = 0.15
-mobs = Array[String](["drowned", "bloater", "slime"])
-packs = 6
-danger = 2
-
 [resource]
 script = ExtResource("1_world")
 village_radius = 2
 voxel_relief = 0
-biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow"), SubResource("Resource_birch"), SubResource("Resource_autumn"), SubResource("Resource_highlands"), SubResource("Resource_swamp")])
+biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow")])
 look_scene = ExtResource("3_look")
 camp_mobs = 2
+fog_of_war = false
+reveal_radius = null
+discover_xp = null
+towers = null
+tower_reveal = null
+shrines = null
+ruins = null
+mount = null
+mount_speed = null
+mount_jump = null
+mount_eye = null
+mount_color = null
+mount_belly = null

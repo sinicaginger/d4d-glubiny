@@ -4,11 +4,10 @@
 [ext_resource type="Environment" uid="uid://cust76h7mccny" path="res://config/surface_env.tres" id="2_env"]
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_dof"]
-dof_blur_far_distance = 70.0
-dof_blur_far_transition = 60.0
-dof_blur_near_distance = 0.6
+dof_blur_far_distance = 23.0
+dof_blur_near_distance = 1.75
 dof_blur_near_transition = 0.4
-dof_blur_amount = 0.06
+dof_blur_amount = 0.22
 
 [node name="SurfaceLook" type="Node3D" unique_id=708370835]
 script = ExtResource("1_look")
@@ -18,7 +17,9 @@ environment = ExtResource("2_env")
 camera_attributes = SubResource("CameraAttributesPractical_dof")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=16452354]
-transform = Transform3D(0.7626681, 0.35415837, -0.5412106, 0, 0.8367645, 0.54756314, 0.6467896, -0.41760918, 0.6381736, 0, 0, 0)
+transform = Transform3D(-0.86162895, -0.2779094, 0.42468995, 0, 0.8367645, 0.54756314, -0.5075382, 0.47179654, -0.7209805, 0, 0, 0)
 light_color = Color(0.99999994, 0.8111152, 0.2357912, 1)
+light_energy = 3.0
 shadow_enabled = true
+shadow_opacity = 0.82
 directional_shadow_max_distance = 60.0
