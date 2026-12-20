@@ -576,7 +576,13 @@ func _world_tick(delta: float) -> void:
 	_day_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
-		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
+		var wdc := _wdef()
+		if wdc.anime_clouds and wdc.cloud_layout == 0:
+			# кольцо облаков идёт за героем и медленно поворачивается
+			clouds_root.position = Vector3(player.global_position.x, 0.0, player.global_position.z)
+			clouds_root.rotation.y += delta * 0.006
+		else:
+			clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
 	if is_instance_valid(mill_blades):
 		mill_blades.rotate_object_local(Vector3.FORWARD, delta * 0.6)
 	_autosave_t += delta

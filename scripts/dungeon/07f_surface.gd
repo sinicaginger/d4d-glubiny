@@ -1021,15 +1021,25 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 	var shapes: Array[ArrayMesh] = []
 	for k in 6:
 		shapes.append(_cloud_mesh(rng, wd.cloud_size))
+	var ring := wd.cloud_layout == 0
 	for k in wd.clouds:
 		var mi := MeshInstance3D.new()
 		mi.mesh = shapes[k % shapes.size()]
 		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		clouds_root.add_child(mi)
+		if ring:
+			# по кругу вокруг героя, длинной стороной (ось X меша) — от центра
+			var a := (float(k) + rng.randf_range(-0.35, 0.35)) / float(maxi(1, wd.clouds)) * TAU
+			var r := wd.cloud_ring * rng.randf_range(1.0, 2.0)
+			var sc := rng.randf_range(0.7, 1.2)
+			mi.position = Vector3(cos(a) * r, wd.cloud_height + rng.randf_range(8.0, 30.0), sin(a) * r)
+			mi.rotation.y = -a
+			mi.scale = Vector3(sc * wd.cloud_stretch, sc * 0.7, sc * 0.65)
+			continue
 		mi.rotation.y = rng.randf() * TAU
 		mi.scale = Vector3.ONE * rng.randf_range(0.75, 1.35)
 		mi.position = Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-4.0, 14.0), rng.randf_range(-60.0, span + 60.0))
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		clouds_root.add_child(mi)
 
 # земля под ногами: HeightMapShape3D с шагом 1 м + невидимые стены по краю карты
 func _surf_collision() -> void:
