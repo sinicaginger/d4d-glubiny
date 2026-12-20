@@ -21,11 +21,18 @@ grass_tufts = 0.08
 mobs = Array[String](["slime"])
 packs = 10
 
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_5wft7"]
+
 [resource]
 script = ExtResource("1_world")
+world_seed = 1
 village_radius = 2
 voxel_relief = 0
 biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow")])
+day_night = false
 look_scene = ExtResource("3_look")
 camp_mobs = 2
 fog_of_war = false
+road_smooth = 5
+road_relief = 1
+road_relief_noise = SubResource("FastNoiseLite_5wft7")

@@ -86,6 +86,7 @@
 script = ExtResource("56_v6jxw")
 move_speed = 3.3
 show_hotbar = true
+third_person = true
 min_enemies = 20
 destructible_walls = false
 gen_style = 0
