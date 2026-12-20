@@ -593,6 +593,7 @@ var tavern_title := "Таверна"
 var _dn_env: Environment
 var _dn_base := {}
 var _was_night := false
+var _dn_t := 0.0
 
 func _cycle() -> DayCycleDef:
 	var wd := _wdef()
@@ -691,7 +692,10 @@ func _dn_put(obj: Object, prop: String, key: String, val: Variant) -> void:
 				_dn_base[key] = cur
 			_dn_written.erase(wk)
 			return   # этот кадр — как поставили руками; дальше сутки считают от нового значения
-	obj.set(prop, val)
+	var now: Variant = obj.get(prop)
+	var same: bool = (now as Color).is_equal_approx(val) if now is Color else absf(float(now) - float(val)) < 0.0005
+	if not same:
+		obj.set(prop, val)   # смена неба заставляет перерисовать отражения неба — пишем только при изменении
 	_dn_written[wk] = obj.get(prop)
 
 func _day_sun() -> DirectionalLight3D:
@@ -711,6 +715,12 @@ func _day_tick(delta: float) -> void:
 		day_time = fmod(day_time + delta / maxf(1.0, secs), 1.0)
 	else:
 		day_time = 0.5
+	# свет и небо пересчитываем 5 раз в секунду (а не каждый кадр): смена неба дорогая для видеокарты
+	_dn_t -= delta
+	if _dn_t > 0.0 and _dn_env == _surf_env:
+		return
+	_dn_t = 0.2
+	delta = 0.2
 	var sn := _day_sun()
 	if _dn_env != _surf_env:
 		# запоминаем значения окружения и солнца из сцены вида — для фаз с use_scene

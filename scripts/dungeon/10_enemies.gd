@@ -840,24 +840,46 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	if bar.visible:
 		bar.set_instance_shader_parameter("frac", clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0))
 
+const FAR_SKIP := 70.0   # м: дальше враги спят и не рисуются (на поверхности их сотни)
+var _att_prev := 0
+var _shoot_prev := 0
+
 func _update_enemies(delta: float) -> void:
 	var pp := player.global_position
 	var pfeet := pp.y - 0.9
 	var invis := timed.has("invis")
 	var max_tokens := CFG.max_attackers + (1 if floor_level >= 6 else 0)
-	var tokens := _attackers()
-	shooters_now = 0
-	for o: Dictionary in enemies:
-		if String(o["state"]) == "windup" and (String(o["ai"]) == "ranged" or String(o["ai"]) == "caster"):
-			shooters_now += 1
+	# атакующие и стрелки — по прошлому кадру (считаются в цикле ниже только у неспящих: спящие далеко и стоят)
+	var tokens := _att_prev
+	shooters_now = _shoot_prev
+	var att_n := 0
+	var shoot_n := 0
 	for i in range(enemies.size() - 1, -1, -1):
 		if i >= enemies.size() or scr == "end":   # герой погиб посреди цикла — список врагов уже очищен
 			break
 		var e: Dictionary = enemies[i]
+		var zz := int(e.get("zz", 0))
+		if zz > 0:
+			e["zz"] = zz - 1   # спит: далёкий, проверим через несколько кадров
+			continue
 		var en: Node3D = e["node"]
 		if not is_instance_valid(en):
 			enemies.remove_at(i)
 			continue
+		# далеко (за туманом) и без горения/яда: не рисуем и не считаем совсем
+		var far2 := en.global_position.distance_squared_to(pp)
+		if far2 > FAR_SKIP * FAR_SKIP and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0 and float(e["hp"]) > 0.0:
+			if en.visible:
+				en.visible = false
+			e["zz"] = 8 + (i % 5)
+			continue
+		var st0: String = e["state"]
+		if st0 == "windup" or st0 == "charge" or st0 == "leap" or bool(e.get("token", false)):
+			att_n += 1
+		if st0 == "windup" and (String(e["ai"]) == "ranged" or String(e["ai"]) == "caster"):
+			shoot_n += 1
+		if not en.visible:
+			en.visible = true
 		_plate_update(e, pp, delta)
 		if float(e["burn_t"]) > 0.0:
 			e["burn_t"] = float(e["burn_t"]) - delta
@@ -882,8 +904,8 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0:
-			continue
+		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"])):
+			continue   # далёкие спокойные стоят на месте
 		var dir := to_p.normalized() if dist > 0.01 else Vector3.FORWARD
 		var rad: float = e["rad"]
 		var kind: String = e["kind"]
@@ -1021,6 +1043,8 @@ func _update_enemies(delta: float) -> void:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0)) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
 		else:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
+	_att_prev = att_n
+	_shoot_prev = shoot_n
 
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
