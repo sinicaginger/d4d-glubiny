@@ -517,6 +517,8 @@ func _kill_enemy(i: int) -> void:
 	var en: Node3D = e["node"]
 	var pos := _ground(en.global_position)
 	kills += 1
+	if e.has("fboss"):
+		_field_boss_down(e)
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))

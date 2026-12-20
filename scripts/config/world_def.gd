@@ -9,7 +9,7 @@ extends Resource
 @export var world_seed := 0                               ## 0 — у каждого нового героя свой мир; число — один мир для всех
 
 @export_group("Рельеф")
-@export_range(64, 320, 8) var size_cells := 192           ## сторона карты в клетках (клетка 2 м): 192 — 384 м
+@export_range(64, 512, 8) var size_cells := 320           ## сторона карты в клетках (клетка 2 м): 320 — 640 м
 @export_range(0.005, 0.2, 0.005) var height_freq := 0.03  ## частота шума холмов: больше — мельче холмы
 @export_range(0.002, 0.05, 0.001) var land_freq := 0.008  ## частота шума «больших форм» (долины и возвышенности)
 @export_range(0.0, 30.0, 0.5) var land_height := 8.0      ## размах больших форм, м
@@ -49,10 +49,32 @@ extends Resource
 @export_group("Биомы")
 @export var biomes: Array[SurfaceBiomeDef] = []
 
+@export_group("Путешествие")
+## родная деревня и башня колдуна — в долях карты (0..1). Между ними — земли (config/zones), всё дальше и опаснее
+@export var home_pos := Vector2(0.5, 0.86)
+@export var tower_pos := Vector2(0.5, 0.1)
+## подземелье за дверью башни (на последнем этаже — колдун). Пусто — config/locations/wizard.tres
+@export var final_location: LocationDef
+@export_range(0, 10) var shards_needed := 3               ## осколков печати, чтобы открыть башню (роняют боссы земель)
+
+@export_group("День и ночь")
+@export var day_night := true
+@export_range(2.0, 120.0, 0.5) var day_minutes := 16.0    ## полные сутки, минут реального времени
+@export_range(0.1, 0.7, 0.05) var night_share := 0.35     ## доля суток, когда темно
+@export_range(0.0, 1.0, 0.01) var start_time := 0.3       ## время нового героя: 0 — полночь, 0.25 — рассвет, 0.5 — полдень
+@export var night_sky := Color(0.02, 0.03, 0.09)          ## верх неба ночью
+@export var night_horizon := Color(0.06, 0.08, 0.16)
+@export_range(0.0, 1.0, 0.01) var night_light := 0.22     ## сколько остаётся от солнца и ambient в полночь (луна)
+@export_range(0, 99) var torches_start := 8               ## факелов у нового героя (T — поставить; ещё — в сундуках)
+@export var torch_color := Color(1.0, 0.68, 0.35)
+@export_range(0.5, 6.0, 0.1) var torch_energy := 2.2
+@export_range(2.0, 20.0, 0.5) var torch_range := 9.0
+@export_range(0, 10) var campfire_cost := 2               ## C — сложить костёр за столько факелов. У костра E — отдых, ночью — до утра
+
 @export_group("Пещеры")
 ## какие подземелья стоят входами на поверхности (пусто — все из config/locations)
 @export var caves: Array[LocationDef] = []
-@export_range(6, 60) var cave_min_dist := 20              ## входы не ближе этого к деревне и друг к другу, клеток
+@export_range(6, 80) var cave_min_dist := 34              ## входы не ближе этого к деревне и друг к другу, клеток
 @export_range(1, 6) var levels_per_tier := 2              ## рекомендуемый уровень героя: 1 + tier × это
 
 @export_group("Небо и свет")

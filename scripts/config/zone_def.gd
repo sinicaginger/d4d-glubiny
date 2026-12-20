@@ -1,0 +1,26 @@
+@tool
+class_name ZoneDef
+extends Resource
+## ЗЕМЛИ надмира (как зоны в WoW): кольца по расстоянию от родной деревни до башни колдуна.
+## Файлы — в res://config/zones/ (берутся все, по порядку имён). Чем дальше земля, тем сильнее враги и лучше добыча.
+
+@export var title := "Земли"
+## откуда начинается: доля пути от дома (0) до башни колдуна (1)
+@export_range(0.0, 1.0, 0.01) var from := 0.0
+@export_range(1, 80) var level := 1                       ## уровень врагов у начала земли
+@export_range(0, 20) var level_span := 3                  ## к дальнему краю земли враги сильнее на столько уровней
+@export var mobs: Array[String] = ["slime", "rat"]        ## id врагов из config/enemies (повтор = чаще)
+@export_range(0, 60) var packs := 10                      ## стай в этой земле
+
+@export_group("Деревня")
+@export var village := ""                                 ## название деревни (пусто — деревни нет)
+## беда деревни: так говорит староста, пока босс этих земель жив
+@export_multiline var trouble := ""
+
+@export_group("Босс на полях")
+@export var boss := ""                                    ## id врага из config/enemies (пусто — без босса)
+@export var boss_title := ""                              ## имя над головой
+@export_range(1.0, 4.0, 0.1) var boss_scale := 2.4        ## во сколько раз крупнее обычного
+@export_range(1.0, 40.0, 0.5) var boss_hp := 12.0         ## множитель здоровья
+@export_range(1.0, 5.0, 0.1) var boss_dmg := 1.6          ## множитель урона
+@export var boss_shard := true                            ## роняет осколок печати башни колдуна

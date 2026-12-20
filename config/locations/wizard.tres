@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LocationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/location_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wizard"
+title = "Башня колдуна"
+description = "Цель путешествия. Дверь запечатана: нужны осколки печати от боссов земель. Наверху — колдун."
+biome = "abyss"
+floors = 3
+tier = 9

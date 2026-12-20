@@ -47,7 +47,7 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size()}
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true)}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -64,6 +64,9 @@ func _hero_load() -> void:
 		surf_found.clear()
 		surf_bless.clear()
 		surf_seen = PackedByteArray()
+		day_time = wd.start_time
+		torches = wd.torches_start
+		placed_lights.clear()
 		quests.clear()
 		quest_board.clear()
 		return
@@ -74,6 +77,9 @@ func _hero_load() -> void:
 	surf_bless = (h.get("bless", {}) as Dictionary).duplicate()
 	for k: String in surf_bless.keys():
 		S[k] = float(S.get(k, 0.0)) + float(surf_bless[k])
+	day_time = float(h.get("time", wd.start_time))
+	torches = int(h.get("torches", wd.torches_start))
+	placed_lights = (h.get("placed", []) as Array).duplicate(true)
 	surf_seen = PackedByteArray()
 	var sn := int(h.get("seen_n", 0))
 	if sn > 0 and String(h.get("seen", "")) != "":
@@ -131,6 +137,7 @@ func _world_begin() -> void:
 var surf_found: Array = []        # id биомов, где герой уже был
 var surf_bless: Dictionary = {}   # благословения святилищ надмира: прибавки к S, навсегда
 var _explore_t := 0.0
+var _cur_land := -1
 
 func _surf_reveal(c: Vector2i, r: int) -> void:
 	if explored.size() != MAP_W * MAP_H:
@@ -155,6 +162,19 @@ func _explore_tick(delta: float) -> void:
 	var pc := _cell_of(player.global_position)
 	if wd.fog_of_war:
 		_surf_reveal(pc, wd.reveal_radius)
+	# земли: уровень добычи и врагов — по месту; вход в новую землю — надпись
+	if not _lands().is_empty() and pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H:
+		floor_level = _land_level(pc)
+		var zi := _land_index(pc)
+		if zi != _cur_land:
+			var z: ZoneDef = _lands()[zi]
+			if _cur_land >= 0:
+				var lv1: int = z.level + z.level_span
+				_title("%s\nуровень %d–%d" % [z.title, z.level, lv1], 3.5)
+				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
+					surf_found.append("land%d" % zi)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2)
+			_cur_land = zi
 	# новый биом
 	if pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H and surf_bmap.size() == MAP_W * MAP_H:
 		var bs := _surf_biomes()
@@ -444,8 +464,15 @@ func _refresh_tavern(tab := "") -> void:
 			_tavern_actions.append(["smith", {}])
 	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
 		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
+	if tab != "board":
+		# путь между спасёнными деревнями (и домой)
+		for vz: Dictionary in _travel_spots():
+			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
+				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
+				_tavern_actions.append(["travel", vz])
 	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
-	tavern_ui.show_tavern("Доска заданий" if tab == "board" else "Таверна", info, rest, rows)
+	tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
+	tavern_title = "Таверна"
 
 func _tavern_action(i: int) -> void:
 	if i < 0 or i >= _tavern_actions.size():
@@ -460,6 +487,16 @@ func _tavern_action(i: int) -> void:
 				_log("Взято задание: %s" % _quest_text(q), Color(0.95, 0.9, 0.7))
 		"smith":
 			_smith_upgrade()
+		"travel":
+			var gate: Vector2i = q["gate"]
+			var gp := _cc(gate)
+			player.global_position = Vector3(gp.x, _surf_raw(gp.x, gp.z) + 1.0, gp.z)
+			player.velocity = Vector3.ZERO
+			fall_peak = player.global_position.y
+			_set_scr("play")
+			_title(String(q["name"]), 2.5)
+			_hero_save()
+			return
 		"turn_in":
 			if bool(q.get("done", false)):
 				quests.erase(q)
@@ -536,6 +573,7 @@ func _world_tick(delta: float) -> void:
 	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
+	_day_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
@@ -545,3 +583,199 @@ func _world_tick(delta: float) -> void:
 	if _autosave_t > 60.0:
 		_autosave_t = 0.0
 		_hero_save()
+
+
+# ───── ДЕНЬ И НОЧЬ, ФАКЕЛЫ, КОСТРЫ ─────
+var day_time := 0.3            # 0 — полночь, 0.25 — рассвет, 0.5 — полдень, 0.75 — закат
+var torches := 8
+var placed_lights: Array = []  # поставленные на надмире факелы и костры: [вид, x, y, z]
+var tavern_title := "Таверна"
+var _dn_env: Environment
+var _dn_base := {}
+var _was_night := false
+
+func _is_night() -> bool:
+	var ns := _wdef().night_share * 0.5
+	return day_time < ns or day_time > 1.0 - ns
+
+# свет дня: 1 — день, night_light — глубокая ночь; рассвет и закат — по 0.05 суток
+func _daylight() -> float:
+	var wd := _wdef()
+	var ns := wd.night_share * 0.5
+	var d := minf(absf(day_time - ns), absf(day_time - (1.0 - ns)))
+	var inside := day_time > ns and day_time < 1.0 - ns
+	var f := clampf(0.5 + (d if inside else -d) / 0.05, 0.0, 1.0)
+	f = f * f * (3.0 - 2.0 * f)
+	return lerpf(wd.night_light, 1.0, f)
+
+func _day_sun() -> DirectionalLight3D:
+	if is_instance_valid(_surf_look) and _surf_look.get_node_or_null("Sun") is DirectionalLight3D:
+		return _surf_look.get_node("Sun")
+	return sun if is_instance_valid(sun) else null
+
+func _day_tick(delta: float) -> void:
+	var wd := _wdef()
+	if not _surf_on or not wd.day_night or _surf_env == null:
+		return
+	day_time = fmod(day_time + delta / (wd.day_minutes * 60.0), 1.0)
+	var sn := _day_sun()
+	if _dn_env != _surf_env:
+		# запоминаем дневные значения окружения и солнца (из сцены вида) — ночь считается от них
+		_dn_env = _surf_env
+		_dn_base = {"amb": _surf_env.ambient_light_energy, "bg": _surf_env.background_energy_multiplier,
+			"fog": _surf_env.fog_light_color, "sun_e": sn.light_energy if sn != null else 1.0,
+			"sun_r": sn.rotation if sn != null else Vector3.ZERO}
+		var sm := _surf_env.sky.sky_material if _surf_env.sky != null else null
+		if sm is ProceduralSkyMaterial:
+			var ps := sm as ProceduralSkyMaterial
+			_dn_base["top"] = ps.sky_top_color
+			_dn_base["hor"] = ps.sky_horizon_color
+			_dn_base["ghor"] = ps.ground_horizon_color
+	var L := _daylight()
+	var k := (1.0 - L) / maxf(0.01, 1.0 - wd.night_light)   # 0 — день, 1 — ночь
+	_surf_env.ambient_light_energy = float(_dn_base["amb"]) * L
+	_surf_env.background_energy_multiplier = float(_dn_base["bg"]) * lerpf(1.0, 0.35, k)
+	_surf_env.fog_light_color = (_dn_base["fog"] as Color).lerp(wd.night_horizon, k)
+	var sm2 := _surf_env.sky.sky_material if _surf_env.sky != null else null
+	if sm2 is ProceduralSkyMaterial and _dn_base.has("top"):
+		var ps2 := sm2 as ProceduralSkyMaterial
+		ps2.sky_top_color = (_dn_base["top"] as Color).lerp(wd.night_sky, k)
+		ps2.sky_horizon_color = (_dn_base["hor"] as Color).lerp(wd.night_horizon, k)
+		ps2.ground_horizon_color = (_dn_base["ghor"] as Color).lerp(wd.night_horizon, k)
+	if sn != null:
+		# солнце идёт по небу: от восхода к закату; ночью светит слабо и сверху (луна)
+		var ns := wd.night_share * 0.5
+		var u := clampf((day_time - ns) / maxf(0.01, 1.0 - 2.0 * ns), 0.0, 1.0)
+		var br: Vector3 = _dn_base["sun_r"]
+		var elev := lerpf(deg_to_rad(8.0), -br.x, sin(u * PI)) if k < 0.99 else deg_to_rad(55.0)
+		sn.rotation = Vector3(-absf(elev), br.y + (u - 0.5) * 1.6, br.z)
+		sn.light_energy = float(_dn_base["sun_e"]) * L
+		sn.light_color = Color(1, 1, 1).lerp(Color(0.6, 0.7, 1.0), k)
+	var night := _is_night()
+	if night != _was_night:
+		_was_night = night
+		_log("Темнеет. T — поставить факел (%d), C — сложить костёр" % torches if night else "Рассвет", Color(0.8, 0.85, 1.0))
+
+func _light_node(kind: String, p: Vector3) -> void:
+	var wd := _wdef()
+	_vox_begin()
+	if kind == "torch":
+		_vox_box(p + Vector3(-0.06, -0.2, -0.06), p + Vector3(0.06, 1.3, 0.06), Color(0.35, 0.24, 0.14))
+		_vox_box(p + Vector3(-0.1, 1.3, -0.1), p + Vector3(0.1, 1.55, 0.1), Color(1.0, 0.72, 0.25))
+	else:
+		var log_c := Color(0.35, 0.22, 0.12)
+		_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
+		_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
+		_vox_box(p + Vector3(-0.25, 0.2, -0.25), p + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
+		_vox_box(p + Vector3(-0.12, 0.6, -0.12), p + Vector3(0.12, 0.85, 0.12), Color(1.0, 0.85, 0.3))
+	_vox_flush()
+	var l := OmniLight3D.new()
+	l.light_color = wd.torch_color
+	l.light_energy = wd.torch_energy * (1.0 if kind == "torch" else 1.2)
+	l.omni_range = wd.torch_range * (1.0 if kind == "torch" else 1.3)
+	l.position = p + Vector3(0, 1.5 if kind == "torch" else 0.9, 0)
+	world_root.add_child(l)
+	if kind == "fire":
+		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})
+
+# T — факел, C — костёр: ставятся перед героем на землю; на надмире остаются навсегда (у героя)
+func _place_light(kind: String) -> void:
+	var wd := _wdef()
+	var cost := 1 if kind == "torch" else wd.campfire_cost
+	if torches < cost:
+		_say("Нет факелов" if kind == "torch" else "Для костра нужно факелов: %d" % cost, 1.5)
+		return
+	var fw := -player.global_transform.basis.z
+	fw.y = 0.0
+	fw = fw.normalized()
+	var from := player.global_position + fw * 1.3 + Vector3(0, 1.0, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -6.0, 0))
+	q.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var p: Vector3 = hit["position"]
+	torches -= cost
+	_light_node(kind, p)
+	if _surf_on:
+		placed_lights.append([kind, p.x, p.y, p.z])
+	_log("Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
+
+func _respawn_lights() -> void:
+	for pl: Array in placed_lights:
+		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])))
+
+# отдых у костра: силы полностью; ночью — до утра
+func _campfire_rest() -> void:
+	for e: Dictionary in enemies:
+		if is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(player.global_position) < 14.0:
+			_say("Рядом враги — не до отдыха", 2.0)
+			return
+	player_hp = max_hp
+	mana = max_mana
+	stamina = MAX_STAMINA
+	if _is_night():
+		day_time = _wdef().night_share * 0.5 + 0.03
+		if cave_fade != null:
+			cave_fade.color.a = 1.0
+		_title("Утро", 2.5)
+	else:
+		_say("Отдых у костра: силы восстановлены", 2.0)
+	_hero_save()
+
+# ───── ДЕРЕВНИ И БОССЫ ЗЕМЕЛЬ ─────
+func _village_saved(vi: int) -> bool:
+	return poi_done.has("vsaved%d" % vi)
+
+func _travel_spots() -> Array:
+	var out: Array = [{"name": "Родная деревня", "cell": village_cell, "gate": village_cell + Vector2i(0, 3)}]
+	for vi in surf_villages.size():
+		if _village_saved(vi):
+			out.append(surf_villages[vi])
+	return out
+
+func _talk_elder(it: Dictionary) -> void:
+	var vi := int(it["village"])
+	var vz: Dictionary = surf_villages[vi]
+	var z: ZoneDef = _lands()[int(vz["zone"])]
+	if not _village_saved(vi):
+		var zi := int(vz["zone"])
+		if z.boss != "" and not poi_done.has("boss%d" % zi):
+			_say("Староста: «%s»\n%s бродит дальше по этим землям (★ на карте)." % [z.trouble, z.boss_title], 6.0)
+			return
+		_poi_opened("vsaved%d" % vi)
+	tavern_title = String(vz["name"])
+	_open_tavern()
+
+func _shards() -> int:
+	var n := 0
+	for k: Variant in poi_done:
+		if String(k).begins_with("shard"):
+			n += 1
+	return n
+
+func _field_boss_down(e: Dictionary) -> void:
+	var zi := int(e["fboss"])
+	var z: ZoneDef = _lands()[zi]
+	_poi_opened("boss%d" % zi)
+	var pos := (e["node"] as Node3D).global_position
+	_drop_gold(pos, 60 + floor_level * 25)
+	for k in 2:
+		_drop_item(pos + Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)), _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], 3))
+	var msg := "%s повержен!" % z.boss_title
+	if z.boss_shard:
+		_poi_opened("shard%d" % zi)
+		msg += "  Осколок печати: %d из %d" % [_shards(), _wdef().shards_needed]
+	for vi in surf_villages.size():
+		if int(surf_villages[vi]["zone"]) == zi:
+			_poi_opened("vsaved%d" % vi)
+			msg += "\n%s спасена: там можно отдохнуть, взять задания и уйти в другие деревни." % surf_villages[vi]["name"]
+	_title(msg, 6.0)
+	_hero_save()
+
+func _wizard_door(it: Dictionary) -> void:
+	var need := _wdef().shards_needed
+	if _shards() < need:
+		_say("Дверь держит печать колдуна. Осколков: %d из %d — их хранят боссы земель." % [_shards(), need], 4.0)
+		return
+	_enter_cave(it)

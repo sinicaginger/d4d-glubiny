@@ -254,3 +254,27 @@ func _tavern_rest() -> void:
 
 func _world_shrine(_it: Dictionary) -> void:
 	pass  # → 12b_world.gd
+
+func _field_boss_down(_e: Dictionary) -> void:
+	pass  # → 12b_world.gd
+
+func _is_night() -> bool:
+	return false  # → 12b_world.gd
+
+func _shards() -> int:
+	return 0  # → 12b_world.gd
+
+func _respawn_lights() -> void:
+	pass  # → 12b_world.gd
+
+func _campfire_rest() -> void:
+	pass  # → 12b_world.gd
+
+func _talk_elder(_it: Dictionary) -> void:
+	pass  # → 12b_world.gd
+
+func _wizard_door(_it: Dictionary) -> void:
+	pass  # → 12b_world.gd
+
+func _village_saved(_vi: int) -> bool:
+	return false  # → 12b_world.gd

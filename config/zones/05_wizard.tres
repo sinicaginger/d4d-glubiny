@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/zone_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Земли колдуна"
+from = 0.84
+level = 18
+level_span = 4
+mobs = Array[String](["wraith", "imp", "necro", "fire_el"])
+packs = 18

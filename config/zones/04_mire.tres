@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/zone_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мёртвые топи"
+from = 0.66
+level = 13
+level_span = 4
+mobs = Array[String](["drowned", "bloater", "ghost", "necro"])
+packs = 16
+village = "Последний приют"
+trouble = "Из топей выходит утопленница-ведьма. Это колдун поднял её из воды. Убей её, и путь к башне станет ближе."
+boss = "drowned"
+boss_title = "Ведьма Чёрной воды"

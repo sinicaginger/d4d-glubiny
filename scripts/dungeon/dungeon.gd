@@ -102,6 +102,10 @@ func _input(event: InputEvent) -> void:
 		jump_buf = 0.18
 	elif k == KEY_G:
 		_throw_bomb()
+	elif k == KEY_T and world_on:
+		_place_light("torch")
+	elif k == KEY_C and world_on:
+		_place_light("fire")
 	elif k >= KEY_1 and k <= KEY_6:
 		# цифра только берёт предмет в руку; пьёт, бросает и бьёт левая кнопка
 		hot_sel = int(k - KEY_1)

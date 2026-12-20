@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/zone_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Каменные пустоши"
+from = 0.45
+level = 8
+level_span = 4
+mobs = Array[String](["golem", "skeleton", "cultist", "ogre"])
+packs = 16
+village = "Вереск"
+trouble = "У старого кургана проснулся каменный страж. Он бродит по полям и давит всех, кто идёт к нам."
+boss = "golem"
+boss_title = "Каменный страж кургана"
+boss_scale = 2.8

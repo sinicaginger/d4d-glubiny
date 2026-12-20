@@ -348,6 +348,15 @@ func _draw_map(s: Vector2) -> void:
 						Color(1, 1, 1) if not bool(mk.get("done", false)) else Color(0.6, 0.6, 0.6))
 				"shrine":
 					overlay.draw_circle(p3, r3 * 0.8, Color(0.4, 0.95, 1.0) if not done else Color(0.4, 0.45, 0.5))
+				"village":
+					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3), Vector2(r3, r3) * 2.0), Color(1.0, 0.85, 0.4) if _village_saved(int(mk["village"])) else Color(0.6, 0.5, 0.3))
+				"boss":
+					if not done:
+						overlay.draw_circle(p3, r3 * 1.2, Color(0.9, 0.1, 0.1))
+						overlay.draw_circle(p3, r3 * 0.5, Color(1, 1, 1))
+				"wtower":
+					overlay.draw_circle(p3, r3 * 1.6, Color(0.6, 0.3, 1.0))
+					overlay.draw_circle(p3, r3 * 0.7, Color(0.1, 0.0, 0.15))
 				"ruin":
 					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3) * 0.8, Vector2(r3, r3) * 1.6), Color(0.85, 0.55, 0.3) if not done else Color(0.45, 0.38, 0.3), false, 2.0)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
