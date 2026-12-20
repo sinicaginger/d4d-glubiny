@@ -1084,12 +1084,17 @@ func _surf_hot(delta: float, force := false) -> void:
 	var mw := _hot_mtime(wp)
 	var ml := _hot_look_md5(lp) if lp != "" else ""
 	if _hot_mt.is_empty():
-		_hot_mt = {"w": mw, "l": ml}
+		_hot_mt = {"w": mw, "l": ml, "dc": _hot_mtime("res://config/day_cycle.tres")}
 		if not force:
 			return
+	var dcp := "res://config/day_cycle.tres"
+	var mdc := _hot_mtime(dcp) if FileAccess.file_exists(dcp) else ""
+	if _hot_mt.has("dc") and mdc != String(_hot_mt["dc"]):
+		set("_dc_default", ResourceLoader.load(dcp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP))
+		_log("Сутки обновлены", Color(0.7, 0.9, 1.0))
 	var w_changed := mw != String(_hot_mt["w"]) or force
 	var l_changed := ml != String(_hot_mt["l"])
-	_hot_mt = {"w": mw, "l": ml}
+	_hot_mt = {"w": mw, "l": ml, "dc": mdc}
 	if l_changed and lp != "":
 		var ls := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as PackedScene
 		if ls != null:
