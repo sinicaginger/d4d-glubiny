@@ -439,8 +439,12 @@ func _vis_floor(p: Vector3) -> float:
 	var scree := _lk_cg.floor_scree * clampf((sd + 0.9) / 0.9, 0.0, 1.0)
 	return fh + float(bump) * _lk_vs + floorf(scree / _lk_vs) * _lk_vs
 
+# Боковая грань растёт только вниз (под землю/в пол), верх и пол — только вбок. Раньше боковые грани
+# росли во все стороны и торчали на 6 мм над верхом кубика и за его угол — на каждом ребре было «двойное ребро».
 func _lk_grow(v: Vector3, m: Vector3, n: Vector3) -> Vector3:
 	var e := Vector3(signf(v.x - m.x), signf(v.y - m.y), signf(v.z - m.z)) * LK_SEAM
+	if absf(n.y) < 0.5:
+		e = Vector3(0.0, minf(e.y, 0.0), 0.0)
 	return v + e - n * e.dot(n)
 
 func _lk_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Color, cb: Color, cc: Color, cd: Color) -> void:

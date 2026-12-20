@@ -735,6 +735,8 @@ class SBuf:
 
 	func _grow(v: Vector3, m: Vector3, n: Vector3) -> Vector3:
 		var e := Vector3(signf(v.x - m.x), signf(v.y - m.y), signf(v.z - m.z)) * SEAM
+		if absf(n.y) < 0.5:
+			e = Vector3(0.0, minf(e.y, 0.0), 0.0)   # бока — только вниз, иначе торчат над верхом и за угол
 		return v + e - n * e.dot(n)
 
 	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, ca: Color, cb: Color, c3: Color, cd: Color) -> void:

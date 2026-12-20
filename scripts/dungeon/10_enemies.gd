@@ -395,6 +395,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	root.position = Vector3(pos.x, g + by, pos.z)
 	world_root.add_child(root)
 	e["node"] = root
+	e["lvl"] = floor_level
+	_plate_make(e)
 	var bc := Color(0.7, 0.15, 0.15)
 	match kind:
 		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
@@ -475,6 +477,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
 	dmg *= 1.0 - float(e.get("arm", 0.0))
 	e["hp"] = float(e["hp"]) - dmg
+	e["plate_t"] = CFG.plate_hp_time
 	if e.has("brain"):
 		(e["brain"] as EnemyBrain).on_hurt(EnemyHandle.new(self, e), dmg)
 	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
@@ -745,6 +748,80 @@ func _attackers() -> int:
 			n += 1
 	return n
 
+# ───── ПОДПИСИ НАД ВРАГАМИ: имя и уровень, полоска здоровья после удара ─────
+# Всё — в узле «Plate» над головой врага (Label3D + полоска с шейдером, всегда лицом к камере).
+
+var _plate_shader: Shader
+
+func _plate_make(e: Dictionary) -> void:
+	if not CFG.enemy_plates:
+		return
+	var root: Node3D = e["node"]
+	var top := float(e["h"]) + 0.35
+	var lab := Label3D.new()
+	lab.name = "Plate"
+	lab.text = "%s · ур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lab.font_size = 28
+	lab.outline_size = 8
+	lab.fixed_size = true        # один размер на экране, близко и далеко
+	lab.pixel_size = 0.0016
+	lab.modulate = Color(1.0, 0.92, 0.8) if not String(e["name"]).begins_with("Элитный") else Color(1.0, 0.75, 0.3)
+	lab.position.y = top + 0.12
+	lab.visible = false
+	root.add_child(lab)
+	if _plate_shader == null:
+		_plate_shader = Shader.new()
+		_plate_shader.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+instance uniform float frac = 1.0;
+void vertex() {
+	float sc = length(MODEL_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sc, INV_VIEW_MATRIX[1] * sc, INV_VIEW_MATRIX[2] * sc, MODEL_MATRIX[3]);
+}
+void fragment() {
+	bool edge = UV.x < 0.02 || UV.x > 0.98 || UV.y < 0.12 || UV.y > 0.88;
+	ALBEDO = edge ? vec3(0.0) : (UV.x < frac ? vec3(0.85, 0.12, 0.1) : vec3(0.12, 0.08, 0.08));
+}
+"""
+	var bar := MeshInstance3D.new()
+	bar.name = "HpBar"
+	var q := QuadMesh.new()
+	q.size = Vector2(0.8, 0.09)
+	bar.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = _plate_shader
+	bar.material_override = m
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar.position.y = top - 0.02
+	bar.visible = false
+	root.add_child(bar)
+	e["plate"] = lab
+	e["hpbar"] = bar
+
+func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
+	if not e.has("plate"):
+		return
+	var lab: Label3D = e["plate"]
+	var bar: MeshInstance3D = e["hpbar"]
+	if not is_instance_valid(lab):
+		return
+	var d2 := (e["node"] as Node3D).global_position.distance_squared_to(pp)
+	var near := d2 < CFG.plate_distance * CFG.plate_distance
+	lab.visible = near and not bool(e.get("dormant", false))
+	if lab.visible and String(e.get("plate_n", "")) != String(e["name"]):
+		e["plate_n"] = String(e["name"])   # имя меняется после появления (элитный, страж ключа)
+		lab.text = "%s · ур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
+		lab.modulate = Color(1.0, 0.75, 0.3) if String(e["name"]).contains(":") else Color(1.0, 0.92, 0.8)
+	var t := float(e.get("plate_t", 0.0))
+	if t > 0.0:
+		e["plate_t"] = t - delta
+	bar.visible = near and t > 0.0
+	if bar.visible:
+		bar.scale = Vector3.ONE * clampf(sqrt(d2) * 0.09, 0.15, 1.6)   # полоска тоже примерно одного размера на экране
+		bar.set_instance_shader_parameter("frac", clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0))
+
 func _update_enemies(delta: float) -> void:
 	var pp := player.global_position
 	var pfeet := pp.y - 0.9
@@ -763,6 +840,7 @@ func _update_enemies(delta: float) -> void:
 		if not is_instance_valid(en):
 			enemies.remove_at(i)
 			continue
+		_plate_update(e, pp, delta)
 		if float(e["burn_t"]) > 0.0:
 			e["burn_t"] = float(e["burn_t"]) - delta
 			e["burn_tick"] = float(e["burn_tick"]) - delta
