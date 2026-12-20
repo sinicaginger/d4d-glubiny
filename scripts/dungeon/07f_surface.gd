@@ -899,6 +899,9 @@ func _surf_clouds() -> void:
 	var span := float(MAP_W) * CELL
 	# 4 разных облака, остальные — те же меши, повёрнутые и другого размера (строить каждое — 25 мс)
 	var shapes: Array[Mesh] = []
+	if wd.anime_clouds:
+		_surf_anime_clouds(rng, span)
+		return
 	for k in wd.clouds:
 		var c := Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-6.0, 10.0), rng.randf_range(-60.0, span + 60.0))
 		var mi: MeshInstance3D = null
@@ -920,6 +923,113 @@ func _surf_clouds() -> void:
 		if mi != null:
 			mi.position = c
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Анимешные облака: кучевые из гладких шаров, низ срезан ровно, свет — в две краски (белая и сиреневая тень)
+# с мягкой границей. Солнце и его цвет берутся из сцены, поэтому на закате облака розовеют, ночью темнеют.
+var _cloud_mat: ShaderMaterial
+
+func _cloud_material() -> ShaderMaterial:
+	var wd := _wdef()
+	if _cloud_mat == null:
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode cull_back, specular_disabled, fog_disabled;
+uniform vec3 lit_col : source_color = vec3(1.0);
+uniform vec3 shade_col : source_color = vec3(0.66, 0.7, 0.9);
+uniform float soft = 0.12;
+uniform float sun_tint = 0.3;   // сколько цвета солнца берут облака (0 — всегда белые)
+varying float hgt;
+void vertex() {
+	hgt = VERTEX.y;
+}
+void fragment() {
+	// низ облака темнее: плоское дно и нижние бока — в тени
+	ALBEDO = mix(shade_col, vec3(1.0), smoothstep(0.0, 2.5, hgt));
+	ROUGHNESS = 1.0;
+}
+void light() {
+	float t = smoothstep(-soft, soft, dot(NORMAL, LIGHT) - 0.05);
+	float lum = dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11));
+	vec3 lc = mix(vec3(lum), LIGHT_COLOR, sun_tint);
+	DIFFUSE_LIGHT += mix(shade_col, lit_col, t) * lc * ATTENUATION / PI;
+}
+"""
+		_cloud_mat = ShaderMaterial.new()
+		_cloud_mat.shader = sh
+	_cloud_mat.set_shader_parameter("lit_col", wd.cloud_lit)
+	_cloud_mat.set_shader_parameter("shade_col", wd.cloud_shade)
+	_cloud_mat.set_shader_parameter("soft", wd.cloud_soft)
+	_cloud_mat.set_shader_parameter("sun_tint", wd.cloud_sun_tint)
+	return _cloud_mat
+
+func _cloud_mesh(rng: RandomNumberGenerator, size: float) -> ArrayMesh:
+	var sp := SphereMesh.new()
+	sp.radius = 1.0
+	sp.height = 2.0
+	sp.radial_segments = 16
+	sp.rings = 8
+	var src := sp.get_mesh_arrays()
+	var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
+	var si: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	var vv := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var ii := PackedInt32Array()
+	# шары: тело вытянуто по X (крупные в середине), сверху 1–3 «башенки»
+	var puffs: Array = []
+	var big := rng.randf_range(6.0, 11.0) * size
+	var half := big * rng.randf_range(1.2, 2.0)
+	var n := rng.randi_range(5, 8)
+	for k in n:
+		var x := lerpf(-half, half, float(k) / float(n - 1)) + rng.randf_range(-1.0, 1.0) * size
+		var r := big * (1.0 - pow(x / half, 2.0) * 0.55) * rng.randf_range(0.75, 1.0)
+		puffs.append([Vector3(x, r * 0.3, rng.randf_range(-0.35, 0.35) * big), r])
+	for k in rng.randi_range(1, 3):
+		var r := big * rng.randf_range(0.5, 0.8)
+		puffs.append([Vector3(rng.randf_range(-0.5, 0.5) * half, big * rng.randf_range(0.7, 1.05), rng.randf_range(-0.25, 0.25) * big), r])
+	for k in rng.randi_range(2, 4):   # мелкие шарики по краям — неровный силуэт
+		var r := big * rng.randf_range(0.3, 0.45)
+		var a := rng.randf() * TAU
+		puffs.append([Vector3(cos(a) * half * 0.8, r * 0.4, sin(a) * big * 0.7), r])
+	for p: Array in puffs:
+		var c: Vector3 = p[0]
+		var r: float = p[1]
+		var base := vv.size()
+		for j in sv.size():
+			var v := c + sv[j] * r
+			var nr := sn[j]
+			if v.y < 0.0:   # ровное дно
+				v.y = 0.0
+				nr = Vector3.DOWN
+			vv.append(v)
+			nn.append(nr)
+		for j in si.size():
+			ii.append(base + si[j])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vv
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_INDEX] = ii
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
+	var wd := _wdef()
+	var mat := _cloud_material()
+	var shapes: Array[ArrayMesh] = []
+	for k in 6:
+		shapes.append(_cloud_mesh(rng, wd.cloud_size))
+	for k in wd.clouds:
+		var mi := MeshInstance3D.new()
+		mi.mesh = shapes[k % shapes.size()]
+		mi.material_override = mat
+		mi.rotation.y = rng.randf() * TAU
+		mi.scale = Vector3.ONE * rng.randf_range(0.75, 1.35)
+		mi.position = Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-4.0, 14.0), rng.randf_range(-60.0, span + 60.0))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		clouds_root.add_child(mi)
 
 # земля под ногами: HeightMapShape3D с шагом 1 м + невидимые стены по краю карты
 func _surf_collision() -> void:
@@ -1202,7 +1312,7 @@ func _surf_stream(delta: float) -> void:
 # F9 — то же принудительно (перестроить надмир целиком).
 
 const HOT_LOOK := ["grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
-	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise"]
+	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint"]
 var _hot_t := 0.0
 var _hot_mt := {}
 
@@ -1279,6 +1389,8 @@ func _surf_hot(delta: float, force := false) -> void:
 	_sb_cache = []   # новый массив: старый ещё читают фоновые задачи
 	if _hot_sig(nw) == old_sig and not force:
 		# только цвета и подробность: перекрасить куски в фоне
+		if _cloud_mat != null:
+			_cloud_material()   # цвета облаков — сразу
 		for i in surf_themes.size():
 			var bs := _surf_biomes()
 			if i < bs.size():

@@ -56,8 +56,14 @@ extends Resource
 @export var flower_color_2 := Color(1.0, 0.86, 0.3)       ## каждый пятый цветок
 @export var windmill := true                              ## мельница у деревни
 @export_range(1, 4) var prop_voxel := 2                   ## кубики деревьев, домов, облаков: × look_voxel
-@export_range(0, 40) var clouds := 14
+@export_range(0, 60) var clouds := 20
 @export_range(20.0, 120.0, 1.0) var cloud_height := 45.0
+@export var anime_clouds := true                          ## пышные гладкие облака с плоским низом (выкл — облака из кубиков)
+@export_range(0.3, 3.0, 0.05) var cloud_size := 1.0       ## размер анимешных облаков
+@export var cloud_lit := Color(1.0, 1.0, 1.0)             ## сторона к солнцу
+@export var cloud_shade := Color(0.66, 0.7, 0.9)          ## теневая сторона и низ (сиреневато-голубой, как в аниме)
+@export_range(0.01, 0.6, 0.01) var cloud_soft := 0.12     ## мягкость границы света и тени (меньше — резче, «рисованнее»)
+@export_range(0.0, 1.0, 0.05) var cloud_sun_tint := 0.3   ## сколько цвета солнца берут облака (0 — всегда белые, 1 — как земля)
 
 @export_group("Биомы")
 @export var biomes: Array[SurfaceBiomeDef] = []
