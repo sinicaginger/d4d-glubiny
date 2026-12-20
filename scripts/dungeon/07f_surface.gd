@@ -872,8 +872,9 @@ const HOT_LOOK := ["grass_color", "cliff_color", "sand_color", "flower_color", "
 var _hot_t := 0.0
 var _hot_mt := {}
 
-func _hot_mtime(path: String) -> int:
-	return int(FileAccess.get_modified_time(ProjectSettings.globalize_path(path)))
+# отпечаток файла по содержимому: время изменения считается в секундах, две записи за секунду не различить
+func _hot_mtime(path: String) -> String:
+	return FileAccess.get_md5(ProjectSettings.globalize_path(path))
 
 # всё, кроме «косметики», в одну строку — чтобы понять, нужен ли рельеф заново
 func _hot_sig(r: Resource) -> String:
@@ -904,13 +905,13 @@ func _surf_hot(delta: float, force := false) -> void:
 	var wd := _wdef()
 	var lp := wd.look_scene.resource_path if wd.look_scene != null else ""
 	var mw := _hot_mtime(wp)
-	var ml := _hot_mtime(lp) if lp != "" else 0
+	var ml := _hot_mtime(lp) if lp != "" else ""
 	if _hot_mt.is_empty():
 		_hot_mt = {"w": mw, "l": ml}
 		if not force:
 			return
-	var w_changed := mw != int(_hot_mt["w"]) or force
-	var l_changed := ml != int(_hot_mt["l"])
+	var w_changed := mw != String(_hot_mt["w"]) or force
+	var l_changed := ml != String(_hot_mt["l"])
 	_hot_mt = {"w": mw, "l": ml}
 	if l_changed and lp != "":
 		var ls := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as PackedScene
