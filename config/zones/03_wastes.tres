@@ -15,3 +15,4 @@ trouble = "У старого кургана проснулся каменный 
 boss = "golem"
 boss_title = "Каменный страж кургана"
 boss_scale = 2.8
+boss_hp = 4.0

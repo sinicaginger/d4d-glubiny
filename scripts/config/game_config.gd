@@ -48,6 +48,18 @@ extends Resource
 @export_range(1.5, 8.0, 0.1) var tp_distance := 3.2   ## на сколько метров камера позади героя (у стены — ближе)
 @export_range(-0.5, 2.0, 0.05) var tp_height := 0.45  ## на сколько камера выше глаз
 @export_range(-1.5, 1.5, 0.05) var tp_side := 0.0     ## сдвиг вбок (плечо): + вправо, − влево
+## Своя 3D-модель героя вместо картинок: сцена .tscn / .glb / .gltf / .fbx (перетащи файл сюда).
+## Ещё проще — без поля: положи models/hero_<класс>.vox или models/hero.vox (MagicaVoxel), подхватится само.
+@export var hero_model: PackedScene
+@export_range(0.05, 10.0, 0.05) var hero_model_scale := 1.0   ## масштаб модели
+@export_range(-180.0, 180.0, 5.0) var hero_model_yaw := 0.0   ## поворот, если модель смотрит не туда (обычно 0 или 180)
+@export var hero_model_weapon := true             ## рисовать оружие в руке поверх модели (картинкой)
+## анимации из AnimationPlayer внутри модели (имена как в модели; пусто — не играть)
+@export var anim_idle := "idle"
+@export var anim_walk := "walk"
+@export var anim_run := "run"
+@export var anim_jump := "jump"
+@export var anim_attack := "attack"
 ## картинки героя: sprites/hero_<класс>.png (стоит), _w1/_w2 (шаги), _back, _back_w1, _back_w2 (со спины); иначе общие hero*.png
 ## или нарисованные кодом (цвет одежды — по классу)
 

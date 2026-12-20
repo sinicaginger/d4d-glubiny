@@ -507,7 +507,48 @@ func _tp_build() -> void:
 	wpn.shaded = true
 	wpn.pixel_size = 0.03
 	tp_root.add_child(wpn)
+	var model := _tp_model()
+	if model != null:
+		model.name = "Model"
+		model.scale = Vector3.ONE * CFG.hero_model_scale
+		model.rotation.y = deg_to_rad(CFG.hero_model_yaw)
+		tp_root.add_child(model)
+		body.visible = false
+		wpn.set_meta("hide", not CFG.hero_model_weapon)
 	world_root.add_child(tp_root)
+
+# своя модель героя: поле hero_model в «Камера», иначе models/hero_<класс>.vox / models/hero.vox
+func _tp_model() -> Node3D:
+	if CFG.hero_model != null:
+		var inst := CFG.hero_model.instantiate()
+		if inst is Node3D:
+			return inst
+		inst.queue_free()
+	for pth: String in ["res://models/hero_%s.vox" % _tp_class_id(), "res://models/hero.vox"]:
+		if FileAccess.file_exists(pth):
+			var vm := _vs_vox_mesh(pth, 1.75, false)
+			if vm != null:
+				var mi := MeshInstance3D.new()
+				mi.mesh = vm
+				mi.material_override = _vs_material(false)
+				return mi
+	return null
+
+func _tp_find_anim(n: Node) -> AnimationPlayer:
+	if n is AnimationPlayer:
+		return n
+	for ch in n.get_children():
+		var a := _tp_find_anim(ch)
+		if a != null:
+			return a
+	return null
+
+func _tp_play(ap: AnimationPlayer, names: Array) -> void:
+	for nm: String in names:
+		if nm != "" and ap.has_animation(nm):
+			if ap.current_animation != nm:
+				ap.play(nm, 0.15)
+			return
 
 func _tp_update(delta: float) -> void:
 	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop") and falling <= 0.0
@@ -525,6 +566,20 @@ func _tp_update(delta: float) -> void:
 	# шаги
 	var hv := Vector2(player.velocity.x, player.velocity.z).length()
 	var body := tp_root.get_node("Body") as Sprite3D
+	var model := tp_root.get_node_or_null("Model")
+	if model != null:
+		var ap := _tp_find_anim(model)
+		if ap != null:
+			if swing_t > 0.0:
+				_tp_play(ap, [CFG.anim_attack, CFG.anim_idle])
+			elif not player.is_on_floor():
+				_tp_play(ap, [CFG.anim_jump, CFG.anim_idle])
+			elif hv > CFG.move_speed * 1.2:
+				_tp_play(ap, [CFG.anim_run, CFG.anim_walk])
+			elif hv > 0.5:
+				_tp_play(ap, [CFG.anim_walk])
+			else:
+				_tp_play(ap, [CFG.anim_idle])
 	# камера всегда позади — герой виден со спины (hero_back*); спереди (hero*) — на экране выбора и т. п.
 	var pre := "_back"
 	if hv > 0.5 and player.is_on_floor():
@@ -536,7 +591,7 @@ func _tp_update(delta: float) -> void:
 	# оружие в правой руке; замах — вперёд и вверх
 	var wpn := tp_root.get_node("Weapon") as Sprite3D
 	var w := _weapon()
-	wpn.visible = not w.is_empty()
+	wpn.visible = not w.is_empty() and not bool(wpn.get_meta("hide", false))
 	if wpn.visible:
 		wpn.texture = _item_tex(w)
 		var sw := clampf(swing_t, 0.0, 1.0)

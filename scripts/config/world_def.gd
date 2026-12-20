@@ -122,6 +122,13 @@ extends Resource
 ## дороги от деревни к входам в пещеры: идут в обход обрывов и воды
 @export var roads := true
 @export var road_color := Color(0.6, 0.5, 0.36)
+@export_range(1.0, 12.0, 0.25) var road_width := 4.0       ## ширина дороги, м
+@export_range(0.0, 4.0, 0.25) var road_edge := 1.5         ## полоса у краёв, где дорога плавно сходится с землёй, м
+@export_range(0, 6) var road_smooth := 3                  ## сглаживание поворотов: больше — плавнее
+@export var road_flatten := true                          ## своя высота: ровная поперёк, плавная вдоль (без ступеней травы)
+@export_range(1.0, 40.0, 0.5) var road_level_len := 10.0  ## на каком отрезке сглаживаются подъёмы вдоль дороги, м
+@export_range(0, 4) var road_relief := 0                  ## кочки на дороге, ± кубиков (0 — гладкая)
+@export var road_relief_noise: FastNoiseLite              ## шум кочек дороги (пусто — свой мелкий)
 ## смотровые вышки на холмах: залезь по лестнице — на карте откроется большая округа
 @export_range(0, 12) var towers := 4
 @export_range(10, 80) var tower_reveal := 40              ## радиус, клеток
