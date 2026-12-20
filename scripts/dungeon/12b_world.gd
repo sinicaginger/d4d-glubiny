@@ -114,10 +114,45 @@ func _world_begin() -> void:
 
 # ───── ПЕЩЕРЫ ─────
 
+# Тоннель в холме: чем глубже, тем темнее экран; в полной темноте — спуск в пещеру, после — плавно светлеет.
+var cave_fade: ColorRect
+
+func _cave_tunnel_tick(delta: float) -> void:
+	var dark := 0.0
+	var go: Dictionary = {}
+	if world_on and _surf_on:
+		var pp := player.global_position
+		for cv: Dictionary in surf_caves:
+			if not cv.has("mouth"):
+				continue
+			var rel: Vector3 = pp - (cv["mouth"] as Vector3)
+			var f := rel.dot(cv["fw"] as Vector3)
+			if absf(rel.dot(cv["sd"] as Vector3)) < 1.3 and f < -1.0 and f > -TUN_LEN - 1.0 and absf(rel.y) < 3.0:
+				dark = clampf((-f - 1.0) / (TUN_DARK - 1.0), 0.0, 1.0)
+				if dark >= 1.0:
+					go = cv["it"]
+	if cave_fade == null and dark <= 0.0:
+		return
+	if cave_fade == null:
+		cave_fade = ColorRect.new()
+		cave_fade.color = Color.BLACK
+		cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud_layer.add_child(cave_fade)
+		hud_layer.move_child(cave_fade, 0)   # под интерфейсом
+	var a := cave_fade.color.a
+	a = dark if dark > 0.0 else maxf(0.0, a - minf(delta, 0.05) * 1.2)   # после загрузки кадр долгий — не съедать затемнение разом
+	cave_fade.color.a = a
+	if not go.is_empty():
+		_enter_cave(go)
+
 func _enter_cave(it: Dictionary) -> void:
 	_hero_save()
 	if is_instance_valid(mount_node):
-		mount_cell = (it["cell"] as Vector2i) + Vector2i(1, 1) if riding else _cell_of(mount_node.global_position)   # птица ждёт у входа
+		var cc: Vector2i = it["cell"]
+		var fr: Vector2i = it.get("front", cc + Vector2i(1, 1))
+		var dd := fr - cc
+		mount_cell = fr + dd + Vector2i(absi(dd.y), absi(dd.x)) if riding else _cell_of(mount_node.global_position)   # птица ждёт у входа
 	riding = false
 	head.position.y = 0.7
 	cave_from = it["cell"]
@@ -411,6 +446,7 @@ func _world_tick(delta: float) -> void:
 		return
 	_surf_stream(delta)
 	_mount_tick(delta)
+	_cave_tunnel_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)

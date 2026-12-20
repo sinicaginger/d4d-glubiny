@@ -1549,6 +1549,14 @@ func _surf_cave_entrances() -> void:
 				for dx in range(-2, 3):
 					if ok and surf_props.has(c + Vector2i(dx, dy)):
 						ok = false
+			# за входом — холм с тоннелем: полоса 5×6 клеток без воды, деревьев и обрывов
+			var cd := _cave_dir(c)
+			var sdc := Vector2i(absi(cd.y), absi(cd.x))
+			for k2 in range(0, 6):
+				for w2 in range(-2, 3):
+					var n2 := c - cd * k2 + sdc * w2
+					if ok and (not _walk(n2) or surf_props.has(n2) or pool_map[_idx(n2.x, n2.y)] == 1 or absf(_fh(n2) - h) > 2.0):
+						ok = false
 			if ok:
 				cands.append(c)
 	# по кругу вокруг деревни: следующий вход — в стороне от прошлых, сложные — дальше
@@ -1572,65 +1580,104 @@ func _surf_cave_entrances() -> void:
 		placed.append(best)
 		_surf_cave(best, locs[k])
 
+# вход смотрит на деревню
+func _cave_dir(c: Vector2i) -> Vector2i:
+	var to_v := Vector2(village_cell - c)
+	return Vector2i(int(signf(to_v.x)), 0) if absf(to_v.x) > absf(to_v.y) else Vector2i(0, int(signf(to_v.y)))
+
+# ящик в осях тоннеля: s — поперёк, y — вверх от пола, f — вдоль (минус — вглубь)
+func _tbox(m: Vector3, fw: Vector3, sd: Vector3, a: Vector3, b: Vector3, col: Color, solid := false) -> void:
+	var p1 := m + sd * a.x + Vector3(0, a.y, 0) + fw * a.z
+	var p2 := m + sd * b.x + Vector3(0, b.y, 0) + fw * b.z
+	var mn := Vector3(minf(p1.x, p2.x), minf(p1.y, p2.y), minf(p1.z, p2.z))
+	var mx := Vector3(maxf(p1.x, p2.x), maxf(p1.y, p2.y), maxf(p1.z, p2.z))
+	if col.a > 0.0:
+		_vox_box(mn, mx, col)
+	if solid:
+		_static_box((mn + mx) * 0.5, mx - mn)
+
+const TUN_LEN := 7.0     # глубина тоннеля, м
+const TUN_DARK := 5.0    # с этой глубины — полная темнота и спуск
+
 func _surf_cave(c: Vector2i, l: LocationDef) -> void:
 	var wd := _wdef()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(l.id)
-	# вход смотрит на деревню
-	var to_v := Vector2(village_cell - c)
-	var d := Vector2i(int(signf(to_v.x)), 0) if absf(to_v.x) > absf(to_v.y) else Vector2i(0, int(signf(to_v.y)))
+	var d := _cave_dir(c)
 	var p := _cc(c)
 	var stone := _surf_biome_at(c).cliff_color.lightened(0.05)
-	_vox_begin()
 	var fw := Vector3(d.x, 0, d.y)
 	var sd := Vector3(absf(fw.z), 0, absf(fw.x))
-	# холм-курган из кубиков и тёмный проём в нём
-	p.y = _surf_h(p) - 0.2
-	_vox_blob(p - fw * 1.3 + Vector3(0, 0.6, 0), Vector3(2.5, 3.0, 2.5), stone, rng, true)
-	var lo := p - sd * 2.2 - fw * 2.0
-	var hi := p + sd * 2.2 + fw * 1.0
-	_static_box((Vector3(minf(lo.x, hi.x), p.y, minf(lo.z, hi.z)) + Vector3(maxf(lo.x, hi.x), p.y + 3.2, maxf(lo.z, hi.z))) * 0.5,
-		Vector3(absf(hi.x - lo.x), 3.2, absf(hi.z - lo.z)))
-	# проём — на передней стороне кургана, в каменной раме (иначе его прячут кубики холма)
-	var dc := p + fw * 1.45
-	var dark := Color(0.02, 0.015, 0.02)
-	var frame := stone.darkened(0.25)
-	var hw := 0.9
-	var ht := 2.3
-	var hole := MeshInstance3D.new()   # проём без освещения: всегда чёрный, читается как глубина
-	var hb := BoxMesh.new()
-	hb.size = (sd * hw * 2.0 + fw * 0.1).abs() + Vector3(0, ht, 0)
-	hole.mesh = hb
-	var hm := StandardMaterial3D.new()
-	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hm.albedo_color = dark
-	hole.material_override = hm
-	hole.position = dc + Vector3(0, ht * 0.5, 0)
-	world_root.add_child(hole)
+	# устье тоннеля — на передней стороне холма; земля под холмом ровная
+	var m := p + fw * 1.45
+	var foot_a := m + sd * 6.0 + fw * 2.5
+	var foot_b := m - sd * 6.0 - fw * 12.0
+	var foot := Rect2(Vector2(minf(foot_a.x, foot_b.x), minf(foot_a.z, foot_b.z)), (Vector2(foot_a.x, foot_a.z) - Vector2(foot_b.x, foot_b.z)).abs())
+	var hg := _surf_raw(m.x, m.z)
+	_surf_flatten(foot, hg, 3.0)
+	m.y = hg
+	var ti_a := m + sd * 1.6 + fw * 0.3
+	var ti_b := m - sd * 1.6 - fw * (TUN_LEN + 0.6)
+	_surf_cut.append(Rect2(Vector2(minf(ti_a.x, ti_b.x), minf(ti_a.z, ti_b.z)), (Vector2(ti_a.x, ti_a.z) - Vector2(ti_b.x, ti_b.z)).abs()))
+	_vox_begin()
+	# холм: два бока, верх и затылок — кубики не залезают в проход
+	var ax := sd * 2.2 + fw.abs() * 4.6
+	_vox_blob(m + sd * 3.4 - fw * 3.6 + Vector3(0, 1.0, 0), ax + Vector3(0, 3.3, 0), stone, rng, true)
+	_vox_blob(m - sd * 3.4 - fw * 3.6 + Vector3(0, 1.0, 0), ax + Vector3(0, 3.3, 0), stone, rng, true)
+	_vox_blob(m - fw * 3.8 + Vector3(0, 3.8, 0), sd * 2.4 + fw.abs() * 4.4 + Vector3(0, 1.3, 0), stone, rng)
+	_vox_blob(m - fw * 9.6 + Vector3(0, 1.2, 0), sd * 3.4 + fw.abs() * 2.4 + Vector3(0, 3.2, 0), stone, rng, true)
+	# проход: пол, стены, свод; чем глубже, тем темнее, в конце — чернота
+	var hw := 1.0
+	var ht := 2.4
+	var k := 0
+	var f := 0.0
+	while f > -TUN_LEN:
+		var t := clampf((-f - 1.5) / (TUN_DARK - 1.0), 0.0, 1.0)
+		var col := stone.lightened(0.08).darkened(0.95 * t * t)
+		var f2 := f - 0.5
+		_tbox(m, fw, sd, Vector3(-hw - 0.5, -0.3, f2), Vector3(hw + 0.5, 0.05, f), col.darkened(0.15 * float(k % 2)))
+		_tbox(m, fw, sd, Vector3(hw, 0, f2), Vector3(hw + 0.5, ht, f), col)
+		_tbox(m, fw, sd, Vector3(-hw - 0.5, 0, f2), Vector3(-hw, ht, f), col)
+		_tbox(m, fw, sd, Vector3(-hw - 0.5, ht, f2), Vector3(hw + 0.5, ht + 0.5, f), col.darkened(0.1))
+		f = f2
+		k += 1
+	_tbox(m, fw, sd, Vector3(-hw, 0, -TUN_LEN - 0.5), Vector3(hw, ht, -TUN_LEN), Color(0.01, 0.01, 0.012))
+	# столкновения: бока, свод, затылок
+	var no_col := Color(0, 0, 0, 0)
+	_tbox(m, fw, sd, Vector3(hw, 0, -TUN_LEN - 0.5), Vector3(5.6, 3.6, 0.8), no_col, true)
+	_tbox(m, fw, sd, Vector3(-5.6, 0, -TUN_LEN - 0.5), Vector3(-hw, 3.6, 0.8), no_col, true)
+	_tbox(m, fw, sd, Vector3(-hw, ht, -TUN_LEN - 0.5), Vector3(hw, 5.0, 0.0), no_col, true)
+	_tbox(m, fw, sd, Vector3(-hw, 0, -12.0), Vector3(hw, 4.0, -TUN_LEN - 0.5), no_col, true)
+	_tbox(m, fw, sd, Vector3(-hw, -0.3, -TUN_LEN - 0.5), Vector3(hw, 0.05, 0.0), no_col, true)
+	# каменная рама устья
+	var frame := stone.darkened(0.3)
 	for s2: float in [-1.0, 1.0]:
-		var jc: Vector3 = dc + sd * (hw + 0.2) * s2
-		_vox_box(jc - sd * 0.2 - fw * 0.1, jc + sd * 0.2 + fw * 0.25 + Vector3(0, ht + 0.4, 0), frame)
-	_vox_box(dc - sd * (hw + 0.4) - fw * 0.1 + Vector3(0, ht, 0), dc + sd * (hw + 0.4) + fw * 0.25 + Vector3(0, ht + 0.45, 0), frame)
-	# столбы-факелы по бокам
+		_tbox(m, fw, sd, Vector3(s2 * hw, 0, -0.2), Vector3(s2 * (hw + 0.45), ht + 0.4, 0.3), frame, true)
+	_tbox(m, fw, sd, Vector3(-hw - 0.45, ht, -0.2), Vector3(hw + 0.45, ht + 0.5, 0.3), frame)
+	# факелы у устья светят и внутрь — дальше свет гаснет сам
+	_light_at(m + Vector3(0, 2.0, 0) + fw * 1.2, Color(1.0, 0.7, 0.4), 1.6, 6.0)
+	_light_at(m + Vector3(0, 1.8, 0) - fw * 1.2, Color(1.0, 0.65, 0.35), 1.8, 4.5)
 	for s: float in [-1.0, 1.0]:
-		var tp: Vector3 = dc + sd * 1.8 * s + fw * 0.6
-		_vox_box(Vector3(tp.x - 0.1, p.y, tp.z - 0.1), Vector3(tp.x + 0.1, p.y + 1.6, tp.z + 0.1), Color(0.3, 0.2, 0.12))
-		_vox_box(Vector3(tp.x - 0.14, p.y + 1.6, tp.z - 0.14), Vector3(tp.x + 0.14, p.y + 1.85, tp.z + 0.14), Color(1.0, 0.7, 0.25))
+		var tp: Vector3 = m + sd * 1.9 * s + fw * 0.9
+		_vox_box(Vector3(tp.x - 0.1, hg, tp.z - 0.1), Vector3(tp.x + 0.1, hg + 1.6, tp.z + 0.1), Color(0.3, 0.2, 0.12))
+		_vox_box(Vector3(tp.x - 0.14, hg + 1.6, tp.z - 0.14), Vector3(tp.x + 0.14, hg + 1.85, tp.z + 0.14), Color(1.0, 0.7, 0.25))
 	_vox_flush()
 	var fl := l.levels.size() if not l.levels.is_empty() else l.floors
 	var rec := 1 + l.tier * wd.levels_per_tier
 	var cleared := Game.is_cleared(l.id)
 	var lab := _label3d("%s%s\nэтажей %d · уровень %d+" % ["✓ " if cleared else "", l.title, fl, rec],
 		Color(0.7, 1.0, 0.7) if cleared else Color(1.0, 0.85, 0.6), 0.0, 44)
-	lab.position = p + Vector3(0, 4.0, 0) + fw * 0.2
+	lab.position = m + Vector3(0, 5.6, 0)
 	world_root.add_child(lab)
 	var front := c + d
-	interacts.append({"kind": "cave", "pos": _cc(front) + Vector3(0, 1.0, 0) - fw * 0.6, "node": lab, "loc": l.to_dict(), "cell": c})
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
-			surf_props[c + Vector2i(dx, dy)] = "cave"
+	# без кнопки: войти в тоннель — в темноте начнётся спуск (_cave_tunnel_tick)
+	var side := Vector2i(absi(d.y), absi(d.x))
+	for k2 in range(0, 6):
+		for w2 in range(-2, 3):
+			surf_props[c - d * k2 + side * w2] = "cave"
 	surf_props.erase(front)
-	surf_caves.append({"cell": c, "front": front, "loc": l.id})
+	surf_caves.append({"cell": c, "front": front, "loc": l.id, "mouth": m, "fw": fw, "sd": sd,
+		"it": {"kind": "cave", "loc": l.to_dict(), "cell": c, "front": front}})
 
 # Стаи врагов по биомам: подальше от деревни, сила — по опасности биома.
 func _surf_mobs() -> void:
