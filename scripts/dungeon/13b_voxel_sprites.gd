@@ -309,6 +309,8 @@ func _vs_update() -> void:
 			continue
 		i += 1
 		var hand := s.has_meta("vs_hand")
+		if not hand and not s.is_visible_in_tree():
+			continue   # спрятан (далёкий враг) — не пересчитываем
 		var mi := s.get_node_or_null("Vox") as MeshInstance3D
 		if mi == null:
 			mi = MeshInstance3D.new()
@@ -320,6 +322,12 @@ func _vs_update() -> void:
 			if hand:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			s.set_meta("vs_yaw", NAN)
+		if not hand:
+			var far := cp.distance_squared_to(s.global_position) > 6400.0   # 80 м: за туманом
+			if mi.visible == far:
+				mi.visible = not far
+			if far:
+				continue
 		var tex := s.texture
 		var sid := s.get_instance_id()
 		var key := "%s|%d" % [tex.get_rid().get_id() if tex != null else 0, int(s.flip_h)]
