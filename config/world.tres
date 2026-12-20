@@ -25,7 +25,7 @@ packs = 10
 
 [resource]
 script = ExtResource("1_world")
-world_seed = 5
+world_seed = 10
 size_cells = 184
 village_radius = 2
 voxel_relief = 0
@@ -35,8 +35,13 @@ cliff_freq = null
 mountain_height = null
 mountain_freq = null
 cliff_free_radius = null
-clouds = 0
-cloud_height = 20.0
+cloud_height = 78.0
+cloud_layout = null
+cloud_ring = 720.0
+cloud_size = 1.05
+cloud_shade = Color(0.9166399, 0.91663986, 0.9166398, 1)
+cirrus = 40
+cirrus_alpha = 0.3
 biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow")])
 home_pos = Vector2(0.5, 0.86)
 land_warp = null
