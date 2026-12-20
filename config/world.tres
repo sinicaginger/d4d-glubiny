@@ -1,43 +1,36 @@
-[gd_resource type="Resource" script_class="WorldDef" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="WorldDef" format=3 uid="uid://dfnxj11rjquwg"]
 
-[ext_resource type="Script" path="res://scripts/config/world_def.gd" id="1_world"]
-[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2_sbiome"]
-[ext_resource type="PackedScene" path="res://scenes/surface_look.tscn" id="3_look"]
+[ext_resource type="Script" uid="uid://fipdaps2o228" path="res://scripts/config/world_def.gd" id="1_world"]
+[ext_resource type="Script" uid="uid://b3b5n1ewm3xdw" path="res://scripts/config/location_def.gd" id="2_327sk"]
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="2_sbiome"]
+[ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 
 [sub_resource type="Resource" id="Resource_meadow"]
 script = ExtResource("2_sbiome")
-id = "meadow"
-title = "Луга"
-weight = 1.0
 grass_color = Color(0.42, 0.78, 0.2, 1)
 cliff_color = Color(0.55, 0.4, 0.24, 1)
 trunk_color = Color(0.38, 0.25, 0.14, 1)
 leaf_color = Color(0.25, 0.62, 0.16, 1)
 base_height = 2.0
 hill_height = 3.0
-terrace = 0.5
 tree_chance = 0.008
 boulder_chance = 0.003
 flowers = 0.07
 grass_tufts = 0.08
 mobs = Array[String](["rat", "rat", "slime", "hound"])
 packs = 10
-danger = 0
 
 [sub_resource type="Resource" id="Resource_forest"]
 script = ExtResource("2_sbiome")
 id = "forest"
 title = "Лес"
-weight = 1.0
 grass_color = Color(0.22, 0.6, 0.16, 1)
 cliff_color = Color(0.45, 0.33, 0.2, 1)
 trunk_color = Color(0.3, 0.2, 0.12, 1)
 leaf_color = Color(0.12, 0.45, 0.14, 1)
 base_height = 4.0
 hill_height = 5.0
-terrace = 0.5
 tree_chance = 0.05
-boulder_chance = 0.0
 flowers = 0.01
 grass_tufts = 0.12
 mobs = Array[String](["spider", "spider", "archer", "beetle", "hound"])
@@ -56,16 +49,16 @@ leaf_color = Color(0.25, 0.35, 0.2, 1)
 base_height = 9.0
 hill_height = 8.0
 terrace = 2.0
+max_step = 4.0
 tree_chance = 0.01
 boulder_chance = 0.02
 flowers = 0.0
 grass_tufts = 0.02
-max_step = 4.0
 mobs = Array[String](["skeleton", "skeleton", "bat", "beetle"])
 packs = 10
 danger = 2
 
 [resource]
 script = ExtResource("1_world")
-look_scene = ExtResource("3_look")
 biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow"), SubResource("Resource_forest"), SubResource("Resource_rocks")])
+look_scene = ExtResource("3_look")

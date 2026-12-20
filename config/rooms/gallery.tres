@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://dei7281cty41n"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
@@ -8,6 +8,5 @@ id = "gallery"
 title = "Атриум"
 what_inside = "Атриум: два яруса, балконы вдоль длинных стен, лестницы вниз с каждого балкона, мост поверху. 2 лучника на балконе, сундук внизу."
 weight = 0.9
-min_floor = 1
 max_per_floor = 2
 enemy_mult = 1.2

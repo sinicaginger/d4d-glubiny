@@ -1,13 +1,10 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://b3wjw1rjk4ce4"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
 id = "pillars"
 title = "Колоннада"
 what_inside = "Колоннада: колонны вырезает форма комнаты (форма «колонны» в «Случайные комнаты: формы»). Тип только обставляет: факелы, бочки, враги."
-weight = 1.0
-min_floor = 1
 max_per_floor = 2
-enemy_mult = 1.0

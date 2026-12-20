@@ -1,4 +1,4 @@
-[gd_resource type="Environment" format=3]
+[gd_resource type="Environment" format=3 uid="uid://cust76h7mccny"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_16uoe"]
 sky_top_color = Color(0.05, 0.3, 0.95, 1)
@@ -16,9 +16,12 @@ ambient_light_source = 2
 ambient_light_color = Color(0.725, 0.85, 1, 1)
 ambient_light_energy = 0.55
 tonemap_mode = 2
-glow_enabled = true
-glow_intensity = 0.25
+tonemap_exposure = 0.52
+glow_intensity = 0.48
+glow_bloom = 0.08
 fog_enabled = true
-fog_light_color = Color(0.6, 0.75, 1, 1)
-fog_density = 0.0012
+fog_mode = 1
+fog_light_color = Color(0.38043237, 0.607771, 1, 1)
+fog_density = 1.0
 fog_sky_affect = 0.0
+fog_depth_curve = 0.6597539

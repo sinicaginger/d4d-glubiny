@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://qttn1f68net5"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
@@ -8,6 +8,4 @@ id = "chasm_bridge"
 title = "Мост над бездной"
 what_inside = "Мост над пропастью: через комнату идёт расщелина (река или провал, см. «Вода и спуски»), через неё мост."
 weight = 0.7
-min_floor = 1
 max_per_floor = 1
-enemy_mult = 1.0
