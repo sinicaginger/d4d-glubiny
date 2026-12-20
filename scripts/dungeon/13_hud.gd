@@ -307,6 +307,8 @@ func _draw_map(s: Vector2) -> void:
 				else:
 					var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"]
 					col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
+					if surf_road.size() == grid.size() and surf_road[i] == 1:
+						col = _wdef().road_color.lightened(0.1)
 			overlay.draw_rect(Rect2(p, Vector2(cell_px, cell_px)), col)
 	for it: Dictionary in interacts:
 		var ic := _cell_of(it["pos"])
@@ -326,6 +328,28 @@ func _draw_map(s: Vector2) -> void:
 				if bool(it["open"]):
 					kc = Color(0.45, 0.4, 0.3)
 		overlay.draw_circle(p2, maxf(2.0, cell_px * 0.6), kc)
+	if surface:
+		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
+		for mk: Dictionary in surf_marks:
+			var mc: Vector2i = mk["cell"]
+			if explored[_idx(mc.x, mc.y)] == 0:
+				continue
+			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
+			if not big_map and not clip.has_point(p3):
+				continue
+			var done := poi_done.has(String(mk.get("poi", "-")))
+			var r3 := maxf(3.0, cell_px * 1.1)
+			match String(mk["kind"]):
+				"cave":
+					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3), Vector2(r3, r3) * 2.0), Color(0.1, 0.05, 0.12))
+					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3), Vector2(r3, r3) * 2.0), Color(0.85, 0.6, 1.0), false, 1.0)
+				"tower":
+					overlay.draw_colored_polygon(PackedVector2Array([p3 + Vector2(0, -r3 * 1.3), p3 + Vector2(r3, r3), p3 + Vector2(-r3, r3)]),
+						Color(1, 1, 1) if not bool(mk.get("done", false)) else Color(0.6, 0.6, 0.6))
+				"shrine":
+					overlay.draw_circle(p3, r3 * 0.8, Color(0.4, 0.95, 1.0) if not done else Color(0.4, 0.45, 0.5))
+				"ruin":
+					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3) * 0.8, Vector2(r3, r3) * 1.6), Color(0.85, 0.55, 0.3) if not done else Color(0.45, 0.38, 0.3), false, 2.0)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
 	var f := _look_flat()
 	var fd := Vector2(f.x, f.z)

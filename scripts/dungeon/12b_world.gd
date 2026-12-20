@@ -45,7 +45,9 @@ func _hero_save() -> void:
 		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(inv), "equip": _plain(equip),
 		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board),
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
-		"pois": poi_done.duplicate()}
+		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
+		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
+		"seen_n": surf_seen.size()}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -59,12 +61,23 @@ func _hero_load() -> void:
 			seed = randi() % 1000000 + 1
 		surf_loc["seed"] = seed
 		poi_done.clear()
+		surf_found.clear()
+		surf_bless.clear()
+		surf_seen = PackedByteArray()
 		quests.clear()
 		quest_board.clear()
 		return
 	surf_loc["seed"] = seed if seed != 0 else int(h.get("seed", 1))
 	level = int(h.get("level", 1))
 	poi_done = (h.get("pois", []) as Array).duplicate()
+	surf_found = (h.get("found", []) as Array).duplicate()
+	surf_bless = (h.get("bless", {}) as Dictionary).duplicate()
+	for k: String in surf_bless.keys():
+		S[k] = float(S.get(k, 0.0)) + float(surf_bless[k])
+	surf_seen = PackedByteArray()
+	var sn := int(h.get("seen_n", 0))
+	if sn > 0 and String(h.get("seen", "")) != "":
+		surf_seen = Marshalls.base64_to_raw(String(h["seen"])).decompress(sn, FileAccess.COMPRESSION_DEFLATE)
 	xp = int(h.get("xp", 0))
 	var si: Array = h.get("inv", [])
 	for i in INV_SIZE:
@@ -113,6 +126,81 @@ func _world_begin() -> void:
 	_hero_save()
 
 # ───── ПЕЩЕРЫ ─────
+
+# ───── ИССЛЕДОВАНИЕ: карта открывается вокруг героя, первый заход в биом — опыт, вышка — большая округа ─────
+var surf_found: Array = []        # id биомов, где герой уже был
+var surf_bless: Dictionary = {}   # благословения святилищ надмира: прибавки к S, навсегда
+var _explore_t := 0.0
+
+func _surf_reveal(c: Vector2i, r: int) -> void:
+	if explored.size() != MAP_W * MAP_H:
+		return
+	if surf_seen.size() != explored.size():
+		surf_seen = explored.duplicate()
+	for y in range(maxi(0, c.y - r), mini(MAP_H, c.y + r + 1)):
+		for x in range(maxi(0, c.x - r), mini(MAP_W, c.x + r + 1)):
+			if (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) <= r * r:
+				var i := _idx(x, y)
+				explored[i] = 1
+				surf_seen[i] = 1
+
+func _explore_tick(delta: float) -> void:
+	if not _surf_on:
+		return
+	_explore_t -= delta
+	if _explore_t > 0.0:
+		return
+	_explore_t = 0.25
+	var wd := _wdef()
+	var pc := _cell_of(player.global_position)
+	if wd.fog_of_war:
+		_surf_reveal(pc, wd.reveal_radius)
+	# новый биом
+	if pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H and surf_bmap.size() == MAP_W * MAP_H:
+		var bs := _surf_biomes()
+		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(pc.x, pc.y)], bs.size() - 1)]
+		if not surf_found.has(b.id):
+			surf_found.append(b.id)
+			if surf_found.size() > 1 and wd.discover_xp > 0:   # первый — родной биом деревни
+				_title("Новые земли: %s" % b.title, 3.0)
+				_gain_xp(wd.discover_xp * (1 + b.danger))
+	# вышка: стоишь наверху — открывается округа
+	for mk: Dictionary in surf_marks:
+		if String(mk["kind"]) != "tower" or mk.get("done", false):
+			continue
+		var tc: Vector2i = mk["cell"]
+		if absi(pc.x - tc.x) <= 1 and absi(pc.y - tc.y) <= 1 and player.global_position.y - 0.9 > float(mk["top"]) - 0.6:
+			mk["done"] = true
+			_surf_reveal(tc, wd.tower_reveal)
+			var key := "tw" + _poi_key(tc)
+			if not poi_done.has(key):
+				_poi_opened(key)
+				_title("Смотровая вышка: округа на карте (M)", 3.0)
+				_gain_xp(20)
+
+# святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
+func _world_shrine(it: Dictionary) -> void:
+	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 к здоровью"],
+		["crit", 0.06, "Благословение удачи: +6% крита"], ["spd", 0.07, "Благословение ветра: +7% скорости"],
+		["armor", 1.5, "Благословение камня: +1.5 брони"]]
+	var o: Array = opts[randi() % opts.size()]
+	var k: String = o[0]
+	surf_bless[k] = float(surf_bless.get(k, 0.0)) + float(o[1])
+	S[k] = float(S.get(k, 0.0)) + float(o[1])
+	_recalc()
+	if k == "hp":
+		player_hp += 8.0
+	_say(String(o[2]), 3.0)
+	relic_flash = 0.5
+	it["used"] = true
+	var gem: MeshInstance3D = it["gem"]
+	var mat := gem.material_override as StandardMaterial3D
+	mat.albedo_color = Color(0.35, 0.38, 0.4)
+	mat.emission_enabled = false
+	(it["light"] as OmniLight3D).light_energy = 0.0
+	_poi_opened(String(it["poi"]))
+	interacts.erase(it)
+	_hero_save()
 
 # Тоннель в холме: чем глубже, тем темнее экран; в полной темноте — спуск в пещеру, после — плавно светлеет.
 var cave_fade: ColorRect
@@ -447,6 +535,7 @@ func _world_tick(delta: float) -> void:
 	_surf_stream(delta)
 	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
+	_explore_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)

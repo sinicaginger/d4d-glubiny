@@ -251,3 +251,6 @@ func _build_floor() -> void:
 
 func _tavern_rest() -> void:
 	pass  # → 12b_world.gd
+
+func _world_shrine(_it: Dictionary) -> void:
+	pass  # → 12b_world.gd

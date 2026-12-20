@@ -89,6 +89,22 @@ extends Resource
 @export_range(0, 30) var camps := 6
 @export_range(2, 10) var camp_mobs := 4                   ## врагов в лагере
 
+@export_group("Мир: что искать")
+## карта открывается там, где ты был (у каждого героя своя). Выкл — вся карта видна сразу
+@export var fog_of_war := true
+@export_range(4, 40) var reveal_radius := 12              ## сколько клеток вокруг открывается на карте
+@export_range(0, 500) var discover_xp := 12               ## опыт за первый заход в биом (× 1 + опасность биома)
+## дороги от деревни к входам в пещеры: идут в обход обрывов и воды
+@export var roads := true
+@export var road_color := Color(0.6, 0.5, 0.36)
+## смотровые вышки на холмах: залезь по лестнице — на карте откроется большая округа
+@export_range(0, 12) var towers := 4
+@export_range(10, 80) var tower_reveal := 40              ## радиус, клеток
+## святилища: один раз на героя — благословение навсегда (урон, здоровье, крит, скорость или броня)
+@export_range(0, 20) var shrines := 5
+## руины: остатки стен, внутри сундук получше и страж (враг сильнее обычных)
+@export_range(0, 12) var ruins := 4
+
 @export_group("Кузнец")
 ## в таверне: улучшить оружие в руке за золото. Цена = smith_cost × smith_growth^(уровень заточки)
 @export_range(0, 1000) var smith_cost := 30
