@@ -357,4 +357,9 @@ func _vs_update() -> void:
 				s.set_meta("vs_yaw", yaw)
 			else:
 				yaw = y0
-		mi.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(gb.get_scale() * sc), pos)
+		var bs := Basis(Vector3.UP, yaw)
+		if CFG.sprite_tilt and not (s.get_parent() != null and s.get_parent().has_meta("fixed_yaw")):
+			# наклон к камере: смотришь сверху — модель поворачивается лицом вверх
+			var pitch := atan2(to.y, Vector2(to.x, to.z).length()) * CFG.sprite_tilt_amount
+			bs = bs * Basis(Vector3.RIGHT, -pitch)
+		mi.global_transform = Transform3D(bs.scaled(gb.get_scale() * sc), pos)
