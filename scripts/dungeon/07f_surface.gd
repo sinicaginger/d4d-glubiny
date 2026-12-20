@@ -396,7 +396,7 @@ func _gen_surface_map() -> void:
 					continue
 				var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier
 				var base := floorf((h + off) / tier) * tier - off
-				var t := base + (h - base) * 0.12
+				var t := base + (h - base) * 0.04   # уступы почти ровные: меньше граней, стены чётче
 				hml[q] = lerpf(h, t, r)
 	surf_hm = hml
 	# площадь деревни — ровная
@@ -1136,6 +1136,7 @@ func _surf_stream(delta: float) -> void:
 	# готовые куски ставим, пока укладываемся в ~3 мс кадра (не меньше SURF_APPLY)
 	var t0 := Time.get_ticks_usec()
 	var n_ap := 0
+	var n_vtx := 0
 	while true:
 		_surf_mx.lock()
 		var r: Array = _surf_ready.pop_front() if not _surf_ready.is_empty() else []
@@ -1149,7 +1150,9 @@ func _surf_stream(delta: float) -> void:
 			_surf_jobs.erase(key)
 		if int(r[2]) == _surf_gen:
 			_surf_chunk_apply(key, int(r[1]), r[3])
-		if n_ap >= SURF_APPLY and Time.get_ticks_usec() - t0 > 3000:
+			n_vtx += (r[3] as SBuf).vv.size()
+		# за кадр — не больше ~50 тыс. вершин и ~3 мс (кусок с горой вблизи — до 60 тыс. вершин, он идёт один)
+		if n_vtx > 50000 or Time.get_ticks_usec() - t0 > 3000:
 			break
 	# перекраска (поменяли цвета в world.tres): все куски заново, ближние первыми
 	var guard := _surf_redo.size()
@@ -1417,67 +1420,98 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 					col = col.lightened(0.05)
 			tops[j * n + i] = col
 			cliffs[j * n + i] = b.cliff_color
-	# верх: ряды столбиков одной высоты и одного цвета — одной гранью
-	for j in n:
-		var run := -1
-		var rh := 0.0
-		var rc := Color()
-		for i in n + 1:
-			var h := 0.0
-			var col := Color()
-			if i < n:
-				h = hh[(j + 1) * w + (i + 1)]
-				col = tops[j * n + i]
-			if i < n and run >= 0 and h == rh and col == rc:
-				continue
-			if run >= 0:
-				var a := Vector3(ox + ex[run], rh, oz + ex[j])
-				var b := Vector3(ox + ex[i], rh, oz + ex[j + 1])
-				sb.quad(a, Vector3(b.x, rh, a.z), b, Vector3(a.x, rh, b.z), Vector3.UP, rc, rc, rc, rc)
-			run = i if i < n else -1
-			rh = h
-			rc = col
-	# бока: столбик выше соседа — грань от соседа до верха; на краю куска — «юбка» вниз (стык с другой подробностью)
+	# верх: прямоугольники столбиков одной высоты и одного цвета — одной гранью (жадное слияние по 2 осям)
+	var used := PackedByteArray()
+	used.resize(n * n)
 	for j in n:
 		for i in n:
-			var h := hh[(j + 1) * w + (i + 1)]
-			var x0 := ox + ex[i]
-			var z0 := oz + ex[j]
-			var x1 := ox + ex[i + 1]
-			var z1 := oz + ex[j + 1]
-			for d: Vector2i in N4:
-				var nh := hh[(j + 1 + d.y) * w + (i + 1 + d.x)]
-				var edge := (d.x == -1 and i == 0) or (d.x == 1 and i == n - 1) or (d.y == -1 and j == 0) or (d.y == 1 and j == n - 1)
-				var lo := nh
-				if edge:
-					lo = minf(nh, h) - cs * 2.0 - 0.3
-				if lo >= h - 0.001:
+			if used[j * n + i] == 1:
+				continue
+			var rh := hh[(j + 1) * w + (i + 1)]
+			var rc := tops[j * n + i]
+			var i2 := i + 1
+			while i2 < n and used[j * n + i2] == 0 and hh[(j + 1) * w + (i2 + 1)] == rh and tops[j * n + i2] == rc:
+				i2 += 1
+			var j2 := j + 1
+			while j2 < n:
+				var ok := true
+				for ii in range(i, i2):
+					if used[j2 * n + ii] == 1 or hh[(j2 + 1) * w + (ii + 1)] != rh or tops[j2 * n + ii] != rc:
+						ok = false
+						break
+				if not ok:
+					break
+				j2 += 1
+			for jj in range(j, j2):
+				for ii in range(i, i2):
+					used[jj * n + ii] = 1
+			var a := Vector3(ox + ex[i], rh, oz + ex[j])
+			var b := Vector3(ox + ex[i2], rh, oz + ex[j2])
+			sb.quad(a, Vector3(b.x, rh, a.z), b, Vector3(a.x, rh, b.z), Vector3.UP, rc, rc, rc, rc)
+	# бока: столбик выше соседа — грань от соседа до верха; на краю куска — «юбка» вниз (стык с другой подробностью).
+	# Соседние одинаковые грани вдоль стены сливаются в одну
+	for d: Vector2i in N4:
+		var nrm := Vector3(d.x, 0, d.y)
+		for line in n:
+			var run0 := -1
+			var r_lo := 0.0
+			var r_h := 0.0
+			var r_mode := 0
+			var r_sc := Color()
+			var r_c2 := Color()
+			for k2 in n + 1:
+				var lo := 0.0
+				var h := 0.0
+				var mode := 0      # 0 — нет грани, 1 — простая, 2 — обрыв (трава + порода)
+				var sc := Color()
+				var c2 := Color()
+				if k2 < n:
+					var i := line if d.x != 0 else k2
+					var j := k2 if d.x != 0 else line
+					h = hh[(j + 1) * w + (i + 1)]
+					var nh := hh[(j + 1 + d.y) * w + (i + 1 + d.x)]
+					var edge := (d.x == -1 and i == 0) or (d.x == 1 and i == n - 1) or (d.y == -1 and j == 0) or (d.y == 1 and j == n - 1)
+					lo = nh
+					if edge:
+						lo = minf(nh, h) - cs * 2.0 - 0.3
+					if lo < h - 0.001:
+						sc = tops[j * n + i].darkened(0.16)
+						var drop := h - lo
+						if drop <= vs * 2.5 or h < wl + beach or edge and nh >= h - vs * 2.5:
+							mode = 1
+						else:
+							mode = 2
+							c2 = cliffs[j * n + i]
+				if run0 >= 0 and mode == r_mode and lo == r_lo and h == r_h and sc == r_sc and c2 == r_c2:
 					continue
-				var ax: float
-				var az: float
-				var bx: float
-				var bz: float
-				if d.x == 1:
-					ax = x1; az = z0; bx = x1; bz = z1
-				elif d.x == -1:
-					ax = x0; az = z1; bx = x0; bz = z0
-				elif d.y == 1:
-					ax = x1; az = z1; bx = x0; bz = z1
-				else:
-					ax = x0; az = z0; bx = x1; bz = z0
-				var top := tops[j * n + i]
-				var drop := h - lo
-				var nrm := Vector3(d.x, 0, d.y)
-				var sc := top.darkened(0.16)
-				if drop <= vs * 2.5 or h < wl + beach or edge and nh >= h - vs * 2.5:
-					sb.quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
-				else:
-					# обрыв: верхняя полоса — трава, ниже — порода биома, к низу темнее
-					var g := h - vs * 2.0
-					sb.quad(Vector3(ax, g, az), Vector3(bx, g, bz), Vector3(bx, h, bz), Vector3(ax, h, az), nrm, sc, sc, sc, sc)
-					var c2 := cliffs[j * n + i]
-					var cb := c2.darkened(clampf(drop / 12.0, 0.0, 0.35))
-					sb.quad(Vector3(ax, lo, az), Vector3(bx, lo, bz), Vector3(bx, g, bz), Vector3(ax, g, az), nrm, cb, cb, c2, c2)
+				if run0 >= 0 and r_mode > 0:
+					# грань от run0 до k2 (не включая) вдоль линии
+					var ax: float
+					var az: float
+					var bx: float
+					var bz: float
+					if d.x == 1:
+						ax = ox + ex[line + 1]; az = oz + ex[run0]; bx = ax; bz = oz + ex[k2]
+					elif d.x == -1:
+						ax = ox + ex[line]; az = oz + ex[k2]; bx = ax; bz = oz + ex[run0]
+					elif d.y == 1:
+						az = oz + ex[line + 1]; ax = ox + ex[k2]; bz = az; bx = ox + ex[run0]
+					else:
+						az = oz + ex[line]; ax = ox + ex[run0]; bz = az; bx = ox + ex[k2]
+					if r_mode == 1:
+						sb.quad(Vector3(ax, r_lo, az), Vector3(bx, r_lo, bz), Vector3(bx, r_h, bz), Vector3(ax, r_h, az), nrm, r_sc, r_sc, r_sc, r_sc)
+					else:
+						# обрыв: верхняя полоса — трава, ниже — порода биома, к низу темнее
+						var g := r_h - vs * 2.0
+						sb.quad(Vector3(ax, g, az), Vector3(bx, g, bz), Vector3(bx, r_h, bz), Vector3(ax, r_h, az), nrm, r_sc, r_sc, r_sc, r_sc)
+						var cb := r_c2.darkened(clampf((r_h - r_lo) / 12.0, 0.0, 0.35))
+						sb.quad(Vector3(ax, r_lo, az), Vector3(bx, r_lo, bz), Vector3(bx, g, bz), Vector3(ax, g, az), nrm, cb, cb, r_c2, r_c2)
+				run0 = k2 if k2 < n else -1
+				r_lo = lo
+				r_h = h
+				r_mode = mode
+				r_sc = sc
+				r_c2 = c2
 	# вблизи: трава пучками и цветы на лугах (по хэшу места — одни и те же при перестройке)
 	if step <= 2:
 		var fc := wd.flower_color
