@@ -1122,7 +1122,7 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 	var shapes: Array[ArrayMesh] = []
 	for k in 8:
 		shapes.append(_cloud_mesh(rng, wd.cloud_size, wd.cloud_tower))
-	var ring := wd.cloud_layout == 0
+	var ring: bool = wd.cloud_layout == 0
 	for k in wd.clouds:
 		var mi := MeshInstance3D.new()
 		mi.mesh = shapes[k % shapes.size()]
@@ -1134,9 +1134,9 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 		clouds_root.add_child(mi)
 		if ring:
 			# кольцом у горизонта; ближние пониже и поменьше, дальние — громады
-			var a := (float(k) + rng.randf_range(-0.4, 0.4)) / float(maxi(1, wd.clouds)) * TAU
+			var a: float = (float(k) + rng.randf_range(-0.4, 0.4)) / float(maxi(1, wd.clouds)) * TAU
 			var t := rng.randf()
-			var r := wd.cloud_ring * lerpf(1.0, 1.6, t)
+			var r: float = wd.cloud_ring * lerpf(1.0, 1.6, t)
 			# размер растёт с расстоянием: на экране облака одной величины, громады до трети неба
 			mi.scale = Vector3.ONE * sc * r / 140.0
 			mi.position = Vector3(cos(a) * r, wd.cloud_height + r * rng.randf_range(0.03, 0.08), sin(a) * r)
@@ -1146,7 +1146,7 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 	if wd.cirrus > 0:
 		var cm := _cirrus_material()
 		for k in wd.cirrus:
-			var r := wd.cloud_ring * rng.randf_range(0.5, 1.3)
+			var r: float = wd.cloud_ring * rng.randf_range(0.5, 1.3)
 			var mi := MeshInstance3D.new()
 			mi.mesh = _cirrus_mesh(r, rng.randf() * TAU, rng.randf_range(0.25, 0.7), rng.randf_range(2.0, 6.0) * wd.cloud_size,
 				wd.cloud_height + rng.randf_range(110.0, 220.0), rng.randf_range(-0.15, 0.15) * r)
@@ -1196,7 +1196,7 @@ func _surf_crystal() -> void:
 	m.rim = 0.6
 	var root := Node3D.new()
 	world_root.add_child(root)
-	var sz := wd.crystal_size
+	var sz: float = wd.crystal_size
 	var mi := MeshInstance3D.new()
 	mi.mesh = _crystal_mesh(1.5 * sz, 0.9 * sz, 0.5 * sz, m)
 	root.add_child(mi)
@@ -1256,8 +1256,8 @@ func _surf_sky_islands() -> void:
 		if not ok:
 			continue
 		placed.append(c)
-		var R := rng.randf_range(5.0, 11.0) * wd.island_size
-		var D := R * rng.randf_range(1.0, 1.6)   # глубина конуса
+		var R: float = rng.randf_range(5.0, 11.0) * wd.island_size
+		var D: float = R * rng.randf_range(1.0, 1.6)   # глубина конуса
 		var cp := _cc(c)
 		# верх — над самой высокой землёй под островом
 		var gmax := -INF
@@ -1265,7 +1265,7 @@ func _surf_sky_islands() -> void:
 			var a := float(k) / 8.0 * TAU
 			var q := cp + Vector3(cos(a), 0, sin(a)) * R * (0.0 if k == 8 else 1.0)
 			gmax = maxf(gmax, _surf_raw(q.x, q.z))
-		var top := gmax + wd.island_height + rng.randf_range(-4.0, 6.0)
+		var top: float = gmax + wd.island_height + rng.randf_range(-4.0, 6.0)
 		var n := int(ceil(R * 1.25 / s))
 		var w := n * 2 + 1
 		var tops := PackedFloat32Array()
