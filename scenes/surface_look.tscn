@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c67b4fmnx211u"]
 
 [ext_resource type="Script" uid="uid://cvy07ak6t2p7f" path="res://scripts/config/surface_look.gd" id="1_look"]
-[ext_resource type="Environment" path="res://config/surface_env.tres" id="2_env"]
+[ext_resource type="Environment" uid="uid://cust76h7mccny" path="res://config/surface_env.tres" id="2_env"]
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_dof"]
 dof_blur_far_distance = 70.0

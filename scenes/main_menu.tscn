@@ -26,7 +26,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0.029948825, 0.02994731, 0.04767315, 1)
 
-[node name="Descent" parent="." instance=ExtResource("9_desc")]
+[node name="Descent" parent="." unique_id=1370608865 instance=ExtResource("9_desc")]
+visible = false
 layout_mode = 1
 
 [node name="Background" type="TextureRect" parent="." unique_id=1436604297]
@@ -42,8 +43,6 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = 95.0
-offset_bottom = 95.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_top = 40
@@ -137,6 +136,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Logo2" type="Sprite2D" parent="." unique_id=84764368]
+visible = false
 texture_filter = 1
 position = Vector2(637, 190)
 scale = Vector2(4, 4)
@@ -144,6 +144,7 @@ texture = ExtResource("7_oa1go")
 script = ExtResource("6_rtw2f")
 
 [node name="Logo" type="Sprite2D" parent="." unique_id=459683503]
+visible = false
 texture_filter = 1
 position = Vector2(620, 290)
 scale = Vector2(3, 3)
