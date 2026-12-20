@@ -27,6 +27,19 @@ extends Resource
 @export_range(-1, 4) var voxel_relief := -1
 @export var relief_noise: FastNoiseLite   ## шум кочек (пусто — floor_noise из cave_gen.tres)
 
+@export_group("Скалы и горы")
+## скальные обрывы: в части карты склоны становятся уступами с отвесными каменными стенами (цвет — cliff_color биома)
+@export var cliffs := true
+@export_range(0.0, 1.0, 0.01) var cliff_amount := 0.3     ## доля карты со скалами
+@export_range(1.0, 12.0, 0.5) var cliff_height := 4.0     ## высота одного уступа (стены), м
+@export_range(0.002, 0.08, 0.001) var cliff_freq := 0.025 ## размер скальных мест (меньше — крупнее)
+## горы: большие подъёмы земли, всегда уступами с отвесными стенами
+@export var mountains := true
+@export_range(0.0, 1.0, 0.01) var mountain_amount := 0.14 ## доля карты под горами
+@export_range(2.0, 60.0, 1.0) var mountain_height := 24.0 ## высота гор над землёй, м
+@export_range(0.002, 0.05, 0.001) var mountain_freq := 0.01
+@export_range(0.0, 60.0, 1.0) var cliff_free_radius := 26.0   ## у дома скал и гор нет (клеток)
+
 @export_group("Вода")
 @export_range(-10.0, 10.0, 0.25) var water_level := -2.5   ## ниже этой высоты — озёра
 @export var water_color := Color(0.15, 0.45, 0.85)
