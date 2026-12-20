@@ -22,6 +22,11 @@ extends Resource
 ## самый большой перепад между соседними клетками, м. До 1 м — запрыгиваешь сам; больше — обрывы, им ставятся лестницы
 @export_range(0.5, 6.0, 0.5) var max_step := 1.0
 
+## Кочки на земле, как пол в пещерах: столбики выше-ниже на столько кубиков по шуму (ровного пола нет).
+## −1 — как в пещерах (cave_gen.tres → floor_relief). Ходишь по гладкой земле, кочки — вид.
+@export_range(-1, 4) var voxel_relief := -1
+@export var relief_noise: FastNoiseLite   ## шум кочек (пусто — floor_noise из cave_gen.tres)
+
 @export_group("Вода")
 @export_range(-10.0, 10.0, 0.25) var water_level := -2.5   ## ниже этой высоты — озёра
 @export var water_color := Color(0.15, 0.45, 0.85)

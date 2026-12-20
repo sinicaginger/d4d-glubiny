@@ -65,7 +65,7 @@ func _surf_raw(x: float, z: float) -> float:
 # видимая высота: округлена до кубика (так её рисует меш)
 func _surf_h(p: Vector3) -> float:
 	var vs := _lk_vs if _lk_vs > 0.0 else 0.25
-	return roundf(_surf_raw(p.x, p.z) / vs) * vs
+	return _surf_col(p.x, p.z, vs)
 
 # ───── ПОСТРОЕНИЕ ─────
 
@@ -118,6 +118,7 @@ func _build_surface() -> void:
 	flow_from = Vector2i(-999, -999)
 	_surface_env(true)
 	_lk_prepare()
+	_surf_relief_prep()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
 	_surf_props()
@@ -867,7 +868,7 @@ func _surf_stream(delta: float) -> void:
 # F9 — то же принудительно (перестроить надмир целиком).
 
 const HOT_LOOK := ["grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
-	"lod_near", "lod_mid", "lod_far"]
+	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise"]
 var _hot_t := 0.0
 var _hot_mt := {}
 
@@ -932,6 +933,7 @@ func _surf_hot(delta: float, force := false) -> void:
 			if i < bs.size():
 				surf_themes[i]["floor"] = bs[i].grass_color
 				surf_themes[i]["wall"] = bs[i].cliff_color
+		_surf_relief_prep()
 		_surf_gen += 1
 		_surf_redo.clear()
 		var pc := _cell_of(player.global_position)
@@ -968,8 +970,27 @@ func _surf_look_reset() -> void:
 			cam.far = _dg_far
 	_surface_env(true)
 
+# высота столбика: земля, округлённая до кубика, + кочки ±voxel_relief кубиков по шуму (как пол в пещерах)
 func _surf_col(px: float, pz: float, vs: float) -> float:
-	return roundf(_surf_raw(px, pz) / vs) * vs
+	var h := roundf(_surf_raw(px, pz) / vs) * vs
+	if _surf_rel > 0 and _surf_rn != null:
+		var b := clampi(int(round(_surf_rn.get_noise_2d(px, pz) * 2.2 * float(_surf_rel))), -_surf_rel, _surf_rel)
+		h += float(b) * vs
+	return h
+
+var _surf_rn: FastNoiseLite   # шум кочек (копия: из потоков только читается)
+var _surf_rel := 0            # кочки, ± кубиков
+
+func _surf_relief_prep() -> void:
+	var wd := _wdef()
+	var cg := _cave_gen()
+	_surf_rel = wd.voxel_relief if wd.voxel_relief >= 0 else (cg.floor_relief if cg != null else 1)
+	var src: FastNoiseLite = wd.relief_noise if wd.relief_noise != null else (cg.floor_noise if cg != null else null)
+	if src == null:
+		src = FastNoiseLite.new()
+		src.frequency = 0.35
+	_surf_rn = src.duplicate() as FastNoiseLite
+	_surf_rn.seed = src.seed + 4
 
 # сразу, в основном потоке (первая сборка мира)
 func _make_chunk_surf(key: Vector2i, step := 0) -> void:
@@ -1014,21 +1035,23 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 	var size := 8.0 * CELL
 	var ox := float(key.x) * CELL
 	var oz := float(key.y) * CELL
-	var n := int(ceil(size / cs - 0.001))
+	# столбики на общей сетке мира (шаг cs): столбик на границе куска делится краем пополам, а высоту
+	# в обоих кусках берёт из одной точки — поэтому на стыке кусков нет ступеньки
+	var g0 := int(floor(ox / cs + 0.0001))
+	var g1 := int(ceil((ox + size) / cs - 0.0001))
+	var n := g1 - g0
 	var wl := wd.water_level
 	var beach := wd.beach_height
 	var sand := wd.sand_color
-	# края столбиков (n + 1) и середины (с полосой в один столбик вокруг)
+	# края столбиков (n + 1, обрезаны по куску) и середины (по сетке, с полосой в один столбик вокруг)
 	var ex := PackedFloat32Array()
 	ex.resize(n + 1)
 	for i in n + 1:
-		ex[i] = minf(float(i) * cs, size)
+		ex[i] = clampf(float(g0 + i) * cs - ox, 0.0, size)
 	var mid := PackedFloat32Array()
 	mid.resize(n + 2)
-	mid[0] = -cs * 0.5
-	for i in n:
-		mid[i + 1] = (ex[i] + ex[i + 1]) * 0.5
-	mid[n + 1] = size + cs * 0.5
+	for i in n + 2:
+		mid[i] = (float(g0 + i - 1) + 0.5) * cs - ox
 	var w := n + 2
 	var hh := PackedFloat32Array()
 	hh.resize(w * w)
@@ -1123,8 +1146,10 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				var h := hh[(j + 1) * w + (i + 1)]
 				if h < wl + beach:
 					continue
-				var gx := int(ox / vs) + i * step
-				var gz := int(oz / vs) + j * step
+				if mid[i + 1] < 0.0 or mid[i + 1] >= size or mid[j + 1] < 0.0 or mid[j + 1] >= size:
+					continue   # столбик на стыке: цветок ставит тот кусок, где его середина
+				var gx := (g0 + i) * step
+				var gz := int(floor(oz / cs + 0.0001) + j) * step
 				var hv := absi(hash(Vector2i(gx, gz))) % 1000
 				var px := ox + mid[i + 1]
 				var pz := oz + mid[j + 1]
