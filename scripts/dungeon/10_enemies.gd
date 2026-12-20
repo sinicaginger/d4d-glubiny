@@ -755,50 +755,66 @@ func _attackers() -> int:
 
 var _plate_shader: Shader
 
+# плашка над врагом (всегда лицом к камере, один размер на экране): имя, ниже уровень, ниже полоска здоровья
+const PLATE_PX := 0.0016    # размер «пикселя» плашки на расстоянии 1 м
+const BAR_W := 84.0         # полоска, пиксели экрана
+const BAR_H := 8.0
+
 func _plate_make(e: Dictionary) -> void:
 	if not CFG.enemy_plates:
 		return
 	var root: Node3D = e["node"]
-	var top := float(e["h"]) + 0.35
-	var lab := Label3D.new()
-	lab.name = "Plate"
-	lab.text = "%s · ур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
-	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lab.font_size = 28
-	lab.outline_size = 8
-	lab.fixed_size = true        # один размер на экране, близко и далеко
-	lab.pixel_size = 0.0016
-	lab.modulate = Color(1.0, 0.92, 0.8) if not String(e["name"]).begins_with("Элитный") else Color(1.0, 0.75, 0.3)
-	lab.position.y = top + 0.12
-	lab.visible = false
-	root.add_child(lab)
+	var top := float(e["h"]) + 0.25
 	if _plate_shader == null:
 		_plate_shader = Shader.new()
 		_plate_shader.code = """
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_test_disabled;
 instance uniform float frac = 1.0;
+uniform float px = 0.0016;
+uniform float bar_h = 11.0;
 void vertex() {
-	float sc = length(MODEL_MATRIX[0].xyz);
-	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sc, INV_VIEW_MATRIX[1] * sc, INV_VIEW_MATRIX[2] * sc, MODEL_MATRIX[3]);
+	vec4 c = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
+	float s = max(0.1, -c.z) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);   // 1 = пиксель экрана
+	VERTEX.y += bar_h * 0.5;
+	MODELVIEW_MATRIX = mat4(vec4(s, 0.0, 0.0, 0.0), vec4(0.0, s, 0.0, 0.0), vec4(0.0, 0.0, s, 0.0), c);
 }
 void fragment() {
-	bool edge = UV.x < 0.02 || UV.x > 0.98 || UV.y < 0.12 || UV.y > 0.88;
-	ALBEDO = edge ? vec3(0.0) : (UV.x < frac ? vec3(0.85, 0.12, 0.1) : vec3(0.12, 0.08, 0.08));
+	bool edge = UV.x < 0.015 || UV.x > 0.985 || UV.y < 0.15 || UV.y > 0.85;
+	ALBEDO = edge ? vec3(0.0) : (UV.x < frac ? vec3(0.85, 0.12, 0.1) : vec3(0.32, 0.28, 0.28));
 }
 """
 	var bar := MeshInstance3D.new()
 	bar.name = "HpBar"
 	var q := QuadMesh.new()
-	q.size = Vector2(0.8, 0.09)
+	q.size = Vector2(BAR_W, BAR_H)
 	bar.mesh = q
 	var m := ShaderMaterial.new()
 	m.shader = _plate_shader
+	m.set_shader_parameter("px", PLATE_PX)
+	m.set_shader_parameter("bar_h", BAR_H)
 	bar.material_override = m
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bar.position.y = top - 0.02
+	bar.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+	bar.position.y = top
 	bar.visible = false
 	root.add_child(bar)
+	var lab := Label3D.new()
+	lab.name = "Plate"
+	lab.text = "%s\nур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
+	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lab.font_size = 26
+	lab.outline_size = 8
+	lab.line_spacing = -4.0
+	lab.fixed_size = true        # один размер на экране, близко и далеко
+	lab.no_depth_test = true
+	lab.pixel_size = PLATE_PX
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	lab.offset = Vector2(0, BAR_H + 4.0)   # над полоской
+	lab.modulate = Color(1.0, 0.92, 0.8) if not String(e["name"]).begins_with("Элитный") else Color(1.0, 0.75, 0.3)
+	lab.position.y = top
+	lab.visible = false
+	root.add_child(lab)
 	e["plate"] = lab
 	e["hpbar"] = bar
 
@@ -810,18 +826,18 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	if not is_instance_valid(lab):
 		return
 	var d2 := (e["node"] as Node3D).global_position.distance_squared_to(pp)
-	var near := d2 < CFG.plate_distance * CFG.plate_distance
-	lab.visible = near and not bool(e.get("dormant", false))
-	if lab.visible and String(e.get("plate_n", "")) != String(e["name"]):
+	var near := d2 < CFG.plate_distance * CFG.plate_distance and not bool(e.get("dormant", false))
+	lab.visible = near
+	if near and String(e.get("plate_n", "")) != String(e["name"]):
 		e["plate_n"] = String(e["name"])   # имя меняется после появления (элитный, страж ключа)
-		lab.text = "%s · ур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
-		lab.modulate = Color(1.0, 0.75, 0.3) if String(e["name"]).contains(":") else Color(1.0, 0.92, 0.8)
+		lab.text = "%s\nур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
+		lab.modulate = Color(1.0, 0.75, 0.3) if String(e["name"]).contains(":") or String(e["name"]).begins_with("★") else Color(1.0, 0.92, 0.8)
 	var t := float(e.get("plate_t", 0.0))
 	if t > 0.0:
 		e["plate_t"] = t - delta
-	bar.visible = near and t > 0.0
+	var hurt := float(e["hp"]) < float(e["max_hp"]) - 0.01
+	bar.visible = near and (CFG.plate_hp_always or t > 0.0 or hurt)
 	if bar.visible:
-		bar.scale = Vector3.ONE * clampf(sqrt(d2) * 0.09, 0.15, 1.6)   # полоска тоже примерно одного размера на экране
 		bar.set_instance_shader_parameter("frac", clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0))
 
 func _update_enemies(delta: float) -> void:

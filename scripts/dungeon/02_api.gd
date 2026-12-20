@@ -281,3 +281,6 @@ func _village_saved(_vi: int) -> bool:
 
 func _phase_name() -> String:
 	return ""
+
+func _make_elite(_el: Dictionary) -> void:
+	pass

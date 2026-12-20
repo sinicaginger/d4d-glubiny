@@ -201,8 +201,11 @@ func _gen_surface_map() -> void:
 	bn.frequency = wd.biome_freq
 	bn.fractal_octaves = 2
 	village_cell = Vector2i(clampi(int(wd.home_pos.x * float(MAP_W)), 14, MAP_W - 15), clampi(int(wd.home_pos.y * float(MAP_H)), 14, MAP_H - 15))
-	tower_cell = Vector2i(clampi(int(wd.tower_pos.x * float(MAP_W)), 10, MAP_W - 11), clampi(int(wd.tower_pos.y * float(MAP_H)), 10, MAP_H - 11))
+	tower_cell = Vector2i(-1, -1)
 	_zone_cache = []
+	_land_noise = FastNoiseLite.new()
+	_land_noise.seed = gen_rng.randi()
+	_land_noise.frequency = 0.012
 	var vr := float(wd.village_radius)
 	# биомы: значения шума делятся на доли по весам (по рангу, чтобы доли были честными)
 	var vals := PackedFloat32Array()
@@ -220,6 +223,26 @@ func _gen_surface_map() -> void:
 	for b: SurfaceBiomeDef in bs:
 		acc += maxf(0.01, b.weight) / tw
 		cuts.append(sorted[clampi(int(acc * float(n)) - 1, 0, n - 1)])
+	# дом — рядом с home_pos, но там, где вокруг больше суши (не на берегу посреди озёр)
+	var b0: SurfaceBiomeDef = bs[0]
+	var best_s := -INF
+	var home0 := village_cell
+	for cy in range(-36, 37, 4):
+		for cx in range(-36, 37, 4):
+			var cand := home0 + Vector2i(cx, cy)
+			if cand.x < 24 or cand.y < 24 or cand.x >= MAP_W - 24 or cand.y >= MAP_H - 24:
+				continue
+			var dry := 0
+			for sy in range(-18, 19, 3):
+				for sx in range(-18, 19, 3):
+					var q := cand + Vector2i(sx, sy)
+					var hq := b0.base_height + hn.get_noise_2d(float(q.x), float(q.y)) * b0.hill_height + ln.get_noise_2d(float(q.x), float(q.y)) * wd.land_height
+					if hq > wd.water_level + 0.5:
+						dry += 1
+			var sc := float(dry) - Vector2(cx, cy).length() * 0.08
+			if sc > best_s:
+				best_s = sc
+				village_cell = cand
 	for y in MAP_H:
 		for x in MAP_W:
 			var i := _idx(x, y)
@@ -251,23 +274,35 @@ func _gen_surface_map() -> void:
 	msb.resize(bs.size())
 	for bi2 in bs.size():
 		msb[bi2] = maxf(wd.max_step, (bs[bi2] as SurfaceBiomeDef).max_step)
-	for it in 16:
-		var changed := false
-		for y in MAP_H:
-			for x in MAP_W:
-				var i := _idx(x, y)
-				var lo := INF
-				for d: Vector2i in N4:
-					var nx := x + d.x
-					var ny := y + d.y
-					if nx >= 0 and ny >= 0 and nx < MAP_W and ny < MAP_H:
-						lo = minf(lo, floor_h[_idx(nx, ny)])
-				var ms := msb[surf_bmap[i]]
-				if floor_h[i] > lo + ms + 0.01:
-					floor_h[i] = lo + ms
-					changed = true
-		if not changed:
-			break
+	# перепад соседей не больше max_step: опускаем вершины; после опускания проверяем только соседей (очередь)
+	var fhl := floor_h
+	var bml := surf_bmap
+	var qn := PackedInt32Array()
+	qn.resize(n)
+	for i in n:
+		qn[i] = i
+	var inq := PackedByteArray()
+	inq.resize(n)
+	inq.fill(1)
+	var head := 0
+	while head < qn.size() and head < n * 24:
+		var i := qn[head]
+		head += 1
+		inq[i] = 0
+		var x := i % MAP_W
+		var lo := INF
+		if x > 0: lo = minf(lo, fhl[i - 1])
+		if x < MAP_W - 1: lo = minf(lo, fhl[i + 1])
+		if i >= MAP_W: lo = minf(lo, fhl[i - MAP_W])
+		if i < n - MAP_W: lo = minf(lo, fhl[i + MAP_W])
+		var ms := msb[bml[i]]
+		if fhl[i] > lo + ms + 0.01:
+			fhl[i] = lo + ms
+			for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
+				if nb >= 0 and nb < n and inq[nb] == 0 and (nb / MAP_W == i / MAP_W or nb % MAP_W == x):
+					inq[nb] = 1
+					qn.append(nb)
+	floor_h = fhl
 	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
 	var k := int(round(CELL / HM_RES))
 	surf_hn = MAP_W * k
@@ -281,10 +316,11 @@ func _gen_surface_map() -> void:
 	var dimg := dn.get_image(surf_hn, surf_hn)
 	var dd := dimg.get_data()
 	var amp := wd.detail_height
-	for j in surf_hn:
-		for i in surf_hn:
-			var q := j * surf_hn + i
-			surf_hm[q] += (float(dd[q]) / 255.0 - 0.5) * 2.0 * amp
+	var hml := surf_hm
+	var k2 := 2.0 * amp / 255.0
+	for q in hml.size():
+		hml[q] += float(dd[q]) * k2 - amp
+	surf_hm = hml
 	# площадь деревни — ровная
 	var vc := Vector2(village_cell) * CELL + Vector2(CELL, CELL) * 0.5
 	var vrm := vr * CELL
@@ -783,14 +819,26 @@ func _surf_clouds() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen_rng.randi()
 	var span := float(MAP_W) * CELL
+	# 4 разных облака, остальные — те же меши, повёрнутые и другого размера (строить каждое — 25 мс)
+	var shapes: Array[Mesh] = []
 	for k in wd.clouds:
-		_vox_begin()
 		var c := Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-6.0, 10.0), rng.randf_range(-60.0, span + 60.0))
-		var big := rng.randf_range(4.0, 9.0)
-		for part in rng.randi_range(2, 4):
-			var off := Vector3(rng.randf_range(-big, big), rng.randf_range(-0.5, 1.0), rng.randf_range(-big * 0.5, big * 0.5))
-			_vox_blob(off, Vector3(big * rng.randf_range(0.5, 0.9), big * 0.28, big * rng.randf_range(0.4, 0.6)), Color(1, 1, 1), rng)
-		var mi := _vox_flush(clouds_root)
+		var mi: MeshInstance3D = null
+		if shapes.size() < 4:
+			_vox_begin()
+			var big := rng.randf_range(5.0, 8.0)
+			for part in rng.randi_range(2, 4):
+				var off := Vector3(rng.randf_range(-big, big), rng.randf_range(-0.5, 1.0), rng.randf_range(-big * 0.5, big * 0.5))
+				_vox_blob(off, Vector3(big * rng.randf_range(0.5, 0.9), big * 0.28, big * rng.randf_range(0.4, 0.6)), Color(1, 1, 1), rng)
+			mi = _vox_flush(clouds_root)
+			if mi != null:
+				shapes.append(mi.mesh)
+		elif not shapes.is_empty():
+			mi = MeshInstance3D.new()
+			mi.mesh = shapes[k % shapes.size()]
+			mi.rotation.y = rng.randf() * TAU
+			mi.scale = Vector3.ONE * rng.randf_range(0.7, 1.3)
+			clouds_root.add_child(mi)
 		if mi != null:
 			mi.position = c
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -849,10 +897,16 @@ func _surf_build_all(pc: Vector2i) -> void:
 	# сразу — подробно только рядом, остальное грубо; уточнится на ходу (в фоне). Считается во всех потоках разом
 	var keys: Array[Vector2i] = []
 	var steps: Array[int] = []
+	var later: Array[Vector2i] = []
+	var near_r := _wdef().lod_far + 2
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
 			var key := Vector2i(cx, cy)
 			var want := _surf_want(key, pc)
+			# дальние куски — не при загрузке, а в фоне в первые секунды (загрузка в разы быстрее)
+			if maxi(absi(cx / 8 - pc.x / 8), absi(cy / 8 - pc.y / 8)) > near_r:
+				later.append(key)
+				continue
 			keys.append(key)
 			steps.append(want if want == 1 else 8)
 	_bulk_keys = keys
@@ -867,6 +921,9 @@ func _surf_build_all(pc: Vector2i) -> void:
 		_surf_chunk_apply(keys[i], steps[i], _bulk_out[i])
 		if steps[i] != _surf_want(keys[i], pc):
 			_surf_queue.append(keys[i])
+	later.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return (a - pc).length_squared() < (b - pc).length_squared())
+	_surf_queue.append_array(later)
 	_bulk_out = []
 
 var _bulk_keys: Array[Vector2i] = []
@@ -989,24 +1046,33 @@ func _surf_stream(delta: float) -> void:
 		_surf_t = 0.0
 		_surf_pc = pk
 		_surf_queue.clear()
-		for key: Vector2i in surf_lod.keys():
-			if surf_lod[key] != _surf_want_h(key, pc, int(surf_lod[key])):
-				_surf_queue.append(key)
+		for cy in range(0, MAP_H, 8):
+			for cx in range(0, MAP_W, 8):
+				var key := Vector2i(cx, cy)
+				var cur := int(surf_lod.get(key, 0))   # 0 — ещё не построен
+				if cur != _surf_want_h(key, pc, cur if cur > 0 else 8):
+					_surf_queue.append(key)
 		_surf_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 			return (a - pc).length_squared() < (b - pc).length_squared())
 	# готовые куски — на место
-	_surf_mx.lock()
-	var done: Array = []
-	while not _surf_ready.is_empty() and done.size() < SURF_APPLY:
-		done.append(_surf_ready.pop_front())
-	_surf_mx.unlock()
-	for r: Array in done:
+	# готовые куски ставим, пока укладываемся в ~3 мс кадра (не меньше SURF_APPLY)
+	var t0 := Time.get_ticks_usec()
+	var n_ap := 0
+	while true:
+		_surf_mx.lock()
+		var r: Array = _surf_ready.pop_front() if not _surf_ready.is_empty() else []
+		_surf_mx.unlock()
+		if r.is_empty():
+			break
+		n_ap += 1
 		var key: Vector2i = r[0]
 		if _surf_jobs.has(key):
 			WorkerThreadPool.wait_for_task_completion(int(_surf_jobs[key]))   # уже готова: только освобождает задачу
 			_surf_jobs.erase(key)
 		if int(r[2]) == _surf_gen:
 			_surf_chunk_apply(key, int(r[1]), r[3])
+		if n_ap >= SURF_APPLY and Time.get_ticks_usec() - t0 > 3000:
+			break
 	# перекраска (поменяли цвета в world.tres): все куски заново, ближние первыми
 	var guard := _surf_redo.size()
 	while _surf_jobs.size() < SURF_JOBS and not _surf_redo.is_empty() and guard > 0:
@@ -1697,10 +1763,10 @@ func _surf_cave_entrances() -> void:
 				cands.append(c)
 	# по кругу вокруг деревни: следующий вход — в стороне от прошлых, сложные — дальше
 	var placed: Array[Vector2i] = []
-	var span := Vector2(tower_cell - village_cell).length()
+	var span := _land_radius()
 	for k in locs.size():
-		# по пути к башне: лёгкие — ближе к дому, сложные — в дальних землях
-		var want := lerpf(float(wd.cave_min_dist), span * 0.8, float(k) / float(maxi(1, locs.size() - 1)))
+		# лёгкие — ближе к дому, сложные — в дальних землях; стороны света — любые
+		var want := lerpf(float(wd.cave_min_dist), span * 0.85, float(k) / float(maxi(1, locs.size() - 1)))
 		var best := Vector2i(-1, -1)
 		var bs := -INF
 		for c: Vector2i in cands:
@@ -1851,11 +1917,14 @@ func _surf_mobs() -> void:
 			var kind: String = b.mobs[gen_rng.randi() % b.mobs.size()]
 			if not Game.enemy_defs.has(kind):
 				continue
+			var elite := gen_rng.randf() < _wdef().elite_chance
 			for m in gen_rng.randi_range(2, 3):
 				var cc := c0 + Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1))
 				if not _walk(cc) or surf_props.has(cc):
 					cc = c0
-				_spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
+				var ee := _spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
+				if elite and m == 0 and not ee.is_empty():
+					_make_elite(ee)
 	floor_level = keep_fl
 
 # ───── ЕЗДОВАЯ ПТИЦА ─────
@@ -2135,58 +2204,84 @@ func _surf_roads() -> void:
 	var wd := _wdef()
 	if not wd.roads:
 		return
+	# поиск пути — по сетке 2×2 клетки (вчетверо меньше точек; дорога потом всё равно сглаживается)
+	var GW := MAP_W / 2
+	var GH := MAP_H / 2
 	var ag := AStarGrid2D.new()
-	ag.region = Rect2i(0, 0, MAP_W, MAP_H)
+	ag.region = Rect2i(0, 0, GW, GH)
 	ag.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	ag.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	ag.update()
 	var lim := maxf(wd.max_step, 1.0) + 0.01
-	for y in MAP_H:
-		for x in MAP_W:
-			var c := Vector2i(x, y)
-			if not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
-				ag.set_point_solid(c, true)
+	var blocked := func(c: Vector2i) -> bool:
+		return not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or surf_props.has(c)
+	for gy in GH:
+		for gx in GW:
+			var g := Vector2i(gx, gy)
+			var c := g * 2
+			var nb := 0
+			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				if blocked.call(c + o):
+					nb += 1
+			if nb >= 2:
+				ag.set_point_solid(g, true)
 				continue
 			var h := _fh(c)
 			var st := 0.0
-			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var n := c + d
-				if n.x >= 0 and n.y >= 0 and n.x < MAP_W and n.y < MAP_H:
-					st = maxf(st, absf(_fh(n) - h))
-			ag.set_point_weight_scale(c, 1.0 + st * 4.0 + (30.0 if st > lim else 0.0))
+			if c.x + 2 < MAP_W: st = maxf(st, absf(_fh(c + Vector2i(2, 0)) - h))
+			if c.y + 2 < MAP_H: st = maxf(st, absf(_fh(c + Vector2i(0, 2)) - h))
+			if c.x >= 2: st = maxf(st, absf(_fh(c - Vector2i(2, 0)) - h))
+			if c.y >= 2: st = maxf(st, absf(_fh(c - Vector2i(0, 2)) - h))
+			st *= 0.5
+			ag.set_point_weight_scale(g, 1.0 + st * 4.0 + (30.0 if st > lim else 0.0))
 	# дома и тоннели — сквозь них дорога не идёт
 	for r: Rect2 in _surf_cut:
-		for y in range(int(r.position.y / CELL), int(r.end.y / CELL) + 1):
-			for x in range(int(r.position.x / CELL), int(r.end.x / CELL) + 1):
-				var c2 := Vector2i(x, y)
-				if ag.is_in_boundsv(c2) and r.has_point(Vector2(_cc(c2).x, _cc(c2).z)):
-					ag.set_point_solid(c2, true)
-	var from := village_cell + Vector2i(0, 3)
+		for y in range(int(r.position.y / (CELL * 2.0)), int(r.end.y / (CELL * 2.0)) + 1):
+			for x in range(int(r.position.x / (CELL * 2.0)), int(r.end.x / (CELL * 2.0)) + 1):
+				var g2 := Vector2i(x, y)
+				if ag.is_in_boundsv(g2) and r.has_point(Vector2(float(x) * CELL * 2.0 + CELL, float(y) * CELL * 2.0 + CELL)):
+					ag.set_point_solid(g2, true)
+	var from := (village_cell + Vector2i(0, 3)) / 2
 	if ag.is_point_solid(from):
+		from += Vector2i(0, 1)
+	if not ag.is_in_boundsv(from) or ag.is_point_solid(from):
 		return
-	# тракт: от дома через деревни земель к башне колдуна (к пещерам дорог нет — их ищешь сам)
-	var order: Array = []
+	# дороги расходятся от дома во все стороны: к каждой деревне и к башне от ближайшего уже связанного места
+	var todo: Array[Vector2i] = []
 	for vz: Dictionary in surf_villages:
-		order.append({"front": vz["gate"]})
+		todo.append((vz["gate"] as Vector2i) / 2)
 	if tower_gate.x >= 0:
-		order.append({"front": tower_gate})
-	if order.is_empty():
-		order = surf_caves.duplicate()
-	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return Vector2((a["front"] as Vector2i) - village_cell).length() < Vector2((b["front"] as Vector2i) - village_cell).length())
+		todo.append(tower_gate / 2)
+	var done: Array[Vector2i] = [from]
 	var lines: Array = []
-	for cv: Dictionary in order:
-		var to: Vector2i = cv["front"]
+	while not todo.is_empty():
+		var bi := -1
+		var bj := -1
+		var bd := INF
+		for i in todo.size():
+			for j in done.size():
+				var dd := Vector2(todo[i] - done[j]).length()
+				if dd < bd:
+					bd = dd
+					bi = i
+					bj = j
+		var to: Vector2i = todo[bi]
+		var src: Vector2i = done[bj]
+		todo.remove_at(bi)
+		if ag.is_in_boundsv(to) and ag.is_point_solid(to):
+			for o: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(0, 2)]:
+				if ag.is_in_boundsv(to + o) and not ag.is_point_solid(to + o):
+					to += o
+					break
 		if not ag.is_in_boundsv(to) or ag.is_point_solid(to):
 			continue
 		var line := PackedVector2Array()
-		for c: Vector2i in ag.get_id_path(from, to):
-			ag.set_point_weight_scale(c, 0.4)
-			var cp := _cc(c)
-			line.append(Vector2(cp.x, cp.z))
+		for g3: Vector2i in ag.get_id_path(src, to):
+			ag.set_point_weight_scale(g3, 0.4)
+			line.append(Vector2(float(g3.x) * CELL * 2.0 + CELL, float(g3.y) * CELL * 2.0 + CELL))
 		if line.size() > 1:
 			lines.append(line)
-		from = to   # следующий отрезок тракта — от этой деревни
+		done.append(to)
 	_road_build(lines)
 
 # Дорога: путь по клеткам сглаживается (Чайкин), затем «рисуется» кругами шириной road_width по карте высот 0.5 м.
@@ -2550,10 +2645,20 @@ func _final_loc() -> LocationDef:
 		return load("res://config/locations/wizard.tres") as LocationDef
 	return null
 
-# доля пути от дома до башни (0..1)
+# доля пути от дома до края карты (0..1), во все стороны; границы земель неровные (шум)
+var _land_noise: FastNoiseLite
+func _land_radius() -> float:
+	# между «до ближайшего края» и «до дальнего угла»: внешняя земля не съедает углы карты
+	var e := float(mini(mini(village_cell.x, MAP_W - 1 - village_cell.x), mini(village_cell.y, MAP_H - 1 - village_cell.y)))
+	var cx := float(maxi(village_cell.x, MAP_W - 1 - village_cell.x))
+	var cy := float(maxi(village_cell.y, MAP_H - 1 - village_cell.y))
+	return maxf(20.0, (e + sqrt(cx * cx + cy * cy)) * 0.5 - 4.0)
+
 func _journey_t(c: Vector2i) -> float:
-	var span := maxf(1.0, Vector2(tower_cell - village_cell).length())
-	return clampf(Vector2(c - village_cell).length() / span, 0.0, 1.0)
+	var t := Vector2(c - village_cell).length() / _land_radius()
+	if _land_noise != null and t > 0.12:
+		t += _land_noise.get_noise_2d(float(c.x), float(c.y)) * _wdef().land_warp
+	return clampf(t, 0.0, 1.0)
 
 func _land_index(c: Vector2i) -> int:
 	var zs := _lands()
@@ -2579,17 +2684,26 @@ func _land_level(c: Vector2i) -> int:
 	var f := clampf((_journey_t(c) - t0) / maxf(0.01, t1 - t0), 0.0, 1.0)
 	return z.level + int(round(f * float(z.level_span)))
 
-# клетка в земле zi на доле пути t (по линии дом → башня, с разбросом вбок), ровная и свободная
-func _land_spot(t: float, side: float, flat: float, free_r: int) -> Vector2i:
+# клетка на доле пути t от дома (в любую сторону), ровная, сухая и свободная. away — не ближе этого к клеткам из списка
+func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 0.0, ang0 := -1.0) -> Vector2i:
+	var wd := _wdef()
 	var a := Vector2(village_cell)
-	var b := Vector2(tower_cell)
-	var dirv := (b - a).normalized()
-	var perp := Vector2(-dirv.y, dirv.x)
-	for tries in 400:
-		var tt := clampf(t + gen_rng.randf_range(-0.04, 0.04), 0.02, 0.98)
-		var p := a.lerp(b, tt) + perp * (side + gen_rng.randf_range(-14.0, 14.0))
+	var rad := _land_radius()
+	for tries in 500:
+		var tt := clampf(t + gen_rng.randf_range(-0.05, 0.05), 0.03, 1.0)
+		var ang := gen_rng.randf() * TAU if ang0 < 0.0 or tries > 300 else ang0 + gen_rng.randf_range(-0.5, 0.5)
+		var p := a + Vector2(cos(ang), sin(ang)) * tt * rad
 		var c := Vector2i(int(p.x), int(p.y))
 		if c.x < free_r + 3 or c.y < free_r + 3 or c.x >= MAP_W - free_r - 3 or c.y >= MAP_H - free_r - 3:
+			continue
+		if _fh(c) < wd.water_level + 0.8:
+			continue
+		var far_ok := true
+		for o: Vector2i in away:
+			if Vector2(c).distance_to(Vector2(o)) < away_d:
+				far_ok = false
+				break
+		if not far_ok:
 			continue
 		var ok := true
 		for dy in range(-free_r, free_r + 1):
@@ -2601,6 +2715,15 @@ func _land_spot(t: float, side: float, flat: float, free_r: int) -> Vector2i:
 			return c
 	return Vector2i(-1, -1)
 
+# занятые места: деревни, башня, дом — чтобы новые места не липли к ним
+func _busy_cells() -> Array:
+	var out: Array = [village_cell]
+	for vz: Dictionary in surf_villages:
+		out.append(vz["cell"])
+	if tower_cell.x >= 0:
+		out.append(tower_cell)
+	return out
+
 func _surf_far_villages() -> void:
 	var zs := _lands()
 	var rng := RandomNumberGenerator.new()
@@ -2610,15 +2733,25 @@ func _surf_far_villages() -> void:
 		if z.village == "":
 			continue
 		var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
-		var c := _land_spot(lerpf(z.from, t1, 0.45), rng.randf_range(-30.0, 30.0), 3.0, 6)
-		if c.x < 0:
-			continue
-		_surf_small_village(c, zi, z, rng)
+		var names: Array[String] = [z.village]
+		names.append_array(z.more_villages)
+		var a0 := rng.randf() * TAU
+		for k in names.size():
+			var nm := names[k]
+			var c := _land_spot(lerpf(z.from, t1, rng.randf_range(0.3, 0.7)), 3.0, 7, _busy_cells(), 40.0, fmod(a0 + TAU * float(k) / float(names.size()), TAU))
+			if c.x < 0:
+				c = _land_spot(lerpf(z.from, t1, 0.5), 4.0, 6, _busy_cells(), 26.0)
+			if c.x < 0:
+				continue
+			_surf_small_village(c, zi, z, rng, nm)
 
-func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGenerator) -> void:
+func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGenerator, vname := "") -> void:
 	var wd := _wdef()
 	var vp := _cc(v)
-	_surf_flatten(Rect2(Vector2(vp.x, vp.z) - Vector2(13, 13), Vector2(26, 26)), _surf_raw(vp.x, vp.z), 6.0)
+	if vname == "":
+		vname = z.village
+	# площадь — не ниже воды с запасом (иначе деревня у озера оказывается в воде)
+	_surf_flatten(Rect2(Vector2(vp.x, vp.z) - Vector2(13, 13), Vector2(26, 26)), maxf(_surf_raw(vp.x, vp.z), wd.water_level + 1.0), 6.0)
 	_vox_begin()
 	var walls := [Color(0.6, 0.55, 0.45), Color(0.55, 0.42, 0.3), Color(0.62, 0.58, 0.5)]
 	var roofs := [Color(0.35, 0.3, 0.45), Color(0.45, 0.25, 0.18), Color(0.3, 0.4, 0.3)]
@@ -2642,7 +2775,7 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	_light_at(fp + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.25), 1.8, 9.0)
 	surf_props[v] = "fire"
 	interacts.append({"kind": "campfire", "pos": fp + Vector3(0, 0.6, 0)})
-	var lab := _label3d(z.village, Color(1.0, 0.9, 0.6), 0.0, 56)
+	var lab := _label3d(vname, Color(1.0, 0.9, 0.6), 0.0, 56)
 	lab.position = ep + Vector3(0, 2.6, 0)
 	world_root.add_child(lab)
 	var vi := surf_villages.size()
@@ -2651,14 +2784,17 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 		for dx in range(-2, 3):
 			if Vector2i(dx, dy) != Vector2i.ZERO and not surf_props.has(v + Vector2i(dx, dy)):
 				surf_props[v + Vector2i(dx, dy)] = "square"
-	surf_villages.append({"cell": v, "gate": v + Vector2i(0, 3), "zone": zi, "name": z.village, "elder": ep})
+	surf_villages.append({"cell": v, "gate": v + Vector2i(0, 3), "zone": zi, "name": vname, "elder": ep})
 	surf_marks.append({"cell": v, "kind": "village", "village": vi})
 	for k in [v + Vector2i(0, 3), v + Vector2i(0, 4)]:
 		surf_props.erase(k)
 
 # башня колдуна: высокая, чёрная, видно из любой точки карты; дверь — проход в темноту, как тоннель пещеры
 func _surf_wizard_tower() -> void:
-	if _final_loc() == null or tower_cell.x < 0:
+	if not _wdef().wizard_tower or _final_loc() == null:
+		return
+	tower_cell = _land_spot(_wdef().wizard_ring, 3.0, 5, _busy_cells(), 30.0)
+	if tower_cell.x < 0:
 		return
 	var c := tower_cell
 	var p := _cc(c)
@@ -2690,9 +2826,10 @@ func _surf_wizard_tower() -> void:
 		y += 0.8
 	_vox_box(Vector3(p.x - 0.4, y, p.z - 0.4), Vector3(p.x + 0.4, y + 2.5, p.z + 0.4), glow)
 	# дверь к югу (к дому): проём, рама
-	var d := Vector2i(0, 1) if village_cell.y > c.y else Vector2i(0, -1)
+	var tv := Vector2(village_cell - c)
+	var d := Vector2i(int(signf(tv.x)), 0) if absf(tv.x) > absf(tv.y) else Vector2i(0, int(signf(tv.y)))
 	var fw := Vector3(d.x, 0, d.y)
-	var sd := Vector3(1, 0, 0)
+	var sd := Vector3(absf(fw.z), 0, absf(fw.x))
 	var m := p + fw * (r + 0.05)
 	m.y = hg
 	_tbox(m, fw, sd, Vector3(-1.0, 0, -0.6), Vector3(1.0, 2.8, 0.0), Color(0.01, 0.0, 0.02))
@@ -2740,17 +2877,20 @@ func _surf_zone_mobs() -> void:
 		var cs: Array = cells[zi]
 		if cs.is_empty() or z.mobs.is_empty():
 			continue
-		for k in z.packs:
+		for k in int(round(float(z.packs) * _wdef().mob_density)):
 			var c0: Vector2i = cs[gen_rng.randi() % cs.size()]
 			var kind: String = z.mobs[gen_rng.randi() % z.mobs.size()]
 			if not Game.enemy_defs.has(kind):
 				continue
 			floor_level = _land_level(c0)
+			var elite := gen_rng.randf() < _wdef().elite_chance
 			for m in gen_rng.randi_range(2, 3):
 				var cc := c0 + Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1))
 				if not _walk(cc) or surf_props.has(cc):
 					cc = c0
-				_spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
+				var ee := _spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
+				if elite and m == 0 and not ee.is_empty():
+					_make_elite(ee)
 	floor_level = keep_fl
 
 # босс земель: стоит у дальнего края своей земли, крупный, видно издалека. Убитый не возвращается (у героя)
@@ -2762,9 +2902,9 @@ func _surf_field_bosses() -> void:
 		if z.boss == "" or not Game.enemy_defs.has(z.boss) or poi_done.has("boss%d" % zi):
 			continue
 		var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
-		var c := _land_spot(lerpf(z.from, t1, 0.8), gen_rng.randf_range(-40.0, 40.0), 2.0, 2)
+		var c := _land_spot(lerpf(z.from, t1, 0.6), 2.0, 2, _busy_cells(), 24.0)
 		if c.x < 0:
-			c = _land_spot(lerpf(z.from, t1, 0.6), gen_rng.randf_range(-20.0, 20.0), 6.0, 1)   # не нашлось ровного — попроще
+			c = _land_spot(lerpf(z.from, t1, 0.5), 6.0, 1)   # не нашлось ровного — попроще
 		if c.x < 0:
 			continue
 		floor_level = z.level + z.level_span + 1
