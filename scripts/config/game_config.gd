@@ -48,9 +48,11 @@ extends Resource
 @export_range(1.5, 8.0, 0.1) var tp_distance := 3.2   ## на сколько метров камера позади героя (у стены — ближе)
 @export_range(-0.5, 2.0, 0.05) var tp_height := 0.45  ## на сколько камера выше глаз
 @export_range(-1.5, 1.5, 0.05) var tp_side := 0.0     ## сдвиг вбок (плечо): + вправо, − влево
-## Своя 3D-модель героя вместо картинок: сцена .tscn / .glb / .gltf / .fbx (перетащи файл сюда).
+## Своя 3D-модель героя вместо картинок: сцена .tscn / .glb / .gltf / .fbx или меш .obj (перетащи файл сюда).
+## .obj без анимаций: при ходьбе модель сама покачивается (hero_model_bob).
 ## Ещё проще — без поля: положи models/hero_<класс>.vox или models/hero.vox (MagicaVoxel), подхватится само.
-@export var hero_model: PackedScene
+@export_custom(PROPERTY_HINT_RESOURCE_TYPE, "PackedScene,Mesh") var hero_model: Resource
+@export_range(0.0, 0.5, 0.01) var hero_model_bob := 0.06   ## покачивание при ходьбе, м (если у модели нет своих анимаций)
 @export_range(0.05, 10.0, 0.05) var hero_model_scale := 1.0   ## масштаб модели
 @export_range(-180.0, 180.0, 5.0) var hero_model_yaw := 0.0   ## поворот, если модель смотрит не туда (обычно 0 или 180)
 @export_range(-5.0, 5.0, 0.01) var hero_model_offset_y := 0.0   ## поднять/опустить модель, м

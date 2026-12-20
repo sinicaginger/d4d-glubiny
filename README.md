@@ -565,7 +565,7 @@ FastNoiseLite: раскрой его в инспекторе, там превь�
 ## Своя модель героя (вид от третьего лица, F5)
 
 game_config → «Камера»:
-- `hero_model` — перетащите .glb / .gltf / .fbx / .tscn. Спрайт героя прячется.
+- `hero_model` — перетащите .glb / .gltf / .fbx / .tscn или .obj. Спрайт героя прячется. У .obj нет анимаций: при ходьбе модель покачивается (`hero_model_bob`), при ударе наклоняется.
 - `hero_model_scale`, `hero_model_yaw` — размер и поворот, если модель смотрит не туда.
 - Анимации берутся из AnimationPlayer внутри модели по именам `anim_idle`, `anim_walk`, `anim_run`, `anim_jump`, `anim_attack` (по умолчанию idle / walk / run / jump / attack). Нет такой — остаётся текущая.
 - `hero_model_feet` — сама ставит ноги модели на пол; `hero_model_offset_y` — поднять или опустить вручную.

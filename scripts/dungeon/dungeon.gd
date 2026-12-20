@@ -520,6 +520,7 @@ func _tp_build() -> void:
 			if bb.size != Vector3.ZERO:
 				lift -= bb.position.y
 		model.position.y = lift
+		model.set_meta("base_y", lift)
 		body.visible = false
 		wpn.set_meta("hide", not CFG.hero_model_weapon)
 	world_root.add_child(tp_root)
@@ -560,8 +561,12 @@ func _tp_aabb(n: Node, xf: Transform3D) -> AABB:
 
 # своя модель героя: поле hero_model в «Камера», иначе models/hero_<класс>.vox / models/hero.vox
 func _tp_model() -> Node3D:
-	if CFG.hero_model != null:
-		var inst := CFG.hero_model.instantiate()
+	if CFG.hero_model is Mesh:   # .obj импортируется как меш
+		var om := MeshInstance3D.new()
+		om.mesh = CFG.hero_model
+		return om
+	if CFG.hero_model is PackedScene:
+		var inst := (CFG.hero_model as PackedScene).instantiate()
 		if inst is Node3D:
 			return inst
 		inst.queue_free()
@@ -621,6 +626,14 @@ func _tp_update(delta: float) -> void:
 				_tp_play(ap, [CFG.anim_walk])
 			else:
 				_tp_play(ap, [CFG.anim_idle])
+		else:
+			# без анимаций (.obj, .vox): покачивание шагом, наклон при ударе
+			var by := float(model.get_meta("base_y", 0.0))
+			var walk := hv > 0.5 and player.is_on_floor()
+			var ph := tp_anim * PI
+			model.position.y = by + (absf(sin(ph)) * CFG.hero_model_bob if walk else 0.0)
+			model.rotation.z = (sin(ph) * CFG.hero_model_bob * 1.2) if walk else 0.0
+			model.rotation.x = -0.35 if swing_t > 0.0 else 0.0
 	# камера всегда позади — герой виден со спины (hero_back*); спереди (hero*) — на экране выбора и т. п.
 	var pre := "_back"
 	if hv > 0.5 and player.is_on_floor():
