@@ -2,6 +2,7 @@
 
 [ext_resource type="Texture2D" uid="uid://c28rb1dfbmfrr" path="res://sprites/wall.png" id="1_tabtq"]
 [ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_v2vbj"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="2_i7p0i"]
 
 [resource]
 script = ExtResource("1_v2vbj")
@@ -14,9 +15,3 @@ liquid = "лава"
 ceiling_height = 6.0
 mobs = Array[String](["rat", "rat", "skeleton", "skeleton", "bat", "spider", "slime", "archer", "bloater", "guard", "hound"])
 boss_hp = 220.0
-rooms_floor_1 = null
-rooms_floor_2 = null
-rooms_floor_3 = null
-prefabs_floor_1 = null
-prefabs_floor_2 = null
-prefabs_floor_3 = null

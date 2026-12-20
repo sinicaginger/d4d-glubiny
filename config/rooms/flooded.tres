@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://daye2si4jx1db"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
@@ -8,6 +8,4 @@ id = "flooded"
 title = "Затопленный зал"
 what_inside = "Затопленная: вода 0.6 м с островками; в воде прячутся 2–3 утопленника (спят, просыпаются в 3 м)."
 weight = 0.8
-min_floor = 1
 max_per_floor = 2
-enemy_mult = 1.0

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://d0xal4f53d8iq"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")

@@ -1,13 +1,11 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://da6opl6svdcif"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
 id = "pit"
 title = "Яма"
 what_inside = "Яма: середина комнаты на 3–5 м ниже, внизу сундук, в половине случаев шипы на дне."
-weight = 1.0
-min_floor = 1
 max_per_floor = 2
 enemy_mult = 0.8

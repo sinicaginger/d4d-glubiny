@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://djqpw6a83ifbv"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
@@ -8,6 +8,5 @@ id = "shaft"
 title = "Шахта"
 what_inside = "Шахта: спуск по краю спиралью (шаг 0.5 м), дно на 8 м ниже, там хороший сундук и в 50% алтарь."
 weight = 0.6
-min_floor = 1
 max_per_floor = 1
 enemy_mult = 0.8

@@ -1,27 +1,24 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://c67b4fmnx211u"]
 
-[ext_resource type="Script" path="res://scripts/config/surface_look.gd" id="1_look"]
+[ext_resource type="Script" uid="uid://cvy07ak6t2p7f" path="res://scripts/config/surface_look.gd" id="1_look"]
 [ext_resource type="Environment" path="res://config/surface_env.tres" id="2_env"]
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_dof"]
-dof_blur_far_enabled = true
 dof_blur_far_distance = 70.0
 dof_blur_far_transition = 60.0
-dof_blur_near_enabled = false
 dof_blur_near_distance = 0.6
 dof_blur_near_transition = 0.4
 dof_blur_amount = 0.06
 
-[node name="SurfaceLook" type="Node3D"]
+[node name="SurfaceLook" type="Node3D" unique_id=708370835]
 script = ExtResource("1_look")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1131172525]
 environment = ExtResource("2_env")
 camera_attributes = SubResource("CameraAttributesPractical_dof")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.819152, -0.439385, 0.368688, 0, 0.642788, 0.766044, -0.573576, -0.627507, 0.526541, 0, 0, 0)
-light_color = Color(1, 0.95, 0.85, 1)
-light_energy = 1.3
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=16452354]
+transform = Transform3D(0.7626681, 0.35415837, -0.5412106, 0, 0.8367645, 0.54756314, 0.6467896, -0.41760918, 0.6381736, 0, 0, 0)
+light_color = Color(0.99999994, 0.8111152, 0.2357912, 1)
 shadow_enabled = true
 directional_shadow_max_distance = 60.0

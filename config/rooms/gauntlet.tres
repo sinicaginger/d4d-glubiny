@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RoomDef" format=3]
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://by6svcjb3vkj2"]
 
-[ext_resource type="Script" path="res://scripts/config/room_def.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
 
 [resource]
 script = ExtResource("1_room")
@@ -8,6 +8,5 @@ id = "gauntlet"
 title = "Коридор ловушек"
 what_inside = "Испытание: шипы (18%) и нажимные плиты (12%) по полу, в 60% случаев сундук."
 weight = 0.8
-min_floor = 1
 max_per_floor = 2
 enemy_mult = 0.5
