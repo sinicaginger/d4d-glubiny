@@ -24,3 +24,11 @@ extends Resource
 @export_range(1.0, 40.0, 0.5) var boss_hp := 12.0         ## множитель здоровья
 @export_range(1.0, 5.0, 0.1) var boss_dmg := 1.6          ## множитель урона
 @export var boss_shard := true                            ## роняет осколок печати башни колдуна
+
+@export_group("Атмосфера")
+## поверх суток: множители, белый / 1 — без изменений. Переход между землями плавный
+@export var fog_tint := Color(1, 1, 1)                    ## оттенок тумана
+@export_range(0.0, 8.0, 0.05) var fog_density_mul := 1.0  ## гуще / реже туман
+@export var sky_tint := Color(1, 1, 1)                    ## оттенок неба
+@export var light_tint := Color(1, 1, 1)                  ## оттенок солнца и рассеянного света
+@export_range(0.0, 3.0, 0.05) var light_mul := 1.0        ## ярче / темнее

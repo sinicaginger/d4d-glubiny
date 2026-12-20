@@ -1,0 +1,28 @@
+@tool
+class_name DayPhaseDef
+extends Resource
+## Одна фаза суток (рассвет, день, закат, ночь). Между фазами всё плавно перетекает.
+## Файл со всеми фазами: res://config/day_cycle.tres.
+
+## взять небо, туман, свет и солнце как есть из config/surface_env.tres и солнца сцены вида (обычно у «Дня»)
+@export var use_scene := false
+
+@export_group("Небо")
+@export var sky_top := Color(0.05, 0.3, 0.95)
+@export var sky_horizon := Color(0.45, 0.7, 1.0)
+@export var ground_horizon := Color(0.45, 0.7, 1.0)
+@export var ground_bottom := Color(0.3, 0.45, 0.7)
+@export_range(0.0, 4.0, 0.01) var sky_energy := 1.0       ## яркость неба (background energy)
+
+@export_group("Туман")
+@export var fog_color := Color(0.38, 0.6, 1.0)
+@export_range(0.0, 4.0, 0.01) var fog_amount := 1.0      ## густота тумана: множитель к fog_density из surface_env.tres
+@export_range(0.0, 1.0, 0.01) var fog_sky_affect := 0.0   ## сколько тумана ложится на небо
+
+@export_group("Свет")
+@export var ambient_color := Color(0.72, 0.85, 1.0)       ## рассеянный свет (тени не чёрные)
+@export_range(0.0, 4.0, 0.01) var ambient_energy := 0.4
+@export var sun_color := Color(1.0, 0.81, 0.24)
+@export_range(0.0, 8.0, 0.05) var sun_energy := 3.0
+@export_range(-10.0, 90.0, 1.0) var sun_height := 40.0    ## высота солнца (ночью — луны) над горизонтом, градусы
+@export_range(0.05, 4.0, 0.01) var exposure := 0.4        ## общая яркость кадра (tonemap exposure)

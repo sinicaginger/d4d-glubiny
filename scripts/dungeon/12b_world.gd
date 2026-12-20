@@ -594,19 +594,73 @@ var _dn_env: Environment
 var _dn_base := {}
 var _was_night := false
 
-func _is_night() -> bool:
-	var ns := _wdef().night_share * 0.5
-	return day_time < ns or day_time > 1.0 - ns
-
-# свет дня: 1 — день, night_light — глубокая ночь; рассвет и закат — по 0.05 суток
-func _daylight() -> float:
+func _cycle() -> DayCycleDef:
 	var wd := _wdef()
-	var ns := wd.night_share * 0.5
-	var d := minf(absf(day_time - ns), absf(day_time - (1.0 - ns)))
-	var inside := day_time > ns and day_time < 1.0 - ns
-	var f := clampf(0.5 + (d if inside else -d) / 0.05, 0.0, 1.0)
-	f = f * f * (3.0 - 2.0 * f)
-	return lerpf(wd.night_light, 1.0, f)
+	if wd.day_cycle != null:
+		return wd.day_cycle
+	if _dc_default == null:
+		_dc_default = load("res://config/day_cycle.tres") as DayCycleDef
+		if _dc_default == null:
+			_dc_default = DayCycleDef.new()
+	return _dc_default
+
+var _dc_default: DayCycleDef
+var _atmo := {}          # текущая атмосфера земли/биома (плавно догоняет нужную)
+
+func _is_night() -> bool:
+	var dc := _cycle()
+	return day_time < dc.dawn or day_time > dc.dusk
+
+# фаза в виде словаря значений; use_scene — из surface_env и солнца сцены
+func _phase_vals(ph: DayPhaseDef) -> Dictionary:
+	if ph == null or ph.use_scene:
+		return {"top": _dn_base.get("top", Color(0.3, 0.5, 0.9)), "hor": _dn_base.get("hor", Color(0.6, 0.75, 1)),
+			"ghor": _dn_base.get("ghor", Color(0.6, 0.75, 1)), "gbot": _dn_base.get("gbot", Color(0.3, 0.4, 0.6)),
+			"bg": _dn_base["bg"], "fog": _dn_base["fog"], "fogd": 1.0, "fsky": _dn_base["fsky"],
+			"ambc": _dn_base["ambc"], "amb": _dn_base["amb"], "sunc": _dn_base["sun_c"], "sun": _dn_base["sun_e"],
+			"elev": _dn_base["elev"], "exp": _dn_base["exp"]}
+	return {"top": ph.sky_top, "hor": ph.sky_horizon, "ghor": ph.ground_horizon, "gbot": ph.ground_bottom,
+		"bg": ph.sky_energy, "fog": ph.fog_color, "fogd": ph.fog_amount, "fsky": ph.fog_sky_affect,
+		"ambc": ph.ambient_color, "amb": ph.ambient_energy, "sunc": ph.sun_color, "sun": ph.sun_energy,
+		"elev": ph.sun_height, "exp": ph.exposure}
+
+func _mix_vals(a: Dictionary, b: Dictionary, f: float) -> Dictionary:
+	var out := {}
+	for key: String in a:
+		var va: Variant = a[key]
+		out[key] = (va as Color).lerp(b[key], f) if va is Color else lerpf(float(va), float(b[key]), f)
+	return out
+
+# что сейчас на небе: две соседние фазы и доля между ними
+func _day_vals() -> Dictionary:
+	var dc := _cycle()
+	var keys := [[dc.dawn_start, dc.night], [dc.dawn, dc.dawn_phase], [dc.day_start, dc.day],
+		[dc.dusk_start, dc.day], [dc.dusk, dc.dusk_phase], [dc.night_start, dc.night]]
+	var t := day_time
+	if t < float(keys[0][0]) or t >= float(keys[5][0]):
+		return _phase_vals(dc.night)
+	for i in 5:
+		var t0 := float(keys[i][0])
+		var t1 := float(keys[i + 1][0])
+		if t >= t0 and t < t1:
+			var f := clampf((t - t0) / maxf(0.0001, t1 - t0), 0.0, 1.0)
+			f = f * f * (3.0 - 2.0 * f)
+			return _mix_vals(_phase_vals(keys[i][1]), _phase_vals(keys[i + 1][1]), f)
+	return _phase_vals(dc.day)
+
+# атмосфера под героем: земля × биом
+func _atmo_target() -> Dictionary:
+	var out := {"fog": Color(1, 1, 1), "fogd": 1.0, "sky": Color(1, 1, 1), "light": Color(1, 1, 1), "lm": 1.0}
+	var pc := _cell_of(player.global_position)
+	for r: Variant in [_land_at(pc), _surf_biome_at(pc)]:
+		if r == null or not ("fog_tint" in r):
+			continue
+		out["fog"] = (out["fog"] as Color) * (r.fog_tint as Color)
+		out["fogd"] = float(out["fogd"]) * float(r.fog_density_mul)
+		out["sky"] = (out["sky"] as Color) * (r.sky_tint as Color)
+		out["light"] = (out["light"] as Color) * (r.light_tint as Color)
+		out["lm"] = float(out["lm"]) * float(r.light_mul)
+	return out
 
 func _day_sun() -> DirectionalLight3D:
 	if is_instance_valid(_surf_look) and _surf_look.get_node_or_null("Sun") is DirectionalLight3D:
@@ -615,42 +669,62 @@ func _day_sun() -> DirectionalLight3D:
 
 func _day_tick(delta: float) -> void:
 	var wd := _wdef()
-	if not _surf_on or not wd.day_night or _surf_env == null:
+	if not _surf_on or _surf_env == null:
 		return
-	day_time = fmod(day_time + delta / (wd.day_minutes * 60.0), 1.0)
+	var dc := _cycle()
+	if wd.day_night:
+		# светлая и тёмная части идут каждая со своей скоростью
+		var light_len := clampf(dc.dusk - dc.dawn, 0.05, 0.95)
+		var secs := dc.night_minutes * 60.0 / (1.0 - light_len) if _is_night() else dc.day_minutes * 60.0 / light_len
+		day_time = fmod(day_time + delta / maxf(1.0, secs), 1.0)
+	else:
+		day_time = 0.5
 	var sn := _day_sun()
 	if _dn_env != _surf_env:
-		# запоминаем дневные значения окружения и солнца (из сцены вида) — ночь считается от них
+		# запоминаем значения окружения и солнца из сцены вида — для фаз с use_scene
 		_dn_env = _surf_env
-		_dn_base = {"amb": _surf_env.ambient_light_energy, "bg": _surf_env.background_energy_multiplier,
-			"fog": _surf_env.fog_light_color, "sun_e": sn.light_energy if sn != null else 1.0,
-			"sun_r": sn.rotation if sn != null else Vector3.ZERO}
+		_dn_base = {"amb": _surf_env.ambient_light_energy, "ambc": _surf_env.ambient_light_color,
+			"bg": _surf_env.background_energy_multiplier, "fog": _surf_env.fog_light_color,
+			"fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
+			"sun_e": sn.light_energy if sn != null else 1.0, "sun_c": sn.light_color if sn != null else Color(1, 1, 1),
+			"sun_r": sn.rotation if sn != null else Vector3(-0.7, 0, 0)}
+		_dn_base["elev"] = rad_to_deg(absf((_dn_base["sun_r"] as Vector3).x))
 		var sm := _surf_env.sky.sky_material if _surf_env.sky != null else null
 		if sm is ProceduralSkyMaterial:
 			var ps := sm as ProceduralSkyMaterial
 			_dn_base["top"] = ps.sky_top_color
 			_dn_base["hor"] = ps.sky_horizon_color
 			_dn_base["ghor"] = ps.ground_horizon_color
-	var L := _daylight()
-	var k := (1.0 - L) / maxf(0.01, 1.0 - wd.night_light)   # 0 — день, 1 — ночь
-	_surf_env.ambient_light_energy = float(_dn_base["amb"]) * L
-	_surf_env.background_energy_multiplier = float(_dn_base["bg"]) * lerpf(1.0, 0.35, k)
-	_surf_env.fog_light_color = (_dn_base["fog"] as Color).lerp(wd.night_horizon, k)
+			_dn_base["gbot"] = ps.ground_bottom_color
+		_atmo = {}
+	var v := _day_vals()
+	var tgt := _atmo_target()
+	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, minf(1.0, delta * 0.6))
+	var a := _atmo
+	_surf_env.ambient_light_energy = float(v["amb"]) * float(a["lm"])
+	_surf_env.ambient_light_color = (v["ambc"] as Color) * (a["light"] as Color)
+	_surf_env.background_energy_multiplier = float(v["bg"])
+	_surf_env.fog_light_color = (v["fog"] as Color) * (a["fog"] as Color)
+	_surf_env.fog_density = float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"])
+	_surf_env.fog_sky_affect = float(v["fsky"])
+	_surf_env.tonemap_exposure = float(v["exp"])
 	var sm2 := _surf_env.sky.sky_material if _surf_env.sky != null else null
-	if sm2 is ProceduralSkyMaterial and _dn_base.has("top"):
+	if sm2 is ProceduralSkyMaterial:
 		var ps2 := sm2 as ProceduralSkyMaterial
-		ps2.sky_top_color = (_dn_base["top"] as Color).lerp(wd.night_sky, k)
-		ps2.sky_horizon_color = (_dn_base["hor"] as Color).lerp(wd.night_horizon, k)
-		ps2.ground_horizon_color = (_dn_base["ghor"] as Color).lerp(wd.night_horizon, k)
+		var st := a["sky"] as Color
+		ps2.sky_top_color = (v["top"] as Color) * st
+		ps2.sky_horizon_color = (v["hor"] as Color) * st
+		ps2.ground_horizon_color = (v["ghor"] as Color) * st
+		ps2.ground_bottom_color = (v["gbot"] as Color) * st
 	if sn != null:
-		# солнце идёт по небу: от восхода к закату; ночью светит слабо и сверху (луна)
-		var ns := wd.night_share * 0.5
-		var u := clampf((day_time - ns) / maxf(0.01, 1.0 - 2.0 * ns), 0.0, 1.0)
+		# солнце идёт по небу с востока на запад; высоту задают фазы (ночью это луна)
 		var br: Vector3 = _dn_base["sun_r"]
-		var elev := lerpf(deg_to_rad(8.0), -br.x, sin(u * PI)) if k < 0.99 else deg_to_rad(55.0)
-		sn.rotation = Vector3(-absf(elev), br.y + (u - 0.5) * 1.6, br.z)
-		sn.light_energy = float(_dn_base["sun_e"]) * L
-		sn.light_color = Color(1, 1, 1).lerp(Color(0.6, 0.7, 1.0), k)
+		var u := clampf((day_time - dc.dawn) / maxf(0.01, dc.dusk - dc.dawn), 0.0, 1.0)
+		if _is_night():
+			u = 0.5
+		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, float(v["elev"]))), br.y + (u - 0.5) * 1.6, br.z)
+		sn.light_energy = float(v["sun"]) * float(a["lm"])
+		sn.light_color = (v["sunc"] as Color) * (a["light"] as Color)
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
@@ -715,7 +789,7 @@ func _campfire_rest() -> void:
 	mana = max_mana
 	stamina = MAX_STAMINA
 	if _is_night():
-		day_time = _wdef().night_share * 0.5 + 0.03
+		day_time = _cycle().day_start
 		if cave_fade != null:
 			cave_fade.color.a = 1.0
 		_title("Утро", 2.5)

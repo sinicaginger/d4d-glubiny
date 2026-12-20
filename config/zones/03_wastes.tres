@@ -16,3 +16,5 @@ boss = "golem"
 boss_title = "Каменный страж кургана"
 boss_scale = 2.8
 boss_hp = 4.0
+fog_tint = Color(1.05, 0.95, 0.8, 1)
+fog_density_mul = 1.3

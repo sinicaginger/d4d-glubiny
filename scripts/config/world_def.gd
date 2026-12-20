@@ -59,12 +59,9 @@ extends Resource
 
 @export_group("День и ночь")
 @export var day_night := true
-@export_range(2.0, 120.0, 0.5) var day_minutes := 16.0    ## полные сутки, минут реального времени
-@export_range(0.1, 0.7, 0.05) var night_share := 0.35     ## доля суток, когда темно
+## сутки: скорость дня и ночи, рассвет/день/закат/ночь — небо, туман, свет, солнце (пусто — config/day_cycle.tres)
+@export var day_cycle: DayCycleDef
 @export_range(0.0, 1.0, 0.01) var start_time := 0.3       ## время нового героя: 0 — полночь, 0.25 — рассвет, 0.5 — полдень
-@export var night_sky := Color(0.02, 0.03, 0.09)          ## верх неба ночью
-@export var night_horizon := Color(0.06, 0.08, 0.16)
-@export_range(0.0, 1.0, 0.01) var night_light := 0.22     ## сколько остаётся от солнца и ambient в полночь (луна)
 @export_range(0, 99) var torches_start := 8               ## факелов у нового героя (T — поставить; ещё — в сундуках)
 @export var torch_color := Color(1.0, 0.68, 0.35)
 @export_range(0.5, 6.0, 0.1) var torch_energy := 2.2

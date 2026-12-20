@@ -15,6 +15,14 @@ extends Resource
 @export var trunk_color := Color(0.36, 0.24, 0.14)        ## стволы деревьев
 @export var leaf_color := Color(0.22, 0.45, 0.18)         ## кроны
 
+@export_group("Атмосфера")
+## поверх суток: множители, белый / 1 — без изменений. Переход между землями плавный
+@export var fog_tint := Color(1, 1, 1)                    ## оттенок тумана
+@export_range(0.0, 8.0, 0.05) var fog_density_mul := 1.0  ## гуще / реже туман
+@export var sky_tint := Color(1, 1, 1)                    ## оттенок неба
+@export var light_tint := Color(1, 1, 1)                  ## оттенок солнца и рассеянного света
+@export_range(0.0, 3.0, 0.05) var light_mul := 1.0        ## ярче / темнее
+
 @export_group("Рельеф")
 @export_range(-10.0, 20.0, 0.5) var base_height := 0.0    ## средняя высота земли, м
 @export_range(0.0, 20.0, 0.5) var hill_height := 2.0      ## размах холмов, м (± от средней)
