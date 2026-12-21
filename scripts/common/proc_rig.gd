@@ -44,6 +44,7 @@ extends Node3D
 ## полёт на бегу: доля шага, когда обе ноги в воздухе (0 — одна нога всегда на земле, 0.4 — длинные прыжки)
 @export_range(0.0, 0.6, 0.01) var run_flight := 0.3
 @export_range(0.0, 0.6, 0.01) var run_hop := 0.16       ## насколько всё тело (с ногами) взлетает в полёте на бегу, м
+@export_range(0.0, 0.3, 0.005) var run_sway := 0.06     ## таз покачивается с боку на бок в такт шагам, рад
 @export_group("Лёгкий шаг")
 ## при ходьбе в каждом шаге тело чуть подлетает, опорная нога встаёт на носок — шаг пружинит, не «прилипает»
 @export_range(0.0, 0.4, 0.005) var walk_hop := 0.06
@@ -244,7 +245,8 @@ func _run_feet(delta: float, hv: Vector3, spd: float) -> void:
 	var u0 := fmod(_rp / TAU, 0.5) * 2.0   # 0..1 внутри полушага
 	var d2 := duty * 2.0
 	fl = (1.0 - cos(TAU * (u0 - d2 * 0.5))) * 0.5
-	_hop_y = fl * run_hop
+	var sk := clampf(0.6 + (spd - run_speed) / 4.0, 0.6, 1.2)   # медленная трусца прыгает ниже быстрого бега
+	_hop_y = fl * run_hop * sk
 	_air = fl
 
 func _gp(i: int) -> Transform3D:
@@ -294,6 +296,8 @@ func _pose() -> void:
 		hg.origin += Vector3(0, (-_crouch + bob_y) / maxf(sc, 0.001), 0)
 		# лёгкий поворот таза в такт шагам
 		hg.basis = Basis(Vector3.UP, sin(_phase) * 0.08 * clampf(spd / 3.0, 0.0, 1.0)) * hg.basis
+		if _running and run_sway > 0.0:
+			hg.basis = Basis(fwd, sin(_rp) * run_sway) * hg.basis
 		_set_g(hips, hg)
 	# наклон по ходу движения (в осях скелета)
 	var spine: int = _b["spine"]
