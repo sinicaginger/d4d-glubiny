@@ -112,6 +112,8 @@ func _input(event: InputEvent) -> void:
 		day_time = fmod(day_time + 0.125, 1.0)
 		var hh := int(day_time * 24.0)
 		_log("Время: %02d:00 — %s" % [hh, _phase_name()], Color(0.8, 0.85, 1.0))
+	elif k == KEY_F3:
+		_perf_toggle()
 	elif k == KEY_F9 and surface:
 		_surf_hot(0.0, true)   # надмир заново по world.tres (только из редактора)
 	elif k == KEY_F5:
@@ -361,7 +363,9 @@ func _physics_process(delta: float) -> void:
 		var k := clampf(dodge_t / maxf(0.01, CFG.dodge_time), 0.0, 1.0)
 		hvel = dodge_dir * CFG.dodge_speed * (0.35 + 0.65 * k) * _hero_k()
 		dodge_t = maxf(0.0, dodge_t - delta * _hero_k())
+	var _q := Time.get_ticks_usec()
 	_move_player(hvel, move_in, delta)
+	_q = _pf("движение героя", _q)
 	if scr != "play":
 		return
 	var moving := wish.length() * (spd / MOVE_SPEED)
@@ -378,8 +382,11 @@ func _physics_process(delta: float) -> void:
 		_do_melee_hit()
 	swing_t = maxf(0.0, swing_t - delta * 2.2 * _hero_k())
 
+	_q = Time.get_ticks_usec()
 	_update_flow(delta)
+	_q = _pf("поток (путь врагов)", _q)
 	_update_enemies(delta)
+	_q = _pf("враги (ИИ)", _q)
 	if scr != "play":
 		return
 	_update_projectiles(delta)
@@ -394,8 +401,10 @@ func _physics_process(delta: float) -> void:
 	_update_hunts(delta)
 	if scr != "play" or falling > 0.0:
 		return
+	_q = Time.get_ticks_usec()
 	_update_orbs(delta)
 	cur_interact = _find_interact()
+	_pf("подбор / взаимодействие", _q)
 	reveal_t -= delta
 	if reveal_t <= 0.0:
 		reveal_t = 0.15
@@ -438,18 +447,25 @@ func _process(_d: float) -> void:
 		if anim_tick:
 			_anim_acc = fmod(_anim_acc, 1.0 / float(CFG.anim_fps))
 	_flurry_tick()
+	var _q := Time.get_ticks_usec()
 	_tp_update(_d)
+	_q = _pf("герой 3-е лицо (скелет)", _q)
 	if not _orbit_on() and cam != null:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
 	_world_tick(_d)
+	_q = _pf("мир (чанки, день/ночь, птица)", _q)
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()
+	_q = _pf("объёмные спрайты", _q)
 	_mob3d_update(_d)
+	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()
+	_q = _pf("интерфейс", _q)
+	_perf_tick(_d)
 	if inv_root.visible and held_icon.visible:
 		held_icon.position = inv_root.get_local_mouse_position() - Vector2(22, 22)
 	if inv_root.visible and (not held.is_empty()) != held_icon.visible:
@@ -987,3 +1003,70 @@ func _audio_ctx(delta: float) -> void:
 	elif _combat_t > 0.0 and not Audio.streams("combat", "music").is_empty():
 		mus = "combat"
 	Audio.set_context(mus, amb)
+
+# ───── F3: ЗАМЕР СКОРОСТИ ─────
+# Кадры в секунду, время кадра, вызовы отрисовки и что в коде дольше всего (среднее за полсекунды).
+# Если на Mac где-то тормозит — нажми F3 и пришли скриншот: будет видно, что именно виновато.
+var _perf_on := false
+var _perf := {}
+var _perf_t := 0.0
+var _perf_n := 0
+var _perf_lbl: Label
+
+func _pf(name: String, t0: int) -> int:
+	var t := Time.get_ticks_usec()
+	if _perf_on:
+		_perf[name] = int(_perf.get(name, 0)) + t - t0
+	return t
+
+func _perf_toggle() -> void:
+	_perf_on = not _perf_on
+	_perf.clear()
+	_perf_n = 0
+	if _perf_lbl == null:
+		_perf_lbl = Label.new()
+		_perf_lbl.position = Vector2(12, 120)
+		_perf_lbl.add_theme_font_size_override("font_size", 15)
+		_perf_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
+		_perf_lbl.add_theme_constant_override("outline_size", 5)
+		_perf_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		overlay.add_child(_perf_lbl)
+	_perf_lbl.visible = _perf_on
+	_perf_lbl.text = "замер…"
+
+func _perf_tick(delta: float) -> void:
+	if not _perf_on:
+		return
+	_perf_n += 1
+	_perf_t += delta
+	if _perf_t < 0.5:
+		return
+	var vp := get_viewport().get_viewport_rid()
+	var vis := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
+	var shd := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+	var awake := 0
+	var shown := 0
+	for e: Dictionary in enemies:
+		if int(e.get("zz", 0)) == 0:
+			awake += 1
+		var en: Node3D = e["node"]
+		if is_instance_valid(en) and en.visible:
+			shown += 1
+	var lines: Array[String] = []
+	lines.append("FPS %d   кадр %.1f мс   код %.1f мс   физика %.1f мс" % [Engine.get_frames_per_second(), _perf_t * 1000.0 / _perf_n,
+		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [
+		RenderingServer.viewport_get_render_info(vp, vis, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		RenderingServer.viewport_get_render_info(vp, shd, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		RenderingServer.viewport_get_render_info(vp, vis, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME),
+		RenderingServer.viewport_get_render_info(vp, vis, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+	lines.append("видеопамять %d МБ   врагов: %d всего, %d видно, %d не спят" % [
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), enemies.size(), shown, awake])
+	var ks := _perf.keys()
+	ks.sort_custom(func(a: String, b: String) -> bool: return int(_perf[a]) > int(_perf[b]))
+	for k: String in ks.slice(0, 6):
+		lines.append("  %-30s %.2f мс" % [k, float(_perf[k]) / 1000.0 / _perf_n])
+	_perf_lbl.text = "\n".join(lines)
+	_perf.clear()
+	_perf_n = 0
+	_perf_t = 0.0

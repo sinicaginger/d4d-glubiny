@@ -256,23 +256,37 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 			m.position.y = sin(t * 7.0) * 0.06
 			m.rotation.x = 0.3 * mv + att * 0.4
 		_:
-			for ch in m.get_children():
-				var n := String(ch.name)
-				var c := ch as Node3D
-				if n.begins_with("Leg"):
-					var k := n.trim_prefix("Leg")
-					var i := int(k) if k.is_valid_int() else (0 if k == "L" else 1)
-					var odd := (i % 2 == 0) != ((i / 2) % 2 == 0)
-					if shape == "bug":
-						c.rotation.y = (sw if odd else -sw) * 0.6
-						c.rotation.z = absf(sin(ph + (0.0 if odd else PI))) * 0.2 * mv * (1.0 if i % 2 == 0 else -1.0)
-					else:
-						c.rotation.x = sw if odd else -sw
-				elif n == "ArmL":
-					c.rotation.x = -sw * 0.8 - att * 2.2
-				elif n == "ArmR":
-					c.rotation.x = sw * 0.8 - att * 2.2
-				elif n == "Tail":
-					c.rotation.y = sin(t * 3.0) * 0.4
+			# роли частей считаются один раз (раньше — разбор имён каждый кадр у каждого моба)
+			var parts: Array = m.get_meta("parts", [])
+			if parts.is_empty():
+				for ch in m.get_children():
+					var n := String(ch.name)
+					if n.begins_with("Leg"):
+						var k := n.trim_prefix("Leg")
+						var i := int(k) if k.is_valid_int() else (0 if k == "L" else 1)
+						var odd := (i % 2 == 0) != ((i / 2) % 2 == 0)
+						parts.append([ch, 1, odd, 1.0 if i % 2 == 0 else -1.0])
+					elif n == "ArmL":
+						parts.append([ch, 2, false, -1.0])
+					elif n == "ArmR":
+						parts.append([ch, 2, false, 1.0])
+					elif n == "Tail":
+						parts.append([ch, 3, false, 0.0])
+				m.set_meta("parts", parts)
+			var bug := shape == "bug"
+			for pr: Array in parts:
+				var c: Node3D = pr[0]
+				match int(pr[1]):
+					1:
+						var odd: bool = pr[2]
+						if bug:
+							c.rotation.y = (sw if odd else -sw) * 0.6
+							c.rotation.z = absf(sin(ph + (0.0 if odd else PI))) * 0.2 * mv * float(pr[3])
+						else:
+							c.rotation.x = sw if odd else -sw
+					2:
+						c.rotation.x = float(pr[3]) * sw * 0.8 - att * 2.2
+					3:
+						c.rotation.y = sin(t * 3.0) * 0.4
 			m.position.y = absf(sin(ph)) * 0.05 * mv
 			m.rotation.x = -att * 0.25

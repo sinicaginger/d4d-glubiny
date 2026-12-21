@@ -32,6 +32,7 @@ func _ready() -> void:
 	load_game()
 	apply_settings()
 	get_tree().node_added.connect(_glass_node)
+	get_tree().node_added.connect(_light_node)
 	_apply_ui_font()
 	_apply_render_scale()
 
@@ -67,6 +68,18 @@ func _apply_ui_font() -> void:
 # материал scenes/ui/glass.tres, если у узла нет своего материала и нет метки no_glass.
 # Ячейки инвентаря помечены glass_slot и стеклянные только при ui_glass_slots.
 const GLASS_MAT := preload("res://scenes/ui/glass.tres")
+
+# дальние огни гаснут (game_config light_fade) — Forward+ не считает их для каждого пикселя
+func _light_node(n: Node) -> void:
+	if not (n is OmniLight3D or n is SpotLight3D) or cfg == null or cfg.light_fade <= 0.0:
+		return
+	var l := n as Light3D
+	if l.distance_fade_enabled:
+		return
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = cfg.light_fade
+	l.distance_fade_length = cfg.light_fade * 0.25
+	l.distance_fade_shadow = cfg.light_fade * 0.5
 
 func _glass_node(n: Node) -> void:
 	if cfg == null or not cfg.ui_glass:

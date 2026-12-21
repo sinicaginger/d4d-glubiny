@@ -433,8 +433,10 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	holder.add_child(m)
 	root.add_child(holder)
 	spr.material_override = _mob3d_hide_mat()   # картинку не рисуем (transparency не везде действует)
+	spr.layers = 0   # и не отдаём её в отрисовку вовсе: ни камера, ни тени её не видят (экономия вызовов отрисовки)
 	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	spr.set_meta("no_vs", true)
+	e["m3d_slot"] = randi() % 3
 	var sh := root.get_node_or_null("Shadow")
 	if sh != null:
 		(sh as Node3D).visible = false
@@ -444,6 +446,8 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	e["m3d_prev"] = root.global_position if root.is_inside_tree() else Vector3.INF
 
 var _mob3d_hide: ShaderMaterial
+var _m3d_frame := 0
+
 func _mob3d_hide_mat() -> ShaderMaterial:
 	if _mob3d_hide == null:
 		var sh := Shader.new()
@@ -453,29 +457,44 @@ func _mob3d_hide_mat() -> ShaderMaterial:
 	return _mob3d_hide
 
 func _mob3d_update(delta: float) -> void:
+	# покадровые анимации с «пошаговым» anim_fps — только на тиках, как у спрайтов
+	if CFG.anim_fps > 0 and not anim_tick:
+		return
 	var t := float(Time.get_ticks_msec()) * 0.001
+	var pp := player.global_position
+	_m3d_frame += 1
 	for e: Dictionary in enemies:
 		if not e.has("m3d"):
 			continue
 		var root: Node3D = e["node"]
 		if not is_instance_valid(root) or not root.visible:
 			continue
+		var p := root.global_position
+		# дальние (> mob_anim_far м) двигают лапами реже — на таком расстоянии разницы не видно
+		var dt := delta
+		var far := CFG.mob_anim_far > 0.0 and p.distance_squared_to(pp) > CFG.mob_anim_far * CFG.mob_anim_far
+		if far:
+			var acc := float(e.get("m3d_acc", 0.0)) + delta
+			if (_m3d_frame + int(e.get("m3d_slot", 0))) % 3 != 0:
+				e["m3d_acc"] = acc
+				continue
+			dt = acc
+			e["m3d_acc"] = 0.0
 		var m: Node3D = e["m3d"]
 		var hold: Node3D = e["m3d_h"]
-		var p := root.global_position
 		var prev: Vector3 = e["m3d_prev"]
-		var v := Vector3.ZERO if prev == Vector3.INF or delta <= 0.0 else (p - prev) / delta
+		var v := Vector3.ZERO if prev == Vector3.INF or dt <= 0.0 else (p - prev) / dt
 		e["m3d_prev"] = p
 		v.y = 0.0
 		var spd := minf(v.length(), 12.0)
-		e["m3d_ph"] = float(e["m3d_ph"]) + delta * (3.0 + spd * 2.6)
+		e["m3d_ph"] = float(e["m3d_ph"]) + dt * (3.0 + spd * 2.6)
 		# смотрит, куда идёт; стоит — на героя
-		var dir := v if spd > 0.3 else (player.global_position - p)
+		var dir := v if spd > 0.3 else (pp - p)
 		dir.y = 0.0
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)
-			hold.rotation.y = lerp_angle(hold.rotation.y, yaw, minf(1.0, delta * 10.0))
-		var st := String(e.get("state", ""))
+			hold.rotation.y = lerp_angle(hold.rotation.y, yaw, minf(1.0, dt * 10.0))
+		var st: String = e.get("state", "")
 		var att := 0.0
 		if st == "windup":
 			att = 0.6
@@ -484,8 +503,10 @@ func _mob3d_update(delta: float) -> void:
 		MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
 		var spr: Sprite3D = e["spr"]
 		var md := spr.modulate
-		for ch in m.get_children():
-			(ch as GeometryInstance3D).set_instance_shader_parameter("mod", md)
+		if md != e.get("m3d_mod", Color(-1, 0, 0)):   # цвет (вспышка от удара) — только когда поменялся
+			e["m3d_mod"] = md
+			for ch in m.get_children():
+				(ch as GeometryInstance3D).set_instance_shader_parameter("mod", md)
 		hold.scale = spr.scale   # смерть, рывки и т. п. масштабируют спрайт
 
 func _auto_ai(kind: String) -> String:
@@ -939,7 +960,10 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	var hurt := float(e["hp"]) < float(e["max_hp"]) - 0.01
 	bar.visible = near and (CFG.plate_hp_always or t > 0.0 or hurt)
 	if bar.visible:
-		bar.set_instance_shader_parameter("frac", clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0))
+		var fr := clampf(float(e["hp"]) / maxf(1.0, float(e["max_hp"])), 0.0, 1.0)
+		if fr != float(e.get("plate_fr", -1.0)):
+			e["plate_fr"] = fr
+			bar.set_instance_shader_parameter("frac", fr)
 
 const FAR_SKIP := 70.0   # м: дальше враги спят и не рисуются (на поверхности их сотни)
 var _att_prev := 0
@@ -1010,7 +1034,10 @@ func _update_enemies(delta: float) -> void:
 		to_p.y = 0.0
 		var dist := to_p.length()
 		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"])):
-			continue   # далёкие спокойные стоят на месте
+			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
+			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
+				e["zz"] = 2 + (i % 3)
+			continue
 		var dir := to_p.normalized() if dist > 0.01 else Vector3.FORWARD
 		var rad: float = e["rad"]
 		var kind: String = e["kind"]
