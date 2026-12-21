@@ -1,0 +1,71 @@
+[gd_scene format=3 uid="uid://dupvy545ninao"]
+
+[ext_resource type="Shader" uid="uid://c3in2tf8vbvpm" path="res://world/blur_panel.gdshader" id="1_laex7"]
+[ext_resource type="Script" uid="uid://ck4x07t6wqasc" path="res://ui/slot.gd" id="1_mityc"]
+[ext_resource type="FontFile" uid="uid://bgrk7oyyd5vy5" path="res://ui/fonts/CormorantGaramond-SemiBold.ttf" id="3_q3y4y"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_o6csg"]
+shader = ExtResource("1_laex7")
+shader_parameter/blur_amount = 5.7710002741225
+shader_parameter/tint_color = Color(0, 0, 0, 0.3)
+shader_parameter/border_color = Color(1, 1, 1, 1)
+shader_parameter/border_width = 2.0
+shader_parameter/corner_radius = 4.542000215745
+shader_parameter/shadow_color = Color(0, 0, 0, 0.5)
+shader_parameter/shadow_size = 13.5930006456675
+shader_parameter/shadow_offset = Vector2(0, 4)
+shader_parameter/shadow_margin = 0.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o6csg"]
+bg_color = Color(0, 0, 0, 1)
+
+[node name="Slot" type="Panel" unique_id=2081133952]
+material = SubResource("ShaderMaterial_o6csg")
+custom_minimum_size = Vector2(82, 82)
+custom_maximum_size = Vector2(82, 82)
+offset_right = 82.0
+offset_bottom = 82.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_o6csg")
+script = ExtResource("1_mityc")
+
+[node name="ColorRect" type="ColorRect" parent="." unique_id=1836475713]
+visible = false
+modulate = Color(1, 1, 1, 0.30588236)
+layout_mode = 0
+offset_right = 64.0
+offset_bottom = 65.454544
+mouse_filter = 2
+
+[node name="TextureRect" type="TextureRect" parent="." unique_id=125157478]
+custom_minimum_size = Vector2(82, 82)
+custom_maximum_size = Vector2(82, 82)
+layout_mode = 0
+offset_left = 11.0
+offset_top = 11.0
+offset_right = 93.0
+offset_bottom = 93.0
+scale = Vector2(0.75, 0.75)
+mouse_filter = 2
+
+[node name="LabelCount" type="Label" parent="." unique_id=2049414063]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 38.0
+offset_right = 18.0
+offset_bottom = 78.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("3_q3y4y")
+theme_override_font_sizes/font_size = 32
+text = "1"
+
+[node name="LabelKey" type="Label" parent="." unique_id=1625050237]
+visible = false
+layout_mode = 0
+offset_left = 0.99999994
+offset_top = -0.99999994
+offset_right = 38.0
+offset_bottom = 87.0
+scale = Vector2(0.1, 0.1)
+theme_override_constants/outline_size = 40
+theme_override_font_sizes/font_size = 64
+text = "0"

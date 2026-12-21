@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://otlxy57kk0cg"]
+
+[ext_resource type="PackedScene" uid="uid://du8mpbskg6ddq" path="res://models/grass.glb" id="1_lkxx6"]
+[ext_resource type="Texture2D" uid="uid://c4ggdp0kg5wjk" path="res://addons/simplegrasstextured/textures/grassbushcc008.png" id="2_2gf07"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sj7m4"]
+transparency = 1
+albedo_texture = ExtResource("2_2gf07")
+
+[sub_resource type="QuadMesh" id="QuadMesh_o6csg"]
+material = SubResource("StandardMaterial3D_sj7m4")
+
+[node name="GrassModelScene" type="Node3D" unique_id=930505764]
+
+[node name="grass" parent="." unique_id=2105006892 instance=ExtResource("1_lkxx6")]
+transform = Transform3D(0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1, 0, 0, 0)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=547112013]
+transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0, 0.14934888, 0)
+visible = false
+mesh = SubResource("QuadMesh_o6csg")

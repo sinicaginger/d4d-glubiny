@@ -1,23 +1,21 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dh0x6gjluhwln"]
 
-[ext_resource type="Texture2D" path="res://sprites/shadow.png" id="sh"]
+[ext_resource type="Texture2D" uid="uid://ctn1khea4uekb" path="res://sprites/shadow.png" id="sh"]
 
-[node name="Enemy" type="Node3D"]
+[node name="Enemy" type="Node3D" unique_id=1369165059]
 
-[node name="Sprite" type="Sprite3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6000, 0)
-pixel_size = 0.07000
+[node name="Sprite" type="Sprite3D" parent="." unique_id=1820937294]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+pixel_size = 0.07
 billboard = 1
 shaded = true
 alpha_cut = 1
 texture_filter = 0
 
-[node name="Shadow" type="Sprite3D" parent="."]
+[node name="Shadow" type="Sprite3D" parent="." unique_id=34347817]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, 0)
 modulate = Color(1, 1, 1, 0.75)
-pixel_size = 0.05000
-shaded = false
+pixel_size = 0.05
 texture_filter = 0
 render_priority = -1
 texture = ExtResource("sh")
-

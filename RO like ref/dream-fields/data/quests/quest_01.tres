@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="QuestData" format=3 uid="uid://uabjwbsnl2q0"]
+
+[ext_resource type="Script" uid="uid://cvtjfgjo453n4" path="res://data/items/item_data.gd" id="1_gg3oo"]
+[ext_resource type="Resource" uid="uid://bj6noed38cnfw" path="res://data/items/health_potion_item.tres" id="2_yqh1p"]
+[ext_resource type="Resource" uid="uid://d2i06xypx874g" path="res://data/items/test_item.tres" id="3_22ihu"]
+[ext_resource type="Script" uid="uid://dv2w85b8kaala" path="res://data/quests/quest_data.gd" id="4_mnn5o"]
+[ext_resource type="Resource" uid="uid://vnpfg50nooga" path="res://data/quests/quest_02.tres" id="4_yqh1p"]
+
+[resource]
+script = ExtResource("4_mnn5o")
+quest_name = "Awakening"
+quest_text = "???
+Finally... You are awake. It's been so long...
+I have been waiting for you. Don't ask me how I knew you would come. It's just... sometimes the heart knows what the mind does not.
+A new path lies before you.
+And you will have to take the first step yourself.
+
+Small creatures live around these parts that love to chew on lush grass.
+
+Bring me 10 blades of lush grass. I think that would be a good start."
+quest_text_ru = ""
+in_progress_text = "Let's see... There's not enough of items, brother!"
+completed_text = "???
+Ты вернулся.
+И даже принёс всё, что я просила.
+Хорошая работа.
+Кажется, ты быстрее освоился, чем я ожидала...
+
+Возьми это зелье. Оно тебе пригодится."
+needed_items = Dictionary[ExtResource("1_gg3oo"), int]({
+ExtResource("3_22ihu"): 2
+})
+item_reward = Dictionary[ExtResource("1_gg3oo"), int]({
+ExtResource("2_yqh1p"): 5
+})
+next_quest = ExtResource("4_yqh1p")
+metadata/_custom_type_script = "uid://dv2w85b8kaala"

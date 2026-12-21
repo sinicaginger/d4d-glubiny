@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://bj6noed38cnfw"]
+
+[ext_resource type="Texture2D" uid="uid://ymxy56uk6lbo" path="res://data/items/health_potion.png" id="1_226t2"]
+[ext_resource type="Script" uid="uid://cvtjfgjo453n4" path="res://data/items/item_data.gd" id="2_agemq"]
+
+[resource]
+script = ExtResource("2_agemq")
+item_name = "Health Potion"
+item_sprite = ExtResource("1_226t2")
+description = "Health Potion"
+metadata/_custom_type_script = "uid://cvtjfgjo453n4"

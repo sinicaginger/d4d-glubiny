@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://ohelomnetrl5"]
+
+[ext_resource type="Shader" uid="uid://bc2osi2e2fxo4" path="res://world/test_terrain_smooth.gdshader" id="1_pngol"]
+[ext_resource type="Texture2D" uid="uid://dm152bnrtdsmy" path="res://blender_textures/double_texture_grass_text.jpg" id="2_ldj5i"]
+[ext_resource type="Texture2D" uid="uid://pau2h346oas5" path="res://blender_textures/grass_2.jpeg" id="3_e5or1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_pngol")
+shader_parameter/texture_grass = ExtResource("3_e5or1")
+shader_parameter/texture_dirt = ExtResource("2_ldj5i")
+shader_parameter/uv_scale = 20.0

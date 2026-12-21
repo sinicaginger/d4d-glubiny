@@ -1,0 +1,9 @@
+[gd_resource type="LabelSettings" format=3 uid="uid://doivmhi3cimhc"]
+
+[ext_resource type="FontFile" uid="uid://pl0qspcpd34f" path="res://ui/fonts/CormorantGaramond-Bold.ttf" id="1_x7wv2"]
+
+[resource]
+font = ExtResource("1_x7wv2")
+font_size = 38
+outline_size = 15
+outline_color = Color(0, 0, 0, 1)

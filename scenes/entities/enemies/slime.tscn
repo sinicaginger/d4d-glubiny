@@ -1,25 +1,23 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://cq8soyk16xpx7"]
 
-[ext_resource type="Texture2D" path="res://sprites/shadow.png" id="sh"]
-[ext_resource type="Texture2D" path="res://sprites/slime.png" id="tex"]
+[ext_resource type="Texture2D" uid="uid://ctn1khea4uekb" path="res://sprites/shadow.png" id="sh"]
+[ext_resource type="Texture2D" uid="uid://u3khr2akovpv" path="res://sprites/slime.png" id="tex"]
 
-[node name="slime" type="Node3D"]
+[node name="slime" type="Node3D" unique_id=532100807]
 
-[node name="Sprite" type="Sprite3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4250, 0)
-pixel_size = 0.02656
+[node name="Sprite" type="Sprite3D" parent="." unique_id=423151075]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9220353, 0)
+pixel_size = 0.06
 billboard = 1
 shaded = true
 alpha_cut = 1
 texture_filter = 0
 texture = ExtResource("tex")
 
-[node name="Shadow" type="Sprite3D" parent="."]
+[node name="Shadow" type="Sprite3D" parent="." unique_id=344323421]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, 0)
 modulate = Color(1, 1, 1, 0.75)
-pixel_size = 0.05000
-shaded = false
+pixel_size = 0.05
 texture_filter = 0
 render_priority = -1
 texture = ExtResource("sh")
-

@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://1o061ctgi82f"]
+
+[ext_resource type="Texture2D" uid="uid://nf0t4nxb3byo" path="res://world/palm.png" id="1_ebwso"]
+[ext_resource type="Texture2D" uid="uid://cnwkkq4144e4g" path="res://fx/light.png" id="2_a8q3p"]
+
+[node name="Sprite3D" type="Sprite3D" unique_id=2027938562]
+cast_shadow = 0
+offset = Vector2(0, 50)
+pixel_size = 0.08
+billboard = 1
+alpha_cut = 2
+render_priority = 10
+texture = ExtResource("1_ebwso")
+
+[node name="Shadow" type="Sprite3D" parent="." unique_id=885739898]
+transform = Transform3D(2, 0, 0, 0, -8.742278e-08, -2, 0, 2, -8.742278e-08, 0.18940258, -0.7212141, 0)
+modulate = Color(0, 0, 0, 0.8117647)
+pixel_size = 0.003
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("2_a8q3p")

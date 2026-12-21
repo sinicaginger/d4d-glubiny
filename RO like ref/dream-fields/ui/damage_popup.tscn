@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://brpxtqjhqa8w"]
+
+[ext_resource type="Script" uid="uid://c30hitfbmfjul" path="res://ui/damage_popup.gd" id="1_lhift"]
+[ext_resource type="FontFile" uid="uid://pl0qspcpd34f" path="res://ui/fonts/CormorantGaramond-Bold.ttf" id="2_np4l2"]
+
+[node name="DamagePopup" type="Node3D" unique_id=153123035]
+script = ExtResource("1_lhift")
+
+[node name="Label3D" type="Label3D" parent="." unique_id=1549734241]
+pixel_size = 0.01
+billboard = 1
+font = ExtResource("2_np4l2")
+font_size = 130

@@ -25,8 +25,9 @@ fog_color = Color(0.38, 0.608, 1, 1)
 ambient_color = Color(0.725, 0.85, 1, 1)
 ambient_energy = 0.68
 sun_color = Color(1, 0.811, 0.236, 1)
-sun_energy = 1.6
+sun_energy = 1.0
 sun_height = 29.0
+exposure = 0.66
 
 [sub_resource type="Resource" id="dusk"]
 script = ExtResource("2")

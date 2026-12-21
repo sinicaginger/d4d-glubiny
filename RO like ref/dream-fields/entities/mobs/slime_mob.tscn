@@ -1,0 +1,82 @@
+[gd_scene format=3 uid="uid://wvs3upyyc2kj"]
+
+[ext_resource type="Script" uid="uid://da0htn8phkvtt" path="res://entities/mobs/mob.gd" id="1_54tdc"]
+[ext_resource type="Texture2D" uid="uid://hq1r0rqtopci" path="res://icon.svg" id="4_yxjit"]
+[ext_resource type="Texture2D" uid="uid://voapqdrydtds" path="res://entities/mobs/test_sprites/slime.png" id="5_54tdc"]
+[ext_resource type="Texture2D" uid="uid://dmmxarjwv0o1" path="res://entities/mobs/test_sprites/slime_x3.png" id="6_ffpry"]
+[ext_resource type="Script" uid="uid://bqcuv4btcii6p" path="res://entities/mobs/mob_sprite.gd" id="6_siy46"]
+[ext_resource type="Texture2D" uid="uid://cnwkkq4144e4g" path="res://fx/light.png" id="6_x1oix"]
+[ext_resource type="FontFile" uid="uid://pl0qspcpd34f" path="res://ui/fonts/CormorantGaramond-Bold.ttf" id="9_nmxuq"]
+[ext_resource type="Script" uid="uid://0kgpswexveic" path="res://world/grid_agent.gd" id="10_gridagent"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_o6csg"]
+
+[node name="Mob" type="CharacterBody3D" unique_id=1558855973 groups=["mob"]]
+collision_layer = 2
+collision_mask = 3
+script = ExtResource("1_54tdc")
+display_name = "Slimer"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1003821786]
+shape = SubResource("CapsuleShape3D_o6csg")
+
+[node name="Sprite3D" type="Sprite3D" parent="." unique_id=177808548]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.36420035, 0)
+visible = false
+billboard = 1
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("4_yxjit")
+
+[node name="Sprite3D2" type="Sprite3D" parent="." unique_id=1472974116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0040431023, -0.26027423, 0)
+pixel_size = 0.012
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 1
+texture = ExtResource("6_ffpry")
+script = ExtResource("6_siy46")
+
+[node name="Sprite3D3" type="Sprite3D" parent="." unique_id=1060567856]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0040431023, -0.30772674, 0)
+visible = false
+pixel_size = 0.035
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 1
+texture = ExtResource("5_54tdc")
+script = ExtResource("6_siy46")
+
+[node name="Label3D2" type="Label3D" parent="." unique_id=1842895639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7598166, 0)
+visible = false
+pixel_size = 0.003
+billboard = 1
+text = "Oni"
+font = ExtResource("9_nmxuq")
+font_size = 120
+outline_size = 30
+
+[node name="GridAgent" type="Node" parent="." unique_id=1763124252]
+process_physics_priority = 10
+script = ExtResource("10_gridagent")
+pathfind = false
+
+[node name="Shadow" type="Sprite3D" parent="." unique_id=261972500]
+transform = Transform3D(2, 0, 0, 0, -8.742278e-08, -2, 0, 2, -8.742278e-08, 0, -0.983, 0)
+modulate = Color(0, 0, 0, 0.5764706)
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("6_x1oix")
+
+[node name="HPBarMarker" type="Marker3D" parent="." unique_id=6741248]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="NameMarker" type="Marker3D" parent="." unique_id=1237496863]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0.49181557, 0)

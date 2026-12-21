@@ -1,0 +1,32 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://d3segghrf50qw"]
+
+[ext_resource type="Shader" uid="uid://d2remvhjbo2kk" path="res://lol/sha_grass.gdshader" id="1_01r0d"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_37a3j"]
+noise_type = 2
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_o6csg"]
+noise = SubResource("FastNoiseLite_37a3j")
+seamless = true
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_01r0d")
+shader_parameter/color_top = Color(0.4062396, 0.53589857, 0.27235216, 1)
+shader_parameter/color_bottom = Color(0.030427648, 0.31650847, 0.23749882, 1)
+shader_parameter/shadow_threshold = -1.0
+shader_parameter/shadow_softness = 0.09200000437
+shader_parameter/backlight_str = 0.5290000251275
+shader_parameter/specular_strength = 0.5
+shader_parameter/specular_shininess = 32.0
+shader_parameter/flatten_radius = 2.05000003054746
+shader_parameter/flatten_strength = 2.5
+shader_parameter/flatten_floor = 0.45000000670554
+shader_parameter/max_distance = 27.0
+shader_parameter/fade_distance = 12.0
+shader_parameter/deg_sway_pitch = 150.0
+shader_parameter/deg_sway_yaw = 150.0
+shader_parameter/wind_scale = 0.08
+shader_parameter/wind_speed = 0.02
+shader_parameter/wind_direction = Vector3(0, 0, 1)
+shader_parameter/wind_noise_texture = SubResource("NoiseTexture2D_o6csg")
