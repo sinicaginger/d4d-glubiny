@@ -194,6 +194,7 @@ func load_game() -> void:
 func save_game() -> void:
 	if world_slot != "":
 		# в мире: всё — в файл мира, а настройки и «последний мир» — в общий файл
+		DirAccess.make_dir_recursive_absolute(WORLDS_DIR)
 		var wf := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
 		if wf:
 			wf.store_var(sv)
@@ -216,6 +217,10 @@ func save_game() -> void:
 const WORLDS_DIR := "user://worlds"
 const GLOBAL_KEYS := ["sens", "fov", "full"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
+var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_seed): героя не сохраняем
+var pending_set := false      # внешность выбрана в мире-фоне — отдать новому герою настоящего мира
+var pending_look := {}
+var pending_name := ""
 
 func _read(path: String) -> Dictionary:
 	if FileAccess.file_exists(path):
@@ -298,6 +303,15 @@ func enter_world(slot: String, cls := -1) -> void:
 	sv["world"] = w
 	world = apply_world_opts(load("res://config/world.tres") as WorldDef)
 	save_game()
+	# новый герой и задан сид фона (game_config char_create_seed): сначала окно создания в мире-фоне,
+	# потом (_close_create) — снова сюда, уже с выбранной внешностью
+	var cid := String((classes[cls]["def"] as HeroClassDef).id) if cls >= 0 and cls < classes.size() else ""
+	var hs: Dictionary = sv.get("heroes", {}) if sv.get("heroes") is Dictionary else {}
+	create_backdrop = false
+	if cfg.char_create and cfg.char_create_seed > 0 and not hs.has(cid) and not pending_set and world != null:
+		create_backdrop = true
+		world = world.duplicate() as WorldDef
+		world.world_seed = cfg.char_create_seed
 	start_world(cls)
 
 ## вернуться из мира (главное меню): сохранить мир, дальше — общий файл

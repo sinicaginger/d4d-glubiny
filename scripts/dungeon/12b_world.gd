@@ -50,7 +50,7 @@ var _create_tp := false
 var _create_lamp: OmniLight3D = null
 
 func _hero_save() -> void:
-	if not world_on:
+	if not world_on or Game.create_backdrop:   # мир-фон окна создания героя не сохраняется
 		return
 	if not (sv.get("heroes") is Dictionary):
 		sv["heroes"] = {}
@@ -73,6 +73,12 @@ func _hero_load() -> void:
 	hero_look_d = (h.get("look", {}) as Dictionary).duplicate() if h.get("look") is Dictionary else {}
 	hero_name = String(h.get("name", ""))
 	_need_create = h.is_empty() and CFG.char_create
+	if h.is_empty() and Game.pending_set and not Game.create_backdrop:
+		# внешность выбрана в мире-фоне (char_create_seed)
+		hero_look_d = Game.pending_look.duplicate()
+		hero_name = Game.pending_name
+		Game.pending_set = false
+		_need_create = false
 	if h.is_empty():
 		if seed == 0:
 			seed = randi() % 1000000 + 1
@@ -1383,6 +1389,14 @@ func _open_create() -> void:
 func _close_create(d: Dictionary, nm: String) -> void:
 	hero_look_d = d
 	hero_name = nm
+	if Game.create_backdrop:
+		# это был мир-фон: теперь настоящий мир, герой получит выбранную внешность
+		Game.create_backdrop = false
+		Game.pending_set = true
+		Game.pending_look = d.duplicate()
+		Game.pending_name = nm
+		Game.enter_world(Game.world_slot, cls)
+		return
 	create_ui.hide()
 	if _create_lamp != null and is_instance_valid(_create_lamp):
 		_create_lamp.queue_free()
@@ -1403,12 +1417,14 @@ func _hero_relook() -> void:
 
 # камера спереди: герой в левой части экрана, справа — окно
 func _create_camera() -> void:
-	# куда смотрит лицо модели (у модели со скелетом front_z: лицо к +Z, иначе к −Z), без учёта поворота мышью
-	var fw := Basis(Vector3.UP, _create_yaw + PI) * Vector3(0, 0, 1)
+	# куда смотрит лицо модели (у модели со скелетом front_z: лицо к +Z, иначе к −Z), без учёта поворота мышью;
+	# char_create_yaw — обойти героя камерой (0 — спереди)
+	var yaw := _create_yaw + PI + deg_to_rad(CFG.char_create_yaw)
+	var fw := Basis(Vector3.UP, yaw) * Vector3(0, 0, 1)
 	var model := tp_root.get_node_or_null("Model") as Node3D
 	if model != null:
 		var fz: Variant = model.get("front_z")
-		fw = Basis(Vector3.UP, _create_yaw + PI) * (model.basis * Vector3(0, 0, -1.0 if fz == false else 1.0))
+		fw = Basis(Vector3.UP, yaw) * (model.basis * Vector3(0, 0, -1.0 if fz == false else 1.0))
 	fw.y = 0.0
 	fw = fw.normalized()
 	var cam_right := Vector3.UP.cross(fw).normalized()
@@ -1419,6 +1435,11 @@ func _create_camera() -> void:
 	var look := feet + Vector3.UP * CFG.char_create_look_y + sh
 	cam.global_transform = Transform3D(Basis(), cp).looking_at(look, Vector3.UP)
 	tp_root.visible = true
+	if CFG.char_create_fov > 0.0:
+		cam.fov = CFG.char_create_fov
+	if CFG.char_create_hour >= 0.0:
+		day_time = fposmod(CFG.char_create_hour / 24.0, 1.0)
+		_day_tick(0.0)
 	# подсветка спереди (солнце может быть за спиной героя) — только пока открыто окно
 	if CFG.char_create_light > 0.0:
 		if _create_lamp == null or not is_instance_valid(_create_lamp):

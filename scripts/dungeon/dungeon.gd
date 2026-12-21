@@ -71,6 +71,9 @@ func _menu_input(ev: InputEvent) -> void:
 # ───────────────────────── ВВОД ─────────────────────────
 
 func _input(event: InputEvent) -> void:
+	# окна без паузы (inv_live): мышь крутит камеру везде, и над окнами тоже; не крутим, только пока тащим окно
+	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and _win_drag_off.x < 0.0:
+		_mouse_look((event as InputEventMouseMotion).relative)
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
