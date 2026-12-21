@@ -807,7 +807,7 @@ func _update_traps(delta: float) -> void:
 				last_hit_by = "шипы"
 				tr["hit"] = true
 				_hurt_player((4.0 + float(floor_level)) * (2.5 if fixed else 1.0), player.global_position + Vector3(0, -1, 0), {}, false)
-				if scr != "play":
+				if not _live():
 					return
 			for e: Dictionary in enemies:
 				var en: Node3D = e["node"]

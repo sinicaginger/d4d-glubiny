@@ -178,6 +178,20 @@ func _slot_style(sel: bool) -> StyleBoxFlat:
 	sb.set_corner_radius_all(4)
 	return sb
 
+# окно инвентаря: полупрозрачная панель с рамкой; тянется за верхнюю полосу (заголовок)
+func _mk_window(nm: String, sz: Vector2) -> Panel:
+	var w := Panel.new()
+	w.name = nm
+	w.size = sz
+	var ws := StyleBoxFlat.new()
+	ws.bg_color = Color(0, 0, 0, 0.45)
+	ws.border_color = Color(1, 1, 1)
+	ws.set_border_width_all(1)
+	ws.set_corner_radius_all(10)
+	w.add_theme_stylebox_override("panel", ws)
+	w.gui_input.connect(_win_drag.bind(w))
+	return w
+
 func _mk_slot(parent: Control, pos: Vector2, sz: float, interactive: bool) -> Dictionary:
 	var p := Panel.new()
 	p.set_meta("glass_slot", true)
@@ -232,71 +246,94 @@ func _init_inventory() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	inv_root.add_child(dim)
-	var win := Panel.new()
-	win.name = "win"
-	win.size = Vector2(780, 580)
-	var ws := StyleBoxFlat.new()
-	ws.bg_color = Color(0, 0, 0, 0.45)
-	ws.border_color = Color(1, 1, 1)
-	ws.set_border_width_all(1)
-	ws.set_corner_radius_all(10)
-	win.add_theme_stylebox_override("panel", ws)
-	inv_root.add_child(win)
+	# два окна: «Персонаж» (экипировка, характеристики, реликвии забега / товары торговца) и «Рюкзак» (вещи, хотбар).
+	# Окна таскаются за заголовок; где поставила — там и откроются (game_config inv_live — игра не останавливается).
 	var dark := Color(0.92, 0.92, 0.92)
-	inv_title = _mk_label(Vector2(16, 8), 20, win, dark, false)
-	var pos_eq := {"head": Vector2(16, 44), "body": Vector2(16, 100), "feet": Vector2(16, 156),
-		"shield": Vector2(74, 44), "ring": Vector2(74, 100), "amulet": Vector2(74, 156)}
-	for s: String in EQ_SLOTS:
-		var w := _mk_slot(win, pos_eq[s], 52.0, true)
-		(w["p"] as Panel).gui_input.connect(_slot_input.bind("eq", s))
-		(w["p"] as Panel).mouse_entered.connect(_slot_hover.bind("eq", s))
-		slot_w["eq:" + s] = w
-	stats_label = _mk_label(Vector2(140, 40), 13, win, dark, false)
-	stats_label.size = Vector2(250, 240)
-	var rl := _mk_label(Vector2(16, 264), 14, win, dark, false)
-	rl.text = "Реликвии забега:"
+	var eqw := _mk_window("eqwin", Vector2(420, 570))
+	inv_root.add_child(eqw)
+	var win := _mk_window("win", Vector2(380, 570))
+	inv_root.add_child(win)
+	eq_title = _mk_label(Vector2(20, 12), 20, eqw, dark, false)
+	eq_gold = _mk_label(Vector2(200, 16), 15, eqw, Color(1.0, 0.85, 0.4), false)
+	eq_gold.size = Vector2(200, 22)
+	eq_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# экипировка: два ряда по три ячейки, подпись — под ячейкой
+	var order := ["head", "body", "feet", "shield", "ring", "amulet"]
+	for i in order.size():
+		var sname: String = order[i]
+		if not EQ_SLOTS.has(sname):
+			continue
+		var pos := Vector2(24 + (i % 3) * 72, 52 + (i / 3) * 82)
+		var w := _mk_slot(eqw, pos, 52.0, true)
+		(w["p"] as Panel).gui_input.connect(_slot_input.bind("eq", sname))
+		(w["p"] as Panel).mouse_entered.connect(_slot_hover.bind("eq", sname))
+		var cap := _mk_label(pos + Vector2(-10, 54), 11, eqw, Color(1, 1, 1, 0.55), false)
+		cap.size = Vector2(72, 16)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.text = SLOT_NAMES.get(sname, sname)
+		slot_w["eq:" + sname] = w
+	lvl_label = _mk_label(Vector2(250, 52), 15, eqw, dark, false)
+	lvl_label.size = Vector2(150, 140)
+	lvl_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	# характеристики: таблица «название — значение»
+	stats_grid = GridContainer.new()
+	stats_grid.columns = 2
+	stats_grid.position = Vector2(24, 224)
+	stats_grid.size = Vector2(372, 200)
+	stats_grid.add_theme_constant_override("h_separation", 16)
+	stats_grid.add_theme_constant_override("v_separation", 2)
+	stats_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eqw.add_child(stats_grid)
+	stats_label = _mk_label(Vector2(-1000, -1000), 13, eqw, dark, false)   # старое поле: текстом, для совместимости
+	stats_label.visible = false
+	relic_lbl = _mk_label(Vector2(24, 478), 14, eqw, dark, false)
+	relic_lbl.text = "Реликвии забега"
 	relic_box = HFlowContainer.new()
-	relic_box.position = Vector2(16, 290)
-	relic_box.size = Vector2(370, 40)
+	relic_box.position = Vector2(24, 504)
+	relic_box.size = Vector2(372, 40)
 	relic_box.add_theme_constant_override("h_separation", 3)
 	relic_box.add_theme_constant_override("v_separation", 3)
-	win.add_child(relic_box)
-	var bl := _mk_label(Vector2(400, 20), 14, win, dark, false)
-	bl.text = "Рюкзак"
+	eqw.add_child(relic_box)
+	shop_panel = Control.new()
+	shop_panel.position = Vector2(24, 224)
+	shop_panel.size = Vector2(372, 200)
+	eqw.add_child(shop_panel)
+	var shl := _mk_label(Vector2(0, 0), 14, shop_panel, dark, false)
+	shl.text = "Товары торговца (клик — купить)"
+	for i in 8:
+		var w4 := _mk_slot(shop_panel, Vector2((i % 4) * 72, 28 + (i / 4) * 78), 52.0, true)
+		(w4["p"] as Panel).gui_input.connect(_slot_input.bind("shop", i))
+		(w4["p"] as Panel).mouse_entered.connect(_slot_hover.bind("shop", i))
+		var price := _mk_label(Vector2(-6, 54), 12, w4["p"], Color(1, 0.85, 0.4), false)
+		price.size = Vector2(64, 16)
+		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		w4["price"] = price
+		shop_slots.append(w4)
+	# рюкзак и хотбар
+	inv_title = _mk_label(Vector2(20, 12), 20, win, dark, false)
+	inv_title.text = "Рюкзак"
 	for i in range(HOTBAR, INV_SIZE):
 		var k := i - HOTBAR
-		var w2 := _mk_slot(win, Vector2(400 + (k % 6) * 56, 44 + (k / 6) * 56), 52.0, true)
+		var w2 := _mk_slot(win, Vector2(22 + (k % 6) * 56, 52 + (k / 6) * 56), 52.0, true)
 		(w2["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w2["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
 		slot_w["inv:%d" % i] = w2
-	var hl := _mk_label(Vector2(400, 216), 14, win, dark, false)
-	hl.text = "Хотбар (клавиши 1-9, 0)"
+	var rows := int(ceil(float(INV_SIZE - HOTBAR) / 6.0))
+	var hy := 52 + rows * 56 + 14
+	var hl := _mk_label(Vector2(22, hy), 14, win, dark, false)
+	hl.text = "Хотбар · клавиши 1–9, 0"
 	for i in HOTBAR:
-		var w3 := _mk_slot(win, Vector2(400 + (i % 6) * 56, 238 + (i / 6) * 56), 52.0, true)
+		var w3 := _mk_slot(win, Vector2(22 + (i % 6) * 56, hy + 26 + (i / 6) * 56), 52.0, true)
 		(w3["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w3["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
 		(w3["hint"] as Label).text = str((i + 1) % 10)
 		slot_w["inv:%d" % i] = w3
-	shop_panel = Control.new()
-	shop_panel.position = Vector2(140, 36)
-	shop_panel.size = Vector2(250, 180)
-	win.add_child(shop_panel)
-	var shl := _mk_label(Vector2(0, 0), 14, shop_panel, dark, false)
-	shl.text = "Товары торговца (клик — купить):"
-	for i in 8:
-		var w4 := _mk_slot(shop_panel, Vector2((i % 4) * 58, 24 + (i / 4) * 74), 52.0, true)
-		(w4["p"] as Panel).gui_input.connect(_slot_input.bind("shop", i))
-		(w4["p"] as Panel).mouse_entered.connect(_slot_hover.bind("shop", i))
-		var price := _mk_label(Vector2(0, 52), 12, w4["p"], Color(1, 0.85, 0.4), false)
-		price.size = Vector2(52, 16)
-		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		w4["price"] = price
-		shop_slots.append(w4)
-	detail_label = _mk_label(Vector2(16, 390), 14, win, dark, false)
-	detail_label.size = Vector2(748, 120)
+	var dy := hy + 26 + int(ceil(float(HOTBAR) / 6.0)) * 56 + 10
+	detail_label = _mk_label(Vector2(22, dy), 14, win, dark, false)
+	detail_label.size = Vector2(336, 570 - dy - 64)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	inv_hint = _mk_label(Vector2(16, 528), 12, win, Color(1, 1, 1, 0.5), false)
-	inv_hint.size = Vector2(748, 44)
+	inv_hint = _mk_label(Vector2(22, 570 - 60), 11, win, Color(1, 1, 1, 0.5), false)
+	inv_hint.size = Vector2(336, 52)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	held_icon = TextureRect.new()
 	held_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

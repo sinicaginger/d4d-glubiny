@@ -35,6 +35,9 @@ func _set_scr(s: String) -> void:
 			Audio.play("ui_close")
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
+	var dim := inv_root.get_node_or_null("Dim") as Control
+	if dim != null:
+		dim.visible = not (s == "inv" and CFG.inv_live)   # без паузы мир не затемняем
 	pause_ui.visible = s == "pause"
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
@@ -236,7 +239,7 @@ func _physics_process(delta: float) -> void:
 			torch_lights[i].light_energy = 1.7 + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
-	if scr != "play":
+	if not _live():
 		return
 	# временные эффекты зелий
 	var changed := false
@@ -351,7 +354,7 @@ func _physics_process(delta: float) -> void:
 			_hurt_player((2.0 + float(floor_level)) * (2.5 if pn == "лава" else 1.0), player.global_position - fwd, {}, false)
 			if pn == "лава":
 				timed["burn"] = 2.0
-			if scr != "play":
+			if not _live():
 				return
 			if pool_hint_t <= 0.0:
 				_say("Осторожно: %s жжётся!" % pn, 1.5)
@@ -369,7 +372,7 @@ func _physics_process(delta: float) -> void:
 	var _q := Time.get_ticks_usec()
 	_move_player(hvel, move_in, delta)
 	_q = _pf("движение героя", _q)
-	if scr != "play":
+	if not _live():
 		return
 	var moving := wish.length() * (spd / MOVE_SPEED)
 	bob += delta * 7.5 * moving
@@ -390,19 +393,19 @@ func _physics_process(delta: float) -> void:
 	_q = _pf("поток (путь врагов)", _q)
 	_update_enemies(delta)
 	_q = _pf("враги (ИИ)", _q)
-	if scr != "play":
+	if not _live():
 		return
 	_update_projectiles(delta)
 	_update_pickups(delta)
 	_update_barrels(delta)
 	_update_traps(delta)
-	if scr != "play":
+	if not _live():
 		return
 	_update_traps2(delta)
 	_update_hazards(delta)
 	_update_rooms(delta)
 	_update_hunts(delta)
-	if scr != "play" or falling > 0.0:
+	if not _live() or falling > 0.0:
 		return
 	_q = Time.get_ticks_usec()
 	_update_orbs(delta)

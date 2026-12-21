@@ -978,7 +978,7 @@ func _close_tavern() -> void:
 	_set_scr("play")
 
 func _world_tick(delta: float) -> void:
-	if not world_on or scr != "play":
+	if not world_on or not _live():
 		return
 	_surf_stream(delta)
 	_mount_tick(delta)

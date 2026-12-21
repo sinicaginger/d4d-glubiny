@@ -74,6 +74,7 @@ extends Resource
 @export_enum("Как в сцене", "1 часть", "2 части", "4 части") var sun_shadow_splits := 2
 ## Сглаживание краёв 3D (MSAA). «Выкл» заметно легче на Retina; «Как в проекте» — project.godot (сейчас 2×)
 @export_enum("Как в проекте:-1", "Выкл:0", "2×:1", "4×:2") var msaa_3d := -1
+@export var inv_live := false   ## инвентарь не ставит игру на паузу (как в WoW): мир и враги идут, герой ходит на WASD, окна таскаются за заголовок
 ## Новый герой сначала попадает в окно создания (scenes/ui/hero_create_panel.tscn) на фоне домашней зоны
 @export var char_create := true
 @export var char_create_cam := Vector3(0.75, 1.25, 2.9)   ## камера при создании: x — сдвиг (герой левее), y — высота, z — расстояние, м

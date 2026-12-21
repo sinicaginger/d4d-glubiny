@@ -779,7 +779,7 @@ func _xp_need() -> int:
 	return 20 + level * 18
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
-	if scr != "play":
+	if not _live():
 		return
 	if dodge_t > 0.0 and dodge_age <= CFG.dodge_iframes:
 		# в рывке неуязвим; увернулся в последний миг от удара врага — шквал
