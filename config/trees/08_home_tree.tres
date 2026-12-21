@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_ffoos")
-height = Vector2(12, 20)
+height = Vector2(12, 30)
 limbs = Vector2i(3, 3)
 limb_angle = Vector2(26, 26)
 limb_thickness = 0.37

@@ -2,7 +2,9 @@
 
 [ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1_6uy6x"]
+[ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="1_hi341"]
 [ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="2_3hydi"]
+[ext_resource type="Resource" uid="uid://djp7t258wi6dn" path="res://config/rocks/06_homerock.tres" id="2_xmsmh"]
 [ext_resource type="Resource" uid="uid://brqaof4or1vv" path="res://config/trees/08_home_tree.tres" id="3_mwfot"]
 
 [sub_resource type="Resource" id="Resource_5wft7"]
@@ -12,6 +14,8 @@ tree_recolor = null
 tree_bark = null
 tree_leaf = null
 tree_leaf2 = null
+rocks = Array[ExtResource("1_hi341")]([ExtResource("2_xmsmh")])
+rock_chance = null
 metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]

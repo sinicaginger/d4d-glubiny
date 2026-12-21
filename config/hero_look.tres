@@ -1,6 +1,37 @@
-[gd_resource type="Resource" script_class="HeroLookDef" format=3]
+[gd_resource type="Resource" script_class="HeroLookDef" format=3 uid="uid://bgs22yt868vxa"]
 
-[ext_resource type="Script" path="res://scripts/config/hero_look_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://3s6gdpkswill" path="res://scripts/config/hero_look_def.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
+minimal = false
+voxel = 0.045000000000000005
+shade = 0.3
+head_sides = 4
+head_bevel = 6
+limb_sides = 4
+limb_bevel = 1
+head_size = Vector3(0.15, 0.2, 0.19)
+torso_width = 0.32
+hips_width = 0.31
+arm_thick = 0.115
+leg_thick = 0.13
+hand_size = 0.15000000000000002
+foot_size = Vector3(0.15, 1.05, 0.18)
+eye_w = 1
+eye_h = 2
+bangs = false
+hair_length = 0.01
+hair_thick = 1
+sleeves = 0
+gloves = true
+skirt_length = 0.16
+boot_height = 0.0
+backpack = true
+backpack_height = -0.2
+backpack_color = Color(0.2365976, 0.16122669, 0.07487593, 1)
+bedroll_color = Color(0.4085409, 0.20131433, 0.14492527, 1)
+skin = Color(0.99265665, 0.75486, 0.6503163, 1)
+eyes = Color(0.54355305, 0.25491974, 0.17644456, 1)
+shirt = Color(0.65322727, 0.15680641, 0.2239162, 1)
+glove_color = Color(0.505927, 0.2658519, 0.11096122, 1)

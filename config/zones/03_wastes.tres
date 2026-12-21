@@ -13,6 +13,8 @@ tree_recolor = null
 tree_bark = null
 tree_leaf = null
 tree_leaf2 = null
+rocks = null
+rock_chance = null
 metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]

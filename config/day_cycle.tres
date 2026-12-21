@@ -27,7 +27,7 @@ ambient_energy = 0.42
 sun_color = Color(1, 0.811, 0.236, 1)
 sun_energy = 1.0
 sun_height = 29.0
-exposure = 0.7000000000000001
+exposure = 0.8300000000000001
 
 [sub_resource type="Resource" id="dusk"]
 script = ExtResource("2")
@@ -60,6 +60,8 @@ sun_height = 18.0
 
 [resource]
 script = ExtResource("1")
+hold_time = null
+hold_hour = null
 day_minutes = 0.5
 night = SubResource("night")
 dawn_phase = SubResource("dawn")
