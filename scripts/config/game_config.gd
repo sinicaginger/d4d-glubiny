@@ -88,6 +88,7 @@ extends Resource
 @export_range(0.0, 4.0, 0.1) var char_create_light := 1.5   ## подсветка героя спереди в окне создания (0 — без неё)
 @export_range(0.0, 60.0, 0.5) var char_create_spin := 6.0          ## камера сама медленно облетает героя, градусов в секунду (0 — стоит)
 @export_range(0.0, 10.0, 0.5) var char_create_spin_pause := 2.5    ## после поворота героя мышью камера стоит столько секунд, потом снова кружит
+@export var char_create_blur := true   ## размытие под окнами создания героя (стоит FPS на Retina: экран размывается каждый кадр, пока камера кружит)
 @export var ui_glass := true                      ## панели и окна — «стекло»: размывают то, что под ними (шейдер scenes/ui/glass_panel.gdshader). Цвета/рамки/скругления — в scenes/ui/game_theme.tres
 @export_range(0.0, 10.0, 0.5) var ui_blur := 3.0  ## сила размытия под панелями
 @export var ui_glass_slots := true                ## ячейки хотбара и инвентаря тоже стеклянные

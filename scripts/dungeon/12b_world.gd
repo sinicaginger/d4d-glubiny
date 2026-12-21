@@ -1395,6 +1395,12 @@ func _open_create() -> void:
 		if ps == null:
 			return
 		create_ui = ps.instantiate()
+		if not CFG.char_create_blur:
+			# без размытия под окнами: стекло каждый кадр копирует и размывает весь экран (камера кружит — копия всегда новая)
+			for nm: String in ["Box", "Box2"]:
+				var bx := create_ui.get_node_or_null(nm)
+				if bx != null:
+					bx.set_meta("no_glass", true)
 		pause_ui.get_parent().add_child(create_ui)
 		create_ui.changed.connect(func(d: Dictionary) -> void:
 			hero_look_d = d
