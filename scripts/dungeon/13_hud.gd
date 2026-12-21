@@ -233,7 +233,7 @@ func _draw_hud(s: Vector2) -> void:
 		if tgt != Vector3.INF:
 			var dist := tgt - player.global_position
 			dist.y = 0.0
-			var d3 := _compass_step(tgt) - player.global_position   # стрелка — по проходу, а не напрямик сквозь стены
+			var d3 := dist
 			d3.y = 0.0
 			var fw := _look_flat()
 			var rt := player.global_transform.basis.x
@@ -247,48 +247,6 @@ func _draw_hud(s: Vector2) -> void:
 	if falling > 0.0:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(falling * 1.6, 0.0, 0.95)))
 	_draw_map(s)
-
-# ───── компас по проходу: поле расстояний до цели (BFS по клеткам, двери считаются проходом),
-# стрелка смотрит на клетку в нескольких шагах впереди по кратчайшему пути
-var _cmp_flow := PackedInt32Array()
-var _cmp_cell := Vector2i(-999, -999)
-var _cmp_t := 0.0
-
-func _compass_step(tgt: Vector3) -> Vector3:
-	if grid.size() != MAP_W * MAP_H or surface:
-		return tgt
-	var tc := _cell_of(tgt)
-	_cmp_t -= get_process_delta_time()
-	if _cmp_flow.size() != MAP_W * MAP_H or tc.distance_to(_cmp_cell) > 2.0 or _cmp_t <= 0.0:
-		_cmp_cell = tc
-		_cmp_t = 3.0
-		var keep := {}
-		for dc: Vector2i in doors.keys():
-			var di := _idx(dc.x, dc.y)
-			keep[di] = grid[di]
-			grid[di] = FLOOR
-		_cmp_flow = _bfs(tc, 99999, true)
-		for di: int in keep:
-			grid[di] = keep[di]
-	var c := _cell_of(player.global_position)
-	if not _inb(c.x, c.y) or _cmp_flow[_idx(c.x, c.y)] < 0:
-		return tgt   # отсюда пути нет (или герой вне карты) — как раньше, напрямик
-	for step in 5:
-		var best := c
-		var bd := _cmp_flow[_idx(c.x, c.y)]
-		if bd <= 0:
-			break
-		for d: Vector2i in N4:
-			var n := c + d
-			if _inb(n.x, n.y):
-				var nd := _cmp_flow[_idx(n.x, n.y)]
-				if nd >= 0 and nd < bd:
-					bd = nd
-					best = n
-		if best == c:
-			break
-		c = best
-	return tgt if c == tc else _cc(c)
 
 func _layout_hud() -> void:
 	var s := overlay.size

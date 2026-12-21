@@ -732,23 +732,42 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi = hand.get_node_or_null("Mesh") as MeshInstance3D
 	if mi == null:
 		return false
-	if w.is_empty():
+	# на спине — только оружие; склянки, верёвка и прочее — в руке; кулаки и зонтик (рисуется сам) — ничего
+	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
+	var is_wpn := not held.is_empty() and String(held.get("slot", "")) == "weapon"
+	if held.is_empty() or String(held.get("slot", "")) == "umbrella" or (not is_wpn and not held.has("icon") and not held.has("tex")):
 		mi.visible = false
 		return true
+	w = held
 	mi.visible = true
 	var tex := _item_tex(w)
+	if tex == null:
+		mi.visible = false
+		return true
 	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.weapon_back_depth]
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
 		mi.mesh = _tp_weapon_mesh(tex)
-		mi.set_meta("px", CFG.weapon_back_size / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())) * 1.41))
-	var in_hand := CFG.weapon_hand_attack and swing_t > 0.0
+	var tw := float(maxi(tex.get_width(), tex.get_height()))
+	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or not is_wpn
 	var holder: Node3D = hand if in_hand else back
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
+	if not is_wpn:
+		# вещь: стоит в кулаке, серединой картинки в руке
+		var px := CFG.item_hand_size / maxf(1.0, tw)
+		var ri := CFG.item_hand_rot
+		var bi := Basis.from_euler(Vector3(deg_to_rad(ri.x), deg_to_rad(ri.y), deg_to_rad(ri.z))).scaled(Vector3.ONE * px)
+		var mid := Vector3(float(tex.get_width()) * 0.5, float(tex.get_height()) * 0.5, float(CFG.weapon_back_depth) * 0.5)
+		mi.transform = Transform3D(bi, CFG.item_hand_offset - bi * mid)
+		return true
+	var px2 := CFG.weapon_back_size / maxf(1.0, tw * 1.41)
 	var rot: Vector3 = CFG.weapon_hand_rot if in_hand else CFG.weapon_back_rot
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
-	mi.transform = Transform3D(b.scaled(Vector3.ONE * float(mi.get_meta("px", 0.05))), CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset)
+	if in_hand and CFG.weapon_hand_roll != 0.0:
+		# доворот вокруг клинка (картинка: рукоять внизу слева, клинок по диагонали вверх-вправо)
+		b = b * Basis(Vector3(1, 1, 0).normalized(), deg_to_rad(CFG.weapon_hand_roll))
+	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset)
 	return true
 
 # сетка из кубиков по картинке оружия: толщина weapon_back_depth, рукоять картинки (низ-лево) — в начале координат
