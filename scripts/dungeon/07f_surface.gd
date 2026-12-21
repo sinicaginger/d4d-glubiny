@@ -3648,6 +3648,14 @@ func _surf_field_bosses() -> void:
 	floor_level = keep_fl
 
 # ───── КАМНИ (файлы config/rocks/*.tres, биом → «Камни») ─────
+# материал для кубиков своего размера (деревья, камни): как у рельефа, но без пестроты по сетке рельефа —
+# иначе её клетки не совпадают с кубиками и на одной грани кубика выходят две полоски разного тона
+func _own_mat() -> ShaderMaterial:
+	if _lk_mat_own == null and _lk_mat != null:
+		_lk_mat_own = _lk_mat.duplicate() as ShaderMaterial
+		_lk_mat_own.set_shader_parameter("mottle", false)
+	return _lk_mat_own if _lk_mat_own != null else _lk_mat
+
 # Форму собирает RockGen (scripts/common/rock_gen.gd) — тот же, что в превью scenes/rock_preview.tscn.
 func _surf_rocks() -> void:
 	var wd := _wdef()
@@ -3702,7 +3710,7 @@ func _surf_rocks() -> void:
 				shapes[skey] = [bb[1], bx]
 			var mkey := "%d|%s" % [bi, skey] if rd.biome_colors else skey
 			if not meshes.has(mkey):
-				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _lk_mat, rd.shade)
+				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _own_mat(), rd.shade)
 			if meshes[mkey] == null:
 				continue
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
@@ -3819,7 +3827,7 @@ func _surf_trees() -> void:
 			if not meshes.has(mkey):
 				var cl := _tree_colors(td, b)
 				var far: TreeGen = shapes.get(skey + "#far")
-				meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _lk_mat), far.mesh(cl[0], cl[1], cl[2], _lk_mat) if far != null else null]
+				meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), far.mesh(cl[0], cl[1], cl[2], _own_mat()) if far != null else null]
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
 			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)

@@ -257,8 +257,8 @@ func _inv_bg_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
 		held_icon.position = mm.position - Vector2(22, 22)
-		# окна без паузы (inv_live): камера крутится, если тянуть мимо окон правой (или левой, без предмета) кнопкой
-		if CFG.inv_live and scr == "inv" and (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0 or (mm.button_mask & MOUSE_BUTTON_MASK_LEFT != 0 and held.is_empty())):
+		# окна без паузы (inv_live): курсор не над окном и хотбаром — мышь крутит камеру, как в игре
+		if CFG.inv_live and scr == "inv":
 			_mouse_look(mm.relative)
 	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and not held.is_empty():
 		var mp := (ev as InputEventMouseButton).position
