@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RockDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/rock_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Скала со шпилями"
+size = Vector2(3.0, 4.5)
+height_ratio = Vector2(0.6, 0.9)
+space = 3
+spikes = Vector2i(2, 4)
+spike_height = 1.2
+layers = 0.75
+moss = 0.15

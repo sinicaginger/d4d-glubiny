@@ -147,6 +147,7 @@ func _build_surface() -> void:
 	_surf_cave_entrances()
 	_surf_roads()
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
+	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
 	_surf_gather()  # материалы на земле (config/materials)
 	if cave_from.x >= 0:
@@ -1685,7 +1686,7 @@ func _hot_look_md5(lp: String) -> String:
 
 func _hot_dir_files() -> Array:
 	var out := []
-	for dir: String in ["res://config/trees/", "res://config/zones/"]:   # породы раньше земель
+	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/zones/"]:   # породы раньше земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
@@ -1729,6 +1730,7 @@ func _surf_hot(delta: float, force := false) -> void:
 		for pth: String in _hot_dir_files():
 			ResourceLoader.load(pth, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP)
 		_zone_cache = []
+		set("_mat_cache", {})   # материалы (config/materials) — перечитать
 		force = true
 		w_changed = true
 	_hot_mt["zt"] = mz
@@ -3555,6 +3557,100 @@ func _surf_field_bosses() -> void:
 		(e["node"] as Node3D).scale = Vector3.ONE * z.boss_scale
 		surf_marks.append({"cell": c, "kind": "boss", "poi": "boss%d" % zi})
 	floor_level = keep_fl
+
+# ───── КАМНИ (файлы config/rocks/*.tres, биом → «Камни») ─────
+# Форму собирает RockGen (scripts/common/rock_gen.gd) — тот же, что в превью scenes/rock_preview.tscn.
+func _surf_rocks() -> void:
+	var wd := _wdef()
+	if _lk_mat == null:
+		_lk_prepare()
+	var rng := RandomNumberGenerator.new()
+	var seed0 := int(surf_loc.get("seed", 1))
+	rng.seed = hash("rocks") + seed0
+	var vr := maxi(wd.village_radius + 3, 11)
+	var wl := wd.water_level
+	var nvar := maxi(1, int(wd.tree_variants))
+	var shapes := {}    # "порода#вариант" → [VoxGrid-рамка, BoxShape3D]
+	var meshes := {}    # "биом|порода#вариант" → ArrayMesh
+	var grids := {}
+	var buckets := {}
+	var per_type := {}
+	var body := StaticBody3D.new()
+	body.name = "Rocks"
+	world_root.add_child(body)
+	var total := 0
+	for y in range(2, MAP_H - 2):
+		for x in range(2, MAP_W - 2):
+			var c := Vector2i(x, y)
+			var b := _surf_biome_at(c)
+			var rl: Variant = b.get("rocks")
+			if rl == null or (rl as Array).is_empty() or rng.randf() >= float(b.get("rock_chance")):
+				continue
+			var rd: RockDef = (rl as Array)[rng.randi() % (rl as Array).size()] as RockDef
+			if rd == null:
+				continue
+			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.3 or surf_props.has(c) or _prop_blocked(c):
+				continue
+			var sp := rd.space
+			var ok := true
+			for dy in range(-sp, sp + 1):
+				for dx in range(-sp, sp + 1):
+					if surf_props.has(c + Vector2i(dx, dy)):
+						ok = false
+			if not ok:
+				continue
+			var bi := mini(surf_bmap[_idx(x, y)], _surf_biomes().size() - 1)
+			var rkey := rd.resource_path if rd.resource_path != "" else str(rd.get_instance_id())
+			var skey := "%s#%d" % [rkey, rng.randi() % nvar]
+			if not grids.has(skey):
+				var r2 := RandomNumberGenerator.new()
+				r2.seed = hash("rock" + skey) + seed0
+				var vg := RockGen.build(rd, r2, _pv())
+				grids[skey] = vg
+				var bb: Array = vg.bounds()
+				var bx := BoxShape3D.new()
+				bx.size = (bb[0] as Vector3) * Vector3(0.85, 1.0, 0.85)
+				shapes[skey] = [bb[1], bx]
+			var mkey := "%d|%s" % [bi, skey] if rd.biome_colors else skey
+			if not meshes.has(mkey):
+				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _lk_mat, rd.shade)
+			if meshes[mkey] == null:
+				continue
+			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+			p.y = _surf_h(p)
+			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
+			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
+			if not buckets.has(bkey):
+				buckets[bkey] = [meshes[mkey], []]
+			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
+			if rd.collision:
+				var sh: Array = shapes[skey]
+				var cs := CollisionShape3D.new()
+				cs.shape = sh[1]
+				cs.transform = Transform3D(rot, p + rot * (sh[0] as Vector3))
+				body.add_child(cs)
+			total += 1
+			per_type[rd.title] = int(per_type.get(rd.title, 0)) + 1
+			for dy in range(-sp, sp + 1):
+				for dx in range(-sp, sp + 1):
+					var nb := c + Vector2i(dx, dy)
+					if not surf_props.has(nb):
+						surf_props[nb] = "rock" if (dx == 0 and dy == 0) else "near_rock"
+	for vg: VoxGrid in grids.values():
+		vg.g = PackedByteArray()
+	for bkey: String in buckets:
+		var xs: Array = buckets[bkey][1]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = buckets[bkey][0]
+		mm.instance_count = xs.size()
+		for j in xs.size():
+			mm.set_instance_transform(j, xs[j])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		world_root.add_child(mmi)
+	if total > 0:
+		print("Камни: ", total, " ", per_type)
 
 # ───── ДЕРЕВЬЯ (файлы пород config/trees/*.tres, биом → «Деревья») ─────
 # Форму собирает TreeGen (scripts/common/tree_gen.gd) — тот же генератор, что в превью scenes/tree_preview.tscn.

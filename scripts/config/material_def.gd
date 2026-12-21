@@ -23,6 +23,17 @@ extends Resource
 @export var gather_biomes: Array[SurfaceBiomeDef] = []
 @export_range(0.0, 1.0, 0.01) var gather_from := 0.0       ## не ближе к дому, чем эта доля пути до края карты
 
+@export_group("Растение (собирать на E)")
+## как выглядит на земле: «Предмет» — лежит иконкой (как раньше); остальное — растение/камень из кубиков, собирается на E
+@export_enum("Предмет", "Цветы", "Куст", "Гриб", "Кристаллы", "Пучок травы", "Камень с рудой") var plant := 0
+@export var plant_color := Color(0.62, 0.36, 0.9)          ## цветы, ягоды, шляпка, кристалл, вкрапления руды
+@export var plant_color2 := Color(0.25, 0.5, 0.18)         ## стебли, листья, ножка, камень
+@export_range(0.2, 3.0, 0.05) var plant_size := 0.7        ## высота / ширина, м
+@export_range(0.0, 1.0, 0.01) var plant_dots := 0.35       ## сколько цветов/ягод/пятен (куст, гриб, камень)
+@export var plant_yield := Vector2i(1, 3)                  ## сколько даёт за один раз
+## размер кубика: × размера кубика мира (look_voxel). 0.5 — мельче, аккуратнее для цветов
+@export_range(0.25, 2.0, 0.25) var plant_voxel := 0.5
+
 @export_group("Задания")
 @export var quests := true                                 ## можно просить в заданиях «Принести»
 @export var quest_amount := Vector2i(3, 8)                 ## сколько просят

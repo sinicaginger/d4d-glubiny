@@ -542,6 +542,7 @@ func _mat_drop(kind: String, pos: Vector3) -> void:
 
 # материалы на земле надмира: лежат как предметы, подбираются как обычно
 func _surf_gather() -> void:
+	_plant_meshes.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("gather") + int(surf_loc.get("seed", 1))
 	var home := Vector2(village_cell)
@@ -559,10 +560,53 @@ func _surf_gather() -> void:
 			if not md.gather_biomes.is_empty() and not md.gather_biomes.has(_surf_biome_at(c)):
 				continue
 			var p := _cc(c)
-			p.y = _surf_h(p) + 0.3
-			_drop_item(p, _mat_item(md.id))
+			if md.plant > 0:
+				p += Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
+				p.y = _surf_h(p)
+				_plant_spawn(md, p, rng, placed % 4)
+			else:
+				p.y = _surf_h(p) + 0.3
+				_drop_item(p, _mat_item(md.id))
 			surf_props[c] = "mat"
 			placed += 1
+
+# растение из кубиков (материал → «Растение»): собирается на E, после пещеры вырастает снова
+var _plant_meshes := {}
+func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, variant: int) -> void:
+	var key := "%s#%d" % [md.id, variant]
+	if not _plant_meshes.has(key):
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = hash("plant" + key)
+		var vg := PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25)
+		_plant_meshes[key] = vg.mesh(PlantGen.colors(md), _lk_mat, 0.1)
+	var mi := MeshInstance3D.new()
+	mi.mesh = _plant_meshes[key]
+	mi.position = p
+	mi.rotation.y = float(rng.randi() % 4) * PI * 0.5
+	world_root.add_child(mi)
+	interacts.append({"kind": "plant", "pos": p + Vector3(0, 0.5, 0), "node": mi, "mat": md.id, "used": false})
+
+func _plant_take(it: Dictionary) -> void:
+	var md: MaterialDef = _materials().get(String(it["mat"]))
+	if md == null:
+		return
+	var n := randi_range(md.plant_yield.x, maxi(md.plant_yield.x, md.plant_yield.y))
+	var item := _mat_item(md.id, n)
+	if not _add_to_inv(item):
+		_say("Инвентарь полон!", 1.5)
+		return
+	it["used"] = true
+	var nd: Node3D = it["node"]
+	_burst((it["pos"] as Vector3), md.plant_color, 10, 2.0)
+	_popup((it["pos"] as Vector3) + Vector3(0, 0.6, 0), "+ %s ×%d" % [md.title, n], Color(0.8, 1.0, 0.8))
+	if CFG.log_pickups:
+		_log("Собрано: %s ×%d" % [md.title, n], Color(0.8, 1.0, 0.8))
+	if is_instance_valid(nd):
+		nd.queue_free()
+	interacts.erase(it)
+	cur_interact = {}
+	_quest_hud()
+	_recalc()
 
 func _fill_board() -> void:
 	var wd := _wdef()

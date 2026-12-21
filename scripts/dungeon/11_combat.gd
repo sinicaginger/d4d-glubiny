@@ -636,6 +636,9 @@ func _interact_text(it: Dictionary) -> String:
 		"tavern": return "[E] Поговорить с хозяйкой: задания, отдых"
 		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
+		"plant":
+			var md: Variant = call("_materials").get(String(it["mat"]))
+			return "[E] Собрать: %s" % (md.title if md != null else String(it["mat"]))
 		"mount": return "[E] Сесть на птицу"
 		"cave":
 			var cl: Dictionary = it["loc"]
@@ -648,6 +651,8 @@ func _interact() -> void:
 	if it.is_empty():
 		return
 	match String(it["kind"]):
+		"plant":
+			call("_plant_take", it)
 		"door":
 			_open_door(it["door"], true)
 		"chest":

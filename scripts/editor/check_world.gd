@@ -54,6 +54,13 @@ func _run() -> void:
 			_w("%s нигде не растёт (добавь в биом → «Деревья» → trees)" % tn)
 		if h.y < h.x:
 			_w("%s: высота «до» меньше «от»" % tn)
+	# камни
+	print("\n— Камни config/rocks —")
+	for r: Resource in _load_dir("res://config/rocks/"):
+		var rn := r.resource_path.get_file()
+		print("%s «%s»: лежит в биомах: %d" % [rn, String(r.get("title")), int(used_trees.get(r.resource_path, 0))])
+		if not used_trees.has(r.resource_path):
+			_w("%s нигде не лежит (добавь в биом → «Камни» → rocks)" % rn)
 	# материалы
 	print("\n— Материалы config/materials —")
 	var mid := {}
@@ -92,8 +99,20 @@ func _biome(where: String, b: Resource, ids: Dictionary, used_trees: Dictionary)
 			continue
 		names.append(String(t.get("title")))
 		used_trees[t.resource_path] = int(used_trees.get(t.resource_path, 0)) + 1
-	print("   биом «%s»: деревья %s (шанс %.3f), камни %.3f, мобы: %s" % [String(b.get("title")),
+	print("   биом «%s»: деревья %s (шанс %.3f), простые валуны %.3f, мобы: %s" % [String(b.get("title")),
 		", ".join(names) if not names.is_empty() else "нет", float(b.get("tree_chance")), float(b.get("boulder_chance")), ", ".join(Array(b.get("mobs")))])
+	var rl: Array = b.get("rocks") if b.get("rocks") != null else []
+	var rnames: Array[String] = []
+	for r: Resource in rl:
+		if r == null:
+			_w("%s: в biome → rocks пустая ячейка" % where)
+			continue
+		rnames.append(String(r.get("title")))
+		used_trees[r.resource_path] = int(used_trees.get(r.resource_path, 0)) + 1
+	if not rnames.is_empty():
+		print("   камни: %s (шанс %.3f)" % [", ".join(rnames), float(b.get("rock_chance"))])
+		if float(b.get("rock_chance")) <= 0.0:
+			_w("%s: камни выбраны, но rock_chance = 0 — не появятся" % where)
 	if not names.is_empty() and float(b.get("tree_chance")) <= 0.0:
 		_w("%s: деревья выбраны, но tree_chance = 0 — не вырастут" % where)
 	for m: String in b.get("mobs"):

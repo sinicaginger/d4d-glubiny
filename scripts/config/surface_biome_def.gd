@@ -32,7 +32,7 @@ extends Resource
 @export_range(0.0, 8.0, 0.5) var max_step := 0.0
 
 @export_group("Наполнение")
-@export_range(0.0, 0.5, 0.01) var boulder_chance := 0.0   ## доля клеток с валуном
+@export_range(0.0, 0.5, 0.01) var boulder_chance := 0.0   ## доля клеток с простым валуном-коробкой (свои камни — группа «Камни»)
 @export_range(0.0, 0.5, 0.005) var flowers := 0.03         ## цветы (вблизи): доля мест
 @export_range(0.0, 0.5, 0.005) var grass_tufts := 0.06     ## пучки травы (вблизи): доля мест
 @export var mobs: Array[String] = ["rat", "slime"]        ## id врагов из config/enemies (повтор = чаще)
@@ -48,3 +48,8 @@ extends Resource
 @export var tree_bark := Color(0.36, 0.24, 0.14)
 @export var tree_leaf := Color(0.25, 0.55, 0.18)
 @export var tree_leaf2 := Color(0.35, 0.66, 0.25)
+
+@export_group("Камни")
+## какие камни лежат: перетащи файлы из res://config/rocks (повтор = чаще). Пусто — только простые валуны (boulder_chance)
+@export var rocks: Array[RockDef] = []
+@export_range(0.0, 0.5, 0.005) var rock_chance := 0.02    ## доля клеток, где пробует лечь камень
