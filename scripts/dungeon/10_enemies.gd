@@ -679,7 +679,7 @@ func _kill_enemy(i: int) -> void:
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
 	if CFG.log_kills and not e.has("small"):
 		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
-	_gain_xp(int(e["xp"]))
+	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))))))
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
 	enemies.remove_at(i)
@@ -953,7 +953,14 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	if near and String(e.get("plate_n", "")) != String(e["name"]):
 		e["plate_n"] = String(e["name"])   # имя меняется после появления (элитный, страж ключа)
 		lab.text = "%s\nур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
-		lab.modulate = Color(1.0, 0.75, 0.3) if String(e["name"]).contains(":") or String(e["name"]).begins_with("★") else Color(1.0, 0.92, 0.8)
+		var elite := String(e["name"]).contains(":") or String(e["name"]).begins_with("★")
+		lab.modulate = Color(1.0, 0.75, 0.3) if elite else Color(1.0, 0.92, 0.8)
+		if world_on and _wdef().plate_level_colors:
+			lab.modulate = _lvl_color(int(e.get("lvl", level)))
+		e["plate_hl"] = level
+	elif near and world_on and int(e.get("plate_hl", -1)) != level and _wdef().plate_level_colors:
+		e["plate_hl"] = level   # герой вырос — цвет врага пересчитать
+		lab.modulate = _lvl_color(int(e.get("lvl", level)))
 	var t := float(e.get("plate_t", 0.0))
 	if t > 0.0:
 		e["plate_t"] = t - delta
@@ -1849,3 +1856,26 @@ func _lock_tick(delta: float) -> void:
 		player.rotation.y = lerp_angle(player.rotation.y, yaw, k)
 		var e2 := tp - head.global_position
 		head.rotation.x = lerp_angle(head.rotation.x, atan2(e2.y, Vector2(e2.x, e2.z).length()), k)
+
+# опыт за врага по разнице уровней (как в WoW): ниже тебя — меньше, выше — больше; «серые» — 10%
+func _xp_mul(elvl: int) -> float:
+	if not world_on:
+		return 1.0
+	var wd := _wdef()
+	var diff := elvl - level
+	if diff <= -wd.xp_gray_gap:
+		return 0.1
+	return clampf(1.0 + float(diff) * wd.xp_level_step, 0.1, 2.0)
+
+# цвет уровня врага: серый (почти без опыта), зелёный (легко), жёлтый (ровня), оранжевый, красный (опасно)
+func _lvl_color(elvl: int) -> Color:
+	var diff := elvl - level
+	if diff <= -_wdef().xp_gray_gap:
+		return Color(0.62, 0.62, 0.62)
+	if diff <= -3:
+		return Color(0.45, 0.95, 0.45)
+	if diff <= 2:
+		return Color(1.0, 0.92, 0.45)
+	if diff <= 4:
+		return Color(1.0, 0.6, 0.25)
+	return Color(1.0, 0.3, 0.25)

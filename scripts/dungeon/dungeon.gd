@@ -991,6 +991,10 @@ func _audio_ctx(delta: float) -> void:
 		place = "night" if night else "day"
 		amb = place
 		var pc := _cell_of(pp)
+		var vc0: Vector2i = get("village_cell")
+		if absi(vc0.x - pc.x) + absi(vc0.y - pc.y) < 12:
+			place = "village"
+			amb = "village"
 		for vz: Dictionary in get("surf_villages"):
 			var vc: Vector2i = vz["cell"]
 			if absi(vc.x - pc.x) + absi(vc.y - pc.y) < 12:

@@ -2345,10 +2345,15 @@ func _surf_cave_entrances() -> void:
 	locs.sort_custom(func(a: LocationDef, b: LocationDef) -> bool: return a.tier < b.tier)
 	# кандидаты: ровные клетки (3×3 одной высоты), далеко от деревни
 	var cands: Array[Vector2i] = []
+	# start_cave: первая (самая лёгкая) пещера — на первой земле, ближе cave_min_dist
+	var span0 := _land_radius()
+	var t1: float = (_lands()[1] as ZoneDef).from if _lands().size() > 1 else 0.3
+	var first_d := t1 * span0 * 0.7 if wd.start_cave and not _lands().is_empty() else -1.0
+	var min_d := minf(float(wd.cave_min_dist), first_d * 0.75) if first_d > 0.0 else float(wd.cave_min_dist)
 	for y in range(4, MAP_H - 4, 2):
 		for x in range(4, MAP_W - 4, 2):
 			var c := Vector2i(x, y)
-			if Vector2(c).distance_to(Vector2(village_cell)) < float(wd.cave_min_dist) or surf_props.has(c) or not _reach(c):
+			if Vector2(c).distance_to(Vector2(village_cell)) < min_d or surf_props.has(c) or not _reach(c):
 				continue
 			var ok := true
 			var h := _fh(c)
@@ -2378,9 +2383,16 @@ func _surf_cave_entrances() -> void:
 	for k in locs.size():
 		# лёгкие — ближе к дому, сложные — в дальних землях; стороны света — любые
 		var want := lerpf(float(wd.cave_min_dist), span * 0.85, float(k) / float(maxi(1, locs.size() - 1)))
+		var first := k == 0 and first_d > 0.0
+		if first:
+			want = first_d
 		var best := Vector2i(-1, -1)
 		var bs := -INF
 		for c: Vector2i in cands:
+			if not first and Vector2(c).distance_to(Vector2(village_cell)) < float(wd.cave_min_dist):
+				continue
+			if first and _land_index(c) != 0:
+				continue
 			var md := 999.0
 			for p: Vector2i in placed:
 				md = minf(md, Vector2(c).distance_to(Vector2(p)))
@@ -2388,7 +2400,7 @@ func _surf_cave_entrances() -> void:
 				continue
 			var near_v := false
 			for vz: Dictionary in surf_villages:
-				if Vector2(c).distance_to(Vector2(vz["cell"] as Vector2i)) < 20.0:
+				if Vector2(c).distance_to(Vector2(vz["cell"] as Vector2i)) < (min_d * 0.8 if first else 20.0):
 					near_v = true
 			if near_v or tower_cell.x >= 0 and Vector2(c).distance_to(Vector2(tower_cell)) < 20.0:
 				continue
@@ -2745,9 +2757,40 @@ func _surf_pois() -> void:
 		placed.append(c)
 		camps += 1
 		_surf_camp(c, b)
+	_surf_start_pois(placed)
 	floor_level = keep_fl
 
-func _surf_camp(c: Vector2i, b: SurfaceBiomeDef) -> void:
+# первая земля: маленький лагерь и пара простых сундуков, чтобы до похода дальше было что найти
+func _surf_start_pois(placed: Array[Vector2i]) -> void:
+	var wd := _wdef()
+	var zs := _lands()
+	if zs.is_empty():
+		return
+	var z0: ZoneDef = zs[0]
+	var t1: float = (zs[1] as ZoneDef).from if zs.size() > 1 else 0.3
+	var away: Array = placed.duplicate()
+	away.append(village_cell)
+	for vz: Dictionary in surf_villages:
+		away.append(vz["cell"])
+	var bs := _surf_biomes()
+	for k in wd.start_camps:
+		var c := _land_spot(t1 * 0.6, 0.6, 1, away, 10.0)
+		if c.x < 0 or _land_index(c) != 0:
+			continue
+		away.append(c)
+		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
+		var mobs: Array = z0.mobs if not z0.mobs.is_empty() else b.mobs
+		if mobs.is_empty():
+			continue
+		_surf_camp(c, b, mobs, z0.level)
+	for k in wd.start_chests:
+		var c := _land_spot(t1 * 0.75, 0.8, 0, away, 8.0)
+		if c.x < 0 or _land_index(c) != 0:
+			continue
+		away.append(c)
+		_poi_chest(c, 0)
+
+func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) -> void:
 	var wd := _wdef()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(c)
@@ -2787,9 +2830,10 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef) -> void:
 	if _walk(cc) and pool_map[_idx(cc.x, cc.y)] == 0:
 		surf_props.erase(cc)
 		_poi_chest(cc, mini(2, _poi_quality(c) + 1))
-	floor_level = 2 + b.danger
+	floor_level = 2 + b.danger if lvl < 0 else lvl
+	var pool: Array = mobs if not mobs.is_empty() else b.mobs
 	for k in wd.camp_mobs:
-		var kind: String = b.mobs[rng.randi() % b.mobs.size()]
+		var kind: String = pool[rng.randi() % pool.size()]
 		if not Game.enemy_defs.has(kind):
 			continue
 		var a := float(k) / float(wd.camp_mobs) * TAU

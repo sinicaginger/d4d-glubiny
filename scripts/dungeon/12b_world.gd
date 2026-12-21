@@ -190,7 +190,7 @@ func _explore_tick(delta: float) -> void:
 			var z: ZoneDef = _lands()[zi]
 			if _cur_land >= 0:
 				var lv1: int = z.level + z.level_span
-				_title("%s\nуровень %d–%d" % [z.title, z.level, lv1], 3.5)
+				_title("%s\nуровень %d–%d%s" % [z.title, z.level, lv1, _land_advice(z.level, lv1)], 4.0)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
 					_gain_xp(wd.discover_xp * (1 + zi) * 2)
@@ -365,6 +365,11 @@ func _quest_text(q: Dictionary) -> String:
 
 # короткое имя для списка
 func _quest_name(q: Dictionary) -> String:
+	if q.has("lvl"):
+		return "%s  · ур. %d" % [_quest_name0(q), int(q["lvl"])]
+	return _quest_name0(q)
+
+func _quest_name0(q: Dictionary) -> String:
 	match String(q["kind"]):
 		"hunt": return "Охота: %s ×%d" % [_enemy_title(q["mob"]), int(q["need"])]
 		"gather": return "Принести: %s ×%d" % [_mat_title(String(q["mat"])), int(q["need"])]
@@ -415,14 +420,26 @@ func _new_quest() -> Dictionary:
 	if kinds.is_empty():
 		kinds = ["hunt"]
 	var kind: String = kinds[randi() % kinds.size()]
+	# по уровню героя: «ступень» сложности — четверть пути по землям; пещеры и материалы не дальше, чем по силам
+	var by_lv := wd.quests_by_level and not _lands().is_empty()
+	var lv_max := level + wd.quest_level_ahead
+	var hero_tier := _quest_tier_of(lv_max) if by_lv else 99
 	var open_locs: Array[LocationDef] = []
 	for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
-		if l != null and Game.is_open(l):
+		if l != null and Game.is_open(l) and (not by_lv or (l.tier <= hero_tier and _quest_lvl_of_tier(l.tier) >= level - 5)):
 			open_locs.append(l)
+	if by_lv and open_locs.is_empty():   # хотя бы самая лёгкая открытая пещера
+		for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
+			if l != null and Game.is_open(l) and (open_locs.is_empty() or l.tier < (open_locs[0] as LocationDef).tier):
+				open_locs = [l]
 	var mats: Array = []
 	for md: MaterialDef in _materials().values():
-		if md.quests:
+		if md.quests and (not by_lv or _mat_level(md) <= lv_max):
 			mats.append(md)
+	if by_lv:   # то, что для тебя уже слишком просто, — только если больше нечего
+		var fresh := mats.filter(func(md: MaterialDef) -> bool: return _mat_level(md) >= level - 5)
+		if not fresh.is_empty():
+			mats = fresh
 	if (kind == "clear" or kind == "delve") and open_locs.is_empty():
 		kind = "hunt"
 	if kind == "gather" and mats.is_empty():
@@ -436,12 +453,27 @@ func _new_quest() -> Dictionary:
 		"hunt":
 			# враги поверхности или открытых пещер
 			var pool: Array = []
+			if by_lv:
+				# враги земель, где уровень не выше твоего + quest_level_ahead (первая земля — всегда)
+				var zs := _lands()
+				for zi in zs.size():
+					var z: ZoneDef = zs[zi]
+					if zi > 0 and z.level > lv_max:
+						continue
+					if z.level + z.level_span < level - 3 and zi < _quest_tier_of(level):
+						continue   # земли, где враги для тебя уже «зелёные»/серые — не предлагаем
+					for m: String in z.mobs:
+						pool.append([m, z.level / 2, z.level])
 			for b: SurfaceBiomeDef in _surf_biomes():
+				if by_lv and not pool.is_empty():
+					break   # есть земли — враги из них (у биома свои списки, без уровня)
 				for m: String in b.mobs:
 					pool.append([m, b.danger])
 			for l: LocationDef in open_locs:
+				if by_lv and _quest_lvl_of_tier(l.tier) < level - 5:
+					continue
 				for m: String in Game.biome(l.biome).get("mobs", []):
-					pool.append([m, l.tier * 2])
+					pool.append([m, l.tier * 2, _quest_lvl_of_tier(l.tier)] if by_lv else [m, l.tier * 2])
 			if pool.is_empty():
 				return {}
 			var pick: Array = pool[randi() % pool.size()]
@@ -450,17 +482,24 @@ func _new_quest() -> Dictionary:
 			q["mob"] = pick[0]
 			q["need"] = randi_range(wd.hunt_min, maxi(wd.hunt_min, wd.hunt_max))
 			tier = int(pick[1]) / 2
+			if pick.size() > 2:
+				q["lvl"] = int(pick[2])
 		"gather":
 			var md: MaterialDef = mats[randi() % mats.size()]
 			q["mat"] = md.id
 			q["need"] = randi_range(mini(md.quest_amount.x, md.quest_amount.y), maxi(md.quest_amount.x, md.quest_amount.y))
 			mul = md.quest_reward
 			tier = int(md.gather_from * 4.0)
+			if by_lv:
+				q["lvl"] = _mat_level(md)
+				tier = maxi(tier, _quest_tier_of(int(q["lvl"])))
 		"clear", "delve":
 			var l: LocationDef = open_locs[randi() % open_locs.size()]
 			q["loc"] = l.id
 			q["title"] = l.title
 			tier = l.tier
+			if by_lv:
+				q["lvl"] = _quest_lvl_of_tier(l.tier)
 			var fl := l.levels.size() if not l.levels.is_empty() else l.floors
 			if kind == "delve":
 				if fl < 2:
@@ -470,7 +509,47 @@ func _new_quest() -> Dictionary:
 			tier += 1
 	q["gold"] = int(float(wd.gold_per_quest) * (1.0 + float(tier)) * mul)
 	q["xp"] = int(float(wd.xp_per_quest) * (1.0 + float(tier)) * mul)
+	if by_lv and not q.has("lvl"):
+		q["lvl"] = maxi(1, _quest_lvl_of_tier(tier))
 	return q
+
+# с какого уровня материал можно добыть: на земле — по доле пути, с врагов — самая лёгкая земля, где они водятся
+func _mat_level(md: MaterialDef) -> int:
+	var lv := 999
+	if md.gather_count > 0:
+		lv = _land_level_at_t(md.gather_from)
+	if not md.drop_from.is_empty():
+		for z: ZoneDef in _lands():
+			for m: String in md.drop_from:
+				if z.mobs.has(m):
+					lv = mini(lv, z.level)
+	return lv if lv < 999 else 1
+
+# уровень врагов на доле пути t от дома (по config/zones)
+func _land_level_at_t(t: float) -> int:
+	var zs := _lands()
+	if zs.is_empty():
+		return 1
+	var lv := (zs[0] as ZoneDef).level
+	for z: ZoneDef in zs:
+		if t >= z.from:
+			lv = z.level
+	return lv
+
+# ступень сложности (0–4) по уровню: в какой по счёту земле враги такого уровня
+func _quest_tier_of(lv: int) -> int:
+	var zs := _lands()
+	var tr := 0
+	for zi in zs.size():
+		if (zs[zi] as ZoneDef).level <= lv:
+			tr = zi
+	return tr
+
+func _quest_lvl_of_tier(tier: int) -> int:
+	var zs := _lands()
+	if zs.is_empty():
+		return 1
+	return (zs[clampi(tier, 0, zs.size() - 1)] as ZoneDef).level
 
 # ───── МАТЕРИАЛЫ (config/materials/*.tres) ─────
 var _mat_cache := {}
@@ -619,7 +698,7 @@ func _fill_board() -> void:
 			continue
 		var same := false
 		for o: Dictionary in quest_board + quests:
-			if _quest_text(o) == _quest_text(q):
+			if _quest_text(o) == _quest_text(q) or (String(o["kind"]) == String(q["kind"]) and o.get("mob", o.get("mat", o.get("loc"))) == q.get("mob", q.get("mat", q.get("loc")))):
 				same = true
 		if not same:
 			quest_board.append(q)
@@ -1218,3 +1297,13 @@ func _wizard_door(it: Dictionary) -> void:
 		_say("Дверь держит печать колдуна. Осколков: %d из %d — их хранят боссы земель." % [_shards(), need], 4.0)
 		return
 	_enter_cave(it)
+
+# совет при входе в землю: по силам ли она герою (уровень героя против уровня врагов)
+func _land_advice(lv0: int, lv1: int) -> String:
+	if level >= lv1 + 3:
+		return "\nтебе здесь уже легко — опыта мало, иди дальше"
+	if level >= lv0:
+		return ""
+	if level >= lv0 - 2:
+		return "\nвраги чуть сильнее тебя — осторожно"
+	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - level)
