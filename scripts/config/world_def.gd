@@ -166,6 +166,8 @@ extends Resource
 @export var on_shrines := true                            ## святилища
 @export var on_ruins := true                              ## руины со стражем
 @export var on_field_bosses := true                       ## боссы земель (ZoneDef.boss) в открытом поле
+@export var on_houses := true                             ## жилые дома в деревнях (таверна, доска, торговец, староста и костёр остаются — они нужны для прохождения)
+@export var on_well := true                               ## колодец на площади домашней деревни (кристалл над ним — village_crystal)
 
 @export_group("Находки на поверхности")
 ## сундуки на вершинах холмов: видно издалека и на карте, лезть — награда. Открытые не появляются снова

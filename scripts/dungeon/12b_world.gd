@@ -680,7 +680,7 @@ func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, varia
 		var r2 := RandomNumberGenerator.new()
 		r2.seed = hash("plant" + key)
 		var vg := PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25)
-		_plant_meshes[key] = vg.mesh(PlantGen.colors(md), _lk_mat, 0.1)
+		_plant_meshes[key] = vg.mesh(PlantGen.colors(md), _own_mat(), 0.1)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _plant_meshes[key]
 	mi.position = p

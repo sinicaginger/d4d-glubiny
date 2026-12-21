@@ -2228,17 +2228,19 @@ func _surf_village() -> void:
 	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), Color(0.55, 0.42, 0.28), Color(0.55, 0.2, 0.16), rng, 2)
 	tavern_cell = _cell_of(door + Vector3(0, 0, 1.0))
 	var keeper := _tavern_interior(_house_box)
-	# два жилых дома по бокам — тоже можно зайти
-	_surf_house(v + Vector2i(-7, -1), Vector2i(3, 3), Vector2i(1, 0), Color(0.6, 0.55, 0.45), Color(0.35, 0.3, 0.45), rng)
-	_home_interior(_house_box, rng)
-	_surf_house(v + Vector2i(5, -1), Vector2i(3, 3), Vector2i(-1, 0), Color(0.6, 0.55, 0.45), Color(0.3, 0.42, 0.3), rng)
-	_home_interior(_house_box, rng)
-	# колодец посреди площади
-	var wp := _cc(v)
-	_vox_box(Vector3(wp.x - 0.75, wp.y - 0.3, wp.z - 0.75), Vector3(wp.x + 0.75, wp.y + 0.8, wp.z + 0.75), Color(0.55, 0.55, 0.58))
-	_vox_box(Vector3(wp.x - 0.5, wp.y + 0.6, wp.z - 0.5), Vector3(wp.x + 0.5, wp.y + 0.7, wp.z + 0.5), Color(0.15, 0.3, 0.5))
-	_static_box(Vector3(wp.x, wp.y + 0.4, wp.z), Vector3(1.5, 0.8, 1.5))
-	surf_props[v] = "well"
+	# два жилых дома по бокам — тоже можно зайти (world «Места на карте» → on_houses)
+	if _wdef().on_houses:
+		_surf_house(v + Vector2i(-7, -1), Vector2i(3, 3), Vector2i(1, 0), Color(0.6, 0.55, 0.45), Color(0.35, 0.3, 0.45), rng)
+		_home_interior(_house_box, rng)
+		_surf_house(v + Vector2i(5, -1), Vector2i(3, 3), Vector2i(-1, 0), Color(0.6, 0.55, 0.45), Color(0.3, 0.42, 0.3), rng)
+		_home_interior(_house_box, rng)
+	# колодец посреди площади (on_well)
+	if _wdef().on_well:
+		var wp := _cc(v)
+		_vox_box(Vector3(wp.x - 0.75, wp.y - 0.3, wp.z - 0.75), Vector3(wp.x + 0.75, wp.y + 0.8, wp.z + 0.75), Color(0.55, 0.55, 0.58))
+		_vox_box(Vector3(wp.x - 0.5, wp.y + 0.6, wp.z - 0.5), Vector3(wp.x + 0.5, wp.y + 0.7, wp.z + 0.5), Color(0.15, 0.3, 0.5))
+		_static_box(Vector3(wp.x, wp.y + 0.4, wp.z), Vector3(1.5, 0.8, 1.5))
+		surf_props[v] = "well"
 	_vox_flush()
 	# вывеска и вход в таверну
 	var sign := _label3d("Таверна", Color(1.0, 0.85, 0.5), 0.0, 64)
@@ -3478,12 +3480,13 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	_vox_begin()
 	var walls := [Color(0.6, 0.55, 0.45), Color(0.55, 0.42, 0.3), Color(0.62, 0.58, 0.5)]
 	var roofs := [Color(0.35, 0.3, 0.45), Color(0.45, 0.25, 0.18), Color(0.3, 0.4, 0.3)]
-	_surf_house(v + Vector2i(-6, -2), Vector2i(3, 3), Vector2i(1, 0), walls[zi % 3], roofs[zi % 3], rng)
-	_home_interior(_house_box, rng)
-	_surf_house(v + Vector2i(4, -2), Vector2i(3, 3), Vector2i(-1, 0), walls[(zi + 1) % 3], roofs[(zi + 1) % 3], rng)
-	_home_interior(_house_box, rng)
-	_surf_house(v + Vector2i(-1, -6), Vector2i(3, 3), Vector2i(0, 1), walls[(zi + 2) % 3], roofs[(zi + 2) % 3], rng)
-	_home_interior(_house_box, rng)
+	if wd.on_houses:   # world «Места на карте» → on_houses: без домов остаются костёр и староста
+		_surf_house(v + Vector2i(-6, -2), Vector2i(3, 3), Vector2i(1, 0), walls[zi % 3], roofs[zi % 3], rng)
+		_home_interior(_house_box, rng)
+		_surf_house(v + Vector2i(4, -2), Vector2i(3, 3), Vector2i(-1, 0), walls[(zi + 1) % 3], roofs[(zi + 1) % 3], rng)
+		_home_interior(_house_box, rng)
+		_surf_house(v + Vector2i(-1, -6), Vector2i(3, 3), Vector2i(0, 1), walls[(zi + 2) % 3], roofs[(zi + 2) % 3], rng)
+		_home_interior(_house_box, rng)
 	# костёр на площади и староста у него
 	var fp := _cc(v)
 	fp.y = _surf_h(fp)
@@ -3648,6 +3651,14 @@ func _surf_field_bosses() -> void:
 	floor_level = keep_fl
 
 # ───── КАМНИ (файлы config/rocks/*.tres, биом → «Камни») ─────
+# материал для кубиков своего размера (деревья, камни): как у рельефа, но без пестроты по сетке рельефа —
+# иначе её клетки не совпадают с кубиками и на одной грани кубика выходят две полоски разного тона
+func _own_mat() -> ShaderMaterial:
+	if _lk_mat_own == null and _lk_mat != null:
+		_lk_mat_own = _lk_mat.duplicate() as ShaderMaterial
+		_lk_mat_own.set_shader_parameter("mottle", false)
+	return _lk_mat_own if _lk_mat_own != null else _lk_mat
+
 # Форму собирает RockGen (scripts/common/rock_gen.gd) — тот же, что в превью scenes/rock_preview.tscn.
 func _surf_rocks() -> void:
 	var wd := _wdef()
@@ -3702,7 +3713,7 @@ func _surf_rocks() -> void:
 				shapes[skey] = [bb[1], bx]
 			var mkey := "%d|%s" % [bi, skey] if rd.biome_colors else skey
 			if not meshes.has(mkey):
-				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _lk_mat, rd.shade)
+				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _own_mat(), rd.shade)
 			if meshes[mkey] == null:
 				continue
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
@@ -3819,7 +3830,7 @@ func _surf_trees() -> void:
 			if not meshes.has(mkey):
 				var cl := _tree_colors(td, b)
 				var far: TreeGen = shapes.get(skey + "#far")
-				meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _lk_mat), far.mesh(cl[0], cl[1], cl[2], _lk_mat) if far != null else null]
+				meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), far.mesh(cl[0], cl[1], cl[2], _own_mat()) if far != null else null]
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
 			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)

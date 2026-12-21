@@ -35,6 +35,8 @@ func _set_scr(s: String) -> void:
 			Audio.play("ui_close")
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
+	if not inv_root.visible and held_icon != null:
+		held_icon.visible = false
 	var dim := inv_root.get_node_or_null("Dim") as Control
 	if dim != null:
 		dim.visible = not (s == "inv" and CFG.inv_live)   # без паузы мир не затемняем
@@ -110,6 +112,12 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_R and CFG.r_restart:
 		_build_floor()   # тот же этаж заново, новая раскладка (герой и вещи те же)
 		_say("Этаж перезапущен", 1.2)
+	elif k == KEY_F10 and tp_on:
+		# замереть в замахе, чтобы поправить хват оружия (config/weapon_grips): замах → середина → конец → выкл
+		var steps := [0.9, 0.5, 0.15, -1.0]
+		var i := steps.find(pose_hold)
+		pose_hold = steps[(i + 1) % steps.size()]
+		_say("Поза удара: %s" % ("выкл" if pose_hold < 0.0 else ["замах", "середина", "конец"][(i + 1) % 3]), 1.2)
 	elif k == KEY_F7 and surface:
 		# перемотка суток на 3 часа — проверять рассвет/день/закат/ночь из config/day_cycle.tres
 		day_time = fmod(day_time + 0.125, 1.0)
@@ -192,15 +200,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_M:
 			big_map = not big_map
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var mm := event as InputEventMouseMotion
-		if _orbit_on():
-			# свободная камера: крутим её, а не героя
-			orb_yaw -= mm.relative.x * mouse_sens * CFG.tp_mouse
-			orb_pitch = clampf(orb_pitch - mm.relative.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
-		else:
-			player.rotate_y(-mm.relative.x * mouse_sens)
-			head.rotate_x(-mm.relative.y * mouse_sens)
-			head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
+		_mouse_look((event as InputEventMouseMotion).relative)
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -459,6 +459,10 @@ func _process(_d: float) -> void:
 		_tpas = tp_anim
 	_liquid_tick()
 	_flurry_tick()
+	_grips_tick(_d)
+	if pose_hold >= 0.0:
+		swing_t = pose_hold
+		_sws = pose_hold
 	if _need_create and surface and scr == "play":
 		_open_create()
 	var _q := Time.get_ticks_usec()
@@ -752,10 +756,12 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if tex == null:
 		mi.visible = false
 		return true
-	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.weapon_back_depth]
+	var gr := _grip(String(w.get("icon", ""))) if is_wpn else null
+	var mir := gr != null and gr.mirror
+	var key := "%d|%d|%s" % [tex.get_rid().get_id(), CFG.weapon_back_depth, mir]
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
-		mi.mesh = _tp_weapon_mesh(tex)
+		mi.mesh = _tp_weapon_mesh(tex, mir)
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or not is_wpn
 	var holder: Node3D = hand if in_hand else back
@@ -769,18 +775,83 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		var mid := Vector3(float(tex.get_width()) * 0.5, float(tex.get_height()) * 0.5, float(CFG.weapon_back_depth) * 0.5)
 		mi.transform = Transform3D(bi, CFG.item_hand_offset - bi * mid)
 		return true
-	var px2 := CFG.weapon_back_size / maxf(1.0, tw * 1.41)
-	var rot: Vector3 = CFG.weapon_hand_rot if in_hand else CFG.weapon_back_rot
+	var px2 := CFG.weapon_back_size * (gr.size if gr != null else 1.0) / maxf(1.0, tw * 1.41)
+	var rot: Vector3
+	var off: Vector3
+	var roll := 0.0
+	if gr != null:
+		rot = gr.hand_rot if in_hand else gr.back_rot
+		off = gr.hand_offset if in_hand else gr.back_offset
+		roll = gr.hand_roll + (90.0 if gr.auto_roll and CFG.attack_swing > 0 else 0.0)
+	else:   # нет файлов config/weapon_grips — поля game_config
+		rot = CFG.weapon_hand_rot if in_hand else CFG.weapon_back_rot
+		off = CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset
+		roll = CFG.weapon_hand_roll + (90.0 if CFG.attack_swing > 0 else 0.0)   # удар поперёк — клинок ребром
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
-	var roll := CFG.weapon_hand_roll + (90.0 if CFG.attack_swing > 0 else 0.0)   # удар поперёк — плоскость клинка лежит в плоскости удара
 	if in_hand and roll != 0.0:
-		# доворот вокруг клинка (картинка: рукоять внизу слева, клинок по диагонали вверх-вправо)
-		b = b * Basis(Vector3(1, 1, 0).normalized(), deg_to_rad(roll))
-	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset)
+		# доворот вокруг клинка (на картинке клинок идёт по диагонали вверх-вправо)
+		b = b * Basis(Vector3(-1.0 if mir else 1.0, 1, 0).normalized(), deg_to_rad(roll))
+	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off)
 	return true
 
+# хват оружия: config/weapon_grips/*.tres (WeaponGripDef); файл со списком icons важнее общего
+var _grips: Array = []
+var _grips_md5 := ""
+var _grips_t := 0.0
+var pose_hold := -1.0   # F10: замереть в замахе, чтобы поправить хват (−1 — выкл)
+
+func _grip(icon: String) -> WeaponGripDef:
+	if _grips_md5 == "":
+		_grips_load()
+	var gen: WeaponGripDef = null
+	for g: WeaponGripDef in _grips:
+		if g.icons.is_empty():
+			gen = g
+		elif g.icons.has(icon):
+			return g
+	return gen
+
+func _grips_load() -> void:
+	_grips.clear()
+	_grips_md5 = "-"
+	const DIR := "res://config/weapon_grips/"
+	if not DirAccess.dir_exists_absolute(DIR):
+		return
+	var fs := Array(DirAccess.get_files_at(DIR))
+	fs.sort()
+	for f: String in fs:
+		f = f.trim_suffix(".remap")
+		if f.ends_with(".tres"):
+			var r := ResourceLoader.load(DIR + f, "", ResourceLoader.CACHE_MODE_REPLACE)
+			if r is WeaponGripDef:
+				_grips.append(r)
+				_grips_md5 += FileAccess.get_md5(DIR + f)
+
+# правка на ходу (запуск из редактора): сохранила файл хвата — через секунду оружие встаёт по-новому
+func _grips_tick(delta: float) -> void:
+	if not OS.has_feature("editor"):
+		return
+	_grips_t += delta
+	if _grips_t < 1.0:
+		return
+	_grips_t = 0.0
+	var m := "-"
+	const DIR := "res://config/weapon_grips/"
+	if DirAccess.dir_exists_absolute(DIR):
+		var fs := Array(DirAccess.get_files_at(DIR))
+		fs.sort()
+		for f: String in fs:
+			if f.ends_with(".tres"):
+				m += FileAccess.get_md5(DIR + f)
+	if m != _grips_md5:
+		_grips_load()
+		if tp_root != null and is_instance_valid(tp_root):
+			for n in tp_root.find_children("Mesh", "MeshInstance3D", true, false):
+				n.set_meta("key", "")
+		_log("Хват оружия обновлён", Color(0.7, 0.9, 1.0))
+
 # сетка из кубиков по картинке оружия: толщина weapon_back_depth, рукоять картинки (низ-лево) — в начале координат
-func _tp_weapon_mesh(tex: Texture2D) -> ArrayMesh:
+func _tp_weapon_mesh(tex: Texture2D, mirror := false) -> ArrayMesh:
 	var img := tex.get_image()
 	if img == null:
 		return null
@@ -798,7 +869,7 @@ func _tp_weapon_mesh(tex: Texture2D) -> ArrayMesh:
 			if c.a > 0.5:
 				for z in d:
 					cols[(z * h + y) * w + x] = c
-	return _vs_grid_mesh(w, h, d, cols, 1.0, false)
+	return _vs_grid_mesh(w, h, d, cols, 1.0, mirror)
 
 # у модели не должно быть своих тел и коллизий: герой на них встаёт и его выталкивает вверх
 func _tp_strip_physics(n: Node) -> void:
@@ -875,6 +946,17 @@ func _tp_play(ap: AnimationPlayer, names: Array) -> void:
 			if ap.current_animation != nm:
 				ap.play(nm, 0.15)
 			return
+
+# поворот камеры мышью (в игре — захваченная мышь; при окнах без паузы — перетаскиванием мимо окон)
+func _mouse_look(rel: Vector2) -> void:
+	if _orbit_on():
+		# свободная камера: крутим её, а не героя
+		orb_yaw -= rel.x * mouse_sens * CFG.tp_mouse
+		orb_pitch = clampf(orb_pitch - rel.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+	else:
+		player.rotate_y(-rel.x * mouse_sens)
+		head.rotate_x(-rel.y * mouse_sens)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
 
 func _orbit_on() -> bool:
 	return tp_on and CFG.tp_orbit

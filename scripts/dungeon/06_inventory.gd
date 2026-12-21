@@ -255,11 +255,15 @@ func _quick_move(kind: String, key: Variant, cur: Dictionary) -> void:
 
 func _inv_bg_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
-		held_icon.position = (ev as InputEventMouseMotion).position - Vector2(22, 22)
+		var mm := ev as InputEventMouseMotion
+		held_icon.position = mm.position - Vector2(22, 22)
+		# окна без паузы (inv_live): курсор не над окном и хотбаром — мышь крутит камеру, как в игре
+		if CFG.inv_live and scr == "inv":
+			_mouse_look(mm.relative)
 	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and not held.is_empty():
 		var mp := (ev as InputEventMouseButton).position
 		var on_win := false
-		for wn: String in ["win", "eqwin"]:
+		for wn: String in ["win", "eqwin", "hotbar"]:
 			var wp := inv_root.get_node(wn) as Control
 			if Rect2(wp.position, wp.size).has_point(mp):
 				on_win = true
@@ -310,6 +314,11 @@ func _place_windows() -> void:
 	var x0 := floorf((vp.x - total) * 0.5)
 	var y0 := floorf((vp.y - maxf(eqw.size.y, win.size.y)) * 0.5)
 	var saved: Dictionary = sv.get("ui_win", {}) if sv.get("ui_win") is Dictionary else {}
+	var hb := inv_root.get_node("hotbar") as Control
+	hb.size = Vector2(54.0 * HOTBAR - 4.0, 50.0)
+	hb.position = Vector2(floorf(vp.x * 0.5 - 54.0 * HOTBAR * 0.5), vp.y - 50.0 - 18.0)   # как хотбар в игре (_layout_hud)
+	y0 = minf(y0, hb.position.y - 12.0 - maxf(eqw.size.y, win.size.y))
+	y0 = maxf(y0, 8.0)
 	for p: Array in [[eqw, Vector2(x0, y0)], [win, Vector2(x0 + eqw.size.x + gap, y0)]]:
 		var c: Control = p[0]
 		var pos: Vector2 = saved.get(String(c.name), p[1])

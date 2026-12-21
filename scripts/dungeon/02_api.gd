@@ -314,3 +314,6 @@ func _orbit_reset() -> void:
 
 func _win_drag(_ev: InputEvent, _w: Control) -> void:
 	pass
+
+func _mouse_look(_rel: Vector2) -> void:
+	pass

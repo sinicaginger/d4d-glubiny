@@ -23,6 +23,7 @@ var _lk_spike := PackedByteArray()     # 2D: сосульки
 var _lk_floor := PackedByteArray()     # 2D: рельеф пола
 var _lk_strata := PackedFloat32Array() # 1D: слои по высоте (индекс — кубик по высоте + 512)
 var _lk_mat: ShaderMaterial
+var _lk_mat_own: ShaderMaterial   # деревья и камни: кубики своего размера, без пестроты сетки рельефа
 var _lk_cg: CaveGenDef
 var _lk_cinfo := {}                    # клетка → соседи (на время сборки куска)
 var _lk_cdigs: Array[Vector4] = []     # выбоины, задевающие текущий кусок
@@ -99,6 +100,7 @@ render_mode cull_disabled;
 uniform sampler2D tex : filter_nearest, repeat_enable;
 uniform float cell = 4.0;
 uniform float edge = 0.0;   // ровная сетка: тёмные грани между кубами
+uniform bool mottle = true;   // пестрота по сетке рельефа; у деревьев и камней свой размер кубика — там выключена (иначе полоски)
 varying vec3 wpos;
 varying vec3 wnrm;
 void vertex() {
@@ -111,7 +113,7 @@ void fragment() {
 	// цвета вершин заданы как в инспекторе (sRGB), а ALBEDO — линейный: переводим, иначе цвета биома бледнеют
 	vec3 c = COLOR.rgb;
 	vec3 lin = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
-	ALBEDO = lin * texture(tex, uv).rgb;
+	ALBEDO = mottle ? lin * texture(tex, uv).rgb : lin;
 	if (edge > 0.0) {
 		vec2 f = fract(uv * 16.0);
 		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
