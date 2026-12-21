@@ -71,6 +71,11 @@ const GLASS_MAT := preload("res://scenes/ui/glass.tres")
 func _glass_node(n: Node) -> void:
 	if cfg == null or not cfg.ui_glass:
 		return
+	if n is ColorRect and cfg.get("ui_blur_backdrop") == true and (n.name in [&"Dim", &"Background"] or n.has_meta("glass")) and not n.has_meta("no_glass"):
+		if (n as ColorRect).material == null:
+			GLASS_MAT.set_shader_parameter("blur_amount", cfg.ui_blur)
+			(n as ColorRect).material = GLASS_MAT
+		return
 	if not (n is Panel or n is PanelContainer):
 		return
 	var c := n as Control

@@ -58,6 +58,7 @@ extends Resource
 @export var ui_glass := true                      ## панели и окна — «стекло»: размывают то, что под ними (шейдер scenes/ui/glass_panel.gdshader). Цвета/рамки/скругления — в scenes/ui/game_theme.tres
 @export_range(0.0, 10.0, 0.5) var ui_blur := 3.0  ## сила размытия под панелями
 @export var ui_glass_slots := true                ## ячейки хотбара и инвентаря тоже стеклянные
+@export var ui_blur_backdrop := true   ## размывать и задний затемнённый фон окон (пауза, магазин, таверна…): узлы ColorRect с именем Dim/Background или с метаданными glass
 @export_range(0.8, 2.0, 0.05) var ui_font_scale := 1.25   ## множитель размера надписей, которые создаются кодом (инвентарь, хотбар): у Cormorant мелкие буквы
 
 @export_group("Камера")
