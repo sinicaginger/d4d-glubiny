@@ -29,10 +29,10 @@ extends Node3D
 		_dirty = true
 @export_range(1, 12) var per_row := 6            ## при all_enemies: сколько в ряд
 @export var animate := true
-## простые модели (как game_config → mob_minimal): коробки, без глаз. Берётся из game_config при открытии
-@export var minimal := true:
+## вид моделей: «Как в game_config» — по галочке mob_minimal; «Простые» — коробки без глаз; «Подробные» — с формой и глазами
+@export_enum("Как в game_config", "Простые", "Подробные") var model_look := 0:
 	set(v):
-		minimal = v
+		model_look = v
 		_dirty = true                       ## модель шагает на месте
 @export var rebuild := false:
 	set(v):
@@ -60,6 +60,7 @@ func _process(delta: float) -> void:
 		for p in d.get_property_list():
 			if p.usage & PROPERTY_USAGE_STORAGE:
 				arr.append(d.get(p.name))
+	arr.append(_minimal())   # галочку mob_minimal в game_config тоже видно сразу
 	var sg := hash(arr)
 	if sg != _sig or _dirty:
 		_sig = sg
@@ -123,7 +124,7 @@ func _build() -> void:
 		if shape != "":
 			var MH := H * (0.85 if shape in ["blob", "shroom", "bug", "beast"] else 1.0)
 			var c4: Array = MobModel.colors_from(tex) if d.model_auto_colors and tex != null else [d.model_body, d.model_belly, d.model_accent, d.model_eyes]
-			var m := MobModel.build(shape, MH, d, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], mat, minimal)
+			var m := MobModel.build(shape, MH, d, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], mat, _minimal())
 			m.position = Vector3(cx + (0.7 if side_by_side else 0.0), y0 if shape == "flyer" or shape == "ghost" else 0.0, cz)
 			holder.add_child(m)
 			_models.append([m, shape == "flyer" or shape == "ghost"])
@@ -153,3 +154,9 @@ func _vis() -> void:
 	for mm: Array in _models:
 		if is_instance_valid(mm[0]):
 			(mm[0] as Node3D).visible = show_model
+
+func _minimal() -> bool:
+	if model_look > 0:
+		return model_look == 1
+	var gc := load("res://config/game_config.tres")
+	return gc != null and bool(gc.get("mob_minimal"))
