@@ -1,4 +1,5 @@
 // Карта-силуэт (game_config map_style = «Силуэт суши»): суша с рельефом и белой обводкой прямо поверх игры.
+// Стили (game_config map_style): силуэт, акварель, чернила, пергамент, тёмная MMO — общая основа, разная раскраска.
 // TEXTURE: rgb — цвет земли клетки. mask_tex: r — суша (не вода), g — дорога, b — открыто, a — высота (0..1).
 // Данные — по клетке мира; гладкость даёт бикубическая выборка, мелкие детали (кроны леса, скалы, зерно)
 // дорисовывает шум прямо в шейдере, поэтому при любом масштабе карта не мыльная и без ступенек.
@@ -15,6 +16,19 @@ uniform vec4 outline_col : source_color = vec4(1.0, 1.0, 1.0, 0.95);
 uniform float ragged = 0.5;
 uniform float alpha = 0.92;
 uniform float detail = 1.0;                    // мелкие детали (кроны, скалы, зерно)
+uniform int style = 1;                         // 1 силуэт, 2 акварель, 3 чернила, 4 пергамент, 5 тёмная
+uniform float saturation = 1.0;
+uniform float relief = 1.0;
+uniform vec2 light_dir = vec2(-0.707, -0.707);  // откуда свет (в координатах экрана, y вниз)
+uniform float forest = 1.0;
+uniform float snow = 1.0;
+uniform float contours = 0.0;
+uniform float contour_step = 14.0;
+uniform float paper = 0.0;
+uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+uniform vec4 ink : source_color = vec4(0.02, 0.02, 0.04, 0.6);
+uniform vec3 road_col : source_color = vec3(0.52);
+uniform vec3 road_edge : source_color = vec3(0.95);
 
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 h22(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -76,35 +90,87 @@ void fragment() {
 	float bx = fbm(cp * 2.0 + vec2(0.05, 0.0)) - b0;
 	float by = fbm(cp * 2.0 + vec2(0.0, 0.05)) - b0;
 	float rough = (0.25 + slope * 1.5) * detail;
-	vec3 nrm = normalize(vec3(-hx * 16.0 - bx * rough * 6.0, -hy * 16.0 - by * rough * 6.0, 1.0));
-	float sh = clamp(dot(nrm, normalize(vec3(-0.6, -0.6, 0.55))), 0.0, 1.0);
+	vec3 nrm = normalize(vec3((-hx * 16.0 - bx * rough * 6.0) * relief, (-hy * 16.0 - by * rough * 6.0) * relief, 1.0));
+	vec3 L = normalize(vec3(light_dir * 0.85, 0.55));
+	float sh = clamp(dot(nrm, L), 0.0, 1.0);
+	float shd = sh - L.z;                                          // относительно ровной земли: + к свету, − в тень
 	vec3 col = c.rgb;
 	float g = dot(col, vec3(0.33));
-	col = clamp(mix(vec3(g), col, 1.15), 0.0, 1.0);               // чуть сочнее
-	col *= mix(0.85, 1.15, hc);                                   // низины темнее, высоты светлее
-	// лес: на зелёной равнине — круглые кроны с бликом сверху-слева и тенью снизу-справа
-	float green = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0) * (1.0 - slope) * detail;
+	col = clamp(mix(vec3(g), col, 1.15 * saturation), 0.0, 1.0);
+	col *= mix(1.0, mix(0.85, 1.15, hc), min(relief, 1.0));       // низины темнее, высоты светлее
+	// лес: на зелёной равнине — круглые кроны с бликом со стороны света и тенью от него
+	float green = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0) * (1.0 - slope);
 	float wood = smoothstep(0.42, 0.52, fbm(cp * 0.25 + 3.1));
 	float cf = clamp(px / 7.0, 0.35, 2.0);                        // крона ≈ 7 пикселей экрана
 	vec2 wr = worley(cp * cf);
 	float cw = max(fwidth(wr.x), 1e-3);
 	float crown = 1.0 - smoothstep(0.36 - cw, 0.36 + cw, wr.x);
-	float lit = worley(cp * cf + vec2(0.09, 0.09)).x;            // сдвиг к свету: где кроны «ближе» — блик
-	float shade_c = worley(cp * cf - vec2(0.12, 0.12)).x;
+	float lit = worley(cp * cf - light_dir * 0.13).x;
+	float shade_c = worley(cp * cf + light_dir * 0.17).x;
 	float cast = (1.0 - smoothstep(0.34, 0.40, shade_c)) * (1.0 - crown);   // тень кроны на траву
-	float k = green * wood;
-	col = mix(col, col * 0.62, cast * k);
-	col = mix(col, col * vec3(0.72, 0.9, 0.7) * (0.85 + 0.35 * smoothstep(0.36, 0.1, lit)), crown * k);
+	float k = green * wood * forest;
+	col = mix(col, col * 0.62, clamp(cast * k, 0.0, 1.0));
+	col = mix(col, col * vec3(0.72, 0.9, 0.7) * (0.85 + 0.35 * smoothstep(0.36, 0.1, lit)), clamp(crown * k, 0.0, 1.0));
 	// скалы на крутых склонах, снег на вершинах
-	col = mix(col, vec3(0.58, 0.55, 0.5) * (0.85 + 0.3 * b0), smoothstep(0.4, 0.85, slope) * 0.65);
-	col = mix(col, vec3(0.95, 0.96, 0.99), smoothstep(0.8, 0.88, hc + (b0 - 0.5) * 0.12));
-	col *= bright * (0.62 + 0.75 * sh);                           // мягкий свет сверху-слева
-	col *= 0.97 + 0.06 * vn(cp * 7.0) * detail;                    // лёгкое зерно
-	// дороги: серые с белой каймой, края чуть неровные
-	float r = m.g + (vn(cp * 3.0) - 0.5) * 0.08;
-	col = mix(col, vec3(0.95), smoothstep(0.28, 0.38, r) * m.b);
-	col = mix(col, vec3(0.52), smoothstep(0.42, 0.52, r) * m.b);
+	col = mix(col, vec3(0.58, 0.55, 0.5) * (0.85 + 0.3 * b0), smoothstep(0.4, 0.85, slope) * 0.65 * min(detail, 1.0));
+	col = mix(col, vec3(0.95, 0.96, 0.99), smoothstep(0.8, 0.88, hc + (b0 - 0.5) * 0.12) * snow);
+	col = mix(col, tint.rgb * (0.35 + g * 1.3), tint.a);
+	// линии высот
+	float hz = hc * contour_step + (b0 - 0.5) * 0.15;
+	float cfw = max(fwidth(hz), 1e-4);
+	float cfr = abs(fract(hz) - 0.5);
+	float cline = smoothstep(0.5 - cfw * 1.3, 0.5, cfr) * smoothstep(0.02, 0.06, hc);
+	float cont = contours;
+	float pap = paper;
+	float coast = smoothstep(0.78, 0.52, v);                     // полоса у берега (внутри суши)
 	float a = inside * alpha;
+	vec3 sp = vec3(cp * px, 0.0);                                  // пиксели экрана — для штриховки
+	if (style == 2) {
+		// акварель: пастельная заливка пятнами, пигмент темнеет у берегов и на границах цветов, бумага
+		vec3 pal = mix(col, vec3(1.0), 0.28) * (0.88 + 0.24 * fbm(cp * 0.12 + 7.7));
+		vec3 c2 = texture(TEXTURE, uv + warp + vec2(d.x * 0.7, 0.0)).rgb;
+		vec3 c3 = texture(TEXTURE, uv + warp + vec2(0.0, d.y * 0.7)).rgb;
+		float bnd = clamp((length(c2 - c.rgb) + length(c3 - c.rgb)) * 3.0, 0.0, 1.0);
+		pal *= 1.0 - 0.28 * coast - 0.22 * bnd;
+		col = pal * bright * 1.25 * (0.82 + 0.45 * sh);
+		pap = max(pap, 0.7);
+	} else if (style == 3) {
+		// чернила: полупрозрачная тёмная клякса, свет — светлее, тень — гуще и со штриховкой
+		float hatch = smoothstep(0.55, 0.85, abs(fract(dot(sp.xy, vec2(0.7071, 0.7071)) / 4.0) - 0.5) * 2.0);
+		float dark = clamp(-shd * 3.0 + slope * 0.4, 0.0, 1.0);
+		col = ink.rgb + vec3(0.22) * clamp(shd * 3.0, 0.0, 1.0) * relief + vec3(0.1) * crown * k;
+		a = inside * alpha * clamp(ink.a * (1.0 + dark * 0.6) + hatch * dark * 0.25 - coast * 0.1, 0.0, 1.0);
+		col = mix(col, vec3(0.85), cline * max(cont, 0.45) * 0.5);
+		cont = 0.0;
+	} else if (style == 4) {
+		// пергамент: сепия с намёком на цвет, коричневые линии высот, темнее у берега
+		vec3 sep = vec3(0.88, 0.77, 0.58) * (0.7 + 0.45 * g);
+		col = mix(sep, col, 0.22 * saturation) * bright * 1.2 * (0.78 + 0.4 * sh);
+		col *= 1.0 - 0.3 * coast;
+		col = mix(col, vec3(0.42, 0.28, 0.16), cline * max(cont, 0.55) * 0.7);
+		cont = 0.0;
+		pap = max(pap, 0.8);
+	} else if (style == 5) {
+		// тёмная MMO: приглушённо, холодно, сильные тени
+		col = mix(vec3(g), col, 0.4 * saturation) * vec3(0.78, 0.88, 1.08) * bright * 0.75 * pow(0.55 + 0.75 * sh, 1.4);
+		col *= 1.0 - 0.25 * coast;
+	} else {
+		col *= bright * (0.62 + 0.75 * sh);                       // мягкий свет со стороны light_dir
+	}
+	col = mix(col, col * 0.55, cline * cont);
+	col *= 0.97 + 0.06 * vn(cp * 7.0) * detail;                    // лёгкое зерно
+	if (pap > 0.0) {
+		float pf = fbm(uv * vec2(230.0, 210.0)) * 0.6 + vn(uv * vec2(900.0, 70.0)) * 0.4;
+		col *= 1.0 + pap * 0.22 * (pf - 0.5);
+		col = mix(col, col * vec3(1.04, 1.0, 0.92), pap * 0.4);
+	}
+	// дороги: цвет и кайма, края чуть неровные
+	float r = m.g + (vn(cp * 3.0) - 0.5) * 0.08;
+	float re = smoothstep(0.28, 0.38, r) * m.b;
+	col = mix(col, road_edge, re);
+	col = mix(col, road_col, smoothstep(0.42, 0.52, r) * m.b);
+	if (style == 3) { a = max(a, re * inside * alpha * 0.9); }
+	if (style == 5) { col += road_edge * smoothstep(0.12, 0.34, r) * (1.0 - re) * 0.25 * m.b; }   // свечение у дорог
 	vec3 outc = mix(col, outline_col.rgb, ol);
 	a = max(a, ol * outline_col.a);
 	if (round > 0.5) {

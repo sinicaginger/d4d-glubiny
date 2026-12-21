@@ -910,6 +910,7 @@ func _surf_clouds() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen_rng.randi()
 	var span := float(MAP_W) * CELL
+	_sky_layer_set()
 	# 4 разных облака, остальные — те же меши, повёрнутые и другого размера (строить каждое — 25 мс)
 	var shapes: Array[Mesh] = []
 	if wd.anime_clouds:
@@ -1062,6 +1063,130 @@ void fragment() {
 	_stars_mi.extra_cull_margin = 16384.0
 	world_root.add_child(_stars_mi)
 
+# ───── ОБЛАЧНЫЙ СЛОЙ (world sky_clouds): облака шумом на куполе вокруг камеры, как Млечный путь ─────
+# Перспектива — проекция на плоскость неба (у горизонта облака сжимаются и густеют), свет — от солнца сцены.
+var _sky_mi: MeshInstance3D = null
+var _sky_mat: ShaderMaterial = null
+
+func _sky_layer_set() -> void:
+	var wd := _wdef()
+	if wd.sky_clouds <= 0.001 or not surface:
+		if _sky_mi != null and is_instance_valid(_sky_mi):
+			_sky_mi.visible = false
+		return
+	if _sky_mi == null or not is_instance_valid(_sky_mi):
+		_sky_build()
+	_sky_mi.visible = true
+	_sky_mat.set_shader_parameter("cover", wd.sky_clouds)
+	_sky_mat.set_shader_parameter("scale", wd.sky_cloud_scale)
+	_sky_mat.set_shader_parameter("speed", wd.sky_cloud_speed)
+	var wa := deg_to_rad(wd.sky_cloud_wind)
+	_sky_mat.set_shader_parameter("wind", Vector2(sin(wa), -cos(wa)))
+	_sky_mat.set_shader_parameter("soft", wd.sky_cloud_soft)
+	_sky_mat.set_shader_parameter("alpha", wd.sky_cloud_alpha)
+	_sky_mat.set_shader_parameter("shadow", wd.sky_cloud_shadow)
+	_sky_mat.set_shader_parameter("stretch", wd.sky_cloud_stretch)
+
+# цвета, видимость и солнце — из смены суток (12b _day_tick)
+func _sky_layer_light(lit: Color, shade: Color, fade: float, sun_dir: Vector3, sun_col: Color, flat_amt: float, flat_col: Color) -> void:
+	if _sky_mat == null or _sky_mi == null or not is_instance_valid(_sky_mi) or not _sky_mi.visible:
+		return
+	_sky_mat.set_shader_parameter("lit_col", lit)
+	_sky_mat.set_shader_parameter("shade_col", shade)
+	_sky_mat.set_shader_parameter("fade", fade)
+	_sky_mat.set_shader_parameter("sun_dir", sun_dir)
+	_sky_mat.set_shader_parameter("sun_col", sun_col)
+	_sky_mat.set_shader_parameter("flat_amt", flat_amt)
+	_sky_mat.set_shader_parameter("flat_col", flat_col)
+
+func _sky_follow() -> void:
+	if _sky_mi != null and is_instance_valid(_sky_mi) and _sky_mi.visible and cam != null:
+		_sky_mi.global_position = cam.global_position
+		var r := maxf(50.0, cam.far * 0.88)
+		_sky_mi.scale = Vector3(r, r, r)
+
+func _sky_build() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_front, blend_mix, depth_draw_never, fog_disabled, shadows_disabled;
+uniform float cover = 0.4;
+uniform float scale = 1.0;
+uniform float speed = 1.0;
+uniform vec2 wind = vec2(0.8, 0.5);
+uniform float soft = 0.2;
+uniform float alpha = 0.85;
+uniform float shadow = 0.6;
+uniform float stretch = 0.3;
+uniform float fade = 1.0;
+uniform vec3 lit_col : source_color = vec3(1.0);
+uniform vec3 shade_col : source_color = vec3(0.6, 0.66, 0.9);
+uniform vec3 sun_dir = vec3(0.3, 0.6, 0.3);
+uniform vec3 sun_col : source_color = vec3(1.0);
+uniform float flat_amt = 0.0;
+uniform vec3 flat_col : source_color = vec3(0.3, 0.33, 0.5);
+varying vec3 dir;
+void vertex() { dir = VERTEX; }
+float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) {
+	float s = 0.0; float a = 0.5;
+	mat2 r = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
+	for (int i = 0; i < 6; i++) { s += vn(p) * a; p = r * p * 2.02 + 1.7; a *= 0.5; }
+	return s;
+}
+float dens(vec2 p) {
+	// крупная форма плывёт медленнее мелких клочьев — облака «живые»
+	vec2 w = wind * TIME * speed * 0.01;
+	float base = fbm(p + w);
+	float det = fbm(p * 3.1 + w * 1.9 + 5.2);
+	float n = base * 0.75 + det * 0.25;
+	return smoothstep(1.0 - cover * 0.75 - 0.15, 1.0 - cover * 0.75 - 0.15 + soft, n);
+}
+void fragment() {
+	vec3 d = normalize(dir);
+	if (d.y < 0.005) { discard; }
+	vec2 p = d.xz / (d.y + 0.12) * 1.6 * scale;
+	// вытянуть вдоль ветра
+	vec2 wn = normalize(wind);
+	vec2 q = vec2(dot(p, wn) * (1.0 - stretch * 0.75), dot(p, vec2(-wn.y, wn.x)));
+	float c = dens(q);
+	if (c < 0.003) { discard; }
+	// объём: насколько гуще облако в шаге к солнцу — столько тени
+	vec3 sd = normalize(sun_dir);
+	vec2 sp = sd.xz / max(sd.y + 0.12, 0.05);
+	vec2 so = vec2(dot(sp, wn), dot(sp, vec2(-wn.y, wn.x)));
+	float c2 = dens(q + normalize(so + 1e-4) * 0.09);
+	float lit = clamp(1.0 - max(c2 - c, 0.0) * 2.5 * shadow - c * 0.25 * shadow, 0.0, 1.0);
+	float lum = dot(sun_col, vec3(0.3, 0.59, 0.11));
+	vec3 col = mix(shade_col, lit_col, lit) * mix(vec3(1.0), sun_col / max(lum, 0.05), 0.2) * clamp(lum * 1.3, 0.15, 1.0);
+	// серебро на тонких краях у солнца
+	float near = pow(max(dot(d, sd), 0.0), 6.0);
+	col += lit_col * near * (1.0 - c) * 0.8;
+	col = mix(col, flat_col, flat_amt);
+	float hor = smoothstep(0.0, 0.18, d.y);
+	ALBEDO = col;
+	ALPHA = clamp(c * alpha * fade * hor, 0.0, 1.0);
+}
+"""
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = sh
+	_sky_mat.render_priority = -99
+	var sp := SphereMesh.new()
+	sp.radius = 1.0
+	sp.height = 2.0
+	sp.radial_segments = 48
+	sp.rings = 24
+	_sky_mi = MeshInstance3D.new()
+	_sky_mi.mesh = sp
+	_sky_mi.material_override = _sky_mat
+	_sky_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sky_mi.extra_cull_margin = 16384.0
+	world_root.add_child(_sky_mi)
+
 # Анимешные облака: кучевые из гладких шаров, низ срезан ровно, свет — в две краски (белая и сиреневая тень)
 # с мягкой границей. Солнце и его цвет берутся из сцены, поэтому на закате облака розовеют, ночью темнеют.
 var _cloud_mat: ShaderMaterial
@@ -1084,26 +1209,57 @@ uniform float flat_amt = 0.0;
 uniform float fade = 1.0;       // видимость (day_cycle cloud_alpha): тает зернистостью, без просвечивающих шаров       // ночью: ровный цвет без объёма (day_cycle «Облака ночью»)
 uniform vec3 flat_top : source_color = vec3(0.36, 0.4, 0.6);
 uniform vec3 flat_bottom : source_color = vec3(0.16, 0.18, 0.32);
+uniform float realism = 0.0;    // 0 — свет в две краски, 1 — плавный
+uniform float puff = 0.0;       // клубы шумом
+uniform float puff_scale = 0.15;
+uniform float erode = 0.0;      // рваные края
+uniform float rim = 0.0;        // серебристая кайма против солнца
+uniform float under = 0.0;      // тёмное брюхо
 varying float hgt;
+varying vec3 lp;
+float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn3(vec3 p) {
+	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
 void vertex() {
 	hgt = VERTEX.y;
+	lp = VERTEX;
 }
 void fragment() {
 	// низ облака темнее: плоское дно и нижние бока — в тени
 	if (fade < 0.999 && fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453) > fade) {
 		discard;
 	}
+	float n = 0.5;
+	if (puff > 0.0 || erode > 0.0) {
+		vec3 q = lp * puff_scale;
+		n = vn3(q) * 0.55 + vn3(q * 2.1 + 3.7) * 0.3 + vn3(q * 4.3 + 9.1) * 0.15;
+	}
+	if (erode > 0.0) {
+		// края (где поверхность уходит от взгляда) съедает шум — облако «рассыпается»
+		float fres = 1.0 - abs(dot(NORMAL, VIEW));
+		if (fres * fres * erode * 1.8 > n + 0.12) {
+			discard;
+		}
+	}
 	ALBEDO = mix(shade_col * 0.85, vec3(1.0), smoothstep(0.0, 30.0, hgt)) * (1.0 - flat_amt);
+	ALBEDO *= 1.0 - puff * 0.45 * (1.0 - n) - under * 0.45 * (1.0 - smoothstep(0.0, 28.0, hgt));
 	EMISSION = mix(flat_bottom, flat_top, smoothstep(0.0, 40.0, hgt)) * flat_amt;
 	ROUGHNESS = 1.0;
 }
 void light() {
 	float t = smoothstep(-soft, soft, dot(NORMAL, LIGHT) - 0.2);
+	float tw = clamp(dot(NORMAL, LIGHT) * 0.5 + 0.5, 0.0, 1.0);
+	t = mix(t, tw * tw * (3.0 - 2.0 * tw), realism);
 	float lum = dot(LIGHT_COLOR, vec3(0.3, 0.59, 0.11));
 	vec3 lc = mix(vec3(lum), LIGHT_COLOR, sun_tint);
 	float nl = dot(NORMAL, LIGHT);
 	float band = exp(-pow((nl - 0.27) / 0.16, 2.0)) * warm;   // тёплая полоса у границы света
 	vec3 c = mix(mix(shade_col, lit_col, t), warm_col, band * 0.8);
+	float sil = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * pow(max(dot(-VIEW, LIGHT), 0.0), 2.0) * rim;
+	c += lit_col * sil * 2.5;
 	DIFFUSE_LIGHT += c * lc * ATTENUATION / PI * bright * (1.0 - flat_amt);
 }
 """
@@ -1116,6 +1272,13 @@ void light() {
 	_cloud_mat.set_shader_parameter("warm_col", wd.cloud_warm)
 	_cloud_mat.set_shader_parameter("warm", wd.cloud_warm_amount)
 	_cloud_mat.set_shader_parameter("bright", wd.cloud_bright)
+	_cloud_mat.set_shader_parameter("realism", wd.cloud_realism)
+	_cloud_mat.set_shader_parameter("puff", wd.cloud_puff)
+	_cloud_mat.set_shader_parameter("puff_scale", wd.cloud_puff_scale)
+	_cloud_mat.set_shader_parameter("erode", wd.cloud_erode)
+	_cloud_mat.set_shader_parameter("rim", wd.cloud_rim)
+	_cloud_mat.set_shader_parameter("under", wd.cloud_under)
+	_sky_layer_set()
 	return _cloud_mat
 
 # кучевое облако: гряда больших шаров внизу, над ней башня из шаров поменьше, по поверхности — мелкие бугры
@@ -1786,7 +1949,9 @@ func _surf_stream(delta: float) -> void:
 # F9 — то же принудительно (перестроить надмир целиком).
 
 const HOT_LOOK := ["grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
-	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha"]
+	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
+	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
+	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
 var _hot_t := 0.0
 var _hot_mt := {}
 

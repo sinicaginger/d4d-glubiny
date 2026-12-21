@@ -305,7 +305,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 		return
 	_map_t = 0.25
 	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
-	var sil := surface and CFG.map_style == 1
+	var sil := surface and CFG.map_style >= 1
 	var key := hash(grid) ^ hash(pool_map) ^ (hash(surf_road) if surface else 0) ^ hash(floor_h.size()) ^ (7 if sil else 0)
 	if fresh or key != _map_key or _map_seen.size() != n:
 		_map_key = key
@@ -433,6 +433,19 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
 		_map_mat.set_shader_parameter("alpha", CFG.map_alpha)
 		_map_mat.set_shader_parameter("detail", CFG.map_detail)
+		_map_mat.set_shader_parameter("style", CFG.map_style)
+		_map_mat.set_shader_parameter("saturation", CFG.map_saturation)
+		_map_mat.set_shader_parameter("relief", CFG.map_relief)
+		_map_mat.set_shader_parameter("light_dir", Vector2(sin(deg_to_rad(CFG.map_light_angle)), -cos(deg_to_rad(CFG.map_light_angle))))
+		_map_mat.set_shader_parameter("forest", CFG.map_forest)
+		_map_mat.set_shader_parameter("snow", CFG.map_snow)
+		_map_mat.set_shader_parameter("contours", CFG.map_contours)
+		_map_mat.set_shader_parameter("contour_step", float(CFG.map_contour_step))
+		_map_mat.set_shader_parameter("paper", CFG.map_paper)
+		_map_mat.set_shader_parameter("tint", CFG.map_tint)
+		_map_mat.set_shader_parameter("ink", CFG.map_ink_color)
+		_map_mat.set_shader_parameter("road_col", CFG.map_road_color)
+		_map_mat.set_shader_parameter("road_edge", CFG.map_road_edge)
 	else:
 		_map_cv.material = null
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

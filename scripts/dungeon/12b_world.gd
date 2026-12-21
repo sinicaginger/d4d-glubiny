@@ -1002,6 +1002,7 @@ func _world_tick(delta: float) -> void:
 	_explore_tick(delta)
 	_day_tick(delta)
 	_stars_follow()
+	_sky_follow()
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()
@@ -1243,6 +1244,11 @@ func _day_tick(delta: float) -> void:
 		cm.set_shader_parameter("flat_top", v["cft"])
 		cm.set_shader_parameter("flat_bottom", v["cfb"])
 	_stars_set(float(v["st"]), float(v["mw"]))
+	var sdir := Vector3(0.3, 0.7, 0.3)
+	if sn != null:
+		sdir = sn.global_transform.basis.z
+	_sky_layer_light(v["cl"], v["cs"], float(v["ca"]), sdir, (v["sunc"] as Color) if v.has("sunc") else Color.WHITE,
+		float(v["cf"]), (v["cft"] as Color).lerp(v["cfb"], 0.4))
 	var cim: ShaderMaterial = get("_cirrus_mat")
 	if cim != null:
 		cim.set_shader_parameter("col", v["cl"])
