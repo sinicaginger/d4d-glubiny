@@ -767,9 +767,10 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	var px2 := CFG.weapon_back_size / maxf(1.0, tw * 1.41)
 	var rot: Vector3 = CFG.weapon_hand_rot if in_hand else CFG.weapon_back_rot
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
-	if in_hand and CFG.weapon_hand_roll != 0.0:
+	var roll := CFG.weapon_hand_roll + (90.0 if CFG.attack_swing > 0 else 0.0)   # удар поперёк — плоскость клинка лежит в плоскости удара
+	if in_hand and roll != 0.0:
 		# доворот вокруг клинка (картинка: рукоять внизу слева, клинок по диагонали вверх-вправо)
-		b = b * Basis(Vector3(1, 1, 0).normalized(), deg_to_rad(CFG.weapon_hand_roll))
+		b = b * Basis(Vector3(1, 1, 0).normalized(), deg_to_rad(roll))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset)
 	return true
 
@@ -932,6 +933,7 @@ func _tp_update(delta: float) -> void:
 	var model := tp_root.get_node_or_null("Model")
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
+		model.set("swing_style", CFG.attack_swing)
 		model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
 	elif model != null:
 		var ap := _tp_find_anim(model)

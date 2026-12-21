@@ -57,7 +57,9 @@ extends Node3D
 @export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
-@export_range(0.0, 30.0, 1.0) var anim_fps := 0.0       ## поза обновляется N раз в секунду («рывками», как стоп-моушен); 0 — каждый кадр
+@export_range(0.0, 30.0, 1.0) var anim_fps := 0.0
+@export_enum("Сверху вниз", "Наискосок", "Сбоку") var swing_style := 1   ## удар правой рукой (игра ставит из game_config attack_swing)
+@export_range(0.0, 1.2, 0.05) var swing_tilt := 0.6      ## «Наискосок»: наклон плоскости удара, рад (0 — как «Сбоку»)       ## поза обновляется N раз в секунду («рывками», как стоп-моушен); 0 — каждый кадр
 
 var skel: Skeleton3D
 var ignore: Array[RID] = []   # что лучи не видят (тело героя)
@@ -360,6 +362,9 @@ func _pose() -> void:
 				if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
 					var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
 					ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
+		if side == "r" and _swing > 0.0 and swing_style > 0:
+			_pose_slash(arm, _b["forearm_r"])
+			continue
 		if side == "r" and _swing > 0.0:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0
@@ -372,6 +377,22 @@ func _pose() -> void:
 			var bend := (0.25 + absf(ang) * 0.3) * (1.0 if front_z else -1.0)
 			fg.basis = Basis(Vector3.RIGHT, -bend) * fg.basis
 			_set_g(fa, fg)
+
+# удар поперёк: рука вытянута вперёд и проходит справа налево (наискосок — сверху-справа вниз-влево), лезвие идёт ребром
+func _pose_slash(arm: int, fa: int) -> void:
+	var sgn := 1.0 if front_z else -1.0
+	var t := clampf(_swing * 1.5, 0.0, 1.0)                # 1 — замах справа, 0 — конец удара слева
+	var lift := clampf(_swing * 6.0, 0.0, 1.0)              # в самом конце рука опускается
+	var sweep := lerpf(0.9, -1.3, t)                         # минус — вправо (для обеих сторон модели)
+	var tilt := (swing_tilt if swing_style == 1 else 0.0) * -sgn
+	var axis := Basis(Vector3.BACK, tilt) * Vector3.UP
+	var ag := _gp(arm)
+	ag.basis = Basis(axis, sweep * lift) * Basis(Vector3.RIGHT, -1.45 * lift * sgn) * ag.basis
+	_set_g(arm, ag)
+	if fa >= 0:
+		var fg := _gp(fa)
+		fg.basis = Basis(Vector3.RIGHT, -0.15 * sgn) * fg.basis
+		_set_g(fa, fg)
 
 # поза на стене: руки над головой перехватываются по очереди, ноги по очереди подтягиваются, корпус у стены
 func _pose_climb() -> void:
