@@ -231,7 +231,9 @@ func _draw_hud(s: Vector2) -> void:
 				if String(e["kind"]) == "boss" and is_instance_valid(e["node"]):
 					tgt = (e["node"] as Node3D).global_position
 		if tgt != Vector3.INF:
-			var d3 := tgt - player.global_position
+			var dist := tgt - player.global_position
+			dist.y = 0.0
+			var d3 := _compass_step(tgt) - player.global_position   # стрелка — по проходу, а не напрямик сквозь стены
 			d3.y = 0.0
 			var fw := _look_flat()
 			var rt := player.global_transform.basis.x
@@ -241,10 +243,52 @@ func _draw_hud(s: Vector2) -> void:
 			overlay.draw_arc(cc, 22.0, 0.0, TAU, 48, Color(1, 1, 1), 1.0)
 			var sd2 := Vector2(-v2.y, v2.x)
 			overlay.draw_colored_polygon(PackedVector2Array([cc + v2 * 17.0, cc - v2 * 8.0 + sd2 * 8.0, cc - v2 * 4.0, cc - v2 * 8.0 - sd2 * 8.0]), Color(0.3, 1.0, 0.5))
-			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["ключ" if to_key else "босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(d3.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
+			_txt(Vector2(cc.x - 100.0, cc.y + 24.0), "%s · %d м" % ["ключ" if to_key else "босс" if boss_alive and not interacts.any(func(x: Dictionary) -> bool: return String(x["kind"]) == "stairs" or String(x["kind"]) == "exit") else "выход", int(dist.length())], 13, Color(0.6, 1.0, 0.7), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
 	if falling > 0.0:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, clampf(falling * 1.6, 0.0, 0.95)))
 	_draw_map(s)
+
+# ───── компас по проходу: поле расстояний до цели (BFS по клеткам, двери считаются проходом),
+# стрелка смотрит на клетку в нескольких шагах впереди по кратчайшему пути
+var _cmp_flow := PackedInt32Array()
+var _cmp_cell := Vector2i(-999, -999)
+var _cmp_t := 0.0
+
+func _compass_step(tgt: Vector3) -> Vector3:
+	if grid.size() != MAP_W * MAP_H or surface:
+		return tgt
+	var tc := _cell_of(tgt)
+	_cmp_t -= get_process_delta_time()
+	if _cmp_flow.size() != MAP_W * MAP_H or tc.distance_to(_cmp_cell) > 2.0 or _cmp_t <= 0.0:
+		_cmp_cell = tc
+		_cmp_t = 3.0
+		var keep := {}
+		for dc: Vector2i in doors.keys():
+			var di := _idx(dc.x, dc.y)
+			keep[di] = grid[di]
+			grid[di] = FLOOR
+		_cmp_flow = _bfs(tc, 99999, true)
+		for di: int in keep:
+			grid[di] = keep[di]
+	var c := _cell_of(player.global_position)
+	if not _inb(c.x, c.y) or _cmp_flow[_idx(c.x, c.y)] < 0:
+		return tgt   # отсюда пути нет (или герой вне карты) — как раньше, напрямик
+	for step in 5:
+		var best := c
+		var bd := _cmp_flow[_idx(c.x, c.y)]
+		if bd <= 0:
+			break
+		for d: Vector2i in N4:
+			var n := c + d
+			if _inb(n.x, n.y):
+				var nd := _cmp_flow[_idx(n.x, n.y)]
+				if nd >= 0 and nd < bd:
+					bd = nd
+					best = n
+		if best == c:
+			break
+		c = best
+	return tgt if c == tc else _cc(c)
 
 func _layout_hud() -> void:
 	var s := overlay.size

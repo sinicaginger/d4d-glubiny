@@ -981,9 +981,15 @@ func _world_tick(delta: float) -> void:
 			# кольцо облаков идёт за камерой и медленно поворачивается
 			var cp := cam.global_position
 			clouds_root.global_position = Vector3(cp.x, 0.0, cp.z)
-			clouds_root.rotation.y += delta * 0.004
+			clouds_root.rotation.y += delta * wdc.cloud_speed / maxf(wdc.cloud_ring * 1.3, 1.0)   # кольцо плывёт по кругу
 		else:
-			clouds_root.position.x = fmod(clouds_root.position.x + delta * 1.5, 200.0)
+			# россыпью: каждое облако плывёт по x и за краем карты возвращается с другой стороны
+			var span := float(MAP_W) * CELL + 120.0
+			for ch in clouds_root.get_children():
+				var n3 := ch as Node3D
+				n3.position.x += delta * wdc.cloud_speed
+				if n3.position.x > span - 60.0:
+					n3.position.x -= span
 		if _cirrus_mat != null and _dn_t >= 0.19:   # перистые сами не освещаются: яркость — по солнцу, 5 раз в секунду
 			var sn := _day_sun()
 			if sn != null:
