@@ -1126,7 +1126,13 @@ func _day_tick(delta: float) -> void:
 	if not _surf_on or _surf_env == null:
 		return
 	var dc := _cycle()
-	if wd.day_night:
+	if dc.hold_time or time_frozen:
+		# время стоит (day_cycle «Настройка света» или F8): свет можно подбирать спокойно
+		var want := fmod(dc.hold_hour / 24.0, 1.0) if dc.hold_time else day_time
+		if absf(want - day_time) > 0.0001:
+			day_time = want
+			_dn_t = 0.0
+	elif wd.day_night:
 		# светлая и тёмная части идут каждая со своей скоростью
 		var light_len := clampf(dc.dusk - dc.dawn, 0.05, 0.95)
 		var secs := dc.night_minutes * 60.0 / (1.0 - light_len) if _is_night() else dc.day_minutes * 60.0 / light_len

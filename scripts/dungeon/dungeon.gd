@@ -112,6 +112,9 @@ func _input(event: InputEvent) -> void:
 		day_time = fmod(day_time + 0.125, 1.0)
 		var hh := int(day_time * 24.0)
 		_log("Время: %02d:00 — %s" % [hh, _phase_name()], Color(0.8, 0.85, 1.0))
+	elif k == KEY_F8 and surface:
+		time_frozen = not time_frozen
+		_log("Время %s — %02d:%02d" % ["остановлено" if time_frozen else "идёт", int(day_time * 24.0), int(fmod(day_time * 1440.0, 60.0))], Color(0.8, 0.85, 1.0))
 	elif k == KEY_F3:
 		_perf_toggle()
 	elif k == KEY_F9 and surface:
