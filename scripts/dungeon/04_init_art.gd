@@ -319,28 +319,36 @@ func _init_inventory() -> void:
 		(w2["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
 		slot_w["inv:%d" % i] = w2
 	var rows := int(ceil(float(INV_SIZE - HOTBAR) / 6.0))
-	var hy := 52 + rows * 56 + 14
-	var hl := _mk_label(Vector2(22, hy), 14, win, dark, false)
-	hl.text = "Хотбар · клавиши 1–9, 0"
+	# хотбар при открытом инвентаре — на своём месте внизу экрана (те же ячейки, что в игре, но их можно трогать)
+	var hb := Control.new()
+	hb.name = "hotbar"
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inv_root.add_child(hb)
 	for i in HOTBAR:
-		var w3 := _mk_slot(win, Vector2(22 + (i % 6) * 56, hy + 26 + (i / 6) * 56), 52.0, true)
+		var w3 := _mk_slot(hb, Vector2(float(i) * 54.0, 0.0), 50.0, true)
 		(w3["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w3["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
 		(w3["hint"] as Label).text = str((i + 1) % 10)
 		slot_w["inv:%d" % i] = w3
-	var dy := hy + 26 + int(ceil(float(HOTBAR) / 6.0)) * 56 + 10
+	var dy := 52 + rows * 56 + 12
 	detail_label = _mk_label(Vector2(22, dy), 14, win, dark, false)
-	detail_label.size = Vector2(336, 570 - dy - 64)
+	var wh := float(dy + 190)
+	win.size.y = wh
+	detail_label.size = Vector2(336, wh - dy - 64)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	inv_hint = _mk_label(Vector2(22, 570 - 60), 11, win, Color(1, 1, 1, 0.5), false)
+	inv_hint = _mk_label(Vector2(22, wh - 60), 11, win, Color(1, 1, 1, 0.5), false)
 	inv_hint.size = Vector2(336, 52)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	held_icon = TextureRect.new()
+	var top := CanvasLayer.new()   # предмет «в руке» — поверх всех окон
+	top.layer = 6
+	add_child(top)
 	held_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	held_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	held_icon.size = Vector2(44, 44)
 	held_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inv_root.add_child(held_icon)
+	held_icon.visible = false
+	top.add_child(held_icon)
 
 # сообщение в лог слева внизу (hud.tscn → %Log)
 ## строка в лог без баннера; key — склеивать подряд идущие строки с тем же ключом

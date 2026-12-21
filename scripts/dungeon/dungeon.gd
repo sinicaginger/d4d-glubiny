@@ -35,6 +35,8 @@ func _set_scr(s: String) -> void:
 			Audio.play("ui_close")
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
+	if not inv_root.visible and held_icon != null:
+		held_icon.visible = false
 	var dim := inv_root.get_node_or_null("Dim") as Control
 	if dim != null:
 		dim.visible = not (s == "inv" and CFG.inv_live)   # без паузы мир не затемняем
@@ -192,15 +194,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k == KEY_M:
 			big_map = not big_map
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var mm := event as InputEventMouseMotion
-		if _orbit_on():
-			# свободная камера: крутим её, а не героя
-			orb_yaw -= mm.relative.x * mouse_sens * CFG.tp_mouse
-			orb_pitch = clampf(orb_pitch - mm.relative.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
-		else:
-			player.rotate_y(-mm.relative.x * mouse_sens)
-			head.rotate_x(-mm.relative.y * mouse_sens)
-			head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
+		_mouse_look((event as InputEventMouseMotion).relative)
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -875,6 +869,17 @@ func _tp_play(ap: AnimationPlayer, names: Array) -> void:
 			if ap.current_animation != nm:
 				ap.play(nm, 0.15)
 			return
+
+# поворот камеры мышью (в игре — захваченная мышь; при окнах без паузы — перетаскиванием мимо окон)
+func _mouse_look(rel: Vector2) -> void:
+	if _orbit_on():
+		# свободная камера: крутим её, а не героя
+		orb_yaw -= rel.x * mouse_sens * CFG.tp_mouse
+		orb_pitch = clampf(orb_pitch - rel.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+	else:
+		player.rotate_y(-rel.x * mouse_sens)
+		head.rotate_x(-rel.y * mouse_sens)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
 
 func _orbit_on() -> bool:
 	return tp_on and CFG.tp_orbit
