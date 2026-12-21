@@ -41,6 +41,13 @@ func _plain(v: Variant) -> Variant:
 	return v
 
 var _umb_given := false
+var hero_look_d := {}        # внешность героя: изменения поверх config/hero_look.tres (окно создания героя)
+var hero_name := ""
+var _need_create := false    # новый герой: после постройки мира открыть создание героя
+var create_ui: Control = null
+var _create_yaw := 0.0
+var _create_tp := false
+var _create_lamp: OmniLight3D = null
 
 func _hero_save() -> void:
 	if not world_on:
@@ -53,7 +60,8 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given}
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given,
+		"look": hero_look_d.duplicate(), "name": hero_name}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -62,6 +70,9 @@ func _hero_load() -> void:
 	var h: Dictionary = hs.get(_hero_id(), {})
 	var wd := _wdef()
 	var seed := wd.world_seed
+	hero_look_d = (h.get("look", {}) as Dictionary).duplicate() if h.get("look") is Dictionary else {}
+	hero_name = String(h.get("name", ""))
+	_need_create = h.is_empty() and CFG.char_create
 	if h.is_empty():
 		if seed == 0:
 			seed = randi() % 1000000 + 1
@@ -1331,3 +1342,89 @@ func _land_advice(lv0: int, lv1: int) -> String:
 	if level >= lv0 - 2:
 		return "\nвраги чуть сильнее тебя — осторожно"
 	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - level)
+
+
+# ───── СОЗДАНИЕ ГЕРОЯ: окно scenes/ui/hero_create_panel.tscn на фоне домашней зоны ─────
+# Открывается само у нового героя (game_config «Интерфейс» → char_create). Внешность хранится у героя
+# изменениями поверх config/hero_look.tres: поменяла файл — у всех героев меняется то, что они не трогали.
+
+func _hero_look() -> HeroLookDef:
+	var base: HeroLookDef = CFG.hero_look
+	if base == null and ResourceLoader.exists("res://config/hero_look.tres"):
+		base = load("res://config/hero_look.tres") as HeroLookDef
+	if base == null or hero_look_d.is_empty():
+		return base
+	var d := base.duplicate() as HeroLookDef
+	for k: String in hero_look_d.keys():
+		if k in d:
+			d.set(k, hero_look_d[k])
+	return d
+
+func _open_create() -> void:
+	_need_create = false
+	if create_ui == null:
+		var ps := load("res://scenes/ui/hero_create_panel.tscn") as PackedScene
+		if ps == null:
+			return
+		create_ui = ps.instantiate()
+		pause_ui.get_parent().add_child(create_ui)
+		create_ui.changed.connect(func(d: Dictionary) -> void:
+			hero_look_d = d
+			_hero_relook())
+		create_ui.done.connect(_close_create)
+		create_ui.turn.connect(func(a: float) -> void: player.rotation.y += a)
+	_create_tp = tp_on
+	tp_on = true
+	_create_yaw = player.rotation.y
+	var base: Resource = CFG.hero_look if CFG.hero_look != null else load("res://config/hero_look.tres")
+	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]))
+	_set_scr("create")
+
+func _close_create(d: Dictionary, nm: String) -> void:
+	hero_look_d = d
+	hero_name = nm
+	create_ui.hide()
+	if _create_lamp != null and is_instance_valid(_create_lamp):
+		_create_lamp.queue_free()
+	tp_on = _create_tp
+	player.rotation.y = _create_yaw
+	_set_scr("play")
+	_orbit_reset()
+	_hero_save()
+
+# пересобрать кубики героя с новой внешностью
+func _hero_relook() -> void:
+	if tp_root == null or not is_instance_valid(tp_root):
+		return
+	var model := tp_root.get_node_or_null("Model")
+	var look := _hero_look()
+	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
+		HeroVox.apply(model, look, _vs_material(true))
+
+# камера спереди: герой в левой части экрана, справа — окно
+func _create_camera() -> void:
+	# куда смотрит лицо модели (у модели со скелетом front_z: лицо к +Z, иначе к −Z), без учёта поворота мышью
+	var fw := Basis(Vector3.UP, _create_yaw + PI) * Vector3(0, 0, 1)
+	var model := tp_root.get_node_or_null("Model") as Node3D
+	if model != null:
+		var fz: Variant = model.get("front_z")
+		fw = Basis(Vector3.UP, _create_yaw + PI) * (model.basis * Vector3(0, 0, -1.0 if fz == false else 1.0))
+	fw.y = 0.0
+	fw = fw.normalized()
+	var cam_right := Vector3.UP.cross(fw).normalized()
+	var feet := player.global_position - Vector3(0, 0.9, 0)
+	var c: Vector3 = CFG.char_create_cam
+	var sh := cam_right * c.x
+	var cp := feet + fw * c.z + Vector3.UP * c.y + sh
+	var look := feet + Vector3.UP * CFG.char_create_look_y + sh
+	cam.global_transform = Transform3D(Basis(), cp).looking_at(look, Vector3.UP)
+	tp_root.visible = true
+	# подсветка спереди (солнце может быть за спиной героя) — только пока открыто окно
+	if CFG.char_create_light > 0.0:
+		if _create_lamp == null or not is_instance_valid(_create_lamp):
+			_create_lamp = OmniLight3D.new()
+			_create_lamp.omni_range = 6.0
+			_create_lamp.light_color = Color(1.0, 0.94, 0.86)
+			world_root.add_child(_create_lamp)
+		_create_lamp.light_energy = CFG.char_create_light
+		_create_lamp.global_position = feet + fw * 1.6 + Vector3.UP * 1.8 + sh * 0.5

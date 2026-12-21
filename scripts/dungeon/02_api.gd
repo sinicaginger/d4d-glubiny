@@ -308,3 +308,6 @@ func _phase_name() -> String:
 
 func _make_elite(_el: Dictionary) -> void:
 	pass
+
+func _orbit_reset() -> void:
+	pass

@@ -1,0 +1,158 @@
+extends Control
+## Создание героя (scenes/ui/hero_create_panel.tscn): справа — настройки внешности, слева виден сам герой
+## на фоне домашней зоны (камеру ставит игра). Строки строятся сами по полям HeroLookDef из списка fields:
+## да/нет — галочка, цвет — палитра, список — выпадающий список, число — ползунок.
+## Добавить поле — впиши имя свойства из scripts/config/hero_look_def.gd в fields (и подпись в titles).
+## Внешний вид окна и кнопок правится в сцене; узлы ищутся по %Имени.
+
+signal changed(look: Dictionary)          ## что поменяно относительно config/hero_look.tres
+signal done(look: Dictionary, hero_name: String)
+signal turn(radians: float)               ## повернуть героя (тянут мышью по левой части экрана)
+
+@export var fields := PackedStringArray(["hair_style", "bangs", "hair_length", "hair", "skin", "eyes", "shirt", "trim",
+	"pants", "boots", "sleeves", "skirt", "collar", "cape", "backpack", "gloves", "belt", "boot_height"])
+@export var titles := {
+	"hair_style": "Причёска", "bangs": "Чёлка", "hair_length": "Длина волос", "hair": "Волосы", "skin": "Кожа",
+	"eyes": "Глаза", "shirt": "Рубаха", "trim": "Отделка", "pants": "Штаны", "boots": "Сапоги", "sleeves": "Рукава",
+	"skirt": "Юбка", "collar": "Воротник", "cape": "Плащ", "backpack": "Рюкзак", "gloves": "Перчатки", "belt": "Пояс",
+	"boot_height": "Высота сапог", "glove_color": "Цвет перчаток", "belt_color": "Цвет пояса", "backpack_color": "Цвет рюкзака",
+	"skirt_length": "Длина юбки", "cape_length": "Длина плаща"}
+@export var turn_speed := 0.01            ## поворот героя: радиан на пиксель
+## Палитры для «Случайно» (поле → цвета); поля, которых тут нет, получают случайный цвет
+@export var palettes := {
+	"skin": [Color(0.98, 0.84, 0.7), Color(0.95, 0.78, 0.62), Color(0.84, 0.64, 0.48), Color(0.66, 0.46, 0.32), Color(0.45, 0.3, 0.2)],
+	"hair": [Color(0.12, 0.1, 0.1), Color(0.36, 0.22, 0.14), Color(0.6, 0.36, 0.18), Color(0.9, 0.78, 0.5), Color(0.85, 0.85, 0.88),
+		Color(0.7, 0.2, 0.2), Color(0.55, 0.45, 0.85), Color(0.95, 0.6, 0.75)],
+	"eyes": [Color(0.08, 0.06, 0.08), Color(0.2, 0.35, 0.6), Color(0.25, 0.45, 0.25), Color(0.45, 0.28, 0.15)]}
+
+var _base: Resource                       # config/hero_look.tres — от него считаются изменения
+var _look := {}
+var _ctl := {}                            # поле → контрол
+var _drag := false
+
+func _ready() -> void:
+	%Go.pressed.connect(func() -> void: done.emit(_look.duplicate(), String(%Name.text).strip_edges()))
+	%Random.pressed.connect(_random)
+	%Reset.pressed.connect(func() -> void:
+		_look.clear()
+		_sync_controls()
+		changed.emit(_look.duplicate()))
+	%Turn.gui_input.connect(_turn_input)
+
+## base — HeroLookDef (config/hero_look.tres), look — уже выбранные изменения, cls_name — подпись класса
+func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String) -> void:
+	_base = base
+	_look = look.duplicate()
+	%Name.text = hero_name
+	%Class.text = "Класс: " + cls_name if cls_name != "" else ""
+	_build()
+	show()
+
+func _prop(f: String) -> Dictionary:
+	if _base == null:
+		return {}
+	for p: Dictionary in _base.get_property_list():
+		if String(p["name"]) == f:
+			return p
+	return {}
+
+func _val(f: String) -> Variant:
+	return _look[f] if _look.has(f) else (_base.get(f) if _base != null else null)
+
+func _put(f: String, v: Variant) -> void:
+	if _base != null and _base.get(f) == v:
+		_look.erase(f)
+	else:
+		_look[f] = v
+	changed.emit(_look.duplicate())
+
+func _build() -> void:
+	for c in %Rows.get_children():
+		c.queue_free()
+	_ctl.clear()
+	for f: String in fields:
+		var p := _prop(f)
+		if p.is_empty():
+			continue
+		var row := HBoxContainer.new()
+		var lab := Label.new()
+		lab.text = String(titles.get(f, f))
+		lab.custom_minimum_size = Vector2(170, 0)
+		row.add_child(lab)
+		var t := int(p["type"])
+		var c: Control
+		if t == TYPE_BOOL:
+			var cb := CheckBox.new()
+			cb.toggled.connect(func(on: bool) -> void: _put(f, on))
+			c = cb
+		elif t == TYPE_COLOR:
+			var cp := ColorPickerButton.new()
+			cp.edit_alpha = false
+			cp.custom_minimum_size = Vector2(0, 30)
+			cp.color_changed.connect(func(col: Color) -> void: _put(f, col))
+			c = cp
+		elif t == TYPE_INT and int(p["hint"]) == PROPERTY_HINT_ENUM:
+			var ob := OptionButton.new()
+			for it: String in String(p["hint_string"]).split(","):
+				ob.add_item(it.get_slice(":", 0))
+			ob.item_selected.connect(func(i: int) -> void: _put(f, i))
+			c = ob
+		elif t == TYPE_FLOAT or t == TYPE_INT:
+			var sl := HSlider.new()
+			var hs := String(p["hint_string"]).split(",")
+			sl.min_value = float(hs[0]) if hs.size() > 1 else 0.0
+			sl.max_value = float(hs[1]) if hs.size() > 1 else 1.0
+			sl.step = float(hs[2]) if hs.size() > 2 else (1.0 if t == TYPE_INT else 0.01)
+			sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sl.value_changed.connect(func(v: float) -> void: _put(f, int(v) if t == TYPE_INT else v))
+			c = sl
+		else:
+			continue
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(c)
+		%Rows.add_child(row)
+		_ctl[f] = c
+	_sync_controls()
+
+# контролы показывают текущие значения (без сигналов — иначе каждое значение записалось бы в изменения)
+func _sync_controls() -> void:
+	for f: String in _ctl.keys():
+		var c: Control = _ctl[f]
+		var v: Variant = _val(f)
+		if c is CheckBox:
+			(c as CheckBox).set_pressed_no_signal(bool(v))
+		elif c is ColorPickerButton:
+			(c as ColorPickerButton).color = v
+		elif c is OptionButton:
+			(c as OptionButton).select(int(v))
+		elif c is HSlider:
+			(c as HSlider).set_value_no_signal(float(v))
+
+func _random() -> void:
+	for f: String in _ctl.keys():
+		var c: Control = _ctl[f]
+		var v: Variant
+		if c is CheckBox:
+			v = randf() < 0.4
+		elif c is ColorPickerButton:
+			var pal: Array = palettes.get(f, [])
+			v = pal[randi() % pal.size()] if not pal.is_empty() else Color.from_hsv(randf(), randf_range(0.25, 0.7), randf_range(0.3, 0.85))
+		elif c is OptionButton:
+			v = randi() % maxi(1, (c as OptionButton).item_count)
+		elif c is HSlider:
+			var sl := c as HSlider
+			v = snappedf(randf_range(sl.min_value, sl.max_value), sl.step)
+			if _prop(f).get("type") == TYPE_INT:
+				v = int(v)
+		if _base != null and _base.get(f) == v:
+			_look.erase(f)
+		else:
+			_look[f] = v
+	_sync_controls()
+	changed.emit(_look.duplicate())
+
+func _turn_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_drag = (ev as InputEventMouseButton).pressed
+	elif ev is InputEventMouseMotion and _drag:
+		turn.emit((ev as InputEventMouseMotion).relative.x * turn_speed)

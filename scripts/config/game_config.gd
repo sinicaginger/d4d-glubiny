@@ -74,6 +74,11 @@ extends Resource
 @export_enum("Как в сцене", "1 часть", "2 части", "4 части") var sun_shadow_splits := 2
 ## Сглаживание краёв 3D (MSAA). «Выкл» заметно легче на Retina; «Как в проекте» — project.godot (сейчас 2×)
 @export_enum("Как в проекте:-1", "Выкл:0", "2×:1", "4×:2") var msaa_3d := -1
+## Новый герой сначала попадает в окно создания (scenes/ui/hero_create_panel.tscn) на фоне домашней зоны
+@export var char_create := true
+@export var char_create_cam := Vector3(0.75, 1.25, 2.9)   ## камера при создании: x — сдвиг (герой левее), y — высота, z — расстояние, м
+@export_range(0.0, 2.0, 0.05) var char_create_look_y := 0.95   ## куда смотрит камера: высота над ступнями, м
+@export_range(0.0, 4.0, 0.1) var char_create_light := 1.5   ## подсветка героя спереди в окне создания (0 — без неё)
 @export var ui_glass := true                      ## панели и окна — «стекло»: размывают то, что под ними (шейдер scenes/ui/glass_panel.gdshader). Цвета/рамки/скругления — в scenes/ui/game_theme.tres
 @export_range(0.0, 10.0, 0.5) var ui_blur := 3.0  ## сила размытия под панелями
 @export var ui_glass_slots := true                ## ячейки хотбара и инвентаря тоже стеклянные

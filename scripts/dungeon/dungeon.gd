@@ -456,6 +456,8 @@ func _process(_d: float) -> void:
 		_tpas = tp_anim
 	_liquid_tick()
 	_flurry_tick()
+	if _need_create and surface and scr == "play":
+		_open_create()
 	var _q := Time.get_ticks_usec()
 	_tp_update(_d)
 	_q = _pf("герой 3-е лицо (скелет)", _q)
@@ -684,9 +686,7 @@ func _tp_build() -> void:
 		_tp_strip_physics(model)
 		tp_root.add_child(model)
 		var lift := CFG.hero_model_offset_y
-		var look: HeroLookDef = CFG.hero_look
-		if look == null and ResourceLoader.exists("res://config/hero_look.tres"):
-			look = load("res://config/hero_look.tres") as HeroLookDef
+		var look := _hero_look()   # config/hero_look.tres + то, что выбрано при создании героя
 		if model.has_method("drive") and look != null and CFG.hero_model == null:
 			HeroVox.apply(model, look, _vs_material(true))   # внешность из кубиков (config/hero_look.tres)
 		if model.has_method("drive"):   # модель со скелетом (ProcRig): ноги сами на земле, корень — на уровне ступней
@@ -916,7 +916,7 @@ func _orbit_camera(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
-	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop") and falling <= 0.0
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create") and falling <= 0.0
 	if not on:
 		if tp_root != null and is_instance_valid(tp_root):
 			tp_root.visible = false
@@ -976,6 +976,9 @@ func _tp_update(delta: float) -> void:
 		wpn.texture = _item_tex(w)
 		var sw := clampf(_sws, 0.0, 1.0)
 		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
+	if scr == "create":
+		_create_camera()
+		return
 	if _orbit_on():
 		_orbit_camera(delta)
 		return
