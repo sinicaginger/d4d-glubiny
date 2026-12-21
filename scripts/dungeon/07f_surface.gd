@@ -985,8 +985,9 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	sp.radial_segments = 10   # облака далеко: шару хватает 10×5 (сглаживают нормали); 14×7 давало ~270 тыс. треугольников на небо
-	sp.rings = 5
+	var det := _wdef().cloud_detail   # граней по кругу у каждого шара облака (world «Вид» → cloud_detail)
+	sp.radial_segments = det
+	sp.rings = maxi(3, det / 2)
 	var src := sp.get_mesh_arrays()
 	var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
