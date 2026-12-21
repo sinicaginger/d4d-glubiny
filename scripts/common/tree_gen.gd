@@ -331,66 +331,24 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, dd: Vector3, n: Vector3, ca: Colo
 
 ## грани с цветами (только наружные). Форму можно красить много раз — в разные биомы
 func mesh(bark: Color, leaf: Color, leaf2: Color, mat: Material) -> ArrayMesh:
-	_v = PackedVector3Array()
-	_n = PackedVector3Array()
-	_c = PackedColorArray()
-	_i = PackedInt32Array()
+	# цвет каждого кубика; грани одного цвета сливаются (VoxGrid.greedy): без градиента и двойных рёбер
 	var half := float(w) * 0.5
 	var sy := w * w
 	var cols := [Color.BLACK, bark, leaf, leaf2]
+	var cc := {}
 	for q in fill:
 		var v := g[q]
 		var ix := q % w
 		var iz := (q / w) % w
 		var iy := q / sy
-		var up := iy + 1 >= h or g[q + sy] == 0
-		var dn := iy == 0 or g[q - sy] == 0
-		var fz := iz == 0 or g[q - w] == 0
-		var bz := iz + 1 >= w or g[q + w] == 0
-		var lx := ix == 0 or g[q - 1] == 0
-		var rx := ix + 1 >= w or g[q + 1] == 0
-		if not (up or dn or fz or bz or lx or rx):
-			continue
-		var mn := Vector3((float(ix) - half) * s, float(iy) * s - y0, (float(iz) - half) * s)
-		var mx := mn + Vector3(s, s, s)
 		var bc: Color = cols[v]
 		if v == 1 and d.bark_marks > 0.0 and hsh(ix >> 1, iy, iz >> 1) < d.bark_marks:
 			bc = d.bark_marks_color   # чёрточки на коре
 		var k := _shade(bc, ix * 7 + iy, iz * 5 - iy, 3, 0.12 if v == 1 else 0.1)
 		if v != 1:
 			k = k.darkened(clampf(d.leaf_shade - float(iy) * s / H * d.leaf_shade * 1.2, 0.0, d.leaf_shade))   # низ кроны темнее
-		var sd := k.darkened(0.1)
-		if up:
-			var tp := k.lightened(0.1)
-			_quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, tp, tp, tp, tp)
-		if dn:
-			var b := k.darkened(0.35)
-			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mn.x, mn.y, mx.z), Vector3.DOWN, b, b, b, b)
-		if fz:
-			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mn.x, mx.y, mn.z), Vector3.FORWARD, sd, sd, k, k)
-		if bz:
-			_quad(Vector3(mn.x, mn.y, mx.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.BACK, sd, sd, k, k)
-		if lx:
-			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mn.x, mn.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3(mn.x, mx.y, mn.z), Vector3.LEFT, sd, sd, k, k)
-		if rx:
-			_quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, k, k)
-	if _v.is_empty():
-		return null
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = _v
-	arr[Mesh.ARRAY_NORMAL] = _n
-	arr[Mesh.ARRAY_COLOR] = _c
-	arr[Mesh.ARRAY_INDEX] = _i
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	if mat != null:
-		am.surface_set_material(0, mat)
-	_v = PackedVector3Array()
-	_n = PackedVector3Array()
-	_c = PackedColorArray()
-	_i = PackedInt32Array()
-	return am
+		cc[q] = k
+	return VoxGrid.greedy(g, fill, w, h, s, Vector3(-half * s, -y0, -half * s), cc, false, mat, 0.1, 0.05, 0.35)
 
 ## освободить сетку (после того как все цвета сделаны)
 func free_grid() -> void:

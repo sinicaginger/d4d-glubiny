@@ -128,60 +128,128 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, dd: Vector3, n: Vector3, ca: Colo
 
 ## грани с цветами: cols[v] — цвет кубика v (cols[0] не используется). shade — разброс яркости кубиков
 ## ground — сетка стоит на земле: что ниже земли (y < 0) не рисуется (камни, растения)
+## Грани одного цвета в одной плоскости сливаются в один прямоугольник (без двойных рёбер и швов),
+## каждая грань — одного цвета (без градиента по кубику).
 func mesh(cols: Array, mat: Material, shade := 0.12, ground := true) -> ArrayMesh:
-	_v = PackedVector3Array()
-	_n = PackedVector3Array()
-	_c = PackedColorArray()
-	_i = PackedInt32Array()
 	var half := float(w) * 0.5
-	var sy := w * w
+	var cc := {}
 	for q in fill:
-		var v := g[q]
+		var ix := q % w
+		var iz := (q / w) % w
+		var iy := q / (w * w)
+		cc[q] = _shade(cols[mini(g[q], cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, g[q], shade)
+	return greedy(g, fill, w, h, s, Vector3(-half * s, -below, -half * s), cc, ground, mat)
+
+## общий «жадный» сборщик граней (камни, растения, мобы, герой, деревья).
+## cc: номер клетки → цвет кубика. Верх светлее на top_l, низ темнее на bot_d, бока темнее на side_d
+static func greedy(gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s: float, origin: Vector3, cc: Dictionary,
+		ground := false, mat: Material = null, top_l := 0.08, side_d := 0.05, bot_d := 0.35) -> ArrayMesh:
+	var sy := w * w
+	var sl: Array = [{}, {}, {}, {}, {}, {}]   # направление → слой → {Vector2i(u, v): цвет (rgba32)}
+	var colmap := {}
+	for q in fl:
 		var ix := q % w
 		var iz := (q / w) % w
 		var iy := q / sy
-		var up := iy + 1 >= h or g[q + sy] == 0
-		var dn := iy == 0 or g[q - sy] == 0
-		var fz := iz == 0 or g[q - w] == 0
-		var bz := iz + 1 >= w or g[q + w] == 0
-		var lx := ix == 0 or g[q - 1] == 0
-		var rx := ix + 1 >= w or g[q + 1] == 0
+		var up := iy + 1 >= h or gr[q + sy] == 0
+		var dn := iy == 0 or gr[q - sy] == 0
+		var fz := iz == 0 or gr[q - w] == 0
+		var bz := iz + 1 >= w or gr[q + w] == 0
+		var lx := ix == 0 or gr[q - 1] == 0
+		var rx := ix + 1 >= w or gr[q + 1] == 0
 		if not (up or dn or fz or bz or lx or rx):
 			continue
-		var mn := Vector3((float(ix) - half) * s, float(iy) * s - below, (float(iz) - half) * s)
-		if ground and mn.y + s < -0.05 and not up:
-			continue   # глубоко под землёй — не видно
-		var mx := mn + Vector3(s, s, s)
-		var k := _shade(cols[mini(v, cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, v, shade)
-		var sd := k.darkened(0.12)
+		var base: Color = cc.get(q, Color.MAGENTA)
+		var by := origin.y + float(iy) * s
+		var deep := ground and by + s < -0.05
 		if up:
-			var tp := k.lightened(0.08)
-			_quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, tp, tp)
-		if dn and (not ground or mn.y > -0.05):
-			var b := k.darkened(0.35)
-			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mn.x, mn.y, mx.z), Vector3.DOWN, b, b)
+			_gadd(sl, colmap, 0, iy, Vector2i(ix, iz), base.lightened(top_l))
+		if deep:
+			continue   # глубоко под землёй — видно только верх
+		if dn and (not ground or by > -0.05):
+			_gadd(sl, colmap, 1, iy, Vector2i(ix, iz), base.darkened(bot_d))
+		var sd := base.darkened(side_d)
 		if fz:
-			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mn.x, mx.y, mn.z), Vector3.FORWARD, sd, k)
+			_gadd(sl, colmap, 2, iz, Vector2i(ix, iy), sd)
 		if bz:
-			_quad(Vector3(mn.x, mn.y, mx.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.BACK, sd, k)
+			_gadd(sl, colmap, 3, iz, Vector2i(ix, iy), sd)
 		if lx:
-			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mn.x, mn.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3(mn.x, mx.y, mn.z), Vector3.LEFT, sd, k)
+			_gadd(sl, colmap, 4, ix, Vector2i(iz, iy), sd)
 		if rx:
-			_quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, k)
-	if _v.is_empty():
+			_gadd(sl, colmap, 5, ix, Vector2i(iz, iy), sd)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var idx := PackedInt32Array()
+	var nrm := [Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
+	for d in 6:
+		var layers: Dictionary = sl[d]
+		for layer: int in layers:
+			var m: Dictionary = layers[layer]
+			var keys: Array = m.keys()
+			keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
+			for uv: Vector2i in keys:
+				if not m.has(uv):
+					continue
+				var key: int = m[uv]
+				var u1 := uv.x
+				while m.get(Vector2i(u1 + 1, uv.y), -1) == key:
+					u1 += 1
+				var v1 := uv.y
+				var grow := true
+				while grow:
+					for uu in range(uv.x, u1 + 1):
+						if m.get(Vector2i(uu, v1 + 1), -1) != key:
+							grow = false
+							break
+					if grow:
+						v1 += 1
+				for vv in range(uv.y, v1 + 1):
+					for uu in range(uv.x, u1 + 1):
+						m.erase(Vector2i(uu, vv))
+				var a0 := float(uv.x) * s
+				var a1 := float(u1 + 1) * s
+				var b0 := float(uv.y) * s
+				var b1 := float(v1 + 1) * s
+				var pl := float(layer + (1 if d == 0 or d == 3 or d == 5 else 0)) * s
+				var p: Array
+				match d:
+					0, 1:
+						p = [Vector3(a0, pl, b0), Vector3(a1, pl, b0), Vector3(a1, pl, b1), Vector3(a0, pl, b1)]
+					2, 3:
+						p = [Vector3(a0, b0, pl), Vector3(a1, b0, pl), Vector3(a1, b1, pl), Vector3(a0, b1, pl)]
+					_:
+						p = [Vector3(pl, b0, a0), Vector3(pl, b0, a1), Vector3(pl, b1, a1), Vector3(pl, b1, a0)]
+				var nn: Vector3 = nrm[d]
+				if ((p[1] as Vector3) - (p[0] as Vector3)).cross((p[2] as Vector3) - (p[0] as Vector3)).dot(nn) > 0.0:
+					var t: Vector3 = p[1]
+					p[1] = p[3]
+					p[3] = t
+				var base_i := v.size()
+				var col: Color = colmap[key]
+				for pp: Vector3 in p:
+					v.append(origin + pp)
+					n.append(nn)
+					c.append(col)
+				idx.append_array([base_i, base_i + 1, base_i + 2, base_i, base_i + 2, base_i + 3])
+	if v.is_empty():
 		return null
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = _v
-	arr[Mesh.ARRAY_NORMAL] = _n
-	arr[Mesh.ARRAY_COLOR] = _c
-	arr[Mesh.ARRAY_INDEX] = _i
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	if mat != null:
 		am.surface_set_material(0, mat)
-	_v = PackedVector3Array()
-	_n = PackedVector3Array()
-	_c = PackedColorArray()
-	_i = PackedInt32Array()
 	return am
+
+static func _gadd(sl: Array, colmap: Dictionary, d: int, layer: int, uv: Vector2i, col: Color) -> void:
+	var key := col.to_rgba32()
+	colmap[key] = col
+	var layers: Dictionary = sl[d]
+	if not layers.has(layer):
+		layers[layer] = {}
+	(layers[layer] as Dictionary)[uv] = key

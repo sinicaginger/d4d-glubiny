@@ -424,7 +424,7 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	var key := "%s|%.2f|%d" % [kind, H, spr.texture.get_rid().get_id() if spr.texture != null else 0]
 	if not _mob3d_cache.has(key):
 		var c4: Array = MobModel.colors_from(spr.texture) if edef.model_auto_colors else [edef.model_body, edef.model_belly, edef.model_accent, edef.model_eyes]
-		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], call("_vs_material", spr.shaded))
+		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false))
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	m.set_meta("shape", shape)
 	var holder := Node3D.new()
@@ -446,6 +446,46 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	e["m3d_prev"] = root.global_position if root.is_inside_tree() else Vector3.INF
 
 var _mob3d_hide: ShaderMaterial
+var _mob_mats := {}
+
+# материал 3D-мобов: цвет кубиков из вершин (sRGB → линейный), mod — обычный параметр материала.
+# (Раньше был «instance uniform»: у сотен мобов × частей тела кончался буфер видеокарты — ошибка
+# «Too many instances using shader instance variables».) Непрозрачный — без проблем сортировки;
+# полупрозрачный — только пока моб тает (alpha < 1)
+func _mob_mat(lit: bool, alpha: bool) -> ShaderMaterial:
+	var key := "%d%d" % [int(lit), int(alpha)]
+	if _mob_mats.has(key):
+		return _mob_mats[key]
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode cull_back%s%s;
+uniform vec4 mod = vec4(1.0);
+void fragment() {
+	vec3 c = COLOR.rgb;
+	ALBEDO = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045))) * mod.rgb;
+	%s
+	ROUGHNESS = 0.9;
+}
+""" % [", depth_prepass_alpha" if alpha else "", "" if lit else ", unshaded", "ALPHA = clamp(mod.a, 0.0, 1.0);" if alpha else ""]
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_mob_mats[key] = m
+	return m
+
+# вспышка/окраска моба: белый — общий материал модели; иначе — свой материал этого моба
+func _mob3d_tint(e: Dictionary, m: Node3D, md: Color, lit: bool) -> void:
+	var plain := md.is_equal_approx(Color.WHITE)
+	var mat: ShaderMaterial = null
+	if not plain:
+		var alpha := md.a < 0.99
+		var k := "m3d_mat%d" % int(alpha)
+		if not e.has(k):
+			e[k] = _mob_mat(lit, alpha).duplicate()
+		mat = e[k]
+		mat.set_shader_parameter("mod", md)
+	for ch in m.get_children():
+		(ch as GeometryInstance3D).material_override = mat
 var _m3d_frame := 0
 
 func _mob3d_hide_mat() -> ShaderMaterial:
@@ -505,8 +545,7 @@ func _mob3d_update(delta: float) -> void:
 		var md := spr.modulate
 		if md != e.get("m3d_mod", Color(-1, 0, 0)):   # цвет (вспышка от удара) — только когда поменялся
 			e["m3d_mod"] = md
-			for ch in m.get_children():
-				(ch as GeometryInstance3D).set_instance_shader_parameter("mod", md)
+			_mob3d_tint(e, m, md, spr.shaded)
 		hold.scale = spr.scale   # смерть, рывки и т. п. масштабируют спрайт
 
 func _auto_ai(kind: String) -> String:
