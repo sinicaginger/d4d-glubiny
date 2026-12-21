@@ -41,6 +41,12 @@ extends Node3D
 @export_range(0.1, 0.8, 0.01) var run_stride := 0.42    ## полшага бега: насколько ступня выносится вперёд/назад, м
 @export_range(0.0, 0.6, 0.01) var run_lean := 0.18      ## дополнительный наклон вперёд на бегу, рад
 @export_range(0.0, 2.0, 0.05) var run_arms := 1.0       ## мах руками на бегу, рад
+## полёт на бегу: доля шага, когда обе ноги в воздухе (0 — одна нога всегда на земле, 0.4 — длинные прыжки)
+@export_range(0.0, 0.6, 0.01) var run_flight := 0.3
+@export_range(0.0, 0.6, 0.01) var run_hop := 0.16       ## насколько всё тело (с ногами) взлетает в полёте на бегу, м
+@export_group("Лёгкий шаг")
+## при ходьбе в каждом шаге тело чуть подлетает, опорная нога встаёт на носок — шаг пружинит, не «прилипает»
+@export_range(0.0, 0.4, 0.005) var walk_hop := 0.06
 
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
@@ -148,6 +154,7 @@ func _feet(delta: float) -> void:
 	var lead := hv * dur * 0.5 * step_lead             # ступня встаёт на полшага впереди бедра
 	_phase += spd * delta / maxf(0.1, stride * 2.0) * TAU
 	_running = _ground and run_speed > 0.0 and spd > run_speed
+	_hop_y = 0.0
 	if _running:
 		_run_feet(delta, hv, spd)
 		return
@@ -193,27 +200,52 @@ func _feet(delta: float) -> void:
 			leg["from"] = p
 			leg["to"] = tgt
 			any_step = true
+	_walk_hop(spd)
 
-# бег: ноги по циклу (не стоят на земле до упора) — толчок, полёт, приземление; одна нога всегда в воздухе
+# лёгкий шаг: пока одна нога в махе, тело приподнимается, опорная встаёт на носок
+func _walk_hop(spd: float) -> void:
+	if walk_hop <= 0.0 or not _ground or spd < 0.3:
+		return
+	_hop_y = _air * walk_hop * clampf(spd / 3.0, 0.4, 1.2)
+
+# бег: ноги по циклу — толчок, полёт (обе ноги в воздухе, run_flight), приземление.
+# Опорная нога едет по земле назад, маховая летит вперёд дугой. В полёте всё тело поднимается на run_hop.
+var _hop_y := 0.0   # подъём всего тела (и ступней) над землёй сейчас, м
 func _run_feet(delta: float, hv: Vector3, spd: float) -> void:
 	var half := clampf(run_stride * (0.7 + spd / 12.0), 0.2, 0.7)
 	_rp = fmod(_rp + TAU * spd / (4.0 * half) * delta, TAU)
 	var fw := hv.normalized()
+	var duty := clampf(0.5 - run_flight * 0.5, 0.2, 0.5)   # доля цикла, когда нога на земле
 	_air = 0.0
+	var any_down := false
+	var fl := 0.0
 	for leg: Dictionary in _legs:
-		var p := _rp + (0.0 if String(leg["side"]) == "l" else PI)
+		var u := fmod(_rp / TAU + (0.0 if String(leg["side"]) == "l" else 0.5), 1.0)
 		var rest := _rest_foot_world(leg)
-		var fo := sin(p) * half                       # вперёд-назад
-		var swing := cos(p) > 0.0                     # нога идёт вперёд — в воздухе
-		var lift := maxf(0.0, cos(p)) * run_lift
-		if swing:
-			lift = maxf(lift, maxf(0.0, -sin(p)) * run_lift * 0.8)   # пятка подлетает сзади
+		var fo := 0.0
+		var lift := 0.0
+		if u < duty:   # опора: ступня на земле, едет назад
+			var t := u / duty
+			fo = lerpf(half * 0.8, -half, t)
+			any_down = true
+			leg["stance"] = t
+		else:          # мах: пятка подлетает сзади, нога выносится вперёд
+			var t := (u - duty) / (1.0 - duty)
+			fo = lerpf(-half, half * 0.8, t * t * (3.0 - 2.0 * t))
+			lift = sin(t * PI) * run_lift
+			leg["stance"] = -1.0
 		var want := rest + fw * fo
 		var hit := _ray_down(want)
 		var gy: float = (hit["position"] as Vector3).y if not hit.is_empty() else want.y
 		leg["planted"] = Vector3(want.x, gy + lift, want.z)
 		leg["stepping"] = false
 		leg["to"] = leg["planted"]
+	# корпус плавно ходит вверх-вниз: ниже всего в середине опоры, выше всего в полёте (обе ноги в воздухе)
+	var u0 := fmod(_rp / TAU, 0.5) * 2.0   # 0..1 внутри полушага
+	var d2 := duty * 2.0
+	fl = (1.0 - cos(TAU * (u0 - d2 * 0.5))) * 0.5
+	_hop_y = fl * run_hop
+	_air = fl
 
 func _gp(i: int) -> Transform3D:
 	if _g.has(i):
@@ -250,7 +282,12 @@ func _pose() -> void:
 	_crouch = lerpf(_crouch, want_crouch, 0.35)
 	var bob_y := (_air - 0.5) * bob * mv
 	if _running:
-		bob_y = (absf(cos(_rp)) - 0.35) * run_bob   # выше всего — в полёте, ниже — когда нога под корпусом
+		# в опоре корпус проседает (колено пружинит), в полёте всё тело поднимается на run_hop
+		var st := 0.0
+		for leg: Dictionary in _legs:
+			st = maxf(st, sin(clampf(float(leg.get("stance", -1.0)), 0.0, 1.0) * PI) if float(leg.get("stance", -1.0)) >= 0.0 else 0.0)
+		bob_y = -st * run_bob
+	bob_y += _hop_y
 	var hips: int = _b["hips"]
 	if hips >= 0:
 		var hg := _gp(hips)
@@ -273,7 +310,10 @@ func _pose() -> void:
 		var p: Vector3 = leg["planted"]
 		if p == Vector3.INF:
 			continue
-		var tgt := inv * (p + Vector3.UP * _ankle(leg))
+		var hop := _hop_y if bool(leg["stepping"]) else _hop_y * 0.85   # опорная при ходьбе — на носок
+		if _running:
+			hop = 0.0 if float(leg.get("stance", -1.0)) >= 0.0 else _hop_y   # на бегу опорная стоит на земле
+		var tgt := inv * (p + Vector3.UP * (_ankle(leg) + hop))
 		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, fwd)
 	# руки: мах противоходом ногам, правая — замах оружием
 	var amp := arm_swing * clampf(spd / 4.0, 0.0, 1.2) if _ground else 0.4

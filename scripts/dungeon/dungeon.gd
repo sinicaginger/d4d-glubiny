@@ -611,6 +611,9 @@ func _tp_build() -> void:
 		var lift := CFG.hero_model_offset_y
 		if model.has_method("drive"):   # модель со скелетом (ProcRig): ноги сами на земле, корень — на уровне ступней
 			model.set("ignore", [player.get_rid()] as Array[RID])
+			if CFG.gait_from_config:
+				for f: String in ["walk_hop", "step_height", "bob", "step_time", "run_speed", "run_flight", "run_hop", "run_bob", "run_lift", "step_time_run"]:
+					model.set(f, CFG.get("gait_" + f))
 		elif CFG.hero_model_feet:
 			var bb := _tp_aabb(model, Transform3D(Basis.from_scale(model.scale), Vector3.ZERO))
 			if bb.size != Vector3.ZERO:

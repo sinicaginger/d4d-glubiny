@@ -3607,6 +3607,117 @@ func _bt_leaves(c: Vector3, r: Vector3, gaps: float) -> void:
 				var spot := _bt_hash(X / 3, Y / 3 + 911, Z / 3) < 0.3
 				_bt_set(X, Y, Z, 3 if spot else 2)
 
+# ---------- породы ----------
+# 0 Дуб, 1 Сосна, 2 Ива, 3 Сакура, 4 Зонтичное, 5 Древо-великан, 6 Берёза
+const BT_KINDS := 7
+# «Авто»: биомы по порядку (сначала биомы world.tres, потом биомы земель) получают свои породы
+const BT_AUTO := [[0, 3], [1, 6], [4], [2], [5], [0, 6], [1], [3]]
+const BT_SIZE := [1.0, 0.65, 1.1, 1.0, 1.45, 2.1, 0.6]   # ширина «под кроной» в клетках (× 3 × big_tree_crown)
+var _bt_o := {}   # настройки текущей породы для _bt_branch
+
+func _bt_kinds_for(b: SurfaceBiomeDef, bi: int) -> Array:
+	var f := int(b.get("big_tree_kinds")) if b.get("big_tree_kinds") != null else 0
+	if f > 0:
+		var out := []
+		for i in BT_KINDS:
+			if f & (1 << i):
+				out.append(i)
+		return out
+	var wk := int(_wdef().big_tree_kind)
+	if wk < BT_KINDS:
+		return [wk]
+	if wk == BT_KINDS:
+		return range(BT_KINDS)
+	return BT_AUTO[bi % BT_AUTO.size()]
+
+# цвета: биом → world.tres → свои цвета породы (сакура розовая, берёза белая…) → цвета биома
+func _bt_colors(kind: int, b: SurfaceBiomeDef) -> Array:
+	var wd := _wdef()
+	var bark := b.trunk_color
+	var leaf := b.leaf_color
+	var leaf2 := Color(0, 0, 0, 0)
+	var bark2 := bark.darkened(0.6)
+	var natural: bool = b.get("big_tree_natural") != false
+	if natural:
+		match kind:
+			1:   # сосна: тёмная, чуть синеватая хвоя, красноватая кора
+				leaf = leaf.darkened(0.32).lerp(Color(0.08, 0.28, 0.26), 0.25)
+				bark = bark.lerp(Color(0.45, 0.24, 0.16), 0.5)
+			2:   # ива: светлая жёлто-зелёная
+				leaf = leaf.lerp(Color(0.55, 0.72, 0.25), 0.45)
+			3:   # сакура
+				leaf = Color(0.98, 0.68, 0.79)
+				leaf2 = Color(1.0, 0.86, 0.91)
+				bark = Color(0.29, 0.19, 0.17)
+			4:   # зонтичное (саванна): оливковая плоская крона
+				leaf = leaf.lerp(Color(0.42, 0.5, 0.16), 0.5)
+				bark = bark.lerp(Color(0.4, 0.33, 0.27), 0.4)
+			5:   # великан: тёмная глубокая зелень, серо-бурая кора
+				leaf = leaf.darkened(0.15)
+				bark = bark.lerp(Color(0.33, 0.29, 0.25), 0.5)
+			6:   # берёза: белая кора с чёрными чёрточками, светлая листва
+				bark = Color(0.9, 0.88, 0.82)
+				bark2 = Color(0.16, 0.15, 0.14)
+				leaf = leaf.lerp(Color(0.62, 0.78, 0.3), 0.4)
+	if wd.big_tree_bark.a > 0.0:
+		bark = wd.big_tree_bark
+	if wd.big_tree_leaf.a > 0.0:
+		leaf = wd.big_tree_leaf
+	if wd.big_tree_leaf2.a > 0.0:
+		leaf2 = wd.big_tree_leaf2
+	var bb: Variant = b.get("big_tree_bark")
+	var bl: Variant = b.get("big_tree_leaf")
+	var bl2: Variant = b.get("big_tree_leaf2")
+	if bb is Color and (bb as Color).a > 0.0:
+		bark = bb
+	if bl is Color and (bl as Color).a > 0.0:
+		leaf = bl
+		if not (bl2 is Color and (bl2 as Color).a > 0.0):
+			leaf2 = Color(0, 0, 0, 0)
+	if bl2 is Color and (bl2 as Color).a > 0.0:
+		leaf2 = bl2
+	if leaf2.a <= 0.0:
+		leaf2 = leaf.lightened(0.18)
+	return [bark, leaf, leaf2, bark2]
+
+func _bt_begin(H: float, wmul: float, rng: RandomNumberGenerator) -> void:
+	var crown := float(_wdef().big_tree_crown)
+	_bt_s = _pv()
+	_bt_w = int(ceil((H * 1.25 * crown * wmul + 8.0) / _bt_s))
+	_bt_h = int(ceil((H * 1.25 + 4.0) / _bt_s))
+	_bt_g = PackedByteArray()
+	_bt_g.resize(_bt_w * _bt_w * _bt_h)
+	_bt_fill = PackedInt32Array()
+	_bt_seed = rng.randi()
+
+func _bt_randh(rng: RandomNumberGenerator, mul: float) -> float:
+	var wd := _wdef()
+	return rng.randf_range(wd.big_tree_height.x, maxf(wd.big_tree_height.x, wd.big_tree_height.y)) * mul
+
+# свисающая прядь (ива): столбик листвы вниз, иногда сдвигается вбок
+func _bt_strand(p: Vector3, len: float, floor_y: float) -> void:
+	var s := _bt_s
+	var half := float(_bt_w) * 0.5
+	var ix := int(floor(p.x / s + half))
+	var iz := int(floor(p.z / s + half))
+	var iy := int(floor(p.y / s))
+	var n := int(len / s)
+	var fy := int(ceil(floor_y / s))
+	var wide := _bt_hash(ix, 7, iz) < 0.35
+	for i in n:
+		if iy - i < fy:
+			break
+		var v := 3 if _bt_hash(ix, iy - i, iz + 51) < 0.25 else 2
+		_bt_set(ix, iy - i, iz, v)
+		if wide and i < n * 2 / 3:
+			_bt_set(ix + 1, iy - i, iz, v)
+		if i % 5 == 4:
+			var h := _bt_hash(ix, iy - i, iz)
+			if h < 0.2:
+				ix += 1
+			elif h > 0.8:
+				iz += 1
+
 func _bt_branch(p: Vector3, dir: Vector3, len: float, r: float, depth: int, rng: RandomNumberGenerator, wd: WorldDef) -> void:
 	var side := dir.cross(Vector3.UP)
 	if side.length() < 0.01:
@@ -3614,73 +3725,274 @@ func _bt_branch(p: Vector3, dir: Vector3, len: float, r: float, depth: int, rng:
 	side = side.normalized()
 	var mid := p + dir * len * 0.5 + side * rng.randf_range(-0.12, 0.12) * len + Vector3.UP * rng.randf_range(0.0, 0.08) * len
 	var end := p + dir * len
-	end.y += len * rng.randf_range(0.02, 0.12)   # концы ветвей у дуба чуть приподняты
+	end.y += len * rng.randf_range(0.02, 0.12)   # концы ветвей чуть приподняты
 	var rm := r * 0.82
 	var re := r * 0.66
 	_bt_limb(p, mid, r, rm)
 	_bt_limb(mid, end, rm, re)
-	var crown := float(wd.big_tree_crown)
+	var crown := float(wd.big_tree_crown) * float(_bt_o.get("leaf", 1.0))
+	var gaps := float(wd.big_tree_gaps) * float(_bt_o.get("gaps", 1.0))
+	var ly: Vector2 = _bt_o.get("leaf_y", Vector2(0.55, 0.75))
 	if depth <= 0 or re < _bt_s * 0.5:
 		var cr := rng.randf_range(1.7, 2.6) * crown
-		_bt_leaves(end + Vector3.UP * cr * 0.25, Vector3(cr, cr * rng.randf_range(0.55, 0.75), cr), float(wd.big_tree_gaps))
+		_bt_leaves(end + Vector3.UP * cr * 0.25, Vector3(cr, cr * rng.randf_range(ly.x, ly.y), cr), gaps)
 		return
 	if depth == 1 and rng.randf() < 0.5:   # подушка листвы посреди ветки — крона гуще
 		var cm := rng.randf_range(1.2, 1.8) * crown
-		_bt_leaves(mid + Vector3.UP * cm * 0.4, Vector3(cm, cm * 0.6, cm), float(wd.big_tree_gaps))
+		_bt_leaves(mid + Vector3.UP * cm * 0.4, Vector3(cm, cm * 0.6, cm), gaps)
 	var kids := 2 + (1 if rng.randf() < 0.45 else 0)
 	var az0 := rng.randf() * TAU
+	var sy := float(_bt_o.get("spread_y", 0.75))
+	var su := float(_bt_o.get("spread_up", 0.12))
 	for k in kids:
 		var az := az0 + TAU * float(k) / float(kids) + rng.randf_range(-0.5, 0.5)
 		var tilt := rng.randf_range(0.35, 0.75)   # рад от направления родителя
 		var perp := side.rotated(dir, az)
 		var nd := (dir * cos(tilt) + perp * sin(tilt))
-		nd.y = nd.y * 0.75 + 0.12   # дуб раскидистый: ветви уходят вширь, но не вниз
+		nd.y = nd.y * sy + su   # ветви уходят вширь, но не вниз
 		nd = nd.normalized()
 		_bt_branch(end, nd, len * rng.randf_range(0.6, 0.78), re, depth - 1, rng, wd)
 
-# один вариант дуба → [ArrayMesh, радиус ствола, высота ствола до развилки]
-func _bt_oak(rng: RandomNumberGenerator, wd: WorldDef, bark: Color, leaf: Color, leaf2: Color) -> Array:
-	var H := rng.randf_range(wd.big_tree_height.x, maxf(wd.big_tree_height.x, wd.big_tree_height.y))
+# дуб, сакура и древо-великан — одна схема с разными настройками:
+# ствол с корнями → развилка → главные ветви ветвятся → шапки листвы
+func _bt_oak(rng: RandomNumberGenerator, wd: WorldDef, o: Dictionary) -> Dictionary:
+	_bt_o = o
+	var H := _bt_randh(rng, float(o.get("h", 1.0)))
 	var crown := float(wd.big_tree_crown)
-	_bt_s = _pv()
-	_bt_w = int(ceil((H * 1.25 * crown + 8.0) / _bt_s))
-	_bt_h = int(ceil((H * 1.25 + 4.0) / _bt_s))
-	_bt_g = PackedByteArray()
-	_bt_g.resize(_bt_w * _bt_w * _bt_h)
-	_bt_fill = PackedInt32Array()
-	_bt_seed = rng.randi()
+	_bt_begin(H, float(o.get("w", 1.0)), rng)
 	var y0 := 1.0   # сетка начинается на 1 м ниже земли: корни уходят в землю
-	var r0 := clampf(H * 0.042, 0.45, 1.1) * float(wd.big_tree_trunk)
-	var h0 := H * rng.randf_range(0.28, 0.38)
-	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * H * rng.randf_range(0.0, 0.05)
+	var r0 := clampf(H * 0.042, 0.45, 1.1) * float(wd.big_tree_trunk) * float(o.get("trunk", 1.0))
+	var fk: Vector2 = o.get("fork", Vector2(0.28, 0.38))
+	var h0 := H * rng.randf_range(fk.x, fk.y)
+	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * H * rng.randf_range(0.0, float(o.get("lean", 0.05)))
 	var base := Vector3(0, y0 - 0.6, 0)
 	var fork := Vector3(lean.x, y0 + h0, lean.z)
-	_bt_limb(base, fork, r0 * 1.2, r0)
-	# корни: короткие толстые лапы у земли
-	var nr := rng.randi_range(4, 6)
+	var twist := float(o.get("twist", 0.0))
+	if twist > 0.0:   # кривой, перекрученный ствол: несколько колен
+		var prev := base
+		var segs := 4
+		for i in segs:
+			var t := float(i + 1) / float(segs)
+			var pt := base.lerp(fork, t)
+			if i < segs - 1:
+				pt += Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r0 * twist
+			_bt_limb(prev, pt, r0 * lerpf(1.25, 1.0, t - 0.25), r0 * lerpf(1.25, 1.0, t))
+			prev = pt
+	else:
+		_bt_limb(base, fork, r0 * 1.2, r0)
+	# корни: толстые лапы у земли (у великана — высокие «контрфорсы»)
+	var rt: Vector2i = o.get("roots", Vector2i(4, 6))
+	var rl := float(o.get("root_len", 1.0))
+	var nr := rng.randi_range(rt.x, rt.y)
 	for i in nr:
 		var a := TAU * float(i) / float(nr) + rng.randf_range(-0.3, 0.3)
 		var dirr := Vector3(cos(a), 0, sin(a))
-		_bt_limb(Vector3(0, y0 + r0 * 0.9, 0), Vector3(0, y0 - 0.2, 0) + dirr * r0 * rng.randf_range(2.2, 3.2), r0 * 0.75, _bt_s * 0.6)
+		_bt_limb(Vector3(0, y0 + r0 * 0.9 * rl, 0), Vector3(0, y0 - 0.2, 0) + dirr * r0 * rng.randf_range(2.2, 3.2) * rl, r0 * 0.75, _bt_s * 0.6)
 	# главные ветви от развилки
-	var nl := rng.randi_range(3, 5)
+	var lm: Vector2i = o.get("limbs", Vector2i(3, 5))
+	var el_r: Vector2 = o.get("el", Vector2(0.45, 0.95))
+	var nl := rng.randi_range(lm.x, lm.y)
 	var az0 := rng.randf() * TAU
-	var len0 := (H - h0) * rng.randf_range(0.42, 0.55)
+	var len0 := (H - h0) * rng.randf_range(0.42, 0.55) * float(o.get("reach", 1.0))
 	for i in nl:
 		var a := az0 + TAU * float(i) / float(nl) + rng.randf_range(-0.35, 0.35)
-		var el := rng.randf_range(0.45, 0.95)   # угол над горизонтом, рад
+		var el := rng.randf_range(el_r.x, el_r.y)   # угол над горизонтом, рад
 		var d := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el))
-		_bt_branch(fork, d, len0 * rng.randf_range(0.85, 1.1) * sqrt(crown), r0 * 0.72, int(wd.big_tree_depth) - 1, rng, wd)
+		_bt_branch(fork, d, len0 * rng.randf_range(0.85, 1.1) * sqrt(crown), r0 * 0.72, int(wd.big_tree_depth) - 1 + int(o.get("depth", 0)), rng, wd)
 	# верхушка — шапка над развилкой, чтобы в центре кроны не было дыры
-	var top := rng.randf_range(2.4, 3.2) * crown
-	_bt_leaves(fork + Vector3(0, len0 * 0.75, 0), Vector3(top, top * 0.7, top), float(wd.big_tree_gaps))
-	# сетка → грани
+	var top := rng.randf_range(2.4, 3.2) * crown * float(o.get("leaf", 1.0))
+	_bt_leaves(fork + Vector3(0, len0 * 0.75, 0), Vector3(top, top * 0.7, top), float(wd.big_tree_gaps) * float(o.get("gaps", 1.0)))
+	return {"r0": r0, "h0": h0, "lean": lean, "y0": y0, "H": H}
+
+func _bt_pine(rng: RandomNumberGenerator, wd: WorldDef) -> Dictionary:
+	var H := _bt_randh(rng, 1.15)
+	var crown := float(wd.big_tree_crown)
+	_bt_begin(H, 0.7, rng)
+	var y0 := 1.0
+	var r0 := clampf(H * 0.03, 0.35, 0.8) * float(wd.big_tree_trunk)
+	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * H * rng.randf_range(0.0, 0.025)
+	var base := Vector3(0, y0 - 0.6, 0)
+	var tip := Vector3(lean.x, y0 + H * 0.97, lean.z)
+	_bt_limb(base, tip, r0 * 1.15, _bt_s * 0.5)
+	for i in rng.randi_range(3, 4):
+		var a := TAU * float(i) / 4.0 + rng.randf_range(-0.4, 0.4)
+		_bt_limb(Vector3(0, y0 + r0, 0), Vector3(cos(a), 0, sin(a)) * r0 * 2.4 + Vector3(0, y0 - 0.2, 0), r0 * 0.6, _bt_s * 0.6)
+	# ярусы хвои снизу вверх: широкие плоские «юбки», к макушке уже
+	var tiers := maxi(4, int(H / 2.3))
+	var gaps := float(wd.big_tree_gaps) * 0.5
+	var low := H * rng.randf_range(0.2, 0.28)
+	for i in tiers:
+		var t := float(i) / float(tiers - 1)
+		var y := y0 + lerpf(low, H * 0.9, t)
+		var ax := base.lerp(tip, (y - base.y) / (tip.y - base.y))
+		var R := lerpf(H * 0.27, H * 0.06, t) * crown * rng.randf_range(0.88, 1.1)
+		var nb := rng.randi_range(5, 7)
+		var a0 := rng.randf() * TAU
+		for j in nb:   # ветви яруса слегка свисают
+			var a := a0 + TAU * float(j) / float(nb)
+			_bt_limb(ax, ax + Vector3(cos(a), -0.28, sin(a)) * R * 0.85, maxf(r0 * 0.4 * (1.0 - t * 0.6), _bt_s * 0.5), _bt_s * 0.5)
+		_bt_leaves(ax + Vector3(0, -R * 0.12, 0), Vector3(R, maxf(R * 0.26, _bt_s * 2.0), R), gaps)
+		_bt_leaves(ax + Vector3(0, R * 0.14, 0), Vector3(R * 0.62, maxf(R * 0.24, _bt_s * 2.0), R * 0.62), gaps)
+	_bt_leaves(tip, Vector3(0.7, 1.3, 0.7), 0.0)
+	return {"r0": r0, "h0": low, "lean": lean, "y0": y0, "H": H}
+
+func _bt_willow(rng: RandomNumberGenerator, wd: WorldDef) -> Dictionary:
+	var H := _bt_randh(rng, 0.85)
+	var crown := float(wd.big_tree_crown)
+	_bt_begin(H, 1.2, rng)
+	var y0 := 1.0
+	var r0 := clampf(H * 0.05, 0.5, 1.2) * float(wd.big_tree_trunk)
+	var h0 := H * rng.randf_range(0.28, 0.36)
+	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * H * rng.randf_range(0.02, 0.08)
+	var base := Vector3(0, y0 - 0.6, 0)
+	var fork := Vector3(lean.x, y0 + h0, lean.z)
+	_bt_limb(base, fork, r0 * 1.25, r0)
+	for i in 5:
+		var a := TAU * float(i) / 5.0 + rng.randf_range(-0.3, 0.3)
+		_bt_limb(Vector3(0, y0 + r0 * 0.8, 0), Vector3(cos(a), 0, sin(a)) * r0 * 2.6 + Vector3(0, y0 - 0.2, 0), r0 * 0.7, _bt_s * 0.6)
+	var gaps := float(wd.big_tree_gaps)
+	var nl := rng.randi_range(4, 6)
+	var az0 := rng.randf() * TAU
+	var len0 := (H - h0) * rng.randf_range(0.45, 0.55) * sqrt(crown)
+	var caps := []
+	for i in nl:
+		var a := az0 + TAU * float(i) / float(nl) + rng.randf_range(-0.3, 0.3)
+		var el := rng.randf_range(0.55, 0.95)
+		var d := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el))
+		var end := fork + d * len0 * rng.randf_range(0.85, 1.1)
+		var mid := fork.lerp(end, 0.5) + Vector3.UP * len0 * 0.15
+		_bt_limb(fork, mid, r0 * 0.7, r0 * 0.5)
+		_bt_limb(mid, end, r0 * 0.5, r0 * 0.3)
+		var cr := rng.randf_range(2.3, 3.1) * crown
+		_bt_leaves(end, Vector3(cr, cr * 0.45, cr), gaps)
+		caps.append([end, cr])
+	var top := rng.randf_range(2.6, 3.2) * crown
+	var topc := fork + Vector3(0, len0 * 0.85, 0)
+	_bt_leaves(topc, Vector3(top, top * 0.55, top), gaps)
+	caps.append([topc, top])
+	# занавеси: пряди листвы свисают с краёв шапок почти до земли
+	var floor_y := y0 + 0.7
+	for cp: Array in caps:
+		var c: Vector3 = cp[0]
+		var cr: float = cp[1]
+		var ns := int(cr * cr * 5.0 / maxf(_bt_s, 0.1))
+		for j in ns:
+			var a := rng.randf() * TAU
+			var rr := cr * sqrt(rng.randf_range(0.35, 1.0))
+			var p := c + Vector3(cos(a) * rr, -cr * 0.3, sin(a) * rr)
+			_bt_strand(p, (p.y - floor_y) * rng.randf_range(0.35, 0.85), floor_y)
+	return {"r0": r0, "h0": h0, "lean": lean, "y0": y0, "H": H}
+
+func _bt_umbrella(rng: RandomNumberGenerator, wd: WorldDef) -> Dictionary:
+	var H := _bt_randh(rng, 0.8)
+	var crown := float(wd.big_tree_crown)
+	_bt_begin(H, 1.45, rng)
+	var y0 := 1.0
+	var r0 := clampf(H * 0.036, 0.38, 0.9) * float(wd.big_tree_trunk)
+	var ld := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized()
+	var lean := ld * H * rng.randf_range(0.1, 0.18)
+	var base := Vector3(0, y0 - 0.6, 0)
+	var knee := Vector3(0, y0 + H * 0.3, 0) + lean * 0.35
+	var fork := Vector3(lean.x, y0 + H * rng.randf_range(0.5, 0.58), lean.z)
+	_bt_limb(base, knee, r0 * 1.2, r0 * 1.05)
+	_bt_limb(knee, fork, r0 * 1.05, r0)
+	for i in 4:
+		var a := TAU * float(i) / 4.0 + rng.randf_range(-0.4, 0.4)
+		_bt_limb(Vector3(0, y0 + r0 * 0.7, 0), Vector3(cos(a), 0, sin(a)) * r0 * 2.4 + Vector3(0, y0 - 0.2, 0), r0 * 0.6, _bt_s * 0.6)
+	var gaps := float(wd.big_tree_gaps) * 0.4
+	var nl := rng.randi_range(3, 4)
+	var az0 := rng.randf() * TAU
+	var top_y := 0.0
+	var spread := 0.0
+	var pads := []
+	for i in nl:
+		var a := az0 + TAU * float(i) / float(nl) + rng.randf_range(-0.3, 0.3)
+		var el := rng.randf_range(0.5, 0.85)
+		var d := Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el))
+		var end := fork + d * H * rng.randf_range(0.28, 0.36) * sqrt(crown)
+		_bt_limb(fork, end, r0 * 0.7, r0 * 0.4)
+		for k in 2:   # каждая ветвь ещё раз раздваивается
+			var a2 := a + (0.6 if k == 0 else -0.6) + rng.randf_range(-0.2, 0.2)
+			var e2 := end + Vector3(cos(a2), 0.55, sin(a2)) * H * rng.randf_range(0.08, 0.13)
+			_bt_limb(end, e2, r0 * 0.4, r0 * 0.22)
+			pads.append(e2)
+			top_y = maxf(top_y, e2.y)
+			spread = maxf(spread, Vector2(e2.x - fork.x, e2.z - fork.z).length())
+	# плоские «блины» листвы, все на одной высоте: зонтик
+	for e: Vector3 in pads:
+		var R := rng.randf_range(2.4, 3.3) * crown
+		_bt_leaves(Vector3(e.x, top_y + 0.2, e.z), Vector3(R, maxf(R * 0.2, _bt_s * 2.0), R), gaps)
+	var R0 := maxf(spread * 0.75, 2.5)
+	_bt_leaves(Vector3(fork.x, top_y + 0.5, fork.z), Vector3(R0, maxf(R0 * 0.14, _bt_s * 2.0), R0), gaps)
+	return {"r0": r0, "h0": H * 0.3, "lean": lean * 0.35, "y0": y0, "H": H}
+
+func _bt_birch(rng: RandomNumberGenerator, wd: WorldDef) -> Dictionary:
+	var H := _bt_randh(rng, 1.0)
+	var crown := float(wd.big_tree_crown)
+	_bt_begin(H, 0.65, rng)
+	var y0 := 1.0
+	var r0 := clampf(H * 0.022, 0.25, 0.5) * float(wd.big_tree_trunk)
+	var lean := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * H * rng.randf_range(0.02, 0.06)
+	var base := Vector3(0, y0 - 0.6, 0)
+	var bend := Vector3(0, y0 + H * 0.45, 0) + lean * 0.4 + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * r0
+	var tip := Vector3(lean.x, y0 + H * 0.92, lean.z)
+	_bt_limb(base, bend, r0 * 1.15, r0)
+	_bt_limb(bend, tip, r0, _bt_s * 0.5)
+	var gaps := float(wd.big_tree_gaps) * 1.5
+	var nb := rng.randi_range(7, 10)
+	for i in nb:
+		var t := rng.randf_range(0.42, 0.88)
+		var y := y0 + H * t
+		var ax := (base.lerp(bend, (y - base.y) / (bend.y - base.y)) if y < bend.y else bend.lerp(tip, (y - bend.y) / (tip.y - bend.y)))
+		var a := rng.randf() * TAU
+		var el := rng.randf_range(0.7, 1.2)
+		var e := ax + Vector3(cos(a) * cos(el), sin(el), sin(a) * cos(el)) * rng.randf_range(1.6, 3.0) * sqrt(crown)
+		_bt_limb(ax, e, maxf(r0 * 0.4, _bt_s * 0.5), _bt_s * 0.5)
+		var cr := rng.randf_range(1.2, 1.8) * crown
+		_bt_leaves(e, Vector3(cr, cr * 0.85, cr), gaps)
+	_bt_leaves(tip, Vector3(1.4, 1.6, 1.4) * crown, gaps)
+	return {"r0": r0, "h0": H * 0.4, "lean": lean * 0.4, "y0": y0, "H": H, "marks": true}
+
+# одна форма дерева (сетка кубиков) — общая для всех биомов, цвет даёт _bt_mesh
+func _bt_shape(kind: int, rng: RandomNumberGenerator, wd: WorldDef) -> Dictionary:
+	var sh: Dictionary
+	match kind:
+		1: sh = _bt_pine(rng, wd)
+		2: sh = _bt_willow(rng, wd)
+		3: sh = _bt_oak(rng, wd, {"h": 0.62, "fork": Vector2(0.16, 0.24), "el": Vector2(0.25, 0.65), "leaf": 1.3, "leaf_y": Vector2(0.65, 0.85), "trunk": 0.85, "gaps": 0.6, "spread_y": 0.6, "spread_up": 0.1, "lean": 0.09, "twist": 0.8, "w": 1.15})
+		4: sh = _bt_umbrella(rng, wd)
+		5: sh = _bt_oak(rng, wd, {"h": 1.75, "trunk": 2.3, "fork": Vector2(0.36, 0.46), "roots": Vector2i(7, 9), "root_len": 1.7, "limbs": Vector2i(4, 6), "leaf": 1.5, "twist": 1.2, "reach": 0.9, "w": 0.95})
+		6: sh = _bt_birch(rng, wd)
+		_: sh = _bt_oak(rng, wd, {})
+	_bt_o = {}
+	sh["g"] = _bt_g
+	sh["fill"] = _bt_fill
+	sh["w"] = _bt_w
+	sh["hh"] = _bt_h
+	sh["s"] = _bt_s
+	sh["seed"] = _bt_seed
+	_bt_g = PackedByteArray()
+	_bt_fill = PackedInt32Array()
+	return sh
+
+# сетка → грани (только наружные), цвета: [кора, листва, листва-пятна, чёрточки коры]
+func _bt_mesh(sh: Dictionary, cols4: Array) -> ArrayMesh:
+	_bt_g = sh.g
+	_bt_fill = sh.fill
+	_bt_w = sh.w
+	_bt_h = sh.hh
+	_bt_s = sh.s
+	_bt_seed = sh.seed
+	var y0: float = sh.y0
+	var H: float = sh.H
+	var marks: bool = sh.get("marks", false)
 	_vox_begin()
 	var s := _bt_s
 	var half := float(_bt_w) * 0.5
 	var W := _bt_w
 	var sy := W * W
-	var cols := [Color.BLACK, bark, leaf, leaf2]
+	var cols := [Color.BLACK, cols4[0], cols4[1], cols4[2]]
+	var bark2: Color = cols4[3]
 	for q in _bt_fill:
 		var v := _bt_g[q]
 		var ix := q % W
@@ -3696,7 +4008,10 @@ func _bt_oak(rng: RandomNumberGenerator, wd: WorldDef, bark: Color, leaf: Color,
 			continue
 		var mn := Vector3((float(ix) - half) * s, float(iy) * s - y0, (float(iz) - half) * s)
 		var mx := mn + Vector3(s, s, s)
-		var k := _shade(cols[v], ix * 7 + iy, iz * 5 - iy, 3, 0.12 if v == 1 else 0.1)
+		var base: Color = cols[v]
+		if marks and v == 1 and _bt_hash(ix >> 1, iy, iz >> 1) < 0.2:
+			base = bark2   # чёрточки на берёзе
+		var k := _shade(base, ix * 7 + iy, iz * 5 - iy, 3, 0.12 if v == 1 else 0.1)
 		if v != 1:
 			k = k.darkened(clampf(0.25 - float(iy) * s / H * 0.3, 0.0, 0.25))   # низ кроны темнее
 		var sd := k.darkened(0.1)
@@ -3716,7 +4031,7 @@ func _bt_oak(rng: RandomNumberGenerator, wd: WorldDef, bark: Color, leaf: Color,
 			_lk_quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, k, k)
 	_bt_g = PackedByteArray()
 	_bt_fill = PackedInt32Array()
-	return [_vox_take(), r0, h0, lean]
+	return _vox_take()
 
 func _surf_big_trees() -> void:
 	big_tree_cells.clear()
@@ -3725,11 +4040,16 @@ func _surf_big_trees() -> void:
 	if n <= 0:
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("big_trees") + int(surf_loc.get("seed", 1))   # не трогает gen_rng: остальной мир с тем же сидом не меняется
+	var seed0 := int(surf_loc.get("seed", 1))
+	rng.seed = hash("big_trees") + seed0   # не трогает gen_rng: остальной мир с тем же сидом не меняется
 	var vr := maxi(wd.village_radius + 5, 13)
 	var wl := wd.water_level
-	var sp: int = wd.big_tree_spacing
-	var variants := {}   # "биом_вариант" → [mesh, r0, h0, lean]
+	var sp := float(wd.big_tree_spacing)
+	var nbio := _surf_biomes().size()
+	var shapes := {}     # "порода_вариант" → форма (общая для всех биомов)
+	var meshes := {}     # "биом_порода_вариант" → ArrayMesh
+	var kinds_of := {}   # биом → [породы]
+	var placed := []     # [клетка, порода]
 	var body := StaticBody3D.new()
 	body.name = "BigTrees"
 	world_root.add_child(body)
@@ -3741,9 +4061,22 @@ func _surf_big_trees() -> void:
 			continue
 		if Vector2(c).distance_to(Vector2(village_cell)) < float(vr):
 			continue
+		var b := _surf_biome_at(c)
+		var bi := mini(surf_bmap[_idx(c.x, c.y)], nbio - 1)
+		var dens := float(b.get("big_tree_density")) if b.get("big_tree_density") != null else 1.0
+		if dens <= 0.0 or (dens < 1.0 and rng.randf() > dens):
+			continue
+		if not kinds_of.has(bi):
+			kinds_of[bi] = _bt_kinds_for(b, bi)
+		var kl: Array = kinds_of[bi]
+		if kl.is_empty():
+			continue
+		var kind: int = kl[rng.randi() % kl.size()]
 		var ok := true
-		for o: Vector2i in big_tree_cells:
-			if Vector2(c).distance_to(Vector2(o)) < float(sp):
+		var sp_c := sp / sqrt(maxf(dens, 0.25)) * (1.6 if kind == 5 else 1.0)
+		for o: Array in placed:
+			var sp_o := sp_c if int(o[1]) != 5 else maxf(sp_c, sp * 1.6)
+			if Vector2(c).distance_to(Vector2(o[0])) < sp_o:
 				ok = false
 				break
 		if not ok:
@@ -3756,31 +4089,30 @@ func _surf_big_trees() -> void:
 					ok = false
 		if not ok:
 			continue
-		var b := _surf_biome_at(c)
-		var bi := mini(surf_bmap[_idx(c.x, c.y)], _surf_biomes().size() - 1)
 		var k := rng.randi() % maxi(1, int(wd.big_tree_variants))
-		var key := "%d_%d" % [bi, k]
-		if not variants.has(key):
+		var skey := "%d_%d" % [kind, k]
+		if not shapes.has(skey):
 			var vr2 := RandomNumberGenerator.new()
-			vr2.seed = hash("oak" + key) + int(surf_loc.get("seed", 1))
-			var bark: Color = wd.big_tree_bark if wd.big_tree_bark.a > 0.0 else b.trunk_color
-			var leaf: Color = wd.big_tree_leaf if wd.big_tree_leaf.a > 0.0 else b.leaf_color
-			var leaf2: Color = wd.big_tree_leaf2 if wd.big_tree_leaf2.a > 0.0 else leaf.lightened(0.18)
-			variants[key] = _bt_oak(vr2, wd, bark, leaf, leaf2)
-		var v: Array = variants[key]
-		if v[0] == null:
+			vr2.seed = hash("bigtree" + skey) + seed0
+			shapes[skey] = _bt_shape(kind, vr2, wd)
+		var sh: Dictionary = shapes[skey]
+		var mkey := "%d_%s" % [bi, skey]
+		if not meshes.has(mkey):
+			meshes[mkey] = _bt_mesh(sh, _bt_colors(kind, b))
+		var mesh: ArrayMesh = meshes[mkey]
+		if mesh == null:
 			continue
 		var p := _cc(c)
 		p.y = minf(_surf_h(p), h0f)
 		var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
 		var mi := MeshInstance3D.new()
-		mi.mesh = v[0]
+		mi.mesh = mesh
 		mi.transform = Transform3D(rot, p)
 		world_root.add_child(mi)
 		# ствол — цилиндр (по ветвям не ходим, под кроной проходим)
-		var r0: float = v[1]
-		var h0: float = v[2]
-		var lean: Vector3 = rot * (v[3] as Vector3)
+		var r0: float = sh.r0
+		var h0: float = sh.h0
+		var lean: Vector3 = rot * (sh.lean as Vector3)
 		var cs := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
 		cyl.radius = r0 * 1.05
@@ -3789,8 +4121,9 @@ func _surf_big_trees() -> void:
 		cs.position = p + Vector3(lean.x * 0.5, h0 * 0.5, lean.z * 0.5)
 		body.add_child(cs)
 		big_tree_cells.append(c)
+		placed.append([c, kind])
 		# мелкие деревья и камни не ставим под крону и в ствол
-		var cr := int(ceil(3.0 * float(wd.big_tree_crown)))
+		var cr := int(ceil(3.0 * float(wd.big_tree_crown) * float(BT_SIZE[kind])))
 		for dy in range(-cr, cr + 1):
 			for dx in range(-cr, cr + 1):
 				var nb := c + Vector2i(dx, dy)

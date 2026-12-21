@@ -39,3 +39,13 @@ extends Resource
 @export var mobs: Array[String] = ["rat", "slime"]        ## id врагов из config/enemies (повтор = чаще)
 @export_range(0, 20) var packs := 4                       ## стай на биом за один выход на поверхность
 @export_range(0, 10) var danger := 0                      ## сила врагов: как на этаже 1 + danger
+
+@export_group("Большие деревья")
+## какие породы растут в этом биоме (можно несколько). Ничего не отмечено — как в world.tres (big_tree_kind)
+@export_flags("Дуб", "Сосна", "Ива", "Сакура", "Зонтичное", "Древо-великан", "Берёза") var big_tree_kinds := 0
+@export_range(0.0, 3.0, 0.05) var big_tree_density := 1.0  ## гуще / реже, чем в среднем по миру (0 — больших деревьев нет)
+## свои цвета породы: сакура розовая, берёза белая, сосна тёмная… Выключено — кора и листва из цветов биома
+@export var big_tree_natural := true
+@export var big_tree_leaf := Color(0, 0, 0, 0)            ## листва больших деревьев (прозрачный — по породе / цвет крон)
+@export var big_tree_leaf2 := Color(0, 0, 0, 0)           ## второй цвет листвы, пятнами (прозрачный — светлее основного)
+@export var big_tree_bark := Color(0, 0, 0, 0)            ## кора (прозрачный — по породе / цвет стволов)
