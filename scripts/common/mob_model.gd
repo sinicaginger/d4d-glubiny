@@ -236,7 +236,29 @@ static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Materi
 				var tg := _grid(H * 0.6, H * 0.5, H * 0.5, v)
 				tg.line(Vector3.ZERO, Vector3(0, -H * 0.1, -H * 0.45), v * 0.6, v * 0.4, 1)
 				root.add_child(_part(tg, cols, mat, "Tail", Vector3(0, ty + H * 0.05, -tw * 0.6)))
+	_add_whole(root, mat)
 	return root
+
+## все части одной сеткой (в покое) — для дальних врагов: один вызов отрисовки вместо 5–10 (см. game_config mob_lod)
+static func _add_whole(root: Node3D, mat: Material) -> void:
+	var mis: Array = []
+	for ch in root.get_children():
+		if ch is MeshInstance3D and (ch as MeshInstance3D).mesh != null:
+			mis.append(ch)
+	if mis.size() < 2:
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for mi: MeshInstance3D in mis:
+		for si in mi.mesh.get_surface_count():
+			st.append_from(mi.mesh, si, mi.transform)
+	var w := MeshInstance3D.new()
+	w.name = "Whole"
+	w.mesh = st.commit()
+	if w.mesh != null and w.mesh.get_surface_count() > 0:
+		w.mesh.surface_set_material(0, mat)
+	w.visible = false
+	root.add_child(w)
 
 ## свой монстр из частей MobPartDef. Тело и неподвижные — одна сетка; остальные — свои узлы с точкой поворота
 static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, mat: Material) -> void:
@@ -266,11 +288,11 @@ static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, 
 		var odd := (p.phase >= 0.5) != bool(it[1])
 		if p.role == 3:
 			nleg += 1
-		parts.append([mi, [0, 0, 5, 1, 2, 4, 3][p.role], odd, side * p.swing])
+		mi.set_meta("prole", [[0, 0, 5, 1, 2, 4, 3][p.role], odd, side * p.swing])   # на узле: копии модели берут свои узлы
+		parts.append(mi)
 	if not body.is_empty():
 		var gb := _part_grid_many(body, H, v)
 		root.add_child(_part(gb, cols, mat, "Body", Vector3.ZERO))
-	root.set_meta("parts", parts)
 
 ## точка поворота части (в долях роста), как описано в MobPartDef.own_joint
 static func _joint(p: MobPartDef) -> Vector3:
@@ -413,7 +435,9 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 			if parts.is_empty():
 				for ch in m.get_children():
 					var n := String(ch.name)
-					if n.begins_with("Leg"):
+					if ch.has_meta("prole"):
+						parts.append([ch] + Array(ch.get_meta("prole")))
+					elif n.begins_with("Leg"):
 						var k := n.trim_prefix("Leg")
 						var i := int(k) if k.is_valid_int() else (0 if k == "L" else 1)
 						var odd := (i % 2 == 0) != ((i / 2) % 2 == 0)

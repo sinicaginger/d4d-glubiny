@@ -489,13 +489,24 @@ func _mob3d_update(delta: float) -> void:
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)
 			hold.rotation.y = lerp_angle(hold.rotation.y, yaw, minf(1.0, dt * 10.0))
+		# дальние — одним куском (game_config mob_lod): части прячем, лапы не шевелим
+		var lod := CFG.mob_lod > 0.0 and p.distance_squared_to(pp) > CFG.mob_lod * CFG.mob_lod
+		if lod != bool(e.get("m3d_lod", false)):
+			var wh := m.get_node_or_null("Whole") as Node3D
+			if wh != null:
+				e["m3d_lod"] = lod
+				for ch in m.get_children():
+					(ch as Node3D).visible = (ch == wh) == lod
 		var st: String = e.get("state", "")
 		var att := 0.0
 		if st == "windup":
 			att = 0.6
 		elif st == "recover":
 			att = 1.0
-		MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
+		if bool(e.get("m3d_lod", false)):
+			pass   # кусок целиком: только поворот и масштаб (ниже)
+		else:
+			MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
 		var spr: Sprite3D = e["spr"]
 		var md := spr.modulate
 		if md != e.get("m3d_mod", Color(-1, 0, 0)):   # цвет (вспышка от удара) — только когда поменялся
