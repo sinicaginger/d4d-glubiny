@@ -5,7 +5,7 @@ extends RefCounted
 ## у каждой части своя точка поворота — так лапы шагают, крылья машут, капля сплющивается.
 ## Модель смотрит вдоль +Z, ноги на y = 0. Цвета: 1 — тело, 2 — брюхо/светлое, 3 — акцент (рога, когти, одежда), 4 — глаза.
 
-const SHAPES := ["", "", "blob", "beast", "biped", "bug", "flyer", "ghost", "shroom"]
+const SHAPES := ["", "", "blob", "beast", "biped", "bug", "flyer", "ghost", "shroom", "custom"]
 
 ## какая форма у врага по его id (для «Авто»)
 static func auto_shape(id: String) -> String:
@@ -91,6 +91,8 @@ static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Materi
 	var legs_n := d.model_legs if d != null else 0
 	root.set_meta("shape", shape)
 	match shape:
+		"custom":
+			_custom(root, H, v, d, cols, mat)
 		"blob":
 			var g := _grid(H * 0.65 * bulk, H * 1.1, 0.0, v)
 			g.blob(Vector3(0, H * 0.45, 0), Vector3(H * 0.55 * bulk, H * 0.45, H * 0.55 * bulk), 1)
@@ -236,6 +238,148 @@ static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Materi
 				root.add_child(_part(tg, cols, mat, "Tail", Vector3(0, ty + H * 0.05, -tw * 0.6)))
 	return root
 
+## свой монстр из частей MobPartDef. Тело и неподвижные — одна сетка; остальные — свои узлы с точкой поворота
+static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, mat: Material) -> void:
+	var list: Array = []   # [часть, зеркало?]
+	if d != null:
+		for p: MobPartDef in d.model_parts:
+			if p == null:
+				continue
+			list.append([p, false])
+			if p.mirror:
+				list.append([p, true])
+	var body: Array = []
+	var parts: Array = []
+	var nleg := 0
+	for it: Array in list:
+		var p: MobPartDef = it[0]
+		var mx := -1.0 if bool(it[1]) else 1.0
+		if p.role <= 1:
+			body.append(it)
+			continue
+		var j := _joint(p) * Vector3(mx, 1, 1) * H
+		var g := _part_grid(p, mx, H, v, j)
+		var nm := "%s%d" % [["", "", "Head", "Leg", "Arm", "Wing", "Tail"][p.role], parts.size()]
+		var mi := _part(g, cols, mat, nm, j)
+		root.add_child(mi)
+		var side := -mx if p.pos.x == 0.0 else signf(p.pos.x * mx)
+		var odd := (p.phase >= 0.5) != bool(it[1])
+		if p.role == 3:
+			nleg += 1
+		parts.append([mi, [0, 0, 5, 1, 2, 4, 3][p.role], odd, side * p.swing])
+	if not body.is_empty():
+		var gb := _part_grid_many(body, H, v)
+		root.add_child(_part(gb, cols, mat, "Body", Vector3.ZERO))
+	root.set_meta("parts", parts)
+
+## точка поворота части (в долях роста), как описано в MobPartDef.own_joint
+static func _joint(p: MobPartDef) -> Vector3:
+	if p.own_joint:
+		return p.joint
+	if p.kind == 2:
+		return p.pos
+	var h := p.size * 0.5
+	match p.role:
+		2: return p.pos - Vector3(0, h.y, 0)                                            # голова — низ
+		5: return p.pos - Vector3(signf(p.pos.x) * h.x, 0, 0)                            # крыло — край к телу
+		6: return p.pos - Vector3(0, 0, signf(p.pos.z) * h.z)                            # хвост — край к телу
+	return p.pos + Vector3(0, h.y, 0)                                                   # нога, рука — верх
+
+## границы части (м) относительно точки o
+static func _ext(p: MobPartDef, mx: float, H: float, o: Vector3) -> AABB:
+	var m := Vector3(mx, 1, 1)
+	if p.kind == 2:
+		var a := p.pos * m * H - o
+		var b := p.to * m * H - o
+		var r := maxf(p.thick, p.thick_end) * H
+		return AABB(a.min(b) - Vector3.ONE * r, (a - b).abs() + Vector3.ONE * r * 2.0)
+	var c := p.pos * m * H - o
+	var s := p.size * H
+	return AABB(c - s * 0.5, s)
+
+static func _draw(g: VoxGrid, p: MobPartDef, mx: float, H: float, o: Vector3) -> void:
+	var m := Vector3(mx, 1, 1)
+	var ci := p.color + 1
+	match p.kind:
+		0:
+			var c := p.pos * m * H - o
+			var hs := p.size * H * 0.5
+			var a := g.cell(c - hs + Vector3.ONE * g.s * 0.5)
+			var b := g.cell(c + hs - Vector3.ONE * g.s * 0.5)
+			for iy in range(a.y, b.y + 1):
+				for iz in range(a.z, b.z + 1):
+					for ix in range(a.x, b.x + 1):
+						g.vset(ix, iy, iz, ci)
+		1:
+			g.blob(p.pos * m * H - o, p.size * H * 0.5, ci, true)
+		2:
+			g.line(p.pos * m * H - o, p.to * m * H - o, p.thick * H * 0.5, p.thick_end * H * 0.5, ci, true)
+
+static func _grid_for(bb: AABB, v: float) -> VoxGrid:
+	var half := maxf(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))) + v * 2.0
+	return _grid(half, maxf(bb.end.y, 0.0) + v * 2.0, maxf(-bb.position.y, 0.0) + v * 2.0, v)
+
+static func _part_grid(p: MobPartDef, mx: float, H: float, v: float, o: Vector3) -> VoxGrid:
+	var g := _grid_for(_ext(p, mx, H, o), v)
+	_draw(g, p, mx, H, o)
+	return g
+
+static func _part_grid_many(list: Array, H: float, v: float) -> VoxGrid:
+	var bb := AABB()
+	for it: Array in list:
+		var e := _ext(it[0], -1.0 if bool(it[1]) else 1.0, H, Vector3.ZERO)
+		bb = e if bb.size == Vector3.ZERO else bb.merge(e)
+	var g := _grid_for(bb, v)
+	for it: Array in list:   # по порядку списка: следующая часть закрашивает предыдущую
+		_draw(g, it[0], -1.0 if bool(it[1]) else 1.0, H, Vector3.ZERO)
+	return g
+
+## заготовки своего монстра — с них удобно начинать (mob_preview → template)
+static func template(kind: String) -> Array[MobPartDef]:
+	var out: Array[MobPartDef] = []
+	var P := func(t: String, k: int, r: int, pos: Vector3, sz: Vector3, col := 0, mir := false) -> MobPartDef:
+		var p := MobPartDef.new()
+		p.title = t
+		p.kind = k
+		p.role = r
+		p.pos = pos
+		p.size = sz
+		p.color = col
+		p.mirror = mir
+		out.append(p)
+		return p
+	match kind:
+		"зверь":
+			P.call("туловище", 0, 0, Vector3(0, 0.5, 0), Vector3(0.45, 0.35, 0.9))
+			P.call("брюхо", 0, 0, Vector3(0, 0.36, 0), Vector3(0.36, 0.08, 0.7), 1)
+			P.call("голова", 0, 2, Vector3(0, 0.72, 0.55), Vector3(0.36, 0.32, 0.36))
+			P.call("ухо", 0, 1, Vector3(0.12, 0.92, 0.5), Vector3(0.08, 0.12, 0.06), 2, true)
+			P.call("передняя нога", 0, 3, Vector3(0.15, 0.17, 0.3), Vector3(0.12, 0.34, 0.12), 0, true)
+			var b: MobPartDef = P.call("задняя нога", 0, 3, Vector3(0.15, 0.17, -0.3), Vector3(0.12, 0.34, 0.12), 0, true)
+			b.phase = 0.5
+			var t: MobPartDef = P.call("хвост", 2, 6, Vector3(0, 0.6, -0.45), Vector3.ONE * 0.1, 2)
+			t.to = Vector3(0, 0.75, -0.8)
+		"паук":
+			P.call("брюшко", 1, 0, Vector3(0, 0.45, -0.3), Vector3(0.7, 0.5, 0.8))
+			P.call("голова", 0, 2, Vector3(0, 0.4, 0.2), Vector3(0.35, 0.25, 0.3))
+			for i in 3:
+				var l: MobPartDef = P.call("лапа %d" % (i + 1), 2, 3, Vector3(0.15, 0.4, 0.15 - 0.2 * float(i)), Vector3.ONE * 0.1, 2, true)
+				l.to = Vector3(0.6, 0.0, 0.3 - 0.35 * float(i))
+				l.thick = 0.06
+				l.thick_end = 0.04
+				l.phase = 0.5 * float(i % 2)
+		"летун":
+			P.call("тело", 1, 0, Vector3(0, 0.45, 0), Vector3(0.4, 0.45, 0.45))
+			P.call("голова", 1, 2, Vector3(0, 0.78, 0.08), Vector3(0.32, 0.3, 0.32))
+			P.call("крыло", 0, 5, Vector3(0.5, 0.55, 0), Vector3(0.6, 0.04, 0.35), 2, true)
+		_:   # человечек
+			P.call("туловище", 0, 0, Vector3(0, 0.6, 0), Vector3(0.36, 0.34, 0.22))
+			P.call("пояс", 0, 0, Vector3(0, 0.45, 0), Vector3(0.38, 0.05, 0.24), 2)
+			P.call("голова", 0, 2, Vector3(0, 0.88, 0), Vector3(0.24, 0.22, 0.22))
+			P.call("рука", 0, 4, Vector3(0.24, 0.62, 0), Vector3(0.1, 0.32, 0.1), 0, true)
+			P.call("нога", 0, 3, Vector3(0.09, 0.21, 0), Vector3(0.12, 0.42, 0.12), 1, true)
+	return out
+
 ## шаг анимации: ph — фаза шагов (растёт со скоростью), spd — скорость, att — 0..1 замах/удар, t — время
 static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flying: bool) -> void:
 	var shape := String(m.get_meta("shape", ""))
@@ -295,6 +439,11 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 					2:
 						c.rotation.x = float(pr[3]) * sw * 0.8 - att * 2.2
 					3:
-						c.rotation.y = sin(t * 3.0) * 0.4
+						c.rotation.y = sin(t * 3.0) * 0.4 * (float(pr[3]) if shape == "custom" else 1.0)
+					4:   # крыло (свои монстры)
+						c.rotation.z = sin(t * 12.0) * 0.8 * float(pr[3])
+					5:   # голова
+						c.rotation.y = sin(t * 0.9) * 0.2 * float(pr[3])
+						c.rotation.x = att * 0.4
 			m.position.y = absf(sin(ph)) * 0.05 * mv
 			m.rotation.x = -att * 0.25

@@ -6,6 +6,12 @@ extends Node3D
 ## перестраивается сразу. Галочки show_sprite / show_model — что видно. В игре выбор такой же:
 ## EnemyDef → model3d («Нет (картинка)» — только 2D), а для всех сразу — game_config → mob_models.
 ## Модель собирает scripts/common/mob_model.gd (MobModel.build) — сцены у неё нет, только эти поля.
+##
+## СВОЙ МОНСТР (редактор): выбери врага в enemy, в template — заготовку (человечек, зверь, паук, летун):
+## у врага появятся части в «3D-модель» → model_parts, а model3d станет «Своя (из частей)». Дальше правь части:
+## коробка/шар/палка, место pos и размер size в долях роста, роль (нога шагает, крыло машет, хвост виляет…),
+## цвет, зеркальная копия. Добавляй части кнопкой «Add Element» в model_parts → New MobPartDef.
+## Красные кубики (show_joints) — точки, вокруг которых части шевелятся. Не забудь сохранить врага (его .tres).
 
 @export var enemy: EnemyDef:
 	set(v):
@@ -29,6 +35,19 @@ extends Node3D
 		_dirty = true
 @export_range(1, 12) var per_row := 6            ## при all_enemies: сколько в ряд
 @export var animate := true
+## заготовка своего монстра: ЗАМЕНЯЕТ части выбранного врага (enemy) на заготовку и включает «Своя (из частей)»
+@export_enum("—", "Человечек", "Зверь", "Паук", "Летун") var template := 0:
+	set(v):
+		template = 0
+		if v > 0 and enemy != null:
+			enemy.model_parts = MobModel.template(["", "человечек", "зверь", "паук", "летун"][v])
+			enemy.model3d = 9
+			enemy.emit_changed()
+			_dirty = true
+@export var show_joints := true:                 ## красные кубики — точки поворота ног, рук, крыльев, хвоста, головы
+	set(v):
+		show_joints = v
+		_dirty = true
 ## вид моделей: «Как в game_config» — по галочке mob_minimal; «Простые» — коробки без глаз; «Подробные» — с формой и глазами
 @export_enum("Как в game_config", "Простые", "Подробные") var model_look := 0:
 	set(v):
@@ -60,6 +79,11 @@ func _process(delta: float) -> void:
 		for p in d.get_property_list():
 			if p.usage & PROPERTY_USAGE_STORAGE:
 				arr.append(d.get(p.name))
+		for mp: MobPartDef in d.model_parts:   # части своего монстра — тоже, чтобы правка части сразу перестраивала
+			if mp != null:
+				for p in mp.get_property_list():
+					if p.usage & PROPERTY_USAGE_STORAGE:
+						arr.append(mp.get(p.name))
 	arr.append(_minimal())   # галочку mob_minimal в game_config тоже видно сразу
 	var sg := hash(arr)
 	if sg != _sig or _dirty:
@@ -127,6 +151,19 @@ func _build() -> void:
 			var m := MobModel.build(shape, MH, d, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], mat, _minimal())
 			m.position = Vector3(cx + (0.7 if side_by_side else 0.0), y0 if shape == "flyer" or shape == "ghost" else 0.0, cz)
 			holder.add_child(m)
+			if show_joints and shape == "custom":
+				for ch in m.get_children():
+					if String(ch.name) != "Body":
+						var jm := MeshInstance3D.new()
+						var bx := BoxMesh.new()
+						bx.size = Vector3.ONE * maxf(MH * 0.035, 0.02)
+						var jmat := StandardMaterial3D.new()
+						jmat.albedo_color = Color(1, 0.1, 0.1)
+						jmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+						jmat.no_depth_test = true
+						bx.material = jmat
+						jm.mesh = bx
+						ch.add_child(jm)
 			_models.append([m, shape == "flyer" or shape == "ghost"])
 		var lb := Label3D.new()
 		lb.text = "%s\n%s" % [d.id, shape if shape != "" else "только картинка"]
