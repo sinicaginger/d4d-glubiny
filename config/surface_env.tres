@@ -12,11 +12,9 @@ sky_material = SubResource("ProceduralSkyMaterial_16uoe")
 
 [resource]
 background_mode = 2
-background_energy_multiplier = 0.0
 sky = SubResource("Sky_503gn")
 ambient_light_source = 2
 ambient_light_color = Color(0.725, 0.85, 1, 1)
-ambient_light_energy = 0.0
 tonemap_mode = 3
 tonemap_exposure = 0.59
 glow_intensity = 1.81
