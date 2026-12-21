@@ -44,6 +44,12 @@ extends Node3D
 			enemy.model3d = 9
 			enemy.emit_changed()
 			_dirty = true
+## НОВЫЙ МОНСТР ОДНОЙ ГАЛОЧКОЙ: создаёт файл config/enemies/monster_N.tres (копия выбранного врага или крысы)
+## с заготовкой «Человечек» и model3d «Своя (из частей)», и сразу открывает его здесь. Дальше — template и model_parts.
+@export var new_monster := false:
+	set(v):
+		if v and Engine.is_editor_hint():
+			_new_monster()
 @export var show_joints := true:                 ## красные кубики — точки поворота ног, рук, крыльев, хвоста, головы
 	set(v):
 		show_joints = v
@@ -197,3 +203,23 @@ func _minimal() -> bool:
 		return model_look == 1
 	var gc := load("res://config/game_config.tres")
 	return gc != null and bool(gc.get("mob_minimal"))
+
+
+func _new_monster() -> void:
+	var src: EnemyDef = enemy if enemy != null else (load("res://config/enemies/rat.tres") as EnemyDef if ResourceLoader.exists("res://config/enemies/rat.tres") else null)
+	var e: EnemyDef = (src.duplicate(true) as EnemyDef) if src != null else EnemyDef.new()
+	var n := 1
+	while ResourceLoader.exists("res://config/enemies/monster_%d.tres" % n):
+		n += 1
+	e.id = "monster_%d" % n
+	e.title = "Монстр %d" % n
+	e.model_parts = MobModel.template("человечек")
+	e.model3d = 9
+	var path := "res://config/enemies/monster_%d.tres" % n
+	ResourceSaver.save(e, path)
+	enemy = load(path) as EnemyDef
+	all_enemies = false
+	if Engine.is_editor_hint():
+		EditorInterface.get_resource_filesystem().scan()
+		EditorInterface.edit_resource(enemy)   # инспектор сразу показывает нового монстра
+	print("Новый монстр: ", path)
