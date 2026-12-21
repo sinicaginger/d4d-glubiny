@@ -27,3 +27,12 @@ extends Resource
 @export_range(0.0, 8.0, 0.05) var sun_energy := 3.0
 @export_range(-10.0, 90.0, 1.0) var sun_height := 40.0    ## высота солнца (ночью — луны) над горизонтом, градусы
 @export_range(0.05, 4.0, 0.01) var exposure := 0.4        ## общая яркость кадра (tonemap exposure)
+
+@export_group("Облака")
+## ВКЛ — облака в эту фазу берут цвета ниже; ВЫКЛ — цвета из config/world.tres («Облака»).
+## Между фазами цвета плавно перетекают (в т.ч. между фазой со своими цветами и фазой без них).
+@export var clouds_own := false
+@export var cloud_lit := Color(1.0, 1.0, 1.0)              ## сторона к солнцу (и перистые облака)
+@export var cloud_shade := Color(0.6, 0.66, 0.9)           ## теневая сторона и низ
+@export var cloud_warm := Color(1.0, 0.78, 0.7)            ## тёплая полоса у границы света
+@export_range(0.1, 2.0, 0.05) var cloud_bright := 0.75     ## яркость освещённой стороны

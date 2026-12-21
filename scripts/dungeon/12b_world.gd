@@ -1062,6 +1062,17 @@ func _is_night() -> bool:
 
 # фаза в виде словаря значений; use_scene — из surface_env и солнца сцены
 func _phase_vals(ph: DayPhaseDef) -> Dictionary:
+	var out := _phase_vals0(ph)
+	# облака: свои цвета фазы (clouds_own) или общие из world.tres
+	var wd := _wdef()
+	var own := ph != null and not ph.use_scene and ph.clouds_own
+	out["cl"] = ph.cloud_lit if own else wd.cloud_lit
+	out["cs"] = ph.cloud_shade if own else wd.cloud_shade
+	out["cw"] = ph.cloud_warm if own else wd.cloud_warm
+	out["cb"] = ph.cloud_bright if own else wd.cloud_bright
+	return out
+
+func _phase_vals0(ph: DayPhaseDef) -> Dictionary:
 	if ph == null or ph.use_scene:
 		return {"top": _dn_base.get("top", Color(0.3, 0.5, 0.9)), "hor": _dn_base.get("hor", Color(0.6, 0.75, 1)),
 			"ghor": _dn_base.get("ghor", Color(0.6, 0.75, 1)), "gbot": _dn_base.get("gbot", Color(0.3, 0.4, 0.6)),
@@ -1203,6 +1214,15 @@ func _day_tick(delta: float) -> void:
 		_dn_put(sm2, "sky_horizon_color", "hor", (v["hor"] as Color) * st)
 		_dn_put(sm2, "ground_horizon_color", "ghor", (v["ghor"] as Color) * st)
 		_dn_put(sm2, "ground_bottom_color", "gbot", (v["gbot"] as Color) * st)
+	var cm: ShaderMaterial = get("_cloud_mat")
+	if cm != null:
+		cm.set_shader_parameter("lit_col", v["cl"])
+		cm.set_shader_parameter("shade_col", v["cs"])
+		cm.set_shader_parameter("warm_col", v["cw"])
+		cm.set_shader_parameter("bright", float(v["cb"]))
+	var cim: ShaderMaterial = get("_cirrus_mat")
+	if cim != null:
+		cim.set_shader_parameter("col", v["cl"])
 	if sn != null:
 		# солнце идёт по небу с востока на запад; высоту задают фазы (ночью это луна)
 		var br: Vector3 = _dn_base["sun_r"]
@@ -1375,6 +1395,12 @@ func _open_create() -> void:
 		if ps == null:
 			return
 		create_ui = ps.instantiate()
+		if not CFG.char_create_blur:
+			# без размытия под окнами: стекло каждый кадр копирует и размывает весь экран (камера кружит — копия всегда новая)
+			for nm: String in ["Box", "Box2"]:
+				var bx := create_ui.get_node_or_null(nm)
+				if bx != null:
+					bx.set_meta("no_glass", true)
 		pause_ui.get_parent().add_child(create_ui)
 		create_ui.changed.connect(func(d: Dictionary) -> void:
 			hero_look_d = d

@@ -258,7 +258,84 @@ func _layout_hud() -> void:
 		_fill_slot(hs, inv[i] if i < inv.size() else {}, i == hot_sel)
 		(hs["hint"] as Label).text = str((i + 1) % 10)
 
+var _map_cv: Control = null      # рисует картинку карты под метками
+var _map_cv_on := false
+var _map_cv_rect := Rect2()
+var _map_cv_src := Rect2()
+var _map_bg: Array = [Rect2(), true]
+var _map_img: Image = null       # пиксель = клетка; прозрачный — не открыто
+var _map_tex: ImageTexture = null
+var _map_seen := PackedByteArray()  # explored на момент последнего обновления картинки
+var _map_key := 0                 # отпечаток клеток/воды/дорог: поменялся — картинку заново
+var _map_t := 0.0
+
+func _map_col(i: int, x: int, y: int, pitc: Color) -> Color:
+	var col := Color(0.55, 0.5, 0.45) if cave_map[i] == 0 else Color(0.45, 0.4, 0.33)
+	if grid[i] == CRACK:
+		col = Color(0.75, 0.55, 0.3)
+	elif grid[i] == CHASM:
+		col = Color(0.06, 0.05, 0.05)
+	elif grid[i] == DOOR:
+		col = Color(0.6, 0.38, 0.18)
+	elif hole_map.size() > i and hole_map[i] == 1 and grid[i] == FLOOR and not weak_floors.has(Vector2i(x, y)):
+		col = Color(0.5, 0.36, 0.2)
+	elif pool_map.size() > i and pool_map[i] == 1:
+		col = pitc.darkened(0.2)
+	if surface and surf_bmap.size() == grid.size() and not surf_themes.is_empty():
+		# надмир: цвет биома, выше — светлее, вода — синяя
+		if pool_map[i] == 1:
+			col = Color(0.2, 0.45, 0.8)
+		else:
+			var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"]
+			col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
+			if surf_road.size() == grid.size() and surf_road[i] == 1:
+				col = _wdef().road_color.lightened(0.1)
+	return col
+
+# картинка карты: целиком — когда поменялся мир/этаж; иначе только клетки, открытые с прошлого раза
+func _map_tex_update(pc: Vector2i) -> void:
+	var n := MAP_W * MAP_H
+	_map_t -= get_process_delta_time()
+	var fresh := _map_img == null or _map_img.get_width() != MAP_W or _map_img.get_height() != MAP_H
+	if not fresh and _map_t > 0.0:
+		return
+	_map_t = 0.25
+	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
+	var key := hash(grid) ^ hash(pool_map) ^ (hash(surf_road) if surface else 0) ^ hash(floor_h.size())
+	if fresh or key != _map_key or _map_seen.size() != n:
+		_map_key = key
+		_map_img = Image.create_empty(MAP_W, MAP_H, false, Image.FORMAT_RGBA8)
+		for y in MAP_H:
+			for x in MAP_W:
+				var i := _idx(x, y)
+				if explored[i] != 0:
+					_map_img.set_pixel(x, y, _map_col(i, x, y, pitc))
+		_map_seen = explored.duplicate()
+		_map_tex = ImageTexture.create_from_image(_map_img)
+		return
+	if explored == _map_seen:
+		return
+	# открылось новое: сначала рядом с героем (обычно всё там), остальное — если ещё отличается
+	var r := 40
+	for y in range(maxi(0, pc.y - r), mini(MAP_H, pc.y + r + 1)):
+		for x in range(maxi(0, pc.x - r), mini(MAP_W, pc.x + r + 1)):
+			var i := _idx(x, y)
+			if explored[i] != _map_seen[i]:
+				_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else Color(0, 0, 0, 0))
+				_map_seen[i] = explored[i]
+	if explored != _map_seen:
+		for y in MAP_H:
+			for x in MAP_W:
+				var i := _idx(x, y)
+				if explored[i] != _map_seen[i]:
+					_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else Color(0, 0, 0, 0))
+		_map_seen = explored.duplicate()
+	_map_tex.update(_map_img)
+
 func _draw_map(s: Vector2) -> void:
+	if _map_cv != null:
+		_map_cv_on = false
+		_map_cv.queue_redraw()
 	if explored.size() != MAP_W * MAP_H or grid.size() != MAP_W * MAP_H:
 		return   # карта ещё строится (размер мира поменялся)
 	var pc := _cell_of(player.global_position)
@@ -272,8 +349,7 @@ func _draw_map(s: Vector2) -> void:
 		cell_px = floorf(minf(s.x, s.y) * 0.85 / float(MAP_W))
 		origin = s * 0.5 - Vector2(MAP_W, MAP_H) * cell_px * 0.5
 		var mr := Rect2(origin - Vector2(8, 8), Vector2(MAP_W, MAP_H) * cell_px + Vector2(16, 16))
-		overlay.draw_rect(mr, Color(0, 0, 0, 0.6))
-		overlay.draw_rect(mr.grow(-0.5), Color(1, 1, 1), false, 1.0)
+		_map_bg = [mr, true]
 	else:
 		var rad := 22
 		x0 = maxi(0, pc.x - rad)
@@ -282,39 +358,28 @@ func _draw_map(s: Vector2) -> void:
 		y1 = mini(MAP_H, pc.y + rad + 1)
 		var center := Vector2(s.x - 110.0, 110.0)
 		origin = center - (Vector2(pc) + Vector2(0.5, 0.5)) * cell_px
-		overlay.draw_rect(Rect2(center - Vector2(92, 92), Vector2(184, 184)), Color(0, 0, 0, 0.6))
-		overlay.draw_rect(Rect2(center - Vector2(92, 92), Vector2(184, 184)).grow(-0.5), Color(1, 1, 1), false, 1.0)
+		_map_bg = [Rect2(center - Vector2(92, 92), Vector2(184, 184)), true]
 	var clip := Rect2(Vector2(s.x - 202.0, 18.0), Vector2(184, 184))
-	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
-	for y in range(y0, y1):
-		for x in range(x0, x1):
-			var i := _idx(x, y)
-			if explored[i] == 0:
-				continue
-			var p := origin + Vector2(x, y) * cell_px
-			if not big_map and not clip.has_point(p):
-				continue
-			var col := Color(0.55, 0.5, 0.45) if cave_map[i] == 0 else Color(0.45, 0.4, 0.33)
-			if grid[i] == CRACK:
-				col = Color(0.75, 0.55, 0.3)
-			elif grid[i] == CHASM:
-				col = Color(0.06, 0.05, 0.05)
-			elif grid[i] == DOOR:
-				col = Color(0.6, 0.38, 0.18)
-			elif hole_map.size() > i and hole_map[i] == 1 and grid[i] == FLOOR and not weak_floors.has(Vector2i(x, y)):
-				col = Color(0.5, 0.36, 0.2)
-			elif pool_map.size() > i and pool_map[i] == 1:
-				col = pitc.darkened(0.2)
-			if surface and surf_bmap.size() == grid.size() and not surf_themes.is_empty():
-				# надмир: цвет биома, выше — светлее, вода — синяя
-				if pool_map[i] == 1:
-					col = Color(0.2, 0.45, 0.8)
-				else:
-					var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"]
-					col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
-					if surf_road.size() == grid.size() and surf_road[i] == 1:
-						col = _wdef().road_color.lightened(0.1)
-			overlay.draw_rect(Rect2(p, Vector2(cell_px, cell_px)), col)
+	# клетки — одна картинка (пиксель = клетка), обновляется только там, где карта открылась; раньше каждая клетка
+	# рисовалась отдельным прямоугольником каждый кадр (большая карта — ~34 тыс. штук, отсюда просадка)
+	_map_tex_update(pc)
+	_map_cv_rect = Rect2(origin + Vector2(x0, y0) * cell_px, Vector2(x1 - x0, y1 - y0) * cell_px)
+	_map_cv_src = Rect2(x0, y0, x1 - x0, y1 - y0)
+	if _map_cv == null:
+		_map_cv = Control.new()
+		_map_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_cv.show_behind_parent = true    # под метками, которые рисует overlay
+		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		_map_cv.draw.connect(func() -> void:
+			if _map_tex != null and _map_cv_on:
+				var bg: Rect2 = _map_bg[0]
+				_map_cv.draw_rect(bg, Color(0, 0, 0, 0.6))
+				_map_cv.draw_rect(bg.grow(-0.5), Color(1, 1, 1), false, 1.0)
+				_map_cv.draw_texture_rect_region(_map_tex, _map_cv_rect, _map_cv_src))
+		overlay.add_child(_map_cv)
+	_map_cv_on = true
+	_map_cv.visible = true
+	_map_cv.queue_redraw()
 	for it: Dictionary in interacts:
 		var ic := _cell_of(it["pos"])
 		if explored[_idx(ic.x, ic.y)] == 0:
