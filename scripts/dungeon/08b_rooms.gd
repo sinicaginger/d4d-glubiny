@@ -1313,9 +1313,21 @@ func _update_wave(wv: Dictionary, delta: float) -> void:
 				_arena_bars(wv, true)
 				_say("Ловушка! Выходы закрыты — выстой три волны.", 2.5)
 		"fight":
+			# герой как-то оказался снаружи (упал, телепорт) — решётки открываются, арена закончена
+			if not r.grow(1).has_point(pc):
+				wv["state"] = "done"
+				_arena_bars(wv, false)
+				return
+			wv["ft"] = float(wv.get("ft", 0.0)) + delta
 			var alive := 0
 			for e: Dictionary in enemies:
 				if bool(e.get("arena", false)):
+					var en: Node3D = e.get("node")
+					# застрявший за решёткой, улетевший или провалившийся враг волну не держит
+					if not is_instance_valid(en) or float(e.get("hp", 0.0)) <= 0.0 or not r.grow(1).has_point(_cell_of(en.global_position)) \
+							or float(wv["ft"]) > CFG.arena_wave_time:
+						e["arena"] = false
+						continue
 					alive += 1
 			if alive > 0:
 				return
@@ -1331,6 +1343,7 @@ func _update_wave(wv: Dictionary, delta: float) -> void:
 				return
 			wv["wave"] = int(wv["wave"]) + 1
 			wv["t"] = 1.2
+			wv["ft"] = 0.0
 			var mobs: Array = _mobs_at(f["center"])
 			var n := 2 + int(wv["wave"]) + floor_level / 3
 			for k in range(n):
