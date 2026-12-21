@@ -18,11 +18,13 @@ static func box(g: VoxGrid, c: Vector3, sz: Vector3, v: int, rnd: float, over :=
 	for iy in range(a.y, b.y + 1):
 		for iz in range(a.z, b.z + 1):
 			for ix in range(a.x, b.x + 1):
-				if rnd > 0.0:
-					var ex := ix == a.x or ix == b.x
-					var ey := iy == a.y or iy == b.y
-					var ez := iz == a.z or iz == b.z
-					if ((ex and ez) or (ex and ey and rnd > 0.5) or (ez and ey and rnd > 0.5)) and n.x > 1 and n.z > 1:
+				if rnd > 0.0 and n.x > 1 and n.z > 1:
+					# скругление: кубики вне «суперэллипса» не ставятся. rnd 0 — коробка, 1 — почти шар
+					var e := lerpf(16.0, 2.0, clampf(rnd, 0.0, 1.0))
+					var px := absf((float(ix - a.x) + 0.5) / float(n.x + 1) * 2.0 - 1.0)
+					var pz := absf((float(iz - a.z) + 0.5) / float(n.z + 1) * 2.0 - 1.0)
+					var py := absf((float(iy - a.y) + 0.5) / float(n.y + 1) * 2.0 - 1.0) if n.y > 1 else 0.0
+					if pow(px, e) + pow(pz, e) + (pow(py, e) if rnd > 0.3 else 0.0) > 1.0:
 						continue
 				g.vset(ix, iy, iz, v, over)
 
@@ -59,12 +61,17 @@ static func apply(model: Node, d: HeroLookDef, mat: Material) -> void:
 		if done.has(bn):
 			continue
 		done[bn] = true
-		var g := _part(sk, bn, d)
-		if g == null:
-			continue
 		var mi := MeshInstance3D.new()
 		mi.name = "HeroVox"
-		mi.mesh = g.mesh(cols, mat, d.shade, false)
+		if d.style == 1:
+			mi.mesh = HeroPoly.part(sk, bn, d, mat)   # гранёный (low-poly)
+		else:
+			var g := _part(sk, bn, d)
+			if g != null:
+				mi.mesh = g.mesh(cols, mat, d.shade, false)
+		if mi.mesh == null:
+			mi.free()
+			continue
 		ba.add_child(mi)
 
 static func _find_skel(n: Node) -> Skeleton3D:
