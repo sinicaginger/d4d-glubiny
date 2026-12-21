@@ -522,8 +522,7 @@ func _surface_env(on: bool) -> void:
 			sun.rotation = Vector3(-deg_to_rad(wd.sun_height_deg), deg_to_rad(35.0), 0.0)
 		elif is_instance_valid(sun):
 			sun.visible = false
-		if is_instance_valid(lantern):
-			lantern.visible = false
+		_player_lights(false)
 	else:
 		if not _surf_on:
 			return
@@ -538,8 +537,14 @@ func _surface_env(on: bool) -> void:
 			sun.visible = false
 		if is_instance_valid(_surf_look):
 			_surf_look.visible = false
-		if is_instance_valid(lantern):
-			lantern.visible = true
+		_player_lights(true)
+
+# весь свет на герое (фонарь и любые лампы, добавленные в player.tscn или в модель) — только в пещерах
+func _player_lights(on: bool) -> void:
+	for root in [player, tp_root]:
+		if root != null and is_instance_valid(root):
+			for l in (root as Node).find_children("*", "Light3D", true, false):
+				(l as Light3D).visible = on
 
 # ───── ВОКСЕЛЬНЫЕ ПОСТРОЙКИ (деревья, дома, входы) ─────
 # Все кубики копятся в _lk_* массивах и сдаются одним мешем (_vox_flush).

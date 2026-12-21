@@ -703,6 +703,8 @@ func _tp_build() -> void:
 		body.visible = false
 		wpn.set_meta("hide", not CFG.hero_model_weapon)
 	world_root.add_child(tp_root)
+	if _surf_on:
+		_player_lights(false)
 
 # объёмное оружие из кубиков: за спиной (кость chest), при ударе — в правой руке (кость hand.R). true — показано
 func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
