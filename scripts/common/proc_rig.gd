@@ -49,6 +49,12 @@ extends Node3D
 ## при ходьбе в каждом шаге тело чуть подлетает, опорная нога встаёт на носок — шаг пружинит, не «прилипает»
 @export_range(0.0, 0.4, 0.005) var walk_hop := 0.06
 
+@export_group("Лазание по скалам")
+@export_range(0.0, 3.2, 0.05) var climb_reach := 2.6      ## руки вверх над головой, рад (поочерёдно тянутся)
+@export_range(0.0, 1.5, 0.05) var climb_arm_swing := 0.45 ## насколько руки ходят вверх-вниз по очереди, рад
+@export_range(0.0, 0.6, 0.01) var climb_knee := 0.3       ## ноги поочерёдно подтягиваются к груди, м
+@export_range(0.0, 0.6, 0.01) var climb_wall := 0.22      ## ступни и руки ближе к стене (вперёд), м
+@export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
 @export_range(0.0, 30.0, 1.0) var anim_fps := 0.0       ## поза обновляется N раз в секунду («рывками», как стоп-моушен); 0 — каждый кадр
@@ -97,7 +103,13 @@ func _find_skel(n: Node) -> Skeleton3D:
 	return null
 
 ## Вызывает игра каждый кадр. Без вызова скорость считается по сдвигу модели.
-func drive(delta: float, vel: Vector3, on_ground: bool, swing := 0.0) -> void:
+var climbing := false
+var _cp := 0.0   # фаза перехватов на стене
+
+func drive(delta: float, vel: Vector3, on_ground: bool, swing := 0.0, climb := false) -> void:
+	climbing = climb
+	if climb:
+		_cp += delta * (vel.length() * climb_cycle + 0.3)
 	_vel = vel
 	_ground = on_ground
 	_swing = swing
@@ -119,6 +131,16 @@ func _tick(delta: float) -> void:
 		_prev_pos = global_position
 		return
 	_prev_pos = global_position
+	if climbing:
+		for leg: Dictionary in _legs:
+			leg["planted"] = Vector3.INF   # со стены — потом ступни встанут заново
+		if anim_fps > 0.0:
+			_acc += delta
+			if _acc < 1.0 / anim_fps:
+				return
+			_acc = fmod(_acc, 1.0 / anim_fps)
+		_pose_climb()
+		return
 	_feet(delta)
 	if anim_fps > 0.0:
 		_acc += delta
@@ -350,6 +372,36 @@ func _pose() -> void:
 			var bend := (0.25 + absf(ang) * 0.3) * (1.0 if front_z else -1.0)
 			fg.basis = Basis(Vector3.RIGHT, -bend) * fg.basis
 			_set_g(fa, fg)
+
+# поза на стене: руки над головой перехватываются по очереди, ноги по очереди подтягиваются, корпус у стены
+func _pose_climb() -> void:
+	skel.reset_bone_poses()
+	_g.clear()
+	var sgn := 1.0 if front_z else -1.0
+	var fwd := Vector3(0, 0, sgn)
+	var spine: int = _b["spine"]
+	if spine >= 0:
+		var sg := _gp(spine)
+		sg.basis = Basis(Vector3.RIGHT, 0.12 * sgn) * sg.basis
+		_set_g(spine, sg)
+	for side in ["l", "r"]:
+		var ph := _cp + (PI if side == "l" else 0.0)
+		var arm: int = _b["arm_" + side]
+		if arm >= 0:
+			var ag := _gp(arm)
+			ag.basis = Basis(Vector3.RIGHT, (climb_reach + sin(ph) * climb_arm_swing) * sgn) * ag.basis
+			_set_g(arm, ag)
+			var fa: int = _b["forearm_" + side]
+			if fa >= 0:
+				var fg := _gp(fa)
+				fg.basis = Basis(Vector3.RIGHT, -(0.35 + (0.5 - 0.5 * sin(ph)) * 0.7) * sgn) * fg.basis
+				_set_g(fa, fg)
+	for leg: Dictionary in _legs:
+		var ph := _cp + (0.0 if String(leg["side"]) == "l" else PI)
+		var r := skel.get_bone_global_rest(int(leg["foot"])).origin
+		var up := (0.5 + 0.5 * sin(ph)) * climb_knee
+		var tgt := Vector3(r.x, r.y + up + 0.08, r.z) + fwd * (climb_wall + up * 0.4)
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, fwd)
 
 func _two_bone(t: int, s: int, f: int, target: Vector3, pole: Vector3) -> void:
 	var gt0 := _gp(t)

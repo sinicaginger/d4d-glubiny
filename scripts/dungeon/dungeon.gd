@@ -904,7 +904,7 @@ func _tp_update(delta: float) -> void:
 	var model := tp_root.get_node_or_null("Model")
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
-		model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t)
+		model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
 	elif model != null:
 		var ap := _tp_find_anim(model)
 		if ap != null:
