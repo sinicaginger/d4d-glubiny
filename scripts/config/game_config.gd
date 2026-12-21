@@ -99,6 +99,7 @@ extends Resource
 @export var map_outline_color := Color(1, 1, 1, 0.95)
 @export_range(0.0, 1.0, 0.05) var map_ragged := 0.5      ## насколько рваный край мира (0 — ровный квадрат)
 @export_range(0.0, 1.0, 0.05) var map_alpha := 0.92      ## непрозрачность суши (меньше — сквозь неё видно игру)
+@export_range(0.0, 2.0, 0.05) var map_detail := 1.0      ## мелкие детали карты: кроны леса, скалы на склонах, зерно
 @export var ui_blur_backdrop := true   ## размывать и задний затемнённый фон окон (пауза, магазин, таверна…): узлы ColorRect с именем Dim/Background или с метаданными glass
 @export_range(0.8, 2.0, 0.05) var ui_font_scale := 1.25   ## множитель размера надписей, которые создаются кодом (инвентарь, хотбар): у Cormorant мелкие буквы
 

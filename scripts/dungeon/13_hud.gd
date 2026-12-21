@@ -325,9 +325,9 @@ func _map_tex_update(pc: Vector2i) -> void:
 					if not rd or surf_road[i] == 0 or pool_map[i] == 1:
 						var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"] if surf_bmap.size() == n and not surf_themes.is_empty() else c
 						c = tc
-					c.a = clampf(floor_h[i] / hmax, 0.0, 1.0)
+					c.a = 1.0
 					_map_img.set_pixel(x, y, c)
-					_map_mask.set_pixel(x, y, Color(0.0 if pool_map[i] == 1 else 1.0, 1.0 if rd and surf_road[i] == 1 else 0.0, 1.0 if explored[i] != 0 else 0.0, 1.0))
+					_map_mask.set_pixel(x, y, Color(0.0 if pool_map[i] == 1 else 1.0, 1.0 if rd and surf_road[i] == 1 else 0.0, 1.0 if explored[i] != 0 else 0.0, clampf(floor_h[i] / hmax, 0.0, 1.0)))
 			_map_mask_tex = ImageTexture.create_from_image(_map_mask)
 		else:
 			for y in MAP_H:
@@ -432,6 +432,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("outline_col", CFG.map_outline_color)
 		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
 		_map_mat.set_shader_parameter("alpha", CFG.map_alpha)
+		_map_mat.set_shader_parameter("detail", CFG.map_detail)
 	else:
 		_map_cv.material = null
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
