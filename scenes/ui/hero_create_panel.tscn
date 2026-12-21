@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://u7udl1k77w18"]
 
-[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_th"]
-[ext_resource type="Script" path="res://scripts/ui/hero_create_panel.gd" id="2_sc"]
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_th"]
+[ext_resource type="Script" uid="uid://bd6cknsjpf72p" path="res://scripts/ui/hero_create_panel.gd" id="2_sc"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_side"]
 content_margin_left = 22.0

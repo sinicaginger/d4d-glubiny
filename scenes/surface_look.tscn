@@ -20,6 +20,4 @@ camera_attributes = SubResource("CameraAttributesPractical_dof")
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=16452354]
 transform = Transform3D(-0.86162895, -0.2779094, 0.42468995, 0, 0.8367645, 0.54756314, -0.5075382, 0.47179654, -0.7209805, 0, 0, 0)
 light_color = Color(0.99999994, 0.8111152, 0.2357912, 1)
-light_energy = 3.0
 shadow_enabled = true
-directional_shadow_max_distance = 30.0
