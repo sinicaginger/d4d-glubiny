@@ -34,7 +34,7 @@ func _draw_overlay() -> void:
 	rects.clear()
 	var in_run := scr == "play" or scr == "pause" or scr == "inv" or scr == "shop"
 	for hs: Dictionary in hot_slots:
-		(hs["p"] as Control).visible = CFG.show_hotbar and in_run and scr != "inv" and scr != "shop"
+		(hs["p"] as Control).visible = CFG.show_hotbar and scr == "play"
 	if in_run:
 		_draw_hud(s)
 

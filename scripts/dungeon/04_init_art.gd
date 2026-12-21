@@ -223,6 +223,7 @@ func _init_inventory() -> void:
 	inv_root.gui_input.connect(_inv_bg_input)
 	layer.add_child(inv_root)
 	var dim := ColorRect.new()
+	dim.name = "Dim"   # по имени игра кладёт на него размытие (ui_blur_backdrop)
 	dim.color = Color(0, 0, 0, 0.35)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
