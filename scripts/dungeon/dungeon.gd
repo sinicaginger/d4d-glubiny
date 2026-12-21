@@ -620,6 +620,11 @@ func _tp_build() -> void:
 		_tp_strip_physics(model)
 		tp_root.add_child(model)
 		var lift := CFG.hero_model_offset_y
+		var look: HeroLookDef = CFG.hero_look
+		if look == null and ResourceLoader.exists("res://config/hero_look.tres"):
+			look = load("res://config/hero_look.tres") as HeroLookDef
+		if model.has_method("drive") and look != null and CFG.hero_model == null:
+			HeroVox.apply(model, look, _vs_material(true))   # внешность из кубиков (config/hero_look.tres)
 		if model.has_method("drive"):   # модель со скелетом (ProcRig): ноги сами на земле, корень — на уровне ступней
 			model.set("ignore", [player.get_rid()] as Array[RID])
 			if CFG.gait_from_config:
