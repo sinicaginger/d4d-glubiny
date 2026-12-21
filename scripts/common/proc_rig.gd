@@ -23,13 +23,15 @@ extends Node3D
 
 @export_group("Походка")
 @export var front_z := true                 ## модель смотрит в +Z (выкл — в −Z). Колени гнутся вперёд
-@export_range(0.1, 1.5, 0.01) var step_length := 0.42   ## шаг: на сколько нога отстаёт от места под бедром, пока не шагнёт, м
-@export_range(0.0, 0.5, 0.01) var step_height := 0.14   ## как высоко поднимается нога в шаге, м
-@export_range(0.05, 0.6, 0.01) var step_time := 0.2     ## длительность шага, с (на бегу короче)
-@export_range(0.0, 0.5, 0.01) var step_lead := 0.16     ## нога ставится с упреждением по скорости, с
-@export_range(0.0, 0.2, 0.005) var bob := 0.04          ## покачивание корпуса вверх-вниз на шаге, м
-@export_range(0.0, 0.5, 0.01) var lean := 0.12          ## наклон корпуса вперёд на скорости, рад на 5 м/с
+@export_range(0.1, 1.5, 0.01) var step_length := 0.4    ## на месте: насколько нога может съехать, прежде чем герой переступит, м
+@export_range(0.0, 0.5, 0.01) var step_height := 0.2    ## как высоко поднимается нога в шаге, м
+@export_range(0.05, 0.6, 0.01) var step_time := 0.26    ## длительность шага шагом, с
+@export_range(0.05, 0.6, 0.01) var step_time_run := 0.15   ## длительность шага на бегу (6 м/с), с — чем меньше, тем чаще и легче шаги
+@export_range(0.0, 2.0, 0.05) var step_lead := 1.0      ## куда ставить ступню: 1 — на полшага впереди бедра, 0 — прямо под ним
+@export_range(0.0, 0.2, 0.005) var bob := 0.06          ## корпус подпрыгивает, пока нога в воздухе, м (лёгкая «пружинящая» походка)
+@export_range(0.0, 0.5, 0.01) var lean := 0.1           ## наклон корпуса вперёд на скорости, рад на 5 м/с
 @export_range(0.0, 1.5, 0.01) var arm_swing := 0.55     ## мах руками, рад
+@export_range(0.0, 0.3, 0.005) var knee_bend := 0.07    ## на ходу корпус чуть ниже — колени согнуты, ноги не прямые, м
 @export_range(0.0, 0.8, 0.01) var max_crouch := 0.45    ## насколько корпус может опуститься к ноге, что стоит ниже, м
 @export_range(0.0, 1.0, 0.01) var foot_lift := 0.0      ## высота щиколотки над подошвой (0 — взять из скелета)
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
@@ -44,6 +46,7 @@ var _ground := true
 var _swing := 0.0
 var _phase := 0.0
 var _crouch := 0.0
+var _air := 0.0
 var _prev_pos := Vector3.ZERO
 var _acc := 0.0
 var _ready_ok := false
@@ -123,18 +126,21 @@ func _ankle(leg: Dictionary) -> float:
 		return foot_lift
 	return skel.get_bone_global_rest(int(leg["foot"])).origin.y * skel.global_transform.basis.get_scale().y
 
-# шаги: каждая нога стоит на месте, пока не отстанет на step_length, потом переставляется дугой
+# шаги: каждая нога стоит на месте, пока корпус не уйдёт вперёд на длину шага, потом переставляется дугой
+# чуть впереди бедра. Длина шага = скорость × время шага, поэтому ноги не вытягиваются далеко вперёд.
 func _feet(delta: float) -> void:
 	var hv := Vector3(_vel.x, 0.0, _vel.z)
 	var spd := hv.length()
-	var lead := hv * step_lead
-	var stl := step_length * (1.0 + clampf(spd / 6.0, 0.0, 1.0) * 0.6)
-	var dur := clampf(step_time * (1.0 - clampf(spd / 10.0, 0.0, 0.5)), 0.06, 0.6)
-	_phase += spd * delta / maxf(0.1, stl * 2.0) * TAU
+	var k := clampf(spd / 6.0, 0.0, 1.0)
+	var dur := lerpf(step_time, step_time_run, k)
+	var stride := maxf(0.14, spd * dur)               # сколько проходит корпус за один шаг
+	var lead := hv * dur * 0.5 * step_lead             # ступня встаёт на полшага впереди бедра
+	_phase += spd * delta / maxf(0.1, stride * 2.0) * TAU
 	var any_step := false
 	for leg: Dictionary in _legs:
 		if bool(leg["stepping"]):
 			any_step = true
+	_air = 0.0
 	for leg: Dictionary in _legs:
 		var rest := _rest_foot_world(leg)
 		var want := rest + lead
@@ -152,18 +158,21 @@ func _feet(delta: float) -> void:
 		if bool(leg["stepping"]):
 			leg["t"] = float(leg["t"]) + delta / dur
 			var t := minf(1.0, float(leg["t"]))
-			leg["to"] = tgt if spd > 0.2 else leg["to"]   # цель уточняется по ходу
+			if spd > 0.2:
+				leg["to"] = tgt   # цель уточняется по ходу
 			var e := t * t * (3.0 - 2.0 * t)
 			var a: Vector3 = leg["from"]
 			var b: Vector3 = leg["to"]
-			leg["planted"] = a.lerp(b, e) + Vector3.UP * sin(t * PI) * step_height * clampf(0.4 + spd / 4.0, 0.4, 1.3)
+			var lift := sin(t * PI) * step_height * clampf(0.5 + spd / 5.0, 0.5, 1.2)
+			leg["planted"] = a.lerp(b, e) + Vector3.UP * lift
+			_air = maxf(_air, sin(t * PI))
 			if t >= 1.0:
 				leg["stepping"] = false
 				leg["planted"] = b
 			continue
 		var far := Vector2(p.x - tgt.x, p.z - tgt.z).length()
-		var need := far > stl or absf(p.y - tgt.y) > 0.35 or (spd < 0.2 and far > 0.12)
-		if need and (not any_step or spd > 5.0):
+		var need := far > stride * 1.4 + 0.05 or absf(p.y - tgt.y) > 0.35 or (spd < 0.2 and far > step_length * 0.3)
+		if need and not any_step:
 			leg["stepping"] = true
 			leg["t"] = 0.0
 			leg["from"] = p
@@ -200,13 +209,14 @@ func _pose() -> void:
 		var p: Vector3 = leg["planted"]
 		if p != Vector3.INF and not bool(leg["stepping"]):
 			low = maxf(low, floor_y - p.y)
-	var want_crouch := clampf(low, 0.0, max_crouch)
+	var mv := clampf(spd / 3.0, 0.0, 1.0) if _ground else 0.0
+	var want_crouch := clampf(low, 0.0, max_crouch) + knee_bend * mv
 	_crouch = lerpf(_crouch, want_crouch, 0.35)
-	var bob_y := absf(sin(_phase)) * bob * clampf(spd / 3.0, 0.0, 1.0) if _ground else 0.0
+	var bob_y := (_air - 0.5) * bob * mv
 	var hips: int = _b["hips"]
 	if hips >= 0:
 		var hg := _gp(hips)
-		hg.origin += Vector3(0, (-_crouch + bob_y - bob * 0.5 * clampf(spd / 3.0, 0.0, 1.0)) / maxf(sc, 0.001), 0)
+		hg.origin += Vector3(0, (-_crouch + bob_y) / maxf(sc, 0.001), 0)
 		# лёгкий поворот таза в такт шагам
 		hg.basis = Basis(Vector3.UP, sin(_phase) * 0.08 * clampf(spd / 3.0, 0.0, 1.0)) * hg.basis
 		_set_g(hips, hg)
@@ -233,8 +243,15 @@ func _pose() -> void:
 		var arm: int = _b["arm_" + side]
 		if arm < 0:
 			continue
-		var s := 1.0 if side == "l" else -1.0
-		var ang := sin(_phase) * amp * s
+		# рука идёт вместе с противоположной ногой: левая рука — с правой ногой
+		var ang := 0.0
+		var fw := skel.global_transform.basis * fwd
+		fw.y = 0.0
+		fw = fw.normalized()
+		for leg: Dictionary in _legs:
+			if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
+				var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
+				ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
 		if side == "r" and _swing > 0.0:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0

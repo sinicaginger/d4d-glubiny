@@ -1470,6 +1470,22 @@ func _rand_cell_in(f: Dictionary) -> Vector2i:
 			return c
 	return Vector2i(-1, -1)
 
+# куда целится игрок: от первого лица — взгляд камеры; при свободной камере от третьего лица — луч из камеры
+# в точку под прицелом, направление считается от глаз героя (иначе выстрел уходит вбок или назад)
+func _aim_dir() -> Vector3:
+	if not (tp_on and CFG.tp_orbit):
+		return -cam.global_transform.basis.z
+	var d := -(Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)).z
+	var from := orb_pos if orb_pos != Vector3.ZERO else _eye()
+	var q := PhysicsRayQueryParameters3D.create(from, from + d * 80.0)
+	q.exclude = [player.get_rid()]
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	var tgt: Vector3 = hit["position"] if not hit.is_empty() else from + d * 80.0
+	var a := tgt - _eye()
+	if a.length() < 1.0 or a.normalized().dot(d) < 0.2:
+		return d   # цель вплотную или за спиной у героя — просто по взгляду камеры
+	return a.normalized()
+
 func _look_flat() -> Vector3:
 	var l := -player.global_transform.basis.z
 	l.y = 0.0

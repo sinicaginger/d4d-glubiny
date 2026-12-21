@@ -85,7 +85,10 @@ func _hero_load() -> void:
 	if sn > 0 and String(h.get("seen", "")) != "":
 		surf_seen = Marshalls.base64_to_raw(String(h["seen"])).decompress(sn, FileAccess.COMPRESSION_DEFLATE)
 	xp = int(h.get("xp", 0))
-	var si: Array = h.get("inv", [])
+	var si: Array = (h.get("inv", []) as Array).duplicate()
+	if si.size() == 24:   # старые сохранения: хотбар был на 6 ячеек — рюкзак сдвигается на 4
+		for k in 4:
+			si.insert(6, {})
 	for i in INV_SIZE:
 		inv[i] = (si[i] as Dictionary).duplicate(true) if i < si.size() and si[i] is Dictionary else {}
 	equip = (h.get("equip", {}) as Dictionary).duplicate(true)

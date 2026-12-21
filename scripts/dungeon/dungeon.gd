@@ -70,8 +70,8 @@ func _input(event: InputEvent) -> void:
 		if k == KEY_TAB or k == KEY_I or k == KEY_ESCAPE or (k == KEY_E and scr == "shop"):
 			_close_inv()
 			get_viewport().set_input_as_handled()
-		elif k >= KEY_1 and k <= KEY_6:
-			hot_sel = int(k - KEY_1)
+		elif _hot_key(k) >= 0:
+			hot_sel = _hot_key(k)
 			_recalc()
 			_refresh_inv()
 			get_viewport().set_input_as_handled()
@@ -112,9 +112,9 @@ func _input(event: InputEvent) -> void:
 		_place_light("torch")
 	elif k == KEY_C and world_on:
 		_place_light("fire")
-	elif k >= KEY_1 and k <= KEY_6:
+	elif _hot_key(k) >= 0:
 		# цифра только берёт предмет в руку; пьёт, бросает и бьёт левая кнопка
-		hot_sel = int(k - KEY_1)
+		hot_sel = _hot_key(k)
 		_recalc()
 
 # Q — выбросить предмет из руки (один из стопки; Ctrl+Q — всю стопку). Жезл не выбрасывается
@@ -267,7 +267,10 @@ func _physics_process(delta: float) -> void:
 		wish = wish.normalized()
 	if orbit:
 		head.rotation.x = 0.0
-		if wish.length() > 0.1:
+		face_t = maxf(0.0, face_t - delta)
+		if face_t > 0.0 or swing_t > 0.0:
+			player.rotation.y = orb_yaw   # бьёт/стреляет — смотрит туда же, куда камера (идёт боком/спиной)
+		elif wish.length() > 0.1:
 			player.rotation.y = lerp_angle(player.rotation.y, atan2(-wish.x, -wish.z), minf(1.0, delta * CFG.tp_turn_speed))
 	var spd := MOVE_SPEED * (1.0 + speed_bonus)
 	if riding:
@@ -366,6 +369,14 @@ func _physics_process(delta: float) -> void:
 				crack_hint_t = 15.0
 				break
 
+# клавиши хотбара: 1–9, 0 — десятая ячейка
+func _hot_key(k: int) -> int:
+	if k >= KEY_1 and k <= KEY_9 and int(k - KEY_1) < HOTBAR:
+		return int(k - KEY_1)
+	if k == KEY_0 and HOTBAR >= 10:
+		return 9
+	return -1
+
 func _process(_d: float) -> void:
 	anim_tick = true
 	if CFG.anim_fps > 0:
@@ -374,6 +385,8 @@ func _process(_d: float) -> void:
 		if anim_tick:
 			_anim_acc = fmod(_anim_acc, 1.0 / float(CFG.anim_fps))
 	_tp_update(_d)
+	if not _orbit_on() and cam != null:
+		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
 	_world_tick(_d)
 	_end_hitstop()
 	_vs_hook()

@@ -9,6 +9,7 @@ func _attack() -> void:
 		return
 	if tp_on and CFG.tp_orbit and CFG.tp_face_on_attack:
 		player.rotation.y = orb_yaw   # свободная камера: бьём туда, куда смотрит камера
+		face_t = 0.6   # и ещё немного держим этот разворот (иначе на бегу герой отворачивается до удара)
 	# в руке не оружие: зелье — выпить, бомба — бросить, верёвка — спустить
 	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
 	if not held.is_empty():
@@ -32,7 +33,7 @@ func _attack() -> void:
 		return   # строительный жезл работает в 11b_builder.gd (держать кнопки)
 	var dmg: float = float(w["dmg"]) + float(level - 1) * 0.5
 	var rate: float = maxf(0.3, float(S.get("rate", 1.0)))
-	var dir := -cam.global_transform.basis.z
+	var dir := _aim_dir()
 	var from := _eye() + dir * 0.6 + Vector3(0, -0.15, 0)
 	match typ:
 		"magic":
@@ -169,7 +170,7 @@ func _do_melee_hit() -> void:
 			break
 		if tl == ROCK:
 			# удар по стене выбивает воксели там, куда смотрит камера
-			var cf := -cam.global_transform.basis.z
+			var cf := _aim_dir()
 			var hp3 := _ray_solid(_eye(), cf, reach + 0.8)
 			var dr := CFG.melee_dig_radius * clampf(dmg / 8.0, 0.7, 1.8) * sqrt(float(w.get("dig", 1.0)))
 			if hp3 != Vector3.INF and _dig(hp3 + cf * 0.15, dr):
@@ -875,7 +876,7 @@ func _throw_bomb() -> void:
 	var spr := _sprite3d(_tex("bomb"), 0.03, 0.0)
 	spr.shaded = false
 	b.add_child(spr)
-	var dir := -cam.global_transform.basis.z
+	var dir := _aim_dir()
 	b.position = _eye() + dir * 0.6
 	world_root.add_child(b)
 	b.linear_velocity = dir * 11.0 + Vector3(0, 3.0, 0) + player.velocity * 0.5

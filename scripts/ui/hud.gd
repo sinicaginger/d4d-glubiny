@@ -3,6 +3,24 @@ extends Control
 ## Подземелье каждый кадр вызывает update_*; внешний вид полосок — в теме или прямо у узлов
 ## (ProgressBar → Theme Overrides → Styles: fill/background; можно поставить StyleBoxTexture со своей картинкой).
 
+## Полоска опыта (%Xp) — внизу на всю ширину, как в WoW, поделена на xp_segments частей.
+@export_range(0, 40, 1) var xp_segments := 20
+
+func _ready() -> void:
+	var ticks := Control.new()
+	ticks.name = "XpTicks"
+	ticks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticks.draw.connect(func() -> void:
+		if xp_segments < 2:
+			return
+		var w := ticks.size.x
+		for i in range(1, xp_segments):
+			var x := roundf(w * float(i) / float(xp_segments))
+			ticks.draw_line(Vector2(x, 1), Vector2(x, ticks.size.y - 1), Color(0, 0, 0, 0.55), 1.0))
+	ticks.resized.connect(ticks.queue_redraw)
+	%Xp.add_child(ticks)
+
 func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool) -> void:
 	%Health.max_value = max_hp
 	%Health.value = hp

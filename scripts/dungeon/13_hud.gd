@@ -254,7 +254,7 @@ func _layout_hud() -> void:
 		var hs: Dictionary = hot_slots[i]
 		(hs["p"] as Control).position = Vector2(x0 + float(i) * (sz + 4.0), s.y - sz - 18.0)
 		_fill_slot(hs, inv[i] if i < inv.size() else {}, i == hot_sel)
-		(hs["hint"] as Label).text = str(i + 1)
+		(hs["hint"] as Label).text = str((i + 1) % 10)
 
 func _draw_map(s: Vector2) -> void:
 	if explored.size() != MAP_W * MAP_H or grid.size() != MAP_W * MAP_H:

@@ -229,7 +229,7 @@ func _init_inventory() -> void:
 	inv_root.add_child(dim)
 	var win := Panel.new()
 	win.name = "win"
-	win.size = Vector2(780, 530)
+	win.size = Vector2(780, 580)
 	var ws := StyleBoxFlat.new()
 	ws.bg_color = Color(0, 0, 0, 0.45)
 	ws.border_color = Color(1, 1, 1)
@@ -265,12 +265,12 @@ func _init_inventory() -> void:
 		(w2["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
 		slot_w["inv:%d" % i] = w2
 	var hl := _mk_label(Vector2(400, 216), 14, win, dark, false)
-	hl.text = "Хотбар (клавиши 1-6)"
+	hl.text = "Хотбар (клавиши 1-9, 0)"
 	for i in HOTBAR:
-		var w3 := _mk_slot(win, Vector2(400 + i * 56, 238), 52.0, true)
+		var w3 := _mk_slot(win, Vector2(400 + (i % 6) * 56, 238 + (i / 6) * 56), 52.0, true)
 		(w3["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w3["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
-		(w3["hint"] as Label).text = str(i + 1)
+		(w3["hint"] as Label).text = str((i + 1) % 10)
 		slot_w["inv:%d" % i] = w3
 	shop_panel = Control.new()
 	shop_panel.position = Vector2(140, 36)
@@ -287,10 +287,10 @@ func _init_inventory() -> void:
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		w4["price"] = price
 		shop_slots.append(w4)
-	detail_label = _mk_label(Vector2(16, 340), 14, win, dark, false)
+	detail_label = _mk_label(Vector2(16, 390), 14, win, dark, false)
 	detail_label.size = Vector2(748, 120)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	inv_hint = _mk_label(Vector2(16, 478), 12, win, Color(1, 1, 1, 0.5), false)
+	inv_hint = _mk_label(Vector2(16, 528), 12, win, Color(1, 1, 1, 0.5), false)
 	inv_hint.size = Vector2(748, 44)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	held_icon = TextureRect.new()

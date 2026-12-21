@@ -86,6 +86,7 @@ var torch_lights: Array[OmniLight3D] = []
 # игрок
 var attack_cd := 0.0
 var swing_t := 0.0
+var face_t := 0.0   # после удара при свободной камере герой смотрит туда же, куда камера
 var anim_tick := true   # кадр, когда позы обновляются (game_config anim_fps — «рывками»)
 var _anim_acc := 0.0
 var swing_pending := false
