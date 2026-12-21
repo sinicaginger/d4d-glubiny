@@ -101,6 +101,7 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_F5:
 		tp_on = not tp_on
 		tp_dist = 0.0
+		_orbit_reset()
 	elif k == KEY_V:
 		_kick()
 	elif k == KEY_SPACE:
@@ -157,9 +158,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			big_map = not big_map
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := event as InputEventMouseMotion
-		player.rotate_y(-mm.relative.x * mouse_sens)
-		head.rotate_x(-mm.relative.y * mouse_sens)
-		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
+		if _orbit_on():
+			# свободная камера: крутим её, а не героя
+			orb_yaw -= mm.relative.x * mouse_sens * CFG.tp_mouse
+			orb_pitch = clampf(orb_pitch - mm.relative.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+		else:
+			player.rotate_y(-mm.relative.x * mouse_sens)
+			head.rotate_x(-mm.relative.y * mouse_sens)
+			head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -251,9 +257,18 @@ func _physics_process(delta: float) -> void:
 	var right := player.global_transform.basis.x
 	right.y = 0.0
 	right = right.normalized()
+	var orbit := _orbit_on()
+	if orbit:
+		# свободная камера: «вперёд» — куда смотрит камера
+		fwd = Vector3(-sin(orb_yaw), 0.0, -cos(orb_yaw))
+		right = Vector3(cos(orb_yaw), 0.0, -sin(orb_yaw))
 	var wish := fwd * (-move_in.y) + right * move_in.x
 	if wish.length() > 1.0:
 		wish = wish.normalized()
+	if orbit:
+		head.rotation.x = 0.0
+		if wish.length() > 0.1:
+			player.rotation.y = lerp_angle(player.rotation.y, atan2(-wish.x, -wish.z), minf(1.0, delta * CFG.tp_turn_speed))
 	var spd := MOVE_SPEED * (1.0 + speed_bonus)
 	if riding:
 		spd *= _wdef().mount_speed
@@ -282,6 +297,8 @@ func _physics_process(delta: float) -> void:
 	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
 	var bfov := float(sv.get("fov", 78.0))
+	if tp_on and CFG.tp_fov > 0.0:
+		bfov = CFG.tp_fov
 	var fov_add := (6.0 if sprinting else 0.0) + (8.0 if timed.has("speed") else 0.0)   # зелье скорости — шире обзор
 	cam.fov = lerpf(cam.fov, bfov + fov_add, delta * 6.0)
 	# лужи: лава/кислота/пустота жгут
@@ -616,6 +633,35 @@ func _tp_play(ap: AnimationPlayer, names: Array) -> void:
 				ap.play(nm, 0.15)
 			return
 
+func _orbit_on() -> bool:
+	return tp_on and CFG.tp_orbit
+
+# при включении третьего лица камера встаёт за спину героя
+func _orbit_reset() -> void:
+	orb_yaw = player.rotation.y
+	orb_pitch = clampf(head.rotation.x - 0.25, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+	orb_pos = head.global_position
+
+# свободная камера: вокруг точки над головой героя, на tp_distance, не дальше стены
+func _orbit_camera(delta: float) -> void:
+	var want := CFG.tp_distance
+	var hp := head.global_position + Vector3(0, CFG.tp_height, 0)
+	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
+		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
+	else:
+		orb_pos = hp
+	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
+	var off := b.z * want + b.x * CFG.tp_side
+	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
+	q.exclude = [player.get_rid()]
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	var dist := want
+	if not hit.is_empty():
+		dist = maxf(0.3, orb_pos.distance_to(hit["position"]) - 0.25)
+	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
+	cam.global_transform = Transform3D(b, orb_pos + off * (tp_dist / maxf(0.01, want)))
+	tp_root.visible = tp_dist > 0.9
+
 func _tp_update(delta: float) -> void:
 	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop") and falling <= 0.0
 	if not on:
@@ -670,6 +716,9 @@ func _tp_update(delta: float) -> void:
 		wpn.texture = _item_tex(w)
 		var sw := clampf(swing_t, 0.0, 1.0)
 		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
+	if _orbit_on():
+		_orbit_camera(delta)
+		return
 	# камера: назад вдоль взгляда, но не дальше стены
 	var want := CFG.tp_distance
 	var hp := head.global_position

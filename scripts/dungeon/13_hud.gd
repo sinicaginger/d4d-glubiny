@@ -45,7 +45,10 @@ func _update_hud_ui() -> void:
 	if not play:
 		return
 	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
-	hud_ui.set_info("Ур. %d   Золото %d   Этаж %d/%d" % [level, int(sv["gold"]), run_floor, last_floor])
+	if surface:
+		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
+	else:
+		hud_ui.set_info("Ур. %d   Золото %d   Этаж %d/%d" % [level, int(sv["gold"]), run_floor, last_floor])
 	var eff: Array = []
 	for key: String in timed.keys():
 		var tn: Array = TIMED_NAMES.get(key, [key, Color.WHITE])

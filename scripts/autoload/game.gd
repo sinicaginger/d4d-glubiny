@@ -143,6 +143,8 @@ func has_perk(id: String) -> bool:
 
 func owned_perks() -> Array[PerkDef]:
 	var out: Array[PerkDef] = []
+	if not cfg.perks_enabled:
+		return out   # улучшения временно выключены (game_config → perks_enabled)
 	for id: String in (sv["perks"] as Dictionary).keys():
 		if perk_defs.has(id):
 			out.append(perk_defs[id])

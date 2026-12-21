@@ -44,8 +44,19 @@ var _rock_mat: StandardMaterial3D
 var _glow_mat: StandardMaterial3D
 
 func _ready() -> void:
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not Game.cfg.menu_descent:
+		# фон выключен (game_config → menu_descent): вместо колодца — тёмная заливка
+		var bg := ColorRect.new()
+		bg.color = fog_color.darkened(0.5)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		get_parent().add_child.call_deferred(bg)
+		get_parent().move_child.call_deferred(bg, get_index())
+		set_process(false)
+		visible = false
+		return
+	stretch = true
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.msaa_3d = Viewport.MSAA_DISABLED

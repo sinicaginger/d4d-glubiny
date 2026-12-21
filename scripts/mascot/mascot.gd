@@ -175,7 +175,8 @@ func _menu() -> void:
 		text_label.text = "…"
 	_clear_choices()
 	_choice("В путь", _go)
-	_choice("Улучшения", _open_shop)
+	if Game.cfg.perks_enabled:
+		_choice("Улучшения", _open_shop)
 	if _dialog_on():
 		_choice("Поговорить", _talk)
 	_choice("Главное меню", func() -> void: Game.go(Game.SCENE_MENU))

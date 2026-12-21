@@ -123,6 +123,9 @@ func _new_run(c: int) -> void:
 	_save()
 	_set_scr("play")
 	tp_on = CFG.third_person
+	orb_yaw = player.rotation.y
+	orb_pitch = -0.25
+	orb_pos = Vector3.ZERO
 	if hud_ui.has_method("clear_log"):
 		hud_ui.log_lines = CFG.log_lines
 		hud_ui.log_time = CFG.log_time

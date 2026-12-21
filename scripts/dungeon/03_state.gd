@@ -253,6 +253,9 @@ var env_saved := {}                     # окружение подземель�
 var sun: DirectionalLight3D
 var log_acc := {}                       # лог: ключ → [сумма, время] (золото и урон склеиваются в одну строку)
 var tp_on := false
+var orb_yaw := 0.0      # свободная камера третьего лица: поворот и наклон (свои, не героя)
+var orb_pitch := -0.25
+var orb_pos := Vector3.ZERO   # сглаженная точка, за которой идёт камера
 var tp_root: Node3D          # герой со стороны: Body (Sprite3D) и Weapon (Sprite3D)
 var tp_anim := 0.0
 var tp_dist := 0.0           # текущее расстояние камеры (плавно, не сквозь стены)
