@@ -333,6 +333,18 @@ func _draw_map(s: Vector2) -> void:
 				if bool(it["open"]):
 					kc = Color(0.45, 0.4, 0.3)
 		overlay.draw_circle(p2, maxf(2.0, cell_px * 0.6), kc)
+	if not surface and CFG.climb_glow:
+		# лианы и лестницы на уступах: чёрточка вдоль стены уступа
+		for cz: Dictionary in climbs:
+			var ca: Vector2i = cz["a"]
+			if not _inb(ca.x, ca.y) or explored[_idx(ca.x, ca.y)] == 0:
+				continue
+			var dd: Vector2i = cz["dir"]
+			var pc2 := origin + (Vector2(ca) + Vector2(0.5, 0.5) + Vector2(dd) * 0.45) * cell_px
+			if not big_map and not clip.has_point(pc2):
+				continue
+			var sd := Vector2(dd.y, -dd.x) * maxf(2.5, cell_px * 0.7)
+			overlay.draw_line(pc2 - sd, pc2 + sd, CFG.climb_glow_color, maxf(2.0, cell_px * 0.35))
 	if surface:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		for mk: Dictionary in surf_marks:

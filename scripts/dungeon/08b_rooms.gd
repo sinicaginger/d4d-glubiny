@@ -815,6 +815,7 @@ func _spawn_climbs() -> void:
 		_spawn_climb(cz)
 
 func _spawn_climb(cz: Dictionary) -> void:
+	_climb_glow(cz)
 	if true:
 		var a: Vector2i = cz["a"]
 		var d: Vector2i = cz["dir"]
@@ -852,6 +853,32 @@ func _spawn_climb(cz: Dictionary) -> void:
 		var edge := _cc(a) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.06)
 		mi.position = Vector3(edge.x, bottom + hgt * 0.5, edge.z)
 		mi.rotation.y = atan2(float(d.x), float(d.y))
+		world_root.add_child(mi)
+
+# лиана/лестница видна в темноте: по краям светящиеся направляющие (game_config climb_glow), на карте — отметка
+var _climb_glow_mat: StandardMaterial3D
+
+func _climb_glow(cz: Dictionary) -> void:
+	if not CFG.climb_glow:
+		return
+	if _climb_glow_mat == null:
+		_climb_glow_mat = StandardMaterial3D.new()
+		_climb_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_climb_glow_mat.albedo_color = CFG.climb_glow_color
+	var a: Vector2i = cz["a"]
+	var d: Vector2i = cz["dir"]
+	var bottom: float = cz["bottom"]
+	var hgt: float = float(cz["top"]) - bottom + 0.6
+	var edge := _cc(a) + Vector3(d.x, 0, d.y) * (CELL * 0.5 - 0.1)
+	var side := Vector3(d.y, 0, -d.x)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.06, hgt, 0.06)
+	bm.material = _climb_glow_mat
+	for sx in [-1.0, 1.0]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = bm
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = edge + side * 0.5 * sx + Vector3(0, bottom + hgt * 0.5, 0)
 		world_root.add_child(mi)
 
 # Ступени марша: невидимая наклонная плоскость (по ней ходят герой и физика) и ступени по 4 на клетку.
