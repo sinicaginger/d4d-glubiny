@@ -242,75 +242,30 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	var hpx := 16.0
 	var by := 0.0
 	var gc: Color = biome.get("glow", Color.WHITE)
+	# картинка по таблице scripts/common/mob_sprites.gd (bat.png / slime.png — свои, если лежат в sprites/)
+	if kind != "boss":
+		var row: Array = MobSprites.row(kind)
+		tex = _tex(row[0], row[1])
+		px = row[2]
+		hpx = row[3]
+		by = row[4]
 	match kind:
 		"bat":
-			tex = tex_bat if tex_bat != null else _tex("ghost", {"W": Color(0.4, 0.35, 0.5)})
-			px = 0.035 if tex_bat != null else 0.06
-			hpx = 32.0 if tex_bat != null else 16.0
-			by = 1.3
+			if tex_bat != null:
+				tex = tex_bat
+				px = 0.035
+				hpx = 32.0
 		"slime":
-			tex = tex_slime if tex_slime != null else _tex("ghost", {"W": Color(0.3, 0.9, 0.4)})
-			px = 0.045 if tex_slime != null else 0.07
-			hpx = 32.0 if tex_slime != null else 16.0
-		"rat":
-			tex = _tex("rat")
-			px = 0.06
-		"spider":
-			tex = _tex("spider")
-			px = 0.065
-		"ghost":
-			tex = _tex("ghost")
-			px = 0.075
-			by = 0.5
-		"skeleton":
-			tex = _tex("skeleton")
-			px = 0.075
-			hpx = 24.0
-		"archer":
-			tex = _tex("goblin")
-			px = 0.065
-			hpx = 24.0
+			if tex_slime != null:
+				tex = tex_slime
+				px = 0.045
+				hpx = 32.0
 		"ogre":
-			tex = _tex("ogre")
-			px = 0.11
-			hpx = 24.0
 			e["rad"] = 0.7
-		"shroom":
-			tex = _tex("mushroom", {"R": Color(0.75, 0.3, 0.9), "W": Color(0.95, 0.9, 0.7)})
-			px = 0.07
 		"beetle":
-			tex = _tex("spider", {"B": Color(0.25, 0.4, 0.3), "e": Color(1.0, 0.85, 0.2)})
-			px = 0.08
 			e["rad"] = 0.5
-		"drowned":
-			tex = _tex("skeleton", {"W": Color(0.45, 0.7, 0.65), "e": Color(0.6, 1.0, 1.0)})
-			px = 0.078
-			hpx = 24.0
-		"imp":
-			tex = _tex("demon", {"S": Color(0.85, 0.25, 0.15), "C": Color(0.3, 0.08, 0.05), "e": Color(1, 0.9, 0.3)})
-			px = 0.05
-			hpx = 24.0
-		"fire_el":
-			tex = _tex("orb", {"O": Color(1.0, 0.45, 0.1), "L": Color(1.0, 0.9, 0.4), "D": Color(0.6, 0.15, 0.05)})
-			px = 0.07
-			by = 0.6
 		"golem":
-			tex = _tex("ogre", {"O": Color(0.5, 0.5, 0.52), "L": Color(0.65, 0.65, 0.68), "B": Color(0.3, 0.3, 0.32), "e": Color(1.0, 0.5, 0.1)})
-			px = 0.12
-			hpx = 24.0
 			e["rad"] = 0.75
-		"cultist":
-			tex = _tex("goblin", {"G": Color(0.45, 0.25, 0.6), "L": Color(0.6, 0.4, 0.75), "B": Color(0.2, 0.1, 0.25), "e": Color(1.0, 0.3, 0.3)})
-			px = 0.068
-			hpx = 24.0
-		"necro":
-			tex = _tex("skeleton", {"W": Color(0.7, 0.55, 0.85), "e": Color(0.4, 1.0, 0.5)})
-			px = 0.08
-			hpx = 24.0
-		"wraith":
-			tex = _tex("ghost", {"W": Color(0.35, 0.3, 0.45)})
-			px = 0.085
-			by = 0.3
 		"boss":
 			hpx = 24.0
 			e["rad"] = 0.85

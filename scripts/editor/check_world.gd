@@ -32,6 +32,7 @@ func _run() -> void:
 		var zn := "%s «%s»" % [z.resource_path.get_file(), String(z.get("title"))]
 		print("%s: с %d%% пути, ур. %d, стай %d, деревни: %s" % [zn, int(float(z.get("from")) * 100.0), int(z.get("level")), int(z.get("packs")),
 			", ".join([String(z.get("village"))] + Array(z.get("more_villages"))) if String(z.get("village")) != "" else "нет"])
+		print("   враги на полях (mobs): %s; босс: %s" % [", ".join(Array(z.get("mobs"))), String(z.get("boss")) if String(z.get("boss")) != "" else "нет"])
 		if Array(z.get("mobs")).is_empty():
 			_w("%s: список mobs пуст — врагов на полях не будет" % zn)
 		for m: String in z.get("mobs"):
@@ -99,7 +100,7 @@ func _biome(where: String, b: Resource, ids: Dictionary, used_trees: Dictionary)
 			continue
 		names.append(String(t.get("title")))
 		used_trees[t.resource_path] = int(used_trees.get(t.resource_path, 0)) + 1
-	print("   биом «%s»: деревья %s (шанс %.3f), простые валуны %.3f, мобы: %s" % [String(b.get("title")),
+	print("   биом «%s»: деревья %s (шанс %.3f), простые валуны %.3f, враги лагерей: %s" % [String(b.get("title")),
 		", ".join(names) if not names.is_empty() else "нет", float(b.get("tree_chance")), float(b.get("boulder_chance")), ", ".join(Array(b.get("mobs")))])
 	var rl: Array = b.get("rocks") if b.get("rocks") != null else []
 	var rnames: Array[String] = []

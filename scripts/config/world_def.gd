@@ -78,6 +78,10 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var cirrus_alpha := 0.55    ## их прозрачность
 
 @export_group("Биомы")
+## Биомы ЕСТЬ И В ЗЕМЛЯХ: у каждого файла config/zones/*.tres своё поле biome (вид этой земли) — открой землю,
+## разверни biome. Этот список — только биомы «по шуму» для земель без своего биома.
+## Враги на полях берутся из mobs ЗЕМЛИ (config/zones), а mobs биома — только для лагерей.
+## Весь список: открой scripts/editor/check_world.gd → File → Run (в Output все земли, биомы и враги)
 @export var biomes: Array[SurfaceBiomeDef] = []
 
 @export_group("Открытый мир")
@@ -148,6 +152,17 @@ extends Resource
 ## Выкл — как раньше (любые враги, пещеры и материалы)
 @export var quests_by_level := true
 @export_range(0, 10) var quest_level_ahead := 2
+
+@export_group("Места на карте: вкл/выкл")
+## галочки: снял — этих мест на карте нет вовсе (количество ниже в своих группах остаётся, как было)
+@export var on_hill_chests := true                        ## сундуки на вершинах холмов
+@export var on_peak_chests := true                        ## сундуки на неприступных вершинах (за лазание)
+@export var on_camps := true                              ## лагеря врагов
+@export var on_start_pois := true                         ## лагерь и сундуки стартовой земли
+@export var on_towers := true                             ## смотровые вышки
+@export var on_shrines := true                            ## святилища
+@export var on_ruins := true                              ## руины со стражем
+@export var on_field_bosses := true                       ## боссы земель (ZoneDef.boss) в открытом поле
 
 @export_group("Находки на поверхности")
 ## сундуки на вершинах холмов: видно издалека и на карте, лезть — награда. Открытые не появляются снова

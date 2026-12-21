@@ -2718,7 +2718,7 @@ func _surf_pois() -> void:
 	tops.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var placed: Array[Vector2i] = []
 	for t: Array in tops:
-		if placed.size() >= wd.hill_chests:
+		if placed.size() >= (wd.hill_chests if wd.on_hill_chests else 0):
 			break
 		var c: Vector2i = t[1]
 		var near := false
@@ -2731,7 +2731,7 @@ func _surf_pois() -> void:
 		placed.append(c)
 		_poi_chest(c, _poi_quality(c))
 	# вершины, куда пешком не дойти: сундук-награда за лазание по скалам
-	if CFG.wall_climb and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
+	if CFG.wall_climb and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
 		var peaks: Array = []
 		for y in range(4, MAP_H - 4, 2):
 			for x in range(4, MAP_W - 4, 2):
@@ -2768,7 +2768,7 @@ func _surf_pois() -> void:
 	var camps := 0
 	var tries := 0
 	var keep_fl := floor_level
-	while camps < wd.camps and tries < 4000:
+	while wd.on_camps and camps < wd.camps and tries < 4000:
 		tries += 1
 		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0:
@@ -2797,7 +2797,7 @@ func _surf_pois() -> void:
 func _surf_start_pois(placed: Array[Vector2i]) -> void:
 	var wd := _wdef()
 	var zs := _lands()
-	if zs.is_empty():
+	if zs.is_empty() or not wd.on_start_pois:
 		return
 	var z0: ZoneDef = zs[0]
 	var t1: float = (zs[1] as ZoneDef).from if zs.size() > 1 else 0.3
@@ -3090,7 +3090,7 @@ func _surf_landmarks() -> void:
 		taken.append(cv["cell"])
 	# вышки: самые высокие места, далеко друг от друга
 	var towers: Array = []
-	for k in wd.towers:
+	for k in (wd.towers if wd.on_towers else 0):
 		var best := Vector2i(-1, -1)
 		var bsc := -INF
 		for t in 500:
@@ -3110,7 +3110,7 @@ func _surf_landmarks() -> void:
 	# святилища и руины: случайные ровные места вне деревни
 	var placed := 0
 	for t in 3000:
-		if placed >= wd.shrines:
+		if placed >= (wd.shrines if wd.on_shrines else 0):
 			break
 		var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
@@ -3121,7 +3121,7 @@ func _surf_landmarks() -> void:
 	placed = 0
 	var keep_fl := floor_level
 	for t in 3000:
-		if placed >= wd.ruins:
+		if placed >= (wd.ruins if wd.on_ruins else 0):
 			break
 		var c := Vector2i(rng.randi_range(6, MAP_W - 7), rng.randi_range(6, MAP_H - 7))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _reach(c) or not _surf_far(c, taken, 22.0):
@@ -3610,6 +3610,8 @@ func _surf_zone_mobs() -> void:
 
 # босс земель: стоит у дальнего края своей земли, крупный, видно издалека. Убитый не возвращается (у героя)
 func _surf_field_bosses() -> void:
+	if not _wdef().on_field_bosses:
+		return
 	var zs := _lands()
 	var keep_fl := floor_level
 	for zi in zs.size():

@@ -11,7 +11,7 @@ extends Resource
 @export var biome: SurfaceBiomeDef
 @export_range(1, 80) var level := 1                       ## уровень врагов у начала земли
 @export_range(0, 20) var level_span := 3                  ## к дальнему краю земли враги сильнее на столько уровней
-@export var mobs: Array[String] = ["slime", "rat"]        ## id врагов из config/enemies (повтор = чаще)
+@export var mobs: Array[String] = ["slime", "rat"]        ## враги на полях этой земли: id из config/enemies (повтор = чаще)
 @export_range(0, 200) var packs := 10                     ## стай в этой земле (× mob_density из world.tres)
 
 @export_group("Деревня")

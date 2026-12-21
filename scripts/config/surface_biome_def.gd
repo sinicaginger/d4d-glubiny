@@ -35,7 +35,7 @@ extends Resource
 @export_range(0.0, 0.5, 0.01) var boulder_chance := 0.0   ## доля клеток с простым валуном-коробкой (свои камни — группа «Камни»)
 @export_range(0.0, 0.5, 0.005) var flowers := 0.03         ## цветы (вблизи): доля мест
 @export_range(0.0, 0.5, 0.005) var grass_tufts := 0.06     ## пучки травы (вблизи): доля мест
-@export var mobs: Array[String] = ["rat", "slime"]        ## id врагов из config/enemies (повтор = чаще)
+@export var mobs: Array[String] = ["rat", "slime"]        ## враги ЛАГЕРЕЙ этого биома (id из config/enemies). Враги на полях — в mobs земли (config/zones)
 @export_range(0, 20) var packs := 4                       ## стай на биом за один выход на поверхность
 @export_range(0, 10) var danger := 0                      ## сила врагов: как на этаже 1 + danger
 
