@@ -937,6 +937,108 @@ func _surf_clouds() -> void:
 			mi.position = c
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# ───── ЗВЁЗДЫ: купол вокруг камеры (чуть ближе дальней границы прорисовки), за облаками и горами ─────
+# Сколько видно — по фазам суток (day_cycle «Звёзды»): мерцающие звёзды разной яркости и Млечный путь.
+var _stars_mi: MeshInstance3D = null
+var _stars_mat: ShaderMaterial = null
+
+func _stars_set(amount: float, milky: float) -> void:
+	if amount <= 0.001 and milky <= 0.001:
+		if _stars_mi != null and is_instance_valid(_stars_mi):
+			_stars_mi.visible = false
+		return
+	if _stars_mi == null or not is_instance_valid(_stars_mi):
+		_stars_build()
+	_stars_mi.visible = surface
+	_stars_mat.set_shader_parameter("amount", amount)
+	_stars_mat.set_shader_parameter("milky", milky)
+
+func _stars_follow() -> void:
+	if _stars_mi != null and is_instance_valid(_stars_mi) and _stars_mi.visible and cam != null:
+		_stars_mi.global_position = cam.global_position
+		var r := maxf(50.0, cam.far * 0.92)
+		_stars_mi.scale = Vector3(r, r, r)
+
+func _stars_build() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_front, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
+uniform float amount = 1.0;
+uniform float milky = 0.5;
+uniform float density = 0.22;
+uniform float star_size = 0.2;
+uniform vec3 star_col : source_color = vec3(1.0, 0.97, 0.9);
+uniform vec3 star_col2 : source_color = vec3(0.7, 0.82, 1.0);
+uniform vec3 milky_col : source_color = vec3(0.55, 0.5, 0.85);
+uniform vec3 milky_axis = vec3(0.35, 0.5, 0.79);
+uniform float meteor_every = 7.0;   // падающая звезда раз в столько секунд (0 — нет)
+varying vec3 dir;
+void vertex() { dir = VERTEX; }
+float h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vn(vec3 p) {
+	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+vec3 stars(vec3 d, float scale, float dens, float sz) {
+	vec3 p = d * scale; vec3 cell = floor(p); vec3 f = fract(p) - 0.5;
+	float r = h3(cell);
+	if (r > dens) return vec3(0.0);
+	vec3 o = (vec3(h3(cell + 1.7), h3(cell + 3.1), h3(cell + 5.3)) - 0.5) * 0.5;
+	float br = h3(cell + 9.1);
+	float dd = length(f - o);
+	float core = smoothstep(sz, 0.0, dd);
+	float tw = 0.65 + 0.35 * sin(TIME * (1.5 + 4.0 * br) + r * 60.0);
+	// крупные звёзды — с лучиками-крестиком, как в аниме
+	vec3 q = abs(f - o);
+	float crs = (smoothstep(0.03, 0.0, q.x) + smoothstep(0.03, 0.0, q.y) + smoothstep(0.03, 0.0, q.z)) * smoothstep(0.45, 0.0, dd) * step(0.92, br);
+	return mix(star_col2, star_col, br) * (core * (0.7 + br * 2.2) + crs * 0.9) * tw;
+}
+void fragment() {
+	vec3 d = normalize(dir);
+	float up = smoothstep(-0.03, 0.22, d.y);
+	float b = 1.0 - abs(dot(d, normalize(milky_axis)));
+	float n = vn(d * 6.0) * 0.6 + vn(d * 14.0) * 0.3 + vn(d * 30.0) * 0.1;
+	float band = pow(smoothstep(0.82, 1.0, b), 1.5) * smoothstep(0.35, 0.75, n);
+	vec3 c = stars(d, 90.0, density, star_size) + stars(d, 190.0, density + band * 0.45, star_size * 1.2) * 0.8;
+	c += milky_col * band * milky * 0.8;
+	if (meteor_every > 0.0) {
+		// падающая звезда: короткий росчерк по дуге, в случайном месте неба
+		float k = floor(TIME / meteor_every);
+		float t = (TIME - k * meteor_every) / 0.9;
+		if (t < 1.0) {
+			vec3 a = normalize(vec3(h3(vec3(k, 1.3, 7.1)) - 0.5, 0.45 + 0.4 * h3(vec3(k, 2.9, 3.3)), h3(vec3(k, 5.1, 1.7)) - 0.5));
+			vec3 side = normalize(cross(a, vec3(0.0, 1.0, 0.0)));
+			vec3 bb = normalize(mix(side, vec3(0.0, -1.0, 0.0), 0.35));
+			bb = normalize(bb - a * dot(bb, a));
+			vec3 nrm = cross(a, bb);
+			float off = abs(dot(d, nrm));
+			float ang = atan(dot(d, bb), dot(d, a));
+			float head = t * 0.35;
+			float tail = head - 0.12;
+			float on = step(tail, ang) * step(ang, head) * smoothstep(0.0025, 0.0, off);
+			c += vec3(1.0, 0.95, 0.85) * on * smoothstep(tail, head, ang) * sin(t * 3.14159) * 2.0;
+		}
+	}
+	ALBEDO = c * amount * up;
+}
+"""
+	_stars_mat = ShaderMaterial.new()
+	_stars_mat.shader = sh
+	_stars_mat.render_priority = -100
+	var sp := SphereMesh.new()
+	sp.radius = 1.0
+	sp.height = 2.0
+	sp.radial_segments = 48
+	sp.rings = 24
+	_stars_mi = MeshInstance3D.new()
+	_stars_mi.mesh = sp
+	_stars_mi.material_override = _stars_mat
+	_stars_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stars_mi.extra_cull_margin = 16384.0
+	world_root.add_child(_stars_mi)
+
 # Анимешные облака: кучевые из гладких шаров, низ срезан ровно, свет — в две краски (белая и сиреневая тень)
 # с мягкой границей. Солнце и его цвет берутся из сцены, поэтому на закате облака розовеют, ночью темнеют.
 var _cloud_mat: ShaderMaterial
@@ -955,13 +1057,17 @@ uniform float sun_tint = 0.3;   // сколько цвета солнца бер
 uniform vec3 warm_col : source_color = vec3(1.0, 0.78, 0.7);
 uniform float warm = 0.5;
 uniform float bright = 0.75;
+uniform float flat_amt = 0.0;       // ночью: ровный цвет без объёма (day_cycle «Облака ночью»)
+uniform vec3 flat_top : source_color = vec3(0.36, 0.4, 0.6);
+uniform vec3 flat_bottom : source_color = vec3(0.16, 0.18, 0.32);
 varying float hgt;
 void vertex() {
 	hgt = VERTEX.y;
 }
 void fragment() {
 	// низ облака темнее: плоское дно и нижние бока — в тени
-	ALBEDO = mix(shade_col * 0.85, vec3(1.0), smoothstep(0.0, 30.0, hgt));
+	ALBEDO = mix(shade_col * 0.85, vec3(1.0), smoothstep(0.0, 30.0, hgt)) * (1.0 - flat_amt);
+	EMISSION = mix(flat_bottom, flat_top, smoothstep(0.0, 40.0, hgt)) * flat_amt;
 	ROUGHNESS = 1.0;
 }
 void light() {
@@ -971,7 +1077,7 @@ void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float band = exp(-pow((nl - 0.27) / 0.16, 2.0)) * warm;   // тёплая полоса у границы света
 	vec3 c = mix(mix(shade_col, lit_col, t), warm_col, band * 0.8);
-	DIFFUSE_LIGHT += c * lc * ATTENUATION / PI * bright;
+	DIFFUSE_LIGHT += c * lc * ATTENUATION / PI * bright * (1.0 - flat_amt);
 }
 """
 		_cloud_mat = ShaderMaterial.new()

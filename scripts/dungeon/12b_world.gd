@@ -1001,6 +1001,7 @@ func _world_tick(delta: float) -> void:
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	_day_tick(delta)
+	_stars_follow()
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()
@@ -1078,6 +1079,12 @@ func _phase_vals(ph: DayPhaseDef) -> Dictionary:
 	out["cs"] = ph.cloud_shade if own else wd.cloud_shade
 	out["cw"] = ph.cloud_warm if own else wd.cloud_warm
 	out["cb"] = ph.cloud_bright if own else wd.cloud_bright
+	var real := ph != null and not ph.use_scene
+	out["cf"] = ph.cloud_flat if real else 0.0
+	out["cft"] = ph.cloud_flat_top if real else Color(0.36, 0.4, 0.6)
+	out["cfb"] = ph.cloud_flat_bottom if real else Color(0.16, 0.18, 0.32)
+	out["st"] = ph.stars if real else 0.0
+	out["mw"] = ph.milky_way if real else 0.0
 	return out
 
 func _phase_vals0(ph: DayPhaseDef) -> Dictionary:
@@ -1228,6 +1235,10 @@ func _day_tick(delta: float) -> void:
 		cm.set_shader_parameter("shade_col", v["cs"])
 		cm.set_shader_parameter("warm_col", v["cw"])
 		cm.set_shader_parameter("bright", float(v["cb"]))
+		cm.set_shader_parameter("flat_amt", float(v["cf"]))
+		cm.set_shader_parameter("flat_top", v["cft"])
+		cm.set_shader_parameter("flat_bottom", v["cfb"])
+	_stars_set(float(v["st"]), float(v["mw"]))
 	var cim: ShaderMaterial = get("_cirrus_mat")
 	if cim != null:
 		cim.set_shader_parameter("col", v["cl"])
