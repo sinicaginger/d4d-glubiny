@@ -10,23 +10,60 @@ static func _cols(d: HeroLookDef) -> Array:
 	return [Color.BLACK, d.skin, d.hair, d.eyes, d.shirt, d.trim, d.pants, d.boots, d.glove_color, d.belt_color,
 		Color(0.97, 0.96, 0.94), d.skin.lerp(Color(1.0, 0.45, 0.5), 0.45), d.skin.darkened(0.45)]
 
-## коробка с центром c и размером sz (м), цвет v. Углы скругляются на round
-static func box(g: VoxGrid, c: Vector3, sz: Vector3, v: int, rnd: float, over := true) -> void:
-	var a := g.cell(c - sz * 0.5 + Vector3.ONE * g.s * 0.5)
-	var b := g.cell(c + sz * 0.5 - Vector3.ONE * g.s * 0.5)
-	var n := Vector3i(b.x - a.x, b.y - a.y, b.z - a.z)
+## тело из кубиков с центром c и размером sz (м), цвет v. В плане — многоугольник из sides сторон
+## (4 — коробка, 6 — шестигранник, 8 — восьмигранник, 12+ — почти круг); bevel — пояса скосов сверху и снизу
+## (0 — прямые стенки, 1 — фаска, 2–4 — всё круглее). keep(p) — дополнительный отбор кубиков (p от центра)
+static func shape(g: VoxGrid, c: Vector3, sz: Vector3, v: int, sides := 4, bevel := 0, over := true, keep := Callable()) -> void:
+	var hx := maxf(sz.x * 0.5, g.s * 0.5) + 0.001
+	var hy := maxf(sz.y * 0.5, g.s * 0.5) + 0.001
+	var hz := maxf(sz.z * 0.5, g.s * 0.5) + 0.001
+	var S := maxi(3, sides)
+	var ns: Array[Vector2] = []
+	for k in S:
+		var an := TAU * float(k) / float(S)
+		ns.append(Vector2(cos(an), sin(an)))
+	var lats: Array[Vector2] = []
+	for i in bevel:
+		var la := PI * 0.5 * float(i + 1) / float(bevel + 1)
+		lats.append(Vector2(cos(la), sin(la)))
+	var a := g.cell(c - Vector3(hx, hy, hz))
+	var b := g.cell(c + Vector3(hx, hy, hz))
 	for iy in range(a.y, b.y + 1):
 		for iz in range(a.z, b.z + 1):
 			for ix in range(a.x, b.x + 1):
-				if rnd > 0.0 and n.x > 1 and n.z > 1:
-					# скругление: кубики вне «суперэллипса» не ставятся. rnd 0 — коробка, 1 — почти шар
-					var e := lerpf(16.0, 2.0, clampf(rnd, 0.0, 1.0))
-					var px := absf((float(ix - a.x) + 0.5) / float(n.x + 1) * 2.0 - 1.0)
-					var pz := absf((float(iz - a.z) + 0.5) / float(n.z + 1) * 2.0 - 1.0)
-					var py := absf((float(iy - a.y) + 0.5) / float(n.y + 1) * 2.0 - 1.0) if n.y > 1 else 0.0
-					if pow(px, e) + pow(pz, e) + (pow(py, e) if rnd > 0.3 else 0.0) > 1.0:
-						continue
+				var p := g.pos(ix, iy, iz) - c
+				var qy := absf(p.y / hy)
+				if qy > 1.0:
+					continue
+				var qx := p.x / hx
+				var qz := p.z / hz
+				var r := -1e9
+				for n in ns:
+					r = maxf(r, qx * n.x + qz * n.y)
+				if r > 1.0:
+					continue
+				var out := false
+				for l in lats:
+					if r * l.x + qy * l.y > 1.0:
+						out = true
+						break
+				if out or (keep.is_valid() and not keep.call(p)):
+					continue
 				g.vset(ix, iy, iz, v, over)
+
+## простая коробка из кубиков
+static func box(g: VoxGrid, c: Vector3, sz: Vector3, v: int, over := true) -> void:
+	shape(g, c, sz, v, 4, 0, over)
+
+## поставить кубик цвета v на лицо: первый кубик кожи спереди (z+) в точке x, y — глаза ложатся на любую форму головы
+static func face(g: VoxGrid, x: float, y: float, v: int) -> void:
+	var cl := g.cell(Vector3(x, y, 0.0))
+	for iz in range(g.w - 1, -1, -1):
+		var o := g.vget(cl.x, cl.y, iz)
+		if o != 0:
+			if o == SKIN:
+				g.vset(cl.x, cl.y, iz, v)
+			return
 
 static func _grid(d: HeroLookDef, half: float, up: float, down: float) -> VoxGrid:
 	var g := VoxGrid.new()
@@ -63,12 +100,9 @@ static func apply(model: Node, d: HeroLookDef, mat: Material) -> void:
 		done[bn] = true
 		var mi := MeshInstance3D.new()
 		mi.name = "HeroVox"
-		if d.style == 1:
-			mi.mesh = HeroPoly.part(sk, bn, d, mat)   # гранёный (low-poly)
-		else:
-			var g := _part(sk, bn, d)
-			if g != null:
-				mi.mesh = g.mesh(cols, mat, d.shade, false)
+		var g := _part(sk, bn, d)
+		if g != null:
+			mi.mesh = g.mesh(cols, mat, d.shade, false)
 		if mi.mesh == null:
 			mi.free()
 			continue
@@ -84,118 +118,121 @@ static func _find_skel(n: Node) -> Skeleton3D:
 	return null
 
 static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
-	var r := d.round_corners
 	var v := d.voxel
-	var hips := _bone_y(sk, "hips")
+	var bs := d.body_sides
+	var bb := d.body_bevel
+	var ls := d.limb_sides
+	var lb := d.limb_bevel
 	var spine := _bone_y(sk, "spine")
 	var chest := _bone_y(sk, "chest")
 	var head := _bone_y(sk, "head")
-	var side := 1.0 if bn.ends_with(".L") else -1.0
 	match bn:
 		"hips":
 			var g := _grid(d, maxf(d.hips_width, 0.5), 0.3, 0.9)
-			box(g, Vector3(0, -0.02, 0), Vector3(d.hips_width, 0.18, d.torso_depth * 0.95), PANTS, r)
+			shape(g, Vector3(0, -0.02, 0), Vector3(d.hips_width, 0.18, d.torso_depth * 0.95), PANTS, bs, bb)
 			if d.skirt:
 				var sl := d.skirt_length
 				var n := maxi(1, int(sl / v))
 				for i in n + 1:
 					var t := float(i) / float(n)
 					var w := d.hips_width + 0.04 + t * sl * 0.3
-					box(g, Vector3(0, 0.04 - t * sl, 0), Vector3(w, v, d.torso_depth + 0.04 + t * sl * 0.25), TRIM, 0.6)
+					shape(g, Vector3(0, 0.04 - t * sl, 0), Vector3(w, v, d.torso_depth + 0.04 + t * sl * 0.25), TRIM, bs, 0)
 			if d.cape:
 				var cl := d.cape_length
-				box(g, Vector3(0, -cl * 0.5 + 0.1, -d.torso_depth * 0.5 - v), Vector3(d.torso_width * 1.05, cl, v), TRIM, 0.0)
+				box(g, Vector3(0, -cl * 0.5 + 0.1, -d.torso_depth * 0.5 - v), Vector3(d.torso_width * 1.05, cl, v), TRIM)
 			return g
 		"spine":
 			var h := chest.y - spine.y + 0.02
 			var g := _grid(d, 0.4, h + 0.1, 0.1)
-			box(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width * 0.85, h, d.torso_depth * 0.95), SHIRT, r)
+			shape(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width * 0.85, h, d.torso_depth * 0.95), SHIRT, bs, 0)
 			if d.belt:
-				box(g, Vector3(0, 0.0, 0), Vector3(d.torso_width * 0.88 + v, 0.06, d.torso_depth + v), BELT, r)
+				shape(g, Vector3(0, 0.0, 0), Vector3(d.torso_width * 0.88 + v * 2.0, 0.06, d.torso_depth + v * 2.0), BELT, bs, 0)
 			return g
 		"chest":
 			var h := head.y - chest.y
 			var g := _grid(d, 0.45, h + 0.15, 0.05)
-			box(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width, h, d.torso_depth), SHIRT, r)
+			shape(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width, h, d.torso_depth), SHIRT, bs, bb)
 			if d.collar:
-				box(g, Vector3(0, h, 0), Vector3(d.head_size.x * 0.75, v * 1.5, d.torso_depth + v), TRIM, 0.6)
+				shape(g, Vector3(0, h, 0), Vector3(d.head_size.x * 0.75, v * 2.0, d.torso_depth + v * 2.0), TRIM, bs, 0)
 			return g
 		"head":
 			var hs := d.head_size
 			var t := float(d.hair_thick) * v
 			var g := _grid(d, maxf(hs.x, hs.z) * 0.5 + t + 0.25, hs.y + t + 0.3, maxf(d.hair_length, 0.0) + 0.2)
-			box(g, Vector3(0, hs.y * 0.5, 0), hs, SKIN, r * 0.6)
-			var fz := hs.z * 0.5 + v * 0.3
+			shape(g, Vector3(0, hs.y * 0.5, 0), hs, SKIN, d.head_sides, d.head_bevel)
 			var ey := hs.y * (0.2 + 0.6 * d.eye_height)
 			for sx in [-1.0, 1.0]:
 				for i in d.eye_w:
 					for j in d.eye_h:
-						g.put(Vector3(sx * d.eye_gap + float(i) * v * sx, ey + float(j) * v - float(d.eye_h - 1) * v * 0.5, fz - v * 0.5), EYES)
+						face(g, sx * (d.eye_gap + float(i) * v), ey + (float(j) - float(d.eye_h - 1) * 0.5) * v, EYES)
 				if d.eye_white:
 					for j in d.eye_h:
-						g.put(Vector3(sx * d.eye_gap - v * sx, ey + float(j) * v - float(d.eye_h - 1) * v * 0.5, fz - v * 0.5), WHITE)
+						face(g, sx * (d.eye_gap - v), ey + (float(j) - float(d.eye_h - 1) * 0.5) * v, WHITE)
 				if d.blush:
-					g.put(Vector3(sx * (d.eye_gap + v), ey - v * 2.0, fz - v * 0.5), BLUSH)
+					face(g, sx * (d.eye_gap + v * float(d.eye_w)), ey - v * (float(d.eye_h) * 0.5 + 1.0), BLUSH)
 			if d.mouth:
-				g.put(Vector3(-v * 0.5, hs.y * 0.18, fz - v * 0.5), MOUTH)
-				g.put(Vector3(v * 0.5, hs.y * 0.18, fz - v * 0.5), MOUTH)
+				for i in d.mouth_w:
+					face(g, (float(i) - float(d.mouth_w - 1) * 0.5) * v, hs.y * 0.18, MOUTH)
 			_hair(g, d, hs, t)
 			return g
 		"upper_arm.L", "upper_arm.R":
 			var l := absf(_bone_y(sk, "upper_arm" + bn.substr(9)).y - _bone_y(sk, "forearm" + bn.substr(9)).y)
 			var g := _grid(d, 0.2, 0.1, l + 0.1)
-			box(g, Vector3(0, -l * 0.5 + 0.02, 0), Vector3(d.arm_thick, l + 0.04, d.arm_thick), SHIRT if d.sleeves != 2 else SKIN, r)
+			shape(g, Vector3(0, -l * 0.5 + 0.02, 0), Vector3(d.arm_thick, l + 0.04, d.arm_thick), SHIRT if d.sleeves != 2 else SKIN, ls, lb)
 			return g
 		"forearm.L", "forearm.R":
 			var l := absf(_bone_y(sk, "forearm" + bn.substr(7)).y - _bone_y(sk, "hand" + bn.substr(7)).y)
 			var g := _grid(d, 0.2, 0.1, l + 0.1)
-			box(g, Vector3(0, -l * 0.5, 0), Vector3(d.arm_thick * 0.92, l, d.arm_thick * 0.92), SHIRT if d.sleeves == 1 else SKIN, r)
+			shape(g, Vector3(0, -l * 0.5, 0), Vector3(d.arm_thick * 0.92, l, d.arm_thick * 0.92), SHIRT if d.sleeves == 1 else SKIN, ls, lb)
 			return g
 		"hand.L", "hand.R":
 			var g := _grid(d, 0.15, 0.05, d.hand_size + 0.1)
-			box(g, Vector3(0, -d.hand_size * 0.5, 0), Vector3.ONE * d.hand_size, GLOVE if d.gloves else SKIN, r)
+			shape(g, Vector3(0, -d.hand_size * 0.5, 0), Vector3.ONE * d.hand_size, GLOVE if d.gloves else SKIN, ls, maxi(lb, 1))
 			return g
 		"thigh.L", "thigh.R":
 			var l := absf(_bone_y(sk, "thigh" + bn.substr(5)).y - _bone_y(sk, "shin" + bn.substr(5)).y)
 			var g := _grid(d, 0.2, 0.1, l + 0.1)
-			box(g, Vector3(0, -l * 0.5 + 0.03, 0), Vector3(d.leg_thick, l + 0.06, d.leg_thick * 1.05), PANTS, r)
+			shape(g, Vector3(0, -l * 0.5 + 0.03, 0), Vector3(d.leg_thick, l + 0.06, d.leg_thick * 1.05), PANTS, ls, lb)
 			return g
 		"shin.L", "shin.R":
 			var l := absf(_bone_y(sk, "shin" + bn.substr(4)).y - _bone_y(sk, "foot" + bn.substr(4)).y)
 			var g := _grid(d, 0.2, 0.1, l + 0.1)
-			box(g, Vector3(0, -l * 0.5, 0), Vector3(d.leg_thick * 0.93, l, d.leg_thick * 0.98), PANTS, r)
+			shape(g, Vector3(0, -l * 0.5, 0), Vector3(d.leg_thick * 0.93, l, d.leg_thick * 0.98), PANTS, ls, lb)
 			if d.boot_height > 0.0:
 				var bh := minf(d.boot_height, l)
-				box(g, Vector3(0, -l + bh * 0.5, 0), Vector3(d.leg_thick * 0.93 + v, bh, d.leg_thick * 0.98 + v), BOOTS, r)
+				shape(g, Vector3(0, -l + bh * 0.5, 0), Vector3(d.leg_thick * 0.93 + v * 2.0, bh, d.leg_thick * 0.98 + v * 2.0), BOOTS, ls, 0)
 			return g
 		"foot.L", "foot.R":
 			var fs := d.foot_size
 			var g := _grid(d, 0.25, 0.1, 0.2)
-			box(g, Vector3(0, -0.08 + fs.y * 0.5, fs.z * 0.5 - 0.08), fs, BOOTS, r * 0.6)
+			shape(g, Vector3(0, -0.08 + fs.y * 0.5, fs.z * 0.5 - 0.08), fs, BOOTS, 4, d.foot_bevel)
 			return g
 	return null
 
+## волосы — оболочка толщиной hair_thick кубиков вокруг головы той же формы: сверху вся, сзади до back_h,
+## по бокам до side_h, спереди — чёлка. Потом добавки по причёске (хвост, пучок, косички…)
 static func _hair(g: VoxGrid, d: HeroLookDef, hs: Vector3, t: float) -> void:
 	if d.hair_style == 0:
 		return
 	var v := d.voxel
 	var top := hs.y
-	# шапка волос сверху и сзади
-	box(g, Vector3(0, top + t * 0.5, -v * 0.5), Vector3(hs.x + t * 2.0, t, hs.z + t), HAIR, 0.5)
 	var back_h := hs.y * (0.55 if d.hair_style == 1 else 1.0)
-	box(g, Vector3(0, top - back_h * 0.5, -hs.z * 0.5 - t * 0.5), Vector3(hs.x + t * 2.0, back_h, t), HAIR, 0.3)
 	var side_h := hs.y * (0.35 if d.hair_style == 1 else 0.8)
-	for sx in [-1.0, 1.0]:
-		box(g, Vector3(sx * (hs.x * 0.5 + t * 0.5), top - side_h * 0.5, -hs.z * 0.15), Vector3(t, side_h, hs.z * 0.7), HAIR, 0.3)
-	if d.bangs:
-		box(g, Vector3(0, top - v * 1.0, hs.z * 0.5 + t * 0.5 - v * 0.2), Vector3(hs.x + t, v * 2.0, t), HAIR, 0.3)
+	var front_h := v * 2.0 if d.bangs else 0.0
+	var cy := hs.y * 0.5
+	var zr := hs.z * 0.5 + t
+	var keep := func(p: Vector3) -> bool:
+		var zt := clampf(p.z / zr * 0.5 + 0.5, 0.0, 1.0)
+		var lim := lerpf(back_h, side_h, zt * 2.0) if zt < 0.5 else lerpf(side_h, front_h, (zt - 0.5) * 2.0)
+		return top - (p.y + cy) < lim
+	shape(g, Vector3(0, cy, 0), hs + Vector3.ONE * t * 2.0, HAIR, d.head_sides, d.head_bevel, false, keep)
 	var hl := d.hair_length
 	match d.hair_style:
 		3:   # длинные: сзади ниже головы
 			if hl > 0.0:
-				box(g, Vector3(0, -hl * 0.5, -hs.z * 0.5 - t * 0.5), Vector3(hs.x + t * 1.5, hl, t * 1.5), HAIR, 0.4)
+				shape(g, Vector3(0, -hl * 0.5, -hs.z * 0.5 - t * 0.5), Vector3(hs.x + t * 1.5, hl, t * 1.5), HAIR, d.head_sides, 0, false)
 		4:   # хвост: от затылка вниз
-			box(g, Vector3(0, top * 0.75, -hs.z * 0.5 - t - v), Vector3(v * 3.0, v * 3.0, v * 2.0), HAIR, 0.5)
+			box(g, Vector3(0, top * 0.75, -hs.z * 0.5 - t - v), Vector3(v * 3.0, v * 3.0, v * 2.0), HAIR, false)
 			if hl > 0.0:
 				g.line(Vector3(0, top * 0.7, -hs.z * 0.5 - t - v * 1.5), Vector3(0, top * 0.7 - hl, -hs.z * 0.5 - t - v * 3.0), v * 1.4, v * 0.8, HAIR)
 		5:   # пучок на макушке

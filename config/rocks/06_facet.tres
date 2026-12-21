@@ -17,3 +17,4 @@ flat_top = 0.15
 moss = 0.3
 spots = 0.08
 shade = 0.12
+voxel_mul = 0.5

@@ -3681,15 +3681,7 @@ func _surf_rocks() -> void:
 			var bi := mini(surf_bmap[_idx(x, y)], _surf_biomes().size() - 1)
 			var rkey := rd.resource_path if rd.resource_path != "" else str(rd.get_instance_id())
 			var skey := "%s#%d" % [rkey, rng.randi() % nvar]
-			var pseed := hash("rock" + skey) + seed0
-			if rd.style == 1 and not shapes.has(skey):
-				var pm := RockGen.poly(rd, pseed, RockGen.colors(rd, b.cliff_color, b.grass_color), null)
-				var ab := pm.get_aabb() if pm != null else AABB()
-				ab = ab.intersection(AABB(Vector3(ab.position.x, 0.0, ab.position.z), Vector3(ab.size.x, 1000.0, ab.size.z)))
-				var bx := BoxShape3D.new()
-				bx.size = ab.size * Vector3(0.85, 1.0, 0.85)
-				shapes[skey] = [ab.get_center(), bx]
-			if rd.style != 1 and not grids.has(skey):
+			if not grids.has(skey):
 				var r2 := RandomNumberGenerator.new()
 				r2.seed = hash("rock" + skey) + seed0
 				var vg := RockGen.build(rd, r2, _pv())
@@ -3700,10 +3692,7 @@ func _surf_rocks() -> void:
 				shapes[skey] = [bb[1], bx]
 			var mkey := "%d|%s" % [bi, skey] if rd.biome_colors else skey
 			if not meshes.has(mkey):
-				if rd.style == 1:
-					meshes[mkey] = RockGen.poly(rd, pseed, RockGen.colors(rd, b.cliff_color, b.grass_color), _lk_mat)
-				else:
-					meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _lk_mat, rd.shade)
+				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _lk_mat, rd.shade)
 			if meshes[mkey] == null:
 				continue
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
