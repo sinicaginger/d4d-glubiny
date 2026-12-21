@@ -114,9 +114,147 @@ func load_game() -> void:
 		sv["cleared"] = {}
 
 func save_game() -> void:
+	if world_slot != "":
+		# в мире: всё — в файл мира, а настройки и «последний мир» — в общий файл
+		var wf := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
+		if wf:
+			wf.store_var(sv)
+		var g := _read(SAVE)
+		for k: String in GLOBAL_KEYS:
+			if sv.has(k):
+				g[k] = sv[k]
+		g["last_world"] = world_slot
+		var gf := FileAccess.open(SAVE, FileAccess.WRITE)
+		if gf:
+			gf.store_var(g)
+		return
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	if f:
 		f.store_var(sv)
+
+# ───── МИРЫ (как в Minecraft / Cube World): у каждого свой сид, настройки и герои ─────
+# Файл мира — user://worlds/<имя>.save (всё сохранение: герои, золото, открытые сундуки, карта).
+# В общем файле SAVE — настройки (мышь, обзор, экран) и имя последнего мира для «Продолжить».
+const WORLDS_DIR := "user://worlds"
+const GLOBAL_KEYS := ["sens", "fov", "full"]
+var world_slot := ""          # имя файла текущего мира ("" — не в мире)
+
+func _read(path: String) -> Dictionary:
+	if FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f:
+			var d: Variant = f.get_var()
+			if d is Dictionary:
+				return d
+	return {}
+
+func _world_path(slot: String) -> String:
+	return WORLDS_DIR.path_join(slot + ".save")
+
+func _slug(name: String) -> String:
+	var out := ""
+	for ch in name.strip_edges():
+		out += ch if ch.is_valid_identifier() or ch.is_valid_int() or ch.unicode_at(0) > 127 else "_"
+	return out if out != "" else "мир"
+
+## список миров: [{slot, name, seed, opts, time (unix), heroes}] — новые сверху
+func list_worlds() -> Array:
+	var out: Array = []
+	DirAccess.make_dir_recursive_absolute(WORLDS_DIR)
+	for f in DirAccess.get_files_at(WORLDS_DIR):
+		if not f.ends_with(".save"):
+			continue
+		var slot := f.get_basename()
+		var d := _read(_world_path(slot))
+		var w: Dictionary = d.get("world", {})
+		out.append({"slot": slot, "name": String(w.get("name", slot)), "seed": int(w.get("seed", 0)), "opts": w.get("opts", {}),
+			"time": FileAccess.get_modified_time(_world_path(slot)), "heroes": (d.get("heroes", {}) as Dictionary).size() if d.get("heroes") is Dictionary else 0,
+			"cls": int(w.get("cls", 0))})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) > int(b["time"]))
+	return out
+
+func last_world() -> String:
+	var g := _read(SAVE)
+	var slot := String(g.get("last_world", ""))
+	return slot if slot != "" and FileAccess.file_exists(_world_path(slot)) else ""
+
+## создать мир: opts — {seed, size, mob_density, mountains, cliffs, sky_islands}; сразу входим героем класса cls
+func new_world(name: String, opts: Dictionary, cls: int) -> void:
+	var slot := _slug(name)
+	var n := 2
+	while FileAccess.file_exists(_world_path(slot)):
+		slot = "%s_%d" % [_slug(name), n]
+		n += 1
+	leave_world()
+	var keep := {}
+	for k: String in GLOBAL_KEYS:
+		keep[k] = sv.get(k)
+	sv = default_save()
+	sv.merge(keep, true)
+	if int(opts.get("seed", 0)) == 0:
+		opts["seed"] = randi() % 999999 + 1
+	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts, "cls": cls}
+	world_slot = slot
+	save_game()
+	enter_world(slot, cls)
+
+## войти в мир (из «Продолжить» или списка миров); cls < 0 — тот класс, которым играли в последний раз
+func enter_world(slot: String, cls := -1) -> void:
+	var d := _read(_world_path(slot))
+	if d.is_empty():
+		return
+	var keep := {}
+	for k: String in GLOBAL_KEYS:
+		keep[k] = sv.get(k)
+	sv = default_save()
+	for k in d.keys():
+		sv[k] = d[k]
+	sv.merge(keep, true)
+	if not (sv.get("cleared") is Dictionary):
+		sv["cleared"] = {}
+	world_slot = slot
+	var w: Dictionary = sv.get("world", {})
+	if cls < 0:
+		cls = int(w.get("cls", 0))
+	w["cls"] = cls
+	sv["world"] = w
+	world = apply_world_opts(load("res://config/world.tres") as WorldDef)
+	save_game()
+	start_world(cls)
+
+## вернуться из мира (главное меню): сохранить мир, дальше — общий файл
+func leave_world() -> void:
+	if world_slot == "":
+		return
+	save_game()
+	world_slot = ""
+	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	load_game()
+
+func delete_world(slot: String) -> void:
+	if slot == world_slot:
+		leave_world()
+	DirAccess.remove_absolute(_world_path(slot))
+
+## настройки мира поверх config/world.tres (копия: сам файл не меняется)
+func apply_world_opts(base: WorldDef) -> WorldDef:
+	if base == null or world_slot == "":
+		return base
+	var w: Dictionary = sv.get("world", {})
+	var o: Dictionary = w.get("opts", {})
+	var wd := base.duplicate() as WorldDef
+	wd.world_seed = int(w.get("seed", 1))
+	if o.has("size"):
+		wd.size_cells = int(o["size"])
+	if o.has("mob_density"):
+		wd.mob_density = float(o["mob_density"])
+	if o.has("mountains"):
+		wd.mountains = bool(o["mountains"])
+	if o.has("cliffs"):
+		wd.cliffs = bool(o["cliffs"])
+	if o.has("sky_islands"):
+		wd.sky_islands = int(o["sky_islands"])
+	return wd
 
 func reset_progress() -> void:
 	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false)}

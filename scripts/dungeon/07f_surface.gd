@@ -1714,6 +1714,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	var nw := ResourceLoader.load(wp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as WorldDef
 	if nw == null:
 		return
+	nw = Game.apply_world_opts(nw)   # настройки мира из меню (сид, размер…) поверх файла
 	Game.world = nw
 	_sb_cache = []   # новый массив: старый ещё читают фоновые задачи
 	if _hot_sig(nw) == old_sig and not force:
