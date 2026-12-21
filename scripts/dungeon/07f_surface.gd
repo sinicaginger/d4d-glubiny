@@ -145,6 +145,7 @@ func _build_surface() -> void:
 	_surf_roads()
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
+	_surf_gather()  # материалы на земле (config/materials)
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
 			if (cv["cell"] as Vector2i) == cave_from:

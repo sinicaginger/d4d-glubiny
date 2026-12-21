@@ -234,6 +234,21 @@ func _enter_cave(_it: Dictionary) -> void:
 func _open_tavern(_tab := "") -> void:
 	pass
 
+func _open_quests(_tab: int, _at_board: bool) -> void:
+	pass  # → 12b_world.gd
+
+func _close_quests() -> void:
+	pass  # → 12b_world.gd
+
+func _surf_gather() -> void:
+	pass  # → 12b_world.gd
+
+func _mat_drop(_kind: String, _pos: Vector3) -> void:
+	pass  # → 12b_world.gd
+
+func _quest_hud() -> void:
+	pass  # → 12b_world.gd
+
 func _quest_on_kill(_kind: String) -> void:
 	pass
 

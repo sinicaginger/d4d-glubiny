@@ -14,9 +14,14 @@ func _stackable(a: Dictionary, b: Dictionary) -> bool:
 		return true
 	if sa == "potion":
 		return int(a["pc"]) == int(b["pc"])
+	if sa == "mat":
+		return String(a.get("id", "")) == String(b.get("id", ""))
 	return false
 
 func _stack_max(it: Dictionary) -> int:
+	if String(it.get("slot", "")) == "mat":
+		var md: Variant = (call("_materials") as Dictionary).get(String(it.get("id", ""))) if has_method("_materials") else null
+		return int(md.stack) if md != null else 20
 	return 99 if String(it.get("slot", "")) == "ammo" else 9
 
 func _add_to_inv(it: Dictionary) -> bool:

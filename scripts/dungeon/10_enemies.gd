@@ -542,6 +542,7 @@ func _kill_enemy(i: int) -> void:
 		mana = minf(max_mana, mana + 6.0)
 	var kind: String = e["kind"]
 	_quest_on_kill(kind)
+	_mat_drop(kind, pos)
 	if bool(e.get("key", false)):
 		floor_key = true
 		_say("Ключ от люка у тебя — спуск открыт", 3.0)

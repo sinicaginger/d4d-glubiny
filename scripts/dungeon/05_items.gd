@@ -334,6 +334,10 @@ func _item_desc(it: Dictionary) -> String:
 		return "Верёвка ×%d — подойди к краю обрыва, возьми в руку и нажми левую кнопку: верёвка повиснет до низа, по ней можно спуститься и подняться (W/S)." % int(it["count"])
 	if slot == "ammo":
 		return "Стрелы ×%d — для луков и арбалетов. Выпущенные стрелы часто можно подобрать снова." % int(it["count"])
+	if slot == "mat":
+		var md: Variant = (call("_materials") as Dictionary).get(String(it.get("id", ""))) if has_method("_materials") else null
+		var ds: String = String(md.description) if md != null else ""
+		return "%s ×%d — материал.%s Нужен для заданий «Принести» в таверне." % [_iname(it), int(it["count"]), (" " + ds) if ds != "" else ""]
 	if slot == "bomb":
 		return "Бомба ×%d — G или левая кнопка с бомбой в руке: бросить. Через 1.6 с взрывается, ранит всех рядом (и тебя!) и рушит стены." % int(it["count"])
 	if slot == "heal":

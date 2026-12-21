@@ -30,8 +30,10 @@ func _set_scr(s: String) -> void:
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
 	pause_ui.visible = s == "pause"
+	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
+		(get("quest_ui") as Control).hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests"
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
@@ -61,6 +63,11 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
+	if scr == "quests":
+		if k == KEY_ESCAPE or k == KEY_J or k == KEY_E:
+			_close_quests()
+			get_viewport().set_input_as_handled()
+		return
 	if scr == "tavern":
 		if k == KEY_ESCAPE or k == KEY_E:
 			_close_tavern()
@@ -80,6 +87,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if k == KEY_TAB or k == KEY_I:
 		_open_inv(false)
+		get_viewport().set_input_as_handled()
+	elif k == KEY_J and world_on:
+		_open_quests(1, false)   # журнал: взятые задания
 		get_viewport().set_input_as_handled()
 	elif k == KEY_ESCAPE:
 		_go_pause()

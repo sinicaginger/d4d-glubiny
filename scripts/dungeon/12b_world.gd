@@ -4,6 +4,10 @@ extends "res://scripts/dungeon/12_run.gd"
 # Цепочка файлов: 01_data → … → 12_run → 12b_world → 13_hud → … → dungeon.gd.
 
 var tavern_ui: Control
+var quest_ui: Control
+var quest_log: Array = []       # выполненные задания: [{title, reward, giver}], новые сверху
+var _quest_tab := 0
+var _quest_at_board := false    # окно открыто у доски / в таверне — можно брать и сдавать
 var _tavern_actions: Array = []   # что делает кнопка каждой строки окна таверны
 var _autosave_t := 0.0
 
@@ -43,7 +47,7 @@ func _hero_save() -> void:
 		sv["heroes"] = {}
 	(sv["heroes"] as Dictionary)[_hero_id()] = {
 		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(inv), "equip": _plain(equip),
-		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board),
+		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board), "quest_log": _plain(quest_log),
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
@@ -69,6 +73,7 @@ func _hero_load() -> void:
 		placed_lights.clear()
 		quests.clear()
 		quest_board.clear()
+		quest_log.clear()
 		return
 	surf_loc["seed"] = seed if seed != 0 else int(h.get("seed", 1))
 	level = int(h.get("level", 1))
@@ -104,6 +109,7 @@ func _hero_load() -> void:
 			_apply_relic(rid)
 	quests = (h.get("quests", []) as Array).duplicate(true)
 	quest_board = (h.get("board", []) as Array).duplicate(true)
+	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
 	_recalc()
 	player_hp = clampf(float(h.get("hp", max_hp)), 1.0, max_hp)
 	mana = max_mana
@@ -127,6 +133,17 @@ func _world_begin() -> void:
 			tavern_ui.rest_requested.connect(_tavern_rest)
 			tavern_ui.quest_pressed.connect(_tavern_action)
 			tavern_ui.closed.connect(_close_tavern)
+	if quest_ui == null:
+		var qs := load("res://scenes/ui/quest_panel.tscn") as PackedScene
+		if qs != null:
+			quest_ui = qs.instantiate()
+			pause_ui.get_parent().add_child(quest_ui)
+			quest_ui.hide()
+			quest_ui.action.connect(_quest_action)
+			quest_ui.tab_changed.connect(func(t: int) -> void:
+				_quest_tab = t
+				_refresh_quests())
+			quest_ui.closed.connect(_close_quests)
 	_fill_board()
 	_build_floor()
 	_title("Надмир", 3.5)
@@ -339,27 +356,82 @@ func _quest_text(q: Dictionary) -> String:
 	var t := ""
 	match String(q["kind"]):
 		"hunt": t = "Охота: %s — %d/%d" % [_enemy_title(q["mob"]), int(q["have"]), int(q["need"])]
+		"gather": t = "Принести: %s — %d/%d" % [_mat_title(String(q["mat"])), mini(_mat_count(String(q["mat"])), int(q["need"])), int(q["need"])]
 		"clear": t = "Зачистка: пройти «%s» до конца" % String(q["title"])
 		"delve": t = "Спуск: дойти до этажа %d в «%s»" % [int(q["need"]), String(q["title"])]
 	if bool(q.get("done", false)):
 		t += " — готово, сдай в таверне"
 	return t
 
+# короткое имя для списка
+func _quest_name(q: Dictionary) -> String:
+	match String(q["kind"]):
+		"hunt": return "Охота: %s ×%d" % [_enemy_title(q["mob"]), int(q["need"])]
+		"gather": return "Принести: %s ×%d" % [_mat_title(String(q["mat"])), int(q["need"])]
+		"clear": return "Зачистка: %s" % String(q["title"])
+		"delve": return "Спуск: %s, этаж %d" % [String(q["title"]), int(q["need"])]
+	return "?"
+
+func _quest_desc(q: Dictionary) -> String:
+	match String(q["kind"]):
+		"hunt": return "Расплодились %s: нападают на путников и скот. Убей %d — и дороги станут спокойнее." % [_enemy_title(q["mob"]).to_lower(), int(q["need"])]
+		"gather":
+			var md: MaterialDef = _materials().get(String(q["mat"]))
+			var where := ""
+			if md != null:
+				if md.gather_count > 0:
+					where = "Лежит на земле надмира" + (" подальше от дома." if md.gather_from > 0.05 else ".")
+				if not md.drop_from.is_empty():
+					var names: Array[String] = []
+					for e: String in md.drop_from:
+						if Game.enemy_defs.has(e):
+							names.append(_enemy_title(e).to_lower())
+					where += (" " if where != "" else "") + "Бывает у врагов: " + ", ".join(names) + "."
+			return "Нужно %d шт.: %s. %s\nПринеси в таверну любой деревни — заберут из сумки." % [int(q["need"]), _mat_title(String(q["mat"])).to_lower(), where]
+		"clear": return "В пещере «%s» неспокойно. Пройди её до самого конца." % String(q["title"])
+		"delve": return "Говорят, в «%s» есть глубокие ходы. Спустись хотя бы до этажа %d." % [String(q["title"]), int(q["need"])]
+	return ""
+
+func _quest_progress_of(q: Dictionary) -> Array:   # [доля, текст]
+	var need := maxi(1, int(q.get("need", 1)))
+	match String(q["kind"]):
+		"hunt", "delve":
+			var h := mini(int(q.get("have", 0)), need)
+			return [float(h) / float(need), "%d / %d" % [h, need]]
+		"gather":
+			var h := mini(_mat_count(String(q["mat"])), need)
+			return [float(h) / float(need), "в сумке %d / %d" % [h, need]]
+	return [1.0 if bool(q.get("done", false)) else 0.0, "готово" if bool(q.get("done", false)) else "не пройдено"]
+
 func _quest_reward_text(q: Dictionary) -> String:
 	return "%d зол., %d опыта" % [int(q["gold"]), int(q["xp"])]
 
 func _new_quest() -> Dictionary:
 	var wd := _wdef()
-	var kinds: Array[String] = ["hunt", "hunt", "clear", "delve"]
+	var kinds: Array[String] = []
+	for pair: Array in [["hunt", wd.quest_weight_hunt], ["gather", wd.quest_weight_gather], ["clear", wd.quest_weight_clear], ["delve", wd.quest_weight_delve]]:
+		for i in int(pair[1]):
+			kinds.append(pair[0])
+	if kinds.is_empty():
+		kinds = ["hunt"]
 	var kind: String = kinds[randi() % kinds.size()]
 	var open_locs: Array[LocationDef] = []
 	for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
 		if l != null and Game.is_open(l):
 			open_locs.append(l)
-	if open_locs.is_empty():
+	var mats: Array = []
+	for md: MaterialDef in _materials().values():
+		if md.quests:
+			mats.append(md)
+	if (kind == "clear" or kind == "delve") and open_locs.is_empty():
+		kind = "hunt"
+	if kind == "gather" and mats.is_empty():
 		kind = "hunt"
 	var q := {"kind": kind, "have": 0, "done": false}
+	if not surf_villages.is_empty():
+		q["giver"] = String((surf_villages[randi() % surf_villages.size()] as Dictionary).get("name", ""))
 	var tier := 0
+	var mul := 1.0
 	match kind:
 		"hunt":
 			# враги поверхности или открытых пещер
@@ -378,6 +450,12 @@ func _new_quest() -> Dictionary:
 			q["mob"] = pick[0]
 			q["need"] = randi_range(wd.hunt_min, maxi(wd.hunt_min, wd.hunt_max))
 			tier = int(pick[1]) / 2
+		"gather":
+			var md: MaterialDef = mats[randi() % mats.size()]
+			q["mat"] = md.id
+			q["need"] = randi_range(mini(md.quest_amount.x, md.quest_amount.y), maxi(md.quest_amount.x, md.quest_amount.y))
+			mul = md.quest_reward
+			tier = int(md.gather_from * 4.0)
 		"clear", "delve":
 			var l: LocationDef = open_locs[randi() % open_locs.size()]
 			q["loc"] = l.id
@@ -390,9 +468,101 @@ func _new_quest() -> Dictionary:
 				else:
 					q["need"] = randi_range(2, fl)
 			tier += 1
-	q["gold"] = int(float(wd.gold_per_quest) * (1.0 + float(tier)))
-	q["xp"] = int(float(wd.xp_per_quest) * (1.0 + float(tier)))
+	q["gold"] = int(float(wd.gold_per_quest) * (1.0 + float(tier)) * mul)
+	q["xp"] = int(float(wd.xp_per_quest) * (1.0 + float(tier)) * mul)
 	return q
+
+# ───── МАТЕРИАЛЫ (config/materials/*.tres) ─────
+var _mat_cache := {}
+
+func _materials() -> Dictionary:
+	if _mat_cache.is_empty():
+		var dir := "res://config/materials/"
+		if DirAccess.dir_exists_absolute(dir):
+			for f in DirAccess.get_files_at(dir):
+				var fn := f.trim_suffix(".remap")
+				if fn.ends_with(".tres"):
+					var md := load(dir + fn) as MaterialDef
+					if md != null and md.id != "":
+						_mat_cache[md.id] = md
+	return _mat_cache
+
+func _mat_title(id: String) -> String:
+	var md: MaterialDef = _materials().get(id)
+	return md.title if md != null else id
+
+func _mat_item(id: String, n := 1) -> Dictionary:
+	var md: MaterialDef = _materials().get(id)
+	if md == null:
+		return {}
+	var it := {"slot": "mat", "id": id, "name": md.title, "icon": md.icon_name, "count": n, "value": md.value, "rarity": 0}
+	if md.icon != null:
+		it["tex"] = md.icon.resource_path
+	elif md.tint != Color(1, 1, 1):
+		it["ov"] = _tint_ov(md.icon_name, md.tint)
+	return it
+
+func _tint_ov(icon: String, c: Color) -> Dictionary:
+	match icon:
+		"orb": return {"O": c, "L": c.lightened(0.6), "D": c.darkened(0.4)}
+		"gem": return {"L": c, "W": c.lightened(0.7)}
+		"horn": return {"B": c, "W": c.lightened(0.5)}
+		"skull": return {"W": c}
+		"heart": return {"R": c}
+		"coin": return {"Y": c}
+		"eye": return {"I": c}
+		"book": return {"R": c}
+		"mushroom": return {"R": c, "W": c.lightened(0.6)}
+		"clover": return {"G": c, "L": c.lightened(0.4)}
+	return {}
+
+func _mat_count(id: String) -> int:
+	var n := 0
+	for it: Dictionary in inv:
+		if not it.is_empty() and String(it.get("slot", "")) == "mat" and String(it.get("id", "")) == id:
+			n += int(it.get("count", 1))
+	return n
+
+func _mat_take(id: String, n: int) -> void:
+	for i in inv.size():
+		if n <= 0:
+			return
+		var it: Dictionary = inv[i]
+		if not it.is_empty() and String(it.get("slot", "")) == "mat" and String(it.get("id", "")) == id:
+			var k := mini(n, int(it.get("count", 1)))
+			it["count"] = int(it["count"]) - k
+			n -= k
+			if int(it["count"]) <= 0:
+				inv[i] = {}
+
+func _mat_drop(kind: String, pos: Vector3) -> void:
+	for md: MaterialDef in _materials().values():
+		if md.drop_from.has(kind) and randf() < md.drop_chance:
+			_drop_item(pos, _mat_item(md.id))
+
+# материалы на земле надмира: лежат как предметы, подбираются как обычно
+func _surf_gather() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("gather") + int(surf_loc.get("seed", 1))
+	var home := Vector2(village_cell)
+	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
+	for md: MaterialDef in _materials().values():
+		var placed := 0
+		var tries := md.gather_count * 60
+		while placed < md.gather_count and tries > 0:
+			tries -= 1
+			var c := Vector2i(rng.randi_range(4, MAP_W - 5), rng.randi_range(4, MAP_H - 5))
+			if surf_props.has(c) or not _reach(c) or _fh(c) < _wdef().water_level + 0.3:
+				continue
+			if Vector2(c).distance_to(home) < maxf(10.0, md.gather_from * edge):
+				continue
+			if not md.gather_biomes.is_empty() and not md.gather_biomes.has(_surf_biome_at(c)):
+				continue
+			var p := _cc(c)
+			p.y = _surf_h(p) + 0.3
+			_drop_item(p, _mat_item(md.id))
+			surf_props[c] = "mat"
+			placed += 1
 
 func _fill_board() -> void:
 	var wd := _wdef()
@@ -434,6 +604,9 @@ func _quest_on_clear(id: String) -> void:
 			_quest_progress(q)
 
 func _quest_hud() -> void:
+	for q: Dictionary in quests:   # «принести» готово, когда в сумке хватает
+		if String(q["kind"]) == "gather":
+			q["done"] = _mat_count(String(q["mat"])) >= int(q["need"])
 	if not hud_ui.has_method("set_quests"):
 		return
 	var lines: Array[String] = []
@@ -453,13 +626,10 @@ func _refresh_tavern(tab := "") -> void:
 	var wd := _wdef()
 	_tavern_actions.clear()
 	var rows: Array = []
-	for q: Dictionary in quests:
-		var done := bool(q.get("done", false))
-		rows.append({"text": "▸ " + _quest_text(q) + "\n   награда: " + _quest_reward_text(q), "button": "Сдать" if done else "", "enabled": done})
-		_tavern_actions.append(["turn_in", q])
-	for q: Dictionary in quest_board:
-		rows.append({"text": _quest_text(q) + "\n   награда: " + _quest_reward_text(q), "button": "Взять", "enabled": quests.size() < wd.quests_active})
-		_tavern_actions.append(["take", q])
+	_quest_hud()
+	var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
+	rows.append({"text": "Задания: на доске %d, взято %d из %d%s" % [quest_board.size(), quests.size(), wd.quests_active, (", готово к сдаче: %d" % ready) if ready > 0 else ""], "button": "Открыть", "enabled": true})
+	_tavern_actions.append(["quests", {}])
 	if tab != "board":
 		var sr := _smith_row()
 		if not sr.is_empty():
@@ -488,6 +658,10 @@ func _tavern_action(i: int) -> void:
 				quest_board.erase(q)
 				quests.append(q)
 				_log("Взято задание: %s" % _quest_text(q), Color(0.95, 0.9, 0.7))
+		"quests":
+			tavern_ui.hide()
+			_open_quests(1 if quests.any(func(x: Dictionary) -> bool: return bool(x.get("done", false))) else 0, true)
+			return
 		"smith":
 			_smith_upgrade()
 		"travel":
@@ -563,6 +737,90 @@ func _tavern_rest() -> void:
 	_hero_save()
 	if tavern_ui != null and tavern_ui.visible:
 		_refresh_tavern()
+
+# ───── ОКНО ЗАДАНИЙ: доска / взятые / журнал ─────
+
+func _open_quests(tab: int, at_board: bool) -> void:
+	if quest_ui == null:
+		return
+	_quest_tab = tab
+	_quest_at_board = at_board
+	if at_board:
+		_fill_board()
+	for q: Dictionary in quest_board + quests:   # доска заполнилась до деревень — дать заказчика
+		if String(q.get("giver", "")) == "" and not surf_villages.is_empty():
+			q["giver"] = String((surf_villages[randi() % surf_villages.size()] as Dictionary).get("name", ""))
+	_set_scr("quests")
+	quest_ui.show()
+	_refresh_quests()
+
+func _close_quests() -> void:
+	if quest_ui != null:
+		quest_ui.hide()
+	_set_scr("play")
+	_hero_save()
+
+func _refresh_quests(keep := false) -> void:
+	if quest_ui == null:
+		return
+	var wd := _wdef()
+	_quest_hud()
+	var rows: Array = []
+	match _quest_tab:
+		0:
+			for q: Dictionary in quest_board:
+				var p := _quest_progress_of(q)
+				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q),
+					"progress": -1.0, "progress_text": "", "reward": "Награда: " + _quest_reward_text(q),
+					"can_take": _quest_at_board and quests.size() < wd.quests_active})
+		1:
+			for q: Dictionary in quests:
+				var p := _quest_progress_of(q)
+				var done := bool(q.get("done", false))
+				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q) + ("" if _quest_at_board or not done else "\n\n[color=#9f9]Готово! Сдай у доски заданий в любой деревне.[/color]"),
+					"progress": float(p[0]), "progress_text": String(p[1]), "reward": "Награда: " + _quest_reward_text(q),
+					"done": done, "can_turn": _quest_at_board and done, "can_abandon": true})
+		2:
+			for e: Dictionary in quest_log:
+				rows.append({"title": String(e.get("title", "")), "giver": String(e.get("giver", "")), "desc": String(e.get("desc", "")),
+					"progress": -1.0, "reward": "Получено: " + String(e.get("reward", "")), "done": true})
+	var info := "Золото %d · взято %d из %d" % [int(sv.get("gold", 0)), quests.size(), wd.quests_active]
+	if not _quest_at_board:
+		info += " · брать и сдавать — у доски заданий в деревне"
+	quest_ui.show_quests(_quest_tab, rows, info, keep)
+
+func _quest_action(what: String, i: int) -> void:
+	match what:
+		"take":
+			if _quest_tab == 0 and i >= 0 and i < quest_board.size() and _quest_at_board and quests.size() < _wdef().quests_active:
+				var q: Dictionary = quest_board[i]
+				quest_board.erase(q)
+				quests.append(q)
+				_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+				_fill_board()
+		"turn_in":
+			if _quest_tab == 1 and i >= 0 and i < quests.size() and _quest_at_board:
+				var q: Dictionary = quests[i]
+				_quest_hud()
+				if bool(q.get("done", false)):
+					if String(q["kind"]) == "gather":
+						_mat_take(String(q["mat"]), int(q["need"]))
+					quests.erase(q)
+					sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
+					_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+					_gain_xp(int(q["xp"]))
+					quest_log.push_front({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q), "reward": _quest_reward_text(q)})
+					if quest_log.size() > 50:
+						quest_log.resize(50)
+					_fill_board()
+		"abandon":
+			if _quest_tab == 1 and i >= 0 and i < quests.size():
+				var q: Dictionary = quests[i]
+				quests.erase(q)
+				_log("Задание брошено: %s" % _quest_name(q), Color(0.8, 0.75, 0.7))
+	_quest_hud()
+	_hero_save()
+	_refresh_quests(true)
 
 func _close_tavern() -> void:
 	if tavern_ui != null:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "herb"
+title = "Луговая трава"
+description = "Пахнет мёдом. Травники в деревнях берут охотно."
+icon_name = "clover"
+gather_count = 40

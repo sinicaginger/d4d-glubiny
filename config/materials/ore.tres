@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ore"
+title = "Железная руда"
+description = "Кузнецу всегда нужна."
+icon_name = "gem"
+tint = Color(0.65, 0.6, 0.58, 1)
+value = 6
+gather_count = 25
+gather_from = 0.3
+quest_amount = Vector2i(3, 6)
+quest_reward = 1.5

@@ -492,6 +492,8 @@ func _take_item(pk: Dictionary) -> bool:
 	if not _add_to_inv(item):
 		_say("Инвентарь полон!", 1.5)
 		return false
+	if String(item.get("slot", "")) == "mat":
+		_quest_hud()
 	_popup((pk["node"] as Node3D).global_position + Vector3(0, 0.9, 0), "+ " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
 	if CFG.log_pickups:
 		_log("Подобрано: " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
@@ -807,7 +809,7 @@ func _interact() -> void:
 		"tavern":
 			_open_tavern()
 		"board":
-			_open_tavern("board")
+			_open_quests(0, true)
 		"cave":
 			_enter_cave(it)
 		"mount":

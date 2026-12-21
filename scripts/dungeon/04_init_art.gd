@@ -93,6 +93,8 @@ func _tex(sname: String, over: Dictionary = {}) -> Texture2D:
 func _item_tex(it: Dictionary) -> Texture2D:
 	if it.is_empty():
 		return null
+	if it.has("tex") and ResourceLoader.exists(String(it["tex"])):
+		return load(String(it["tex"])) as Texture2D   # своя картинка (материалы)
 	return _tex(String(it.get("icon", "gem")), it.get("ov", {}))
 
 func _relic_tex(id: String) -> Texture2D:

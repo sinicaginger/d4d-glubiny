@@ -131,8 +131,13 @@ extends Resource
 @export_range(0, 200) var rest_cost := 10                 ## отдых в таверне (полное здоровье и мана), золото
 
 @export_group("Квесты")
-@export_range(1, 6) var quests_offered := 3               ## сколько заданий висит на доске в таверне
-@export_range(1, 5) var quests_active := 2                ## сколько можно взять одновременно
+@export_range(1, 12) var quests_offered := 6              ## сколько заданий висит на доске в таверне
+@export_range(1, 10) var quests_active := 4               ## сколько можно взять одновременно
+## какие задания чаще (вес; 0 — не бывает): охота, «принести» (материалы из config/materials), зачистка пещеры, спуск
+@export_range(0, 10) var quest_weight_hunt := 3
+@export_range(0, 10) var quest_weight_gather := 3
+@export_range(0, 10) var quest_weight_clear := 1
+@export_range(0, 10) var quest_weight_delve := 1
 @export_range(2, 30) var hunt_min := 5                    ## «Охота»: убить от…
 @export_range(2, 40) var hunt_max := 9                    ## …до стольких врагов одного вида
 @export_range(0, 500) var gold_per_quest := 40            ## награда золотом (× сложность)

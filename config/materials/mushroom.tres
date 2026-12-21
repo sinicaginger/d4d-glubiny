@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mushroom"
+title = "Синий гриб"
+description = "Растёт в тени. Говорят, светится ночью."
+icon_name = "mushroom"
+tint = Color(0.5, 0.7, 1, 1)
+gather_count = 25
+gather_from = 0.15
