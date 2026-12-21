@@ -156,7 +156,7 @@ func _init_scene() -> void:
 func _mk_label(pos: Vector2, fsize: int, parent: Node, col := Color.WHITE, outline := true) -> Label:
 	var l := Label.new()
 	l.position = pos
-	l.add_theme_font_size_override("font_size", fsize)
+	l.add_theme_font_size_override("font_size", Game.ui_px(fsize))
 	l.add_theme_color_override("font_color", col)
 	if outline:
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -170,13 +170,15 @@ func _mk_label(pos: Vector2, fsize: int, parent: Node, col := Color.WHITE, outli
 func _slot_style(sel: bool) -> StyleBoxFlat:
 	# минимализм: полупрозрачный чёрный, белая рамка в 1 пиксель; выбранная ячейка — светлее и рамка ярче
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0, 0, 0, 0.45) if not sel else Color(1, 1, 1, 0.16)
-	sb.border_color = Color(1, 1, 1, 0.35) if not sel else Color(1, 1, 1, 1)
+	sb.bg_color = Color(0, 0, 0, 0.35) if not sel else Color(1, 1, 1, 0.2)
+	sb.border_color = Color(1, 1, 1, 0.45) if not sel else Color(1, 1, 1, 1)
 	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
 	return sb
 
 func _mk_slot(parent: Control, pos: Vector2, sz: float, interactive: bool) -> Dictionary:
 	var p := Panel.new()
+	p.set_meta("glass_slot", true)
 	p.position = pos
 	p.size = Vector2(sz, sz)
 	p.add_theme_stylebox_override("panel", _slot_style(false))
@@ -227,11 +229,12 @@ func _init_inventory() -> void:
 	inv_root.add_child(dim)
 	var win := Panel.new()
 	win.name = "win"
-	win.size = Vector2(760, 490)
+	win.size = Vector2(780, 530)
 	var ws := StyleBoxFlat.new()
-	ws.bg_color = Color(0, 0, 0, 0.6)
+	ws.bg_color = Color(0, 0, 0, 0.45)
 	ws.border_color = Color(1, 1, 1)
 	ws.set_border_width_all(1)
+	ws.set_corner_radius_all(10)
 	win.add_theme_stylebox_override("panel", ws)
 	inv_root.add_child(win)
 	var dark := Color(0.92, 0.92, 0.92)
@@ -244,12 +247,12 @@ func _init_inventory() -> void:
 		(w["p"] as Panel).mouse_entered.connect(_slot_hover.bind("eq", s))
 		slot_w["eq:" + s] = w
 	stats_label = _mk_label(Vector2(140, 40), 13, win, dark, false)
-	stats_label.size = Vector2(250, 220)
-	var rl := _mk_label(Vector2(16, 216), 14, win, dark, false)
+	stats_label.size = Vector2(250, 240)
+	var rl := _mk_label(Vector2(16, 264), 14, win, dark, false)
 	rl.text = "Реликвии забега:"
 	relic_box = HFlowContainer.new()
-	relic_box.position = Vector2(16, 238)
-	relic_box.size = Vector2(370, 64)
+	relic_box.position = Vector2(16, 290)
+	relic_box.size = Vector2(370, 40)
 	relic_box.add_theme_constant_override("h_separation", 3)
 	relic_box.add_theme_constant_override("v_separation", 3)
 	win.add_child(relic_box)
@@ -284,11 +287,11 @@ func _init_inventory() -> void:
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		w4["price"] = price
 		shop_slots.append(w4)
-	detail_label = _mk_label(Vector2(16, 310), 14, win, dark, false)
-	detail_label.size = Vector2(728, 130)
+	detail_label = _mk_label(Vector2(16, 340), 14, win, dark, false)
+	detail_label.size = Vector2(748, 120)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	inv_hint = _mk_label(Vector2(16, 450), 12, win, Color(1, 1, 1, 0.5), false)
-	inv_hint.size = Vector2(728, 34)
+	inv_hint = _mk_label(Vector2(16, 478), 12, win, Color(1, 1, 1, 0.5), false)
+	inv_hint.size = Vector2(748, 44)
 	inv_hint.autowrap_mode = TextServer.AUTOWRAP_WORD
 	held_icon = TextureRect.new()
 	held_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

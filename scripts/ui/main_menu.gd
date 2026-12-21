@@ -44,6 +44,7 @@ func _world_buttons() -> void:
 	ld.name = "Worlds"
 	ld.text = "Миры"
 	for b: Button in [ld, nw, _continue]:
+		b.custom_minimum_size = Vector2(0, 46)
 		box.add_child(b)
 		box.move_child(b, 0)
 	var last := Game.last_world()

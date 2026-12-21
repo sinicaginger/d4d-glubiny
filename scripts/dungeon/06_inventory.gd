@@ -117,6 +117,11 @@ func _refresh_inv() -> void:
 		biome["name"], level, xp, _xp_need(), int(player_hp), int(max_hp), int(mana), int(max_mana),
 		armor, int(100.0 - 1000.0 / (10.0 + armor)), _iname(w), float(w["dmg"]), int(dmg_bonus * 100.0),
 		int(round(crit * 100.0)), int(round(speed_bonus * 100.0)), int(round(lifesteal * 100.0)), run_floor, last_floor, kills]
+	if surface:   # в открытом мире нет этажей и биома подземелья
+		var sl := stats_label.text.split("\n")
+		sl[0] = "Надмир"
+		sl[sl.size() - 1] = "Убито %d" % kills
+		stats_label.text = "\n".join(sl)
 	for c in relic_box.get_children():
 		c.queue_free()
 	for id: String in relics:

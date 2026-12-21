@@ -31,6 +31,28 @@ func _ready() -> void:
 	reload_config()
 	load_game()
 	apply_settings()
+	get_tree().node_added.connect(_glass_node)
+
+# «Стекло» под каждой панелью (game_config «Интерфейс» → ui_glass): Panel/PanelContainer получают
+# материал scenes/ui/glass.tres, если у узла нет своего материала и нет метки no_glass.
+# Ячейки инвентаря помечены glass_slot и стеклянные только при ui_glass_slots.
+const GLASS_MAT := preload("res://scenes/ui/glass.tres")
+
+func _glass_node(n: Node) -> void:
+	if cfg == null or not cfg.ui_glass:
+		return
+	if not (n is Panel or n is PanelContainer):
+		return
+	var c := n as Control
+	if c.material != null or c.has_meta("no_glass"):
+		return
+	if c.has_meta("glass_slot") and not cfg.ui_glass_slots:
+		return
+	GLASS_MAT.set_shader_parameter("blur_amount", cfg.ui_blur)
+	c.material = GLASS_MAT
+
+func ui_px(sz: int) -> int:
+	return int(round(sz * (cfg.ui_font_scale if cfg != null else 1.0)))
 
 func reload_config() -> void:
 	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null

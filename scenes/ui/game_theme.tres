@@ -1,16 +1,23 @@
 [gd_resource type="Theme" format=3 uid="uid://07tby1q6eh3"]
 
+[ext_resource type="FontFile" path="res://scenes/ui/fonts/CormorantGaramond-SemiBold.ttf" id="f_semi"]
+[ext_resource type="FontFile" path="res://scenes/ui/fonts/CormorantGaramond-Bold.ttf" id="f_bold"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 content_margin_left = 26.0
 content_margin_top = 14.0
 content_margin_right = 26.0
 content_margin_bottom = 14.0
-bg_color = Color(0, 0, 0, 0.6)
+bg_color = Color(0, 0, 0, 0.4)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_disabled"]
 content_margin_left = 14.0
@@ -23,6 +30,10 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 0.3)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
 draw_center = false
@@ -35,6 +46,10 @@ expand_margin_left = 3.0
 expand_margin_top = 3.0
 expand_margin_right = 3.0
 expand_margin_bottom = 3.0
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hover"]
 content_margin_left = 14.0
@@ -47,18 +62,26 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
 content_margin_left = 14.0
 content_margin_top = 6.0
 content_margin_right = 14.0
 content_margin_bottom = 6.0
-bg_color = Color(0, 0, 0, 0.6)
+bg_color = Color(0, 0, 0, 0.35)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(1, 1, 1, 1)
+border_color = Color(1, 1, 1, 0.85)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pressed"]
 content_margin_left = 14.0
@@ -71,6 +94,10 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sliderfill"]
 content_margin_top = 1.0
@@ -89,9 +116,17 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 1, 1, 0.8)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_barfill"]
 bg_color = Color(0.75, 0.12, 0.15, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_right = 2
+corner_radius_bottom_left = 2
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_grab"]
 content_margin_left = 3.0
@@ -103,8 +138,19 @@ content_margin_left = 3.0
 content_margin_right = 3.0
 bg_color = Color(1, 1, 1, 0.12)
 
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_check"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
 [resource]
-default_font_size = 18
+default_font = ExtResource("f_semi")
+default_font_size = 22
+Button/fonts/font = ExtResource("f_bold")
+Button/font_sizes/font_size = 22
+Button/colors/font_outline_color = Color(0, 0, 0, 0.9)
+Button/constants/outline_size = 5
 AcceptDialog/styles/panel = SubResource("StyleBoxFlat_panel")
 Button/colors/font_color = Color(0.92, 0.92, 0.92, 1)
 Button/colors/font_disabled_color = Color(1, 1, 1, 0.35)
@@ -116,6 +162,17 @@ Button/styles/focus = SubResource("StyleBoxFlat_focus")
 Button/styles/hover = SubResource("StyleBoxFlat_hover")
 Button/styles/normal = SubResource("StyleBoxFlat_btn")
 Button/styles/pressed = SubResource("StyleBoxFlat_pressed")
+CheckBox/styles/normal = SubResource("StyleBoxEmpty_check")
+CheckBox/styles/pressed = SubResource("StyleBoxEmpty_check")
+CheckBox/styles/hover = SubResource("StyleBoxEmpty_check")
+CheckBox/styles/hover_pressed = SubResource("StyleBoxEmpty_check")
+CheckBox/styles/focus = SubResource("StyleBoxFlat_focus")
+CheckBox/fonts/font = ExtResource("f_semi")
+CheckButton/styles/normal = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/pressed = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/hover = SubResource("StyleBoxEmpty_check")
+CheckButton/styles/hover_pressed = SubResource("StyleBoxEmpty_check")
+CheckButton/fonts/font = ExtResource("f_semi")
 CheckButton/styles/focus = SubResource("StyleBoxFlat_focus")
 HSlider/styles/focus = SubResource("StyleBoxFlat_focus")
 HSlider/styles/grabber_area = SubResource("StyleBoxFlat_sliderfill")
@@ -123,10 +180,19 @@ HSlider/styles/grabber_area_highlight = SubResource("StyleBoxFlat_sliderfill")
 HSlider/styles/slider = SubResource("StyleBoxFlat_slider")
 HeaderLabel/base_type = &"Label"
 HeaderLabel/colors/font_color = Color(1, 1, 1, 1)
-HeaderLabel/font_sizes/font_size = 30
+HeaderLabel/font_sizes/font_size = 38
+HeaderLabel/fonts/font = ExtResource("f_bold")
+HeaderLabel/constants/outline_size = 10
+RichTextLabel/fonts/bold_font = ExtResource("f_bold")
+RichTextLabel/constants/outline_size = 5
+RichTextLabel/colors/font_outline_color = Color(0, 0, 0, 0.9)
+LineEdit/styles/normal = SubResource("StyleBoxFlat_btn")
+LineEdit/styles/focus = SubResource("StyleBoxFlat_focus")
+LineEdit/styles/read_only = SubResource("StyleBoxFlat_disabled")
+LineEdit/colors/font_placeholder_color = Color(1, 1, 1, 0.4)
 Label/colors/font_color = Color(0.92, 0.92, 0.92, 1)
 Label/colors/font_outline_color = Color(0, 0, 0, 0.9)
-Label/constants/outline_size = 3
+Label/constants/outline_size = 6
 Panel/styles/panel = SubResource("StyleBoxFlat_panel")
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
 PopupPanel/styles/panel = SubResource("StyleBoxFlat_panel")
@@ -134,10 +200,12 @@ ProgressBar/styles/background = SubResource("StyleBoxFlat_barbg")
 ProgressBar/styles/fill = SubResource("StyleBoxFlat_barfill")
 SmallLabel/base_type = &"Label"
 SmallLabel/colors/font_color = Color(1, 1, 1, 0.6)
-SmallLabel/font_sizes/font_size = 15
+SmallLabel/font_sizes/font_size = 19
 TitleLabel/base_type = &"Label"
 TitleLabel/colors/font_color = Color(1, 1, 1, 1)
-TitleLabel/font_sizes/font_size = 72
+TitleLabel/font_sizes/font_size = 90
+TitleLabel/fonts/font = ExtResource("f_bold")
+TitleLabel/constants/outline_size = 15
 VScrollBar/styles/grabber = SubResource("StyleBoxFlat_grab")
 VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_grab")
 VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_grab")

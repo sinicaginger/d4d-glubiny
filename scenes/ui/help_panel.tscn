@@ -34,8 +34,8 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(860, 400)
 layout_mode = 2
-theme_override_font_sizes/normal_font_size = 17
-theme_override_font_sizes/bold_font_size = 17
+theme_override_font_sizes/normal_font_size = 21
+theme_override_font_sizes/bold_font_size = 21
 bbcode_enabled = true
 text = "[b]ТАВЕРНА.[/b] Здесь начинается каждый поход. Подходи к торговцам (E) и покупай постоянные улучшения за золото из подземелий. У двери выбери героя и место, куда идти.
 
