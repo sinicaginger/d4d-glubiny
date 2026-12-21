@@ -439,6 +439,7 @@ func _process(_d: float) -> void:
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()
+	_mob3d_update(_d)
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()

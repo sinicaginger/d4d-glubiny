@@ -127,7 +127,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, dd: Vector3, n: Vector3, ca: Colo
 	_i.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
 ## грани с цветами: cols[v] — цвет кубика v (cols[0] не используется). shade — разброс яркости кубиков
-func mesh(cols: Array, mat: Material, shade := 0.12) -> ArrayMesh:
+## ground — сетка стоит на земле: что ниже земли (y < 0) не рисуется (камни, растения)
+func mesh(cols: Array, mat: Material, shade := 0.12, ground := true) -> ArrayMesh:
 	_v = PackedVector3Array()
 	_n = PackedVector3Array()
 	_c = PackedColorArray()
@@ -148,7 +149,7 @@ func mesh(cols: Array, mat: Material, shade := 0.12) -> ArrayMesh:
 		if not (up or dn or fz or bz or lx or rx):
 			continue
 		var mn := Vector3((float(ix) - half) * s, float(iy) * s - below, (float(iz) - half) * s)
-		if mn.y + s < -0.05 and not up:
+		if ground and mn.y + s < -0.05 and not up:
 			continue   # глубоко под землёй — не видно
 		var mx := mn + Vector3(s, s, s)
 		var k := _shade(cols[mini(v, cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, v, shade)
@@ -156,7 +157,7 @@ func mesh(cols: Array, mat: Material, shade := 0.12) -> ArrayMesh:
 		if up:
 			var tp := k.lightened(0.08)
 			_quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, tp, tp)
-		if dn and mn.y > -0.05:
+		if dn and (not ground or mn.y > -0.05):
 			var b := k.darkened(0.35)
 			_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mn.x, mn.y, mx.z), Vector3.DOWN, b, b)
 		if fz:

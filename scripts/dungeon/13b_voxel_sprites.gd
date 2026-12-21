@@ -34,7 +34,7 @@ func _vs_node_added(n: Node) -> void:
 	if not (n is Sprite3D) or world_root == null or not world_root.is_ancestor_of(n):
 		return
 	var s := n as Sprite3D
-	if s.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
+	if s.billboard == BaseMaterial3D.BILLBOARD_DISABLED or s.has_meta("no_vs"):
 		return   # тени и плоские наклейки на полу остаются как есть
 	_vs_list.append(s)
 
@@ -308,6 +308,13 @@ func _vs_update() -> void:
 			_vs_list.remove_at(i)
 			continue
 		i += 1
+		if s.has_meta("no_vs"):
+			var vx := s.get_node_or_null("Vox")
+			if vx != null:
+				vx.queue_free()
+			_vs_list.remove_at(i - 1)
+			i -= 1
+			continue
 		var hand := s.has_meta("vs_hand")
 		if not hand and not s.is_visible_in_tree():
 			continue   # спрятан (далёкий враг) — не пересчитываем

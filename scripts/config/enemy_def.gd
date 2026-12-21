@@ -75,6 +75,24 @@ extends Resource
 ## и (необязательно) Shadow. Пусто — общая сцена scenes/entities/enemy.tscn.
 @export var scene: PackedScene
 
+@export_group("3D-модель (кубики)")
+## объёмная модель из кубиков вместо картинки (если в game_config включено mob_models).
+## «Авто» — форма по id врага; «Нет» — картинка, как раньше
+@export_enum("Нет (картинка)", "Авто", "Капля", "Зверь", "Человечек", "Паук/жук", "Летун", "Призрак", "Гриб") var model3d := 1
+@export var model_auto_colors := true                 ## цвета взять с картинки врага (выкл — цвета ниже)
+@export var model_body := Color(0.5, 0.45, 0.4)       ## тело
+@export var model_belly := Color(0.7, 0.65, 0.6)      ## брюхо, ноги, светлые места
+@export var model_accent := Color(0.3, 0.25, 0.2)     ## рога, когти, пояс, пятна
+@export var model_eyes := Color(1.0, 0.85, 0.3)       ## глаза
+@export_range(0.0, 6.0, 0.05) var model_height := 0.0 ## рост модели, м (0 — как у картинки)
+@export_range(0.4, 2.5, 0.05) var model_bulk := 1.0   ## толщина тела
+@export_range(0.4, 2.5, 0.05) var model_head := 1.0   ## размер головы
+@export_range(0.3, 2.5, 0.05) var model_legs_len := 1.0   ## длина ног
+@export_range(0, 12) var model_legs := 0              ## сколько лап (0 — как у формы: зверь 4, паук 8)
+@export_enum("Нет", "Уши", "Рога") var model_horns := 0
+@export var model_tail := false                       ## хвост
+@export_range(6, 40) var model_voxels := 14           ## кубиков на рост (больше — мельче кубики, подробнее)
+
 @export_group("Графика")
 ## Своя картинка врага (билборд). Пусто — нарисованный кодом спрайт.
 @export var texture: Texture2D

@@ -384,6 +384,7 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		root.add_child(fl2)
 	e["spr"] = spr
 	e["spr_y"] = spr.position.y
+	_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
 	e["shadow"] = root.get_node_or_null("Shadow")
 	e["base_mod"] = spr.modulate
 	e["h"] = hpx * px
@@ -407,6 +408,85 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	if e.has("brain"):
 		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
 	return e
+
+# ───── 3D-модели врагов из кубиков (scripts/common/mob_model.gd, EnemyDef → «3D-модель») ─────
+var _mob3d_cache := {}   # "id|рост" → готовая модель (копируется для каждого врага)
+
+func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
+	if not CFG.mob_models or edef == null or edef.model3d == 0:
+		return
+	var shape: String = MobModel.auto_shape(kind) if edef.model3d == 1 else MobModel.SHAPES[edef.model3d]
+	if shape == "":
+		return
+	var H := edef.model_height if edef.model_height > 0.0 else h
+	if shape in ["blob", "shroom", "bug", "beast"]:
+		H = H * 0.85   # картинка приземистых — с пустотой сверху
+	var key := "%s|%.2f|%d" % [kind, H, spr.texture.get_rid().get_id() if spr.texture != null else 0]
+	if not _mob3d_cache.has(key):
+		var c4: Array = MobModel.colors_from(spr.texture) if edef.model_auto_colors else [edef.model_body, edef.model_belly, edef.model_accent, edef.model_eyes]
+		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], call("_vs_material", spr.shaded))
+	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
+	m.set_meta("shape", shape)
+	var holder := Node3D.new()
+	holder.name = "Mob3DHolder"
+	holder.position.y = -by if shape != "flyer" and shape != "ghost" else 0.0
+	holder.add_child(m)
+	root.add_child(holder)
+	spr.material_override = _mob3d_hide_mat()   # картинку не рисуем (transparency не везде действует)
+	spr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spr.set_meta("no_vs", true)
+	var sh := root.get_node_or_null("Shadow")
+	if sh != null:
+		(sh as Node3D).visible = false
+	e["m3d"] = m
+	e["m3d_h"] = holder
+	e["m3d_ph"] = randf() * TAU
+	e["m3d_prev"] = root.global_position if root.is_inside_tree() else Vector3.INF
+
+var _mob3d_hide: ShaderMaterial
+func _mob3d_hide_mat() -> ShaderMaterial:
+	if _mob3d_hide == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled;\nvoid fragment() { discard; }\n"
+		_mob3d_hide = ShaderMaterial.new()
+		_mob3d_hide.shader = sh
+	return _mob3d_hide
+
+func _mob3d_update(delta: float) -> void:
+	var t := float(Time.get_ticks_msec()) * 0.001
+	for e: Dictionary in enemies:
+		if not e.has("m3d"):
+			continue
+		var root: Node3D = e["node"]
+		if not is_instance_valid(root) or not root.visible:
+			continue
+		var m: Node3D = e["m3d"]
+		var hold: Node3D = e["m3d_h"]
+		var p := root.global_position
+		var prev: Vector3 = e["m3d_prev"]
+		var v := Vector3.ZERO if prev == Vector3.INF or delta <= 0.0 else (p - prev) / delta
+		e["m3d_prev"] = p
+		v.y = 0.0
+		var spd := minf(v.length(), 12.0)
+		e["m3d_ph"] = float(e["m3d_ph"]) + delta * (3.0 + spd * 2.6)
+		# смотрит, куда идёт; стоит — на героя
+		var dir := v if spd > 0.3 else (player.global_position - p)
+		dir.y = 0.0
+		if dir.length() > 0.05:
+			var yaw := atan2(dir.x, dir.z)
+			hold.rotation.y = lerp_angle(hold.rotation.y, yaw, minf(1.0, delta * 10.0))
+		var st := String(e.get("state", ""))
+		var att := 0.0
+		if st == "windup":
+			att = 0.6
+		elif st == "recover":
+			att = 1.0
+		MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
+		var spr: Sprite3D = e["spr"]
+		var md := spr.modulate
+		for ch in m.get_children():
+			(ch as GeometryInstance3D).set_instance_shader_parameter("mod", md)
+		hold.scale = spr.scale   # смерть, рывки и т. п. масштабируют спрайт
 
 func _auto_ai(kind: String) -> String:
 	match kind:
