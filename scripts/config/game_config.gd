@@ -21,6 +21,15 @@ extends Resource
 @export var jump_velocity := 6.6                  ## прыжок ≈ 1.1 м — хватает, чтобы залезть на уступ в 1 м
 @export var step_height := 0.65                   ## на такие ступеньки герой заходит сам
 @export var climb_speed := 3.2                    ## скорость на лестницах и лианах
+## ЛАЗАНИЕ ПО СКАЛАМ (как в Cube World / BotW): иди в отвесную стену — герой цепляется. W/S — вверх/вниз, A/D — вбок,
+## пробел — прыжок от стены (с W — рывок вверх). Тратит выносливость; кончилась — срываешься. Наверху сам вылезает на край
+@export var wall_climb := true
+@export var wall_climb_caves := false             ## и в пещерах/подземельях (там стены — стены комнат)
+@export_range(0.5, 6.0, 0.1) var wall_climb_speed := 2.0     ## вверх-вниз, м/с
+@export_range(0.5, 6.0, 0.1) var wall_climb_side := 1.6      ## вбок, м/с
+@export_range(0.0, 40.0, 0.5) var wall_climb_cost := 7.0     ## выносливости в секунду, пока лезешь (вися на месте — треть)
+@export_range(0.0, 60.0, 1.0) var wall_climb_jump_cost := 15.0   ## рывок вверх по стене
+@export_range(0.0, 1.0, 0.05) var wall_climb_grab := 0.2     ## сколько секунд упираться в стену, чтобы зацепиться (не липнуть случайно)
 @export var fall_safe_height := 3.2               ## падение выше этого — урон
 @export var fall_damage_per_m := 7.5              ## урон за каждый метр сверх безопасного
 @export var water_breaks_fall := true             ## в воду можно прыгать с любой высоты

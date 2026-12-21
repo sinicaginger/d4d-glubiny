@@ -28,6 +28,8 @@ extends Resource
 @export var relief_noise: FastNoiseLite   ## шум кочек (пусто — floor_noise из cave_gen.tres)
 
 @export_group("Скалы и горы")
+## сундуки на вершинах, куда пешком не дойти — только залезть по скале (game_config wall_climb). Лучшая добыча
+@export_range(0, 20) var peak_chests := 4
 ## скальные обрывы: в части карты склоны становятся уступами с отвесными каменными стенами (цвет — cliff_color биома)
 @export var cliffs := true
 @export_range(0.0, 1.0, 0.01) var cliff_amount := 0.3     ## доля карты со скалами

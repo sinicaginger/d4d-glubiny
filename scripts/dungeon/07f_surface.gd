@@ -2730,6 +2730,39 @@ func _surf_pois() -> void:
 			continue
 		placed.append(c)
 		_poi_chest(c, _poi_quality(c))
+	# вершины, куда пешком не дойти: сундук-награда за лазание по скалам
+	if CFG.wall_climb and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
+		var peaks: Array = []
+		for y in range(4, MAP_H - 4, 2):
+			for x in range(4, MAP_W - 4, 2):
+				var c := Vector2i(x, y)
+				if surf_reach[_idx(x, y)] == 1 or not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
+					continue
+				var h := _fh(c)
+				var ok := true
+				for d4: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					if ok and (not _walk(c + d4) or absf(_fh(c + d4) - h) > 1.0):
+						ok = false
+				if ok:
+					peaks.append([h, c])
+		peaks.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		var pk := 0
+		for t: Array in peaks:
+			if pk >= wd.peak_chests:
+				break
+			var c: Vector2i = t[1]
+			var near := false
+			for p: Vector2i in placed:
+				if Vector2(c).distance_to(Vector2(p)) < 18.0:
+					near = true
+					break
+			if near:
+				continue
+			placed.append(c)
+			pk += 1
+			_poi_chest(c, 2)
+		if pk > 0:
+			print("Сундуки на вершинах: ", pk)
 	# лагеря: ровное место 3×3 вдали от деревни, в биоме с врагами
 	var bs := _surf_biomes()
 	var camps := 0

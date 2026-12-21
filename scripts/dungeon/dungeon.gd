@@ -330,7 +330,7 @@ func _physics_process(delta: float) -> void:
 	if blocking:
 		regen *= 0.35
 	_flap_t = maxf(0.0, _flap_t - delta)
-	if not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0:   # пока птица машет крыльями — не восстанавливается
+	if not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on:   # пока птица машет крыльями или герой висит на скале — не восстанавливается
 		stamina = minf(MAX_STAMINA, stamina + regen * delta)
 	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
@@ -492,6 +492,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	var up_key := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_SPACE)
 	var down_key := Input.is_physical_key_pressed(KEY_S)
 	climbing = not cl.is_empty() and (up_key or down_key or not on_floor)
+	if not climbing and _wall_climb(hv, move_in, on_floor, delta):
+		return
 	if climbing:
 		if up_key and feet < float(cl["top"]) + 0.15:
 			vel_y = CFG.climb_speed
@@ -1074,3 +1076,115 @@ func _perf_tick(delta: float) -> void:
 	_perf.clear()
 	_perf_n = 0
 	_perf_t = 0.0
+
+# ───── ЛАЗАНИЕ ПО СКАЛАМ ─────
+var wall_on := false          # герой висит на стене
+var wall_n := Vector3.ZERO    # нормаль стены (от стены к герою)
+var _wall_push := 0.0         # сколько упирается в стену (зацеп через wall_climb_grab с)
+var _wall_jump_cd := 0.0
+var _mantle_t := 0.0
+var _mantle_from := Vector3.ZERO
+var _mantle_to := Vector3.ZERO
+
+func _wall_ray(from: Vector3, dir: Vector3, dist: float) -> Dictionary:
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * dist)
+	q.exclude = [player.get_rid()]
+	q.collide_with_areas = false
+	return player.get_world_3d().direct_space_state.intersect_ray(q)
+
+# стена перед героем: отвесная (нормаль почти горизонтальна) и выше ступеньки
+func _wall_ahead(dir: Vector3) -> Dictionary:
+	var p := player.global_position
+	var h := _wall_ray(p + Vector3(0, 0.3, 0), dir, 0.75)
+	if h.is_empty() or absf((h["normal"] as Vector3).y) > 0.55:
+		return {}
+	return h
+
+func _wall_climb(hv: Vector3, move_in: Vector2, on_floor: bool, delta: float) -> bool:
+	_wall_jump_cd = maxf(0.0, _wall_jump_cd - delta)
+	if not CFG.wall_climb or riding or (not surface and not CFG.wall_climb_caves):
+		wall_on = false
+		return false
+	var flat := Vector3(hv.x, 0, hv.z)
+	if not wall_on:
+		# зацеп: упираешься в стену (идёшь в неё) wall_climb_grab секунд, выносливости хватает
+		var hit := _wall_ahead(flat.normalized()) if flat.length() > 0.5 else {}
+		var n: Vector3 = hit.get("normal", Vector3.ZERO)
+		n.y = 0.0
+		if hit.is_empty() or stamina < 5.0 or _wall_jump_cd > 0.0 or flat.normalized().dot(-n.normalized()) < 0.6 \
+				or _wall_ray(player.global_position + Vector3(0, 1.2, 0), -n.normalized(), 0.9).is_empty():   # низкий уступ — запрыгнешь и так
+			_wall_push = 0.0
+			return false
+		_wall_push += delta
+		if _wall_push < CFG.wall_climb_grab and on_floor:
+			return false
+		wall_on = true
+		wall_n = n.normalized()
+		vel_y = 0.0
+		if CFG.text_popups:
+			_popup(player.global_position + Vector3(0, 1.2, 0), "лезу", Color(0.9, 0.9, 1.0))
+	# вылезание на край: короткий плавный подъём к найденной площадке
+	if _mantle_t > 0.0:
+		_mantle_t -= delta
+		var k := 1.0 - clampf(_mantle_t / 0.35, 0.0, 1.0)
+		player.global_position = _mantle_from.lerp(_mantle_to, k * k * (3.0 - 2.0 * k))
+		player.velocity = Vector3.ZERO
+		vel_y = 0.0
+		fall_peak = player.global_position.y
+		if _mantle_t <= 0.0:
+			wall_on = false
+			_wall_jump_cd = 0.3
+		return true
+	# висим: проверяем стену по нормали
+	var hit2 := _wall_ahead(-wall_n)
+	if hit2.is_empty() or (move_in.y < 0.0 and _wall_ray(player.global_position + Vector3(0, 0.9, 0), -wall_n, 0.8).is_empty()):
+		# у головы стены нет — сверху площадка? Луч вниз чуть за краем
+		var probe := player.global_position - wall_n * 0.7 + Vector3(0, 1.6, 0)
+		var dn := _wall_ray(probe, Vector3.DOWN, 2.8)
+		if not dn.is_empty() and (dn["normal"] as Vector3).y > 0.6 and move_in.y < 0.0:
+			_mantle_from = player.global_position
+			_mantle_to = (dn["position"] as Vector3) + Vector3(0, 0.95, 0)
+			_mantle_t = 0.35
+			return true
+		if hit2.is_empty():
+			wall_on = false
+			_wall_push = 0.0
+			return false
+	var n2: Vector3 = hit2["normal"]
+	n2.y = 0.0
+	if n2.length() > 0.1:
+		wall_n = wall_n.slerp(n2.normalized(), minf(1.0, delta * 8.0)).normalized()
+	# отпустить: выносливость кончилась, S у самой земли, прыжок
+	if stamina <= 0.0 or (on_floor and move_in.y > 0.0):
+		wall_on = false
+		_wall_jump_cd = 0.4
+		return false
+	var side := wall_n.cross(Vector3.UP).normalized()
+	var up_in := -move_in.y
+	var v := Vector3.UP * up_in * CFG.wall_climb_speed + side * (-move_in.x) * CFG.wall_climb_side
+	var moving := absf(up_in) > 0.1 or absf(move_in.x) > 0.1
+	stamina = maxf(0.0, stamina - CFG.wall_climb_cost * delta * (1.0 if moving else 0.33))
+	if jump_buf > 0.0:
+		jump_buf = 0.0
+		if up_in > 0.1 and stamina >= CFG.wall_climb_jump_cost * 0.5:
+			stamina = maxf(0.0, stamina - CFG.wall_climb_jump_cost)
+			v = Vector3.UP * CFG.wall_climb_speed * 3.0   # рывок вверх
+		else:
+			wall_on = false
+			_wall_jump_cd = 0.5
+			vel_y = CFG.jump_velocity * 0.8
+			player.velocity = wall_n * 4.0 + Vector3(0, vel_y, 0)
+			player.move_and_slide()
+			return true
+	vel_y = v.y
+	player.velocity = v - wall_n * 0.6   # прижаться к стене
+	player.move_and_slide()
+	player.rotation.y = atan2(wall_n.x, wall_n.z)   # лицом к стене
+	fall_peak = player.global_position.y   # с висящего — падение считается от места, где отпустил
+	_flap_t = 0.0
+	if moving:
+		_step_d += delta * CFG.wall_climb_speed
+		if _step_d > 1.0:
+			_step_d = 0.0
+			Audio.play("climb", player.global_position, -3.0)
+	return true

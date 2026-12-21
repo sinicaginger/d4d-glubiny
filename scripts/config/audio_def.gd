@@ -46,6 +46,7 @@ extends Resource
 @export var level_up: Array[AudioStream] = []
 @export var potion: Array[AudioStream] = []                ## выпил зелье
 @export var splash: Array[AudioStream] = []                ## в воду
+@export var climb: Array[AudioStream] = []                 ## лезет по скале (раз в метр)
 
 @export_group("Бой")
 @export var swing: Array[AudioStream] = []                 ## взмах оружием
