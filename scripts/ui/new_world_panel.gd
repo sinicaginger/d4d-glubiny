@@ -17,21 +17,23 @@ func _ready() -> void:
 func _sync() -> void:
 	if not visible:
 		return
-	var wd := load("res://config/world.tres") as WorldDef
+	# через get(): если редактор ещё не перечитал WorldDef, скрипт всё равно грузится
+	var wd: Resource = load("res://config/world.tres")
 	%Name.text = "Мир %d" % (Game.list_worlds().size() + 1)
 	%Seed.text = ""
 	%Size.clear()
 	var best := 0
 	for i in SIZES.size():
 		%Size.add_item(String(SIZES[i][1]), int(SIZES[i][0]))
-		if wd != null and absi(int(SIZES[i][0]) - wd.size_cells) < absi(int(SIZES[best][0]) - wd.size_cells):
+		var sc := int(wd.get("size_cells")) if wd != null and wd.get("size_cells") != null else 192
+		if absi(int(SIZES[i][0]) - sc) < absi(int(SIZES[best][0]) - sc):
 			best = i
 	%Size.select(best)
 	if wd != null:
-		%Mobs.value = wd.mob_density
-		%Islands.value = wd.sky_islands
-		%Mountains.button_pressed = wd.mountains
-		%Cliffs.button_pressed = wd.cliffs
+		if wd.get("mob_density") != null: %Mobs.value = float(wd.get("mob_density"))
+		if wd.get("sky_islands") != null: %Islands.value = int(wd.get("sky_islands"))
+		if wd.get("mountains") != null: %Mountains.button_pressed = bool(wd.get("mountains"))
+		if wd.get("cliffs") != null: %Cliffs.button_pressed = bool(wd.get("cliffs"))
 	%MobsValue.text = "×%.1f" % %Mobs.value
 	%Class.clear()
 	for c: Dictionary in Game.classes:

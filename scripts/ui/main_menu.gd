@@ -33,7 +33,10 @@ func _world_buttons() -> void:
 	for p: Control in [_new_world, _worlds]:
 		add_child(p)
 		p.hide()
-		p.closed.connect(_back)
+		if p.has_signal("closed"):
+			p.connect("closed", _back)
+		else:
+			push_error("%s: скрипт окна не загрузился — смотри ошибки в Output" % p.name)
 	var box: Control = %Buttons
 	_continue = Button.new()
 	_continue.name = "Continue"
