@@ -115,6 +115,8 @@ func _new_run(c: int) -> void:
 		inv[5] = _make_builder()
 	if CFG.start_ropes > 0:
 		inv[HOTBAR + 1] = _make_rope(CFG.start_ropes)
+	if CFG.umbrella and CFG.start_umbrella and inv[HOTBAR + 2].is_empty():
+		inv[HOTBAR + 2] = _make_umbrella()
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana

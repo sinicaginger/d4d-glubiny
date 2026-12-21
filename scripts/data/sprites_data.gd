@@ -4,6 +4,7 @@
 # Готовые PNG-шаблоны всех спрайтов лежат в res://sprites/templates/.
 
 const SPR_ROWS := {
+	"umbrella": ["................", "......kkkk......", "....kkRRRRkk....", "...kRRLRRLRRk...", "..kRRLRRRRLRRk..", ".kRRLRRRRRRLRRk.", ".kRLRRRRRRRRLRk.", "kkkkkkkkkkkkkkkk", ".k.k..kHk..k.k..", ".......kHk......", ".......kHk......", ".......kHk......", ".......kHk......", ".......kHk.kk...", "........kHHHk...", ".........kkk...."],
 	"rope": ["................", ".....kkkkkk.....", "...kkHHHHHHkk...", "..kHHkkkkkkHHk..", ".kHkk......kkHk.", ".kHk..kkkk..kHk.", "kHk..kHHHHk..kHk", "kHk.kHkkkkHk.kHk", "kHk.kHk..kHk.kHk", "kHk.kHkkkkHk.kHk", "kHk..kHHHHk..kHk", ".kHk..kkkk..kHk.", ".kHkk......kkHk.", "..kHHkkkkkkHHkk.", "...kkHHHHHHk.kHk", ".....kkkkkk...kk"],
 	"sword": [".............kk.", "............kWBk", "...........kWBk.", "..........kWBk..", ".........kWBk...", "........kWBk....", ".......kWBk.....", "..kk..kWBk......", "..kGkkWBk.......", "...kGWBk........", "....kGGk........", "...kHkkGk.......", "..kHk..kGk......", ".kHk....kk......", "kPk.............", ".k.............."],
 	"dagger": ["................", "................", "................", "................", "..........kk....", ".........kWBk...", "........kWBk....", ".......kWBk.....", "......kWBk......", "...kk.kBk.......", "...kGkkk........", "....kGGk........", "...kHkkGk.......", "..kHk..kk.......", ".kPk............", "..k............."],
@@ -48,6 +49,7 @@ const SPR_ROWS := {
 	"merchant": ["................", "......kkkk......", ".....kPPPPk.....", "....kPPPPPPk....", "...kPPPPPPPPk...", "..kkkkkkkkkkkk..", "....kSSSSSSk....", "....kSkSSkSk....", "....kSSSSSSk....", ".....kSWWSk.....", "....kPPWWPPk....", "...kPPPWWPPPk...", "..kPPkPWWPkPPk..", "..kSkPPPPPPkSk..", "..kk.kPPPPPk.kk.", ".....kPPPPPPk...", ".....kPPPPPPk...", "....kPPPPPPPPk..", "....kPPPPPPPPk..", "....kkkkkkkkkk..", "................", "................", "................", "................"],
 }
 const SPR_PAL := {
+	"umbrella": {"R": Color(0.86, 0.36, 0.52), "L": Color(1.0, 0.72, 0.82), "H": Color(0.45, 0.3, 0.18)},
 	"rope": {"H": Color(0.78, 0.62, 0.38)},
 	"sword": {"W": Color(0.922, 0.941, 0.980), "B": Color(0.627, 0.667, 0.745), "G": Color(0.784, 0.627, 0.235), "H": Color(0.431, 0.275, 0.157), "P": Color(0.784, 0.627, 0.235)},
 	"dagger": {"W": Color(0.922, 0.941, 0.980), "B": Color(0.627, 0.667, 0.745), "G": Color(0.784, 0.627, 0.235), "H": Color(0.431, 0.275, 0.157), "P": Color(0.784, 0.627, 0.235)},

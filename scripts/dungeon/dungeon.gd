@@ -494,6 +494,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	climbing = not cl.is_empty() and (up_key or down_key or not on_floor)
 	if not climbing and _wall_climb(hv, move_in, on_floor, delta):
 		return
+	if not on_floor and _umbrella_open():
+		hv *= CFG.umbrella_air   # под зонтиком в воздухе — чуть дальше вперёд
 	if climbing:
 		if up_key and feet < float(cl["top"]) + 0.15:
 			vel_y = CFG.climb_speed
@@ -536,6 +538,11 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			vel_y -= CFG.gravity * delta * (0.55 if water else 1.0)
 			if water:
 				vel_y = maxf(vel_y, -3.0)
+			elif vel_y <= 0.0 and _umbrella_open():
+				# раскрытый зонтик: плавный спуск, падение не считается
+				if vel_y < -CFG.umbrella_fall:
+					vel_y = move_toward(vel_y, -CFG.umbrella_fall, CFG.gravity * 3.0 * delta)
+				fall_peak = player.global_position.y
 		if on_floor or water:
 			fall_peak = player.global_position.y
 		else:
@@ -890,6 +897,7 @@ func _tp_update(delta: float) -> void:
 	tp_root.global_position = feet
 	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
 	tp_root.set_meta("fixed_yaw", player.rotation.y + PI)   # воксельный герой смотрит туда же, куда ты
+	_tp_umbrella(delta)
 	# шаги
 	var hv := Vector2(player.velocity.x, player.velocity.z).length()
 	var body := tp_root.get_node("Body") as Sprite3D
@@ -1188,3 +1196,51 @@ func _wall_climb(hv: Vector3, move_in: Vector2, on_floor: bool, delta: float) ->
 			_step_d = 0.0
 			Audio.play("climb", player.global_position, -3.0)
 	return true
+
+# раскрытый зонтик над героем (вид от третьего лица): купол-восьмигранник раскрывается за 0.15 с
+var _umb_k := 0.0
+
+func _tp_umbrella(delta: float) -> void:
+	var u := tp_root.get_node_or_null("Umbrella") as Node3D
+	var open := _umbrella_open()
+	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.15)
+	if u == null:
+		if _umb_k <= 0.0:
+			return
+		u = Node3D.new()
+		u.name = "Umbrella"
+		tp_root.add_child(u)
+		var cm := StandardMaterial3D.new()
+		cm.albedo_color = CFG.umbrella_color
+		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.04
+		cone.bottom_radius = 0.85
+		cone.height = 0.32
+		cone.radial_segments = 8
+		cone.rings = 1
+		cone.cap_bottom = false
+		cone.material = cm
+		var mi := MeshInstance3D.new()
+		mi.name = "Canopy"
+		mi.mesh = cone
+		mi.position.y = 0.55
+		u.add_child(mi)
+		var hm := StandardMaterial3D.new()
+		hm.albedo_color = Color(0.35, 0.22, 0.12)
+		var rod := CylinderMesh.new()
+		rod.top_radius = 0.02
+		rod.bottom_radius = 0.02
+		rod.height = 1.0
+		rod.radial_segments = 6
+		rod.material = hm
+		var ri := MeshInstance3D.new()
+		ri.mesh = rod
+		ri.position.y = 0.1
+		u.add_child(ri)
+	u.visible = _umb_k > 0.0
+	if u.visible:
+		u.position = Vector3(0.18, 1.55, 0.05)
+		u.rotation = Vector3(-0.15, 0, 0.12)
+		var c := u.get_node("Canopy") as Node3D
+		c.scale = Vector3(lerpf(0.15, 1.0, _umb_k), 1.0, lerpf(0.15, 1.0, _umb_k))

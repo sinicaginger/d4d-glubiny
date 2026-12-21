@@ -40,6 +40,8 @@ func _plain(v: Variant) -> Variant:
 		return a
 	return v
 
+var _umb_given := false
+
 func _hero_save() -> void:
 	if not world_on:
 		return
@@ -51,7 +53,7 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true)}
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -107,6 +109,7 @@ func _hero_load() -> void:
 	for rid: String in h.get("relics", []):
 		if RELICS.has(rid):
 			_apply_relic(rid)
+	_umb_given = bool(h.get("umb", false))
 	quests = (h.get("quests", []) as Array).duplicate(true)
 	quest_board = (h.get("board", []) as Array).duplicate(true)
 	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
@@ -123,6 +126,15 @@ func _world_begin() -> void:
 	floor_level = 1
 	last_floor = 1
 	_hero_load()
+	# зонтик: новому герою и один раз — уже созданному (game_config start_umbrella)
+	if CFG.umbrella and CFG.start_umbrella and not _umb_given:
+		var has_u := false
+		for it: Dictionary in inv:
+			if not it.is_empty() and String(it["slot"]) == "umbrella":
+				has_u = true
+		if not has_u and _add_to_inv(_make_umbrella()):
+			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
+		_umb_given = true
 	loc = surf_loc
 	if tavern_ui == null:
 		var ps := load("res://scenes/ui/tavern_panel.tscn") as PackedScene

@@ -330,6 +330,8 @@ func _item_desc(it: Dictionary) -> String:
 		return "Реликвия: %s — %s\nЦена %d зол." % [RELICS[it["id"]][0], RELICS[it["id"]][1], int(it["value"])]
 	if String(it.get("type", "")) == "builder":
 		return "%s — всегда с тобой. Клик левой — кубик туда, куда смотришь (к стене, полу или над пропастью). Держи левую — растёт каменный «червь», веди его взглядом; смотришь вниз — столб поднимает тебя. Правая — убрать кубик: свой или стены, пола, потолка." % it["name"]
+	if slot == "umbrella":
+		return "Зонтик — держи в руке (хотбар) и зажми правую кнопку или F: раскроется. В прыжке и с обрыва медленно спускаешься без урона от падения; на земле закрывает спереди (%d%% урона), а если раскрыть в миг удара — парирование." % int(round(CFG.umbrella_block * 100.0))
 	if slot == "rope":
 		return "Верёвка ×%d — подойди к краю обрыва, возьми в руку и нажми левую кнопку: верёвка повиснет до низа, по ней можно спуститься и подняться (W/S)." % int(it["count"])
 	if slot == "ammo":
@@ -461,7 +463,20 @@ func _weapon() -> Dictionary:
 	return {"name": "Кулаки", "slot": "weapon", "type": "melee", "dmg": 3.0, "cd": 0.5, "reach": 2.0, "stam": 5.0, "arc": 0.5, "rarity": 0}
 
 func _shield() -> Dictionary:
+	# зонтик в руке работает вместо щита (правая кнопка / F — раскрыть)
+	if CFG.umbrella and inv.size() > hot_sel:
+		var it: Dictionary = inv[hot_sel]
+		if not it.is_empty() and String(it["slot"]) == "umbrella":
+			return {"name": "Зонтик", "slot": "umbrella", "icon": "umbrella", "ov": {}, "angle": CFG.umbrella_angle,
+				"block": CFG.umbrella_block, "smult": 1.0, "slow": 0.8 if player.is_on_floor() else 1.0, "umbrella": true, "rarity": 0}
 	return equip.get("shield", {})
+
+func _make_umbrella() -> Dictionary:
+	return {"slot": "umbrella", "name": "Зонтик", "rarity": 1, "icon": "umbrella", "ov": {}, "value": 25}
+
+# зонтик раскрыт (для медленного спуска, а позже — укрытия от кислотного дождя)
+func _umbrella_open() -> bool:
+	return blocking and bool(_shield().get("umbrella", false))
 
 # ───────────────────────── РЕЛИКВИИ И ЗЕЛЬЯ ─────────────────────────
 
