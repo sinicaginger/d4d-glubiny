@@ -42,7 +42,6 @@ cirrus_alpha = 0.3
 biomes = Array[ExtResource("2_sbiome")]([SubResource("Resource_meadow")])
 home_pos = Vector2(0.5, 0.86)
 shards_needed = 3
-day_night = false
 look_scene = ExtResource("3_look")
 quests_offered = 3
 quests_active = 2
