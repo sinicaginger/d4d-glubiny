@@ -33,6 +33,14 @@ func _ready() -> void:
 	apply_settings()
 	get_tree().node_added.connect(_glass_node)
 	_apply_ui_font()
+	_apply_render_scale()
+
+# HiDPI (project.godot allow_hidpi): 2D в полном разрешении, 3D — render_scale_3d (0 = 1/масштаб экрана, как до HiDPI)
+func _apply_render_scale() -> void:
+	var sc: float = cfg.render_scale_3d if cfg != null else 0.0
+	if sc <= 0.0:
+		sc = 1.0 / maxf(1.0, DisplayServer.screen_get_scale())
+	get_tree().root.scaling_3d_scale = clampf(sc, 0.25, 1.0)
 
 # game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
 func _apply_ui_font() -> void:

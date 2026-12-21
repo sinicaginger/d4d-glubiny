@@ -604,6 +604,10 @@ game_config → «Камера»: `tp_orbit` — свободная камера
 `tp_follow` (плавное догоняние, 0 — жёстко), `tp_fov` (0 — как в первом лице). Выключишь `tp_orbit` — камера снова за спиной.
 Временно выключено галочками (game_config → «Интерфейс»): `perks_enabled` (улучшения), `menu_descent` (фон меню — колодец).
 
+**Чёткость на Retina (HiDPI).** В project.godot `window/dpi/allow_hidpi=true`: интерфейс и шрифты рисуются в полном
+разрешении экрана. 3D — в доле `render_scale_3d` (game_config → «Интерфейс»; 0 = авто: на Retina ×2 половина, то есть
+как раньше по нагрузке; 1 = 3D тоже в полном разрешении, тяжелее в 4 раза).
+
 **Стекло и шрифт интерфейса** (по образцу «RO like ref/dream-fields»). Все Panel/PanelContainer получают материал
 `scenes/ui/glass.tres` (шейдер `scenes/ui/glass_panel.gdshader`): то, что под панелью, размывается, сверху — цвет фона
 и рамка её StyleBox. Затемнение = альфа `bg_color`, скругление и рамка — как обычно в `scenes/ui/game_theme.tres`.

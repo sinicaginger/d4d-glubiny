@@ -47,6 +47,9 @@ extends Resource
 @export var menu_descent := false                 ## фон меню — спуск по колодцу (выкл — тёмный фон)
 ## Шрифт интерфейса: Cormorant Garamond (как в dream-fields) или прежний стандартный шрифт Godot с прежними размерами
 @export_enum("Cormorant Garamond", "Старый (стандартный)") var ui_font := 0
+## Чёткость на Retina/HiDPI: интерфейс и шрифты рисуются в полном разрешении экрана, а 3D — в этой доле.
+## 0 = авто: 3D как раньше (на Retina ×2 — половина), т.е. игра не тяжелее прежнего. 1 = 3D тоже в полном разрешении.
+@export_range(0.0, 1.0, 0.05) var render_scale_3d := 0.0
 @export var ui_glass := true                      ## панели и окна — «стекло»: размывают то, что под ними (шейдер scenes/ui/glass_panel.gdshader). Цвета/рамки/скругления — в scenes/ui/game_theme.tres
 @export_range(0.0, 10.0, 0.5) var ui_blur := 3.0  ## сила размытия под панелями
 @export var ui_glass_slots := true                ## ячейки хотбара и инвентаря тоже стеклянные
