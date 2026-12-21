@@ -92,8 +92,8 @@ func _draw_held(s: Vector2) -> void:
 	var fk := Vector3(k, k, 1.0)
 	var sc := float(_rig("hand_scale", 1.0)) * k
 	var sw := float(_rig("sway", 1.0))
-	var bob_x := cos(bob * 0.5) * 0.015 * sw
-	var bob_y := -absf(sin(bob * 0.5)) * 0.02 * sw
+	var bob_x := cos(_bobs * 0.5) * 0.015 * sw
+	var bob_y := -absf(sin(_bobs * 0.5)) * 0.02 * sw
 
 	# щит слева (ближе к камере)
 	var sh := _shield()
@@ -111,10 +111,10 @@ func _draw_held(s: Vector2) -> void:
 		_hand_shield.visible = false
 
 	# оружие справа (флип через flip_h, без отрицательного scale.x)
-	var t := swing_t
+	var t := _sws
 	if tex == null:
 		_hand_weapon.visible = false
-		var base2 := Vector2(s.x * 0.8, s.y - 10.0) + Vector2(cos(bob * 0.5) * 8.0, absf(sin(bob * 0.5)) * 10.0)
+		var base2 := Vector2(s.x * 0.8, s.y - 10.0) + Vector2(cos(_bobs * 0.5) * 8.0, absf(sin(_bobs * 0.5)) * 10.0)
 		var fp := base2 + Vector2(-60.0 * sin(t * PI), -120.0 - 100.0 * sin(t * PI))
 		overlay.draw_rect(Rect2(fp - Vector2(40, 40), Vector2(80, 90)), Color(0.85, 0.65, 0.55))
 		overlay.draw_rect(Rect2(fp - Vector2(40, 40), Vector2(80, 90)), Color(0.3, 0.18, 0.15), false, 4.0)
@@ -147,7 +147,7 @@ func _draw_held(s: Vector2) -> void:
 	_hand_weapon.rotation = Vector3(0.0, 0.0, ang)
 	_hand_weapon.scale = Vector3.ONE * sc
 	# эффекты видно по рукам: сила — красное оружие, огонь/лёд реликвий — отсвет, камень — серые руки, невидимость — прозрачные
-	var pulse := 0.5 + 0.5 * sin(_t * 6.0)
+	var pulse := 0.5 + 0.5 * sin(_ts * 6.0)
 	var wm := Color.WHITE
 	if timed.has("strength") or timed.has("berserk"):
 		wm = Color(1.0 + 0.6 * pulse, 0.55, 0.5)

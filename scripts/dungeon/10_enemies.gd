@@ -1099,7 +1099,7 @@ func _update_enemies(delta: float) -> void:
 		var spr: Sprite3D = e["spr"]
 		if float(e["stun"]) > 0.0:
 			e["stun"] = float(e["stun"]) - delta
-			spr.rotation.z = sin(_t * 20.0) * 0.15
+			spr.rotation.z = sin(_ts * 20.0) * 0.15
 			if String(e["state"]) != "chase":
 				e["state"] = "chase"
 				e["token"] = false
@@ -1171,11 +1171,11 @@ func _update_enemies(delta: float) -> void:
 		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		_ground_enemy(e, en, en.global_position, delta)
 		if kind == "slime":
-			var sq := absf(sin(_t * 4.0 + float(e["ph"])))
+			var sq := absf(sin(_ts * 4.0 + float(e["ph"])))
 			spr.scale = Vector3(1.0 + (1.0 - sq) * 0.15, 0.85 + sq * 0.15, 1.0)
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
 		elif bool(e["aggro"]) and String(e["state"]) == "chase":
-			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0)) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
+			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0)) + absf(sin(_ts * 9.0 + float(e["ph"]))) * 0.06
 		else:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
 		# «рывками» (anim_fps): картинка врага стоит на месте между обновлениями, тело ходит плавно

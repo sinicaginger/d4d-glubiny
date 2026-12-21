@@ -531,7 +531,7 @@ func _update_pickups(delta: float) -> void:
 		var kind: String = pk["kind"]
 		pk["t"] = maxf(0.0, float(pk["t"]) - delta)
 		if pk.has("spr"):
-			(pk["spr"] as Node3D).position.y = float(pk.get("sy", 0.6 if kind == "relic" else 0.35)) + sin(_t * 3.0 + float(i)) * 0.06
+			(pk["spr"] as Node3D).position.y = float(pk.get("sy", 0.6 if kind == "relic" else 0.35)) + sin(_ts * 3.0 + float(i)) * 0.06
 		var d := pp - n.global_position
 		var vdy := absf(d.y - 0.9)
 		d.y = 0.0

@@ -230,7 +230,7 @@ func _physics_process(delta: float) -> void:
 	focus_t = maxf(0.0, focus_t - delta)
 	for i in range(torch_lights.size()):
 		if is_instance_valid(torch_lights[i]):
-			torch_lights[i].light_energy = 1.7 + sin(_t * 9.0 + float(i) * 1.7) * 0.2 + sin(_t * 23.0 + float(i)) * 0.1
+			torch_lights[i].light_energy = 1.7 + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if scr != "play":
@@ -446,6 +446,12 @@ func _process(_d: float) -> void:
 		anim_tick = _anim_acc >= 1.0 / float(CFG.anim_fps)
 		if anim_tick:
 			_anim_acc = fmod(_anim_acc, 1.0 / float(CFG.anim_fps))
+	if anim_tick:
+		_ts = _t
+		_sws = swing_t
+		_bobs = bob
+		_tpas = tp_anim
+	_liquid_tick()
 	_flurry_tick()
 	var _q := Time.get_ticks_usec()
 	_tp_update(_d)
@@ -922,15 +928,15 @@ func _tp_update(delta: float) -> void:
 			# без анимаций (.obj, .vox): покачивание шагом, наклон при ударе
 			var by := float(model.get_meta("base_y", 0.0))
 			var walk := hv > 0.5 and player.is_on_floor()
-			var ph := tp_anim * PI
+			var ph := _tpas * PI
 			model.position.y = by + (absf(sin(ph)) * CFG.hero_model_bob if walk else 0.0)
 			model.rotation.z = (sin(ph) * CFG.hero_model_bob * 1.2) if walk else 0.0
-			model.rotation.x = -0.35 if swing_t > 0.0 else 0.0
+			model.rotation.x = -0.35 if _sws > 0.0 else 0.0
 	# камера всегда позади — герой виден со спины (hero_back*); спереди (hero*) — на экране выбора и т. п.
 	var pre := "_back"
 	if hv > 0.5 and player.is_on_floor():
 		tp_anim += delta * hv * 1.1
-		body.texture = _tp_tex(pre + ("_w1" if int(tp_anim) % 2 == 0 else "_w2"))
+		body.texture = _tp_tex(pre + ("_w1" if int(_tpas) % 2 == 0 else "_w2"))
 	else:
 		body.texture = _tp_tex(pre)
 	body.modulate = Color(1.0, 0.45, 0.45) if iframes > 0.0 and iframes < 5.0 and fmod(_t, 0.2) < 0.1 else Color(0.85, 0.85, 0.85)
@@ -942,7 +948,7 @@ func _tp_update(delta: float) -> void:
 		wpn.visible = false
 	if wpn.visible:
 		wpn.texture = _item_tex(w)
-		var sw := clampf(swing_t, 0.0, 1.0)
+		var sw := clampf(_sws, 0.0, 1.0)
 		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
 	if _orbit_on():
 		_orbit_camera(delta)

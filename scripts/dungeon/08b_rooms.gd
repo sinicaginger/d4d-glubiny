@@ -961,6 +961,13 @@ func _vox_box(mn: Vector3, mx: Vector3, col: Color) -> void:
 # ───── ЖИДКОСТИ И ВОДОПАДЫ ─────
 
 var _liquid_shader: Shader
+var _liquid_mats: Array = []   # время течения ставится на тиках анимации (anim_fps — «рывками»)
+
+func _liquid_tick() -> void:
+	if not anim_tick:
+		return
+	for m: ShaderMaterial in _liquid_mats:
+		m.set_shader_parameter("t", _ts)
 
 func _liquid_mat(kind: String, fall := false) -> ShaderMaterial:
 	if _liquid_shader == null:
@@ -972,12 +979,13 @@ uniform vec4 col : source_color = vec4(0.2, 0.4, 0.8, 1.0);
 uniform float glow = 0.3;
 uniform float alpha = 0.75;
 uniform float fall = 0.0;
+uniform float t = 0.0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec2 uv = fall > 0.5 ? vec2(UV.x * 3.0, UV.y * 2.0 - TIME * 2.5) : wp.xz * 1.5 + vec2(TIME * 0.15, TIME * 0.07);
+	vec2 uv = fall > 0.5 ? vec2(UV.x * 3.0, UV.y * 2.0 - t * 2.5) : wp.xz * 1.5 + vec2(t * 0.15, t * 0.07);
 	uv = floor(uv * 8.0) / 8.0;
-	float n = sin(uv.x * 2.7 + sin(uv.y * 1.9 + TIME * 1.3) * 1.5) * 0.5 + 0.5;
+	float n = sin(uv.x * 2.7 + sin(uv.y * 1.9 + t * 1.3) * 1.5) * 0.5 + 0.5;
 	float f = fall > 0.5 ? step(0.55, fract(uv.y * 0.5 + sin(uv.x * 3.0) * 0.2)) : 0.0;
 	vec3 c = col.rgb * (0.75 + 0.4 * n) + vec3(f * 0.25);
 	ALBEDO = c;
@@ -1000,6 +1008,9 @@ void fragment() {
 	m.set_shader_parameter("glow", 1.6 if kind == "лава" else (0.9 if kind == "кислота" or kind == "пустота" else 0.25))
 	m.set_shader_parameter("alpha", 0.95 if kind == "лава" else 0.72)
 	m.set_shader_parameter("fall", 1.0 if fall else 0.0)
+	_liquid_mats.append(m)
+	if _liquid_mats.size() > 64:
+		_liquid_mats.pop_front()   # старые этажи
 	return m
 
 func _spawn_liquids() -> void:

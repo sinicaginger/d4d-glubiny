@@ -1227,8 +1227,8 @@ func _crystal_tick(delta: float) -> void:
 	if crystal_node == null or not is_instance_valid(crystal_node):
 		return
 	var mi := crystal_node.get_child(0) as Node3D
-	mi.rotate_y(delta * 0.8)
-	crystal_node.position.y = _crystal_y + sin(_t * 1.3) * 0.25
+	mi.rotation.y = _ts * 0.8
+	crystal_node.position.y = _crystal_y + sin(_ts * 1.3) * 0.25
 
 # ───── ЛЕТАЮЩИЕ ОСТРОВА ─────
 # Столбики-кубики (крупнее, чем у земли: острова далеко): сверху трава, под ней земля, ниже скала конусом.
@@ -2559,6 +2559,7 @@ var riding := false
 var mount_cell := Vector2i(-1, -1)   # где птица ждёт (−1 — у деревни)
 var _mount_it: Dictionary = {}
 var _mount_ph := 0.0
+var _mount_bob := 0.0
 
 func _surf_mount_spawn() -> void:
 	var wd := _wdef()
@@ -2643,8 +2644,9 @@ func _mount_tick(delta: float) -> void:
 	var pp := player.global_position
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
 	_mount_ph += delta * v * 1.6
-	var bob := absf(sin(_mount_ph)) * 0.08 * clampf(v / 4.0, 0.0, 1.0)
-	mount_node.global_position = Vector3(pp.x, pp.y - 0.9 + bob, pp.z)
+	if anim_tick:
+		_mount_bob = absf(sin(_mount_ph)) * 0.08 * clampf(v / 4.0, 0.0, 1.0)
+	mount_node.global_position = Vector3(pp.x, pp.y - 0.9 + _mount_bob, pp.z)
 	mount_node.rotation.y = player.rotation.y
 	mount_cell = _cell_of(pp)
 
