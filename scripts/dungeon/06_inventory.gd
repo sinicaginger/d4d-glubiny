@@ -261,6 +261,7 @@ func _buy(i: int) -> void:
 		_apply_relic(String(o["id"]))
 		shop_offers.remove_at(i)
 		detail_label.text = "Куплено: %s — %s" % [RELICS[o["id"]][0], RELICS[o["id"]][1]]
+		Audio.play("buy")
 		return
 	var it := o.duplicate(true)
 	if it.has("count"):
@@ -272,3 +273,4 @@ func _buy(i: int) -> void:
 	if not o.has("count"):
 		shop_offers.remove_at(i)
 	detail_label.text = "Куплено: %s" % _iname(it)
+	Audio.play("buy")

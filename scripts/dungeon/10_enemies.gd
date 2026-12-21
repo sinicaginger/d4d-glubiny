@@ -518,6 +518,7 @@ func _alert(e: Dictionary) -> void:
 		return
 	e["aggro"] = true
 	var en: Node3D = e["node"]
+	Audio.play("enemy_alert", en.global_position)
 	_popup(en.global_position + Vector3(0, float(e["h"]) + 0.3, 0), "!", Color(1.0, 0.4, 0.2))
 	for o: Dictionary in enemies:
 		if not bool(o["aggro"]):
@@ -542,6 +543,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	var is_crit := randf() < crit
 	if is_crit:
 		dmg *= 2.0
+	Audio.play("crit" if is_crit else "hit", (e["node"] as Node3D).global_position)
 	if bool(e.get("dormant", false)):
 		dmg *= 2.5   # удар по спящему
 		_wake(e)
@@ -602,6 +604,7 @@ func _kill_enemy(i: int) -> void:
 	var en: Node3D = e["node"]
 	var pos := _ground(en.global_position)
 	kills += 1
+	Audio.play("kill", pos)
 	if e.has("fboss"):
 		_field_boss_down(e)
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
@@ -742,6 +745,7 @@ func _gain_xp(amount: int) -> void:
 		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
 		mana = max_mana
 		_say("Новый уровень: %d!\n+5 к здоровью, +3 к мане, +0.5 к урону" % level, 3.0)
+		Audio.play("level_up")
 		relic_flash = 0.6
 		need = _xp_need()
 
@@ -778,6 +782,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 				src["state"] = "chase"
 				src["vel"] = -to_src.normalized() * 5.0
 				_popup(player.global_position + look * 1.2 + Vector3(0, 0.8, 0), "ПАРИРОВАНИЕ", Color(0.5, 1.0, 1.0))
+				Audio.play("parry", player.global_position)
 				_burst(player.global_position + look * 0.9 + Vector3(0, 0.6, 0), Color(1.0, 1.0, 0.7), 10, 4.0)
 				shake = maxf(shake, 0.15)
 				return
@@ -789,6 +794,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 				shake = maxf(shake, 0.12)
 				knock += -to_src.normalized() * 2.5
 				block_vis = 1.0
+				Audio.play("block", player.global_position)
 				if amount < 0.5:
 					_popup(player.global_position + look * 1.2 + Vector3(0, 0.8, 0), "блок", Color(0.8, 0.8, 0.8))
 					return
@@ -810,6 +816,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	iframes = 0.3
 	hurt_flash = 0.6
 	shake = maxf(shake, 0.3)
+	Audio.play("hurt", player.global_position)
 	var kb := player.global_position - from_pos
 	kb.y = 0.0
 	knock += kb.normalized() * 4.0
@@ -822,6 +829,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 			_burst(player.global_position, Color(1.0, 0.3, 0.4), 30, 6.0)
 			return
 		player_hp = 0.0
+		Audio.play("death")
 		_end_run(false)
 
 func _e_climb(e: Dictionary) -> float:
@@ -1456,6 +1464,7 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		e["heavy"] = ai != "swarm" and randf() < CFG.heavy_chance
 		if bool(e["heavy"]):
 			e["tt"] = float(e["windup"]) * 1.7
+			Audio.play("enemy_windup", (e["node"] as Node3D).global_position)
 
 func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
 	var kind: String = e["kind"]

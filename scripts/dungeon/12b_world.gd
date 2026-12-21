@@ -592,6 +592,7 @@ func _plant_take(it: Dictionary) -> void:
 		return
 	var n := randi_range(md.plant_yield.x, maxi(md.plant_yield.x, md.plant_yield.y))
 	var item := _mat_item(md.id, n)
+	Audio.play("gather", player.global_position)
 	if not _add_to_inv(item):
 		_say("Инвентарь полон!", 1.5)
 		return
@@ -627,6 +628,7 @@ func _quest_progress(q: Dictionary) -> void:
 	if not bool(q.get("done", false)) and int(q.get("have", 0)) >= int(q.get("need", 1)):
 		q["done"] = true
 		_log("Задание выполнено: %s" % _quest_text(q), Color(0.7, 1.0, 0.7))
+		Audio.play("quest_done")
 	_quest_hud()
 
 func _quest_on_kill(kind: String) -> void:
@@ -841,6 +843,7 @@ func _quest_action(what: String, i: int) -> void:
 				quest_board.erase(q)
 				quests.append(q)
 				_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+				Audio.play("quest_take")
 				_fill_board()
 		"turn_in":
 			if _quest_tab == 1 and i >= 0 and i < quests.size() and _quest_at_board:
@@ -852,6 +855,7 @@ func _quest_action(what: String, i: int) -> void:
 					quests.erase(q)
 					sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
 					_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+					Audio.play("quest_turn_in")
 					_gain_xp(int(q["xp"]))
 					quest_log.push_front({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q), "reward": _quest_reward_text(q)})
 					if quest_log.size() > 50:

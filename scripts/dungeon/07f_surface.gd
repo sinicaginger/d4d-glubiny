@@ -2613,6 +2613,7 @@ func _mount_toggle() -> void:
 		player.global_position = Vector3(gp.x, maxf(_surf_raw(gp.x, gp.z) + 1.0, player.global_position.y), gp.z)   # на острове — не вниз
 		_mount_it["pos"] = mount_node.global_position + Vector3(0, 1.2, 0)
 		interacts.append(_mount_it)
+		Audio.play("mount", player.global_position)
 		_log("Птица подождёт здесь", Color(0.8, 0.9, 1.0))
 	else:
 		riding = true
@@ -2621,6 +2622,7 @@ func _mount_toggle() -> void:
 		cur_interact = {}
 		var mp := mount_node.global_position
 		player.global_position = Vector3(mp.x, maxf(_surf_raw(mp.x, mp.z) + 1.0, mp.y + 0.95), mp.z)
+		Audio.play("mount", player.global_position)
 		_log("В седле: быстрее, прыжок выше. E — слезть", Color(0.8, 0.9, 1.0))
 
 func _mount_tick(delta: float) -> void:

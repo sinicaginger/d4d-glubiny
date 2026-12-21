@@ -51,6 +51,7 @@ func _attack() -> void:
 				n += 2
 			_fire(from, dir, float(w["speed"]), dmg, ELEM[elem], 1.0, elem, int(S.get("pierce", 0)), 0.14 if elem == "spark" else 0.1, n)
 			_noise_at(player.global_position, 6.0)
+			Audio.play("shoot", player.global_position)
 		"bow":
 			var sc: float = w["stam"]
 			if stamina < sc:
@@ -66,6 +67,7 @@ func _attack() -> void:
 				stamina -= sc
 			attack_cd = float(w["cd"]) / rate
 			swing_t = 0.6
+			Audio.play("shoot", player.global_position)
 			var knives := String(w["n"]) == "Метательные ножи" if w.has("n") else w.has("fan")
 			var extra := {"ammo": needs_ammo, "wstun": float(w.get("stun", 0.0)), "wpoison": bool(w.get("poison", false)),
 				"chain": bool(w.get("chain", false)), "wboom": int(w.get("boom", 0))}
@@ -87,6 +89,7 @@ func _attack() -> void:
 				combo_last = now + int((attack_cd / _hero_k() + CFG.combo_window) * 1000.0)
 			swing_t = 1.0
 			swing_pending = true
+			Audio.play("swing", player.global_position)
 
 func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size: float, elem: String, pierce: int, spread: float, n: int, extra: Dictionary = {}) -> void:
 	for k in range(n):
@@ -498,6 +501,7 @@ func _take_item(pk: Dictionary) -> bool:
 	if String(item.get("slot", "")) == "mat":
 		_quest_hud()
 	_popup((pk["node"] as Node3D).global_position + Vector3(0, 0.9, 0), "+ " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
+	Audio.play("pickup", player.global_position)
 	if CFG.log_pickups:
 		_log("Подобрано: " + _iname(item), RARITY_COLORS[int(item.get("rarity", 0))])
 	var n: Node3D = pk["node"]
@@ -556,6 +560,7 @@ func _update_pickups(delta: float) -> void:
 				sv["gold"] = int(sv["gold"]) + a
 				run_gold += a
 				gold_flash = 0.4
+				Audio.play("gold", n.global_position)
 				_popup(n.global_position + Vector3(0, 0.8, 0), "+%d зол." % a, Color(1.0, 0.85, 0.3))
 				if CFG.log_pickups:
 					_log_sum("gold", a, "Золото: +%d", Color(1.0, 0.85, 0.3))
@@ -656,6 +661,7 @@ func _interact() -> void:
 		"door":
 			_open_door(it["door"], true)
 		"chest":
+			Audio.play("chest", it["pos"] as Vector3)
 			if it.get("mimic") != null:
 				var me: Dictionary = it["mimic"]
 				it["used"] = true
@@ -882,6 +888,7 @@ func _throw_bomb() -> void:
 	if not _take_one("bomb"):
 		_say("Бомб нет", 1.0)
 		return
+	Audio.play("bomb", player.global_position)
 	var b := RigidBody3D.new()
 	b.mass = 1.0
 	b.collision_layer = 0

@@ -1316,6 +1316,7 @@ func _path_dir(from: Vector3) -> Vector3:
 	return t.normalized()
 
 func _explode(pos: Vector3, who := "взрыв") -> void:
+	Audio.play("explosion", pos)
 	_burst(pos, Color(1.0, 0.55, 0.15), 30, 8.0)
 	_burst(pos, Color(0.3, 0.3, 0.3), 14, 4.0)
 	shake = maxf(shake, 0.6)

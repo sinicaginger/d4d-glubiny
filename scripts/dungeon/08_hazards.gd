@@ -221,6 +221,7 @@ func _open_door(dd: Dictionary, by_player: bool, smash := false) -> void:
 		return
 	dd["open"] = true
 	var c: Vector2i = dd["cell"]
+	Audio.play("door", _cc(c) + Vector3(0, 1.0, 0))
 	grid[_idx(c.x, c.y)] = FLOOR
 	flow_from = Vector2i(-999, -999)
 	var body: Node = dd["body"]

@@ -14,6 +14,7 @@ var _continue: Button
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Game.leave_world()   # вернулись из мира — он сохранён
+	Audio.set_context("menu", "")
 	%Play.pressed.connect(func() -> void: Game.go(play_scene))
 	%Play.visible = show_dungeon_button
 	_world_buttons()

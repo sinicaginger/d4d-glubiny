@@ -582,6 +582,7 @@ func _drink(it: Dictionary) -> void:
 		_say(("Это было: %s!\n%s" if first else "%s\n%s") % [nm, POTION_FX[eff][1]], 3.0)
 	else:
 		return
+	Audio.play("potion", player.global_position)
 	it["count"] = int(it["count"]) - 1
 	if int(it["count"]) <= 0:
 		for i in inv.size():
