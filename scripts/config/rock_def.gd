@@ -5,6 +5,8 @@ extends Resource
 ## перетащи файл в биом → «Камни» → rocks и поставь rock_chance. Смотреть и крутить — scenes/rock_preview.tscn.
 
 @export var title := "Валун"
+## «Кубики» — из вокселей; «Грани» — гранёный камень (low-poly): плоские грани, скосы-сколы, без кубиков
+@export_enum("Кубики", "Грани") var style := 0
 @export var size := Vector2(1.6, 2.6)                 ## ширина камня, м (от–до, каждый камень случайно)
 @export var height_ratio := Vector2(0.5, 0.8)         ## высота к ширине (0.3 — плита, 1.5 — столб)
 @export_range(0.0, 1.0, 0.01) var stretch := 0.25     ## вытянутость в одну сторону
@@ -21,6 +23,13 @@ extends Resource
 @export var pieces := Vector2i(1, 1)                  ## сколько камней в груде
 @export_range(0.0, 2.0, 0.05) var piece_spread := 0.7 ## как далеко разбросаны камни груды (× ширины)
 @export_range(0.2, 1.0, 0.05) var piece_shrink := 0.6 ## остальные камни груды меньше главного во столько раз
+
+@export_group("Грани (стиль «Грани»)")
+@export_range(3, 16) var facet_sides := 7               ## граней по кругу (меньше — угловатее)
+@export_range(2, 10) var facet_rings := 4               ## поясов сверху вниз
+@export_range(0.0, 0.5, 0.01) var facet_jitter := 0.16 ## неровность: вершины сдвигаются случайно
+@export_range(0, 12) var cuts := 4                      ## скосы: камень срезан плоскостями под разными углами (сколы)
+@export_range(0.0, 0.8, 0.01) var cut_depth := 0.3      ## насколько глубоко срезают скосы
 
 @export_group("Шпили и слои")
 @export var spikes := Vector2i(0, 0)                  ## острые шпили сверху (скалы, кристаллы)

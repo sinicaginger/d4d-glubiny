@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RockDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/rock_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Гранёный валун"
+style = 1
+size = Vector2(1.4, 2.4)
+height_ratio = Vector2(0.55, 0.9)
+facet_sides = 7
+facet_rings = 4
+facet_jitter = 0.16
+cuts = 5
+cut_depth = 0.32
+flat_top = 0.15
+moss = 0.3
+spots = 0.08
+shade = 0.12

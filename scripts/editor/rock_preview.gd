@@ -94,9 +94,12 @@ func _build() -> void:
 		for i in count:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("rock-preview") + seed * 1000 + i
-			var vg := RockGen.build(rock, rng, _look() * float(_prop_voxel()))
 			var mi := MeshInstance3D.new()
-			mi.mesh = vg.mesh(RockGen.colors(rock, b.cliff_color, b.grass_color), mat, rock.shade)
+			if rock.style == 1:
+				mi.mesh = RockGen.poly(rock, rng.seed, RockGen.colors(rock, b.cliff_color, b.grass_color), mat)
+			else:
+				var vg := RockGen.build(rock, rng, _look() * float(_prop_voxel()))
+				mi.mesh = vg.mesh(RockGen.colors(rock, b.cliff_color, b.grass_color), mat, rock.shade)
 			mi.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 0)
 			holder.add_child(mi)
 		info = rock.title

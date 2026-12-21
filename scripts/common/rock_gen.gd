@@ -103,3 +103,89 @@ static func colors(d: RockDef, cliff: Color, grass: Color) -> Array:
 	if d.biome_colors:
 		return [Color.BLACK, cliff, cliff.darkened(0.18), grass]
 	return [Color.BLACK, d.stone, d.stone2, d.moss_color]
+
+
+## Гранёный камень (RockDef.style = «Грани»): многогранник по сетке широта×долгота, вершины чуть сдвинуты,
+## скосы — плоскости, по которым камень «сколот». cols — как из colors(): [_, камень, камень2, мох]
+static func poly(d: RockDef, seed_v: int, cols: Array, mat: Material) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var p := HeroPoly.new()
+	var W := rng.randf_range(d.size.x, maxf(d.size.x, d.size.y))
+	var H := W * rng.randf_range(d.height_ratio.x, maxf(d.height_ratio.x, d.height_ratio.y))
+	var np := rng.randi_range(d.pieces.x, maxi(d.pieces.x, d.pieces.y))
+	for k in maxi(1, np):
+		var sc := 1.0 if k == 0 else d.piece_shrink * rng.randf_range(0.7, 1.1)
+		var off := Vector3.ZERO
+		if k > 0:
+			var a := rng.randf() * TAU
+			off = Vector3(cos(a), 0, sin(a)) * W * d.piece_spread * rng.randf_range(0.5, 1.0)
+		_poly_piece(p, d, rng, W * sc, H * sc, off, cols)
+	for i in rng.randi_range(d.spikes.x, maxi(d.spikes.x, d.spikes.y)):
+		var a := rng.randf() * TAU
+		var at := Vector3(cos(a), 0, sin(a)) * W * rng.randf_range(0.0, 0.3)
+		var sh := W * d.spike_height * rng.randf_range(0.7, 1.2)
+		var sw := W * d.spike_width * 0.5
+		p.tube(at + Vector3(rng.randf_range(-0.1, 0.1) * sh, H * 0.5 + sh, rng.randf_range(-0.1, 0.1) * sh), at + Vector3(0, -0.1, 0),
+			Vector2.ONE * sw * 0.08, Vector2.ONE * sw, maxi(3, d.facet_sides / 2), cols[2])
+	return p.mesh(mat)
+
+static func _poly_piece(p: HeroPoly, d: RockDef, rng: RandomNumberGenerator, W: float, H: float, off: Vector3, cols: Array) -> void:
+	var S := maxi(3, d.facet_sides)
+	var R := maxi(2, d.facet_rings)
+	var st := rng.randf() * d.stretch
+	var rad := Vector3(W * 0.5 * (1.0 + st), H * 0.5, W * 0.5 * (1.0 - st * 0.5))
+	var ctr := off + Vector3(0, H * 0.5 - d.sink * H, 0)
+	var rot := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, deg_to_rad(rng.randf_range(-d.lean, d.lean)))
+	# плоскости среза (в единичной сфере): верх, дно, сколы
+	var planes: Array = []
+	if d.flat_top > 0.0:
+		planes.append([Vector3.UP, 1.0 - d.flat_top])
+	if d.flat_bottom > 0.0:
+		planes.append([Vector3.DOWN, 1.0 - d.flat_bottom])
+	for i in d.cuts:
+		var nv := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.3, 1.0), rng.randf_range(-1, 1)).normalized()
+		planes.append([nv, 1.0 - d.cut_depth * rng.randf_range(0.4, 1.0)])
+	# вершины: полюса + кольца; у соседних граней общие (камень без дыр)
+	var ring: Array = []
+	for j in R + 1:
+		var la := lerpf(-PI * 0.5, PI * 0.5, float(j) / float(R))
+		var row: Array = []
+		for i in S:
+			var ta := TAU * float(i) / float(S) + (PI / float(S) if j % 2 == 1 else 0.0)
+			var u := Vector3(cos(la) * sin(ta), sin(la), cos(la) * cos(ta))
+			if j == 0 or j == R:
+				u = Vector3(0, signf(la), 0)
+			u *= 1.0 + rng.randf_range(-1.0, 1.0) * d.facet_jitter
+			for pl: Array in planes:
+				var nn: Vector3 = pl[0]
+				var dd := u.dot(nn) - float(pl[1])
+				if dd > 0.0:
+					u -= nn * dd
+			row.append(ctr + rot * (u * rad))
+		ring.append(row)
+	for j in R:
+		for i in S:
+			var a: Vector3 = ring[j][i]
+			var b: Vector3 = ring[j][(i + 1) % S]
+			var c: Vector3 = ring[j + 1][(i + 1) % S]
+			var e: Vector3 = ring[j + 1][i]
+			for t: Array in [[a, b, c], [a, c, e]]:
+				var t0: Vector3 = t[0]
+				var t1: Vector3 = t[1]
+				var t2: Vector3 = t[2]
+				var mid := (t0 + t1 + t2) / 3.0
+				var nn := (t1 - t0).cross(t2 - t0)
+				if nn.length_squared() < 1e-10:
+					continue
+				var out := mid - ctr
+				var fn := nn.normalized() * (1.0 if nn.dot(out) > 0.0 else -1.0)
+				var col: Color = cols[1]
+				if d.layers > 0.0 and posmod(int(floor(mid.y / d.layers)), 2) == 1:
+					col = cols[2]
+				elif rng.randf() < d.spots:
+					col = cols[2]
+				if d.moss > 0.0 and fn.y > 1.0 - d.moss * 0.8:
+					col = cols[3]
+				var v := 1.0 + rng.randf_range(-0.5, 0.5) * d.shade
+				p.tri(t0, t1, t2, out, Color(col.r * v, col.g * v, col.b * v))
