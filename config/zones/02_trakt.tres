@@ -9,6 +9,11 @@ grass_color = Color(0.13998714, 0.41989857, 0.27605563, 1)
 base_height = 11.0
 hill_height = 9.0
 flowers = 0.0
+trees = null
+tree_recolor = null
+tree_bark = null
+tree_leaf = null
+tree_leaf2 = null
 metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]

@@ -8,7 +8,7 @@
 [ext_resource type="Script" uid="uid://dyn1afr2fum1l" path="res://scenes/logo.gd" id="6_rtw2f"]
 [ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="7_oa1go"]
 [ext_resource type="AudioStream" uid="uid://3i1i5dgu5sm5" path="res://sounds/menu.mp3" id="8_tbmy8"]
-[ext_resource type="PackedScene" path="res://scenes/ui/menu_descent.tscn" id="9_desc"]
+[ext_resource type="PackedScene" uid="uid://3dj1bn8nt0va" path="res://scenes/ui/menu_descent.tscn" id="9_desc"]
 
 [node name="MainMenu" type="Control" unique_id=1953297518]
 layout_mode = 3
@@ -57,6 +57,8 @@ alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
+theme_override_font_sizes/font_size = 120
+text = "Dreamfields"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="Margin/Column" unique_id=1355310334]
@@ -152,5 +154,5 @@ texture = ExtResource("5_8ln24")
 script = ExtResource("6_rtw2f")
 
 [node name="AudioStreamPlayer2D" type="AudioStreamPlayer2D" parent="." unique_id=1304742822]
+visible = false
 stream = ExtResource("8_tbmy8")
-autoplay = true

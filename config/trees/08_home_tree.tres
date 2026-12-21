@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3 uid="uid://brqaof4or1vv"]
+
+[ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="1_ffoos"]
+
+[resource]
+script = ExtResource("1_ffoos")
+height = Vector2(12, 20)
+limbs = Vector2i(3, 3)
+limb_angle = Vector2(26, 26)
+limb_thickness = 0.37
+limb_reach = Vector2(5.65, 3)
+crown_style = 1
+leaf_bottom = 0.25
+leaf_gaps = 0.39
+leaf_spots = 0.55
+top_cap = false
+tier_step = 4.0
+center_pad = false
+metadata/_custom_type_script = "uid://xms23wepuymu"

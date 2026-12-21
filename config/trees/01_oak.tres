@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="TreeDef" format=3]
+[gd_resource type="Resource" script_class="TreeDef" format=3 uid="uid://ptkse81owb56"]
 
-[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
-title = "Дуб"
+height = Vector2(12, 20)
 space = 3
+trunk_thickness = 0.15
+trunk_flare = 2.05

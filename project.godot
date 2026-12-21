@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Neon Fantasy"
+config/name="Dreamfields"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
@@ -23,9 +23,10 @@ Game="*res://scripts/autoload/game.gd"
 
 window/size/viewport_width=1400
 window/size/viewport_height=800
+window/size/window_width_override=2800
+window/size/window_height_override=1600
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/dpi/allow_hidpi=true
 
 [editor_plugins]
 

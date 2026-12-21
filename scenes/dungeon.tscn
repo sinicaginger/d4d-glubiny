@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dk6qgb2dif0i6"]
 
 [ext_resource type="Script" uid="uid://bygevxr53cs22" path="res://scripts/dungeon/dungeon.gd" id="1_dung"]
-[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
+[ext_resource type="PackedScene" uid="uid://cfhk8hl6t0g8" path="res://scenes/ui/hud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" uid="uid://b5ltkcq8axps5" path="res://scenes/ui/pause_menu.tscn" id="3_pause"]
 [ext_resource type="PackedScene" path="res://scenes/ui/end_screen.tscn" id="4_end"]
 

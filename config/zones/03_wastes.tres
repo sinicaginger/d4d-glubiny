@@ -8,6 +8,11 @@ script = ExtResource("1_6vem2")
 grass_color = Color(0.09598733, 0.5271462, 0.6792212, 1)
 fog_tint = Color(0.80347544, 0.0005373317, 0.8097236, 1)
 fog_density_mul = 4.65
+trees = null
+tree_recolor = null
+tree_bark = null
+tree_leaf = null
+tree_leaf2 = null
 metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]

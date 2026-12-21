@@ -1,8 +1,20 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cfhk8hl6t0g8"]
 
-[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_bo48s"]
-[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="2_8qguk"]
-[ext_resource type="Texture2D" path="res://sprites/ui/crosshair.png" id="3_136eg"]
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_bo48s"]
+[ext_resource type="Script" uid="uid://c7jj62vsr7tov" path="res://scripts/ui/hud.gd" id="2_8qguk"]
+[ext_resource type="Texture2D" uid="uid://we1bjinperut" path="res://sprites/ui/crosshair.png" id="3_136eg"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait"]
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0, 0, 0, 0.6)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oj5la"]
 bg_color = Color(0.75, 0.12, 0.15, 1)
@@ -19,28 +31,16 @@ bg_color = Color(0.5, 1, 0.4, 1)
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kicr4"]
 bg_color = Color(1, 1, 1, 1)
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait"]
-content_margin_left = 3.0
-content_margin_top = 3.0
-content_margin_right = 3.0
-content_margin_bottom = 3.0
-bg_color = Color(0, 0, 0, 0.6)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(1, 1, 1, 1)
-
 [node name="Hud" type="Control" unique_id=389507413]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 theme = ExtResource("1_bo48s")
 script = ExtResource("2_8qguk")
 
-[node name="PortraitBox" type="PanelContainer" parent="."]
+[node name="PortraitBox" type="PanelContainer" parent="." unique_id=2095546059]
 layout_mode = 0
 offset_left = 20.0
 offset_top = 20.0
@@ -49,7 +49,7 @@ offset_bottom = 108.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_portrait")
 
-[node name="Portrait" type="TextureRect" parent="PortraitBox"]
+[node name="Portrait" type="TextureRect" parent="PortraitBox" unique_id=1643379426]
 unique_name_in_owner = true
 texture_filter = 1
 layout_mode = 2
@@ -90,8 +90,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 8.0
 theme_type_variation = &"SmallLabel"
-theme_override_font_sizes/font_size = 16
 theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 16
 text = "Здоровье"
 vertical_alignment = 1
 
