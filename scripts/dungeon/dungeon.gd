@@ -634,6 +634,77 @@ func _tp_build() -> void:
 		wpn.set_meta("hide", not CFG.hero_model_weapon)
 	world_root.add_child(tp_root)
 
+# объёмное оружие из кубиков: за спиной (кость chest), при ударе — в правой руке (кость hand.R). true — показано
+func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
+	if not CFG.weapon_back or model == null or not model.has_method("drive"):
+		return false
+	var sk: Skeleton3D = model.get("skel")
+	if sk == null:
+		return false
+	var back := sk.get_node_or_null("WeaponBack") as BoneAttachment3D
+	var hand := sk.get_node_or_null("WeaponHand") as BoneAttachment3D
+	if back == null:
+		var chest := String(model.get("bone_chest")) if model.get("bone_chest") != null else "chest"
+		var hr := String(model.get("bone_hand_r")) if model.get("bone_hand_r") != null else "hand.R"
+		if sk.find_bone(chest) < 0:
+			return false
+		back = BoneAttachment3D.new()
+		back.name = "WeaponBack"
+		back.bone_name = chest
+		sk.add_child(back)
+		hand = BoneAttachment3D.new()
+		hand.name = "WeaponHand"
+		hand.bone_name = hr if sk.find_bone(hr) >= 0 else chest
+		sk.add_child(hand)
+		var mi := MeshInstance3D.new()
+		mi.name = "Mesh"
+		mi.material_override = _vs_material(true)
+		back.add_child(mi)
+	var mi := back.get_node_or_null("Mesh") as MeshInstance3D
+	if mi == null:
+		mi = hand.get_node_or_null("Mesh") as MeshInstance3D
+	if mi == null:
+		return false
+	if w.is_empty():
+		mi.visible = false
+		return true
+	mi.visible = true
+	var tex := _item_tex(w)
+	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.weapon_back_depth]
+	if String(mi.get_meta("key", "")) != key:
+		mi.set_meta("key", key)
+		mi.mesh = _tp_weapon_mesh(tex)
+		mi.set_meta("px", CFG.weapon_back_size / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())) * 1.41))
+	var in_hand := CFG.weapon_hand_attack and swing_t > 0.0
+	var holder: Node3D = hand if in_hand else back
+	if mi.get_parent() != holder:
+		mi.reparent(holder, false)
+	var rot: Vector3 = CFG.weapon_hand_rot if in_hand else CFG.weapon_back_rot
+	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
+	mi.transform = Transform3D(b.scaled(Vector3.ONE * float(mi.get_meta("px", 0.05))), CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset)
+	return true
+
+# сетка из кубиков по картинке оружия: толщина weapon_back_depth, рукоять картинки (низ-лево) — в начале координат
+func _tp_weapon_mesh(tex: Texture2D) -> ArrayMesh:
+	var img := tex.get_image()
+	if img == null:
+		return null
+	if img.is_compressed():
+		img.decompress()
+	var w := img.get_width()
+	var h := img.get_height()
+	var d: int = CFG.weapon_back_depth
+	var cols := PackedColorArray()
+	cols.resize(w * h * d)
+	cols.fill(Color(0, 0, 0, 0))
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a > 0.5:
+				for z in d:
+					cols[(z * h + y) * w + x] = c
+	return _vs_grid_mesh(w, h, d, cols, 1.0, false)
+
 # у модели не должно быть своих тел и коллизий: герой на них встаёт и его выталкивает вверх
 func _tp_strip_physics(n: Node) -> void:
 	for ch in n.get_children():
@@ -727,8 +798,12 @@ func _orbit_camera(delta: float) -> void:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
 		orb_pos = hp
+	var locked := not lock_e.is_empty() and is_instance_valid(lock_e.get("node"))
+	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
+	var lk := smoothstep(0.0, 1.0, lock_cam_k)
+	want += CFG.lock_cam_back * lk
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
-	var off := b.z * want + b.x * CFG.tp_side
+	var off := b.z * want + b.x * (CFG.tp_side + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
 	q.exclude = [player.get_rid()]
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
@@ -736,7 +811,16 @@ func _orbit_camera(delta: float) -> void:
 	if not hit.is_empty():
 		dist = maxf(0.3, orb_pos.distance_to(hit["position"]) - 0.25)
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
-	cam.global_transform = Transform3D(b, orb_pos + off * (tp_dist / maxf(0.01, want)))
+	var cp := orb_pos + off * (tp_dist / maxf(0.01, want))
+	cam.global_transform = Transform3D(b, cp)
+	if lk > 0.001 and locked:
+		# смотреть между героем и врагом: оба в кадре, враг не за затылком
+		var en: Node3D = lock_e["node"]
+		var tgt := en.global_position + Vector3(0, float(lock_e.get("h", 1.0)) * 0.55, 0)
+		var look := orb_pos.lerp(tgt, CFG.lock_cam_focus)
+		if cp.distance_to(look) > 0.5:
+			var lb := Transform3D(Basis(), cp).looking_at(look, Vector3.UP).basis
+			cam.global_transform = Transform3D(b.slerp(lb.orthonormalized(), lk), cp)
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
@@ -792,6 +876,8 @@ func _tp_update(delta: float) -> void:
 	var wpn := tp_root.get_node("Weapon") as Sprite3D
 	var w := _weapon()
 	wpn.visible = not w.is_empty() and not bool(wpn.get_meta("hide", false))
+	if _tp_weapon3d(model, w):
+		wpn.visible = false
 	if wpn.visible:
 		wpn.texture = _item_tex(w)
 		var sw := clampf(swing_t, 0.0, 1.0)

@@ -75,8 +75,11 @@ func _surf_h(p: Vector3) -> float:
 # ───── ПОСТРОЕНИЕ ─────
 
 func _build_surface() -> void:
+	# сначала дождаться фоновых кусков старого мира: они ещё читают карты (surf_bmap, высоты, биомы),
+	# а ниже карты обнуляются — отсюда было «Out of bounds … PackedByteArray» при правке деревьев на ходу
+	_surf_wait_all()
 	var wd := _wdef()
-	_sb_cache.clear()
+	_sb_cache = []
 	MAP_W = wd.size_cells
 	MAP_H = wd.size_cells
 	_clear_world()

@@ -346,7 +346,7 @@ func _build_floor() -> void:
 		if merchant_cell.x >= 0:
 			_spawn_merchant(merchant_cell)
 	# алтарь с реликвией на каждом этаже
-	if CFG.relic_altar and not cands.is_empty():
+	if CFG.relic_altar and CFG.relics_enabled and not cands.is_empty():
 		var af: Dictionary = cands.pop_back()
 		var ac := _spot_near(_free_cell_near(af["center"]))
 		if ac.x >= 0:
@@ -599,9 +599,12 @@ func _spawn_merchant(c: Vector2i) -> void:
 		it["value"] = int(float(it["value"]) * 1.8)
 		shop_offers.append(it)
 	var rid := _roll_relic()
-	shop_offers.append({"slot": "relic", "id": rid, "name": RELICS[rid][0], "rarity": 3, "icon": RELICS[rid][2],
-		"ov": {}, "value": 90 + floor_level * 30})
-	shop_offers[shop_offers.size() - 1]["tex_relic"] = true
+	if not CFG.relics_enabled:
+		shop_offers.append(_make_item(_random_slot(), 1))
+	else:
+		shop_offers.append({"slot": "relic", "id": rid, "name": RELICS[rid][0], "rarity": 3, "icon": RELICS[rid][2],
+			"ov": {}, "value": 90 + floor_level * 30})
+		shop_offers[shop_offers.size() - 1]["tex_relic"] = true
 	for o: Dictionary in shop_offers:
 		o["value"] = maxi(1, int(float(o["value"]) * float(S.get("shop", 1.0))))
 
@@ -687,6 +690,8 @@ func _decorate(th: Dictionary, props := true) -> void:
 				world_root.add_child(sc)
 
 func _spawn_event(c: Vector2i, kind: String) -> void:
+	if kind == "devil" and not CFG.relics_enabled:
+		kind = "fountain"   # кровавый алтарь даёт реликвии — без них фонтан
 	var p := _cc(c)
 	var root := Node3D.new()
 	root.position = Vector3(p.x, p.y, p.z)

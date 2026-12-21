@@ -97,6 +97,7 @@ var combo_step := 0
 var combo_last := 0   # до какого времени (мс) следующий удар продолжает серию
 var lock_e: Dictionary = {}
 var lock_mark: Label3D
+var lock_cam_k := 0.0   # 0..1: насколько камера в режиме захвата цели
 var _flurry_fx: ColorRect
 var face_t := 0.0   # после удара при свободной камере герой смотрит туда же, куда камера
 var anim_tick := true   # кадр, когда позы обновляются (game_config anim_fps — «рывками»)

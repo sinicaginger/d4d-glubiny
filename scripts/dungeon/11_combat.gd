@@ -445,6 +445,9 @@ func _drop_gold(pos: Vector3, amount: int) -> void:
 	pickups.append({"node": root, "kind": "gold", "amount": amount, "t": 0.4, "spr": gs, "sy": gs.position.y if gs else 0.3})
 
 func _drop_relic(pos: Vector3, rid: String) -> void:
+	if not CFG.relics_enabled:
+		_drop_item(pos, _make_item(_random_slot(), 1))   # реликвии выключены — обычный предмет
+		return
 	var p := _scatter(pos)
 	var root := Node3D.new()
 	root.position = Vector3(p.x, p.y, p.z)
