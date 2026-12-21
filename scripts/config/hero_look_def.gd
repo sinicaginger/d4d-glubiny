@@ -6,6 +6,9 @@ extends Resource
 ## Части тела строятся кубиками на костях скелета, поэтому шагают и машут так же, как раньше.
 
 @export var enabled := true                               ## выкл — фигура из ящиков, как нарисована в hero_rig.tscn
+## простой вид: все части — коробки с плоскими гранями (форма ниже не действует), без глаз, рта и румянца,
+## волосы — гладкая шапка, цвета ровные. Выкл — форма частей, лицо и разброс яркости как настроено ниже
+@export var minimal := true
 @export_range(0.01, 0.2, 0.005) var voxel := 0.025        ## размер кубика, м (меньше — подробнее и виднее грани формы)
 @export_range(0.0, 0.3, 0.01) var shade := 0.08           ## разброс яркости кубиков (0 — ровный цвет)
 
@@ -56,6 +59,12 @@ extends Resource
 @export_range(0.0, 0.5, 0.01) var boot_height := 0.18     ## высота сапог, м (0 — ботинки)
 @export var collar := false                               ## воротник
 @export var cape := false                                 ## плащ на спине
+@export var backpack := false                             ## рюкзак на спине
+@export var backpack_size := Vector3(0.3, 0.34, 0.16)     ## рюкзак: ширина, высота, толщина, м
+@export_range(-0.3, 0.3, 0.01) var backpack_height := -0.06 ## выше / ниже на спине, м
+@export var bedroll := true                               ## скатка поверх рюкзака
+@export var backpack_color := Color(0.5, 0.36, 0.2)
+@export var bedroll_color := Color(0.55, 0.25, 0.2)
 @export_range(0.2, 1.2, 0.01) var cape_length := 0.8
 
 @export_group("Цвета")

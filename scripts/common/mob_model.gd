@@ -61,17 +61,25 @@ static func colors_from(tex: Texture2D) -> Array:
 static func _part(vg: VoxGrid, cols: Array, mat: Material, name: String, at: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
-	mi.mesh = vg.mesh(cols, mat, 0.1, false)
+	mi.mesh = vg.mesh(cols, mat, 0.0 if minimal else 0.1, false)
 	mi.position = at
 	return mi
 
 static func _grid(half: float, height: float, below: float, v: float) -> VoxGrid:
 	var g := VoxGrid.new()
 	g.setup(half, height, below, v)
+	g.boxy = minimal
 	return g
 
 ## собрать модель высотой H (м). d — EnemyDef (размеры, число лап, рога…), cols — [_, тело, брюхо, акцент, глаза]
-static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Material) -> Node3D:
+## minimal — простой вид: части-коробки вместо шаров, без глаз, ровный цвет (game_config → mob_minimal)
+static var minimal := false
+
+static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Material, simple := false) -> Node3D:
+	minimal = simple
+	if simple:
+		cols = cols.duplicate()
+		cols[4] = cols[1]   # глаза — цветом тела (их не видно)
 	var root := Node3D.new()
 	root.name = "Mob3D"
 	var v := H / float(maxi(6, d.model_voxels if d != null else 14))

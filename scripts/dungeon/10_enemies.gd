@@ -379,7 +379,7 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	var key := "%s|%.2f|%d" % [kind, H, spr.texture.get_rid().get_id() if spr.texture != null else 0]
 	if not _mob3d_cache.has(key):
 		var c4: Array = MobModel.colors_from(spr.texture) if edef.model_auto_colors else [edef.model_body, edef.model_belly, edef.model_accent, edef.model_eyes]
-		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false))
+		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false), CFG.mob_minimal)
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	m.set_meta("shape", shape)
 	var holder := Node3D.new()

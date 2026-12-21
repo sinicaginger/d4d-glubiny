@@ -11,6 +11,7 @@ var w := 1          # кубиков по x и по z
 var h := 1          # кубиков по y
 var s := 0.25       # размер кубика, м
 var below := 0.0    # сколько метров сетки под землёй
+var boxy := false   # blob и line рисуют коробки вместо шаров (простые плоские грани)
 
 func setup(half_width: float, height: float, below_m: float, voxel: float) -> void:
 	s = maxf(voxel, 0.02)
@@ -64,7 +65,9 @@ func blob(c: Vector3, r: Vector3, v: int, over := false) -> void:
 		for iz in range(a.z, b.z + 1):
 			for ix in range(a.x, b.x + 1):
 				var p := pos(ix, iy, iz) - c
-				if (p.x * p.x) / maxf(r.x * r.x, 1e-4) + (p.y * p.y) / maxf(r.y * r.y, 1e-4) + (p.z * p.z) / maxf(r.z * r.z, 1e-4) <= 1.0:
+				if boxy:
+					vset(ix, iy, iz, v, over)
+				elif (p.x * p.x) / maxf(r.x * r.x, 1e-4) + (p.y * p.y) / maxf(r.y * r.y, 1e-4) + (p.z * p.z) / maxf(r.z * r.z, 1e-4) <= 1.0:
 					vset(ix, iy, iz, v, over)
 
 ## отрезок толщиной от ra до rb (стебли, ножки)

@@ -4,11 +4,11 @@ extends RefCounted
 ## Собирает героя из кубиков по HeroLookDef прямо на костях модели со скелетом (hero_rig.tscn):
 ## на каждую кость (BoneAttachment3D) — своя сетка, старые ящики прячутся. Длины частей — по костям скелета.
 
-enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH }
+enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH, PACK, ROLL }
 
 static func _cols(d: HeroLookDef) -> Array:
 	return [Color.BLACK, d.skin, d.hair, d.eyes, d.shirt, d.trim, d.pants, d.boots, d.glove_color, d.belt_color,
-		Color(0.97, 0.96, 0.94), d.skin.lerp(Color(1.0, 0.45, 0.5), 0.45), d.skin.darkened(0.45)]
+		Color(0.97, 0.96, 0.94), d.skin.lerp(Color(1.0, 0.45, 0.5), 0.45), d.skin.darkened(0.45), d.backpack_color, d.bedroll_color]
 
 ## тело из кубиков с центром c и размером sz (м), цвет v. В плане — многоугольник из sides сторон
 ## (4 — коробка, 6 — шестигранник, 8 — восьмигранник, 12+ — почти круг); bevel — пояса скосов сверху и снизу
@@ -102,7 +102,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material) -> void:
 		mi.name = "HeroVox"
 		var g := _part(sk, bn, d)
 		if g != null:
-			mi.mesh = g.mesh(cols, mat, d.shade, false)
+			mi.mesh = g.mesh(cols, mat, 0.0 if d.minimal else d.shade, false)
 		if mi.mesh == null:
 			mi.free()
 			continue
@@ -119,10 +119,11 @@ static func _find_skel(n: Node) -> Skeleton3D:
 
 static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 	var v := d.voxel
-	var bs := d.body_sides
-	var bb := d.body_bevel
-	var ls := d.limb_sides
-	var lb := d.limb_bevel
+	var mn := d.minimal
+	var bs := 4 if mn else d.body_sides
+	var bb := 0 if mn else d.body_bevel
+	var ls := 4 if mn else d.limb_sides
+	var lb := 0 if mn else d.limb_bevel
 	var spine := _bone_y(sk, "spine")
 	var chest := _bone_y(sk, "chest")
 	var head := _bone_y(sk, "head")
@@ -150,8 +151,18 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 			return g
 		"chest":
 			var h := head.y - chest.y
-			var g := _grid(d, 0.45, h + 0.15, 0.05)
+			var g := _grid(d, 0.45, h + (0.6 if d.backpack else 0.15), 0.05)
 			shape(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width, h, d.torso_depth), SHIRT, bs, bb)
+			if d.backpack:
+				# рюкзак на спине (спина — к -z), сверху скатка, если bedroll
+				var ps := d.backpack_size
+				var pc := Vector3(0, h * 0.5 + d.backpack_height, -d.torso_depth * 0.5 - ps.z * 0.5 + v)
+				box(g, pc, ps, PACK)
+				if not d.minimal:
+					box(g, pc + Vector3(0, ps.y * 0.3, -ps.z * 0.5 - v * 0.5), Vector3(ps.x * 0.8, ps.y * 0.4, v), TRIM)   # клапан
+				if d.bedroll:
+					var rr := maxf(ps.z * 0.45, v)
+					shape(g, pc + Vector3(0, ps.y * 0.5 + rr, 0), Vector3(ps.x * 1.25, rr * 2.0, rr * 2.0), ROLL, 4 if d.minimal else 8, 0)
 			if d.collar:
 				shape(g, Vector3(0, h, 0), Vector3(d.head_size.x * 0.75, v * 2.0, d.torso_depth + v * 2.0), TRIM, bs, 0)
 			return g
@@ -159,7 +170,10 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 			var hs := d.head_size
 			var t := float(d.hair_thick) * v
 			var g := _grid(d, maxf(hs.x, hs.z) * 0.5 + t + 0.25, hs.y + t + 0.3, maxf(d.hair_length, 0.0) + 0.2)
-			shape(g, Vector3(0, hs.y * 0.5, 0), hs, SKIN, d.head_sides, d.head_bevel)
+			shape(g, Vector3(0, hs.y * 0.5, 0), hs, SKIN, 4 if mn else d.head_sides, 0 if mn else d.head_bevel)
+			if mn:
+				_hair(g, d, hs, t)
+				return g
 			var ey := hs.y * (0.2 + 0.6 * d.eye_height)
 			for sx in [-1.0, 1.0]:
 				for i in d.eye_w:
@@ -187,7 +201,7 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 			return g
 		"hand.L", "hand.R":
 			var g := _grid(d, 0.15, 0.05, d.hand_size + 0.1)
-			shape(g, Vector3(0, -d.hand_size * 0.5, 0), Vector3.ONE * d.hand_size, GLOVE if d.gloves else SKIN, ls, maxi(lb, 1))
+			shape(g, Vector3(0, -d.hand_size * 0.5, 0), Vector3.ONE * d.hand_size, GLOVE if d.gloves else SKIN, ls, 0 if mn else maxi(lb, 1))
 			return g
 		"thigh.L", "thigh.R":
 			var l := absf(_bone_y(sk, "thigh" + bn.substr(5)).y - _bone_y(sk, "shin" + bn.substr(5)).y)
@@ -205,7 +219,7 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 		"foot.L", "foot.R":
 			var fs := d.foot_size
 			var g := _grid(d, 0.25, 0.1, 0.2)
-			shape(g, Vector3(0, -0.08 + fs.y * 0.5, fs.z * 0.5 - 0.08), fs, BOOTS, 4, d.foot_bevel)
+			shape(g, Vector3(0, -0.08 + fs.y * 0.5, fs.z * 0.5 - 0.08), fs, BOOTS, 4, 0 if mn else d.foot_bevel)
 			return g
 	return null
 
@@ -225,7 +239,8 @@ static func _hair(g: VoxGrid, d: HeroLookDef, hs: Vector3, t: float) -> void:
 		var zt := clampf(p.z / zr * 0.5 + 0.5, 0.0, 1.0)
 		var lim := lerpf(back_h, side_h, zt * 2.0) if zt < 0.5 else lerpf(side_h, front_h, (zt - 0.5) * 2.0)
 		return top - (p.y + cy) < lim
-	shape(g, Vector3(0, cy, 0), hs + Vector3.ONE * t * 2.0, HAIR, d.head_sides, d.head_bevel, false, keep)
+	var mn := d.minimal
+	shape(g, Vector3(0, cy, 0), hs + Vector3.ONE * t * 2.0, HAIR, 4 if mn else d.head_sides, 0 if mn else d.head_bevel, false, keep)
 	var hl := d.hair_length
 	match d.hair_style:
 		3:   # длинные: сзади ниже головы
