@@ -1,7 +1,8 @@
 @tool
 class_name TreeDef
 extends Resource
-## ПОРОДА большого дерева: вся форма — здесь. Файлы — в res://config/trees/ (по одному на породу).
+## ПОРОДА дерева (любого: от куста до великана): вся форма — здесь. Свои файлы клади в res://config/trees/.
+## Где растёт — решает биом: группа «Деревья» → trees (перетащи туда файлы пород).
 ## Крутить удобно в сцене res://scenes/tree_preview.tscn: выбери узел TreePreview, перетащи туда этот файл —
 ## дерево перестраивается сразу, как меняешь поле.
 ## Размер кубика общий для мира (look_voxel × prop_voxel), здесь его нет. Длины — в метрах, углы — в градусах.
@@ -9,8 +10,9 @@ extends Resource
 
 @export var title := "Дуб"
 @export var height := Vector2(12.0, 19.0)                   ## высота дерева, м
-@export_range(0.2, 4.0, 0.05) var spacing := 1.0            ## расстояние до соседних больших деревьев (× big_tree_spacing мира)
-@export_range(0.2, 4.0, 0.05) var clear_radius := 1.0       ## под кроной не ставить мелкие деревья и камни (× 3 клетки)
+## сколько клеток (по 2 м) вокруг остаются свободными от других деревьев и камней: 0 — вплотную, 3–4 — большое дерево
+@export_range(0, 12) var space := 1
+@export var collision := true                               ## у ствола есть столкновение (не пройти насквозь)
 
 @export_group("Ствол")
 @export_range(0.005, 0.15, 0.001) var trunk_thickness := 0.042   ## радиус ствола = доля высоты…
@@ -82,9 +84,10 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var strand_wide := 0.35       ## доля прядей в два кубика
 
 @export_group("Цвета")
-## прозрачный — цвет биома (стволы / кроны). Биом может отключить цвета породы галочкой big_tree_natural
-@export var bark := Color(0, 0, 0, 0)
-@export var leaf := Color(0, 0, 0, 0)
-@export var leaf2 := Color(0, 0, 0, 0)                      ## пятна (прозрачный — светлее листвы)
+## брать цвета стволов и крон из биома (biome → «Цвета» trunk_color / leaf_color) вместо цветов ниже
+@export var biome_colors := false
+@export var bark := Color(0.36, 0.24, 0.14)                 ## кора
+@export var leaf := Color(0.25, 0.55, 0.18)                 ## листва
+@export var leaf2 := Color(0.35, 0.66, 0.25)                ## листва, второй цвет (пятна)
 @export_range(0.0, 1.0, 0.01) var bark_marks := 0.0         ## чёрточки на коре (берёза)
 @export var bark_marks_color := Color(0.16, 0.15, 0.14)

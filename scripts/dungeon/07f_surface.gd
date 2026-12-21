@@ -143,7 +143,7 @@ func _build_surface() -> void:
 	_surf_wizard_tower()
 	_surf_cave_entrances()
 	_surf_roads()
-	_surf_big_trees()   # большие деревья — до мелких: под кроной мелких не будет
+	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
@@ -712,8 +712,8 @@ func _surf_props() -> void:
 			var bi := mini(surf_bmap[_idx(x, y)], _surf_biomes().size() - 1)
 			var b := _surf_biome_at(c)
 			var r := rng.randf()
-			var tree := r < b.tree_chance
-			if not tree and r >= b.tree_chance + b.boulder_chance:
+			var tree := false   # деревья ставит _surf_trees (файлы пород), здесь — только камни
+			if r >= b.boulder_chance:
 				continue
 			var k := rng.randi() % PROP_VARIANTS
 			var v := _prop_variant(tree, bi, k, b)
@@ -1679,6 +1679,24 @@ func _hot_look_md5(lp: String) -> String:
 			out += _hot_mtime(pth)
 	return out
 
+func _hot_dir_files() -> Array:
+	var out := []
+	for dir: String in ["res://config/trees/", "res://config/zones/"]:   # породы раньше земель
+		if not DirAccess.dir_exists_absolute(dir):
+			continue
+		var fs := Array(DirAccess.get_files_at(dir))
+		fs.sort()
+		for f: String in fs:
+			if f.ends_with(".tres"):
+				out.append(dir + f)
+	return out
+
+func _hot_dir_mtimes() -> String:
+	var out := ""
+	for pth: String in _hot_dir_files():
+		out += pth + _hot_mtime(pth) + ";"
+	return out
+
 func _surf_hot(delta: float, force := false) -> void:
 	if not surface or not OS.has_feature("editor"):
 		return
@@ -1692,7 +1710,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	var mw := _hot_mtime(wp)
 	var ml := _hot_look_md5(lp) if lp != "" else ""
 	if _hot_mt.is_empty():
-		_hot_mt = {"w": mw, "l": ml, "dc": _hot_mtime("res://config/day_cycle.tres")}
+		_hot_mt = {"w": mw, "l": ml, "dc": _hot_mtime("res://config/day_cycle.tres"), "zt": _hot_dir_mtimes()}
 		if not force:
 			return
 	var dcp := "res://config/day_cycle.tres"
@@ -1701,8 +1719,17 @@ func _surf_hot(delta: float, force := false) -> void:
 		set("_dc_default", ResourceLoader.load(dcp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP))
 		_log("Сутки обновлены", Color(0.7, 0.9, 1.0))
 	var w_changed := mw != String(_hot_mt["w"]) or force
+	# земли (config/zones) и породы деревьев (config/trees): правка — перечитать и пересобрать мир
+	var mz := _hot_dir_mtimes()
+	if _hot_mt.has("zt") and mz != String(_hot_mt["zt"]):
+		for pth: String in _hot_dir_files():
+			ResourceLoader.load(pth, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP)
+		_zone_cache = []
+		force = true
+		w_changed = true
+	_hot_mt["zt"] = mz
 	var l_changed := ml != String(_hot_mt["l"])
-	_hot_mt = {"w": mw, "l": ml, "dc": mdc}
+	_hot_mt = {"w": mw, "l": ml, "dc": mdc, "zt": mz}
 	if l_changed and lp != "":
 		var ls := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as PackedScene
 		if ls != null:
@@ -3525,199 +3552,131 @@ func _surf_field_bosses() -> void:
 		surf_marks.append({"cell": c, "kind": "boss", "poi": "boss%d" % zi})
 	floor_level = keep_fl
 
-# ───── БОЛЬШИЕ ДЕРЕВЬЯ (world.tres «Большие деревья») ─────
-# Форма породы — файл config/trees/*.tres (TreeDef), собирает её TreeGen (scripts/common/tree_gen.gd) — тот же
-# генератор, что в сцене-превью scenes/tree_preview.tscn. Форма одна на все биомы, цвет даёт биом / порода.
-var big_tree_cells: Array = []   # [клетка, ...] — где стоят (для отладки/миникарты)
-# «Авто»: биомы по порядку (сначала биомы world.tres, потом биомы земель) получают породы — номера файлов config/trees по имени
-const BT_AUTO := [[0, 3], [1, 6], [4], [2], [5], [0, 6], [1], [3]]
-var _tree_files: Array = []
+# ───── ДЕРЕВЬЯ (файлы пород config/trees/*.tres, биом → «Деревья») ─────
+# Форму собирает TreeGen (scripts/common/tree_gen.gd) — тот же генератор, что в превью scenes/tree_preview.tscn.
+# Форма одна на все биомы, цвет — порода или биом. Ставятся копиями (MultiMesh кусками по 32 м), вблизи — полные,
+# дальше tree_lod_m — огрублённые (кубики вдвое крупнее).
+var big_tree_cells: Array = []   # [клетка, ...] — где стоят деревья (для отладки)
 
-func _tree_defs() -> Array:
-	if _tree_files.is_empty():
-		var dir := "res://config/trees/"
-		var names := []
-		for f in DirAccess.get_files_at(dir):
-			var fn := f.trim_suffix(".remap")
-			if fn.ends_with(".tres") and not fn.begins_with("_") and not names.has(fn):
-				names.append(fn)
-		names.sort()
-		for fn: String in names:
-			var t := load(dir + fn) as TreeDef
-			if t != null:
-				_tree_files.append(t)
-		if _tree_files.is_empty():
-			_tree_files.append(TreeDef.new())   # нет файлов — дуб по умолчанию
-	return _tree_files
+func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
+	if b.get("tree_recolor") == true:
+		return [b.tree_bark, b.tree_leaf, b.tree_leaf2]
+	if t.biome_colors:
+		return [b.trunk_color, b.leaf_color, b.leaf_color.lightened(0.18)]
+	return [t.bark, t.leaf, t.leaf2]
 
-func _bt_types_for(b: SurfaceBiomeDef, bi: int) -> Array:
-	var own: Variant = b.get("big_tree_types")
-	if own is Array and not (own as Array).is_empty():
-		return (own as Array).filter(func(t: Variant) -> bool: return t is TreeDef)
-	var all := _tree_defs()
-	var wd := _wdef()
-	match int(wd.big_tree_mode):
-		1:
-			return all
-		2:
-			var l := wd.big_tree_list.filter(func(t: Variant) -> bool: return t is TreeDef)
-			return l if not l.is_empty() else all
-	var out := []
-	for i: int in BT_AUTO[bi % BT_AUTO.size()]:
-		if i < all.size():
-			out.append(all[i])
-	return out if not out.is_empty() else [all[0]]
-
-# цвета: биом → world.tres → файл породы → цвета биома
-func _bt_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
-	var wd := _wdef()
-	var bark := b.trunk_color
-	var leaf := b.leaf_color
-	var leaf2 := Color(0, 0, 0, 0)
-	if b.get("big_tree_natural") != false:
-		if t.bark.a > 0.0:
-			bark = t.bark
-		if t.leaf.a > 0.0:
-			leaf = t.leaf
-		if t.leaf2.a > 0.0:
-			leaf2 = t.leaf2
-	if wd.big_tree_bark.a > 0.0:
-		bark = wd.big_tree_bark
-	if wd.big_tree_leaf.a > 0.0:
-		leaf = wd.big_tree_leaf
-		leaf2 = Color(0, 0, 0, 0)
-	if wd.big_tree_leaf2.a > 0.0:
-		leaf2 = wd.big_tree_leaf2
-	var bb: Variant = b.get("big_tree_bark")
-	var bl: Variant = b.get("big_tree_leaf")
-	var bl2: Variant = b.get("big_tree_leaf2")
-	if bb is Color and (bb as Color).a > 0.0:
-		bark = bb
-	if bl is Color and (bl as Color).a > 0.0:
-		leaf = bl
-		leaf2 = Color(0, 0, 0, 0)
-	if bl2 is Color and (bl2 as Color).a > 0.0:
-		leaf2 = bl2
-	if leaf2.a <= 0.0:
-		leaf2 = leaf.lightened(0.18)
-	return [bark, leaf, leaf2]
-
-func _surf_big_trees() -> void:
+func _surf_trees() -> void:
 	big_tree_cells.clear()
-	_tree_files.clear()   # файлы пород могли поменяться (F9)
 	var wd := _wdef()
-	var n: int = wd.big_trees
-	if n <= 0:
-		return
 	if _lk_mat == null:
 		_lk_prepare()
 	var rng := RandomNumberGenerator.new()
 	var seed0 := int(surf_loc.get("seed", 1))
-	rng.seed = hash("big_trees") + seed0   # не трогает gen_rng: остальной мир с тем же сидом не меняется
-	var vr := maxi(wd.village_radius + 5, 13)
+	rng.seed = hash("trees") + seed0   # не трогает gen_rng: остальной мир с тем же сидом не меняется
+	var vr := maxi(wd.village_radius + 3, 11)
 	var wl := wd.water_level
-	var sp := float(wd.big_tree_spacing)
 	var nbio := _surf_biomes().size()
-	var all := _tree_defs()
-	var shapes := {}     # "порода_вариант" → TreeGen (форма общая для всех биомов)
-	var meshes := {}     # "биом_порода_вариант" → ArrayMesh
-	var types_of := {}   # биом → [TreeDef]
-	var placed := []     # [клетка, TreeDef]
+	var lod_m := float(wd.get("tree_lod_m")) if wd.get("tree_lod_m") != null else 60.0
+	var shapes := {}     # "порода#вариант" → TreeGen (+ "#far" — огрублённая)
+	var meshes := {}     # "биом|порода#вариант" → [ближний меш, дальний меш]
+	var cyls := {}       # "порода#вариант" → CylinderShape3D
+	var buckets := {}    # "меш|кусок" → [пара мешей, Array[Transform3D]]
+	var per_type := {}
 	var body := StaticBody3D.new()
-	body.name = "BigTrees"
+	body.name = "Trees"
 	world_root.add_child(body)
-	var tries := n * 80
-	while big_tree_cells.size() < n and tries > 0:
-		tries -= 1
-		var c := Vector2i(rng.randi_range(4, MAP_W - 5), rng.randi_range(4, MAP_H - 5))
-		if not _reach(c) or _fh(c) < wl + 0.8 or _prop_blocked(c):
+	for y in range(2, MAP_H - 2):
+		for x in range(2, MAP_W - 2):
+			var c := Vector2i(x, y)
+			var b := _surf_biome_at(c)
+			var tl: Variant = b.get("trees")
+			if not (tl is Array) or (tl as Array).is_empty() or rng.randf() >= float(b.tree_chance):
+				continue
+			var td: TreeDef = (tl as Array)[rng.randi() % (tl as Array).size()] as TreeDef
+			if td == null:
+				continue
+			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.5 or surf_props.has(c) or _prop_blocked(c):
+				continue
+			var sp := td.space
+			var ok := true
+			if sp >= 4 and not _reach(c):
+				continue   # великаны — только там, куда можно дойти
+			var h0f := _fh(c)
+			for dy in range(-sp, sp + 1):
+				for dx in range(-sp, sp + 1):
+					var nb := c + Vector2i(dx, dy)
+					if surf_props.has(nb) or (sp >= 2 and absi(dx) <= 1 and absi(dy) <= 1 and absf(_fh(nb) - h0f) > 2.1):
+						ok = false
+			if not ok:
+				continue
+			var bi := mini(surf_bmap[_idx(x, y)], nbio - 1)
+			var tkey := td.resource_path if td.resource_path != "" else str(td.get_instance_id())
+			var k := rng.randi() % maxi(1, int(wd.tree_variants))
+			var skey := "%s#%d" % [tkey, k]
+			if not shapes.has(skey):
+				var vr2 := RandomNumberGenerator.new()
+				vr2.seed = hash("tree" + skey) + seed0
+				var tg0 := TreeGen.new()
+				tg0.build(td, vr2, _pv(), float(wd.tree_crown), float(wd.tree_trunk))
+				shapes[skey] = tg0
+				if lod_m > 0.0:
+					shapes[skey + "#far"] = tg0.half()
+				var cyl := CylinderShape3D.new()
+				cyl.radius = tg0.r0 * 1.05
+				cyl.height = tg0.h0 + 0.6
+				cyls[skey] = cyl
+			var tg: TreeGen = shapes[skey]
+			var mkey := "%d|%s" % [bi, skey]
+			if not meshes.has(mkey):
+				var cl := _tree_colors(td, b)
+				var far: TreeGen = shapes.get(skey + "#far")
+				meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _lk_mat), far.mesh(cl[0], cl[1], cl[2], _lk_mat) if far != null else null]
+			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
+			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
+			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
+			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
+			if not buckets.has(bkey):
+				buckets[bkey] = [meshes[mkey], []]
+			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
+			if td.collision:
+				var lean: Vector3 = rot * tg.lean
+				var cs := CollisionShape3D.new()
+				cs.shape = cyls[skey]
+				cs.position = p + Vector3(lean.x * 0.5, tg.h0 * 0.5, lean.z * 0.5)
+				body.add_child(cs)
+			big_tree_cells.append(c)
+			per_type[td.title] = int(per_type.get(td.title, 0)) + 1
+			# вокруг — свободно от других деревьев и камней (под кроной)
+			for dy in range(-sp, sp + 1):
+				for dx in range(-sp, sp + 1):
+					var nb := c + Vector2i(dx, dy)
+					if not surf_props.has(nb):
+						surf_props[nb] = "tree" if (dx == 0 and dy == 0) else "under_tree"
+	for bkey: String in buckets:
+		var pair: Array = buckets[bkey][0]
+		var xs: Array = buckets[bkey][1]
+		if pair[0] == null:
 			continue
-		if Vector2(c).distance_to(Vector2(village_cell)) < float(vr):
-			continue
-		var b := _surf_biome_at(c)
-		var bi := mini(surf_bmap[_idx(c.x, c.y)], nbio - 1)
-		var dens := float(b.get("big_tree_density")) if b.get("big_tree_density") != null else 1.0
-		if dens <= 0.0 or (dens < 1.0 and rng.randf() > dens):
-			continue
-		if not types_of.has(bi):
-			types_of[bi] = _bt_types_for(b, bi)
-		var tl: Array = types_of[bi]
-		if tl.is_empty():
-			continue
-		var td: TreeDef = tl[rng.randi() % tl.size()]
-		var ok := true
-		var sp_c := sp / sqrt(maxf(dens, 0.25)) * td.spacing
-		for o: Array in placed:
-			if Vector2(c).distance_to(Vector2(o[0])) < maxf(sp_c, sp / sqrt(maxf(dens, 0.25)) * (o[1] as TreeDef).spacing):
-				ok = false
-				break
-		if not ok:
-			continue
-		var h0f := _fh(c)
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				var nb := c + Vector2i(dx, dy)
-				if surf_props.has(nb) or absf(_fh(nb) - h0f) > 1.1:
-					ok = false
-		if not ok:
-			continue
-		var ti := all.find(td)
-		var tkey := String(td.resource_path) if td.resource_path != "" else str(ti)
-		var k := rng.randi() % maxi(1, int(wd.big_tree_variants))
-		var skey := "%s#%d" % [tkey, k]
-		if not shapes.has(skey):
-			var vr2 := RandomNumberGenerator.new()
-			vr2.seed = hash("bigtree" + skey) + seed0
-			var tg := TreeGen.new()
-			tg.build(td, vr2, _pv(), float(wd.big_tree_crown), float(wd.big_tree_trunk))
-			shapes[skey] = tg
-		var tg: TreeGen = shapes[skey]
-		var mkey := "%d|%s" % [bi, skey]
-		if not meshes.has(mkey):
-			var cl := _bt_colors(td, b)
-			var far_tg: TreeGen = shapes.get(skey + "#far")
-			if far_tg == null:
-				far_tg = tg.half()
-				shapes[skey + "#far"] = far_tg
-			meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _lk_mat), far_tg.mesh(cl[0], cl[1], cl[2], _lk_mat)]
-		var pair: Array = meshes[mkey]
-		var mesh: ArrayMesh = pair[0]
-		if mesh == null:
-			continue
-		var p := _cc(c)
-		p.y = minf(_surf_h(p), h0f)
-		var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.transform = Transform3D(rot, p)
-		# вблизи — полное дерево, дальше big_tree_lod_m — огрублённое (кубики вдвое крупнее, без тени)
-		var lod_m := float(wd.get("big_tree_lod_m")) if wd.get("big_tree_lod_m") != null else 60.0
-		if lod_m > 0.0 and pair[1] != null:
-			mi.visibility_range_end = lod_m
-			mi.visibility_range_end_margin = 4.0
-			var far := MeshInstance3D.new()
-			far.mesh = pair[1]
-			far.transform = mi.transform
-			far.visibility_range_begin = lod_m
-			far.visibility_range_begin_margin = 4.0
-			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if wd.get("big_tree_far_shadow") == false else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			world_root.add_child(far)
-		world_root.add_child(mi)
-		# ствол — цилиндр (по ветвям не ходим, под кроной проходим)
-		var lean: Vector3 = rot * tg.lean
-		var cs := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = tg.r0 * 1.05
-		cyl.height = tg.h0 + 0.6
-		cs.shape = cyl
-		cs.position = p + Vector3(lean.x * 0.5, tg.h0 * 0.5, lean.z * 0.5)
-		body.add_child(cs)
-		big_tree_cells.append(c)
-		placed.append([c, td])
-		# мелкие деревья и камни не ставим под крону и в ствол
-		var cr := int(ceil(3.0 * float(wd.big_tree_crown) * td.clear_radius))
-		for dy in range(-cr, cr + 1):
-			for dx in range(-cr, cr + 1):
-				var nb := c + Vector2i(dx, dy)
-				if not surf_props.has(nb):
-					surf_props[nb] = "bigtree" if (dx == 0 and dy == 0) else "under_tree"
+		for i in 2:
+			var m: ArrayMesh = pair[i]
+			if m == null:
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = m
+			mm.instance_count = xs.size()
+			for j in xs.size():
+				mm.set_instance_transform(j, xs[j])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			if pair[1] != null:
+				if i == 0:
+					mmi.visibility_range_end = lod_m
+					mmi.visibility_range_end_margin = 4.0
+				else:
+					mmi.visibility_range_begin = lod_m
+					mmi.visibility_range_begin_margin = 4.0
+					if wd.get("tree_far_shadow") != true:
+						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world_root.add_child(mmi)
+	print("Деревья: ", big_tree_cells.size(), " ", per_type, " карта ", MAP_W, "x", MAP_H)

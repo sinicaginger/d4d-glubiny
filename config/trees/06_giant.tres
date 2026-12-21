@@ -5,9 +5,8 @@
 [resource]
 script = ExtResource("1")
 title = "Древо-великан"
+space = 6
 height = Vector2(21, 33)
-spacing = 1.6
-clear_radius = 2.1
 trunk_thickness = 0.097
 trunk_radius_limits = Vector2(1, 2.5)
 fork_height = Vector2(0.36, 0.46)

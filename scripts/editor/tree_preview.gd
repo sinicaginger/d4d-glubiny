@@ -2,7 +2,8 @@
 extends Node3D
 ## Превью большого дерева: перетащи в tree файл породы из res://config/trees и крути его поля в инспекторе —
 ## деревья здесь перестраиваются сразу (раз в ~0.3 с проверяется, поменялось ли что-то).
-## Размер кубика — как в игре (game_config look_voxel × world prop_voxel). Цвета — порода, иначе biome.
+## Размер кубика — как в игре (game_config look_voxel × world prop_voxel). Цвета — из породы
+## (или биома, если у породы стоит biome_colors / у биома tree_recolor).
 
 @export var tree: TreeDef:
 	set(v):
@@ -16,7 +17,7 @@ extends Node3D
 	set(v):
 		seed = v
 		_dirty = true
-@export var biome: SurfaceBiomeDef:                ## цвета биома, если у породы цвета прозрачные (пусто — первый биом world.tres)
+@export var biome: SurfaceBiomeDef:                ## биом для цветов (если у породы biome_colors или у биома tree_recolor; пусто — первый биом world.tres)
 	set(v):
 		biome = v
 		_dirty = true
@@ -83,9 +84,17 @@ func _build() -> void:
 	if tree == null:
 		return
 	var b := _biome()
-	var bark := tree.bark if tree.bark.a > 0.0 else b.trunk_color
-	var leaf := tree.leaf if tree.leaf.a > 0.0 else b.leaf_color
-	var leaf2 := tree.leaf2 if tree.leaf2.a > 0.0 else leaf.lightened(0.18)
+	var bark := tree.bark
+	var leaf := tree.leaf
+	var leaf2 := tree.leaf2
+	if biome != null and biome.get("tree_recolor") == true:
+		bark = biome.tree_bark
+		leaf = biome.tree_leaf
+		leaf2 = biome.tree_leaf2
+	elif tree.biome_colors:
+		bark = b.trunk_color
+		leaf = b.leaf_color
+		leaf2 = leaf.lightened(0.18)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0

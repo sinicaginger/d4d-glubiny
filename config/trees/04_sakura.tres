@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Сакура"
+space = 3
 height = Vector2(7.5, 12)
 trunk_thickness = 0.036
 fork_height = Vector2(0.16, 0.24)

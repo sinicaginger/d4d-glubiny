@@ -32,7 +32,6 @@ extends Resource
 @export_range(0.0, 8.0, 0.5) var max_step := 0.0
 
 @export_group("Наполнение")
-@export_range(0.0, 0.5, 0.01) var tree_chance := 0.03     ## доля клеток с деревом
 @export_range(0.0, 0.5, 0.01) var boulder_chance := 0.0   ## доля клеток с валуном
 @export_range(0.0, 0.5, 0.005) var flowers := 0.03         ## цветы (вблизи): доля мест
 @export_range(0.0, 0.5, 0.005) var grass_tufts := 0.06     ## пучки травы (вблизи): доля мест
@@ -40,12 +39,12 @@ extends Resource
 @export_range(0, 20) var packs := 4                       ## стай на биом за один выход на поверхность
 @export_range(0, 10) var danger := 0                      ## сила врагов: как на этаже 1 + danger
 
-@export_group("Большие деревья")
-## какие породы растут в этом биоме: перетащи файлы из res://config/trees (повтор = чаще). Пусто — как в world.tres (big_tree_mode)
-@export var big_tree_types: Array[TreeDef] = []
-@export_range(0.0, 3.0, 0.05) var big_tree_density := 1.0  ## гуще / реже, чем в среднем по миру (0 — больших деревьев нет)
-## цвета из файла породы (сакура розовая, берёза белая, сосна тёмная…). Выключено — кора и листва из цветов биома
-@export var big_tree_natural := true
-@export var big_tree_leaf := Color(0, 0, 0, 0)            ## листва больших деревьев (прозрачный — по породе / цвет крон)
-@export var big_tree_leaf2 := Color(0, 0, 0, 0)           ## второй цвет листвы, пятнами (прозрачный — светлее основного)
-@export var big_tree_bark := Color(0, 0, 0, 0)            ## кора (прозрачный — по породе / цвет стволов)
+@export_group("Деревья")
+## какие деревья растут: перетащи файлы пород из res://config/trees (повтор = чаще). Пусто — деревьев нет
+@export var trees: Array[TreeDef] = []
+@export_range(0.0, 0.5, 0.005) var tree_chance := 0.03    ## доля клеток, где пробует вырасти дерево
+## перекрасить все деревья биома в цвета ниже (выкл — у каждой породы свои цвета)
+@export var tree_recolor := false
+@export var tree_bark := Color(0.36, 0.24, 0.14)
+@export var tree_leaf := Color(0.25, 0.55, 0.18)
+@export var tree_leaf2 := Color(0.35, 0.66, 0.25)

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Берёза"
-clear_radius = 0.6
+space = 2
 trunk_thickness = 0.022
 trunk_radius_limits = Vector2(0.25, 0.5)
 trunk_flare = 1.15

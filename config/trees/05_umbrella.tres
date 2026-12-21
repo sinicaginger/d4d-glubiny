@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 title = "Зонтичное"
+space = 4
 height = Vector2(9.6, 15.2)
-clear_radius = 1.45
 trunk_thickness = 0.036
 trunk_radius_limits = Vector2(0.38, 0.9)
 fork_height = Vector2(0.5, 0.58)
