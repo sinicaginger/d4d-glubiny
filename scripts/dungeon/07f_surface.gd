@@ -952,6 +952,22 @@ func _stars_set(amount: float, milky: float) -> void:
 	_stars_mi.visible = surface
 	_stars_mat.set_shader_parameter("amount", amount)
 	_stars_mat.set_shader_parameter("milky", milky)
+	var dc: DayCycleDef = call("_cycle")
+	if dc != null:
+		_stars_mat.set_shader_parameter("density", dc.star_density)
+		_stars_mat.set_shader_parameter("star_scale", dc.star_scale)
+		_stars_mat.set_shader_parameter("star_size", dc.star_size)
+		_stars_mat.set_shader_parameter("star_bright", dc.star_bright)
+		_stars_mat.set_shader_parameter("star_big", dc.star_big)
+		_stars_mat.set_shader_parameter("twinkle", dc.star_twinkle)
+		_stars_mat.set_shader_parameter("twinkle_depth", dc.star_twinkle_depth)
+		_stars_mat.set_shader_parameter("star_col", dc.star_color)
+		_stars_mat.set_shader_parameter("star_col2", dc.star_color2)
+		_stars_mat.set_shader_parameter("layer2", 1.0 if dc.star_layer2 else 0.0)
+		_stars_mat.set_shader_parameter("milky_col", dc.milky_color)
+		_stars_mat.set_shader_parameter("milky_width", dc.milky_width)
+		_stars_mat.set_shader_parameter("milky_axis", dc.milky_axis)
+		_stars_mat.set_shader_parameter("meteor_every", dc.meteor_every)
 
 func _stars_follow() -> void:
 	if _stars_mi != null and is_instance_valid(_stars_mi) and _stars_mi.visible and cam != null:
@@ -968,6 +984,13 @@ uniform float amount = 1.0;
 uniform float milky = 0.5;
 uniform float density = 0.22;
 uniform float star_size = 0.2;
+uniform float star_scale = 90.0;
+uniform float star_bright = 1.0;
+uniform float star_big = 0.08;
+uniform float twinkle = 1.0;
+uniform float twinkle_depth = 0.35;
+uniform float layer2 = 1.0;
+uniform float milky_width = 0.82;
 uniform vec3 star_col : source_color = vec3(1.0, 0.97, 0.9);
 uniform vec3 star_col2 : source_color = vec3(0.7, 0.82, 1.0);
 uniform vec3 milky_col : source_color = vec3(0.55, 0.5, 0.85);
@@ -989,10 +1012,10 @@ vec3 stars(vec3 d, float scale, float dens, float sz) {
 	float br = h3(cell + 9.1);
 	float dd = length(f - o);
 	float core = smoothstep(sz, 0.0, dd);
-	float tw = 0.65 + 0.35 * sin(TIME * (1.5 + 4.0 * br) + r * 60.0);
+	float tw = 1.0 - twinkle_depth + twinkle_depth * sin(TIME * (1.5 + 4.0 * br) * twinkle + r * 60.0);
 	// крупные звёзды — с лучиками-крестиком, как в аниме
 	vec3 q = abs(f - o);
-	float crs = (smoothstep(0.03, 0.0, q.x) + smoothstep(0.03, 0.0, q.y) + smoothstep(0.03, 0.0, q.z)) * smoothstep(0.45, 0.0, dd) * step(0.92, br);
+	float crs = (smoothstep(0.03, 0.0, q.x) + smoothstep(0.03, 0.0, q.y) + smoothstep(0.03, 0.0, q.z)) * smoothstep(0.45, 0.0, dd) * step(1.0 - star_big, br);
 	return mix(star_col2, star_col, br) * (core * (0.7 + br * 2.2) + crs * 0.9) * tw;
 }
 void fragment() {
@@ -1000,8 +1023,8 @@ void fragment() {
 	float up = smoothstep(-0.03, 0.22, d.y);
 	float b = 1.0 - abs(dot(d, normalize(milky_axis)));
 	float n = vn(d * 6.0) * 0.6 + vn(d * 14.0) * 0.3 + vn(d * 30.0) * 0.1;
-	float band = pow(smoothstep(0.82, 1.0, b), 1.5) * smoothstep(0.35, 0.75, n);
-	vec3 c = stars(d, 90.0, density, star_size) + stars(d, 190.0, density + band * 0.45, star_size * 1.2) * 0.8;
+	float band = pow(smoothstep(milky_width, 1.0, b), 1.5) * smoothstep(0.35, 0.75, n);
+	vec3 c = (stars(d, star_scale, density, star_size) + stars(d, star_scale * 2.1, density + band * 0.45, star_size * 1.2) * 0.8 * layer2) * star_bright;
 	c += milky_col * band * milky * 0.8;
 	if (meteor_every > 0.0) {
 		// падающая звезда: короткий росчерк по дуге, в случайном месте неба
@@ -1057,7 +1080,8 @@ uniform float sun_tint = 0.3;   // сколько цвета солнца бер
 uniform vec3 warm_col : source_color = vec3(1.0, 0.78, 0.7);
 uniform float warm = 0.5;
 uniform float bright = 0.75;
-uniform float flat_amt = 0.0;       // ночью: ровный цвет без объёма (day_cycle «Облака ночью»)
+uniform float flat_amt = 0.0;
+uniform float fade = 1.0;       // видимость (day_cycle cloud_alpha): тает зернистостью, без просвечивающих шаров       // ночью: ровный цвет без объёма (day_cycle «Облака ночью»)
 uniform vec3 flat_top : source_color = vec3(0.36, 0.4, 0.6);
 uniform vec3 flat_bottom : source_color = vec3(0.16, 0.18, 0.32);
 varying float hgt;
@@ -1066,6 +1090,9 @@ void vertex() {
 }
 void fragment() {
 	// низ облака темнее: плоское дно и нижние бока — в тени
+	if (fade < 0.999 && fract(sin(dot(floor(FRAGCOORD.xy), vec2(12.9898, 78.233))) * 43758.5453) > fade) {
+		discard;
+	}
 	ALBEDO = mix(shade_col * 0.85, vec3(1.0), smoothstep(0.0, 30.0, hgt)) * (1.0 - flat_amt);
 	EMISSION = mix(flat_bottom, flat_top, smoothstep(0.0, 40.0, hgt)) * flat_amt;
 	ROUGHNESS = 1.0;

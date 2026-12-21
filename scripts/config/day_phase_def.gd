@@ -43,6 +43,8 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var cloud_flat := 0.0
 @export var cloud_flat_top := Color(0.36, 0.4, 0.6)        ## цвет верха ровных облаков
 @export var cloud_flat_bottom := Color(0.16, 0.18, 0.32)   ## цвет низа ровных облаков
+## видимость облаков в эту фазу: 1 — как есть, меньше — тают (мелкой зернистостью, без просвечивающих шаров), 0 — облаков нет
+@export_range(0.0, 1.0, 0.05) var cloud_alpha := 1.0
 
 @export_group("Звёзды")
 @export_range(0.0, 1.0, 0.05) var stars := 0.0             ## сколько видно звёзд (ночь — 1, сумерки — немного)

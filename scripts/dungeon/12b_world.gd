@@ -1084,6 +1084,7 @@ func _phase_vals(ph: DayPhaseDef) -> Dictionary:
 	out["cft"] = ph.cloud_flat_top if real else Color(0.36, 0.4, 0.6)
 	out["cfb"] = ph.cloud_flat_bottom if real else Color(0.16, 0.18, 0.32)
 	out["st"] = ph.stars if real else 0.0
+	out["ca"] = ph.cloud_alpha if real else 1.0
 	out["mw"] = ph.milky_way if real else 0.0
 	return out
 
@@ -1236,12 +1237,16 @@ func _day_tick(delta: float) -> void:
 		cm.set_shader_parameter("warm_col", v["cw"])
 		cm.set_shader_parameter("bright", float(v["cb"]))
 		cm.set_shader_parameter("flat_amt", float(v["cf"]))
+		cm.set_shader_parameter("fade", float(v["ca"]))
+	if is_instance_valid(clouds_root):
+		clouds_root.visible = float(v["ca"]) > 0.02
 		cm.set_shader_parameter("flat_top", v["cft"])
 		cm.set_shader_parameter("flat_bottom", v["cfb"])
 	_stars_set(float(v["st"]), float(v["mw"]))
 	var cim: ShaderMaterial = get("_cirrus_mat")
 	if cim != null:
 		cim.set_shader_parameter("col", v["cl"])
+		cim.set_shader_parameter("alpha", _wdef().cirrus_alpha * float(v["ca"]))
 	if sn != null:
 		# солнце идёт по небу с востока на запад; высоту задают фазы (ночью это луна)
 		var br: Vector3 = _dn_base["sun_r"]
