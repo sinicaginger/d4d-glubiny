@@ -261,7 +261,7 @@ func _open_door(dd: Dictionary, by_player: bool, smash := false) -> void:
 				var pos := _cc(c)
 				var t := get_tree().create_timer(0.7)
 				t.timeout.connect(func() -> void:
-					if scr == "play" and is_instance_valid(world_root):
+					if _live() and is_instance_valid(world_root):
 						_explode(pos, "руна на двери"))
 
 func _hit_door(c: Vector2i, power: int) -> bool:
@@ -343,7 +343,7 @@ func _trigger_plate(pl: Dictionary) -> void:
 		for k in range(3):
 			var tm := get_tree().create_timer(0.12 * float(k))
 			tm.timeout.connect(func() -> void:
-				if scr == "play" and is_instance_valid(world_root):
+				if _live() and is_instance_valid(world_root):
 					_spawn_proj(wp + Vector3(0, 0.7 + 0.25 * float(k), 0), Vector3(-d.x, 0, -d.y), 16.0, false, 5.0 + float(floor_level), Color(0.5, 0.9, 0.3), 0.4, {"elem": "arrow", "poison": true}))
 		_say("Щёлк!", 0.8)
 

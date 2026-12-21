@@ -98,19 +98,20 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	p.add_theme_stylebox_override("panel", st)
 
 func _refresh_inv() -> void:
-	var win: Panel = inv_root.get_node("win")
-	var vp := get_viewport().get_visible_rect().size
-	win.position = ((vp - win.size) * 0.5).floor()
 	var shop := scr == "shop"
-	inv_title.text = ("Торговец  ·  золото: %d" % int(sv["gold"])) if shop else "Персонаж и инвентарь  ·  золото: %d" % int(sv["gold"])
+	(inv_root.get_node("eqwin") as Control).size.y = 480.0 if surface else 570.0   # на поверхности нет реликвий забега
+	_place_windows()
+	var hn := String(get("hero_name")) if get("hero_name") != null else ""
+	eq_title.text = "Торговец" if shop else (hn if hn != "" else "Персонаж")
+	eq_gold.text = "золото: %d" % int(sv["gold"])
 	for s: String in EQ_SLOTS:
 		var w: Dictionary = slot_w["eq:" + s]
 		var it: Dictionary = equip.get(s, {})
 		_fill_slot(w, it)
-		(w["hint"] as Label).text = "" if not it.is_empty() else SLOT_NAMES[s]
+		(w["hint"] as Label).text = ""
 	for i in INV_SIZE:
 		_fill_slot(slot_w["inv:%d" % i], inv[i], i == hot_sel)
-	stats_label.visible = not shop
+	stats_grid.visible = not shop
 	shop_panel.visible = shop
 	if shop:
 		for i in shop_slots.size():
@@ -118,15 +119,33 @@ func _refresh_inv() -> void:
 			_fill_slot(shop_slots[i], o)
 			(shop_slots[i]["price"] as Label).text = ("%d з." % int(o["value"])) if not o.is_empty() else ""
 	var w := _weapon()
-	stats_label.text = "%s\nУровень %d  (опыт %d/%d)\nЗдоровье %d/%d · Мана %d/%d\nБроня %.1f (−%d%% урона)\nОружие: %s\nУрон %.1f  (+%d%%)\nКрит %d%% · Скорость %+d%%\nВампиризм %d%%\nЭтаж %d/%d · Убито %d" % [
-		biome["name"], level, xp, _xp_need(), int(player_hp), int(max_hp), int(mana), int(max_mana),
-		armor, int(100.0 - 1000.0 / (10.0 + armor)), _iname(w), float(w["dmg"]), int(dmg_bonus * 100.0),
-		int(round(crit * 100.0)), int(round(speed_bonus * 100.0)), int(round(lifesteal * 100.0)), run_floor, last_floor, kills]
-	if surface:   # в открытом мире нет этажей и биома подземелья
-		var sl := stats_label.text.split("\n")
-		sl[0] = "Надмир"
-		sl[sl.size() - 1] = "Убито %d" % kills
-		stats_label.text = "\n".join(sl)
+	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [String(CLASSES[cls]["name"]), level, xp, _xp_need()]
+	var rows: Array = [
+		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
+		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
+		["Оружие", _iname(w)],
+		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
+		["Броня", "%.1f  (−%d%% урона)" % [armor, int(100.0 - 1000.0 / (10.0 + armor))]],
+		["Крит", "%d%%" % int(round(crit * 100.0))],
+		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
+		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
+	if not surface:
+		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
+	rows.append(["Убито", str(kills)])
+	for c in stats_grid.get_children():
+		c.queue_free()
+	for r: Array in rows:
+		var k := _mk_label(Vector2.ZERO, 14, stats_grid, Color(1, 1, 1, 0.6), false)
+		k.text = String(r[0])
+		var v := _mk_label(Vector2.ZERO, 14, stats_grid, Color(0.95, 0.95, 0.95), false)
+		v.text = String(r[1])
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.custom_minimum_size = Vector2(240, 0)
+	# реликвии забега — только в пещерах (в открытом мире их нет)
+	relic_lbl.visible = not surface and not shop
+	relic_box.visible = not surface and not shop
+	stats_label.text = ""
 	for c in relic_box.get_children():
 		c.queue_free()
 	for id: String in relics:
@@ -141,7 +160,7 @@ func _refresh_inv() -> void:
 	if shop:
 		inv_hint.text = "Клик по товару — купить. ПКМ по своей вещи — продать за полцены. Tab/Esc — закрыть."
 	else:
-		inv_hint.text = "ЛКМ — взять/положить/поменять (как в Minecraft). Shift+ЛКМ — быстро переложить. ПКМ — надеть/снять или выпить. Вынести предмет за окно — выбросить. Tab/Esc — закрыть."
+		inv_hint.text = "ЛКМ — взять/положить · Shift+ЛКМ — переложить · ПКМ — надеть/выпить · за окно — выбросить · окна тянутся за заголовок · Tab — закрыть"
 	held_icon.texture = _item_tex(held)
 	held_icon.visible = not held.is_empty()
 
@@ -238,8 +257,13 @@ func _inv_bg_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		held_icon.position = (ev as InputEventMouseMotion).position - Vector2(22, 22)
 	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and not held.is_empty():
-		var win: Panel = inv_root.get_node("win")
-		if not Rect2(win.position, win.size).has_point((ev as InputEventMouseButton).position):
+		var mp := (ev as InputEventMouseButton).position
+		var on_win := false
+		for wn: String in ["win", "eqwin"]:
+			var wp := inv_root.get_node(wn) as Control
+			if Rect2(wp.position, wp.size).has_point(mp):
+				on_win = true
+		if not on_win:
 			if held.has("keep"):
 				detail_label.text = "%s остаётся с тобой" % _iname(held)
 				return
@@ -274,3 +298,35 @@ func _buy(i: int) -> void:
 		shop_offers.remove_at(i)
 	detail_label.text = "Куплено: %s" % _iname(it)
 	Audio.play("buy")
+
+
+# окна по местам: сохранённые (сдвинула мышью) или рядом по центру экрана
+func _place_windows() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var eqw := inv_root.get_node("eqwin") as Control
+	var win := inv_root.get_node("win") as Control
+	var gap := 16.0
+	var total := eqw.size.x + gap + win.size.x
+	var x0 := floorf((vp.x - total) * 0.5)
+	var y0 := floorf((vp.y - maxf(eqw.size.y, win.size.y)) * 0.5)
+	var saved: Dictionary = sv.get("ui_win", {}) if sv.get("ui_win") is Dictionary else {}
+	for p: Array in [[eqw, Vector2(x0, y0)], [win, Vector2(x0 + eqw.size.x + gap, y0)]]:
+		var c: Control = p[0]
+		var pos: Vector2 = saved.get(String(c.name), p[1])
+		c.position = pos.clamp(Vector2.ZERO, (vp - c.size).max(Vector2.ZERO))
+
+# окно тянется за заголовок (верхние 40 px)
+func _win_drag(ev: InputEvent, w: Control) -> void:
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var mb := ev as InputEventMouseButton
+		if mb.pressed and mb.position.y < 40.0 and held.is_empty():
+			_win_drag_off = mb.position
+			w.move_to_front()
+		elif not mb.pressed and _win_drag_off.x >= 0.0:
+			_win_drag_off = Vector2(-1, -1)
+			if not (sv.get("ui_win") is Dictionary):
+				sv["ui_win"] = {}
+			(sv["ui_win"] as Dictionary)[String(w.name)] = w.position
+	elif ev is InputEventMouseMotion and _win_drag_off.x >= 0.0:
+		var vp := get_viewport().get_visible_rect().size
+		w.position = (w.position + (ev as InputEventMouseMotion).position - _win_drag_off).clamp(Vector2.ZERO, (vp - w.size).max(Vector2.ZERO))

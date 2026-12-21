@@ -93,6 +93,9 @@ func _lk_make_mat() -> void:
 		var sh := Shader.new()
 		sh.code = """
 shader_type spatial;
+// обратные стороны тоже рисуются: в щель между кубиками (пиксель на стыке граней) видна тёмная изнанка
+// соседнего кубика, а не яркий фиолетовый туман за стеной — те самые «фиолетовые точки»
+render_mode cull_disabled;
 uniform sampler2D tex : filter_nearest, repeat_enable;
 uniform float cell = 4.0;
 uniform float edge = 0.0;   // ровная сетка: тёмные грани между кубами
@@ -115,6 +118,10 @@ void fragment() {
 		ALBEDO *= mix(1.0, 0.6 + 0.4 * smoothstep(0.0, 0.06, e), edge);
 	}
 	ROUGHNESS = 0.95;
+	if (!FRONT_FACING) {
+		ALBEDO *= 0.25;
+		NORMAL = -NORMAL;
+	}
 }
 """
 		_lk_mat = ShaderMaterial.new()
@@ -573,15 +580,24 @@ func _make_chunk_vox(key: Vector2i) -> void:
 					ax = px0; az = pz0; bx = px0 + vs; bz = pz0
 				var wc: Color = th["c"]
 				var fh: float = th["fh"]
+				# соседи вдоль стенки (до a и после b): если стенка продолжается, грань чуть заходит к соседу —
+				# так в Т-стыках (у соседа другая высота) не проскакивают пиксели фона; на выпуклом углу не растёт
+				var tng := Vector2i(0, 1) if dv.x != 0 else Vector2i(1, 0)
+				var na: Variant = cols[(z + 1 - tng.y) * W + (x + 1 - tng.x)]
+				var nb: Variant = cols[(z + 1 + tng.y) * W + (x + 1 + tng.x)]
+				var tv := Vector3(bx - ax, 0.0, bz - az).normalized() * LK_SEAM
 				var j := 0
 				while j < diff.size():
 					var y0 := diff[j]
 					var y1 := diff[j + 1]
 					j += 2
+					var span := PackedFloat32Array([y0, y1])
+					var ga := Vector3.ZERO if na == null or not _lk_diff(span, na).is_empty() else -tv
+					var gb := Vector3.ZERO if nb == null or not _lk_diff(span, nb).is_empty() else tv
 					# снизу темнее (как затенение в углах), ниже пола ямы — почти чёрное
 					var cb := _lk_shade(wc, y0, fh)
 					var ct := _lk_shade(wc, y1, fh)
-					_lk_quad(Vector3(ax, y0, az), Vector3(bx, y0, bz), Vector3(bx, y1, bz), Vector3(ax, y1, az), nrm, cb, cb, ct, ct)
+					_lk_quad(Vector3(ax, y0, az) + ga, Vector3(bx, y0, bz) + gb, Vector3(bx, y1, bz) + gb, Vector3(ax, y1, az) + ga, nrm, cb, cb, ct, ct)
 	if _lk_v.is_empty():
 		return
 	var mesh := ArrayMesh.new()

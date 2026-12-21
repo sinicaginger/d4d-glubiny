@@ -43,6 +43,8 @@ func _apply_render_scale() -> void:
 		sc = 1.0 / maxf(1.0, DisplayServer.screen_get_scale())
 	get_tree().root.scaling_3d_scale = clampf(sc, 0.25, 1.0)
 	Engine.max_fps = cfg.fps_limit if cfg != null else 0   # game_config «Интерфейс» → fps_limit
+	if cfg != null and cfg.msaa_3d >= 0:
+		get_tree().root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][cfg.msaa_3d]
 
 # game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
 func _apply_ui_font() -> void:
@@ -71,6 +73,10 @@ const GLASS_MAT := preload("res://scenes/ui/glass.tres")
 
 # дальние огни гаснут (game_config light_fade) — Forward+ не считает их для каждого пикселя
 func _light_node(n: Node) -> void:
+	if n is DirectionalLight3D and cfg != null and cfg.sun_shadow_splits > 0:
+		# тени солнца: каждая «часть» — ещё один проход всей сцены в карту теней
+		(n as DirectionalLight3D).directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][cfg.sun_shadow_splits - 1]
+		return
 	if not (n is OmniLight3D or n is SpotLight3D) or cfg == null or cfg.light_fade <= 0.0:
 		return
 	var l := n as Light3D

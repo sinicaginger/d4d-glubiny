@@ -35,6 +35,9 @@ func _set_scr(s: String) -> void:
 			Audio.play("ui_close")
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
+	var dim := inv_root.get_node_or_null("Dim") as Control
+	if dim != null:
+		dim.visible = not (s == "inv" and CFG.inv_live)   # без паузы мир не затемняем
 	pause_ui.visible = s == "pause"
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
@@ -236,7 +239,7 @@ func _physics_process(delta: float) -> void:
 			torch_lights[i].light_energy = 1.7 + sin(_ts * 9.0 + float(i) * 1.7) * 0.2 + sin(_ts * 23.0 + float(i)) * 0.1
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
-	if scr != "play":
+	if not _live():
 		return
 	# временные эффекты зелий
 	var changed := false
@@ -351,7 +354,7 @@ func _physics_process(delta: float) -> void:
 			_hurt_player((2.0 + float(floor_level)) * (2.5 if pn == "лава" else 1.0), player.global_position - fwd, {}, false)
 			if pn == "лава":
 				timed["burn"] = 2.0
-			if scr != "play":
+			if not _live():
 				return
 			if pool_hint_t <= 0.0:
 				_say("Осторожно: %s жжётся!" % pn, 1.5)
@@ -369,7 +372,7 @@ func _physics_process(delta: float) -> void:
 	var _q := Time.get_ticks_usec()
 	_move_player(hvel, move_in, delta)
 	_q = _pf("движение героя", _q)
-	if scr != "play":
+	if not _live():
 		return
 	var moving := wish.length() * (spd / MOVE_SPEED)
 	bob += delta * 7.5 * moving
@@ -390,19 +393,19 @@ func _physics_process(delta: float) -> void:
 	_q = _pf("поток (путь врагов)", _q)
 	_update_enemies(delta)
 	_q = _pf("враги (ИИ)", _q)
-	if scr != "play":
+	if not _live():
 		return
 	_update_projectiles(delta)
 	_update_pickups(delta)
 	_update_barrels(delta)
 	_update_traps(delta)
-	if scr != "play":
+	if not _live():
 		return
 	_update_traps2(delta)
 	_update_hazards(delta)
 	_update_rooms(delta)
 	_update_hunts(delta)
-	if scr != "play" or falling > 0.0:
+	if not _live() or falling > 0.0:
 		return
 	_q = Time.get_ticks_usec()
 	_update_orbs(delta)
@@ -456,6 +459,8 @@ func _process(_d: float) -> void:
 		_tpas = tp_anim
 	_liquid_tick()
 	_flurry_tick()
+	if _need_create and surface and scr == "play":
+		_open_create()
 	var _q := Time.get_ticks_usec()
 	_tp_update(_d)
 	_q = _pf("герой 3-е лицо (скелет)", _q)
@@ -684,9 +689,7 @@ func _tp_build() -> void:
 		_tp_strip_physics(model)
 		tp_root.add_child(model)
 		var lift := CFG.hero_model_offset_y
-		var look: HeroLookDef = CFG.hero_look
-		if look == null and ResourceLoader.exists("res://config/hero_look.tres"):
-			look = load("res://config/hero_look.tres") as HeroLookDef
+		var look := _hero_look()   # config/hero_look.tres + то, что выбрано при создании героя
 		if model.has_method("drive") and look != null and CFG.hero_model == null:
 			HeroVox.apply(model, look, _vs_material(true))   # внешность из кубиков (config/hero_look.tres)
 		if model.has_method("drive"):   # модель со скелетом (ProcRig): ноги сами на земле, корень — на уровне ступней
@@ -703,6 +706,8 @@ func _tp_build() -> void:
 		body.visible = false
 		wpn.set_meta("hide", not CFG.hero_model_weapon)
 	world_root.add_child(tp_root)
+	if _surf_on:
+		_player_lights(false)
 
 # объёмное оружие из кубиков: за спиной (кость chest), при ударе — в правой руке (кость hand.R). true — показано
 func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
@@ -767,9 +772,10 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	var px2 := CFG.weapon_back_size / maxf(1.0, tw * 1.41)
 	var rot: Vector3 = CFG.weapon_hand_rot if in_hand else CFG.weapon_back_rot
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
-	if in_hand and CFG.weapon_hand_roll != 0.0:
+	var roll := CFG.weapon_hand_roll + (90.0 if CFG.attack_swing > 0 else 0.0)   # удар поперёк — плоскость клинка лежит в плоскости удара
+	if in_hand and roll != 0.0:
 		# доворот вокруг клинка (картинка: рукоять внизу слева, клинок по диагонали вверх-вправо)
-		b = b * Basis(Vector3(1, 1, 0).normalized(), deg_to_rad(CFG.weapon_hand_roll))
+		b = b * Basis(Vector3(1, 1, 0).normalized(), deg_to_rad(roll))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset)
 	return true
 
@@ -913,7 +919,7 @@ func _orbit_camera(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
-	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop") and falling <= 0.0
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create") and falling <= 0.0
 	if not on:
 		if tp_root != null and is_instance_valid(tp_root):
 			tp_root.visible = false
@@ -932,6 +938,7 @@ func _tp_update(delta: float) -> void:
 	var model := tp_root.get_node_or_null("Model")
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
+		model.set("swing_style", CFG.attack_swing)
 		model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
 	elif model != null:
 		var ap := _tp_find_anim(model)
@@ -972,6 +979,9 @@ func _tp_update(delta: float) -> void:
 		wpn.texture = _item_tex(w)
 		var sw := clampf(_sws, 0.0, 1.0)
 		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
+	if scr == "create":
+		_create_camera()
+		return
 	if _orbit_on():
 		_orbit_camera(delta)
 		return

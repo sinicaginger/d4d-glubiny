@@ -308,3 +308,9 @@ func _phase_name() -> String:
 
 func _make_elite(_el: Dictionary) -> void:
 	pass
+
+func _orbit_reset() -> void:
+	pass
+
+func _win_drag(_ev: InputEvent, _w: Control) -> void:
+	pass

@@ -918,6 +918,6 @@ func _throw_bomb() -> void:
 	tw.tween_property(spr, "modulate", Color.WHITE, 0.1)
 	tw.tween_property(spr, "modulate", Color(2.0, 0.4, 0.2), 0.1)
 	tw.tween_callback(func() -> void:
-		if is_instance_valid(b) and scr == "play":
+		if is_instance_valid(b) and _live():
 			_explode(b.global_position, "своя бомба")
 			b.queue_free())

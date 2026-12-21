@@ -149,6 +149,12 @@ var shop_panel: Control
 var shop_slots: Array[Dictionary] = []
 var held_icon: TextureRect
 var relic_box: HFlowContainer
+var relic_lbl: Label
+var stats_grid: GridContainer
+var eq_title: Label
+var eq_gold: Label
+var lvl_label: Label
+var _win_drag_off := Vector2(-1, -1)   # тащим окно инвентаря: смещение мыши от угла окна
 var tex_bat: Texture2D
 var tex_slime: Texture2D
 var help_from := "title"
@@ -282,3 +288,8 @@ var orb_pos := Vector3.ZERO   # сглаженная точка, за котор
 var tp_root: Node3D          # герой со стороны: Body (Sprite3D) и Weapon (Sprite3D)
 var tp_anim := 0.0
 var tp_dist := 0.0           # текущее расстояние камеры (плавно, не сквозь стены)
+
+
+# игра идёт: обычный режим или открыт инвентарь, а в game_config включено inv_live (окна без паузы, как в WoW)
+func _live() -> bool:
+	return scr == "play" or (scr == "inv" and CFG.inv_live)
