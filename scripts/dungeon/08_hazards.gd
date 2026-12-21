@@ -620,7 +620,7 @@ func _hitstop(t: float) -> void:
 func _end_hitstop() -> void:
 	if hitstop_until > 0 and Time.get_ticks_msec() >= hitstop_until:
 		hitstop_until = 0
-		Engine.time_scale = 1.0
+		Engine.time_scale = CFG.flurry_speed if _flurry_on() else 1.0
 
 func _fall_through() -> void:
 	falling = 0.0

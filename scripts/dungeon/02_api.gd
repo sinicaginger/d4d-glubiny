@@ -32,6 +32,15 @@ func _idx(x: int, y: int) -> int:
 func _look_flat() -> Vector3:
 	return Vector3()  # → 07_map_gen.gd
 
+func _lock_valid() -> bool:
+	return false  # → 10_enemies.gd
+
+func _lock_point() -> Vector3:
+	return Vector3()  # → 10_enemies.gd
+
+func _flurry_on() -> bool:
+	return false  # → 10_enemies.gd
+
 func _popup(pos: Vector3, text: String, col: Color) -> void:
 	pass  # → 07_map_gen.gd
 

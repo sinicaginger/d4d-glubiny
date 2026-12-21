@@ -79,6 +79,12 @@ func _attack() -> void:
 				return
 			stamina = maxf(0.0, stamina - cost)
 			attack_cd = float(w["cd"]) / rate
+			# серия: удар вовремя после предыдущего — следующий шаг; третий — завершающий (сильнее, но пауза длиннее)
+			var now := Time.get_ticks_msec()
+			combo_step = (combo_step + 1) % 3 if CFG.combo_window > 0.0 and now <= combo_last else 0
+			if CFG.combo_window > 0.0:
+				attack_cd *= 1.3 if combo_step == 2 else 0.85
+				combo_last = now + int((attack_cd / _hero_k() + CFG.combo_window) * 1000.0)
 			swing_t = 1.0
 			swing_pending = true
 
@@ -108,6 +114,13 @@ func _do_melee_hit() -> void:
 	var ench: String = w.get("ench", "")
 	var push := 6.0 * float(w.get("push", 1.0))
 	var boom_every := int(w.get("boom", 0))
+	if combo_step == 2 and CFG.combo_window > 0.0:   # завершающий удар серии
+		dmg *= CFG.combo_finisher
+		push *= 1.8
+		stun = maxf(stun, 0.45)
+		arc *= 1.3
+		reach *= 1.1
+		shake = maxf(shake, 0.16)
 	swing_count += 1
 	var look := _look_flat()
 	var pp := player.global_position

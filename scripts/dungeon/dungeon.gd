@@ -104,6 +104,17 @@ func _input(event: InputEvent) -> void:
 		_orbit_reset()
 	elif k == KEY_V:
 		_kick()
+	elif k == KEY_ALT:
+		_dodge(_wish_dir())
+	elif k == KEY_Z:
+		_lock_toggle()
+	elif (k == KEY_W or k == KEY_A or k == KEY_S or k == KEY_D) and CFG.dodge_doubletap and not event.is_echo():
+		var now := Time.get_ticks_msec()
+		if now - int(_tap_t.get(k, -9999)) < 260:
+			_tap_t[k] = -9999
+			_dodge(_wish_dir())
+		else:
+			_tap_t[k] = now
 	elif k == KEY_SPACE:
 		jump_buf = 0.18
 	elif k == KEY_G:
@@ -170,6 +181,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			return
+		if mb.button_index == MOUSE_BUTTON_MIDDLE and scr == "play":
+			_lock_toggle()
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			hot_sel = posmod(hot_sel + (1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), HOTBAR)
@@ -244,8 +258,11 @@ func _physics_process(delta: float) -> void:
 	blocking = want_block
 	if blocking:
 		block_t += delta
-	attack_cd = maxf(0.0, attack_cd - delta)
+	attack_cd = maxf(0.0, attack_cd - delta * _hero_k())
 	iframes = maxf(0.0, iframes - delta)
+	dodge_cd_t = maxf(0.0, dodge_cd_t - delta)
+	dodge_age += delta * _hero_k()
+	_lock_tick(delta)
 	block_vis = maxf(0.0, block_vis - delta * 4.0)
 
 	var move_in := Vector2(
@@ -321,7 +338,14 @@ func _physics_process(delta: float) -> void:
 	pool_hint_t = maxf(0.0, pool_hint_t - delta)
 
 	knock = knock.move_toward(Vector3.ZERO, 14.0 * delta)
-	_move_player(wish * spd + knock, move_in, delta)
+	spd *= _hero_k()   # шквал: мир медленный, герой — нет
+	var hvel := wish * spd + knock
+	if dodge_t > 0.0:
+		# рывок уворота: быстро в начале, к концу гаснет
+		var k := clampf(dodge_t / maxf(0.01, CFG.dodge_time), 0.0, 1.0)
+		hvel = dodge_dir * CFG.dodge_speed * (0.35 + 0.65 * k) * _hero_k()
+		dodge_t = maxf(0.0, dodge_t - delta * _hero_k())
+	_move_player(hvel, move_in, delta)
 	if scr != "play":
 		return
 	var moving := wish.length() * (spd / MOVE_SPEED)
@@ -336,7 +360,7 @@ func _physics_process(delta: float) -> void:
 	if swing_pending and swing_t < 0.78:
 		swing_pending = false
 		_do_melee_hit()
-	swing_t = maxf(0.0, swing_t - delta * 2.2)
+	swing_t = maxf(0.0, swing_t - delta * 2.2 * _hero_k())
 
 	_update_flow(delta)
 	_update_enemies(delta)
@@ -369,6 +393,19 @@ func _physics_process(delta: float) -> void:
 				crack_hint_t = 15.0
 				break
 
+# куда сейчас жмут W/A/S/D (в мире), для уворота
+func _wish_dir() -> Vector3:
+	var mi := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	var fwd := _look_flat()
+	var right := player.global_transform.basis.x
+	if _orbit_on():
+		fwd = Vector3(-sin(orb_yaw), 0.0, -cos(orb_yaw))
+		right = Vector3(cos(orb_yaw), 0.0, -sin(orb_yaw))
+	right.y = 0.0
+	var w := fwd * (-mi.y) + right.normalized() * mi.x
+	return w.normalized() if w.length() > 0.1 else Vector3.ZERO
+
 # клавиши хотбара: 1–9, 0 — десятая ячейка
 func _hot_key(k: int) -> int:
 	if k >= KEY_1 and k <= KEY_9 and int(k - KEY_1) < HOTBAR:
@@ -384,6 +421,7 @@ func _process(_d: float) -> void:
 		anim_tick = _anim_acc >= 1.0 / float(CFG.anim_fps)
 		if anim_tick:
 			_anim_acc = fmod(_anim_acc, 1.0 / float(CFG.anim_fps))
+	_flurry_tick()
 	_tp_update(_d)
 	if not _orbit_on() and cam != null:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило

@@ -34,6 +34,15 @@ extends Node3D
 @export_range(0.0, 0.3, 0.005) var knee_bend := 0.07    ## на ходу корпус чуть ниже — колени согнуты, ноги не прямые, м
 @export_range(0.0, 0.8, 0.01) var max_crouch := 0.45    ## насколько корпус может опуститься к ноге, что стоит ниже, м
 @export_range(0.0, 1.0, 0.01) var foot_lift := 0.0      ## высота щиколотки над подошвой (0 — взять из скелета)
+@export_group("Бег")
+@export_range(0.0, 20.0, 0.1) var run_speed := 3.8      ## с какой скорости герой бежит (ноги по циклу, с подпрыгиванием), м/с
+@export_range(0.0, 0.3, 0.005) var run_bob := 0.1       ## подскок корпуса на бегу, м
+@export_range(0.0, 0.8, 0.01) var run_lift := 0.34      ## как высоко нога отрывается сзади-спереди на бегу, м
+@export_range(0.1, 0.8, 0.01) var run_stride := 0.42    ## полшага бега: насколько ступня выносится вперёд/назад, м
+@export_range(0.0, 0.6, 0.01) var run_lean := 0.18      ## дополнительный наклон вперёд на бегу, рад
+@export_range(0.0, 2.0, 0.05) var run_arms := 1.0       ## мах руками на бегу, рад
+
+@export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
 @export_range(0.0, 30.0, 1.0) var anim_fps := 0.0       ## поза обновляется N раз в секунду («рывками», как стоп-моушен); 0 — каждый кадр
 
@@ -47,6 +56,8 @@ var _swing := 0.0
 var _phase := 0.0
 var _crouch := 0.0
 var _air := 0.0
+var _running := false
+var _rp := 0.0   # фаза бегового цикла
 var _prev_pos := Vector3.ZERO
 var _acc := 0.0
 var _ready_ok := false
@@ -136,6 +147,10 @@ func _feet(delta: float) -> void:
 	var stride := maxf(0.14, spd * dur)               # сколько проходит корпус за один шаг
 	var lead := hv * dur * 0.5 * step_lead             # ступня встаёт на полшага впереди бедра
 	_phase += spd * delta / maxf(0.1, stride * 2.0) * TAU
+	_running = _ground and run_speed > 0.0 and spd > run_speed
+	if _running:
+		_run_feet(delta, hv, spd)
+		return
 	var any_step := false
 	for leg: Dictionary in _legs:
 		if bool(leg["stepping"]):
@@ -179,6 +194,27 @@ func _feet(delta: float) -> void:
 			leg["to"] = tgt
 			any_step = true
 
+# бег: ноги по циклу (не стоят на земле до упора) — толчок, полёт, приземление; одна нога всегда в воздухе
+func _run_feet(delta: float, hv: Vector3, spd: float) -> void:
+	var half := clampf(run_stride * (0.7 + spd / 12.0), 0.2, 0.7)
+	_rp = fmod(_rp + TAU * spd / (4.0 * half) * delta, TAU)
+	var fw := hv.normalized()
+	_air = 0.0
+	for leg: Dictionary in _legs:
+		var p := _rp + (0.0 if String(leg["side"]) == "l" else PI)
+		var rest := _rest_foot_world(leg)
+		var fo := sin(p) * half                       # вперёд-назад
+		var swing := cos(p) > 0.0                     # нога идёт вперёд — в воздухе
+		var lift := maxf(0.0, cos(p)) * run_lift
+		if swing:
+			lift = maxf(lift, maxf(0.0, -sin(p)) * run_lift * 0.8)   # пятка подлетает сзади
+		var want := rest + fw * fo
+		var hit := _ray_down(want)
+		var gy: float = (hit["position"] as Vector3).y if not hit.is_empty() else want.y
+		leg["planted"] = Vector3(want.x, gy + lift, want.z)
+		leg["stepping"] = false
+		leg["to"] = leg["planted"]
+
 func _gp(i: int) -> Transform3D:
 	if _g.has(i):
 		return _g[i]
@@ -213,6 +249,8 @@ func _pose() -> void:
 	var want_crouch := clampf(low, 0.0, max_crouch) + knee_bend * mv
 	_crouch = lerpf(_crouch, want_crouch, 0.35)
 	var bob_y := (_air - 0.5) * bob * mv
+	if _running:
+		bob_y = (absf(cos(_rp)) - 0.35) * run_bob   # выше всего — в полёте, ниже — когда нога под корпусом
 	var hips: int = _b["hips"]
 	if hips >= 0:
 		var hg := _gp(hips)
@@ -228,7 +266,7 @@ func _pose() -> void:
 		var sg := _gp(spine)
 		if vl.length() > 0.05:
 			var axis := Vector3.UP.cross(vl.normalized())
-			sg.basis = Basis(axis.normalized(), lean * clampf(spd / 5.0, 0.0, 1.6)) * sg.basis
+			sg.basis = Basis(axis.normalized(), lean * clampf(spd / 5.0, 0.0, 1.6) + (run_lean if _running else 0.0)) * sg.basis
 			_set_g(spine, sg)
 	# ноги: IK на два сустава к точке, где стоит ступня
 	for leg: Dictionary in _legs:
@@ -248,10 +286,14 @@ func _pose() -> void:
 		var fw := skel.global_transform.basis * fwd
 		fw.y = 0.0
 		fw = fw.normalized()
-		for leg: Dictionary in _legs:
-			if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
-				var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
-				ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
+		if _running:
+			var p := _rp + (PI if side == "l" else 0.0)   # левая рука — с правой ногой
+			ang = -sin(p) * run_arms
+		else:
+			for leg: Dictionary in _legs:
+				if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
+					var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
+					ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
 		if side == "r" and _swing > 0.0:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0

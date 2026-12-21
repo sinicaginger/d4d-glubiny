@@ -3,10 +3,14 @@ extends Control
 ## Подземелье каждый кадр вызывает update_*; внешний вид полосок — в теме или прямо у узлов
 ## (ProgressBar → Theme Overrides → Styles: fill/background; можно поставить StyleBoxTexture со своей картинкой).
 
-## Полоска опыта (%Xp) — внизу на всю ширину, как в WoW, поделена на xp_segments частей.
-@export_range(0, 40, 1) var xp_segments := 20
+## Деления на полоске опыта (%Xp), как в WoW: xp_ticks — включить, xp_segments — на сколько частей.
+## Полоску можно перетащить в hud.tscn куда угодно (например вниз на всю ширину) — деления подстроятся.
+@export var xp_ticks := false
+@export_range(2, 40, 1) var xp_segments := 20
 
 func _ready() -> void:
+	if not xp_ticks:
+		return
 	var ticks := Control.new()
 	ticks.name = "XpTicks"
 	ticks.set_anchors_preset(Control.PRESET_FULL_RECT)

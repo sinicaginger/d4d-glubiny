@@ -476,7 +476,12 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 			dmg *= 0.12
 			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
 	dmg *= 1.0 - float(e.get("arm", 0.0))
+	if _flurry_on():
+		dmg *= CFG.flurry_damage
+	if float(e.get("stg_t", 0.0)) > 0.0:
+		dmg *= CFG.stagger_damage
 	e["hp"] = float(e["hp"]) - dmg
+	_stagger_add(e, dmg, (1.6 if stun > 0.3 else 1.0) * (1.5 if _flurry_on() else 1.0))
 	e["plate_t"] = CFG.plate_hp_time
 	if e.has("brain"):
 		(e["brain"] as EnemyBrain).on_hurt(EnemyHandle.new(self, e), dmg)
@@ -663,7 +668,14 @@ func _xp_need() -> int:
 	return 20 + level * 18
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
-	if scr != "play" or iframes > 0.0:
+	if scr != "play":
+		return
+	if dodge_t > 0.0 and dodge_age <= CFG.dodge_iframes:
+		# в рывке неуязвим; увернулся в последний миг от удара врага — шквал
+		if not src.is_empty() and CFG.perfect_window > 0.0 and dodge_age <= CFG.perfect_window and not _flurry_on():
+			_flurry_start(src)
+		return
+	if iframes > 0.0:
 		return
 	if not src.is_empty() and float(S.get("thorns", 0.0)) > 0.0:
 		src["hp"] = float(src["hp"]) - float(S["thorns"]) * _power()
@@ -900,6 +912,7 @@ func _update_enemies(delta: float) -> void:
 		e["skill_cd"] = float(e["skill_cd"]) - delta
 		e["orb_cd"] = maxf(0.0, float(e["orb_cd"]) - delta)
 		e["dodge_cd"] = float(e["dodge_cd"]) - delta
+		_stagger_tick(e, delta)
 		if float(e["hp"]) <= 0.0:
 			_kill_enemy(i)
 			continue
@@ -1179,10 +1192,11 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 	match st:
 		"windup":
 			e["tt"] = float(e["tt"]) - delta
-			var on := int(_t * 14.0) % 2 == 0
+			var heavy := bool(e.get("heavy", false))
+			var on := int(_t * (9.0 if heavy else 14.0)) % 2 == 0
 			var bm: Color = e["base_mod"]
-			spr.modulate = Color(1.0, 0.95, 0.5, bm.a) if on else bm
-			var grow := 0.08 if ai != "exploder" else 0.35
+			spr.modulate = (Color(1.0, 0.25, 0.2, bm.a) if heavy else Color(1.0, 0.95, 0.5, bm.a)) if on else bm
+			var grow := (0.2 if heavy else 0.08) if ai != "exploder" else 0.35
 			spr.scale = Vector3.ONE * (1.0 + grow * (1.0 - float(e["tt"]) / maxf(0.01, float(e["windup"]))))
 			if ai == "swarm":
 				pos = _emove(e, pos, -dir * 0.6 * delta)
@@ -1357,6 +1371,10 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	elif (has_token or ai == "swarm") and dist < reach and reachable:
 		e["state"] = "windup"
 		e["tt"] = float(e["windup"])
+		# тяжёлый удар: долгий красный замах, щитом не отбить — уворачивайся
+		e["heavy"] = ai != "swarm" and randf() < CFG.heavy_chance
+		if bool(e["heavy"]):
+			e["tt"] = float(e["windup"]) * 1.7
 
 func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
 	var kind: String = e["kind"]
@@ -1394,11 +1412,16 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		_burst(pos + dir * 1.5, Color(0.6, 0.5, 0.4), 14, 5.0)
 		shake = maxf(shake, 0.3)
 	var face: Vector3 = e["face"]
-	if dist < float(e["reach"]) + 0.5 and face.dot(dir) > 0.4 and absf(dy) < 1.4:
+	var heavy := bool(e.get("heavy", false))
+	e["heavy"] = false
+	if heavy:
+		_burst(pos + dir * 1.2 + Vector3(0, 0.4, 0), Color(1.0, 0.35, 0.25), 10, 4.0)
+		shake = maxf(shake, 0.2)
+	if dist < float(e["reach"]) + (0.9 if heavy else 0.5) and face.dot(dir) > (0.2 if heavy else 0.4) and absf(dy) < 1.4:
 		last_hit_by = String(e["name"])
-		_hurt_player(float(e["dmg"]), pos, e)
-		if ai == "guard":
-			knock += dir * 6.0
+		_hurt_player(float(e["dmg"]) * (CFG.heavy_damage if heavy else 1.0), pos, e, not heavy)
+		if ai == "guard" or heavy:
+			knock += dir * (8.0 if heavy else 6.0)
 	e["cd"] = randf_range(0.6, 1.3) / float(e["aggr"])
 
 # выстрел по группе «Выстрел» из EnemyDef (стрелки, колдуны, скрипты-«мозги»)
@@ -1549,3 +1572,163 @@ func _update_orbs(delta: float) -> void:
 			if is_instance_valid(en) and float(e["orb_cd"]) <= 0.0 and Vector2(o.global_position.x - en.global_position.x, o.global_position.z - en.global_position.z).length() < 0.9:
 				e["orb_cd"] = 0.5
 				_hit_enemy(e, 3.0 * _power(), en.global_position - player.global_position, 4.0)
+
+# ───── БОЙ: уворот, идеальный уворот («шквал»), ошеломление, захват цели (game_config «Бой») ─────
+
+func _flurry_on() -> bool:
+	return flurry_until > 0 and Time.get_ticks_msec() < flurry_until
+
+# во время шквала мир медленный, а герой — с обычной скоростью: его шаги и паузы делим на скорость мира
+func _hero_k() -> float:
+	return 1.0 / maxf(0.05, Engine.time_scale) if _flurry_on() else 1.0
+
+func _dodge(dir: Vector3) -> void:
+	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing:
+		return
+	if stamina < CFG.dodge_cost * 0.5:
+		_say("Нет сил на уворот", 0.8)
+		return
+	stamina = maxf(0.0, stamina - CFG.dodge_cost)
+	if dir.length() < 0.1:
+		dir = -_look_flat()   # без направления — отскок назад
+	dodge_dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	dodge_t = CFG.dodge_time
+	dodge_age = 0.0
+	dodge_cd_t = CFG.dodge_time + CFG.dodge_cooldown
+	swing_pending = false
+	_burst(player.global_position - Vector3(0, 0.7, 0), Color(0.85, 0.8, 0.7), 6, 2.5)
+
+func _flurry_start(src: Dictionary) -> void:
+	flurry_until = Time.get_ticks_msec() + int(CFG.flurry_time * 1000.0)
+	Engine.time_scale = CFG.flurry_speed
+	_log("Идеальный уворот!", Color(0.6, 0.9, 1.0))
+	if not src.is_empty():
+		src["stg"] = float(src.get("stg", 0.0)) + 0.35
+	if _flurry_fx == null or not is_instance_valid(_flurry_fx):
+		_flurry_fx = ColorRect.new()
+		_flurry_fx.color = Color(0.45, 0.7, 1.0, 0.1)
+		_flurry_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_flurry_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud_layer.add_child(_flurry_fx)
+	_flurry_fx.visible = true
+
+func _flurry_tick() -> void:
+	if flurry_until > 0 and Time.get_ticks_msec() >= flurry_until:
+		flurry_until = 0
+		if hitstop_until == 0:
+			Engine.time_scale = 1.0
+	if _flurry_fx != null and is_instance_valid(_flurry_fx):
+		_flurry_fx.visible = _flurry_on()
+
+# шкала ошеломления: удар добавляет долю здоровья врага × stagger_gain; полная — враг ошеломлён
+func _stagger_add(e: Dictionary, dmg: float, k := 1.0) -> void:
+	if CFG.stagger_gain <= 0.0 or float(e.get("stg_t", 0.0)) > 0.0:
+		return
+	var boss := String(e["kind"]) == "boss"
+	var g := dmg / maxf(1.0, float(e["max_hp"])) * CFG.stagger_gain * k * (0.45 if boss else 1.0)
+	e["stg"] = float(e.get("stg", 0.0)) + g
+	if float(e["stg"]) >= 1.0:
+		e["stg"] = 0.0
+		e["stg_t"] = CFG.stagger_time
+		e["stun"] = maxf(float(e["stun"]), CFG.stagger_time)
+		e["state"] = "chase"
+		e["token"] = false
+		e["heavy"] = false
+		var en: Node3D = e["node"]
+		_burst(en.global_position + Vector3(0, float(e["h"]) * 0.7, 0), Color(1.0, 0.85, 0.3), 14, 4.0)
+		shake = maxf(shake, 0.18)
+
+# каждый кадр у каждого врага: шкала убывает, ошеломлённый мерцает золотом
+func _stagger_tick(e: Dictionary, delta: float) -> void:
+	var t := float(e.get("stg_t", 0.0))
+	if t > 0.0:
+		t -= delta
+		e["stg_t"] = t
+		var spr: Sprite3D = e["spr"]
+		var bm: Color = e["base_mod"]
+		if t <= 0.0:
+			spr.modulate = bm
+		else:
+			spr.modulate = Color(1.0, 0.85, 0.4, bm.a) if int(_t * 6.0) % 2 == 0 else bm
+	elif float(e.get("stg", 0.0)) > 0.0:
+		e["stg"] = maxf(0.0, float(e["stg"]) - CFG.stagger_decay * delta)
+
+# захват цели: ближайший к центру экрана враг в радиусе lock_range, которого видно
+func _lock_toggle() -> void:
+	if not lock_e.is_empty():
+		_lock_clear()
+		return
+	if not CFG.lock_on:
+		return
+	var best: Dictionary = {}
+	var bs := -1.0
+	var ad := _aim_dir()
+	var eye := _eye()
+	for e: Dictionary in enemies:
+		var en: Node3D = e["node"]
+		if not is_instance_valid(en) or not en.visible or float(e["hp"]) <= 0.0:
+			continue
+		var c := en.global_position + Vector3(0, float(e["h"]) * 0.5, 0)
+		var d := c - eye
+		if d.length() > CFG.lock_range:
+			continue
+		var sc := ad.dot(d.normalized()) - d.length() / CFG.lock_range * 0.3
+		if sc > bs and sc > 0.3 and _los(eye, c):
+			bs = sc
+			best = e
+	if best.is_empty():
+		return
+	lock_e = best
+	if lock_mark == null or not is_instance_valid(lock_mark):
+		lock_mark = Label3D.new()
+		lock_mark.text = "▼"
+		lock_mark.modulate = Color(1.0, 0.45, 0.35)
+		lock_mark.outline_size = 8
+		lock_mark.font_size = 64
+		lock_mark.pixel_size = 0.004
+		lock_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lock_mark.no_depth_test = true
+		lock_mark.fixed_size = true
+		world_root.add_child(lock_mark)
+	lock_mark.visible = true
+
+func _lock_clear() -> void:
+	lock_e = {}
+	if lock_mark != null and is_instance_valid(lock_mark):
+		lock_mark.visible = false
+
+func _lock_valid() -> bool:
+	if lock_e.is_empty():
+		return false
+	var en: Node3D = lock_e.get("node")
+	if not is_instance_valid(en) or float(lock_e["hp"]) <= 0.0 or not enemies.has(lock_e) \
+			or en.global_position.distance_to(player.global_position) > CFG.lock_range * 1.4:
+		_lock_clear()
+		return false
+	return true
+
+func _lock_point() -> Vector3:
+	var en: Node3D = lock_e["node"]
+	return en.global_position + Vector3(0, float(lock_e["h"]) * 0.55, 0)
+
+# камера и герой держат захваченного врага
+func _lock_tick(delta: float) -> void:
+	if not _lock_valid():
+		return
+	var tp := _lock_point()
+	var en: Node3D = lock_e["node"]
+	if lock_mark != null and is_instance_valid(lock_mark):
+		lock_mark.global_position = en.global_position + Vector3(0, float(lock_e["h"]) + 0.55, 0)
+	var d := tp - player.global_position
+	var yaw := atan2(-d.x, -d.z)
+	var k := minf(1.0, delta * 10.0 * _hero_k())
+	if tp_on and CFG.tp_orbit:
+		orb_yaw = lerp_angle(orb_yaw, yaw, k)
+		var hd := Vector2(d.x, d.z).length()
+		var want_pitch := clampf(-atan2(orb_pos.y - tp.y, maxf(0.5, hd)) - 0.12, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+		orb_pitch = lerp_angle(orb_pitch, want_pitch, k * 0.5)
+		face_t = maxf(face_t, 0.1)   # герой смотрит на цель, ходит боком
+	else:
+		player.rotation.y = lerp_angle(player.rotation.y, yaw, k)
+		var e2 := tp - head.global_position
+		head.rotation.x = lerp_angle(head.rotation.x, atan2(e2.y, Vector2(e2.x, e2.z).length()), k)

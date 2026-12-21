@@ -86,6 +86,18 @@ var torch_lights: Array[OmniLight3D] = []
 # игрок
 var attack_cd := 0.0
 var swing_t := 0.0
+# бой: уворот, шквал, серия, захват (11_combat.gd, конец)
+var dodge_t := 0.0
+var dodge_age := 9.0
+var dodge_cd_t := 0.0
+var dodge_dir := Vector3.ZERO
+var _tap_t := {}
+var flurry_until := 0
+var combo_step := 0
+var combo_last := 0   # до какого времени (мс) следующий удар продолжает серию
+var lock_e: Dictionary = {}
+var lock_mark: Label3D
+var _flurry_fx: ColorRect
 var face_t := 0.0   # после удара при свободной камере герой смотрит туда же, куда камера
 var anim_tick := true   # кадр, когда позы обновляются (game_config anim_fps — «рывками»)
 var _anim_acc := 0.0
