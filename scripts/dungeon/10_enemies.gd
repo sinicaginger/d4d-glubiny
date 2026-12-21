@@ -1048,6 +1048,19 @@ func _update_enemies(delta: float) -> void:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0)) + absf(sin(_t * 9.0 + float(e["ph"]))) * 0.06
 		else:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
+		# «рывками» (anim_fps): картинка врага стоит на месте между обновлениями, тело ходит плавно
+		if CFG.anim_fps > 0:
+			if not e.has("spr_xz"):
+				e["spr_xz"] = Vector2(spr.position.x, spr.position.z)
+			var sxz: Vector2 = e["spr_xz"]
+			spr.position.x = sxz.x
+			spr.position.z = sxz.y
+			if anim_tick or not e.has("hold"):
+				e["hold"] = spr.global_position
+				e["hold_sc"] = spr.scale
+			else:
+				spr.global_position = e["hold"]
+				spr.scale = e["hold_sc"]
 	_att_prev = att_n
 	_shoot_prev = shoot_n
 	_sep_prev = sep_now

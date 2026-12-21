@@ -41,6 +41,7 @@ func _apply_render_scale() -> void:
 	if sc <= 0.0:
 		sc = 1.0 / maxf(1.0, DisplayServer.screen_get_scale())
 	get_tree().root.scaling_3d_scale = clampf(sc, 0.25, 1.0)
+	Engine.max_fps = cfg.fps_limit if cfg != null else 0   # game_config «Интерфейс» → fps_limit
 
 # game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
 func _apply_ui_font() -> void:

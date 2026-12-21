@@ -1,0 +1,293 @@
+class_name ProcRig
+extends Node3D
+## Процедурная анимация модели со скелетом (Skeleton3D): ноги сами встают на землю (луч вниз + IK на два сустава),
+## шаги чередуются, корпус опускается на ступенях и склонах, качается и наклоняется по ходу, руки машут.
+## Положи этот скрипт на корень сцены модели. Skeleton3D ищется внутри сам; имена костей — ниже (как в твоей модели).
+## Встроенная модель: models/hero_rig.tscn. Как подставить свою — README, раздел «Модель героя со скелетом».
+## Игра каждый кадр вызывает drive(): скорость героя, стоит ли на земле, замах оружия.
+
+@export_group("Кости (имена как в скелете; пусто — кости нет)")
+@export var bone_hips := "hips"
+@export var bone_spine := "spine"
+@export var bone_head := "head"
+@export var bone_thigh_l := "thigh.L"
+@export var bone_shin_l := "shin.L"
+@export var bone_foot_l := "foot.L"
+@export var bone_thigh_r := "thigh.R"
+@export var bone_shin_r := "shin.R"
+@export var bone_foot_r := "foot.R"
+@export var bone_arm_l := "upper_arm.L"
+@export var bone_forearm_l := "forearm.L"
+@export var bone_arm_r := "upper_arm.R"
+@export var bone_forearm_r := "forearm.R"
+
+@export_group("Походка")
+@export var front_z := true                 ## модель смотрит в +Z (выкл — в −Z). Колени гнутся вперёд
+@export_range(0.1, 1.5, 0.01) var step_length := 0.42   ## шаг: на сколько нога отстаёт от места под бедром, пока не шагнёт, м
+@export_range(0.0, 0.5, 0.01) var step_height := 0.14   ## как высоко поднимается нога в шаге, м
+@export_range(0.05, 0.6, 0.01) var step_time := 0.2     ## длительность шага, с (на бегу короче)
+@export_range(0.0, 0.5, 0.01) var step_lead := 0.16     ## нога ставится с упреждением по скорости, с
+@export_range(0.0, 0.2, 0.005) var bob := 0.04          ## покачивание корпуса вверх-вниз на шаге, м
+@export_range(0.0, 0.5, 0.01) var lean := 0.12          ## наклон корпуса вперёд на скорости, рад на 5 м/с
+@export_range(0.0, 1.5, 0.01) var arm_swing := 0.55     ## мах руками, рад
+@export_range(0.0, 0.8, 0.01) var max_crouch := 0.45    ## насколько корпус может опуститься к ноге, что стоит ниже, м
+@export_range(0.0, 1.0, 0.01) var foot_lift := 0.0      ## высота щиколотки над подошвой (0 — взять из скелета)
+@export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
+@export_range(0.0, 30.0, 1.0) var anim_fps := 0.0       ## поза обновляется N раз в секунду («рывками», как стоп-моушен); 0 — каждый кадр
+
+var skel: Skeleton3D
+var ignore: Array[RID] = []   # что лучи не видят (тело героя)
+var _b := {}                  # имя роли → индекс кости
+var _legs: Array = []         # [{thigh, shin, foot, planted, from, to, t, stepping, side}]
+var _vel := Vector3.ZERO
+var _ground := true
+var _swing := 0.0
+var _phase := 0.0
+var _crouch := 0.0
+var _prev_pos := Vector3.ZERO
+var _acc := 0.0
+var _ready_ok := false
+var _g := {}                  # кость → глобальная (в осях скелета) поза этого кадра
+
+func _ready() -> void:
+	skel = _find_skel(self)
+	if skel == null:
+		push_warning("ProcRig: в модели нет Skeleton3D")
+		return
+	for role: String in ["hips", "spine", "head", "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r", "arm_l", "forearm_l", "arm_r", "forearm_r"]:
+		var nm: String = get("bone_" + role)
+		_b[role] = skel.find_bone(nm) if nm != "" else -1
+	for side in ["l", "r"]:
+		var t: int = _b["thigh_" + side]
+		var s: int = _b["shin_" + side]
+		var f: int = _b["foot_" + side]
+		if t >= 0 and s >= 0 and f >= 0:
+			_legs.append({"thigh": t, "shin": s, "foot": f, "side": side, "planted": Vector3.INF, "from": Vector3.ZERO, "to": Vector3.ZERO, "t": 0.0, "stepping": false})
+	_prev_pos = global_position
+	_ready_ok = true
+
+func _find_skel(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for ch in n.get_children():
+		var s := _find_skel(ch)
+		if s != null:
+			return s
+	return null
+
+## Вызывает игра каждый кадр. Без вызова скорость считается по сдвигу модели.
+func drive(delta: float, vel: Vector3, on_ground: bool, swing := 0.0) -> void:
+	_vel = vel
+	_ground = on_ground
+	_swing = swing
+	_drive_frame = Engine.get_process_frames()
+	_tick(delta)
+
+var _drive_frame := -100
+func _process(delta: float) -> void:
+	if Engine.get_process_frames() - _drive_frame <= 2:
+		return   # ведёт игра через drive()
+	# сам по себе (NPC, превью): скорость по сдвигу, земля — по лучу
+	if delta > 0.0:
+		_vel = (global_position - _prev_pos) / delta
+	_ground = not _ray_down(global_position).is_empty()
+	_tick(delta)
+
+func _tick(delta: float) -> void:
+	if not _ready_ok or not is_inside_tree() or not is_visible_in_tree():
+		_prev_pos = global_position
+		return
+	_prev_pos = global_position
+	_feet(delta)
+	if anim_fps > 0.0:
+		_acc += delta
+		if _acc < 1.0 / anim_fps:
+			return
+		_acc = fmod(_acc, 1.0 / anim_fps)
+	_pose()
+
+func _ray_down(p: Vector3) -> Dictionary:
+	var w := get_world_3d()
+	if w == null:
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.9, p + Vector3.DOWN * 1.4, ground_mask, ignore)
+	return w.direct_space_state.intersect_ray(q)
+
+# где нога стоит в покое (в мире): точка под бедром на уровне корня модели
+func _rest_foot_world(leg: Dictionary) -> Vector3:
+	var r := skel.get_bone_global_rest(int(leg["foot"])).origin
+	return skel.global_transform * Vector3(r.x, 0.0, r.z)
+
+func _ankle(leg: Dictionary) -> float:
+	if foot_lift > 0.0:
+		return foot_lift
+	return skel.get_bone_global_rest(int(leg["foot"])).origin.y * skel.global_transform.basis.get_scale().y
+
+# шаги: каждая нога стоит на месте, пока не отстанет на step_length, потом переставляется дугой
+func _feet(delta: float) -> void:
+	var hv := Vector3(_vel.x, 0.0, _vel.z)
+	var spd := hv.length()
+	var lead := hv * step_lead
+	var stl := step_length * (1.0 + clampf(spd / 6.0, 0.0, 1.0) * 0.6)
+	var dur := clampf(step_time * (1.0 - clampf(spd / 10.0, 0.0, 0.5)), 0.06, 0.6)
+	_phase += spd * delta / maxf(0.1, stl * 2.0) * TAU
+	var any_step := false
+	for leg: Dictionary in _legs:
+		if bool(leg["stepping"]):
+			any_step = true
+	for leg: Dictionary in _legs:
+		var rest := _rest_foot_world(leg)
+		var want := rest + lead
+		var hit := _ray_down(want)
+		var tgt := (hit["position"] as Vector3) if not hit.is_empty() else want
+		var p: Vector3 = leg["planted"]
+		if not _ground:
+			# в прыжке ноги поджаты под корпусом
+			leg["planted"] = rest + Vector3.UP * 0.25
+			leg["stepping"] = false
+			continue
+		if p == Vector3.INF or p.distance_to(rest) > 2.5:
+			leg["planted"] = tgt
+			continue
+		if bool(leg["stepping"]):
+			leg["t"] = float(leg["t"]) + delta / dur
+			var t := minf(1.0, float(leg["t"]))
+			leg["to"] = tgt if spd > 0.2 else leg["to"]   # цель уточняется по ходу
+			var e := t * t * (3.0 - 2.0 * t)
+			var a: Vector3 = leg["from"]
+			var b: Vector3 = leg["to"]
+			leg["planted"] = a.lerp(b, e) + Vector3.UP * sin(t * PI) * step_height * clampf(0.4 + spd / 4.0, 0.4, 1.3)
+			if t >= 1.0:
+				leg["stepping"] = false
+				leg["planted"] = b
+			continue
+		var far := Vector2(p.x - tgt.x, p.z - tgt.z).length()
+		var need := far > stl or absf(p.y - tgt.y) > 0.35 or (spd < 0.2 and far > 0.12)
+		if need and (not any_step or spd > 5.0):
+			leg["stepping"] = true
+			leg["t"] = 0.0
+			leg["from"] = p
+			leg["to"] = tgt
+			any_step = true
+
+func _gp(i: int) -> Transform3D:
+	if _g.has(i):
+		return _g[i]
+	var par := skel.get_bone_parent(i)
+	var t := (_gp(par) if par >= 0 else Transform3D()) * skel.get_bone_rest(i)
+	_g[i] = t
+	return t
+
+func _set_g(i: int, t: Transform3D) -> void:
+	_g[i] = t
+	var par := skel.get_bone_parent(i)
+	var loc := (_gp(par).affine_inverse() if par >= 0 else Transform3D()) * t
+	skel.set_bone_pose_position(i, loc.origin)
+	skel.set_bone_pose_rotation(i, loc.basis.orthonormalized().get_rotation_quaternion())
+
+func _pose() -> void:
+	skel.reset_bone_poses()
+	_g.clear()
+	var inv := skel.global_transform.affine_inverse()
+	var sc := skel.global_transform.basis.get_scale().y
+	var hv := Vector3(_vel.x, 0.0, _vel.z)
+	var spd := hv.length()
+	var fwd := Vector3(0, 0, 1.0 if front_z else -1.0)
+	# насколько опустить корпус: к ноге, которая стоит ниже пола модели
+	var floor_y := skel.global_position.y
+	var low := 0.0
+	for leg: Dictionary in _legs:
+		var p: Vector3 = leg["planted"]
+		if p != Vector3.INF and not bool(leg["stepping"]):
+			low = maxf(low, floor_y - p.y)
+	var want_crouch := clampf(low, 0.0, max_crouch)
+	_crouch = lerpf(_crouch, want_crouch, 0.35)
+	var bob_y := absf(sin(_phase)) * bob * clampf(spd / 3.0, 0.0, 1.0) if _ground else 0.0
+	var hips: int = _b["hips"]
+	if hips >= 0:
+		var hg := _gp(hips)
+		hg.origin += Vector3(0, (-_crouch + bob_y - bob * 0.5 * clampf(spd / 3.0, 0.0, 1.0)) / maxf(sc, 0.001), 0)
+		# лёгкий поворот таза в такт шагам
+		hg.basis = Basis(Vector3.UP, sin(_phase) * 0.08 * clampf(spd / 3.0, 0.0, 1.0)) * hg.basis
+		_set_g(hips, hg)
+	# наклон по ходу движения (в осях скелета)
+	var spine: int = _b["spine"]
+	if spine >= 0:
+		var vl := skel.global_transform.basis.inverse() * hv
+		vl.y = 0.0
+		var sg := _gp(spine)
+		if vl.length() > 0.05:
+			var axis := Vector3.UP.cross(vl.normalized())
+			sg.basis = Basis(axis.normalized(), lean * clampf(spd / 5.0, 0.0, 1.6)) * sg.basis
+			_set_g(spine, sg)
+	# ноги: IK на два сустава к точке, где стоит ступня
+	for leg: Dictionary in _legs:
+		var p: Vector3 = leg["planted"]
+		if p == Vector3.INF:
+			continue
+		var tgt := inv * (p + Vector3.UP * _ankle(leg))
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, fwd)
+	# руки: мах противоходом ногам, правая — замах оружием
+	var amp := arm_swing * clampf(spd / 4.0, 0.0, 1.2) if _ground else 0.4
+	for side in ["l", "r"]:
+		var arm: int = _b["arm_" + side]
+		if arm < 0:
+			continue
+		var s := 1.0 if side == "l" else -1.0
+		var ang := sin(_phase) * amp * s
+		if side == "r" and _swing > 0.0:
+			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
+		ang *= 1.0 if front_z else -1.0
+		var ag := _gp(arm)
+		ag.basis = Basis(Vector3.RIGHT, ang) * ag.basis
+		_set_g(arm, ag)
+		var fa: int = _b["forearm_" + side]
+		if fa >= 0:
+			var fg := _gp(fa)
+			var bend := (0.25 + absf(ang) * 0.3) * (1.0 if front_z else -1.0)
+			fg.basis = Basis(Vector3.RIGHT, -bend) * fg.basis
+			_set_g(fa, fg)
+
+func _two_bone(t: int, s: int, f: int, target: Vector3, pole: Vector3) -> void:
+	var gt0 := _gp(t)
+	var a := gt0.origin
+	var shin_loc := skel.get_bone_rest(s)
+	var foot_loc := skel.get_bone_rest(f)
+	var l1 := shin_loc.origin.length()
+	var l2 := foot_loc.origin.length()
+	if l1 < 0.0001 or l2 < 0.0001:
+		return
+	var to := target - a
+	var d := clampf(to.length(), 0.01, (l1 + l2) * 0.999)
+	var dir := to.normalized() if to.length() > 0.0001 else Vector3.DOWN
+	var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var h := l1 * sqrt(1.0 - ca * ca)
+	var pp := pole - dir * pole.dot(dir)
+	pp = pp.normalized() if pp.length() > 0.0001 else Vector3.FORWARD
+	var knee := a + dir * l1 * ca + pp * h
+	var foot_p := a + dir * d
+	# бедро
+	var r0 := (gt0.basis * shin_loc.origin).normalized()
+	var r1 := (knee - a).normalized()
+	var gt := Transform3D(Basis(_arc(r0, r1)) * gt0.basis, a)
+	_set_g(t, gt)
+	# голень
+	var gs0 := gt * shin_loc
+	var s0 := (gs0.basis * foot_loc.origin).normalized()
+	var s1 := (foot_p - gs0.origin).normalized()
+	var gs := Transform3D(Basis(_arc(s0, s1)) * gs0.basis, gs0.origin)
+	_set_g(s, gs)
+	# ступня — ровно, как в покое (не крутится вместе с голенью)
+	var hips: int = _b["hips"]
+	var gf := Transform3D(skel.get_bone_global_rest(f).basis, gs * foot_loc.origin)
+	if hips >= 0:
+		var yaw := _gp(hips).basis * skel.get_bone_global_rest(hips).basis.inverse()
+		gf.basis = yaw * gf.basis
+	_set_g(f, gf)
+
+func _arc(a: Vector3, b: Vector3) -> Quaternion:
+	var c := a.cross(b)
+	var dt := a.dot(b)
+	if c.length() < 0.000001:
+		return Quaternion() if dt > 0.0 else Quaternion(Vector3.RIGHT, PI)
+	return Quaternion(a, b)
