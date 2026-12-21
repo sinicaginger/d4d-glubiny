@@ -211,6 +211,8 @@ func _init_hud() -> void:
 	hud_layer.add_child(overlay)
 	for i in HOTBAR:
 		var s := _mk_slot(overlay, Vector2.ZERO, 50.0, false)
+		if not CFG.ui_glass_hud:
+			(s["p"] as Control).material = null   # размытие под хотбаром каждый кадр — дорого (особенно на Retina)
 		hot_slots.append(s)
 
 func _init_inventory() -> void:

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Зонтичное"
+height = Vector2(9.6, 15.2)
+clear_radius = 1.45
+trunk_thickness = 0.036
+trunk_radius_limits = Vector2(0.38, 0.9)
+fork_height = Vector2(0.5, 0.58)
+lean = Vector2(0.1, 0.18)
+knee = 0.6
+roots = Vector2i(4, 4)
+root_length = 0.9
+root_height = 0.8
+root_thickness = 0.6
+limbs = Vector2i(3, 4)
+limb_angle = Vector2(29, 49)
+limb_length = Vector2(0.6, 0.78)
+limb_thickness = 0.7
+depth = 1
+kids = Vector2i(2, 2)
+kid_angle = Vector2(23, 46)
+kid_length = Vector2(0.6, 1)
+taper = 0.57
+crown_style = 2
+leaf_gaps = 0.09
+bark = Color(0.39, 0.29, 0.2, 1)
+leaf = Color(0.34, 0.56, 0.16, 1)

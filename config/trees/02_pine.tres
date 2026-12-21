@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сосна"
+height = Vector2(14, 22)
+spacing = 0.9
+clear_radius = 0.65
+trunk_thickness = 0.03
+trunk_radius_limits = Vector2(0.35, 0.8)
+trunk_flare = 1.15
+fork_height = Vector2(0.2, 0.28)
+trunk_to_top = true
+lean = Vector2(0, 0.025)
+roots = Vector2i(3, 4)
+root_length = 0.9
+root_height = 1.1
+root_thickness = 0.6
+crown_style = 1
+leaf_gaps = 0.11
+top_cap_size = Vector2(0.7, 0.7)
+bark = Color(0.42, 0.25, 0.15, 1)
+leaf = Color(0.15, 0.38, 0.15, 1)

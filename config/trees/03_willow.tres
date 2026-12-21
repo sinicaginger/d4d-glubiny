@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ива"
+height = Vector2(10, 16)
+clear_radius = 1.1
+trunk_thickness = 0.05
+trunk_radius_limits = Vector2(0.5, 1.2)
+trunk_flare = 1.25
+fork_height = Vector2(0.28, 0.36)
+lean = Vector2(0.02, 0.08)
+roots = Vector2i(5, 5)
+root_length = 0.96
+root_height = 0.9
+root_thickness = 0.7
+limbs = Vector2i(4, 6)
+limb_angle = Vector2(31, 54)
+limb_length = Vector2(0.45, 0.55)
+limb_thickness = 0.7
+depth = 0
+taper = 0.43
+wobble = 0.1
+leaf_size = Vector2(2.3, 3.1)
+leaf_flatness = Vector2(0.45, 0.45)
+top_cap_size = Vector2(2.6, 3.2)
+strands = 5.0
+leaf = Color(0.38, 0.66, 0.2, 1)
