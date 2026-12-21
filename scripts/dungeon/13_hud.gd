@@ -441,6 +441,18 @@ func _draw_map(s: Vector2) -> void:
 					overlay.draw_circle(p3, r3 * 0.7, Color(0.1, 0.0, 0.15))
 				"ruin":
 					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3) * 0.8, Vector2(r3, r3) * 1.6), Color(0.85, 0.55, 0.3) if not done else Color(0.45, 0.38, 0.3), false, 2.0)
+	if surface and _story_cell.x >= 0:
+		# цель вводной цепочки (config/story.tres): пульсирующее кольцо; на мини-карте за краем — у края
+		var ps := origin + (Vector2(_story_cell) + Vector2(0.5, 0.5)) * cell_px
+		if not big_map:
+			var cc := clip.get_center()
+			var dv := ps - cc
+			var lim := clip.size.x * 0.5 - 8.0
+			if absf(dv.x) > lim or absf(dv.y) > lim:
+				ps = cc + dv * (lim / maxf(absf(dv.x), absf(dv.y)))
+		var pr := maxf(6.0, cell_px * 2.0) * (1.0 + 0.2 * sin(_t * 4.0))
+		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(0, 0, 0, 0.7), 4.0)
+		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(1.0, 0.85, 0.3), 2.0)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
 	var f := _look_flat()
 	var fd := Vector2(f.x, f.z)

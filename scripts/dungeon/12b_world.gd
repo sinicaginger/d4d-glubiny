@@ -63,7 +63,7 @@ func _hero_save() -> void:
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given,
-		"look": hero_look_d.duplicate(), "name": hero_name}
+		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -132,6 +132,8 @@ func _hero_load() -> void:
 	quests = (h.get("quests", []) as Array).duplicate(true)
 	quest_board = (h.get("board", []) as Array).duplicate(true)
 	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
+	story_i = int(h.get("story", 0))
+	story_n = int(h.get("story_n", 0))
 	_recalc()
 	player_hp = clampf(float(h.get("hp", max_hp)), 1.0, max_hp)
 	mana = max_mana
@@ -322,6 +324,7 @@ func _enter_cave(it: Dictionary) -> void:
 	floor_level = 1 + int(loc.get("tier", 0)) * 2
 	_build_floor()
 	_title("%s · этаж 1/%d" % [loc["name"], last_floor], 3.5)
+	_story_event(5, String(loc.get("id", "")))
 	_say("Ищи люк вниз. Пройдёшь последний этаж — выйдешь обратно наверх.")
 	_quest_on_floor()
 
@@ -742,6 +745,7 @@ func _quest_progress(q: Dictionary) -> void:
 	_quest_hud()
 
 func _quest_on_kill(kind: String) -> void:
+	_story_event(1, kind)
 	for q: Dictionary in quests:
 		if String(q["kind"]) == "hunt" and String(q.get("mob", "")) == kind and not bool(q.get("done", false)):
 			q["have"] = int(q["have"]) + 1
@@ -754,6 +758,7 @@ func _quest_on_floor() -> void:
 			_quest_progress(q)
 
 func _quest_on_clear(id: String) -> void:
+	_story_event(6, id)
 	for q: Dictionary in quests:
 		if String(q.get("loc", "")) == id and String(q["kind"]) != "hunt":
 			q["have"] = int(q.get("need", 1))
@@ -765,10 +770,10 @@ func _quest_hud() -> void:
 			q["done"] = _mat_count(String(q["mat"])) >= int(q["need"])
 	if not hud_ui.has_method("set_quests"):
 		return
-	var lines: Array[String] = []
+	var lines: Array[String] = _story_lines()
 	for q: Dictionary in quests:
-		lines.append(_quest_text(q))
-	hud_ui.set_quests("\n".join(lines))
+		lines.append("• " + _quest_text(q))
+	hud_ui.set_quests(("Задания\n" + "\n".join(lines)) if not lines.is_empty() else "")
 
 # ───── ТАВЕРНА ─────
 
@@ -953,6 +958,7 @@ func _quest_action(what: String, i: int) -> void:
 				quest_board.erase(q)
 				quests.append(q)
 				_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+				_story_event(3)
 				Audio.play("quest_take")
 				_fill_board()
 		"turn_in":
@@ -966,6 +972,7 @@ func _quest_action(what: String, i: int) -> void:
 					sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
 					_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
 					Audio.play("quest_turn_in")
+					_story_event(4)
 					_gain_xp(int(q["xp"]))
 					quest_log.push_front({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q), "reward": _quest_reward_text(q)})
 					if quest_log.size() > 50:
@@ -989,6 +996,7 @@ func _world_tick(delta: float) -> void:
 	if not world_on or not _live():
 		return
 	_surf_stream(delta)
+	_story_tick(delta)
 	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
@@ -1487,3 +1495,133 @@ func _create_camera() -> void:
 			world_root.add_child(_create_lamp)
 		_create_lamp.light_energy = CFG.char_create_light
 		_create_lamp.global_position = feet + fw * 1.6 + Vector3.UP * 1.8 + sh * 0.5
+
+# ───── ВВОДНАЯ ЦЕПОЧКА (config/story.tres): шаг за шагом ведёт по игре, текущий шаг — справа под картой ─────
+
+var story_i := 0          # номер текущего шага (у героя)
+var story_n := 0          # сколько уже сделано в шаге (убито, взято, сдано…)
+var _story_res: StoryDef = null
+var _story_shown := -1    # про какой шаг уже сказали
+var _story_t := 0.0
+var _story_cell := Vector2i(-1, -1)   # куда идти — кольцо на карте
+var _story_last := -1
+
+func _story() -> StoryDef:
+	if _story_res == null and ResourceLoader.exists("res://config/story.tres"):
+		_story_res = load("res://config/story.tres") as StoryDef
+	return _story_res
+
+func _story_step() -> StoryStepDef:
+	var d := _story()
+	if d == null or not d.enabled or not world_on or story_i < 0 or story_i >= d.steps.size():
+		return null
+	return d.steps[story_i]
+
+# событие игры: kind — как в StoryStepDef.kind, what — id врага/пещеры/собеседника
+func _story_event(kind: int, what := "", n := 1) -> void:
+	var s := _story_step()
+	if s == null or s.kind != kind or (s.target != "" and s.target != what):
+		return
+	story_n += n
+	_story_check()
+	_quest_hud()
+
+func _story_have(s: StoryStepDef) -> int:
+	match s.kind:
+		2: return _mat_count(s.target)
+		8: return level
+		9:
+			var b := 0
+			for k: Variant in poi_done:
+				if String(k).begins_with("boss"):
+					b += 1
+			return b
+		10:
+			var v := 0
+			for vi in surf_villages.size():
+				if _village_saved(vi):
+					v += 1
+			return v
+	return story_n
+
+func _story_check() -> void:
+	var s := _story_step()
+	if s == null or _story_have(s) < maxi(1, s.count):
+		return
+	_log("✔ %s" % s.title, Color(0.7, 1.0, 0.7))
+	Audio.play("quest_done")
+	if s.reward_gold > 0:
+		sv["gold"] = int(sv.get("gold", 0)) + s.reward_gold
+	if s.reward_gold > 0 or s.reward_xp > 0:
+		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % s.reward_xp)] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
+	if s.reward_xp > 0:
+		_gain_xp(s.reward_xp)
+	story_i += 1
+	story_n = 0
+	if story_i >= _story().steps.size() and _story().done_text != "":
+		_log(_story().done_text, Color(0.95, 0.9, 0.7))
+	_quest_hud()
+	_hero_save()
+
+func _story_tick(delta: float) -> void:
+	_story_t -= delta
+	if _story_t > 0.0:
+		return
+	_story_t = 0.5
+	var s := _story_step()
+	_story_cell = Vector2i(-1, -1)
+	if s == null:
+		return
+	if _story_shown != story_i:
+		_story_shown = story_i
+		_title(s.title, 3.5)
+		if s.text != "":
+			_log(s.text, Color(0.95, 0.9, 0.7))
+		_quest_hud()
+	if not surface:
+		return
+	var pc := _cell_of(player.global_position)
+	var best := 1e9
+	var cells: Array[Vector2i] = []
+	match s.kind:
+		0:
+			for it: Dictionary in interacts:
+				if String(it["kind"]) == s.target:
+					cells.append(_cell_of(it["pos"]))
+		5, 6, 7, 9:
+			var mk := s.target if s.kind == 7 else ("boss" if s.kind == 9 else "cave")
+			for m: Dictionary in surf_marks:
+				if String(m["kind"]) == mk and not (mk == "boss" and poi_done.has(String(m.get("poi", "")))) \
+						and not (mk == "village" and _village_saved(int(m.get("village", -1)))):
+					cells.append(m["cell"])
+		10:
+			for it: Dictionary in interacts:
+				if String(it["kind"]) == "elder" and not _village_saved(int(it.get("village", -1))):
+					cells.append(_cell_of(it["pos"]))
+	for c: Vector2i in cells:
+		var d := Vector2(c - pc).length()
+		if d < best:
+			best = d
+			if s.show_on_map:
+				_story_cell = c
+	if s.kind == 7 and best <= 3.5:
+		story_n = s.count
+	var hv := _story_have(s)
+	if hv != _story_last:
+		_story_last = hv
+		_quest_hud()
+	_story_check()
+
+# строки для списка справа под картой
+func _story_lines() -> Array[String]:
+	var s := _story_step()
+	if s == null:
+		return []
+	var t := "★ " + s.title
+	var need := maxi(1, s.count)
+	if need > 1 or s.kind == 2:
+		t += " — %d/%d" % [mini(_story_have(s), need), need]
+	var out: Array[String] = [t]
+	if s.hint != "":
+		out.append("   " + s.hint)
+	return out

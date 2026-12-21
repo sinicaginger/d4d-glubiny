@@ -655,6 +655,7 @@ func _interact() -> void:
 	var it := cur_interact
 	if it.is_empty():
 		return
+	_story_event(0, String(it["kind"]))
 	match String(it["kind"]):
 		"plant":
 			call("_plant_take", it)

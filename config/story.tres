@@ -1,0 +1,129 @@
+[gd_resource type="Resource" script_class="StoryDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/story_def.gd" id="1_xqayq"]
+[ext_resource type="Script" path="res://scripts/config/story_step_def.gd" id="2_vdnqr"]
+
+[sub_resource type="Resource" id="Resource_cjkvp"]
+script = ExtResource("2_vdnqr")
+title = "Зайди в таверну"
+text = "Хозяйка таверны знает, кому в деревне нужна помощь. Подойди к стойке и нажми E."
+hint = "таверна — в центре деревни"
+target = "tavern"
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_ox1q0"]
+script = ExtResource("2_vdnqr")
+title = "Возьми задание на доске"
+text = "На доске у таверны висят просьбы жителей. Возьми любое. Взятые задания — J."
+hint = "доска стоит у таверны"
+kind = 3
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_phxjk"]
+script = ExtResource("2_vdnqr")
+title = "Разомнись за околицей"
+text = "Вокруг деревни бродят звери. Победи троих: ЛКМ — удар, ПКМ — щит."
+hint = "любые враги"
+kind = 1
+count = 3
+reward_gold = 10
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_itb7d"]
+script = ExtResource("2_vdnqr")
+title = "Собери фиалки"
+text = "Фиолетовые цветы растут на полянах. Подойди и нажми E — они лягут в сумку."
+hint = "фиалки в сумке"
+kind = 2
+target = "violet"
+count = 3
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_bk3de"]
+script = ExtResource("2_vdnqr")
+title = "Сдай задание"
+text = "Готовое задание сдают у доски в любой деревне: там же дают награду."
+hint = "доска у таверны"
+kind = 4
+reward_gold = 20
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_phbjc"]
+script = ExtResource("2_vdnqr")
+title = "Найди вход в пещеру"
+text = "Пещеры отмечены на карте (M) тёмными квадратами с фиолетовой рамкой."
+hint = "кольцо на карте"
+kind = 7
+target = "cave"
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_n04bf"]
+script = ExtResource("2_vdnqr")
+title = "Пройди пещеру до конца"
+text = "На каждом этаже есть люк вниз. С последнего этажа выйдешь обратно наверх."
+hint = "любая пещера"
+kind = 6
+reward_gold = 40
+reward_xp = 60
+
+[sub_resource type="Resource" id="Resource_j7uij"]
+script = ExtResource("2_vdnqr")
+title = "Дорасти до 3 уровня"
+text = "Задания с доски, враги и пещеры дают опыт."
+kind = 8
+count = 3
+
+[sub_resource type="Resource" id="Resource_6mq5n"]
+script = ExtResource("2_vdnqr")
+title = "Поднимись на вышку"
+text = "С вышек видно округу. Ближайшая отмечена на карте."
+hint = "кольцо на карте"
+kind = 7
+target = "tower"
+reward_xp = 40
+
+[sub_resource type="Resource" id="Resource_au5lm"]
+script = ExtResource("2_vdnqr")
+title = "Дойди до соседней деревни"
+text = "За родной деревней есть другие. В них беда — им нужна помощь."
+hint = "кольцо на карте"
+kind = 7
+target = "village"
+reward_xp = 40
+
+[sub_resource type="Resource" id="Resource_y2f5s"]
+script = ExtResource("2_vdnqr")
+text = "Староста расскажет, что случилось с его землёй."
+hint = "староста у костра"
+target = "elder"
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_4j411"]
+script = ExtResource("2_vdnqr")
+title = "Победи хозяина земель"
+text = "Полевой босс отмечен на карте красной звездой. Сначала подкачайся."
+hint = "кольцо на карте"
+kind = 9
+
+[sub_resource type="Resource" id="Resource_bhglv"]
+script = ExtResource("2_vdnqr")
+title = "Вернись к старосте"
+text = "Расскажи старосте, что земля снова спокойна. Спасённая деревня откроет путь через таверну."
+hint = "староста у костра"
+kind = 10
+reward_gold = 50
+reward_xp = 80
+
+[sub_resource type="Resource" id="Resource_slx4g"]
+script = ExtResource("2_vdnqr")
+title = "Найди башню волшебника"
+text = "Говорят, за дальними землями стоит башня волшебника."
+hint = "кольцо на карте"
+kind = 7
+target = "wtower"
+reward_gold = 100
+reward_xp = 150
+
+[resource]
+script = ExtResource("1_xqayq")
+steps = Array[ExtResource("2_vdnqr")]([SubResource("Resource_cjkvp"), SubResource("Resource_ox1q0"), SubResource("Resource_phxjk"), SubResource("Resource_itb7d"), SubResource("Resource_bk3de"), SubResource("Resource_phbjc"), SubResource("Resource_n04bf"), SubResource("Resource_j7uij"), SubResource("Resource_6mq5n"), SubResource("Resource_au5lm"), SubResource("Resource_y2f5s"), SubResource("Resource_4j411"), SubResource("Resource_bhglv"), SubResource("Resource_slx4g")])
