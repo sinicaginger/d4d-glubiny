@@ -1,6 +1,6 @@
 extends Control
-## Создание героя (scenes/ui/hero_create_panel.tscn): справа — настройки внешности, слева виден сам герой
-## на фоне домашней зоны (камеру ставит игра). Строки строятся сами по полям HeroLookDef из списка fields:
+## Создание героя (scenes/ui/hero_create_panel.tscn): герой по центру на фоне домашней зоны (камеру ставит игра),
+## слева — имя и форма (причёска, галочки, ползунки), справа — цвета (узел %Colors; убери его — всё уйдёт влево). Строки строятся сами по полям HeroLookDef из списка fields:
 ## да/нет — галочка, цвет — палитра, список — выпадающий список, число — ползунок.
 ## Добавить поле — впиши имя свойства из scripts/config/hero_look_def.gd в fields (и подпись в titles).
 ## Внешний вид окна и кнопок правится в сцене; узлы ищутся по %Имени.
@@ -67,8 +67,10 @@ func _put(f: String, v: Variant) -> void:
 	changed.emit(_look.duplicate())
 
 func _build() -> void:
-	for c in %Rows.get_children():
-		c.queue_free()
+	for box: Node in [get_node_or_null("%Rows"), get_node_or_null("%Colors")]:
+		if box != null:
+			for c in box.get_children():
+				c.queue_free()
 	_ctl.clear()
 	for f: String in fields:
 		var p := _prop(f)
@@ -77,7 +79,7 @@ func _build() -> void:
 		var row := HBoxContainer.new()
 		var lab := Label.new()
 		lab.text = String(titles.get(f, f))
-		lab.custom_minimum_size = Vector2(170, 0)
+		lab.custom_minimum_size = Vector2(150, 0)
 		row.add_child(lab)
 		var t := int(p["type"])
 		var c: Control
@@ -88,7 +90,7 @@ func _build() -> void:
 		elif t == TYPE_COLOR:
 			var cp := ColorPickerButton.new()
 			cp.edit_alpha = false
-			cp.custom_minimum_size = Vector2(0, 30)
+			cp.custom_minimum_size = Vector2(160, 30)
 			cp.color_changed.connect(func(col: Color) -> void: _put(f, col))
 			c = cp
 		elif t == TYPE_INT and int(p["hint"]) == PROPERTY_HINT_ENUM:
@@ -110,9 +112,24 @@ func _build() -> void:
 			continue
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(c)
-		%Rows.add_child(row)
+		var right := get_node_or_null("%Colors")
+		(right if t == TYPE_COLOR and right != null else %Rows).add_child(row)
 		_ctl[f] = c
 	_sync_controls()
+	_fit.call_deferred()
+
+# окна по высоте содержимого; левое не выше экрана (max_height_part) — дальше прокрутка
+@export_range(0.3, 1.0, 0.05) var max_height_part := 0.8
+func _fit() -> void:
+	var sc := get_node_or_null("%Scroll") as ScrollContainer
+	var rows := get_node_or_null("%Rows") as Control
+	if sc != null and rows != null:
+		sc.custom_minimum_size.y = minf(rows.get_combined_minimum_size().y, size.y * max_height_part - 160.0)
+	for b: String in ["%Box", "%Box2"]:
+		var c := get_node_or_null(b) as Control
+		if c != null:
+			c.size.y = 0.0
+			c.reset_size()
 
 # контролы показывают текущие значения (без сигналов — иначе каждое значение записалось бы в изменения)
 func _sync_controls() -> void:

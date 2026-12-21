@@ -45,6 +45,8 @@ var hero_look_d := {}        # внешность героя: изменения
 var hero_name := ""
 var _need_create := false    # новый герой: после постройки мира открыть создание героя
 var create_ui: Control = null
+var _create_orbit := 0.0   # сколько камера уже облетела героя в окне создания
+var _create_idle := 0.0    # пауза облёта после поворота мышью
 var _create_yaw := 0.0
 var _create_tp := false
 var _create_lamp: OmniLight3D = null
@@ -1378,10 +1380,14 @@ func _open_create() -> void:
 			hero_look_d = d
 			_hero_relook())
 		create_ui.done.connect(_close_create)
-		create_ui.turn.connect(func(a: float) -> void: player.rotation.y += a)
+		create_ui.turn.connect(func(a: float) -> void:
+			player.rotation.y += a
+			_create_idle = CFG.char_create_spin_pause)
 	_create_tp = tp_on
 	tp_on = true
 	_create_yaw = player.rotation.y
+	_create_orbit = 0.0
+	_create_idle = 0.0
 	var base: Resource = CFG.hero_look if CFG.hero_look != null else load("res://config/hero_look.tres")
 	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]))
 	_set_scr("create")
@@ -1419,7 +1425,13 @@ func _hero_relook() -> void:
 func _create_camera() -> void:
 	# куда смотрит лицо модели (у модели со скелетом front_z: лицо к +Z, иначе к −Z), без учёта поворота мышью;
 	# char_create_yaw — обойти героя камерой (0 — спереди)
-	var yaw := _create_yaw + PI + deg_to_rad(CFG.char_create_yaw)
+	# сама медленно кружит (char_create_spin); повернули героя мышью — пауза char_create_spin_pause
+	var dt := get_process_delta_time()
+	if _create_idle > 0.0:
+		_create_idle -= dt
+	else:
+		_create_orbit += deg_to_rad(CFG.char_create_spin) * dt
+	var yaw := _create_yaw + PI + deg_to_rad(CFG.char_create_yaw) + _create_orbit
 	var fw := Basis(Vector3.UP, yaw) * Vector3(0, 0, 1)
 	var model := tp_root.get_node_or_null("Model") as Node3D
 	if model != null:

@@ -3,6 +3,22 @@
 [ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_th"]
 [ext_resource type="Script" path="res://scripts/ui/hero_create_panel.gd" id="2_sc"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_side"]
+content_margin_left = 22.0
+content_margin_top = 14.0
+content_margin_right = 22.0
+content_margin_bottom = 14.0
+bg_color = Color(0, 0, 0, 0.14)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.35)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
 [node name="HeroCreatePanel" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -10,6 +26,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 theme = ExtResource("1_th")
 script = ExtResource("2_sc")
 
@@ -19,53 +36,40 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_right = -500.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_default_cursor_shape = 13
 
-[node name="Hint" type="Label" parent="Turn"]
+[node name="Title" type="Label" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
+anchors_preset = 10
 anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = -60.0
-offset_bottom = -24.0
-theme_type_variation = &"SmallLabel"
-text = "Тяни мышью — герой повернётся"
+offset_top = 18.0
+offset_bottom = 70.0
+grow_horizontal = 2
+theme_type_variation = &"HeaderLabel"
+text = "ТВОЙ ГЕРОЙ"
 horizontal_alignment = 1
 
 [node name="Box" type="PanelContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
-anchors_preset = 11
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -480.0
+offset_left = 24.0
 offset_top = 24.0
-offset_right = -24.0
-offset_bottom = -24.0
-grow_horizontal = 0
-grow_vertical = 2
+offset_right = 404.0
+offset_bottom = 64.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_side")
 
 [node name="VBox" type="VBoxContainer" parent="Box"]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="Box/VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "ТВОЙ ГЕРОЙ"
-horizontal_alignment = 1
-
 [node name="NameRow" type="HBoxContainer" parent="Box/VBox"]
 layout_mode = 2
 
 [node name="Label" type="Label" parent="Box/VBox/NameRow"]
-custom_minimum_size = Vector2(150, 0)
+custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 text = "Имя"
 
@@ -83,6 +87,7 @@ theme_type_variation = &"SmallLabel"
 text = "Класс"
 
 [node name="Scroll" type="ScrollContainer" parent="Box/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
@@ -93,23 +98,64 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="Buttons" type="HBoxContainer" parent="Box/VBox"]
+[node name="Box2" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -404.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 64.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_side")
+
+[node name="Colors" type="VBoxContainer" parent="Box2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Bottom" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -130.0
+offset_right = 190.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 8
+
+[node name="Hint" type="Label" parent="Bottom"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Тяни мышью — герой повернётся"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Bottom"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Random" type="Button" parent="Box/VBox/Buttons"]
+[node name="Random" type="Button" parent="Bottom/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Случайно"
 
-[node name="Reset" type="Button" parent="Box/VBox/Buttons"]
+[node name="Reset" type="Button" parent="Bottom/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Сбросить"
 
-[node name="Go" type="Button" parent="Box/VBox"]
+[node name="Go" type="Button" parent="Bottom/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 text = "В путь"

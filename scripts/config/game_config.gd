@@ -86,6 +86,8 @@ extends Resource
 @export_range(0.0, 120.0, 1.0) var char_create_fov := 0.0    ## угол обзора камеры (0 — как в игре; меньше — «телевик», герой крупнее, фон ближе)
 @export_range(-1.0, 24.0, 0.25) var char_create_hour := -1.0  ## время суток на фоне, часы (−1 — как есть)
 @export_range(0.0, 4.0, 0.1) var char_create_light := 1.5   ## подсветка героя спереди в окне создания (0 — без неё)
+@export_range(0.0, 60.0, 0.5) var char_create_spin := 6.0          ## камера сама медленно облетает героя, градусов в секунду (0 — стоит)
+@export_range(0.0, 10.0, 0.5) var char_create_spin_pause := 2.5    ## после поворота героя мышью камера стоит столько секунд, потом снова кружит
 @export var ui_glass := true                      ## панели и окна — «стекло»: размывают то, что под ними (шейдер scenes/ui/glass_panel.gdshader). Цвета/рамки/скругления — в scenes/ui/game_theme.tres
 @export_range(0.0, 10.0, 0.5) var ui_blur := 3.0  ## сила размытия под панелями
 @export var ui_glass_slots := true                ## ячейки хотбара и инвентаря тоже стеклянные
