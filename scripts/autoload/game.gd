@@ -32,6 +32,27 @@ func _ready() -> void:
 	load_game()
 	apply_settings()
 	get_tree().node_added.connect(_glass_node)
+	_apply_ui_font()
+
+# game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
+func _apply_ui_font() -> void:
+	if cfg == null or cfg.ui_font != 1:
+		return
+	var th := ThemeDB.get_project_theme()
+	if th == null:
+		return
+	th.default_font = null
+	th.default_font_size = 18
+	for t: StringName in [&"Button", &"HeaderLabel", &"TitleLabel", &"CheckBox", &"CheckButton"]:
+		th.clear_font(&"font", t)
+	th.clear_font(&"bold_font", &"RichTextLabel")
+	th.clear_font_size(&"font_size", &"Button")
+	th.set_font_size(&"font_size", &"HeaderLabel", 30)
+	th.set_font_size(&"font_size", &"TitleLabel", 72)
+	th.set_font_size(&"font_size", &"SmallLabel", 15)
+	th.set_constant(&"outline_size", &"Label", 3)
+	th.set_constant(&"outline_size", &"HeaderLabel", 3)
+	th.set_constant(&"outline_size", &"TitleLabel", 3)
 
 # «Стекло» под каждой панелью (game_config «Интерфейс» → ui_glass): Panel/PanelContainer получают
 # материал scenes/ui/glass.tres, если у узла нет своего материала и нет метки no_glass.
@@ -52,7 +73,9 @@ func _glass_node(n: Node) -> void:
 	c.material = GLASS_MAT
 
 func ui_px(sz: int) -> int:
-	return int(round(sz * (cfg.ui_font_scale if cfg != null else 1.0)))
+	if cfg == null or cfg.ui_font == 1:
+		return sz
+	return int(round(sz * cfg.ui_font_scale))
 
 func reload_config() -> void:
 	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null

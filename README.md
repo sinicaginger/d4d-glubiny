@@ -608,7 +608,7 @@ game_config → «Камера»: `tp_orbit` — свободная камера
 `scenes/ui/glass.tres` (шейдер `scenes/ui/glass_panel.gdshader`): то, что под панелью, размывается, сверху — цвет фона
 и рамка её StyleBox. Затемнение = альфа `bg_color`, скругление и рамка — как обычно в `scenes/ui/game_theme.tres`.
 Шрифт — Cormorant Garamond (`scenes/ui/fonts`): SemiBold по умолчанию, Bold у кнопок и заголовков.
-Галочки в game_config → «Интерфейс»: `ui_glass` (вкл/выкл), `ui_blur` (сила размытия), `ui_glass_slots` (ячейки
+Галочки в game_config → «Интерфейс»: `ui_font` (Cormorant или старый стандартный шрифт с прежними размерами), `ui_glass` (вкл/выкл), `ui_blur` (сила размытия), `ui_glass_slots` (ячейки
 инвентаря и хотбара тоже стекло), `ui_font_scale` (размер надписей, созданных кодом). Чтобы конкретная панель
 осталась без стекла — метаданные `no_glass` у узла, или свой материал.
 

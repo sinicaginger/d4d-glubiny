@@ -45,6 +45,8 @@ extends Resource
 @export var show_hotbar := false                  ## ряд слотов 1-6 внизу экрана (клавиши 1-6 работают всегда)
 @export var perks_enabled := false                 ## улучшения за золото между забегами (выкл — пункта «Улучшения» нет, купленные не действуют)
 @export var menu_descent := false                 ## фон меню — спуск по колодцу (выкл — тёмный фон)
+## Шрифт интерфейса: Cormorant Garamond (как в dream-fields) или прежний стандартный шрифт Godot с прежними размерами
+@export_enum("Cormorant Garamond", "Старый (стандартный)") var ui_font := 0
 @export var ui_glass := true                      ## панели и окна — «стекло»: размывают то, что под ними (шейдер scenes/ui/glass_panel.gdshader). Цвета/рамки/скругления — в scenes/ui/game_theme.tres
 @export_range(0.0, 10.0, 0.5) var ui_blur := 3.0  ## сила размытия под панелями
 @export var ui_glass_slots := true                ## ячейки хотбара и инвентаря тоже стеклянные
