@@ -265,6 +265,10 @@ var _map_cv_src := Rect2()
 var _map_bg: Array = [Rect2(), true]
 var _map_img: Image = null       # пиксель = клетка; прозрачный — не открыто
 var _map_tex: ImageTexture = null
+var _map_mask: Image = null      # силуэт: r — суша, g — дорога, b — открыто
+var _map_mask_tex: ImageTexture = null
+var _map_sil := false             # сейчас карта-силуэт (надмир, game_config map_style)
+var _map_mat: ShaderMaterial = null
 var _map_seen := PackedByteArray()  # explored на момент последнего обновления картинки
 var _map_key := 0                 # отпечаток клеток/воды/дорог: поменялся — картинку заново
 var _map_t := 0.0
@@ -301,15 +305,36 @@ func _map_tex_update(pc: Vector2i) -> void:
 		return
 	_map_t = 0.25
 	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
-	var key := hash(grid) ^ hash(pool_map) ^ (hash(surf_road) if surface else 0) ^ hash(floor_h.size())
+	var sil := surface and CFG.map_style == 1
+	var key := hash(grid) ^ hash(pool_map) ^ (hash(surf_road) if surface else 0) ^ hash(floor_h.size()) ^ (7 if sil else 0)
 	if fresh or key != _map_key or _map_seen.size() != n:
 		_map_key = key
+		_map_sil = sil
 		_map_img = Image.create_empty(MAP_W, MAP_H, false, Image.FORMAT_RGBA8)
-		for y in MAP_H:
-			for x in MAP_W:
-				var i := _idx(x, y)
-				if explored[i] != 0:
-					_map_img.set_pixel(x, y, _map_col(i, x, y, pitc))
+		if sil:
+			# силуэт: цвет и высота всех клеток (открытость — в маске), рисует шейдер
+			_map_mask = Image.create_empty(MAP_W, MAP_H, false, Image.FORMAT_RGBA8)
+			var hmax := 1.0
+			for v: float in floor_h:
+				hmax = maxf(hmax, v)
+			var rd := surf_road.size() == n
+			for y in MAP_H:
+				for x in MAP_W:
+					var i := _idx(x, y)
+					var c := _map_col(i, x, y, pitc)
+					if not rd or surf_road[i] == 0 or pool_map[i] == 1:
+						var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"] if surf_bmap.size() == n and not surf_themes.is_empty() else c
+						c = tc
+					c.a = clampf(floor_h[i] / hmax, 0.0, 1.0)
+					_map_img.set_pixel(x, y, c)
+					_map_mask.set_pixel(x, y, Color(0.0 if pool_map[i] == 1 else 1.0, 1.0 if rd and surf_road[i] == 1 else 0.0, 1.0 if explored[i] != 0 else 0.0, 1.0))
+			_map_mask_tex = ImageTexture.create_from_image(_map_mask)
+		else:
+			for y in MAP_H:
+				for x in MAP_W:
+					var i := _idx(x, y)
+					if explored[i] != 0:
+						_map_img.set_pixel(x, y, _map_col(i, x, y, pitc))
 		_map_seen = explored.duplicate()
 		_map_tex = ImageTexture.create_from_image(_map_img)
 		return
@@ -321,16 +346,27 @@ func _map_tex_update(pc: Vector2i) -> void:
 		for x in range(maxi(0, pc.x - r), mini(MAP_W, pc.x + r + 1)):
 			var i := _idx(x, y)
 			if explored[i] != _map_seen[i]:
-				_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else Color(0, 0, 0, 0))
+				_map_px(i, x, y, pitc)
 				_map_seen[i] = explored[i]
 	if explored != _map_seen:
 		for y in MAP_H:
 			for x in MAP_W:
 				var i := _idx(x, y)
 				if explored[i] != _map_seen[i]:
-					_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else Color(0, 0, 0, 0))
+					_map_px(i, x, y, pitc)
 		_map_seen = explored.duplicate()
-	_map_tex.update(_map_img)
+	if _map_sil:
+		_map_mask_tex.update(_map_mask)
+	else:
+		_map_tex.update(_map_img)
+
+func _map_px(i: int, x: int, y: int, pitc: Color) -> void:
+	if _map_sil:
+		var m := _map_mask.get_pixel(x, y)
+		m.b = 1.0 if explored[i] != 0 else 0.0
+		_map_mask.set_pixel(x, y, m)
+	else:
+		_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else Color(0, 0, 0, 0))
 
 func _draw_map(s: Vector2) -> void:
 	if _map_cv != null:
@@ -372,12 +408,33 @@ func _draw_map(s: Vector2) -> void:
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_map_cv.draw.connect(func() -> void:
 			if _map_tex != null and _map_cv_on:
-				var bg: Rect2 = _map_bg[0]
-				_map_cv.draw_rect(bg, Color(0, 0, 0, 0.6))
-				_map_cv.draw_rect(bg.grow(-0.5), Color(1, 1, 1), false, 1.0)
+				if not _map_sil:
+					var bg: Rect2 = _map_bg[0]
+					_map_cv.draw_rect(bg, Color(0, 0, 0, 0.6))
+					_map_cv.draw_rect(bg.grow(-0.5), Color(1, 1, 1), false, 1.0)
 				_map_cv.draw_texture_rect_region(_map_tex, _map_cv_rect, _map_cv_src))
 		overlay.add_child(_map_cv)
 	_map_cv_on = true
+	if _map_sil:
+		if _map_mat == null:
+			_map_mat = ShaderMaterial.new()
+			_map_mat.shader = load("res://scenes/ui/map_silhouette.gdshader")
+		_map_cv.material = _map_mat
+		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		var cells := Vector2(MAP_W, MAP_H)
+		_map_mat.set_shader_parameter("mask_tex", _map_mask_tex)
+		_map_mat.set_shader_parameter("cells", cells)
+		_map_mat.set_shader_parameter("reg", Rect2(_map_cv_src.position / cells, _map_cv_src.size / cells))
+		_map_mat.set_shader_parameter("round", 0.0 if big_map else 1.0)
+		_map_mat.set_shader_parameter("px", _map_cv_rect.size.x / maxf(1.0, _map_cv_src.size.x))
+		_map_mat.set_shader_parameter("bright", CFG.map_bright)
+		_map_mat.set_shader_parameter("outline", CFG.map_outline)
+		_map_mat.set_shader_parameter("outline_col", CFG.map_outline_color)
+		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
+		_map_mat.set_shader_parameter("alpha", CFG.map_alpha)
+	else:
+		_map_cv.material = null
+		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_map_cv.visible = true
 	_map_cv.queue_redraw()
 	for it: Dictionary in interacts:
@@ -459,7 +516,7 @@ func _draw_map(s: Vector2) -> void:
 	var sd := Vector2(-fd.y, fd.x)
 	var sz := maxf(5.0, cell_px * 1.2)
 	overlay.draw_colored_polygon(PackedVector2Array([pp + fd * sz, pp - fd * sz * 0.6 + sd * sz * 0.6, pp - fd * sz * 0.6 - sd * sz * 0.6]), Color(1.0, 0.3, 0.2))
-	if big_map:
+	if big_map and not _map_sil:
 		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 func _set_menu(labels: Array, ids: Array) -> void:
