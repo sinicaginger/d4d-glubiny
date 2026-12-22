@@ -1776,7 +1776,15 @@ func _flurry_on() -> bool:
 
 # во время шквала мир медленный, а герой — с обычной скоростью: его шаги и паузы делим на скорость мира
 func _hero_k() -> float:
-	return 1.0 / maxf(0.05, Engine.time_scale) if _flurry_on() else 1.0
+	return 1.0 / maxf(0.05, Engine.time_scale) if _flurry_on() or bool(get("air_aim")) else 1.0
+
+# обычная скорость мира без хитстопа: шквал, прицел из лука в прыжке (game_config bow_air_slow) или 1
+func _time_base() -> float:
+	if _flurry_on():
+		return CFG.flurry_speed
+	if bool(get("air_aim")):
+		return CFG.bow_air_slow
+	return 1.0
 
 func _dodge(dir: Vector3) -> void:
 	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing:
@@ -1812,7 +1820,7 @@ func _flurry_tick() -> void:
 	if flurry_until > 0 and Time.get_ticks_msec() >= flurry_until:
 		flurry_until = 0
 		if hitstop_until == 0:
-			Engine.time_scale = 1.0
+			Engine.time_scale = _time_base()
 	if _flurry_fx != null and is_instance_valid(_flurry_fx):
 		_flurry_fx.visible = _flurry_on()
 

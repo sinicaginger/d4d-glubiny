@@ -35,6 +35,20 @@ extends Resource
 @export var fall_safe_height := 3.2               ## падение выше этого — урон
 @export var fall_damage_per_m := 7.5              ## урон за каждый метр сверх безопасного
 @export var water_breaks_fall := true             ## в воду можно прыгать с любой высоты
+@export var shield_surf := true                   ## катание на щите (BotW): держи блок щитом и прыгни — катишься с горки; A/D — поворот, отпусти блок — слезть
+@export_range(0.0, 30.0, 0.5) var shield_surf_cost := 5.0   ## выносливости на запрыгивание
+@export_range(0.0, 10.0, 0.1) var shield_surf_push := 2.5   ## толчок вперёд при запрыгивании, м/с
+@export_range(0.0, 3.0, 0.05) var shield_surf_slope := 1.2  ## как сильно разгоняет склон
+@export_range(0.0, 20.0, 0.1) var shield_surf_friction := 2.2 ## торможение на ровном, м/с за секунду
+@export_range(0.5, 5.0, 0.1) var shield_surf_steer := 2.0   ## скорость поворота, рад/с
+@export_range(3.0, 40.0, 0.5) var shield_surf_max := 16.0   ## предельная скорость, м/с
+@export var shield_surf_offset := Vector3(0, 0.04, 0)      ## щит под ногами: смещение от ступней
+@export var shield_surf_rot := Vector3(-90, 0, 0)          ## щит под ногами: поворот, градусы
+@export var bow_air_slowmo := true                ## лук в прыжке (как в BotW): в воздухе зажми ПКМ с луком в руке — время замедляется
+@export_range(0.05, 1.0, 0.05) var bow_air_slow := 0.3     ## скорость мира в замедлении
+@export_range(0.0, 60.0, 0.5) var bow_air_cost := 18.0     ## выносливости в секунду (настоящую), пока замедлено
+@export_range(0.0, 5.0, 0.1) var bow_air_height := 1.0     ## замедление включается, когда ты выше земли на столько метров
+@export var bow_air_tint := Color(0.85, 0.75, 0.45, 0.08) ## лёгкий оттенок экрана в замедлении
 @export_group("Плавание")
 @export var swim_enabled := true                  ## в глубокой воде герой плывёт (как в BotW): медленно и за выносливость
 @export_range(0.5, 3.0, 0.05) var swim_depth := 1.3        ## глубже этого (м) — уже плывёшь, а не идёшь по дну

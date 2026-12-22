@@ -342,6 +342,26 @@ func _physics_process(delta: float) -> void:
 	guard_break = maxf(0.0, guard_break - delta)
 	var want_block := (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured) or Input.is_physical_key_pressed(KEY_F)
 	want_block = want_block and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
+	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
+	var aim := false
+	if CFG.bow_air_slowmo and captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and String(_weapon().get("type", "")) == "bow" \
+			and not player.is_on_floor() and not climbing and not wall_on and not swimming and not riding and stamina > 0.5:
+		var gnd := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(_cell_of(player.global_position))
+		aim = player.global_position.y - 0.9 - gnd > CFG.bow_air_height or air_aim
+	if aim:
+		want_block = false
+		stamina = maxf(0.0, stamina - CFG.bow_air_cost * delta / maxf(0.05, Engine.time_scale))
+	if aim != air_aim:
+		air_aim = aim
+		if hitstop_until == 0:
+			Engine.time_scale = float(call("_time_base"))
+		if _air_fx == null:
+			_air_fx = ColorRect.new()
+			_air_fx.color = CFG.bow_air_tint
+			_air_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_air_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hud_layer.add_child(_air_fx)
+		_air_fx.visible = aim
 	if want_block and not blocking:
 		block_t = 0.0
 	blocking = want_block
@@ -575,6 +595,12 @@ func _process(_d: float) -> void:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
 	_world_tick(_d)
 	_q = _pf("мир (чанки, день/ночь, птица)", _q)
+	if air_aim and scr != "play":
+		air_aim = false
+		if _air_fx != null:
+			_air_fx.visible = false
+		if hitstop_until == 0:
+			Engine.time_scale = float(call("_time_base"))
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()
@@ -603,6 +629,57 @@ var _step_d := 0.0   # пройдено с прошлого звука шага
 var _flap_snd := 0.0
 var _was_water := false
 var swimming := false
+var air_aim := false            # лук в прыжке: время замедлено
+var surfing := false            # катится на щите (game_config «Щит: скольжение»)
+var surf_v := Vector3.ZERO
+var _surf_slow := 0.0
+
+# катание на щите (как в BotW): блок щитом + прыжок — встаёшь на щит и катишься с горки.
+# Отпустила блок, попала в воду, полезла на стену или остановилась — слезаешь.
+func _surf_move(hv: Vector3, move_in: Vector2, on_floor: bool, water: bool, delta: float) -> Vector3:
+	if not CFG.shield_surf or riding or climbing or wall_on or swimming:
+		surfing = false
+		return hv
+	if not surfing:
+		if blocking and on_floor and jump_buf > 0.0 and not water and stamina >= CFG.shield_surf_cost and not bool(_shield().get("umbrella", false)):
+			surfing = true
+			_surf_slow = 0.0
+			var f := Vector3(hv.x, 0.0, hv.z)
+			if f.length() < 0.5:
+				f = _look_flat() * 0.5
+			surf_v = f + f.normalized() * CFG.shield_surf_push
+			stamina -= CFG.shield_surf_cost
+			Audio.play("shield_surf", player.global_position)
+		else:
+			return hv
+	if not blocking or water:
+		surfing = false
+		return hv
+	if on_floor:
+		var n := player.get_floor_normal()
+		var g := Vector3.DOWN * CFG.gravity
+		var acc := g - n * g.dot(n)   # скатывание вдоль склона
+		surf_v += Vector3(acc.x, 0.0, acc.z) * CFG.shield_surf_slope * delta
+		surf_v = surf_v.move_toward(Vector3.ZERO, CFG.shield_surf_friction * delta)
+		if randf() < delta * surf_v.length() * 1.5:
+			_burst(player.global_position + Vector3(0, -0.85, 0), Color(0.75, 0.7, 0.6), 2, 1.5)
+	# поворот: A/D
+	if absf(move_in.x) > 0.1:
+		surf_v = surf_v.rotated(Vector3.UP, -move_in.x * CFG.shield_surf_steer * delta)
+	if surf_v.length() > CFG.shield_surf_max:
+		surf_v = surf_v.normalized() * CFG.shield_surf_max
+	if surf_v.length() > 0.3:
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(-surf_v.x, -surf_v.z), minf(1.0, delta * 8.0))
+	# остановилась на ровном — слезаем
+	if on_floor and surf_v.length() < 0.8:
+		_surf_slow += delta
+		if _surf_slow > 0.5:
+			surfing = false
+	else:
+		_surf_slow = 0.0
+	return surf_v
+
+var _air_fx: ColorRect = null
 var _land_pos := Vector3.INF   # последнее место на суше — сюда выносит, если не хватило сил плыть
 
 func _swim_drown() -> void:
@@ -634,6 +711,12 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		return
 	if on_floor and not _in_water(pc):
 		_land_pos = player.global_position
+	var was_surf := surfing
+	hv = _surf_move(hv, move_in, on_floor, water, delta)
+	if surfing and not was_surf:
+		jump_buf = 0.0
+		vel_y = CFG.jump_velocity * 0.45
+		on_floor = false
 	if swimming:
 		# держимся на воде: грудь у поверхности (game_config swim_float), прыжка нет
 		var lvl := float(liquid_lvl.get(pc, player.global_position.y))
@@ -715,6 +798,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 				player.global_position = pre + Vector3(0, dh + 0.04, 0)
 				player.velocity = flat
 				player.move_and_slide()
+	if surfing:
+		surf_v = Vector3(player.velocity.x, 0.0, player.velocity.z)   # упёрлась в стену — скорость гасится
 	if player.is_on_ceiling() and vel_y > 0.0:
 		vel_y = 0.0
 	# приземление
@@ -969,10 +1054,15 @@ func _tp_shield3d(model: Node) -> void:
 		mi.mesh = _tp_weapon_mesh(tex, false, CFG.shield_depth)
 	var in_hand := blocking or CFG.shield_in_hand
 	var holder: Node3D = hand if in_hand else back
+	if surfing:
+		holder = model as Node3D   # катимся: щит под ногами
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
 	var rot := CFG.shield_hand_rot if in_hand else CFG.shield_back_rot
 	var off := CFG.shield_hand_offset if in_hand else CFG.shield_back_offset
+	if surfing:
+		rot = CFG.shield_surf_rot
+		off = CFG.shield_surf_offset
 	var px := CFG.shield_size / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())))
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))).scaled(Vector3.ONE * px)
 	mi.transform = Transform3D(b, off)   # сетка уже с серединой в начале координат
