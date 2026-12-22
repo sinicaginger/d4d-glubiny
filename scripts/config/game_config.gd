@@ -595,6 +595,33 @@ extends Resource
 @export_range(0.2, 1.5, 0.05) var model_thickness := 0.6  ## «Воксельные модели» без .vox: насколько толще к середине фигуры
 @export_dir var model_folder := "res://models"         ## папка с моделями .vox (имя файла = имя картинки, например skeleton.vox)
 
+@export_group("Тест: прыжок по уровням и бессмертие")
+## Включи и запусти игру: герой окажется там, где по логике мира должен быть на уровне test_level —
+## с этим уровнем, очками развития, вещами под уровень, золотом и пройденной историей. F6 в игре — сделать это ещё раз.
+## Пока test_on включён, герой НЕ сохраняется (test_save), чтобы настоящий герой не испортился.
+@export var test_on := false
+@export_range(1, 100) var test_level := 10                ## на какой уровень перебросить
+@export var test_on_start := true                         ## сразу при входе в мир (выкл — только по F6)
+@export var test_save := false                            ## сохранять героя в тестовом режиме (обычно выкл)
+@export var test_move := true                             ## перенести в землю этого уровня (уровень земли = уровню героя)
+@export_range(-5, 5) var test_land_offset := 0            ## земля на столько уровней старше/младше героя
+@export var test_gear := true                             ## выдать вещи этого уровня (оружие того же вида, щит, броня, кольцо, амулет)
+@export_range(-1, 3) var test_gear_rarity := -1           ## редкость вещей: -1 — случайная, как в игре; 0 обычная … 3 легендарная
+@export var test_stats_auto := true                       ## раздать очки характеристик поровну (выкл — оставить нерастраченными)
+@export var test_story := true                            ## пройти историю до этого уровня (шаг StoryStepDef.test_level, 0 — по шагам «Уровень»)
+@export_range(1, 100) var test_story_end := 20            ## к какому уровню обычно пройдена вся история (для шагов без test_level)
+@export_range(0, 2000) var test_gold_per_level := 40      ## золота за каждый уровень
+@export_range(0, 20) var test_potions := 5                ## зелий лечения
+@export var test_log := "res://test_log.txt"              ## куда писать, что поменялось (пусто — никуда); пишет и в лог игры
+@export_subgroup("Режим бога")
+@export var god_immortal := false                         ## не получать урон
+@export var god_stamina := false                          ## бесконечная выносливость
+@export var god_mana := false                             ## бесконечная мана
+@export var god_one_hit := false                          ## враги умирают с одного удара
+@export var god_unseen := false                           ## враги тебя не замечают
+@export_range(0.5, 5.0, 0.1) var god_speed := 1.0         ## множитель скорости бега
+@export var god_no_fall := false                          ## без урона от падения
+
 @export_group("Содержимое")
 @export var classes: Array[HeroClassDef] = []
 @export var biomes: Array[BiomeDef] = []

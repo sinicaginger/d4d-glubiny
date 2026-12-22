@@ -586,6 +586,8 @@ func _noise_at(p: Vector3, radius: float) -> void:
 
 func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
 	var dmg := base * (1.0 + dmg_bonus)
+	if CFG.test_on and CFG.god_one_hit:
+		dmg = maxf(dmg, float(e.get("hp", 1.0)) * 3.0 + 999.0)
 	if bool(S.get("rage", false)):
 		dmg *= 1.0 + (1.0 - player_hp / max_hp) * 0.8
 	var is_crit := randf() < crit
@@ -815,7 +817,7 @@ func _xp_need() -> int:
 	return CFG.xp_base + int(round(CFG.xp_step * pow(float(level), CFG.xp_pow)))
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
-	if not _live():
+	if not _live() or (CFG.test_on and CFG.god_immortal):
 		return
 	if dodge_t > 0.0 and dodge_age <= CFG.dodge_iframes:
 		# в рывке неуязвим; увернулся в последний миг от удара врага — шквал
@@ -1024,7 +1026,7 @@ var _shoot_prev := 0
 func _update_enemies(delta: float) -> void:
 	var pp := player.global_position
 	var pfeet := pp.y - 0.9
-	var invis := timed.has("invis")
+	var invis := timed.has("invis") or (CFG.test_on and CFG.god_unseen)
 	var max_tokens := CFG.max_attackers + (1 if floor_level >= 6 else 0)
 	# атакующие и стрелки — по прошлому кадру (считаются в цикле ниже только у неспящих: спящие далеко и стоят)
 	var tokens := _att_prev

@@ -451,3 +451,181 @@ func _prog_row(name_t: String, desc: String, can: bool) -> HBoxContainer:
 	b.disabled = not can
 	row.add_child(b)
 	return row
+
+
+# ───── ТЕСТ (game_config «Тест: прыжок по уровням и бессмертие»): герой как на уровне N + режим бога ─────
+
+var _test_done := false
+func _test_tick() -> void:
+	if not CFG.test_on or not world_on or Game.menu_bg or Game.create_backdrop or Game.hero_only or scr == "create":
+		return
+	if CFG.god_immortal and player_hp < max_hp:
+		player_hp = max_hp
+	if CFG.god_stamina:
+		stamina = MAX_STAMINA
+	if CFG.god_mana:
+		mana = max_mana
+	if CFG.test_on_start and not _test_done and surface and scr == "play" and _t > 0.5:
+		_test_done = true
+		_test_jump()
+
+# уровень, к которому шаг истории обычно пройден
+func _test_story_levels() -> Array[int]:
+	var out: Array[int] = []
+	var d := _story()
+	if d == null:
+		return out
+	var n := d.steps.size()
+	# опоры: свой test_level у шага или шаг «Уровень N»
+	var anchor: Array[int] = []
+	anchor.resize(n)
+	for i in n:
+		var s: StoryStepDef = d.steps[i]
+		anchor[i] = s.test_level if s.test_level > 0 else (s.count if s.kind == 8 else 0)
+	# между опорами — поровну; после последней — до test_story_end
+	var prev_i := -1
+	var prev_l := 1
+	for i in n + 1:
+		var l := CFG.test_story_end if i == n else anchor[i]
+		if i < n and l <= 0:
+			continue
+		var gap := i - prev_i
+		for j in range(prev_i + 1, mini(i, n)):
+			out.append(int(ceil(lerpf(float(prev_l), float(l), float(j - prev_i) / float(gap)))))
+		if i < n:
+			out.append(l)
+		prev_i = i
+		prev_l = l
+	return out
+
+func _test_jump() -> void:
+	var L := CFG.test_level
+	var lines: Array[String] = []
+	var was := level
+	# уровень: как будто набирал по одному — с очками развития за каждый
+	level = 1
+	xp = 0
+	stat_pts = 0
+	skill_pts = 0
+	stats = {}
+	skills = {}
+	var pd := _pd()
+	for i in L - 1:
+		level += 1
+		if pd.enabled:
+			stat_pts += pd.stat_points
+			skill_pts += pd.skill_points
+	lines.append("уровень %d → %d (очков характеристик %d, умений %d)" % [was, level, stat_pts, skill_pts])
+	if CFG.test_stats_auto and pd.enabled and not pd.stats.is_empty():
+		var k := 0
+		while stat_pts > 0:
+			var sd: StatDef = pd.stats[k % pd.stats.size()]
+			stats[sd.id] = int(stats.get(sd.id, 0)) + 1
+			stat_pts -= 1
+			k += 1
+		lines.append("характеристики поровну: %s" % str(stats))
+	# куда: земля этого уровня
+	var keep_fl := floor_level
+	if CFG.test_move and surface:
+		var want := clampi(L + CFG.test_land_offset, 1, 999)
+		var c := _test_cell(want) if want > 1 else _cell_of(player.global_position)
+		if c.x >= 0:
+			var gp := _cc(c)
+			player.global_position = Vector3(gp.x, _surf_raw(gp.x, gp.z) + 1.0, gp.z)
+			player.velocity = Vector3.ZERO
+			vel_y = 0.0
+			fall_peak = player.global_position.y
+			lines.append("место: клетка %s, земля %d ур. (%s), от дома %d кл." % [str(c), _land_level(c), _land_name_at(c), int(Vector2(c - village_cell).length())])
+		else:
+			lines.append("место: земли %d ур. на карте нет — остался где был" % want)
+	# вещи под уровень
+	if CFG.test_gear:
+		floor_level = maxi(1, L)
+		var rar := func() -> int: return _roll_rarity(0) if CFG.test_gear_rarity < 0 else CFG.test_gear_rarity
+		for i in HOTBAR:
+			var it: Dictionary = inv[i]
+			if it.is_empty() or String(it.get("slot", "")) != "weapon":
+				continue
+			var t := String(it.get("type", ""))
+			var w := _make_weapon(rar.call())
+			for tries in 30:
+				if String(w.get("type", "")) == t:
+					break
+				w = _make_weapon(rar.call())
+			inv[i] = w
+			lines.append("оружие: %s" % _iname(w))
+		for sl: String in EQ_SLOTS:
+			var it := _make_item(sl, 0)
+			if CFG.test_gear_rarity >= 0:
+				it = _make_item(sl, 0)
+				for tries in 30:
+					if int(it.get("rarity", 0)) == CFG.test_gear_rarity:
+						break
+					it = _make_item(sl, 0)
+			equip[sl] = it
+			lines.append("%s: %s" % [{"head": "голова", "body": "тело", "feet": "ноги", "shield": "щит", "ring": "кольцо", "amulet": "амулет"}.get(sl, sl), _iname(it)])
+		floor_level = keep_fl
+		if CFG.test_potions > 0:
+			_add_to_inv(_make_heal(CFG.test_potions))
+	# золото
+	if CFG.test_gold_per_level > 0:
+		sv["gold"] = CFG.test_gold_per_level * L
+		lines.append("золото: %d" % int(sv["gold"]))
+	# история
+	if CFG.test_story and _story() != null:
+		var sl2 := _test_story_levels()
+		var si := 0
+		while L > 1 and si < sl2.size() and sl2[si] <= L:
+			si += 1
+		story_i = si
+		story_n = 0
+		_story_shown = -1
+		var st := _story_step()
+		lines.append("история: пройдено шагов %d из %d%s" % [si, sl2.size(), (", сейчас «%s»" % _story_fmt(st.title)) if st != null else " — вся"])
+	_recalc()
+	player_hp = max_hp
+	mana = max_mana
+	stamina = MAX_STAMINA
+	_hp_dirty = true
+	_quest_hud()
+	_title("Тест: уровень %d" % L, 2.0)
+	_test_write(lines)
+
+func _land_name_at(c: Vector2i) -> String:
+	var z := _land_at(c)
+	return z.title if z != null else "?"
+
+# клетка, где уровень земли = want: ищем по кольцам от дома, ровная сухая, куда можно дойти
+func _test_cell(want: int) -> Vector2i:
+	var wd := _wdef()
+	var best := Vector2i(-1, -1)
+	var best_d := 1 << 30
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(Time.get_ticks_usec())
+	for tries in 4000:
+		var c := Vector2i(rng.randi_range(4, MAP_W - 5), rng.randi_range(4, MAP_H - 5))
+		if _fh(c) < wd.water_level + 0.8 or not _walk(c) or not _reach(c) or surf_props.has(c):
+			continue
+		var d := absi(_land_level(c) - want)
+		if d < best_d:
+			best_d = d
+			best = c
+			if d == 0:
+				break
+	return best
+
+func _test_write(lines: Array[String]) -> void:
+	_log("ТЕСТ: " + lines[0], Color(1.0, 0.6, 1.0))
+	for i in range(1, lines.size()):
+		_log("  " + lines[i], Color(0.95, 0.75, 1.0))
+	if CFG.test_log == "":
+		return
+	var path := CFG.test_log
+	var f := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return
+	f.seek_end()
+	f.store_line("── %s · мир «%s» · герой «%s» · прыжок на уровень %d" % [Time.get_datetime_string_from_system(false, true), Game.world_slot, hero_name, CFG.test_level])
+	for l in lines:
+		f.store_line("   " + l)
+	f.close()

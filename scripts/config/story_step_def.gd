@@ -25,4 +25,5 @@ extends Resource
 @export var count := 1
 @export var reward_gold := 0
 @export var reward_xp := 0
+@export_range(0, 100) var test_level := 0  ## для теста «прыжок по уровням»: к какому уровню героя шаг обычно пройден (0 — само)
 @export var show_on_map := true         ## кольцо на карте у ближайшей цели (для «Поговорить», «Дойти», пещер и боссов)

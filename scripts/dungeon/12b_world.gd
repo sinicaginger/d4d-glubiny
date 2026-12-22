@@ -59,6 +59,8 @@ var _create_lamp: OmniLight3D = null
 func _hero_save() -> void:
 	if not world_on or Game.menu_bg or Game.create_backdrop or Game.hero_only or Game.hero_id == "":   # мир-фон и ещё не созданный герой не сохраняются
 		return
+	if CFG.test_on and not CFG.test_save:   # тестовый режим: настоящий герой не портится
+		return
 	if not (sv.get("heroes") is Dictionary):
 		sv["heroes"] = {}
 	var h := {
@@ -2874,3 +2876,4 @@ func _wx_slip(delta: float) -> float:
 			if CFG.text_popups:
 				_popup(player.global_position + Vector3(0, 1.2, 0), "скользко!", Color(0.7, 0.85, 1.0))
 	return 0.0
+

@@ -174,6 +174,8 @@ func _input(event: InputEvent) -> void:
 		day_time = fmod(day_time + 0.125, 1.0)
 		var hh := int(day_time * 24.0)
 		_log("Время: %02d:00 — %s" % [hh, _phase_name()], Color(0.8, 0.85, 1.0))
+	elif k == KEY_F6 and CFG.test_on and world_on:
+		call("_test_jump")
 	elif k == KEY_F8 and surface:
 		time_frozen = not time_frozen
 		_log("Время %s — %02d:%02d" % ["остановлено" if time_frozen else "идёт", int(day_time * 24.0), int(fmod(day_time * 1440.0, 60.0))], Color(0.8, 0.85, 1.0))
@@ -412,7 +414,7 @@ func _physics_process(delta: float) -> void:
 			player.rotation.y = orb_yaw   # бьёт/стреляет — смотрит туда же, куда камера (идёт боком/спиной)
 		elif wish.length() > 0.1:
 			player.rotation.y = lerp_angle(player.rotation.y, atan2(-wish.x, -wish.z), minf(1.0, delta * CFG.tp_turn_speed))
-	var spd := MOVE_SPEED * (1.0 + speed_bonus)
+	var spd := MOVE_SPEED * (1.0 + speed_bonus) * (CFG.god_speed if CFG.test_on else 1.0)
 	if world_on and need_rest < 25.0 and _wdef().needs_enabled:
 		spd *= 1.0 - _wdef().needs_slow
 	if riding:
@@ -606,6 +608,7 @@ func _process(_d: float) -> void:
 	var _q := Time.get_ticks_usec()
 	_tp_update(_d)
 	call("_hero_portrait_tick")
+	call("_test_tick")
 	_q = _pf("герой 3-е лицо (скелет)", _q)
 	if not _orbit_on() and cam != null:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
@@ -874,7 +877,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if player.is_on_floor() and not was_floor and not climbing:
 		var drop := fall_peak - player.global_position.y
 		var pc2 := _cell_of(player.global_position)
-		if drop > CFG.fall_safe_height and not (CFG.water_breaks_fall and _in_water(pc2)):
+		if drop > CFG.fall_safe_height and not (CFG.water_breaks_fall and _in_water(pc2)) and not (CFG.test_on and CFG.god_no_fall):
 			var dmg := (drop - CFG.fall_safe_height) * CFG.fall_damage_per_m
 			shake = maxf(shake, 0.5)
 			last_hit_by = "падение с высоты %d м" % int(round(drop))
