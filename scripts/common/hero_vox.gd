@@ -76,7 +76,8 @@ static func _bone_y(sk: Skeleton3D, name: String) -> Vector3:
 
 ## применить к модели (корень hero_rig). Можно звать много раз — старые кубики заменяются
 ## sprites — вместо кубиков плоские картинки частей (PartSprite, game_config hero_sprites); folder — свои картинки
-static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/", vertical := 55.0) -> void:
+## pixel — размер пикселя своих картинок, м (0 — как кубик героя)
+static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/", vertical := 55.0, pixel := 0.0) -> void:
 	var sk := _find_skel(model)
 	if sk == null:
 		return
@@ -108,7 +109,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				continue
 			var ps := PartSprite.new()
 			ps.name = "HeroVox"
-			ps.pixel_size = g.s
+			ps.pixel_size = pixel if pixel > 0.0 else g.s
 			ps.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			ps.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			ps.shaded = true

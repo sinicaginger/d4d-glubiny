@@ -92,6 +92,11 @@ extends Resource
 @export var hero_sprites := false
 @export_dir var hero_sprites_folder := "res://sprites/hero_parts/"
 ## стороны: front, back, left, right, top (сверху: верх картинки — спина), bottom (снизу: верх картинки — грудь)
+## пиксель-арт версия: свои картинки со своими размерами и пропорциями (не снимки с кубиков) из hero_sprites_pixel_folder,
+## пиксель — hero_sprites_pixel метров. Части, которых там нет, — снимки с кубиков
+@export var hero_sprites_pixel_art := false
+@export_dir var hero_sprites_pixel_folder := "res://sprites/hero_parts_pixel/"
+@export_range(0.005, 0.06, 0.001) var hero_sprites_pixel := 0.015   ## размер пикселя картинки в мире, м
 @export_range(20.0, 89.0, 1.0) var hero_sprites_vertical := 55.0   ## камера круче этого угла над/под частью — вид сверху/снизу
 @export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
 @export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
