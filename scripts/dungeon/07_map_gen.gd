@@ -1195,7 +1195,16 @@ func _los(a: Vector3, b: Vector3) -> bool:
 		# уступы и перемычки тоже закрывают обзор
 		if p.y < _bottom(c) - 0.25 or p.y > ceil_h[_idx(c.x, c.y)] + 0.1:
 			return false
-	return true
+	return _phys_clear(a, b)
+
+# надмир: дома, скалы, деревья — физические тела; за ними враг не видит и не стреляет
+func _phys_clear(a: Vector3, b: Vector3) -> bool:
+	if not surface or player == null or a.distance_squared_to(b) < 0.01:
+		return true
+	var rq := PhysicsRayQueryParameters3D.create(a, b)
+	rq.exclude = [player.get_rid()]
+	var rh := player.get_world_3d().direct_space_state.intersect_ray(rq)
+	return rh.is_empty() or rh["collider"] is CharacterBody3D
 
 # строгая линия выстрела: шаг 0.2 м (не срезает углы клеток по диагонали) и не ближе margin к камню —
 # в воксельном виде стены выступают в проход до wall_in, у коридоров уже сетки — ещё на corridor_inset
@@ -1208,7 +1217,7 @@ func _los_shot(a: Vector3, b: Vector3) -> bool:
 		var p := a + d * (float(i) / float(steps))
 		if not _shot_free(p, m):
 			return false
-	return true
+	return _phys_clear(a, b)
 
 func _shot_margin() -> float:
 	return 0.3 if CFG.voxel_look else 0.05

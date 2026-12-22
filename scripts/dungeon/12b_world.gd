@@ -1143,7 +1143,9 @@ func _talk_npc(it: Dictionary) -> void:
 			_set_scr("talk")
 			talk_ui.speed = _wdef().npc_type_speed
 			if talk_ui.has_method("portrait"):
-				talk_ui.portrait(_talk_portrait(n) if _wdef().npc_portrait else null, _wdef().npc_portrait_size)
+				var pic := _talk_picture(n)
+				talk_ui.portrait((pic if pic != null else _talk_portrait(n)) if _wdef().npc_portrait else null, _wdef().npc_portrait_size,
+					pic != null and _wdef().npc_portrait_pixel)
 			# сдать — обычное окно заданий (там видно всё взятое); новые — разговором
 			_talk_step("done" if ready else "hello")
 
@@ -1235,6 +1237,19 @@ func _talk_portrait(n: Dictionary) -> Texture2D:
 	var dist := span * 0.5 / tan(deg_to_rad(cam.fov * 0.5))
 	cam.global_transform = Transform3D(Basis(), Vector3(0, mid, dist)).looking_at(Vector3(0, mid, 0), Vector3.UP)
 	return _pt_vp.get_texture()
+
+# своя картинка портрета: роль + пол (охотница → npc_pic_hunter_f), нет — того же ремесла другого пола, потом npc_pic_any
+func _talk_picture(n: Dictionary) -> Texture2D:
+	var wd := _wdef()
+	if not wd.npc_portrait_pictures:
+		return null
+	var r := String(n.get("role", ""))
+	var g := "f" if bool(n.get("female", false)) else "m"
+	for key: String in ["npc_pic_%s_%s" % [r, g], "npc_pic_%s_%s" % [r, "m" if g == "f" else "f"], "npc_pic_any"]:
+		var t: Variant = wd.get(key)
+		if t is Texture2D:
+			return t
+	return null
 
 func _talk_who() -> String:
 	var n := _npc_by_id(_talk_npc_id)

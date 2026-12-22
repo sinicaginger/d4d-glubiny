@@ -881,6 +881,54 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off)
 	return true
 
+# щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «щит»
+func _tp_shield3d(model: Node) -> void:
+	if model == null or not model.has_method("drive"):
+		return
+	var sk: Skeleton3D = model.get("skel")
+	if sk == null:
+		return
+	var back := sk.get_node_or_null("ShieldBack") as BoneAttachment3D
+	var hand := sk.get_node_or_null("ShieldHand") as BoneAttachment3D
+	if back == null:
+		if sk.find_bone("chest") < 0:
+			return
+		back = BoneAttachment3D.new()
+		back.name = "ShieldBack"
+		back.bone_name = "chest"
+		sk.add_child(back)
+		hand = BoneAttachment3D.new()
+		hand.name = "ShieldHand"
+		hand.bone_name = "hand.L" if sk.find_bone("hand.L") >= 0 else "chest"
+		sk.add_child(hand)
+		var m0 := MeshInstance3D.new()
+		m0.name = "Mesh"
+		m0.material_override = _vs_material(true)
+		back.add_child(m0)
+	var mi := back.get_node_or_null("Mesh") as MeshInstance3D
+	if mi == null:
+		mi = hand.get_node_or_null("Mesh") as MeshInstance3D
+	var sh: Dictionary = equip.get("shield", {})
+	var tex := _item_tex(sh) if not sh.is_empty() and CFG.shield_show else null
+	if mi == null or tex == null:
+		if mi != null:
+			mi.visible = false
+		return
+	mi.visible = true
+	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.shield_depth]
+	if String(mi.get_meta("key", "")) != key:
+		mi.set_meta("key", key)
+		mi.mesh = _tp_weapon_mesh(tex, false, CFG.shield_depth)
+	var in_hand := blocking or CFG.shield_in_hand
+	var holder: Node3D = hand if in_hand else back
+	if mi.get_parent() != holder:
+		mi.reparent(holder, false)
+	var rot := CFG.shield_hand_rot if in_hand else CFG.shield_back_rot
+	var off := CFG.shield_hand_offset if in_hand else CFG.shield_back_offset
+	var px := CFG.shield_size / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())))
+	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))).scaled(Vector3.ONE * px)
+	mi.transform = Transform3D(b, off)   # сетка уже с серединой в начале координат
+
 # хват оружия: config/weapon_grips/*.tres (WeaponGripDef); файл со списком icons важнее общего
 var _grips: Array = []
 var _grips_md5 := ""
@@ -938,7 +986,7 @@ func _grips_tick(delta: float) -> void:
 		_log("Хват оружия обновлён", Color(0.7, 0.9, 1.0))
 
 # сетка из кубиков по картинке оружия: толщина weapon_back_depth, рукоять картинки (низ-лево) — в начале координат
-func _tp_weapon_mesh(tex: Texture2D, mirror := false) -> ArrayMesh:
+func _tp_weapon_mesh(tex: Texture2D, mirror := false, depth := -1) -> ArrayMesh:
 	var img := tex.get_image()
 	if img == null:
 		return null
@@ -946,7 +994,7 @@ func _tp_weapon_mesh(tex: Texture2D, mirror := false) -> ArrayMesh:
 		img.decompress()
 	var w := img.get_width()
 	var h := img.get_height()
-	var d: int = CFG.weapon_back_depth
+	var d: int = CFG.weapon_back_depth if depth < 0 else depth
 	var cols := PackedColorArray()
 	cols.resize(w * h * d)
 	cols.fill(Color(0, 0, 0, 0))
@@ -1167,6 +1215,7 @@ func _tp_update(delta: float) -> void:
 	var wpn := tp_root.get_node("Weapon") as Sprite3D
 	var w := _weapon()
 	wpn.visible = not w.is_empty() and not bool(wpn.get_meta("hide", false))
+	_tp_shield3d(model)
 	if _tp_weapon3d(model, w):
 		wpn.visible = false
 	if wpn.visible:

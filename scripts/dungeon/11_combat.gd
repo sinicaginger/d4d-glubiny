@@ -294,6 +294,16 @@ func _update_projectiles(delta: float) -> void:
 			dead = true
 		if _bld_solid(pos):
 			dead = true   # кубики строительного жезла — укрытие
+		if surface and not dead and old.distance_squared_to(pos) > 0.0:
+			# надмир: дома, скалы, деревья — физические; снаряд не пролетает сквозь стену, за которой стоишь
+			var rq := PhysicsRayQueryParameters3D.create(old, pos)
+			rq.exclude = [player.get_rid()]
+			rq.collide_with_areas = false
+			var rh := player.get_world_3d().direct_space_state.intersect_ray(rq)
+			if not rh.is_empty() and not (rh["collider"] is CharacterBody3D):
+				if fp and String(p.get("elem", "")) == "arrow":
+					_stick_arrow(p, rh["position"], vel)
+				dead = true
 		if (tl != FLOOR and tl != CHASM) or floor_hit or pos.y > ceil_h[_idx(clampi(c.x, 0, MAP_W - 1), clampi(c.y, 0, MAP_H - 1))]:
 			if tl == ROCK and fp and String(p.get("elem", "")) == "arrow":
 				_stick_arrow(p, old, vel)

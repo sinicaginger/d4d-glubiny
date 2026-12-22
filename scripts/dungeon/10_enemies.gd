@@ -1394,7 +1394,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 				pos = _emove(e, pos, back * spd * 0.55 * delta)
 			if float(e["tt"]) <= 0.0:
 				e["state"] = "chase"
-				e["cd"] = randf_range(0.5, 1.1) / float(e["aggr"])
+				e["cd"] = randf_range(0.5, 1.1) / (float(e["aggr"]) * CFG.enemy_aggression)
 		"charge":
 			e["tt"] = float(e["tt"]) - delta
 			var cdir: Vector3 = e["cdir"]
@@ -1467,10 +1467,18 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		elif ai == "exploder":
 			mv = dir
 		elif not has_token and dist < 5.5 and ai != "swarm":
-			# ждут своей очереди: кружат на расстоянии и не дают зайти за спину
-			var want := pp + (-dir).rotated(Vector3.UP, float(e["slot"]) * 0.5) * 3.4
-			mv = (want - pos).normalized() + side * 0.4
-		elif ai == "swarm" and dist < 6.0:
+			# ждут своей очереди: кружат рядом и делают ложные выпады (не стоят столбом)
+			e["feint_t"] = float(e.get("feint_t", randf_range(1.0, 3.0))) - delta
+			if float(e["feint_t"]) <= 0.0 and CFG.enemy_feints:
+				e["feint_t"] = randf_range(1.5, 3.5) / CFG.enemy_aggression
+				e["feint"] = 0.45
+			if float(e.get("feint", 0.0)) > 0.0:
+				e["feint"] = float(e["feint"]) - delta
+				mv = dir if float(e["feint"]) > 0.2 else -dir
+			else:
+				var want := pp + (-dir).rotated(Vector3.UP, float(e["slot"]) * 0.5) * CFG.enemy_wait_dist
+				mv = (want - pos).normalized() + side * 0.4
+		elif ai == "swarm" and dist < 6.0 and dist > 2.2 and float(e["slot"]) > PI * (1.0 - 2.0 * CFG.swarm_flank):
 			# стая обходит с флангов: целится в точку сбоку/за спиной героя
 			var look := _look_flat()
 			var flank := pp + look.rotated(Vector3.UP, PI + float(e["slot"]) * 0.9) * 1.3
@@ -1504,6 +1512,10 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 			e["dodge_cd"] = randf_range(2.0, 4.0)
 			e["vel"] = (-dir + side).normalized() * 6.0
 	var speed_k := 1.0 if (dist > reach * 0.8 or ranged or not has_token) else 0.0
+	if speed_k == 0.0 and float(e["cd"]) > 0.0 and CFG.enemy_strafe > 0.0:
+		# у самого героя, ждёт удара: шаг вбок, а не стоит
+		mv = side * (1.0 if sin(_t * 1.3 + float(e["ph"])) > 0.0 else -1.0)
+		speed_k = CFG.enemy_strafe
 	if ai == "guard":
 		speed_k *= 0.8
 	if mv != Vector3.ZERO:

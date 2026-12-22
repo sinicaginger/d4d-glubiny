@@ -250,6 +250,21 @@ extends Resource
 @export_range(120.0, 520.0, 10.0) var npc_portrait_size := 300.0   ## размер портрета, px
 @export_range(0.5, 3.0, 0.05) var npc_portrait_zoom := 1.0  ## крупнее/мельче в кадре (1 — от груди до макушки)
 @export_range(-60.0, 60.0, 1.0) var npc_portrait_turn := 18.0   ## поворот жителя в портрете, градусов (0 — анфас)
+## свои картинки портретов (пиксель-арт и т.п.) вместо 3D-копии модели. Пусто — 3D-портрет.
+## Низ картинки (грудь) ставится на верх плашки; картинка вписывается в квадрат npc_portrait_size.
+@export var npc_portrait_pictures := true                  ## брать свои картинки там, где они заданы
+@export var npc_portrait_pixel := true                     ## без сглаживания (для пиксель-арта; размер лучше кратный картинке: 64 px × 4 = 256)
+@export var npc_pic_hunter_m: Texture2D                    ## охотник
+@export var npc_pic_hunter_f: Texture2D                    ## охотница
+@export var npc_pic_herbalist_m: Texture2D                 ## травник
+@export var npc_pic_herbalist_f: Texture2D                 ## травница
+@export var npc_pic_miner_m: Texture2D                     ## рудокоп
+@export var npc_pic_miner_f: Texture2D                     ## рудокопша
+@export var npc_pic_merchant_m: Texture2D                  ## торговец
+@export var npc_pic_merchant_f: Texture2D                  ## торговка
+@export var npc_pic_keeper_m: Texture2D                    ## хозяин таверны
+@export var npc_pic_keeper_f: Texture2D                    ## хозяйка таверны
+@export var npc_pic_any: Texture2D                         ## для всех остальных (если у роли картинки нет)
 
 @export_group("Находки на поверхности")
 ## сундуки на вершинах холмов: видно издалека и на карте, лезть — награда. Открытые не появляются снова

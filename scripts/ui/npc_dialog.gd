@@ -9,13 +9,22 @@ signal accept              ## «Взять задание» на карточк�
 signal back                ## «Назад» на карточке
 
 var speed := 45.0          ## букв в секунду
+## варианты и кнопки карточки появляются без выбранной кнопки: пробел/Enter, нажатые «чтобы листать дальше»,
+## не берут задание случайно. Выбрать — мышью или стрелками (первая стрелка выделяет первую кнопку).
+@export var auto_focus := false
+@export_range(0.0, 1.5, 0.05) var click_lock := 0.35   ## столько секунд после появления вариантов/карточки клики и клавиши по ним не считаются
 var _shown := 0.0
 var _total := 0
 var _choices: Array = []
+var _lock_t := 0.0
 
 func _ready() -> void:
-	%Accept.pressed.connect(func() -> void: accept.emit())
-	%Back.pressed.connect(func() -> void: back.emit())
+	%Accept.pressed.connect(func() -> void:
+		if _lock_t <= 0.0:
+			accept.emit())
+	%Back.pressed.connect(func() -> void:
+		if _lock_t <= 0.0:
+			back.emit())
 	%Box.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			advance())
@@ -53,7 +62,29 @@ func advance() -> void:
 	if _choices.is_empty():
 		next.emit()
 
+func _drop_focus() -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and is_ancestor_of(f):
+		f.release_focus()
+
+## стрелки: если ничего не выделено — выделить первую кнопку (дальше фокус ходит сам)
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if not visible or not (ev.is_action_pressed("ui_down") or ev.is_action_pressed("ui_up")):
+		return
+	var f := get_viewport().gui_get_focus_owner()
+	if f != null and is_ancestor_of(f):
+		return
+	if %CardCenter.visible:
+		(%Accept if not %Accept.disabled else %Back).grab_focus()
+	elif %Choices.visible and %Choices.get_child_count() > 0:
+		(%Choices.get_child(0) as Control).grab_focus()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
+	if _lock_t > 0.0:
+		_lock_t -= delta
 	if not visible or not %Box.visible or _shown >= float(_total):
 		return
 	_shown = minf(float(_total), _shown + delta * speed)
@@ -72,9 +103,14 @@ func _reveal() -> void:
 		b.text = String(_choices[i])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var n := i
-		b.pressed.connect(func() -> void: choice.emit(n))
+		b.pressed.connect(func() -> void:
+			if _lock_t <= 0.0:
+				choice.emit(n))
 		%Choices.add_child(b)
-	(%Choices.get_child(0) as Control).grab_focus.call_deferred()
+	_lock_t = click_lock
+	_drop_focus()
+	if auto_focus:
+		(%Choices.get_child(0) as Control).grab_focus.call_deferred()
 
 ## карточка задания: d — {title, giver, ask, task, bring, reward}; can — можно ли взять; note — почему нельзя
 func card(d: Dictionary, can: bool, note := "") -> void:
@@ -95,17 +131,23 @@ func card(d: Dictionary, can: bool, note := "") -> void:
 	%Note.text = note
 	%Note.visible = note != ""
 	%Accept.disabled = not can
-	(%Accept if can else %Back).grab_focus.call_deferred()
+	_lock_t = click_lock
+	_drop_focus()
+	if auto_focus:
+		(%Accept if can else %Back).grab_focus.call_deferred()
 
 ## портрет над плашкой: низ картинки (грудь) стоит на верхнем краю плашки; tex = null — без портрета
-func portrait(tex: Texture2D, px := 300.0) -> void:
+func portrait(tex: Texture2D, px := 300.0, pixel := false) -> void:
 	var pr := get_node_or_null("%Portrait") as TextureRect
 	if pr == null:
 		return
 	pr.texture = tex
+	pr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixel else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 	pr.visible = tex != null
 	if tex == null:
 		return
-	pr.offset_right = pr.offset_left + px
+	# картинка любой формы: высота = px, ширина по её пропорциям (низ всегда на плашке)
+	var ts := tex.get_size()
+	pr.offset_right = pr.offset_left + (px * ts.x / ts.y if ts.y > 0.0 else px)
 	pr.offset_bottom = (%Box as Control).offset_top + 1.0
 	pr.offset_top = pr.offset_bottom - px
