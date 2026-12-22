@@ -272,12 +272,14 @@ func _init_inventory() -> void:
 	eq_gold.size = Vector2(200, 22)
 	eq_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# экипировка: два ряда по три ячейки, подпись — под ячейкой
-	var order := ["head", "body", "feet", "shield", "ring", "amulet"]
+	var order := ["head", "body", "feet", "shield", "ring", "amulet", "pet"]
 	for i in order.size():
 		var sname: String = order[i]
 		if not EQ_SLOTS.has(sname):
 			continue
 		var pos := Vector2(24 + (i % 3) * 72, 52 + (i / 3) * 82)
+		if sname == "pet":
+			pos = Vector2(258, 134)   # спутник — под строкой уровня, справа
 		var w := _mk_slot(eqw, pos, 52.0, true)
 		(w["p"] as Panel).gui_input.connect(_slot_input.bind("eq", sname))
 		(w["p"] as Panel).mouse_entered.connect(_slot_hover.bind("eq", sname))

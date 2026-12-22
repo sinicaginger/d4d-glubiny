@@ -36,9 +36,9 @@ const SPR := "res://sprites/"
 const N4: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 const N8: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
-const EQ_SLOTS: Array[String] = ["head", "body", "feet", "shield", "ring", "amulet"]
+const EQ_SLOTS: Array[String] = ["head", "body", "feet", "shield", "ring", "amulet", "pet"]
 const SLOT_NAMES := {"weapon": "Оружие", "shield": "Щит", "head": "Голова", "body": "Тело",
-	"feet": "Ноги", "ring": "Кольцо", "amulet": "Амулет", "potion": "Зелье", "heal": "Зелье", "relic": "Реликвия"}
+	"feet": "Ноги", "ring": "Кольцо", "amulet": "Амулет", "pet": "Спутник", "potion": "Зелье", "heal": "Зелье", "relic": "Реликвия"}
 const RARITY_NAMES: Array[String] = ["обычный", "добротный", "редкий", "легендарный"]
 const RARITY_COLORS: Array[Color] = [Color(0.85, 0.85, 0.85), Color(0.45, 0.95, 0.45),
 	Color(0.4, 0.65, 1.0), Color(1.0, 0.65, 0.2)]

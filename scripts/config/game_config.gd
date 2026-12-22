@@ -252,6 +252,13 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var enemy_hp_per_floor := 0.15      ## +15% здоровья врагов за уровень (этаж)
 @export_range(0.0, 0.02, 0.0005) var enemy_hp_quad := 0.0045    ## и ещё квадратично: на высоких уровнях здоровье догоняет урон героя (оружие растёт, сила копится)
 @export_range(0.0, 1.0, 0.01) var enemy_damage_per_floor := 0.3   ## +30% урона врагов за уровень — вслед за здоровьем героя
+## враг старше тебя (как в WoW): за каждый уровень разницы сверх level_gap_free —
+## твой урон по нему меньше на level_gap_dmg, его урон по тебе больше на level_gap_hurt (считается до level_gap_max уровней)
+@export_range(0.0, 0.3, 0.01) var level_gap_dmg := 0.1
+@export_range(0.0, 0.5, 0.01) var level_gap_hurt := 0.12
+@export_range(0, 5) var level_gap_free := 1                ## разница до стольких уровней — без поправки
+@export_range(1, 30) var level_gap_max := 10
+@export_range(0.05, 1.0, 0.05) var level_gap_min := 0.15   ## урон по старшему врагу не меньше этой доли
 @export_range(1.0, 50.0, 0.5) var armor_k := 10.0                ## броня: урон × k / (k + броня), k растёт с уровнем врага (+16% за уровень, как вещи)
 @export_range(0.0, 1.0, 0.01) var armor_k_per_level := 0.16      ## на сколько k растёт за уровень врага (0 = броня одинакова против всех)
 @export_range(0.0, 5.0, 0.05) var gold_mult := 1.0
@@ -596,6 +603,26 @@ extends Resource
 @export_range(1, 8) var voxel_sprite_depth := 2       ## «Объёмные спрайты»: толщина в пикселях картинки
 @export_range(0.2, 1.5, 0.05) var model_thickness := 0.6  ## «Воксельные модели» без .vox: насколько толще к середине фигуры
 @export_dir var model_folder := "res://models"         ## папка с моделями .vox (имя файла = имя картинки, например skeleton.vox)
+
+@export_group("Спутник")
+## слот «Спутник» в окне героя. Пока один спутник — летающий шарик, который светит рядом
+@export var pet_on := true
+@export var pet_start := true                              ## выдать шарик (новому герою и один раз — уже созданному)
+@export var pet_name := "Светлячок"
+@export var pet_color := Color(1.0, 0.86, 0.45)
+@export_range(0.1, 1.0, 0.02) var pet_size := 0.3          ## размер шарика, м
+@export_range(0.0, 8.0, 0.1) var pet_glow := 1.0           ## свечение самих кубиков
+@export_range(0.0, 8.0, 0.1) var pet_light := 5.0          ## яркость света ночью и в пещерах
+@export_range(0.0, 1.0, 0.05) var pet_day_light := 0.15    ## днём — такая доля
+@export_range(1.0, 30.0, 0.5) var pet_light_range := 12.0  ## дальность света, м
+@export var pet_shadows := false                           ## свет даёт тени (красивее, но тяжелее)
+@export_range(0.0, 4.0, 0.1) var pet_height := 1.9         ## высота над героем, м
+@export_range(-3.0, 3.0, 0.1) var pet_side := 0.9          ## сбоку (+ вправо)
+@export_range(-3.0, 3.0, 0.1) var pet_back := -0.4         ## сзади
+@export_range(0.0, 1.0, 0.02) var pet_bob := 0.15          ## покачивание вверх-вниз, м
+@export_range(0.0, 10.0, 0.1) var pet_bob_speed := 2.2
+@export_range(0.5, 20.0, 0.5) var pet_follow := 4.0        ## как быстро догоняет
+@export_range(0.0, 6.0, 0.1) var pet_spin := 1.0           ## вращение
 
 @export_group("Тест: прыжок по уровням и бессмертие")
 ## Включи и запусти игру: герой окажется там, где по логике мира должен быть на уровне test_level —

@@ -13,6 +13,10 @@ extends Resource
 ## сколько клеток (по 2 м) вокруг остаются свободными от других деревьев и камней: 0 — вплотную, 3–4 — большое дерево
 @export_range(0, 12) var space := 1
 @export var collision := true                               ## у ствола есть столкновение (не пройти насквозь)
+@export var collision_crown := true                         ## у кроны есть столкновение (цилиндр по листве; можно встать сверху)
+@export var collision_roots := true                         ## у корней есть столкновение (низкий цилиндр вокруг ствола)
+@export_range(0.3, 1.2, 0.05) var collision_crown_size := 0.8   ## ширина цилиндра кроны × ширины листвы
+@export_range(0.3, 1.2, 0.05) var collision_roots_size := 0.75  ## ширина цилиндра корней × размаха корней
 
 @export_group("Ствол")
 @export_range(0.005, 0.15, 0.001) var trunk_thickness := 0.042   ## радиус ствола = доля высоты…

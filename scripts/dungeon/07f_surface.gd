@@ -4250,8 +4250,26 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 		return [b.trunk_color, b.leaf_color, b.leaf_color.lightened(0.18)]
 	return [t.bark, t.leaf, t.leaf2]
 
+var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
+
+func _tree_crowded(grid: Dictionary, p: Vector2, r: float) -> bool:
+	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			for e: Array in grid.get(k + Vector2i(dx, dy), []):
+				if p.distance_to(e[0]) < r + float(e[1]):
+					return true
+	return false
+
+func _tree_mark(grid: Dictionary, p: Vector2, r: float) -> void:
+	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
+	if not grid.has(k):
+		grid[k] = []
+	(grid[k] as Array).append([p, r])
+
 func _surf_trees() -> void:
 	big_tree_cells.clear()
+	tree_foot.clear()
 	var wd := _wdef()
 	if _lk_mat == null:
 		_lk_prepare()
@@ -4303,6 +4321,7 @@ func _surf_trees() -> void:
 				vr2.seed = hash("tree" + skey) + seed0
 				var tg0 := TreeGen.new()
 				tg0.build(td, vr2, _pv(), float(wd.tree_crown), float(wd.tree_trunk))
+				tg0.measure()
 				shapes[skey] = tg0
 				if lod_m > 0.0:
 					shapes[skey + "#far"] = tg0.half()
@@ -4311,6 +4330,12 @@ func _surf_trees() -> void:
 				cyl.height = tg0.h0 + 0.6
 				cyls[skey] = cyl
 			var tg: TreeGen = shapes[skey]
+			# кроны и корни соседей не налезают друг на друга (world «Деревья» → tree_crown_gap)
+			var gap := float(wd.get("tree_crown_gap")) if wd.get("tree_crown_gap") != null else 1.0
+			var foot := maxf(tg.crown_r, tg.root_r) * gap
+			var fc := Vector2(_cc(c).x, _cc(c).z)
+			if gap > 0.0 and _tree_crowded(tree_foot, fc, foot):
+				continue
 			var mkey := "%d|%s" % [bi, skey]
 			if not meshes.has(mkey):
 				var cl := _tree_colors(td, b)
@@ -4329,6 +4354,27 @@ func _surf_trees() -> void:
 				cs.shape = cyls[skey]
 				cs.position = p + Vector3(lean.x * 0.5, tg.h0 * 0.5, lean.z * 0.5)
 				body.add_child(cs)
+			if td.collision_crown and tg.crown_r > 0.6 and tg.crown_y1 > tg.crown_y0:
+				if not cyls.has(skey + "#crown"):
+					var cy2 := CylinderShape3D.new()
+					cy2.radius = tg.crown_r * td.collision_crown_size
+					cy2.height = maxf(0.5, (tg.crown_y1 - tg.crown_y0) * 0.85)
+					cyls[skey + "#crown"] = cy2
+				var cs2 := CollisionShape3D.new()
+				cs2.shape = cyls[skey + "#crown"]
+				cs2.position = p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z) + Vector3(0, (tg.crown_y0 + tg.crown_y1) * 0.5, 0)
+				body.add_child(cs2)
+			if td.collision_roots and tg.root_r > tg.r0 * 1.3:
+				if not cyls.has(skey + "#roots"):
+					var cy3 := CylinderShape3D.new()
+					cy3.radius = tg.root_r * td.collision_roots_size
+					cy3.height = tg.root_h
+					cyls[skey + "#roots"] = cy3
+				var cs3 := CollisionShape3D.new()
+				cs3.shape = cyls[skey + "#roots"]
+				cs3.position = p + Vector3(0, tg.root_h * 0.5 - 0.1, 0)
+				body.add_child(cs3)
+			_tree_mark(tree_foot, fc, foot)
 			big_tree_cells.append(c)
 			per_type[td.title] = int(per_type.get(td.title, 0)) + 1
 			# вокруг — свободно от других деревьев и камней (под кроной)

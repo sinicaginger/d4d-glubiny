@@ -54,6 +54,14 @@ func show_quests(tab: int, rows: Array, info: String, keep_sel := false) -> void
 func set_tab0(title: String) -> void:
 	%Tabs.set_tab_title(0, title)
 
+# вкладка «Доска»/житель — только когда говоришь с жителем (по J её нет)
+func set_tab0_shown(on: bool) -> void:
+	%Tabs.set_block_signals(true)
+	if %Tabs.current_tab == 0 and not on:
+		%Tabs.current_tab = 1
+	%Tabs.set_tab_hidden(0, not on)
+	%Tabs.set_block_signals(false)
+
 func _show_empty() -> void:
 	%Title.text = ""
 	%Desc.text = ["Пока просить нечего. Загляни позже.", "Ты не взяла ни одного задания. Задания дают жители деревни.", "Здесь будут выполненные задания."][_tab]

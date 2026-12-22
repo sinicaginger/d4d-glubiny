@@ -332,6 +332,8 @@ func _item_desc(it: Dictionary) -> String:
 		return "%s — всегда с тобой. Клик левой — кубик туда, куда смотришь (к стене, полу или над пропастью). Держи левую — растёт каменный «червь», веди его взглядом; смотришь вниз — столб поднимает тебя. Правая — убрать кубик: свой или стены, пола, потолка." % it["name"]
 	if slot == "umbrella":
 		return "Зонтик — держи в руке (хотбар) и зажми правую кнопку или F: раскроется. В прыжке и с обрыва медленно спускаешься без урона от падения; на земле закрывает спереди (%d%% урона), а если раскрыть в миг удара — парирование." % int(round(CFG.umbrella_block * 100.0))
+	if slot == "pet":
+		return "%s — спутник: летает рядом и освещает дорогу ночью и в пещерах. Носи в слоте «Спутник»." % _iname(it)
 	if slot == "rope":
 		return "Верёвка ×%d — подойди к краю обрыва, возьми в руку и нажми левую кнопку: верёвка повиснет до низа, по ней можно спуститься и подняться (W/S)." % int(it["count"])
 	if slot == "ammo":
@@ -478,6 +480,12 @@ func _shield() -> Dictionary:
 			return {"name": "Зонтик", "slot": "umbrella", "icon": "umbrella", "ov": {}, "angle": CFG.umbrella_angle,
 				"block": CFG.umbrella_block, "smult": 1.0, "slow": 0.8 if player.is_on_floor() else 1.0, "umbrella": true, "rarity": 0}
 	return equip.get("shield", {})
+
+# спутник (слот «Спутник»): летающий шарик-фонарик (game_config «Спутник»)
+func _make_pet() -> Dictionary:
+	var c := CFG.pet_color
+	return {"slot": "pet", "name": CFG.pet_name, "rarity": 1, "icon": "orb", "ov": {"O": c, "L": c.lightened(0.6), "D": c.darkened(0.4)},
+		"value": 40, "pet": "orb"}
 
 func _make_umbrella() -> Dictionary:
 	return {"slot": "umbrella", "name": "Зонтик", "rarity": 1, "icon": "umbrella", "ov": {}, "value": 25}

@@ -555,6 +555,8 @@ func _test_jump() -> void:
 			inv[i] = w
 			lines.append("оружие: %s" % _iname(w))
 		for sl: String in EQ_SLOTS:
+			if sl == "pet":
+				continue
 			var it := _make_item(sl, 0)
 			if CFG.test_gear_rarity >= 0:
 				it = _make_item(sl, 0)

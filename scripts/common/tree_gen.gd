@@ -350,6 +350,43 @@ func mesh(bark: Color, leaf: Color, leaf2: Color, mat: Material) -> ArrayMesh:
 		cc[q] = k
 	return VoxGrid.greedy(g, fill, w, h, s, Vector3(-half * s, -y0, -half * s), cc, false, mat, 0.1, 0.05, 0.35)
 
+## размеры по кубикам (в метрах, от основания ствола): крона — центр и радиус по листве, высота низа/верха;
+## корни — размах коры у земли. Нужны для столкновений и чтобы кроны соседних деревьев не налезали
+var crown_c := Vector3.ZERO
+var crown_r := 0.0
+var crown_y0 := 0.0
+var crown_y1 := 0.0
+var root_r := 0.0
+var root_h := 0.0
+func measure() -> void:
+	var half := float(w) * 0.5
+	var sy := w * w
+	var lo := Vector3(INF, INF, INF)
+	var hi := Vector3(-INF, -INF, -INF)
+	root_h = r0 * d.root_height + r0 * d.root_thickness + 0.3
+	root_r = r0
+	var leaves_n := 0
+	for q in fill:
+		var v := g[q]
+		var p := Vector3((float(q % w) + 0.5 - half) * s, float(q / sy) * s + s * 0.5 - y0, (float((q / w) % w) + 0.5 - half) * s)
+		if v == 1:
+			if p.y > -0.1 and p.y < root_h:
+				root_r = maxf(root_r, Vector2(p.x, p.z).length())
+		else:
+			lo = lo.min(p)
+			hi = hi.max(p)
+			leaves_n += 1
+	if leaves_n == 0:
+		crown_c = Vector3(0, h0, 0)
+		crown_r = r0
+		crown_y0 = h0
+		crown_y1 = h0
+		return
+	crown_c = (lo + hi) * 0.5
+	crown_r = maxf(hi.x - lo.x, hi.z - lo.z) * 0.5
+	crown_y0 = lo.y
+	crown_y1 = hi.y
+
 ## освободить сетку (после того как все цвета сделаны)
 func free_grid() -> void:
 	g = PackedByteArray()

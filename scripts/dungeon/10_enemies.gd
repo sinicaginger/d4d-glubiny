@@ -204,6 +204,14 @@ func _ehp_k(lv: int) -> float:
 	var x := float(maxi(0, lv - 1))
 	return 1.0 + CFG.enemy_hp_per_floor * x + CFG.enemy_hp_quad * x * x
 
+# враг старше героя (game_config level_gap_*): по нему урон меньше (to_enemy), он бьёт больнее
+func _gap_k(elv: int, per: float, to_enemy: bool) -> float:
+	var d := clampi(elv - level, 0, CFG.level_gap_max)
+	if d <= CFG.level_gap_free:
+		return 1.0
+	var n := float(d - CFG.level_gap_free)
+	return maxf(CFG.level_gap_min, 1.0 - per * n) if to_enemy else 1.0 + per * n
+
 func _edmg_k(lv: int) -> float:
 	return 1.0 + CFG.enemy_damage_per_floor * float(maxi(0, lv - 1))
 
@@ -609,6 +617,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
 	dmg *= 1.0 - float(e.get("arm", 0.0))
 	dmg *= _prog_vs(e)
+	dmg *= _gap_k(int(e.get("lvl", floor_level)), CFG.level_gap_dmg, true)
 	if _flurry_on():
 		dmg *= CFG.flurry_damage
 	if float(e.get("stg_t", 0.0)) > 0.0:
@@ -872,6 +881,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	var alv := int(src.get("lvl", floor_level)) if not src.is_empty() else floor_level
 	var ak := CFG.armor_k * (1.0 + CFG.armor_k_per_level * float(maxi(0, alv - 1)))
 	var dmg := amount * ak / (ak + armor)
+	dmg *= _gap_k(alv, CFG.level_gap_hurt, false)
 	if timed.has("berserk"):
 		dmg *= 1.5
 	player_hp -= dmg

@@ -46,6 +46,7 @@ func _plain(v: Variant) -> Variant:
 	return v
 
 var _umb_given := false
+var _pet_given := false
 var hero_look_d := {}        # внешность героя: изменения поверх config/hero_look.tres (окно создания героя)
 var hero_name := ""
 var _need_create := false    # новый герой: после постройки мира открыть создание героя
@@ -69,7 +70,7 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given,
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given, "pet_given": _pet_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
 		"warm": need_warm, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
@@ -172,6 +173,7 @@ func _hero_load_self(h: Dictionary) -> void:
 		if RELICS.has(rid):
 			_apply_relic(rid)
 	_umb_given = bool(h.get("umb", false))
+	_pet_given = bool(h.get("pet_given", false))
 	need_warm = float(h.get("warm", 100.0))
 	need_rest = float(h.get("rest", 100.0))
 
@@ -198,6 +200,16 @@ func _world_begin() -> void:
 		if not has_u and _add_to_inv(_make_umbrella()):
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
+	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
+	if CFG.pet_on and CFG.pet_start and not _pet_given:
+		var has_p := not (equip.get("pet", {}) as Dictionary).is_empty()
+		for it: Dictionary in inv:
+			if not it.is_empty() and String(it["slot"]) == "pet":
+				has_p = true
+		if not has_p:
+			equip["pet"] = _make_pet()
+			_log("С тобой летает %s — светит в темноте (слот «Спутник» в окне героя)" % CFG.pet_name.to_lower(), Color(1.0, 0.95, 0.7))
+		_pet_given = true
 	loc = surf_loc
 	if tavern_ui == null:
 		var ps := load("res://scenes/ui/tavern_panel.tscn") as PackedScene
@@ -765,6 +777,9 @@ func _new_quest(only: Array = []) -> Dictionary:
 			var md: MaterialDef = mats[randi() % mats.size()]
 			q["mat"] = md.id
 			q["need"] = randi_range(mini(md.quest_amount.x, md.quest_amount.y), maxi(md.quest_amount.x, md.quest_amount.y))
+			var ss := _story_step()
+			if ss != null and ss.kind == 2 and ss.target == md.id:
+				q["need"] = maxi(1, ss.count)   # шаг истории «Собери …» и это задание — одно и то же, одно число
 			mul = md.quest_reward
 			tier = int(md.gather_from * 4.0)
 			if by_lv:
@@ -915,16 +930,30 @@ func _surf_gather() -> void:
 				continue
 			if not md.gather_biomes.is_empty() and not md.gather_biomes.has(_surf_biome_at(c)):
 				continue
-			var p := _cc(c)
-			if md.plant > 0:
-				p += Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
-				p.y = _surf_h(p)
-				_plant_spawn(md, p, rng, placed % 4)
-			else:
-				p.y = _surf_h(p) + 0.3
-				_drop_item(p, _mat_item(md.id))
-			surf_props[c] = "mat"
-			placed += 1
+			# кучка: сама клетка + ещё несколько свободных рядом
+			var cells: Array[Vector2i] = [c]
+			var want := rng.randi_range(mini(md.gather_cluster.x, md.gather_cluster.y), maxi(md.gather_cluster.x, md.gather_cluster.y))
+			var r := md.gather_cluster_r
+			for k in want * 6:
+				if cells.size() >= want:
+					break
+				var n := c + Vector2i(rng.randi_range(-r, r), rng.randi_range(-r, r))
+				if n in cells or n.x < 4 or n.y < 4 or n.x >= MAP_W - 4 or n.y >= MAP_H - 4:
+					continue
+				if surf_props.has(n) or not _walk(n) or _fh(n) < _wdef().water_level + 0.3 or absf(_fh(n) - _fh(c)) > 1.0:
+					continue
+				cells.append(n)
+			for cc: Vector2i in cells:
+				var p := _cc(cc)
+				if md.plant > 0:
+					p += Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
+					p.y = _surf_h(p)
+					_plant_spawn(md, p, rng, placed % 4)
+				else:
+					p.y = _surf_h(p) + 0.3
+					_drop_item(p, _mat_item(md.id))
+				surf_props[cc] = "mat"
+				placed += 1
 
 # место под цветок: ни постройки, ни дерева, ни камня рядом (иначе цветок прячется внутри модели), и не у входов/мест на карте
 func _gather_free(c: Vector2i) -> bool:
@@ -1038,7 +1067,10 @@ func _quest_hud() -> void:
 	# взятые задания — по разделам: Охота, Принести, Зачистка, Спуск
 	var by := {}
 	var order: Array[String] = []
+	var twin := _story_twin()
 	for q: Dictionary in quests:
+		if q == twin:
+			continue   # уже стоит в истории одной строкой
 		var nm := _quest_name0(q)
 		var cut := nm.find(": ")
 		var head := nm.substr(0, cut) if cut > 0 else nm
@@ -1558,6 +1590,9 @@ func _tavern_rest() -> void:
 func _open_quests(tab: int, at_board: bool, npc := "") -> void:
 	if quest_ui == null:
 		return
+	# J (не у жителя и не у доски): только взятые и сданные — вкладки «Доска» нет
+	if not at_board and npc == "" and tab == 0:
+		tab = 1
 	_quest_tab = tab
 	_quest_at_board = at_board
 	_quest_npc = npc
@@ -1587,6 +1622,10 @@ func _refresh_quests(keep := false) -> void:
 	var here := _quest_at_board or _quest_npc != ""
 	var nn := _npc_by_id(_quest_npc)
 	quest_ui.call("set_tab0", (String(nn["name"]) if not nn.is_empty() else "Доска"))
+	if quest_ui.has_method("set_tab0_shown"):
+		quest_ui.call("set_tab0_shown", here)
+	if not here and _quest_tab == 0:
+		_quest_tab = 1
 	match _quest_tab:
 		0:
 			_board_view.clear()
@@ -2471,6 +2510,24 @@ func _story_have(s: StoryStepDef) -> int:
 			return v
 	return story_n
 
+# взятое задание «Принести» того же, что просит текущий шаг «Собери …» — показываются одной строкой, с одним числом
+func _story_twin() -> Dictionary:
+	var s := _story_step()
+	if s == null or s.kind != 2:
+		return {}
+	for q: Dictionary in quests:
+		if String(q.get("kind", "")) == "gather" and String(q.get("mat", "")) == s.target:
+			return q
+	return {}
+
+func _story_need(s: StoryStepDef) -> int:
+	var n := maxi(1, s.count)
+	if s.kind == 2:
+		var tw := _story_twin()
+		if not tw.is_empty():
+			n = maxi(n, int(tw["need"]))
+	return n
+
 const STORY_ROLES := ["hunter", "herbalist", "miner", "smith", "merchant", "keeper"]
 
 # {hunter} и т. п. → «Мила, охотница»; жителей нет — просто занятие
@@ -2489,7 +2546,7 @@ func _story_check() -> void:
 		return
 	# поговорить с жителем, которого в этом мире нет (жители выключены) — шаг пропускается
 	var skip := s.kind == 0 and s.target in STORY_ROLES and _npc_of_role(s.target).is_empty() and world_on and surface
-	if not skip and _story_have(s) < maxi(1, s.count):
+	if not skip and _story_have(s) < _story_need(s):
 		return
 	_log("✔ %s" % _story_fmt(s.title), Color(0.7, 1.0, 0.7))
 	Audio.play("quest_done")
@@ -2575,7 +2632,11 @@ func _story_section() -> Dictionary:
 		var st: StoryStepDef = d.steps[k]
 		var t := _story_fmt(st.title)
 		if k == story_i:
-			var need := maxi(1, st.count)
+			var need := _story_need(st)
+			var twin := _story_twin()
+			if not twin.is_empty() and bool(twin.get("done", false)):
+				lines.append({"text": "Сдать задание: %s" % _quest_giver_name(twin), "state": 4})
+				continue
 			if need > 1 or st.kind == 2:
 				t += " — %d/%d" % [mini(_story_have(st), need), need]
 			if st.kind == 4:
@@ -2876,4 +2937,75 @@ func _wx_slip(delta: float) -> float:
 			if CFG.text_popups:
 				_popup(player.global_position + Vector3(0, 1.2, 0), "скользко!", Color(0.7, 0.85, 1.0))
 	return 0.0
+
+# ───── СПУТНИК (слот «Спутник», game_config «Спутник»): шарик из кубиков летает рядом и светит ─────
+
+var _pet: Node3D = null
+var _pet_light: OmniLight3D = null
+var _pet_t := 0.0
+func _pet_tick(delta: float) -> void:
+	var it: Dictionary = equip.get("pet", {})
+	var want := CFG.pet_on and String(it.get("pet", "")) == "orb" and scr != "create" and not Game.menu_bg and player != null
+	if not want:
+		if _pet != null:
+			_pet.queue_free()
+			_pet = null
+		return
+	if _pet == null or not is_instance_valid(_pet):
+		_pet = _pet_build()
+		world_root.add_child(_pet)
+		_pet.global_position = player.global_position + Vector3(0, CFG.pet_height, 0)
+	_pet_t += delta
+	# место: сбоку-сзади героя, покачивается; догоняет плавно
+	var yaw := orb_yaw if tp_on else player.rotation.y
+	var side := Vector3(cos(yaw), 0, -sin(yaw))
+	var back := Vector3(sin(yaw), 0, cos(yaw))
+	var tgt := player.global_position + side * CFG.pet_side + back * CFG.pet_back + Vector3(0, CFG.pet_height + sin(_pet_t * CFG.pet_bob_speed) * CFG.pet_bob, 0)
+	var d := tgt - _pet.global_position
+	if d.length() > 25.0:
+		_pet.global_position = tgt
+	else:
+		_pet.global_position += d * clampf(CFG.pet_follow * delta, 0.0, 1.0)
+	_pet.rotation.y += delta * CFG.pet_spin
+	# свет: днём слабее (pet_day_light), ночью и в пещерах — полный
+	var night := 1.0
+	if surface and has_method("_phase_name"):
+		var h := fmod(day_time * 24.0, 24.0)
+		night = 0.0 if (h > 7.0 and h < 19.0) else 1.0
+	_pet_light.light_energy = lerpf(CFG.pet_light * CFG.pet_day_light, CFG.pet_light, night if surface else 1.0)
+	_pet_light.omni_range = CFG.pet_light_range
+	_pet_light.light_color = CFG.pet_color.lerp(Color.WHITE, 0.5)
+
+func _pet_build() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Pet"
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = CFG.pet_color
+	mat.emission_enabled = true
+	mat.emission = CFG.pet_color
+	mat.emission_energy_multiplier = CFG.pet_glow
+	var core := StandardMaterial3D.new()
+	core.albedo_color = CFG.pet_color.lightened(0.6)
+	core.emission_enabled = true
+	core.emission = CFG.pet_color.lightened(0.6)
+	core.emission_energy_multiplier = CFG.pet_glow * 1.5
+	# шарик из кубиков: 3×3×3 без углов
+	var v := CFG.pet_size / 3.0
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE * v
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				if absi(x) + absi(y) + absi(z) >= 3:
+					continue
+				var mi := MeshInstance3D.new()
+				mi.mesh = bm
+				mi.material_override = core if (x == 0 and y == 0 and z == 0) else mat
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.position = Vector3(x, y, z) * v
+				root.add_child(mi)
+	_pet_light = OmniLight3D.new()
+	_pet_light.shadow_enabled = CFG.pet_shadows
+	root.add_child(_pet_light)
+	return root
 

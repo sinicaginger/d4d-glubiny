@@ -18,7 +18,9 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var drop_chance := 0.4       ## шанс выпасть с одного врага
 
 @export_group("На земле (надмир)")
-@export_range(0, 200) var gather_count := 0                ## сколько лежит по миру (0 — не лежит)
+@export_range(0, 400) var gather_count := 0                ## сколько лежит по миру (0 — не лежит)
+@export var gather_cluster := Vector2i(1, 1)               ## растут кучками: от и до штук рядом (1,1 — по одному)
+@export_range(1, 4) var gather_cluster_r := 2              ## радиус кучки, клеток
 ## в каких биомах (перетащи биомы из world.tres или земель); пусто — в любых
 @export var gather_biomes: Array[SurfaceBiomeDef] = []
 @export_range(0.0, 1.0, 0.01) var gather_from := 0.0       ## не ближе к дому, чем эта доля пути до края карты
