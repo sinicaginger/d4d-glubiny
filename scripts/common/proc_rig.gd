@@ -56,11 +56,28 @@ extends Node3D
 @export_range(0.0, 0.6, 0.01) var climb_wall := 0.22      ## ступни и руки ближе к стене (вперёд), м
 @export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
 @export_group("Сидя (X)")
-@export_range(0.0, 0.6, 0.01) var sit_height := 0.16    ## высота таза над землёй сидя, м
-@export_range(0.1, 0.9, 0.01) var sit_feet := 0.42      ## насколько ступни впереди таза, м
-@export_range(0.0, 0.4, 0.01) var sit_spread := 0.08    ## ступни шире, м
-@export_range(-0.6, 0.6, 0.01) var sit_lean := -0.12    ## наклон корпуса (минус — назад, опереться)
-@export_range(0.0, 1.6, 0.05) var sit_arms := 0.7       ## руки вперёд — на колени, рад
+@export_range(0.0, 0.6, 0.01) var sit_height := 0.08    ## высота таза над землёй сидя, м
+@export_range(-0.8, 0.6, 0.01) var sit_lean := -0.35    ## наклон корпуса вперёд/назад (минус — назад, опереться)
+@export_range(-0.6, 0.6, 0.01) var sit_tilt := 0.22     ## наклон корпуса вбок (плюс — к правой руке)
+@export_subgroup("Левая нога")
+@export_range(0.0, 1.0, 0.01) var sit_leg_l_fwd := 0.3   ## ступня впереди таза, м (больше — нога вытянута)
+@export_range(-0.3, 0.4, 0.01) var sit_leg_l_side := 0.1 ## ступня в сторону, м
+@export_range(0.0, 0.5, 0.01) var sit_leg_l_up := 0.0    ## ступня над землёй, м
+@export_range(-1.0, 1.0, 0.05) var sit_leg_l_knee := 0.0 ## колено наружу (+) / внутрь (−)
+@export_subgroup("Правая нога")
+@export_range(0.0, 1.0, 0.01) var sit_leg_r_fwd := 0.85
+@export_range(-0.3, 0.4, 0.01) var sit_leg_r_side := 0.06
+@export_range(0.0, 0.5, 0.01) var sit_leg_r_up := 0.0
+@export_range(-1.0, 1.0, 0.05) var sit_leg_r_knee := 0.0
+@export_subgroup("Левая рука")
+@export_range(-3.2, 3.2, 0.05) var sit_arm_l_fwd := 0.9  ## рука вперёд (+) / назад (−), рад
+@export_range(-1.6, 1.6, 0.05) var sit_arm_l_side := 0.1 ## рука в сторону от тела, рад
+@export_range(0.0, 2.5, 0.05) var sit_arm_l_bend := 0.8  ## сгиб локтя, рад
+@export_subgroup("Правая рука")
+@export_range(-3.2, 3.2, 0.05) var sit_arm_r_fwd := -0.45
+@export_range(-1.6, 1.6, 0.05) var sit_arm_r_side := 0.35
+@export_range(0.0, 2.5, 0.05) var sit_arm_r_bend := 0.0
+@export_subgroup("")
 @export_range(0.5, 10.0, 0.1) var sit_speed := 3.0      ## как быстро садится и встаёт
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
@@ -434,25 +451,37 @@ func _pose_sit(k: float) -> void:
 	var spine: int = _b["spine"]
 	if spine >= 0:
 		var sg := _gp(spine)
-		sg.basis = Basis(Vector3.RIGHT, sit_lean * sgn * k) * sg.basis
+		sg.basis = Basis(fwd, -sit_tilt * sgn * k) * Basis(Vector3.RIGHT, sit_lean * sgn * k) * sg.basis
 		_set_g(spine, sg)
+	# каждая нога и рука — свои поля (левая/правая — со стороны самого героя)
 	for leg: Dictionary in _legs:
 		var rf := skel.get_bone_global_rest(int(leg["foot"])).origin
 		var side := 1.0 if rf.x > 0.0 else -1.0
-		var seat := Vector3(rf.x + side * sit_spread / sc, rf.y + _ankle(leg) / sc * 0.0, rf.z) + fwd * (sit_feet / sc)
+		var lft := (side > 0.0) == front_z   # у модели, смотрящей в +Z, её левая сторона — +X
+		var lf: float = sit_leg_l_fwd if lft else sit_leg_r_fwd
+		var ls: float = sit_leg_l_side if lft else sit_leg_r_side
+		var lu: float = sit_leg_l_up if lft else sit_leg_r_up
+		var kn: float = sit_leg_l_knee if lft else sit_leg_r_knee
+		var seat := Vector3(rf.x + side * ls / sc, rf.y + lu / sc, rf.z) + fwd * (lf / sc)
 		var stand: Vector3 = inv * ((leg["planted"] as Vector3) + Vector3.UP * _ankle(leg))
-		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), stand.lerp(seat, k), (fwd + Vector3.UP).normalized())
+		var pole := (fwd + Vector3.UP + Vector3(side * kn, 0, 0)).normalized()
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), stand.lerp(seat, k), pole)
 	for sd in ["l", "r"]:
 		var arm: int = _b["arm_" + sd]
 		if arm < 0:
 			continue
 		var ag := _gp(arm)
-		ag.basis = Basis(Vector3.RIGHT, -sit_arms * sgn * k) * ag.basis
+		var aside := 1.0 if skel.get_bone_global_rest(arm).origin.x > 0.0 else -1.0
+		var lft := (aside > 0.0) == front_z
+		var af: float = sit_arm_l_fwd if lft else sit_arm_r_fwd
+		var asd: float = sit_arm_l_side if lft else sit_arm_r_side
+		var ab: float = sit_arm_l_bend if lft else sit_arm_r_bend
+		ag.basis = Basis(Vector3(0, 0, 1), asd * aside * k) * Basis(Vector3.RIGHT, -af * sgn * k) * ag.basis
 		_set_g(arm, ag)
 		var fa: int = _b["forearm_" + sd]
 		if fa >= 0:
 			var fg := _gp(fa)
-			fg.basis = Basis(Vector3.RIGHT, -(0.25 + 0.35 * k) * sgn) * fg.basis
+			fg.basis = Basis(Vector3.RIGHT, -ab * sgn * k) * fg.basis
 			_set_g(fa, fg)
 
 # поза на стене: руки над головой перехватываются по очереди, ноги по очереди подтягиваются, корпус у стены
