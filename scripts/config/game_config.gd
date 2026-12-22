@@ -85,6 +85,12 @@ extends Resource
 @export var show_hotbar := false                  ## ряд из 10 слотов внизу экрана (клавиши 1–9 и 0 работают всегда)
 @export var perks_enabled := false                 ## улучшения за золото между забегами (выкл — пункта «Улучшения» нет, купленные не действуют)
 @export var menu_descent := false                 ## фон меню — спуск по колодцу (выкл — тёмный фон)
+## ТЕСТ ВИДА: герой из плоских картинок — каждая часть (голова, тело, руки, ноги…) рисуется той стороной,
+## с которой на неё смотришь (спереди / сзади / слева / справа). Свои картинки клади в hero_sprites_folder
+## как <часть>_<сторона>.png (head_front.png, chest_left.png… 1 пиксель = 1 кубик героя, середина = середина части);
+## каких нет — снимаются с кубиков сами. Имена частей = имена костей (hips, spine, chest, head, upper_arm_l, forearm_l, hand_l, thigh_l, shin_l, foot_l…)
+@export var hero_sprites := false
+@export_dir var hero_sprites_folder := "res://sprites/hero_parts/"
 @export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
 @export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
 @export_range(0.5, 3.0, 0.05) var hero_portrait_zoom := 1.15
@@ -611,7 +617,7 @@ extends Resource
 @export var pet_name := "Светлячок"
 @export var pet_color := Color(1.0, 0.86, 0.45)
 @export_range(0.1, 1.0, 0.02) var pet_size := 0.3          ## размер шарика, м
-@export_range(0.0, 8.0, 0.1) var pet_glow := 1.0           ## свечение самих кубиков
+@export_range(0.0, 8.0, 0.1) var pet_glow := 0.4           ## свечение самих кубиков
 @export_range(0.0, 8.0, 0.1) var pet_light := 5.0          ## яркость света ночью и в пещерах
 @export_range(0.0, 1.0, 0.05) var pet_day_light := 0.15    ## днём — такая доля
 @export_range(1.0, 30.0, 0.5) var pet_light_range := 12.0  ## дальность света, м

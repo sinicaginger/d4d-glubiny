@@ -2419,7 +2419,7 @@ func _hero_relook() -> void:
 	var model := tp_root.get_node_or_null("Model")
 	var look := _hero_look()
 	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
-		HeroVox.apply(model, look, _vs_material(true))
+		HeroVox.apply(model, look, _vs_material(true), CFG.hero_sprites, CFG.hero_sprites_folder)
 
 # камера спереди: герой в левой части экрана, справа — окно
 func _create_camera() -> void:

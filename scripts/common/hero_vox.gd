@@ -75,7 +75,8 @@ static func _bone_y(sk: Skeleton3D, name: String) -> Vector3:
 	return sk.get_bone_global_rest(i).origin if i >= 0 else Vector3.ZERO
 
 ## применить к модели (корень hero_rig). Можно звать много раз — старые кубики заменяются
-static func apply(model: Node, d: HeroLookDef, mat: Material) -> void:
+## sprites — вместо кубиков плоские картинки частей (PartSprite, game_config hero_sprites); folder — свои картинки
+static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/") -> void:
 	var sk := _find_skel(model)
 	if sk == null:
 		return
@@ -98,9 +99,33 @@ static func apply(model: Node, d: HeroLookDef, mat: Material) -> void:
 		if done.has(bn):
 			continue
 		done[bn] = true
+		var g := _part(sk, bn, d)
+		if sprites:
+			if g == null:
+				continue
+			var sh := PartSprite.shoot(g, cols, 0.0 if d.minimal else d.shade)
+			if sh.is_empty():
+				continue
+			var ps := PartSprite.new()
+			ps.name = "HeroVox"
+			ps.pixel_size = g.s
+			ps.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			ps.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+			ps.shaded = true
+			ps.double_sided = true
+			ps.position = sh["center"]
+			var part := bn.to_lower().replace(".", "_")
+			var sd: Dictionary = sh["sides"]
+			for k: String in sd.keys():
+				var own := folder.path_join("%s_%s.png" % [part, k])
+				if ResourceLoader.exists(own):
+					sd[k] = load(own)
+			ps.sides = sd
+			ps.texture = sd["front"]
+			ba.add_child(ps)
+			continue
 		var mi := MeshInstance3D.new()
 		mi.name = "HeroVox"
-		var g := _part(sk, bn, d)
 		if g != null:
 			mi.mesh = g.mesh(cols, mat, 0.0 if d.minimal else d.shade, false)
 		if mi.mesh == null:
