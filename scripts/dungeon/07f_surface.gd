@@ -2696,6 +2696,9 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 			var c := v + Vector2i(int(round(cos(ang) * rr)), int(round(sin(ang) * rr)))
 			if absf(_fh(c) - vy) > 1.0 or pool_map[_idx(c.x, c.y)] == 1:
 				continue
+			# не на месте появления героя (там же стоит окно создания персонажа)
+			if Vector2(c - (village_cell + Vector2i(0, 3))).length() < 3.5:
+				continue
 			var ok := true
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):

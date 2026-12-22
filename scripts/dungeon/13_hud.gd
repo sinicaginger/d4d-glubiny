@@ -398,10 +398,22 @@ func _draw_map(s: Vector2) -> void:
 	var clip := Rect2(Vector2(s.x - 202.0, 18.0), Vector2(184, 184))
 	if big_map:
 		# большая карта — кусок мира вокруг героя (колесо мыши — ближе/дальше), а не весь мир в 1 пиксель на клетку
+		var whole := float(maxi(MAP_W, MAP_H))
 		if _map_view <= 0.0:
-			_map_view = float(mini(MAP_W, CFG.map_view_cells))
-		var across := clampf(_map_view, 24.0, float(maxi(MAP_W, MAP_H)))
+			_map_view = float(CFG.map_view_cells) if CFG.map_view_cells > 0 else whole
+		var across := clampf(_map_view, float(CFG.map_zoom_min), whole)
 		cell_px = minf(s.x, s.y) * 0.85 / across
+		if across >= whole:
+			# весь мир, как раньше: целое число пикселей на клетку, по центру экрана
+			cell_px = maxf(1.0, floorf(cell_px)) if CFG.map_pixel_snap else cell_px
+		_map_cell_px = cell_px
+	if big_map and _map_view >= float(maxi(MAP_W, MAP_H)):
+		origin = s * 0.5 - Vector2(MAP_W, MAP_H) * cell_px * 0.5
+		var mr0 := Rect2(origin - Vector2(8, 8), Vector2(MAP_W, MAP_H) * cell_px + Vector2(16, 16))
+		_map_bg = [mr0, true]
+		clip = Rect2(origin, Vector2(MAP_W, MAP_H) * cell_px)
+	elif big_map:
+		var across := minf(s.x, s.y) * 0.85 / cell_px
 		var lw := 270.0 if CFG.map_legend else 0.0   # справа место под легенду
 		var cw := minf(float(MAP_W), (s.x * 0.94 - lw) / cell_px)
 		var ch := minf(float(MAP_H), across)
@@ -490,7 +502,7 @@ func _draw_map(s: Vector2) -> void:
 		if ik == "door":
 			continue
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
-		_map_icon(p2, ik, CFG.map_icon_big * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
+		_map_icon(p2, ik, _map_ic_big() * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
 		_icons_seen[ik] = true
 	if not surface and CFG.climb_glow:
 		# лианы и лестницы на уступах: чёрточка вдоль стены уступа
@@ -514,7 +526,7 @@ func _draw_map(s: Vector2) -> void:
 			if not clip.has_point(p3):
 				continue
 			var done := poi_done.has(String(mk.get("poi", "-"))) or bool(mk.get("done", false))
-			var r3 := CFG.map_icon_big if big_map else CFG.map_icon_mini
+			var r3 := _map_ic_big() * 1.15 if big_map else CFG.map_icon_mini
 			var mkk := String(mk["kind"])
 			if mkk == "village" and not _village_saved(int(mk["village"])):
 				done = true
@@ -542,7 +554,7 @@ func _draw_map(s: Vector2) -> void:
 	var f := _look_flat()
 	var fd := Vector2(f.x, f.z)
 	var sd := Vector2(-fd.y, fd.x)
-	var sz := maxf(CFG.map_icon_big if big_map else 5.0, cell_px * 1.2)
+	var sz := maxf(_map_ic_big() if big_map else 5.0, cell_px * 1.2)
 	overlay.draw_colored_polygon(PackedVector2Array([pp + fd * sz, pp - fd * sz * 0.6 + sd * sz * 0.6, pp - fd * sz * 0.6 - sd * sz * 0.6]), Color(1.0, 0.3, 0.2))
 	if big_map and not _map_sil:
 		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
@@ -563,6 +575,11 @@ const MAP_ICONS := {
 const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
 var _icons_seen := {}
 var _map_view := 0.0   # большая карта: сколько клеток видно поперёк (колесо мыши)
+var _map_cell_px := 4.0
+
+# значки на большой карте: свой размер (game_config map_icon_big) или 0 — как раньше, по размеру клетки
+func _map_ic_big() -> float:
+	return CFG.map_icon_big if CFG.map_icon_big > 0.0 else maxf(3.0, _map_cell_px * 1.1)
 
 func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 	var k := String(MAP_ALIAS.get(kind, kind))

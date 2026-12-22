@@ -268,7 +268,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN) and big_map:
 			# большая карта: колесо — приблизить / отдалить
-			set("_map_view", clampf(float(get("_map_view")) * (0.8 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25), 24.0, float(MAP_W)))
+			var whole := float(maxi(MAP_W, MAP_H))
+			var k := CFG.map_zoom_step if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / CFG.map_zoom_step
+			var v := clampf(float(get("_map_view")) * k, float(CFG.map_zoom_min), whole)
+			if v > whole * 0.92:
+				v = whole   # почти весь — сразу весь мир (как раньше, по центру)
+			set("_map_view", v)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			hot_sel = posmod(hot_sel + (1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), HOTBAR)
 			_recalc()
