@@ -16,6 +16,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Game.leave_world()   # вернулись из мира — он сохранён
 	Audio.set_context("menu", "")
+	_backdrop()
 	%Play.pressed.connect(func() -> void: Game.go(play_scene))
 	%Play.visible = show_dungeon_button
 	_world_buttons()
@@ -27,6 +28,16 @@ func _ready() -> void:
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
 	_back()
+
+# живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
+# Ставится сразу над тёмной заливкой: картинка %Background (если задашь), логотипы и кнопки — поверх.
+func _backdrop() -> void:
+	if not Game.cfg.menu_backdrop or not ResourceLoader.exists("res://scenes/ui/menu_backdrop.tscn"):
+		return
+	var bd := (load("res://scenes/ui/menu_backdrop.tscn") as PackedScene).instantiate()
+	add_child(bd)
+	var bc := get_node_or_null("BackgroundColor")
+	move_child(bd, bc.get_index() + 1 if bc != null else 0)
 
 # «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
 # Герои отдельно от миров: создал мир → выбрал (или создал) героя; любой герой входит в любой мир.

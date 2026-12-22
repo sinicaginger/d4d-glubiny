@@ -56,6 +56,7 @@ extends Resource
 @export var show_hotbar := false                  ## ряд из 10 слотов внизу экрана (клавиши 1–9 и 0 работают всегда)
 @export var perks_enabled := false                 ## улучшения за золото между забегами (выкл — пункта «Улучшения» нет, купленные не действуют)
 @export var menu_descent := false                 ## фон меню — спуск по колодцу (выкл — тёмный фон)
+@export var menu_backdrop := true                 ## фон меню — живая поляна (scenes/ui/menu_backdrop.tscn: трава, цветы, деревья, небо; всё крутится в этой сцене)
 ## Шрифт интерфейса: Cormorant Garamond (как в dream-fields) или прежний стандартный шрифт Godot с прежними размерами
 ## Лимит кадров в секунду (0 — без лимита; на Mac с vsync обычно 60/120)
 @export_range(0, 360, 1) var fps_limit := 0
