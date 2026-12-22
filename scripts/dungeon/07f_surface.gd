@@ -1300,6 +1300,14 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 	var sv: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
 	var sn: PackedVector3Array = src[Mesh.ARRAY_NORMAL]
 	var si: PackedInt32Array = src[Mesh.ARRAY_INDEX]
+	# мелкие бугры (их ~2/3 всех шаров) — шары попроще: издали разницы нет, граней вдвое меньше
+	var sp2 := SphereMesh.new()
+	sp2.radius = 1.0
+	sp2.height = 2.0
+	var det2 := maxi(6, int(round(float(det) * _wdef().cloud_detail_small)))
+	sp2.radial_segments = det2
+	sp2.rings = maxi(3, det2 / 2)
+	var src2 := sp2.get_mesh_arrays()
 	var puffs: Array = []
 	var big := rng.randf_range(14.0, 24.0) * size
 	var half := big * rng.randf_range(1.6, 2.6)
@@ -1342,22 +1350,26 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 				break
 		if inside:
 			continue
+		var small := pi >= base_n
+		var sv_: PackedVector3Array = src2[Mesh.ARRAY_VERTEX] if small else sv
+		var sn_: PackedVector3Array = src2[Mesh.ARRAY_NORMAL] if small else sn
+		var si_: PackedInt32Array = src2[Mesh.ARRAY_INDEX] if small else si
 		var base := vv.size()
-		for j in sv.size():
-			var v := c + sv[j] * r
-			var nr := sn[j]
+		for j in sv_.size():
+			var v := c + sv_[j] * r
+			var nr := sn_[j]
 			if v.y < 0.0:   # ровное дно
 				v.y = 0.0
 				nr = Vector3.DOWN
 			vv.append(v)
 			nn.append(nr)
-		for j in range(0, si.size(), 3):
+		for j in range(0, si_.size(), 3):
 			# треугольник целиком ниже дна — вместо него плоская крышка снизу
-			if c.y + sv[si[j]].y * r < 0.0 and c.y + sv[si[j + 1]].y * r < 0.0 and c.y + sv[si[j + 2]].y * r < 0.0:
+			if c.y + sv_[si_[j]].y * r < 0.0 and c.y + sv_[si_[j + 1]].y * r < 0.0 and c.y + sv_[si_[j + 2]].y * r < 0.0:
 				continue
-			ii.append(base + si[j])
-			ii.append(base + si[j + 1])
-			ii.append(base + si[j + 2])
+			ii.append(base + si_[j])
+			ii.append(base + si_[j + 1])
+			ii.append(base + si_[j + 2])
 		if c.y < r:
 			var cr := sqrt(r * r - c.y * c.y)
 			var b0 := vv.size()
@@ -4335,12 +4347,17 @@ func _surf_trees() -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			if pair[1] != null:
+				# смена подробности — плавным растворением (world «Деревья» → tree_lod_fade), а не скачком
+				var fade: bool = wd.get("tree_lod_fade") != false
+				var mg := float(wd.get("tree_lod_margin")) if wd.get("tree_lod_margin") != null else 8.0
+				if fade:
+					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 				if i == 0:
 					mmi.visibility_range_end = lod_m
-					mmi.visibility_range_end_margin = 4.0
+					mmi.visibility_range_end_margin = mg
 				else:
 					mmi.visibility_range_begin = lod_m
-					mmi.visibility_range_begin_margin = 4.0
+					mmi.visibility_range_begin_margin = mg
 					if wd.get("tree_far_shadow") != true:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world_root.add_child(mmi)
