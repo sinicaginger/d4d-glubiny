@@ -458,17 +458,12 @@ func _draw_map(s: Vector2) -> void:
 		var p2 := origin + (Vector2(ic) + Vector2(0.5, 0.5)) * cell_px
 		if not big_map and not clip.has_point(p2):
 			continue
-		var kc := Color(1.0, 0.85, 0.2)
-		match String(it["kind"]):
-			"stairs", "exit": kc = Color(0.3, 1.0, 0.5)
-			"merchant": kc = Color(0.5, 0.7, 1.0)
-			"item": kc = Color(0.9, 0.9, 0.9)
-			"door": continue
-			"altar": kc = Color(1.0, 0.4, 1.0) if not bool(it["taken"]) else Color(0.4, 0.3, 0.4)
-			"chest":
-				if bool(it["open"]):
-					kc = Color(0.45, 0.4, 0.3)
-		overlay.draw_circle(p2, maxf(2.0, cell_px * 0.6), kc)
+		var ik := String(it["kind"])
+		if ik == "door":
+			continue
+		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
+		_map_icon(p2, ik, maxf(3.0, cell_px * (1.1 if big_map else 0.9)), idone)
+		_icons_seen[ik] = true
 	if not surface and CFG.climb_glow:
 		# лианы и лестницы на уступах: чёрточка вдоль стены уступа
 		for cz: Dictionary in climbs:
@@ -490,28 +485,19 @@ func _draw_map(s: Vector2) -> void:
 			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
 			if not big_map and not clip.has_point(p3):
 				continue
-			var done := poi_done.has(String(mk.get("poi", "-")))
+			var done := poi_done.has(String(mk.get("poi", "-"))) or bool(mk.get("done", false))
 			var r3 := maxf(3.0, cell_px * 1.1)
-			match String(mk["kind"]):
-				"cave":
-					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3), Vector2(r3, r3) * 2.0), Color(0.1, 0.05, 0.12))
-					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3), Vector2(r3, r3) * 2.0), Color(0.85, 0.6, 1.0), false, 1.0)
-				"tower":
-					overlay.draw_colored_polygon(PackedVector2Array([p3 + Vector2(0, -r3 * 1.3), p3 + Vector2(r3, r3), p3 + Vector2(-r3, r3)]),
-						Color(1, 1, 1) if not bool(mk.get("done", false)) else Color(0.6, 0.6, 0.6))
-				"shrine":
-					overlay.draw_circle(p3, r3 * 0.8, Color(0.4, 0.95, 1.0) if not done else Color(0.4, 0.45, 0.5))
-				"village":
-					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3), Vector2(r3, r3) * 2.0), Color(1.0, 0.85, 0.4) if _village_saved(int(mk["village"])) else Color(0.6, 0.5, 0.3))
-				"boss":
-					if not done:
-						overlay.draw_circle(p3, r3 * 1.2, Color(0.9, 0.1, 0.1))
-						overlay.draw_circle(p3, r3 * 0.5, Color(1, 1, 1))
-				"wtower":
-					overlay.draw_circle(p3, r3 * 1.6, Color(0.6, 0.3, 1.0))
-					overlay.draw_circle(p3, r3 * 0.7, Color(0.1, 0.0, 0.15))
-				"ruin":
-					overlay.draw_rect(Rect2(p3 - Vector2(r3, r3) * 0.8, Vector2(r3, r3) * 1.6), Color(0.85, 0.55, 0.3) if not done else Color(0.45, 0.38, 0.3), false, 2.0)
+			var mkk := String(mk["kind"])
+			if mkk == "village" and not _village_saved(int(mk["village"])):
+				done = true
+			_map_icon(p3, mkk, r3 * 1.25, done)
+			_icons_seen[mkk] = true
+			if big_map:
+				var nm := _map_mark_name(mk)
+				if nm != "":
+					_txt(p3 + Vector2(r3 * 1.6, -r3 * 1.6 - 9.0), nm, 13, Color(1, 1, 1, 0.9))
+	if big_map and CFG.map_legend:
+		_map_legend(s)
 	if surface and _story_cell.x >= 0:
 		# цель вводной цепочки (config/story.tres): пульсирующее кольцо; на мини-карте за краем — у края
 		var ps := origin + (Vector2(_story_cell) + Vector2(0.5, 0.5)) * cell_px
@@ -532,6 +518,138 @@ func _draw_map(s: Vector2) -> void:
 	overlay.draw_colored_polygon(PackedVector2Array([pp + fd * sz, pp - fd * sz * 0.6 + sd * sz * 0.6, pp - fd * sz * 0.6 - sd * sz * 0.6]), Color(1.0, 0.3, 0.2))
 	if big_map and not _map_sil:
 		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+
+# ───── ЗНАЧКИ КАРТЫ ─────
+# У каждого вида места своя форма (видно и на мини-карте), на большой карте — подписи и легенда.
+const MAP_ICONS := {
+	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
+	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
+	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
+	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)],
+	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
+	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
+	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
+	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
+	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
+}
+const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
+var _icons_seen := {}
+
+func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
+	var k := String(MAP_ALIAS.get(kind, kind))
+	var col: Color = (MAP_ICONS[k][1] as Color) if MAP_ICONS.has(k) else Color(1.0, 0.85, 0.2)
+	if done:
+		col = Color(col.r, col.g, col.b).lerp(Color(0.45, 0.42, 0.4), 0.7)
+	var ol := Color(0, 0, 0, 0.75)
+	var poly := PackedVector2Array()
+	match k:
+		"chest":   # сундучок: короб и крышка
+			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
+			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
+			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"plant":   # цветок-ромбик
+			r *= 0.7
+			poly = PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)])
+		"npc", "merchant", "elder":   # человечек: голова и плечи
+			overlay.draw_circle(p + Vector2(0, -r * 0.55), r * 0.6, ol)
+			overlay.draw_circle(p + Vector2(0, r * 0.55), r * 0.85, ol)
+			overlay.draw_circle(p + Vector2(0, r * 0.6), r * 0.62, col)
+			overlay.draw_circle(p + Vector2(0, -r * 0.55), r * 0.42, col)
+			if k == "merchant":
+				overlay.draw_circle(p + Vector2(r * 0.85, -r * 0.7), r * 0.4, Color(1.0, 0.85, 0.2))
+			elif k == "elder":
+				overlay.draw_circle(p + Vector2(0, -r * 1.25), r * 0.25, Color(1, 1, 1))
+			return
+		"campfire":   # язычок пламени
+			poly = PackedVector2Array([p + Vector2(0, -r * 1.2), p + Vector2(r * 0.8, r * 0.3), p + Vector2(0, r * 0.9), p + Vector2(-r * 0.8, r * 0.3)])
+		"tavern", "village":   # домик
+			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r, -r * 0.2), p + Vector2(r, r * 0.9), p + Vector2(-r, r * 0.9), p + Vector2(-r, -r * 0.2)])
+		"mount":   # птица-галочка
+			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.3), p + Vector2(0, r * 0.4), p + Vector2(r, -r * 0.3)]), ol, r * 0.7)
+			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.3), p + Vector2(0, r * 0.4), p + Vector2(r, -r * 0.3)]), col, r * 0.4)
+			return
+		"altar":
+			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r * 0.7, 0), p + Vector2(0, r * 1.1), p + Vector2(-r * 0.7, 0)])
+		"stairs":   # стрелка вниз
+			poly = PackedVector2Array([p + Vector2(-r, -r * 0.6), p + Vector2(r, -r * 0.6), p + Vector2(0, r)])
+		"cave":   # тёмный вход-арка
+			overlay.draw_circle(p, r * 1.15, ol)
+			overlay.draw_circle(p, r * 0.95, col)
+			overlay.draw_rect(Rect2(p + Vector2(-r * 0.45, -r * 0.2), Vector2(r * 0.9, r * 0.8)), Color(0.08, 0.04, 0.1))
+			overlay.draw_circle(p + Vector2(0, -r * 0.2), r * 0.45, Color(0.08, 0.04, 0.1))
+			return
+		"tower":
+			poly = PackedVector2Array([p + Vector2(0, -r * 1.3), p + Vector2(r, r), p + Vector2(-r, r)])
+		"shrine":   # звёздочка
+			for a in 10:
+				var ang := float(a) / 10.0 * TAU - PI * 0.5
+				poly.append(p + Vector2(cos(ang), sin(ang)) * r * (1.15 if a % 2 == 0 else 0.5))
+		"boss":   # череп-круг с глазами
+			overlay.draw_circle(p, r * 1.25, ol)
+			overlay.draw_circle(p, r * 1.05, col)
+			overlay.draw_circle(p + Vector2(-r * 0.38, -r * 0.1), r * 0.25, Color(0, 0, 0))
+			overlay.draw_circle(p + Vector2(r * 0.38, -r * 0.1), r * 0.25, Color(0, 0, 0))
+			return
+		"wtower":
+			overlay.draw_circle(p, r * 1.6, ol)
+			overlay.draw_circle(p, r * 1.4, col)
+			overlay.draw_circle(p, r * 0.6, Color(0.1, 0.0, 0.15))
+			return
+		"ruin":   # обломок: квадрат с выщербиной
+			poly = PackedVector2Array([p + Vector2(-r, -r * 0.4), p + Vector2(-r * 0.2, -r), p + Vector2(r, -r * 0.6), p + Vector2(r, r), p + Vector2(-r, r)])
+		_:
+			overlay.draw_circle(p, r * 0.8, ol)
+			overlay.draw_circle(p, r * 0.6, col)
+			return
+	# обводка контура: тот же многоугольник чуть больше
+	var c0 := Vector2.ZERO
+	for q in poly:
+		c0 += q
+	c0 /= float(poly.size())
+	var big := PackedVector2Array()
+	for q in poly:
+		big.append(c0 + (q - c0) * 1.0 + (q - c0).normalized() * maxf(1.2, r * 0.3))
+	overlay.draw_colored_polygon(big, ol)
+	overlay.draw_colored_polygon(poly, col)
+
+func _map_mark_name(mk: Dictionary) -> String:
+	match String(mk["kind"]):
+		"village":
+			var vi := int(mk["village"])
+			return String((surf_villages[vi] as Dictionary).get("name", "")) if vi < surf_villages.size() else ""
+		"cave":
+			for cv: Dictionary in surf_caves:
+				if cv["cell"] == mk["cell"] and cv.has("it"):
+					var lc: Dictionary = (cv["it"] as Dictionary).get("loc", {})
+					return "%s · ур. %d" % [String(lc.get("name", "Пещера")), _land_level(mk["cell"])]
+		"boss":
+			return "Босс · ур. %d" % _land_level(mk["cell"])
+		"wtower":
+			return "Башня колдуна"
+	return ""
+
+# легенда большой карты: только то, что на ней уже встречалось
+func _map_legend(s: Vector2) -> void:
+	var rows: Array = []
+	for k: String in MAP_ICONS:
+		if _icons_seen.has(k):
+			rows.append(k)
+	for k: String in MAP_ALIAS:
+		if _icons_seen.has(k) and not rows.has(MAP_ALIAS[k]):
+			rows.append(MAP_ALIAS[k])
+	if rows.is_empty():
+		return
+	var mr: Rect2 = _map_bg[0] if _map_bg.size() > 0 and _map_bg[0] is Rect2 else Rect2(Vector2.ZERO, s)
+	var x := mr.end.x + 28.0
+	if x + 230.0 > s.x:
+		x = 24.0
+	var y := mr.position.y + 10.0
+	overlay.draw_rect(Rect2(Vector2(x - 12.0, y - 12.0), Vector2(230, float(rows.size()) * 22.0 + 16.0)), Color(0, 0, 0, 0.45))
+	for k: String in rows:
+		_map_icon(Vector2(x, y + 9.0), k, 6.0)
+		_txt(Vector2(x + 16.0, y), String(MAP_ICONS[k][0]), 14, Color(1, 1, 1, 0.9))
+		y += 22.0
 
 func _set_menu(labels: Array, ids: Array) -> void:
 	menu.clear()
