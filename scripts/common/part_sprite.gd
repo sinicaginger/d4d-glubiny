@@ -12,7 +12,35 @@ var vertical := 55.0   # камера выше/ниже этого угла (в 
 var anims := {}        # из .aseprite: "idle"/"walk"/… → сторона → [[Texture2D, смещение px, длительность с]]
 var rig: Node = null   # модель героя: meta "anim" — что сейчас делает (idle, walk, run, air)
 var fixed_side := ""   # превью: всегда эта сторона, картинка смотрит на +Z (камера превью)
+var order := 0         # кто ближе среди частей на одной глубине (порядок слоя в hero.aseprite, выше = ближе)
+var order_mirror := 0  # то же для правых (зеркальных) видов: порядок парной части
+var depth_step := 0.002  # м за слой
+var side_hold := 5.0     # градусов запаса на границе сторон
+var by_body := true      # сторона — по всему герою (rig), не по кости
 var _side := ""
+var _p0 := Vector3.ZERO
+var _p0_set := false
+var _view := ""
+
+# какая сторона при угле a (рад, камера в осях тела/кости; 0 — спереди, + — слева)
+func _side_at(a: float) -> String:
+	a = wrapf(a, -PI, PI)
+	var aa := absf(a)
+	var lr := "left" if a > 0.0 else "right"
+	var sd := ""
+	if aa < PI * 0.125:
+		sd = "front"
+	elif aa < PI * 0.375:
+		sd = "front_" + lr
+	elif aa < PI * 0.625:
+		sd = lr
+	elif aa < PI * 0.875:
+		sd = "back_" + lr
+	else:
+		sd = "back"
+	if not sides.has(sd) and (anims.is_empty() or not (anims.get("idle", {}) as Dictionary).has(sd)):
+		sd = "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else lr)
+	return sd
 
 func _process(_d: float) -> void:
 	if fixed_side != "":
@@ -30,11 +58,28 @@ func _process(_d: float) -> void:
 	var par := get_parent() as Node3D
 	if cam == null or par == null:
 		return
-	# камера в осях кости: куда смотреть и какую сторону показать
-	var d := par.global_transform.affine_inverse() * cam.global_position - position
+	if not _p0_set:
+		_p0 = position
+		_p0_set = true
+	# камера в осях кости: куда смотреть; сторона — по всему герою (все части разом) или по кости
+	var d := par.global_transform.affine_inverse() * cam.global_position - _p0
 	var a := atan2(d.x, d.z)
 	var el := rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))
+	var sa := a
+	var sel := el
+	var body := rig as Node3D if by_body and rig != null and is_instance_valid(rig) else null
+	if body != null:
+		var db := body.global_transform.affine_inverse() * cam.global_position
+		db.y -= 0.9   # примерно середина роста
+		sa = atan2(db.x, db.z)
+		if body.get("front_z") == false:
+			sa = wrapf(sa + PI, -PI, PI)
+		sel = rad_to_deg(atan2(db.y, Vector2(db.x, db.z).length()))
+	# ближе к камере на свой слой — части на одной глубине не мерцают
+	var k := order_mirror if "right" in _view else order
+	position = _p0 + d.normalized() * depth_step * float(k)
 	var sd := ""
+	el = sel
 	if el > vertical and sides.has("top"):
 		sd = "top"      # лежит плашмя лицом вверх, верх картинки — к спине
 		transform.basis = Basis(Vector3.RIGHT, -PI * 0.5)
@@ -43,21 +88,14 @@ func _process(_d: float) -> void:
 		transform.basis = Basis(Vector3.RIGHT, PI * 0.5)
 	else:
 		transform.basis = Basis(Vector3.UP, a)
-		var aa := absf(a)
-		var lr := "left" if a > 0.0 else "right"
-		# 8 сторон: 3/4 (front_left…) — если такая картинка есть, иначе ближайшая из четырёх
-		if aa < PI * 0.125:
-			sd = "front"
-		elif aa < PI * 0.375:
-			sd = "front_" + lr
-		elif aa < PI * 0.625:
-			sd = lr
-		elif aa < PI * 0.875:
-			sd = "back_" + lr
-		else:
-			sd = "back"
-		if not sides.has(sd):
-			sd = "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else lr)
+		# 8 сторон: 3/4 (front_left…) — если такая картинка есть, иначе ближайшая из четырёх.
+		# Смена — только когда угол ушёл за границу на side_hold градусов (на границе не дёргается)
+		sd = _side_at(sa)
+		if _view != "" and sd != _view and _view != "top" and _view != "bottom":
+			var h := deg_to_rad(side_hold)
+			if _side_at(sa + h) != sd or _side_at(sa - h) != sd:
+				sd = _view
+	_view = sd
 	if not anims.is_empty():
 		_anim_frame(sd)
 		return
@@ -165,6 +203,15 @@ static func ase_parts(path: String) -> Dictionary:
 					im.flip_x()
 					lst.append([ImageTexture.create_from_image(im), Vector2(-(e[1] as Vector2).x, (e[1] as Vector2).y), e[2]])
 				by[sd] = lst
+	# порядок слоёв: выше в Aseprite — ближе к камере (для частей на одной глубине)
+	var ord := {}
+	var n := 0
+	for li in layers.size():
+		var L: Dictionary = layers[li]
+		if L["visible"] and not L["group"] and not String(L["name"]).begins_with("_"):
+			ord[String(L["name"])] = n
+			n += 1
+	out["_order"] = ord
 	return out
 
 ## снять 4 стороны с сетки кубиков. Возвращает {sides, center (м, в осях кости)} или {} — пусто

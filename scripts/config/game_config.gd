@@ -101,6 +101,13 @@ extends Resource
 @export_file("*.aseprite") var hero_sprites_aseprite := "res://sprites/hero_parts_pixel/hero.aseprite"
 @export_range(0.005, 0.06, 0.001) var hero_sprites_pixel := 0.015   ## размер пикселя картинки в мире, м
 @export_range(20.0, 89.0, 1.0) var hero_sprites_vertical := 55.0   ## камера круче этого угла над/под частью — вид сверху/снизу
+## кто ближе: части, которые лежат на одной глубине (грудь и живот), не спорят — верхний слой в hero.aseprite
+## чуть ближе к камере на столько метров за слой (пиксель ≈ 0,015). 0 — выкл (будет мерцать)
+@export_range(0.0, 0.02, 0.0005) var hero_sprites_depth := 0.002
+## сторона меняется только когда угол камеры ушёл за границу на столько градусов — не дёргается на границе
+@export_range(0.0, 20.0, 0.5) var hero_sprites_side_hold := 5.0
+## сторону выбирать по всему герою (все части меняют вид разом) или по каждой кости отдельно
+@export var hero_sprites_side_by_body := true
 @export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
 @export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
 @export_range(0.5, 3.0, 0.05) var hero_portrait_zoom := 1.15

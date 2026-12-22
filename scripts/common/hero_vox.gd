@@ -118,6 +118,12 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			ps.double_sided = true
 			ps.position = sh["center"]
 			ps.vertical = vertical
+			ps.rig = model
+			var gc: Resource = load("res://config/game_config.tres") if ResourceLoader.exists("res://config/game_config.tres") else null
+			if gc != null:
+				ps.depth_step = float(gc.get("hero_sprites_depth"))
+				ps.side_hold = float(gc.get("hero_sprites_side_hold"))
+				ps.by_body = bool(gc.get("hero_sprites_side_by_body"))
 			var part := bn.to_lower().replace(".", "_")
 			var sd: Dictionary = sh["sides"]
 			for k: String in sd.keys():
@@ -128,6 +134,17 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 					sd.erase(k)   # пиксель-арт: снимок с кубиков другого размера не подмешиваем — возьмётся ближайшая своя сторона
 			ps.sides = sd
 			ps.texture = sd["front"]
+			# кто ближе (на одной глубине): порядок слоёв hero.aseprite, без него — свой по умолчанию
+			var twin := part
+			if part.ends_with("_l"):
+				twin = part.trim_suffix("_l") + "_r"
+			elif part.ends_with("_r"):
+				twin = part.trim_suffix("_r") + "_l"
+			var ordd: Dictionary = ase.get("_order", {})
+			if ordd.is_empty():
+				ordd = DEPTH_ORDER
+			ps.order = int(ordd.get(part, ordd.get(part.trim_suffix("_l").trim_suffix("_r"), 0)))
+			ps.order_mirror = int(ordd.get(twin, ps.order))
 			if ase.has(part):
 				ps.anims = ase[part]
 				ps.rig = model
@@ -147,6 +164,10 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		ba.add_child(mi)
 
 ## пропорции скелета (HeroLookDef «Скелет»): длины костей от исходных (запоминаются в meta, чтобы не копилось)
+## кто ближе по умолчанию (без hero.aseprite): живот → бёдра → грудь → голова → руки
+const DEPTH_ORDER := {"hips": 0, "thigh": 1, "shin": 1, "foot": 2, "spine": 3, "chest": 4, "head": 6,
+	"upper_arm": 5, "forearm": 6, "hand": 7}
+
 static func skeleton(sk: Skeleton3D, d: HeroLookDef) -> void:
 	if not sk.has_meta("rest0"):
 		var r0 := {}
