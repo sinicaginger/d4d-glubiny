@@ -2639,12 +2639,14 @@ func _npc_make(role: String, p: Vector3, face: Vector3, rng: RandomNumberGenerat
 		model = (load("res://models/hero_rig.tscn") as PackedScene).instantiate() as Node3D
 	if model != null:
 		root.add_child(model)
+		model.scale = Vector3.ONE * CFG.hero_model_scale   # жители — того же роста, что и герой
+		model.set("anim_fps", float(CFG.anim_fps))           # «стоп-моушн» — только если он включён и у героя
 		model.rotation.y = atan2(face.x, face.z) if bool(model.get("front_z")) else atan2(-face.x, -face.z)
 		var look := _npc_look(rng, female, r["shirt"])
 		if look != null and model.has_method("drive"):
 			HeroVox.apply(model, look, call("_vs_material", true))
 	var title: String = r["f"] if female else r["m"]
-	var lab := _label3d("%s\n%s" % [nm, title], Color(1.0, 0.9, 0.65), 2.25, 36)
+	var lab := _label3d("%s\n%s" % [nm, title], Color(1.0, 0.9, 0.65), 2.25 * maxf(1.0, CFG.hero_model_scale), 36)
 	root.add_child(lab)
 	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
 	if model != null and "ignore" in model:

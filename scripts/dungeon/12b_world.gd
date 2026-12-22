@@ -1029,10 +1029,7 @@ func _npc_tick(delta: float) -> void:
 	var la := _wdef().npc_look_at
 	if village_npcs.is_empty() or la <= 0.0 or not surface:
 		return
-	_npc_t -= delta
-	if _npc_t > 0.0:
-		return
-	_npc_t = 0.1
+	# поворот к герою — каждый кадр (раньше 10 раз в секунду: выглядело как «слоу фпс»)
 	var pp := player.global_position
 	for n: Dictionary in village_npcs:
 		var m: Node3D = n.get("model")
@@ -1047,7 +1044,7 @@ func _npc_tick(delta: float) -> void:
 			want = atan2(d.x, d.z)
 		if not bool(m.get("front_z")):
 			want += PI
-		m.rotation.y = lerp_angle(m.rotation.y, want, 0.35)
+		m.rotation.y = lerp_angle(m.rotation.y, want, 1.0 - exp(-delta * 4.0))
 
 # ───── ТАВЕРНА ─────
 
