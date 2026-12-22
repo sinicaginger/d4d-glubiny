@@ -8,6 +8,7 @@ shader_type canvas_item;
 uniform sampler2D mask_tex : filter_linear;
 uniform vec2 cells = vec2(184.0);
 uniform vec4 reg = vec4(0.0, 0.0, 1.0, 1.0);   // видимая часть карты (для круглой мини-карты)
+uniform float round_soft = 0.12;                 // мини-карта: ширина растворения края (0 — резкий край)
 uniform float round = 0.0;                     // 1 — мини-карта: края растворяются по кругу
 uniform float px = 4.0;                        // пикселей экрана на клетку
 uniform float bright = 0.75;
@@ -175,7 +176,7 @@ void fragment() {
 	a = max(a, ol * outline_col.a);
 	if (round > 0.5) {
 		vec2 lc = (uv - reg.xy) / reg.zw - 0.5;
-		a *= 1.0 - smoothstep(0.38, 0.5, length(lc));
+		a *= 1.0 - smoothstep(0.5 - max(round_soft, 0.004), 0.5, length(lc));
 	}
 	COLOR = vec4(outc, a);
 }

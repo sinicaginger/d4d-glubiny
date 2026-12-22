@@ -1046,7 +1046,8 @@ func _quest_hud() -> void:
 		if not by.has(head):
 			by[head] = []
 			order.append(head)
-		(by[head] as Array).append({"text": rest, "state": 4 if bool(q.get("done", false)) else 3})
+		var dn := bool(q.get("done", false))
+		(by[head] as Array).append({"text": ("Сдать задание: %s" % _quest_giver_name(q)) if dn else rest, "state": 4 if dn else 3})
 	for h: String in order:
 		secs.append({"title": h, "lines": by[h]})
 	hud_ui.set_quest_list(secs)
@@ -1101,6 +1102,14 @@ func _fill_npc_board() -> void:
 			q["npc"] = n["id"]
 			q["giver"] = "%s, %s" % [n["name"], n["title"]]
 			quest_board.append(q)
+
+# кому сдавать: имя жителя («Мила»), без ремесла; задание с доски — «на доске»
+func _quest_giver_name(q: Dictionary) -> String:
+	var n := _npc_by_id(String(q.get("npc", "")))
+	if not n.is_empty():
+		return String(n["name"])
+	var g := String(q.get("giver", ""))
+	return g.get_slice(",", 0) if g != "" else "у доски"
 
 func _quest_giver_text(q: Dictionary) -> String:
 	if q.has("npc"):
@@ -1265,6 +1274,11 @@ func _talk_step(st: String) -> void:
 		"done":
 			talk_ui.say(_talk_who(), wd.npc_done)
 		"ask":
+			# пока не сдано прежнее задание этого жителя (или руки заняты — лимит взятых) — новых не даёт
+			if quests.any(func(q: Dictionary) -> bool: return String(q.get("npc", "")) == _talk_npc_id) or quests.size() >= wd.quests_active:
+				_talk_state = "bye"
+				talk_ui.say(_talk_who(), wd.npc_busy)
+				return
 			# новые задания у жителя — только если у него не осталось ни одного (после взятия лишние не всплывают)
 			if not quest_board.any(func(o: Dictionary) -> bool: return String(o.get("npc", "")) == _talk_npc_id):
 				_fill_board()
@@ -1299,8 +1313,7 @@ func _talk_choice(i: int) -> void:
 		return
 	_talk_q = _talk_offers[i]
 	var wd := _wdef()
-	var full := quests.size() >= wd.quests_active
-	talk_ui.card(_quest_card(_talk_q), not full, wd.npc_full % [quests.size(), wd.quests_active] if full else "")
+	talk_ui.card(_quest_card(_talk_q), quests.size() < wd.quests_active, "")
 
 func _talk_accept() -> void:
 	var q := _talk_q
@@ -2520,10 +2533,16 @@ func _story_section() -> Dictionary:
 			var need := maxi(1, st.count)
 			if need > 1 or st.kind == 2:
 				t += " — %d/%d" % [mini(_story_have(st), need), need]
+			if st.kind == 4:
+				# «сдать задание»: пока не готово — сам шаг, готово — кому отнести
+				for q: Dictionary in quests:
+					if bool(q.get("done", false)):
+						t = "Сдать задание: %s" % _quest_giver_name(q)
+						break
 			lines.append({"text": t, "state": 1})
 			if st.hint != "":
 				lines.append({"text": st.hint, "state": 3})
-		else:
+		elif k < story_i or _wdef().get("story_show_future") == true:
 			lines.append({"text": t, "state": 0 if k < story_i else 2})
 	var ch: String = d.steps[a].chapter
 	return {"title": ch if ch != "" else "Путь героя", "lines": lines}

@@ -195,8 +195,9 @@ func _draw_hud(s: Vector2) -> void:
 	if scr != "play":
 		return
 	# реликвии (последняя подобранная сначала показывается крупно и улетает в свой слот)
-	var rx := s.x - 202.0
-	var ry := 210.0
+	var msz := CFG.minimap_size
+	var rx := s.x - msz - 18.0
+	var ry := msz + 26.0
 	var slot_pos := Vector2(rx, ry)
 	for id: String in relics:
 		var flying_in := not relic_card.is_empty() and String(relic_card["id"]) == id
@@ -205,7 +206,7 @@ func _draw_hud(s: Vector2) -> void:
 			overlay.draw_texture_rect(_relic_tex(id), Rect2(rx, ry, 24, 24), false)
 		rx += 26.0
 		if rx > s.x - 40.0:
-			rx = s.x - 202.0
+			rx = s.x - msz - 18.0
 			ry += 26.0
 	if not relic_card.is_empty():
 		var rid: String = relic_card["id"]
@@ -395,7 +396,8 @@ func _draw_map(s: Vector2) -> void:
 	var y0 := 0
 	var x1 := MAP_W
 	var y1 := MAP_H
-	var clip := Rect2(Vector2(s.x - 202.0, 18.0), Vector2(184, 184))
+	var msz := CFG.minimap_size
+	var clip := Rect2(Vector2(s.x - msz - 18.0, 18.0), Vector2(msz, msz))
 	if big_map:
 		# большая карта — кусок мира вокруг героя (колесо мыши — ближе/дальше), а не весь мир в 1 пиксель на клетку
 		var whole := float(maxi(MAP_W, MAP_H))
@@ -428,14 +430,15 @@ func _draw_map(s: Vector2) -> void:
 		_map_bg = [mr, true]
 		clip = Rect2(origin + Vector2(x0, y0) * cell_px, Vector2(x1 - x0, y1 - y0) * cell_px)
 	else:
-		var rad := 22
+		var rad := CFG.minimap_cells
+		cell_px = msz / float(rad * 2 + 1)
 		x0 = maxi(0, pc.x - rad)
 		y0 = maxi(0, pc.y - rad)
 		x1 = mini(MAP_W, pc.x + rad + 1)
 		y1 = mini(MAP_H, pc.y + rad + 1)
-		var center := Vector2(s.x - 110.0, 110.0)
+		var center := Vector2(s.x - msz * 0.5 - 18.0, msz * 0.5 + 18.0)
 		origin = center - (Vector2(pc) + Vector2(0.5, 0.5)) * cell_px
-		_map_bg = [Rect2(center - Vector2(92, 92), Vector2(184, 184)), true]
+		_map_bg = [Rect2(center - Vector2(msz, msz) * 0.5, Vector2(msz, msz)), true]
 	# клетки — одна картинка (пиксель = клетка), обновляется только там, где карта открылась; раньше каждая клетка
 	# рисовалась отдельным прямоугольником каждый кадр (большая карта — ~34 тыс. штук, отсюда просадка)
 	_map_tex_update(pc)
@@ -466,6 +469,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("cells", cells)
 		_map_mat.set_shader_parameter("reg", Rect2(_map_cv_src.position / cells, _map_cv_src.size / cells))
 		_map_mat.set_shader_parameter("round", 0.0 if big_map else 1.0)
+		_map_mat.set_shader_parameter("round_soft", CFG.minimap_edge_soft)
 		_map_mat.set_shader_parameter("px", _map_cv_rect.size.x / maxf(1.0, _map_cv_src.size.x))
 		_map_mat.set_shader_parameter("bright", CFG.map_bright)
 		_map_mat.set_shader_parameter("outline", CFG.map_outline)
@@ -496,7 +500,7 @@ func _draw_map(s: Vector2) -> void:
 		if explored[_idx(ic.x, ic.y)] == 0:
 			continue
 		var p2 := origin + (Vector2(ic) + Vector2(0.5, 0.5)) * cell_px
-		if not clip.has_point(p2):
+		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
 		if ik == "door":
@@ -523,7 +527,7 @@ func _draw_map(s: Vector2) -> void:
 			if explored[_idx(mc.x, mc.y)] == 0:
 				continue
 			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
-			if not clip.has_point(p3):
+			if not clip.has_point(p3) or (not big_map and p3.distance_to(clip.get_center()) > clip.size.x * 0.5):
 				continue
 			var done := poi_done.has(String(mk.get("poi", "-"))) or bool(mk.get("done", false))
 			var r3 := _map_ic_big() * 1.15 if big_map else CFG.map_icon_mini
@@ -551,7 +555,15 @@ func _draw_map(s: Vector2) -> void:
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(0, 0, 0, 0.7), 4.0)
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(1.0, 0.85, 0.3), 2.0)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
+	if not big_map and _map_sil and CFG.minimap_ring.a > 0.01 and CFG.minimap_ring_width > 0.0:
+		overlay.draw_arc(clip.get_center(), clip.size.x * 0.5 - CFG.minimap_ring_width * 0.5, 0.0, TAU, 96, CFG.minimap_ring, CFG.minimap_ring_width, true)
+	# стрелка героя — куда смотрит камера (game_config map_arrow_camera), а не тело
 	var f := _look_flat()
+	if CFG.map_arrow_camera and cam != null:
+		var cf := -cam.global_basis.z
+		cf.y = 0.0
+		if cf.length() > 0.01:
+			f = cf.normalized()
 	var fd := Vector2(f.x, f.z)
 	var sd := Vector2(-fd.y, fd.x)
 	var sz := maxf(_map_ic_big() if big_map else 5.0, cell_px * 1.2)

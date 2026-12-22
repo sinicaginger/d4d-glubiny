@@ -8,7 +8,24 @@ extends Control
 @export var xp_ticks := false
 @export_range(2, 40, 1) var xp_segments := 20
 
+## белая рамка поверх полосок здоровья, сил и маны — как у опыта (рамка берётся из темы: ProgressBar → background)
+@export var bar_outline := true
+
 func _ready() -> void:
+	if bar_outline:
+		for bar: ProgressBar in [%Health, %Stamina, %Mana, %Xp]:
+			var bg := bar.get_theme_stylebox("background") as StyleBoxFlat
+			if bg == null:
+				continue
+			var ol := bg.duplicate() as StyleBoxFlat
+			ol.draw_center = false
+			var p := Panel.new()
+			p.name = "Outline"
+			p.set_anchors_preset(Control.PRESET_FULL_RECT)
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_theme_stylebox_override("panel", ol)
+			p.set_meta("no_glass", true)
+			bar.add_child(p)
 	if not xp_ticks:
 		return
 	var ticks := Control.new()
@@ -251,7 +268,8 @@ func set_quests(text: String) -> void:
 
 ## Список заданий справа под картой: «Задания», тонкая полоса, затем разделы — заголовок (глава цепочки, «Охота»…)
 ## и пункты под ним. sections — [{title, lines: [{text, state}]}]; state: 0 сделано, 1 текущий шаг, 2 впереди, 3 обычный, 4 готово
-const QUEST_COLS := [Color(0.62, 0.62, 0.6, 0.8), Color(1.0, 0.97, 0.88), Color(0.75, 0.73, 0.7, 0.55), Color(0.9, 0.88, 0.82), Color(0.7, 1.0, 0.7)]
+@export var quest_done_color := Color(1.0, 0.84, 0.3)   ## готовое задание (пора сдавать) в списке справа
+var QUEST_COLS := [Color(0.62, 0.62, 0.6, 0.8), Color(1.0, 0.97, 0.88), Color(0.75, 0.73, 0.7, 0.55), Color(0.9, 0.88, 0.82), Color(0.7, 1.0, 0.7)]
 var _qbox: VBoxContainer = null
 func set_quest_list(sections: Array) -> void:
 	var old := get_node_or_null("%Quests")
@@ -301,7 +319,7 @@ func set_quest_list(sections: Array) -> void:
 			var t := String(l.get("text", ""))
 			if st == 0:
 				t = "✓ " + t
-			_qbox.add_child(_ql(t, QUEST_COLS[clampi(st, 0, 4)], "small", st))
+			_qbox.add_child(_ql(t, quest_done_color if st == 4 else QUEST_COLS[clampi(st, 0, 4)], "small", st))
 
 func _ql(text: String, col: Color, kind: String, st: int) -> Label:
 	var l := Label.new()

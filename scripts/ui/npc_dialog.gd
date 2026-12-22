@@ -12,11 +12,13 @@ var speed := 45.0          ## букв в секунду
 ## варианты и кнопки карточки появляются без выбранной кнопки: пробел/Enter, нажатые «чтобы листать дальше»,
 ## не берут задание случайно. Выбрать — мышью или стрелками (первая стрелка выделяет первую кнопку).
 @export var auto_focus := false
+@export var choices_wait := true    ## варианты ответа появляются не сразу после текста, а по ещё одному нажатию (успеть прочитать)
 @export_range(0.0, 1.5, 0.05) var click_lock := 0.35   ## столько секунд после появления вариантов/карточки клики и клавиши по ним не считаются
 var _shown := 0.0
 var _total := 0
 var _choices: Array = []
 var _lock_t := 0.0
+var _wait_choices := false
 
 func _ready() -> void:
 	%Accept.pressed.connect(func() -> void:
@@ -42,6 +44,7 @@ func say(who: String, text: String, choices: Array = []) -> void:
 	_shown = 0.0
 	%Text.visible_characters = 0
 	_choices = choices
+	_wait_choices = false
 	for c in %Choices.get_children():
 		%Choices.remove_child(c)
 		c.queue_free()
@@ -58,6 +61,12 @@ func advance() -> void:
 	if typing():
 		_shown = float(_total)
 		_reveal()
+		return
+	if _wait_choices:
+		if _lock_t > 0.0:
+			return
+		_wait_choices = false
+		_show_choices()
 		return
 	if _choices.is_empty():
 		next.emit()
@@ -94,9 +103,17 @@ func _process(delta: float) -> void:
 
 func _reveal() -> void:
 	%Text.visible_characters = -1
-	%Hint.visible = _choices.is_empty()
+	%Hint.visible = _choices.is_empty() or choices_wait
 	if _choices.is_empty():
 		return
+	if choices_wait:
+		_wait_choices = true
+		_lock_t = click_lock
+		return
+	_show_choices()
+
+func _show_choices() -> void:
+	%Hint.visible = false
 	%Choices.show()
 	for i in _choices.size():
 		var b := Button.new()

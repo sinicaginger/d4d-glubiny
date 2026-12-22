@@ -21,9 +21,8 @@ reward_xp = 10
 
 [sub_resource type="Resource" id="Resource_phxjk"]
 script = ExtResource("2_vdnqr")
-title = "Выполни охоту и вернись"
+title = "Выполни охоту"
 text = "Ход охоты — в списке справа. Готово — отнеси тому, кто просил."
-hint = "ЛКМ — удар, ПКМ — щит"
 kind = 4
 reward_gold = 15
 reward_xp = 30
