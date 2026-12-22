@@ -394,7 +394,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 var _mob3d_cache := {}   # "id|рост" → готовая модель (копируется для каждого врага)
 
 func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
-	if not CFG.mob_models or edef == null or edef.model3d == 0:
+	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
+	if edef == null or edef.model3d == 0 or (edef.model3d == 1 and not CFG.mob_models):
 		return
 	var shape: String = MobModel.auto_shape(kind) if edef.model3d == 1 else MobModel.SHAPES[edef.model3d]
 	if shape == "":

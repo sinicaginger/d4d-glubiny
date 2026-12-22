@@ -587,7 +587,7 @@ extends Resource
 ## «Воксельные модели» — объёмные фигуры: своя модель model_folder/<имя картинки>.vox (MagicaVoxel), иначе «надутая» картинка
 @export_enum("Пиксели", "Объёмные спрайты", "Воксельные модели") var sprite_look := 2
 ## ВРАГИ — 3D-МОДЕЛИ ИЗ КУБИКОВ (настоящие, с лапами и головой, шагают). Форма и цвета — в config/enemies → «3D-модель».
-## Выкл — враги как в sprite_look выше
+## Выкл — враги с формой «Авто» как в sprite_look выше; у кого форма выбрана явно (Человечек, Своя из частей…) — всё равно модель
 @export var mob_models := true
 ## простые модели врагов: части-коробки с плоскими гранями, без глаз, ровный цвет без разброса
 @export var mob_minimal := true
@@ -616,12 +616,12 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var pet_day_light := 0.15    ## днём — такая доля
 @export_range(1.0, 30.0, 0.5) var pet_light_range := 12.0  ## дальность света, м
 @export var pet_shadows := false                           ## свет даёт тени (красивее, но тяжелее)
-@export_range(0.0, 4.0, 0.1) var pet_height := 1.9         ## высота над героем, м
-@export_range(-3.0, 3.0, 0.1) var pet_side := 0.9          ## сбоку (+ вправо)
-@export_range(-3.0, 3.0, 0.1) var pet_back := -0.4         ## сзади
+@export_range(0.0, 4.0, 0.1) var pet_height := 1.0         ## высота над серединой героя (≈ голова), м
+@export_range(0.1, 3.0, 0.05) var pet_orbit := 0.6         ## радиус круга вокруг головы, м
+@export_range(-6.0, 6.0, 0.1) var pet_orbit_speed := 1.2   ## скорость кружения, оборотов… в радианах/с (минус — в другую сторону)
 @export_range(0.0, 1.0, 0.02) var pet_bob := 0.15          ## покачивание вверх-вниз, м
 @export_range(0.0, 10.0, 0.1) var pet_bob_speed := 2.2
-@export_range(0.5, 20.0, 0.5) var pet_follow := 4.0        ## как быстро догоняет
+@export_range(0.5, 20.0, 0.5) var pet_follow := 12.0       ## как быстро догоняет
 @export_range(0.0, 6.0, 0.1) var pet_spin := 1.0           ## вращение
 
 @export_group("Тест: прыжок по уровням и бессмертие")

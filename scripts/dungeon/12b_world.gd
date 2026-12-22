@@ -2956,11 +2956,9 @@ func _pet_tick(delta: float) -> void:
 		world_root.add_child(_pet)
 		_pet.global_position = player.global_position + Vector3(0, CFG.pet_height, 0)
 	_pet_t += delta
-	# место: сбоку-сзади героя, покачивается; догоняет плавно
-	var yaw := orb_yaw if tp_on else player.rotation.y
-	var side := Vector3(cos(yaw), 0, -sin(yaw))
-	var back := Vector3(sin(yaw), 0, cos(yaw))
-	var tgt := player.global_position + side * CFG.pet_side + back * CFG.pet_back + Vector3(0, CFG.pet_height + sin(_pet_t * CFG.pet_bob_speed) * CFG.pet_bob, 0)
+	# кружит вокруг головы героя (от камеры не зависит), покачивается; догоняет плавно
+	var a := _pet_t * CFG.pet_orbit_speed
+	var tgt := player.global_position + Vector3(cos(a), 0, sin(a)) * CFG.pet_orbit + Vector3(0, CFG.pet_height + sin(_pet_t * CFG.pet_bob_speed) * CFG.pet_bob, 0)
 	var d := tgt - _pet.global_position
 	if d.length() > 25.0:
 		_pet.global_position = tgt
