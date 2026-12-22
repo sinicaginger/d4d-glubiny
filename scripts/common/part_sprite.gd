@@ -7,7 +7,7 @@ extends Sprite3D
 ## Картинки: свои — sprites/hero_parts/<часть>_<сторона>.png (front/back/left/right, 1 пиксель = 1 кубик
 ## героя, середина картинки = середина части), нет своей — снимок с кубиков этой части.
 
-var sides := {}   # "front"/"back"/"left"/"right"/"top"/"bottom" → Texture2D
+var sides := {}   # "front"/"back"/"left"/"right"/"top"/"bottom" и 3/4 "front_left"/"front_right"/"back_left"/"back_right" → Texture2D
 var vertical := 55.0   # камера выше/ниже этого угла (в осях кости) — вид сверху/снизу
 var _side := ""
 
@@ -30,7 +30,20 @@ func _process(_d: float) -> void:
 	else:
 		transform.basis = Basis(Vector3.UP, a)
 		var aa := absf(a)
-		sd = "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else ("left" if a > 0.0 else "right"))
+		var lr := "left" if a > 0.0 else "right"
+		# 8 сторон: 3/4 (front_left…) — если такая картинка есть, иначе ближайшая из четырёх
+		if aa < PI * 0.125:
+			sd = "front"
+		elif aa < PI * 0.375:
+			sd = "front_" + lr
+		elif aa < PI * 0.625:
+			sd = lr
+		elif aa < PI * 0.875:
+			sd = "back_" + lr
+		else:
+			sd = "back"
+		if not sides.has(sd):
+			sd = "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else lr)
 	if sd != _side:
 		_side = sd
 		texture = sides.get(sd)
@@ -89,4 +102,31 @@ static func shoot(g: VoxGrid, cols: Array, shade: float) -> Dictionary:
 		out[sd] = ImageTexture.create_from_image(img)
 	var c0 := g.pos(lo.x, lo.y, lo.z)
 	var c1 := g.pos(hi.x, hi.y, hi.z)
+	# 3/4: смотрим по диагонали (лучом сквозь сетку, шаг полкубика)
+	var cen := (Vector3(lo) + Vector3(hi)) * 0.5 + Vector3(0.5, 0.5, 0.5)
+	var wd := int(ceil(float(nx + nz) / sqrt(2.0))) + 1
+	var reach := float(nx + nz)
+	for sd: String in ["front_left", "front_right", "back_left", "back_right"]:
+		var vx := 1.0 if sd.ends_with("left") else -1.0       # камера с +X — левый бок
+		var vz := 1.0 if sd.begins_with("front") else -1.0
+		var to_cam := Vector3(vx, 0, vz).normalized()
+		var right := Vector3(to_cam.z, 0, -to_cam.x)           # вправо на картинке
+		var img := Image.create(wd, ny, false, Image.FORMAT_RGBA8)
+		for v in ny:
+			var iy := hi.y - v
+			for u in wd:
+				var p0 := cen + right * (float(u) + 0.5 - float(wd) * 0.5) + to_cam * reach
+				p0.y = float(iy) + 0.5
+				var t := 0.0
+				while t < reach * 2.0:
+					var p := p0 - to_cam * t
+					var ix := int(floor(p.x))
+					var iz := int(floor(p.z))
+					var c := g.vget(ix, iy, iz)
+					if c > 0:
+						var col: Color = VoxGrid._shade(cols[mini(c, cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, c, shade)
+						img.set_pixel(u, v, col)
+						break
+					t += 0.5
+		out[sd] = ImageTexture.create_from_image(img)
 	return {"sides": out, "center": (c0 + c1) * 0.5}

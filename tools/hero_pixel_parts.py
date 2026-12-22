@@ -59,7 +59,7 @@ def head(sd):
             px(im,w//2-1,17,sh(C['skin'],-0.45)); px(im,w//2,17,sh(C['skin'],-0.45))  # рот
         else:
             # профиль: волосы сзади, лицо спереди
-            back_left = sd=='right'   # справа смотрим — лицо слева
+            back_left = sd=='left'   # «left» — левый бок героя: лицо (он смотрит на +Z) — в левой части картинки
             for y in range(0,Hh):
                 for x in range(w):
                     far = x>w-9 if back_left else x<8
@@ -115,15 +115,87 @@ def limb(name,sd):
 for n in LIMB:
     for side in('l','r'):
         for s in SIDES: out[(f'{n}_{side}',s)]=limb(n,s)
+
+# ── стороны 3/4: front_left, front_right, back_left, back_right
+Q=['front_left','front_right','back_left','back_right']
+def head_q(sd):
+    w,Hh=23,22
+    front = sd.startswith('front')
+    face_left = sd in ('front_left','back_left')   # лицо (или ухо сзади) — в левой части картинки
+    if not front:
+        im=body(w,Hh,C['hair'],6)
+        # сзади-сбоку: краешек щеки и ухо у края
+        ex = 1 if face_left else w-3
+        for y in range(11,17):
+            for x in (ex, ex+1):
+                if im.getpixel((x,y))[3]>0 and im.getpixel((x,y))!=sh(C['hair'],-0.6):
+                    im.putpixel((x,y),sh(C['skin'],-0.1 if x in (0,w-1) else 0))
+        return im
+    im=body(w,Hh,C['skin'],6)
+    band(im,0,8,C['hair'])
+    # волосы на дальней стороне (бок и затылок)
+    for y in range(0,17):
+        for x in range(w):
+            far = x>=w-8 if face_left else x<8
+            if far and im.getpixel((x,y))[3]>0:
+                edge = im.getpixel((x,y))==sh(C['skin'],-0.6)
+                im.putpixel((x,y),sh(C['hair'],-0.6) if edge else sh(C['hair'],0 if y<14 else -0.15))
+    for x in range(1,w-1):
+        if x%4 in (1,2) and not ((x>=w-8) if face_left else (x<8)):
+            px(im,x,8,sh(C['hair'],-0.2))
+    # глаза: ближний целиком, дальний — у края лица, уже
+    near, far_ = (5, 11) if face_left else (w-7, w-12)
+    for yy in range(11,14):
+        px(im,near,yy,sh(C['eyes'],0)); px(im,near+1,yy,sh(C['eyes'],-0.3))
+        px(im,far_,yy,sh(C['eyes'],-0.1))
+    px(im,near,11,(255,255,255,255)); px(im,far_,11,(255,255,255,255))
+    px(im,near-1 if face_left else near+2,15,sh(C['skin'],-0.1))
+    mx = 7 if face_left else w-9
+    px(im,mx,17,sh(C['skin'],-0.45)); px(im,mx+1,17,sh(C['skin'],-0.45))
+    return im
+for q in Q: out[('head',q)]=head_q(q)
+def mid(a,b): return (a+b+1)//2
+def torso_q(name,sd):
+    W,Hh,D={'chest':(24,18,14),'spine':(20,13,12),'hips':(20,11,13)}[name]
+    w=mid(W,D)
+    base = C['pants'] if name=='hips' else C['shirt']
+    im=body(w,Hh,base,3)
+    front = sd.startswith('front'); face_left = sd in ('front_left','back_left')
+    cx = (w//2-3) if face_left else (w//2+3)   # середина груди смещена к ближней стороне
+    if name=='chest' and front:
+        for i in range(4):
+            px(im,cx-1+i//2,1+i,sh(C['skin'],0)); px(im,cx+2-i//2,1+i,sh(C['skin'],0))
+        for y in range(5,Hh-1): px(im,cx,y,sh(C['trim'],0))
+    if name=='spine':
+        band(im,Hh-4,Hh-1,C['belt'])
+        if front: px(im,cx,Hh-3,sh(C['trim'],0.3))
+    if name=='hips':
+        for y in range(3,Hh-1): px(im,cx,y,sh(C['pants'],-0.35))
+    return im
+for n in('chest','spine','hips'):
+    for q in Q: out[(n,q)]=torso_q(n,q)
+def limb_q(name,sd):
+    w,h,col=LIMB[name]
+    if name=='foot':
+        im=body(12,h,C[col],2); band(im,h-3,h,sh(C['boots'],-0.3)[:3])
+        face_left = sd in ('front_left','back_left')
+        front = sd.startswith('front')
+        # носок — к лицевой стороне: у front_left лицо слева
+        return im if (face_left == front) else im.transpose(Image.FLIP_LEFT_RIGHT)
+    return limb(name,'front')
+for n in LIMB:
+    for side in('l','r'):
+        for q in Q: out[(f'{n}_{side}',q)]=limb_q(n,q)
 import os
 d=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sprites', 'hero_parts_pixel')
 for (p,s),im in out.items(): im.save(f'{d}/{p}_{s}.png')
 print(len(out))
 # лист для просмотра
 parts=sorted({p for p,_ in out}); S=8; cell=32*S
-W=Image.new('RGBA',(6*cell,len(parts)*cell),(40,40,50,255))
+ALL=['front','front_left','left','back_left','back','back_right','right','front_right','top','bottom']
+W=Image.new('RGBA',(len(ALL)*cell,len(parts)*cell),(40,40,50,255))
 for r,p in enumerate(parts):
-    for c,s in enumerate(SIDES):
+    for c,s in enumerate(ALL):
         im=out[(p,s)]; im=im.resize((im.width*S,im.height*S),Image.NEAREST)
         W.paste(im,(c*cell+(cell-im.width)//2,r*cell+(cell-im.height)//2),im)
-W.save(os.path.join(d, '_sheet.png.txt'.replace('.txt','')) if False else '/tmp/hero_parts_pixel_sheet.png')
+W.save('/tmp/hero_parts_pixel_sheet.png')

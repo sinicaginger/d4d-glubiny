@@ -122,6 +122,8 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				var own := folder.path_join("%s_%s.png" % [part, k])
 				if ResourceLoader.exists(own):
 					sd[k] = load(own)
+				elif pixel > 0.0 and k != "front":
+					sd.erase(k)   # пиксель-арт: снимок с кубиков другого размера не подмешиваем — возьмётся ближайшая своя сторона
 			ps.sides = sd
 			ps.texture = sd["front"]
 			ba.add_child(ps)
