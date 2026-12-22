@@ -48,6 +48,49 @@ func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String)
 	_build()
 	show()
 
+## выбор класса у нового героя: строка «Класс» со списком (вместо подписи %Class) и описание класса под ней.
+## classes — [{name, desc}]; выбранный номер — в cls_sel (его читает игра по «В путь»)
+var cls_sel := -1
+var _cls_row: Control
+func set_classes(classes: Array, sel: int) -> void:
+	cls_sel = sel
+	var lab := get_node_or_null("%Class") as Label
+	if _cls_row != null and is_instance_valid(_cls_row):
+		_cls_row.queue_free()
+		_cls_row = null
+	if classes.is_empty() or lab == null:
+		return
+	lab.hide()
+	var box := VBoxContainer.new()
+	var row := HBoxContainer.new()
+	var t := Label.new()
+	t.text = "Класс"
+	t.custom_minimum_size = Vector2(150, 0)
+	row.add_child(t)
+	var ob := OptionButton.new()
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for c: Dictionary in classes:
+		ob.add_item(String(c.get("name", "")))
+	ob.select(clampi(sel, 0, classes.size() - 1))
+	row.add_child(ob)
+	box.add_child(row)
+	var d := Label.new()
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.custom_minimum_size = Vector2(0, 0)
+	d.modulate = Color(1, 1, 1, 0.7)
+	d.text = String(classes[ob.selected].get("desc", ""))
+	d.visible = d.text != ""
+	box.add_child(d)
+	ob.item_selected.connect(func(i: int) -> void:
+		cls_sel = i
+		d.text = String(classes[i].get("desc", ""))
+		d.visible = d.text != ""
+		_fit.call_deferred())
+	lab.get_parent().add_child(box)
+	lab.get_parent().move_child(box, lab.get_index() + 1)
+	_cls_row = box
+	_fit.call_deferred()
+
 func _prop(f: String) -> Dictionary:
 	if _base == null:
 		return {}

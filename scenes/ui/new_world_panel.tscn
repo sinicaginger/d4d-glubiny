@@ -129,19 +129,6 @@ layout_mode = 2
 button_pressed = true
 text = "Скалы на холмах"
 
-[node name="ClassRow" type="HBoxContainer" parent="Center/Panel/VBox"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="Center/Panel/VBox/ClassRow"]
-custom_minimum_size = Vector2(220, 0)
-layout_mode = 2
-text = "Герой"
-
-[node name="Class" type="OptionButton" parent="Center/Panel/VBox/ClassRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
 alignment = 1

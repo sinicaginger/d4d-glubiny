@@ -1,8 +1,10 @@
 extends Control
-## Окно «Новый мир» (scenes/ui/new_world_panel.tscn): название, сид, размер, враги, острова, горы, герой.
+## Окно «Новый мир» (scenes/ui/new_world_panel.tscn): название, сид, размер, враги, острова, горы.
+## Героя выбирают после (окно «Герои»): герои отдельно от миров.
 ## Значения по умолчанию — из config/world.tres. Внешний вид — в сцене, узлы ищутся по %Имени.
 
 signal closed
+signal made(slot: String)   ## мир создан — дальше выбор героя
 
 const SIZES := [[192, "Маленький (384 м)"], [256, "Средний (512 м)"], [320, "Большой (640 м)"], [384, "Огромный (768 м)"]]
 
@@ -35,11 +37,6 @@ func _sync() -> void:
 		if wd.get("mountains") != null: %Mountains.button_pressed = bool(wd.get("mountains"))
 		if wd.get("cliffs") != null: %Cliffs.button_pressed = bool(wd.get("cliffs"))
 	%MobsValue.text = "×%.1f" % %Mobs.value
-	%Class.clear()
-	for c: Dictionary in Game.classes:
-		%Class.add_item(String(c["name"]))
-	if %Class.item_count > 0:
-		%Class.select(0)
 	%Name.grab_focus.call_deferred()
 
 # сид: число — как есть; слово — его хеш (как в Minecraft); пусто — случайный
@@ -54,4 +51,4 @@ func _seed() -> int:
 func _create() -> void:
 	var opts := {"seed": _seed(), "size": %Size.get_selected_id(), "mob_density": %Mobs.value,
 		"sky_islands": int(%Islands.value), "mountains": %Mountains.button_pressed, "cliffs": %Cliffs.button_pressed}
-	Game.new_world(%Name.text, opts, maxi(0, %Class.selected))
+	made.emit(Game.new_world(%Name.text, opts))

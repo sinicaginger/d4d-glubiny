@@ -23,6 +23,9 @@ func _is_surface_loc() -> bool:
 # ───── ГЕРОЙ (у каждого класса свой, хранится в сохранении) ─────
 
 func _hero_id() -> String:
+	return Game.hero_id
+
+func _cls_id() -> String:
 	return String((CLASSES[cls]["def"] as HeroClassDef).id)
 
 # только простые значения: сохранение не умеет ресурсы и узлы
@@ -54,11 +57,11 @@ var _create_tp := false
 var _create_lamp: OmniLight3D = null
 
 func _hero_save() -> void:
-	if not world_on or Game.create_backdrop:   # мир-фон окна создания героя не сохраняется
+	if not world_on or Game.create_backdrop or Game.hero_only or Game.hero_id == "":   # мир-фон и ещё не созданный герой не сохраняются
 		return
 	if not (sv.get("heroes") is Dictionary):
 		sv["heroes"] = {}
-	(sv["heroes"] as Dictionary)[_hero_id()] = {
+	var h := {
 		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(inv), "equip": _plain(equip),
 		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board), "quest_log": _plain(quest_log),
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
@@ -66,27 +69,45 @@ func _hero_save() -> void:
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
-		"warm": need_warm, "rest": need_rest}
-	_prog_save((sv["heroes"] as Dictionary)[_hero_id()])
+		"warm": need_warm, "rest": need_rest, "cls": _cls_id()}
+	_prog_save(h)
+	# герой (уровень, вещи, умения, внешность) — в общий список героев; задания, карта, места — в этот мир
+	var g := {}
+	var w := {}
+	for k: String in h.keys():
+		if k in Game.HERO_KEYS:
+			g[k] = h[k]
+		else:
+			w[k] = h[k]
+	Game.hero_put(_hero_id(), g)
+	(sv["heroes"] as Dictionary)[_hero_id()] = w
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
 func _hero_load() -> void:
 	var hs: Dictionary = sv.get("heroes", {}) if sv.get("heroes") is Dictionary else {}
-	var h: Dictionary = hs.get(_hero_id(), {})
+	var g := Game.hero_get(_hero_id())                  # сам герой (общий для всех миров)
+	var hw: Dictionary = hs.get(_hero_id(), {}) if _hero_id() != "" else {}   # он в этом мире
 	var wd := _wdef()
 	var seed := wd.world_seed
-	hero_look_d = (h.get("look", {}) as Dictionary).duplicate() if h.get("look") is Dictionary else {}
-	hero_name = String(h.get("name", ""))
-	_need_create = h.is_empty() and CFG.char_create
-	if h.is_empty() and Game.pending_set and not Game.create_backdrop:
-		# внешность выбрана в мире-фоне (char_create_seed)
-		hero_look_d = Game.pending_look.duplicate()
-		hero_name = Game.pending_name
-		Game.pending_set = false
-		_need_create = false
-	if h.is_empty():
-		_prog_load({"spts": 0, "kpts": 0})
+	hero_look_d = (g.get("look", {}) as Dictionary).duplicate() if g.get("look") is Dictionary else {}
+	hero_name = String(g.get("name", ""))
+	_need_create = g.is_empty() and CFG.char_create
+	if g.is_empty() and not CFG.char_create and not Game.hero_only:
+		# окно создания выключено: героя заводим сразу, имя — по классу
+		Game.hero_id = Game.new_hero_id()
+		hero_name = String(CLASSES[cls]["name"])
+		var w0: Dictionary = sv.get("world", {})
+		w0["hero"] = Game.hero_id
+	var h := hw.duplicate()
+	h.merge(g, true)
+	var full := g.has("inv")   # только что созданный герой (имя, класс, внешность) — вещи стартовые, от класса
+	if hw.is_empty():
+		# в этом мире герой впервые: карта, задания и места — с нуля; уровень и вещи — свои
+		if full:
+			_hero_load_self(g)
+		else:
+			_prog_load({"spts": 0, "kpts": 0})
 		if seed == 0:
 			seed = randi() % 1000000 + 1
 		surf_loc["seed"] = seed
@@ -100,10 +121,12 @@ func _hero_load() -> void:
 		quests.clear()
 		quest_board.clear()
 		quest_log.clear()
+		if full:
+			_hero_load_end(g)
 		return
 	surf_loc["seed"] = seed if seed != 0 else int(h.get("seed", 1))
-	level = int(h.get("level", 1))
-	_prog_load(h)
+	if full:
+		_hero_load_self(g)
 	poi_done = (h.get("pois", []) as Array).duplicate()
 	surf_found = (h.get("found", []) as Array).duplicate()
 	surf_bless = (h.get("bless", {}) as Dictionary).duplicate()
@@ -116,6 +139,18 @@ func _hero_load() -> void:
 	var sn := int(h.get("seen_n", 0))
 	if sn > 0 and String(h.get("seen", "")) != "":
 		surf_seen = Marshalls.base64_to_raw(String(h["seen"])).decompress(sn, FileAccess.COMPRESSION_DEFLATE)
+	quests = (h.get("quests", []) as Array).duplicate(true)
+	quest_board = (h.get("board", []) as Array).duplicate(true)
+	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
+	story_i = int(h.get("story", 0))
+	story_n = int(h.get("story_n", 0))
+	if full:
+		_hero_load_end(g)
+
+# сам герой: уровень, вещи, умения — то, что он носит из мира в мир
+func _hero_load_self(h: Dictionary) -> void:
+	level = int(h.get("level", 1))
+	_prog_load(h)
 	xp = int(h.get("xp", 0))
 	var si: Array = (h.get("inv", []) as Array).duplicate()
 	if si.size() == 24:   # старые сохранения: хотбар был на 6 ячеек — рюкзак сдвигается на 4
@@ -135,15 +170,12 @@ func _hero_load() -> void:
 		if RELICS.has(rid):
 			_apply_relic(rid)
 	_umb_given = bool(h.get("umb", false))
-	quests = (h.get("quests", []) as Array).duplicate(true)
-	quest_board = (h.get("board", []) as Array).duplicate(true)
-	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
-	story_i = int(h.get("story", 0))
-	story_n = int(h.get("story_n", 0))
 	need_warm = float(h.get("warm", 100.0))
 	need_rest = float(h.get("rest", 100.0))
+
+func _hero_load_end(g: Dictionary) -> void:
 	_recalc()
-	player_hp = clampf(float(h.get("hp", max_hp)), 1.0, max_hp)
+	player_hp = clampf(float(g.get("hp", max_hp)), 1.0, max_hp)
 	mana = max_mana
 
 # ───── НАЧАЛО: из _new_run, когда локация — надмир ─────
@@ -1931,19 +1963,42 @@ func _open_create() -> void:
 	_create_idle = 0.0
 	var base: Resource = CFG.hero_look if CFG.hero_look != null else load("res://config/hero_look.tres")
 	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]))
+	# класс выбирают здесь, при создании героя (не в мире)
+	if Game.hero_id == "" and create_ui.has_method("set_classes"):
+		var cl: Array = []
+		for c: Dictionary in CLASSES:
+			cl.append({"name": String(c["name"]), "desc": String(c.get("desc", ""))})
+		create_ui.call("set_classes", cl, cls)
 	_set_scr("create")
 
 func _close_create(d: Dictionary, nm: String) -> void:
 	hero_look_d = d
 	hero_name = nm
-	if Game.create_backdrop:
-		# это был мир-фон: теперь настоящий мир, герой получит выбранную внешность
-		Game.create_backdrop = false
-		Game.pending_set = true
-		Game.pending_look = d.duplicate()
-		Game.pending_name = nm
-		Game.enter_world(Game.world_slot, cls)
-		return
+	if Game.hero_id == "":
+		# новый герой: заводим его в общем списке героев (с выбранным классом и внешностью)
+		var ci := int(create_ui.get("cls_sel")) if create_ui.get("cls_sel") != null else -1
+		if ci < 0 or ci >= CLASSES.size():
+			ci = cls
+		var cid := String((CLASSES[ci]["def"] as HeroClassDef).id)
+		var hid := Game.new_hero_id()
+		if hero_name == "":
+			hero_name = String(CLASSES[ci]["name"])
+		Game.hero_put(hid, {"name": hero_name, "cls": cid, "look": d.duplicate(), "level": 1})
+		Game.pending_cls = ci
+		if Game.hero_only:
+			# создавали из меню — герой готов, назад в меню (в мир его добавят из «Миры»)
+			Game.hero_only = false
+			Game.go(Game.SCENE_MENU)
+			return
+		if Game.create_backdrop or ci != cls:
+			# мир-фон или другой класс (другие стартовые вещи): входим в мир заново уже этим героем
+			Game.create_backdrop = false
+			Game.enter_world(Game.world_slot, hid)
+			return
+		Game.hero_id = hid
+		var w0: Dictionary = sv.get("world", {})
+		w0["hero"] = hid
+		sv["world"] = w0
 	create_ui.hide()
 	if _create_lamp != null and is_instance_valid(_create_lamp):
 		_create_lamp.queue_free()

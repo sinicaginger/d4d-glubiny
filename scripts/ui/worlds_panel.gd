@@ -3,6 +3,7 @@ extends Control
 ## Строки создаются кодом (кнопка мира + кнопка удаления), стиль — из темы.
 
 signal closed
+signal pick(slot: String)   ## выбран мир — дальше выбор героя
 
 var _del := ""
 
@@ -30,7 +31,7 @@ func _sync() -> void:
 		var when := Time.get_datetime_string_from_unix_time(int(w["time"]) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60, true)
 		b.text = "%s   ·   сид %d   ·   героев: %d   ·   %s" % [w["name"], w["seed"], w["heroes"], when.substr(0, 16)]
 		var slot := String(w["slot"])
-		b.pressed.connect(func() -> void: Game.enter_world(slot))
+		b.pressed.connect(func() -> void: pick.emit(slot))
 		row.add_child(b)
 		var d := Button.new()
 		d.text = "Удалить"

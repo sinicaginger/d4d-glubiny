@@ -1083,7 +1083,12 @@ func _tp_update(delta: float) -> void:
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
 		model.set("sitting", sitting)
-		model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
+		if scr == "create":
+			# в окне создания герой стоит: физика не идёт, is_on_floor() ещё false — было «подвисание» в позе прыжка
+			model.set("sitting", false)
+			model.call("drive", delta, Vector3.ZERO, true, 0.0, false)
+		else:
+			model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
 	elif model != null:
 		var ap := _tp_find_anim(model)
 		if ap != null:

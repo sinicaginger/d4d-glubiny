@@ -9,6 +9,7 @@ extends Control
 
 var _new_world: Control
 var _worlds: Control
+var _heroes: Control
 var _continue: Button
 
 func _ready() -> void:
@@ -27,11 +28,13 @@ func _ready() -> void:
 	%SettingsPanel.closed.connect(_back)
 	_back()
 
-# «Продолжить», «Новый мир», «Миры» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel.
+# «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
+# Герои отдельно от миров: создал мир → выбрал (или создал) героя; любой герой входит в любой мир.
 func _world_buttons() -> void:
 	_new_world = (load("res://scenes/ui/new_world_panel.tscn") as PackedScene).instantiate()
 	_worlds = (load("res://scenes/ui/worlds_panel.tscn") as PackedScene).instantiate()
-	for p: Control in [_new_world, _worlds]:
+	_heroes = (load("res://scenes/ui/heroes_panel.tscn") as PackedScene).instantiate()
+	for p: Control in [_new_world, _worlds, _heroes]:
 		add_child(p)
 		p.hide()
 		if p.has_signal("closed"):
@@ -47,7 +50,10 @@ func _world_buttons() -> void:
 	var ld := Button.new()
 	ld.name = "Worlds"
 	ld.text = "Миры"
-	for b: Button in [ld, nw, _continue]:
+	var hb := Button.new()
+	hb.name = "Heroes"
+	hb.text = "Герои"
+	for b: Button in [hb, ld, nw, _continue]:
 		b.custom_minimum_size = Vector2(0, 46)
 		box.add_child(b)
 		box.move_child(b, 0)
@@ -55,11 +61,35 @@ func _world_buttons() -> void:
 	_continue.visible = last != ""
 	if last != "":
 		var w := Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == last)
-		_continue.text = "Продолжить — %s" % (String(w[0]["name"]) if not w.is_empty() else last)
-		_continue.pressed.connect(func() -> void: Game.enter_world(last))
+		var wn := String(w[0]["name"]) if not w.is_empty() else last
+		var hid := String(w[0].get("hero", "")) if not w.is_empty() else ""
+		var hn := String(Game.hero_get(hid).get("name", ""))
+		_continue.text = "Продолжить — %s" % (wn + ("  ·  " + hn if hn != "" else ""))
+		_continue.pressed.connect(func() -> void:
+			if hn != "":
+				Game.enter_world(last)
+			else:
+				_pick_hero(last, wn))
 	nw.pressed.connect(func() -> void: _panel(_new_world))
 	ld.pressed.connect(func() -> void: _panel(_worlds))
+	hb.pressed.connect(func() -> void:
+		%Buttons.hide()
+		_heroes.call("open_for", ""))
+	_new_world.connect("made", func(slot: String) -> void:
+		_new_world.hide()
+		_pick_hero(slot, String(Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == slot)[0]["name"])))
+	_worlds.connect("pick", func(slot: String) -> void:
+		_worlds.hide()
+		_pick_hero(slot, String(Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == slot)[0]["name"])))
 	ld.visible = not Game.list_worlds().is_empty()
+
+# выбрать героя для мира (нет героев — сразу создание нового в этом мире)
+func _pick_hero(slot: String, wname: String) -> void:
+	if Game.list_heroes().is_empty():
+		Game.enter_world(slot, "")
+		return
+	%Buttons.hide()
+	_heroes.call("open_for", slot, wname)
 
 func _panel(p: Control) -> void:
 	%Buttons.hide()
@@ -71,6 +101,7 @@ func _back() -> void:
 	if _new_world != null:
 		_new_world.hide()
 		_worlds.hide()
+		_heroes.hide()
 	%Buttons.show()
 	var sv := Game.sv
 	%Stats.visible = show_dungeon_button

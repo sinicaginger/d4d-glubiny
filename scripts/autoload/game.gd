@@ -218,9 +218,6 @@ const WORLDS_DIR := "user://worlds"
 const GLOBAL_KEYS := ["sens", "fov", "full"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
 var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_seed): героя не сохраняем
-var pending_set := false      # внешность выбрана в мире-фоне — отдать новому герою настоящего мира
-var pending_look := {}
-var pending_name := ""
 
 func _read(path: String) -> Dictionary:
 	if FileAccess.file_exists(path):
@@ -252,7 +249,7 @@ func list_worlds() -> Array:
 		var w: Dictionary = d.get("world", {})
 		out.append({"slot": slot, "name": String(w.get("name", slot)), "seed": int(w.get("seed", 0)), "opts": w.get("opts", {}),
 			"time": FileAccess.get_modified_time(_world_path(slot)), "heroes": (d.get("heroes", {}) as Dictionary).size() if d.get("heroes") is Dictionary else 0,
-			"cls": int(w.get("cls", 0))})
+			"hero": String(w.get("hero", ""))})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) > int(b["time"]))
 	return out
 
@@ -261,8 +258,9 @@ func last_world() -> String:
 	var slot := String(g.get("last_world", ""))
 	return slot if slot != "" and FileAccess.file_exists(_world_path(slot)) else ""
 
-## создать мир: opts — {seed, size, mob_density, mountains, cliffs, sky_islands}; сразу входим героем класса cls
-func new_world(name: String, opts: Dictionary, cls: int) -> void:
+## создать мир: opts — {seed, size, mob_density, mountains, cliffs, sky_islands}; возвращает имя файла.
+## Героя в него выбирают потом (окно «Герои»): герои живут отдельно от миров, как в Cube World.
+func new_world(name: String, opts: Dictionary) -> String:
 	var slot := _slug(name)
 	var n := 2
 	while FileAccess.file_exists(_world_path(slot)):
@@ -276,13 +274,16 @@ func new_world(name: String, opts: Dictionary, cls: int) -> void:
 	sv.merge(keep, true)
 	if int(opts.get("seed", 0)) == 0:
 		opts["seed"] = randi() % 999999 + 1
-	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts, "cls": cls}
+	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
 	world_slot = slot
 	save_game()
-	enter_world(slot, cls)
+	world_slot = ""
+	load_game()
+	return slot
 
-## войти в мир (из «Продолжить» или списка миров); cls < 0 — тот класс, которым играли в последний раз
-func enter_world(slot: String, cls := -1) -> void:
+## войти в мир героем hid (из «Продолжить» или окна «Герои»); hid "?" — тем, кем играли тут в последний раз,
+## "" — новым героем (откроется создание героя: внешность, имя, класс)
+func enter_world(slot: String, hid := "?") -> void:
 	var d := _read(_world_path(slot))
 	if d.is_empty():
 		return
@@ -296,19 +297,23 @@ func enter_world(slot: String, cls := -1) -> void:
 	if not (sv.get("cleared") is Dictionary):
 		sv["cleared"] = {}
 	world_slot = slot
+	hero_only = false
 	var w: Dictionary = sv.get("world", {})
-	if cls < 0:
-		cls = int(w.get("cls", 0))
-	w["cls"] = cls
+	if hid == "?":
+		hid = String(w.get("hero", ""))
+	if hid != "" and hero_get(hid).is_empty():
+		hid = ""
+	hero_id = hid
+	if hid != "":
+		w["hero"] = hid
 	sv["world"] = w
+	var cls := class_index(String(hero_get(hid).get("cls", ""))) if hid != "" else maxi(0, pending_cls)
 	world = apply_world_opts(load("res://config/world.tres") as WorldDef)
 	save_game()
 	# новый герой и задан сид фона (game_config char_create_seed): сначала окно создания в мире-фоне,
-	# потом (_close_create) — снова сюда, уже с выбранной внешностью
-	var cid := String((classes[cls]["def"] as HeroClassDef).id) if cls >= 0 and cls < classes.size() else ""
-	var hs: Dictionary = sv.get("heroes", {}) if sv.get("heroes") is Dictionary else {}
+	# потом (_close_create) — снова сюда, уже готовым героем
 	create_backdrop = false
-	if cfg.char_create and cfg.char_create_seed > 0 and not hs.has(cid) and not pending_set and world != null:
+	if cfg.char_create and cfg.char_create_seed > 0 and hid == "" and world != null:
 		create_backdrop = true
 		world = world.duplicate() as WorldDef
 		world.world_seed = cfg.char_create_seed
@@ -322,6 +327,132 @@ func leave_world() -> void:
 	world_slot = ""
 	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 	load_game()
+
+# ───── ГЕРОИ: отдельно от миров (user://heroes.save), любой герой входит в любой мир ─────
+# У героя с собой: уровень, опыт, вещи, характеристики, умения, бестиарий, внешность, имя, класс.
+# У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
+const HEROES := "user://heroes.save"
+const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb",
+	"warm", "rest", "stats", "skills", "spts", "kpts", "kills"]
+var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
+var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
+var pending_cls := 0
+
+func heroes_all() -> Dictionary:
+	_migrate_heroes()
+	var d := _read(HEROES)
+	return d.get("list", {}) if d.get("list") is Dictionary else {}
+
+func hero_get(hid: String) -> Dictionary:
+	return heroes_all().get(hid, {}) if hid != "" else {}
+
+func hero_put(hid: String, h: Dictionary) -> void:
+	var d := _read(HEROES)
+	var l: Dictionary = d.get("list", {}) if d.get("list") is Dictionary else {}
+	h["time"] = int(Time.get_unix_time_from_system())
+	l[hid] = h
+	d["list"] = l
+	d["v"] = 2
+	var f := FileAccess.open(HEROES, FileAccess.WRITE)
+	if f:
+		f.store_var(d)
+
+func hero_delete(hid: String) -> void:
+	var d := _read(HEROES)
+	if d.get("list") is Dictionary:
+		(d["list"] as Dictionary).erase(hid)
+		var f := FileAccess.open(HEROES, FileAccess.WRITE)
+		if f:
+			f.store_var(d)
+
+func new_hero_id() -> String:
+	return "h%d_%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]
+
+func class_index(cid: String) -> int:
+	for i in classes.size():
+		if String((classes[i]["def"] as HeroClassDef).id) == cid:
+			return i
+	return 0
+
+func class_name_of(cid: String) -> String:
+	return String(classes[class_index(cid)]["name"]) if not classes.is_empty() else ""
+
+## список героев для окон: [{id, name, cls, level, time}] — свежие сверху
+func list_heroes() -> Array:
+	var out: Array = []
+	var all := heroes_all()
+	for hid: String in all.keys():
+		var h: Dictionary = all[hid]
+		out.append({"id": hid, "name": String(h.get("name", "")), "cls": String(h.get("cls", "")), "level": int(h.get("level", 1)), "time": int(h.get("time", 0))})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) > int(b["time"]))
+	return out
+
+## создать героя из меню: окно создания на мире-фоне (char_create_seed или сид из world.tres), мир не сохраняется
+func create_hero_only() -> void:
+	leave_world()
+	hero_only = true
+	hero_id = ""
+	create_backdrop = false
+	world = (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
+	if cfg.char_create_seed > 0:
+		world.world_seed = cfg.char_create_seed
+	elif world.world_seed == 0:
+		world.world_seed = 1
+	start_world(maxi(0, pending_cls))
+
+# старые сохранения: герои жили внутри мира по классу (heroes[id класса]) — разносим один раз:
+# герой → в общий список, его задания и карта остаются в мире под новым id
+var _migrated := false
+func _migrate_heroes() -> void:
+	if _migrated:
+		return
+	_migrated = true
+	var hd := _read(HEROES)
+	if int(hd.get("v", 0)) >= 2:
+		return
+	var l: Dictionary = hd.get("list", {}) if hd.get("list") is Dictionary else {}
+	DirAccess.make_dir_recursive_absolute(WORLDS_DIR)
+	for fn in DirAccess.get_files_at(WORLDS_DIR):
+		if not fn.ends_with(".save"):
+			continue
+		var path := WORLDS_DIR.path_join(fn)
+		var d := _read(path)
+		if not (d.get("heroes") is Dictionary):
+			continue
+		var hs: Dictionary = d["heroes"]
+		var nhs := {}
+		var w: Dictionary = d.get("world", {}) if d.get("world") is Dictionary else {}
+		for cid: String in hs.keys():
+			var h: Dictionary = hs[cid]
+			if not h.has("level"):
+				nhs[cid] = h
+				continue
+			var hid := "%s_%s" % [fn.get_basename(), cid]
+			var g := {}
+			var wh := {}
+			for k: String in h.keys():
+				if k in HERO_KEYS:
+					g[k] = h[k]
+				else:
+					wh[k] = h[k]
+			g["cls"] = cid
+			if String(g.get("name", "")) == "":
+				g["name"] = "%s (%s)" % [class_name_of(cid), String(w.get("name", fn.get_basename()))]
+			g["time"] = FileAccess.get_modified_time(path)
+			l[hid] = g
+			nhs[hid] = wh
+			if String(w.get("hero", "")) == "" and classes.size() > 0 and class_index(cid) == int(w.get("cls", 0)):
+				w["hero"] = hid
+		d["heroes"] = nhs
+		d["world"] = w
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			f.store_var(d)
+	hd["list"] = l
+	hd["v"] = 2
+	var hf := FileAccess.open(HEROES, FileAccess.WRITE)
+	if hf:
+		hf.store_var(hd)
 
 func delete_world(slot: String) -> void:
 	if slot == world_slot:
