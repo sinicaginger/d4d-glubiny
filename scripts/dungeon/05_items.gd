@@ -430,6 +430,14 @@ func _recalc() -> void:
 	if timed.has("berserk"):
 		dmg_bonus += 1.0
 	dmg_bonus += float(S.get("trophy", 0)) * 0.01
+	var pb := _prog_bonus()   # очки за уровень и умения (12c_progress.gd)
+	dmg_bonus += float(pb.get("dmg", 0.0))
+	hp_b += float(pb.get("hp", 0.0))
+	crit += float(pb.get("crit", 0.0))
+	speed_bonus += float(pb.get("spd", 0.0))
+	stam_regen_bonus += float(pb.get("sregen", 0.0))
+	mana_b += float(pb.get("mana", 0.0))
+	armor += float(pb.get("armor", 0.0))
 	max_hp = (BASE_HP + float(level - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
 	player_hp = minf(player_hp, max_hp)
 	max_mana = BASE_MANA + float(level - 1) * 3.0 + mana_b

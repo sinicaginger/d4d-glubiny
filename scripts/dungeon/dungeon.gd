@@ -27,7 +27,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -41,10 +41,12 @@ func _set_scr(s: String) -> void:
 	if dim != null:
 		dim.visible = not (s == "inv" and CFG.inv_live)   # без паузы мир не затемняем
 	pause_ui.visible = s == "pause"
+	if s != "prog" and get("prog_ui") != null and (get("prog_ui") as Control).visible:
+		(get("prog_ui") as Control).hide()
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog"
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
@@ -98,6 +100,11 @@ func _input(event: InputEvent) -> void:
 			_close_quests()
 			get_viewport().set_input_as_handled()
 		return
+	if scr == "prog":
+		if k == KEY_ESCAPE or k == KEY_K:
+			_close_prog()
+			get_viewport().set_input_as_handled()
+		return
 	if scr == "tavern":
 		if k == KEY_ESCAPE or k == KEY_E:
 			_close_tavern()
@@ -121,6 +128,11 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_J and world_on:
 		_open_quests(1, false)   # журнал: взятые задания
 		get_viewport().set_input_as_handled()
+	elif k == KEY_K and CFG.skills_enabled:
+		_open_prog()
+		get_viewport().set_input_as_handled()
+	elif _skill_key(k) != "" and _skill_use(_skill_key(k)):
+		get_viewport().set_input_as_handled()   # умение выучено — клавиша его (иначе — как раньше: Q бросить, R перезапуск)
 	elif k == KEY_ESCAPE:
 		_go_pause()
 		get_viewport().set_input_as_handled()
@@ -308,6 +320,7 @@ func _physics_process(delta: float) -> void:
 	dodge_cd_t = maxf(0.0, dodge_cd_t - delta)
 	dodge_age += delta * _hero_k()
 	_lock_tick(delta)
+	_prog_tick(delta)
 	block_vis = maxf(0.0, block_vis - delta * 4.0)
 
 	var move_in := Vector2(

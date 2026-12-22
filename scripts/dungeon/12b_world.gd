@@ -67,6 +67,7 @@ func _hero_save() -> void:
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
 		"warm": need_warm, "rest": need_rest}
+	_prog_save((sv["heroes"] as Dictionary)[_hero_id()])
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -85,6 +86,7 @@ func _hero_load() -> void:
 		Game.pending_set = false
 		_need_create = false
 	if h.is_empty():
+		_prog_load({"spts": 0, "kpts": 0})
 		if seed == 0:
 			seed = randi() % 1000000 + 1
 		surf_loc["seed"] = seed
@@ -101,6 +103,7 @@ func _hero_load() -> void:
 		return
 	surf_loc["seed"] = seed if seed != 0 else int(h.get("seed", 1))
 	level = int(h.get("level", 1))
+	_prog_load(h)
 	poi_done = (h.get("pois", []) as Array).duplicate()
 	surf_found = (h.get("found", []) as Array).duplicate()
 	surf_bless = (h.get("bless", {}) as Dictionary).duplicate()

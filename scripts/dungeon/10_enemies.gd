@@ -593,6 +593,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 			dmg *= 0.12
 			_burst((e["node"] as Node3D).global_position + Vector3(0, 1.0, 0) - hd * 0.4, Color(1.0, 0.9, 0.6), 6, 3.0)
 	dmg *= 1.0 - float(e.get("arm", 0.0))
+	dmg *= _prog_vs(e)
 	if _flurry_on():
 		dmg *= CFG.flurry_damage
 	if float(e.get("stg_t", 0.0)) > 0.0:
@@ -702,7 +703,7 @@ func _kill_enemy(i: int) -> void:
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
 	if CFG.log_kills and not e.has("small"):
 		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
-	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)))))
+	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())))
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
 	enemies.remove_at(i)
@@ -787,6 +788,7 @@ func _gain_xp(amount: int) -> void:
 	while xp >= need and level < CFG.level_cap:
 		xp -= need
 		level += 1
+		_prog_level_up()
 		_recalc()
 		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
 		mana = max_mana

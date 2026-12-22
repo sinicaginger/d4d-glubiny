@@ -210,6 +210,13 @@ extends Resource
 ## лечение — редкость: зелье, уровень и находки возвращают меньше, чем отнимает ошибка
 @export_range(0.05, 1.0, 0.05) var heal_potion := 0.35          ## зелье лечения: доля от максимума здоровья
 @export_range(0.0, 1.0, 0.05) var level_up_heal := 0.25         ## новый уровень лечит на эту долю
+## Развитие (окно K): очки за уровень — на характеристики и умения; умения на клавишах
+@export var skills_enabled := true
+@export_range(0, 10) var stat_points := 2                    ## очков характеристик за уровень
+@export_range(0, 5) var skill_points := 1                    ## очков умений за уровень
+@export var key_dash := "R"                                  ## Рывок (пока не выучен — R как раньше)
+@export var key_whirl := "Q"                                 ## Вихрь (пока не выучен — Q бросает вещь из руки)
+@export var key_cry := "B"                                   ## Боевой клич
 ## Кривая опыта: до следующего уровня нужно xp_base + xp_step × уровень^xp_pow (каждый уровень чуть дольше)
 @export_range(5, 500) var level_cap := 100
 @export_range(0, 500) var xp_base := 20

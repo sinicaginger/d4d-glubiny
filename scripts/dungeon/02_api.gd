@@ -143,6 +143,24 @@ func _draw_overlay() -> void:
 func _set_menu(labels: Array, ids: Array) -> void:
 	pass  # → 13_hud.gd
 
+func _prog_bonus() -> Dictionary:
+	return {}  # → 12c_progress.gd
+
+func _prog_level_up() -> void:
+	pass  # → 12c_progress.gd
+
+func _prog_xp_mul() -> float:
+	return 1.0  # → 12c_progress.gd
+
+func _prog_vs(_e: Dictionary) -> float:
+	return 1.0  # → 12c_progress.gd
+
+func _prog_save(_h: Dictionary) -> void:
+	pass  # → 12c_progress.gd
+
+func _prog_load(_h: Dictionary) -> void:
+	pass  # → 12c_progress.gd
+
 func _set_scr(s: String) -> void:
 	pass  # → dungeon.gd
 
