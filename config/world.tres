@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="2_sbiome"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 [ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="3_ys8ex"]
+[ext_resource type="Script" uid="uid://b2x2eciyqlc4g" path="res://scripts/config/weather_def.gd" id="7_ys8ex"]
 
 [sub_resource type="Resource" id="Resource_meadow"]
 script = ExtResource("2_sbiome")
@@ -28,12 +29,11 @@ tree_chance = 0.0
 [resource]
 script = ExtResource("1_world")
 world_seed = 10
-size_cells = 320
 village_radius = 2
 voxel_relief = 0
 cliff_amount = 0.31
-mountain_amount = 0.22
 cliff_height = 3.0
+mountain_amount = 0.22
 clouds = 20
 cloud_height = 20.0
 cloud_ring = 720.0
@@ -43,10 +43,8 @@ cloud_shade = Color(0.9166399, 0.91663986, 0.9166398, 1)
 cirrus_alpha = 0.8
 cloud_realism = 1.0
 cloud_puff = 0.75
-cloud_puff_scale = null
 cloud_erode = 0.9
 cloud_rim = 0.6
-cloud_under = null
 sky_clouds = 0.4
 sky_cloud_scale = 0.35
 sky_cloud_speed = 4.0
@@ -78,3 +76,8 @@ shrines = 5
 ruins = 4
 village_crystal = false
 mount_color = Color(0.81955147, 0.53071105, 0, 1)
+weather_on = false
+rain_drops = 2200
+rain_area = 26.0
+rain_drop = Vector3(0.03, 0.55, 0.03)
+metal_weapons = PackedStringArray("dagger", "sword", "axe", "mace", "hammer", "spear")

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="ZoneDef" format=3]
+[gd_resource type="Resource" script_class="ZoneDef" format=3 uid="uid://4dd526xibe0u"]
 
-[ext_resource type="Script" path="res://scripts/config/zone_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
 
 [resource]
 script = ExtResource("1")

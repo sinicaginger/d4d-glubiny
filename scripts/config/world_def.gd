@@ -247,7 +247,7 @@ extends Resource
 @export var npc_thanks := "Спасибо! Возвращайся, как управишься."
 @export var npc_bye := "Не сейчас"
 @export var npc_full := "Ты уже держишь %d задания из %d. Сдай или брось одно (J — журнал), тогда сможешь взять это."
-@export var npc_done := "О, ты всё сделала! Давай посмотрим."
+@export var npc_done := "О, ты всё сделал! Давай посмотрим."
 @export var story_show_future := false                      ## в списке заданий справа показывать и будущие шаги истории (выкл — только пройденные и текущий)
 @export var npc_portrait := true                          ## портрет жителя над плашкой разговора (бюст стоит на плашке)
 @export_range(120.0, 520.0, 10.0) var npc_portrait_size := 300.0   ## размер портрета, px
@@ -372,4 +372,3 @@ extends Resource
 @export_range(0.5, 5.0, 0.1) var lightning_warn := 2.0          ## столько секунд металл искрит перед ударом (успей убрать оружие)
 @export var metal_weapons := PackedStringArray(["dagger", "sword", "axe", "mace", "hammer", "spear"])  ## какое оружие притягивает молнию (по значку)
 @export_range(0.0, 1.0, 0.05) var lightning_flash := 0.55       ## вспышка экрана
-

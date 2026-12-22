@@ -16,13 +16,15 @@ theme = ExtResource("1_4inpj")
 script = ExtResource("2_8fwbo")
 
 [node name="Dim" type="ColorRect" parent="." unique_id=305295355]
-layout_mode = 0
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 color = Color(0, 0, 0, 0.4)
 
 [node name="Center" type="CenterContainer" parent="." unique_id=1735457903]
-layout_mode = 0
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 
@@ -99,3 +101,17 @@ layout_mode = 1
 anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="Title" type="Label" parent="." unique_id=1585671083]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 46.0
+offset_bottom = 98.0
+grow_horizontal = 2
+theme_type_variation = &"HeaderLabel"
+theme_override_constants/outline_size = 1
+theme_override_font_sizes/font_size = 120
+text = "Dreamfields"
+horizontal_alignment = 1

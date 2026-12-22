@@ -20,7 +20,7 @@ sun_energy = 1.4
 sun_height = 6.0
 exposure = 0.49
 clouds_own = true
-cloud_bright = 1.1500000000000001
+cloud_bright = 1.15
 
 [sub_resource type="Resource" id="day"]
 script = ExtResource("2")
@@ -32,7 +32,6 @@ sun_color = Color(1, 0.811, 0.236, 1)
 sun_energy = 1.0
 sun_height = 29.0
 exposure = 0.8300000000000001
-cloud_alpha = null
 
 [sub_resource type="Resource" id="dusk"]
 script = ExtResource("2")
@@ -71,7 +70,6 @@ milky_way = 1.0
 
 [resource]
 script = ExtResource("1")
-hold_time = true
 night = SubResource("night")
 dawn_phase = SubResource("dawn")
 day = SubResource("day")
@@ -79,4 +77,3 @@ dusk_phase = SubResource("dusk")
 star_density = 0.18
 milky_color = Color(0.23756933, 0.59520054, 0.8077615, 1)
 milky_width = 0.61
-milky_axis = null
