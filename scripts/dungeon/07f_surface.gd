@@ -3821,7 +3821,18 @@ func _land_level(c: Vector2i) -> int:
 	var t0 := z.from
 	var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
 	var f := clampf((_journey_t(c) - t0) / maxf(0.01, t1 - t0), 0.0, 1.0)
-	return z.level + int(round(f * float(z.level_span)))
+	return maxi(z.level + int(round(f * float(z.level_span))), _dist_level(c))
+
+# уровень по расстоянию от дома (мир «Уровни земель»); за краем земель продолжает расти — потолка нет
+func _dist_level(c: Vector2i) -> int:
+	var wd := _wdef()
+	if not wd.level_by_distance:
+		return 1
+	var t := Vector2(c - village_cell).length() / maxf(1.0, _land_radius())
+	if _land_noise != null and t > 0.12:
+		t += _land_noise.get_noise_2d(float(c.x), float(c.y)) * wd.land_warp
+	t = maxf(0.0, t)
+	return 1 + int(round(float(wd.level_edge - 1) * pow(t, wd.level_curve)))
 
 # клетка на доле пути t от дома (в любую сторону), ровная, сухая и свободная. away — не ближе этого к клеткам из списка
 func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 0.0, ang0 := -1.0) -> Vector2i:

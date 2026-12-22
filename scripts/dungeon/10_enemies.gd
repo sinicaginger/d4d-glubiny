@@ -352,6 +352,15 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	world_root.add_child(root)
 	e["node"] = root
 	e["lvl"] = floor_level
+	if world_on and surface and _wdef().level_by_distance:
+		var dl := _land_level(_cell_of(pos))   # поле: уровень по месту (дальше от дома — сильнее)
+		if dl > floor_level:
+			e["lvl"] = dl
+			var k := (1.0 + CFG.enemy_hp_per_floor * float(dl - 1)) / (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1))
+			var kd := (1.0 + CFG.enemy_damage_per_floor * float(dl - 1)) / (1.0 + CFG.enemy_damage_per_floor * float(floor_level - 1))
+			e["hp"] = float(e["hp"]) * k
+			e["max_hp"] = float(e["max_hp"]) * k
+			e["dmg"] = float(e["dmg"]) * kd
 	_plate_make(e)
 	var bc := Color(0.7, 0.15, 0.15)
 	match kind:
@@ -693,7 +702,7 @@ func _kill_enemy(i: int) -> void:
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
 	if CFG.log_kills and not e.has("small"):
 		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
-	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))))))
+	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)))))
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
 	enemies.remove_at(i)
@@ -771,9 +780,11 @@ func _spore_cloud(pos: Vector3, rad: float, hurt_enemies: bool) -> void:
 		_hurt_player(3.0 + float(floor_level), pos, {}, false)
 
 func _gain_xp(amount: int) -> void:
+	if level >= CFG.level_cap:
+		return
 	xp += amount
 	var need := _xp_need()
-	while xp >= need:
+	while xp >= need and level < CFG.level_cap:
 		xp -= need
 		level += 1
 		_recalc()
@@ -785,7 +796,7 @@ func _gain_xp(amount: int) -> void:
 		need = _xp_need()
 
 func _xp_need() -> int:
-	return 20 + level * 18
+	return CFG.xp_base + int(round(CFG.xp_step * pow(float(level), CFG.xp_pow)))
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
 	if not _live():

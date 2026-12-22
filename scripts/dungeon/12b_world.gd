@@ -433,6 +433,8 @@ func _enter_cave(it: Dictionary) -> void:
 	last_floor = lv.size() if not lv.is_empty() else maxi(1, int(loc.get("floors", 3)))
 	run_floor = 1
 	floor_level = 1 + int(loc.get("tier", 0)) * 2
+	if _wdef().level_by_distance:
+		floor_level = maxi(floor_level, _land_level(cave_from))   # пещера — уровня своей земли
 	_build_floor()
 	_title("%s · этаж 1/%d" % [loc["name"], last_floor], 3.5)
 	_story_event(5, String(loc.get("id", "")))

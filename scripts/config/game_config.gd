@@ -210,6 +210,12 @@ extends Resource
 ## лечение — редкость: зелье, уровень и находки возвращают меньше, чем отнимает ошибка
 @export_range(0.05, 1.0, 0.05) var heal_potion := 0.35          ## зелье лечения: доля от максимума здоровья
 @export_range(0.0, 1.0, 0.05) var level_up_heal := 0.25         ## новый уровень лечит на эту долю
+## Кривая опыта: до следующего уровня нужно xp_base + xp_step × уровень^xp_pow (каждый уровень чуть дольше)
+@export_range(5, 500) var level_cap := 100
+@export_range(0, 500) var xp_base := 20
+@export_range(1.0, 100.0, 1.0) var xp_step := 18.0
+@export_range(1.0, 2.5, 0.05) var xp_pow := 1.3
+@export_range(0.0, 0.5, 0.01) var xp_mob_level := 0.1       ## враг даёт больше опыта с каждым своим уровнем (+10% за уровень)
 @export_range(0.0, 0.3, 0.01) var enemy_heal_drop := 0.02       ## шанс, что враг уронит зелье лечения
 @export_range(0.0, 1.0, 0.05) var chest_heal_drop := 0.15       ## шанс зелья лечения в сундуке
 
