@@ -619,7 +619,17 @@ func _interact_text(it: Dictionary) -> String:
 			if not floor_key:
 				return "Люк заперт: ключ у хранителя (компас покажет)" if not key_holder.is_empty() and String(key_holder.get("name", "")).begins_with("Хранитель") else "Люк заперт: ключ у стража выхода"
 			return "[E] Спуститься на этаж %d" % (floor_level + 1)
-		"merchant": return "[E] Торговать (золото: %d)" % int(sv["gold"])
+		"merchant":
+			if it.has("npc"):
+				var mn: Dictionary = call("_npc_by_id", String(it["npc"]))
+				if not mn.is_empty():
+					return "[E] %s, %s: торговать (золото: %d)" % [mn["name"], mn["title"], int(sv["gold"])]
+			return "[E] Торговать (золото: %d)" % int(sv["gold"])
+		"npc":
+			var nn: Dictionary = call("_npc_by_id", String(it["npc"]))
+			if nn.is_empty():
+				return ""
+			return "[E] Поговорить: %s, %s" % [nn["name"], nn["title"]]
 		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
 		"altar":
 			var rid: String = it["relic"]
@@ -638,7 +648,11 @@ func _interact_text(it: Dictionary) -> String:
 		"elder": return "[E] Поговорить со старостой"
 		"wtower": return "[E] Войти в башню колдуна (осколков %d из %d)" % [_shards(), _wdef().shards_needed]
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
-		"tavern": return "[E] Поговорить с хозяйкой: задания, отдых"
+		"tavern":
+			var kn: Dictionary = call("_npc_of_role", "keeper")
+			if not kn.is_empty():
+				return "[E] Поговорить: %s, %s" % [kn["name"], kn["title"]]
+			return "[E] Поговорить с хозяйкой: задания, отдых"
 		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
 		"plant":
@@ -835,6 +849,8 @@ func _interact() -> void:
 			_campfire_rest()
 		"elder":
 			_talk_elder(it)
+		"npc":
+			_talk_npc(it)
 		"wtower":
 			_wizard_door(it)
 		"bed":

@@ -150,6 +150,8 @@ func _input(event: InputEvent) -> void:
 			_dodge(_wish_dir())
 		else:
 			_tap_t[k] = now
+	elif k == KEY_X and CFG.sit_enabled:
+		_sit_toggle()
 	elif k == KEY_SPACE:
 		jump_buf = 0.18
 	elif k == KEY_G:
@@ -297,6 +299,13 @@ func _physics_process(delta: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	if timed.has("confuse"):
 		move_in = -move_in
+	if sitting:
+		# встать: шаг, прыжок, удар; иначе сидит и отдыхает
+		if move_in.length() > 0.1 or jump_buf > 0.0 or swing_t > 0.0 or not player.is_on_floor() or riding:
+			sitting = false
+		else:
+			move_in = Vector2.ZERO
+			player_hp = minf(max_hp, player_hp + CFG.sit_regen * delta)
 	var fwd := _look_flat()
 	var right := player.global_transform.basis.x
 	right.y = 0.0
@@ -317,6 +326,8 @@ func _physics_process(delta: float) -> void:
 		elif wish.length() > 0.1:
 			player.rotation.y = lerp_angle(player.rotation.y, atan2(-wish.x, -wish.z), minf(1.0, delta * CFG.tp_turn_speed))
 	var spd := MOVE_SPEED * (1.0 + speed_bonus)
+	if world_on and need_rest < 25.0 and _wdef().needs_enabled:
+		spd *= 1.0 - _wdef().needs_slow
 	if riding:
 		spd *= _wdef().mount_speed
 	var pc := _cell_of(player.global_position)
@@ -335,7 +346,9 @@ func _physics_process(delta: float) -> void:
 			stamina = maxf(0.0, stamina - SPRINT_COST * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
-	var regen := STAMINA_REGEN + stam_regen_bonus
+	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
+	if world_on and (need_rest < 25.0 or need_warm < 25.0) and _wdef().needs_enabled:
+		regen *= 1.0 - _wdef().needs_stamina
 	if blocking:
 		regen *= 0.35
 	_flap_t = maxf(0.0, _flap_t - delta)
@@ -428,6 +441,18 @@ func _physics_process(delta: float) -> void:
 				break
 
 # куда сейчас жмут W/A/S/D (в мире), для уворота
+# X — сесть на землю / встать. Сидя здоровье понемногу возвращается (game_config sit_regen), выносливость — быстрее
+func _sit_toggle() -> void:
+	if sitting:
+		sitting = false
+		return
+	if not player.is_on_floor() or riding or wall_on or scr != "play":
+		return
+	sitting = true
+	player.velocity = Vector3(0, player.velocity.y, 0)
+	if not tp_on:
+		_say("Сидишь, отдыхаешь (X — встать)", 1.5)
+
 func _wish_dir() -> Vector3:
 	var mi := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
@@ -955,7 +980,9 @@ func _tp_play(ap: AnimationPlayer, names: Array) -> void:
 # поворот камеры мышью (в игре — захваченная мышь; при окнах без паузы — перетаскиванием мимо окон)
 func _mouse_look(rel: Vector2) -> void:
 	if _orbit_on():
-		# свободная камера: крутим её, а не героя
+		# свободная камера: крутим её, а не героя. При захвате цели камера держит цель (game_config lock_mouse)
+		if not lock_e.is_empty():
+			rel *= CFG.lock_mouse
 		orb_yaw -= rel.x * mouse_sens * CFG.tp_mouse
 		orb_pitch = clampf(orb_pitch - rel.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
 	else:
@@ -1026,6 +1053,7 @@ func _tp_update(delta: float) -> void:
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
+		model.set("sitting", sitting)
 		model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
 	elif model != null:
 		var ap := _tp_find_anim(model)

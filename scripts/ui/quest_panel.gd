@@ -50,9 +50,13 @@ func show_quests(tab: int, rows: Array, info: String, keep_sel := false) -> void
 		_show_empty()
 	show()
 
+## первая вкладка: «Доска» или имя жителя, у которого открыто окно
+func set_tab0(title: String) -> void:
+	%Tabs.set_tab_title(0, title)
+
 func _show_empty() -> void:
 	%Title.text = ""
-	%Desc.text = ["На доске пусто. Загляни позже.", "Ты не взяла ни одного задания. Доска — в таверне любой деревни.", "Здесь будут выполненные задания."][_tab]
+	%Desc.text = ["Пока просить нечего. Загляни позже.", "Ты не взяла ни одного задания. Задания дают жители деревни.", "Здесь будут выполненные задания."][_tab]
 	%Progress.visible = false
 	%ProgressText.text = ""
 	%Reward.text = ""
@@ -68,7 +72,8 @@ func _select(i: int) -> void:
 	var r: Dictionary = _rows[i]
 	%Title.text = String(r.get("title", ""))
 	var giver := String(r.get("giver", ""))
-	%Desc.text = ("[i]Просит деревня %s[/i]\n\n" % giver if giver != "" else "") + String(r.get("desc", ""))
+	var gt := String(r.get("giver_text", ("Просит деревня %s" % giver) if giver != "" else ""))
+	%Desc.text = ("[i]%s[/i]\n\n" % gt if gt != "" else "") + String(r.get("desc", ""))
 	var pr := float(r.get("progress", -1.0))
 	%Progress.visible = pr >= 0.0
 	%Progress.value = clampf(pr, 0.0, 1.0) * 100.0

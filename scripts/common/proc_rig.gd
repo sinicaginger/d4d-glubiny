@@ -55,6 +55,13 @@ extends Node3D
 @export_range(0.0, 0.6, 0.01) var climb_knee := 0.3       ## ноги поочерёдно подтягиваются к груди, м
 @export_range(0.0, 0.6, 0.01) var climb_wall := 0.22      ## ступни и руки ближе к стене (вперёд), м
 @export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
+@export_group("Сидя (X)")
+@export_range(0.0, 0.6, 0.01) var sit_height := 0.16    ## высота таза над землёй сидя, м
+@export_range(0.1, 0.9, 0.01) var sit_feet := 0.42      ## насколько ступни впереди таза, м
+@export_range(0.0, 0.4, 0.01) var sit_spread := 0.08    ## ступни шире, м
+@export_range(-0.6, 0.6, 0.01) var sit_lean := -0.12    ## наклон корпуса (минус — назад, опереться)
+@export_range(0.0, 1.6, 0.05) var sit_arms := 0.7       ## руки вперёд — на колени, рад
+@export_range(0.5, 10.0, 0.1) var sit_speed := 3.0      ## как быстро садится и встаёт
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
 @export_range(0.0, 30.0, 1.0) var anim_fps := 0.0
@@ -106,6 +113,8 @@ func _find_skel(n: Node) -> Skeleton3D:
 
 ## Вызывает игра каждый кадр. Без вызова скорость считается по сдвигу модели.
 var climbing := false
+var sitting := false   # сидит на земле (игра ставит по X): колени вверх, руки на коленях
+var _sit_k := 0.0      # 0 — стоит, 1 — сидит (плавно)
 var _cp := 0.0   # фаза перехватов на стене
 
 func drive(delta: float, vel: Vector3, on_ground: bool, swing := 0.0, climb := false) -> void:
@@ -133,6 +142,19 @@ func _tick(delta: float) -> void:
 		_prev_pos = global_position
 		return
 	_prev_pos = global_position
+	_sit_k = move_toward(_sit_k, 1.0 if sitting else 0.0, delta * sit_speed)
+	if _sit_k > 0.001:
+		if anim_fps > 0.0:
+			_acc += delta
+			if _acc < 1.0 / anim_fps:
+				return
+			_acc = fmod(_acc, 1.0 / anim_fps)
+		for leg: Dictionary in _legs:
+			if leg["planted"] == Vector3.INF:
+				leg["planted"] = _rest_foot_world(leg)
+			leg["stepping"] = false
+		_pose_sit(_sit_k * _sit_k * (3.0 - 2.0 * _sit_k))
+		return
 	if climbing:
 		for leg: Dictionary in _legs:
 			leg["planted"] = Vector3.INF   # со стены — потом ступни встанут заново
@@ -393,6 +415,45 @@ func _pose_slash(arm: int, fa: int) -> void:
 		var fg := _gp(fa)
 		fg.basis = Basis(Vector3.RIGHT, -0.15 * sgn) * fg.basis
 		_set_g(fa, fg)
+
+# сидя на земле: таз опускается, ступни впереди, колени вверх, руки на коленях; k — насколько сел
+func _pose_sit(k: float) -> void:
+	skel.reset_bone_poses()
+	_g.clear()
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
+	var sgn := 1.0 if front_z else -1.0
+	var fwd := Vector3(0, 0, sgn)
+	var inv := skel.global_transform.affine_inverse()
+	var hips: int = _b["hips"]
+	if hips >= 0:
+		var hg := _gp(hips)
+		var rest_y := hg.origin.y
+		var down := maxf(0.0, rest_y - sit_height / sc) * k
+		hg.origin += Vector3(0, -down, 0) - fwd * (0.06 / sc) * k
+		_set_g(hips, hg)
+	var spine: int = _b["spine"]
+	if spine >= 0:
+		var sg := _gp(spine)
+		sg.basis = Basis(Vector3.RIGHT, sit_lean * sgn * k) * sg.basis
+		_set_g(spine, sg)
+	for leg: Dictionary in _legs:
+		var rf := skel.get_bone_global_rest(int(leg["foot"])).origin
+		var side := 1.0 if rf.x > 0.0 else -1.0
+		var seat := Vector3(rf.x + side * sit_spread / sc, rf.y + _ankle(leg) / sc * 0.0, rf.z) + fwd * (sit_feet / sc)
+		var stand: Vector3 = inv * ((leg["planted"] as Vector3) + Vector3.UP * _ankle(leg))
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), stand.lerp(seat, k), (fwd + Vector3.UP).normalized())
+	for sd in ["l", "r"]:
+		var arm: int = _b["arm_" + sd]
+		if arm < 0:
+			continue
+		var ag := _gp(arm)
+		ag.basis = Basis(Vector3.RIGHT, -sit_arms * sgn * k) * ag.basis
+		_set_g(arm, ag)
+		var fa: int = _b["forearm_" + sd]
+		if fa >= 0:
+			var fg := _gp(fa)
+			fg.basis = Basis(Vector3.RIGHT, -(0.25 + 0.35 * k) * sgn) * fg.basis
+			_set_g(fa, fg)
 
 # поза на стене: руки над головой перехватываются по очереди, ноги по очереди подтягиваются, корпус у стены
 func _pose_climb() -> void:

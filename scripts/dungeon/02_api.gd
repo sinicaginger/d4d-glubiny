@@ -234,7 +234,7 @@ func _enter_cave(_it: Dictionary) -> void:
 func _open_tavern(_tab := "") -> void:
 	pass
 
-func _open_quests(_tab: int, _at_board: bool) -> void:
+func _open_quests(_tab: int, _at_board: bool, _npc := "") -> void:
 	pass  # → 12b_world.gd
 
 func _close_quests() -> void:
@@ -293,6 +293,9 @@ func _respawn_lights() -> void:
 
 func _campfire_rest() -> void:
 	pass  # → 12b_world.gd
+
+func _talk_npc(_it: Dictionary) -> void:
+	pass
 
 func _talk_elder(_it: Dictionary) -> void:
 	pass  # → 12b_world.gd

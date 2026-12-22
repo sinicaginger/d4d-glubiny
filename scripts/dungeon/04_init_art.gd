@@ -294,6 +294,21 @@ func _init_inventory() -> void:
 	relic_box.add_theme_constant_override("h_separation", 3)
 	relic_box.add_theme_constant_override("v_separation", 3)
 	eqw.add_child(relic_box)
+	# внизу окна «Персонаж» — задания (как вкладка книги героя; в поле то же — клавиша J)
+	var qb := Button.new()
+	qb.name = "QuestsBtn"
+	qb.text = "Задания  (J)"
+	qb.anchor_top = 1.0
+	qb.anchor_bottom = 1.0
+	qb.offset_left = 24.0
+	qb.offset_right = 210.0
+	qb.offset_top = -46.0
+	qb.offset_bottom = -12.0
+	qb.focus_mode = Control.FOCUS_NONE
+	qb.pressed.connect(func() -> void:
+		call("_close_inv")
+		_open_quests(1, false))
+	eqw.add_child(qb)
 	shop_panel = Control.new()
 	shop_panel.position = Vector2(24, 224)
 	shop_panel.size = Vector2(372, 200)

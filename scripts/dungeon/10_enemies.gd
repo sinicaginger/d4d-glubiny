@@ -1811,14 +1811,14 @@ func _lock_toggle() -> void:
 	if lock_mark == null or not is_instance_valid(lock_mark):
 		lock_mark = Label3D.new()
 		lock_mark.text = "▼"
-		lock_mark.modulate = Color(1.0, 0.45, 0.35)
-		lock_mark.outline_size = 8
-		lock_mark.font_size = 64
 		lock_mark.pixel_size = 0.004
 		lock_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lock_mark.no_depth_test = true
 		lock_mark.fixed_size = true
 		world_root.add_child(lock_mark)
+	lock_mark.modulate = CFG.lock_mark_color
+	lock_mark.outline_size = CFG.lock_mark_outline
+	lock_mark.font_size = CFG.lock_mark_size
 	lock_mark.visible = true
 
 func _lock_clear() -> void:
@@ -1830,9 +1830,14 @@ func _lock_valid() -> bool:
 	if lock_e.is_empty():
 		return false
 	var en: Node3D = lock_e.get("node")
-	if not is_instance_valid(en) or float(lock_e["hp"]) <= 0.0 or not enemies.has(lock_e) \
+	# тот же самый враг (по ссылке): has() сравнивает словари по содержимому и после удара мог «не узнать» цель
+	if not is_instance_valid(en) or float(lock_e["hp"]) <= 0.0 or not enemies.any(func(x: Dictionary) -> bool: return is_same(x, lock_e)) \
 			or en.global_position.distance_to(player.global_position) > CFG.lock_range * 1.4:
+		var died := not is_instance_valid(en) or float(lock_e["hp"]) <= 0.0
 		_lock_clear()
+		if died and CFG.lock_next:
+			_lock_toggle()   # цель пала — сразу следующая рядом (если есть)
+			return not lock_e.is_empty()
 		return false
 	return true
 

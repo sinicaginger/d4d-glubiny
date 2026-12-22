@@ -149,7 +149,6 @@ func _build_surface() -> void:
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
-	_surf_gather()  # материалы на земле (config/materials)
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
 			if (cv["cell"] as Vector2i) == cave_from:
@@ -164,6 +163,7 @@ func _build_surface() -> void:
 	_surf_field_bosses()
 	_surf_crystal()
 	_surf_sky_islands()
+	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	_respawn_lights()
 	_surf_mount_spawn()
 	_finish_floor()
@@ -1682,9 +1682,11 @@ func _surf_collision() -> void:
 	hs.map_depth = wm + 1
 	var data := PackedFloat32Array()
 	data.resize((wm + 1) * (wm + 1))
+	# по видимой высоте (кубики, кочки дороги и травы), а не по гладкой карте под ними — иначе на дороге ноги в воздухе/в земле
+	var vs := _lk_vs if _lk_vs > 0.0 else 0.25
 	for z in wm + 1:
 		for x in wm + 1:
-			data[z * (wm + 1) + x] = _surf_raw(float(x), float(z))
+			data[z * (wm + 1) + x] = _surf_col(float(x), float(z), vs)
 	hs.map_data = data
 	var cs := CollisionShape3D.new()
 	cs.shape = hs
@@ -2424,7 +2426,8 @@ func _tavern_interior(hb: Array) -> Vector3:
 	_vox_box(Vector3(cx - 0.4, fl + 1.1, z0 + 1.35), Vector3(cx + 0.4, fl + 1.2, z1 - 1.15), wood.lightened(0.1))
 	_static_box(Vector3(cx, fl + 0.6, (z0 + 1.4 + z1 - 1.2) * 0.5), Vector3(0.6, 1.2, z1 - 1.2 - z0 - 1.4))
 	var kp := Vector3(x1 - 0.75, fl, zm + 0.2)
-	_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), Color(0.35, 0.2, 0.12))
+	if not _wdef().village_npcs:   # с жителями за стойкой — хозяйка-житель (_surf_npcs)
+		_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), Color(0.35, 0.2, 0.12))
 	# бочки за стойкой
 	for k in 2:
 		var bp := Vector3(x1 - 0.45, fl, z0 + 1.7 + float(k) * 0.75)
@@ -2551,9 +2554,24 @@ func _surf_village() -> void:
 	lamp.position = door + Vector3(0, 2.6, 0.6)
 	world_root.add_child(lamp)
 	interacts.append({"kind": "tavern", "pos": keeper, "node": sign})   # задания и отдых — у хозяйки за стойкой
-	# доска заданий у таверны
+	var npcs_on := _wdef().village_npcs
+	village_npcs.clear()
+	# доска заданий у таверны (с жителями — только если village_board)
 	var bp := door + Vector3(2.6, 0, 1.2)
 	bp.y = _surf_h(bp)
+	if not npcs_on or _wdef().village_board:
+		_surf_board(bp)
+	# торговец на площади
+	merchant_cell = v + Vector2i(3, 2)
+	_spawn_merchant(merchant_cell)
+	surf_props[merchant_cell] = "merchant"
+	if npcs_on:
+		_npc_merchant_look(rng)
+		_surf_npcs(rng, keeper)
+	if _wdef().windmill:
+		_surf_windmill(rng)
+
+func _surf_board(bp: Vector3) -> void:
 	_vox_begin()
 	_vox_box(Vector3(bp.x - 0.08, bp.y - 0.2, bp.z - 0.08), Vector3(bp.x + 0.08, bp.y + 1.6, bp.z + 0.08), Color(0.35, 0.24, 0.14))
 	_vox_box(Vector3(bp.x - 0.7, bp.y + 1.0, bp.z - 0.06), Vector3(bp.x + 0.7, bp.y + 1.9, bp.z + 0.06), Color(0.5, 0.36, 0.2))
@@ -2566,12 +2584,133 @@ func _surf_village() -> void:
 	_static_box(bp + Vector3(0, 0.9, 0), Vector3(1.4, 1.8, 0.2))
 	interacts.append({"kind": "board", "pos": bp + Vector3(0, 1.0, 0.4), "node": bl})
 	surf_props[_cell_of(bp)] = "board"
-	# торговец на площади
-	merchant_cell = v + Vector2i(3, 2)
-	_spawn_merchant(merchant_cell)
-	surf_props[merchant_cell] = "merchant"
-	if _wdef().windmill:
-		_surf_windmill(rng)
+
+# ───── ЖИТЕЛИ ДЕРЕВНИ (world «Жители деревни»): задания у людей, кузнец и торговец — отдельные ─────
+# Внешность — config/hero_look.tres с случайными цветами и причёсками, модель со скелетом (ноги сами на земле).
+var village_npcs: Array = []   # {id, name, role, title, kinds, node, pos, model}
+const NPC_F := ["Марта", "Ива", "Дарина", "Злата", "Мила", "Агния", "Василиса", "Ульяна", "Лада", "Вера", "Есения", "Таисия"]
+const NPC_M := ["Тарас", "Мирон", "Богдан", "Фрол", "Гордей", "Елисей", "Захар", "Савва", "Ефим", "Лука", "Демьян", "Прохор"]
+const NPC_ROLES := {
+	"hunter": {"m": "охотник", "f": "охотница", "kinds": ["hunt"], "shirt": Color(0.36, 0.42, 0.24), "hello": "Зверья за околицей развелось — проходу нет. Поможешь?"},
+	"herbalist": {"m": "травник", "f": "травница", "kinds": ["gather"], "shirt": Color(0.3, 0.5, 0.36), "hello": "Мне бы трав да цветов на отвары. И кое-что с тех тварей, что бродят у леса."},
+	"miner": {"m": "старый рудокоп", "f": "старая рудокопша", "kinds": ["clear", "delve"], "shirt": Color(0.42, 0.4, 0.38), "hello": "Я в эти пещеры полжизни спускался. Теперь там неспокойно."},
+	"smith": {"m": "кузнец", "f": "кузнечиха", "kinds": [], "shirt": Color(0.3, 0.24, 0.2), "hello": "Дай-ка взгляну на твоё оружие."},
+	"merchant": {"m": "торговец", "f": "торговка", "kinds": [], "shirt": Color(0.55, 0.3, 0.22), "hello": ""},
+	"keeper": {"m": "хозяин таверны", "f": "хозяйка таверны", "kinds": [], "shirt": Color(0.45, 0.2, 0.25), "hello": "Садись, отдохни с дороги."},
+}
+
+func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLookDef:
+	var base: HeroLookDef = CFG.hero_look
+	if base == null and ResourceLoader.exists("res://config/hero_look.tres"):
+		base = load("res://config/hero_look.tres") as HeroLookDef
+	if base == null:
+		return null
+	var d := base.duplicate() as HeroLookDef
+	var skins := [Color(0.98, 0.84, 0.7), Color(0.95, 0.78, 0.62), Color(0.85, 0.66, 0.5), Color(0.68, 0.5, 0.36), Color(0.5, 0.36, 0.26)]
+	var hairs := [Color(0.12, 0.09, 0.08), Color(0.36, 0.22, 0.14), Color(0.6, 0.38, 0.18), Color(0.85, 0.7, 0.4), Color(0.7, 0.68, 0.66), Color(0.55, 0.2, 0.12)]
+	d.skin = skins[rng.randi() % skins.size()]
+	d.hair = hairs[rng.randi() % hairs.size()]
+	d.hair_style = [2, 3, 4, 5, 6][rng.randi() % 5] if female else [0, 1, 1][rng.randi() % 3]
+	d.bangs = rng.randf() < 0.6
+	d.skirt = female and rng.randf() < 0.7
+	d.shirt = shirt.lerp(Color(rng.randf(), rng.randf(), rng.randf()), 0.15)
+	d.trim = Color(0.85, 0.8, 0.65).lerp(shirt, 0.3)
+	d.pants = [Color(0.3, 0.26, 0.22), Color(0.25, 0.28, 0.35), Color(0.4, 0.34, 0.26)][rng.randi() % 3]
+	d.sleeves = rng.randi() % 3
+	d.collar = rng.randf() < 0.3
+	d.belt = rng.randf() < 0.7
+	d.cape = false
+	d.backpack = false
+	d.bedroll = false
+	d.gloves = false
+	return d
+
+func _npc_make(role: String, p: Vector3, face: Vector3, rng: RandomNumberGenerator, female: bool) -> Dictionary:
+	var r: Dictionary = NPC_ROLES[role]
+	var nm: String = (NPC_F if female else NPC_M)[rng.randi() % 12]
+	for o: Dictionary in village_npcs:   # без тёзок
+		if String(o["name"]) == nm:
+			nm = (NPC_F if female else NPC_M)[rng.randi() % 12]
+	var root := Node3D.new()
+	root.position = p
+	world_root.add_child(root)
+	var model: Node3D = null
+	if ResourceLoader.exists("res://models/hero_rig.tscn"):
+		model = (load("res://models/hero_rig.tscn") as PackedScene).instantiate() as Node3D
+	if model != null:
+		root.add_child(model)
+		model.rotation.y = atan2(face.x, face.z) if bool(model.get("front_z")) else atan2(-face.x, -face.z)
+		var look := _npc_look(rng, female, r["shirt"])
+		if look != null and model.has_method("drive"):
+			HeroVox.apply(model, look, call("_vs_material", true))
+	var title: String = r["f"] if female else r["m"]
+	var lab := _label3d("%s\n%s" % [nm, title], Color(1.0, 0.9, 0.65), 2.25, 36)
+	root.add_child(lab)
+	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
+	if model != null and "ignore" in model:
+		model.set("ignore", [body.get_rid()] as Array[RID])
+	var n := {"id": role + str(village_npcs.size()), "name": nm, "role": role, "title": title, "kinds": r["kinds"], "node": root,
+		"model": model, "pos": p, "female": female, "hello": r["hello"], "face": face}
+	village_npcs.append(n)
+	return n
+
+# торговец — житель вместо спрайта-мага
+func _npc_merchant_look(rng: RandomNumberGenerator) -> void:
+	for it: Dictionary in interacts:
+		if String(it["kind"]) == "merchant" and it.has("node"):
+			var root: Node3D = it["node"]
+			for ch in root.get_children():
+				if ch is Sprite3D or ch is Label3D:
+					ch.queue_free()
+			var p := root.position
+			var face := (_cc(village_cell) - p) * Vector3(1, 0, 1)
+			var n := _npc_make("merchant", p + face.normalized() * 0.2, face.normalized() if face.length() > 0.1 else Vector3.FORWARD, rng, rng.randf() < 0.5)
+			it["npc"] = n["id"]
+			return
+
+func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
+	var wd := _wdef()
+	var v := village_cell
+	var vy := _fh(v)
+	var cen := _cc(v)
+	# хозяйка за стойкой таверны
+	_npc_make("keeper", keeper - Vector3(-1.0, 1.0, 0) + Vector3(0, 0, 0), Vector3(-1, 0, 0), rng, true)
+	var roles: Array[String] = ["hunter", "herbalist", "miner"]
+	roles = roles.slice(0, wd.npc_quest_givers)
+	roles.append("smith")
+	var a0 := rng.randf() * TAU
+	for k in roles.size():
+		var best := Vector2i(-1, -1)
+		for tr in 80:
+			var ang := a0 + float(k) / float(roles.size()) * TAU + rng.randf_range(-0.5, 0.5)
+			var rr := rng.randf_range(3.0, 6.5)
+			var c := v + Vector2i(int(round(cos(ang) * rr)), int(round(sin(ang) * rr)))
+			if absf(_fh(c) - vy) > 1.0 or pool_map[_idx(c.x, c.y)] == 1:
+				continue
+			var ok := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if surf_props.has(c + Vector2i(dx, dy)):
+						ok = false
+			if ok:
+				best = c
+				break
+		if best.x < 0:
+			continue
+		var p := _cc(best)
+		p.y = _surf_h(p)
+		var face := (cen - p) * Vector3(1, 0, 1)
+		face = face.normalized() if face.length() > 0.1 else Vector3.FORWARD
+		var n := _npc_make(roles[k], p, face, rng, rng.randf() < 0.5)
+		surf_props[best] = "npc"
+		if roles[k] == "smith":   # наковальня рядом
+			var side := Vector3(-face.z, 0, face.x)
+			var ap := p + side * 0.9 + face * 0.3
+			_vox_begin()
+			_vox_box(Vector3(ap.x - 0.18, ap.y, ap.z - 0.18), Vector3(ap.x + 0.18, ap.y + 0.45, ap.z + 0.18), Color(0.35, 0.24, 0.14))
+			_vox_box(Vector3(ap.x - 0.32, ap.y + 0.45, ap.z - 0.16), Vector3(ap.x + 0.32, ap.y + 0.7, ap.z + 0.16), Color(0.3, 0.3, 0.33))
+			_vox_flush()
+		interacts.append({"kind": "npc", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"]})
 
 # Мельница за краем площади: каменный низ, деревянная башня, крыша уступами, крылья смотрят на деревню.
 func _surf_windmill(rng: RandomNumberGenerator) -> void:
@@ -4014,6 +4153,11 @@ func _surf_rocks() -> void:
 				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _own_mat(), rd.shade)
 			if meshes[mkey] == null:
 				continue
+			if (shapes[skey] as Array).size() < 3:
+				# столкновение — по самим граням камня (коробка по габаритам торчала углами: стоишь в воздухе)
+				var tri := (meshes[mkey] as ArrayMesh).create_trimesh_shape()
+				if tri != null:
+					shapes[skey] = [Vector3.ZERO, tri, true]
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 			p.y = _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)

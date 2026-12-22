@@ -97,6 +97,9 @@ var combo_step := 0
 var combo_last := 0   # до какого времени (мс) следующий удар продолжает серию
 var lock_e: Dictionary = {}
 var lock_mark: Label3D
+var need_warm := 100.0   # тепло 0..100 (world «Усталость и холод»)
+var need_rest := 100.0   # бодрость 0..100
+var sitting := false   # сидит на земле (X): отдых
 var lock_cam_k := 0.0   # 0..1: насколько камера в режиме захвата цели
 var _flurry_fx: ColorRect
 var face_t := 0.0   # после удара при свободной камере герой смотрит туда же, куда камера

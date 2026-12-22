@@ -8,6 +8,8 @@ var quest_ui: Control
 var quest_log: Array = []       # выполненные задания: [{title, reward, giver}], новые сверху
 var _quest_tab := 0
 var _quest_at_board := false    # окно открыто у доски / в таверне — можно брать и сдавать
+var _quest_npc := ""             # окно открыто у жителя (id): его задания на первой вкладке, сдать — ему
+var _board_view: Array = []      # задания первой вкладки по порядку строк
 var _tavern_actions: Array = []   # что делает кнопка каждой строки окна таверны
 var _autosave_t := 0.0
 
@@ -63,7 +65,8 @@ func _hero_save() -> void:
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given,
-		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n}
+		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
+		"warm": need_warm, "rest": need_rest}
 	_save()
 
 # после _new_run (класс, стартовые вещи): если герой этого класса уже есть — возвращаем его уровень, вещи, реликвии
@@ -134,6 +137,8 @@ func _hero_load() -> void:
 	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
 	story_i = int(h.get("story", 0))
 	story_n = int(h.get("story_n", 0))
+	need_warm = float(h.get("warm", 100.0))
+	need_rest = float(h.get("rest", 100.0))
 	_recalc()
 	player_hp = clampf(float(h.get("hp", max_hp)), 1.0, max_hp)
 	mana = max_mana
@@ -180,7 +185,7 @@ func _world_begin() -> void:
 	_fill_board()
 	_build_floor()
 	_title("Надмир", 3.5)
-	_say("Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
+	_say("Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры." if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
 	_quest_hud()
 	_hero_save()
 
@@ -394,7 +399,7 @@ func _quest_text(q: Dictionary) -> String:
 		"clear": t = "Зачистка: пройти «%s» до конца" % String(q["title"])
 		"delve": t = "Спуск: дойти до этажа %d в «%s»" % [int(q["need"]), String(q["title"])]
 	if bool(q.get("done", false)):
-		t += " — готово, сдай в таверне"
+		t += (" — готово, отнеси: %s" % String(q["giver"]).get_slice(",", 0)) if q.has("npc") else " — готово, сдай у доски"
 	return t
 
 # короткое имя для списка
@@ -445,11 +450,13 @@ func _quest_progress_of(q: Dictionary) -> Array:   # [доля, текст]
 func _quest_reward_text(q: Dictionary) -> String:
 	return "%d зол., %d опыта" % [int(q["gold"]), int(q["xp"])]
 
-func _new_quest() -> Dictionary:
+func _new_quest(only: Array = []) -> Dictionary:
 	var wd := _wdef()
 	var kinds: Array[String] = []
 	for pair: Array in [["hunt", wd.quest_weight_hunt], ["gather", wd.quest_weight_gather], ["clear", wd.quest_weight_clear], ["delve", wd.quest_weight_delve]]:
-		for i in int(pair[1]):
+		if not only.is_empty() and not only.has(pair[0]):
+			continue
+		for i in maxi(int(pair[1]), 1 if not only.is_empty() else 0):
 			kinds.append(pair[0])
 	if kinds.is_empty():
 		kinds = ["hunt"]
@@ -666,7 +673,7 @@ func _surf_gather() -> void:
 		while placed < md.gather_count and tries > 0:
 			tries -= 1
 			var c := Vector2i(rng.randi_range(4, MAP_W - 5), rng.randi_range(4, MAP_H - 5))
-			if surf_props.has(c) or not _reach(c) or _fh(c) < _wdef().water_level + 0.3:
+			if not _gather_free(c) or not _reach(c) or _fh(c) < _wdef().water_level + 0.3:
 				continue
 			if Vector2(c).distance_to(home) < maxf(10.0, md.gather_from * edge):
 				continue
@@ -682,6 +689,20 @@ func _surf_gather() -> void:
 				_drop_item(p, _mat_item(md.id))
 			surf_props[c] = "mat"
 			placed += 1
+
+# место под цветок: ни постройки, ни дерева, ни камня рядом (иначе цветок прячется внутри модели), и не у входов/мест на карте
+func _gather_free(c: Vector2i) -> bool:
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var k: Variant = surf_props.get(c + Vector2i(dx, dy))
+			if k == null:
+				continue
+			if (dx == 0 and dy == 0) or not (String(k) in ["under_tree", "near_rock", "mat"]):
+				return false
+	for m: Dictionary in surf_marks:
+		if Vector2(c - (m["cell"] as Vector2i)).length() < 5.0:
+			return false
+	return true
 
 # растение из кубиков (материал → «Растение»): собирается на E, после пещеры вырастает снова
 var _plant_meshes := {}
@@ -724,8 +745,12 @@ func _plant_take(it: Dictionary) -> void:
 
 func _fill_board() -> void:
 	var wd := _wdef()
+	if not village_npcs.is_empty():
+		_fill_npc_board()
+		if not wd.village_board:
+			return
 	var tries := 0
-	while quest_board.size() < wd.quests_offered and tries < 30:
+	while quest_board.filter(func(o: Dictionary) -> bool: return not o.has("npc")).size() < wd.quests_offered and tries < 30:
 		tries += 1
 		var q := _new_quest()
 		if q.is_empty():
@@ -768,12 +793,155 @@ func _quest_hud() -> void:
 	for q: Dictionary in quests:   # «принести» готово, когда в сумке хватает
 		if String(q["kind"]) == "gather":
 			q["done"] = _mat_count(String(q["mat"])) >= int(q["need"])
-	if not hud_ui.has_method("set_quests"):
+	if not hud_ui.has_method("set_quest_list"):
 		return
-	var lines: Array[String] = _story_lines()
+	var secs: Array = []
+	var ss := _story_section()
+	if not ss.is_empty():
+		secs.append(ss)
+	# взятые задания — по разделам: Охота, Принести, Зачистка, Спуск
+	var by := {}
+	var order: Array[String] = []
 	for q: Dictionary in quests:
-		lines.append("• " + _quest_text(q))
-	hud_ui.set_quests(("Задания\n" + "\n".join(lines)) if not lines.is_empty() else "")
+		var nm := _quest_name0(q)
+		var cut := nm.find(": ")
+		var head := nm.substr(0, cut) if cut > 0 else nm
+		var rest := _quest_text(q)
+		var c2 := rest.find(": ")
+		rest = rest.substr(c2 + 2) if c2 > 0 else rest
+		if not by.has(head):
+			by[head] = []
+			order.append(head)
+		(by[head] as Array).append({"text": rest, "state": 4 if bool(q.get("done", false)) else 3})
+	for h: String in order:
+		secs.append({"title": h, "lines": by[h]})
+	hud_ui.set_quest_list(secs)
+
+# ───── ЖИТЕЛИ: свои задания у каждого, кузнец и хозяйка — отдельно ─────
+
+func _npc_by_id(id: String) -> Dictionary:
+	if id == "":
+		return {}
+	for n: Dictionary in village_npcs:
+		if String(n["id"]) == id:
+			return n
+	return {}
+
+func _npc_of_role(role: String) -> Dictionary:
+	for n: Dictionary in village_npcs:
+		if String(n["role"]) == role:
+			return n
+	return {}
+
+func _fill_npc_board() -> void:
+	var wd := _wdef()
+	# старые задания с доски — тому, кто такие даёт (или убрать)
+	for q: Dictionary in quest_board.duplicate():
+		if not q.has("npc"):
+			var who := {}
+			for n: Dictionary in village_npcs:
+				if (n["kinds"] as Array).has(String(q["kind"])):
+					who = n
+			if who.is_empty():
+				if not wd.village_board:
+					quest_board.erase(q)
+			else:
+				q["npc"] = who["id"]
+				q["giver"] = "%s, %s" % [who["name"], who["title"]]
+	for n: Dictionary in village_npcs:
+		var kinds: Array = n["kinds"]
+		if kinds.is_empty():
+			continue
+		var tries := 0
+		while quest_board.filter(func(o: Dictionary) -> bool: return String(o.get("npc", "")) == String(n["id"])).size() < wd.npc_offers and tries < 20:
+			tries += 1
+			var q := _new_quest(kinds)
+			if q.is_empty() or not kinds.has(String(q["kind"])):
+				continue
+			var same := false
+			for o: Dictionary in quest_board + quests:
+				if _quest_text(o) == _quest_text(q) or (String(o["kind"]) == String(q["kind"]) and o.get("mob", o.get("mat", o.get("loc"))) == q.get("mob", q.get("mat", q.get("loc")))):
+					same = true
+			if same:
+				continue
+			q["npc"] = n["id"]
+			q["giver"] = "%s, %s" % [n["name"], n["title"]]
+			quest_board.append(q)
+
+func _quest_giver_text(q: Dictionary) -> String:
+	if q.has("npc"):
+		return "Просит %s" % String(q.get("giver", ""))
+	var g := String(q.get("giver", ""))
+	return ("Просит деревня %s" % g) if g != "" else ""
+
+func _quest_can_turn(q: Dictionary) -> bool:
+	if _quest_at_board and not q.has("npc"):
+		return true
+	if _quest_npc != "" and String(q.get("npc", "")) == _quest_npc:
+		return true
+	# житель пропал (мир другой) — сдать можно любому, кто даёт задания, или у доски
+	if q.has("npc") and _npc_by_id(String(q["npc"])).is_empty() and (_quest_npc != "" or _quest_at_board):
+		return true
+	return false
+
+func _quest_where_turn(q: Dictionary) -> String:
+	if q.has("npc"):
+		return "Отнеси: %s." % String(q.get("giver", "")) if not _npc_by_id(String(q["npc"])).is_empty() else "Сдай любому жителю с заданиями."
+	return "Сдай у доски заданий в любой деревне."
+
+func _talk_npc(it: Dictionary) -> void:
+	var n := _npc_by_id(String(it.get("npc", "")))
+	if n.is_empty():
+		return
+	_story_event(0, String(n["role"]))
+	match String(n["role"]):
+		"smith":
+			_open_smith(n)
+		_:
+			var ready := quests.any(func(q: Dictionary) -> bool: return bool(q.get("done", false)) and String(q.get("npc", "")) == String(n["id"]))
+			_open_quests(1 if ready else 0, false, String(n["id"]))
+
+var _smith_npc := {}
+func _open_smith(n: Dictionary) -> void:
+	if tavern_ui == null:
+		return
+	_smith_npc = n
+	_set_scr("tavern")
+	_refresh_smith()
+
+func _refresh_smith() -> void:
+	_tavern_actions.clear()
+	var sr := _smith_row()
+	sr["text"] = String(sr["text"]).trim_prefix("Кузнец: ")
+	_tavern_actions.append(["smith", {}])
+	tavern_ui.show_tavern("%s, %s" % [_smith_npc["name"], _smith_npc["title"]],
+		"«%s»  ·  золото %d" % [String(_smith_npc.get("hello", "")), int(sv.get("gold", 0))], "", [sr])
+
+# жители смотрят на героя, когда он рядом
+var _npc_t := 0.0
+func _npc_tick(delta: float) -> void:
+	var la := _wdef().npc_look_at
+	if village_npcs.is_empty() or la <= 0.0 or not surface:
+		return
+	_npc_t -= delta
+	if _npc_t > 0.0:
+		return
+	_npc_t = 0.1
+	var pp := player.global_position
+	for n: Dictionary in village_npcs:
+		var m: Node3D = n.get("model")
+		if m == null or not is_instance_valid(m):
+			continue
+		var d := pp - (n["node"] as Node3D).global_position
+		var dist := Vector2(d.x, d.z).length()
+		m.set_process(dist < 60.0)   # дальних ног не считать
+		var face: Vector3 = n["face"]
+		var want := atan2(face.x, face.z)
+		if dist < la:
+			want = atan2(d.x, d.z)
+		if not bool(m.get("front_z")):
+			want += PI
+		m.rotation.y = lerp_angle(m.rotation.y, want, 0.35)
 
 # ───── ТАВЕРНА ─────
 
@@ -789,9 +957,11 @@ func _refresh_tavern(tab := "") -> void:
 	var rows: Array = []
 	_quest_hud()
 	var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
-	rows.append({"text": "Задания: на доске %d, взято %d из %d%s" % [quest_board.size(), quests.size(), wd.quests_active, (", готово к сдаче: %d" % ready) if ready > 0 else ""], "button": "Открыть", "enabled": true})
-	_tavern_actions.append(["quests", {}])
-	if tab != "board":
+	var npcs := not village_npcs.is_empty() and surface and Vector2(_cell_of(player.global_position) - village_cell).length() < 20.0
+	if not npcs:
+		rows.append({"text": "Задания: на доске %d, взято %d из %d%s" % [quest_board.size(), quests.size(), wd.quests_active, (", готово к сдаче: %d" % ready) if ready > 0 else ""], "button": "Открыть", "enabled": true})
+		_tavern_actions.append(["quests", {}])
+	if tab != "board" and not npcs:
 		var sr := _smith_row()
 		if not sr.is_empty():
 			rows.append(sr)
@@ -805,7 +975,12 @@ func _refresh_tavern(tab := "") -> void:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
 	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
-	tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
+	var kp := _npc_of_role("keeper") if npcs else {}
+	if not kp.is_empty() and tab != "board":
+		info = "«%s»  ·  %s" % [String(kp["hello"]), info]
+		tavern_ui.show_tavern("%s, %s" % [kp["name"], kp["title"]], info, rest, rows)
+	else:
+		tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
 	tavern_title = "Таверна"
 
 func _tavern_action(i: int) -> void:
@@ -844,6 +1019,9 @@ func _tavern_action(i: int) -> void:
 				_fill_board()
 	_quest_hud()
 	_hero_save()
+	if not _smith_npc.is_empty() and String(a[0]) == "smith":
+		_refresh_smith()
+		return
 	_refresh_tavern("board" if not tavern_ui.get_node("%Rest").visible else "")
 
 # ───── КУЗНЕЦ: оружие в руке +1 за золото ─────
@@ -893,23 +1071,27 @@ func _tavern_rest() -> void:
 	mana = max_mana
 	stamina = MAX_STAMINA
 	timed.clear()
+	_needs_full()
 	_recalc()
-	_log("Отдых: здоровье и мана полные", Color(0.7, 1.0, 0.7))
+	_log("Отдых: здоровье, мана, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
 	_hero_save()
 	if tavern_ui != null and tavern_ui.visible:
 		_refresh_tavern()
 
 # ───── ОКНО ЗАДАНИЙ: доска / взятые / журнал ─────
 
-func _open_quests(tab: int, at_board: bool) -> void:
+func _open_quests(tab: int, at_board: bool, npc := "") -> void:
 	if quest_ui == null:
 		return
 	_quest_tab = tab
 	_quest_at_board = at_board
+	_quest_npc = npc
+	if npc != "":
+		_fill_board()
 	if at_board:
 		_fill_board()
 	for q: Dictionary in quest_board + quests:   # доска заполнилась до деревень — дать заказчика
-		if String(q.get("giver", "")) == "" and not surf_villages.is_empty():
+		if String(q.get("giver", "")) == "" and not surf_villages.is_empty() and not q.has("npc"):
 			q["giver"] = String((surf_villages[randi() % surf_villages.size()] as Dictionary).get("name", ""))
 	_set_scr("quests")
 	quest_ui.show()
@@ -927,34 +1109,45 @@ func _refresh_quests(keep := false) -> void:
 	var wd := _wdef()
 	_quest_hud()
 	var rows: Array = []
+	var here := _quest_at_board or _quest_npc != ""
+	var nn := _npc_by_id(_quest_npc)
+	quest_ui.call("set_tab0", (String(nn["name"]) if not nn.is_empty() else "Доска"))
 	match _quest_tab:
 		0:
+			_board_view.clear()
 			for q: Dictionary in quest_board:
-				var p := _quest_progress_of(q)
-				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q),
+				if _quest_npc != "" and String(q.get("npc", "")) != _quest_npc:
+					continue
+				if _quest_npc == "" and _quest_at_board and q.has("npc"):
+					continue
+				_board_view.append(q)
+				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "giver_text": _quest_giver_text(q), "desc": _quest_desc(q),
 					"progress": -1.0, "progress_text": "", "reward": "Награда: " + _quest_reward_text(q),
-					"can_take": _quest_at_board and quests.size() < wd.quests_active})
+					"can_take": here and quests.size() < wd.quests_active})
 		1:
 			for q: Dictionary in quests:
 				var p := _quest_progress_of(q)
 				var done := bool(q.get("done", false))
-				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q) + ("" if _quest_at_board or not done else "\n\n[color=#9f9]Готово! Сдай у доски заданий в любой деревне.[/color]"),
+				var can := done and _quest_can_turn(q)
+				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "giver_text": _quest_giver_text(q), "desc": _quest_desc(q) + ("" if can or not done else "\n\n[color=#9f9]Готово! %s[/color]" % _quest_where_turn(q)),
 					"progress": float(p[0]), "progress_text": String(p[1]), "reward": "Награда: " + _quest_reward_text(q),
-					"done": done, "can_turn": _quest_at_board and done, "can_abandon": true})
+					"done": done, "can_turn": can, "can_abandon": true})
 		2:
 			for e: Dictionary in quest_log:
 				rows.append({"title": String(e.get("title", "")), "giver": String(e.get("giver", "")), "desc": String(e.get("desc", "")),
 					"progress": -1.0, "reward": "Получено: " + String(e.get("reward", "")), "done": true})
 	var info := "Золото %d · взято %d из %d" % [int(sv.get("gold", 0)), quests.size(), wd.quests_active]
-	if not _quest_at_board:
-		info += " · брать и сдавать — у доски заданий в деревне"
+	if not here:
+		info += " · брать и сдавать — у жителей деревни" if not village_npcs.is_empty() else " · брать и сдавать — у доски заданий в деревне"
+	elif not nn.is_empty() and String(nn.get("hello", "")) != "" and _quest_tab == 0:
+		info = "«%s»  ·  %s" % [String(nn["hello"]), info]
 	quest_ui.show_quests(_quest_tab, rows, info, keep)
 
 func _quest_action(what: String, i: int) -> void:
 	match what:
 		"take":
-			if _quest_tab == 0 and i >= 0 and i < quest_board.size() and _quest_at_board and quests.size() < _wdef().quests_active:
-				var q: Dictionary = quest_board[i]
+			if _quest_tab == 0 and i >= 0 and i < _board_view.size() and (_quest_at_board or _quest_npc != "") and quests.size() < _wdef().quests_active:
+				var q: Dictionary = _board_view[i]
 				quest_board.erase(q)
 				quests.append(q)
 				_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
@@ -962,7 +1155,7 @@ func _quest_action(what: String, i: int) -> void:
 				Audio.play("quest_take")
 				_fill_board()
 		"turn_in":
-			if _quest_tab == 1 and i >= 0 and i < quests.size() and _quest_at_board:
+			if _quest_tab == 1 and i >= 0 and i < quests.size() and _quest_can_turn(quests[i]):
 				var q: Dictionary = quests[i]
 				_quest_hud()
 				if bool(q.get("done", false)):
@@ -988,6 +1181,7 @@ func _quest_action(what: String, i: int) -> void:
 	_refresh_quests(true)
 
 func _close_tavern() -> void:
+	_smith_npc = {}
 	if tavern_ui != null:
 		tavern_ui.hide()
 	_set_scr("play")
@@ -997,6 +1191,8 @@ func _world_tick(delta: float) -> void:
 		return
 	_surf_stream(delta)
 	_story_tick(delta)
+	_npc_tick(delta)
+	_needs_tick(delta)
 	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
@@ -1317,6 +1513,90 @@ func _respawn_lights() -> void:
 		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])))
 
 # отдых у костра: силы полностью; ночью — до утра
+# ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
+var _needs_t := 0.0
+var _needs_shown := ""
+func _needs_tick(delta: float) -> void:
+	var wd := _wdef()
+	if not wd.needs_enabled:
+		if _needs_shown != "":
+			_needs_shown = ""
+			if hud_ui.has_method("set_needs"):
+				hud_ui.set_needs([])
+		return
+	_needs_t += delta
+	if _needs_t < 0.25:
+		return
+	var dt := _needs_t
+	_needs_t = 0.0
+	var pp := player.global_position
+	var warm_src := _indoors(pp)
+	if not warm_src:
+		for it: Dictionary in interacts:
+			if String(it["kind"]) == "campfire" and (it["pos"] as Vector3).distance_to(pp) < wd.warm_radius:
+				warm_src = true
+				break
+	if not warm_src:
+		for pl: Array in placed_lights:
+			if Vector3(float(pl[1]), float(pl[2]), float(pl[3])).distance_to(pp) < wd.warm_radius * (1.0 if String(pl[0]) == "fire" else 0.6):
+				warm_src = true
+				break
+	# тепло
+	if not surface:
+		need_warm = move_toward(need_warm, 70.0, dt * 0.3)   # в пещерах не мёрзнешь и не греешься
+	elif warm_src:
+		need_warm = minf(100.0, need_warm + wd.warm_fire * dt)
+	else:
+		var dc := _cycle()
+		var night := _is_night()
+		var edge := not night and (day_time < dc.dawn + 0.04 or day_time > dc.dusk - 0.04)
+		var rate := wd.cold_rate if night else (wd.cold_rate_dusk if edge else -wd.warm_day)
+		if rate > 0.0:
+			var cloth := 0
+			for sl: String in ["head", "body", "feet"]:
+				if not (equip.get(sl, {}) as Dictionary).is_empty():
+					cloth += 1
+			rate *= maxf(0.1, 1.0 - wd.cloth_warm * float(cloth))
+			if riding:
+				rate *= 1.3   # ветер в полёте
+		need_warm = clampf(need_warm - rate * dt, 0.0, 100.0)
+	# бодрость
+	var tire := 100.0 / maxf(1.0, wd.tired_minutes * 60.0)
+	if sitting:
+		need_rest = minf(100.0, need_rest + wd.rest_sit * (3.0 if warm_src else 1.0) * dt)
+	else:
+		var run := Vector2(player.velocity.x, player.velocity.z).length() > MOVE_SPEED * 0.8
+		need_rest = maxf(0.0, need_rest - tire * (1.5 if run else 1.0) * dt)
+	# надпись слева внизу — только когда есть что сказать
+	var items: Array = []
+	if need_warm < 50.0:
+		items.append({"text": "Холодно" if need_warm < 25.0 else "Прохладно", "hint": "к огню или в дом" if need_warm < 25.0 else "",
+			"frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
+	if need_rest < 50.0:
+		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "поспи или посиди (X)" if need_rest < 25.0 else "",
+			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55)})
+	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
+		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+	var key := ""
+	for i2: Dictionary in items:
+		key += "%s|%s|%d;" % [i2["text"], i2["hint"], int(float(i2["frac"]) * 20.0)]
+	if key != _needs_shown:
+		_needs_shown = key
+		if hud_ui.has_method("set_needs"):
+			hud_ui.set_needs(items)
+
+# в доме или таверне (под крышей): пол домов — _surf_cut
+func _indoors(p: Vector3) -> bool:
+	for r: Rect2 in _surf_cut:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
+	return false
+
+func _needs_full() -> void:
+	need_warm = 100.0
+	need_rest = 100.0
+	_needs_shown = "-"
+
 func _campfire_rest() -> void:
 	for e: Dictionary in enemies:
 		if is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(player.global_position) < 14.0:
@@ -1325,6 +1605,7 @@ func _campfire_rest() -> void:
 	player_hp = max_hp
 	mana = max_mana
 	stamina = MAX_STAMINA
+	_needs_full()
 	if _is_night():
 		day_time = _cycle().day_start
 		if cave_fade != null:
@@ -1566,11 +1847,27 @@ func _story_have(s: StoryStepDef) -> int:
 			return v
 	return story_n
 
+const STORY_ROLES := ["hunter", "herbalist", "miner", "smith", "merchant", "keeper"]
+
+# {hunter} и т. п. → «Мила, охотница»; жителей нет — просто занятие
+func _story_fmt(t: String) -> String:
+	if not "{" in t:
+		return t
+	for r: String in STORY_ROLES:
+		var n := _npc_of_role(r)
+		var rep: String = ("%s, %s" % [n["name"], n["title"]]) if not n.is_empty() else String((NPC_ROLES[r] as Dictionary)["m"])
+		t = t.replace("{%s}" % r, rep)
+	return t
+
 func _story_check() -> void:
 	var s := _story_step()
-	if s == null or _story_have(s) < maxi(1, s.count):
+	if s == null:
 		return
-	_log("✔ %s" % s.title, Color(0.7, 1.0, 0.7))
+	# поговорить с жителем, которого в этом мире нет (жители выключены) — шаг пропускается
+	var skip := s.kind == 0 and s.target in STORY_ROLES and _npc_of_role(s.target).is_empty() and world_on and surface
+	if not skip and _story_have(s) < maxi(1, s.count):
+		return
+	_log("✔ %s" % _story_fmt(s.title), Color(0.7, 1.0, 0.7))
 	Audio.play("quest_done")
 	if s.reward_gold > 0:
 		sv["gold"] = int(sv.get("gold", 0)) + s.reward_gold
@@ -1596,9 +1893,9 @@ func _story_tick(delta: float) -> void:
 		return
 	if _story_shown != story_i:
 		_story_shown = story_i
-		_title(s.title, 3.5)
+		_title(_story_fmt(s.title), 3.5)
 		if s.text != "":
-			_log(s.text, Color(0.95, 0.9, 0.7))
+			_log(_story_fmt(s.text), Color(0.95, 0.9, 0.7))
 		_quest_hud()
 	if not surface:
 		return
@@ -1610,6 +1907,9 @@ func _story_tick(delta: float) -> void:
 			for it: Dictionary in interacts:
 				if String(it["kind"]) == s.target:
 					cells.append(_cell_of(it["pos"]))
+			var sn := _npc_of_role(s.target)
+			if not sn.is_empty():
+				cells.append(_cell_of(sn["pos"]))
 		5, 6, 7, 9:
 			var mk := s.target if s.kind == 7 else ("boss" if s.kind == 9 else "cave")
 			for m: Dictionary in surf_marks:
@@ -1634,16 +1934,38 @@ func _story_tick(delta: float) -> void:
 		_quest_hud()
 	_story_check()
 
-# строки для списка справа под картой
-func _story_lines() -> Array[String]:
+# раздел для списка справа под картой: глава цепочки и все её шаги (сделанные — бледно, текущий — с ходом)
+func _story_section() -> Dictionary:
+	var d := _story()
 	var s := _story_step()
 	if s == null:
-		return []
-	var t := "★ " + s.title
-	var need := maxi(1, s.count)
-	if need > 1 or s.kind == 2:
-		t += " — %d/%d" % [mini(_story_have(s), need), need]
-	var out: Array[String] = [t]
-	if s.hint != "":
-		out.append("   " + s.hint)
+		return {}
+	var a := story_i
+	while a > 0 and d.steps[a].chapter == "":
+		a -= 1
+	var b := story_i + 1
+	while b < d.steps.size() and d.steps[b].chapter == "":
+		b += 1
+	var lines: Array = []
+	for k in range(a, b):
+		var st: StoryStepDef = d.steps[k]
+		var t := _story_fmt(st.title)
+		if k == story_i:
+			var need := maxi(1, st.count)
+			if need > 1 or st.kind == 2:
+				t += " — %d/%d" % [mini(_story_have(st), need), need]
+			lines.append({"text": t, "state": 1})
+			if st.hint != "":
+				lines.append({"text": st.hint, "state": 3})
+		else:
+			lines.append({"text": t, "state": 0 if k < story_i else 2})
+	var ch: String = d.steps[a].chapter
+	return {"title": ch if ch != "" else "Путь героя", "lines": lines}
+
+func _story_lines() -> Array[String]:
+	var sec := _story_section()
+	var out: Array[String] = []
+	for l: Dictionary in sec.get("lines", []):
+		if int(l["state"]) == 1:
+			out.append(String(l["text"]))
 	return out

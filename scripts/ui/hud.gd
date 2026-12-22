@@ -149,6 +149,129 @@ func set_quests(text: String) -> void:
 	l.text = text
 	l.visible = text != ""
 
+## Список заданий справа под картой: «Задания», тонкая полоса, затем разделы — заголовок (глава цепочки, «Охота»…)
+## и пункты под ним. sections — [{title, lines: [{text, state}]}]; state: 0 сделано, 1 текущий шаг, 2 впереди, 3 обычный, 4 готово
+const QUEST_COLS := [Color(0.62, 0.62, 0.6, 0.8), Color(1.0, 0.97, 0.88), Color(0.75, 0.73, 0.7, 0.55), Color(0.9, 0.88, 0.82), Color(0.7, 1.0, 0.7)]
+var _qbox: VBoxContainer = null
+func set_quest_list(sections: Array) -> void:
+	var old := get_node_or_null("%Quests")
+	if old != null:
+		old.visible = false
+	if _qbox == null:
+		_qbox = VBoxContainer.new()
+		_qbox.name = "QuestList"
+		_qbox.anchor_left = 1.0
+		_qbox.anchor_right = 1.0
+		_qbox.offset_left = -430.0
+		_qbox.offset_right = -16.0
+		_qbox.offset_top = 196.0
+		_qbox.add_theme_constant_override("separation", 0)
+		_qbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_qbox)
+	for c in _qbox.get_children():
+		c.queue_free()
+	_qbox.visible = not sections.is_empty()
+	if sections.is_empty():
+		return
+	_qbox.add_child(_ql("Задания", Color(1, 1, 1), "", 0))
+	var line := ColorRect.new()
+	line.color = Color(1, 1, 1, 0.55)
+	line.custom_minimum_size = Vector2(220, 1)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_END
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qbox.add_child(line)
+	var shade := ColorRect.new()   # тень под полосой — видна и на белых облаках
+	shade.color = Color(0, 0, 0, 0.45)
+	shade.custom_minimum_size = Vector2(220, 1)
+	shade.size_flags_horizontal = Control.SIZE_SHRINK_END
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qbox.add_child(shade)
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(0, 4)
+	_qbox.add_child(sp)
+	for si in sections.size():
+		var sec: Dictionary = sections[si]
+		if si > 0:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 6)
+			_qbox.add_child(gap)
+		_qbox.add_child(_ql(String(sec.get("title", "")), Color(1.0, 0.9, 0.65), "bold", 0))
+		for l: Dictionary in sec.get("lines", []):
+			var st := int(l.get("state", 3))
+			var t := String(l.get("text", ""))
+			if st == 0:
+				t = "✓ " + t
+			_qbox.add_child(_ql(t, QUEST_COLS[clampi(st, 0, 4)], "small", st))
+
+func _ql(text: String, col: Color, kind: String, st: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	if kind == "small":
+		l.theme_type_variation = &"SmallLabel"
+		if st == 0 or st == 2:
+			l.add_theme_font_size_override("font_size", int(get_theme_font_size("font_size", &"SmallLabel") * 0.9))
+	elif kind == "bold":
+		var f := load("res://scenes/ui/fonts/CormorantGaramond-Bold.ttf") as Font
+		if f != null:
+			l.add_theme_font_override("font", f)
+	return l
+
+## Усталость и холод — тихая строка слева внизу над логом: [{text, hint, frac 0..1, col}]; пусто — плавно исчезает
+var _nbox: VBoxContainer = null
+var _ntw: Tween = null
+func set_needs(items: Array) -> void:
+	if _nbox == null:
+		_nbox = VBoxContainer.new()
+		_nbox.name = "Needs"
+		_nbox.anchor_top = 1.0
+		_nbox.anchor_bottom = 1.0
+		_nbox.offset_left = 18.0
+		_nbox.offset_right = 360.0
+		_nbox.offset_top = -230.0
+		_nbox.offset_bottom = -158.0
+		_nbox.alignment = BoxContainer.ALIGNMENT_END
+		_nbox.add_theme_constant_override("separation", 4)
+		_nbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_nbox.modulate.a = 0.0
+		add_child(_nbox)
+	if _ntw != null:
+		_ntw.kill()
+	_ntw = create_tween()
+	if items.is_empty():
+		_ntw.tween_property(_nbox, "modulate:a", 0.0, 1.2)
+		return
+	for c in _nbox.get_children():
+		c.queue_free()
+	for it: Dictionary in items:
+		var col: Color = it.get("col", Color.WHITE)
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 1)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := Label.new()
+		var hint := String(it.get("hint", ""))
+		l.text = String(it.get("text", "")) + (("  ·  " + hint) if hint != "" else "")
+		l.theme_type_variation = &"SmallLabel"
+		l.add_theme_color_override("font_color", col)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+		var bar := Control.new()   # тонкая полоска: сколько осталось тепла / сил
+		bar.custom_minimum_size = Vector2(120, 2)
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fr := clampf(float(it.get("frac", 1.0)), 0.0, 1.0)
+		bar.draw.connect(func() -> void:
+			bar.draw_rect(Rect2(0, 0, 120, 2), Color(1, 1, 1, 0.18))
+			bar.draw_rect(Rect2(0, 0, 120.0 * fr, 2), Color(col, 0.85)))
+		row.add_child(bar)
+		_nbox.add_child(row)
+	_ntw.tween_property(_nbox, "modulate:a", 1.0, 0.8)
+
 func set_banner(text: String, alpha: float) -> void:
 	%Banner.text = text
 	%Banner.modulate.a = clampf(alpha, 0.0, 1.0)

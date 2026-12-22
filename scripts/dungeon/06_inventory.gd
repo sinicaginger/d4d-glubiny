@@ -104,6 +104,11 @@ func _refresh_inv() -> void:
 	var hn := String(get("hero_name")) if get("hero_name") != null else ""
 	eq_title.text = "Торговец" if shop else (hn if hn != "" else "Персонаж")
 	eq_gold.text = "золото: %d" % int(sv["gold"])
+	var qb := inv_root.get_node_or_null("eqwin/QuestsBtn") as Button
+	if qb != null:
+		qb.visible = world_on and surface and not shop
+		var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
+		qb.text = "Задания  (J)" + ("  · %d" % quests.size() if quests.size() > 0 else "") + ("  ✔%d" % ready if ready > 0 else "")
 	for s: String in EQ_SLOTS:
 		var w: Dictionary = slot_w["eq:" + s]
 		var it: Dictionary = equip.get(s, {})
