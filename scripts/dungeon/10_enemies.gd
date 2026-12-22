@@ -596,12 +596,21 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
 	# лёгкий удар не сбивает замах: замахнувшегося врага останавливают только тяжёлое оружие, пинок или оглушение
 	var winding := String(e["state"]) == "windup" and stun <= 0.0 and push < 9.0
+	# тяжёлое оружие, завершающий удар серии и удар в замедлении сбивают замах
+	var breaker := CFG.heavy_breaks_windup and not heavy and (push >= 8.0 or _flurry_on() or float(_weapon().get("dmg", 0.0)) >= 10.0)
+	if winding and breaker:
+		winding = false
+		stun = maxf(stun, 0.35)
+		_popup((e["node"] as Node3D).global_position + Vector3(0, float(e["h"]) + 0.3, 0), "сбит!", Color(1.0, 0.85, 0.4))
 	if winding:
 		push *= 0.15
 	e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * push * (1.0 - float(e.get("poise", 0.0)) * 0.8)
 	if stun > 0.0 and not heavy:
 		e["stun"] = maxf(float(e["stun"]), stun)
 		e["state"] = "chase"
+	elif not winding and not heavy and CFG.hit_flinch > 0.0:
+		e["stun"] = maxf(float(e["stun"]), CFG.hit_flinch)   # вздрогнул
+	e["squash_t"] = 1.0
 	if bool(S.get("burn", false)) or elem == "fire":
 		e["burn_t"] = 3.0
 	if bool(S.get("chill", false)) or elem == "ice":
@@ -1189,6 +1198,15 @@ func _update_enemies(delta: float) -> void:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0)) + absf(sin(_ts * 9.0 + float(e["ph"]))) * 0.06
 		else:
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
+		# удар: враг сплющивается и распрямляется (squash_t 1 → 0 за 0.18 с)
+		var sqt := float(e.get("squash_t", 0.0))
+		if sqt > 0.0 and CFG.hit_squash > 0.0 and String(e["state"]) != "windup":
+			sqt = maxf(0.0, sqt - delta / 0.18)
+			e["squash_t"] = sqt
+			var a := CFG.hit_squash * sqt * sqt
+			spr.scale = Vector3(1.0 + a * 0.6, 1.0 - a, 1.0 + a * 0.6)
+			if sqt <= 0.0:
+				spr.scale = Vector3.ONE
 		# «рывками» (anim_fps): картинка врага стоит на месте между обновлениями, тело ходит плавно
 		if CFG.anim_fps > 0:
 			if not e.has("spr_xz"):
@@ -1435,6 +1453,9 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 			mv = mv.normalized() if mv.length() > 0.3 else dir
 		else:
 			mv = dir
+		if float(e.get("retreat_t", 0.0)) > 0.0:
+			e["retreat_t"] = float(e["retreat_t"]) - delta
+			mv = -dir + side * 0.8   # стая: укусил — отскочил, кружит и заходит снова
 		if fleeing:
 			mv = -dir + side * 0.5   # ранен — убегает (EnemyDef → flee_below)
 		elif not reachable and not ranged:
@@ -1546,11 +1567,19 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 	if heavy:
 		_burst(pos + dir * 1.2 + Vector3(0, 0.4, 0), Color(1.0, 0.35, 0.25), 10, 4.0)
 		shake = maxf(shake, 0.2)
-	if dist < float(e["reach"]) + (0.9 if heavy else 0.5) and face.dot(dir) > (0.2 if heavy else 0.4) and absf(dy) < 1.4:
+	# рывок в конце замаха: враг подскакивает к герою (шаг назад больше не спасает — надо увернуться или закрыться)
+	var lunge := 0.0
+	if CFG.enemy_lunge > 0.0 and not bool(e["flying"]) and float(e["stun"]) <= 0.0:
+		lunge = clampf(dist - float(e["reach"]) * 0.6, 0.0, CFG.enemy_lunge * (1.3 if heavy else 1.0))
+		if lunge > 0.15:
+			e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * sqrt(2.0 * 18.0 * lunge)
+	if dist - lunge < float(e["reach"]) + (0.9 if heavy else 0.5) and face.dot(dir) > (0.2 if heavy else 0.4) and absf(dy) < 1.4:
 		last_hit_by = String(e["name"])
 		_hurt_player(float(e["dmg"]) * (CFG.heavy_damage if heavy else 1.0), pos, e, not heavy)
 		if ai == "guard" or heavy:
 			knock += dir * (8.0 if heavy else 6.0)
+	if ai == "swarm" and CFG.swarm_hit_run > 0.0:
+		e["retreat_t"] = CFG.swarm_hit_run * randf_range(0.7, 1.2)
 	e["cd"] = randf_range(0.6, 1.3) / float(e["aggr"])
 
 # выстрел по группе «Выстрел» из EnemyDef (стрелки, колдуны, скрипты-«мозги»)
