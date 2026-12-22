@@ -3022,6 +3022,10 @@ func _hero_ase() -> Dictionary:
 	return _ase_cache
 
 func _hero_anim_tick(delta: float) -> void:
+	_hh_t -= delta
+	if _hh_t <= 0.0 and OS.has_feature("editor"):
+		_hh_t = 0.5
+		_hero_hot_cfg()
 	if not CFG.hero_sprites or tp_root == null or not is_instance_valid(tp_root):
 		return
 	var model := tp_root.get_node_or_null("Model")
@@ -3044,4 +3048,43 @@ func _hero_anim_tick(delta: float) -> void:
 		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
 			_hero_relook()
 			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
+
+# правка hero_look.tres или спрайтовых полей game_config в редакторе (с сохранением, Ctrl+S) — сразу в игре, без F9
+var _hh_mt := {}
+var _hh_t := 0.0
+func _hero_hot_cfg() -> void:
+	var lp := "res://config/hero_look.tres"
+	var gp := "res://config/game_config.tres"
+	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
+	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	if _hh_mt.is_empty():
+		_hh_mt = {"l": ml, "g": mg}
+		return
+	var redo := false
+	if ml != int(_hh_mt["l"]):
+		# новые значения — прямо в тот же объект внешности, который держит игра
+		var nl := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_IGNORE) as HeroLookDef
+		var base: HeroLookDef = CFG.hero_look if CFG.hero_look != null else load(lp) as HeroLookDef
+		if nl != null and base != null:
+			for p in nl.get_property_list():
+				if p.usage & PROPERTY_USAGE_STORAGE and p.name != "script" and p.name != "resource_path":
+					base.set(p.name, nl.get(p.name))
+		redo = true
+	if mg != int(_hh_mt["g"]):
+		var nc := ResourceLoader.load(gp, "", ResourceLoader.CACHE_MODE_IGNORE) as GameConfig
+		if nc != null:
+			for k: String in ["hero_sprites", "hero_sprites_folder", "hero_sprites_vertical", "hero_sprites_pixel_art",
+					"hero_sprites_pixel_folder", "hero_sprites_aseprite", "hero_sprites_pixel", "hero_portrait_model",
+					"pet_orbit", "pet_orbit_speed", "pet_height", "pet_color", "pet_size", "pet_glow", "pet_light", "pet_light_range"]:
+				if CFG.get(k) != nc.get(k):
+					CFG.set(k, nc.get(k))
+					redo = true
+			if _pet != null:
+				_pet.queue_free()
+				_pet = null
+	_hh_mt = {"l": ml, "g": mg}
+	if redo:
+		_ase_cache = {}
+		_hero_relook()
+		_log("Герой обновлён из настроек", Color(0.8, 0.9, 1.0))
 

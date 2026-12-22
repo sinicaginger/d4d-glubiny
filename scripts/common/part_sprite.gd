@@ -11,9 +11,21 @@ var sides := {}   # "front"/"back"/"left"/"right"/"top"/"bottom" и 3/4 "front_l
 var vertical := 55.0   # камера выше/ниже этого угла (в осях кости) — вид сверху/снизу
 var anims := {}        # из .aseprite: "idle"/"walk"/… → сторона → [[Texture2D, смещение px, длительность с]]
 var rig: Node = null   # модель героя: meta "anim" — что сейчас делает (idle, walk, run, air)
+var fixed_side := ""   # превью: всегда эта сторона, картинка смотрит на +Z (камера превью)
 var _side := ""
 
 func _process(_d: float) -> void:
+	if fixed_side != "":
+		transform.basis = Basis()
+		var pb := get_parent() as Node3D
+		if pb != null:   # в превью кости не повёрнуты к камере — выравниваем картинку по миру
+			transform.basis = pb.global_transform.basis.orthonormalized().inverse()
+		if not anims.is_empty():
+			_anim_frame(fixed_side)
+		elif _side != fixed_side:
+			_side = fixed_side
+			texture = sides.get(fixed_side, sides.get("front"))
+		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var par := get_parent() as Node3D
 	if cam == null or par == null:
