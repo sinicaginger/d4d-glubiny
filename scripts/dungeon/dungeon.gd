@@ -89,6 +89,8 @@ func _menu_input(ev: InputEvent) -> void:
 # ───────────────────────── ВВОД ─────────────────────────
 
 func _input(event: InputEvent) -> void:
+	if Game.menu_bg:
+		return
 	# окна без паузы (inv_live): мышь крутит камеру везде, и над окнами тоже; не крутим, только пока тащим окно
 	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and _win_drag_off.x < 0.0:
 		_mouse_look((event as InputEventMouseMotion).relative)
@@ -236,6 +238,8 @@ func _quick_heal() -> void:
 	_say("Нет зелий лечения", 1.0)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Game.menu_bg:
+		return
 	if scr != "play" and scr != "inv" and scr != "shop":
 		_menu_input(event)
 		return
@@ -283,6 +287,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # ───────────────────────── ГЛАВНЫЙ ЦИКЛ ─────────────────────────
 
 func _physics_process(delta: float) -> void:
+	if Game.menu_bg:
+		return
 	_t += delta
 	dchars += delta * 55.0
 	banner_t = maxf(0.0, banner_t - delta)
@@ -569,6 +575,9 @@ func _hot_key(k: int) -> int:
 	return -1
 
 func _process(_d: float) -> void:
+	if Game.menu_bg:
+		_menu_bg_tick(_d)
+		return
 	anim_tick = true
 	if CFG.anim_fps > 0:
 		_anim_acc += _d
@@ -629,6 +638,57 @@ var _step_d := 0.0   # пройдено с прошлого звука шага
 var _flap_snd := 0.0
 var _was_water := false
 var swimming := false
+
+# ───── ФОН ГЛАВНОГО МЕНЮ: настоящий мир (сид game_config menu_seed) у стартовой точки, без героя и интерфейса ─────
+var _mb_ang := 0.0
+var _mb_center := Vector3.ZERO
+func _menu_bg_start() -> void:
+	scr = "menu"
+	for cl: Node in find_children("*", "CanvasLayer", true, false):
+		(cl as CanvasLayer).visible = false
+	if tp_root != null and is_instance_valid(tp_root):
+		tp_root.visible = false
+	player.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Audio.set_context("menu", "")
+	cam.top_level = true
+	cam.fov = CFG.menu_cam_fov
+	cam.far = maxf(cam.far, 1500.0)
+	_mb_center = player.global_position + CFG.menu_cam_center
+	_mb_ang = deg_to_rad(CFG.menu_cam_start)
+	if surface:
+		day_time = fmod(CFG.menu_hour / 24.0, 1.0)
+		_dn_t = 0.0
+	_menu_bg_tick(0.0)
+
+func _menu_bg_tick(d: float) -> void:
+	_mb_ang += deg_to_rad(CFG.menu_cam_speed) * d
+	var off := Vector3(cos(_mb_ang), 0.0, sin(_mb_ang)) * CFG.menu_cam_radius
+	var p := _mb_center + off
+	var gy := _surf_raw(p.x, p.z) if surface else p.y
+	p.y = maxf(gy, _mb_center.y) + CFG.menu_cam_height
+	var look := _mb_center + Vector3(0, CFG.menu_cam_height * 0.6, 0)
+	if CFG.menu_cam_outward:
+		look = p + off.normalized() * 30.0 + Vector3(0, CFG.menu_cam_tilt * 0.5, 0)
+	else:
+		look.y += CFG.menu_cam_tilt * 0.5
+	cam.global_transform = Transform3D(Basis(), p).looking_at(look, Vector3.UP)
+	player.global_position = p   # подробные куски земли — вокруг камеры
+	if not surface:
+		return
+	if not CFG.menu_time_flow:
+		day_time = fmod(CFG.menu_hour / 24.0, 1.0)
+	_surf_stream(d)
+	_day_tick(d)
+	if CFG.menu_weather:
+		_weather_tick(d)
+	_stars_follow()
+	_sky_follow()
+	if is_instance_valid(clouds_root):
+		var wdc := _wdef()
+		if wdc.anime_clouds and wdc.cloud_layout == 0:
+			clouds_root.global_position = Vector3(p.x, 0.0, p.z)
+			clouds_root.rotation.y += d * wdc.cloud_speed / maxf(wdc.cloud_ring * 1.3, 1.0)
 var air_aim := false            # лук в прыжке: время замедлено
 var surfing := false            # катится на щите (game_config «Щит: скольжение»)
 var surf_v := Vector3.ZERO

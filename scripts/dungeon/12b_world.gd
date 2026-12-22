@@ -57,7 +57,7 @@ var _create_tp := false
 var _create_lamp: OmniLight3D = null
 
 func _hero_save() -> void:
-	if not world_on or Game.create_backdrop or Game.hero_only or Game.hero_id == "":   # мир-фон и ещё не созданный герой не сохраняются
+	if not world_on or Game.menu_bg or Game.create_backdrop or Game.hero_only or Game.hero_id == "":   # мир-фон и ещё не созданный герой не сохраняются
 		return
 	if not (sv.get("heroes") is Dictionary):
 		sv["heroes"] = {}
@@ -1844,7 +1844,8 @@ func _day_tick(delta: float) -> void:
 		day_time = fmod(day_time + delta / maxf(1.0, secs), 1.0)
 	else:
 		day_time = 0.5
-	# свет и небо пересчитываем 5 раз в секунду (а не каждый кадр): смена неба дорогая для видеокарты
+	# солнце двигаем каждый кадр (тени ползут плавно); свет и небо — 5 раз в секунду: смена неба дорогая для видеокарты
+	_sun_place(delta)
 	_dn_t -= delta
 	if _dn_t > 0.0 and _dn_env == _surf_env:
 		return
@@ -1919,13 +1920,30 @@ func _day_tick(delta: float) -> void:
 		var u := clampf((day_time - dc.dawn) / maxf(0.01, dc.dusk - dc.dawn), 0.0, 1.0)
 		if _is_night():
 			u = 0.5
-		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, float(v["elev"]))), br.y + (u - 0.5) * 1.6, br.z)
+		_sun_elev_t = float(v["elev"])
+		if _sun_elev < -900.0:
+			_sun_elev = _sun_elev_t
+		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (u - 0.5) * 1.6, br.z)
 		_dn_put(sn, "light_energy", "sun_e", float(v["sun"]) * lm)
 		_dn_put(sn, "light_color", "sun_c", (v["sunc"] as Color) * (a["light"] as Color))
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
 		_log("Темнеет. T — поставить факел (%d), C — сложить костёр" % torches if night else "Рассвет", Color(0.8, 0.85, 1.0))
+
+var _sun_elev := -999.0
+var _sun_elev_t := 0.0
+func _sun_place(delta: float) -> void:
+	var sn := _day_sun()
+	if sn == null or _dn_base.is_empty() or _sun_elev < -900.0:
+		return
+	var dc := _cycle()
+	var br: Vector3 = _dn_base["sun_r"]
+	var u := clampf((day_time - dc.dawn) / maxf(0.01, dc.dusk - dc.dawn), 0.0, 1.0)
+	if _is_night():
+		u = 0.5
+	_sun_elev = lerpf(_sun_elev, _sun_elev_t, minf(1.0, delta * 2.0))
+	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (u - 0.5) * 1.6, br.z)
 
 func _light_node(kind: String, p: Vector3) -> void:
 	var wd := _wdef()

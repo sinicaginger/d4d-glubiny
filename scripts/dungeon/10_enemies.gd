@@ -502,7 +502,11 @@ func _mob3d_update(delta: float) -> void:
 		var spd := minf(v.length(), 12.0)
 		e["m3d_ph"] = float(e["m3d_ph"]) + dt * (3.0 + spd * 2.6)
 		# смотрит, куда идёт; стоит — на героя
-		var dir := v if spd > 0.3 else (pp - p)
+		# замах, отскок после удара, отступление стаи — лицом к герою (пятится, а не отворачивается)
+		var stf := String(e.get("state", ""))
+		var face_hero := stf == "windup" or stf == "recover" or float(e.get("retreat_t", 0.0)) > 0.0 \
+				or (bool(e.get("aggro", false)) and p.distance_squared_to(pp) < 36.0 and stf != "charge" and stf != "leap")
+		var dir := (pp - p) if face_hero or spd <= 0.3 else v
 		dir.y = 0.0
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)

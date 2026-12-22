@@ -80,7 +80,20 @@ extends Resource
 @export var show_hotbar := false                  ## ряд из 10 слотов внизу экрана (клавиши 1–9 и 0 работают всегда)
 @export var perks_enabled := false                 ## улучшения за золото между забегами (выкл — пункта «Улучшения» нет, купленные не действуют)
 @export var menu_descent := false                 ## фон меню — спуск по колодцу (выкл — тёмный фон)
-@export var menu_backdrop := true                 ## фон меню — живая поляна (scenes/ui/menu_backdrop.tscn: трава, цветы, деревья, небо; всё крутится в этой сцене)
+@export var menu_backdrop := true                 ## фон главного меню — настоящий мир у стартовой точки (выкл — тёмный фон)
+@export_enum("Мир по сиду", "Поляна-заготовка") var menu_backdrop_kind := 0   ## мир: строится твой мир (world.tres) по сиду menu_seed без домов, жителей и мобов; поляна — scenes/ui/menu_backdrop.tscn
+@export var menu_seed := 7                        ## сид мира для фона меню (подбирай: меняй число — другой вид)
+@export var menu_cam_center := Vector3(0, 0, 0)   ## точка, вокруг которой ходит камера: смещение от стартовой точки героя, м
+@export_range(2.0, 200.0, 0.5) var menu_cam_radius := 18.0   ## радиус круга камеры, м
+@export_range(0.5, 80.0, 0.5) var menu_cam_height := 3.0     ## высота камеры над землёй, м
+@export_range(-40.0, 40.0, 0.5) var menu_cam_tilt := 4.0     ## поднять/опустить взгляд, м
+@export_range(-10.0, 10.0, 0.05) var menu_cam_speed := 1.5   ## скорость облёта, градусов в секунду (0 — стоит)
+@export_range(0.0, 360.0, 1.0) var menu_cam_start := 0.0     ## откуда начинать облёт, градусы
+@export var menu_cam_outward := true              ## смотреть наружу, на дали (выкл — на центр круга)
+@export_range(20.0, 110.0, 1.0) var menu_cam_fov := 62.0
+@export_range(0.0, 24.0, 0.25) var menu_hour := 9.0          ## время суток на фоне меню, часы
+@export var menu_time_flow := false               ## время идёт (выкл — всегда menu_hour)
+@export var menu_weather := false                 ## погода меняется и на фоне меню
 ## Шрифт интерфейса: Cormorant Garamond (как в dream-fields) или прежний стандартный шрифт Godot с прежними размерами
 ## Лимит кадров в секунду (0 — без лимита; на Mac с vsync обычно 60/120)
 @export_range(0, 360, 1) var fps_limit := 0

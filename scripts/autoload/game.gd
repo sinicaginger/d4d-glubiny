@@ -217,6 +217,7 @@ func save_game() -> void:
 const WORLDS_DIR := "user://worlds"
 const GLOBAL_KEYS := ["sens", "fov", "full"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
+var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
 var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_seed): героя не сохраняем
 
 func _read(path: String) -> Dictionary:

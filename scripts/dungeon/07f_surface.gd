@@ -146,13 +146,16 @@ func _build_surface() -> void:
 	surf_marks.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
-	_surf_village()
+	var mb := Game.menu_bg   # фон главного меню: только природа — без домов, жителей, мобов и мест на карте
+	if not mb:
+		_surf_village()
 	surf_villages.clear()
 	tower_gate = Vector2i(-1, -1)
-	_surf_far_villages()
-	_surf_wizard_tower()
-	_surf_cave_entrances()
-	_surf_roads()
+	if not mb:
+		_surf_far_villages()
+		_surf_wizard_tower()
+		_surf_cave_entrances()
+		_surf_roads()
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
@@ -164,15 +167,18 @@ func _build_surface() -> void:
 	_surf_clouds()
 	_surf_collision()
 	_surf_build_all(start_cell)
-	_surf_mobs()
-	_surf_pois()
-	_surf_landmarks()
-	_surf_field_bosses()
-	_surf_crystal()
+	if not mb:
+		_surf_mobs()
+		_surf_pois()
+		_surf_landmarks()
+		_surf_field_bosses()
+	if not mb:
+		_surf_crystal()
 	_surf_sky_islands()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
-	_respawn_lights()
-	_surf_mount_spawn()
+	if not mb:
+		_respawn_lights()
+		_surf_mount_spawn()
 	_finish_floor()
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)

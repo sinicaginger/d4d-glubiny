@@ -6,7 +6,7 @@ extends "res://scripts/dungeon/03_state.gd"
 
 func _ready() -> void:
 	randomize()
-	sv = Game.sv
+	sv = Game.sv.duplicate(true) if Game.menu_bg else Game.sv   # фон меню ничего не пишет в сохранение
 	if ResourceLoader.exists(SPR + "bat.png"):
 		tex_bat = load(SPR + "bat.png")
 	if ResourceLoader.exists(SPR + "slime.png"):
@@ -20,12 +20,16 @@ func _ready() -> void:
 	_connect_ui()
 	_apply_settings()
 	_new_run(Game.run_cls)
+	if Game.menu_bg:
+		call("_menu_bg_start")
 
 func _apply_settings() -> void:
 	mouse_sens = MOUSE_SENS * float(sv.get("sens", 1.0))
 	Game.apply_settings()
 
 func _save() -> void:
+	if Game.menu_bg:
+		return
 	Game.save_game()
 
 # ───────────────────────── ПИКСЕЛЬ-АРТ ─────────────────────────

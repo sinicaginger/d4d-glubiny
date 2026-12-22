@@ -32,12 +32,48 @@ func _ready() -> void:
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
 # Ставится сразу над тёмной заливкой: картинка %Background (если задашь), логотипы и кнопки — поверх.
 func _backdrop() -> void:
-	if not Game.cfg.menu_backdrop or not ResourceLoader.exists("res://scenes/ui/menu_backdrop.tscn"):
+	if not Game.cfg.menu_backdrop:
 		return
-	var bd := (load("res://scenes/ui/menu_backdrop.tscn") as PackedScene).instantiate()
+	var bd: Control = null
+	if Game.cfg.menu_backdrop_kind == 0 and ResourceLoader.exists("res://config/world.tres"):
+		bd = _world_backdrop()
+	elif ResourceLoader.exists("res://scenes/ui/menu_backdrop.tscn"):
+		bd = (load("res://scenes/ui/menu_backdrop.tscn") as PackedScene).instantiate()
+	if bd == null:
+		return
 	add_child(bd)
 	var bc := get_node_or_null("BackgroundColor")
 	move_child(bd, bc.get_index() + 1 if bc != null else 0)
+
+# настоящий мир по сиду game_config.menu_seed: строится в своём окне (SubViewport) под кнопками.
+# Без героя, интерфейса, домов, жителей и мобов; камера облетает стартовую точку (game_config menu_cam_*).
+func _world_backdrop() -> Control:
+	var w := (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
+	if Game.cfg.menu_seed != 0:
+		w.world_seed = Game.cfg.menu_seed
+	Game.world = w
+	_menu_world = w
+	Game.run_loc = {"id": "surface", "name": "Надмир", "surface": true, "biome": String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt", "floors": 1, "tier": 0, "levels": []}
+	Game.run_cls = 0
+	Game.menu_bg = true
+	var box := SubViewportContainer.new()
+	box.name = "MenuWorld"
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.stretch = true
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vp := SubViewport.new()
+	vp.handle_input_locally = false
+	vp.audio_listener_enable_3d = false
+	box.add_child(vp)
+	var dg := (load(Game.SCENE_DUNGEON) as PackedScene).instantiate()
+	vp.add_child.call_deferred(dg)   # мир строится уже после того, как меню показалось
+	return box
+
+var _menu_world: WorldDef = null
+func _exit_tree() -> void:
+	Game.menu_bg = false
+	if _menu_world != null and Game.world == _menu_world:
+		Game.world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 
 # «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
 # Герои отдельно от миров: создал мир → выбрал (или создал) героя; любой герой входит в любой мир.
