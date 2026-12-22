@@ -130,6 +130,29 @@ static func ase_parts(path: String) -> Dictionary:
 				var s: Dictionary = p.get_or_add(an, {})
 				var lst: Array = s.get_or_add(sd, [])
 				lst.append([ImageTexture.create_from_image(crop), ofs, float(fr["dur"])])
+	# правые стороны рисовать не нужно: right = зеркало left, front_right = front_left, back_right = back_left.
+	# Берётся парная часть (правая рука в правом виде = левая рука в левом виде, отражённая)
+	var mirror := {"right": "left", "front_right": "front_left", "back_right": "back_left"}
+	for part: String in out.keys():
+		var twin := part
+		if part.ends_with("_l"):
+			twin = part.trim_suffix("_l") + "_r"
+		elif part.ends_with("_r"):
+			twin = part.trim_suffix("_r") + "_l"
+		if not out.has(twin):
+			twin = part
+		for an: String in (out[part] as Dictionary).keys():
+			var by: Dictionary = out[part][an]
+			var tby: Dictionary = (out[twin] as Dictionary).get(an, {})
+			for sd: String in mirror:
+				if by.has(sd) or not tby.has(mirror[sd]):
+					continue
+				var lst: Array = []
+				for e: Array in tby[mirror[sd]]:
+					var im := (e[0] as Texture2D).get_image()
+					im.flip_x()
+					lst.append([ImageTexture.create_from_image(im), Vector2(-(e[1] as Vector2).x, (e[1] as Vector2).y), e[2]])
+				by[sd] = lst
 	return out
 
 ## снять 4 стороны с сетки кубиков. Возвращает {sides, center (м, в осях кости)} или {} — пусто

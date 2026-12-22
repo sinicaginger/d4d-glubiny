@@ -1,9 +1,9 @@
 # Собирает sprites/hero_parts_pixel/hero.aseprite из картинок частей (<часть>_<сторона>.png):
 #   слой = часть (head, chest, upper_arm_l…), герой собран целиком на холсте;
 #   тег = сторона (front, front_left, left, back_left, back, back_right, right, front_right, top, bottom) — 1 кадр «стоит»;
-#   тег walk/<сторона> — 4 кадра шага (пока копии, перерисуй). Можно добавлять свои: run/<сторона>, air/<сторона>…
+#   правые стороны (right, front_right, back_right) не рисуются — в игре это зеркало левых; один набор на все движения
 # Рядом пишет hero.json — где на холсте середина каждой части (по ней картинка встаёт на кость).
-# Запуск: python3 tools/hero_aseprite.py   (затирает hero.aseprite! — нужен только для первой сборки)
+# Запуск: ASE_OUT=/tmp/new python3 tools/hero_aseprite.py  (без ASE_OUT затирает hero.aseprite — твои рисунки пропадут!)
 import os, json, struct, zlib, math
 from PIL import Image
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'sprites', 'hero_parts_pixel')
@@ -23,8 +23,9 @@ def anchor(part, side):
     a = math.radians(SIDES[side])
     r = (math.cos(a), -math.sin(a))      # вправо на картинке, в плоскости xz
     return [W/2 + (x*r[0] + z*r[1])/PX, GROUND - y/PX]
-ALL = list(SIDES) + ["top", "bottom"]
-anchors = {s: {p: [round(v, 2) for v in anchor(p, s)] for p in LAYERS} for s in ALL}
+ALL = ["front", "front_left", "left", "back_left", "back", "top", "bottom"]   # правые стороны — зеркало левых (в игре)
+ANCH = list(SIDES) + ["top", "bottom"]
+anchors = {s: {p: [round(v, 2) for v in anchor(p, s)] for p in LAYERS} for s in ANCH}
 # кадры: стороны по 1 кадру, потом walk/<сторона> по 4
 frames = []   # (tagname, [ (layer_idx, x, y, Image) ])
 tags = []
@@ -39,10 +40,6 @@ def cels_for(side):
     return out
 for s in ALL:
     tags.append((s, len(frames), len(frames))); frames.append((200, cels_for(s)))
-for s in SIDES:
-    t0 = len(frames)
-    for k in range(4): frames.append((150, cels_for(s)))
-    tags.append(("walk/" + s, t0, len(frames) - 1))
 def STR(s):
     b = s.encode("utf-8"); return struct.pack("<H", len(b)) + b
 def chunk(t, data): return struct.pack("<IH", len(data) + 6, t) + data
