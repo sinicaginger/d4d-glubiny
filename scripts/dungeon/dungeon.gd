@@ -27,7 +27,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -100,6 +100,20 @@ func _input(event: InputEvent) -> void:
 			_close_quests()
 			get_viewport().set_input_as_handled()
 		return
+	if scr == "talk":
+		var tu: Control = get("talk_ui")
+		if k == KEY_ESCAPE:
+			if tu != null and (tu.get_node("%CardCenter") as Control).visible:
+				call("_talk_step", "ask")
+			else:
+				call("_talk_close")
+			get_viewport().set_input_as_handled()
+		elif (k == KEY_E or k == KEY_SPACE or k == KEY_ENTER) and tu != null and not (tu.get_node("%CardCenter") as Control).visible:
+			# варианты ответа: Enter/пробел нажимают выбранную кнопку сами (фокус); E — дальше по тексту
+			if k == KEY_E or tu.call("typing") or (tu.get_node("%Choices") as Control).get_child_count() == 0:
+				tu.call("advance")
+				get_viewport().set_input_as_handled()
+		return
 	if scr == "prog":
 		if k == KEY_ESCAPE or k == KEY_K:
 			_close_prog()
@@ -127,6 +141,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif k == KEY_J and world_on:
 		_open_quests(1, false)   # журнал: взятые задания
+		get_viewport().set_input_as_handled()
+	elif k == KEY_Y and hud_ui.has_method("toggle_log_full"):
+		# весь лог: мышь отпускается, чтобы листать колесом над сообщениями; Y ещё раз — закрыть
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud_ui.toggle_log_full() else Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 	elif k == KEY_K and call("_pd").enabled:
 		_open_prog()
@@ -237,12 +255,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			# открыт весь лог: колесо и клики над ним — ему; клик мимо — закрыть лог и вернуть мышь игре
+			if scr == "play" and hud_ui.has_method("log_full_open") and hud_ui.log_full_open():
+				var lf := hud_ui.get_node_or_null("LogFull") as Control
+				if lf != null and lf.get_global_rect().has_point(mb.position):
+					return
+				hud_ui.toggle_log_full()
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			return
 		if mb.button_index == MOUSE_BUTTON_MIDDLE and scr == "play":
 			_lock_toggle()
 			return
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN) and big_map:
+			# большая карта: колесо — приблизить / отдалить
+			set("_map_view", clampf(float(get("_map_view")) * (0.8 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25), 24.0, float(MAP_W)))
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			hot_sel = posmod(hot_sel + (1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), HOTBAR)
 			_recalc()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
@@ -422,8 +449,9 @@ func _physics_process(delta: float) -> void:
 	var moving := wish.length() * (spd / MOVE_SPEED)
 	bob += delta * 7.5 * moving
 	var hb := float(_rig("head_bob", 1.0)) * (0.0 if climbing or not player.is_on_floor() else 1.0)
-	cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5),
-		0.0) * hb + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.12
+	if not _orbit_on():
+		cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5),
+			0.0) * hb + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.12
 
 	if captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_attack()
@@ -1028,6 +1056,7 @@ func _orbit_reset() -> void:
 	orb_pitch = clampf(head.rotation.x - 0.25, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
 	orb_pos = head.global_position
 
+var _lock_look_s := Vector3.ZERO
 # свободная камера: вокруг точки над головой героя, на tp_distance, не дальше стены
 func _orbit_camera(delta: float) -> void:
 	var want := CFG.tp_distance
@@ -1055,14 +1084,20 @@ func _orbit_camera(delta: float) -> void:
 		# смотреть между героем и врагом: оба в кадре, враг не за затылком
 		var en: Node3D = lock_e["node"]
 		var tgt := en.global_position + Vector3(0, float(lock_e.get("h", 1.0)) * 0.55, 0)
-		var look := orb_pos.lerp(tgt, CFG.lock_cam_focus)
+		# точка цели — сглаженная: враг от удара дёргается (отскок, вздрагивание) — камера за ним не скачет;
+		# время — настоящее, без замедления стоп-кадра удара (иначе камера замирает и рывком догоняет)
+		var rdt := delta / maxf(0.05, Engine.time_scale)
+		if _lock_look_s == Vector3.ZERO or _lock_look_s.distance_to(tgt) > 6.0:
+			_lock_look_s = tgt
+		_lock_look_s = _lock_look_s.lerp(tgt, 1.0 - exp(-rdt * CFG.lock_cam_smooth))
+		var look := orb_pos.lerp(_lock_look_s, CFG.lock_cam_focus)
 		if cp.distance_to(look) > 0.5:
 			var lb := Transform3D(Basis(), cp).looking_at(look, Vector3.UP).basis
 			cam.global_transform = Transform3D(b.slerp(lb.orthonormalized(), lk), cp)
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
-	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create") and falling <= 0.0
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead") and falling <= 0.0
 	if not on:
 		if tp_root != null and is_instance_valid(tp_root):
 			tp_root.visible = false
@@ -1074,6 +1109,16 @@ func _tp_update(delta: float) -> void:
 	tp_root.global_position = feet
 	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
 	tp_root.set_meta("fixed_yaw", player.rotation.y + PI)   # воксельный герой смотрит туда же, куда ты
+	if scr == "dead":
+		# смерть: герой падает навзничь (по кадрам anim_fps), дальше лежит
+		call("_death_tick", delta)
+		if CFG.death_fall:
+			var k := clampf(float(get("death_t")) / maxf(0.05, CFG.death_fall_time), 0.0, 1.0)
+			if CFG.anim_fps > 0:
+				k = floorf(k * CFG.death_fall_time * float(CFG.anim_fps)) / maxf(1.0, CFG.death_fall_time * float(CFG.anim_fps))
+			tp_root.rotate_object_local(Vector3.RIGHT, -PI * 0.5 * k)
+			tp_root.global_position += Vector3.UP * 0.15 * k
+		return
 	_tp_umbrella(delta)
 	# шаги
 	var hv := Vector2(player.velocity.x, player.velocity.z).length()

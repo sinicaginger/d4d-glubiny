@@ -217,6 +217,14 @@ func _world_begin() -> void:
 				_quest_tab = t
 				_refresh_quests())
 			quest_ui.closed.connect(_close_quests)
+	if talk_ui == null and ResourceLoader.exists("res://scenes/ui/npc_dialog.tscn"):
+		talk_ui = (load("res://scenes/ui/npc_dialog.tscn") as PackedScene).instantiate()
+		pause_ui.get_parent().add_child(talk_ui)
+		talk_ui.hide()
+		talk_ui.next.connect(_talk_next)
+		talk_ui.choice.connect(_talk_choice)
+		talk_ui.accept.connect(_talk_accept)
+		talk_ui.back.connect(func() -> void: _talk_step("ask"))
 	_fill_board()
 	_build_floor()
 	_title("Надмир", 3.5)
@@ -498,7 +506,11 @@ func _world_end_run(won: bool) -> bool:
 		_quest_on_clear(id)
 		_back_to_surface()
 		return true
-	# смерть
+	# смерть: сначала экран смерти (game_config «Смерть»), «Возродиться» — дальше как раньше
+	if CFG.death_screen and scr != "dead":
+		_death_open()
+		return true
+	_death_close()
 	var wd := _wdef()
 	var lost := int(float(int(sv.get("gold", 0))) * wd.death_gold_loss)
 	sv["gold"] = int(sv.get("gold", 0)) - lost
@@ -520,6 +532,85 @@ func _world_end_run(won: bool) -> bool:
 	if lost > 0 or bag > 0:
 		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
 	return true
+
+# ───── ЭКРАН СМЕРТИ ─────
+var death_t := 0.0
+var _death_ui: Control = null
+var _death_rect: ColorRect = null
+func _death_open() -> void:
+	death_t = 0.0
+	_set_scr("dead")
+	if _death_ui == null:
+		_death_ui = Control.new()
+		_death_ui.name = "Death"
+		_death_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_death_rect = ColorRect.new()
+		_death_rect.set_meta("no_glass", true)
+		_death_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://scenes/ui/glass_panel.gdshader")
+		_death_rect.material = sm
+		_death_ui.add_child(_death_rect)
+		var cc := CenterContainer.new()
+		cc.name = "Center"
+		cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_death_ui.add_child(cc)
+		var vb := VBoxContainer.new()
+		vb.name = "Box"
+		vb.add_theme_constant_override("separation", 14)
+		cc.add_child(vb)
+		var t := Label.new()
+		t.name = "Title"
+		t.theme_type_variation = &"HeaderLabel"
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(t)
+		var w := Label.new()
+		w.name = "Who"
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		w.modulate = Color(1, 1, 1, 0.75)
+		vb.add_child(w)
+		var hb := HBoxContainer.new()
+		hb.name = "Buttons"
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", 16)
+		vb.add_child(hb)
+		for nm: String in ["Respawn", "Exit"]:
+			var b := Button.new()
+			b.name = nm
+			b.custom_minimum_size = Vector2(220, 46)
+			hb.add_child(b)
+		(hb.get_node("Respawn") as Button).pressed.connect(func() -> void: _world_end_run(false))
+		(hb.get_node("Exit") as Button).pressed.connect(func() -> void:
+			_death_close()
+			player_hp = max_hp * 0.5   # сохраняется живым — очнётся там, где был сохранён
+			_hero_save()
+			Game.go(Game.SCENE_MENU))
+		pause_ui.get_parent().add_child(_death_ui)
+	var box := _death_ui.get_node("Center/Box")
+	(box.get_node("Title") as Label).text = CFG.death_title
+	(box.get_node("Who") as Label).text = CFG.death_killer % (last_hit_by if last_hit_by != "" else "что-то")
+	(box.get_node("Buttons/Respawn") as Button).text = CFG.death_respawn_text
+	(box.get_node("Buttons/Exit") as Button).text = CFG.death_exit_text
+	_death_ui.show()
+	_death_tick(0.0)
+
+func _death_close() -> void:
+	if _death_ui != null:
+		_death_ui.hide()
+
+# затемнение с размытием за death_fade секунд; кнопки появляются в конце
+func _death_tick(delta: float) -> void:
+	if scr != "dead" or _death_ui == null:
+		return
+	death_t += delta
+	var k := clampf(death_t / maxf(0.05, CFG.death_fade), 0.0, 1.0)
+	var e := k * k * (3.0 - 2.0 * k)
+	# стекло: непрозрачно уже при альфе 1/8, а темнота = альфа; размытие растёт с нуля — переход плавный
+	_death_rect.color = Color(0, 0, 0, maxf(CFG.death_dim, 0.13) * e)
+	(_death_rect.material as ShaderMaterial).set_shader_parameter("blur_amount", CFG.death_blur * e)
+	var box := _death_ui.get_node("Center/Box") as Control
+	box.modulate.a = clampf((k - 0.6) / 0.4, 0.0, 1.0)
+	box.visible = k > 0.55
 
 # ───── ЗАДАНИЯ ─────
 # hunt — убить N врагов вида; clear — пройти пещеру до конца; delve — дойти до этажа K пещеры
@@ -1045,7 +1136,194 @@ func _talk_npc(it: Dictionary) -> void:
 			_open_smith(n)
 		_:
 			var ready := quests.any(func(q: Dictionary) -> bool: return bool(q.get("done", false)) and String(q.get("npc", "")) == String(n["id"]))
-			_open_quests(1 if ready else 0, false, String(n["id"]))
+			if talk_ui == null:
+				_open_quests(1 if ready else 0, false, String(n["id"]))
+				return
+			_talk_npc_id = String(n["id"])
+			_set_scr("talk")
+			talk_ui.speed = _wdef().npc_type_speed
+			if talk_ui.has_method("portrait"):
+				talk_ui.portrait(_talk_portrait(n) if _wdef().npc_portrait else null, _wdef().npc_portrait_size)
+			# сдать — обычное окно заданий (там видно всё взятое); новые — разговором
+			_talk_step("done" if ready else "hello")
+
+# ───── РАЗГОВОР С ЖИТЕЛЕМ (scenes/ui/npc_dialog.tscn) ─────
+# hello: приветствие жителя → ask: вопрос и выбор заданий → карточка задания → thanks. Тексты — world.tres «Жители деревни».
+var talk_ui: Control = null
+var _talk_npc_id := ""
+var _talk_state := ""
+var _talk_offers: Array = []
+var _talk_q := {}
+
+# портрет: копия модели жителя в своём маленьком мире (SubViewport, прозрачный фон), камера — от груди до макушки
+var _pt_vp: SubViewport = null
+func _talk_portrait(n: Dictionary) -> Texture2D:
+	var src: Node3D = n.get("model")
+	if src == null or not is_instance_valid(src):
+		return null
+	var wd := _wdef()
+	if _pt_vp == null:
+		_pt_vp = SubViewport.new()
+		_pt_vp.own_world_3d = true
+		_pt_vp.transparent_bg = true
+		_pt_vp.msaa_3d = Viewport.MSAA_4X
+		add_child(_pt_vp)
+		var env := WorldEnvironment.new()
+		env.environment = Environment.new()
+		env.environment.background_mode = Environment.BG_CLEAR_COLOR
+		env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.environment.ambient_light_color = Color(0.75, 0.78, 0.85)
+		env.environment.ambient_light_energy = 0.7
+		_pt_vp.add_child(env)
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-35, 25, 0)
+		sun.light_energy = 1.1
+		_pt_vp.add_child(sun)
+		var floor_b := StaticBody3D.new()
+		var fs := CollisionShape3D.new()
+		var fb := BoxShape3D.new()
+		fb.size = Vector3(20, 1, 20)
+		fs.shape = fb
+		fs.position.y = -0.5
+		floor_b.add_child(fs)
+		_pt_vp.add_child(floor_b)
+		var c := Camera3D.new()
+		c.name = "Cam"
+		c.fov = 30.0
+		_pt_vp.add_child(c)
+	var px := int(wd.npc_portrait_size)
+	_pt_vp.size = Vector2i(px, px) * 2
+	_pt_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var old := _pt_vp.get_node_or_null("Model")
+	if old != null:
+		_pt_vp.remove_child(old)
+		old.queue_free()
+	var m := src.duplicate() as Node3D
+	m.name = "Model"
+	_pt_vp.add_child(m)
+	m.transform = Transform3D(Basis.from_scale(src.scale), Vector3.ZERO)
+	var front := 1.0 if bool(m.get("front_z")) else -1.0
+	m.rotation.y = deg_to_rad(wd.npc_portrait_turn) + (0.0 if front > 0.0 else PI)
+	m.set_process(true)           # скелет живёт как у жителя (стоит, дышит); пол — в маленьком мире портрета
+	# поза — как у жителя сейчас (стоит, руки опущены), а не исходная поза скелета
+	var sk0 := src.find_children("*", "Skeleton3D", true, false)
+	var sk1 := m.find_children("*", "Skeleton3D", true, false)
+	if not sk0.is_empty() and not sk1.is_empty():
+		var a := sk0[0] as Skeleton3D
+		var b2 := sk1[0] as Skeleton3D
+		for bi in mini(a.get_bone_count(), b2.get_bone_count()):
+			b2.set_bone_pose(bi, a.get_bone_pose(bi))
+	# рост модели — по её кубикам
+	var top := 1.8 * src.scale.y
+	var ab := AABB()
+	var first := true
+	for vi: Node in m.find_children("*", "VisualInstance3D", true, false):
+		var v := vi as VisualInstance3D
+		if v is Light3D or not v.visible:
+			continue
+		var b := v.global_transform * v.get_aabb()   # модель стоит в начале координат — это и есть высота над ступнями
+		if first:
+			ab = b
+			first = false
+		else:
+			ab = ab.merge(b)
+	if not first:
+		top = ab.end.y
+	var span := top * 0.42 / maxf(0.2, wd.npc_portrait_zoom)   # от груди до макушки
+	var mid := top - span * 0.5 + top * 0.03
+	var cam := _pt_vp.get_node("Cam") as Camera3D
+	var dist := span * 0.5 / tan(deg_to_rad(cam.fov * 0.5))
+	cam.global_transform = Transform3D(Basis(), Vector3(0, mid, dist)).looking_at(Vector3(0, mid, 0), Vector3.UP)
+	return _pt_vp.get_texture()
+
+func _talk_who() -> String:
+	var n := _npc_by_id(_talk_npc_id)
+	return "%s, %s" % [n["name"], n["title"]] if not n.is_empty() else ""
+
+func _talk_step(st: String) -> void:
+	_talk_state = st
+	var wd := _wdef()
+	var n := _npc_by_id(_talk_npc_id)
+	match st:
+		"hello":
+			talk_ui.say(_talk_who(), String(n.get("hello", "")) if String(n.get("hello", "")) != "" else wd.npc_ask)
+		"done":
+			talk_ui.say(_talk_who(), wd.npc_done)
+		"ask":
+			# новые задания у жителя — только если у него не осталось ни одного (после взятия лишние не всплывают)
+			if not quest_board.any(func(o: Dictionary) -> bool: return String(o.get("npc", "")) == _talk_npc_id):
+				_fill_board()
+			_talk_offers = quest_board.filter(func(o: Dictionary) -> bool: return String(o.get("npc", "")) == _talk_npc_id)
+			if _talk_offers.is_empty():
+				_talk_state = "bye"
+				talk_ui.say(_talk_who(), wd.npc_none)
+				return
+			var ch: Array = []
+			for q: Dictionary in _talk_offers:
+				ch.append(_quest_name(q))
+			ch.append(wd.npc_bye)
+			talk_ui.say(_talk_who(), wd.npc_ask_one if _talk_offers.size() == 1 else wd.npc_ask, ch)
+		"thanks":
+			talk_ui.say(_talk_who(), wd.npc_thanks)
+
+func _talk_next() -> void:
+	match _talk_state:
+		"hello":
+			_talk_step("ask")
+		"done":
+			_talk_close()
+			_open_quests(1, false, _talk_npc_id)
+		_:
+			_talk_close()
+
+func _talk_choice(i: int) -> void:
+	if _talk_state != "ask":
+		return
+	if i < 0 or i >= _talk_offers.size():
+		_talk_close()
+		return
+	_talk_q = _talk_offers[i]
+	var wd := _wdef()
+	var full := quests.size() >= wd.quests_active
+	talk_ui.card(_quest_card(_talk_q), not full, wd.npc_full % [quests.size(), wd.quests_active] if full else "")
+
+func _talk_accept() -> void:
+	var q := _talk_q
+	if q.is_empty() or not quest_board.has(q) or quests.size() >= _wdef().quests_active:
+		return
+	quest_board.erase(q)
+	quests.append(q)
+	_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+	_story_event(3)
+	Audio.play("quest_take")
+	_quest_hud()
+	_hero_save()
+	_talk_step("thanks")
+
+func _talk_close() -> void:
+	if talk_ui != null:
+		talk_ui.hide()
+	if _pt_vp != null:
+		_pt_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_talk_state = ""
+	_set_scr("play")
+
+# карточка задания: название, кто просит, просьба, что сделать, что принести, награда
+func _quest_card(q: Dictionary) -> Dictionary:
+	var task := ""
+	var bring := ""
+	match String(q["kind"]):
+		"hunt": task = "Убить: %s — %d" % [_enemy_title(q["mob"]), int(q["need"])]
+		"gather":
+			task = "Собрать и принести"
+			bring = "%s ×%d  (в сумке сейчас %d)" % [_mat_title(String(q["mat"])), int(q["need"]), _mat_count(String(q["mat"]))]
+		"clear": task = "Пройти пещеру «%s» до самого конца" % String(q["title"])
+		"delve": task = "Спуститься в «%s» до этажа %d" % [String(q["title"]), int(q["need"])]
+	if q.has("lvl"):
+		task += "\nСложность: ур. %d" % int(q["lvl"])
+	task += "\n" + _quest_where_turn(q)
+	return {"title": _quest_name0(q), "giver": _quest_giver_text(q), "ask": "«%s»" % _quest_desc(q).replace("\n", " "),
+		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), int(q["xp"])]}
 
 var _smith_npc := {}
 func _open_smith(n: Dictionary) -> void:
@@ -1280,6 +1558,8 @@ func _refresh_quests(keep := false) -> void:
 				rows.append({"title": String(e.get("title", "")), "giver": String(e.get("giver", "")), "desc": String(e.get("desc", "")),
 					"progress": -1.0, "reward": "Получено: " + String(e.get("reward", "")), "done": true})
 	var info := "Золото %d · взято %d из %d" % [int(sv.get("gold", 0)), quests.size(), wd.quests_active]
+	if quests.size() >= wd.quests_active and _quest_tab == 0:
+		info += " · больше взять нельзя: сдай или брось одно из взятых"
 	if not here:
 		info += " · брать и сдавать — у жителей деревни" if not village_npcs.is_empty() else " · брать и сдавать — у доски заданий в деревне"
 	elif not nn.is_empty() and String(nn.get("hello", "")) != "" and _quest_tab == 0:
@@ -1296,7 +1576,6 @@ func _quest_action(what: String, i: int) -> void:
 				_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
 				_story_event(3)
 				Audio.play("quest_take")
-				_fill_board()
 		"turn_in":
 			if _quest_tab == 1 and i >= 0 and i < quests.size() and _quest_can_turn(quests[i]):
 				var q: Dictionary = quests[i]

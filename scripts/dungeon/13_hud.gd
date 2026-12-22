@@ -33,8 +33,14 @@ func _draw_overlay() -> void:
 	var s := overlay.size
 	rects.clear()
 	var in_run := scr == "play" or scr == "pause" or scr == "inv" or scr == "shop"
+	var hot_r := Rect2()
 	for hs: Dictionary in hot_slots:
 		(hs["p"] as Control).visible = CFG.show_hotbar and scr == "play"
+		if (hs["p"] as Control).visible:
+			var r := (hs["p"] as Control).get_global_rect()
+			hot_r = r if hot_r.size.x <= 0.0 else hot_r.merge(r)
+	if hud_ui != null and hud_ui.has_method("log_avoid"):
+		hud_ui.log_avoid(hot_r)
 	if in_run:
 		_draw_hud(s)
 
@@ -44,6 +50,9 @@ func _update_hud_ui() -> void:
 	hud_ui.set_play_visible(play)
 	if not play:
 		return
+	var qn := hud_ui.get_node_or_null("%Quests") as CanvasItem
+	if qn != null:
+		qn.modulate.a = 0.0 if big_map else 1.0   # большая карта — задания под ней не просвечивают
 	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
 	if surface:
 		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
@@ -57,6 +66,11 @@ func _update_hud_ui() -> void:
 	var w := _weapon()
 	# название оружия — только с хотбаром; без него внизу лишь счётчик стрел у лука
 	var wt := _iname(w) if CFG.show_hotbar else ""
+	# в руке не оружие (зелье, верёвка, факел…) — пишем то, что держим, а не «Кулаки»
+	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel and inv[hot_sel] is Dictionary else {}
+	if CFG.show_hotbar and not held.is_empty() and String(held.get("slot", "")) != "weapon":
+		w = held
+		wt = _iname(held) + (" ×%d" % int(held["n"]) if int(held.get("n", 1)) > 1 else "")
 	if String(w.get("type", "")) == "bow" and not w.has("noammo"):
 		wt = ("%s · " % wt if wt != "" else "") + "стрел: %d  ·  бомб: %d" % [_arrow_count(), _bomb_count()]
 	hud_ui.set_weapon(wt, RARITY_COLORS[int(w.get("rarity", 0))] if CFG.show_hotbar else Color(0.85, 0.8, 0.7), blocking)
@@ -381,11 +395,26 @@ func _draw_map(s: Vector2) -> void:
 	var y0 := 0
 	var x1 := MAP_W
 	var y1 := MAP_H
+	var clip := Rect2(Vector2(s.x - 202.0, 18.0), Vector2(184, 184))
 	if big_map:
-		cell_px = floorf(minf(s.x, s.y) * 0.85 / float(MAP_W))
-		origin = s * 0.5 - Vector2(MAP_W, MAP_H) * cell_px * 0.5
-		var mr := Rect2(origin - Vector2(8, 8), Vector2(MAP_W, MAP_H) * cell_px + Vector2(16, 16))
+		# большая карта — кусок мира вокруг героя (колесо мыши — ближе/дальше), а не весь мир в 1 пиксель на клетку
+		if _map_view <= 0.0:
+			_map_view = float(mini(MAP_W, CFG.map_view_cells))
+		var across := clampf(_map_view, 24.0, float(maxi(MAP_W, MAP_H)))
+		cell_px = minf(s.x, s.y) * 0.85 / across
+		var lw := 270.0 if CFG.map_legend else 0.0   # справа место под легенду
+		var cw := minf(float(MAP_W), (s.x * 0.94 - lw) / cell_px)
+		var ch := minf(float(MAP_H), across)
+		var cx := clampf(float(pc.x) + 0.5, cw * 0.5, float(MAP_W) - cw * 0.5)
+		var cy := clampf(float(pc.y) + 0.5, ch * 0.5, float(MAP_H) - ch * 0.5)
+		x0 = maxi(0, int(floorf(cx - cw * 0.5)))
+		y0 = maxi(0, int(floorf(cy - ch * 0.5)))
+		x1 = mini(MAP_W, int(ceilf(cx + cw * 0.5)))
+		y1 = mini(MAP_H, int(ceilf(cy + ch * 0.5)))
+		origin = Vector2((s.x - lw) * 0.5, s.y * 0.5) - Vector2(cx, cy) * cell_px
+		var mr := Rect2(origin + Vector2(x0, y0) * cell_px - Vector2(8, 8), Vector2(x1 - x0, y1 - y0) * cell_px + Vector2(16, 16))
 		_map_bg = [mr, true]
+		clip = Rect2(origin + Vector2(x0, y0) * cell_px, Vector2(x1 - x0, y1 - y0) * cell_px)
 	else:
 		var rad := 22
 		x0 = maxi(0, pc.x - rad)
@@ -395,7 +424,6 @@ func _draw_map(s: Vector2) -> void:
 		var center := Vector2(s.x - 110.0, 110.0)
 		origin = center - (Vector2(pc) + Vector2(0.5, 0.5)) * cell_px
 		_map_bg = [Rect2(center - Vector2(92, 92), Vector2(184, 184)), true]
-	var clip := Rect2(Vector2(s.x - 202.0, 18.0), Vector2(184, 184))
 	# клетки — одна картинка (пиксель = клетка), обновляется только там, где карта открылась; раньше каждая клетка
 	# рисовалась отдельным прямоугольником каждый кадр (большая карта — ~34 тыс. штук, отсюда просадка)
 	_map_tex_update(pc)
@@ -456,13 +484,13 @@ func _draw_map(s: Vector2) -> void:
 		if explored[_idx(ic.x, ic.y)] == 0:
 			continue
 		var p2 := origin + (Vector2(ic) + Vector2(0.5, 0.5)) * cell_px
-		if not big_map and not clip.has_point(p2):
+		if not clip.has_point(p2):
 			continue
 		var ik := String(it["kind"])
 		if ik == "door":
 			continue
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
-		_map_icon(p2, ik, maxf(3.0, cell_px * (1.1 if big_map else 0.9)), idone)
+		_map_icon(p2, ik, CFG.map_icon_big * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
 		_icons_seen[ik] = true
 	if not surface and CFG.climb_glow:
 		# лианы и лестницы на уступах: чёрточка вдоль стены уступа
@@ -483,25 +511,25 @@ func _draw_map(s: Vector2) -> void:
 			if explored[_idx(mc.x, mc.y)] == 0:
 				continue
 			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
-			if not big_map and not clip.has_point(p3):
+			if not clip.has_point(p3):
 				continue
 			var done := poi_done.has(String(mk.get("poi", "-"))) or bool(mk.get("done", false))
-			var r3 := maxf(3.0, cell_px * 1.1)
+			var r3 := CFG.map_icon_big if big_map else CFG.map_icon_mini
 			var mkk := String(mk["kind"])
 			if mkk == "village" and not _village_saved(int(mk["village"])):
 				done = true
-			_map_icon(p3, mkk, r3 * 1.25, done)
+			_map_icon(p3, mkk, r3, done)
 			_icons_seen[mkk] = true
 			if big_map:
 				var nm := _map_mark_name(mk)
 				if nm != "":
-					_txt(p3 + Vector2(r3 * 1.6, -r3 * 1.6 - 9.0), nm, 13, Color(1, 1, 1, 0.9))
+					_txt(p3 + Vector2(r3 * 1.3, -r3 - CFG.map_label_size * 0.6), nm, CFG.map_label_size, Color(1, 1, 1, 0.95))
 	if big_map and CFG.map_legend:
 		_map_legend(s)
 	if surface and _story_cell.x >= 0:
 		# цель вводной цепочки (config/story.tres): пульсирующее кольцо; на мини-карте за краем — у края
 		var ps := origin + (Vector2(_story_cell) + Vector2(0.5, 0.5)) * cell_px
-		if not big_map:
+		if true:
 			var cc := clip.get_center()
 			var dv := ps - cc
 			var lim := clip.size.x * 0.5 - 8.0
@@ -514,7 +542,7 @@ func _draw_map(s: Vector2) -> void:
 	var f := _look_flat()
 	var fd := Vector2(f.x, f.z)
 	var sd := Vector2(-fd.y, fd.x)
-	var sz := maxf(5.0, cell_px * 1.2)
+	var sz := maxf(CFG.map_icon_big if big_map else 5.0, cell_px * 1.2)
 	overlay.draw_colored_polygon(PackedVector2Array([pp + fd * sz, pp - fd * sz * 0.6 + sd * sz * 0.6, pp - fd * sz * 0.6 - sd * sz * 0.6]), Color(1.0, 0.3, 0.2))
 	if big_map and not _map_sil:
 		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
@@ -534,6 +562,7 @@ const MAP_ICONS := {
 }
 const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
 var _icons_seen := {}
+var _map_view := 0.0   # большая карта: сколько клеток видно поперёк (колесо мыши)
 
 func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 	var k := String(MAP_ALIAS.get(kind, kind))
@@ -642,14 +671,14 @@ func _map_legend(s: Vector2) -> void:
 		return
 	var mr: Rect2 = _map_bg[0] if _map_bg.size() > 0 and _map_bg[0] is Rect2 else Rect2(Vector2.ZERO, s)
 	var x := mr.end.x + 28.0
-	if x + 230.0 > s.x:
-		x = 24.0
+	if x + 240.0 > s.x:
+		x = s.x - 250.0
 	var y := mr.position.y + 10.0
-	overlay.draw_rect(Rect2(Vector2(x - 12.0, y - 12.0), Vector2(230, float(rows.size()) * 22.0 + 16.0)), Color(0, 0, 0, 0.45))
+	overlay.draw_rect(Rect2(Vector2(x - 12.0, y - 12.0), Vector2(240, float(rows.size()) * maxf(22.0, CFG.map_label_size + 8.0) + 16.0)), Color(0, 0, 0, 0.45))
 	for k: String in rows:
-		_map_icon(Vector2(x, y + 9.0), k, 6.0)
-		_txt(Vector2(x + 16.0, y), String(MAP_ICONS[k][0]), 14, Color(1, 1, 1, 0.9))
-		y += 22.0
+		_map_icon(Vector2(x, y + 10.0), k, CFG.map_icon_big * 0.8)
+		_txt(Vector2(x + 18.0, y), String(MAP_ICONS[k][0]), CFG.map_label_size - 1, Color(1, 1, 1, 0.9))
+		y += maxf(22.0, CFG.map_label_size + 8.0)
 
 func _set_menu(labels: Array, ids: Array) -> void:
 	menu.clear()

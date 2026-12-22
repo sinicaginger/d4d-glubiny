@@ -567,7 +567,7 @@ func _alert(e: Dictionary) -> void:
 	for o: Dictionary in enemies:
 		if not bool(o["aggro"]):
 			var on: Node3D = o["node"]
-			if on.global_position.distance_to(en.global_position) < 7.0 and not bool(o.get("dormant", false)):
+			if on.global_position.distance_to(en.global_position) < CFG.alert_radius and not bool(o.get("dormant", false)):
 				o["aggro"] = true
 
 func _noise_at(p: Vector3, radius: float) -> void:
@@ -1159,7 +1159,7 @@ func _update_enemies(delta: float) -> void:
 		if not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
-				if dist < float(e["sight"]) and _los(pos + Vector3(0, 1, 0), pp):
+				if dist < float(e["sight"]) * CFG.enemy_sight_mult and _los(pos + Vector3(0, 1, 0), pp):
 					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
 					if not sneaky or dist < 7.0:
 						_alert(e)
@@ -1175,7 +1175,7 @@ func _update_enemies(delta: float) -> void:
 				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * 0.35 * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
-			if dist > 32.0:
+			if dist > CFG.aggro_leash:
 				e["aggro"] = false
 			if float(e["think"]) <= 0.0:
 				e["think"] = 0.3
@@ -1920,7 +1920,9 @@ func _lock_tick(delta: float) -> void:
 		lock_mark.global_position = en.global_position + Vector3(0, float(lock_e["h"]) + 0.55, 0)
 	var d := tp - player.global_position
 	var yaw := atan2(-d.x, -d.z)
-	var k := minf(1.0, delta * 10.0 * _hero_k())
+	# настоящее время (стоп-кадр удара не замораживает камеру); вплотную к цели — мягче, направление там скачет
+	var rdt := delta / maxf(0.05, Engine.time_scale)
+	var k := minf(1.0, rdt * 10.0) * clampf((Vector2(d.x, d.z).length() - 0.6) / 1.6, 0.15, 1.0)
 	if tp_on and CFG.tp_orbit:
 		orb_yaw = lerp_angle(orb_yaw, yaw, k)
 		var hd := Vector2(d.x, d.z).length()

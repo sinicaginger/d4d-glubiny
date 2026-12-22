@@ -71,6 +71,11 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 			_log_fade()
 			return
 	for line in text.split("\n", false):
+		_log_hist.append([line, col])
+		if _log_hist.size() > log_history:
+			_log_hist.pop_front()
+		if _log_full != null and _log_full.visible:
+			_log_full_add(line, col)
 		var l := Label.new()
 		l.theme_type_variation = &"SmallLabel"
 		l.text = line
@@ -90,6 +95,8 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 			l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			l.add_theme_stylebox_override("normal", bg)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # длинная строка не залезает под хотбар (вся — в логе по Y)
+		l.custom_minimum_size.x = 1.0
 		box.add_child(l)
 		_log_age.append(0.0)
 	while box.get_child_count() > log_lines:
@@ -98,6 +105,99 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 		old.queue_free()
 		_log_age.pop_front()
 	_log_fade()
+
+## ВЕСЬ ЛОГ (клавиша Y): окно на месте лога, выше; колесо мыши над ним листает назад. Хранится log_history строк.
+@export_range(20, 1000, 10) var log_history := 300
+@export_range(0.2, 0.9, 0.05) var log_full_height := 0.5   ## высота окна — доля экрана
+var _log_hist: Array = []
+var _log_full: PanelContainer = null
+var _log_full_box: VBoxContainer = null
+
+func log_full_open() -> bool:
+	return _log_full != null and _log_full.visible
+
+func toggle_log_full() -> bool:
+	if _log_full == null:
+		_log_full = PanelContainer.new()
+		_log_full.name = "LogFull"
+		_log_full.visible = false
+		_log_full.mouse_filter = Control.MOUSE_FILTER_STOP
+		var sc := ScrollContainer.new()
+		sc.name = "Scroll"
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_log_full.add_child(sc)
+		_log_full_box = VBoxContainer.new()
+		_log_full_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_log_full_box.add_theme_constant_override("separation", 2)
+		sc.add_child(_log_full_box)
+		var t := Label.new()
+		t.theme_type_variation = &"SmallLabel"
+		t.text = "Лог  ·  колесо мыши — листать  ·  Y — закрыть"
+		t.modulate = Color(1, 1, 1, 0.6)
+		_log_full_box.add_child(t)
+		add_child(_log_full)
+	var lg := get_node_or_null("%Log") as Control
+	_log_full.visible = not _log_full.visible
+	if _log_full.visible:
+		while _log_full_box.get_child_count() > 1:
+			var c := _log_full_box.get_child(1)
+			_log_full_box.remove_child(c)
+			c.queue_free()
+		for e: Array in _log_hist:
+			_log_full_add(String(e[0]), e[1])
+		# там же, где лог, только выше
+		var r := lg.get_global_rect() if lg != null else Rect2(18, size.y - 150, 480, 134)
+		var h := size.y * log_full_height - 24.0
+		var w := r.size.x + 12.0   # ширина — как у лога (он уже обходит хотбар)
+		(_log_full.get_node("Scroll") as Control).custom_minimum_size = Vector2(0, h)
+		_log_full.size = Vector2(w, 0)
+		_log_full.position = Vector2(r.position.x - 6, 0)
+		_log_full.set_meta("bottom", minf(r.end.y, size.y - 8.0))
+		_scroll_end.call_deferred()
+	if lg != null:
+		lg.visible = not _log_full.visible
+	return _log_full.visible
+
+func _scroll_end() -> void:
+	var sc := _log_full.get_node("Scroll") as ScrollContainer
+	await get_tree().process_frame
+	_log_full.position.y = float(_log_full.get_meta("bottom", size.y)) - _log_full.size.y   # низ — там же, где был лог
+	sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+
+func _log_full_add(line: String, col: Color) -> void:
+	var l := Label.new()
+	l.theme_type_variation = &"SmallLabel"
+	l.text = line
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	_log_full_box.add_child(l)
+
+## лог не залезает под хотбар: правый край — левее хотбара; если места мало — лог поднимается над ним
+var _log_r0 := -1.0
+var _log_b0 := 0.0
+var _log_h0 := 0.0
+func log_avoid(hot: Rect2) -> void:
+	var lg := get_node_or_null("%Log") as Control
+	if lg == null:
+		return
+	if _log_r0 < 0.0:
+		_log_r0 = lg.offset_right
+		_log_b0 = lg.offset_bottom
+		_log_h0 = lg.offset_bottom - lg.offset_top
+	if hot.size.x <= 0.0:
+		lg.offset_right = _log_r0
+		lg.offset_bottom = _log_b0
+		lg.offset_top = _log_b0 - _log_h0
+		return
+	var room := hot.position.x - 16.0 - lg.offset_left
+	if room >= 260.0:
+		lg.offset_right = minf(_log_r0, lg.offset_left + room)
+		lg.offset_bottom = _log_b0
+	else:
+		lg.offset_right = _log_r0
+		lg.offset_bottom = minf(_log_b0, hot.position.y - size.y - 8.0)
+	lg.offset_top = lg.offset_bottom - _log_h0
 
 func clear_log() -> void:
 	var box := get_node_or_null("%Log") as VBoxContainer
@@ -296,7 +396,9 @@ func set_play_visible(on: bool) -> void:
 	%Bottom.visible = on
 	var lg := get_node_or_null("%Log")
 	if lg != null:
-		lg.visible = on
+		lg.visible = on and not log_full_open()
+	if not on and log_full_open():
+		_log_full.hide()
 	if not on:
 		%Interact.visible = false
 		%Boss.visible = false

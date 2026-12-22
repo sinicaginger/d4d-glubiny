@@ -1,0 +1,194 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_th"]
+[ext_resource type="Script" path="res://scripts/ui/npc_dialog.gd" id="2_sc"]
+
+[node name="NpcDialog" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_th")
+script = ExtResource("2_sc")
+
+[node name="Portrait" type="TextureRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.14
+anchor_top = 1.0
+anchor_right = 0.14
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -530.0
+offset_right = 310.0
+offset_bottom = -229.0
+grow_vertical = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Box" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.14
+anchor_top = 1.0
+anchor_right = 0.86
+anchor_bottom = 1.0
+offset_top = -230.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="Box"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="VBox" type="VBoxContainer" parent="Box/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Name" type="Label" parent="Box/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Имя"
+
+[node name="Text" type="RichTextLabel" parent="Box/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "Текст"
+scroll_active = false
+
+[node name="Choices" type="VBoxContainer" parent="Box/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Hint" type="Label" parent="Box/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+modulate = Color(1, 1, 1, 0.55)
+text = "E / клик — дальше"
+horizontal_alignment = 2
+
+[node name="CardCenter" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="CardCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(600, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CardCenter/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 22
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 22
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="CardCenter/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Название задания"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Giver" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+modulate = Color(1, 1, 1, 0.65)
+text = "Просит: кто"
+horizontal_alignment = 1
+
+[node name="Ask" type="RichTextLabel" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+text = "«Просьба»"
+fit_content = true
+scroll_active = false
+
+[node name="TaskHead" type="Label" parent="CardCenter/Card/Margin/VBox"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+modulate = Color(1, 0.85, 0.5, 1)
+text = "Что сделать"
+
+[node name="Task" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Задача"
+autowrap_mode = 3
+
+[node name="BringHead" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+modulate = Color(1, 0.85, 0.5, 1)
+text = "Принести"
+
+[node name="Bring" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Что принести"
+autowrap_mode = 3
+
+[node name="RewardHead" type="Label" parent="CardCenter/Card/Margin/VBox"]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+modulate = Color(1, 0.85, 0.5, 1)
+text = "Награда"
+
+[node name="Reward" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Золото, опыт"
+
+[node name="Note" type="Label" parent="CardCenter/Card/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+modulate = Color(1, 0.6, 0.5, 1)
+text = "Примечание"
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="CardCenter/Card/Margin/VBox"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Accept" type="Button" parent="CardCenter/Card/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+text = "Взять задание"
+
+[node name="Back" type="Button" parent="CardCenter/Card/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 44)
+layout_mode = 2
+text = "Назад"

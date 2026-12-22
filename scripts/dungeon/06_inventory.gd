@@ -130,10 +130,13 @@ func _refresh_inv() -> void:
 		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
 		["Оружие", _iname(w)],
 		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
-		["Броня", "%.1f  (−%d%% урона)" % [armor, int(100.0 - 1000.0 / (10.0 + armor))]],
+		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
 		["Крит", "%d%%" % int(round(crit * 100.0))],
 		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
 		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
+	if world_on and bool(call("_wdef").needs_enabled):
+		rows.append(["Бодрость", "%d / 100%s" % [int(need_rest), "  · устала" if need_rest < 25.0 else ""]])
+		rows.append(["Тепло", "%d / 100%s" % [int(need_warm), "  · замёрзла" if need_warm < 25.0 else ""]])
 	if not surface:
 		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
 	rows.append(["Убито", str(kills)])
@@ -341,3 +344,7 @@ func _win_drag(ev: InputEvent, w: Control) -> void:
 	elif ev is InputEventMouseMotion and _win_drag_off.x >= 0.0:
 		var vp := get_viewport().get_visible_rect().size
 		w.position = (w.position + (ev as InputEventMouseMotion).position - _win_drag_off).clamp(Vector2.ZERO, (vp - w.size).max(Vector2.ZERO))
+
+# k брони против врага уровня lv (как в 10_enemies: урон × k / (k + броня))
+func _armor_k_at(lv: int) -> float:
+	return CFG.armor_k * (1.0 + CFG.armor_k_per_level * float(maxi(0, lv - 1)))
