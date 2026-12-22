@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="ProgressDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/progress_def.gd" id="1_wwtsh"]
+[ext_resource type="Script" path="res://scripts/config/skill_def.gd" id="2_wjtrn"]
+[ext_resource type="Script" path="res://scripts/config/stat_def.gd" id="3_kwfys"]
+
+[sub_resource type="Resource" id="Resource_xe2fn"]
+script = ExtResource("2_wjtrn")
+desc = "бросок вперёд сквозь врагов: урон всем на пути, на миг неуязвим"
+need_level = 2
+action = 1
+key = "R"
+stamina = 14.0
+reach = 4.5
+push = 5.0
+
+[sub_resource type="Resource" id="Resource_o5hox"]
+script = ExtResource("2_wjtrn")
+id = "whirl"
+name = "Вихрь"
+desc = "круговой удар: бьёт и отбрасывает всех вокруг"
+need_level = 4
+action = 2
+key = "Q"
+stamina = 20.0
+cooldown = 9.0
+cooldown_rank = -0.8
+power_rank = 0.2
+reach = 3.0
+reach_rank = 0.2
+stun = 0.25
+push = 9.0
+
+[sub_resource type="Resource" id="Resource_ct4br"]
+script = ExtResource("2_wjtrn")
+id = "cry"
+name = "Боевой клич"
+desc = "на время больше урона и вдвое быстрее силы; враги рядом пугаются"
+need_level = 6
+action = 3
+key = "B"
+stamina = 10.0
+cooldown = 25.0
+cooldown_rank = -2.0
+power = 0.2
+power_rank = 0.08
+reach = 6.0
+reach_rank = 0.0
+duration = 9.0
+stun = 0.6
+
+[sub_resource type="Resource" id="Resource_evfry"]
+script = ExtResource("2_wjtrn")
+id = "blade"
+name = "Мастер клинка"
+p_dmg = 0.06
+
+[sub_resource type="Resource" id="Resource_a42bq"]
+script = ExtResource("2_wjtrn")
+id = "skin"
+name = "Толстая шкура"
+p_armor = 3.0
+
+[sub_resource type="Resource" id="Resource_dbttg"]
+script = ExtResource("2_wjtrn")
+id = "hunter"
+name = "Охотник"
+need_level = 3
+p_xp = 0.08
+
+[sub_resource type="Resource" id="Resource_yxqow"]
+script = ExtResource("2_wjtrn")
+id = "warden"
+name = "Ночной страж"
+need_level = 5
+p_night = 0.15
+
+[sub_resource type="Resource" id="Resource_n7xwc"]
+script = ExtResource("3_kwfys")
+dmg = 0.03
+
+[sub_resource type="Resource" id="Resource_fruek"]
+script = ExtResource("3_kwfys")
+id = "vit"
+name = "Живучесть"
+hp = 8.0
+
+[sub_resource type="Resource" id="Resource_gjwkc"]
+script = ExtResource("3_kwfys")
+id = "agi"
+name = "Ловкость"
+crit = 0.006
+speed = 0.01
+
+[sub_resource type="Resource" id="Resource_4ako5"]
+script = ExtResource("3_kwfys")
+id = "end"
+name = "Выносливость"
+stamina_regen = 0.05
+
+[sub_resource type="Resource" id="Resource_b54mw"]
+script = ExtResource("3_kwfys")
+id = "spi"
+name = "Дух"
+mana = 4.0
+
+[resource]
+script = ExtResource("1_wwtsh")
+stats = Array[ExtResource("3_kwfys")]([SubResource("Resource_n7xwc"), SubResource("Resource_fruek"), SubResource("Resource_gjwkc"), SubResource("Resource_4ako5"), SubResource("Resource_b54mw")])
+skills = Array[ExtResource("2_wjtrn")]([SubResource("Resource_xe2fn"), SubResource("Resource_o5hox"), SubResource("Resource_ct4br"), SubResource("Resource_evfry"), SubResource("Resource_a42bq"), SubResource("Resource_dbttg"), SubResource("Resource_yxqow")])

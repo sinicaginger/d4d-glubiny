@@ -28,10 +28,11 @@ tree_chance = 0.0
 [resource]
 script = ExtResource("1_world")
 world_seed = 10
-size_cells = 184
+size_cells = 320
 village_radius = 2
 voxel_relief = 0
 cliff_amount = 0.31
+mountain_amount = 0.22
 cliff_height = 3.0
 clouds = 20
 cloud_height = 20.0

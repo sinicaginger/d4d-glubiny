@@ -24,6 +24,13 @@ var surf_seen := PackedByteArray()   # открытая часть карты н
 var poi_done: Array = []   # открытые сундуки надмира («x,y»), хранятся в герое
 var mill_blades: Node3D   # крылья мельницы, крутятся в _world_tick
 
+# больше карта — больше всего на ней (стаи, лагеря, сундуки, вышки…), чтобы большой мир не был пустым
+func _ak(n: int) -> int:
+	var wd := _wdef()
+	if not wd.scale_by_size or n <= 0:
+		return n
+	return maxi(1, int(round(float(n) * float(MAP_W * MAP_H) / float(wd.size_ref * wd.size_ref))))
+
 func _wdef() -> WorldDef:
 	return Game.world if Game.world != null else WorldDef.new()
 
@@ -2982,7 +2989,7 @@ func _surf_mobs() -> void:
 		if cells.is_empty():
 			continue
 		floor_level = 1 + b.danger
-		for k in b.packs:
+		for k in _ak(b.packs):
 			var c0: Vector2i = cells[gen_rng.randi() % cells.size()]
 			var kind: String = b.mobs[gen_rng.randi() % b.mobs.size()]
 			if not Game.enemy_defs.has(kind):
@@ -3167,7 +3174,7 @@ func _surf_pois() -> void:
 	tops.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var placed: Array[Vector2i] = []
 	for t: Array in tops:
-		if placed.size() >= (wd.hill_chests if wd.on_hill_chests else 0):
+		if placed.size() >= _ak(wd.hill_chests if wd.on_hill_chests else 0):
 			break
 		var c: Vector2i = t[1]
 		var near := false
@@ -3197,7 +3204,7 @@ func _surf_pois() -> void:
 		peaks.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 		var pk := 0
 		for t: Array in peaks:
-			if pk >= wd.peak_chests:
+			if pk >= _ak(wd.peak_chests):
 				break
 			var c: Vector2i = t[1]
 			var near := false
@@ -3217,7 +3224,7 @@ func _surf_pois() -> void:
 	var camps := 0
 	var tries := 0
 	var keep_fl := floor_level
-	while wd.on_camps and camps < wd.camps and tries < 4000:
+	while wd.on_camps and camps < _ak(wd.camps) and tries < 4000:
 		tries += 1
 		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0:
@@ -3539,7 +3546,7 @@ func _surf_landmarks() -> void:
 		taken.append(cv["cell"])
 	# вышки: самые высокие места, далеко друг от друга
 	var towers: Array = []
-	for k in (wd.towers if wd.on_towers else 0):
+	for k in _ak(wd.towers if wd.on_towers else 0):
 		var best := Vector2i(-1, -1)
 		var bsc := -INF
 		for t in 500:
@@ -3559,7 +3566,7 @@ func _surf_landmarks() -> void:
 	# святилища и руины: случайные ровные места вне деревни
 	var placed := 0
 	for t in 3000:
-		if placed >= (wd.shrines if wd.on_shrines else 0):
+		if placed >= _ak(wd.shrines if wd.on_shrines else 0):
 			break
 		var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
@@ -3570,7 +3577,7 @@ func _surf_landmarks() -> void:
 	placed = 0
 	var keep_fl := floor_level
 	for t in 3000:
-		if placed >= (wd.ruins if wd.on_ruins else 0):
+		if placed >= _ak(wd.ruins if wd.on_ruins else 0):
 			break
 		var c := Vector2i(rng.randi_range(6, MAP_W - 7), rng.randi_range(6, MAP_H - 7))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _reach(c) or not _surf_far(c, taken, 22.0):
@@ -4053,7 +4060,7 @@ func _surf_zone_mobs() -> void:
 		var cs: Array = cells[zi]
 		if cs.is_empty() or z.mobs.is_empty():
 			continue
-		for k in int(round(float(z.packs) * _wdef().mob_density)):
+		for k in _ak(int(round(float(z.packs) * _wdef().mob_density))):
 			var c0: Vector2i = cs[gen_rng.randi() % cs.size()]
 			var kind: String = z.mobs[gen_rng.randi() % z.mobs.size()]
 			if not Game.enemy_defs.has(kind):

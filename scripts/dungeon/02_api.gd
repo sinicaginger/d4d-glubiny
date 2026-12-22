@@ -146,6 +146,9 @@ func _set_menu(labels: Array, ids: Array) -> void:
 func _prog_bonus() -> Dictionary:
 	return {}  # → 12c_progress.gd
 
+func _prog_kill(_e: Dictionary) -> void:
+	pass  # → 12c_progress.gd
+
 func _prog_level_up() -> void:
 	pass  # → 12c_progress.gd
 

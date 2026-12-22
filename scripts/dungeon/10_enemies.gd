@@ -704,6 +704,7 @@ func _kill_enemy(i: int) -> void:
 	if CFG.log_kills and not e.has("small"):
 		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
 	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())))
+	_prog_kill(e)
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
 	enemies.remove_at(i)

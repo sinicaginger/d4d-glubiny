@@ -510,7 +510,7 @@ func _quest_text(q: Dictionary) -> String:
 		"clear": t = "Зачистка: пройти «%s» до конца" % String(q["title"])
 		"delve": t = "Спуск: дойти до этажа %d в «%s»" % [int(q["need"]), String(q["title"])]
 	if bool(q.get("done", false)):
-		t += (" — готово, отнеси: %s" % String(q["giver"]).get_slice(",", 0)) if q.has("npc") else " — готово, сдай у доски"
+		t += (" — готово, отнеси: %s" % String(q["giver"]).get_slice(",", 0)) if q.has("npc") else " — готово, сдай у доски" if _wdef().village_board else " — готово, сдай любому жителю"
 	return t
 
 # короткое имя для списка
@@ -988,6 +988,9 @@ func _quest_giver_text(q: Dictionary) -> String:
 func _quest_can_turn(q: Dictionary) -> bool:
 	if _quest_at_board and not q.has("npc"):
 		return true
+	# задание с доски, а досок в мире нет (village_board выкл.) — сдаётся любому жителю с заданиями
+	if not q.has("npc") and _quest_npc != "" and not _wdef().village_board:
+		return true
 	if _quest_npc != "" and String(q.get("npc", "")) == _quest_npc:
 		return true
 	# житель пропал (мир другой) — сдать можно любому, кто даёт задания, или у доски
@@ -998,7 +1001,7 @@ func _quest_can_turn(q: Dictionary) -> bool:
 func _quest_where_turn(q: Dictionary) -> String:
 	if q.has("npc"):
 		return "Отнеси: %s." % String(q.get("giver", "")) if not _npc_by_id(String(q["npc"])).is_empty() else "Сдай любому жителю с заданиями."
-	return "Сдай у доски заданий в любой деревне."
+	return "Сдай у доски заданий в любой деревне." if _wdef().village_board else "Сдай любому жителю с заданиями."
 
 func _talk_npc(it: Dictionary) -> void:
 	var n := _npc_by_id(String(it.get("npc", "")))

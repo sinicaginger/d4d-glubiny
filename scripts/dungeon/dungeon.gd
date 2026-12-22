@@ -128,7 +128,7 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_J and world_on:
 		_open_quests(1, false)   # журнал: взятые задания
 		get_viewport().set_input_as_handled()
-	elif k == KEY_K and CFG.skills_enabled:
+	elif k == KEY_K and call("_pd").enabled:
 		_open_prog()
 		get_viewport().set_input_as_handled()
 	elif _skill_key(k) != "" and _skill_use(_skill_key(k)):
