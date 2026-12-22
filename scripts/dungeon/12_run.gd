@@ -230,6 +230,7 @@ func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 
 func _clear_world() -> void:
 	key_holder = {}
+	set("exit_tun", {})
 	_bld_reset()
 	for c in world_root.get_children():
 		c.queue_free()
@@ -310,6 +311,7 @@ func _build_floor() -> void:
 	bridge_cells.clear()
 	_gen_world_features(far_f)   # пропасти поперёк залов — только если ничего не отрезают (проверка внутри)
 	_apply_prefab_holes()         # пропасти, мосты и хрупкие стены из комнат-заготовок
+	call("_exit_tunnel_carve")    # первый этаж пещеры надмира: углубление к белому свету — выход наружу (12b)
 	var fixes_before := reach_fixes
 	_ensure_reach()              # вторая проверка: пропасть могла сделать обрыв односторонним
 	reach_fixes += fixes_before
@@ -403,6 +405,7 @@ func _build_floor() -> void:
 	_populate(far_f)
 	_loot_by_path()
 	_finish_floor()
+	call("_exit_tunnel_build")
 
 # крюк через клетку: (от старта до неё) + (от неё до люка) − (от старта до люка), в шагах по клеткам
 func _compute_detour() -> void:

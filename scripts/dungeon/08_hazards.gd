@@ -160,10 +160,15 @@ func _spawn_weak_floors() -> void:
 func _spawn_doors() -> void:
 	var n := 4 + floor_level / 2
 	var cands: Array[Vector2i] = []
+	var no_door := {}   # углубление-выход к белому свету (12b) — без двери
+	var ex: Dictionary = get("exit_tun")
+	if not ex.is_empty():
+		for k in range(0, 5):
+			no_door[(ex["base"] as Vector2i) + (ex["dir"] as Vector2i) * k] = true
 	for y in range(1, MAP_H - 1):
 		for x in range(1, MAP_W - 1):
 			var c := Vector2i(x, y)
-			if not _walk(c) or _in_feature(c) or c.distance_to(start_cell) < 4.0 or weak_floors.has(c) or pool_map[_idx(x, y)] == 1 or _near_flight(c):
+			if not _walk(c) or no_door.has(c) or _in_feature(c) or c.distance_to(start_cell) < 4.0 or weak_floors.has(c) or pool_map[_idx(x, y)] == 1 or _near_flight(c):
 				continue
 			var ew := _walk(c + Vector2i(1, 0)) and _walk(c + Vector2i(-1, 0)) and _tile(c + Vector2i(0, 1)) == ROCK and _tile(c + Vector2i(0, -1)) == ROCK
 			var ns := _walk(c + Vector2i(0, 1)) and _walk(c + Vector2i(0, -1)) and _tile(c + Vector2i(1, 0)) == ROCK and _tile(c + Vector2i(-1, 0)) == ROCK

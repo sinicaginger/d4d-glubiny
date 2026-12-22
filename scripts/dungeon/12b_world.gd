@@ -297,20 +297,126 @@ func _cave_tunnel_tick(delta: float) -> void:
 				dark = clampf((-f - 1.0) / (TUN_DARK - 1.0), 0.0, 1.0)
 				if dark >= 1.0:
 					go = cv["it"]
+	var white := _exit_tunnel_white()
+	if white > 0.0:
+		dark = white
 	if cave_fade == null and dark <= 0.0:
 		return
 	if cave_fade == null:
 		cave_fade = ColorRect.new()
-		cave_fade.color = Color.BLACK
+		cave_fade.color = Color(0, 0, 0, 0)
 		cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud_layer.add_child(cave_fade)
 		hud_layer.move_child(cave_fade, 0)   # под интерфейсом
 	var a := cave_fade.color.a
+	if dark > 0.0:
+		var c0 := Color.WHITE if white > 0.0 else Color.BLACK   # в пещеру — в черноту, наружу — в белый свет
+		cave_fade.color = Color(c0.r, c0.g, c0.b, a)
 	a = dark if dark > 0.0 else maxf(0.0, a - minf(delta, 0.05) * 1.2)   # после загрузки кадр долгий — не съедать затемнение разом
 	cave_fade.color.a = a
 	if not go.is_empty():
 		_enter_cave(go)
+	elif white >= 1.0:
+		_back_to_surface()
+
+# ───── ВЫХОД ИЗ ПЕЩЕРЫ: углубление к белому свету у старта первого этажа ─────
+# Как устье на надмире, только наоборот: тупичок в 3 клетки, в конце — светящийся проём;
+# чем глубже, тем белее экран, в конце — наружу (к входу, из которого спустилась).
+const EXIT_LEN := 3
+var exit_tun: Dictionary = {}   # base (клетка у старта), dir
+
+func _exit_tunnel_carve() -> void:
+	exit_tun = {}
+	if not world_on or surface or run_floor != 1 or not CFG.cave_exit_tunnel:
+		return
+	# ищем у старта стену, за которой 3 клетки камня (и камень по бокам) — туда и роем
+	var best := {}
+	var bd := 99.0
+	for yy in range(-4, 5):
+		for xx in range(-4, 5):
+			var b := start_cell + Vector2i(xx, yy)
+			if not _inb(b.x, b.y) or not _walk(b):
+				continue
+			var dd := Vector2(xx, yy).length()
+			if dd >= bd:
+				continue
+			for d: Vector2i in N4:
+				var side := Vector2i(d.y, d.x)
+				var ok := true
+				for k in range(1, EXIT_LEN + 2):
+					var pc := b + d * k
+					if not _inb(pc.x, pc.y) or pc.x < 1 or pc.y < 1 or pc.x > MAP_W - 2 or pc.y > MAP_H - 2 or _tile(pc) != ROCK:
+						ok = false
+						break
+					if prefab_mask.size() > 0 and prefab_mask[_idx(pc.x, pc.y)] == 1:
+						ok = false
+						break
+					if k <= EXIT_LEN and (_tile(pc + side) != ROCK or _tile(pc - side) != ROCK):
+						ok = false
+						break
+				if ok:
+					best = {"base": b, "dir": d}
+					bd = dd
+					break
+	if best.is_empty():
+		return
+	var base: Vector2i = best["base"]
+	var dir: Vector2i = best["dir"]
+	var fh0 := _fh(base)
+	for k in range(1, EXIT_LEN + 1):
+		var pc := base + dir * k
+		_carve(pc.x, pc.y, 3.0)
+		floor_h[_idx(pc.x, pc.y)] = fh0
+		closet_cells[pc] = true   # не ставить сюда сундуки и врагов
+	exit_tun = best
+
+func _exit_tunnel_build() -> void:
+	if exit_tun.is_empty():
+		return
+	var base: Vector2i = exit_tun["base"]
+	var dir: Vector2i = exit_tun["dir"]
+	var endc := base + dir * EXIT_LEN
+	var fw := Vector3(dir.x, 0, dir.y)
+	var p := _cc(endc) + fw * (CELL * 0.5 - 0.06)
+	# проём: белый светящийся кубик во всю торцевую стену (без тени и тумана — «дневной свет»)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(absf(fw.z) * CELL + absf(fw.x) * 0.1, 2.6, absf(fw.x) * CELL + absf(fw.z) * 0.1)
+	mi.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 1.0, 0.97)
+	mat.disable_fog = true
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = p + Vector3(0, 1.3, 0)
+	world_root.add_child(mi)
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.98, 0.92)
+	lt.light_energy = CFG.cave_exit_light
+	lt.omni_range = CELL * 4.0
+	lt.position = p - fw * 0.6 + Vector3(0, 1.4, 0)
+	world_root.add_child(lt)
+
+# 0 — не в углублении; 1 — дошла до света
+func _exit_tunnel_white() -> float:
+	if exit_tun.is_empty() or not world_on or _surf_on or not is_instance_valid(player):
+		return 0.0
+	var base: Vector2i = exit_tun["base"]
+	var dir: Vector2i = exit_tun["dir"]
+	var fw := Vector3(dir.x, 0, dir.y)
+	var rel := player.global_position - _cc(base)
+	var f := rel.dot(fw)
+	if absf(rel.dot(Vector3(absf(fw.z), 0, absf(fw.x)))) > CELL * 0.75 or f < CELL * 1.0:
+		return 0.0
+	return clampf((f - CELL * 1.0) / (CELL * (float(EXIT_LEN) - 1.4)), 0.0, 1.0)
+
+# выход кнопкой из меню — тоже вспышкой белого
+func _exit_flash() -> void:
+	_back_to_surface()
+	if cave_fade != null:
+		cave_fade.color = Color(1, 1, 1, 1)
 
 func _enter_cave(it: Dictionary) -> void:
 	_hero_save()

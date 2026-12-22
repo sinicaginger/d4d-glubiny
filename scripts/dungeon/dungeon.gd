@@ -59,6 +59,22 @@ func _go_pause() -> void:
 	var lv := pause_ui.get_node_or_null("%Leave") as Button
 	if lv != null:
 		lv.text = "Сохранить героя и выйти в меню" if world_on else "Сдаться (вернуться в таверну)"
+	# в пещере надмира — «Выйти наружу»: к входу, из которого спустилась (пройденной пещера не считается)
+	var vb := lv.get_parent() if lv != null else null
+	if vb != null:
+		var ob := vb.get_node_or_null("OutBtn") as Button
+		if ob == null:
+			ob = Button.new()
+			ob.name = "OutBtn"
+			ob.text = "Выйти наружу"
+			if lv.custom_minimum_size != Vector2.ZERO:
+				ob.custom_minimum_size = lv.custom_minimum_size
+			vb.add_child(ob)
+			vb.move_child(ob, 1)
+			ob.pressed.connect(func() -> void:
+				pause_ui.hide()
+				call("_exit_flash"))
+		ob.visible = world_on and not surface
 	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:

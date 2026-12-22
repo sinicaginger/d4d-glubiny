@@ -141,6 +141,16 @@ func _init_scene() -> void:
 		we.environment = env
 		add_child(we)
 	base_fog = env.fog_density
+	if CFG.cave_dark_backdrop:
+		# «фиолетовые точки»: в щель между кубиками (пиксель на стыке граней) виден фон за стеной, а он залит
+		# ярким туманом (fog_sky_affect) и ещё раздут свечением. Фон — тёмный и без тумана: щели не видны.
+		# Сам туман на стенах и в залах не меняется. Ресурс сцены не трогаем — правим копию
+		env = env.duplicate()
+		if own != null:
+			own.environment = env
+		env.fog_sky_affect = 0.0
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.0, 0.0, 0.0)
 	world_root = Node3D.new()
 	add_child(world_root)
 	# игрок — отдельная сцена scenes/player.tscn (фонарь, камера, руки настраиваются там)
