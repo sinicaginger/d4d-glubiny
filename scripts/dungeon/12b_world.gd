@@ -1296,6 +1296,7 @@ func _world_tick(delta: float) -> void:
 	_story_tick(delta)
 	_npc_tick(delta)
 	_needs_tick(delta)
+	_night_tick(delta)
 	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
@@ -1619,6 +1620,98 @@ func _respawn_lights() -> void:
 # ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
 var _needs_t := 0.0
 var _needs_shown := ""
+# ───── НОЧНЫЕ ТЕНИ ─────
+var _night_t := 3.0
+var _night_eyes: Texture2D
+
+func _night_tick(delta: float) -> void:
+	var wd := _wdef()
+	var night := surface and _is_night()
+	if not night:
+		# рассвет (или ушла в пещеру): тени тают
+		for i in range(enemies.size() - 1, -1, -1):
+			var e: Dictionary = enemies[i]
+			if bool(e.get("night", false)):
+				var en: Node3D = e["node"]
+				if is_instance_valid(en):
+					_burst(en.global_position + Vector3(0, 0.8, 0), wd.night_color, 10, 2.0)
+					en.queue_free()
+				enemies.remove_at(i)
+		return
+	if not wd.night_shadows or wd.night_max <= 0:
+		return
+	_night_t -= delta
+	if _night_t > 0.0:
+		return
+	_night_t = wd.night_every * randf_range(0.7, 1.3)
+	var n := 0
+	for e: Dictionary in enemies:
+		if bool(e.get("night", false)):
+			n += 1
+	if n >= wd.night_max:
+		return
+	var pp := player.global_position
+	var pc := _cell_of(pp)
+	if Vector2(pc - village_cell).length() < float(wd.village_radius) * 2.0 + 6.0 or _indoors(pp):
+		return   # в деревне и в домах — безопасно
+	for tr in 12:
+		var a := randf() * TAU
+		var sp := pp + Vector3(cos(a), 0, sin(a)) * wd.night_dist * randf_range(0.8, 1.2)
+		var c := _cell_of(sp)
+		if not _inb(c.x, c.y) or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or not _reach(c) or surf_props.has(c):
+			continue
+		var bad := false
+		for vz: Dictionary in surf_villages:
+			if Vector2(c - (vz["cell"] as Vector2i)).length() < float(wd.village_radius) * 2.0 + 5.0:
+				bad = true
+		if bad:
+			continue
+		var pool: Array = wd.night_kinds
+		if pool.is_empty():
+			var z := _land_at(c)
+			pool = z.mobs if z != null and not z.mobs.is_empty() else (_surf_biome_at(c) as SurfaceBiomeDef).mobs
+		pool = pool.filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
+		if pool.is_empty():
+			return
+		sp.y = _surf_h(sp)
+		var fl0 := floor_level
+		floor_level = _land_level(c) + wd.night_lvl
+		var e := _spawn_enemy(sp, String(pool[randi() % pool.size()]))
+		floor_level = fl0
+		if e.is_empty():
+			return
+		e["night"] = true
+		e["name"] = "Тень: " + String(e["name"])
+		e["hp"] = float(e["hp"]) * wd.night_hp
+		e["max_hp"] = e["hp"]
+		e["dmg"] = float(e["dmg"]) * wd.night_dmg
+		e["speed"] = float(e["speed"]) * wd.night_speed
+		e["xp"] = int(round(float(e["xp"]) * wd.night_xp))
+		e["gold"] = int(round(float(e["gold"]) * wd.night_xp))
+		var spr: Sprite3D = e["spr"]
+		spr.modulate = wd.night_color
+		e["base_mod"] = wd.night_color
+		# горящие глаза: в темноте тень видно только по ним
+		if wd.night_eyes.a > 0.0:
+			if _night_eyes == null:
+				var im := Image.create(9, 3, false, Image.FORMAT_RGBA8)
+				for px: Vector2i in [Vector2i(1, 1), Vector2i(2, 1), Vector2i(6, 1), Vector2i(7, 1)]:
+					im.set_pixelv(px, Color.WHITE)
+				_night_eyes = ImageTexture.create_from_image(im)
+			var ey := Sprite3D.new()
+			ey.texture = _night_eyes
+			ey.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			ey.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			ey.shaded = false
+			ey.no_depth_test = false
+			ey.modulate = wd.night_eyes
+			ey.pixel_size = 0.045
+			ey.position.y = float(e["h"]) * 0.82
+			(e["node"] as Node3D).add_child(ey)
+		_burst(sp + Vector3(0, 0.8, 0), wd.night_color, 12, 2.5)
+		_alert(e)
+		return
+
 func _needs_tick(delta: float) -> void:
 	var wd := _wdef()
 	if not wd.needs_enabled:
