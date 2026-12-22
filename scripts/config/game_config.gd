@@ -187,14 +187,17 @@ extends Resource
 ## или нарисованные кодом (цвет одежды — по классу)
 
 @export_group("Сложность")
-@export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 1.0
+@export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 2.2
 @export_range(0.1, 5.0, 0.05) var enemy_damage_mult := 1.5
 @export_range(0.1, 3.0, 0.05) var enemy_speed_mult := 1.25
 ## враг идёт не медленнее этой доли шага героя (0.6 при шаге 5.3 — 3.2 м/с); быстрые остаются быстрыми.
 ## Шагом от погони не уйти, бегом — пока хватает выносливости
 @export_range(0.0, 1.2, 0.05) var enemy_min_speed := 0.6
-@export_range(0.0, 1.0, 0.01) var enemy_hp_per_floor := 0.22      ## +22% здоровья врагов за этаж
-@export_range(0.0, 1.0, 0.01) var enemy_damage_per_floor := 0.15
+@export_range(0.0, 1.0, 0.01) var enemy_hp_per_floor := 0.15      ## +15% здоровья врагов за уровень (этаж)
+@export_range(0.0, 0.02, 0.0005) var enemy_hp_quad := 0.0045    ## и ещё квадратично: на высоких уровнях здоровье догоняет урон героя (оружие растёт, сила копится)
+@export_range(0.0, 1.0, 0.01) var enemy_damage_per_floor := 0.3   ## +30% урона врагов за уровень — вслед за здоровьем героя
+@export_range(1.0, 50.0, 0.5) var armor_k := 10.0                ## броня: урон × k / (k + броня), k растёт с уровнем врага (+16% за уровень, как вещи)
+@export_range(0.0, 1.0, 0.01) var armor_k_per_level := 0.16      ## на сколько k растёт за уровень врага (0 = броня одинакова против всех)
 @export_range(0.0, 5.0, 0.05) var gold_mult := 1.0
 @export var compass_after_sec := 50.0             ## через сколько секунд на этаже появляется компас
 @export var hunters := true                       ## стаи охотников, если долго бродишь

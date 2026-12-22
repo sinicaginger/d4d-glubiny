@@ -198,13 +198,22 @@ func _make_elite(el: Dictionary) -> void:
 	(el["spr"] as Sprite3D).modulate = Color(1.0, 0.85, 0.5, (el["base_mod"] as Color).a)
 	el["base_mod"] = (el["spr"] as Sprite3D).modulate
 
+# рост врагов с уровнем (game_config «Сложность»): здоровье — растёт вслед за уроном героя (оружие + сила),
+# урон — вслед за его здоровьем; так моб своего уровня всегда падает примерно с одинакового числа ударов
+func _ehp_k(lv: int) -> float:
+	var x := float(maxi(0, lv - 1))
+	return 1.0 + CFG.enemy_hp_per_floor * x + CFG.enemy_hp_quad * x * x
+
+func _edmg_k(lv: int) -> float:
+	return 1.0 + CFG.enemy_damage_per_floor * float(maxi(0, lv - 1))
+
 func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	# не внутри сундука, бочки, торговца, лестницы (мимик — нарочно на месте сундука)
 	if kind != "mimic" and _has_prop(_cell_of(pos)):
 		var sc := _spot_near(_cell_of(pos), false)
 		if sc.x >= 0:
 			pos = _cc(sc)
-	var mult := (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1)) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
+	var mult := _ehp_k(floor_level) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
 	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
 		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
 		"stun": 0.0, "think": randf() * 0.4, "y": 0.0, "rad": 0.4, "burn_t": 0.0, "burn_tick": 0.0, "slow_t": 0.0,
@@ -225,7 +234,7 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		push_warning("Враг не найден в game_config: " + kind)
 		st = {"hp": 10.0, "dmg": 4.0, "speed": 2.5, "reach": 1.5, "windup": 0.6, "xp": 5, "gold": 2, "name": kind}
 	st["hp"] = float(st["hp"]) * mult
-	st["dmg"] = float(st["dmg"]) * (1.0 + CFG.enemy_damage_per_floor * float(floor_level - 1)) * CFG.enemy_damage_mult
+	st["dmg"] = float(st["dmg"]) * _edmg_k(floor_level) * CFG.enemy_damage_mult
 	# не медленнее доли шага героя (game_config → «Сложность» → enemy_min_speed): от врага не уйти просто шагом
 	st["speed"] = maxf(float(st["speed"]) * CFG.enemy_speed_mult, CFG.move_speed * CFG.enemy_min_speed)
 	e.merge(st, true)
@@ -356,8 +365,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		var dl := _land_level(_cell_of(pos))   # поле: уровень по месту (дальше от дома — сильнее)
 		if dl > floor_level:
 			e["lvl"] = dl
-			var k := (1.0 + CFG.enemy_hp_per_floor * float(dl - 1)) / (1.0 + CFG.enemy_hp_per_floor * float(floor_level - 1))
-			var kd := (1.0 + CFG.enemy_damage_per_floor * float(dl - 1)) / (1.0 + CFG.enemy_damage_per_floor * float(floor_level - 1))
+			var k := _ehp_k(dl) / _ehp_k(floor_level)
+			var kd := _edmg_k(dl) / _edmg_k(floor_level)
 			e["hp"] = float(e["hp"]) * k
 			e["max_hp"] = float(e["max_hp"]) * k
 			e["dmg"] = float(e["dmg"]) * kd
@@ -853,7 +862,10 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 				blocking = false
 				amount *= 0.7
 				_say("Щит пробит!", 1.2)
-	var dmg := amount * 10.0 / (10.0 + armor)
+	# броня считается против уровня врага: вещи своего уровня режут урон одинаково на 5-м и на 90-м
+	var alv := int(src.get("lvl", floor_level)) if not src.is_empty() else floor_level
+	var ak := CFG.armor_k * (1.0 + CFG.armor_k_per_level * float(maxi(0, alv - 1)))
+	var dmg := amount * ak / (ak + armor)
 	if timed.has("berserk"):
 		dmg *= 1.5
 	player_hp -= dmg
@@ -1872,7 +1884,14 @@ func _lock_clear() -> void:
 func _lock_valid() -> bool:
 	if lock_e.is_empty():
 		return false
-	var en: Node3D = lock_e.get("node")
+	var env: Variant = lock_e.get("node")   # без типа: освобождённый узел в типизированную переменную — ошибка
+	if not is_instance_valid(env):
+		_lock_clear()
+		if CFG.lock_next:
+			_lock_toggle()
+			return not lock_e.is_empty()
+		return false
+	var en: Node3D = env
 	# тот же самый враг (по ссылке): has() сравнивает словари по содержимому и после удара мог «не узнать» цель
 	if not is_instance_valid(en) or float(lock_e["hp"]) <= 0.0 or not enemies.any(func(x: Dictionary) -> bool: return is_same(x, lock_e)) \
 			or en.global_position.distance_to(player.global_position) > CFG.lock_range * 1.4:
@@ -1885,7 +1904,10 @@ func _lock_valid() -> bool:
 	return true
 
 func _lock_point() -> Vector3:
-	var en: Node3D = lock_e["node"]
+	var env: Variant = lock_e.get("node")
+	if not is_instance_valid(env):
+		return player.global_position
+	var en: Node3D = env
 	return en.global_position + Vector3(0, float(lock_e["h"]) * 0.55, 0)
 
 # камера и герой держат захваченного врага

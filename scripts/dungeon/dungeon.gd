@@ -1051,7 +1051,7 @@ func _orbit_camera(delta: float) -> void:
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
 	var cp := orb_pos + off * (tp_dist / maxf(0.01, want))
 	cam.global_transform = Transform3D(b, cp)
-	if lk > 0.001 and locked:
+	if lk > 0.001 and locked and is_instance_valid(lock_e.get("node")):
 		# смотреть между героем и врагом: оба в кадре, враг не за затылком
 		var en: Node3D = lock_e["node"]
 		var tgt := en.global_position + Vector3(0, float(lock_e.get("h", 1.0)) * 0.55, 0)

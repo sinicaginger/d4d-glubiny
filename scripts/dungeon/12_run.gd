@@ -238,6 +238,7 @@ func _clear_world() -> void:
 		o.queue_free()
 	orb_nodes.clear()
 	enemies.clear()
+	_lock_clear()   # прицел держал удалённого врага → «previously freed instance» после смерти
 	projectiles.clear()
 	pickups.clear()
 	barrels.clear()
