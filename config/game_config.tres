@@ -85,6 +85,7 @@
 [resource]
 script = ExtResource("56_v6jxw")
 move_speed = 3.3
+gravity = 10.0
 show_hotbar = true
 anim_fps = 0
 inv_live = true
@@ -97,6 +98,17 @@ char_create_spin_pause = 0.0
 ui_blur = 4.0
 ui_glass_slots = false
 ui_glass_hud = true
+map_style = 4
+map_bright = 1.0
+map_outline = 0.0
+map_ragged = 0.25
+map_detail = 0.0
+map_relief = 0.85
+map_light_angle = 80.0
+map_forest = 1.95
+map_snow = 0.95
+map_contours = 1.0
+map_contour_step = null
 third_person = true
 tp_distance = 2.6
 tp_height = 0.0
