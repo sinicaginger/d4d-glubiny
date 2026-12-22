@@ -363,10 +363,10 @@ extends Resource
 @export var weather_on := true
 @export var weathers: Array[WeatherDef] = []                    ## какие бывают (пусто — все файлы из config/weather; чтобы всегда было ясно — выключи weather_on)
 @export_range(1.0, 120.0, 1.0) var weather_fade := 25.0         ## за сколько секунд одна погода перетекает в другую
-@export_range(200, 6000, 50) var rain_drops := 2200             ## капель при самом сильном дожде (меньше — быстрее)
-@export_range(8.0, 60.0, 1.0) var rain_area := 26.0             ## дождь вокруг камеры: квадрат со стороной, м
+@export_range(200, 6000, 50) var rain_drops := 1200             ## капель при самом сильном дожде (меньше — быстрее)
+@export_range(8.0, 60.0, 1.0) var rain_area := 22.0             ## дождь вокруг камеры: квадрат со стороной, м
 @export_range(5.0, 60.0, 1.0) var rain_speed := 26.0            ## скорость капель, м/с
-@export var rain_drop := Vector3(0.03, 0.55, 0.03)              ## размер капли-кубика, м
+@export var rain_drop := Vector3(0.012, 0.42, 0.012)              ## размер капли-кубика, м
 @export var lightning_dist := Vector2(25.0, 90.0) ## молния бьёт на таком расстоянии от героя (если не в него)
 @export_range(0.0, 1.0, 0.01) var lightning_damage := 0.35      ## удар молнии в героя: доля здоровья
 @export_range(0.5, 5.0, 0.1) var lightning_warn := 2.0          ## столько секунд металл искрит перед ударом (успей убрать оружие)

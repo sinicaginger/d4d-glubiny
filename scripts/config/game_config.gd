@@ -35,7 +35,10 @@ extends Resource
 @export var fall_safe_height := 3.2               ## падение выше этого — урон
 @export var fall_damage_per_m := 7.5              ## урон за каждый метр сверх безопасного
 @export var water_breaks_fall := true             ## в воду можно прыгать с любой высоты
-@export var shield_surf := true                   ## катание на щите (BotW): держи блок щитом и прыгни — катишься с горки; A/D — поворот, отпусти блок — слезть
+@export_range(0.0, 30.0, 0.5) var jump_cost := 4.0         ## выносливости за прыжок
+@export var jump_needs_stamina := false           ## без выносливости прыгать нельзя (выкл — прыжок всегда, как в BotW; после долгого бега раньше не прыгал)
+@export var air_sprint := false                   ## можно включить бег в воздухе (выкл — в прыжке скорость та, что была при отрыве)
+@export var shield_surf := false                  ## катание на щите (BotW): держи блок щитом и прыгни — катишься с горки; A/D — поворот, отпусти блок — слезть
 @export_range(0.0, 30.0, 0.5) var shield_surf_cost := 5.0   ## выносливости на запрыгивание
 @export_range(0.0, 10.0, 0.1) var shield_surf_push := 2.5   ## толчок вперёд при запрыгивании, м/с
 @export_range(0.0, 3.0, 0.05) var shield_surf_slope := 1.2  ## как сильно разгоняет склон
@@ -80,6 +83,10 @@ extends Resource
 @export var show_hotbar := false                  ## ряд из 10 слотов внизу экрана (клавиши 1–9 и 0 работают всегда)
 @export var perks_enabled := false                 ## улучшения за золото между забегами (выкл — пункта «Улучшения» нет, купленные не действуют)
 @export var menu_descent := false                 ## фон меню — спуск по колодцу (выкл — тёмный фон)
+@export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
+@export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
+@export_range(0.5, 3.0, 0.05) var hero_portrait_zoom := 1.15
+@export_range(-180.0, 180.0, 1.0) var hero_portrait_turn := 15.0
 @export var menu_backdrop := true                 ## фон главного меню — настоящий мир у стартовой точки (выкл — тёмный фон)
 @export_enum("Мир по сиду", "Поляна-заготовка") var menu_backdrop_kind := 0   ## мир: строится твой мир (world.tres) по сиду menu_seed без домов, жителей и мобов; поляна — scenes/ui/menu_backdrop.tscn
 @export var menu_seed := 7                        ## сид мира для фона меню (подбирай: меняй число — другой вид)

@@ -1173,6 +1173,13 @@ func _talk_portrait(n: Dictionary) -> Texture2D:
 	if src == null or not is_instance_valid(src):
 		return null
 	var wd := _wdef()
+	_pt_vp = _model_portrait(_pt_vp, src, int(wd.npc_portrait_size), wd.npc_portrait_zoom, wd.npc_portrait_turn)
+	return _pt_vp.get_texture()
+
+# портрет из 3D-модели: копия модели в своём маленьком мире (SubViewport, прозрачный фон), камера — от груди до макушки.
+# vp — уже созданное окно (или null — создать). Им пользуются разговор с жителем и портрет героя в углу.
+func _model_portrait(vp: SubViewport, src: Node3D, px: int, zoom: float, turn: float) -> SubViewport:
+	var _pt_vp := vp
 	if _pt_vp == null:
 		_pt_vp = SubViewport.new()
 		_pt_vp.own_world_3d = true
@@ -1202,7 +1209,6 @@ func _talk_portrait(n: Dictionary) -> Texture2D:
 		c.name = "Cam"
 		c.fov = 30.0
 		_pt_vp.add_child(c)
-	var px := int(wd.npc_portrait_size)
 	_pt_vp.size = Vector2i(px, px) * 2
 	_pt_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var old := _pt_vp.get_node_or_null("Model")
@@ -1214,7 +1220,7 @@ func _talk_portrait(n: Dictionary) -> Texture2D:
 	_pt_vp.add_child(m)
 	m.transform = Transform3D(Basis.from_scale(src.scale), Vector3.ZERO)
 	var front := 1.0 if bool(m.get("front_z")) else -1.0
-	m.rotation.y = deg_to_rad(wd.npc_portrait_turn) + (0.0 if front > 0.0 else PI)
+	m.rotation.y = deg_to_rad(turn) + (0.0 if front > 0.0 else PI)
 	m.set_process(true)           # скелет живёт как у жителя (стоит, дышит); пол — в маленьком мире портрета
 	# поза — как у жителя сейчас (стоит, руки опущены), а не исходная поза скелета
 	var sk0 := src.find_children("*", "Skeleton3D", true, false)
@@ -1240,12 +1246,12 @@ func _talk_portrait(n: Dictionary) -> Texture2D:
 			ab = ab.merge(b)
 	if not first:
 		top = ab.end.y
-	var span := top * 0.42 / maxf(0.2, wd.npc_portrait_zoom)   # от груди до макушки
+	var span := top * 0.42 / maxf(0.2, zoom)   # от груди до макушки
 	var mid := top - span * 0.5 + top * 0.03
 	var cam := _pt_vp.get_node("Cam") as Camera3D
 	var dist := span * 0.5 / tan(deg_to_rad(cam.fov * 0.5))
 	cam.global_transform = Transform3D(Basis(), Vector3(0, mid, dist)).looking_at(Vector3(0, mid, 0), Vector3.UP)
-	return _pt_vp.get_texture()
+	return _pt_vp
 
 # своя картинка портрета: роль + пол (охотница → npc_pic_hunter_f), нет — того же ремесла другого пола, потом npc_pic_any
 func _talk_picture(n: Dictionary) -> Texture2D:
@@ -1259,6 +1265,24 @@ func _talk_picture(n: Dictionary) -> Texture2D:
 		if t is Texture2D:
 			return t
 	return null
+
+# портрет героя в рамке слева вверху из его модели (когда у класса нет картинки portrait)
+var _hp_want := false
+var _hp_vp: SubViewport = null
+var _hp_dirty := true
+func _hero_portrait_tick() -> void:
+	if not _hp_want or not _hp_dirty or tp_root == null or not is_instance_valid(tp_root):
+		return
+	var m := tp_root.get_node_or_null("Model") as Node3D
+	if m == null or not m.has_method("drive"):
+		return
+	_hp_dirty = false
+	_hp_vp = _model_portrait(_hp_vp, m, int(CFG.hero_portrait_px), CFG.hero_portrait_zoom, CFG.hero_portrait_turn)
+	var c := _hp_vp.get_node_or_null("Model") as Node3D
+	if c != null:
+		c.visible = true
+	if hud_ui.has_method("set_portrait"):
+		hud_ui.set_portrait(_hp_vp.get_texture())
 
 func _talk_who() -> String:
 	var n := _npc_by_id(_talk_npc_id)
@@ -2348,6 +2372,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
+	_hp_dirty = true
 	if tp_root == null or not is_instance_valid(tp_root):
 		return
 	var model := tp_root.get_node_or_null("Model")
@@ -2704,11 +2729,18 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.vertex_color_use_as_albedo = true
+		m.disable_receive_shadows = true
+		m.no_depth_test = false
 		bx.material = m
 		_wx_rain.draw_pass_1 = bx
 		_wx_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_wx_rain.amount = wd.rain_drops
 		world_root.add_child(_wx_rain)
+	var bx2 := _wx_rain.draw_pass_1 as BoxMesh
+	if bx2 != null and bx2.size != wd.rain_drop:
+		bx2.size = wd.rain_drop
+	if _wx_rain.amount != wd.rain_drops:
+		_wx_rain.amount = wd.rain_drops
 	var pm2 := _wx_rain.process_material as ParticleProcessMaterial
 	var h := 16.0
 	var wind := _wx_f("wind", 0.0)

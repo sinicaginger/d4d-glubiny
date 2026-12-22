@@ -54,6 +54,8 @@ func _new_run(c: int) -> void:
 	var cdef: HeroClassDef = CLASSES[cls]["def"]
 	if hud_ui.has_method("set_portrait"):
 		hud_ui.set_portrait(ClassPortraits.texture(cdef.id, cdef.portrait))   # портрет в рамке слева вверху
+		# у класса нет своей картинки — портрет из модели героя, как у жителей (game_config hero_portrait_model)
+		set("_hp_want", cdef.portrait == null and CFG.hero_portrait_model)
 	var perks := Game.owned_perks()
 	var slot := 0
 	for wn: String in cdef.start_weapons:

@@ -433,11 +433,17 @@ func _physics_process(delta: float) -> void:
 	if timed.has("slowed"):
 		spd *= 0.6
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
+	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
+	var grounded := player.is_on_floor() or swimming or climbing or wall_on or riding
+	if not grounded and not CFG.air_sprint:
+		sprinting = _air_sprint and wish.length() > 0.1
+	else:
+		_air_sprint = sprinting
 	if sprinting:
 		spd *= SPRINT_MULT
 		if swimming:
 			spd *= CFG.swim_sprint / SPRINT_MULT
-		if not bool(S.get("feather", false)) and not riding:
+		if not bool(S.get("feather", false)) and not riding and grounded:
 			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost if swimming else SPRINT_COST) * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
@@ -599,6 +605,7 @@ func _process(_d: float) -> void:
 		_open_create()
 	var _q := Time.get_ticks_usec()
 	_tp_update(_d)
+	call("_hero_portrait_tick")
 	_q = _pf("герой 3-е лицо (скелет)", _q)
 	if not _orbit_on() and cam != null:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
@@ -638,6 +645,7 @@ var _step_d := 0.0   # пройдено с прошлого звука шага
 var _flap_snd := 0.0
 var _was_water := false
 var swimming := false
+var _air_sprint := false
 
 # ───── ФОН ГЛАВНОГО МЕНЮ: настоящий мир (сид game_config menu_seed) у стартовой точки, без героя и интерфейса ─────
 var _mb_ang := 0.0
@@ -805,11 +813,11 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	else:
 		if on_floor:
 			coyote = 0.12
-		if jump_buf > 0.0 and coyote > 0.0 and stamina >= 4.0:
+		if jump_buf > 0.0 and coyote > 0.0 and (stamina >= CFG.jump_cost or not CFG.jump_needs_stamina):
 			jump_buf = 0.0
 			coyote = 0.0
 			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump if riding else 1.0)
-			stamina -= 0.0 if riding else 4.0
+			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
 		elif riding and not on_floor and not water and _wdef().mount_fly:

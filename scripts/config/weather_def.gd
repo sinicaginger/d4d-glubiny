@@ -19,7 +19,7 @@ extends Resource
 
 @export_group("Дождь")
 @export_range(0.0, 1.0, 0.01) var rain := 0.0              ## сила дождя (0 — нет)
-@export var rain_color := Color(0.75, 0.82, 0.95, 0.55)
+@export var rain_color := Color(0.7, 0.76, 0.86, 0.22)
 @export_range(-1.0, 1.0, 0.01) var wind := 0.0             ## наклон струй (ветер)
 @export_range(1.0, 4.0, 0.05) var climb_cost := 1.0        ## лезть по скалам дороже во столько раз (BotW: в дождь скользко)
 @export_range(0.0, 1.0, 0.01) var climb_slip := 0.0        ## как часто соскальзываешь на скале (0 — никогда, 1 — постоянно)
