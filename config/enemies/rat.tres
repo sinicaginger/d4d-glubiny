@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://o11w8pxjbha7"]
 
 [ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_3ek7x"]
+[ext_resource type="Script" uid="uid://bgk0hs8ti4eg5" path="res://scripts/config/mob_part_def.gd" id="1_juhmw"]
 
 [resource]
 script = ExtResource("1_3ek7x")
@@ -8,18 +9,3 @@ ai = "swarm"
 opens_doors = false
 threat = 1
 pack_size = Vector2i(3, 4)
-model3d = null
-model_parts = null
-model_auto_colors = null
-model_body = null
-model_belly = null
-model_accent = null
-model_eyes = null
-model_height = null
-model_bulk = null
-model_head = null
-model_legs_len = null
-model_legs = null
-model_horns = null
-model_tail = null
-model_voxels = null

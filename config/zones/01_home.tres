@@ -18,5 +18,5 @@ script = ExtResource("1")
 title = "Родные луга"
 biome = SubResource("Resource_5wft7")
 level_span = 2
-mobs = Array[String](["slime", "slime", "rat", "rat", "spider", "archer"])
+mobs = Array[String](["monster_1"])
 packs = 14

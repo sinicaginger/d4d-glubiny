@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dkcempg8yjc4k"]
+
+[ext_resource type="Script" uid="uid://bgk0hs8ti4eg5" path="res://scripts/config/mob_part_def.gd" id="1_m4npy"]
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="2_fgbjn"]
+
+[sub_resource type="Resource" id="Resource_rxleg"]
+script = ExtResource("1_m4npy")
+title = "туловище"
+pos = Vector3(0, 0.6, 0)
+size = Vector3(0.36, 0.34, 0.22)
+
+[sub_resource type="Resource" id="Resource_hd4qa"]
+script = ExtResource("1_m4npy")
+title = "пояс"
+pos = Vector3(0, 0.45, 0)
+size = Vector3(0.38, 0.05, 0.24)
+color = 2
+
+[sub_resource type="Resource" id="Resource_aj47c"]
+script = ExtResource("1_m4npy")
+title = "голова"
+role = 2
+pos = Vector3(0, 0.88, 0)
+size = Vector3(0.24, 0.22, 0.22)
+
+[sub_resource type="Resource" id="Resource_t32mk"]
+script = ExtResource("1_m4npy")
+title = "рука"
+role = 4
+pos = Vector3(0.24, 0.62, 0)
+size = Vector3(0.1, 0.32, 0.1)
+mirror = true
+
+[sub_resource type="Resource" id="Resource_g6yrt"]
+script = ExtResource("1_m4npy")
+title = "нога"
+role = 3
+pos = Vector3(0.09, 0.21, 0)
+size = Vector3(0.12, 0.42, 0.12)
+color = 1
+mirror = true
+
+[resource]
+script = ExtResource("2_fgbjn")
+id = "monster_2"
+title = "Монстр 2"
+hp = 18.0
+damage = 5.0
+speed = 1.5
+reach = 1.5
+windup = 0.7
+xp = 8
+gold = 4
+ai = "melee"
+opens_doors = false
+on_death = "split"
+model3d = 9
+model_parts = Array[ExtResource("1_m4npy")]([SubResource("Resource_rxleg"), SubResource("Resource_hd4qa"), SubResource("Resource_aj47c"), SubResource("Resource_t32mk"), SubResource("Resource_g6yrt")])
+model_auto_colors = false
+model_body = Color(0.6938329, 0.34763333, 0.22939032, 1)
+model_accent = Color(0.51439416, 0.06402839, 0.25486022, 1)
+model_height = 1.4
+model_bulk = 0.65
+model_voxels = 40

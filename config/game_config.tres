@@ -10,7 +10,7 @@
 [ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="8_d4xln"]
 [ext_resource type="Resource" uid="uid://b64d3lj2m32fd" path="res://config/classes/warrior.tres" id="9_wte2p"]
 [ext_resource type="Resource" path="res://config/classes/ranger.tres" id="10_jykwh"]
-[ext_resource type="Resource" path="res://config/classes/mage.tres" id="11_urhky"]
+[ext_resource type="Resource" uid="uid://b5sm7jh1173r2" path="res://config/classes/mage.tres" id="11_urhky"]
 [ext_resource type="Resource" path="res://config/classes/rogue.tres" id="12_7q621"]
 [ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="13_e8uph"]
 [ext_resource type="Resource" uid="uid://o11w8pxjbha7" path="res://config/enemies/rat.tres" id="14_0ltd6"]
@@ -86,15 +86,15 @@
 script = ExtResource("56_v6jxw")
 move_speed = 3.3
 gravity = 10.0
-jump_cost = null
-jump_needs_stamina = null
-air_sprint = null
 shield_surf = true
+damage_numbers = true
 show_hotbar = true
-hero_portrait_model = null
-hero_portrait_px = null
-hero_portrait_zoom = null
-hero_portrait_turn = null
+hero_sprites = true
+hero_sprites_folder = null
+hero_sprites_pixel_art = true
+hero_sprites_pixel_folder = null
+hero_sprites_aseprite = null
+hero_sprites_pixel = 0.019
 menu_cam_radius = 20.5
 menu_cam_height = 1.0
 menu_cam_speed = 0.0
@@ -155,18 +155,16 @@ builder = false
 look_voxel = 0.15000000000000002
 mob_models = false
 mob_minimal = false
-sprite_tilt = true
 sprite_tilt_amount = 0.5
+pet_glow = 1.0
+pet_height = 1.9
+pet_orbit = null
+pet_orbit_speed = null
+pet_follow = 4.0
 test_on = true
 test_level = 1
 test_story_end = 40
 god_immortal = true
-god_stamina = null
-god_mana = null
-god_one_hit = null
-god_unseen = null
-god_speed = null
-god_no_fall = null
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
 biomes = Array[ExtResource("1_qqhp8")]([ExtResource("2_bxoeb"), ExtResource("3_nc1c4"), ExtResource("4_obliw"), ExtResource("5_xowa8"), ExtResource("6_v5agd"), ExtResource("7_fa28k")])
 enemies = Array[ExtResource("13_e8uph")]([ExtResource("14_0ltd6"), ExtResource("15_uk2cf"), ExtResource("16_t5w24"), ExtResource("17_tgg2e"), ExtResource("18_nowj5"), ExtResource("19_mcoii"), ExtResource("20_q7igw"), ExtResource("21_ohsk6"), ExtResource("22_8psxy"), ExtResource("23_okabr"), ExtResource("24_kws4d"), ExtResource("25_bvc6s"), ExtResource("26_ddaxk"), ExtResource("27_ft2ur"), ExtResource("28_suurc"), ExtResource("29_ni56b"), ExtResource("30_phtys"), ExtResource("31_blo"), ExtResource("32_grd"), ExtResource("33_hnd"), ExtResource("34_mim")])

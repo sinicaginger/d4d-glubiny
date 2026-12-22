@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="ProgressDef" format=3]
+[gd_resource type="Resource" script_class="ProgressDef" format=3 uid="uid://dg7il6myo66ck"]
 
-[ext_resource type="Script" path="res://scripts/config/progress_def.gd" id="1_wwtsh"]
-[ext_resource type="Script" path="res://scripts/config/skill_def.gd" id="2_wjtrn"]
-[ext_resource type="Script" path="res://scripts/config/stat_def.gd" id="3_kwfys"]
+[ext_resource type="Script" uid="uid://ctrcw8cbrccik" path="res://scripts/config/progress_def.gd" id="1_wwtsh"]
+[ext_resource type="Script" uid="uid://6bt13fkhy37k" path="res://scripts/config/skill_def.gd" id="2_wjtrn"]
+[ext_resource type="Script" uid="uid://d1b4ksg54051g" path="res://scripts/config/stat_def.gd" id="3_kwfys"]
 
 [sub_resource type="Resource" id="Resource_xe2fn"]
 script = ExtResource("2_wjtrn")

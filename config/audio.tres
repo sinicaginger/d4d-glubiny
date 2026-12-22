@@ -5,4 +5,5 @@
 
 [resource]
 script = ExtResource("1")
+pitch_random = 0.2
 step = Array[AudioStream]([ExtResource("2_6i3v0")])

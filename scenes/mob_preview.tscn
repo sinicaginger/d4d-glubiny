@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dy3qlqylx8cx0"]
 
 [ext_resource type="Script" uid="uid://d0bj2tc38rlgb" path="res://scripts/editor/mob_preview.gd" id="1"]
-[ext_resource type="Resource" uid="uid://bdk23wsfvxjt3" path="res://config/enemies/slime.tres" id="2"]
+[ext_resource type="Resource" uid="uid://dkcempg8yjc4k" path="res://config/enemies/monster_2.tres" id="2_7qs0e"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
 sky_top_color = Color(0.35, 0.55, 0.9, 1)
@@ -24,7 +24,9 @@ albedo_color = Color(0.33, 0.55, 0.22, 1)
 
 [node name="MobPreview" type="Node3D" unique_id=1695207676]
 script = ExtResource("1")
-enemy = ExtResource("2")
+enemy = ExtResource("2_7qs0e")
+show_sprite = false
+side_by_side = false
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1963647737]
 environment = SubResource("env")
