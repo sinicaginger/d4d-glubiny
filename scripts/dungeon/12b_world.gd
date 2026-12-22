@@ -2419,7 +2419,7 @@ func _hero_relook() -> void:
 	var model := tp_root.get_node_or_null("Model")
 	var look := _hero_look()
 	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
-		HeroVox.apply(model, look, _vs_material(true), CFG.hero_sprites, CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0)
+		HeroVox.apply(model, look, _vs_material(true), CFG.hero_sprites, CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
 
 # камера спереди: герой в левой части экрана, справа — окно
 func _create_camera() -> void:
@@ -3006,4 +3006,42 @@ func _pet_build() -> Node3D:
 	_pet_light.shadow_enabled = CFG.pet_shadows
 	root.add_child(_pet_light)
 	return root
+
+# ───── ГЕРОЙ ИЗ .aseprite (game_config hero_sprites_aseprite): кадры берутся прямо из файла, после сохранения — сразу в игре ─────
+
+var _ase_cache := {}
+var _ase_mtime := 0
+var _ase_check := 0.0
+func _hero_ase() -> Dictionary:
+	if not CFG.hero_sprites or not CFG.hero_sprites_pixel_art or CFG.hero_sprites_aseprite == "" or not FileAccess.file_exists(CFG.hero_sprites_aseprite):
+		return {}
+	var mt := FileAccess.get_modified_time(CFG.hero_sprites_aseprite)
+	if mt != _ase_mtime or _ase_cache.is_empty():
+		_ase_mtime = mt
+		_ase_cache = PartSprite.ase_parts(CFG.hero_sprites_aseprite)
+	return _ase_cache
+
+func _hero_anim_tick(delta: float) -> void:
+	if not CFG.hero_sprites or tp_root == null or not is_instance_valid(tp_root):
+		return
+	var model := tp_root.get_node_or_null("Model")
+	if model == null:
+		return
+	# что делает герой — по этому выбирается тег walk/…, run/…, air/… в .aseprite
+	var hv := Vector2(player.velocity.x, player.velocity.z).length()
+	var an := "idle"
+	if not player.is_on_floor() and not bool(get("swimming")):
+		an = "air"
+	elif hv > 3.9:
+		an = "run"
+	elif hv > 0.3:
+		an = "walk"
+	model.set_meta("anim", an)
+	# сохранила файл в Aseprite — перечитать
+	_ase_check -= delta
+	if _ase_check <= 0.0 and CFG.hero_sprites_pixel_art and CFG.hero_sprites_aseprite != "":
+		_ase_check = 1.0
+		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
+			_hero_relook()
+			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
 

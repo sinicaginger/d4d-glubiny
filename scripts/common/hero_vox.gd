@@ -77,7 +77,8 @@ static func _bone_y(sk: Skeleton3D, name: String) -> Vector3:
 ## применить к модели (корень hero_rig). Можно звать много раз — старые кубики заменяются
 ## sprites — вместо кубиков плоские картинки частей (PartSprite, game_config hero_sprites); folder — свои картинки
 ## pixel — размер пикселя своих картинок, м (0 — как кубик героя)
-static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/", vertical := 55.0, pixel := 0.0) -> void:
+## ase — части из .aseprite (PartSprite.ase_parts): часть → действие → сторона → кадры
+static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/", vertical := 55.0, pixel := 0.0, ase := {}) -> void:
 	var sk := _find_skel(model)
 	if sk == null:
 		return
@@ -126,6 +127,13 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 					sd.erase(k)   # пиксель-арт: снимок с кубиков другого размера не подмешиваем — возьмётся ближайшая своя сторона
 			ps.sides = sd
 			ps.texture = sd["front"]
+			if ase.has(part):
+				ps.anims = ase[part]
+				ps.rig = model
+				var idle: Dictionary = ps.anims.get("idle", {})
+				for k: String in idle:
+					if not (idle[k] as Array).is_empty():
+						ps.sides[k] = idle[k][0][0]
 			ba.add_child(ps)
 			continue
 		var mi := MeshInstance3D.new()

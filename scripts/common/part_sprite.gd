@@ -9,6 +9,8 @@ extends Sprite3D
 
 var sides := {}   # "front"/"back"/"left"/"right"/"top"/"bottom" и 3/4 "front_left"/"front_right"/"back_left"/"back_right" → Texture2D
 var vertical := 55.0   # камера выше/ниже этого угла (в осях кости) — вид сверху/снизу
+var anims := {}        # из .aseprite: "idle"/"walk"/… → сторона → [[Texture2D, смещение px, длительность с]]
+var rig: Node = null   # модель героя: meta "anim" — что сейчас делает (idle, walk, run, air)
 var _side := ""
 
 func _process(_d: float) -> void:
@@ -44,9 +46,91 @@ func _process(_d: float) -> void:
 			sd = "back"
 		if not sides.has(sd):
 			sd = "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else lr)
+	if not anims.is_empty():
+		_anim_frame(sd)
+		return
 	if sd != _side:
 		_side = sd
 		texture = sides.get(sd)
+
+# кадр анимации из .aseprite: тег «walk/front» и т. п.; нет такого — run→walk→стоит; нет стороны 3/4 — ближайшая
+func _anim_frame(sd: String) -> void:
+	var an := String(rig.get_meta("anim", "idle")) if rig != null and is_instance_valid(rig) else "idle"
+	var chain: Array[String] = [an]
+	if an == "run":
+		chain.append("walk")
+	chain.append("idle")
+	var fr: Array = []
+	for a in chain:
+		var by: Dictionary = anims.get(a, {})
+		fr = by.get(sd, [])
+		if fr.is_empty() and "_" in sd:
+			fr = by.get(sd.get_slice("_", 0), [])
+		if not fr.is_empty():
+			break
+	if fr.is_empty():
+		texture = sides.get(sd, sides.get("front"))
+		offset = Vector2.ZERO
+		return
+	var total := 0.0
+	for e: Array in fr:
+		total += float(e[2])
+	var t := fmod(float(Time.get_ticks_msec()) / 1000.0, maxf(0.01, total))
+	for e: Array in fr:
+		t -= float(e[2])
+		if t <= 0.0:
+			texture = e[0]
+			offset = e[1]
+			return
+
+## .aseprite героя → часть → действие → сторона → кадры. Слой = часть, тег = сторона («front») или действие/сторона («walk/front»);
+## слои, чьё имя начинается с «_», и скрытые — пропускаются. Где середина части — в <файл>.json рядом (anchors)
+static func ase_parts(path: String) -> Dictionary:
+	var a := AsepriteReader.read(path)
+	if a.is_empty():
+		return {}
+	var anchors: Dictionary = {}
+	var jp := path.get_basename() + ".json"
+	if FileAccess.file_exists(jp):
+		var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(jp))
+		if j is Dictionary:
+			anchors = (j as Dictionary).get("anchors", {})
+	var out := {}
+	var layers: Array = a["layers"]
+	for tg: Dictionary in a["tags"]:
+		var tn := String(tg["name"])
+		var an := "idle"
+		var sd := tn
+		if "/" in tn:
+			an = tn.get_slice("/", 0)
+			sd = tn.get_slice("/", 1)
+		for fi in range(int(tg["from"]), int(tg["to"]) + 1):
+			if fi >= (a["frames"] as Array).size():
+				break
+			var fr: Dictionary = a["frames"][fi]
+			for li: int in (fr["cels"] as Dictionary):
+				if li >= layers.size():
+					continue
+				var L: Dictionary = layers[li]
+				var part := String(L["name"])
+				if not L["visible"] or L["group"] or part.begins_with("_"):
+					continue
+				var cel: Dictionary = fr["cels"][li]
+				var img: Image = cel["img"]
+				var used := img.get_used_rect()
+				if used.size.x <= 0:
+					continue
+				var crop := img.get_region(used)
+				var c := Vector2(int(cel["x"]) + used.position.x, int(cel["y"]) + used.position.y) + Vector2(used.size) * 0.5
+				var anc: Variant = (anchors.get(sd, {}) as Dictionary).get(part)
+				var ofs := Vector2.ZERO
+				if anc is Array:
+					ofs = Vector2(c.x - float(anc[0]), -(c.y - float(anc[1])))   # y — вверх
+				var p: Dictionary = out.get_or_add(part, {})
+				var s: Dictionary = p.get_or_add(an, {})
+				var lst: Array = s.get_or_add(sd, [])
+				lst.append([ImageTexture.create_from_image(crop), ofs, float(fr["dur"])])
+	return out
 
 ## снять 4 стороны с сетки кубиков. Возвращает {sides, center (м, в осях кости)} или {} — пусто
 static func shoot(g: VoxGrid, cols: Array, shade: float) -> Dictionary:

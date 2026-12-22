@@ -96,6 +96,9 @@ extends Resource
 ## пиксель — hero_sprites_pixel метров. Части, которых там нет, — снимки с кубиков
 @export var hero_sprites_pixel_art := false
 @export_dir var hero_sprites_pixel_folder := "res://sprites/hero_parts_pixel/"
+## файл Aseprite с анимациями (слой = часть, тег = сторона или действие/сторона: walk/front, run/left, air/back…);
+## Godot читает его сам и перечитывает после каждого сохранения. Пусто или нет файла — картинки из папки выше
+@export_file("*.aseprite") var hero_sprites_aseprite := "res://sprites/hero_parts_pixel/hero.aseprite"
 @export_range(0.005, 0.06, 0.001) var hero_sprites_pixel := 0.015   ## размер пикселя картинки в мире, м
 @export_range(20.0, 89.0, 1.0) var hero_sprites_vertical := 55.0   ## камера круче этого угла над/под частью — вид сверху/снизу
 @export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
