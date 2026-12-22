@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="WeatherDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weather_def.gd" id="1_w"]
+
+[resource]
+script = ExtResource("1_w")
+title = "Гроза"
+weight = 0.6
+minutes = Vector2(1.5, 3.5)
+announce = "Гроза! Металл в руках притягивает молнию."
+sky_grey = 0.8
+sky_tint = Color(0.38, 0.4, 0.48, 1)
+cloud_tint = Color(0.42, 0.44, 0.52, 1)
+light_mul = 0.38
+fog_tint = Color(0.55, 0.58, 0.66, 1)
+fog_mul = 2.8
+rain = 1.0
+wind = 0.3
+climb_cost = 1.8
+climb_slip = 0.55
+lightning = Vector2(6, 16)
+metal_strike = 0.35

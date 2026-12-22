@@ -35,6 +35,16 @@ extends Resource
 @export var fall_safe_height := 3.2               ## падение выше этого — урон
 @export var fall_damage_per_m := 7.5              ## урон за каждый метр сверх безопасного
 @export var water_breaks_fall := true             ## в воду можно прыгать с любой высоты
+@export_group("Плавание")
+@export var swim_enabled := true                  ## в глубокой воде герой плывёт (как в BotW): медленно и за выносливость
+@export_range(0.5, 3.0, 0.05) var swim_depth := 1.3        ## глубже этого (м) — уже плывёшь, а не идёшь по дну
+@export_range(0.0, 1.5, 0.05) var swim_float := 0.45       ## насколько центр героя ниже поверхности (видно голову и плечи)
+@export_range(0.2, 1.5, 0.05) var swim_speed := 0.55       ## скорость в воде (× обычной)
+@export_range(0.5, 3.0, 0.05) var swim_sprint := 1.0       ## Shift в воде — рывок: скорость (× обычной ходьбы)
+@export_range(0.0, 30.0, 0.5) var swim_cost := 5.0         ## выносливости в секунду, пока плывёшь
+@export_range(0.0, 1.0, 0.05) var swim_idle := 0.3         ## держаться на месте — доля этой траты
+@export_range(0.0, 60.0, 0.5) var swim_sprint_cost := 20.0 ## выносливости в секунду при рывке в воде
+@export_range(0.0, 1.0, 0.01) var swim_drown_damage := 0.15 ## силы кончились: теряешь долю здоровья, и тебя выносит на берег
 
 @export_group("Интерфейс")
 @export var r_restart := true                     ## R — перезапустить этаж (новая раскладка, герой и вещи те же)

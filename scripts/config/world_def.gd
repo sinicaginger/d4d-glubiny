@@ -355,3 +355,19 @@ extends Resource
 @export var tree_far_shadow := false                            ## тень у дальних огрублённых деревьев (дорого)
 @export var tree_lod_fade := true                               ## на границе tree_lod_m дерево плавно перетекает в огрублённое (без «выскакивания»)
 @export_range(0.0, 40.0, 1.0) var tree_lod_margin := 10.0        ## ширина этой полосы перехода, м
+
+@export_group("Погода")
+## погода сама меняется на открытом мире: дождь, гроза, туман. Каждая погода — файл WeatherDef (config/weather/*.tres).
+@export var weather_on := true
+@export var weathers: Array[WeatherDef] = []                    ## какие бывают (пусто — все файлы из config/weather; чтобы всегда было ясно — выключи weather_on)
+@export_range(1.0, 120.0, 1.0) var weather_fade := 25.0         ## за сколько секунд одна погода перетекает в другую
+@export_range(200, 6000, 50) var rain_drops := 2200             ## капель при самом сильном дожде (меньше — быстрее)
+@export_range(8.0, 60.0, 1.0) var rain_area := 26.0             ## дождь вокруг камеры: квадрат со стороной, м
+@export_range(5.0, 60.0, 1.0) var rain_speed := 26.0            ## скорость капель, м/с
+@export var rain_drop := Vector3(0.03, 0.55, 0.03)              ## размер капли-кубика, м
+@export var lightning_dist := Vector2(25.0, 90.0) ## молния бьёт на таком расстоянии от героя (если не в него)
+@export_range(0.0, 1.0, 0.01) var lightning_damage := 0.35      ## удар молнии в героя: доля здоровья
+@export_range(0.5, 5.0, 0.1) var lightning_warn := 2.0          ## столько секунд металл искрит перед ударом (успей убрать оружие)
+@export var metal_weapons := PackedStringArray(["dagger", "sword", "axe", "mace", "hammer", "spear"])  ## какое оружие притягивает молнию (по значку)
+@export_range(0.0, 1.0, 0.05) var lightning_flash := 0.55       ## вспышка экрана
+

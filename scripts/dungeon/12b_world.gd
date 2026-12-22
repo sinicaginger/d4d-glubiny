@@ -1635,6 +1635,7 @@ func _world_tick(delta: float) -> void:
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	_day_tick(delta)
+	_weather_tick(delta)
 	_stars_follow()
 	_sky_follow()
 	_surf_hot(delta)
@@ -1771,6 +1772,16 @@ func _atmo_target() -> Dictionary:
 		out["sky"] = (out["sky"] as Color) * (r.sky_tint as Color)
 		out["light"] = (out["light"] as Color) * (r.light_tint as Color)
 		out["lm"] = float(out["lm"]) * float(r.light_mul)
+	# погода (world «Погода»): серое небо, меньше света, гуще туман
+	out["cloud"] = Color(1, 1, 1)
+	out["grey"] = 0.0
+	if _wx_active() and _wx_cur != null:
+		out["grey"] = _wx_f("sky_grey", 0.0)
+		out["fog"] = (out["fog"] as Color) * _wx_c("fog_tint")
+		out["fogd"] = float(out["fogd"]) * _wx_f("fog_mul", 1.0)
+		out["sky"] = (out["sky"] as Color) * _wx_c("sky_tint")
+		out["lm"] = float(out["lm"]) * _wx_f("light_mul", 1.0)
+		out["cloud"] = _wx_c("cloud_tint")
 	return out
 
 # пишет значение суток в окружение/солнце. Если с прошлого кадра его поменяли руками (инспектор Remote
@@ -1854,21 +1865,23 @@ func _day_tick(delta: float) -> void:
 	_dn_put(e, "ambient_light_energy", "amb", float(v["amb"]) * lm)
 	_dn_put(e, "ambient_light_color", "ambc", (v["ambc"] as Color) * (a["light"] as Color))
 	_dn_put(e, "background_energy_multiplier", "bg", float(v["bg"]))
-	_dn_put(e, "fog_light_color", "fog", (v["fog"] as Color) * (a["fog"] as Color))
+	var gr := float(a.get("grey", 0.0))
+	_dn_put(e, "fog_light_color", "fog", _grey((v["fog"] as Color) * (a["fog"] as Color), gr))
 	_dn_put(e, "fog_density", "fogd", float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"]))
 	_dn_put(e, "fog_sky_affect", "fsky", float(v["fsky"]))
 	_dn_put(e, "tonemap_exposure", "exp", float(v["exp"]))
 	var sm2 := e.sky.sky_material if e.sky != null else null
 	if sm2 is ProceduralSkyMaterial:
 		var st := a["sky"] as Color
-		_dn_put(sm2, "sky_top_color", "top", (v["top"] as Color) * st)
-		_dn_put(sm2, "sky_horizon_color", "hor", (v["hor"] as Color) * st)
-		_dn_put(sm2, "ground_horizon_color", "ghor", (v["ghor"] as Color) * st)
-		_dn_put(sm2, "ground_bottom_color", "gbot", (v["gbot"] as Color) * st)
+		_dn_put(sm2, "sky_top_color", "top", _grey((v["top"] as Color) * st, gr))
+		_dn_put(sm2, "sky_horizon_color", "hor", _grey((v["hor"] as Color) * st, gr))
+		_dn_put(sm2, "ground_horizon_color", "ghor", _grey((v["ghor"] as Color) * st, gr))
+		_dn_put(sm2, "ground_bottom_color", "gbot", _grey((v["gbot"] as Color) * st, gr))
 	var cm: ShaderMaterial = get("_cloud_mat")
 	if cm != null:
-		cm.set_shader_parameter("lit_col", v["cl"])
-		cm.set_shader_parameter("shade_col", v["cs"])
+		var ct: Color = a.get("cloud", Color(1, 1, 1))
+		cm.set_shader_parameter("lit_col", (v["cl"] as Color) * ct)
+		cm.set_shader_parameter("shade_col", (v["cs"] as Color) * ct)
 		cm.set_shader_parameter("warm_col", v["cw"])
 		cm.set_shader_parameter("bright", float(v["cb"]))
 		cm.set_shader_parameter("flat_amt", float(v["cf"]))
@@ -2522,3 +2535,273 @@ func _story_lines() -> Array[String]:
 		if int(l["state"]) == 1:
 			out.append(String(l["text"]))
 	return out
+
+# ───── ПОГОДА (world.tres «Погода», файлы config/weather/*.tres) ─────
+# Погода сама меняется: каждая длится minutes, потом выбирается следующая по весам и плавно перетекает
+# (weather_fade). Небо/свет/туман — через _atmo_target (как «Атмосфера» земель), дождь — кубики-капли вокруг камеры,
+# молнии в грозу (металл в руках притягивает удар — успей убрать оружие, пока искрит).
+var _wx_list: Array = []
+var _wx_cur: WeatherDef = null
+var _wx_prev: WeatherDef = null
+var _wx_k := 1.0          # 0 — ещё прежняя погода, 1 — уже новая
+var _wx_t := 0.0          # сколько осталось текущей, с
+var _wx_rain: GPUParticles3D = null
+var _wx_bolt_t := 0.0
+var _wx_warn_t := -1.0    # металл искрит: столько секунд до удара в героя
+var _wx_flash: ColorRect = null
+var _wx_flash_a := 0.0
+var _wx_slip_t := 0.0
+var _wx_slipping := 0.0
+
+# цвет теряет насыщенность (погода sky_grey): 0 — как есть, 1 — серый той же яркости
+func _grey(c: Color, k: float) -> Color:
+	if k <= 0.0:
+		return c
+	var l := c.r * 0.3 + c.g * 0.55 + c.b * 0.15
+	return Color(lerpf(c.r, l, k), lerpf(c.g, l, k), lerpf(c.b, l, k), c.a)
+
+func _wx_defs() -> Array:
+	var wd := _wdef()
+	if not _wx_list.is_empty():
+		return _wx_list
+	for w: WeatherDef in wd.weathers:
+		if w != null:
+			_wx_list.append(w)
+	if _wx_list.is_empty():
+		var dir := DirAccess.open("res://config/weather")
+		if dir != null:
+			var fs := dir.get_files()
+			fs.sort()
+			for f in fs:
+				var fp := f.trim_suffix(".remap")
+				if fp.ends_with(".tres"):
+					var w2 := load("res://config/weather/" + fp) as WeatherDef
+					if w2 != null:
+						_wx_list.append(w2)
+	return _wx_list
+
+# значение погоды сейчас: смесь прежней и новой
+func _wx_f(prop: String, def: float) -> float:
+	var a := float(_wx_prev.get(prop)) if _wx_prev != null else def
+	var b := float(_wx_cur.get(prop)) if _wx_cur != null else def
+	return lerpf(a, b, _wx_k)
+
+func _wx_c(prop: String) -> Color:
+	var a: Color = _wx_prev.get(prop) if _wx_prev != null else Color(1, 1, 1)
+	var b: Color = _wx_cur.get(prop) if _wx_cur != null else Color(1, 1, 1)
+	return a.lerp(b, _wx_k)
+
+func _wx_active() -> bool:
+	return surface and world_on and _wdef().weather_on
+
+func _wx_pick() -> void:
+	var defs := _wx_defs()
+	if defs.is_empty():
+		return
+	var tot := 0.0
+	for w: WeatherDef in defs:
+		if w != _wx_cur:
+			tot += w.weight
+	var r := randf() * tot
+	var next: WeatherDef = defs[0]
+	for w: WeatherDef in defs:
+		if w == _wx_cur:
+			continue
+		r -= w.weight
+		if r <= 0.0:
+			next = w
+			break
+	_wx_set(next)
+
+func _wx_set(w: WeatherDef, instant := false) -> void:
+	_wx_prev = _wx_cur
+	_wx_cur = w
+	_wx_k = 1.0 if instant or _wx_prev == null else 0.0
+	_wx_t = randf_range(w.minutes.x, maxf(w.minutes.x, w.minutes.y)) * 60.0
+	_wx_bolt_t = randf_range(w.lightning.x, maxf(w.lightning.x, w.lightning.y)) if w.lightning.y > 0.0 else 0.0
+	if w.announce != "" and not instant:
+		_log(w.announce, Color(0.75, 0.85, 1.0))
+
+func _weather_tick(delta: float) -> void:
+	if not _wx_active():
+		if _wx_rain != null:
+			_wx_rain.emitting = false
+		return
+	if _wx_cur == null:
+		var defs := _wx_defs()
+		if defs.is_empty():
+			return
+		_wx_set(defs[0], true)   # мир начинается с первой погоды в списке (обычно «Ясно»)
+	var wd := _wdef()
+	_wx_k = minf(1.0, _wx_k + delta / maxf(1.0, wd.weather_fade))
+	_wx_t -= delta
+	if _wx_t <= 0.0:
+		_wx_pick()
+	_wx_rain_tick(wd)
+	_wx_lightning_tick(delta, wd)
+	if _wx_flash != null:
+		_wx_flash_a = maxf(0.0, _wx_flash_a - delta * 4.0)
+		_wx_flash.color.a = _wx_flash_a
+		_wx_flash.visible = _wx_flash_a > 0.01
+
+func _wx_rain_tick(wd: WorldDef) -> void:
+	var rain := _wx_f("rain", 0.0)
+	var inside := _indoors(player.global_position)
+	if rain < 0.02:
+		if _wx_rain != null:
+			_wx_rain.emitting = false
+		return
+	if _wx_rain == null:
+		_wx_rain = GPUParticles3D.new()
+		_wx_rain.local_coords = false
+		_wx_rain.top_level = true
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.gravity = Vector3.ZERO
+		pm.spread = 0.0
+		pm.particle_flag_align_y = true
+		_wx_rain.process_material = pm
+		var bx := BoxMesh.new()
+		bx.size = wd.rain_drop
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		bx.material = m
+		_wx_rain.draw_pass_1 = bx
+		_wx_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_wx_rain.amount = wd.rain_drops
+		world_root.add_child(_wx_rain)
+	var pm2 := _wx_rain.process_material as ParticleProcessMaterial
+	var h := 16.0
+	var wind := _wx_f("wind", 0.0)
+	var dirv := Vector3(wind, -1.0, wind * 0.4).normalized()
+	pm2.direction = dirv
+	pm2.initial_velocity_min = wd.rain_speed
+	pm2.initial_velocity_max = wd.rain_speed * 1.15
+	pm2.emission_box_extents = Vector3(wd.rain_area * 0.5, 0.5, wd.rain_area * 0.5)
+	pm2.color = _wx_c("rain_color")
+	_wx_rain.lifetime = h * 1.4 / wd.rain_speed
+	_wx_rain.visibility_aabb = AABB(Vector3(-wd.rain_area, -h * 2.0, -wd.rain_area), Vector3(wd.rain_area * 2.0, h * 3.0, wd.rain_area * 2.0))
+	_wx_rain.amount_ratio = clampf(rain, 0.0, 1.0)
+	_wx_rain.emitting = not inside
+	var cp := cam.global_position
+	_wx_rain.global_position = Vector3(cp.x - dirv.x * h, cp.y + h, cp.z - dirv.z * h)
+
+func _wx_metal() -> bool:
+	var w := _weapon()
+	return _wdef().metal_weapons.has(String(w.get("icon", ""))) and not _indoors(player.global_position)
+
+func _wx_lightning_tick(delta: float, wd: WorldDef) -> void:
+	if _wx_cur == null or _wx_cur.lightning.y <= 0.0 or _wx_k < 0.6:
+		_wx_warn_t = -1.0
+		return
+	# металл искрит: ещё есть время убрать оружие
+	if _wx_warn_t >= 0.0:
+		_wx_warn_t -= delta
+		if randf() < delta * 12.0:
+			_burst(player.global_position + Vector3(randf_range(-0.4, 0.4), 0.6 + randf() * 0.8, randf_range(-0.4, 0.4)), Color(0.75, 0.85, 1.0), 2, 2.0)
+		if _wx_warn_t <= 0.0:
+			_wx_warn_t = -1.0
+			if _wx_metal():
+				_wx_strike(player.global_position + Vector3(0, -0.9, 0), true)
+			else:
+				_wx_strike(player.global_position + Vector3(randf_range(-6, 6), -0.9, randf_range(-6, 6)), false)
+		return
+	_wx_bolt_t -= delta
+	if _wx_bolt_t > 0.0:
+		return
+	_wx_bolt_t = randf_range(_wx_cur.lightning.x, maxf(_wx_cur.lightning.x, _wx_cur.lightning.y))
+	if _wx_metal() and randf() < _wx_cur.metal_strike:
+		_wx_warn_t = wd.lightning_warn
+		_log("Металл в руках искрит — убери оружие!", Color(1.0, 0.85, 0.4))
+		Audio.play("spark", player.global_position)
+		return
+	var a := randf() * TAU
+	var d := randf_range(wd.lightning_dist.x, maxf(wd.lightning_dist.x, wd.lightning_dist.y))
+	var p := player.global_position + Vector3(cos(a) * d, 0.0, sin(a) * d)
+	p.y = _surf_h(p)
+	_wx_strike(p, false)
+
+# удар молнии: столб из кубиков зигзагом с неба, вспышка экрана, гром (с задержкой по расстоянию)
+func _wx_strike(p: Vector3, hit_hero: bool) -> void:
+	var wd := _wdef()
+	var root := Node3D.new()
+	world_root.add_child(root)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.9, 0.95, 1.0)
+	m.emission_enabled = true
+	m.emission = Color(0.8, 0.9, 1.0)
+	m.emission_energy_multiplier = 4.0
+	var top := p + Vector3(randf_range(-6, 6), 70.0, randf_range(-6, 6))
+	var cur := top
+	var steps := 14
+	for i in steps:
+		var t := float(i + 1) / float(steps)
+		var nxt := top.lerp(p, t) + (Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5)) if i < steps - 1 else Vector3.ZERO)
+		var seg := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		var len := cur.distance_to(nxt)
+		bx.size = Vector3(0.35, len, 0.35)
+		seg.mesh = bx
+		seg.material_override = m
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(seg)
+		var mid := (cur + nxt) * 0.5
+		var up := (cur - nxt).normalized()
+		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
+		seg.global_transform = Transform3D(Basis(side, up, side.cross(up)).orthonormalized(), mid)
+		cur = nxt
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.8, 0.88, 1.0)
+	l.light_energy = 8.0
+	l.omni_range = 40.0
+	l.position = p + Vector3(0, 4, 0)
+	root.add_child(l)
+	get_tree().create_timer(0.22).timeout.connect(root.queue_free)
+	_burst(p + Vector3(0, 0.3, 0), Color(0.85, 0.9, 1.0), 16, 6.0)
+	if _wx_flash == null:
+		_wx_flash = ColorRect.new()
+		_wx_flash.color = Color(1, 1, 1, 0)
+		_wx_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_wx_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+		hud_layer.add_child(_wx_flash)
+	var dist := p.distance_to(player.global_position)
+	_wx_flash_a = wd.lightning_flash * clampf(1.2 - dist / 120.0, 0.25, 1.0)
+	shake = maxf(shake, clampf(0.5 - dist / 200.0, 0.05, 0.5))
+	get_tree().create_timer(dist / 340.0).timeout.connect(func() -> void: Audio.play("thunder", p))
+	if hit_hero:
+		last_hit_by = "молния"
+		iframes = 0.0
+		_hurt_player(max_hp * wd.lightning_damage, p + Vector3(1, 0, 0), {}, false)
+		knock += Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 6.0
+	elif dist < 3.0:
+		_hurt_player(max_hp * wd.lightning_damage * 0.5, p, {}, false)
+	# враги рядом с ударом тоже получают
+	for e: Dictionary in enemies:
+		var en: Node3D = e.get("node")
+		if en != null and is_instance_valid(en) and en.global_position.distance_to(p) < 3.5:
+			e["stun"] = maxf(float(e["stun"]), 1.0)
+
+# лазание по скалам в дождь: дороже и иногда соскальзываешь (вызывается из _wall_climb)
+func _wx_climb_cost() -> float:
+	return _wx_f("climb_cost", 1.0) if _wx_active() and not _indoors(player.global_position) else 1.0
+
+func _wx_slip(delta: float) -> float:
+	if not _wx_active():
+		return 0.0
+	if _wx_slipping > 0.0:
+		_wx_slipping -= delta
+		return CFG.wall_climb_speed * 1.6
+	var s := _wx_f("climb_slip", 0.0)
+	if s <= 0.01:
+		return 0.0
+	_wx_slip_t -= delta
+	if _wx_slip_t <= 0.0:
+		_wx_slip_t = randf_range(1.5, 4.0) / s
+		if randf() < s:
+			_wx_slipping = 0.45
+			if CFG.text_popups:
+				_popup(player.global_position + Vector3(0, 1.2, 0), "скользко!", Color(0.7, 0.85, 1.0))
+	return 0.0

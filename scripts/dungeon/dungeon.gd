@@ -394,7 +394,13 @@ func _physics_process(delta: float) -> void:
 	var pc := _cell_of(player.global_position)
 	var in_pool := _inb(pc.x, pc.y) and pool_map.size() > 0 and pool_map[_idx(pc.x, pc.y)] == 1 and player.global_position.y - 0.9 < float(liquid_lvl.get(pc, -99.0))
 	var pn: String = _liq(pc)
-	if in_pool and (pn == "вода" or pn == "чернила"):
+	# глубокая вода на надмире — плывём (game_config «Плавание»): медленнее, выносливость тратится, кончилась — выносит на берег
+	var lvl := float(liquid_lvl.get(pc, -99.0))
+	swimming = CFG.swim_enabled and surface and in_pool and not riding and lvl - _fh(pc) > CFG.swim_depth \
+			and player.global_position.y - 0.9 < lvl - CFG.swim_depth * 0.5
+	if swimming:
+		spd *= CFG.swim_speed
+	elif in_pool and (pn == "вода" or pn == "чернила"):
 		spd *= 0.6
 	if webs.has(pc):
 		spd *= 0.4
@@ -403,8 +409,10 @@ func _physics_process(delta: float) -> void:
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
 	if sprinting:
 		spd *= SPRINT_MULT
+		if swimming:
+			spd *= CFG.swim_sprint / SPRINT_MULT
 		if not bool(S.get("feather", false)) and not riding:
-			stamina = maxf(0.0, stamina - SPRINT_COST * delta)
+			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost if swimming else SPRINT_COST) * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
 	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
@@ -413,7 +421,12 @@ func _physics_process(delta: float) -> void:
 	if blocking:
 		regen *= 0.35
 	_flap_t = maxf(0.0, _flap_t - delta)
-	if not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on:   # пока птица машет крыльями или герой висит на скале — не восстанавливается
+	if swimming:
+		# плывёшь — силы тратятся (стоишь на месте — меньше), не восстанавливаются
+		stamina = maxf(0.0, stamina - CFG.swim_cost * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
+		if stamina <= 0.0:
+			_swim_drown()
+	elif not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on:   # пока птица машет крыльями или герой висит на скале — не восстанавливается
 		stamina = minf(MAX_STAMINA, stamina + regen * delta)
 	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
@@ -589,6 +602,21 @@ var _flap_t := 0.0   # >0 — птица только что махала кры
 var _step_d := 0.0   # пройдено с прошлого звука шага
 var _flap_snd := 0.0
 var _was_water := false
+var swimming := false
+var _land_pos := Vector3.INF   # последнее место на суше — сюда выносит, если не хватило сил плыть
+
+func _swim_drown() -> void:
+	swimming = false
+	last_hit_by = "утонула"
+	iframes = 0.0
+	_hurt_player(max_hp * CFG.swim_drown_damage, player.global_position, {}, false)
+	if player_hp > 0.0 and _land_pos != Vector3.INF:
+		player.global_position = _land_pos + Vector3(0, 0.3, 0)
+		player.velocity = Vector3.ZERO
+		vel_y = 0.0
+		fall_peak = player.global_position.y
+		stamina = MAX_STAMINA * 0.3
+		_log("Не хватило сил плыть — тебя вынесло на берег", Color(0.7, 0.85, 1.0))
 
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	var on_floor := player.is_on_floor()
@@ -602,7 +630,22 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	var up_key := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_SPACE)
 	var down_key := Input.is_physical_key_pressed(KEY_S)
 	climbing = not cl.is_empty() and (up_key or down_key or not on_floor)
-	if not climbing and _wall_climb(hv, move_in, on_floor, delta):
+	if not climbing and not swimming and _wall_climb(hv, move_in, on_floor, delta):
+		return
+	if on_floor and not _in_water(pc):
+		_land_pos = player.global_position
+	if swimming:
+		# держимся на воде: грудь у поверхности (game_config swim_float), прыжка нет
+		var lvl := float(liquid_lvl.get(pc, player.global_position.y))
+		var ty := lvl - CFG.swim_float
+		vel_y = clampf((ty - player.global_position.y) * 5.0, -4.0, 3.0)
+		jump_buf = 0.0
+		fall_peak = player.global_position.y
+		player.velocity = Vector3(hv.x, vel_y, hv.z)
+		player.move_and_slide()
+		if not _was_water:
+			Audio.play("splash", player.global_position)
+		_was_water = true
 		return
 	if not on_floor and _umbrella_open():
 		hv *= CFG.umbrella_air   # под зонтиком в воздухе — чуть дальше вперёд
@@ -1457,7 +1500,10 @@ func _wall_climb(hv: Vector3, move_in: Vector2, on_floor: bool, delta: float) ->
 	var up_in := -move_in.y
 	var v := Vector3.UP * up_in * CFG.wall_climb_speed + side * (-move_in.x) * CFG.wall_climb_side
 	var moving := absf(up_in) > 0.1 or absf(move_in.x) > 0.1
-	stamina = maxf(0.0, stamina - CFG.wall_climb_cost * delta * (1.0 if moving else 0.33))
+	stamina = maxf(0.0, stamina - CFG.wall_climb_cost * float(call("_wx_climb_cost")) * delta * (1.0 if moving else 0.33))
+	var slip := float(call("_wx_slip", delta))   # дождь: иногда соскальзываешь вниз (world «Погода» → climb_slip)
+	if slip > 0.0:
+		v = Vector3.DOWN * slip
 	if jump_buf > 0.0:
 		jump_buf = 0.0
 		if up_in > 0.1 and stamina >= CFG.wall_climb_jump_cost * 0.5:
