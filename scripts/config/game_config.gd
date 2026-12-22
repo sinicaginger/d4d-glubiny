@@ -35,6 +35,8 @@ extends Resource
 @export var fall_safe_height := 3.2               ## падение выше этого — урон
 @export var fall_damage_per_m := 7.5              ## урон за каждый метр сверх безопасного
 @export var water_breaks_fall := true             ## в воду можно прыгать с любой высоты
+@export var step_sound_feet := true               ## звук шага — когда ступня модели встаёт на землю (выкл — каждые step_every м из config/audio.tres)
+@export_range(0.0, 0.3, 0.01) var step_sound_gap := 0.08   ## не чаще, с (чтобы две ноги разом не щёлкали дважды)
 @export_range(0.0, 30.0, 0.5) var jump_cost := 4.0         ## выносливости за прыжок
 @export var jump_needs_stamina := false           ## без выносливости прыгать нельзя (выкл — прыжок всегда, как в BotW; после долгого бега раньше не прыгал)
 @export var air_sprint := false                   ## можно включить бег в воздухе (выкл — в прыжке скорость та, что была при отрыве)

@@ -86,6 +86,8 @@ extends Node3D
 @export_range(0.0, 1.2, 0.05) var swing_tilt := 0.6      ## «Наискосок»: наклон плоскости удара, рад (0 — как «Сбоку»)       ## поза обновляется N раз в секунду («рывками», как стоп-моушен); 0 — каждый кадр
 
 var skel: Skeleton3D
+var steps := 0                # сколько раз ступня встала на землю (звук шага берёт отсюда)
+var step_at := Vector3.ZERO   # где встала последняя
 var ignore: Array[RID] = []   # что лучи не видят (тело героя)
 var _b := {}                  # имя роли → индекс кости
 var _legs: Array = []         # [{thigh, shin, foot, planted, from, to, t, stepping, side}]
@@ -255,6 +257,9 @@ func _feet(delta: float) -> void:
 			if t >= 1.0:
 				leg["stepping"] = false
 				leg["planted"] = b
+				if a.distance_to(b) > 0.12:   # переминание на месте — без звука
+					steps += 1
+					step_at = b
 			continue
 		var far := Vector2(p.x - tgt.x, p.z - tgt.z).length()
 		var need := far > stride * 1.4 + 0.05 or absf(p.y - tgt.y) > 0.35 or (spd < 0.2 and far > step_length * 0.3)
@@ -290,6 +295,9 @@ func _run_feet(delta: float, hv: Vector3, spd: float) -> void:
 		var lift := 0.0
 		if u < duty:   # опора: ступня на земле, едет назад
 			var t := u / duty
+			if float(leg.get("stance", -1.0)) < 0.0:   # нога только что коснулась земли
+				steps += 1
+				step_at = rest + fw * lerpf(half * 0.8, -half, t)
 			fo = lerpf(half * 0.8, -half, t)
 			any_down = true
 			leg["stance"] = t

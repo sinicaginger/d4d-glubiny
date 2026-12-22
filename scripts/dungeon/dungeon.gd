@@ -649,6 +649,8 @@ var _flap_snd := 0.0
 var _was_water := false
 var swimming := false
 var _air_sprint := false
+var _step_n := 0
+var _step_cd := 0.0
 
 # ───── ФОН ГЛАВНОГО МЕНЮ: настоящий мир (сид game_config menu_seed) у стартовой точки, без героя и интерфейса ─────
 var _mb_ang := 0.0
@@ -891,13 +893,24 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			Audio.play("land", player.global_position, -6.0)
 		fall_peak = player.global_position.y
 	was_floor = player.is_on_floor()
+	_step_cd -= delta
 	if player.is_on_floor():
 		vel_y = minf(vel_y, 0.0)
 		# шаги: звук каждые step_every метров (верхом — копыта/лапы птицы тем же звуком)
 		var hd := Vector2(player.global_position.x - pre.x, player.global_position.z - pre.z).length()
 		_step_d += hd
 		var se: float = Audio.def.step_every if Audio.def != null else 1.8
-		if _step_d > se * (1.6 if riding else 1.0):
+		var rig: Node = tp_root.get_node_or_null("Model") if tp_on and tp_root != null and not riding else null
+		if CFG.step_sound_feet and rig != null and rig.get("steps") != null:
+			# звук — когда ступня модели реально встаёт на землю (ProcRig.steps)
+			var n := int(rig.get("steps"))
+			if n != _step_n:
+				if n > _step_n and _step_cd <= 0.0:
+					Audio.play("step", rig.get("step_at"), -4.0)
+					_step_cd = CFG.step_sound_gap
+				_step_n = n
+			_step_d = 0.0
+		elif _step_d > se * (1.6 if riding else 1.0):
 			_step_d = 0.0
 			Audio.play("step", player.global_position + Vector3(0, -0.8, 0), -4.0)
 	# всплеск при входе в воду
