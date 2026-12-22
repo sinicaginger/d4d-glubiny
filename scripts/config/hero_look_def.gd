@@ -34,6 +34,16 @@ extends Resource
 @export_range(0.05, 0.2, 0.005) var hand_size := 0.1
 @export var foot_size := Vector3(0.15, 0.09, 0.26)        ## ступня: ширина, высота, длина
 
+@export_group("Скелет")
+## длины костей (1 — как в models/hero_rig.tscn). Ступни остаются на земле: длиннее ноги — выше таз.
+## Картинки в hero.aseprite не съезжают — каждая часть просто едет вместе со своей костью
+@export_range(0.5, 2.0, 0.01) var leg_length := 1.0       ## ноги (бедро и голень)
+@export_range(0.5, 2.0, 0.01) var arm_length := 1.0       ## руки (плечо и предплечье)
+@export_range(0.5, 2.0, 0.01) var torso_length := 1.0     ## туловище (от таза до плеч)
+@export_range(0.3, 2.5, 0.01) var neck_length := 1.0      ## шея (от груди до головы)
+@export_range(0.5, 2.0, 0.01) var shoulder_width := 1.0   ## ширина плеч (где крепятся руки)
+@export_range(0.3, 2.5, 0.01) var hip_width := 1.0        ## ширина бёдер (где крепятся ноги)
+
 @export_group("Лицо")
 @export_range(0.0, 0.2, 0.005) var eye_gap := 0.08        ## расстояние глаз от середины
 @export_range(0.0, 1.0, 0.01) var eye_height := 0.5       ## высота глаз на лице (0 — низ, 1 — верх)

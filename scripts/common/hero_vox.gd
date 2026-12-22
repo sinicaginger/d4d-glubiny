@@ -82,6 +82,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	var sk := _find_skel(model)
 	if sk == null:
 		return
+	skeleton(sk, d)
 	for ba in sk.get_children():
 		if not (ba is BoneAttachment3D):
 			continue
@@ -144,6 +145,49 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			mi.free()
 			continue
 		ba.add_child(mi)
+
+## пропорции скелета (HeroLookDef «Скелет»): длины костей от исходных (запоминаются в meta, чтобы не копилось)
+static func skeleton(sk: Skeleton3D, d: HeroLookDef) -> void:
+	if not sk.has_meta("rest0"):
+		var r0 := {}
+		for i in sk.get_bone_count():
+			r0[sk.get_bone_name(i)] = sk.get_bone_rest(i)
+		sk.set_meta("rest0", r0)
+	var r: Dictionary = sk.get_meta("rest0")
+	var leg := d.leg_length if d != null else 1.0
+	var arm := d.arm_length if d != null else 1.0
+	var tor := d.torso_length if d != null else 1.0
+	var neck := d.neck_length if d != null else 1.0
+	var sh := d.shoulder_width if d != null else 1.0
+	var hip := d.hip_width if d != null else 1.0
+	var grow := 0.0   # насколько ноги стали длиннее — на столько выше таз
+	for i in sk.get_bone_count():
+		var nm := sk.get_bone_name(i)
+		if not r.has(nm):
+			continue
+		var t: Transform3D = r[nm]
+		var o := t.origin
+		var low := nm.to_lower()
+		if low.begins_with("shin") or low.begins_with("foot"):
+			grow += absf(o.y) * (leg - 1.0) * 0.5   # обе ноги посчитаются — пополам
+			o.y *= leg
+		elif low.begins_with("thigh"):
+			o.x *= hip
+		elif low.begins_with("forearm") or low.begins_with("hand"):
+			o.y *= arm
+		elif low.begins_with("upper_arm"):
+			o.x *= sh
+			o.y *= tor
+		elif low == "spine" or low == "chest":
+			o.y *= tor
+		elif low == "head" or low == "neck":
+			o.y *= neck
+		sk.set_bone_rest(i, Transform3D(t.basis, o))
+	var hi := sk.find_bone("hips")
+	if hi >= 0 and r.has("hips"):
+		var t0: Transform3D = r["hips"]
+		sk.set_bone_rest(hi, Transform3D(t0.basis, t0.origin + Vector3(0, grow, 0)))
+	sk.reset_bone_poses()
 
 static func _find_skel(n: Node) -> Skeleton3D:
 	if n is Skeleton3D:
