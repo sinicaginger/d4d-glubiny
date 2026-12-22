@@ -91,6 +91,8 @@ extends Resource
 ## каких нет — снимаются с кубиков сами. Имена частей = имена костей (hips, spine, chest, head, upper_arm_l, forearm_l, hand_l, thigh_l, shin_l, foot_l…)
 @export var hero_sprites := false
 @export_dir var hero_sprites_folder := "res://sprites/hero_parts/"
+## стороны: front, back, left, right, top (сверху: верх картинки — спина), bottom (снизу: верх картинки — грудь)
+@export_range(20.0, 89.0, 1.0) var hero_sprites_vertical := 55.0   ## камера круче этого угла над/под частью — вид сверху/снизу
 @export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
 @export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
 @export_range(0.5, 3.0, 0.05) var hero_portrait_zoom := 1.15

@@ -76,7 +76,7 @@ static func _bone_y(sk: Skeleton3D, name: String) -> Vector3:
 
 ## применить к модели (корень hero_rig). Можно звать много раз — старые кубики заменяются
 ## sprites — вместо кубиков плоские картинки частей (PartSprite, game_config hero_sprites); folder — свои картинки
-static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/") -> void:
+static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, folder := "res://sprites/hero_parts/", vertical := 55.0) -> void:
 	var sk := _find_skel(model)
 	if sk == null:
 		return
@@ -114,6 +114,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			ps.shaded = true
 			ps.double_sided = true
 			ps.position = sh["center"]
+			ps.vertical = vertical
 			var part := bn.to_lower().replace(".", "_")
 			var sd: Dictionary = sh["sides"]
 			for k: String in sd.keys():

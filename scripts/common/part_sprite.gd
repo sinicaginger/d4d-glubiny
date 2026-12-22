@@ -7,7 +7,8 @@ extends Sprite3D
 ## Картинки: свои — sprites/hero_parts/<часть>_<сторона>.png (front/back/left/right, 1 пиксель = 1 кубик
 ## героя, середина картинки = середина части), нет своей — снимок с кубиков этой части.
 
-var sides := {}   # "front"/"back"/"left"/"right" → Texture2D
+var sides := {}   # "front"/"back"/"left"/"right"/"top"/"bottom" → Texture2D
+var vertical := 55.0   # камера выше/ниже этого угла (в осях кости) — вид сверху/снизу
 var _side := ""
 
 func _process(_d: float) -> void:
@@ -18,9 +19,18 @@ func _process(_d: float) -> void:
 	# камера в осях кости: куда смотреть и какую сторону показать
 	var d := par.global_transform.affine_inverse() * cam.global_position - position
 	var a := atan2(d.x, d.z)
-	transform.basis = Basis(Vector3.UP, a)
-	var aa := absf(a)
-	var sd := "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else ("left" if a > 0.0 else "right"))
+	var el := rad_to_deg(atan2(d.y, Vector2(d.x, d.z).length()))
+	var sd := ""
+	if el > vertical and sides.has("top"):
+		sd = "top"      # лежит плашмя лицом вверх, верх картинки — к спине
+		transform.basis = Basis(Vector3.RIGHT, -PI * 0.5)
+	elif el < -vertical and sides.has("bottom"):
+		sd = "bottom"   # лицом вниз, верх картинки — к груди
+		transform.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	else:
+		transform.basis = Basis(Vector3.UP, a)
+		var aa := absf(a)
+		sd = "front" if aa < PI * 0.25 else ("back" if aa > PI * 0.75 else ("left" if a > 0.0 else "right"))
 	if sd != _side:
 		_side = sd
 		texture = sides.get(sd)
@@ -42,6 +52,20 @@ static func shoot(g: VoxGrid, cols: Array, shade: float) -> Dictionary:
 	var nz := hi.z - lo.z + 1
 	var out := {}
 	# сторона: смотрим вдоль оси, первый кубик на пути — цвет пикселя
+	for sd: String in ["top", "bottom"]:
+		var img := Image.create(nx, nz, false, Image.FORMAT_RGBA8)
+		for v in nz:
+			for u in nx:
+				var ix := lo.x + u
+				var iz := lo.z + v if sd == "top" else hi.z - v
+				for k in ny:
+					var iy := hi.y - k if sd == "top" else lo.y + k
+					var c := g.vget(ix, iy, iz)
+					if c > 0:
+						var col: Color = VoxGrid._shade(cols[mini(c, cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, c, shade)
+						img.set_pixel(u, v, col.darkened(float(k) * 0.04))
+						break
+		out[sd] = ImageTexture.create_from_image(img)
 	for sd: String in ["front", "back", "left", "right"]:
 		var wu := nx if sd in ["front", "back"] else nz
 		var img := Image.create(wu, ny, false, Image.FORMAT_RGBA8)
