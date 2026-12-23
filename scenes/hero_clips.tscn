@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/editor/hero_clips.gd" id="1"]
+[ext_resource type="PackedScene" path="res://models/hero_rig.tscn" id="2"]
+[ext_resource type="AnimationLibrary" path="res://animations/hero_clips.tres" id="3"]
+[ext_resource type="Resource" path="res://config/hero_look.tres" id="4"]
+
+[sub_resource type="PlaneMesh" id="plane"]
+size = Vector2(6, 6)
+
+[sub_resource type="StandardMaterial3D" id="ground"]
+albedo_color = Color(0.33, 0.45, 0.28, 1)
+
+[node name="HeroClips" type="Node3D"]
+script = ExtResource("1")
+look = ExtResource("4")
+
+[node name="HeroRig" parent="." instance=ExtResource("2")]
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+mesh = SubResource("plane")
+surface_material_override/0 = SubResource("ground")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 30, 0)
+shadow_enabled = true
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": ExtResource("3")
+}
+
+[editable path="HeroRig"]
