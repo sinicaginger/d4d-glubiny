@@ -1,6 +1,7 @@
 extends "res://scripts/dungeon/12b_world.gd"
-# ГЛУБИНЫ · РАЗВИТИЕ ГЕРОЯ: очки за уровень → характеристики и умения (окно K), умения на клавишах,
-# бестиарий, заготовка еженедельных событий. ВСЕ числа и тексты — в config/progress.tres (ProgressDef).
+# ГЛУБИНЫ · РАЗВИТИЕ ГЕРОЯ: очки за уровень → характеристики и умения (окно K), бестиарий, заготовка
+# еженедельных событий. Общие числа и умения — config/progress.tres (ProgressDef), деревья умений классов —
+# config/skills/<класс>.tres (SkillTreeDef). Сами умения (что происходит по клавише) — 12d_skills.gd.
 # Сохраняется в герое: stats, skills, spts, kpts, beast_kills.
 
 const PROGRESS_PATH := "res://config/progress.tres"
@@ -15,8 +16,10 @@ var skill_cd := {}       # id → сколько ждать, с
 var cry_t := 0.0
 var cry_pow := 0.0
 var prog_ui: Control
-var _prog_hud: HBoxContainer
-var _prog_tab := 0       # 0 — характеристики и умения, 1 — бестиарий
+var skill_mregen := 0.0  # маны в секунду от умений (считает _prog_bonus)
+var _prog_tab := 0       # 0 — дерево класса, 1 — характеристики, 2 — общие умения, 3 — бестиарий
+var _tree_def: SkillTreeDef    # дерево умений текущего класса
+var _tree_cls := -1
 
 func _pd() -> ProgressDef:
 	if prog == null:
@@ -28,14 +31,119 @@ func _pd() -> ProgressDef:
 func _st(k: String) -> int:
 	return int(stats.get(k, 0))
 
+# ранг умения: сколько изучено, но не меньше бесплатного стартового
 func _sk(k: String) -> int:
-	return int(skills.get(k, 0))
+	var sd := _skill_def(k)
+	return maxi(int(skills.get(k, 0)), sd.start_rank) if sd != null else 0
+
+func _tree() -> SkillTreeDef:
+	if _tree_cls != cls:
+		_tree_cls = cls
+		_tree_def = (CLASSES[cls]["def"] as HeroClassDef).skill_tree if cls < CLASSES.size() else null
+	return _tree_def
+
+# все умения героя: дерево его класса и общие
+func _skills_all() -> Array[SkillDef]:
+	var out: Array[SkillDef] = []
+	var t := _tree()
+	for src: Array in [t.skills if t != null else [], _pd().skills]:
+		for s: SkillDef in src:
+			if s != null:
+				out.append(s)
+	return out
 
 func _skill_def(id: String) -> SkillDef:
+	var t := _tree()
+	if t != null:
+		for s: SkillDef in t.skills:
+			if s != null and s.id == id:
+				return s
 	for s: SkillDef in _pd().skills:
 		if s != null and s.id == id:
 			return s
 	return null
+
+# что мешает взять ещё один ранг; "" — можно
+func _skill_lock(s: SkillDef) -> String:
+	if _sk(s.id) >= s.max_rank:
+		return "изучено полностью"
+	if level < s.need_level:
+		return "нужен %d уровень" % s.need_level
+	if not _skill_open(s):
+		var nm: Array[String] = []
+		for n in s.needs:
+			var nd := _skill_def(n)
+			nm.append("«%s»" % (nd.name if nd != null else n))
+		return "сначала изучи " + " или ".join(nm) + (" до %d ранга" % s.needs_rank if s.needs_rank > 1 else "")
+	if skill_pts <= 0:
+		return "нет очков умений"
+	return ""
+
+func _skill_open(s: SkillDef) -> bool:
+	if s.needs.is_empty():
+		return true
+	for n in s.needs:
+		if _sk(n) >= s.needs_rank:
+			return true
+	return false
+
+func _skill_learn(id: String) -> void:
+	var s := _skill_def(id)
+	if s == null or _skill_lock(s) != "":
+		return
+	skill_pts -= 1
+	skills[id] = _sk(id) + 1
+	_recalc()
+	_refresh_prog()
+
+# сбросить умения: все вложенные очки назад (стартовые ранги бесплатные — за них не возвращаем)
+func _skills_reset() -> void:
+	var cost := _pd().reset_gold
+	if int(sv.get("gold", 0)) < cost:
+		_say("Не хватает золота: нужно %d" % cost, 1.5)
+		return
+	var back := 0
+	for s: SkillDef in _skills_all():
+		back += maxi(0, int(skills.get(s.id, 0)) - s.start_rank)
+		skills.erase(s.id)
+	if back == 0:
+		return
+	sv["gold"] = int(sv.get("gold", 0)) - cost
+	skill_pts += back
+	_recalc()
+	_refresh_prog()
+
+# умение на ранге r со всеми улучшениями из дерева
+func _skill_eff(s: SkillDef, r: int) -> Dictionary:
+	var f := {"power": _rk(s.power, s.power_rank, r), "cd": _rk(s.cooldown, s.cooldown_rank, r), "reach": _rk(s.reach, s.reach_rank, r),
+		"radius": _rk(s.radius, s.radius_rank, r), "dur": _rk(s.duration, s.duration_rank, r), "stun": s.stun, "push": s.push,
+		"count": s.count, "pierce": s.pierce, "elem": s.elem, "repeat": 0, "heal": 0.0, "stamina": s.stamina, "mana": s.mana}
+	for u: SkillDef in _skills_all():
+		if u.boosts != s.id:
+			continue
+		var n := _sk(u.id)
+		if n <= 0:
+			continue
+		var k := float(n)
+		f["power"] += u.b_power * k
+		f["cd"] += u.b_cooldown * k
+		f["reach"] += u.b_reach * k
+		f["radius"] += u.b_radius * k
+		f["dur"] += u.b_duration * k
+		f["stun"] += u.b_stun * k
+		f["count"] += u.b_count * n
+		f["pierce"] += u.b_pierce * n
+		f["repeat"] += u.b_repeat * n
+		f["heal"] += u.b_heal * k
+		if u.b_elem != "":
+			f["elem"] = u.b_elem
+		for c: String in ["stamina", "mana"]:
+			if float(f[c]) > 0.0:
+				f[c] = maxf(0.0, float(f[c]) + u.b_cost * k)
+	f["cd"] = maxf(0.5, f["cd"])
+	f["stun"] = maxf(0.0, f["stun"])
+	f["reach"] = maxf(0.5, f["reach"])
+	return f
 
 # значение «на ранг r»: база + за ранг × (r − 1)
 func _rk(base: float, per: float, r: int) -> float:
@@ -45,6 +153,7 @@ func _rk(base: float, per: float, r: int) -> float:
 func _prog_bonus() -> Dictionary:
 	var b := {"dmg": 0.0, "hp": 0.0, "crit": 0.0, "spd": 0.0, "sregen": 0.0, "mana": 0.0, "armor": 0.0}
 	var pd := _pd()
+	skill_mregen = 0.0
 	if not pd.enabled:
 		return b
 	for s: StatDef in pd.stats:
@@ -58,14 +167,18 @@ func _prog_bonus() -> Dictionary:
 		b["sregen"] += STAMINA_REGEN * s.stamina_regen * n
 		b["mana"] += s.mana * n
 		b["armor"] += s.armor * n
-	for k: SkillDef in pd.skills:
-		if k == null or k.action != 0:
+	for k: SkillDef in _skills_all():
+		if k.action != 0:
 			continue
 		var r := float(_sk(k.id))
 		b["dmg"] += k.p_dmg * r
 		b["armor"] += k.p_armor * r
 		b["hp"] += k.p_hp * r
 		b["crit"] += k.p_crit * r
+		b["spd"] += k.p_speed * r
+		b["sregen"] += STAMINA_REGEN * k.p_stamina * r
+		b["mana"] += k.p_mana * r
+		skill_mregen += k.p_mana_regen * r
 	if cry_t > 0.0:
 		b["dmg"] += cry_pow
 		b["sregen"] += STAMINA_REGEN
@@ -73,8 +186,8 @@ func _prog_bonus() -> Dictionary:
 
 func _prog_passive(field: String) -> float:
 	var v := 0.0
-	for k: SkillDef in _pd().skills:
-		if k != null and k.action == 0:
+	for k: SkillDef in _skills_all():
+		if k.action == 0:
 			v += float(k.get(field)) * float(_sk(k.id))
 	return v
 
@@ -136,6 +249,7 @@ func _prog_load(h: Dictionary) -> void:
 		skill_pts = (level - 1) * pd.skill_points
 	skill_cd.clear()
 	cry_t = 0.0
+	_skills_clear()
 
 # ───── еженедельное (заготовка) ─────
 # неделя по календарю (с понедельника); событие — по кругу из progress.tres → weekly_events
@@ -148,134 +262,6 @@ func _week_event() -> String:
 	if not pd.weekly or pd.weekly_events.is_empty():
 		return ""
 	return pd.weekly_events[_week_num() % pd.weekly_events.size()]
-
-# ───── умения на клавишах ─────
-
-func _skill_key(k: Key) -> String:
-	if not _pd().enabled:
-		return ""
-	for s: SkillDef in _pd().skills:
-		if s != null and s.action != 0 and s.key != "" and k == OS.find_keycode_from_string(s.key):
-			return s.id
-	return ""
-
-func _skill_use(id: String) -> bool:
-	var sd := _skill_def(id)
-	var r := _sk(id)
-	if sd == null or r <= 0 or sd.action == 0:
-		return false
-	if scr != "play" or riding or climbing or sitting:
-		return true
-	if float(skill_cd.get(id, 0.0)) > 0.0:
-		_say("%s: ещё %.0f с" % [sd.name, ceilf(float(skill_cd[id]))], 0.8)
-		return true
-	if stamina < sd.stamina * 0.5:
-		_say("Нет сил", 0.8)
-		return true
-	stamina = maxf(0.0, stamina - sd.stamina)
-	var w := _weapon()
-	var base := (float(w.get("dmg", 4.0)) + float(level - 1) * 0.5) * _rk(sd.power, sd.power_rank, r)
-	var reach := _rk(sd.reach, sd.reach_rank, r)
-	var pp := player.global_position
-	match sd.action:
-		1:   # рывок
-			var dir: Vector3 = call("_wish_dir")
-			if dir.length() < 0.1:
-				dir = _look_flat()
-			dir = Vector3(dir.x, 0, dir.z).normalized()
-			knock += dir * sqrt(2.0 * 14.0 * reach)
-			iframes = maxf(iframes, 0.3)
-			for e: Dictionary in enemies.duplicate():
-				var en: Node3D = e["node"]
-				if not is_instance_valid(en):
-					continue
-				var rel := en.global_position - pp
-				rel.y = 0.0
-				var along := rel.dot(dir)
-				if along > -0.3 and along < reach + 0.8 and (rel - dir * along).length() < 1.3 + float(e["rad"]):
-					_hit_enemy(e, base, dir, sd.push, sd.stun)
-			_burst(pp - Vector3(0, 0.6, 0), Color(0.9, 0.85, 0.7), 10, 4.0)
-		2:   # вихрь
-			var hit := false
-			for e: Dictionary in enemies.duplicate():
-				var en: Node3D = e["node"]
-				if not is_instance_valid(en):
-					continue
-				var rel := en.global_position - pp
-				rel.y = 0.0
-				if rel.length() < reach + float(e["rad"]) and absf(en.global_position.y - float(e["y"]) - (pp.y - 0.9)) < 2.0:
-					_hit_enemy(e, base, rel.normalized() if rel.length() > 0.01 else _look_flat(), sd.push, sd.stun)
-					hit = true
-			for a in 12:
-				var ang := float(a) / 12.0 * TAU
-				_burst(pp + Vector3(cos(ang), -0.3, sin(ang)) * reach * 0.8, Color(1.0, 0.95, 0.8), 2, 2.0)
-			if hit:
-				_hitstop(0.08)
-			shake = maxf(shake, 0.2)
-			swing_t = 1.0
-		3:   # клич
-			cry_t = _rk(sd.duration, sd.duration_rank, r)
-			cry_pow = _rk(sd.power, sd.power_rank, r)
-			for e: Dictionary in enemies:
-				var en: Node3D = e["node"]
-				if is_instance_valid(en) and en.global_position.distance_to(pp) < reach and String(e["kind"]) != "boss":
-					e["stun"] = maxf(float(e["stun"]), sd.stun)
-					e["state"] = "chase"
-			_popup(pp + Vector3(0, 1.2, 0), "За мной!", Color(1.0, 0.6, 0.3))
-			_burst(pp, Color(1.0, 0.5, 0.25), 16, 4.0)
-			shake = maxf(shake, 0.15)
-			_recalc()
-	skill_cd[id] = maxf(0.5, _rk(sd.cooldown, sd.cooldown_rank, r))
-	return true
-
-func _prog_tick(delta: float) -> void:
-	for k: String in skill_cd.keys():
-		skill_cd[k] = maxf(0.0, float(skill_cd[k]) - delta)
-	if cry_t > 0.0:
-		cry_t -= delta
-		if cry_t <= 0.0:
-			_recalc()
-	_prog_hud_update()
-
-# подписи умений над хотбаром: клавиша, имя, перезарядка
-func _prog_hud_update() -> void:
-	if hud_layer == null:
-		return
-	if _prog_hud == null:
-		_prog_hud = HBoxContainer.new()
-		_prog_hud.anchor_left = 0.5
-		_prog_hud.anchor_right = 0.5
-		_prog_hud.anchor_top = 1.0
-		_prog_hud.anchor_bottom = 1.0
-		_prog_hud.offset_top = -142
-		_prog_hud.offset_bottom = -118
-		_prog_hud.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		_prog_hud.alignment = BoxContainer.ALIGNMENT_CENTER
-		_prog_hud.add_theme_constant_override("separation", 14)
-		_prog_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hud_layer.add_child(_prog_hud)
-	_prog_hud.visible = scr == "play" and _pd().enabled
-	if not _prog_hud.visible:
-		return
-	var act: Array = []
-	for s: SkillDef in _pd().skills:
-		if s != null and s.action != 0 and _sk(s.id) > 0:
-			act.append(s)
-	while _prog_hud.get_child_count() < act.size():
-		var l := Label.new()
-		l.add_theme_font_size_override("font_size", Game.ui_px(15))
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-		l.add_theme_constant_override("outline_size", 4)
-		_prog_hud.add_child(l)
-	for i in _prog_hud.get_child_count():
-		var l := _prog_hud.get_child(i) as Label
-		l.visible = i < act.size()
-		if not l.visible:
-			continue
-		var s: SkillDef = act[i]
-		var cd := float(skill_cd.get(s.id, 0.0))
-		l.text = "[%s] %s%s" % [s.key, s.name, (" %.0f" % ceilf(cd)) if cd > 0.0 else ""]
-		l.modulate = Color(0.6, 0.6, 0.6) if cd > 0.0 else (Color(1.0, 0.75, 0.4) if s.action == 3 and cry_t > 0.0 else Color.WHITE)
 
 # ───── окно «Развитие» (K) ─────
 
@@ -293,117 +279,286 @@ func _close_prog() -> void:
 	_set_scr("play")
 	_hero_save()
 
+# «+3», «−1.5», «+0.6»: число со знаком без лишних нулей
+func _pm(v: float) -> String:
+	return ("+" if v >= 0.0 else "−") + _num(absf(v))
+
+func _num(v: float) -> String:
+	var t := "%.2f" % v
+	return t.rstrip("0").rstrip(".") if t.contains(".") else t
+
 func _stat_text(s: StatDef) -> String:
 	if s.desc != "":
 		return s.desc
 	var parts: Array = []
-	if s.dmg != 0.0: parts.append("%+g%% урона" % (s.dmg * 100.0))
-	if s.hp != 0.0: parts.append("%+g здоровья" % s.hp)
-	if s.crit != 0.0: parts.append("%+g%% крита" % (s.crit * 100.0))
-	if s.speed != 0.0: parts.append("%+g%% скорости" % (s.speed * 100.0))
-	if s.stamina_regen != 0.0: parts.append("%+g%% восстановления сил" % (s.stamina_regen * 100.0))
-	if s.mana != 0.0: parts.append("%+g маны" % s.mana)
-	if s.armor != 0.0: parts.append("%+g брони" % s.armor)
+	if s.dmg != 0.0: parts.append(_pm(s.dmg * 100.0) + "% урона")
+	if s.hp != 0.0: parts.append(_pm(s.hp) + " здоровья")
+	if s.crit != 0.0: parts.append(_pm(s.crit * 100.0) + "% крита")
+	if s.speed != 0.0: parts.append(_pm(s.speed * 100.0) + "% скорости")
+	if s.stamina_regen != 0.0: parts.append(_pm(s.stamina_regen * 100.0) + "% восстановления сил")
+	if s.mana != 0.0: parts.append(_pm(s.mana) + " маны")
+	if s.armor != 0.0: parts.append(_pm(s.armor) + " брони")
 	return ", ".join(parts) + " за очко"
 
+# прибавки пассивного умения или улучшения за ранг
+func _skill_gains(s: SkillDef) -> Array:
+	var p: Array = []
+	if s.p_dmg != 0.0: p.append(_pm(s.p_dmg * 100.0) + "% урона")
+	if s.p_armor != 0.0: p.append(_pm(s.p_armor) + " брони")
+	if s.p_hp != 0.0: p.append(_pm(s.p_hp) + " здоровья")
+	if s.p_crit != 0.0: p.append(_pm(s.p_crit * 100.0) + "% крита")
+	if s.p_speed != 0.0: p.append(_pm(s.p_speed * 100.0) + "% скорости")
+	if s.p_stamina != 0.0: p.append(_pm(s.p_stamina * 100.0) + "% восстановления сил")
+	if s.p_mana != 0.0: p.append(_pm(s.p_mana) + " маны")
+	if s.p_mana_regen != 0.0: p.append(_pm(s.p_mana_regen) + " маны в секунду")
+	if s.p_xp != 0.0: p.append(_pm(s.p_xp * 100.0) + "% опыта и золота")
+	if s.p_night != 0.0: p.append(_pm(s.p_night * 100.0) + "% урона по ночным теням")
+	if s.boosts != "":
+		var t := _skill_def(s.boosts)
+		if s.b_power != 0.0: p.append(_pm(s.b_power * 100.0) + ("% к силе" if t != null and (t.action == 3 or t.action == 6) else "% урона оружия"))
+		if s.b_cooldown != 0.0: p.append(_pm(s.b_cooldown) + " с перезарядки")
+		if s.b_cost != 0.0: p.append(_pm(s.b_cost) + " к цене")
+		if s.b_reach != 0.0: p.append(_pm(s.b_reach) + (" м радиуса" if t != null and t.action in [2, 3, 6] else " м дальности"))
+		if s.b_radius != 0.0: p.append(_pm(s.b_radius) + " м радиуса")
+		if s.b_duration != 0.0: p.append(_pm(s.b_duration) + " с действия")
+		if s.b_stun != 0.0: p.append(_pm(s.b_stun) + " с оглушения")
+		if s.b_count != 0: p.append(_pm(s.b_count) + " снаряд.")
+		if s.b_pierce != 0: p.append("пробивает ещё %d врага" % s.b_pierce if s.b_pierce == 1 else "пробивает ещё %d врагов" % s.b_pierce)
+		if s.b_repeat != 0: p.append("срабатывает ещё %d раз" % s.b_repeat)
+		if s.b_heal != 0.0: p.append("лечит %s%% здоровья" % _num(s.b_heal * 100.0))
+		if s.b_elem != "": p.append("стихия: " + String(ELEM_NAMES.get(s.b_elem, s.b_elem)))
+	return p
+
+const ELEM_NAMES := {"fire": "огонь", "ice": "лёд", "poison": "яд", "bolt": "молния", "dark": "тьма", "spark": "искры", "blood": "кровь", "storm": "буря"}
+
+# числа активного умения на ранге r (с улучшениями): [[подпись, значение]…]
+func _skill_nums(s: SkillDef, r: int) -> Array:
+	var f := _skill_eff(s, r)
+	var o: Array = []
+	var pc := "%d%%" % int(round(float(f["power"]) * 100.0))
+	match s.action:
+		3:
+			o.append(["Прибавка урона", "+" + pc])
+		6:
+			o.append(["Гасит урона", "%d%%" % int(round(clampf(float(f["power"]), 0.0, 0.9) * 100.0))])
+		8, 10:
+			pass
+		_:
+			o.append(["Урон от оружия", pc + (" ×%d" % int(f["count"]) if int(f["count"]) > 1 else "") + (" каждые %s с" % _num(s.tick) if s.action == 9 else "")])
+	if s.action in [2, 3, 6]:
+		o.append(["Радиус", _num(f["reach"]) + " м"])
+	elif s.action != 7 and s.action != 10:
+		o.append(["Дальность", _num(f["reach"]) + " м"])
+	if s.action in [5, 9, 10]:
+		o.append(["Радиус", _num(f["radius"]) + " м"])
+	if s.action in [3, 6, 9, 10]:
+		o.append(["Длится", _num(f["dur"]) + " с"])
+	if float(f["stun"]) > 0.0 and s.action != 8:
+		o.append(["Оглушает", _num(f["stun"]) + " с"])
+	if int(f["pierce"]) > 0:
+		o.append(["Пробивает", "%d" % int(f["pierce"])])
+	if String(f["elem"]) != "":
+		o.append(["Стихия", ELEM_NAMES.get(f["elem"], f["elem"])])
+	if float(f["heal"]) > 0.0:
+		o.append(["Лечит", "%s%%" % _num(float(f["heal"]) * 100.0)])
+	if int(f["repeat"]) > 0:
+		o.append(["Повторов", "+%d" % int(f["repeat"])])
+	if float(f["stamina"]) > 0.0:
+		o.append(["Выносливость", _num(f["stamina"])])
+	if float(f["mana"]) > 0.0:
+		o.append(["Мана", _num(f["mana"])])
+	o.append(["Перезарядка", _num(f["cd"]) + " с"])
+	return o
+
 func _skill_text(s: SkillDef) -> String:
+	var g := _skill_gains(s)
 	var t := s.desc
-	if s.action == 0 and t == "":
-		var parts: Array = []
-		if s.p_dmg != 0.0: parts.append("%+g%% урона ближнего боя" % (s.p_dmg * 100.0))
-		if s.p_armor != 0.0: parts.append("%+g брони" % s.p_armor)
-		if s.p_hp != 0.0: parts.append("%+g здоровья" % s.p_hp)
-		if s.p_crit != 0.0: parts.append("%+g%% крита" % (s.p_crit * 100.0))
-		if s.p_xp != 0.0: parts.append("%+g%% опыта и золота" % (s.p_xp * 100.0))
-		if s.p_night != 0.0: parts.append("%+g%% урона по ночным теням" % (s.p_night * 100.0))
-		t = ", ".join(parts) + " за ранг"
-	elif s.action != 0:
-		var r := maxi(1, _sk(s.id))
-		t += " · перезарядка %.0f с" % _rk(s.cooldown, s.cooldown_rank, r)
+	if s.action == 0:
+		if not g.is_empty():
+			t += (" · " if t != "" else "") + ", ".join(g) + " за ранг"
+	else:
+		t += " · перезарядка %s с" % _num(_skill_eff(s, maxi(1, _sk(s.id)))["cd"])
 	return t
 
 func _refresh_prog() -> void:
+	if prog_ui == null:
+		return
 	for ch in prog_ui.get_children():
 		prog_ui.remove_child(ch)
 		ch.queue_free()
 	prog_ui.size = Vector2.ZERO
 	var pd := _pd()
+	var tr := _tree()
+	if _prog_tab == 0 and tr == null:
+		_prog_tab = 1
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + side, 22)
+		m.add_theme_constant_override("margin_" + side, 18)
 	prog_ui.add_child(m)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
 	m.add_child(vb)
 	var title := Label.new()
-	title.text = "Развитие · ур. %d" % level
-	title.add_theme_font_size_override("font_size", Game.ui_px(26))
+	title.text = "Развитие · %s · ур. %d" % [String(CLASSES[cls]["name"]), level]
+	title.add_theme_font_size_override("font_size", Game.ui_px(22))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(tabs)
-	for ti in 2:
+	for ti in 4:
 		var tb := Button.new()
-		tb.text = ["Характеристики и умения", "Бестиарий"][ti]
+		tb.text = [tr.title if tr != null else "", "Характеристики" + (" · %d" % stat_pts if stat_pts > 0 else ""), "Общие умения", "Бестиарий"][ti]
 		tb.disabled = ti == _prog_tab
+		tb.focus_mode = Control.FOCUS_NONE
 		tb.pressed.connect(func() -> void:
 			_prog_tab = ti
 			_refresh_prog())
-		tb.visible = ti == 0 or pd.bestiary
+		tb.visible = [tr != null, true, not pd.skills.is_empty(), pd.bestiary][ti]
 		tabs.add_child(tb)
-	if _prog_tab == 1:
-		_refresh_bestiary(vb)
-	else:
-		vb.add_child(_prog_head("Характеристики — очков: %d" % stat_pts))
-		for s: StatDef in pd.stats:
-			if s == null:
-				continue
-			var sid := s.id
-			var row := _prog_row("%s  %d" % [s.name, _st(sid)], _stat_text(s), stat_pts > 0)
-			(row.get_node("Btn") as Button).pressed.connect(func() -> void:
-				if stat_pts <= 0:
-					return
-				stat_pts -= 1
-				stats[sid] = _st(sid) + 1
-				_recalc()
-				_refresh_prog())
-			vb.add_child(row)
-		vb.add_child(_prog_head("Умения — очков: %d" % skill_pts))
-		for s: SkillDef in pd.skills:
-			if s == null:
-				continue
-			var kid := s.id
-			var r := _sk(kid)
-			var need := s.need_level
-			var mx := s.max_rank
-			var can := skill_pts > 0 and r < mx and level >= need
-			var nm := "%s  %d/%d" % [s.name, r, mx]
-			if s.action != 0 and s.key != "":
-				nm += "  [%s]" % s.key
-			var d := _skill_text(s)
-			if level < need:
-				d = "с %d уровня · " % need + d
-			var row := _prog_row(nm, d, can)
-			(row.get_node("Btn") as Button).pressed.connect(func() -> void:
-				if skill_pts <= 0 or _sk(kid) >= mx or level < need:
-					return
-				skill_pts -= 1
-				skills[kid] = _sk(kid) + 1
-				_recalc()
-				_refresh_prog())
-			vb.add_child(row)
+	match _prog_tab:
+		0:
+			_refresh_tree(vb, tr)
+		1:
+			vb.add_child(_prog_head("Очков характеристик: %d" % stat_pts))
+			for s: StatDef in pd.stats:
+				if s == null:
+					continue
+				var sid := s.id
+				var row := _prog_row("%s  %d" % [s.name, _st(sid)], _stat_text(s), stat_pts > 0)
+				(row.get_node("Btn") as Button).pressed.connect(func() -> void:
+					if stat_pts <= 0:
+						return
+					stat_pts -= 1
+					stats[sid] = _st(sid) + 1
+					_recalc()
+					_refresh_prog())
+				vb.add_child(row)
+		2:
+			vb.add_child(_prog_head("Очков умений: %d" % skill_pts))
+			for s: SkillDef in pd.skills:
+				if s == null:
+					continue
+				var kid := s.id
+				var nm := "%s  %d/%d" % [s.name, _sk(kid), s.max_rank]
+				if s.action != 0 and s.key != "":
+					nm += "  [%s]" % s.key
+				var d := _skill_text(s)
+				if level < s.need_level:
+					d = "с %d уровня · " % s.need_level + d
+				var row := _prog_row(nm, d, _skill_lock(s) == "")
+				(row.get_node("Btn") as Button).pressed.connect(_skill_learn.bind(kid))
+				vb.add_child(row)
+			vb.add_child(_reset_btn())
+		3:
+			_refresh_bestiary(vb)
 	var we := _week_event()
 	var hint := Label.new()
 	hint.text = ("Событие недели: %s   ·   " % we if we != "" else "") + "K или Esc — закрыть"
 	hint.modulate = Color(1, 1, 1, 0.55)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(hint)
-	prog_ui.reset_size()
+	_prog_center()
 	await get_tree().process_frame
+	_prog_center()
+
+func _prog_center() -> void:
 	if is_instance_valid(prog_ui):
 		prog_ui.reset_size()
 		prog_ui.position = (get_viewport().get_visible_rect().size - prog_ui.size) * 0.5
+
+func _reset_btn() -> Button:
+	var b := Button.new()
+	b.text = "Сбросить умения" + (" (%d золота)" % _pd().reset_gold if _pd().reset_gold > 0 else "")
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(_skills_reset)
+	return b
+
+# вкладка «дерево класса»: слева дерево (scripts/ui/skill_tree_view.gd), справа — про узел под мышкой
+var _tree_sel := ""
+func _refresh_tree(vb: VBoxContainer, tr: SkillTreeDef) -> void:
+	vb.add_child(_prog_head("Очков умений: %d   ·   клик по узлу — изучить" % skill_pts))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 20)
+	vb.add_child(hb)
+	var view := SkillTreeView.new()
+	var nodes: Array = []
+	for s: SkillDef in tr.skills:
+		if s != null:
+			nodes.append({"id": s.id, "pos": s.tree_pos, "needs": s.needs, "rank": _sk(s.id), "max": s.max_rank, "tex": _skill_tex(s),
+				"active": s.action != 0, "key": s.key if s.action != 0 else "", "can": _skill_lock(s) == "", "open": _skill_open(s) and level >= s.need_level,
+				"lvl": s.need_level if level < s.need_level else 0, "name": s.name})
+	view.setup(nodes, tr, _pd())
+	hb.add_child(view)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(300, 0)
+	hb.add_child(side)
+	var info := RichTextLabel.new()
+	info.bbcode_enabled = true
+	info.fit_content = false
+	info.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.scroll_active = true
+	for fk in ["normal_font_size", "bold_font_size"]:
+		info.add_theme_font_size_override(fk, Game.ui_px(14))
+	info.add_theme_constant_override("line_separation", -2)
+	side.add_child(info)
+	var lock := Label.new()
+	lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lock.add_theme_font_size_override("font_size", Game.ui_px(14))
+	side.add_child(lock)
+	side.add_child(_reset_btn())
+	if _skill_def(_tree_sel) == null or not tr.skills.has(_skill_def(_tree_sel)):
+		_tree_sel = (nodes[0] as Dictionary)["id"] if not nodes.is_empty() else ""
+	view.selected = _tree_sel
+	info.text = _tree_info(_tree_sel)
+	_tree_lock(lock, _tree_sel)
+	view.hovered.connect(func(id: String) -> void:
+		_tree_sel = id
+		view.selected = id
+		info.text = _tree_info(id)
+		_tree_lock(lock, id))
+	view.picked.connect(_skill_learn)
+
+func _tree_lock(l: Label, id: String) -> void:
+	var s := _skill_def(id)
+	var t := _skill_lock(s) if s != null else ""
+	l.text = "Клик — изучить за 1 очко" if t == "" else t.left(1).to_upper() + t.substr(1)
+	l.modulate = Color(0.63, 1.0, 0.66) if t == "" else Color(1.0, 0.81, 0.5)
+
+func _tree_info(id: String) -> String:
+	var s := _skill_def(id)
+	if s == null:
+		return ""
+	var r := _sk(id)
+	var t := "[font_size=%d]%s[/font_size]\n" % [Game.ui_px(20), s.name]
+	t += "[color=#ffffff90]%s · ранг %d из %d[/color]\n" % [("клавиша " + s.key) if s.action != 0 and s.key != "" else ("улучшает «%s»" % _skill_def(s.boosts).name if _skill_def(s.boosts) != null else "действует всегда"), r, s.max_rank]
+	if s.desc != "":
+		t += "\n%s\n" % s.desc
+	if s.action != 0:
+		# «сейчас → следующий ранг»: что изменится, видно сразу
+		var a := _skill_nums(s, maxi(1, r))
+		var b := _skill_nums(s, r + 1) if r > 0 and r < s.max_rank else a
+		t += "\n"
+		for i in a.size():
+			t += "[color=#ffffff90]%s:[/color] %s" % [a[i][0], a[i][1]]
+			if String(a[i][1]) != String(b[i][1]):
+				t += " [color=#a0ffa8]→ %s[/color]" % b[i][1]
+			t += "\n"
+	else:
+		t += "\nЗа ранг: %s\n" % ", ".join(_skill_gains(s))
+	return t
+
+# значок: свой → sprites/skills/<id>.png → значок того, что усиливает
+func _skill_tex(s: SkillDef) -> Texture2D:
+	if s.icon != null:
+		return s.icon
+	var t := _prop_tex("skills/" + s.id)
+	if t == null and s.boosts != "" and s.boosts != s.id:
+		var b := _skill_def(s.boosts)
+		if b != null:
+			return b.icon if b.icon != null else _prop_tex("skills/" + b.id)
+	return t
 
 func _refresh_bestiary(vb: VBoxContainer) -> void:
 	var pd := _pd()

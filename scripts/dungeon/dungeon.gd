@@ -582,14 +582,6 @@ func _wish_dir() -> Vector3:
 	var w := fwd * (-mi.y) + right.normalized() * mi.x
 	return w.normalized() if w.length() > 0.1 else Vector3.ZERO
 
-# клавиши хотбара: 1–9, 0 — десятая ячейка
-func _hot_key(k: int) -> int:
-	if k >= KEY_1 and k <= KEY_9 and int(k - KEY_1) < HOTBAR:
-		return int(k - KEY_1)
-	if k == KEY_0 and HOTBAR >= 10:
-		return 9
-	return -1
-
 func _process(_d: float) -> void:
 	if Game.menu_bg:
 		_menu_bg_tick(_d)

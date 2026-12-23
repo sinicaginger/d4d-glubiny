@@ -1,0 +1,205 @@
+[gd_resource type="Resource" script_class="SkillTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/skill_tree_def.gd" id="1_8q71n"]
+[ext_resource type="Script" path="res://scripts/config/skill_def.gd" id="2_6iloj"]
+
+[sub_resource type="Resource" id="Resource_5ajps"]
+script = ExtResource("2_6iloj")
+id = "rng_fan"
+name = "Веер стрел"
+desc = "Несколько стрел разом. Стрелы из колчана не тратятся."
+start_rank = 1
+action = 7
+key = "1"
+cooldown = 6.0
+cooldown_rank = -0.3
+power = 0.8
+power_rank = 0.12
+stun = 0.0
+arrows = true
+count = 3
+spread = 0.1
+speed = 30.0
+
+[sub_resource type="Resource" id="Resource_8ncor"]
+script = ExtResource("2_6iloj")
+id = "rng_fan_more"
+name = "Больше стрел"
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(-0.5, 1)
+needs = Array[String](["rng_fan"])
+boosts = "rng_fan"
+b_count = 1
+
+[sub_resource type="Resource" id="Resource_cwben"]
+script = ExtResource("2_6iloj")
+id = "rng_fan_pierce"
+name = "Острые наконечники"
+need_level = 3
+max_rank = 2
+tree_pos = Vector2(0.5, 1)
+needs = Array[String](["rng_fan"])
+boosts = "rng_fan"
+b_pierce = 1
+
+[sub_resource type="Resource" id="Resource_niwvs"]
+script = ExtResource("2_6iloj")
+id = "rng_eye"
+name = "Меткий глаз"
+need_level = 5
+tree_pos = Vector2(0, 2)
+needs = Array[String](["rng_fan_more", "rng_fan_pierce"])
+p_crit = 0.01
+
+[sub_resource type="Resource" id="Resource_ry8ty"]
+script = ExtResource("2_6iloj")
+id = "rng_fan_twice"
+name = "Второй залп"
+desc = "Сразу после первого веера — ещё один."
+need_level = 15
+max_rank = 1
+tree_pos = Vector2(0, 3)
+needs = Array[String](["rng_eye"])
+needs_rank = 3
+boosts = "rng_fan"
+b_repeat = 1
+
+[sub_resource type="Resource" id="Resource_23fyp"]
+script = ExtResource("2_6iloj")
+id = "rng_back"
+name = "Отскок"
+desc = "Стреляешь и отпрыгиваешь назад. Стрела оглушает."
+need_level = 3
+tree_pos = Vector2(2, 0)
+action = 11
+key = "2"
+stamina = 16.0
+cooldown = 9.0
+cooldown_rank = -0.5
+power = 1.2
+power_rank = 0.2
+reach = 5.0
+reach_rank = 0.0
+stun = 0.8
+arrows = true
+speed = 34.0
+
+[sub_resource type="Resource" id="Resource_o1ek1"]
+script = ExtResource("2_6iloj")
+id = "rng_back_far"
+name = "Лёгкие ноги"
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(1.5, 1)
+needs = Array[String](["rng_back"])
+boosts = "rng_back"
+b_reach = 0.8
+
+[sub_resource type="Resource" id="Resource_vcbfh"]
+script = ExtResource("2_6iloj")
+id = "rng_back_stun"
+name = "Тупая стрела"
+desc = "Оглушает дольше."
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(2.5, 1)
+needs = Array[String](["rng_back"])
+boosts = "rng_back"
+b_stun = 0.3
+
+[sub_resource type="Resource" id="Resource_l0p7p"]
+script = ExtResource("2_6iloj")
+id = "rng_feet"
+name = "Быстрый шаг"
+need_level = 8
+tree_pos = Vector2(2, 2)
+needs = Array[String](["rng_back_far", "rng_back_stun"])
+p_speed = 0.01
+
+[sub_resource type="Resource" id="Resource_obifm"]
+script = ExtResource("2_6iloj")
+id = "rng_back_fire"
+name = "Огненная стрела"
+desc = "Стрела отскока взрывается."
+need_level = 20
+max_rank = 1
+tree_pos = Vector2(2, 3)
+needs = Array[String](["rng_feet"])
+needs_rank = 3
+boosts = "rng_back"
+b_elem = "fire"
+
+[sub_resource type="Resource" id="Resource_deioo"]
+script = ExtResource("2_6iloj")
+id = "rng_rain"
+name = "Дождь стрел"
+desc = "Стрелы падают на место под прицелом, пока не кончатся."
+need_level = 6
+tree_pos = Vector2(4, 0)
+action = 9
+key = "3"
+stamina = 25.0
+cooldown = 18.0
+cooldown_rank = -0.8
+power = 0.45
+power_rank = 0.06
+reach = 16.0
+reach_rank = 0.0
+radius = 3.0
+duration = 3.0
+duration_rank = 0.0
+stun = 0.0
+push = 1.0
+arrows = true
+
+[sub_resource type="Resource" id="Resource_r8gkj"]
+script = ExtResource("2_6iloj")
+id = "rng_rain_wide"
+name = "Широкая туча"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(3.5, 1)
+needs = Array[String](["rng_rain"])
+boosts = "rng_rain"
+b_radius = 0.4
+
+[sub_resource type="Resource" id="Resource_eb05l"]
+script = ExtResource("2_6iloj")
+id = "rng_rain_long"
+name = "Долгий дождь"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(4.5, 1)
+needs = Array[String](["rng_rain"])
+boosts = "rng_rain"
+b_duration = 0.5
+
+[sub_resource type="Resource" id="Resource_lt4kf"]
+script = ExtResource("2_6iloj")
+id = "rng_breath"
+name = "Ровное дыхание"
+need_level = 11
+tree_pos = Vector2(4, 2)
+needs = Array[String](["rng_rain_wide", "rng_rain_long"])
+p_stamina = 0.03
+
+[sub_resource type="Resource" id="Resource_oyqrx"]
+script = ExtResource("2_6iloj")
+id = "rng_rain_poison"
+name = "Ядовитый дождь"
+desc = "Стрелы дождя отравляют."
+need_level = 25
+max_rank = 1
+tree_pos = Vector2(4, 3)
+needs = Array[String](["rng_breath"])
+needs_rank = 3
+boosts = "rng_rain"
+b_elem = "poison"
+
+[resource]
+script = ExtResource("1_8q71n")
+title = "Умения следопыта"
+branches = Array[String](["Веер", "Отскок", "Дождь стрел"])
+branch_x = Array[float]([0.0, 2.0, 4.0])
+skills = Array[ExtResource("2_6iloj")]([SubResource("Resource_5ajps"), SubResource("Resource_8ncor"), SubResource("Resource_cwben"), SubResource("Resource_niwvs"), SubResource("Resource_ry8ty"), SubResource("Resource_23fyp"), SubResource("Resource_o1ek1"), SubResource("Resource_vcbfh"), SubResource("Resource_l0p7p"), SubResource("Resource_obifm"), SubResource("Resource_deioo"), SubResource("Resource_r8gkj"), SubResource("Resource_eb05l"), SubResource("Resource_lt4kf"), SubResource("Resource_oyqrx")])
