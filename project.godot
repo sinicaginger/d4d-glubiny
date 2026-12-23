@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Game="*res://scripts/autoload/game.gd"
 Audio="*res://scripts/autoload/audio.gd"
+Gfx="*res://scripts/autoload/gfx.gd"
 
 [display]
 

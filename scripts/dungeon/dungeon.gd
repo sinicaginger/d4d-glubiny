@@ -313,6 +313,8 @@ func _physics_process(delta: float) -> void:
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if not _live():
+		if scr == "pause":
+			_surf_stream(delta)   # окно «Графика»: земля перестраивается сразу, на паузе
 		return
 	# временные эффекты зелий
 	var changed := false
@@ -1069,6 +1071,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
 		mi.mesh = _tp_weapon_mesh(tex, mir)
+		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or not is_wpn
 	var holder: Node3D = hand if in_hand else back
@@ -1139,6 +1142,7 @@ func _tp_shield3d(model: Node) -> void:
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
 		mi.mesh = _tp_weapon_mesh(tex, false, CFG.shield_depth)
+		mi.set_meta("pv_name", _vs_name(tex))
 	var in_hand := blocking or CFG.shield_in_hand
 	var holder: Node3D = hand if in_hand else back
 	if surfing:
