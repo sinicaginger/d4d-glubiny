@@ -611,6 +611,7 @@ func _process(_d: float) -> void:
 	call("_test_tick")
 	call("_pet_tick", _d)
 	call("_hero_anim_tick", _d)
+	call("_pv_tick", _d)
 	_q = _pf("герой 3-е лицо (скелет)", _q)
 	if not _orbit_on() and cam != null:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
