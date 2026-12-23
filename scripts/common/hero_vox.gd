@@ -125,6 +125,8 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				ps.side_hold = float(gc.get("hero_sprites_side_hold"))
 				ps.by_body = bool(gc.get("hero_sprites_side_by_body"))
 				ps.tilt = float(gc.get("hero_sprites_tilt"))
+				ps.use_high = bool(gc.get("hero_sprites_high"))
+				ps.use_low = bool(gc.get("hero_sprites_low"))
 			var part := bn.to_lower().replace(".", "_")
 			var sd: Dictionary = sh["sides"]
 			for k: String in sd.keys():

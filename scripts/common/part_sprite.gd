@@ -17,6 +17,8 @@ var order_mirror := 0  # то же для правых (зеркальных) в
 var depth_step := 0.002  # м за слой
 var side_hold := 5.0     # градусов запаса на границе сторон
 var by_body := true      # сторона — по всему герою (rig), не по кости
+var use_high := true
+var use_low := true
 var tilt := 20.0         # камера выше/ниже этого угла — наклонный вид high_<сторона>/low_<сторона>, если нарисован
 var _side := ""
 var _p0 := Vector3.ZERO
@@ -103,9 +105,9 @@ func _process(_d: float) -> void:
 		# наклонный вид (камера под углом сверху/снизу): картинка наклоняется к камере
 		var pre := ""
 		var hold := side_hold if _view.begins_with("high_") or _view.begins_with("low_") else 0.0
-		if el > tilt - hold:
+		if el > tilt - hold and use_high:
 			pre = "high_"
-		elif el < -tilt + hold:
+		elif el < -tilt + hold and use_low:
 			pre = "low_"
 		if pre != "" and _has_side(pre + sd):
 			sd = pre + sd
