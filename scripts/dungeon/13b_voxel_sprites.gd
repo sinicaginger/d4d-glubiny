@@ -370,3 +370,68 @@ func _vs_update() -> void:
 			var pitch := atan2(to.y, Vector2(to.x, to.z).length()) * CFG.sprite_tilt_amount
 			bs = bs * Basis(Vector3.RIGHT, -pitch)
 		mi.global_transform = Transform3D(bs.scaled(gb.get_scale() * sc), pos)
+
+# ── «Всё в пикселях» (game_config pixel_view): модели → пиксельные картинки со всех сторон (PixelView) ──
+var _pv_t := 0.0
+var _pv_was := false
+func _pv_tick(dt: float) -> void:
+	_pv_t -= dt
+	if _pv_t > 0.0:
+		return
+	_pv_t = 0.3
+	var on: bool = CFG.pixel_view
+	if not on and not _pv_was:
+		return
+	_pv_was = on
+	var px: float = CFG.pixel_view_px
+	var vert: float = CFG.hero_sprites_vertical
+	# герой: оружие, щит, зонт… (и кубики тела, если не спрайты)
+	if tp_root != null and is_instance_valid(tp_root):
+		for ch in tp_root.get_children():
+			var is_body := ch.name == "Model"
+			var want := on and (CFG.pixel_view_hero if is_body else CFG.pixel_view_gear)
+			if is_body and CFG.hero_sprites:
+				want = false
+			if want:
+				PixelView.apply(ch, px, vert)
+			else:
+				PixelView.revert(ch)
+	for e: Dictionary in enemies:
+		var m: Variant = e.get("m3d")
+		if m == null or not is_instance_valid(m):
+			continue
+		if on and CFG.pixel_view_mobs:
+			PixelView.apply(m, px, vert, String(e.get("kind", "")))
+		else:
+			PixelView.revert(m)
+	for s: Sprite3D in _vs_list:
+		if not is_instance_valid(s):
+			continue
+		var vx := s.get_node_or_null("Vox")
+		if vx == null:
+			continue
+		if on and CFG.pixel_view_things:
+			PixelView.apply(s, px, vert, _vs_name(s.texture) if s.texture != null else "")
+		else:
+			PixelView.revert(s)
+	for n: Dictionary in get("village_npcs") if get("village_npcs") is Array else []:
+		var nd: Variant = n.get("node")
+		if nd == null or not is_instance_valid(nd):
+			continue
+		if on and CFG.pixel_view_npcs:
+			PixelView.apply(nd, px, vert, "npc")
+		else:
+			PixelView.revert(nd)
+	var mn: Variant = get("mount_node")
+	if mn != null and is_instance_valid(mn):
+		if on and CFG.pixel_view_mount:
+			PixelView.apply(mn, px, vert, "mount")
+		else:
+			PixelView.revert(mn)
+	for hs: Variant in [_hand_weapon, _hand_shield]:
+		if hs != null and is_instance_valid(hs):
+			if on and CFG.pixel_view_gear:
+				PixelView.apply(hs, px, vert)
+			else:
+				PixelView.revert(hs)
+
