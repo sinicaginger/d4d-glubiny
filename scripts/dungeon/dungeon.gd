@@ -27,7 +27,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -46,7 +46,8 @@ func _set_scr(s: String) -> void:
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab"
+	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
@@ -115,6 +116,9 @@ func _input(event: InputEvent) -> void:
 			if k == KEY_E or tu.call("typing") or (tu.get_node("%Choices") as Control).get_child_count() == 0:
 				tu.call("advance")
 				get_viewport().set_input_as_handled()
+		return
+	if call("_lab_key", k):
+		get_viewport().set_input_as_handled()
 		return
 	if scr == "prog":
 		if k == KEY_ESCAPE or k == KEY_K:
@@ -487,6 +491,8 @@ func _physics_process(delta: float) -> void:
 
 	knock = knock.move_toward(Vector3.ZERO, 14.0 * delta)
 	spd *= _hero_k()   # шквал: мир медленный, герой — нет
+	if swing_t > 0.0 and CFG.hero_attack_move < 1.0:
+		spd *= CFG.hero_attack_move
 	var hvel := wish * spd + knock
 	if dodge_t > 0.0:
 		# рывок уворота: быстро в начале, к концу гаснет
@@ -508,10 +514,10 @@ func _physics_process(delta: float) -> void:
 	if captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_attack()
 	_bld_update(delta)
-	if swing_pending and swing_t < 0.78:
+	if swing_pending and swing_t <= 1.0 - CFG.hero_hit_moment:
 		swing_pending = false
 		_do_melee_hit()
-	swing_t = maxf(0.0, swing_t - delta * 2.2 * _hero_k())
+	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _hero_k())
 
 	_q = Time.get_ticks_usec()
 	_update_flow(delta)
@@ -609,6 +615,7 @@ func _process(_d: float) -> void:
 	_tp_update(_d)
 	call("_hero_portrait_tick")
 	call("_test_tick")
+	call("_lab_tick", _d)
 	call("_pet_tick", _d)
 	call("_hero_anim_tick", _d)
 	_q = _pf("герой 3-е лицо (скелет)", _q)

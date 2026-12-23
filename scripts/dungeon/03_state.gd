@@ -294,5 +294,9 @@ var tp_dist := 0.0           # текущее расстояние камеры 
 
 
 # игра идёт: обычный режим или открыт инвентарь, а в game_config включено inv_live (окна без паузы, как в WoW)
+var lab_run := false    # игра идёт и при открытом «Пульте» (12d_lab.gd)
+var lab_still := false  # «враги стоят» (пульт)
+var lab_speed := 1.0    # скорость игры (пульт)
+
 func _live() -> bool:
-	return scr == "play" or (scr == "inv" and CFG.inv_live)
+	return scr == "play" or (scr == "inv" and CFG.inv_live) or (scr == "lab" and lab_run)

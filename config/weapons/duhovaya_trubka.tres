@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Духовая трубка"
+gender = "f"
+icon = "wand"
+kind = "bow"
+damage = 2.5
+cooldown = 0.5
+stamina = 4.0
+shot_speed = 30.0
+no_ammo = true
+poison = true

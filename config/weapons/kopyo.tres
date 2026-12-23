@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Копьё"
+gender = "n"
+icon = "spear"
+damage = 9.0
+cooldown = 0.82
+stamina = 13.0
+reach = 3.5
+arc = 0.8

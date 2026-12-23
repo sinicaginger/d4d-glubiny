@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Арбалет"
+icon = "crossbow"
+kind = "bow"
+damage = 15.0
+cooldown = 1.6
+stamina = 8.0
+shot_speed = 42.0
+pierce = 1

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Длинный лук"
+icon = "bow"
+kind = "bow"
+damage = 10.0
+cooldown = 1.1
+stamina = 10.0
+shot_speed = 34.0
+pierce = 1

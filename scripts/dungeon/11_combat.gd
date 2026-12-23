@@ -31,8 +31,8 @@ func _attack() -> void:
 	var typ: String = w.get("type", "melee")
 	if typ == "builder":
 		return   # строительный жезл работает в 11b_builder.gd (держать кнопки)
-	var dmg: float = float(w["dmg"]) + float(level - 1) * 0.5
-	var rate: float = maxf(0.3, float(S.get("rate", 1.0)))
+	var dmg: float = (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage
+	var rate: float = maxf(0.3, float(S.get("rate", 1.0))) * CFG.hero_attack_speed
 	var dir := _aim_dir()
 	var from := _eye() + dir * 0.6 + Vector3(0, -0.15, 0)
 	match typ:
@@ -53,7 +53,7 @@ func _attack() -> void:
 			_noise_at(player.global_position, 6.0)
 			Audio.play("shoot", player.global_position)
 		"bow":
-			var sc: float = w["stam"]
+			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina
 			if stamina < sc:
 				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
 				attack_cd = 0.3
@@ -74,7 +74,7 @@ func _attack() -> void:
 			_fire(from, dir, float(w["speed"]), dmg, Color(0.85, 0.88, 0.95) if knives else Color(0.95, 0.9, 0.7), 0.6, "arrow",
 				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)), extra)
 		_:
-			var cost: float = w["stam"]
+			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina
 			if stamina < cost * 0.4:
 				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
 				attack_cd = 0.4
@@ -89,6 +89,7 @@ func _attack() -> void:
 				combo_last = now + int((attack_cd / _hero_k() + CFG.combo_window) * 1000.0)
 			swing_t = 1.0
 			swing_pending = true
+			_hero_lunge(float(w.get("reach", 2.0)) * CFG.hero_reach)
 			Audio.play("swing", player.global_position)
 
 func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size: float, elem: String, pierce: int, spread: float, n: int, extra: Dictionary = {}) -> void:
@@ -105,17 +106,43 @@ func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size
 		var big := float(S.get("big", 1.0))
 		_spawn_proj(from, d, spd, true, dmg * (1.0 if n == 1 else 0.8), col, size * big, ex)
 
+# шаг к врагу при ударе (game_config hero_lunge): захваченная цель или ближайший враг впереди, до которого чуть не достать
+func _hero_lunge(reach: float) -> void:
+	if CFG.hero_lunge <= 0.0 or not player.is_on_floor() or riding or dodge_t > 0.0:
+		return
+	var pp := player.global_position
+	var look := _look_flat()
+	var best := INF
+	var to := Vector3.ZERO
+	for e: Dictionary in enemies:
+		var en: Variant = e["node"]
+		if not is_instance_valid(en) or not (en as Node3D).visible:
+			continue
+		var d := (en as Node3D).global_position - pp
+		if absf(d.y) > 2.0:
+			continue
+		d.y = 0.0
+		var gap := d.length() - float(e["rad"]) - reach * 0.7
+		if gap > CFG.hero_lunge + reach * 0.3 or look.dot(d.normalized()) < 0.5:
+			continue
+		var score := gap - (100.0 if is_same(e, lock_e) else 0.0)
+		if score < best and _los(pp, (en as Node3D).global_position + Vector3(0, float(e["h"]) * 0.5, 0)):
+			best = score
+			to = d.normalized() * clampf(gap, 0.0, CFG.hero_lunge)
+	if to.length() > 0.05:
+		knock += to.normalized() * sqrt(2.0 * 14.0 * to.length())   # knock гаснет на 14 м/с за секунду
+
 func _do_melee_hit() -> void:
 	var w := _weapon()
 	if String(w.get("type", "melee")) != "melee" or not w.has("reach"):
 		return
-	var reach: float = w["reach"]
-	var arc: float = w.get("arc", 0.45)
-	var dmg: float = float(w["dmg"]) + float(level - 1) * 0.5
+	var reach: float = float(w["reach"]) * CFG.hero_reach
+	var arc: float = float(w.get("arc", 0.45)) - CFG.hero_arc_wide
+	var dmg: float = (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage
 	var stun: float = w.get("stun", 0.0)
 	dmg *= 1.0 + float(S.get("melee", 0.0))
 	var ench: String = w.get("ench", "")
-	var push := 6.0 * float(w.get("push", 1.0))
+	var push := 6.0 * float(w.get("push", 1.0)) * CFG.hero_push
 	var boom_every := int(w.get("boom", 0))
 	if combo_step == 2 and CFG.combo_enabled and CFG.combo_window > 0.0:   # завершающий удар серии
 		dmg *= CFG.combo_finisher

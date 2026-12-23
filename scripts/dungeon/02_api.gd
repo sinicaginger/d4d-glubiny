@@ -68,7 +68,10 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 func _noise_at(p: Vector3, radius: float) -> void:
 	pass  # → 10_enemies.gd
 
-func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
+func _lab_note(what: String, e: Dictionary, v := 0.0) -> void:
+	pass  # → 12d_lab.gd
+
+func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	return {}  # → 10_enemies.gd
 
 func _summon(pos: Vector3, kind: String, n: int) -> void:

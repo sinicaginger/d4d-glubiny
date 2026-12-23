@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Посох яда"
+icon = "staff"
+kind = "magic"
+damage = 5.0
+cooldown = 0.55
+shot_speed = 18.0
+mana = 6.0
+element = "poison"

@@ -4,15 +4,15 @@ extends Resource
 ## Враг. Цифры — на первом этаже; дальше они растут (см. difficulty в game_config).
 
 @export var id := "rat"                          ## id, на который ссылаются биомы и уровни
-@export var title := "Пещерная крыса"
-@export var hp := 6.0
-@export var damage := 3.0
-@export var speed := 3.4                         ## м/с
+@export var title := "Пещерная крыса"            ## имя врага
+@export var hp := 6.0                            ## здоровье на первом уровне
+@export var damage := 3.0                        ## урон за удар на первом уровне
+@export var speed := 3.4                         ## скорость ходьбы, м/с
 @export var reach := 1.3                         ## дальность атаки (больше 5 — стреляет)
 @export var windup := 0.4                        ## замах перед ударом, с
 @export_range(0.0, 0.9, 0.05) var armor := 0.0   ## доля поглощённого урона
-@export var xp := 3
-@export var gold := 1
+@export var xp := 3                              ## опыт за победу
+@export var gold := 1                            ## золото за победу
 
 @export_group("Где встречается")
 ## в каких биомах появляется сам, без правки биомов: crypt, shroom, flooded, forge, abyss, forest.
@@ -41,10 +41,10 @@ extends Resource
 @export_group("Выстрел")
 ## для ai = ranged и caster: держат дистанцию и стреляют
 @export_range(2.0, 20.0, 0.5) var keep_distance := 8.0
-@export_range(1.0, 30.0, 0.5) var shot_speed := 10.0
+@export_range(1.0, 30.0, 0.5) var shot_speed := 10.0 ## скорость снаряда, м/с
 @export_range(1, 9) var shots := 1                   ## снарядов за выстрел (веером)
-@export_range(0.2, 3.0, 0.05) var shot_size := 0.8
-@export var shot_color := Color(0.9, 0.8, 0.5)
+@export_range(0.2, 3.0, 0.05) var shot_size := 0.8 ## размер снаряда
+@export var shot_color := Color(0.9, 0.8, 0.5)   ## цвет снаряда
 ## arrow — стрела (её можно подобрать), burn — поджигает, poison — травит, slow — замедляет, homing — летит за героем
 @export_enum("none", "arrow", "burn", "poison", "slow", "homing") var shot_effect := "none"
 
@@ -53,7 +53,7 @@ extends Resource
 @export_enum("none", "blink", "summon", "ring", "spray") var skill := "none"
 @export var skill_cooldown := Vector2(3.0, 5.0)      ## от и до, секунд
 @export var summon_id := "skeleton"                  ## кого призывает (id врага)
-@export_range(1, 6) var summon_count := 2
+@export_range(1, 6) var summon_count := 2        ## сколько призывает за раз
 
 @export_group("Смерть")
 ## explode — взрыв; spores — облако спор; split — делится на двух маленьких
@@ -92,7 +92,7 @@ extends Resource
 @export_range(0.4, 2.5, 0.05) var model_head := 1.0   ## размер головы
 @export_range(0.3, 2.5, 0.05) var model_legs_len := 1.0   ## длина ног
 @export_range(0, 12) var model_legs := 0              ## сколько лап (0 — как у формы: зверь 4, паук 8)
-@export_enum("Нет", "Уши", "Рога") var model_horns := 0
+@export_enum("Нет", "Уши", "Рога") var model_horns := 0 ## уши или рога
 @export var model_tail := false                       ## хвост
 @export_range(6, 40) var model_voxels := 14           ## кубиков на рост (больше — мельче кубики, подробнее)
 

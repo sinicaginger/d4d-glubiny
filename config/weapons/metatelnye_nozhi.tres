@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Метательные ножи"
+gender = "p"
+icon = "dagger"
+kind = "bow"
+damage = 4.0
+cooldown = 0.45
+stamina = 5.0
+shot_speed = 24.0
+fan = 3
+no_ammo = true

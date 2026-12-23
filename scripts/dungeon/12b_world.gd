@@ -65,7 +65,7 @@ func _hero_save() -> void:
 	if not (sv.get("heroes") is Dictionary):
 		sv["heroes"] = {}
 	var h := {
-		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(inv), "equip": _plain(equip),
+		"level": level, "xp": xp, "hp": player_hp, "inv": _plain(call("_lab_own_inv")), "equip": _plain(equip),
 		"relics": relics.duplicate(), "quests": _plain(quests), "board": _plain(quest_board), "quest_log": _plain(quest_log),
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
@@ -161,6 +161,7 @@ func _hero_load_self(h: Dictionary) -> void:
 			si.insert(6, {})
 	for i in INV_SIZE:
 		inv[i] = (si[i] as Dictionary).duplicate(true) if i < si.size() and si[i] is Dictionary else {}
+	_weapon_sync_all()   # числа оружия поменялись в config/weapons — у найденного тоже
 	equip = (h.get("equip", {}) as Dictionary).duplicate(true)
 	if equip.has("shield"):
 		_shield_look(equip["shield"])

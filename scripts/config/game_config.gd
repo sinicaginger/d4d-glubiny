@@ -4,20 +4,20 @@ extends Resource
 ## ВСЕ НАСТРОЙКИ ИГРЫ. Открой res://config/game_config.tres — всё правится в инспекторе.
 
 @export_group("Герой")
-@export var move_speed := 4.3
-@export var sprint_mult := 1.55
+@export var move_speed := 4.3                    ## скорость ходьбы, м/с
+@export var sprint_mult := 1.55                  ## во сколько раз быстрее бег
 @export var sprint_cost := 20.0                  ## выносливость в секунду бега (100 выносливости — 5 с бега)
-@export var base_hp := 30.0
-@export var max_stamina := 100.0
-@export var stamina_regen := 15.0
-@export var base_mana := 40.0
-@export var mana_regen := 3.0
-@export var mouse_sensitivity := 0.0022
-@export var start_gold := 40
+@export var base_hp := 30.0                      ## здоровье героя на старте
+@export var max_stamina := 100.0                 ## запас выносливости
+@export var stamina_regen := 15.0                ## выносливости возвращается в секунду
+@export var base_mana := 40.0                    ## запас маны на старте
+@export var mana_regen := 3.0                    ## маны возвращается в секунду
+@export var mouse_sensitivity := 0.0022          ## чувствительность мыши
+@export var start_gold := 40                     ## золота на старте
 @export var start_arrows := 30                    ## стрел в колчане у лучника/на старте с луком
 
 @export_group("Движение и падения")
-@export var gravity := 20.0
+@export var gravity := 20.0                      ## сила тяжести: больше — прыжок короче, падение быстрее
 @export var jump_velocity := 6.6                  ## прыжок ≈ 1.1 м — хватает, чтобы залезть на уступ в 1 м
 @export var step_height := 0.65                   ## на такие ступеньки герой заходит сам
 @export var climb_speed := 3.2                    ## скорость на лестницах и лианах
@@ -270,9 +270,9 @@ extends Resource
 ## или нарисованные кодом (цвет одежды — по классу)
 
 @export_group("Сложность")
-@export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 2.2
-@export_range(0.1, 5.0, 0.05) var enemy_damage_mult := 1.5
-@export_range(0.1, 3.0, 0.05) var enemy_speed_mult := 1.25
+@export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 2.2 ## здоровье всех врагов умножается на это
+@export_range(0.1, 5.0, 0.05) var enemy_damage_mult := 1.5 ## урон всех врагов умножается на это
+@export_range(0.1, 3.0, 0.05) var enemy_speed_mult := 1.25 ## скорость всех врагов умножается на это
 ## враг идёт не медленнее этой доли шага героя (0.6 при шаге 5.3 — 3.2 м/с); быстрые остаются быстрыми.
 ## Шагом от погони не уйти, бегом — пока хватает выносливости
 @export_range(0.0, 1.2, 0.05) var enemy_min_speed := 0.6
@@ -281,14 +281,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var enemy_damage_per_floor := 0.3   ## +30% урона врагов за уровень — вслед за здоровьем героя
 ## враг старше тебя (как в WoW): за каждый уровень разницы сверх level_gap_free —
 ## твой урон по нему меньше на level_gap_dmg, его урон по тебе больше на level_gap_hurt (считается до level_gap_max уровней)
-@export_range(0.0, 0.3, 0.01) var level_gap_dmg := 0.1
-@export_range(0.0, 0.5, 0.01) var level_gap_hurt := 0.12
+@export_range(0.0, 0.3, 0.01) var level_gap_dmg := 0.1   ## твой урон по старшему врагу: минус столько за каждый уровень разницы
+@export_range(0.0, 0.5, 0.01) var level_gap_hurt := 0.12   ## его урон по тебе: плюс столько за каждый уровень разницы
 @export_range(0, 5) var level_gap_free := 1                ## разница до стольких уровней — без поправки
-@export_range(1, 30) var level_gap_max := 10
+@export_range(1, 30) var level_gap_max := 10   ## дальше этой разницы уже не растёт
 @export_range(0.05, 1.0, 0.05) var level_gap_min := 0.15   ## урон по старшему врагу не меньше этой доли
 @export_range(1.0, 50.0, 0.5) var armor_k := 10.0                ## броня: урон × k / (k + броня), k растёт с уровнем врага (+16% за уровень, как вещи)
 @export_range(0.0, 1.0, 0.01) var armor_k_per_level := 0.16      ## на сколько k растёт за уровень врага (0 = броня одинакова против всех)
-@export_range(0.0, 5.0, 0.05) var gold_mult := 1.0
+@export_range(0.0, 5.0, 0.05) var gold_mult := 1.0 ## всё золото умножается на это
 @export var compass_after_sec := 50.0             ## через сколько секунд на этаже появляется компас
 @export var hunters := true                       ## стаи охотников, если долго бродишь
 
@@ -412,8 +412,8 @@ extends Resource
 @export var cave_exit_light := 3.0   ## яркость света из этого проёма
 @export var sit_enabled := true                           ## X — сесть на землю и отдохнуть (модель со скелетом садится)
 @export_range(0.0, 10.0, 0.25) var sit_regen := 1.5        ## сидя: здоровья в секунду (выносливость — вдвое быстрее)
-@export var lock_on := true
-@export_range(5.0, 40.0, 1.0) var lock_range := 20.0
+@export var lock_on := true                      ## можно брать врага в захват
+@export_range(5.0, 40.0, 1.0) var lock_range := 20.0 ## на каком расстоянии берётся захват, м
 ## камера при захвате цели (Z, вид от третьего лица): уходит за плечо и чуть выше, чтобы враг не прятался за головой
 @export_range(-2.5, 2.5, 0.05) var lock_cam_side := 1.1     ## вбок, м (+ вправо)
 @export_range(0.0, 3.0, 0.05) var lock_cam_height := 0.7    ## выше, м
@@ -426,10 +426,45 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var lock_mouse := 0.0          ## мышь при захвате цели: 0 — камера стоит на цели, мышь её не сдвигает; 1 — крутится как обычно
 @export_range(12, 96) var lock_mark_size := 30                ## треугольник над целью: размер
 @export_range(0, 16) var lock_mark_outline := 3               ## его обводка (0 — без обводки)
-@export var lock_mark_color := Color(1.0, 0.45, 0.35)
+@export var lock_mark_color := Color(1.0, 0.45, 0.35) ## цвет метки захвата
 ## Тяжёлые удары врагов: долгий красный замах, щитом не отбить — только увернуться
 @export_range(0.0, 1.0, 0.01) var heavy_chance := 0.25
-@export_range(1.0, 3.0, 0.05) var heavy_damage := 1.8
+@export_range(1.0, 3.0, 0.05) var heavy_damage := 1.8 ## сильный удар: во сколько раз больнее обычного
+
+@export_group("Бой: удар героя, щит, пинок")
+## Числа самого оружия — config/weapons/*.tres (WeaponDef). Здесь — общее для всех ударов героя
+@export_range(0.1, 5.0, 0.05) var hero_damage := 1.0          ## урон героя (×)
+@export_range(0.3, 3.0, 0.05) var hero_attack_speed := 1.0    ## как часто можно бить и стрелять (×)
+@export_range(0.5, 3.0, 0.05) var hero_reach := 1.0           ## дальность удара ближнего боя (×)
+@export_range(-0.5, 1.0, 0.05) var hero_arc_wide := 0.0       ## взмах шире (+) или уже (−), чем у оружия
+@export_range(0.0, 3.0, 0.05) var hero_attack_stamina := 1.0  ## сколько выносливости стоит удар и выстрел (×)
+@export_range(0.0, 4.0, 0.05) var hero_push := 1.0            ## насколько удар отбрасывает врага (×)
+@export_range(0.5, 6.0, 0.1) var hero_swing_speed := 2.2      ## скорость самого взмаха (больше — резче)
+@export_range(0.0, 0.9, 0.02) var hero_hit_moment := 0.22     ## в какой доле взмаха удар попадает (0 — сразу по нажатию)
+## Шаг к врагу при ударе (как в BotW): герой сам дотягивается до ближайшей цели впереди. 0 — выкл, бьёт с места
+@export_range(0.0, 5.0, 0.1) var hero_lunge := 0.0            ## на сколько метров герой подскакивает к врагу при ударе
+@export_range(0.0, 1.0, 0.05) var hero_attack_move := 1.0     ## скорость ходьбы во время взмаха (1 — не замедляется, 0 — стоит)
+@export_range(1.0, 5.0, 0.1) var hero_crit_damage := 2.0      ## урон критического удара (×)
+@export_range(1.0, 5.0, 0.1) var hero_sneak_damage := 1.5     ## урон по врагу, который тебя ещё не заметил (×)
+@export_range(1.0, 8.0, 0.1) var hero_sleep_damage := 2.5     ## урон по спящему (×)
+@export_range(0.0, 0.8, 0.01) var parry_window := 0.22        ## парирование: щит поднят не раньше чем за столько секунд до удара (0 — выкл)
+@export_range(0.0, 5.0, 0.1) var parry_stun := 1.6            ## сколько враг оглушён после парирования, с
+@export_range(0.0, 8.0, 0.1) var block_cost := 2.4            ## выносливости за блок (× урона удара)
+@export_range(0.0, 4.0, 0.1) var guard_break_time := 1.0      ## щит пробит (кончились силы): столько секунд не поднять, с
+@export_range(0.0, 2.0, 0.05) var hurt_iframes := 0.3         ## после полученного удара неуязвим, с
+@export_range(0.0, 15.0, 0.5) var hurt_knock := 4.0           ## насколько героя отбрасывает от удара
+@export_range(0.1, 3.0, 0.05) var kick_cooldown := 0.7        ## пинок (V): пауза, с
+@export_range(0.0, 50.0, 1.0) var kick_cost := 10.0           ## пинок: выносливость
+@export_range(0.0, 30.0, 0.5) var kick_push := 11.0           ## пинок: отбрасывание
+@export_range(0.0, 3.0, 0.05) var kick_stun := 0.7            ## пинок: оглушение, с
+@export_range(0.3, 3.0, 0.05) var enemy_windup_mult := 1.0    ## замах врагов (×): больше — дольше видно удар, легче увернуться
+@export_range(0.0, 3.0, 0.05) var enemy_recover_mult := 1.0   ## передышка врага после его удара (×): больше — дольше можно бить в ответ
+
+@export_group("Пульт экспериментов")
+## Окно прямо в игре (клавиша lab_key): ползунки боя, врагов и оружия, вызов врагов, замеры. Только при запуске из редактора
+@export var lab_on := true
+@export var lab_key := "P"                        ## открыть и закрыть пульт
+@export var lab_repeat_key := "O"                 ## повторить бой: те же враги перед тобой, здоровье полное
 
 @export_group("Разрушаемые стены")
 @export var destructible_walls := true            ## стены из вокселей можно разбивать

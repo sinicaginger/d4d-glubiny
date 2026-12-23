@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Посох бури"
+icon = "staff"
+kind = "magic"
+damage = 12.0
+cooldown = 1.3
+shot_speed = 10.0
+mana = 16.0
+element = "storm"

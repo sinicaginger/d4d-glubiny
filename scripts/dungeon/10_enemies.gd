@@ -215,13 +215,15 @@ func _gap_k(elv: int, per: float, to_enemy: bool) -> float:
 func _edmg_k(lv: int) -> float:
 	return 1.0 + CFG.enemy_damage_per_floor * float(maxi(0, lv - 1))
 
-func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
+# lvl > 0 — уровень задан (пульт), иначе — уровень этажа или земли
+func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
+	var fl := lvl if lvl > 0 else floor_level
 	# не внутри сундука, бочки, торговца, лестницы (мимик — нарочно на месте сундука)
 	if kind != "mimic" and _has_prop(_cell_of(pos)):
 		var sc := _spot_near(_cell_of(pos), false)
 		if sc.x >= 0:
 			pos = _cc(sc)
-	var mult := _ehp_k(floor_level) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
+	var mult := _ehp_k(fl) * (1.0 + float(S.get("ehp", 0.0))) * CFG.enemy_hp_mult
 	var e: Dictionary = {"kind": kind, "state": "idle", "aggro": false, "cd": randf_range(0.5, 1.5), "tt": 0.0,
 		"vel": Vector3.ZERO, "home": pos, "wander": pos, "wander_t": randf() * 3.0, "ph": randf() * 6.0,
 		"stun": 0.0, "think": randf() * 0.4, "y": 0.0, "rad": 0.4, "burn_t": 0.0, "burn_tick": 0.0, "slow_t": 0.0,
@@ -242,7 +244,7 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 		push_warning("Враг не найден в game_config: " + kind)
 		st = {"hp": 10.0, "dmg": 4.0, "speed": 2.5, "reach": 1.5, "windup": 0.6, "xp": 5, "gold": 2, "name": kind}
 	st["hp"] = float(st["hp"]) * mult
-	st["dmg"] = float(st["dmg"]) * _edmg_k(floor_level) * CFG.enemy_damage_mult
+	st["dmg"] = float(st["dmg"]) * _edmg_k(fl) * CFG.enemy_damage_mult
 	# не медленнее доли шага героя (game_config → «Сложность» → enemy_min_speed): от врага не уйти просто шагом
 	st["speed"] = maxf(float(st["speed"]) * CFG.enemy_speed_mult, CFG.move_speed * CFG.enemy_min_speed)
 	e.merge(st, true)
@@ -368,13 +370,13 @@ func _spawn_enemy(pos: Vector3, kind: String) -> Dictionary:
 	root.position = Vector3(pos.x, g + by, pos.z)
 	world_root.add_child(root)
 	e["node"] = root
-	e["lvl"] = floor_level
-	if world_on and surface and _wdef().level_by_distance:
+	e["lvl"] = fl
+	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
 		var dl := _land_level(_cell_of(pos))   # поле: уровень по месту (дальше от дома — сильнее)
-		if dl > floor_level:
+		if dl > fl:
 			e["lvl"] = dl
-			var k := _ehp_k(dl) / _ehp_k(floor_level)
-			var kd := _edmg_k(dl) / _edmg_k(floor_level)
+			var k := _ehp_k(dl) / _ehp_k(fl)
+			var kd := _edmg_k(dl) / _edmg_k(fl)
 			e["hp"] = float(e["hp"]) * k
 			e["max_hp"] = float(e["max_hp"]) * k
 			e["dmg"] = float(e["dmg"]) * kd
@@ -601,13 +603,13 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 		dmg *= 1.0 + (1.0 - player_hp / max_hp) * 0.8
 	var is_crit := randf() < crit
 	if is_crit:
-		dmg *= 2.0
+		dmg *= CFG.hero_crit_damage
 	Audio.play("crit" if is_crit else "hit", (e["node"] as Node3D).global_position)
 	if bool(e.get("dormant", false)):
-		dmg *= 2.5   # удар по спящему
+		dmg *= CFG.hero_sleep_damage   # удар по спящему
 		_wake(e)
 	elif not bool(e["aggro"]):
-		dmg *= 1.5
+		dmg *= CFG.hero_sneak_damage
 		_alert(e)
 	# щитоносец: спереди почти неуязвим — заходи сбоку, бей пинком или стреляй в спину
 	if String(e["ai"]) == "guard" and float(e.get("guard_down", 0.0)) <= 0.0:
@@ -624,6 +626,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	if float(e.get("stg_t", 0.0)) > 0.0:
 		dmg *= CFG.stagger_damage
 	e["hp"] = float(e["hp"]) - dmg
+	_lab_note("hit", e, dmg)
 	_stagger_add(e, dmg, (1.6 if stun > 0.3 else 1.0) * (1.5 if _flurry_on() else 1.0))
 	e["plate_t"] = CFG.plate_hp_time
 	if e.has("brain"):
@@ -673,6 +676,8 @@ func _kill_enemy(i: int) -> void:
 		(e["brain"] as EnemyBrain).on_death(EnemyHandle.new(self, e))
 	var en: Node3D = e["node"]
 	var pos := _ground(en.global_position)
+	var lab := e.has("lab")   # вызван из пульта: без добычи, опыта и заданий
+	_lab_note("kill", e)
 	kills += 1
 	Audio.play("kill", pos)
 	if e.has("fboss"):
@@ -685,17 +690,20 @@ func _kill_enemy(i: int) -> void:
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
 	var roll := randf()
-	if roll < CFG.enemy_heal_drop + float(S.get("luck", 0.0)) * 0.3:
+	if lab:
+		pass
+	elif roll < CFG.enemy_heal_drop + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_heal())
 	elif roll < CFG.enemy_heal_drop + 0.04 + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_potion())
-	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell:
+	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell and not lab:
 		_drop_item(pos + Vector3(0.3, 0, 0), _make_arrows(randi_range(2, 5)))
 	if bool(S.get("whisper", false)):
 		mana = minf(max_mana, mana + 6.0)
 	var kind: String = e["kind"]
-	_quest_on_kill(kind)
-	_mat_drop(kind, pos)
+	if not lab:
+		_quest_on_kill(kind)
+		_mat_drop(kind, pos)
 	if bool(e.get("key", false)):
 		floor_key = true
 		_say("Ключ от люка у тебя — спуск открыт", 3.0)
@@ -723,13 +731,18 @@ func _kill_enemy(i: int) -> void:
 		for s in [-0.5, 0.5]:
 			var ne: Dictionary = _spawn_enemy(pos + Vector3(s, 0, 0), kind)
 			ne["small"] = true
+			if lab:
+				ne["lab"] = true
+				ne["xp"] = 0
+				ne["gold"] = 0
 			ne["hp"] = float(ne["hp"]) * 0.35
 			ne["aggro"] = true
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
-	if CFG.log_kills and not e.has("small"):
+	if CFG.log_kills and not e.has("small") and not lab:
 		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
-	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())))
-	_prog_kill(e)
+	if not lab:
+		_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())))
+		_prog_kill(e)
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
 	enemies.remove_at(i)
@@ -827,7 +840,7 @@ func _xp_need() -> int:
 	return CFG.xp_base + int(round(CFG.xp_step * pow(float(level), CFG.xp_pow)))
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
-	if not _live() or (CFG.test_on and CFG.god_immortal):
+	if not _live():
 		return
 	if dodge_t > 0.0 and dodge_age <= CFG.dodge_iframes:
 		# в рывке неуязвим; увернулся в последний миг от удара врага — шквал
@@ -851,8 +864,9 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		to_src.y = 0.0
 		var look := _look_flat()
 		if look.dot(to_src.normalized()) >= cos(deg_to_rad(float(sh["angle"]) * 0.5)):
-			if block_t < 0.22 and not src.is_empty():
-				src["stun"] = 1.6
+			if block_t < CFG.parry_window and not src.is_empty():
+				_lab_note("parry", src)
+				src["stun"] = CFG.parry_stun
 				src["state"] = "chase"
 				src["vel"] = -to_src.normalized() * 5.0
 				_popup(player.global_position + look * 1.2 + Vector3(0, 0.8, 0), "ПАРИРОВАНИЕ", Color(0.5, 1.0, 1.0))
@@ -860,7 +874,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 				_burst(player.global_position + look * 0.9 + Vector3(0, 0.6, 0), Color(1.0, 1.0, 0.7), 10, 4.0)
 				shake = maxf(shake, 0.15)
 				return
-			var cost := amount * 2.4 * float(sh["smult"])
+			var cost := amount * CFG.block_cost * float(sh["smult"])
 			if stamina >= cost:
 				stamina -= cost
 				amount *= 1.0 - float(sh["block"])
@@ -874,7 +888,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 					return
 			else:
 				stamina = 0.0
-				guard_break = 1.0
+				guard_break = CFG.guard_break_time
 				blocking = false
 				amount *= 0.7
 				_say("Щит пробит!", 1.2)
@@ -885,19 +899,22 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	dmg *= _gap_k(alv, CFG.level_gap_hurt, false)
 	if timed.has("berserk"):
 		dmg *= 1.5
-	player_hp -= dmg
+	_lab_note("hurt", src, dmg)
+	# бессмертие (тест): удар прошёл как обычно — блок, парирование, уворот и отброс работают, — но здоровье цело
+	if not (CFG.test_on and CFG.god_immortal):
+		player_hp -= dmg
 	if CFG.log_damage:
 		var who := String(src.get("name", last_hit_by)) if not src.is_empty() else last_hit_by
 		if who == "":
 			who = "что-то"
 		_log_sum("hurt:" + who, dmg, who.left(1).to_upper() + who.substr(1) + ": −%d здоровья", Color(1.0, 0.55, 0.5))
-	iframes = 0.3
+	iframes = CFG.hurt_iframes
 	hurt_flash = 0.6
 	shake = maxf(shake, 0.3)
 	Audio.play("hurt", player.global_position)
 	var kb := player.global_position - from_pos
 	kb.y = 0.0
-	knock += kb.normalized() * 4.0
+	knock += kb.normalized() * CFG.hurt_knock
 	if player_hp <= 0.0:
 		if int(S.get("revive", 0)) > 0:
 			S["revive"] = int(S["revive"]) - 1
@@ -1090,6 +1107,8 @@ func _update_enemies(delta: float) -> void:
 		e["orb_cd"] = maxf(0.0, float(e["orb_cd"]) - delta)
 		e["dodge_cd"] = float(e["dodge_cd"]) - delta
 		_stagger_tick(e, delta)
+		if float(e["hp"]) <= 0.0 and e.has("lab_dummy") and not bool(e.get("fell", false)):
+			e["hp"] = e["max_hp"]   # манекен не умирает
 		if float(e["hp"]) <= 0.0:
 			_kill_enemy(i)
 			continue
@@ -1173,7 +1192,13 @@ func _update_enemies(delta: float) -> void:
 		if invis and bool(e["aggro"]):
 			e["aggro"] = false
 		e["think"] = float(e["think"]) - delta
-		if not bool(e["aggro"]):
+		if lab_still or e.has("lab_dummy"):
+			if String(e["state"]) != "chase" and String(e["state"]) != "idle":
+				e["state"] = "chase"
+				e["token"] = false
+				spr.scale = Vector3.ONE
+				spr.modulate = e["base_mod"]
+		elif not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
 				if dist < float(e["sight"]) * CFG.enemy_sight_mult and _los(pos + Vector3(0, 1, 0), pp):
@@ -1386,7 +1411,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 			var bm: Color = e["base_mod"]
 			spr.modulate = (Color(1.0, 0.25, 0.2, bm.a) if heavy else Color(1.0, 0.95, 0.5, bm.a)) if on else bm
 			var grow := (0.2 if heavy else 0.08) if ai != "exploder" else 0.35
-			spr.scale = Vector3.ONE * (1.0 + grow * (1.0 - float(e["tt"]) / maxf(0.01, float(e["windup"]))))
+			spr.scale = Vector3.ONE * (1.0 + grow * (1.0 - float(e["tt"]) / maxf(0.01, float(e["windup"]) * CFG.enemy_windup_mult)))
 			if ai == "swarm":
 				pos = _emove(e, pos, -dir * 0.6 * delta)
 			# взрывник: отойди подальше — и он передумает (как крипер)
@@ -1401,7 +1426,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 				_enemy_strike(e, en, pos, dir, dist)
 				if String(e["state"]) == "windup":
 					e["state"] = "recover"
-					e["tt"] = 0.7 if ai != "swarm" else 0.45
+					e["tt"] = (0.7 if ai != "swarm" else 0.45) * CFG.enemy_recover_mult
 					e["token"] = false
 		"recover":
 			# «ударил — отскочил»: после удара враг отходит и заходит снова
@@ -1558,7 +1583,7 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 			return
 		shooters_now += 1
 		e["state"] = "windup"
-		e["tt"] = float(e["windup"])
+		e["tt"] = float(e["windup"]) * CFG.enemy_windup_mult
 	elif ai == "exploder" and dist < 2.3 and reachable:
 		e["state"] = "windup"
 		e["tt"] = 1.1
@@ -1574,11 +1599,11 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		e["pending_charge"] = true
 	elif (has_token or ai == "swarm") and dist < reach and reachable:
 		e["state"] = "windup"
-		e["tt"] = float(e["windup"])
+		e["tt"] = float(e["windup"]) * CFG.enemy_windup_mult
 		# тяжёлый удар: долгий красный замах, щитом не отбить — уворачивайся
 		e["heavy"] = ai != "swarm" and randf() < CFG.heavy_chance
 		if bool(e["heavy"]):
-			e["tt"] = float(e["windup"]) * 1.7
+			e["tt"] = float(e["windup"]) * 1.7 * CFG.enemy_windup_mult
 			Audio.play("enemy_windup", (e["node"] as Node3D).global_position)
 
 func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
@@ -1675,6 +1700,9 @@ func _summon(pos: Vector3, kind: String, n: int) -> void:
 		m["aggro"] = true
 		m["minion"] = true
 		m["gold"] = 0
+		if enemies.any(func(x: Dictionary) -> bool: return x.has("lab") and not is_same(x, m)):
+			m["lab"] = true   # призван в бою из пульта — тоже без опыта и добычи
+			m["xp"] = 0
 		_burst(_cc(c) + Vector3(0, 0.5, 0), Color(0.5, 1.0, 0.6), 10, 3.0)
 		cnt += 1
 
@@ -1801,7 +1829,7 @@ func _time_base() -> float:
 		return CFG.flurry_speed
 	if bool(get("air_aim")):
 		return CFG.bow_air_slow
-	return 1.0
+	return lab_speed
 
 func _dodge(dir: Vector3) -> void:
 	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing:
@@ -1822,6 +1850,7 @@ func _dodge(dir: Vector3) -> void:
 func _flurry_start(src: Dictionary) -> void:
 	flurry_until = Time.get_ticks_msec() + int(CFG.flurry_time * 1000.0)
 	Engine.time_scale = CFG.flurry_speed
+	_lab_note("dodge", src)
 	_log("Идеальный уворот!", Color(0.6, 0.9, 1.0))
 	if not src.is_empty():
 		src["stg"] = float(src.get("stg", 0.0)) + 0.35
