@@ -161,6 +161,15 @@ func _prog_xp_mul() -> float:
 func _prog_vs(_e: Dictionary) -> float:
 	return 1.0  # → 12c_progress.gd
 
+func _prog_hurt_mul() -> float:
+	return 1.0  # → 12d_skills.gd
+
+func _skills_clear() -> void:
+	pass  # → 12d_skills.gd
+
+func _hot_label(_i: int) -> String:
+	return ""  # → 12d_skills.gd
+
 func _prog_save(_h: Dictionary) -> void:
 	pass  # → 12c_progress.gd
 

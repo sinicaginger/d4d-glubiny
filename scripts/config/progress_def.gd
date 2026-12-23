@@ -6,7 +6,17 @@ extends Resource
 @export_range(0, 10) var stat_points := 2      ## очков характеристик за уровень
 @export_range(0, 5) var skill_points := 1      ## очков умений за уровень
 @export var stats: Array[StatDef] = []
-@export var skills: Array[SkillDef] = []
+@export var skills: Array[SkillDef] = []       ## общие умения (есть у всех); умения классов — config/skills/<класс>.tres
+@export_range(0, 5000, 5) var reset_gold := 0  ## сколько золота стоит «Сбросить умения» в окне (0 — бесплатно)
+@export_range(0.1, 2.0, 0.05) var skill_repeat_delay := 0.4   ## через сколько секунд умение срабатывает повторно (улучшения с b_repeat)
+@export_range(0.0, 1.0, 0.05) var skill_min_stamina := 0.5    ## какой доли цены по выносливости хватает, чтобы применить (как у удара: последний раз — в долг)
+
+@export_group("Вид дерева")
+@export var tree_cell := Vector2(140, 88)      ## шаг между узлами, px
+@export_range(32.0, 96.0, 1.0) var tree_node := 56.0   ## размер узла, px
+@export var tree_line := Color(1, 1, 1, 0.25)          ## линия: ещё не изучено
+@export var tree_line_on := Color(1.0, 0.85, 0.45)     ## линия и рамка изученного
+@export var tree_can := Color(0.6, 1.0, 0.65)          ## рамка узла, который можно взять сейчас
 
 @export_group("Бестиарий")
 ## Убиваешь врагов одного вида — растёт знание о них: каждые kills_step убийств — ступень, за ступень

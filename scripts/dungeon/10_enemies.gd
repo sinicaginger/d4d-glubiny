@@ -901,6 +901,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	dmg *= _gap_k(alv, CFG.level_gap_hurt, false)
 	if timed.has("berserk"):
 		dmg *= 1.5
+	dmg *= _prog_hurt_mul()   # умение «стойкость» (12d_skills.gd)
 	_lab_note("hurt", src, dmg)
 	# бессмертие (тест): удар прошёл как обычно — блок, парирование, уворот и отброс работают, — но здоровье цело
 	if not (CFG.test_on and CFG.god_immortal):

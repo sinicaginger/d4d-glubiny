@@ -359,7 +359,7 @@ func _init_inventory() -> void:
 		var w3 := _mk_slot(hb, Vector2(float(i) * 54.0, 0.0), 50.0, true)
 		(w3["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w3["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
-		(w3["hint"] as Label).text = str((i + 1) % 10)
+		(w3["hint"] as Label).text = _hot_label(i)
 		slot_w["inv:%d" % i] = w3
 	var dy := 52 + rows * 56 + 12
 	detail_label = _mk_label(Vector2(22, dy), 14, win, dark, false)

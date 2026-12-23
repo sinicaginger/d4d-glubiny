@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="HeroClassDef" format=3 uid="uid://b5sm7jh1173r2"]
 
 [ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="1_oqdfc"]
+[ext_resource type="Resource" path="res://config/skills/mage.tres" id="9_tree"]
 
 [resource]
 script = ExtResource("1_oqdfc")
@@ -12,3 +13,4 @@ start_weapons = Array[String](["Посох льда", "Жезл искр"])
 hp_bonus = -6.0
 mana_bonus = 30.0
 mana_regen_bonus = 1.0
+skill_tree = ExtResource("9_tree")

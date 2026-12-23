@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12c_progress.gd"
+extends "res://scripts/dungeon/12d_skills.gd"
 # ГЛУБИНЫ · подземелье · «Пульт экспериментов» (клавиша P, только при запуске из редактора)
 # Окно — scripts/ui/lab_panel.gd. Здесь: значения и их применение на ходу, запись в .tres, вызов врагов, замеры боя.
 # Настройки: game_config → «Пульт экспериментов». Цепочка файлов: … → 12c_progress → 12d_lab → 13_hud → …
