@@ -237,9 +237,18 @@ func _skill_do(sd: SkillDef, f: Dictionary, tgt: Dictionary, again: bool) -> boo
 				_say("Только с земли", 0.8)
 				return false
 			var dir := _skill_dir()
+			var far := reach
+			# враг захвачен (Z) или под прицелом — приземляемся рядом с ним, а не перелетаем
+			var le := _skill_target(reach + 1.0) if _lock_valid() or _wish_dir_now().length() < 0.1 else {}
+			if not le.is_empty():
+				var to := (le["node"] as Node3D).global_position - pp
+				to.y = 0.0
+				if to.length() > 0.1:
+					dir = to.normalized()
+					far = clampf(to.length() - float(le["rad"]) - 0.6, 0.0, reach)
 			vel_y = CFG.jump_velocity
 			var t := 2.0 * vel_y / maxf(1.0, CFG.gravity)
-			knock = dir * (reach / t + 7.0 * t)   # knock гаснет на 14 м/с² — с запасом на это
+			knock = dir * (far / t + 7.0 * t) if far > 0.3 else Vector3.ZERO   # knock гаснет на 14 м/с² — с запасом на это
 			iframes = maxf(iframes, 0.35)
 			_leap = {"sd": sd, "f": f, "t": 0.0}
 			Audio.play("jump", pp)
