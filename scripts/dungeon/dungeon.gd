@@ -617,6 +617,7 @@ func _process(_d: float) -> void:
 	call("_test_tick")
 	call("_pet_tick", _d)
 	call("_hero_anim_tick", _d)
+	call("_pv_tick", _d)
 	_q = _pf("герой 3-е лицо (скелет)", _q)
 	if not _orbit_on() and cam != null:
 		cam.basis = Basis()   # после свободной камеры у камеры оставался поворот — от первого лица всё косило
@@ -1074,6 +1075,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
 		mi.mesh = _tp_weapon_mesh(tex, mir)
+		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or not is_wpn
 	var holder: Node3D = hand if in_hand else back
@@ -1144,6 +1146,7 @@ func _tp_shield3d(model: Node) -> void:
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
 		mi.mesh = _tp_weapon_mesh(tex, false, CFG.shield_depth)
+		mi.set_meta("pv_name", _vs_name(tex))
 	var in_hand := blocking or CFG.shield_in_hand
 	var holder: Node3D = hand if in_hand else back
 	if surfing:
