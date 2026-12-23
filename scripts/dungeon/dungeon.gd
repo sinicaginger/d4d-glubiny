@@ -1009,7 +1009,7 @@ func _tp_build() -> void:
 		var lift := CFG.hero_model_offset_y
 		var look := _hero_look()   # config/hero_look.tres + то, что выбрано при создании героя
 		if model.has_method("drive") and look != null and CFG.hero_model == null:
-			HeroVox.apply(model, look, _vs_material(true), CFG.hero_sprites, CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))   # внешность из кубиков (config/hero_look.tres) или картинками частей
+			HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))   # внешность из кубиков (config/hero_look.tres) или картинками частей
 		if model.has_method("drive"):   # модель со скелетом (ProcRig): ноги сами на земле, корень — на уровне ступней
 			model.set("ignore", [player.get_rid()] as Array[RID])
 			if CFG.gait_from_config:

@@ -2421,7 +2421,7 @@ func _hero_relook() -> void:
 	var model := tp_root.get_node_or_null("Model")
 	var look := _hero_look()
 	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
-		HeroVox.apply(model, look, _vs_material(true), CFG.hero_sprites, CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
+		HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
 
 # камера спереди: герой в левой части экрана, справа — окно
 func _create_camera() -> void:
@@ -3028,7 +3028,7 @@ func _hero_anim_tick(delta: float) -> void:
 	if _hh_t <= 0.0 and OS.has_feature("editor"):
 		_hh_t = 0.5
 		_hero_hot_cfg()
-	if not CFG.hero_sprites or tp_root == null or not is_instance_valid(tp_root):
+	if not CFG.hero_spr() or tp_root == null or not is_instance_valid(tp_root):
 		return
 	var model := tp_root.get_node_or_null("Model")
 	if model == null:
@@ -3078,7 +3078,7 @@ func _hero_hot_cfg() -> void:
 			for k: String in ["hero_sprites", "hero_sprites_folder", "hero_sprites_vertical", "hero_sprites_pixel_art",
 					"hero_sprites_pixel_folder", "hero_sprites_aseprite", "hero_sprites_pixel", "hero_portrait_model",
 					"hero_sprites_depth", "hero_sprites_side_hold", "hero_sprites_side_by_body", "hero_sprites_tilt", "hero_sprites_high", "hero_sprites_low",
-					"pixel_view", "pixel_view_px", "pixel_view_hero", "pixel_view_mobs", "pixel_view_gear", "pixel_view_things", "pixel_view_npcs", "pixel_view_mount",
+					"pixel_view", "pixel_view_px", "pixel_view_mobs", "pixel_view_gear", "pixel_view_things", "pixel_view_npcs",
 					"pet_orbit", "pet_orbit_speed", "pet_height", "pet_color", "pet_size", "pet_glow", "pet_light", "pet_light_range"]:
 				if CFG.get(k) != nc.get(k):
 					CFG.set(k, nc.get(k))

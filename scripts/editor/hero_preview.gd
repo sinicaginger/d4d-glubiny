@@ -63,7 +63,7 @@ func _build() -> void:
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.9
 	var c := _cfg()
-	var spr := (c != null and c.hero_sprites) if mode == 0 else mode >= 2
+	var spr := (c != null and c.hero_spr()) if mode == 0 else mode >= 2
 	var pix := (c != null and c.hero_sprites_pixel_art) if mode == 0 else mode == 3
 	var folder := "res://sprites/hero_parts/"
 	var px := 0.0
