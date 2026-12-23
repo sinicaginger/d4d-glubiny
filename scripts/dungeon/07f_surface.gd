@@ -146,6 +146,8 @@ func _build_surface() -> void:
 	surf_marks.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
+	if hill_r > 0.0 and wd.hill_start_view:
+		start_cell = hill_look
 	var mb := Game.menu_bg   # фон главного меню: только природа — без домов, жителей, мобов и мест на карте
 	if not mb:
 		_surf_village()
@@ -183,6 +185,9 @@ func _build_surface() -> void:
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
 	fall_peak = player.position.y
+	if hill_r > 0.0 and wd.hill_start_view:
+		player.rotation.y = atan2(-hill_dir.x, -hill_dir.y)   # с края вершины — лицом к миру
+		orb_yaw = player.rotation.y   # и камера третьего лица — туда же
 	hunt_t = 1.0e9      # охотников на поверхности нет
 	cavein_t = 1.0e9    # обвалов тоже
 	if cave_from.x >= 0:
@@ -228,6 +233,7 @@ func _gen_surface_map() -> void:
 	bn.fractal_octaves = 2
 	village_cell = Vector2i(clampi(int(wd.home_pos.x * float(MAP_W)), 14, MAP_W - 15), clampi(int(wd.home_pos.y * float(MAP_H)), 14, MAP_H - 15))
 	tower_cell = Vector2i(-1, -1)
+	_hill_prep()
 	_zone_cache = []
 	_land_noise = FastNoiseLite.new()
 	_land_noise.seed = gen_rng.randi()
@@ -254,10 +260,14 @@ func _gen_surface_map() -> void:
 	var b0: SurfaceBiomeDef = bs[0]
 	var best_s := -INF
 	var home0 := village_cell
+	var hm0 := maxi(24, _hill_margin())   # гора целиком помещается на карте
+	if hill_r > 0.0:
+		home0 = Vector2i(clampi(home0.x, hm0, MAP_W - 1 - hm0), clampi(home0.y, hm0, MAP_H - 1 - hm0))
+		village_cell = home0
 	for cy in range(-36, 37, 4):
 		for cx in range(-36, 37, 4):
 			var cand := home0 + Vector2i(cx, cy)
-			if cand.x < 24 or cand.y < 24 or cand.x >= MAP_W - 24 or cand.y >= MAP_H - 24:
+			if cand.x < hm0 or cand.y < hm0 or cand.x >= MAP_W - hm0 or cand.y >= MAP_H - hm0:
 				continue
 			var dry := 0
 			for sy in range(-18, 19, 3):
@@ -430,6 +440,7 @@ func _gen_surface_map() -> void:
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
 			surf_hm[j * surf_hn + i] = lerpf(wd.village_height, surf_hm[j * surf_hn + i], t)
+	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
 	# высота клетки — как у земли в её центре; ниже воды — озеро
 	for y in MAP_H:
 		for x in MAP_W:
@@ -442,6 +453,237 @@ func _gen_surface_map() -> void:
 				liquid_lvl[c] = wd.water_level
 	start_cell = village_cell
 	feats.append({"kind": "hall", "center": village_cell, "rect": Rect2i(village_cell - Vector2i(3, 3), Vector2i(7, 7)), "dist": 0})
+
+# ───── ДЕРЕВНЯ НА ГОРЕ (world «Деревня на горе», галочка hill_village) ─────
+# Гора ставится поверх готового рельефа: плоская вершина, склон уступами, вокруг него — дорога вниз.
+# hill_r — радиус подножия в клетках; 0 — горы нет, и всё ниже (и уровни земель, и дороги) считается как раньше.
+const HILL_SEA_DEEP := 3.0   # глубина моря у края карты, м
+var hill_r := 0.0
+var hill_y := 0.0                        # высота вершины, м
+var hill_dir := Vector2(0, -1)           # куда открывается вид — к середине карты
+var hill_look := Vector2i.ZERO           # клетка на краю вершины, где появляется герой
+var hill_path := PackedVector2Array()    # дорога от площади до подножия, точки через ~5 м
+var _hill_k := -1.0                      # насколько камера «наверху», 0..1 (для дымки)
+
+func _hill_top() -> float:
+	var wd := _wdef()
+	return float(maxi(wd.hill_top, maxi(11, wd.village_radius + 5)))   # мельница и дома — целиком на вершине
+
+func _hill_prep() -> void:
+	var wd := _wdef()
+	hill_r = 0.0
+	hill_path = PackedVector2Array()
+	_hill_k = -1.0
+	if not wd.hill_village or Game.menu_bg:
+		return
+	var r := _hill_top() + float(wd.hill_slope)
+	if (r + 4.0) * 2.0 >= float(mini(MAP_W, MAP_H)) * 0.8:
+		push_warning("Деревня на горе: гора не помещается на карте — уменьши hill_top или hill_slope")
+		return
+	hill_r = r
+
+func _hill_margin() -> int:
+	return int(hill_r) + 4 + (_wdef().hill_coast if _wdef().hill_sea else 0) if hill_r > 0.0 else 0
+
+func _on_hill(c: Vector2i) -> bool:
+	return hill_r > 0.0 and Vector2(c).distance_to(Vector2(village_cell)) < hill_r + 1.5
+
+# клетка в секторе вида (±50° от взгляда с края вершины), пока ещё на горе
+func _hill_view_cell(c: Vector2i) -> bool:
+	if not _on_hill(c):
+		return false
+	var d := Vector2(c - hill_look)
+	return d.length() < 4.0 or absf(d.angle_to(hill_dir)) < deg_to_rad(50.0)
+
+func _hill_raise() -> void:
+	if hill_r <= 0.0:
+		return
+	var wd := _wdef()
+	var sd := hash("hill") + int(surf_loc.get("seed", 1))   # не трогает gen_rng
+	if wd.hill_sea:
+		_hill_coast_make(sd)
+	var vc := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
+	hill_y = wd.village_height + wd.hill_height
+	var topm := _hill_top() * CELL
+	var rm := hill_r * CELL
+	var vd := Vector2(MAP_W, MAP_H) * 0.5 - Vector2(village_cell)
+	hill_dir = vd.normalized() if vd.length() > 16.0 else Vector2(0, -1)
+	hill_look = village_cell + Vector2i((hill_dir * (_hill_top() - 0.9)).round())
+	# дорога уходит с площади на юг, юго-восток или юго-запад (там нет домов) — что дальше от вида
+	var a0 := PI * 0.5
+	var best := -INF
+	for deg: float in [90.0, 45.0, 135.0]:
+		var sc := absf(angle_difference(deg_to_rad(deg), hill_dir.angle())) + (0.3 if deg == 90.0 else 0.0)
+		if sc > best:
+			best = sc
+			a0 = deg_to_rad(deg)
+	# в какую сторону огибать гору: чтобы подножие вышло на сухое место и ближе к той стороне, куда вид
+	var w := wd.hill_path_width
+	var side := 1.0
+	var foot := Vector2.ZERO
+	var fh := 0.0
+	best = -INF
+	for s: float in [1.0, -1.0]:
+		var a1 := a0 + s * wd.hill_path_turns * TAU
+		var f := vc + Vector2.from_angle(a1) * (rm + 6.0) + Vector2.from_angle(a1 + s * PI * 0.5) * 6.0
+		var h := _surf_raw(f.x, f.y)
+		var sc := (0.0 if h > wd.water_level + 0.8 else -10.0) - absf(angle_difference(a1, hill_dir.angle()))
+		if sc > best:
+			best = sc
+			side = s
+			foot = f
+			fh = maxf(h, wd.water_level + 1.0)
+	# линия дороги (x, высота, z): площадь → край вершины → вокруг склона → подножие
+	var ln := PackedVector3Array()
+	var st := vc + Vector2(0, 3.0 * CELL)
+	ln.append(Vector3(st.x, hill_y, st.y))
+	var rim := vc + Vector2.from_angle(a0) * (topm - w * 1.6)
+	ln.append(Vector3(rim.x, hill_y, rim.y))
+	var n := maxi(8, int(wd.hill_path_turns * TAU * (topm + rm) * 0.5 / 5.0))
+	for i in range(1, n + 1):
+		var t := float(i) / float(n)
+		var p := vc + Vector2.from_angle(a0 + side * wd.hill_path_turns * TAU * t) * lerpf(topm - w * 0.5, rm, t)
+		ln.append(Vector3(p.x, lerpf(hill_y, fh, t), p.y))
+	ln.append(Vector3(foot.x, fh, foot.y))
+	for it in 2:   # скруглить углы
+		var nl := PackedVector3Array([ln[0]])
+		for i in ln.size() - 1:
+			nl.append(ln[i].lerp(ln[i + 1], 0.25))
+			nl.append(ln[i].lerp(ln[i + 1], 0.75))
+		nl.append(ln[ln.size() - 1])
+		ln = nl
+	hill_path = PackedVector2Array()
+	for i in range(0, ln.size(), 3):
+		hill_path.append(Vector2(ln[i].x, ln[i].z))
+	if hill_path[hill_path.size() - 1].distance_to(foot) > 0.5:
+		hill_path.append(foot)
+	# на вершине дорога занята: дома, мельница и жители на неё не встают
+	for k in ln.size() - 1:
+		var pc := Vector2i(int(ln[k].x / CELL), int(ln[k].z / CELL))
+		if ln[k].y > hill_y - 1.0 and Vector2(pc).distance_to(Vector2(village_cell)) > 4.0:
+			surf_props[pc] = "path"
+	# сама гора
+	var nz := FastNoiseLite.new()
+	nz.seed = sd
+	nz.frequency = 0.05
+	nz.fractal_octaves = 2
+	var on := FastNoiseLite.new()
+	on.seed = sd + 1
+	on.frequency = 0.06
+	var tier := wd.hill_ledge
+	var i0 := maxi(0, int((vc.x - rm) / HM_RES))
+	var i1 := mini(surf_hn - 1, int((vc.x + rm) / HM_RES) + 1)
+	var j0 := maxi(0, int((vc.y - rm) / HM_RES))
+	var j1 := mini(surf_hn - 1, int((vc.y + rm) / HM_RES) + 1)
+	var hml := surf_hm
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var p := Vector2(float(i), float(j)) * HM_RES
+			var d := p.distance_to(vc)
+			if d >= rm:
+				continue
+			var q := j * surf_hn + i
+			if d <= topm:
+				hml[q] = hill_y
+				continue
+			# со стороны вида край вершины ровный и сразу обрывается — под ногами видна даль, а не склон
+			var front := smoothstep(deg_to_rad(75.0), deg_to_rad(40.0), absf((p - vc).angle_to(hill_dir)))
+			var wob := clampf(nz.get_noise_2dv(p) + 0.5, 0.0, 1.0) * (rm - topm) * 0.15 * (1.0 - front)
+			var u := pow(clampf((d - topm - wob) / (rm - topm - wob), 0.0, 1.0), lerpf(1.0, 0.5, front))
+			var h := lerpf(hill_y, hml[q], u)
+			if tier > 0.0 and u > 0.0:
+				var off := (on.get_noise_2dv(p) + 1.0) * 0.5 * tier
+				var base := floorf((h + off) / tier) * tier - off
+				h = lerpf(base + (h - base) * 0.04, hml[q], smoothstep(0.85, 1.0, u))
+			hml[q] = h
+	# дорога врезается в склон: поперёк ровная, к краям сходится с уступами
+	var edge := 1.5
+	var rs := int(ceil((w * 0.5 + edge) / HM_RES))
+	var src := hml.duplicate()
+	var ws := {}
+	for k in ln.size() - 1:
+		var cnt := maxi(1, int(ln[k].distance_to(ln[k + 1]) / HM_RES))
+		for m in cnt:
+			var pt := ln[k].lerp(ln[k + 1], float(m) / float(cnt))
+			var ci := int(pt.x / HM_RES + 0.5)
+			var cj := int(pt.z / HM_RES + 0.5)
+			for dj in range(-rs, rs + 1):
+				for di in range(-rs, rs + 1):
+					var ii := ci + di
+					var jj := cj + dj
+					if ii < 0 or jj < 0 or ii >= surf_hn or jj >= surf_hn:
+						continue
+					var d := Vector2(float(ii) * HM_RES - pt.x, float(jj) * HM_RES - pt.z).length()
+					if d > w * 0.5 + edge:
+						continue
+					var q := jj * surf_hn + ii
+					# ближайшая точка дороги решает высоту (на внутренней стороне поворота их несколько)
+					if d < float(ws.get(q, INF)):
+						ws[q] = d
+						hml[q] = lerpf(pt.y, src[q], smoothstep(0.0, 1.0, (d - w * 0.5) / edge))
+	surf_hm = hml
+
+func _hill_npc_spot() -> Vector2i:
+	for r in range(3, int(_hill_top()) - 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := village_cell + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) != r or Vector2(c - start_cell).length() < 3.5 or Vector2(c - village_cell - Vector2i(0, 3)).length() < 3.5:
+					continue
+				var ok := true
+				for oy in range(-1, 2):
+					for ox in range(-1, 2):
+						if surf_props.has(c + Vector2i(ox, oy)):
+							ok = false
+				if ok:
+					return c
+	return Vector2i(-1, -1)
+
+# у края карты земля плавно уходит под воду — сверху виден берег и море, а не обрезанный край
+func _hill_coast_make(sd: int) -> void:
+	var wd := _wdef()
+	var nz := FastNoiseLite.new()
+	nz.seed = sd + 2
+	nz.frequency = 0.02
+	var wm := float(wd.hill_coast) * CELL
+	var deep := wd.water_level - HILL_SEA_DEEP
+	var hml := surf_hm
+	var lim := int(wm / HM_RES) + 1
+	for j in surf_hn:
+		var ej := mini(j, surf_hn - 1 - j)
+		var i := -1
+		while i < surf_hn - 1:
+			i += 1
+			if ej > lim and i == lim + 1:
+				i = surf_hn - 1 - lim   # середина строки далеко от края
+			var e := mini(ej, mini(i, surf_hn - 1 - i))
+			if e > lim:
+				continue
+			var ww := wm * (0.65 + 0.35 * clampf(nz.get_noise_2d(float(i) * HM_RES, float(j) * HM_RES) * 2.5, -1.0, 1.0))
+			var t := clampf(float(e) * HM_RES / ww, 0.0, 1.0)
+			var q := j * surf_hn + i
+			hml[q] = lerpf(deep, hml[q], t * t * (3.0 - 2.0 * t))
+	surf_hm = hml
+
+# дороги выключены (roads): путь с горы всё равно держим свободным от деревьев и камней
+func _hill_path_mark() -> void:
+	for k in hill_path.size() - 1:
+		for m in 6:
+			var p := hill_path[k].lerp(hill_path[k + 1], float(m) / 6.0)
+			surf_road[_idx(clampi(int(p.x / CELL), 0, MAP_W - 1), clampi(int(p.y / CELL), 0, MAP_H - 1))] = 1
+
+# сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
+# Зовётся из _day_tick 5 раз в секунду
+func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
+	if hill_r <= 0.0:
+		return
+	var wd := _wdef()
+	var y0 := lerpf(wd.village_height, hill_y, 0.2)
+	var y1 := lerpf(wd.village_height, hill_y, 0.8)
+	var want := smoothstep(y0, y1, cam.global_position.y)
+	_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
+	e.fog_depth_end = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
+	e.fog_depth_curve = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
 
 var _surf_env: Environment
 
@@ -703,6 +945,8 @@ func _prop_variant(tree: bool, bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 
 # клетка у дороги, у входа в пещеру или в деревне — дерево туда не ставим
 func _prop_blocked(c: Vector2i) -> bool:
+	if _hill_view_cell(c):
+		return true   # перед местом, откуда открывается вид, — ни деревьев, ни камней
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			var n := c + Vector2i(dx, dy)
@@ -906,6 +1150,19 @@ func _surf_water() -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	var side := float(MAP_W) * CELL + 400.0
+	if hill_r > 0.0 and wd.hill_sea:
+		side = float(MAP_W) * CELL + 6000.0   # море до горизонта; под ним — дно, чтобы край карты не просвечивал
+		var bed := MeshInstance3D.new()
+		var bp := PlaneMesh.new()
+		bp.size = Vector2(side, side)
+		bed.mesh = bp
+		var bm := StandardMaterial3D.new()
+		bm.albedo_color = wd.sand_color.lerp(wd.water_color, 0.5)
+		bm.roughness = 1.0
+		bed.material_override = bm
+		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bed.position = Vector3(float(MAP_W) * CELL * 0.5, wd.water_level - HILL_SEA_DEEP - 0.3, float(MAP_H) * CELL * 0.5)
+		world_root.add_child(bed)
 	pm.size = Vector2(side, side)
 	mi.mesh = pm
 	var m := StandardMaterial3D.new()
@@ -2022,7 +2279,7 @@ func _gfx_trees() -> void:
 # F9 — то же принудительно (перестроить надмир целиком).
 
 const HOT_LOOK := ["grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
-	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
+	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
 var _hot_t := 0.0
@@ -2152,10 +2409,12 @@ func _surf_hot(delta: float, force := false) -> void:
 	# рельеф и прочее: заново, герой остаётся где стоял
 	var pp := player.global_position
 	var ry := player.rotation.y
+	var oy := orb_yaw
 	_surf_look_reset()
 	_build_floor()
 	player.global_position = Vector3(pp.x, _surf_raw(pp.x, pp.z) + 1.0, pp.z)
 	player.rotation.y = ry
+	orb_yaw = oy
 	vel_y = 0.0
 	fall_peak = player.global_position.y
 	_log("Надмир перестроен по world.tres", Color(0.7, 0.9, 1.0))
@@ -2765,7 +3024,7 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 			if absf(_fh(c) - vy) > 1.0 or pool_map[_idx(c.x, c.y)] == 1:
 				continue
 			# не на месте появления героя (там же стоит окно создания персонажа)
-			if Vector2(c - (village_cell + Vector2i(0, 3))).length() < 3.5:
+			if Vector2(c - (village_cell + Vector2i(0, 3))).length() < 3.5 or Vector2(c - start_cell).length() < 3.5:
 				continue
 			var ok := true
 			for dy in range(-1, 2):
@@ -2775,6 +3034,8 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 			if ok:
 				best = c
 				break
+		if best.x < 0 and hill_r > 0.0:   # на горе жители нужны все: не нашлось случайного места — первое свободное
+			best = _hill_npc_spot()
 		if best.x < 0:
 			continue
 		var p := _cc(best)
@@ -2873,7 +3134,7 @@ func _surf_cave_entrances() -> void:
 	# start_cave: первая (самая лёгкая) пещера — на первой земле, ближе cave_min_dist
 	var span0 := _land_radius()
 	var t1: float = (_lands()[1] as ZoneDef).from if _lands().size() > 1 else 0.3
-	var first_d := t1 * span0 * 0.7 if wd.start_cave and not _lands().is_empty() else -1.0
+	var first_d := hill_r + t1 * (span0 - hill_r) * 0.7 if wd.start_cave and not _lands().is_empty() else -1.0
 	var min_d := minf(float(wd.cave_min_dist), first_d * 0.75) if first_d > 0.0 else float(wd.cave_min_dist)
 	for y in range(4, MAP_H - 4, 2):
 		for x in range(4, MAP_W - 4, 2):
@@ -2907,7 +3168,7 @@ func _surf_cave_entrances() -> void:
 	var span := _land_radius()
 	for k in locs.size():
 		# лёгкие — ближе к дому, сложные — в дальних землях; стороны света — любые
-		var want := lerpf(float(wd.cave_min_dist), span * 0.85, float(k) / float(maxi(1, locs.size() - 1)))
+		var want := lerpf(maxf(float(wd.cave_min_dist), hill_r + 8.0), span * 0.85, float(k) / float(maxi(1, locs.size() - 1)))
 		var first := k == 0 and first_d > 0.0
 		if first:
 			want = first_d
@@ -3263,7 +3524,7 @@ func _surf_pois() -> void:
 		for y in range(4, MAP_H - 4, 2):
 			for x in range(4, MAP_W - 4, 2):
 				var c := Vector2i(x, y)
-				if surf_reach[_idx(x, y)] == 1 or not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
+				if surf_reach[_idx(x, y)] == 1 or _on_hill(c) or not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
 					continue
 				var h := _fh(c)
 				var ok := true
@@ -3420,6 +3681,7 @@ func _surf_roads() -> void:
 	surf_rmask = PackedByteArray()
 	var wd := _wdef()
 	if not wd.roads:
+		_hill_path_mark()
 		return
 	# поиск пути — по сетке 2×2 клетки (вчетверо меньше точек; дорога потом всё равно сглаживается)
 	var GW := MAP_W / 2
@@ -3461,7 +3723,28 @@ func _surf_roads() -> void:
 	var from := (village_cell + Vector2i(0, 3)) / 2
 	if ag.is_point_solid(from):
 		from += Vector2i(0, 1)
+	var lines: Array = []
+	if hill_r > 0.0:
+		# с горы — только по своей дороге: гора для поиска пути закрыта, остальные дороги начинаются у подножия
+		var hc := Vector2(village_cell)
+		for gy in GH:
+			for gx in GW:
+				if (Vector2(gx, gy) * 2.0 + Vector2(0.5, 0.5)).distance_to(hc) < hill_r + 1.0:
+					ag.set_point_solid(Vector2i(gx, gy), true)
+		var foot := hill_path[hill_path.size() - 1] / (CELL * 2.0)
+		var bd0 := INF
+		for gy in range(maxi(0, int(foot.y) - 6), mini(GH, int(foot.y) + 7)):
+			for gx in range(maxi(0, int(foot.x) - 6), mini(GW, int(foot.x) + 7)):
+				var dd0 := (Vector2(gx, gy) + Vector2(0.5, 0.5)).distance_to(foot)
+				if dd0 < bd0 and not ag.is_point_solid(Vector2i(gx, gy)):
+					bd0 = dd0
+					from = Vector2i(gx, gy)
+		var hl := hill_path.duplicate()
+		if bd0 < INF:
+			hl.append((Vector2(from) + Vector2(0.5, 0.5)) * CELL * 2.0)
+		lines.append(hl)
 	if not ag.is_in_boundsv(from) or ag.is_point_solid(from):
+		_road_build(lines)
 		return
 	# дороги расходятся от дома во все стороны: к каждой деревне и к башне от ближайшего уже связанного места
 	var todo: Array[Vector2i] = []
@@ -3470,7 +3753,6 @@ func _surf_roads() -> void:
 	if tower_gate.x >= 0:
 		todo.append(tower_gate / 2)
 	var done: Array[Vector2i] = [from]
-	var lines: Array = []
 	while not todo.is_empty():
 		var bi := -1
 		var bj := -1
@@ -3872,7 +4154,7 @@ func _land_radius() -> float:
 	return maxf(20.0, (e + sqrt(cx * cx + cy * cy)) * 0.5 - 4.0)
 
 func _journey_t(c: Vector2i) -> float:
-	var t := Vector2(c - village_cell).length() / _land_radius()
+	var t := maxf(0.0, Vector2(c - village_cell).length() - hill_r) / maxf(1.0, _land_radius() - hill_r)   # деревня на горе: земли считаются от подножия
 	if _land_noise != null and t > 0.12:
 		t += _land_noise.get_noise_2d(float(c.x), float(c.y)) * _wdef().land_warp
 	return clampf(t, 0.0, 1.0)
@@ -3906,7 +4188,7 @@ func _dist_level(c: Vector2i) -> int:
 	var wd := _wdef()
 	if not wd.level_by_distance:
 		return 1
-	var t := Vector2(c - village_cell).length() / maxf(1.0, _land_radius())
+	var t := maxf(0.0, Vector2(c - village_cell).length() - hill_r) / maxf(1.0, _land_radius() - hill_r)
 	if _land_noise != null and t > 0.12:
 		t += _land_noise.get_noise_2d(float(c.x), float(c.y)) * wd.land_warp
 	t = maxf(0.0, t)
@@ -3920,7 +4202,7 @@ func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 
 	for tries in 500:
 		var tt := clampf(t + gen_rng.randf_range(-0.05, 0.05), 0.03, 1.0)
 		var ang := gen_rng.randf() * TAU if ang0 < 0.0 or tries > 300 else ang0 + gen_rng.randf_range(-0.5, 0.5)
-		var p := a + Vector2(cos(ang), sin(ang)) * tt * rad
+		var p := a + Vector2(cos(ang), sin(ang)) * (hill_r + tt * (rad - hill_r))
 		var c := Vector2i(int(p.x), int(p.y))
 		if c.x < free_r + 3 or c.y < free_r + 3 or c.x >= MAP_W - free_r - 3 or c.y >= MAP_H - free_r - 3:
 			continue
@@ -3964,6 +4246,12 @@ func _surf_reach_fill() -> void:
 				continue
 			surf_reach[nb] = 1
 			st.append(nb)
+	# на самой горе ничего случайного не ставится (мобы, пещеры, сундуки, лагеря): там только деревня и дорога
+	if hill_r > 0.0:
+		for y in range(maxi(0, village_cell.y - int(hill_r) - 2), mini(MAP_H, village_cell.y + int(hill_r) + 3)):
+			for x in range(maxi(0, village_cell.x - int(hill_r) - 2), mini(MAP_W, village_cell.x + int(hill_r) + 3)):
+				if _on_hill(Vector2i(x, y)):
+					surf_reach[_idx(x, y)] = 0
 
 func _reach(c: Vector2i) -> bool:
 	return surf_reach.size() == MAP_W * MAP_H and surf_reach[_idx(c.x, c.y)] == 1
