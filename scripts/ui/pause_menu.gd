@@ -14,10 +14,14 @@ func _ready() -> void:
 	%Inventory.pressed.connect(func() -> void: inventory_requested.emit())
 	%Help.pressed.connect(func() -> void: _sub(%HelpPanel))
 	%Settings.pressed.connect(func() -> void: _sub(%SettingsPanel))
+	%Graphics.pressed.connect(func() -> void:
+		_sub(%GraphicsPanel)
+		_backdrop(false))   # игра видна сбоку: сразу понятно, что меняется
 	%Leave.pressed.connect(func() -> void: leave_requested.emit())
 	%MainMenu.pressed.connect(func() -> void: menu_requested.emit())
 	%HelpPanel.closed.connect(_main)
 	%SettingsPanel.closed.connect(_main)
+	%GraphicsPanel.closed.connect(_main)
 	visibility_changed.connect(func() -> void:
 		if visible:
 			_main())
@@ -28,7 +32,7 @@ func open(info := "") -> void:
 	show()
 
 func is_sub_open() -> bool:
-	return %HelpPanel.visible or %SettingsPanel.visible
+	return %HelpPanel.visible or %SettingsPanel.visible or %GraphicsPanel.visible
 
 func back() -> void:
 	if is_sub_open():
@@ -40,7 +44,16 @@ func _sub(p: Control) -> void:
 	%Box.hide()
 	p.show()
 
+# затемнение и название игры
+func _backdrop(on: bool) -> void:
+	for n: String in ["Dim", "Title"]:
+		var c := get_node_or_null(n) as Control
+		if c != null:
+			c.visible = on
+
 func _main() -> void:
+	_backdrop(true)
+	%GraphicsPanel.hide()
 	%HelpPanel.hide()
 	%SettingsPanel.hide()
 	%Box.show()
