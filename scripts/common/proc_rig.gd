@@ -120,6 +120,7 @@ func _ready() -> void:
 			_legs.append({"thigh": t, "shin": s, "foot": f, "side": side, "planted": Vector3.INF, "from": Vector3.ZERO, "to": Vector3.ZERO, "t": 0.0, "stepping": false})
 	_prev_pos = global_position
 	_ready_ok = true
+	layers = AnimLayers.new(self)
 
 func _find_skel(n: Node) -> Skeleton3D:
 	if n is Skeleton3D:
@@ -161,6 +162,7 @@ func _tick(delta: float) -> void:
 		_prev_pos = global_position
 		return
 	_prev_pos = global_position
+	_ldt += delta
 	_sit_k = move_toward(_sit_k, 1.0 if sitting else 0.0, delta * sit_speed)
 	if _sit_k > 0.001:
 		if anim_fps > 0.0:
@@ -173,6 +175,7 @@ func _tick(delta: float) -> void:
 				leg["planted"] = _rest_foot_world(leg)
 			leg["stepping"] = false
 		_pose_sit(_sit_k * _sit_k * (3.0 - 2.0 * _sit_k))
+		_layers()
 		return
 	if climbing:
 		for leg: Dictionary in _legs:
@@ -183,14 +186,29 @@ func _tick(delta: float) -> void:
 				return
 			_acc = fmod(_acc, 1.0 / anim_fps)
 		_pose_climb()
+		_layers()
 		return
+	var st := steps
 	_feet(delta)
+	if layers.clip_steps:
+		steps = st   # ноги ведёт клип — шаги считает он
 	if anim_fps > 0.0:
 		_acc += delta
 		if _acc < 1.0 / anim_fps:
 			return
 		_acc = fmod(_acc, 1.0 / anim_fps)
 	_pose()
+	_layers()
+
+# клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
+var layers: AnimLayers = null
+var _ldt := 0.0   # время с прошлой позы (при anim_fps поза обновляется реже)
+func _layers() -> void:
+	if layers.active(Engine.get_process_frames() - _drive_frame > 2):
+		layers.apply(_ldt)
+	else:
+		layers.clip_steps = false
+	_ldt = 0.0
 
 func _ray_down(p: Vector3) -> Dictionary:
 	var w := get_world_3d()
