@@ -1923,7 +1923,7 @@ func _day_tick(delta: float) -> void:
 		_dn_env = _surf_env
 		_dn_base = {"amb": _surf_env.ambient_light_energy, "ambc": _surf_env.ambient_light_color,
 			"bg": _surf_env.background_energy_multiplier, "fog": _surf_env.fog_light_color,
-			"fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
+			"fde": _surf_env.fog_depth_end, "fdc": _surf_env.fog_depth_curve, "fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
 			"sun_e": sn.light_energy if sn != null else 1.0, "sun_c": sn.light_color if sn != null else Color(1, 1, 1),
 			"sun_r": sn.rotation if sn != null else Vector3(-0.7, 0, 0)}
 		_dn_base["elev"] = rad_to_deg(absf((_dn_base["sun_r"] as Vector3).x))
@@ -1949,6 +1949,7 @@ func _day_tick(delta: float) -> void:
 	_dn_put(e, "fog_light_color", "fog", _grey((v["fog"] as Color) * (a["fog"] as Color), gr))
 	_dn_put(e, "fog_density", "fogd", float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"]))
 	_dn_put(e, "fog_sky_affect", "fsky", float(v["fsky"]))
+	_hill_fog(e, float(_dn_base["fde"]), float(_dn_base["fdc"]))   # деревня на горе: сверху видно дальше
 	_dn_put(e, "tonemap_exposure", "exp", float(v["exp"]))
 	var sm2 := e.sky.sky_material if e.sky != null else null
 	if sm2 is ProceduralSkyMaterial:
@@ -2096,7 +2097,7 @@ func _night_tick(delta: float) -> void:
 		return
 	var pp := player.global_position
 	var pc := _cell_of(pp)
-	if Vector2(pc - village_cell).length() < float(wd.village_radius) * 2.0 + 6.0 or _indoors(pp):
+	if Vector2(pc - village_cell).length() < maxf(float(wd.village_radius) * 2.0 + 6.0, hill_r) or _indoors(pp):
 		return   # в деревне и в домах — безопасно
 	for tr in 12:
 		var a := randf() * TAU

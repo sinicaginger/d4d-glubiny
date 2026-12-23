@@ -13,6 +13,7 @@ const LAB_SET_GROUPS: Array[String] = ["Герой", "Движение и пад
 var lab_ui: Control = null
 var lab_file := {}       # путь → {поле: значение в файле}
 var lab_mt := {}         # путь → время файла
+var _lab_md := {}        # путь → md5: время файла известно лишь до секунды, два сохранения подряд по нему не различить
 var lab_props := {}      # путь → [{name, group, desc, type, hint, hint_string}]
 var lab_cfg := {"rows": [["skeleton", 1], ["", 1], ["", 1]], "lvl": 0, "dist": 5.0, "still": false, "clear": true, "heal": true,
 	"meter": true, "weapon": "Меч", "rar": 0}
@@ -89,6 +90,7 @@ func _lab_snap(path: String) -> void:
 		d[p["name"]] = r.get(p["name"])
 	lab_file[path] = d
 	lab_mt[path] = FileAccess.get_modified_time(path)
+	_lab_md[path] = FileAccess.get_md5(path)
 
 func _lab_res(path: String) -> Resource:
 	return CFG if path == LAB_GC else load(path)
@@ -249,8 +251,10 @@ func _lab_patch(path: String, props: Array) -> bool:
 func _lab_watch() -> void:
 	for path: String in lab_mt:
 		var mt := FileAccess.get_modified_time(path)
-		if mt != int(lab_mt[path]):
+		var fresh := Time.get_unix_time_from_system() - mt < 3.0
+		if mt != int(lab_mt[path]) or (fresh and FileAccess.get_md5(path) != _lab_md.get(path, "")):
 			lab_mt[path] = mt
+			_lab_md[path] = FileAccess.get_md5(path)
 			_lab_wait[path] = 2   # чуть позже: сначала свои поля заберёт «внешность героя» (12b_world.gd)
 	for path: String in _lab_wait.keys():
 		_lab_wait[path] = int(_lab_wait[path]) - 1

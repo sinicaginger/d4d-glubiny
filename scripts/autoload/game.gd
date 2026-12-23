@@ -34,17 +34,6 @@ func _ready() -> void:
 	get_tree().node_added.connect(_glass_node)
 	get_tree().node_added.connect(_light_node)
 	_apply_ui_font()
-	_apply_render_scale()
-
-# HiDPI (project.godot allow_hidpi): 2D в полном разрешении, 3D — render_scale_3d (0 = 1/масштаб экрана, как до HiDPI)
-func _apply_render_scale() -> void:
-	var sc: float = cfg.render_scale_3d if cfg != null else 0.0
-	if sc <= 0.0:
-		sc = 1.0 / maxf(1.0, DisplayServer.screen_get_scale())
-	get_tree().root.scaling_3d_scale = clampf(sc, 0.25, 1.0)
-	Engine.max_fps = cfg.fps_limit if cfg != null else 0   # game_config «Интерфейс» → fps_limit
-	if cfg != null and cfg.msaa_3d >= 0:
-		get_tree().root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][cfg.msaa_3d]
 
 # game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
 func _apply_ui_font() -> void:
@@ -73,9 +62,11 @@ const GLASS_MAT := preload("res://scenes/ui/glass.tres")
 
 # дальние огни гаснут (game_config light_fade) — Forward+ не считает их для каждого пикселя
 func _light_node(n: Node) -> void:
-	if n is DirectionalLight3D and cfg != null and cfg.sun_shadow_splits > 0:
+	if n is DirectionalLight3D:
 		# тени солнца: каждая «часть» — ещё один проход всей сцены в карту теней
-		(n as DirectionalLight3D).directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][cfg.sun_shadow_splits - 1]
+		if cfg != null and cfg.sun_shadow_splits > 0:
+			(n as DirectionalLight3D).directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][cfg.sun_shadow_splits - 1]
+		Gfx.sun(n as DirectionalLight3D)   # окно «Графика» → тени
 		return
 	if not (n is OmniLight3D or n is SpotLight3D) or cfg == null or cfg.light_fade <= 0.0:
 		return
@@ -87,13 +78,29 @@ func _light_node(n: Node) -> void:
 	l.distance_fade_length = cfg.light_fade * 0.25
 	l.distance_fade_shadow = cfg.light_fade * 0.5
 
+var _glass_on := true   # окно «Графика» → размытие под окнами
+
+## размытие под окнами на ходу: без него окна — тех же цветов, только плотнее (scenes/ui/no_blur_panel.gdshader)
+func set_glass(on: bool) -> void:
+	if on == _glass_on:
+		return
+	_glass_on = on
+	for c: CanvasItem in get_tree().root.find_children("*", "CanvasItem", true, false):
+		if on:
+			if not c.has_meta("glass_off"):
+				continue
+			c.remove_meta("glass_off")
+			c.material = GLASS_MAT
+		elif c.material == GLASS_MAT:
+			_glass_put(c)
+
 func _glass_node(n: Node) -> void:
 	if cfg == null or not cfg.ui_glass:
 		return
 	if n is ColorRect and cfg.get("ui_blur_backdrop") == true and (n.name in [&"Dim", &"Background"] or n.has_meta("glass")) and not n.has_meta("no_glass"):
 		if (n as ColorRect).material == null:
 			GLASS_MAT.set_shader_parameter("blur_amount", cfg.ui_blur)
-			(n as ColorRect).material = GLASS_MAT
+			_glass_put(n as ColorRect)
 		return
 	if not (n is Panel or n is PanelContainer):
 		return
@@ -103,7 +110,22 @@ func _glass_node(n: Node) -> void:
 	if c.has_meta("glass_slot") and not cfg.ui_glass_slots:
 		return
 	GLASS_MAT.set_shader_parameter("blur_amount", cfg.ui_blur)
-	c.material = GLASS_MAT
+	_glass_put(c)
+
+func _glass_put(c: CanvasItem) -> void:
+	if _glass_on:
+		c.material = GLASS_MAT
+	else:
+		c.set_meta("glass_off", true)   # включат размытие — set_glass вернёт
+		# ячейки и затемнение фона остаются просто полупрозрачными
+		c.material = null if c is ColorRect or c.has_meta("glass_slot") else _no_blur_mat()
+
+var _no_blur: ShaderMaterial
+func _no_blur_mat() -> ShaderMaterial:
+	if _no_blur == null:
+		_no_blur = ShaderMaterial.new()
+		_no_blur.shader = load("res://scenes/ui/no_blur_panel.gdshader")
+	return _no_blur
 
 func ui_px(sz: int) -> int:
 	if cfg == null or cfg.ui_font == 1:
@@ -177,7 +199,7 @@ func is_open(l: LocationDef) -> bool:
 
 func default_save() -> Dictionary:
 	return {"gold": cfg.start_gold if cfg else 40, "perks": {}, "best": 0, "runs": 0, "wins": 0, "kills": 0, "sens": 1.0, "fov": 78.0,
-		"full": false, "seen": {}, "cleared": {}}
+		"full": false, "gfx": {}, "seen": {}, "cleared": {}}
 
 func load_game() -> void:
 	sv = default_save()
@@ -213,9 +235,9 @@ func save_game() -> void:
 
 # ───── МИРЫ (как в Minecraft / Cube World): у каждого свой сид, настройки и герои ─────
 # Файл мира — user://worlds/<имя>.save (всё сохранение: герои, золото, открытые сундуки, карта).
-# В общем файле SAVE — настройки (мышь, обзор, экран) и имя последнего мира для «Продолжить».
+# В общем файле SAVE — настройки (мышь, обзор, экран, графика) и имя последнего мира для «Продолжить».
 const WORLDS_DIR := "user://worlds"
-const GLOBAL_KEYS := ["sens", "fov", "full"]
+const GLOBAL_KEYS := ["sens", "fov", "full", "gfx"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
 var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
 var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_seed): героя не сохраняем
@@ -481,7 +503,7 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	return wd
 
 func reset_progress() -> void:
-	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false)}
+	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "gfx": sv.get("gfx", {})}
 	sv = default_save()
 	sv.merge(keep, true)
 	save_game()

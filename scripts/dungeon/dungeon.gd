@@ -317,6 +317,8 @@ func _physics_process(delta: float) -> void:
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if not _live():
+		if scr == "pause":
+			_surf_stream(delta)   # окно «Графика»: земля перестраивается сразу, на паузе
 		return
 	# временные эффекты зелий
 	var changed := false
@@ -471,6 +473,8 @@ func _physics_process(delta: float) -> void:
 	var bfov := float(sv.get("fov", 78.0))
 	if tp_on and CFG.tp_fov > 0.0:
 		bfov = CFG.tp_fov
+	if sitting and _orbit_on() and CFG.sit_cam and CFG.sit_cam_fov > 0.0:
+		bfov = CFG.sit_cam_fov
 	var fov_add := (6.0 if sprinting else 0.0) + (8.0 if timed.has("speed") else 0.0)   # зелье скорости — шире обзор
 	cam.fov = lerpf(cam.fov, bfov + fov_add, delta * 6.0)
 	# лужи: лава/кислота/пустота жгут
@@ -564,6 +568,10 @@ func _sit_toggle() -> void:
 	if not player.is_on_floor() or riding or wall_on or scr != "play":
 		return
 	sitting = true
+	sit_idle = 0.0
+	if sit_cam_k <= 0.0 or sit_mouse:
+		sit_pitch0 = orb_pitch
+	sit_mouse = false
 	player.velocity = Vector3(0, player.velocity.y, 0)
 	if not tp_on:
 		_say("Сидишь, отдыхаешь (X — встать)", 1.5)
@@ -1314,6 +1322,8 @@ func _mouse_look(rel: Vector2) -> void:
 		# свободная камера: крутим её, а не героя. При захвате цели камера держит цель (game_config lock_mouse)
 		if not lock_e.is_empty():
 			rel *= CFG.lock_mouse
+		sit_idle = 0.0
+		sit_mouse = true
 		orb_yaw -= rel.x * mouse_sens * CFG.tp_mouse
 		orb_pitch = clampf(orb_pitch - rel.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
 	else:
@@ -1330,11 +1340,28 @@ func _orbit_reset() -> void:
 	orb_pitch = clampf(head.rotation.x - 0.25, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
 	orb_pos = head.global_position
 
+# сидя (X): камера плавно переходит в свой вид (game_config sit_cam_*), а через sit_spin_delay секунд без мыши
+# медленно облетает героя (sit_spin). Встал — всё плавно возвращается, поворот остаётся где был
+func _sit_camera(delta: float) -> void:
+	sit_cam_k = move_toward(sit_cam_k, 1.0 if sitting and CFG.sit_cam else 0.0, delta / maxf(0.05, CFG.sit_cam_time))
+	if scr != "play" or not lock_e.is_empty():
+		return
+	if sit_cam_k > 0.0 and not sit_mouse:
+		var want := deg_to_rad(CFG.sit_cam_pitch) if sitting else sit_pitch0
+		orb_pitch = lerpf(orb_pitch, want, 1.0 - exp(-delta * 4.0 / maxf(0.05, CFG.sit_cam_time)))
+	if sitting:
+		sit_idle += delta
+		# разгон за секунду, чтобы не дёргалась с места
+		orb_yaw = wrapf(orb_yaw + deg_to_rad(CFG.sit_spin) * smoothstep(0.0, 1.0, sit_idle - CFG.sit_spin_delay) * delta, -PI, PI)
+
 var _lock_look_s := Vector3.ZERO
 # свободная камера: вокруг точки над головой героя, на tp_distance, не дальше стены
 func _orbit_camera(delta: float) -> void:
-	var want := CFG.tp_distance
+	_sit_camera(delta)
+	var sk := smoothstep(0.0, 1.0, sit_cam_k)
+	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
 	var hp := head.global_position + Vector3(0, CFG.tp_height, 0)
+	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk)
 	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
@@ -1344,7 +1371,7 @@ func _orbit_camera(delta: float) -> void:
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
 	want += CFG.lock_cam_back * lk
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
-	var off := b.z * want + b.x * (CFG.tp_side + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
+	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
 	q.exclude = [player.get_rid()]
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)

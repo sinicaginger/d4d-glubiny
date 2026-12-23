@@ -19,6 +19,7 @@ func _ready() -> void:
 	_init_inventory()
 	_connect_ui()
 	_apply_settings()
+	Gfx.changed.connect(func(key: String) -> void: call("_gfx_changed", key))
 	_new_run(Game.run_cls)
 	if Game.menu_bg:
 		call("_menu_bg_start")
@@ -155,6 +156,7 @@ func _init_scene() -> void:
 		env.fog_sky_affect = 0.0
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.0, 0.0, 0.0)
+	Gfx.environment(env, null)
 	world_root = Node3D.new()
 	add_child(world_root)
 	# игрок — отдельная сцена scenes/player.tscn (фонарь, камера, руки настраиваются там)
@@ -242,6 +244,7 @@ func _init_hud() -> void:
 	for i in HOTBAR:
 		var s := _mk_slot(overlay, Vector2.ZERO, 50.0, false)
 		if not CFG.ui_glass_hud:
+			(s["p"] as Control).remove_meta("glass_off")
 			(s["p"] as Control).material = null   # размытие под хотбаром каждый кадр — дорого (особенно на Retina)
 		hot_slots.append(s)
 
