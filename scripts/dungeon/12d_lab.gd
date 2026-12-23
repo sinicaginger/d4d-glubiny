@@ -424,12 +424,15 @@ func _lab_fight() -> void:
 	if lv <= 0:
 		lv = level
 	var n := 0
+	var mid := Vector3.ZERO
 	for row: Array in lab_cfg["rows"]:
 		var kind := String(row[0])
 		if kind == "" or not Game.enemy_defs.has(kind):
 			continue
 		for k in int(row[1]):
-			var e := _spawn_enemy(_lab_spot(n), kind, lv)
+			var at := _lab_spot(n)
+			var e := _spawn_enemy(at, kind, lv)
+			mid += at - player.global_position
 			e["lab"] = true
 			e["xp"] = 0
 			e["gold"] = 0
@@ -441,6 +444,11 @@ func _lab_fight() -> void:
 	if n == 0:
 		_log("Пульт (%s): выбери врага на вкладке «Арена»" % CFG.lab_key, Color(1.0, 0.8, 0.6))
 		return
+	# прямо перед героем могло не хватить места (дом, склон) — повернуться к тем, кто появился
+	mid.y = 0.0
+	if mid.length() > 0.5 and _look_flat().angle_to(mid) > 0.3:
+		player.rotation.y = atan2(-mid.x, -mid.z)
+		orb_yaw = player.rotation.y
 	lab_m = {"t0": _t, "n": n, "left": n, "hits": 0, "dmg": 0.0, "taken": 0.0, "taken_n": 0, "parry": 0, "dodge": 0, "first": -1.0, "end": -1.0}
 
 func _lab_spot(n: int) -> Vector3:
