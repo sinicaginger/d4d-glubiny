@@ -618,12 +618,11 @@ extends Resource
 ## Своя картинка вместо снимка — sprites/pixel_view/<имя>_<сторона>.png. Земля, дома и деревья не меняются
 @export var pixel_view := false
 @export_range(0.005, 0.1, 0.001) var pixel_view_px := 0.025   ## размер пикселя картинок, м
-@export var pixel_view_hero := true    ## и кубики самого героя (если не включены его спрайты hero_sprites)
 @export var pixel_view_mobs := true    ## мобы-модели
 @export var pixel_view_gear := true    ## оружие, щит и всё, что герой держит и носит
 @export var pixel_view_things := true  ## сундуки, бочки, вещи на земле (когда sprite_look не «Пиксели»)
-@export var pixel_view_npcs := true    ## жители деревни
-@export var pixel_view_mount := true   ## ездовая птица (чокобо)
+@export var pixel_view_npcs := true    ## жители деревни и ездовая птица (чокобо)
+## герой: картинки из hero.aseprite — галочка hero_sprites (выше), действует только вместе с pixel_view
 ## ВРАГИ — 3D-МОДЕЛИ ИЗ КУБИКОВ (настоящие, с лапами и головой, шагают). Форма и цвета — в config/enemies → «3D-модель».
 ## Выкл — враги с формой «Авто» как в sprite_look выше; у кого форма выбрана явно (Человечек, Своя из частей…) — всё равно модель
 @export var mob_models := true
@@ -698,3 +697,8 @@ extends Resource
 @export var perks: Array[PerkDef] = []
 ## каталог комнат: из них собирается каждый этаж (вес, биомы, с какого этажа)
 @export var rooms: Array[RoomDef] = []
+
+## герой картинками (PartSprite): только когда включены и «всё в пикселях» (pixel_view), и hero_sprites
+func hero_spr() -> bool:
+	return hero_sprites and pixel_view
+

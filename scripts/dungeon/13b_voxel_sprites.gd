@@ -374,11 +374,21 @@ func _vs_update() -> void:
 # ── «Всё в пикселях» (game_config pixel_view): модели → пиксельные картинки со всех сторон (PixelView) ──
 var _pv_t := 0.0
 var _pv_was := false
+var _pv_hs := false
+var _pv_hs_set := false
 func _pv_tick(dt: float) -> void:
 	_pv_t -= dt
 	if _pv_t > 0.0:
 		return
 	_pv_t = 0.3
+	# герой картинками или кубиками — пересобрать, как только поменялось (галочки pixel_view / hero_sprites)
+	var hspr: bool = CFG.hero_spr()
+	if hspr != _pv_hs:
+		var first := _pv_hs_set
+		_pv_hs = hspr
+		_pv_hs_set = true
+		if first:
+			call("_hero_relook")
 	var on: bool = CFG.pixel_view
 	if not on and not _pv_was:
 		return
@@ -389,9 +399,7 @@ func _pv_tick(dt: float) -> void:
 	if tp_root != null and is_instance_valid(tp_root):
 		for ch in tp_root.get_children():
 			var is_body := ch.name == "Model"
-			var want := on and (CFG.pixel_view_hero if is_body else CFG.pixel_view_gear)
-			if is_body and CFG.hero_sprites:
-				want = false
+			var want := on and CFG.pixel_view_gear and not is_body   # тело героя — своими картинками (hero_sprites)
 			if want:
 				PixelView.apply(ch, px, vert)
 			else:
@@ -424,7 +432,7 @@ func _pv_tick(dt: float) -> void:
 			PixelView.revert(nd)
 	var mn: Variant = get("mount_node")
 	if mn != null and is_instance_valid(mn):
-		if on and CFG.pixel_view_mount:
+		if on and CFG.pixel_view_npcs:
 			PixelView.apply(mn, px, vert, "mount")
 		else:
 			PixelView.revert(mn)
