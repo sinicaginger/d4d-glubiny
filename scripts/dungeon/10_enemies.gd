@@ -468,6 +468,8 @@ func _mob3d_tint(e: Dictionary, m: Node3D, md: Color, lit: bool) -> void:
 		mat.set_shader_parameter("mod", md)
 	for ch in m.get_children():
 		(ch as GeometryInstance3D).material_override = mat
+	if CFG.pixel_view:
+		PixelView.tint(m, md)
 var _m3d_frame := 0
 
 func _mob3d_hide_mat() -> ShaderMaterial:

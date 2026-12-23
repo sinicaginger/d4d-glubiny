@@ -3076,6 +3076,7 @@ func _hero_hot_cfg() -> void:
 			for k: String in ["hero_sprites", "hero_sprites_folder", "hero_sprites_vertical", "hero_sprites_pixel_art",
 					"hero_sprites_pixel_folder", "hero_sprites_aseprite", "hero_sprites_pixel", "hero_portrait_model",
 					"hero_sprites_depth", "hero_sprites_side_hold", "hero_sprites_side_by_body", "hero_sprites_tilt", "hero_sprites_high", "hero_sprites_low",
+					"pixel_view", "pixel_view_px", "pixel_view_hero", "pixel_view_mobs", "pixel_view_gear", "pixel_view_things", "pixel_view_npcs", "pixel_view_mount",
 					"pet_orbit", "pet_orbit_speed", "pet_height", "pet_color", "pet_size", "pet_glow", "pet_light", "pet_light_range"]:
 				if CFG.get(k) != nc.get(k):
 					CFG.set(k, nc.get(k))
