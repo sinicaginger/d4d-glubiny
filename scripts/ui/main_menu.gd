@@ -24,9 +24,13 @@ func _ready() -> void:
 	%Editor.pressed.connect(func() -> void: Game.go(Game.SCENE_EDITOR))
 	%Help.pressed.connect(func() -> void: _panel(%HelpPanel))
 	%Settings.pressed.connect(func() -> void: _panel(%SettingsPanel))
+	%Graphics.pressed.connect(func() -> void:
+		_panel(%GraphicsPanel)
+		%Title.hide())   # окно сбоку, без названия виден сам мир
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
+	%GraphicsPanel.closed.connect(_back)
 	_back()
 
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
@@ -65,6 +69,7 @@ func _world_backdrop() -> Control:
 	vp.handle_input_locally = false
 	vp.audio_listener_enable_3d = false
 	box.add_child(vp)
+	Gfx.add_view(vp)
 	var dg := (load(Game.SCENE_DUNGEON) as PackedScene).instantiate()
 	vp.add_child.call_deferred(dg)   # мир строится уже после того, как меню показалось
 	return box
@@ -145,6 +150,8 @@ func _panel(p: Control) -> void:
 func _back() -> void:
 	%HelpPanel.hide()
 	%SettingsPanel.hide()
+	%GraphicsPanel.hide()
+	%Title.show()
 	if _new_world != null:
 		_new_world.hide()
 		_worlds.hide()
