@@ -1,0 +1,203 @@
+[gd_resource type="Resource" script_class="SkillTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/skill_tree_def.gd" id="1_0x2k0"]
+[ext_resource type="Script" path="res://scripts/config/skill_def.gd" id="2_6fkv5"]
+
+[sub_resource type="Resource" id="Resource_xuxid"]
+script = ExtResource("2_6fkv5")
+id = "war_smash"
+name = "Сокрушающий удар"
+desc = "Тяжёлый удар полукругом перед собой: оглушает и отбрасывает."
+start_rank = 1
+action = 4
+key = "1"
+stamina = 18.0
+cooldown = 6.0
+cooldown_rank = -0.3
+power = 1.5
+power_rank = 0.2
+reach = 3.0
+reach_rank = 0.0
+stun = 0.7
+push = 8.0
+
+[sub_resource type="Resource" id="Resource_khtav"]
+script = ExtResource("2_6fkv5")
+id = "war_smash_wide"
+name = "Размах"
+desc = "Удар достаёт дальше."
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(-0.5, 1)
+needs = Array[String](["war_smash"])
+boosts = "war_smash"
+b_reach = 0.4
+
+[sub_resource type="Resource" id="Resource_tfumb"]
+script = ExtResource("2_6fkv5")
+id = "war_smash_stun"
+name = "Контузия"
+desc = "Враги дольше приходят в себя."
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(0.5, 1)
+needs = Array[String](["war_smash"])
+boosts = "war_smash"
+b_stun = 0.25
+
+[sub_resource type="Resource" id="Resource_d33gj"]
+script = ExtResource("2_6fkv5")
+id = "war_arms"
+name = "Сильные руки"
+need_level = 5
+tree_pos = Vector2(0, 2)
+needs = Array[String](["war_smash_wide", "war_smash_stun"])
+p_dmg = 0.03
+
+[sub_resource type="Resource" id="Resource_lcg42"]
+script = ExtResource("2_6fkv5")
+id = "war_smash_twice"
+name = "Двойной удар"
+desc = "Следом за первым — второй такой же."
+need_level = 15
+max_rank = 1
+tree_pos = Vector2(0, 3)
+needs = Array[String](["war_arms"])
+needs_rank = 3
+boosts = "war_smash"
+b_repeat = 1
+
+[sub_resource type="Resource" id="Resource_iy5rn"]
+script = ExtResource("2_6fkv5")
+id = "war_leap"
+name = "Прыжок с ударом"
+desc = "Прыжок вперёд. При приземлении удар по всем вокруг."
+need_level = 3
+tree_pos = Vector2(2, 0)
+action = 5
+key = "2"
+stamina = 24.0
+cooldown = 10.0
+cooldown_rank = -0.5
+power = 1.4
+power_rank = 0.2
+reach = 5.0
+reach_rank = 0.0
+radius = 2.6
+stun = 0.4
+push = 9.0
+
+[sub_resource type="Resource" id="Resource_bdqsf"]
+script = ExtResource("2_6fkv5")
+id = "war_leap_far"
+name = "Дальний прыжок"
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(1.5, 1)
+needs = Array[String](["war_leap"])
+boosts = "war_leap"
+b_reach = 1.0
+
+[sub_resource type="Resource" id="Resource_nhff3"]
+script = ExtResource("2_6fkv5")
+id = "war_leap_quake"
+name = "Дрожь земли"
+desc = "Удар накрывает больше места."
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(2.5, 1)
+needs = Array[String](["war_leap"])
+boosts = "war_leap"
+b_radius = 0.4
+
+[sub_resource type="Resource" id="Resource_7uihh"]
+script = ExtResource("2_6fkv5")
+id = "war_body"
+name = "Закалка"
+need_level = 8
+tree_pos = Vector2(2, 2)
+needs = Array[String](["war_leap_far", "war_leap_quake"])
+p_hp = 6.0
+
+[sub_resource type="Resource" id="Resource_aimfc"]
+script = ExtResource("2_6fkv5")
+id = "war_leap_twice"
+name = "Землетрясение"
+desc = "После приземления земля содрогается ещё раз."
+need_level = 20
+max_rank = 1
+tree_pos = Vector2(2, 3)
+needs = Array[String](["war_body"])
+needs_rank = 3
+boosts = "war_leap"
+b_repeat = 1
+
+[sub_resource type="Resource" id="Resource_jkeqx"]
+script = ExtResource("2_6fkv5")
+id = "war_guard"
+name = "Несокрушимость"
+desc = "На время гасит часть любого урона от врагов."
+need_level = 6
+tree_pos = Vector2(4, 0)
+action = 6
+key = "3"
+cooldown = 22.0
+cooldown_rank = -1.0
+power = 0.35
+power_rank = 0.05
+reach_rank = 0.0
+duration = 5.0
+duration_rank = 0.5
+stun = 0.0
+
+[sub_resource type="Resource" id="Resource_j2mk7"]
+script = ExtResource("2_6fkv5")
+id = "war_guard_heal"
+name = "Второе дыхание"
+desc = "Включая стойкость, лечишься."
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(3.5, 1)
+needs = Array[String](["war_guard"])
+boosts = "war_guard"
+b_heal = 0.05
+
+[sub_resource type="Resource" id="Resource_3vchm"]
+script = ExtResource("2_6fkv5")
+id = "war_guard_long"
+name = "Долгая стойка"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(4.5, 1)
+needs = Array[String](["war_guard"])
+boosts = "war_guard"
+b_duration = 1.0
+
+[sub_resource type="Resource" id="Resource_2g171"]
+script = ExtResource("2_6fkv5")
+id = "war_skin"
+name = "Крепкая броня"
+need_level = 11
+tree_pos = Vector2(4, 2)
+needs = Array[String](["war_guard_heal", "war_guard_long"])
+p_armor = 2.0
+
+[sub_resource type="Resource" id="Resource_qmot4"]
+script = ExtResource("2_6fkv5")
+id = "war_guard_stun"
+name = "Грозный вид"
+desc = "Враги рядом цепенеют, когда включаешь стойкость."
+need_level = 25
+max_rank = 1
+tree_pos = Vector2(4, 3)
+needs = Array[String](["war_skin"])
+needs_rank = 3
+boosts = "war_guard"
+b_stun = 1.0
+
+[resource]
+script = ExtResource("1_0x2k0")
+title = "Умения воина"
+branches = Array[String](["Сокрушение", "Прыжок", "Стойкость"])
+branch_x = Array[float]([0.0, 2.0, 4.0])
+skills = Array[ExtResource("2_6fkv5")]([SubResource("Resource_xuxid"), SubResource("Resource_khtav"), SubResource("Resource_tfumb"), SubResource("Resource_d33gj"), SubResource("Resource_lcg42"), SubResource("Resource_iy5rn"), SubResource("Resource_bdqsf"), SubResource("Resource_nhff3"), SubResource("Resource_7uihh"), SubResource("Resource_aimfc"), SubResource("Resource_jkeqx"), SubResource("Resource_j2mk7"), SubResource("Resource_3vchm"), SubResource("Resource_2g171"), SubResource("Resource_qmot4")])

@@ -62,6 +62,7 @@ func _run() -> void:
 		print("%s «%s»: лежит в биомах: %d" % [rn, String(r.get("title")), int(used_trees.get(r.resource_path, 0))])
 		if not used_trees.has(r.resource_path):
 			_w("%s нигде не лежит (добавь в биом → «Камни» → rocks)" % rn)
+	_skills()
 	# материалы
 	print("\n— Материалы config/materials —")
 	var mid := {}
@@ -142,3 +143,52 @@ func _e(t: String) -> void:
 func _w(t: String) -> void:
 	_warn += 1
 	print("   ⚠ " + t)
+
+# деревья умений классов (config/skills) и общие умения (progress.tres): опечатки в id, занятые клавиши, недоступные узлы
+func _skills() -> void:
+	print("\n— Умения классов config/skills —")
+	var common: Array = []
+	var pr: Resource = load("res://config/progress.tres")
+	if pr != null:
+		common = pr.get("skills")
+	for c: Resource in _load_dir("res://config/classes/"):
+		var cn := "%s «%s»" % [c.resource_path.get_file(), String(c.get("title"))]
+		var tree: Resource = c.get("skill_tree")
+		if tree == null:
+			_w("%s: дерево умений не задано (skill_tree) — на 1 2 3 ничего не будет" % cn)
+			continue
+		var by := {}
+		var keys := {}
+		var cost := 0
+		for s: Resource in Array(tree.get("skills")) + common:
+			if s == null:
+				_w("%s: пустой элемент в списке умений" % cn)
+				continue
+			var id := String(s.get("id"))
+			if by.has(id):
+				_e("%s: id «%s» встречается дважды" % [cn, id])
+			by[id] = s
+			var k := String(s.get("key"))
+			if int(s.get("action")) != 0:
+				if k == "":
+					_w("%s: у активного «%s» нет клавиши" % [cn, s.get("name")])
+				elif keys.has(k):
+					_e("%s: клавиша %s и у «%s», и у «%s»" % [cn, k, keys[k], s.get("name")])
+				keys[k] = String(s.get("name"))
+		var places := {}
+		for s: Resource in tree.get("skills"):
+			if s == null:
+				continue
+			cost += int(s.get("max_rank")) - int(s.get("start_rank"))
+			for n: String in s.get("needs"):
+				if not by.has(n):
+					_e("%s: «%s» — в needs нет такого id: «%s»" % [cn, s.get("name"), n])
+				elif int(s.get("needs_rank")) > int((by[n] as Resource).get("max_rank")):
+					_e("%s: «%s» требует ранг %d у «%s», а там их всего %d" % [cn, s.get("name"), int(s.get("needs_rank")), n, int((by[n] as Resource).get("max_rank"))])
+			var b := String(s.get("boosts"))
+			if b != "" and not by.has(b):
+				_e("%s: «%s» — в boosts нет такого id: «%s»" % [cn, s.get("name"), b])
+			if places.has(s.get("tree_pos")):
+				_w("%s: «%s» и «%s» стоят в одном месте дерева" % [cn, s.get("name"), places[s.get("tree_pos")]])
+			places[s.get("tree_pos")] = s.get("name")
+		print("%s: узлов %d, очков на всё дерево %d, клавиши: %s" % [cn, Array(tree.get("skills")).size(), cost, ", ".join(keys.keys())])

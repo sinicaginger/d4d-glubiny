@@ -885,6 +885,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	dmg *= _gap_k(alv, CFG.level_gap_hurt, false)
 	if timed.has("berserk"):
 		dmg *= 1.5
+	dmg *= _prog_hurt_mul()   # умение «стойкость» (12d_skills.gd)
 	player_hp -= dmg
 	if CFG.log_damage:
 		var who := String(src.get("name", last_hit_by)) if not src.is_empty() else last_hit_by
