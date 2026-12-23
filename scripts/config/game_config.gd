@@ -108,6 +108,8 @@ extends Resource
 @export_range(0.0, 20.0, 0.5) var hero_sprites_side_hold := 5.0
 ## сторону выбирать по всему герою (все части меняют вид разом) или по каждой кости отдельно
 @export var hero_sprites_side_by_body := true
+## камера выше/ниже этого угла (до hero_sprites_vertical) — наклонный вид high_<сторона> / low_<сторона> из hero.aseprite
+@export_range(5.0, 80.0, 1.0) var hero_sprites_tilt := 20.0
 @export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
 @export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
 @export_range(0.5, 3.0, 0.05) var hero_portrait_zoom := 1.15

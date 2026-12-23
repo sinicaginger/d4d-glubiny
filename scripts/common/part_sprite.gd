@@ -17,10 +17,14 @@ var order_mirror := 0  # то же для правых (зеркальных) в
 var depth_step := 0.002  # м за слой
 var side_hold := 5.0     # градусов запаса на границе сторон
 var by_body := true      # сторона — по всему герою (rig), не по кости
+var tilt := 20.0         # камера выше/ниже этого угла — наклонный вид high_<сторона>/low_<сторона>, если нарисован
 var _side := ""
 var _p0 := Vector3.ZERO
 var _p0_set := false
 var _view := ""
+
+func _has_side(s: String) -> bool:
+	return sides.has(s) or (not anims.is_empty() and (anims.get("idle", {}) as Dictionary).has(s))
 
 # какая сторона при угле a (рад, камера в осях тела/кости; 0 — спереди, + — слева)
 func _side_at(a: float) -> String:
@@ -91,10 +95,21 @@ func _process(_d: float) -> void:
 		# 8 сторон: 3/4 (front_left…) — если такая картинка есть, иначе ближайшая из четырёх.
 		# Смена — только когда угол ушёл за границу на side_hold градусов (на границе не дёргается)
 		sd = _side_at(sa)
-		if _view != "" and sd != _view and _view != "top" and _view != "bottom":
+		var cur := _view.trim_prefix("high_").trim_prefix("low_")
+		if cur != "" and sd != cur and cur != "top" and cur != "bottom":
 			var h := deg_to_rad(side_hold)
 			if _side_at(sa + h) != sd or _side_at(sa - h) != sd:
-				sd = _view
+				sd = cur
+		# наклонный вид (камера под углом сверху/снизу): картинка наклоняется к камере
+		var pre := ""
+		var hold := side_hold if _view.begins_with("high_") or _view.begins_with("low_") else 0.0
+		if el > tilt - hold:
+			pre = "high_"
+		elif el < -tilt + hold:
+			pre = "low_"
+		if pre != "" and _has_side(pre + sd):
+			sd = pre + sd
+			transform.basis = Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, -deg_to_rad(clampf(el, -89.0, 89.0)))
 	_view = sd
 	if not anims.is_empty():
 		_anim_frame(sd)
@@ -182,7 +197,9 @@ static func ase_parts(path: String) -> Dictionary:
 				lst.append([ImageTexture.create_from_image(crop), ofs, float(fr["dur"])])
 	# правые стороны рисовать не нужно: right = зеркало left, front_right = front_left, back_right = back_left.
 	# Берётся парная часть (правая рука в правом виде = левая рука в левом виде, отражённая)
-	var mirror := {"right": "left", "front_right": "front_left", "back_right": "back_left"}
+	var mirror := {"right": "left", "front_right": "front_left", "back_right": "back_left",
+		"high_right": "high_left", "high_front_right": "high_front_left", "high_back_right": "high_back_left",
+		"low_right": "low_left", "low_front_right": "low_front_left", "low_back_right": "low_back_left"}
 	for part: String in out.keys():
 		var twin := part
 		if part.ends_with("_l"):
