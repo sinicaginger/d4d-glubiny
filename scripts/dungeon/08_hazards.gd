@@ -572,11 +572,11 @@ func _update_hunts(delta: float) -> void:
 # копание киркой и взрывами
 # пинок (как в Barony): отбрасывает врагов в стены, пропасти и лаву, ломает двери и бочки
 func _kick() -> void:
-	if kick_cd > 0.0 or stamina < 10.0:
+	if kick_cd > 0.0 or stamina < CFG.kick_cost:
 		return
-	kick_cd = 0.7
+	kick_cd = CFG.kick_cooldown
 	kick_t = 0.25
-	stamina -= 10.0
+	stamina -= CFG.kick_cost
 	var look := _look_flat()
 	var pp := player.global_position
 	var hit := false
@@ -588,8 +588,8 @@ func _kick() -> void:
 		to_e.y = 0.0
 		if to_e.length() < 1.9 + float(e["rad"]) and look.dot(to_e.normalized()) > 0.5:
 			var heavy := String(e["kind"]) == "boss" or String(e["kind"]) == "golem" or String(e["kind"]) == "ogre"
-			_hit_enemy(e, 2.0 + float(level) * 0.3, look, 0.0, 0.7)
-			e["vel"] = look * (3.0 if heavy else 11.0)
+			_hit_enemy(e, 2.0 + float(level) * 0.3, look, 0.0, CFG.kick_stun)
+			e["vel"] = look * CFG.kick_push * (0.27 if heavy else 1.0)
 			e["kicked"] = 0.6
 			hit = true
 	for i in range(barrels.size() - 1, -1, -1):

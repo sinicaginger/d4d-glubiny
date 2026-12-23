@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Посох крови"
+icon = "staff"
+kind = "magic"
+damage = 7.0
+cooldown = 0.65
+mana = 8.0
+element = "blood"

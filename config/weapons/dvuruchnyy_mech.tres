@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Двуручный меч"
+tint = Color(0.6, 0.6, 0.7, 1)
+damage = 14.0
+cooldown = 1.15
+stamina = 20.0
+reach = 3.1
+arc = 0.2

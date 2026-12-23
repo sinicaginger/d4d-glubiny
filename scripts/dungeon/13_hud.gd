@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12d_skills.gd"
+extends "res://scripts/dungeon/12d_lab.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -221,6 +221,8 @@ func _draw_hud(s: Vector2) -> void:
 			_txt(Vector2(c.x - 260.0, 264.0), RELICS[rid][1], 16, Color(0.9, 0.88, 0.8), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
 	# что изменилось в характеристиках
 	var ny := 170.0
+	if _lab_lbl != null and _lab_lbl.visible:
+		ny = _lab_lbl.position.y + _lab_lbl.size.y + 24.0   # под замерами пульта
 	for n: Dictionary in stat_notes:
 		var col: Color = n["col"]
 		col.a = clampf(float(n["t"]), 0.0, 1.0)

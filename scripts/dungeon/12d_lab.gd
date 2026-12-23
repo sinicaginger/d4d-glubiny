@@ -1,0 +1,570 @@
+extends "res://scripts/dungeon/12d_skills.gd"
+# ГЛУБИНЫ · подземелье · «Пульт экспериментов» (клавиша P, только при запуске из редактора)
+# Окно — scripts/ui/lab_panel.gd. Здесь: значения и их применение на ходу, запись в .tres, вызов врагов, замеры боя.
+# Настройки: game_config → «Пульт экспериментов». Цепочка файлов: … → 12c_progress → 12d_lab → 13_hud → …
+
+const LAB_GC := "res://config/game_config.tres"
+const LAB_SETS := "res://config/lab_sets/"
+const LAB_STATE := "user://lab.json"
+# какие группы game_config входят в набор «Бой» (их запоминают и возвращают сохранённые наборы)
+const LAB_SET_GROUPS: Array[String] = ["Герой", "Движение и падения", "Сложность", "Темп и враги", "Удар",
+	"Бой: уворот, серия, ошеломление, захват цели", "Бой: удар героя, щит, пинок"]
+
+var lab_ui: Control = null
+var lab_file := {}       # путь → {поле: значение в файле}
+var lab_mt := {}         # путь → время файла
+var _lab_md := {}        # путь → md5: время файла известно лишь до секунды, два сохранения подряд по нему не различить
+var lab_props := {}      # путь → [{name, group, desc, type, hint, hint_string}]
+var lab_cfg := {"rows": [["skeleton", 1], ["", 1], ["", 1]], "lvl": 0, "dist": 5.0, "still": false, "clear": true, "heal": true,
+	"meter": true, "weapon": "Меч", "rar": 0}
+var lab_m := {}          # замеры текущего боя
+var _lab_lbl: Label = null
+var _lab_t := 0.0
+var _lab_wait := {}      # изменённый файл → через сколько применить
+var _lab_ready := false
+
+func _lab_can() -> bool:
+	return CFG.lab_on and OS.has_feature("editor") and not Game.menu_bg
+
+# ───── значения ─────
+
+# простые поля ресурса с подписями: подпись — комментарий ## из скрипта
+func _lab_list(path: String) -> Array:
+	if lab_props.has(path):
+		return lab_props[path]
+	var r := load(path)
+	var scr_path: String = (r.get_script() as Script).resource_path
+	if lab_props.has(scr_path):
+		lab_props[path] = lab_props[scr_path]
+		return lab_props[path]
+	var desc := _lab_descs(scr_path)
+	var out: Array = []
+	var grp := "Основное"
+	for p: Dictionary in r.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_GROUP:
+			grp = String(p["name"])
+			continue
+		if int(p["usage"]) & PROPERTY_USAGE_CATEGORY:
+			grp = "Основное"
+			continue
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		if not int(p["type"]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_COLOR, TYPE_VECTOR2, TYPE_VECTOR3]:
+			continue
+		out.append({"name": String(p["name"]), "group": grp, "desc": String(desc.get(String(p["name"]), "")), "type": int(p["type"]),
+			"hint": int(p["hint"]), "hint_string": String(p["hint_string"])})
+	lab_props[scr_path] = out
+	lab_props[path] = out
+	return out
+
+func _lab_descs(scr_path: String) -> Dictionary:
+	var out := {}
+	var above := ""
+	var re := RegEx.create_from_string("^@export.*?\\bvar (\\w+)")
+	for line: String in FileAccess.get_file_as_string(scr_path).split("\n"):
+		var t := line.strip_edges()
+		if t.begins_with("##"):
+			above += " " + t.trim_prefix("##").strip_edges()
+			continue
+		var m := re.search(t)
+		if m == null:
+			above = ""
+			continue
+		var i := t.find("##", m.get_end())
+		var own := t.substr(i + 2).strip_edges() if i >= 0 else ""
+		out[m.get_string(1)] = own if own != "" else above.strip_edges()
+		above = ""
+	return out
+
+func _lab_paths() -> Array[String]:
+	var out: Array[String] = [LAB_GC]
+	out.append_array(Game._list_res("res://config/enemies"))
+	out.append_array(Game._list_res("res://config/weapons"))
+	return out
+
+# запомнить, что в файлах (от этого считаются «изменено» и «вернуть»)
+func _lab_snap(path: String) -> void:
+	var r := CFG as Resource if path == LAB_GC else load(path)
+	var d := {}
+	for p: Dictionary in _lab_list(path):
+		d[p["name"]] = r.get(p["name"])
+	lab_file[path] = d
+	lab_mt[path] = FileAccess.get_modified_time(path)
+	_lab_md[path] = FileAccess.get_md5(path)
+
+func _lab_res(path: String) -> Resource:
+	return CFG if path == LAB_GC else load(path)
+
+func _lab_same(a: Variant, b: Variant) -> bool:
+	return is_equal_approx(float(a), float(b)) if a is float or b is float else a == b
+
+func _lab_is_changed(path: String, prop: String) -> bool:
+	return lab_file.has(path) and not _lab_same(_lab_res(path).get(prop), lab_file[path].get(prop))
+
+# тестовые поля (бессмертие, уровень) меняются только на этот запуск — в файл не пишутся
+func _lab_temp(prop: String) -> bool:
+	return prop.begins_with("test_") or prop.begins_with("god_") or prop.begins_with("lab_")
+
+func _lab_changes() -> Array:
+	var out: Array = []
+	for path: String in lab_file:
+		for p: Dictionary in _lab_list(path):
+			if not _lab_temp(p["name"]) and _lab_is_changed(path, p["name"]):
+				out.append([path, p["name"]])
+	return out
+
+# поставить много значений разом: [[путь, поле, значение], …]
+func _lab_put(vals: Array) -> void:
+	var paths := {}
+	var kinds := {}
+	for v: Array in vals:
+		paths[v[0]] = true
+	for path: String in paths:
+		var r := _lab_res(path)
+		if r is EnemyDef:
+			kinds[(r as EnemyDef).id] = (r as EnemyDef).to_stats()
+	var base := {}
+	for e: Dictionary in enemies:
+		base[_lab_ekey(e)] = _lab_ebase(e)
+	for v: Array in vals:
+		_lab_res(v[0]).set(v[1], v[2])
+	# живые враги: здоровье, урон и скорость меняются в той же пропорции
+	for e: Dictionary in enemies:
+		var b0: Vector3 = base.get(_lab_ekey(e), Vector3.ONE)
+		var b1 := _lab_ebase(e)
+		var k: String = e["kind"]
+		if b0 != b1:
+			var hk := b1.x / maxf(0.001, b0.x)
+			e["hp"] = float(e["hp"]) * hk
+			e["max_hp"] = float(e["max_hp"]) * hk
+			e["dmg"] = float(e["dmg"]) * b1.y / maxf(0.001, b0.y)
+			e["speed"] = float(e["speed"]) * b1.z / maxf(0.001, b0.z)
+		if kinds.has(k):
+			var was: Dictionary = kinds[k]
+			var now: Dictionary = (Game.enemy_defs[k] as EnemyDef).to_stats()
+			for f: String in now:
+				if f in ["hp", "dmg", "speed", "xp", "gold", "name", "light"] or was.get(f) == now[f]:
+					continue
+				e[f] = now[f]
+				if f == "ai" and String(e["ai"]) == "auto":
+					e["ai"] = _auto_ai(k)
+			if float(now.get("arm", 0.0)) != float(was.get("arm", 0.0)):
+				e["arm"] = float(now.get("arm", 0.0))
+	if not kinds.is_empty():
+		_mob3d_cache.clear()   # форма и цвета модели — у новых врагов сразу
+	# то, что игра держит в своих переменных
+	MOVE_SPEED = CFG.move_speed
+	SPRINT_MULT = CFG.sprint_mult
+	MOUSE_SENS = CFG.mouse_sensitivity
+	mouse_sens = MOUSE_SENS * float(sv.get("sens", 1.0))
+	BASE_HP = CFG.base_hp
+	MAX_STAMINA = CFG.max_stamina
+	BASE_MANA = CFG.base_mana
+	STAMINA_REGEN = CFG.stamina_regen
+	MANA_REGEN = CFG.mana_regen
+	SPRINT_COST = CFG.sprint_cost
+	stamina = minf(stamina, MAX_STAMINA)
+	_weapon_sync_all()
+	_recalc()
+
+func _lab_ekey(e: Dictionary) -> int:
+	return (e["node"] as Node).get_instance_id() if is_instance_valid(e["node"]) else 0
+
+func _lab_ebase(e: Dictionary) -> Vector3:
+	var d: EnemyDef = Game.enemy_defs.get(e["kind"])
+	var lv := int(e.get("lvl", 1))
+	return Vector3((d.hp if d != null else 1.0) * _ehp_k(lv) * CFG.enemy_hp_mult,
+		(d.damage if d != null else 1.0) * _edmg_k(lv) * CFG.enemy_damage_mult,
+		maxf((d.speed if d != null else 2.0) * CFG.enemy_speed_mult, CFG.move_speed * CFG.enemy_min_speed))
+
+func _lab_reset_all() -> void:
+	var v: Array = []
+	for c: Array in _lab_changes():
+		v.append([c[0], c[1], lab_file[c[0]][c[1]]])
+	_lab_put(v)
+
+# ───── запись в .tres: меняются только строки изменённых полей, остальной файл не трогаем ─────
+
+func _lab_write() -> int:
+	var by := {}
+	for c: Array in _lab_changes():
+		if not by.has(c[0]):
+			by[c[0]] = []
+		(by[c[0]] as Array).append(c[1])
+	var n := 0
+	for path: String in by:
+		if _lab_patch(path, by[path]):
+			n += (by[path] as Array).size()
+			_lab_snap(path)
+	return n
+
+func _lab_patch(path: String, props: Array) -> bool:
+	var r := _lab_res(path)
+	var sc := r.get_script() as Script
+	var text := FileAccess.get_file_as_string(path)
+	var at := text.find("\n[resource]")
+	if at < 0:
+		return false
+	var lines := Array(text.substr(at).split("\n"))
+	var order: Array[String] = []
+	for p: Dictionary in r.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE:
+			order.append(String(p["name"]))
+	for prop: String in props:
+		var v: Variant = r.get(prop)
+		var here := -1
+		for i in lines.size():
+			if String(lines[i]).begins_with(prop + " = "):
+				here = i
+				break
+		if _lab_same(v, sc.get_property_default_value(prop)):
+			if here >= 0:
+				lines.remove_at(here)   # значение по умолчанию Godot в файл не пишет
+			continue
+		var line := "%s = %s" % [prop, var_to_str(v)]
+		if here >= 0:
+			lines[here] = line
+			continue
+		# новой строке место — перед следующим по порядку полем
+		var pos := -1
+		for k in range(order.find(prop) + 1, order.size()):
+			for i in lines.size():
+				if String(lines[i]).begins_with(order[k] + " = "):
+					pos = i
+					break
+			if pos >= 0:
+				break
+		if pos < 0:
+			pos = lines.size()
+			while pos > 0 and String(lines[pos - 1]).strip_edges() == "":
+				pos -= 1
+		lines.insert(pos, line)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(text.substr(0, at) + "\n".join(lines))
+	f.close()
+	return true
+
+# ───── правка в инспекторе (config/game_config, enemies, weapons) — сразу в игру ─────
+
+func _lab_watch() -> void:
+	for path: String in lab_mt:
+		var mt := FileAccess.get_modified_time(path)
+		var fresh := Time.get_unix_time_from_system() - mt < 3.0
+		if mt != int(lab_mt[path]) or (fresh and FileAccess.get_md5(path) != _lab_md.get(path, "")):
+			lab_mt[path] = mt
+			_lab_md[path] = FileAccess.get_md5(path)
+			_lab_wait[path] = 2   # чуть позже: сначала свои поля заберёт «внешность героя» (12b_world.gd)
+	for path: String in _lab_wait.keys():
+		_lab_wait[path] = int(_lab_wait[path]) - 1
+		if int(_lab_wait[path]) > 0:
+			continue
+		_lab_wait.erase(path)
+		var nr := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if nr == null:
+			continue
+		var vals: Array = []
+		for p: Dictionary in _lab_list(path):
+			var nm: String = p["name"]
+			if not _lab_same(nr.get(nm), lab_file[path].get(nm)):
+				lab_file[path][nm] = nr.get(nm)
+				vals.append([path, nm, nr.get(nm)])
+		if vals.is_empty():
+			continue
+		_lab_put(vals)
+		_log("Обновлено из %s: %s" % [path.get_file(), ", ".join(vals.slice(0, 4).map(func(v: Array) -> String: return v[1]))], Color(0.7, 0.9, 1.0))
+		if lab_ui != null and scr == "lab":
+			lab_ui.call("refresh")
+
+# ───── наборы: вся группа «Бой» целиком ─────
+
+func _lab_sets() -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(LAB_SETS) if DirAccess.dir_exists_absolute(LAB_SETS) else PackedStringArray():
+		if f.ends_with(".json"):
+			out.append(f.trim_suffix(".json"))
+	return out
+
+func _lab_set_save(nm: String) -> bool:
+	nm = nm.strip_edges().validate_filename()
+	if nm == "":
+		return false
+	DirAccess.make_dir_recursive_absolute(LAB_SETS)
+	var d := {LAB_GC: {}}
+	for p: Dictionary in _lab_list(LAB_GC):
+		if String(p["group"]) in LAB_SET_GROUPS:
+			d[LAB_GC][p["name"]] = var_to_str(CFG.get(p["name"]))
+	# враги и оружие — только то, что отличается от файлов
+	for c: Array in _lab_changes():
+		if c[0] == LAB_GC:
+			continue
+		if not d.has(c[0]):
+			d[c[0]] = {}
+		d[c[0]][c[1]] = var_to_str(_lab_res(c[0]).get(c[1]))
+	var f := FileAccess.open(LAB_SETS + nm + ".json", FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(d, "\t"))
+	f.close()
+	return true
+
+func _lab_set_load(nm: String) -> bool:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(LAB_SETS + nm + ".json"))
+	if not d is Dictionary:
+		return false
+	# враги и оружие — сначала как в файлах, потом отличия из набора
+	var v: Array = []
+	for c: Array in _lab_changes():
+		if c[0] != LAB_GC:
+			v.append([c[0], c[1], lab_file[c[0]][c[1]]])
+	for path: String in d:
+		if not lab_file.has(path):
+			continue
+		var known := _lab_list(path).map(func(p: Dictionary) -> String: return p["name"])
+		for prop: String in d[path]:
+			if prop in known:
+				v.append([path, prop, str_to_var(d[path][prop])])
+	_lab_put(v)
+	return true
+
+func _lab_set_delete(nm: String) -> void:
+	DirAccess.remove_absolute(LAB_SETS + nm + ".json")
+
+# ───── окно и клавиши ─────
+
+func _lab_key(k: Key) -> bool:
+	if not _lab_can():
+		return false
+	if scr == "lab":
+		var typing := get_viewport().gui_get_focus_owner() is LineEdit
+		if k == KEY_ESCAPE or (not typing and k == OS.find_keycode_from_string(CFG.lab_key)):
+			_lab_state_save()
+			_set_scr("play")
+			return true
+		return false
+	if scr != "play":
+		return false
+	if k == OS.find_keycode_from_string(CFG.lab_key):
+		_lab_open()
+		return true
+	if k == OS.find_keycode_from_string(CFG.lab_repeat_key):
+		_lab_fight()
+		return true
+	return false
+
+func _lab_open() -> void:
+	_lab_init()
+	if lab_ui == null:
+		lab_ui = (load("res://scripts/ui/lab_panel.gd") as GDScript).new()
+		lab_ui.set("g", self)
+		hud_layer.add_child(lab_ui)
+	_set_scr("lab")
+	lab_ui.call("refresh")
+
+func _lab_shown(on: bool) -> void:
+	if lab_ui != null:
+		lab_ui.visible = on
+
+func _lab_init() -> void:
+	if _lab_ready:
+		return
+	_lab_ready = true
+	for path in _lab_paths():
+		_lab_snap(path)
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(LAB_STATE)) if FileAccess.file_exists(LAB_STATE) else null
+	if d is Dictionary:
+		for k: String in d:
+			if lab_cfg.has(k) and typeof(d[k]) == typeof(lab_cfg[k]) or (lab_cfg.get(k) is int and d[k] is float):
+				lab_cfg[k] = d[k]
+
+func _lab_state_save() -> void:
+	var f := FileAccess.open(LAB_STATE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(lab_cfg))
+
+func _lab_tick(delta: float) -> void:
+	if not _lab_can():
+		return
+	if lab_speed != 1.0 and hitstop_until == 0 and scr != "dead" and scr != "end":
+		Engine.time_scale = float(call("_time_base"))
+	_lab_t -= delta / maxf(0.05, Engine.time_scale)
+	if _lab_t > 0.0:
+		return
+	_lab_t = 0.3
+	_lab_init()
+	_lab_watch()
+	_lab_meter()
+
+# ───── враги по заказу ─────
+
+func _lab_clear(all: bool) -> void:
+	for i in range(enemies.size() - 1, -1, -1):
+		var e: Dictionary = enemies[i]
+		var n: Variant = e["node"]
+		if not is_instance_valid(n):
+			continue
+		var near := (n as Node3D).global_position.distance_to(player.global_position) < 45.0
+		if e.has("lab") or (all and near and not e.has("fboss") and not bool(e.get("key", false)) and String(e["kind"]) != "boss"):
+			if is_same(e, lock_e):
+				_lock_clear()
+			if is_same(e, focus_enemy):
+				focus_enemy = {}
+			enemies.remove_at(i)
+			(n as Node3D).queue_free()
+
+# тот же бой ещё раз: прежних убрать, поставить новых перед героем, здоровье и силы — полные
+func _lab_fight() -> void:
+	_lab_init()
+	_lab_clear(bool(lab_cfg["clear"]))
+	if bool(lab_cfg["heal"]):
+		player_hp = max_hp
+		stamina = MAX_STAMINA
+		mana = max_mana
+		timed.clear()
+		_recalc()
+	lab_m = {}
+	var lv := int(lab_cfg["lvl"])
+	if lv <= 0:
+		lv = level
+	var n := 0
+	var mid := Vector3.ZERO
+	for row: Array in lab_cfg["rows"]:
+		var kind := String(row[0])
+		if kind == "" or not Game.enemy_defs.has(kind):
+			continue
+		for k in int(row[1]):
+			var at := _lab_spot(n)
+			var e := _spawn_enemy(at, kind, lv)
+			mid += at - player.global_position
+			e["lab"] = true
+			e["xp"] = 0
+			e["gold"] = 0
+			if bool(lab_cfg["still"]):
+				e["lab_dummy"] = true
+			else:
+				e["aggro"] = true
+			n += 1
+	if n == 0:
+		_log("Пульт (%s): выбери врага на вкладке «Арена»" % CFG.lab_key, Color(1.0, 0.8, 0.6))
+		return
+	# прямо перед героем могло не хватить места (дом, склон) — повернуться к тем, кто появился
+	mid.y = 0.0
+	if mid.length() > 0.5 and _look_flat().angle_to(mid) > 0.3:
+		player.rotation.y = atan2(-mid.x, -mid.z)
+		orb_yaw = player.rotation.y
+	lab_m = {"t0": _t, "n": n, "left": n, "hits": 0, "dmg": 0.0, "taken": 0.0, "taken_n": 0, "parry": 0, "dodge": 0, "first": -1.0, "end": -1.0}
+
+func _lab_spot(n: int) -> Vector3:
+	var pp := player.global_position
+	var fwd := _look_flat()
+	if bool(call("_orbit_on")):
+		fwd = Vector3(-sin(orb_yaw), 0.0, -cos(orb_yaw))
+	var side := (1.0 if n % 2 == 1 else -1.0) * float((n + 1) / 2)
+	for k in 40:
+		# ряд перед героем; занято или стена — ближайшее свободное место вокруг
+		var a := side * 0.35 + (randf_range(-0.2, 0.2) * float(k) if k > 0 else 0.0)
+		var d := float(lab_cfg["dist"]) + randf_range(-0.1, 0.1) * float(k)
+		var p := pp + fwd.rotated(Vector3.UP, -a) * maxf(1.5, d)
+		var c := _cell_of(p)
+		if _inb(c.x, c.y) and _walk(c) and not surf_props.has(c) and absf(_fh(c) - (pp.y - 0.9)) < (0.8 if k < 25 else 2.5):
+			return p
+	return pp + fwd * 2.0
+
+# ───── оружие на пробу: ложится в выбранную ячейку, своё вернётся (и в сохранение идёт своё) ─────
+
+func _lab_weapon() -> void:
+	var keep: Dictionary = inv[hot_sel]
+	if keep.has("lab_prev"):
+		keep = keep["lab_prev"]
+	var fl := floor_level
+	floor_level = maxi(1, level)
+	var it := _make_weapon(clampi(int(lab_cfg["rar"]), 0, 3), String(lab_cfg["weapon"]), true)
+	floor_level = fl
+	it["keep"] = true
+	it["noammo"] = true
+	it["lab_prev"] = keep
+	inv[hot_sel] = it
+	_recalc()
+	_say("В руке на пробу: " + _iname(it), 1.5)
+
+func _lab_weapon_back() -> void:
+	for i in inv.size():
+		if inv[i].has("lab_prev"):
+			inv[i] = inv[i]["lab_prev"]
+	_recalc()
+
+func _lab_own_inv() -> Array:
+	var out: Array = []
+	for it: Dictionary in inv:
+		out.append(it["lab_prev"] if it.has("lab_prev") else it)
+	return out
+
+# герой уровня N прямо здесь (тестовый режим: настоящий герой с этого момента не сохраняется)
+func _lab_level(n: int) -> void:
+	_lab_weapon_back()
+	CFG.test_on = true
+	CFG.test_level = n
+	_test_done = true
+	var mv := CFG.test_move
+	var st := CFG.test_story
+	CFG.test_move = false
+	CFG.test_story = false
+	_test_jump()
+	CFG.test_move = mv
+	CFG.test_story = st
+
+# ───── замеры ─────
+
+func _lab_note(what: String, e: Dictionary, v := 0.0) -> void:
+	if lab_m.is_empty() or float(lab_m["end"]) >= 0.0:
+		return
+	match what:
+		"hit":
+			if not e.has("lab"):
+				return
+			if float(lab_m["first"]) < 0.0:
+				lab_m["first"] = _t
+			lab_m["hits"] = int(lab_m["hits"]) + 1
+			lab_m["dmg"] = float(lab_m["dmg"]) + v
+			lab_m["last"] = _t
+		"hurt":
+			lab_m["taken"] = float(lab_m["taken"]) + v
+			lab_m["taken_n"] = int(lab_m["taken_n"]) + 1
+		"parry", "dodge":
+			lab_m[what] = int(lab_m[what]) + 1
+		"kill":
+			if e.has("lab") and not e.has("small") and not e.has("minion"):
+				lab_m["left"] = int(lab_m["left"]) - 1
+				if int(lab_m["left"]) <= 0:
+					lab_m["end"] = _t
+					_log(_lab_text(), Color(0.8, 0.95, 1.0))
+
+func _lab_text() -> String:
+	var t1 := float(lab_m["end"]) if float(lab_m["end"]) >= 0.0 else _t
+	var tf := t1 - float(lab_m["first"]) if float(lab_m["first"]) >= 0.0 else 0.0
+	var s := "Бой: %.1f с · врагов %d из %d\n" % [t1 - float(lab_m["t0"]), int(lab_m["left"]), int(lab_m["n"])]
+	if float(lab_m["end"]) >= 0.0:
+		s = "Бой окончен за %.1f с (%s — ещё раз)\n" % [t1 - float(lab_m["t0"]), CFG.lab_repeat_key]
+	s += "Твои удары: %d · урон %d" % [int(lab_m["hits"]), int(round(float(lab_m["dmg"])))]
+	if tf > 0.5:
+		s += " · %.1f в секунду" % (float(lab_m["dmg"]) / tf)
+	s += "\nПо тебе: %d · урон %d (%d%% здоровья)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
+	s += "\nПарирований %d · идеальных уворотов %d" % [int(lab_m["parry"]), int(lab_m["dodge"])]
+	return s
+
+func _lab_meter() -> void:
+	var on := bool(lab_cfg["meter"]) and not lab_m.is_empty() and scr == "play"
+	if _lab_lbl == null:
+		if not on:
+			return
+		_lab_lbl = Label.new()
+		_lab_lbl.position = Vector2(20, 135)   # под полосками героя
+		_lab_lbl.add_theme_font_size_override("font_size", Game.ui_px(15))
+		_lab_lbl.add_theme_constant_override("outline_size", 6)
+		_lab_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		_lab_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud_layer.add_child(_lab_lbl)
+	_lab_lbl.visible = on
+	if on:
+		_lab_lbl.text = _lab_text()

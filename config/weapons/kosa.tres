@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Коса"
+gender = "f"
+icon = "axe"
+tint = Color(0.5, 0.5, 0.55, 1)
+damage = 11.0
+cooldown = 1.05
+stamina = 18.0
+reach = 3.2
+arc = 0.05

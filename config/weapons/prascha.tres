@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Праща"
+gender = "f"
+icon = "orb"
+kind = "bow"
+damage = 5.0
+cooldown = 0.75
+stamina = 6.0
+stun = 0.4
+shot_speed = 20.0
+no_ammo = true

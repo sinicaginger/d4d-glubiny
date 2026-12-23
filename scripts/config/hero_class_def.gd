@@ -12,7 +12,7 @@ extends Resource
 @export var skill_tree: SkillTreeDef            ## дерево умений класса (config/skills/<класс>.tres), клавиши 1 2 3
 
 @export_group("Стартовые вещи")
-## названия оружия из таблицы оружия (05_items.gd): Меч, Топор, Кинжал, Короткий лук, Посох льда, Жезл искр, Метательные ножи ...
+## названия оружия (поле title в config/weapons): Меч, Топор, Кинжал, Короткий лук, Посох льда, Жезл искр, Метательные ножи ...
 @export var start_weapons: Array[String] = ["Меч"]
 @export_range(-1, 2) var shield_level := 0     ## -1 без щита, 0 деревянный, 1 железный, 2 стальной
 

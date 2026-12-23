@@ -5,8 +5,11 @@ extends EditorPlugin
 # Этот плагин раз в полсекунды сравнивает открытые в редакторе ресурсы из config/ с тем, что было,
 # и если что-то поменяли (в том числе вложенный ресурс — фазу суток, биом внутри world.tres) — сохраняет файл.
 # Работает и когда игра запущена (она подхватит правку сама), и когда нет.
+# И наоборот: файл поменяла игра («Пульт» → «Записать в файлы») — новые значения сразу видны в инспекторе,
+# и следующая правка здесь не затрёт их старыми.
 
 var _snap := {}       # путь файла → отпечаток значений
+var _mt := {}         # путь файла → время файла, которое редактор уже видел
 var _files: PackedStringArray = []
 var _t := 0.0
 var _scan_t := 0.0
@@ -28,9 +31,34 @@ func _process(delta: float) -> void:
 		if r == null:
 			continue
 		var sig := _sig(r, path, 0)
+		var mt := FileAccess.get_modified_time(path)
 		if _snap.has(path) and String(_snap[path]) != sig:
 			ResourceSaver.save(r, path)
+			mt = FileAccess.get_modified_time(path)
+		elif _mt.has(path) and mt != int(_mt[path]) and _pull(r, path):
+			sig = _sig(r, path, 0)
+		_mt[path] = mt
 		_snap[path] = sig
+
+# файл изменился на диске: простые значения (числа, галочки, цвета, строки) — в открытый ресурс
+func _pull(r: Resource, path: String) -> bool:
+	var fresh := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if fresh == null or fresh.get_script() != r.get_script():
+		return false
+	var any := false
+	for p: Dictionary in r.get_property_list():
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		if int(p["type"]) in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
+			continue
+		var nm := String(p["name"])
+		if var_to_str(r.get(nm)) != var_to_str(fresh.get(nm)):
+			r.set(nm, fresh.get(nm))
+			any = true
+	if any:
+		r.emit_changed()
+		r.notify_property_list_changed()
+	return any
 
 func _scan(dir: String) -> void:
 	var d := DirAccess.open(dir)
