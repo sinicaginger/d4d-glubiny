@@ -9,6 +9,8 @@ extends Resource
 @export var icon_sprite := "sword"              ## имя спрайта-иконки (см. sprites/templates)
 @export var portrait: Texture2D                 ## картинка в окне выбора (необязательно)
 
+@export var skill_tree: SkillTreeDef            ## дерево умений класса (config/skills/<класс>.tres), клавиши 1 2 3
+
 @export_group("Стартовые вещи")
 ## названия оружия из таблицы оружия (05_items.gd): Меч, Топор, Кинжал, Короткий лук, Посох льда, Жезл искр, Метательные ножи ...
 @export var start_weapons: Array[String] = ["Меч"]

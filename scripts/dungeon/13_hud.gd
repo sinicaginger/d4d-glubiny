@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12c_progress.gd"
+extends "res://scripts/dungeon/12d_skills.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -271,7 +271,7 @@ func _layout_hud() -> void:
 		var hs: Dictionary = hot_slots[i]
 		(hs["p"] as Control).position = Vector2(x0 + float(i) * (sz + 4.0), s.y - sz - 18.0)
 		_fill_slot(hs, inv[i] if i < inv.size() else {}, i == hot_sel)
-		(hs["hint"] as Label).text = str((i + 1) % 10)
+		(hs["hint"] as Label).text = _hot_label(i)
 
 var _map_cv: Control = null      # рисует картинку карты под метками
 var _map_cv_on := false

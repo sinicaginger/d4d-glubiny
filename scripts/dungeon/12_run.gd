@@ -240,6 +240,7 @@ func _clear_world() -> void:
 		o.queue_free()
 	orb_nodes.clear()
 	enemies.clear()
+	_skills_clear()   # град, повторы и стойкость не переходят на новый этаж
 	_lock_clear()   # прицел держал удалённого врага → «previously freed instance» после смерти
 	projectiles.clear()
 	pickups.clear()

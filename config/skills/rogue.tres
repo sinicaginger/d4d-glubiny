@@ -1,0 +1,195 @@
+[gd_resource type="Resource" script_class="SkillTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/skill_tree_def.gd" id="1_km5ww"]
+[ext_resource type="Script" path="res://scripts/config/skill_def.gd" id="2_ivlwk"]
+
+[sub_resource type="Resource" id="Resource_dxrvj"]
+script = ExtResource("2_ivlwk")
+id = "rog_step"
+name = "Шаг за спину"
+desc = "Оказываешься за спиной врага под прицелом и бьёшь."
+start_rank = 1
+action = 12
+key = "1"
+cooldown_rank = -0.3
+power = 1.7
+power_rank = 0.2
+reach = 7.0
+reach_rank = 0.0
+stun = 0.4
+push = 2.0
+
+[sub_resource type="Resource" id="Resource_avs76"]
+script = ExtResource("2_ivlwk")
+id = "rog_step_far"
+name = "Длинная тень"
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(-0.5, 1)
+needs = Array[String](["rog_step"])
+boosts = "rog_step"
+b_reach = 1.0
+
+[sub_resource type="Resource" id="Resource_e30lk"]
+script = ExtResource("2_ivlwk")
+id = "rog_step_sharp"
+name = "Точный укол"
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(0.5, 1)
+needs = Array[String](["rog_step"])
+boosts = "rog_step"
+b_power = 0.15
+
+[sub_resource type="Resource" id="Resource_h3myc"]
+script = ExtResource("2_ivlwk")
+id = "rog_luck"
+name = "Слабые места"
+need_level = 5
+tree_pos = Vector2(0, 2)
+needs = Array[String](["rog_step_far", "rog_step_sharp"])
+p_crit = 0.01
+
+[sub_resource type="Resource" id="Resource_y24om"]
+script = ExtResource("2_ivlwk")
+id = "rog_step_twice"
+name = "Двойной укол"
+desc = "Бьёшь дважды."
+need_level = 15
+max_rank = 1
+tree_pos = Vector2(0, 3)
+needs = Array[String](["rog_luck"])
+needs_rank = 3
+boosts = "rog_step"
+b_repeat = 1
+
+[sub_resource type="Resource" id="Resource_xh6kk"]
+script = ExtResource("2_ivlwk")
+id = "rog_knives"
+name = "Веер ножей"
+desc = "Ножи веером перед собой. Запас ножей не тратится."
+need_level = 3
+tree_pos = Vector2(2, 0)
+action = 7
+key = "2"
+stamina = 16.0
+cooldown = 9.0
+cooldown_rank = -0.5
+power = 0.7
+power_rank = 0.1
+stun = 0.0
+arrows = true
+count = 5
+spread = 0.16
+speed = 24.0
+
+[sub_resource type="Resource" id="Resource_k2vff"]
+script = ExtResource("2_ivlwk")
+id = "rog_knives_more"
+name = "Полный пояс"
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(1.5, 1)
+needs = Array[String](["rog_knives"])
+boosts = "rog_knives"
+b_count = 1
+
+[sub_resource type="Resource" id="Resource_mcwtm"]
+script = ExtResource("2_ivlwk")
+id = "rog_knives_fast"
+name = "Ловкие пальцы"
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(2.5, 1)
+needs = Array[String](["rog_knives"])
+boosts = "rog_knives"
+b_cooldown = -0.6
+
+[sub_resource type="Resource" id="Resource_yfwkk"]
+script = ExtResource("2_ivlwk")
+id = "rog_edge"
+name = "Острые лезвия"
+need_level = 8
+tree_pos = Vector2(2, 2)
+needs = Array[String](["rog_knives_more", "rog_knives_fast"])
+p_dmg = 0.03
+
+[sub_resource type="Resource" id="Resource_p8g4b"]
+script = ExtResource("2_ivlwk")
+id = "rog_knives_poison"
+name = "Яд на лезвиях"
+desc = "Ножи отравляют."
+need_level = 20
+max_rank = 1
+tree_pos = Vector2(2, 3)
+needs = Array[String](["rog_edge"])
+needs_rank = 3
+boosts = "rog_knives"
+b_elem = "poison"
+
+[sub_resource type="Resource" id="Resource_ruvy8"]
+script = ExtResource("2_ivlwk")
+id = "rog_smoke"
+name = "Дымовая завеса"
+desc = "Враги теряют тебя из виду. Удар по тому, кто тебя не видит, сильнее в полтора раза."
+need_level = 6
+tree_pos = Vector2(4, 0)
+action = 10
+key = "3"
+cooldown = 25.0
+cooldown_rank = -1.0
+radius = 5.0
+duration = 4.0
+duration_rank = 0.5
+stun = 0.4
+
+[sub_resource type="Resource" id="Resource_w1rl3"]
+script = ExtResource("2_ivlwk")
+id = "rog_smoke_long"
+name = "Густой дым"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(3.5, 1)
+needs = Array[String](["rog_smoke"])
+boosts = "rog_smoke"
+b_duration = 0.7
+
+[sub_resource type="Resource" id="Resource_fbre7"]
+script = ExtResource("2_ivlwk")
+id = "rog_smoke_fast"
+name = "Запас шашек"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(4.5, 1)
+needs = Array[String](["rog_smoke"])
+boosts = "rog_smoke"
+b_cooldown = -1.5
+
+[sub_resource type="Resource" id="Resource_cb0fg"]
+script = ExtResource("2_ivlwk")
+id = "rog_feet"
+name = "Тихий шаг"
+need_level = 11
+tree_pos = Vector2(4, 2)
+needs = Array[String](["rog_smoke_long", "rog_smoke_fast"])
+p_speed = 0.01
+
+[sub_resource type="Resource" id="Resource_5osuf"]
+script = ExtResource("2_ivlwk")
+id = "rog_smoke_heal"
+name = "Передышка"
+desc = "В дыму успеваешь перевязать раны."
+need_level = 25
+max_rank = 1
+tree_pos = Vector2(4, 3)
+needs = Array[String](["rog_feet"])
+needs_rank = 3
+boosts = "rog_smoke"
+b_heal = 0.2
+
+[resource]
+script = ExtResource("1_km5ww")
+title = "Умения разбойника"
+branches = Array[String](["Тень", "Ножи", "Дым"])
+branch_x = Array[float]([0.0, 2.0, 4.0])
+skills = Array[ExtResource("2_ivlwk")]([SubResource("Resource_dxrvj"), SubResource("Resource_avs76"), SubResource("Resource_e30lk"), SubResource("Resource_h3myc"), SubResource("Resource_y24om"), SubResource("Resource_xh6kk"), SubResource("Resource_k2vff"), SubResource("Resource_mcwtm"), SubResource("Resource_yfwkk"), SubResource("Resource_p8g4b"), SubResource("Resource_ruvy8"), SubResource("Resource_w1rl3"), SubResource("Resource_fbre7"), SubResource("Resource_cb0fg"), SubResource("Resource_5osuf")])
