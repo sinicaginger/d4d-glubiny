@@ -15,7 +15,7 @@ const HM_RES := 0.5      # шаг карты высот, м
 
 var surf_hm := PackedFloat32Array()   # высоты с шагом HM_RES
 var surf_hn := 0                      # сторона surf_hm в отсчётах
-var surf_lod := {}                    # кусок → его шаг (1, 2, 4, 8 столбиков-кубиков)
+var surf_lod := {}                    # кусок → его шаг (1, 2, 4, 8, а при сниженной графике и 16 столбиков-кубиков)
 var _surf_queue: Array[Vector2i] = []
 var _surf_t := 0.0
 var _surf_pc := Vector2i(-99, -99)
@@ -535,6 +535,7 @@ func _surface_env(on: bool) -> void:
 			sun.rotation = Vector3(-deg_to_rad(wd.sun_height_deg), deg_to_rad(35.0), 0.0)
 		elif is_instance_valid(sun):
 			sun.visible = false
+		Gfx.environment(_surf_env, _surf_cattr)
 		_player_lights(false)
 	else:
 		if not _surf_on:
@@ -928,6 +929,7 @@ func _surf_clouds() -> void:
 	var shapes: Array[Mesh] = []
 	if wd.anime_clouds:
 		_surf_anime_clouds(rng, span)
+		_gfx_clouds()
 		return
 	for k in wd.clouds:
 		var c := Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-6.0, 10.0), rng.randf_range(-60.0, span + 60.0))
@@ -950,6 +952,7 @@ func _surf_clouds() -> void:
 		if mi != null:
 			mi.position = c
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_gfx_clouds()
 
 # ───── ЗВЁЗДЫ: купол вокруг камеры (чуть ближе дальней границы прорисовки), за облаками и горами ─────
 # Сколько видно — по фазам суток (day_cycle «Звёзды»): мерцающие звёзды разной яркости и Млечный путь.
@@ -1083,7 +1086,7 @@ var _sky_mat: ShaderMaterial = null
 
 func _sky_layer_set() -> void:
 	var wd := _wdef()
-	if wd.sky_clouds <= 0.001 or not surface:
+	if wd.sky_clouds <= 0.001 or not surface or int(Gfx.value("clouds")) == 0:
 		if _sky_mi != null and is_instance_valid(_sky_mi):
 			_sky_mi.visible = false
 		return
@@ -1730,15 +1733,7 @@ func _surf_collision() -> void:
 # ───── МЕШ ЗЕМЛИ: куски 16×16 м, столбики в кубик пещер, дальние — крупнее ─────
 
 func _surf_want(key: Vector2i, pc: Vector2i) -> int:
-	var wd := _wdef()
-	var d := maxi(absi(key.x / 8 - pc.x / 8), absi(key.y / 8 - pc.y / 8))
-	if d <= wd.lod_near:
-		return 1
-	if d <= wd.lod_mid:
-		return 2
-	if d <= wd.lod_far:
-		return 4
-	return 8
+	return _surf_level(maxi(absi(key.x / 8 - pc.x / 8), absi(key.y / 8 - pc.y / 8)))
 
 func _surf_build_all(pc: Vector2i) -> void:
 	_surf_wait_all()
@@ -1750,7 +1745,7 @@ func _surf_build_all(pc: Vector2i) -> void:
 	var keys: Array[Vector2i] = []
 	var steps: Array[int] = []
 	var later: Array[Vector2i] = []
-	var near_r := _wdef().lod_far + 2
+	var near_r := Gfx.ground(_wdef()).z + 2
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
 			var key := Vector2i(cx, cy)
@@ -1849,16 +1844,17 @@ class SBuf:
 		quad(Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mx.x, mx.y, mx.z), Vector3(mx.x, mx.y, mn.z), Vector3.RIGHT, sd, sd, col, col)
 
 func _surf_level(d: int) -> int:
-	return _surf_lvl_wd(_wdef(), d)
+	return _surf_lvl(Gfx.ground(_wdef()), d)
 
-func _surf_lvl_wd(wd: WorldDef, d: int) -> int:
-	if d <= wd.lod_near:
+# g — подробность в кусках: lod_near, lod_mid, lod_far (world.tres, а в окне «Графика» её можно снизить)
+func _surf_lvl(g: Vector4i, d: int) -> int:
+	if d <= g.x:
 		return 1
-	if d <= wd.lod_mid:
+	if d <= g.y:
 		return 2
-	if d <= wd.lod_far:
+	if d <= g.z:
 		return 4
-	return 8
+	return 8 if g.w <= 0 or d <= g.w else 16   # 16 — только при сниженной подробности
 
 # нужная подробность с запасом: огрубляем кусок, только когда отошли на кусок дальше порога
 # (иначе на границе кусок перестраивается туда-сюда)
@@ -1894,6 +1890,9 @@ func _surf_stream(delta: float) -> void:
 	if not surface:
 		return
 	_surf_t += delta
+	if _gfx_again and _surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty():
+		_gfx_again = false   # куски, которые считались в момент смены подробности, могли остаться со старой
+		_surf_recheck()
 	var pc := _cell_of(player.global_position)
 	var pk := Vector2i(pc.x / 8, pc.y / 8)
 	if _surf_t > 0.3 and pk != _surf_pc:
@@ -1902,7 +1901,7 @@ func _surf_stream(delta: float) -> void:
 		_surf_queue.clear()
 		# ключ сортировки — одно число (расстояние² × 2^20 + номер куска): встроенная сортировка вместо лямбды
 		# (на большой карте ~1300 кусков сортировка лямбдой стоила ~5 мс при каждом переходе на новый кусок)
-		var wd := _wdef()
+		var g := Gfx.ground(_wdef())
 		var keys := PackedInt64Array()
 		for cy in range(0, MAP_H, 8):
 			for cx in range(0, MAP_W, 8):
@@ -1910,8 +1909,8 @@ func _surf_stream(delta: float) -> void:
 				var cur := int(surf_lod.get(key, 0))   # 0 — ещё не построен
 				var cmp := cur if cur > 0 else 8
 				var d := maxi(absi(cx / 8 - pk.x), absi(cy / 8 - pk.y))
-				var w := _surf_lvl_wd(wd, d)
-				if w > cmp and _surf_lvl_wd(wd, d - 1) <= cmp:
+				var w := _surf_lvl(g, d)
+				if w > cmp and _surf_lvl(g, d - 1) <= cmp:
 					w = cmp
 				if cur != w:
 					var dx := cx - pc.x
@@ -1967,6 +1966,53 @@ func _surf_stream(delta: float) -> void:
 		if want == int(surf_lod.get(key, 0)):
 			continue
 		_surf_jobs[key] = WorkerThreadPool.add_task(_surf_job.bind(key, want, _surf_gen, _surf_biomes().duplicate()))
+
+# ───── ОКНО «ГРАФИКА» (scripts/autoload/gfx.gd) ─────
+var _gfx_again := false
+
+func _surf_recheck() -> void:
+	_surf_pc = Vector2i(-9999, -9999)
+	_surf_t = 1.0
+
+func _gfx_changed(key: String) -> void:
+	if key == "glow" or key == "":
+		Gfx.environment(env, null)
+		Gfx.environment(_surf_env, _surf_cattr)
+	if not surface:
+		return   # землю, деревья и облака учтёт сборка надмира
+	if key == "clouds" or key == "":
+		_gfx_clouds()
+	if key == "detail" or key == "":
+		_gfx_trees()
+		_surf_recheck()
+		_gfx_again = true
+	if key == "grass" or key == "":
+		# трава — часть меша земли, есть только на подробных кусках: пересобрать их в фоне
+		var pc := _cell_of(player.global_position)
+		_surf_redo.clear()
+		for k: Vector2i in surf_lod.keys():
+			if int(surf_lod[k]) <= 2:
+				_surf_redo.append(k)
+		_surf_redo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return (a - pc).length_squared() < (b - pc).length_squared())
+
+func _gfx_clouds() -> void:
+	_sky_layer_set()
+	if not is_instance_valid(clouds_root):
+		return
+	for i in clouds_root.get_child_count():
+		(clouds_root.get_child(i) as Node3D).visible = Gfx.cloud_on(i)
+
+# где деревья сменяются огрублёнными (мета tree_lod — у каждой группы деревьев: 0 — подробные, 1 — огрублённые)
+func _gfx_trees() -> void:
+	var wd := _wdef()
+	var m := Gfx.trees_m(float(wd.tree_lod_m))
+	for n in world_root.get_children():
+		if n.has_meta("tree_lod"):
+			if int(n.get_meta("tree_lod")) == 0:
+				(n as GeometryInstance3D).visibility_range_end = m
+			else:
+				(n as GeometryInstance3D).visibility_range_begin = m
 
 # ───── ПРАВКА НА ХОДУ (только при запуске из редактора) ─────
 # Сохранила world.tres или surface_look.tscn (Ctrl+S) — игра через секунду подхватывает:
@@ -2368,11 +2414,13 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
 				var f := float(hv) / 1000.0
 				if f < b.flowers:
+					if f >= b.flowers * Gfx.grass:
+						continue   # окно «Графика» → трава и цветы
 					var p := Vector3(px, h, pz)
 					sb.box(p + Vector3(-vs * 0.15, 0, -vs * 0.15), p + Vector3(vs * 0.15, vs * 1.4, vs * 0.15), b.grass_color.darkened(0.25))
 					var pc := fc if hv % 5 != 0 else wd.flower_color_2
 					sb.box(p + Vector3(-vs * 0.5, vs * 1.4, -vs * 0.5), p + Vector3(vs * 0.5, vs * 2.1, vs * 0.5), pc)
-				elif f < b.flowers + b.grass_tufts:
+				elif f < b.flowers + b.grass_tufts * Gfx.grass:
 					var p2 := Vector3(px, h, pz)
 					var gc := b.grass_color.lightened(0.12)
 					var th := vs * float(1 + hv % 2)
@@ -4406,6 +4454,7 @@ func _surf_trees() -> void:
 				var mg := float(wd.get("tree_lod_margin")) if wd.get("tree_lod_margin") != null else 8.0
 				if fade:
 					mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				mmi.set_meta("tree_lod", i)
 				if i == 0:
 					mmi.visibility_range_end = lod_m
 					mmi.visibility_range_end_margin = mg
@@ -4415,4 +4464,5 @@ func _surf_trees() -> void:
 					if wd.get("tree_far_shadow") != true:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world_root.add_child(mmi)
+	_gfx_trees()
 	print("Деревья: ", big_tree_cells.size(), " ", per_type, " карта ", MAP_W, "x", MAP_H)

@@ -313,6 +313,8 @@ func _physics_process(delta: float) -> void:
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if not _live():
+		if scr == "pause":
+			_surf_stream(delta)   # окно «Графика»: земля перестраивается сразу, на паузе
 		return
 	# временные эффекты зелий
 	var changed := false
