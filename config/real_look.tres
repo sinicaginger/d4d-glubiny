@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RealLookDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/real_look_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://sprites/real/leaves.png" id="2_leaves"]
+[ext_resource type="Texture2D" path="res://sprites/real/leaves_small.png" id="3_leaves_small"]
+[ext_resource type="Texture2D" path="res://sprites/real/needles.png" id="4_needles"]
+[ext_resource type="Texture2D" path="res://sprites/real/blossom.png" id="5_blossom"]
+[ext_resource type="Texture2D" path="res://sprites/real/strand.png" id="6_strand"]
+[ext_resource type="Texture2D" path="res://sprites/real/bark.png" id="7_bark"]
+[ext_resource type="Texture2D" path="res://sprites/real/bark_n.png" id="8_bark_n"]
+[ext_resource type="Texture2D" path="res://sprites/real/birch.png" id="9_birch"]
+[ext_resource type="Texture2D" path="res://sprites/real/birch_n.png" id="10_birch_n"]
+
+[resource]
+script = ExtResource("1_def")
+leaves_tex = ExtResource("2_leaves")
+small_leaves_tex = ExtResource("3_leaves_small")
+needles_tex = ExtResource("4_needles")
+blossom_tex = ExtResource("5_blossom")
+strand_tex = ExtResource("6_strand")
+bark_tex = ExtResource("7_bark")
+bark_normal = ExtResource("8_bark_n")
+birch_tex = ExtResource("9_birch")
+birch_normal = ExtResource("10_birch_n")

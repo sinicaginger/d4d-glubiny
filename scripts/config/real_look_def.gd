@@ -1,0 +1,50 @@
+@tool
+class_name RealLookDef
+extends Resource
+## РЕАЛИСТИЧНЫЙ ВИД надмира: деревья не из кубиков. Файл — config/real_look.tres. Сохранила при запущенной игре — обновится сама.
+## Та же галочка — в окне «Графика». Сняла — всё снова из кубиков, как было. Герой, мобы и предметы не меняются.
+## Породы остаются твои (config/trees): высота, ствол, ветви, шапки, цвета берутся из них.
+
+@export var real := true                                    ## главная галочка: реалистичный вид вместо кубиков
+
+@export_group("Деревья")
+@export var trees := true                                   ## деревья (галочка выше должна стоять)
+@export_range(0.3, 3.0, 0.05) var leaf_amount := 1.0        ## густота листвы (больше — тяжелее видеокарте)
+@export_range(0.3, 4.0, 0.05) var leaf_size := 1.2          ## размер веточки с листьями, м
+@export_range(0.0, 1.0, 0.05) var leaf_size_random := 0.35  ## разброс размера
+@export_range(0.0, 1.0, 0.05) var leaf_color_random := 0.2  ## разброс яркости веточек
+@export_range(0.0, 1.0, 0.05) var leaf_inner_dark := 0.6   ## темнее в глубине кроны
+@export_range(0.0, 1.0, 0.05) var leaf_soft := 0.7          ## мягкий свет: крона освещена как облако (0 — каждый лист сам по себе)
+@export_range(0.0, 1.0, 0.05) var leaf_glow := 0.25         ## листья просвечивают на солнце
+@export_range(0.05, 0.95, 0.05) var leaf_cut := 0.4         ## где обрезать край листа (больше — листья тоньше)
+@export var leaf_tint := Color(0.86, 0.87, 0.82)                     ## общий оттенок листвы
+@export var twigs := true                                   ## тонкие веточки внутри шапок
+@export_range(0.2, 2.0, 0.05) var trunk_width := 0.8        ## толщина стволов и ветвей × породы
+@export_range(0.0, 1.0, 0.05) var trunk_bumps := 0.35       ## неровность ствола
+@export_range(4, 24) var trunk_sides := 12                  ## граней по кругу у ствола
+
+@export_group("Деревья: ветер")
+@export_range(0.0, 2.0, 0.05) var wind := 0.5               ## как сильно качаются кроны
+@export_range(0.0, 2.0, 0.05) var flutter := 0.5            ## как сильно дрожат листья
+@export_range(0.1, 4.0, 0.05) var wind_speed := 1.0         ## скорость
+
+@export_group("Деревья: картинки")
+@export var pixel_textures := false                         ## чёткие пиксели у картинок (для пиксель-арта)
+## PNG с прозрачностью. Серые: цвет даёт порода (leaf, leaf2). Цветные — подними leaf_own_color
+@export var leaves_tex: Texture2D                           ## веточка с листьями
+@export var small_leaves_tex: Texture2D                     ## с мелкими листьями (берёза)
+@export var needles_tex: Texture2D                          ## еловая лапа, основанием вниз
+@export var blossom_tex: Texture2D                          ## цветы (сакура)
+@export var strand_tex: Texture2D                           ## свисающая прядь ивы, верхом к ветке
+@export_range(0.0, 1.0, 0.05) var leaf_own_color := 0.0     ## 0 — цвет породы, 1 — цвет самой картинки
+@export var bark_tex: Texture2D                             ## кора, бесшовная
+@export var bark_normal: Texture2D                          ## её рельеф
+@export var birch_tex: Texture2D                            ## кора с метками (порода с bark_marks)
+@export var birch_normal: Texture2D
+@export_range(0.2, 8.0, 0.1) var bark_size := 1.6           ## метров на картинку
+@export_range(0.0, 1.0, 0.05) var bark_own_color := 0.0     ## 0 — цвет породы (bark), 1 — цвет самой картинки
+@export_range(0.0, 3.0, 0.05) var bark_relief := 1.0        ## сила рельефа
+
+@export_group("Деревья: издалека")
+## Дальше tree_lod_m (world.tres → «Деревья») листвы меньше, но веточки крупнее
+@export_range(0.05, 1.0, 0.05) var far_leaves := 0.22       ## доля веточек у дальних деревьев
