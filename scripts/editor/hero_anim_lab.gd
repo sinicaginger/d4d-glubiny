@@ -23,6 +23,26 @@ const HEAD := [["head_pitch", "вниз + / вверх −"], ["head_roll", "в�
 const FEET := [["clip_ground", "Ступни клипа — на землю"], ["clip_stretch", "Быстрее — шаг длиннее"], ["clip_strafe", "Боком и назад: таз по ходу"]]
 const PARTS := [["weight", "сила клипа"], ["legs", "ноги"], ["body", "корпус"], ["head", "голова"], ["arms", "руки"], ["speed", "скорость"]]
 const CIRCLE := 5.0
+## вкладка «Процедурная»: действие → [поле models/hero_rig.tscn (ProcRig), подпись]
+const GAIT := {
+	"idle": [["arm_bend", "локти согнуты"], ["arm_out", "руки в стороны"], ["step_length", "переступает, если сдвинуть"]],
+	"walk": [["step_time", "длительность шага, с"], ["step_height", "высота ноги"], ["step_lead", "ступня впереди бедра"],
+		["walk_hop", "подлёт в шаге"], ["bob", "покачивание вверх-вниз"], ["knee_bend", "согнутые колени"],
+		["hip_turn", "поворот таза"], ["lean", "наклон вперёд"],
+		["arm_swing", "мах руками"], ["arm_bend", "локти согнуты"], ["arm_bend_swing", "сгиб локтя в махе"], ["arm_out", "руки в стороны"]],
+	"run": [["run_speed", "бег начинается с, м/с"], ["run_stride", "длина шага"], ["run_lift", "высота ноги"],
+		["run_flight", "доля полёта"], ["run_hop", "высота полёта"], ["run_bob", "проседает при шаге"],
+		["run_sway", "таз с боку на бок"], ["hip_turn", "поворот таза"], ["run_lean", "наклон вперёд"], ["lean", "наклон от скорости"],
+		["run_arms", "мах руками"], ["run_arm_bend", "локти согнуты"], ["arm_bend_swing", "сгиб локтя в махе"], ["run_arm_out", "руки в стороны"]],
+	"air": [["air_tuck", "ноги поджаты"], ["arm_bend", "локти согнуты"], ["arm_out", "руки в стороны"]],
+	"attack": [["swing_tilt", "наклон удара"]],
+	"sit": [["sit_height", "высота таза"], ["sit_lean", "корпус: вперёд + / назад −"], ["sit_tilt", "корпус вбок"], ["sit_speed", "скорость посадки"],
+		["sit_leg_l_fwd", "левая ступня вперёд"], ["sit_leg_l_side", "левая ступня вбок"], ["sit_leg_l_up", "левая ступня вверх"], ["sit_leg_l_knee", "левое колено наружу"],
+		["sit_leg_r_fwd", "правая ступня вперёд"], ["sit_leg_r_side", "правая ступня вбок"], ["sit_leg_r_up", "правая ступня вверх"], ["sit_leg_r_knee", "правое колено наружу"],
+		["sit_arm_l_fwd", "левая рука вперёд"], ["sit_arm_l_side", "левая рука вбок"], ["sit_arm_l_bend", "левый локоть"],
+		["sit_arm_r_fwd", "правая рука вперёд"], ["sit_arm_r_side", "правая рука вбок"], ["sit_arm_r_bend", "правый локоть"]],
+	"climb": [["climb_reach", "руки над головой"], ["climb_arm_swing", "перехват руками"], ["climb_knee", "подтягивает ноги"],
+		["climb_wall", "ближе к стене"], ["climb_cycle", "темп перехватов"]]}
 
 var def: HeroAnimDef
 var hero: ProcRig
@@ -53,6 +73,9 @@ var _low: PanelContainer
 var _pose_bar: PanelContainer
 var _old_on := false
 var _top: HBoxContainer
+var _tab := "clips"        # открытая вкладка: gait, live, clips
+var _gait := {}            # изменённые числа процедурной походки, ещё не в файле
+var _from_config := true   # числа gait_… берутся из game_config
 
 func _ready() -> void:
 	def = (load(HeroAnimDef.PATH) as HeroAnimDef).duplicate(true) if ResourceLoader.exists(HeroAnimDef.PATH) else HeroAnimDef.new()
@@ -60,6 +83,7 @@ func _ready() -> void:
 	_sprites = cfg != null and cfg.hero_sprites
 	if cfg != null:
 		_move = cfg.move_speed
+		_from_config = cfg.gait_from_config
 	_build_ground()
 	hero = _hero(cfg)
 	old = _hero(cfg)
@@ -89,6 +113,8 @@ func _pick(a: String) -> void:
 		speed = maxf(_move, hero.run_speed + 0.3)
 	if _spd != null:
 		_spd.set_value_no_signal(speed)
+	if _box != null and _tab == "gait":
+		_panel()
 
 func _hero(cfg: GameConfig) -> ProcRig:
 	var m := (load("res://models/hero_rig.tscn") as PackedScene).instantiate() as ProcRig
@@ -97,7 +123,7 @@ func _hero(cfg: GameConfig) -> ProcRig:
 		m.anim_fps = cfg.anim_fps
 		m.swing_style = cfg.attack_swing
 		if cfg.gait_from_config:
-			for f: String in ["walk_hop", "step_height", "bob", "step_time", "run_speed", "run_flight", "run_hop", "run_bob", "run_lift", "step_time_run", "run_sway"]:
+			for f: String in GaitStore.IN_CONFIG:
 				m.set(f, cfg.get("gait_" + f))
 	_dress(m)
 	return m
@@ -373,6 +399,11 @@ func edit_poses(a: String) -> void:
 func pose_saved(a: String, nm: String) -> void:
 	(def.get(a) as HeroClipDef).clip = nm
 	def.set(a + "_on", true)
+	(def.get(a) as HeroClipDef).exact = true   # своя поза — без примесей
+	if a == "run":
+		def.walk_always = false
+	elif a == "walk" and not (def.run_on and def.run != null and def.run.clip.begins_with("my_")):
+		def.walk_always = true   # своего бега нет — на скорости остаётся эта ходьба, а не готовый бег
 	var e := def.store()
 	_dirty = e != OK
 	if e != OK:
@@ -423,7 +454,7 @@ func title(txt: String) -> void:
 	_box.add_child(l)
 
 # ползунок поля o.f; пределы — из самого поля (@export_range)
-func _slider(o: Resource, f: String, txt: String, to: Node) -> void:
+func _slider(o: Object, f: String, txt: String, to: Node, done := Callable()) -> void:
 	var lo := 0.0
 	var hi := 1.0
 	var st := 0.05
@@ -454,6 +485,8 @@ func _slider(o: Resource, f: String, txt: String, to: Node) -> void:
 	s.value_changed.connect(func(v: float) -> void:
 		o.set(f, v)
 		n.text = str(snappedf(v, 0.01))
+		if done.is_valid():
+			done.call(v)
 		_changed())
 	row.add_child(l)
 	row.add_child(s)
@@ -480,11 +513,23 @@ func _ui() -> void:
 	_top = top
 	btn("Сохранить", func() -> void:
 		var e := def.store()
+		if e == OK and not _gait.is_empty():
+			e = GaitStore.save(_gait, _from_config)
+			if e == OK:
+				for f: String in _gait:
+					old.set(f, _gait[f])
+				_gait.clear()
+				_dirty = false
+				say("Сохранено. Процедурная походка в игре сменится после её перезапуска")
+				return
 		_dirty = e != OK
 		say("Сохранено в config/hero_anim.tres: в игре уже так" if e == OK else "Не сохранилось, ошибка %d" % e), top)
 	btn("Вернуть как в файле", func() -> void:
 		def = ResourceLoader.load(HeroAnimDef.PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as HeroAnimDef
 		hero.layers.def_own = def
+		for f: String in _gait:
+			hero.set(f, old.get(f))
+		_gait.clear()
 		_dirty = false
 		_panel()
 		say("Вернула то, что в файле"), top)
@@ -551,20 +596,71 @@ func _ui() -> void:
 func _panel() -> void:
 	for c in _box.get_children():
 		c.queue_free()
+	hero.layers.no_clips = false
+	var tabs := HFlowContainer.new()
+	_box.add_child(tabs)
+	for q: Array in [["clips", "Клипы"], ["gait", "Процедурная"], ["live", "Живость"]]:
+		var b := btn(q[1], func() -> void:
+			_tab = q[0]
+			_panel(), tabs)
+		b.toggle_mode = true
+		b.button_pressed = _tab == q[0]
+	match _tab:
+		"gait": _panel_gait()
+		"live": _panel_live()
+		_: _panel_clips()
+
+# процедурная походка: числа ProcRig для действия, выбранного внизу
+func _panel_gait() -> void:
+	hero.layers.no_clips = true
+	var clip_on := false
+	for a: String in GAIT:
+		if act != "all" and a != act:
+			continue
+		title(ACTS[a])
+		if a == "run" and def.enabled and def.walk_always and def.walk_on:
+			_check("В игре вместо бега — клип ходьбы", true, func(on: bool) -> void:
+				def.walk_always = on
+				_changed()
+				_panel.call_deferred(), _box)
+		elif def.enabled and def.get(a + "_on") and (def.get(a) as HeroClipDef).clip != "":
+			clip_on = true
+			_check("В игре тут клип «%s»" % (def.get(a) as HeroClipDef).clip, true, func(on: bool) -> void:
+				def.set(a + "_on", on)
+				_changed(), _box)
+		for q: Array in GAIT[a]:
+			var f: String = q[0]
+			_slider(hero, f, q[1], _box, func(v: float) -> void:
+				_gait[f] = v)
+		btn("Вернуть обычные числа: " + ACTS[a].to_lower(), _gait_reset.bind(a), _box)
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.text = "Действие выбирается внизу. Здесь герой показан без клипов."
+	if clip_on:
+		l.text += " Чтобы увидеть процедурную и в игре, сними галочку клипа."
+	l.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	_box.add_child(l)
+
+# обычные числа: у gait_… — как в скрипте game_config, у остальных — как в скрипте ProcRig
+func _gait_reset(a: String) -> void:
+	var cfg := GameConfig.new()
+	var rig := ProcRig.new()
+	for q: Array in GAIT[a]:
+		var f: String = q[0]
+		var v: float = cfg.get("gait_" + f) if _from_config and f in GaitStore.IN_CONFIG else rig.get(f)
+		hero.set(f, v)
+		_gait[f] = v
+	rig.free()
+	_changed()
+	_panel()
+
+func _panel_live() -> void:
 	_check("Включено (снять — всё как раньше)", def.enabled, func(on: bool) -> void:
 		def.enabled = on
 		_changed(), _box)
 	_check("И у жителей деревни", def.for_npcs, func(on: bool) -> void:
 		def.for_npcs = on
 		_changed(), _box)
-	title("Готовые наборы")
-	var pr := HFlowContainer.new()
-	_box.add_child(pr)
-	for q: Array in [["Как раньше", 0], ["Живая процедурная", 1], ["Вместе", 2], ["Клипы целиком", 3]]:
-		btn(q[0], func() -> void:
-			def.preset(q[1])
-			_changed()
-			_panel(), pr)
 	title("Живость")
 	for q: Array in LIVE:
 		var f: String = q[0]
@@ -576,6 +672,19 @@ func _panel() -> void:
 	title("Наклон головы, градусы")
 	for q: Array in HEAD:
 		_slider(def, q[0], q[1], _box)
+
+func _panel_clips() -> void:
+	_check("Включено (снять — всё как раньше)", def.enabled, func(on: bool) -> void:
+		def.enabled = on
+		_changed(), _box)
+	title("Готовые наборы")
+	var pr := HFlowContainer.new()
+	_box.add_child(pr)
+	for q: Array in [["Как раньше", 0], ["Живая процедурная", 1], ["Вместе", 2], ["Клипы целиком", 3]]:
+		btn(q[0], func() -> void:
+			def.preset(q[1])
+			_changed()
+			_panel(), pr)
 	title("Клипы")
 	for a: String in HeroAnimDef.ACTIONS:
 		var c: HeroClipDef = def.get(a)
@@ -585,6 +694,13 @@ func _panel() -> void:
 			_panel.call_deferred(), _box)
 		if not def.get(a + "_on") or c == null:
 			continue
+		if a == "run":
+			_check("Вместо бега — та же ходьба, но чаще", def.walk_always, func(on: bool) -> void:
+				def.walk_always = on
+				_changed()
+				_panel.call_deferred(), _box)
+			if def.walk_always and def.walk_on:
+				continue
 		var op := OptionButton.new()
 		op.focus_mode = Control.FOCUS_NONE
 		op.fit_to_longest_item = false
@@ -600,9 +716,20 @@ func _panel() -> void:
 		_box.add_child(op)
 		_check("прибавлять к процедурной", c.mode == 1, func(on: bool) -> void:
 			c.mode = 1 if on else 0
-			_changed(), _box)
+			_changed()
+			_panel.call_deferred(), _box)
+		if c.mode == 0:
+			_check("точно как нарисовано, без примесей", c.exact, func(on: bool) -> void:
+				c.exact = on
+				_changed()
+				_panel.call_deferred(), _box)
 		for p: Array in PARTS:
-			_slider(c, p[0], p[1], _box)
+			if not c.exact or c.mode != 0 or p[0] == "speed":
+				_slider(c, p[0], p[1], _box)
+			elif p[0] != "weight":
+				_check("%s из клипа" % p[1], float(c.get(p[0])) > 0.0, func(on: bool) -> void:
+					c.set(p[0], 1.0 if on else 0.0)
+					_changed(), _box)
 		if a == "attack" or a == "air":
 			_slider(c, "from", "начать с", _box)
 			_slider(c, "to", "закончить на", _box)

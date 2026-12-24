@@ -72,6 +72,8 @@ const ACTIONS := ["idle", "walk", "run", "air", "sit", "climb", "attack"]   # у
 @export var clip_stretch := true  ## на большой скорости шаг длиннее, а не только чаще
 @export var clip_strafe := true   ## боком и назад: таз разворачивается по ходу, а грудь смотрит вперёд
 
+## вместо бега — тот же клип ходьбы, только чаще: клип бега не включается ни на какой скорости
+@export var walk_always := false
 ## с какой скорости вместо клипа ходьбы берётся клип бега, м/с. 0 — как у походки (game_config gait_run_speed)
 @export_range(0.0, 10.0, 0.1) var clip_run_speed := 0.0
 
@@ -101,6 +103,8 @@ func preset(n: int) -> void:
 			continue
 		c.weight = 1.0
 		c.mode = 0
+		if n == 2:
+			c.exact = false
 		c.legs = 0.0 if n == 2 or a == "attack" else 1.0
 		c.body = 0.7 if n == 2 else 1.0
 		c.head = 0.7 if n == 2 else 1.0
@@ -146,6 +150,9 @@ static func current() -> HeroAnimDef:
 
 ## сохранить (сцена-мастерская)
 func store() -> Error:
+	var uid := ResourceLoader.get_resource_uid(PATH)
 	var e := ResourceSaver.save(self, PATH)
+	if e == OK and uid != ResourceUID.INVALID_ID:
+		ResourceSaver.set_uid(PATH, uid)
 	_mt = FileAccess.get_modified_time(PATH)
 	return e

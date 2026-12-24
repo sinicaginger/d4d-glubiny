@@ -31,6 +31,11 @@ extends Node3D
 @export_range(0.0, 0.2, 0.005) var bob := 0.06          ## корпус подпрыгивает, пока нога в воздухе, м (лёгкая «пружинящая» походка)
 @export_range(0.0, 0.5, 0.01) var lean := 0.1           ## наклон корпуса вперёд на скорости, рад на 5 м/с
 @export_range(0.0, 1.5, 0.01) var arm_swing := 0.55     ## мах руками, рад
+@export_range(0.0, 2.0, 0.01) var arm_bend := 0.25      ## локти согнуты, рад
+@export_range(0.0, 1.5, 0.01) var arm_bend_swing := 0.3 ## насколько локоть сгибается ещё, когда рука уходит в мах
+@export_range(-0.3, 1.2, 0.01) var arm_out := 0.0       ## руки в стороны от тела, рад
+@export_range(0.0, 0.6, 0.01) var hip_turn := 0.08      ## таз поворачивается влево-вправо в такт шагам, рад
+@export_range(0.0, 0.7, 0.01) var air_tuck := 0.25      ## в прыжке ноги поджаты, м
 @export_range(0.0, 0.3, 0.005) var knee_bend := 0.07    ## на ходу корпус чуть ниже — колени согнуты, ноги не прямые, м
 @export_range(0.0, 0.8, 0.01) var max_crouch := 0.45    ## насколько корпус может опуститься к ноге, что стоит ниже, м
 @export_range(0.0, 1.0, 0.01) var foot_lift := 0.0      ## высота щиколотки над подошвой (0 — взять из скелета)
@@ -41,6 +46,8 @@ extends Node3D
 @export_range(0.1, 0.8, 0.01) var run_stride := 0.42    ## полшага бега: насколько ступня выносится вперёд/назад, м
 @export_range(0.0, 0.6, 0.01) var run_lean := 0.18      ## дополнительный наклон вперёд на бегу, рад
 @export_range(0.0, 2.0, 0.05) var run_arms := 1.0       ## мах руками на бегу, рад
+@export_range(0.0, 2.0, 0.01) var run_arm_bend := 0.25  ## локти согнуты на бегу, рад
+@export_range(-0.3, 1.2, 0.01) var run_arm_out := 0.0   ## руки в стороны на бегу, рад
 ## полёт на бегу: доля шага, когда обе ноги в воздухе (0 — одна нога всегда на земле, 0.4 — длинные прыжки)
 @export_range(0.0, 0.6, 0.01) var run_flight := 0.3
 @export_range(0.0, 0.6, 0.01) var run_hop := 0.16       ## насколько всё тело (с ногами) взлетает в полёте на бегу, м
@@ -55,7 +62,7 @@ extends Node3D
 @export_range(0.0, 0.6, 0.01) var climb_knee := 0.3       ## ноги поочерёдно подтягиваются к груди, м
 @export_range(0.0, 0.6, 0.01) var climb_wall := 0.22      ## ступни и руки ближе к стене (вперёд), м
 @export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
-@export_group("Сидя (X)")
+@export_group("Сидя")
 @export_range(0.0, 0.6, 0.01) var sit_height := 0.08    ## высота таза над землёй сидя, м
 @export_range(-0.8, 0.6, 0.01) var sit_lean := -0.35    ## наклон корпуса вперёд/назад (минус — назад, опереться)
 @export_range(-0.6, 0.6, 0.01) var sit_tilt := 0.22     ## наклон корпуса вбок (плюс — к правой руке)
@@ -255,7 +262,7 @@ func _feet(delta: float) -> void:
 		var p: Vector3 = leg["planted"]
 		if not _ground:
 			# в прыжке ноги поджаты под корпусом
-			leg["planted"] = rest + Vector3.UP * 0.25
+			leg["planted"] = rest + Vector3.UP * air_tuck
 			leg["stepping"] = false
 			continue
 		if p == Vector3.INF or p.distance_to(rest) > 2.5:
@@ -384,7 +391,7 @@ func _pose() -> void:
 		var hg := _gp(hips)
 		hg.origin += Vector3(0, (-_crouch + bob_y) / maxf(sc, 0.001), 0)
 		# лёгкий поворот таза в такт шагам
-		hg.basis = Basis(Vector3.UP, sin(_phase) * 0.08 * clampf(spd / 3.0, 0.0, 1.0)) * hg.basis
+		hg.basis = Basis(Vector3.UP, sin(_phase) * hip_turn * clampf(spd / 3.0, 0.0, 1.0)) * hg.basis
 		if _running and run_sway > 0.0:
 			hg.basis = Basis(fwd, sin(_rp) * run_sway) * hg.basis
 		_set_g(hips, hg)
@@ -434,12 +441,13 @@ func _pose() -> void:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0
 		var ag := _gp(arm)
-		ag.basis = Basis(Vector3.RIGHT, ang) * ag.basis
+		var out := (run_arm_out if _running else arm_out) * signf(skel.get_bone_global_rest(arm).origin.x)
+		ag.basis = Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, ang) * ag.basis
 		_set_g(arm, ag)
 		var fa: int = _b["forearm_" + side]
 		if fa >= 0:
 			var fg := _gp(fa)
-			var bend := (0.25 + absf(ang) * 0.3) * (1.0 if front_z else -1.0)
+			var bend := ((run_arm_bend if _running else arm_bend) + absf(ang) * arm_bend_swing) * (1.0 if front_z else -1.0)
 			fg.basis = Basis(Vector3.RIGHT, -bend) * fg.basis
 			_set_g(fa, fg)
 
