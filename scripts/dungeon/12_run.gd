@@ -115,8 +115,8 @@ func _new_run(c: int) -> void:
 		inv[HOTBAR] = spare   # в рюкзак: слот 6 хотбара — строительный жезл
 	if CFG.builder:
 		inv[5] = _make_builder()
-	if CFG.start_ropes > 0:
-		inv[HOTBAR + 1] = _make_rope(CFG.start_ropes)
+	if int(call("_rope_def").start_count) > 0:
+		inv[HOTBAR + 1] = _make_rope(int(call("_rope_def").start_count))
 	if CFG.umbrella and CFG.start_umbrella and inv[HOTBAR + 2].is_empty():
 		inv[HOTBAR + 2] = _make_umbrella()
 	_recalc()
@@ -256,6 +256,7 @@ func _clear_world() -> void:
 	lk_dig_floor.clear()
 	debris_nodes.clear()
 	climbs.clear()
+	call("_rope_clear")
 	climb_links.clear()
 	flights.clear()
 	flight_at.clear()

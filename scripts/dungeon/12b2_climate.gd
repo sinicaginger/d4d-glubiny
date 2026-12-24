@@ -243,7 +243,7 @@ func _in_shade() -> bool:
 
 # зонтик над головой сам, пока жарко: выбран в хотбаре и рук ничем не занимает
 func _parasol_on() -> bool:
-	if _clim <= 0.01 or not _wdef().umbrella_auto or not CFG.umbrella or not _climate_on() or climbing or get("swimming") == true or get("wall_on") == true:   # объявлены ниже, в dungeon.gd
+	if _clim <= 0.01 or not _wdef().umbrella_auto or not CFG.umbrella or not _climate_on() or climbing or get("swimming") == true or get("wall_on") == true or get("rope_on") == true:   # объявлены ниже, в dungeon.gd
 		return false
 	return hot_sel < inv.size() and String((inv[hot_sel] as Dictionary).get("slot", "")) == "umbrella"
 
