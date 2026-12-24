@@ -310,6 +310,34 @@ var sg_mat: ShaderMaterial        # материал гладкой земли
 # дороги на горы → 07h_mountain_roads.gd
 var mount_roads: Array[PackedVector2Array] = []   # линии подъёмов: от подножия к вершине, м
 
+# дороги → 07i_roads.gd
+func _station_rough(_m: Vector2, _along_x: bool, _homes: Array, _away: float) -> float:
+	return 0.0   # → 12f_fuel.gd
+
+func _surf_roads() -> void:
+	pass
+
+func _road_defs() -> Array[RoadDef]:
+	return []
+
+func _road_reload() -> void:
+	pass
+
+func _road_signs() -> void:
+	pass
+
+func _road_verge() -> void:
+	pass
+
+func _highway_dist(_c: Vector2i) -> float:
+	return INF
+
+func _road_tone(_x: float, _z: float) -> Color:
+	return Color.WHITE
+
+func _road_cell_color(_i: int) -> Color:
+	return Color.WHITE
+
 func _mount_roads_make(_base: PackedFloat32Array, _rock: PackedFloat32Array) -> void:
 	pass
 

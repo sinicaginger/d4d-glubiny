@@ -283,6 +283,8 @@ func _car_surface(p: Vector3, n: Vector3) -> Array:
 	if p.y > _surf_raw(p.x, p.z) + 0.6:
 		return [wet, 1.0, "rock"]   # камень, мост, пол дома
 	if _road_at(p.x, p.z):
+		if _road_high_at(p.x, p.z):
+			return [d.on_highway * wet, 0.45, "highway"]
 		return [d.on_road * wet, 0.7, "road"]
 	var b := _surf_biome_at(_cell_of(p))
 	if b.climate < -0.3:

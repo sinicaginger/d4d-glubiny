@@ -71,6 +71,7 @@ extends Resource
 @export_range(0.05, 3.0, 0.05) var flower_tex_height := 0.5 ## высота картинки в мире, м
 
 @export_group("Текстуры")
+## картинки дорог — у каждого вида дороги свои: config/roads/*.tres
 ## рисовать без сглаживания: чёткие пиксели (для пиксель-арта)
 @export var pixel_textures := false
 
@@ -81,15 +82,6 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var grass_own_color := 0.35   ## 0 — цвет от биома (grass_color), 1 — цвет самой картинки
 @export var grass_tint := Color(1, 1, 1)                    ## умножается на цвет (белый — без изменений)
 @export_range(0.0, 1.0, 0.05) var grass_mix := 0.45         ## подмешать ту же картинку крупнее и под углом: не видно повтора (0 — картинка как есть)
-
-@export_subgroup("Дорога")
-@export var road_tex: Texture2D
-@export var road_normal: Texture2D
-@export_range(0.2, 50.0, 0.1) var road_size := 2.5
-@export_range(0.0, 1.0, 0.05) var road_own_color := 0.35    ## 0 — road_color из world.tres, 1 — цвет картинки
-@export var road_tint := Color(1, 1, 1)
-@export_range(0.0, 1.0, 0.05) var road_edge_soft := 0.3     ## край дороги: 0 — чёткий, 1 — размытый
-@export_range(0.0, 1.5, 0.05) var road_edge_rough := 0.35   ## край дороги неровный
 
 @export_subgroup("Песок у воды и голая земля")
 @export var sand_tex: Texture2D

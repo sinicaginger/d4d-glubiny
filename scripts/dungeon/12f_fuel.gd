@@ -55,6 +55,7 @@ func _surf_stations() -> void:
 		homes.append(vz["cell"])
 	var spots := _station_spots(homes, float(d.from_village))
 	var wild := false
+	var apart := STATION_APART
 	while stations.size() < d.stations:
 		var best := {}
 		var bs := -INF
@@ -63,12 +64,15 @@ func _surf_stations() -> void:
 			for s: Dictionary in stations:
 				far = minf(far, Vector2((sp["cell"] as Vector2i) - (s["cell"] as Vector2i)).length())
 			var sc := far - float(sp["rough"]) * 5.0
-			if far >= STATION_APART and sc > bs:
+			if far >= apart and sc > bs:
 				bs = sc
 				best = sp
 		if best.is_empty():
 			if wild:
 				break
+			if apart > 14.0 and not surf_highway.is_empty():
+				apart -= 6.0   # у шоссе тесно — лучше поближе друг к другу, чем в поле
+				continue
 			wild = true   # у дорог места кончились (или дорог нет) — остальные в чистом поле
 			spots = _station_wild(homes, float(d.from_village))
 			continue
@@ -81,8 +85,11 @@ const STATION_APART := 26.0   # не ближе друг к другу, клет
 func _station_spots(homes: Array, away: float) -> Array:
 	var out: Array = []
 	var half := int(StationLook.PAD.x * 0.5 / HM_RES)
-	var off := _wdef().road_width * 0.5 + StationLook.PAD.y * 0.5
-	for pts: PackedVector2Array in surf_road_pts:
+	for ri in surf_road_pts.size():
+		if not surf_highway.is_empty() and surf_road_pts[ri] != surf_highway:
+			continue   # есть шоссе — заправки только у него
+		var pts: PackedVector2Array = surf_road_pts[ri]
+		var hws: PackedFloat32Array = surf_road_hw[ri]
 		for i in range(half, pts.size() - half, 3):
 			var a := pts[i - half]
 			var b := pts[i + half]
@@ -99,15 +106,19 @@ func _station_spots(homes: Array, away: float) -> Array:
 				var h := _surf_raw(q.x, q.y)
 				lo = minf(lo, h)
 				hi = maxf(hi, h)
-			if bend > 1.2 or hi - lo > 2.2:
+			if bend > 1.2 or hi - lo > (2.2 if surf_highway.is_empty() else 4.0):
 				continue
+			var hw := 0.0   # дорога здесь где шире, где уже: отступаем от самого широкого места
+			for k in range(-half, half + 1, 4):
+				hw = maxf(hw, hws[i + k])
+			var off := hw + StationLook.PAD.y * 0.5
 			for side: float in [-1.0, 1.0]:
 				# от дороги к середине площадки; −Z заправки смотрит на дорогу
 				var to := Vector2(0, side) if along_x else Vector2(side, 0)
 				var m := c + to * (off + bend * 0.5)
 				var rough := _station_rough(m, along_x, homes, away)
-				if rough < 4.5:
-					out.append({"cell": _cell_of(Vector3(m.x, 0, m.y)), "at": m, "h": (lo + hi) * 0.5, "yaw": atan2(to.x, to.y), "rough": rough + (hi - lo), "road": true})
+				if rough < (4.5 if surf_highway.is_empty() else 6.5):
+					out.append({"cell": _cell_of(Vector3(m.x, 0, m.y)), "at": m, "h": (lo + hi) * 0.5, "yaw": atan2(to.x, to.y), "rough": rough + (hi - lo), "road": true, "wide": hw * 2.0})
 	return out
 
 func _station_wild(homes: Array, away: float) -> Array:
@@ -158,9 +169,9 @@ func _station_put(sp: Dictionary) -> void:
 	var r := _station_rect(m, absf(sin(yaw)) < 0.5)
 	var flat := r.grow(1.0)
 	if bool(sp["road"]):   # дорога у площадки — вровень с ней
-		var to := Vector2(sin(yaw), cos(yaw)) * (_wdef().road_width + 1.5)
+		var to := Vector2(sin(yaw), cos(yaw)) * (float(sp["wide"]) + 1.5)
 		flat = flat.merge(Rect2(flat.position - to, flat.size))
-	_surf_flatten(flat, h, 8.0)
+	_surf_flatten(flat, h, 8.0 if surf_highway.is_empty() else 16.0)   # у шоссе — плавнее: по нему едут быстро
 	_surf_cut.append(r.grow(-0.2))
 	var c0 := Vector2i((r.position / CELL).floor())
 	var c1 := Vector2i((r.end / CELL).floor())
@@ -275,7 +286,7 @@ func _fuel_use(d: FuelDef, delta: float) -> void:
 	if gas:
 		var up := clampf(-car.global_basis.z.y * signf(car.speed) * 2.0, 0.0, 1.6)
 		k = lerpf(1.0, d.uphill, up)
-	k *= {"road": d.on_road, "sand": d.on_sand, "snow": d.on_snow}.get(kind, 1.0) as float
+	k *= {"road": d.on_road, "sand": d.on_sand, "snow": d.on_snow, "highway": d.on_highway}.get(kind, 1.0) as float
 	_fuel_k = lerpf(_fuel_k, maxf(k, 0.7), clampf(way / 50.0, 0.0, 1.0))
 	_car_gas = maxf(0.0, _car_gas - way * k / maxf(10.0, _car_def().tank_range))
 

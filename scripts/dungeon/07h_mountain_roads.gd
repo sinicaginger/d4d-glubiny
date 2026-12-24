@@ -181,7 +181,7 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 		return false   # невысоко — не стоит дороги
 	for i in range(0, n, 2):
 		for j in range(i + 10, n, 2):
-			if pts[i].distance_to(pts[j]) < wd.road_width + 0.5 and absf(hs[i] - hs[j]) > 0.8:
+			if pts[i].distance_to(pts[j]) < wd.mountain_road_width - 1.0 and absf(hs[i] - hs[j]) > 0.8:
 				return false
 	# полка в склоне: высоту точки решает ближайшая точка дороги; на вершине — площадка, чтобы развернуться
 	var src := surf_hm

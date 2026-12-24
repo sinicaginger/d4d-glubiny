@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://bvms1dpys4w85" path="res://scripts/config/ground_look_def.gd" id="1_def"]
 [ext_resource type="Texture2D" uid="uid://bu6uhyxerlkmm" path="res://sprites/ground/grass.png" id="2_grass"]
-[ext_resource type="Texture2D" uid="uid://dpn0r6ifhtwik" path="res://sprites/ground/dirt.png" id="3_dirt"]
 [ext_resource type="Texture2D" uid="uid://c3pb7d7ravyph" path="res://sprites/ground/sand.png" id="4_sand"]
 [ext_resource type="Texture2D" uid="uid://bgox3qval33o3" path="res://sprites/ground/rock.png" id="5_rock"]
 [ext_resource type="Texture2D" uid="uid://c8wj3x8y54ch1" path="res://sprites/ground/rock_n.png" id="6_rockn"]
@@ -19,9 +18,6 @@ root_dark = 0.75
 wind = 1.04
 flower_amount = 9.2
 grass_tex = ExtResource("2_grass")
-road_tex = ExtResource("3_dirt")
-road_own_color = 0.6
-road_edge_rough = 1.2
 sand_tex = ExtResource("4_sand")
 rock_tex = ExtResource("5_rock")
 rock_normal = ExtResource("6_rockn")
