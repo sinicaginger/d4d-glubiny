@@ -55,7 +55,7 @@ extends Node3D
 @export_range(0.0, 0.6, 0.01) var climb_knee := 0.3       ## ноги поочерёдно подтягиваются к груди, м
 @export_range(0.0, 0.6, 0.01) var climb_wall := 0.22      ## ступни и руки ближе к стене (вперёд), м
 @export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
-@export_group("Сидя (X)")
+@export_group("Сидя")
 @export_range(0.0, 0.6, 0.01) var sit_height := 0.08    ## высота таза над землёй сидя, м
 @export_range(-0.8, 0.6, 0.01) var sit_lean := -0.35    ## наклон корпуса вперёд/назад (минус — назад, опереться)
 @export_range(-0.6, 0.6, 0.01) var sit_tilt := 0.22     ## наклон корпуса вбок (плюс — к правой руке)

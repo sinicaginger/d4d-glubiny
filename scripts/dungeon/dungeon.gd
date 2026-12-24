@@ -195,9 +195,9 @@ func _input(event: InputEvent) -> void:
 		tp_on = not tp_on
 		tp_dist = 0.0
 		_orbit_reset()
-	elif k == KEY_L:
+	elif k == KEY_L and driving:
 		_car_key(k)   # фары
-	elif k == KEY_V:
+	elif k == _key_code(CFG.key_kick):
 		if _ro_on():
 			player.rotation.y = _face_yaw()   # пинок — к курсору
 		_kick()
@@ -212,15 +212,15 @@ func _input(event: InputEvent) -> void:
 			_dodge(_wish_dir())
 		else:
 			_tap_t[k] = now
-	elif k == KEY_X and CFG.sit_enabled:
+	elif k == _key_code(CFG.key_sit) and CFG.sit_enabled:
 		_sit_toggle()
 	elif k == KEY_SPACE:
 		jump_buf = 0.18
 	elif k == KEY_G:
 		_throw_bomb()
-	elif k == KEY_T and world_on:
+	elif k == _key_code(CFG.key_torch) and world_on:
 		_place_light("torch")
-	elif k == KEY_C and world_on:
+	elif k == _key_code(CFG.key_fire) and world_on:
 		_place_light("fire")
 	elif _hot_key(k) >= 0:
 		# цифра только берёт предмет в руку; пьёт, бросает и бьёт левая кнопка
@@ -595,7 +595,7 @@ func _physics_process(delta: float) -> void:
 				break
 
 # куда сейчас жмут W/A/S/D (в мире), для уворота
-# X — сесть на землю / встать. Сидя здоровье понемногу возвращается (game_config sit_regen), выносливость — быстрее
+# сесть на землю / встать (клавиша key_sit). Сидя здоровье понемногу возвращается (game_config sit_regen), выносливость — быстрее
 func _sit_toggle() -> void:
 	if sitting:
 		sitting = false
