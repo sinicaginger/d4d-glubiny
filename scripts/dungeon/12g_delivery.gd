@@ -554,7 +554,7 @@ func _cargo_take(c: Dictionary) -> void:
 func _cargo_put() -> void:
 	if cargo.is_empty() or scr != "play" or not _dlv_on():
 		return
-	if not surface or driving or riding or bool(get("swimming")) or not player.is_on_floor():
+	if not surface or driving or riding or bool(get("swimming")) or not player.is_on_floor() or _sw_on(player.global_position):
 		_say("Здесь груз не поставить", 1.5)
 		return
 	var p := player.global_position + _look_flat() * 1.0

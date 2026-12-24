@@ -313,6 +313,8 @@ func _map_col(i: int, x: int, y: int, pitc: Color) -> Color:
 			col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
 			if surf_road.size() == grid.size() and surf_road[i] == 1:
 				col = _road_cell_color(i).lightened(0.1)
+			if sw_cells.has(Vector2i(x, y)):
+				col = Color(0.66, 0.65, 0.63)
 	return col
 
 # картинка карты: целиком — когда поменялся мир/этаж; иначе только клетки, открытые с прошлого раза
@@ -341,7 +343,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 				for x in MAP_W:
 					var i := _idx(x, y)
 					var c := _map_col(i, x, y, pitc)
-					if not rd or surf_road[i] == 0 or pool_map[i] == 1:
+					if (not rd or surf_road[i] == 0 or pool_map[i] == 1) and not sw_cells.has(Vector2i(x, y)):
 						var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"] if surf_bmap.size() == n and not surf_themes.is_empty() else c
 						c = tc
 					c.a = 1.0

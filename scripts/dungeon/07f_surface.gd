@@ -191,6 +191,7 @@ func _build_surface() -> void:
 		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
 		_surf_crystal()
+	_sw_build()   # хайвей на столбах (07j_skyway.gd, config/skyway.tres)
 	_surf_sky_islands()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	if not mb:
@@ -1974,6 +1975,8 @@ func _surf_sky_islands() -> void:
 				break
 		if not ok:
 			continue
+		if not _sw_free(_cc(c).x, _cc(c).z, 18.0 * wd.island_size):
+			continue
 		placed.append(c)
 		var R: float = rng.randf_range(5.0, 11.0) * wd.island_size
 		var D: float = R * rng.randf_range(1.0, 1.6)   # глубина конуса
@@ -2484,7 +2487,7 @@ func _hot_look_md5(lp: String) -> String:
 	return out
 
 func _hot_dir_files() -> Array:
-	var out := []
+	var out := ["res://config/skyway.tres"] if ResourceLoader.exists("res://config/skyway.tres") else []
 	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/", "res://config/roads/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
