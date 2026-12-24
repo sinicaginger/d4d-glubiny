@@ -977,6 +977,8 @@ func _flight_voxels(fl: Dictionary, stone: Color) -> void:
 	world_root.add_child(mi)
 
 func _vox_box(mn: Vector3, mx: Vector3, col: Color) -> void:
+	if _rl_kind != "-":
+		_rl_parts.append(["box", mn, mx, col, _rl_kind])
 	var top_c := col.lightened(0.06)
 	var sd := col.darkened(0.15)
 	_lk_quad(Vector3(mn.x, mx.y, mn.z), Vector3(mx.x, mx.y, mn.z), Vector3(mx.x, mx.y, mx.z), Vector3(mn.x, mx.y, mx.z), Vector3.UP, top_c, top_c, top_c, top_c)

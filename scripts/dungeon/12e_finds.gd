@@ -263,6 +263,8 @@ func _find_stones(f: Dictionary) -> void:
 		var h := (4.2 + 0.5 * float(k % 3)) * d.size
 		var w := 0.6 * d.size
 		_vox_begin()
+		_rl_part(["stone", p, w, h, gray, moss])
+		_rl_as("-")
 		_vox_box(p + Vector3(-w * 1.25, -0.6, -w), p + Vector3(w * 1.25, h * 0.3, w), gray.darkened(0.1))
 		_vox_box(p + Vector3(-w, h * 0.3, -w * 0.8), p + Vector3(w, h * 0.8, w * 0.8), gray)
 		_vox_box(p + Vector3(-w * 0.75, h * 0.8, -w * 0.65), p + Vector3(w * 0.7, h, w * 0.65), gray.lightened(0.06))
@@ -328,6 +330,7 @@ func _find_sleeper(f: Dictionary, rng: RandomNumberGenerator) -> void:
 	var moss := _surf_biome_at(f["cell"]).grass_color
 	var s := d.size
 	_vox_begin()
+	_rl_as("-")   # это спящий враг: остаётся из кубиков
 	_vox_blob(Vector3(0, 1.0 * s, 0), Vector3(1.9, 1.6, 1.6) * s, d.color.darkened(0.25), rng)
 	_vox_blob(Vector3(1.2 * s, 0.7 * s, 0.7 * s), Vector3(1.0, 0.9, 0.9) * s, d.color.darkened(0.35), rng)
 	_vox_blob(Vector3(-1.4 * s, 0.6 * s, -0.4 * s), Vector3(0.9, 0.8, 1.0) * s, d.color.darkened(0.3), rng)

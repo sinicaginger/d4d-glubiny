@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Картинки реалистичных деревьев: sprites/real/*.png (листья, иголки, цветы, пряди, кора).
+"""Картинки реалистичного вида: sprites/real/*.png (листья, иголки, цветы, пряди, кора; доски, кладка, штукатурка, черепица).
 Запуск из корня проекта: python3 tools/real_textures.py (нужны numpy и Pillow).
 Листва серая: цвет ей даёт порода дерева (leaf, leaf2), 0.5 — ровно этот цвет. Свои картинки можно положить вместо
 этих или выбрать в config/real_look.tres."""
@@ -258,6 +258,115 @@ def birch():
     save("birch_n", normal(base * 2 - k * 0.5, 1.5))
 
 
+def planks():
+    """Восемь досок, волокна вдоль картинки (по U)."""
+    n, k = 512, 8
+    r = np.random.default_rng(11)
+    grain = fbm(n, 5, 5, gain=0.75, sx=9.0, seed=12)      # вытянуты вдоль доски
+    fine = fbm(n, 40, 2, sx=14.0, seed=13)
+    y = np.arange(n)
+    w = n // k
+    h = np.zeros((n, n))
+    c = np.zeros((n, n))
+    for i in range(k):
+        s = slice(i * w, (i + 1) * w)
+        g1 = np.roll(grain[s], r.integers(n), 1)
+        t = (y[s] - i * w + 0.5) / w
+        edge = smooth(0.0, 0.05, t) * smooth(0.0, 0.05, 1 - t)
+        tone = r.uniform(0.82, 1.15)
+        cut = r.integers(n)                               # стык двух досок
+        x = np.abs((np.arange(n) - cut + n // 2) % n - n // 2)
+        joint = smooth(1.0, 4.0, x)[None, :]
+        e = edge[:, None] * (0.25 + 0.75 * joint)
+        h[s] = e * (1.0 + 0.10 * g1 + 0.05 * fine[s])
+        c[s] = tone * (0.35 + 0.65 * e) * (1 + 0.13 * g1 + 0.07 * fine[s])
+    save("planks", np.stack([c * 1.02, c, c * 0.96], 2) * 0.5 / c.mean())
+    save("planks_n", normal(h, 2.2))
+
+
+def masonry():
+    """Кладка: ряды камней разной длины со швами."""
+    n, rows = 512, 8
+    r = np.random.default_rng(21)
+    wob = fbm(n, 5, 3, seed=22) * 3.0
+    wob2 = fbm(n, 5, 3, seed=23) * 3.0
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    py = (yy + wob) % n
+    row = (py // (n / rows)).astype(int) % rows
+    ty = (py % (n / rows)) / (n / rows)
+    h = np.zeros((n, n))
+    c = np.zeros((n, n))
+    for i in range(rows):
+        m = row == i
+        cuts = np.cumsum(r.uniform(0.7, 1.4, 6))
+        cuts = (cuts / cuts[-1] * n + r.uniform(0, n)) % n
+        cuts.sort()
+        px = (xx + wob2) % n
+        idx = np.searchsorted(cuts, px) % 6
+        a = cuts[(idx - 1) % 6]
+        b = cuts[idx]
+        ln = (b - a) % n
+        d = np.minimum((px - a) % n, (b - px) % n) / (n / rows)
+        e = np.minimum(d, np.minimum(ty, 1 - ty))
+        body = smooth(0.03, 0.17, e)
+        tone = r.uniform(0.75, 1.2, 6)[idx]
+        h[m] = body[m]
+        c[m] = (0.62 + (tone - 0.62) * smooth(0.02, 0.09, e))[m]
+    rough = fbm(n, 12, 4, gain=0.7, seed=24)
+    c = c * (1 + 0.09 * rough)
+    save("masonry", np.stack([c * 1.01, c, c * 0.98], 2) * 0.5 / c.mean())
+    save("masonry_n", normal(h + 0.10 * rough, 4.0))
+
+
+def plaster():
+    n = 512
+    a = fbm(n, 3, 6, gain=0.8, seed=31)
+    b = fbm(n, 30, 3, seed=32)
+    crack = 1 - smooth(0.0, 0.05, np.abs(fbm(n, 4, 4, gain=0.7, seed=33)))
+    crack *= smooth(0.7, 1.6, fbm(n, 2, 2, seed=34))       # трещины только местами
+    c = 1 + 0.05 * a + 0.03 * b - 0.3 * crack
+    save("plaster", np.stack([c, c, c * 0.985], 2) * 0.5 / c.mean())
+    save("plaster_n", normal(0.25 * a + 0.12 * b - 0.4 * crack, 1.6))
+
+
+def tiles():
+    """Черепица: ряды со сдвигом на полплитки, нижний край плиток круглый и лежит на следующем ряду."""
+    n, rows, cols = 512, 8, 8
+    r = np.random.default_rng(41)
+    tone = r.uniform(0.78, 1.18, (rows, cols))
+    rh, cw = n / rows, n / cols
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    h = np.zeros((n, n))
+    c = np.zeros((n, n))
+    done = np.zeros((n, n), bool)
+    base = np.floor(yy / rh).astype(int)
+    # каждая плитка заходит вниз на 0.35 ряда поверх следующего: сначала смотрим плитку ряда выше
+    for back in (1, 0):
+        q = base - back
+        ox = (q % 2) * 0.5
+        u = xx / cw + ox
+        j = np.floor(u).astype(int)
+        fx = u - j - 0.5
+        v = yy / rh - q                                    # 0 — верх плитки, 1.35 — низ
+        low = 1.35 - 0.42 * (1 - np.sqrt(np.clip(1 - (fx / 0.5) ** 2, 0, 1)))
+        inside = (v < low) & ~done
+        gap = np.minimum(low - v, (0.5 - np.abs(fx)) * cw / rh)
+        e = smooth(0.0, 0.07, gap)
+        hh = (0.35 + 0.65 * v / 1.35) * (0.5 + 0.5 * e) + 0.12 * np.cos(fx * np.pi)
+        cc = tone[q % rows, j % cols] * (0.4 + 0.6 * e) * (0.8 + 0.2 * v / 1.35)
+        h = np.where(inside, hh, h)
+        c = np.where(inside, cc, c)
+        done |= inside
+        if back == 1:
+            # тень под краем плитки, которая лежит сверху
+            under = smooth(0.0, 0.22, v - low)
+    c = c * np.where(under > 0, 0.55 + 0.45 * under, 1)
+    rough = fbm(n, 14, 4, gain=0.7, seed=42)
+    c = c * (1 + 0.08 * rough)
+    save("tiles", np.stack([c * 1.01, c, c * 0.98], 2) * 0.5 / c.mean())
+    save("tiles_n", normal(h + 0.03 * rough, 5.0))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     sprig("leaves", 512, 900, 50, 27, 1)
@@ -267,3 +376,7 @@ if __name__ == "__main__":
     strand()
     bark()
     birch()
+    planks()
+    masonry()
+    plaster()
+    tiles()
