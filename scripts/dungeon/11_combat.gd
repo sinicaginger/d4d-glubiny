@@ -647,7 +647,7 @@ func _find_interact() -> Dictionary:
 		if dist > 2.6:
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
-		if dt < 0.55 and dist > 1.2:
+		if dt < 0.55 and dist > 1.2 and not big:   # к машине лицом стоять не нужно
 			continue
 		var sc := dt - dist * 0.2
 		if sc > bs:

@@ -1,6 +1,6 @@
 class_name CarBody
 extends RigidBody3D
-## ФИЗИКА ВНЕДОРОЖНИКА. Ничего не знает об игре: ей дают газ, руль и ручник, она едет по любым столкновениям.
+## ФИЗИКА ВНЕДОРОЖНИКА И МОТОЦИКЛА. Ничего не знает об игре: ей дают газ, руль и ручник, она едет по любым столкновениям.
 ## Начало координат — на земле под серединой машины, нос смотрит по −Z. Все числа — в CarDef (config/car.tres).
 ##
 ## Колесо — обод, который ощупывает землю семью лучами снизу-спереди-сзади, поэтому катится через камни, а не втыкается в них.
@@ -9,6 +9,7 @@ extends RigidBody3D
 
 const WHEELBASE := 2.25
 const TRACK := 1.42
+const MOTO_BASE := 1.42
 const RIM: Array[float] = [0.0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05]   # углы лучей по ободу от «прямо вниз», рад
 const WHEEL_INERTIA := 1.6
 const RAY_UP := 0.45    # лучи начинаются настолько выше верхней точки хода
@@ -19,6 +20,11 @@ var turn := 0.0         # −1…1: влево / вправо
 var hand := false       # ручник
 var parked := true      # за рулём никого: стоит на тормозе
 var dead := false       # мотор заглох (глубокая вода)
+var empty := false      # бензин кончился
+var cnt := 4            # колёс: 4 — машина, 2 — мотоцикл (переднее, заднее)
+var base := WHEELBASE
+var track := TRACK
+var down := false       # мотоцикл упал: сам больше не держится, пока его не поднимут
 var surface_at := Callable()   # (точка, нормаль) → [сцепление ×, качение ×, вид: "grass" "road" "rock" "sand" "snow"]
 var water_at := Callable()     # (точка) → высота воды или −INF
 
@@ -40,9 +46,15 @@ var _fresh := 3         # первые кадры после переноса у
 
 func setup(d: CarDef) -> void:
 	def = d
+	var moto := d is MotoDef
 	if wheels.is_empty():
-		for i in 4:
-			wheels.append({"x": -1.0 if i % 2 == 0 else 1.0, "z": -1.0 if i < 2 else 1.0, "front": i < 2, "s": 0.0, "w": 0.0,
+		cnt = 2 if moto else 4
+		base = MOTO_BASE if moto else WHEELBASE
+		track = 0.0 if moto else TRACK
+		for i in cnt:
+			var side := (-1.0 if i % 2 == 0 else 1.0) if not moto else 0.0
+			var front := i < cnt / 2
+			wheels.append({"x": side, "z": -1.0 if front else 1.0, "front": front, "s": 0.0, "w": 0.0,
 				"ang": 0.0, "steer": 0.0, "on": false, "n": Vector3.UP, "load": 0.0, "dx": 0.0, "dy": 0.0, "slip": 0.0,
 				"at": Vector3.ZERO, "kind": "grass"})
 		_shapes()
@@ -50,7 +62,8 @@ func setup(d: CarDef) -> void:
 	gravity_scale = d.gravity
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, d.mass_height - 0.4 * d.stable, 0.0)
-	inertia = Vector3(3.3 * 3.3 + 1.0, 3.3 * 3.3 + 1.6 * 1.6, 1.6 * 1.6 + 1.0) * d.mass / 12.0 * Vector3(1.0, 1.0, 1.25)
+	var size := Vector3(0.6, 1.1, 2.1) if moto else Vector3(1.6, 1.0, 3.3)
+	inertia = Vector3(size.z * size.z + size.y * size.y, size.z * size.z + size.x * size.x, (size.x * size.x + size.y * size.y) * 1.25) * d.mass / 12.0
 	continuous_cd = true
 	can_sleep = false
 	contact_monitor = true
@@ -65,6 +78,13 @@ func setup(d: CarDef) -> void:
 	physics_material_override.bounce = 0.05
 
 func _shapes() -> void:
+	if cnt == 2:
+		var pts := PackedVector3Array()
+		for x: float in [-0.16, 0.16]:
+			for q: Vector2 in [Vector2(-0.55, 0.62), Vector2(-0.45, 1.05), Vector2(-0.25, 0.30), Vector2(0.25, 0.30), Vector2(0.85, 0.62), Vector2(0.85, 0.92)]:
+				pts.append(Vector3(x, q.y, q.x))
+		_shape(pts)
+		return
 	# низ со срезанными носом и кормой (чтобы не цеплял подъём) и кабина
 	var lo := PackedVector3Array()
 	for x: float in [-0.76, 0.76]:
@@ -74,12 +94,15 @@ func _shapes() -> void:
 	for x: float in [-0.68, 0.68]:
 		for q: Vector2 in [Vector2(-0.72, 1.1), Vector2(-0.40, 1.80), Vector2(1.55, 1.80), Vector2(1.66, 1.1)]:
 			hi.append(Vector3(x, q.y, q.x))
-	for pts: PackedVector3Array in [lo, hi]:
-		var sh := ConvexPolygonShape3D.new()
-		sh.points = pts
-		var cs := CollisionShape3D.new()
-		cs.shape = sh
-		add_child(cs)
+	_shape(lo)
+	_shape(hi)
+
+func _shape(pts: PackedVector3Array) -> void:
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	add_child(cs)
 
 func _physics_process(_dt: float) -> void:
 	_seen_a = _seen_b
@@ -103,13 +126,14 @@ func place(xf: Transform3D) -> void:
 		w["dx"] = 0.0
 		w["dy"] = 0.0
 	gear = 1
+	down = false
 	_fresh = 6
 	hit_dv = 0.0
 
 ## середина колеса i в координатах машины
 func hub(i: int) -> Vector3:
 	var w := wheels[i]
-	return Vector3(float(w["x"]) * TRACK * 0.5, def.wheel_radius + float(w["s"]), float(w["z"]) * WHEELBASE * 0.5)
+	return Vector3(float(w["x"]) * track * 0.5, def.wheel_radius + float(w["s"]), float(w["z"]) * base * 0.5)
 
 func _curve(r: float) -> float:
 	# тяга мотора по оборотам: полка в середине, спад к отсечке
@@ -134,7 +158,7 @@ func _gear_pick(uphill: float, vabs: float) -> void:
 	var load_k := absf(gas)
 	var up := lerpf(0.45, 0.88, load_k) * def.rpm_max
 	var wr := vabs / def.wheel_radius * 60.0 / TAU * def.gear_final
-	if _shift_t <= 0.0 and on_ground >= 2:
+	if _shift_t <= 0.0 and on_ground >= cnt / 2:
 		if gear < n - 1 and wr * gs[gear] > up and (uphill < 0.12 or wr * gs[gear + 1] > def.rpm_max * 0.42):
 			gear += 1
 			_shift_t = def.shift_time
@@ -174,7 +198,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	steer = move_toward(steer, turn * lim, def.steer_speed * lim * dt * (1.6 if absf(turn) < 0.1 else 1.0))
 
 	# газ, тормоз, передача
-	var idle := parked or dead or absf(gas) < 0.02
+	var idle := parked or dead or empty or absf(gas) < 0.02
 	var want_brake := 0.0
 	var hold := false
 	var drive_in := 0.0
@@ -189,7 +213,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_gear_pick(fw.y * signf(gas if gas != 0.0 else 1.0), vabs)
 	var ratio := (def.gear_reverse if gear < 0 else def.gears[gear]) * def.gear_final
 	var driven: Array[int] = []
-	for i in 4:
+	for i in cnt:
 		var fr: bool = wheels[i]["front"]
 		if def.drive == 0 or (def.drive == 1 and not fr) or (def.drive == 2 and fr):
 			driven.append(i)
@@ -200,7 +224,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var wr := absf(wavg) * ratio * 60.0 / TAU
 	var slip_rpm := def.rpm_idle + absf(drive_in) * maxf(0.0, 2400.0 - def.rpm_idle)   # с места мотор раскручен, сцепление проскальзывает
 	var er := maxf(wr, slip_rpm)
-	rpm = lerpf(rpm, 0.0 if dead else minf(er, def.rpm_max * 1.05), minf(1.0, dt * 9.0))
+	rpm = lerpf(rpm, 0.0 if dead or empty else minf(er, def.rpm_max * 1.05), minf(1.0, dt * 9.0))
 	var torque := 0.0
 	if absf(drive_in) > 0.0 and _shift_t <= 0.0:
 		var top := (def.speed_max if drive_in > 0.0 else def.speed_back) / 3.6
@@ -210,9 +234,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		eb = def.torque * def.engine_brake * clampf(wr / def.rpm_max, 0.05, 1.0) * ratio
 
 	# колёса
-	var k := def.mass * 0.25 * pow(TAU * def.spring, 2.0)
-	var sag := def.mass * 0.25 * g / k          # пружина стоячей машины сжата на столько; ниже колесо не висит
-	var cd := 2.0 * def.damper * sqrt(k * def.mass * 0.25)
+	var part := def.mass / float(cnt)            # сколько веса на одном колесе
+	var k := part * pow(TAU * def.spring, 2.0)
+	var sag := part * g / k          # пружина стоячей машины сжата на столько; ниже колесо не висит
+	var cd := 2.0 * def.damper * sqrt(k * part)
 	var R := def.wheel_radius
 	var space := st.get_space_state()
 	var q := PhysicsRayQueryParameters3D.new()
@@ -221,18 +246,18 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	on_ground = 0
 	wet = 0.0
 	var s_old := [0.0, 0.0, 0.0, 0.0]
-	for i in 4:
+	for i in cnt:
 		s_old[i] = float(wheels[i]["s"])
 	var ftot := Vector3.ZERO
-	for i in 4:
+	for i in cnt:
 		var w := wheels[i]
-		var lx := float(w["x"]) * TRACK * 0.5
-		var lz := float(w["z"]) * WHEELBASE * 0.5
+		var lx := float(w["x"]) * track * 0.5
+		var lz := float(w["z"]) * base * 0.5
 		# руль по Аккерману: внутреннее колесо круче
 		var sa := 0.0
 		if bool(w["front"]) and absf(steer) > 0.001:
-			var tr := WHEELBASE / tan(steer)
-			sa = atan(WHEELBASE / (tr - lx))
+			var tr := base / tan(steer)
+			sa = atan(base / (tr - lx))
 		w["steer"] = sa
 		var hub_top := xf * Vector3(lx, R + def.travel, lz)
 		var wf := fw.rotated(up, -sa)
@@ -267,7 +292,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			var ww := float(w["w"])
 			if driven.has(i):
 				ww += torque / float(driven.size()) / WHEEL_INERTIA * dt
-			ww = move_toward(ww, 0.0, (((want_brake + float(hold)) * def.brake * 0.25) + eb * 0.25 + 2.0) / WHEEL_INERTIA * dt)
+			ww = move_toward(ww, 0.0, (((want_brake + float(hold)) * def.brake * 0.25) + eb / float(cnt) + 2.0) / WHEEL_INERTIA * dt)
 			w["w"] = clampf(ww, -160.0, 160.0)
 			w["ang"] = fmod(float(w["ang"]) + float(w["w"]) * dt, TAU)
 			continue
@@ -284,7 +309,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var fs := k * (sv + sag) + cd * vup * (0.8 if vup > 0.0 else 1.2)
 		if best > def.travel * 0.7:
 			fs += k * 5.0 * (minf(best, def.travel + 0.25) - def.travel * 0.7) + cd * maxf(0.0, vup)
-		fs += k * def.anti_roll * (sv - float(s_old[i ^ 1]))
+		if cnt == 4:
+			fs += k * def.anti_roll * (sv - float(s_old[i ^ 1]))
 		var nl := clampf(fs, 0.0, def.mass * g * 4.0)
 		w["load"] = nl
 		# поверхность
@@ -307,7 +333,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var om := float(w["w"])
 		var a1 := 1.0 + absf(om * R) * dt / lr
 		var tq := torque / float(driven.size()) if driven.has(i) else 0.0
-		var bq := want_brake * def.brake * (0.3 if bool(w["front"]) else 0.2) + eb / 4.0 + nl * def.roll * float(sf[1]) * R
+		var bq := want_brake * def.brake * (0.3 if bool(w["front"]) else 0.2) * 4.0 / float(cnt) + eb / float(cnt) + nl * def.roll * float(sf[1]) * R
 		if hold:
 			bq += def.brake   # стояночный: держит все четыре
 		if hand and not bool(w["front"]) and not parked:
@@ -338,7 +364,13 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		w["w"] = clampf(om2, -160.0, 160.0)
 		w["ang"] = fmod(float(w["ang"]) + float(w["w"]) * dt, TAU)
 		var force := bn * nl + lon * f.x + side * f.y
-		st.apply_force(force, r_at)
+		if cnt == 2:
+			# на бок мотоцикл не валят ни земля, ни занос: наклоном управляет равновесие (_balance)
+			var tqw := r_at.cross(bn * nl + side * f.y) + r_at.cross(lon * f.x) * (def as MotoDef).wheelie
+			st.apply_central_force(force)
+			st.apply_torque(tqw - fw * tqw.dot(fw))
+		else:
+			st.apply_force(force, r_at)
 		ftot += force
 
 	# блокировка: ведущие колёса делятся вращением (на скорости слабее, иначе не повернуть)
@@ -350,6 +382,9 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var lk := def.diff_lock * lerpf(1.0, 0.12, clampf((vabs - 4.0) / 8.0, 0.0, 1.0)) * (1.0 - 0.6 * absf(turn))
 		for i in driven:
 			wheels[i]["w"] = lerpf(float(wheels[i]["w"]), avg, lk)
+
+	if cnt == 2:
+		_balance(st, fw, up, g)
 
 	# воздух, вода, наклон в прыжке
 	var vel := st.linear_velocity
@@ -363,3 +398,22 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if on_ground == 0 and def.air_control > 0.0 and not parked and st.get_contact_count() == 0:
 		st.apply_torque((xf.basis.x * -gas + fw * turn) * def.mass * 9.0 * def.air_control)
 	_f_prev = ftot / def.mass + st.total_gravity
+
+# Равновесие мотоцикла: наклоняется в поворот ровно настолько, чтобы не упасть; на стоянке — чуть набок, на подножке.
+# Сильный удар или наклон больше предела — упал и лежит, пока не поднимут (F, E)
+func _balance(st: PhysicsDirectBodyState3D, fw: Vector3, up: Vector3, g: float) -> void:
+	var d := def as MotoDef
+	var r := fw.cross(Vector3.UP)
+	if r.length() < 0.2:
+		return   # стоит дыбом: вправо и влево не различить
+	r = r.normalized()
+	var roll := atan2(up.dot(r), up.dot(r.cross(fw)))
+	if absf(roll) > deg_to_rad(d.lean) + 0.45 or (d.fall_hit > 0.0 and hit_dv > d.fall_hit):
+		down = true
+	if down:
+		return
+	var want := clampf(atan(speed * speed * tan(steer) / base / g), -deg_to_rad(d.lean), deg_to_rad(d.lean))
+	if parked:
+		want = -0.16
+	var k := 1.0 if on_ground > 0 else 0.4
+	st.apply_torque(fw * inertia.z * k * (110.0 * (want - roll) - 20.0 * st.angular_velocity.dot(fw)))
