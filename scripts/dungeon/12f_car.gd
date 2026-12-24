@@ -130,6 +130,7 @@ func _car_spawn() -> void:
 	car = CarBody.new()
 	world_root.add_child(car)
 	car.setup(_car_def())
+	car.see_through(tree_crowns)
 	car.surface_at = _car_surface
 	car.water_at = _car_water
 	car.place(_car_at)
