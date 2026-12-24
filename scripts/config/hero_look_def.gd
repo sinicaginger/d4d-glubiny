@@ -12,6 +12,27 @@ extends Resource
 @export_range(0.01, 0.2, 0.005) var voxel := 0.025        ## размер кубика, м (меньше — подробнее и виднее грани формы)
 @export_range(0.0, 0.3, 0.01) var shade := 0.08           ## разброс яркости кубиков (0 — ровный цвет)
 
+## Свои части из MagicaVoxel: файлы models/hero/<папка>/<имя>.vox, как рисовать — ЧАСТИ_ГЕРОЯ.md. Пусто — встроенная часть.
+## Здесь — что надето у всех героев; у каждого героя своё выбирается в окне создания.
+## Рядом со своими частями встроенные берут пропорции, форму и лицо из config/hero_template.tres — из него же сделаны шаблоны
+@export_group("Свои части (MagicaVoxel)")
+@export var own_hair := ""                                ## models/hero/hair — причёска
+@export var own_head := ""                                ## models/hero/head — голова с лицом
+@export var own_hat := ""                                 ## models/hero/hat — поверх головы: шапка, очки, рога
+@export var own_body := ""                                ## models/hero/body — туловище или целый герой
+@export var own_arms := ""                                ## models/hero/arms — руки
+@export var own_legs := ""                                ## models/hero/legs — ноги
+@export var own_back := ""                                ## models/hero/back — за спиной: плащ, рюкзак, крылья
+@export_range(0.01, 0.2, 0.001) var own_voxel := 0.02     ## размер кубика своих частей, м (0.02 — как пиксель нарисованного героя). В имени файла важнее: braid@25.vox — кубик 25 мм
+@export_range(0.0, 0.3, 0.01) var own_shade := 0.0        ## разброс яркости их кубиков (0 — цвета ровно как в файле)
+
+# список файлов из папки — в выпадающем списке инспектора
+func _validate_property(p: Dictionary) -> void:
+	var nm := String(p["name"])
+	if nm.begins_with("own_") and int(p["type"]) == TYPE_STRING:
+		p["hint"] = PROPERTY_HINT_ENUM_SUGGESTION
+		p["hint_string"] = ",".join(HeroParts.list(nm.trim_prefix("own_")))
+
 ## Форма частей — всё из кубиков. «Сторон» — сколько сторон у части, если смотреть сверху:
 ## 4 — коробка, 6 — шестигранник, 8 — восьмигранник, 12+ — почти круг. «Скосов» — пояса фасок сверху и снизу:
 ## 0 — прямые стенки, 1 — срезанные углы, 2–4 — всё круглее. Грани видны, если часть шире 5–6 кубиков (см. voxel)

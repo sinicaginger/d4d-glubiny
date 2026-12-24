@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="HeroLookDef" format=3]
+
+[ext_resource type="Script" uid="uid://3s6gdpkswill" path="res://scripts/config/hero_look_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+minimal = false
+voxel = 0.02
+shade = 0.0
+head_sides = 4
+head_bevel = 2
+body_sides = 4
+body_bevel = 1
+limb_sides = 4
+limb_bevel = 0
+foot_bevel = 1
+head_size = Vector3(0.36, 0.36, 0.32)
+torso_width = 0.36
+torso_depth = 0.24
+hips_width = 0.36
+arm_thick = 0.14
+leg_thick = 0.16
+hand_size = 0.13
+foot_size = Vector3(0.18, 0.14, 0.28)
+eye_gap = 0.07
+eye_height = 0.36
+eye_h = 4
+mouth = true
+boot_height = 0.0
+hair_thick = 2
+hair_length = 0.2

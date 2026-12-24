@@ -2506,6 +2506,8 @@ func _close_create(d: Dictionary, nm: String) -> void:
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
 	_hp_dirty = true
+	if not _hh_mt.is_empty():
+		_hh_mt["o"] = HeroParts.stamp(_hero_look())   # часть выбрали в окне — это не правка файла
 	if tp_root == null or not is_instance_valid(tp_root):
 		return
 	var model := tp_root.get_node_or_null("Model")
@@ -3151,10 +3153,11 @@ func _hero_hot_cfg() -> void:
 	var gp := "res://config/game_config.tres"
 	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
 	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	var mo := HeroParts.stamp(_hero_look())   # свои части: файл .vox пересохранили — сразу в игре
 	if _hh_mt.is_empty():
-		_hh_mt = {"l": ml, "g": mg}
+		_hh_mt = {"l": ml, "g": mg, "o": mo}
 		return
-	var redo := false
+	var redo := mo != int(_hh_mt["o"])
 	if ml != int(_hh_mt["l"]):
 		# новые значения — прямо в тот же объект внешности, который держит игра
 		var nl := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_IGNORE) as HeroLookDef
@@ -3178,7 +3181,7 @@ func _hero_hot_cfg() -> void:
 			if _pet != null:
 				_pet.queue_free()
 				_pet = null
-	_hh_mt = {"l": ml, "g": mg}
+	_hh_mt = {"l": ml, "g": mg, "o": HeroParts.stamp(_hero_look())}
 	if redo:
 		_ase_cache = {}
 		_hero_relook()
