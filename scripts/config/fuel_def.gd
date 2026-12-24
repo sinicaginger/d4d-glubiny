@@ -8,13 +8,16 @@ extends Resource
 
 @export_group("Заправки")
 @export_range(1, 30) var stations := 5                      ## сколько их на карте. Меньше — дальше друг от друга, маршрут важнее
-@export_range(10, 200, 5) var from_village := 24            ## не ближе к деревне, клеток (клетка — 2 м)
+@export_range(10, 200, 5) var from_village := 18            ## не ближе к деревне, клеток (клетка — 2 м)
 @export var on_map := true                                  ## все заправки видны на карте с самого начала (выкл — пока не найдёшь)
 @export_range(0.0, 60.0, 0.5) var fill_time := 6.0          ## за сколько секунд наливается полный бак: просто встань у колонки
 @export_range(0, 500) var price := 0                        ## сколько золота стоит полный бак (0 — даром)
-@export var sign_text := "АЗС"                              ## что написано на вывеске
+@export var sign_text := "GAS"                              ## большая вывеска на столбе
+@export var price_text := "REGULAR 29¢"                     ## табличка с ценой под ней (просто надпись; пусто — без неё)
+@export var shop_text := "FOOD MART"                        ## над магазином
+@export var open_text := "OPEN"                             ## неон в витрине
 @export_range(0.0, 10.0, 0.1) var light := 3.0              ## свет под навесом ночью (0 — темно)
-@export var own_model: PackedScene                          ## своя модель вместо моей: площадка 10×8 м, въезд вдоль оси X
+@export var own_model: PackedScene                          ## своя модель вместо моей: площадка 26×17 м, длинной стороной (X) вдоль дороги, дорога со стороны −Z
 
 @export_group("Расход")
 @export_range(1.0, 5.0, 0.1) var uphill := 2.0              ## в крутую гору (30°) уходит во столько раз больше

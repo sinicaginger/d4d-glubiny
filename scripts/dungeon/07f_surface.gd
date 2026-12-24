@@ -4041,12 +4041,14 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 # уже проложенная дорога дешевле — новые к ней примыкают). Вышки, святилища и руины — по одной награде на героя.
 
 var surf_road := PackedByteArray()   # 1 — дорога (из потоков только читается)
+var surf_road_pts: Array = []       # середины дорог, точки через 0.5 м (PackedVector2Array на каждую)
 var surf_marks: Array = []           # значки на карте: {cell, kind, top?}
 
 func _surf_roads() -> void:
 	surf_road = PackedByteArray()
 	surf_road.resize(MAP_W * MAP_H)
 	surf_rmask = PackedByteArray()
+	surf_road_pts = []
 	var wd := _wdef()
 	if not wd.roads:
 		_hill_path_mark()
@@ -4209,6 +4211,7 @@ func _road_build(lines: Array) -> void:
 			for k in n:
 				pts.append(a.lerp(b, float(k) / float(n)))
 		pts.append(line[line.size() - 1])
+		surf_road_pts.append(pts)
 		var hs := PackedFloat32Array()
 		hs.resize(pts.size())
 		for i in pts.size():
