@@ -197,6 +197,8 @@ func _input(event: InputEvent) -> void:
 		_orbit_reset()
 	elif (k == KEY_L or k == KEY_F) and driving:
 		_car_key(k)   # фары; перевернулась — на колёса
+	elif k == KEY_F and _rope_key_take():
+		pass   # верёвка рядом — снова в рюкзаке
 	elif k == _key_code(CFG.key_kick):
 		if _ro_on():
 			player.rotation.y = _face_yaw()   # пинок — к курсору
@@ -316,6 +318,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_car_step(delta)
+	if _live():
+		_rope_tick(delta)
 	dchars += delta * 55.0
 	banner_t = maxf(0.0, banner_t - delta)
 	hurt_flash = maxf(0.0, hurt_flash - delta * 1.5)
@@ -382,7 +386,7 @@ func _physics_process(delta: float) -> void:
 	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
 	var aim := false
 	if CFG.bow_air_slowmo and (rmb or (key_f and _ro_on())) and String(_weapon().get("type", "")) == "bow" \
-			and not player.is_on_floor() and not climbing and not wall_on and not swimming and not riding and stamina > 0.5:
+			and not player.is_on_floor() and not climbing and not wall_on and not rope_on and not swimming and not riding and stamina > 0.5:
 		var gnd := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(_cell_of(player.global_position))
 		aim = player.global_position.y - 0.9 - gnd > CFG.bow_air_height or air_aim
 	if aim:
@@ -467,7 +471,7 @@ func _physics_process(delta: float) -> void:
 	var pn: String = _liq(pc)
 	# глубокая вода на надмире — плывём (game_config «Плавание»): медленнее, выносливость тратится, кончилась — выносит на берег
 	var lvl := float(liquid_lvl.get(pc, -99.0))
-	swimming = CFG.swim_enabled and surface and in_pool and not riding and lvl - _fh(pc) > CFG.swim_depth \
+	swimming = CFG.swim_enabled and surface and in_pool and not riding and not rope_on and lvl - _fh(pc) > CFG.swim_depth \
 			and player.global_position.y - 0.9 < lvl - CFG.swim_depth * 0.5
 	if swimming:
 		spd *= CFG.swim_speed
@@ -482,7 +486,7 @@ func _physics_process(delta: float) -> void:
 		spd *= CFG.sneak_speed
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
-	var grounded := player.is_on_floor() or swimming or climbing or wall_on or riding
+	var grounded := player.is_on_floor() or swimming or climbing or wall_on or rope_on or riding
 	if not grounded and not CFG.air_sprint:
 		sprinting = _air_sprint and wish.length() > 0.1
 	else:
@@ -506,7 +510,7 @@ func _physics_process(delta: float) -> void:
 		stamina = maxf(0.0, stamina - CFG.swim_cost * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
 		if stamina <= 0.0:
 			_swim_drown()
-	elif not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on:   # пока птица машет крыльями или герой висит на скале — не восстанавливается
+	elif not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
 		stamina = minf(MAX_STAMINA, stamina + regen * delta)
 	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
@@ -611,7 +615,7 @@ func _sneak_tick(delta: float) -> void:
 	var want := false
 	if CFG.sneak_on:
 		want = _sneak_tog if CFG.sneak_toggle else Input.is_physical_key_pressed(_key_code(CFG.key_sneak) as Key)
-	sneaking = want and not driving and not riding and not swimming and not climbing and not wall_on and not sitting and player.is_on_floor()
+	sneaking = want and not driving and not riding and not swimming and not climbing and not wall_on and not rope_on and not sitting and player.is_on_floor()
 	sneak_k = move_toward(sneak_k, 1.0 if sneaking else 0.0, delta / maxf(0.02, CFG.sneak_time))
 
 # на Маке левая кнопка вместе с Ctrl приходит как правая: крадёшься с Ctrl — она всё равно бьёт (щит — на F)
@@ -624,7 +628,7 @@ func _sit_toggle() -> void:
 	if sitting:
 		sitting = false
 		return
-	if not player.is_on_floor() or riding or wall_on or scr != "play":
+	if not player.is_on_floor() or riding or wall_on or rope_on or scr != "play":
 		return
 	sitting = true
 	sit_idle = 0.0
@@ -781,7 +785,7 @@ var _surf_slow := 0.0
 # катание на щите (как в BotW): блок щитом + прыжок — встаёшь на щит и катишься с горки.
 # Отпустила блок, попала в воду, полезла на стену или остановилась — слезаешь.
 func _surf_move(hv: Vector3, move_in: Vector2, on_floor: bool, water: bool, delta: float) -> Vector3:
-	if not CFG.shield_surf or riding or climbing or wall_on or swimming:
+	if not CFG.shield_surf or riding or climbing or wall_on or rope_on or swimming:
 		surfing = false
 		return hv
 	if not surfing:
@@ -842,6 +846,8 @@ func _swim_drown() -> void:
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if driving:
 		_car_drive(delta)
+		return
+	if _rope_move(move_in, delta):   # держится за верёвку (12h_rope.gd)
 		return
 	var on_floor := player.is_on_floor()
 	jump_buf = maxf(0.0, jump_buf - delta)
@@ -1497,6 +1503,7 @@ func _tp_update(delta: float) -> void:
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
+		model.set("on_rope", rope_on)
 		model.set("sitting", sitting or driving)
 		model.set("sneak", sneak_k)
 		model.set("sneak_crouch", CFG.sneak_crouch)
@@ -1506,7 +1513,7 @@ func _tp_update(delta: float) -> void:
 			model.set("sitting", false)
 			model.call("drive", delta, Vector3.ZERO, true, 0.0, false)
 		else:
-			model.call("drive", delta, player.velocity, player.is_on_floor() or driving, swing_t, wall_on)
+			model.call("drive", delta, player.velocity, player.is_on_floor() or driving, swing_t, wall_on or (rope_on and not player.is_on_floor()))
 	elif model != null:
 		var ap := _tp_find_anim(model)
 		if ap != null:
@@ -1700,6 +1707,7 @@ var wall_on := false          # герой висит на стене
 var wall_n := Vector3.ZERO    # нормаль стены (от стены к герою)
 var _wall_push := 0.0         # сколько упирается в стену (зацеп через wall_climb_grab с)
 var _wall_jump_cd := 0.0
+var _wall_y0 := 0.0           # с какой высоты полез (выше wall_climb_max без верёвки не пускает)
 var _mantle_t := 0.0
 var _mantle_from := Vector3.ZERO
 var _mantle_to := Vector3.ZERO
@@ -1733,10 +1741,13 @@ func _wall_climb(hv: Vector3, move_in: Vector2, on_floor: bool, delta: float) ->
 				or _wall_ray(player.global_position + Vector3(0, 1.2, 0), -n.normalized(), 0.9).is_empty():   # низкий уступ — запрыгнешь и так
 			_wall_push = 0.0
 			return false
+		if _wall_push <= 0.0 and not _wall_height_ok(-n.normalized()):   # высокая скала — нужна верёвка
+			return false
 		_wall_push += delta
 		if _wall_push < CFG.wall_climb_grab and on_floor:
 			return false
 		wall_on = true
+		_wall_y0 = player.global_position.y
 		wall_n = n.normalized()
 		vel_y = 0.0
 		if CFG.text_popups:
@@ -1779,6 +1790,8 @@ func _wall_climb(hv: Vector3, move_in: Vector2, on_floor: bool, delta: float) ->
 		return false
 	var side := wall_n.cross(Vector3.UP).normalized()
 	var up_in := -move_in.y
+	if up_in > 0.0 and player.global_position.y - _wall_y0 > CFG.wall_climb_max and not _wall_height_ok(-wall_n):
+		up_in = 0.0
 	var v := Vector3.UP * up_in * CFG.wall_climb_speed + side * (-move_in.x) * CFG.wall_climb_side
 	var moving := absf(up_in) > 0.1 or absf(move_in.x) > 0.1
 	stamina = maxf(0.0, stamina - CFG.wall_climb_cost * float(call("_wx_climb_cost")) * delta * (1.0 if moving else 0.33))

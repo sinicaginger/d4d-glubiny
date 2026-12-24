@@ -171,7 +171,7 @@ func _build_surface() -> void:
 	if wild:
 		start_cell = wild_cell
 	elif cave_from.x < 0:
-		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12h_shelters.gd)
+		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
 	_surf_water()
 	_surf_clouds()
 	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
@@ -189,6 +189,7 @@ func _build_surface() -> void:
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	if not mb:
 		_respawn_lights()
+		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
 		_surf_mount_spawn()
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	_finish_floor()
@@ -2456,7 +2457,7 @@ func _hot_dir_files() -> Array:
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
-	for dir: String in ["res://config/finds/", "res://config/shelters/"]:   # находки (12e_finds.gd) и приюты (12h_shelters.gd)
+	for dir: String in ["res://config/finds/", "res://config/shelters/"]:   # находки (12e_finds.gd) и приюты (12i_shelters.gd)
 		if DirAccess.dir_exists_absolute(dir):
 			for f: String in DirAccess.get_files_at(dir):
 				if f.ends_with(".tres"):
@@ -3878,7 +3879,7 @@ func _surf_pois() -> void:
 		placed.append(c)
 		_poi_chest(c, _poi_quality(c))
 	# вершины, куда пешком не дойти: сундук-награда за лазание по скалам
-	if CFG.wall_climb and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
+	if (CFG.wall_climb or call("_rope_def").enabled) and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
 		var peaks: Array = []
 		for y in range(4, MAP_H - 4, 2):
 			for x in range(4, MAP_W - 4, 2):

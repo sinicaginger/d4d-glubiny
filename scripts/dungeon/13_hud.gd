@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12h_shelters.gd"
+extends "res://scripts/dungeon/12i_shelters.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -526,6 +526,16 @@ func _draw_map(s: Vector2) -> void:
 				continue
 			var sd := Vector2(dd.y, -dd.x) * maxf(2.5, cell_px * 0.7)
 			overlay.draw_line(pc2 - sd, pc2 + sd, CFG.climb_glow_color, maxf(2.0, cell_px * 0.35))
+	if _rope_def().on_map:
+		# повешенные верёвки: чёрточка от закрепа вниз по склону
+		for rp: RopeLine in ropes:
+			if not is_instance_valid(rp):
+				continue
+			var ra := origin + Vector2(rp.anchor.x, rp.anchor.z) / CELL * cell_px
+			if clip.has_point(ra) and (big_map or ra.distance_to(clip.get_center()) < clip.size.x * 0.48):
+				var rb := ra + Vector2(rp.out.x, rp.out.z) * maxf(6.0, cell_px * 2.0)
+				overlay.draw_line(ra, rb, _rope_def().color, 2.0)
+				overlay.draw_circle(ra, 2.5, _rope_def().color)
 	if surface:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		for mk: Dictionary in surf_marks:

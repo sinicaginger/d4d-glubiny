@@ -60,7 +60,7 @@ func _surf_finds() -> void:
 	var queue: Array = []
 	var left := {}
 	for d: FindDef in _find_defs():
-		if d.kind != 4 and not d.by_way:   # by_way расставит 12h_shelters.gd: ему нужны дороги
+		if d.kind != 4 and not d.by_way:   # by_way расставит 12i_shelters.gd: ему нужны дороги
 			left[d] = maxi(1, int(round(float(_ak(d.count)) * wd.finds_density)))
 	while not left.is_empty():
 		for d: FindDef in left.keys():

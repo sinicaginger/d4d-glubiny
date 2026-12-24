@@ -1852,7 +1852,7 @@ func _time_base() -> float:
 	return lab_speed
 
 func _dodge(dir: Vector3) -> void:
-	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing:
+	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing or get("rope_on") == true:
 		return
 	if stamina < CFG.dodge_cost * 0.5:
 		_say("Нет сил на уворот", 0.8)

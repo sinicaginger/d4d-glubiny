@@ -6,7 +6,7 @@ extends "res://scripts/dungeon/12f_car.gd"
 
 const DLV_FILE := "res://config/delivery.tres"
 const CARGO_DIR := "res://config/cargo/"
-const SHELTER_VI := 100            # vi приютов: 100, 101 … (12h_shelters.gd)
+const SHELTER_VI := 100            # vi приютов: 100, 101 … (12i_shelters.gd)
 
 var cargo := {}                    # что герой несёт (пусто — ничего)
 var cargo_ground: Array = []       # что лежит на земле
@@ -458,7 +458,7 @@ func _post_hello(_vi: int) -> String:
 	return _dlv().post_hello
 
 func _post_more(_vi: int) -> Array:
-	return []   # → 12h_shelters.gd
+	return []   # → 12i_shelters.gd
 
 func _post_ask() -> void:
 	if _post_mode == "lost" or (_post_offers.is_empty() and _post_extra.is_empty()):
@@ -609,7 +609,7 @@ func _cargo_deliver() -> void:
 	_hero_save()
 
 func _dlv_words(_vi: int) -> String:
-	return ""   # → 12h_shelters.gd: слова, когда сюда донесли впервые
+	return ""   # → 12i_shelters.gd: слова, когда сюда донесли впервые
 
 # ───── ВЕС ─────
 
