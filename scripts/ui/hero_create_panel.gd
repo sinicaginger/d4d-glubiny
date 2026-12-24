@@ -2,6 +2,8 @@ extends Control
 ## Создание героя (scenes/ui/hero_create_panel.tscn): герой по центру на фоне домашней зоны (камеру ставит игра),
 ## слева — имя и форма (причёска, галочки, ползунки), справа — цвета (узел %Colors; убери его — всё уйдёт влево). Строки строятся сами по полям HeroLookDef из списка fields:
 ## да/нет — галочка, цвет — палитра, список — выпадающий список, число — ползунок.
+## Свои части из MagicaVoxel (models/hero/<папка>/*.vox, см. ЧАСТИ_ГЕРОЯ.md) попадают в списки сами: причёски — в «Причёска»
+## после встроенных, остальные — отдельными строками; строки нет, пока в папке нет файлов.
 ## Добавить поле — впиши имя свойства из scripts/config/hero_look_def.gd в fields (и подпись в titles).
 ## Внешний вид окна и кнопок правится в сцене; узлы ищутся по %Имени.
 
@@ -9,14 +11,17 @@ signal changed(look: Dictionary)          ## что поменяно относ�
 signal done(look: Dictionary, hero_name: String)
 signal turn(radians: float)               ## повернуть героя (тянут мышью по левой части экрана)
 
-@export var fields := PackedStringArray(["hair_style", "bangs", "hair_length", "hair", "skin", "eyes", "shirt", "trim",
+@export var fields := PackedStringArray(["hair_style", "own_head", "own_hat", "own_body", "own_arms", "own_legs", "own_back", "bangs", "hair_length", "hair", "skin", "eyes", "shirt", "trim",
 	"pants", "boots", "sleeves", "skirt", "collar", "cape", "backpack", "gloves", "belt", "boot_height"])
 @export var titles := {
 	"hair_style": "Причёска", "bangs": "Чёлка", "hair_length": "Длина волос", "hair": "Волосы", "skin": "Кожа",
 	"eyes": "Глаза", "shirt": "Рубаха", "trim": "Отделка", "pants": "Штаны", "boots": "Сапоги", "sleeves": "Рукава",
 	"skirt": "Юбка", "collar": "Воротник", "cape": "Плащ", "backpack": "Рюкзак", "gloves": "Перчатки", "belt": "Пояс",
 	"boot_height": "Высота сапог", "glove_color": "Цвет перчаток", "belt_color": "Цвет пояса", "backpack_color": "Цвет рюкзака",
+	"own_head": "Голова", "own_hat": "Головной убор", "own_body": "Тело", "own_arms": "Руки", "own_legs": "Ноги", "own_back": "За спиной",
 	"skirt_length": "Длина юбки", "cape_length": "Длина плаща"}
+## Имена своих частей по-русски: папка/файл → подпись (например hair/braid@25 → Коса). Нет в списке — имя файла
+@export var part_titles := {"hair/primer_vihry@20": "Вихры (пример)"}
 @export var turn_speed := 0.01            ## поворот героя: радиан на пиксель
 ## Палитры для «Случайно» (поле → цвета); поля, которых тут нет, получают случайный цвет
 @export var palettes := {
@@ -109,6 +114,29 @@ func _put(f: String, v: Variant) -> void:
 		_look[f] = v
 	changed.emit(_look.duplicate())
 
+func _put_all(vals: Dictionary) -> void:
+	for f: String in vals:
+		if _base != null and _base.get(f) == vals[f]:
+			_look.erase(f)
+		else:
+			_look[f] = vals[f]
+	changed.emit(_look.duplicate())
+
+# список, где пункт ставит сразу несколько полей (они лежат в метаданных пункта): встроенные причёски вместе со своими, части
+func _choices(items: Array) -> OptionButton:
+	var ob := OptionButton.new()
+	for it: Array in items:
+		ob.add_item(String(it[0]))
+		ob.set_item_metadata(ob.item_count - 1, it[1])
+	ob.item_selected.connect(func(i: int) -> void: _put_all(ob.get_item_metadata(i)))
+	return ob
+
+func _own_items(slot: String) -> Array:
+	var out := []
+	for nm: String in HeroParts.list(slot):
+		out.append([String(part_titles.get(slot + "/" + nm, HeroParts.title(nm))), {HeroParts.key(slot): nm}])
+	return out
+
 func _build() -> void:
 	for box: Node in [get_node_or_null("%Rows"), get_node_or_null("%Colors")]:
 		if box != null:
@@ -119,6 +147,9 @@ func _build() -> void:
 		var p := _prop(f)
 		if p.is_empty():
 			continue
+		var slot := f.trim_prefix("own_") if f.begins_with("own_") else ""
+		if slot != "" and (not HeroParts.SLOTS.has(slot) or HeroParts.list(slot).is_empty()):
+			continue
 		var row := HBoxContainer.new()
 		var lab := Label.new()
 		lab.text = String(titles.get(f, f))
@@ -126,7 +157,15 @@ func _build() -> void:
 		row.add_child(lab)
 		var t := int(p["type"])
 		var c: Control
-		if t == TYPE_BOOL:
+		if slot != "":
+			c = _choices([["Нет" if slot in HeroParts.OVER else "Обычные" if slot in ["arms", "legs"] else "Обычная" if slot == "head" else "Обычное", {f: ""}]] + _own_items(slot))
+		elif f == "hair_style":
+			var items := []
+			var names := String(p["hint_string"]).split(",")
+			for i in names.size():
+				items.append([names[i].get_slice(":", 0), {"hair_style": i, "own_hair": ""}])
+			c = _choices(items + _own_items("hair"))
+		elif t == TYPE_BOOL:
 			var cb := CheckBox.new()
 			cb.toggled.connect(func(on: bool) -> void: _put(f, on))
 			c = cb
@@ -183,15 +222,37 @@ func _sync_controls() -> void:
 			(c as CheckBox).set_pressed_no_signal(bool(v))
 		elif c is ColorPickerButton:
 			(c as ColorPickerButton).color = v
+		elif c is OptionButton and (c as OptionButton).item_count > 0 and (c as OptionButton).get_item_metadata(0) is Dictionary:
+			var ob := c as OptionButton
+			ob.select(0)
+			for i in ob.item_count:
+				var m: Dictionary = ob.get_item_metadata(i)
+				# своя причёска важнее встроенной: у её пункта есть только own_hair
+				if m.keys().all(func(k: String) -> bool: return _val(k) == m[k]):
+					ob.select(i)
 		elif c is OptionButton:
 			(c as OptionButton).select(int(v))
 		elif c is HSlider:
 			(c as HSlider).set_value_no_signal(float(v))
 
 func _random() -> void:
+	# герой картинками (game_config hero_sprites): своя часть сменила бы весь вид на кубики — случайно её не надеваем
+	var cfg := load("res://config/game_config.tres") as GameConfig if ResourceLoader.exists("res://config/game_config.tres") else null
+	var flat := cfg != null and cfg.hero_spr()
 	for f: String in _ctl.keys():
 		var c: Control = _ctl[f]
 		var v: Variant
+		if c is OptionButton and (c as OptionButton).get_item_metadata(0) is Dictionary:
+			var ob := c as OptionButton
+			var pool := range(ob.item_count).filter(func(i: int) -> bool:
+				return not flat or not (ob.get_item_metadata(i) as Dictionary).keys().any(func(k: String) -> bool: return k.begins_with("own_") and ob.get_item_metadata(i)[k] != ""))
+			var m: Dictionary = ob.get_item_metadata(pool[randi() % pool.size()])
+			for k: String in m:
+				if _base != null and _base.get(k) == m[k]:
+					_look.erase(k)
+				else:
+					_look[k] = m[k]
+			continue
 		if c is CheckBox:
 			v = randf() < 0.4
 		elif c is ColorPickerButton:
