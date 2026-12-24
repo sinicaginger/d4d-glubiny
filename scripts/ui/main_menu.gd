@@ -23,14 +23,12 @@ func _ready() -> void:
 	%Editor.visible = show_editor_button
 	%Editor.pressed.connect(func() -> void: Game.go(Game.SCENE_EDITOR))
 	%Help.pressed.connect(func() -> void: _panel(%HelpPanel))
-	%Settings.pressed.connect(func() -> void: _panel(%SettingsPanel))
-	%Graphics.pressed.connect(func() -> void:
-		_panel(%GraphicsPanel)
+	%Settings.pressed.connect(func() -> void:
+		_panel(%SettingsPanel)
 		%Title.hide())   # окно сбоку, без названия виден сам мир
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
-	%GraphicsPanel.closed.connect(_back)
 	_back()
 
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
@@ -150,7 +148,6 @@ func _panel(p: Control) -> void:
 func _back() -> void:
 	%HelpPanel.hide()
 	%SettingsPanel.hide()
-	%GraphicsPanel.hide()
 	%Title.show()
 	if _new_world != null:
 		_new_world.hide()

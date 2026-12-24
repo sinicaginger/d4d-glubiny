@@ -344,7 +344,7 @@ func _physics_process(delta: float) -> void:
 		_update_fx(delta)
 	if not _live():
 		if scr == "pause":
-			_surf_stream(delta)   # окно «Графика»: земля перестраивается сразу, на паузе
+			_surf_stream(delta)   # окно «Настройки»: земля перестраивается сразу, на паузе
 		return
 	# временные эффекты зелий
 	var changed := false
