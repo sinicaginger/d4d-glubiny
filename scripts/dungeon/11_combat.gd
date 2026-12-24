@@ -5,7 +5,7 @@ extends "res://scripts/dungeon/10b_ro_camera.gd"
 # ───────────────────────── БОЙ ИГРОКА ─────────────────────────
 
 func _attack() -> void:
-	if driving:
+	if driving or get("rope_on") == true:
 		return
 	if attack_cd > 0.0 or blocking or guard_break > 0.0:
 		return
@@ -653,7 +653,7 @@ func _find_interact() -> Dictionary:
 		if sc > bs:
 			bs = sc
 			best = it
-	return best
+	return best if not best.is_empty() and get("rope_on") != true else call("_rope_prompt")
 
 func _interact_text(it: Dictionary) -> String:
 	match String(it["kind"]):
@@ -703,6 +703,7 @@ func _interact_text(it: Dictionary) -> String:
 			var md: Variant = call("_materials").get(String(it["mat"]))
 			return "[E] Собрать: %s" % (md.title if md != null else String(it["mat"]))
 		"mount": return "[E] Сесть на птицу"
+		"rope", "rope_hold", "rope_plan": return String(call("_rope_text", it))
 		"car": return String(call("_car_text"))
 		"car_fix": return "[E] Выйти  ·  [F] " + ("Поставить на колёса" if bool(call("_car_flipped")) else "Вытащить машину")
 		"cave":
@@ -719,6 +720,8 @@ func _interact() -> void:
 	match String(it["kind"]):
 		"plant":
 			call("_plant_take", it)
+		"rope", "rope_hold", "rope_plan":
+			call("_rope_act", it)
 		"door":
 			_open_door(it["door"], true)
 		"chest":

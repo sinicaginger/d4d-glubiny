@@ -62,6 +62,7 @@ extends Node3D
 @export_range(0.0, 0.6, 0.01) var climb_knee := 0.3       ## ноги поочерёдно подтягиваются к груди, м
 @export_range(0.0, 0.6, 0.01) var climb_wall := 0.22      ## ступни и руки ближе к стене (вперёд), м
 @export_range(0.5, 10.0, 0.1) var climb_cycle := 3.0      ## темп перехватов на метр подъёма
+@export_range(-0.8, 0.8, 0.02) var rope_arms_in := 0.3    ## на верёвке руки сведены к середине, рад
 @export_group("Сидя")
 @export_range(0.0, 0.6, 0.01) var sit_height := 0.08    ## высота таза над землёй сидя, м
 @export_range(-0.8, 0.6, 0.01) var sit_lean := -0.35    ## наклон корпуса вперёд/назад (минус — назад, опереться)
@@ -140,6 +141,7 @@ func _find_skel(n: Node) -> Skeleton3D:
 
 ## Вызывает игра каждый кадр. Без вызова скорость считается по сдвигу модели.
 var climbing := false
+var on_rope := false   # лезет по верёвке: руки сведены к ней, а не разведены по стене
 var sitting := false   # сидит на земле (игра ставит по X): колени вверх, руки на коленях
 var _sit_k := 0.0      # 0 — стоит, 1 — сидит (плавно)
 var _cp := 0.0   # фаза перехватов на стене
@@ -535,6 +537,8 @@ func _pose_climb() -> void:
 		if arm >= 0:
 			var ag := _gp(arm)
 			ag.basis = Basis(Vector3.RIGHT, -(climb_reach + sin(ph) * climb_arm_swing) * sgn) * ag.basis  # минус = вперёд/вверх, как в ходьбе
+			if on_rope:
+				ag.basis = Basis(Vector3.FORWARD, rope_arms_in * signf(ag.origin.x)) * ag.basis
 			_set_g(arm, ag)
 			var fa: int = _b["forearm_" + side]
 			if fa >= 0:
