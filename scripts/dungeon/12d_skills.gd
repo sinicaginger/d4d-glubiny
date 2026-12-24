@@ -38,6 +38,8 @@ func _key_code(t: String) -> int:
 		",": return KEY_COMMA
 		".": return KEY_PERIOD
 		"`": return KEY_QUOTELEFT
+		";": return KEY_SEMICOLON
+		"'": return KEY_APOSTROPHE
 	return OS.find_keycode_from_string(t)
 
 # ячейка хотбара для клавиши (game_config hotbar_keys), −1 — не хотбар

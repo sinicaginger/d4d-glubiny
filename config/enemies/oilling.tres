@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "oilling"
+title = "Мазутник"
+hp = 26.0
+damage = 7.0
+speed = 2.3
+reach = 1.7
+windup = 0.65
+xp = 14
+gold = 5
+ai = "melee"
+climb = 1.6
+sight = 18.0
+dodge = 0.0
+opens_doors = false
+threat = 3
+model3d = 2
+model_auto_colors = false
+model_body = Color(0.05, 0.042, 0.04, 1)
+model_belly = Color(0.1, 0.085, 0.08, 1)
+model_accent = Color(0.02, 0.018, 0.018, 1)
+model_eyes = Color(1, 0.72, 0.2, 1)
+model_height = 1.6
+model_bulk = 0.9
