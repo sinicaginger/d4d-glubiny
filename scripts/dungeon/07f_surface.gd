@@ -961,8 +961,11 @@ func _prop_blocked(c: Vector2i) -> bool:
 			if n.x >= 0 and n.y >= 0 and n.x < MAP_W and n.y < MAP_H and surf_road.size() == MAP_W * MAP_H and surf_road[_idx(n.x, n.y)] == 1:
 				return true
 	for cv: Dictionary in surf_caves:
-		if Vector2(c).distance_to(Vector2(cv["front"] as Vector2i)) < 3.5:
+		var fr: Vector2i = cv["front"]
+		if Vector2(c).distance_to(Vector2(fr)) < 3.5:
 			return true
+		if Vector2(c).distance_to(Vector2(fr + (fr - (cv["cell"] as Vector2i)) * 4)) < 3.5:
+			return true   # и дальше перед входом: деревья его не заслоняют
 	for vz: Dictionary in surf_villages:
 		if Vector2(c).distance_to(Vector2(vz["cell"] as Vector2i)) < 11.0:
 			return true
@@ -3140,40 +3143,29 @@ func _surf_cave_entrances() -> void:
 		if l != null and l != _final_loc():
 			locs.append(l)
 	locs.sort_custom(func(a: LocationDef, b: LocationDef) -> bool: return a.tier < b.tier)
-	# кандидаты: ровные клетки (3×3 одной высоты), далеко от деревни
-	var cands: Array[Vector2i] = []
+	# кандидаты: ровная площадка, за которой земля поднимается (подножие скалы, горы, холма). [клетка, куда смотрит вход, подъём]
+	var cands: Array = []
 	# start_cave: первая (самая лёгкая) пещера — на первой земле, ближе cave_min_dist
 	var span0 := _land_radius()
 	var t1: float = (_lands()[1] as ZoneDef).from if _lands().size() > 1 else 0.3
 	var first_d := hill_r + t1 * (span0 - hill_r) * 0.7 if wd.start_cave and not _lands().is_empty() else -1.0
 	var min_d := minf(float(wd.cave_min_dist), first_d * 0.75) if first_d > 0.0 else float(wd.cave_min_dist)
-	for y in range(4, MAP_H - 4, 2):
-		for x in range(4, MAP_W - 4, 2):
+	for y in range(12, MAP_H - 12, 2):
+		for x in range(12, MAP_W - 12, 2):
 			var c := Vector2i(x, y)
 			if Vector2(c).distance_to(Vector2(village_cell)) < min_d or surf_props.has(c) or not _reach(c):
 				continue
-			var ok := true
-			var h := _fh(c)
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var n := c + Vector2i(dx, dy)
-					if not _walk(n) or absf(_fh(n) - h) > 0.7 or pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n):
-						ok = false
-			# подход к входу свободен: в 5×5 нет деревьев и камней (иначе проём прячет крона)
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					if ok and surf_props.has(c + Vector2i(dx, dy)):
-						ok = false
-			# за входом — холм с тоннелем: полоса 5×6 клеток без воды, деревьев и обрывов
-			var cd := _cave_dir(c)
-			var sdc := Vector2i(absi(cd.y), absi(cd.x))
-			for k2 in range(0, 6):
-				for w2 in range(-2, 3):
-					var n2 := c - cd * k2 + sdc * w2
-					if ok and (not _walk(n2) or surf_props.has(n2) or pool_map[_idx(n2.x, n2.y)] == 1 or absf(_fh(n2) - h) > 2.0):
-						ok = false
-			if ok:
-				cands.append(c)
+			var bd := Vector2i.ZERO
+			var br := -INF
+			for d: Vector2i in N4:
+				var r := _cave_rise(c, d)
+				if r > -INF:
+					r += 1.5 * Vector2(d).dot(Vector2(village_cell - c).normalized())   # чуть охотнее — лицом к дому: видно, когда идёшь оттуда
+				if r > br:
+					br = r
+					bd = d
+			if br > -INF:
+				cands.append([c, bd, br])
 	# по кругу вокруг деревни: следующий вход — в стороне от прошлых, сложные — дальше
 	var placed: Array[Vector2i] = []
 	var span := _land_radius()
@@ -3183,9 +3175,10 @@ func _surf_cave_entrances() -> void:
 		var first := k == 0 and first_d > 0.0
 		if first:
 			want = first_d
-		var best := Vector2i(-1, -1)
+		var best: Array = []
 		var bs := -INF
-		for c: Vector2i in cands:
+		for cd: Array in cands:
+			var c: Vector2i = cd[0]
 			if not first and Vector2(c).distance_to(Vector2(village_cell)) < float(wd.cave_min_dist):
 				continue
 			if first and _land_index(c) != 0:
@@ -3202,18 +3195,38 @@ func _surf_cave_entrances() -> void:
 			if near_v or tower_cell.x >= 0 and Vector2(c).distance_to(Vector2(tower_cell)) < 20.0:
 				continue
 			var s := -absf(Vector2(c).distance_to(Vector2(village_cell)) - want) + minf(md, 30.0) * 0.3 + gen_rng.randf() * 2.0
+			s += minf(float(cd[2]), 8.0) * wd.cave_seek_cliff   # настоящая скала рядом — вход в ней, а не там, где ровнее расстояние
 			if s > bs:
 				bs = s
-				best = c
-		if best.x < 0:
+				best = cd
+		if best.is_empty():
 			break
-		placed.append(best)
-		_surf_cave(best, locs[k])
+		placed.append(best[0])
+		_surf_cave(best[0], best[1], locs[k], float(best[2]))
+	_surf_reach_fill()   # скалы у входов подняли землю: туда больше не дойти пешком
 
-# вход смотрит на деревню
-func _cave_dir(c: Vector2i) -> Vector2i:
-	var to_v := Vector2(village_cell - c)
-	return Vector2i(int(signf(to_v.x)), 0) if absf(to_v.x) > absf(to_v.y) else Vector2i(0, int(signf(to_v.y)))
+# годится ли клетка для входа, который смотрит в сторону d: перед ним ровно, свободно и сухо, за ним нет воды и ямы.
+# Возвращает, насколько земля сразу за входом (6 м вглубь) выше площадки, м (−INF — не годится)
+func _cave_rise(c: Vector2i, d: Vector2i) -> float:
+	var h := _fh(c)
+	var sd := Vector2i(absi(d.y), absi(d.x))
+	for k in range(0, 5):
+		for w in range(-2, 3):
+			var n := c + d * k + sd * w
+			if absf(_fh(n) - h) > (0.8 if k < 3 else 1.3) or pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n) or not _walk(n) or not _reach(n):
+				return -INF
+	var sum := 0.0
+	for k in range(1, 7):
+		for w in range(-5, 6):
+			var n := c - d * k + sd * w
+			if pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n) or _on_hill(n):
+				return -INF
+			var up := _fh(n) - h
+			if absi(w) <= 3 and up < -2.0:
+				return -INF
+			if absi(w) <= 3 and k <= 3:
+				sum += minf(up, 10.0)
+	return sum / 21.0
 
 # ящик в осях тоннеля: s — поперёк, y — вверх от пола, f — вдоль (минус — вглубь)
 func _tbox(m: Vector3, fw: Vector3, sd: Vector3, a: Vector3, b: Vector3, col: Color, solid := false) -> void:
@@ -3228,76 +3241,83 @@ func _tbox(m: Vector3, fw: Vector3, sd: Vector3, a: Vector3, b: Vector3, col: Co
 
 const TUN_LEN := 7.0     # глубина тоннеля, м
 const TUN_DARK := 5.0    # с этой глубины — полная темнота и спуск
+const TUN_SLOT := 2.25   # на столько в обе стороны от оси земля под тоннелем опущена до пола, м
 
-func _surf_cave(c: Vector2i, l: LocationDef) -> void:
+# Вход в пещеру — проём в скале. Скала не отдельный предмет, а сама земля: поднимается карта высот,
+# поэтому стены, трава на уступах, дальний вид, столкновения и лазание — как у остальных скал.
+# Карта высот не умеет «дырку под камнем»: под тоннелем земля опущена, а камень над ним — столбики _cave_roof.
+func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 	var wd := _wdef()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(l.id)
-	var d := _cave_dir(c)
 	var p := _cc(c)
-	var stone := _surf_biome_at(c).cliff_color.lightened(0.05)
+	var stone := _surf_biome_at(c).cliff_color
 	var fw := Vector3(d.x, 0, d.y)
 	var sd := Vector3(absf(fw.z), 0, absf(fw.x))
-	# устье тоннеля — на передней стороне холма; земля под холмом ровная
-	var m := p + fw * 1.45
-	var foot_a := m + sd * 6.0 + fw * 2.5
-	var foot_b := m - sd * 6.0 - fw * 12.0
-	var foot := Rect2(Vector2(minf(foot_a.x, foot_b.x), minf(foot_a.z, foot_b.z)), (Vector2(foot_a.x, foot_a.z) - Vector2(foot_b.x, foot_b.z)).abs())
-	var hg := _surf_raw(m.x, m.z)
-	_surf_flatten(foot, hg, 3.0)
+	var m := p + fw * 1.45   # устье: середина проёма на уровне пола
+	var hw := clampf(wd.cave_mouth_width, 2.2, 3.6) * 0.5
+	var ht := clampf(wd.cave_mouth_height, 2.4, 5.0)
+	var hg := _surf_raw(m.x + fw.x * 2.0, m.z + fw.z * 2.0)
 	m.y = hg
-	var ti_a := m + sd * 1.6 + fw * 0.3
-	var ti_b := m - sd * 1.6 - fw * (TUN_LEN + 0.6)
-	_surf_cut.append(Rect2(Vector2(minf(ti_a.x, ti_b.x), minf(ti_a.z, ti_b.z)), (Vector2(ti_a.x, ti_a.z) - Vector2(ti_b.x, ti_b.z)).abs()))
+	_surf_flatten(_cave_rect(m, fw, sd, 3.0, -1.0, 4.5), hg, 3.0)
+	_cave_crag(m, fw, sd, hw, ht, rng)
+	var rock := surf_hm.duplicate()   # высота скалы вместе с местом тоннеля
+	var slot := _cave_rect(m, fw, sd, TUN_SLOT, -TUN_LEN - 0.5, 0.5)
+	for j in range(int(slot.position.y / HM_RES), int(slot.end.y / HM_RES) + 2):
+		for i in range(int(slot.position.x / HM_RES), int(slot.end.x / HM_RES) + 2):
+			if slot.has_point(Vector2(i, j) * HM_RES):
+				surf_hm[j * surf_hn + i] = hg
+	_surf_cut.append(_cave_rect(m, fw, sd, hw + 0.4, -TUN_LEN - 0.6, 0.2))
 	_vox_begin()
-	# холм: два бока, верх и затылок — кубики не залезают в проход
-	var ax := sd * 2.2 + fw.abs() * 4.6
-	_vox_blob(m + sd * 3.4 - fw * 3.6 + Vector3(0, 1.0, 0), ax + Vector3(0, 3.3, 0), stone, rng, true)
-	_vox_blob(m - sd * 3.4 - fw * 3.6 + Vector3(0, 1.0, 0), ax + Vector3(0, 3.3, 0), stone, rng, true)
-	_vox_blob(m - fw * 3.8 + Vector3(0, 3.8, 0), sd * 2.4 + fw.abs() * 4.4 + Vector3(0, 1.3, 0), stone, rng)
-	_vox_blob(m - fw * 9.6 + Vector3(0, 1.2, 0), sd * 3.4 + fw.abs() * 2.4 + Vector3(0, 3.2, 0), stone, rng, true)
-	# проход: пол, стены, свод; чем глубже, тем темнее, в конце — чернота
-	var hw := 1.0
-	var ht := 2.4
-	var k := 0
-	var f := 0.0
+	_cave_roof(m, fw, sd, hw, ht, stone, rock, rng)
+	# пол: камень, чем глубже, тем темнее; перед входом — неровная россыпь на траве
+	var vs := _lk_vs
+	var f := 0.3
 	while f > -TUN_LEN:
-		var t := clampf((-f - 1.5) / (TUN_DARK - 1.0), 0.0, 1.0)
-		var col := stone.lightened(0.08).darkened(0.95 * t * t)
-		var f2 := f - 0.5
-		_tbox(m, fw, sd, Vector3(-hw - 0.5, -0.3, f2), Vector3(hw + 0.5, 0.05, f), col.darkened(0.15 * float(k % 2)))
-		_tbox(m, fw, sd, Vector3(hw, 0, f2), Vector3(hw + 0.5, ht, f), col)
-		_tbox(m, fw, sd, Vector3(-hw - 0.5, 0, f2), Vector3(-hw, ht, f), col)
-		_tbox(m, fw, sd, Vector3(-hw - 0.5, ht, f2), Vector3(hw + 0.5, ht + 0.5, f), col.darkened(0.1))
-		f = f2
-		k += 1
-	_tbox(m, fw, sd, Vector3(-hw, 0, -TUN_LEN - 0.5), Vector3(hw, ht, -TUN_LEN), Color(0.01, 0.01, 0.012))
-	# столкновения: бока, свод, затылок
-	var no_col := Color(0, 0, 0, 0)
-	_tbox(m, fw, sd, Vector3(hw, 0, -TUN_LEN - 0.5), Vector3(5.6, 3.6, 0.8), no_col, true)
-	_tbox(m, fw, sd, Vector3(-5.6, 0, -TUN_LEN - 0.5), Vector3(-hw, 3.6, 0.8), no_col, true)
-	_tbox(m, fw, sd, Vector3(-hw, ht, -TUN_LEN - 0.5), Vector3(hw, 5.0, 0.0), no_col, true)
-	_tbox(m, fw, sd, Vector3(-hw, 0, -12.0), Vector3(hw, 4.0, -TUN_LEN - 0.5), no_col, true)
-	_tbox(m, fw, sd, Vector3(-hw, -0.3, -TUN_LEN - 0.5), Vector3(hw, 0.05, 0.0), no_col, true)
-	# каменная рама устья
-	var frame := stone.darkened(0.3)
-	for s2: float in [-1.0, 1.0]:
-		_tbox(m, fw, sd, Vector3(s2 * hw, 0, -0.2), Vector3(s2 * (hw + 0.45), ht + 0.4, 0.3), frame, true)
-	_tbox(m, fw, sd, Vector3(-hw - 0.45, ht, -0.2), Vector3(hw + 0.45, ht + 0.5, 0.3), frame)
-	# факелы у устья светят и внутрь — дальше свет гаснет сам
-	_light_at(m + Vector3(0, 2.0, 0) + fw * 1.2, Color(1.0, 0.7, 0.4), 1.6, 6.0)
-	_light_at(m + Vector3(0, 1.8, 0) - fw * 1.2, Color(1.0, 0.65, 0.35), 1.8, 4.5)
-	for s: float in [-1.0, 1.0]:
-		var tp: Vector3 = m + sd * 1.9 * s + fw * 0.9
-		_vox_box(Vector3(tp.x - 0.1, hg, tp.z - 0.1), Vector3(tp.x + 0.1, hg + 1.6, tp.z + 0.1), Color(0.3, 0.2, 0.12))
-		_vox_box(Vector3(tp.x - 0.14, hg + 1.6, tp.z - 0.14), Vector3(tp.x + 0.14, hg + 1.85, tp.z + 0.14), Color(1.0, 0.7, 0.25))
+		var k := roundi(f / 0.3)
+		for q in range(-6, 6):
+			var s := float(q) * 0.3
+			_tbox(m, fw, sd, Vector3(s, -0.3, f - 0.3), Vector3(s + 0.3, 0.04, f), _shade(stone.lightened(0.05), q, k, 5, 0.14).darkened(_cave_dark(f)))
+		f -= 0.3
+	for q in 46:
+		var s := rng.randfn(0.0, hw * 0.55)
+		var g := 0.3 + absf(rng.randfn(0.0, 1.3))
+		var pp := m + sd * s + fw * g
+		var r := vs * float(rng.randi_range(1, 2))
+		var y := _surf_col(pp.x, pp.z, vs)
+		_vox_box(Vector3(pp.x - r, y - 0.05, pp.z - r), Vector3(pp.x + r, y + 0.03, pp.z + r), _shade(stone.lightened(0.05), q, 0, 6, 0.16))
+	# обломки, отвалившиеся от стены по сторонам от проёма
+	for q in 7:
+		var side := -1.0 if q % 2 == 0 else 1.0
+		var pp := m + sd * side * rng.randf_range(hw + 0.5, hw + 3.4) + fw * rng.randf_range(1.0, 3.4)
+		var r := rng.randf_range(0.4, 0.95)
+		pp.y = _surf_col(pp.x, pp.z, vs)
+		if pp.y > hg + 1.2:
+			continue
+		_vox_blob(pp + Vector3(0, r * 0.3, 0), Vector3(r, r * 0.95, r * rng.randf_range(0.8, 1.2)), stone.lightened(rng.randf_range(0.0, 0.08)), rng, true)
+		if r > 0.45:
+			_static_box(pp + Vector3(0, r * 0.4, 0), Vector3(r, r * 0.8, r) * 1.5)
+	if wd.cave_torch:
+		var tp := m + sd * (hw + 0.1) + fw * 0.9
+		_vox_box(Vector3(tp.x - 0.08, hg, tp.z - 0.08), Vector3(tp.x + 0.08, hg + 1.5, tp.z + 0.08), Color(0.3, 0.2, 0.12))
+		_vox_box(Vector3(tp.x - 0.13, hg + 1.5, tp.z - 0.13), Vector3(tp.x + 0.13, hg + 1.76, tp.z + 0.13), Color(1.0, 0.7, 0.25))
+		_light_at(m + Vector3(0, 2.0, 0) + fw * 1.4, Color(1.0, 0.7, 0.4), 1.4, 6.0)
+		_light_at(m + Vector3(0, 1.8, 0) - fw * 1.2, Color(1.0, 0.65, 0.35), 1.4, 4.5)
 	_vox_flush()
+	# высоты клеток — по новой земле (по ним ходят враги, ставятся места и дороги)
+	var hs := wd.cave_rock_width * 0.5 + 4.0
+	var area := _cave_rect(m, fw, sd, hs, -hs - 12.0, 8.0)
+	for y in range(maxi(0, int(area.position.y / CELL)), mini(MAP_H - 1, int(area.end.y / CELL)) + 1):
+		for x in range(maxi(0, int(area.position.x / CELL)), mini(MAP_W - 1, int(area.end.x / CELL)) + 1):
+			var q := _cc(Vector2i(x, y))
+			if pool_map[_idx(x, y)] == 0:
+				floor_h[_idx(x, y)] = _surf_raw(q.x, q.z)
 	var fl := l.levels.size() if not l.levels.is_empty() else l.floors
 	var rec := 1 + l.tier * wd.levels_per_tier
 	var cleared := Game.is_cleared(l.id)
 	var lab := _label3d("%s%s\nэтажей %d · уровень %d+" % ["✓ " if cleared else "", l.title, fl, rec],
 		Color(0.7, 1.0, 0.7) if cleared else Color(1.0, 0.85, 0.6), 0.0, 44)
-	lab.position = m + Vector3(0, 5.6, 0)
+	lab.position = m + Vector3(0, ht + 1.3, 0) + fw * 1.6
 	world_root.add_child(lab)
 	var front := c + d
 	# без кнопки: войти в тоннель — в темноте начнётся спуск (_cave_tunnel_tick)
@@ -3307,8 +3327,169 @@ func _surf_cave(c: Vector2i, l: LocationDef) -> void:
 			surf_props[c - d * k2 + side * w2] = "cave"
 	surf_props.erase(front)
 	surf_marks.append({"cell": c, "kind": "cave"})
-	surf_caves.append({"cell": c, "front": front, "loc": l.id, "mouth": m, "fw": fw, "sd": sd,
+	surf_caves.append({"cell": c, "front": front, "loc": l.id, "mouth": m, "fw": fw, "sd": sd, "hw": hw, "rise": rise,
 		"it": {"kind": "cave", "loc": l.to_dict(), "cell": c, "front": front}})
+
+# прямоугольник на земле в осях входа: ±s поперёк, от f0 (вглубь — минус) до f1 (наружу)
+func _cave_rect(m: Vector3, fw: Vector3, sd: Vector3, s: float, f0: float, f1: float) -> Rect2:
+	var a := m - sd * s + fw * f0
+	var b := m + sd * s + fw * f1
+	return Rect2(a.x, a.z, 0, 0).expand(Vector2(b.x, b.z))
+
+func _cave_dark(f: float) -> float:
+	var t := clampf((-f - 1.0) / (TUN_DARK - 0.5), 0.0, 1.0)
+	return 0.97 * t * (2.0 - t)
+
+# поднять землю скалой вокруг устья: перед f = 0 ниша, по бокам плечи скалы выходят вперёд, верх и бока — уступами
+func _cave_crag(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, rng: RandomNumberGenerator) -> void:
+	var wd := _wdef()
+	var top := maxf(wd.cave_rock_height, ht + 2.5)
+	var wid := maxf(wd.cave_rock_width, 12.0) * 0.5
+	var dep := maxf(13.0, wid * 1.25)
+	var nz := FastNoiseLite.new()
+	nz.seed = rng.randi()
+	nz.frequency = 0.11
+	nz.fractal_octaves = 3
+	var lean := rng.randf_range(-0.25, 0.25) * wid   # вершина не над проёмом, а в стороне
+	var sh := Vector2(rng.randf_range(1.0, 1.8), rng.randf_range(1.0, 1.8))   # насколько выступает левое и правое плечо
+	var tier := top / 4.0
+	var area := _cave_rect(m, fw, sd, wid + 2.0, -dep - 2.0, 3.5)
+	for j in range(maxi(0, int(area.position.y / HM_RES)), mini(surf_hn - 1, int(area.end.y / HM_RES)) + 1):
+		for i in range(maxi(0, int(area.position.x / HM_RES)), mini(surf_hn - 1, int(area.end.x / HM_RES)) + 1):
+			var x := float(i) * HM_RES
+			var z := float(j) * HM_RES
+			var rel := Vector3(x - m.x, 0, z - m.z)
+			var s := rel.dot(sd)
+			var f := rel.dot(fw)
+			var n1 := nz.get_noise_2d(x, z)
+			var n2 := nz.get_noise_2d(x * 2.6 + 400.0, z * 2.6)
+			var out := smoothstep(hw + 0.2, hw + 2.2, absf(s)) * ((sh.x if s < 0.0 else sh.y) + n2 * 1.6)
+			if f > out:
+				continue
+			var q := Vector2((s - lean * clampf(-f / dep, 0.0, 1.0)) / wid, (f + dep * 0.42) / (dep * 0.58)).length() + n1 * 0.35
+			var v := top * (1.0 - q * q * q * q) + n1 * 1.5
+			if v > 0.0:
+				var off := (nz.get_noise_2d(x * 0.7, z * 0.7 + 900.0) + 1.0) * 0.5 * tier
+				v = floorf((v + off) / tier) * tier - off + n2 * 0.25 + tier * 0.5
+			# над самим тоннелем камня всегда хватает
+			if absf(s) < TUN_SLOT + 1.2 and f > -TUN_LEN - 2.0:
+				v = maxf(v, ht + 1.7 + n2 * 0.9 + clampf(-f, 0.0, 6.0) * 0.25)
+			if v > 0.0:
+				surf_hm[j * surf_hn + i] = maxf(surf_hm[j * surf_hn + i], m.y + v)
+
+# Камень вокруг и над тоннелем: столбики в кубик земли, у каждого — камень от свода (или от пола, если это стена) до верха скалы.
+# Рисуются только грани, не закрытые соседом. rock — карта высот скалы до того, как под тоннель опустили землю.
+func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, stone: Color, rock: PackedFloat32Array, rng: RandomNumberGenerator) -> void:
+	var vs := _lk_vs
+	var nz := FastNoiseLite.new()
+	nz.seed = rng.randi()
+	nz.frequency = 0.35
+	nz.fractal_octaves = 2
+	var area := _cave_rect(m, fw, sd, TUN_SLOT + 0.6, -TUN_LEN - 1.1, 1.0)
+	var g0 := Vector2i((area.position / vs).floor())
+	var nx := ceili(area.size.x / vs) + 1
+	var ny := ceili(area.size.y / vs) + 1
+	var w := nx + 2
+	var lo := PackedFloat32Array()   # низ камня
+	var hi := PackedFloat32Array()   # верх; ниже низа — столбика нет
+	lo.resize(w * (ny + 2))
+	hi.resize(w * (ny + 2))
+	hi.fill(-1.0e6)
+	var hl := surf_hm
+	var fl := m.y - vs
+	for j in ny:
+		for i in nx:
+			var x := (float(g0.x + i) + 0.5) * vs
+			var z := (float(g0.y + j) + 0.5) * vs
+			var s := (x - m.x) * sd.x + (z - m.z) * sd.z
+			var f := (x - m.x) * fw.x + (z - m.z) * fw.z
+			var t := roundf(_hm_at(rock, x, z) / vs) * vs
+			if t <= roundf(_hm_at(hl, x, z) / vs) * vs + vs * 0.5:
+				continue   # здесь и так стоит сама земля
+			var n1 := nz.get_noise_2d(x, z)
+			var open := smoothstep(-2.5, 0.5, f)   # к выходу проём шире и выше
+			var a := absf(s + nz.get_noise_2d(f * 0.6, 70.0) * 0.4 * clampf(-f, 0.0, 1.0)) / (hw * (0.92 + 0.12 * open) + n1 * 0.2)
+			var b := fl
+			if a < 1.0 and f > -TUN_LEN:
+				b = (ht + 0.25 * open) * pow(1.0 - pow(a, 2.8), 0.5) + n1 * 0.45
+				b = fl if b < 0.6 else roundf((m.y + b) / vs) * vs
+			var q := (j + 1) * w + i + 1
+			lo[q] = b
+			hi[q] = t
+	for j in ny:
+		for i in nx:
+			var q := (j + 1) * w + i + 1
+			var b := lo[q]
+			var t := hi[q]
+			if t <= b + 0.001:
+				continue
+			var x0 := float(g0.x + i) * vs
+			var z0 := float(g0.y + j) * vs
+			var x1 := x0 + vs
+			var z1 := z0 + vs
+			var f := (x0 + vs * 0.5 - m.x) * fw.x + (z0 + vs * 0.5 - m.z) * fw.z
+			var gc := _surf_biome_at(_cell_of(Vector3(x0, 0, z0))).grass_color
+			if int(round(t / vs)) % 4 >= 2:
+				gc = gc.lightened(0.05)
+			_lk_quad(Vector3(x0, t, z0), Vector3(x1, t, z0), Vector3(x1, t, z1), Vector3(x0, t, z1), Vector3.UP, gc, gc, gc, gc)
+			var ic := _shade(stone, g0.x + i, g0.y + j, 4, 0.14).darkened(_cave_dark(f))
+			if b > fl:
+				var bc := ic.darkened(0.2)
+				_lk_quad(Vector3(x0, b, z0), Vector3(x1, b, z0), Vector3(x1, b, z1), Vector3(x0, b, z1), Vector3.DOWN, bc, bc, bc, bc)
+			for d: Vector2i in N4:
+				var qn := q + d.x + d.y * w
+				var nb := lo[qn]
+				var nt := hi[qn]
+				var nrm := Vector3(d.x, 0, d.y)
+				var a0 := Vector3(x1 if d.x == 1 else x0, 0, z1 if d.y == 1 else z0)
+				var a1 := Vector3(x0 if d.x == -1 else x1, 0, z0 if d.y == -1 else z1)
+				if nt <= nb:
+					nb = t   # соседа нет: грань целиком
+					nt = b
+				# внутренняя грань: сосед начинается выше — видно стену тоннеля
+				if nb > b + 0.001:
+					var y1 := minf(nb, t)
+					if nt > b:
+						_lk_quad(a0 + Vector3(0, b, 0), a1 + Vector3(0, b, 0), a1 + Vector3(0, y1, 0), a0 + Vector3(0, y1, 0), nrm, ic, ic, ic, ic)
+				# наружная грань: сосед ниже — трава сверху, под ней камень, книзу темнее (как у остальных скал)
+				if t > nt + 0.001:
+					var y0 := maxf(nt, b)
+					var g := maxf(y0, t - vs * 2.0)
+					var gs := gc.darkened(0.16)
+					_lk_quad(a0 + Vector3(0, g, 0), a1 + Vector3(0, g, 0), a1 + Vector3(0, t, 0), a0 + Vector3(0, t, 0), nrm, gs, gs, gs, gs)
+					if g > y0 + 0.001:
+						var c1 := stone.darkened(clampf((t - y0) / 12.0, 0.0, 0.35))
+						_lk_quad(a0 + Vector3(0, y0, 0), a1 + Vector3(0, y0, 0), a1 + Vector3(0, g, 0), a0 + Vector3(0, g, 0), nrm, c1, c1, stone, stone)
+	# столкновения: по метру вдоль тоннеля — две стены и свод, до верха скалы (по ней можно ходить)
+	var body := StaticBody3D.new()
+	world_root.add_child(body)
+	var add := func(s0: float, s1: float, y0: float, y1: float, f0: float, f1: float) -> void:
+		var p := m + sd * (s0 + s1) * 0.5 + fw * (f0 + f1) * 0.5 + Vector3(0, (y0 + y1) * 0.5, 0)
+		var bs := BoxShape3D.new()
+		bs.size = sd * (s1 - s0) + fw.abs() * (f1 - f0) + Vector3(0, y1 - y0, 0)
+		var cs := CollisionShape3D.new()
+		cs.shape = bs
+		cs.position = p
+		body.add_child(cs)
+	for k in range(0, int(TUN_LEN) + 1):
+		var f1 := -float(k)
+		var f0 := f1 - 1.0
+		for part: Vector2 in [Vector2(-3.0, -hw), Vector2(-hw, 0.0), Vector2(0.0, hw), Vector2(hw, 3.0)]:
+			var pc := m + sd * (part.x + part.y) * 0.5 + fw * (f0 + 0.5)
+			var y1 := _hm_at(rock, pc.x, pc.z) - m.y
+			var wall := absf(part.x + part.y) > hw * 1.5 or f1 <= -TUN_LEN
+			var y0 := -0.3 if wall else ht - 0.15
+			if y1 > y0 + 0.2:
+				add.call(part.x, part.y, y0, y1, f0, f1)
+	add.call(-hw - 0.4, hw + 0.4, -0.4, 0.04, -TUN_LEN, 0.3)
+
+# высота на карте hm в точке (то же, что _surf_raw, но для любой копии карты)
+func _hm_at(hm: PackedFloat32Array, x: float, z: float) -> float:
+	var fx := clampf(x / HM_RES, 0.0, float(surf_hn - 1) - 0.001)
+	var fz := clampf(z / HM_RES, 0.0, float(surf_hn - 1) - 0.001)
+	var i := int(fz) * surf_hn + int(fx)
+	var tx := fx - floorf(fx)
+	return lerpf(lerpf(hm[i], hm[i + 1], tx), lerpf(hm[i + surf_hn], hm[i + surf_hn + 1], tx), fz - floorf(fz))
 
 # Стаи врагов: по землям (config/zones) — уровень по расстоянию от дома; без земель — по биомам.
 func _surf_mobs() -> void:
