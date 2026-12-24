@@ -1,7 +1,7 @@
 @tool
 class_name GraphicsDef
 extends Resource
-## Настройки окна «Графика» (config/graphics.tres): что именно делает каждая ступень и какие есть готовые наборы.
+## Раздел «Графика» окна «Настройки» (config/graphics.tres): что именно делает каждая ступень и какие есть готовые наборы.
 ## «Полные» ступени сюда не входят: это всегда game_config.tres и world.tres как есть.
 
 @export var presets: Array[GraphicsPresetDef] = []

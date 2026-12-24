@@ -1,7 +1,7 @@
 @tool
 class_name GraphicsPresetDef
 extends Resource
-## Готовый набор для окна «Графика» (config/graphics.tres → presets). Первым в списке игры всегда стоит
+## Готовый набор для окна «Настройки» (config/graphics.tres → presets). Первым в списке игры всегда стоит
 ## «Как задумано» — картинка по game_config и world.tres без упрощений; здесь — те, что легче.
 
 @export var title := "Полегче"

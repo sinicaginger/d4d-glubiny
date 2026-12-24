@@ -66,7 +66,7 @@ func _light_node(n: Node) -> void:
 		# тени солнца: каждая «часть» — ещё один проход всей сцены в карту теней
 		if cfg != null and cfg.sun_shadow_splits > 0:
 			(n as DirectionalLight3D).directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][cfg.sun_shadow_splits - 1]
-		Gfx.sun(n as DirectionalLight3D)   # окно «Графика» → тени
+		Gfx.sun(n as DirectionalLight3D)   # окно «Настройки» → тени
 		return
 	if not (n is OmniLight3D or n is SpotLight3D) or cfg == null or cfg.light_fade <= 0.0:
 		return
@@ -78,7 +78,7 @@ func _light_node(n: Node) -> void:
 	l.distance_fade_length = cfg.light_fade * 0.25
 	l.distance_fade_shadow = cfg.light_fade * 0.5
 
-var _glass_on := true   # окно «Графика» → размытие под окнами
+var _glass_on := true   # окно «Настройки» → размытие под окнами
 
 ## размытие под окнами на ходу: без него окна — тех же цветов, только плотнее (scenes/ui/no_blur_panel.gdshader)
 func set_glass(on: bool) -> void:

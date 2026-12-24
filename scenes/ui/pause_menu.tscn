@@ -4,7 +4,6 @@
 [ext_resource type="Script" uid="uid://cboe2u0eqktip" path="res://scripts/ui/pause_menu.gd" id="2_8fwbo"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="3_2rlsb"]
 [ext_resource type="PackedScene" path="res://scenes/ui/help_panel.tscn" id="5_2jkta"]
-[ext_resource type="PackedScene" path="res://scenes/ui/graphics_panel.tscn" id="g_gfx"]
 
 [node name="PauseMenu" type="Control" unique_id=1144759417]
 layout_mode = 3
@@ -74,12 +73,6 @@ custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 text = "Настройки"
 
-[node name="Graphics" type="Button" parent="Center/Box/VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
-layout_mode = 2
-text = "Графика"
-
 [node name="Leave" type="Button" parent="Center/Box/VBox" unique_id=1498245984]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
@@ -100,11 +93,6 @@ anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 allow_reset = false
-
-[node name="GraphicsPanel" parent="." instance=ExtResource("g_gfx")]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
 
 [node name="HelpPanel" parent="." unique_id=1877896373 instance=ExtResource("5_2jkta")]
 unique_name_in_owner = true

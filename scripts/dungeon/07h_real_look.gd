@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/07g_smooth_ground.gd"
 # ГЛУБИНЫ · РЕАЛИСТИЧНЫЙ ВИД надмира: деревья с корой и листвой, гладкие камни — вместо кубиков.
-# Галочка (real) и настройки — res://config/real_look.tres (RealLookDef); та же галочка — в окне «Графика» (Gfx, ключ real).
+# Галочка (real) и настройки — res://config/real_look.tres (RealLookDef); та же галочка — в окне «Настройки» (Gfx, ключ real).
 # Меши собирает RealMesh (scripts/common/real_mesh.gd). Где что стоит, размеры и столкновения — те же, что у кубиков:
 # при переключении в уже расставленных копиях (MultiMesh) меняется только меш.
 
