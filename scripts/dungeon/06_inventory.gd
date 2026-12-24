@@ -99,7 +99,7 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 
 func _refresh_inv() -> void:
 	var shop := scr == "shop"
-	(inv_root.get_node("eqwin") as Control).size.y = 480.0 if surface else 570.0   # на поверхности нет реликвий забега
+	(inv_root.get_node("eqwin") as Control).size.y = (500.0 if shop else 480.0) if surface else 570.0   # на поверхности нет реликвий забега
 	_place_windows()
 	var hn := String(get("hero_name")) if get("hero_name") != null else ""
 	eq_title.text = "Торговец" if shop else (hn if hn != "" else "Персонаж")
@@ -137,6 +137,8 @@ func _refresh_inv() -> void:
 	if world_on and bool(call("_wdef").needs_enabled):
 		rows.append(["Бодрость", "%d / 100%s" % [int(need_rest), "  · устала" if need_rest < 25.0 else ""]])
 		rows.append(["Тепло", "%d / 100%s" % [int(need_warm), "  · замёрзла" if need_warm < 25.0 else ""]])
+		if need_cool < 99.0:
+			rows.append(["Прохлада", "%d / 100%s" % [int(need_cool), "  · перегрелась" if need_cool < 25.0 else ""]])
 	if not surface:
 		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
 	rows.append(["Убито", str(kills)])

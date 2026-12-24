@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ClothDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cloth_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Валенки"
+description = "По снегу лучше обуви нет."
+slot = "feet"
+warm = 0.3
+armor = 0.5
+price = 40
+tint = Color(0.45, 0.44, 0.46, 1)

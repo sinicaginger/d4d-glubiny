@@ -126,6 +126,6 @@ func _process(_d: float) -> void:
 		_wait = 2
 
 func _has_colors(mesh: Mesh) -> bool:
-	if mesh.get_surface_count() == 0:
-		return false
+	if mesh.get_surface_count() == 0 or not mesh is ArrayMesh:
+		return false   # цилиндры и коробки (зонтик) — цветов в вершинах нет
 	return (mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_COLOR) != 0

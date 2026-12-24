@@ -45,6 +45,24 @@ func _run() -> void:
 			_biome(zn, z.get("biome"), ids, used_trees)
 		else:
 			print("   биом: свой не задан — берутся биомы world.tres")
+	# биомы с климатом и тёплая одежда
+	print("\n— Жара и мороз: config/climates —")
+	if world != null and not bool(world.get("climates_on")):
+		_w("world.tres → climates_on выключен: этих биомов в мире не будет")
+	for b: Resource in _load_dir("res://config/climates/"):
+		var bn := b.resource_path.get_file()
+		print("%s «%s»: климат днём %.2f, ночью %.2f, доля карты %d%%, не ближе %d%% пути%s" % [bn, String(b.get("title")), float(b.get("climate")),
+			float(b.get("climate_night")), int(float(b.get("share")) * 100.0), int(float(b.get("from_home")) * 100.0), "" if bool(b.get("placed")) else " — ВЫКЛЮЧЕН (placed)"])
+		_biome(bn, b, ids, used_trees)
+		for m: String in b.get("field_mobs"):
+			if not ids.has(m):
+				_e("%s: враг «%s» в field_mobs не найден в config/enemies" % [bn, m])
+	print("\n— Тёплая одежда config/clothes —")
+	for c: Resource in _load_dir("res://config/clothes/"):
+		print("%s «%s»: защита %d%%, цена %d%s" % [c.resource_path.get_file(), String(c.get("title")), int(float(c.get("warm")) * 100.0), int(c.get("price")),
+			", у торговца" if bool(c.get("in_shop")) else ""])
+		if not bool(c.get("in_shop")) and float(c.get("loot")) <= 0.0:
+			_w("%s: не продаётся и не находится" % c.resource_path.get_file())
 	# породы
 	print("\n— Породы деревьев config/trees —")
 	for t: Resource in trees:

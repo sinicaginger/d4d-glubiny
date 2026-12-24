@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/config/rock_def.gd" id="3"]
+[ext_resource type="Resource" path="res://config/trees/05_umbrella.tres" id="t0"]
+[ext_resource type="Resource" path="res://config/rocks/03_slab.tres" id="r0"]
+[ext_resource type="Resource" path="res://config/rocks/07_facet_crag.tres" id="r1"]
+
+[resource]
+script = ExtResource("1")
+id = "desert"
+title = "Пустыня"
+grass_color = Color(0.86, 0.78, 0.61, 1)
+cliff_color = Color(0.7, 0.54, 0.4, 1)
+beach_color = Color(0.94, 0.83, 0.56, 1)
+climate = 1.0
+enter_text = "Пекло. Держи зонтик в руке или иди в тени."
+air = 0.35
+air_color = Color(0.97, 0.83, 0.58, 0.55)
+air_size = 0.03
+air_fall = 0.3
+air_wind = 7.0
+share = 0.18
+fog_tint = Color(1.12, 1, 0.8, 1)
+fog_density_mul = 1.2
+light_tint = Color(1.06, 1, 0.9, 1)
+light_mul = 1.08
+cliffs_mul = 0.25
+base_height = 3.0
+hill_height = 7.0
+flowers = 0.0
+grass_tufts = 0.006
+wild_plants = false
+mobs = Array[String](["beetle", "skeleton"])
+field_mobs = Array[String](["beetle", "beetle", "skeleton", "fire_el"])
+tree_chance = 0.004
+rock_chance = 0.008
+trees = Array[ExtResource("2")]([ExtResource("t0")])
+rocks = Array[ExtResource("3")]([ExtResource("r0"), ExtResource("r1")])

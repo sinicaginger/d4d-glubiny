@@ -356,3 +356,40 @@ func _mouse_look(_rel: Vector2) -> void:
 
 func _story_event(_kind: int, _what := "", _n := 1) -> void:
 	pass
+
+# климат: → 12b2_climate.gd
+func _climate_defs() -> Array[SurfaceBiomeDef]:
+	return []
+
+func _climate_paint() -> void:
+	pass
+
+func _climate_cliffs() -> PackedFloat32Array:
+	return PackedFloat32Array()
+
+func _climate_edge_bi(_x: float, _z: float) -> int:
+	return 0
+
+func _climate_loot(_slot: String) -> Dictionary:
+	return {}
+
+func _climate_shop() -> void:
+	pass
+
+func _parasol_on() -> bool:
+	return false
+
+func _climate_cold(night_rate: float, _cloth: int, _delta: float) -> float:
+	return night_rate
+
+func _climate_heat_tick(_dt: float) -> void:
+	pass
+
+func _climate_items(_items: Array) -> void:
+	pass
+
+func _climate_damage(_dt: float) -> void:
+	pass
+
+func _climate_air_tick(_delta: float) -> void:
+	pass
