@@ -684,6 +684,8 @@ func _kill_enemy(i: int) -> void:
 	Audio.play("kill", pos)
 	if e.has("fboss"):
 		_field_boss_down(e)
+	if e.has("find"):
+		call("_find_enemy_down", e)
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))

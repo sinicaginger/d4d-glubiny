@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12d_lab.gd"
+extends "res://scripts/dungeon/12e_finds.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -505,7 +505,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door":
+		if ik == "door" or ik == "find":   # находки рисуются ниже, своим значком
 			continue
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
 		_map_icon(p2, ik, _map_ic_big() * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
@@ -526,7 +526,7 @@ func _draw_map(s: Vector2) -> void:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		for mk: Dictionary in surf_marks:
 			var mc: Vector2i = mk["cell"]
-			if explored[_idx(mc.x, mc.y)] == 0:
+			if explored[_idx(mc.x, mc.y)] == 0 and not (mk.has("find") and _find_near_map(mk["find"])):
 				continue
 			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
 			if not clip.has_point(p3) or (not big_map and p3.distance_to(clip.get_center()) > clip.size.x * 0.5):
@@ -534,6 +534,10 @@ func _draw_map(s: Vector2) -> void:
 			var done := poi_done.has(String(mk.get("poi", "-"))) or bool(mk.get("done", false))
 			var r3 := _map_ic_big() * 1.15 if big_map else CFG.map_icon_mini
 			var mkk := String(mk["kind"])
+			if mkk == "find":
+				mkk = _find_icon(mk["find"])
+				if mkk == "":
+					continue
 			if mkk == "village" and not _village_saved(int(mk["village"])):
 				done = true
 			_map_icon(p3, mkk, r3, done)
@@ -585,6 +589,9 @@ const MAP_ICONS := {
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
+	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
+	"f_stones": ["Поющие камни", Color(1.0, 0.8, 0.35)], "f_sleeper": ["Спящий валун", Color(0.72, 0.7, 0.66)],
+	"f_camp": ["Привал странника", Color(1.0, 0.65, 0.35)], "f_star": ["Упавшая звезда", Color(1.0, 0.95, 0.5)],
 }
 const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
 var _icons_seen := {}
@@ -641,7 +648,23 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			return
 		"tower":
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.3), p + Vector2(r, r), p + Vector2(-r, r)])
-		"shrine":   # звёздочка
+		"find":   # вопрос
+			overlay.draw_circle(p, r * 1.1, ol)
+			var fnt := ThemeDB.fallback_font
+			var fs := int(maxf(9.0, r * 2.2))
+			overlay.draw_string(fnt, p + Vector2(-fnt.get_string_size("?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, float(fs) * 0.36), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			return
+		"f_stones":   # три камня
+			for q3: Vector3 in [Vector3(-0.8, 0.3, 1.0), Vector3(0.0, -0.4, 1.5), Vector3(0.8, 0.3, 1.0)]:
+				var bx := Rect2(p + Vector2(q3.x - 0.28, q3.y - q3.z * 0.6) * r, Vector2(0.56, q3.z * 1.2) * r)
+				overlay.draw_rect(bx.grow(maxf(1.0, r * 0.2)), ol)
+				overlay.draw_rect(bx, col)
+			return
+		"f_sleeper":   # валун
+			poly = PackedVector2Array([p + Vector2(-r * 1.1, r * 0.7), p + Vector2(-r * 0.8, -r * 0.3), p + Vector2(-r * 0.1, -r * 0.8), p + Vector2(r * 0.7, -r * 0.4), p + Vector2(r * 1.1, r * 0.7)])
+		"f_camp":   # палатка
+			poly = PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 1.1, r * 0.8), p + Vector2(-r * 1.1, r * 0.8)])
+		"shrine", "f_star":   # звёздочка
 			for a in 10:
 				var ang := float(a) / 10.0 * TAU - PI * 0.5
 				poly.append(p + Vector2(cos(ang), sin(ang)) * r * (1.15 if a % 2 == 0 else 0.5))
@@ -685,6 +708,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 					return "%s · ур. %d" % [String(lc.get("name", "Пещера")), _land_level(mk["cell"])]
 		"boss":
 			return "Босс · ур. %d" % _land_level(mk["cell"])
+		"find":
+			return ((mk["find"] as Dictionary)["def"] as FindDef).title if _find_known(mk["find"]) else ""
 		"wtower":
 			return "Башня колдуна"
 	return ""

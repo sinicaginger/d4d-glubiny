@@ -84,6 +84,15 @@ func _run() -> void:
 		print("%s: %s%s" % [mn, ", ".join(src) if not src.is_empty() else "НИОТКУДА", ", в заданиях" if bool(m.get("quests")) else ""])
 		if src.is_empty():
 			(_e if bool(m.get("quests")) else _w).call("%s: не падает с врагов и не лежит на земле%s" % [mn, " — а задания его просят!" if bool(m.get("quests")) else ""])
+	# находки
+	print("\n— Находки config/finds —")
+	for f: Resource in _load_dir("res://config/finds/"):
+		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
+		print("%s: %d шт., путь %d–%d%%%s" % [fn, int(f.get("count")), int(float(f.get("from")) * 100.0), int(float(f.get("to")) * 100.0), "" if bool(f.get("enabled")) else ", ВЫКЛЮЧЕНА"])
+		if int(f.get("kind")) == 2 and not ids.has(String(f.get("enemy"))):
+			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
+		if float(f.get("to")) < float(f.get("from")):
+			_w("%s: to меньше from — такой находке негде встать" % fn)
 	# пещеры
 	print("\n— Пещеры (world.tres → caves) —")
 	var caves: Array = world.get("caves") if world != null else []

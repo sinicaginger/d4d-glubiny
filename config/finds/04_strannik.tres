@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Привал странника"
+kind = 3
+count = 2
+beacon = 1
+color = Color(0.8, 0.8, 0.84, 1)
+beacon_height = 45.0
+chest = false
+xp = 0

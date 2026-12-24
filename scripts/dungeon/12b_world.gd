@@ -105,6 +105,7 @@ func _hero_load() -> void:
 	var h := hw.duplicate()
 	h.merge(g, true)
 	var full := g.has("inv")   # только что созданный герой (имя, класс, внешность) — вещи стартовые, от класса
+	wild_now = hw.is_empty()   # старт в поле — только в первый раз (world «Исследование»)
 	if hw.is_empty():
 		# в этом мире герой впервые: карта, задания и места — с нуля; уровень и вещи — свои
 		if full:
@@ -242,8 +243,14 @@ func _world_begin() -> void:
 		talk_ui.back.connect(func() -> void: _talk_step("ask"))
 	_fill_board()
 	_build_floor()
+	var wd0 := _wdef()
 	_title("Надмир", 3.5)
-	_say("Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры." if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
+	if wild_now and wild_cell.x >= 0:
+		_say("Иди куда хочешь, в любую сторону", 5.0)
+		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)
+	else:
+		_say("Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры." if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
+	wild_now = false
 	_quest_hud()
 	_hero_save()
 
@@ -500,6 +507,7 @@ func _enter_cave(it: Dictionary) -> void:
 	_quest_on_floor()
 
 func _back_to_surface() -> void:
+	wild_now = false
 	loc = surf_loc
 	run_floor = 1
 	last_floor = 1
@@ -1713,6 +1721,7 @@ func _world_tick(delta: float) -> void:
 	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
+	call("_finds_tick", delta)
 	_day_tick(delta)
 	_weather_tick(delta)
 	_stars_follow()

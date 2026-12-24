@@ -683,6 +683,7 @@ func _interact_text(it: Dictionary) -> String:
 		"wshrine": return "[E] Помолиться: благословение навсегда"
 		"campfire": return "[E] Отдохнуть у костра" + (" до утра" if _is_night() else "")
 		"elder": return "[E] Поговорить со старостой"
+		"find": return call("_find_text", it)
 		"wtower": return "[E] Войти в башню колдуна (осколков %d из %d)" % [_shards(), _wdef().shards_needed]
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
 		"tavern":
@@ -886,6 +887,8 @@ func _interact() -> void:
 			_campfire_rest()
 		"elder":
 			_talk_elder(it)
+		"find":
+			call("_find_use", it)
 		"npc":
 			_talk_npc(it)
 		"wtower":
