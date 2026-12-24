@@ -191,7 +191,7 @@ size_flags_vertical = 4
 [node name="Ground" type="CheckButton" parent="Margin/Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Гладкая земля и трава (опыт)"
+text = "Гладкая земля и трава"
 
 [node name="Glow" type="CheckButton" parent="Margin/Panel/VBox"]
 unique_name_in_owner = true

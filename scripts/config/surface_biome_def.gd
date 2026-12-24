@@ -56,8 +56,6 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var cliffs_mul := 1.0
 
 @export_group("Наполнение")
-## для «гладкой земли» (окно «Графика»): сколько травинок. −1 — само: зелёный или бирюзовый grass_color — трава, песочный, белый и серый — голая земля этого цвета; grass_tufts 0 — без травинок
-@export_range(-1.0, 1.0, 0.05) var blades := -1.0
 @export_range(0.0, 0.5, 0.01) var boulder_chance := 0.0   ## доля клеток с простым валуном-коробкой (свои камни — группа «Камни»)
 @export_range(0.0, 0.5, 0.005) var flowers := 0.03         ## цветы (вблизи): доля мест
 @export_range(0.0, 0.5, 0.005) var grass_tufts := 0.06     ## пучки травы (вблизи): доля мест
@@ -83,3 +81,19 @@ extends Resource
 ## какие камни лежат: перетащи файлы из res://config/rocks (повтор = чаще). Пусто — только простые валуны (boulder_chance)
 @export var rocks: Array[RockDef] = []
 @export_range(0.0, 0.5, 0.005) var rock_chance := 0.02    ## доля клеток, где пробует лечь камень
+
+@export_group("Гладкая земля")
+## только для гладкой земли; общее для всех биомов — res://config/ground.tres. Пусто или 1 — как там
+## сколько травинок: 0 — нет, 1 — полная густота. −1 — само: зелёный или бирюзовый grass_color — трава,
+## песочный, белый и серый — голая земля этого цвета; grass_tufts 0 — без травинок
+@export_range(-1.0, 1.0, 0.05) var blades := -1.0
+@export_range(0.1, 4.0, 0.05) var blade_height := 1.0     ## во сколько раз трава выше общей
+@export var blade_color := Color(1, 1, 1, 0)              ## цвет травинок; прозрачность — насколько он заменяет grass_color
+@export var ground_tex: Texture2D                         ## своя текстура земли
+@export var ground_normal: Texture2D                      ## её неровности (карта нормалей)
+@export_range(0.0, 50.0, 0.1) var ground_size := 0.0      ## метров на картинку (0 — как в ground.tres)
+@export_range(-1.0, 1.0, 0.05) var ground_own_color := -1.0   ## 0 — цвет биома, 1 — цвет картинки, −1 — как в ground.tres
+@export var cliff_tex: Texture2D                          ## своя текстура скал
+@export var cliff_normal: Texture2D
+@export_range(0.0, 100.0, 0.1) var cliff_size := 0.0
+@export_range(-1.0, 1.0, 0.05) var cliff_own_color := -1.0
