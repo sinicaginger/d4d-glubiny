@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+role = "hunter"
+title_m = "охотник"
+title_f = "охотница"
+hello = "Зверья за околицей развелось — проходу нет. Поможешь?"
+kinds = Array[String](["hunt"])
+shirt = Color(0.36, 0.42, 0.24, 1)
+picture_m = ExtResource("2")
+picture_f = ExtResource("2")

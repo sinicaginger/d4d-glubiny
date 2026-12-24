@@ -692,6 +692,8 @@ func _quest_name(q: Dictionary) -> String:
 	return _quest_name0(q)
 
 func _quest_name0(q: Dictionary) -> String:
+	if String(q.get("own_title", "")) != "":
+		return String(q["own_title"])
 	match String(q["kind"]):
 		"hunt": return "Охота: %s ×%d" % [_enemy_title(q["mob"]), int(q["need"])]
 		"gather": return "Принести: %s ×%d" % [_mat_title(String(q["mat"])), int(q["need"])]
@@ -700,6 +702,8 @@ func _quest_name0(q: Dictionary) -> String:
 	return "?"
 
 func _quest_desc(q: Dictionary) -> String:
+	if String(q.get("own_ask", "")) != "":
+		return String(q["own_ask"])
 	var said := _story_say(q)
 	if said != "" and String(q["kind"]) != "gather":
 		return said
@@ -1052,12 +1056,79 @@ func _plant_take(it: Dictionary) -> void:
 	_quest_hud()
 	_recalc()
 
+# ───── СВОИ ЗАДАНИЯ (config/quests/*.tres) ─────
+# Сделанные хранятся в герое (poi_done): "q:имя_файла"
+
+func _own_quest_defs() -> Array:
+	return call("_dir_res", "res://config/quests/").filter(func(r: Resource) -> bool: return r is QuestDef and (r as QuestDef).enabled)
+
+func _own_quest_id(d: QuestDef) -> String:
+	return d.resource_path.get_file().get_basename()
+
+# можно ли сейчас предложить: уровень, очередь (after), не взято и не сделано
+func _own_quest_ok(d: QuestDef) -> bool:
+	var id := _own_quest_id(d)
+	if level < d.level_from or (d.level_to > 0 and level > d.level_to):
+		return false
+	if d.after != "" and not poi_done.has("q:" + d.after.trim_suffix(".tres")):
+		return false
+	if not d.repeat and poi_done.has("q:" + id):
+		return false
+	if quests.any(func(q: Dictionary) -> bool: return String(q.get("own", "")) == id):
+		return false
+	match d.kind:
+		"hunt": return Game.enemy_defs.has(d.target)
+		"gather": return _materials().has(d.target)
+	return _loc_def(d.target) != null
+
+func _own_quest_make(d: QuestDef) -> Dictionary:
+	var q := {"kind": d.kind, "have": 0, "done": false, "need": d.count, "gold": d.gold, "xp": d.xp, "own": _own_quest_id(d),
+		"own_title": d.title, "own_ask": d.ask, "own_thanks": d.thanks}
+	match d.kind:
+		"hunt": q["mob"] = d.target
+		"gather": q["mat"] = d.target
+		_:
+			var l := _loc_def(d.target)
+			q["loc"] = l.id
+			q["title"] = l.title
+			var fl := l.levels.size() if not l.levels.is_empty() else l.floors
+			q["need"] = mini(d.count, fl) if d.kind == "delve" else 1
+	return q
+
+# доска по файлам: лишние свои задания убрать, новые — первыми. n — житель; пусто — доска в таверне
+func _own_quest_sync(n: Dictionary) -> void:
+	var defs := _own_quest_defs().filter(_own_quest_ok)
+	var ids := defs.map(_own_quest_id)
+	var nid := String(n.get("id", ""))
+	# заново: в файле могли поменять слова или цель
+	quest_board = quest_board.filter(func(q: Dictionary) -> bool: return not q.has("own") or (ids.has(String(q["own"])) and String(q.get("npc", "")) != nid))
+	defs.reverse()
+	for d: QuestDef in defs:
+		var q := _own_quest_make(d)
+		if n.is_empty():
+			if not _npc_of_role(d.giver).is_empty():
+				continue   # есть кому поручить — на доске не висит
+		elif d.giver != String(n["role"]):
+			continue
+		else:
+			q["npc"] = nid
+			q["giver"] = "%s, %s" % [n["name"], n["title"]]
+		quest_board.push_front(q)
+
+func _own_quest_done(q: Dictionary) -> void:
+	if not q.has("own"):
+		return
+	_poi_opened("q:" + String(q["own"]))
+	if String(q.get("own_thanks", "")) != "":
+		_say("%s: «%s»" % [_quest_giver_name(q), String(q["own_thanks"])], 5.0)
+
 func _fill_board() -> void:
 	var wd := _wdef()
 	if not village_npcs.is_empty():
 		_fill_npc_board()
 		if not wd.village_board:
 			return
+	_own_quest_sync({})
 	var tries := 0
 	while quest_board.filter(func(o: Dictionary) -> bool: return not o.has("npc")).size() < wd.quests_offered and tries < 30:
 		tries += 1
@@ -1157,13 +1228,13 @@ func _fill_npc_board() -> void:
 	# историю сменили: дела, каких этот житель больше не поручает, с доски уходят (взятые остаются)
 	quest_board = quest_board.filter(func(q: Dictionary) -> bool:
 		var by := _npc_by_id(String(q.get("npc", "")))
-		return by.is_empty() or (by["kinds"] as Array).has(String(q["kind"])))
+		return by.is_empty() or q.has("own") or (by["kinds"] as Array).has(String(q["kind"])))
 	# старые задания с доски — тому, кто такие даёт (или убрать)
 	for q: Dictionary in quest_board.duplicate():
 		if not q.has("npc"):
 			var who := {}
 			for n: Dictionary in village_npcs:
-				if (n["kinds"] as Array).has(String(q["kind"])):
+				if String(n["at"]) == "" and (n["kinds"] as Array).has(String(q["kind"])):
 					who = n
 			if who.is_empty():
 				if not wd.village_board:
@@ -1173,7 +1244,8 @@ func _fill_npc_board() -> void:
 				q["giver"] = "%s, %s" % [who["name"], who["title"]]
 	for n: Dictionary in village_npcs:
 		var kinds: Array = n["kinds"]
-		if kinds.is_empty():
+		# у жителей других деревень дела придумываются, только когда с ними заговорили: их бывает больше сотни
+		if kinds.is_empty() or (String(n["at"]) != "" and not String(n["id"]) in [_talk_npc_id, _quest_npc]):
 			continue
 		var tries := 0
 		while quest_board.filter(func(o: Dictionary) -> bool: return String(o.get("npc", "")) == String(n["id"])).size() < wd.npc_offers and tries < 20:
@@ -1345,18 +1417,18 @@ func _model_portrait(vp: SubViewport, src: Node3D, px: int, zoom: float, turn: f
 	cam.global_transform = Transform3D(Basis(), Vector3(0, mid, dist)).looking_at(Vector3(0, mid, 0), Vector3.UP)
 	return _pt_vp
 
-# своя картинка портрета: роль + пол (охотница → npc_pic_hunter_f), нет — того же ремесла другого пола, потом npc_pic_any
+# своя картинка портрета из файла жителя: его пола, нет — другого, потом npc_pic_any из world.tres
 func _talk_picture(n: Dictionary) -> Texture2D:
 	var wd := _wdef()
 	if not wd.npc_portrait_pictures:
 		return null
-	var r := String(n.get("role", ""))
-	var g := "f" if bool(n.get("female", false)) else "m"
-	for key: String in ["npc_pic_%s_%s" % [r, g], "npc_pic_%s_%s" % [r, "m" if g == "f" else "f"], "npc_pic_any"]:
-		var t: Variant = wd.get(key)
-		if t is Texture2D:
-			return t
-	return null
+	var d: VillagerDef = n.get("def")
+	if d != null:
+		var pics := [d.picture_f, d.picture_m] if bool(n.get("female", false)) else [d.picture_m, d.picture_f]
+		for t: Texture2D in pics:
+			if t != null:
+				return t
+	return wd.npc_pic_any
 
 # портрет героя в рамке слева вверху из его модели (когда у класса нет картинки portrait)
 var _hp_want := false
@@ -1386,7 +1458,11 @@ func _talk_step(st: String) -> void:
 	var n := _npc_by_id(_talk_npc_id)
 	match st:
 		"hello":
-			talk_ui.say(_talk_who(), _npc_hello(n) if _npc_hello(n) != "" else wd.npc_ask)
+			var hi := _npc_hello(n)
+			var vd: VillagerDef = n.get("def")
+			if vd != null and hi == vd.hello and not vd.more_words.is_empty():
+				hi = ([vd.hello] + vd.more_words).pick_random()
+			talk_ui.say(_talk_who(), hi if hi != "" else wd.npc_ask)
 		"done":
 			talk_ui.say(_talk_who(), _story().say_done if _story() != null and _story().enabled and _story().say_done != "" else wd.npc_done)
 		"ask":
@@ -1395,6 +1471,7 @@ func _talk_step(st: String) -> void:
 				_talk_state = "bye"
 				talk_ui.say(_talk_who(), wd.npc_busy)
 				return
+			_own_quest_sync(n)
 			# новые задания у жителя — только если у него не осталось ни одного (после взятия лишние не всплывают)
 			if not quest_board.any(func(o: Dictionary) -> bool: return String(o.get("npc", "")) == _talk_npc_id):
 				_fill_board()
@@ -1414,6 +1491,13 @@ func _talk_step(st: String) -> void:
 func _talk_next() -> void:
 	match _talk_state:
 		"hello":
+			# просто житель, дел у него нет — поздоровались и всё
+			var n := _npc_by_id(_talk_npc_id)
+			if not n.is_empty() and (n["kinds"] as Array).is_empty():
+				_own_quest_sync(n)
+				if not (quest_board + quests).any(func(q: Dictionary) -> bool: return String(q.get("npc", "")) == _talk_npc_id):
+					_talk_close()
+					return
 			_talk_step("ask")
 		"done":
 			_talk_close()
@@ -1546,7 +1630,7 @@ func _refresh_tavern(tab := "") -> void:
 		tavern_ui.show_tavern("%s, %s" % [kp["name"], kp["title"]], info, rest, rows)
 	else:
 		tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
-	tavern_title = "Таверна"
+	tavern_title = _wdef().inn_name
 
 func _tavern_action(i: int) -> void:
 	if i < 0 or i >= _tavern_actions.size():
@@ -1581,6 +1665,7 @@ func _tavern_action(i: int) -> void:
 				sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
 				_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
 				_gain_xp(int(q["xp"]))
+				_own_quest_done(q)
 				_fill_board()
 	_quest_hud()
 	_hero_save()
@@ -1656,6 +1741,7 @@ func _open_quests(tab: int, at_board: bool, npc := "") -> void:
 	_quest_npc = npc
 	if npc != "":
 		_fill_board()
+		_own_quest_sync(_npc_by_id(npc))
 	if at_board:
 		_fill_board()
 	for q: Dictionary in quest_board + quests:   # доска заполнилась до деревень — дать заказчика
@@ -1740,6 +1826,7 @@ func _quest_action(what: String, i: int) -> void:
 					Audio.play("quest_turn_in")
 					_story_event(4)
 					_gain_xp(int(q["xp"]))
+					_own_quest_done(q)
 					quest_log.push_front({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q), "reward": _quest_reward_text(q)})
 					if quest_log.size() > 50:
 						quest_log.resize(50)
@@ -1812,7 +1899,7 @@ func _world_tick(delta: float) -> void:
 var day_time := 0.3            # 0 — полночь, 0.25 — рассвет, 0.5 — полдень, 0.75 — закат
 var torches := 8
 var placed_lights: Array = []  # поставленные на надмире факелы и костры: [вид, x, y, z]
-var tavern_title := "Таверна"
+@onready var tavern_title := _wdef().inn_name
 var _dn_env: Environment
 var _dn_base := {}
 var _was_night := false
@@ -2612,7 +2699,7 @@ func _story_save() -> Dictionary:
 	_story_all[_story_id()] = [story_i, story_n]
 	return _story_all.duplicate(true)
 
-# житель в этой истории (нет записи — null, всё как в NPC_ROLES)
+# житель в этой истории (нет записи — null, всё как в файле жителя config/villagers)
 func _story_npc(role: String) -> StoryNpcDef:
 	var d := _story()
 	if d != null and d.enabled:
@@ -2695,7 +2782,8 @@ func _story_need(s: StoryStepDef) -> int:
 			n = maxi(n, int(tw["need"]))
 	return n
 
-const STORY_ROLES := ["hunter", "herbalist", "miner", "smith", "merchant", "keeper"]
+# жители, которых упоминает история, и как их назвать, если такого жителя в мире нет
+const STORY_ROLES := {"hunter": "охотник", "herbalist": "травник", "miner": "рудокоп", "smith": "кузнец", "merchant": "торговец", "keeper": "хозяин таверны"}
 
 # {hunter} и т. п. → «Мила, охотница»; жителей нет — просто занятие
 func _story_fmt(t: String) -> String:
@@ -2703,7 +2791,7 @@ func _story_fmt(t: String) -> String:
 		return t
 	for r: String in STORY_ROLES:
 		var n := _npc_of_role(r)
-		var rep: String = ("%s, %s" % [n["name"], n["title"]]) if not n.is_empty() else String((NPC_ROLES[r] as Dictionary)["m"])
+		var rep: String = ("%s, %s" % [n["name"], n["title"]]) if not n.is_empty() else (_villager(r).title_m if _villager(r) != null else String(STORY_ROLES[r]))
 		t = t.replace("{%s}" % r, rep)
 	return t
 

@@ -21,6 +21,7 @@ extends Resource
 @export_range(0.005, 0.2, 0.005) var height_freq := 0.03  ## частота шума холмов: больше — мельче холмы
 @export_range(0.002, 0.05, 0.001) var land_freq := 0.008  ## частота шума «больших форм» (долины и возвышенности)
 @export_range(0.0, 30.0, 0.5) var land_height := 8.0      ## размах больших форм, м
+@export_range(0.01, 0.3, 0.01) var detail_freq := 0.05    ## частота мелкой ряби: больше — чаще бугорки
 @export_range(0.0, 3.0, 0.05) var detail_height := 0.5    ## мелкая рябь поверх холмов, м (даёт террасные ступеньки)
 ## самый большой перепад между соседними клетками, м. До 1 м — запрыгиваешь сам; больше — обрывы, им ставятся лестницы
 @export_range(0.5, 6.0, 0.5) var max_step := 1.0
@@ -42,6 +43,8 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var mountain_amount := 0.14 ## доля карты под горами
 @export_range(2.0, 60.0, 1.0) var mountain_height := 24.0 ## высота гор над землёй, м
 @export_range(0.002, 0.05, 0.001) var mountain_freq := 0.01
+@export_range(1.0, 4.0, 0.1) var mountain_ledge := 2.0    ## уступы в горах выше обычных (cliff_height) во столько раз
+@export_range(-0.5, 0.6, 0.01) var mountain_solid := 0.15 ## сплошные ли хребты: больше — меньше проходов между горами, меньше — горы стоят порознь
 @export_range(0.0, 60.0, 1.0) var cliff_free_radius := 26.0   ## у дома скал и гор нет (клеток)
 
 @export_subgroup("Где скал нет")
@@ -71,6 +74,7 @@ extends Resource
 ## Проверить всё сразу: scripts/editor/check_world.gd → File → Run
 @export var village_biome: SurfaceBiomeDef                ## биом под родной деревней
 @export_range(0.0, 0.5, 0.01) var land_warp := 0.14       ## неровность границ земель (0 — ровные кольца)
+@export_range(0.002, 0.05, 0.001) var land_warp_freq := 0.012   ## извилистость этих границ: меньше — крупные заливы, больше — мелкая рвань
 
 @export_subgroup("Пятна поверх земель (пустыня, снега)")
 ## Пятна поверх земель: биомы с галочкой patches (пустыня, снега…). Снято — их нет, мир как без них.
@@ -90,6 +94,13 @@ extends Resource
 ## спокойные места вокруг дома, клеток: здесь враги первого уровня, рост начинается за ними
 @export_range(0, 80) var level_calm := 0
 @export_range(0.5, 4.0, 0.1) var mob_density := 1.0       ## множитель стай во всех землях
+@export_range(1, 12) var pack_min := 2                    ## врагов в стае на полях: от
+@export_range(1, 12) var pack_max := 3                    ## и до
+@export_range(0, 80) var packs_from_home := 14            ## стаи не ближе к родной деревне, клеток (клетка 2 м)
+@export_range(0, 60) var packs_from_village := 10         ## и к остальным деревням
+## через сколько минут убитые на полях появляются снова, если отойти подальше (0 — не появляются, пока мир не построится заново:
+## после пещеры или смерти)
+@export_range(0.0, 120.0, 1.0) var respawn_minutes := 0.0
 @export_range(0.0, 0.5, 0.01) var elite_chance := 0.1     ## доля стай с элитным (крупнее, сильнее, больше золота и опыта)
 
 @export_subgroup("Опыт за врагов (как в WoW)")
@@ -121,12 +132,29 @@ extends Resource
 @export_range(2, 16) var village_radius := 8              ## ровная площадь деревни, клеток (клетка 2 м)
 @export_range(-5.0, 20.0, 0.5) var village_height := 3.0  ## высота площади деревни, м
 @export var on_houses := true                             ## жилые дома в деревнях (таверна, доска, торговец, староста и костёр остаются — они нужны для прохождения)
+@export_range(0, 6) var home_houses := 2                  ## сколько жилых домов в родной деревне (при включённом on_houses)
 @export var on_well := true                               ## колодец на площади домашней деревни (кристалл над ним — village_crystal)
 @export var windmill := true                              ## мельница у деревни
+
+@export_subgroup("Дома")
+## стены и крыши домов во всех деревнях, берутся по очереди. Свои дома из MagicaVoxel — ВОКСЕЛИ.md
+@export var house_walls: Array[Color] = [Color(0.6, 0.55, 0.45), Color(0.55, 0.42, 0.3), Color(0.62, 0.58, 0.5)]
+@export var house_roofs: Array[Color] = [Color(0.35, 0.3, 0.45), Color(0.45, 0.25, 0.18), Color(0.3, 0.4, 0.3)]
+
+@export_subgroup("Таверны")
+@export var inn_name := "Таверна"                         ## что написано на вывеске
 @export_range(0, 200) var rest_cost := 10                 ## отдых в таверне (полное здоровье и мана), золото
+## таверны в других деревнях: 0 — только в родной, 0.5 — в каждой второй, 1 — в каждой. Внутри кровати и хозяйка
+@export_range(0.0, 1.0, 0.05) var village_inns := 0.0
+@export var inn_wall := Color(0.55, 0.42, 0.28)
+@export var inn_roof := Color(0.55, 0.2, 0.16)
 
 @export_subgroup("Ещё деревни")
-## Названия деревень для карт больше 768 м: там их становится больше, чем вписано в земли (config/zones).
+@export var far_villages := true                          ## есть ли в мире деревни, кроме родной. Какие — в файлах земель (config/zones)
+@export_range(0.0, 4.0, 0.1) var village_more := 1.0      ## во сколько раз их больше или меньше (лишние названия — из village_names)
+@export_range(10, 120) var village_gap := 40              ## не ближе друг к другу, клеток (клетка 2 м)
+@export_range(0, 7) var village_houses := 3               ## домов в каждой (при включённом on_houses)
+## Запасные названия: на картах больше 768 м и при village_more больше 1 деревень больше, чем вписано в земли (config/zones).
 ## Берутся по порядку; кончились названия — больше деревень не будет
 @export var village_names: PackedStringArray = ["Росянка", "Малиновый Яр", "Тихий Омут", "Берёзник", "Верхние Луга", "Перепёлкино",
 	"Чабрец", "Медовая", "Ветряки", "Сойкина Горка", "Каменный Брод", "Туманово", "Дальняя", "Соловьи", "Рябинник", "Кукушкин Дол",
@@ -504,10 +532,11 @@ extends Resource
 @export var goals_next_skill := false                       ## ещё и строка «на N уровне откроется умение …»
 
 @export_group("Жители деревни")
-## В родной деревне задания дают люди (охотник, травница, рудокоп…), а не доска. Кузнец и торговец — отдельные жители.
-## Внешность каждого — случайная, из config/hero_look.tres (те же части, другие цвета и причёски); имя — случайное
+## Задания дают люди, а не доска. Кто живёт в деревнях, что говорит и какие дела поручает — файлы config/villagers/*.tres:
+## один файл — один житель, там же галочка «есть ли он». Здесь — общее для всех
 @export var village_npcs := true
-@export_range(1, 3) var npc_quest_givers := 3              ## сколько жителей с заданиями: охотник (охота), травница (принести), рудокоп (пещеры)
+@export var npc_names_f: Array[String] = ["Ая", "Флора", "Сильви", "Мия", "Ева", "Лия", "Рин", "Лунара", "Аура", "Кая", "Нея", "Сия"]   ## женские имена
+@export var npc_names_m: Array[String] = ["Рэн", "Эйр", "Аэрон", "Джин", "Лиар", "Вэйл", "Аш", "Нил", "Рай", "Сет", "Фэй", "Эван"]   ## мужские имена
 @export_range(1, 4) var npc_offers := 2                    ## сколько заданий предлагает каждый за раз
 @export var village_board := false                         ## доска заданий у таверны рядом с жителями (выкл — только люди)
 @export_range(0.0, 8.0, 0.5) var npc_look_at := 4.0        ## ближе этого жители поворачиваются к герою, м (0 — нет)
@@ -530,21 +559,11 @@ extends Resource
 @export_range(120.0, 520.0, 10.0) var npc_portrait_size := 300.0   ## размер портрета, px
 @export_range(0.5, 3.0, 0.05) var npc_portrait_zoom := 1.0  ## крупнее/мельче в кадре (1 — от груди до макушки)
 @export_range(-60.0, 60.0, 1.0) var npc_portrait_turn := 18.0   ## поворот жителя в портрете, градусов (0 — анфас)
-## свои картинки портретов (пиксель-арт и т.п.) вместо 3D-копии модели. Пусто — 3D-портрет.
+## Свои картинки портретов (пиксель-арт и т.п.) вместо 3D-копии модели — у каждого жителя в его файле: config/villagers → picture_m, picture_f.
 ## Низ картинки (грудь) ставится на верх плашки; картинка вписывается в квадрат npc_portrait_size.
 @export var npc_portrait_pictures := true                  ## брать свои картинки там, где они заданы
 @export var npc_portrait_pixel := true                     ## без сглаживания (для пиксель-арта; размер лучше кратный картинке: 64 px × 4 = 256)
-@export var npc_pic_hunter_m: Texture2D                    ## охотник
-@export var npc_pic_hunter_f: Texture2D                    ## охотница
-@export var npc_pic_herbalist_m: Texture2D                 ## травник
-@export var npc_pic_herbalist_f: Texture2D                 ## травница
-@export var npc_pic_miner_m: Texture2D                     ## рудокоп
-@export var npc_pic_miner_f: Texture2D                     ## рудокопша
-@export var npc_pic_merchant_m: Texture2D                  ## торговец
-@export var npc_pic_merchant_f: Texture2D                  ## торговка
-@export var npc_pic_keeper_m: Texture2D                    ## хозяин таверны
-@export var npc_pic_keeper_f: Texture2D                    ## хозяйка таверны
-@export var npc_pic_any: Texture2D                         ## для всех остальных (если у роли картинки нет)
+@export var npc_pic_any: Texture2D                         ## для всех, у кого своей картинки нет
 
 @export_group("Ездовая птица")
 ## Птица у деревни: E — сесть/слезть. Своя сцена — scenes/entities/mount.tscn (корень — ноги птицы, смотрит по −Z),
