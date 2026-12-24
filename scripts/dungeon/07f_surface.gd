@@ -187,6 +187,7 @@ func _build_surface() -> void:
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	if not mb:
 		_respawn_lights()
+		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
 		_surf_mount_spawn()
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	_finish_floor()
@@ -3875,7 +3876,7 @@ func _surf_pois() -> void:
 		placed.append(c)
 		_poi_chest(c, _poi_quality(c))
 	# вершины, куда пешком не дойти: сундук-награда за лазание по скалам
-	if CFG.wall_climb and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
+	if (CFG.wall_climb or call("_rope_def").enabled) and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
 		var peaks: Array = []
 		for y in range(4, MAP_H - 4, 2):
 			for x in range(4, MAP_W - 4, 2):
