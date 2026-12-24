@@ -142,6 +142,7 @@ func _build_surface() -> void:
 	_surface_env(true)
 	_lk_prepare()
 	_surf_relief_prep()
+	_sg_begin()   # гладкая земля вместо кубиков? (окно «Графика»)
 	_surf_cut = []
 	surf_marks.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
@@ -167,6 +168,7 @@ func _build_surface() -> void:
 				start_cell = cv["front"]
 	_surf_water()
 	_surf_clouds()
+	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
 	_surf_collision()
 	_surf_build_all(start_cell)
 	if not mb:
@@ -2146,6 +2148,7 @@ func _notification(what: int) -> void:
 func _surf_stream(delta: float) -> void:
 	if not surface:
 		return
+	_sg_tick(delta)
 	_surf_t += delta
 	if _gfx_again and _surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty():
 		_gfx_again = false   # куски, которые считались в момент смены подробности, могли остаться со старой
@@ -2243,7 +2246,9 @@ func _gfx_changed(key: String) -> void:
 		_gfx_trees()
 		_surf_recheck()
 		_gfx_again = true
-	if key == "grass" or key == "":
+	if key in ["ground", "grass", "detail", ""]:
+		_sg_switch()
+	if (key == "grass" or key == "") and not sg_on:
 		# трава — часть меша земли, есть только на подробных кусках: пересобрать их в фоне
 		var pc := _cell_of(player.global_position)
 		_surf_redo.clear()
@@ -2397,6 +2402,8 @@ func _surf_hot(delta: float, force := false) -> void:
 				surf_themes[i]["floor"] = bs[i].grass_color
 				surf_themes[i]["wall"] = bs[i].cliff_color
 		_surf_relief_prep()
+		if sg_on:
+			_sg_params()
 		_surf_gen += 1
 		_surf_redo.clear()
 		var pc := _cell_of(player.global_position)
@@ -2437,6 +2444,8 @@ func _surf_look_reset() -> void:
 
 # высота столбика: земля, округлённая до кубика, + кочки ±voxel_relief кубиков по шуму (как пол в пещерах)
 func _surf_col(px: float, pz: float, vs: float) -> float:
+	if sg_on:
+		return _sg_h(px, pz)   # гладкая земля (07g_smooth_ground.gd)
 	var h := roundf(_surf_raw(px, pz) / vs) * vs
 	if _road_at(px, pz):
 		# дорога: без кочек травы; свои кочки — road_relief
@@ -2486,11 +2495,12 @@ func _surf_chunk_apply(key: Vector2i, step: int, sb: SBuf) -> void:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = sb.vv
 	arr[Mesh.ARRAY_NORMAL] = sb.nn
-	arr[Mesh.ARRAY_COLOR] = sb.cc
+	if not sb.cc.is_empty():
+		arr[Mesh.ARRAY_COLOR] = sb.cc
 	arr[Mesh.ARRAY_INDEX] = sb.ii
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	mesh.surface_set_material(0, _lk_mat)
+	mesh.surface_set_material(0, sg_mat if sg_on else _lk_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	world_root.add_child(mi)
@@ -2502,6 +2512,9 @@ func _surf_chunk_apply(key: Vector2i, step: int, sb: SBuf) -> void:
 # bs — список биомов, снятый в основном потоке (кэш _sb_cache из потока не трогаем)
 func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = []) -> SBuf:
 	var sb := SBuf.new()
+	if sg_on:
+		_sg_chunk(key, step, sb)
+		return sb
 	var wd := _wdef()
 	if bs.is_empty():
 		bs = _surf_biomes()

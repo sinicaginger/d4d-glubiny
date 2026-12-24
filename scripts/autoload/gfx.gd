@@ -37,7 +37,13 @@ func base(key: String) -> Variant:
 		"fps": return Game.cfg.fps_limit
 		"msaa": return Game.cfg.msaa_3d if Game.cfg.msaa_3d >= 0 else _msaa0
 		"glow", "blur": return true
+		"ground": return smooth_ground_default()
 	return 2   # shadows, detail, clouds: полная ступень
+
+## «Гладкая земля и трава» — опыт, не нагрузка: в готовые наборы не входит, поэтому её нет в KEYS
+func smooth_ground_default() -> bool:
+	var g := load("res://config/ground.tres") as GroundLookDef if ResourceLoader.exists("res://config/ground.tres") else null
+	return g != null and g.on_by_default
 
 func value(key: String) -> Variant:
 	return _own().get(key, base(key))
