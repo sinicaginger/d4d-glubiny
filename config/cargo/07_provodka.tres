@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Моток провода"
+ask = "Это в место, которое зовут «{to}». Проводом свяжут всё, что ещё можно связать. Не мочи."
+thanks = "Медь! Настоящая. Теперь тут снова что-нибудь заработает."
+thanks_bad = "Половина жил порвана... Срастим. Руки есть."
+to = "shelter"
+share = 1.2
+kg = 9.0
+fragile = 0.6
+wet = 4.0
+gold = 30
+size = Vector3(0.5, 0.42, 0.36)
+color = Color(0.35, 0.36, 0.4, 1)
+band = Color(0.85, 0.5, 0.25, 1)

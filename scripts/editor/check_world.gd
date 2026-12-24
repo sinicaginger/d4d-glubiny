@@ -178,6 +178,10 @@ func _run() -> void:
 		lost += int(bool(g.get("lost")) and bool(g.get("enabled")))
 	if lost > 1:
 		_w("первая посылка (lost) отмечена в %d грузах: в поле ляжет только одна" % lost)
+	# приюты
+	print("\n— Приюты config/shelters —")
+	for h: Resource in _load_dir("res://config/shelters/"):
+		print("%s «%s», живёт: %s%s" % [h.resource_path.get_file(), String(h.get("title")), String(h.get("keeper")), "" if bool(h.get("enabled")) else ", ВЫКЛЮЧЕН"])
 	# пещеры
 	print("\n— Пещеры config/locations —")
 	var dungeon_biomes := {}
