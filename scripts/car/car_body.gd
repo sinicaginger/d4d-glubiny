@@ -24,6 +24,7 @@ var empty := false      # бензин кончился
 var cnt := 4            # колёс: 4 — машина, 2 — мотоцикл (переднее, заднее)
 var base := WHEELBASE
 var track := TRACK
+var _size := 1.0        # во сколько раз мотоцикл больше обычного
 var down := false       # мотоцикл упал: сам больше не держится, пока его не поднимут
 var surface_at := Callable()   # (точка, нормаль) → [сцепление ×, качение ×, вид: "grass" "road" "rock" "sand" "snow"]
 var water_at := Callable()     # (точка) → высота воды или −INF
@@ -45,11 +46,22 @@ var _put: Array = []    # куда перенести в ближайшем ша
 var _fresh := 3         # первые кадры после переноса удары не считать
 
 func setup(d: CarDef) -> void:
-	def = d
 	var moto := d is MotoDef
+	var sz := (d as MotoDef).size if moto else 1.0
+	if sz != 1.0:
+		# большой мотоцикл едет так же, как обычный: тяга и тормоз у земли те же, хотя колёса больше
+		d = d.duplicate() as CarDef
+		d.wheel_radius *= sz
+		d.travel *= sz
+		d.mass_height *= sz
+		d.gear_final *= sz
+		d.brake *= sz
+		d.hand_brake *= sz
+	def = d
 	if wheels.is_empty():
 		cnt = 2 if moto else 4
-		base = MOTO_BASE if moto else WHEELBASE
+		_size = sz
+		base = WHEELBASE
 		track = 0.0 if moto else TRACK
 		for i in cnt:
 			var side := (-1.0 if i % 2 == 0 else 1.0) if not moto else 0.0
@@ -58,12 +70,23 @@ func setup(d: CarDef) -> void:
 				"ang": 0.0, "steer": 0.0, "on": false, "n": Vector3.UP, "load": 0.0, "dx": 0.0, "dy": 0.0, "slip": 0.0,
 				"at": Vector3.ZERO, "kind": "grass"})
 		_shapes()
+	elif sz != _size:
+		for ch in get_children():
+			if ch is CollisionShape3D:
+				remove_child(ch)
+				ch.queue_free()
+		_size = sz
+		_shapes()
+		if is_inside_tree():
+			place(global_transform.translated(Vector3(0, 0.25 * sz, 0)))   # вырос — приподнять, чтобы не застрял в земле
+	if moto:
+		base = MOTO_BASE * sz
 	mass = d.mass
 	gravity_scale = d.gravity
 	collision_mask |= 64   # сетчатые заборы захваченных мест
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, d.mass_height - 0.4 * d.stable, 0.0)
-	var size := Vector3(0.6, 1.1, 2.1) if moto else Vector3(1.6, 1.0, 3.3)
+	var size := Vector3(0.6, 1.1, 2.1) * sz if moto else Vector3(1.6, 1.0, 3.3)
 	inertia = Vector3(size.z * size.z + size.y * size.y, size.z * size.z + size.x * size.x, (size.x * size.x + size.y * size.y) * 1.25) * d.mass / 12.0
 	continuous_cd = true
 	can_sleep = false
@@ -83,7 +106,7 @@ func _shapes() -> void:
 		var pts := PackedVector3Array()
 		for x: float in [-0.16, 0.16]:
 			for q: Vector2 in [Vector2(-0.55, 0.62), Vector2(-0.45, 1.05), Vector2(-0.25, 0.30), Vector2(0.25, 0.30), Vector2(0.85, 0.62), Vector2(0.85, 0.92)]:
-				pts.append(Vector3(x, q.y, q.x))
+				pts.append(Vector3(x, q.y, q.x) * _size)
 		_shape(pts)
 		return
 	# низ со срезанными носом и кормой (чтобы не цеплял подъём) и кабина

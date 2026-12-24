@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1_def")
 start_dist = 11.0
+size = 1.0
 power = 2.0
 climb = 1.4
 speed_max = 130.0

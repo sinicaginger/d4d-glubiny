@@ -10,19 +10,23 @@ const RAKE := 0.43                          # её наклон
 const PEG := Vector3(0.24, 0.40, 0.12)      # подножка
 const GRIP := Vector3(0.34, 0.20, 0.10)     # ручка руля — от колонки
 var _fork: Node3D
+var _all: Node3D      # вся модель: увеличивается целиком (moto.tres → size)
+
+func _k() -> float:
+	return (def as MotoDef).size
 
 func seat() -> Vector3:
-	return M_SEAT
+	return M_SEAT * _k()
 
 func eye() -> Vector3:
-	return M_EYE
+	return M_EYE * _k()
 
 func cargo_at() -> Vector3:
-	return Vector3(0, 0.97, 0.83)   # багажник за сиденьем
+	return Vector3(0, 0.97, 0.83) * _k()   # багажник за сиденьем
 
 ## точки, за которые держится седок, в мире: таз, ступни и кисти (слева, справа)
 func rider() -> Dictionary:
-	var g := global_transform
+	var g := _all.global_transform
 	var f := g * _fork.transform
 	return {"hips": g * M_SEAT, "feet": [g * Vector3(-PEG.x, PEG.y, PEG.z), g * PEG], "hands": [f * Vector3(-GRIP.x, GRIP.y, GRIP.z), f * GRIP]}
 
@@ -37,22 +41,25 @@ func build(d: CarDef, realistic: bool) -> void:
 	_axles.clear()
 	_lamps.clear()
 	_make_mats()
+	_all = Node3D.new()
+	_all.scale = Vector3.ONE * _k()
+	add_child(_all)
 	_fork = Node3D.new()
-	add_child(_fork)
+	_all.add_child(_fork)
 	_fork.position = HEAD
 	_fork.basis = Basis(Vector3.RIGHT, RAKE)
 	if d.own_body != null:
-		add_child(d.own_body.instantiate())
+		_all.add_child(d.own_body.instantiate())
 	else:
 		_parts = []
 		_body_parts()
-		_add_mesh(self, _parts)
+		_add_mesh(_all, _parts)
 		_parts = []
 		_fork_parts()
 		_add_mesh(_fork, _parts)
 	for i in 2:
 		var w := Node3D.new()
-		add_child(w)
+		_all.add_child(w)
 		_wheels.append(w)
 		_wheel_fill(w, false)
 	var l := SpotLight3D.new()
@@ -72,7 +79,7 @@ func pose(body: CarBody) -> void:
 	_fork.basis = fb
 	for i in 2:
 		var spin := Basis(Vector3.RIGHT, -float(body.wheels[i]["ang"]))
-		_wheels[i].position = body.hub(i)
+		_wheels[i].position = body.hub(i) / _k()
 		_wheels[i].basis = (fb * Basis(Vector3.RIGHT, -RAKE) if i == 0 else Basis()) * spin
 
 func _body_parts() -> void:
