@@ -61,6 +61,12 @@ extends Resource
 @export var enemy_alert: Array[AudioStream] = []           ## враг заметил героя
 @export var enemy_windup: Array[AudioStream] = []          ## враг замахивается (сильный удар)
 
+@export_group("Захваченные места")
+@export var alarm: Array[AudioStream] = []                 ## сирена: наблюдатель заметил
+@export var box_off: Array[AudioStream] = []               ## щиток погас
+@export var box_zap: Array[AudioStream] = []               ## пульт бьёт током: щитки ещё горят
+@export var tower_off: Array[AudioStream] = []             ## вышка погасла
+
 @export_group("Мир и предметы")
 @export var pickup: Array[AudioStream] = []                ## подобрал предмет
 @export var gold: Array[AudioStream] = []                  ## подобрал золото

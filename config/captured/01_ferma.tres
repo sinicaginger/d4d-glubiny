@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="CapturedDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Захваченная ферма"

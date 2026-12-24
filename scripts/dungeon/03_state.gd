@@ -283,6 +283,7 @@ var surf_loc: Dictionary = {}           # «локация» поверхнос�
 var surf_bmap := PackedByteArray()      # клетка → номер биома надмира
 var surf_bedge := PackedByteArray()     # 1 — клетка у границы биома с климатом (граница рассыпается кубиками)
 var surf_themes: Array = []             # тема (цвета) каждого биома надмира
+var nomob_cells := {}                   # клетки, куда врагам хода нет: сетка и ящики захваченных мест (12e2_captured.gd)
 var surf_props := {}                    # клетка → что стоит (дерево, дом, вход в пещеру): туда ничего не ставим
 var surf_caves: Array = []              # [{cell, loc}] входы в пещеры
 var cave_from := Vector2i(-1, -1)       # из какого входа спустились (туда и вернёмся)

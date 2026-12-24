@@ -1,4 +1,5 @@
 // Общее для гладкой земли (ground_smooth.gdshader) и травинок (ground_blades.gdshader): одинаковый цвет луга.
+#include "res://shaders/blight.gdshaderinc"
 uniform sampler2D biome_a : source_color, filter_linear, repeat_disable;  // цвет травы биома, a — сколько травы
 uniform sampler2D biome_b : source_color, filter_linear, repeat_disable;  // цвет скал, a — цветы
 uniform sampler2D roads : filter_linear, repeat_disable;                  // 1 — дорога

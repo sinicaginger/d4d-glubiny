@@ -158,6 +158,15 @@ func _run() -> void:
 			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
 		if float(f.get("to")) < float(f.get("from")):
 			_w("%s: to меньше from — такой находке негде встать" % fn)
+	print("\n— Захваченные места config/captured —")
+	for f: Resource in _load_dir("res://config/captured/"):
+		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
+		print("%s: %d шт., от деревни %d–%d м%s" % [fn, int(f.get("count")), int(f.get("home_from")), int(f.get("home_to")), "" if bool(f.get("enabled")) else ", ВЫКЛЮЧЕНО"])
+		for k: String in ["watcher_enemy", "guard_enemy"]:
+			if not ids.has(String(f.get(k))):
+				_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get(k))])
+		if float(f.get("home_to")) < float(f.get("home_from")):
+			_w("%s: home_to меньше home_from" % fn)
 	# пещеры
 	print("\n— Пещеры config/locations —")
 	var dungeon_biomes := {}

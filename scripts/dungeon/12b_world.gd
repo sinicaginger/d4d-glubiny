@@ -1737,6 +1737,7 @@ func _world_tick(delta: float) -> void:
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	call("_finds_tick", delta)
+	call("_captured_tick", delta)
 	call("_goals_tick", delta)
 	_day_tick(delta)
 	_weather_tick(delta)
@@ -1888,6 +1889,7 @@ func _atmo_target() -> Dictionary:
 		out["sky"] = (out["sky"] as Color) * _wx_c("sky_tint")
 		out["lm"] = float(out["lm"]) * _wx_f("light_mul", 1.0)
 		out["cloud"] = _wx_c("cloud_tint")
+	_cap_gloom(out)   # рядом с работающей вышкой серо (12e2_captured.gd)
 	return out
 
 # пишет значение суток в окружение/солнце. Если с прошлого кадра его поменяли руками (инспектор Remote

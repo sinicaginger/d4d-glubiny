@@ -160,6 +160,8 @@ func _build_surface() -> void:
 		_surf_cave_entrances()
 		_surf_roads()
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
+	if not mb:
+		call("_surf_captured")   # захваченные места (12e2_captured.gd, config/captured): ровняют землю и занимают двор до деревьев
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
@@ -177,6 +179,7 @@ func _build_surface() -> void:
 	_surf_build_all(start_cell)
 	if not mb:
 		_surf_mobs()
+		call("_captured_people")
 		_surf_pois()
 		_surf_landmarks()
 		_surf_field_bosses()
@@ -2458,6 +2461,10 @@ func _hot_dir_files() -> Array:
 		for f: String in DirAccess.get_files_at("res://config/finds/"):
 			if f.ends_with(".tres"):
 				out.append("res://config/finds/" + f)
+	if DirAccess.dir_exists_absolute("res://config/captured/"):   # захваченные места (12e2_captured.gd)
+		for f: String in DirAccess.get_files_at("res://config/captured/"):
+			if f.ends_with(".tres"):
+				out.append("res://config/captured/" + f)
 	return out
 
 # путь → отпечаток
