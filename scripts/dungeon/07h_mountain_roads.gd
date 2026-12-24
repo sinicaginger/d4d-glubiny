@@ -4,6 +4,8 @@ extends "res://scripts/dungeon/07h_real_look.gd"
 # Своих случайных чисел нет: при mountain_roads = 0 мир ровно прежний.
 
 const MR_STEP := 1.0   # шаг точек дороги, м
+const MR_SMOOTH := 16  # сколько раз сгладить повороты
+const MR_TILT := 0.75  # круче этого (тангенс) под колёсами быть не должно — иначе дорога не годится
 
 # base — высоты клеток до уступов (плавная гора), rock — где скалы (> 1 — горы)
 func _mount_roads_make(base: PackedFloat32Array, rock: PackedFloat32Array) -> void:
@@ -140,6 +142,23 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 		for k in n:
 			pts.append(line[i].lerp(line[i + 1], float(k) / float(n)))
 	pts.append(line[line.size() - 1])
+	# повороты — чтобы машина вписывалась
+	for it in MR_SMOOTH:
+		var np := pts.duplicate()
+		for i in range(1, pts.size() - 1):
+			np[i] = pts[i] * 0.5 + (pts[i - 1] + pts[i + 1]) * 0.25
+		pts = np
+	# bend: 0 — прямо, 1 — крутой поворот; там дорога шире и положе
+	var bend := PackedFloat32Array()
+	bend.resize(pts.size())
+	for i in range(4, pts.size() - 4):
+		var a := absf((pts[i] - pts[i - 4]).angle_to(pts[i + 4] - pts[i]))
+		for k in range(-3, 4):
+			bend[i + k] = maxf(bend[i + k], smoothstep(0.35, 1.0, a))
+	# разворот теснее ~5 м радиусом с ходу не взять
+	for i in range(6, pts.size() - 9):
+		if absf((pts[i - 3] - pts[i - 6]).angle_to(pts[i + 9] - pts[i + 6])) > 2.3:
+			return false
 	# высоты: не круче smax. Среднее между «только срезать» и «только подсыпать»
 	var n := pts.size()
 	var lo := PackedFloat32Array()
@@ -147,11 +166,11 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 		lo.append(_surf_raw(p.x, p.y))
 	var hi := lo.duplicate()
 	for i in range(1, n):
-		var d := smax * pts[i].distance_to(pts[i - 1])
+		var d := smax * (1.0 - 0.45 * bend[i]) * pts[i].distance_to(pts[i - 1])
 		lo[i] = minf(lo[i], lo[i - 1] + d)
 		hi[i] = maxf(hi[i], hi[i - 1] - d)
 	for i in range(n - 2, -1, -1):
-		var d := smax * pts[i].distance_to(pts[i + 1])
+		var d := smax * (1.0 - 0.45 * bend[i + 1]) * pts[i].distance_to(pts[i + 1])
 		lo[i] = minf(lo[i], lo[i + 1] + d)
 		hi[i] = maxf(hi[i], hi[i + 1] - d)
 	var hs := PackedFloat32Array()
@@ -170,7 +189,7 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 	var best := {}
 	var edge := 2.5
 	for i in n:
-		var w := wd.mountain_road_width * 0.5
+		var w := wd.mountain_road_width * 0.5 + bend[i] * 3.0
 		if i == n - 1:
 			w = maxf(w, 6.0)
 		var rs := int(ceil((w + edge) / HM_RES))
@@ -190,6 +209,9 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 					best[q] = d
 					hml[q] = lerpf(hs[i], src[q], smoothstep(0.0, 1.0, maxf(0.0, d) / edge))
 	surf_hm = hml
+	if not _mr_ok(pts):
+		surf_hm = src
+		return false
 	# линия для дороги и карты — точки через 3 м; место занято: ни пещер, ни домов, ни камней
 	var out := PackedVector2Array()
 	for i in range(0, n, 3):
@@ -199,7 +221,25 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 	mount_roads.append(out)
 	for i in range(8, n):
 		var c := Vector2i(int(pts[i].x / CELL), int(pts[i].y / CELL))
-		for o: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			if not surf_props.has(c + o):
-				surf_props[c + o] = "path"
+		var r := 2 if bend[i] > 0.0 else 1   # на поворотах обочина свободна шире
+		for oy in range(-r, r + 1):
+			for ox in range(-r, r + 1):
+				var o := Vector2i(ox, oy)
+				if absi(ox) + absi(oy) <= r and not surf_props.has(c + o):
+					surf_props[c + o] = "path"
+	return true
+
+# проехать можно везде: под колёсами (2.2 м вдоль, 1.4 м поперёк) нет ни ступеней, ни сильного крена
+func _mr_ok(pts: PackedVector2Array) -> bool:
+	for i in range(2, pts.size() - 2):
+		var f := (pts[i + 2] - pts[i - 2]).normalized()
+		var a := pts[i] + f * 1.1
+		var b := pts[i] - f * 1.1
+		var s := f.orthogonal() * 0.7
+		var fl := _surf_raw(a.x + s.x, a.y + s.y)
+		var fr := _surf_raw(a.x - s.x, a.y - s.y)
+		var bl := _surf_raw(b.x + s.x, b.y + s.y)
+		var br := _surf_raw(b.x - s.x, b.y - s.y)
+		if maxf(absf(fl - bl), absf(fr - br)) > MR_TILT * 2.2 or maxf(absf(fl - fr), absf(bl - br)) > MR_TILT * 1.4:
+			return false
 	return true
