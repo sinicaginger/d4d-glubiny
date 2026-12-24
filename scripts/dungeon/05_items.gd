@@ -21,7 +21,7 @@ func _tier_bonus() -> int:
 
 # редкость вещи; после 4 обычных подряд следующая будет не ниже редкой (жалость)
 func _roll_rarity(bonus: int) -> int:
-	var r := randf() + float(bonus) * 0.14 + float(floor_level - 1) * 0.05 + float(_tier_bonus()) * 0.06 + float(S.get("luck", 0.0))
+	var r := randf() + float(bonus) * 0.14 + minf(CFG.rarity_level_max, float(floor_level - 1) * 0.05) + float(_tier_bonus()) * 0.06 + float(S.get("luck", 0.0))
 	var rar := 0
 	if r > 1.08:
 		rar = 3
@@ -264,7 +264,7 @@ func _add_affix(it: Dictionary, rar: int) -> void:
 	var extras: Array[String] = ["crit", "hp", "speed", "steal"]
 	match extras[randi() % extras.size()]:
 		"crit": it["crit"] = float(it.get("crit", 0.0)) + 0.05
-		"hp": it["hp"] = float(it.get("hp", 0.0)) + 6.0
+		"hp": it["hp"] = float(it.get("hp", 0.0)) + snappedf(6.0 * (1.0 + CFG.affix_hp_per_level * float(maxi(0, floor_level - 1))), 1.0)
 		"speed": it["speed_b"] = float(it.get("speed_b", 0.0)) + 0.06
 		"steal": it["steal"] = float(it.get("steal", 0.0)) + 0.04
 
