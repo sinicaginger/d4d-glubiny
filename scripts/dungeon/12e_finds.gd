@@ -198,7 +198,7 @@ func _find_wisp(f: Dictionary, rng: RandomNumberGenerator) -> void:
 		var b := _mesh_box(mi, Vector3(cos(float(k) * PI * 0.5), 0.0, sin(float(k) * PI * 0.5)) * 0.42 * d.size, Vector3.ONE * 0.1 * d.size, d.color, 3.0)
 		b.position.y = 0.12 * float(k % 2) - 0.06
 	f["body"] = mi
-	_find_lamp(mi, 0.0, d.color, 1.6, 7.0)
+	f["lamp"] = _find_lamp(mi, 0.0, d.color, 1.6, 7.0)
 
 # по прямой между клетками нет стены, обрыва и воды
 func _find_clear(a: Vector2i, b: Vector2i) -> bool:
@@ -215,23 +215,24 @@ func _wisp_go(f: Dictionary, i: int) -> void:
 	f["at"] = i
 	var p := _cc((f["path"] as Array)[i])
 	p.y = _surf_h(p)
-	f["to"] = p
+	f["home"] = p        # место, вокруг которого кружит
+	f["to"] = p          # куда летит; нет — уже на месте
+	f["dodged"] = 0
+	f["rest"] = 0.0
+	f["grace"] = 0.8     # только что тронули: снова поймать можно не сразу
 
+# Полёт как у живого светлячка: у огонька есть скорость, её всё время немного сносит в сторону, она то падает, то растёт,
+# в дороге он крутит петли и огибает деревья, на месте кружит, от героя отскакивает вбок, потом переводит дух.
 func _wisp_tick(f: Dictionary, delta: float, pp: Vector3) -> void:
+	delta = minf(delta, 0.05)
 	var d: FindDef = f["def"]
 	var root: Node3D = f["node"]
-	var body: Node3D = f["body"]
-	body.position.y = 1.3 + 0.2 * sin(_t * 2.2)
-	body.rotation.y += delta * 1.5
-	if f.has("to"):
-		var to: Vector3 = f["to"]
-		var q := root.position.move_toward(to, delta * 13.0)
-		q.y = maxf(q.y, _surf_raw(q.x, q.z))
-		root.position = q
-		if Vector2(q.x - to.x, q.z - to.z).length() < 0.05:
-			root.position = to
-			f.erase("to")
-		return
+	if not f.has("home"):
+		f["home"] = f["pos"]
+		f["vel"] = Vector2.ZERO
+		f["ph"] = float(hash(f["cell"]) % 1000)
+		f["high"] = 1.3
+	var home: Vector3 = f["home"]
 	var at := int(f["at"])
 	if at > 0 and d.time_limit > 0.0:
 		f["left"] = float(f["left"]) - delta
@@ -239,9 +240,31 @@ func _wisp_tick(f: Dictionary, delta: float, pp: Vector3) -> void:
 			_say("%s вернулся на место" % d.title, 2.0)
 			_wisp_go(f, 0)
 			return
-	if Vector2(pp.x - root.position.x, pp.z - root.position.z).length() > 1.9 or absf(pp.y - root.position.y) > 3.0:
+	f["grace"] = maxf(0.0, float(f.get("grace", 0.0)) - delta)
+	f["rest"] = maxf(0.0, float(f.get("rest", 0.0)) - delta)
+	var pos := Vector2(root.position.x, root.position.z)
+	var hero := Vector2(pp.x, pp.z)
+	var level := absf(pp.y - root.position.y) < 3.0
+	var dist := pos.distance_to(hero)
+	# поймала (на первом месте достаточно подойти)
+	if level and float(f["grace"]) <= 0.0 and dist < (maxf(d.dodge_dist, d.catch_dist) if at == 0 else d.catch_dist):
+		_wisp_caught(f)
 		return
-	_burst(root.position + Vector3(0, 1.3, 0), d.color, 10, 3.0)
+	if at > 0 and level and not f.has("to") and float(f["rest"]) <= 0.0 and int(f.get("dodged", 0)) < d.dodges and dist < d.dodge_dist:
+		_wisp_dodge(f, pos, hero)
+	_wisp_fly(f, delta, pos, hero)
+	# мерцание: мягкие вспышки, у каждого огонька свой ход
+	var body: Node3D = f["body"]
+	var pulse := pow(0.5 + 0.5 * sin(_t * 2.6 + float(f["ph"]) + 1.3 * sin(_t * 0.9)), 1.5)
+	body.scale = Vector3.ONE * (1.0 - 0.55 * d.blink * (1.0 - pulse))
+	if is_instance_valid(f.get("lamp")):
+		(f["lamp"] as OmniLight3D).light_energy = 1.6 * (1.0 - 0.85 * d.blink * (1.0 - pulse))
+	body.rotation.y += delta * (1.5 + (f["vel"] as Vector2).length() * 0.4)
+
+func _wisp_caught(f: Dictionary) -> void:
+	var d: FindDef = f["def"]
+	var at := int(f["at"])
+	_burst((f["body"] as Node3D).global_position, d.color, 10, 3.0)
 	if at + 1 >= (f["path"] as Array).size():
 		_find_solved(f)
 		return
@@ -249,6 +272,95 @@ func _wisp_tick(f: Dictionary, delta: float, pp: Vector3) -> void:
 		_say("Огонёк зовёт за собой. Догоняй!", 2.5, d.color)
 	f["left"] = d.time_limit
 	_wisp_go(f, at + 1)
+
+# отскок от героя вбок. Только туда, где можно пробежать; некуда — значит, загнала в угол
+func _wisp_dodge(f: Dictionary, pos: Vector2, hero: Vector2) -> void:
+	var d: FindDef = f["def"]
+	var home: Vector3 = f["home"]
+	var hc := _cell_of(home)
+	var away := (pos - hero).angle()
+	var side := 1.0 if randf() < 0.5 else -1.0
+	for t in 14:
+		var q := pos + Vector2.from_angle(away + side * randf_range(0.3, 1.3)) * d.dodge_len * randf_range(0.75, 1.1)
+		side = -side
+		var p := Vector3(q.x, 0, q.y)
+		var c := _cell_of(p)
+		if q.distance_to(Vector2(home.x, home.z)) > d.dodge_len * 1.6 or not _find_free(c) or not _find_clear(hc, c):
+			continue
+		p.y = _surf_h(p)
+		f["to"] = p
+		f["dash"] = true
+		f["dodged"] = int(f.get("dodged", 0)) + 1
+		_burst((f["body"] as Node3D).global_position, d.color, 4, 2.0)
+		return
+
+func _wisp_fly(f: Dictionary, delta: float, pos: Vector2, hero: Vector2) -> void:
+	var d: FindDef = f["def"]
+	var root: Node3D = f["node"]
+	var vel: Vector2 = f["vel"]
+	var ph: float = f["ph"]
+	var t := _t + ph
+	var dash := bool(f.get("dash", false))
+	var goal: Vector2
+	var speed := d.fly_speed
+	var grip := 7.0      # как быстро меняет скорость: меньше — плавнее
+	var turn := 0.0
+	var high := 1.3 + 0.35 * sin(t * 1.7) + 0.2 * sin(t * 3.9)
+	if f.has("to"):
+		var to: Vector3 = f["to"]
+		goal = Vector2(to.x, to.z)
+		var left := pos.distance_to(goal)
+		if left < 0.7:
+			f.erase("to")
+			f.erase("dash")
+			f.erase("loop")
+			f["home"] = to
+			if dash:
+				f["rest"] = d.rest
+		elif dash:
+			speed *= 1.7
+			grip = 14.0
+			turn = 0.4 * d.wobble * sin(t * 9.0)
+		else:
+			# герой рядом — не дурачится: облетает его и уходит, петлять начинает, когда оторвался
+			var gap := pos.distance_to(hero)
+			var calm := clampf((gap - 1.5) / 3.0, 0.0, 1.0)
+			# чем ближе место, тем прямее: иначе кружил бы около него
+			var k := d.wobble * clampf((left - 1.0) / 4.0, 0.0, 1.0) * (0.5 + 0.5 * calm)
+			turn = k * (1.2 * sin(t * 2.3) + 0.5 * sin(t * 5.1 + 1.0))
+			var front := angle_difference((goal - pos).angle(), (hero - pos).angle())   # герой на пути — в обход с дальней от него стороны
+			if absf(front) < 1.6:
+				turn -= (1.0 if front >= 0.0 else -1.0) * (1.6 - absf(front)) * (1.0 - calm)
+			speed *= 1.0 + 0.25 * (1.0 - calm) + d.jerk * calm * (0.55 * sin(t * 3.1) + 0.35 * sin(t * 7.3))
+			high += k * (0.9 + 0.8 * sin(t * 1.9 + 2.0))
+			if f.has("loop"):
+				f["loop"] = float(f["loop"]) + delta / 0.75
+				turn += float(f["loop"]) * TAU * float(f["loop_side"])
+				if float(f["loop"]) >= 1.0:
+					f.erase("loop")
+			elif left > 5.0 and calm >= 1.0 and randf() < delta * 0.7 * d.wobble:
+				f["loop"] = 0.0
+				f["loop_side"] = 1.0 if randf() < 0.5 else -1.0
+			elif left > 2.5:
+				# дерево или камень на пути — облетает сбоку
+				var ahead := pos + (goal - pos).normalized() * 2.0
+				if String(surf_props.get(_cell_of(Vector3(ahead.x, 0, ahead.y)), "")) in ["tree", "rock"]:
+					turn += 1.1 if fmod(ph, 2.0) < 1.0 else -1.1
+	else:
+		# на месте: кружит неровными восьмёрками, на передышке почти висит
+		var home: Vector3 = f["home"]
+		var r := d.hover * (0.25 if float(f["rest"]) > 0.0 else 1.0)
+		goal = Vector2(home.x, home.z) + Vector2(sin(t * 1.3) + 0.45 * sin(t * 2.9), cos(t * 1.7) + 0.4 * sin(t * 3.7 + 1.0)) * r * 0.7
+		speed = minf(d.fly_speed * 0.6, pos.distance_to(goal) * 2.5)
+		grip = 5.0
+	vel = vel.lerp((goal - pos).normalized().rotated(turn) * speed, 1.0 - exp(-delta * grip))
+	f["vel"] = vel
+	pos += vel * delta
+	var ground := _surf_raw(pos.x, pos.y)
+	# над землёй плывёт, а не повторяет каждую ступеньку, но под землю не уходит
+	root.position = Vector3(pos.x, maxf(ground, lerpf(root.position.y, ground, 1.0 - exp(-delta * 6.0))), pos.y)
+	f["high"] = lerpf(float(f["high"]), high, 1.0 - exp(-delta * 4.0))
+	(f["body"] as Node3D).position.y = maxf(0.5, float(f["high"]))
 
 # ── камни ──
 func _find_stones(f: Dictionary) -> void:
