@@ -704,7 +704,7 @@ func _interact_text(it: Dictionary) -> String:
 			return "[E] Собрать: %s" % (md.title if md != null else String(it["mat"]))
 		"mount": return "[E] Сесть на птицу"
 		"car": return String(call("_car_text"))
-		"car_fix": return "[E] Выйти  ·  [F] " + ("Поставить на колёса" if bool(call("_car_flipped")) else "Вытащить машину")
+		"car_fix": return "[E] Выйти  ·  [F] " + "Поставить на колёса"
 		"cave":
 			var cl: Dictionary = it["loc"]
 			var fl := (cl["levels"] as Array).size() if not (cl["levels"] as Array).is_empty() else int(cl["floors"])
@@ -890,7 +890,7 @@ func _interact() -> void:
 		"mount":
 			_mount_toggle()
 		"car":
-			call("_car_fix" if bool(call("_car_flipped")) else "_car_toggle")
+			call("_car_fix" if bool(call("_car_bad")) else "_car_toggle")
 		"car_fix":
 			call("_car_toggle")   # за рулём E — всегда выйти, на колёса — F
 		"wshrine":

@@ -35,6 +35,7 @@ var _v_prev := Vector3.ZERO
 var _f_prev := Vector3.ZERO
 var _seen_a := Transform3D()   # два последних положения: кадр рисуется между ними
 var _seen_b := Transform3D()
+var _put: Array = []    # куда перенести в ближайшем шаге: [Transform3D]
 var _fresh := 3         # первые кадры после переноса удары не считать
 
 func setup(d: CarDef) -> void:
@@ -88,8 +89,10 @@ func _physics_process(_dt: float) -> void:
 func view() -> Transform3D:
 	return _seen_a.interpolate_with(_seen_b, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
 
-## поставить в точку без скорости
+## Поставить в точку без скорости. Клавиша приходит между шагами физики, и Jolt тут же возвращает узел туда, где тело
+## было, — поэтому перенос повторяется внутри шага, в _integrate_forces.
 func place(xf: Transform3D) -> void:
+	_put = [xf]
 	global_transform = xf
 	_seen_a = xf
 	_seen_b = xf
@@ -142,6 +145,13 @@ func _gear_pick(uphill: float, vabs: float) -> void:
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if def == null or wheels.is_empty():
 		return
+	if not _put.is_empty():
+		st.transform = _put[0]
+		st.linear_velocity = Vector3.ZERO
+		st.angular_velocity = Vector3.ZERO
+		_seen_a = _put[0]
+		_seen_b = _put[0]
+		_put = []
 	var dt := st.step
 	var xf := st.transform
 	var up := xf.basis.y

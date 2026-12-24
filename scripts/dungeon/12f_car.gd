@@ -16,6 +16,7 @@ var _car_hot_t := 0.0
 var _car_good := Transform3D()    # последнее место, где она уверенно ехала: сюда её вытаскивает
 var _car_good_t := 0.0
 var _car_stuck := 0.0
+var _car_stuck_at := Vector3.ZERO
 var _car_sunk := 0.0
 var _car_yaw := 0.0
 var _car_orb := 0.0               # orb_yaw/orb_pitch, какими их оставила машина: отличаются — крутят мышью
@@ -27,6 +28,7 @@ var _car_tip_t := 0.0             # сколько секунд почти не 
 var _car_fix_t := -100.0          # когда и где поставили на колёса в прошлый раз
 var _car_fix_at := Vector3.ZERO
 var _car_fix_n := 0
+var _car_trail: Array[Transform3D] = []   # где машина спокойно ехала: свежие в конце, через 3 м
 var _car_held := false            # игра на паузе: машина замерла
 var _car_v := [Vector3.ZERO, Vector3.ZERO]
 var _car_lamps := false
@@ -360,71 +362,127 @@ func _car_leave(front: Vector2i, dir: Vector2i) -> void:
 func _car_flipped() -> bool:
 	return is_instance_valid(car) and ((car.global_basis.y.y < 0.6 and car.linear_velocity.length() < 3.0) or _car_tip_t > 1.0)
 
+# самой уже не уехать: перевернулась, упёрлась, повисла на краю
+func _car_bad() -> bool:
+	return is_instance_valid(car) and (_car_flipped() or _car_stuck > 1.5 or (car.linear_velocity.length() < 1.0 and (car.on_ground < 3 or car.global_basis.y.y < 0.7)))
+
 func _car_prompt() -> Dictionary:
-	return {"kind": "car_fix", "pos": player.global_position} if _car_flipped() or _car_stuck > 2.5 else {}
+	return {"kind": "car_fix", "pos": player.global_position} if _car_bad() else {}
 
 func _car_text() -> String:
-	return "[E] Поставить машину на колёса" if _car_flipped() else "[E] Сесть за руль"
+	return "[E] Поставить машину на колёса" if _car_bad() else "[E] Сесть за руль"
 
 func _car_fix() -> void:
 	if not is_instance_valid(car):
 		return
-	# второй раз подряд на том же месте — значит, там не стоит: берём дальше
-	var again := _t - _car_fix_t < 15.0 and car.global_position.distance_to(_car_fix_at) < 6.0
+	# второй раз подряд — значит, на прошлом месте не вышло: берём дальше
+	var again := _t - _car_fix_t < 20.0 and car.global_position.distance_to(_car_fix_at) < 12.0
 	_car_fix_n = _car_fix_n + 1 if again else 0
-	var least := 3.0 * float(_car_fix_n)
+	var least := 4.0 * float(_car_fix_n)
 	if not _car_flipped():
-		least = maxf(least, 3.0)   # на колёсах, но застряла: на том же месте толку нет
+		least = maxf(least, 3.0)   # на колёсах, но не едет: на том же месте толку нет
+	var from := car.global_position
 	var xf := _car_fix_spot(least)
 	_car_fix_t = _t
 	_car_fix_at = xf.origin
 	car.place(xf)
-	car.hit_dv = 0.0
 	_car_stuck = 0.0
 	_car_tip_t = 0.0
+	_car_yaw = car.global_rotation.y
+	_car_mouse = 10.0
+	Audio.play("land", xf.origin)
+	var far := from.distance_to(xf.origin)
+	_say("Машина на колёсах" if far < 8.0 else "Машина на колёсах, %d м отсюда" % int(far), 1.6)
 
-# ближайшее место, где машина встанет на все четыре колеса и ничего не заденет
+# Куда поставить. По очереди: ровное место рядом → свой след (там она уже проехала) → место похуже, но подальше → дорога → старт.
+# Каждое проверено: четыре колеса на земле, кузов ничего не задевает, вперёд есть куда ехать.
 func _car_fix_spot(least: float) -> Transform3D:
 	var c := _car_mid()
 	var f := -car.global_basis.z
 	if Vector2(f.x, f.z).length() < 0.4:
 		f = car.global_basis.y   # стоит на носу или на корме
 	var yaw := atan2(-f.x, -f.z)
-	var r := least
-	while r < least + 16.0:
-		var n := 1 if r < 0.1 else 12
-		for turn: float in [0.0, PI * 0.25, -PI * 0.25, PI * 0.5]:
-			for i in n:
-				var a := yaw + TAU * float(i) / float(n)
-				var xf := _car_on_ground(c + Vector3(sin(a), 0, cos(a)) * r, yaw + turn)
-				if _car_fits(xf):
-					return xf
-		r += 1.0
-	return _car_good if _car_fits(_car_good) else _car_place_near(_cell_of(c))
+	var got := _car_ring(c, yaw, least, least + 7.0, 1.0)
+	if got.is_empty():
+		for i in range(_car_trail.size() - 1, -1, -1):
+			var o := _car_trail[i].origin
+			if Vector2(o.x - c.x, o.z - c.z).length() >= maxf(least, 3.0):
+				got = _car_try(o, _car_trail[i].basis.get_euler().y, 0.75)
+				if not got.is_empty():
+					break
+	if got.is_empty():
+		got = _car_ring(c, yaw, least, least + 40.0, 0.75)
+	if got.is_empty():
+		var pts: Array[Vector2] = []
+		for ml: PackedVector2Array in mount_roads:
+			for q: Vector2 in ml:
+				pts.append(q)
+		pts.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(Vector2(c.x, c.z)) < b.distance_squared_to(Vector2(c.x, c.z)))
+		for i in mini(pts.size(), 60):
+			got = _car_try(Vector3(pts[i].x, 0, pts[i].y), yaw, 0.75) if pts[i].distance_to(Vector2(c.x, c.z)) >= least else []
+			if not got.is_empty():
+				break
+	return got[0] if not got.is_empty() else _car_place_near(start_cell)
 
-func _car_fits(xf: Transform3D) -> bool:
-	var o := xf.origin
-	if not _inb(int(o.x / CELL) - 3, int(o.z / CELL) - 3) or not _inb(int(o.x / CELL) + 3, int(o.z / CELL) + 3) or xf.basis.y.y < 0.85:
+func _car_ring(c: Vector3, yaw: float, r0: float, r1: float, soft: float) -> Array:
+	var r := r0
+	while r < r1:
+		var n := 1 if r < 0.1 else (12 if r < 12.0 else 20)
+		for i in n:
+			var a := yaw + TAU * float(i) / float(n)
+			var got := _car_try(c + Vector3(sin(a), 0, cos(a)) * r, yaw, soft)
+			if not got.is_empty():
+				return got
+		r += 1.0 if r < 12.0 else 2.0
+	return []
+
+# место в точке p, носом поближе к yaw; пусто — не встанет
+func _car_try(p: Vector3, yaw: float, soft: float) -> Array:
+	var cell := _cell_of(p)
+	if not _inb(cell.x - 4, cell.y - 4) or not _inb(cell.x + 4, cell.y + 4):
+		return []
+	for t: float in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0]:
+		var xf := _car_on_ground(p, yaw + t * PI * 0.25)
+		if _car_fits(xf, soft):
+			return [xf]
+	return []
+
+# soft 1 — ровно и просторно, меньше — годится место похуже
+func _car_fits(xf: Transform3D, soft: float) -> bool:
+	if xf.basis.y.y < 0.88 * lerpf(1.0, soft, 0.6):
 		return false
 	# земля под колёсами и под днищем — почти плоскость
 	for x: float in [-0.75, 0.0, 0.75]:
 		for z: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
 			var p := xf * Vector3(x, 0, z)
 			var over := _surf_raw(p.x, p.z) - p.y
-			if over > 0.22 or (over < -0.5 and x != 0.0) or _car_water(p) > p.y + 0.3:
+			if over > 0.22 or (over < -0.45 and x != 0.0) or _car_water(p) > p.y + 0.3:
 				return false
 	# обочина не обрывается
 	for q: Vector3 in [Vector3(-1.9, 0, 0), Vector3(1.9, 0, 0), Vector3(0, 0, -2.8), Vector3(0, 0, 2.8)]:
 		var p := xf * q
-		if _surf_raw(p.x, p.z) < p.y - 1.5:
+		if _surf_raw(p.x, p.z) < p.y - 1.4 / soft:
 			return false
+	# впереди шесть метров, по которым можно ехать
+	var f := Vector3(-xf.basis.z.x, 0, -xf.basis.z.z).normalized()
+	var h0 := _surf_raw(xf.origin.x + f.x * 1.6, xf.origin.z + f.z * 1.6)
+	for i in range(1, 7):
+		var q := xf.origin + f * (1.6 + float(i) * 0.75)
+		var h := _surf_raw(q.x, q.z)
+		if h - h0 > 0.45 or h0 - h > 0.75 or _car_water(Vector3(q.x, h, q.z)) > h + 0.4:
+			return false
+		h0 = h
+	var sp := player.get_world_3d().direct_space_state
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.9, 1.35, 3.8)
 	var sh := PhysicsShapeQueryParameters3D.new()
 	sh.shape = box
 	sh.transform = xf * Transform3D(Basis(), Vector3(0, 1.2, 0))
 	sh.exclude = [car.get_rid(), player.get_rid()] if driving else [car.get_rid()]
-	return player.get_world_3d().direct_space_state.intersect_shape(sh, 1).is_empty()
+	if not sp.intersect_shape(sh, 1).is_empty():
+		return false
+	var a := xf * Vector3(0, 1.0, -1.7)
+	return _car_ray(a, xf * Vector3(0, 1.2, -5.5)).is_empty()
 
 # ───── ШАГ ФИЗИКИ ─────
 
@@ -460,6 +518,10 @@ func _car_step(delta: float) -> void:
 	if _car_good_t > 1.0 and car.on_ground == 4 and car.global_basis.y.y > 0.88 and car.wet <= 0.0 and absf(car.speed) > 1.0:
 		_car_good_t = 0.0
 		_car_good = car.global_transform.translated(Vector3(0, 0.1, 0))
+		if _car_trail.is_empty() or _car_trail[-1].origin.distance_to(_car_good.origin) > 3.0:
+			_car_trail.append(_car_good)
+			if _car_trail.size() > 60:
+				_car_trail.pop_front()
 
 # вместо ходьбы (зовётся из _move_player)
 func _car_drive(delta: float) -> void:
@@ -480,10 +542,11 @@ func _car_drive(delta: float) -> void:
 	player.global_position = car.global_transform * CarLook.EYE - Vector3(0, 0.7, 0)
 	fall_peak = player.global_position.y
 	# застряла: газ есть, хода нет
-	if absf(car.gas) > 0.5 and car.linear_velocity.length() < 0.4:
-		_car_stuck += delta
-	elif car.linear_velocity.length() > 1.0:
+	if car.global_position.distance_to(_car_stuck_at) > 1.5:
+		_car_stuck_at = car.global_position
 		_car_stuck = 0.0
+	elif absf(car.gas) > 0.5:
+		_car_stuck += delta
 	# вода глубже брода: мотор глохнет, через пару секунд вытягивает на берег
 	car.dead = car.wet > d.ford
 	if car.dead:
@@ -610,8 +673,12 @@ func _car_set_lamps(on: bool) -> void:
 		car_look.set_lamps(on)
 
 func _car_key(k: Key) -> void:
-	if k == KEY_F and driving and not _car_prompt().is_empty():
-		_car_fix()
+	if k == KEY_F and driving:
+		# F работает всегда, а не только когда машина сама решила, что застряла
+		if car.linear_velocity.length() > 6.0 and car.global_basis.y.y > 0.6:
+			_say("Сначала притормози", 1.0)
+		else:
+			_car_fix()
 	if k == KEY_L and driving:
 		_car_lamps_own = true
 		_car_set_lamps(not _car_lamps)
