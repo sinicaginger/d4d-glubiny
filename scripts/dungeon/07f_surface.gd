@@ -170,6 +170,8 @@ func _build_surface() -> void:
 	var wild := wild_cell.x >= 0 and wild_now and cave_from.x < 0   # герой в этом мире впервые
 	if wild:
 		start_cell = wild_cell
+	elif cave_from.x < 0:
+		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
 	_surf_water()
 	_surf_clouds()
 	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
@@ -2455,10 +2457,11 @@ func _hot_dir_files() -> Array:
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
-	if DirAccess.dir_exists_absolute("res://config/finds/"):   # находки (12e_finds.gd)
-		for f: String in DirAccess.get_files_at("res://config/finds/"):
-			if f.ends_with(".tres"):
-				out.append("res://config/finds/" + f)
+	for dir: String in ["res://config/finds/", "res://config/shelters/"]:   # находки (12e_finds.gd) и приюты (12i_shelters.gd)
+		if DirAccess.dir_exists_absolute(dir):
+			for f: String in DirAccess.get_files_at(dir):
+				if f.ends_with(".tres"):
+					out.append(dir + f)
 	return out
 
 # путь → отпечаток

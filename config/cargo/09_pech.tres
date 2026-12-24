@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Чугунная печка"
+ask = "Маленькая, а весит как большая. «{to}» мёрзнет вторую зиму. На машине было бы проще."
+thanks = "Поставим у стены. Нет, у другой. Да хоть посреди дома, лишь бы грела!"
+thanks_bad = "Дверца отвалилась. Ничего, жар есть жар."
+to = "shelter"
+share = 0.7
+kg = 26.0
+fragile = 0.3
+wet = 0.5
+gold = 50
+size = Vector3(0.6, 0.7, 0.5)
+color = Color(0.2, 0.2, 0.22, 1)
+band = Color(0.45, 0.42, 0.4, 1)

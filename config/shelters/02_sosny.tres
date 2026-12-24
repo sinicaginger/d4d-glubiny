@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Приют у трёх сосен"
+keeper = "Старый Ефим"
+hello = "Сосны две. Третью унесло, а название осталось. Чаю?"
+first = "Огонь! А я уж думал, про меня забыли. Сосны, и те забыли."
+notes = Array[String](["{side} виден зелёный флаг. Под ним крыша.", "{far} пахнет хвоей и печным дымом."])
+color = Color(0.35, 0.75, 0.45, 1)
+wall = Color(0.48, 0.36, 0.25, 1)
+roof = Color(0.25, 0.33, 0.25, 1)
+cloth = Color(0.3, 0.42, 0.3, 1)
+mast = 15.0

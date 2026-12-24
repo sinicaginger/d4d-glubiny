@@ -14,7 +14,7 @@ extends Resource
 @export_multiline var thanks_bad := ""
 
 @export_group("Куда и когда")
-## куда нести: village — в другую деревню, tower — к вышке, или любой вид отметки на карте (cave, captured …)
+## куда нести: village — в другую деревню, shelter — в приют (config/shelters), tower — к вышке, или любой вид отметки на карте (cave, captured …)
 @export var to := "village"
 ## как часто предлагают по сравнению с другими грузами (0 — сам не предлагается, только по сюжету)
 @export_range(0.0, 10.0, 0.1) var share := 1.0

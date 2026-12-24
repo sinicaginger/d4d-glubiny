@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Пчелиный приют"
+keeper = "Пасечник Лука"
+hello = "Не маши руками, они этого не любят. Пчёлы остались, значит, и мы ещё останемся."
+first = "Зажигай, зажигай. Пчёлам нравится, когда тепло. Мне тоже."
+notes = Array[String](["{side} жёлтый флаг, и воздух там гудит.", "{far} пахнет мёдом."])
+color = Color(1.0, 0.82, 0.25, 1)
+wall = Color(0.72, 0.6, 0.38, 1)
+roof = Color(0.5, 0.36, 0.18, 1)
+cloth = Color(0.75, 0.6, 0.3, 1)
+mast = 14.0
