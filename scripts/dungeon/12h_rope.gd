@@ -5,6 +5,7 @@ extends "res://scripts/dungeon/12f_car.gd"
 
 const ROPE_FILE := "res://config/rope.tres"
 const ROPE_STEP := 0.25        # шаг, с которым щупаем землю впереди, м
+const ROPE_KICK := 0.7         # сколько длится прыжок от стены, с
 const ROPE_HAND := 0.55        # руки выше середины героя, м
 
 var ropes: Array[RopeLine] = []
@@ -19,12 +20,16 @@ var _rope_wall := Vector3.ZERO # стена под ногами (нормаль)
 var _rope_up := false          # лезет вверх (выносливость не возвращается)
 var _rope_cd := 0.0
 var _rope_blocked := 0.0
+var _rope_kick_t := 0.0        # летит, оттолкнувшись от стены
+var _rope_was := INF           # самая короткая нить до рук за этот подъём
 var _rope_say_t := 0.0
+var _rope_help_t := 25.0       # сколько ещё показывать все клавиши (первые секунды на верёвке), потом только «Отпустить»
 var _rope_climb_from := Vector3.ZERO
 var _rope_climb_to := Vector3.ZERO
 var _rope_climb_t := 0.0
 var _rope_plan := {}           # куда сейчас можно повесить: {ok, up, anchor, lip, out, h, why, terrain}
 var _rope_plan_t := 0.0
+var _rope_thrown := Vector3.ZERO # откуда закинут крюк
 var _rope_ring: MeshInstance3D
 var _rope_hot_t := 0.0
 var _rope_md := ""
@@ -128,6 +133,8 @@ func _rope_scan(p: Vector3, d: Vector3, reach_up: float, reach_down: float) -> D
 			var lip: Vector3 = at.call(l)
 			var ap := lip - d * 0.9
 			ap.y = _rope_gy(ap.x, ap.z, lip.y + 1.5) + 0.05
+			if ap.y < lip.y - 1.0:
+				return {}
 			return {"ok": true, "up": false, "anchor": ap, "lip": lip, "out": d, "h": h, "why": "", "terrain": true}
 	return {}
 
@@ -185,6 +192,7 @@ func _rope_spawn(a: Vector3, out: Vector3, hook: bool) -> RopeLine:
 	r.ignore = _rope_ignore()
 	if surface:
 		r.floor_at = func(p: Vector3) -> float: return _surf_raw(p.x, p.z)
+		r.seen_at = func(p: Vector3) -> float: return _sg_h(p.x, p.z) if sg_on else _surf_h(p)
 	ropes.append(r)
 	return r
 
@@ -277,7 +285,7 @@ func _rope_give() -> void:
 func _rope_prompt() -> Dictionary:
 	if rope_on:
 		return {"kind": "rope_hold", "pos": player.global_position}
-	if not _rope_works() or riding or swimming_now() or _rope_cd > 0.0:
+	if not _rope_works() or riding or _rope_cd > 0.0:
 		return {}
 	var p := player.global_position + Vector3(0, 0.2, 0)
 	var best: RopeLine = null
@@ -299,12 +307,11 @@ func _rope_prompt() -> Dictionary:
 		return {}
 	return {"kind": "rope_plan", "pos": p, "plan": _rope_plan}
 
-func swimming_now() -> bool:
-	return get("swimming") == true
-
 func _rope_text(it: Dictionary) -> String:
 	match String(it["kind"]):
 		"rope_hold":
+			if _rope_help_t <= 0.0:
+				return "[E] Отпустить"
 			return "W / S — вверх, вниз  ·  Shift+S — съехать  ·  A / D — вбок  ·  Пробел — оттолкнуться  ·  [E] Отпустить"
 		"rope":
 			var r: RopeLine = it["rope"]
@@ -364,18 +371,19 @@ func _rope_grab(r: RopeLine) -> void:
 	if r == null or not is_instance_valid(r) or r.flying or riding or driving:
 		return
 	var hand := player.global_position + Vector3(0, ROPE_HAND, 0)
-	var i := int(r.nearest(hand)[0])
 	_rope_cur = r
 	rope_on = true
 	sitting = false
 	set("wall_on", false)
 	set("surfing", false)
-	# руки не выше, чем до них реально дотягивается нить
-	_rope_len = clampf(maxf(float(i) * r.seg, RopeLine.path_len(_rope_hull(r.anchor, hand))), 0.5, r.length - 0.2)
+	r.tail_pin = Vector3.INF
+	_rope_len = clampf(RopeLine.path_len(_rope_hull(r.anchor, hand)), 0.5, r.length - 0.2)   # сразу натянута
 	_rope_v = Vector3(player.velocity.x, clampf(vel_y, -6.0, 3.0), player.velocity.z) * 0.6
 	_rope_wall = Vector3.ZERO
 	_rope_climb_t = 0.0
+	_rope_kick_t = 0.0
 	_rope_blocked = 0.0
+	_rope_was = INF
 	knock = Vector3.ZERO
 	jump_buf = 0.0
 	r.wake()
@@ -431,6 +439,8 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 			if _rope_at_top(r):
 				_rope_release(false)
 				was_floor = true
+			else:
+				_rope_len = RopeLine.path_len(_rope_hull(r.anchor, np + Vector3(0, ROPE_HAND, 0)))
 		return true
 	var hand := p + Vector3(0, ROPE_HAND, 0)
 	var on := player.is_on_floor()
@@ -450,7 +460,8 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 			_rope_len += rd.up_speed * 0.8 * delta   # сил нет — сползает
 			_rope_hint("Нет сил лезть: повиси на месте, отдохни")
 	elif down:
-		_rope_len += (rd.slide_speed if Input.is_physical_key_pressed(KEY_SHIFT) else rd.down_speed) * delta
+		_rope_len += (rd.slide_speed if _rope_kick_t > 0.0 or Input.is_physical_key_pressed(KEY_SHIFT) else rd.down_speed) * delta
+		_rope_len = minf(_rope_len, total + 0.5)      # лишнего не травит: иначе за краем падаешь на слабине
 		if on:
 			_rope_len = maxf(_rope_len, total + 0.4)
 	if on and not up:
@@ -459,7 +470,7 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 		_rope_len = r.length - 0.2
 		if down and not on:
 			_rope_hint("Верёвка кончилась. До земли %.0f м" % maxf(0.0, p.y - 0.9 - _rope_gy(p.x, p.z, p.y)))
-	_rope_len = maxf(_rope_len, 0.4)
+	_rope_len = maxf(_rope_len, maxf(0.4, total - 0.6))
 	# ── скорость
 	var side := Vector3(cos(orb_yaw), 0, -sin(orb_yaw)) if _orbit_on() else player.global_transform.basis.x
 	side = Vector3(side.x, 0, side.z).normalized()
@@ -470,6 +481,10 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 		elif up and total - last > 0.1 or up and hold.y < hand.y + 0.4:
 			want -= r.out * 2.2
 		_rope_v = Vector3(want.x, -1.0, want.z)
+		if jump_buf > 0.0 and not _rope_at_top(r):
+			_rope_v = r.out * rd.kick + Vector3(want.x, 2.5, want.z)
+			_rope_kick_t = ROPE_KICK   # с уступа — прыжок от скалы
+			Audio.play("jump", p)
 		jump_buf = 0.0
 		# дошла до верха — отпускаем верёвку; встала внизу и жмёшь вниз — тоже
 		if up and _rope_at_top(r) and Vector2(p.x - r.anchor.x, p.z - r.anchor.z).length() < 1.3:
@@ -481,8 +496,8 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 				_rope_release(false)
 				return true
 	else:
-		_rope_v.y -= CFG.gravity * delta
-		if _rope_wall != Vector3.ZERO:
+		_rope_v.y -= CFG.gravity * delta * (0.35 if _rope_kick_t > 0.0 else 1.0)
+		if _rope_wall != Vector3.ZERO and _rope_kick_t <= 0.0:
 			# ноги упираются в стену: шаги вбок, без команды — стоит крепко
 			var along := _rope_wall.cross(Vector3.UP).normalized()
 			if along.dot(side) < 0.0:
@@ -495,14 +510,20 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 		if jump_buf > 0.0:
 			jump_buf = 0.0
 			if _rope_wall != Vector3.ZERO:
-				_rope_v += _rope_wall * rd.kick + Vector3(0, 0.8, 0)
+				_rope_v = _rope_wall * rd.kick + side * move_in.x * rd.wall_side + Vector3(0, 0.8, 0)
+				_rope_kick_t = ROPE_KICK
 				_rope_wall = Vector3.ZERO
 				Audio.play("jump", p)
 	# ── нить не растягивается
 	var free := _rope_len - (total - last)
+	if _rope_kick_t > 0.0:   # оттолкнулась: нить на миг ослабла, герой отлетает дугой
+		free += 1.6 * _rope_kick_t / ROPE_KICK
+		_rope_kick_t -= delta
 	var np := hand + _rope_v * delta
 	if free < 0.15:
-		np = RopeLine.along(hull, _rope_len) if not on or up else np
+		if not on or up:
+			np = RopeLine.along(hull, _rope_len)
+			_rope_v = Vector3.ZERO
 	else:
 		var to := np - hold
 		if to.length() > free:
@@ -514,6 +535,8 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 	var mv := ((np - hand) / maxf(delta, 0.001)).limit_length(16.0)
 	player.velocity = mv
 	player.move_and_slide()
+	# застряла на выступе — скорость не копится
+	_rope_v = _rope_v.limit_length(player.global_position.distance_to(p) / maxf(delta, 0.001) + 1.5)
 	_rope_wall = Vector3.ZERO
 	for i in player.get_slide_collision_count():
 		var n := player.get_slide_collision(i).get_normal()
@@ -531,12 +554,18 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 	# ── упёрлась в край: перелезть
 	var moved := player.global_position.distance_to(p)
 	if up and _rope_up:
-		_rope_blocked = _rope_blocked + delta if moved < rd.up_speed * delta * 0.35 else 0.0
+		# лезет, а ближе к закрепу не становится
+		if total < _rope_was - 0.02 or _rope_kick_t > 0.0:
+			_rope_was = total
+			_rope_blocked = 0.0
+		else:
+			_rope_blocked += delta
 		if (hull.size() > 2 and last < 0.95 and absf(hull[hull.size() - 3].y - hold.y) < 0.8 * maxf(0.3, Vector2(hull[hull.size() - 3].x - hold.x, hull[hull.size() - 3].z - hold.z).length())) \
 				or _rope_blocked > 0.3:
 			_rope_mantle(hold)
 	else:
 		_rope_blocked = 0.0
+		_rope_was = INF
 	# ── лицом к стене, а в воздухе — к верёвке
 	var face := -_rope_wall if _rope_wall != Vector3.ZERO else Vector3(hold.x - p.x, 0, hold.z - p.z)
 	if on and down:
@@ -564,19 +593,38 @@ func _rope_hold(hand: Vector3) -> void:
 func _rope_mantle(edge: Vector3) -> void:
 	var p := player.global_position
 	var inward := -_rope_cur.out
+	var a := _rope_cur.anchor
+	var to_a := Vector3(a.x - edge.x, 0, a.z - edge.z)
+	var spots: Array[Vector3] = []
 	for k: float in [0.7, 1.0, 1.4]:
-		var q := edge + inward * k
+		spots.append(edge + inward * k)
+		if to_a.length() > k:
+			spots.append(edge + to_a.normalized() * k)
+	if Vector2(a.x - p.x, a.z - p.z).length() < 2.5:
+		spots.append(a)
+	for q: Vector3 in spots:
 		var h := _rope_ray(Vector3(q.x, maxf(edge.y, p.y) + 1.9, q.z), Vector3(q.x, p.y - 1.0, q.z))
 		if h.is_empty() or (h["normal"] as Vector3).y < 0.69:
 			continue
 		var to := (h["position"] as Vector3) + Vector3(0, 0.95, 0)
 		if to.y - p.y > 2.6 or to.y < p.y - 0.4:
 			continue
-		_rope_climb_from = p
-		_rope_climb_to = to
-		_rope_climb_t = 0.45
-		_rope_blocked = 0.0
+		_rope_over(to)
 		return
+	# ровного места нет: застряла под выступом — подтягиваемся через него вдоль верёвки
+	if _rope_blocked > 0.6:
+		var hull := _rope_hull(a, p + Vector3(0, ROPE_HAND, 0))
+		var q := RopeLine.along(hull, maxf(0.0, RopeLine.path_len(hull) - 1.3)) + _rope_cur.out * 0.35
+		q.y = maxf(q.y - ROPE_HAND, _rope_gy(q.x, q.z, maxf(q.y, p.y) + 1.9) + 0.97)
+		if q.y - p.y < 2.8:
+			_rope_over(q)
+
+func _rope_over(to: Vector3) -> void:
+	_rope_climb_from = player.global_position
+	_rope_climb_to = to
+	_rope_climb_t = 0.45
+	_rope_blocked = 0.0
+	_rope_was = INF
 
 func _rope_hint(t: String) -> void:
 	if _rope_say_t <= 0.0:
@@ -614,6 +662,8 @@ func _rope_tick(delta: float) -> void:
 	var rd := _rope_def()
 	_rope_cd = maxf(0.0, _rope_cd - delta)
 	_rope_say_t = maxf(0.0, _rope_say_t - delta)
+	if rope_on:
+		_rope_help_t = maxf(0.0, _rope_help_t - delta)
 	_rope_hot(delta)
 	if not rd.enabled:
 		if rope_on:
@@ -625,7 +675,14 @@ func _rope_tick(delta: float) -> void:
 			ropes.remove_at(i)
 			continue
 		if r.flying:
-			r.tail_pin = player.global_position + Vector3(0, 0.5, 0)
+			_rope_thrown = player.global_position
+		if r.tail_pin != Vector3.INF:
+			# конец закинутой верёвки в руке, пока герой не отошёл и не полез
+			if r.flying or r.grip < 0 and player.global_position.distance_to(_rope_thrown) < 2.0:
+				r.tail_pin = player.global_position + Vector3(0, 0.3, 0) - player.global_transform.basis.z * 0.35
+			else:
+				r.tail_pin = Vector3.INF
+				r.wake()
 		if r.step(delta):
 			_burst(r.anchor, Color(0.7, 0.68, 0.6), 8, 2.0)
 			Audio.play("rope_hook", r.anchor)
@@ -639,7 +696,7 @@ func _rope_tick(delta: float) -> void:
 			_rope_plan = _rope_scan(player.global_position, _look_flat(), far, rd.near + (1.0 if _rope_in_hand() else 0.0))
 			if not _rope_plan.is_empty():
 				for r: RopeLine in ropes:   # тут уже висит
-					if r.anchor.distance_to(_rope_plan["anchor"]) < 1.5:
+					if r.flying or r.anchor.distance_to(_rope_plan["anchor"]) < 1.5:
 						_rope_plan = {}
 						break
 	_rope_mark()

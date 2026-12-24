@@ -464,7 +464,7 @@ func _physics_process(delta: float) -> void:
 	var pn: String = _liq(pc)
 	# глубокая вода на надмире — плывём (game_config «Плавание»): медленнее, выносливость тратится, кончилась — выносит на берег
 	var lvl := float(liquid_lvl.get(pc, -99.0))
-	swimming = CFG.swim_enabled and surface and in_pool and not riding and lvl - _fh(pc) > CFG.swim_depth \
+	swimming = CFG.swim_enabled and surface and in_pool and not riding and not rope_on and lvl - _fh(pc) > CFG.swim_depth \
 			and player.global_position.y - 0.9 < lvl - CFG.swim_depth * 0.5
 	if swimming:
 		spd *= CFG.swim_speed

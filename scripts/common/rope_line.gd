@@ -12,10 +12,12 @@ var length := 25.0
 var pts := PackedVector3Array()
 var ignore: Array[RID] = []    # тела, которых верёвка не замечает (герой)
 var floor_at := Callable()     # высота земли под точкой: спасает точки, оказавшиеся под землёй
+var seen_at := Callable()      # высота видимой земли (по ней рисуем)
+var _gap := PackedFloat32Array()
 var grip := -1                 # точка, которую держит герой; выше неё верёвка натянута по taut
 var grip_pos := Vector3.ZERO
 var taut := PackedVector3Array()
-var tail_pin := Vector3.INF    # пока крюк летит, другой конец в руке
+var tail_pin := Vector3.INF    # другой конец в руке (пока крюк летит и пока герой не отошёл)
 var flying := false
 
 var _old := PackedVector3Array()
@@ -40,6 +42,7 @@ func setup(d: RopeDef, a: Vector3, o: Vector3, is_hook: bool) -> void:
 	var n := maxi(4, int(round(length / d.segment)))
 	seg = length / float(n)
 	pts.resize(n + 1)
+	_gap.resize(n + 1)
 	_mi = MeshInstance3D.new()
 	_mi.mesh = _mesh
 	_mi.top_level = true
@@ -146,7 +149,6 @@ func step(dt: float) -> bool:
 		anchor = _fly_a.lerp(_fly_b, k) + Vector3.UP * sin(k * PI) * _fly_up
 		if k >= 1.0:
 			flying = false
-			tail_pin = Vector3.INF
 			landed = true
 			wake()
 		_tip_place()
@@ -214,10 +216,11 @@ func step(dt: float) -> bool:
 				var hp: Vector3 = h["position"]
 				var rest := pts[i] - hp
 				rest -= nn * minf(0.0, rest.dot(nn))   # остаток пути — вдоль поверхности
-				pts[i] = hp + nn * r + rest * (1.0 - def.friction)
+				var fr := def.friction if nn.y > 0.8 else def.friction * 0.1   # на круче почти не держится — сползает до низа
+				pts[i] = hp + nn * r + rest * (1.0 - fr)
 				var v := pts[i] - a
 				v -= nn * v.dot(nn)
-				a = pts[i] - v * (1.0 - def.friction)
+				a = pts[i] - v * (1.0 - fr)
 		if floor_at.is_valid():
 			var gy: float = floor_at.call(pts[i])
 			if pts[i].y < gy - 0.02:
@@ -235,8 +238,8 @@ func step(dt: float) -> bool:
 	for i in first:
 		_old[i] = pts[i]
 	_still = _still + dt if mx < 0.00002 else 0.0
-	if _still > 0.6:
-		_awake = 0.0
+	if _still > 0.6 or _awake < dt:
+		_awake = 0.0   # дальше не считается: рисуется последний раз, уже начисто
 	_draw()
 	return landed
 
@@ -266,6 +269,14 @@ func _draw() -> void:
 	var k := 0
 	for i in n:
 		var t := pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]
+		# видимый камень местами выступает из-под столкновений: рисуем верёвку поверх него
+		var c := pts[i]
+		if seen_at.is_valid() and i != grip:
+			var o := 0.0
+			while o < 1.2 and float(seen_at.call(pts[i] + out * o)) > pts[i].y - def.thickness:
+				o += 0.12
+			_gap[i] = lerpf(_gap[i], (o + 0.1 if o > 0.0 else 0.0) if o < 1.2 else 0.0, 0.3 if is_awake() else 1.0)
+			c += out * _gap[i]
 		t = t.normalized() if t.length_squared() > 0.000001 else Vector3.DOWN
 		side = side - t * side.dot(t)   # рамка переносится вдоль верёвки — трубка не перекручивается
 		if side.length_squared() < 0.0001:
@@ -276,7 +287,7 @@ func _draw() -> void:
 			var a := TAU * float(s) / float(SIDES)
 			var nn := side * cos(a) + b * sin(a)
 			var vi := i * (SIDES + 1) + s
-			vs[vi] = pts[i] + nn * def.thickness
+			vs[vi] = c + nn * def.thickness
 			ns[vi] = nn
 			uv[vi] = Vector2(float(s) / float(SIDES), float(i) * seg)
 			if i < n - 1 and s < SIDES:

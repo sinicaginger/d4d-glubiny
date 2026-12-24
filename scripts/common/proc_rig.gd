@@ -538,7 +538,7 @@ func _pose_climb() -> void:
 			var ag := _gp(arm)
 			ag.basis = Basis(Vector3.RIGHT, -(climb_reach + sin(ph) * climb_arm_swing) * sgn) * ag.basis  # минус = вперёд/вверх, как в ходьбе
 			if on_rope:
-				ag.basis = Basis(Vector3.FORWARD, rope_arms_in * signf(ag.origin.x)) * ag.basis
+				ag.basis = Basis(Vector3.BACK, rope_arms_in * signf(ag.origin.x)) * ag.basis
 			_set_g(arm, ag)
 			var fa: int = _b["forearm_" + side]
 			if fa >= 0:
