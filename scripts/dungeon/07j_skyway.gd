@@ -195,6 +195,9 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	if line.size() < 6:
 		return PackedVector2Array()
 	line = _sw_untie(line, half)
+	# край полотна не ближе 9 м к стене на краю мира; за край уходит только начало
+	for i in line.size():
+		line[i] = line[i].clamp(Vector2.ONE * (half + 9.0), world - Vector2.ONE * (half + 9.0))
 	# начало — за краем мира: дорога откуда-то издалека
 	var p0 := line[0]
 	var gone := Vector2.ZERO
@@ -780,9 +783,59 @@ func _sw_build() -> void:
 		_sw_begin()
 		_sw_ruin(g, d)
 		_sw_flush([mats[0], mats[1], mats[2]])
+	for e: Vector2i in _sw_edges():
+		_sw_begin()
+		_sw_heap(e, d)
+		_sw_flush([mats[0], mats[1], mats[2]])
+		if d.signs:
+			_sw_sign({"i": e.x - e.y * 14, "s": e.y, "text": d.edge_text}, d, mats)
 	if d.signs:
 		for m: Dictionary in _sw_marks:
 			_sw_sign(m, d, mats)
+
+# где трасса уходит за край мира: [точка, куда по трассе край: −1 — назад, 1 — вперёд]. Полотно там целиком внутри мира
+func _sw_edges() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var half := _sw_def().width * 0.5
+	var world := Rect2(Vector2.ZERO, Vector2(MAP_W, MAP_H) * CELL)
+	var inside := func(i: int) -> bool:
+		var x := _sw_dir(i).orthogonal() * half
+		var r := world.grow(-7.0)
+		return r.has_point(_sw_line[i] + x) and r.has_point(_sw_line[i] - x)
+	var n := _sw_line.size()
+	for s: int in [-1, 1]:   # с начала трассы и с её конца
+		var end := 0 if s < 0 else n - 1
+		if n == 0 or world.has_point(_sw_line[end]):
+			continue
+		var i := end
+		while i > 0 and i < n - 1 or i == end:
+			i -= s
+			if inside.call(i):
+				if _sw_on(Vector3(_sw_line[i].x, _sw_h[i] + 0.5, _sw_line[i].y)):
+					out.append(Vector2i(i, s))
+				break
+	return out
+
+# завал у края мира: бетонные блоки поперёк всего полотна, за ними обломки. Дальше ехать некуда, и это видно
+func _sw_heap(e: Vector2i, d: SkywayDef) -> void:
+	var at := _sw_line[e.x]
+	var f2 := _sw_dir(e.x) * float(e.y)
+	var f := Vector3(f2.x, 0, f2.y)
+	var x := Vector3(-f.z, 0, f.x)
+	var c := Vector3(at.x, _sw_h[e.x], at.y)
+	var half := d.width * 0.5
+	var n := maxi(2, int(ceil(d.width / 3.2)))
+	var w := d.width / float(n)
+	for i in n:
+		var p := c + x * (-half + w * (float(i) + 0.5))
+		var bs := Basis(Vector3.UP, _sw_rng.randf_range(-0.06, 0.06))
+		var h := _sw_rng.randf_range(1.0, 1.25)
+		_sw_box(1, p + Vector3(0, h, 0), bs * x * (w * 0.5 + 0.05), Vector3(0, h, 0), bs * f * 0.5)
+	for i in n * 2:
+		var p := c + x * _sw_rng.randf_range(-half + 2.0, half - 2.0) + f * _sw_rng.randf_range(1.8, 4.5)
+		var sz := Vector3(_sw_rng.randf_range(0.8, 2.4), _sw_rng.randf_range(0.4, 1.4), _sw_rng.randf_range(0.6, 1.6))
+		var bs := Basis.from_euler(Vector3(_sw_rng.randf_range(-0.5, 0.5), _sw_rng.randf() * TAU, _sw_rng.randf_range(-0.4, 0.4)))
+		_sw_box(1, p + Vector3(0, sz.y * 0.8, 0), bs.x * sz.x, bs.y * sz.y, bs.z * sz.z)
 
 func _sw_begin() -> void:
 	_sw_st = []

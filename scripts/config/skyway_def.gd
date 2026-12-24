@@ -36,6 +36,7 @@ extends Resource
 @export var signs := true                                   ## зелёные щиты над дорогой
 @export var exit_text := "СЪЕЗД\nСтарое шоссе"              ## перед съездом
 @export var break_text := "ДОРОГИ НЕТ\nСъезд вниз"          ## перед обрывом
+@export var edge_text := "КОНЕЦ ДОРОГИ"                     ## у завала на краю мира
 @export var title := "Хайвей"                               ## надпись, когда выходишь на него впервые
 @export_multiline var text := "Отсюда видно всё, что они забрали. И как далеко ещё до башни."
 
