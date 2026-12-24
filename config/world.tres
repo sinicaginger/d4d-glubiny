@@ -1,7 +1,6 @@
 [gd_resource type="Resource" script_class="WorldDef" format=3 uid="uid://dfnxj11rjquwg"]
 
 [ext_resource type="Script" uid="uid://fipdaps2o228" path="res://scripts/config/world_def.gd" id="1_world"]
-[ext_resource type="Resource" path="res://config/surface_biomes/meadow.tres" id="4_meadow"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 [ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="6_qqhjv"]
 
@@ -10,14 +9,40 @@
 [resource]
 script = ExtResource("1_world")
 world_seed = 10
-village_radius = 2
 voxel_relief = 0
 cliff_amount = 0.31
 cliff_height = 3.0
 mountain_amount = 0.22
 cliff_free_radius = 44.0
+open_land = 0.45
+rock_passes = 5.0
 mountain_roads = 6
+level_calm = 30
+village_radius = 2
+on_houses = false
+on_well = false
+crystal_size = 2.0
 hill_haze = 1.0
+wild_start = true
+start_camps = 0
+hill_chests = 14
+on_camps = false
+camps = 6
+camp_mobs = 2
+towers = 4
+on_shrines = false
+shrines = 5
+on_ruins = false
+ruins = 4
+on_field_bosses = false
+shards_needed = 3
+on_finds = true
+road_smooth = 5
+road_relief = 1
+road_relief_noise = SubResource("FastNoiseLite_5wft7")
+fog_of_war = false
+look_scene = ExtResource("3_look")
+view_far = 350.0
 clouds = 20
 cloud_height = 20.0
 cloud_ring = 720.0
@@ -36,41 +61,14 @@ sky_cloud_soft = 0.15
 sky_cloud_alpha = 0.5
 sky_cloud_shadow = 0.85
 sky_cloud_stretch = 0.8
-village_biome = ExtResource("4_meadow")
-shards_needed = 3
-wild_start = true
-open_land = 0.45
-rock_passes = 5.0
-view_far = 350.0
-level_calm = 30
-on_finds = true
-look_scene = ExtResource("3_look")
-quests_offered = 3
-quests_active = 2
-on_camps = false
-on_shrines = false
-on_ruins = false
-on_field_bosses = false
-on_houses = false
-on_well = false
-npc_done = "О, ты всё сделала! Давай посмотрим."
-npc_pic_hunter_m = ExtResource("6_qqhjv")
-npc_pic_hunter_f = ExtResource("6_qqhjv")
-hill_chests = 14
-camps = 6
-camp_mobs = 2
-start_camps = 0
-fog_of_war = false
-road_smooth = 5
-road_relief = 1
-road_relief_noise = SubResource("FastNoiseLite_5wft7")
-towers = 4
-shrines = 5
-ruins = 4
-crystal_size = 2.0
-mount_color = Color(0.21141303, 0.6129462, 0.99999994, 1)
 weather_on = false
 rain_drops = 2200
 rain_area = 26.0
 rain_drop = Vector3(0.03, 0.55, 0.03)
 metal_weapons = PackedStringArray("dagger", "sword", "axe", "mace", "hammer", "spear")
+quests_offered = 3
+quests_active = 2
+npc_done = "О, ты всё сделала! Давай посмотрим."
+npc_pic_hunter_m = ExtResource("6_qqhjv")
+npc_pic_hunter_f = ExtResource("6_qqhjv")
+mount_color = Color(0.21141303, 0.6129462, 0.99999994, 1)
