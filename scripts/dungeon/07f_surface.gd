@@ -2420,7 +2420,8 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+const HOT_LOOK := ["blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
+	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]

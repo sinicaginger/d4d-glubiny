@@ -37,15 +37,34 @@ func base(key: String) -> Variant:
 		"fps": return Game.cfg.fps_limit
 		"msaa": return Game.cfg.msaa_3d if Game.cfg.msaa_3d >= 0 else _msaa0
 		"glow", "blur": return true
-		"ground": return smooth_ground_default()
+		"ground":
+			var g := ground_def()
+			return g != null and g.smooth
 	return 2   # shadows, detail, clouds: полная ступень
 
-## «Гладкая земля и трава» — опыт, не нагрузка: в готовые наборы не входит, поэтому её нет в KEYS
-func smooth_ground_default() -> bool:
-	var g := load("res://config/ground.tres") as GroundLookDef if ResourceLoader.exists("res://config/ground.tres") else null
-	return g != null and g.on_by_default
+## «Гладкая земля и трава» — не нагрузка: в готовые наборы не входит, поэтому её нет в KEYS.
+## Галочка одна — smooth в config/ground.tres. При запуске из редактора окно «Графика» пишет прямо в файл, и инспектор
+## показывает то же самое; в собранной игре файл не изменить, поэтому там выбор игрока хранится в сохранении.
+const GROUND := "res://config/ground.tres"
+
+func ground_def() -> GroundLookDef:
+	return load(GROUND) as GroundLookDef if ResourceLoader.exists(GROUND) else null
+
+func _ground_put(on: bool) -> void:
+	var g := ground_def()
+	if g == null or g.smooth == on:
+		return
+	# в файле может быть правка, которую игра ещё не перечитала: берём свежий и меняем одну галочку
+	var f := ResourceLoader.load(GROUND, "", ResourceLoader.CACHE_MODE_IGNORE) as GroundLookDef
+	if f != null:
+		f.smooth = on
+		ResourceSaver.save(f, GROUND)
+	g.smooth = on
+	apply("ground")
 
 func value(key: String) -> Variant:
+	if key == "ground" and OS.has_feature("editor"):
+		return base(key)
 	return _own().get(key, base(key))
 
 # доли сравниваем приблизительно: 0.3 из файла и 0.3 с ползунка отличаются в последнем знаке
@@ -53,6 +72,9 @@ func _same(a: Variant, b: Variant) -> bool:
 	return is_equal_approx(a, b) if a is float and b is float else a == b
 
 func put(key: String, v: Variant) -> void:
+	if key == "ground" and OS.has_feature("editor"):
+		_ground_put(bool(v))
+		return
 	if _same(value(key), v):
 		return
 	var d := _own().duplicate()
