@@ -2090,6 +2090,30 @@ func _surf_collision() -> void:
 	world_root.add_child(body)
 	var wm := int(float(MAP_W) * CELL)
 	var hs := HeightMapShape3D.new()
+	if sg_on and surf_hn > 1:
+		# гладкая земля: сетка ровно та же, что рисуется (0.5 м). С шагом 1 м у обрывов торчал невидимый уступ
+		var fd := surf_hm.duplicate()
+		for r: Rect2 in _surf_cut:
+			for j in range(maxi(0, ceili(r.position.y / HM_RES)), mini(surf_hn, ceili(r.end.y / HM_RES))):
+				for i in range(maxi(0, ceili(r.position.x / HM_RES)), mini(surf_hn, ceili(r.end.x / HM_RES))):
+					fd[j * surf_hn + i] = _surf_col(float(i) * HM_RES, float(j) * HM_RES, _lk_vs)
+		# карта высот кончается за полметра до края мира — крайний ряд и столбец повторяются
+		var n := surf_hn + 1
+		var full := PackedFloat32Array()
+		for j in n:
+			var row := fd.slice(mini(j, surf_hn - 1) * surf_hn, (mini(j, surf_hn - 1) + 1) * surf_hn)
+			row.append(row[surf_hn - 1])
+			full.append_array(row)
+		hs.map_width = n
+		hs.map_depth = n
+		hs.map_data = full
+		var fc := CollisionShape3D.new()
+		fc.shape = hs
+		fc.scale = Vector3(HM_RES, 1.0, HM_RES)
+		fc.position = Vector3(float(n - 1) * HM_RES * 0.5, 0.0, float(n - 1) * HM_RES * 0.5)
+		body.add_child(fc)
+		_surf_edges(body, float(wm))
+		return
 	hs.map_width = wm + 1
 	hs.map_depth = wm + 1
 	var data := PackedFloat32Array()
@@ -2104,7 +2128,10 @@ func _surf_collision() -> void:
 	cs.shape = hs
 	cs.position = Vector3(float(wm) * 0.5, 0.0, float(wm) * 0.5)
 	body.add_child(cs)
-	var fw := float(wm)
+	_surf_edges(body, float(wm))
+
+# невидимые стены по краю карты
+func _surf_edges(body: StaticBody3D, fw: float) -> void:
 	for wall: Array in [[Vector3(-0.5, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw + 0.5, 0, fw * 0.5), Vector3(1, 400, fw)],
 			[Vector3(fw * 0.5, 0, -0.5), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw + 0.5), Vector3(fw, 400, 1)]]:
 		var w := CollisionShape3D.new()
@@ -5040,6 +5067,8 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 		return _rl_tree_pair(tg, cl, far)
 	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null]
 
+var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
+
 func _surf_trees() -> void:
 	big_tree_cells.clear()
 	tree_foot.clear()
@@ -5061,6 +5090,11 @@ func _surf_trees() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Trees"
 	world_root.add_child(body)
+	# кроны и корни — грубые цилиндры, шире самих веток: по ним ходит герой, а машина сквозь листву проезжает
+	var soft := StaticBody3D.new()
+	soft.name = "TreeCrowns"
+	world_root.add_child(soft)
+	tree_crowns = soft
 	for y in range(2, MAP_H - 2):
 		for x in range(2, MAP_W - 2):
 			var c := Vector2i(x, y)
@@ -5129,7 +5163,7 @@ func _surf_trees() -> void:
 				var cs2 := CollisionShape3D.new()
 				cs2.shape = cyls[skey + "#crown"]
 				cs2.position = p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z) + Vector3(0, (tg.crown_y0 + tg.crown_y1) * 0.5, 0)
-				body.add_child(cs2)
+				soft.add_child(cs2)
 			if td.collision_roots and tg.root_r > tg.r0 * 1.3:
 				if not cyls.has(skey + "#roots"):
 					var cy3 := CylinderShape3D.new()
@@ -5139,7 +5173,7 @@ func _surf_trees() -> void:
 				var cs3 := CollisionShape3D.new()
 				cs3.shape = cyls[skey + "#roots"]
 				cs3.position = p + Vector3(0, tg.root_h * 0.5 - 0.1, 0)
-				body.add_child(cs3)
+				soft.add_child(cs3)
 			_tree_mark(tree_foot, fc, foot)
 			big_tree_cells.append(c)
 			per_type[td.title] = int(per_type.get(td.title, 0)) + 1

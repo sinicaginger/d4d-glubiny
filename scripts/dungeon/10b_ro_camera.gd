@@ -353,7 +353,7 @@ func _ro_camera(delta: float) -> void:
 		q.exclude = [player.get_rid()] + cam_exclude
 		var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 		# сама земля не режется (под ней пустота): от склонов камера уходит вверх
-		if not hit.is_empty() and not ["Trees", "Rocks"].has(String((hit["collider"] as Node).name)) \
+		if not hit.is_empty() and not ["Trees", "TreeCrowns", "Rocks"].has(String((hit["collider"] as Node).name)) \
 				and (hit["position"] as Vector3).y > _surf_raw(hit["position"].x, hit["position"].z) + 0.4:
 			near = _ro_dist - CFG.ro_cut_gap
 			# но не землю у нижнего края экрана; из-за неё камера в доме смотрит чуть круче

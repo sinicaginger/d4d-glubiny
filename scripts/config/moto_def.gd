@@ -18,5 +18,5 @@ extends CarDef
 
 # чего у мотоцикла нет — в инспекторе не показываем
 func _validate_property(p: Dictionary) -> void:
-	if String(p["name"]) in ["roof", "roof_color", "glass", "anti_roll", "mass_height", "stable"]:
+	if String(p["name"]) in ["roof", "roof_color", "glass", "anti_roll", "mass_height", "stable", "obey"]:
 		p["usage"] = PROPERTY_USAGE_STORAGE
