@@ -70,7 +70,7 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given, "pet_given": _pet_given,
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "pet_given": _pet_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "stories": _story_save(),
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
@@ -122,6 +122,7 @@ func _hero_load() -> void:
 		day_time = wd.start_time
 		torches = wd.torches_start
 		placed_lights.clear()
+		set("placed_ropes", [])
 		quests.clear()
 		quest_board.clear()
 		quest_log.clear()
@@ -139,6 +140,7 @@ func _hero_load() -> void:
 	day_time = float(h.get("time", wd.start_time))
 	torches = int(h.get("torches", wd.torches_start))
 	placed_lights = (h.get("placed", []) as Array).duplicate(true)
+	set("placed_ropes", (h.get("placed_ropes", []) as Array).duplicate(true))
 	surf_seen = PackedByteArray()
 	var sn := int(h.get("seen_n", 0))
 	if sn > 0 and String(h.get("seen", "")) != "":
@@ -174,6 +176,7 @@ func _hero_load_self(h: Dictionary) -> void:
 		if RELICS.has(rid):
 			_apply_relic(rid)
 	_umb_given = bool(h.get("umb", false))
+	set("_rope_given", bool(h.get("ropes_given", false)))
 	_pet_given = bool(h.get("pet_given", false))
 	need_warm = float(h.get("warm", 100.0))
 	need_cool = float(h.get("cool", 100.0))
@@ -202,6 +205,7 @@ func _world_begin() -> void:
 		if not has_u and _add_to_inv(_make_umbrella()):
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
+	call("_rope_give")   # верёвки (config/rope.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
 	if CFG.pet_on and CFG.pet_start and not _pet_given:
 		var has_p := not (equip.get("pet", {}) as Dictionary).is_empty()

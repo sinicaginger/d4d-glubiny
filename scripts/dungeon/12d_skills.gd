@@ -87,7 +87,7 @@ func _skill_use(id: String) -> bool:
 
 # плывёт или висит на скале (переменные из dungeon.gd)
 func _no_ground() -> bool:
-	return get("wall_on") == true or get("swimming") == true
+	return get("wall_on") == true or get("rope_on") == true or get("swimming") == true
 
 func _skill_base(f: Dictionary) -> float:
 	return (float(_weapon().get("dmg", 4.0)) + float(level - 1) * 0.5) * float(f["power"])
