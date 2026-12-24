@@ -473,3 +473,10 @@ func _ro_aim(_exact := false) -> Vector3:
 
 func _face_yaw() -> float:
 	return 0.0  # → 10b_ro_camera.gd
+
+func _seen_k() -> float:
+	return 1.0  # → 10_enemies.gd
+
+# ночь: насколько дальше или ближе враг видит в темноте (1 — как днём)
+func _night_seen_k(_e: Dictionary) -> float:
+	return 1.0

@@ -100,6 +100,9 @@ var lock_mark: Label3D
 var need_warm := 100.0   # тепло 0..100 (world «Усталость, холод и жара»)
 var need_cool := 100.0   # прохлада 0..100 (world «Усталость, холод и жара»)
 var need_rest := 100.0   # бодрость 0..100
+var sneaking := false  # крадётся (клавиша key_sneak)
+var sneak_k := 0.0     # 0 — стоит, 1 — пригнулся (плавно)
+var _sneak_tog := false   # пригнулся одним нажатием (sneak_toggle)
 var sitting := false   # сидит на земле (X): отдых
 var sit_cam_k := 0.0      # 0..1: насколько камера перешла в вид «сидя»
 var sit_idle := 0.0       # сколько секунд сидит, не трогая мышь

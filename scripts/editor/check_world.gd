@@ -233,7 +233,7 @@ func _w(t: String) -> void:
 func _busy_keys(cfg: Resource) -> Dictionary:
 	var busy := {"W": "ходьба", "A": "ходьба", "S": "ходьба", "D": "ходьба", "E": "действие", "F": "щит", "G": "бомба", "H": "зелье",
 		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели"}
-	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_sit", "сесть"],
+	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_sit", "сесть"], ["key_sneak", "красться"],
 		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
 	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
 		own.append([h, "хотбар"])

@@ -214,6 +214,8 @@ func _input(event: InputEvent) -> void:
 			_tap_t[k] = now
 	elif k == _key_code(CFG.key_sit) and CFG.sit_enabled:
 		_sit_toggle()
+	elif k == _key_code(CFG.key_sneak) and CFG.sneak_on and CFG.sneak_toggle and not event.is_echo():
+		_sneak_tog = not _sneak_tog
 	elif k == KEY_SPACE:
 		jump_buf = 0.18
 	elif k == KEY_G:
@@ -299,7 +301,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			hot_sel = posmod(hot_sel + (1 if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1), HOTBAR)
 			_recalc()
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
+		elif mb.button_index == MOUSE_BUTTON_LEFT or (mb.button_index == MOUSE_BUTTON_RIGHT and _mac_ctrl()):
 			_attack()
 
 # ───────────────────────── ГЛАВНЫЙ ЦИКЛ ─────────────────────────
@@ -367,7 +369,7 @@ func _physics_process(delta: float) -> void:
 	var sh := _shield()
 	var captured := _mouse_game()
 	# камера как в Ragnarok: правая кнопка крутит камеру, поэтому щит и лук в прыжке — на F
-	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
+	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured and not _mac_ctrl() and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
 	var key_f := Input.is_physical_key_pressed(KEY_F)
 	guard_break = maxf(0.0, guard_break - delta)
 	var want_block := rmb or key_f
@@ -470,7 +472,10 @@ func _physics_process(delta: float) -> void:
 		spd *= 0.4
 	if timed.has("slowed"):
 		spd *= 0.6
-	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
+	_sneak_tick(delta)
+	if sneaking:
+		spd *= CFG.sneak_speed
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or climbing or wall_on or riding
 	if not grounded and not CFG.air_sprint:
@@ -545,12 +550,12 @@ func _physics_process(delta: float) -> void:
 	bob += delta * 7.5 * moving
 	var hb := float(_rig("head_bob", 1.0)) * (0.0 if climbing or not player.is_on_floor() else 1.0)
 	if not _orbit_on():
-		cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5),
+		cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5) - CFG.sneak_cam * sneak_k,
 			0.0) * hb + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.12
 
 	if _ro_on():
 		_ro_hold(delta)
-	elif captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	elif captured and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))):
 		_attack()
 	_bld_update(delta)
 	if swing_pending and swing_t <= 1.0 - CFG.hero_hit_moment:
@@ -593,6 +598,18 @@ func _physics_process(delta: float) -> void:
 				_say("Эта стена выглядит хрупкой... может, её получится разбить?", 2.5)
 				crack_hint_t = 15.0
 				break
+
+# красться: только ногами по земле, не верхом и не на стене
+func _sneak_tick(delta: float) -> void:
+	var want := false
+	if CFG.sneak_on:
+		want = _sneak_tog if CFG.sneak_toggle else Input.is_physical_key_pressed(_key_code(CFG.key_sneak) as Key)
+	sneaking = want and not driving and not riding and not swimming and not climbing and not wall_on and not sitting and player.is_on_floor()
+	sneak_k = move_toward(sneak_k, 1.0 if sneaking else 0.0, delta / maxf(0.02, CFG.sneak_time))
+
+# на Маке левая кнопка вместе с Ctrl приходит как правая: крадёшься с Ctrl — она всё равно бьёт (щит — на F)
+func _mac_ctrl() -> bool:
+	return sneaking and OS.get_name() == "macOS" and Input.is_key_pressed(KEY_CTRL)
 
 # куда сейчас жмут W/A/S/D (в мире), для уворота
 # сесть на землю / встать (клавиша key_sit). Сидя здоровье понемногу возвращается (game_config sit_regen), выносливость — быстрее
@@ -1402,6 +1419,7 @@ func _orbit_camera(delta: float) -> void:
 	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
 	var hp := head.global_position + Vector3(0, CFG.tp_height, 0)
 	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k
+	hp.y -= CFG.sneak_cam * sneak_k
 	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
@@ -1473,6 +1491,9 @@ func _tp_update(delta: float) -> void:
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
 		model.set("sitting", sitting or driving)
+		model.set("sneak", sneak_k)
+		model.set("sneak_crouch", CFG.sneak_crouch)
+		model.set("sneak_lean", CFG.sneak_lean)
 		if scr == "create":
 			# в окне создания герой стоит: физика не идёт, is_on_floor() ещё false — было «подвисание» в позе прыжка
 			model.set("sitting", false)
