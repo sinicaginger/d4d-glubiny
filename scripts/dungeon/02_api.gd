@@ -340,6 +340,18 @@ func _rl_switch() -> void:
 func _rl_trees_on() -> bool:
 	return false
 
+func _rl_caves(_again := false) -> void:
+	pass
+
+func _rl_rocks_on() -> bool:
+	return false
+
+func _rl_rock(_rd: RockDef, _make: Callable, _cols: Array) -> ArrayMesh:
+	return null
+
+func _rl_boulder(_rad: Vector3, _stone: Color, _moss: Color) -> ArrayMesh:
+	return null
+
 func _rl_tree_pair(_tg: TreeGen, _cl: Array, _far: bool) -> Array:
 	return [null, null]
 

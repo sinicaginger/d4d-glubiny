@@ -48,3 +48,17 @@ extends Resource
 @export_group("Деревья: издалека")
 ## Дальше tree_lod_m (world.tres → «Деревья») листвы меньше, но веточки крупнее
 @export_range(0.05, 1.0, 0.05) var far_leaves := 0.22       ## доля веточек у дальних деревьев
+
+@export_group("Камни")
+@export var rocks := true                                   ## камни и валуны (породы — config/rocks)
+@export_range(8, 48) var rock_detail := 18                  ## подробность формы: сколько точек на ширину камня (больше — дольше сборка мира)
+@export_range(0.0, 1.0, 0.05) var rock_smooth := 0.5        ## сглаженность: 0 — острые сколы, 1 — окатанный валун
+@export_range(0.0, 1.0, 0.05) var rock_rough := 0.4         ## неровности поверхности
+@export var rock_tex: Texture2D                             ## камень, бесшовный
+@export var rock_normal: Texture2D                          ## его рельеф
+@export_range(0.2, 12.0, 0.1) var rock_size := 2.4          ## метров на картинку
+@export_range(0.0, 1.0, 0.05) var rock_own_color := 0.0     ## 0 — цвет породы камня, 1 — цвет самой картинки
+@export_range(0.0, 3.0, 0.05) var rock_relief := 1.0        ## сила рельефа
+@export_range(0.0, 1.0, 0.05) var rock_dark := 0.45         ## темнее у земли
+@export var moss_tex: Texture2D                             ## мох на верхних гранях (сколько его — moss в породе)
+@export_range(0.1, 6.0, 0.1) var moss_size := 1.2           ## метров на картинку

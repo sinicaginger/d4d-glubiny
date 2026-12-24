@@ -152,6 +152,7 @@ func _sg_caves() -> void:
 			sm.surface_set_material(0, sg_mat)
 			cv["skin_sm"] = sm
 		mi.mesh = cv["skin_sm"] if sg_on else cv["skin_vox"]
+	_rl_caves()   # а с реалистичными камнями вход целиком гладкий
 
 func _sg_both(key: String, v: Variant) -> void:
 	sg_mat.set_shader_parameter(key, v)
