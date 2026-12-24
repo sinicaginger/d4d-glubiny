@@ -15,3 +15,4 @@ gold = 25
 xp = 30
 item_chance = 1.0
 item_bonus = 2
+notes = Array[String](["{side} в темноту бьёт столб света. Туда упала звезда."])
