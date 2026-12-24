@@ -50,6 +50,11 @@ extends Resource
 @export_range(1.0, 20.0, 0.1) var enemy_hp := 2.0         ## множитель здоровья
 @export_range(1.0, 5.0, 0.1) var enemy_dmg := 1.2         ## множитель урона
 
+@export_group("Заметка")
+## что герой замечает издалека (список «Заметки» справа, настройки — world.tres → «Заметки героя»). Для каждого места
+## берётся один текст. {side} — «на юге», {far} — «совсем рядом», «неподалёку», «вдалеке». Пусто — заметки нет
+@export var notes: Array[String] = []
+
 @export_group("Странник")
 @export_range(0, 10) var hints := 3                       ## о скольких местах расскажет
 @export_multiline var hello := "Садись к огню, отдохни"
