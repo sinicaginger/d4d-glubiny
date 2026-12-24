@@ -441,8 +441,8 @@ func _refresh_prog() -> void:
 					continue
 				var kid := s.id
 				var nm := "%s  %d/%d" % [s.name, _sk(kid), s.max_rank]
-				if s.action != 0 and s.key != "":
-					nm += "  [%s]" % s.key
+				if s.action != 0 and _skill_lbl(s) != "":
+					nm += "  [%s]" % _skill_lbl(s)
 				var d := _skill_text(s)
 				if level < s.need_level:
 					d = "с %d уровня · " % s.need_level + d
@@ -477,6 +477,20 @@ func _reset_btn() -> Button:
 
 # вкладка «дерево класса»: слева дерево (scripts/ui/skill_tree_view.gd), справа — про узел под мышкой
 var _tree_sel := ""
+# клавиша умения: своя (key) или по порядку среди активных умений класса — game_config skill_keys
+func _skill_lbl(sd: SkillDef) -> String:
+	if sd.key != "" or _tree() == null:
+		return sd.key
+	var ks := CFG.skill_keys.split(" ", false)
+	var i := 0
+	for s: SkillDef in _tree().skills:
+		if s == null or s.action == 0 or s.key != "":
+			continue
+		if s == sd:
+			return ks[i] if i < ks.size() else ""
+		i += 1
+	return ""
+
 func _refresh_tree(vb: VBoxContainer, tr: SkillTreeDef) -> void:
 	vb.add_child(_prog_head("Очков умений: %d   ·   клик по узлу — изучить" % skill_pts))
 	var hb := HBoxContainer.new()
@@ -487,7 +501,7 @@ func _refresh_tree(vb: VBoxContainer, tr: SkillTreeDef) -> void:
 	for s: SkillDef in tr.skills:
 		if s != null:
 			nodes.append({"id": s.id, "pos": s.tree_pos, "needs": s.needs, "rank": _sk(s.id), "max": s.max_rank, "tex": _skill_tex(s),
-				"active": s.action != 0, "key": s.key if s.action != 0 else "", "can": _skill_lock(s) == "", "open": _skill_open(s) and level >= s.need_level,
+				"active": s.action != 0, "key": _skill_lbl(s) if s.action != 0 else "", "can": _skill_lock(s) == "", "open": _skill_open(s) and level >= s.need_level,
 				"lvl": s.need_level if level < s.need_level else 0, "name": s.name})
 	view.setup(nodes, tr, _pd())
 	hb.add_child(view)
@@ -532,7 +546,7 @@ func _tree_info(id: String) -> String:
 		return ""
 	var r := _sk(id)
 	var t := "[font_size=%d]%s[/font_size]\n" % [Game.ui_px(20), s.name]
-	t += "[color=#ffffff90]%s · ранг %d из %d[/color]\n" % [("клавиша " + s.key) if s.action != 0 and s.key != "" else ("улучшает «%s»" % _skill_def(s.boosts).name if _skill_def(s.boosts) != null else "действует всегда"), r, s.max_rank]
+	t += "[color=#ffffff90]%s · ранг %d из %d[/color]\n" % [("клавиша " + _skill_lbl(s)) if s.action != 0 and _skill_lbl(s) != "" else ("улучшает «%s»" % _skill_def(s.boosts).name if _skill_def(s.boosts) != null else "действует всегда"), r, s.max_rank]
 	if s.desc != "":
 		t += "\n%s\n" % s.desc
 	if s.action != 0:

@@ -171,6 +171,21 @@ func _w(t: String) -> void:
 	_warn += 1
 	print("   ⚠ " + t)
 
+# клавиши, которые заняты не умениями: клавиша → чем. Q и R нет: выученное умение их забирает нарочно
+func _busy_keys(cfg: Resource) -> Dictionary:
+	var busy := {"W": "ходьба", "A": "ходьба", "S": "ходьба", "D": "ходьба", "E": "действие", "F": "щит", "G": "бомба", "H": "зелье",
+		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели"}
+	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_sit", "сесть"],
+		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
+	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
+		own.append([h, "хотбар"])
+	for o: Array in own:
+		var k := String(cfg.get(o[0])) if o[1] != "хотбар" else String(o[0])
+		if busy.has(k):
+			_e("game_config: клавиша %s и «%s», и «%s»" % [k, busy[k], o[1]])
+		busy[k] = o[1]
+	return busy
+
 # деревья умений классов (config/skills) и общие умения (progress.tres): опечатки в id, занятые клавиши, недоступные узлы
 func _skills() -> void:
 	print("\n— Умения классов config/skills —")
@@ -178,15 +193,19 @@ func _skills() -> void:
 	var pr: Resource = load("res://config/progress.tres")
 	if pr != null:
 		common = pr.get("skills")
+	var cfg: Resource = load("res://config/game_config.tres")
+	var skill_keys := String(cfg.get("skill_keys")).split(" ", false)
+	var busy := _busy_keys(cfg)
 	for c: Resource in _load_dir("res://config/classes/"):
 		var cn := "%s «%s»" % [c.resource_path.get_file(), String(c.get("title"))]
 		var tree: Resource = c.get("skill_tree")
 		if tree == null:
-			_w("%s: дерево умений не задано (skill_tree) — на 1 2 3 ничего не будет" % cn)
+			_w("%s: дерево умений не задано (skill_tree) — на клавишах умений класса ничего не будет" % cn)
 			continue
 		var by := {}
 		var keys := {}
 		var cost := 0
+		var nth := 0   # какое по счёту умение класса без своей клавиши
 		for s: Resource in Array(tree.get("skills")) + common:
 			if s == null:
 				_w("%s: пустой элемент в списке умений" % cn)
@@ -197,10 +216,15 @@ func _skills() -> void:
 			by[id] = s
 			var k := String(s.get("key"))
 			if int(s.get("action")) != 0:
+				if k == "" and not common.has(s):
+					k = skill_keys[nth] if nth < skill_keys.size() else ""
+					nth += 1
 				if k == "":
 					_w("%s: у активного «%s» нет клавиши" % [cn, s.get("name")])
 				elif keys.has(k):
 					_e("%s: клавиша %s и у «%s», и у «%s»" % [cn, k, keys[k], s.get("name")])
+				elif busy.has(k):
+					_e("%s: клавиша %s («%s») уже занята: %s" % [cn, k, s.get("name"), busy[k]])
 				keys[k] = String(s.get("name"))
 		var places := {}
 		for s: Resource in tree.get("skills"):

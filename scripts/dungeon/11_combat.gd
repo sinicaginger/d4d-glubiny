@@ -638,10 +638,12 @@ func _find_interact() -> Dictionary:
 		if (k == "chest" and bool(it["open"])) or (k == "altar" and bool(it["taken"])) or bool(it.get("used", false)):
 			continue
 		var d: Vector3 = (it["pos"] as Vector3) - pp
-		if absf(d.y + 0.4) > 1.6:
+		# машина большая и может лежать боком в яме: достаём до борта, а не до середины
+		var big := k == "car"
+		if absf(d.y + 0.4) > (3.0 if big else 1.6):
 			continue
 		d.y = 0.0
-		var dist := d.length()
+		var dist := maxf(0.0, d.length() - (1.2 if big else 0.0))
 		if dist > 2.6:
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
@@ -702,7 +704,7 @@ func _interact_text(it: Dictionary) -> String:
 			return "[E] Собрать: %s" % (md.title if md != null else String(it["mat"]))
 		"mount": return "[E] Сесть на птицу"
 		"car": return String(call("_car_text"))
-		"car_fix": return "[E] Вытащить машину" if not bool(call("_car_flipped")) else "[E] Поставить машину на колёса"
+		"car_fix": return "[E] Выйти  ·  [F] " + ("Поставить на колёса" if bool(call("_car_flipped")) else "Вытащить машину")
 		"cave":
 			var cl: Dictionary = it["loc"]
 			var fl := (cl["levels"] as Array).size() if not (cl["levels"] as Array).is_empty() else int(cl["floors"])
@@ -890,7 +892,7 @@ func _interact() -> void:
 		"car":
 			call("_car_fix" if bool(call("_car_flipped")) else "_car_toggle")
 		"car_fix":
-			call("_car_fix")
+			call("_car_toggle")   # за рулём E — всегда выйти, на колёса — F
 		"wshrine":
 			_world_shrine(it)
 		"campfire":

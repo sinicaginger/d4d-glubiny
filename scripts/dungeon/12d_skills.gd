@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/12c_progress.gd"
-# ГЛУБИНЫ · УМЕНИЯ НА КЛАВИШАХ: что происходит, когда нажата клавиша умения (1 2 3 — класс, R Q B — общие),
-# и значки умений внизу экрана. Числа и клавиши — config/skills/<класс>.tres и config/progress.tres (SkillDef),
+# ГЛУБИНЫ · УМЕНИЯ НА КЛАВИШАХ: что происходит, когда нажата клавиша умения (X C V — класс, R Q B — общие),
+# и значки умений внизу экрана. Числа — config/skills/<класс>.tres и config/progress.tres (SkillDef), клавиши — game_config «Умения и хотбар»,
 # ранги и улучшения считает _skill_eff в 12c_progress.gd.
 
 var skill_on := {}        # id → [сколько ещё действует, сколько всего], с (рамка на значке)
@@ -24,7 +24,7 @@ func _skill_key(k: Key) -> String:
 	if not _pd().enabled:
 		return ""
 	for s: SkillDef in _skills_all():
-		if s.action != 0 and s.key != "" and k == _key_code(s.key):
+		if s.action != 0 and _skill_lbl(s) != "" and k == _key_code(_skill_lbl(s)):
 			return s.id
 	return ""
 
@@ -59,7 +59,7 @@ func _skill_use(id: String) -> bool:
 	if sd == null or sd.action == 0:
 		return false
 	if r <= 0:
-		if _hot_key(_key_code(sd.key)) < 0 and _tree() != null and _tree().skills.has(sd):
+		if _hot_key(_key_code(_skill_lbl(sd))) < 0 and _tree() != null and _tree().skills.has(sd):
 			_say("«%s» ещё не изучено — %s (окно K)" % [sd.name, _skill_lock(sd) if _skill_lock(sd) != "" else "есть очко умений"], 1.5)
 			return true
 		return false
@@ -532,8 +532,8 @@ func _skill_bar_draw() -> void:
 			_skill_bar.draw_rect(Rect2(r.position + Vector2(0, -5), Vector2(sz * clampf(float(on[0]) / maxf(0.1, float(on[1])), 0.0, 1.0), 3)), Color(1.0, 0.8, 0.35))
 		if not known:
 			_bar_text(font, r, "ур.%d" % s.need_level if level < s.need_level else ("K" if _skill_lock(s) == "" else ""), fs, sz * 0.62)
-		_skill_bar.draw_string_outline(font, r.position + Vector2(4, fs), s.key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
-		_skill_bar.draw_string(font, r.position + Vector2(4, fs), s.key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		_skill_bar.draw_string_outline(font, r.position + Vector2(4, fs), _skill_lbl(s), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.9))
+		_skill_bar.draw_string(font, r.position + Vector2(4, fs), _skill_lbl(s), HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 
 func _bar_text(font: Font, r: Rect2, t: String, fs: int, dy: float) -> void:
 	var p := r.position + Vector2(0, dy)

@@ -11,6 +11,7 @@ const PART := {"hips": "legs", "thigh_l": "legs", "shin_l": "legs", "foot_l": "l
 
 var rig: ProcRig
 var def_own: HeroAnimDef = null   # свои настройки (мастерская); null — общие config/hero_anim.tres
+var no_clips := false             # показать без клипов (мастерская, вкладка «Процедурная»)
 var off := false                  # эта модель — всегда как раньше (сравнение в мастерской)
 
 var _b := {}                      # роль → кость
@@ -48,6 +49,7 @@ var _from_len := 0.16
 var _last_q: Array[Quaternion] = []
 var _last_p := Vector3.ZERO
 var _run_k := 0.0
+var _ex := {}                     # часть тела → насколько её ведёт клип «точно как нарисовано»
 var clip_steps := false           # шаги (звук) считает клип, а не ProcRig
 
 func _init(r: ProcRig) -> void:
@@ -105,6 +107,8 @@ func _action() -> String:
 		return "air"
 	var spd := Vector2(rig._vel.x, rig._vel.z).length()
 	var d := def()
+	if d.walk_always and d.walk_on and not no_clips:
+		return "walk" if spd > 0.25 else "idle"
 	if d.clip_run_speed > 0.0 and (d.walk_on or d.run_on):
 		if spd > d.clip_run_speed:
 			return "run"
@@ -208,10 +212,11 @@ func _clips(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictiona
 	var fade := dt / maxf(0.02, d.smooth_time)
 	var cad := 1.0
 	clip_steps = false
+	_ex = {"legs": 0.0, "body": 0.0, "head": 0.0, "arms": 0.0, "hit": 0.0}
 	for a: String in HeroAnimDef.ACTIONS:
 		var cd: HeroClipDef = d.get(a)
 		var now := act == a if a != "attack" else swing > 0.0
-		var c := AnimClips.clip(cd.clip) if d.get(a + "_on") and cd != null else {}
+		var c := AnimClips.clip(cd.clip) if d.get(a + "_on") and cd != null and not no_clips else {}
 		var w := move_toward(float(_wt.get(a, 0.0)), 1.0 if now and not c.is_empty() else 0.0, fade * (2.0 if a == "attack" else 1.0))
 		_wt[a] = w
 		if c.is_empty() or w <= 0.0:
@@ -233,6 +238,11 @@ func _clips(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictiona
 			t = fposmod(t + dt * cd.speed, ln) if bool(c["loop"]) else minf(ln, t + dt * cd.speed)
 		_tm[a] = t
 		use.append([c, cd, t, w])
+		if cd.exact and cd.mode == 0:
+			for part: String in ["legs", "body", "head", "arms"]:
+				_ex[part] = minf(1.0, float(_ex[part]) + w * cd.share(part))
+			if a == "attack":
+				_ex["hit"] = w * cd.share("body")
 	if use.is_empty():
 		_strafe = 0.0
 		return 0.0
@@ -249,7 +259,7 @@ func _clips(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictiona
 			var cd: HeroClipDef = u[1]
 			if cd.mode != 0:
 				continue
-			var w: float = float(u[3]) * cd.weight * float(cd.get(PART[role]))
+			var w: float = float(u[3]) * cd.share(PART[role])
 			if w <= 0.0:
 				continue
 			var cq := AnimClips.rot(u[0], role, u[2])
@@ -338,7 +348,7 @@ func _clips(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictiona
 		for sd: String in foot:
 			before[sd] = _G[_b["foot" + sd]].origin
 		for role: String in PART:
-			var w: float = float(u[3]) * cd.weight * float(cd.get(PART[role]))
+			var w: float = float(u[3]) * cd.share(PART[role])
 			if w <= 0.0 or not _has(role):
 				continue
 			var i: int = _b[role]
@@ -362,11 +372,11 @@ func _to_rig(role: String, q: Quaternion) -> Quaternion:
 
 # фаза шага. Ноги целиком из клипа — по пройденному пути; иначе в такт ногам ProcRig. Возвращает растяжение шага
 func _cadence(d: HeroAnimDef, dt: float, a: String, cd: HeroClipDef, c: Dictionary, spd: float, sc: float) -> float:
-	if cd.legs * cd.weight >= 0.99 and cd.mode == 0:
+	if cd.share("legs") >= 0.99 and cd.mode == 0:
 		var ln: float = c["len"]
 		var ratio := spd / maxf(0.1, float(c["walk_speed"]) * sc * rig.skel.get_bone_rest(_b["hips"]).origin.y / 0.92)
-		var st := clampf(pow(ratio, 0.4), 0.55, 1.45) if d.clip_stretch else 1.0
-		var rate := clampf(ratio / st, 0.3, 3.0) * cd.speed
+		var st := clampf(pow(ratio, 0.4), 0.55, 1.45) if d.clip_stretch and not cd.exact else 1.0
+		var rate := clampf(ratio / st, 0.3, 4.5 if cd.exact else 3.0) * cd.speed
 		var lv := rig.skel.global_transform.basis.inverse() * rig._vel
 		if d.clip_strafe and absf(atan2(lv.x * _sgn, lv.z * _sgn)) > deg_to_rad(110.0):
 			rate = -rate
@@ -406,6 +416,10 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 	var right := Vector3(_sgn, 0, 0)   # вокруг неё плюс — наклон вперёд
 	var fwd := Vector3(0, 0, _sgn)
 	var chest := "chest" if _has("chest") else "spine"
+	# части, которые ведёт клип «точно как нарисовано», не трогаем
+	var fb := 1.0 - float(_ex.get("body", 0.0))
+	var fh := 1.0 - float(_ex.get("head", 0.0))
+	var fa := 1.0 - float(_ex.get("arms", 0.0))
 	if d.land:
 		# пружина коленей после приземления
 		var left := dt
@@ -421,7 +435,7 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 			_turn("spine", Basis(right, -_land * 1.3 * d.land_power))
 	if d.sway and still > 0.0 and act == "idle":
 		var s := sin(_t * 0.55) * 0.7 + sin(_t * 0.23 + 1.0) * 0.5
-		var k := d.sway_power * still
+		var k := d.sway_power * still * fb
 		_P[hi] += Vector3(s * 0.035 * k, -absf(s) * 0.008 * k, 0)
 		_fk()
 		_turn("hips", Basis(Vector3(0, 0, 1), s * 0.045 * k) * Basis(Vector3.UP, sin(_t * 0.31) * 0.06 * k))
@@ -429,7 +443,7 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 		_turn("head", Basis(Vector3.UP, (sin(_t * 0.37) + sin(_t * 0.17 + 2.0)) * 0.09 * k))
 	if d.twist and mv > 0.0 and ground_pose and foot.has("_l") and foot.has("_r"):
 		var s := clampf(((foot["_l"] as Vector3) - (foot["_r"] as Vector3)).dot(fwd) / 0.6, -1.0, 1.0)
-		var k := d.twist_power * mv * (1.0 - wl)
+		var k := d.twist_power * mv * (1.0 - wl) * fb
 		_turn("hips", Basis(Vector3.UP, -s * 0.12 * k))
 		_turn("spine", Basis(Vector3.UP, s * 0.2 * k))
 		_turn(chest, Basis(Vector3.UP, s * 0.14 * k))
@@ -438,13 +452,14 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 		var a := rig.skel.global_transform.basis.orthonormalized().inverse() * _acc
 		a.y = 0.0
 		if a.length() > 0.1:
-			var ang := clampf(a.length() * 0.018, 0.0, 0.34) * d.lean_move_power
+			var ang := clampf(a.length() * 0.018, 0.0, 0.34) * d.lean_move_power * fb
 			var ax := Vector3.UP.cross(a.normalized())
 			_turn("hips", Basis(ax, ang * 0.35))
 			_turn("spine", Basis(ax, ang * 0.65))
-	if d.attack_body and swing > 0.0:
+	var hit := 1.0 - float(_ex.get("hit", 0.0))
+	if d.attack_body and swing > 0.0 and hit > 0.0:
 		var t := clampf(1.0 - swing / maxf(0.01, _sw_from), 0.0, 1.0)
-		var env := clampf(swing * 6.0, 0.0, 1.0) * clampf(t * 8.0, 0.0, 1.0)
+		var env := clampf(swing * 6.0, 0.0, 1.0) * clampf(t * 8.0, 0.0, 1.0) * hit
 		var turn := lerpf(-0.55, 0.5, smoothstep(0.1, 0.65, t)) * env * d.attack_body_power
 		_P[hi] += (fwd * 0.05 * smoothstep(0.1, 0.5, t) - Vector3(0, 0.05, 0)) * env * d.attack_body_power
 		_fk()
@@ -454,7 +469,7 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 		_turn("head", Basis(Vector3.UP, -turn * 0.8))
 		_turn("arm_l", Basis(right, turn * 0.8) * Basis(fwd, _out("arm_l") * 0.25 * env))
 	if d.arms_loose and act != "climb" and act != "sit":
-		var k := d.arms_loose_power
+		var k := d.arms_loose_power * fa
 		for sd: String in ["_l", "_r"]:
 			if sd == "_r" and swing > 0.0:
 				continue
@@ -462,7 +477,7 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 			_turn("forearm" + sd, Basis(right, -0.28 * k) * Basis(fwd, -_out("arm" + sd) * 0.1 * k))
 			_turn("hand" + sd, Basis(right, -0.12 * k))
 	if d.arms_follow:
-		_follow(d.arms_follow_power, dt, swing, act)
+		_follow(d.arms_follow_power * fa, dt, swing, act)
 	if d.head_steady and _has("head") and act != "climb":
 		var i: int = _b["head"]
 		var rest := rig.skel.get_bone_global_rest(i).basis.orthonormalized()
@@ -471,10 +486,10 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 		var rel := now * rest.inverse()
 		var f := rel * fwd
 		var level := Basis(Vector3.UP, atan2(f.x * _sgn, f.z * _sgn)) * rest
-		_turn("head", now.slerp(level, d.head_steady_power) * now.inverse())
+		_turn("head", now.slerp(level, d.head_steady_power * fh) * now.inverse())
 	if d.head_turn and act != "climb":
-		var a := clampf(_yaw_v * 0.13, -0.6, 0.6) * d.head_turn_power
-		_turn(chest, Basis(Vector3.UP, a * 0.25))
+		var a := clampf(_yaw_v * 0.13, -0.6, 0.6) * d.head_turn_power * fh
+		_turn(chest, Basis(Vector3.UP, a * 0.25 * fb))
 		_turn("head", Basis(Vector3.UP, a * 0.75))
 	# свой наклон головы — после «ровной головы», чтобы она его не гасила
 	_run_k = move_toward(_run_k, 1.0 if act == "run" else 0.0, dt / 0.25)
@@ -518,7 +533,7 @@ func _follow(power: float, dt: float, swing: float, act: String) -> void:
 		var role: String = q[0]
 		if not _has(role):
 			continue
-		if (role.ends_with("_r") and swing > 0.0) or act == "climb" or power <= 0.0:
+		if (role.ends_with("_r") and swing > 0.0) or act == "climb" or power <= 0.02:
 			_spring.erase(role)
 			continue
 		var i: int = _b[role]
