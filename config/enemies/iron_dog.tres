@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("1")
+title = "туловище"
+pos = Vector3(0, 0.6, -0.05)
+size = Vector3(0.42, 0.4, 1.0)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("1")
+title = "хребет"
+role = 1
+pos = Vector3(0, 0.83, -0.1)
+size = Vector3(0.12, 0.1, 0.8)
+color = 2
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("1")
+title = "голова"
+role = 2
+pos = Vector3(0, 0.78, 0.62)
+size = Vector3(0.36, 0.32, 0.4)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("1")
+title = "челюсть"
+role = 2
+pos = Vector3(0, 0.62, 0.8)
+size = Vector3(0.28, 0.1, 0.36)
+color = 1
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("1")
+title = "глаза"
+role = 2
+pos = Vector3(0.1, 0.84, 0.83)
+size = Vector3(0.08, 0.08, 0.04)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("1")
+title = "лапа"
+kind = 2
+role = 3
+pos = Vector3(0.18, 0.48, 0.32)
+to = Vector3(0.2, 0, 0.36)
+thick = 0.12
+thick_end = 0.09
+color = 1
+mirror = true
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("1")
+title = "лапа"
+kind = 2
+role = 3
+pos = Vector3(0.18, 0.48, -0.42)
+to = Vector3(0.2, 0, -0.46)
+thick = 0.12
+thick_end = 0.09
+color = 1
+mirror = true
+phase = 0.5
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("1")
+title = "хвост"
+kind = 2
+role = 6
+pos = Vector3(0, 0.72, -0.55)
+to = Vector3(0, 0.95, -0.9)
+thick = 0.06
+thick_end = 0.03
+color = 2
+
+[resource]
+script = ExtResource("2")
+id = "iron_dog"
+title = "Железный пёс"
+hp = 20.0
+damage = 7.0
+speed = 4.0
+reach = 1.5
+windup = 0.4
+armor = 0.1
+xp = 12
+gold = 5
+ai = "leaper"
+opens_doors = false
+threat = 3
+model_body = Color(0.33, 0.35, 0.38, 1)
+model_belly = Color(0.2, 0.2, 0.23, 1)
+model_accent = Color(0.7, 0.2, 0.12, 1)
+model_eyes = Color(1, 0.25, 0.15, 1)
+model_height = 1.15
+model_voxels = 16
+model3d = 9
+model_parts = Array[ExtResource("1")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7")])
+model_auto_colors = false

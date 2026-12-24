@@ -328,6 +328,7 @@ func _update_projectiles(delta: float) -> void:
 			var rq := PhysicsRayQueryParameters3D.create(old, pos)
 			rq.exclude = [player.get_rid()]
 			rq.collide_with_areas = false
+			rq.collision_mask = SEE_MASK
 			var rh := player.get_world_3d().direct_space_state.intersect_ray(rq)
 			if not rh.is_empty() and not (rh["collider"] is CharacterBody3D):
 				if fp and String(p.get("elem", "")) == "arrow":
@@ -690,6 +691,7 @@ func _interact_text(it: Dictionary) -> String:
 		"campfire": return "[E] Отдохнуть у костра" + (" до утра" if _is_night() else "")
 		"elder": return "[E] Поговорить со старостой"
 		"find": return call("_find_text", it)
+		"captured": return call("_cap_text", it)
 		"wtower": return "[E] Войти в башню колдуна" + (" (осколков %d из %d)" % [_shards(), _shards_need()] if _shards_need() > 0 else "")
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
 		"tavern":
@@ -904,6 +906,8 @@ func _interact() -> void:
 			_talk_elder(it)
 		"find":
 			call("_find_use", it)
+		"captured":
+			call("_cap_use", it)
 		"npc":
 			_talk_npc(it)
 		"wtower":

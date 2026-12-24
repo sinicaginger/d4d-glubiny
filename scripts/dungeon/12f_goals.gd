@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12e_finds.gd"
+extends "res://scripts/dungeon/12e2_captured.gd"
 # ГЛУБИНЫ · надмир · «Заметки»: что герой замечает вокруг (дым, огонёк, вышка) — справа под заданиями, словами, без цифр.
 # Настройки и тексты — world.tres → «Заметки героя», у находок — config/finds → «Заметка».
 # Места берутся из surf_marks (те же, что на карте); рисует список _quest_hud (12b) через hud.set_quest_list.
@@ -22,6 +22,11 @@ func _goal_note(m: Dictionary) -> String:
 			if not wd.goals_finds or bool(f["done"]) or fd.kind == 3 and int(f.get("told", 0)) >= fd.hints:
 				return ""
 			pool = fd.notes
+		"captured":
+			var cp: Dictionary = m["captured"]
+			if bool(cp["done"]):
+				return ""
+			pool = (cp["def"] as CapturedDef).notes
 		"cave":
 			if not wd.goals_caves:
 				return ""
@@ -113,3 +118,6 @@ func _goals_tick(delta: float) -> void:
 	if now != _goal_last:
 		_goal_last = now
 		_quest_hud()
+
+func _goal_sides() -> Array:
+	return GOAL_SIDES

@@ -507,7 +507,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "shelter" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "shelter" or ik == "captured" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres → on_map
 			continue
@@ -552,6 +552,9 @@ func _draw_map(s: Vector2) -> void:
 				mkk = _find_icon(mk["find"])
 				if mkk == "":
 					continue
+			if mkk == "captured" and done:
+				mkk = "freed"
+				done = false
 			if mkk == "shelter":
 				done = not _shelter_lit(int(mk["vi"]))
 				r3 *= 1.3   # сюда идут — виднее остальных
@@ -611,6 +614,7 @@ const MAP_ICONS := {
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
 	"f_stones": ["Поющие камни", Color(1.0, 0.8, 0.35)], "f_sleeper": ["Спящий валун", Color(0.72, 0.7, 0.66)],
+	"captured": ["Захваченное место", Color(0.95, 0.35, 0.75)], "freed": ["Вольное место", Color(1.0, 0.85, 0.4)],
 	"f_camp": ["Привал странника", Color(1.0, 0.65, 0.35)], "f_star": ["Упавшая звезда", Color(1.0, 0.95, 0.5)],
 	"f_view": ["Обзорное место", Color(0.95, 0.9, 0.75)], "f_spring": ["Источник", Color(0.45, 0.95, 0.9)],
 }
@@ -699,6 +703,15 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			return
 		"tower":
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.3), p + Vector2(r, r), p + Vector2(-r, r)])
+		"captured", "freed":   # вышка с глазом
+			for q3: Vector2 in [Vector2(-0.7, 1.1), Vector2(0.7, 1.1)]:
+				overlay.draw_line(p + Vector2(0, -r * 0.4), p + q3 * r, ol, maxf(3.0, r * 0.6))
+				overlay.draw_line(p + Vector2(0, -r * 0.4), p + q3 * r, col, maxf(1.5, r * 0.28))
+			overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.75, ol)
+			overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.55, col)
+			if kind == "captured":
+				overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.22, ol)
+			return
 		"find":   # вопрос
 			overlay.draw_circle(p, r * 1.1, ol)
 			var fnt := ThemeDB.fallback_font
@@ -765,6 +778,9 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return ((mk["find"] as Dictionary)["def"] as FindDef).title if _find_known(mk["find"]) else ""
 		"wtower":
 			return "Башня колдуна"
+		"captured":
+			var cp: Dictionary = mk["captured"]
+			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title
 	return ""
 
 # легенда большой карты: только то, что на ней уже встречалось

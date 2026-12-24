@@ -124,7 +124,9 @@ void vertex() {
 	float lush = textureLod(noise_t, p / height_patch, 0.0).r;
 	float clump = textureLod(noise_t, p / 17.0, 0.0).r;
 	float edge = 1.0 - smoothstep(far_m * 0.72, far_m, d);
-	float tall = height * bm.a * 4.0;
+	float dead = blight_at(p);   // мёртвая земля: трава пожухла
+	float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
+	fl *= 1.0 - dead;
 	float ang = r1 * 6.2832;
 	vec2 dir = vec2(cos(ang), sin(ang));
 	vec2 side = vec2(-dir.y, dir.x);
@@ -194,6 +196,7 @@ void vertex() {
 			tone = vec3(1.0);
 		}
 	}
+	tone = blighted(tone, p);
 	VERTEX = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
 	// свет — как на земле под травинкой, с небольшим разбросом: поле не рябит
 	vec3 bn = normalize(n + vec3(dir.x, 0.0, dir.y) * light_soft + vec3(out_dir.x, 0.0, out_dir.y) * fluff * 0.6);

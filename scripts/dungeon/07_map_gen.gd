@@ -540,6 +540,7 @@ func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32
 	var fh := floor_h
 	var has_fh := fh.size() == w * h
 	var links := not climb_links.is_empty()
+	var fenced := toward and not nomob_cells.is_empty()
 	var down := 4.6
 	var q := PackedInt32Array()
 	q.resize(mini(w * h, (2 * maxd + 1) * (2 * maxd + 1)))
@@ -572,6 +573,8 @@ func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32
 				continue
 			var ni := ny * w + nx
 			if d[ni] >= 0 or gr[ni] != FLOOR:
+				continue
+			if fenced and nomob_cells.has(Vector2i(nx, ny)):
 				continue
 			var nh := fh[ni] if has_fh else 0.0
 			var dh := (ch - nh) if toward else (nh - ch)
@@ -1203,6 +1206,7 @@ func _phys_clear(a: Vector3, b: Vector3) -> bool:
 		return true
 	var rq := PhysicsRayQueryParameters3D.create(a, b)
 	rq.exclude = [player.get_rid()]
+	rq.collision_mask = SEE_MASK
 	var rh := player.get_world_3d().direct_space_state.intersect_ray(rq)
 	return rh.is_empty() or rh["collider"] is CharacterBody3D
 
@@ -1267,7 +1271,7 @@ func _free_at_h(p: Vector3, rad: float, from_c: Vector2i, climb: float, drop: fl
 	for o in [Vector2(-rad, -rad), Vector2(rad, -rad), Vector2(-rad, rad), Vector2(rad, rad), Vector2.ZERO]:
 		var q := Vector2(p.x, p.z) + (o as Vector2)
 		var c := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
-		if not _walk(c):
+		if not _walk(c) or (c != from_c and nomob_cells.has(c)):
 			return false
 		if c == from_c:
 			continue
