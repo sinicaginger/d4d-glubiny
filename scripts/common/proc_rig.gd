@@ -146,6 +146,7 @@ var sitting := false   # сидит на земле (игра ставит по 
 var sneak := 0.0       # крадётся: 0 — в полный рост, 1 — пригнулся (игра ставит сама, game_config «Красться»)
 var sneak_crouch := 0.24   # насколько ниже таз, м
 var sneak_lean := 0.55     # наклон спины вперёд, рад
+var ride := {}         # едет на мотоцикле: {hips, feet: [л, п], hands: [л, п]} — точки в мире (moto_look.gd)
 var _sit_k := 0.0      # 0 — стоит, 1 — сидит (плавно)
 var _cp := 0.0   # фаза перехватов на стене
 
@@ -501,6 +502,9 @@ func _pose_slash(arm: int, fa: int) -> void:
 
 # сидя на земле: таз опускается, ступни впереди, колени вверх, руки на коленях; k — насколько сел
 func _pose_sit(k: float) -> void:
+	if not ride.is_empty():
+		_pose_ride()
+		return
 	skel.reset_bone_poses()
 	_g.clear()
 	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
@@ -549,6 +553,61 @@ func _pose_sit(k: float) -> void:
 			var fg := _gp(fa)
 			fg.basis = Basis(Vector3.RIGHT, -ab * sgn * k) * fg.basis
 			_set_g(fa, fg)
+
+# верхом на мотоцикле: таз на сиденье, ступни на подножках, кисти на руле
+func _pose_ride() -> void:
+	skel.reset_bone_poses()
+	_g.clear()
+	var inv := skel.global_transform.affine_inverse()
+	var sgn := 1.0 if front_z else -1.0
+	var fwd := Vector3(0, 0, sgn)
+	var hips: int = _b["hips"]
+	if hips >= 0:
+		var hg := _gp(hips)
+		hg.origin = inv * (ride["hips"] as Vector3)
+		_set_g(hips, hg)
+	var spine: int = _b["spine"]
+	if spine >= 0:
+		var sg := _gp(spine)
+		sg.basis = Basis(Vector3.RIGHT, 0.28 * sgn) * sg.basis
+		_set_g(spine, sg)
+	for leg: Dictionary in _legs:
+		var rx := skel.get_bone_global_rest(int(leg["foot"])).origin.x
+		var at := inv * ((ride["feet"][0] as Vector3))
+		var bt := inv * ((ride["feet"][1] as Vector3))
+		var tgt := at if (at.x > bt.x) == (rx > 0.0) else bt
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt + Vector3(0, _ankle(leg), 0) / maxf(skel.global_transform.basis.get_scale().y, 0.001),
+			(fwd + Vector3.UP * 0.5 + Vector3(signf(rx) * 0.25, 0, 0)).normalized())
+	for sd in ["l", "r"]:
+		var arm: int = _b["arm_" + sd]
+		var fa: int = _b["forearm_" + sd]
+		if arm < 0 or fa < 0:
+			continue
+		var ra := skel.get_bone_global_rest(arm)
+		var rf := skel.get_bone_global_rest(fa)
+		var at := inv * ((ride["hands"][0] as Vector3))
+		var bt := inv * ((ride["hands"][1] as Vector3))
+		_reach_arm(arm, fa, ra, rf, at if (at.x > bt.x) == (ra.origin.x > 0.0) else bt)
+
+# рука дотягивается кистью до точки; кости кисти в скелете нет, её место — продолжение предплечья
+func _reach_arm(arm: int, fa: int, ra: Transform3D, rf: Transform3D, target: Vector3) -> void:
+	var bone := rf.origin - ra.origin
+	var l1 := bone.length()
+	var l2 := l1 * 1.05
+	var ag := _gp(arm)
+	var to := target - ag.origin
+	var d := clampf(to.length(), 0.01, (l1 + l2) * 0.999)
+	var dir := to.normalized()
+	var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var side := signf(ra.origin.x)
+	var pole := Vector3(side * 0.8, -0.6, 0)
+	pole = (pole - dir * pole.dot(dir)).normalized()
+	var elbow := ag.origin + dir * l1 * ca + pole * l1 * sqrt(1.0 - ca * ca)
+	var up_dir := (ag.basis * ra.basis.inverse() * bone).normalized()
+	_set_g(arm, Transform3D(Basis(_arc(up_dir, (elbow - ag.origin).normalized())) * ag.basis, ag.origin))
+	var fg := _gp(fa)
+	var fdir := (fg.basis * rf.basis.inverse() * bone).normalized()
+	_set_g(fa, Transform3D(Basis(_arc(fdir, (ag.origin + dir * d - fg.origin).normalized())) * fg.basis, fg.origin))
 
 # поза на стене: руки над головой перехватываются по очереди, ноги по очереди подтягиваются, корпус у стены
 func _pose_climb() -> void:

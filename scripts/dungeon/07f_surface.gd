@@ -159,6 +159,7 @@ func _build_surface() -> void:
 		_surf_wizard_tower()
 		_surf_cave_entrances()
 		_surf_roads()
+		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	if not mb:
 		call("_surf_captured")   # захваченные места (12e2_captured.gd, config/captured): ровняют землю и занимают двор до деревьев
@@ -194,6 +195,7 @@ func _build_surface() -> void:
 		_respawn_lights()
 		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
 		_surf_mount_spawn()
+		call("_surf_stations_build")
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	_finish_floor()
 	var sp := _cc(start_cell)
@@ -4665,6 +4667,9 @@ func _busy_cells() -> Array:
 		out.append(vz["cell"])
 	if tower_cell.x >= 0:
 		out.append(tower_cell)
+	for m: Dictionary in surf_marks:
+		if String(m["kind"]) == "fuel":   # у заправки не заведётся босс
+			out.append(m["cell"])
 	return out
 
 func _surf_far_villages() -> void:

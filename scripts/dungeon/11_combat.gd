@@ -644,11 +644,11 @@ func _find_interact() -> Dictionary:
 		if absf(d.y + 0.4) > (3.0 if big else 1.6):
 			continue
 		d.y = 0.0
-		var dist := maxf(0.0, d.length() - (1.2 if big else 0.0))
+		var dist := maxf(0.0, d.length() - (float(call("_car_reach", it)) if big else 0.0))
 		if dist > 2.6:
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
-		if dt < 0.55 and dist > 1.2:
+		if dt < 0.55 and dist > 1.2 and not big:   # к машине лицом стоять не нужно
 			continue
 		var sc := dt - dist * 0.2
 		if sc > bs:
@@ -705,9 +705,10 @@ func _interact_text(it: Dictionary) -> String:
 			var md: Variant = call("_materials").get(String(it["mat"]))
 			return "[E] Собрать: %s" % (md.title if md != null else String(it["mat"]))
 		"mount": return "[E] Сесть на птицу"
+		"fuel": return String(call("_fuel_text"))
+		"car": return String(call("_car_text", it))
+		"car_fix": return "[E] Выйти  ·  [F] Поставить на колёса"
 		"rope", "rope_hold", "rope_plan": return String(call("_rope_text", it))
-		"car": return String(call("_car_text"))
-		"car_fix": return "[E] Выйти  ·  [F] " + ("Поставить на колёса" if bool(call("_car_flipped")) else "Вытащить машину")
 		"cave":
 			var cl: Dictionary = it["loc"]
 			var fl := (cl["levels"] as Array).size() if not (cl["levels"] as Array).is_empty() else int(cl["floors"])
@@ -894,8 +895,10 @@ func _interact() -> void:
 			_enter_cave(it)
 		"mount":
 			_mount_toggle()
+		"fuel":
+			call("_fuel_can")
 		"car":
-			call("_car_fix" if bool(call("_car_flipped")) else "_car_toggle")
+			call("_car_use", it)
 		"car_fix":
 			call("_car_toggle")   # за рулём E — всегда выйти, на колёса — F
 		"wshrine":
