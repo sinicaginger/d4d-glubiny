@@ -587,7 +587,13 @@ func _alert(e: Dictionary) -> void:
 			if on.global_position.distance_to(en.global_position) < CFG.alert_radius and not bool(o.get("dormant", false)):
 				o["aggro"] = true
 
+# насколько герой заметен: 1 — идёт в полный рост, меньше — крадётся
+func _seen_k() -> float:
+	return CFG.sneak_sight if sneaking else 1.0
+
 func _noise_at(p: Vector3, radius: float) -> void:
+	if sneaking and p.distance_to(player.global_position) < 3.0:
+		radius *= CFG.sneak_noise
 	for e: Dictionary in enemies:
 		var en: Node3D = e["node"]
 		if bool(e.get("dormant", false)):
@@ -1214,9 +1220,9 @@ func _update_enemies(delta: float) -> void:
 		elif not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
-				if dist < float(e["sight"]) * CFG.enemy_sight_mult and _los(pos + Vector3(0, 1, 0), pp):
+				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _seen_k() * _night_seen_k(e) and _los(pos + Vector3(0, 1, 0), pp):
 					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
-					if not sneaky or dist < 7.0:
+					if not sneaky or dist < 7.0 * _seen_k():
 						_alert(e)
 			e["wander_t"] = float(e["wander_t"]) - delta
 			if float(e["wander_t"]) <= 0.0:
@@ -1230,7 +1236,8 @@ func _update_enemies(delta: float) -> void:
 				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * 0.35 * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
-			if dist > CFG.aggro_leash:
+			if dist > CFG.aggro_leash or (sneaking and CFG.sneak_escape and dist > maxf(6.0, CFG.aggro_leash * _seen_k()) \
+					and float(e["think"]) <= 0.0 and not _los(pos + Vector3(0, 1, 0), pp)):
 				e["aggro"] = false
 			if float(e["think"]) <= 0.0:
 				e["think"] = 0.3
