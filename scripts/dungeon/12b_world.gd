@@ -942,10 +942,14 @@ func _surf_gather() -> void:
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	for md: MaterialDef in _materials().values():
 		var placed := 0
-		var tries := md.gather_count * 60
-		while placed < md.gather_count and tries > 0:
+		# большая карта: сколько написано — вокруг дома, как в мире поменьше, и ещё столько же раз — по остальной земле
+		var count := int(round(float(md.gather_count) * _big_k()))
+		var tries := count * 60
+		while placed < count and tries > 0:
 			tries -= 1
 			var c := Vector2i(rng.randi_range(4, MAP_W - 5), rng.randi_range(4, MAP_H - 5))
+			if MAP_W > BIG_FROM and placed < md.gather_count and tries > count * 30 and Vector2(c).distance_to(home) > BIG_REF * 0.55:
+				continue
 			if not _gather_free(c) or not _reach(c) or _fh(c) < _wdef().water_level + 0.3:
 				continue
 			if Vector2(c).distance_to(home) < maxf(10.0, md.gather_from * edge):
@@ -1753,6 +1757,7 @@ func _world_tick(delta: float) -> void:
 	if not world_on or not _live():
 		return
 	_surf_stream(delta)
+	_packs_tick(delta)
 	_story_tick(delta)
 	_npc_tick(delta)
 	_needs_tick(delta)

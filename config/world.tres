@@ -10,6 +10,7 @@
 [resource]
 script = ExtResource("1_world")
 world_seed = 10
+size_cells = 1024
 voxel_relief = 0
 cliff_amount = 0.31
 cliff_height = 3.0
