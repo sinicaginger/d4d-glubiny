@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="GroundLookDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/ground_look_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://sprites/ground/grass.png" id="2_grass"]
+[ext_resource type="Texture2D" path="res://sprites/ground/dirt.png" id="3_dirt"]
+[ext_resource type="Texture2D" path="res://sprites/ground/sand.png" id="4_sand"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock.png" id="5_rock"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock_n.png" id="6_rockn"]
+
+[resource]
+script = ExtResource("1_def")
+grass_tex = ExtResource("2_grass")
+road_tex = ExtResource("3_dirt")
+sand_tex = ExtResource("4_sand")
+rock_tex = ExtResource("5_rock")
+rock_normal = ExtResource("6_rockn")

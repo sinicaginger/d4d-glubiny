@@ -303,6 +303,31 @@ func _make_chunk_surf(_key: Vector2i, _step := 0) -> void:
 func _surf_wait_all() -> void:
 	pass  # → 07f_surface.gd
 
+# гладкая земля → 07g_smooth_ground.gd
+var sg_on := false                # земля гладкая (иначе кубики); меняется, только когда фоновых задач нет
+var sg_mat: ShaderMaterial        # материал гладкой земли
+
+func _sg_h(_x: float, _z: float) -> float:
+	return 0.0
+
+func _sg_chunk(_key: Vector2i, _step: int, _sb: RefCounted) -> void:
+	pass
+
+func _sg_begin() -> void:
+	pass
+
+func _sg_prepare() -> void:
+	pass
+
+func _sg_tick(_delta: float) -> void:
+	pass
+
+func _sg_switch() -> void:
+	pass
+
+func _sg_params() -> void:
+	pass
+
 func _build_floor() -> void:
 	pass  # → 12_run.gd
 
