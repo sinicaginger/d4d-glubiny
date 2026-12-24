@@ -380,7 +380,7 @@ func _card_more(from: Vector2i, to: Vector2i) -> String:
 		var off := Vector2(c).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(c), Vector2(from), Vector2(to)))
 		if k == "fuel" and off < 20.0:
 			fuel += 1
-		elif k == "captured" and off < float(m.get("radius", 6)) + 4.0 and not bool(m.get("done", false)):
+		elif k == "captured" and off < float(m.get("radius", 6)) + 4.0 and not bool(m.get("done", false)) and not poi_done.has(String(m.get("poi", "-"))):
 			bad = true
 	return ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
 
