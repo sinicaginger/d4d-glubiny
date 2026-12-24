@@ -68,9 +68,18 @@ func _build_custom_floor(path: String) -> void:
 	var spawns: Array = []
 	var pools_later: Array[Vector2i] = []
 	var cells := 0
+	# в пещере надмира у старта нужен выход к белому свету (12b _exit_tunnel_carve): уровень нарисован вплотную
+	# к краю карты — отодвигаем его, чтобы за стеной хватило камня
+	var sh := Vector2i.ZERO
+	if bool(call("_exit_tunnel_wanted")):
+		var lw := 0
+		for r: String in lv["rows"]:
+			lw = maxi(lw, r.strip_edges(false, true).length())
+		sh = Vector2i(clampi(MAP_W - 1 - lw, 0, 5), clampi(MAP_H - 1 - (lv["rows"] as Array).size(), 0, 5))
+		start_cell += sh
 	for y in range(1, MAP_H - 1):
 		for x in range(1, MAP_W - 1):
-			var ch := LevelFile.cell(lv, x, y)
+			var ch := LevelFile.cell(lv, x - sh.x, y - sh.y)
 			var c := Vector2i(x, y)
 			var i := _idx(x, y)
 			match ch:
@@ -88,7 +97,7 @@ func _build_custom_floor(path: String) -> void:
 					continue
 				"=":
 					hole_map[i] = 1
-					var vert := LevelFile.cell(lv, x - 1, y) == "_" or LevelFile.cell(lv, x + 1, y) == "_"
+					var vert := LevelFile.cell(lv, x - sh.x - 1, y - sh.y) == "_" or LevelFile.cell(lv, x - sh.x + 1, y - sh.y) == "_"
 					bridge_cells.append([c, vert])
 				"x":
 					hole_map[i] = 1
@@ -116,6 +125,7 @@ func _build_custom_floor(path: String) -> void:
 	for pc: Vector2i in pools_later:
 		_make_pool(pc, 0.6, String(theme.get("pn", "вода")))
 	feats.append({"rect": Rect2i(0, 0, MAP_W, MAP_H), "kind": "hall", "center": start_cell, "cells": cells, "dist": 0, "room": "custom"})
+	call("_exit_tunnel_carve")
 	explored = PackedByteArray()
 	explored.resize(n)
 	explored.fill(0)
@@ -138,6 +148,7 @@ func _build_custom_floor(path: String) -> void:
 		_spawn_hatch(stairs_cell)
 	_decorate(th, int(lv.get("decor", 0)) != 0)
 	_finish_floor()
+	call("_exit_tunnel_build")
 
 # объект на клетке по символу палитры (свои уровни и комнаты-заготовки)
 func _spawn_mark(c: Vector2i, ch: String, th: Dictionary) -> void:
