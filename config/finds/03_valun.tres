@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Спящий валун"
+kind = 2
+count = 3
+from = 0.12
+color = Color(0.72, 0.7, 0.66, 1)
+chest = false
+gold = 40
+xp = 40
+item_chance = 1.0
+item_bonus = 2
+enemy_hp = 1.2
+size = 1.3

@@ -163,6 +163,7 @@ func _build_surface() -> void:
 		_surf_wizard_tower()
 		_surf_cave_entrances()
 		_surf_roads()
+	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
@@ -170,6 +171,9 @@ func _build_surface() -> void:
 		for cv: Dictionary in surf_caves:
 			if (cv["cell"] as Vector2i) == cave_from:
 				start_cell = cv["front"]
+	var wild := wild_cell.x >= 0 and wild_now and cave_from.x < 0   # герой в этом мире впервые
+	if wild:
+		start_cell = wild_cell
 	_surf_water()
 	_surf_clouds()
 	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
@@ -180,6 +184,7 @@ func _build_surface() -> void:
 		_surf_pois()
 		_surf_landmarks()
 		_surf_field_bosses()
+		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
 		_surf_crystal()
 	_surf_sky_islands()
@@ -194,6 +199,11 @@ func _build_surface() -> void:
 	if hill_r > 0.0 and wd.hill_start_view:
 		player.rotation.y = atan2(-hill_dir.x, -hill_dir.y)   # с края вершины — лицом к миру
 		orb_yaw = player.rotation.y   # и камера третьего лица — туда же
+	if wild:
+		player.rotation.y = atan2(-wild_dir.x, -wild_dir.y)   # лицом туда, где простор
+		if wd.fog_of_war:
+			call("_surf_reveal", village_cell, 9)   # где деревня — известно с самого начала
+		orb_yaw = player.rotation.y
 	hunt_t = 1.0e9      # охотников на поверхности нет
 	cavein_t = 1.0e9    # обвалов тоже
 	if cave_from.x >= 0:
@@ -362,6 +372,7 @@ func _gen_surface_map() -> void:
 	# горы и скальные места (по клеткам): горы поднимают землю, в обоих местах склоны потом станут уступами
 	var rock := PackedFloat32Array()
 	rock.resize(n)
+	var open := _surf_open_map()   # просторные луга и проходы: 1 — скалы как есть, 0 — их нет
 	if wd.mountains or wd.cliffs:
 		var mn := FastNoiseLite.new()
 		mn.seed = gen_rng.randi()
@@ -388,6 +399,10 @@ func _gen_surface_map() -> void:
 				if fade <= 0.0:
 					continue
 				var r := 0.0
+				if not open.is_empty():
+					fade *= open[i]
+					if fade <= 0.0:
+						continue
 				if wd.mountains:
 					var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + 0.15) / 0.2, 0.0, 1.0)
 					if mv > 0.0:
@@ -463,6 +478,113 @@ func _gen_surface_map() -> void:
 				liquid_lvl[c] = wd.water_level
 	start_cell = village_cell
 	feats.append({"kind": "hall", "center": village_cell, "rect": Rect2i(village_cell - Vector2i(3, 3), Vector2i(7, 7)), "dist": 0})
+
+# ───── ПРОСТОР (world «Исследование»): луга без скал, проходы сквозь горы, старт в поле ─────
+var wild_cell := Vector2i(-1, -1)   # пригорок, где появляется новый герой (−1 — старт в деревне)
+var wild_dir := Vector2(0, -1)      # куда он смотрит
+var wild_now := false               # герой в этом мире впервые: ставит _hero_load, снимает _world_begin
+
+# Множитель скал по клеткам: 0 — луг или проход, 1 — скалы как есть. Пусто — обе настройки выключены.
+# Свои зёрна (не gen_rng): с выключенными настройками мир остаётся ровно прежним.
+func _surf_open_map() -> PackedFloat32Array:
+	var wd := _wdef()
+	var out := PackedFloat32Array()
+	if wd.open_land <= 0.0 and wd.rock_passes <= 0.0:
+		return out
+	var n := MAP_W * MAP_H
+	out.resize(n)
+	out.fill(1.0)
+	var sd := hash("open") + int(surf_loc.get("seed", 1))
+	if wd.open_land > 0.0:
+		var on := FastNoiseLite.new()
+		on.seed = sd
+		on.frequency = wd.open_land_freq
+		on.fractal_octaves = 2
+		var v := PackedFloat32Array()
+		v.resize(n)
+		for y in MAP_H:
+			for x in MAP_W:
+				v[_idx(x, y)] = on.get_noise_2d(float(x), float(y))
+		var sorted := v.duplicate()
+		sorted.sort()
+		var thr := sorted[clampi(int(wd.open_land * float(n)), 0, n - 1)]   # по рангу: доля честная
+		for i in n:
+			out[i] = smoothstep(thr - 0.03, thr + 0.07, v[i])
+	if wd.rock_passes > 0.0:
+		# проход идёт там, где плавный шум меняет знак: это длинные непрерывные линии, они пересекают хребты насквозь.
+		# Расстояние до линии ≈ |шум| / крутизна шума, поэтому ширина прохода везде одна
+		var pn := FastNoiseLite.new()
+		pn.seed = sd + 77
+		pn.frequency = 0.5 / wd.rock_passes_every
+		pn.fractal_type = FastNoiseLite.FRACTAL_NONE
+		var half := wd.rock_passes * 0.5
+		for y in MAP_H:
+			for x in MAP_W:
+				var i := _idx(x, y)
+				if out[i] <= 0.0:
+					continue
+				var fx := float(x)
+				var fy := float(y)
+				var v0 := pn.get_noise_2d(fx, fy)
+				var g := Vector2(pn.get_noise_2d(fx + 1.0, fy) - v0, pn.get_noise_2d(fx, fy + 1.0) - v0).length()
+				out[i] *= smoothstep(half, half + 2.5, absf(v0) / maxf(g, 0.0005))
+	return out
+
+# Где начать: сухой ровный пригорок без дорог и построек на расстоянии wild_start_dist от деревни.
+# Из подходящих — самый высокий над округой: с него видно, куда пойти.
+func _surf_wild_cell() -> Vector2i:
+	var wd := _wdef()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("wild") + int(surf_loc.get("seed", 1))
+	var best := Vector2i(-1, -1)
+	var bs := -INF
+	for t in 600:
+		var a := rng.randf() * TAU
+		var c := village_cell + Vector2i((Vector2(cos(a), sin(a)) * (hill_r + float(wd.wild_start_dist) * rng.randf_range(0.8, 1.25))).round())
+		if c.x < 6 or c.y < 6 or c.x >= MAP_W - 6 or c.y >= MAP_H - 6 or not _reach(c) or not _surf_free3(c, 0.8):
+			continue
+		if not _surf_far(c, _busy_cells(), 13.0):
+			continue
+		var cave_near := false
+		for cv: Dictionary in surf_caves:
+			if Vector2(c - (cv["cell"] as Vector2i)).length() < 12.0:
+				cave_near = true
+		if cave_near:
+			continue
+		var s := 0.0
+		for k in 16:
+			s += _wild_sight(c, TAU * float(k) / 16.0)
+		if s > bs:
+			bs = s
+			best = c
+	if best.x < 0:
+		return best
+	# лицом в самую открытую сторону
+	var bd := -INF
+	for k in 24:
+		var ang := TAU * float(k) / 24.0
+		var v := _wild_sight(best, ang) + 0.5 * (_wild_sight(best, ang + 0.26) + _wild_sight(best, ang - 0.26))
+		if v > bd:
+			bd = v
+			wild_dir = Vector2(cos(ang), sin(ang))
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			var q := best + Vector2i(dx, dy)
+			if not surf_props.has(q):
+				surf_props[q] = "start"   # здесь не вырастет дерево и не ляжет камень
+	return best
+
+# сколько клеток видно от c в сторону ang, пока землю не закроет подъём (до 60)
+func _wild_sight(c: Vector2i, ang: float) -> float:
+	var d := Vector2(cos(ang), sin(ang))
+	var eye := _fh(c) + 2.0
+	for k in range(3, 60, 3):
+		var q := c + Vector2i((d * float(k)).round())
+		if q.x < 1 or q.y < 1 or q.x >= MAP_W - 1 or q.y >= MAP_H - 1:
+			return float(k) * 0.5   # край карты — не то, на что хочется смотреть
+		if _fh(q) > eye:
+			return float(k)
+	return 60.0
 
 # ───── ДЕРЕВНЯ НА ГОРЕ (world «Деревня на горе», галочка hill_village) ─────
 # Гора ставится поверх готового рельефа: плоская вершина, склон уступами, вокруг него — дорога вниз.
@@ -684,7 +806,11 @@ func _hill_path_mark() -> void:
 
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
 # Зовётся из _day_tick 5 раз в секунду
-func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
+func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
+	# world «Исследование» → view_far: дымка начинается дальше обычного
+	var far0 := maxf(far00, _wdef().view_far)
+	if e.fog_depth_end != far0:
+		e.fog_depth_end = far0
 	if hill_r <= 0.0:
 		return
 	var wd := _wdef()
@@ -2295,7 +2421,7 @@ func _gfx_trees() -> void:
 # F9 — то же принудительно (перестроить надмир целиком).
 
 const HOT_LOOK := ["grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
-	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
+	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
 var _hot_t := 0.0
@@ -2344,6 +2470,10 @@ func _hot_dir_files() -> Array:
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
+	if DirAccess.dir_exists_absolute("res://config/finds/"):   # находки (12e_finds.gd)
+		for f: String in DirAccess.get_files_at("res://config/finds/"):
+			if f.ends_with(".tres"):
+				out.append("res://config/finds/" + f)
 	return out
 
 func _hot_dir_mtimes() -> String:
@@ -4393,7 +4523,8 @@ func _dist_level(c: Vector2i) -> int:
 	var wd := _wdef()
 	if not wd.level_by_distance:
 		return 1
-	var t := maxf(0.0, Vector2(c - village_cell).length() - hill_r) / maxf(1.0, _land_radius() - hill_r)
+	var calm := hill_r + float(wd.level_calm)   # спокойные места у дома: рост уровня начинается за ними
+	var t := maxf(0.0, Vector2(c - village_cell).length() - calm) / maxf(1.0, _land_radius() - calm)
 	if _land_noise != null and t > 0.12:
 		t += _land_noise.get_noise_2d(float(c.x), float(c.y)) * wd.land_warp
 	t = maxf(0.0, t)
@@ -4613,7 +4744,7 @@ func _surf_zone_mobs() -> void:
 		for x in range(3, MAP_W - 3, 2):
 			var c := Vector2i(x, y)
 			if _walk(c) and not surf_props.has(c) and pool_map[_idx(x, y)] == 0 and _reach(c) and Vector2(c).distance_to(Vector2(village_cell)) > 14.0:
-				var near_v := false
+				var near_v := wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 10.0   # и не вплотную к старту в поле
 				for vz: Dictionary in surf_villages:
 					if Vector2(c).distance_to(Vector2(vz["cell"] as Vector2i)) < 10.0:
 						near_v = true
