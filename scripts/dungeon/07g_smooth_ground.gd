@@ -23,8 +23,7 @@ var _sg_root: Node3D
 var _sg_t := 0.0
 var _sg_mtime := 0
 var _sg_noise: ImageTexture
-var _sg_img := {}                    # путь картинки → [время файла, Image]
-var _sg_tex := {}                    # путь|время → готовая текстура с мипами
+var _sg_pics := PicTex.new()         # картинки с диска (перерисованные PNG подхватываются)
 var _sg_arr := {}                    # что собрано в стопках текстур, чтобы не собирать заново: ключ → [отпечаток, Texture2DArray]
 var _sg_msig := ""                   # от чего зависел меш травинок
 var _sg_shaders := {}                # вариант шейдера → Shader
@@ -32,7 +31,7 @@ var _sg_shaders := {}                # вариант шейдера → Shader
 # ───── ВКЛЮЧЕНИЕ ─────
 
 func _sg_load() -> void:
-	sg_def = Gfx.ground_def()
+	sg_def = Gfx.look_def("ground") as GroundLookDef
 	if sg_def == null:
 		sg_def = GroundLookDef.new()
 	_sg_mtime = int(FileAccess.get_modified_time(SG_CONFIG)) if OS.has_feature("editor") else 0
@@ -250,10 +249,10 @@ func _sg_params() -> void:
 	rp.resize(SG_LAYERS)
 	m.set_shader_parameter("ground_par", gp)
 	m.set_shader_parameter("rock_par", rp)
-	m.set_shader_parameter("road_tex", _sg_mips(d.road_tex, grey))
-	m.set_shader_parameter("sand_tex", _sg_mips(d.sand_tex, grey))
-	m.set_shader_parameter("road_nrm", _sg_mips(d.road_normal, flat))
-	m.set_shader_parameter("sand_nrm", _sg_mips(d.sand_normal, flat))
+	m.set_shader_parameter("road_tex", _sg_pics.mips(d.road_tex, grey))
+	m.set_shader_parameter("sand_tex", _sg_pics.mips(d.sand_tex, grey))
+	m.set_shader_parameter("road_nrm", _sg_pics.mips(d.road_normal, flat))
+	m.set_shader_parameter("sand_nrm", _sg_pics.mips(d.sand_normal, flat))
 	m.set_shader_parameter("bumpy", d.ground_bumps > 0.0 and (d.road_normal != null or gn.any(func(t: Texture2D) -> bool: return t != null)))
 	m.set_shader_parameter("road_color", wd.road_color)
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
@@ -267,8 +266,8 @@ func _sg_params() -> void:
 	g.set_shader_parameter("flower_1", d.flower_color if d.flower_own_colors else wd.flower_color)
 	g.set_shader_parameter("flower_2", d.flower_color_2 if d.flower_own_colors else wd.flower_color_2)
 	g.set_shader_parameter("blade_pic", d.blade_tex != null)
-	g.set_shader_parameter("blade_tex", _sg_mips(d.blade_tex, grey) if d.blade_tex != null else null)
-	g.set_shader_parameter("flower_tex", _sg_mips(d.flower_tex, grey) if d.flower_tex != null else null)
+	g.set_shader_parameter("blade_tex", _sg_pics.mips(d.blade_tex, grey) if d.blade_tex != null else null)
+	g.set_shader_parameter("flower_tex", _sg_pics.mips(d.flower_tex, grey) if d.flower_tex != null else null)
 	if d.flower_tex != null:
 		g.set_shader_parameter("flower_tex_ratio", float(d.flower_tex.get_width()) / maxf(1.0, float(d.flower_tex.get_height())))
 
@@ -290,66 +289,22 @@ func _sg_shader(path: String, pixel: bool, pics: bool) -> Shader:
 		_sg_shaders[key] = sh
 	return _sg_shaders[key]
 
-# картинка в RGBA. Из редактора читаем сам PNG: перерисовала и сохранила — игра увидит без перезапуска
-func _sg_image(t: Texture2D) -> Image:
-	var path := t.resource_path
-	var file := OS.has_feature("editor") and path.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"] and FileAccess.file_exists(path)
-	var mt := int(FileAccess.get_modified_time(path)) if file else 0
-	var key := path if path != "" else str(t.get_instance_id())
-	if _sg_img.has(key) and int(_sg_img[key][0]) == mt:
-		return _sg_img[key][1]
-	var im: Image = Image.load_from_file(ProjectSettings.globalize_path(path)) if file else null
-	if im == null or im.is_empty():
-		im = t.get_image()
-	if im == null or im.is_empty():
-		return _sg_img[key][1] if _sg_img.has(key) else null   # файл как раз пишется — пока прежняя
-	im = im.duplicate() as Image
-	if im.is_compressed():
-		im.decompress()
-	im.clear_mipmaps()
-	im.convert(Image.FORMAT_RGBA8)
-	_sg_img[key] = [mt, im]
-	return im
-
-func _sg_stamp(t: Texture2D) -> String:
-	if t == null:
-		return "-"
-	var key := t.resource_path if t.resource_path != "" else str(t.get_instance_id())
-	return "%s@%d" % [key, int(_sg_img[key][0]) if _sg_img.has(key) else -1]
-
-func _sg_empty(col: Color, size: int) -> Image:
-	var e := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	e.fill(col)
-	return e
-
-# картинка с уменьшенными копиями (мипами): без них вдали рябит
-func _sg_mips(t: Texture2D, empty: Color) -> Texture2D:
-	var im := _sg_image(t) if t != null else null
-	var key := _sg_stamp(t) if im != null else "-" + empty.to_html()
-	if not _sg_tex.has(key):
-		im = im.duplicate() as Image if im != null else _sg_empty(empty, 4)
-		if t != null and im.detect_alpha() != Image.ALPHA_NONE:
-			im.fix_alpha_edges()   # без тёмной каймы вокруг травинки
-		im.generate_mipmaps()
-		_sg_tex[key] = ImageTexture.create_from_image(im)
-	return _sg_tex[key]
-
 # стопка текстур одного размера (по самой крупной, не больше 2048)
 func _sg_stack(key: String, list: Array[Texture2D], empty: Color) -> Texture2DArray:
 	var ims: Array[Image] = []
 	var size := 4
 	var sig := str(sg_def.pixel_textures)
 	for t: Texture2D in list:
-		var im := _sg_image(t) if t != null else null
+		var im := _sg_pics.image(t) if t != null else null
 		ims.append(im)
-		sig += "|" + _sg_stamp(t)
+		sig += "|" + _sg_pics.stamp(t)
 		if im != null:
 			size = maxi(size, mini(2048, maxi(im.get_width(), im.get_height())))
 	if _sg_arr.has(key) and String(_sg_arr[key][0]) == sig:
 		return _sg_arr[key][1]
 	for i in ims.size():
 		if ims[i] == null:
-			ims[i] = _sg_empty(empty, size)
+			ims[i] = PicTex.empty(empty, size)
 		else:
 			ims[i] = ims[i].duplicate() as Image
 			if ims[i].get_size() != Vector2i(size, size):
@@ -359,13 +314,6 @@ func _sg_stack(key: String, list: Array[Texture2D], empty: Color) -> Texture2DAr
 	arr.create_from_images(ims)
 	_sg_arr[key] = [sig, arr]
 	return arr
-
-# перерисован ли какой-то из PNG, которые сейчас на земле
-func _sg_painted() -> bool:
-	for path: String in _sg_img:
-		if int(_sg_img[path][0]) > 0 and FileAccess.file_exists(path) and int(FileAccess.get_modified_time(path)) != int(_sg_img[path][0]):
-			return true
-	return false
 
 # до какого расстояния видны травинки: ступень «Подробность вдали» его сокращает
 func _sg_far() -> float:
@@ -632,7 +580,7 @@ func _sg_hot(delta: float) -> void:
 	if _sg_t < 1.0:
 		return
 	_sg_t = 0.0
-	var painted := sg_on and _sg_painted()
+	var painted := sg_on and _sg_pics.painted()
 	if _sg_changed():
 		_sg_reload()
 	elif not painted:
