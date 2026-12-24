@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12f_car.gd"
+extends "res://scripts/dungeon/12f_fuel.gd"
 # ДОСТАВКА: взять груз на почте (или найти в поле), выбрать путь на карте, донести целым, получить плату и подарок.
 # Правила — config/delivery.tres (DeliveryDef), грузы — config/cargo/*.tres (CargoDef).
 # Груз — словарь из простых значений (так он и хранится у героя в этом мире):
@@ -380,7 +380,7 @@ func _card_more(from: Vector2i, to: Vector2i) -> String:
 		var off := Vector2(c).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(c), Vector2(from), Vector2(to)))
 		if k == "fuel" and off < 20.0:
 			fuel += 1
-		elif k == "captured" and off < float(m.get("radius", 6)) + 4.0 and not bool(m.get("done", false)):
+		elif k == "captured" and off < float(m.get("radius", 6)) + 4.0 and not bool(m.get("done", false)) and not poi_done.has(String(m.get("poi", "-"))):
 			bad = true
 	return ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
 
@@ -1042,7 +1042,7 @@ func _cargo_show() -> void:
 	_dlv_node = _cargo_mesh(cd)
 	if want == car_look:
 		car_look.add_child(_dlv_node)
-		_dlv_node.position = Vector3(0, 1.86, 0.5) if _car_def().roof or _car_def().own_body != null else Vector3(0, 0.76, 1.12)   # без крыши — в кузове за сиденьями
+		_dlv_node.position = car_look.cargo_at()
 		return
 	var at := Transform3D(Basis(), Vector3(0, 1.38 - cd.size.y * 0.5, -0.2 - cd.size.z * 0.5))   # модель смотрит по +Z
 	var model := tp_root.get_node_or_null("Model")

@@ -1507,6 +1507,7 @@ func _tp_update(delta: float) -> void:
 		model.set("swing_style", CFG.attack_swing)
 		model.set("on_rope", rope_on)
 		model.set("sitting", sitting or driving)
+		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else {})
 		model.set("sneak", sneak_k)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
