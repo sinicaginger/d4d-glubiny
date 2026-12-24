@@ -71,7 +71,7 @@ func _surf_car_spawn() -> void:
 	car.place(_car_at)
 	_car_good = _car_at
 	_car_dress()
-	_car_it = {"kind": "car", "pos": _car_at.origin + Vector3(0, 0.95, 0), "node": car}
+	_car_it = {"kind": "car", "pos": _car_at.origin + Vector3(0, 0.95, 0), "node": car, "on_map": _car_def().on_map}
 	interacts.append(_car_it)
 
 func _car_dress() -> void:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "wastes"
+title = "Каменные пустоши"
+grass_color = Color(0.09598733, 0.5271462, 0.6792212, 1)
+fog_tint = Color(1.05, 0.95, 0.8, 1)
+fog_density_mul = 1.3

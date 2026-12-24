@@ -750,7 +750,7 @@ func _menu_bg_tick(d: float) -> void:
 			clouds_root.global_position = Vector3(p.x, 0.0, p.z)
 			clouds_root.rotation.y += d * wdc.cloud_speed / maxf(wdc.cloud_ring * 1.3, 1.0)
 var air_aim := false            # лук в прыжке: время замедлено
-var surfing := false            # катится на щите (game_config «Щит: скольжение»)
+var surfing := false            # катится на щите (game_config «Движение и падения» → «Катание на щите»)
 var surf_v := Vector3.ZERO
 var _surf_slow := 0.0
 
@@ -1149,7 +1149,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off)
 	return true
 
-# щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «щит»
+# щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «Герой: модель и вещи на нём» → «Щит»
 func _tp_shield3d(model: Node) -> void:
 	if model == null or not model.has_method("drive"):
 		return

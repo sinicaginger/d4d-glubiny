@@ -1,7 +1,7 @@
 extends "res://scripts/dungeon/12b_world.gd"
 # ГЛУБИНЫ · ЖАРА И МОРОЗ: биомы с климатом, зонтик от солнца, тёплая одежда
-# Настройки: биомы — config/climates/*.tres (SurfaceBiomeDef, группы «Климат» и «Где лежит»), одежда —
-# config/clothes/*.tres (ClothDef), скорости и урон — config/world.tres → «Жара и мороз». Здесь чисел баланса нет.
+# Настройки: биомы — config/surface_biomes/*.tres (SurfaceBiomeDef, группы «Климат» и «Пятнами поверх земель»), одежда —
+# config/clothes/*.tres (ClothDef), скорости и урон — config/world.tres → «Усталость, холод и жара». Здесь чисел баланса нет.
 
 # ───── ФАЙЛЫ ─────
 
@@ -21,8 +21,8 @@ func _climate_defs() -> Array[SurfaceBiomeDef]:
 	var out: Array[SurfaceBiomeDef] = []
 	if not _wdef().climates_on:
 		return out
-	for r: Resource in _dir_res("res://config/climates/"):
-		if r is SurfaceBiomeDef and (r as SurfaceBiomeDef).placed and (r as SurfaceBiomeDef).share > 0.0:
+	for r: Resource in _dir_res("res://config/surface_biomes/"):
+		if r is SurfaceBiomeDef and (r as SurfaceBiomeDef).patches and (r as SurfaceBiomeDef).share > 0.0:
 			out.append(r)
 	return out
 

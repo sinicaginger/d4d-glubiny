@@ -46,7 +46,7 @@ extends Resource
 @export_range(0.0, 3.0, 0.05) var bark_relief := 1.0        ## сила рельефа
 
 @export_group("Деревья: издалека")
-## Дальше tree_lod_m (world.tres → «Деревья») листвы меньше, но веточки крупнее
+## Дальше tree_lod_m (world.tres → «Вид и даль» → «Деревья») листвы меньше, но веточки крупнее
 @export_range(0.05, 1.0, 0.05) var far_leaves := 0.22       ## доля веточек у дальних деревьев
 
 @export_group("Растения")

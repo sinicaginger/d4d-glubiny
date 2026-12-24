@@ -509,6 +509,8 @@ func _draw_map(s: Vector2) -> void:
 		var ik := String(it["kind"])
 		if ik == "door" or ik == "find":   # находки рисуются ниже, своим значком
 			continue
+		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres → on_map
+			continue
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
 		_map_icon(p2, ik, _map_ic_big() * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
 		_icons_seen[ik] = true

@@ -20,17 +20,62 @@ func _run() -> void:
 	var trees := _load_dir("res://config/trees/")
 	var mats := _load_dir("res://config/materials/")
 	var used_trees := {}
-	# биомы мира
-	print("\n— Биомы world.tres —")
-	var wb: Array = world.get("biomes") if world != null else []
-	for b: Resource in wb:
-		if b != null:
-			_biome("world.tres", b, ids, used_trees)
+	# уровни на самом деле: по расстоянию от дома, как в игре (12b/07f _land_levels), но без шума границ
+	var size := float(world.get("size_cells"))
+	var home: Vector2 = world.get("home_pos")
+	var hc := home * size
+	var near := minf(minf(hc.x, size - hc.x), minf(hc.y, size - hc.y))
+	var far := Vector2(maxf(hc.x, size - hc.x), maxf(hc.y, size - hc.y)).length()
+	var rad := maxf(20.0, (near + far) * 0.5 - 4.0)
+	var calm := float(world.get("level_calm"))
+	var lv_at := func(t: float) -> int:
+		if not bool(world.get("level_by_distance")):
+			return 1
+		return 1 + int(round(float(int(world.get("level_edge")) - 1) * pow(maxf(0.0, t * rad - calm) / maxf(1.0, rad - calm), float(world.get("level_curve")))))
+	# биомы
+	print("\n— Биомы config/surface_biomes —")
+	var biomes := _load_dir("res://config/surface_biomes/")
+	var where := {}   # биом → где лежит
+	var vb: Resource = world.get("village_biome")
+	if vb == null:
+		_w("world.tres: village_biome пуст — под деревней будет биом без настроек")
+	else:
+		where[vb.resource_path] = ["родная деревня"]
+	for z: Resource in zones:
+		var zb: Resource = z.get("biome")
+		if zb == null:
+			continue
+		if not zb.resource_path.begins_with("res://config/surface_biomes/") or zb.resource_path.contains("::"):
+			_w("%s: биом лежит не в config/surface_biomes — сохрани его туда отдельным файлом (правой кнопкой по полю biome → «Сохранить как»)" % z.resource_path.get_file())
+			_biome(z.resource_path.get_file(), zb, ids, used_trees)
+			continue
+		where[zb.resource_path] = where.get(zb.resource_path, []) + ["земля «%s»" % String(z.get("title"))]
+	var bid := {}
+	for b: Resource in biomes:
+		var bn := b.resource_path.get_file()
+		var at: Array = where.get(b.resource_path, [])
+		if bool(b.get("patches")):
+			at = at + ["пятнами: %d%% карты, не ближе %d%% пути%s" % [int(float(b.get("share")) * 100.0), int(float(b.get("from_home")) * 100.0), "" if bool(world.get("climates_on")) else " (сейчас выключены: world.tres → climates_on)"]]
+		print("%s «%s» — %s" % [bn, String(b.get("title")), ", ".join(at) if not at.is_empty() else "НИГДЕ"])
+		if at.is_empty():
+			_w("%s нигде не лежит (выбери его в земле: config/zones → biome, или поставь patches)" % bn)
+		if bid.has(String(b.get("id"))):
+			_e("%s: id «%s» уже занят файлом %s" % [bn, String(b.get("id")), bid[String(b.get("id"))]])
+		bid[String(b.get("id"))] = bn
+		if float(b.get("climate")) != 0.0 or float(b.get("climate_night")) != 0.0:
+			print("   климат: днём %.2f, ночью %.2f (−1 мороз, 1 пекло)%s" % [float(b.get("climate")), float(b.get("climate_night")), "" if bool(world.get("needs_enabled")) else " — не действует: world.tres → needs_enabled выключен"])
+		_biome(bn, b, ids, used_trees)
 	# земли
 	print("\n— Земли config/zones —")
 	for z: Resource in zones:
 		var zn := "%s «%s»" % [z.resource_path.get_file(), String(z.get("title"))]
-		print("%s: с %d%% пути, ур. %d, стай %d, деревни: %s" % [zn, int(float(z.get("from")) * 100.0), int(z.get("level")), int(z.get("packs")),
+		var nx := 1.0
+		for z2: Resource in zones:
+			if float(z2.get("from")) > float(z.get("from")):
+				nx = minf(nx, float(z2.get("from")))
+		var l0 := maxi(int(z.get("level")), lv_at.call(float(z.get("from"))))
+		var l1 := maxi(int(z.get("level")) + int(z.get("level_span")), lv_at.call(nx))
+		print("%s: с %d%% пути, враги %d–%d уровня (level в файле — не ниже %d), стай %d, деревни: %s" % [zn, int(float(z.get("from")) * 100.0), l0, l1, int(z.get("level")), int(z.get("packs")),
 			", ".join([String(z.get("village"))] + Array(z.get("more_villages"))) if String(z.get("village")) != "" else "нет"])
 		print("   враги на полях (mobs): %s; босс: %s" % [", ".join(Array(z.get("mobs"))), String(z.get("boss")) if String(z.get("boss")) != "" else "нет"])
 		if Array(z.get("mobs")).is_empty():
@@ -41,22 +86,9 @@ func _run() -> void:
 		var boss := String(z.get("boss"))
 		if boss != "" and not ids.has(boss):
 			_e("%s: босс «%s» не найден в config/enemies" % [zn, boss])
-		if z.get("biome") != null:
-			_biome(zn, z.get("biome"), ids, used_trees)
-		else:
-			print("   биом: свой не задан — берутся биомы world.tres")
-	# биомы с климатом и тёплая одежда
-	print("\n— Жара и мороз: config/climates —")
-	if world != null and not bool(world.get("climates_on")):
-		_w("world.tres → climates_on выключен: этих биомов в мире не будет")
-	for b: Resource in _load_dir("res://config/climates/"):
-		var bn := b.resource_path.get_file()
-		print("%s «%s»: климат днём %.2f, ночью %.2f, доля карты %d%%, не ближе %d%% пути%s" % [bn, String(b.get("title")), float(b.get("climate")),
-			float(b.get("climate_night")), int(float(b.get("share")) * 100.0), int(float(b.get("from_home")) * 100.0), "" if bool(b.get("placed")) else " — ВЫКЛЮЧЕН (placed)"])
-		_biome(bn, b, ids, used_trees)
-		for m: String in b.get("field_mobs"):
-			if not ids.has(m):
-				_e("%s: враг «%s» в field_mobs не найден в config/enemies" % [bn, m])
+		var zb: Resource = z.get("biome") if z.get("biome") != null else vb
+		print("   биом: %s" % (String(zb.get("title")) if zb != null else "нет"))
+	# тёплая одежда
 	print("\n— Тёплая одежда config/clothes —")
 	for c: Resource in _load_dir("res://config/clothes/"):
 		print("%s «%s»: защита %d%%, цена %d%s" % [c.resource_path.get_file(), String(c.get("title")), int(float(c.get("warm")) * 100.0), int(c.get("price")),
@@ -112,11 +144,14 @@ func _run() -> void:
 		if float(f.get("to")) < float(f.get("from")):
 			_w("%s: to меньше from — такой находке негде встать" % fn)
 	# пещеры
-	print("\n— Пещеры (world.tres → caves) —")
-	var caves: Array = world.get("caves") if world != null else []
-	for c: Resource in caves:
-		if c != null:
-			print("%s «%s», биом подземелья %s" % [c.resource_path.get_file(), String(c.get("title")), String(c.get("biome"))])
+	print("\n— Пещеры config/locations —")
+	var dungeon_biomes := {}
+	for d: Resource in _load_dir("res://config/biomes/"):
+		dungeon_biomes[String(d.get("id"))] = String(d.get("title")) if d.get("title") != null else ""
+	for c: Resource in _load_dir("res://config/locations/"):
+		print("%s «%s»: уровень %d, биом подземелья %s" % [c.resource_path.get_file(), String(c.get("title")), 1 + int(c.get("tier")) * int(world.get("levels_per_tier")), String(c.get("biome"))])
+		if not dungeon_biomes.has(String(c.get("biome"))):
+			_e("%s: биома подземелья «%s» нет в config/biomes" % [c.resource_path.get_file(), String(c.get("biome"))])
 	print("\n══════ ИТОГ: ошибок %d, предупреждений %d ══════\n" % [_err, _warn])
 
 func _biome(where: String, b: Resource, ids: Dictionary, used_trees: Dictionary) -> void:
@@ -124,17 +159,18 @@ func _biome(where: String, b: Resource, ids: Dictionary, used_trees: Dictionary)
 	var names: Array[String] = []
 	for t: Resource in tl:
 		if t == null:
-			_w("%s: в biome → trees пустая ячейка" % where)
+			_w("%s: в trees пустая ячейка" % where)
 			continue
 		names.append(String(t.get("title")))
 		used_trees[t.resource_path] = int(used_trees.get(t.resource_path, 0)) + 1
-	print("   биом «%s»: деревья %s (шанс %.3f), простые валуны %.3f, враги лагерей: %s" % [String(b.get("title")),
-		", ".join(names) if not names.is_empty() else "нет", float(b.get("tree_chance")), float(b.get("boulder_chance")), ", ".join(Array(b.get("mobs")))])
+	print("   биом «%s»: деревья %s (шанс %.3f), простые валуны %.3f, на полях: %s, в лагерях: %s" % [String(b.get("title")),
+		", ".join(names) if not names.is_empty() else "нет", float(b.get("tree_chance")), float(b.get("boulder_chance")), ", ".join(Array(b.get("field_mobs"))) if not Array(b.get("field_mobs")).is_empty() else "враги земли",
+		", ".join(Array(b.get("camp_kinds"))) if not Array(b.get("camp_kinds")).is_empty() else "враги земли"])
 	var rl: Array = b.get("rocks") if b.get("rocks") != null else []
 	var rnames: Array[String] = []
 	for r: Resource in rl:
 		if r == null:
-			_w("%s: в biome → rocks пустая ячейка" % where)
+			_w("%s: в rocks пустая ячейка" % where)
 			continue
 		rnames.append(String(r.get("title")))
 		used_trees[r.resource_path] = int(used_trees.get(r.resource_path, 0)) + 1
@@ -144,7 +180,7 @@ func _biome(where: String, b: Resource, ids: Dictionary, used_trees: Dictionary)
 			_w("%s: камни выбраны, но rock_chance = 0 — не появятся" % where)
 	if not names.is_empty() and float(b.get("tree_chance")) <= 0.0:
 		_w("%s: деревья выбраны, но tree_chance = 0 — не вырастут" % where)
-	for m: String in b.get("mobs"):
+	for m: String in Array(b.get("field_mobs")) + Array(b.get("camp_kinds")):
 		if not ids.has(m):
 			_e("%s: враг «%s» в биоме не найден в config/enemies" % [where, m])
 

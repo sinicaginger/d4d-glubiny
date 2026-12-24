@@ -613,7 +613,7 @@ func _kick() -> void:
 		_hitstop(0.05)
 
 # Хитстоп: на долю секунды замедляем игру при попадании, чтобы удар ощущался.
-# Скорость возвращает _end_hitstop() каждый кадр (dungeon.gd → _process). Настройки — game_config → «Удар».
+# Скорость возвращает _end_hitstop() каждый кадр (dungeon.gd → _process). Настройки — game_config → «Бой: попадания и приёмы врагов».
 func _hitstop(t: float) -> void:
 	if not CFG.hitstop or t <= 0.0:
 		return

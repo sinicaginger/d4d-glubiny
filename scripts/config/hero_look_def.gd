@@ -2,7 +2,7 @@
 class_name HeroLookDef
 extends Resource
 ## ВНЕШНОСТЬ ГЕРОЯ ИЗ КУБИКОВ для модели со скелетом (models/hero_rig.tscn).
-## Файл — config/hero_look.tres; он указан в game_config → «Камера» → hero_look. Смотреть — scenes/hero_preview.tscn.
+## Файл — config/hero_look.tres; он указан в game_config → «Герой: модель и вещи на нём» → hero_look. Смотреть — scenes/hero_preview.tscn.
 ## Части тела строятся кубиками на костях скелета, поэтому шагают и машут так же, как раньше.
 
 @export var enabled := true                               ## выкл — фигура из ящиков, как нарисована в hero_rig.tscn
