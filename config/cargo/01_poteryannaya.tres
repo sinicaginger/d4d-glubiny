@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Потерянная посылка"
+share = 0.0
+lost = true
+ask = ""
+note = "«{to}. Отдать в руки». Ремень порван, а того, кто её нёс, нигде не видно. {to} {side}."
+thanks = "Это та самая посылка? Мы её уже не ждали. А тот, кто её нёс... его по дороге не было?"
+thanks_bad = "Это та самая посылка? Что же с ней стало по дороге... Всё равно спасибо, что она здесь."
+kg = 6.0
+fragile = 0.8
+gold = 30
+xp = 40
+color = Color(0.55, 0.36, 0.24, 1)
+band = Color(0.9, 0.5, 0.3, 1)

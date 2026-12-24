@@ -1078,6 +1078,9 @@ func _quest_hud() -> void:
 	if not hud_ui.has_method("set_quest_list"):
 		return
 	var secs: Array = []
+	var ds: Dictionary = call("_delivery_section")   # груз на спине (12g)
+	if not ds.is_empty():
+		secs.append(ds)
 	var ss := _story_section()
 	if not ss.is_empty():
 		secs.append(ss)

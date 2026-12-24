@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12f_car.gd"
+extends "res://scripts/dungeon/12g_delivery.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -567,6 +567,7 @@ func _draw_map(s: Vector2) -> void:
 		var pr := maxf(6.0, cell_px * 2.0) * (1.0 + 0.2 * sin(_t * 4.0))
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(0, 0, 0, 0.7), 4.0)
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(1.0, 0.85, 0.3), 2.0)
+	_delivery_map(origin, cell_px, clip)   # путь и место, куда нести груз (12g)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
 	if not big_map and _map_sil and CFG.minimap_ring.a > 0.01 and CFG.minimap_ring_width > 0.0:
 		overlay.draw_arc(clip.get_center(), clip.size.x * 0.5 - CFG.minimap_ring_width * 0.5, 0.0, TAU, 96, CFG.minimap_ring, CFG.minimap_ring_width, true)
@@ -591,6 +592,7 @@ const MAP_ICONS := {
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
 	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
+	"post": ["Почта: грузы", Color(0.5, 0.85, 1.0)], "cargo": ["Груз", Color(1.0, 0.8, 0.35)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
@@ -622,6 +624,17 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
 			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"post":   # конверт
+			overlay.draw_rect(Rect2(p - Vector2(r * 1.2, r * 0.9), Vector2(r * 2.4, r * 1.8)), ol)
+			overlay.draw_rect(Rect2(p - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4)), col)
+			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.7), p + Vector2(0, r * 0.15), p + Vector2(r, -r * 0.7)]), ol, maxf(1.0, r * 0.22))
+			return
+		"cargo":   # ящик с ремнями крест-накрест
+			overlay.draw_rect(Rect2(p - Vector2(r * 1.1, r * 1.1), Vector2(r * 2.2, r * 2.2)), ol)
+			overlay.draw_rect(Rect2(p - Vector2(r * 0.85, r * 0.85), Vector2(r * 1.7, r * 1.7)), col)
+			overlay.draw_line(p + Vector2(0, -r * 0.85), p + Vector2(0, r * 0.85), ol, maxf(1.0, r * 0.22))
+			overlay.draw_line(p + Vector2(-r * 0.85, 0), p + Vector2(r * 0.85, 0), ol, maxf(1.0, r * 0.22))
 			return
 		"plant":   # цветок-ромбик
 			r *= 0.7

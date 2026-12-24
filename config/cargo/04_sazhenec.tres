@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Саженец в горшке"
+ask = "В деревне {to} не осталось ни одного дерева. Это маленькое, но живое. Снега оно не переживёт."
+thanks = "Посадим у колодца. Приходи посмотреть, когда вырастет."
+thanks_bad = "Листья осыпались, но корень живой. Выходим."
+kg = 5.0
+fragile = 1.3
+wet = 0.5
+cold = 1.4
+gold = 20
+size = Vector3(0.36, 0.7, 0.36)
+color = Color(0.4, 0.62, 0.32, 1)
+band = Color(0.62, 0.36, 0.24, 1)
