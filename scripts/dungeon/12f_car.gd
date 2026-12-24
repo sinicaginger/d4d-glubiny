@@ -9,7 +9,7 @@ const VEH_NAMES := ["Машина", "Мотоцикл"]
 # Поля одной машины. Всё в этом файле работает с «нынешней»: car, car_look, _car_… — это она. Остальные лежат в _veh,
 # и _veh_pick(i) меняет их местами. Пока едешь, нынешняя — та, за рулём которой сидишь, иначе — последняя
 const VEH_KEEP: Array[String] = ["car", "car_look", "_car_at", "_car_known", "_car_it", "_car_d", "_car_md", "_car_good", "_car_good_t",
-	"_car_stuck", "_car_stuck_at", "_car_sunk", "_car_ghost_n", "_car_tip_t", "_car_fix_t", "_car_fix_at", "_car_fix_n", "_car_trail",
+	"_car_stuck", "_car_stuck_at", "_car_sunk", "_car_ghost_n", "_car_tip_t", "_car_lie_t", "_car_fix_t", "_car_fix_at", "_car_fix_n", "_car_trail",
 	"_car_held", "_car_v", "_car_lamps", "_car_lamps_own", "_car_snd", "_car_skid", "_car_dust", "_car_gas"]
 var _veh: Array = [{}, {}]
 var _veh_i := 0
@@ -34,6 +34,7 @@ var _car_orb_p := 0.0
 var _car_mouse := 0.0             # сколько секунд мышь не трогают
 var _car_cam_k := 0.0
 var _car_ghost_n := 0
+var _car_lie_t := 0.0             # сколько секунд мотоцикл лежит, а газ нажат
 var _car_tip_t := 0.0             # сколько секунд почти не касается земли колёсами
 var _car_fix_t := -100.0          # когда и где поставили на колёса в прошлый раз
 var _car_fix_at := Vector3.ZERO
@@ -426,7 +427,7 @@ func _car_leave(front: Vector2i, dir: Vector2i) -> void:
 
 # лежит на боку или на крыше, повисла брюхом на камне, встала на дыбы
 func _car_flipped() -> bool:
-	return is_instance_valid(car) and ((car.global_basis.y.y < 0.6 and car.linear_velocity.length() < 3.0) or _car_tip_t > 1.0)
+	return is_instance_valid(car) and (((car.down or car.global_basis.y.y < 0.6) and car.linear_velocity.length() < 3.0) or _car_tip_t > 1.0)
 
 # самой уже не уехать: перевернулась, упёрлась, повисла на краю
 func _car_bad() -> bool:
@@ -437,23 +438,22 @@ func _car_prompt() -> Dictionary:
 
 func _car_text(it: Dictionary) -> String:
 	_car_pick(it)
-	if _car_bad():
-		return "[E] Поднять мотоцикл" if car.cnt == 2 else "[E] Поставить машину на колёса"
+	if _car_flipped():
+		return "[E] Поднять мотоцикл и сесть" if car.cnt == 2 else "[E] Поставить машину на колёса и сесть"
 	return "[E] Сесть на мотоцикл" if car.cnt == 2 else "[E] Сесть за руль"
 
-# E рядом с машиной
+# E рядом с машиной: всегда сажает за руль, а лежащую сначала ставит на колёса
 func _car_use(it: Dictionary) -> void:
 	_car_pick(it)
-	if _car_bad():
+	if _car_flipped():
 		_car_fix()
-	else:
-		_car_toggle()
+	_car_toggle()
 
 # на сколько дальше обычного до неё можно дотянуться: она большая, а из лежащей порой вылезаешь за несколько метров
 func _car_reach(it: Dictionary) -> float:
 	var was := _veh_i
 	_car_pick(it)
-	var r := 4.0 if _car_bad() else 1.2
+	var r := 4.0 if _car_flipped() else 1.2
 	_veh_pick(was)
 	return r
 
@@ -473,6 +473,7 @@ func _car_fix() -> void:
 	car.place(xf)
 	_car_stuck = 0.0
 	_car_tip_t = 0.0
+	_car_lie_t = 0.0
 	_car_yaw = car.global_rotation.y
 	_car_mouse = 10.0
 	Audio.play("land", xf.origin)
@@ -635,6 +636,11 @@ func _car_drive(delta: float) -> void:
 		_car_stuck = 0.0
 	elif absf(car.gas) > 0.5 and not car.empty:   # без бензина F не поможет
 		_car_stuck += delta
+	# мотоцикл упал или упёрся, а газ нажат — поднимает его сама и едет дальше, без F
+	if car.cnt == 2:
+		_car_lie_t = _car_lie_t + delta if absf(car.gas) > 0.5 and _car_flipped() else 0.0
+		if _car_lie_t > 0.7 or _car_stuck > 2.5:
+			_car_fix()
 	# вода глубже брода: мотор глохнет, через пару секунд вытягивает на берег
 	car.dead = car.wet > d.ford
 	if car.dead:

@@ -197,7 +197,7 @@ func _fuel_use(d: FuelDef, delta: float) -> void:
 	var spin := 0.0
 	var kind := "grass"
 	for w: Dictionary in car.wheels:
-		spin += absf(float(w["w"])) * _car_def().wheel_radius / float(car.cnt)
+		spin += absf(float(w["w"])) * car.def.wheel_radius / float(car.cnt)
 		if bool(w["on"]):
 			kind = w["kind"]
 	var gas := absf(car.gas) > 0.05 and car.gas * car.speed > -0.5
