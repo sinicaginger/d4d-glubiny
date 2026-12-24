@@ -224,7 +224,7 @@ func _road_link(ag: AStarGrid2D, src: Vector2i, to: Vector2i, want: Vector2i, nm
 		line.append(ends[want])
 	if line.size() < 2:
 		return true
-	var pts := _road_add(line, _wdef().road_curves, false)
+	var pts := _road_add(line, _wdef().road_curves, false, -1, ends.has(want))
 	_road_soften(ag, pts)
 	if nm != "" and _highway_on(line[0]):
 		_road_exits.append({"at": line[0], "dir": pts[mini(40, pts.size() - 1)] - line[0], "name": nm})
@@ -603,7 +603,7 @@ func _road_pick(mount: bool) -> int:
 
 # curves < 0 — линия уже готова (подъём в гору, дорога с холма): её не двигаем. Возвращает итоговые точки
 # high — номер вида шоссе (−1 — обычная дорога)
-func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1) -> PackedVector2Array:
+func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1, rise := false) -> PackedVector2Array:
 	var wd := _wdef()
 	var defs := _road_defs()
 	var pts := _road_dots(line)
@@ -661,7 +661,7 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1)
 		_road_own[g] = l
 	surf_road_pts.append(pts)
 	surf_road_hw.append(hw)
-	_road_paint(pts, hw, ka, kb, kt, high >= 0)
+	_road_paint(pts, hw, ka, kb, kt, high >= 0, rise)
 	return pts
 
 func _road_bend(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteArray, kb: PackedByteArray, kt: PackedFloat32Array, curves: float, ns: FastNoiseLite, win: int) -> PackedVector2Array:
@@ -822,7 +822,7 @@ func _road_calm(pts: PackedVector2Array, hw: PackedFloat32Array, high: bool) -> 
 # ───── НА КАРТУ ─────
 
 # Высота дороги своя: вдоль пути сглажена (без ступеней травы), поперёк ровная, к краям плавно сходится с землёй
-func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteArray, kb: PackedByteArray, kt: PackedFloat32Array, high := false) -> void:
+func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteArray, kb: PackedByteArray, kt: PackedFloat32Array, high := false, rise := false) -> void:
 	var wd := _wdef()
 	var defs := _road_defs()
 	var n := pts.size()
@@ -834,8 +834,13 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 	var hs := PackedFloat32Array()
 	hs.resize(n)
 	for i in n:
+		# к концам окно сжимается: конец дороги вровень с тем, к чему она подошла, — без ступеньки у подножия горы
 		var i0 := maxi(0, i - win)
 		var i1 := mini(n, i + win + 1)
+		if not high:
+			var w := mini(win, mini(i, n - 1 - i))
+			i0 = i - w
+			i1 = i + w + 1
 		hs[i] = (sum[i1] - sum[i0]) / float(i1 - i0)
 	if high:   # не круче highway_slope: посередине между «только срезать» и «только подсыпать»
 		for i in n:
@@ -867,10 +872,32 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 		for i in n:
 			var w := mini(10, mini(i, n - 1 - i))
 			hs[i] = (run[i + w + 1] - run[i - w]) / float(2 * w + 1)
-	var edge := wd.highway_edge if high else wd.road_edge
+	var bank := PackedFloat32Array()   # на сколько метров насыпь шире обычной обочины
+	bank.resize(n)
+	if rise and n > 8:   # к подножию горы и к плите хайвея — плавный въезд насыпью, а не стенка в последние метры
+		var run := PackedFloat32Array()
+		run.resize(n)
+		for i in range(1, n):
+			run[i] = run[i - 1] + pts[i].distance_to(pts[i - 1])
+		var end := hs[n - 1]
+		var k := maxf(tan(deg_to_rad(12.0)), absf(end - hs[0]) / maxf(run[n - 1], 1.0) * 1.05)
+		var was := hs.duplicate()
+		for i in n:
+			var far := (run[n - 1] - run[i]) * k
+			hs[i] = clampf(hs[i], end - far, end + far)
+		var add := PackedFloat64Array()
+		add.resize(n + 1)
+		for i in n:
+			add[i + 1] = add[i] + hs[i]
+		for i in n:
+			var w := mini(6, mini(i, n - 1 - i))
+			hs[i] = (add[i + w + 1] - add[i - w]) / float(2 * w + 1)
+			bank[i] = absf(hs[i] - was[i]) * 1.1
+	var edge0 := wd.highway_edge if high else wd.road_edge
 	var flat := wd.road_flatten
-	var side := maxf(ROAD_SIDE, edge)
 	for i in n:
+		var edge := edge0 + bank[i]
+		var side := maxf(ROAD_SIDE, edge)
 		var h := hs[i]
 		var r := hw[i]
 		var p := pts[i]
