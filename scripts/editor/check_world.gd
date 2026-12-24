@@ -12,8 +12,17 @@ func _run() -> void:
 	print("\n══════ ПРОВЕРКА МИРА ══════")
 	var enemies := _load_dir("res://config/enemies/")
 	var ids := {}
+	var id_file := {}   # id врага → файл
 	for e: Resource in enemies:
-		ids[String(e.get("id"))] = String(e.get("title"))
+		var eid := String(e.get("id"))
+		var ef := e.resource_path.get_file()
+		if ids.has(eid):
+			_e("%s: id «%s» уже занят файлом %s — в игре будет только тот, этого врага нет" % [ef, eid, id_file[eid]])
+			continue
+		if eid != ef.get_basename():
+			_w("%s: внутри id «%s» — в mobs и boss пиши его, а не имя файла" % [ef, eid])
+		id_file[eid] = ef
+		ids[eid] = String(e.get("title"))
 	print("Врагов: %d (%s)" % [ids.size(), ", ".join(ids.keys())])
 	var world: Resource = load("res://config/world.tres")
 	var zones := _load_dir("res://config/zones/")
@@ -67,6 +76,8 @@ func _run() -> void:
 		_biome(bn, b, ids, used_trees)
 	# земли
 	print("\n— Земли config/zones —")
+	var bosses_on := bool(world.get("on_field_bosses"))
+	var bosses_off: Array[String] = []   # боссы, которых не будет из-за выключенной галочки
 	for z: Resource in zones:
 		var zn := "%s «%s»" % [z.resource_path.get_file(), String(z.get("title"))]
 		var nx := 1.0
@@ -77,7 +88,7 @@ func _run() -> void:
 		var l1 := maxi(int(z.get("level")) + int(z.get("level_span")), lv_at.call(nx))
 		print("%s: с %d%% пути, враги %d–%d уровня (level в файле — не ниже %d), стай %d, деревни: %s" % [zn, int(float(z.get("from")) * 100.0), l0, l1, int(z.get("level")), int(z.get("packs")),
 			", ".join([String(z.get("village"))] + Array(z.get("more_villages"))) if String(z.get("village")) != "" else "нет"])
-		print("   враги на полях (mobs): %s; босс: %s" % [", ".join(Array(z.get("mobs"))), String(z.get("boss")) if String(z.get("boss")) != "" else "нет"])
+		print("   враги на полях (mobs): %s; босс: %s" % [", ".join(Array(z.get("mobs"))), _boss_line(z, ids, bosses_on)])
 		if Array(z.get("mobs")).is_empty():
 			_w("%s: список mobs пуст — врагов на полях не будет" % zn)
 		for m: String in z.get("mobs"):
@@ -85,9 +96,13 @@ func _run() -> void:
 				_e("%s: враг «%s» в mobs не найден в config/enemies" % [zn, m])
 		var boss := String(z.get("boss"))
 		if boss != "" and not ids.has(boss):
-			_e("%s: босс «%s» не найден в config/enemies" % [zn, boss])
+			_e("%s: босс «%s» не найден в config/enemies — на поле его не будет" % [zn, boss])
+		elif boss != "" and not bosses_on:
+			bosses_off.append("«%s»" % String(z.get("boss_title")))
 		var zb: Resource = z.get("biome") if z.get("biome") != null else vb
 		print("   биом: %s" % (String(zb.get("title")) if zb != null else "нет"))
+	if not bosses_off.is_empty():
+		_w("боссы на полях выключены галочкой: world.tres → «Боссы на полях и башня колдуна» → on_field_bosses. Не появятся: %s" % ", ".join(bosses_off))
 	# тёплая одежда
 	print("\n— Тёплая одежда config/clothes —")
 	for c: Resource in _load_dir("res://config/clothes/"):
@@ -167,6 +182,13 @@ func _run() -> void:
 			_e("%s: биома подземелья «%s» нет в config/biomes" % [c.resource_path.get_file(), String(c.get("biome"))])
 	print("\n══════ ИТОГ: ошибок %d, предупреждений %d ══════\n" % [_err, _warn])
 
+# босс земли одной строкой: кто, как зовут, появится ли
+func _boss_line(z: Resource, ids: Dictionary, on: bool) -> String:
+	var b := String(z.get("boss"))
+	if b == "":
+		return "нет"
+	return "%s «%s»%s" % [b, String(z.get("boss_title")), "" if on and ids.has(b) else " — НЕ ПОЯВИТСЯ"]
+
 func _biome(where: String, b: Resource, ids: Dictionary, used_trees: Dictionary) -> void:
 	var tl: Array = b.get("trees") if b.get("trees") != null else []
 	var names: Array[String] = []
@@ -224,7 +246,7 @@ func _w(t: String) -> void:
 func _busy_keys(cfg: Resource) -> Dictionary:
 	var busy := {"W": "ходьба", "A": "ходьба", "S": "ходьба", "D": "ходьба", "E": "действие", "F": "щит", "G": "бомба", "H": "зелье",
 		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели"}
-	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_tent", "палатка"], ["key_sit", "сесть"],
+	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_tent", "палатка"], ["key_sit", "сесть"], ["key_sneak", "красться"],
 		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
 	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
 		own.append([h, "хотбар"])

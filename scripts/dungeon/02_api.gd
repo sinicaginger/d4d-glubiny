@@ -454,9 +454,6 @@ func _climate_shop() -> void:
 func _night_step(_e: Dictionary, _pos: Vector3, mv: Vector3) -> Vector3:
 	return mv
 
-func _night_seen_k(_e: Dictionary) -> float:
-	return 1.0   # во сколько раз ближе или дальше враг замечает героя ночью
-
 func _night_save(_h: Dictionary) -> void:
 	pass
 
@@ -504,3 +501,10 @@ func _ro_aim(_exact := false) -> Vector3:
 
 func _face_yaw() -> float:
 	return 0.0  # → 10b_ro_camera.gd
+
+func _seen_k() -> float:
+	return 1.0  # → 10_enemies.gd
+
+# ночь: насколько дальше или ближе враг видит в темноте (1 — как днём)
+func _night_seen_k(_e: Dictionary) -> float:
+	return 1.0

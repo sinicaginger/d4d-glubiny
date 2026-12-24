@@ -414,8 +414,8 @@ func _hero_noise() -> float:
 		return 0.0
 	if riding and not player.is_on_floor():
 		return 0.3   # птица летит тихо
-	if get("sneaking") == true:
-		return 0.2
+	if sneaking:
+		return 0.35 * CFG.sneak_noise
 	return 0.6 * v if v < 1.15 else 1.2 * minf(v / 1.35, 1.5)
 
 func _night_seen_k(e: Dictionary) -> float:

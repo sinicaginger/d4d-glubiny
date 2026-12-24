@@ -1,6 +1,6 @@
 extends Control
 ## Окно «Как играть» (scenes/ui/help_panel.tscn). Текст правится прямо в сцене (узел %Text).
-## Слова в фигурных скобках ({skills}, {hotbar}, {kick}, {torch}, {fire}, {tent}, {sit}) заменяются клавишами из game_config.
+## Слова в фигурных скобках ({skills}, {hotbar}, {kick}, {torch}, {fire}, {tent}, {sit}, {sneak}) заменяются клавишами из game_config.
 
 signal closed
 
@@ -8,7 +8,7 @@ func _ready() -> void:
 	var c := Game.cfg
 	var hot: PackedStringArray = c.hotbar_keys.split(" ", false)
 	%Text.text = String(%Text.text).format({
-		"skills": c.skill_keys, "kick": c.key_kick, "torch": c.key_torch, "fire": c.key_fire, "sit": c.key_sit, "tent": c.key_tent,
+		"skills": c.skill_keys, "kick": c.key_kick, "torch": c.key_torch, "fire": c.key_fire, "sit": c.key_sit, "sneak": c.key_sneak, "tent": c.key_tent,
 		"hotbar": "%s–%s" % [hot[0], hot[-1]] if hot.size() > 1 else c.hotbar_keys})
 	%Back.pressed.connect(func() -> void:
 		hide()
