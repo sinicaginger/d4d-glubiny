@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "keeper"
+title_m = "хозяин таверны"
+title_f = "хозяйка таверны"
+gender = 2
+where = 2
+hello = "Садись, отдохни с дороги."
+shirt = Color(0.45, 0.2, 0.25, 1)

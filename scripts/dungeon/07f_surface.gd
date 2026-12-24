@@ -149,6 +149,7 @@ var _surf_rev := 0   # сколько раз строили надмир: по �
 
 func _build_surface() -> void:
 	_surf_rev += 1
+	_vil_cache = []
 	# сначала дождаться фоновых кусков старого мира: они ещё читают карты (surf_bmap, высоты, биомы),
 	# а ниже карты обнуляются — отсюда было «Out of bounds … PackedByteArray» при правке деревьев на ходу
 	_surf_wait_all()
@@ -337,7 +338,7 @@ func _gen_surface_map() -> void:
 	_jmap = PackedFloat64Array()
 	_land_noise = FastNoiseLite.new()
 	_land_noise.seed = gen_rng.randi()
-	_land_noise.frequency = 0.012
+	_land_noise.frequency = wd.land_warp_freq
 	var vr := float(wd.village_radius)
 	# дом — рядом с home_pos, но там, где вокруг больше суши (не на берегу посреди озёр)
 	var b0: SurfaceBiomeDef = bs[0]
@@ -489,7 +490,7 @@ func _gen_surface_map() -> void:
 						if fade <= 0.0:
 							continue
 					if wd.mountains:
-						var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + 0.15) / 0.2, 0.0, 1.0)
+						var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + wd.mountain_solid) / 0.2, 0.0, 1.0)
 						if mv > 0.0:
 							var m := clampf(mv, 0.0, 1.0)
 							fo[i - y0 * MAP_W] += wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
@@ -512,7 +513,7 @@ func _gen_surface_map() -> void:
 	surf_hm = img.get_data().to_float32_array()
 	var dn := FastNoiseLite.new()
 	dn.seed = gen_rng.randi()
-	dn.frequency = 0.05
+	dn.frequency = wd.detail_freq
 	dn.fractal_octaves = 2
 	var dimg := dn.get_image(surf_hn, surf_hn)
 	var dd := dimg.get_data()
@@ -535,7 +536,7 @@ func _gen_surface_map() -> void:
 			var r := rock[ci]
 			if r <= 0.0:
 				continue
-			var tier := wd.cliff_height * (2.0 if r > 1.0 else 1.0)
+			var tier := wd.cliff_height * (wd.mountain_ledge if r > 1.0 else 1.0)
 			r = minf(r, 1.0)
 			var cx := ci % MAP_W
 			var cy := ci / MAP_W
@@ -3249,6 +3250,28 @@ func _home_interior(hb: Array, rng: RandomNumberGenerator) -> void:
 		_f_candle(Vector3(x1 - 1.0, fl + 0.8, back))
 	_light_at(Vector3(xm, fl + 2.2, zm), Color(1.0, 0.78, 0.5), 1.3, 6.5)
 
+# цвет стен или крыши: по кругу из списка world.tres → «Дома»
+func _house_col(list: Array[Color], k: int) -> Color:
+	return list[k % list.size()] if not list.is_empty() else Color(0.6, 0.55, 0.45)
+
+func _own_rng(c: Vector2i, k: int) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([c, k])
+	return r
+
+# вывеска и фонарь у двери таверны
+func _inn_sign(door: Vector3) -> Label3D:
+	var sign := _label3d(_wdef().inn_name, Color(1.0, 0.85, 0.5), 0.0, 64)
+	sign.position = door + Vector3(0, 3.2, 0.4)
+	world_root.add_child(sign)
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.75, 0.4)
+	lamp.light_energy = 1.2
+	lamp.omni_range = 6.0
+	lamp.position = door + Vector3(0, 2.6, 0.6)
+	world_root.add_child(lamp)
+	return sign
+
 func _surf_village() -> void:
 	_vox_begin()
 	var rng := RandomNumberGenerator.new()
@@ -3256,15 +3279,17 @@ func _surf_village() -> void:
 	var v := village_cell
 	# таверна: 4×3 клетки к северу от площади, дверь на юг
 	var tc := v + Vector2i(-2, -5)
-	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), Color(0.55, 0.42, 0.28), Color(0.55, 0.2, 0.16), rng, 2)
+	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), _wdef().inn_wall, _wdef().inn_roof, rng, 2)
 	tavern_cell = _cell_of(door + Vector3(0, 0, 1.0))
 	var keeper := _tavern_interior(_house_box)
-	# два жилых дома по бокам — тоже можно зайти (world «Родная деревня» → on_houses)
+	# жилые дома по бокам — тоже можно зайти (world «Родная деревня» → on_houses, home_houses)
 	if _wdef().on_houses:
-		_surf_house(v + Vector2i(-7, -1), Vector2i(3, 3), Vector2i(1, 0), Color(0.6, 0.55, 0.45), Color(0.35, 0.3, 0.45), rng)
-		_home_interior(_house_box, rng)
-		_surf_house(v + Vector2i(5, -1), Vector2i(3, 3), Vector2i(-1, 0), Color(0.6, 0.55, 0.45), Color(0.3, 0.42, 0.3), rng)
-		_home_interior(_house_box, rng)
+		var slots := [[Vector2i(-7, -1), 1], [Vector2i(5, -1), -1], [Vector2i(-7, 3), 1], [Vector2i(5, 3), -1], [Vector2i(-7, -5), 1], [Vector2i(5, -5), -1]]
+		for k in mini(_wdef().home_houses, slots.size()):
+			# у третьего дома и дальше свои случайные числа: добавила дом — жители остаются теми же
+			var hr := rng if k < 2 else _own_rng(v, k)
+			_surf_house(v + (slots[k][0] as Vector2i), Vector2i(3, 3), Vector2i(int(slots[k][1]), 0), _house_col(_wdef().house_walls, k / 2), _house_col(_wdef().house_roofs, k * 2), hr)
+			_home_interior(_house_box, hr)
 	# колодец посреди площади (on_well)
 	if _wdef().on_well:
 		var wp := _cc(v)
@@ -3277,15 +3302,7 @@ func _surf_village() -> void:
 		surf_props[v] = "well"
 	_vox_flush()
 	# вывеска и вход в таверну
-	var sign := _label3d("Таверна", Color(1.0, 0.85, 0.5), 0.0, 64)
-	sign.position = door + Vector3(0, 3.2, 0.4)
-	world_root.add_child(sign)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(1.0, 0.75, 0.4)
-	lamp.light_energy = 1.2
-	lamp.omni_range = 6.0
-	lamp.position = door + Vector3(0, 2.6, 0.6)
-	world_root.add_child(lamp)
+	var sign := _inn_sign(door)
 	interacts.append({"kind": "tavern", "pos": keeper, "node": sign})   # задания и отдых — у хозяйки за стойкой
 	var npcs_on := _wdef().village_npcs
 	village_npcs.clear()
@@ -3295,9 +3312,11 @@ func _surf_village() -> void:
 	if not npcs_on or _wdef().village_board:
 		_surf_board(bp)
 	# торговец на площади
-	merchant_cell = v + Vector2i(3, 2)
-	_spawn_merchant(merchant_cell)
-	surf_props[merchant_cell] = "merchant"
+	merchant_cell = Vector2i(-1, -1)
+	if not npcs_on or _villager("merchant") != null:
+		merchant_cell = v + Vector2i(3, 2)
+		_spawn_merchant(merchant_cell)
+		surf_props[merchant_cell] = "merchant"
 	if npcs_on:
 		_npc_merchant_look(rng)
 		_surf_npcs(rng, keeper)
@@ -3321,18 +3340,26 @@ func _surf_board(bp: Vector3) -> void:
 # ───── ЖИТЕЛИ ДЕРЕВНИ (world «Жители деревни»): задания у людей, кузнец и торговец — отдельные ─────
 # Внешность — config/hero_look.tres с случайными цветами и причёсками, модель со скелетом (ноги сами на земле).
 var village_npcs: Array = []   # {id, name, role, title, kinds, node, pos, model}
-#const NPC_F := ["Марта", "Ива", "Дарина", "Злата", "Мила", "Агния", "Василиса", "Ульяна", "Лада", "Вера", "Есения", "Таисия"]
-#const NPC_M := ["Тарас", "Мирон", "Богдан", "Фрол", "Гордей", "Елисей", "Захар", "Савва", "Ефим", "Лука", "Демьян", "Прохор"]
-const NPC_F := ["Ая", "Флора", "Сильви", "Мия", "Ева", "Лия", "Рин", "Лунара", "Аура", "Кая", "Нея", "Сия", "Тэа", "Эйя"]
-const NPC_M := ["Рэн", "Эйр", "Аэрон", "Джин", "Лиар", "Вэйл", "Аш", "Нил", "Рай", "Сет", "Фэй", "Эван"]
-const NPC_ROLES := {
-	"hunter": {"m": "охотник", "f": "охотница", "kinds": ["hunt"], "shirt": Color(0.36, 0.42, 0.24), "hello": "Зверья за околицей развелось — проходу нет. Поможешь?"},
-	"herbalist": {"m": "травник", "f": "травница", "kinds": ["gather"], "shirt": Color(0.3, 0.5, 0.36), "hello": "Мне бы трав да цветов на отвары. И кое-что с тех тварей, что бродят у леса."},
-	"miner": {"m": "старый рудокоп", "f": "старая рудокопша", "kinds": ["clear", "delve"], "shirt": Color(0.42, 0.4, 0.38), "hello": "Я в эти пещеры полжизни спускался. Теперь там неспокойно."},
-	"smith": {"m": "кузнец", "f": "кузнечиха", "kinds": [], "shirt": Color(0.3, 0.24, 0.2), "hello": "Дай-ка взгляну на твоё оружие."},
-	"merchant": {"m": "торговец", "f": "торговка", "kinds": [], "shirt": Color(0.55, 0.3, 0.22), "hello": ""},
-	"keeper": {"m": "хозяин таверны", "f": "хозяйка таверны", "kinds": [], "shirt": Color(0.45, 0.2, 0.25), "hello": "Садись, отдохни с дороги."},
-}
+
+var _vil_cache: Array = []   # читаются заново при каждой постройке мира
+
+# файлы жителей (config/villagers), только включённые; far — кто живёт в других деревнях, а не в родной
+func _villagers(far := false) -> Array[VillagerDef]:
+	var out: Array[VillagerDef] = []
+	if _vil_cache.is_empty():
+		for pth: String in Game._list_res("res://config/villagers"):
+			_vil_cache.append(load(pth))
+	for r: Resource in _vil_cache:
+		var d := r as VillagerDef
+		if d != null and d.enabled and (d.where != 0 if far else d.where != 1):
+			out.append(d)
+	return out
+
+func _villager(role: String, far := false) -> VillagerDef:
+	for d: VillagerDef in _villagers(far):
+		if d.role == role:
+			return d
+	return null
 
 func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLookDef:
 	var base: HeroLookDef = CFG.hero_look
@@ -3362,12 +3389,20 @@ func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLo
 	d.gloves = false
 	return d
 
-func _npc_make(role: String, p: Vector3, face: Vector3, rng: RandomNumberGenerator, female: bool) -> Dictionary:
-	var r: Dictionary = NPC_ROLES[role]
-	var nm: String = (NPC_F if female else NPC_M)[rng.randi() % 12]
+# at — в какой деревне (пусто — в родной)
+func _npc_make(r: VillagerDef, p: Vector3, face: Vector3, rng: RandomNumberGenerator, female: bool, at := "") -> Dictionary:
+	var role := r.role
+	if r.gender != 0:
+		female = r.gender == 2
+	var names: Array[String] = _wdef().npc_names_f if female else _wdef().npc_names_m
+	if names.is_empty():
+		names = ["Путник"]
+	var nm: String = names[rng.randi() % names.size()]
 	for o: Dictionary in village_npcs:   # без тёзок
-		if String(o["name"]) == nm:
-			nm = (NPC_F if female else NPC_M)[rng.randi() % 12]
+		if String(o["name"]) == nm and String(o["at"]) == at:
+			nm = names[rng.randi() % names.size()]
+	if r.own_name != "":
+		nm = r.own_name
 	var root := Node3D.new()
 	root.position = p
 	world_root.add_child(root)
@@ -3379,17 +3414,19 @@ func _npc_make(role: String, p: Vector3, face: Vector3, rng: RandomNumberGenerat
 		model.scale = Vector3.ONE * CFG.hero_model_scale   # жители — того же роста, что и герой
 		model.set("anim_fps", float(CFG.anim_fps))           # «стоп-моушн» — только если он включён и у героя
 		model.rotation.y = atan2(face.x, face.z) if bool(model.get("front_z")) else atan2(-face.x, -face.z)
-		var look := _npc_look(rng, female, r["shirt"])
+		var look := _npc_look(rng, female, r.shirt)
+		if r.look != null:
+			look = r.look
 		if look != null and model.has_method("drive"):
 			HeroVox.apply(model, look, call("_vs_material", true))
-	var title: String = r["f"] if female else r["m"]
+	var title: String = r.title_f if female else r.title_m
 	var lab := _label3d("%s\n%s" % [nm, title], Color(1.0, 0.9, 0.65), 2.25 * maxf(1.0, CFG.hero_model_scale), 36)
 	root.add_child(lab)
 	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
-	var n := {"id": role + str(village_npcs.size()), "name": nm, "role": role, "title": title, "kinds": call("_npc_kinds", role, r["kinds"]), "node": root,
-		"model": model, "pos": p, "female": female, "hello": r["hello"], "face": face}
+	var n := {"id": role + str(village_npcs.size()) if at == "" else role + "@" + at, "name": nm, "role": role, "title": title,
+		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at}
 	village_npcs.append(n)
 	return n
 
@@ -3403,7 +3440,7 @@ func _npc_merchant_look(rng: RandomNumberGenerator) -> void:
 					ch.queue_free()
 			var p := root.position
 			var face := (_cc(village_cell) - p) * Vector3(1, 0, 1)
-			var n := _npc_make("merchant", p + face.normalized() * 0.2, face.normalized() if face.length() > 0.1 else Vector3.FORWARD, rng, rng.randf() < 0.5)
+			var n := _npc_make(_villager("merchant"), p + face.normalized() * 0.2, face.normalized() if face.length() > 0.1 else Vector3.FORWARD, rng, rng.randf() < 0.5)
 			it["npc"] = n["id"]
 			return
 
@@ -3413,10 +3450,9 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 	var vy := _fh(v)
 	var cen := _cc(v)
 	# хозяйка за стойкой таверны
-	_npc_make("keeper", keeper - Vector3(-1.0, 1.0, 0) + Vector3(0, 0, 0), Vector3(-1, 0, 0), rng, true)
-	var roles: Array[String] = ["hunter", "herbalist", "miner"]
-	roles = roles.slice(0, wd.npc_quest_givers)
-	roles.append("smith")
+	if _villager("keeper") != null:
+		_npc_make(_villager("keeper"), keeper - Vector3(-1.0, 1.0, 0), Vector3(-1, 0, 0), rng, true)
+	var roles := _villagers().filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper")
 	var a0 := rng.randf() * TAU
 	for k in roles.size():
 		var best := Vector2i(-1, -1)
@@ -3439,22 +3475,78 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 				break
 		if best.x < 0 and hill_r > 0.0:   # на горе жители нужны все: не нашлось случайного места — первое свободное
 			best = _hill_npc_spot()
+		var who := rng   # у того, кому место искали отдельно, свои случайные числа: остальные жители не меняются
+		if best.x < 0:   # тесно или склон — первое свободное место подальше: включённый житель должен быть
+			best = _npc_free_spot()
+			who = _own_rng(best, k)
 		if best.x < 0:
 			continue
 		var p := _cc(best)
 		p.y = _surf_h(p)
 		var face := (cen - p) * Vector3(1, 0, 1)
 		face = face.normalized() if face.length() > 0.1 else Vector3.FORWARD
-		var n := _npc_make(roles[k], p, face, rng, rng.randf() < 0.5)
+		var n := _npc_make(roles[k], p, face, who, who.randf() < 0.5)
 		surf_props[best] = "npc"
-		if roles[k] == "smith":   # наковальня рядом
-			var side := Vector3(-face.z, 0, face.x)
-			var ap := p + side * 0.9 + face * 0.3
-			_vox_begin()
-			_vox_box(Vector3(ap.x - 0.18, ap.y, ap.z - 0.18), Vector3(ap.x + 0.18, ap.y + 0.45, ap.z + 0.18), Color(0.35, 0.24, 0.14))
-			_vox_box(Vector3(ap.x - 0.32, ap.y + 0.45, ap.z - 0.16), Vector3(ap.x + 0.32, ap.y + 0.7, ap.z + 0.16), Color(0.3, 0.3, 0.33))
-			_vox_flush()
+		if roles[k].role == "smith":
+			_npc_anvil(p, face)
 		interacts.append({"kind": "npc", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"]})
+
+# ближайшее к площади свободное место для жителя
+func _npc_free_spot() -> Vector2i:
+	for r in range(3, 20):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var c := village_cell + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) != r or not _inb(c.x, c.y) or pool_map[_idx(c.x, c.y)] == 1 or absf(_fh(c) - _fh(village_cell)) > 1.0 + 0.3 * float(r) \
+						or Vector2(c - start_cell).length() < 3.5 or Vector2(c - village_cell - Vector2i(0, 3)).length() < 3.5:
+					continue
+				var ok := true
+				for oy in range(-1, 2):
+					for ox in range(-1, 2):
+						if surf_props.has(c + Vector2i(ox, oy)):
+							ok = false
+				if ok:
+					return c
+	return Vector2i(-1, -1)
+
+# наковальня рядом с кузнецом
+func _npc_anvil(p: Vector3, face: Vector3) -> void:
+	var side := Vector3(-face.z, 0, face.x)
+	var ap := p + side * 0.9 + face * 0.3
+	_vox_begin()
+	_vox_box(Vector3(ap.x - 0.18, ap.y, ap.z - 0.18), Vector3(ap.x + 0.18, ap.y + 0.45, ap.z + 0.18), Color(0.35, 0.24, 0.14))
+	_vox_box(Vector3(ap.x - 0.32, ap.y + 0.45, ap.z - 0.16), Vector3(ap.x + 0.32, ap.y + 0.7, ap.z + 0.16), Color(0.3, 0.3, 0.33))
+	_vox_flush()
+
+# жители других деревень: у кого в файле where — «Другие деревни» или «Везде»
+func _surf_far_npcs(v: Vector2i, vname: String) -> void:
+	var rng := _own_rng(v, 77)
+	var defs := _villagers(true).filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper")
+	var a0 := rng.randf() * TAU
+	for k in defs.size():
+		for tr in 120:
+			var ang := a0 + float(k) / float(defs.size()) * TAU + rng.randf_range(-0.8, 0.8)
+			var rr := rng.randf_range(3.5, 7.0)
+			var o := Vector2i(int(round(cos(ang) * rr)), int(round(sin(ang) * rr)))
+			var c := v + o
+			if (absi(o.x) <= 1 and o.y > 0) or not _inb(c.x, c.y) or absf(_fh(c) - _fh(v)) > 1.2 or pool_map[_idx(c.x, c.y)] == 1:   # к югу — выход на дорогу
+				continue
+			var free := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if String(surf_props.get(c + Vector2i(dx, dy), "square")) != "square":
+						free = false
+			if not free:
+				continue
+			var p := _cc(c)
+			p.y = _surf_h(p)
+			var face := ((_cc(v) - p) * Vector3(1, 0, 1)).normalized()
+			var n := _npc_make(defs[k], p, face, rng, rng.randf() < 0.5, vname)
+			surf_props[c] = "npc"
+			if defs[k].role == "smith":
+				_npc_anvil(p, face)
+			interacts.append({"kind": "npc", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"]})
+			break
 
 # Мельница за краем площади: каменный низ, деревянная башня, крыша уступами, крылья смотрят на деревню.
 func _surf_windmill(rng: RandomNumberGenerator) -> void:
@@ -4587,7 +4679,7 @@ func _lands() -> Array:
 		paths.sort()
 		for pth in paths:
 			var z := load(pth)
-			if z is ZoneDef:
+			if z is ZoneDef and (z as ZoneDef).enabled:
 				_zone_cache.append(z)
 		_zone_cache.sort_custom(func(a: ZoneDef, b: ZoneDef) -> bool: return a.from < b.from)
 	return _zone_cache
@@ -4751,6 +4843,9 @@ func _surf_far_villages() -> void:
 	var zs := _lands()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen_rng.randi()
+	if not _wdef().far_villages:
+		return
+	var gap := float(_wdef().village_gap)
 	var spare := 0
 	for zi in zs.size():
 		var z: ZoneDef = zs[zi]
@@ -4760,7 +4855,10 @@ func _surf_far_villages() -> void:
 		var names: Array[String] = [z.village]
 		names.append_array(z.more_villages)
 		# большая карта — деревень больше: названия берутся по порядку из world.tres → village_names
-		for k in int(round(float(names.size()) * (_big_k() - 1.0))):
+		var want := int(round(float(names.size()) * _big_k() * _wdef().village_more))
+		if want < names.size():
+			names.resize(want)
+		for k in want - names.size():
 			if spare >= _wdef().village_names.size():
 				break
 			names.append(_wdef().village_names[spare])
@@ -4768,9 +4866,9 @@ func _surf_far_villages() -> void:
 		var a0 := rng.randf() * TAU
 		for k in names.size():
 			var nm := names[k]
-			var c := _land_spot(lerpf(z.from, t1, rng.randf_range(0.3, 0.7)), 3.0, 7, _busy_cells(), 40.0, fmod(a0 + TAU * float(k) / float(names.size()), TAU))
+			var c := _land_spot(lerpf(z.from, t1, rng.randf_range(0.3, 0.7)), 3.0, 7, _busy_cells(), gap, fmod(a0 + TAU * float(k) / float(names.size()), TAU))
 			if c.x < 0:
-				c = _land_spot(lerpf(z.from, t1, 0.5), 4.0, 6, _busy_cells(), 26.0)
+				c = _land_spot(lerpf(z.from, t1, 0.5), 4.0, 6, _busy_cells(), minf(26.0, gap))
 			if c.x < 0:
 				continue
 			_surf_small_village(c, zi, z, rng, nm)
@@ -4783,15 +4881,23 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	# площадь — не ниже воды с запасом (иначе деревня у озера оказывается в воде)
 	_surf_flatten(Rect2(Vector2(vp.x, vp.z) - Vector2(13, 13), Vector2(26, 26)), maxf(_surf_raw(vp.x, vp.z), wd.water_level + 1.0), 6.0)
 	_vox_begin()
-	var walls := [Color(0.6, 0.55, 0.45), Color(0.55, 0.42, 0.3), Color(0.62, 0.58, 0.5)]
-	var roofs := [Color(0.35, 0.3, 0.45), Color(0.45, 0.25, 0.18), Color(0.3, 0.4, 0.3)]
+	# таверна — в каждой деревне, в каждой второй… (world «Таверны» → village_inns), на месте северного дома
+	var vi := surf_villages.size()
+	var inn := floorf(float(vi + 1) * wd.village_inns + 0.001) > floorf(float(vi) * wd.village_inns + 0.001)
+	var inn_keeper := Vector3.ZERO
+	var inn_door := Vector3.ZERO
+	if inn:
+		inn_door = _surf_house(v + Vector2i(-2, -6), Vector2i(4, 3), Vector2i(0, 1), wd.inn_wall, wd.inn_roof, rng, 2)
+		inn_keeper = _tavern_interior(_house_box)
 	if wd.on_houses:   # world «Родная деревня» → on_houses: без домов остаются костёр и староста
-		_surf_house(v + Vector2i(-6, -2), Vector2i(3, 3), Vector2i(1, 0), walls[zi % 3], roofs[zi % 3], rng)
-		_home_interior(_house_box, rng)
-		_surf_house(v + Vector2i(4, -2), Vector2i(3, 3), Vector2i(-1, 0), walls[(zi + 1) % 3], roofs[(zi + 1) % 3], rng)
-		_home_interior(_house_box, rng)
-		_surf_house(v + Vector2i(-1, -6), Vector2i(3, 3), Vector2i(0, 1), walls[(zi + 2) % 3], roofs[(zi + 2) % 3], rng)
-		_home_interior(_house_box, rng)
+		var slots := [[Vector2i(-6, -2), Vector2i(1, 0)], [Vector2i(4, -2), Vector2i(-1, 0)], [Vector2i(-1, -6), Vector2i(0, 1)],
+			[Vector2i(-6, 2), Vector2i(1, 0)], [Vector2i(4, 2), Vector2i(-1, 0)], [Vector2i(-6, -6), Vector2i(0, 1)], [Vector2i(4, -6), Vector2i(0, 1)]]
+		if inn:
+			slots.remove_at(2)
+		for k in mini(wd.village_houses, slots.size()):
+			var hr := rng if k < 3 and not inn else _own_rng(v, k)
+			_surf_house(v + (slots[k][0] as Vector2i), Vector2i(3, 3), slots[k][1], _house_col(wd.house_walls, zi + k), _house_col(wd.house_roofs, zi + k), hr)
+			_home_interior(_house_box, hr)
 	# костёр на площади и староста у него
 	var fp := _cc(v)
 	fp.y = _surf_h(fp)
@@ -4811,7 +4917,6 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	var lab := _label3d(vname, Color(1.0, 0.9, 0.6), 0.0, 56)
 	lab.position = ep + Vector3(0, 2.6, 0)
 	world_root.add_child(lab)
-	var vi := surf_villages.size()
 	interacts.append({"kind": "elder", "pos": ep + Vector3(0, 1.0, 0), "village": vi, "node": lab})
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
@@ -4821,6 +4926,13 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	surf_marks.append({"cell": v, "kind": "village", "village": vi})
 	for k in [v + Vector2i(0, 3), v + Vector2i(0, 4)]:
 		surf_props.erase(k)
+	if inn:
+		var it := {"kind": "tavern", "pos": inn_keeper, "node": _inn_sign(inn_door), "inn": vname}
+		if wd.village_npcs and _villager("keeper", true) != null:
+			it["npc"] = _npc_make(_villager("keeper", true), inn_keeper - Vector3(-1.0, 1.0, 0), Vector3(-1, 0, 0), _own_rng(v, 78), true, vname)["id"]
+		interacts.append(it)
+	if wd.village_npcs:
+		_surf_far_npcs(v, vname)
 
 # башня колдуна: высокая, чёрная, видно из любой точки карты; дверь — проход в темноту, как тоннель пещеры
 func _surf_wizard_tower() -> void:
@@ -4907,6 +5019,8 @@ var _packs_t := 0.0
 func _surf_mobs() -> void:
 	var zs := _lands()
 	var cells: Array[PackedInt32Array] = []
+	var from_home := float(_wdef().packs_from_home)
+	var from_vil := float(_wdef().packs_from_village)
 	for zi in zs.size():
 		cells.append(PackedInt32Array())
 	for part: Array in _par((MAP_H - 5) / 2, func(k0: int, k1: int) -> Array:
@@ -4918,12 +5032,12 @@ func _surf_mobs() -> void:
 		for y in range(3 + k0 * 2, 3 + k1 * 2, 2):
 			for x in range(3, MAP_W - 3, 2):
 				var c := Vector2i(x, y)
-				if _walk(c) and not surf_props.has(c) and pool_map[y * MAP_W + x] == 0 and _reach(c) and Vector2(c).distance_to(vcf) > 14.0:
+				if _walk(c) and not surf_props.has(c) and pool_map[y * MAP_W + x] == 0 and _reach(c) and Vector2(c).distance_to(vcf) > from_home:
 					if wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 10.0:   # и не вплотную к старту в поле
 						continue
 					var near_v := false
 					for v: Vector2 in near:
-						if Vector2(c).distance_to(v) < 10.0:
+						if Vector2(c).distance_to(v) < from_vil:
 							near_v = true
 							break
 					if not near_v:
@@ -4947,7 +5061,7 @@ func _surf_mobs() -> void:
 				continue
 			var elite := gen_rng.randf() < _wdef().elite_chance
 			var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
-			for m in gen_rng.randi_range(2, 3):
+			for m in gen_rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
 				var cc := c0 + Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1))
 				if not _walk(cc) or surf_props.has(cc):
 					cc = c0
@@ -4981,6 +5095,7 @@ func _packs_tick(delta: float, now := false) -> void:
 		for y in range(o.y - r, o.y + r + 1):
 			for x in range(o.x - r, o.x + r + 1):
 				for rec: Dictionary in _packs.get(Vector2i(x, y), []):
+					_pack_back(rec, pp)
 					if not rec.has("on") and not (rec["m"] as Array).is_empty() and Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() < PACK_IN:
 						rec["on"] = true
 						_packs_q.append(rec)
@@ -4999,7 +5114,18 @@ func _packs_tick(delta: float, now := false) -> void:
 		if not now:
 			break
 
+# убитые возвращаются (world «Враги» → respawn_minutes): спустя время и только пока героя рядом нет
+func _pack_back(rec: Dictionary, pp: Vector3) -> void:
+	if not rec.has("dead_t") or rec.has("on") or _wdef().respawn_minutes <= 0.0 or _t - float(rec["dead_t"]) < _wdef().respawn_minutes * 60.0:
+		return
+	if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() < 80.0:
+		return
+	rec["m"] = (rec["m0"] as Array).duplicate(true)
+	rec.erase("dead_t")
+
 func _pack_wake(rec: Dictionary) -> void:
+	if not rec.has("m0"):
+		rec["m0"] = (rec["m"] as Array).duplicate(true)
 	var keep_fl := floor_level
 	floor_level = int(rec["lvl"])
 	for m: Array in rec["m"]:
@@ -5029,6 +5155,8 @@ func _pack_hide(rec: Dictionary, pp: Vector3) -> bool:
 		(e["node"] as Node3D).queue_free()
 		e["hid"] = true
 	rec["m"] = m
+	if m.size() < (rec["m0"] as Array).size() and not rec.has("dead_t"):
+		rec["dead_t"] = _t
 	rec["live"] = []
 	rec.erase("on")
 	return true
@@ -5061,8 +5189,8 @@ func _surf_field_bosses() -> void:
 		e["hp"] = float(e["hp"]) * z.boss_hp
 		e["max_hp"] = e["hp"]
 		e["dmg"] = float(e["dmg"]) * z.boss_dmg
-		e["xp"] = int(e["xp"]) * 12
-		e["gold"] = int(e["gold"]) * 10
+		e["xp"] = int(float(e["xp"]) * z.boss_xp)
+		e["gold"] = int(float(e["gold"]) * z.boss_gold)
 		e["name"] = "★ " + (z.boss_title if z.boss_title != "" else String(e["name"]))
 		(e["node"] as Node3D).scale = Vector3.ONE * z.boss_scale
 		surf_marks.append({"cell": c, "kind": "boss", "poi": "boss%d" % zi})

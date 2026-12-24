@@ -698,10 +698,10 @@ func _interact_text(it: Dictionary) -> String:
 		"wtower": return "[E] Войти в башню колдуна" + (" (осколков %d из %d)" % [_shards(), _shards_need()] if _shards_need() > 0 else "")
 		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
 		"tavern":
-			var kn: Dictionary = call("_npc_of_role", "keeper")
-			if not kn.is_empty():
+			var kn: Dictionary = call("_npc_by_id", String(it.get("npc", ""))) if it.has("inn") else call("_npc_of_role", "keeper")
+			if not kn.is_empty() and (it.has("inn") or String(kn["at"]) == ""):
 				return "[E] Поговорить: %s, %s" % [kn["name"], kn["title"]]
-			return "[E] Поговорить с хозяйкой: задания, отдых"
+			return "[E] %s: задания, отдых" % _wdef().inn_name
 		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
 		"plant":

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "herbalist"
+title_m = "травник"
+title_f = "травница"
+hello = "Мне бы трав да цветов на отвары. И кое-что с тех тварей, что бродят у леса."
+kinds = Array[String](["gather"])
+shirt = Color(0.3, 0.5, 0.36, 1)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "smith"
+title_m = "кузнец"
+title_f = "кузнечиха"
+hello = "Дай-ка взгляну на твоё оружие."
+shirt = Color(0.3, 0.24, 0.2, 1)
