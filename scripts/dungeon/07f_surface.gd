@@ -2462,7 +2462,7 @@ func _hot_dir_files() -> Array:
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
-	for dir: String in ["res://config/finds/", "res://config/shelters/", "res://config/captured/"]:   # находки, приюты, захваченные места
+	for dir: String in ["res://config/finds/", "res://config/shelters/", "res://config/captured/", "res://config/oil_lakes/"]:   # находки, приюты, захваченные места, мазутные озёра
 		if DirAccess.dir_exists_absolute(dir):
 			for f: String in DirAccess.get_files_at(dir):
 				if f.ends_with(".tres"):

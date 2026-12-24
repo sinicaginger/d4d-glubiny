@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12i_shelters.gd"
+extends "res://scripts/dungeon/12j_oil.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -507,7 +507,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
 			continue
@@ -556,6 +556,9 @@ func _draw_map(s: Vector2) -> void:
 					continue
 			if mkk == "captured" and done:
 				mkk = "freed"
+				done = false
+			if mkk == "oil" and done:
+				mkk = "lake"
 				done = false
 			if mkk == "shelter":
 				done = not _shelter_lit(int(mk["vi"]))
@@ -618,6 +621,7 @@ const MAP_ICONS := {
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
 	"f_stones": ["Поющие камни", Color(1.0, 0.8, 0.35)], "f_sleeper": ["Спящий валун", Color(0.72, 0.7, 0.66)],
 	"captured": ["Захваченное место", Color(0.95, 0.35, 0.75)], "freed": ["Вольное место", Color(1.0, 0.85, 0.4)],
+	"oil": ["Мазутное озеро", Color(0.62, 0.5, 0.72)], "lake": ["Чистое озеро", Color(0.4, 0.85, 1.0)],
 	"f_camp": ["Привал странника", Color(1.0, 0.65, 0.35)], "f_star": ["Упавшая звезда", Color(1.0, 0.95, 0.5)],
 	"f_view": ["Обзорное место", Color(0.95, 0.9, 0.75)], "f_spring": ["Источник", Color(0.45, 0.95, 0.9)],
 }
@@ -728,6 +732,14 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			if kind == "captured":
 				overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.22, ol)
 			return
+		"oil", "lake":   # капля; у грязной внутри черно
+			for w3: Array in [[ol, 1.3], [col, 1.0]]:
+				var r4 := r * float(w3[1])
+				overlay.draw_circle(p + Vector2(0, r * 0.3), r4 * 0.78, w3[0])
+				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(0, r * 0.3 - r4 * 1.6), p + Vector2(r4 * 0.68, r * 0.3 - r4 * 0.36), p + Vector2(-r4 * 0.68, r * 0.3 - r4 * 0.36)]), w3[0])
+			if k == "oil":
+				overlay.draw_circle(p + Vector2(0, r * 0.35), r * 0.5, Color(0.05, 0.04, 0.05))
+			return
 		"find":   # вопрос
 			overlay.draw_circle(p, r * 1.1, ol)
 			var fnt := ThemeDB.fallback_font
@@ -794,6 +806,9 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return ((mk["find"] as Dictionary)["def"] as FindDef).title if _find_known(mk["find"]) else ""
 		"wtower":
 			return "Башня колдуна"
+		"oil":
+			var ol: Dictionary = mk["oil"]
+			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title
 		"captured":
 			var cp: Dictionary = mk["captured"]
 			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title
