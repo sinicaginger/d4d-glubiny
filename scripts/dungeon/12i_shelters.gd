@@ -314,6 +314,8 @@ func _shelter_rest(vi: int) -> void:
 		_post_say("bye", _post_title(), d.rest_dark)
 		return
 	_shelter_last = vi
+	if tent_at.size() >= 5:
+		tent_at[4] = false   # очнётся там, где спал последним
 	player_hp = max_hp
 	mana = max_mana
 	stamina = MAX_STAMINA

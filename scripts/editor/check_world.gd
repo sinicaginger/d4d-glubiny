@@ -158,6 +158,21 @@ func _run() -> void:
 			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
 		if float(f.get("to")) < float(f.get("from")):
 			_w("%s: to меньше from — такой находке негде встать" % fn)
+	# ночные монстры
+	print("\n— Кто выходит ночью config/night_mobs —")
+	var bids := {}
+	for b: Resource in _load_dir("res://config/surface_biomes/"):
+		bids[String(b.get("id"))] = true
+	for z: Resource in _load_dir("res://config/zones/"):
+		bids[z.resource_path.get_file().get_basename().lstrip("0123456789_")] = true
+	for nm: Resource in _load_dir("res://config/night_mobs/"):
+		var nn := "%s «%s»" % [nm.resource_path.get_file(), String(nm.get("enemy"))]
+		print("%s: где — %s%s" % [nn, ", ".join(Array(nm.get("biomes"))) if not Array(nm.get("biomes")).is_empty() else "везде", "" if bool(nm.get("enabled")) else ", ВЫКЛЮЧЕН"])
+		if not ids.has(String(nm.get("enemy"))):
+			_e("%s: такого врага нет в config/enemies" % nn)
+		for bi: String in nm.get("biomes"):
+			if not bids.has(bi):
+				_e("%s: нет ни биома, ни земли «%s» (config/surface_biomes, config/zones)" % [nn, bi])
 	print("\n— Захваченные места config/captured —")
 	for f: Resource in _load_dir("res://config/captured/"):
 		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
@@ -257,7 +272,7 @@ func _w(t: String) -> void:
 func _busy_keys(cfg: Resource) -> Dictionary:
 	var busy := {"W": "ходьба", "A": "ходьба", "S": "ходьба", "D": "ходьба", "E": "действие", "F": "щит", "G": "бомба", "H": "зелье",
 		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели"}
-	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_sit", "сесть"], ["key_sneak", "красться"],
+	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_tent", "палатка"], ["key_sit", "сесть"], ["key_sneak", "красться"],
 		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
 	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
 		own.append([h, "хотбар"])

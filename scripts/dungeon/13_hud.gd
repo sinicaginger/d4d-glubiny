@@ -605,7 +605,7 @@ func _draw_map(s: Vector2) -> void:
 const MAP_ICONS := {
 	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
-	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
+	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
 	"post": ["Почта: грузы", Color(0.5, 0.85, 1.0)], "cargo": ["Груз", Color(1.0, 0.8, 0.35)],
@@ -742,7 +742,7 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			return
 		"f_sleeper":   # валун
 			poly = PackedVector2Array([p + Vector2(-r * 1.1, r * 0.7), p + Vector2(-r * 0.8, -r * 0.3), p + Vector2(-r * 0.1, -r * 0.8), p + Vector2(r * 0.7, -r * 0.4), p + Vector2(r * 1.1, r * 0.7)])
-		"f_camp":   # палатка
+		"f_camp", "tent":   # палатка
 			poly = PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 1.1, r * 0.8), p + Vector2(-r * 1.1, r * 0.8)])
 		"shrine", "f_star":   # звёздочка
 			for a in 10:

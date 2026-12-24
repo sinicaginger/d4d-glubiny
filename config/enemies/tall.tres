@@ -1,0 +1,234 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/enemy_brains/night_stalker.gd" id="3"]
+
+[sub_resource type="Resource" id="brain"]
+script = ExtResource("3")
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "таз"
+kind = 1
+role = 0
+pos = Vector3(0, 0.47, 0)
+size = Vector3(0.1, 0.07, 0.075)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "хребет"
+kind = 2
+role = 0
+pos = Vector3(0, 0.46, 0)
+to = Vector3(0, 0.66, 0.012)
+thick = 0.055
+thick_end = 0.075
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "грудь"
+kind = 1
+role = 0
+pos = Vector3(0, 0.71, 0.01)
+size = Vector3(0.15, 0.17, 0.1)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "рёбра"
+kind = 0
+role = 1
+pos = Vector3(0, 0.72, 0.058)
+size = Vector3(0.07, 0.012, 0.012)
+color = 1
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "рёбра"
+kind = 0
+role = 1
+pos = Vector3(0, 0.69, 0.056)
+size = Vector3(0.06, 0.012, 0.012)
+color = 1
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "рёбра"
+kind = 0
+role = 1
+pos = Vector3(0, 0.66, 0.05)
+size = Vector3(0.05, 0.012, 0.012)
+color = 1
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "шея"
+kind = 2
+role = 1
+pos = Vector3(0, 0.78, 0.01)
+to = Vector3(0, 0.86, 0.045)
+thick = 0.035
+thick_end = 0.03
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "голова"
+kind = 1
+role = 1
+pos = Vector3(0, 0.91, 0.055)
+size = Vector3(0.08, 0.15, 0.085)
+color = 1
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "рот"
+kind = 0
+role = 1
+pos = Vector3(0, 0.872, 0.096)
+size = Vector3(0.03, 0.065, 0.02)
+color = 2
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "глаз"
+kind = 0
+role = 1
+pos = Vector3(0.019, 0.932, 0.094)
+size = Vector3(0.014, 0.014, 0.012)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.035, 0.47, 0)
+to = Vector3(0.05, 0.24, 0.035)
+thick = 0.045
+thick_end = 0.035
+mirror = true
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "голень"
+kind = 2
+role = 3
+pos = Vector3(0.05, 0.24, 0.035)
+to = Vector3(0.05, 0, -0.01)
+thick = 0.035
+thick_end = 0.03
+mirror = true
+own_joint = true
+joint = Vector3(0.035, 0.47, 0)
+
+[sub_resource type="Resource" id="p12"]
+script = ExtResource("2")
+title = "ступня"
+kind = 0
+role = 3
+pos = Vector3(0.05, 0.012, 0.025)
+size = Vector3(0.035, 0.024, 0.09)
+mirror = true
+own_joint = true
+joint = Vector3(0.035, 0.47, 0)
+
+[sub_resource type="Resource" id="p13"]
+script = ExtResource("2")
+title = "плечо"
+kind = 2
+role = 4
+pos = Vector3(0.075, 0.775, 0)
+to = Vector3(0.13, 0.52, 0)
+thick = 0.04
+thick_end = 0.03
+mirror = true
+own_joint = true
+joint = Vector3(0.075, 0.775, 0)
+swing = 0.6
+
+[sub_resource type="Resource" id="p14"]
+script = ExtResource("2")
+title = "рука"
+kind = 2
+role = 4
+pos = Vector3(0.13, 0.52, 0)
+to = Vector3(0.125, 0.27, 0.05)
+thick = 0.03
+thick_end = 0.024
+mirror = true
+own_joint = true
+joint = Vector3(0.075, 0.775, 0)
+swing = 0.6
+
+[sub_resource type="Resource" id="p15"]
+script = ExtResource("2")
+title = "палец"
+kind = 2
+role = 4
+pos = Vector3(0.125, 0.27, 0.05)
+to = Vector3(0.097, 0.15, 0.075)
+thick = 0.016
+thick_end = 0.012
+mirror = true
+own_joint = true
+joint = Vector3(0.075, 0.775, 0)
+swing = 0.6
+
+[sub_resource type="Resource" id="p16"]
+script = ExtResource("2")
+title = "палец"
+kind = 2
+role = 4
+pos = Vector3(0.125, 0.27, 0.05)
+to = Vector3(0.125, 0.13, 0.075)
+thick = 0.016
+thick_end = 0.012
+mirror = true
+own_joint = true
+joint = Vector3(0.075, 0.775, 0)
+swing = 0.6
+
+[sub_resource type="Resource" id="p17"]
+script = ExtResource("2")
+title = "палец"
+kind = 2
+role = 4
+pos = Vector3(0.125, 0.27, 0.05)
+to = Vector3(0.153, 0.15, 0.075)
+thick = 0.016
+thick_end = 0.012
+mirror = true
+own_joint = true
+joint = Vector3(0.075, 0.775, 0)
+swing = 0.6
+
+[resource]
+script = ExtResource("1")
+id = "tall"
+title = "Долговязый"
+hp = 26.0
+damage = 7.0
+speed = 3.2
+reach = 2.6
+windup = 0.55
+xp = 30
+gold = 6
+ai = "melee"
+poise = 0.5
+climb = 1.6
+sight = 44.0
+dodge = 0.0
+opens_doors = false
+threat = 6
+model_body = Color(0.055, 0.05, 0.06, 1)
+model_belly = Color(0.62, 0.58, 0.52, 1)
+model_accent = Color(0.02, 0.01, 0.015, 1)
+model_eyes = Color(1, 0.93, 0.75, 1)
+model_height = 4.2
+model_voxels = 40
+eyes_glow = 3.0
+brain = SubResource("brain")
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17")])

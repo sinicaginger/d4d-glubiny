@@ -136,6 +136,7 @@ extends Resource
 @export var key_kick := "T"                        ## пинок
 @export var key_torch := "L"                       ## поставить факел (в машине L — фары)
 @export var key_fire := "U"                        ## сложить костёр
+@export var key_tent := "."                        ## поставить палатку, рядом с ней — свернуть (config/camp.tres). На русской раскладке это «ю»
 @export var key_sit := "N"                         ## сесть и отдохнуть
 @export var skill_bar := true                      ## значки умений внизу экрана, справа от хотбара
 @export_range(32.0, 96.0, 1.0) var skill_bar_size := 50.0

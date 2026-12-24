@@ -51,6 +51,7 @@ func _part(p: Array) -> void:
 		"fire": _fire(p[1])
 		"torch": _flame(p[1], p[2])
 		"tent": _tent(p[1], p[2])
+		"camptent": _camptent(p[1], p[2], p[3])
 		"stone": _menhir(p[1], p[2], p[3], p[4], p[5])
 		"island": _island(p[1], p[2], p[3], p[4], p[5])
 		"tree": _tree(p[1], p[2], p[3])
@@ -471,6 +472,63 @@ func _tent(p: Vector3, col: Color) -> void:
 		_poly("plain", [e + Vector3(-0.12, 0, 0), e + Vector3(0.12, 0, 0), e + Vector3(0, h * 0.97, 0)], [Vector3(0, 0, s)], Vector3.RIGHT, Vector3.DOWN, Color(0.05, 0.04, 0.03))
 		_log(p + Vector3(0, -0.1, s * (l + 0.03)), p + Vector3(0, h + 0.16, s * (l + 0.03)), 0.04, Color(0.4, 0.28, 0.17))
 	_log(p + Vector3(0, h, -l - 0.1), p + Vector3(0, h, l + 0.1), 0.035, Color(0.4, 0.28, 0.17))
+
+# палатка героя: вход вдоль +Z открыт, внутри спальник, снаружи растяжки с колышками
+func _camptent(p: Vector3, col: Color, bed: Color) -> void:
+	var h := 1.6
+	var w := 1.25
+	var l := 1.3
+	var wood := Color(0.42, 0.3, 0.19)
+	var nz := 6
+	var nt := 5
+	for s: float in [-1.0, 1.0]:
+		# скат сеткой: провисает между стойками и к середине
+		var at := func(i: int, k: int) -> Vector3:
+			var u := float(i) / float(nz) * 2.0 - 1.0
+			var t := float(k) / float(nt)
+			var sag := sin(t * PI) * 0.09 + (1.0 - u * u) * t * 0.05
+			return p + Vector3(s * (w * (1.0 - t) - sag * 0.8), h * t - sag * 0.5 - (0.08 if k == 0 else 0.0), u * l)
+		for i in nz:
+			for k in nt:
+				var a: Vector3 = at.call(i, k)
+				var b: Vector3 = at.call(i + 1, k)
+				var c: Vector3 = at.call(i + 1, k + 1)
+				var d: Vector3 = at.call(i, k + 1)
+				var n := (b - a).cross(d - a).normalized()
+				if n.x * s < 0.0:
+					n = -n
+				var cc := col.darkened(0.12) if (i == 0 or i == nz - 1) else col
+				_poly("cloth", [a, b, c, d], [n], Vector3.BACK, Vector3.DOWN, cc)
+				var inn := n * 0.015
+				_poly("cloth", [a - inn, b - inn, c - inn, d - inn], [-n], Vector3.BACK, Vector3.DOWN, cc.darkened(0.25))
+		# откинутый полог у входа
+		var e := p + Vector3(0, 0, l)
+		var f0 := e + Vector3(s * w * 0.98, 0, 0)
+		var f1 := e + Vector3(s * w * 0.62, 0, 0.16)
+		var f2 := e + Vector3(s * w * 0.3, h * 0.62, 0.08)
+		var f3 := e + Vector3(s * 0.02, h * 0.98, 0)
+		for sd: float in [1.0, -1.0]:
+			_poly("cloth", [f0 + Vector3(0, 0, 0.004 * sd), f1 + Vector3(0, 0, 0.004 * sd), f2 + Vector3(0, 0, 0.004 * sd), f3 + Vector3(0, 0, 0.004 * sd)], [Vector3(0, 0, sd)], Vector3.RIGHT, Vector3.DOWN, col.darkened(0.2))
+		# растяжки
+		for z: float in [-1.0, 1.0]:
+			var peg := p + Vector3(s * (w + 0.75), 0.02, z * (l + 0.25))
+			_log(p + Vector3(s * w * 0.42, h * 0.58, z * l), peg + Vector3(0, 0.08, 0), 0.009, Color(0.8, 0.74, 0.6))
+			_log(peg + Vector3(0, -0.15, 0), peg + Vector3(s * 0.05, 0.16, 0), 0.022, wood)
+	# задняя стенка (снаружи и внутри)
+	for sd: float in [-1.0, 1.0]:
+		var z0 := -l + 0.02 * sd
+		_poly("cloth", [p + Vector3(-w, -0.08, z0), p + Vector3(w, -0.08, z0), p + Vector3(0, h * 0.98, z0)], [Vector3(0, 0, sd)], Vector3.RIGHT, Vector3.DOWN, col.darkened(0.22))
+	for z: float in [-l - 0.03, l + 0.03]:
+		_log(p + Vector3(0, -0.15, z), p + Vector3(0, h + 0.18, z), 0.035, wood)
+	_log(p + Vector3(0, h + 0.01, -l - 0.12), p + Vector3(0, h + 0.01, l + 0.12), 0.028, wood)
+	# пол, спальник, подушка, фонарик
+	_box(p + Vector3(-w * 0.94, -0.1, -l), p + Vector3(w * 0.94, 0.04, l * 0.98), col.darkened(0.45), "cloth")
+	_box(p + Vector3(-0.42, 0.04, -l + 0.2), p + Vector3(0.36, 0.2, l - 0.35), bed, "cloth", Transform3D.IDENTITY, 0.07)
+	_box(p + Vector3(-0.44, 0.19, -0.35), p + Vector3(0.38, 0.24, 0.1), bed.lightened(0.25), "cloth", Transform3D.IDENTITY, 0.02)
+	_box(p + Vector3(-0.32, 0.18, -l + 0.24), p + Vector3(0.26, 0.32, -l + 0.6), Color(0.85, 0.8, 0.7), "cloth", Transform3D.IDENTITY, 0.06)
+	_box(p + Vector3(0.62, 0.04, 0.5), p + Vector3(0.78, 0.09, 0.66), Color(0.2, 0.18, 0.16), "plain")
+	_box(p + Vector3(0.645, 0.09, 0.525), p + Vector3(0.755, 0.25, 0.635), Color(1.0, 0.72, 0.3), "glow")
+	_box(p + Vector3(0.62, 0.25, 0.5), p + Vector3(0.78, 0.29, 0.66), Color(0.2, 0.18, 0.16), "plain")
 
 # ───── КАМЕНЬ ─────
 
