@@ -128,6 +128,15 @@ func on_screen() -> bool:
 	var h := float(_e.get("h", 1.5))
 	return c != null and (c.is_position_in_frustum(position() + Vector3(0, h * 0.85, 0)) or c.is_position_in_frustum(position() + Vector3(0, h * 0.4, 0)))
 
+## герой смотрит на врага: тот в кадре и впереди героя (со спины не в счёт, даже если его видит камера)
+func hero_looks() -> bool:
+	if not on_screen():
+		return false
+	var c: Camera3D = _d.cam
+	var f := -c.global_transform.basis.z
+	var to := position() - hero_position()
+	return f.x * to.x + f.z * to.z > 0.0
+
 ## идти к герою в обход скал и обрывов
 func walk_to_hero(delta: float, speed := 1.0) -> void:
 	var p := position()

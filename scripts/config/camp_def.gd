@@ -35,6 +35,7 @@ extends Resource
 @export_group("Костёр: защита")
 ## ночные твари и тени не заходят в круг огня: кружат по краю и ждут
 @export_range(0.0, 20.0, 0.5) var fire_safe := 6.5           ## радиус круга у костра, м (0 — огня не боятся)
+@export_range(0.5, 6.0, 0.1) var fire_light := 2.4            ## яркость костра (× torch_energy из world.tres)
 @export_range(0.0, 10.0, 0.5) var torch_safe := 2.5          ## то же у воткнутого факела
 
 @export_group("Костёр: отдых и отвар")

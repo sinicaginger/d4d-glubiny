@@ -9,7 +9,8 @@ extends Resource
 
 @export var enabled := true
 @export var enemy := "tall"                                  ## id из config/enemies
-@export var biomes: Array[String] = []                       ## в каких биомах (id из config/surface_biomes); пусто — везде
+@export var biomes: Array[String] = []                       ## где выходит; пусто — везде. Здесь id биома (config/surface_biomes)
+## или короткое имя земли: home — это config/zones/01_home.tres
 @export_range(0.0, 10.0, 0.1) var weight := 1.0              ## как часто именно он среди здешних (2 — вдвое чаще)
 @export_range(1, 6) var max_alive := 1                       ## сколько таких сразу
 @export_range(5.0, 300.0, 1.0) var first := 12.0             ## через сколько секунд темноты может прийти первый
@@ -17,6 +18,7 @@ extends Resource
 @export var dist := Vector2(24.0, 34.0)                      ## на каком расстоянии от героя появляется, м (от и до)
 @export_range(0, 200) var from_village := 24                 ## не ближе к деревням, клеток (клетка 2 м)
 @export_range(0, 20) var level_add := 1                      ## на сколько уровней выше земли
+@export var stalk := true                                    ## чует героя: бредёт к нему, даже пока не видит (слепые идут только на звук)
 @export var show_name := false                               ## имя над головой видно сразу (выкл — только после удара)
 
 @export_group("Звук")

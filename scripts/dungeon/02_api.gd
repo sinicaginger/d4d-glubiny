@@ -450,7 +450,13 @@ func _climate_loot(_slot: String) -> Dictionary:
 func _climate_shop() -> void:
 	pass
 
+func _sit_toggle() -> void:
+	pass  # → dungeon.gd
+
 # ночь, палатка, костёр: → 12b3_night.gd
+func _camp() -> CampDef:
+	return null
+
 func _night_step(_e: Dictionary, _pos: Vector3, mv: Vector3) -> Vector3:
 	return mv
 

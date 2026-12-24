@@ -1,6 +1,6 @@
 @tool
 extends EnemyBrain
-## «Замирает под взглядом»: пока монстр в кадре — стоит и смотрит. Отвернулась — идёт, и быстро.
+## «Замирает под взглядом»: пока герой на него смотрит — стоит и смотрит. Отвернулась — идёт, и быстро.
 ## Ударила — на миг срывается с места, даже если смотришь.
 
 @export_range(0.5, 4.0, 0.05) var rush := 1.5          ## во сколько раз быстрее обычного идёт, когда не смотришь
@@ -18,7 +18,7 @@ func think(me: EnemyHandle, delta: float) -> bool:
 	var d := me.distance_to_hero()
 	if d <= grab:
 		return false   # дотянулся: дальше бьёт как обычный враг
-	if float(m["free"]) <= 0.0 and d < gaze_dist and me.on_screen():
+	if float(m["free"]) <= 0.0 and d < gaze_dist and me.hero_looks():
 		m["stare"] = float(m.get("stare", 0.0)) + delta
 		if patience > 0.0 and float(m["stare"]) > patience and d > 8.0:
 			me.vanish()

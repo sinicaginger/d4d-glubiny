@@ -951,6 +951,10 @@ func _e_climb(e: Dictionary) -> float:
 func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	if e.has("night"):
 		mv = _night_step(e, pos, mv)   # ночные твари не входят в круг огня и в деревни
+	if bool(e.get("under", false)):
+		# под землёй камни и уступы не мешают, мешает только вода
+		var uc := _cell_of(pos + mv)
+		return pos + mv if _inb(uc.x, uc.y) and pool_map[_idx(uc.x, uc.y)] == 0 else pos
 	if bool(e["flying"]):
 		return _slide(pos, mv, float(e["rad"]))
 	var drop := 99.0 if float(e.get("kicked", 0.0)) > 0.0 else 4.6
@@ -1140,7 +1144,7 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"])):
+		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("beast")):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)

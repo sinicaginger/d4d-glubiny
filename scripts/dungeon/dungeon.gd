@@ -713,7 +713,6 @@ var _flap_t := 0.0   # >0 — птица только что махала кры
 var _step_d := 0.0   # пройдено с прошлого звука шага
 var _flap_snd := 0.0
 var _was_water := false
-var swimming := false
 var _air_sprint := false
 var _step_n := 0
 var _step_cd := 0.0
@@ -1691,7 +1690,6 @@ func _perf_tick(delta: float) -> void:
 	_perf_t = 0.0
 
 # ───── ЛАЗАНИЕ ПО СКАЛАМ ─────
-var wall_on := false          # герой висит на стене
 var wall_n := Vector3.ZERO    # нормаль стены (от стены к герою)
 var _wall_push := 0.0         # сколько упирается в стену (зацеп через wall_climb_grab с)
 var _wall_jump_cd := 0.0

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 enemy = "listener"
-biomes = Array[String](["wastes", "mire", "wilds"])
+biomes = Array[String](["wastes", "mire", "wilds", "wizard"])
 max_alive = 2
 first = 10.0
 every = 30.0

@@ -163,14 +163,16 @@ func _run() -> void:
 	var bids := {}
 	for b: Resource in _load_dir("res://config/surface_biomes/"):
 		bids[String(b.get("id"))] = true
+	for z: Resource in _load_dir("res://config/zones/"):
+		bids[z.resource_path.get_file().get_basename().lstrip("0123456789_")] = true
 	for nm: Resource in _load_dir("res://config/night_mobs/"):
 		var nn := "%s «%s»" % [nm.resource_path.get_file(), String(nm.get("enemy"))]
-		print("%s: биомы %s%s" % [nn, ", ".join(Array(nm.get("biomes"))) if not Array(nm.get("biomes")).is_empty() else "все", "" if bool(nm.get("enabled")) else ", ВЫКЛЮЧЕН"])
+		print("%s: где — %s%s" % [nn, ", ".join(Array(nm.get("biomes"))) if not Array(nm.get("biomes")).is_empty() else "везде", "" if bool(nm.get("enabled")) else ", ВЫКЛЮЧЕН"])
 		if not ids.has(String(nm.get("enemy"))):
 			_e("%s: такого врага нет в config/enemies" % nn)
 		for bi: String in nm.get("biomes"):
 			if not bids.has(bi):
-				_e("%s: биома «%s» нет в config/surface_biomes" % [nn, bi])
+				_e("%s: нет ни биома, ни земли «%s» (config/surface_biomes, config/zones)" % [nn, bi])
 	# пещеры
 	print("\n— Пещеры config/locations —")
 	var dungeon_biomes := {}

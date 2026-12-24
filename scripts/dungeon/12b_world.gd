@@ -2027,7 +2027,7 @@ func _day_tick(delta: float) -> void:
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
-		_log("Темнеет. %s — палатка, %s — костёр, %s — факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches] if night else "Рассвет", Color(0.8, 0.85, 1.0))
+		_log("Темнеет. [%s] палатка · [%s] костёр · [%s] факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches] if night else "Рассвет", Color(0.8, 0.85, 1.0))
 
 var _sun_elev := -999.0
 var _sun_elev_t := 0.0
@@ -2062,9 +2062,11 @@ func _light_node(kind: String, p: Vector3) -> void:
 	_vox_flush()
 	var l := OmniLight3D.new()
 	l.light_color = wd.torch_color
-	l.light_energy = wd.torch_energy * (1.0 if kind == "torch" else 1.2)
+	l.light_energy = wd.torch_energy * (1.0 if kind == "torch" else _camp().fire_light)
 	l.omni_range = wd.torch_range * (1.0 if kind == "torch" else 1.3)
-	l.position = p + Vector3(0, 1.5 if kind == "torch" else 0.9, 0)
+	l.position = p + Vector3(0, 1.5, 0)
+	if kind == "fire":
+		l.omni_attenuation = 0.7   # ровный круг света: видно, докуда ночные твари не подходят
 	world_root.add_child(l)
 	if kind == "fire":
 		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})

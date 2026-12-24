@@ -401,9 +401,7 @@ func _keep_out(e: Dictionary, pos: Vector3, mv: Vector3, len: float, at: Vector3
 
 # ───── ЧТО СЛЫШНО И ВИДНО ─────
 
-var _test_noise := -1.0
 func _hero_noise() -> float:
-	if _test_noise >= 0.0: return _test_noise
 	if driving:
 		var cr: Variant = get("car")
 		return 2.0 if cr is RigidBody3D and (cr as RigidBody3D).linear_velocity.length() > 1.0 else 0.8
@@ -515,12 +513,22 @@ func _beasts_tick(delta: float) -> void:
 				e["snd_t"] = randf_range(nd.sound_every.x, nd.sound_every.y)
 				Audio.play(nd.sound, en.global_position + Vector3(0, float(e["h"]) * 0.7, 0), nd.sound_volume)
 		if e.has("ears") and not bool(e["aggro"]):
-			# услышал издалека, но не понял что — идёт проверить
 			var n := _hero_noise()
-			if n > 0.25 and d < float(e["sight"]) * n * 1.4:
+			if n > 0.25 and d < float(e["sight"]) * n:
+				e["aggro"] = true   # слышит и за спиной, и за камнем
+			# услышал издалека, но не понял что — идёт проверить
+			elif n > 0.25 and d < float(e["sight"]) * n * 1.4:
 				e["home"] = Vector3(pp.x, en.global_position.y, pp.z)
 				if randf() < delta:
 					e["wander_t"] = 0.0
+		elif nd.stalk and not sneaking and not timed.has("invis") and not (CFG.test_on and CFG.god_unseen) and not bool(e["aggro"]):
+			# чует героя: бредёт в его сторону, пока не увидит. Крадёшься — идёт туда, где чуял в последний раз
+			e["home"] = Vector3(pp.x, en.global_position.y, pp.z)
+			e["wander"] = e["home"]
+			e["wander_t"] = 1.0
+			# днём враг не замечает того, кто подошёл со спины; ночной охотник замечает и так
+			if float(e["think"]) <= 0.1 and d < float(e["sight"]) and _los(en.global_position + Vector3(0, 1, 0), pp):
+				e["aggro"] = true
 	_beast_think -= delta
 	if _beast_think > 0.0:
 		return
@@ -540,10 +548,11 @@ var _beast_think := 0.0
 func _beast_pick(c: Vector2i, any: bool) -> NightMobDef:
 	var here := _surf_biome_at(c)
 	var bid := here.id if here != null else ""
+	var land := "" if here != null and here.patches else _land_name(_land_at(c))
 	var pool: Array = []
 	var sum := 0.0
 	for nd: NightMobDef in _night_defs():
-		if not nd.biomes.is_empty() and not nd.biomes.has(bid):
+		if not nd.biomes.is_empty() and not nd.biomes.has(bid) and (land == "" or not nd.biomes.has(land)):
 			continue
 		if _village_near(c, float(nd.from_village)):
 			continue
@@ -561,6 +570,10 @@ func _beast_pick(c: Vector2i, any: bool) -> NightMobDef:
 		if r <= 0.0:
 			return nd
 	return null
+
+# короткое имя земли — из имени файла: 01_home.tres → home
+func _land_name(z: ZoneDef) -> String:
+	return z.resource_path.get_file().get_basename().lstrip("0123456789_") if z != null else ""
 
 func _village_near(c: Vector2i, cells: float) -> bool:
 	if Vector2(c - village_cell).length() < maxf(cells, hill_r):
@@ -593,6 +606,8 @@ func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
 		e["night"] = true   # на рассвете исчезает
 		e["beast"] = nd
 		e["born"] = sp
+		if not e.has("leash"):
+			e["leash"] = maxf(CFG.aggro_leash, float(e["sight"]) * 1.3)   # заметил издалека — издалека и гонится
 		if not nd.show_name:
 			e["hush"] = true
 		return e
