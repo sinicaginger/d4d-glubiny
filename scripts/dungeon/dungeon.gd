@@ -214,6 +214,8 @@ func _input(event: InputEvent) -> void:
 			_tap_t[k] = now
 	elif k == _key_code(CFG.key_sit) and CFG.sit_enabled:
 		_sit_toggle()
+	elif k == _key_code(_dlv().key_drop):
+		_cargo_put()
 	elif k == KEY_SPACE:
 		jump_buf = 0.18
 	elif k == KEY_G:
@@ -270,11 +272,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				_interact()
 		elif k == KEY_M:
 			big_map = not big_map
+			Input.mouse_mode = _mouse_play_mode()   # на большой карте — курсор: точки пути (12g)
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mouse_look((event as InputEventMouseMotion).relative)
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
-		if not _mouse_game():
+		if _map_click(mb):
+			return
+		if not _mouse_game() and not _map_cursor():
 			# открыт весь лог: колесо и клики над ним — ему; клик мимо — закрыть лог и вернуть мышь игре
 			if scr == "play" and hud_ui.has_method("log_full_open") and hud_ui.log_full_open():
 				var lf := hud_ui.get_node_or_null("LogFull") as Control
@@ -537,7 +542,9 @@ func _physics_process(delta: float) -> void:
 		hvel = dodge_dir * CFG.dodge_speed * (0.35 + 0.65 * k) * _hero_k()
 		dodge_t = maxf(0.0, dodge_t - delta * _hero_k())
 	var _q := Time.get_ticks_usec()
+	hvel = _cargo_pre(hvel, sprinting and not swimming, delta)   # груз на спине (12g)
 	_move_player(hvel, move_in, delta)
+	_cargo_post()
 	_q = _pf("движение героя", _q)
 	if not _live():
 		return

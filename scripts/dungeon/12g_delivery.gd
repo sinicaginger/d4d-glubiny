@@ -1,0 +1,1011 @@
+extends "res://scripts/dungeon/12f_car.gd"
+# ДОСТАВКА: взять груз на почте (или найти в поле), выбрать путь на карте, донести целым, получить плату и подарок.
+# Правила — config/delivery.tres (DeliveryDef), грузы — config/cargo/*.tres (CargoDef).
+# Груз — словарь из простых значений (так он и хранится у героя в этом мире):
+#   {id, hp 0..100, to [x, y], vi (номер деревни, −1 — родная, −2 — не деревня), name, dist, lost, pos [x, z] (лежит на земле)}
+
+const DLV_FILE := "res://config/delivery.tres"
+const CARGO_DIR := "res://config/cargo/"
+
+var cargo := {}                    # что герой несёт (пусто — ничего)
+var cargo_ground: Array = []       # что лежит на земле
+var route_pts: Array[Vector2i] = []
+var dlv_n := 0                     # сколько доставлено
+var _dlv_d: DeliveryDef
+var _dlv_md := ""
+var _dlv_defs := {}                # id (имя файла) → CargoDef
+var _dlv_lost_made := false
+var _dlv_t := 0.0
+var _dlv_last := ""
+var _dlv_warn := ""                # о какой порче уже сказано
+var _dlv_move := false             # идёт шаг движения: падения и аварии считаются там
+var _dlv_fly := true
+var _dlv_dv := 0.0
+var _dlv_peak := 0.0
+var _dlv_air := false
+var _dlv_beam: MeshInstance3D
+var _dlv_node: Node3D              # груз на спине или на крыше машины
+var _dlv_node_id := ""
+var _posts: Array = []             # {cell, vi, pos}
+var _post_mode := ""               # разговор на почте: "", offers, card, bye, lost
+var _post_vi := -1
+var _post_offers: Array = []
+var _post_pick := {}
+var _post_lost := {}
+var _legs: Array = []              # участки пути: [клетка, клетка, трудный ли]
+var _legs_len := 0.0
+var _dmap_o := Vector2.ZERO         # большая карта: где клетка (0, 0) и сколько пикселей в клетке
+var _dmap_px := 0.0
+var _dmap_clip := Rect2()
+
+func _dlv() -> DeliveryDef:
+	if _dlv_d == null:
+		_dlv_d = load(DLV_FILE) as DeliveryDef if ResourceLoader.exists(DLV_FILE) else DeliveryDef.new()
+		if _dlv_d == null:
+			_dlv_d = DeliveryDef.new()
+		_dlv_scan(ResourceLoader.CACHE_MODE_REUSE)
+	return _dlv_d
+
+func _dlv_scan(mode: ResourceLoader.CacheMode) -> void:
+	_dlv_defs.clear()
+	for f: String in ResourceLoader.list_directory(CARGO_DIR):
+		if f.ends_with(".tres"):
+			var d := ResourceLoader.load(CARGO_DIR + f, "", mode) as CargoDef
+			if d != null:
+				_dlv_defs[f.get_basename()] = d
+
+func _dlv_on() -> bool:
+	return world_on and _dlv().enabled and not Game.menu_bg
+
+func _cargo_def(c: Dictionary) -> CargoDef:
+	_dlv()
+	var d: CargoDef = _dlv_defs.get(String(c.get("id", "")))
+	return d if d != null else CargoDef.new()   # файл груза удалили — донесёт простой ящик
+
+func _dlv_cell(c: Dictionary) -> Vector2i:
+	var a: Array = c["to"]
+	return Vector2i(int(a[0]), int(a[1]))
+
+# ───── СОХРАНЕНИЕ (у героя в этом мире) ─────
+
+func _prog_save(h: Dictionary) -> void:
+	super(h)
+	h["dlv"] = {"n": dlv_n, "back": cargo.duplicate(true), "ground": cargo_ground.duplicate(true), "lost": _dlv_lost_made,
+		"route": route_pts.map(func(p: Vector2i) -> Array: return [p.x, p.y])}
+
+func _hero_load() -> void:
+	super()
+	var hs: Variant = sv.get("heroes")
+	var w: Variant = (hs as Dictionary).get(_hero_id(), {}) if hs is Dictionary else {}
+	var s: Dictionary = (w as Dictionary).get("dlv", {}) if w is Dictionary else {}
+	dlv_n = int(s.get("n", 0))
+	cargo = (s.get("back", {}) as Dictionary).duplicate(true)
+	cargo_ground = (s.get("ground", []) as Array).duplicate(true)
+	_dlv_lost_made = bool(s.get("lost", false))
+	route_pts.clear()
+	for p: Array in s.get("route", []):
+		route_pts.append(Vector2i(int(p[0]), int(p[1])))
+
+# ───── НА КАРТЕ МИРА ─────
+
+func _surf_car_spawn() -> void:
+	_posts.clear()
+	_dlv_beam = null
+	_dlv_node = null
+	_dlv_node_id = ""
+	_legs.clear()
+	if _dlv_on():
+		if not surf_villages.is_empty():
+			_post_build(village_cell, -1)
+			for vi in surf_villages.size():
+				_post_build(surf_villages[vi]["cell"], vi)
+		if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0 and not surf_villages.is_empty():
+			_lost_make(start_cell)
+		for c: Dictionary in cargo_ground:
+			_ground_spawn(c)
+		_goal_box()
+	super()
+
+# тестовый старт перенёс героя — нетронутая первая посылка ждёт рядом с новым местом
+func _car_bring(c: Vector2i) -> void:
+	for g: Dictionary in cargo_ground.duplicate():
+		if bool(g.get("lost", false)) and not g.has("seen"):
+			_ground_remove(g)
+			_lost_make(c)
+			if not cargo_ground.is_empty():
+				_ground_spawn(cargo_ground[-1])
+			break
+	super(c)
+
+# свободная ровная клетка на расстоянии от a до b клеток; look — в какую сторону лучше
+func _dlv_spot(c0: Vector2i, a: float, b: float, look := Vector2.ZERO) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bs := INF
+	var r := int(ceilf(b))
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var v := Vector2(dx, dy)
+			var c := c0 + Vector2i(dx, dy)
+			if v.length() < a or v.length() > b or not _inb(c.x - 2, c.y - 2) or not _inb(c.x + 2, c.y + 2):
+				continue
+			var s := v.length() - v.normalized().dot(look) * 2.0
+			if s >= bs or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or surf_props.has(c) or surf_road[_idx(c.x, c.y)] != 0:
+				continue
+			var ok := true
+			for n: Vector2i in [c + Vector2i(1, 0), c + Vector2i(-1, 0), c + Vector2i(0, 1), c + Vector2i(0, -1)]:
+				if not _walk(n) or absf(_fh(n) - _fh(c)) > 0.6 or (surf_props.has(n) and String(surf_props[n]) != "square"):
+					ok = false
+			var p := _cc(c)
+			for it: Dictionary in interacts:
+				if ok and Vector2((it["pos"] as Vector3).x - p.x, (it["pos"] as Vector3).z - p.z).length() < 3.0:
+					ok = false
+			if ok:
+				bs = s
+				best = c
+	return best
+
+func _dlv_at(c: Vector2i) -> Vector3:
+	var p := _cc(c)
+	p.y = _surf_raw(p.x, p.z)
+	return p
+
+func _post_build(v: Vector2i, vi: int) -> void:
+	var c := _dlv_spot(v, 3.0, 11.0)
+	if c.x < 0:
+		return
+	var d := _dlv()
+	var p := _dlv_at(c)
+	var to := Vector2(v - c)
+	var face := Vector3(signf(to.x), 0, 0) if absf(to.x) > absf(to.y) else Vector3(0, 0, signf(to.y))
+	var side := Vector3(-face.z, 0, face.x)
+	var box := func(at: Vector3, sz: Vector3, col: Color) -> void:   # at: x вбок, y вверх, z вперёд
+		var o := p + side * at.x + Vector3(0, at.y, 0) + face * at.z
+		var h := (side * sz.x + face * sz.z).abs() * 0.5
+		_vox_box(o - Vector3(h.x, 0, h.z), o + Vector3(h.x, sz.y, h.z), col)
+	_vox_begin()
+	_rl_as("plain")   # остаётся из кубиков и в реалистичном виде
+	box.call(Vector3(0, -0.4, 0), Vector3(2.4, 0.55, 1.5), d.post_wood.darkened(0.15))
+	for sx: float in [-1.1, 1.1]:
+		box.call(Vector3(sx, 0.1, -0.6), Vector3(0.12, 2.3, 0.12), d.post_wood)
+		box.call(Vector3(sx, 0.1, 0.6), Vector3(0.12, 2.0, 0.12), d.post_wood)
+	for k in 4:   # навес уступами
+		box.call(Vector3(0, 2.4 - 0.1 * float(k), -0.75 + 0.5 * float(k)), Vector3(2.8, 0.12, 0.52), d.post_roof.darkened(0.08 * float(k % 2)))
+	box.call(Vector3(-0.55, 0.15, -0.3), Vector3(0.7, 0.5, 0.5), Color(0.66, 0.5, 0.32))
+	box.call(Vector3(-0.5, 0.65, -0.3), Vector3(0.45, 0.35, 0.4), Color(0.75, 0.62, 0.42))
+	box.call(Vector3(0.45, 0.15, -0.4), Vector3(0.5, 0.75, 0.35), Color(0.5, 0.55, 0.45))
+	box.call(Vector3(0.45, 0.45, -0.4), Vector3(0.52, 0.08, 0.37), Color(0.85, 0.7, 0.35))
+	_rl_as()
+	var who := p + face * 1.25 + side * 0.4
+	who.y = _surf_h(who)
+	_f_person(who, face, d.post_cloth, Color(0.35, 0.24, 0.16))
+	_vox_flush()
+	_static_box(p + Vector3(0, 0.4, 0), (side * 2.4 + face * 1.4).abs() + Vector3(0, 1.2, 0))
+	var lab := _label3d(d.post_name, Color(0.8, 0.95, 1.0), 0.0, 44)
+	lab.position = p + Vector3(0, 3.0, 0)
+	world_root.add_child(lab)
+	surf_props[c] = "post"
+	interacts.append({"kind": "post", "pos": who + Vector3(0, 1.0, 0), "vi": vi, "node": lab})
+	_posts.append({"cell": c, "vi": vi, "pos": who})
+
+func _lost_make(near: Vector2i) -> void:
+	var id := ""
+	for k: String in _dlv_defs:
+		if (_dlv_defs[k] as CargoDef).lost and (_dlv_defs[k] as CargoDef).enabled:
+			id = k
+	if id == "":
+		return
+	var want := _dlv().lost_dist / CELL
+	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, Vector2(wild_dir) if wild_now else Vector2.ZERO)
+	var dest := _dlv_dests(near, "village", -9)
+	if c.x < 0 or dest.is_empty():
+		return
+	var g := _cargo_new(id, dest[0])
+	var p := _cc(c)
+	g["lost"] = true
+	g["pos"] = [p.x, p.z]
+	cargo_ground.append(g)
+	_dlv_lost_made = true
+
+func _ground_spawn(c: Dictionary) -> void:
+	var a: Array = c["pos"]
+	var p := Vector3(float(a[0]), 0, float(a[1]))
+	p.y = _surf_raw(p.x, p.z)
+	var n := _cargo_mesh(_cargo_def(c))
+	n.position = p
+	n.rotation.y = float(hash(int(p.x)) % 6)
+	world_root.add_child(n)
+	interacts.append({"kind": "cargo", "pos": p + Vector3(0, 0.9, 0), "cargo": c, "node": n})
+
+func _ground_remove(c: Dictionary) -> void:
+	for i in range(cargo_ground.size() - 1, -1, -1):
+		if is_same(cargo_ground[i], c):
+			cargo_ground.remove_at(i)
+	for i in range(interacts.size() - 1, -1, -1):
+		if interacts[i].has("cargo") and is_same(interacts[i]["cargo"], c):
+			if is_instance_valid(interacts[i]["node"]):
+				(interacts[i]["node"] as Node).queue_free()
+			interacts.remove_at(i)
+	cur_interact = {}
+
+# груз несут не в деревню, а к вышке или другому месту: там нужна точка, где его отдать
+func _goal_box() -> void:
+	for i in range(interacts.size() - 1, -1, -1):
+		if String(interacts[i]["kind"]) == "cargo_in":
+			interacts.remove_at(i)
+	if cargo.is_empty() or int(cargo["vi"]) != -2 or not surface:
+		return
+	var c := _dlv_spot(_dlv_cell(cargo), 0.0, 6.0)
+	if c.x < 0:
+		c = _dlv_cell(cargo)
+	interacts.append({"kind": "cargo_in", "pos": _dlv_at(c) + Vector3(0, 0.9, 0)})
+
+# ───── ЧТО, КУДА, ЗА СКОЛЬКО ─────
+
+# места, куда можно нести из клетки: [{cell, vi, name, dist}], подходящие по расстоянию — первыми, ближние вперёд
+func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
+	var d := _dlv()
+	var out: Array = []
+	if kind == "village":
+		for p: Dictionary in _posts:
+			if int(p["vi"]) != skip_vi:
+				out.append({"cell": p["cell"], "vi": p["vi"], "name": _dlv_village(int(p["vi"]))})
+	else:
+		for m: Dictionary in surf_marks:
+			if String(m["kind"]) == kind:
+				var nm := _dlv_mark_name(m)
+				out.append({"cell": m["cell"], "vi": -2, "name": nm})
+	var good: Array = []
+	for o: Dictionary in out:
+		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
+		if float(o["dist"]) >= d.dist_min and float(o["dist"]) <= d.dist_max:
+			good.append(o)
+	var by := func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"])
+	good.sort_custom(by)
+	if not good.is_empty():
+		return good
+	out.sort_custom(by)
+	return out.slice(0, 2)
+
+func _dlv_village(vi: int) -> String:
+	return String((surf_villages[vi] as Dictionary)["name"]) if vi >= 0 and vi < surf_villages.size() else _dlv().home_name
+
+func _dlv_mark_name(m: Dictionary) -> String:
+	if m.has("name"):
+		return String(m["name"])
+	match String(m["kind"]):
+		"tower": return "старая вышка"
+		"cave": return "вход в пещеру"
+	return "место на карте"
+
+func _cargo_new(id: String, o: Dictionary) -> Dictionary:
+	var c: Vector2i = o["cell"]
+	return {"id": id, "hp": 100.0, "to": [c.x, c.y], "vi": int(o["vi"]), "name": String(o["name"]), "dist": float(o["dist"])}
+
+# посылки на выбор: одни и те же, пока что-нибудь не доставлено
+func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
+	_dlv()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([int(surf_loc.get("seed", 1)), vi, dlv_n, "dlv"])
+	var out: Array = []
+	var pool: Array[String] = []
+	for k: String in _dlv_defs:
+		var cd: CargoDef = _dlv_defs[k]
+		if cd.enabled and cd.share > 0.0 and not cd.lost:
+			pool.append(k)
+	var used := {}
+	while out.size() < n and not pool.is_empty():
+		var sum := 0.0
+		for k in pool:
+			sum += (_dlv_defs[k] as CargoDef).share
+		var x := rng.randf() * sum
+		var id := pool[-1]
+		for k in pool:
+			x -= (_dlv_defs[k] as CargoDef).share
+			if x <= 0.0:
+				id = k
+				break
+		pool.erase(id)
+		var ds := _dlv_dests(from, (_dlv_defs[id] as CargoDef).to, vi).filter(func(o: Dictionary) -> bool: return not used.has(o["cell"]))
+		if ds.is_empty():
+			ds = _dlv_dests(from, (_dlv_defs[id] as CargoDef).to, vi)
+		if ds.is_empty():
+			continue
+		var o: Dictionary = ds[rng.randi() % ds.size()]
+		used[o["cell"]] = true
+		out.append(_cargo_new(id, o))
+	return out
+
+func _cargo_pay(c: Dictionary, hp: float) -> Vector2i:
+	var d := _dlv()
+	var cd := _cargo_def(c)
+	var k := d.reward * lerpf(d.pay_least, 1.0, clampf(hp / 100.0, 0.0, 1.0))
+	var way := float(c["dist"]) / 100.0 * (1.0 + cd.kg / 40.0)
+	return Vector2i(int(round((way * d.gold_per_100m + cd.gold) * k)), int(round((way * d.xp_per_100m + cd.xp) * k)))
+
+func _dlv_side(c: Dictionary, from: Vector2i) -> String:
+	return GOAL_SIDES[posmod(int(round(Vector2(_dlv_cell(c) - from).angle() / (PI * 0.25))), 8)]
+
+func _dlv_fmt(t: String, c: Dictionary, from: Vector2i) -> String:
+	var s := t.replace("{to}", String(c["name"])).replace("{side}", _dlv_side(c, from))
+	return s
+
+func _dlv_place(c: Dictionary) -> String:
+	return ("деревня " if int(c["vi"]) != -2 else "") + String(c["name"])
+
+# карточка груза: куда, через какие земли, чего боится, сколько заплатят
+func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
+	var cd := _cargo_def(c)
+	var to := _dlv_cell(c)
+	var lands: Array[String] = []
+	var top := 0
+	var n := maxi(1, int(Vector2(to - from).length() / 4.0))
+	for k in n + 1:
+		var q := Vector2i(Vector2(from).lerp(Vector2(to), float(k) / float(n)).round())
+		var t := String(_surf_biome_at(q).title)
+		if t != "" and not lands.has(t):
+			lands.append(t)
+		top = maxi(top, _land_level(q))
+	var way := "Куда: %s, %s. По прямой %d м." % [_dlv_place(c), _dlv_side(c, from), int(round(float(c["dist"]) / 10.0)) * 10]
+	if not lands.is_empty():
+		way += "\nПо пути: %s." % ", ".join(lands).to_lower()
+	way += "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
+	var fear: Array[String] = []
+	if cd.fragile >= 2.0:
+		fear.append("ударов")
+	if cd.wet > 0.0:
+		fear.append("воды")
+	if cd.heat > 0.0:
+		fear.append("жары")
+	if cd.cold > 0.0:
+		fear.append("мороза")
+	var pay := _cargo_pay(c, 100.0)
+	return {"title": cd.title, "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
+		"bring": "%s кг%s" % [String.num(cd.kg, 1).trim_suffix(".0"), ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
+		"reward": "%d золота · %d опыта, если донести целым" % [pay.x, pay.y]}
+
+# ───── РАЗГОВОР НА ПОЧТЕ (то же окно, что у жителей) ─────
+
+func _interact_text(it: Dictionary) -> String:
+	match String(it["kind"]):
+		"post":
+			if not cargo.is_empty() and int(cargo["vi"]) == int(it["vi"]):
+				return "[E] Отдать: %s" % _cargo_def(cargo).title
+			return "[E] %s: взять груз" % _dlv().post_name if cargo.is_empty() else "[E] %s" % _dlv().post_name
+		"cargo":
+			var c: Dictionary = it["cargo"]
+			return "[E] %s: %s" % ["Осмотреть" if bool(c.get("lost", false)) else "Поднять", _cargo_def(c).title]
+		"cargo_in":
+			return "[E] Оставить здесь: %s" % _cargo_def(cargo).title if not cargo.is_empty() else ""
+	return super(it)
+
+func _interact() -> void:
+	var it := cur_interact
+	match String(it.get("kind", "")):
+		"post":
+			_post_open(int(it["vi"]))
+		"cargo":
+			_cargo_look(it["cargo"])
+		"cargo_in":
+			if not cargo.is_empty():
+				_cargo_deliver()
+		_:
+			super()
+
+func _post_say(mode: String, who: String, text: String, choices: Array = []) -> void:
+	_post_mode = mode
+	if talk_ui == null:
+		_say(text, 4.0)
+		_post_mode = ""
+		return
+	if scr != "talk":
+		_set_scr("talk")
+	talk_ui.speed = _wdef().npc_type_speed
+	if talk_ui.has_method("portrait"):
+		talk_ui.portrait(null)
+	talk_ui.say(who, text, choices)
+
+func _post_title() -> String:
+	return "%s · %s" % [_dlv().post_who, _dlv_village(_post_vi)]
+
+func _post_open(vi: int) -> void:
+	var d := _dlv()
+	_post_vi = vi
+	if not cargo.is_empty():
+		if int(cargo["vi"]) == vi:
+			_cargo_deliver()
+		else:
+			_post_say("bye", _post_title(), d.post_busy)
+		return
+	var from := _cell_of(player.global_position)
+	_post_offers = _dlv_make_offers(from, vi, d.offers)
+	if _post_offers.is_empty():
+		_post_say("bye", _post_title(), d.post_none)
+		return
+	_post_ask()
+
+func _post_ask() -> void:
+	if _post_mode == "lost" or _post_offers.is_empty():
+		_talk_close()
+		return
+	var ch: Array = []
+	for c: Dictionary in _post_offers:
+		ch.append("%s  ·  %s, %d м" % [_cargo_def(c).title, _dlv_place(c), int(round(float(c["dist"]) / 10.0)) * 10])
+	ch.append(_dlv().post_take)
+	_post_say("offers", _post_title(), _dlv().post_hello, ch)
+
+func _talk_step(st: String) -> void:
+	if _post_mode != "":
+		_post_ask()   # «назад» с карточки
+		return
+	super(st)
+
+func _talk_next() -> void:
+	if _post_mode != "":
+		_talk_close()
+		return
+	super()
+
+func _talk_choice(i: int) -> void:
+	match _post_mode:
+		"":
+			super(i)
+		"offers":
+			if i < 0 or i >= _post_offers.size():
+				_talk_close()
+				return
+			_post_pick = _post_offers[i]
+			talk_ui.card(_cargo_card(_post_pick, _cell_of(player.global_position), _post_title()), true, "")
+		"lost":
+			_talk_close()
+			if i == 0 and cargo.is_empty():
+				_ground_remove(_post_lost)
+				_cargo_take(_post_lost)
+
+func _talk_accept() -> void:
+	if _post_mode == "":
+		super()
+		_dlv_adopt()
+		return
+	var c := _post_pick
+	_talk_close()
+	if not c.is_empty() and cargo.is_empty():
+		_cargo_take(c)
+	_post_pick = {}
+
+func _talk_close() -> void:
+	_post_mode = ""
+	super()
+
+# ───── ВЗЯТЬ, ПОСТАВИТЬ, ОТДАТЬ ─────
+
+func _cargo_look(c: Dictionary) -> void:
+	if not cargo.is_empty():
+		_say(_dlv().post_busy, 2.5)
+		return
+	var cd := _cargo_def(c)
+	if bool(c.get("lost", false)) and cd.note != "" and talk_ui != null and not c.has("seen_note"):
+		_post_lost = c
+		c["seen"] = true
+		var d := _dlv()
+		_post_say("lost", d.lost_who, _dlv_fmt(cd.note, c, _cell_of(player.global_position)), [d.lost_yes, d.lost_no])
+		return
+	_ground_remove(c)
+	_cargo_take(c)
+
+func _cargo_take(c: Dictionary) -> void:
+	cargo = c
+	cargo.erase("pos")
+	cargo.erase("lost")
+	_dlv_warn = ""
+	var cd := _cargo_def(c)
+	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
+	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop, Color(0.8, 0.9, 1.0))
+	Audio.play("quest_take")
+	_goal_box()
+	_legs_count()
+	_quest_hud()
+	_hero_save()
+
+# клавиша key_drop
+func _cargo_put() -> void:
+	if cargo.is_empty() or scr != "play" or not _dlv_on():
+		return
+	if not surface or driving or riding or bool(get("swimming")) or not player.is_on_floor():
+		_say("Здесь груз не поставить", 1.5)
+		return
+	var p := player.global_position + _look_flat() * 1.0
+	if not _walk(_cell_of(p)) or absf(_surf_raw(p.x, p.z) - (player.global_position.y - 0.9)) > 0.6:
+		p = player.global_position
+	_cargo_lay(p)
+	Audio.play("land", p)
+	_hero_save()
+
+func _cargo_lay(p: Vector3) -> void:
+	var c := cargo
+	cargo = {}
+	c["pos"] = [p.x, p.z]
+	cargo_ground.append(c)
+	if surface:
+		_ground_spawn(c)
+	_goal_box()
+	_quest_hud()
+
+func _cargo_deliver() -> void:
+	var d := _dlv()
+	var c := cargo
+	var cd := _cargo_def(c)
+	var hp := float(c["hp"])
+	var pay := _cargo_pay(c, hp)
+	cargo = {}
+	route_pts.clear()
+	dlv_n += 1
+	_goal_box()
+	sv["gold"] = int(sv.get("gold", 0)) + pay.x
+	_log("Награда: %d зол., %d опыта" % [pay.x, pay.y], Color(1.0, 0.85, 0.3))
+	Audio.play("quest_turn_in")
+	if int(c["vi"]) != -2:
+		_poi_opened("dlv%d" % int(c["vi"]))   # в эту деревню уже приносили: этим может пользоваться сюжет
+	var words := cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks
+	if int(c["vi"]) != -2:
+		_post_vi = int(c["vi"])
+		_post_offers = []
+		_post_say("bye", _post_title(), words)
+	else:
+		_say(words, 5.0)
+	for g: CourierGiftDef in d.gifts:
+		if g != null and g.after == dlv_n:
+			_title("%s\n%s" % [g.title, g.text], 6.0)
+			_log("%s. %s" % [g.title, g.text], Color(0.75, 0.95, 1.0))
+	_story_event(11, String(c["id"]))
+	if pay.y > 0:
+		_gain_xp(pay.y)
+	_legs_count()
+	_quest_hud()
+	_hero_save()
+
+# ───── ВЕС ─────
+
+func _gift(field: String) -> float:
+	var k := 1.0
+	for g: CourierGiftDef in _dlv().gifts:
+		if g != null and dlv_n >= g.after:
+			k *= 1.0 - float(g.get(field))
+	return k
+
+func _gift_dry() -> bool:
+	return _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.dry and dlv_n >= g.after)
+
+# сколько груз весит для героя, кг (0 — ничего не несёт или груз везёт машина)
+func _cargo_weight() -> float:
+	if cargo.is_empty() or driving or not _dlv_on():
+		return 0.0
+	return _cargo_def(cargo).kg * _dlv().weight * _gift("light")
+
+# до и после шага движения (зовёт dungeon.gd вокруг _move_player): вес, падение, авария
+func _cargo_pre(hv: Vector3, run: bool, delta: float) -> Vector3:
+	_dlv_move = not cargo.is_empty() and _dlv_on()
+	if not _dlv_move:
+		return hv
+	var d := _dlv()
+	var wd := _wdef()
+	var w := _cargo_weight()
+	_dlv_fly = wd.mount_fly
+	if w > 0.0:
+		var slow := maxf(d.slow_least, 1.0 - w * d.slow_per_kg)
+		hv *= lerpf(slow, 1.0, 0.6) if riding else slow   # птице легче, чем герою
+		if run and not riding and player.is_on_floor():
+			stamina = maxf(0.0, stamina - w * d.run_per_kg * delta)
+		if riding and w > d.bird_max_kg:
+			wd.mount_fly = false
+			if _dlv_fly and jump_buf > 0.0 and _dlv_warn != "bird":
+				_dlv_warn = "bird"
+				_say(d.bird_heavy, 2.0)
+	_dlv_dv = car.hit_dv if driving and is_instance_valid(car) else 0.0
+	_dlv_peak = fall_peak
+	_dlv_air = not was_floor and not driving and not climbing
+	return hv
+
+func _cargo_post() -> void:
+	if not _dlv_move:
+		return
+	_dlv_move = false
+	_wdef().mount_fly = _dlv_fly
+	var d := _dlv()
+	if driving:
+		if _dlv_dv > d.crash_from:
+			_cargo_harm((_dlv_dv - d.crash_from) * d.crash_per, true)
+	elif _dlv_air and player.is_on_floor() and not climbing and not _in_water(_cell_of(player.global_position)):
+		var drop := _dlv_peak - player.global_position.y
+		if drop > d.fall_from:
+			_cargo_harm((drop - d.fall_from) * d.fall_per_m, true)
+
+func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
+	if cargo.is_empty() or _dlv_move or driving:
+		super(amount, from_pos, src, blockable)
+		return
+	hurt_flash = minf(hurt_flash, 0.59)
+	block_vis = minf(block_vis, 0.99)
+	super(amount, from_pos, src, blockable)
+	if hurt_flash >= 0.6 and block_vis < 1.0 and not src.is_empty() and not cargo.is_empty():
+		_cargo_harm(_dlv().hit, true)
+
+# bump — от удара (важна хрупкость), иначе вода, жара, мороз
+func _cargo_harm(pct: float, bump: bool) -> void:
+	if cargo.is_empty() or pct <= 0.0:
+		return
+	var d := _dlv()
+	var cd := _cargo_def(cargo)
+	pct *= d.damage * (cd.fragile * _gift("soft") if bump else 1.0)
+	if pct <= 0.0:
+		return
+	cargo["hp"] = float(cargo["hp"]) - pct
+	if bump and pct >= 1.0:
+		_popup(player.global_position + Vector3(0, 1.1, 0), "груз −%d%%" % int(round(pct)), Color(1.0, 0.75, 0.4))
+	if float(cargo["hp"]) <= 0.0:
+		cargo = {}
+		_goal_box()
+		_title(d.broken, 4.0)
+		Audio.play("land_hard", player.global_position)
+		_burst(player.global_position + Vector3(0, 0.6, 0), cd.color, 18, 4.0)
+		_quest_hud()
+		_hero_save()
+
+func _dlv_weather(dt: float) -> void:
+	if cargo.is_empty() or not surface:
+		return
+	var cd := _cargo_def(cargo)
+	var why := ""
+	if bool(get("swimming")) and cd.wet > 0.0 and not _gift_dry():
+		why = "мокнет"
+		_cargo_harm(cd.wet * dt, false)
+	var cl := _surf_biome_at(_cell_of(player.global_position)).climate
+	if cl > 0.3 and cd.heat > 0.0:
+		why = "портится от жары"
+		_cargo_harm(cd.heat * cl * _gift("climate") * dt, false)
+	elif cl < -0.3 and cd.cold > 0.0:
+		why = "портится от мороза"
+		_cargo_harm(cd.cold * -cl * _gift("climate") * dt, false)
+	if why != "" and why != _dlv_warn and not cargo.is_empty():
+		_say("%s: %s" % [cd.title, why], 2.5, Color(1.0, 0.8, 0.5))
+	if why != "":
+		_dlv_warn = why
+	elif _dlv_warn != "bird":
+		_dlv_warn = ""
+
+# смерть: груз остаётся там, где герой упал (в пещере — у входа)
+func _world_end_run(won: bool) -> bool:
+	if world_on and not won and not cargo.is_empty():
+		_cargo_harm(_dlv().death / maxf(0.01, _dlv().damage), false)
+		if not cargo.is_empty():
+			var p := player.global_position
+			if surface and (not _walk(_cell_of(p)) or _in_water(_cell_of(p))):
+				p = get("_land_pos")
+			if not surface:
+				p = _cc(cave_from)
+				for cv: Dictionary in surf_caves:
+					if cv["cell"] == cave_from:
+						p = _cc((cv["front"] as Vector2i) + (cv["front"] as Vector2i) - cave_from)
+			_cargo_lay(p)
+	return super(won)
+
+# таверна уводит в другую деревню мгновенно — с грузом так нельзя, иначе дороги нет
+func _tavern_action(i: int) -> void:
+	if i >= 0 and i < _tavern_actions.size() and String((_tavern_actions[i] as Array)[0]) == "travel" and not cargo.is_empty() and _dlv_on():
+		_say(_dlv().no_travel, 2.5)
+		return
+	super(i)
+	_dlv_adopt()
+
+# ───── ДОСТАВКА КАК ЗАДАНИЕ ЖИТЕЛЯ (вид "deliver" в занятиях жителя) ─────
+
+func _new_quest(only: Array = []) -> Dictionary:
+	if not only.has("deliver"):
+		return super(only)
+	if _dlv_on() and surface and not _posts.is_empty() and (only.size() == 1 or randi() % only.size() == 0):
+		var from := _cell_of(player.global_position)
+		var at := -1
+		var bd := INF
+		for p: Dictionary in _posts:
+			var dd := Vector2((p["cell"] as Vector2i) - village_cell).length()
+			if dd < bd:
+				bd = dd
+				at = int(p["vi"])
+				from = p["cell"]
+		var os := _dlv_make_offers(from, at, 8)
+		if not os.is_empty():
+			var c: Dictionary = os[randi() % os.size()]
+			var pay := _cargo_pay(c, 100.0)
+			return {"kind": "deliver", "cargo": c, "loc": "%s>%s" % [c["id"], c["name"]], "title": _cargo_def(c).title,
+				"have": 0, "need": 1, "done": false, "gold": pay.x, "xp": pay.y}
+	var rest := only.filter(func(k: Variant) -> bool: return String(k) != "deliver")
+	return super(rest) if not rest.is_empty() else {}
+
+func _quest_text(q: Dictionary) -> String:
+	return "Доставить: %s" % String(q["title"]) if String(q["kind"]) == "deliver" else super(q)
+
+func _quest_name0(q: Dictionary) -> String:
+	return "Доставить: %s, %s" % [String(q["title"]), _dlv_place(q["cargo"])] if String(q["kind"]) == "deliver" else super(q)
+
+func _quest_desc(q: Dictionary) -> String:
+	if String(q["kind"]) == "deliver":
+		return _dlv_fmt(_cargo_def(q["cargo"]).ask, q["cargo"], village_cell)
+	return super(q)
+
+func _quest_card(q: Dictionary) -> Dictionary:
+	return _cargo_card(q["cargo"], village_cell, _quest_giver_text(q)) if String(q["kind"]) == "deliver" else super(q)
+
+func _quest_action(what: String, i: int) -> void:
+	super(what, i)
+	_dlv_adopt()
+
+# взятое задание «доставить» — это сам груз на спине: в списке заданий оно не лежит
+func _dlv_adopt() -> void:
+	for q: Dictionary in quests.duplicate():
+		if String(q["kind"]) != "deliver":
+			continue
+		quests.erase(q)
+		if cargo.is_empty():
+			_cargo_take((q["cargo"] as Dictionary).duplicate(true))
+		else:
+			quest_board.append(q)
+			_say(_dlv().post_busy, 2.5)
+		_quest_hud()
+
+# ───── СПРАВА НА ЭКРАНЕ ─────
+
+func _delivery_section() -> Dictionary:
+	if not _dlv_on():
+		return {}
+	var d := _dlv()
+	var lines: Array = []
+	if not cargo.is_empty():
+		var hp := float(cargo["hp"])
+		lines.append({"text": "%s, %s" % [_cargo_def(cargo).title, _dlv_place(cargo)], "state": 1})
+		lines.append({"text": "%s, %d%%" % [d.state_good if hp > 85.0 else (d.state_mid if hp > 40.0 else d.state_bad), int(ceilf(hp))], "state": 3})
+	else:
+		for c: Dictionary in cargo_ground:
+			lines.append({"text": d.lost_hint if bool(c.get("lost", false)) else "Оставлено: %s" % _cargo_def(c).title, "state": 3})
+		if lines.is_empty() and d.idle_hint != "":
+			lines.append({"text": d.idle_hint, "state": 3})
+	return {} if lines.is_empty() else {"title": d.section, "lines": lines}
+
+func _goals_tick(delta: float) -> void:
+	super(delta)
+	if not world_on:
+		return
+	_dlv_t += delta
+	if _dlv_t < 0.5:
+		return
+	var dt := _dlv_t
+	_dlv_t = 0.0
+	_dlv_hot()
+	if not _dlv_on():
+		if is_instance_valid(_dlv_beam):
+			_dlv_beam.visible = false
+		return
+	_dlv_weather(dt)
+	if surface:
+		var pc := _cell_of(player.global_position)
+		while not route_pts.is_empty() and Vector2(route_pts[0] - pc).length() < 4.0:
+			route_pts.pop_front()
+		if big_map or not route_pts.is_empty() or not cargo.is_empty():
+			_legs_count()
+		_beam_tick()
+	var now := str(_delivery_section())
+	if now != _dlv_last:
+		_dlv_last = now
+		_quest_hud()
+
+# delivery.tres или груз поправили при запущенной игре
+func _dlv_hot() -> void:
+	if not OS.has_feature("editor"):
+		return
+	var md := FileAccess.get_md5(DLV_FILE)
+	for f: String in DirAccess.get_files_at(CARGO_DIR):
+		md += FileAccess.get_md5(CARGO_DIR + f)
+	if _dlv_md != "" and md != _dlv_md:
+		var nd := ResourceLoader.load(DLV_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as DeliveryDef
+		if nd != null:
+			_dlv_d = nd
+		_dlv_scan(ResourceLoader.CACHE_MODE_REPLACE_DEEP)
+		_dlv_node_id = ""
+		_log("Доставка обновлена", Color(0.7, 0.9, 1.0))
+	_dlv_md = md
+
+# ───── ПУТЬ НА КАРТЕ ─────
+
+func _route_on() -> bool:
+	return _dlv_on() and surface and _dlv().route
+
+# открыта большая карта с точками пути: нужен курсор
+func _map_cursor() -> bool:
+	return big_map and scr == "play" and _route_on()
+
+func _mouse_play_mode() -> Input.MouseMode:
+	return Input.MOUSE_MODE_VISIBLE if _map_cursor() else super()
+
+# клик по большой карте. true — карта его забрала
+func _map_click(mb: InputEventMouseButton) -> bool:
+	if not _map_cursor() or (mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT):
+		return false
+	if mb.button_index == MOUSE_BUTTON_RIGHT:
+		if not route_pts.is_empty():
+			route_pts.pop_back()
+	else:
+		_route_add(overlay.get_local_mouse_position())
+	_legs_count()
+	_beam_tick()
+	return true
+
+func _route_add(at: Vector2) -> void:
+	if _dmap_px <= 0.0 or not _dmap_clip.has_point(at):
+		return
+	var c := Vector2i(((at - _dmap_o) / _dmap_px).floor())
+	if _inb(c.x, c.y) and route_pts.size() < 24:
+		route_pts.append(c)
+		Audio.play("ui_open")
+
+# длина намеченного пути, м: через точки до места, куда нести (0 — ни точек, ни груза)
+func _route_len() -> float:
+	return _legs_len
+
+func _legs_count() -> void:
+	_legs.clear()
+	_legs_len = 0.0
+	if not surface or player == null:
+		return
+	var pts: Array[Vector2i] = [_cell_of(player.global_position)]
+	pts.append_array(route_pts)
+	if not cargo.is_empty():
+		pts.append(_dlv_cell(cargo))
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		_legs_len += Vector2(b - a).length() * CELL
+		var n := maxi(1, maxi(absi(b.x - a.x), absi(b.y - a.y)))
+		var was := a
+		var from := a
+		var hard := false
+		for k in range(1, n + 1):
+			var q := Vector2i(Vector2(a).lerp(Vector2(b), float(k) / float(n)).round())
+			if not _inb(q.x, q.y):
+				continue
+			var h := absf(_fh(q) - _fh(was)) > 1.3 \
+					or (pool_map[_idx(q.x, q.y)] == 1 and float(liquid_lvl.get(q, -99.0)) - _fh(q) > CFG.swim_depth)
+			if h != hard or k % 6 == 0 or k == n:   # короткие куски: у края мини-карты путь обрывается ровно
+				_legs.append([from, q, hard or h])
+				from = q
+				hard = h
+			was = q
+
+# зовёт 13_hud после значков карты
+func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
+	if not _dlv_on() or not surface:
+		return
+	var d := _dlv()
+	if big_map:
+		_dmap_o = origin
+		_dmap_px = px
+		_dmap_clip = clip
+	var at := func(c: Vector2i) -> Vector2: return origin + (Vector2(c) + Vector2(0.5, 0.5)) * px
+	var mid := clip.get_center()
+	var rr := clip.size.x * 0.5 - 3.0
+	var seen := func(p: Vector2) -> bool: return clip.has_point(p) and (big_map or p.distance_to(mid) < rr)
+	if d.route:
+		for l: Array in _legs:
+			var a: Vector2 = at.call(l[0])
+			var b: Vector2 = at.call(l[1])
+			if seen.call(a) and seen.call(b):
+				overlay.draw_line(a, b, Color(0, 0, 0, 0.55), 5.0 if big_map else 3.5)
+				overlay.draw_line(a, b, d.hard_color if bool(l[2]) else d.route_color, 2.5 if big_map else 1.8)
+		for c: Vector2i in route_pts:
+			var p: Vector2 = at.call(c)
+			if seen.call(p):
+				overlay.draw_circle(p, 6.0 if big_map else 4.0, Color(0, 0, 0, 0.7))
+				overlay.draw_circle(p, 4.0 if big_map else 2.5, d.route_color)
+	if not cargo.is_empty():
+		var p: Vector2 = at.call(_dlv_cell(cargo))
+		if not seen.call(p):   # за краем — стрелкой у края
+			p = mid + (p - mid) * ((rr - 4.0) / maxf(1.0, maxf(absf((p - mid).x), absf((p - mid).y)) if big_map else (p - mid).length()))
+		call("_map_icon", p, "cargo", 11.0 if big_map else 7.0)
+	if big_map and d.route:
+		var t := "ЛКМ — точка пути, ПКМ — убрать последнюю"
+		if _legs_len > 0.0:
+			t = "Путь: %d м  ·  %s" % [int(round(_legs_len / 10.0)) * 10, t]
+		if _legs.any(func(l: Array) -> bool: return bool(l[2])):
+			t += "  ·  оранжевое — обрыв или глубокая вода"
+		call("_txt", Vector2(clip.position.x, clip.end.y + 12.0), t, CFG.map_label_size, Color(1, 1, 1, 0.9))
+
+func _beam_tick() -> void:
+	var d := _dlv()
+	var c := Vector2i(-1, -1)
+	var col := d.goal_color
+	if not route_pts.is_empty() and d.route:
+		c = route_pts[0]
+		col = d.route_color
+	elif not cargo.is_empty():
+		c = _dlv_cell(cargo)
+	elif not cargo_ground.is_empty():
+		var a: Array = (cargo_ground[-1] as Dictionary)["pos"]
+		c = _cell_of(Vector3(float(a[0]), 0, float(a[1])))
+	if c.x < 0 or not d.beam:
+		if is_instance_valid(_dlv_beam):
+			_dlv_beam.visible = false
+		return
+	if not is_instance_valid(_dlv_beam):
+		_dlv_beam = MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		_dlv_beam.mesh = bx
+		var sh := ShaderMaterial.new()
+		sh.shader = _beam_shader()
+		_dlv_beam.material_override = sh
+		_dlv_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world_root.add_child(_dlv_beam)
+	(_dlv_beam.mesh as BoxMesh).size = Vector3(0.4, d.beam_height, 0.4)
+	var m := _dlv_beam.material_override as ShaderMaterial
+	m.set_shader_parameter("col", col)
+	m.set_shader_parameter("h", d.beam_height)
+	_dlv_beam.visible = true
+	_dlv_beam.global_position = _dlv_at(c) + Vector3(0, d.beam_height * 0.5, 0)
+
+# ───── КАК ВЫГЛЯДИТ ─────
+
+func _cargo_mesh(cd: CargoDef) -> Node3D:
+	var root := Node3D.new()
+	if cd.own_model != null:
+		root.add_child(cd.own_model.instantiate())
+		return root
+	var s := cd.size
+	var glow := maxf(cd.glow.r, maxf(cd.glow.g, cd.glow.b))
+	_mesh_box(root, Vector3(0, s.y * 0.5, 0), s, cd.color)
+	_mesh_box(root, Vector3(0, s.y * 0.96, 0), Vector3(s.x * 1.05, s.y * 0.12, s.z * 1.05), cd.color.darkened(0.2))
+	for x: float in [-0.28, 0.28]:
+		_mesh_box(root, Vector3(s.x * x, s.y * 0.5, 0), Vector3(s.x * 0.1, s.y * 1.06, s.z * 1.08), cd.band)
+	if glow > 0.01:
+		_mesh_box(root, Vector3(0, s.y * 0.5, 0), Vector3(s.x * 0.3, s.y * 0.4, s.z * 1.06), cd.glow, 1.5)
+	return root
+
+func _car_frame(delta: float) -> void:
+	super(delta)
+	_cargo_show()
+
+# на спине героя (кость груди) или на крыше машины
+func _cargo_show() -> void:
+	var want: Node = null
+	if not cargo.is_empty() and _dlv_on():
+		if driving and car_look != null and is_instance_valid(car_look):
+			want = car_look
+		elif not driving and tp_root != null and is_instance_valid(tp_root):
+			want = tp_root
+	var id := String(cargo.get("id", "")) if want != null else ""
+	if is_instance_valid(_dlv_node) and id == _dlv_node_id and want != null and want.is_ancestor_of(_dlv_node):
+		return
+	if is_instance_valid(_dlv_node):
+		_dlv_node.queue_free()
+	_dlv_node = null
+	_dlv_node_id = id
+	if want == null:
+		return
+	var cd := _cargo_def(cargo)
+	_dlv_node = _cargo_mesh(cd)
+	if want == car_look:
+		car_look.add_child(_dlv_node)
+		_dlv_node.position = Vector3(0, 1.78, 0.35)
+		return
+	var at := Transform3D(Basis(), Vector3(0, 1.38 - cd.size.y * 0.5, -0.2 - cd.size.z * 0.5))   # модель смотрит по +Z
+	var model := tp_root.get_node_or_null("Model")
+	var sk: Skeleton3D = model.get("skel") if model != null and model.has_method("drive") else null
+	var bone := sk.find_bone("chest") if sk != null else -1
+	if bone < 0:
+		tp_root.add_child(_dlv_node)
+		_dlv_node.transform = at
+		return
+	var ba := sk.get_node_or_null("CargoBack") as BoneAttachment3D
+	if ba == null:
+		ba = BoneAttachment3D.new()
+		ba.name = "CargoBack"
+		ba.bone_name = "chest"
+		sk.add_child(ba)
+	ba.add_child(_dlv_node)
+	var to_sk := (tp_root.global_transform.affine_inverse() * sk.global_transform).affine_inverse()
+	_dlv_node.transform = sk.get_bone_global_rest(bone).affine_inverse() * to_sk * at
