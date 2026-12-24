@@ -23,6 +23,7 @@ const HINTS := {
 	"Grass": "Пучки травы и цветы рядом с героем.",
 	"Clouds": "«Выкл» убирает и объёмные облака, и слой облаков на небе.",
 	"Ground": "Вместо кубиков — ровная земля с текстурами и травинками. То же, что smooth в config/ground.tres.",
+	"Real": "Деревья с корой и листвой вместо кубиков. То же, что real в config/real_look.tres.",
 	"Glow": "Свечение ярких мест (сейчас оно в пещерах) и размытие дали, если оно включено в сцене вида.",
 	"Blur": "Без него окна темнее и плотнее, а ячейки внизу просто полупрозрачные.",
 }
@@ -46,6 +47,7 @@ func _ready() -> void:
 	%Sharpness.value_changed.connect(func(v: float) -> void: _put("sharpness", snappedf(v, 0.05)))
 	%Grass.value_changed.connect(func(v: float) -> void: _put("grass", snappedf(v, 0.1)))
 	%Ground.toggled.connect(func(on: bool) -> void: _put("ground", on))
+	%Real.toggled.connect(func(on: bool) -> void: _put("real", on))
 	%Glow.toggled.connect(func(on: bool) -> void: _put("glow", on))
 	%Blur.toggled.connect(func(on: bool) -> void: _put("blur", on))
 	%Back.pressed.connect(func() -> void:
@@ -103,6 +105,7 @@ func _sync() -> void:
 	%Grass.set_value_no_signal(float(Gfx.value("grass")))
 	%GrassValue.text = "%d%%" % roundi(float(Gfx.value("grass")) * 100.0)
 	%Ground.set_pressed_no_signal(bool(Gfx.value("ground")))
+	%Real.set_pressed_no_signal(bool(Gfx.value("real")))
 	%Glow.set_pressed_no_signal(bool(Gfx.value("glow")))
 	%Blur.set_pressed_no_signal(bool(Gfx.value("blur")))
 

@@ -37,33 +37,36 @@ func base(key: String) -> Variant:
 		"fps": return Game.cfg.fps_limit
 		"msaa": return Game.cfg.msaa_3d if Game.cfg.msaa_3d >= 0 else _msaa0
 		"glow", "blur": return true
-		"ground":
-			var g := ground_def()
-			return g != null and g.smooth
+		"ground", "real":
+			var g := look_def(key)
+			return g != null and bool(g.get(LOOKS[key][1]))
 	return 2   # shadows, detail, clouds: полная ступень
 
-## «Гладкая земля и трава» — не нагрузка: в готовые наборы не входит, поэтому её нет в KEYS.
-## Галочка одна — smooth в config/ground.tres. При запуске из редактора окно «Графика» пишет прямо в файл, и инспектор
-## показывает то же самое; в собранной игре файл не изменить, поэтому там выбор игрока хранится в сохранении.
-const GROUND := "res://config/ground.tres"
+## Вид мира — не нагрузка: в готовые наборы не входит, поэтому этих ключей нет в KEYS.
+## Галочка одна — в файле config: smooth в ground.tres, real в real_look.tres. При запуске из редактора окно «Графика»
+## пишет прямо в файл, и инспектор показывает то же самое; в собранной игре файл не изменить, поэтому там выбор игрока
+## хранится в сохранении.
+const LOOKS := {"ground": ["res://config/ground.tres", "smooth"], "real": ["res://config/real_look.tres", "real"]}
 
-func ground_def() -> GroundLookDef:
-	return load(GROUND) as GroundLookDef if ResourceLoader.exists(GROUND) else null
+func look_def(key: String) -> Resource:
+	var path: String = LOOKS[key][0]
+	return load(path) if ResourceLoader.exists(path) else null
 
-func _ground_put(on: bool) -> void:
-	var g := ground_def()
-	if g == null or g.smooth == on:
+func _look_put(key: String, on: bool) -> void:
+	var g := look_def(key)
+	var field: String = LOOKS[key][1]
+	if g == null or bool(g.get(field)) == on:
 		return
 	# в файле может быть правка, которую игра ещё не перечитала: берём свежий и меняем одну галочку
-	var f := ResourceLoader.load(GROUND, "", ResourceLoader.CACHE_MODE_IGNORE) as GroundLookDef
+	var f := ResourceLoader.load(LOOKS[key][0], "", ResourceLoader.CACHE_MODE_IGNORE)
 	if f != null:
-		f.smooth = on
-		ResourceSaver.save(f, GROUND)
-	g.smooth = on
-	apply("ground")
+		f.set(field, on)
+		ResourceSaver.save(f, LOOKS[key][0])
+	g.set(field, on)
+	apply(key)
 
 func value(key: String) -> Variant:
-	if key == "ground" and OS.has_feature("editor"):
+	if LOOKS.has(key) and OS.has_feature("editor"):
 		return base(key)
 	return _own().get(key, base(key))
 
@@ -72,8 +75,8 @@ func _same(a: Variant, b: Variant) -> bool:
 	return is_equal_approx(a, b) if a is float and b is float else a == b
 
 func put(key: String, v: Variant) -> void:
-	if key == "ground" and OS.has_feature("editor"):
-		_ground_put(bool(v))
+	if LOOKS.has(key) and OS.has_feature("editor"):
+		_look_put(key, bool(v))
 		return
 	if _same(value(key), v):
 		return

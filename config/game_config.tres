@@ -84,8 +84,8 @@
 
 [resource]
 script = ExtResource("56_v6jxw")
-move_speed = 3.3
-gravity = 10.0
+move_speed = 3.0
+sprint_mult = 1.35
 shield_surf = true
 damage_numbers = true
 show_hotbar = true

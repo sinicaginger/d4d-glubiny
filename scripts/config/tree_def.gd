@@ -95,3 +95,14 @@ extends Resource
 @export var leaf2 := Color(0.35, 0.66, 0.25)                ## листва, второй цвет (пятна)
 @export_range(0.0, 1.0, 0.01) var bark_marks := 0.0         ## чёрточки на коре (берёза)
 @export var bark_marks_color := Color(0.16, 0.15, 0.14)
+
+@export_group("Реалистичный вид")
+## Как дерево выглядит при галочке real в config/real_look.tres. Форма (ствол, ветви, шапки) — та же, что задана выше.
+## «Сама»: сосновые ярусы — иголки, розовая листва — цветы, берёза — мелкие листья, остальные — листья
+@export_enum("Сама", "Листья", "Мелкие листья", "Иголки", "Цветы") var real_leaf := 0
+@export var real_leaf_tex: Texture2D                        ## своя картинка веточки с листьями (PNG с прозрачностью); пусто — из real_look.tres
+@export var real_bark_tex: Texture2D                        ## своя картинка коры; пусто — из real_look.tres
+@export_range(0.2, 3.0, 0.05) var real_leaf_size := 1.0     ## размер веточек × общего
+@export_range(0.0, 3.0, 0.05) var real_leaf_amount := 1.0   ## густота листвы × общей
+## своя готовая модель (.glb или сцена) вместо собранного дерева: основание ствола — в нуле, ростом станет как дерево
+@export var real_model: PackedScene

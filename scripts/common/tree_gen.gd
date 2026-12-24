@@ -21,6 +21,10 @@ var h0 := 3.0
 var lean := Vector3.ZERO
 var _axis: Array = []           # точки оси ствола снизу вверх
 var _caps: Array = []           # [центр, радиус] шапок — для прядей
+# та же форма без кубиков — для реалистичного вида (RealMesh): высоты считаются от низа сетки, земля на y0
+var real_limbs: Array = []      # [начало, конец, радиус начала, радиус конца]
+var real_pads: Array = []       # [центр, полуоси] шапок листвы
+var real_strands: Array = []    # [верх, длина] прядей
 
 static func voxel_size(look_voxel: float, prop_voxel: int) -> float:
 	var n := maxi(1, int(round(2.0 / maxf(look_voxel, 0.01))))
@@ -60,12 +64,14 @@ func ball(p: Vector3, r: float) -> void:
 					vset(ix, iy, iz, 1)
 
 func limb(a: Vector3, b: Vector3, ra: float, rb: float) -> void:
+	real_limbs.append([a, b, ra, rb])
 	var n := maxi(1, int(ceil(a.distance_to(b) / (s * 0.6))))
 	for i in n + 1:
 		var t := float(i) / float(n)
 		ball(a.lerp(b, t), lerpf(ra, rb, t))
 
 func leaves(c: Vector3, r: Vector3, gaps: float, keep := true) -> void:
+	real_pads.append([c, r])
 	if keep:
 		_caps.append([c, r.x])
 	var half := float(w) * 0.5
@@ -96,6 +102,7 @@ func leaves(c: Vector3, r: Vector3, gaps: float, keep := true) -> void:
 				vset(X, Y, Z, 3 if spot else 2)
 
 func strand(p: Vector3, len: float, floor_y: float) -> void:
+	real_strands.append([p, minf(len, p.y - floor_y)])
 	var half := float(w) * 0.5
 	var ix := int(floor(p.x / s + half))
 	var iz := int(floor(p.z / s + half))
@@ -177,6 +184,9 @@ func build(def: TreeDef, rng: RandomNumberGenerator, voxel: float, crown_mul := 
 	g.resize(w * w * h)
 	fill = PackedInt32Array()
 	_caps.clear()
+	real_limbs.clear()
+	real_pads.clear()
+	real_strands.clear()
 	seed_k = rng.randi()
 	r0 = clampf(H * d.trunk_thickness, d.trunk_radius_limits.x, d.trunk_radius_limits.y) * trunk_mul
 	h0 = H * _rv(rng, d.fork_height)
@@ -391,6 +401,13 @@ func measure() -> void:
 func free_grid() -> void:
 	g = PackedByteArray()
 	fill = PackedInt32Array()
+
+var _far: TreeGen
+## огрублённая форма для дальних деревьев (считается один раз)
+func far() -> TreeGen:
+	if _far == null:
+		_far = half()
+	return _far
 
 ## огрублённая копия формы: кубики вдвое крупнее (для дальних деревьев — в ~4 раза меньше граней)
 func half() -> TreeGen:

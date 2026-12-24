@@ -328,6 +328,22 @@ func _sg_switch() -> void:
 func _sg_params() -> void:
 	pass
 
+func _rl_begin() -> void:
+	pass
+
+func _rl_tick(_delta: float) -> void:
+	pass
+
+func _rl_switch() -> void:
+	pass
+
+func _rl_trees_on() -> bool:
+	return false
+
+func _rl_tree_pair(_tg: TreeGen, _cl: Array, _far: bool) -> Array:
+	return [null, null]
+
+
 func _build_floor() -> void:
 	pass  # → 12_run.gd
 
