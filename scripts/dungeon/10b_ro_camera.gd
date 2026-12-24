@@ -100,6 +100,9 @@ func _ro_mouse(mb: InputEventMouseButton) -> bool:
 		return true
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		_ro_lmb = true
+		ro_enemy = {}
+		ro_item = {}
+		_ro_pick(get_viewport().get_mouse_position())   # что под курсором именно в момент нажатия
 		_ro_press()
 		return true
 	return false
