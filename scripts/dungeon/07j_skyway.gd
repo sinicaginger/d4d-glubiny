@@ -370,10 +370,15 @@ func _sw_places(d: SkywayDef) -> void:
 	var list: Array = []
 	for i in range(60, stop, 6):
 		var a := _sw_slab(i, 1, d)
-		var b := _sw_slab(i + gap, -1, d) if not a.is_empty() and i + gap < stop else {}
-		if not b.is_empty():
+		if a.is_empty():
+			continue
+		for more: int in [0, 10, 20, 30]:   # встречной плите негде лечь — ищем ей место чуть дальше
+			var b := _sw_slab(i + gap + more, -1, d) if i + gap + more < stop else {}
+			if b.is_empty():
+				continue
 			var near := _highway_dist(Vector2i((_sw_line[i] / CELL).floor())) * CELL if not _hw_dots.is_empty() else 0.0
-			list.append([float(a["cost"]) + float(b["cost"]) + near * 0.03, a, b])
+			list.append([float(a["cost"]) + float(b["cost"]) + near * 0.03 + float(more) * 0.2, a, b])
+			break
 	list.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	var km := float(n) * SKY_STEP / 1000.0
 	var want := roundi(d.breaks * km)
@@ -568,10 +573,19 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 		all.append({"pts": line, "hw": wide})
 	for s: Dictionary in all:
 		var pts: PackedVector3Array = s["pts"]
+		var ends := {}   # край → лежит ли он на земле
+		for e: int in [0, pts.size() - 1]:
+			ends[e] = pts[e].y - _surf_raw(pts[e].x, pts[e].z) < 1.0
 		for i in pts.size():
 			var p := pts[i]
 			var clear := p.y - _surf_raw(p.x, p.z)
 			var hw: float = s["hw"][i]
+			var tip := -1.0   # сколько метров до лежащего на земле края; −1 — полоса между плитами
+			if s.has("kind"):
+				tip = 999.0
+				for e: int in [0, pts.size() - 1]:
+					if ends[e]:
+						tip = minf(tip, pts[e].distance_to(p))
 			if clear < 6.0:
 				for y in range(int((p.z - hw) / 4.0), int((p.z + hw) / 4.0) + 1):
 					for x in range(int((p.x - hw) / 4.0), int((p.x + hw) / 4.0) + 1):
@@ -584,22 +598,31 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 					var o := Vector2(float(ii) * HM_RES - p.x, float(jj) * HM_RES - p.z)
 					var q := jj * surf_hn + ii
 					var dist := o.length()
-					if dist > r or p.y - surf_hm[q] > 2.2 and clear > 2.2:
+					if dist > r or tip > 14.0 and p.y - surf_hm[q] > 3.0:
 						continue
 					var out := maxf(0.0, dist - hw)
 					# из всех точек полотна над этим местом решает ближайшая
-					var was: Array = want.get(q, [INF, 0.0])
+					var was: Array = want.get(q, [INF])
 					var t := Vector2(pts[mini(pts.size() - 1, i + 1)].x - pts[maxi(0, i - 1)].x, pts[mini(pts.size() - 1, i + 1)].z - pts[maxi(0, i - 1)].z).normalized()
 					var key := absf(o.dot(t)) + out * 4.0
 					if key < float(was[0]):
-						want[q] = [key, p.y - 0.12, out]
+						want[q] = [key, p.y, out, tip]
 	var cells := {}
 	for q: int in want:
 		if surf_rmask[q] == 1:
 			continue   # старое шоссе не трогаем
 		var w: Array = want[q]
-		var k := 1.0 - smoothstep(0.0, 1.0, float(w[2]) / EASE)
-		surf_hm[q] = lerpf(surf_hm[q], w[1], k)
+		var y: float = w[1]
+		var out: float = w[2]
+		var tip: float = w[3]
+		if tip < 0.0:
+			surf_hm[q] = lerpf(y - 0.12, surf_hm[q], smoothstep(0.0, 1.0, out / EASE))
+		else:
+			# у края земля подходит к плите вплотную, дальше уходит из-под неё; сбоку срезана откосом, без стен
+			var top := y - 0.12 - clampf(tip * 0.12, 0.0, 1.5)
+			surf_hm[q] = minf(surf_hm[q], lerpf(top, maxf(top, surf_hm[q]), smoothstep(0.0, 1.0, out / EASE)))
+			if tip < 14.0:
+				surf_hm[q] = maxf(surf_hm[q], y - 0.12 - tip * 0.35 - out * 0.5)
 		_road_h0[q] = surf_hm[q]
 		cells[Vector2i(int(float(q % surf_hn) * HM_RES / CELL), int(float(q / surf_hn) * HM_RES / CELL))] = true
 	for c: Vector2i in cells:

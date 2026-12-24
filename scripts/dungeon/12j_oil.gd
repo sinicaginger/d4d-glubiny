@@ -161,7 +161,7 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dict
 	return best
 
 func _oil_free(n: Vector2i) -> bool:
-	return _inb(n.x, n.y) and _walk(n) and pool_map[_idx(n.x, n.y)] == 0 and surf_road[_idx(n.x, n.y)] == 0 and not surf_props.has(n)
+	return _inb(n.x, n.y) and _walk(n) and pool_map[_idx(n.x, n.y)] == 0 and surf_road[_idx(n.x, n.y)] == 0 and not surf_props.has(n) and not sw_cells.has(n)
 
 # насос — подальше от дороги: его не видно, пока не пойдёшь вдоль трубы
 func _oil_pump_spot(d: OilLakeDef, q: Vector2, h: float, road: Vector2) -> Vector2:
