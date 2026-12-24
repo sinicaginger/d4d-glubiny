@@ -24,6 +24,7 @@
 
 [resource]
 script = ExtResource("1_def")
+real = false
 leaves_tex = ExtResource("2_leaves")
 small_leaves_tex = ExtResource("3_leaves_small")
 needles_tex = ExtResource("4_needles")

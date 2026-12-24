@@ -24,7 +24,9 @@ extends Resource
 @export_multiline var trouble := ""
 
 @export_group("Босс на полях")
-@export var boss := ""                                    ## id врага из config/enemies (пусто — без босса)
+## id врага из config/enemies (пусто — без босса). Чтобы боссы стояли на полях, в world.tres должна быть включена
+## галочка on_field_bosses. Убитый герою больше не встретится
+@export var boss := ""
 @export var boss_title := ""                              ## имя над головой
 @export_range(1.0, 4.0, 0.1) var boss_scale := 2.4        ## во сколько раз крупнее обычного
 @export_range(1.0, 40.0, 0.5) var boss_hp := 12.0         ## множитель здоровья
