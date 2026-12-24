@@ -48,7 +48,7 @@ func setup(d: CarDef) -> void:
 	mass = d.mass
 	gravity_scale = d.gravity
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, d.mass_height, 0.0)
+	center_of_mass = Vector3(0, d.mass_height - 0.4 * d.stable, 0.0)
 	inertia = Vector3(3.3 * 3.3 + 1.0, 3.3 * 3.3 + 1.6 * 1.6, 1.6 * 1.6 + 1.0) * d.mass / 12.0 * Vector3(1.0, 1.0, 1.25)
 	continuous_cd = true
 	can_sleep = false
@@ -194,7 +194,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var torque := 0.0
 	if absf(drive_in) > 0.0 and _shift_t <= 0.0:
 		var top := (def.speed_max if drive_in > 0.0 else def.speed_back) / 3.6
-		torque = def.torque * _curve(er) * ratio * 0.88 * drive_in * clampf((top - vabs) / 1.5, 0.0, 1.0)
+		torque = def.torque * def.power * _curve(er) * ratio * 0.88 * drive_in * clampf((top - vabs) / 1.5, 0.0, 1.0)
 	var eb := 0.0
 	if absf(drive_in) < 0.02 and not parked:
 		eb = def.torque * def.engine_brake * clampf(wr / def.rpm_max, 0.05, 1.0) * ratio
@@ -280,7 +280,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		# поверхность
 		var sf: Array = surface_at.call(bp, bn) if surface_at.is_valid() else [1.0, 1.0, "grass"]
 		w["kind"] = sf[2]
-		var mu := def.grip * float(sf[0])
+		var mu := def.grip * def.climb * float(sf[0])
 		if water_at.is_valid():
 			wet = maxf(wet, float(water_at.call(bp)) - bp.y)
 		# шина

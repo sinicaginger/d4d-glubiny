@@ -195,8 +195,8 @@ func _input(event: InputEvent) -> void:
 		tp_on = not tp_on
 		tp_dist = 0.0
 		_orbit_reset()
-	elif k == KEY_L:
-		_car_key(k)   # фары
+	elif k == KEY_L or (k == KEY_F and driving):
+		_car_key(k)   # фары; перевернулась — на колёса
 	elif k == KEY_V:
 		if _ro_on():
 			player.rotation.y = _face_yaw()   # пинок — к курсору
