@@ -1,48 +1,65 @@
-[gd_resource type="Resource" script_class="HeroAnimDef" format=3 uid="uid://b75pcqpyvmlo3"]
+[gd_resource type="Resource" script_class="HeroAnimDef" format=3 uid="uid://srwfnrmtdq1t"]
 
 [ext_resource type="Script" uid="uid://dcnu7ui0hte5a" path="res://scripts/config/hero_clip_def.gd" id="1_8r1ef"]
 [ext_resource type="Script" uid="uid://xnrk1wrix7f4" path="res://scripts/config/hero_anim_def.gd" id="2_n8m46"]
 
-[sub_resource type="Resource" id="Resource_w6d23"]
+[sub_resource type="Resource" id="Resource_8r1ef"]
 script = ExtResource("1_8r1ef")
 clip = "jump"
-weight = 0.7
-legs = 0.8
-arms = 0.75
+arms = 0.5
 speed = 0.8999999999999999
 
-[sub_resource type="Resource" id="Resource_x1yxf"]
+[sub_resource type="Resource" id="Resource_n8m46"]
 script = ExtResource("1_8r1ef")
 clip = "attack"
 legs = 0.0
 
+[sub_resource type="Resource" id="Resource_w6d23"]
+script = ExtResource("1_8r1ef")
+
+[sub_resource type="Resource" id="Resource_x1yxf"]
+script = ExtResource("1_8r1ef")
+clip = "my_idle"
+legs = 0.8
+body = 0.8
+head = 0.85
+arms = 0.0
+
 [sub_resource type="Resource" id="Resource_n7rgw"]
-script = ExtResource("1_8r1ef")
-
-[sub_resource type="Resource" id="Resource_sce7w"]
-script = ExtResource("1_8r1ef")
-clip = "idle"
-
-[sub_resource type="Resource" id="Resource_4xl8p"]
 script = ExtResource("1_8r1ef")
 clip = "run"
 
-[sub_resource type="Resource" id="Resource_1uk03"]
+[sub_resource type="Resource" id="Resource_sce7w"]
 script = ExtResource("1_8r1ef")
 
-[sub_resource type="Resource" id="Resource_o6q5e"]
+[sub_resource type="Resource" id="Resource_4xl8p"]
 script = ExtResource("1_8r1ef")
-clip = "walk"
+clip = "my_walk"
+arms = 0.45
 
 [resource]
 script = ExtResource("2_n8m46")
-enabled = false
-breathe = false
+sway = true
+arms_loose = true
 arms_loose_power = 1.45
-idle = SubResource("Resource_sce7w")
-walk = SubResource("Resource_o6q5e")
-run = SubResource("Resource_4xl8p")
-air = SubResource("Resource_w6d23")
-attack = SubResource("Resource_x1yxf")
-sit = SubResource("Resource_1uk03")
-climb = SubResource("Resource_n7rgw")
+arms_follow = true
+twist = true
+foot_roll = true
+lean_move = true
+land = true
+head_steady = true
+head_turn = true
+attack_body = true
+smooth = true
+idle_on = true
+idle = SubResource("Resource_x1yxf")
+walk_on = true
+walk = SubResource("Resource_4xl8p")
+run_on = true
+run = SubResource("Resource_n7rgw")
+air_on = true
+air = SubResource("Resource_8r1ef")
+attack_on = true
+attack = SubResource("Resource_n8m46")
+sit = SubResource("Resource_sce7w")
+climb = SubResource("Resource_w6d23")

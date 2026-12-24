@@ -9,8 +9,30 @@
 
 [sub_resource type="Resource" id="Resource_5wft7"]
 script = ExtResource("1_6uy6x")
+beach_color = null
+climate = null
+climate_night = null
+enter_text = null
+air = null
+air_color = null
+air_size = null
+air_fall = null
+air_wind = null
+placed = null
+share = null
+from_home = null
+cliffs_mul = null
+wild_plants = null
+field_mobs = null
 trees = Array[ExtResource("2_3hydi")]([ExtResource("3_mwfot")])
 rocks = Array[ExtResource("1_hi341")]([ExtResource("2_xmsmh")])
+blades = null
+blade_height = null
+blade_color = null
+ground_size = null
+ground_own_color = null
+cliff_size = null
+cliff_own_color = null
 metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]
