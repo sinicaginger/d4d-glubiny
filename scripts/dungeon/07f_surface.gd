@@ -159,6 +159,7 @@ func _build_surface() -> void:
 		_surf_wizard_tower()
 		_surf_cave_entrances()
 		_surf_roads()
+		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
@@ -188,6 +189,7 @@ func _build_surface() -> void:
 	if not mb:
 		_respawn_lights()
 		_surf_mount_spawn()
+		call("_surf_stations_build")
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	_finish_floor()
 	var sp := _cc(start_cell)

@@ -169,7 +169,7 @@ func _gear_pick(uphill: float, vabs: float) -> void:
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if def == null or wheels.is_empty():
 		return
-	if not _put.is_empty():
+	if not _put.is_empty() and not freeze:
 		st.transform = _put[0]
 		st.linear_velocity = Vector3.ZERO
 		st.angular_velocity = Vector3.ZERO
@@ -244,7 +244,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	q.exclude = [get_rid()]
 	q.collision_mask = collision_mask
 	on_ground = 0
-	wet = 0.0
+	# колёса могут и не доставать до дна: тогда глубину меряем по самой машине
+	wet = maxf(0.0, float(water_at.call(xf.origin)) - xf.origin.y) if water_at.is_valid() else 0.0
 	var s_old := [0.0, 0.0, 0.0, 0.0]
 	for i in cnt:
 		s_old[i] = float(wheels[i]["s"])
@@ -281,6 +282,11 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 				best = s
 				bn = hn
 				bp = hit["position"]
+		if cnt == 2:
+			# лёгкий: уступ под одним колесом швырнул бы его назад, поэтому опора — почти поперёк хода, а не поперёк кочки
+			var fl := fw.cross(Vector3.UP)
+			if fl.length() > 0.2:
+				bn = bn.lerp(fl.normalized().cross(fw), 0.75).normalized()
 		var was := bool(w["on"])
 		if best <= -sag:
 			w["on"] = false
@@ -308,10 +314,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var vup := -v.dot(bn) / maxf(0.5, bn.dot(up))   # с какой скоростью сжимается
 		var fs := k * (sv + sag) + cd * vup * (0.8 if vup > 0.0 else 1.2)
 		if best > def.travel * 0.7:
-			fs += k * 5.0 * (minf(best, def.travel + 0.25) - def.travel * 0.7) + cd * maxf(0.0, vup)
+			fs += k * (5.0 if cnt == 4 else 2.5) * (minf(best, def.travel + 0.25) - def.travel * 0.7) + cd * maxf(0.0, vup)
 		if cnt == 4:
 			fs += k * def.anti_roll * (sv - float(s_old[i ^ 1]))
-		var nl := clampf(fs, 0.0, def.mass * g * 4.0)
+		var nl := clampf(fs, 0.0, def.mass * g * (4.0 if cnt == 4 else 2.0))
 		w["load"] = nl
 		# поверхность
 		var sf: Array = surface_at.call(bp, bn) if surface_at.is_valid() else [1.0, 1.0, "grass"]
@@ -333,6 +339,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var om := float(w["w"])
 		var a1 := 1.0 + absf(om * R) * dt / lr
 		var tq := torque / float(driven.size()) if driven.has(i) else 0.0
+		if cnt == 2:
+			tq = clampf(tq, -0.75 * mu * nl * R, 0.75 * mu * nl * R)   # лишнюю тягу мотоцикл сам не даёт: иначе заднее колесо только буксует
 		var bq := want_brake * def.brake * (0.3 if bool(w["front"]) else 0.2) * 4.0 / float(cnt) + eb / float(cnt) + nl * def.roll * float(sf[1]) * R
 		if hold:
 			bq += def.brake   # стояночный: держит все четыре
@@ -384,7 +392,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			wheels[i]["w"] = lerpf(float(wheels[i]["w"]), avg, lk)
 
 	if cnt == 2:
-		_balance(st, fw, up, g)
+		_balance(st, fw, up, g, space, q)
 
 	# воздух, вода, наклон в прыжке
 	var vel := st.linear_velocity
@@ -401,7 +409,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 
 # Равновесие мотоцикла: наклоняется в поворот ровно настолько, чтобы не упасть; на стоянке — чуть набок, на подножке.
 # Сильный удар или наклон больше предела — упал и лежит, пока не поднимут (F, E)
-func _balance(st: PhysicsDirectBodyState3D, fw: Vector3, up: Vector3, g: float) -> void:
+func _balance(st: PhysicsDirectBodyState3D, fw: Vector3, up: Vector3, g: float, space: PhysicsDirectSpaceState3D, q: PhysicsRayQueryParameters3D) -> void:
 	var d := def as MotoDef
 	var r := fw.cross(Vector3.UP)
 	if r.length() < 0.2:
@@ -417,3 +425,22 @@ func _balance(st: PhysicsDirectBodyState3D, fw: Vector3, up: Vector3, g: float) 
 		want = -0.16
 	var k := 1.0 if on_ground > 0 else 0.4
 	st.apply_torque(fw * inertia.z * k * (110.0 * (want - roll) - 20.0 * st.angular_velocity.dot(fw)))
+	# заднее колесо не обгоняет переднее: идёт туда, куда повёрнут руль
+	if on_ground > 0 and not hand:
+		st.apply_torque(up * inertia.y * 9.0 * (-speed * tan(steer) / base - st.angular_velocity.dot(up)))
+	# нос держится вдоль земли под колёсами: на кочках не клюёт и на подъёме не встаёт на дыбы
+	var rt := fw.cross(up)
+	var ends: Array[Vector3] = []
+	for z: float in [1.0, -1.0]:
+		var c := st.transform * Vector3(0, 0.5, -z * base * 0.5)
+		q.from = c + Vector3.UP * 0.8
+		q.to = c - Vector3.UP * 2.0
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			ends.append(hit["position"])
+	var pull := 0.0
+	if ends.size() == 2 and on_ground > 0:
+		var way := ends[0] - ends[1]
+		var slope := clampf(atan2(way.y, Vector2(way.x, way.z).length()), -0.9, 0.9)
+		pull = 60.0 * (1.0 - 0.6 * d.wheelie) * (slope - asin(clampf(fw.y, -1.0, 1.0)))
+	st.apply_torque(rt * inertia.x * (pull - (11.0 if on_ground > 0 else 2.0) * st.angular_velocity.dot(rt)))

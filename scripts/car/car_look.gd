@@ -20,6 +20,10 @@ func seat() -> Vector3:
 func eye() -> Vector3:
 	return EYE
 
+## куда кладётся груз: на крышу, без крыши — в кузов за сиденьями
+func cargo_at() -> Vector3:
+	return Vector3(0, 1.86, 0.5) if def.roof or def.own_body != null else Vector3(0, 0.76, 1.12)
+
 func build(d: CarDef, realistic: bool) -> void:
 	def = d
 	real = realistic

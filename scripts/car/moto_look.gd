@@ -17,6 +17,9 @@ func seat() -> Vector3:
 func eye() -> Vector3:
 	return M_EYE
 
+func cargo_at() -> Vector3:
+	return Vector3(0, 0.97, 0.83)   # багажник за сиденьем
+
 ## точки, за которые держится седок, в мире: таз, ступни и кисти (слева, справа)
 func rider() -> Dictionary:
 	var g := global_transform

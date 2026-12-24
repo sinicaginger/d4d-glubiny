@@ -1,9 +1,19 @@
 extends "res://scripts/dungeon/12f_goals.gd"
-# ВНЕДОРОЖНИК: посадка, управление, камера, звук, пыль, удары по врагам. Настройки — config/car.tres (CarDef),
+# ВНЕДОРОЖНИК И МОТОЦИКЛ: посадка, управление, камера, звук, пыль, удары по врагам. Настройки — config/car.tres
+# (CarDef) и config/moto.tres (MotoDef),
 # физика — scripts/car/car_body.gd, вид — scripts/car/car_look.gd.
 # За рулём riding тоже true («не пешком»): уворот, лазание, умения и так далее выключаются там же, где на птице.
 
-const CAR_FILE := "res://config/car.tres"
+const VEH_FILES := ["res://config/car.tres", "res://config/moto.tres"]
+const VEH_NAMES := ["Машина", "Мотоцикл"]
+# Поля одной машины. Всё в этом файле работает с «нынешней»: car, car_look, _car_… — это она. Остальные лежат в _veh,
+# и _veh_pick(i) меняет их местами. Пока едешь, нынешняя — та, за рулём которой сидишь, иначе — последняя
+const VEH_KEEP: Array[String] = ["car", "car_look", "_car_at", "_car_known", "_car_it", "_car_d", "_car_md", "_car_good", "_car_good_t",
+	"_car_stuck", "_car_stuck_at", "_car_sunk", "_car_ghost_n", "_car_tip_t", "_car_fix_t", "_car_fix_at", "_car_fix_n", "_car_trail",
+	"_car_held", "_car_v", "_car_lamps", "_car_lamps_own", "_car_snd", "_car_skid", "_car_dust", "_car_gas"]
+var _veh: Array = [{}, {}]
+var _veh_i := 0
+var _veh_drv := -1                # на какой едем
 
 var car: CarBody
 var car_look: CarLook
@@ -38,11 +48,59 @@ var _car_skid: AudioStreamPlayer3D
 var _car_dust: Array[CPUParticles3D] = []
 var _car_lbl: Label
 var _car_kind := "grass"
+var _car_gas := 1.0               # бензин: 0 — пусто, 1 — полный бак (12f_fuel.gd)
 
 func _car_def() -> CarDef:
 	if _car_d == null:
-		_car_d = load(CAR_FILE) as CarDef if ResourceLoader.exists(CAR_FILE) else CarDef.new()
+		var f: String = VEH_FILES[_veh_i]
+		_car_d = load(f) as CarDef if ResourceLoader.exists(f) else (CarDef.new() if _veh_i == 0 else MotoDef.new())
 	return _car_d
+
+func _veh_pick(i: int) -> void:
+	if i == _veh_i:
+		return
+	var old := {}
+	for k: String in VEH_KEEP:
+		old[k] = get(k)
+	_veh[_veh_i] = old
+	var now: Dictionary = _veh[i]
+	_veh_i = i
+	if now.is_empty():
+		# первый раз: всё как в начале
+		car = null
+		car_look = null
+		_car_known = false
+		_car_it = {}
+		_car_d = null
+		_car_md = ""
+		_car_trail = []
+		_car_snd = null
+		_car_skid = null
+		_car_dust = []
+		_car_v = [Vector3.ZERO, Vector3.ZERO]
+		_car_held = false
+		_car_lamps = false
+		_car_lamps_own = false
+		_car_gas = 1.0
+		return
+	for k: String in VEH_KEEP:
+		set(k, now[k])
+
+func _veh_each(f: Callable) -> void:
+	var was := _veh_i
+	for i in VEH_FILES.size():
+		_veh_pick(i)
+		f.call()
+	_veh_pick(was)
+
+# сидим именно на этой
+func _car_mine() -> bool:
+	return driving and _veh_drv == _veh_i
+
+# та, у которой стоит герой: из interacts
+func _car_pick(it: Dictionary) -> void:
+	if not driving and it.has("veh"):
+		_veh_pick(int(it["veh"]))
 
 # вид: общая галочка реалистичного вида; пока её нет — как земля (гладкая или кубики)
 func _car_real() -> bool:
@@ -53,6 +111,9 @@ func _car_real() -> bool:
 
 func _surf_car_spawn() -> void:
 	_car_out_state()
+	_veh_each(_car_spawn)
+
+func _car_spawn() -> void:
 	car = null
 	car_look = null
 	_car_snd = null
@@ -73,13 +134,13 @@ func _surf_car_spawn() -> void:
 	car.place(_car_at)
 	_car_good = _car_at
 	_car_dress()
-	_car_it = {"kind": "car", "pos": _car_at.origin + Vector3(0, 0.95, 0), "node": car, "on_map": _car_def().on_map}
+	_car_it = {"kind": "car", "veh": _veh_i, "pos": _car_at.origin + Vector3(0, 0.95, 0), "node": car, "on_map": _car_def().on_map}
 	interacts.append(_car_it)
 
 func _car_dress() -> void:
 	if car_look != null:
 		car_look.queue_free()
-	car_look = CarLook.new()
+	car_look = MotoLook.new() if _car_def() is MotoDef else CarLook.new()
 	car_look.top_level = true
 	car.add_child(car_look)
 	car_look.build(_car_def(), _car_real())
@@ -93,10 +154,10 @@ func _car_dress() -> void:
 			a.unit_size = 8.0
 			a.max_distance = 90.0
 			car.add_child(a)
-		_car_snd.stream = _car_def().engine_sound if _car_def().engine_sound != null else _car_engine_wav()
+		_car_snd.stream = _car_def().engine_sound if _car_def().engine_sound != null else _car_engine_wav(car.cnt)
 		_car_skid.stream = _car_noise_wav()
 	_car_dust.clear()
-	for i in 4:
+	for i in car.cnt:
 		var p := CPUParticles3D.new()
 		p.emitting = false
 		p.amount = 14
@@ -154,10 +215,14 @@ func _car_puff_tex() -> Texture2D:
 # ровное место рядом со стартом, по возможности — перед глазами
 # тестовый старт перенёс героя (12c_progress.gd) — машина ждёт рядом с новым местом
 func _car_bring(c: Vector2i) -> void:
-	if is_instance_valid(car) and not driving:
-		_car_at = _car_place_near(c)
-		_car_good = _car_at
-		car.place(_car_at)
+	if driving:
+		return
+	_veh_each(func() -> void:
+		if is_instance_valid(car):
+			_car_at = _car_place_near(c)
+			_car_good = _car_at
+			car.place(_car_at)
+			_car_it["pos"] = _car_mid())
 
 func _car_place_near(c0: Vector2i) -> Transform3D:
 	var look := Vector2(wild_dir) if wild_now and wild_cell.x >= 0 else Vector2(0, 1)
@@ -242,6 +307,7 @@ func _car_toggle() -> void:
 		_car_exit()
 		return
 	driving = true
+	_veh_drv = _veh_i
 	riding = true
 	sitting = false
 	_ro_stop_walk()
@@ -364,13 +430,32 @@ func _car_flipped() -> bool:
 
 # самой уже не уехать: перевернулась, упёрлась, повисла на краю
 func _car_bad() -> bool:
-	return is_instance_valid(car) and (_car_flipped() or _car_stuck > 1.5 or (car.linear_velocity.length() < 1.0 and (car.on_ground < 3 or car.global_basis.y.y < 0.7)))
+	return is_instance_valid(car) and (_car_flipped() or _car_stuck > 1.5 or (car.linear_velocity.length() < 1.0 and (car.on_ground < car.cnt * 3 / 4 + car.cnt % 4 / 2 or car.global_basis.y.y < 0.7)))
 
 func _car_prompt() -> Dictionary:
 	return {"kind": "car_fix", "pos": player.global_position} if _car_bad() else {}
 
-func _car_text() -> String:
-	return "[E] Поставить машину на колёса" if _car_bad() else "[E] Сесть за руль"
+func _car_text(it: Dictionary) -> String:
+	_car_pick(it)
+	if _car_bad():
+		return "[E] Поднять мотоцикл" if car.cnt == 2 else "[E] Поставить машину на колёса"
+	return "[E] Сесть на мотоцикл" if car.cnt == 2 else "[E] Сесть за руль"
+
+# E рядом с машиной
+func _car_use(it: Dictionary) -> void:
+	_car_pick(it)
+	if _car_bad():
+		_car_fix()
+	else:
+		_car_toggle()
+
+# на сколько дальше обычного до неё можно дотянуться: она большая, а из лежащей порой вылезаешь за несколько метров
+func _car_reach(it: Dictionary) -> float:
+	var was := _veh_i
+	_car_pick(it)
+	var r := 4.0 if _car_bad() else 1.2
+	_veh_pick(was)
+	return r
 
 func _car_fix() -> void:
 	if not is_instance_valid(car):
@@ -392,7 +477,7 @@ func _car_fix() -> void:
 	_car_mouse = 10.0
 	Audio.play("land", xf.origin)
 	var far := from.distance_to(xf.origin)
-	_say("Машина на колёсах" if far < 8.0 else "Машина на колёсах, %d м отсюда" % int(far), 1.6)
+	_say("%s на колёсах" % VEH_NAMES[_veh_i] if far < 8.0 else "%s на колёсах, %d м отсюда" % [VEH_NAMES[_veh_i], int(far)], 1.6)
 
 # Куда поставить. По очереди: ровное место рядом → свой след (там она уже проехала) → место похуже, но подальше → дорога → старт.
 # Каждое проверено: четыре колеса на земле, кузов ничего не задевает, вперёд есть куда ехать.
@@ -488,9 +573,12 @@ func _car_fits(xf: Transform3D, soft: float) -> bool:
 
 # зовётся в начале каждого шага, и на паузе тоже: мир стоит — машина стоит
 func _car_step(delta: float) -> void:
+	_veh_each(_car_step1.bind(delta))
+
+func _car_step1(delta: float) -> void:
 	if not is_instance_valid(car):
 		return
-	var hold: bool = not _live() or car.global_position.distance_squared_to(player.global_position) > 14400.0
+	var hold: bool = not _live() or not _car_mine() and car.global_position.distance_squared_to(player.global_position) > 14400.0
 	if hold != _car_held:
 		_car_held = hold
 		if hold:
@@ -508,14 +596,14 @@ func _car_step(delta: float) -> void:
 			car.remove_collision_exception_with(player)
 			player.remove_collision_exception_with(car)
 	_car_at = car.global_transform
-	if not driving:
+	if not _car_mine():
 		_car_it["pos"] = _car_mid()
-	_car_tip_t = _car_tip_t + delta if car.on_ground <= 1 and car.linear_velocity.length() < 0.8 else 0.0
+	_car_tip_t = _car_tip_t + delta if car.on_ground * 4 <= car.cnt and car.linear_velocity.length() < 0.8 else 0.0
 	if car.global_position.y < _surf_raw(car.global_position.x, car.global_position.z) - 3.0:
 		car.place(_car_good)   # провалилась сквозь землю
 	# последнее хорошее место
 	_car_good_t += delta
-	if _car_good_t > 1.0 and car.on_ground == 4 and car.global_basis.y.y > 0.88 and car.wet <= 0.0 and absf(car.speed) > 1.0:
+	if _car_good_t > 1.0 and car.on_ground == car.cnt and car.global_basis.y.y > 0.88 and car.wet <= 0.0 and absf(car.speed) > 1.0:
 		_car_good_t = 0.0
 		_car_good = car.global_transform.translated(Vector3(0, 0.1, 0))
 		if _car_trail.is_empty() or _car_trail[-1].origin.distance_to(_car_good.origin) > 3.0:
@@ -539,13 +627,13 @@ func _car_drive(delta: float) -> void:
 	player.velocity = Vector3.ZERO
 	was_floor = true
 	falling = 0.0
-	player.global_position = car.global_transform * CarLook.EYE - Vector3(0, 0.7, 0)
+	player.global_position = car.global_transform * car_look.eye() - Vector3(0, 0.7, 0)
 	fall_peak = player.global_position.y
 	# застряла: газ есть, хода нет
 	if car.global_position.distance_to(_car_stuck_at) > 1.5:
 		_car_stuck_at = car.global_position
 		_car_stuck = 0.0
-	elif absf(car.gas) > 0.5:
+	elif absf(car.gas) > 0.5 and not car.empty:   # без бензина F не поможет
 		_car_stuck += delta
 	# вода глубже брода: мотор глохнет, через пару секунд вытягивает на берег
 	car.dead = car.wet > d.ford
@@ -558,7 +646,7 @@ func _car_drive(delta: float) -> void:
 			car.place(_car_good)
 			_car_sunk = 0.0
 			car.wet = 0.0
-			_log("Машину вытянуло на берег", Color(0.7, 0.85, 1.0))
+			_log("Мотоцикл вытянуло на берег" if car.cnt == 2 else "Машину вытянуло на берег", Color(0.7, 0.85, 1.0))
 	else:
 		_car_sunk = 0.0
 	# удар
@@ -621,10 +709,15 @@ func _car_gear(model: Node) -> void:
 
 func _car_seat_xf() -> Transform3D:
 	# модель героя смотрит по +Z, машина — по −Z
-	return car_look.global_transform * Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * _car_def().hero_scale), CarLook.SEAT - Vector3(0, 0.12 + _car_def().hero_down, 0))
+	return car_look.global_transform * Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * _car_def().hero_scale), car_look.seat() - Vector3(0, 0.12 + _car_def().hero_down, 0))
 
 func _car_frame(delta: float) -> void:
 	_car_cam_k = move_toward(_car_cam_k, 1.0 if driving else 0.0, delta * 2.0)
+	_veh_each(_car_frame1.bind(delta))
+	if is_instance_valid(car) and car_look != null:
+		_car_hud(_car_def())
+
+func _car_frame1(delta: float) -> void:
 	if not is_instance_valid(car) or car_look == null:
 		return
 	_car_hot(delta)
@@ -635,8 +728,8 @@ func _car_frame(delta: float) -> void:
 	var near := xf.origin.distance_squared_to(player.global_position) < 10000.0
 	if near:
 		car_look.pose(car)
-	if driving:
-		player.global_position = xf * CarLook.EYE - Vector3(0, 0.7, 0)
+	if _car_mine():
+		player.global_position = xf * car_look.eye() - Vector3(0, 0.7, 0)
 		var yaw := xf.basis.get_euler().y
 		if bool(call("_orbit_on")) or _car_ro():
 			player.rotation.y = yaw
@@ -645,7 +738,6 @@ func _car_frame(delta: float) -> void:
 		_car_yaw = yaw
 		_car_camera(delta, yaw, d)
 	_car_fx(delta, d, near)
-	_car_hud(d)
 
 func _car_ro() -> bool:
 	return _ro_on()
@@ -684,7 +776,7 @@ func _car_key(k: Key) -> void:
 		_car_set_lamps(not _car_lamps)
 
 func _car_fx(delta: float, d: CarDef, near: bool) -> void:
-	var on := driving and not _car_held
+	var on := _car_mine() and not _car_held
 	if on and car_look != null:
 		car_look.set_brake(car.gas * car.speed < -0.5 or car.hand, _car_lamps)
 	# звук
@@ -696,14 +788,14 @@ func _car_fx(delta: float, d: CarDef, near: bool) -> void:
 			_car_snd.stop()
 			_car_skid.stop()
 	var slip := 0.0
-	for i in 4:
+	for i in car.cnt:
 		var w := car.wheels[i]
 		var s := float(w["slip"]) if bool(w["on"]) else 0.0
 		slip = maxf(slip, s)
 		var p := _car_dust[i]
 		var kind: String = w["kind"]
 		var go := near and d.dust and not _car_held and bool(w["on"]) and car.wet <= 0.0 and kind != "rock" \
-				and (s > 1.5 or (absf(car.speed) > 7.0 and i > 1 and kind != "grass"))
+				and (s > 1.5 or (absf(car.speed) > 7.0 and i >= car.cnt / 2 and kind != "grass"))
 		p.emitting = go
 		if go:
 			p.global_position = (w["at"] as Vector3) + Vector3(0, 0.1, 0)
@@ -718,7 +810,7 @@ func _car_fx(delta: float, d: CarDef, near: bool) -> void:
 	if on:
 		var k := clampf(car.rpm / 3000.0, 0.22, 2.4)
 		_car_snd.pitch_scale = k
-		_car_snd.volume_db = d.volume + lerpf(-5.0, 1.0, absf(car.gas)) - (12.0 if car.dead else 0.0)
+		_car_snd.volume_db = d.volume + lerpf(-5.0, 1.0, absf(car.gas)) - (60.0 if car.dead or car.empty else 0.0)
 		_car_skid.volume_db = lerpf(-60.0, d.volume - 4.0, clampf(slip / 6.0 + absf(car.speed) * 0.008, 0.0, 1.0) ** 0.3) if car.on_ground > 0 else -60.0
 		_car_skid.pitch_scale = clampf(0.6 + slip * 0.05, 0.6, 1.4)
 
@@ -736,7 +828,7 @@ func _car_hud(d: CarDef) -> void:
 		_car_lbl.add_theme_constant_override("outline_size", 5)
 		_car_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud_layer.add_child(_car_lbl)
-	_car_lbl.visible = driving and d.show_speed and scr == "play"
+	_car_lbl.visible = driving and d.show_speed and scr == "play" and not big_map
 	if _car_lbl.visible:
 		# над слотами вещей и умений
 		var up := 96.0
@@ -755,22 +847,22 @@ func _car_hot(delta: float) -> void:
 	_car_hot_t = 0.0
 	if car_look.real != _car_real():
 		_car_dress()
-	if not OS.has_feature("editor") or not FileAccess.file_exists(CAR_FILE):
+	if not OS.has_feature("editor") or not FileAccess.file_exists(VEH_FILES[_veh_i]):
 		return
-	var md := FileAccess.get_md5(CAR_FILE)
+	var md := FileAccess.get_md5(VEH_FILES[_veh_i])
 	if _car_md == "":
 		_car_md = md
 	elif md != _car_md:
 		_car_md = md
-		var nd := ResourceLoader.load(CAR_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as CarDef
+		var nd := ResourceLoader.load(VEH_FILES[_veh_i], "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as CarDef
 		if nd != null:
 			_car_d = nd
 			car.setup(nd)
 			if _car_snd != null and is_instance_valid(_car_snd):
 				_car_snd.stop()
-				_car_snd.stream = nd.engine_sound if nd.engine_sound != null else _car_engine_wav()
+				_car_snd.stream = nd.engine_sound if nd.engine_sound != null else _car_engine_wav(car.cnt)
 			_car_dress()
-			_log("Машина обновлена", Color(0.7, 0.9, 1.0))
+			_log("%s: новые настройки" % VEH_NAMES[_veh_i], Color(0.7, 0.9, 1.0))
 
 # ───── ЗВУК, СОБРАННЫЙ КОДОМ ─────
 
@@ -788,13 +880,15 @@ func _car_wav(data: PackedFloat32Array) -> AudioStreamWAV:
 	return w
 
 # четырёхцилиндровый мотор на 3000 об/мин: 100 вспышек в секунду, цилиндры чуть разные
-func _car_engine_wav() -> AudioStreamWAV:
+func _car_engine_wav(wheels := 4) -> AudioStreamWAV:
 	var n := 22050 / 25 * 8    # восемь полных циклов — петля без щелчка
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var amp := [1.0, 0.82, 0.94, 0.76]
+	if wheels == 2:
+		amp = [1.0, 0.12, 0.9, 0.1]   # мотоцикл: два цилиндра, тарахтит
 	var fire := 22050.0 / 100.0
 	var lp := 0.0
 	for pass_i in 2:   # второй проход — чтобы фильтр сошёлся на стыке
