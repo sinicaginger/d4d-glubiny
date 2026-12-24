@@ -49,6 +49,10 @@ extends Resource
 ## Дальше tree_lod_m (world.tres → «Деревья») листвы меньше, но веточки крупнее
 @export_range(0.05, 1.0, 0.05) var far_leaves := 0.22       ## доля веточек у дальних деревьев
 
+@export_group("Растения")
+@export var plants := true                                  ## цветы, кусты, грибы и руда, которые собирают на E (вид — в config/materials)
+@export_range(0.0, 3.0, 0.05) var plant_over_grass := 1.25  ## цветы и грибы не ниже травы × это, чтобы не терялись (0 — ровно plant_size)
+
 @export_group("Камни")
 @export var rocks := true                                   ## камни и валуны (породы — config/rocks)
 @export_range(8, 48) var rock_detail := 18                  ## подробность формы: сколько точек на ширину камня (больше — дольше сборка мира)

@@ -36,6 +36,12 @@ extends Resource
 ## размер кубика: × размера кубика мира (look_voxel). 0.5 — мельче, аккуратнее для цветов
 @export_range(0.25, 2.0, 0.25) var plant_voxel := 0.5
 
+@export_subgroup("Реалистичный вид")
+## работает с галочкой real в config/real_look.tres
+@export_enum("По цвету", "Ромашка", "Колокольчик", "Пять лепестков") var real_flower := 0   ## какой цветок, если вид — «Цветы»
+@export var real_center := Color(0.96, 0.76, 0.2)          ## середина цветка
+@export var real_model: PackedScene                        ## своя модель (.glb или сцена) вместо нарисованного растения
+
 @export_group("Задания")
 @export var quests := true                                 ## можно просить в заданиях «Принести»
 @export var quest_amount := Vector2i(3, 8)                 ## сколько просят
