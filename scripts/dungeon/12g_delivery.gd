@@ -6,6 +6,7 @@ extends "res://scripts/dungeon/12f_car.gd"
 
 const DLV_FILE := "res://config/delivery.tres"
 const CARGO_DIR := "res://config/cargo/"
+const SHELTER_VI := 100            # vi приютов: 100, 101 … (12h_shelters.gd)
 
 var cargo := {}                    # что герой несёт (пусто — ничего)
 var cargo_ground: Array = []       # что лежит на земле
@@ -29,9 +30,11 @@ var _dlv_node_id := ""
 var _posts: Array = []             # {cell, vi, pos}
 var _post_mode := ""               # разговор на почте: "", offers, card, bye, lost
 var _post_vi := -1
+var _post_words := ""
 var _post_offers: Array = []
 var _post_pick := {}
 var _post_lost := {}
+var _post_extra: Array = []        # что ещё можно на этой почте: [слова, Callable]
 var _legs: Array = []              # участки пути: [клетка, клетка, трудный ли]
 var _legs_len := 0.0
 var _dmap_o := Vector2.ZERO         # большая карта: где клетка (0, 0) и сколько пикселей в клетке
@@ -109,7 +112,7 @@ func _surf_car_spawn() -> void:
 # тестовый старт перенёс героя — нетронутая первая посылка ждёт рядом с новым местом
 func _car_bring(c: Vector2i) -> void:
 	for g: Dictionary in cargo_ground.duplicate():
-		if bool(g.get("lost", false)) and not g.has("seen"):
+		if bool(g.get("lost", false)) and not g.has("seen") and not g.has("drop"):
 			_ground_remove(g)
 			_lost_make(c)
 			if not cargo_ground.is_empty():
@@ -245,9 +248,9 @@ func _goal_box() -> void:
 func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 	var d := _dlv()
 	var out: Array = []
-	if kind == "village":
+	if kind == "village" or kind == "shelter":
 		for p: Dictionary in _posts:
-			if int(p["vi"]) != skip_vi:
+			if int(p["vi"]) != skip_vi and (int(p["vi"]) >= SHELTER_VI) == (kind == "shelter"):
 				out.append({"cell": p["cell"], "vi": p["vi"], "name": _dlv_village(int(p["vi"]))})
 	else:
 		for m: Dictionary in surf_marks:
@@ -330,7 +333,7 @@ func _dlv_fmt(t: String, c: Dictionary, from: Vector2i) -> String:
 	return s
 
 func _dlv_place(c: Dictionary) -> String:
-	return ("деревня " if int(c["vi"]) != -2 else "") + String(c["name"])
+	return ("деревня " if int(c["vi"]) != -2 and int(c["vi"]) < SHELTER_VI else "") + String(c["name"])
 
 # карточка груза: куда, через какие земли, чего боится, сколько заплатят
 func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
@@ -349,6 +352,7 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	if not lands.is_empty():
 		way += "\nПо пути: %s." % ", ".join(lands).to_lower()
 	way += "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
+	way += _card_more(from, to)
 	var fear: Array[String] = []
 	if cd.fragile >= 2.0:
 		fear.append("ударов")
@@ -362,6 +366,23 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	return {"title": cd.title, "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
 		"bring": "%s кг%s" % [String.num(cd.kg, 1).trim_suffix(".0"), ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
 		"reward": "%d золота · %d опыта, если донести целым" % [pay.x, pay.y]}
+
+# что встретится у прямой дороги: ночлег, заправки, захваченные земли
+func _card_more(from: Vector2i, to: Vector2i) -> String:
+	var d := _dlv()
+	var fuel := 0
+	var bad := false
+	for m: Dictionary in surf_marks:
+		var k := String(m["kind"])
+		if k != "fuel" and k != "captured":
+			continue
+		var c: Vector2i = m["cell"]
+		var off := Vector2(c).distance_to(Geometry2D.get_closest_point_to_segment(Vector2(c), Vector2(from), Vector2(to)))
+		if k == "fuel" and off < 20.0:
+			fuel += 1
+		elif k == "captured" and off < float(m.get("radius", 6)) + 4.0 and not bool(m.get("done", false)):
+			bad = true
+	return ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
 
 # ───── РАЗГОВОР НА ПОЧТЕ (то же окно, что у жителей) ─────
 
@@ -410,28 +431,46 @@ func _post_title() -> String:
 func _post_open(vi: int) -> void:
 	var d := _dlv()
 	_post_vi = vi
+	_post_offers = []
+	_post_extra = _post_more(vi)
+	_post_words = _post_hello(vi)
 	if not cargo.is_empty():
 		if int(cargo["vi"]) == vi:
 			_cargo_deliver()
 		else:
-			_post_say("bye", _post_title(), d.post_busy)
+			_post_words = d.post_busy
+			_post_talk()
 		return
 	var from := _cell_of(player.global_position)
 	_post_offers = _dlv_make_offers(from, vi, d.offers)
 	if _post_offers.is_empty():
-		_post_say("bye", _post_title(), d.post_none)
-		return
-	_post_ask()
+		_post_words = d.post_none
+	_post_talk()
+
+# предложить можно хоть что-то — с выбором, иначе просто слова
+func _post_talk() -> void:
+	if _post_offers.is_empty() and _post_extra.is_empty():
+		_post_say("bye", _post_title(), _post_words)
+	else:
+		_post_ask()
+
+func _post_hello(_vi: int) -> String:
+	return _dlv().post_hello
+
+func _post_more(_vi: int) -> Array:
+	return []   # → 12h_shelters.gd
 
 func _post_ask() -> void:
-	if _post_mode == "lost" or _post_offers.is_empty():
+	if _post_mode == "lost" or (_post_offers.is_empty() and _post_extra.is_empty()):
 		_talk_close()
 		return
 	var ch: Array = []
 	for c: Dictionary in _post_offers:
 		ch.append("%s  ·  %s, %d м" % [_cargo_def(c).title, _dlv_place(c), int(round(float(c["dist"]) / 10.0)) * 10])
+	for e: Array in _post_extra:
+		ch.append(e[0])
 	ch.append(_dlv().post_take)
-	_post_say("offers", _post_title(), _dlv().post_hello, ch)
+	_post_say("offers", _post_title(), _post_words, ch)
 
 func _talk_step(st: String) -> void:
 	if _post_mode != "":
@@ -450,8 +489,11 @@ func _talk_choice(i: int) -> void:
 		"":
 			super(i)
 		"offers":
-			if i < 0 or i >= _post_offers.size():
+			var ex := i - _post_offers.size()
+			if i < 0 or ex >= 0:
 				_talk_close()
+				if ex >= 0 and ex < _post_extra.size():
+					((_post_extra[ex] as Array)[1] as Callable).call()
 				return
 			_post_pick = _post_offers[i]
 			talk_ui.card(_cargo_card(_post_pick, _cell_of(player.global_position), _post_title()), true, "")
@@ -483,11 +525,12 @@ func _cargo_look(c: Dictionary) -> void:
 		_say(_dlv().post_busy, 2.5)
 		return
 	var cd := _cargo_def(c)
-	if bool(c.get("lost", false)) and cd.note != "" and talk_ui != null and not c.has("seen_note"):
+	var note := _dlv().drop_note if c.has("drop") else cd.note
+	if bool(c.get("lost", false)) and note != "" and talk_ui != null and not c.has("seen_note"):
 		_post_lost = c
 		c["seen"] = true
 		var d := _dlv()
-		_post_say("lost", d.lost_who, _dlv_fmt(cd.note, c, _cell_of(player.global_position)), [d.lost_yes, d.lost_no])
+		_post_say("lost", d.lost_who, _dlv_fmt(note, c, _cell_of(player.global_position)), [d.lost_yes, d.lost_no])
 		return
 	_ground_remove(c)
 	_cargo_take(c)
@@ -496,6 +539,7 @@ func _cargo_take(c: Dictionary) -> void:
 	cargo = c
 	cargo.erase("pos")
 	cargo.erase("lost")
+	cargo.erase("drop")
 	_dlv_warn = ""
 	var cd := _cargo_def(c)
 	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
@@ -544,11 +588,12 @@ func _cargo_deliver() -> void:
 	_log("Награда: %d зол., %d опыта" % [pay.x, pay.y], Color(1.0, 0.85, 0.3))
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
-		_poi_opened("dlv%d" % int(c["vi"]))   # в эту деревню уже приносили: этим может пользоваться сюжет
-	var words := cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks
+		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
+	var words := (cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks) + _dlv_words(int(c["vi"]))
 	if int(c["vi"]) != -2:
 		_post_vi = int(c["vi"])
 		_post_offers = []
+		_post_extra = []
 		_post_say("bye", _post_title(), words)
 	else:
 		_say(words, 5.0)
@@ -562,6 +607,9 @@ func _cargo_deliver() -> void:
 	_legs_count()
 	_quest_hud()
 	_hero_save()
+
+func _dlv_words(_vi: int) -> String:
+	return ""   # → 12h_shelters.gd: слова, когда сюда донесли впервые
 
 # ───── ВЕС ─────
 
@@ -764,6 +812,8 @@ func _delivery_section() -> Dictionary:
 		lines.append({"text": "%s, %d%%" % [d.state_good if hp > 85.0 else (d.state_mid if hp > 40.0 else d.state_bad), int(ceilf(hp))], "state": 3})
 	else:
 		for c: Dictionary in cargo_ground:
+			if c.has("drop") and not c.has("seen"):
+				continue   # оброненные кем-то: о них узнаёшь в пути
 			lines.append({"text": d.lost_hint if bool(c.get("lost", false)) else "Оставлено: %s" % _cargo_def(c).title, "state": 3})
 		if lines.is_empty() and d.idle_hint != "":
 			lines.append({"text": d.idle_hint, "state": 3})
@@ -925,9 +975,11 @@ func _beam_tick() -> void:
 		col = d.route_color
 	elif not cargo.is_empty():
 		c = _dlv_cell(cargo)
-	elif not cargo_ground.is_empty():
-		var a: Array = (cargo_ground[-1] as Dictionary)["pos"]
-		c = _cell_of(Vector3(float(a[0]), 0, float(a[1])))
+	else:
+		for g: Dictionary in cargo_ground:
+			if not g.has("drop"):
+				var a: Array = g["pos"]
+				c = _cell_of(Vector3(float(a[0]), 0, float(a[1])))
 	if c.x < 0 or not d.beam:
 		if is_instance_valid(_dlv_beam):
 			_dlv_beam.visible = false

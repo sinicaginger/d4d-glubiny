@@ -3,7 +3,7 @@ extends "res://scripts/dungeon/12d_lab.gd"
 # общие настройки — world.tres → «Места на карте». Решённые хранятся в герое (poi_done, ключ "f:x,y"),
 # узнанные (значок вместо «?») — ключ "k:x,y", рассказанные странником — "t:x,y".
 
-const FIND_ICON := ["f_wisp", "f_stones", "f_sleeper", "f_camp", "f_star"]
+const FIND_ICON := ["f_wisp", "f_stones", "f_sleeper", "f_camp", "f_star", "f_view", "f_spring"]
 const FIND_LIGHT_FAR := 45.0   # дальше этого лампы находок гаснут (м)
 
 var finds: Array = []          # {key, def, cell, pos, node, done, …поля своего вида}
@@ -60,7 +60,7 @@ func _surf_finds() -> void:
 	var queue: Array = []
 	var left := {}
 	for d: FindDef in _find_defs():
-		if d.kind != 4:
+		if d.kind != 4 and not d.by_way:   # by_way расставит 12h_shelters.gd: ему нужны дороги
 			left[d] = maxi(1, int(round(float(_ak(d.count)) * wd.finds_density)))
 	while not left.is_empty():
 		for d: FindDef in left.keys():
@@ -151,7 +151,9 @@ func _find_make(d: FindDef, c: Vector2i) -> void:
 		1: _find_stones(f)
 		2: _find_sleeper(f, rng)
 		3: _find_camp(f, rng)
-	if not bool(f["done"]) or d.kind == 3:
+		5: _find_view(f, rng)
+		6: _find_spring(f, rng)
+	if not bool(f["done"]) or d.kind == 3 or d.kind == 6:
 		_find_beacon(f)
 	elif d.chest and d.kind < 2:
 		_find_chest(f)   # решена, а сундук остался закрытым — он ждёт на месте
@@ -528,7 +530,7 @@ func _camp_talk(f: Dictionary) -> void:
 			continue
 		if mk == "find":
 			var o: Dictionary = m["find"]
-			if is_same(o, f) or bool(o["done"]) or _find_known(o) or (o["def"] as FindDef).kind == 3:
+			if is_same(o, f) or bool(o["done"]) or _find_known(o) or (o["def"] as FindDef).kind in [3, 6]:
 				continue
 		var dd := Vector2((m["cell"] as Vector2i) - (f["cell"] as Vector2i)).length()
 		if dd < bd:
@@ -561,6 +563,79 @@ func _find_place_name(m: Dictionary) -> String:
 func _find_side(v: Vector2i) -> String:
 	var names := ["На восток", "На юго-восток", "На юг", "На юго-запад", "На запад", "На северо-запад", "На север", "На северо-восток"]
 	return names[posmod(int(round(Vector2(v).angle() / (PI * 0.25))), 8)]
+
+# ── обзорное место ──
+func _find_view(f: Dictionary, rng: RandomNumberGenerator) -> void:
+	var d: FindDef = f["def"]
+	var p: Vector3 = f["pos"]
+	var s := d.size
+	var gray := Color(0.56, 0.55, 0.53)
+	var y := -0.4
+	_vox_begin()
+	_rl_as("-")
+	for k in 7:   # камни один на другом, каждый чуть в сторону
+		var w := (0.95 - 0.11 * float(k)) * s
+		var h := (0.5 if k == 0 else 0.34) * s
+		var o := Vector3(rng.randf_range(-0.1, 0.1), 0, rng.randf_range(-0.1, 0.1)) * s
+		_vox_box(p + o + Vector3(-w * 0.5, y, -w * 0.45), p + o + Vector3(w * 0.5, y + h, w * 0.45), gray.darkened(rng.randf_range(0.0, 0.25)))
+		y += h
+	_vox_box(p + Vector3(-0.04, y, -0.04), p + Vector3(0.04, y + 1.5 * s, 0.04), Color(0.4, 0.3, 0.2))
+	_vox_flush()
+	_mesh_box(f["node"], Vector3(0.32, y + 1.25 * s, 0), Vector3(0.6, 0.4, 0.04) * s, d.color)
+	_static_box(p + Vector3(0, y * 0.5, 0), Vector3(0.9 * s, y, 0.9 * s))
+	if not bool(f["done"]):
+		interacts.append({"kind": "find", "pos": p + Vector3(0, 0.9, 0), "find": f, "node": f["node"]})
+
+func _view_use(f: Dictionary) -> void:
+	_reveal_places(f["cell"], (f["def"] as FindDef).reveal)
+	_find_solved(f)
+
+# открыть карту вокруг и узнать все места на этом куске
+func _reveal_places(c: Vector2i, metres: float) -> void:
+	_surf_reveal(c, int(round(metres / CELL)))
+	for o: Dictionary in finds:
+		if Vector2((o["cell"] as Vector2i) - c).length() * CELL <= metres:
+			_find_learn(o, false)
+
+# ── источник ──
+func _find_spring(f: Dictionary, rng: RandomNumberGenerator) -> void:
+	var d: FindDef = f["def"]
+	var p: Vector3 = f["pos"]
+	var s := d.size
+	_vox_begin()
+	_rl_as("-")
+	for k in 12:
+		var a := TAU * float(k) / 12.0
+		var q := p + Vector3(cos(a), 0, sin(a)) * 1.75 * s
+		q.y = _surf_h(q)
+		var w := rng.randf_range(0.32, 0.5) * s
+		_vox_box(q + Vector3(-w, -0.4, -w), q + Vector3(w, rng.randf_range(0.2, 0.5) * s, w), Color(0.6, 0.57, 0.52).darkened(rng.randf_range(0.0, 0.3)))
+	_vox_flush()
+	var water := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.6 * s
+	cm.bottom_radius = 1.6 * s
+	cm.height = 0.5
+	cm.radial_segments = 12
+	water.mesh = cm
+	water.material_override = _mat(d.color, 0.35)
+	water.position.y = -0.1
+	(f["node"] as Node3D).add_child(water)
+	_find_lamp(f["node"], 0.8, d.color, 0.7, 6.0)
+	interacts.append({"kind": "find", "pos": p + Vector3(0, 0.7, 0), "find": f, "node": f["node"]})
+
+func _spring_use() -> void:
+	for e: Dictionary in enemies:
+		if is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(player.global_position) < 14.0:
+			_say("Рядом враги, не до отдыха", 2.0)
+			return
+	player_hp = max_hp
+	mana = max_mana
+	stamina = MAX_STAMINA
+	_needs_full()
+	_burst(player.global_position + Vector3(0, 0.6, 0), Color(0.7, 0.95, 1.0), 14, 2.5)
+	_say("Тепло доходит до самых костей", 2.5)
+	_hero_save()
 
 # ── упавшая звезда ──
 func _star_tick(delta: float) -> void:
@@ -669,10 +744,11 @@ func _find_beacon(f: Dictionary) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = true
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = d.color
+		var sc0 := d.color.lerp(Color(0.95, 0.97, 1.0), 0.75) if d.kind == 6 else d.color   # над водой не дым, а пар
+		m.albedo_color = sc0
 		m.disable_fog = true
 		bm.material = m
-		_find_mats.append([m, d.color])
+		_find_mats.append([m, sc0])
 		ps.draw_pass_1 = bm
 		ps.amount = 64
 		ps.lifetime = life
@@ -787,7 +863,7 @@ func _find_solved(f: Dictionary) -> void:
 		_drop_item(at, _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], d.item_bonus))
 	_burst(at + Vector3(0, 1.0, 0), d.color, 24, 5.0)
 	Audio.play("quest_done")
-	_title(["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title][d.kind], 3.0)
+	_title(["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title, "Отсюда видно далеко", ""][d.kind], 3.0)
 	if d.xp > 0:
 		_gain_xp(int(round(float(d.xp) * k)))
 	if d.kind == 0 and is_instance_valid(f["node"]):
@@ -804,6 +880,8 @@ func _find_text(it: Dictionary) -> String:
 		2: return "[E] Разбудить: %s · ур. %d" % [d.title, _land_level(f["cell"]) + d.enemy_level]
 		3: return "[E] Поговорить со странником"
 		4: return "[E] Поднять звезду"
+		5: return "[E] Оглядеться"
+		6: return "[E] Согреться в источнике"
 	return ""
 
 func _find_use(it: Dictionary) -> void:
@@ -813,6 +891,8 @@ func _find_use(it: Dictionary) -> void:
 		2: _sleeper_wake(f)
 		3: _camp_talk(f)
 		4: _find_solved(f)
+		5: _view_use(f)
+		6: _spring_use()
 
 func _finds_tick(delta: float) -> void:
 	if not _surf_on or not _wdef().on_finds:
