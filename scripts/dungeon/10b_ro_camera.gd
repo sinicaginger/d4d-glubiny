@@ -256,51 +256,69 @@ func _face_yaw() -> float:
 
 # ───── камера ─────
 
-var _ro_shader: Shader          # вариант шейдера кубиков для этой камеры
-var _ro_shader0: Shader
+var _ro_holed := {}             # обычный шейдер → его вариант для этой камеры
+var _ro_plain := {}             # и обратно
 var _ro_roof: ImageTexture
 var _ro_roof_key := 0
 
-# Кубики (пещера, деревья, камни) в этой камере рисуются чуть иначе: изнанка не видна, поэтому сверху сквозь свод
-# видно зал, а в кроне над героем — круглое окно (ro_hole). Обычная камера — прежний шейдер, без лишней работы.
-func _ro_materials() -> void:
-	if _lk_mat == null:
-		return
-	if _ro_shader0 == null or (_lk_mat.shader != _ro_shader and _lk_mat.shader != _ro_shader0):
-		_ro_shader0 = _lk_mat.shader
-		_ro_shader = Shader.new()
-		_ro_shader.code = _ro_shader0.code.replace("cull_disabled", "cull_back").replace("void fragment() {", """
+# Кубики (пещера, деревья, камни) и реалистичные деревья в этой камере рисуются чуть иначе: у пещеры не видны изнанка
+# и свод, а в кроне перед героем — круглое окно (ro_hole). Обычная камера — прежние шейдеры, без лишней работы.
+const RO_HOLE := """
 uniform vec3 hole_hero;
 uniform vec3 hole_eye;
 uniform float hole_r = 0.0;
 uniform bool roof = false;                    // пещера: свод не рисуется
 uniform sampler2D roof_tex : filter_nearest;  // высота среза по клеткам
 void fragment() {
-	if (roof && !IN_SHADOW_PASS && wpos.y > texelFetch(roof_tex, clamp(ivec2(wpos.xz / %.1f), ivec2(0), textureSize(roof_tex, 0) - 1), 0).r) {
-		discard;
-	}
-	if (hole_r > 0.0 && !IN_SHADOW_PASS && wpos.y > hole_hero.y + 2.0) {
-		vec3 ax = hole_eye - hole_hero;
-		float t = clamp(dot(wpos - hole_hero, ax) / dot(ax, ax), 0.0, 1.0);
-		float d = distance(wpos, hole_hero + ax * t) / hole_r;
-		if (d < 0.75 + 0.25 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
+	if (!IN_SHADOW_PASS) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		if (roof && wp.y > texelFetch(roof_tex, clamp(ivec2(wp.xz / %.1f), ivec2(0), textureSize(roof_tex, 0) - 1), 0).r) {
 			discard;
 		}
-	}""" % CELL)
+		if (hole_r > 0.0 && wp.y > hole_hero.y + 2.0) {
+			vec3 ax = hole_eye - hole_hero;
+			float t = clamp(dot(wp - hole_hero, ax) / dot(ax, ax), 0.0, 1.0);
+			float d = distance(wp, hole_hero + ax * t) / hole_r;
+			if (d < 0.75 + 0.25 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
+				discard;
+			}
+		}
+	}"""
+
+func _ro_variant(sh: Shader) -> Shader:
+	if not _ro_holed.has(sh):
+		var v := Shader.new()
+		var code := sh.code.replace("void fragment() {", RO_HOLE % CELL)
+		if sh == _lk_mat.shader:
+			code = code.replace("cull_disabled", "cull_back")
+		v.code = code
+		_ro_holed[sh] = v
+		_ro_plain[v] = sh
+	return _ro_holed[sh]
+
+func _ro_materials() -> void:
+	if _lk_mat == null or (not _ro_on() and _ro_holed.is_empty()):
+		return
 	_ro_roof_update()
-	for m: ShaderMaterial in [_lk_mat, _lk_mat_own]:
-		if m == null:
+	var ms: Array = [_lk_mat, _lk_mat_own]
+	if rl_kit != null:
+		for a: Array in rl_kit._mats.values():
+			ms.append(a[0])
+	for m: ShaderMaterial in ms:
+		if m == null or m.shader == null:
 			continue
-		var want := _ro_shader if _ro_on() else _ro_shader0
-		if m.shader != want:
-			m.shader = want
-		if _ro_on():
-			# на поверхности _lk_mat — сама земля: в ней окно не нужно
-			m.set_shader_parameter("hole_r", 0.0 if surface and m == _lk_mat else CFG.ro_hole)
-			m.set_shader_parameter("roof", not surface and _ro_roof != null)
-			m.set_shader_parameter("roof_tex", _ro_roof)
-			m.set_shader_parameter("hole_hero", player.global_position - Vector3(0, 0.9, 0))
-			m.set_shader_parameter("hole_eye", cam.global_position)
+		if not _ro_on():
+			if _ro_plain.has(m.shader):
+				m.shader = _ro_plain[m.shader]
+			continue
+		if not _ro_plain.has(m.shader):
+			m.shader = _ro_variant(m.shader)
+		# на поверхности _lk_mat — сама земля: в ней окно не нужно
+		m.set_shader_parameter("hole_r", 0.0 if surface and m == _lk_mat else CFG.ro_hole)
+		m.set_shader_parameter("roof", not surface and _ro_roof != null)
+		m.set_shader_parameter("roof_tex", _ro_roof)
+		m.set_shader_parameter("hole_hero", player.global_position - Vector3(0, 0.9, 0))
+		m.set_shader_parameter("hole_eye", cam.global_position)
 
 func _ro_camera(delta: float) -> void:
 	var rdt := delta / maxf(0.05, Engine.time_scale)   # замедление от ударов камеру не тормозит
