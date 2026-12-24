@@ -336,6 +336,9 @@ func _sw_make(_ag: AStarGrid2D, _ends: Dictionary, _from: Vector2i) -> Array[Vec
 func _sw_build() -> void:
 	pass
 
+func _sw_under(_low := false) -> void:
+	pass
+
 func _sw_bare(_no_grass: Image) -> void:
 	pass
 

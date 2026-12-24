@@ -48,7 +48,6 @@ func _surf_roads() -> void:
 	_sw_line = PackedVector2Array()
 	_sw_h = PackedFloat32Array()
 	super()
-	_sw_under(true)
 
 # ───── ГДЕ ПОЛОТНО ─────
 
@@ -737,6 +736,7 @@ func _sw_mats(d: SkywayDef) -> Array:
 	return out
 
 func _sw_build() -> void:
+	_sw_rng.seed = hash("skyway mesh") + int(surf_loc.get("seed", 1))   # после пещеры обломки лежат там же
 	if sw_strips.is_empty():
 		return
 	var d := _sw_def()

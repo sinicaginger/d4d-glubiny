@@ -59,35 +59,48 @@ func _surf_roads() -> void:
 	ag.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	ag.update()
 	var lim := maxf(wd.max_step, 1.0) + 0.01
-	var blocked := func(c: Vector2i) -> bool:
-		return not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or surf_props.has(c)
 	var wn := FastNoiseLite.new()
 	wn.seed = _road_seed
 	wn.frequency = 0.05
 	wn.fractal_octaves = 2
-	for gy in GH:
-		for gx in GW:
-			var g := Vector2i(gx, gy)
-			var c := g * 2
-			var nb := 0
-			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				if blocked.call(c + o):
-					nb += 1
-			if nb >= 2:
-				ag.set_point_solid(g, true)
-				continue
-			var h := _fh(c)
-			var st := 0.0
-			if c.x + 2 < MAP_W: st = maxf(st, absf(_fh(c + Vector2i(2, 0)) - h))
-			if c.y + 2 < MAP_H: st = maxf(st, absf(_fh(c + Vector2i(0, 2)) - h))
-			if c.x >= 2: st = maxf(st, absf(_fh(c - Vector2i(2, 0)) - h))
-			if c.y >= 2: st = maxf(st, absf(_fh(c - Vector2i(0, 2)) - h))
-			st *= 0.5
-			# road_wander: где-то «почва хуже», и дорога делает крюк
-			var ww := wd.road_wander * 5.0 * clampf(0.5 + wn.get_noise_2d(gx, gy) * 1.4, 0.0, 1.0)
-			ag.set_point_weight_scale(g, 1.0 + ww + st * 4.0 + (30.0 if st > lim else 0.0))
-			if st > lim:
-				_road_bad[g] = true
+	# вес каждой точки: −1 — нельзя; считается во всех потоках, в сетку заносится здесь
+	var wparts := _par(GH, func(y0: int, y1: int) -> Array:
+		var o := PackedFloat32Array()
+		var steep: Array[Vector2i] = []
+		for gy in range(y0, y1):
+			for gx in GW:
+				var c := Vector2i(gx, gy) * 2
+				var nb := 0
+				for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+					var cq := c + q
+					if not _walk(cq) or pool_map[_idx(cq.x, cq.y)] == 1 or surf_props.has(cq):
+						nb += 1
+				if nb >= 2:
+					o.append(-1.0)
+					continue
+				var h := _fh(c)
+				var st := 0.0
+				if c.x + 2 < MAP_W: st = maxf(st, absf(_fh(c + Vector2i(2, 0)) - h))
+				if c.y + 2 < MAP_H: st = maxf(st, absf(_fh(c + Vector2i(0, 2)) - h))
+				if c.x >= 2: st = maxf(st, absf(_fh(c - Vector2i(2, 0)) - h))
+				if c.y >= 2: st = maxf(st, absf(_fh(c - Vector2i(0, 2)) - h))
+				st *= 0.5
+				# road_wander: где-то «почва хуже», и дорога делает крюк
+				var ww := wd.road_wander * 5.0 * clampf(0.5 + wn.get_noise_2d(gx, gy) * 1.4, 0.0, 1.0)
+				o.append(1.0 + ww + st * 4.0 + (30.0 if st > lim else 0.0))
+				if st > lim:
+					steep.append(Vector2i(gx, gy))
+		return [o, steep])
+	var gi := 0
+	for part: Array in wparts:
+		for v: float in part[0]:
+			if v < 0.0:
+				ag.set_point_solid(Vector2i(gi % GW, gi / GW), true)
+			else:
+				ag.set_point_weight_scale(Vector2i(gi % GW, gi / GW), v)
+			gi += 1
+		for g: Vector2i in part[1]:
+			_road_bad[g] = true
 	# дома и тоннели — сквозь них дорога не идёт
 	for r: Rect2 in _surf_cut:
 		for y in range(int(r.position.y / (CELL * 2.0)), int(r.end.y / (CELL * 2.0)) + 1):
@@ -244,17 +257,26 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 	hg.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	hg.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	hg.update()
-	for gy in GH:
-		for gx in GW:
-			var g := Vector2i(gx, gy)
-			if ag.is_point_solid(g) or gx < 3 or gy < 3 or gx > GW - 4 or gy > GH - 4:
-				hg.set_point_solid(g, true)
-				continue
-			var c := g * 2
-			var st := 0.0
-			for o: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
-				st = maxf(st, absf(_fh(c + o) - _fh(c)))
-			hg.set_point_weight_scale(g, 1.0 + st * 3.0 + (40.0 if _road_bad.has(g) else 0.0))
+	var wt := _join_f(_par(GH, func(y0: int, y1: int) -> PackedFloat32Array:
+		var o := PackedFloat32Array()
+		for gy in range(y0, y1):
+			for gx in GW:
+				var g := Vector2i(gx, gy)
+				if gx < 3 or gy < 3 or gx > GW - 4 or gy > GH - 4 or ag.is_point_solid(g):
+					o.append(-1.0)
+					continue
+				var c := g * 2
+				var h := _fh(c)
+				var st := 0.0
+				for q: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+					st = maxf(st, absf(_fh(c + q) - h))
+				o.append(1.0 + st * 3.0 + (40.0 if _road_bad.has(g) else 0.0))
+		return o))
+	for i in wt.size():
+		if wt[i] < 0.0:
+			hg.set_point_solid(Vector2i(i % GW, i / GW), true)
+		else:
+			hg.set_point_weight_scale(Vector2i(i % GW, i / GW), wt[i])
 	var keep := func(c: Vector2i, r: int, w: float) -> void:
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
@@ -314,11 +336,11 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 		if ag.is_in_boundsv(g) and not ag.is_point_solid(g):
 			out.append(g)
 	# высоты клеток — по насыпи
-	for y in MAP_H:
-		for x in MAP_W:
-			if surf_road[y * MAP_W + x] == 1:
-				var fc := _cc(Vector2i(x, y))
-				floor_h[y * MAP_W + x] = _surf_raw(fc.x, fc.z)
+	var ri := surf_road.find(1)
+	while ri >= 0:
+		var fc := _cc(Vector2i(ri % MAP_W, ri / MAP_W))
+		floor_h[ri] = _surf_raw(fc.x, fc.z)
+		ri = surf_road.find(1, ri + 1)
 	print("Шоссе: ", int(float(pts.size()) * HM_RES), " м")
 	return out
 
@@ -380,13 +402,27 @@ func _highway_dist(c: Vector2i) -> float:
 		return INF
 	var w := MAP_W / 4 + 1
 	if _hw_map.is_empty():   # считаем один раз, по квадратам 8×8 м
-		_hw_map.resize(w * (MAP_H / 4 + 1))
-		for i in _hw_map.size():
-			var p := (Vector2(i % w, i / w) * 4.0 + Vector2(2, 2)) * CELL
-			var d := INF
-			for q: Vector2 in _hw_dots:
-				d = minf(d, q.distance_squared_to(p))
-			_hw_map[i] = sqrt(d) / CELL
+		var gap := 0.1   # самое большое расстояние между соседними точками
+		for i in range(1, _hw_dots.size()):
+			gap = maxf(gap, _hw_dots[i].distance_to(_hw_dots[i - 1]))
+		gap *= 1.01
+		_hw_map = _join_f(_par(MAP_H / 4 + 1, func(y0: int, y1: int) -> PackedFloat32Array:
+			var o := PackedFloat32Array()
+			var n := _hw_dots.size()
+			for i in range(y0 * w, y1 * w):
+				var p := (Vector2(i % w, i / w) * 4.0 + Vector2(2, 2)) * CELL
+				var d := INF
+				var r := INF
+				var k := 0
+				while k < n:
+					var d2 := _hw_dots[k].distance_squared_to(p)
+					if d2 < d:
+						d = d2
+						r = sqrt(d)
+					# до точки ещё далеко — ближайшие за ней тоже дальше найденного: перепрыгиваем
+					k += maxi(1, int((sqrt(d2) - r) / gap))
+				o.append(r / CELL)
+			return o))
 	return _hw_map[clampi(c.y / 4, 0, MAP_H / 4) * w + clampi(c.x / 4, 0, MAP_W / 4)]
 
 # обочина шоссе свободна: ни деревьев, ни камней (зовётся после заправок — их площадки у самой дороги)

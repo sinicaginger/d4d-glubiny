@@ -635,6 +635,8 @@ func _find_interact() -> Dictionary:
 	var look := _look_flat()
 	var pp := player.global_position
 	for it: Dictionary in interacts:
+		if absf((it["pos"] as Vector3).x - pp.x) > 8.0:
+			continue
 		var k: String = it["kind"]
 		if (k == "chest" and bool(it["open"])) or (k == "altar" and bool(it["taken"])) or bool(it.get("used", false)):
 			continue

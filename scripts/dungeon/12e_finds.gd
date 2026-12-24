@@ -894,6 +894,8 @@ func _find_use(it: Dictionary) -> void:
 		5: _view_use(f)
 		6: _spring_use()
 
+var _finds_near: Array = []
+
 func _finds_tick(delta: float) -> void:
 	if not _surf_on or not _wdef().on_finds:
 		return
@@ -908,8 +910,11 @@ func _finds_tick(delta: float) -> void:
 		for m: Array in _find_mats:
 			var c: Color = m[1]
 			(m[0] as StandardMaterial3D).albedo_color = Color(c.r * br, c.g * br, c.b * br, c.a)
-	for f: Dictionary in finds.duplicate():
-		if bool(f["done"]):
+	if slow:   # рядом — только они и живут; остальные ждут (на большой карте находок сотни)
+		_finds_near = finds.filter(func(f: Dictionary) -> bool:
+			return absf((f["pos"] as Vector3).x - pp.x) < 160.0 and absf((f["pos"] as Vector3).z - pp.z) < 160.0)
+	for f: Dictionary in _finds_near.duplicate():
+		if bool(f["done"]) or not is_instance_valid(f["node"]):
 			continue
 		var d: FindDef = f["def"]
 		var dist := Vector2(pp.x - (f["pos"] as Vector3).x, pp.z - (f["pos"] as Vector3).z).length()
