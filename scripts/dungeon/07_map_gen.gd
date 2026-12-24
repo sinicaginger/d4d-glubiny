@@ -1482,10 +1482,12 @@ func _rand_cell_in(f: Dictionary) -> Vector2i:
 
 # куда целится игрок: от первого лица — взгляд камеры; при свободной камере от третьего лица — луч из камеры
 # в точку под прицелом, направление считается от глаз героя (иначе выстрел уходит вбок или назад)
-func _aim_dir() -> Vector3:
+func _aim_dir(exact := false) -> Vector3:
 	if _lock_valid():
 		return (_lock_point() - _eye()).normalized()   # захват цели: прямо во врага
-	if not (tp_on and CFG.tp_orbit):
+	if _ro_on():
+		return _ro_aim(exact)   # камера как в Ragnarok: к курсору
+	if not _orbit_on():
 		return -cam.global_transform.basis.z
 	var d := -(Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)).z
 	var from := orb_pos if orb_pos != Vector3.ZERO else _eye()

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/10_enemies.gd"
+extends "res://scripts/dungeon/10b_ro_camera.gd"
 # ГЛУБИНЫ · подземелье · атака, снаряды, добыча, взаимодействие
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -7,8 +7,8 @@ extends "res://scripts/dungeon/10_enemies.gd"
 func _attack() -> void:
 	if attack_cd > 0.0 or blocking or guard_break > 0.0:
 		return
-	if tp_on and CFG.tp_orbit and CFG.tp_face_on_attack:
-		player.rotation.y = orb_yaw   # свободная камера: бьём туда, куда смотрит камера
+	if _orbit_on() and (CFG.tp_face_on_attack or ro_on):
+		player.rotation.y = _face_yaw()   # свободная камера: бьём туда, куда смотрит камера
 		face_t = 0.6   # и ещё немного держим этот разворот (иначе на бегу герой отворачивается до удара)
 	# в руке не оружие: зелье — выпить, бомба — бросить, верёвка — спустить
 	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
