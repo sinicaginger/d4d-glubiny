@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Бесшовные текстуры гладкой земли: sprites/ground/{grass,dirt,sand,rock,rock_n}.png
+"""Бесшовные текстуры гладкой земли: sprites/ground/{grass,dirt,sand,rock,rock_n,asphalt}.png
 Запуск из корня проекта: python3 tools/ground_textures.py (нужны numpy и Pillow).
 Свои картинки можно просто положить вместо этих или выбрать в config/ground.tres."""
 import os
@@ -138,9 +138,21 @@ def rock():
     save("rock_n", np.stack([-gx / l, gy / l, 1 / l], -1) * 0.5 + 0.5)
 
 
+def asphalt():
+    # щебёнка в битуме: мелкое светлое и тёмное зерно, старое, выгоревшее
+    h, c = pebbles(S, 5200, 1.2, 3.4, 21)
+    b = fbm(S, 4, 5, 0.6, seed=22)
+    f = fbm(S, 110, 2, 0.9, seed=23)
+    base = np.array([0.31, 0.31, 0.315])[None, None] * (1 + 0.05 * b + 0.07 * f)[..., None]
+    st = np.array([0.40, 0.395, 0.385])[None, None] * (1 + 0.28 * c)[..., None]
+    m = np.clip(h * 3 - 1.0, 0, 1)[..., None] * 0.75
+    save("asphalt", (base * (1 - m) + st * m) * lit(h * 1.2, 0.3)[..., None])
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     grass()
     dirt()
     sand()
     rock()
+    asphalt()

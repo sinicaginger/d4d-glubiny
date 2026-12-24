@@ -9,17 +9,18 @@ uniform sampler2DArray rock_nrm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D layer_map : filter_nearest, repeat_disable;
 uniform vec4 ground_par[32];   // x — метров на картинку, y — свой цвет картинки, z — 1: луг (пятна), 0: голая земля
 uniform vec4 rock_par[32];
-uniform sampler2D road_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// картинки дорог — стопкой: слой = вид дороги
+uniform sampler2DArray road_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D road_nrm : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray road_nrm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D sand_nrm : filter_linear_mipmap, repeat_enable;
 uniform bool bumpy = false;    // есть ли карты нормалей у травы, дороги или песка
-uniform float road_size = 2.5;
 uniform float sand_size = 3.0;
-uniform float road_own_color = 0.35;
 uniform float sand_own_color = 0.35;
-uniform vec3 road_color : source_color;
-uniform vec3 road_tint : source_color = vec3(1.0);
+uniform vec4 road_col[16];    // rgb — цвет, a — свой цвет картинки
+uniform vec4 road_tints[16];   // a — трещины
+uniform vec4 road_line[16];    // rgb — середина, a — насколько видна разметка
+uniform vec4 road_line2[16];   // rgb — линии по краям
 uniform vec3 sand_tint : source_color = vec3(1.0);
 uniform vec3 rock_tint : source_color = vec3(1.0);
 uniform sampler2D beach : source_color, filter_linear, repeat_disable;   // цвет берега по биомам
@@ -44,6 +45,13 @@ void vertex() {
 // рисунок картинки поверх нужного цвета: средний цвет картинки — её самый мелкий мип
 vec3 tint(vec3 px, vec3 mean, vec3 col, float own) {
 	return mix(col * px / max(mean, vec3(0.01)), px, own);
+}
+
+vec3 road_layer(int k, vec2 p, vec2 dx, vec2 dy, out vec3 bump) {
+	float size = road_rut_par[k].w;
+	vec3 q = vec3(p / size, float(k));
+	bump = bumpy ? textureGrad(road_nrm, q, dx / size, dy / size).xyz * 2.0 - 1.0 : vec3(0.0, 0.0, 1.0);
+	return tint(textureGrad(road_tex, q, dx / size, dy / size).rgb, textureLod(road_tex, vec3(0.5, 0.5, float(k)), 12.0).rgb, road_col[k].rgb, road_col[k].a) * road_tints[k].rgb;
 }
 
 // земля биома: слой номер l. dx, dy — производные места: так мипы верны и внутри ветвлений
@@ -125,13 +133,38 @@ void fragment() {
 				bump = mix(bump, textureGrad(sand_nrm, p / sand_size, dx / sand_size, dy / sand_size).xyz * 2.0 - 1.0, sand);
 			}
 		}
-		float road = road_at(p) * (1.0 - sand);
+		// вид дороги меняется пятнами: место чуть сдвинуто шумом
+		int rk = road_kind(p + nz * 0.8);
+		float rut;
+		float road = road_bare(p, rk, texture(noise_t, p / 7.0).r - 0.5, texture(noise_t, p / 1.9).r - 0.5, rut) * (1.0 - sand);
 		if (road > 0.01) {
-			vec3 r = textureGrad(road_tex, p / road_size, dx / road_size, dy / road_size).rgb;
-			g = mix(g, tint(r, textureLod(road_tex, vec2(0.5), 12.0).rgb, road_color, road_own_color) * road_tint, road);
-			if (bumpy) {
-				bump = mix(bump, textureGrad(road_nrm, p / road_size, dx / road_size, dy / road_size).xyz * 2.0 - 1.0, road);
+			vec3 rb;
+			vec3 r = road_layer(rk, p, dx, dy, rb);
+			r *= 1.0 - 0.5 * rut;
+			float cr = road_tints[rk].a;
+			float ln = road_line[rk].a;
+			if (cr > 0.0 || ln > 0.0) {
+				vec4 rm = textureLod(roads, (p + 0.25) / road_px.x, 0.0);
+				float side = (rm.r * 255.0 - 128.0) / 32.0;
+				float mid = rm.b * 255.0 / 32.0 - 4.0;
+				float px = max(length(dx), length(dy));
+				float worn = texture(noise_t, p / 1.3).r;
+				float fade = 1.0 / (1.0 + px * 6.0);
+				// заплаты и пятна, потом трещины: тонкие изломанные линии по шуму
+				r *= 1.0 + 0.45 * cr * (texture(noise_t, p / 19.0).r - 0.5);
+				float c1 = abs(texture(noise_t, p / 13.0).r - 0.5 + (worn - 0.5) * 0.05);
+				float c2 = abs(texture(noise_t, p.yx / 6.0 + 0.3).r - 0.47);
+				float ck = (1.0 - smoothstep(0.0, 0.012 + px * 0.05, c1)) + (1.0 - smoothstep(0.0, 0.014 + px * 0.05, c2)) * smoothstep(0.45, 0.6, texture(noise_t, p / 31.0).r);
+				r *= 1.0 - 0.75 * min(ck, 1.0) * cr * fade;
+				float keep = ln * smoothstep(0.62 - ln * 0.5, 0.78 - ln * 0.5, worn);
+				float w = 0.07 + px * 0.5;
+				float center = (1.0 - smoothstep(w, w + 0.03 + px, abs(mid))) * smoothstep(0.5, 0.56, rm.a) * step(2.0, side);
+				float brim = 1.0 - smoothstep(0.05 + px * 0.3, 0.09 + px, abs(side - 0.45));
+				r = mix(r, road_line[rk].rgb, center * keep * 0.07 / w);
+				r = mix(r, road_line2[rk].rgb, brim * keep * 0.8);
 			}
+			g = mix(g, r, road);
+			bump = mix(bump, rb, road);
 		}
 		col = g;
 		nn = normalize(n + vec3(bump.x, 0.0, -bump.y) * ground_bumps * (1.0 - rock));

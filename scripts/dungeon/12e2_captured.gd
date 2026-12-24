@@ -90,12 +90,15 @@ func _cap_spot(d: CapturedDef, rng: RandomNumberGenerator) -> Vector2i:
 		if not ok or lo < _wdef().water_level + 0.8:
 			continue
 		# чем ровнее, тем лучше: меньше насыпь
-		if hi - lo < bd:
-			bd = hi - lo
+		# шоссе: вышку видно с дороги, но двор не у самой обочины
+		var off := _highway_dist(c) if _wdef().captured_by_highway else INF
+		var sc := hi - lo + (clampf((off - 32.0) * 0.4, 0.0, 6.0) if off < INF else 0.0)
+		if hi - lo < 9.0 and sc < bd:
+			bd = sc
 			best = c
 			if bd < 1.5:
 				break
-	return best if bd < 9.0 else Vector2i(-1, -1)
+	return best
 
 func _cap_cell(p: Dictionary, q: Vector2i) -> Vector2i:
 	return (p["cell"] as Vector2i) + (p["ci"] as Vector2i) * q.x + (p["cj"] as Vector2i) * q.y

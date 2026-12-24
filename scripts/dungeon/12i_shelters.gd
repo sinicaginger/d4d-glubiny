@@ -74,7 +74,7 @@ func _surf_car_spawn() -> void:
 # клетки из сохранения, если мир тот же и они ещё годятся; иначе — новые
 func _ways_get(key: String, n: int, ok: Callable, make: Callable) -> Array:
 	var all: Dictionary = sv.get("ways", {})
-	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().way_off])
+	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().way_off, _wdef().highway])
 	var was: Dictionary = all.get(key, {})
 	if String(was.get("sig", "")) == sig:
 		var old: Array = (was["at"] as Array).map(func(a: Array) -> Vector2i: return Vector2i(int(a[0]), int(a[1])))
@@ -90,6 +90,8 @@ func _shelter_ok(c: Vector2i) -> bool:
 
 # другие места рядом: сколько клеток им оставить
 func _way_clear(c: Vector2i, wide: bool) -> bool:
+	if _highway_dist(c) * CELL < _wdef().highway_quiet:
+		return false
 	for m: Dictionary in surf_marks:
 		var r := 6.0
 		match String(m["kind"]):
