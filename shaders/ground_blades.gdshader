@@ -7,7 +7,7 @@ render_mode cull_disabled, skip_vertex_transform;
 uniform sampler2D heights : filter_nearest, repeat_disable;   // высоты земли, шаг 0.5 м
 uniform sampler2D no_grass : filter_linear, repeat_disable;   // 1 — пол домов и пещер
 uniform sampler2D blade_map : source_color, filter_linear, repeat_disable;   // цвет травинок биома, a — высота / 4
-uniform float amount = 1.0;        // окно «Графика» → «Трава и цветы»
+uniform float amount = 1.0;        // окно «Настройки» → «Трава и цветы»
 uniform float far_m = 56.0;
 uniform float full_distance = 9.0;
 uniform float thinning = 1.25;

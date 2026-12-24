@@ -1,5 +1,5 @@
 extends Node
-# ГРАФИКА (автозагрузка «Gfx»): то, что игрок выбрал в окне «Графика» (scenes/ui/graphics_panel.tscn), и применение на ходу.
+# ГРАФИКА (автозагрузка «Gfx»): то, что игрок выбрал в окне «Настройки» (scenes/ui/settings_panel.tscn), и применение на ходу.
 # Хранится в общем сохранении: Game.sv["gfx"] — только то, что отличается от «Как задумано».
 # Пусто — картинка ровно по game_config.tres и world.tres. Ступени и готовые наборы — config/graphics.tres.
 # Землю, деревья, облака и окружение перестраивает подземелье по сигналу changed (07f_surface.gd → _gfx_changed).
@@ -43,7 +43,7 @@ func base(key: String) -> Variant:
 	return 2   # shadows, detail, clouds: полная ступень
 
 ## Вид мира — не нагрузка: в готовые наборы не входит, поэтому этих ключей нет в KEYS.
-## Галочка одна — в файле config: smooth в ground.tres, real в real_look.tres. При запуске из редактора окно «Графика»
+## Галочка одна — в файле config: smooth в ground.tres, real в real_look.tres. При запуске из редактора окно «Настройки»
 ## пишет прямо в файл, и инспектор показывает то же самое; в собранной игре файл не изменить, поэтому там выбор игрока
 ## хранится в сохранении.
 const LOOKS := {"ground": ["res://config/ground.tres", "smooth"], "real": ["res://config/real_look.tres", "real"]}

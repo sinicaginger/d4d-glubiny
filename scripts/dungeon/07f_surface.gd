@@ -142,7 +142,7 @@ func _build_surface() -> void:
 	_lk_prepare()
 	_surf_relief_prep()
 	_rl_begin()   # реалистичные деревья вместо кубиков? (config/real_look.tres)
-	_sg_begin()   # гладкая земля вместо кубиков? (окно «Графика»)
+	_sg_begin()   # гладкая земля вместо кубиков? (окно «Настройки»)
 	_surf_cut = []
 	surf_marks.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
@@ -2257,7 +2257,7 @@ class SBuf:
 func _surf_level(d: int) -> int:
 	return _surf_lvl(Gfx.ground(_wdef()), d)
 
-# g — подробность в кусках: lod_near, lod_mid, lod_far (world.tres, а в окне «Графика» её можно снизить)
+# g — подробность в кусках: lod_near, lod_mid, lod_far (world.tres, а в окне «Настройки» её можно снизить)
 func _surf_lvl(g: Vector4i, d: int) -> int:
 	if d <= g.x:
 		return 1
@@ -2867,7 +2867,7 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				var f := float(hv) / 1000.0
 				if f < b.flowers:
 					if f >= b.flowers * Gfx.grass:
-						continue   # окно «Графика» → трава и цветы
+						continue   # окно «Настройки» → трава и цветы
 					var p := Vector3(px, h, pz)
 					sb.box(p + Vector3(-vs * 0.15, 0, -vs * 0.15), p + Vector3(vs * 0.15, vs * 1.4, vs * 0.15), b.grass_color.darkened(0.25))
 					var pc := fc if hv % 5 != 0 else wd.flower_color_2

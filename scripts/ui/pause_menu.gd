@@ -13,15 +13,13 @@ func _ready() -> void:
 	%Resume.pressed.connect(func() -> void: resumed.emit())
 	%Inventory.pressed.connect(func() -> void: inventory_requested.emit())
 	%Help.pressed.connect(func() -> void: _sub(%HelpPanel))
-	%Settings.pressed.connect(func() -> void: _sub(%SettingsPanel))
-	%Graphics.pressed.connect(func() -> void:
-		_sub(%GraphicsPanel)
+	%Settings.pressed.connect(func() -> void:
+		_sub(%SettingsPanel)
 		_backdrop(false))   # игра видна сбоку: сразу понятно, что меняется
 	%Leave.pressed.connect(func() -> void: leave_requested.emit())
 	%MainMenu.pressed.connect(func() -> void: menu_requested.emit())
 	%HelpPanel.closed.connect(_main)
 	%SettingsPanel.closed.connect(_main)
-	%GraphicsPanel.closed.connect(_main)
 	visibility_changed.connect(func() -> void:
 		if visible:
 			_main())
@@ -32,7 +30,7 @@ func open(info := "") -> void:
 	show()
 
 func is_sub_open() -> bool:
-	return %HelpPanel.visible or %SettingsPanel.visible or %GraphicsPanel.visible
+	return %HelpPanel.visible or %SettingsPanel.visible
 
 func back() -> void:
 	if is_sub_open():
@@ -53,7 +51,6 @@ func _backdrop(on: bool) -> void:
 
 func _main() -> void:
 	_backdrop(true)
-	%GraphicsPanel.hide()
 	%HelpPanel.hide()
 	%SettingsPanel.hide()
 	%Box.show()
