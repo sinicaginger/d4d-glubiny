@@ -193,6 +193,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Гладкая земля и трава"
 
+[node name="Real" type="CheckButton" parent="Margin/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Реалистичные деревья"
+
 [node name="Glow" type="CheckButton" parent="Margin/Panel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
