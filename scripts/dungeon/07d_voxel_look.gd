@@ -97,6 +97,7 @@ shader_type spatial;
 // обратные стороны тоже рисуются: в щель между кубиками (пиксель на стыке граней) видна тёмная изнанка
 // соседнего кубика, а не яркий фиолетовый туман за стеной — те самые «фиолетовые точки»
 render_mode cull_disabled;
+#include "res://shaders/blight.gdshaderinc"
 uniform sampler2D tex : filter_nearest, repeat_enable;
 uniform float cell = 4.0;
 uniform float edge = 0.0;   // ровная сетка: тёмные грани между кубами
@@ -119,6 +120,7 @@ void fragment() {
 		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
 		ALBEDO *= mix(1.0, 0.6 + 0.4 * smoothstep(0.0, 0.06, e), edge);
 	}
+	ALBEDO = blighted(ALBEDO, wpos.xz);
 	ROUGHNESS = 0.95;
 	if (!FRONT_FACING) {
 		ALBEDO *= 0.25;

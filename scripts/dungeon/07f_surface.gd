@@ -161,6 +161,8 @@ func _build_surface() -> void:
 		_surf_roads()
 		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
+	if not mb:
+		call("_surf_captured")   # захваченные места (12e2_captured.gd, config/captured): ровняют землю и занимают двор до деревьев
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
@@ -180,6 +182,7 @@ func _build_surface() -> void:
 	_surf_build_all(start_cell)
 	if not mb:
 		_surf_mobs()
+		call("_captured_people")
 		_surf_pois()
 		_surf_landmarks()
 		_surf_field_bosses()
@@ -2459,7 +2462,7 @@ func _hot_dir_files() -> Array:
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
-	for dir: String in ["res://config/finds/", "res://config/shelters/"]:   # находки (12e_finds.gd) и приюты (12i_shelters.gd)
+	for dir: String in ["res://config/finds/", "res://config/shelters/", "res://config/captured/"]:   # находки, приюты, захваченные места
 		if DirAccess.dir_exists_absolute(dir):
 			for f: String in DirAccess.get_files_at(dir):
 				if f.ends_with(".tres"):
@@ -3159,7 +3162,7 @@ func _npc_make(role: String, p: Vector3, face: Vector3, rng: RandomNumberGenerat
 	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
-	var n := {"id": role + str(village_npcs.size()), "name": nm, "role": role, "title": title, "kinds": r["kinds"], "node": root,
+	var n := {"id": role + str(village_npcs.size()), "name": nm, "role": role, "title": title, "kinds": call("_npc_kinds", role, r["kinds"]), "node": root,
 		"model": model, "pos": p, "female": female, "hello": r["hello"], "face": face}
 	village_npcs.append(n)
 	return n
@@ -4664,6 +4667,9 @@ func _busy_cells() -> Array:
 		out.append(vz["cell"])
 	if tower_cell.x >= 0:
 		out.append(tower_cell)
+	for m: Dictionary in surf_marks:
+		if String(m["kind"]) == "fuel":   # у заправки не заведётся босс
+			out.append(m["cell"])
 	return out
 
 func _surf_far_villages() -> void:

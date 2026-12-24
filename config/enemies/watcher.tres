@@ -1,0 +1,120 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("1")
+title = "корпус"
+pos = Vector3(0, 0.56, 0)
+size = Vector3(0.26, 0.3, 0.24)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("1")
+title = "пояс"
+role = 1
+pos = Vector3(0, 0.42, 0)
+size = Vector3(0.3, 0.05, 0.28)
+color = 2
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("1")
+title = "голова"
+role = 2
+pos = Vector3(0, 0.82, 0.02)
+size = Vector3(0.36, 0.2, 0.28)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("1")
+title = "глаз"
+role = 2
+pos = Vector3(0, 0.82, 0.17)
+size = Vector3(0.2, 0.13, 0.06)
+color = 3
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("1")
+title = "козырёк"
+role = 2
+pos = Vector3(0, 0.93, 0.06)
+size = Vector3(0.4, 0.03, 0.34)
+color = 2
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("1")
+title = "антенна"
+kind = 2
+role = 1
+pos = Vector3(-0.1, 0.9, -0.08)
+to = Vector3(-0.14, 1.0, -0.12)
+thick = 0.03
+thick_end = 0.03
+color = 2
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("1")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.09, 0.42, 0)
+to = Vector3(0.13, 0, 0.04)
+thick = 0.09
+thick_end = 0.07
+color = 1
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("1")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(-0.09, 0.42, 0)
+to = Vector3(-0.13, 0, 0.04)
+thick = 0.09
+thick_end = 0.07
+color = 1
+phase = 0.5
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("1")
+title = "рука"
+kind = 2
+role = 4
+pos = Vector3(0.17, 0.66, 0)
+to = Vector3(0.21, 0.34, 0.08)
+thick = 0.07
+thick_end = 0.06
+color = 1
+mirror = true
+swing = 0.6
+
+[resource]
+script = ExtResource("2")
+id = "watcher"
+title = "Наблюдатель"
+hp = 30.0
+damage = 6.0
+speed = 2.6
+reach = 11.0
+windup = 0.7
+armor = 0.15
+xp = 14
+gold = 6
+ai = "ranged"
+poise = 0.2
+dodge = 0.0
+opens_doors = false
+keep_distance = 6.0
+shot_speed = 12.0
+shot_size = 0.7
+shot_color = Color(0.7, 0.9, 1, 1)
+shot_effect = "slow"
+threat = 3
+model_body = Color(0.42, 0.45, 0.48, 1)
+model_belly = Color(0.24, 0.25, 0.28, 1)
+model_accent = Color(0.62, 0.4, 0.13, 1)
+model_eyes = Color(0.75, 0.95, 1, 1)
+model_height = 2.2
+model_voxels = 26
+model3d = 9
+model_parts = Array[ExtResource("1")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
+model_auto_colors = false

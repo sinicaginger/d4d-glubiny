@@ -169,7 +169,7 @@ void fragment() {
 		vec3 d = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
 		nn = normalize(nn + d * rock_bumps * rock);
 	}
-	ALBEDO = col;
+	ALBEDO = blighted(col, wp.xz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = rough;
 	SPECULAR = 0.25;

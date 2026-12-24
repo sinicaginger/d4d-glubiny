@@ -2,6 +2,8 @@ shader_type spatial;
 // Листва реалистичных деревьев (scripts/common/real_mesh.gd): веточки-картинки с прозрачностью.
 // COLOR — цвет породы, a — затенение; UV2.x — насколько веточку треплет ветер, UV2.y — её случайное число
 render_mode cull_disabled;
+#include "res://shaders/blight.gdshaderinc"
+varying vec2 bl_xz;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float own_color = 0.0;
@@ -13,6 +15,7 @@ uniform float wind_speed = 1.0;
 varying vec3 nrm;
 
 void vertex() {
+	bl_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	vec3 org = MODEL_MATRIX[3].xyz;
 	float t = TIME * wind_speed;
 	float ph = org.x * 0.13 + org.z * 0.17;
@@ -35,6 +38,7 @@ void fragment() {
 	// COLOR — sRGB; серая картинка: 0.5 (в линейном виде 0.214) — ровно цвет породы
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	ALBEDO = mix(base * c.rgb / 0.214, c.rgb, own_color) * tint.rgb * COLOR.a;
+	ALBEDO = blighted(ALBEDO, bl_xz);
 	// нормаль от середины кроны, одна для обеих сторон листа
 	NORMAL = normalize(nrm);
 	BACKLIGHT = ALBEDO * glow;

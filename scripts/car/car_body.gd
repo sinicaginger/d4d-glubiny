@@ -60,6 +60,7 @@ func setup(d: CarDef) -> void:
 		_shapes()
 	mass = d.mass
 	gravity_scale = d.gravity
+	collision_mask |= 64   # сетчатые заборы захваченных мест
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, d.mass_height - 0.4 * d.stable, 0.0)
 	var size := Vector3(0.6, 1.1, 2.1) if moto else Vector3(1.6, 1.0, 3.3)

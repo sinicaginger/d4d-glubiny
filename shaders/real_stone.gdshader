@@ -1,6 +1,8 @@
 shader_type spatial;
 // Реалистичный камень: картинка ложится с трёх сторон, сверху мох.
 // COLOR — цвет камня (уже с затенением), a — сколько мха; UV и UV2.x — цвет мха
+#include "res://shaders/blight.gdshaderinc"
+varying vec2 bl_xz;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D moss : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -16,6 +18,7 @@ varying vec3 shift;
 varying mat3 nm;
 
 void vertex() {
+	bl_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	// у копий одного камня картинка сдвинута по-разному
 	shift = fract(MODEL_MATRIX[3].xyz * 0.137) * 7.0;
 	pos = VERTEX;
@@ -44,6 +47,7 @@ void fragment() {
 	m *= step(0.01, COLOR.a);
 	vec3 mc = pow(vec3(UV, UV2.x), vec3(2.2)) * texture(moss, (pos.xz + shift.xz) / moss_size).rgb / moss_mean;
 	ALBEDO = mix(col, mc, m);
+	ALBEDO = blighted(ALBEDO, bl_xz);
 	n = mix(n, normalize(nl) + bump * 0.2, m);
 	NORMAL = normalize(nm * n);
 	ROUGHNESS = mix(0.85, 1.0, m);
