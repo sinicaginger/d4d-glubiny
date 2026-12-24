@@ -24,10 +24,15 @@ extends Node3D
 	set(v):
 		biome = v
 		_dirty = true
+@export var real := false:                         ## показать реалистичный вид (config/real_look.tres) вместо кубиков
+	set(v):
+		real = v
+		_dirty = true
 @export var rebuild := false:
 	set(v):
 		_dirty = true
 
+const REAL := "res://config/real_look.tres"
 var _dirty := true
 var _sig := 0
 var _t := 0.0
@@ -44,8 +49,8 @@ func _process(delta: float) -> void:
 		_build()
 
 func _signature() -> int:
-	var arr := [count, seed]
-	for r: Resource in [rock, plant, biome]:
+	var arr := [count, seed, real]
+	for r: Resource in [rock, plant, biome, load(REAL) if real else null]:
 		if r == null:
 			arr.append(0)
 			continue
@@ -88,15 +93,18 @@ func _build() -> void:
 	mat.vertex_color_is_srgb = true
 	var t0 := Time.get_ticks_msec()
 	var info := ""
+	var kit := RealMesh.new(load(REAL) as RealLookDef) if real else null
 	if rock != null:
 		var b := _biome()
 		var step := maxf(rock.size.y * (1.0 + rock.piece_spread), 3.0) + 1.5
 		for i in count:
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash("rock-preview") + seed * 1000 + i
+			var make := func(vs: float) -> VoxGrid:
+				var rng := RandomNumberGenerator.new()
+				rng.seed = hash("rock-preview") + seed * 1000 + i
+				return RockGen.build(rock, rng, vs)
+			var cols := RockGen.colors(rock, b.cliff_color, b.grass_color)
 			var mi := MeshInstance3D.new()
-			var vg := RockGen.build(rock, rng, _look() * float(_prop_voxel()))
-			mi.mesh = vg.mesh(RockGen.colors(rock, b.cliff_color, b.grass_color), mat, rock.shade)
+			mi.mesh = kit.rock(rock, make, cols) if kit != null else (make.call(_look() * float(_prop_voxel())) as VoxGrid).mesh(cols, mat, rock.shade)
 			mi.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 0)
 			holder.add_child(mi)
 		info = rock.title
@@ -105,9 +113,8 @@ func _build() -> void:
 		for i in count:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("plant-preview") + seed * 1000 + i
-			var vg := PlantGen.build(plant, rng, _look())
 			var mi := MeshInstance3D.new()
-			mi.mesh = vg.mesh(PlantGen.colors(plant), mat, 0.1)
+			mi.mesh = RealPlant.build(plant, rng, kit) if kit != null else PlantGen.build(plant, rng, _look()).mesh(PlantGen.colors(plant), mat, 0.1)
 			mi.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 6.0 if rock != null else 0.0)
 			holder.add_child(mi)
 		info += ("  ·  " if info != "" else "") + plant.title

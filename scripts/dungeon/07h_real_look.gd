@@ -1,5 +1,5 @@
 extends "res://scripts/dungeon/07g_smooth_ground.gd"
-# ГЛУБИНЫ · РЕАЛИСТИЧНЫЙ ВИД надмира: деревья не из кубиков, а с корой и листвой.
+# ГЛУБИНЫ · РЕАЛИСТИЧНЫЙ ВИД надмира: деревья с корой и листвой, гладкие камни — вместо кубиков.
 # Галочка (real) и настройки — res://config/real_look.tres (RealLookDef); та же галочка — в окне «Графика» (Gfx, ключ real).
 # Меши собирает RealMesh (scripts/common/real_mesh.gd). Где что стоит, размеры и столкновения — те же, что у кубиков:
 # при переключении в уже расставленных копиях (MultiMesh) меняется только меш.
@@ -15,6 +15,12 @@ var _rl_t := 0.0
 func _rl_trees_on() -> bool:
 	return _rl_on and rl_def.trees
 
+func _rl_plants_on() -> bool:
+	return _rl_on and rl_def.plants
+
+func _rl_rocks_on() -> bool:
+	return _rl_on and rl_def.rocks
+
 # начало сборки мира
 func _rl_begin() -> void:
 	if rl_def == null:
@@ -26,7 +32,7 @@ func _rl_begin() -> void:
 	elif _rl_changed():
 		_rl_reload()
 	_rl_on = bool(Gfx.value("real"))
-	_rl_trees.clear()
+	_rl_items.clear()
 
 func _rl_time() -> int:
 	return int(FileAccess.get_modified_time(RL_CONFIG)) if OS.has_feature("editor") else 0
@@ -58,13 +64,165 @@ func _rl_reload() -> bool:
 func _rl_tree_pair(tg: TreeGen, cl: Array, far: bool) -> Array:
 	return rl_kit.tree(tg, cl[0], cl[1], cl[2], far)
 
+func _rl_rock(rd: RockDef, make: Callable, cols: Array) -> ArrayMesh:
+	return rl_kit.rock(rd, make, cols)
+
+# простой валун биома (boulder_chance)
+func _rl_boulder(rad: Vector3, stone: Color, moss: Color) -> ArrayMesh:
+	var vg := VoxGrid.new()
+	var s := maxf(rad.x, rad.z) * 2.0 / float(rl_def.rock_detail)
+	vg.setup(maxf(rad.x, rad.z) + s, rad.y * 1.4 + s, rad.y * 0.6 + s, s)
+	# не шар: основная глыба, плечо сбоку и срезанная макушка
+	vg.blob(Vector3(0, rad.y * 0.25, 0), rad * Vector3(0.95, 0.85, 0.95), 1)
+	vg.blob(Vector3(rad.x * 0.35, rad.y * 0.55, -rad.z * 0.2), rad * Vector3(0.6, 0.6, 0.7), 1)
+	vg.blob(Vector3(-rad.x * 0.4, rad.y * 0.1, rad.z * 0.35), rad * Vector3(0.6, 0.55, 0.6), 1)
+	return rl_kit.stone(vg, [Color.BLACK, stone, stone.darkened(0.15), moss])
+
+# ───── ВХОД В ПЕЩЕРУ ─────
+
+const CAVE_STEP := 0.25   # подробность скалы над входом, м
+
+# гладкая скала с тоннелем вместо столбиков. Только вместе с гладкой землёй: снаружи на скале лежит её материал.
+# again — собрать заново (поменялись настройки камней)
+func _rl_caves(again := false) -> void:
+	var on := sg_on and _rl_rocks_on()
+	for cv: Dictionary in surf_caves:
+		if again and is_instance_valid(cv.get("real")):
+			(cv["real"] as Node3D).queue_free()
+			cv.erase("real")
+		if on and not cv.has("real"):
+			cv["real"] = _rl_cave(cv)
+			world_root.add_child(cv["real"])
+		if is_instance_valid(cv.get("real")):
+			(cv["real"] as Node3D).visible = on
+		for mi: Variant in (cv["arch"] as Array) + [cv["skin"]]:
+			if is_instance_valid(mi):
+				(mi as MeshInstance3D).visible = not on
+
+# плотность скалы в узлах сетки: под верхом скалы (карта высот до того, как прорубили тоннель) и вне тоннеля — камень
+func _rl_cave(cv: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var m: Vector3 = cv["mouth"]
+	var fw: Vector3 = cv["fw"]
+	var sd: Vector3 = cv["sd"]
+	var hw: float = cv["hw"]
+	var ht: float = cv["ht"]
+	var stone: Color = cv["stone"]
+	var rock: PackedFloat32Array = cv["rock"]
+	var st := CAVE_STEP
+	var area := _cave_rect(m, fw, sd, TUN_SLOT + 1.0, -TUN_LEN - 1.5, 1.5)
+	var nx := ceili(area.size.x / st) + 1
+	var nz := ceili(area.size.y / st) + 1
+	var o := Vector3(area.position.x, m.y - 1.0, area.position.y)
+	var top := PackedFloat32Array()
+	top.resize(nx * nz)
+	var high := 0.0
+	for j in nz:
+		for i in nx:
+			var x := o.x + i * st
+			var z := o.z + j * st
+			var t := _hm_at(rock, x, z)
+			# где снаружи и так стоит земля, скала уходит под неё
+			t -= 0.15 * (1.0 - smoothstep(0.0, 0.3, t - _hm_at(surf_hm, x, z)))
+			top[j * nx + i] = t
+			high = maxf(high, t)
+	var ny := ceili((high - o.y) / st) + 3
+	var no := FastNoiseLite.new()
+	no.seed = hash(cv["loc"])
+	no.frequency = 0.45
+	no.fractal_octaves = 3
+	var den := PackedFloat32Array()
+	den.resize(nx * nz * ny)
+	var rough := 0.25 + rl_def.rock_rough
+	for j in nz:
+		for i in nx:
+			var x := o.x + i * st - m.x
+			var z := o.z + j * st - m.z
+			var s := x * sd.x + z * sd.z
+			var f := x * fw.x + z * fw.z
+			var open := smoothstep(-2.5, 0.5, f)
+			var a := pow(absf(s) / (hw * (1.06 + 0.1 * open)), 2.8)
+			var roof := ht + 0.25 * open
+			var bed := m.y + 0.03 - maxf(0.0, f - 0.2) * 0.8 + no.get_noise_3d(x, 40.0, z) * 0.1
+			for k in ny:
+				var y := o.y + k * st
+				var q := (k * nz + j) * nx + i
+				var up := top[j * nx + i] - y
+				var h := maxf(y - m.y, 0.0) / roof
+				var tun := (sqrt(a + h * h) - 1.0) * hw + no.get_noise_3d(x, y, z) * rough
+				tun = maxf(tun, -TUN_LEN - f)
+				den[q] = maxf(minf(up, tun), bed - y) / st + 0.5
+	var net := RealMesh.nets(den, nx, ny, nz)
+	var v: PackedVector3Array = net[0]
+	var ix: PackedInt32Array = net[1]
+	var tone := FastNoiseLite.new()
+	tone.frequency = 0.5
+	var cc := PackedColorArray()
+	cc.resize(v.size())
+	var kind := PackedByteArray()
+	kind.resize(v.size())
+	for i in v.size():
+		v[i] = o + v[i] * st
+		var f := (v[i] - m).dot(fw)
+		# стены тоннеля и ободок вокруг устья — камень, остальное — материал земли, как у скалы вокруг
+		var sx := absf((v[i] - m).dot(sd)) / (hw * 1.16)
+		var hh := maxf(v[i].y - m.y, 0.0) / (ht + 0.25)
+		kind[i] = 1 if pow(sx, 2.8) + hh * hh < 1.3 and f < 0.4 else 0
+		var c := stone.darkened(0.12 + tone.get_noise_3dv(v[i]) * 0.2).darkened(_cave_dark(f))
+		cc[i] = Color(c, 0.0)
+	var nn := RealMesh.normals(v, ix)
+	var out_i := PackedInt32Array()
+	var in_i := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		if kind[ix[i]] + kind[ix[i + 1]] + kind[ix[i + 2]] >= 2:
+			in_i.append_array([ix[i], ix[i + 1], ix[i + 2]])
+		else:
+			out_i.append_array([ix[i], ix[i + 1], ix[i + 2]])
+	var uv := PackedVector2Array()
+	uv.resize(v.size())
+	var mesh := ArrayMesh.new()
+	for part: Array in [[out_i, sg_mat], [in_i, rl_kit.stone_mat()]]:
+		if (part[0] as PackedInt32Array).is_empty():
+			continue
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = nn
+		arr[Mesh.ARRAY_COLOR] = cc
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_TEX_UV2] = uv
+		arr[Mesh.ARRAY_INDEX] = part[0]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, part[1])
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	root.add_child(mi)
+	# обломки у стен
+	var grass := _surf_biome_at(cv["cell"]).grass_color
+	for e: Array in cv["debris"]:
+		var b := MeshInstance3D.new()
+		b.mesh = _rl_boulder(e[1], e[2], grass)
+		b.position = e[0]
+		b.rotation.y = (e[0] as Vector3).x * 7.0
+		root.add_child(b)
+	return root
+
+# собрать всё заново в нынешнем виде и подставить в уже стоящие копии
 func _rl_swap() -> void:
-	for mkey: String in _rl_trees:
-		var e: Dictionary = _rl_trees[mkey]
-		var pair := _tree_pair(_tree_shape(e["def"], e["shape"]), e["biome"], not (e["far"] as Array).is_empty())
+	_prop_meshes.clear()
+	_plant_forget()
+	for key: String in _rl_items:
+		var e: Dictionary = _rl_items[key]
+		var meshes: Array = (e["make"] as Callable).call()
 		for i in 2:
-			for mm: MultiMesh in e[["near", "far"][i]]:
-				mm.mesh = pair[i] if pair[i] != null else pair[0]
+			for mm: Variant in e["sets"][i]:   # MultiMesh или отдельный MeshInstance3D (его могли уже сорвать)
+				if not is_instance_valid(mm):
+					continue
+				mm.mesh = meshes[i] if i < meshes.size() and meshes[i] != null else meshes[0]
+		var sh := e["shape"] as ConcavePolygonShape3D
+		if sh != null and meshes[0] != null:
+			sh.set_faces((meshes[0] as ArrayMesh).get_faces())
+	_rl_caves(true)
 
 # галочка — на ходу
 func _rl_switch() -> void:

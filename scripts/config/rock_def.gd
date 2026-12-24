@@ -54,3 +54,9 @@ extends Resource
 @export var moss_color := Color(0.33, 0.5, 0.2)
 ## размер кубика: × размера кубика деревьев (1 — как деревья, 0.5 — мельче)
 @export_range(0.25, 2.0, 0.25) var voxel_mul := 1.0
+
+@export_group("Реалистичный вид")
+## Как камень выглядит при галочке real в config/real_look.tres. Форма и цвета — те же, что заданы выше
+@export var real_tex: Texture2D                       ## своя картинка камня; пусто — из real_look.tres
+## своя готовая модель (.glb или сцена) вместо собранного камня: низ — в нуле, шириной станет как камень
+@export var real_model: PackedScene

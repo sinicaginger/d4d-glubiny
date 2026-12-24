@@ -700,6 +700,9 @@ func _kill_enemy(i: int) -> void:
 		_drop_item(pos, _make_heal())
 	elif roll < CFG.enemy_heal_drop + 0.04 + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_potion())
+	# вещь с обычного врага (game_config «Лечение» → enemy_gear_drop); мелочь от разделившихся не считается
+	if not lab and not fell and not bool(e.get("elite", false)) and not e.has("fboss") and String(e["kind"]) != "boss" and not e.has("small") and randf() < CFG.enemy_gear_drop:
+		_drop_item(pos + Vector3(-0.4, 0, 0.3), _make_item(_random_slot(), CFG.enemy_gear_bonus))
 	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell and not lab:
 		_drop_item(pos + Vector3(0.3, 0, 0), _make_arrows(randi_range(2, 5)))
 	if bool(S.get("whisper", false)):

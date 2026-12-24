@@ -745,7 +745,7 @@ func _test_jump() -> void:
 	stamina = MAX_STAMINA
 	_hp_dirty = true
 	_quest_hud()
-	_title("Тест: уровень %d" % L, 2.0)
+	_title("Тест: уровень %d%s" % [L, "\nначало истории пропущено; играть с нуля — game_config → test_on выкл." if CFG.test_story and L > 1 else ""], 5.0)
 	_test_write(lines)
 
 func _land_name_at(c: Vector2i) -> String:

@@ -152,10 +152,15 @@ func _sg_caves() -> void:
 			sm.surface_set_material(0, sg_mat)
 			cv["skin_sm"] = sm
 		mi.mesh = cv["skin_sm"] if sg_on else cv["skin_vox"]
+	_rl_caves()   # а с реалистичными камнями вход целиком гладкий
 
 func _sg_both(key: String, v: Variant) -> void:
 	sg_mat.set_shader_parameter(key, v)
 	_sg_blade_mat.set_shader_parameter(key, v)
+
+# высота травинок, м (0 — травы нет)
+func _sg_grass() -> float:
+	return sg_def.height if sg_on and sg_def.blades else 0.0
 
 # луг или голая земля — по цвету: зелёный и бирюзовый — трава, песочный, белый и серый — голая земля
 static func _sg_green(b: SurfaceBiomeDef) -> float:

@@ -990,16 +990,26 @@ var _plant_meshes := {}
 func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, variant: int) -> void:
 	var key := "%s#%d" % [md.id, variant]
 	if not _plant_meshes.has(key):
-		var r2 := RandomNumberGenerator.new()
-		r2.seed = hash("plant" + key)
-		var vg := PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25)
-		_plant_meshes[key] = vg.mesh(PlantGen.colors(md), _own_mat(), 0.1)
+		_plant_meshes[key] = _plant_mesh(md, key)
+	if not _rl_items.has("plant|" + key):
+		_rl_item("plant|" + key, func() -> Array: return [_plant_mesh(md, key)], md.title)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _plant_meshes[key]
+	(_rl_items["plant|" + key]["sets"][0] as Array).append(mi)
 	mi.position = p
 	mi.rotation.y = float(rng.randi() % 4) * PI * 0.5
 	world_root.add_child(mi)
 	interacts.append({"kind": "plant", "pos": p + Vector3(0, 0.5, 0), "node": mi, "mat": md.id, "used": false})
+
+func _plant_mesh(md: MaterialDef, key: String) -> ArrayMesh:
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = hash("plant" + key)
+	if _rl_plants_on():
+		return RealPlant.build(md, r2, rl_kit, _sg_grass())
+	return PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25).mesh(PlantGen.colors(md), _own_mat(), 0.1)
+
+func _plant_forget() -> void:
+	_plant_meshes.clear()
 
 func _plant_take(it: Dictionary) -> void:
 	var md: MaterialDef = _materials().get(String(it["mat"]))
@@ -1100,6 +1110,9 @@ func _quest_hud() -> void:
 		(by[head] as Array).append({"text": ("Сдать задание: %s" % _quest_giver_name(q)) if dn else rest, "state": 4 if dn else 3})
 	for h: String in order:
 		secs.append({"title": h, "lines": by[h]})
+	var gs: Dictionary = call("_goals_section")   # «Куда пойти» (12f)
+	if not gs.is_empty():
+		secs.append(gs)
 	hud_ui.set_quest_list(secs)
 
 # ───── ЖИТЕЛИ: свои задания у каждого, кузнец и хозяйка — отдельно ─────
@@ -1168,6 +1181,8 @@ func _quest_giver_text(q: Dictionary) -> String:
 	return ("Просит деревня %s" % g) if g != "" else ""
 
 func _quest_can_turn(q: Dictionary) -> bool:
+	if q.has("elder"):
+		return false   # просьба старосты — сдаётся ему самому (_elder_deed)
 	if _quest_at_board and not q.has("npc"):
 		return true
 	# задание с доски, а досок в мире нет (village_board выкл.) — сдаётся любому жителю с заданиями
@@ -1181,6 +1196,8 @@ func _quest_can_turn(q: Dictionary) -> bool:
 	return false
 
 func _quest_where_turn(q: Dictionary) -> String:
+	if q.has("elder"):
+		return "Вернись к старосте деревни."
 	if q.has("npc"):
 		return "Отнеси: %s." % String(q.get("giver", "")) if not _npc_by_id(String(q["npc"])).is_empty() else "Сдай любому жителю с заданиями."
 	return "Сдай у доски заданий в любой деревне." if _wdef().village_board else "Сдай любому жителю с заданиями."
@@ -1729,6 +1746,7 @@ func _world_tick(delta: float) -> void:
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	call("_finds_tick", delta)
+	call("_goals_tick", delta)
 	_day_tick(delta)
 	_weather_tick(delta)
 	_climate_air_tick(delta)
@@ -2293,12 +2311,68 @@ func _talk_elder(it: Dictionary) -> void:
 	var z: ZoneDef = _lands()[int(vz["zone"])]
 	if not _village_saved(vi):
 		var zi := int(vz["zone"])
-		if z.boss != "" and not poi_done.has("boss%d" % zi):
+		if z.boss != "" and not poi_done.has("boss%d" % zi) and not _boss_here(zi):
+			if not _elder_deed(vi, it):
+				return
+		elif z.boss != "" and not poi_done.has("boss%d" % zi):
 			_say("Староста: «%s»\n%s бродит дальше по этим землям (★ на карте)." % [z.trouble, z.boss_title], 6.0)
 			return
 		_poi_opened("vsaved%d" % vi)
 	tavern_title = String(vz["name"])
 	_open_tavern()
+
+# стоит ли на карте босс этой земли (world on_field_bosses; места для него могло и не найтись)
+func _boss_here(zi: int) -> bool:
+	return surf_marks.any(func(m: Dictionary) -> bool: return String(m["kind"]) == "boss" and String(m.get("poi", "")) == "boss%d" % zi)
+
+func _boss_any() -> bool:
+	return surf_marks.any(func(m: Dictionary) -> bool: return String(m["kind"]) == "boss")
+
+# босса в земле нет: староста просит перебить здешних врагов (world «Квесты» → elder_hunt). true — просьба выполнена
+func _elder_deed(vi: int, it: Dictionary) -> bool:
+	var wd := _wdef()
+	if wd.elder_hunt <= 0:
+		return true
+	for q: Dictionary in quests:
+		if int(q.get("elder", -1)) != vi:
+			continue
+		if not bool(q.get("done", false)):
+			_say("Староста: «Ещё не всё. %s»" % _quest_text(q), 5.0)
+			return false
+		quests.erase(q)
+		sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
+		_gain_xp(int(q["xp"]))
+		_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+		Audio.play("quest_turn_in")
+		_title("%s спасена!\nТеперь отсюда можно уходить в другие спасённые деревни." % String(surf_villages[vi]["name"]), 5.0)
+		_quest_hud()
+		return true
+	# кого вокруг деревни больше всего
+	var n := {}
+	for e: Dictionary in enemies:
+		if _cell_of((e["node"] as Node3D).global_position).distance_to(_cell_of(it["pos"])) < 45.0 and not e.has("night"):
+			n[e["kind"]] = int(n.get(e["kind"], 0)) + 1
+	var mob := ""
+	for k: String in n:
+		if mob == "" or int(n[k]) > int(n[mob]):
+			mob = k
+	if mob == "":
+		return true   # вокруг никого — просить не о чем
+	var lv := _land_level(surf_villages[vi]["cell"])
+	quests.append({"kind": "hunt", "mob": mob, "have": 0, "need": mini(wd.elder_hunt, int(n[mob])), "done": false, "elder": vi, "lvl": lv,
+		"giver": "Староста, %s" % String(surf_villages[vi]["name"]), "gold": wd.gold_per_quest * 2, "xp": int(float(wd.xp_per_quest) * (1.0 + 0.25 * float(lv)))})
+	_say("Староста: «Нам житья не дают: %s. Перебей их и возвращайся ко мне.»" % _enemy_title(mob).to_lower(), 6.0)
+	_quest_hud()
+	_hero_save()
+	return false
+
+# сколько осколков нужно для башни: не больше, чем их можно добыть на этой карте (боссы выключены — дверь открыта)
+func _shards_need() -> int:
+	var can := _shards()
+	for zi in _lands().size():
+		if (_lands()[zi] as ZoneDef).boss_shard and _boss_here(zi) and not poi_done.has("boss%d" % zi):
+			can += 1
+	return mini(_wdef().shards_needed, can)
 
 func _shards() -> int:
 	var n := 0
@@ -2327,7 +2401,7 @@ func _field_boss_down(e: Dictionary) -> void:
 	_hero_save()
 
 func _wizard_door(it: Dictionary) -> void:
-	var need := _wdef().shards_needed
+	var need := _shards_need()
 	if _shards() < need:
 		_say("Дверь держит печать колдуна. Осколков: %d из %d — их хранят боссы земель." % [_shards(), need], 4.0)
 		return
@@ -2568,6 +2642,12 @@ func _story_check() -> void:
 		return
 	# поговорить с жителем, которого в этом мире нет (жители выключены) — шаг пропускается
 	var skip := s.kind == 0 and s.target in STORY_ROLES and _npc_of_role(s.target).is_empty() and world_on and surface
+	# «победи хозяина земель», а боссов на карте нет (on_field_bosses выкл.) — шаг молча пропускается
+	if s.kind == 9 and world_on and surface and not _boss_any() and _story_have(s) < _story_need(s):
+		story_i += 1
+		story_n = 0
+		_quest_hud()
+		return
 	if not skip and _story_have(s) < _story_need(s):
 		return
 	_log("✔ %s" % _story_fmt(s.title), Color(0.7, 1.0, 0.7))
@@ -2614,7 +2694,7 @@ func _story_tick(delta: float) -> void:
 			if not sn.is_empty():
 				cells.append(_cell_of(sn["pos"]))
 		5, 6, 7, 9:
-			var mk := s.target if s.kind == 7 else ("boss" if s.kind == 9 else "cave")
+			var mk := s.target if s.kind == 7 else ("boss" if s.kind == 9 else ("wtower" if s.target == "wizard" else "cave"))
 			for m: Dictionary in surf_marks:
 				if String(m["kind"]) == mk and not (mk == "boss" and poi_done.has(String(m.get("poi", "")))) \
 						and not (mk == "village" and _village_saved(int(m.get("village", -1)))):
