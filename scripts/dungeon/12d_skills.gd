@@ -117,8 +117,8 @@ func _skill_ring_fx(c: Vector3, rad: float, col: Color, n := 14) -> void:
 
 # повернуть героя туда, куда смотрит камера (как при ударе)
 func _skill_face() -> void:
-	if tp_on and CFG.tp_orbit:
-		player.rotation.y = orb_yaw
+	if _orbit_on():
+		player.rotation.y = _face_yaw()
 		face_t = 0.6
 
 func _skill_dir() -> Vector3:
@@ -158,6 +158,11 @@ func _skill_point(reach: float) -> Vector3:
 		var lp := (lock_e["node"] as Node3D).global_position
 		if lp.distance_to(pp) <= reach:
 			return _ground(lp)
+	if _ro_on():
+		# камера как в Ragnarok: точка под курсором, не дальше reach
+		var off := ro_point - pp
+		off.y = 0.0
+		return _ground(ro_point if off.length() <= reach else pp + off.limit_length(reach))
 	var from := _eye()
 	var dir := _aim_dir()
 	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach)
@@ -325,7 +330,7 @@ func _skill_do(sd: SkillDef, f: Dictionary, tgt: Dictionary, again: bool) -> boo
 				_skill_moved()
 				var fd := en.global_position - to
 				player.rotation.y = atan2(-fd.x, -fd.z)
-				if tp_on and CFG.tp_orbit:
+				if _orbit_on() and not ro_on:
 					orb_yaw = player.rotation.y
 				face_t = 0.6
 				iframes = maxf(iframes, 0.35)
