@@ -2415,7 +2415,7 @@ func _land_advice(lv0: int, lv1: int) -> String:
 
 
 # ───── СОЗДАНИЕ ГЕРОЯ: окно scenes/ui/hero_create_panel.tscn на фоне домашней зоны ─────
-# Открывается само у нового героя (game_config «Интерфейс» → char_create). Внешность хранится у героя
+# Открывается само у нового героя (game_config «Создание героя» → char_create). Внешность хранится у героя
 # изменениями поверх config/hero_look.tres: поменяла файл — у всех героев меняется то, что они не трогали.
 
 func _hero_look() -> HeroLookDef:

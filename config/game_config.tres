@@ -1,43 +1,14 @@
 [gd_resource type="Resource" script_class="GameConfig" format=3 uid="uid://b7qxuy518y0h6"]
 
-[ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_qqhp8"]
-[ext_resource type="Resource" uid="uid://csuhvn56u350b" path="res://config/biomes/crypt.tres" id="2_bxoeb"]
-[ext_resource type="Resource" uid="uid://faivmjgjvajm" path="res://config/biomes/forest.tres" id="3_nc1c4"]
-[ext_resource type="Resource" uid="uid://dkshcvnlpedta" path="res://config/biomes/shroom.tres" id="4_obliw"]
-[ext_resource type="Resource" uid="uid://cte1f6qeg08kt" path="res://config/biomes/flooded.tres" id="5_xowa8"]
-[ext_resource type="Resource" uid="uid://ci2r40d0ojoye" path="res://config/biomes/forge.tres" id="6_v5agd"]
-[ext_resource type="Resource" uid="uid://3877fw0ecpyw" path="res://config/biomes/abyss.tres" id="7_fa28k"]
 [ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="8_d4xln"]
 [ext_resource type="Resource" uid="uid://b64d3lj2m32fd" path="res://config/classes/warrior.tres" id="9_wte2p"]
 [ext_resource type="Resource" uid="uid://brivhldtrfd85" path="res://config/classes/ranger.tres" id="10_jykwh"]
 [ext_resource type="Resource" uid="uid://b5sm7jh1173r2" path="res://config/classes/mage.tres" id="11_urhky"]
 [ext_resource type="Resource" uid="uid://dg8n3vneajo5u" path="res://config/classes/rogue.tres" id="12_7q621"]
-[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="13_e8uph"]
-[ext_resource type="Resource" uid="uid://o11w8pxjbha7" path="res://config/enemies/rat.tres" id="14_0ltd6"]
-[ext_resource type="Resource" uid="uid://ka8jnkxxtpnx" path="res://config/enemies/spider.tres" id="15_uk2cf"]
-[ext_resource type="Resource" uid="uid://bcg7423d86bob" path="res://config/enemies/bat.tres" id="16_t5w24"]
-[ext_resource type="Resource" uid="uid://bdk23wsfvxjt3" path="res://config/enemies/slime.tres" id="17_tgg2e"]
-[ext_resource type="Resource" uid="uid://dibpfyvo6i6vw" path="res://config/enemies/ghost.tres" id="18_nowj5"]
-[ext_resource type="Resource" uid="uid://dvdlwgrjwyje7" path="res://config/enemies/skeleton.tres" id="19_mcoii"]
-[ext_resource type="Resource" uid="uid://dxd5h8ugl4g0o" path="res://config/enemies/archer.tres" id="20_q7igw"]
-[ext_resource type="Resource" uid="uid://dylu4qjdsap0j" path="res://config/enemies/ogre.tres" id="21_ohsk6"]
-[ext_resource type="Resource" uid="uid://dov3in7ih1wri" path="res://config/enemies/shroom.tres" id="22_8psxy"]
-[ext_resource type="Resource" uid="uid://cghrh8qjig5qi" path="res://config/enemies/beetle.tres" id="23_okabr"]
-[ext_resource type="Resource" uid="uid://cfibyj852vbay" path="res://config/enemies/drowned.tres" id="24_kws4d"]
-[ext_resource type="Resource" uid="uid://dvc3ergyypvhd" path="res://config/enemies/imp.tres" id="25_bvc6s"]
-[ext_resource type="Resource" uid="uid://cl1p61s74gnbo" path="res://config/enemies/fire_el.tres" id="26_ddaxk"]
-[ext_resource type="Resource" uid="uid://b3vlcux62jm83" path="res://config/enemies/golem.tres" id="27_ft2ur"]
-[ext_resource type="Resource" uid="uid://cx4f7a4jdtuwr" path="res://config/enemies/cultist.tres" id="28_suurc"]
-[ext_resource type="Resource" uid="uid://0ob2blniqb7p" path="res://config/enemies/necro.tres" id="29_ni56b"]
-[ext_resource type="Resource" uid="uid://d3ab133ic6uj0" path="res://config/enemies/wraith.tres" id="30_phtys"]
-[ext_resource type="Resource" uid="uid://dfdlaymfv1v4f" path="res://config/enemies/bloater.tres" id="31_blo"]
 [ext_resource type="Script" uid="uid://b3b5n1ewm3xdw" path="res://scripts/config/location_def.gd" id="31_jbcs4"]
-[ext_resource type="Resource" uid="uid://bq5f8ehomwy21" path="res://config/enemies/guard.tres" id="32_grd"]
 [ext_resource type="Resource" path="res://config/locations/crypt.tres" id="32_vro2u"]
 [ext_resource type="Resource" path="res://config/locations/forest.tres" id="33_7v3nw"]
-[ext_resource type="Resource" uid="uid://dbeyfs5cteufb" path="res://config/enemies/hound.tres" id="33_hnd"]
 [ext_resource type="Resource" path="res://config/locations/shroom.tres" id="34_g6kne"]
-[ext_resource type="Resource" uid="uid://pwxp0ncwerxa" path="res://config/enemies/mimic.tres" id="34_mim"]
 [ext_resource type="Resource" path="res://config/locations/flooded.tres" id="35_kn4sd"]
 [ext_resource type="Resource" path="res://config/locations/forge.tres" id="36_yt45y"]
 [ext_resource type="Resource" path="res://config/locations/abyss.tres" id="37_4jlv7"]
@@ -171,8 +142,6 @@ test_level = 100
 test_story_end = 40
 god_immortal = true
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
-biomes = Array[ExtResource("1_qqhp8")]([ExtResource("2_bxoeb"), ExtResource("3_nc1c4"), ExtResource("4_obliw"), ExtResource("5_xowa8"), ExtResource("6_v5agd"), ExtResource("7_fa28k")])
-enemies = Array[ExtResource("13_e8uph")]([ExtResource("14_0ltd6"), ExtResource("15_uk2cf"), ExtResource("16_t5w24"), ExtResource("17_tgg2e"), ExtResource("18_nowj5"), ExtResource("19_mcoii"), ExtResource("20_q7igw"), ExtResource("21_ohsk6"), ExtResource("22_8psxy"), ExtResource("23_okabr"), ExtResource("24_kws4d"), ExtResource("25_bvc6s"), ExtResource("26_ddaxk"), ExtResource("27_ft2ur"), ExtResource("28_suurc"), ExtResource("29_ni56b"), ExtResource("30_phtys"), ExtResource("31_blo"), ExtResource("32_grd"), ExtResource("33_hnd"), ExtResource("34_mim")])
 locations = Array[ExtResource("31_jbcs4")]([ExtResource("32_vro2u"), ExtResource("33_7v3nw"), ExtResource("34_g6kne"), ExtResource("35_kn4sd"), ExtResource("36_yt45y"), ExtResource("37_4jlv7"), ExtResource("38_lxaxo")])
 perks = Array[ExtResource("39_31wml")]([ExtResource("40_iq0j7"), ExtResource("41_6b3kw"), ExtResource("42_arsow"), ExtResource("43_gjp6o"), ExtResource("44_lh8r3"), ExtResource("45_na31q"), ExtResource("46_vpnfr"), ExtResource("47_ibgu2"), ExtResource("48_lo888"), ExtResource("49_fm308"), ExtResource("50_7oftb"), ExtResource("51_p7c1c"), ExtResource("52_6jh7b"), ExtResource("53_ayn70"), ExtResource("54_5n8mg"), ExtResource("55_rxpgp")])
 rooms = Array[ExtResource("40_rdef")]([ExtResource("41_room"), ExtResource("42_room"), ExtResource("43_room"), ExtResource("44_room"), ExtResource("45_room"), ExtResource("46_room"), ExtResource("47_room"), ExtResource("49_room"), ExtResource("50_room"), ExtResource("51_room"), ExtResource("52_room"), ExtResource("53_room"), ExtResource("54_room"), ExtResource("55_room"), ExtResource("56_room"), ExtResource("57_room"), ExtResource("58_room"), ExtResource("59_room"), ExtResource("60_room")])

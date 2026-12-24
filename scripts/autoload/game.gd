@@ -143,18 +143,20 @@ func reload_config() -> void:
 		if c != null:
 			classes.append({"id": c.id, "name": c.title, "desc": c.description, "icon": c.icon_sprite, "def": c})
 	biomes.clear()
-	for b: BiomeDef in cfg.biomes:
+	# биомы подземелий и враги — все файлы из папок; порядок биомов — cfg.biome_order, остальные следом
+	var bs := {}
+	for path in _list_res("res://config/biomes"):
+		var b := load(path) as BiomeDef
 		if b != null:
-			biomes[b.id] = b.to_dict()
+			bs[b.id] = b
+	for bid: String in cfg.biome_order + bs.keys():
+		if bs.has(bid) and not biomes.has(bid):
+			biomes[bid] = (bs[bid] as BiomeDef).to_dict()
 	enemy_defs.clear()
-	for e: EnemyDef in cfg.enemies:
-		if e != null:
-			enemy_defs[e.id] = e
-	# любой .tres из config/enemies подхватывается сам — в список game_config добавлять не обязательно
 	for path in _list_res("res://config/enemies"):
-		var r := load(path)
-		if r is EnemyDef and not enemy_defs.has((r as EnemyDef).id):
-			enemy_defs[(r as EnemyDef).id] = r
+		var e := load(path) as EnemyDef
+		if e != null and not enemy_defs.has(e.id):
+			enemy_defs[e.id] = e
 	# «Где встречается»: враг сам добавляется в список врагов своих биомов
 	for e2: EnemyDef in enemy_defs.values():
 		for bid in e2.appears_in:

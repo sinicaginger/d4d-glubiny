@@ -700,7 +700,7 @@ func _kill_enemy(i: int) -> void:
 		_drop_item(pos, _make_heal())
 	elif roll < CFG.enemy_heal_drop + 0.04 + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_potion())
-	# вещь с обычного врага (game_config «Лечение» → enemy_gear_drop); мелочь от разделившихся не считается
+	# вещь с обычного врага (game_config «Добыча с врагов» → enemy_gear_drop); мелочь от разделившихся не считается
 	if not lab and not fell and not bool(e.get("elite", false)) and not e.has("fboss") and String(e["kind"]) != "boss" and not e.has("small") and randf() < CFG.enemy_gear_drop:
 		_drop_item(pos + Vector3(-0.4, 0, 0.3), _make_item(_random_slot(), CFG.enemy_gear_bonus))
 	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell and not lab:
@@ -1827,7 +1827,7 @@ func _update_orbs(delta: float) -> void:
 				e["orb_cd"] = 0.5
 				_hit_enemy(e, 3.0 * _power(), en.global_position - player.global_position, 4.0)
 
-# ───── БОЙ: уворот, идеальный уворот («шквал»), ошеломление, захват цели (game_config «Бой») ─────
+# ───── БОЙ: уворот, идеальный уворот («шквал»), ошеломление, захват цели (game_config «Бой: уворот, серия, ошеломление» и «Захват цели (Z)») ─────
 
 func _flurry_on() -> bool:
 	return flurry_until > 0 and Time.get_ticks_msec() < flurry_until
