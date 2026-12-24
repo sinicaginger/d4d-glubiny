@@ -49,6 +49,10 @@ func _surf_biomes() -> Array[SurfaceBiomeDef]:
 	for z: ZoneDef in _lands():
 		if z.biome != null and not out.has(z.biome):
 			out.append(z.biome)
+	# биомы с климатом (config/climates) — последними; где лежат, решает _climate_paint
+	for cb: SurfaceBiomeDef in _climate_defs():
+		if not out.has(cb):
+			out.append(cb)
 	_sb_cache = out
 	return out
 
@@ -301,6 +305,7 @@ func _gen_surface_map() -> void:
 				while bi < mini(cuts.size(), nwb) - 1 and vals[i] > cuts[bi]:
 					bi += 1
 			surf_bmap[i] = bi
+	_climate_paint()   # пустыня, снега… пятнами поверх земель (12b2_climate.gd)
 	# высоты клеток
 	for y in MAP_H:
 		for x in MAP_W:
@@ -371,10 +376,13 @@ func _gen_surface_map() -> void:
 		# пороги по долям карты: шум -1..1 примерно равномерен в середине
 		var m_thr := 0.75 - wd.mountain_amount * 2.0
 		var c_thr := 0.35 - wd.cliff_amount * 1.0
+		var cmul := _climate_cliffs()   # у биома может быть меньше скал (cliffs_mul); пусто — везде как в мире
 		for y in MAP_H:
 			for x in MAP_W:
 				var i := _idx(x, y)
 				var fade := clampf((Vector2(x, y).distance_to(Vector2(village_cell)) - wd.cliff_free_radius) / 10.0, 0.0, 1.0)
+				if not cmul.is_empty():
+					fade *= cmul[i]
 				if fade <= 0.0:
 					continue
 				var r := 0.0
@@ -2320,7 +2328,7 @@ func _hot_look_md5(lp: String) -> String:
 
 func _hot_dir_files() -> Array:
 	var out := []
-	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/zones/"]:   # породы раньше земель
+	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/climates/", "res://config/clothes/", "res://config/zones/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
@@ -2543,10 +2551,13 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 			var h := hh[(j + 1) * w + (i + 1)]
 			var cx := clampi(int((ox + mid[i + 1]) / CELL), 0, MAP_W - 1)
 			var cz := clampi(int((oz + mid[j + 1]) / CELL), 0, MAP_H - 1)
-			var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
+			var bcell := cz * MAP_W + cx
+			var b: SurfaceBiomeDef = bs[mini(surf_bmap[bcell] if surf_bedge.is_empty() or surf_bedge[bcell] == 0 else _climate_edge_bi(ox + mid[i + 1], oz + mid[j + 1]), bs.size() - 1)]
 			var col: Color
 			if h < wl + beach:
-				col = sand if h >= wl - 1.5 else sand.darkened(0.25)
+				col = sand if b.beach_color.a <= 0.0 else Color(b.beach_color, 1.0)
+				if h < wl - 1.5:
+					col = col.darkened(0.25)
 			elif _road_at(ox + mid[i + 1], oz + mid[j + 1]):
 				col = road_c if int(round(h / vs)) % 2 == 0 else road_c.darkened(0.06)
 			else:
@@ -4421,7 +4432,9 @@ func _surf_zone_mobs() -> void:
 			continue
 		for k in _ak(int(round(float(z.packs) * _wdef().mob_density))):
 			var c0: Vector2i = cs[gen_rng.randi() % cs.size()]
-			var kind: String = z.mobs[gen_rng.randi() % z.mobs.size()]
+			var fm: Array[String] = _surf_biome_at(c0).field_mobs
+			var pool: Array[String] = fm if not fm.is_empty() else z.mobs   # у биома свои враги на полях
+			var kind: String = pool[gen_rng.randi() % pool.size()]
 			if not Game.enemy_defs.has(kind):
 				continue
 			floor_level = _land_level(c0)

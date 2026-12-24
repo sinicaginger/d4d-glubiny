@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/config/rock_def.gd" id="3"]
+[ext_resource type="Resource" path="res://config/trees/02_pine.tres" id="t0"]
+[ext_resource type="Resource" path="res://config/rocks/04_crag.tres" id="r0"]
+[ext_resource type="Resource" path="res://config/rocks/01_boulder.tres" id="r1"]
+
+[resource]
+script = ExtResource("1")
+id = "snow"
+title = "Снега"
+grass_color = Color(0.85, 0.88, 0.95, 1)
+cliff_color = Color(0.44, 0.5, 0.6, 1)
+beach_color = Color(0.74, 0.83, 0.92, 1)
+climate = -1.0
+climate_night = -1.0
+enter_text = "Мороз. Оденься теплее или грейся у огня."
+air = 0.7
+air_size = 0.05
+share = 0.18
+fog_tint = Color(0.94, 1, 1.08, 1)
+fog_density_mul = 1.5
+light_tint = Color(0.96, 0.98, 1.05, 1)
+cliffs_mul = 0.5
+base_height = 6.0
+hill_height = 10.0
+flowers = 0.0
+grass_tufts = 0.0
+wild_plants = false
+mobs = Array[String](["hound", "wraith"])
+field_mobs = Array[String](["hound", "hound", "archer", "wraith"])
+tree_chance = 0.03
+tree_recolor = true
+tree_bark = Color(0.33, 0.24, 0.19, 1)
+tree_leaf = Color(0.27, 0.42, 0.4, 1)
+tree_leaf2 = Color(0.86, 0.92, 0.97, 1)
+rock_chance = 0.008
+trees = Array[ExtResource("2")]([ExtResource("t0")])
+rocks = Array[ExtResource("3")]([ExtResource("r0"), ExtResource("r1")])

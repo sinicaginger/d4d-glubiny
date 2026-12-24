@@ -269,6 +269,9 @@ func _add_affix(it: Dictionary, rar: int) -> void:
 		"steal": it["steal"] = float(it.get("steal", 0.0)) + 0.04
 
 func _make_item(slot: String, bonus := 0) -> Dictionary:
+	var warm_it := _climate_loot(slot)   # тёплая одежда (config/clothes → loot)
+	if not warm_it.is_empty():
+		return warm_it
 	var rar := _roll_rarity(bonus)
 	if slot == "weapon":
 		return _make_weapon(rar)
@@ -377,7 +380,7 @@ func _item_desc(it: Dictionary) -> String:
 	if String(it.get("type", "")) == "builder":
 		return "%s — всегда с тобой. Клик левой — кубик туда, куда смотришь (к стене, полу или над пропастью). Держи левую — растёт каменный «червь», веди его взглядом; смотришь вниз — столб поднимает тебя. Правая — убрать кубик: свой или стены, пола, потолка." % it["name"]
 	if slot == "umbrella":
-		return "Зонтик — держи в руке (хотбар) и зажми правую кнопку или F: раскроется. В прыжке и с обрыва медленно спускаешься без урона от падения; на земле закрывает спереди (%d%% урона), а если раскрыть в миг удара — парирование." % int(round(CFG.umbrella_block * 100.0))
+		return "Зонтик — держи в руке (хотбар) и зажми правую кнопку или F: раскроется. В прыжке и с обрыва медленно спускаешься без урона от падения; на земле закрывает спереди (%d%% урона), а если раскрыть в миг удара — парирование. В жару просто держи в руке — укроет от солнца." % int(round(CFG.umbrella_block * 100.0))
 	if slot == "pet":
 		return "%s — спутник: летает рядом и освещает дорогу ночью и в пещерах. Носи в слоте «Спутник»." % _iname(it)
 	if slot == "rope":
@@ -425,6 +428,10 @@ func _item_desc(it: Dictionary) -> String:
 		lines.append("Блок %d%% урона | Угол %d° | Расход выносливости x%.2f" % [int(float(it["block"]) * 100.0), int(it["angle"]), float(it["smult"])])
 	if it.has("armor"):
 		lines.append("Броня +%.1f" % float(it["armor"]))
+	if it.has("warm"):
+		lines.append("Защита от мороза +%d%%" % int(round(float(it["warm"]) * 100.0)))
+	if it.has("desc"):
+		lines.append(String(it["desc"]))
 	if it.has("hp"):
 		lines.append("Здоровье +%d" % int(it["hp"]))
 	if it.has("dmgp"):
