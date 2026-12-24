@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="DeliveryDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/delivery_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/courier_gift_def.gd" id="2"]
+
+[sub_resource type="Resource" id="g_lyamki"]
+script = ExtResource("2")
+title = "Мягкие лямки"
+text = "Кто-то сшил их по твоей спине. Груз тянет слабее."
+after = 1
+light = 0.25
+
+[sub_resource type="Resource" id="g_soloma"]
+script = ExtResource("2")
+title = "Короб с соломой"
+text = "Всё хрупкое теперь едет в соломе. Падения и удары ему не так страшны."
+after = 3
+soft = 0.35
+
+[sub_resource type="Resource" id="g_chehol"]
+script = ExtResource("2")
+title = "Промасленный чехол"
+text = "Можно плыть, груз останется сухим."
+after = 5
+dry = true
+
+[sub_resource type="Resource" id="g_voylok"]
+script = ExtResource("2")
+title = "Войлочная обёртка"
+text = "Ни жара, ни мороз почти не доходят до груза."
+after = 8
+climate = 0.7
+
+[sub_resource type="Resource" id="g_rama"]
+script = ExtResource("2")
+title = "Лёгкая рама"
+text = "Её носили те, кто ходил дальше всех. Теперь она твоя."
+after = 12
+light = 0.35
+
+[resource]
+script = ExtResource("1")
+gifts = Array[ExtResource("2")]([SubResource("g_lyamki"), SubResource("g_soloma"), SubResource("g_chehol"), SubResource("g_voylok"), SubResource("g_rama")])
