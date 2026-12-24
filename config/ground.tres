@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="GroundLookDef" format=3 uid="uid://ca76c2eothitx"]
+[gd_resource type="Resource" script_class="GroundLookDef" format=3 uid="uid://dfaj5mawkphep"]
 
 [ext_resource type="Script" uid="uid://bvms1dpys4w85" path="res://scripts/config/ground_look_def.gd" id="1_def"]
 [ext_resource type="Texture2D" uid="uid://bu6uhyxerlkmm" path="res://sprites/ground/grass.png" id="2_grass"]
