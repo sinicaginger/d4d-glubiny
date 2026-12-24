@@ -371,6 +371,9 @@ func _field_boss_down(_e: Dictionary) -> void:
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
 
+func _shards_need() -> int:
+	return 0  # → 12b_world.gd
+
 func _shards() -> int:
 	return 0  # → 12b_world.gd
 
