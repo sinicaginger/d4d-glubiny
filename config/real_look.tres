@@ -13,6 +13,14 @@
 [ext_resource type="Texture2D" path="res://sprites/ground/rock.png" id="11_rock"]
 [ext_resource type="Texture2D" path="res://sprites/ground/rock_n.png" id="12_rock_n"]
 [ext_resource type="Texture2D" path="res://sprites/ground/grass.png" id="13_grass"]
+[ext_resource type="Texture2D" path="res://sprites/real/planks.png" id="14_planks"]
+[ext_resource type="Texture2D" path="res://sprites/real/planks_n.png" id="15_planks_n"]
+[ext_resource type="Texture2D" path="res://sprites/real/masonry.png" id="16_masonry"]
+[ext_resource type="Texture2D" path="res://sprites/real/masonry_n.png" id="17_masonry_n"]
+[ext_resource type="Texture2D" path="res://sprites/real/plaster.png" id="18_plaster"]
+[ext_resource type="Texture2D" path="res://sprites/real/plaster_n.png" id="19_plaster_n"]
+[ext_resource type="Texture2D" path="res://sprites/real/tiles.png" id="20_tiles"]
+[ext_resource type="Texture2D" path="res://sprites/real/tiles_n.png" id="21_tiles_n"]
 
 [resource]
 script = ExtResource("1_def")
@@ -25,6 +33,14 @@ bark_tex = ExtResource("7_bark")
 bark_normal = ExtResource("8_bark_n")
 birch_tex = ExtResource("9_birch")
 birch_normal = ExtResource("10_birch_n")
+planks_tex = ExtResource("14_planks")
+planks_normal = ExtResource("15_planks_n")
+masonry_tex = ExtResource("16_masonry")
+masonry_normal = ExtResource("17_masonry_n")
+plaster_tex = ExtResource("18_plaster")
+plaster_normal = ExtResource("19_plaster_n")
+tiles_tex = ExtResource("20_tiles")
+tiles_normal = ExtResource("21_tiles_n")
 rock_tex = ExtResource("11_rock")
 rock_normal = ExtResource("12_rock_n")
 moss_tex = ExtResource("13_grass")

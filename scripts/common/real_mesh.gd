@@ -47,6 +47,14 @@ func plant_mat() -> ShaderMaterial:
 		_params("plant")
 	return _mats["plant"][0]
 
+## дома и постройки (RealBuild): wood, stone, plaster, tiles, rock — с картинкой, остальное — просто цвет
+func build_mat(kind: String) -> ShaderMaterial:
+	var key := "build|" + kind
+	if not _mats.has(key):
+		_mats[key] = [ShaderMaterial.new(), null, null]
+		_params(key)
+	return _mats[key][0]
+
 ## камень из общих настроек
 func stone_mat() -> ShaderMaterial:
 	return _stone_mat(d.rock_tex, d.rock_normal)
@@ -67,6 +75,19 @@ func _params(key: String) -> void:
 	m.set_shader_parameter("wind_speed", d.wind_speed)
 	if key == "plant":
 		m.shader = load("res://shaders/real_plant.gdshader")
+		return
+	if key.begins_with("build"):
+		var kind := key.get_slice("|", 1)
+		var t: Array = {"wood": [d.planks_tex, d.planks_normal], "stone": [d.masonry_tex, d.masonry_normal], "plaster": [d.plaster_tex, d.plaster_normal],
+			"tiles": [d.tiles_tex, d.tiles_normal], "rock": [d.rock_tex, d.rock_normal], "moss": [d.moss_tex, null]}.get(kind, [null, null])
+		m.shader = _shader("res://shaders/real_build.gdshader")
+		m.set_shader_parameter("tex", pics.mips(t[0], Color(0.5, 0.5, 0.5)))
+		m.set_shader_parameter("mean", _mean(t[0]))
+		m.set_shader_parameter("nrm", pics.mips(t[1], Color(0.5, 0.5, 1.0)))
+		m.set_shader_parameter("size", d.build_size(kind))
+		m.set_shader_parameter("own_color", d.build_own_color if t[0] != null else 0.0)
+		m.set_shader_parameter("relief", d.build_relief)
+		m.set_shader_parameter("shine", {"glass": 1.0, "metal": 0.6}.get(kind, 0.0))
 		return
 	if key.begins_with("stone"):
 		m.shader = _shader("res://shaders/real_stone.gdshader")
@@ -101,13 +122,15 @@ func _mean(t: Texture2D) -> Vector3:
 	if im == null:
 		return Vector3.ONE * 0.214
 	im = im.duplicate() as Image
-	im.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+	while im.get_width() > 1 and im.get_height() > 1:
+		im.shrink_x2()
 	var c := im.get_pixel(0, 0).srgb_to_linear()
 	return Vector3(maxf(c.r, 0.01), maxf(c.g, 0.01), maxf(c.b, 0.01))
 
 ## поля, которые меняют только материал: меши пересобирать не надо
 const LOOK := ["leaf_glow", "leaf_cut", "leaf_tint", "leaf_own_color", "wind", "flutter", "wind_speed", "pixel_textures",
 	"bark_size", "bark_own_color", "bark_relief",
+	"planks_size", "masonry_size", "plaster_size", "tiles_size", "build_own_color", "build_relief",
 	"rock_size", "rock_own_color", "rock_relief", "moss_size"]
 
 func refresh() -> void:

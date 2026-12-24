@@ -343,6 +343,9 @@ func _rl_trees_on() -> bool:
 func _rl_caves(_again := false) -> void:
 	pass
 
+func _rl_built(_vox: MeshInstance3D, _parts: Array) -> void:
+	pass
+
 func _rl_plants_on() -> bool:
 	return false
 

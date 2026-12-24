@@ -15,6 +15,9 @@ var _rl_t := 0.0
 func _rl_trees_on() -> bool:
 	return _rl_on and rl_def.trees
 
+func _rl_buildings_on() -> bool:
+	return _rl_on and rl_def.buildings
+
 func _rl_plants_on() -> bool:
 	return _rl_on and rl_def.plants
 
@@ -33,6 +36,7 @@ func _rl_begin() -> void:
 		_rl_reload()
 	_rl_on = bool(Gfx.value("real"))
 	_rl_items.clear()
+	_rl_builds.clear()
 
 func _rl_time() -> int:
 	return int(FileAccess.get_modified_time(RL_CONFIG)) if OS.has_feature("editor") else 0
@@ -207,6 +211,27 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 		root.add_child(b)
 	return root
 
+# ───── ДОМА И ПОСТРОЙКИ ─────
+
+var _rl_builds: Array = []   # [{vox: меш из кубиков, parts: его части, real: реалистичный или null}]
+
+# постройка из кубиков готова: запомнить её части и, если надо, показать реалистичную вместо неё
+func _rl_built(vox: MeshInstance3D, parts: Array) -> void:
+	var e := {"vox": vox, "parts": parts, "real": null}
+	_rl_builds.append(e)
+	if _rl_buildings_on():
+		_rl_build_show(e)
+
+func _rl_build_show(e: Dictionary) -> void:
+	var vox: MeshInstance3D = e["vox"]
+	var on := _rl_buildings_on()
+	if on and e["real"] == null:
+		e["real"] = RealBuild.build(e["parts"], rl_kit)
+		vox.get_parent().add_child(e["real"])
+	vox.visible = not on
+	if e["real"] != null:
+		(e["real"] as Node3D).visible = on
+
 # собрать всё заново в нынешнем виде и подставить в уже стоящие копии
 func _rl_swap() -> void:
 	_prop_meshes.clear()
@@ -223,6 +248,12 @@ func _rl_swap() -> void:
 		if sh != null and meshes[0] != null:
 			sh.set_faces((meshes[0] as ArrayMesh).get_faces())
 	_rl_caves(true)
+	_rl_builds = _rl_builds.filter(func(e: Dictionary) -> bool: return is_instance_valid(e["vox"]))
+	for e: Dictionary in _rl_builds:
+		if is_instance_valid(e["real"]):
+			(e["real"] as Node3D).queue_free()
+		e["real"] = null
+		_rl_build_show(e)
 
 # галочка — на ходу
 func _rl_switch() -> void:
