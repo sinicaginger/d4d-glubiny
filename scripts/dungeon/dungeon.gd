@@ -191,6 +191,8 @@ func _input(event: InputEvent) -> void:
 		tp_on = not tp_on
 		tp_dist = 0.0
 		_orbit_reset()
+	elif k == KEY_L:
+		_car_key(k)   # фары
 	elif k == KEY_V:
 		_kick()
 	elif k == KEY_ALT:
@@ -254,7 +256,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: Key = (event as InputEventKey).physical_keycode
 		if k == KEY_E:
-			if riding and cur_interact.is_empty():
+			if driving and cur_interact.is_empty():
+				_car_toggle()
+			elif riding and cur_interact.is_empty():
 				_mount_toggle()   # слезть с птицы
 			else:
 				_interact()
@@ -296,6 +300,7 @@ func _physics_process(delta: float) -> void:
 	if Game.menu_bg:
 		return
 	_t += delta
+	_car_step(delta)
 	dchars += delta * 55.0
 	banner_t = maxf(0.0, banner_t - delta)
 	hurt_flash = maxf(0.0, hurt_flash - delta * 1.5)
@@ -355,7 +360,7 @@ func _physics_process(delta: float) -> void:
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	guard_break = maxf(0.0, guard_break - delta)
 	var want_block := (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured) or Input.is_physical_key_pressed(KEY_F)
-	want_block = want_block and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
+	want_block = want_block and not driving and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
 	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
 	var aim := false
 	if CFG.bow_air_slowmo and captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and String(_weapon().get("type", "")) == "bow" \
@@ -394,6 +399,8 @@ func _physics_process(delta: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	if timed.has("confuse"):
 		move_in = -move_in
+	if driving:
+		move_in = Vector2.ZERO   # W A S D — газ и руль, их читает _car_drive
 	if sitting:
 		# встать: шаг, прыжок, удар; иначе сидит и отдыхает
 		if move_in.length() > 0.1 or jump_buf > 0.0 or swing_t > 0.0 or not player.is_on_floor() or riding:
@@ -612,6 +619,7 @@ func _process(_d: float) -> void:
 	if _need_create and surface and scr == "play":
 		_open_create()
 	var _q := Time.get_ticks_usec()
+	_car_frame(_d)
 	_tp_update(_d)
 	call("_hero_portrait_tick")
 	call("_test_tick")
@@ -779,6 +787,9 @@ func _swim_drown() -> void:
 		_log("Не хватило сил плыть — тебя вынесло на берег", Color(0.7, 0.85, 1.0))
 
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
+	if driving:
+		_car_drive(delta)
+		return
 	var on_floor := player.is_on_floor()
 	jump_buf = maxf(0.0, jump_buf - delta)
 	coyote = maxf(0.0, coyote - delta)
@@ -1361,7 +1372,7 @@ func _orbit_camera(delta: float) -> void:
 	var sk := smoothstep(0.0, 1.0, sit_cam_k)
 	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
 	var hp := head.global_position + Vector3(0, CFG.tp_height, 0)
-	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk)
+	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k
 	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
@@ -1369,11 +1380,11 @@ func _orbit_camera(delta: float) -> void:
 	var locked := not lock_e.is_empty() and is_instance_valid(lock_e.get("node"))
 	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
-	want += CFG.lock_cam_back * lk
+	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
-	q.exclude = [player.get_rid()]
+	q.exclude = [player.get_rid()] + cam_exclude
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want
 	if not hit.is_empty():
@@ -1409,6 +1420,8 @@ func _tp_update(delta: float) -> void:
 	var feet := player.global_position - Vector3(0, 0.9, 0)
 	tp_root.global_position = feet
 	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
+	if driving:
+		tp_root.global_transform = _car_seat_xf()
 	tp_root.set_meta("fixed_yaw", player.rotation.y + PI)   # воксельный герой смотрит туда же, куда ты
 	if scr == "dead":
 		# смерть: герой падает навзничь (по кадрам anim_fps), дальше лежит
@@ -1428,13 +1441,13 @@ func _tp_update(delta: float) -> void:
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
-		model.set("sitting", sitting)
+		model.set("sitting", sitting or driving)
 		if scr == "create":
 			# в окне создания герой стоит: физика не идёт, is_on_floor() ещё false — было «подвисание» в позе прыжка
 			model.set("sitting", false)
 			model.call("drive", delta, Vector3.ZERO, true, 0.0, false)
 		else:
-			model.call("drive", delta, player.velocity, player.is_on_floor(), swing_t, wall_on)
+			model.call("drive", delta, player.velocity, player.is_on_floor() or driving, swing_t, wall_on)
 	elif model != null:
 		var ap := _tp_find_anim(model)
 		if ap != null:
@@ -1488,7 +1501,7 @@ func _tp_update(delta: float) -> void:
 	var side := head.global_transform.basis.x
 	var target := hp + back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side
 	var q := PhysicsRayQueryParameters3D.create(hp, target)
-	q.exclude = [player.get_rid()]
+	q.exclude = [player.get_rid()] + cam_exclude
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want
 	if not hit.is_empty():

@@ -490,11 +490,14 @@ func _exit_flash() -> void:
 
 func _enter_cave(it: Dictionary) -> void:
 	_hero_save()
+	if driving:
+		var cf: Vector2i = it.get("front", (it["cell"] as Vector2i) + Vector2i(1, 1))
+		call("_car_leave", cf, cf - (it["cell"] as Vector2i))
 	if is_instance_valid(mount_node):
 		var cc: Vector2i = it["cell"]
 		var fr: Vector2i = it.get("front", cc + Vector2i(1, 1))
 		var dd := fr - cc
-		mount_cell = fr + dd * 2 + Vector2i(absi(dd.y), absi(dd.x)) if riding else _cell_of(mount_node.global_position)   # птица ждёт у входа
+		mount_cell = fr + dd * 2 + Vector2i(absi(dd.y), absi(dd.x)) if riding and not driving else _cell_of(mount_node.global_position)   # птица ждёт у входа
 	riding = false
 	head.position.y = 0.7
 	cave_from = it["cell"]
@@ -2215,7 +2218,7 @@ func _needs_tick(delta: float) -> void:
 			if not (equip.get(sl, {}) as Dictionary).is_empty():
 				cloth += 1
 		rate = _climate_cold(rate, cloth, dt)   # одежда и мороз биома
-		if rate > 0.0 and riding:
+		if rate > 0.0 and riding and not driving:
 			rate *= 1.3   # ветер в полёте
 		need_warm = clampf(need_warm - rate * dt, 0.0, 100.0)
 	_climate_damage(dt)

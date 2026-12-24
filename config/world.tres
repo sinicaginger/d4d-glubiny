@@ -36,6 +36,7 @@ cliff_amount = 0.31
 cliff_height = 3.0
 mountain_amount = 0.22
 cliff_free_radius = 44.0
+mountain_roads = 6
 hill_height = null
 hill_top = null
 hill_slope = null

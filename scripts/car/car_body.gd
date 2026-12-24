@@ -1,0 +1,355 @@
+class_name CarBody
+extends RigidBody3D
+## ФИЗИКА ВНЕДОРОЖНИКА. Ничего не знает об игре: ей дают газ, руль и ручник, она едет по любым столкновениям.
+## Начало координат — на земле под серединой машины, нос смотрит по −Z. Все числа — в CarDef (config/car.tres).
+##
+## Колесо — обод, который ощупывает землю семью лучами снизу-спереди-сзади, поэтому катится через камни, а не втыкается в них.
+## Шина — пружинка между ободом и землёй: пока её сила меньше «сцепление × нагрузка», колесо держит (и на склоне стоит
+## намертво), больше — срывается и скользит. Продольная и боковая силы делят одно сцепление: буксуешь — хуже рулишь.
+
+const WHEELBASE := 2.25
+const TRACK := 1.42
+const RIM: Array[float] = [0.0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05]   # углы лучей по ободу от «прямо вниз», рад
+const WHEEL_INERTIA := 1.6
+const RAY_UP := 0.45    # лучи начинаются настолько выше верхней точки хода
+
+var def: CarDef
+var gas := 0.0          # −1…1: вперёд / назад (против движения — тормоз)
+var turn := 0.0         # −1…1: влево / вправо
+var hand := false       # ручник
+var parked := true      # за рулём никого: стоит на тормозе
+var dead := false       # мотор заглох (глубокая вода)
+var surface_at := Callable()   # (точка, нормаль) → [сцепление ×, качение ×, вид: "grass" "road" "rock" "sand" "snow"]
+var water_at := Callable()     # (точка) → высота воды или −INF
+
+var wheels: Array[Dictionary] = []   # {x, z, front, hub, s, w, ang, steer, on, n, load, dx, dy, slip, at, kind}
+var steer := 0.0
+var gear := 1           # номер в gears; −1 — задний ход
+var rpm := 850.0
+var speed := 0.0        # вперёд, м/с
+var on_ground := 0      # сколько колёс на земле
+var hit_dv := 0.0       # самый сильный удар корпусом с прошлого чтения, м/с
+var wet := 0.0          # насколько колёса под водой, м
+var _shift_t := 0.0
+var _v_prev := Vector3.ZERO
+var _f_prev := Vector3.ZERO
+var _seen_a := Transform3D()   # два последних положения: кадр рисуется между ними
+var _seen_b := Transform3D()
+var _fresh := 3         # первые кадры после переноса удары не считать
+
+func setup(d: CarDef) -> void:
+	def = d
+	if wheels.is_empty():
+		for i in 4:
+			wheels.append({"x": -1.0 if i % 2 == 0 else 1.0, "z": -1.0 if i < 2 else 1.0, "front": i < 2, "s": 0.0, "w": 0.0,
+				"ang": 0.0, "steer": 0.0, "on": false, "n": Vector3.UP, "load": 0.0, "dx": 0.0, "dy": 0.0, "slip": 0.0,
+				"at": Vector3.ZERO, "kind": "grass"})
+		_shapes()
+	mass = d.mass
+	gravity_scale = d.gravity
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = Vector3(0, d.mass_height, 0.0)
+	inertia = Vector3(3.3 * 3.3 + 1.0, 3.3 * 3.3 + 1.6 * 1.6, 1.6 * 1.6 + 1.0) * d.mass / 12.0 * Vector3(1.0, 1.0, 1.25)
+	continuous_cd = true
+	can_sleep = false
+	contact_monitor = true
+	max_contacts_reported = 4
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	linear_damp = 0.0
+	angular_damp = 0.05
+	if physics_material_override == null:
+		physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.35
+	physics_material_override.bounce = 0.05
+
+func _shapes() -> void:
+	# низ со срезанными носом и кормой (чтобы не цеплял подъём) и кабина
+	var lo := PackedVector3Array()
+	for x: float in [-0.76, 0.76]:
+		for q: Vector2 in [Vector2(-1.72, 0.62), Vector2(-1.72, 1.12), Vector2(-1.05, 0.40), Vector2(1.05, 0.40), Vector2(1.68, 0.62), Vector2(1.68, 1.12)]:
+			lo.append(Vector3(x, q.y, q.x))
+	var hi := PackedVector3Array()
+	for x: float in [-0.68, 0.68]:
+		for q: Vector2 in [Vector2(-0.72, 1.1), Vector2(-0.40, 1.80), Vector2(1.55, 1.80), Vector2(1.66, 1.1)]:
+			hi.append(Vector3(x, q.y, q.x))
+	for pts: PackedVector3Array in [lo, hi]:
+		var sh := ConvexPolygonShape3D.new()
+		sh.points = pts
+		var cs := CollisionShape3D.new()
+		cs.shape = sh
+		add_child(cs)
+
+func _physics_process(_dt: float) -> void:
+	_seen_a = _seen_b
+	_seen_b = global_transform
+
+## где рисовать машину в этом кадре
+func view() -> Transform3D:
+	return _seen_a.interpolate_with(_seen_b, clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0))
+
+## поставить в точку без скорости
+func place(xf: Transform3D) -> void:
+	global_transform = xf
+	_seen_a = xf
+	_seen_b = xf
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	for w: Dictionary in wheels:
+		w["w"] = 0.0
+		w["dx"] = 0.0
+		w["dy"] = 0.0
+	gear = 1
+	_fresh = 6
+	hit_dv = 0.0
+
+## середина колеса i в координатах машины
+func hub(i: int) -> Vector3:
+	var w := wheels[i]
+	return Vector3(float(w["x"]) * TRACK * 0.5, def.wheel_radius + float(w["s"]), float(w["z"]) * WHEELBASE * 0.5)
+
+func _curve(r: float) -> float:
+	# тяга мотора по оборотам: полка в середине, спад к отсечке
+	var k := r / def.rpm_max
+	if k >= 1.0:
+		return 0.0
+	return clampf(0.62 + 1.5 * k - 1.45 * k * k, 0.0, 1.0) * clampf((1.0 - k) / 0.06, 0.0, 1.0)
+
+func _gear_pick(uphill: float, vabs: float) -> void:
+	var gs := def.gears
+	var n := gs.size()
+	if gas < -0.01 and speed < 0.6 or (gear < 0 and speed < 0.3 and gas <= 0.01):
+		gear = -1
+		return
+	if gear < 0:
+		gear = 0
+	# ползучая передача — только на подъёме или когда мотор не вытягивает
+	var first := 0 if n < 2 or uphill > 0.16 else 1
+	gear = clampi(gear, first if vabs < 2.0 else 0, n - 1)
+	if gear > first and vabs < 1.5:
+		gear = first
+	var load_k := absf(gas)
+	var up := lerpf(0.45, 0.88, load_k) * def.rpm_max
+	var wr := vabs / def.wheel_radius * 60.0 / TAU * def.gear_final
+	if _shift_t <= 0.0 and on_ground >= 2:
+		if gear < n - 1 and wr * gs[gear] > up and (uphill < 0.12 or wr * gs[gear + 1] > def.rpm_max * 0.42):
+			gear += 1
+			_shift_t = def.shift_time
+		elif gear > first and wr * gs[gear] < up * gs[gear] / gs[gear - 1] * 0.72:
+			gear -= 1
+			_shift_t = def.shift_time
+
+func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	if def == null or wheels.is_empty():
+		return
+	var dt := st.step
+	var xf := st.transform
+	var up := xf.basis.y
+	var fw := -xf.basis.z
+	speed = st.linear_velocity.dot(fw)
+	var vabs := absf(speed)
+	var g := st.total_gravity.length()
+
+	# удар: скорость изменилась больше, чем могли колёса и тяжесть
+	if _fresh > 0:
+		_fresh -= 1
+	else:
+		var dv := (st.linear_velocity - _v_prev - _f_prev * dt).length()
+		if st.get_contact_count() > 0:
+			hit_dv = maxf(hit_dv, dv)
+	_v_prev = st.linear_velocity
+
+	# руль: на скорости поворачивает меньше
+	var lim := deg_to_rad(lerpf(def.steer_angle, def.steer_fast, clampf(vabs / 22.0, 0.0, 1.0) ** 0.7))
+	steer = move_toward(steer, turn * lim, def.steer_speed * lim * dt * (1.6 if absf(turn) < 0.1 else 1.0))
+
+	# газ, тормоз, передача
+	var idle := parked or dead or absf(gas) < 0.02
+	var want_brake := 0.0
+	var hold := false
+	var drive_in := 0.0
+	if not idle:
+		if (gas > 0.0 and speed < -0.7) or (gas < 0.0 and speed > 0.7):
+			want_brake = absf(gas)
+		else:
+			drive_in = gas
+	if parked or (idle and st.linear_velocity.length() < 1.4):
+		hold = true   # отпустила газ и почти встала — держит тормоз, не скатывается
+	_shift_t = maxf(0.0, _shift_t - dt)
+	_gear_pick(fw.y * signf(gas if gas != 0.0 else 1.0), vabs)
+	var ratio := (def.gear_reverse if gear < 0 else def.gears[gear]) * def.gear_final
+	var driven: Array[int] = []
+	for i in 4:
+		var fr: bool = wheels[i]["front"]
+		if def.drive == 0 or (def.drive == 1 and not fr) or (def.drive == 2 and fr):
+			driven.append(i)
+	var wavg := 0.0
+	for i in driven:
+		wavg += float(wheels[i]["w"])
+	wavg /= float(driven.size())
+	var wr := absf(wavg) * ratio * 60.0 / TAU
+	var slip_rpm := def.rpm_idle + absf(drive_in) * maxf(0.0, 2400.0 - def.rpm_idle)   # с места мотор раскручен, сцепление проскальзывает
+	var er := maxf(wr, slip_rpm)
+	rpm = lerpf(rpm, 0.0 if dead else minf(er, def.rpm_max * 1.05), minf(1.0, dt * 9.0))
+	var torque := 0.0
+	if absf(drive_in) > 0.0 and _shift_t <= 0.0:
+		var top := (def.speed_max if drive_in > 0.0 else def.speed_back) / 3.6
+		torque = def.torque * _curve(er) * ratio * 0.88 * drive_in * clampf((top - vabs) / 1.5, 0.0, 1.0)
+	var eb := 0.0
+	if absf(drive_in) < 0.02 and not parked:
+		eb = def.torque * def.engine_brake * clampf(wr / def.rpm_max, 0.05, 1.0) * ratio
+
+	# колёса
+	var k := def.mass * 0.25 * pow(TAU * def.spring, 2.0)
+	var sag := def.mass * 0.25 * g / k          # пружина стоячей машины сжата на столько; ниже колесо не висит
+	var cd := 2.0 * def.damper * sqrt(k * def.mass * 0.25)
+	var R := def.wheel_radius
+	var space := st.get_space_state()
+	var q := PhysicsRayQueryParameters3D.new()
+	q.exclude = [get_rid()]
+	q.collision_mask = collision_mask
+	on_ground = 0
+	wet = 0.0
+	var s_old := [0.0, 0.0, 0.0, 0.0]
+	for i in 4:
+		s_old[i] = float(wheels[i]["s"])
+	var ftot := Vector3.ZERO
+	for i in 4:
+		var w := wheels[i]
+		var lx := float(w["x"]) * TRACK * 0.5
+		var lz := float(w["z"]) * WHEELBASE * 0.5
+		# руль по Аккерману: внутреннее колесо круче
+		var sa := 0.0
+		if bool(w["front"]) and absf(steer) > 0.001:
+			var tr := WHEELBASE / tan(steer)
+			sa = atan(WHEELBASE / (tr - lx))
+		w["steer"] = sa
+		var hub_top := xf * Vector3(lx, R + def.travel, lz)
+		var wf := fw.rotated(up, -sa)
+		# обод ощупывает землю
+		var best := -INF
+		var bn := up
+		var bp := Vector3.ZERO
+		for a: float in RIM:
+			var rim := wf * (sin(a) * R) - up * (cos(a) * R)
+			var from := hub_top + rim + up * RAY_UP
+			q.from = from
+			q.to = from - up * (RAY_UP + def.travel + sag)
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				continue
+			var hn: Vector3 = hit["normal"]
+			if hn.dot(up) < 0.25:
+				continue   # стена: её держит корпус
+			var s := def.travel + RAY_UP - from.distance_to(hit["position"])
+			if s > best:
+				best = s
+				bn = hn
+				bp = hit["position"]
+		var was := bool(w["on"])
+		if best <= -sag:
+			w["on"] = false
+			w["s"] = move_toward(float(w["s"]), -sag, 3.0 * dt)
+			w["load"] = 0.0
+			w["dx"] = 0.0
+			w["dy"] = 0.0
+			w["slip"] = 0.0
+			var ww := float(w["w"])
+			if driven.has(i):
+				ww += torque / float(driven.size()) / WHEEL_INERTIA * dt
+			ww = move_toward(ww, 0.0, (((want_brake + float(hold)) * def.brake * 0.25) + eb * 0.25 + 2.0) / WHEEL_INERTIA * dt)
+			w["w"] = clampf(ww, -160.0, 160.0)
+			w["ang"] = fmod(float(w["ang"]) + float(w["w"]) * dt, TAU)
+			continue
+		on_ground += 1
+		w["on"] = true
+		w["n"] = bn
+		w["at"] = bp
+		var sv := minf(best, def.travel)
+		w["s"] = sv
+		var r_at := bp - xf.origin
+		var v := st.get_velocity_at_local_position(r_at)
+		# пружина, амортизатор, отбойник в конце хода
+		var vup := -v.dot(bn) / maxf(0.5, bn.dot(up))   # с какой скоростью сжимается
+		var fs := k * (sv + sag) + cd * vup * (0.8 if vup > 0.0 else 1.2)
+		if best > def.travel * 0.7:
+			fs += k * 5.0 * (minf(best, def.travel + 0.25) - def.travel * 0.7) + cd * maxf(0.0, vup)
+		fs += k * def.anti_roll * (sv - float(s_old[i ^ 1]))
+		var nl := clampf(fs, 0.0, def.mass * g * 4.0)
+		w["load"] = nl
+		# поверхность
+		var sf: Array = surface_at.call(bp, bn) if surface_at.is_valid() else [1.0, 1.0, "grass"]
+		w["kind"] = sf[2]
+		var mu := def.grip * float(sf[0])
+		if water_at.is_valid():
+			wet = maxf(wet, float(water_at.call(bp)) - bp.y)
+		# шина
+		var side := wf.cross(bn).normalized()
+		var lon := bn.cross(side).normalized()
+		var vx := v.dot(lon)
+		var vy := v.dot(side)
+		if not was:
+			w["dx"] = 0.0
+			w["dy"] = 0.0
+		var kt := 60.0 * def.mass
+		var lr := def.tire_soft
+		var ct := 2.2 * def.mass / (1.0 + absf(vx) * 0.5)
+		var om := float(w["w"])
+		var a1 := 1.0 + absf(om * R) * dt / lr
+		var tq := torque / float(driven.size()) if driven.has(i) else 0.0
+		var bq := want_brake * def.brake * (0.3 if bool(w["front"]) else 0.2) + eb / 4.0 + nl * def.roll * float(sf[1]) * R
+		if hold:
+			bq += def.brake   # стояночный: держит все четыре
+		if hand and not bool(w["front"]) and not parked:
+			bq += def.hand_brake * 0.5
+		var aa := kt / a1
+		var p := -(aa * float(w["dx"]) + (aa * dt + ct) * vx)
+		var qq := (aa * dt + ct) * R
+		var ii := dt / WHEEL_INERTIA
+		var den := 1.0 + ii * qq * R
+		var om2 := move_toward((om + ii * (tq - p * R)) / den, 0.0, ii * bq / den)
+		var fx := p + qq * om2
+		var dy := (float(w["dy"]) + vy * dt) / a1
+		var fy := -(kt * dy + ct * vy)
+		var f := Vector2(fx, fy)
+		var vs := Vector2(vx - om2 * R, vy).length()
+		var cap := mu * nl
+		if f.length() > cap:
+			# сорвалось: сцепление меньше, лишнее натяжение шины пропадает
+			cap *= lerpf(1.0, def.grip_slide, clampf((vs / maxf(3.0, v.length()) - 0.12) / 0.4, 0.0, 1.0))
+			f = f.normalized() * cap
+			om2 = move_toward(om + ii * (tq - f.x * R), 0.0, ii * bq)
+			w["dx"] = -f.x / kt
+			w["dy"] = -f.y / kt
+		else:
+			w["dx"] = (float(w["dx"]) + (vx - om2 * R) * dt) / a1
+			w["dy"] = dy
+		w["slip"] = vs
+		w["w"] = clampf(om2, -160.0, 160.0)
+		w["ang"] = fmod(float(w["ang"]) + float(w["w"]) * dt, TAU)
+		var force := bn * nl + lon * f.x + side * f.y
+		st.apply_force(force, r_at)
+		ftot += force
+
+	# блокировка: ведущие колёса делятся вращением (на скорости слабее, иначе не повернуть)
+	if absf(drive_in) > 0.0 and def.diff_lock > 0.0:
+		var avg := 0.0
+		for i in driven:
+			avg += float(wheels[i]["w"])
+		avg /= float(driven.size())
+		var lk := def.diff_lock * lerpf(1.0, 0.12, clampf((vabs - 4.0) / 8.0, 0.0, 1.0)) * (1.0 - 0.6 * absf(turn))
+		for i in driven:
+			wheels[i]["w"] = lerpf(float(wheels[i]["w"]), avg, lk)
+
+	# воздух, вода, наклон в прыжке
+	var vel := st.linear_velocity
+	var fa := -vel * vel.length() * def.air_drag
+	if wet > 0.0:
+		fa -= vel * def.mass * clampf(wet, 0.0, 1.5) * 1.1
+		if wet > 0.5:
+			fa += Vector3.UP * def.mass * g * clampf((wet - 0.5) * 0.6, 0.0, 0.7)
+	st.apply_central_force(fa)
+	ftot += fa
+	if on_ground == 0 and def.air_control > 0.0 and not parked and st.get_contact_count() == 0:
+		st.apply_torque((xf.basis.x * -gas + fw * turn) * def.mass * 9.0 * def.air_control)
+	_f_prev = ftot / def.mass + st.total_gravity

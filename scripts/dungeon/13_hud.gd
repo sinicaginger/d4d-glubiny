@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12e_finds.gd"
+extends "res://scripts/dungeon/12f_car.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -583,7 +583,7 @@ const MAP_ICONS := {
 	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
 	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
-	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)],
+	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
@@ -632,6 +632,14 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.2), p + Vector2(r * 0.8, r * 0.3), p + Vector2(0, r * 0.9), p + Vector2(-r * 0.8, r * 0.3)])
 		"tavern", "village":   # домик
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r, -r * 0.2), p + Vector2(r, r * 0.9), p + Vector2(-r, r * 0.9), p + Vector2(-r, -r * 0.2)])
+		"car":   # машинка сбоку: кузов, кабина, два колеса
+			overlay.draw_rect(Rect2(p + Vector2(-r * 1.35, -r * 0.45), Vector2(r * 2.7, r * 0.95)), ol)
+			overlay.draw_rect(Rect2(p + Vector2(-r * 0.95, -r * 1.05), Vector2(r * 1.6, r * 0.8)), ol)
+			overlay.draw_rect(Rect2(p + Vector2(-r * 1.15, -r * 0.25), Vector2(r * 2.3, r * 0.6)), col)
+			overlay.draw_rect(Rect2(p + Vector2(-r * 0.75, -r * 0.85), Vector2(r * 1.2, r * 0.65)), col)
+			for wx: float in [-0.7, 0.7]:
+				overlay.draw_circle(p + Vector2(wx * r, r * 0.5), r * 0.42, ol)
+			return
 		"mount":   # птица-галочка
 			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.3), p + Vector2(0, r * 0.4), p + Vector2(r, -r * 0.3)]), ol, r * 0.7)
 			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.3), p + Vector2(0, r * 0.4), p + Vector2(r, -r * 0.3)]), col, r * 0.4)

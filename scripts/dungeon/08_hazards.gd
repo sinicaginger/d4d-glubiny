@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07g_smooth_ground.gd"
+extends "res://scripts/dungeon/07h_mountain_roads.gd"
 # ГЛУБИНЫ · подземелье · пропасти, мосты, двери, плиты, валуны, сталактиты, обвалы, охотники, пинок
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -572,7 +572,7 @@ func _update_hunts(delta: float) -> void:
 # копание киркой и взрывами
 # пинок (как в Barony): отбрасывает врагов в стены, пропасти и лаву, ломает двери и бочки
 func _kick() -> void:
-	if kick_cd > 0.0 or stamina < CFG.kick_cost:
+	if driving or kick_cd > 0.0 or stamina < CFG.kick_cost:
 		return
 	kick_cd = CFG.kick_cooldown
 	kick_t = 0.25

@@ -307,6 +307,12 @@ func _surf_wait_all() -> void:
 var sg_on := false                # земля гладкая (иначе кубики); меняется, только когда фоновых задач нет
 var sg_mat: ShaderMaterial        # материал гладкой земли
 
+# дороги на горы → 07h_mountain_roads.gd
+var mount_roads: Array[PackedVector2Array] = []   # линии подъёмов: от подножия к вершине, м
+
+func _mount_roads_make(_base: PackedFloat32Array, _rock: PackedFloat32Array) -> void:
+	pass
+
 func _sg_h(_x: float, _z: float) -> float:
 	return 0.0
 
