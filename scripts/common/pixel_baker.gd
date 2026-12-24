@@ -13,6 +13,7 @@ var _mi: MeshInstance3D
 var _mat: StandardMaterial3D
 var _busy: Array = []
 var _wait := 0
+var _tries := {}         # сколько раз снимок вышел пустым
 
 static func request(mesh: Mesh, px: float, key: String) -> void:
 	if _inst == null or not is_instance_valid(_inst):
@@ -74,13 +75,22 @@ func _process(_d: float) -> void:
 		if _wait > 0:
 			return
 		var sides := {}
+		var seen := false
 		for sd: String in SIDES:
 			var img := (_vps[sd] as SubViewport).get_texture().get_image()
 			if img == null:
 				continue
 			img.convert(Image.FORMAT_RGBA8)
+			seen = seen or not img.is_invisible()
 			sides[sd] = ImageTexture.create_from_image(img)
-		PixelView.store(_busy[2], {"sides": sides, "center": _busy[3]})
+		# пустой снимок (окно было свёрнуто, кадр не нарисовался) — переснять: с ним вещь (зонтик) стала бы невидимой.
+		# Пять раз пусто — остаётся сама модель, без картинок
+		var n := int(_tries.get(_busy[2], 0)) + 1
+		if seen or n >= 5:
+			PixelView.store(_busy[2], {"sides": sides if seen else {}, "center": _busy[3]})
+			_tries.erase(_busy[2])
+		else:
+			_tries[_busy[2]] = n
 		_keys.erase(_busy[2])
 		_busy = []
 	while _busy.is_empty() and not _queue.is_empty():
