@@ -1,18 +1,20 @@
-[gd_resource type="Resource" script_class="HeroAnimDef" format=3]
+[gd_resource type="Resource" script_class="HeroAnimDef" format=3 uid="uid://b75pcqpyvmlo3"]
 
-[ext_resource type="Script" path="res://scripts/config/hero_clip_def.gd" id="1_8r1ef"]
-[ext_resource type="Script" path="res://scripts/config/hero_anim_def.gd" id="2_n8m46"]
+[ext_resource type="Script" uid="uid://dcnu7ui0hte5a" path="res://scripts/config/hero_clip_def.gd" id="1_8r1ef"]
+[ext_resource type="Script" uid="uid://xnrk1wrix7f4" path="res://scripts/config/hero_anim_def.gd" id="2_n8m46"]
 
 [sub_resource type="Resource" id="Resource_w6d23"]
 script = ExtResource("1_8r1ef")
 clip = "jump"
-arms = 0.5
+weight = 0.7
+legs = 0.8
+arms = 0.75
+speed = 0.8999999999999999
 
 [sub_resource type="Resource" id="Resource_x1yxf"]
 script = ExtResource("1_8r1ef")
 clip = "attack"
 legs = 0.0
-head = 0.5
 
 [sub_resource type="Resource" id="Resource_n7rgw"]
 script = ExtResource("1_8r1ef")
@@ -34,6 +36,9 @@ clip = "walk"
 
 [resource]
 script = ExtResource("2_n8m46")
+enabled = false
+breathe = false
+arms_loose_power = 1.45
 idle = SubResource("Resource_sce7w")
 walk = SubResource("Resource_o6q5e")
 run = SubResource("Resource_4xl8p")

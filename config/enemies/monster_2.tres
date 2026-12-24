@@ -61,4 +61,3 @@ model_body = Color(0.6938329, 0.34763333, 0.22939032, 1)
 model_accent = Color(0.51439416, 0.06402839, 0.25486022, 1)
 model_height = 1.4
 model_bulk = 0.65
-model_voxels = 40

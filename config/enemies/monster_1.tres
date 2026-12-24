@@ -5,27 +5,26 @@
 
 [sub_resource type="Resource" id="Resource_snuan"]
 script = ExtResource("1_snuan")
-kind = 1
 role = 4
-pos = Vector3(0.18, 0.55, 0)
-thick = 0.155
+pos = Vector3(0.27, 0.55, -0.09)
+size = Vector3(0.17, 0.96, 0.4)
+thick = 0.105
+thick_end = 0.265
 mirror = true
+swing = 1.7000000000000002
+phase = 0.5
 metadata/_custom_type_script = "uid://bgk0hs8ti4eg5"
 
 [sub_resource type="Resource" id="Resource_8la1u"]
 script = ExtResource("1_snuan")
-kind = 2
-role = 6
-pos = Vector3(0, 1.22, 0)
-size = Vector3(0.22, -0.52, 0.19)
-to = Vector3(0, 0.61, 0)
-thick = 0.295
-thick_end = 0.185
+pos = Vector3(0, 0.86, -0.09)
+size = Vector3(0.36, 0.82, 0.35)
+to = Vector3(0, 0, 0)
 metadata/_custom_type_script = "uid://bgk0hs8ti4eg5"
 
 [resource]
 script = ExtResource("2_8la1u")
-id = "monster_2"
+id = "monster_1"
 title = "Мистер Хуец"
 hp = 18.0
 damage = 5.0
@@ -40,8 +39,8 @@ on_death = "split"
 model3d = 9
 model_parts = Array[ExtResource("1_snuan")]([SubResource("Resource_snuan"), SubResource("Resource_8la1u")])
 model_auto_colors = false
-model_body = Color(0.6938329, 0.34763333, 0.22939032, 1)
+model_body = Color(0.5141061, 0.44254792, 0.48662126, 1)
+model_belly = Color(0.7202169, 0.33851552, 0.1286824, 1)
 model_accent = Color(0.51439416, 0.06402839, 0.25486022, 1)
-model_height = 1.4
-model_bulk = 0.65
-model_voxels = 40
+model_height = 6.0
+model_voxels = 26

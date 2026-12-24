@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://6rq8v11xuawy"]
 
-[ext_resource type="Script" path="res://scripts/editor/hero_clips.gd" id="1"]
-[ext_resource type="PackedScene" path="res://models/hero_rig.tscn" id="2"]
-[ext_resource type="AnimationLibrary" path="res://animations/hero_clips.tres" id="3"]
-[ext_resource type="Resource" path="res://config/hero_look.tres" id="4"]
+[ext_resource type="Script" uid="uid://dj6nlwcdh3yne" path="res://scripts/editor/hero_clips.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b4x1yn3fr21q1" path="res://models/hero_rig.tscn" id="2"]
+[ext_resource type="AnimationLibrary" uid="uid://cv0eyc4c6il0e" path="res://animations/hero_clips.tres" id="3"]
+[ext_resource type="Resource" uid="uid://bgs22yt868vxa" path="res://config/hero_look.tres" id="4"]
 
 [sub_resource type="PlaneMesh" id="plane"]
 size = Vector2(6, 6)
@@ -11,23 +11,181 @@ size = Vector2(6, 6)
 [sub_resource type="StandardMaterial3D" id="ground"]
 albedo_color = Color(0.33, 0.45, 0.28, 1)
 
-[node name="HeroClips" type="Node3D"]
+[node name="HeroClips" type="Node3D" unique_id=1437774087]
 script = ExtResource("1")
 look = ExtResource("4")
 
-[node name="HeroRig" parent="." instance=ExtResource("2")]
+[node name="HeroRig" parent="." unique_id=701850901 instance=ExtResource("2")]
 
-[node name="Ground" type="MeshInstance3D" parent="."]
+[node name="Skeleton3D" parent="HeroRig" index="0" unique_id=1170180886]
+bones/0/position = Vector3(-0.00051145523, 0.9079849, 1.1175871e-08)
+bones/0/rotation = Quaternion(-5.610949e-05, 8.901383e-08, 0.0074431156, 0.99997234)
+bones/1/rotation = Quaternion(0.025731456, -0.12011822, 0.010163257, 0.99237406)
+bones/2/rotation = Quaternion(-0.016806515, 0.12495366, -0.018993672, 0.99183846)
+bones/3/rotation = Quaternion(-0.01653058, 0.0018990469, 0.0007769671, 0.9998613)
+bones/4/rotation = Quaternion(0.04208353, 0.046654172, 0.16422641, 0.98441964)
+bones/5/rotation = Quaternion(-0.109595835, -0.025269149, -0.12220638, 0.9861115)
+bones/6/rotation = Quaternion(0.028870877, -0.003969417, 0.00050667534, 0.99957514)
+bones/7/rotation = Quaternion(-0.15778981, -0.42263702, 0.049575523, 0.8910795)
+bones/8/rotation = Quaternion(0.16318765, -0.010460847, -0.21348156, 0.96316457)
+bones/9/rotation = Quaternion(-0.044163886, -0.05269435, 0.099713184, 0.992638)
+bones/10/rotation = Quaternion(0.083871804, 0.08801479, -0.17004037, 0.9779086)
+bones/11/rotation = Quaternion(-0.23452981, -0.23414984, 0.17383312, 0.9273358)
+bones/12/rotation = Quaternion(-0.08840123, 0.0102236485, 0.021475451, 0.99580103)
+bones/13/rotation = Quaternion(-0.1986129, -0.0526739, -0.003910834, 0.9786538)
+bones/14/rotation = Quaternion(0.57584536, -0.0011914535, -0.06584345, 0.8149021)
+bones/15/rotation = Quaternion(0.04800192, -0.069381274, 0.08584707, 0.9927297)
+metadata/rest0 = {
+"chest": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0),
+"foot.L": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0),
+"foot.R": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0),
+"forearm.L": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.27, 0),
+"forearm.R": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.27, 0),
+"hand.L": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0),
+"hand.R": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0),
+"head": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0),
+"hips": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0),
+"shin.L": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0),
+"shin.R": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0),
+"spine": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0),
+"thigh.L": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, -0.04, 0),
+"thigh.R": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, -0.04, 0),
+"upper_arm.L": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 0.2, 0),
+"upper_arm.R": Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.22, 0.2, 0)
+}
+
+[node name="at_hips" parent="HeroRig/Skeleton3D" index="0" unique_id=1718059540]
+transform = Transform3D(0.9998892, -0.014885818, -6.57236e-07, 0.014885818, 0.9998892, 0.00011221718, -1.0132815e-06, -0.00011221453, 1, -0.00051145523, 0.9079849, 1.1175871e-08)
+
+[node name="Pelvis" parent="HeroRig/Skeleton3D/at_hips" index="0" unique_id=434172653]
+visible = false
+
+[node name="at_spine" parent="HeroRig/Skeleton3D" index="1" unique_id=31138166]
+transform = Transform3D(0.97062063, -0.041213278, -0.23705907, 0.028468316, 0.9979718, -0.056938335, 0.23892488, 0.04851685, 0.96982527, -0.0022977535, 1.0279716, -1.3454568e-05)
+
+[node name="Belly" parent="HeroRig/Skeleton3D/at_spine" index="0" unique_id=1112596101]
+visible = false
+
+[node name="Belt" parent="HeroRig/Skeleton3D/at_spine" index="1" unique_id=1315286771]
+visible = false
+
+[node name="at_chest" parent="HeroRig/Skeleton3D" index="2" unique_id=1378760132]
+transform = Transform3D(0.99994475, 0.00036190916, 0.010504186, -0.00015681703, 0.9998095, -0.019519575, -0.010509253, 0.019516852, 0.9997543, -0.010540409, 1.227566, 0.009689916)
+
+[node name="Chest" parent="HeroRig/Skeleton3D/at_chest" index="0" unique_id=1456030618]
+visible = false
+
+[node name="at_head" parent="HeroRig/Skeleton3D" index="3" unique_id=1827648798]
+transform = Transform3D(0.9998967, -0.0016019043, 0.014282005, 0.0014084623, 0.9999074, 0.013543865, -0.01430238, -0.013522351, 0.9998063, -0.010453551, 1.4675202, 0.01437396)
+
+[node name="Head" parent="HeroRig/Skeleton3D/at_head" index="0" unique_id=635736451]
+visible = false
+
+[node name="HairTop" parent="HeroRig/Skeleton3D/at_head" index="1" unique_id=130134985]
+visible = false
+
+[node name="HairBack" parent="HeroRig/Skeleton3D/at_head" index="2" unique_id=2000134046]
+visible = false
+
+[node name="EyeL" parent="HeroRig/Skeleton3D/at_head" index="3" unique_id=160310167]
+visible = false
+
+[node name="EyeR" parent="HeroRig/Skeleton3D/at_head" index="4" unique_id=1170451779]
+visible = false
+
+[node name="at_upper_arm_L" parent="HeroRig/Skeleton3D" index="4" unique_id=2023774508]
+transform = Transform3D(0.9409529, -0.3180186, 0.116068, 0.3285753, 0.9404715, -0.08690118, -0.081522435, 0.11990699, 0.9894324, 0.2095198, 1.4274935, 0.011281251)
+
+[node name="UpperArmL" parent="HeroRig/Skeleton3D/at_upper_arm_L" index="0" unique_id=170592160]
+visible = false
+
+[node name="at_forearm_L" parent="HeroRig/Skeleton3D" index="5" unique_id=707246217]
+transform = Transform3D(0.9954265, -0.093252584, 0.020739771, 0.09022124, 0.9890475, 0.11681271, -0.031405687, -0.1144073, 0.9929374, 0.29538482, 1.1735661, -0.021093637)
+
+[node name="ForearmL" parent="HeroRig/Skeleton3D/at_forearm_L" index="0" unique_id=1652021931]
+visible = false
+
+[node name="at_hand_L" parent="HeroRig/Skeleton3D" index="6" unique_id=834474892]
+transform = Transform3D(0.9954867, -0.093136564, 0.018217154, 0.09192387, 0.9940278, 0.05881194, -0.02358588, -0.056871917, 0.99810284, 0.31869796, 0.9263042, 0.0075081885)
+
+[node name="HandL" parent="HeroRig/Skeleton3D/at_hand_L" index="0" unique_id=2072038875]
+visible = false
+
+[node name="at_thigh_L" parent="HeroRig/Skeleton3D" index="7" unique_id=754991171]
+transform = Transform3D(0.6344686, 0.030947983, -0.77232885, 0.23128007, 0.94581854, 0.22789666, 0.73753583, -0.32321754, 0.5929346, 0.100072905, 0.8694779, 4.3984287e-06)
+
+[node name="ThighL" parent="HeroRig/Skeleton3D/at_thigh_L" index="0" unique_id=1787444792]
+visible = false
+
+[node name="at_shin_L" parent="HeroRig/Skeleton3D" index="8" unique_id=1271836334]
+transform = Transform3D(0.60191506, 0.038995266, -0.79760754, -0.19332138, 0.97621256, -0.09816271, 0.77480656, 0.21328022, 0.59513575, 0.08769371, 0.4911505, 0.12929142)
+
+[node name="ShinL" parent="HeroRig/Skeleton3D/at_shin_L" index="0" unique_id=834484599]
+visible = false
+
+[node name="@BoneAttachment3D@2" parent="HeroRig/Skeleton3D" index="9" unique_id=2131096040]
+transform = Transform3D(0.60191506, 0.038995266, -0.79760754, -0.19332138, 0.97621256, -0.09816271, 0.77480656, 0.21328022, 0.59513575, 0.08769371, 0.4911505, 0.12929142)
+
+[node name="BootL" parent="HeroRig/Skeleton3D/@BoneAttachment3D@2" index="0" unique_id=1491260305]
+visible = false
+
+[node name="at_foot_L" parent="HeroRig/Skeleton3D" index="10" unique_id=748616777]
+transform = Transform3D(0.5180889, 2.9243529e-05, -0.8553269, -1.5085563e-05, 1, 2.5123358e-05, 0.85532683, -7.4505806e-08, 0.51808894, 0.07209561, 0.10066548, 0.043979324)
+
+[node name="FootL" parent="HeroRig/Skeleton3D/at_foot_L" index="0" unique_id=231957032]
+visible = false
+
+[node name="at_upper_arm_R" parent="HeroRig/Skeleton3D" index="11" unique_id=1332449542]
+transform = Transform3D(0.92440534, 0.34905714, 0.15373316, -0.31397182, 0.9252546, -0.21289812, -0.21655592, 0.1485363, 0.9649044, -0.23045588, 1.4275624, 0.01590532)
+
+[node name="UpperArmR" parent="HeroRig/Skeleton3D/at_upper_arm_R" index="0" unique_id=1858722383]
+visible = false
+
+[node name="at_forearm_R" parent="HeroRig/Skeleton3D" index="12" unique_id=1789066276]
+transform = Transform3D(0.97227585, 0.013673604, -0.23343669, 0.064261, 0.9442288, 0.32295883, 0.22483364, -0.32900596, 0.9171723, -0.3247013, 1.1777437, -0.024199482)
+
+[node name="ForearmR" parent="HeroRig/Skeleton3D/at_forearm_R" index="0" unique_id=2080291820]
+visible = false
+
+[node name="at_hand_R" parent="HeroRig/Skeleton3D" index="13" unique_id=1197016565]
+transform = Transform3D(0.9773753, 0.011101427, -0.2112207, 0.095064566, 0.869017, 0.48556364, 0.18894483, -0.49465758, 0.8483006, -0.3281197, 0.94168645, 0.058052007)
+
+[node name="HandR" parent="HeroRig/Skeleton3D/at_hand_R" index="0" unique_id=1148027745]
+visible = false
+
+[node name="at_thigh_R" parent="HeroRig/Skeleton3D" index="14" unique_id=1181757781]
+transform = Transform3D(0.99411255, 0.014864263, -0.10732781, 0.028081758, 0.921355, 0.3877065, 0.10464999, -0.38843787, 0.9155132, -0.09990494, 0.86650074, 4.601085e-06)
+
+[node name="ThighR" parent="HeroRig/Skeleton3D/at_thigh_R" index="0" unique_id=1011857899]
+visible = false
+
+[node name="at_shin_R" parent="HeroRig/Skeleton3D" index="15" unique_id=2033538608]
+transform = Transform3D(0.99180496, 0.009447865, -0.1274114, -0.10094587, 0.6692318, -0.736165, 0.07831255, 0.7429937, 0.6647011, -0.105850644, 0.49795872, 0.15537976)
+
+[node name="ShinR" parent="HeroRig/Skeleton3D/at_shin_R" index="0" unique_id=1703375221]
+visible = false
+
+[node name="@BoneAttachment3D@3" parent="HeroRig/Skeleton3D" index="16" unique_id=61955549]
+transform = Transform3D(0.99180496, 0.009447865, -0.1274114, -0.10094587, 0.6692318, -0.736165, 0.07831255, 0.7429937, 0.6647011, -0.105850644, 0.49795872, 0.15537976)
+
+[node name="BootR" parent="HeroRig/Skeleton3D/@BoneAttachment3D@3" index="0" unique_id=1472310119]
+visible = false
+
+[node name="at_foot_R" parent="HeroRig/Skeleton3D" index="17" unique_id=1005510815]
+transform = Transform3D(0.9505836, -0.17701556, -0.25506127, -0.09635267, 0.61277044, -0.7843651, 0.29513884, 0.77018046, 0.56543356, -0.10962979, 0.230266, -0.14181773)
+
+[node name="FootR" parent="HeroRig/Skeleton3D/at_foot_R" index="0" unique_id=1387062627]
+visible = false
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1511785930]
 mesh = SubResource("plane")
 surface_material_override/0 = SubResource("ground")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1239559478]
 transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 30, 0)
 shadow_enabled = true
 
-[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
-libraries = {
-&"": ExtResource("3")
-}
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=56839010]
+libraries/ = ExtResource("3")
 
 [editable path="HeroRig"]

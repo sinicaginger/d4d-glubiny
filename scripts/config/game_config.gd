@@ -758,4 +758,3 @@ extends Resource
 ## герой картинками (PartSprite): только когда включены и «всё в пикселях» (pixel_view), и hero_sprites
 func hero_spr() -> bool:
 	return hero_sprites and pixel_view
-

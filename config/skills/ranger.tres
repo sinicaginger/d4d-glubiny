@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="SkillTreeDef" format=3]
+[gd_resource type="Resource" script_class="SkillTreeDef" format=3 uid="uid://3e3fp2nkw3cm"]
 
-[ext_resource type="Script" path="res://scripts/config/skill_tree_def.gd" id="1_8q71n"]
-[ext_resource type="Script" path="res://scripts/config/skill_def.gd" id="2_6iloj"]
+[ext_resource type="Script" uid="uid://vxd5d8fahbh4" path="res://scripts/config/skill_tree_def.gd" id="1_8q71n"]
+[ext_resource type="Script" uid="uid://6bt13fkhy37k" path="res://scripts/config/skill_def.gd" id="2_6iloj"]
 
 [sub_resource type="Resource" id="Resource_5ajps"]
 script = ExtResource("2_6iloj")

@@ -27,11 +27,11 @@ script = ExtResource("2")
 ground_bottom = Color(0.315, 0.49, 0.7, 1)
 fog_color = Color(0.38, 0.608, 1, 1)
 ambient_color = Color(0.725, 0.85, 1, 1)
-ambient_energy = 0.42
+ambient_energy = 0.35
 sun_color = Color(1, 0.811, 0.236, 1)
 sun_energy = 1.0
 sun_height = 29.0
-exposure = 0.8300000000000001
+exposure = 0.92
 
 [sub_resource type="Resource" id="dusk"]
 script = ExtResource("2")

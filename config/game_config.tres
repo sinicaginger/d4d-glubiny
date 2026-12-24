@@ -9,9 +9,9 @@
 [ext_resource type="Resource" uid="uid://3877fw0ecpyw" path="res://config/biomes/abyss.tres" id="7_fa28k"]
 [ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="8_d4xln"]
 [ext_resource type="Resource" uid="uid://b64d3lj2m32fd" path="res://config/classes/warrior.tres" id="9_wte2p"]
-[ext_resource type="Resource" path="res://config/classes/ranger.tres" id="10_jykwh"]
+[ext_resource type="Resource" uid="uid://brivhldtrfd85" path="res://config/classes/ranger.tres" id="10_jykwh"]
 [ext_resource type="Resource" uid="uid://b5sm7jh1173r2" path="res://config/classes/mage.tres" id="11_urhky"]
-[ext_resource type="Resource" path="res://config/classes/rogue.tres" id="12_7q621"]
+[ext_resource type="Resource" uid="uid://dg8n3vneajo5u" path="res://config/classes/rogue.tres" id="12_7q621"]
 [ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="13_e8uph"]
 [ext_resource type="Resource" uid="uid://o11w8pxjbha7" path="res://config/enemies/rat.tres" id="14_0ltd6"]
 [ext_resource type="Resource" uid="uid://ka8jnkxxtpnx" path="res://config/enemies/spider.tres" id="15_uk2cf"]
@@ -91,13 +91,16 @@ damage_numbers = true
 show_hotbar = true
 hero_sprites = true
 hero_sprites_pixel_art = true
-hero_sprites_pixel = 0.025
-hero_sprites_depth = null
-hero_sprites_side_hold = null
-hero_sprites_side_by_body = null
-hero_sprites_tilt = null
-menu_cam_radius = 20.5
-menu_cam_height = 1.0
+hero_sprites_pixel = 0.02
+hero_sprites_depth = 0.007
+hero_sprites_side_hold = 0.0
+hero_sprites_side_by_body = false
+hero_sprites_high = false
+hero_sprites_low = false
+hero_portrait_model = false
+menu_cam_radius = 76.0
+menu_cam_height = 0.5
+menu_cam_tilt = 21.0
 menu_cam_speed = 0.0
 menu_cam_outward = false
 menu_hour = 0.0
@@ -124,8 +127,7 @@ map_forest = 1.95
 map_snow = 0.95
 map_contours = 1.0
 third_person = true
-tp_distance = 2.6
-tp_height = 0.0
+tp_distance = 3.0
 tp_fov = 104.0
 hero_model_scale = 1.2
 weapon_hand_rot = Vector3(-90, 0, -45)
@@ -154,14 +156,18 @@ cave_gen = ExtResource("cave_gen_1")
 big_cavern = false
 builder = false
 look_voxel = 0.15000000000000002
+pixel_view = true
+pixel_view_mobs = false
+pixel_view_npcs = false
 mob_models = false
 mob_minimal = false
 sprite_tilt_amount = 0.5
+pet_start = false
 pet_glow = 1.0
 pet_height = 1.9
 pet_follow = 4.0
 test_on = true
-test_level = 1
+test_level = 100
 test_story_end = 40
 god_immortal = true
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])

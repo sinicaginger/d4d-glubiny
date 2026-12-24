@@ -8,7 +8,7 @@
 script = ExtResource("1_k2tem")
 description = "Меч и железный щит. +10 к здоровью, +1 брони."
 portrait = ExtResource("1_osqwt")
+skill_tree = ExtResource("9_tree")
 shield_level = 1
 hp_bonus = 10.0
 armor_bonus = 1.0
-skill_tree = ExtResource("9_tree")

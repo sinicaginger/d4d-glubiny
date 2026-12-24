@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="2_sbiome"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 [ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="3_ys8ex"]
+[ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="6_qqhjv"]
 [ext_resource type="Script" uid="uid://b2x2eciyqlc4g" path="res://scripts/config/weather_def.gd" id="7_ys8ex"]
 
 [sub_resource type="Resource" id="Resource_meadow"]
@@ -34,6 +35,17 @@ voxel_relief = 0
 cliff_amount = 0.31
 cliff_height = 3.0
 mountain_amount = 0.22
+hill_height = null
+hill_top = null
+hill_slope = null
+hill_ledge = null
+hill_path_width = null
+hill_path_turns = null
+hill_start_view = null
+hill_view = null
+hill_haze = 1.0
+hill_sea = null
+hill_coast = null
 clouds = 20
 cloud_height = 20.0
 cloud_ring = 720.0
@@ -65,19 +77,20 @@ on_field_bosses = false
 on_houses = false
 on_well = false
 npc_done = "О, ты всё сделала! Давай посмотрим."
+npc_pic_hunter_m = ExtResource("6_qqhjv")
+npc_pic_hunter_f = ExtResource("6_qqhjv")
 hill_chests = 14
 camps = 6
 camp_mobs = 2
 start_camps = 0
-fog_of_war = false
 road_smooth = 5
 road_relief = 1
 road_relief_noise = SubResource("FastNoiseLite_5wft7")
 towers = 4
 shrines = 5
 ruins = 4
-village_crystal = false
-mount_color = Color(0.81955147, 0.53071105, 0, 1)
+crystal_size = 2.0
+mount_color = Color(0.21141303, 0.6129462, 0.99999994, 1)
 weather_on = false
 rain_drops = 2200
 rain_area = 26.0

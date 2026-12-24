@@ -99,6 +99,17 @@ bob = 0.0
 run_lean = 0.39
 run_flight = 0.6
 walk_hop = 0.275
+sit_height = 0.31
+sit_lean = -0.06000000000000005
+sit_tilt = 0.0
+sit_leg_l_fwd = 0.46
+sit_leg_l_side = 0.0
+sit_leg_l_up = 0.16
+sit_leg_r_fwd = 0.52
+sit_leg_r_knee = -0.050000000000000044
+sit_arm_l_fwd = 0.09999999999999964
+sit_arm_l_side = 0.04999999999999982
+sit_arm_l_bend = 0.4
 
 [node name="Skeleton3D" type="Skeleton3D" parent="." unique_id=1170180886]
 bones/0/name = "hips"

@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+[gd_resource type="Resource" script_class="HeroClassDef" format=3 uid="uid://brivhldtrfd85"]
 
-[ext_resource type="Script" path="res://scripts/config/hero_class_def.gd" id="1_qx3wq"]
+[ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="1_qx3wq"]
 [ext_resource type="Resource" path="res://config/skills/ranger.tres" id="9_tree"]
 
 [resource]
@@ -9,7 +9,7 @@ id = "ranger"
 title = "Следопыт"
 description = "Короткий лук и кинжал. +12% скорости, выносливость восстанавливается быстрее."
 icon_sprite = "bow"
+skill_tree = ExtResource("9_tree")
 start_weapons = Array[String](["Короткий лук", "Кинжал"])
 speed_bonus = 0.12
 stamina_regen_bonus = 5.0
-skill_tree = ExtResource("9_tree")
