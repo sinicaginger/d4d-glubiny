@@ -61,8 +61,8 @@ func _sw_y(x: float, z: float) -> float:
 		var f := Vector2(t.x, t.z)
 		var o := Vector2(x - p.x, z - p.z)
 		var k := o.dot(f) / f.length_squared()
-		if k >= -0.02 and k <= 1.02 and absf(o.dot(f.orthogonal().normalized())) <= float(s["hw"][e.y]):
-			best = maxf(best, p.y + t.y * k)
+		if k >= -0.2 and k <= 1.2 and absf(o.dot(f.orthogonal().normalized())) <= float(s["hw"][e.y]):
+			best = maxf(best, p.y + t.y * clampf(k, 0.0, 1.0))
 	return best
 
 # стоит ли точка на полотне
@@ -502,7 +502,7 @@ func _sw_ramp(i: int, side: float, along: int, d: SkywayDef) -> Dictionary:
 			return {}
 		var off := lerpf(half - rw, half + rw - 0.3, smoothstep(0.0, 1.0, float(j) / float(JOIN)))
 		off += 12.0 * smoothstep(0.0, 1.0, float(j - JOIN - 8) / 45.0)
-		var nr := _sw_dir(q).orthogonal() * side
+		var nr := -_sw_dir(q).orthogonal() * side   # orthogonal() в Godot смотрит влево
 		var p := _sw_line[q] + nr * off
 		var c := Vector2i((p / CELL).floor())
 		if c.x < 6 or c.y < 6 or c.x > MAP_W - 7 or c.y > MAP_H - 7:
@@ -534,6 +534,8 @@ func _sw_ramp(i: int, side: float, along: int, d: SkywayDef) -> Dictionary:
 		cost += _highway_dist(Vector2i((Vector2(pts[pts.size() - 1].x, pts[pts.size() - 1].z) / CELL).floor())) * CELL * 0.03
 	# поближе к родной деревне: первый съезд искать не придётся
 	cost += _sw_line[i].distance_to(Vector2(village_cell) * CELL) * 0.012
+	if (side > 0.0) != (along > 0):
+		cost += 4.0   # съезжать удобнее вправо
 	var e := pts[pts.size() - 1]
 	var e0 := pts[pts.size() - 4]
 	# «право» полосы — по её собственному ходу
@@ -565,9 +567,19 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 	for g: Dictionary in _sw_gaps:   # между плитами можно проехать: полоса земли без ям и бугров
 		var line := PackedVector3Array()
 		var wide := PackedFloat32Array()
+		# проезд идёт от плиты к плите, а если его пересекает старое шоссе — через полотно шоссе, вровень с ним
+		var marks: Array = [[int(g["i0"]), float(g["y0"])]]
+		for i in range(int(g["i0"]) + 1, int(g["i1"])):
+			var q := Vector2i((_sw_line[i] / HM_RES).round())
+			if surf_rmask[q.y * surf_hn + q.x] == 1:
+				marks.append([i, surf_hm[q.y * surf_hn + q.x]])
+		marks.append([int(g["i1"]), float(g["y1"])])
+		var at := 0
 		for i in range(int(g["i0"]), int(g["i1"]) + 1):
-			var t := smoothstep(0.0, 1.0, float(i - int(g["i0"])) / float(int(g["i1"]) - int(g["i0"])))
-			line.append(Vector3(_sw_line[i].x, lerpf(g["y0"], g["y1"], t) + 0.12, _sw_line[i].y))
+			while i > int(marks[at + 1][0]):
+				at += 1
+			var t := smoothstep(0.0, 1.0, float(i - int(marks[at][0])) / float(maxi(1, int(marks[at + 1][0]) - int(marks[at][0]))))
+			line.append(Vector3(_sw_line[i].x, lerpf(marks[at][1], marks[at + 1][1], t) + 0.12, _sw_line[i].y))
 			wide.append(minf(d.slab_width * 0.5, 9.0))
 		all.append({"pts": line, "hw": wide})
 	for s: Dictionary in all:
@@ -632,6 +644,16 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 # Под полотном не растут деревья и ничего не стоит. low — только там, где низко: зовётся до заправок (под высоким полотном
 # они стоят спокойно), второй раз — после них, со всей остальной площадью
 func _sw_under(low := false) -> void:
+	for g: Dictionary in _sw_gaps:   # проезд между плитами тоже чист
+		for i in range(int(g["i0"]), int(g["i1"]) + 1):
+			var m := _cell_of(Vector3(_sw_line[i].x, 0, _sw_line[i].y))
+			for y in range(-5, 6):
+				for x in range(-5, 6):
+					var c := m + Vector2i(x, y)
+					if _inb(c.x, c.y) and Vector2(x, y).length() < 5.5:
+						_sw_near[c] = true
+						if not surf_props.has(c):
+							surf_props[c] = "path"
 	for s: Dictionary in sw_strips:
 		var pts: PackedVector3Array = s["pts"]
 		for i in pts.size():
@@ -907,6 +929,11 @@ func _sw_pillars(s: Dictionary, a: int, b: int, d: SkywayDef) -> void:
 
 # обрыв: одинокие опоры и обломки, посередине можно проехать
 func _sw_ruin(g: Dictionary, d: SkywayDef) -> void:
+	var lane := func(p: Vector3) -> bool:   # тут едут: трасса между плитами или сама плита
+		for i in range(int(g["i0"]) - 3, int(g["i1"]) + 4):
+			if _sw_line[i].distance_to(Vector2(p.x, p.z)) < 12.5:
+				return true
+		return _sw_y(p.x, p.z) != -INF or _road_at(p.x, p.z)
 	var a: Vector2 = g["a"]
 	var b: Vector2 = g["b"]
 	var f2 := (b - a).normalized()
@@ -917,12 +944,14 @@ func _sw_ruin(g: Dictionary, d: SkywayDef) -> void:
 	var c := Vector3(m.x, _surf_raw(m.x, m.y), m.y)
 	for e: float in [-0.62, 0.62]:
 		var p := c + x * half * e
+		if lane.call(p):
+			continue
 		_sw_leg(p, _surf_raw(p.x, p.z) + d.height * _sw_rng.randf_range(0.45, 0.85), d.pillar_size, f)
 	var len := a.distance_to(b) * 0.5 + 25.0
 	for k in int(26.0 * d.width / 48.0) + 6:
 		var side := (1.0 if k % 2 == 0 else -1.0) * _sw_rng.randf_range(0.0, 1.0)
 		var p := c + f * _sw_rng.randf_range(-len, len) + x * (signf(side) * (minf(d.slab_width * 0.5, half) + 3.0) + side * maxf(2.0, half - d.slab_width * 0.5 - 3.0))
-		if _road_at(p.x, p.z):
+		if lane.call(p):
 			continue
 		p.y = _surf_raw(p.x, p.z)
 		var sz := Vector3(_sw_rng.randf_range(0.6, 2.6), _sw_rng.randf_range(0.3, 0.8), _sw_rng.randf_range(0.6, 2.0))
