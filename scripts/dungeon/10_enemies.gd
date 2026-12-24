@@ -1030,6 +1030,10 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	var bar: MeshInstance3D = e["hpbar"]
 	if not is_instance_valid(lab):
 		return
+	if float(e.get("plate_k", 1.0)) != plate_k:
+		e["plate_k"] = plate_k
+		lab.pixel_size = PLATE_PX * plate_k
+		(bar.material_override as ShaderMaterial).set_shader_parameter("px", PLATE_PX * plate_k)
 	var d2 := (e["node"] as Node3D).global_position.distance_squared_to(pp)
 	var near := d2 < CFG.plate_distance * CFG.plate_distance and not bool(e.get("dormant", false))
 	lab.visible = near
@@ -1992,13 +1996,17 @@ func _lock_tick(delta: float) -> void:
 	var tp := _lock_point()
 	var en: Node3D = lock_e["node"]
 	if lock_mark != null and is_instance_valid(lock_mark):
+		lock_mark.pixel_size = 0.004 * plate_k
 		lock_mark.global_position = en.global_position + Vector3(0, float(lock_e["h"]) + 0.55, 0)
 	var d := tp - player.global_position
 	var yaw := atan2(-d.x, -d.z)
 	# настоящее время (стоп-кадр удара не замораживает камеру); вплотную к цели — мягче, направление там скачет
 	var rdt := delta / maxf(0.05, Engine.time_scale)
 	var k := minf(1.0, rdt * 10.0) * clampf((Vector2(d.x, d.z).length() - 0.6) / 1.6, 0.15, 1.0)
-	if tp_on and CFG.tp_orbit:
+	if _ro_on():
+		player.rotation.y = lerp_angle(player.rotation.y, yaw, k)   # камера как в Ragnarok за целью не крутится
+		face_t = maxf(face_t, 0.1)
+	elif _orbit_on():
 		orb_yaw = lerp_angle(orb_yaw, yaw, k)
 		var hd := Vector2(d.x, d.z).length()
 		var want_pitch := clampf(-atan2(orb_pos.y - tp.y, maxf(0.5, hd)) - 0.12, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))

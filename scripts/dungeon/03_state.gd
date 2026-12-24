@@ -291,14 +291,23 @@ var env_saved := {}                     # окружение подземель�
 var sun: DirectionalLight3D
 var log_acc := {}                       # лог: ключ → [сумма, время] (золото и урон склеиваются в одну строку)
 var tp_on := false
-var cam_exclude: Array[RID] = []
 var driving := false     # за рулём внедорожника (12f_car.gd); riding тогда тоже true
 var orb_yaw := 0.0      # свободная камера третьего лица: поворот и наклон (свои, не героя)
 var orb_pitch := -0.25
+var ro_on := false      # камера как в Ragnarok Online (10b_ro_camera.gd)
+var plate_k := 1.0        # размер имён над врагами: при узком угле обзора они иначе раздуваются
+var cam_exclude: Array[RID] = []   # тела, сквозь которые камера смотрит (кроме героя)
 var orb_pos := Vector3.ZERO   # сглаженная точка, за которой идёт камера
 var tp_root: Node3D          # герой со стороны: Body (Sprite3D) и Weapon (Sprite3D)
 var tp_anim := 0.0
 var tp_dist := 0.0           # текущее расстояние камеры (плавно, не сквозь стены)
+
+func _ro_on() -> bool:
+	return ro_on and tp_on
+
+# камера крутится отдельно от героя: свободная камера третьего лица или как в Ragnarok
+func _orbit_on() -> bool:
+	return tp_on and (CFG.tp_orbit or ro_on)
 
 
 # игра идёт: обычный режим или открыт инвентарь, а в game_config включено inv_live (окна без паузы, как в WoW)

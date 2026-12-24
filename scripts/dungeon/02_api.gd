@@ -349,6 +349,9 @@ func _rl_trees_on() -> bool:
 func _rl_caves(_again := false) -> void:
 	pass
 
+func _rl_built(_vox: MeshInstance3D, _parts: Array) -> void:
+	pass
+
 func _rl_plants_on() -> bool:
 	return false
 
@@ -464,3 +467,9 @@ func _climate_damage(_dt: float) -> void:
 
 func _climate_air_tick(_delta: float) -> void:
 	pass
+
+func _ro_aim(_exact := false) -> Vector3:
+	return Vector3.FORWARD  # → 10b_ro_camera.gd
+
+func _face_yaw() -> float:
+	return 0.0  # → 10b_ro_camera.gd

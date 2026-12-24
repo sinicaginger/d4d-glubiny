@@ -50,7 +50,7 @@ func _set_scr(s: String) -> void:
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s == "play" else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = _mouse_play_mode() if s == "play" else Input.MOUSE_MODE_VISIBLE
 
 # переход в другую сцену (таверна, главное меню)
 func _leave_to(scene_path: String) -> void:
@@ -150,7 +150,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif k == KEY_Y and hud_ui.has_method("toggle_log_full"):
 		# весь лог: мышь отпускается, чтобы листать колесом над сообщениями; Y ещё раз — закрыть
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud_ui.toggle_log_full() else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud_ui.toggle_log_full() else _mouse_play_mode()
 		get_viewport().set_input_as_handled()
 	elif k == KEY_K and call("_pd").enabled:
 		_open_prog()
@@ -187,13 +187,19 @@ func _input(event: InputEvent) -> void:
 		_perf_toggle()
 	elif k == KEY_F9 and surface:
 		_surf_hot(0.0, true)   # надмир заново по world.tres (только из редактора)
+	elif k == KEY_F4:
+		_ro_toggle()
 	elif k == KEY_F5:
+		if ro_on:
+			_ro_toggle()
 		tp_on = not tp_on
 		tp_dist = 0.0
 		_orbit_reset()
 	elif k == KEY_L:
 		_car_key(k)   # фары
 	elif k == KEY_V:
+		if _ro_on():
+			player.rotation.y = _face_yaw()   # пинок — к курсору
 		_kick()
 	elif k == KEY_ALT:
 		_dodge(_wish_dir())
@@ -268,14 +274,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		_mouse_look((event as InputEventMouseMotion).relative)
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if not _mouse_game():
 			# открыт весь лог: колесо и клики над ним — ему; клик мимо — закрыть лог и вернуть мышь игре
 			if scr == "play" and hud_ui.has_method("log_full_open") and hud_ui.log_full_open():
 				var lf := hud_ui.get_node_or_null("LogFull") as Control
 				if lf != null and lf.get_global_rect().has_point(mb.position):
 					return
 				hud_ui.toggle_log_full()
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			Input.mouse_mode = _mouse_play_mode()
+			return
+		if _ro_on() and _ro_mouse(mb):
 			return
 		if mb.button_index == MOUSE_BUTTON_MIDDLE and scr == "play":
 			_lock_toggle()
@@ -357,13 +365,16 @@ func _physics_process(delta: float) -> void:
 	lantern.light_energy = lantern_energy * (0.27 if timed.has("blind") else 1.0)
 
 	var sh := _shield()
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var captured := _mouse_game()
+	# камера как в Ragnarok: правая кнопка крутит камеру, поэтому щит и лук в прыжке — на F
+	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
+	var key_f := Input.is_physical_key_pressed(KEY_F)
 	guard_break = maxf(0.0, guard_break - delta)
-	var want_block := (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured) or Input.is_physical_key_pressed(KEY_F)
+	var want_block := rmb or key_f
 	want_block = want_block and not driving and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
 	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
 	var aim := false
-	if CFG.bow_air_slowmo and captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and String(_weapon().get("type", "")) == "bow" \
+	if CFG.bow_air_slowmo and (rmb or (key_f and _ro_on())) and String(_weapon().get("type", "")) == "bow" \
 			and not player.is_on_floor() and not climbing and not wall_on and not swimming and not riding and stamina > 0.5:
 		var gnd := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(_cell_of(player.global_position))
 		aim = player.global_position.y - 0.9 - gnd > CFG.bow_air_height or air_aim
@@ -417,14 +428,26 @@ func _physics_process(delta: float) -> void:
 		# свободная камера: «вперёд» — куда смотрит камера
 		fwd = Vector3(-sin(orb_yaw), 0.0, -cos(orb_yaw))
 		right = Vector3(cos(orb_yaw), 0.0, -sin(orb_yaw))
+	if _ro_on():
+		# ходьба по клику: шаг «вперёд» в сторону цели; WASD её отменяет
+		if move_in.length() > 0.1 or sitting:
+			_ro_stop_walk()
+		else:
+			var rw := _ro_walk(delta)
+			if not _live():
+				return
+			if rw != Vector3.ZERO:
+				fwd = rw
+				right = rw.cross(Vector3.UP)
+				move_in = Vector2(0, -1)
 	var wish := fwd * (-move_in.y) + right * move_in.x
 	if wish.length() > 1.0:
 		wish = wish.normalized()
 	if orbit:
 		head.rotation.x = 0.0
 		face_t = maxf(0.0, face_t - delta)
-		if face_t > 0.0 or swing_t > 0.0:
-			player.rotation.y = orb_yaw   # бьёт/стреляет — смотрит туда же, куда камера (идёт боком/спиной)
+		if face_t > 0.0 or swing_t > 0.0 or (_ro_on() and (blocking or air_aim)):
+			player.rotation.y = _face_yaw()   # бьёт/стреляет — смотрит туда же, куда камера (идёт боком/спиной)
 		elif wish.length() > 0.1:
 			player.rotation.y = lerp_angle(player.rotation.y, atan2(-wish.x, -wish.z), minf(1.0, delta * CFG.tp_turn_speed))
 	var spd := MOVE_SPEED * (1.0 + speed_bonus) * (CFG.god_speed if CFG.test_on else 1.0)
@@ -483,6 +506,9 @@ func _physics_process(delta: float) -> void:
 	if sitting and _orbit_on() and CFG.sit_cam and CFG.sit_cam_fov > 0.0:
 		bfov = CFG.sit_cam_fov
 	var fov_add := (6.0 if sprinting else 0.0) + (8.0 if timed.has("speed") else 0.0)   # зелье скорости — шире обзор
+	if _ro_on():
+		bfov = CFG.ro_fov
+		fov_add = 0.0
 	cam.fov = lerpf(cam.fov, bfov + fov_add, delta * 6.0)
 	# лужи: лава/кислота/пустота жгут
 	if in_pool and (pn == "лава" or pn == "кислота" or pn == "пустота"):
@@ -522,7 +548,9 @@ func _physics_process(delta: float) -> void:
 		cam.position = Vector3(cos(bob * 0.5) * 0.025 * minf(moving, 1.5), absf(sin(bob * 0.5)) * 0.06 * minf(moving, 1.5),
 			0.0) * hb + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * 0.12
 
-	if captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if _ro_on():
+		_ro_hold(delta)
+	elif captured and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_attack()
 	_bld_update(delta)
 	if swing_pending and swing_t <= 1.0 - CFG.hero_hit_moment:
@@ -620,6 +648,7 @@ func _process(_d: float) -> void:
 		_open_create()
 	var _q := Time.get_ticks_usec()
 	_car_frame(_d)
+	_ro_tick()
 	_tp_update(_d)
 	call("_hero_portrait_tick")
 	call("_test_tick")
@@ -1329,6 +1358,9 @@ func _tp_play(ap: AnimationPlayer, names: Array) -> void:
 
 # поворот камеры мышью (в игре — захваченная мышь; при окнах без паузы — перетаскиванием мимо окон)
 func _mouse_look(rel: Vector2) -> void:
+	if _ro_on():
+		_ro_look(rel)
+		return
 	if _orbit_on():
 		# свободная камера: крутим её, а не героя. При захвате цели камера держит цель (game_config lock_mouse)
 		if not lock_e.is_empty():
@@ -1341,9 +1373,6 @@ func _mouse_look(rel: Vector2) -> void:
 		player.rotate_y(-rel.x * mouse_sens)
 		head.rotate_x(-rel.y * mouse_sens)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-80), deg_to_rad(80))
-
-func _orbit_on() -> bool:
-	return tp_on and CFG.tp_orbit
 
 # при включении третьего лица камера встаёт за спину героя
 func _orbit_reset() -> void:
@@ -1493,6 +1522,9 @@ func _tp_update(delta: float) -> void:
 		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
 	if scr == "create":
 		_create_camera()
+		return
+	if _ro_on():
+		_ro_camera(delta)
 		return
 	if _orbit_on():
 		_orbit_camera(delta)

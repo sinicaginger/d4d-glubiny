@@ -2055,9 +2055,13 @@ func _light_node(kind: String, p: Vector3) -> void:
 	_vox_begin()
 	if kind == "torch":
 		_vox_box(p + Vector3(-0.06, -0.2, -0.06), p + Vector3(0.06, 1.3, 0.06), Color(0.35, 0.24, 0.14))
+		_rl_part(["torch", p + Vector3(0, 1.25, 0), 0.5])
+		_rl_as("-")
 		_vox_box(p + Vector3(-0.1, 1.3, -0.1), p + Vector3(0.1, 1.55, 0.1), Color(1.0, 0.72, 0.25))
 	else:
 		var log_c := Color(0.35, 0.22, 0.12)
+		_rl_part(["fire", p])
+		_rl_as("-")
 		_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
 		_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
 		_vox_box(p + Vector3(-0.25, 0.2, -0.25), p + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))

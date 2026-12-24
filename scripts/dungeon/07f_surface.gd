@@ -953,7 +953,20 @@ func _player_lights(on: bool) -> void:
 # ───── ВОКСЕЛЬНЫЕ ПОСТРОЙКИ (деревья, дома, входы, облака) ─────
 # Кубики копятся в _lk_* массивах и сдаются одним мешем (_vox_flush). Размер кубика — look_voxel × prop_voxel.
 
+# Для реалистичного вида те же части записываются ещё и списком (RealBuild): каждая коробка — с тем, из чего она (_rl_as),
+# а крыши, башни, костры — целиком (_rl_part). _rl_as("-") — дальше кубики в список не идут, _rl_as("") — из чего, решает цвет.
+var _rl_parts: Array = []
+var _rl_kind := ""
+
+func _rl_as(kind := "") -> void:
+	_rl_kind = kind
+
+func _rl_part(part: Array) -> void:
+	_rl_parts.append(part)
+
 func _vox_begin() -> void:
+	_rl_parts = []
+	_rl_kind = ""
 	if _lk_mat == null:
 		_lk_prepare()
 	_lk_v = PackedVector3Array()
@@ -976,6 +989,9 @@ func _vox_flush(parent: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	(parent if parent != null else world_root).add_child(mi)
+	if surface and not _rl_parts.is_empty():
+		_rl_built(mi, _rl_parts)
+	_rl_parts = []
 	_lk_v = PackedVector3Array()
 	_lk_nm = PackedVector3Array()
 	_lk_c = PackedColorArray()
@@ -987,6 +1003,8 @@ func _pv() -> float:
 
 # «капля» из кубиков: эллипсоид с центром c и полуосями r (крона, облако, валун). Рисуются только внешние грани.
 func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, flat_bottom := false) -> void:
+	if _rl_kind != "-":
+		_rl_parts.append(["blob", c, r, col])
 	var s := _pv()
 	var nx := int(ceil(r.x / s))
 	var ny := int(ceil(r.y / s))
@@ -1245,11 +1263,15 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 				walls.append([Vector3(mn.x, y0 + 2.8, door.z - dw), Vector3(mx.x, mx.y, door.z + dw)])
 		else:
 			walls.append([mn, mx])
+	_rl_as("-")
+	_rl_part(["house", {"x0": x0, "z0": z0, "x1": x1, "z1": z1, "y0": y0, "wh": wh, "t": t, "floors": floors, "door": door, "d": d,
+		"walls": walls, "wall": wall, "roof": roof}])
 	for w: Array in walls:
 		var a: Vector3 = w[0]
 		var b: Vector3 = w[1]
 		_vox_wall(a, b, wall)
 		_static_box((a + b) * 0.5, b - a)
+	_rl_as("wood")
 	# балки по углам и низ стен темнее
 	for cx: float in [x0, x1 - t]:
 		for cz: float in [z0, z1 - t]:
@@ -1287,6 +1309,7 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 	_static_box(Vector3((px0 + px1) * 0.5, (y0 + fl) * 0.5, (pz0 + pz1) * 0.5), Vector3(px1 - px0, fl - y0, pz1 - pz0))
 	_house_box = [px0, pz0, px1, pz1, fl, wh, d]
 	_surf_cut.append(Rect2(x0, z0, x1 - x0, z1 - z0))
+	_rl_as("-")
 	# потолок изнутри (у кубиков-ящиков нет нижних граней — без него изнутри видно небо сквозь крышу)
 	var ceil_c := roof.darkened(0.35)
 	_lk_quad(Vector3(x0, y0 + wh, z0), Vector3(x1, y0 + wh, z0), Vector3(x1, y0 + wh, z1), Vector3(x0, y0 + wh, z1), Vector3.DOWN, ceil_c, ceil_c, ceil_c, ceil_c)
@@ -1305,6 +1328,7 @@ func _surf_house(c: Vector2i, size: Vector2i, d: Vector2i, wall: Color, roof: Co
 		half -= s
 		ry += s
 		k += 1
+	_rl_as()
 	for yy in range(size.y):
 		for xx in range(size.x):
 			surf_props[c + Vector2i(xx, yy)] = "house"
@@ -1360,6 +1384,7 @@ func _surf_clouds() -> void:
 		var mi: MeshInstance3D = null
 		if shapes.size() < 4:
 			_vox_begin()
+			_rl_as("-")
 			var big := rng.randf_range(5.0, 8.0)
 			for part in rng.randi_range(2, 4):
 				var off := Vector3(rng.randf_range(-big, big), rng.randf_range(-0.5, 1.0), rng.randf_range(-big * 0.5, big * 0.5))
@@ -2047,6 +2072,8 @@ func _surf_sky_islands() -> void:
 				tops[iz * w + ix] = top
 				bots[iz * w + ix] = top - depth
 		_vox_begin()
+		_rl_part(["island", Vector3(cp.x, top, cp.z), R, D + 1.2, grass, rock])
+		_rl_as("-")
 		var lay := func(y: float) -> Color:
 			if y > top - s * 0.5:
 				return grass
@@ -2093,6 +2120,7 @@ func _surf_sky_islands() -> void:
 			var a := rng.randf() * TAU
 			var q := cp + Vector3(cos(a), 0, sin(a)) * R * rng.randf_range(0.3, 0.6)
 			var th := rng.randf_range(2.0, 3.2)
+			_rl_part(["tree", Vector3(q.x, top, q.z), th, grass.darkened(0.15)])
 			_vox_box(Vector3(q.x - 0.2, top, q.z - 0.2), Vector3(q.x + 0.2, top + th, q.z + 0.2), Color(0.4, 0.28, 0.17))
 			_vox_blob(Vector3(q.x, top + th + 0.6, q.z), Vector3(1.4, 1.1, 1.4), grass.darkened(0.15), rng)
 		var mi := _vox_flush()
@@ -2923,12 +2951,14 @@ func _f_candle(p: Vector3) -> void:
 func _f_person(p: Vector3, face: Vector3, cloth: Color, hair: Color) -> void:
 	var side := Vector3(-face.z, 0, face.x)
 	var skin := Color(0.93, 0.78, 0.65)
+	_rl_as("plain")   # жители остаются из кубиков
 	_vox_box(p + Vector3(-0.2, 0, -0.2), p + Vector3(0.2, 0.85, 0.2), cloth.darkened(0.3))
 	_vox_box(p + Vector3(-0.24, 0.85, -0.18), p + Vector3(0.24, 1.45, 0.18), cloth)
 	_vox_box(p + face * 0.19 + Vector3(-0.17, 0.9, -0.17) * (side.abs() + Vector3(0, 1, 0)) - face.abs() * 0.0, p + face * 0.2 + Vector3(0.17, 1.35, 0.17) * (side.abs() + Vector3(0, 1, 0)), Color(0.95, 0.93, 0.88))   # фартук
 	_vox_box(p + Vector3(-0.15, 1.45, -0.15), p + Vector3(0.15, 1.75, 0.15), skin)
 	_vox_box(p + Vector3(-0.17, 1.68, -0.17), p + Vector3(0.17, 1.82, 0.17), hair)
 	_vox_box(p - face * 0.17 + Vector3(-0.17, 1.3, -0.17) * (side.abs() + Vector3(0, 1, 0)), p - face * 0.12 + Vector3(0.17, 1.78, 0.17) * (side.abs() + Vector3(0, 1, 0)), hair)   # коса сзади
+	_rl_as()
 	_static_box(p + Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.5))
 
 # Таверна: внизу стойка с хозяйкой, очаг, столы с лавками; лестница вдоль задней стены на второй этаж,
@@ -2952,14 +2982,18 @@ func _tavern_interior(hb: Array) -> Vector3:
 	# бочки за стойкой
 	for k in 2:
 		var bp := Vector3(x1 - 0.45, fl, z0 + 1.7 + float(k) * 0.75)
+		_rl_part(["barrel", bp])
+		_rl_as("-")
 		_vox_box(bp + Vector3(-0.3, 0, -0.3), bp + Vector3(0.3, 0.8, 0.3), Color(0.5, 0.33, 0.18))
 		_vox_box(bp + Vector3(-0.32, 0.15, -0.32), bp + Vector3(0.32, 0.22, 0.32), Color(0.3, 0.3, 0.32))
 		_vox_box(bp + Vector3(-0.32, 0.58, -0.32), bp + Vector3(0.32, 0.65, 0.32), Color(0.3, 0.3, 0.32))
+	_rl_as()
 	_f_candle(Vector3(cx, fl + 1.2, zm - 0.6))
 	# очаг у западной стены
 	var stone := Color(0.5, 0.48, 0.45)
 	_vox_box(Vector3(x0, fl, zm - 0.9), Vector3(x0 + 0.7, fl + 1.5, zm + 0.9), stone)
 	_vox_box(Vector3(x0 + 0.1, fl, zm - 0.5), Vector3(x0 + 0.72, fl + 0.9, zm + 0.5), Color(0.08, 0.06, 0.05))
+	_rl_part(["torch", Vector3(x0 + 0.62, fl + 0.05, zm), 0.75])
 	_vox_box(Vector3(x0 + 0.25, fl, zm - 0.3), Vector3(x0 + 0.6, fl + 0.35, zm + 0.3), Color(1.0, 0.5, 0.12))
 	_vox_box(Vector3(x0, fl + 1.5, zm - 0.4), Vector3(x0 + 0.5, fl + 3.2, zm + 0.4), stone.darkened(0.1))   # труба
 	_static_box(Vector3(x0 + 0.35, fl + 0.75, zm), Vector3(0.7, 1.5, 1.8))
@@ -3059,8 +3093,11 @@ func _surf_village() -> void:
 	# колодец посреди площади (on_well)
 	if _wdef().on_well:
 		var wp := _cc(v)
+		_rl_part(["well", wp])
+		_rl_as("-")
 		_vox_box(Vector3(wp.x - 0.75, wp.y - 0.3, wp.z - 0.75), Vector3(wp.x + 0.75, wp.y + 0.8, wp.z + 0.75), Color(0.55, 0.55, 0.58))
 		_vox_box(Vector3(wp.x - 0.5, wp.y + 0.6, wp.z - 0.5), Vector3(wp.x + 0.5, wp.y + 0.7, wp.z + 0.5), Color(0.15, 0.3, 0.5))
+		_rl_as()
 		_static_box(Vector3(wp.x, wp.y + 0.4, wp.z), Vector3(1.5, 0.8, 1.5))
 		surf_props[v] = "well"
 	_vox_flush()
@@ -3266,6 +3303,7 @@ func _surf_windmill(rng: RandomNumberGenerator) -> void:
 	var stone := Color(0.62, 0.6, 0.56)
 	var wood := Color(0.86, 0.8, 0.66)
 	var roof := Color(0.5, 0.22, 0.16)
+	_rl_as("-")
 	_vox_box(p + Vector3(-1.6, 0, -1.6), p + Vector3(1.6, 1.6, 1.6), stone)
 	# башня сужается кверху
 	var h := 1.6
@@ -3277,6 +3315,7 @@ func _surf_windmill(rng: RandomNumberGenerator) -> void:
 	var dk := Color(0.08, 0.06, 0.05)
 	var dp := p + fw * 1.62
 	_vox_box(dp - Vector3(0.45, 0, 0.45) + Vector3(0, 0, 0), dp + Vector3(0.45, 2.0, 0.45), dk)
+	_rl_part(["mill", p, fw, h, r, wood, roof])
 	# крыша
 	var rr := r + 0.35
 	var ry := h
@@ -3300,6 +3339,18 @@ func _surf_windmill(rng: RandomNumberGenerator) -> void:
 		var a := float(k) * PI * 0.5
 		var dir := Vector3(cos(a), sin(a), 0)
 		var side := Vector3(-dir.y, dir.x, 0)
+		_rl_as()
+		var e0 := dir * 0.2 - side.abs() * 0.07 - Vector3(0, 0, 0.05)
+		var e1 := dir * 5.0 + side.abs() * 0.07 + Vector3(0, 0, 0.05)
+		_rl_part(["box", e0.min(e1), e0.max(e1), Color(0.4, 0.28, 0.16), "wood"])
+		var s0 := dir * 1.2 + side * 0.12
+		var s1 := dir * 4.95 + side * 0.9
+		_rl_part(["box", s0.min(s1) + Vector3(0, 0, 0.05), s0.max(s1) + Vector3(0, 0, 0.065), Color(0.93, 0.9, 0.82), "cloth"])
+		for st in 5:   # рейки паруса
+			var b0 := dir * (1.25 + 0.92 * float(st))
+			var b1 := b0 + dir * 0.05 + side * 0.95
+			_rl_part(["box", b0.min(b1) + Vector3(0, 0, 0.03), b0.max(b1) + Vector3(0, 0, 0.08), Color(0.42, 0.3, 0.18), "wood"])
+		_rl_as("-")
 		for st in 10:
 			var q := dir * (0.4 + float(st) * 0.5)
 			_vox_box(q - Vector3(0.1, 0.1, 0.05), q + Vector3(0.1, 0.1, 0.05), Color(0.4, 0.28, 0.16))
@@ -3444,6 +3495,7 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 				surf_hm[j * surf_hn + i] = hg
 	_surf_cut.append(_cave_rect(m, fw, sd, hw + 0.4, -TUN_LEN - 0.6, 0.2))
 	_vox_begin()
+	_rl_as("-")   # скалу и тоннель делает _rl_cave
 	var arch: Array[MeshInstance3D] = []   # всё из кубиков, что в реалистичном виде прячется
 	var debris: Array[Array] = []          # обломки: [место, полуоси, цвет]
 	var skin := _cave_roof(m, fw, sd, hw, ht, stone, rock, rng, arch)
@@ -3481,6 +3533,8 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 	arch.append(_vox_flush())
 	if wd.cave_torch:
 		var tp := m + sd * (hw + 0.1) + fw * 0.9
+		_rl_as()
+		_rl_part(["torch", Vector3(tp.x, hg + 1.45, tp.z), 0.55])
 		_vox_box(Vector3(tp.x - 0.08, hg, tp.z - 0.08), Vector3(tp.x + 0.08, hg + 1.5, tp.z + 0.08), Color(0.3, 0.2, 0.12))
 		_vox_box(Vector3(tp.x - 0.13, hg + 1.5, tp.z - 0.13), Vector3(tp.x + 0.13, hg + 1.76, tp.z + 0.13), Color(1.0, 0.7, 0.25))
 		_light_at(m + Vector3(0, 2.0, 0) + fw * 1.4, Color(1.0, 0.7, 0.4), 1.4, 6.0)
@@ -3775,6 +3829,7 @@ func _mount_build(n: Node3D) -> void:
 	var be := wd.mount_belly
 	var leg := Color(0.3, 0.25, 0.22)
 	_vox_begin()
+	_rl_as("-")   # птица остаётся из кубиков
 	for s2: float in [-1.0, 1.0]:
 		_vox_box(Vector3(s2 * 0.22 - 0.06, 0.0, -0.1), Vector3(s2 * 0.22 + 0.06, 1.0, 0.02), leg)
 		_vox_box(Vector3(s2 * 0.22 - 0.1, 0.0, -0.28), Vector3(s2 * 0.22 + 0.1, 0.08, 0.06), leg.darkened(0.2))   # лапа
@@ -4012,6 +4067,8 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 	_vox_begin()
 	# костёр: брёвна крестом и огонь
 	var log_c := Color(0.35, 0.22, 0.12)
+	_rl_part(["fire", p])
+	_rl_as("-")
 	_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
 	_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
 	_vox_box(p + Vector3(-0.25, 0.2, -0.25), p + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
@@ -4021,6 +4078,7 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 	for s: float in [-1.0, 1.0]:
 		var tp := p + Vector3(s * 2.6, 0, rng.randf_range(-0.6, 0.6))
 		tp.y = _surf_h(tp) - 0.1
+		_rl_part(["tent", tp, tent])
 		var hw := 1.1
 		var yy := tp.y
 		while hw > 0.1:
@@ -4395,6 +4453,8 @@ func _surf_tower(c: Vector2i) -> void:
 		_vox_box(mn, mx, beam)
 		_static_box((mn + mx) * 0.5, mx - mn)
 	var rf := Color(0.5, 0.22, 0.16)
+	_rl_part(["pyramid", Vector3(p.x, top + 2.15, p.z), CELL * 0.5 + 0.6, 1.5, rf])
+	_rl_as("-")
 	var hw := CELL * 0.5 + 0.5
 	var ry := top + 2.2
 	while hw > 0.1:
@@ -4424,6 +4484,8 @@ func _surf_shrine(c: Vector2i) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var q := p + Vector3(sx * 1.05, 0.2, sz * 1.05)
+			_rl_part(["column", q, 0.17, 1.8 + 0.3 * sx * sz, stone.lightened(0.05), "plaster"])
+			_rl_as("-")
 			_vox_box(q + Vector3(-0.18, 0, -0.18), q + Vector3(0.18, 1.8 + 0.3 * sx * sz, 0.18), stone.lightened(0.05))
 	_vox_flush()
 	_static_box(p + Vector3(0, 0.55, 0), Vector3(1.0, 0.7, 1.0))
@@ -4476,7 +4538,9 @@ func _surf_ruin(c: Vector2i, b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> 
 			if hgt > 0.0:
 				var e := Vector3(0.25, 0, 0.3) if side < 2 else Vector3(0.3, 0, 0.25)
 				_vox_box(Vector3(q.x - e.x, gy, q.z - e.z), Vector3(q.x + e.x, gy + 0.4 + hgt, q.z + e.z), stone.darkened(rng.randf_range(0.0, 0.15)))
+				_rl_as("moss")
 				_vox_box(Vector3(q.x - e.x, gy + 0.4 + hgt, q.z - e.z), Vector3(q.x + e.x, gy + 0.55 + hgt, q.z + e.z), moss)
+				_rl_as("stone")
 				_static_box(Vector3(q.x, gy + (0.4 + hgt) * 0.5, q.z), Vector3(e.x * 2.0, 0.4 + hgt, e.z * 2.0))
 			t += 0.5
 	# обломок колонны и плиты пола
@@ -4710,6 +4774,8 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	var fp := _cc(v)
 	fp.y = _surf_h(fp)
 	var log_c := Color(0.35, 0.22, 0.12)
+	_rl_part(["fire", fp])
+	_rl_as("-")
 	_vox_box(fp + Vector3(-0.6, 0, -0.12), fp + Vector3(0.6, 0.2, 0.12), log_c)
 	_vox_box(fp + Vector3(-0.12, 0.05, -0.6), fp + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
 	_vox_box(fp + Vector3(-0.25, 0.2, -0.25), fp + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
@@ -4750,6 +4816,8 @@ func _surf_wizard_tower() -> void:
 	var r := 4.0
 	var top := hg + 46.0
 	_vox_begin()
+	_rl_part(["wizard", Vector3(p.x, hg, p.z), r, top - hg, stone, glow])
+	_rl_as("-")
 	# ствол — восьмигранник из кубиков, сужается кверху; пояса и окна светятся
 	var y := hg - 0.5
 	var k := 0
@@ -4770,6 +4838,7 @@ func _surf_wizard_tower() -> void:
 		hw -= 0.35
 		y += 0.8
 	_vox_box(Vector3(p.x - 0.4, y, p.z - 0.4), Vector3(p.x + 0.4, y + 2.5, p.z + 0.4), glow)
+	_rl_as()
 	# дверь к югу (к дому): проём, рама
 	var tv := Vector2(village_cell - c)
 	var d := Vector2i(int(signf(tv.x)), 0) if absf(tv.x) > absf(tv.y) else Vector2i(0, int(signf(tv.y)))

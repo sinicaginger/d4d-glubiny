@@ -48,6 +48,8 @@ func _draw_overlay() -> void:
 func _update_hud_ui() -> void:
 	var play := scr == "play"
 	hud_ui.set_play_visible(play)
+	if _ro_on():
+		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
 		return
 	var qn := hud_ui.get_node_or_null("%Quests") as CanvasItem

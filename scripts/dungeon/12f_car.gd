@@ -238,6 +238,7 @@ func _car_toggle() -> void:
 	driving = true
 	riding = true
 	sitting = false
+	_ro_stop_walk()
 	call("_lock_clear")
 	knock = Vector3.ZERO
 	blocking = false
@@ -497,7 +498,7 @@ func _car_frame(delta: float) -> void:
 	_car_hud(d)
 
 func _car_ro() -> bool:
-	return has_method("_ro_on") and bool(call("_ro_on"))
+	return _ro_on()
 
 func _car_camera(delta: float, yaw: float, d: CarDef) -> void:
 	if not bool(call("_orbit_on")) or _car_ro() or scr != "play":
