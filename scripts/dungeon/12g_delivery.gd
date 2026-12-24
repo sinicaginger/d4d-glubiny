@@ -24,7 +24,7 @@ var _dlv_dv := 0.0
 var _dlv_peak := 0.0
 var _dlv_air := false
 var _dlv_beam: MeshInstance3D
-var _dlv_node: Node3D              # груз на спине или на крыше машины
+var _dlv_node: Node3D              # груз на спине или в машине
 var _dlv_node_id := ""
 var _posts: Array = []             # {cell, vi, pos}
 var _post_mode := ""               # разговор на почте: "", offers, card, bye, lost
@@ -969,7 +969,7 @@ func _car_frame(delta: float) -> void:
 	super(delta)
 	_cargo_show()
 
-# на спине героя (кость груди) или на крыше машины
+# на спине героя (кость груди), на крыше или в кузове машины
 func _cargo_show() -> void:
 	var want: Node = null
 	if not cargo.is_empty() and _dlv_on():
@@ -990,7 +990,7 @@ func _cargo_show() -> void:
 	_dlv_node = _cargo_mesh(cd)
 	if want == car_look:
 		car_look.add_child(_dlv_node)
-		_dlv_node.position = Vector3(0, 1.78, 0.35)
+		_dlv_node.position = Vector3(0, 1.86, 0.5) if _car_def().roof or _car_def().own_body != null else Vector3(0, 0.76, 1.12)   # без крыши — в кузове за сиденьями
 		return
 	var at := Transform3D(Basis(), Vector3(0, 1.38 - cd.size.y * 0.5, -0.2 - cd.size.z * 0.5))   # модель смотрит по +Z
 	var model := tp_root.get_node_or_null("Model")
