@@ -312,7 +312,7 @@ func _map_col(i: int, x: int, y: int, pitc: Color) -> Color:
 			var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"]
 			col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
 			if surf_road.size() == grid.size() and surf_road[i] == 1:
-				col = _wdef().road_color.lightened(0.1)
+				col = _road_cell_color(i).lightened(0.1)
 	return col
 
 # картинка карты: целиком — когда поменялся мир/этаж; иначе только клетки, открытые с прошлого раза

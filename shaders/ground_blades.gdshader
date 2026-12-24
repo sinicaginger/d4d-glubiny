@@ -116,7 +116,9 @@ void vertex() {
 	vec4 bm = textureLod(blade_map, p / map_m, 0.0);
 	float fl = textureLod(biome_b, p / map_m, 0.0).a;
 	// где трава не растёт: дорога, пляж, скала, дом, край карты
-	float ok = 1.0 - smoothstep(0.25, 0.7, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r + r3 * 0.2);
+	float rut;
+	float bare = road_bare(p, road_kind(p), textureLod(noise_t, p / 7.0, 0.0).r - 0.5, textureLod(noise_t, p / 1.9, 0.0).r - 0.5, rut);
+	float ok = 1.0 - smoothstep(0.25, 0.7, bare + r3 * 0.2);
 	ok *= smoothstep(0.1, 0.5, y - sand_y);
 	ok *= smoothstep(rock_cos - 0.02, rock_cos + 0.08, n.y);
 	ok *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02);
@@ -128,6 +130,8 @@ void vertex() {
 	float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
 	float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
 	fl *= 1.0 - dead;
+	// на самой дороге трава низкая: её топчут
+	tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
 	float ang = r1 * 6.2832;
 	vec2 dir = vec2(cos(ang), sin(ang));
 	vec2 side = vec2(-dir.y, dir.x);

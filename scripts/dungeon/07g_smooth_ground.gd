@@ -102,14 +102,18 @@ func _sg_prepare() -> void:
 	var n := surf_hn
 	_sg_blade_mat.set_shader_parameter("heights", ImageTexture.create_from_image(
 		Image.create_from_data(n, n, false, Image.FORMAT_RF, surf_hm.to_byte_array())))
-	# дороги: 0/1 → 0/255; резкость края смягчает шейдер
-	var ri := Image.create(n, n, false, Image.FORMAT_L8)
-	if surf_rmask.size() == n * n:
-		var rb := surf_rmask.duplicate()
-		for i in rb.size():
-			if rb[i] != 0:
-				rb[i] = 255
-		ri = Image.create_from_data(n, n, false, Image.FORMAT_L8, rb)
+	# дороги: до края, вид, до середины (см. ground_common.gdshaderinc)
+	var ri := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	if surf_rside.size() == n * n:
+		var rb := PackedByteArray()
+		rb.resize(n * n * 4)
+		for i in n * n:
+			if surf_rside[i] != 0:
+				rb[i * 4] = surf_rside[i]
+				rb[i * 4 + 1] = surf_rkind[i]
+				rb[i * 4 + 2] = surf_rmid[i]
+				rb[i * 4 + 3] = surf_rdash[i]
+		ri = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, rb)
 	var ci := Image.create(n, n, false, Image.FORMAT_L8)
 	for r: Rect2 in _surf_cut:
 		var a := Vector2i(((r.position) / HM_RES).floor())
@@ -185,8 +189,8 @@ func _sg_cells(per_biome: PackedInt32Array) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, out))
 
 # одноимённые настройки ground.tres → параметры шейдеров
-const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough", "road_edge_soft", "road_edge_rough"]
-const SG_LAND := ["road_size", "sand_size", "road_own_color", "sand_own_color", "road_tint", "sand_tint", "rock_tint", "grass_mix",
+const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough"]
+const SG_LAND := ["sand_size", "sand_own_color", "sand_tint", "rock_tint", "grass_mix",
 	"rock_edge_soft", "rock_big", "rock_layers", "ground_bumps", "rock_bumps", "wet", "gloss"]
 const SG_BLADE := ["full_distance", "thinning", "height", "height_random", "height_patch", "width", "width_random", "sharp", "fluff", "tufts", "tuft_size",
 	"bend", "light_soft", "tip_color", "tip_light", "root_dark", "color_random", "dry_blades", "wind", "wind_speed", "wind_wave", "wind_shiver",
@@ -254,12 +258,41 @@ func _sg_params() -> void:
 	rp.resize(SG_LAYERS)
 	m.set_shader_parameter("ground_par", gp)
 	m.set_shader_parameter("rock_par", rp)
-	m.set_shader_parameter("road_tex", _sg_pics.mips(d.road_tex, grey))
+	# дороги: слой стопки = вид дороги (config/roads)
+	var rdt: Array[Texture2D] = []
+	var rdn: Array[Texture2D] = []
+	var rde := PackedVector4Array()
+	var rdr := PackedVector4Array()
+	var rdc := PackedVector4Array()
+	var rdi := PackedVector4Array()
+	var rl1 := PackedVector4Array()
+	var rl2 := PackedVector4Array()
+	for x: RoadDef in _road_defs():
+		var c3 := x.line_color.srgb_to_linear()
+		var c4 := x.side_color.srgb_to_linear()
+		rl1.append(Vector4(c3.r, c3.g, c3.b, x.lines))
+		rl2.append(Vector4(c4.r, c4.g, c4.b, 0.0))
+		rdt.append(x.road_tex)
+		rdn.append(x.road_normal)
+		rde.append(Vector4(x.road_edge_soft, x.road_edge_rough, x.grass_middle, x.grass_patches))
+		rdr.append(Vector4(x.ruts, x.rut_gap * 0.5, x.rut_width, maxf(x.road_size, 0.05)))
+		var c1 := x.road_color.srgb_to_linear()
+		var c2 := x.road_tint.srgb_to_linear()
+		rdc.append(Vector4(c1.r, c1.g, c1.b, x.road_own_color))
+		rdi.append(Vector4(c2.r, c2.g, c2.b, x.cracks))
+	for q: PackedVector4Array in [rde, rdr, rdc, rdi, rl1, rl2]:
+		q.resize(16)
+	m.set_shader_parameter("road_tex", _sg_stack("road", rdt, grey))
+	m.set_shader_parameter("road_nrm", _sg_stack("road_n", rdn, flat))
+	_sg_both("road_edge_par", rde)
+	_sg_both("road_rut_par", rdr)
+	m.set_shader_parameter("road_col", rdc)
+	m.set_shader_parameter("road_tints", rdi)
+	m.set_shader_parameter("road_line", rl1)
+	m.set_shader_parameter("road_line2", rl2)
 	m.set_shader_parameter("sand_tex", _sg_pics.mips(d.sand_tex, grey))
-	m.set_shader_parameter("road_nrm", _sg_pics.mips(d.road_normal, flat))
 	m.set_shader_parameter("sand_nrm", _sg_pics.mips(d.sand_normal, flat))
-	m.set_shader_parameter("bumpy", d.ground_bumps > 0.0 and (d.road_normal != null or gn.any(func(t: Texture2D) -> bool: return t != null)))
-	m.set_shader_parameter("road_color", wd.road_color)
+	m.set_shader_parameter("bumpy", d.ground_bumps > 0.0 and (rdn.any(func(t: Texture2D) -> bool: return t != null) or gn.any(func(t: Texture2D) -> bool: return t != null)))
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
 	_sg_both("rock_cos", cos(deg_to_rad(d.rock_angle)))
 	var far := _sg_far()

@@ -160,6 +160,7 @@ func _build_surface() -> void:
 		_surf_cave_entrances()
 		_surf_roads()
 		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
+		_road_verge()
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	if not mb:
 		call("_surf_captured")   # захваченные места (12e2_captured.gd, config/captured): ровняют землю и занимают двор до деревьев
@@ -185,6 +186,7 @@ func _build_surface() -> void:
 		call("_captured_people")
 		_surf_pois()
 		_surf_landmarks()
+		_road_signs()
 		_surf_field_bosses()
 		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
@@ -2090,6 +2092,30 @@ func _surf_collision() -> void:
 	world_root.add_child(body)
 	var wm := int(float(MAP_W) * CELL)
 	var hs := HeightMapShape3D.new()
+	if sg_on and surf_hn > 1:
+		# гладкая земля: сетка ровно та же, что рисуется (0.5 м). С шагом 1 м у обрывов торчал невидимый уступ
+		var fd := surf_hm.duplicate()
+		for r: Rect2 in _surf_cut:
+			for j in range(maxi(0, ceili(r.position.y / HM_RES)), mini(surf_hn, ceili(r.end.y / HM_RES))):
+				for i in range(maxi(0, ceili(r.position.x / HM_RES)), mini(surf_hn, ceili(r.end.x / HM_RES))):
+					fd[j * surf_hn + i] = _surf_col(float(i) * HM_RES, float(j) * HM_RES, _lk_vs)
+		# карта высот кончается за полметра до края мира — крайний ряд и столбец повторяются
+		var n := surf_hn + 1
+		var full := PackedFloat32Array()
+		for j in n:
+			var row := fd.slice(mini(j, surf_hn - 1) * surf_hn, (mini(j, surf_hn - 1) + 1) * surf_hn)
+			row.append(row[surf_hn - 1])
+			full.append_array(row)
+		hs.map_width = n
+		hs.map_depth = n
+		hs.map_data = full
+		var fc := CollisionShape3D.new()
+		fc.shape = hs
+		fc.scale = Vector3(HM_RES, 1.0, HM_RES)
+		fc.position = Vector3(float(n - 1) * HM_RES * 0.5, 0.0, float(n - 1) * HM_RES * 0.5)
+		body.add_child(fc)
+		_surf_edges(body, float(wm))
+		return
 	hs.map_width = wm + 1
 	hs.map_depth = wm + 1
 	var data := PackedFloat32Array()
@@ -2104,7 +2130,10 @@ func _surf_collision() -> void:
 	cs.shape = hs
 	cs.position = Vector3(float(wm) * 0.5, 0.0, float(wm) * 0.5)
 	body.add_child(cs)
-	var fw := float(wm)
+	_surf_edges(body, float(wm))
+
+# невидимые стены по краю карты
+func _surf_edges(body: StaticBody3D, fw: float) -> void:
 	for wall: Array in [[Vector3(-0.5, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw + 0.5, 0, fw * 0.5), Vector3(1, 400, fw)],
 			[Vector3(fw * 0.5, 0, -0.5), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw + 0.5), Vector3(fw, 400, 1)]]:
 		var w := CollisionShape3D.new()
@@ -2411,8 +2440,10 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
-	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "road_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+const HOT_LOOK := ["cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
+	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
+	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
+	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
@@ -2454,7 +2485,7 @@ func _hot_look_md5(lp: String) -> String:
 
 func _hot_dir_files() -> Array:
 	var out := []
-	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/"]:   # породы раньше биомов и земель
+	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/", "res://config/roads/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
@@ -2508,7 +2539,7 @@ func _surf_hot(delta: float, force := false) -> void:
 		for pth: String in mz:
 			if mz[pth] == was.get(pth, ""):
 				continue
-			if pth.begins_with("res://config/surface_biomes/"):
+			if pth.begins_with("res://config/surface_biomes/") or pth.begins_with("res://config/roads/"):
 				sigs[pth] = _hot_sig(load(pth))
 			else:
 				look_only = false
@@ -2518,6 +2549,7 @@ func _surf_hot(delta: float, force := false) -> void:
 			if _hot_sig(load(pth)) != String(sigs[pth]):
 				look_only = false
 		_zone_cache = []
+		_road_reload()
 		set("_mat_cache", {})   # материалы (config/materials) — перечитать
 		if not look_only:
 			force = true
@@ -2681,7 +2713,6 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 	var wl := wd.water_level
 	var beach := wd.beach_height
 	var sand := wd.sand_color
-	var road_c := wd.road_color
 	# края столбиков (n + 1, обрезаны по куску) и середины (по сетке, с полосой в один столбик вокруг)
 	var ex := PackedFloat32Array()
 	ex.resize(n + 1)
@@ -2713,12 +2744,14 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				col = sand if b.beach_color.a <= 0.0 else Color(b.beach_color, 1.0)
 				if h < wl - 1.5:
 					col = col.darkened(0.25)
-			elif _road_at(ox + mid[i + 1], oz + mid[j + 1]):
-				col = road_c if int(round(h / vs)) % 2 == 0 else road_c.darkened(0.06)
 			else:
 				col = b.grass_color
 				if int(round(h / vs)) % 4 >= 2:
 					col = col.lightened(0.05)
+				if _road_at(ox + mid[i + 1], oz + mid[j + 1]):
+					var rc := _road_tone(ox + mid[i + 1], oz + mid[j + 1])
+					if rc.a > 0.0:
+						col = rc if int(round(h / vs)) % 2 == 0 else rc.darkened(0.06)
 			tops[j * n + i] = col
 			cliffs[j * n + i] = b.cliff_color
 	# верх: прямоугольники столбиков одной высоты и одного цвета — одной гранью (жадное слияние по 2 осям)
@@ -4042,130 +4075,17 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 
 var surf_road := PackedByteArray()   # 1 — дорога (из потоков только читается)
 var surf_road_pts: Array = []       # середины дорог, точки через 0.5 м (PackedVector2Array на каждую)
+var surf_road_hw: Array = []        # половина ширины дороги в этих точках, м (PackedFloat32Array на каждую)
 var surf_marks: Array = []           # значки на карте: {cell, kind, top?}
 
-func _surf_roads() -> void:
-	surf_road = PackedByteArray()
-	surf_road.resize(MAP_W * MAP_H)
-	surf_rmask = PackedByteArray()
-	surf_road_pts = []
-	var wd := _wdef()
-	if not wd.roads:
-		_hill_path_mark()
-		_mount_roads_mark()
-		return
-	# поиск пути — по сетке 2×2 клетки (вчетверо меньше точек; дорога потом всё равно сглаживается)
-	var GW := MAP_W / 2
-	var GH := MAP_H / 2
-	var ag := AStarGrid2D.new()
-	ag.region = Rect2i(0, 0, GW, GH)
-	ag.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	ag.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	ag.update()
-	var lim := maxf(wd.max_step, 1.0) + 0.01
-	var blocked := func(c: Vector2i) -> bool:
-		return not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or surf_props.has(c)
-	for gy in GH:
-		for gx in GW:
-			var g := Vector2i(gx, gy)
-			var c := g * 2
-			var nb := 0
-			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-				if blocked.call(c + o):
-					nb += 1
-			if nb >= 2:
-				ag.set_point_solid(g, true)
-				continue
-			var h := _fh(c)
-			var st := 0.0
-			if c.x + 2 < MAP_W: st = maxf(st, absf(_fh(c + Vector2i(2, 0)) - h))
-			if c.y + 2 < MAP_H: st = maxf(st, absf(_fh(c + Vector2i(0, 2)) - h))
-			if c.x >= 2: st = maxf(st, absf(_fh(c - Vector2i(2, 0)) - h))
-			if c.y >= 2: st = maxf(st, absf(_fh(c - Vector2i(0, 2)) - h))
-			st *= 0.5
-			ag.set_point_weight_scale(g, 1.0 + st * 4.0 + (30.0 if st > lim else 0.0))
-	# дома и тоннели — сквозь них дорога не идёт
-	for r: Rect2 in _surf_cut:
-		for y in range(int(r.position.y / (CELL * 2.0)), int(r.end.y / (CELL * 2.0)) + 1):
-			for x in range(int(r.position.x / (CELL * 2.0)), int(r.end.x / (CELL * 2.0)) + 1):
-				var g2 := Vector2i(x, y)
-				if ag.is_in_boundsv(g2) and r.has_point(Vector2(float(x) * CELL * 2.0 + CELL, float(y) * CELL * 2.0 + CELL)):
-					ag.set_point_solid(g2, true)
-	var from := (village_cell + Vector2i(0, 3)) / 2
-	if ag.is_point_solid(from):
-		from += Vector2i(0, 1)
-	var lines: Array = []
-	if hill_r > 0.0:
-		# с горы — только по своей дороге: гора для поиска пути закрыта, остальные дороги начинаются у подножия
-		var hc := Vector2(village_cell)
-		for gy in GH:
-			for gx in GW:
-				if (Vector2(gx, gy) * 2.0 + Vector2(0.5, 0.5)).distance_to(hc) < hill_r + 1.0:
-					ag.set_point_solid(Vector2i(gx, gy), true)
-		var foot := hill_path[hill_path.size() - 1] / (CELL * 2.0)
-		var bd0 := INF
-		for gy in range(maxi(0, int(foot.y) - 6), mini(GH, int(foot.y) + 7)):
-			for gx in range(maxi(0, int(foot.x) - 6), mini(GW, int(foot.x) + 7)):
-				var dd0 := (Vector2(gx, gy) + Vector2(0.5, 0.5)).distance_to(foot)
-				if dd0 < bd0 and not ag.is_point_solid(Vector2i(gx, gy)):
-					bd0 = dd0
-					from = Vector2i(gx, gy)
-		var hl := hill_path.duplicate()
-		if bd0 < INF:
-			hl.append((Vector2(from) + Vector2(0.5, 0.5)) * CELL * 2.0)
-		lines.append(hl)
-	if not ag.is_in_boundsv(from) or ag.is_point_solid(from):
-		lines.append_array(mount_roads)
-		_road_build(lines)
-		return
-	# дороги расходятся от дома во все стороны: к каждой деревне и к башне от ближайшего уже связанного места
-	var todo: Array[Vector2i] = []
-	for vz: Dictionary in surf_villages:
-		todo.append((vz["gate"] as Vector2i) / 2)
-	if tower_gate.x >= 0:
-		todo.append(tower_gate / 2)
-	for ml: PackedVector2Array in mount_roads:   # к подножию каждой горы, дальше — по вырубленному подъёму
-		todo.append(Vector2i((ml[0] / (CELL * 2.0)).floor()))
-		lines.append(ml)
-		for i in range(4, ml.size()):   # чужая дорога поперёк подъёма не идёт
-			var mg := Vector2i((ml[i] / (CELL * 2.0)).floor())
-			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if ag.is_in_boundsv(mg + o) and mg + o != from:
-					ag.set_point_solid(mg + o, true)
-	var done: Array[Vector2i] = [from]
-	while not todo.is_empty():
-		var bi := -1
-		var bj := -1
-		var bd := INF
-		for i in todo.size():
-			for j in done.size():
-				var dd := Vector2(todo[i] - done[j]).length()
-				if dd < bd:
-					bd = dd
-					bi = i
-					bj = j
-		var to: Vector2i = todo[bi]
-		var src: Vector2i = done[bj]
-		todo.remove_at(bi)
-		if ag.is_in_boundsv(to) and ag.is_point_solid(to):
-			for o: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(0, 2)]:
-				if ag.is_in_boundsv(to + o) and not ag.is_point_solid(to + o):
-					to += o
-					break
-		if not ag.is_in_boundsv(to) or ag.is_point_solid(to):
-			continue
-		var line := PackedVector2Array()
-		for g3: Vector2i in ag.get_id_path(src, to):
-			ag.set_point_weight_scale(g3, 0.4)
-			line.append(Vector2(float(g3.x) * CELL * 2.0 + CELL, float(g3.y) * CELL * 2.0 + CELL))
-		if line.size() > 1:
-			lines.append(line)
-		done.append(to)
-	_road_build(lines)
-
-# Дорога: путь по клеткам сглаживается (Чайкин), затем «рисуется» кругами шириной road_width по карте высот 0.5 м.
-# Высота дороги — своя: вдоль пути сглажена (без ступеней травы), поперёк ровная, к краям плавно сходится с землёй.
+# Сами дороги: где идут, как извиваются, какого вида — 07i_roads.gd, виды — config/roads/*.tres.
 var surf_rmask := PackedByteArray()   # 1 — дорога (шаг HM_RES; из потоков только читается)
+var surf_rkind := PackedByteArray()   # какой вид дороги (номер в _road_defs), шаг тот же
+var surf_rmid := PackedByteArray()    # сколько до середины дороги: 128 — сама середина, меньше — слева, больше — справа (1 = 1/32 м)
+var surf_rdash := PackedByteArray()   # прерывистая линия: больше 128 — штрих, меньше — промежуток
+var surf_highway := PackedVector2Array()      # середина шоссе, точки через 0.5 м (пусто — шоссе нет)
+var surf_highway_hw := PackedFloat32Array()   # половина его ширины там, м
+var surf_rside := PackedByteArray()   # сколько до края дороги: 128 — сам край, больше — внутри (1 = 1/32 м)
 var _road_rn: FastNoiseLite
 
 func _road_at(x: float, z: float) -> bool:
@@ -4174,82 +4094,6 @@ func _road_at(x: float, z: float) -> bool:
 	var i := clampi(int(x / HM_RES + 0.5), 0, surf_hn - 1)
 	var j := clampi(int(z / HM_RES + 0.5), 0, surf_hn - 1)
 	return surf_rmask[j * surf_hn + i] == 1
-
-func _road_build(lines: Array) -> void:
-	var wd := _wdef()
-	surf_rmask = PackedByteArray()
-	surf_rmask.resize(surf_hn * surf_hn)
-	_road_rn = null
-	if wd.road_relief > 0:
-		var src: FastNoiseLite = wd.road_relief_noise
-		if src == null:
-			src = FastNoiseLite.new()
-			src.frequency = 0.4
-		_road_rn = src.duplicate() as FastNoiseLite
-	var r := wd.road_width * 0.5
-	var edge := wd.road_edge
-	var rs := int(ceil((r + edge) / HM_RES))
-	var newh := surf_hm.duplicate()
-	var wsum := PackedFloat32Array()
-	wsum.resize(surf_hm.size())
-	for line0: PackedVector2Array in lines:
-		var line := line0
-		for it in wd.road_smooth:
-			var nl := PackedVector2Array()
-			nl.append(line[0])
-			for i in line.size() - 1:
-				nl.append(line[i].lerp(line[i + 1], 0.25))
-				nl.append(line[i].lerp(line[i + 1], 0.75))
-			nl.append(line[line.size() - 1])
-			line = nl
-		# точки через 0.5 м и их высоты, сглаженные вдоль дороги
-		var pts := PackedVector2Array()
-		for i in line.size() - 1:
-			var a := line[i]
-			var b := line[i + 1]
-			var n := maxi(1, int(a.distance_to(b) / HM_RES))
-			for k in n:
-				pts.append(a.lerp(b, float(k) / float(n)))
-		pts.append(line[line.size() - 1])
-		surf_road_pts.append(pts)
-		var hs := PackedFloat32Array()
-		hs.resize(pts.size())
-		for i in pts.size():
-			hs[i] = _surf_raw(pts[i].x, pts[i].y)
-		var win := maxi(1, int(wd.road_level_len / HM_RES * 0.5))
-		var hs2 := hs.duplicate()
-		for i in pts.size():
-			var sm := 0.0
-			var cnt := 0
-			for k in range(maxi(0, i - win), mini(pts.size(), i + win + 1)):
-				sm += hs[k]
-				cnt += 1
-			hs2[i] = sm / float(cnt)
-		for i in pts.size():
-			var ci := int(pts[i].x / HM_RES + 0.5)
-			var cj := int(pts[i].y / HM_RES + 0.5)
-			for dj in range(-rs, rs + 1):
-				for di in range(-rs, rs + 1):
-					var ii := ci + di
-					var jj := cj + dj
-					if ii < 0 or jj < 0 or ii >= surf_hn or jj >= surf_hn:
-						continue
-					var d := Vector2(float(di), float(dj)).length() * HM_RES
-					if d > r + edge:
-						continue
-					var q := jj * surf_hn + ii
-					if d <= r:
-						surf_rmask[q] = 1
-						var cx := clampi(int(float(ii) * HM_RES / CELL), 0, MAP_W - 1)
-						var cz := clampi(int(float(jj) * HM_RES / CELL), 0, MAP_H - 1)
-						surf_road[cz * MAP_W + cx] = 1
-					if wd.road_flatten:
-						var w := 1.0 if d <= r else 1.0 - (d - r) / maxf(0.01, edge)
-						if w > wsum[q]:
-							wsum[q] = w
-							newh[q] = lerpf(surf_hm[q], hs2[i], w)
-	if wd.road_flatten:
-		surf_hm = newh
 
 # ── вышки ──
 func _surf_free3(c: Vector2i, flat: float) -> bool:
@@ -5040,6 +4884,8 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 		return _rl_tree_pair(tg, cl, far)
 	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null]
 
+var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
+
 func _surf_trees() -> void:
 	big_tree_cells.clear()
 	tree_foot.clear()
@@ -5061,6 +4907,11 @@ func _surf_trees() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Trees"
 	world_root.add_child(body)
+	# кроны и корни — грубые цилиндры, шире самих веток: по ним ходит герой, а машина сквозь листву проезжает
+	var soft := StaticBody3D.new()
+	soft.name = "TreeCrowns"
+	world_root.add_child(soft)
+	tree_crowns = soft
 	for y in range(2, MAP_H - 2):
 		for x in range(2, MAP_W - 2):
 			var c := Vector2i(x, y)
@@ -5129,7 +4980,7 @@ func _surf_trees() -> void:
 				var cs2 := CollisionShape3D.new()
 				cs2.shape = cyls[skey + "#crown"]
 				cs2.position = p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z) + Vector3(0, (tg.crown_y0 + tg.crown_y1) * 0.5, 0)
-				body.add_child(cs2)
+				soft.add_child(cs2)
 			if td.collision_roots and tg.root_r > tg.r0 * 1.3:
 				if not cyls.has(skey + "#roots"):
 					var cy3 := CylinderShape3D.new()
@@ -5139,7 +4990,7 @@ func _surf_trees() -> void:
 				var cs3 := CollisionShape3D.new()
 				cs3.shape = cyls[skey + "#roots"]
 				cs3.position = p + Vector3(0, tg.root_h * 0.5 - 0.1, 0)
-				body.add_child(cs3)
+				soft.add_child(cs3)
 			_tree_mark(tree_foot, fc, foot)
 			big_tree_cells.append(c)
 			per_type[td.title] = int(per_type.get(td.title, 0)) + 1

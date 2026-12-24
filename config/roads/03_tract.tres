@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RoadDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/road_def.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://dpn0r6ifhtwik" path="res://sprites/ground/dirt.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+road_tex = ExtResource("2")
+title = "Широкий тракт"
+share = 2.0
+on_mountains = false
+width = 6.0
+width_random = 0.15
+curvy = 0.6
+road_size = 3.5
+road_own_color = 0.3
+road_color = Color(0.66, 0.59, 0.47, 1)
+ruts = 0.35
+rut_gap = 2.4
+rut_width = 0.7
