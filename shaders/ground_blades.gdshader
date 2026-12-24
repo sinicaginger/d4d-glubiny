@@ -126,7 +126,8 @@ void vertex() {
 	float lush = textureLod(noise_t, p / height_patch, 0.0).r;
 	float clump = textureLod(noise_t, p / 17.0, 0.0).r;
 	float edge = 1.0 - smoothstep(far_m * 0.72, far_m, d);
-	float dead = blight_at(p);   // мёртвая земля: трава пожухла
+	ok *= 1.0 - step(0.5, oil_bed(vec3(p.x, y, p.y)));   // не на дне озера
+	float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
 	float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
 	fl *= 1.0 - dead;
 	// на самой дороге трава низкая: её топчут

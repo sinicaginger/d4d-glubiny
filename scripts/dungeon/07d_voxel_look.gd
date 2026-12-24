@@ -120,7 +120,7 @@ void fragment() {
 		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
 		ALBEDO *= mix(1.0, 0.6 + 0.4 * smoothstep(0.0, 0.06, e), edge);
 	}
-	ALBEDO = blighted(ALBEDO, wpos.xz);
+	ALBEDO = blighted(mottle ? bedded(ALBEDO, wpos) : ALBEDO, wpos.xz);
 	ROUGHNESS = 0.95;
 	if (!FRONT_FACING) {
 		ALBEDO *= 0.25;

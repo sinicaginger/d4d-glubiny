@@ -230,6 +230,8 @@ func _input(event: InputEvent) -> void:
 		_place_light("fire")
 	elif k == _key_code(CFG.key_tent) and world_on:
 		_tent_key()
+	elif k == _key_code(_cleaner().key) and _cleaner().enabled and world_on:
+		_cleaner_toggle()
 	elif _hot_key(k) >= 0:
 		# цифра только берёт предмет в руку; пьёт, бросает и бьёт левая кнопка
 		hot_sel = _hot_key(k)
