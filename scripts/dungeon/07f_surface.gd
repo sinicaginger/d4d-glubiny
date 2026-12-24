@@ -2869,6 +2869,8 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				var pz := oz + mid[j + 1]
 				var cx := clampi(int(px / CELL), 0, MAP_W - 1)
 				var cz := clampi(int(pz / CELL), 0, MAP_H - 1)
+				if pool_map[cz * MAP_W + cx] == 1:
+					continue   # в озере цветы не растут
 				var b: SurfaceBiomeDef = bs[mini(surf_bmap[cz * MAP_W + cx], bs.size() - 1)]
 				var f := float(hv) / 1000.0
 				if f < b.flowers:

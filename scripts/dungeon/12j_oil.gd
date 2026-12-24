@@ -74,7 +74,9 @@ func _surf_captured() -> void:
 		for k in d.count:
 			var sp := _oil_spot(d, rng)
 			if sp.is_empty():
-				push_warning("Озеро «%s»: в этом мире нет подходящего места (home_from–home_to)" % d.title)
+				sp = _oil_spot(d, rng, true)
+			if sp.is_empty():
+				push_warning("Озеро «%s»: в этом мире для него нет подходящего места (home_from–home_to)" % d.title)
 				break
 			_oil_make(d, sp, rng)
 	print("Мазутные озёра: ", oil_lakes.size(), oil_lakes.map(func(p: Dictionary) -> String: return " %s, до дороги %d м" % [p["cell"], int(p["road_d"])]))
@@ -89,7 +91,8 @@ func _oil_roads() -> PackedVector2Array:
 			out.append(l[i])
 	return out
 
-func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator) -> Dictionary:
+# easy — вторая попытка в тесном мире: можно дальше от дома, ближе к другим местам и на склоне покруче
+func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dictionary:
 	var roads := _oil_roads() if d.by_road else PackedVector2Array()
 	var busy: Array = _busy_cells()
 	for m: Dictionary in captured_places + oil_lakes:
@@ -97,7 +100,8 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator) -> Dictionary:
 	for cv: Dictionary in surf_caves:
 		busy.append(cv["cell"])
 	var home := _cc(village_cell)
-	var clear := int(ceil((d.radius + 11.0) / CELL))
+	var far := maxf(d.home_from, d.home_to) * (1.5 if easy else 1.0)
+	var clear := int(ceil((d.radius + (7.0 if easy else 11.0)) / CELL))
 	var lim := clear + 4
 	var best := {}
 	var bs := INF
@@ -106,10 +110,10 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator) -> Dictionary:
 		if not roads.is_empty() and t < 700:
 			q = roads[rng.randi() % roads.size()] + Vector2.from_angle(rng.randf() * TAU) * (d.radius + rng.randf_range(14.0, 34.0))
 		else:
-			q = Vector2(home.x, home.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(d.home_from, maxf(d.home_from, d.home_to))
+			q = Vector2(home.x, home.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(d.home_from, far)
 		var hd := q.distance_to(Vector2(home.x, home.z))
 		var c := _cell_of(Vector3(q.x, 0, q.y))
-		if hd < d.home_from or hd > d.home_to or c.x < lim or c.y < lim or c.x >= MAP_W - lim or c.y >= MAP_H - lim or not _reach(c) or not _surf_far(c, busy, (d.radius + 30.0) / CELL):
+		if hd < d.home_from or hd > far or c.x < lim or c.y < lim or c.x >= MAP_W - lim or c.y >= MAP_H - lim or not _reach(c) or not _surf_far(c, busy, (d.radius + (16.0 if easy else 30.0)) / CELL):
 			continue
 		if wild_cell.x >= 0 and Vector2(c - wild_cell).length() * CELL < d.radius + 18.0:
 			continue
@@ -136,13 +140,16 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator) -> Dictionary:
 				rd = sqrt(dd)
 				near = r
 		var sc := (hi - lo) + (hd - d.home_from) * 0.015 + (maxf(0.0, rd - d.radius - 30.0) * 0.1 if not roads.is_empty() else 0.0)
-		if not roads.is_empty() and rd < 200.0:   # с дороги озеро не должен закрывать бугор
+		if not roads.is_empty() and rd < 200.0:   # с дороги видна вода до середины: ни бугор, ни берег её не закрывают
+			var eye := _surf_raw(near.x, near.y) + 2.4
+			var shore := 1.0 - (d.radius + 1.0) / rd
 			for k in range(1, 6):
-				var f := float(k) / 6.0
+				var f := shore * float(k) / 6.0
 				var m := near.lerp(q, f)
-				if _surf_raw(m.x, m.y) > lerpf(_surf_raw(near.x, near.y) + 1.8, h, f):
+				if _surf_raw(m.x, m.y) > lerpf(eye, h - 0.45, f):
 					sc += 2.0
-		if sc >= bs or hi - lo > 9.0:
+			sc += clampf((h + 0.1 - lerpf(eye, h - 0.45, shore)) * 3.0, 0.0, 6.0)
+		if sc >= bs or hi - lo > (13.0 if easy else 9.0):
 			continue
 		var pump := _oil_pump_spot(d, q, h, near if rd < 200.0 else Vector2.INF)
 		if pump == Vector2.INF:
@@ -449,16 +456,22 @@ func _oil_pump(p: Dictionary, q: Vector2) -> void:
 	world_root.add_child(ji)
 	p["flow"] = ji
 	var sm := CPUParticles3D.new()
-	sm.amount = 26
-	sm.lifetime = 4.0
+	sm.amount = 46
+	sm.lifetime = 9.0
 	sm.position = m - sd * 1.7 - fw * 1.5 + Vector3(0, 4.7, 0)
 	sm.direction = Vector3(0.25, 1, 0)
 	sm.spread = 9.0
-	sm.gravity = Vector3(0.5, 0.35, 0)
-	sm.initial_velocity_min = 1.0
-	sm.initial_velocity_max = 1.8
-	sm.scale_amount_min = 0.6
-	sm.scale_amount_max = 2.2
+	sm.gravity = Vector3(0.12, 0.1, 0)
+	sm.initial_velocity_min = 1.8
+	sm.initial_velocity_max = 2.5
+	sm.scale_amount_min = 1.2
+	sm.scale_amount_max = 3.2
+	var grow := Curve.new()   # столб чёрного дыма виден с дороги
+	grow.add_point(Vector2(0, 0.3))
+	grow.add_point(Vector2(0.6, 1.0))
+	grow.add_point(Vector2(1, 0.0))
+	sm.scale_amount_curve = grow
+	sm.preprocess = 9.0
 	var sp := SphereMesh.new()
 	sp.radius = 0.28
 	sp.height = 0.56
@@ -474,20 +487,31 @@ func _oil_pump(p: Dictionary, q: Vector2) -> void:
 		var it := {"kind": "oil", "part": "valve", "lake": p, "pos": wheel.position, "node": wheel}
 		interacts.append(it)
 		p["it"] = it
-	if _cleaner().enabled and not _cleaner_has():
-		var at := m + sd * 1.0 + fw * 2.1
-		at.y = h + 0.14
-		var rack := Node3D.new()
-		rack.position = at
-		world_root.add_child(rack)
-		_mesh_box(rack, Vector3(0, 0.25, 0), Vector3(1.1, 0.5, 0.7), Color(0.45, 0.33, 0.2))
-		var g2 := _cleaner_model(true)
-		g2.position = Vector3(0, 0.72, 0)
-		g2.rotation = Vector3(0, 0.6, 0)
-		rack.add_child(g2)
-		var it2 := {"kind": "oil", "part": "cleaner", "lake": p, "pos": at + Vector3(0, 0.8, 0), "node": g2}
-		interacts.append(it2)
+	p["rack"] = Transform3D(Basis(), Vector3(m.x, h + 0.14, m.z) + sd * 1.0 + fw * 2.1)
+	_oil_rack(p)
 	_oil_pump_show(p)
+
+# ящик с очистителем у насоса
+func _oil_rack(p: Dictionary) -> void:
+	if not _cleaner().enabled or _cleaner_has():
+		return
+	var rack := Node3D.new()
+	rack.transform = p["rack"]
+	world_root.add_child(rack)
+	_mesh_box(rack, Vector3(0, 0.25, 0), Vector3(1.1, 0.5, 0.7), Color(0.45, 0.33, 0.2))
+	var g := _cleaner_model(true)
+	g.position = Vector3(0, 0.72, 0)
+	g.rotation = Vector3(0, 0.6, 0)
+	rack.add_child(g)
+	interacts.append({"kind": "oil", "part": "cleaner", "lake": p, "pos": rack.position + Vector3(0, 0.8, 0), "node": g})
+
+func _oil_racks_off() -> void:
+	for i in range(interacts.size() - 1, -1, -1):
+		if String(interacts[i]["kind"]) == "oil" and String(interacts[i]["part"]) == "cleaner":
+			(interacts[i]["node"] as Node3D).queue_free()
+			interacts.remove_at(i)
+	if String(cur_interact.get("kind", "")) == "oil":
+		cur_interact = {}
 
 func _oil_pump_show(p: Dictionary) -> void:
 	var on := not bool(p["closed"])
@@ -753,10 +777,7 @@ func _interact() -> void:
 		return
 	(it["node"] as Node3D).queue_free()
 	cleaner_have = true
-	for i in range(interacts.size() - 1, -1, -1):   # у других насосов он больше не нужен
-		if String(interacts[i]["kind"]) == "oil" and String(interacts[i]["part"]) == "cleaner":
-			(interacts[i]["node"] as Node3D).queue_free()
-			interacts.remove_at(i)
+	_oil_racks_off()   # у других насосов он больше не нужен
 	Audio.play("pickup", player.global_position)
 	_say("%s · [%s] достать и убрать, левая кнопка — струя" % [_cleaner().text_take, _cleaner().key], 5.0, _cleaner().color)
 	_hero_save()
@@ -908,10 +929,10 @@ func _cleaner_show() -> void:
 	var on := cleaner_out and tp_on and tp_root != null and is_instance_valid(tp_root)
 	if on and (not is_instance_valid(_oil_gun) or _oil_gun.get_parent() != tp_root):
 		_oil_gun = _cleaner_model(false)
-		_oil_gun.position = Vector3(-0.42, 1.02, 0.2)
+		_oil_gun.position = Vector3(-0.3, 1.0, 0.16)
 		tp_root.add_child(_oil_gun)
 		_oil_tank = _tank_model()
-		_oil_tank.position = Vector3(0, 1.2, -0.3)
+		_oil_tank.position = Vector3(0, 1.2, -0.24)
 		tp_root.add_child(_oil_tank)
 	if is_instance_valid(_oil_gun):
 		_oil_gun.visible = on
@@ -1404,6 +1425,9 @@ func _oil_hot(delta: float) -> void:
 		var nd := ResourceLoader.load(CLEANER_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as CleanerDef
 		if nd != null:
 			_cleaner_d = nd
+			_oil_racks_off()   # галочку могли переключить: ящик у насоса появляется и пропадает сразу
+			for p: Dictionary in oil_lakes:
+				_oil_rack(p)
 			_log("Очиститель: новые настройки", Color(0.7, 0.9, 1.0))
 	_cleaner_md = md
 
