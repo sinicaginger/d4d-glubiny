@@ -127,6 +127,7 @@ func _run() -> void:
 		print("%s «%s»: лежит в биомах: %d" % [rn, String(r.get("title")), int(used_trees.get(r.resource_path, 0))])
 		if not used_trees.has(r.resource_path):
 			_w("%s нигде не лежит (добавь в биом → «Камни» → rocks)" % rn)
+	_people(ids)
 	_skills()
 	# материалы
 	print("\n— Материалы config/materials —")
@@ -354,3 +355,47 @@ func _skills() -> void:
 				_w("%s: «%s» и «%s» стоят в одном месте дерева" % [cn, s.get("name"), places[s.get("tree_pos")]])
 			places[s.get("tree_pos")] = s.get("name")
 		print("%s: узлов %d, очков на всё дерево %d, клавиши: %s" % [cn, Array(tree.get("skills")).size(), cost, ", ".join(keys.keys())])
+
+# жители (config/villagers) и свои задания (config/quests): опечатки в role и target, повторы, просьбы, которые перебивает история
+func _people(mobs: Dictionary) -> void:
+	print("\n— Жители config/villagers —")
+	var world: Resource = load("res://config/world.tres")
+	var roles := {}
+	var st: Resource = world.get("story")
+	for v: Resource in _load_dir("res://config/villagers/"):
+		var fn := v.resource_path.get_file()
+		var role := String(v.get("role"))
+		if not bool(v.get("enabled")):
+			print("%s: выключен" % fn)
+			continue
+		if role == "" or roles.has(role):
+			_e("%s: role «%s» %s" % [fn, role, "пустой" if role == "" else "уже занят файлом %s" % roles[role]])
+		roles[role] = fn
+		for k: String in v.get("kinds"):
+			if not k in ["hunt", "gather", "clear", "delve", "free", "deliver"]:
+				_e("%s: kinds — нет такого вида просьб: «%s»" % [fn, k])
+		var by_story := ""
+		if st != null and bool(st.get("enabled")):
+			for n: Resource in st.get("npcs"):
+				if n != null and n.get("role") == role and not (n.get("gives") as Array).is_empty():
+					by_story = " — сейчас решает история: %s" % ", ".join(n.get("gives"))
+		print("%s: %s, просьбы: %s%s" % [fn, v.get("title_m"), ", ".join(v.get("kinds")) if not (v.get("kinds") as Array).is_empty() else "нет", by_story])
+	print("\n— Свои задания config/quests —")
+	var known := {"hunt": mobs, "gather": {}, "clear": {}, "delve": {}}
+	for m: Resource in _load_dir("res://config/materials/"):
+		known["gather"][String(m.get("id"))] = true
+	for l: Resource in _load_dir("res://config/locations/"):
+		known["clear"][String(l.get("id"))] = true
+		known["delve"][String(l.get("id"))] = true
+	var quests := _load_dir("res://config/quests/")
+	var names := quests.map(func(q: Resource) -> String: return q.resource_path.get_file().get_basename())
+	for q: Resource in quests:
+		var fn := q.resource_path.get_file()
+		if not (known[q.get("kind")] as Dictionary).has(q.get("target")):
+			_e("%s: target «%s» — такого нет (%s)" % [fn, q.get("target"), {"hunt": "враги, config/enemies", "gather": "материалы, config/materials"}.get(q.get("kind"), "пещеры, config/locations")])
+		if not roles.has(q.get("giver")):
+			_e("%s: giver «%s» — нет такого включённого жителя" % [fn, q.get("giver")])
+		var after := String(q.get("after")).trim_suffix(".tres")
+		if after != "" and (not names.has(after) or after == fn.get_basename()):
+			_e("%s: after «%s» — нет такого задания" % [fn, after])
+		print("%s: «%s», %s%s" % [fn, q.get("title"), q.get("giver"), "" if bool(q.get("enabled")) else " (выключено)"])

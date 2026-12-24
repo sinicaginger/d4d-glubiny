@@ -2631,8 +2631,33 @@ const HOT_LOOK := ["cracks", "lines", "line_color", "side_color", "road_tex", "r
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
+# то, что игра читает на ходу: правка действует сразу, мир не перестраивается
+const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
+	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
+	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed", "death_gold_loss", "death_lose_backpack",
+	"highway_title", "highway_text", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
+	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
+	"needs_enabled", "cold_rate", "cold_rate_dusk", "cloth_warm", "warm_day", "warm_fire", "warm_radius", "tired_minutes", "rest_sit", "needs_slow", "needs_stamina",
+	"heat_rate", "cool_rate", "umbrella_shade", "umbrella_auto", "shade_works", "warm_in_heat", "frost_rate", "plain_warm", "climate_damage", "climate_min_hp",
+	"quests_offered", "quests_active", "quest_weight_hunt", "quest_weight_gather", "quest_weight_clear", "quest_weight_delve", "hunt_min", "hunt_max",
+	"gold_per_quest", "xp_per_quest", "quests_by_level", "quest_level_ahead", "elder_hunt", "elder_ask", "elder_wait", "elder_done",
+	"goals_on", "goals_title", "goals_count", "goals_level_ahead", "goals_level_behind", "goals_finds", "goals_caves", "goals_towers", "goals_villages",
+	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
+	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
+	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max"]
+# слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
+const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
+const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/"]   # здесь есть цвета: перекрасить без постройки
+# у каждого мира свои (заданы в окне «Новый мир» и лежат в сохранении): правка world.tres меняет их и в текущем мире
+const HOT_OPTS := ["mob_density", "mountains", "cliffs", "sky_islands"]
 var _hot_t := 0.0
 var _hot_mt := {}
+var _hot_was_dirs := {}
+var _hot_keep: Array = []  # файлы, какими их знает игра: без ссылки Godot забыл бы их, и новое сравнивалось бы с новым
+var _hot_seen := []        # правка, что ждёт постройки (F9): второй раз о ней не говорить
+var hot_waits := false     # есть записанные правки, которых в мире ещё не видно
+var hot_secs := 0.0        # сколько секунд заняла последняя постройка мира
 
 # отпечаток файла по содержимому: время изменения считается в секундах, две записи за секунду не различить
 func _hot_mtime(path: String) -> String:
@@ -2643,7 +2668,7 @@ func _hot_sig(r: Resource) -> String:
 	var out := ""
 	for p: Dictionary in r.get_property_list():
 		var nm := String(p["name"])
-		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or nm == "look_scene":
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" or (r is VillagerDef and HOT_VILLAGER.has(nm)):
 			continue
 		var v: Variant = r.get(nm)
 		if v is Array:
@@ -2669,7 +2694,7 @@ func _hot_look_md5(lp: String) -> String:
 
 func _hot_dir_files() -> Array:
 	var out := ["res://config/skyway.tres"] if ResourceLoader.exists("res://config/skyway.tres") else []
-	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/", "res://config/roads/"]:   # породы раньше биомов и земель
+	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/", "res://config/roads/", "res://config/villagers/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
@@ -2684,12 +2709,61 @@ func _hot_dir_files() -> Array:
 					out.append(dir + f)
 	return out
 
+# ждать ли F9 вместо постройки сразу (game_config → «Пульт экспериментов» → surf_rebuild)
+func _hot_must_wait() -> bool:
+	return CFG.surf_rebuild == 1 or (CFG.surf_rebuild == 2 and _wdef().size_cells > 320)
+
+func _hot_eta() -> String:
+	return "примерно %d с" % ceili(hot_secs) if hot_secs > 0.0 else "на большом мире до минуты"
+
+# бывает ли, что правка этого файла обходится без постройки
+func _hot_light(pth: String) -> bool:
+	return pth.contains("/villagers/") or HOT_REPAINT.any(func(d: String) -> bool: return pth.begins_with(d))
+
+# нужна ли этим правкам постройка мира; файлы читаются в сторону, игра их ещё не видит
+func _hot_needs_build(mw: String, mz: Dictionary) -> bool:
+	var was: Dictionary = _hot_mt.get("zt", {})
+	if mz.size() != was.size():
+		return true
+	for pth: String in mz:
+		if mz[pth] == was.get(pth, ""):
+			continue
+		if not _hot_light(pth):
+			return true
+		if _hot_sig(ResourceLoader.load(pth, "", ResourceLoader.CACHE_MODE_IGNORE)) != _hot_sig(load(pth)):
+			return true
+	if mw == String(_hot_mt["w"]):
+		return false
+	var was_w: WorldDef = load("res://config/world.tres")
+	var nw := ResourceLoader.load("res://config/world.tres", "", ResourceLoader.CACHE_MODE_IGNORE) as WorldDef
+	return nw != null and _hot_sig(nw) != _hot_sig(was_w)
+
 # путь → отпечаток
 func _hot_dir_mtimes() -> Dictionary:
 	var out := {}
 	for pth: String in _hot_dir_files():
 		out[pth] = _hot_mtime(pth)
 	return out
+
+# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории
+const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/night_mobs/", "res://config/weather/"]
+var _hot_live_mt := {}
+
+func _hot_live() -> void:
+	var fs: Array = []
+	for pth: String in HOT_LIVE_FILES:
+		if pth.ends_with("/"):
+			fs.append_array(Game._list_res(pth.trim_suffix("/")))
+		elif FileAccess.file_exists(pth):
+			fs.append(pth)
+	for pth: String in fs:
+		var m := _hot_mtime(pth)
+		if _hot_live_mt.has(pth) and _hot_live_mt[pth] != m:
+			Game.reread(pth)
+			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
+		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
+			set("_wx_list", [])   # новая погода
+		_hot_live_mt[pth] = m
 
 func _surf_hot(delta: float, force := false) -> void:
 	if not surface or not OS.has_feature("editor"):
@@ -2698,6 +2772,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	if _hot_t < 1.0 and not force:
 		return
 	_hot_t = 0.0
+	_hot_live()
 	var wp := "res://config/world.tres"
 	var wd := _wdef()
 	var lp := wd.look_scene.resource_path if wd.look_scene != null else ""
@@ -2705,17 +2780,34 @@ func _surf_hot(delta: float, force := false) -> void:
 	var ml := _hot_look_md5(lp) if lp != "" else ""
 	if _hot_mt.is_empty():
 		_hot_mt = {"w": mw, "l": ml, "dc": _hot_mtime("res://config/day_cycle.tres"), "zt": _hot_dir_mtimes()}
+		_hot_keep = [load(wp)]
+		for pth: String in _hot_dir_files():
+			_hot_keep.append(load(pth))
 		if not force:
 			return
 	var dcp := "res://config/day_cycle.tres"
 	var mdc := _hot_mtime(dcp) if FileAccess.file_exists(dcp) else ""
 	if _hot_mt.has("dc") and mdc != String(_hot_mt["dc"]):
-		set("_dc_default", ResourceLoader.load(dcp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP))
+		set("_dc_default", Game.reread(dcp))
 		_log("Сутки обновлены", Color(0.7, 0.9, 1.0))
 	var w_changed := mw != String(_hot_mt["w"]) or force
 	# биомы, земли, породы, материалы: правка — перечитать и пересобрать мир. Если в биомах поменялись
 	# только цвета и трава (HOT_LOOK), мир не пересобирается, а перекрашивается
 	var mz := _hot_dir_mtimes()
+	if not force and _hot_must_wait() and (w_changed or mz != _hot_mt.get("zt", mz)):
+		if _hot_seen == [mw, mz]:
+			return
+		if _hot_needs_build(mw, mz):
+			_hot_seen = [mw, mz]
+			hot_waits = true
+			# то, что мира не касается, из того же файла — сразу
+			var fw := ResourceLoader.load(wp, "", ResourceLoader.CACHE_MODE_IGNORE) as WorldDef
+			for nm: String in HOT_LIVE:
+				if fw != null:
+					wd.set(nm, fw.get(nm))
+			_log("Правка записана. Построить мир заново — F9 (%s)" % _hot_eta(), Color(1.0, 0.9, 0.6))
+			return
+	_hot_seen = []
 	if _hot_mt.has("zt") and mz != (_hot_mt["zt"] as Dictionary):
 		var was: Dictionary = _hot_mt["zt"]
 		var sigs := {}   # изменённый биом → каким он был
@@ -2723,12 +2815,12 @@ func _surf_hot(delta: float, force := false) -> void:
 		for pth: String in mz:
 			if mz[pth] == was.get(pth, ""):
 				continue
-			if pth.begins_with("res://config/surface_biomes/") or pth.begins_with("res://config/roads/"):
+			if _hot_light(pth):
 				sigs[pth] = _hot_sig(load(pth))
 			else:
 				look_only = false
 		for pth: String in _hot_dir_files():
-			ResourceLoader.load(pth, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP)
+			Game.reread(pth)
 		for pth: String in sigs:
 			if _hot_sig(load(pth)) != String(sigs[pth]):
 				look_only = false
@@ -2738,6 +2830,11 @@ func _surf_hot(delta: float, force := false) -> void:
 		if not look_only:
 			force = true
 		w_changed = true
+	if mz.size() != _hot_keep.size() - 1:   # появились новые файлы
+		_hot_keep = [load(wp)]
+		for pth: String in mz:
+			_hot_keep.append(load(pth))
+	_hot_was_dirs = _hot_mt.get("zt", mz)
 	_hot_mt["zt"] = mz
 	var l_changed := ml != String(_hot_mt["l"])
 	_hot_mt = {"w": mw, "l": ml, "dc": mdc, "zt": mz}
@@ -2749,15 +2846,29 @@ func _surf_hot(delta: float, force := false) -> void:
 		_log("Вид надмира обновлён", Color(0.7, 0.9, 1.0))
 	if not w_changed:
 		return
-	_stages = {}   # запомненный рельеф и дороги — от старых настроек
+	hot_waits = false
 	var old_sig := _hot_sig(wd)
-	var nw := ResourceLoader.load(wp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as WorldDef
+	var was_opts := {}
+	for nm: String in HOT_OPTS:
+		was_opts[nm] = load(wp).get(nm)
+	var nw := Game.reread(wp) as WorldDef
 	if nw == null:
 		return
+	for nm: String in HOT_OPTS:
+		if nw.get(nm) != was_opts[nm]:
+			Game.set_world_opt(nm, nw.get(nm))
 	nw = Game.apply_world_opts(nw)   # настройки мира из меню (сид, размер…) поверх файла
 	Game.world = nw
 	_sb_cache = []   # новый массив: старый ещё читают фоновые задачи
 	if _hot_sig(nw) == old_sig and not force:
+		var same := true
+		for pth: String in mz:
+			same = same and (mz[pth] == _hot_was_dirs.get(pth, "") or pth.contains("/villagers/"))
+		for nm: String in HOT_LOOK:
+			same = same and nw.get(nm) == wd.get(nm)
+		if same:
+			_log("Настройки применены", Color(0.7, 0.9, 1.0))
+			return
 		# только цвета и подробность: перекрасить куски в фоне
 		if _cloud_mat != null:
 			_cloud_material()   # цвета облаков — сразу
@@ -2784,8 +2895,11 @@ func _surf_hot(delta: float, force := false) -> void:
 	var pp := player.global_position
 	var ry := player.rotation.y
 	var oy := orb_yaw
+	var t0 := Time.get_ticks_msec()
+	_stages = {}   # запомненный рельеф и дороги — от старых настроек
 	_surf_look_reset()
 	_build_floor()
+	hot_secs = float(Time.get_ticks_msec() - t0) / 1000.0
 	player.global_position = Vector3(pp.x, _surf_raw(pp.x, pp.z) + 1.0, pp.z)
 	player.rotation.y = ry
 	orb_yaw = oy

@@ -53,7 +53,7 @@ func _dlv_scan(mode: ResourceLoader.CacheMode) -> void:
 	_dlv_defs.clear()
 	for f: String in ResourceLoader.list_directory(CARGO_DIR):
 		if f.ends_with(".tres"):
-			var d := ResourceLoader.load(CARGO_DIR + f, "", mode) as CargoDef
+			var d := (Game.reread(CARGO_DIR + f) if mode == ResourceLoader.CACHE_MODE_REPLACE_DEEP else ResourceLoader.load(CARGO_DIR + f, "", mode)) as CargoDef
 			if d != null:
 				_dlv_defs[f.get_basename()] = d
 
@@ -854,7 +854,7 @@ func _dlv_hot() -> void:
 	for f: String in DirAccess.get_files_at(CARGO_DIR):
 		md += FileAccess.get_md5(CARGO_DIR + f)
 	if _dlv_md != "" and md != _dlv_md:
-		var nd := ResourceLoader.load(DLV_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as DeliveryDef
+		var nd := Game.reread(DLV_FILE) as DeliveryDef
 		if nd != null:
 			_dlv_d = nd
 		_dlv_scan(ResourceLoader.CACHE_MODE_REPLACE_DEEP)

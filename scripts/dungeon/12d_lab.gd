@@ -337,7 +337,8 @@ func _lab_key(k: Key) -> bool:
 	if not _lab_can():
 		return false
 	if scr == "lab":
-		var typing := get_viewport().gui_get_focus_owner() is LineEdit
+		var fo := get_viewport().gui_get_focus_owner()
+		var typing := fo is LineEdit or fo is TextEdit
 		if k == KEY_ESCAPE or (not typing and k == OS.find_keycode_from_string(CFG.lab_key)):
 			_lab_state_save()
 			_set_scr("play")

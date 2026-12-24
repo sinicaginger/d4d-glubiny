@@ -1,0 +1,927 @@
+extends VBoxContainer
+# «Пульт экспериментов» → вкладка «Мир»: все файлы из config/ одним окном. Что показать — PAGES и SWITCHES ниже,
+# строки собираются сами из полей ресурса, подпись — комментарий ##. Правки копятся здесь, пишутся в .tres по кнопке
+# (меняются только строки изменённых полей), дальше игра подхватывает файл как после правки в инспекторе (07f_surface.gd → _surf_hot).
+
+const W := "res://config/world.tres"
+const GC := "res://config/game_config.tres"
+const SETS := "res://config/lab_sets/world/"
+const UNDO := "user://lab_undo.json"
+const UNDO_MAX := 20
+
+# раздел → файл или папка. Группы world.tres добавляются сами
+const PAGES := [
+	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Земли: уровни, мобы, деревни, боссы", "res://config/zones/"],
+	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Находки на полянах", "res://config/finds/"],
+	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"],
+	["Захваченные места", "res://config/captured/"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
+	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Погода: какая бывает", "res://config/weather/"],
+	["Сутки и небо", "res://config/day_cycle.tres"], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
+	["Машина", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"],
+	["История: общие слова", "res://config/story_dream_fields.tres"], ["Развитие героя", "res://config/progress.tres"],
+	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
+]
+# страница «Что включено»: [подпись, файл, поле]
+const SWITCHES := [
+	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
+	["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
+	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
+	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"],
+	["Находки на полянах", W, "on_finds"], ["Захваченные места", W, "on_captured"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
+	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
+	["Опасности и добыча"], ["Лагеря врагов", W, "on_camps"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Боссы на полях", W, "on_field_bosses"],
+	["Башня колдуна", W, "wizard_tower"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
+	["Тени ночью", W, "night_shadows"], ["Стаи врагов: множитель", W, "mob_density"],
+	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"], ["Погода меняется", W, "weather_on"], ["День сменяет ночь", W, "day_night"],
+	["Остановить время суток", "res://config/day_cycle.tres", "hold_time"], ["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
+	["Как двигаться"], ["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
+	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
+	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
+	["Земля"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
+	["Пустыня и снега пятнами", W, "climates_on"], ["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"],
+]
+# в этих файлах постройка мира нужна только этим полям, остальное действует сразу
+const BUILD_PROPS := {
+	"res://config/car.tres": ["enabled"], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
+	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "way_off"], "res://config/game_config.tres": []}
+# этим папкам и файлам постройка нужна всегда
+const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
+	"res://config/oil_lakes/", "res://config/villagers/", "res://config/skyway.tres"]
+const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
+const NEW_WORLD := ["size_cells", "world_seed"]
+const NEW_HERO := ["start_time", "torches_start"]
+const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
+const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
+# подписи полей, у которых в скрипте нет комментария
+const PLAIN := {"enabled": "Есть в игре", "title": "Название", "color": "Цвет", "damage": "Урон", "gold": "Золото", "xp": "Опыт", "count": "Сколько", "level": "Уровень", "biome": "Биом", "sound": "Звук"}
+const WHEN := {"live": "сразу", "build": "после постройки мира", "world": "только в новом мире", "hero": "у нового героя", "restart": "после перезапуска игры", "cave": "в следующей пещере"}
+
+var g: Node = null
+var ui: Control = null          # lab_panel.gd: его ползунки и кнопки
+var pend := {}                  # путь → {поле: значение}: изменено, но ещё не записано
+var _cur := {}                  # путь → [md5, ресурс из файла]
+var _props := {}                # скрипт → список полей
+var _topics: Array = []         # [название, путь, группа world.tres]
+var _topic := 0
+var _file := ""
+var _find := ""
+var _undo: Array = []           # прежние тексты файлов: [{путь: текст}, …], последняя запись — в конце
+var _files: OptionButton
+var _copy: Button
+var _head: Label
+var _rows: VBoxContainer
+var _b_write: Button
+var _b_build: Button
+var _b_drop: Button
+var _b_undo: Button
+var _msg: Label
+
+func setup() -> void:
+	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
+	if u is Array:
+		_undo = u
+	_topics = [["★ Что включено", "", ""], ["★ Наборы мира и отмена", "", ""]]
+	for pg: Array in PAGES:
+		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
+			_topics.append([pg[0], pg[1], ""])
+	var seen := {}
+	for p: Dictionary in props(W):
+		if not seen.has(p["top"]):
+			seen[p["top"]] = true
+			_topics.append(["Мир: " + String(p["top"]), W, p["top"]])
+	var h := HBoxContainer.new()
+	add_child(h)
+	var o := OptionButton.new()
+	o.focus_mode = Control.FOCUS_NONE
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.clip_text = true
+	o.fit_to_longest_item = false
+	for t: Array in _topics:
+		o.add_item(t[0])
+	h.add_child(o)
+	var f := LineEdit.new()
+	f.placeholder_text = "поиск по всему"
+	f.custom_minimum_size.x = 170
+	f.clear_button_enabled = true
+	f.text_changed.connect(func(t: String) -> void:
+		_find = t.strip_edges().to_lower()
+		fill())
+	h.add_child(f)
+	o.item_selected.connect(func(i: int) -> void:
+		_topic = i
+		_file = ""
+		_find = ""
+		f.text = ""
+		fill())
+	var h2 := HBoxContainer.new()
+	add_child(h2)
+	_files = OptionButton.new()
+	_files.focus_mode = Control.FOCUS_NONE
+	_files.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_files.clip_text = true
+	_files.fit_to_longest_item = false
+	_files.item_selected.connect(func(i: int) -> void:
+		_file = _files.get_item_metadata(i)
+		fill())
+	h2.add_child(_files)
+	_copy = ui._button("+ ещё один такой", func() -> void: _duplicate())
+	_copy.tooltip_text = "Новый файл — копия этого. Дальше меняй его как хочешь"
+	h2.add_child(_copy)
+	_head = ui._note("")
+	add_child(_head)
+	_rows = ui._scroll(self)
+	_msg = ui._note("")
+	add_child(_msg)
+	var b := HBoxContainer.new()
+	add_child(b)
+	_b_write = ui._button("", func() -> void: await write(false))
+	_b_write.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_child(_b_write)
+	_b_build = ui._button("", func() -> void: await write(true))
+	_b_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_child(_b_build)
+	var b2 := HBoxContainer.new()
+	add_child(b2)
+	_b_drop = ui._button("Забыть незаписанное", func() -> void:
+		pend = {}
+		_msg.text = "Незаписанные правки забыты."
+		fill())
+	_b_drop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b2.add_child(_b_drop)
+	_b_undo = ui._button("Отменить последнюю запись", func() -> void: undo())
+	_b_undo.tooltip_text = "Файлы станут такими, как до последней записи отсюда. Можно нажимать несколько раз подряд"
+	_b_undo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b2.add_child(_b_undo)
+
+# ───── страница ─────
+
+func fill() -> void:
+	ui._wipe(_rows)
+	var t: Array = _topics[_topic]
+	var dir: bool = String(t[1]).ends_with("/") and _find == ""
+	_files.get_parent().visible = dir
+	_head.text = ""
+	if _find != "":
+		_fill_find()
+	elif _topic == 0:
+		_head.text = "Галочки всех систем игры. Справа — когда подействует. Числа — на страницах разделов."
+		for s: Array in SWITCHES:
+			if s.size() == 1:
+				_rows.add_child(ui._label(s[0], 17))
+			elif FileAccess.file_exists(s[1]):
+				var p := _prop(s[1], s[2])
+				if not p.is_empty():
+					_rows.add_child(_row(s[1], p, s[0]))
+	elif _topic == 1:
+		_fill_sets()
+	elif dir:
+		_fill_files(t[1])
+		_fill_file(_file, "")
+	else:
+		_fill_file(t[1], t[2])
+	count()
+
+func _fill_files(dir: String) -> void:
+	var fs: Array[String] = Game._list_res(dir.trim_suffix("/"))
+	if not fs.has(_file):
+		_file = fs[0] if not fs.is_empty() else ""
+	_files.clear()
+	for pth: String in fs:
+		var off: bool = val(pth, "enabled") == false
+		_files.add_item(_title(pth) + ("   (выключено)" if off else ""))
+		_files.set_item_metadata(_files.item_count - 1, pth)
+		if pth == _file:
+			_files.selected = _files.item_count - 1
+	_copy.visible = not RESTART_FILES.has(dir)
+
+func _fill_file(path: String, group: String) -> void:
+	if path == "":
+		return
+	_head.text = path.trim_prefix("res://")
+	var note := _story_note(path)
+	if note != "":
+		_rows.add_child(ui._note(note))
+	var grp := ""
+	for p: Dictionary in _all(path):
+		if group != "" and p["top"] != group:
+			continue
+		var gt: String = p["group"]
+		if gt != grp:
+			grp = gt
+			_rows.add_child(ui._label(grp, 17))
+		_rows.add_child(_row(path, p))
+
+# история говорит за жителя: его слова и просьбы из файла не видны, пока она включена
+func _story_note(path: String) -> String:
+	if not path.contains("/villagers/"):
+		return ""
+	var st: Resource = res(W).get("story")
+	if st == null or not st.get("enabled"):
+		return ""
+	for n: Resource in st.get("npcs"):
+		if n.get("role") == val(path, "role"):
+			var what: Array[String] = []
+			if String(n.get("hello")) != "":
+				what.append("приветствие")
+			if not (n.get("gives") as Array).is_empty():
+				what.append("виды просьб")
+			if not what.is_empty():
+				return "Сейчас идёт история: %s этого жителя берутся из %s, а не отсюда. Чтобы действовало здешнее, выключи историю на странице «Что включено»." % [" и ".join(what), st.resource_path.trim_prefix("res://")]
+	return ""
+
+func _fill_find() -> void:
+	var n := 0
+	_head.text = "Ищу «%s» во всех настройках" % _find
+	var paths: Array[String] = [W, GC]
+	for pg: Array in PAGES:
+		if String(pg[1]).ends_with("/"):
+			paths.append_array(Game._list_res(String(pg[1]).trim_suffix("/")))
+		elif FileAccess.file_exists(pg[1]):
+			paths.append(pg[1])
+	for path: String in paths:
+		var head := false
+		for p: Dictionary in _all(path):
+			if not (String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"])).to_lower().contains(_find):
+				continue
+			if not head:
+				head = true
+				_rows.add_child(ui._label(_title(path) + "  ·  " + path.trim_prefix("res://config/"), 17))
+			_rows.add_child(_row(path, p))
+			n += 1
+			if n >= 60:
+				_rows.add_child(ui._note("Показаны первые 60. Уточни слово."))
+				return
+	if n == 0:
+		_rows.add_child(ui._note("Ничего не нашлось"))
+
+func _title(path: String) -> String:
+	for nm in ["title", "title_f", "enemy", "id"]:
+		var v: Variant = val(path, nm)
+		if v is String and v != "":
+			return String(v) if nm != "enemy" or not Game.enemy_defs.has(v) else String(Game.enemy_defs[v].title)
+	for pg: Array in PAGES:
+		if pg[1] == path:
+			return pg[0]
+	return {W: "Мир", GC: "Герой, бой, интерфейс"}.get(path, path.get_file().get_basename())
+
+func count() -> void:
+	var n := 0
+	var need := false
+	for path: String in pend:
+		for nm: String in pend[path]:
+			n += 1
+			var p := _prop(path, nm)
+			need = need or (not p.is_empty() and when(path, p) == "build")
+	_b_write.text = "Записать (%d)" % n
+	_b_write.disabled = n == 0
+	var wait: bool = g.hot_waits
+	_b_build.text = "Записать и построить мир" if n > 0 else "Построить мир заново"
+	_b_build.disabled = not (need or wait) or not g.surface
+	_b_drop.disabled = n == 0
+	_b_undo.disabled = _undo.is_empty()
+	if n > 0:
+		_msg.text = "Изменено: %d, ещё не записано. %s" % [n, "Чтобы увидеть всё, мир построится заново (%s)." % g._hot_eta() if need else "Постройка мира не нужна."]
+	elif wait:
+		_msg.text = "Записано, но мир ещё прежний: построй его здесь или клавишей F9 (%s)." % g._hot_eta()
+
+# ───── значения ─────
+
+func res(path: String) -> Resource:
+	var m := FileAccess.get_md5(path)
+	if not _cur.has(path) or _cur[path][0] != m:
+		_cur[path] = [m, ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)]
+	return _cur[path][1]
+
+# значение поля: своя незаписанная правка или то, что в файле. "night/sky" — поле вложенного ресурса
+func val(path: String, nm: String) -> Variant:
+	if pend.has(path) and (pend[path] as Dictionary).has(nm):
+		return pend[path][nm]
+	return _file_val(path, nm)
+
+func _file_val(path: String, nm: String) -> Variant:
+	var r: Variant = res(path)
+	for part in nm.split("/"):
+		if r == null:
+			return null
+		r = (r as Resource).get(part)
+	return r
+
+func put(path: String, nm: String, v: Variant) -> void:
+	if not pend.has(path):
+		pend[path] = {}
+	if v is Array:
+		v = (v as Array).duplicate()
+	if _same(v, _file_val(path, nm)):
+		(pend[path] as Dictionary).erase(nm)
+		if (pend[path] as Dictionary).is_empty():
+			pend.erase(path)
+	else:
+		pend[path][nm] = v
+	count()
+
+func _same(a: Variant, b: Variant) -> bool:
+	if (a is float or a is int) and (b is float or b is int):
+		return is_equal_approx(float(a), float(b))
+	return typeof(a) == typeof(b) and a == b
+
+# поля ресурса: {name, top (группа), group (с подгруппой), desc, type, hint, hint_string, def}
+func props(path: String) -> Array:
+	var r := res(path)
+	return _script_props(r) if r != null and r.get_script() != null else []
+
+func _script_props(r: Resource) -> Array:
+	var sc := r.get_script() as Script
+	if _props.has(sc.resource_path):
+		return _props[sc.resource_path]
+	var desc: Dictionary = g._lab_descs(sc.resource_path)
+	var out: Array = []
+	var top := "Основное"
+	var sub := ""
+	for p: Dictionary in r.get_property_list():
+		var us := int(p["usage"])
+		if us & PROPERTY_USAGE_GROUP:
+			top = p["name"]
+			sub = ""
+		elif us & PROPERTY_USAGE_SUBGROUP:
+			sub = p["name"]
+		elif us & PROPERTY_USAGE_CATEGORY:
+			top = "Основное"
+			sub = ""
+		elif us & PROPERTY_USAGE_STORAGE and us & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var nm: String = p["name"]
+			if r is GameConfig and g._lab_temp(nm):
+				continue
+			out.append({"name": nm, "top": top, "group": top if sub == "" else top + " → " + sub, "desc": String(desc.get(nm, "")), "type": int(p["type"]),
+				"hint": int(p["hint"]), "hint_string": String(p["hint_string"]), "def": sc.get_property_default_value(nm)})
+	_props[sc.resource_path] = out
+	return out
+
+# все поля файла вместе с полями вложенных ресурсов (биом внутри земли, фазы суток)
+func _all(path: String) -> Array:
+	var out: Array = []
+	var inner: Array = []
+	for p: Dictionary in props(path):
+		var r: Variant = _file_val(path, p["name"]) if int(p["type"]) == TYPE_OBJECT else null
+		if r is Resource and (r as Resource).get_script() != null and (r as Resource).resource_path.contains("::") and not (pend.get(path, {}) as Dictionary).has(p["name"]):
+			var ttl := String(p["desc"]).get_slice(":", 0).get_slice(".", 0)
+			if r is SurfaceBiomeDef:
+				ttl = "Биом этой земли"
+				out.append(p)
+			for q: Dictionary in _script_props(r):
+				var c := q.duplicate()
+				c["name"] = String(p["name"]) + "/" + String(q["name"])
+				c["group"] = (ttl if ttl != "" else String(p["name"])) + " → " + String(q["group"])
+				c["top"] = p["top"]
+				inner.append(c)
+		else:
+			out.append(p)
+	return out + inner
+
+func _prop(path: String, nm: String) -> Dictionary:
+	for p: Dictionary in (_all(path) if nm.contains("/") else props(path)):
+		if p["name"] == nm:
+			return p
+	return {}
+
+func when(path: String, p: Dictionary) -> String:
+	var nm := String(p["name"]).get_file()
+	if path == GC:
+		for c in CAVE_GROUPS:
+			if String(p["top"]).begins_with(c):
+				return "cave"
+		return "live"
+	if path == W and NEW_WORLD.has(nm):
+		return "world"
+	if path == W and NEW_HERO.has(nm):
+		return "hero"
+	for f: String in RESTART_FILES:
+		if path.begins_with(f):
+			return "restart"
+	if BUILD_PROPS.has(path):
+		return "build" if BUILD_PROPS[path].has(nm) else "live"
+	for f: String in BUILD_FILES:
+		if path.begins_with(f):
+			if path == W and (g.HOT_LIVE.has(nm) or g.HOT_LOOK.has(nm)):
+				return "live"
+			if path.contains("/villagers/"):
+				return "live" if g.HOT_VILLAGER.has(nm) else "build"
+			if (path.contains("/zones/") and String(p["name"]).contains("/") or path.contains("/surface_biomes/") or path.contains("/roads/")) and g.HOT_LOOK.has(nm):
+				return "live"
+			return "build"
+	return "live"
+
+# ───── строка настройки ─────
+
+func _row(path: String, p: Dictionary, caption := "") -> Control:
+	var nm: String = p["name"]
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	var txt := caption if caption != "" else String(p["desc"])
+	if txt == "":
+		txt = PLAIN.get(nm.get_file(), nm.get_file())
+	var d: Label = ui._label(txt.left(1).to_upper() + txt.substr(1), 15)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	d.tooltip_text = "%s · %s" % [path.trim_prefix("res://config/"), nm] + ("\n" + String(p["desc"]) if caption != "" else "")
+	d.mouse_filter = Control.MOUSE_FILTER_PASS
+	var one := caption != "" and int(p["type"]) == TYPE_BOOL   # галочка с подписью в одну строку
+	d.visible = not one
+	vb.add_child(d)
+	var h := HBoxContainer.new()
+	vb.add_child(h)
+	var back: Button = ui._button("↺", Callable())
+	var info: Label = ui._label("", 12)
+	info.modulate.a = 0.6
+	var w_def: String = WHEN[when(path, p)]
+	var mark := func() -> void:
+		var ch: bool = pend.has(path) and (pend[path] as Dictionary).has(nm)
+		var is_def: bool = _same(val(path, nm), p["def"]) or p["def"] == null
+		back.disabled = not ch and is_def
+		back.modulate.a = 0.25 if back.disabled else 1.0
+		back.tooltip_text = "Вернуть, как записано в файле" if ch else "Поставить исходное значение: %s" % _short(p["def"])
+		info.text = w_def if one else "действует " + w_def + ("" if is_def or not int(p["type"]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT] else "  ·  исходно: " + _short(p["def"]))
+		(vb if one else d).modulate = Color(1.0, 0.85, 0.45) if ch else Color.WHITE
+	var set_v := func(v: Variant) -> void:
+		put(path, nm, v)
+		mark.call()
+	var w := _editor(path, p, set_v)
+	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if w is BaseButton:
+		w.focus_mode = Control.FOCUS_NONE
+	h.add_child(w)
+	if one:
+		(w as CheckBox).text = txt
+		w.tooltip_text = d.tooltip_text
+		h.add_child(info)
+	h.add_child(back)
+	back.pressed.connect(func() -> void:
+		var ch: bool = pend.has(path) and (pend[path] as Dictionary).has(nm)
+		put(path, nm, _file_val(path, nm) if ch else p["def"])
+		var fresh := _row(path, p, caption)
+		vb.add_sibling(fresh)
+		vb.queue_free())
+	if not one:
+		vb.add_child(info)
+	mark.call()
+	return vb
+
+func _short(v: Variant) -> String:
+	if v is bool:
+		return "вкл" if v else "выкл"
+	if v is float:
+		return str(snappedf(v, 0.0001))
+	return "пусто" if v == null or str(v) == "" else str(v).left(40)
+
+func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
+	var v: Variant = val(path, p["name"])
+	var nm := String(p["name"]).get_file()
+	var hs: String = p["hint_string"]
+	match int(p["type"]):
+		TYPE_BOOL:
+			return ui._check("включено", v, set_v)
+		TYPE_INT, TYPE_FLOAT:
+			if int(p["hint"]) != PROPERTY_HINT_ENUM:
+				return ui._slider(p, float(v), set_v)
+			var o := _options()
+			var i := 0
+			for s in hs.split(","):
+				var kv := s.split(":")
+				i = int(kv[1]) if kv.size() > 1 else i
+				o.add_item(kv[0], i)
+				i += 1
+			o.selected = o.get_item_index(int(v))
+			o.item_selected.connect(func(k: int) -> void: set_v.call(o.get_item_id(k)))
+			return o
+		TYPE_STRING:
+			if int(p["hint"]) == PROPERTY_HINT_ENUM:
+				var o := _options()
+				var opts := hs.split(",")
+				for s in opts:
+					o.add_item(s)
+				o.selected = opts.find(String(v))
+				o.item_selected.connect(func(k: int) -> void: set_v.call(opts[k]))
+				return o
+			if int(p["hint"]) == PROPERTY_HINT_MULTILINE_TEXT:
+				return _text(String(v), set_v)
+			return _line_edit(path, nm, String(v), set_v)
+		TYPE_COLOR:
+			var cb := ColorPickerButton.new()
+			cb.color = v
+			cb.custom_minimum_size = Vector2(120, 28)
+			cb.color_changed.connect(set_v)
+			return cb
+		TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VECTOR2I:
+			var vh := HBoxContainer.new()
+			var now: Array = [v]
+			for ax in (3 if v is Vector3 else 2):
+				vh.add_child(ui._spin(-2000, 2000, 1.0 if v is Vector2i else 0.01, v[ax], func(x: float) -> void:
+					var c: Variant = now[0]
+					c[ax] = x
+					now[0] = c
+					set_v.call(c)))
+			return vh
+		TYPE_PACKED_STRING_ARRAY:
+			return _text("\n".join(v), func(t: String) -> void: set_v.call(PackedStringArray(Array(t.split("\n", false)))))
+		TYPE_ARRAY:
+			if (v as Array).get_typed_builtin() == TYPE_STRING:
+				if MOB_LISTS.has(nm):
+					return _mob_list(v, set_v)
+				var c: Control = _text("\n".join(v), func(t: String) -> void:
+					var a: Array[String] = []
+					a.assign(Array(t.split("\n", false)))
+					set_v.call(a))
+				c.tooltip_text = "Каждая строка — отдельная запись"
+				return c
+		TYPE_OBJECT:
+			if hs == "SurfaceBiomeDef":
+				return _biome_pick(v, set_v)
+	var l: Label = ui._label("меняется в инспекторе: %s" % path.trim_prefix("res://"), 14)
+	l.modulate.a = 0.6
+	l.clip_text = true
+	return l
+
+func _options() -> OptionButton:
+	var o := OptionButton.new()
+	o.clip_text = true
+	o.fit_to_longest_item = false
+	return o
+
+func _text(t: String, f: Callable) -> TextEdit:
+	var e := TextEdit.new()
+	e.text = t
+	e.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	e.custom_minimum_size.y = 74
+	e.text_changed.connect(func() -> void: f.call(e.text))
+	return e
+
+# строка; рядом — список того, что сюда можно вписать
+func _line_edit(path: String, nm: String, v: String, f: Callable) -> Control:
+	var e := LineEdit.new()
+	e.text = v
+	e.text_changed.connect(f)
+	var ids := _ids(path, nm)
+	if ids.is_empty():
+		return e
+	var h := HBoxContainer.new()
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(e)
+	var o := _options()
+	o.focus_mode = Control.FOCUS_NONE
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.add_item("выбрать…")
+	for k in ids:
+		o.add_item("%s (%s)" % [ids[k], k])
+		o.set_item_metadata(o.item_count - 1, k)
+		if k == v:
+			o.selected = o.item_count - 1
+	o.item_selected.connect(func(i: int) -> void:
+		if i > 0:
+			e.text = o.get_item_metadata(i)
+			f.call(e.text))
+	h.add_child(o)
+	return h
+
+# что можно вписать в поле: id → название
+func _ids(path: String, nm: String) -> Dictionary:
+	var out := {}
+	if nm in ["boss", "enemy", "watcher_enemy", "guard_enemy"] or (nm == "target" and val(path, "kind") == "hunt"):
+		return _mobs()
+	if nm == "target":
+		for f: String in Game._list_res("res://config/materials" if val(path, "kind") == "gather" else "res://config/locations"):
+			var r := load(f)
+			out[r.get("id")] = r.get("title")
+	elif nm == "giver":
+		for f: String in Game._list_res("res://config/villagers"):
+			out[val(f, "role")] = val(f, "title_m")
+	elif nm == "after":
+		for f: String in Game._list_res("res://config/quests"):
+			if f != path:
+				out[f.get_file().get_basename()] = val(f, "title")
+	return out
+
+func _mobs() -> Dictionary:
+	var ids: Array = Game.enemy_defs.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return Game.enemy_defs[a].title < Game.enemy_defs[b].title)
+	var out := {}
+	for k: String in ids:
+		out[k] = Game.enemy_defs[k].title
+	return out
+
+# мобы земли: кто и насколько часто (в файле повтор id = чаще)
+func _mob_list(v: Array, f: Callable) -> Control:
+	var box := VBoxContainer.new()
+	var n := {}
+	for id: String in v:
+		n[id] = int(n.get(id, 0)) + 1
+	var names := _mobs()
+	var send := func() -> void:
+		var a: Array[String] = []
+		for id: String in n:
+			for i in int(n[id]):
+				a.append(id)
+		f.call(a)
+	var build := [Callable()]
+	build[0] = func() -> void:
+		ui._wipe(box)
+		for id: String in n:
+			var h := HBoxContainer.new()
+			var l: Label = ui._label(String(names.get(id, id + " — такого врага нет")), 14)
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			h.add_child(l)
+			h.add_child(ui._label("доля", 13))
+			h.add_child(ui._spin(1, 20, 1, n[id], func(x: float) -> void:
+				n[id] = int(x)
+				send.call()))
+			h.add_child(ui._button("убрать", func() -> void:
+				n.erase(id)
+				send.call()
+				(build[0] as Callable).call()))
+			box.add_child(h)
+		var o := _options()
+		o.focus_mode = Control.FOCUS_NONE
+		o.add_item("+ добавить врага…" if not n.is_empty() else "никого. + добавить врага…")
+		for id: String in names:
+			if not n.has(id):
+				o.add_item(names[id])
+				o.set_item_metadata(o.item_count - 1, id)
+		o.item_selected.connect(func(i: int) -> void:
+			if i > 0:
+				n[o.get_item_metadata(i)] = 1
+				send.call()
+				(build[0] as Callable).call())
+		box.add_child(o)
+	(build[0] as Callable).call()
+	return box
+
+func _biome_pick(v: Variant, f: Callable) -> Control:
+	var o := _options()
+	var own: bool = v is Resource and (v as Resource).resource_path.contains("::")
+	o.add_item("свой, внутри этого файла" if own else "как у родной деревни")
+	o.set_item_metadata(0, v if own else null)
+	for pth: String in Game._list_res("res://config/surface_biomes"):
+		o.add_item(_title(pth))
+		o.set_item_metadata(o.item_count - 1, load(pth))
+		if v is Resource and (v as Resource).resource_path == pth:
+			o.selected = o.item_count - 1
+	o.item_selected.connect(func(i: int) -> void: f.call(o.get_item_metadata(i)))
+	return o
+
+# ───── запись ─────
+
+func write(build: bool) -> void:
+	var before := {}
+	var bad: Array[String] = []
+	var n := 0
+	for path: String in pend.keys():
+		var text := FileAccess.get_file_as_string(path)
+		var t := text
+		for nm: String in pend[path]:
+			t = patch(t, res(path), nm, pend[path][nm])
+		if t == "" or not _store(path, t):
+			bad.append(path.get_file())
+			continue
+		before[path] = text
+		n += (pend[path] as Dictionary).size()
+		pend.erase(path)
+	_undo_push(before)
+	await _apply(before.keys(), build)
+	fill()
+	if not bad.is_empty():
+		_msg.text = "Не записалось: %s. Файл занят или защищён." % ", ".join(bad)
+	elif n > 0 and not g.hot_waits:
+		_msg.text = "Записано: %d. Не забудь закоммитить." % n
+	elif build:
+		_msg.text = "Мир построен за %d с." % ceili(g.hot_secs)
+
+# файлы на диске новые: пусть игра их возьмёт
+func _apply(paths: Array, build: bool) -> void:
+	if not g.surface:
+		return
+	if build:
+		_msg.text = "Строю мир: %s. Окно замрёт, это нормально." % g._hot_eta()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for path: String in paths:
+			if path != W and path != GC and ResourceLoader.has_cached(path):
+				Game.reread(path)
+	g._surf_hot(2.0, build)
+
+func _store(path: String, text: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(text)
+	f.close()
+	return true
+
+func _undo_push(before: Dictionary) -> void:
+	if before.is_empty():
+		return
+	_undo.append(before)
+	while _undo.size() > UNDO_MAX:
+		_undo.pop_front()
+	_store(UNDO, JSON.stringify(_undo))
+
+func undo() -> void:
+	if _undo.is_empty():
+		return
+	var d: Dictionary = _undo.pop_back()
+	_store(UNDO, JSON.stringify(_undo))
+	pend = {}
+	for path: String in d:
+		if d[path] == null:
+			DirAccess.remove_absolute(path)   # файл появился здесь же («ещё один такой»)
+		else:
+			_store(path, d[path])
+	await _apply(d.keys(), false)
+	fill()
+	if not g.hot_waits:
+		_msg.text = "Вернулось, как было до последней записи: файлов %d." % d.size()
+
+# поменять одно поле в тексте .tres, остальное не трогая. "" — не вышло
+func patch(text: String, r: Resource, nm: String, v: Variant) -> String:
+	if text == "":
+		return ""
+	var head := "[resource]"
+	if nm.contains("/"):
+		var own := nm.get_slice("/", 0)
+		var re := RegEx.create_from_string("(?m)^%s = SubResource\\(\"([^\"]+)\"\\)" % own).search(text)
+		if re == null:
+			return ""
+		var hm := RegEx.create_from_string("(?m)^\\[sub_resource [^\\n]*id=\"%s\"\\]" % re.get_string(1)).search(text)
+		if hm == null:
+			return ""
+		head = hm.get_string()
+		r = r.get(own)
+		nm = nm.get_file()
+	if v is Resource:   # чужой файл: сначала объявить его вверху
+		var id := "lab_" + String((v as Resource).resource_path.get_file().get_basename())
+		if not text.contains("id=\"%s\"]" % id):
+			var at0 := text.find("\n[ext_resource")
+			at0 = at0 if at0 >= 0 else text.find("\n[")
+			text = text.insert(at0 + 1, "[ext_resource type=\"Resource\" path=\"%s\" id=\"%s\"]\n" % [(v as Resource).resource_path, id])
+		v = "ExtResource(\"%s\")" % id
+	else:
+		v = "" if _same(v, (r.get_script() as Script).get_property_default_value(nm)) else var_to_str(v)
+	var a := text.find("\n" + head)
+	if a < 0:
+		return ""
+	a = text.find("\n", a + 1) + 1
+	var b := text.find("\n[", a)
+	b = b if b >= 0 else text.length()
+	var lines := Array(text.substr(a, b - a).split("\n"))
+	var order: Array[String] = []
+	for p: Dictionary in r.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE:
+			order.append(String(p["name"]))
+	var spans := _spans(lines)
+	if spans.has(nm):
+		var s: Vector2i = spans[nm]
+		for i in range(s.y, s.x - 1, -1):
+			lines.remove_at(i)
+		if v != "":
+			lines.insert(s.x, "%s = %s" % [nm, v])
+	elif v != "":
+		var pos := -1
+		for k in range(order.find(nm) + 1, order.size()):
+			if spans.has(order[k]):
+				pos = (spans[order[k]] as Vector2i).x
+				break
+		if pos < 0:
+			pos = lines.size()
+			while pos > 0 and (String(lines[pos - 1]).strip_edges() == "" or String(lines[pos - 1]).begins_with("metadata/")):
+				pos -= 1
+		lines.insert(pos, "%s = %s" % [nm, v])
+	return text.substr(0, a) + "\n".join(lines) + text.substr(b)
+
+# поле → первая и последняя строка его значения (тексты и списки бывают в несколько строк)
+func _spans(lines: Array) -> Dictionary:
+	var out := {}
+	var i := 0
+	while i < lines.size():
+		var eq := String(lines[i]).find(" = ")
+		if eq < 0:
+			i += 1
+			continue
+		var from := i
+		var quote := false
+		var deep := 0
+		while i < lines.size():
+			var s := String(lines[i])
+			var k := 0
+			while k < s.length():
+				var ch := s[k]
+				if quote and ch == "\\":
+					k += 1
+				elif ch == "\"":
+					quote = not quote
+				elif not quote and ch in ["(", "[", "{"]:
+					deep += 1
+				elif not quote and ch in [")", "]", "}"]:
+					deep -= 1
+				k += 1
+			if not quote and deep <= 0:
+				break
+			i += 1
+		out[String(lines[from]).left(eq)] = Vector2i(from, mini(i, lines.size() - 1))
+		i += 1
+	return out
+
+# ещё один житель, задание, земля…: копия файла под новым именем
+func _duplicate() -> void:
+	if _file == "":
+		return
+	if pend.has(_file):
+		_msg.text = "Сначала запиши или забудь правки этого файла."
+		return
+	var dir := _file.get_base_dir() + "/"
+	var base := RegEx.create_from_string("^[0-9]+_|_[0-9]+$").sub(_file.get_file().get_basename(), "", true)
+	var n := 2
+	while Game._list_res(dir.trim_suffix("/")).any(func(f: String) -> bool: return f.get_file().get_basename().trim_prefix(f.get_file().get_slice("_", 0) + "_") == "%s_%d" % [base, n]):
+		n += 1
+	var num := 0
+	for f: String in Game._list_res(dir.trim_suffix("/")):
+		num = maxi(num, int(f.get_file().get_slice("_", 0)))
+	var to := "%s%s%s_%d.tres" % [dir, "%02d_" % (num + 1) if num > 0 else "", base, n]
+	var text := RegEx.create_from_string("(?m)^(\\[gd_resource[^\\n]*?) uid=\"[^\"]*\"").sub(FileAccess.get_file_as_string(_file), "$1")
+	var r := res(_file)
+	for nm in ["id", "role"]:   # эти имена должны быть свои у каждого
+		if r.get(nm) is String:
+			text = patch(text, r, nm, "%s_%d" % [r.get(nm), n])
+	if r.get("title") is String:
+		text = patch(text, r, "title", "%s %d" % [r.get("title"), n])
+	if r.get("enabled") is bool:
+		text = patch(text, r, "enabled", true)
+	if text == "" or not _store(to, text):
+		_msg.text = "Не получилось создать файл."
+		return
+	_undo_push({to: null})
+	_file = to
+	await _apply([to], false)
+	fill()
+	_msg.text = "Новый файл: %s. Меняй его поля и записывай." % to.trim_prefix("res://")
+
+# ───── наборы: все файлы целиком ─────
+
+func _set_files() -> Array[String]:
+	var out: Array[String] = [W, GC]
+	for pg: Array in PAGES:
+		if String(pg[1]).ends_with("/"):
+			out.append_array(Game._list_res(String(pg[1]).trim_suffix("/")))
+		elif FileAccess.file_exists(pg[1]):
+			out.append(pg[1])
+	return out
+
+func _fill_sets() -> void:
+	_rows.add_child(ui._note("Набор — снимок всех настроек сразу: мира, жителей, заданий, земель, боя. Есть удачный вариант — сохрани и смело меняй дальше: вернуться можно одной кнопкой. Возврат тоже отменяется («Отменить последнюю запись»)."))
+	var e := LineEdit.new()
+	e.placeholder_text = "название, например «много мобов»"
+	_rows.add_child(e)
+	_rows.add_child(ui._button("Сохранить всё, как сейчас", func() -> void:
+		var ok := set_save(e.text)
+		fill()
+		_msg.text = "Набор сохранён." if ok else "Напиши название набора."))
+	_rows.add_child(HSeparator.new())
+	for f in DirAccess.get_files_at(SETS) if DirAccess.dir_exists_absolute(SETS) else PackedStringArray():
+		if not f.ends_with(".json"):
+			continue
+		var h := HBoxContainer.new()
+		var l: Label = ui._label(f.trim_suffix(".json"), 15)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		h.add_child(ui._button("Вернуть", func() -> void:
+			var n := await set_load(f.trim_suffix(".json"))
+			fill()
+			if n <= 0:
+				_msg.text = "Всё и так как в этом наборе." if n == 0 else "Набор не читается."
+			elif not g.hot_waits:
+				_msg.text = "Вернулось файлов: %d." % n))
+		_rows.add_child(h)
+	_rows.add_child(HSeparator.new())
+	_rows.add_child(ui._note("Отменить можно последних записей: %d. Наборы лежат в config/lab_sets/world, лишний просто удали." % _undo.size()))
+
+func set_save(nm: String) -> bool:
+	nm = nm.strip_edges().validate_filename()
+	if nm == "":
+		return false
+	var d := {}
+	for path in _set_files():
+		d[path] = FileAccess.get_file_as_string(path)
+	return _store(SETS + nm + ".json", JSON.stringify(d, "\t"))
+
+# сколько файлов изменилось; −1 — набор не читается
+func set_load(nm: String) -> int:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(SETS + nm + ".json"))
+	if not d is Dictionary:
+		return -1
+	var before := {}
+	for path: String in d:
+		if not path.begins_with("res://config/") or not path.ends_with(".tres"):
+			continue
+		var now: Variant = FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null
+		if now != d[path] and _store(path, d[path]):
+			before[path] = now
+	pend = {}
+	_undo_push(before)
+	await _apply(before.keys(), false)
+	return before.size()

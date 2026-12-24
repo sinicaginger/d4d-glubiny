@@ -865,7 +865,7 @@ func _car_hot(delta: float) -> void:
 		_car_md = md
 	elif md != _car_md:
 		_car_md = md
-		var nd := ResourceLoader.load(VEH_FILES[_veh_i], "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as CarDef
+		var nd := Game.reread(VEH_FILES[_veh_i]) as CarDef
 		if nd != null:
 			_car_d = nd
 			car.setup(nd)

@@ -1422,7 +1422,7 @@ func _oil_hot(delta: float) -> void:
 	_cleaner_hot_t = 0.0
 	var md := FileAccess.get_md5(CLEANER_FILE)
 	if _cleaner_md != "" and md != _cleaner_md:
-		var nd := ResourceLoader.load(CLEANER_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as CleanerDef
+		var nd := Game.reread(CLEANER_FILE) as CleanerDef
 		if nd != null:
 			_cleaner_d = nd
 			_oil_racks_off()   # галочку могли переключить: ящик у насоса появляется и пропадает сразу
