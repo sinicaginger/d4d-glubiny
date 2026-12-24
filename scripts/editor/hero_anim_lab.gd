@@ -1,6 +1,7 @@
 extends Node3D
 ## МАСТЕРСКАЯ АНИМАЦИИ. Запусти эту сцену клавишей F6: герой ходит, справа — галочки и ползунки из config/hero_anim.tres.
 ## «Сохранить» записывает их в файл, и они сразу действуют в игре. Мышь: левая кнопка — крутить камеру, колесо — ближе и дальше.
+## «Править позы» у клипа — герой замирает в позе, руки и ноги тянутся мышкой (scripts/editor/hero_pose_edit.gd).
 
 const ACTS := {"idle": "Стоит", "walk": "Идёт", "run": "Бежит", "air": "Прыгает", "attack": "Бьёт", "sit": "Сидит", "climb": "Лезет", "all": "Всё подряд"}
 ## поле галочки → подпись; рядом встаёт ползунок <поле>_power (или указанный)
@@ -47,6 +48,11 @@ var _ground: Node3D
 var _dirty := false
 var _sprites := false
 var _rec := {}            # идёт запись движения в клип
+var pose: HeroPoseEdit
+var _low: PanelContainer
+var _pose_bar: PanelContainer
+var _old_on := false
+var _top: HBoxContainer
 
 func _ready() -> void:
 	def = (load(HeroAnimDef.PATH) as HeroAnimDef).duplicate(true) if ResourceLoader.exists(HeroAnimDef.PATH) else HeroAnimDef.new()
@@ -62,6 +68,16 @@ func _ready() -> void:
 	old.visible = false
 	_pick(act)
 	_ui()
+	pose = HeroPoseEdit.new()
+	add_child(pose)
+	pose.setup(self, hero.skel, $Camera3D)
+	pose.closed.connect(func() -> void:
+		_low.visible = true
+		_top.visible = true
+		hero.set_process(true)
+		_pose_bar.visible = false
+		old.visible = _old_on
+		_panel())
 
 # скорость по умолчанию: шаг — чуть медленнее порога бега, бег — как ходит герой в игре, но не медленнее порога
 func _pick(a: String) -> void:
@@ -156,6 +172,10 @@ func _steps(on: bool) -> void:
 # ---------- движение ----------
 
 func _physics_process(dt: float) -> void:
+	if pose.active:
+		pose.tick(dt)
+		_camera(dt)
+		return
 	_t += dt
 	var a := act
 	if act == "all":
@@ -225,6 +245,8 @@ func _camera(dt: float) -> void:
 	c.h_offset = _dist * 0.17   # герой левее панели
 
 func _unhandled_input(e: InputEvent) -> void:
+	if pose.active and pose.input(e):
+		return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			_drag = e.pressed
@@ -240,13 +262,13 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _start_record() -> void:
 	if act == "all":
-		_say("Сначала выбери одно действие внизу: стоит, идёт, бежит…")
+		say("Сначала выбери одно действие внизу: стоит, идёт, бежит…")
 		return
 	if steps_on:
-		_say("Для записи нужна ровная земля: сними «Ступени и склон».")
+		say("Для записи нужна ровная земля: сними «Ступени и склон».")
 		return
 	_rec = {"act": act, "wait": 1.2, "keys": [], "t": 0.0, "on": false, "z": -INF, "up": false}
-	_say("Записываю…")
+	say("Записываю…")
 
 # начало и конец записи: у шага — левая ступня дальше всего впереди, у удара и прыжка — сам удар и прыжок
 func _record(dt: float, a: String, on: bool, was: float) -> void:
@@ -254,7 +276,7 @@ func _record(dt: float, a: String, on: bool, was: float) -> void:
 		return
 	if a != _rec["act"]:
 		_rec.clear()
-		_say("Запись остановлена: действие сменилось.")
+		say("Запись остановлена: действие сменилось.")
 		return
 	if float(_rec["wait"]) > 0.0:
 		_rec["wait"] = float(_rec["wait"]) - dt
@@ -265,7 +287,7 @@ func _record(dt: float, a: String, on: bool, was: float) -> void:
 	match a:
 		"walk", "run":
 			var z := sk.get_bone_global_pose(sk.find_bone("foot.L")).origin.z
-			mark = bool(_rec["up"]) and z < float(_rec["z"]) - 0.002 and z > 0.05
+			mark = bool(_rec["up"]) and z < float(_rec["z"]) and z > 0.05
 			if z != float(_rec["z"]):
 				_rec["up"] = z > float(_rec["z"])
 			_rec["z"] = z
@@ -306,57 +328,75 @@ func _finish_record() -> void:
 	var ln := float(_rec["t"])
 	_rec.clear()
 	if keys.size() < 4:
-		_say("Не получилось записать, попробуй ещё раз.")
+		say("Не получилось записать, попробуй ещё раз.")
 		return
 	var loop := a != "attack" and a != "air"
-	var an := Animation.new()
-	an.length = ln
-	an.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
-	var n := maxi(4, int(round(ln * 12.0)))   # 12 поз в секунду: удобно править руками
-	for r: String in AnimClips.BONES:
-		var t := an.add_track(Animation.TYPE_ROTATION_3D)
-		an.track_set_path(t, NodePath("HeroRig/Skeleton3D:" + AnimClips.BONES[r]))
-		an.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
-		for i in (n if loop else n + 1):
-			var k: Array = keys[mini(keys.size() - 1, int(round(float(i) / n * keys.size())))]
-			if (k[1] as Dictionary).has(r):
-				an.rotation_track_insert_key(t, ln * i / n, k[1][r])
-	var tp := an.add_track(Animation.TYPE_POSITION_3D)
-	an.track_set_path(tp, NodePath("HeroRig/Skeleton3D:hips"))
-	an.track_set_interpolation_type(tp, Animation.INTERPOLATION_CUBIC)
+	# сначала подробно, потом остаются несколько главных поз
+	var poses: Array = []
+	var n := clampi(int(round(ln * 24.0)), 8, 60)
 	for i in (n if loop else n + 1):
-		an.position_track_insert_key(tp, ln * i / n, keys[mini(keys.size() - 1, int(round(float(i) / n * keys.size())))][1]["_p"])
-	_use_new(a, AnimClips.store("my_" + a, an))
+		var k: Dictionary = keys[mini(keys.size() - 1, int(round(float(i) / n * keys.size())))][1]
+		var q := {}
+		for r: String in AnimClips.BONES:
+			q[r] = k.get(r, Quaternion())
+		poses.append({"t": ln * i / n, "q": q, "p": k["_p"]})
+	_use_new(a, AnimClips.store("my_" + a, AnimClips.fewer(AnimClips.from_poses(poses, ln, loop))))
+	edit_poses(a)
 
 func _use_new(a: String, nm: String) -> void:
 	if nm == "":
-		_say("Не удалось сохранить animations/hero_clips.tres")
+		say("Не удалось сохранить animations/hero_clips.tres")
 		return
 	(def.get(a) as HeroClipDef).clip = nm
 	def.set(a + "_on", true)
 	_changed()
 	_panel()
-	_say("Готово: клип «%s». Правь его в scenes/hero_clips.tscn → AnimationPlayer. Здесь нажми «Сохранить»." % nm)
+	say("Готово: клип «%s». Нажми «Править позы» или «Сохранить»." % nm)
 
-func _copy_clip(a: String) -> void:
+func edit_poses(a: String) -> void:
 	var c: HeroClipDef = def.get(a)
-	var an := AnimClips.animation(c.clip)
-	if an == null:
-		_say("Сначала выбери клип.")
+	_rec.clear()
+	_old_on = old.visible
+	if not pose.open(a, c.clip, _box, _pose_bar):
+		say("Сначала выбери клип.")
 		return
-	var nm := AnimClips.store("my_" + a, an.duplicate(true) as Animation)
-	_use_new(a, nm)
+	old.visible = false
+	_low.visible = false
+	_top.visible = false
+	_pose_bar.visible = true
+	hero.set_process(false)   # иначе ProcRig сам ставит героя в стойку
+	_h = 0.0
+	hero.position.y = 0.0
+	_drag = false
+	look_from(PI * 0.5)
+
+func pose_saved(a: String, nm: String) -> void:
+	(def.get(a) as HeroClipDef).clip = nm
+	def.set(a + "_on", true)
+	var e := def.store()
+	_dirty = e != OK
+	if e != OK:
+		say("Клип сохранён, а настройки нет: ошибка %d" % e)
+	elif def.enabled:
+		say("Сохранено: клип «%s», в игре уже он" % nm)
+	else:
+		say("Сохранён клип «%s». В игре его пока не видно: снята галочка «Включено»" % nm)
+
+## камера: 0 — спереди, PI — сзади
+func look_from(a: float) -> void:
+	_cam = Vector2(a, 0.12)
+	_dist = 3.4
 
 # ---------- панель ----------
 
-func _say(s: String) -> void:
+func say(s: String) -> void:
 	_msg.text = s
 
 func _changed() -> void:
 	_dirty = true
-	_say("Есть несохранённые изменения")
+	say("Есть несохранённые изменения")
 
-func _btn(txt: String, f: Callable, to: Node) -> Button:
+func btn(txt: String, f: Callable, to: Node) -> Button:
 	var b := Button.new()
 	b.text = txt
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if to == _box else TextServer.AUTOWRAP_OFF
@@ -375,7 +415,7 @@ func _check(txt: String, v: bool, f: Callable, to: Node) -> CheckBox:
 	to.add_child(c)
 	return c
 
-func _title(txt: String) -> void:
+func title(txt: String) -> void:
 	var l := Label.new()
 	l.text = txt
 	l.add_theme_font_size_override("font_size", 22)
@@ -437,16 +477,17 @@ func _ui() -> void:
 	bg.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	_btn("Сохранить", func() -> void:
+	_top = top
+	btn("Сохранить", func() -> void:
 		var e := def.store()
 		_dirty = e != OK
-		_say("Сохранено в config/hero_anim.tres: в игре уже так" if e == OK else "Не сохранилось, ошибка %d" % e), top)
-	_btn("Вернуть как в файле", func() -> void:
+		say("Сохранено в config/hero_anim.tres: в игре уже так" if e == OK else "Не сохранилось, ошибка %d" % e), top)
+	btn("Вернуть как в файле", func() -> void:
 		def = ResourceLoader.load(HeroAnimDef.PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as HeroAnimDef
 		hero.layers.def_own = def
 		_dirty = false
 		_panel()
-		_say("Вернула то, что в файле"), top)
+		say("Вернула то, что в файле"), top)
 	_msg = Label.new()
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_msg.custom_minimum_size = Vector2(420, 46)
@@ -469,13 +510,17 @@ func _ui() -> void:
 	low.offset_right = -470
 	low.offset_top = -112
 	cl.add_child(low)
+	_low = low
+	_pose_bar = low.duplicate() as PanelContainer
+	_pose_bar.visible = false
+	cl.add_child(_pose_bar)
 	var lv := VBoxContainer.new()
 	low.add_child(lv)
 	var row := HFlowContainer.new()
 	lv.add_child(row)
 	var grp := ButtonGroup.new()
 	for a: String in ACTS:
-		var b := _btn(ACTS[a], func() -> void:
+		var b := btn(ACTS[a], func() -> void:
 			_pick(a), row)
 		b.toggle_mode = true
 		b.button_group = grp
@@ -512,15 +557,15 @@ func _panel() -> void:
 	_check("И у жителей деревни", def.for_npcs, func(on: bool) -> void:
 		def.for_npcs = on
 		_changed(), _box)
-	_title("Готовые наборы")
+	title("Готовые наборы")
 	var pr := HFlowContainer.new()
 	_box.add_child(pr)
 	for q: Array in [["Как раньше", 0], ["Живая процедурная", 1], ["Вместе", 2], ["Клипы целиком", 3]]:
-		_btn(q[0], func() -> void:
+		btn(q[0], func() -> void:
 			def.preset(q[1])
 			_changed()
 			_panel(), pr)
-	_title("Живость")
+	title("Живость")
 	for q: Array in LIVE:
 		var f: String = q[0]
 		_check(q[1], def.get(f), func(on: bool) -> void:
@@ -528,10 +573,10 @@ func _panel() -> void:
 			_changed(), _box)
 		for s: Array in q[2]:
 			_slider(def, s[0], s[1], _box)
-	_title("Наклон головы, градусы")
+	title("Наклон головы, градусы")
 	for q: Array in HEAD:
 		_slider(def, q[0], q[1], _box)
-	_title("Клипы")
+	title("Клипы")
 	for a: String in HeroAnimDef.ACTIONS:
 		var c: HeroClipDef = def.get(a)
 		_check("%s: клип" % ACTS[a], def.get(a + "_on"), func(on: bool) -> void:
@@ -561,12 +606,12 @@ func _panel() -> void:
 		if a == "attack" or a == "air":
 			_slider(c, "from", "начать с", _box)
 			_slider(c, "to", "закончить на", _box)
-		_btn("Сделать копию этого клипа для правки", _copy_clip.bind(a), _box)
+		btn("Править позы этого клипа", edit_poses.bind(a), _box)
 	for q: Array in FEET:
 		var f: String = q[0]
 		_check(q[1], def.get(f), func(on: bool) -> void:
 			def.set(f, on)
 			_changed(), _box)
 	_slider(def, "clip_run_speed", "бег с, м/с (0 — как обычно)", _box)
-	_title("Свой клип")
-	_btn("Записать то, что герой делает сейчас, в клип", _start_record, _box)
+	title("Свой клип")
+	btn("Записать то, что герой делает сейчас, в клип", _start_record, _box)

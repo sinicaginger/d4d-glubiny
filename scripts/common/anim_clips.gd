@@ -113,22 +113,25 @@ static func clip(nm: String) -> Dictionary:
 	if _info.has(nm):
 		return _info[nm]
 	var a := animation(nm)
-	var c := {}
-	if a != null and a.length > 0.01:
-		c = {"anim": a, "len": a.length, "loop": a.loop_mode != Animation.LOOP_NONE, "rot": {}, "pos": -1}
-		var by_bone := {}
-		for r: String in BONES:
-			by_bone[BONES[r]] = r
-		for t in a.get_track_count():
-			var role: String = by_bone.get(String(a.track_get_path(t).get_concatenated_subnames()), "")
-			if role == "" or not a.track_is_enabled(t) or a.track_get_key_count(t) == 0:
-				continue
-			if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
-				c["rot"][role] = t
-			elif a.track_get_type(t) == Animation.TYPE_POSITION_3D and role == "hips":
-				c["pos"] = t
-		_gait(c)
+	var c := parse(a) if a != null and a.length > 0.01 else {}
 	_info[nm] = c
+	return c
+
+static func parse(a: Animation, gait := true) -> Dictionary:
+	var c := {"anim": a, "len": a.length, "loop": a.loop_mode != Animation.LOOP_NONE, "rot": {}, "pos": -1}
+	var by_bone := {}
+	for r: String in BONES:
+		by_bone[BONES[r]] = r
+	for t in a.get_track_count():
+		var role: String = by_bone.get(String(a.track_get_path(t).get_concatenated_subnames()), "")
+		if role == "" or not a.track_is_enabled(t) or a.track_get_key_count(t) == 0:
+			continue
+		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			c["rot"][role] = t
+		elif a.track_get_type(t) == Animation.TYPE_POSITION_3D and role == "hips":
+			c["pos"] = t
+	if gait:
+		_gait(c)
 	return c
 
 static func rot(c: Dictionary, role: String, t: float) -> Quaternion:
@@ -377,20 +380,153 @@ static func _to_floor(a: Animation, tp: int) -> void:
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	return Quaternion(Vector3.BACK, PI) if a.dot(b) < -0.9999 else Quaternion(a, b)
 
-## положить анимацию в библиотеку для правки. Имя уже занято — добавится номер: чужие и твои клипы не затираются
-static func store(nm: String, a: Animation) -> String:
+# ---------- клип из нескольких поз ----------
+# Поза: {"t": время, "q": роль → поворот кости, "p": место таза}. Ключи всех костей стоят в одни и те же моменты,
+# поэтому в Godot на дорожке видно ровно столько столбиков, сколько поз. Между позами Godot сам ведёт плавно.
+
+static func pose_at(c: Dictionary, t: float) -> Dictionary:
+	var q := {}
+	for r: String in BONES:
+		q[r] = rot(c, r, t)
+	return {"t": t, "q": q, "p": (REST["hips"] as Vector3) + hips(c, t)}
+
+static func from_poses(poses: Array, ln: float, loop: bool) -> Animation:
+	var a := Animation.new()
+	a.length = ln
+	a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	for r: String in BONES:
+		var t := a.add_track(Animation.TYPE_ROTATION_3D)
+		a.track_set_path(t, NodePath("HeroRig/Skeleton3D:" + BONES[r]))
+		a.track_set_interpolation_type(t, Animation.INTERPOLATION_CUBIC)
+		var last := Quaternion()
+		for p: Dictionary in poses:
+			var q: Quaternion = (p["q"][r] as Quaternion).normalized()
+			if last.dot(q) < 0.0:
+				q = -q
+			last = q
+			a.rotation_track_insert_key(t, p["t"], q)
+	var tp := a.add_track(Animation.TYPE_POSITION_3D)
+	a.track_set_path(tp, NodePath("HeroRig/Skeleton3D:hips"))
+	a.track_set_interpolation_type(tp, Animation.INTERPOLATION_CUBIC)
+	for i in poses.size():
+		a.position_track_insert_key(tp, poses[i]["t"], poses[i]["p"])
+		a.add_marker("Поза %d" % (i + 1), poses[i]["t"])   # подписи над дорожками в Godot
+	return a
+
+## моменты, где у клипа стоят ключи (общие для всех костей)
+static func key_times(a: Animation) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for t in a.get_track_count():
+		for k in a.track_get_key_count(t):
+			var x := a.track_get_key_time(t, k)
+			var had := false
+			for y in out:
+				had = had or absf(x - y) < 0.004
+			if not had:
+				out.append(x)
+	out.sort()
+	return out
+
+## клип из n поз, похожий на этот. n = 0 — сколько нужно, чтобы движение осталось прежним (не больше 8)
+static func fewer(a: Animation, n := 0) -> Animation:
+	var c := parse(a)
+	if n > 0:
+		return _fewer(c, n)[0]
+	var best: Array = []
+	var tries := [3, 4, 5, 6, 8]
+	if bool(c["loop"]):
+		tries = [4, 6, 8] if float(c["walk_speed"]) > 0.6 else [2, 4, 6, 8]   # шаг — не меньше четырёх поз
+	for i: int in tries:
+		best = _fewer(c, i)
+		if float(best[1]) < 0.035:
+			break
+	return best[0]
+
+# → [анимация, среднее отличие суставов, м]
+static func _fewer(c: Dictionary, n: int) -> Array:
+	var ln: float = c["len"]
+	var ref: Array = []
+	const S := 24
+	for i in S:
+		ref.append(pose(c, ln * i / S))
+	if bool(c["loop"]):
+		# позы через равные промежутки. У шага первая — левая нога впереди, у остальных — где получается точнее
+		var gait := float(c["walk_speed"]) > 0.6
+		var best: Array = []
+		for k in (1 if gait else 6):
+			var sh: float = float(c["foot0"]) * ln if gait else ln * k / (6.0 * n)
+			var ps: Array = []
+			for i in n:
+				var p := pose_at(c, fposmod(sh + ln * i / n, ln))
+				p["t"] = ln * i / n
+				ps.append(p)
+			var an := from_poses(ps, ln, true)
+			var e := _differ(parse(an, false), ref, sh)
+			if best.is_empty() or e < float(best[1]):
+				best = [an, e]
+		return best
+	# удар, прыжок: крайние позы на месте, остальные сдвигаются туда, где движение повторяется точнее
+	n = maxi(2, n)
+	var ts := PackedFloat32Array()
+	for i in n:
+		ts.append(ln * i / (n - 1))
+	var make := func(at: PackedFloat32Array) -> Animation:
+		var ps: Array = []
+		for t in at:
+			ps.append(pose_at(c, t))
+		return from_poses(ps, ln, false)
+	var an: Animation = make.call(ts)
+	var err := _differ(parse(an, false), ref, 0.0)
+	for step: float in [0.1, 0.05, 0.034]:
+		var moved := true
+		var guard := 0
+		while moved and guard < 6:
+			moved = false
+			guard += 1
+			for i in range(1, n - 1):
+				for d: float in [-step, step]:
+					var at := ts.duplicate()
+					at[i] += d
+					if at[i] < at[i - 1] + 0.05 or at[i] > at[i + 1] - 0.05:
+						continue
+					var x: Animation = make.call(at)
+					var e := _differ(parse(x, false), ref, 0.0)
+					if e < err - 0.0001:
+						an = x
+						err = e
+						ts = at
+						moved = true
+	return [an, err]
+
+static func _differ(c: Dictionary, ref: Array, shift: float) -> float:
+	var sum := 0.0
+	var ln: float = c["len"]
+	for i in ref.size():
+		var g := pose(c, fposmod(ln * i / ref.size() - shift, ln))
+		for r: String in ["head", "forearm_l", "hand_l", "forearm_r", "hand_r", "shin_l", "foot_l", "shin_r", "foot_r"]:
+			sum += (g[r] as Transform3D).origin.distance_to((ref[i][r] as Transform3D).origin)
+	return sum / (ref.size() * 9.0)
+
+## положить анимацию в библиотеку. Имя уже занято — добавится номер: чужие и твои клипы не затираются.
+## over — записать поверх клипа с этим именем
+static func store(nm: String, a: Animation, over := false) -> String:
 	var lib := library()
 	if lib == null:
 		lib = AnimationLibrary.new()
 		_lib = lib
 	var free := nm
 	var i := 2
-	while lib.has_animation(free):
+	while lib.has_animation(free) and not over:
 		free = "%s_%d" % [nm, i]
 		i += 1
+	if lib.has_animation(free):
+		lib.remove_animation(free)
 	lib.add_animation(free, a)
+	var uid := ResourceLoader.get_resource_uid(LIB)
 	if ResourceSaver.save(lib, LIB) != OK:
 		return ""
+	if uid != ResourceUID.INVALID_ID:
+		ResourceSaver.set_uid(LIB, uid)   # сцена с клипами ссылается на этот номер
 	_lib_mt = FileAccess.get_modified_time(LIB)
 	_info.clear()
 	return free
