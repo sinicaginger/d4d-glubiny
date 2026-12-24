@@ -2034,7 +2034,7 @@ func _day_tick(delta: float) -> void:
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
-		_log("Темнеет. T — поставить факел (%d), C — сложить костёр" % torches if night else "Рассвет", Color(0.8, 0.85, 1.0))
+		_log("Темнеет. %s — поставить факел (%d), %s — сложить костёр" % [CFG.key_torch, torches, CFG.key_fire] if night else "Рассвет", Color(0.8, 0.85, 1.0))
 
 var _sun_elev := -999.0
 var _sun_elev_t := 0.0
@@ -2076,7 +2076,7 @@ func _light_node(kind: String, p: Vector3) -> void:
 	if kind == "fire":
 		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})
 
-# T — факел, C — костёр: ставятся перед героем на землю; на надмире остаются навсегда (у героя)
+# факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
 func _place_light(kind: String) -> void:
 	var wd := _wdef()
 	var cost := 1 if kind == "torch" else wd.campfire_cost
