@@ -456,7 +456,7 @@ func _physics_process(delta: float) -> void:
 	elif blocking:
 		spd *= float(sh["slow"])
 	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
-	if world_on and (need_rest < 25.0 or need_warm < 25.0) and _wdef().needs_enabled:
+	if world_on and (need_rest < 25.0 or need_warm < 25.0 or need_cool < 25.0) and _wdef().needs_enabled:
 		regen *= 1.0 - _wdef().needs_stamina
 	if blocking:
 		regen *= 0.35
@@ -1739,7 +1739,7 @@ var _umb_k := 0.0
 
 func _tp_umbrella(delta: float) -> void:
 	var u := tp_root.get_node_or_null("Umbrella") as Node3D
-	var open := _umbrella_open()
+	var open := _umbrella_open() or _parasol_on()   # в жару раскрыт и просто в руке
 	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.15)
 	if u == null:
 		if _umb_k <= 0.0:
@@ -1768,16 +1768,16 @@ func _tp_umbrella(delta: float) -> void:
 		var rod := CylinderMesh.new()
 		rod.top_radius = 0.02
 		rod.bottom_radius = 0.02
-		rod.height = 1.0
+		rod.height = 1.0 + CFG.umbrella_up
 		rod.radial_segments = 6
 		rod.material = hm
 		var ri := MeshInstance3D.new()
 		ri.mesh = rod
-		ri.position.y = 0.1
+		ri.position.y = 0.1 - CFG.umbrella_up * 0.5
 		u.add_child(ri)
 	u.visible = _umb_k > 0.0
 	if u.visible:
-		u.position = Vector3(0.18, 1.55, 0.05)
+		u.position = Vector3(0.18, 1.55 + CFG.umbrella_up, 0.05)
 		u.rotation = Vector3(-0.15, 0, 0.12)
 		var c := u.get_node("Canopy") as Node3D
 		c.scale = Vector3(lerpf(0.15, 1.0, _umb_k), 1.0, lerpf(0.15, 1.0, _umb_k))

@@ -334,7 +334,7 @@ func _init_inventory() -> void:
 	eqw.add_child(shop_panel)
 	var shl := _mk_label(Vector2(0, 0), 14, shop_panel, dark, false)
 	shl.text = "Товары торговца (клик — купить)"
-	for i in 8:
+	for i in 12:
 		var w4 := _mk_slot(shop_panel, Vector2((i % 4) * 72, 28 + (i / 4) * 78), 52.0, true)
 		(w4["p"] as Panel).gui_input.connect(_slot_input.bind("shop", i))
 		(w4["p"] as Panel).mouse_entered.connect(_slot_hover.bind("shop", i))

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ClothDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cloth_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Тулуп"
+description = "Овчина до колен. Тяжёлый, зато греет."
+slot = "body"
+warm = 0.5
+armor = 1.5
+speed = -0.03
+price = 80
+tint = Color(0.6, 0.42, 0.27, 1)

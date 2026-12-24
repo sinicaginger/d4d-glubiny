@@ -98,6 +98,7 @@ var combo_last := 0   # до какого времени (мс) следующи
 var lock_e: Dictionary = {}
 var lock_mark: Label3D
 var need_warm := 100.0   # тепло 0..100 (world «Усталость и холод»)
+var need_cool := 100.0   # прохлада 0..100 (world «Жара и мороз»)
 var need_rest := 100.0   # бодрость 0..100
 var sitting := false   # сидит на земле (X): отдых
 var sit_cam_k := 0.0      # 0..1: насколько камера перешла в вид «сидя»
@@ -277,6 +278,7 @@ var surface := false                    # сейчас построена пов
 var world_on := false                   # герой живёт в надмире: пещеры возвращают наверх, смерть мягкая
 var surf_loc: Dictionary = {}           # «локация» поверхности
 var surf_bmap := PackedByteArray()      # клетка → номер биома надмира
+var surf_bedge := PackedByteArray()     # 1 — клетка у границы биома с климатом (граница рассыпается кубиками)
 var surf_themes: Array = []             # тема (цвета) каждого биома надмира
 var surf_props := {}                    # клетка → что стоит (дерево, дом, вход в пещеру): туда ничего не ставим
 var surf_caves: Array = []              # [{cell, loc}] входы в пещеры

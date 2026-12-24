@@ -72,7 +72,7 @@ func _hero_save() -> void:
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given, "pet_given": _pet_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
-		"warm": need_warm, "rest": need_rest, "cls": _cls_id()}
+		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
 	# герой (уровень, вещи, умения, внешность) — в общий список героев; задания, карта, места — в этот мир
 	var g := {}
@@ -176,6 +176,7 @@ func _hero_load_self(h: Dictionary) -> void:
 	_umb_given = bool(h.get("umb", false))
 	_pet_given = bool(h.get("pet_given", false))
 	need_warm = float(h.get("warm", 100.0))
+	need_cool = float(h.get("cool", 100.0))
 	need_rest = float(h.get("rest", 100.0))
 
 func _hero_load_end(g: Dictionary) -> void:
@@ -931,6 +932,8 @@ func _surf_gather() -> void:
 				continue
 			if not md.gather_biomes.is_empty() and not md.gather_biomes.has(_surf_biome_at(c)):
 				continue
+			if md.gather_biomes.is_empty() and not _surf_biome_at(c).wild_plants:
+				continue   # тут растёт только то, что прямо просит этот биом (gather_biomes)
 			# кучка: сама клетка + ещё несколько свободных рядом
 			var cells: Array[Vector2i] = [c]
 			var want := rng.randi_range(mini(md.gather_cluster.x, md.gather_cluster.y), maxi(md.gather_cluster.x, md.gather_cluster.y))
@@ -1715,6 +1718,7 @@ func _world_tick(delta: float) -> void:
 	_explore_tick(delta)
 	_day_tick(delta)
 	_weather_tick(delta)
+	_climate_air_tick(delta)
 	_stars_follow()
 	_sky_follow()
 	_surf_hot(delta)
@@ -2182,6 +2186,7 @@ func _needs_tick(delta: float) -> void:
 			if Vector3(float(pl[1]), float(pl[2]), float(pl[3])).distance_to(pp) < wd.warm_radius * (1.0 if String(pl[0]) == "fire" else 0.6):
 				warm_src = true
 				break
+	_climate_heat_tick(dt)   # жара биома и зонтик (12b2_climate.gd)
 	# тепло
 	if not surface:
 		need_warm = move_toward(need_warm, 70.0, dt * 0.3)   # в пещерах не мёрзнешь и не греешься
@@ -2192,15 +2197,15 @@ func _needs_tick(delta: float) -> void:
 		var night := _is_night()
 		var edge := not night and (day_time < dc.dawn + 0.04 or day_time > dc.dusk - 0.04)
 		var rate := wd.cold_rate if night else (wd.cold_rate_dusk if edge else -wd.warm_day)
-		if rate > 0.0:
-			var cloth := 0
-			for sl: String in ["head", "body", "feet"]:
-				if not (equip.get(sl, {}) as Dictionary).is_empty():
-					cloth += 1
-			rate *= maxf(0.1, 1.0 - wd.cloth_warm * float(cloth))
-			if riding:
-				rate *= 1.3   # ветер в полёте
+		var cloth := 0
+		for sl: String in ["head", "body", "feet"]:
+			if not (equip.get(sl, {}) as Dictionary).is_empty():
+				cloth += 1
+		rate = _climate_cold(rate, cloth, dt)   # одежда и мороз биома
+		if rate > 0.0 and riding:
+			rate *= 1.3   # ветер в полёте
 		need_warm = clampf(need_warm - rate * dt, 0.0, 100.0)
+	_climate_damage(dt)
 	# бодрость
 	var tire := 100.0 / maxf(1.0, wd.tired_minutes * 60.0)
 	if sitting:
@@ -2218,6 +2223,7 @@ func _needs_tick(delta: float) -> void:
 			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55)})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+	_climate_items(items)
 	var key := ""
 	for i2: Dictionary in items:
 		key += "%s|%s|%d;" % [i2["text"], i2["hint"], int(float(i2["frac"]) * 20.0)]
@@ -2235,6 +2241,7 @@ func _indoors(p: Vector3) -> bool:
 
 func _needs_full() -> void:
 	need_warm = 100.0
+	need_cool = 100.0
 	need_rest = 100.0
 	_needs_shown = "-"
 

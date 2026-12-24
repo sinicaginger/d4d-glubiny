@@ -614,6 +614,7 @@ func _spawn_merchant(c: Vector2i) -> void:
 		shop_offers.append({"slot": "relic", "id": rid, "name": RELICS[rid][0], "rarity": 3, "icon": RELICS[rid][2],
 			"ov": {}, "value": 90 + floor_level * 30})
 		shop_offers[shop_offers.size() - 1]["tex_relic"] = true
+	_climate_shop()   # тёплая одежда и зонтик — у торговца в деревне
 	for o: Dictionary in shop_offers:
 		o["value"] = maxi(1, int(float(o["value"]) * float(S.get("shop", 1.0))))
 

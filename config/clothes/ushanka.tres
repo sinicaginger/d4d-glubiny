@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ClothDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cloth_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ушанка"
+description = "Мех внутрь, уши вниз."
+slot = "head"
+warm = 0.35
+armor = 0.5
+price = 40
+tint = Color(0.42, 0.29, 0.2, 1)
