@@ -20,7 +20,7 @@ extends Node3D
 	set(v):
 		seed = v
 		_dirty = true
-@export var biome: SurfaceBiomeDef:                ## биом для цветов (если у камня biome_colors; пусто — первый биом world.tres)
+@export var biome: SurfaceBiomeDef:                ## биом для цветов (если у камня biome_colors; пусто — биом деревни)
 	set(v):
 		biome = v
 		_dirty = true
@@ -75,8 +75,8 @@ func _biome() -> SurfaceBiomeDef:
 	if biome != null:
 		return biome
 	var wd: Resource = load("res://config/world.tres") if ResourceLoader.exists("res://config/world.tres") else null
-	if wd != null and wd.get("biomes") is Array and not (wd.get("biomes") as Array).is_empty():
-		return wd.get("biomes")[0]
+	if wd != null and wd.get("village_biome") is SurfaceBiomeDef:
+		return wd.get("village_biome")
 	return SurfaceBiomeDef.new()
 
 func _build() -> void:

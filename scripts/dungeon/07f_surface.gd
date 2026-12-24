@@ -40,19 +40,14 @@ func _surf_biomes() -> Array[SurfaceBiomeDef]:
 	if not _sb_cache.is_empty():
 		return _sb_cache
 	var out: Array[SurfaceBiomeDef] = []
-	for b: SurfaceBiomeDef in _wdef().biomes:
-		if b != null:
-			out.append(b)
-	if out.is_empty():
-		out.append(SurfaceBiomeDef.new())
-	# биомы земель (config/zones → biome) — в тот же список, после биомов мира
-	for z: ZoneDef in _lands():
+	# нулевой — биом родной деревни (и земель, у которых своего нет)
+	out.append(_wdef().village_biome if _wdef().village_biome != null else SurfaceBiomeDef.new())
+	for z: ZoneDef in _lands():   # биомы земель
 		if z.biome != null and not out.has(z.biome):
 			out.append(z.biome)
-	# биомы с климатом (config/climates) — последними; где лежат, решает _climate_paint
-	for cb: SurfaceBiomeDef in _climate_defs():
-		if not out.has(cb):
-			out.append(cb)
+	for pb: SurfaceBiomeDef in _climate_defs():   # пятна поверх земель; где лежат, решает _climate_paint
+		if not out.has(pb):
+			out.append(pb)
 	_sb_cache = out
 	return out
 
@@ -107,10 +102,10 @@ func _build_surface() -> void:
 	surf_themes.clear()
 	for sb: SurfaceBiomeDef in _surf_biomes():
 		surf_themes.append({"wall": sb.cliff_color, "floor": sb.grass_color, "cave": sb.cliff_color.darkened(0.08),
-			"light": Color(1.0, 0.85, 0.6), "fog": wd.fog_color, "glow": Color(1.0, 0.9, 0.5),
+			"light": Color(1.0, 0.85, 0.6), "fog": Color(0.6, 0.75, 1.0), "glow": Color(1.0, 0.9, 0.5),
 			"pit": base.get("pit", Color(0.1, 0.1, 0.2)), "pn": "вода"})
 	biome = base
-	biome["mobs"] = (_surf_biomes()[0] as SurfaceBiomeDef).mobs.duplicate()
+	biome["mobs"] = _camp_mobs(_surf_biomes()[0], _lands()[0] if not _lands().is_empty() else null).duplicate()
 	theme = surf_themes[0]
 	zone_themes.clear()
 	zone_biomes.clear()
@@ -212,7 +207,7 @@ func _build_surface() -> void:
 		var d := start_cell - cave_from
 		player.rotation.y = atan2(-float(d.x), -float(d.y))
 
-# Высоты. Клетки: биом по шуму, высота = большие формы + холмы биома (+ террасы), деревня ровная,
+# Высоты. Клетки: биом земли (или пятно поверх неё), высота = большие формы + холмы биома (+ террасы), деревня ровная,
 # перепад соседей не больше max_step. Потом — карта высот 0.5 м: плавное увеличение + рябь.
 func _gen_surface_map() -> void:
 	var wd := _wdef()
@@ -245,10 +240,7 @@ func _gen_surface_map() -> void:
 	ln.seed = gen_rng.randi()
 	ln.frequency = wd.land_freq
 	ln.fractal_octaves = 2
-	var bn := FastNoiseLite.new()
-	bn.seed = gen_rng.randi()
-	bn.frequency = wd.biome_freq
-	bn.fractal_octaves = 2
+	gen_rng.randi()   # лишний бросок: без него у того же сида будет другой мир
 	village_cell = Vector2i(clampi(int(wd.home_pos.x * float(MAP_W)), 14, MAP_W - 15), clampi(int(wd.home_pos.y * float(MAP_H)), 14, MAP_H - 15))
 	tower_cell = Vector2i(-1, -1)
 	_hill_prep()
@@ -257,23 +249,6 @@ func _gen_surface_map() -> void:
 	_land_noise.seed = gen_rng.randi()
 	_land_noise.frequency = 0.012
 	var vr := float(wd.village_radius)
-	# биомы: значения шума делятся на доли по весам (по рангу, чтобы доли были честными)
-	var vals := PackedFloat32Array()
-	vals.resize(n)
-	for y in MAP_H:
-		for x in MAP_W:
-			vals[_idx(x, y)] = bn.get_noise_2d(float(x), float(y))
-	var sorted := vals.duplicate()
-	sorted.sort()
-	var tw := 0.0
-	var wbs := bs.slice(0, maxi(1, _wdef().biomes.filter(func(b: Variant) -> bool: return b != null).size()))   # только биомы мира
-	for b: SurfaceBiomeDef in wbs:
-		tw += maxf(0.01, b.weight)
-	var cuts: Array[float] = []
-	var acc := 0.0
-	for b: SurfaceBiomeDef in wbs:
-		acc += maxf(0.01, b.weight) / tw
-		cuts.append(sorted[clampi(int(acc * float(n)) - 1, 0, n - 1)])
 	# дом — рядом с home_pos, но там, где вокруг больше суши (не на берегу посреди озёр)
 	var b0: SurfaceBiomeDef = bs[0]
 	var best_s := -INF
@@ -298,27 +273,15 @@ func _gen_surface_map() -> void:
 			if sc > best_s:
 				best_s = sc
 				village_cell = cand
-	# у земли свой биом — он и стоит на всей земле; иначе биомы мира по шуму
+	# у земли свой биом — он и стоит на всей земле; под деревней и в землях без биома — village_biome
 	var zbi: Array[int] = []
-	var nwb := 0
-	for b: SurfaceBiomeDef in wd.biomes:
-		if b != null:
-			nwb += 1
-	nwb = maxi(nwb, 1)
 	for z: ZoneDef in _lands():
-		zbi.append(bs.find(z.biome) if z.biome != null else -1)
+		zbi.append(maxi(0, bs.find(z.biome)))
 	for y in MAP_H:
 		for x in MAP_W:
 			var i := _idx(x, y)
 			var dv := Vector2(x, y).distance_to(Vector2(village_cell))
-			var bi := 0
-			var lz := zbi[_land_index(Vector2i(x, y))] if not zbi.is_empty() else -1
-			if lz >= 0 and dv > vr + 3.0:
-				bi = lz
-			elif dv > vr + 3.0:
-				while bi < mini(cuts.size(), nwb) - 1 and vals[i] > cuts[bi]:
-					bi += 1
-			surf_bmap[i] = bi
+			surf_bmap[i] = zbi[_land_index(Vector2i(x, y))] if dv > vr + 3.0 and not zbi.is_empty() else 0
 	_climate_paint()   # пустыня, снега… пятнами поверх земель (12b2_climate.gd)
 	# высоты клеток
 	for y in MAP_H:
@@ -482,7 +445,7 @@ func _gen_surface_map() -> void:
 	start_cell = village_cell
 	feats.append({"kind": "hall", "center": village_cell, "rect": Rect2i(village_cell - Vector2i(3, 3), Vector2i(7, 7)), "dist": 0})
 
-# ───── ПРОСТОР (world «Исследование»): луга без скал, проходы сквозь горы, старт в поле ─────
+# ───── ПРОСТОР (world.tres): луга без скал, проходы сквозь горы, старт в поле ─────
 var wild_cell := Vector2i(-1, -1)   # пригорок, где появляется новый герой (−1 — старт в деревне)
 var wild_dir := Vector2(0, -1)      # куда он смотрит
 var wild_now := false               # герой в этом мире впервые: ставит _hero_load, снимает _world_begin
@@ -815,7 +778,7 @@ func _mount_roads_mark() -> void:
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
 # Зовётся из _day_tick 5 раз в секунду
 func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
-	# world «Исследование» → view_far: дымка начинается дальше обычного
+	# world.tres → view_far: дымка начинается дальше обычного
 	var far0 := maxf(far00, _wdef().view_far)
 	if e.fog_depth_end != far0:
 		e.fog_depth_end = far0
@@ -839,34 +802,6 @@ func _world_env_node() -> WorldEnvironment:
 			return ch
 	return null
 
-# окружение надмира из полей «Небо и свет» (так же собран config/surface_env.tres)
-func _make_surf_env(wd: WorldDef) -> Environment:
-	var e := Environment.new()
-	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = wd.sky_top
-	sm.sky_horizon_color = wd.sky_horizon
-	sm.ground_horizon_color = wd.sky_horizon
-	sm.ground_bottom_color = wd.sky_horizon.darkened(0.3)
-	var sk := Sky.new()
-	sk.sky_material = sm
-	e.background_mode = Environment.BG_SKY
-	e.sky = sk
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.0
-	e.glow_enabled = true
-	e.glow_intensity = 0.25
-	e.glow_bloom = 0.0
-	e.fog_enabled = wd.fog_density > 0.0
-	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	e.fog_light_color = wd.fog_color
-	e.fog_light_energy = 1.0
-	e.fog_density = wd.fog_density
-	e.fog_sky_affect = 0.0
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = wd.sky_horizon.lerp(Color(1, 1, 1), 0.5)   # не чисто голубой: тени не синеют
-	e.ambient_light_energy = wd.ambient
-	return e
-
 var _surf_look: Node3D           # экземпляр look_scene (солнце и настройки камеры)
 var _surf_cattr: CameraAttributes
 var _surf_on := false
@@ -885,6 +820,8 @@ func _surface_env(on: bool) -> void:
 			_dg_far = cam.far
 		_surf_on = true
 		var look: SurfaceLook = null
+		if wd.look_scene == null:
+			wd.look_scene = load("res://scenes/surface_look.tscn")
 		if wd.look_scene != null:
 			if not is_instance_valid(_surf_look):
 				_surf_look = wd.look_scene.instantiate()
@@ -898,17 +835,15 @@ func _surface_env(on: bool) -> void:
 				add_child(_surf_look)
 			_surf_look.visible = true
 			look = _surf_look as SurfaceLook
-		elif _surf_env == null:
-			_surf_env = _make_surf_env(wd)
-		if _surf_env == null:
-			_surf_env = _make_surf_env(wd)
+		if _surf_env == null:   # в сцене вида нет WorldEnvironment
+			_surf_env = (load("res://config/surface_env.tres") as Environment).duplicate(true)
 		if we != null:
 			we.environment = _surf_env
 			we.camera_attributes = _surf_cattr
 		if cam != null and look != null:
 			cam.fov = look.fov if look.fov > 0.0 else _dg_fov
 			cam.far = look.view_distance if look.view_distance > 0.0 else _dg_far
-		# солнце из сцены; без сцены — своё, по полям «Небо и свет»
+		# солнце из сцены вида; если узел Sun из неё убрали — простое своё
 		if look == null or _surf_look.get_node_or_null("Sun") == null:
 			if not is_instance_valid(sun):
 				sun = DirectionalLight3D.new()
@@ -916,9 +851,9 @@ func _surface_env(on: bool) -> void:
 				sun.directional_shadow_max_distance = 60.0
 				add_child(sun)
 			sun.visible = true
-			sun.light_energy = wd.sun_energy
-			sun.light_color = wd.sun_color
-			sun.rotation = Vector3(-deg_to_rad(wd.sun_height_deg), deg_to_rad(35.0), 0.0)
+			sun.light_energy = 1.3
+			sun.light_color = Color(1.0, 0.95, 0.85)
+			sun.rotation = Vector3(-deg_to_rad(50.0), deg_to_rad(35.0), 0.0)
 		elif is_instance_valid(sun):
 			sun.visible = false
 		Gfx.environment(_surf_env, _surf_cattr)
@@ -1089,35 +1024,25 @@ func _vox_take() -> ArrayMesh:
 	_vox_begin()
 	return mesh
 
-func _prop_variant(tree: bool, bi: int, k: int, b: SurfaceBiomeDef) -> Array:
-	var key := "%s%d_%d" % ["t" if tree else "b", bi, k]
+func _prop_variant(bi: int, k: int, b: SurfaceBiomeDef) -> Array:
+	var key := "b%d_%d" % [bi, k]
 	if _prop_meshes.has(key):
 		return _prop_meshes[key]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key) + int(surf_loc.get("seed", 1))
 	var f := float(k) / float(PROP_VARIANTS - 1)
 	_vox_begin()
-	var res: Array
-	if tree:
-		var s := _pv()
-		var th := lerpf(2.2, 4.0, f)
-		var tw := s * 2.0
-		_vox_box(Vector3(-tw * 0.5, -0.3, -tw * 0.5), Vector3(tw * 0.5, th, tw * 0.5), b.trunk_color)
-		var cw := rng.randf_range(1.4, 2.2)
-		_vox_blob(Vector3(0, th + cw * 0.45, 0), Vector3(cw, cw * 0.8, cw), b.leaf_color, rng)
-		res = [_vox_take(), Vector3(0.6, 3.0, 0.6), 1.5]
+	var w := lerpf(0.7, 1.1, rng.randf())
+	var h := lerpf(0.6, 1.2, f)
+	var bc := b.cliff_color.lightened(0.12)
+	var rad := Vector3(w, h, w * rng.randf_range(0.8, 1.2))
+	var bm: ArrayMesh
+	if _rl_rocks_on():
+		bm = _rl_boulder(rad, bc, b.grass_color)
 	else:
-		var w := lerpf(0.7, 1.1, rng.randf())
-		var h := lerpf(0.6, 1.2, f)
-		var bc := b.cliff_color.lightened(0.12)
-		var rad := Vector3(w, h, w * rng.randf_range(0.8, 1.2))
-		var bm: ArrayMesh
-		if _rl_rocks_on():
-			bm = _rl_boulder(rad, bc, b.grass_color)
-		else:
-			_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true)
-			bm = _vox_take()
-		res = [bm, Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4]
+		_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true)
+		bm = _vox_take()
+	var res := [bm, Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4]
 	_prop_meshes[key] = res
 	return res
 
@@ -1161,17 +1086,16 @@ func _surf_props() -> void:
 			var bi := mini(surf_bmap[_idx(x, y)], _surf_biomes().size() - 1)
 			var b := _surf_biome_at(c)
 			var r := rng.randf()
-			var tree := false   # деревья ставит _surf_trees (файлы пород), здесь — только камни
 			if r >= b.boulder_chance:
 				continue
 			var k := rng.randi() % PROP_VARIANTS
-			var v := _prop_variant(tree, bi, k, b)
+			var v := _prop_variant(bi, k, b)
 			var ik := "prop|%d_%d" % [bi, k]
 			if not _rl_items.has(ik):
-				_rl_item(ik, func() -> Array: return [_prop_variant(tree, bi, k, b)[0]], "Простой валун")
-			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if tree else Vector3.ZERO)
+				_rl_item(ik, func() -> Array: return [_prop_variant(bi, k, b)[0]], "Простой валун")
+			var p := _cc(c)
 			p.y = _surf_h(p)
-			var key := "%s%d_%d|%d,%d" % ["t" if tree else "b", bi, k, x / PROP_GROUP, y / PROP_GROUP]
+			var key := "b%d_%d|%d,%d" % [bi, k, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(key):
 				buckets[key] = [v, [], ik]
 			(buckets[key][1] as Array).append(Transform3D(Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5), p))
@@ -1184,7 +1108,7 @@ func _surf_props() -> void:
 			cs.shape = shapes[sk]
 			cs.position = p + Vector3(0, float(v[2]), 0)
 			body.add_child(cs)
-			surf_props[c] = "tree" if tree else "rock"
+			surf_props[c] = "rock"
 	for key: String in buckets:
 		var v: Array = buckets[key][0]
 		var xs: Array = buckets[key][1]
@@ -1751,7 +1675,7 @@ func _cloud_mesh(rng: RandomNumberGenerator, size: float, tower: float) -> Array
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
 	sp.height = 2.0
-	var det := _wdef().cloud_detail   # граней по кругу у каждого шара облака (world «Вид» → cloud_detail)
+	var det := _wdef().cloud_detail   # граней по кругу у каждого шара облака (world «Облака» → cloud_detail)
 	sp.radial_segments = det
 	sp.rings = maxi(3, det / 2)
 	var src := sp.get_mesh_arrays()
@@ -2473,7 +2397,7 @@ func _gfx_trees() -> void:
 				(n as GeometryInstance3D).visibility_range_begin = m
 
 # ───── ПРАВКА НА ХОДУ (только при запуске из редактора) ─────
-# Сохранила world.tres или surface_look.tscn (Ctrl+S) — игра через секунду подхватывает:
+# Сохранила world.tres, биом, землю или surface_look.tscn (Ctrl+S) — игра через секунду подхватывает:
 #  • поменялись только цвета земли/песка/цветов, частота цветов и травы, подробность вдали — куски перекрашиваются в фоне;
 #  • поменялось что-то ещё (рельеф, вода, деревья, биомы, враги) — надмир строится заново (несколько секунд), герой на месте;
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
@@ -2522,7 +2446,7 @@ func _hot_look_md5(lp: String) -> String:
 
 func _hot_dir_files() -> Array:
 	var out := []
-	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/climates/", "res://config/clothes/", "res://config/zones/"]:   # породы раньше биомов и земель
+	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
@@ -2536,10 +2460,11 @@ func _hot_dir_files() -> Array:
 				out.append("res://config/finds/" + f)
 	return out
 
-func _hot_dir_mtimes() -> String:
-	var out := ""
+# путь → отпечаток
+func _hot_dir_mtimes() -> Dictionary:
+	var out := {}
 	for pth: String in _hot_dir_files():
-		out += pth + _hot_mtime(pth) + ";"
+		out[pth] = _hot_mtime(pth)
 	return out
 
 func _surf_hot(delta: float, force := false) -> void:
@@ -2564,14 +2489,29 @@ func _surf_hot(delta: float, force := false) -> void:
 		set("_dc_default", ResourceLoader.load(dcp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP))
 		_log("Сутки обновлены", Color(0.7, 0.9, 1.0))
 	var w_changed := mw != String(_hot_mt["w"]) or force
-	# земли (config/zones) и породы деревьев (config/trees): правка — перечитать и пересобрать мир
+	# биомы, земли, породы, материалы: правка — перечитать и пересобрать мир. Если в биомах поменялись
+	# только цвета и трава (HOT_LOOK), мир не пересобирается, а перекрашивается
 	var mz := _hot_dir_mtimes()
-	if _hot_mt.has("zt") and mz != String(_hot_mt["zt"]):
+	if _hot_mt.has("zt") and mz != (_hot_mt["zt"] as Dictionary):
+		var was: Dictionary = _hot_mt["zt"]
+		var sigs := {}   # изменённый биом → каким он был
+		var look_only := mz.size() == was.size()
+		for pth: String in mz:
+			if mz[pth] == was.get(pth, ""):
+				continue
+			if pth.begins_with("res://config/surface_biomes/"):
+				sigs[pth] = _hot_sig(load(pth))
+			else:
+				look_only = false
 		for pth: String in _hot_dir_files():
 			ResourceLoader.load(pth, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP)
+		for pth: String in sigs:
+			if _hot_sig(load(pth)) != String(sigs[pth]):
+				look_only = false
 		_zone_cache = []
 		set("_mat_cache", {})   # материалы (config/materials) — перечитать
-		force = true
+		if not look_only:
+			force = true
 		w_changed = true
 	_hot_mt["zt"] = mz
 	var l_changed := ml != String(_hot_mt["l"])
@@ -3084,7 +3024,7 @@ func _surf_village() -> void:
 	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), Color(0.55, 0.42, 0.28), Color(0.55, 0.2, 0.16), rng, 2)
 	tavern_cell = _cell_of(door + Vector3(0, 0, 1.0))
 	var keeper := _tavern_interior(_house_box)
-	# два жилых дома по бокам — тоже можно зайти (world «Места на карте» → on_houses)
+	# два жилых дома по бокам — тоже можно зайти (world «Родная деревня» → on_houses)
 	if _wdef().on_houses:
 		_surf_house(v + Vector2i(-7, -1), Vector2i(3, 3), Vector2i(1, 0), Color(0.6, 0.55, 0.45), Color(0.35, 0.3, 0.45), rng)
 		_home_interior(_house_box, rng)
@@ -3361,11 +3301,11 @@ func _surf_windmill(rng: RandomNumberGenerator) -> void:
 	if bm != null:
 		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
-# Входы в пещеры: подземелья из config/locations (или world.caves). Чем сложнее, тем дальше от деревни.
+# Входы в пещеры: подземелья из config/locations. Чем сложнее, тем дальше от деревни.
 func _surf_cave_entrances() -> void:
 	var wd := _wdef()
 	var locs: Array[LocationDef] = []
-	for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
+	for l: LocationDef in Game.locations():
 		if l != null and l != _final_loc():
 			locs.append(l)
 	locs.sort_custom(func(a: LocationDef, b: LocationDef) -> bool: return a.tier < b.tier)
@@ -3549,7 +3489,7 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 			if pool_map[_idx(x, y)] == 0:
 				floor_h[_idx(x, y)] = _surf_raw(q.x, q.z)
 	var fl := l.levels.size() if not l.levels.is_empty() else l.floors
-	var rec := 1 + l.tier * wd.levels_per_tier
+	var rec := _cave_level(l)
 	var cleared := Game.is_cleared(l.id)
 	var lab := _label3d("%s%s\nэтажей %d · уровень %d+" % ["✓ " if cleared else "", l.title, fl, rec],
 		Color(0.7, 1.0, 0.7) if cleared else Color(1.0, 0.85, 0.6), 0.0, 44)
@@ -3745,42 +3685,9 @@ func _hm_at(hm: PackedFloat32Array, x: float, z: float) -> float:
 	var tx := fx - floorf(fx)
 	return lerpf(lerpf(hm[i], hm[i + 1], tx), lerpf(hm[i + surf_hn], hm[i + surf_hn + 1], tx), fz - floorf(fz))
 
-# Стаи врагов: по землям (config/zones) — уровень по расстоянию от дома; без земель — по биомам.
-func _surf_mobs() -> void:
-	var wd := _wdef()
-	if not _lands().is_empty():
-		_surf_zone_mobs()
-		return
-	var bs := _surf_biomes()
-	var keep_fl := floor_level
-	for bi in bs.size():
-		var b: SurfaceBiomeDef = bs[bi]
-		if b.mobs.is_empty():
-			continue
-		var cells: Array[Vector2i] = []
-		for y in range(2, MAP_H - 2):
-			for x in range(2, MAP_W - 2):
-				var c := Vector2i(x, y)
-				if surf_bmap[_idx(x, y)] == bi and _walk(c) and not surf_props.has(c) and pool_map[_idx(x, y)] == 0 \
-						and Vector2(c).distance_to(Vector2(village_cell)) > float(wd.village_radius + 6):
-					cells.append(c)
-		if cells.is_empty():
-			continue
-		floor_level = 1 + b.danger
-		for k in _ak(b.packs):
-			var c0: Vector2i = cells[gen_rng.randi() % cells.size()]
-			var kind: String = b.mobs[gen_rng.randi() % b.mobs.size()]
-			if not Game.enemy_defs.has(kind):
-				continue
-			var elite := gen_rng.randf() < _wdef().elite_chance
-			for m in gen_rng.randi_range(2, 3):
-				var cc := c0 + Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1))
-				if not _walk(cc) or surf_props.has(cc):
-					cc = c0
-				var ee := _spawn_enemy(_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind)
-				if elite and m == 0 and not ee.is_empty():
-					_make_elite(ee)
-	floor_level = keep_fl
+# Кто живёт в лагерях и руинах: свой список биома, а если он пуст — те же, что на полях этой земли
+func _camp_mobs(b: SurfaceBiomeDef, z: ZoneDef) -> Array[String]:
+	return b.camp_kinds if not b.camp_kinds.is_empty() or z == null else z.mobs
 
 # ───── ЕЗДОВАЯ ПТИЦА ─────
 # Стоит у деревни (или там, где её оставили). E — сесть, E ещё раз (когда рядом нечего делать) — слезть.
@@ -4009,7 +3916,7 @@ func _surf_pois() -> void:
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0:
 			continue
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
-		if b.mobs.is_empty():
+		if _camp_mobs(b, _land_at(c)).is_empty():
 			continue
 		var ok := true
 		for dy in range(-1, 2):
@@ -4047,7 +3954,7 @@ func _surf_start_pois(placed: Array[Vector2i]) -> void:
 			continue
 		away.append(c)
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
-		var mobs: Array = z0.mobs if not z0.mobs.is_empty() else b.mobs
+		var mobs: Array = z0.mobs if not z0.mobs.is_empty() else b.camp_kinds
 		if mobs.is_empty():
 			continue
 		_surf_camp(c, b, mobs, z0.level)
@@ -4101,8 +4008,8 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 	if _walk(cc) and pool_map[_idx(cc.x, cc.y)] == 0:
 		surf_props.erase(cc)
 		_poi_chest(cc, mini(2, _poi_quality(c) + 1))
-	floor_level = 2 + b.danger if lvl < 0 else lvl
-	var pool: Array = mobs if not mobs.is_empty() else b.mobs
+	floor_level = _land_level(c) + 1 if lvl < 0 else lvl
+	var pool: Array = mobs if not mobs.is_empty() else _camp_mobs(b, _land_at(c))
 	for k in wd.camp_mobs:
 		var kind: String = pool[rng.randi() % pool.size()]
 		if not Game.enemy_defs.has(kind):
@@ -4556,10 +4463,11 @@ func _surf_ruin(c: Vector2i, b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> 
 	_poi_chest(c, mini(2, _poi_quality(c) + 1))
 	surf_marks.append({"cell": c, "kind": "ruin", "poi": _poi_key(c)})
 	# страж — заметно сильнее обычных, и пара врагов вокруг
-	if b.mobs.is_empty() or poi_done.has(_poi_key(c)):
+	var pool := _camp_mobs(b, _land_at(c))
+	if pool.is_empty() or poi_done.has(_poi_key(c)):
 		return
-	floor_level = 4 + b.danger
-	var gk: String = b.mobs[rng.randi() % b.mobs.size()]
+	floor_level = _land_level(c) + 3
+	var gk: String = pool[rng.randi() % pool.size()]
 	if Game.enemy_defs.has(gk):
 		var gp := p + Vector3(0, 0, 1.4)
 		gp.y = _surf_h(gp)
@@ -4567,9 +4475,9 @@ func _surf_ruin(c: Vector2i, b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> 
 		if not enemies.is_empty():
 			var ge: Dictionary = enemies[enemies.size() - 1]
 			ge["guard"] = true
-	floor_level = 2 + b.danger
+	floor_level = _land_level(c) + 1
 	for k in 2:
-		var mk: String = b.mobs[rng.randi() % b.mobs.size()]
+		var mk: String = pool[rng.randi() % pool.size()]
 		if Game.enemy_defs.has(mk):
 			var mp := p + Vector3(rng.randf_range(-2.5, 2.5), 0, rng.randf_range(-2.5, 2.5))
 			mp.y = _surf_h(mp)
@@ -4602,10 +4510,12 @@ func _lands() -> Array:
 		_zone_cache.sort_custom(func(a: ZoneDef, b: ZoneDef) -> bool: return a.from < b.from)
 	return _zone_cache
 
+# уровень пещеры: на вывеске у входа и в заданиях один и тот же
+func _cave_level(l: LocationDef) -> int:
+	return 1 + l.tier * _wdef().levels_per_tier
+
 func _final_loc() -> LocationDef:
 	var wd := _wdef()
-	if wd.final_location != null:
-		return wd.final_location
 	if ResourceLoader.exists("res://config/locations/wizard.tres"):
 		return load("res://config/locations/wizard.tres") as LocationDef
 	return null
@@ -4649,7 +4559,7 @@ func _land_level(c: Vector2i) -> int:
 	var f := clampf((_journey_t(c) - t0) / maxf(0.01, t1 - t0), 0.0, 1.0)
 	return maxi(z.level + int(round(f * float(z.level_span))), _dist_level(c))
 
-# уровень по расстоянию от дома (мир «Уровни земель»); за краем земель продолжает расти — потолка нет
+# уровень по расстоянию от дома (world «Враги: уровни»); за краем земель продолжает расти — потолка нет
 func _dist_level(c: Vector2i) -> int:
 	var wd := _wdef()
 	if not wd.level_by_distance:
@@ -4660,6 +4570,22 @@ func _dist_level(c: Vector2i) -> int:
 		t += _land_noise.get_noise_2d(float(c.x), float(c.y)) * wd.land_warp
 	t = maxf(0.0, t)
 	return 1 + int(round(float(wd.level_edge - 1) * pow(t, wd.level_curve)))
+
+# какие уровни у земли по счёту zi на самом деле: у её начала и у дальнего края
+func _land_levels(zi: int) -> Vector2i:
+	var zs := _lands()
+	var z: ZoneDef = zs[zi]
+	var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
+	return Vector2i(maxi(z.level, _dist_level_t(z.from)), maxi(z.level + z.level_span, _dist_level_t(t1)))
+
+# уровень по расстоянию на доле пути t (границы — ровные кольца, без шума)
+func _dist_level_t(t: float) -> int:
+	var wd := _wdef()
+	if not wd.level_by_distance:
+		return 1
+	var calm := hill_r + float(wd.level_calm)
+	var d := hill_r + t * (_land_radius() - hill_r)
+	return 1 + int(round(float(wd.level_edge - 1) * pow(maxf(0.0, d - calm) / maxf(1.0, _land_radius() - calm), wd.level_curve)))
 
 # клетка на доле пути t от дома (в любую сторону), ровная, сухая и свободная. away — не ближе этого к клеткам из списка
 func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 0.0, ang0 := -1.0) -> Vector2i:
@@ -4763,7 +4689,7 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	_vox_begin()
 	var walls := [Color(0.6, 0.55, 0.45), Color(0.55, 0.42, 0.3), Color(0.62, 0.58, 0.5)]
 	var roofs := [Color(0.35, 0.3, 0.45), Color(0.45, 0.25, 0.18), Color(0.3, 0.4, 0.3)]
-	if wd.on_houses:   # world «Места на карте» → on_houses: без домов остаются костёр и староста
+	if wd.on_houses:   # world «Родная деревня» → on_houses: без домов остаются костёр и староста
 		_surf_house(v + Vector2i(-6, -2), Vector2i(3, 3), Vector2i(1, 0), walls[zi % 3], roofs[zi % 3], rng)
 		_home_interior(_house_box, rng)
 		_surf_house(v + Vector2i(4, -2), Vector2i(3, 3), Vector2i(-1, 0), walls[(zi + 1) % 3], roofs[(zi + 1) % 3], rng)
@@ -4870,7 +4796,8 @@ func _surf_wizard_tower() -> void:
 	interacts.append({"kind": "wtower", "pos": m + fw * 0.8 + Vector3(0, 1.0, 0), "node": lab, "loc": _final_loc().to_dict(), "cell": c, "front": tower_gate})
 	surf_marks.append({"cell": c, "kind": "wtower"})
 
-func _surf_zone_mobs() -> void:
+# Стаи врагов на полях: кто — из земли (config/zones) или field_mobs биома, уровень — по расстоянию от дома
+func _surf_mobs() -> void:
 	var zs := _lands()
 	var keep_fl := floor_level
 	var cells: Array = []
@@ -4925,7 +4852,7 @@ func _surf_field_bosses() -> void:
 			c = _land_spot(lerpf(z.from, t1, 0.5), 6.0, 1)   # не нашлось ровного — попроще
 		if c.x < 0:
 			continue
-		floor_level = z.level + z.level_span + 1
+		floor_level = maxi(z.level + z.level_span, _land_level(c)) + 1   # чуть сильнее всех вокруг
 		var e := _spawn_enemy(_cc(c), z.boss)
 		if e.is_empty():
 			continue
@@ -5056,7 +4983,7 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 	if b.get("tree_recolor") == true:
 		return [b.tree_bark, b.tree_leaf, b.tree_leaf2]
 	if t.biome_colors:
-		return [b.trunk_color, b.leaf_color, b.leaf_color.lightened(0.18)]
+		return [b.tree_bark, b.tree_leaf, b.tree_leaf2]
 	return [t.bark, t.leaf, t.leaf2]
 
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали

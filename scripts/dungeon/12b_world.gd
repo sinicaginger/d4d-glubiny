@@ -105,7 +105,7 @@ func _hero_load() -> void:
 	var h := hw.duplicate()
 	h.merge(g, true)
 	var full := g.has("inv")   # только что созданный герой (имя, класс, внешность) — вещи стартовые, от класса
-	wild_now = hw.is_empty()   # старт в поле — только в первый раз (world «Исследование»)
+	wild_now = hw.is_empty()   # старт в поле — только в первый раз (world «Начало игры»)
 	if hw.is_empty():
 		# в этом мире герой впервые: карта, задания и места — с нуля; уровень и вещи — свои
 		if full:
@@ -293,21 +293,21 @@ func _explore_tick(delta: float) -> void:
 		if zi != _cur_land:
 			var z: ZoneDef = _lands()[zi]
 			if _cur_land >= 0:
-				var lv1: int = z.level + z.level_span
-				_title("%s\nуровень %d–%d%s" % [z.title, z.level, lv1, _land_advice(z.level, lv1)], 4.0)
+				var lv := _land_levels(zi)
+				_title("%s\nуровень %d–%d%s" % [z.title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
 					_gain_xp(wd.discover_xp * (1 + zi) * 2)
 			_cur_land = zi
-	# новый биом
+	# пятно поверх земель (пустыня, снега…) — своя надпись; сами земли объявлены выше
 	if pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H and surf_bmap.size() == MAP_W * MAP_H:
 		var bs := _surf_biomes()
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(pc.x, pc.y)], bs.size() - 1)]
-		if not surf_found.has(b.id):
+		if b.patches and not surf_found.has(b.id):
 			surf_found.append(b.id)
-			if surf_found.size() > 1 and wd.discover_xp > 0:   # первый — родной биом деревни
-				_title("Новые земли: %s" % b.title, 3.0)
-				_gain_xp(wd.discover_xp * (1 + b.danger))
+			_title("Новые земли: %s" % b.title, 3.0)
+			if wd.discover_xp > 0:
+				_gain_xp(wd.discover_xp)
 	# вышка: стоишь наверху — открывается округа
 	for mk: Dictionary in surf_marks:
 		if String(mk["kind"]) != "tower" or mk.get("done", false):
@@ -729,13 +729,12 @@ func _new_quest(only: Array = []) -> Dictionary:
 	# по уровню героя: «ступень» сложности — четверть пути по землям; пещеры и материалы не дальше, чем по силам
 	var by_lv := wd.quests_by_level and not _lands().is_empty()
 	var lv_max := level + wd.quest_level_ahead
-	var hero_tier := _quest_tier_of(lv_max) if by_lv else 99
 	var open_locs: Array[LocationDef] = []
-	for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
-		if l != null and Game.is_open(l) and (not by_lv or (l.tier <= hero_tier and _quest_lvl_of_tier(l.tier) >= level - 5)):
+	for l: LocationDef in Game.locations():
+		if l != null and Game.is_open(l) and (not by_lv or (_cave_level(l) <= lv_max and _cave_level(l) >= level - 5)):
 			open_locs.append(l)
 	if by_lv and open_locs.is_empty():   # хотя бы самая лёгкая открытая пещера
-		for l: LocationDef in (wd.caves if not wd.caves.is_empty() else Game.locations()):
+		for l: LocationDef in Game.locations():
 			if l != null and Game.is_open(l) and (open_locs.is_empty() or l.tier < (open_locs[0] as LocationDef).tier):
 				open_locs = [l]
 	var mats: Array = []
@@ -763,23 +762,22 @@ func _new_quest(only: Array = []) -> Dictionary:
 				# враги земель, где уровень не выше твоего + quest_level_ahead (первая земля — всегда)
 				var zs := _lands()
 				for zi in zs.size():
-					var z: ZoneDef = zs[zi]
-					if zi > 0 and z.level > lv_max:
+					var lv := _land_levels(zi)
+					if zi > 0 and lv.x > lv_max:
 						continue
-					if z.level + z.level_span < level - 3 and zi < _quest_tier_of(level):
+					if lv.y < level - 3 and zi < _quest_tier_of(level):
 						continue   # земли, где враги для тебя уже «зелёные»/серые — не предлагаем
-					for m: String in z.mobs:
-						pool.append([m, z.level / 2, z.level])
-			for b: SurfaceBiomeDef in _surf_biomes():
-				if by_lv and not pool.is_empty():
-					break   # есть земли — враги из них (у биома свои списки, без уровня)
-				for m: String in b.mobs:
-					pool.append([m, b.danger])
+					for m: String in (zs[zi] as ZoneDef).mobs:
+						pool.append([m, zi * 2, lv.x])
+			else:
+				for zi in _lands().size():
+					for m: String in (_lands()[zi] as ZoneDef).mobs:
+						pool.append([m, zi * 2])
 			for l: LocationDef in open_locs:
-				if by_lv and _quest_lvl_of_tier(l.tier) < level - 5:
+				if by_lv and _cave_level(l) < level - 5:
 					continue
 				for m: String in Game.biome(l.biome).get("mobs", []):
-					pool.append([m, l.tier * 2, _quest_lvl_of_tier(l.tier)] if by_lv else [m, l.tier * 2])
+					pool.append([m, l.tier * 2, _cave_level(l)] if by_lv else [m, l.tier * 2])
 			if pool.is_empty():
 				return {}
 			var pick: Array = pool[randi() % pool.size()]
@@ -808,7 +806,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 			q["title"] = l.title
 			tier = l.tier
 			if by_lv:
-				q["lvl"] = _quest_lvl_of_tier(l.tier)
+				q["lvl"] = _cave_level(l)
 			var fl := l.levels.size() if not l.levels.is_empty() else l.floors
 			if kind == "delve":
 				if fl < 2:
@@ -819,7 +817,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 	q["gold"] = int(float(wd.gold_per_quest) * (1.0 + float(tier)) * mul)
 	q["xp"] = int(float(wd.xp_per_quest) * (1.0 + float(tier)) * mul)
 	if by_lv and not q.has("lvl"):
-		q["lvl"] = maxi(1, _quest_lvl_of_tier(tier))
+		q["lvl"] = _land_levels(clampi(tier, 0, _lands().size() - 1)).x
 	return q
 
 # с какого уровня материал можно добыть: на земле — по доле пути, с врагов — самая лёгкая земля, где они водятся
@@ -828,37 +826,27 @@ func _mat_level(md: MaterialDef) -> int:
 	if md.gather_count > 0:
 		lv = _land_level_at_t(md.gather_from)
 	if not md.drop_from.is_empty():
-		for z: ZoneDef in _lands():
+		for zi in _lands().size():
 			for m: String in md.drop_from:
-				if z.mobs.has(m):
-					lv = mini(lv, z.level)
+				if (_lands()[zi] as ZoneDef).mobs.has(m):
+					lv = mini(lv, _land_levels(zi).x)
 	return lv if lv < 999 else 1
 
-# уровень врагов на доле пути t от дома (по config/zones)
+# уровень врагов на доле пути t от дома
 func _land_level_at_t(t: float) -> int:
-	var zs := _lands()
-	if zs.is_empty():
-		return 1
-	var lv := (zs[0] as ZoneDef).level
-	for z: ZoneDef in zs:
+	var lv := 1
+	for z: ZoneDef in _lands():
 		if t >= z.from:
-			lv = z.level
+			lv = maxi(z.level, _dist_level_t(t))
 	return lv
 
-# ступень сложности (0–4) по уровню: в какой по счёту земле враги такого уровня
+# какая по счёту земля по силам герою такого уровня (0 — родная)
 func _quest_tier_of(lv: int) -> int:
-	var zs := _lands()
 	var tr := 0
-	for zi in zs.size():
-		if (zs[zi] as ZoneDef).level <= lv:
+	for zi in _lands().size():
+		if _land_levels(zi).x <= lv:
 			tr = zi
 	return tr
-
-func _quest_lvl_of_tier(tier: int) -> int:
-	var zs := _lands()
-	if zs.is_empty():
-		return 1
-	return (zs[clampi(tier, 0, zs.size() - 1)] as ZoneDef).level
 
 # ───── МАТЕРИАЛЫ (config/materials/*.tres) ─────
 var _mat_cache := {}
@@ -1796,8 +1784,6 @@ var _dn_t := 0.0
 
 func _cycle() -> DayCycleDef:
 	var wd := _wdef()
-	if wd.day_cycle != null:
-		return wd.day_cycle
 	if _dc_default == null:
 		_dc_default = load("res://config/day_cycle.tres") as DayCycleDef
 		if _dc_default == null:
@@ -1877,13 +1863,16 @@ func _day_vals() -> Dictionary:
 			return _mix_vals(_phase_vals(keys[i][1]), _phase_vals(keys[i + 1][1]), f)
 	return _phase_vals(dc.day)
 
-# атмосфера под героем: земля × биом
+# атмосфера под героем: биом земли, а в пятне поверх неё (пустыня, снега) — ещё и пятно
 func _atmo_target() -> Dictionary:
 	var out := {"fog": Color(1, 1, 1), "fogd": 1.0, "sky": Color(1, 1, 1), "light": Color(1, 1, 1), "lm": 1.0}
 	var pc := _cell_of(player.global_position)
-	for r: Variant in [_land_at(pc), _surf_biome_at(pc)]:
-		if r == null or not ("fog_tint" in r):
-			continue
+	var here := _surf_biome_at(pc)
+	var land := _land_at(pc)
+	var bs: Array[SurfaceBiomeDef] = [here]
+	if land != null and land.biome != null and land.biome != here:
+		bs.append(land.biome)
+	for r: SurfaceBiomeDef in bs:
 		out["fog"] = (out["fog"] as Color) * (r.fog_tint as Color)
 		out["fogd"] = float(out["fogd"]) * float(r.fog_density_mul)
 		out["sky"] = (out["sky"] as Color) * (r.sky_tint as Color)
@@ -2156,7 +2145,7 @@ func _night_tick(delta: float) -> void:
 		var pool: Array = wd.night_kinds
 		if pool.is_empty():
 			var z := _land_at(c)
-			pool = z.mobs if z != null and not z.mobs.is_empty() else (_surf_biome_at(c) as SurfaceBiomeDef).mobs
+			pool = z.mobs if z != null and not z.mobs.is_empty() else _surf_biome_at(c).camp_kinds
 		pool = pool.filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
 		if pool.is_empty():
 			return
@@ -2335,7 +2324,7 @@ func _boss_here(zi: int) -> bool:
 func _boss_any() -> bool:
 	return surf_marks.any(func(m: Dictionary) -> bool: return String(m["kind"]) == "boss")
 
-# босса в земле нет: староста просит перебить здешних врагов (world «Квесты» → elder_hunt). true — просьба выполнена
+# босса в земле нет: староста просит перебить здешних врагов (world «Задания» → elder_hunt). true — просьба выполнена
 func _elder_deed(vi: int, it: Dictionary) -> bool:
 	var wd := _wdef()
 	if wd.elder_hunt <= 0:
@@ -2798,20 +2787,16 @@ func _wx_defs() -> Array:
 	var wd := _wdef()
 	if not _wx_list.is_empty():
 		return _wx_list
-	for w: WeatherDef in wd.weathers:
-		if w != null:
-			_wx_list.append(w)
-	if _wx_list.is_empty():
-		var dir := DirAccess.open("res://config/weather")
-		if dir != null:
-			var fs := dir.get_files()
-			fs.sort()
-			for f in fs:
-				var fp := f.trim_suffix(".remap")
-				if fp.ends_with(".tres"):
-					var w2 := load("res://config/weather/" + fp) as WeatherDef
-					if w2 != null:
-						_wx_list.append(w2)
+	var dir := DirAccess.open("res://config/weather")
+	if dir != null:
+		var fs := dir.get_files()
+		fs.sort()
+		for f in fs:
+			var fp := f.trim_suffix(".remap")
+			if fp.ends_with(".tres"):
+				var w2 := load("res://config/weather/" + fp) as WeatherDef
+				if w2 != null:
+					_wx_list.append(w2)
 	return _wx_list
 
 # значение погоды сейчас: смесь прежней и новой

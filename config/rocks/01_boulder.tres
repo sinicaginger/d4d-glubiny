@@ -4,9 +4,3 @@
 
 [resource]
 script = ExtResource("1")
-style = null
-facet_sides = null
-facet_rings = null
-facet_jitter = null
-cuts = null
-cut_depth = null

@@ -33,6 +33,8 @@ func _process(delta: float) -> void:
 		var sig := _sig(r, path, 0)
 		var mt := FileAccess.get_modified_time(path)
 		if _snap.has(path) and String(_snap[path]) != sig:
+			_no_nulls(r)
+			sig = _sig(r, path, 0)
 			ResourceSaver.save(r, path)
 			mt = FileAccess.get_modified_time(path)
 		elif _mt.has(path) and mt != int(_mt[path]) and _pull(r, path):
@@ -40,7 +42,7 @@ func _process(delta: float) -> void:
 		_mt[path] = mt
 		_snap[path] = sig
 
-# файл изменился на диске: простые значения (числа, галочки, цвета, строки) — в открытый ресурс
+# файл изменился на диске (игра, Git): новые значения — в открытый ресурс, чтобы следующая правка не вернула старые
 func _pull(r: Resource, path: String) -> bool:
 	var fresh := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if fresh == null or fresh.get_script() != r.get_script():
@@ -49,16 +51,24 @@ func _pull(r: Resource, path: String) -> bool:
 	for p: Dictionary in r.get_property_list():
 		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
 			continue
-		if int(p["type"]) in [TYPE_OBJECT, TYPE_ARRAY, TYPE_DICTIONARY]:
-			continue
 		var nm := String(p["name"])
-		if var_to_str(r.get(nm)) != var_to_str(fresh.get(nm)):
+		if _val(r.get(nm), path, 0) != _val(fresh.get(nm), path, 0):
 			r.set(nm, fresh.get(nm))
 			any = true
 	if any:
 		r.emit_changed()
 		r.notify_property_list_changed()
 	return any
+
+# после правки скрипта редактор иногда держит вместо числа или цвета пустоту и пишет в файл «поле = null» —
+# возвращаем исходное значение из скрипта (пустые картинки и ресурсы не трогаем: там пусто — это нормально)
+func _no_nulls(r: Resource) -> void:
+	var sc := r.get_script() as Script
+	if sc == null:
+		return
+	for p: Dictionary in sc.get_script_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and not int(p["type"]) in [TYPE_NIL, TYPE_OBJECT] and r.get(p["name"]) == null:
+			r.set(p["name"], sc.get_property_default_value(p["name"]))
 
 func _scan(dir: String) -> void:
 	var d := DirAccess.open(dir)

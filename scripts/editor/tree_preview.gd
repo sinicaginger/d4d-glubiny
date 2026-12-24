@@ -17,7 +17,7 @@ extends Node3D
 	set(v):
 		seed = v
 		_dirty = true
-@export var biome: SurfaceBiomeDef:                ## биом для цветов (если у породы biome_colors или у биома tree_recolor; пусто — первый биом world.tres)
+@export var biome: SurfaceBiomeDef:                ## биом для цветов (если у породы biome_colors или у биома tree_recolor; пусто — биом деревни)
 	set(v):
 		biome = v
 		_dirty = true
@@ -76,8 +76,8 @@ func _biome() -> SurfaceBiomeDef:
 	if biome != null:
 		return biome
 	var wd: Resource = load("res://config/world.tres") if ResourceLoader.exists("res://config/world.tres") else null
-	if wd != null and wd.get("biomes") is Array and not (wd.get("biomes") as Array).is_empty():
-		return wd.get("biomes")[0]
+	if wd != null and wd.get("village_biome") is SurfaceBiomeDef:
+		return wd.get("village_biome")
 	return SurfaceBiomeDef.new()
 
 func _build() -> void:
@@ -99,9 +99,9 @@ func _build() -> void:
 		leaf = biome.tree_leaf
 		leaf2 = biome.tree_leaf2
 	elif tree.biome_colors:
-		bark = b.trunk_color
-		leaf = b.leaf_color
-		leaf2 = leaf.lightened(0.18)
+		bark = b.tree_bark
+		leaf = b.tree_leaf
+		leaf2 = b.tree_leaf2
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 1.0

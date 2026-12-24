@@ -2,7 +2,7 @@
 class_name GroundLookDef
 extends Resource
 ## ГЛАДКАЯ ЗЕМЛЯ: ровный рельеф с текстурами и травинками вместо кубиков. Файл — res://config/ground.tres.
-## Рельеф, дороги, вода и биомы — те же, из world.tres: меняется только то, как земля нарисована.
+## Рельеф, дороги, вода (world.tres) и биомы (config/surface_biomes) — те же: меняется только то, как земля нарисована.
 ## Правится при запущенной игре: изменение видно через секунду. Стрелка ↺ у поля возвращает исходное значение.
 ## Своё для отдельного биома (текстуры, высота и цвет травы) — в самом биоме, группа «Гладкая земля».
 
@@ -58,16 +58,13 @@ extends Resource
 @export var blade_shadows := false                          ## травинки отбрасывают тени (красиво и тяжело)
 
 @export_group("Цветы")
-@export var flowers := true                                 ## сколько их — ещё и flowers биома
+@export var flowers := true                                 ## сколько их — ещё и flowers биома, цвета — flower_color и flower_color_2 в world.tres
 @export_range(0.0, 10.0, 0.1) var flower_amount := 2.2      ## во сколько раз больше, чем в биоме
 @export_range(0.01, 0.4, 0.005) var flower_size := 0.065    ## радиус цветка, м
 @export_range(0.1, 4.0, 0.05) var flower_height := 1.0      ## высота относительно травы
 @export_range(3, 12) var petals := 5
 @export_range(0.1, 1.5, 0.05) var petal_width := 0.5        ## ширина лепестков
 @export_range(0.0, 1.0, 0.05) var flower_clumps := 1.0      ## растут полянами (0 — ровно везде)
-@export var flower_own_colors := false                      ## вкл — цвета ниже, выкл — flower_color и flower_color_2 из world.tres
-@export var flower_color := Color(1.0, 1.0, 0.97)
-@export var flower_color_2 := Color(1.0, 0.86, 0.3)
 @export_range(0.0, 1.0, 0.05) var flower_second := 0.2      ## доля второго цвета
 @export var flower_center := Color(0.93, 0.77, 0.31)        ## серединка
 @export var flower_tex: Texture2D                           ## своя картинка: весь цветок со стеблем, корнем вниз, PNG с прозрачностью

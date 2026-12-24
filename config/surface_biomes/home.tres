@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="2"]
+[ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="3"]
+[ext_resource type="Resource" uid="uid://brqaof4or1vv" path="res://config/trees/08_home_tree.tres" id="t0"]
+[ext_resource type="Resource" uid="uid://djp7t258wi6dn" path="res://config/rocks/06_homerock.tres" id="r0"]
+
+[resource]
+script = ExtResource("1")
+id = "home"
+title = "Родные луга"
+trees = Array[ExtResource("2")]([ExtResource("t0")])
+rocks = Array[ExtResource("3")]([ExtResource("r0")])

@@ -16,7 +16,8 @@ extends Resource
 
 @export_group("Где встречается")
 ## в каких биомах появляется сам, без правки биомов: crypt, shroom, flooded, forge, abyss, forest.
-## (Ещё враг попадает в биом, если его id есть в списке mobs у биома — config/biomes/*.tres.)
+## (Ещё враг попадает в биом, если его id есть в списке mobs у биома подземелья — config/biomes/*.tres;
+## на поверхности — в mobs земли, config/zones, или в группе «Враги» биома, config/surface_biomes.)
 @export var appears_in: Array[String] = []
 @export_range(1, 10) var appear_weight := 1     ## насколько часто среди врагов биома (2 — вдвое чаще)
 

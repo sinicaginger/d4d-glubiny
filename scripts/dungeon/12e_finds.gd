@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/12d_lab.gd"
 # НАХОДКИ НА ПОЛЯНАХ: увидела вдали или на карте — пошла. Виды — config/finds/*.tres (FindDef),
-# общие настройки — world.tres → «Исследование». Решённые хранятся в герое (poi_done, ключ "f:x,y"),
+# общие настройки — world.tres → «Места на карте». Решённые хранятся в герое (poi_done, ключ "f:x,y"),
 # узнанные (значок вместо «?») — ключ "k:x,y", рассказанные странником — "t:x,y".
 
 const FIND_ICON := ["f_wisp", "f_stones", "f_sleeper", "f_camp", "f_star"]
