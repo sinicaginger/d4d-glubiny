@@ -988,10 +988,10 @@ func _cap_live() -> Array:
 func _new_quest(only: Array = []) -> Dictionary:
 	if not only.has("free"):
 		return super(only)
-	var ps := _cap_live().filter(func(p: Dictionary) -> bool:
-		return not (quests + quest_board).any(func(q: Dictionary) -> bool: return String(q.get("loc", "")) == String(p["key"])))
+	# одна такая просьба за раз, сначала о ближнем к деревне месте; остальное — другие дела этого жителя
+	var ps := [] if (quests + quest_board).any(func(q: Dictionary) -> bool: return String(q["kind"]) == "free") else _cap_live()
 	var rest := only.filter(func(k: Variant) -> bool: return String(k) != "free")
-	if ps.is_empty() or (not rest.is_empty() and randi() % only.size() != 0):
+	if ps.is_empty():
 		return call("_new_quest", rest) if not rest.is_empty() else {}
 	var p: Dictionary = ps[0]
 	var wd := _wdef()
