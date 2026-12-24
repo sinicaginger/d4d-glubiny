@@ -5,6 +5,8 @@ extends "res://scripts/dungeon/10b_ro_camera.gd"
 # ───────────────────────── БОЙ ИГРОКА ─────────────────────────
 
 func _attack() -> void:
+	if driving:
+		return
 	if attack_cd > 0.0 or blocking or guard_break > 0.0:
 		return
 	if _orbit_on() and (CFG.tp_face_on_attack or ro_on):
@@ -625,6 +627,8 @@ func _add_to_inv_check(it: Dictionary) -> bool:
 # ───────────────────────── ВЗАИМОДЕЙСТВИЕ ─────────────────────────
 
 func _find_interact() -> Dictionary:
+	if driving:
+		return call("_car_prompt")
 	var best: Dictionary = {}
 	var bs := -99.0
 	var look := _look_flat()
@@ -697,6 +701,8 @@ func _interact_text(it: Dictionary) -> String:
 			var md: Variant = call("_materials").get(String(it["mat"]))
 			return "[E] Собрать: %s" % (md.title if md != null else String(it["mat"]))
 		"mount": return "[E] Сесть на птицу"
+		"car": return String(call("_car_text"))
+		"car_fix": return "[E] Вытащить машину" if not bool(call("_car_flipped")) else "[E] Поставить машину на колёса"
 		"cave":
 			var cl: Dictionary = it["loc"]
 			var fl := (cl["levels"] as Array).size() if not (cl["levels"] as Array).is_empty() else int(cl["floors"])
@@ -881,6 +887,10 @@ func _interact() -> void:
 			_enter_cave(it)
 		"mount":
 			_mount_toggle()
+		"car":
+			call("_car_fix" if bool(call("_car_flipped")) else "_car_toggle")
+		"car_fix":
+			call("_car_fix")
 		"wshrine":
 			_world_shrine(it)
 		"campfire":

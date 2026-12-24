@@ -291,6 +291,7 @@ var env_saved := {}                     # окружение подземель�
 var sun: DirectionalLight3D
 var log_acc := {}                       # лог: ключ → [сумма, время] (золото и урон склеиваются в одну строку)
 var tp_on := false
+var driving := false     # за рулём внедорожника (12f_car.gd); riding тогда тоже true
 var orb_yaw := 0.0      # свободная камера третьего лица: поворот и наклон (свои, не героя)
 var orb_pitch := -0.25
 var ro_on := false      # камера как в Ragnarok Online (10b_ro_camera.gd)

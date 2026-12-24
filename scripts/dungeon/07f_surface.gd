@@ -193,6 +193,7 @@ func _build_surface() -> void:
 	if not mb:
 		_respawn_lights()
 		_surf_mount_spawn()
+		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	_finish_floor()
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
@@ -466,6 +467,7 @@ func _gen_surface_map() -> void:
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
 			surf_hm[j * surf_hn + i] = lerpf(wd.village_height, surf_hm[j * surf_hn + i], t)
+	_mount_roads_make(floor_h, rock)   # подъёмы на горы (07h_mountain_roads.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
 	# высота клетки — как у земли в её центре; ниже воды — озеро
 	for y in MAP_H:
@@ -803,6 +805,11 @@ func _hill_path_mark() -> void:
 	for k in hill_path.size() - 1:
 		for m in 6:
 			var p := hill_path[k].lerp(hill_path[k + 1], float(m) / 6.0)
+			surf_road[_idx(clampi(int(p.x / CELL), 0, MAP_W - 1), clampi(int(p.y / CELL), 0, MAP_H - 1))] = 1
+
+func _mount_roads_mark() -> void:
+	for ml: PackedVector2Array in mount_roads:
+		for p: Vector2 in ml:
 			surf_road[_idx(clampi(int(p.x / CELL), 0, MAP_W - 1), clampi(int(p.y / CELL), 0, MAP_H - 1))] = 1
 
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
@@ -3865,7 +3872,7 @@ func _mount_toggle() -> void:
 		_log("В седле: быстрее, прыжок выше. E — слезть", Color(0.8, 0.9, 1.0))
 
 func _mount_tick(delta: float) -> void:
-	if not riding or not is_instance_valid(mount_node):
+	if not riding or driving or not is_instance_valid(mount_node):
 		return
 	var pp := player.global_position
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
@@ -4125,6 +4132,7 @@ func _surf_roads() -> void:
 	var wd := _wdef()
 	if not wd.roads:
 		_hill_path_mark()
+		_mount_roads_mark()
 		return
 	# поиск пути — по сетке 2×2 клетки (вчетверо меньше точек; дорога потом всё равно сглаживается)
 	var GW := MAP_W / 2
@@ -4187,6 +4195,7 @@ func _surf_roads() -> void:
 			hl.append((Vector2(from) + Vector2(0.5, 0.5)) * CELL * 2.0)
 		lines.append(hl)
 	if not ag.is_in_boundsv(from) or ag.is_point_solid(from):
+		lines.append_array(mount_roads)
 		_road_build(lines)
 		return
 	# дороги расходятся от дома во все стороны: к каждой деревне и к башне от ближайшего уже связанного места
@@ -4195,6 +4204,14 @@ func _surf_roads() -> void:
 		todo.append((vz["gate"] as Vector2i) / 2)
 	if tower_gate.x >= 0:
 		todo.append(tower_gate / 2)
+	for ml: PackedVector2Array in mount_roads:   # к подножию каждой горы, дальше — по вырубленному подъёму
+		todo.append(Vector2i((ml[0] / (CELL * 2.0)).floor()))
+		lines.append(ml)
+		for i in range(4, ml.size()):   # чужая дорога поперёк подъёма не идёт
+			var mg := Vector2i((ml[i] / (CELL * 2.0)).floor())
+			for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if ag.is_in_boundsv(mg + o) and mg + o != from:
+					ag.set_point_solid(mg + o, true)
 	var done: Array[Vector2i] = [from]
 	while not todo.is_empty():
 		var bi := -1

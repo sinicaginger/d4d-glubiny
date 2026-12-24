@@ -690,6 +690,7 @@ func _test_jump() -> void:
 			player.velocity = Vector3.ZERO
 			vel_y = 0.0
 			fall_peak = player.global_position.y
+			call("_car_bring", c)   # машина — следом
 			lines.append("место: клетка %s, земля %d ур. (%s), от дома %d кл." % [str(c), _land_level(c), _land_name_at(c), int(Vector2(c - village_cell).length())])
 		else:
 			lines.append("место: земли %d ур. на карте нет — остался где был" % want)

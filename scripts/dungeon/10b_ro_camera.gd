@@ -430,6 +430,8 @@ func _ro_in_place() -> bool:
 
 # нажали левую кнопку
 func _ro_press() -> void:
+	if driving:
+		return   # за рулём по клику никуда не идём
 	if _ro_in_place():
 		_ro_stop_walk()
 		call("_attack")
@@ -455,7 +457,7 @@ func _ro_hold(delta: float) -> void:
 
 # куда шагать сейчас; ZERO — стоим
 func _ro_walk(delta: float) -> Vector3:
-	if not CFG.ro_click_walk:
+	if not CFG.ro_click_walk or driving:
 		return Vector3.ZERO
 	var pp := player.global_position
 	var goal := _ro_to

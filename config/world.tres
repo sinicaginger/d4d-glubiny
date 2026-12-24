@@ -42,6 +42,7 @@ cliff_amount = 0.31
 cliff_height = 3.0
 mountain_amount = 0.22
 cliff_free_radius = 44.0
+mountain_roads = 6
 hill_haze = 1.0
 clouds = 20
 cloud_height = 20.0

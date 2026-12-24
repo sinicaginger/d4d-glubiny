@@ -856,6 +856,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		return
 	if iframes > 0.0:
 		return
+	amount *= float(call("_car_armor"))   # за рулём часть урона берёт кузов
 	if not src.is_empty() and float(S.get("thorns", 0.0)) > 0.0:
 		src["hp"] = float(src["hp"]) - float(S["thorns"]) * _power()
 		_flash_enemy(src)
