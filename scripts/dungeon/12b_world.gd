@@ -1113,7 +1113,7 @@ func _quest_hud() -> void:
 		(by[head] as Array).append({"text": ("Сдать задание: %s" % _quest_giver_name(q)) if dn else rest, "state": 4 if dn else 3})
 	for h: String in order:
 		secs.append({"title": h, "lines": by[h]})
-	var gs: Dictionary = call("_goals_section")   # «Куда пойти» (12f)
+	var gs: Dictionary = call("_goals_section")   # «Заметки» (12f)
 	if not gs.is_empty():
 		secs.append(gs)
 	hud_ui.set_quest_list(secs)
@@ -2344,14 +2344,14 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 		if int(q.get("elder", -1)) != vi:
 			continue
 		if not bool(q.get("done", false)):
-			_say("Староста: «Ещё не всё. %s»" % _quest_text(q), 5.0)
+			_say("Староста: «%s»" % wd.elder_wait.replace("{left}", str(maxi(0, int(q["need"]) - int(q["have"])))).replace("{mob}", _enemy_title(String(q["mob"]))), 5.0)
 			return false
 		quests.erase(q)
 		sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
 		_gain_xp(int(q["xp"]))
 		_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
 		Audio.play("quest_turn_in")
-		_title("%s спасена!\nТеперь отсюда можно уходить в другие спасённые деревни." % String(surf_villages[vi]["name"]), 5.0)
+		_title(wd.elder_done.replace("{name}", String(surf_villages[vi]["name"])), 5.0)
 		_quest_hud()
 		return true
 	# кого вокруг деревни больше всего
@@ -2368,7 +2368,7 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 	var lv := _land_level(surf_villages[vi]["cell"])
 	quests.append({"kind": "hunt", "mob": mob, "have": 0, "need": mini(wd.elder_hunt, int(n[mob])), "done": false, "elder": vi, "lvl": lv,
 		"giver": "Староста, %s" % String(surf_villages[vi]["name"]), "gold": wd.gold_per_quest * 2, "xp": int(float(wd.xp_per_quest) * (1.0 + 0.25 * float(lv)))})
-	_say("Староста: «Нам житья не дают: %s. Перебей их и возвращайся ко мне.»" % _enemy_title(mob).to_lower(), 6.0)
+	_say("Староста: «%s»" % wd.elder_ask.replace("{mob}", _enemy_title(mob)).replace("{name}", String(surf_villages[vi]["name"])), 8.0)
 	_quest_hud()
 	_hero_save()
 	return false

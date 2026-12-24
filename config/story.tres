@@ -142,8 +142,8 @@ reward_xp = 150
 
 [sub_resource type="Resource" id="Resource_wfin"]
 script = ExtResource("2_vdnqr")
-title = "Пройди башню волшебника"
-text = "Дверь в башню у подножия. Внутри три этажа, на последнем — хозяин башни."
+title = "Узнай, кто живёт в башне"
+text = "Дверь не заперта. Внутри тихо, только где-то глубоко кто-то ходит."
 hint = "кольцо на карте"
 kind = 6
 target = "wizard"
