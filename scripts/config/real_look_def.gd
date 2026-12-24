@@ -1,7 +1,7 @@
 @tool
 class_name RealLookDef
 extends Resource
-## РЕАЛИСТИЧНЫЙ ВИД надмира: деревья не из кубиков. Файл — config/real_look.tres. Сохранила при запущенной игре — обновится сама.
+## РЕАЛИСТИЧНЫЙ ВИД надмира: деревья, камни, растения и постройки не из кубиков. Файл — config/real_look.tres. Сохранила при запущенной игре — обновится сама.
 ## Та же галочка — в окне «Графика». Сняла — всё снова из кубиков, как было. Герой, мобы и предметы не меняются.
 ## Породы остаются твои (config/trees): высота, ствол, ветви, шапки, цвета берутся из них.
 
@@ -52,6 +52,30 @@ extends Resource
 @export_group("Растения")
 @export var plants := true                                  ## цветы, кусты, грибы и руда, которые собирают на E (вид — в config/materials)
 @export_range(0.0, 3.0, 0.05) var plant_over_grass := 1.25  ## цветы и грибы не ниже травы × это, чтобы не терялись (0 — ровно plant_size)
+
+@export_group("Дома и постройки")
+@export var buildings := true                               ## дома, мельница, башни, руины, лагеря, летающие острова (размеры и столкновения прежние)
+@export var windows := true                                 ## окна со ставнями у домов и мельницы (у домов из кубиков окон нет)
+@export_range(0.0, 0.1, 0.005) var build_bevel := 0.025     ## скос рёбер у балок и мебели, м
+## Картинки бесшовные. Серые: цвет даёт сама постройка. Цветные — подними build_own_color
+@export var planks_tex: Texture2D                           ## доски, волокна вдоль картинки
+@export var planks_normal: Texture2D                        ## их рельеф
+@export_range(0.2, 8.0, 0.1) var planks_size := 1.6         ## метров на картинку
+@export var masonry_tex: Texture2D                          ## каменная кладка
+@export var masonry_normal: Texture2D
+@export_range(0.2, 8.0, 0.1) var masonry_size := 1.8
+@export var plaster_tex: Texture2D                          ## штукатурка стен
+@export var plaster_normal: Texture2D
+@export_range(0.2, 8.0, 0.1) var plaster_size := 2.5
+@export var tiles_tex: Texture2D                            ## черепица, верхом к коньку
+@export var tiles_normal: Texture2D
+@export_range(0.2, 8.0, 0.1) var tiles_size := 1.8
+@export_range(0.0, 1.0, 0.05) var build_own_color := 0.0    ## 0 — цвет постройки, 1 — цвет самой картинки
+@export_range(0.0, 3.0, 0.05) var build_relief := 1.0       ## сила рельефа
+
+## метров на картинку у материала построек
+func build_size(kind: String) -> float:
+	return {"wood": planks_size, "stone": masonry_size, "plaster": plaster_size, "tiles": tiles_size, "rock": rock_size}.get(kind, 1.0)
 
 @export_group("Камни")
 @export var rocks := true                                   ## камни и валуны (породы — config/rocks)
