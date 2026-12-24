@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Тёплый источник"
+kind = 6
+count = 2
+by_way = true
+beacon = 1
+color = Color(0.42, 0.88, 0.85, 1)
+beacon_height = 18.0
+chest = false
+xp = 0
+notes = Array[String](["{side} от земли идёт пар. Там тепло.", "{far} булькает вода, и пахнет железом."])

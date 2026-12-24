@@ -108,6 +108,7 @@ prototypes/              старые прототипы (roguelike, runner, suc
 | `12f_car.gd` | **машина и мотоцикл**: сесть и выйти, руль, таран, камера, звук (`config/car.tres`, `config/moto.tres`; физика обоих — `scripts/car/car_body.gd`, вид — `car_look.gd`, `moto_look.gd`) |
 | `12f_fuel.gd` | **бензин**: расход, канистра, полоска бака, расстановка заправок (`config/fuel.tres`; вид заправки — `scripts/car/station_look.gd`) |
 | `12g_delivery.gd` | **доставка**: почта в деревнях, груз на спине и в машине, вес и порча, путь на карте, награды (`config/delivery.tres`, грузы — `config/cargo`) |
+| `12i_shelters.gd` | **приюты** между деревнями (`config/shelters`) и места в стороне от дороги: оброненные посылки, находки с галочкой `by_way` |
 | `13_hud.gd` | HUD: оружие в руках, мини-карта, компас, реликвии; обновляет scenes/ui/hud.tscn |
 | `dungeon.gd` | ввод, игровой цикл, связь с окнами паузы и конца |
 
