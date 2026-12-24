@@ -329,6 +329,25 @@ func _road_signs() -> void:
 func _road_verge() -> void:
 	pass
 
+# хайвей на столбах → 07j_skyway.gd
+func _sw_make(_ag: AStarGrid2D, _ends: Dictionary, _from: Vector2i) -> Array[Vector2i]:
+	return []
+
+func _sw_build() -> void:
+	pass
+
+func _sw_under(_low := false) -> void:
+	pass
+
+func _sw_bare(_no_grass: Image) -> void:
+	pass
+
+func _sw_free(_x: float, _z: float, _r: float) -> bool:
+	return true
+
+func _sw_on(_p: Vector3) -> bool:
+	return false
+
 func _highway_dist(_c: Vector2i) -> float:
 	return INF
 

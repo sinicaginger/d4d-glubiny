@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07i_roads.gd"
+extends "res://scripts/dungeon/07j_skyway.gd"
 # ГЛУБИНЫ · подземелье · пропасти, мосты, двери, плиты, валуны, сталактиты, обвалы, охотники, пинок
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 

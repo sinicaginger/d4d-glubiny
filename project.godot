@@ -62,3 +62,15 @@ blight_b={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+oil_mask={
+"type": "sampler2D",
+"value": ""
+}
+oil_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+oil_tint={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

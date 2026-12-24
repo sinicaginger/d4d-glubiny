@@ -305,7 +305,13 @@ func _explore_tick(delta: float) -> void:
 					surf_found.append("land%d" % zi)
 					_gain_xp(wd.discover_xp * (1 + zi) * 2)
 			_cur_land = zi
-	if not surf_found.has("highway") and not surf_highway.is_empty() and call("_road_high_at", player.global_position.x, player.global_position.z):
+	if not surf_found.has("skyway") and _sw_on(player.global_position):
+		surf_found.append("skyway")
+		var sk := _sw_def()
+		_title(sk.title, 4.0)
+		if sk.text != "":
+			_log(sk.text, Color(0.8, 0.85, 0.95))
+	if not surf_found.has("highway") and not _sw_on(player.global_position) and not surf_highway.is_empty() and call("_road_high_at", player.global_position.x, player.global_position.z):
 		surf_found.append("highway")
 		_title(wd.highway_title, 4.0)
 		if wd.highway_text != "":
@@ -942,10 +948,14 @@ func _surf_gather() -> void:
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	for md: MaterialDef in _materials().values():
 		var placed := 0
-		var tries := md.gather_count * 60
-		while placed < md.gather_count and tries > 0:
+		# большая карта: сколько написано — вокруг дома, как в мире поменьше, и ещё столько же раз — по остальной земле
+		var count := int(round(float(md.gather_count) * _big_k()))
+		var tries := count * 60
+		while placed < count and tries > 0:
 			tries -= 1
 			var c := Vector2i(rng.randi_range(4, MAP_W - 5), rng.randi_range(4, MAP_H - 5))
+			if MAP_W > BIG_FROM and placed < md.gather_count and tries > count * 30 and Vector2(c).distance_to(home) > BIG_REF * 0.55:
+				continue
 			if not _gather_free(c) or not _reach(c) or _fh(c) < _wdef().water_level + 0.3:
 				continue
 			if Vector2(c).distance_to(home) < maxf(10.0, md.gather_from * edge):
@@ -1753,6 +1763,7 @@ func _world_tick(delta: float) -> void:
 	if not world_on or not _live():
 		return
 	_surf_stream(delta)
+	_packs_tick(delta)
 	_story_tick(delta)
 	_npc_tick(delta)
 	_needs_tick(delta)

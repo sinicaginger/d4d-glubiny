@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12i_shelters.gd"
+extends "res://scripts/dungeon/12j_oil.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -313,6 +313,8 @@ func _map_col(i: int, x: int, y: int, pitc: Color) -> Color:
 			col = tc.darkened(0.25).lightened(clampf(floor_h[i] * 0.03, 0.0, 0.45))
 			if surf_road.size() == grid.size() and surf_road[i] == 1:
 				col = _road_cell_color(i).lightened(0.1)
+			if sw_cells.has(Vector2i(x, y)):
+				col = Color(0.66, 0.65, 0.63)
 	return col
 
 # картинка карты: целиком — когда поменялся мир/этаж; иначе только клетки, открытые с прошлого раза
@@ -325,35 +327,53 @@ func _map_tex_update(pc: Vector2i) -> void:
 	_map_t = 0.25
 	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
 	var sil := surface and CFG.map_style >= 1
-	var key := hash(grid) ^ hash(pool_map) ^ (hash(surf_road) if surface else 0) ^ hash(floor_h.size()) ^ (7 if sil else 0)
+	# надмир меняется только целиком, при постройке: считать отпечаток миллиона клеток четыре раза в секунду незачем
+	var key := hash(floor_h.size()) ^ (7 if sil else 0) ^ (hash(_surf_rev) if surface else hash(grid) ^ hash(pool_map))
 	if fresh or key != _map_key or _map_seen.size() != n:
 		_map_key = key
 		_map_sil = sil
 		_map_img = Image.create_empty(MAP_W, MAP_H, false, Image.FORMAT_RGBA8)
 		if sil:
 			# силуэт: цвет и высота всех клеток (открытость — в маске), рисует шейдер
-			_map_mask = Image.create_empty(MAP_W, MAP_H, false, Image.FORMAT_RGBA8)
 			var hmax := 1.0
-			for v: float in floor_h:
-				hmax = maxf(hmax, v)
+			for m: float in _par(MAP_H, func(y0: int, y1: int) -> float:
+				var o := 1.0
+				for i in range(y0 * MAP_W, y1 * MAP_W):
+					o = maxf(o, floor_h[i])
+				return o):
+				hmax = maxf(hmax, m)
 			var rd := surf_road.size() == n
-			for y in MAP_H:
-				for x in MAP_W:
-					var i := _idx(x, y)
-					var c := _map_col(i, x, y, pitc)
-					if not rd or surf_road[i] == 0 or pool_map[i] == 1:
-						var tc: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"] if surf_bmap.size() == n and not surf_themes.is_empty() else c
-						c = tc
-					c.a = 1.0
-					_map_img.set_pixel(x, y, c)
-					_map_mask.set_pixel(x, y, Color(0.0 if pool_map[i] == 1 else 1.0, 1.0 if rd and surf_road[i] == 1 else 0.0, 1.0 if explored[i] != 0 else 0.0, clampf(floor_h[i] / hmax, 0.0, 1.0)))
+			var bio := surf_bmap.size() == n and not surf_themes.is_empty()
+			var rows := _par(MAP_H, func(y0: int, y1: int) -> Array:
+				var im := Image.create_empty(MAP_W, y1 - y0, false, Image.FORMAT_RGBA8)
+				var ms := Image.create_empty(MAP_W, y1 - y0, false, Image.FORMAT_RGBA8)
+				for y in range(y0, y1):
+					for x in MAP_W:
+						var i := _idx(x, y)
+						var road := rd and surf_road[i] == 1
+						var c: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"] if bio and (not road or pool_map[i] == 1) and not sw_cells.has(Vector2i(x, y)) else _map_col(i, x, y, pitc)
+						c.a = 1.0
+						im.set_pixel(x, y - y0, c)
+						ms.set_pixel(x, y - y0, Color(0.0 if pool_map[i] == 1 else 1.0, 1.0 if road else 0.0, 1.0 if explored[i] != 0 else 0.0, clampf(floor_h[i] / hmax, 0.0, 1.0)))
+				return [im.get_data(), ms.get_data()])
+			var bi := PackedByteArray()
+			var bm := PackedByteArray()
+			for rw: Array in rows:
+				bi.append_array(rw[0])
+				bm.append_array(rw[1])
+			_map_img = Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, bi)
+			_map_mask = Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, bm)
 			_map_mask_tex = ImageTexture.create_from_image(_map_mask)
 		else:
-			for y in MAP_H:
-				for x in MAP_W:
-					var i := _idx(x, y)
-					if explored[i] != 0:
-						_map_img.set_pixel(x, y, _map_col(i, x, y, pitc))
+			var rows := _par(MAP_H, func(y0: int, y1: int) -> PackedByteArray:
+				var im := Image.create_empty(MAP_W, y1 - y0, false, Image.FORMAT_RGBA8)
+				for y in range(y0, y1):
+					for x in MAP_W:
+						var i := _idx(x, y)
+						if explored[i] != 0:
+							im.set_pixel(x, y - y0, _map_col(i, x, y, pitc))
+				return im.get_data())
+			_map_img = Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, _join_b(rows))
 		_map_seen = explored.duplicate()
 		_map_tex = ImageTexture.create_from_image(_map_img)
 		return
@@ -411,7 +431,8 @@ func _draw_map(s: Vector2) -> void:
 		cell_px = minf(s.x, s.y) * 0.85 / across
 		if across >= whole:
 			# весь мир, как раньше: целое число пикселей на клетку, по центру экрана
-			cell_px = maxf(1.0, floorf(cell_px)) if CFG.map_pixel_snap else cell_px
+			# (мир больше экрана — меньше пикселя на клетку, иначе карта не влезет)
+			cell_px = floorf(cell_px) if CFG.map_pixel_snap and cell_px >= 1.0 else cell_px
 		_map_cell_px = cell_px
 	if big_map and _map_view >= float(maxi(MAP_W, MAP_H)):
 		origin = s * 0.5 - Vector2(MAP_W, MAP_H) * cell_px * 0.5
@@ -499,7 +520,16 @@ func _draw_map(s: Vector2) -> void:
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_map_cv.visible = true
 	_map_cv.queue_redraw()
+	# мини-карта: что дальше её круга, даже не смотрим (на большой карте тысячи вещей)
+	var see := INF if big_map else pow(float(CFG.minimap_cells + 2) * CELL, 2.0)
+	var ppos := player.global_position
+	# отдалили карту так, что мелочь слилась бы в кашу, — только деревни, пещеры, вышки и свой транспорт
+	var afar := big_map and CFG.map_small_cells > 0 and minf(s.x, s.y) * 0.85 / cell_px > float(CFG.map_small_cells)
 	for it: Dictionary in interacts:
+		if Vector2((it["pos"] as Vector3).x - ppos.x, (it["pos"] as Vector3).z - ppos.z).length_squared() > see:
+			continue
+		if afar and not String(it["kind"]) in MAP_AFAR:
+			continue
 		var ic := _cell_of(it["pos"])
 		if explored[_idx(ic.x, ic.y)] == 0:
 			continue
@@ -507,7 +537,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
 			continue
@@ -542,6 +572,8 @@ func _draw_map(s: Vector2) -> void:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		for mk: Dictionary in surf_marks:
 			var mc: Vector2i = mk["cell"]
+			if Vector2(mc - pc).length_squared() * CELL * CELL > see or afar and mk.has("find"):
+				continue
 			if explored[_idx(mc.x, mc.y)] == 0 and not (mk.has("find") and _find_near_map(mk["find"])) and not bool(mk.get("always", false)):
 				continue
 			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
@@ -557,6 +589,9 @@ func _draw_map(s: Vector2) -> void:
 			if mkk == "captured" and done:
 				mkk = "freed"
 				done = false
+			if mkk == "oil" and done:
+				mkk = "lake"
+				done = false
 			if mkk == "shelter":
 				done = not _shelter_lit(int(mk["vi"]))
 				r3 *= 1.3   # сюда идут — виднее остальных
@@ -564,7 +599,7 @@ func _draw_map(s: Vector2) -> void:
 				done = true
 			_map_icon(p3, mkk, r3, done)
 			_icons_seen[mkk] = true
-			if big_map:
+			if big_map and (not afar or mkk in ["village", "wtower"]):
 				var nm := _map_mark_name(mk)
 				if nm != "":
 					_txt(p3 + Vector2(r3 * 1.3, -r3 - CFG.map_label_size * 0.6), nm, CFG.map_label_size, Color(1, 1, 1, 0.95))
@@ -618,10 +653,12 @@ const MAP_ICONS := {
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
 	"f_stones": ["Поющие камни", Color(1.0, 0.8, 0.35)], "f_sleeper": ["Спящий валун", Color(0.72, 0.7, 0.66)],
 	"captured": ["Захваченное место", Color(0.95, 0.35, 0.75)], "freed": ["Вольное место", Color(1.0, 0.85, 0.4)],
+	"oil": ["Мазутное озеро", Color(0.62, 0.5, 0.72)], "lake": ["Чистое озеро", Color(0.4, 0.85, 1.0)],
 	"f_camp": ["Привал странника", Color(1.0, 0.65, 0.35)], "f_star": ["Упавшая звезда", Color(1.0, 0.95, 0.5)],
 	"f_view": ["Обзорное место", Color(0.95, 0.9, 0.75)], "f_spring": ["Источник", Color(0.45, 0.95, 0.9)],
 }
 const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
+const MAP_AFAR := ["car", "mount", "tent", "stairs", "exit"]   # вещи, которые видно и на отдалённой карте (мотоцикл — тоже car)
 var _icons_seen := {}
 var _map_view := 0.0   # большая карта: сколько клеток видно поперёк (колесо мыши)
 var _map_cell_px := 4.0
@@ -728,6 +765,14 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			if kind == "captured":
 				overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.22, ol)
 			return
+		"oil", "lake":   # капля; у грязной внутри черно
+			for w3: Array in [[ol, 1.3], [col, 1.0]]:
+				var r4 := r * float(w3[1])
+				overlay.draw_circle(p + Vector2(0, r * 0.3), r4 * 0.78, w3[0])
+				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(0, r * 0.3 - r4 * 1.6), p + Vector2(r4 * 0.68, r * 0.3 - r4 * 0.36), p + Vector2(-r4 * 0.68, r * 0.3 - r4 * 0.36)]), w3[0])
+			if k == "oil":
+				overlay.draw_circle(p + Vector2(0, r * 0.35), r * 0.5, Color(0.05, 0.04, 0.05))
+			return
 		"find":   # вопрос
 			overlay.draw_circle(p, r * 1.1, ol)
 			var fnt := ThemeDB.fallback_font
@@ -794,6 +839,9 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return ((mk["find"] as Dictionary)["def"] as FindDef).title if _find_known(mk["find"]) else ""
 		"wtower":
 			return "Башня колдуна"
+		"oil":
+			var ol: Dictionary = mk["oil"]
+			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title
 		"captured":
 			var cp: Dictionary = mk["captured"]
 			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title

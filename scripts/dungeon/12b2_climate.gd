@@ -45,11 +45,7 @@ func _climate_paint() -> void:
 	var wd := _wdef()
 	var bs := _surf_biomes()
 	var n := MAP_W * MAP_H
-	var far := PackedFloat32Array()   # доля пути от дома
-	far.resize(n)
-	for y in MAP_H:
-		for x in MAP_W:
-			far[_idx(x, y)] = _journey_t(Vector2i(x, y))
+	var far := _jmap   # доля пути от дома
 	var own := PackedByteArray()      # 1 — клетка уже занята биомом с климатом
 	own.resize(n)
 	var temp := FastNoiseLite.new()
@@ -57,11 +53,7 @@ func _climate_paint() -> void:
 	temp.frequency = wd.climate_freq
 	temp.fractal_octaves = 3
 	temp.fractal_gain = 0.35
-	var tv := PackedFloat32Array()
-	tv.resize(n)
-	for y in MAP_H:
-		for x in MAP_W:
-			tv[_idx(x, y)] = temp.get_noise_2d(float(x), float(y))
+	var tv := _noise_map(temp)
 	# сначала самые жаркие и самые холодные: они у краёв шкалы
 	defs.sort_custom(func(a: SurfaceBiomeDef, b: SurfaceBiomeDef) -> bool: return absf(a.climate) > absf(b.climate))
 	for d: SurfaceBiomeDef in defs:
@@ -70,10 +62,7 @@ func _climate_paint() -> void:
 		if sgn == 0.0:
 			sgn = 1.0
 			temp.seed = hash("climate" + d.id) + int(surf_loc.get("seed", 1))
-			v = PackedFloat32Array()
-			v.resize(n)
-			for i in n:
-				v[i] = temp.get_noise_2d(float(i % MAP_W), float(i / MAP_W))
+			v = _noise_map(temp)
 		var vals := PackedFloat32Array()
 		var land := 0
 		for i in n:

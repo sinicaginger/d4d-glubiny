@@ -182,6 +182,14 @@ func _run() -> void:
 				_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get(k))])
 		if float(f.get("home_to")) < float(f.get("home_from")):
 			_w("%s: home_to меньше home_from" % fn)
+	print("\n— Мазутные озёра config/oil_lakes —")
+	for f: Resource in _load_dir("res://config/oil_lakes/"):
+		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
+		print("%s: %d шт., от деревни %d–%d м%s" % [fn, int(f.get("count")), int(f.get("home_from")), int(f.get("home_to")), "" if bool(f.get("enabled")) else ", ВЫКЛЮЧЕНО"])
+		if not ids.has(String(f.get("enemy"))):
+			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
+		if float(f.get("home_to")) < float(f.get("home_from")):
+			_w("%s: home_to меньше home_from" % fn)
 	# грузы
 	print("\n— Грузы config/cargo —")
 	var lost := 0
@@ -281,6 +289,12 @@ func _busy_keys(cfg: Resource) -> Dictionary:
 		if busy.has(k):
 			_e("game_config: клавиша %s и «%s», и «%s»" % [k, busy[k], o[1]])
 		busy[k] = o[1]
+	var cl: Resource = load("res://config/cleaner.tres")
+	if cl != null and bool(cl.get("enabled")):
+		var ck := String(cl.get("key"))
+		if busy.has(ck):
+			_e("cleaner.tres: клавиша %s уже занята: %s" % [ck, busy[ck]])
+		busy[ck] = "очиститель"
 	return busy
 
 # деревья умений классов (config/skills) и общие умения (progress.tres): опечатки в id, занятые клавиши, недоступные узлы

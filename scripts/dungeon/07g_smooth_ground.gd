@@ -105,20 +105,24 @@ func _sg_prepare() -> void:
 	# дороги: до края, вид, до середины (см. ground_common.gdshaderinc)
 	var ri := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	if surf_rside.size() == n * n:
-		var rb := PackedByteArray()
-		rb.resize(n * n * 4)
-		for i in n * n:
-			if surf_rside[i] != 0:
-				rb[i * 4] = surf_rside[i]
-				rb[i * 4 + 1] = surf_rkind[i]
-				rb[i * 4 + 2] = surf_rmid[i]
-				rb[i * 4 + 3] = surf_rdash[i]
+		var rb := _join_b(_par(n, func(y0: int, y1: int) -> PackedByteArray:
+			var o := PackedByteArray()
+			o.resize((y1 - y0) * n * 4)
+			var o0 := y0 * n
+			for i in (y1 - y0) * n:
+				if surf_rside[o0 + i] != 0:
+					o[i * 4] = surf_rside[o0 + i]
+					o[i * 4 + 1] = surf_rkind[o0 + i]
+					o[i * 4 + 2] = surf_rmid[o0 + i]
+					o[i * 4 + 3] = surf_rdash[o0 + i]
+			return o))
 		ri = Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, rb)
 	var ci := Image.create(n, n, false, Image.FORMAT_L8)
 	for r: Rect2 in _surf_cut:
 		var a := Vector2i(((r.position) / HM_RES).floor())
 		var b := Vector2i(((r.end) / HM_RES).ceil())
 		ci.fill_rect(Rect2i(a, b - a + Vector2i.ONE), Color.WHITE)
+	_sw_bare(ci)   # и у лежащих на земле плит хайвея
 	_sg_blade_mat.set_shader_parameter("no_grass", ImageTexture.create_from_image(ci))
 	_sg_both("roads", ImageTexture.create_from_image(ri))
 	_sg_both("road_px", Vector2(float(n) * HM_RES, 0.0))
