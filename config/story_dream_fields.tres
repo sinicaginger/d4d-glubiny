@@ -1,0 +1,172 @@
+[gd_resource type="Resource" script_class="StoryDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/story_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/story_step_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/config/story_npc_def.gd" id="3"]
+
+[sub_resource type="Resource" id="s01"]
+script = ExtResource("2")
+chapter = "Последнее солнце"
+title = "Донести потерянную посылку"
+text = "Над деревней солнце. За полями его давно никто не видел. А в траве лежит ящик с чужим именем."
+hint = "кому-то он очень нужен"
+kind = 11
+reward_xp = 20
+
+[sub_resource type="Resource" id="s02"]
+script = ExtResource("2")
+title = "Поговорить: {hunter}"
+text = "{hunter} уходит дальше всех и возвращается молча. Стоит спросить, что там, за полями."
+target = "hunter"
+reward_xp = 10
+
+[sub_resource type="Resource" id="s03"]
+script = ExtResource("2")
+title = "Взглянуть на вышку издали"
+text = "Раньше там жали рожь и пели. Теперь трава серая, а над забором мигает глаз."
+hint = "там, где кончается цвет"
+kind = 7
+target = "captured"
+reward_xp = 20
+
+[sub_resource type="Resource" id="s04"]
+script = ExtResource("2")
+title = "Погасить вышку"
+text = "В заборе есть прореха, низкая, у самой земли. Железные сторожа глядят перед собой и слушают шаги. От щитков к вышке бежит ток."
+hint = "пока горят щитки, пульт не тронуть"
+kind = 12
+reward_gold = 40
+reward_xp = 60
+
+[sub_resource type="Resource" id="s05"]
+script = ExtResource("2")
+title = "Рассказать, что видно с той стороны: {hunter}"
+text = "Люди на ферме помнят свои имена. Об этом должны узнать дома."
+target = "hunter"
+reward_xp = 20
+
+[sub_resource type="Resource" id="s06"]
+script = ExtResource("2")
+chapter = "Чужой гул"
+title = "Поговорить: {miner}"
+text = "{miner} видел, как они пришли. Сначала им были нужны только кристаллы."
+target = "miner"
+reward_xp = 10
+
+[sub_resource type="Resource" id="s07"]
+script = ExtResource("2")
+title = "Узнать, что они искали под землёй"
+text = "Кристаллы пели, пока их не увезли к вышкам. В глубине ещё слышно, как поют оставшиеся."
+hint = "любая пещера, до самого дна"
+kind = 6
+reward_gold = 40
+reward_xp = 60
+
+[sub_resource type="Resource" id="s08"]
+script = ExtResource("2")
+title = "Отнести, о чём попросят"
+text = "Деревни не видели друг друга годами. Письмо или ящик посуды значат теперь больше, чем меч."
+hint = "на почте всегда что-то ждёт"
+kind = 11
+reward_gold = 30
+reward_xp = 40
+
+[sub_resource type="Resource" id="s09"]
+script = ExtResource("2")
+title = "Погасить вторую вышку"
+text = "Одна вышка замолчала, и остальные загудели громче. Они слышат друг друга."
+hint = "там, где кончается цвет"
+kind = 12
+count = 2
+reward_gold = 80
+reward_xp = 120
+
+[sub_resource type="Resource" id="s10"]
+script = ExtResource("2")
+chapter = "Кто не спит"
+title = "Дойти до соседней деревни"
+text = "Туда солнце ещё достаёт, но уже не каждый день."
+hint = "по ту сторону полей"
+kind = 7
+target = "village"
+reward_xp = 40
+
+[sub_resource type="Resource" id="s11"]
+script = ExtResource("2")
+title = "Погасить третью вышку"
+text = "Осталась последняя из тех, что видно с холмов. От неё провода уходят к башне."
+hint = "там, где кончается цвет"
+kind = 12
+count = 3
+reward_gold = 120
+reward_xp = 200
+
+[sub_resource type="Resource" id="s12"]
+script = ExtResource("2")
+title = "Прийти туда, где сходятся провода"
+text = "Старую башню когда-то строил волшебник. Теперь в её окнах тот же розовый свет."
+hint = "башня за дальними землями"
+kind = 7
+target = "wtower"
+reward_gold = 100
+reward_xp = 150
+
+[sub_resource type="Resource" id="s13"]
+script = ExtResource("2")
+title = "Разбудить башню"
+text = "Дверь не заперта. Внутри гудит, и в этом гуле слышен чей-то смех, который забрали и не вернули."
+hint = "до самого верха"
+kind = 6
+target = "wizard"
+reward_gold = 300
+reward_xp = 400
+
+[sub_resource type="Resource" id="n_hunter"]
+script = ExtResource("3")
+role = "hunter"
+hello = "Видишь, где небо серое? Там были Поля Грёз. Мы ходили туда за радостью, как за водой."
+hello_free = "Я смотрю на ферму, а над ней птицы. Птицы! Но серого ещё много."
+gives = Array[String](["free", "deliver"])
+
+[sub_resource type="Resource" id="n_herbalist"]
+script = ExtResource("3")
+role = "herbalist"
+hello = "Тем, кто вернулся из-под вышек, снятся провода. Я варю им отвар, чтобы снилась трава."
+hello_free = "С фермы пришли двое. Один улыбнулся, глядя на фиалки. Нужно ещё."
+gives = Array[String](["deliver", "gather"])
+
+[sub_resource type="Resource" id="n_miner"]
+script = ExtResource("3")
+role = "miner"
+hello = "Кристалл в руке тёплый, как хлеб. А они сделали из него кнут."
+hello_free = "Слышишь? Гул стал тише. Глубина опять поёт."
+gives = Array[String](["clear", "delve", "deliver"])
+
+[sub_resource type="Resource" id="n_smith"]
+script = ExtResource("3")
+role = "smith"
+hello = "Их железо холодное, без имени. Дай взгляну на твоё."
+
+[sub_resource type="Resource" id="n_merchant"]
+script = ExtResource("3")
+role = "merchant"
+hello = "Раньше сюда шли караваны. Теперь хожу я, и то огородами."
+hello_free = "На дороге снова встретился человек. Живой. Поздоровался!"
+
+[sub_resource type="Resource" id="n_keeper"]
+script = ExtResource("3")
+role = "keeper"
+hello = "Садись к огню. Пока он горит, их гул сюда не доходит."
+hello_free = "Сегодня в таверне пели. Впервые с тех пор."
+
+[resource]
+script = ExtResource("1")
+steps = Array[ExtResource("2")]([SubResource("s01"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13")])
+done_text = "Поля Грёз снова снятся людям. Гул стих, но дороги длинные, и на каждой кто-то ждёт."
+npcs = Array[ExtResource("3")]([SubResource("n_hunter"), SubResource("n_herbalist"), SubResource("n_miner"), SubResource("n_smith"), SubResource("n_merchant"), SubResource("n_keeper")])
+say_done = "По глазам вижу, всё получилось. Рассказывай."
+say_hunt = "Железные распугали зверя, и он пришёл к нам. {mob}, голодные и злые. Их {count}, не меньше."
+say_gather = "Отвар кончается, а люди всё идут. Нужно вот что: {item}, {count}."
+say_clear = "В пещере «{cave}» они бросили свои машины. Кто-то должен дойти до дна и посмотреть, что ещё шевелится."
+say_delve = "В «{cave}» кристаллы ещё живые, но далеко внизу. Спустись, послушай, поют ли. Этаж {count}, там и услышишь."
+say_free = "Там, {side}, {place}. Вышка гудит, и люди под ней не помнят дома. Замолчит она, и они вспомнят."

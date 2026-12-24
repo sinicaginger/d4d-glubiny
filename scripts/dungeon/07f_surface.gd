@@ -3160,7 +3160,7 @@ func _npc_make(role: String, p: Vector3, face: Vector3, rng: RandomNumberGenerat
 	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
-	var n := {"id": role + str(village_npcs.size()), "name": nm, "role": role, "title": title, "kinds": r["kinds"], "node": root,
+	var n := {"id": role + str(village_npcs.size()), "name": nm, "role": role, "title": title, "kinds": call("_npc_kinds", role, r["kinds"]), "node": root,
 		"model": model, "pos": p, "female": female, "hello": r["hello"], "face": face}
 	village_npcs.append(n)
 	return n

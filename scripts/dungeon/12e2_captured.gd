@@ -107,7 +107,7 @@ func _cap_at(p: Dictionary, x: float, y: float, z: float) -> Vector3:
 func _cap_make(d: CapturedDef, c: Vector2i) -> void:
 	var tv := Vector2(village_cell - c)
 	var cj := Vector2i(int(signf(tv.x)), 0) if absf(tv.x) > absf(tv.y) else Vector2i(0, int(signf(tv.y)))
-	var ci := Vector2i(cj.y, -cj.x)
+	var ci := Vector2i(cj.y, -cj.x) * (-1 if d.mirror else 1)
 	# ровная площадка: средняя высота
 	var sum := 0.0
 	var n := 0
@@ -975,3 +975,70 @@ func _cap_gloom(out: Dictionary) -> void:
 		out["fogd"] = float(out["fogd"]) * (1.0 + 1.6 * g)
 		out["grey"] = maxf(float(out.get("grey", 0.0)), 0.75 * g)
 		return
+
+# ───── ЗАДАНИЯ ЖИТЕЛЕЙ И ИСТОРИЯ ─────
+
+# захваченные и ещё не освобождённые, от ближних к деревне
+func _cap_live() -> Array:
+	var out := captured_places.filter(func(p: Dictionary) -> bool: return not bool(p["done"]))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return Vector2((a["cell"] as Vector2i) - village_cell).length() < Vector2((b["cell"] as Vector2i) - village_cell).length())
+	return out
+
+func _new_quest(only: Array = []) -> Dictionary:
+	if not only.has("free"):
+		return super(only)
+	var ps := _cap_live().filter(func(p: Dictionary) -> bool:
+		return not (quests + quest_board).any(func(q: Dictionary) -> bool: return String(q.get("loc", "")) == String(p["key"])))
+	var rest := only.filter(func(k: Variant) -> bool: return String(k) != "free")
+	if ps.is_empty() or (not rest.is_empty() and randi() % only.size() != 0):
+		return call("_new_quest", rest) if not rest.is_empty() else {}
+	var p: Dictionary = ps[0]
+	var wd := _wdef()
+	var k := 1.0 + float(_quest_tier_of(int(p["lvl"])))
+	return {"kind": "free", "loc": p["key"], "cell": p["cell"], "title": (p["def"] as CapturedDef).title, "have": 0, "need": 1, "done": false,
+		"gold": int(float(wd.gold_per_quest) * k), "xp": int(float(wd.xp_per_quest) * k)}
+
+func _quest_text(q: Dictionary) -> String:
+	if String(q["kind"]) != "free":
+		return super(q)
+	return "%s: вышка молчит, ждёт %s" % [_quest_name0(q), _quest_giver_name(q)] if bool(q.get("done", false)) else _quest_name0(q)
+
+func _quest_name0(q: Dictionary) -> String:
+	return String(q["title"]) if String(q["kind"]) == "free" else super(q)
+
+func _quest_desc(q: Dictionary) -> String:
+	if String(q["kind"]) != "free":
+		return super(q)
+	var d := _story()
+	var v := Vector2((q["cell"] as Vector2i) - village_cell)
+	var side: String = (call("_goal_sides") as Array)[posmod(int(round(v.angle() / (PI * 0.25))), 8)]
+	return (d.say_free if d != null else "{place}").format({"place": String(q["title"]).to_lower(), "side": side})
+
+func _quest_card(q: Dictionary) -> Dictionary:
+	var c := super(q)
+	if String(q["kind"]) == "free":
+		c["task"] = "Погасить вышку\n" + _quest_where_turn(q)
+	return c
+
+func _quest_on_free(p: Dictionary) -> void:
+	for q: Dictionary in quests:
+		if String(q["kind"]) == "free" and String(q["loc"]) == String(p["key"]):
+			q["have"] = 1
+			q["done"] = true
+	quest_board = quest_board.filter(func(q: Dictionary) -> bool: return String(q.get("loc", "")) != String(p["key"]))
+
+# шаг истории, который в этом мире не выполнить: захваченных мест больше нет, доставка выключена
+func _story_cant(s: StoryStepDef) -> bool:
+	match s.kind:
+		12: return _cap_live().is_empty()
+		7: return s.target == "captured" and _cap_live().is_empty()
+		11:
+			var dl: Resource = load("res://config/delivery.tres") if ResourceLoader.exists("res://config/delivery.tres") else null
+			return dl == null or not bool(dl.get("enabled"))
+	return false
+
+# тест: рядом с ближним захваченным местом, со стороны ворот
+func _cap_test_cell() -> Vector2i:
+	var ps := _cap_live()
+	return _spot_near(_cap_cell(ps[0], Vector2i(-6, CAP_R + 14))) if not ps.is_empty() else Vector2i(-1, -1)

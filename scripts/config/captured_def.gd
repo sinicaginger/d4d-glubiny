@@ -22,6 +22,7 @@ extends Resource
 @export var guard_enemy := "iron_dog"                     ## кто они (id из config/enemies)
 @export_range(0, 4) var people := 4                       ## людей, из которых качают радость
 @export_range(12.0, 60.0, 1.0) var tower_height := 28.0   ## высота вышки, м (видно издалека)
+@export var mirror := false                                ## двор зеркально: прореха и щитки с другой стороны
 @export var hole := true                                  ## прореха в заборе: пролезть можно, только пригнувшись
 
 @export_group("Наблюдатели: зрение и тревога")

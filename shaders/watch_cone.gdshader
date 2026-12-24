@@ -15,5 +15,5 @@ void fragment() {
 	float a = 0.3 * (1.0 - r * 0.65) + 0.45 * smoothstep(0.96, 0.99, r) + 0.12 * (0.5 + 0.5 * sin(r * 40.0 - TIME * 5.0));
 	a += 0.35 * (1.0 - step(fill, r));
 	ALBEDO = tint;
-	ALPHA = clamp(a, 0.0, 1.0) * 0.75;
+	ALPHA = clamp(a, 0.0, 1.0) * 0.5;
 }

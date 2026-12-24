@@ -424,6 +424,11 @@ extends Resource
 @export var quests_by_level := true
 @export_range(0, 10) var quest_level_ahead := 2
 
+@export_subgroup("История")
+## какую историю рассказывает мир: файл StoryDef. config/story_dream_fields.tres — «Поля Грёз» (захваченные земли, доставка),
+## config/story.tres — прежняя. Перетащи сюда другой файл — сменятся и шаги, и слова жителей; прогресс в каждой свой. Пусто — прежняя
+@export var story: StoryDef
+
 @export_subgroup("Староста")
 ## староста деревни, если боссов земель на карте нет (on_field_bosses выкл): просит убить столько здешних врагов —
 ## и деревня спасена. 0 — спасена сразу после разговора. Боссы включены — просит победить босса, как раньше

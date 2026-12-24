@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CapturedDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Застава у тракта"
+home_from = 170.0
+home_to = 250.0
+mirror = true
+tower_height = 32.0
+see_time = 0.95
+paint = Color(0.36, 0.4, 0.3, 1)
+glow = Color(1, 0.42, 0.2, 1)
+reward_gold = 120
+reward_xp = 60
+text_near = "Гул здесь ниже. Земля под ногами чуть дрожит."
+text_free_log = "Застава молчит. Дорога снова просто дорога."
+free_title = "Вольная застава"
+people_name = "Путник"
+people_captured = Array[String](["Документы. Покажи документы. Нет? И у меня нет.", "Шёл к сестре. Давно. Или вчера.", "Не стой в луче.", "..."])
+people_free = Array[String](["Сестра! Я же шёл к сестре!", "Дорога свободна? Совсем свободна?", "Ноги сами хотят идти. Забытое чувство.", "Там, дальше, есть ещё одна. Самая громкая."])
+notes = Array[String](["{far} {side} над дорогой висит рыжий свет и не гаснет даже днём."])

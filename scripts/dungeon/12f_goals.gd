@@ -118,3 +118,6 @@ func _goals_tick(delta: float) -> void:
 	if now != _goal_last:
 		_goal_last = now
 		_quest_hud()
+
+func _goal_sides() -> Array:
+	return GOAL_SIDES
