@@ -1,0 +1,736 @@
+extends "res://scripts/dungeon/12d_lab.gd"
+# НАХОДКИ НА ПОЛЯНАХ: увидела вдали или на карте — пошла. Виды — config/finds/*.tres (FindDef),
+# общие настройки — world.tres → «Исследование». Решённые хранятся в герое (poi_done, ключ "f:x,y"),
+# узнанные (значок вместо «?») — ключ "k:x,y", рассказанные странником — "t:x,y".
+
+const FIND_ICON := ["f_wisp", "f_stones", "f_sleeper", "f_camp", "f_star"]
+const FIND_LIGHT_FAR := 45.0   # дальше этого лампы находок гаснут (м)
+
+var finds: Array = []          # {key, def, cell, pos, node, done, …поля своего вида}
+var _find_t := 0.0
+var _find_mats: Array = []     # [материал, цвет] дыма: ночью темнеет вместе с небом
+var _star_night := false       # звёзды на эту ночь уже отсчитаны
+var _star_left := 0
+var _star_wait := 0.0
+
+func _find_defs() -> Array:
+	var out := []
+	var dir := "res://config/finds/"
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
+	var fs := Array(DirAccess.get_files_at(dir))
+	fs.sort()
+	for f: String in fs:
+		var fn := f.trim_suffix(".remap")
+		if fn.ends_with(".tres"):
+			var d := load(dir + fn) as FindDef
+			if d != null and d.enabled and d.count > 0:
+				out.append(d)
+	return out
+
+# ───── РАССТАНОВКА ─────
+
+func _surf_finds() -> void:
+	finds.clear()
+	_find_mats.clear()
+	_star_night = false
+	_star_left = 0
+	var wd := _wdef()
+	if not wd.on_finds or wd.finds_density <= 0.0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("finds") + int(surf_loc.get("seed", 1))
+	var taken: Array = _busy_cells()
+	# Места должны выйти теми же при каждом входе в мир, что бы герой ни успел сделать: убитый босс и открытый
+	# сундук с карты исчезают, поэтому босса не считаем, а клетки открытых сундуков на время занимаем
+	for m: Dictionary in surf_marks:
+		if String(m["kind"]) != "boss":
+			taken.append(m["cell"])
+	var was: Array[Vector2i] = []
+	for k: Variant in poi_done:
+		var xy := String(k).split(",")
+		if xy.size() == 2 and xy[0].is_valid_int() and xy[1].is_valid_int():
+			var oc := Vector2i(int(xy[0]), int(xy[1]))
+			if not surf_props.has(oc):
+				surf_props[oc] = "chest"
+				was.append(oc)
+	if wild_cell.x >= 0:
+		taken.append(wild_cell)
+	# очередь: виды вперемешку, чтобы на первые места (у старта) попали разные
+	var queue: Array = []
+	var left := {}
+	for d: FindDef in _find_defs():
+		if d.kind != 4:
+			left[d] = maxi(1, int(round(float(_ak(d.count)) * wd.finds_density)))
+	while not left.is_empty():
+		for d: FindDef in left.keys():
+			queue.append(d)
+			left[d] = int(left[d]) - 1
+			if int(left[d]) <= 0:
+				left.erase(d)
+	# вокруг старта — по одной в каждой стороне: куда ни пойди, что-то есть
+	var home := wild_cell if wild_cell.x >= 0 else village_cell
+	var a0 := rng.randf() * TAU
+	var near := 0
+	var i := 0
+	while near < wd.finds_at_start and i < queue.size():
+		var d: FindDef = queue[i]
+		var c := Vector2i(-1, -1)
+		for t in 260:
+			var a := a0 + TAU * (float(near) + rng.randf_range(-0.35, 0.35)) / float(wd.finds_at_start)
+			var q := home + Vector2i((Vector2(cos(a), sin(a)) * rng.randf_range(16.0, 38.0)).round())
+			if _find_fits(d, q, taken, wd.finds_gap * 0.8):
+				c = q
+				break
+		if c.x < 0:
+			i += 1   # этот вид сюда не встал (далеко от дома, неровно) — попробуем следующий
+			if i >= queue.size():
+				near += 1
+				i = 0
+			continue
+		taken.append(c)
+		queue.remove_at(i)
+		_find_make(d, c)
+		near += 1
+		i = 0
+	for d: FindDef in queue:
+		for t in 400:
+			var q := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
+			if _find_fits(d, q, taken, wd.finds_gap):
+				taken.append(q)
+				_find_make(d, q)
+				break
+	for oc: Vector2i in was:
+		surf_props.erase(oc)
+	print("Находки: ", finds.size())
+
+func _find_fits(d: FindDef, c: Vector2i, taken: Array, gap: float) -> bool:
+	var r := d.leg if d.kind == 1 else 2
+	if c.x < r + 4 or c.y < r + 4 or c.x >= MAP_W - r - 4 or c.y >= MAP_H - r - 4 or not _reach(c):
+		return false
+	var t := _journey_t(c)
+	if t < d.from or t > d.to or not _surf_far(c, taken, gap) or not _surf_free3(c, 0.8):
+		return false
+	if d.kind != 1:
+		return true
+	for q: Vector2i in _find_ring(d, c):
+		if not _find_free(q) or absf(_fh(q) - _fh(c)) > 2.0:
+			return false
+	return true
+
+func _find_free(q: Vector2i) -> bool:
+	return q.x > 3 and q.y > 3 and q.x < MAP_W - 4 and q.y < MAP_H - 4 and _walk(q) and _reach(q) \
+		and pool_map[_idx(q.x, q.y)] == 0 and not surf_props.has(q) and surf_road[_idx(q.x, q.y)] == 0
+
+# клетки камней вокруг середины
+func _find_ring(d: FindDef, c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var a0 := float(hash(c) % 628) * 0.01
+	for k in d.steps:
+		var a := a0 + TAU * float(k) / float(d.steps)
+		out.append(c + Vector2i((Vector2(cos(a), sin(a)) * float(d.leg)).round()))
+	return out
+
+func _find_make(d: FindDef, c: Vector2i) -> void:
+	var rng := RandomNumberGenerator.new()   # свой: решённая находка не сдвигает остальные
+	rng.seed = hash(c) + int(surf_loc.get("seed", 1))
+	var p := _cc(c)
+	p.y = _surf_h(p)
+	var root := Node3D.new()
+	root.position = p
+	world_root.add_child(root)
+	var key := "f:" + _poi_key(c)
+	var f := {"key": key, "def": d, "cell": c, "pos": p, "node": root, "done": poi_done.has(key)}
+	finds.append(f)
+	surf_marks.append({"cell": c, "kind": "find", "poi": key, "find": f})
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			surf_props[c + Vector2i(dx, dy)] = "find"
+	match d.kind:
+		0: _find_wisp(f, rng)
+		1: _find_stones(f)
+		2: _find_sleeper(f, rng)
+		3: _find_camp(f, rng)
+	if not bool(f["done"]) or d.kind == 3:
+		_find_beacon(f)
+	elif d.chest and d.kind < 2:
+		_find_chest(f)   # решена, а сундук остался закрытым — он ждёт на месте
+
+func _find_lamp(root: Node3D, y: float, col: Color, energy: float, r: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = r
+	l.position.y = y
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = FIND_LIGHT_FAR * 0.7
+	l.distance_fade_length = FIND_LIGHT_FAR * 0.3
+	root.add_child(l)
+	return l
+
+# ── огонёк ──
+func _find_wisp(f: Dictionary, rng: RandomNumberGenerator) -> void:
+	var d: FindDef = f["def"]
+	# путь заранее: каждое место видно с предыдущего и до него можно добежать
+	var path: Array[Vector2i] = [f["cell"]]
+	var a := rng.randf() * TAU
+	for k in d.steps:
+		var from: Vector2i = path[path.size() - 1]
+		var ok := Vector2i(-1, -1)
+		for t in 60:
+			var a1 := a + rng.randf_range(-0.9, 0.9) * (1.0 + float(t) * 0.05)
+			var q := from + Vector2i((Vector2(cos(a1), sin(a1)) * float(d.leg)).round())
+			if _find_free(q) and _find_clear(from, q):
+				ok = q
+				a = a1
+				break
+		if ok.x < 0:
+			break
+		path.append(ok)
+	f["path"] = path
+	f["cell_end"] = path[path.size() - 1]
+	if bool(f["done"]):
+		return
+	f["at"] = 0
+	f["left"] = 0.0
+	var mi := _mesh_box(f["node"], Vector3(0, 1.3, 0), Vector3.ONE * 0.34 * d.size, d.color, 3.0)
+	for k in 4:   # искры-кубики вокруг
+		var b := _mesh_box(mi, Vector3(cos(float(k) * PI * 0.5), 0.0, sin(float(k) * PI * 0.5)) * 0.42 * d.size, Vector3.ONE * 0.1 * d.size, d.color, 3.0)
+		b.position.y = 0.12 * float(k % 2) - 0.06
+	f["body"] = mi
+	_find_lamp(mi, 0.0, d.color, 1.6, 7.0)
+
+# по прямой между клетками нет стены, обрыва и воды
+func _find_clear(a: Vector2i, b: Vector2i) -> bool:
+	var n := maxi(absi(b.x - a.x), absi(b.y - a.y))
+	var h := _fh(a)
+	for k in range(1, n + 1):
+		var q := Vector2i((Vector2(a).lerp(Vector2(b), float(k) / float(n))).round())
+		if not _walk(q) or pool_map[_idx(q.x, q.y)] == 1 or absf(_fh(q) - h) > 1.2:
+			return false
+		h = _fh(q)
+	return true
+
+func _wisp_go(f: Dictionary, i: int) -> void:
+	f["at"] = i
+	var p := _cc((f["path"] as Array)[i])
+	p.y = _surf_h(p)
+	f["to"] = p
+
+func _wisp_tick(f: Dictionary, delta: float, pp: Vector3) -> void:
+	var d: FindDef = f["def"]
+	var root: Node3D = f["node"]
+	var body: Node3D = f["body"]
+	body.position.y = 1.3 + 0.2 * sin(_t * 2.2)
+	body.rotation.y += delta * 1.5
+	if f.has("to"):
+		var to: Vector3 = f["to"]
+		var q := root.position.move_toward(to, delta * 13.0)
+		q.y = maxf(q.y, _surf_raw(q.x, q.z))
+		root.position = q
+		if Vector2(q.x - to.x, q.z - to.z).length() < 0.05:
+			root.position = to
+			f.erase("to")
+		return
+	var at := int(f["at"])
+	if at > 0 and d.time_limit > 0.0:
+		f["left"] = float(f["left"]) - delta
+		if float(f["left"]) <= 0.0:
+			_say("%s вернулся на место" % d.title, 2.0)
+			_wisp_go(f, 0)
+			return
+	if Vector2(pp.x - root.position.x, pp.z - root.position.z).length() > 1.9 or absf(pp.y - root.position.y) > 3.0:
+		return
+	_burst(root.position + Vector3(0, 1.3, 0), d.color, 10, 3.0)
+	if at + 1 >= (f["path"] as Array).size():
+		_find_solved(f)
+		return
+	if at == 0:
+		_say("Огонёк зовёт за собой. Догоняй!", 2.5, d.color)
+	f["left"] = d.time_limit
+	_wisp_go(f, at + 1)
+
+# ── камни ──
+func _find_stones(f: Dictionary) -> void:
+	var d: FindDef = f["def"]
+	var stones: Array = []
+	var gray := Color(0.5, 0.5, 0.53)
+	var moss := _surf_biome_at(f["cell"]).grass_color.darkened(0.15)
+	var k := 0
+	for c: Vector2i in _find_ring(d, f["cell"]):
+		var p := _cc(c)
+		p.y = _surf_h(p)
+		var h := (4.2 + 0.5 * float(k % 3)) * d.size
+		var w := 0.6 * d.size
+		_vox_begin()
+		_vox_box(p + Vector3(-w * 1.25, -0.6, -w), p + Vector3(w * 1.25, h * 0.3, w), gray.darkened(0.1))
+		_vox_box(p + Vector3(-w, h * 0.3, -w * 0.8), p + Vector3(w, h * 0.8, w * 0.8), gray)
+		_vox_box(p + Vector3(-w * 0.75, h * 0.8, -w * 0.65), p + Vector3(w * 0.7, h, w * 0.65), gray.lightened(0.06))
+		_vox_box(p + Vector3(-w * 0.75, h, -w * 0.65), p + Vector3(w * 0.3, h + 0.12, w * 0.65), moss)
+		_vox_flush()
+		_static_box(p + Vector3(0, h * 0.5, 0), Vector3(w * 2.2, h, w * 1.8))
+		var rune := Node3D.new()   # руна — светящийся пояс, виден со всех сторон
+		rune.position = p
+		world_root.add_child(rune)
+		for e: Array in [[Vector3(0, h * 0.55, 0), Vector3(w * 0.5, h * 0.22, w * 1.7)], [Vector3(0, h * 0.55, 0), Vector3(w * 2.1, h * 0.22, w * 0.45)]]:
+			_mesh_box(rune, e[0], e[1], gray.darkened(0.45))
+		surf_props[c] = "find"
+		var s := {"node": rune, "pos": p, "left": 0.0, "lit": false}
+		stones.append(s)
+		if bool(f["done"]):
+			_stone_light(f, s, true)
+		else:
+			interacts.append({"kind": "find", "pos": p + Vector3(0, 0.9, 0), "find": f, "stone": s, "node": rune})
+		k += 1
+	f["stones"] = stones
+
+func _stone_light(f: Dictionary, s: Dictionary, on: bool) -> void:
+	s["lit"] = on
+	var d: FindDef = f["def"]
+	for ch: Node in (s["node"] as Node3D).get_children():
+		if ch is MeshInstance3D:
+			(ch as MeshInstance3D).material_override = _mat(d.color, 2.6) if on else _mat(Color(0.28, 0.28, 0.3))
+
+func _stones_touch(f: Dictionary, s: Dictionary) -> void:
+	if bool(f["done"]) or bool(s["lit"]):
+		return
+	var d: FindDef = f["def"]
+	var any := false
+	var all := true
+	_stone_light(f, s, true)
+	_burst((s["pos"] as Vector3) + Vector3(0, 2.0, 0), d.color, 12, 3.0)
+	for o: Dictionary in f["stones"]:
+		any = any or (bool(o["lit"]) and not is_same(o, s))
+		all = all and bool(o["lit"])
+	if all:
+		_find_solved(f)
+		return
+	if not any:
+		f["left"] = d.time_limit   # время идёт от первого камня
+		_say("Камень запел! Успей зажечь остальные" if d.time_limit > 0.0 else "Камень запел. Зажги остальные", 2.5, d.color)
+
+func _stones_tick(f: Dictionary, delta: float) -> void:
+	var d: FindDef = f["def"]
+	if d.time_limit <= 0.0 or float(f.get("left", 0.0)) <= 0.0:
+		return
+	f["left"] = float(f["left"]) - delta
+	if float(f["left"]) <= 0.0:
+		for s: Dictionary in f["stones"]:
+			_stone_light(f, s, false)
+		_say("Камни погасли", 1.8)
+
+# ── спящий валун ──
+func _find_sleeper(f: Dictionary, rng: RandomNumberGenerator) -> void:
+	var d: FindDef = f["def"]
+	if bool(f["done"]) or not Game.enemy_defs.has(d.enemy):
+		return
+	var root: Node3D = f["node"]
+	var moss := _surf_biome_at(f["cell"]).grass_color
+	var s := d.size
+	_vox_begin()
+	_vox_blob(Vector3(0, 1.0 * s, 0), Vector3(1.9, 1.6, 1.6) * s, d.color.darkened(0.25), rng)
+	_vox_blob(Vector3(1.2 * s, 0.7 * s, 0.7 * s), Vector3(1.0, 0.9, 0.9) * s, d.color.darkened(0.35), rng)
+	_vox_blob(Vector3(-1.4 * s, 0.6 * s, -0.4 * s), Vector3(0.9, 0.8, 1.0) * s, d.color.darkened(0.3), rng)
+	_vox_blob(Vector3(-0.2 * s, 2.35 * s, 0), Vector3(1.0, 0.4, 0.9) * s, moss.darkened(0.1), rng)
+	var mi := _vox_flush(root)
+	if mi != null:
+		mi.material_override = _own_mat()   # пестрота по сетке мира поползла бы, когда камень дышит
+	f["body"] = mi
+	var sb := _static_box((f["pos"] as Vector3) + Vector3(0, 1.2 * s, 0), Vector3(3.2, 2.4, 2.8) * s)
+	f["solid"] = sb
+	# E достаёт с любой стороны: точка сама держится у ближнего к герою края камня (_finds_tick)
+	var it := {"kind": "find", "pos": (f["pos"] as Vector3) + Vector3(0, 0.9, 0), "find": f, "node": root}
+	interacts.append(it)
+	f["it"] = it
+
+func _sleeper_wake(f: Dictionary) -> void:
+	var d: FindDef = f["def"]
+	var p: Vector3 = f["pos"]
+	for c: String in ["body", "solid"]:
+		if is_instance_valid(f.get(c)):
+			(f[c] as Node).queue_free()
+		f.erase(c)
+	interacts.erase(f["it"])
+	f.erase("it")
+	for dy in range(-1, 2):   # место свободно: враг встаёт ровно там, где лежал
+		for dx in range(-1, 2):
+			surf_props.erase((f["cell"] as Vector2i) + Vector2i(dx, dy))
+	_burst(p + Vector3(0, 1.2, 0), d.color, 30, 6.0)
+	var e := _spawn_enemy(p, d.enemy, _land_level(f["cell"]) + d.enemy_level)
+	if e.is_empty():
+		return
+	e["hp"] = float(e["hp"]) * d.enemy_hp
+	e["max_hp"] = e["hp"]
+	e["dmg"] = float(e["dmg"]) * d.enemy_dmg
+	e["name"] = d.title
+	e["find"] = f
+	(e["node"] as Node3D).scale = Vector3.ONE * d.enemy_scale
+	_wake(e)
+	_title("%s просыпается" % d.title, 2.5)
+
+# зовётся из _kill (10_enemies.gd)
+func _find_enemy_down(e: Dictionary) -> void:
+	var f: Dictionary = e["find"]
+	f["pos"] = (e["node"] as Node3D).global_position
+	_find_solved(f)
+
+# ── привал странника ──
+func _find_camp(f: Dictionary, rng: RandomNumberGenerator) -> void:
+	var p: Vector3 = f["pos"]
+	_light_node("fire", p)   # тот же костёр, что складывает герой: у него можно отдохнуть
+	var a := rng.randf() * TAU
+	var tp := p + Vector3(cos(a), 0, sin(a)) * 2.4
+	tp.y = _surf_h(tp)
+	var face := Vector3(-cos(a), 0, -sin(a))
+	_vox_begin()
+	_f_person(tp, face, Color.from_hsv(rng.randf(), 0.35, 0.6), Color.from_hsv(rng.randf_range(0.03, 0.12), 0.5, rng.randf_range(0.25, 0.7)))
+	# бревно-скамья и мешок
+	var lp := p - face.rotated(Vector3.UP, 1.3) * 2.0
+	lp.y = _surf_h(lp)
+	_vox_box(lp + Vector3(-0.8, -0.1, -0.22), lp + Vector3(0.8, 0.4, 0.22), Color(0.36, 0.24, 0.14))
+	var bp := tp + face.rotated(Vector3.UP, 1.5) * 0.9
+	bp.y = _surf_h(bp)
+	_vox_box(bp + Vector3(-0.25, -0.1, -0.2), bp + Vector3(0.25, 0.55, 0.2), Color(0.5, 0.4, 0.25))
+	_vox_flush()
+	interacts.append({"kind": "find", "pos": tp + Vector3(0, 1.0, 0), "find": f, "node": f["node"]})
+	f["told"] = 0
+	for o: Variant in poi_done:   # сколько он уже рассказал
+		if String(o).begins_with("h:%s|" % f["key"]):
+			f["told"] = int(f["told"]) + 1
+
+func _camp_talk(f: Dictionary) -> void:
+	var d: FindDef = f["def"]
+	if int(f["told"]) >= d.hints:
+		_say(d.bye, 3.0)
+		return
+	# ближайшее место, о котором герой ещё не знает: другая находка или пещера
+	var best := {}
+	var bd := INF
+	for m: Dictionary in surf_marks:
+		var mk := String(m["kind"])
+		var tk := "t:" + _poi_key(m["cell"])
+		if poi_done.has(tk) or not (mk == "find" or mk == "cave"):
+			continue
+		if mk == "find":
+			var o: Dictionary = m["find"]
+			if is_same(o, f) or bool(o["done"]) or _find_known(o) or (o["def"] as FindDef).kind == 3:
+				continue
+		var dd := Vector2((m["cell"] as Vector2i) - (f["cell"] as Vector2i)).length()
+		if dd < bd:
+			bd = dd
+			best = m
+	if best.is_empty():
+		_say(d.bye, 3.0)
+		return
+	var c: Vector2i = best["cell"]
+	_poi_opened("t:" + _poi_key(c))
+	_poi_opened("h:%s|%s" % [f["key"], _poi_key(c)])
+	var nm := _find_place_name(best)
+	if best.has("find"):
+		_find_learn(best["find"], false)
+	_surf_reveal(c, 5)
+	if int(f["told"]) == 0:
+		_say(d.hello, 5.0)
+	f["told"] = int(f["told"]) + 1
+	_title("%s, шагов %d: %s\nотмечено на карте" % [_find_side(c - (f["cell"] as Vector2i)), int(round(bd * CELL / 0.7 / 10.0)) * 10, nm], 5.0)
+	_hero_save()
+
+func _find_place_name(m: Dictionary) -> String:
+	if m.has("find"):
+		return ((m["find"] as Dictionary)["def"] as FindDef).title
+	for cv: Dictionary in surf_caves:
+		if cv["cell"] == m["cell"] and cv.has("it"):
+			return "пещера «%s»" % String(((cv["it"] as Dictionary).get("loc", {}) as Dictionary).get("name", "пещера"))
+	return "вход в пещеру"
+
+func _find_side(v: Vector2i) -> String:
+	var names := ["На восток", "На юго-восток", "На юг", "На юго-запад", "На запад", "На северо-запад", "На север", "На северо-восток"]
+	return names[posmod(int(round(Vector2(v).angle() / (PI * 0.25))), 8)]
+
+# ── упавшая звезда ──
+func _star_tick(delta: float) -> void:
+	var night := _is_night()
+	if night and not _star_night:
+		_star_left = 0
+		for d: FindDef in _find_defs():
+			if d.kind == 4:
+				_star_left += d.count
+		_star_wait = randf_range(8.0, 30.0)
+	elif not night and _star_night:
+		for f: Dictionary in finds.duplicate():
+			if (f["def"] as FindDef).kind == 4:
+				_star_remove(f)
+	_star_night = night
+	if not night or _star_left <= 0:
+		return
+	_star_wait -= delta
+	if _star_wait > 0.0:
+		return
+	_star_wait = randf_range(20.0, 60.0)
+	_star_left -= 1
+	var pc := _cell_of(player.global_position)
+	for d: FindDef in _find_defs():
+		if d.kind != 4:
+			continue
+		for t in 200:
+			var a := randf() * TAU
+			var c := pc + Vector2i((Vector2(cos(a), sin(a)) * randf_range(25.0, 50.0)).round())
+			if c.x > 5 and c.y > 5 and c.x < MAP_W - 6 and c.y < MAP_H - 6 and _find_free(c) and _surf_free3(c, 1.2):
+				_star_fall(d, c)
+				return
+
+func _star_fall(d: FindDef, c: Vector2i) -> void:
+	var p := _cc(c)
+	p.y = _surf_h(p)
+	var root := Node3D.new()
+	root.position = p + Vector3(70.0, 130.0, 40.0)
+	world_root.add_child(root)
+	for e: Vector3 in [Vector3(0.9, 0.3, 0.3), Vector3(0.3, 0.9, 0.3), Vector3(0.3, 0.3, 0.9)]:
+		var mi := _mesh_box(root, Vector3(0, 0.7, 0), e * d.size, d.color, 4.0)
+		(mi.material_override as StandardMaterial3D).disable_fog = true   # падает издалека — дымка не прячет
+	_find_lamp(root, 0.8, d.color, 2.0, 10.0)
+	var f := {"key": "f:star", "def": d, "cell": c, "pos": p, "node": root, "done": false, "fall": 0.0}
+	finds.append(f)
+	_say("Упала звезда!", 3.0, d.color)
+	var tw := root.create_tween()
+	tw.tween_property(root, "position", p, 2.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		_burst(p + Vector3(0, 0.5, 0), d.color, 26, 6.0)
+		_find_beacon(f)
+		surf_marks.append({"cell": c, "kind": "find", "poi": "f:star", "find": f, "known": true})
+		_surf_reveal(c, 4)
+		var it := {"kind": "find", "pos": p + Vector3(0, 0.6, 0), "find": f, "node": root}
+		f["it"] = it
+		interacts.append(it))
+
+func _star_remove(f: Dictionary) -> void:
+	finds.erase(f)
+	if f.has("it"):
+		interacts.erase(f["it"])
+	for i in range(surf_marks.size() - 1, -1, -1):
+		if surf_marks[i].has("find") and is_same(surf_marks[i]["find"], f):
+			surf_marks.remove_at(i)
+	if is_instance_valid(f["node"]):
+		(f["node"] as Node).queue_free()
+
+# ───── ОБЩЕЕ: маяк, узнать, решить ─────
+
+func _find_beacon(f: Dictionary) -> void:
+	var d: FindDef = f["def"]
+	if d.beacon == 0:
+		return
+	var root: Node3D = f["node"]
+	if d.beacon == 1:
+		# дым: кубики поднимаются и расплываются, картинка — «стоп-моушн», как остальные движения
+		var ps := GPUParticles3D.new()
+		var pm := ParticleProcessMaterial.new()
+		pm.direction = Vector3(0.12, 1, 0.05)
+		pm.spread = 7.0
+		pm.gravity = Vector3.ZERO
+		var life := 12.0
+		pm.initial_velocity_min = d.beacon_height / life * 0.7
+		pm.initial_velocity_max = d.beacon_height / life
+		pm.scale_min = 0.55
+		pm.scale_max = 1.3
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		pm.emission_sphere_radius = 0.35
+		var sc := Curve.new()
+		sc.max_value = 3.2
+		sc.add_point(Vector2(0, 0.45))
+		sc.add_point(Vector2(1, 3.2))
+		var sct := CurveTexture.new()
+		sct.curve = sc
+		pm.scale_curve = sct
+		var g := Gradient.new()
+		g.set_color(0, Color(0.62, 0.62, 0.64, 0.7))   # у костра гуще и темнее, наверху светлеет и тает
+		g.set_color(1, Color(1, 1, 1, 0.0))
+		var gt := GradientTexture1D.new()
+		gt.gradient = g
+		pm.color_ramp = gt
+		ps.process_material = pm
+		var bm := BoxMesh.new()
+		bm.size = Vector3.ONE * 0.9
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = d.color
+		m.disable_fog = true
+		bm.material = m
+		_find_mats.append([m, d.color])
+		ps.draw_pass_1 = bm
+		ps.amount = 64
+		ps.lifetime = life
+		ps.preprocess = life
+		ps.randomness = 0.6
+		ps.fixed_fps = CFG.anim_fps if CFG.anim_fps > 0 else 30
+		ps.interpolate = false
+		ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ps.visibility_aabb = AABB(Vector3(-15, 0, -15), Vector3(30, d.beacon_height + 6.0, 30))
+		ps.position.y = 1.0
+		root.add_child(ps)
+		f["beacon"] = ps
+		return
+	var mi := MeshInstance3D.new()
+	var bx := BoxMesh.new()
+	bx.size = Vector3(0.5, d.beacon_height, 0.5)
+	mi.mesh = bx
+	var sh := ShaderMaterial.new()
+	sh.shader = _beam_shader()
+	sh.set_shader_parameter("col", d.color)
+	sh.set_shader_parameter("h", d.beacon_height)
+	mi.material_override = sh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position.y = d.beacon_height * 0.5
+	root.add_child(mi)
+	f["beacon"] = mi
+
+static var _beam_sh: Shader
+func _beam_shader() -> Shader:
+	if _beam_sh == null:
+		_beam_sh = Shader.new()
+		_beam_sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec3 col : source_color = vec3(1.0);
+uniform float h = 100.0;
+varying float up;
+varying float far;
+void vertex() {
+	up = VERTEX.y / h + 0.5;
+	far = distance((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz, CAMERA_POSITION_WORLD.xz);
+	VERTEX.xz *= 1.0 + far * 0.012;   // вдали луч не тоньше пикселя
+}
+void fragment() {
+	ALBEDO = col;
+	ALPHA = (1.0 - up) * (1.0 - up) * 0.3 * smoothstep(3.0, 18.0, far);
+}
+"""
+	return _beam_sh
+
+func _find_known(f: Dictionary) -> bool:
+	return _wdef().finds_on_map == 2 or bool(f["done"]) or poi_done.has("k" + String(f["key"]).substr(1)) or (f["def"] as FindDef).kind == 4
+
+# показывать ли на карте и как: "" — нет, "find" — вопрос, иначе — значок вида (зовёт 13_hud)
+func _find_icon(f: Dictionary) -> String:
+	if _find_known(f):
+		return FIND_ICON[(f["def"] as FindDef).kind]
+	return "find" if _wdef().finds_on_map == 1 else ""
+
+# видна ли находка на ещё не открытой части карты (world finds_map_far)
+func _find_near_map(f: Dictionary) -> bool:
+	var far := _wdef().finds_map_far
+	return far <= 0.0 or _find_known(f) or (f["pos"] as Vector3).distance_to(player.global_position) < far
+
+func _find_learn(f: Dictionary, seen: bool) -> void:
+	var key := "k" + String(f["key"]).substr(1)
+	if poi_done.has(key):
+		return
+	_poi_opened(key)
+	if seen:
+		_title((f["def"] as FindDef).title, 2.2)
+		if _wdef().discover_xp > 0:
+			_gain_xp(_wdef().discover_xp)
+
+# сундук решённой находки: огонёк приводит к нему, у камней он в середине круга
+func _find_chest(f: Dictionary) -> void:
+	var c: Vector2i = f.get("cell_end", f["cell"])
+	var key := "fc:" + _poi_key(c)
+	if poi_done.has(key):
+		return
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if String(surf_props.get(c + Vector2i(dx, dy), "")) == "find":
+				surf_props.erase(c + Vector2i(dx, dy))
+	var n := interacts.size()
+	_poi_chest(c, _poi_quality(c))
+	if interacts.size() > n:
+		interacts[interacts.size() - 1]["poi"] = key
+
+func _find_solved(f: Dictionary) -> void:
+	if bool(f["done"]):
+		return
+	var d: FindDef = f["def"]
+	f["done"] = true
+	if d.kind != 4:
+		_poi_opened(String(f["key"]))
+	for i in range(interacts.size() - 1, -1, -1):
+		if interacts[i].has("find") and is_same(interacts[i]["find"], f):
+			interacts.remove_at(i)
+	if is_instance_valid(f.get("beacon")):
+		(f["beacon"] as Node).queue_free()
+	var at: Vector3 = f["pos"]
+	if f.has("cell_end"):
+		at = _cc(f["cell_end"])
+		at.y = _surf_h(at)
+	if d.chest and d.kind < 2:
+		_find_chest(f)
+	var lv := _land_level(f["cell"])
+	var k := 1.0 + 0.25 * float(lv - 1)
+	if d.gold > 0:
+		_drop_gold(at + Vector3(0, 0.5, 0), int(round(float(d.gold) * k)))
+	if randf() < d.item_chance:
+		_drop_item(at, _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], d.item_bonus))
+	_burst(at + Vector3(0, 1.0, 0), d.color, 24, 5.0)
+	Audio.play("quest_done")
+	_title(["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title][d.kind], 3.0)
+	if d.xp > 0:
+		_gain_xp(int(round(float(d.xp) * k)))
+	if d.kind == 0 and is_instance_valid(f["node"]):
+		(f["node"] as Node).queue_free()
+	if d.kind == 4:
+		_star_remove(f)
+	_hero_save()
+
+func _find_text(it: Dictionary) -> String:
+	var f: Dictionary = it["find"]
+	var d: FindDef = f["def"]
+	match d.kind:
+		1: return "" if bool((it["stone"] as Dictionary)["lit"]) else "[E] Коснуться камня"
+		2: return "[E] Разбудить: %s · ур. %d" % [d.title, _land_level(f["cell"]) + d.enemy_level]
+		3: return "[E] Поговорить со странником"
+		4: return "[E] Поднять звезду"
+	return ""
+
+func _find_use(it: Dictionary) -> void:
+	var f: Dictionary = it["find"]
+	match (f["def"] as FindDef).kind:
+		1: _stones_touch(f, it["stone"])
+		2: _sleeper_wake(f)
+		3: _camp_talk(f)
+		4: _find_solved(f)
+
+func _finds_tick(delta: float) -> void:
+	if not _surf_on or not _wdef().on_finds:
+		return
+	_star_tick(delta)
+	var pp := player.global_position
+	_find_t -= delta
+	var slow := _find_t <= 0.0
+	if slow:
+		_find_t = 0.25
+		var sn := _day_sun()
+		var br := clampf(sn.light_energy, 0.22, 1.0) if sn != null else 1.0
+		for m: Array in _find_mats:
+			var c: Color = m[1]
+			(m[0] as StandardMaterial3D).albedo_color = Color(c.r * br, c.g * br, c.b * br, c.a)
+	for f: Dictionary in finds.duplicate():
+		if bool(f["done"]):
+			continue
+		var d: FindDef = f["def"]
+		var dist := Vector2(pp.x - (f["pos"] as Vector3).x, pp.z - (f["pos"] as Vector3).z).length()
+		if slow and dist < _wdef().find_see and d.kind != 4:
+			_find_learn(f, true)
+		if dist > 140.0:
+			continue
+		match d.kind:
+			0: _wisp_tick(f, delta, pp)
+			1: _stones_tick(f, delta)
+			2:
+				if is_instance_valid(f.get("body")):
+					# дышит, рывками — как все движения (anim_fps)
+					var ph := floorf(_t * 6.0) / 6.0
+					(f["body"] as Node3D).scale = Vector3(1.0, 1.0 + 0.035 * sin(ph * 1.6), 1.0)
+					var v := pp - (f["pos"] as Vector3)
+					v.y = 0.0
+					var r := minf(v.length(), 2.2 * d.size)
+					(f["it"] as Dictionary)["pos"] = (f["pos"] as Vector3) + v.normalized() * r + Vector3(0, clampf(pp.y - (f["pos"] as Vector3).y, -1.0, 1.5), 0)
