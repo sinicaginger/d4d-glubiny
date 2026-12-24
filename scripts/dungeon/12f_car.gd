@@ -127,7 +127,7 @@ func _car_spawn() -> void:
 		_car_known = true
 	elif _car_at.origin.y < _surf_raw(_car_at.origin.x, _car_at.origin.z) - 0.5:
 		_car_at = _car_on_ground(_car_at.origin, _car_at.basis.get_euler().y)   # мир перестроили, земля стала выше
-	car = CarBody.new()
+	car = MotoBody.new() if _car_def() is MotoDef else CarBody.new()
 	world_root.add_child(car)
 	car.setup(_car_def())
 	car.see_through(tree_crowns)
