@@ -386,11 +386,13 @@ func _gen_surface_map() -> void:
 			for x in MAP_W:
 				var i := _idx(x, y)
 				var fade := clampf((Vector2(x, y).distance_to(Vector2(village_cell)) - wd.cliff_free_radius) / 10.0, 0.0, 1.0)
-				if not open.is_empty():
-					fade *= open[i]
 				if fade <= 0.0:
 					continue
 				var r := 0.0
+				if not open.is_empty():
+					fade *= open[i]
+					if fade <= 0.0:
+						continue
 				if wd.mountains:
 					var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + 0.15) / 0.2, 0.0, 1.0)
 					if mv > 0.0:
@@ -2444,7 +2446,7 @@ func _hot_look_md5(lp: String) -> String:
 
 func _hot_dir_files() -> Array:
 	var out := []
-	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/finds/", "res://config/zones/"]:   # породы раньше земель
+	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/zones/"]:   # породы раньше земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
 		var fs := Array(DirAccess.get_files_at(dir))
@@ -2452,6 +2454,10 @@ func _hot_dir_files() -> Array:
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
+	if DirAccess.dir_exists_absolute("res://config/finds/"):   # находки (12e_finds.gd)
+		for f: String in DirAccess.get_files_at("res://config/finds/"):
+			if f.ends_with(".tres"):
+				out.append("res://config/finds/" + f)
 	return out
 
 func _hot_dir_mtimes() -> String:
