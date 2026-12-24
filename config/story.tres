@@ -140,6 +140,16 @@ target = "wtower"
 reward_gold = 100
 reward_xp = 150
 
+[sub_resource type="Resource" id="Resource_wfin"]
+script = ExtResource("2_vdnqr")
+title = "Пройди башню волшебника"
+text = "Дверь в башню у подножия. Внутри три этажа, на последнем — хозяин башни."
+hint = "кольцо на карте"
+kind = 6
+target = "wizard"
+reward_gold = 300
+reward_xp = 400
+
 [resource]
 script = ExtResource("1_xqayq")
-steps = Array[ExtResource("2_vdnqr")]([SubResource("Resource_cjkvp"), SubResource("Resource_ox1q0"), SubResource("Resource_phxjk"), SubResource("Resource_itb7d"), SubResource("Resource_bk3de"), SubResource("Resource_phbjc"), SubResource("Resource_n04bf"), SubResource("Resource_j7uij"), SubResource("Resource_6mq5n"), SubResource("Resource_au5lm"), SubResource("Resource_y2f5s"), SubResource("Resource_4j411"), SubResource("Resource_bhglv"), SubResource("Resource_slx4g"), SubResource("Resource_has6y"), SubResource("Resource_e7uau")])
+steps = Array[ExtResource("2_vdnqr")]([SubResource("Resource_cjkvp"), SubResource("Resource_ox1q0"), SubResource("Resource_phxjk"), SubResource("Resource_itb7d"), SubResource("Resource_bk3de"), SubResource("Resource_phbjc"), SubResource("Resource_n04bf"), SubResource("Resource_j7uij"), SubResource("Resource_6mq5n"), SubResource("Resource_au5lm"), SubResource("Resource_y2f5s"), SubResource("Resource_4j411"), SubResource("Resource_bhglv"), SubResource("Resource_slx4g"), SubResource("Resource_has6y"), SubResource("Resource_e7uau"), SubResource("Resource_wfin")])

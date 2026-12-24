@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07g_smooth_ground.gd"
+extends "res://scripts/dungeon/07h_real_look.gd"
 # ДОРОГИ НА ГОРЫ (world.tres → «Скалы и горы» → mountain_roads). Горы стоят отвесными уступами, наверх можно было
 # только залезть. Здесь в склонах самых больших гор вырубается пологая полка от подножия до вершины.
 # Своих случайных чисел нет: при mountain_roads = 0 мир ровно прежний.

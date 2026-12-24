@@ -11,6 +11,12 @@ grass_color = Color(0.13998714, 0.41989857, 0.27605563, 1)
 base_height = 11.0
 hill_height = 9.0
 flowers = 0.0
+blade_height = null
+blade_color = null
+ground_size = null
+ground_own_color = null
+cliff_size = null
+cliff_own_color = null
 metadata/_custom_type_script = "uid://bx5d1p1hisi58"
 
 [resource]

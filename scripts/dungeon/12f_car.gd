@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12e_finds.gd"
+extends "res://scripts/dungeon/12f_goals.gd"
 # ВНЕДОРОЖНИК: посадка, управление, камера, звук, пыль, удары по врагам. Настройки — config/car.tres (CarDef),
 # физика — scripts/car/car_body.gd, вид — scripts/car/car_look.gd.
 # За рулём riding тоже true («не пешком»): уворот, лазание, умения и так далее выключаются там же, где на птице.
@@ -146,6 +146,13 @@ func _car_puff_tex() -> Texture2D:
 	return g
 
 # ровное место рядом со стартом, по возможности — перед глазами
+# тестовый старт перенёс героя (12c_progress.gd) — машина ждёт рядом с новым местом
+func _car_bring(c: Vector2i) -> void:
+	if is_instance_valid(car) and not driving:
+		_car_at = _car_place_near(c)
+		_car_good = _car_at
+		car.place(_car_at)
+
 func _car_place_near(c0: Vector2i) -> Transform3D:
 	var look := Vector2(wild_dir) if wild_now and wild_cell.x >= 0 else Vector2(0, 1)
 	var want := _car_def().start_dist / CELL
@@ -249,7 +256,8 @@ func _car_toggle() -> void:
 	if not _car_lamps_own:
 		_car_set_lamps(_is_night())
 	Audio.play("door", car.global_position)
-	_log("За рулём: W газ, S тормоз и назад, A D руль, пробел — ручник, L — фары, E — выйти", Color(0.8, 0.9, 1.0))
+	_log("W S A D — ехать, пробел — ручник", Color(0.8, 0.9, 1.0))
+	_log("L — фары, E — выйти", Color(0.8, 0.9, 1.0))
 
 # герой и машина не толкают друг друга, пока он в ней; после выхода — ещё мгновение, иначе её подбросит
 func _car_ghost(on: bool) -> void:
@@ -450,9 +458,19 @@ func _car_ram(d: CarDef) -> void:
 
 # ───── КАДР ─────
 
+# за рулём оружие и щит со спины убраны — иначе торчат сквозь кузов
+func _car_gear(model: Node) -> void:
+	var sk: Skeleton3D = model.get("skel") if model != null else null
+	if sk == null:
+		return
+	for n: String in ["WeaponBack", "WeaponHand", "ShieldBack", "ShieldHand"]:
+		var b := sk.get_node_or_null(n) as Node3D
+		if b != null:
+			b.visible = not driving
+
 func _car_seat_xf() -> Transform3D:
 	# модель героя смотрит по +Z, машина — по −Z
-	return car_look.global_transform * Transform3D(Basis(Vector3.UP, PI), CarLook.SEAT - Vector3(0, 0.12, 0))
+	return car_look.global_transform * Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * _car_def().hero_scale), CarLook.SEAT - Vector3(0, 0.12 + _car_def().hero_down, 0))
 
 func _car_frame(delta: float) -> void:
 	_car_cam_k = move_toward(_car_cam_k, 1.0 if driving else 0.0, delta * 2.0)
@@ -563,6 +581,12 @@ func _car_hud(d: CarDef) -> void:
 		hud_layer.add_child(_car_lbl)
 	_car_lbl.visible = driving and d.show_speed and scr == "play"
 	if _car_lbl.visible:
+		# над слотами вещей и умений
+		var up := 96.0
+		if not hot_slots.is_empty() and (hot_slots[0]["p"] as Control).visible:
+			up = maxf(up, _car_lbl.get_viewport_rect().size.y - (hot_slots[0]["p"] as Control).get_global_rect().position.y + 34.0)
+		_car_lbl.offset_top = -up - 30.0
+		_car_lbl.offset_bottom = -up
 		var g := "R" if car.gear < 0 else ("L" if car.gear == 0 and d.gears.size() > 1 else str(car.gear))
 		_car_lbl.text = "%d км/ч   %s" % [int(round(absf(car.speed) * 3.6)), g]
 

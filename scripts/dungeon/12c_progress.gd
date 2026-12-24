@@ -690,6 +690,7 @@ func _test_jump() -> void:
 			player.velocity = Vector3.ZERO
 			vel_y = 0.0
 			fall_peak = player.global_position.y
+			call("_car_bring", c)   # машина — следом
 			lines.append("место: клетка %s, земля %d ур. (%s), от дома %d кл." % [str(c), _land_level(c), _land_name_at(c), int(Vector2(c - village_cell).length())])
 		else:
 			lines.append("место: земли %d ур. на карте нет — остался где был" % want)
@@ -745,7 +746,7 @@ func _test_jump() -> void:
 	stamina = MAX_STAMINA
 	_hp_dirty = true
 	_quest_hud()
-	_title("Тест: уровень %d" % L, 2.0)
+	_title("Тест: уровень %d%s" % [L, "\nначало истории пропущено; играть с нуля — game_config → test_on выкл." if CFG.test_story and L > 1 else ""], 5.0)
 	_test_write(lines)
 
 func _land_name_at(c: Vector2i) -> String:

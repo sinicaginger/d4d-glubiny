@@ -21,6 +21,10 @@ extends Node3D
 	set(v):
 		biome = v
 		_dirty = true
+@export var real := false:                         ## показать реалистичный вид (config/real_look.tres) вместо кубиков
+	set(v):
+		real = v
+		_dirty = true
 @export var rebuild := false:                      ## нажми, чтобы собрать заново
 	set(v):
 		_dirty = true
@@ -44,8 +48,8 @@ func _process(delta: float) -> void:
 		_build()
 
 func _signature() -> int:
-	var arr := [count, seed]
-	for r: Resource in [tree, biome]:
+	var arr := [count, seed, real]
+	for r: Resource in [tree, biome, _look() if real else null]:
 		if r == null:
 			arr.append(0)
 			continue
@@ -53,6 +57,9 @@ func _signature() -> int:
 			if p.usage & PROPERTY_USAGE_STORAGE:
 				arr.append(r.get(p.name))
 	return hash(arr)
+
+func _look() -> RealLookDef:
+	return load("res://config/real_look.tres") as RealLookDef
 
 func _voxel() -> float:
 	var lv := 0.25
@@ -100,6 +107,7 @@ func _build() -> void:
 	mat.roughness = 1.0
 	mat.vertex_color_is_srgb = true   # как в игре: цвета в файлах — sRGB
 	var vs := _voxel()
+	var kit := RealMesh.new(_look()) if real and _look() != null else null
 	var t0 := Time.get_ticks_msec()
 	var step := maxf(tree.height.y * 1.1, 14.0)
 	for i in count:
@@ -108,7 +116,7 @@ func _build() -> void:
 		var tg := TreeGen.new()
 		tg.build(tree, rng, vs)
 		var mi := MeshInstance3D.new()
-		mi.mesh = tg.mesh(bark, leaf, leaf2, mat)
+		mi.mesh = kit.tree(tg, bark, leaf, leaf2, false)[0] if kit != null else tg.mesh(bark, leaf, leaf2, mat)
 		mi.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 0)
 		holder.add_child(mi)
 		tg.free_grid()

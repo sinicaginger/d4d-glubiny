@@ -146,6 +146,7 @@ func _build_surface() -> void:
 	_surface_env(true)
 	_lk_prepare()
 	_surf_relief_prep()
+	_rl_begin()   # реалистичные деревья вместо кубиков? (config/real_look.tres)
 	_sg_begin()   # гладкая земля вместо кубиков? (окно «Графика»)
 	_surf_cut = []
 	surf_marks.clear()
@@ -2293,6 +2294,7 @@ func _surf_stream(delta: float) -> void:
 	if not surface:
 		return
 	_sg_tick(delta)
+	_rl_tick(delta)
 	_surf_t += delta
 	if _gfx_again and _surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty():
 		_gfx_again = false   # куски, которые считались в момент смены подробности, могли остаться со старой
@@ -2390,6 +2392,8 @@ func _gfx_changed(key: String) -> void:
 		_gfx_trees()
 		_surf_recheck()
 		_gfx_again = true
+	if key in ["real", ""]:
+		_rl_switch()
 	if key in ["ground", "grass", "detail", ""]:
 		_sg_switch()
 	if (key == "grass" or key == "") and not sg_on:
@@ -4960,6 +4964,7 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 		return [b.trunk_color, b.leaf_color, b.leaf_color.lightened(0.18)]
 	return [t.bark, t.leaf, t.leaf2]
 
+var _rl_trees := {}  # ключ меша → {def, shape, biome, near, far: копии}: по ним 07h_real_look.gd меняет вид на ходу
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
 
 func _tree_crowded(grid: Dictionary, p: Vector2, r: float) -> bool:
@@ -4977,6 +4982,22 @@ func _tree_mark(grid: Dictionary, p: Vector2, r: float) -> void:
 		grid[k] = []
 	(grid[k] as Array).append([p, r])
 
+# форма дерева: порода + номер варианта. Одна и та же при каждом вызове — по ней же меняют вид на ходу (07h_real_look.gd)
+func _tree_shape(td: TreeDef, skey: String) -> TreeGen:
+	var wd := _wdef()
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("tree" + skey) + int(surf_loc.get("seed", 1))
+	var tg := TreeGen.new()
+	tg.build(td, r, _pv(), float(wd.tree_crown), float(wd.tree_trunk))
+	return tg
+
+# меши дерева: [ближний, дальний]
+func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
+	var cl := _tree_colors(tg.d, b)
+	if _rl_trees_on():
+		return _rl_tree_pair(tg, cl, far)
+	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null]
+
 func _surf_trees() -> void:
 	big_tree_cells.clear()
 	tree_foot.clear()
@@ -4990,7 +5011,7 @@ func _surf_trees() -> void:
 	var wl := wd.water_level
 	var nbio := _surf_biomes().size()
 	var lod_m := float(wd.get("tree_lod_m")) if wd.get("tree_lod_m") != null else 60.0
-	var shapes := {}     # "порода#вариант" → TreeGen (+ "#far" — огрублённая)
+	var shapes := {}     # "порода#вариант" → TreeGen
 	var meshes := {}     # "биом|порода#вариант" → [ближний меш, дальний меш]
 	var cyls := {}       # "порода#вариант" → CylinderShape3D
 	var buckets := {}    # "меш|кусок" → [пара мешей, Array[Transform3D]]
@@ -5027,14 +5048,9 @@ func _surf_trees() -> void:
 			var k := rng.randi() % maxi(1, int(wd.tree_variants))
 			var skey := "%s#%d" % [tkey, k]
 			if not shapes.has(skey):
-				var vr2 := RandomNumberGenerator.new()
-				vr2.seed = hash("tree" + skey) + seed0
-				var tg0 := TreeGen.new()
-				tg0.build(td, vr2, _pv(), float(wd.tree_crown), float(wd.tree_trunk))
+				var tg0 := _tree_shape(td, skey)
 				tg0.measure()
 				shapes[skey] = tg0
-				if lod_m > 0.0:
-					shapes[skey + "#far"] = tg0.half()
 				var cyl := CylinderShape3D.new()
 				cyl.radius = tg0.r0 * 1.05
 				cyl.height = tg0.h0 + 0.6
@@ -5048,15 +5064,14 @@ func _surf_trees() -> void:
 				continue
 			var mkey := "%d|%s" % [bi, skey]
 			if not meshes.has(mkey):
-				var cl := _tree_colors(td, b)
-				var far: TreeGen = shapes.get(skey + "#far")
-				meshes[mkey] = [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), far.mesh(cl[0], cl[1], cl[2], _own_mat()) if far != null else null]
+				meshes[mkey] = _tree_pair(tg, b, lod_m > 0.0)
+				_rl_trees[mkey] = {"def": td, "shape": skey, "biome": b, "near": [], "far": []}
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
 			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
-				buckets[bkey] = [meshes[mkey], []]
+				buckets[bkey] = [meshes[mkey], [], mkey]
 			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
 			if td.collision:
 				var lean: Vector3 = rot * tg.lean
@@ -5100,17 +5115,20 @@ func _surf_trees() -> void:
 			continue
 		for i in 2:
 			var m: ArrayMesh = pair[i]
-			if m == null:
+			if i == 1 and lod_m <= 0.0:
 				continue
+			if m == null:
+				m = pair[0]   # своя модель (real_model): издалека она же
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = m
+			(_rl_trees[buckets[bkey][2]][["near", "far"][i]] as Array).append(mm)
 			mm.instance_count = xs.size()
 			for j in xs.size():
 				mm.set_instance_transform(j, xs[j])
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
-			if pair[1] != null:
+			if lod_m > 0.0:
 				# смена подробности — плавным растворением (world «Деревья» → tree_lod_fade), а не скачком
 				var fade: bool = wd.get("tree_lod_fade") != false
 				var mg := float(wd.get("tree_lod_margin")) if wd.get("tree_lod_margin") != null else 8.0

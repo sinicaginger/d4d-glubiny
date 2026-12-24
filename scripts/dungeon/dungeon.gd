@@ -1422,6 +1422,8 @@ func _tp_update(delta: float) -> void:
 	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
 	if driving:
 		tp_root.global_transform = _car_seat_xf()
+	elif tp_root.scale != Vector3.ONE:
+		tp_root.scale = Vector3.ONE
 	tp_root.set_meta("fixed_yaw", player.rotation.y + PI)   # воксельный герой смотрит туда же, куда ты
 	if scr == "dead":
 		# смерть: герой падает навзничь (по кадрам anim_fps), дальше лежит
@@ -1482,8 +1484,9 @@ func _tp_update(delta: float) -> void:
 	var w := _weapon()
 	wpn.visible = not w.is_empty() and not bool(wpn.get_meta("hide", false))
 	_tp_shield3d(model)
-	if _tp_weapon3d(model, w):
+	if _tp_weapon3d(model, w) or driving:
 		wpn.visible = false
+	_car_gear(model)
 	if wpn.visible:
 		wpn.texture = _item_tex(w)
 		var sw := clampf(_sws, 0.0, 1.0)

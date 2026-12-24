@@ -87,7 +87,7 @@ func _draw_held(s: Vector2) -> void:
 	_ensure_hand_sprites()
 	if _hand_weapon == null or _hand_shield == null:
 		return
-	var show_held := scr == "play" and not tp_on
+	var show_held := scr == "play" and not tp_on and not driving   # за рулём руки заняты
 	if not show_held:
 		_hand_weapon.visible = false
 		_hand_shield.visible = false
