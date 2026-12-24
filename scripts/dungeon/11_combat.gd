@@ -687,7 +687,8 @@ func _interact_text(it: Dictionary) -> String:
 		"wheel": return "[E] Крутануть колесо фортуны (%d зол.)" % _wheel_cost()
 		"shrine": return "[E] Помолиться в святилище"
 		"wshrine": return "[E] Помолиться: благословение навсегда"
-		"campfire": return "[E] Отдохнуть у костра" + (" до утра" if _is_night() else "")
+		"campfire": return _campfire_text()
+		"tent": return _tent_text()
 		"elder": return "[E] Поговорить со старостой"
 		"find": return call("_find_text", it)
 		"wtower": return "[E] Войти в башню колдуна" + (" (осколков %d из %d)" % [_shards(), _shards_need()] if _shards_need() > 0 else "")
@@ -897,6 +898,8 @@ func _interact() -> void:
 			_world_shrine(it)
 		"campfire":
 			_campfire_rest()
+		"tent":
+			_tent_use()
 		"elder":
 			_talk_elder(it)
 		"find":

@@ -450,6 +450,37 @@ func _climate_loot(_slot: String) -> Dictionary:
 func _climate_shop() -> void:
 	pass
 
+# ночь, палатка, костёр: → 12b3_night.gd
+func _night_step(_e: Dictionary, _pos: Vector3, mv: Vector3) -> Vector3:
+	return mv
+
+func _night_seen_k(_e: Dictionary) -> float:
+	return 1.0   # во сколько раз ближе или дальше враг замечает героя ночью
+
+func _night_save(_h: Dictionary) -> void:
+	pass
+
+func _night_load(_h: Dictionary) -> void:
+	pass
+
+func _in_firelight(_p: Vector3, _add := 0.0) -> bool:
+	return false
+
+func _tent_key() -> void:
+	pass
+
+func _tent_text() -> String:
+	return ""
+
+func _tent_use() -> void:
+	pass
+
+func _tent_wake() -> bool:
+	return false
+
+func _campfire_text() -> String:
+	return ""
+
 func _parasol_on() -> bool:
 	return false
 

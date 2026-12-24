@@ -95,6 +95,7 @@ extends Resource
 @export_range(0, 12) var model_legs := 0              ## сколько лап (0 — как у формы: зверь 4, паук 8)
 @export_enum("Нет", "Уши", "Рога") var model_horns := 0 ## уши или рога
 @export var model_tail := false                       ## хвост
+@export_range(0.0, 8.0, 0.1) var eyes_glow := 0.0       ## глаза светятся в темноте (части цвета «Глаза» у «Своя (из частей)»; 0 — нет)
 @export_range(6, 40) var model_voxels := 14           ## кубиков на рост (больше — мельче кубики, подробнее)
 
 @export_group("Графика")

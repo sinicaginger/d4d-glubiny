@@ -222,6 +222,8 @@ func _input(event: InputEvent) -> void:
 		_place_light("torch")
 	elif k == _key_code(CFG.key_fire) and world_on:
 		_place_light("fire")
+	elif k == _key_code(CFG.key_tent) and world_on:
+		_tent_key()
 	elif _hot_key(k) >= 0:
 		# цифра только берёт предмет в руку; пьёт, бросает и бьёт левая кнопка
 		hot_sel = _hot_key(k)

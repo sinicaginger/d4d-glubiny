@@ -119,3 +119,74 @@ func dash_away(power := 6.0) -> void:
 ## короткая надпись над врагом
 func say(text: String, color := Color(1, 1, 1)) -> void:
 	_d._popup(position() + Vector3(0, float(_e.get("h", 1.0)) + 0.4, 0), text, color)
+
+# ───── ДЛЯ НОЧНЫХ МОНСТРОВ (scripts/enemy_brains/night_*.gd), но годится всем ─────
+
+## попал ли в кадр камеры (герой его «видит»)
+func on_screen() -> bool:
+	var c: Camera3D = _d.cam
+	var h := float(_e.get("h", 1.5))
+	return c != null and (c.is_position_in_frustum(position() + Vector3(0, h * 0.85, 0)) or c.is_position_in_frustum(position() + Vector3(0, h * 0.4, 0)))
+
+## идти к герою в обход скал и обрывов
+func walk_to_hero(delta: float, speed := 1.0) -> void:
+	var p := position()
+	var a := p
+	move_toward_hero(delta, speed)
+	if position().distance_to(a) < float(_e["speed"]) * speed * delta * 0.3:
+		var pd: Vector3 = _d._path_dir(p)
+		if pd != Vector3.ZERO:
+			move_to(p + pd * 2.0, delta, speed)
+
+## сколько шума от героя: 0 — стоит, ~0.6 — идёт, 1.2 — бежит, 2 — едет на машине
+func hero_noise() -> float:
+	return _d._hero_noise()
+
+## не видит героя, а слышит: дальше sight (EnemyDef) — по шуму
+func hunt_by_sound() -> void:
+	_e["ears"] = true
+
+## забыть героя и рыскать там, где стоит
+func lose_hero() -> void:
+	_e["aggro"] = false
+	_e["token"] = false
+	_e["think"] = 1.0
+	_e["home"] = position()
+	_e["wander_t"] = 0.0
+
+## бросает погоню дальше стольких метров (обычно — game_config aggro_leash)
+func set_leash(meters: float) -> void:
+	_e["leash"] = meters
+
+## исчезнуть в темноте (без добычи)
+func vanish() -> void:
+	_e["gone"] = true
+
+## под землёй: не видно и не ранить
+func set_under(on: bool) -> void:
+	_e["under"] = on
+	_d._beast_show(_e, not on)
+
+func is_under() -> bool:
+	return bool(_e.get("under", false))
+
+## не выходить из биома, где появился
+func keep_biome() -> void:
+	_e["keep_biome"] = true
+
+## комки земли из-под ног
+func puff(color: Color, count := 4, power := 2.0) -> void:
+	_d._burst(position() + Vector3(0, 0.15, 0), color, count, power)
+
+## ударить сразу, без замаха (k — множитель урона)
+func bite(k := 1.0) -> void:
+	_d.last_hit_by = String(_e["name"])
+	_d._hurt_player(float(_e["dmg"]) * k, position(), _e)
+
+## отнять у героя тепло; возвращает, сколько осталось (0–100)
+func chill_hero(amount: float) -> float:
+	return _d._chill_hero(amount)
+
+## у каждого врага своя сторона: чтобы двое кружили в разные
+func id_side() -> bool:
+	return float(_e.get("slot", 1.0)) > 0.0

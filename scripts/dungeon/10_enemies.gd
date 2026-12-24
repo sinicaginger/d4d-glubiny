@@ -598,6 +598,8 @@ func _noise_at(p: Vector3, radius: float) -> void:
 			_alert(e)
 
 func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
+	if bool(e.get("under", false)):
+		return   # под землёй не достать
 	var dmg := base * (1.0 + dmg_bonus)
 	if CFG.test_on and CFG.god_one_hit:
 		dmg = maxf(dmg, float(e.get("hp", 1.0)) * 3.0 + 999.0)
@@ -941,6 +943,8 @@ func _e_climb(e: Dictionary) -> float:
 
 # сдвиг врага с учётом стен, высот и лестниц
 func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
+	if e.has("night"):
+		mv = _night_step(e, pos, mv)   # ночные твари не входят в круг огня и в деревни
 	if bool(e["flying"]):
 		return _slide(pos, mv, float(e["rad"]))
 	var drop := 99.0 if float(e.get("kicked", 0.0)) > 0.0 else 4.6
@@ -1035,7 +1039,8 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 		lab.pixel_size = PLATE_PX * plate_k
 		(bar.material_override as ShaderMaterial).set_shader_parameter("px", PLATE_PX * plate_k)
 	var d2 := (e["node"] as Node3D).global_position.distance_squared_to(pp)
-	var near := d2 < CFG.plate_distance * CFG.plate_distance and not bool(e.get("dormant", false))
+	var near := d2 < CFG.plate_distance * CFG.plate_distance and not bool(e.get("dormant", false)) and not bool(e.get("under", false)) \
+			and not (e.has("hush") and float(e["hp"]) >= float(e["max_hp"]))
 	lab.visible = near
 	if near and String(e.get("plate_n", "")) != String(e["name"]):
 		e["plate_n"] = String(e["name"])   # имя меняется после появления (элитный, страж ключа)
@@ -1214,7 +1219,7 @@ func _update_enemies(delta: float) -> void:
 		elif not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
-				if dist < float(e["sight"]) * CFG.enemy_sight_mult and _los(pos + Vector3(0, 1, 0), pp):
+				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _night_seen_k(e) and _los(pos + Vector3(0, 1, 0), pp):
 					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
 					if not sneaky or dist < 7.0:
 						_alert(e)
@@ -1230,7 +1235,7 @@ func _update_enemies(delta: float) -> void:
 				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * 0.35 * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
-			if dist > CFG.aggro_leash:
+			if dist > float(e.get("leash", CFG.aggro_leash)):
 				e["aggro"] = false
 			if float(e["think"]) <= 0.0:
 				e["think"] = 0.3

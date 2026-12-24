@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12b2_climate.gd"
+extends "res://scripts/dungeon/12b3_night.gd"
 # ГЛУБИНЫ · РАЗВИТИЕ ГЕРОЯ: очки за уровень → характеристики и умения (окно K), бестиарий, заготовка
 # еженедельных событий. Общие числа и умения — config/progress.tres (ProgressDef), деревья умений классов —
 # config/skills/<класс>.tres (SkillTreeDef). Сами умения (что происходит по клавише) — 12d_skills.gd.

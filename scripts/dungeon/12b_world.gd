@@ -74,6 +74,7 @@ func _hero_save() -> void:
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
+	_night_save(h)
 	# герой (уровень, вещи, умения, внешность) — в общий список героев; задания, карта, места — в этот мир
 	var g := {}
 	var w := {}
@@ -122,6 +123,7 @@ func _hero_load() -> void:
 		day_time = wd.start_time
 		torches = wd.torches_start
 		placed_lights.clear()
+		_night_load({})
 		quests.clear()
 		quest_board.clear()
 		quest_log.clear()
@@ -139,6 +141,7 @@ func _hero_load() -> void:
 	day_time = float(h.get("time", wd.start_time))
 	torches = int(h.get("torches", wd.torches_start))
 	placed_lights = (h.get("placed", []) as Array).duplicate(true)
+	_night_load(h)
 	surf_seen = PackedByteArray()
 	var sn := int(h.get("seen_n", 0))
 	if sn > 0 and String(h.get("seen", "")) != "":
@@ -559,7 +562,8 @@ func _world_end_run(won: bool) -> bool:
 	cave_from = Vector2i(-1, -1)
 	var who := last_hit_by if last_hit_by != "" else "что-то"
 	_back_to_surface()
-	_say("Тебя убил: %s. Очнулась в таверне." % who, 3.0, Color(1.0, 0.6, 0.55))
+	var at_tent := _tent_wake()
+	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else "Тебя убил: %s. Очнулась в таверне.") % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost > 0 or bag > 0:
 		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
 	return true
@@ -2023,7 +2027,7 @@ func _day_tick(delta: float) -> void:
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
-		_log("Темнеет. %s — поставить факел (%d), %s — сложить костёр" % [CFG.key_torch, torches, CFG.key_fire] if night else "Рассвет", Color(0.8, 0.85, 1.0))
+		_log("Темнеет. %s — палатка, %s — костёр, %s — факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches] if night else "Рассвет", Color(0.8, 0.85, 1.0))
 
 var _sun_elev := -999.0
 var _sun_elev_t := 0.0
@@ -2092,7 +2096,6 @@ func _respawn_lights() -> void:
 	for pl: Array in placed_lights:
 		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])))
 
-# отдых у костра: силы полностью; ночью — до утра
 # ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
 var _needs_t := 0.0
 var _needs_shown := ""
@@ -2122,7 +2125,7 @@ func _night_tick(delta: float) -> void:
 	_night_t = wd.night_every * randf_range(0.7, 1.3)
 	var n := 0
 	for e: Dictionary in enemies:
-		if bool(e.get("night", false)):
+		if bool(e.get("night", false)) and not e.has("beast"):
 			n += 1
 	if n >= wd.night_max:
 		return
@@ -2134,7 +2137,7 @@ func _night_tick(delta: float) -> void:
 		var a := randf() * TAU
 		var sp := pp + Vector3(cos(a), 0, sin(a)) * wd.night_dist * randf_range(0.8, 1.2)
 		var c := _cell_of(sp)
-		if not _inb(c.x, c.y) or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or not _reach(c) or surf_props.has(c):
+		if not _inb(c.x, c.y) or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or not _reach(c) or surf_props.has(c) or _in_firelight(sp, 1.0):
 			continue
 		var bad := false
 		for vz: Dictionary in surf_villages:
@@ -2271,24 +2274,6 @@ func _needs_full() -> void:
 	need_cool = 100.0
 	need_rest = 100.0
 	_needs_shown = "-"
-
-func _campfire_rest() -> void:
-	for e: Dictionary in enemies:
-		if is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(player.global_position) < 14.0:
-			_say("Рядом враги — не до отдыха", 2.0)
-			return
-	player_hp = max_hp
-	mana = max_mana
-	stamina = MAX_STAMINA
-	_needs_full()
-	if _is_night():
-		day_time = _cycle().day_start
-		if cave_fade != null:
-			cave_fade.color.a = 1.0
-		_title("Утро", 2.5)
-	else:
-		_say("Отдых у костра: силы восстановлены", 2.0)
-	_hero_save()
 
 # ───── ДЕРЕВНИ И БОССЫ ЗЕМЕЛЬ ─────
 func _village_saved(vi: int) -> bool:
