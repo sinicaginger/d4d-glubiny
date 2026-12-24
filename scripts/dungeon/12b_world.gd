@@ -392,20 +392,24 @@ func _cave_tunnel_tick(delta: float) -> void:
 const EXIT_LEN := 3
 var exit_tun: Dictionary = {}   # base (клетка у старта), dir
 
+func _exit_tunnel_wanted() -> bool:
+	return world_on and not surface and run_floor == 1 and CFG.cave_exit_tunnel
+
 func _exit_tunnel_carve() -> void:
 	exit_tun = {}
-	if not world_on or surface or run_floor != 1 or not CFG.cave_exit_tunnel:
+	if not _exit_tunnel_wanted():
 		return
-	# ищем у старта стену, за которой 3 клетки камня (и камень по бокам) — туда и роем
+	# ищем стену, за которой 3 клетки камня (и камень по бокам), — ближайшую к старту пешком: туда и роем
+	var near := _bfs(start_cell, 99999)
+	var back := _bfs(start_cell, 99999, true)
 	var best := {}
-	var bd := 99.0
-	for yy in range(-4, 5):
-		for xx in range(-4, 5):
-			var b := start_cell + Vector2i(xx, yy)
-			if not _inb(b.x, b.y) or not _walk(b):
-				continue
-			var dd := Vector2(xx, yy).length()
-			if dd >= bd:
+	var bd := 99999
+	for yy in range(1, MAP_H - 1):
+		for xx in range(1, MAP_W - 1):
+			var b := Vector2i(xx, yy)
+			var bi := _idx(xx, yy)
+			var dd := near[bi]
+			if dd < 0 or dd >= bd or back[bi] < 0 or not _walk(b) or pool_map[bi] == 1 or hole_map[bi] == 1:
 				continue
 			for d: Vector2i in N4:
 				var side := Vector2i(d.y, d.x)
