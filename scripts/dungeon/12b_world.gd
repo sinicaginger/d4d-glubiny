@@ -305,7 +305,13 @@ func _explore_tick(delta: float) -> void:
 					surf_found.append("land%d" % zi)
 					_gain_xp(wd.discover_xp * (1 + zi) * 2)
 			_cur_land = zi
-	if not surf_found.has("highway") and not surf_highway.is_empty() and call("_road_high_at", player.global_position.x, player.global_position.z):
+	if not surf_found.has("skyway") and _sw_on(player.global_position):
+		surf_found.append("skyway")
+		var sk := _sw_def()
+		_title(sk.title, 4.0)
+		if sk.text != "":
+			_log(sk.text, Color(0.8, 0.85, 0.95))
+	if not surf_found.has("highway") and not _sw_on(player.global_position) and not surf_highway.is_empty() and call("_road_high_at", player.global_position.x, player.global_position.z):
 		surf_found.append("highway")
 		_title(wd.highway_title, 4.0)
 		if wd.highway_text != "":

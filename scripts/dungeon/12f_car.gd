@@ -263,7 +263,7 @@ func _car_free(c: Vector2i) -> bool:
 func _car_on_ground(p: Vector3, yaw: float) -> Transform3D:
 	var f := Vector3(-sin(yaw), 0, -cos(yaw))
 	var r := Vector3(cos(yaw), 0, -sin(yaw))
-	var h := func(q: Vector3) -> Vector3: return Vector3(q.x, _surf_raw(q.x, q.z), q.z)
+	var h := func(q: Vector3) -> Vector3: return Vector3(q.x, _ground_y(q.x, q.z, p.y), q.z)
 	var a: Vector3 = h.call(p + f * 1.3)
 	var b: Vector3 = h.call(p - f * 1.3)
 	var c: Vector3 = h.call(p + r * 0.8)
@@ -273,13 +273,15 @@ func _car_on_ground(p: Vector3, yaw: float) -> Transform3D:
 	if up.y < 0.0:
 		up = -up
 	var bs := Basis(ff.cross(up).normalized(), up, -ff).orthonormalized()
-	return Transform3D(bs, Vector3(p.x, maxf((a.y + b.y) * 0.5, maxf((c.y + d.y) * 0.5, _surf_raw(p.x, p.z))) + 0.12, p.z))
+	return Transform3D(bs, Vector3(p.x, maxf((a.y + b.y) * 0.5, maxf((c.y + d.y) * 0.5, _ground_y(p.x, p.z, p.y))) + 0.12, p.z))
 
 # ───── ЗЕМЛЯ И ВОДА ПОД КОЛЕСОМ ─────
 
 func _car_surface(p: Vector3, n: Vector3) -> Array:
 	var d := _car_def()
 	var wet := lerpf(1.0, d.in_rain, clampf(_wx_f("rain", 0.0), 0.0, 1.0))
+	if _sw_on(p):
+		return [d.on_highway * wet, 0.45, "highway"]
 	if p.y > _surf_raw(p.x, p.z) + 0.6:
 		return [wet, 1.0, "rock"]   # камень, мост, пол дома
 	if _road_at(p.x, p.z):
@@ -407,7 +409,7 @@ func _car_stand(mid: Vector3, o: Vector3, far: bool) -> Vector3:
 	if not far and not _car_ray(mid, p).is_empty():
 		return Vector3.INF
 	var e := p + o.normalized()
-	if absf(_surf_raw(e.x, e.z) - _surf_raw(p.x, p.z)) > 1.2:
+	if absf(_ground_y(e.x, e.z, p.y) - _ground_y(p.x, p.z, p.y)) > 1.2:
 		return Vector3.INF   # край обрыва
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.36
@@ -544,20 +546,20 @@ func _car_fits(xf: Transform3D, soft: float) -> bool:
 	for x: float in [-0.75, 0.0, 0.75]:
 		for z: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
 			var p := xf * Vector3(x, 0, z)
-			var over := _surf_raw(p.x, p.z) - p.y
+			var over := _ground_y(p.x, p.z, p.y) - p.y
 			if over > 0.22 or (over < -0.45 and x != 0.0) or _car_water(p) > p.y + 0.3:
 				return false
 	# обочина не обрывается
 	for q: Vector3 in [Vector3(-1.9, 0, 0), Vector3(1.9, 0, 0), Vector3(0, 0, -2.8), Vector3(0, 0, 2.8)]:
 		var p := xf * q
-		if _surf_raw(p.x, p.z) < p.y - 1.4 / soft:
+		if _ground_y(p.x, p.z, p.y) < p.y - 1.4 / soft:
 			return false
 	# впереди шесть метров, по которым можно ехать
 	var f := Vector3(-xf.basis.z.x, 0, -xf.basis.z.z).normalized()
-	var h0 := _surf_raw(xf.origin.x + f.x * 1.6, xf.origin.z + f.z * 1.6)
+	var h0 := _ground_y(xf.origin.x + f.x * 1.6, xf.origin.z + f.z * 1.6, xf.origin.y)
 	for i in range(1, 7):
 		var q := xf.origin + f * (1.6 + float(i) * 0.75)
-		var h := _surf_raw(q.x, q.z)
+		var h := _ground_y(q.x, q.z, xf.origin.y)
 		if h - h0 > 0.45 or h0 - h > 0.75 or _car_water(Vector3(q.x, h, q.z)) > h + 0.4:
 			return false
 		h0 = h

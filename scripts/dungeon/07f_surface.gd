@@ -119,7 +119,8 @@ const STAGE_VARS := {
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
 		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
-		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h"],
+		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
+		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h"],
 }
 var _stages := {}
 var _stage_key: Array = []
@@ -234,6 +235,7 @@ func _build_surface() -> void:
 		_surf_wizard_tower()
 		_surf_cave_entrances()
 		_stage("roads", _surf_roads)
+		_sw_under(true)
 		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 		_road_verge()
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
@@ -266,6 +268,7 @@ func _build_surface() -> void:
 		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
 		_surf_crystal()
+	_sw_build()   # хайвей на столбах (07j_skyway.gd, config/skyway.tres)
 	_surf_sky_islands()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	if not mb:
@@ -2110,6 +2113,8 @@ func _surf_sky_islands() -> void:
 				break
 		if not ok:
 			continue
+		if not _sw_free(_cc(c).x, _cc(c).z, 18.0 * wd.island_size):
+			continue
 		placed.append(c)
 		var R: float = rng.randf_range(5.0, 11.0) * wd.island_size
 		var D: float = R * rng.randf_range(1.0, 1.6)   # глубина конуса
@@ -2662,7 +2667,7 @@ func _hot_look_md5(lp: String) -> String:
 	return out
 
 func _hot_dir_files() -> Array:
-	var out := []
+	var out := ["res://config/skyway.tres"] if ResourceLoader.exists("res://config/skyway.tres") else []
 	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/", "res://config/roads/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue

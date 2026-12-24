@@ -158,6 +158,7 @@ func _surf_roads() -> void:
 	var ends := {}   # клетка поиска → точная точка подножия горы
 	for ml: PackedVector2Array in mount_roads:
 		ends[Vector2i((ml[0] / (CELL * 2.0)).floor())] = ml[0]
+	todo.append_array(_sw_make(ag, ends, from))   # концы плит и съездов хайвея (07j_skyway.gd): дороги тянутся и к ним
 	if not high.is_empty():   # от родной деревни — съезд к шоссе; дальше дороги могут начинаться и от него
 		var h0 := high[0]
 		for g4: Vector2i in high:
@@ -191,15 +192,17 @@ func _surf_roads() -> void:
 		for vz: Dictionary in surf_villages:
 			if (vz["gate"] as Vector2i) / 2 == want:
 				nm = vz["name"]
-		_road_link(ag, src, to, want, nm, ends)
-		done.append(to)
+		if _road_link(ag, src, to, want, nm, ends):
+			done.append(to)
 	for ml: PackedVector2Array in mount_roads:
 		_road_add(ml, -1.0, true)
 	_road_close()
 
-# Дорога src → to. Где дорога уже лежит, второй раз не кладём: новая отходит от старой
-func _road_link(ag: AStarGrid2D, src: Vector2i, to: Vector2i, want: Vector2i, nm: String, ends: Dictionary, join := false) -> void:
+# Дорога src → to; false — пути нет. Где дорога уже лежит, второй раз не кладём: новая отходит от старой
+func _road_link(ag: AStarGrid2D, src: Vector2i, to: Vector2i, want: Vector2i, nm: String, ends: Dictionary, join := false) -> bool:
 	var path := ag.get_id_path(src, to)
+	if path.is_empty():
+		return false
 	# join: в конце пути уже есть своя дорога (спуск с горы) — доходим до неё
 	var tail := path.size()
 	while join and tail > 0 and _road_own.has(path[tail - 1]):
@@ -212,7 +215,7 @@ func _road_link(ag: AStarGrid2D, src: Vector2i, to: Vector2i, want: Vector2i, nm
 	for i in range(maxi(0, k0), mini(path.size(), tail + 1)):
 		line.append((Vector2(path[i]) + Vector2(0.5, 0.5)) * CELL * 2.0)
 	if line.is_empty():
-		return
+		return true
 	if k0 >= 0:
 		line[0] = _road_near(line[0])
 	if tail < path.size():
@@ -220,11 +223,12 @@ func _road_link(ag: AStarGrid2D, src: Vector2i, to: Vector2i, want: Vector2i, nm
 	if ends.has(want):
 		line.append(ends[want])
 	if line.size() < 2:
-		return
+		return true
 	var pts := _road_add(line, _wdef().road_curves, false)
 	_road_soften(ag, pts)
 	if nm != "" and _highway_on(line[0]):
 		_road_exits.append({"at": line[0], "dir": pts[mini(40, pts.size() - 1)] - line[0], "name": nm})
+	return true
 
 func _road_soften(ag: AStarGrid2D, pts: PackedVector2Array) -> void:
 	for p: Vector2 in pts:
