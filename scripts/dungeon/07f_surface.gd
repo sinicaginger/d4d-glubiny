@@ -4846,13 +4846,17 @@ func _surf_field_bosses() -> void:
 	var keep_fl := floor_level
 	for zi in zs.size():
 		var z: ZoneDef = zs[zi]
-		if z.boss == "" or not Game.enemy_defs.has(z.boss) or poi_done.has("boss%d" % zi):
+		if z.boss == "" or poi_done.has("boss%d" % zi):
+			continue
+		if not Game.enemy_defs.has(z.boss):
+			push_warning("Босс земли «%s» не появится: врага с id «%s» нет в config/enemies" % [z.title, z.boss])
 			continue
 		var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
 		var c := _land_spot(lerpf(z.from, t1, 0.6), 2.0, 2, _busy_cells(), 24.0)
 		if c.x < 0:
 			c = _land_spot(lerpf(z.from, t1, 0.5), 6.0, 1)   # не нашлось ровного — попроще
 		if c.x < 0:
+			push_warning("Босс «%s» не появится: в земле «%s» не нашлось места" % [z.boss_title, z.title])
 			continue
 		floor_level = maxi(z.level + z.level_span, _land_level(c)) + 1   # чуть сильнее всех вокруг
 		var e := _spawn_enemy(_cc(c), z.boss)
