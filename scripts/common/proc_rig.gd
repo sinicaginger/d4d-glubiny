@@ -143,6 +143,9 @@ func _find_skel(n: Node) -> Skeleton3D:
 var climbing := false
 var on_rope := false   # лезет по верёвке: руки сведены к ней, а не разведены по стене
 var sitting := false   # сидит на земле (игра ставит по X): колени вверх, руки на коленях
+var sneak := 0.0       # крадётся: 0 — в полный рост, 1 — пригнулся (игра ставит сама, game_config «Красться»)
+var sneak_crouch := 0.24   # насколько ниже таз, м
+var sneak_lean := 0.55     # наклон спины вперёд, рад
 var _sit_k := 0.0      # 0 — стоит, 1 — сидит (плавно)
 var _cp := 0.0   # фаза перехватов на стене
 
@@ -218,6 +221,33 @@ func _layers() -> void:
 	else:
 		layers.clip_steps = false
 	_ldt = 0.0
+	if sneak > 0.001 and not climbing and _sit_k <= 0.001:
+		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
+
+# пригнуться поверх любой позы (походка или клип): таз ниже, спина вперёд, голова смотрит прямо, ступни на своих местах
+func _sneak_pose(k: float) -> void:
+	var hips: int = _b["hips"]
+	if hips < 0:
+		return
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
+	var fwd := Vector3(0, 0, 1.0 if front_z else -1.0)
+	var feet: Array[Vector3] = []
+	for leg: Dictionary in _legs:
+		feet.append(skel.get_bone_global_pose(int(leg["foot"])).origin)
+	skel.set_bone_pose_position(hips, skel.get_bone_pose_position(hips) + Vector3(0, -sneak_crouch / sc, 0) * k - fwd * 0.06 / sc * k)
+	var side := Vector3.UP.cross(fwd)
+	for r: Array in [["spine", sneak_lean], ["head", -sneak_lean * 0.8]]:
+		var i: int = _b[r[0]]
+		if i >= 0:
+			var g := skel.get_bone_global_pose(i)
+			var par := skel.get_bone_parent(i)
+			var pb := skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+			skel.set_bone_pose_rotation(i, (pb.inverse() * Basis(side, float(r[1]) * k) * g.basis).orthonormalized().get_rotation_quaternion())
+	_g.clear()
+	for i in skel.get_bone_count():
+		_g[i] = skel.get_bone_global_pose(i)
+	for i in _legs.size():
+		_two_bone(int(_legs[i]["thigh"]), int(_legs[i]["shin"]), int(_legs[i]["foot"]), feet[i], fwd)
 
 func _ray_down(p: Vector3) -> Dictionary:
 	var w := get_world_3d()

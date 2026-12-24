@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мельничный жёрнов"
+ask = "Камень для мельницы в деревне {to}. Разбить его трудно, унести ещё труднее. Лучше бы на колёсах."
+thanks = "На своей спине, такую тяжесть?! Садись, садись. Завтра будет хлеб."
+kg = 32.0
+fragile = 0.15
+wet = 0.0
+gold = 60
+share = 0.7
+size = Vector3(0.75, 0.7, 0.28)
+color = Color(0.55, 0.55, 0.56, 1)
+band = Color(0.4, 0.3, 0.2, 1)

@@ -158,6 +158,17 @@ func _run() -> void:
 			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
 		if float(f.get("to")) < float(f.get("from")):
 			_w("%s: to меньше from — такой находке негде встать" % fn)
+	# грузы
+	print("\n— Грузы config/cargo —")
+	var lost := 0
+	for g: Resource in _load_dir("res://config/cargo/"):
+		var gn := "%s «%s»" % [g.resource_path.get_file(), String(g.get("title"))]
+		print("%s: %s кг, куда: %s%s" % [gn, str(g.get("kg")), String(g.get("to")), "" if bool(g.get("enabled")) else ", ВЫКЛЮЧЕН"])
+		if String(g.get("ask")) == "" and not bool(g.get("lost")):
+			_w("%s: пустая просьба (ask)" % gn)
+		lost += int(bool(g.get("lost")) and bool(g.get("enabled")))
+	if lost > 1:
+		_w("первая посылка (lost) отмечена в %d грузах: в поле ляжет только одна" % lost)
 	# пещеры
 	print("\n— Пещеры config/locations —")
 	var dungeon_biomes := {}
@@ -233,7 +244,7 @@ func _w(t: String) -> void:
 func _busy_keys(cfg: Resource) -> Dictionary:
 	var busy := {"W": "ходьба", "A": "ходьба", "S": "ходьба", "D": "ходьба", "E": "действие", "F": "щит", "G": "бомба", "H": "зелье",
 		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели"}
-	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_sit", "сесть"],
+	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_sit", "сесть"], ["key_sneak", "красться"],
 		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
 	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
 		own.append([h, "хотбар"])

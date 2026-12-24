@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12f_car.gd"
+extends "res://scripts/dungeon/12g_delivery.gd"
 # ВЕРЁВКА: сбросить с обрыва на колышке или закинуть наверх с крюком, спуститься, подняться, раскачаться, забрать.
 # Настройки — config/rope.tres (RopeDef), сама верёвка (точки, падение, вид) — scripts/common/rope_line.gd.
 # Герой на верёвке — груз на натянутой нити: нить огибает край скалы (_rope_hull), дальше последнего изгиба он качается.
@@ -135,7 +135,9 @@ func _rope_scan(p: Vector3, d: Vector3, reach_up: float, reach_down: float) -> D
 			ap.y = _rope_gy(ap.x, ap.z, lip.y + 1.5) + 0.05
 			if ap.y < lip.y - 1.0:
 				return {}
-			return {"ok": true, "up": false, "anchor": ap, "lip": lip, "out": d, "h": h, "why": "", "terrain": true}
+			var free := _rope_ray(p, Vector3(lip.x, maxf(p.y, lip.y + 0.9), lip.z) + d * 0.6).is_empty() \
+					and _rope_ray(p - Vector3(0, 0.5, 0), Vector3(lip.x, maxf(p.y - 0.5, lip.y + 0.4), lip.z) + d * 0.6).is_empty()
+			return {"ok": free, "up": false, "anchor": ap, "lip": lip, "out": d, "h": h, "why": "" if free else "Край загорожен", "terrain": true}
 	return {}
 
 # ломаная вдоль земли от закрепа в сторону out, длиной не меньше len (так лежит верёвка)
