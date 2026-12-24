@@ -4,7 +4,6 @@ extends "res://scripts/dungeon/12f_car.gd"
 # Клеток заправок нет в сохранении: они каждый раз выходят теми же из номера мира. Бак и канистра хранятся у героя.
 
 const FUEL_FILE := "res://config/fuel.tres"
-const FUEL_NEAR := 5.0      # с какого расстояния от середины площадки наливается, м
 
 var stations: Array = []    # {cell, pos, yaw, look}
 var fuel_can := false       # канистра с собой
@@ -44,69 +43,137 @@ func _hero_load() -> void:
 
 # ───── РАССТАНОВКА ─────
 
+# Стоят у дороги и вдоль неё: площадка — у самой обочины ровного прямого куска, лицом к дороге.
 # Каждая следующая — как можно дальше от уже стоящих: по карте расходятся ровно, и до ближайшей везде похожий путь
 func _surf_stations() -> void:
 	stations.clear()
 	var d := _fuel()
 	if not d.enabled:
 		return
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("fuel") + int(surf_loc.get("seed", 1))
 	var homes: Array = [village_cell]
 	for vz: Dictionary in surf_villages:
 		homes.append(vz["cell"])
-	for cv: Dictionary in surf_caves:
-		homes.append(cv["cell"])
-	var edge := maxi(16, int(MAP_W * 0.09))
-	for n in d.stations:
-		var best := Vector2i(-1, -1)
+	var spots := _station_spots(homes, float(d.from_village))
+	var wild := false
+	while stations.size() < d.stations:
+		var best := {}
 		var bs := -INF
-		for t in 500:
-			var c := Vector2i(rng.randi_range(edge, MAP_W - 1 - edge), rng.randi_range(edge, MAP_H - 1 - edge))
-			var turn := rng.randi() % 2
-			if not _reach(c) or not _surf_far(c, homes, float(d.from_village)):
-				continue
-			var lo := INF
-			var hi := -INF
-			var ok := true
-			for dy in range(-5, 6):
-				for dx in range(-5, 6):
-					var q := c + Vector2i(dx, dy)
-					var i := _idx(q.x, q.y)
-					if not _walk(q) or pool_map[i] == 1 or surf_road[i] == 1 or surf_props.has(q) or not _reach(q):
-						ok = false
-						break
-					lo = minf(lo, _fh(q))
-					hi = maxf(hi, _fh(q))
-				if not ok or hi - lo > 2.5:
-					ok = false
-					break
-			if not ok:
-				continue
+		for sp: Dictionary in spots:
 			var far := float(MAP_W) * 0.4
 			for s: Dictionary in stations:
-				far = minf(far, Vector2(c - (s["cell"] as Vector2i)).length())
-			var sc := far - (hi - lo) * 5.0 + float(turn) * 0.01
-			if sc > bs:
+				far = minf(far, Vector2((sp["cell"] as Vector2i) - (s["cell"] as Vector2i)).length())
+			var sc := far - float(sp["rough"]) * 5.0
+			if far >= STATION_APART and sc > bs:
 				bs = sc
-				best = c
-		if best.x < 0:
+				best = sp
+		if best.is_empty():
+			if wild:
+				break
+			wild = true   # у дорог места кончились (или дорог нет) — остальные в чистом поле
+			spots = _station_wild(homes, float(d.from_village))
 			continue
-		_station_put(best, rng.randi() % 2)
-	print("Заправки: ", stations.size())
+		_station_put(best)
+	print("Заправки: ", stations.size(), ", у дороги: ", stations.filter(func(s: Dictionary) -> bool: return bool(s["road"])).size())
 
-func _station_put(c: Vector2i, turn: int) -> void:
-	var p := _cc(c)
-	var h := _surf_raw(p.x, p.z)
-	var size := StationLook.PAD if turn == 0 else Vector2(StationLook.PAD.y, StationLook.PAD.x)
-	var r := Rect2(Vector2(p.x, p.z) - size * 0.5, size)
-	_surf_flatten(r.grow(1.0), h, 7.0)
+const STATION_APART := 26.0   # не ближе друг к другу, клеток
+
+# места у дорог: дорога там идёт прямо вдоль одной из сторон света и почти без уклона
+func _station_spots(homes: Array, away: float) -> Array:
+	var out: Array = []
+	var half := int(StationLook.PAD.x * 0.5 / HM_RES)
+	var off := _wdef().road_width * 0.5 + StationLook.PAD.y * 0.5
+	for pts: PackedVector2Array in surf_road_pts:
+		for i in range(half, pts.size() - half, 3):
+			var a := pts[i - half]
+			var b := pts[i + half]
+			var c := pts[i]
+			var along_x := absf(b.x - a.x) > absf(b.y - a.y)
+			var bend := 0.0
+			var lo := INF
+			var hi := -INF
+			for k in range(-half, half + 1, 4):
+				var q := pts[i + k]
+				bend = maxf(bend, absf(q.y - c.y) if along_x else absf(q.x - c.x))
+				if bend > 1.2:
+					break
+				var h := _surf_raw(q.x, q.y)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+			if bend > 1.2 or hi - lo > 2.2:
+				continue
+			for side: float in [-1.0, 1.0]:
+				# от дороги к середине площадки; −Z заправки смотрит на дорогу
+				var to := Vector2(0, side) if along_x else Vector2(side, 0)
+				var m := c + to * (off + bend * 0.5)
+				var rough := _station_rough(m, along_x, homes, away)
+				if rough < 4.5:
+					out.append({"cell": _cell_of(Vector3(m.x, 0, m.y)), "at": m, "h": (lo + hi) * 0.5, "yaw": atan2(to.x, to.y), "rough": rough + (hi - lo), "road": true})
+	return out
+
+func _station_wild(homes: Array, away: float) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("fuel") + int(surf_loc.get("seed", 1))
+	var edge := maxi(16, int(MAP_W * 0.09))
+	var out: Array = []
+	for t in 500:
+		var p := _cc(Vector2i(rng.randi_range(edge, MAP_W - 1 - edge), rng.randi_range(edge, MAP_H - 1 - edge)))
+		var turn := rng.randi() % 4
+		var rough := _station_rough(Vector2(p.x, p.z), turn % 2 == 0, homes, away)
+		if rough < 3.2:
+			out.append({"cell": _cell_of(p), "at": Vector2(p.x, p.z), "h": _surf_raw(p.x, p.z), "yaw": float(turn) * PI * 0.5, "rough": rough, "road": false})
+	return out
+
+func _station_rect(m: Vector2, along_x: bool) -> Rect2:
+	var size := StationLook.PAD if along_x else Vector2(StationLook.PAD.y, StationLook.PAD.x)
+	return Rect2(m - size * 0.5, size)
+
+# перепад земли под площадкой, м; INF — занято, вода, обрыв или слишком близко к деревне
+func _station_rough(m: Vector2, along_x: bool, homes: Array, away: float) -> float:
+	var r := _station_rect(m, along_x).grow(1.0)
+	var c0 := Vector2i((r.position / CELL).floor())
+	var c1 := Vector2i((r.end / CELL).floor())
+	if c0.x < 12 or c0.y < 12 or c1.x > MAP_W - 13 or c1.y > MAP_H - 13 or not _surf_far(_cell_of(Vector3(m.x, 0, m.y)), homes, away):
+		return INF
+	for cv: Dictionary in surf_caves:   # вход в пещеру не загораживаем
+		if r.grow(8.0).has_point((Vector2(cv["cell"] as Vector2i) + Vector2(0.5, 0.5)) * CELL):
+			return INF
+	var road := _station_rect(m, along_x).grow(-1.5)
+	var lo := INF
+	var hi := -INF
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			var q := Vector2i(x, y)
+			if not _walk(q) or pool_map[_idx(x, y)] == 1 or surf_props.has(q) or not _reach(q):
+				return INF
+			if surf_road[_idx(x, y)] == 1 and road.has_point((Vector2(q) + Vector2(0.5, 0.5)) * CELL):
+				return INF   # поперёк площадки идёт другая дорога
+			lo = minf(lo, _fh(q))
+			hi = maxf(hi, _fh(q))
+	return hi - lo
+
+func _station_put(sp: Dictionary) -> void:
+	var m: Vector2 = sp["at"]
+	var h: float = sp["h"]
+	var yaw: float = sp["yaw"]
+	var r := _station_rect(m, absf(sin(yaw)) < 0.5)
+	var flat := r.grow(1.0)
+	if bool(sp["road"]):   # дорога у площадки — вровень с ней
+		var to := Vector2(sin(yaw), cos(yaw)) * (_wdef().road_width + 1.5)
+		flat = flat.merge(Rect2(flat.position - to, flat.size))
+	_surf_flatten(flat, h, 8.0)
 	_surf_cut.append(r.grow(-0.2))
-	for dy in range(-3, 4):
-		for dx in range(-3, 4):
-			surf_props[c + Vector2i(dx, dy)] = "fuel"
-	stations.append({"cell": c, "pos": Vector3(p.x, h, p.z), "yaw": float(turn) * PI * 0.5, "look": null})
-	surf_marks.append({"cell": c, "kind": "fuel", "always": _fuel().on_map})
+	var c0 := Vector2i((r.position / CELL).floor())
+	var c1 := Vector2i((r.end / CELL).floor())
+	for y in range(c0.y, c1.y + 1):
+		for x in range(c0.x, c1.x + 1):
+			surf_props[Vector2i(x, y)] = "fuel"
+	stations.append({"cell": sp["cell"], "pos": Vector3(m.x, h, m.y), "yaw": yaw, "look": null, "road": sp["road"]})
+	surf_marks.append({"cell": sp["cell"], "kind": "fuel", "always": _fuel().on_map})
+
+# точка под навесом, где наливается бензин
+func _station_near(s: Dictionary, p: Vector3) -> bool:
+	var o := (p - (s["pos"] as Vector3)).rotated(Vector3.UP, -float(s["yaw"]))
+	return absf(o.y) < 3.0 and StationLook.PUMPS.has_point(Vector2(o.x, o.z))
 
 func _surf_stations_build() -> void:
 	var d := _fuel()
@@ -120,7 +187,7 @@ func _surf_stations_build() -> void:
 			var lk := StationLook.new()
 			world_root.add_child(lk)
 			lk.global_transform = xf
-			lk.build(_car_real(), d.sign_text, d.light)
+			lk.build(_car_real(), d)
 			s["look"] = lk
 		var body := StaticBody3D.new()
 		world_root.add_child(body)
@@ -133,7 +200,9 @@ func _surf_stations_build() -> void:
 			cs.position = q[0]
 			body.add_child(cs)
 		if d.can > 0.0:
-			interacts.append({"kind": "fuel", "pos": (s["pos"] as Vector3) + Vector3(0, 1.0, 0)})
+			for z: float in StationLook.ROWS:
+				for x: float in [-2.2, 2.2]:
+					interacts.append({"kind": "fuel", "pos": xf * Vector3(x, 1.0, z)})
 
 # ───── КАНИСТРА ─────
 
@@ -214,8 +283,7 @@ func _fuel_station(d: FuelDef, delta: float) -> void:
 	var here := false
 	if _car_gas < 1.0 and absf(car.speed) < 1.5:
 		for s: Dictionary in stations:
-			var o := car.global_position - (s["pos"] as Vector3)
-			if absf(o.y) < 3.0 and Vector2(o.x, o.z).length() < FUEL_NEAR:
+			if _station_near(s, car.global_position):
 				here = true
 	if here and d.price > 0 and int(sv.get("gold", 0)) <= 0 and _fuel_paid <= 0.0:
 		if not _fuel_fill:
@@ -299,9 +367,9 @@ func _car_frame(delta: float) -> void:
 			continue
 		var lk: StationLook = s["look"]
 		if lk.real != _car_real():
-			lk.build(_car_real(), _fuel().sign_text, _fuel().light)
-		if lk.lamp != null:
-			lk.lamp.visible = night and _fuel().light > 0.0
+			lk.build(_car_real(), _fuel())
+		for l: OmniLight3D in lk.lamps:
+			l.visible = night and _fuel().light > 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(FUEL_FILE):
 		return
 	var md := FileAccess.get_md5(FUEL_FILE)
@@ -309,5 +377,8 @@ func _car_frame(delta: float) -> void:
 		var nd := ResourceLoader.load(FUEL_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as FuelDef
 		if nd != null:
 			_fuel_d = nd
+			for s: Dictionary in stations:
+				if is_instance_valid(s["look"]):
+					(s["look"] as StationLook).build(_car_real(), nd)
 			_log("Бензин: новые настройки (сколько заправок — после F9)", Color(1.0, 0.85, 0.6))
 	_fuel_md = md
