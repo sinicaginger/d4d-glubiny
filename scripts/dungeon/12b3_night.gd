@@ -253,6 +253,7 @@ func _sleep_pass() -> void:
 	stamina = MAX_STAMINA
 	if not tent_at.is_empty():
 		tent_at[4] = true
+		set("_shelter_last", -1)   # очнётся здесь, а не в приюте, где спал раньше (12i_shelters.gd)
 
 func _sleep_end() -> void:
 	if scr != "sleep":
@@ -526,6 +527,13 @@ func _beasts_tick(delta: float) -> void:
 			e["home"] = Vector3(pp.x, en.global_position.y, pp.z)
 			e["wander"] = e["home"]
 			e["wander_t"] = 1.0
+			# упёрся в скалу и не приближается — уходит, придёт с другой стороны
+			e["far_t"] = float(e.get("far_t", 0.0)) + delta
+			if float(e["far_t"]) > 6.0:
+				e["far_t"] = 0.0
+				if d > float(e.get("far_d", 999.0)) - 1.0 and not _in_firelight(pp, 3.0) and not (cam != null and cam.is_position_in_frustum(en.global_position) and _los(en.global_position + Vector3(0, 1, 0), pp)):
+					e["gone"] = true
+				e["far_d"] = d
 			# днём враг не замечает того, кто подошёл со спины; ночной охотник замечает и так
 			if float(e["think"]) <= 0.1 and d < float(e["sight"]) and _los(en.global_position + Vector3(0, 1, 0), pp):
 				e["aggro"] = true
@@ -570,6 +578,23 @@ func _beast_pick(c: Vector2i, any: bool) -> NightMobDef:
 		if r <= 0.0:
 			return nd
 	return null
+
+# незаметно перебраться за спину героя, на r м: когда дорогу перегородила скала. false — встать негде
+func _beast_slip(e: Dictionary, r: float) -> bool:
+	var pp := player.global_position
+	var back := Vector3(cam.global_basis.z.x, 0, cam.global_basis.z.z).normalized() if cam != null else Vector3.BACK
+	for tr in 12:
+		var sp := pp + back.rotated(Vector3.UP, randf_range(-1.1, 1.1)) * r * randf_range(0.9, 1.2)
+		var c := _cell_of(sp)
+		if not _inb(c.x, c.y) or not _walk(c) or not _reach(c) or pool_map[_idx(c.x, c.y)] == 1 or surf_props.has(c):
+			continue
+		sp.y = _surf_h(sp)
+		if absf(sp.y - pp.y) > 3.0 or _in_firelight(sp, 0.5) or not _free_at(sp, float(e["rad"])):
+			continue
+		(e["node"] as Node3D).global_position = Vector3(sp.x, sp.y + float(e["y"]), sp.z)
+		e["gy"] = sp.y
+		return true
+	return false
 
 # короткое имя земли — из имени файла: 01_home.tres → home
 func _land_name(z: ZoneDef) -> String:

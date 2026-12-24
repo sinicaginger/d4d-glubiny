@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лампа для вышки"
+ask = "На вышке давно темно. Поставь туда лампу, пусть кто-нибудь в ночи увидит, что тут живут."
+thanks = "Лампа разгорелась. Теперь её видно издалека."
+thanks_bad = "Стекло треснуло, но лампа горит."
+to = "tower"
+kg = 7.0
+fragile = 2.6
+wet = 2.0
+gold = 35
+share = 0.6
+size = Vector3(0.4, 0.55, 0.4)
+color = Color(0.3, 0.32, 0.36, 1)
+band = Color(0.8, 0.65, 0.3, 1)
+glow = Color(0.7, 0.45, 0.12, 1)

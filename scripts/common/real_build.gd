@@ -43,6 +43,7 @@ func _part(p: Array) -> void:
 		"house": _house(p[1])
 		"mill": _mill(p[1], p[2], p[3], p[4], p[5], p[6])
 		"wizard": _wizard(p[1], p[2], p[3], p[4], p[5])
+		"strut": _strut(p[1], p[2], p[3], p[4], p[5])
 		"pyramid": _pyramid(p[1], p[2], p[3], p[4])
 		"column": _column(p[1], p[2], p[3], p[4], p[5])
 		"barrel": _barrel(p[1])
@@ -302,6 +303,13 @@ func _house(h: Dictionary) -> void:
 	_box(Vector3(x0 + 0.05, top - 0.03, z0 + 0.05), Vector3(x1 - 0.05, top + 0.05, z1 - 0.05), under, "wood", Transform3D.IDENTITY, 0.0)
 
 # брус от a до b: высота hh, толщина th вдоль n
+# прямой прут или балка от точки до точки
+func _strut(a: Vector3, b: Vector3, t: float, col: Color, kind: String) -> void:
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	var ln := a.distance_to(b)
+	_box(Vector3(-t * 0.5, 0, -t * 0.5), Vector3(t * 0.5, ln, t * 0.5), col, kind, Transform3D(Basis(x, y, x.cross(y)), a))
+
 func _beam(a: Vector3, b: Vector3, hh: float, th: float, n: Vector3, col: Color) -> void:
 	var x := (b - a).normalized()
 	var y := n.cross(x).normalized()

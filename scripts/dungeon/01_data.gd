@@ -12,6 +12,7 @@ var CLASSES: Array = Game.classes
 var BIOMES: Dictionary = Game.biomes
 var CFG: GameConfig = Game.cfg
 const LevelFile = preload("res://scripts/data/level_file.gd")
+const SEE_MASK := 0xFFFFFFFF ^ 64   # лучи взгляда, камеры и стрел: всё, кроме сетчатых заборов (слой 7, CAP_FENCE в 12e2_captured.gd)
 const CELL := 2.0
 var MAP_W := 64   # клеток по X (подземелье 64; надмир — world.tres size_cells)
 var MAP_H := 64

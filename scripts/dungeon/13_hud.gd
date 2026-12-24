@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12f_car.gd"
+extends "res://scripts/dungeon/12i_shelters.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -507,7 +507,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find":   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "shelter" or ik == "captured" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres → on_map
 			continue
@@ -526,11 +526,21 @@ func _draw_map(s: Vector2) -> void:
 				continue
 			var sd := Vector2(dd.y, -dd.x) * maxf(2.5, cell_px * 0.7)
 			overlay.draw_line(pc2 - sd, pc2 + sd, CFG.climb_glow_color, maxf(2.0, cell_px * 0.35))
+	if _rope_def().on_map:
+		# повешенные верёвки: чёрточка от закрепа вниз по склону
+		for rp: RopeLine in ropes:
+			if not is_instance_valid(rp):
+				continue
+			var ra := origin + Vector2(rp.anchor.x, rp.anchor.z) / CELL * cell_px
+			if clip.has_point(ra) and (big_map or ra.distance_to(clip.get_center()) < clip.size.x * 0.48):
+				var rb := ra + Vector2(rp.out.x, rp.out.z) * maxf(6.0, cell_px * 2.0)
+				overlay.draw_line(ra, rb, _rope_def().color, 2.0)
+				overlay.draw_circle(ra, 2.5, _rope_def().color)
 	if surface:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		for mk: Dictionary in surf_marks:
 			var mc: Vector2i = mk["cell"]
-			if explored[_idx(mc.x, mc.y)] == 0 and not (mk.has("find") and _find_near_map(mk["find"])):
+			if explored[_idx(mc.x, mc.y)] == 0 and not (mk.has("find") and _find_near_map(mk["find"])) and not bool(mk.get("always", false)):
 				continue
 			var p3 := origin + (Vector2(mc) + Vector2(0.5, 0.5)) * cell_px
 			if not clip.has_point(p3) or (not big_map and p3.distance_to(clip.get_center()) > clip.size.x * 0.5):
@@ -542,6 +552,12 @@ func _draw_map(s: Vector2) -> void:
 				mkk = _find_icon(mk["find"])
 				if mkk == "":
 					continue
+			if mkk == "captured" and done:
+				mkk = "freed"
+				done = false
+			if mkk == "shelter":
+				done = not _shelter_lit(int(mk["vi"]))
+				r3 *= 1.3   # сюда идут — виднее остальных
 			if mkk == "village" and not _village_saved(int(mk["village"])):
 				done = true
 			_map_icon(p3, mkk, r3, done)
@@ -564,6 +580,7 @@ func _draw_map(s: Vector2) -> void:
 		var pr := maxf(6.0, cell_px * 2.0) * (1.0 + 0.2 * sin(_t * 4.0))
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(0, 0, 0, 0.7), 4.0)
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(1.0, 0.85, 0.3), 2.0)
+	_delivery_map(origin, cell_px, clip)   # путь и место, куда нести груз (12g)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
 	if not big_map and _map_sil and CFG.minimap_ring.a > 0.01 and CFG.minimap_ring_width > 0.0:
 		overlay.draw_arc(clip.get_center(), clip.size.x * 0.5 - CFG.minimap_ring_width * 0.5, 0.0, TAU, 96, CFG.minimap_ring, CFG.minimap_ring_width, true)
@@ -588,6 +605,8 @@ const MAP_ICONS := {
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
 	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
+	"post": ["Почта: грузы", Color(0.5, 0.85, 1.0)], "cargo": ["Груз", Color(1.0, 0.8, 0.35)],
+	"shelter": ["Приют", Color(1.0, 0.62, 0.3)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
@@ -595,7 +614,9 @@ const MAP_ICONS := {
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
 	"f_stones": ["Поющие камни", Color(1.0, 0.8, 0.35)], "f_sleeper": ["Спящий валун", Color(0.72, 0.7, 0.66)],
+	"captured": ["Захваченное место", Color(0.95, 0.35, 0.75)], "freed": ["Вольное место", Color(1.0, 0.85, 0.4)],
 	"f_camp": ["Привал странника", Color(1.0, 0.65, 0.35)], "f_star": ["Упавшая звезда", Color(1.0, 0.95, 0.5)],
+	"f_view": ["Обзорное место", Color(0.95, 0.9, 0.75)], "f_spring": ["Источник", Color(0.45, 0.95, 0.9)],
 }
 const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
 var _icons_seen := {}
@@ -618,6 +639,28 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
 			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"post":   # конверт
+			overlay.draw_rect(Rect2(p - Vector2(r * 1.2, r * 0.9), Vector2(r * 2.4, r * 1.8)), ol)
+			overlay.draw_rect(Rect2(p - Vector2(r, r * 0.7), Vector2(r * 2.0, r * 1.4)), col)
+			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.7), p + Vector2(0, r * 0.15), p + Vector2(r, -r * 0.7)]), ol, maxf(1.0, r * 0.22))
+			return
+		"shelter":   # домик с мачтой и флагом; огонь ещё не горит — домик пустой внутри
+			var fc: Color = MAP_ICONS[k][1]
+			for w: float in [maxf(3.0, r * 0.6), maxf(1.2, r * 0.25)]:
+				overlay.draw_line(p + Vector2(-r * 0.7, r), p + Vector2(-r * 0.7, -r * 1.5), ol if w > r * 0.3 else fc, w)
+			overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.7, -r * 1.8), p + Vector2(r * 1.0, -r * 1.05), p + Vector2(-r * 0.7, -r * 0.3)]), ol)
+			overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.6, -r * 1.45), p + Vector2(r * 0.5, -r * 1.05), p + Vector2(-r * 0.6, -r * 0.65)]), fc)
+			overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.85, r * 1.25), p + Vector2(r * 0.35, -r * 0.55), p + Vector2(r * 1.55, r * 1.25)]), ol)
+			overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.4, r * 1.0), p + Vector2(r * 0.35, -r * 0.15), p + Vector2(r * 1.1, r * 1.0)]), fc)
+			if done:
+				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.05, r * 0.82), p + Vector2(r * 0.35, r * 0.2), p + Vector2(r * 0.75, r * 0.82)]), Color(0.12, 0.1, 0.1))
+			return
+		"cargo":   # ящик с ремнями крест-накрест
+			overlay.draw_rect(Rect2(p - Vector2(r * 1.1, r * 1.1), Vector2(r * 2.2, r * 2.2)), ol)
+			overlay.draw_rect(Rect2(p - Vector2(r * 0.85, r * 0.85), Vector2(r * 1.7, r * 1.7)), col)
+			overlay.draw_line(p + Vector2(0, -r * 0.85), p + Vector2(0, r * 0.85), ol, maxf(1.0, r * 0.22))
+			overlay.draw_line(p + Vector2(-r * 0.85, 0), p + Vector2(r * 0.85, 0), ol, maxf(1.0, r * 0.22))
 			return
 		"plant":   # цветок-ромбик
 			r *= 0.7
@@ -660,6 +703,15 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			return
 		"tower":
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.3), p + Vector2(r, r), p + Vector2(-r, r)])
+		"captured", "freed":   # вышка с глазом
+			for q3: Vector2 in [Vector2(-0.7, 1.1), Vector2(0.7, 1.1)]:
+				overlay.draw_line(p + Vector2(0, -r * 0.4), p + q3 * r, ol, maxf(3.0, r * 0.6))
+				overlay.draw_line(p + Vector2(0, -r * 0.4), p + q3 * r, col, maxf(1.5, r * 0.28))
+			overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.75, ol)
+			overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.55, col)
+			if kind == "captured":
+				overlay.draw_circle(p + Vector2(0, -r * 0.6), r * 0.22, ol)
+			return
 		"find":   # вопрос
 			overlay.draw_circle(p, r * 1.1, ol)
 			var fnt := ThemeDB.fallback_font
@@ -718,12 +770,17 @@ func _map_mark_name(mk: Dictionary) -> String:
 				if cv["cell"] == mk["cell"] and cv.has("it"):
 					var lc: Dictionary = (cv["it"] as Dictionary).get("loc", {})
 					return "%s · ур. %d" % [String(lc.get("name", "Пещера")), _land_level(mk["cell"])]
+		"shelter":
+			return _dlv_village(int(mk["vi"]))
 		"boss":
 			return "Босс · ур. %d" % _land_level(mk["cell"])
 		"find":
 			return ((mk["find"] as Dictionary)["def"] as FindDef).title if _find_known(mk["find"]) else ""
 		"wtower":
 			return "Башня колдуна"
+		"captured":
+			var cp: Dictionary = mk["captured"]
+			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title
 	return ""
 
 # легенда большой карты: только то, что на ней уже встречалось

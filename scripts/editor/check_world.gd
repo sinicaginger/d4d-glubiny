@@ -173,6 +173,30 @@ func _run() -> void:
 		for bi: String in nm.get("biomes"):
 			if not bids.has(bi):
 				_e("%s: нет ни биома, ни земли «%s» (config/surface_biomes, config/zones)" % [nn, bi])
+	print("\n— Захваченные места config/captured —")
+	for f: Resource in _load_dir("res://config/captured/"):
+		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
+		print("%s: %d шт., от деревни %d–%d м%s" % [fn, int(f.get("count")), int(f.get("home_from")), int(f.get("home_to")), "" if bool(f.get("enabled")) else ", ВЫКЛЮЧЕНО"])
+		for k: String in ["watcher_enemy", "guard_enemy"]:
+			if not ids.has(String(f.get(k))):
+				_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get(k))])
+		if float(f.get("home_to")) < float(f.get("home_from")):
+			_w("%s: home_to меньше home_from" % fn)
+	# грузы
+	print("\n— Грузы config/cargo —")
+	var lost := 0
+	for g: Resource in _load_dir("res://config/cargo/"):
+		var gn := "%s «%s»" % [g.resource_path.get_file(), String(g.get("title"))]
+		print("%s: %s кг, куда: %s%s" % [gn, str(g.get("kg")), String(g.get("to")), "" if bool(g.get("enabled")) else ", ВЫКЛЮЧЕН"])
+		if String(g.get("ask")) == "" and not bool(g.get("lost")):
+			_w("%s: пустая просьба (ask)" % gn)
+		lost += int(bool(g.get("lost")) and bool(g.get("enabled")))
+	if lost > 1:
+		_w("первая посылка (lost) отмечена в %d грузах: в поле ляжет только одна" % lost)
+	# приюты
+	print("\n— Приюты config/shelters —")
+	for h: Resource in _load_dir("res://config/shelters/"):
+		print("%s «%s», живёт: %s%s" % [h.resource_path.get_file(), String(h.get("title")), String(h.get("keeper")), "" if bool(h.get("enabled")) else ", ВЫКЛЮЧЕН"])
 	# пещеры
 	print("\n— Пещеры config/locations —")
 	var dungeon_biomes := {}

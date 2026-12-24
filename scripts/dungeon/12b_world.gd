@@ -70,8 +70,8 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "umb": _umb_given, "pet_given": _pet_given,
-		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n,
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "pet_given": _pet_given,
+		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "stories": _story_save(),
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
 	_night_save(h)
@@ -124,6 +124,7 @@ func _hero_load() -> void:
 		torches = wd.torches_start
 		placed_lights.clear()
 		_night_load({})
+		set("placed_ropes", [])
 		quests.clear()
 		quest_board.clear()
 		quest_log.clear()
@@ -142,6 +143,7 @@ func _hero_load() -> void:
 	torches = int(h.get("torches", wd.torches_start))
 	placed_lights = (h.get("placed", []) as Array).duplicate(true)
 	_night_load(h)
+	set("placed_ropes", (h.get("placed_ropes", []) as Array).duplicate(true))
 	surf_seen = PackedByteArray()
 	var sn := int(h.get("seen_n", 0))
 	if sn > 0 and String(h.get("seen", "")) != "":
@@ -149,8 +151,7 @@ func _hero_load() -> void:
 	quests = (h.get("quests", []) as Array).duplicate(true)
 	quest_board = (h.get("board", []) as Array).duplicate(true)
 	quest_log = (h.get("quest_log", []) as Array).duplicate(true)
-	story_i = int(h.get("story", 0))
-	story_n = int(h.get("story_n", 0))
+	_story_load(h)
 	if full:
 		_hero_load_end(g)
 
@@ -178,6 +179,7 @@ func _hero_load_self(h: Dictionary) -> void:
 		if RELICS.has(rid):
 			_apply_relic(rid)
 	_umb_given = bool(h.get("umb", false))
+	set("_rope_given", bool(h.get("ropes_given", false)))
 	_pet_given = bool(h.get("pet_given", false))
 	need_warm = float(h.get("warm", 100.0))
 	need_cool = float(h.get("cool", 100.0))
@@ -206,6 +208,7 @@ func _world_begin() -> void:
 		if not has_u and _add_to_inv(_make_umbrella()):
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
+	call("_rope_give")   # верёвки (config/rope.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
 	if CFG.pet_on and CFG.pet_start and not _pet_given:
 		var has_p := not (equip.get("pet", {}) as Dictionary).is_empty()
@@ -686,6 +689,9 @@ func _quest_name0(q: Dictionary) -> String:
 	return "?"
 
 func _quest_desc(q: Dictionary) -> String:
+	var said := _story_say(q)
+	if said != "" and String(q["kind"]) != "gather":
+		return said
 	match String(q["kind"]):
 		"hunt": return "Расплодились %s: нападают на путников и скот. Убей %d — и дороги станут спокойнее." % [_enemy_title(q["mob"]).to_lower(), int(q["need"])]
 		"gather":
@@ -700,6 +706,8 @@ func _quest_desc(q: Dictionary) -> String:
 						if Game.enemy_defs.has(e):
 							names.append(_enemy_title(e).to_lower())
 					where += (" " if where != "" else "") + "Бывает у врагов: " + ", ".join(names) + "."
+			if said != "":
+				return "%s\n%s" % [said, where]
 			return "Нужно %d шт.: %s. %s\nПринеси в таверну любой деревни — заберут из сумки." % [int(q["need"]), _mat_title(String(q["mat"])).to_lower(), where]
 		"clear": return "В пещере «%s» неспокойно. Пройди её до самого конца." % String(q["title"])
 		"delve": return "Говорят, в «%s» есть глубокие ходы. Спустись хотя бы до этажа %d." % [String(q["title"]), int(q["need"])]
@@ -1082,6 +1090,9 @@ func _quest_hud() -> void:
 	if not hud_ui.has_method("set_quest_list"):
 		return
 	var secs: Array = []
+	var ds: Dictionary = call("_delivery_section")   # груз на спине (12g)
+	if not ds.is_empty():
+		secs.append(ds)
 	var ss := _story_section()
 	if not ss.is_empty():
 		secs.append(ss)
@@ -1128,6 +1139,10 @@ func _npc_of_role(role: String) -> Dictionary:
 
 func _fill_npc_board() -> void:
 	var wd := _wdef()
+	# историю сменили: дела, каких этот житель больше не поручает, с доски уходят (взятые остаются)
+	quest_board = quest_board.filter(func(q: Dictionary) -> bool:
+		var by := _npc_by_id(String(q.get("npc", "")))
+		return by.is_empty() or (by["kinds"] as Array).has(String(q["kind"])))
 	# старые задания с доски — тому, кто такие даёт (или убрать)
 	for q: Dictionary in quest_board.duplicate():
 		if not q.has("npc"):
@@ -1356,9 +1371,9 @@ func _talk_step(st: String) -> void:
 	var n := _npc_by_id(_talk_npc_id)
 	match st:
 		"hello":
-			talk_ui.say(_talk_who(), String(n.get("hello", "")) if String(n.get("hello", "")) != "" else wd.npc_ask)
+			talk_ui.say(_talk_who(), _npc_hello(n) if _npc_hello(n) != "" else wd.npc_ask)
 		"done":
-			talk_ui.say(_talk_who(), wd.npc_done)
+			talk_ui.say(_talk_who(), _story().say_done if _story() != null and _story().enabled and _story().say_done != "" else wd.npc_done)
 		"ask":
 			# пока не сдано прежнее задание этого жителя (или руки заняты — лимит взятых) — новых не даёт
 			if quests.any(func(q: Dictionary) -> bool: return String(q.get("npc", "")) == _talk_npc_id) or quests.size() >= wd.quests_active:
@@ -1453,7 +1468,7 @@ func _refresh_smith() -> void:
 	sr["text"] = String(sr["text"]).trim_prefix("Кузнец: ")
 	_tavern_actions.append(["smith", {}])
 	tavern_ui.show_tavern("%s, %s" % [_smith_npc["name"], _smith_npc["title"]],
-		"«%s»  ·  золото %d" % [String(_smith_npc.get("hello", "")), int(sv.get("gold", 0))], "", [sr])
+		"«%s»  ·  золото %d" % [_npc_hello(_smith_npc), int(sv.get("gold", 0))], "", [sr])
 
 # жители смотрят на героя, когда он рядом
 var _npc_t := 0.0
@@ -1512,7 +1527,7 @@ func _refresh_tavern(tab := "") -> void:
 	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
 	var kp := _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
-		info = "«%s»  ·  %s" % [String(kp["hello"]), info]
+		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
 		tavern_ui.show_tavern("%s, %s" % [kp["name"], kp["title"]], info, rest, rows)
 	else:
 		tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
@@ -1683,8 +1698,8 @@ func _refresh_quests(keep := false) -> void:
 		info += " · больше взять нельзя: сдай или брось одно из взятых"
 	if not here:
 		info += " · брать и сдавать — у жителей деревни" if not village_npcs.is_empty() else " · брать и сдавать — у доски заданий в деревне"
-	elif not nn.is_empty() and String(nn.get("hello", "")) != "" and _quest_tab == 0:
-		info = "«%s»  ·  %s" % [String(nn["hello"]), info]
+	elif not nn.is_empty() and _npc_hello(nn) != "" and _quest_tab == 0:
+		info = "«%s»  ·  %s" % [_npc_hello(nn), info]
 	quest_ui.show_quests(_quest_tab, rows, info, keep)
 
 func _quest_action(what: String, i: int) -> void:
@@ -1741,6 +1756,7 @@ func _world_tick(delta: float) -> void:
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	call("_finds_tick", delta)
+	call("_captured_tick", delta)
 	call("_goals_tick", delta)
 	_day_tick(delta)
 	_weather_tick(delta)
@@ -1892,6 +1908,7 @@ func _atmo_target() -> Dictionary:
 		out["sky"] = (out["sky"] as Color) * _wx_c("sky_tint")
 		out["lm"] = float(out["lm"]) * _wx_f("light_mul", 1.0)
 		out["cloud"] = _wx_c("cloud_tint")
+	_cap_gloom(out)   # рядом с работающей вышкой серо (12e2_captured.gd)
 	return out
 
 # пишет значение суток в окружение/солнце. Если с прошлого кадра его поменяли руками (инспектор Remote
@@ -2554,9 +2571,61 @@ var _story_cell := Vector2i(-1, -1)   # куда идти — кольцо на 
 var _story_last := -1
 
 func _story() -> StoryDef:
-	if _story_res == null and ResourceLoader.exists("res://config/story.tres"):
-		_story_res = load("res://config/story.tres") as StoryDef
+	if _story_res == null:
+		_story_res = _wdef().story
+		if _story_res == null and ResourceLoader.exists("res://config/story.tres"):
+			_story_res = load("res://config/story.tres") as StoryDef
 	return _story_res
+
+# имя истории для сохранения: у каждой свой прогресс
+func _story_id() -> String:
+	return _story().resource_path.get_file().get_basename() if _story() != null else "story"
+
+var _story_all := {}      # прогресс всех историй героя: имя → [шаг, сколько сделано]
+
+func _story_load(h: Dictionary) -> void:
+	_story_all = (h.get("stories", {}) as Dictionary).duplicate(true)
+	if h.has("story"):   # до появления второй истории шаг относился к прежней
+		_story_all[String(h.get("story_id", "story"))] = [int(h["story"]), int(h.get("story_n", 0))]
+	var me: Array = _story_all.get(_story_id(), [0, 0])
+	story_i = int(me[0])
+	story_n = int(me[1])
+	_story_shown = -1
+
+func _story_save() -> Dictionary:
+	_story_all[_story_id()] = [story_i, story_n]
+	return _story_all.duplicate(true)
+
+# житель в этой истории (нет записи — null, всё как в NPC_ROLES)
+func _story_npc(role: String) -> StoryNpcDef:
+	var d := _story()
+	if d != null and d.enabled:
+		for n: StoryNpcDef in d.npcs:
+			if n != null and n.role == role:
+				return n
+	return null
+
+func _npc_hello(n: Dictionary) -> String:
+	var s := _story_npc(String(n.get("role", "")))
+	if s != null:
+		if s.hello_free != "" and int(call("_cap_freed")) > 0:
+			return s.hello_free
+		if s.hello != "":
+			return s.hello
+	return String(n.get("hello", ""))
+
+func _npc_kinds(role: String, was: Array) -> Array:
+	var s := _story_npc(role)
+	return Array(s.gives) if s != null and not s.gives.is_empty() else was
+
+# слова просьбы из истории; пусто — прежние
+func _story_say(q: Dictionary) -> String:
+	var d := _story()
+	if d == null or not d.enabled:
+		return ""
+	var t := String({"hunt": d.say_hunt, "gather": d.say_gather, "clear": d.say_clear, "delve": d.say_delve}.get(String(q["kind"]), ""))
+	return t.format({"count": int(q.get("need", 1)), "mob": _enemy_title(String(q["mob"])).to_lower() if q.has("mob") else "",
+		"item": _mat_title(String(q["mat"])).to_lower() if q.has("mat") else "", "cave": String(q.get("title", ""))})
 
 func _story_step() -> StoryStepDef:
 	var d := _story()
@@ -2575,6 +2644,7 @@ func _story_event(kind: int, what := "", n := 1) -> void:
 
 func _story_have(s: StoryStepDef) -> int:
 	match s.kind:
+		12: return int(call("_cap_freed"))
 		2: return _mat_count(s.target)
 		8: return level
 		9:
@@ -2633,6 +2703,11 @@ func _story_check() -> void:
 		story_n = 0
 		_quest_hud()
 		return
+	if world_on and surface and _story_have(s) < _story_need(s) and bool(call("_story_cant", s)):   # в этом мире такого нет — шаг пропускается
+		story_i += 1
+		story_n = 0
+		_quest_hud()
+		return
 	if not skip and _story_have(s) < _story_need(s):
 		return
 	_log("✔ %s" % _story_fmt(s.title), Color(0.7, 1.0, 0.7))
@@ -2678,10 +2753,11 @@ func _story_tick(delta: float) -> void:
 			var sn := _npc_of_role(s.target)
 			if not sn.is_empty():
 				cells.append(_cell_of(sn["pos"]))
-		5, 6, 7, 9:
-			var mk := s.target if s.kind == 7 else ("boss" if s.kind == 9 else ("wtower" if s.target == "wizard" else "cave"))
+		5, 6, 7, 9, 12:
+			var mk := "captured" if s.kind == 12 else s.target if s.kind == 7 else ("boss" if s.kind == 9 else ("wtower" if s.target == "wizard" else "cave"))
 			for m: Dictionary in surf_marks:
 				if String(m["kind"]) == mk and not (mk == "boss" and poi_done.has(String(m.get("poi", "")))) \
+						and not (mk == "captured" and poi_done.has(String(m.get("poi", "")))) \
 						and not (mk == "village" and _village_saved(int(m.get("village", -1)))):
 					cells.append(m["cell"])
 		10:
@@ -2694,7 +2770,7 @@ func _story_tick(delta: float) -> void:
 			best = d
 			if s.show_on_map:
 				_story_cell = c
-	if s.kind == 7 and best <= 3.5:
+	if s.kind == 7 and best <= (12.0 if s.target == "captured" else 3.5):
 		story_n = s.count
 	var hv := _story_have(s)
 	if hv != _story_last:

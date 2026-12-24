@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Дом с антенной"
+keeper = "Лида-радистка"
+hello = "Тише. Я ловлю голоса из городов, где их больше нет. Ты настоящий голос? Хорошо."
+first = "Слышишь? Зашипело! Теперь у нас тут и свет, и связь. Почти как раньше."
+notes = Array[String](["{side} на мачте мотается синий флаг, и что-то потрескивает.", "{far} кто-то крутит радио. Оно ловит только шум."])
+color = Color(0.35, 0.6, 0.95, 1)
+wall = Color(0.55, 0.56, 0.6, 1)
+roof = Color(0.28, 0.35, 0.48, 1)
+cloth = Color(0.3, 0.4, 0.6, 1)
+mast = 18.0

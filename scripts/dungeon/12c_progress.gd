@@ -698,6 +698,10 @@ func _test_jump() -> void:
 	if CFG.test_move and surface:
 		var want := clampi(L + CFG.test_land_offset, 1, 999)
 		var c := _test_cell(want) if want > 1 else _cell_of(player.global_position)
+		if CFG.test_where == 1:
+			c = _spot_near(village_cell + Vector2i(3, 3))
+		elif CFG.test_where == 2:
+			c = call("_cap_test_cell")
 		if c.x >= 0:
 			var gp := _cc(c)
 			player.global_position = Vector3(gp.x, _surf_raw(gp.x, gp.z) + 1.0, gp.z)
@@ -747,7 +751,7 @@ func _test_jump() -> void:
 	if CFG.test_story and _story() != null:
 		var sl2 := _test_story_levels()
 		var si := 0
-		while L > 1 and si < sl2.size() and sl2[si] <= L:
+		while L > 1 and CFG.test_where == 0 and si < sl2.size() and sl2[si] <= L:
 			si += 1
 		story_i = si
 		story_n = 0
@@ -760,7 +764,7 @@ func _test_jump() -> void:
 	stamina = MAX_STAMINA
 	_hp_dirty = true
 	_quest_hud()
-	_title("Тест: уровень %d%s" % [L, "\nначало истории пропущено; играть с нуля — game_config → test_on выкл." if CFG.test_story and L > 1 else ""], 5.0)
+	_title("Тест: уровень %d%s" % [L, "\nначало истории пропущено; играть с нуля — game_config → test_on выкл." if CFG.test_story and L > 1 and CFG.test_where == 0 else ""], 5.0)
 	_test_write(lines)
 
 func _land_name_at(c: Vector2i) -> String:

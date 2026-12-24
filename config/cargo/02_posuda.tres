@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ящик с посудой"
+ask = "В деревне {to} всю посуду перебили. Отнеси им нашу, только не тряси: в ящике одна солома да надежда."
+thanks = "Чашки! Целые! Сегодня пьём чай, как люди."
+thanks_bad = "Ну... из половины ещё можно пить. И на том спасибо."
+kg = 11.0
+fragile = 2.2
+wet = 0.0
+gold = 25
+size = Vector3(0.6, 0.45, 0.4)
+color = Color(0.72, 0.6, 0.42, 1)
+band = Color(0.35, 0.5, 0.65, 1)

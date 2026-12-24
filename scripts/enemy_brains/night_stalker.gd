@@ -7,6 +7,7 @@ extends EnemyBrain
 @export_range(5.0, 80.0, 1.0) var gaze_dist := 45.0    ## дальше этого взгляд не держит, м
 @export_range(0.0, 5.0, 0.1) var unfreeze := 1.2       ## после удара не замирает столько секунд
 @export_range(0.0, 60.0, 1.0) var patience := 14.0     ## смотришь не отрываясь столько секунд — уходит в темноту (0 — не уходит)
+@export_range(0.0, 10.0, 0.5) var stuck := 2.0         ## столько секунд не может подойти (скала, обрыв) — окажется за спиной (0 — нет)
 @export_range(1.0, 6.0, 0.1) var grab := 2.6           ## ближе этого взгляд уже не спасает, м
 
 func on_spawn(me: EnemyHandle) -> void:
@@ -25,6 +26,13 @@ func think(me: EnemyHandle, delta: float) -> bool:
 		return true
 	m["stare"] = maxf(0.0, float(m.get("stare", 0.0)) - delta * 0.5)
 	me.walk_to_hero(delta, rush)
+	# раз в stuck секунд сверяемся, стал ли ближе
+	m["check"] = float(m.get("check", 0.0)) + delta
+	if stuck > 0.0 and float(m["check"]) >= stuck:
+		m["check"] = 0.0
+		if d > float(m.get("was", 999.0)) - 0.5 and d < 25.0:
+			me.slip_behind(7.0)
+		m["was"] = d
 	return true
 
 func on_hurt(me: EnemyHandle, _damage: float) -> void:

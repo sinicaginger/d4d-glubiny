@@ -514,3 +514,10 @@ func _seen_k() -> float:
 # ночь: насколько дальше или ближе враг видит в темноте (1 — как днём)
 func _night_seen_k(_e: Dictionary) -> float:
 	return 1.0
+
+# захваченные места (12e2_captured.gd)
+func _watch_tick(_e: Dictionary, pos: Vector3, _delta: float) -> Vector3:
+	return pos
+
+func _cap_gloom(_out: Dictionary) -> void:
+	pass

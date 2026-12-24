@@ -46,7 +46,11 @@ extends Resource
 @export var level_up: Array[AudioStream] = []
 @export var potion: Array[AudioStream] = []                ## выпил зелье
 @export var splash: Array[AudioStream] = []                ## в воду
-@export var climb: Array[AudioStream] = []                 ## лезет по скале (раз в метр)
+@export var climb: Array[AudioStream] = []                 ## лезет по скале или по верёвке (раз в метр)
+@export var rope_throw: Array[AudioStream] = []            ## бросил верёвку или крюк
+@export var rope_hook: Array[AudioStream] = []             ## крюк зацепился, колышек вбит
+@export var rope_grab: Array[AudioStream] = []             ## взялся за верёвку
+@export var rope_slide: Array[AudioStream] = []            ## съезжает по верёвке (раз в метр)
 
 @export_group("Бой")
 @export var swing: Array[AudioStream] = []                 ## взмах оружием
@@ -60,6 +64,12 @@ extends Resource
 @export var explosion: Array[AudioStream] = []
 @export var enemy_alert: Array[AudioStream] = []           ## враг заметил героя
 @export var enemy_windup: Array[AudioStream] = []          ## враг замахивается (сильный удар)
+
+@export_group("Захваченные места")
+@export var alarm: Array[AudioStream] = []                 ## сирена: наблюдатель заметил
+@export var box_off: Array[AudioStream] = []               ## щиток погас
+@export var box_zap: Array[AudioStream] = []               ## пульт бьёт током: щитки ещё горят
+@export var tower_off: Array[AudioStream] = []             ## вышка погасла
 
 @export_group("Мир и предметы")
 @export var pickup: Array[AudioStream] = []                ## подобрал предмет

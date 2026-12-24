@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://fipdaps2o228" path="res://scripts/config/world_def.gd" id="1_world"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 [ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="6_qqhjv"]
+[ext_resource type="Resource" path="res://config/story_dream_fields.tres" id="7_story"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_5wft7"]
 
@@ -67,6 +68,7 @@ rain_drop = Vector3(0.03, 0.55, 0.03)
 metal_weapons = PackedStringArray("dagger", "sword", "axe", "mace", "hammer", "spear")
 quests_offered = 3
 quests_active = 2
+story = ExtResource("7_story")
 npc_done = "О, ты всё сделала! Давай посмотрим."
 npc_pic_hunter_m = ExtResource("6_qqhjv")
 npc_pic_hunter_f = ExtResource("6_qqhjv")

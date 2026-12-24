@@ -520,6 +520,8 @@ func _mob3d_update(delta: float) -> void:
 		var face_hero := stf == "windup" or stf == "recover" or float(e.get("retreat_t", 0.0)) > 0.0 \
 				or (bool(e.get("aggro", false)) and p.distance_squared_to(pp) < 36.0 and stf != "charge" and stf != "leap")
 		var dir := (pp - p) if face_hero or spd <= 0.3 else v
+		if e.has("watch") and not bool(e["aggro"]):   # наблюдатель смотрит туда же, куда его луч
+			dir = Vector3(sin(float((e["watch"] as Dictionary)["yaw"])), 0, cos(float((e["watch"] as Dictionary)["yaw"])))
 		dir.y = 0.0
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)
@@ -1144,7 +1146,7 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("beast")):
+		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast")):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)
@@ -1226,6 +1228,9 @@ func _update_enemies(delta: float) -> void:
 				e["token"] = false
 				spr.scale = Vector3.ONE
 				spr.modulate = e["base_mod"]
+		elif not bool(e["aggro"]) and e.has("watch"):
+			pos = _watch_tick(e, pos, delta * sl)   # наблюдатель ходит дозором (12e2_captured.gd)
+			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		elif not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
@@ -1862,7 +1867,7 @@ func _time_base() -> float:
 	return lab_speed
 
 func _dodge(dir: Vector3) -> void:
-	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing:
+	if not CFG.dodge_enabled or dodge_t > 0.0 or dodge_cd_t > 0.0 or scr != "play" or riding or climbing or get("rope_on") == true:
 		return
 	if stamina < CFG.dodge_cost * 0.5:
 		_say("Нет сил на уворот", 0.8)

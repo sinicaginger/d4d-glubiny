@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CapturedDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кристальные копи"
+home_from = 250.0
+home_to = 330.0
+tower_height = 38.0
+see_time = 0.85
+walk_speed = 1.8
+paint = Color(0.25, 0.32, 0.42, 1)
+glow = Color(0.35, 0.75, 1, 1)
+blight_radius = 65.0
+reward_gold = 200
+reward_xp = 50
+text_near = "Под землёй кто-то стонет. Нет, это кристаллы."
+text_free_log = "Копи стихли, и из глубины донеслась песня. Тонкая, как стекло."
+free_title = "Поющие копи"
+people_name = "Рудокоп"
+people_captured = Array[String](["Глубже. Велено глубже.", "Они кричат, когда их вынимают. Ты слышишь?", "Свет не наш. Свет чужой.", "..."])
+people_free = Array[String](["Поют! Слышишь? Опять поют!", "Мы больше не тронем их. Никогда.", "У меня руки синие от пыли. Смешно, да?", "Провода отсюда шли к старой башне. Все до одного."])
+notes = Array[String](["{far} {side} небо подсвечено холодным, а земля гудит, как улей."])

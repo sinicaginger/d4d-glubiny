@@ -147,6 +147,10 @@ func walk_to_hero(delta: float, speed := 1.0) -> void:
 		if pd != Vector3.ZERO:
 			move_to(p + pd * 2.0, delta, speed)
 
+## застрял за скалой — незаметно встать за спиной героя в dist метрах
+func slip_behind(dist: float) -> bool:
+	return _d._beast_slip(_e, dist)
+
 ## сколько шума от героя: 0 — стоит, ~0.6 — идёт, 1.2 — бежит, 2 — едет на машине
 func hero_noise() -> float:
 	return _d._hero_noise()
