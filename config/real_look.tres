@@ -10,6 +10,9 @@
 [ext_resource type="Texture2D" path="res://sprites/real/bark_n.png" id="8_bark_n"]
 [ext_resource type="Texture2D" path="res://sprites/real/birch.png" id="9_birch"]
 [ext_resource type="Texture2D" path="res://sprites/real/birch_n.png" id="10_birch_n"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock.png" id="11_rock"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock_n.png" id="12_rock_n"]
+[ext_resource type="Texture2D" path="res://sprites/ground/grass.png" id="13_grass"]
 
 [resource]
 script = ExtResource("1_def")
@@ -22,3 +25,6 @@ bark_tex = ExtResource("7_bark")
 bark_normal = ExtResource("8_bark_n")
 birch_tex = ExtResource("9_birch")
 birch_normal = ExtResource("10_birch_n")
+rock_tex = ExtResource("11_rock")
+rock_normal = ExtResource("12_rock_n")
+moss_tex = ExtResource("13_grass")

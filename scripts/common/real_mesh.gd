@@ -40,6 +40,24 @@ func _bark_mat(tex: Texture2D, nrm: Texture2D) -> ShaderMaterial:
 		_params(key)
 	return _mats[key][0]
 
+## растения без картинок (RealPlant)
+func plant_mat() -> ShaderMaterial:
+	if not _mats.has("plant"):
+		_mats["plant"] = [ShaderMaterial.new(), null, null]
+		_params("plant")
+	return _mats["plant"][0]
+
+## камень из общих настроек
+func stone_mat() -> ShaderMaterial:
+	return _stone_mat(d.rock_tex, d.rock_normal)
+
+func _stone_mat(tex: Texture2D, nrm: Texture2D) -> ShaderMaterial:
+	var key := "stone|%s|%s" % [_key(tex), _key(nrm)]
+	if not _mats.has(key):
+		_mats[key] = [ShaderMaterial.new(), tex, nrm]
+		_params(key)
+	return _mats[key][0]
+
 static func _key(t: Texture2D) -> String:
 	return "-" if t == null else (t.resource_path if t.resource_path != "" else str(t.get_instance_id()))
 
@@ -47,6 +65,21 @@ func _params(key: String) -> void:
 	var m: ShaderMaterial = _mats[key][0]
 	m.set_shader_parameter("wind", d.wind)
 	m.set_shader_parameter("wind_speed", d.wind_speed)
+	if key == "plant":
+		m.shader = load("res://shaders/real_plant.gdshader")
+		return
+	if key.begins_with("stone"):
+		m.shader = _shader("res://shaders/real_stone.gdshader")
+		m.set_shader_parameter("tex", pics.mips(_mats[key][1], Color(0.5, 0.5, 0.5)))
+		m.set_shader_parameter("mean", _mean(_mats[key][1]))
+		m.set_shader_parameter("nrm", pics.mips(_mats[key][2], Color(0.5, 0.5, 1.0)))
+		m.set_shader_parameter("moss", pics.mips(d.moss_tex, Color(0.5, 0.5, 0.5)))
+		m.set_shader_parameter("moss_mean", _mean(d.moss_tex))
+		m.set_shader_parameter("size", d.rock_size)
+		m.set_shader_parameter("moss_size", d.moss_size)
+		m.set_shader_parameter("own_color", d.rock_own_color)
+		m.set_shader_parameter("relief", d.rock_relief)
+		return
 	m.set_shader_parameter("tex", pics.mips(_mats[key][1], Color(0.5, 0.5, 0.5)))
 	if key.begins_with("leaf"):
 		m.shader = _shader("res://shaders/real_leaf.gdshader")
@@ -62,9 +95,20 @@ func _params(key: String) -> void:
 		m.set_shader_parameter("own_color", d.bark_own_color)
 		m.set_shader_parameter("relief", d.bark_relief)
 
+# средний цвет картинки (линейный): на него делим, чтобы в среднем выходил ровно цвет породы
+func _mean(t: Texture2D) -> Vector3:
+	var im := pics.image(t) if t != null else null
+	if im == null:
+		return Vector3.ONE * 0.214
+	im = im.duplicate() as Image
+	im.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+	var c := im.get_pixel(0, 0).srgb_to_linear()
+	return Vector3(maxf(c.r, 0.01), maxf(c.g, 0.01), maxf(c.b, 0.01))
+
 ## поля, которые меняют только материал: меши пересобирать не надо
 const LOOK := ["leaf_glow", "leaf_cut", "leaf_tint", "leaf_own_color", "wind", "flutter", "wind_speed", "pixel_textures",
-	"bark_size", "bark_own_color", "bark_relief"]
+	"bark_size", "bark_own_color", "bark_relief",
+	"rock_size", "rock_own_color", "rock_relief", "moss_size"]
 
 func refresh() -> void:
 	for key: String in _mats:
@@ -405,10 +449,211 @@ func _bough(p: Vector3, a: float, ln: float, rise: float, leaf: Color, leaf2: Co
 				var e := q + k * 2
 				_li.append_array([e - 2, e - 1, e, e - 1, e + 1, e])
 
+## куст: две шапки мелкой листвы
+func bush(S: float, leaf: Color, seed_k: int) -> ArrayMesh:
+	_t = TreeGen.new()
+	_t.d = TreeDef.new()
+	_t.y0 = 0.0
+	_t.d.real_leaf_size = S * 0.3 / d.leaf_size
+	_t.d.leaf_bottom = -0.3
+	_rng.seed = seed_k
+	_lit = Vector3(0, S * 0.3, 0)
+	_b = _buf()
+	for e: Array in [[Vector3(0, S * 0.42, 0), 0.5], [Vector3(S * 0.27, S * 0.5, 0), 0.32], [Vector3(-S * 0.2, S * 0.38, S * 0.22), 0.34]]:
+		_pad(e[0], Vector3(1, 0.85, 1) * S * float(e[1]), leaf, leaf.lightened(0.12), Color(0.3, 0.22, 0.15), false, SMALL)
+	var out := ArrayMesh.new()
+	_flush(out, _leaf_buf(), _leaf_mat(d.small_leaves_tex))
+	return out
+
+# ───── КАМНИ ─────
+
+## Камень той же породы: RockGen строит его из мелких кубиков, а по ним натягивается гладкая поверхность.
+## make: размер кубика → VoxGrid (одна и та же форма при любом размере)
+func rock(rd: RockDef, make: Callable, cols: Array) -> ArrayMesh:
+	var width := maxf(rd.size.x, rd.size.y)
+	if rd.real_model != null:
+		var m := model(rd.real_model, width, true)
+		if m != null:
+			return m
+	var vg: VoxGrid = make.call(width / float(d.rock_detail) / maxf(rd.voxel_mul, 0.05))
+	return stone(vg, cols, rd.real_tex, rd.style == 1, rd.shade)
+
+## гладкий камень по любой сетке кубиков. Цвета: 1 — камень, 2 — слои и пятна, 3 — мох
+func stone(vg: VoxGrid, cols: Array, tex: Texture2D = null, facets := false, shade := 0.12) -> ArrayMesh:
+	# только занятая часть сетки с запасом по краям: у VoxGrid вокруг камня много пустого
+	var gw := vg.w
+	var mn := Vector3i(gw, vg.h, gw)
+	var mx := Vector3i(-1, -1, -1)
+	for q in vg.fill:
+		var c := Vector3i(q % gw, q / (gw * gw), (q / gw) % gw)
+		mn = mn.min(c)
+		mx = mx.max(c)
+	if mx.x < 0:
+		return null
+	mn -= Vector3i.ONE * 4
+	var w := maxi(mx.x - mn.x, mx.z - mn.z) + 5
+	var h := mx.y - mn.y + 5
+	var sy := w * w
+	var f := PackedFloat32Array()
+	f.resize(sy * h)
+	for q in vg.fill:
+		if vg.g[q] != 0:
+			f[((q / (gw * gw) - mn.y) * w + (q / gw) % gw - mn.z) * w + q % gw - mn.x] = 1.0
+	# размыть: ступеньки кубиков исчезают. Гранёным — один раз, чтобы остались сколы
+	for k in (1 if facets else 1 + roundi(d.rock_smooth * 2.0)):
+		f = _blur(f, 1)
+		f = _blur(f, w)
+		f = _blur(f, sy)
+	var net := nets(f, w, h)
+	var v: PackedVector3Array = net[0]
+	var ix: PackedInt32Array = net[1]
+	if ix.is_empty():
+		return null
+	var half := float(gw) * 0.5
+	for i in v.size():
+		v[i] += Vector3(mn)
+	var nn := normals(v, ix)
+	var nz := FastNoiseLite.new()
+	nz.seed = vg.fill.size()
+	nz.frequency = 1.0
+	nz.fractal_octaves = 3
+	var size := float(w - 8) * vg.s
+	var amp := d.rock_rough * minf(0.14, size * 0.035)
+	var fq := 6.0 / maxf(size, 0.3)
+	var cc := PackedColorArray()
+	cc.resize(v.size())
+	var top := 0.0
+	for i in v.size():
+		top = maxf(top, v[i].y * vg.s - vg.below)
+	for i in v.size():
+		var c := Vector3i(v[i])
+		var stone_c: Color = cols[1]
+		var moss := 0.0
+		var n2 := 0
+		var cnt := 0
+		for o: Vector3i in [Vector3i(0, 0, 0), Vector3i(1, 0, 0), Vector3i(0, 0, 1), Vector3i(1, 0, 1), Vector3i(0, 1, 0), Vector3i(1, 1, 0), Vector3i(0, 1, 1), Vector3i(1, 1, 1)]:
+			var t := vg.vget(c.x + o.x, c.y + o.y, c.z + o.z)
+			if t == 0:
+				continue
+			cnt += 1
+			if t == 2:
+				n2 += 1
+			elif t == 3:
+				moss += 1.0
+		if cnt > 0:
+			moss /= float(cnt)
+			stone_c = stone_c.lerp(cols[2], float(n2) / float(cnt))
+		var p := Vector3((v[i].x + 0.5 - half) * vg.s, (v[i].y + 0.5) * vg.s - vg.below, (v[i].z + 0.5 - half) * vg.s)
+		var ns := nz.get_noise_3dv(p * fq)
+		v[i] = p + nn[i] * ns * amp * 2.0
+		var k := (1.0 + ns * shade * 2.0) * lerpf(1.0 - d.rock_dark, 1.0, smoothstep(-0.1, minf(1.2, maxf(top * 0.6, 0.2)), p.y))
+		# мох — в альфе; его цвет — в UV2 и UV (у камня нет развёртки: картинка ложится с трёх сторон)
+		cc[i] = Color(clampf(stone_c.r * k, 0, 1), clampf(stone_c.g * k, 0, 1), clampf(stone_c.b * k, 0, 1), moss)
+	nn = normals(v, ix)
+	var mc: Color = cols[3]
+	var u1 := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	u1.resize(v.size())
+	u2.resize(v.size())
+	u1.fill(Vector2(mc.r, mc.g))
+	u2.fill(Vector2(mc.b, 0))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = nn
+	arr[Mesh.ARRAY_COLOR] = cc
+	arr[Mesh.ARRAY_TEX_UV] = u1
+	arr[Mesh.ARRAY_TEX_UV2] = u2
+	arr[Mesh.ARRAY_INDEX] = ix
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	out.surface_set_material(0, _stone_mat(tex if tex != null else d.rock_tex, null if tex != null else d.rock_normal))
+	return out
+
+# среднее с двумя соседями через step номеров (сетка с пустым краем, поэтому перенос строки не мешает)
+static func _blur(a: PackedFloat32Array, step: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(a.size())
+	for i in range(step, a.size() - step):
+		out[i] = a[i] * 0.5 + (a[i - step] + a[i + step]) * 0.25
+	return out
+
+## гладкая поверхность по плотности (surface nets): вершина — в каждой клетке, через которую проходит граница 0.5.
+## a — плотность в узлах сетки: w по x, h по y, depth по z (0 — тоже w); порядок y, z, x. Возвращает [точки в клетках, треугольники]
+static func nets(a: PackedFloat32Array, w: int, h: int, depth := 0) -> Array:
+	var dz := depth if depth > 0 else w
+	var sy := w * dz
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	var id := PackedInt32Array()
+	id.resize(a.size())
+	id.fill(-1)
+	var off := [0, 1, w, w + 1, sy, sy + 1, sy + w, sy + w + 1]
+	for y in h - 1:
+		for z in dz - 1:
+			var q := y * sy + z * w
+			for x in w - 1:
+				var s := 0
+				for k in 8:
+					if a[q + x + off[k]] > 0.5:
+						s += 1
+				if s == 0 or s == 8:
+					continue
+				var sum := Vector3.ZERO
+				var n := 0
+				for e: Array in EDGES:
+					var f0 := a[q + x + off[e[0]]]
+					var f1 := a[q + x + off[e[1]]]
+					if (f0 > 0.5) != (f1 > 0.5):
+						sum += (CORNERS[e[0]] as Vector3).lerp(CORNERS[e[1]], (0.5 - f0) / (f1 - f0))
+						n += 1
+				id[q + x] = v.size()
+				v.append(Vector3(x, y, z) + sum / float(n))
+	# грань — на каждом ребре сетки, где меняется «камень / воздух»
+	for y in range(1, h - 1):
+		for z in range(1, dz - 1):
+			var q := y * sy + z * w
+			for x in range(1, w - 1):
+				var i := q + x
+				var here := a[i] > 0.5
+				if here != (a[i + 1] > 0.5):
+					_face(ix, id[i - w - sy], id[i - sy], id[i], id[i - w], not here)
+				if here != (a[i + sy] > 0.5):
+					_face(ix, id[i - 1 - w], id[i - w], id[i], id[i - 1], not here)
+				if here != (a[i + w] > 0.5):
+					_face(ix, id[i - 1 - sy], id[i - sy], id[i], id[i - 1], here)
+	return [v, ix]
+
+const CORNERS := [Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(1, 0, 1), Vector3(0, 1, 0), Vector3(1, 1, 0), Vector3(0, 1, 1), Vector3(1, 1, 1)]
+const EDGES := [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]
+
+static func _face(ix: PackedInt32Array, a: int, b: int, c: int, e: int, flip: bool) -> void:
+	if a < 0 or b < 0 or c < 0 or e < 0:
+		return
+	if flip:
+		ix.append_array([a, c, b, a, e, c])
+	else:
+		ix.append_array([a, b, c, a, c, e])
+
+static func normals(v: PackedVector3Array, ix: PackedInt32Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(v.size())
+	for i in range(0, ix.size(), 3):
+		var a := ix[i]
+		var b := ix[i + 1]
+		var c := ix[i + 2]
+		var n := (v[c] - v[a]).cross(v[b] - v[a])
+		out[a] += n
+		out[b] += n
+		out[c] += n
+	for i in out.size():
+		out[i] = out[i].normalized()
+	return out
+
 # ───── СВОЯ МОДЕЛЬ ─────
 
-## все меши сцены — в один, ростом height (0 — как есть), основанием в нуле
-static func model(ps: PackedScene, height: float) -> ArrayMesh:
+## все меши сцены — в один, ростом size (0 — как есть; wide — шириной, а не ростом)
+static func model(ps: PackedScene, size: float, wide := false) -> ArrayMesh:
 	var root := ps.instantiate()
 	var list: Array = []
 	var box := [AABB(), true]
@@ -417,7 +662,7 @@ static func model(ps: PackedScene, height: float) -> ArrayMesh:
 		root.free()
 		return null
 	var ab: AABB = box[0]
-	var k := height / maxf(ab.end.y, 0.01) if height > 0.0 else 1.0
+	var k := size / maxf(maxf(ab.size.x, ab.size.z) if wide else ab.end.y, 0.01) if size > 0.0 else 1.0
 	var by := {}      # материал → сборщик: поверхности с одним материалом рисуются разом
 	for e: Array in list:
 		var mi: MeshInstance3D = e[0]

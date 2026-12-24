@@ -1047,6 +1047,15 @@ const PROP_VARIANTS := 6
 const PROP_GROUP := 16   # клеток в куске копий (32 м): невидимые куски отсекаются целиком
 var _prop_meshes := {}   # ключ варианта → [ArrayMesh, размер коробки столкновения, её высота центра]
 
+# всё, у чего два вида (кубики и реалистичный): ключ → {make: как собрать меши, sets: [копии по номеру меша], shape: столкновение}.
+# По этому списку 07h_real_look.gd меняет вид на ходу: места и повороты копий не трогаются
+var _rl_items := {}
+
+func _rl_item(key: String, make: Callable, title := "") -> Array:
+	var meshes: Array = make.call()
+	_rl_items[key] = {"make": make, "sets": [[], []], "shape": null, "title": title}
+	return meshes
+
 func _vox_take() -> ArrayMesh:
 	if _lk_v.is_empty():
 		return null
@@ -1082,8 +1091,15 @@ func _prop_variant(tree: bool, bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 	else:
 		var w := lerpf(0.7, 1.1, rng.randf())
 		var h := lerpf(0.6, 1.2, f)
-		_vox_blob(Vector3(0, h * 0.4, 0), Vector3(w, h, w * rng.randf_range(0.8, 1.2)), b.cliff_color.lightened(0.12), rng, true)
-		res = [_vox_take(), Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4]
+		var bc := b.cliff_color.lightened(0.12)
+		var rad := Vector3(w, h, w * rng.randf_range(0.8, 1.2))
+		var bm: ArrayMesh
+		if _rl_rocks_on():
+			bm = _rl_boulder(rad, bc, b.grass_color)
+		else:
+			_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true)
+			bm = _vox_take()
+		res = [bm, Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4]
 	_prop_meshes[key] = res
 	return res
 
@@ -1132,11 +1148,14 @@ func _surf_props() -> void:
 				continue
 			var k := rng.randi() % PROP_VARIANTS
 			var v := _prop_variant(tree, bi, k, b)
+			var ik := "prop|%d_%d" % [bi, k]
+			if not _rl_items.has(ik):
+				_rl_item(ik, func() -> Array: return [_prop_variant(tree, bi, k, b)[0]], "Простой валун")
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if tree else Vector3.ZERO)
 			p.y = _surf_h(p)
 			var key := "%s%d_%d|%d,%d" % ["t" if tree else "b", bi, k, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(key):
-				buckets[key] = [v, []]
+				buckets[key] = [v, [], ik]
 			(buckets[key][1] as Array).append(Transform3D(Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5), p))
 			var sk := key.get_slice("|", 0)
 			if not shapes.has(sk):
@@ -1156,6 +1175,7 @@ func _surf_props() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = v[0]
+		(_rl_items[buckets[key][2]]["sets"][0] as Array).append(mm)
 		mm.instance_count = xs.size()
 		for i in xs.size():
 			mm.set_instance_transform(i, xs[i])
@@ -3424,7 +3444,9 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 				surf_hm[j * surf_hn + i] = hg
 	_surf_cut.append(_cave_rect(m, fw, sd, hw + 0.4, -TUN_LEN - 0.6, 0.2))
 	_vox_begin()
-	var skin := _cave_roof(m, fw, sd, hw, ht, stone, rock, rng)
+	var arch: Array[MeshInstance3D] = []   # всё из кубиков, что в реалистичном виде прячется
+	var debris: Array[Array] = []          # обломки: [место, полуоси, цвет]
+	var skin := _cave_roof(m, fw, sd, hw, ht, stone, rock, rng, arch)
 	var skin_n := _cave_skin_normals(skin, rock)
 	# пол: камень, чем глубже, тем темнее; перед входом — неровная россыпь на траве
 	var vs := _lk_vs
@@ -3450,9 +3472,13 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 		pp.y = _surf_col(pp.x, pp.z, vs)
 		if pp.y > hg + 1.2:
 			continue
-		_vox_blob(pp + Vector3(0, r * 0.3, 0), Vector3(r, r * 0.95, r * rng.randf_range(0.8, 1.2)), stone.lightened(rng.randf_range(0.0, 0.08)), rng, true)
+		var rad := Vector3(r, r * 0.95, r * rng.randf_range(0.8, 1.2))
+		var dc := stone.lightened(rng.randf_range(0.0, 0.08))
+		debris.append([pp, rad, dc])
+		_vox_blob(pp + Vector3(0, r * 0.3, 0), rad, dc, rng, true)
 		if r > 0.45:
 			_static_box(pp + Vector3(0, r * 0.4, 0), Vector3(r, r * 0.8, r) * 1.5)
+	arch.append(_vox_flush())
 	if wd.cave_torch:
 		var tp := m + sd * (hw + 0.1) + fw * 0.9
 		_vox_box(Vector3(tp.x - 0.08, hg, tp.z - 0.08), Vector3(tp.x + 0.08, hg + 1.5, tp.z + 0.08), Color(0.3, 0.2, 0.12))
@@ -3484,6 +3510,7 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 	surf_props.erase(front)
 	surf_marks.append({"cell": c, "kind": "cave"})
 	surf_caves.append({"cell": c, "front": front, "loc": l.id, "mouth": m, "fw": fw, "sd": sd, "hw": hw, "rise": rise, "skin": skin, "skin_n": skin_n,
+		"ht": ht, "stone": stone, "rock": rock, "arch": arch, "debris": debris,
 		"it": {"kind": "cave", "loc": l.to_dict(), "cell": c, "front": front}})
 
 # прямоугольник на земле в осях входа: ±s поперёк, от f0 (вглубь — минус) до f1 (наружу)
@@ -3536,7 +3563,7 @@ func _cave_crag(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, rng:
 # Камень вокруг и над тоннелем: столбики в кубик земли, у каждого — камень от свода (или от пола, если это стена) до верха скалы.
 # Рисуются только грани, не закрытые соседом. rock — карта высот скалы до того, как под тоннель опустили землю.
 # Возвращает наружные грани отдельным мешем: при гладкой земле на них ложится её же материал (_sg_caves).
-func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, stone: Color, rock: PackedFloat32Array, rng: RandomNumberGenerator) -> MeshInstance3D:
+func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, stone: Color, rock: PackedFloat32Array, rng: RandomNumberGenerator, arch: Array[MeshInstance3D]) -> MeshInstance3D:
 	var vs := _lk_vs
 	var nz := FastNoiseLite.new()
 	nz.seed = rng.randi()
@@ -3618,7 +3645,7 @@ func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, ston
 					if g > y0 + 0.001:
 						var c1 := stone.darkened(clampf((t - y0) / 12.0, 0.0, 0.35))
 						skin.append([a0 + Vector3(0, y0, 0), a1 + Vector3(0, y0, 0), a1 + Vector3(0, g, 0), a0 + Vector3(0, g, 0), nrm, c1, c1, stone, stone])
-	_vox_flush()
+	arch.append(_vox_flush())
 	for e: Array in skin:
 		_lk_quad(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8])
 	var out := _vox_flush()
@@ -4854,6 +4881,18 @@ func _own_mat() -> ShaderMaterial:
 	return _lk_mat_own if _lk_mat_own != null else _lk_mat
 
 # Форму собирает RockGen (scripts/common/rock_gen.gd) — тот же, что в превью scenes/rock_preview.tscn.
+# сетка камня: порода + номер варианта. Одна и та же форма при любом размере кубика
+func _rock_grid(rd: RockDef, skey: String, voxel: float) -> VoxGrid:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("rock" + skey) + int(surf_loc.get("seed", 1))
+	return RockGen.build(rd, r, voxel)
+
+func _rock_mesh(rd: RockDef, skey: String, b: SurfaceBiomeDef) -> ArrayMesh:
+	var cols := RockGen.colors(rd, b.cliff_color, b.grass_color)
+	if _rl_rocks_on():
+		return _rl_rock(rd, func(vs: float) -> VoxGrid: return _rock_grid(rd, skey, vs), cols)
+	return _rock_grid(rd, skey, _pv()).mesh(cols, _own_mat(), rd.shade)
+
 func _surf_rocks() -> void:
 	var wd := _wdef()
 	if _lk_mat == null:
@@ -4864,9 +4903,8 @@ func _surf_rocks() -> void:
 	var vr := maxi(wd.village_radius + 3, 11)
 	var wl := wd.water_level
 	var nvar := maxi(1, int(wd.tree_variants))
-	var shapes := {}    # "порода#вариант" → [VoxGrid-рамка, BoxShape3D]
+	var shapes := {}    # "порода#вариант" → ConcavePolygonShape3D
 	var meshes := {}    # "биом|порода#вариант" → ArrayMesh
-	var grids := {}
 	var buckets := {}
 	var per_type := {}
 	var body := StaticBody3D.new()
@@ -4896,37 +4934,26 @@ func _surf_rocks() -> void:
 			var bi := mini(surf_bmap[_idx(x, y)], _surf_biomes().size() - 1)
 			var rkey := rd.resource_path if rd.resource_path != "" else str(rd.get_instance_id())
 			var skey := "%s#%d" % [rkey, rng.randi() % nvar]
-			if not grids.has(skey):
-				var r2 := RandomNumberGenerator.new()
-				r2.seed = hash("rock" + skey) + seed0
-				var vg := RockGen.build(rd, r2, _pv())
-				grids[skey] = vg
-				var bb: Array = vg.bounds()
-				var bx := BoxShape3D.new()
-				bx.size = (bb[0] as Vector3) * Vector3(0.85, 1.0, 0.85)
-				shapes[skey] = [bb[1], bx]
-			var mkey := "%d|%s" % [bi, skey] if rd.biome_colors else skey
+			var mkey := "rock|%d|%s" % [bi, skey] if rd.biome_colors else "rock|" + skey
 			if not meshes.has(mkey):
-				meshes[mkey] = (grids[skey] as VoxGrid).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _own_mat(), rd.shade)
+				meshes[mkey] = _rl_item(mkey, func() -> Array: return [_rock_mesh(rd, skey, b)], rd.title)[0]
 			if meshes[mkey] == null:
 				continue
-			if (shapes[skey] as Array).size() < 3:
+			if not shapes.has(skey):
 				# столкновение — по самим граням камня (коробка по габаритам торчала углами: стоишь в воздухе)
-				var tri := (meshes[mkey] as ArrayMesh).create_trimesh_shape()
-				if tri != null:
-					shapes[skey] = [Vector3.ZERO, tri, true]
+				shapes[skey] = (meshes[mkey] as ArrayMesh).create_trimesh_shape()
+				_rl_items[mkey]["shape"] = shapes[skey]
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 			p.y = _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
-				buckets[bkey] = [meshes[mkey], []]
+				buckets[bkey] = [meshes[mkey], [], mkey]
 			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
-			if rd.collision:
-				var sh: Array = shapes[skey]
+			if rd.collision and shapes[skey] != null:
 				var cs := CollisionShape3D.new()
-				cs.shape = sh[1]
-				cs.transform = Transform3D(rot, p + rot * (sh[0] as Vector3))
+				cs.shape = shapes[skey]
+				cs.transform = Transform3D(rot, p)
 				body.add_child(cs)
 			total += 1
 			per_type[rd.title] = int(per_type.get(rd.title, 0)) + 1
@@ -4935,13 +4962,12 @@ func _surf_rocks() -> void:
 					var nb := c + Vector2i(dx, dy)
 					if not surf_props.has(nb):
 						surf_props[nb] = "rock" if (dx == 0 and dy == 0) else "near_rock"
-	for vg: VoxGrid in grids.values():
-		vg.g = PackedByteArray()
 	for bkey: String in buckets:
 		var xs: Array = buckets[bkey][1]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = buckets[bkey][0]
+		(_rl_items[buckets[bkey][2]]["sets"][0] as Array).append(mm)
 		mm.instance_count = xs.size()
 		for j in xs.size():
 			mm.set_instance_transform(j, xs[j])
@@ -4964,7 +4990,6 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 		return [b.trunk_color, b.leaf_color, b.leaf_color.lightened(0.18)]
 	return [t.bark, t.leaf, t.leaf2]
 
-var _rl_trees := {}  # ключ меша → {def, shape, biome, near, far: копии}: по ним 07h_real_look.gd меняет вид на ходу
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
 
 func _tree_crowded(grid: Dictionary, p: Vector2, r: float) -> bool:
@@ -5064,8 +5089,7 @@ func _surf_trees() -> void:
 				continue
 			var mkey := "%d|%s" % [bi, skey]
 			if not meshes.has(mkey):
-				meshes[mkey] = _tree_pair(tg, b, lod_m > 0.0)
-				_rl_trees[mkey] = {"def": td, "shape": skey, "biome": b, "near": [], "far": []}
+				meshes[mkey] = _rl_item(mkey, func() -> Array: return _tree_pair(_tree_shape(td, skey) if tg.fill.is_empty() else tg, b, lod_m > 0.0), td.title)
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
 			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
@@ -5122,7 +5146,7 @@ func _surf_trees() -> void:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = m
-			(_rl_trees[buckets[bkey][2]][["near", "far"][i]] as Array).append(mm)
+			(_rl_items[buckets[bkey][2]]["sets"][i] as Array).append(mm)
 			mm.instance_count = xs.size()
 			for j in xs.size():
 				mm.set_instance_transform(j, xs[j])
@@ -5144,5 +5168,7 @@ func _surf_trees() -> void:
 					if wd.get("tree_far_shadow") != true:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world_root.add_child(mmi)
+	for tg: TreeGen in shapes.values():
+		tg.free_grid()
 	_gfx_trees()
 	print("Деревья: ", big_tree_cells.size(), " ", per_type, " карта ", MAP_W, "x", MAP_H)
