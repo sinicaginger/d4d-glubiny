@@ -56,7 +56,8 @@ func _surf_stations() -> void:
 	var spots := _station_spots(homes, float(d.from_village))
 	var wild := false
 	var apart := STATION_APART
-	while stations.size() < d.stations:
+	var need := int(round(float(d.stations) * _big_k()))   # больше карта — больше заправок
+	while stations.size() < need:
 		var best := {}
 		var bs := -INF
 		for sp: Dictionary in spots:

@@ -492,8 +492,8 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	var o: Dictionary = w.get("opts", {})
 	var wd := base.duplicate() as WorldDef
 	wd.world_seed = int(w.get("seed", 1))
-	if o.has("size"):
-		wd.size_cells = int(o["size"])
+	# мир без записанного размера создан, когда размер был один — 320; иначе новый размер в world.tres переделал бы его
+	wd.size_cells = int(o.get("size", 320))
 	if o.has("mob_density"):
 		wd.mob_density = float(o["mob_density"])
 	if o.has("mountains"):

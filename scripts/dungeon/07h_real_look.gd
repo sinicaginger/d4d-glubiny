@@ -112,7 +112,8 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 	var hw: float = cv["hw"]
 	var ht: float = cv["ht"]
 	var stone: Color = cv["stone"]
-	var rock: PackedFloat32Array = cv["rock"]
+	var rock: PackedFloat32Array = cv["rock"]   # полоса карты высот, начинается с rock_z метров
+	var rz: float = cv["rock_z"]
 	var st := CAVE_STEP
 	var area := _cave_rect(m, fw, sd, TUN_SLOT + 1.0, -TUN_LEN - 1.5, 1.5)
 	var nx := ceili(area.size.x / st) + 1
@@ -125,7 +126,7 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 		for i in nx:
 			var x := o.x + i * st
 			var z := o.z + j * st
-			var t := _hm_at(rock, x, z)
+			var t := _hm_at(rock, x, z - rz)
 			# где снаружи и так стоит земля, скала уходит под неё
 			t -= 0.15 * (1.0 - smoothstep(0.0, 0.3, t - _hm_at(surf_hm, x, z)))
 			top[j * nx + i] = t
