@@ -67,7 +67,24 @@ static func face(g: VoxGrid, x: float, y: float, v: int) -> void:
 
 static func _grid(d: HeroLookDef, half: float, up: float, down: float) -> VoxGrid:
 	var g := VoxGrid.new()
+	if _lattice:
+		# рядом со своими частями кубики стоят в одной решётке с ними: чётная ширина, сустав — на углу кубика
+		var s := maxf(d.voxel, 0.02)
+		half = (ceilf(half / s) - 0.01) * s
+		down = ceilf(down / s) * s
 	g.setup(half, up, down, d.voxel)
+	return g
+
+static var _lattice := false
+
+## встроенная часть отдельно (шаблоны HeroParts): имя кости (forearm_l), «hair» — волосы без головы, «pack» — рюкзак
+static func piece_grid(sk: Skeleton3D, p: String, d: HeroLookDef) -> VoxGrid:
+	var bn: String = {"hair": "head", "pack": "chest"}.get(p, p)
+	if bn.ends_with("_l") or bn.ends_with("_r"):
+		bn = bn.left(-2) + "." + bn.right(1).to_upper()
+	_lattice = true
+	var g := _part(sk, bn, d, 2 if p == "hair" or p == "pack" else 1)
+	_lattice = false
 	return g
 
 static func _bone_y(sk: Skeleton3D, name: String) -> Vector3:
@@ -87,7 +104,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		if not (ba is BoneAttachment3D):
 			continue
 		for ch in ba.get_children():
-			if ch.name == "HeroVox":
+			if ch.name == "HeroVox" or ch.has_meta("hero_vox"):   # несколько на одной кости: имя у второго другое
 				ch.free()
 			elif ch is MeshInstance3D:
 				(ch as MeshInstance3D).visible = d == null or not d.enabled
@@ -95,6 +112,11 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		return
 	var cols := _cols(d)
 	var done := {}
+	# свои части из MagicaVoxel (HeroParts, поля own_*): герой с ними всегда из кубиков, картинки их не покажут
+	var mine := HeroParts.gather(sk, d)
+	if not (mine["slots"] as Dictionary).is_empty():
+		_apply_own(sk, d, mat, cols, mine)
+		return
 	for ba in sk.get_children():
 		if not (ba is BoneAttachment3D):
 			continue
@@ -166,6 +188,49 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			continue
 		ba.add_child(mi)
 
+# герой, у которого есть свои части: на каждой кости — своя часть или встроенная, поверх — убор и вещи за спиной
+static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Array, mine: Dictionary) -> void:
+	var own: Dictionary = mine["own"]
+	var over: Dictionary = mine["over"]
+	var look := HeroParts.fitted(d)
+	var shade := 0.0 if look.minimal else look.shade
+	if (mine["slots"] as Dictionary).has("back"):   # своя вещь за спиной вместо встроенных
+		look.backpack = false
+		look.cape = false
+	var done := {}
+	for ba in sk.get_children():
+		if not (ba is BoneAttachment3D):
+			continue
+		var bn := String((ba as BoneAttachment3D).bone_name)
+		if done.has(bn):
+			continue
+		done[bn] = true
+		var p := HeroParts.norm(bn)
+		var ms: Array[ArrayMesh] = []
+		var what := 3   # что рисовать встроенное: 1 — сама часть, 2 — волосы, рюкзак и плащ
+		if own.has(p):
+			ms.append(HeroParts.mesh(own[p], cols, mat, d.own_shade))
+			what &= ~1
+		if p == "head" and own.has("hair"):
+			ms.append(HeroParts.mesh(own["hair"], cols, mat, d.own_shade))
+			what &= ~2
+		for q: Array in over.get(p, []):
+			ms.append(HeroParts.mesh(q, cols, mat, d.own_shade))
+		if what != 0:
+			_lattice = true
+			var g := _part(sk, bn, look, what)
+			_lattice = false
+			if g != null and not g.fill.is_empty():
+				ms.append(g.mesh(cols, mat, shade, false))
+		for m in ms:
+			if m == null:
+				continue
+			var mi := MeshInstance3D.new()
+			mi.name = "HeroVox"
+			mi.set_meta("hero_vox", true)
+			mi.mesh = m
+			ba.add_child(mi)
+
 ## пропорции скелета (HeroLookDef «Скелет»): длины костей от исходных (запоминаются в meta, чтобы не копилось)
 ## кто ближе по умолчанию (без hero.aseprite): живот → бёдра → грудь → голова → руки
 const DEPTH_ORDER := {"hips": 0, "thigh": 1, "shin": 1, "foot": 2, "spine": 3, "chest": 4, "head": 6,
@@ -222,7 +287,8 @@ static func _find_skel(n: Node) -> Skeleton3D:
 			return s
 	return null
 
-static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
+# what: 1 — сама часть, 2 — то, что на ней (волосы, рюкзак, плащ), 3 — всё
+static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGrid:
 	var v := d.voxel
 	var mn := d.minimal
 	var bs := 4 if mn else d.body_sides
@@ -232,18 +298,21 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 	var spine := _bone_y(sk, "spine")
 	var chest := _bone_y(sk, "chest")
 	var head := _bone_y(sk, "head")
+	if not what & 1 and not bn in ["hips", "chest", "head"]:
+		return null
 	match bn:
 		"hips":
 			var g := _grid(d, maxf(d.hips_width, 0.5), 0.3, 0.9)
-			shape(g, Vector3(0, -0.02, 0), Vector3(d.hips_width, 0.18, d.torso_depth * 0.95), PANTS, bs, bb)
-			if d.skirt:
+			if what & 1:
+				shape(g, Vector3(0, -0.02, 0), Vector3(d.hips_width, 0.18, d.torso_depth * 0.95), PANTS, bs, bb)
+			if d.skirt and what & 1:
 				var sl := d.skirt_length
 				var n := maxi(1, int(sl / v))
 				for i in n + 1:
 					var t := float(i) / float(n)
 					var w := d.hips_width + 0.04 + t * sl * 0.3
 					shape(g, Vector3(0, 0.04 - t * sl, 0), Vector3(w, v, d.torso_depth + 0.04 + t * sl * 0.25), TRIM, bs, 0)
-			if d.cape:
+			if d.cape and what & 2:
 				var cl := d.cape_length
 				box(g, Vector3(0, -cl * 0.5 + 0.1, -d.torso_depth * 0.5 - v), Vector3(d.torso_width * 1.05, cl, v), TRIM)
 			return g
@@ -257,8 +326,9 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 		"chest":
 			var h := head.y - chest.y
 			var g := _grid(d, 0.45, h + (0.6 if d.backpack else 0.15), 0.05)
-			shape(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width, h, d.torso_depth), SHIRT, bs, bb)
-			if d.backpack:
+			if what & 1:
+				shape(g, Vector3(0, h * 0.5, 0), Vector3(d.torso_width, h, d.torso_depth), SHIRT, bs, bb)
+			if d.backpack and what & 2:
 				# рюкзак на спине (спина — к -z), сверху скатка, если bedroll
 				var ps := d.backpack_size
 				var pc := Vector3(0, h * 0.5 + d.backpack_height, -d.torso_depth * 0.5 - ps.z * 0.5 + v)
@@ -268,16 +338,20 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 				if d.bedroll:
 					var rr := maxf(ps.z * 0.45, v)
 					shape(g, pc + Vector3(0, ps.y * 0.5 + rr, 0), Vector3(ps.x * 1.25, rr * 2.0, rr * 2.0), ROLL, 4 if d.minimal else 8, 0)
-			if d.collar:
+			if d.collar and what & 1:
 				shape(g, Vector3(0, h, 0), Vector3(d.head_size.x * 0.75, v * 2.0, d.torso_depth + v * 2.0), TRIM, bs, 0)
 			return g
 		"head":
 			var hs := d.head_size
 			var t := float(d.hair_thick) * v
 			var g := _grid(d, maxf(hs.x, hs.z) * 0.5 + t + 0.25, hs.y + t + 0.3, maxf(d.hair_length, 0.0) + 0.2)
+			if not what & 1:
+				_hair(g, d, hs, t)
+				return g
 			shape(g, Vector3(0, hs.y * 0.5, 0), hs, SKIN, 4 if mn else d.head_sides, 0 if mn else d.head_bevel)
 			if mn:
-				_hair(g, d, hs, t)
+				if what & 2:
+					_hair(g, d, hs, t)
 				return g
 			var ey := hs.y * (0.2 + 0.6 * d.eye_height)
 			for sx in [-1.0, 1.0]:
@@ -292,7 +366,8 @@ static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef) -> VoxGrid:
 			if d.mouth:
 				for i in d.mouth_w:
 					face(g, (float(i) - float(d.mouth_w - 1) * 0.5) * v, hs.y * 0.18, MOUTH)
-			_hair(g, d, hs, t)
+			if what & 2:
+				_hair(g, d, hs, t)
 			return g
 		"upper_arm.L", "upper_arm.R":
 			var l := absf(_bone_y(sk, "upper_arm" + bn.substr(9)).y - _bone_y(sk, "forearm" + bn.substr(9)).y)

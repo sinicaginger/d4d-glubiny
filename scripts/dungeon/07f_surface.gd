@@ -3166,6 +3166,8 @@ func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLo
 	if base == null:
 		return null
 	var d := base.duplicate() as HeroLookDef
+	for s: String in HeroParts.SLOTS:   # свои части — только у героя
+		d.set(HeroParts.key(s), "")
 	var skins := [Color(0.98, 0.84, 0.7), Color(0.95, 0.78, 0.62), Color(0.85, 0.66, 0.5), Color(0.68, 0.5, 0.36), Color(0.5, 0.36, 0.26)]
 	var hairs := [Color(0.12, 0.09, 0.08), Color(0.36, 0.22, 0.14), Color(0.6, 0.38, 0.18), Color(0.85, 0.7, 0.4), Color(0.7, 0.68, 0.66), Color(0.55, 0.2, 0.12)]
 	d.skin = skins[rng.randi() % skins.size()]
