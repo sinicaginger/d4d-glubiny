@@ -154,6 +154,14 @@ extends Resource
 @export var caves: Array[LocationDef] = []
 @export_range(6, 80) var cave_min_dist := 34              ## входы не ближе этого к деревне и друг к другу, клеток
 @export_range(1, 6) var levels_per_tier := 2              ## рекомендуемый уровень героя: 1 + tier × это
+## Вход — проём прямо в скале. Стоит у подножия настоящей скалы или горы, если она есть поблизости;
+## скала вокруг проёма достраивается из той же земли (цвет камня — cliff_color биома)
+@export_range(0.0, 10.0, 0.5) var cave_seek_cliff := 4.0  ## насколько вход тянется к настоящим скалам (0 — ставится где придётся)
+@export_range(6.0, 24.0, 0.5) var cave_rock_height := 9.0 ## высота скалы у входа, м (природная выше — остаётся выше)
+@export_range(12.0, 40.0, 1.0) var cave_rock_width := 24.0 ## ширина этой скалы, м
+@export_range(2.2, 3.6, 0.1) var cave_mouth_width := 3.0  ## ширина проёма, м
+@export_range(2.4, 5.0, 0.1) var cave_mouth_height := 3.0 ## высота проёма, м
+@export var cave_torch := true                            ## факел у входа
 
 @export_group("Небо и свет")
 ## Вид надмира — сцена (по умолчанию scenes/surface_look.tscn): окружение, размытие, солнце, камера.

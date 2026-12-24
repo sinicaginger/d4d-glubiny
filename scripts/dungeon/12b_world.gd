@@ -338,7 +338,7 @@ func _world_shrine(it: Dictionary) -> void:
 	interacts.erase(it)
 	_hero_save()
 
-# Тоннель в холме: чем глубже, тем темнее экран; в полной темноте — спуск в пещеру, после — плавно светлеет.
+# Тоннель в скале: чем глубже, тем темнее экран; в полной темноте — спуск в пещеру, после — плавно светлеет.
 var cave_fade: ColorRect
 
 func _cave_tunnel_tick(delta: float) -> void:
@@ -351,7 +351,7 @@ func _cave_tunnel_tick(delta: float) -> void:
 				continue
 			var rel: Vector3 = pp - (cv["mouth"] as Vector3)
 			var f := rel.dot(cv["fw"] as Vector3)
-			if absf(rel.dot(cv["sd"] as Vector3)) < 1.3 and f < -1.0 and f > -TUN_LEN - 1.0 and absf(rel.y) < 3.0:
+			if absf(rel.dot(cv["sd"] as Vector3)) < float(cv.get("hw", 1.0)) + 0.3 and f < -1.0 and f > -TUN_LEN - 1.0 and absf(rel.y) < 3.0:
 				dark = clampf((-f - 1.0) / (TUN_DARK - 1.0), 0.0, 1.0)
 				if dark >= 1.0:
 					go = cv["it"]
@@ -482,7 +482,7 @@ func _enter_cave(it: Dictionary) -> void:
 		var cc: Vector2i = it["cell"]
 		var fr: Vector2i = it.get("front", cc + Vector2i(1, 1))
 		var dd := fr - cc
-		mount_cell = fr + dd + Vector2i(absi(dd.y), absi(dd.x)) if riding else _cell_of(mount_node.global_position)   # птица ждёт у входа
+		mount_cell = fr + dd * 2 + Vector2i(absi(dd.y), absi(dd.x)) if riding else _cell_of(mount_node.global_position)   # птица ждёт у входа
 	riding = false
 	head.position.y = 0.7
 	cave_from = it["cell"]
