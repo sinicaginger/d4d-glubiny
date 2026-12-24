@@ -3412,7 +3412,8 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 				surf_hm[j * surf_hn + i] = hg
 	_surf_cut.append(_cave_rect(m, fw, sd, hw + 0.4, -TUN_LEN - 0.6, 0.2))
 	_vox_begin()
-	_cave_roof(m, fw, sd, hw, ht, stone, rock, rng)
+	var skin := _cave_roof(m, fw, sd, hw, ht, stone, rock, rng)
+	var skin_n := _cave_skin_normals(skin, rock)
 	# пол: камень, чем глубже, тем темнее; перед входом — неровная россыпь на траве
 	var vs := _lk_vs
 	var f := 0.3
@@ -3470,7 +3471,7 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 			surf_props[c - d * k2 + side * w2] = "cave"
 	surf_props.erase(front)
 	surf_marks.append({"cell": c, "kind": "cave"})
-	surf_caves.append({"cell": c, "front": front, "loc": l.id, "mouth": m, "fw": fw, "sd": sd, "hw": hw, "rise": rise,
+	surf_caves.append({"cell": c, "front": front, "loc": l.id, "mouth": m, "fw": fw, "sd": sd, "hw": hw, "rise": rise, "skin": skin, "skin_n": skin_n,
 		"it": {"kind": "cave", "loc": l.to_dict(), "cell": c, "front": front}})
 
 # прямоугольник на земле в осях входа: ±s поперёк, от f0 (вглубь — минус) до f1 (наружу)
@@ -3522,7 +3523,8 @@ func _cave_crag(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, rng:
 
 # Камень вокруг и над тоннелем: столбики в кубик земли, у каждого — камень от свода (или от пола, если это стена) до верха скалы.
 # Рисуются только грани, не закрытые соседом. rock — карта высот скалы до того, как под тоннель опустили землю.
-func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, stone: Color, rock: PackedFloat32Array, rng: RandomNumberGenerator) -> void:
+# Возвращает наружные грани отдельным мешем: при гладкой земле на них ложится её же материал (_sg_caves).
+func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, stone: Color, rock: PackedFloat32Array, rng: RandomNumberGenerator) -> MeshInstance3D:
 	var vs := _lk_vs
 	var nz := FastNoiseLite.new()
 	nz.seed = rng.randi()
@@ -3538,6 +3540,7 @@ func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, ston
 	lo.resize(w * (ny + 2))
 	hi.resize(w * (ny + 2))
 	hi.fill(-1.0e6)
+	var skin: Array[Array] = []      # наружные грани: рисуются отдельно от свода
 	var hl := surf_hm
 	var fl := m.y - vs
 	for j in ny:
@@ -3574,7 +3577,7 @@ func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, ston
 			var gc := _surf_biome_at(_cell_of(Vector3(x0, 0, z0))).grass_color
 			if int(round(t / vs)) % 4 >= 2:
 				gc = gc.lightened(0.05)
-			_lk_quad(Vector3(x0, t, z0), Vector3(x1, t, z0), Vector3(x1, t, z1), Vector3(x0, t, z1), Vector3.UP, gc, gc, gc, gc)
+			skin.append([Vector3(x0, t, z0), Vector3(x1, t, z0), Vector3(x1, t, z1), Vector3(x0, t, z1), Vector3.UP, gc, gc, gc, gc])
 			var ic := _shade(stone, g0.x + i, g0.y + j, 4, 0.14).darkened(_cave_dark(f))
 			if b > fl:
 				var bc := ic.darkened(0.2)
@@ -3599,10 +3602,14 @@ func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, ston
 					var y0 := maxf(nt, b)
 					var g := maxf(y0, t - vs * 2.0)
 					var gs := gc.darkened(0.16)
-					_lk_quad(a0 + Vector3(0, g, 0), a1 + Vector3(0, g, 0), a1 + Vector3(0, t, 0), a0 + Vector3(0, t, 0), nrm, gs, gs, gs, gs)
+					skin.append([a0 + Vector3(0, g, 0), a1 + Vector3(0, g, 0), a1 + Vector3(0, t, 0), a0 + Vector3(0, t, 0), nrm, gs, gs, gs, gs])
 					if g > y0 + 0.001:
 						var c1 := stone.darkened(clampf((t - y0) / 12.0, 0.0, 0.35))
-						_lk_quad(a0 + Vector3(0, y0, 0), a1 + Vector3(0, y0, 0), a1 + Vector3(0, g, 0), a0 + Vector3(0, g, 0), nrm, c1, c1, stone, stone)
+						skin.append([a0 + Vector3(0, y0, 0), a1 + Vector3(0, y0, 0), a1 + Vector3(0, g, 0), a0 + Vector3(0, g, 0), nrm, c1, c1, stone, stone])
+	_vox_flush()
+	for e: Array in skin:
+		_lk_quad(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8])
+	var out := _vox_flush()
 	# столкновения: по метру вдоль тоннеля — две стены и свод, до верха скалы (по ней можно ходить)
 	var body := StaticBody3D.new()
 	world_root.add_child(body)
@@ -3625,6 +3632,17 @@ func _cave_roof(m: Vector3, fw: Vector3, sd: Vector3, hw: float, ht: float, ston
 			if y1 > y0 + 0.2:
 				add.call(part.x, part.y, y0, y1, f0, f1)
 	add.call(-hw - 0.4, hw + 0.4, -0.4, 0.04, -TUN_LEN, 0.3)
+	return out
+
+# наклон скалы (а не граней кубиков) в каждой точке наружных граней: по нему гладкая земля решает, где трава, где камень
+func _cave_skin_normals(skin: MeshInstance3D, rock: PackedFloat32Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if skin == null:
+		return out
+	for v: Vector3 in skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		out.append(Vector3(_hm_at(rock, v.x - HM_RES, v.z) - _hm_at(rock, v.x + HM_RES, v.z), 2.0 * HM_RES,
+			_hm_at(rock, v.x, v.z - HM_RES) - _hm_at(rock, v.x, v.z + HM_RES)).normalized())
+	return out
 
 # высота на карте hm в точке (то же, что _surf_raw, но для любой копии карты)
 func _hm_at(hm: PackedFloat32Array, x: float, z: float) -> float:

@@ -72,6 +72,7 @@ func _sg_drop() -> void:
 
 func _sg_prepare() -> void:
 	if not sg_on:
+		_sg_caves()
 		return
 	if sg_mat == null:
 		sg_mat = ShaderMaterial.new()
@@ -112,6 +113,25 @@ func _sg_prepare() -> void:
 	world_root.add_child(_sg_root)
 	_sg_params()
 	_sg_build_meshes()
+	_sg_caves()
+
+# камень над тоннелем пещеры остаётся столбиками, но красится той же землёй, что и скала вокруг, — без шва
+func _sg_caves() -> void:
+	for cv: Dictionary in surf_caves:
+		var mi := cv["skin"] as MeshInstance3D
+		if not is_instance_valid(mi):
+			continue
+		if not cv.has("skin_vox"):
+			if not sg_on:
+				continue
+			cv["skin_vox"] = mi.mesh
+			var arr := mi.mesh.surface_get_arrays(0)
+			arr[Mesh.ARRAY_NORMAL] = cv["skin_n"]
+			var sm := ArrayMesh.new()
+			sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			sm.surface_set_material(0, sg_mat)
+			cv["skin_sm"] = sm
+		mi.mesh = cv["skin_sm"] if sg_on else cv["skin_vox"]
 
 func _sg_both(key: String, v: Variant) -> void:
 	sg_mat.set_shader_parameter(key, v)
