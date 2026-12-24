@@ -15,6 +15,9 @@ var _rl_t := 0.0
 func _rl_trees_on() -> bool:
 	return _rl_on and rl_def.trees
 
+func _rl_plants_on() -> bool:
+	return _rl_on and rl_def.plants
+
 func _rl_rocks_on() -> bool:
 	return _rl_on and rl_def.rocks
 
@@ -207,11 +210,14 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 # собрать всё заново в нынешнем виде и подставить в уже стоящие копии
 func _rl_swap() -> void:
 	_prop_meshes.clear()
+	_plant_forget()
 	for key: String in _rl_items:
 		var e: Dictionary = _rl_items[key]
 		var meshes: Array = (e["make"] as Callable).call()
 		for i in 2:
-			for mm: MultiMesh in e["sets"][i]:
+			for mm: Variant in e["sets"][i]:   # MultiMesh или отдельный MeshInstance3D (его могли уже сорвать)
+				if not is_instance_valid(mm):
+					continue
 				mm.mesh = meshes[i] if i < meshes.size() and meshes[i] != null else meshes[0]
 		var sh := e["shape"] as ConcavePolygonShape3D
 		if sh != null and meshes[0] != null:

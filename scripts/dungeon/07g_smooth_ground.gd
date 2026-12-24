@@ -158,6 +158,10 @@ func _sg_both(key: String, v: Variant) -> void:
 	sg_mat.set_shader_parameter(key, v)
 	_sg_blade_mat.set_shader_parameter(key, v)
 
+# высота травинок, м (0 — травы нет)
+func _sg_grass() -> float:
+	return sg_def.height if sg_on and sg_def.blades else 0.0
+
 # луг или голая земля — по цвету: зелёный и бирюзовый — трава, песочный, белый и серый — голая земля
 static func _sg_green(b: SurfaceBiomeDef) -> float:
 	return clampf((b.grass_color.g - b.grass_color.r) / 0.06, 0.0, 1.0)

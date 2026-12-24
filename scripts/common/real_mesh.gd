@@ -40,6 +40,13 @@ func _bark_mat(tex: Texture2D, nrm: Texture2D) -> ShaderMaterial:
 		_params(key)
 	return _mats[key][0]
 
+## растения без картинок (RealPlant)
+func plant_mat() -> ShaderMaterial:
+	if not _mats.has("plant"):
+		_mats["plant"] = [ShaderMaterial.new(), null, null]
+		_params("plant")
+	return _mats["plant"][0]
+
 ## камень из общих настроек
 func stone_mat() -> ShaderMaterial:
 	return _stone_mat(d.rock_tex, d.rock_normal)
@@ -58,6 +65,9 @@ func _params(key: String) -> void:
 	var m: ShaderMaterial = _mats[key][0]
 	m.set_shader_parameter("wind", d.wind)
 	m.set_shader_parameter("wind_speed", d.wind_speed)
+	if key == "plant":
+		m.shader = load("res://shaders/real_plant.gdshader")
+		return
 	if key.begins_with("stone"):
 		m.shader = _shader("res://shaders/real_stone.gdshader")
 		m.set_shader_parameter("tex", pics.mips(_mats[key][1], Color(0.5, 0.5, 0.5)))
@@ -438,6 +448,22 @@ func _bough(p: Vector3, a: float, ln: float, rise: float, leaf: Color, leaf2: Co
 			if k > 0:
 				var e := q + k * 2
 				_li.append_array([e - 2, e - 1, e, e - 1, e + 1, e])
+
+## куст: две шапки мелкой листвы
+func bush(S: float, leaf: Color, seed_k: int) -> ArrayMesh:
+	_t = TreeGen.new()
+	_t.d = TreeDef.new()
+	_t.y0 = 0.0
+	_t.d.real_leaf_size = S * 0.3 / d.leaf_size
+	_t.d.leaf_bottom = -0.3
+	_rng.seed = seed_k
+	_lit = Vector3(0, S * 0.3, 0)
+	_b = _buf()
+	for e: Array in [[Vector3(0, S * 0.42, 0), 0.5], [Vector3(S * 0.27, S * 0.5, 0), 0.32], [Vector3(-S * 0.2, S * 0.38, S * 0.22), 0.34]]:
+		_pad(e[0], Vector3(1, 0.85, 1) * S * float(e[1]), leaf, leaf.lightened(0.12), Color(0.3, 0.22, 0.15), false, SMALL)
+	var out := ArrayMesh.new()
+	_flush(out, _leaf_buf(), _leaf_mat(d.small_leaves_tex))
+	return out
 
 # ───── КАМНИ ─────
 

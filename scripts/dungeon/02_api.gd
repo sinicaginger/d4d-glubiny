@@ -343,6 +343,15 @@ func _rl_trees_on() -> bool:
 func _rl_caves(_again := false) -> void:
 	pass
 
+func _rl_plants_on() -> bool:
+	return false
+
+func _sg_grass() -> float:
+	return 0.0
+
+func _plant_forget() -> void:
+	pass
+
 func _rl_rocks_on() -> bool:
 	return false
 

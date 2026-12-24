@@ -990,16 +990,26 @@ var _plant_meshes := {}
 func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, variant: int) -> void:
 	var key := "%s#%d" % [md.id, variant]
 	if not _plant_meshes.has(key):
-		var r2 := RandomNumberGenerator.new()
-		r2.seed = hash("plant" + key)
-		var vg := PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25)
-		_plant_meshes[key] = vg.mesh(PlantGen.colors(md), _own_mat(), 0.1)
+		_plant_meshes[key] = _plant_mesh(md, key)
+	if not _rl_items.has("plant|" + key):
+		_rl_item("plant|" + key, func() -> Array: return [_plant_mesh(md, key)], md.title)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _plant_meshes[key]
+	(_rl_items["plant|" + key]["sets"][0] as Array).append(mi)
 	mi.position = p
 	mi.rotation.y = float(rng.randi() % 4) * PI * 0.5
 	world_root.add_child(mi)
 	interacts.append({"kind": "plant", "pos": p + Vector3(0, 0.5, 0), "node": mi, "mat": md.id, "used": false})
+
+func _plant_mesh(md: MaterialDef, key: String) -> ArrayMesh:
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = hash("plant" + key)
+	if _rl_plants_on():
+		return RealPlant.build(md, r2, rl_kit, _sg_grass())
+	return PlantGen.build(md, r2, _lk_vs if _lk_vs > 0.0 else 0.25).mesh(PlantGen.colors(md), _own_mat(), 0.1)
+
+func _plant_forget() -> void:
+	_plant_meshes.clear()
 
 func _plant_take(it: Dictionary) -> void:
 	var md: MaterialDef = _materials().get(String(it["mat"]))

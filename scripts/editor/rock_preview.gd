@@ -113,9 +113,8 @@ func _build() -> void:
 		for i in count:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("plant-preview") + seed * 1000 + i
-			var vg := PlantGen.build(plant, rng, _look())
 			var mi := MeshInstance3D.new()
-			mi.mesh = vg.mesh(PlantGen.colors(plant), mat, 0.1)
+			mi.mesh = RealPlant.build(plant, rng, kit) if kit != null else PlantGen.build(plant, rng, _look()).mesh(PlantGen.colors(plant), mat, 0.1)
 			mi.position = Vector3((float(i) - float(count - 1) * 0.5) * step, 0, 6.0 if rock != null else 0.0)
 			holder.add_child(mi)
 		info += ("  ·  " if info != "" else "") + plant.title
