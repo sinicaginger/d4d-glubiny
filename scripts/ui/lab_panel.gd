@@ -20,6 +20,8 @@ var _set_name: LineEdit
 var _status: Label
 var _save_btn: Button
 var _back_btn: Button
+var _bottom: HBoxContainer
+var world: VBoxContainer   # вкладка «Мир» (lab_world.gd)
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_RIGHT_WIDE)
@@ -55,12 +57,21 @@ func _ready() -> void:
 	_build_pick_tab("Враг", true)
 	_build_pick_tab("Оружие", false)
 	_build_sets_tab()
+	world = (load("res://scripts/ui/lab_world.gd") as GDScript).new()
+	world.name = "Мир"
+	world.set("g", g)
+	world.set("ui", self)
+	_tabs.add_child(world)
+	_tabs.move_child(world, 0)
+	world.call("setup")
+	_tabs.current_tab = 0
 	_tabs.tab_changed.connect(func(_i: int) -> void: refresh())
 	_status = _label("", 14)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_status)
 	var bot := HBoxContainer.new()
 	vb.add_child(bot)
+	_bottom = bot
 	_save_btn = _button("", func() -> void:
 		var want: int = g._lab_changes().size()
 		var n: int = g._lab_write()
@@ -77,12 +88,16 @@ func _ready() -> void:
 # ───── вкладки ─────
 
 func refresh() -> void:
+	var on_world := _tabs.current_tab == 0
+	_bottom.visible = not on_world   # у «Мира» свои кнопки записи
+	_status.visible = not on_world
 	match _tabs.current_tab:
-		0: _build_arena()
-		1: _fill_cfg()
-		2: _fill(_en_rows, _enemy_path(), "", "")
-		3: _fill(_we_rows, _weapon_path(), "", "")
-		4: _fill_sets("")
+		0: world.call("fill")
+		1: _build_arena()
+		2: _fill_cfg()
+		3: _fill(_en_rows, _enemy_path(), "", "")
+		4: _fill(_we_rows, _weapon_path(), "", "")
+		5: _fill_sets("")
 	_count()
 
 func _count() -> void:

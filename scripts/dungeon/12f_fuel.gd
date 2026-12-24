@@ -386,7 +386,7 @@ func _car_frame(delta: float) -> void:
 		return
 	var md := FileAccess.get_md5(FUEL_FILE)
 	if _fuel_md != "" and md != _fuel_md:
-		var nd := ResourceLoader.load(FUEL_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as FuelDef
+		var nd := Game.reread(FUEL_FILE) as FuelDef
 		if nd != null:
 			_fuel_d = nd
 			for s: Dictionary in stations:

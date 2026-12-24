@@ -179,6 +179,19 @@ func _list_res(dir: String) -> Array[String]:
 	out.sort()
 	return out
 
+## перечитать файл настроек, изменённый во время игры: все, кто держит этот ресурс, видят новые значения.
+## Своё, а не CACHE_MODE_REPLACE: тот берёт только то, что записано в файле, а значения по умолчанию Godot в файл не пишет —
+## поле, которое вернули к исходному, осталось бы прежним
+func reread(path: String) -> Resource:
+	var old := load(path)
+	var fresh := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if old == null or fresh == null or old.get_script() != fresh.get_script():
+		return fresh if fresh != null else old
+	for p: Dictionary in fresh.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			old.set(p["name"], fresh.get(p["name"]))
+	return old
+
 func biome(id: String) -> Dictionary:
 	if biomes.has(id):
 		return biomes[id]
@@ -483,6 +496,27 @@ func delete_world(slot: String) -> void:
 	if slot == world_slot:
 		leave_world()
 	DirAccess.remove_absolute(_world_path(slot))
+
+## поменять настройку текущего мира в его файле. Пишется отдельно от героя: в тестовом режиме герой не сохраняется, а мир — должен
+func set_world_opt(key: String, v: Variant) -> void:
+	if world_slot == "":
+		return
+	var w: Dictionary = sv.get("world", {})
+	var o: Dictionary = w.get("opts", {})
+	o[key] = v
+	w["opts"] = o
+	sv["world"] = w
+	var d := _read(_world_path(world_slot))
+	if d.is_empty():
+		return
+	var dw: Dictionary = d.get("world", {})
+	var dop: Dictionary = dw.get("opts", {})
+	dop[key] = v
+	dw["opts"] = dop
+	d["world"] = dw
+	var f := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
+	if f:
+		f.store_var(d)
 
 ## настройки мира поверх config/world.tres (копия: сам файл не меняется)
 func apply_world_opts(base: WorldDef) -> WorldDef:

@@ -737,7 +737,7 @@ func _rope_hot(delta: float) -> void:
 		return
 	var md := FileAccess.get_md5(ROPE_FILE)
 	if _rope_md != "" and md != _rope_md:
-		var nd := ResourceLoader.load(ROPE_FILE, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as RopeDef
+		var nd := Game.reread(ROPE_FILE) as RopeDef
 		if nd != null:
 			_rope_d = nd
 			for r: RopeLine in ropes:
