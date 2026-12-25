@@ -1243,7 +1243,7 @@ var _rl_items := {}
 
 func _rl_item(key: String, make: Callable, title := "") -> Array:
 	var meshes: Array = make.call()
-	_rl_items[key] = {"make": make, "sets": [[], [], []], "shape": null, "title": title}
+	_rl_items[key] = {"make": make, "sets": [[], [], []], "shades": [], "shape": null, "title": title}
 	return meshes
 
 func _vox_take() -> ArrayMesh:
@@ -1779,10 +1779,14 @@ float fbm(vec2 p) {
 float dens(vec2 p) {
 	// крупная форма плывёт медленнее мелких клочьев — облака «живые»
 	vec2 w = wind * TIME * speed * 0.01;
+	float from = 1.0 - cover * 0.75 - 0.15;
 	float base = fbm(p + w);
+	if (base * 0.75 + 0.25 <= from) {
+		return 0.0;   // чистое небо: клочья уже ничего не добавят
+	}
 	float det = fbm(p * 3.1 + w * 1.9 + 5.2);
 	float n = base * 0.75 + det * 0.25;
-	return smoothstep(1.0 - cover * 0.75 - 0.15, 1.0 - cover * 0.75 - 0.15 + soft, n);
+	return smoothstep(from, from + soft, n);
 }
 void fragment() {
 	vec3 d = normalize(dir);
@@ -1792,22 +1796,25 @@ void fragment() {
 	vec2 wn = normalize(wind);
 	vec2 q = vec2(dot(p, wn) * (1.0 - stretch * 0.75), dot(p, vec2(-wn.y, wn.x)));
 	float c = dens(q);
-	if (c < 0.003) { discard; }
-	// объём: насколько гуще облако в шаге к солнцу — столько тени
-	vec3 sd = normalize(sun_dir);
-	vec2 sp = sd.xz / max(sd.y + 0.12, 0.05);
-	vec2 so = vec2(dot(sp, wn), dot(sp, vec2(-wn.y, wn.x)));
-	float c2 = dens(q + normalize(so + 1e-4) * 0.09);
-	float lit = clamp(1.0 - max(c2 - c, 0.0) * 2.5 * shadow - c * 0.25 * shadow, 0.0, 1.0);
-	float lum = dot(sun_col, vec3(0.3, 0.59, 0.11));
-	vec3 col = mix(shade_col, lit_col, lit) * mix(vec3(1.0), sun_col / max(lum, 0.05), 0.2) * clamp(lum * 1.3, 0.15, 1.0);
-	// серебро на тонких краях у солнца
-	float near = pow(max(dot(d, sd), 0.0), 6.0);
-	col += lit_col * near * (1.0 - c) * 0.8;
-	col = mix(col, flat_col, flat_amt);
-	float hor = smoothstep(0.0, 0.18, d.y);
-	ALBEDO = col;
-	ALPHA = clamp(c * alpha * fade * hor, 0.0, 1.0);
+	if (c < 0.003) {
+		discard;
+	} else {   // discard сам по себе не везде прекращает счёт
+		// объём: насколько гуще облако в шаге к солнцу — столько тени
+		vec3 sd = normalize(sun_dir);
+		vec2 sp = sd.xz / max(sd.y + 0.12, 0.05);
+		vec2 so = vec2(dot(sp, wn), dot(sp, vec2(-wn.y, wn.x)));
+		float c2 = dens(q + normalize(so + 1e-4) * 0.09);
+		float lit = clamp(1.0 - max(c2 - c, 0.0) * 2.5 * shadow - c * 0.25 * shadow, 0.0, 1.0);
+		float lum = dot(sun_col, vec3(0.3, 0.59, 0.11));
+		vec3 col = mix(shade_col, lit_col, lit) * mix(vec3(1.0), sun_col / max(lum, 0.05), 0.2) * clamp(lum * 1.3, 0.15, 1.0);
+		// серебро на тонких краях у солнца
+		float near = pow(max(dot(d, sd), 0.0), 6.0);
+		col += lit_col * near * (1.0 - c) * 0.8;
+		col = mix(col, flat_col, flat_amt);
+		float hor = smoothstep(0.0, 0.18, d.y);
+		ALBEDO = col;
+		ALPHA = clamp(c * alpha * fade * hor, 0.0, 1.0);
+	}
 }
 """
 	_sky_mat = ShaderMaterial.new()
@@ -2540,6 +2547,29 @@ func _far_add(bkey: String, item: String, mesh: Mesh, xs: Array, kids: Array[Geo
 	(_far_sets[k]["xs"] as Array).append_array(xs)
 	(_far_sets[k]["kids"] as Array).append_array(kids)
 
+# Тень кучки деревьев или камней — отдельным узлом с упрощённым двойником меша (VoxGrid.shade_twin): тень та же, граней в разы меньше
+func _shade_add(src: MultiMeshInstance3D, item: String, kids: Array[GeometryInstance3D]) -> void:
+	if src.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		return
+	var mm := src.multimesh.duplicate() as MultiMesh
+	mm.mesh = _shade_mesh(mm.mesh)
+	(_rl_items[item]["shades"] as Array).append(mm)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	src.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = src.visibility_range_end
+	mmi.visibility_range_end_margin = src.visibility_range_end_margin
+	mmi.visibility_range_fade_mode = src.visibility_range_fade_mode
+	if src.has_meta("tree_lod"):
+		mmi.set_meta("tree_lod", src.get_meta("tree_lod"))
+	_far_mmi.append(mmi)
+	world_root.add_child(mmi)
+	kids.append(mmi)
+
+static func _shade_mesh(m: Mesh) -> Mesh:
+	return m.get_meta("shade") as Mesh if m != null and m.has_meta("shade") else m   # у реалистичных двойника нет: тень от них самих
+
 # людей и роботов дальше people_far не видно: на экране это пара точек, а стоят они как шестнадцать предметов каждый
 func _far_people(n: Node) -> void:
 	for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
@@ -2549,7 +2579,7 @@ func _far_build(shadow := false) -> void:
 	for k: String in _far_sets:
 		var f: Dictionary = _far_sets[k]
 		var kids: Array = f["kids"]
-		if kids.size() < 2:
+		if kids.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY).size() < 2:
 			continue
 		var xs: Array = f["xs"]
 		var mm := MultiMesh.new()
@@ -5741,7 +5771,7 @@ func _rock_mesh(rd: RockDef, skey: String, b: SurfaceBiomeDef) -> ArrayMesh:
 	var cols := RockGen.colors(rd, b.cliff_color, b.grass_color)
 	if _rl_rocks_on():
 		return _rl_rock(rd, func(vs: float) -> VoxGrid: return _rock_grid(rd, skey, vs), cols)
-	return _rock_grid(rd, skey, _pv()).mesh(cols, _own_mat(), rd.shade)
+	return _rock_grid(rd, skey, _pv()).mesh(cols, _own_mat(), rd.shade, true, true)
 
 # тот же камень из кубиков вдвое крупнее: на 200 м кубик и так меньше точки экрана
 func _rock_far(rd: RockDef, skey: String, b: SurfaceBiomeDef) -> ArrayMesh:
@@ -5832,7 +5862,9 @@ func _surf_rocks() -> void:
 		mmi.multimesh = mm
 		_far_mmi.append(mmi)
 		world_root.add_child(mmi)
-		_far_add(bkey, buckets[bkey][2], ms[2] if ms[2] != null else ms[0], xs, [mmi])
+		var kids: Array[GeometryInstance3D] = [mmi]
+		_shade_add(mmi, buckets[bkey][2], kids)
+		_far_add(bkey, buckets[bkey][2], ms[2] if ms[2] != null else ms[0], xs, kids)
 	_far_build()
 	world_root.add_child(body)   # со всеми столкновениями сразу (см. _surf_props)
 	if total > 0:
@@ -5882,7 +5914,7 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 	var cl := _tree_colors(tg.d, b)
 	if _rl_trees_on():
 		return _rl_tree_pair(tg, cl, far) + [null]
-	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
+	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
 		tg.far().far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far and _wdef().far_rough else null]
 
 var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
@@ -6040,6 +6072,8 @@ func _surf_trees() -> void:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world_root.add_child(mmi)
 			made.append(mmi)
+			if i == 0:
+				_shade_add(mmi, buckets[bkey][2], made)
 			last = m
 		_far_add(bkey, buckets[bkey][2], pair[2] if pair[2] != null and lod_m > 0.0 else last, xs, made)
 	_far_build(wd.get("tree_far_shadow") == true or lod_m <= 0.0)

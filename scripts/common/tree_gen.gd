@@ -398,7 +398,7 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, dd: Vector3, n: Vector3, ca: Colo
 	_i.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
 ## грани с цветами (только наружные). Форму можно красить много раз — в разные биомы
-func mesh(bark: Color, leaf: Color, leaf2: Color, mat: Material) -> ArrayMesh:
+func mesh(bark: Color, leaf: Color, leaf2: Color, mat: Material, twin := false) -> ArrayMesh:
 	# цвет каждого кубика; грани одного цвета сливаются (VoxGrid.greedy): без градиента и двойных рёбер
 	var half := float(w) * 0.5
 	var sy := w * w
@@ -416,7 +416,11 @@ func mesh(bark: Color, leaf: Color, leaf2: Color, mat: Material) -> ArrayMesh:
 		if v != 1:
 			k = k.darkened(clampf(d.leaf_shade - float(iy) * s / H * d.leaf_shade * 1.2, 0.0, d.leaf_shade))   # низ кроны темнее
 		cc[q] = k
-	return VoxGrid.greedy(g, fill, w, h, s, Vector3(-half * s, -y0, -half * s), cc, false, mat, 0.1, 0.05, 0.35)
+	var o := Vector3(-half * s, -y0, -half * s)
+	var m := VoxGrid.greedy(g, fill, w, h, s, o, cc, false, mat, 0.1, 0.05, 0.35)
+	if twin:
+		VoxGrid.shade_twin(m, g, fill, w, h, s, o, false, mat)
+	return m
 
 ## размеры по кубикам (в метрах, от основания ствола): крона — центр и радиус по листве, высота низа/верха;
 ## корни — размах коры у земли. Нужны для столкновений и чтобы кроны соседних деревьев не налезали
