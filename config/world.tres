@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://fipdaps2o228" path="res://scripts/config/world_def.gd" id="1_world"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
-[ext_resource type="Resource" path="res://config/story_dream_fields.tres" id="7_story"]
+[ext_resource type="Resource" uid="uid://dht8uqix7p4lw" path="res://config/story_dream_fields.tres" id="7_story"]
 [ext_resource type="Resource" path="res://config/surface_biomes/beach.tres" id="8_beach"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_5wft7"]
@@ -22,11 +22,15 @@ mountain_roads = 6
 ocean = true
 beach_biome = ExtResource("8_beach")
 level_calm = 30
+mob_density = 0.5
 night_shadows = false
 village_radius = 2
 on_houses = false
 on_well = false
+windmill = false
+on_inn = false
 far_villages = false
+village_names = PackedStringArray("Росянка", "Малиновый Яр", "Тихий Омут", "Берёзник", "Верхние Луга", "Перепёлкино", "Чабрец", "Медовая", "Ветряки", "Сойкина Горка", "Каменный Брод", "Туманово", "Дальняя", "Соловьи", "Рябинник", "Кукушкин Дол", "Звонкая", "Лисий Хвост", "Подгорье", "Синий Плёс", "Горелая Роща", "Журавли", "Старый Мост", "Полынная", "Заречье", "Тёплый Ключ")
 crystal_size = 2.0
 hill_haze = 1.0
 wild_start = true
@@ -45,10 +49,10 @@ wizard_tower = false
 shards_needed = 3
 on_finds = true
 on_oil_lakes = false
+sky_islands = 40
 road_smooth = 5
 road_relief = 1
 road_relief_noise = SubResource("FastNoiseLite_5wft7")
-fog_of_war = false
 look_scene = ExtResource("3_look")
 view_far = 350.0
 clouds = 20
