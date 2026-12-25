@@ -15,7 +15,6 @@ const LIVE := [
 	["foot_roll", "Перекат стопы: пятка, носок", [["foot_roll_power", "сила"]]],
 	["lean_move", "Наклон при разгоне и в поворотах", [["lean_move_power", "сила"]]],
 	["land", "Пружинит при приземлении", [["land_power", "сила"]]],
-	["attack_body", "Удар всем телом", [["attack_body_power", "сила"]]],
 	["smooth", "Плавные переходы", [["smooth_time", "секунд"]]],
 	["head_steady", "Голова держится ровно", [["head_steady_power", "сила"]]],
 	["head_turn", "Голова поворачивается первой", [["head_turn_power", "сила"]]]]
@@ -122,6 +121,7 @@ func _hero(cfg: GameConfig) -> ProcRig:
 	if cfg != null:
 		m.anim_fps = cfg.anim_fps
 		m.swing_style = cfg.attack_swing
+		m.strike.take(cfg)
 		if cfg.gait_from_config:
 			for f: String in GaitStore.IN_CONFIG:
 				m.set(f, cfg.get("gait_" + f))

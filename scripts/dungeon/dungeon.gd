@@ -1194,11 +1194,28 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		off = CFG.weapon_hand_offset if in_hand else CFG.weapon_back_offset
 		roll = CFG.weapon_hand_roll + (90.0 if CFG.attack_swing > 0 else 0.0)   # удар поперёк — клинок ребром
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
+	if in_hand and is_wpn and model is ProcRig and (model as ProcRig).strike.side < 0.0:
+		roll += 180.0   # обратный удар — лезвием вперёд
 	if in_hand and roll != 0.0:
 		# доворот вокруг клинка (на картинке клинок идёт по диагонали вверх-вправо)
 		b = b * Basis(Vector3(-1.0 if mir else 1.0, 1, 0).normalized(), deg_to_rad(roll))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off)
 	return true
+
+# удар всем телом (hero_strike.gd): что в руке и насколько глубокий выпад
+func _tp_strike(model: Node) -> void:
+	var rig := model as ProcRig
+	if rig == null or rig.strike == null:
+		return
+	var st := rig.strike
+	st.take(CFG)
+	st.hold = pose_hold >= 0.0
+	st.power = CFG.strike_finisher if combo_step == 2 and CFG.combo_enabled and CFG.combo_window > 0.0 else 1.0
+	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
+	if not held.is_empty() and String(held["slot"]) != "weapon":
+		st.kind = 0   # выпить, бросить — старый взмах рукой
+	else:
+		st.kind = HeroStrike.SLASH if String(_weapon().get("type", "melee")) == "melee" else HeroStrike.SHOT
 
 # щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «Герой: модель и вещи на нём» → «Щит»
 func _tp_shield3d(model: Node) -> void:
@@ -1525,6 +1542,7 @@ func _tp_update(delta: float) -> void:
 	if model != null and model.has_method("drive"):
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
+		_tp_strike(model)
 		model.set("on_rope", rope_on)
 		var rider := _mount_rider()
 		model.set("sitting", sitting or driving or not rider.is_empty())
