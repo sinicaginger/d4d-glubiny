@@ -137,6 +137,7 @@ func _run() -> void:
 			_w("%s нигде не лежит (добавь в биом → «Камни» → rocks)" % rn)
 	_people(ids)
 	_skills()
+	_litter()
 	# материалы
 	print("\n— Материалы config/materials —")
 	var mid := {}
@@ -307,6 +308,22 @@ func _busy_keys(cfg: Resource) -> Dictionary:
 			_e("cleaner.tres: клавиша %s уже занята: %s" % [ck, busy[ck]])
 		busy[ck] = "очиститель"
 	return busy
+
+func _litter() -> void:
+	var d: Resource = load("res://config/litter.tres")
+	if d == null or not bool(d.get("enabled")):
+		return
+	print("\n— Мусор config/litter —")
+	var usual := 0
+	for k: Resource in _load_dir("res://config/litter/"):
+		var on := bool(k.get("enabled")) and float(k.get("often")) > 0.0
+		print("%s «%s»: %s, %d зол.%s" % [k.resource_path.get_file(), k.get("title"), "попадается ×%.1f" % float(k.get("often")) if on else "не попадается", int(k.get("gold")), ", только у захваченных мест" if bool(k.get("only_captured")) else ""])
+		if on and not bool(k.get("only_captured")):
+			usual += 1
+	if usual == 0:
+		_w("litter: нет ни одного включённого вида без only_captured — у дорог будет пусто")
+	if not bool(d.get("bin_home")) and float(d.get("bins_highway")) <= 0.0:
+		_w("litter.tres: баков нет — сдать мусор можно только в автомат")
 
 # деревья умений классов (config/skills) и общие умения (progress.tres): опечатки в id, занятые клавиши, недоступные узлы
 func _skills() -> void:
