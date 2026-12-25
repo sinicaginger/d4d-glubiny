@@ -43,6 +43,9 @@ extends Resource
 @export_group("Вид")
 @export var road_tex: Texture2D                             ## своя текстура полотна: любая бесшовная картинка
 @export_range(0.2, 50.0, 0.1) var road_size := 5.0          ## сколько метров занимает одна картинка
+@export_range(0.1, 10.0, 0.05) var road_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var road_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var road_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и на север, в долях её размера: 0.5 — на половину
 @export var road_color := Color(0.4, 0.4, 0.42)
 @export_range(0.0, 1.0, 0.05) var road_own_color := 0.4     ## 0 — красить в road_color, 1 — цвет самой картинки
 @export var concrete_color := Color(0.58, 0.56, 0.53)       ## опоры, бортики, низ

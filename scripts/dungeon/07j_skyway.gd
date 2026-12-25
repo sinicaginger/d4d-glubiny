@@ -799,6 +799,22 @@ func _sw_box(m: int, c: Vector3, x: Vector3, y: Vector3, z: Vector3) -> void:
 		var o: Vector3 = c + f[0]
 		_sw_quad(m, o - f[1] - f[2], o + f[1] - f[2], o + f[1] + f[2], o - f[1] + f[2])
 
+var _sw_mat_list: Array[ShaderMaterial] = []   # полотно, бетон, съезды
+
+# картинка и разметка полотна: зовётся и при правке config/skyway.tres на ходу
+func _sw_look() -> void:
+	var d := _sw_def()
+	for m in _sw_mat_list:
+		m.set_shader_parameter("road_tex", d.road_tex)
+		m.set_shader_parameter("road_size", maxf(d.road_size, 0.05))
+		m.set_shader_parameter("lay", PicTex.lay(d.road_turn, d.road_shift, d.road_size, true))
+		m.set_shader_parameter("stretch", maxf(d.road_stretch, 0.05))
+		m.set_shader_parameter("own", d.road_own_color if d.road_tex != null else 0.0)
+		m.set_shader_parameter("road_color", d.road_color)
+		m.set_shader_parameter("line_color", d.line_color)
+		m.set_shader_parameter("lines", d.lines)
+		m.set_shader_parameter("cracks", d.cracks)
+
 func _sw_mats(d: SkywayDef) -> Array:
 	if _sw_noise == null:
 		var nz := FastNoiseLite.new()
@@ -813,21 +829,16 @@ func _sw_mats(d: SkywayDef) -> Array:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/skyway.gdshader")
 		m.set_shader_parameter("deck", deck)
-		m.set_shader_parameter("road_tex", d.road_tex)
 		m.set_shader_parameter("noise_t", _sw_noise)
-		m.set_shader_parameter("road_size", d.road_size)
-		m.set_shader_parameter("own", d.road_own_color if d.road_tex != null else 0.0)
-		m.set_shader_parameter("road_color", d.road_color)
 		m.set_shader_parameter("concrete", d.concrete_color)
-		m.set_shader_parameter("line_color", d.line_color)
 		m.set_shader_parameter("middle_color", d.middle_color)
 		m.set_shader_parameter("lane", d.lane_width)
-		m.set_shader_parameter("lines", d.lines)
-		m.set_shader_parameter("cracks", d.cracks)
 		m.set_shader_parameter("cube", 0.0 if sg_on else 0.25)
 		out.append(m)
 	var ramp: ShaderMaterial = out[0].duplicate()
 	ramp.set_shader_parameter("marks", false)
+	_sw_mat_list.append_array([out[0], out[1], ramp])
+	_sw_look()
 	var glow := StandardMaterial3D.new()
 	glow.albedo_color = d.lamp_color
 	glow.emission_enabled = true
@@ -838,6 +849,7 @@ func _sw_mats(d: SkywayDef) -> Array:
 	return out
 
 func _sw_build() -> void:
+	_sw_mat_list.clear()   # материалы прежнего мира
 	_sw_rng.seed = hash("skyway mesh") + int(surf_loc.get("seed", 1))   # после пещеры обломки лежат там же
 	if sw_strips.is_empty():
 		return

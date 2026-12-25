@@ -2,10 +2,13 @@ shader_type spatial;
 // ХАЙВЕЙ НА СТОЛБАХ: полотно с разметкой и трещинами (deck) и бетон опор. Настройки — config/skyway.tres, сетка — 07j_skyway.gd.
 // UV — метры: x поперёк от середины, y вдоль. UV2.x — половина ширины здесь, UV2.y — насколько разрушено
 #include "res://shaders/blight.gdshaderinc"
+#include "res://shaders/texture_lay.gdshaderinc"
 uniform bool deck = true;
 uniform sampler2D road_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_t : filter_linear_mipmap, repeat_enable;
 uniform float road_size = 5.0;
+uniform vec4 lay = vec4(1.0, 0.0, 0.0, 0.0);   // поворот и сдвиг картинки (texture_lay.gdshaderinc)
+uniform float stretch = 1.0;
 uniform float own = 0.4;
 uniform vec3 road_color : source_color = vec3(0.4);
 uniform vec3 concrete : source_color = vec3(0.58);
@@ -39,7 +42,7 @@ void fragment() {
 	if (deck) {
 		float px = max(length(dFdx(UV)), length(dFdy(UV)));
 		vec2 p = q.xz;
-		vec3 t = textureGrad(road_tex, p / road_size, dFdx(wp.xz) / road_size, dFdy(wp.xz) / road_size).rgb;
+		vec3 t = textureGrad(road_tex, lay_at(p, lay, stretch) / road_size, lay_dir(dFdx(wp.xz), lay, stretch) / road_size, lay_dir(dFdy(wp.xz), lay, stretch) / road_size).rgb;
 		vec3 mean = textureLod(road_tex, vec2(0.5), 12.0).rgb;
 		col = mix(road_color * t / max(mean, vec3(0.01)), t, own);
 		float worn = texture(noise_t, p / 1.7).r;

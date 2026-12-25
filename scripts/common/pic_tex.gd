@@ -56,3 +56,9 @@ func painted() -> bool:
 		if int(_img[path][0]) > 0 and FileAccess.file_exists(path) and int(FileAccess.get_modified_time(path)) != int(_img[path][0]):
 			return true
 	return false
+
+## как лежит картинка — для шейдеров (shaders/texture_lay.gdshaderinc): косинус и синус поворота, сдвиг.
+## unit — сколько метров занимает картинка, если шейдеру сдвиг нужен в метрах. down — вторая ось шейдера смотрит вниз (или на юг)
+static func lay(turn: float, shift: Vector2, unit := 1.0, down := false) -> Vector4:
+	var a := deg_to_rad(turn)
+	return Vector4(cos(a), sin(a), shift.x * unit, shift.y * unit * (-1.0 if down else 1.0))

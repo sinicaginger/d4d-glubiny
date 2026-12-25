@@ -96,8 +96,14 @@ extends Resource
 @export var ground_tex: Texture2D                         ## своя текстура земли
 @export var ground_normal: Texture2D                      ## её неровности (карта нормалей)
 @export_range(0.0, 50.0, 0.1) var ground_size := 0.0      ## метров на картинку (0 — как в ground.tres)
+@export_range(0.1, 10.0, 0.05) var ground_stretch := 1.0      ## вытянуть в высоту, × к общему из ground.tres: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var ground_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов (прибавляется к общему)
+@export var ground_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и на север, в долях её размера: 0.5 — на половину (прибавляется к общему)
 @export_range(-1.0, 1.0, 0.05) var ground_own_color := -1.0   ## 0 — цвет биома, 1 — цвет картинки, −1 — как в ground.tres
 @export var cliff_tex: Texture2D                          ## своя текстура скал
 @export var cliff_normal: Texture2D
-@export_range(0.0, 100.0, 0.1) var cliff_size := 0.0
+@export_range(0.0, 100.0, 0.1) var cliff_size := 0.0       ## метров на картинку скал (0 — как в ground.tres)
+@export_range(0.1, 10.0, 0.05) var cliff_stretch := 1.0      ## вытянуть в высоту, × к общему из ground.tres: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var cliff_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов (прибавляется к общему)
+@export var cliff_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину (прибавляется к общему)
 @export_range(-1.0, 1.0, 0.05) var cliff_own_color := -1.0

@@ -449,6 +449,9 @@ func _sg_tick(_delta: float) -> void:
 func _sg_switch() -> void:
 	pass
 
+func _sw_look() -> void:
+	return  # → 07j_skyway.gd
+
 func _sg_params() -> void:
 	pass
 

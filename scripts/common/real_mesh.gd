@@ -85,6 +85,9 @@ func _params(key: String) -> void:
 		m.set_shader_parameter("mean", _mean(t[0]))
 		m.set_shader_parameter("nrm", pics.mips(t[1], Color(0.5, 0.5, 1.0)))
 		m.set_shader_parameter("size", d.build_size(kind))
+		var pre: String = {"wood": "planks", "stone": "masonry", "plaster": "plaster", "tiles": "tiles", "rock": "rock"}.get(kind, "")
+		if pre != "":
+			_lay(m, pre, true)
 		m.set_shader_parameter("own_color", d.build_own_color if t[0] != null else 0.0)
 		m.set_shader_parameter("relief", d.build_relief)
 		m.set_shader_parameter("shine", {"glass": 1.0, "metal": 0.6}.get(kind, 0.0))
@@ -97,6 +100,7 @@ func _params(key: String) -> void:
 		m.set_shader_parameter("moss", pics.mips(d.moss_tex, Color(0.5, 0.5, 0.5)))
 		m.set_shader_parameter("moss_mean", _mean(d.moss_tex))
 		m.set_shader_parameter("size", d.rock_size)
+		_lay(m, "rock", true)
 		m.set_shader_parameter("moss_size", d.moss_size)
 		m.set_shader_parameter("own_color", d.rock_own_color)
 		m.set_shader_parameter("relief", d.rock_relief)
@@ -113,14 +117,28 @@ func _params(key: String) -> void:
 		m.shader = _shader("res://shaders/real_bark.gdshader")
 		m.set_shader_parameter("nrm", pics.mips(_mats[key][2], Color(0.5, 0.5, 1.0)))
 		m.set_shader_parameter("size", d.bark_size)
+		_lay(m, "bark", false)
 		m.set_shader_parameter("own_color", d.bark_own_color)
 		m.set_shader_parameter("relief", d.bark_relief)
 
+# поворот, сдвиг и вытянутость картинки: поля pre_turn, pre_shift, pre_stretch
+func _lay(m: ShaderMaterial, pre: String, down: bool) -> void:
+	var sh: Variant = d.get(pre + "_shift")   # у камней сдвига нет: он и так у каждого свой
+	m.set_shader_parameter("lay", PicTex.lay(d.get(pre + "_turn"), sh if sh is Vector2 else Vector2.ZERO, 1.0, down))
+	m.set_shader_parameter("stretch", maxf(d.get(pre + "_stretch"), 0.05))
+
 # средний цвет картинки (линейный): на него делим, чтобы в среднем выходил ровно цвет породы
+var _means := {}   # отпечаток картинки → её средний цвет
 func _mean(t: Texture2D) -> Vector3:
 	var im := pics.image(t) if t != null else null
 	if im == null:
 		return Vector3.ONE * 0.214
+	var key := pics.stamp(t)
+	if not _means.has(key):
+		_means[key] = _mean_of(im)
+	return _means[key]
+
+static func _mean_of(im: Image) -> Vector3:
 	im = im.duplicate() as Image
 	while im.get_width() > 1 and im.get_height() > 1:
 		im.shrink_x2()
@@ -131,7 +149,9 @@ func _mean(t: Texture2D) -> Vector3:
 const LOOK := ["leaf_glow", "leaf_cut", "leaf_tint", "leaf_own_color", "wind", "flutter", "wind_speed", "pixel_textures",
 	"bark_size", "bark_own_color", "bark_relief",
 	"planks_size", "masonry_size", "plaster_size", "tiles_size", "build_own_color", "build_relief",
-	"rock_size", "rock_own_color", "rock_relief", "moss_size"]
+	"rock_size", "rock_own_color", "rock_relief", "moss_size",
+	"bark_stretch", "bark_turn", "bark_shift", "planks_stretch", "planks_turn", "planks_shift", "masonry_stretch", "masonry_turn", "masonry_shift",
+	"plaster_stretch", "plaster_turn", "plaster_shift", "tiles_stretch", "tiles_turn", "tiles_shift", "rock_stretch", "rock_turn"]
 
 func refresh() -> void:
 	for key: String in _mats:

@@ -2,6 +2,7 @@ shader_type spatial;
 // Реалистичный камень: картинка ложится с трёх сторон, сверху мох.
 // COLOR — цвет камня (уже с затенением), a — сколько мха; UV и UV2.x — цвет мха
 #include "res://shaders/blight.gdshaderinc"
+#include "res://shaders/texture_lay.gdshaderinc"
 varying vec2 bl_xz;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -9,6 +10,8 @@ uniform sampler2D moss : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform vec3 mean = vec3(0.214);
 uniform vec3 moss_mean = vec3(0.214);
 uniform float size = 2.4;
+uniform vec4 lay = vec4(1.0, 0.0, 0.0, 0.0);   // поворот и сдвиг картинки (texture_lay.gdshaderinc)
+uniform float stretch = 1.0;
 uniform float moss_size = 1.2;
 uniform float own_color = 0.0;
 uniform float relief = 1.0;
@@ -30,15 +33,19 @@ void fragment() {
 	vec3 w = pow(abs(normalize(nl)), vec3(4.0));
 	w /= w.x + w.y + w.z;
 	vec3 q = (pos + shift) / size;
-	vec3 c = texture(tex, q.zy).rgb * w.x + texture(tex, q.xz).rgb * w.y + texture(tex, q.xy).rgb * w.z;
+	vec4 lx = lay_wall(lay, nl.x > 0.0 ? -1.0 : 1.0);
+	vec4 lz = lay_wall(lay, nl.z > 0.0 ? 1.0 : -1.0);
+	vec2 ux = lay_at(q.zy, lx, stretch);
+	vec2 uy = lay_at(q.xz, lay, stretch);
+	vec2 uz = lay_at(q.xy, lz, stretch);
+	vec3 c = texture(tex, ux).rgb * w.x + texture(tex, uy).rgb * w.y + texture(tex, uz).rgb * w.z;
 	// вторая, крупная, картинка убирает повторы
-	vec3 q2 = q * 0.31 + 0.4;
-	vec3 big = texture(tex, q2.zy).rgb * w.x + texture(tex, q2.xz).rgb * w.y + texture(tex, q2.xy).rgb * w.z;
+	vec3 big = texture(tex, ux * 0.31 + 0.4).rgb * w.x + texture(tex, uy * 0.31 + 0.4).rgb * w.y + texture(tex, uz * 0.31 + 0.4).rgb * w.z;
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	vec3 col = mix(base * c / mean, c, own_color) * mix(vec3(1.0), big / mean, 0.6);
-	vec3 tx = texture(nrm, q.zy).xyz * 2.0 - 1.0;
-	vec3 ty = texture(nrm, q.xz).xyz * 2.0 - 1.0;
-	vec3 tz = texture(nrm, q.xy).xyz * 2.0 - 1.0;
+	vec2 tx = lay_bump(texture(nrm, ux).xy * 2.0 - 1.0, lx);
+	vec2 ty = lay_bump(texture(nrm, uy).xy * 2.0 - 1.0, lay);
+	vec2 tz = lay_bump(texture(nrm, uz).xy * 2.0 - 1.0, lz);
 	vec3 bump = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
 	vec3 n = normalize(nl) + bump * relief * 0.8;
 	// мох: на верхних гранях, край рваный по рисунку камня, гуще в выемках

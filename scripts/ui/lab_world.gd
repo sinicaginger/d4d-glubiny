@@ -6,6 +6,9 @@ extends VBoxContainer
 const W := "res://config/world.tres"
 const GC := "res://config/game_config.tres"
 const BIOMES := "res://config/surface_biomes/"
+const GROUND := "res://config/ground.tres"
+const REAL := "res://config/real_look.tres"
+const SKYWAY := "res://config/skyway.tres"
 const SETS := "res://config/lab_sets/world/"
 const UNDO := "user://lab_undo.json"
 const UNDO_MAX := 20
@@ -13,7 +16,7 @@ const UNDO_MAX := 20
 # раздел → файл или папка. Группы world.tres добавляются сами
 const PAGES := [
 	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Земли: уровни, мобы, деревни, боссы", "res://config/zones/"],
-	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Находки на полянах", "res://config/finds/"],
+	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки на полянах", "res://config/finds/"],
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
@@ -76,6 +79,7 @@ var _topic := 0
 var _file := ""
 var _find := ""
 var _like := ""                 # с какого биома делать новый
+var _tex := GROUND + "|rock"      # какую картинку крутим: файл|начало имён полей
 var _undo: Array = []           # прежние тексты файлов: [{путь: текст}, …], последняя запись — в конце
 var _pages: OptionButton
 var _files: OptionButton
@@ -92,7 +96,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -156,7 +160,7 @@ func setup() -> void:
 	var b2 := HBoxContainer.new()
 	add_child(b2)
 	_b_drop = ui._button("Забыть незаписанное", func() -> void:
-		pend = {}
+		_forget()
 		_msg.text = "Незаписанные правки забыты."
 		fill())
 	_b_drop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -193,6 +197,8 @@ func fill() -> void:
 		_fill_biomes()
 	elif _topic == 2:
 		_fill_sets()
+	elif t[2] == "tex":
+		_fill_tex()
 	elif dir:
 		if t[1] == BIOMES:
 			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
@@ -336,6 +342,112 @@ func _biome_row(it: Array, part: float) -> Control:
 	info.text = ", ".join(facts)
 	return vb
 
+# ───── текстуры: размер и расположение ─────
+
+# все картинки поверхностей: [название, файл, начало имён полей, поле картинки]
+func _tex_list() -> Array:
+	var out: Array = [["Скалы и обрывы (cliff)", GROUND, "rock", "rock_tex"], ["Трава: земля под травинками", GROUND, "grass", "grass_tex"], ["Песок и голая земля", GROUND, "sand", "sand_tex"]]
+	for it: Array in _biome_list():
+		var pre := "" if it[1] == "enabled" else "biome/"
+		var ttl: String = (it[2] as SurfaceBiomeDef).title if pre == "" else _title(it[0])
+		out.append(["Биом «%s»: скалы" % ttl, it[0], pre + "cliff", pre + "cliff_tex"])
+		out.append(["Биом «%s»: земля" % ttl, it[0], pre + "ground", pre + "ground_tex"])
+	for pth: String in Game._list_res("res://config/roads"):
+		out.append(["Дорога «%s»" % _title(pth), pth, "road", "road_tex"])
+	if FileAccess.file_exists(SKYWAY):
+		out.append(["Хайвей на столбах", SKYWAY, "road", "road_tex"])
+	if FileAccess.file_exists(REAL):
+		for r: Array in [["камни", "rock"], ["кора деревьев", "bark"], ["доски домов", "planks"], ["каменная кладка", "masonry"], ["штукатурка", "plaster"], ["черепица", "tiles"]]:
+			out.append(["Реалистичный вид: " + String(r[0]), REAL, r[1], String(r[1]) + "_tex"])
+	return out
+
+# это размер или место картинки: правка видна сразу
+func _is_tex(path: String, nm: String) -> bool:
+	if path == GROUND and nm in ["rock_big", "grass_mix"]:
+		return true
+	var cut := nm.rfind("_")
+	if cut < 0 or not nm.substr(cut) in ["_size", "_stretch", "_turn", "_shift"]:
+		return false
+	var pre := nm.left(cut)
+	if path == GROUND:
+		return pre in ["rock", "grass", "sand"]
+	if path == REAL:
+		return pre in ["rock", "bark", "planks", "masonry", "plaster", "tiles"]
+	return pre.get_file() in ["cliff", "ground"] or (pre == "road" and (path == SKYWAY or path.contains("/roads/")))
+
+func _fill_tex() -> void:
+	_head.text = "Крути и смотри на мир слева: видно сразу. Понравилось — «Записать»."
+	var o := _options()
+	o.focus_mode = Control.FOCUS_NONE
+	_rows.add_child(o)
+	var here: SurfaceBiomeDef = g._surf_biome_at(g._cell_of(g.player.global_position)) if g.surface else null
+	if here != null:
+		_rows.add_child(ui._note("Ты сейчас в биоме «%s»." % here.title))
+	var it: Array = []
+	for s: Array in _tex_list():
+		o.add_item(s[0])
+		o.set_item_metadata(o.item_count - 1, "%s|%s" % [s[1], s[2]])
+		if "%s|%s" % [s[1], s[2]] == _tex:
+			it = s
+			o.selected = o.item_count - 1
+	if it.is_empty():
+		it = _tex_list()[0]
+		o.selected = 0
+	o.item_selected.connect(func(i: int) -> void:
+		_tex = o.get_item_metadata(i)
+		fill())
+	var path: String = it[1]
+	var pre: String = it[2]
+	var own := pre.get_file() in ["cliff", "ground"]
+	var pic: Variant = val(path, it[3])
+	if own and pic == null:
+		_rows.add_child(ui._note("Своей картинки у биома нет, лежит общая. Здесь её можно положить иначе только в этом биоме."))
+	var note := _tex_note(path, pre)
+	if note != "":
+		_rows.add_child(ui._note(note))
+	if pic is Texture2D:
+		var h := HBoxContainer.new()
+		var tr := TextureRect.new()
+		tr.texture = pic
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		tr.custom_minimum_size = Vector2(72, 72)
+		h.add_child(tr)
+		var l: Label = ui._note((pic as Texture2D).resource_path.trim_prefix("res://"))
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(l)
+		_rows.add_child(h)
+	var add := " (прибавляется к общему)" if own else ""
+	var up := "вверх" if pre.get_file() in ["rock", "cliff"] or path == REAL else "на север"
+	for c: Array in [["_size", "Размер: сколько метров занимает одна картинка" + (" (0 — как у общей)" if own else "")],
+			["_stretch", "Вытянуть в высоту: 2 — вдвое выше, 0.5 — вдвое ниже" + (" (умножается на общее)" if own else "")],
+			["_turn", "Повернуть по часовой стрелке, градусов" + add], ["_shift", "Сдвинуть вправо и %s, в долях картинки%s" % [up, add]]]:
+		var p := _prop(path, pre + String(c[0]))
+		if not p.is_empty():
+			_rows.add_child(_row(path, p, c[1]))
+	if path == GROUND and pre == "rock":
+		_rows.add_child(_row(path, _prop(path, "rock_big"), "Крупный рисунок поверх мелкого: 0 — картинка ровно как нарисована"))
+	elif path == GROUND and pre == "grass":
+		_rows.add_child(_row(path, _prop(path, "grass_mix"), "Подмешать ту же картинку крупнее и под углом: 0 — ровно как нарисована"))
+
+# почему правки может быть не видно
+func _tex_note(path: String, pre: String) -> String:
+	if path == REAL:
+		return "" if g._rl_on else "Сейчас не видно: в окне «Настройки» выключен реалистичный вид."
+	if path == SKYWAY:
+		return "" if val(SKYWAY, "enabled") else "Сейчас не видно: хайвей на столбах выключен."
+	if not g.sg_on:
+		return "Сейчас не видно: в окне «Настройки» выключена гладкая земля, а у кубиков картинок нет."
+	if path == GROUND and pre == "rock":
+		var own: Array[String] = []
+		for it: Array in _biome_list():
+			var b: SurfaceBiomeDef = it[2]
+			if b.enabled and b.cliff_size > 0.0:
+				own.append(b.title)
+		if not own.is_empty():
+			return "Свой размер скал у биомов: %s. Их крути отдельно." % ", ".join(own)
+	return ""
+
 func _fill_files(dir: String) -> void:
 	var fs: Array[String] = Game._list_res(dir.trim_suffix("/"))
 	if not fs.has(_file):
@@ -472,7 +584,18 @@ func put(path: String, nm: String, v: Variant) -> void:
 			pend.erase(path)
 	else:
 		pend[path][nm] = v
+	if _is_tex(path, nm):
+		g._lab_tex(path, nm, v)   # видно сразу, ещё до записи
 	count()
+
+# забыть незаписанное; картинки, которые уже показаны по-новому, вернуть
+func _forget() -> void:
+	var was := pend
+	pend = {}
+	for path: String in was:
+		for nm: String in was[path]:
+			if _is_tex(path, nm):
+				g._lab_tex(path, nm, _file_val(path, nm))
 
 func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):
@@ -560,7 +683,7 @@ func when(path: String, p: Dictionary) -> String:
 				return "live"
 			if path.contains("/villagers/"):
 				return "live" if g.HOT_VILLAGER.has(nm) else "build"
-			if (path.contains("/zones/") and String(p["name"]).contains("/") or path.contains("/surface_biomes/") or path.contains("/roads/")) and g.HOT_LOOK.has(nm):
+			if (path.contains("/zones/") and String(p["name"]).contains("/") or path.contains("/surface_biomes/") or path.contains("/roads/") or path == SKYWAY) and g.HOT_LOOK.has(nm):
 				return "live"
 			return "build"
 	return "live"
@@ -677,6 +800,21 @@ func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
 			cb.custom_minimum_size = Vector2(120, 28)
 			cb.color_changed.connect(set_v)
 			return cb
+		TYPE_VECTOR2 when nm.ends_with("_shift"):
+			var sv := VBoxContainer.new()
+			var cur: Array[Vector2] = [v]
+			for ax in 2:
+				var sh := HBoxContainer.new()
+				var sl: Label = ui._label(["вправо", "вверх"][ax], 13)
+				sl.custom_minimum_size.x = 60
+				sh.add_child(sl)
+				var s: Control = ui._slider({"type": TYPE_FLOAT, "hint": PROPERTY_HINT_RANGE, "hint_string": "-1,1,0.01"}, cur[0][ax], func(x: float) -> void:
+					cur[0][ax] = x
+					set_v.call(cur[0]))
+				s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				sh.add_child(s)
+				sv.add_child(sh)
+			return sv
 		TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VECTOR2I:
 			var vh := HBoxContainer.new()
 			var now: Array = [v]
@@ -872,6 +1010,13 @@ func _apply(paths: Array, build: bool) -> void:
 			if path != W and path != GC and ResourceLoader.has_cached(path):
 				Game.reread(path)
 	g._surf_hot(2.0, build)
+	# у этих файлов свои сторожа, а пока игра на паузе, они ждут: позвать сразу
+	if paths.has(GROUND):
+		g._sg_mtime = 0
+		g._sg_hot(2.0)
+	if paths.has(REAL):
+		g._rl_mtime = 0
+		g._rl_tick(2.0)
 
 func _store(path: String, text: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
@@ -895,7 +1040,7 @@ func undo() -> void:
 		return
 	var d: Dictionary = _undo.pop_back()
 	_store(UNDO, JSON.stringify(_undo))
-	pend = {}
+	_forget()
 	for path: String in d:
 		if d[path] == null:
 			DirAccess.remove_absolute(path)   # файл появился здесь же («ещё один такой»)
@@ -1091,7 +1236,7 @@ func set_load(nm: String) -> int:
 		var now: Variant = FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else null
 		if now != d[path] and _store(path, d[path]):
 			before[path] = now
-	pend = {}
+	_forget()
 	_undo_push(before)
 	await _apply(before.keys(), false)
 	return before.size()

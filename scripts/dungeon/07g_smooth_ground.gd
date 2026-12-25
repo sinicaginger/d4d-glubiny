@@ -199,7 +199,7 @@ func _sg_cells(per_biome: PackedInt32Array) -> ImageTexture:
 
 # одноимённые настройки ground.tres → параметры шейдеров
 const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough"]
-const SG_LAND := ["sand_size", "sand_own_color", "sand_tint", "rock_tint", "grass_mix",
+const SG_LAND := ["sand_own_color", "sand_tint", "rock_tint", "grass_mix",
 	"rock_edge_soft", "rock_big", "rock_layers", "ground_bumps", "rock_bumps", "wet", "gloss"]
 const SG_BLADE := ["full_distance", "thinning", "height", "height_random", "height_patch", "width", "width_random", "sharp", "fluff", "tufts", "tuft_size",
 	"bend", "light_soft", "tip_color", "tip_light", "root_dark", "color_random", "dry_blades", "wind", "wind_speed", "wind_wave", "wind_shiver",
@@ -213,26 +213,18 @@ func _sg_params() -> void:
 	var m := sg_mat
 	var g := _sg_blade_mat
 	var pics := d.blade_tex != null or d.flower_tex != null
+	var grey := Color(0.5, 0.5, 0.5)
 	m.shader = _sg_shader("res://shaders/ground_smooth.gdshader", d.pixel_textures, false)
 	g.shader = _sg_shader("res://shaders/ground_blades.gdshader", d.pixel_textures and pics, pics)
 	for key: String in SG_BOTH:
 		_sg_both(key, d.get(key))
-	for key: String in SG_LAND:
-		m.set_shader_parameter(key, d.get(key))
 	for key: String in SG_BLADE:
 		g.set_shader_parameter(key, d.get(key))
-	# биомы: цвета и слои текстур. Слой 0 — луг, 1 — голая земля; дальше — свои текстуры биомов
+	# биомы: цвета
 	var ca := PackedInt32Array()
 	var cb := PackedInt32Array()
 	var cs := PackedInt32Array()
 	var ct := PackedInt32Array()
-	var cl := PackedInt32Array()
-	var gt: Array[Texture2D] = [d.grass_tex, d.sand_tex]
-	var gn: Array[Texture2D] = [d.grass_normal, d.sand_normal]
-	var gp := PackedVector4Array([Vector4(d.grass_size, d.grass_own_color, 1, 0), Vector4(d.sand_size, 0, 0, 0)])
-	var rt: Array[Texture2D] = [d.rock_tex]
-	var rn: Array[Texture2D] = [d.rock_normal]
-	var rp := PackedVector4Array([Vector4(d.rock_size, d.rock_own_color, 0, 0)])
 	_sg_live.clear()
 	_sg_lush.clear()
 	for x: SurfaceBiomeDef in _surf_biomes():
@@ -241,70 +233,12 @@ func _sg_params() -> void:
 		cb.append(Color(x.cliff_color, clampf(x.flowers * 5.5, 0.0, 1.0)).to_abgr32())   # flowers — доля мест 0.3×0.3 м
 		cs.append(Color(x.beach_color if x.beach_color.a > 0.0 else wd.sand_color, 1.0).to_abgr32())   # берег: свой у биома или общий
 		ct.append(Color(_sg_over(_sg_over(x.grass_color, d.blade_color), x.blade_color), clampf(x.blade_height / 4.0, 0.0, 1.0)).to_abgr32())
-		var meadow := _sg_green(x) * clampf(x.grass_tufts / 0.02, 0.0, 1.0) > 0.4
-		var gl := 0 if meadow else 1
-		if (x.ground_tex != null or x.ground_normal != null or x.ground_size > 0.0 or x.ground_own_color >= 0.0) and gt.size() < SG_LAYERS:
-			gt.append(x.ground_tex if x.ground_tex != null else gt[gl])
-			gn.append(x.ground_normal if x.ground_normal != null or x.ground_tex != null else gn[gl])
-			gp.append(Vector4(x.ground_size if x.ground_size > 0.0 else gp[gl].x, x.ground_own_color if x.ground_own_color >= 0.0 else gp[gl].y, gp[gl].z, 0))
-			gl = gt.size() - 1
-		var rl := 0
-		if (x.cliff_tex != null or x.cliff_normal != null or x.cliff_size > 0.0 or x.cliff_own_color >= 0.0) and rt.size() < SG_LAYERS:
-			rt.append(x.cliff_tex if x.cliff_tex != null else rt[0])
-			rn.append(x.cliff_normal if x.cliff_normal != null or x.cliff_tex != null else rn[0])
-			rp.append(Vector4(x.cliff_size if x.cliff_size > 0.0 else rp[0].x, x.cliff_own_color if x.cliff_own_color >= 0.0 else rp[0].y, 0, 0))
-			rl = rt.size() - 1
-		cl.append(Color8(gl, rl, 0, 255).to_abgr32())
 	_sg_both("biome_a", _sg_cells(ca))
 	_sg_both("biome_b", _sg_cells(cb))
 	m.set_shader_parameter("beach", _sg_cells(cs))
-	m.set_shader_parameter("layer_map", _sg_cells(cl))
 	g.set_shader_parameter("blade_map", _sg_cells(ct))
-	var grey := Color(0.5, 0.5, 0.5)
-	var flat := Color(0.5, 0.5, 1.0)
-	m.set_shader_parameter("ground_tex", _sg_stack("ground", gt, grey))
-	m.set_shader_parameter("ground_nrm", _sg_stack("ground_n", gn, flat))
-	m.set_shader_parameter("rock_tex", _sg_stack("rock", rt, grey))
-	m.set_shader_parameter("rock_nrm", _sg_stack("rock_n", rn, flat))
-	gp.resize(SG_LAYERS)
-	rp.resize(SG_LAYERS)
-	m.set_shader_parameter("ground_par", gp)
-	m.set_shader_parameter("rock_par", rp)
-	# дороги: слой стопки = вид дороги (config/roads)
-	var rdt: Array[Texture2D] = []
-	var rdn: Array[Texture2D] = []
-	var rde := PackedVector4Array()
-	var rdr := PackedVector4Array()
-	var rdc := PackedVector4Array()
-	var rdi := PackedVector4Array()
-	var rl1 := PackedVector4Array()
-	var rl2 := PackedVector4Array()
-	for x: RoadDef in _road_defs():
-		var c3 := x.line_color.srgb_to_linear()
-		var c4 := x.side_color.srgb_to_linear()
-		rl1.append(Vector4(c3.r, c3.g, c3.b, x.lines))
-		rl2.append(Vector4(c4.r, c4.g, c4.b, 0.0))
-		rdt.append(x.road_tex)
-		rdn.append(x.road_normal)
-		rde.append(Vector4(x.road_edge_soft, x.road_edge_rough, x.grass_middle, x.grass_patches))
-		rdr.append(Vector4(x.ruts, x.rut_gap * 0.5, x.rut_width, maxf(x.road_size, 0.05)))
-		var c1 := x.road_color.srgb_to_linear()
-		var c2 := x.road_tint.srgb_to_linear()
-		rdc.append(Vector4(c1.r, c1.g, c1.b, x.road_own_color))
-		rdi.append(Vector4(c2.r, c2.g, c2.b, x.cracks))
-	for q: PackedVector4Array in [rde, rdr, rdc, rdi, rl1, rl2]:
-		q.resize(16)
-	m.set_shader_parameter("road_tex", _sg_stack("road", rdt, grey))
-	m.set_shader_parameter("road_nrm", _sg_stack("road_n", rdn, flat))
-	_sg_both("road_edge_par", rde)
-	_sg_both("road_rut_par", rdr)
-	m.set_shader_parameter("road_col", rdc)
-	m.set_shader_parameter("road_tints", rdi)
-	m.set_shader_parameter("road_line", rl1)
-	m.set_shader_parameter("road_line2", rl2)
-	m.set_shader_parameter("sand_tex", _sg_pics.mips(d.sand_tex, grey))
-	m.set_shader_parameter("sand_nrm", _sg_pics.mips(d.sand_normal, flat))
-	m.set_shader_parameter("bumpy", d.ground_bumps > 0.0 and (rdn.any(func(t: Texture2D) -> bool: return t != null) or gn.any(func(t: Texture2D) -> bool: return t != null)))
+	_sg_cl = PackedInt32Array()   # биомы могли лечь иначе
+	_sg_textures()
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
 	_sg_both("rock_cos", cos(deg_to_rad(d.rock_angle)))
 	var far := _sg_far()
@@ -320,6 +254,105 @@ func _sg_params() -> void:
 	g.set_shader_parameter("flower_tex", _sg_pics.mips(d.flower_tex, grey) if d.flower_tex != null else null)
 	if d.flower_tex != null:
 		g.set_shader_parameter("flower_tex_ratio", float(d.flower_tex.get_width()) / maxf(1.0, float(d.flower_tex.get_height())))
+
+var _sg_cl := PackedInt32Array()   # биом → его слои текстур: что сейчас в layer_map
+
+# картинки и то, как они лежат: размер, вытянутость, поворот, сдвиг. Лёгкая часть _sg_params: зовётся на каждое движение ползунка
+func _sg_textures() -> void:
+	var d := sg_def
+	var m := sg_mat
+	for key: String in SG_LAND:
+		m.set_shader_parameter(key, d.get(key))
+	# слои текстур биомов. Слой 0 — луг, 1 — голая земля; дальше — свои у биомов
+	var cl := PackedInt32Array()
+	var gt: Array[Texture2D] = [d.grass_tex, d.sand_tex]
+	var gn: Array[Texture2D] = [d.grass_normal, d.sand_normal]
+	var gp := PackedVector4Array([Vector4(d.grass_size, d.grass_own_color, 1, d.grass_stretch), Vector4(d.sand_size, 0, 0, d.sand_stretch)])
+	var gw := PackedVector4Array([PicTex.lay(d.grass_turn, d.grass_shift, d.grass_size, true), PicTex.lay(d.sand_turn, d.sand_shift, d.sand_size, true)])
+	var rt: Array[Texture2D] = [d.rock_tex]
+	var rn: Array[Texture2D] = [d.rock_normal]
+	var rp := PackedVector4Array([Vector4(d.rock_size, d.rock_own_color, d.rock_stretch, 0)])
+	var rw := PackedVector4Array([PicTex.lay(d.rock_turn, d.rock_shift)])
+	for x: SurfaceBiomeDef in _surf_biomes():
+		var meadow := _sg_green(x) * clampf(x.grass_tufts / 0.02, 0.0, 1.0) > 0.4
+		var gl := 0 if meadow else 1
+		if (x.ground_tex != null or x.ground_normal != null or x.ground_size > 0.0 or x.ground_own_color >= 0.0
+				or x.ground_stretch != 1.0 or x.ground_turn != 0.0 or x.ground_shift != Vector2.ZERO) and gt.size() < SG_LAYERS:
+			gt.append(x.ground_tex if x.ground_tex != null else gt[gl])
+			gn.append(x.ground_normal if x.ground_normal != null or x.ground_tex != null else gn[gl])
+			var size := x.ground_size if x.ground_size > 0.0 else gp[gl].x
+			gp.append(Vector4(size, x.ground_own_color if x.ground_own_color >= 0.0 else gp[gl].y, gp[gl].z, gp[gl].w * x.ground_stretch))
+			gw.append(PicTex.lay((d.grass_turn if meadow else d.sand_turn) + x.ground_turn, (d.grass_shift if meadow else d.sand_shift) + x.ground_shift, size, true))
+			gl = gt.size() - 1
+		var rl := 0
+		if (x.cliff_tex != null or x.cliff_normal != null or x.cliff_size > 0.0 or x.cliff_own_color >= 0.0
+				or x.cliff_stretch != 1.0 or x.cliff_turn != 0.0 or x.cliff_shift != Vector2.ZERO) and rt.size() < SG_LAYERS:
+			rt.append(x.cliff_tex if x.cliff_tex != null else rt[0])
+			rn.append(x.cliff_normal if x.cliff_normal != null or x.cliff_tex != null else rn[0])
+			rp.append(Vector4(x.cliff_size if x.cliff_size > 0.0 else rp[0].x, x.cliff_own_color if x.cliff_own_color >= 0.0 else rp[0].y, rp[0].z * x.cliff_stretch, 0))
+			rw.append(PicTex.lay(d.rock_turn + x.cliff_turn, d.rock_shift + x.cliff_shift))
+			rl = rt.size() - 1
+		cl.append(Color8(gl, rl, 0, 255).to_abgr32())
+	if cl != _sg_cl:
+		_sg_cl = cl
+		m.set_shader_parameter("layer_map", _sg_cells(cl))
+	var grey := Color(0.5, 0.5, 0.5)
+	var flat := Color(0.5, 0.5, 1.0)
+	m.set_shader_parameter("ground_tex", _sg_stack("ground", gt, grey))
+	m.set_shader_parameter("ground_nrm", _sg_stack("ground_n", gn, flat))
+	m.set_shader_parameter("rock_tex", _sg_stack("rock", rt, grey))
+	m.set_shader_parameter("rock_nrm", _sg_stack("rock_n", rn, flat))
+	for i in gp.size():   # ноль в числовом поле не должен ломать картинку
+		gp[i] = Vector4(maxf(gp[i].x, 0.05), gp[i].y, gp[i].z, maxf(gp[i].w, 0.05))
+	for i in rp.size():
+		rp[i] = Vector4(maxf(rp[i].x, 0.05), rp[i].y, maxf(rp[i].z, 0.05), 0.0)
+	m.set_shader_parameter("sand_size", gp[1].x)
+	m.set_shader_parameter("sand_stretch", gp[1].w)
+	m.set_shader_parameter("sand_lay", gw[1])
+	for q: PackedVector4Array in [gp, gw, rp, rw]:
+		q.resize(SG_LAYERS)
+	m.set_shader_parameter("ground_par", gp)
+	m.set_shader_parameter("ground_lay", gw)
+	m.set_shader_parameter("rock_par", rp)
+	m.set_shader_parameter("rock_lay", rw)
+	# дороги: слой стопки = вид дороги (config/roads)
+	var rdt: Array[Texture2D] = []
+	var rdn: Array[Texture2D] = []
+	var rde := PackedVector4Array()
+	var rdr := PackedVector4Array()
+	var rdc := PackedVector4Array()
+	var rdi := PackedVector4Array()
+	var rdw := PackedVector4Array()
+	var rl1 := PackedVector4Array()
+	var rl2 := PackedVector4Array()
+	for x: RoadDef in _road_defs():
+		var c3 := x.line_color.srgb_to_linear()
+		var c4 := x.side_color.srgb_to_linear()
+		rl1.append(Vector4(c3.r, c3.g, c3.b, x.lines))
+		rl2.append(Vector4(c4.r, c4.g, c4.b, maxf(x.road_stretch, 0.05)))
+		rdt.append(x.road_tex)
+		rdn.append(x.road_normal)
+		rde.append(Vector4(x.road_edge_soft, x.road_edge_rough, x.grass_middle, x.grass_patches))
+		rdr.append(Vector4(x.ruts, x.rut_gap * 0.5, x.rut_width, maxf(x.road_size, 0.05)))
+		rdw.append(PicTex.lay(x.road_turn, x.road_shift, x.road_size, true))
+		var c1 := x.road_color.srgb_to_linear()
+		var c2 := x.road_tint.srgb_to_linear()
+		rdc.append(Vector4(c1.r, c1.g, c1.b, x.road_own_color))
+		rdi.append(Vector4(c2.r, c2.g, c2.b, x.cracks))
+	for q: PackedVector4Array in [rde, rdr, rdc, rdi, rdw, rl1, rl2]:
+		q.resize(16)
+	m.set_shader_parameter("road_tex", _sg_stack("road", rdt, grey))
+	m.set_shader_parameter("road_nrm", _sg_stack("road_n", rdn, flat))
+	_sg_both("road_edge_par", rde)
+	_sg_both("road_rut_par", rdr)
+	m.set_shader_parameter("road_col", rdc)
+	m.set_shader_parameter("road_tints", rdi)
+	m.set_shader_parameter("road_lay", rdw)
+	m.set_shader_parameter("road_line", rl1)
+	m.set_shader_parameter("road_line2", rl2)
+	m.set_shader_parameter("sand_tex", _sg_pics.mips(d.sand_tex, grey))
+	m.set_shader_parameter("sand_nrm", _sg_pics.mips(d.sand_normal, flat))
+	m.set_shader_parameter("bumpy", d.ground_bumps > 0.0 and (rdn.any(func(t: Texture2D) -> bool: return t != null) or gn.any(func(t: Texture2D) -> bool: return t != null)))
 
 # варианты шейдера: чёткие пиксели (pixel_textures) и картинки с прозрачностью (без них видеокарте легче)
 func _sg_shader(path: String, pixel: bool, pics: bool) -> Shader:
