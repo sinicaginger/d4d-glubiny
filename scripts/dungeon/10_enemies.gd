@@ -586,7 +586,7 @@ func _alert(e: Dictionary) -> void:
 	Audio.play("enemy_alert", en.global_position)
 	_popup(en.global_position + Vector3(0, float(e["h"]) + 0.3, 0), "!", Color(1.0, 0.4, 0.2))
 	for o: Dictionary in enemies:
-		if not bool(o["aggro"]):
+		if not bool(o["aggro"]) and not o.has("calm"):
 			var on: Node3D = o["node"]
 			if on.global_position.distance_to(en.global_position) < CFG.alert_radius and not bool(o.get("dormant", false)):
 				o["aggro"] = true
@@ -1301,7 +1301,7 @@ func _update_enemies(delta: float) -> void:
 		elif not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
-				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _seen_k() * _night_seen_k(e) and _los(pos + Vector3(0, 1, 0), pp):
+				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _seen_k() * _night_seen_k(e) * (0.12 if e.has("calm") else 1.0) and _los(pos + Vector3(0, 1, 0), pp):
 					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
 					if not sneaky or dist < 7.0 * _seen_k():
 						_alert(e)

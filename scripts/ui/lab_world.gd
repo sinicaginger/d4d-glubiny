@@ -61,7 +61,7 @@ const BUILD_PROPS := {
 	"res://config/car.tres": ["enabled"], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
-	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_off"], "res://config/game_config.tres": []}
+	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_dry", "way_round", "way_off"], "res://config/game_config.tres": []}
 # этим папкам и файлам постройка нужна всегда
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/skyway.tres"]

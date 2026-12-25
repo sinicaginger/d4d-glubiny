@@ -66,6 +66,7 @@ func _surf_car_spawn() -> void:
 	for i in cells.size():
 		_shelter_build(defs[i], cells[i], SHELTER_VI + i)
 	_way_finds()
+	_dry_patch(cells + finds.map(func(f: Dictionary) -> Vector2i: return f["cell"]))
 	if surf_villages.is_empty() and not _dlv_lost_made:
 		_lost_first()
 		if _dlv_lost_made:
@@ -73,13 +74,18 @@ func _surf_car_spawn() -> void:
 	_drops_fill(true)
 	_dlv_aim_all()
 	_goal_box()
+	# враги вокруг героя сейчас появятся: на его дороге (с грузом или к первой посылке) их быть не должно
+	var first := cargo_ground.filter(func(g: Dictionary) -> bool: return bool(g.get("lost", false)) and not g.has("drop"))
+	var take: Dictionary = cargo if not cargo.is_empty() else (first[0] if not first.is_empty() else {})
+	if not take.is_empty() and _dlv().way_dry and dlv_n < _dlv().quiet_n:
+		_dry_hush(_dry_way(start_cell, _dlv_cell(take)), _dlv().quiet_m)
 	if not cargo.is_empty() or not route_pts.is_empty():
 		_legs_count()
 
 # клетки из сохранения, если мир тот же и они ещё годятся; иначе — новые
 func _ways_get(key: String, n: int, ok: Callable, make: Callable) -> Array:
 	var all: Dictionary = sv.get("ways", {})
-	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().shelter_near, _dlv().way_far, _dlv().way_hard, _dlv().way_off, _wdef().highway])
+	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().shelter_near, _dlv().way_far, _dlv().way_hard, _dlv().way_dry, _dlv().way_round, _dlv().way_off, _wdef().highway])
 	var far := _home_far(_wdef().places_home)
 	if far > 0.0:
 		sig += str(far)
@@ -94,7 +100,7 @@ func _ways_get(key: String, n: int, ok: Callable, make: Callable) -> Array:
 	return out
 
 func _shelter_ok(c: Vector2i) -> bool:
-	return _inb(c.x - 3, c.y - 3) and _inb(c.x + 3, c.y + 3) and _reach(c) and _surf_free3(c, 1.1)
+	return _inb(c.x - 3, c.y - 3) and _inb(c.x + 3, c.y + 3) and _reach(c) and _surf_free3(c, 1.1) and (not _dlv().way_dry or _dry_ok(c))
 
 # другие места рядом: сколько клеток им оставить
 func _way_clear(c: Vector2i, wide: bool) -> bool:
@@ -160,7 +166,7 @@ func _shelter_cells(n: int) -> Array:
 			if near < (minf(gap, first) * 0.8 if from_home else gap):
 				continue
 			# не слишком далеко от прочих: приюты тянутся цепочкой, а не жмутся к краям мира
-			var s := float(e[1]) * 2.0 - absf(Vector2(c - home).length() - ring) * 0.5 if from_home \
+			var s := float(e[1]) * 2.0 - absf(Vector2(c - home).length() - ring) * 0.5 - float(_land_level(c)) * 0.4 if from_home \
 					else float(e[1]) * 3.0 - maxf(0.0, near - gap * 1.5) * 0.4
 			fit.append([s, c, home if from_home else by])
 		if fit.is_empty():
@@ -174,6 +180,15 @@ func _shelter_cells(n: int) -> Array:
 		fit.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 		var best := Vector2i(-1, -1)
 		var bs := -INF
+		if from_home and d.way_dry:   # к ближним — ещё и без лишнего круга: берём первые, до которых пешком недалеко
+			var fair: Array = []
+			for e: Array in fit.slice(0, 40):
+				if _way_fair(home, e[1]):
+					fair.append(e)
+				if fair.size() >= 12:
+					break
+			if not fair.is_empty():
+				fit = fair
 		for e: Array in fit.slice(0, 60):
 			var s := float(e[0])
 			if d.way_hard > 0:
@@ -518,7 +533,7 @@ func _drops_fill(enter: bool) -> void:
 	for k in d.drops - have:
 		for t in 200:
 			var c := _way_cell(rng, ways)
-			if not _inb(c.x - 2, c.y - 2) or not _inb(c.x + 2, c.y + 2) or not _find_free(c) or not _way_clear(c, false) or Vector2(c - here).length() < 18.0:
+			if not _inb(c.x - 2, c.y - 2) or not _inb(c.x + 2, c.y + 2) or not _find_free(c) or (d.way_dry and not _dry_ok(c)) or not _way_clear(c, false) or Vector2(c - here).length() < 18.0:
 				continue
 			if cargo_ground.any(func(g: Dictionary) -> bool: return Vector2(float(g["pos"][0]) - _cc(c).x, float(g["pos"][1]) - _cc(c).z).length() < 40.0):
 				continue

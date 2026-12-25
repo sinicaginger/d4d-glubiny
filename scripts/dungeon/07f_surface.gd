@@ -5575,6 +5575,7 @@ func _surf_wizard_tower() -> void:
 # PACK_IN, и снова прячутся в запись дальше PACK_OUT. Убитые не возвращаются до следующей постройки мира, раненые помнят здоровье
 const PACK_IN := 125.0     # м; видно врагов только до FAR_SKIP (70 м)
 const PACK_OUT := 170.0
+const PACK_SEE := 72.0     # дальше врага уже не видно: отсюда уходят те, кому не место на тихой дороге (12f_way.gd)
 const PACK_CELL := 32.0    # сторона квадрата, по которым разложены стаи, м
 
 var _packs := {}                  # квадрат → стаи: {at, lvl, m: [[место, кто, элитный, доля здоровья]], live: [враги]}
@@ -5675,13 +5676,13 @@ func _packs_tick(delta: float, now := false) -> void:
 			for x in range(o.x - r, o.x + r + 1):
 				for rec: Dictionary in _packs.get(Vector2i(x, y), []):
 					_pack_back(rec, pp)
-					if not rec.has("on") and not (rec["m"] as Array).is_empty() and Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() < PACK_IN:
+					if not rec.has("on") and not rec.has("quiet") and not (rec["m"] as Array).is_empty() and Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() < PACK_IN:
 						rec["on"] = true
 						_packs_q.append(rec)
 		var gone := false
 		for i in range(_packs_live.size() - 1, -1, -1):
 			var rec: Dictionary = _packs_live[i]
-			if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() > PACK_OUT and _pack_hide(rec, pp):
+			if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() > (PACK_OUT if not rec.has("quiet") else PACK_SEE) and _pack_hide(rec, pp):
 				_packs_live.remove_at(i)
 				gone = true
 		if gone:
@@ -5720,6 +5721,8 @@ func _pack_wake(rec: Dictionary) -> bool:
 			if m[2]:
 				_make_elite(e)
 			e["hp"] = float(e["hp"]) * float(m[3])
+			if rec.has("quiet"):   # тихая дорога с посылкой (12f_way.gd)
+				e["calm"] = true
 			(rec["live"] as Array).append(e)
 		floor_level = keep_fl
 	if i + 1 < ms.size():
@@ -5736,7 +5739,7 @@ func _pack_hide(rec: Dictionary, pp: Vector3) -> bool:
 		var en: Variant = e["node"]
 		if float(e["hp"]) <= 0.0 or not is_instance_valid(en) or (en as Node).is_queued_for_deletion():
 			continue
-		if (en as Node3D).global_position.distance_to(pp) < PACK_IN:
+		if (en as Node3D).global_position.distance_to(pp) < (PACK_IN if not rec.has("quiet") else PACK_SEE):
 			return false
 		left.append(e)
 	var m := []

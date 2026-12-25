@@ -2,6 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_th"]
 [ext_resource type="Script" uid="uid://cio0mfmblhlon" path="res://scripts/ui/npc_dialog.gd" id="2_sc"]
+[ext_resource type="Script" path="res://scripts/ui/way_map.gd" id="3_map"]
 
 [node name="NpcDialog" type="Control" unique_id=658129466]
 layout_mode = 3
@@ -94,23 +95,28 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Card" type="PanelContainer" parent="CardCenter" unique_id=1306100897]
+[node name="Row" type="HBoxContainer" parent="CardCenter"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Card" type="PanelContainer" parent="CardCenter/Row" unique_id=1306100897]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(600, 0)
 layout_mode = 2
 
-[node name="Margin" type="MarginContainer" parent="CardCenter/Card" unique_id=16740802]
+[node name="Margin" type="MarginContainer" parent="CardCenter/Row/Card" unique_id=16740802]
 layout_mode = 2
 theme_override_constants/margin_left = 22
 theme_override_constants/margin_top = 16
 theme_override_constants/margin_right = 22
 theme_override_constants/margin_bottom = 16
 
-[node name="VBox" type="VBoxContainer" parent="CardCenter/Card/Margin" unique_id=1051245128]
+[node name="VBox" type="VBoxContainer" parent="CardCenter/Row/Card/Margin" unique_id=1051245128]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=588009348]
+[node name="Title" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=588009348]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
@@ -118,14 +124,14 @@ text = "Название задания"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Giver" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=649722050]
+[node name="Giver" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=649722050]
 unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0.65)
 layout_mode = 2
 text = "Просит: кто"
 horizontal_alignment = 1
 
-[node name="Ask" type="RichTextLabel" parent="CardCenter/Card/Margin/VBox" unique_id=1675872287]
+[node name="Ask" type="RichTextLabel" parent="CardCenter/Row/Card/Margin/VBox" unique_id=1675872287]
 unique_name_in_owner = true
 layout_mode = 2
 bbcode_enabled = true
@@ -133,62 +139,90 @@ text = "«Просьба»"
 fit_content = true
 scroll_active = false
 
-[node name="TaskHead" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=641967078]
+[node name="TaskHead" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=641967078]
 modulate = Color(1, 0.85, 0.5, 1)
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 text = "Что сделать"
 
-[node name="Task" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=117762244]
+[node name="Task" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=117762244]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Задача"
 autowrap_mode = 3
 
-[node name="BringHead" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=617779586]
+[node name="BringHead" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=617779586]
 unique_name_in_owner = true
 modulate = Color(1, 0.85, 0.5, 1)
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 text = "Принести"
 
-[node name="Bring" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=785744938]
+[node name="Bring" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=785744938]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Что принести"
 autowrap_mode = 3
 
-[node name="RewardHead" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=508941280]
+[node name="RewardHead" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=508941280]
 modulate = Color(1, 0.85, 0.5, 1)
 layout_mode = 2
 theme_type_variation = &"SmallLabel"
 text = "Награда"
 
-[node name="Reward" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=1216892071]
+[node name="Reward" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=1216892071]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Золото, опыт"
 
-[node name="Note" type="Label" parent="CardCenter/Card/Margin/VBox" unique_id=1461497383]
+[node name="Note" type="Label" parent="CardCenter/Row/Card/Margin/VBox" unique_id=1461497383]
 unique_name_in_owner = true
 modulate = Color(1, 0.6, 0.5, 1)
 layout_mode = 2
 text = "Примечание"
 autowrap_mode = 3
 
-[node name="Buttons" type="HBoxContainer" parent="CardCenter/Card/Margin/VBox" unique_id=16500399]
+[node name="Buttons" type="HBoxContainer" parent="CardCenter/Row/Card/Margin/VBox" unique_id=16500399]
 layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="Accept" type="Button" parent="CardCenter/Card/Margin/VBox/Buttons" unique_id=1995983980]
+[node name="Accept" type="Button" parent="CardCenter/Row/Card/Margin/VBox/Buttons" unique_id=1995983980]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 text = "Взять задание"
 
-[node name="Back" type="Button" parent="CardCenter/Card/Margin/VBox/Buttons" unique_id=2003467293]
+[node name="MapBtn" type="Button" parent="CardCenter/Row/Card/Margin/VBox/Buttons"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(110, 44)
+layout_mode = 2
+toggle_mode = true
+text = "Карта"
+
+[node name="Back" type="Button" parent="CardCenter/Row/Card/Margin/VBox/Buttons" unique_id=2003467293]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
 text = "Назад"
+
+[node name="MapCard" type="PanelContainer" parent="CardCenter/Row"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CardCenter/Row/MapCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="WayMap" type="Control" parent="CardCenter/Row/MapCard/Margin"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(460, 460)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("3_map")

@@ -643,6 +643,10 @@ func _watch_tick(_e: Dictionary, pos: Vector3, _delta: float) -> Vector3:
 func _cap_gloom(_out: Dictionary) -> void:
 	pass
 
+# рисунок карты для карточки посылки → 13_hud.gd
+func _map_look() -> Dictionary:
+	return {}
+
 # пора ли давать дальние и тяжёлые посылки → 12g_delivery.gd, 12l_transport.gd
 func _ride_open() -> bool:
 	return true

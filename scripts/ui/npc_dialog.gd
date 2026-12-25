@@ -27,6 +27,8 @@ func _ready() -> void:
 	%Back.pressed.connect(func() -> void:
 		if _lock_t <= 0.0:
 			back.emit())
+	if get_node_or_null("%MapBtn") != null:   # карта рядом с карточкой: кнопка её прячет и показывает
+		%MapBtn.toggled.connect(func(on: bool) -> void: %MapCard.visible = on)
 	%Box.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			advance())
@@ -129,7 +131,7 @@ func _show_choices() -> void:
 	if auto_focus:
 		(%Choices.get_child(0) as Control).grab_focus.call_deferred()
 
-## карточка задания: d — {title, giver, ask, task, bring, reward}; can — можно ли взять; note — почему нельзя
+## карточка задания: d — {title, giver, ask, task, bring, reward, map, map_open}; map — что показать на карте рядом (12g _card_map), пусто — без неё; can — можно ли взять; note — почему нельзя
 func card(d: Dictionary, can: bool, note := "") -> void:
 	show()
 	%Box.hide()
@@ -148,6 +150,13 @@ func card(d: Dictionary, can: bool, note := "") -> void:
 	%Note.text = note
 	%Note.visible = note != ""
 	%Accept.disabled = not can
+	if get_node_or_null("%MapBtn") != null:
+		var m: Dictionary = d.get("map", {})
+		%MapBtn.visible = not m.is_empty()
+		%MapBtn.set_pressed_no_signal(not m.is_empty() and bool(d.get("map_open", true)))
+		%MapCard.visible = %MapBtn.button_pressed
+		if not m.is_empty():
+			%WayMap.put(m)
 	_lock_t = click_lock
 	_drop_focus()
 	if auto_focus:
