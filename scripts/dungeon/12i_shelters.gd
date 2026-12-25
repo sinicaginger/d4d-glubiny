@@ -67,6 +67,7 @@ func _surf_car_spawn() -> void:
 		_shelter_build(defs[i], cells[i], SHELTER_VI + i)
 	_way_finds()
 	_drops_fill(true)
+	_dlv_aim_all()
 	_goal_box()
 	if not cargo.is_empty() or not route_pts.is_empty():
 		_legs_count()
@@ -298,6 +299,10 @@ func _interact() -> void:
 func _post_title() -> String:
 	var s := _shelter(_post_vi)
 	return super() if s.is_empty() else "%s · %s" % [(s["def"] as ShelterDef).keeper, (s["def"] as ShelterDef).title]
+
+func _goal_who(vi: int) -> String:
+	var s := _shelter(vi)
+	return super(vi) if s.is_empty() else (s["def"] as ShelterDef).keeper
 
 func _post_hello(vi: int) -> String:
 	var s := _shelter(vi)
