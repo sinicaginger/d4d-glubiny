@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LitterKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/litter_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Пакет"
+shape = 2
+colors = PackedColorArray(0.88, 0.88, 0.85, 1, 0.62, 0.74, 0.8, 1, 0.86, 0.78, 0.55, 1)
+color2 = Color(0.74, 0.16, 0.12, 1)
+often = 1.6
+gold = 1
