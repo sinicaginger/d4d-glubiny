@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12k_roadside.gd"
+extends "res://scripts/dungeon/12l_litter.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
