@@ -501,8 +501,8 @@ func _beasts_tick(delta: float) -> void:
 		var en: Node3D = e["node"]
 		var nd: NightMobDef = e["beast"]
 		var d := en.global_position.distance_to(pp)
-		if bool(e.get("gone", false)) or d > 75.0:
-			# ушёл в темноту или отстал: придёт с другой стороны
+		if bool(e.get("gone", false)) or d > 75.0 or not nd.enabled:
+			# ушёл в темноту или отстал: придёт с другой стороны. Галочку сняли — не вернётся
 			_burst(en.global_position + Vector3(0, 1.0, 0), Color(0.05, 0.05, 0.08), 12, 1.5)
 			en.queue_free()
 			enemies.remove_at(i)

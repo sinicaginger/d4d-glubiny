@@ -2046,6 +2046,20 @@ func _day_sun() -> DirectionalLight3D:
 		return _surf_look.get_node("Sun")
 	return sun if is_instance_valid(sun) else null
 
+# перевести часы (ползунок в пульте): h — час от 0 до 24, небо меняется сразу, даже когда игра на паузе.
+# Время остановлено — оно стоит на новом часе, пока day_cycle.tres не перечитают
+func _clock_set(h: float) -> void:
+	var dc := _cycle()
+	if dc.hold_time:
+		dc.hold_hour = h
+	day_time = fposmod(h / 24.0, 1.0)
+	_sky_now()
+
+func _sky_now() -> void:
+	_dn_t = 0.0
+	_day_tick(0.0)
+	_sun_place(10.0)   # солнце — сразу на место, а не плавно
+
 func _day_tick(delta: float) -> void:
 	var wd := _wdef()
 	if not _surf_on or _surf_env == null:
@@ -2232,22 +2246,21 @@ var _dawn_t := 0.0
 func _night_tick(delta: float) -> void:
 	var wd := _wdef()
 	var night := surface and _is_night()
-	if not night:
+	var off := not wd.night_shadows or wd.night_max <= 0
+	if not night or off:
 		_dawn_t -= delta
 		if _dawn_t > 0.0:
 			return   # днём искать тени каждый кадр незачем
 		_dawn_t = 0.3
-		# рассвет (или ушла в пещеру): тени тают
+		# рассвет (или ушла в пещеру): тени тают. Тени выключены — тают и ночью, а чудища остаются
 		for i in range(enemies.size() - 1, -1, -1):
 			var e: Dictionary = enemies[i]
-			if bool(e.get("night", false)):
+			if bool(e.get("night", false)) and not (night and e.has("beast")):
 				var en: Node3D = e["node"]
 				if is_instance_valid(en):
 					_burst(en.global_position + Vector3(0, 0.8, 0), wd.night_color, 10, 2.0)
 					en.queue_free()
 				enemies.remove_at(i)
-		return
-	if not wd.night_shadows or wd.night_max <= 0:
 		return
 	_night_t -= delta
 	if _night_t > 0.0:
