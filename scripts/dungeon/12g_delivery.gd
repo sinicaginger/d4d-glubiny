@@ -333,6 +333,10 @@ func _dlv_aim(c: Dictionary) -> bool:
 		if best.is_empty() or Vector2((o["cell"] as Vector2i) - was).length() < Vector2((best["cell"] as Vector2i) - was).length():
 			best = o
 	var at: Vector2i = best["cell"]
+	if Vector2(at - was).length() > 12.0:   # место отодвинулось — и плата за дорогу другая
+		var a: Array = c.get("pos", [])
+		var here := _cell_of(Vector3(float(a[0]), 0, float(a[1]))) if a.size() == 2 else start_cell
+		c["dist"] = maxf(float(c["dist"]), Vector2(at - here).length() * CELL)
 	c["to"] = [at.x, at.y]
 	c["vi"] = int(best["vi"])
 	c["name"] = String(best["name"])
@@ -345,16 +349,34 @@ func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 	var d := _dlv()
 	var out := _dlv_places(kind, skip_vi)
 	var good: Array = []
+	var lo := _dist_lo()
+	var hi := maxf(lo, (d.dist_max if _ride_open() else minf(d.foot_dist, d.dist_max)) * d.way_far)
 	for o: Dictionary in out:
 		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
-		if float(o["dist"]) >= d.dist_min and float(o["dist"]) <= d.dist_max:
+		if float(o["dist"]) >= lo and float(o["dist"]) <= hi:
 			good.append(o)
+	if d.way_hard > 0 and not good.is_empty():   # из них — те, до которых есть что преодолеть
+		var top := 0
+		for o: Dictionary in good:
+			o["trial"] = int(_way_trial(from, o["cell"])["n"])
+			top = maxi(top, int(o["trial"]))
+		good = good.filter(func(o: Dictionary) -> bool: return int(o["trial"]) >= mini(top, d.way_hard))
 	var by := func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"])
 	good.sort_custom(by)
 	if not good.is_empty():
 		return good
-	out.sort_custom(by)
+	var off := func(o: Dictionary) -> float: return maxf(lo - float(o["dist"]), float(o["dist"]) - hi)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return off.call(a) < off.call(b))
 	return out.slice(0, 2)
+
+# есть ли на чём ехать: до этого зовут только туда, куда дойдёшь пешком. Транспорт, который открывается по игре,
+# отвечает здесь сам (переопределить дальше по цепочке)
+func _ride_open() -> bool:
+	return dlv_n >= _dlv().foot_n
+
+# ближе посылки не носят, м. На маленькой карте дальше трети её стороны не уйти
+func _dist_lo() -> float:
+	return minf(_dlv().dist_min * _dlv().way_far, float(mini(MAP_W, MAP_H)) * CELL * 0.35)
 
 # все такие места в мире: [{cell, vi, name}]
 func _dlv_places(kind: String, skip_vi := -9) -> Array:
@@ -393,7 +415,7 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 	var pool: Array[String] = []
 	for k: String in _dlv_defs:
 		var cd: CargoDef = _dlv_defs[k]
-		if cd.enabled and cd.share > 0.0 and not cd.lost:
+		if cd.enabled and cd.share > 0.0 and not cd.lost and (_ride_open() or cd.kg <= _dlv().foot_kg):
 			pool.append(k)
 	var used := {}
 	while out.size() < n and not pool.is_empty():
@@ -482,7 +504,12 @@ func _card_more(from: Vector2i, to: Vector2i) -> String:
 			fuel += 1
 		elif k == "captured" and off < float(m.get("radius", 6)) + 4.0 and not bool(m.get("done", false)) and not poi_done.has(String(m.get("poi", "-"))):
 			bad = true
-	return ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
+	var t := _way_trial(from, to)
+	var what: Array[String] = []
+	for w: Array in [["cliffs", "обрывы"], ["water", "глубокая вода"], ["climbs", "крутые подъёмы"], ["woods", "чаща"]]:
+		if int(t[w[0]]) > 0:
+			what.append("%s (%d)" % [w[1], int(t[w[0]])])
+	return ("\n" + d.card_hard.replace("{what}", ", ".join(what)) if not what.is_empty() and d.card_hard != "" else "") + ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
 
 # ───── РАЗГОВОР НА ПОЧТЕ (то же окно, что у жителей) ─────
 
