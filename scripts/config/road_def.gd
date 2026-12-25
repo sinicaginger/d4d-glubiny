@@ -43,3 +43,5 @@ extends Resource
 @export_range(0.1, 1.2, 0.05) var rut_width := 0.4        ## ширина одной колеи, м
 @export_range(0.0, 1.0, 0.05) var grass_middle := 0.0     ## трава полосой посередине, между колеями
 @export_range(0.0, 1.0, 0.05) var grass_patches := 0.0    ## дорога местами заросла: 0 — чистая, 1 — почти вся в траве
+@export_group("Пешая земля")
+@export var foot := false                                 ## пешая тропа: вокруг родной деревни (world.tres → tale_home) бывает только такая

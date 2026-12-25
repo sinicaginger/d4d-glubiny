@@ -240,11 +240,15 @@ func _rl_swap() -> void:
 	for key: String in _rl_items:
 		var e: Dictionary = _rl_items[key]
 		var meshes: Array = (e["make"] as Callable).call()
-		for i in 2:
+		for i in 3:
 			for mm: Variant in e["sets"][i]:   # MultiMesh или отдельный MeshInstance3D (его могли уже сорвать)
 				if not is_instance_valid(mm):
 					continue
-				mm.mesh = meshes[i] if i < meshes.size() and meshes[i] != null else meshes[0]
+				# нет своего меша — тот, что подробнее на ступень
+				var j := mini(i, meshes.size() - 1)
+				while j > 0 and meshes[j] == null:
+					j -= 1
+				mm.mesh = meshes[j]
 		var sh := e["shape"] as ConcavePolygonShape3D
 		if sh != null and meshes[0] != null:
 			sh.set_faces((meshes[0] as ArrayMesh).get_faces())

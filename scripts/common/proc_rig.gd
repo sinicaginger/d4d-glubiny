@@ -166,6 +166,10 @@ var _drive_frame := -100
 func _process(delta: float) -> void:
 	if Engine.get_process_frames() - _drive_frame <= 2:
 		return   # ведёт игра через drive()
+	var c := get_viewport().get_camera_3d()
+	if c != null and c.global_position.distance_squared_to(global_position) > 6400.0:
+		_prev_pos = global_position
+		return   # за 80 м шагов не разглядеть
 	# сам по себе (NPC, превью): скорость по сдвигу, земля — по лучу
 	if delta > 0.0:
 		_vel = (global_position - _prev_pos) / delta

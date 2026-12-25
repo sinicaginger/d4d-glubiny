@@ -291,6 +291,14 @@ func _quest_on_floor() -> void:
 func _world_end_run(_won: bool) -> bool:
 	return false
 
+# свой множитель у птицы под седлом: 0 — скорость, 1 — прыжок → 12m_birds.gd
+func _mount_k(_what: int) -> float:
+	return 1.0
+
+# за что держится седок на птице с поляны (пусто — обычная поза) → 12m_birds.gd
+func _mount_rider() -> Dictionary:
+	return {}
+
 func _surf_h(_p: Vector3) -> float:
 	return 0.0  # → 07f_surface.gd
 
@@ -328,16 +336,23 @@ func _coast_lower() -> void:
 func _coast_smooth(_o: PackedFloat32Array, _src: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass
 
-func _coast_water() -> Material:
-	return null
-
-func _coast_look() -> void:
-	pass
-
 func _coast_reach() -> void:
 	pass
 
-func _coast_fog(_e: Environment) -> void:
+# вид воды: озёра и океан → 07f3_water.gd
+func _water_mat() -> Material:
+	return null
+
+func _water_def() -> WaterDef:
+	return null
+
+func _water_look() -> void:
+	pass
+
+func _water_tick(_delta: float) -> void:
+	pass
+
+func _water_fog(_e: Environment) -> void:
 	pass
 
 # гладкая земля → 07g_smooth_ground.gd

@@ -474,7 +474,7 @@ func _physics_process(delta: float) -> void:
 	if world_on and need_rest < 25.0 and _wdef().needs_enabled:
 		spd *= 1.0 - _wdef().needs_slow
 	if riding:
-		spd *= _wdef().mount_speed
+		spd *= _wdef().mount_speed * _mount_k(0)
 	var pc := _cell_of(player.global_position)
 	var in_pool := _inb(pc.x, pc.y) and pool_map.size() > 0 and pool_map[_idx(pc.x, pc.y)] == 1 and player.global_position.y - 0.9 < float(liquid_lvl.get(pc, -99.0))
 	var pn: String = _liq(pc)
@@ -922,7 +922,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		if jump_buf > 0.0 and coyote > 0.0 and (stamina >= CFG.jump_cost or not CFG.jump_needs_stamina):
 			jump_buf = 0.0
 			coyote = 0.0
-			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump if riding else 1.0)
+			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump * _mount_k(1) if riding else 1.0)
 			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
@@ -1526,8 +1526,9 @@ func _tp_update(delta: float) -> void:
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
 		model.set("on_rope", rope_on)
-		model.set("sitting", sitting or driving)
-		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else {})
+		var rider := _mount_rider()
+		model.set("sitting", sitting or driving or not rider.is_empty())
+		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else rider)
 		model.set("sneak", sneak_k)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
@@ -1662,11 +1663,16 @@ func _audio_ctx(delta: float) -> void:
 # ───── F3: ЗАМЕР СКОРОСТИ ─────
 # Кадры в секунду, время кадра, вызовы отрисовки и что в коде дольше всего (среднее за полсекунды).
 # Если на Mac где-то тормозит — нажми F3 и пришли скриншот: будет видно, что именно виновато.
+# «видеокарта» и «подготовка» — средние за кадр. Встроенный счётчик времени кода сюда не годится: он показывает худший кадр
+# за секунду и вместе с отрисовкой, поэтому «код» здесь — сумма наших замеров (_pf).
 var _perf_on := false
 var _perf := {}
 var _perf_t := 0.0
 var _perf_n := 0
 var _perf_lbl: Label
+var _perf_gpu := 0.0
+var _perf_cpu := 0.0
+var _perf_worst := 0.0
 
 func _pf(name: String, t0: int) -> int:
 	var t := Time.get_ticks_usec()
@@ -1687,6 +1693,10 @@ func _perf_toggle() -> void:
 		_perf_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		overlay.add_child(_perf_lbl)
 	_perf_lbl.visible = _perf_on
+	Gfx.measure(_perf_on)
+	_perf_gpu = 0.0
+	_perf_cpu = 0.0
+	_perf_worst = 0.0
 	_perf_lbl.text = "замер…"
 
 func _perf_tick(delta: float) -> void:
@@ -1694,6 +1704,9 @@ func _perf_tick(delta: float) -> void:
 		return
 	_perf_n += 1
 	_perf_t += delta
+	_perf_worst = maxf(_perf_worst, delta)
+	_perf_gpu += Gfx.gpu_ms()
+	_perf_cpu += RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
 	if _perf_t < 0.5:
 		return
 	var vp := get_viewport().get_viewport_rid()
@@ -1708,8 +1721,13 @@ func _perf_tick(delta: float) -> void:
 		if is_instance_valid(en) and en.visible:
 			shown += 1
 	var lines: Array[String] = []
-	lines.append("FPS %d   кадр %.1f мс   код %.1f мс   физика %.1f мс" % [Engine.get_frames_per_second(), _perf_t * 1000.0 / _perf_n,
-		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+	var code := 0.0
+	for k: String in _perf:
+		code += float(_perf[k]) / 1000.0 / _perf_n
+	lines.append("FPS %d   кадр %.1f мс (худший %.1f)   видеокарта %.1f мс   подготовка %.1f мс   код %.1f мс" % [Engine.get_frames_per_second(),
+		_perf_t * 1000.0 / _perf_n, _perf_worst * 1000.0, _perf_gpu / _perf_n, _perf_cpu / _perf_n, code])
+	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
+		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
 	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [
 		RenderingServer.viewport_get_render_info(vp, vis, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		RenderingServer.viewport_get_render_info(vp, shd, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
@@ -1725,6 +1743,9 @@ func _perf_tick(delta: float) -> void:
 	_perf.clear()
 	_perf_n = 0
 	_perf_t = 0.0
+	_perf_gpu = 0.0
+	_perf_cpu = 0.0
+	_perf_worst = 0.0
 
 # ───── ЛАЗАНИЕ ПО СКАЛАМ ─────
 var wall_n := Vector3.ZERO    # нормаль стены (от стены к герою)

@@ -258,7 +258,8 @@ func _road_soften(ag: AStarGrid2D, pts: PackedVector2Array) -> void:
 			ag.set_point_weight_scale(g, 0.4)
 
 # ───── ШОССЕ ─────
-# Край мира → мимо родной деревни → дугой вокруг неё → башня колдуна. Возвращает клетки поиска, откуда могут отходить съезды
+# Обычная жизнь у дороги: от берега, мимо родной деревни (но дальше сказочной земли), дугой вокруг неё и до другого берега.
+# Включена башня колдуна (world.tres → wizard_tower) — кончается у неё. Возвращает клетки поиска, откуда могут отходить съезды
 
 func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
@@ -307,7 +308,7 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 	for vz: Dictionary in surf_villages:
 		keep.call((vz["cell"] as Vector2i) / 2, 9, 12.0)
 	var clear := _home_far()
-	var near := maxf(minf(wd.highway_home, _home_far(wd.highway_home)), clear)   # так близко шоссе подходит к деревне, м
+	var near := maxf(maxf(minf(wd.highway_home, _home_far(wd.highway_home)), clear), _tale_far() + 20.0 if wd.tale_home > 0.0 else 0.0)   # так близко шоссе подходит к деревне, м
 	var core: Array[Vector2i] = []   # отодвинуто далеко — внутрь этого круга шоссе не заходит, даже если в обход труднее
 	if near >= 100.0:
 		var cr := int((near + 8.0) / (CELL * 2.0))
@@ -340,6 +341,13 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 	for i in range(0, steps):
 		way.append(home + Vector2.from_angle(lerpf(a0 + signf(turn) * 0.5, a1, float(i) / float(steps))) * lerpf(ring, goal.distance_to(home), float(i) / float(steps)))
 	way.append(goal)
+	if tower_gate.x < 0:   # башни нет: дальше до берега (океан выключен — до края мира)
+		var de := Vector2.from_angle(a1 + signf(turn) * 0.25)
+		var te := INF
+		for ax in 2:
+			if absf(de[ax]) > 0.01:
+				te = minf(te, ((float(GW - 1) - lip if de[ax] > 0.0 else lip) - home[ax]) / de[ax])
+		way.append(home + de * te)
 	if _coast_on():
 		for i in way.size():
 			way[i] = way[i].clamp(Vector2.ONE * lip, Vector2(GW - 1, GH - 1) - Vector2.ONE * lip)
@@ -481,8 +489,10 @@ func _road_verge() -> void:
 
 # указатели на съездах: столб и доска, повёрнутая к деревне
 func _road_signs() -> void:
+	_foot_bridges()
 	if not _wdef().highway_signs:
 		return
+	_highway_end()
 	for e: Dictionary in _road_exits:
 		var d: Vector2 = (e["dir"] as Vector2).normalized()
 		var at: Vector2 = Vector2.INF
@@ -513,6 +523,126 @@ func _road_signs() -> void:
 			lab.visibility_range_end = 60.0
 			root.add_child(lab)
 		surf_props[_cell_of(root.position)] = "sign"
+
+# конечная старого шоссе: щит, скамейка лицом к морю
+func _highway_end() -> void:
+	var n := surf_highway.size()
+	if n < 60 or tower_gate.x >= 0 or _wdef().highway_end_text == "":
+		return
+	var f := (surf_highway[n - 1] - surf_highway[n - 12]).normalized()
+	var x := Vector2(-f.y, f.x)
+	var stand := func(q: Vector2) -> Node3D:
+		var root := Node3D.new()
+		root.position = Vector3(q.x, _surf_raw(q.x, q.y), q.y)
+		root.rotation.y = atan2(-f.x, -f.y)   # +Z — к тому, кто приехал
+		world_root.add_child(root)
+		surf_props[_cell_of(root.position)] = "sign"
+		return root
+	var s: Node3D = stand.call(surf_highway[n - 1] + f * 9.5)
+	var steel := Color(0.5, 0.5, 0.48)
+	for e: float in [-1.5, 1.5]:
+		_mesh_box(s, Vector3(e, 1.0, 0), Vector3(0.12, 3.6, 0.12), steel)
+	_mesh_box(s, Vector3(0, 2.3, 0.08), Vector3(4.0, 1.5, 0.08), Color(0.9, 0.88, 0.8))
+	_mesh_box(s, Vector3(0, 2.3, 0.1), Vector3(3.84, 1.34, 0.08), Color(0.16, 0.36, 0.42))
+	var lab := Label3D.new()
+	lab.text = _wdef().highway_end_text
+	lab.font_size = 64
+	lab.outline_size = 0
+	var most := 1
+	for l: String in lab.text.split("\n"):
+		most = maxi(most, l.length())
+	lab.pixel_size = minf(0.0075, 3.5 / (float(most) * 36.0))
+	lab.modulate = Color(0.95, 0.93, 0.85)
+	lab.position = Vector3(0, 2.3, 0.15)
+	s.add_child(lab)
+	var b: Node3D = stand.call(surf_highway[n - 1] + f * 9.0 + x * 5.0)
+	var wood := Color(0.42, 0.31, 0.21)
+	_mesh_box(b, Vector3(0, 0.48, 0), Vector3(1.9, 0.08, 0.5), wood.lightened(0.1))
+	_mesh_box(b, Vector3(0, 0.85, 0.24), Vector3(1.9, 0.45, 0.07), wood.lightened(0.1))
+	for e: float in [-0.75, 0.75]:
+		_mesh_box(b, Vector3(e, 0.1, 0), Vector3(0.1, 0.8, 0.45), wood)
+
+# Мостки на тропах: где тропа ныряет в ложбину, поверху лежат доски. Можно по ним, можно низом
+func _foot_bridges() -> void:
+	var wd := _wdef()
+	if not wd.foot_bridges or wd.tale_home <= 0.0:
+		return
+	var home := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
+	var far := _tale_far()
+	var made: Array[Vector2] = []
+	for pts: PackedVector2Array in surf_road_pts:
+		if pts == surf_highway:
+			continue
+		var h := PackedFloat32Array()
+		for q: Vector2 in pts:
+			h.append(_surf_raw(q.x, q.y))
+		var i := 8
+		while i < pts.size() - 24:
+			if pts[i].distance_to(home) > far or made.any(func(m: Vector2) -> bool: return m.distance_to(pts[i]) < 45.0):
+				i += 4
+				continue
+			var best := -1
+			var bs := 1.1   # ложбина мельче — доски ни к чему
+			for l in range(16, 45, 4):
+				var j := i + l
+				if j >= pts.size() - 4 or absf(h[j] - h[i]) > float(l) * HM_RES * 0.22:
+					continue
+				var a := pts[i]
+				var b := pts[j]
+				var deep := 0.0
+				var ok := true
+				for k in range(1, l):
+					var q := a.lerp(b, float(k) / float(l))
+					var y := lerpf(h[i], h[j], float(k) / float(l))
+					var g := _surf_raw(q.x, q.y)
+					if g > y - 0.02 and k > 2 and k < l - 2 or String(surf_props.get(Vector2i((q / CELL).floor()), "path")) != "path":
+						ok = false
+						break
+					deep = maxf(deep, y - g)
+				if ok and deep - float(l) * 0.012 > bs:
+					bs = deep - float(l) * 0.012
+					best = j
+			if best < 0:
+				i += 4
+				continue
+			_foot_bridge(Vector3(pts[i].x, h[i], pts[i].y), Vector3(pts[best].x, h[best], pts[best].y))
+			made.append(pts[i])
+			i = best + 20
+	if not made.is_empty():
+		print("Мостки на тропах: ", made.size())
+
+func _foot_bridge(a: Vector3, b: Vector3) -> void:
+	var root := Node3D.new()
+	var f := (b - a).normalized()
+	var x := f.cross(Vector3.UP).normalized()
+	root.transform = Transform3D(Basis(x, x.cross(f).normalized(), -f), a)
+	root.set_meta("bridge", true)
+	world_root.add_child(root)
+	var len := a.distance_to(b)
+	var wood := Color(0.45, 0.34, 0.23)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(a.snapped(Vector3.ONE))
+	for e: float in [-0.55, 0.55]:   # два бревна
+		_mesh_box(root, Vector3(e, -0.12, -len * 0.5), Vector3(0.2, 0.2, len + 0.8), wood.darkened(0.2))
+	var n := int(len / 0.36)
+	for i in n:
+		if rng.randf() < 0.06 and i > 1 and i < n - 2:
+			continue   # доски не хватает: перешагнуть можно
+		var m := _mesh_box(root, Vector3(rng.randf_range(-0.05, 0.05), 0.02, -(float(i) + 0.5) * len / float(n)), Vector3(1.6, 0.06, 0.3), wood.lightened(rng.randf_range(-0.05, 0.12)))
+		m.rotation.y = rng.randf_range(-0.05, 0.05)
+	for z: float in [0.3, len * 0.5, len - 0.3]:   # опоры и перила с одной стороны
+		var p := root.transform * Vector3(-0.72, 0, -z)
+		var g := _surf_raw(p.x, p.z)
+		_mesh_box(root, Vector3(-0.72, (g - p.y + 0.95) * 0.5 - 0.1, -z), Vector3(0.11, p.y - g + 1.15, 0.11), wood)
+	_mesh_box(root, Vector3(-0.72, 0.92, -len * 0.5), Vector3(0.08, 0.08, len), wood)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.6, 0.2, len + 0.3)
+	cs.shape = sh
+	cs.position = Vector3(0, -0.05, -len * 0.5)
+	body.add_child(cs)
+	root.add_child(body)
 
 # ───── ФОРМА ─────
 
@@ -679,6 +809,8 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 		kind = kn
 		i0 = i1
 		next = every * _road_rng.randf_range(0.6, 1.4)
+	if high < 0 and not mount:
+		_foot_kinds(pts, ka, kb, kt)
 	var ns := FastNoiseLite.new()
 	ns.seed = _road_rng.randi() & 0xffff
 	ns.frequency = 1.0
@@ -693,6 +825,9 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 		if mount:
 			hw[i] = minf(hw[i], wd.mountain_road_width * 0.5)
 		hw[i] = maxf(hw[i], 0.5)
+	if high >= 0 and tower_gate.x < 0:   # конечная у берега: площадка, где разворачиваются
+		for i in range(maxi(0, n - 36), n):
+			hw[i] = lerpf(hw[i], maxf(hw[i], 8.0), smoothstep(0.0, 1.0, float(i - n + 36) / 14.0))
 	if curves >= 0.0 and n > 8:
 		pts = _road_bend(pts, hw, ka, kb, kt, curves, ns, int(wd.highway_smooth / HM_RES) if high >= 0 else wd.road_smooth * 10)
 	for i in pts.size():
@@ -706,6 +841,28 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 	surf_road_hw.append(hw)
 	_road_paint(pts, hw, ka, kb, kt, high >= 0, rise)
 	return pts
+
+# ── сказочная земля: вокруг родной деревни — только тропы (RoadDef → foot). Транспорта в начале игры нет ──
+func _foot_kinds(pts: PackedVector2Array, ka: PackedByteArray, kb: PackedByteArray, kt: PackedFloat32Array) -> void:
+	var far := _tale_far()
+	var defs := _road_defs()
+	var trail := -1
+	for i in defs.size():
+		if defs[i].foot and not defs[i].highway:
+			trail = i
+	if far <= 0.0 or trail < 0:
+		return
+	var home := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
+	for i in pts.size():
+		var out := pts[i].distance_to(home) - far
+		if out <= 0.0:
+			ka[i] = trail
+			kb[i] = trail
+			kt[i] = 0.0
+		elif out < 14.0:   # тропа раздаётся в дорогу
+			kb[i] = ka[i]
+			ka[i] = trail
+			kt[i] = out / 14.0
 
 func _road_bend(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteArray, kb: PackedByteArray, kt: PackedFloat32Array, curves: float, ns: FastNoiseLite, win: int) -> PackedVector2Array:
 	var wd := _wdef()

@@ -50,7 +50,7 @@ func _surf_captured() -> void:
 	var rng := RandomNumberGenerator.new()   # свой: остальной мир от этих мест не сдвигается
 	rng.seed = hash("captured") + int(surf_loc.get("seed", 1))
 	# отступ от деревни: все места сдвигаются на одно и то же, порядок «ферма, застава, копи» остаётся
-	var push := _home_far(_wdef().captured_home)
+	var push := _home_far(maxf(_wdef().captured_home, _tale_far()))
 	if push > 0.0:
 		var first := INF
 		for d: CapturedDef in _cap_defs():
@@ -77,7 +77,7 @@ func _cap_spot(d: CapturedDef, rng: RandomNumberGenerator, far_k := 1.0, push :=
 	var to := maxf(d.home_from, d.home_to) * far_k
 	if push > 0.0:   # на маленькой карте дальние места прижаты к краю, а не пропадают за ним
 		to += push
-		from = minf(from + push, maxf(_land_radius() * CELL * 0.7, _home_far(_wdef().captured_home)))
+		from = minf(from + push, maxf(_land_radius() * CELL * 0.7, _home_far(maxf(_wdef().captured_home, _tale_far()))))
 	var lim := CAP_R + 6
 	var best := Vector2i(-1, -1)
 	var bd := INF
@@ -477,11 +477,15 @@ func _cap_enemy(p: Dictionary, kind: String, at: Vector3) -> Dictionary:
 	return e
 
 func _cap_watcher(p: Dictionary, i: int) -> void:
-	var d: CapturedDef = p["def"]
 	var path: Array[Vector3] = []
 	for v: Vector2 in CAP_PATHS[i]:
 		path.append(_cap_at(p, v.x * CELL, 0, v.y * CELL))
-	var e := _cap_enemy(p, d.watcher_enemy, path[0])
+	_cap_watcher_on(p, (p["def"] as CapturedDef).watcher_enemy, path, CAP_LOOP[i], i)
+
+# наблюдатель на обходе по точкам path: loop — по кругу, иначе туда и обратно. Им же пользуется хайвей (12e4_skyway_guard.gd)
+func _cap_watcher_on(p: Dictionary, kind: String, path: Array[Vector3], loop: bool, i: int) -> void:
+	var d: CapturedDef = p["def"]
+	var e := _cap_enemy(p, kind, path[0])
 	if e.is_empty():
 		return
 	var dir := path[1] - path[0]
@@ -494,7 +498,7 @@ func _cap_watcher(p: Dictionary, i: int) -> void:
 	cone.material_override = m
 	cone.top_level = true
 	(e["node"] as Node3D).add_child(cone)
-	e["watch"] = {"path": path, "loop": CAP_LOOP[i], "i": 1, "step": 1, "wait": 0.0, "susp": 0.0, "yaw": atan2(dir.x, dir.z), "want": atan2(dir.x, dir.z),
+	e["watch"] = {"path": path, "loop": loop, "i": 1, "step": 1, "wait": 0.0, "susp": 0.0, "yaw": atan2(dir.x, dir.z), "want": atan2(dir.x, dir.z),
 		"goal": Vector3.INF, "goal_t": 0.0, "field": PackedInt32Array(), "back": false, "cone": cone, "mat": m, "ph": float(i) * 1.7}
 	(p["watch"] as Array).append(e)
 
@@ -549,6 +553,7 @@ func _cap_person_show(m: Dictionary, free: bool) -> void:
 				var g := c.get_luminance() * 0.8
 				look.set(k, c.lerp(Color(g, g, g * 1.04), 0.92))
 		HeroVox.apply(model, look, call("_vs_material", true))
+		_far_people(model)
 	model.set("sneak_crouch", 0.07)
 	model.set("sneak_lean", 0.5)
 	model.set("sneak", 0.0 if free else 1.0)

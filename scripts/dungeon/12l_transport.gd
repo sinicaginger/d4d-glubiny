@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12k_roadside.gd"
+extends "res://scripts/dungeon/12l_litter.gd"
 # КАК ДОСТАЁТСЯ ТРАНСПОРТ: сарай с ржавым мотоциклом, детали, механик, машина во дворе вышки. Настройки — config/transport.tres (TransportDef).
 # Места каждый раз выходят теми же из номера мира и не хранятся. В герое (poi_done): "veh:moto", "veh:car" — получено,
 # "veh:seen" — сарай замечен, "veh:ask" — механик рассказал о деталях, "veh:p0…" — деталь поднята, "veh:g0…" — отдана.
@@ -16,6 +16,7 @@ var _tr_d: TransportDef
 var _tr_md := ""
 var _tr_t := 0.0
 var _tr_was := false                 # каким было from_start в прошлый раз
+var _tr_bird := true                 # птице у деревни уже можно быть
 var _tr_bike: Node3D
 var _tr_man: Node3D
 var _tr_auto: Node3D
@@ -72,7 +73,7 @@ func _surf_captured() -> void:
 	var rng := RandomNumberGenerator.new()   # свой: остальной мир от сарая не сдвигается
 	rng.seed = hash("transport") + int(surf_loc.get("seed", 1))
 	# у деревни — сказка, ничего железного: сарай стоит за её границей, в той стороне, где первая вышка
-	var tale := float(call("_tale_far")) if has_method("_tale_far") else 0.0
+	var tale := _tale_far()
 	var from := _home_far(maxf(d.shed_from, tale))
 	var ps := _tr_towers()
 	var side := rng.randf() * TAU
@@ -283,6 +284,7 @@ func _tr_part_name(i: int) -> String:
 
 func _surf_car_spawn() -> void:
 	_tr_was = _tr().from_start
+	_tr_bird = _tr_ready("bird")
 	super()
 	if not Game.menu_bg and try_biome == null:
 		_tr_sync()
@@ -325,13 +327,14 @@ func _tr_sync() -> void:
 				car.queue_free()
 				_car_spawn()
 		_veh_pick(was)
-	if not riding:
-		if _tr_ready("bird") and not is_instance_valid(mount_node) and _wdef().mount:
-			_surf_mount_spawn()
-		elif not _tr_ready("bird") and is_instance_valid(mount_node):
+	var bird := _tr_ready("bird")   # птица у деревни: только когда это переменилось
+	if bird != _tr_bird and not riding and (get("my_bird") as Dictionary).is_empty():
+		_tr_bird = bird
+		if is_instance_valid(mount_node):
 			_tr_unlist(_mount_it)
 			mount_node.queue_free()
-			_surf_mount_spawn()
+			mount_node = null
+		_surf_mount_spawn()
 	var moto_on := (load(VEH_FILES[1]) as CarDef).enabled
 	var car_on := (load(VEH_FILES[0]) as CarDef).enabled
 	# ржавый мотоцикл

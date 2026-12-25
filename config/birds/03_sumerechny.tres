@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RideBirdDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/ride_bird_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сумеречный топотун"
+often = 1.0
+size = 0.95
+speed = 1.2
+feather = Color(0.4, 0.36, 0.56, 1)
+stripe = Color(0.23, 0.2, 0.37, 1)
+belly = Color(0.82, 0.84, 0.92, 1)
+accent = Color(0.9, 0.48, 0.62, 1)
+beak = Color(0.2, 0.19, 0.27, 1)
+legs = Color(0.3, 0.28, 0.4, 1)
