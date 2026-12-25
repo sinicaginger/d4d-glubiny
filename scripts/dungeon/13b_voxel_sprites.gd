@@ -395,11 +395,11 @@ func _pv_tick(dt: float) -> void:
 	_pv_was = on
 	var px: float = CFG.pixel_view_px
 	var vert: float = CFG.hero_sprites_vertical
-	# герой: оружие, щит, зонт… (и кубики тела, если не спрайты)
+	# герой: оружие, щит… (и кубики тела, если не спрайты)
 	if tp_root != null and is_instance_valid(tp_root):
 		for ch in tp_root.get_children():
 			var is_body := ch.name == "Model"
-			var want := on and CFG.pixel_view_gear and not is_body   # тело героя — своими картинками (hero_sprites)
+			var want := on and CFG.pixel_view_gear and not is_body and ch.name != "Umbrella"   # тело героя — своими картинками (hero_sprites); зонтик всегда объёмный
 			if want:
 				PixelView.apply(ch, px, vert)
 			else:
