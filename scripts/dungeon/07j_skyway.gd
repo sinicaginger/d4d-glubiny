@@ -144,7 +144,7 @@ func _sw_goal(d: SkywayDef) -> Vector2i:
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var best := Vector2i(-1, -1)
 	var bs := INF
-	for l: Array in list.slice(0, 40):   # из дальних и ровных — куда хорошо ложится последняя плита
+	for l: Array in list.slice(0, 150):   # из дальних и ровных — куда хорошо ложится последняя плита
 		var s := float(l[0]) + float(_sw_dock(l[1], d)[0])
 		if s < bs:
 			bs = s
