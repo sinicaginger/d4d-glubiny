@@ -6,6 +6,8 @@ extends VBoxContainer
 const W := "res://config/world.tres"
 const GC := "res://config/game_config.tres"
 const BIOMES := "res://config/surface_biomes/"
+const DAY := "res://config/day_cycle.tres"
+const NIGHT := "res://config/night_mobs/"
 const SETS := "res://config/lab_sets/world/"
 const UNDO := "user://lab_undo.json"
 const UNDO_MAX := 20
@@ -26,7 +28,9 @@ const PAGES := [
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
 # галочка на странице «★ Что включено»: [подпись, файл, поле]
+# (вместо файла папка — по галочке на каждый файл в ней)
 const SWITCHES := [
+	["Время суток"], ["", DAY, "hold_hour"], ["Остановить время", DAY, "hold_time"], ["День сменяет ночь", W, "day_night"],
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
@@ -35,11 +39,12 @@ const SWITCHES := [
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
 	["Опасности и добыча"], ["Лагеря врагов", W, "on_camps"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Боссы на полях", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
-	["Тени ночью", W, "night_shadows"], ["Стаи врагов: множитель", W, "mob_density"],
-	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"], ["Погода меняется", W, "weather_on"], ["День сменяет ночь", W, "day_night"],
-	["Остановить время суток", "res://config/day_cycle.tres", "hold_time"], ["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
+	["Стаи врагов: множитель", W, "mob_density"],
+	["Кто выходит ночью"], ["Тени", W, "night_shadows"], ["", NIGHT, "enabled"],
+	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"], ["Погода меняется", W, "weather_on"],
+	["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
 	["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
-	["Как двигаться"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"],
+	["Как двигаться"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
@@ -76,6 +81,7 @@ var _topic := 0
 var _file := ""
 var _find := ""
 var _like := ""                 # с какого биома делать новый
+var _hour: HSlider             # «который час» на странице «★ Что включено»
 var _undo: Array = []           # прежние тексты файлов: [{путь: текст}, …], последняя запись — в конце
 var _pages: OptionButton
 var _files: OptionButton
@@ -156,6 +162,8 @@ func setup() -> void:
 	var b2 := HBoxContainer.new()
 	add_child(b2)
 	_b_drop = ui._button("Забыть незаписанное", func() -> void:
+		if pend.has(DAY) and g._cycle().hold_time:
+			g._clock_set(_file_val(DAY, "hold_hour"))
 		pend = {}
 		_msg.text = "Незаписанные правки забыты."
 		fill())
@@ -185,6 +193,10 @@ func fill() -> void:
 		for s: Array in SWITCHES:
 			if s.size() == 1:
 				_rows.add_child(ui._label(s[0], 17))
+			elif s[2] == "hold_hour":
+				_rows.add_child(_clock())
+			elif s[1] == NIGHT:
+				_fill_night()
 			elif FileAccess.file_exists(s[1]):
 				var p := _prop(s[1], s[2])
 				if not p.is_empty():
@@ -201,6 +213,73 @@ func fill() -> void:
 	else:
 		_fill_file(t[1], t[2])
 	count()
+
+# ползунок «который час»: небо меняется сразу. Время остановлено — час ещё и ждёт записи в day_cycle.tres (hold_hour)
+func _clock() -> Control:
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	var lbl: Label = ui._label("", 15)
+	var info: Label = ui._label("", 12)
+	info.modulate.a = 0.6
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hour = HSlider.new()
+	_hour.max_value = 23.75
+	_hour.step = 0.25
+	_hour.focus_mode = Control.FOCUS_NONE
+	_hour.scrollable = false
+	var stands := func() -> bool: return val(DAY, "hold_time") == true
+	var tell := func() -> void:
+		var m := roundi(g.day_time * 1440.0) % 1440
+		lbl.text = "Который час: %02d:%02d, %s" % [m / 60, m % 60, g._phase_name()]
+		lbl.modulate = Color(1.0, 0.85, 0.45) if pend.has(DAY) and (pend[DAY] as Dictionary).has("hold_hour") else Color.WHITE
+		if stands.call():
+			info.text = "Видно сразу. Время остановлено: чтобы этот час остался и потом, нажми «Записать»."
+		elif not g._wdef().day_night and not g._cycle().hold_time:
+			info.text = "День не сменяет ночь, всегда полдень. Чтобы выбрать час, отметь «Остановить время» и нажми «Записать»."
+		else:
+			info.text = "Видно сразу. Дальше время идёт само."
+	var go := func(h: float) -> void:
+		g._clock_set(h)
+		if stands.call():
+			put(DAY, "hold_hour", h)
+		tell.call()
+	_hour.set_value_no_signal(g.day_time * 24.0)
+	_hour.value_changed.connect(go)
+	_hour.set_meta("tell", tell)
+	vb.add_child(lbl)
+	vb.add_child(_hour)
+	var h := HBoxContainer.new()
+	vb.add_child(h)
+	var dc: DayCycleDef = g._cycle()
+	for it: Array in [["Рассвет", dc.dawn * 24.0 + 0.25], ["Полдень", 12.0], ["Закат", dc.dusk * 24.0 - 0.25], ["Полночь", 0.0]]:
+		var b: Button = ui._button(it[0], func() -> void:
+			_hour.set_value_no_signal(it[1])
+			go.call(_hour.value))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	vb.add_child(info)
+	tell.call()
+	return vb
+
+# часы идут и при открытом пульте, если бой не на паузе
+func _process(_delta: float) -> void:
+	if is_instance_valid(_hour) and _hour.is_visible_in_tree() and absf(_hour.value - g.day_time * 24.0) > 0.25:
+		_hour.set_value_no_signal(g.day_time * 24.0)
+		(_hour.get_meta("tell") as Callable).call()
+
+# ночные чудища: галочка на каждого и «всех разом» вместе с тенями
+func _fill_night() -> void:
+	var fs: Array[String] = Game._list_res(NIGHT.trim_suffix("/"))
+	for pth: String in fs:
+		_rows.add_child(_row(pth, _prop(pth, "enabled"), _title(pth)))
+	var h := HBoxContainer.new()
+	for v: bool in [true, false]:
+		h.add_child(ui._button("Отметить всех ночных" if v else "Снять всех ночных", func() -> void:
+			put(W, "night_shadows", v)
+			for pth: String in fs:
+				put(pth, "enabled", v)
+			fill()))
+	_rows.add_child(h)
 
 func _open(topic: int, file: String) -> void:
 	_topic = topic
@@ -472,6 +551,10 @@ func put(path: String, nm: String, v: Variant) -> void:
 			pend.erase(path)
 	else:
 		pend[path][nm] = v
+	if path == DAY and nm == "hold_time" and v == true:
+		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
+	if path == DAY and is_instance_valid(_hour):
+		(_hour.get_meta("tell") as Callable).call()
 	count()
 
 func _same(a: Variant, b: Variant) -> bool:
@@ -872,6 +955,8 @@ func _apply(paths: Array, build: bool) -> void:
 			if path != W and path != GC and ResourceLoader.has_cached(path):
 				Game.reread(path)
 	g._surf_hot(2.0, build)
+	if paths.has(DAY):
+		g._sky_now()   # игра на паузе, а небо уже новое
 
 func _store(path: String, text: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

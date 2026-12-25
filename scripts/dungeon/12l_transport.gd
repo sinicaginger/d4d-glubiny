@@ -300,6 +300,31 @@ func _car_spawn() -> void:
 	_car_it = {}
 	_car_known = false
 
+# очнулись после смерти: транспорт — туда же, где герой (transport.tres → after_death)
+func _world_end_run(won: bool) -> bool:
+	var woke := world_on and not won and not (CFG.death_screen and scr != "dead") and try_biome == null   # первый вызов только открывает экран смерти
+	var r := super(won)
+	if woke and _tr().after_death and surface:
+		_tr_follow()
+		_hero_save()
+	return r
+
+func _tr_follow() -> void:
+	var c := _cell_of(player.global_position)
+	if not driving:
+		_veh_bring(c)
+	# птица: только та, на которой ездили, — нетронутая деревенская ждёт дома
+	if riding or not is_instance_valid(mount_node) or mount_cell.x < 0:
+		return
+	for r: int in range(2, 9):
+		for k in r * 8:
+			var q := c + Vector2i((Vector2.from_angle(TAU * float(k) / float(r * 8)) * float(r)).round())
+			if _car_free(q):
+				mount_cell = q
+				mount_node.global_position = _dlv_at(q)
+				_mount_it["pos"] = mount_node.global_position + Vector3(0, 1.2, 0)
+				return
+
 func _surf_mount_spawn() -> void:
 	if try_biome != null or _tr_ready("bird"):
 		super()

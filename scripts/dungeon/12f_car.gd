@@ -217,8 +217,11 @@ func _car_puff_tex() -> Texture2D:
 # ровное место рядом со стартом, по возможности — перед глазами
 # тестовый старт перенёс героя (12c_progress.gd) — машина ждёт рядом с новым местом
 func _car_bring(c: Vector2i) -> void:
-	if driving:
-		return
+	if not driving:
+		_veh_bring(c)
+
+# машина и мотоцикл — к этой клетке, на колёса
+func _veh_bring(c: Vector2i) -> void:
 	_veh_each(func() -> void:
 		if is_instance_valid(car):
 			_car_at = _car_place_near(c)
