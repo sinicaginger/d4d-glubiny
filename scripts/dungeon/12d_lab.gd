@@ -43,6 +43,17 @@ func _lab_tex(path: String, nm: String, v: Variant) -> void:
 	elif sg_on and sg_mat != null:
 		_sg_textures()
 
+# то же для неба, тумана и света биома
+func _lab_sky(path: String, nm: String, v: Variant) -> void:
+	var r: Resource = load(path)
+	if nm.contains("/"):
+		r = r.get(nm.get_slice("/", 0))
+	if r == null:
+		return
+	r.set(nm.get_file(), v)
+	if surface:
+		_sky_now()
+
 func _lab_can() -> bool:
 	return CFG.lab_on and OS.has_feature("editor") and not Game.menu_bg
 

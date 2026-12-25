@@ -42,6 +42,10 @@ func _tree() -> SkillTreeDef:
 		_tree_def = (CLASSES[cls]["def"] as HeroClassDef).skill_tree if cls < CLASSES.size() else null
 	return _tree_def
 
+# умения есть в игре (progress.tres → skills_on)
+func _skills_on() -> bool:
+	return _pd().enabled and _pd().skills_on
+
 # все умения героя: дерево его класса и общие
 func _skills_all() -> Array[SkillDef]:
 	var out: Array[SkillDef] = []
@@ -168,7 +172,7 @@ func _prog_bonus() -> Dictionary:
 		b["mana"] += s.mana * n
 		b["armor"] += s.armor * n
 	for k: SkillDef in _skills_all():
-		if k.action != 0:
+		if k.action != 0 or not pd.skills_on:
 			continue
 		var r := float(_sk(k.id))
 		b["dmg"] += k.p_dmg * r
@@ -186,6 +190,8 @@ func _prog_bonus() -> Dictionary:
 
 func _prog_passive(field: String) -> float:
 	var v := 0.0
+	if not _skills_on():
+		return v
 	for k: SkillDef in _skills_all():
 		if k.action == 0:
 			v += float(k.get(field)) * float(_sk(k.id))
@@ -227,7 +233,7 @@ func _prog_level_up() -> void:
 		return
 	stat_pts += pd.stat_points
 	skill_pts += pd.skill_points
-	_log("Новый уровень: +%d очк. характеристик, +%d умений — окно «Развитие» (K)" % [pd.stat_points, pd.skill_points], Color(1.0, 0.9, 0.5))
+	_log("Новый уровень: +%d очк. характеристик%s — окно «Развитие» (K)" % [pd.stat_points, ", +%d умений" % pd.skill_points if pd.skills_on else ""], Color(1.0, 0.9, 0.5))
 
 func _prog_save(h: Dictionary) -> void:
 	h["stats"] = stats.duplicate()
@@ -388,8 +394,8 @@ func _refresh_prog() -> void:
 		ch.queue_free()
 	prog_ui.size = Vector2.ZERO
 	var pd := _pd()
-	var tr := _tree()
-	if _prog_tab == 0 and tr == null:
+	var tr := _tree() if pd.skills_on else null
+	if _prog_tab == 0 and tr == null or _prog_tab == 2 and not pd.skills_on:
 		_prog_tab = 1
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -414,7 +420,7 @@ func _refresh_prog() -> void:
 		tb.pressed.connect(func() -> void:
 			_prog_tab = ti
 			_refresh_prog())
-		tb.visible = [tr != null, true, not pd.skills.is_empty(), pd.bestiary][ti]
+		tb.visible = [tr != null, true, pd.skills_on and not pd.skills.is_empty(), pd.bestiary][ti]
 		tabs.add_child(tb)
 	match _prog_tab:
 		0:

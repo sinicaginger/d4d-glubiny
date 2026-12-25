@@ -129,6 +129,7 @@ func _ready() -> void:
 	_prev_pos = global_position
 	_ready_ok = true
 	layers = AnimLayers.new(self)
+	strike = HeroStrike.new(self)
 
 func _find_skel(n: Node) -> Skeleton3D:
 	if n is Skeleton3D:
@@ -158,6 +159,8 @@ func drive(delta: float, vel: Vector3, on_ground: bool, swing := 0.0, climb := f
 		_cp += delta * (vel.length() * climb_cycle + 0.3)
 	_vel = vel
 	_ground = on_ground
+	if strike != null:
+		strike.drive(delta, swing, _swing)
 	_swing = swing
 	_drive_frame = Engine.get_process_frames()
 	_tick(delta)
@@ -221,6 +224,7 @@ func _tick(delta: float) -> void:
 
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
 var layers: AnimLayers = null
+var strike: HeroStrike = null   # удар всем телом (hero_strike.gd)
 var _ldt := 0.0   # время с прошлой позы (при anim_fps поза обновляется реже)
 func _layers() -> void:
 	if layers.active(Engine.get_process_frames() - _drive_frame > 2):
@@ -230,6 +234,8 @@ func _layers() -> void:
 	_ldt = 0.0
 	if sneak > 0.001 and not climbing and _sit_k <= 0.001:
 		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
+	if _swing > 0.0 and not climbing and _sit_k <= 0.001:
+		strike.apply()
 
 # пригнуться поверх любой позы (походка или клип): таз ниже, спина вперёд, голова смотрит прямо, ступни на своих местах
 func _sneak_pose(k: float) -> void:
@@ -473,10 +479,12 @@ func _pose() -> void:
 				if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
 					var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
 					ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
-		if side == "r" and _swing > 0.0 and swing_style > 0:
+		if side == "r" and _swing > 0.0 and strike.active():
+			pass   # руку поведёт HeroStrike — после походки и клипов
+		elif side == "r" and _swing > 0.0 and swing_style > 0:
 			_pose_slash(arm, _b["forearm_r"])
 			continue
-		if side == "r" and _swing > 0.0:
+		elif side == "r" and _swing > 0.0:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0
 		var ag := _gp(arm)
