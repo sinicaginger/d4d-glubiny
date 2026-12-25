@@ -1211,7 +1211,7 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast")):
+		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort")):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)
@@ -1304,6 +1304,10 @@ func _update_enemies(delta: float) -> void:
 					if not sneaky or dist < 7.0 * _seen_k():
 						_alert(e)
 			e["wander_t"] = float(e["wander_t"]) - delta
+			var lead: Variant = (e["escort"] as Dictionary).get("node") if e.has("escort") else null   # страж при дозорном (12e3_tower_path.gd): держится рядом с ним
+			if is_instance_valid(lead):
+				e["home"] = (lead as Node3D).global_position
+				e["wander_t"] = minf(float(e["wander_t"]), 0.8)
 			if float(e["wander_t"]) <= 0.0:
 				e["wander_t"] = randf_range(2.0, 5.0)
 				var h: Vector3 = e["home"]
@@ -1312,7 +1316,7 @@ func _update_enemies(delta: float) -> void:
 			var wd := wt - pos
 			wd.y = 0.0
 			if wd.length() > 0.3:
-				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * 0.35 * delta)
+				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * (0.35 if lead == null else 0.5) * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
 			var leash := float(e.get("leash", CFG.aggro_leash))

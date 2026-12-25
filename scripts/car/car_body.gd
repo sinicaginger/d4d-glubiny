@@ -48,6 +48,8 @@ var _skip: Array[RID] = []   # чего не щупают лучи колёс
 var _put: Array = []    # куда перенести в ближайшем шаге: [Transform3D]
 var _fresh := 3         # первые кадры после переноса удары не считать
 
+var boost := 1.0         # подарок механиков (12e3_tower_path.gd): во сколько раз быстрее обычного
+
 func setup(d: CarDef) -> void:
 	var moto := d is MotoDef
 	var sz := (d as MotoDef).size if moto else 1.0
@@ -268,8 +270,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	rpm = lerpf(rpm, 0.0 if dead or empty else minf(er, def.rpm_max * 1.05), minf(1.0, dt * 9.0))
 	var torque := 0.0
 	if absf(drive_in) > 0.0 and _shift_t <= 0.0:
-		var top := (def.speed_max if drive_in > 0.0 else def.speed_back) / 3.6
-		torque = def.torque * def.power * _curve(er) * ratio * 0.88 * drive_in * clampf((top - vabs) / 1.5, 0.0, 1.0)
+		var top := (def.speed_max * boost if drive_in > 0.0 else def.speed_back) / 3.6
+		torque = def.torque * def.power * boost * _curve(er) * ratio * 0.88 * drive_in * clampf((top - vabs) / 1.5, 0.0, 1.0)
 	var eb := 0.0
 	if absf(drive_in) < 0.02 and not parked:
 		eb = def.torque * def.engine_brake * clampf(wr / def.rpm_max, 0.05, 1.0) * ratio

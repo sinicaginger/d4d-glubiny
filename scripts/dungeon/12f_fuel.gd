@@ -290,7 +290,7 @@ func _fuel_use(d: FuelDef, delta: float) -> void:
 		k = lerpf(1.0, d.uphill, up)
 	k *= {"road": d.on_road, "sand": d.on_sand, "snow": d.on_snow, "highway": d.on_highway}.get(kind, 1.0) as float
 	_fuel_k = lerpf(_fuel_k, maxf(k, 0.7), clampf(way / 50.0, 0.0, 1.0))
-	_car_gas = maxf(0.0, _car_gas - way * k / maxf(10.0, _car_def().tank_range))
+	_car_gas = maxf(0.0, _car_gas - way * k / maxf(10.0, _car_def().tank_range * (1.0 + _tower_gift("tank"))))
 
 func _fuel_station(d: FuelDef, delta: float) -> void:
 	var here := false
@@ -357,11 +357,12 @@ func _car_hud(cd: CarDef) -> void:
 	_fuel_bar_in.size = Vector2(158.0 * _car_gas, 5)
 	_fuel_bar_in.color = Color(1.0, 0.35, 0.2) if red else Color(1.0, 0.78, 0.35)
 	if d.show_range:
-		var m := _car_gas * cd.tank_range / _fuel_k
+		var tank := cd.tank_range * (1.0 + _tower_gift("tank"))
+		var m := _car_gas * tank / _fuel_k
 		var t := "бензина на %d м" % (int(m / 10.0) * 10) + ("  ·  канистра" if fuel_can else "")
 		var way: float = float(call("_route_len")) if has_method("_route_len") else 0.0
 		_fuel_lbl.text = t + ("  ·  путь %d м" % (int(way / 10.0) * 10) if way > 1.0 else "")
-		_fuel_lbl.modulate = Color(1.0, 0.6, 0.5) if red or way > m + (d.can * cd.tank_range if fuel_can else 0.0) else Color(1, 1, 1)
+		_fuel_lbl.modulate = Color(1.0, 0.6, 0.5) if red or way > m + (d.can * tank if fuel_can else 0.0) else Color(1, 1, 1)
 		_fuel_lbl.size = Vector2(500, 20)
 		_fuel_lbl.position = Vector2(s.x * 0.5 - 250.0, y - 24.0)
 
