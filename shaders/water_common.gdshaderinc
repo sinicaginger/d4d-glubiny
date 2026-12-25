@@ -75,6 +75,7 @@ Water water_at(vec3 wp, float depth, float steep, float sea, vec3 shallow, vec3 
 	// где дно уходит вниз круто, прибоя почти нет: иначе под отступившую воду можно заглянуть сбоку
 	float calm = min(1.0, 1.5 * k / max(steep, 0.001));
 	float edge = depth - mix(surf_m.x, surf_m.y, sea) * k * calm * calm * (0.5 - 0.5 * sin(t * 0.9 + drift));
+	edge = max(edge, depth * smoothstep(0.7, 1.8, depth / max(v.y, 0.02)));   // издалека и сбоку — тоже
 	float e = max(edge, 0.0);
 
 	// пена: полоса у кромки и редкие гребни, что идут к берегу

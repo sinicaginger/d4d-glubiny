@@ -75,7 +75,7 @@ func _water_params(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("clear_m", Vector2(d.lake_clear, d.sea_clear))
 	m.set_shader_parameter("waves", Vector2(d.lake_waves, d.sea_waves))
 	m.set_shader_parameter("foam_k", Vector2(d.lake_foam, d.sea_foam))
-	m.set_shader_parameter("surf_m", Vector2(d.lake_surf, d.sea_surf))
+	m.set_shader_parameter("surf_m", Vector2(d.lake_surf, d.sea_surf * (_coast_k if _coast_on() else 1.0)))   # на маленьких картах пляж уже, и прибой тоже
 	m.set_shader_parameter("shore_slope", Vector2(0.25, wd.beach_rise / maxf(wd.beach_width * _coast_k, 1.0)))   # метры по песку → метры глубины
 	m.set_shader_parameter("wave_dir", Vector2.from_angle(deg_to_rad(d.wave_turn)))
 	m.set_shader_parameter("ripple_t", _wat_pics.mips(d.ripple_tex, Color(0.5, 0.5, 1.0)))
