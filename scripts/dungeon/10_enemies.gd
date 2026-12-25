@@ -1007,6 +1007,7 @@ void fragment() {
 """
 	var bar := MeshInstance3D.new()
 	bar.name = "HpBar"
+	bar.layers = LAYER_MARKS
 	var q := QuadMesh.new()
 	q.size = Vector2(BAR_W, BAR_H)
 	bar.mesh = q
@@ -1022,6 +1023,7 @@ void fragment() {
 	root.add_child(bar)
 	var lab := Label3D.new()
 	lab.name = "Plate"
+	lab.layers = LAYER_MARKS
 	lab.text = "%s\nур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lab.font_size = 26
@@ -1958,7 +1960,7 @@ func _flurry_start(src: Dictionary) -> void:
 		_flurry_fx.color = Color(0.45, 0.7, 1.0, 0.1)
 		_flurry_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_flurry_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hud_layer.add_child(_flurry_fx)
+		fx_layer.add_child(_flurry_fx)
 	_flurry_fx.visible = true
 
 func _flurry_tick() -> void:
@@ -2031,6 +2033,7 @@ func _lock_toggle() -> void:
 	if lock_mark == null or not is_instance_valid(lock_mark):
 		lock_mark = Label3D.new()
 		lock_mark.text = "▼"
+		lock_mark.layers = LAYER_MARKS
 		lock_mark.pixel_size = 0.004
 		lock_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lock_mark.no_depth_test = true
