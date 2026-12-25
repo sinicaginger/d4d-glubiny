@@ -1299,9 +1299,14 @@ func _update_flow(delta: float) -> void:
 	if pc != flow_from or flow_t <= 0.0:
 		flow_from = pc
 		flow_t = 0.6
-		flow = _bfs(pc, 34, true, 0.7)
+		_flow_old = true   # считаем, только когда кто-то погонится: обход ~5 мс, а гонятся редко
+
+var _flow_old := false
 
 func _path_dir(from: Vector3) -> Vector3:
+	if _flow_old:
+		_flow_old = false
+		flow = _bfs(flow_from, 34, true, 0.7)
 	var c := _cell_of(from)
 	if flow.is_empty() or not _walk(c):
 		return Vector3.ZERO

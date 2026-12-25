@@ -554,7 +554,8 @@ func _goals_tick(delta: float) -> void:
 
 func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 	if _dlv_on() and surface:
-		for it: Dictionary in interacts:
+		_near_things()
+		for it: Dictionary in _near_beam:
 			if not it.has("beam") or (it["pos"] as Vector3).distance_to(player.global_position) > _dlv().drop_see:
 				continue
 			var p := origin + (Vector2(_cell_of(it["pos"])) + Vector2(0.5, 0.5)) * px

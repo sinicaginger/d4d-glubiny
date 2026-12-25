@@ -2228,10 +2228,16 @@ var _needs_shown := ""
 var _night_t := 3.0
 var _night_eyes: Texture2D
 
+var _dawn_t := 0.0
+
 func _night_tick(delta: float) -> void:
 	var wd := _wdef()
 	var night := surface and _is_night()
 	if not night:
+		_dawn_t -= delta
+		if _dawn_t > 0.0:
+			return   # днём искать тени каждый кадр незачем
+		_dawn_t = 0.3
 		# рассвет (или ушла в пещеру): тени тают
 		for i in range(enemies.size() - 1, -1, -1):
 			var e: Dictionary = enemies[i]

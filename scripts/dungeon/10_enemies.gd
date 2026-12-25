@@ -525,7 +525,8 @@ func _mob3d_update(delta: float) -> void:
 		dir.y = 0.0
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)
-			hold.rotation.y = lerp_angle(hold.rotation.y, yaw, minf(1.0, dt * 10.0))
+			if absf(angle_difference(hold.rotation.y, yaw)) > 0.0005:   # уже смотрит куда надо — не трогаем: каждая запись будит все части
+				hold.rotation.y = lerp_angle(hold.rotation.y, yaw, minf(1.0, dt * 10.0))
 		# дальние — одним куском (game_config mob_lod): части прячем, лапы не шевелим
 		var lod := CFG.mob_lod > 0.0 and p.distance_squared_to(pp) > CFG.mob_lod * CFG.mob_lod
 		if lod != bool(e.get("m3d_lod", false)):
@@ -549,7 +550,8 @@ func _mob3d_update(delta: float) -> void:
 		if md != e.get("m3d_mod", Color(-1, 0, 0)):   # цвет (вспышка от удара) — только когда поменялся
 			e["m3d_mod"] = md
 			_mob3d_tint(e, m, md, spr.shaded)
-		hold.scale = spr.scale   # смерть, рывки и т. п. масштабируют спрайт
+		if not hold.scale.is_equal_approx(spr.scale):
+			hold.scale = spr.scale   # смерть, рывки и т. п. масштабируют спрайт
 
 func _auto_ai(kind: String) -> String:
 	match kind:

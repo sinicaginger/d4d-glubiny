@@ -1046,6 +1046,19 @@ var _dg_cattr: CameraAttributes   # что было в пещерах — вер
 var _dg_fov := 75.0
 var _dg_far := 4000.0
 
+# Солнце идёт по небу каждый кадр, и Godot из-за этого каждый кадр заново собирал свет неба для отражений, хотя само
+# небо — плавный цвет без диска и от поворота солнца не меняется. Нет диска — солнце светит, но небо не трогает.
+# Диск включили (sun_angle_max в surface_env.tres или угловой размер у Sun) — всё снова как обычно.
+func _sky_quiet() -> void:
+	var sn: DirectionalLight3D = call("_day_sun")
+	if sn == null or _surf_env == null or _surf_env.sky == null:
+		return
+	var m := _surf_env.sky.sky_material as ProceduralSkyMaterial
+	var disc := m == null or m.sun_angle_max > 0.0 or sn.light_angular_distance > 0.0
+	sn.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY if disc else DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	if not disc and _surf_env.sky.radiance_size == Sky.RADIANCE_SIZE_256:
+		_surf_env.sky.radiance_size = Sky.RADIANCE_SIZE_128   # плавному цвету хватает, на глаз то же самое
+
 func _surface_env(on: bool) -> void:
 	var wd := _wdef()
 	var we := _world_env_node()
@@ -1094,6 +1107,7 @@ func _surface_env(on: bool) -> void:
 		elif is_instance_valid(sun):
 			sun.visible = false
 		Gfx.environment(_surf_env, _surf_cattr)
+		_sky_quiet()
 		_player_lights(false)
 	else:
 		if not _surf_on:
