@@ -1917,7 +1917,10 @@ func _cycle() -> DayCycleDef:
 	return _dc_default
 
 var _dc_default: DayCycleDef
-var _atmo := {}          # текущая атмосфера земли/биома (плавно догоняет нужную)
+var _atmo := {}          # текущие погода и свет биома (плавно догоняют нужные)
+var _sky_mix: Array = [] # чьё сейчас небо: [биом, биом земли под ним, доля]. Перешла границу — доли плавно перетекают
+var sky_show: SurfaceBiomeDef = null   # пульт показывает небо этого биома (P → «Мир» → «★ Небо и туман биомов»)…
+var sky_show_t := 0.5                  # …в этот час; настоящие часы и место героя не меняются
 
 # какая фаза из day_cycle сейчас действует (для подсказки при F7)
 func _phase_name() -> String:
@@ -1972,41 +1975,98 @@ func _mix_vals(a: Dictionary, b: Dictionary, f: float) -> Dictionary:
 		out[key] = (va as Color).lerp(b[key], f) if va is Color else lerpf(float(va), float(b[key]), f)
 	return out
 
-# что сейчас на небе: две соседние фазы и доля между ними
+# час, который сейчас на небе
+func _sky_t() -> float:
+	return sky_show_t if sky_show != null else day_time
+
+# что сейчас на небе: небо биомов, смешанное по долям
 func _day_vals() -> Dictionary:
+	var out := {}
+	var sum := 0.0
+	for m: Array in _sky_mix:
+		sum += float(m[2])
+		var v := _biome_vals(m[0], m[1])
+		out = v if out.is_empty() else _mix_vals(out, v, float(m[2]) / sum)
+	return out
+
+# небо биома в этот час: два соседних времени суток и доля между ними
+func _biome_vals(here: SurfaceBiomeDef, under: SurfaceBiomeDef) -> Dictionary:
 	var dc := _cycle()
-	var keys := [[dc.dawn_start, dc.night], [dc.dawn, dc.dawn_phase], [dc.day_start, dc.day],
-		[dc.dusk_start, dc.day], [dc.dusk, dc.dusk_phase], [dc.night_start, dc.night]]
-	var t := day_time
+	var keys := [[dc.dawn_start, "night"], [dc.dawn, "dawn"], [dc.day_start, "day"],
+		[dc.dusk_start, "day"], [dc.dusk, "dusk"], [dc.night_start, "night"]]
+	var t := _sky_t()
 	if t < float(keys[0][0]) or t >= float(keys[5][0]):
-		return _phase_vals(dc.night)
+		return _sky_look("night", here, under)
 	for i in 5:
 		var t0 := float(keys[i][0])
 		var t1 := float(keys[i + 1][0])
 		if t >= t0 and t < t1:
 			var f := clampf((t - t0) / maxf(0.0001, t1 - t0), 0.0, 1.0)
 			f = f * f * (3.0 - 2.0 * f)
-			return _mix_vals(_phase_vals(keys[i][1]), _phase_vals(keys[i + 1][1]), f)
-	return _phase_vals(dc.day)
+			return _mix_vals(_sky_look(keys[i][1], here, under), _sky_look(keys[i + 1][1], here, under), f)
+	return _sky_look("day", here, under)
 
-# атмосфера под героем: биом земли, а в пятне поверх неё (пустыня, снега) — ещё и пятно
-func _atmo_target() -> Dictionary:
-	var out := {"fog": Color(1, 1, 1), "fogd": 1.0, "sky": Color(1, 1, 1), "light": Color(1, 1, 1), "lm": 1.0}
+# одно время суток (dawn, day, dusk, night) в биоме: общее из day_cycle с оттенками биома или своё, если отмечено.
+# В пятне (пустыня, снега) сначала идёт земля под ним, потом оно само; своё у пятна закрывает всё, что под ним
+func _sky_look(ph: String, here: SurfaceBiomeDef, under: SurfaceBiomeDef) -> Dictionary:
+	var dc := _cycle()
+	var base := _phase_vals({"dawn": dc.dawn_phase, "day": dc.day, "dusk": dc.dusk_phase, "night": dc.night}[ph])
+	var far := maxf(float(_dn_base["fde"]), _wdef().view_far)   # world.tres → view_far: дымка начинается дальше обычного
+	base["ffar"] = far
+	base["ct"] = Color.WHITE
+	var out := base.duplicate()
+	for b: SurfaceBiomeDef in ([here] if under == here or under == null else [under, here]):
+		if b.get(ph + "_own"):
+			out = base.duplicate()
+			for nm: String in SurfaceBiomeDef.SKY_KEYS:
+				out[SurfaceBiomeDef.SKY_KEYS[nm]] = b.get(ph + "_" + nm)
+			out["ffar"] = far if float(out["ffar"]) <= 0.0 else minf(far, float(out["ffar"]))
+			continue
+		out["fog"] = (out["fog"] as Color) * b.fog_tint
+		out["fogd"] = float(out["fogd"]) * b.fog_density_mul
+		for k in ["top", "hor", "ghor", "gbot"]:
+			out[k] = (out[k] as Color) * b.sky_tint
+	for k in ["cl", "cs", "cw", "cft", "cfb"]:
+		out[k] = (out[k] as Color) * (out["ct"] as Color)
+	return out
+
+# чьё небо над героем
+func _sky_who() -> Array:
+	if sky_show != null:
+		return [sky_show, sky_show]
 	var pc := _cell_of(player.global_position)
-	var here := _surf_biome_at(pc)
-	var bs: Array[SurfaceBiomeDef] = [here]
-	var under := _land_biome(pc)
-	if under != here:
-		bs.append(under)
-	for r: SurfaceBiomeDef in bs:
-		out["fog"] = (out["fog"] as Color) * (r.fog_tint as Color)
-		out["fogd"] = float(out["fogd"]) * float(r.fog_density_mul)
-		out["sky"] = (out["sky"] as Color) * (r.sky_tint as Color)
-		out["light"] = (out["light"] as Color) * (r.light_tint as Color)
-		out["lm"] = float(out["lm"]) * float(r.light_mul)
+	return [_surf_biome_at(pc), _land_biome(pc)]
+
+# перетекание к небу биома, где герой; f — доля пути за этот раз
+func _sky_flow(f: float) -> void:
+	var who := _sky_who()
+	var mine: Array = []
+	for m: Array in _sky_mix:
+		m[2] = float(m[2]) * (1.0 - f)
+		if m[0] == who[0] and m[1] == who[1]:
+			mine = m
+	if mine.is_empty():
+		mine = [who[0], who[1], 0.0]
+		_sky_mix.append(mine)
+	mine[2] = float(mine[2]) + f
+	_sky_mix = _sky_mix.filter(func(m: Array) -> bool: return is_same(m, mine) or float(m[2]) > 0.002)
+
+# показать небо биома b в час h (0–24), где бы ни стоял герой; null — вернуть настоящее
+func _sky_preview(b: SurfaceBiomeDef, h := 12.0) -> void:
+	sky_show = b
+	sky_show_t = fposmod(h / 24.0, 1.0)
+	_sky_now()
+
+# поверх неба биомов: свет биома (а в пятне ещё и земли под ним), погода, серость у захваченных вышек
+func _atmo_target() -> Dictionary:
+	var out := {"fog": Color(1, 1, 1), "fogd": 1.0, "sky": Color(1, 1, 1), "light": Color(1, 1, 1), "lm": 1.0, "cloud": Color(1, 1, 1), "grey": 0.0}
+	var who := _sky_who()
+	for r: SurfaceBiomeDef in (who if who[0] != who[1] else [who[0]]):
+		out["light"] = (out["light"] as Color) * r.light_tint
+		out["lm"] = float(out["lm"]) * r.light_mul
+	if sky_show != null:
+		return out   # в пульте — чистые цвета биома, без дождя
 	# погода (world «Погода»): серое небо, меньше света, гуще туман
-	out["cloud"] = Color(1, 1, 1)
-	out["grey"] = 0.0
 	if _wx_active() and _wx_cur != null:
 		out["grey"] = _wx_f("sky_grey", 0.0)
 		out["fog"] = (out["fog"] as Color) * _wx_c("fog_tint")
@@ -2057,6 +2117,7 @@ func _clock_set(h: float) -> void:
 
 func _sky_now() -> void:
 	_dn_t = 0.0
+	_atmo = {}
 	_day_tick(0.0)
 	_sun_place(10.0)   # солнце — сразу на место, а не плавно
 
@@ -2104,9 +2165,11 @@ func _day_tick(delta: float) -> void:
 			_dn_base["gbot"] = ps.ground_bottom_color
 		_atmo = {}
 		_dn_written.clear()
+	var flow := 1.0 if _atmo.is_empty() else minf(1.0, delta * 0.6)
+	_sky_flow(flow)
 	var v := _day_vals()
 	var tgt := _atmo_target()
-	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, minf(1.0, delta * 0.6))
+	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, flow)
 	var a := _atmo
 	var lm := float(a["lm"])
 	var e := _surf_env
@@ -2117,7 +2180,7 @@ func _day_tick(delta: float) -> void:
 	_dn_put(e, "fog_light_color", "fog", _grey((v["fog"] as Color) * (a["fog"] as Color), gr))
 	_dn_put(e, "fog_density", "fogd", float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"]))
 	_dn_put(e, "fog_sky_affect", "fsky", float(v["fsky"]))
-	_hill_fog(e, float(_dn_base["fde"]), float(_dn_base["fdc"]))   # деревня на горе: сверху видно дальше
+	_hill_fog(e, float(v["ffar"]), float(_dn_base["fdc"]))   # деревня на горе: сверху видно дальше
 	_dn_put(e, "tonemap_exposure", "exp", float(v["exp"]))
 	var sm2 := e.sky.sky_material if e.sky != null else null
 	if sm2 is ProceduralSkyMaterial:
@@ -2152,13 +2215,10 @@ func _day_tick(delta: float) -> void:
 	if sn != null:
 		# солнце идёт по небу с востока на запад; высоту задают фазы (ночью это луна)
 		var br: Vector3 = _dn_base["sun_r"]
-		var u := clampf((day_time - dc.dawn) / maxf(0.01, dc.dusk - dc.dawn), 0.0, 1.0)
-		if _is_night():
-			u = 0.5
 		_sun_elev_t = float(v["elev"])
 		if _sun_elev < -900.0:
 			_sun_elev = _sun_elev_t
-		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (u - 0.5) * 1.6, br.z)
+		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z)
 		_dn_put(sn, "light_energy", "sun_e", float(v["sun"]) * lm)
 		_dn_put(sn, "light_color", "sun_c", (v["sunc"] as Color) * (a["light"] as Color))
 	var night := _is_night()
@@ -2166,19 +2226,21 @@ func _day_tick(delta: float) -> void:
 		_was_night = night
 		_log("Темнеет. [%s] палатка · [%s] костёр · [%s] факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches] if night else "Рассвет", Color(0.8, 0.85, 1.0))
 
+# где солнце между востоком (0) и западом (1); ночью луна стоит посередине
+func _sun_u() -> float:
+	var dc := _cycle()
+	var t := _sky_t()
+	return 0.5 if t < dc.dawn or t > dc.dusk else (t - dc.dawn) / maxf(0.01, dc.dusk - dc.dawn)
+
 var _sun_elev := -999.0
 var _sun_elev_t := 0.0
 func _sun_place(delta: float) -> void:
 	var sn := _day_sun()
 	if sn == null or _dn_base.is_empty() or _sun_elev < -900.0:
 		return
-	var dc := _cycle()
 	var br: Vector3 = _dn_base["sun_r"]
-	var u := clampf((day_time - dc.dawn) / maxf(0.01, dc.dusk - dc.dawn), 0.0, 1.0)
-	if _is_night():
-		u = 0.5
 	_sun_elev = lerpf(_sun_elev, _sun_elev_t, minf(1.0, delta * 2.0))
-	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (u - 0.5) * 1.6, br.z)
+	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z)
 
 func _light_node(kind: String, p: Vector3, smokes := true) -> void:
 	var wd := _wdef()

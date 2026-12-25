@@ -557,6 +557,7 @@ func _gen_surface_map() -> void:
 		# пороги по долям карты: шум -1..1 примерно равномерен в середине
 		var m_thr := 0.75 - wd.mountain_amount * 2.0
 		var c_thr := 0.35 - wd.cliff_amount * 1.0
+		var ledge := wd.cliff_height * wd.mountain_ledge
 		var cmul := _climate_cliffs()   # у биома может быть меньше скал (cliffs_mul); пусто — везде как в мире
 		var mparts := _par(MAP_H, func(y0: int, y1: int) -> Array:
 			var fo := fhl.slice(y0 * MAP_W, y1 * MAP_W)
@@ -582,9 +583,13 @@ func _gen_surface_map() -> void:
 						var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + wd.mountain_solid) / 0.2, 0.0, 1.0)
 						if mv > 0.0:
 							var m := clampf(mv, 0.0, 1.0)
-							fo[i - y0 * MAP_W] += wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
-							r = 2.0   # горы: уступы вдвое выше
-					if wd.cliffs and r < 1.0:
+							var rise := wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
+							fo[i - y0 * MAP_W] += rise
+							# горы: уступы вдвое выше. Среди дюн камень начинается, только когда гора уже выше уступа:
+							# иначе у подножия вместо стены выходит яма в песке
+							if rise > ledge or bs[bml[i]].dune_height <= 0.0:
+								r = 2.0
+					if wd.cliffs and r < 1.0 and bs[bml[i]].dune_height <= 0.0:   # мелких обрывов среди дюн нет
 						r = maxf(r, clampf((cn.get_noise_2d(float(x), float(y)) - c_thr) / 0.08, 0.0, 1.0))
 					ro[i - y0 * MAP_W] = r * fade if r < 1.5 else 1.0 + fade
 			return [fo, ro])
@@ -617,6 +622,10 @@ func _gen_surface_map() -> void:
 	on.seed = gen_rng.randi()
 	on.frequency = 0.06
 	var ny := surf_hn / k
+	var dunes := _dunes_prep(rock)
+	var sandy := PackedByteArray()   # не 255 — клетка среди дюн
+	if not dunes.is_empty():
+		sandy = dunes["own"]
 	surf_hm = _join_f(_par(ny, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o0 := y0 * k * surf_hn
 		var o := hml.slice(o0, y1 * k * surf_hn)
@@ -624,9 +633,22 @@ func _gen_surface_map() -> void:
 			o[q] += float(dd[o0 + q]) * k2 - amp
 		if not coast_s.is_empty():
 			_coast_smooth(o, hml, y0, y1, k)   # на пляже ряби нет
+		if not dunes.is_empty():
+			_dunes_add(dunes, o, hml, y0, y1, k)   # до уступов: скала из песка встаёт как обычно
 		for ci in range(y0 * MAP_W, y1 * MAP_W):
 			var r := rock[ci]
-			if r <= 0.0:
+			# среди дюн край скалы плавный: на голом песке ступенька шириной в клетку выглядит вырезанной
+			var soft := not sandy.is_empty() and sandy[ci] != 255
+			var r1 := r
+			var r2 := r
+			var r3 := r
+			if soft:
+				var right := 1 if ci % MAP_W < MAP_W - 1 else 0
+				var down := MAP_W if ci / MAP_W < MAP_H - 1 else 0
+				r1 = minf(rock[ci + right], 1.0)
+				r2 = minf(rock[ci + down], 1.0)
+				r3 = minf(rock[ci + right + down], 1.0)
+			if r <= 0.0 and r1 + r2 + r3 <= 0.0:
 				continue
 			var tier := wd.cliff_height * (wd.mountain_ledge if r > 1.0 else 1.0)
 			r = minf(r, 1.0)
@@ -642,7 +664,7 @@ func _gen_surface_map() -> void:
 					var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier
 					var base := floorf((h + off) / tier) * tier - off
 					var t := base + (h - base) * 0.04   # уступы почти ровные: меньше граней, стены чётче
-					o[q] = lerpf(h, t, r)
+					o[q] = lerpf(h, t, r if not soft else lerpf(lerpf(r, r1, float(ii) / k), lerpf(r2, r3, float(ii) / k), float(jj) / k))
 		return o))
 	hml = PackedFloat32Array()
 	# площадь деревни — ровная
@@ -1013,9 +1035,8 @@ func _mount_roads_mark() -> void:
 
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
 # Зовётся из _day_tick 5 раз в секунду
-func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
-	# world.tres → view_far: дымка начинается дальше обычного
-	var far0 := maxf(far00, _wdef().view_far)
+# far0 — где туман закрывает всё: у биома своё или общее (12b_world.gd → _sky_look)
+func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
 	if e.fog_depth_end != far0:
 		e.fog_depth_end = far0
 	if hill_r <= 0.0:
@@ -2961,7 +2982,7 @@ func _gfx_trees() -> void:
 const HOT_LOOK := ["ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
-	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
@@ -2998,19 +3019,22 @@ func _hot_mtime(path: String) -> String:
 	return FileAccess.get_md5(ProjectSettings.globalize_path(path))
 
 # всё, кроме «косметики», в одну строку — чтобы понять, нужен ли рельеф заново
-func _hot_sig(r: Resource) -> String:
+# full — вместе с «косметикой», без одного неба: так видно, что мир не нужно даже перекрашивать
+func _hot_sig(r: Resource, full := false) -> String:
 	var out := ""
 	for p: Dictionary in r.get_property_list():
 		var nm := String(p["name"])
-		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" or (r is VillagerDef and HOT_VILLAGER.has(nm)):
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or (r is SurfaceBiomeDef and SurfaceBiomeDef.sky_field(nm)):
+			continue
+		if not full and (HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" or (r is VillagerDef and HOT_VILLAGER.has(nm))):
 			continue
 		var v: Variant = r.get(nm)
 		if v is Array:
 			for it: Variant in v:
-				out += _hot_sig(it) if it is Resource else str(it)
+				out += _hot_sig(it, full) if it is Resource else str(it)
 				out += ";"
 		elif v is Resource:
-			out += _hot_sig(v)
+			out += _hot_sig(v, full)
 		else:
 			out += nm + "=" + str(v) + ";"
 	return out
@@ -3150,11 +3174,14 @@ func _surf_hot(delta: float, force := false) -> void:
 		var was: Dictionary = _hot_mt["zt"]
 		var sigs := {}   # изменённый биом → каким он был
 		var look_only := mz.size() == was.size()
+		var fulls := {}
 		for pth: String in mz:
 			if mz[pth] == was.get(pth, ""):
 				continue
 			if _hot_light(pth):
 				sigs[pth] = _hot_sig(load(pth))
+				if pth.contains("/surface_biomes/") or pth.contains("/zones/"):
+					fulls[pth] = _hot_sig(load(pth), true)
 			else:
 				look_only = false
 		for pth: String in _hot_dir_files():
@@ -3162,12 +3189,16 @@ func _surf_hot(delta: float, force := false) -> void:
 		for pth: String in sigs:
 			if _hot_sig(load(pth)) != String(sigs[pth]):
 				look_only = false
-		_zone_cache = []
-		_road_reload()
-		set("_mat_cache", {})   # материалы (config/materials) — перечитать
-		if not look_only:
-			force = true
-		w_changed = true
+		if look_only and not w_changed and fulls.size() == sigs.size() and fulls.keys().all(func(k: String) -> bool: return _hot_sig(load(k), true) == fulls[k]):
+			call("_sky_now")
+			_log("Небо и туман обновлены", Color(0.7, 0.9, 1.0))
+		else:
+			_zone_cache = []
+			_road_reload()
+			set("_mat_cache", {})   # материалы (config/materials) — перечитать
+			if not look_only:
+				force = true
+			w_changed = true
 	if mz.size() != _hot_keep.size() - 1:   # появились новые файлы
 		_hot_keep = [load(wp)]
 		for pth: String in mz:
@@ -5613,6 +5644,7 @@ func _surf_mobs() -> void:
 		for zi in zs.size():
 			cells[zi].append_array(part[zi])
 	var n := 0
+	var own := _packs_own(cells)   # биомы со своим числом стай забирают свои клетки у земель
 	for zi in zs.size():
 		var z: ZoneDef = zs[zi]
 		var cs: PackedInt32Array = cells[zi]
@@ -5623,27 +5655,76 @@ func _surf_mobs() -> void:
 			rng.seed = hash([_wdef().world_seed, "field_mobs", zi])
 		if cs.is_empty():
 			continue
-		for k in _ak(int(round(float(z.packs) * _wdef().mob_density))):
-			var ci := cs[rng.randi() % cs.size()]
-			var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
-			var fm: Array[String] = _surf_biome_at(c0).field_mobs
-			var pool: Array[String] = fm if not fm.is_empty() else z.mobs   # у биома свои враги на полях
-			var kind: String = pool[rng.randi() % pool.size()]
-			if not Game.enemy_defs.has(kind):
-				continue
-			var elite := rng.randf() < _wdef().elite_chance
-			var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
-			for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
-				var cc := c0 + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
-				if not _walk(cc) or surf_props.has(cc):
-					cc = c0
-				(rec["m"] as Array).append([_cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
-			var q := _pack_key(rec["at"])
-			if not _packs.has(q):
-				_packs[q] = []
-			(_packs[q] as Array).append(rec)
-			n += 1
+		for k in _ak(int(round(float(z.packs) * _wdef().mob_density * float((own["left"] as Array)[zi])))):
+			n += int(_pack_put(cs, z, rng))
+	for bi: int in own["cells"]:
+		var b: SurfaceBiomeDef = _surf_biomes()[bi]
+		var cs: PackedInt32Array = own["cells"][bi]
+		if b.field_mobs.is_empty():   # врагов даёт земля — там, где у неё они есть
+			cs = _cells_with_land_mobs(cs)
+		if cs.is_empty():
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([_wdef().world_seed, "biome_packs", b.id])
+		for k in _ak(int(round(float(b.packs) * _wdef().mob_density))):
+			n += int(_pack_put(cs, null, rng))
 	print("Стаи врагов: ", n)
+
+# одна стая на случайной клетке из cs; z — чья земля (null — посмотреть по клетке)
+func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> bool:
+	var ci := cs[rng.randi() % cs.size()]
+	var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
+	var fm: Array[String] = _surf_biome_at(c0).field_mobs
+	var pool: Array[String] = fm if not fm.is_empty() else (z if z != null else _land_at(c0)).mobs   # у биома свои враги на полях
+	var kind: String = pool[rng.randi() % pool.size()]
+	if not Game.enemy_defs.has(kind):
+		return false
+	var elite := rng.randf() < _wdef().elite_chance
+	var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
+	for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
+		var cc := c0 + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+		if not _walk(cc) or surf_props.has(cc):
+			cc = c0
+		(rec["m"] as Array).append([_cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
+	var q := _pack_key(rec["at"])
+	if not _packs.has(q):
+		_packs[q] = []
+	(_packs[q] as Array).append(rec)
+	return true
+
+# клетки биомов, у которых своё число стай (SurfaceBiomeDef.packs): cells — номер биома → клетки, left — какая доля клеток
+# осталась каждой земле (стай у неё станет во столько же раз меньше). Своих чисел нет — cells не тронуты, доли 1
+func _packs_own(cells: Array[PackedInt32Array]) -> Dictionary:
+	var bs := _surf_biomes()
+	var left := []
+	left.resize(cells.size())
+	left.fill(1.0)
+	var out := {}
+	if not bs.any(func(b: SurfaceBiomeDef) -> bool: return b.packs >= 0):
+		return {"cells": out, "left": left}
+	for zi in cells.size():
+		var keep := PackedInt32Array()
+		for ci in cells[zi]:
+			var bi := mini(surf_bmap[ci], bs.size() - 1)
+			if (bs[bi] as SurfaceBiomeDef).packs < 0:
+				keep.append(ci)
+				continue
+			if not out.has(bi):
+				out[bi] = []
+			(out[bi] as Array).append(ci)
+		left[zi] = float(keep.size()) / maxf(1.0, float(cells[zi].size()))
+		cells[zi] = keep
+	for bi: int in out:
+		out[bi] = PackedInt32Array(out[bi])
+	return {"cells": out, "left": left}
+
+func _cells_with_land_mobs(cs: PackedInt32Array) -> PackedInt32Array:
+	var zs := _lands()
+	var out := PackedInt32Array()
+	for ci in cs:
+		if not (zs[_land_index(Vector2i(ci % MAP_W, ci / MAP_W))] as ZoneDef).mobs.is_empty():
+			out.append(ci)
+	return out
 
 func _cells_with_field_mobs(cs: PackedInt32Array) -> PackedInt32Array:
 	var bs := _surf_biomes()

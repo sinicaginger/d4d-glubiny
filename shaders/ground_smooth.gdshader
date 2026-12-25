@@ -40,6 +40,18 @@ uniform float wet = 0.28;
 uniform float gloss = 0.05;
 uniform float ground_dark = 0.32;   // под травинками земля темнее
 uniform float blade_far = 56.0;
+// песок: рябь, искры, отлив (ground.tres → «Песок: рябь и блеск»)
+uniform float ripples = 1.0;
+uniform float ripple_size = 0.32;
+uniform float ripple_waves = 0.7;
+uniform float ripple_waves_size = 2.2;
+uniform vec2 ripple_dir = vec2(0.7, 0.7);
+uniform float ripple_curve = 0.7;
+uniform float ripple_shore = 0.4;
+uniform float glitter = 0.7;
+uniform float glitter_size = 0.02;
+uniform float sand_sheen = 0.35;
+uniform float sand_rim = 0.4;
 varying vec3 wp;
 varying vec3 wn;
 
@@ -51,6 +63,41 @@ void vertex() {
 // рисунок картинки поверх нужного цвета: средний цвет картинки — её самый мелкий мип
 vec3 tint(vec3 px, vec3 mean, vec3 col, float own) {
 	return mix(col * px / max(mean, vec3(0.01)), px, own);
+}
+
+// один ряд волн песка: высота (−0.5..0.5) и наклон поперёк. Пологая сторона длинная, крутая — короткая.
+// px — сколько волн в пикселе: дальние волны тают, а не рябят
+vec2 ripple_row(float ph, float px) {
+	float t = fract(ph);
+	float up = smoothstep(0.0, 0.68, t);
+	float down = 1.0 - smoothstep(0.68, 1.0, t);
+	float s = t < 0.68 ? t / 0.68 : (1.0 - t) / 0.32;
+	float slope = 6.0 * s * (1.0 - s) * (t < 0.68 ? 1.0 / 0.68 : -1.0 / 0.32);
+	return vec2(up * down - 0.5, slope) * (1.0 - smoothstep(0.18, 0.55, px));
+}
+
+// рябь: xy — наклон земли по x и z, z — высота: впадинки темнее, гребешки светлее
+vec3 sand_waves(vec2 p, vec2 dx, vec2 dy) {
+	float along = dot(p, vec2(-ripple_dir.y, ripple_dir.x));
+	float across = dot(p, ripple_dir);
+	float du = max(abs(dot(dx, ripple_dir)), abs(dot(dy, ripple_dir)));
+	vec3 r = vec3(0.0);
+	// линии изгибает шум: вдоль ряби он растянут, поэтому гребешки длинные, но то сходятся, то рвутся
+	float bend = (texture(noise_t, vec2(along, across * 1.6) / 34.0).r - 0.5) * 4.5 + (texture(noise_t, vec2(along, across * 2.0) / 7.5 + 0.37).r - 0.5) * 0.35;
+	bend *= ripple_curve;
+	if (ripple_waves > 0.0 && du < ripple_waves_size) {
+		vec2 w = ripple_row((across + bend * 1.2) / ripple_waves_size, du / ripple_waves_size) * ripple_waves;
+		float patchy = smoothstep(0.35, 0.65, texture(noise_t, p / 47.0).r);
+		w *= 0.35 + 0.65 * patchy;
+		r += vec3(ripple_dir * w.y * 0.09, w.x * 0.6);
+	}
+	if (ripples > 0.0 && du < ripple_size) {
+		vec2 w = ripple_row((across + bend * 0.55) / ripple_size, du / ripple_size) * ripples;
+		float patchy = smoothstep(0.3, 0.6, texture(noise_t, p.yx / 23.0 + 0.6).r);
+		w *= 0.4 + 0.6 * patchy;
+		r += vec3(ripple_dir * w.y * 0.12, w.x);
+	}
+	return r;
 }
 
 vec3 road_layer(int k, vec2 p, vec2 dx, vec2 dy, out vec3 bump) {
@@ -107,13 +154,17 @@ void fragment() {
 	float nz = texture(noise_t, p / 5.0).r - 0.5;
 	vec4 ba = texture(biome_a, p / map_m);
 	vec4 bb = texture(biome_b, p / map_m);
-	float rock = 1.0 - smoothstep(rock_cos - rock_edge_soft * 0.58, rock_cos + rock_edge_soft * 0.42 + 0.001, n.y + nz * rock_edge_soft * 1.17);
+	vec4 shore = texture(beach, p / map_m);   // цвет берега; a — песок ли сама земля
+	float stone = rock_cos - 0.14 * shore.a;   // песок держится и на склонах покруче, чем трава
+	float rock = 1.0 - smoothstep(stone - rock_edge_soft * 0.58, stone + rock_edge_soft * 0.42 + 0.001, n.y + nz * rock_edge_soft * 1.17);
 	vec3 col = vec3(0.0);
 	float rough = 1.0 - gloss;
 	vec3 nn = n;
+	float dust = 0.0;       // сколько здесь песка
 	ivec2 cells = textureSize(layer_map, 0);
 	if (rock < 0.995) {
 		float sand = sand_at(wp.y, p);
+		dust = mix(shore.a, ripple_shore, sand) * (1.0 - rock);
 		vec3 g = vec3(0.0);
 		vec3 bump = vec3(0.0, 0.0, 1.0);
 		if (sand < 0.99) {
@@ -146,7 +197,7 @@ void fragment() {
 			vec2 sdx = lay_dir(dx, sand_lay, sand_stretch) / sand_size;
 			vec2 sdy = lay_dir(dy, sand_lay, sand_stretch) / sand_size;
 			vec3 s = textureGrad(sand_tex, sp, sdx, sdy).rgb;
-			vec3 sc = tint(s, textureLod(sand_tex, vec2(0.5), 12.0).rgb, texture(beach, p / map_m).rgb, sand_own_color) * sand_tint;
+			vec3 sc = tint(s, textureLod(sand_tex, vec2(0.5), 12.0).rgb, shore.rgb, sand_own_color) * sand_tint;
 			// мокрая кромка у воды
 			sc *= 1.0 - wet * (1.0 - smoothstep(0.0, 0.35, wp.y - sand_y + 0.6));
 			g = mix(g, sc, sand);
@@ -187,10 +238,17 @@ void fragment() {
 				r = mix(r, road_line2[rk].rgb, brim * keep * 0.8);
 			}
 			g = mix(g, r, road);
+			dust *= 1.0 - road;
 			bump = mix(bump, rb, road);
 		}
 		col = g;
 		nn = normalize(n + vec3(bump.x, 0.0, -bump.y) * ground_bumps * (1.0 - rock));
+		if (dust > 0.01) {
+			// на крутом осыпающемся склоне ряби нет
+			vec3 w = sand_waves(p, dx, dy) * dust * smoothstep(0.8, 0.9, n.y);
+			nn = normalize(nn - vec3(w.x, 0.0, w.y));
+			col *= 1.0 + w.z * 0.24;
+		}
 	}
 	if (rock > 0.005) {
 		ivec2 rc = clamp(ivec2(p / map_m * vec2(cells) + nz * 1.5), ivec2(0), cells - 1);
@@ -243,8 +301,33 @@ void fragment() {
 		vec3 d = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
 		nn = normalize(nn + d * rock_bumps * rock);
 	}
+	float shine = 0.25;
+	if (dust > 0.01) {
+		dust *= 1.0 - blight_at(p);
+		vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
+		float rim = 1.0 - clamp(dot(nn, eye), 0.0, 1.0);
+		rim *= rim;
+		col *= 1.0 + sand_rim * rim * rim * dust;
+		rough = mix(rough, 0.55, sand_sheen * dust);
+		shine = mix(shine, 0.6, sand_sheen * dust);
+		// искры: отдельные песчинки повёрнуты как попало и ловят солнце. Зерно не мельче пикселя, дальше тает
+		float px = max(length(dx), length(dy));
+		float grain = glitter_size * exp2(max(ceil(log2(px * 1.6 / glitter_size)), 0.0));
+		if (glitter > 0.0 && grain < 0.5) {
+			vec2 q = p / grain;
+			vec3 h = fract(vec3(dot(floor(q), vec2(0.1031, 0.1713)), dot(floor(q), vec2(0.2217, 0.0973)), dot(floor(q), vec2(0.0719, 0.2939))));
+			h += dot(h, h.yzx + 33.33);
+			h = fract((h.xxy + h.yzz) * h.zyx);
+			float dot_k = 1.0 - smoothstep(0.25, 0.5, length(fract(q) - 0.5));
+			float spark = dot_k * step(1.0 - 0.05 * min(glitter, 1.0), h.z) * dust * (1.0 - smoothstep(0.12, 0.5, grain));
+			nn = normalize(nn + vec3(h.x - 0.5, 0.0, h.y - 0.5) * 1.6 * spark);
+			col *= 1.0 + 0.35 * spark;   // повёрнутая от солнца песчинка не чернеет
+			rough = mix(rough, 0.2, spark);
+			shine = mix(shine, min(0.7 * max(glitter, 1.0), 1.0), spark);
+		}
+	}
 	ALBEDO = blighted(bedded(col, wp), wp.xz);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = mix(rough, 0.3, oil_at(wp.xz));   // мазут блестит
-	SPECULAR = 0.25;
+	SPECULAR = shine;
 }

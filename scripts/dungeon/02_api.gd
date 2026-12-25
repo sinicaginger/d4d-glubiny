@@ -336,6 +336,13 @@ func _coast_lower() -> void:
 func _coast_smooth(_o: PackedFloat32Array, _src: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass
 
+# дюны (07f5_dunes.gd)
+func _dunes_prep(_rock: PackedFloat32Array) -> Dictionary:
+	return {}
+
+func _dunes_add(_du: Dictionary, _o: PackedFloat32Array, _src: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
+	pass
+
 func _coast_reach() -> void:
 	pass
 

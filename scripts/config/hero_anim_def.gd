@@ -46,8 +46,6 @@ const ACTIONS := ["idle", "walk", "run", "air", "sit", "climb", "attack"]   # у
 @export_range(-60.0, 60.0, 1.0) var head_yaw := 0.0            ## поворот влево (+) или вправо (−), градусы
 @export_range(-45.0, 45.0, 1.0) var head_pitch_run := 0.0      ## добавка к наклону на бегу: вниз (+) или вверх (−), градусы
 @export_subgroup("")
-@export var attack_body := false                               ## удар всем телом: корпус закручивается и раскручивается
-@export_range(0.0, 3.0, 0.05) var attack_body_power := 1.0
 @export var smooth := false                                    ## плавные переходы между стойкой, бегом, прыжком, ударом
 @export_range(0.02, 0.6, 0.01) var smooth_time := 0.16         ## длительность перехода, с
 
@@ -87,7 +85,7 @@ func _init() -> void:
 		sit = HeroClipDef.make("", 1, 1, 1, 1)
 		climb = HeroClipDef.make("", 1, 1, 1, 1)
 
-const LIVE := ["breathe", "sway", "arms_loose", "arms_follow", "twist", "foot_roll", "lean_move", "land", "head_steady", "head_turn", "attack_body", "smooth"]
+const LIVE := ["breathe", "sway", "arms_loose", "arms_follow", "twist", "foot_roll", "lean_move", "land", "head_steady", "head_turn", "smooth"]
 
 const HEAD := ["head_pitch", "head_roll", "head_yaw", "head_pitch_run"]
 

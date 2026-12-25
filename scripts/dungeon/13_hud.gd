@@ -48,6 +48,8 @@ func _draw_overlay() -> void:
 func _update_hud_ui() -> void:
 	var play := scr == "play"
 	hud_ui.set_play_visible(play)
+	if play:
+		_place_tick()
 	if _ro_on():
 		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
@@ -84,6 +86,93 @@ func _update_hud_ui() -> void:
 		hud_ui.set_boss(String(focus_enemy["name"]), float(focus_enemy["hp"]) / float(focus_enemy["max_hp"]), biome["glow"] if boss else Color(0.8, 0.2, 0.2), true)
 	else:
 		hud_ui.set_boss("", 0.0, Color.WHITE, false)
+
+# ───── ВРЕМЯ, БИОМ И МЕСТО НАВЕРХУ (game_config → «Время, биом и место наверху») ─────
+const PLACE_R := {"village": 9.0, "wtower": 9.0, "cave": 5.0, "fuel": 7.0, "shelter": 7.0, "ruin": 6.0}   # докуда «здесь», клеток; у остальных — radius метки или 5
+var _place_t := 0.0
+var _place_biome := ""
+var _place_name := ""
+var _place_cell := Vector2i(-1, -1)   # место, где герой сейчас: выйти из него чуть дальше, чем войти, — надпись не мигает на краю
+
+func _place_tick() -> void:
+	if not hud_ui.has_method("set_place"):
+		return
+	var parts: Array[String] = []
+	if CFG.place_on and not big_map:
+		_place_t -= get_process_delta_time()
+		if _place_t <= 0.0:
+			_place_t = 0.25
+			_place_look()
+		if CFG.place_time and world_on:
+			var m := int(day_time * 1440.0 + 0.01) % 1440
+			m -= m % maxi(1, CFG.place_minutes)
+			parts.append("%02d:%02d" % [m / 60, m % 60])
+		if CFG.place_biome:
+			parts.append(_place_biome)
+		if CFG.place_where and _place_name != _place_biome:
+			parts.append(_place_name)
+	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color)
+
+func _place_look() -> void:
+	if not surface:
+		_place_biome = ""
+		_place_name = String(loc.get("name", ""))
+		return
+	var pc := _cell_of(player.global_position)
+	_place_biome = _surf_biome_at(pc).title
+	_place_name = _place_near(pc)
+	if _place_name != "" or try_biome != null:
+		return
+	if _sw_on(player.global_position):
+		_place_name = _sw_def().title
+	elif not surf_highway.is_empty() and _road_high_at(player.global_position.x, player.global_position.z):
+		_place_name = _wdef().highway_title
+	else:
+		var z := _land_at(pc)
+		_place_name = z.title if z != null else ""
+
+# ближайшее место с именем, внутри которого стоит герой ("" — вокруг просто поле)
+func _place_near(pc: Vector2i) -> String:
+	var was := _place_cell
+	var best := 1.0
+	var out := ""
+	_place_cell = Vector2i(-1, -1)
+	if try_biome == null:
+		var hr := maxf(float(_wdef().village_radius) + 6.0, hill_r) + (2.0 if was == village_cell else 0.0)
+		var hd := Vector2(pc - village_cell).length() / hr
+		if hd <= best:
+			best = hd
+			out = _dlv().home_name
+			_place_cell = village_cell
+	for mk: Dictionary in _marks_near:
+		if bool(mk.get("hide", false)):
+			continue
+		var c: Vector2i = mk["cell"]
+		var r := float(mk.get("radius", PLACE_R.get(String(mk["kind"]), 5.0))) + (2.0 if c == was else 0.0)
+		var d := Vector2(pc - c).length() / r
+		if d > best:
+			continue
+		var nm := _place_title(mk)
+		if nm != "":
+			best = d
+			out = nm
+			_place_cell = c
+	return out
+
+func _place_title(mk: Dictionary) -> String:
+	match String(mk["kind"]):
+		"cave":
+			return _map_mark_name(mk).get_slice(" · ", 0)
+		"captured":
+			var cp: Dictionary = mk["captured"]
+			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title
+		"tower":
+			return "Смотровая вышка"
+		"fuel", "shrine", "ruin":
+			return String(MAP_ICONS[String(mk["kind"])][0])
+		"boss", "moto_part":
+			return ""   # это не место
+	return _map_mark_name(mk)
 
 func _draw_held(s: Vector2) -> void:
 	_ensure_hand_sprites()
@@ -257,7 +346,7 @@ func _draw_hud(s: Vector2) -> void:
 			var fw := _look_flat()
 			var rt := player.global_transform.basis.x
 			var v2 := Vector2(d3.dot(rt), -d3.dot(fw)).normalized()
-			var cc := Vector2(c.x, 92.0)
+			var cc := Vector2(c.x, 92.0 + (hud_ui.place_height() if hud_ui.has_method("place_height") else 0.0))
 			overlay.draw_circle(cc, 22.0, Color(0, 0, 0, 0.6))
 			overlay.draw_arc(cc, 22.0, 0.0, TAU, 48, Color(1, 1, 1), 1.0)
 			var sd2 := Vector2(-v2.y, v2.x)
