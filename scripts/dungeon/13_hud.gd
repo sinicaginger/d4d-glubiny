@@ -317,6 +317,18 @@ func _map_col(i: int, x: int, y: int, pitc: Color) -> Color:
 				col = _sw_map_col(Vector2i(x, y))
 	return col
 
+# контур суши поверх тумана войны (game_config map_coast)
+const COAST_CELLS := 16.0   # столько клеток от берега в каждую сторону хранит альфа картинки карты
+
+func _map_coast_on() -> bool:
+	return surface and CFG.map_coast and _wdef().fog_of_war
+
+# стиль «Клетки»: неоткрытая клетка — пустая или кусочек контура
+func _map_hidden(i: int, coast: bool) -> Color:
+	if coast and coast_s.size() > i and coast_s[i] >= 0.0 and coast_s[i] < CELL * maxf(1.0, MAP_W / 384.0):
+		return CFG.map_coast_color
+	return Color(0, 0, 0, 0)
+
 # картинка карты: целиком — когда поменялся мир/этаж; иначе только клетки, открытые с прошлого раза
 func _map_tex_update(pc: Vector2i) -> void:
 	var n := MAP_W * MAP_H
@@ -328,7 +340,8 @@ func _map_tex_update(pc: Vector2i) -> void:
 	var pitc: Color = theme.get("pit", Color(0.3, 0.5, 1.0))
 	var sil := surface and CFG.map_style >= 1
 	# надмир меняется только целиком, при постройке: считать отпечаток миллиона клеток четыре раза в секунду незачем
-	var key := hash(floor_h.size()) ^ (7 if sil else 0) ^ (hash(_surf_rev) if surface else hash(grid) ^ hash(pool_map))
+	var coast := _map_coast_on()
+	var key := hash(floor_h.size()) ^ (7 if sil else 0) ^ (hash(CFG.map_coast_color) if coast and not sil else 0) ^ (hash(_surf_rev) if surface else hash(grid) ^ hash(pool_map))
 	if fresh or key != _map_key or _map_seen.size() != n:
 		_map_key = key
 		_map_sil = sil
@@ -344,6 +357,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 				hmax = maxf(hmax, m)
 			var rd := surf_road.size() == n
 			var bio := surf_bmap.size() == n and not surf_themes.is_empty()
+			var sea := coast_s.size() == n
 			var rows := _par(MAP_H, func(y0: int, y1: int) -> Array:
 				var im := Image.create_empty(MAP_W, y1 - y0, false, Image.FORMAT_RGBA8)
 				var ms := Image.create_empty(MAP_W, y1 - y0, false, Image.FORMAT_RGBA8)
@@ -352,7 +366,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 						var i := _idx(x, y)
 						var road := rd and surf_road[i] == 1
 						var c: Color = surf_themes[mini(surf_bmap[i], surf_themes.size() - 1)]["floor"] if bio and (not road or pool_map[i] == 1) and not sw_cells.has(Vector2i(x, y)) else _map_col(i, x, y, pitc)
-						c.a = 1.0
+						c.a = clampf(coast_s[i] / (CELL * COAST_CELLS) * 0.5 + 0.5, 0.0, 1.0) if sea else 1.0
 						im.set_pixel(x, y - y0, c)
 						ms.set_pixel(x, y - y0, Color(0.0 if pool_map[i] == 1 else 1.0, 1.0 if road else 0.0, 1.0 if explored[i] != 0 else 0.0, clampf(floor_h[i] / hmax, 0.0, 1.0)))
 				return [im.get_data(), ms.get_data()])
@@ -370,8 +384,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 				for y in range(y0, y1):
 					for x in MAP_W:
 						var i := _idx(x, y)
-						if explored[i] != 0:
-							im.set_pixel(x, y - y0, _map_col(i, x, y, pitc))
+						im.set_pixel(x, y - y0, _map_col(i, x, y, pitc) if explored[i] != 0 else _map_hidden(i, coast))
 				return im.get_data())
 			_map_img = Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, _join_b(rows))
 		_map_seen = explored.duplicate()
@@ -405,7 +418,7 @@ func _map_px(i: int, x: int, y: int, pitc: Color) -> void:
 		m.b = 1.0 if explored[i] != 0 else 0.0
 		_map_mask.set_pixel(x, y, m)
 	else:
-		_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else Color(0, 0, 0, 0))
+		_map_img.set_pixel(x, y, _map_col(i, x, y, pitc) if explored[i] != 0 else _map_hidden(i, _map_coast_on()))
 
 # отметки надмира рядом с героем — для мини-карты (всего их сотни), обновляются четыре раза в секунду
 var _marks_near: Array[Dictionary] = []
@@ -505,6 +518,9 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("bright", CFG.map_bright)
 		_map_mat.set_shader_parameter("outline", CFG.map_outline)
 		_map_mat.set_shader_parameter("outline_col", CFG.map_outline_color)
+		_map_mat.set_shader_parameter("coast_px", CFG.map_coast_width if _map_coast_on() else 0.0)
+		_map_mat.set_shader_parameter("coast_col", CFG.map_coast_color)
+		_map_mat.set_shader_parameter("coast_range", COAST_CELLS)
 		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
 		_map_mat.set_shader_parameter("alpha", CFG.map_alpha)
 		_map_mat.set_shader_parameter("detail", CFG.map_detail)
@@ -640,8 +656,9 @@ func _draw_map(s: Vector2) -> void:
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
 	if not big_map and _map_sil and CFG.minimap_ring.a > 0.01 and CFG.minimap_ring_width > 0.0:
 		overlay.draw_arc(clip.get_center(), clip.size.x * 0.5 - CFG.minimap_ring_width * 0.5, 0.0, TAU, 96, CFG.minimap_ring, CFG.minimap_ring_width, true)
-	# стрелка героя — куда смотрит камера (game_config map_arrow_camera), а не тело
-	var f := _look_flat()
+	# стрелка — куда повёрнут герой; за рулём — нос машины (от первого лица голова крутится отдельно);
+	# game_config map_arrow_camera — куда смотрит камера
+	var f := Vector3(-sin(_car_yaw), 0.0, -cos(_car_yaw)) if driving else _look_flat()
 	if CFG.map_arrow_camera and cam != null:
 		var cf := -cam.global_basis.z
 		cf.y = 0.0
