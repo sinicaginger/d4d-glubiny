@@ -2563,11 +2563,15 @@ func _far_add(bkey: String, item: String, mesh: Mesh, xs: Array, kids: Array[Geo
 	(_far_sets[k]["kids"] as Array).append_array(kids)
 
 # Тень кучки деревьев или камней — отдельным узлом с упрощённым двойником меша (VoxGrid.shade_twin): тень та же, граней в разы меньше
-func _shade_add(src: MultiMeshInstance3D, item: String, kids: Array[GeometryInstance3D]) -> void:
+func _shade_add(src: MultiMeshInstance3D, xs: Array, item: String, kids: Array[GeometryInstance3D]) -> void:
 	if src.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		return
-	var mm := src.multimesh.duplicate() as MultiMesh
-	mm.mesh = _shade_mesh(mm.mesh)
+	var mm := MultiMesh.new()   # не duplicate(): тот читает места копий обратно с видеокарты
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _shade_mesh(src.multimesh.mesh)
+	mm.instance_count = xs.size()
+	for j in xs.size():
+		mm.set_instance_transform(j, xs[j])
 	(_rl_items[item]["shades"] as Array).append(mm)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
@@ -5878,7 +5882,7 @@ func _surf_rocks() -> void:
 		_far_mmi.append(mmi)
 		world_root.add_child(mmi)
 		var kids: Array[GeometryInstance3D] = [mmi]
-		_shade_add(mmi, buckets[bkey][2], kids)
+		_shade_add(mmi, xs, buckets[bkey][2], kids)
 		_far_add(bkey, buckets[bkey][2], ms[2] if ms[2] != null else ms[0], xs, kids)
 	_far_build()
 	world_root.add_child(body)   # со всеми столкновениями сразу (см. _surf_props)
@@ -6088,7 +6092,7 @@ func _surf_trees() -> void:
 			world_root.add_child(mmi)
 			made.append(mmi)
 			if i == 0:
-				_shade_add(mmi, buckets[bkey][2], made)
+				_shade_add(mmi, xs, buckets[bkey][2], made)
 			last = m
 		_far_add(bkey, buckets[bkey][2], pair[2] if pair[2] != null and lod_m > 0.0 else last, xs, made)
 	_far_build(wd.get("tree_far_shadow") == true or lod_m <= 0.0)
