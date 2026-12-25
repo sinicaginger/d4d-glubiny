@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12e2_captured.gd"
+extends "res://scripts/dungeon/12e4_skyway_guard.gd"
 # ГЛУБИНЫ · надмир · «Заметки»: что герой замечает вокруг (дым, огонёк, вышка) — справа под заданиями, словами, без цифр.
 # Настройки и тексты — world.tres → «Заметки героя», у находок — config/finds → «Заметка».
 # Места берутся из surf_marks (те же, что на карте); рисует список _quest_hud (12b) через hud.set_quest_list.

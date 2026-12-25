@@ -5078,6 +5078,13 @@ func _home_far(own := 0.0) -> float:
 	var edge := float(mini(mini(v.x, MAP_W - 1 - v.x), mini(v.y, MAP_H - 1 - v.y))) * CELL
 	return minf(maxf(own, _wdef().clear_home), edge * 0.75)
 
+# докуда вокруг деревни сказка: ни дорог для машин, ни шоссе, ни хайвея, ни вышек (world.tres → tale_home), м.
+# Всё, что принесли захватчики, и всё техническое ставим не ближе: _home_far(maxf(своё, _tale_far()))
+func _tale_far() -> float:
+	var v := village_cell
+	var edge := float(mini(mini(v.x, MAP_W - 1 - v.x), mini(v.y, MAP_H - 1 - v.y))) * CELL
+	return minf(_wdef().tale_home, edge * 0.5)
+
 # достаточно ли клетка далеко от деревни; d — метры из _home_far
 func _home_ok(c: Vector2i, d: float) -> bool:
 	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d

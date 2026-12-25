@@ -17,3 +17,4 @@ road_own_color = 0.6
 road_color = Color(0.56, 0.47, 0.34, 1)
 road_edge_rough = 0.8
 grass_patches = 0.3
+foot = true
