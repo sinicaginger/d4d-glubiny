@@ -312,6 +312,7 @@ func _build_surface() -> void:
 	if not mb:
 		_surf_far_villages()
 		_surf_wizard_tower()
+		call("_surf_final")   # Сердце гула: место — до дорог, хайвей ведёт к нему (12e3_tower_path.gd)
 		_surf_cave_entrances()
 		_stage("roads", _surf_roads)
 		_sw_under(true)
@@ -3074,7 +3075,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды
-const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres"]
+const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:

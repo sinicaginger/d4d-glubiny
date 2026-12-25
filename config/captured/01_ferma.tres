@@ -1,7 +1,30 @@
 [gd_resource type="Resource" script_class="CapturedDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tower_gift_def.gd" id="2"]
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2")
+title = "Тулуп с фермы"
+text = "Овчина пахнет сеном и домом. В таком можно идти туда, где стынет дыхание."
+who = "Возьми тулуп. Там, куда ты идёшь, солнца давно не было."
+warm = 0.5
+
+[sub_resource type="Resource" id="g2"]
+script = ExtResource("2")
+title = "Хлеб в дорогу"
+text = "Круглый, тёплый, с крупной солью. С таким хлебом ноги идут дольше."
+who = "Мы опять печём! Бери, бери. На дорогу."
+stamina = 25.0
+
+[sub_resource type="Resource" id="g3"]
+script = ExtResource("2")
+title = "Войлочные подошвы"
+text = "Подбиты войлоком, как для ходьбы по амбару ночью. Железные такого не слышат."
+who = "Мы так за хлебом ходили, мимо них. Ни разу не услышали."
+quiet = 0.3
 
 [resource]
 script = ExtResource("1")
 title = "Захваченная ферма"
+gifts = Array[ExtResource("2")]([SubResource("g1"), SubResource("g2"), SubResource("g3")])

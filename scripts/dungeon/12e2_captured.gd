@@ -15,7 +15,7 @@ const CAP_PATHS := [
 	[Vector2(-6, 3), Vector2(-6, -2.5), Vector2(-2, -2.9), Vector2(-2, 2)],
 	[Vector2(6, 5), Vector2(6, -2)]]
 const CAP_LOOP := [false, true, false]   # обход по кругу или туда-обратно
-const CAP_GUARDS := [Vector2i(-7, -7), Vector2i(7, -7)]
+const CAP_GUARDS := [Vector2i(-7, -7), Vector2i(7, -7), Vector2i(7, 7), Vector2i(-7, 2)]   # последние двое — подкрепление (12e3_tower_path.gd)
 const CAP_PEOPLE := [Vector2i(-3, -6), Vector2i(-1, -6), Vector2i(1, -6), Vector2i(3, -6)]
 const CAP_TANKS := [Vector2i(-2, -5), Vector2i(2, -5)]
 const CAP_HOLE := -1             # прореха: левая сторона забора, эта клетка по z
@@ -54,15 +54,19 @@ func _surf_captured() -> void:
 	if push > 0.0:
 		var first := INF
 		for d: CapturedDef in _cap_defs():
-			first = minf(first, d.home_from)
+			if not d.heart:
+				first = minf(first, d.home_from)
 		push = maxf(0.0, push - first)
-	for d: CapturedDef in _cap_defs():
-		for k in int(round(float(d.count) * _big_k())):
-			var c := _cap_spot(d, rng, 1.0 if k < d.count else _big_k(), push)
-			if c.x < 0:
-				push_warning("Захваченное место «%s»: в этом мире нет подходящей ровной земли (home_from–home_to)" % d.title)
-				break
-			_cap_make(d, c)
+	if not _cap_by_path(rng):   # порядок и расстояния задаёт config/tower_path.tres (12e3_tower_path.gd); выключен — как написано в самих местах
+		for d: CapturedDef in _cap_defs():
+			if d.heart:
+				continue
+			for k in int(round(float(d.count) * _big_k())):
+				var c := _cap_spot(d, rng, 1.0 if k < d.count else _big_k(), push)
+				if c.x < 0:
+					push_warning("Захваченное место «%s»: в этом мире нет подходящей ровной земли (home_from–home_to)" % d.title)
+					break
+				_cap_make(d, c, k)
 	_cap_blight()
 	print("Захваченные места: ", captured_places.size())
 
@@ -120,7 +124,7 @@ func _cap_cell(p: Dictionary, q: Vector2i) -> Vector2i:
 func _cap_at(p: Dictionary, x: float, y: float, z: float) -> Vector3:
 	return (p["o"] as Vector3) + (p["sd"] as Vector3) * x + Vector3(0, y, 0) + (p["fw"] as Vector3) * z
 
-func _cap_make(d: CapturedDef, c: Vector2i) -> void:
+func _cap_make(d: CapturedDef, c: Vector2i, k := 0) -> void:
 	var tv := Vector2(village_cell - c)
 	var cj := Vector2i(int(signf(tv.x)), 0) if absf(tv.x) > absf(tv.y) else Vector2i(0, int(signf(tv.y)))
 	var ci := Vector2i(cj.y, -cj.x) * (-1 if d.mirror else 1)
@@ -146,9 +150,10 @@ func _cap_make(d: CapturedDef, c: Vector2i) -> void:
 			var fc := _cc(q)
 			floor_h[_idx(q.x, q.y)] = _surf_raw(fc.x, fc.z)
 	var key := "cap:" + _poi_key(c)
-	var p := {"key": key, "def": d, "cell": c, "o": o, "fw": Vector3(cj.x, 0, cj.y), "sd": Vector3(ci.x, 0, ci.y), "ci": ci, "cj": cj,
+	var p := {"key": key, "def": d, "k": k, "cell": c, "o": o, "fw": Vector3(cj.x, 0, cj.y), "sd": Vector3(ci.x, 0, ci.y), "ci": ci, "cj": cj,
 		"done": poi_done.has(key), "radius": d.blight_radius, "boxes": [], "watch": [], "guards": [], "people": [], "alarm": false, "unseen": 0.0,
 		"wave": 0.0, "near": false, "lvl": d.level if d.level > 0 else _land_level(c)}
+	_cap_made(p)
 	captured_places.append(p)
 	surf_marks.append({"cell": c, "kind": "captured", "poi": key, "captured": p, "radius": CAP_R + 2})
 	_cap_fence(p)
@@ -157,6 +162,40 @@ func _cap_make(d: CapturedDef, c: Vector2i) -> void:
 	for i in mini(d.boxes, CAP_BOXES.size()):
 		_cap_box(p, i)
 	_cap_tower_state(p)
+
+# ── места, которые дополняет 12e3_tower_path.gd ──
+func _cap_by_path(_rng: RandomNumberGenerator) -> bool:
+	return false
+
+func _cap_made(_p: Dictionary) -> void:
+	pass
+
+func _cap_guard_n(p: Dictionary) -> int:
+	return mini((p["def"] as CapturedDef).guards, 2)
+
+# во сколько раз быстрее обычного замечают наблюдатели
+func _cap_sharp(_p: Dictionary) -> float:
+	return 1.0
+
+# щитки и пульт сейчас под током?
+func _cap_shut(_p: Dictionary) -> String:
+	return ""
+
+func _cap_near_text(p: Dictionary) -> String:
+	return (p["def"] as CapturedDef).text_near
+
+func _cap_outer(_p: Dictionary) -> void:
+	pass
+
+func _cap_freed_now(_p: Dictionary) -> void:
+	pass
+
+func _cap_words(_p: Dictionary, _i: int) -> String:
+	return ""
+
+# о каких местах сейчас просят жители
+func _cap_ask() -> Array:
+	return _cap_live()
 
 func _cap_block(p: Dictionary, q: Vector2i) -> void:
 	nomob_cells[_cap_cell(p, q)] = true
@@ -290,7 +329,7 @@ func _cap_yard(p: Dictionary) -> void:
 		_tbox(o, p["fw"], p["sd"], Vector3(s * 4.0 - 0.1, 0.05, -9.2), Vector3(s * 4.0 + 0.1, 0.25, -4.0), d.metal.lightened(0.1))
 		_tbox(o, p["fw"], p["sd"], Vector3(minf(s * 4.0, s * 2.0), 0.05, -4.2), Vector3(maxf(s * 4.0, s * 2.0), 0.25, -4.0), d.metal.lightened(0.1))
 	# будки стражей
-	for g: Vector2i in CAP_GUARDS:
+	for g: Vector2i in CAP_GUARDS.slice(0, 2):
 		var m := _cap_at(p, float(g.x) * CELL, 0, float(g.y) * CELL)
 		_vox_box(m + Vector3(-0.95, -0.2, -0.95), m + Vector3(0.95, 0.08, 0.95), d.metal.darkened(0.3))
 	_rl_as()
@@ -452,17 +491,23 @@ func _captured_people() -> void:
 			_cap_person(p, i, rng)
 		if bool(p["done"]):
 			continue
-		if Game.enemy_defs.has(d.watcher_enemy):
-			for i in mini(d.watchers, CAP_PATHS.size()):
-				_cap_watcher(p, i)
-		if Game.enemy_defs.has(d.guard_enemy):
-			for i in mini(d.guards, CAP_GUARDS.size()):
-				var g: Vector2i = CAP_GUARDS[i]
-				var e := _cap_enemy(p, d.guard_enemy, _cap_at(p, float(g.x) * CELL, 0, float(g.y) * CELL))
-				if not e.is_empty():
-					e["dormant"] = true
-					e["wake_r"] = 0.0
-					(p["guards"] as Array).append(e)
+		_cap_crew_put(p)
+
+# наблюдатели и стражи одного места
+func _cap_crew_put(p: Dictionary) -> void:
+	var d: CapturedDef = p["def"]
+	if Game.enemy_defs.has(d.watcher_enemy):
+		for i in mini(d.watchers, CAP_PATHS.size()):
+			_cap_watcher(p, i)
+	if Game.enemy_defs.has(d.guard_enemy):
+		for i in mini(_cap_guard_n(p), CAP_GUARDS.size()):
+			var g: Vector2i = CAP_GUARDS[i]
+			var e := _cap_enemy(p, d.guard_enemy, _cap_at(p, float(g.x) * CELL, 0, float(g.y) * CELL))
+			if not e.is_empty():
+				e["dormant"] = true
+				e["wake_r"] = 0.0
+				(p["guards"] as Array).append(e)
+	_cap_outer(p)
 
 func _cap_enemy(p: Dictionary, kind: String, at: Vector3) -> Dictionary:
 	var e := _spawn_enemy(at, kind, int(p["lvl"]))
@@ -483,11 +528,11 @@ func _cap_watcher(p: Dictionary, i: int) -> void:
 	_cap_watcher_on(p, (p["def"] as CapturedDef).watcher_enemy, path, CAP_LOOP[i], i)
 
 # наблюдатель на обходе по точкам path: loop — по кругу, иначе туда и обратно. Им же пользуется хайвей (12e4_skyway_guard.gd)
-func _cap_watcher_on(p: Dictionary, kind: String, path: Array[Vector3], loop: bool, i: int) -> void:
+func _cap_watcher_on(p: Dictionary, kind: String, path: Array[Vector3], loop: bool, i: int) -> Dictionary:
 	var d: CapturedDef = p["def"]
 	var e := _cap_enemy(p, kind, path[0])
 	if e.is_empty():
-		return
+		return e
 	var dir := path[1] - path[0]
 	var cone := MeshInstance3D.new()
 	cone.mesh = _cap_cone(d.see_far, deg_to_rad(d.see_angle))
@@ -501,6 +546,7 @@ func _cap_watcher_on(p: Dictionary, kind: String, path: Array[Vector3], loop: bo
 	e["watch"] = {"path": path, "loop": loop, "i": 1, "step": 1, "wait": 0.0, "susp": 0.0, "yaw": atan2(dir.x, dir.z), "want": atan2(dir.x, dir.z),
 		"goal": Vector3.INF, "goal_t": 0.0, "field": PackedInt32Array(), "back": false, "cone": cone, "mat": m, "ph": float(i) * 1.7}
 	(p["watch"] as Array).append(e)
+	return e
 
 # плоский веер луча: от ног вперёд (+Z)
 func _cap_cone(far: float, ang: float) -> ArrayMesh:
@@ -576,7 +622,7 @@ func _watch_tick(e: Dictionary, pos: Vector3, delta: float) -> Vector3:
 		if off < deg_to_rad(d.see_angle) * 0.5 and _los(pos + Vector3(0, 1.5, 0), pp + Vector3(0, -0.5 if sneaking else 0.3, 0)):
 			seen = true
 	if seen:
-		var k := lerpf(2.2, 0.7, dist / d.see_far) * (d.see_sneak if sneaking else 1.0)
+		var k := lerpf(2.2, 0.7, dist / d.see_far) * (d.see_sneak if sneaking else 1.0) * _cap_sharp(p)
 		w["susp"] = float(w["susp"]) + delta / maxf(0.05, d.see_time) * k
 		w["goal"] = _cap_ground(pp)
 		w["goal_t"] = 7.0
@@ -727,10 +773,12 @@ func _cap_text(it: Dictionary) -> String:
 	var p: Dictionary = it["cap"]
 	var d: CapturedDef = p["def"]
 	match String(it["part"]):
-		"box": return "[E] %s: %s" % [d.text_box, d.use_box]
+		"box": return "%s: %s" % [d.text_box, _cap_shut(p).to_lower()] if _cap_shut(p) != "" else "[E] %s: %s" % [d.text_box, d.use_box]
 		"man": return "[E] Поговорить: %s" % d.people_name
 		"tower":
 			var n := _cap_boxes_on(p)
+			if n == 0 and _cap_shut(p) != "":
+				return "%s: %s" % [d.text_tower, _cap_shut(p).to_lower()]
 			return "%s: %d" % [d.text_locked, n] if n > 0 else "[E] %s: %s" % [d.text_tower, d.use_tower]
 	return ""
 
@@ -741,6 +789,11 @@ func _cap_use(it: Dictionary) -> void:
 		"box":
 			var b: Dictionary = it["box"]
 			if not bool(b["on"]):
+				return
+			if _cap_shut(p) != "":
+				_burst((b["pos"] as Vector3) + Vector3(0, 1.6, 0), d.glow, 8, 3.0)
+				Audio.play("box_zap", b["pos"])
+				_say(_cap_shut(p), 2.0, d.alarm_color)
 				return
 			b["on"] = false
 			it["used"] = true
@@ -766,7 +819,7 @@ func _cap_use(it: Dictionary) -> void:
 				(best["watch"] as Dictionary)["hear_t"] = 1.6   # сперва прислушивается: есть время уйти
 			_hero_save()
 		"tower":
-			if _cap_boxes_on(p) == 0:
+			if _cap_boxes_on(p) == 0 and _cap_shut(p) == "":
 				_cap_free(p)
 			else:
 				_burst(it["pos"], d.glow, 8, 3.0)
@@ -774,8 +827,9 @@ func _cap_use(it: Dictionary) -> void:
 		"man":
 			var m: Dictionary = it["man"]
 			var pool: Array[String] = d.people_free if bool(p["done"]) else d.people_captured
-			if not pool.is_empty():
-				_say("%s: «%s»" % [d.people_name, pool[int(m["i"]) % pool.size()]], 4.0, Color(0.95, 0.9, 0.7))
+			var own := _cap_words(p, int(m["i"]))
+			if own != "" or not pool.is_empty():
+				_say("%s: «%s»" % [d.people_name, own if own != "" else pool[int(m["i"]) % pool.size()]], 4.0, Color(0.95, 0.9, 0.7))
 
 # вышка погасла
 func _cap_free(p: Dictionary) -> void:
@@ -812,6 +866,7 @@ func _cap_free(p: Dictionary) -> void:
 		sv["gold"] = int(sv.get("gold", 0)) + d.reward_gold
 	if d.reward_xp > 0:
 		_gain_xp(d.reward_xp * maxi(1, int(p["lvl"])))
+	_cap_freed_now(p)
 	_story_event(12, _cap_id(p))
 	call("_quest_on_free", p)
 	_quest_hud()
@@ -883,8 +938,8 @@ func _captured_tick(delta: float) -> void:
 			continue
 		if not bool(p["near"]) and dist < d.blight_radius * 0.75:
 			p["near"] = true
-			if d.text_near != "":
-				_say(d.text_near, 4.0, Color(0.75, 0.75, 0.78))
+			if _cap_near_text(p) != "":
+				_say(_cap_near_text(p), 4.0, Color(0.75, 0.75, 0.78))
 		var hot := false
 		var seen := false
 		for e: Dictionary in _cap_crew(p):
@@ -925,7 +980,7 @@ func _cap_cone_show(p: Dictionary, e: Dictionary, dist: float) -> void:
 		var f: Vector3 = e["face"]
 		w["yaw"] = atan2(f.x, f.z)
 		w["want"] = w["yaw"]
-	cone.global_transform = Transform3D(Basis(Vector3.UP, float(w["yaw"])), Vector3(en.global_position.x, (p["o"] as Vector3).y + 0.14, en.global_position.z))
+	cone.global_transform = Transform3D(Basis(Vector3.UP, float(w["yaw"])), Vector3(en.global_position.x, (_surf_h(en.global_position) + 0.3 if w.has("outer") else (p["o"] as Vector3).y + 0.14), en.global_position.z))
 	var k := clampf(float(w["susp"]), 0.0, 1.0)
 	var col := d.alarm_color if bool(e["aggro"]) else d.see_color.lerp(d.doubt_color, minf(1.0, k * 3.0)).lerp(d.alarm_color, clampf(k * 2.0 - 1.0, 0.0, 1.0))
 	(w["mat"] as ShaderMaterial).set_shader_parameter("tint", col)
@@ -1010,7 +1065,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 	if not only.has("free"):
 		return super(only)
 	# одна такая просьба за раз, сначала о ближнем к деревне месте; остальное — другие дела этого жителя
-	var ps := [] if (quests + quest_board).any(func(q: Dictionary) -> bool: return String(q["kind"]) == "free") else _cap_live()
+	var ps := [] if (quests + quest_board).any(func(q: Dictionary) -> bool: return String(q["kind"]) == "free") else _cap_ask()
 	var rest := only.filter(func(k: Variant) -> bool: return String(k) != "free")
 	if ps.is_empty():
 		return call("_new_quest", rest) if not rest.is_empty() else {}
@@ -1053,7 +1108,11 @@ func _quest_on_free(p: Dictionary) -> void:
 func _story_cant(s: StoryStepDef) -> bool:
 	match s.kind:
 		12: return _cap_live().is_empty()
-		7: return s.target == "captured" and _cap_live().is_empty()
+		7:   # такого места на карте нет: деревни, башня или захваченные места выключены
+			if s.target == "captured":
+				return _cap_live().is_empty()
+			return s.target != "" and not surf_marks.any(func(m: Dictionary) -> bool: return String(m["kind"]) == s.target)
+		6: return s.target == "wizard" and not surf_marks.any(func(m: Dictionary) -> bool: return String(m["kind"]) == "wtower")
 		11:
 			var dl: Resource = load("res://config/delivery.tres") if ResourceLoader.exists("res://config/delivery.tres") else null
 			return dl == null or not bool(dl.get("enabled"))

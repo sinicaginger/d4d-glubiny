@@ -876,7 +876,7 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title
 		"captured":
 			var cp: Dictionary = mk["captured"]
-			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title
+			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title + call("_cap_map_note", cp)
 	return ""
 
 # легенда большой карты: только то, что на ней уже встречалось

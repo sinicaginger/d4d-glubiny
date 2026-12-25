@@ -2504,6 +2504,7 @@ func _field_boss_down(e: Dictionary) -> void:
 	var msg := "%s повержен!" % z.boss_title
 	if z.boss_shard:
 		_poi_opened("shard%d" % zi)
+	if z.boss_shard and _wdef().wizard_tower:   # башня выключена — печати открывать нечего
 		msg += "  Осколок печати: %d из %d" % [_shards(), _wdef().shards_needed]
 	for vi in surf_villages.size():
 		if int(surf_villages[vi]["zone"]) == zi:
@@ -2756,7 +2757,7 @@ func _story_event(kind: int, what := "", n := 1) -> void:
 
 func _story_have(s: StoryStepDef) -> int:
 	match s.kind:
-		12: return int(call("_cap_freed"))
+		12: return int(call("_cap_freed_of", s.target)) if s.target != "" else int(call("_cap_freed"))
 		2: return _mat_count(s.target)
 		8: return level
 		9:
@@ -2867,12 +2868,14 @@ func _story_tick(delta: float) -> void:
 			if not sn.is_empty():
 				cells.append(_cell_of(sn["pos"]))
 		5, 6, 7, 9, 12:
-			var mk := "captured" if s.kind == 12 else s.target if s.kind == 7 else ("boss" if s.kind == 9 else ("wtower" if s.target == "wizard" else "cave"))
+			var mk := "captured" if s.kind == 12 else ("captured" if s.target == "heart" else s.target) if s.kind == 7 else ("boss" if s.kind == 9 else ("wtower" if s.target == "wizard" else "cave"))
 			for m: Dictionary in surf_marks:
 				if String(m["kind"]) == mk and not (mk == "boss" and poi_done.has(String(m.get("poi", "")))) \
 						and not (mk == "captured" and poi_done.has(String(m.get("poi", "")))) \
 						and not (mk == "village" and _village_saved(int(m.get("village", -1)))):
 					cells.append(m["cell"])
+			if mk == "captured":
+				cells = call("_cap_story_cells", s, cells)
 		10:
 			for it: Dictionary in interacts:
 				if String(it["kind"]) == "elder" and not _village_saved(int(it.get("village", -1))):
@@ -2883,7 +2886,7 @@ func _story_tick(delta: float) -> void:
 			best = d
 			if s.show_on_map:
 				_story_cell = c
-	if s.kind == 7 and best <= (12.0 if s.target == "captured" else 3.5):
+	if s.kind == 7 and best <= (float(call("_cap_story_near")) if s.target == "captured" or s.target == "heart" else 3.5):
 		story_n = s.count
 	var hv := _story_have(s)
 	if hv != _story_last:

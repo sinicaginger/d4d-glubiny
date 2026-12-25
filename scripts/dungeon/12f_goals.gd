@@ -54,9 +54,13 @@ func _goal_note(m: Dictionary) -> String:
 	var side: String = GOAL_SIDES[posmod(int(round(Vector2(v).angle() / (PI * 0.25))), 8)]
 	var far := "совсем рядом" if d < 50.0 else ("неподалёку" if d < 150.0 else "вдалеке")
 	var t := pool[absi(hash(c)) % pool.size()].replace("{side}", side).replace("{far}", far).replace("{name}", nm)
-	if wd.note_danger != "" and _land_level(c) >= level + 2:
+	if wd.note_danger != "" and _goal_level(m) >= level + 2:
 		t += " " + wd.note_danger
 	return t.substr(0, 1).to_upper() + t.substr(1)
+
+# насколько там опасно: у захваченного места — уровень его охраны
+func _goal_level(m: Dictionary) -> int:
+	return int((m["captured"] as Dictionary)["lvl"]) if m.has("captured") and _path_on() else _land_level(m["cell"])
 
 # о чём заметки сейчас: ближайшие места по силам, сначала разные по виду
 func _goals_pick() -> Array:
@@ -65,7 +69,7 @@ func _goals_pick() -> Array:
 	var all: Array = []
 	for m: Dictionary in surf_marks:
 		var c: Vector2i = m["cell"]
-		var lv := _land_level(c)
+		var lv := _goal_level(m)
 		if lv > level + wd.goals_level_ahead:
 			continue
 		var t := _goal_note(m)

@@ -156,7 +156,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var vn := vel.dot(up)
 	var vabs := absf(vx)
 	var idle := parked or dead or empty or absf(gas) < 0.02
-	var top := d.speed_max / 3.6
+	var top := d.speed_max * boost / 3.6
 	var lost := 0.0
 	if air:
 		# в воздухе летит честно, только чуть слушается руля
@@ -182,7 +182,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		else:
 			var lim := top if gas > 0.0 else d.speed_back / 3.6
 			# тяга почти ровная и спадает к предельной скорости; в гору мотор добавляет, сколько нужно
-			ax = gas * d.power * 3.6 * clampf(1.0 - pow(vabs / lim, 2.0), 0.0, 1.0) * lerpf(0.5, 1.0, minf(1.0, _mu_now)) * (0.25 + 0.75 * hold)
+			ax = gas * d.power * boost * 3.6 * clampf(1.0 - pow(vabs / lim, 2.0), 0.0, 1.0) * lerpf(0.5, 1.0, minf(1.0, _mu_now)) * (0.25 + 0.75 * hold)
 			if gx * gas < 0.0 and vabs < lim:
 				gx *= 1.0 - 0.85 * hold
 			_dip = lerpf(_dip, gas * 0.22 * d.wheelie * clampf(1.0 - vabs / 9.0, 0.0, 1.0), 1.0 - exp(-dt * 6.0))
