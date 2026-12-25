@@ -100,12 +100,11 @@ func _surf_car_spawn() -> void:
 	_legs.clear()
 	_goal = {}
 	if _dlv_on():
+		_post_build(village_cell, -1)   # своя почта и приюты есть и без дальних деревень (world.tres → far_villages)
+		for vi in surf_villages.size():
+			_post_build(surf_villages[vi]["cell"], vi)
 		if not surf_villages.is_empty():
-			_post_build(village_cell, -1)
-			for vi in surf_villages.size():
-				_post_build(surf_villages[vi]["cell"], vi)
-		if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0 and not surf_villages.is_empty():
-			_lost_make(start_cell)
+			_lost_first()
 		for c: Dictionary in cargo_ground:
 			_ground_spawn(c)
 	super()   # куда нести и кто там ждёт — в конце 12i_shelters.gd, когда стоят и приюты
@@ -193,6 +192,11 @@ func _post_build(v: Vector2i, vi: int) -> void:
 	interacts.append({"kind": "post", "pos": who + Vector3(0, 1.0, 0), "vi": vi, "node": lab})
 	_posts.append({"cell": c, "vi": vi, "pos": who})
 
+# самая первая посылка: в деревню, а если дальних деревень нет — в приют (зовёт 12i_shelters.gd, когда приюты стоят)
+func _lost_first() -> void:
+	if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0:
+		_lost_make(start_cell)
+
 func _lost_make(near: Vector2i) -> void:
 	var id := ""
 	for k: String in _dlv_defs:
@@ -202,7 +206,7 @@ func _lost_make(near: Vector2i) -> void:
 		return
 	var want := _dlv().lost_dist / CELL
 	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, Vector2(wild_dir) if wild_now else Vector2.ZERO)
-	var dest := _dlv_dests(near, "village", -9)
+	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -9)
 	if c.x < 0 or dest.is_empty():
 		return
 	var g := _cargo_new(id, dest[0])

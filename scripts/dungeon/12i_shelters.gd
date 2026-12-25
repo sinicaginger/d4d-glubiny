@@ -60,12 +60,16 @@ func _surf_car_spawn() -> void:
 	super()
 	if not _dlv_on():
 		return
-	var defs := _shelter_defs() if _dlv().shelters and not surf_villages.is_empty() else []
+	var defs := _shelter_defs() if _dlv().shelters else []
 	var n := mini(defs.size(), _ak(_dlv().shelter_count))
 	var cells := _ways_get("s", n, _shelter_ok, func() -> Array: return _shelter_cells(n))
 	for i in cells.size():
 		_shelter_build(defs[i], cells[i], SHELTER_VI + i)
 	_way_finds()
+	if surf_villages.is_empty() and not _dlv_lost_made:
+		_lost_first()
+		if _dlv_lost_made:
+			_ground_spawn(cargo_ground[-1])
 	_drops_fill(true)
 	_dlv_aim_all()
 	_goal_box()
