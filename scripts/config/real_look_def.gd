@@ -42,6 +42,9 @@ extends Resource
 @export var birch_tex: Texture2D                            ## кора с метками (порода с bark_marks)
 @export var birch_normal: Texture2D
 @export_range(0.2, 8.0, 0.1) var bark_size := 1.6           ## метров на картинку
+@export_range(0.1, 10.0, 0.05) var bark_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var bark_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var bark_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину
 @export_range(0.0, 1.0, 0.05) var bark_own_color := 0.0     ## 0 — цвет породы (bark), 1 — цвет самой картинки
 @export_range(0.0, 3.0, 0.05) var bark_relief := 1.0        ## сила рельефа
 
@@ -61,15 +64,27 @@ extends Resource
 @export var planks_tex: Texture2D                           ## доски, волокна вдоль картинки
 @export var planks_normal: Texture2D                        ## их рельеф
 @export_range(0.2, 8.0, 0.1) var planks_size := 1.6         ## метров на картинку
+@export_range(0.1, 10.0, 0.05) var planks_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var planks_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var planks_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину
 @export var masonry_tex: Texture2D                          ## каменная кладка
 @export var masonry_normal: Texture2D
 @export_range(0.2, 8.0, 0.1) var masonry_size := 1.8
+@export_range(0.1, 10.0, 0.05) var masonry_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var masonry_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var masonry_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину
 @export var plaster_tex: Texture2D                          ## штукатурка стен
 @export var plaster_normal: Texture2D
 @export_range(0.2, 8.0, 0.1) var plaster_size := 2.5
+@export_range(0.1, 10.0, 0.05) var plaster_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var plaster_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var plaster_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину
 @export var tiles_tex: Texture2D                            ## черепица, верхом к коньку
 @export var tiles_normal: Texture2D
 @export_range(0.2, 8.0, 0.1) var tiles_size := 1.8
+@export_range(0.1, 10.0, 0.05) var tiles_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var tiles_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var tiles_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину
 @export_range(0.0, 1.0, 0.05) var build_own_color := 0.0    ## 0 — цвет постройки, 1 — цвет самой картинки
 @export_range(0.0, 3.0, 0.05) var build_relief := 1.0       ## сила рельефа
 
@@ -85,6 +100,8 @@ func build_size(kind: String) -> float:
 @export var rock_tex: Texture2D                             ## камень, бесшовный
 @export var rock_normal: Texture2D                          ## его рельеф
 @export_range(0.2, 12.0, 0.1) var rock_size := 2.4          ## метров на картинку
+@export_range(0.1, 10.0, 0.05) var rock_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var rock_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
 @export_range(0.0, 1.0, 0.05) var rock_own_color := 0.0     ## 0 — цвет породы камня, 1 — цвет самой картинки
 @export_range(0.0, 3.0, 0.05) var rock_relief := 1.0        ## сила рельефа
 @export_range(0.0, 1.0, 0.05) var rock_dark := 0.45         ## темнее у земли

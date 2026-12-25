@@ -1,14 +1,20 @@
 shader_type spatial;
 // ГЛАДКАЯ ЗЕМЛЯ: трава, дорога, песок и камень на склонах. Настройки — config/ground.tres и группа «Гладкая земля» биомов.
 #include "res://shaders/ground_common.gdshaderinc"
+#include "res://shaders/texture_lay.gdshaderinc"
 // картинки земли и скал — стопками: у каждого биома свой номер слоя (layer_map: r — земля, g — скалы)
 uniform sampler2DArray ground_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray ground_nrm : filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray rock_nrm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D layer_map : filter_nearest, repeat_disable;
-uniform vec4 ground_par[32];   // x — метров на картинку, y — свой цвет картинки, z — 1: луг (пятна), 0: голая земля
-uniform vec4 rock_par[32];
+uniform vec4 ground_par[32];   // x — метров на картинку, y — свой цвет картинки, z — 1: луг (пятна), 0: голая земля, w — вытянута
+uniform vec4 rock_par[32];     // x, y — так же, z — вытянута
+uniform vec4 ground_lay[32];   // поворот и сдвиг картинки, м (texture_lay.gdshaderinc)
+uniform vec4 rock_lay[32];     // то же, сдвиг — в долях картинки
+uniform vec4 road_lay[16];
+uniform vec4 sand_lay = vec4(1.0, 0.0, 0.0, 0.0);
+uniform float sand_stretch = 1.0;
 // картинки дорог — стопкой: слой = вид дороги
 uniform sampler2DArray road_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -20,7 +26,7 @@ uniform float sand_own_color = 0.35;
 uniform vec4 road_col[16];    // rgb — цвет, a — свой цвет картинки
 uniform vec4 road_tints[16];   // a — трещины
 uniform vec4 road_line[16];    // rgb — середина, a — насколько видна разметка
-uniform vec4 road_line2[16];   // rgb — линии по краям
+uniform vec4 road_line2[16];   // rgb — линии по краям, a — вытянута картинка
 uniform vec3 sand_tint : source_color = vec3(1.0);
 uniform vec3 rock_tint : source_color = vec3(1.0);
 uniform sampler2D beach : source_color, filter_linear, repeat_disable;   // цвет берега по биомам
@@ -49,15 +55,26 @@ vec3 tint(vec3 px, vec3 mean, vec3 col, float own) {
 
 vec3 road_layer(int k, vec2 p, vec2 dx, vec2 dy, out vec3 bump) {
 	float size = road_rut_par[k].w;
+	vec4 lay = road_lay[k];
+	float st = road_line2[k].a;
+	p = lay_at(p, lay, st);
+	dx = lay_dir(dx, lay, st);
+	dy = lay_dir(dy, lay, st);
 	vec3 q = vec3(p / size, float(k));
 	bump = bumpy ? textureGrad(road_nrm, q, dx / size, dy / size).xyz * 2.0 - 1.0 : vec3(0.0, 0.0, 1.0);
+	bump.xy = lay_bump(bump.xy, lay * vec4(1.0, -1.0, 1.0, 1.0));
 	return tint(textureGrad(road_tex, q, dx / size, dy / size).rgb, textureLod(road_tex, vec3(0.5, 0.5, float(k)), 12.0).rgb, road_col[k].rgb, road_col[k].a) * road_tints[k].rgb;
 }
 
 // земля биома: слой номер l. dx, dy — производные места: так мипы верны и внутри ветвлений
 vec3 ground_layer(int l, vec2 p, vec2 dx, vec2 dy, vec3 base, float nz, out vec3 bump) {
 	vec4 par = ground_par[l];
+	vec4 lay = ground_lay[l];
 	float f = float(l);
+	vec2 wpos = p;   // пятна луга от картинки не зависят
+	p = lay_at(p, lay, par.w);
+	dx = lay_dir(dx, lay, par.w);
+	dy = lay_dir(dy, lay, par.w);
 	vec2 q = p / par.x;
 	vec3 px = textureGrad(ground_tex, vec3(q, f), dx / par.x, dy / par.x).rgb;
 	if (grass_mix > 0.0 && par.z > 0.5) {
@@ -70,10 +87,11 @@ vec3 ground_layer(int l, vec2 p, vec2 dx, vec2 dy, vec3 base, float nz, out vec3
 	bump = vec3(0.0, 0.0, 1.0);
 	if (bumpy) {
 		bump = textureGrad(ground_nrm, vec3(q, f), dx / par.x, dy / par.x).xyz * 2.0 - 1.0;
+		bump.xy = lay_bump(bump.xy, lay * vec4(1.0, -1.0, 1.0, 1.0));
 	}
 	vec3 mean = textureLod(ground_tex, vec3(0.5, 0.5, f), 12.0).rgb;
 	if (par.z > 0.5) {
-		return tint(px, mean, meadow(p, base), par.y);
+		return tint(px, mean, meadow(wpos, base), par.y);
 	}
 	// голая земля (пустыня, снег): без своей доли цвета от картинки только рябь, иначе снег желтеет
 	return mix(base * px.g / max(mean.g, 0.01), px, max(par.y, 0.0));
@@ -124,13 +142,18 @@ void fragment() {
 			g *= 1.0 - under * (1.0 - smoothstep(0.0, blade_far, distance(CAMERA_POSITION_WORLD.xz, p)));
 		}
 		if (sand > 0.01) {
-			vec3 s = textureGrad(sand_tex, p / sand_size, dx / sand_size, dy / sand_size).rgb;
+			vec2 sp = lay_at(p, sand_lay, sand_stretch) / sand_size;
+			vec2 sdx = lay_dir(dx, sand_lay, sand_stretch) / sand_size;
+			vec2 sdy = lay_dir(dy, sand_lay, sand_stretch) / sand_size;
+			vec3 s = textureGrad(sand_tex, sp, sdx, sdy).rgb;
 			vec3 sc = tint(s, textureLod(sand_tex, vec2(0.5), 12.0).rgb, texture(beach, p / map_m).rgb, sand_own_color) * sand_tint;
 			// мокрая кромка у воды
 			sc *= 1.0 - wet * (1.0 - smoothstep(0.0, 0.35, wp.y - sand_y + 0.6));
 			g = mix(g, sc, sand);
 			if (bumpy) {
-				bump = mix(bump, textureGrad(sand_nrm, p / sand_size, dx / sand_size, dy / sand_size).xyz * 2.0 - 1.0, sand);
+				vec3 sb = textureGrad(sand_nrm, sp, sdx, sdy).xyz * 2.0 - 1.0;
+				sb.xy = lay_bump(sb.xy, sand_lay * vec4(1.0, -1.0, 1.0, 1.0));
+				bump = mix(bump, sb, sand);
 			}
 		}
 		// вид дороги меняется пятнами: место чуть сдвинуто шумом
@@ -175,19 +198,37 @@ void fragment() {
 		float f = float(rl);
 		float size = rock_par[rl].x;
 		// с какой стороны класть картинку — по настоящему наклону грани: иначе на обрывах она растягивается
-		vec3 w = pow(abs(normalize(cross(wdx, wdy))), vec3(4.0));
+		vec3 fn = normalize(cross(wdx, wdy));
+		fn *= dot(fn, n) < 0.0 ? -1.0 : 1.0;
+		vec3 w = pow(abs(fn), vec3(4.0));
 		w /= w.x + w.y + w.z;
 		vec3 q = wp / size;
 		vec3 gx = wdx / size;
 		vec3 gy = wdy / size;
-		vec3 px = textureGrad(rock_tex, vec3(q.zy, f), gx.zy, gy.zy).rgb * w.x + textureGrad(rock_tex, vec3(q.xz, f), gx.xz, gy.xz).rgb * w.y
-			+ textureGrad(rock_tex, vec3(q.xy, f), gx.xy, gy.xy).rgb * w.z;
+		// три стороны: место на картинке и его производные с поворотом, сдвигом и вытянутостью
+		float st = rock_par[rl].z;
+		vec4 lx = lay_wall(rock_lay[rl], fn.x > 0.0 ? -1.0 : 1.0);
+		vec4 ly = rock_lay[rl] * vec4(1.0, 1.0, 1.0, -1.0);   // сверху «вверх» — это на север
+		vec4 lz = lay_wall(rock_lay[rl], fn.z > 0.0 ? 1.0 : -1.0);
+		vec2 ux = lay_at(q.zy, lx, st);
+		vec2 uy = lay_at(q.xz, ly, st);
+		vec2 uz = lay_at(q.xy, lz, st);
+		vec2 uxx = lay_dir(gx.zy, lx, st);
+		vec2 uxy = lay_dir(gy.zy, lx, st);
+		vec2 uyx = lay_dir(gx.xz, ly, st);
+		vec2 uyy = lay_dir(gy.xz, ly, st);
+		vec2 uzx = lay_dir(gx.xy, lz, st);
+		vec2 uzy = lay_dir(gy.xy, lz, st);
+		vec3 px = textureGrad(rock_tex, vec3(ux, f), uxx, uxy).rgb * w.x + textureGrad(rock_tex, vec3(uy, f), uyx, uyy).rgb * w.y
+			+ textureGrad(rock_tex, vec3(uz, f), uzx, uzy).rgb * w.z;
 		vec3 mean = max(textureLod(rock_tex, vec3(0.5, 0.5, f), 12.0).rgb, vec3(0.01));
 		vec3 r;
 		if (rock_big > 0.0) {
 			// тот же камень крупнее; где-то главнее мелкий рисунок, где-то крупный: стена не выглядит обоями
-			vec2 bq = vec2(q.x + q.z, q.y * 1.3) * 0.23;
-			vec3 big = textureGrad(rock_tex, vec3(bq + 0.37, f), vec2(gx.x + gx.z, gx.y * 1.3) * 0.23, vec2(gy.x + gy.z, gy.y * 1.3) * 0.23).rgb;
+			vec4 lb = lay_wall(rock_lay[rl], fn.z > fn.x ? 1.0 : -1.0);
+			vec2 k = vec2(0.23, 0.299);
+			vec2 bq = lay_at(vec2(q.x + q.z, q.y), lb, st) * k;
+			vec3 big = textureGrad(rock_tex, vec3(bq + 0.37, f), lay_dir(vec2(gx.x + gx.z, gx.y), lb, st) * k, lay_dir(vec2(gy.x + gy.z, gy.y), lb, st) * k).rgb;
 			float big_k = smoothstep(0.35, 0.65, texture(noise_t, vec2(q.x + q.z, q.y) * 0.31).r);
 			r = tint(mix(px, big, big_k * min(rock_big * 1.07, 1.0)), mean, bb.rgb, rock_par[rl].y) * mix(vec3(1.0), big / mean, rock_big);
 		} else {
@@ -196,9 +237,9 @@ void fragment() {
 		r *= rock_tint * (1.0 + rock_layers * (texture(noise_t, vec2((q.x + q.z) * 0.06, q.y * 0.7)).r - 0.5));
 		col = mix(col, r, rock);
 		rough = mix(rough, max(rough - 0.07, 0.0), rock);
-		vec3 tx = textureGrad(rock_nrm, vec3(q.zy, f), gx.zy, gy.zy).xyz * 2.0 - 1.0;
-		vec3 ty = textureGrad(rock_nrm, vec3(q.xz, f), gx.xz, gy.xz).xyz * 2.0 - 1.0;
-		vec3 tz = textureGrad(rock_nrm, vec3(q.xy, f), gx.xy, gy.xy).xyz * 2.0 - 1.0;
+		vec2 tx = lay_bump(textureGrad(rock_nrm, vec3(ux, f), uxx, uxy).xy * 2.0 - 1.0, lx);
+		vec2 ty = lay_bump(textureGrad(rock_nrm, vec3(uy, f), uyx, uyy).xy * 2.0 - 1.0, ly);
+		vec2 tz = lay_bump(textureGrad(rock_nrm, vec3(uz, f), uzx, uzy).xy * 2.0 - 1.0, lz);
 		vec3 d = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
 		nn = normalize(nn + d * rock_bumps * rock);
 	}

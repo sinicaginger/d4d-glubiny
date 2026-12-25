@@ -79,6 +79,9 @@ extends Resource
 @export var grass_tex: Texture2D                            ## любая бесшовная картинка
 @export var grass_normal: Texture2D                         ## карта нормалей (неровности), можно пусто
 @export_range(0.2, 50.0, 0.1) var grass_size := 2.6         ## сколько метров занимает одна картинка
+@export_range(0.1, 10.0, 0.05) var grass_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var grass_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var grass_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и на север, в долях её размера: 0.5 — на половину
 @export_range(0.0, 1.0, 0.05) var grass_own_color := 0.35   ## 0 — цвет от биома (grass_color), 1 — цвет самой картинки
 @export var grass_tint := Color(1, 1, 1)                    ## умножается на цвет (белый — без изменений)
 @export_range(0.0, 1.0, 0.05) var grass_mix := 0.45         ## подмешать ту же картинку крупнее и под углом: не видно повтора (0 — картинка как есть)
@@ -87,6 +90,9 @@ extends Resource
 @export var sand_tex: Texture2D
 @export var sand_normal: Texture2D
 @export_range(0.2, 50.0, 0.1) var sand_size := 3.0
+@export_range(0.1, 10.0, 0.05) var sand_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var sand_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var sand_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и на север, в долях её размера: 0.5 — на половину
 @export_range(0.0, 1.0, 0.05) var sand_own_color := 0.35    ## 0 — sand_color из world.tres (или beach_color биома), 1 — цвет картинки
 @export var sand_tint := Color(1, 1, 1)
 @export_range(0.0, 1.0, 0.05) var wet := 0.28               ## у самой воды песок темнее
@@ -96,6 +102,9 @@ extends Resource
 @export var rock_tex: Texture2D
 @export var rock_normal: Texture2D
 @export_range(0.2, 100.0, 0.1) var rock_size := 7.0
+@export_range(0.1, 10.0, 0.05) var rock_stretch := 1.0      ## вытянуть картинку в высоту: 2 — вдвое выше, 0.5 — вдвое ниже
+@export_range(-180.0, 180.0, 1.0) var rock_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов
+@export var rock_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину
 @export_range(0.0, 1.0, 0.05) var rock_own_color := 0.35    ## 0 — cliff_color биома, 1 — цвет картинки
 @export var rock_tint := Color(1, 1, 1)
 @export_range(5.0, 89.0, 1.0) var rock_angle := 44.0        ## склон круче этого — камень вместо травы, градусов

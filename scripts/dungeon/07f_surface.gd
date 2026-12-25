@@ -2958,7 +2958,7 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
+const HOT_LOOK := ["ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
@@ -2982,7 +2982,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
-const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/"]   # здесь есть цвета: перекрасить без постройки
+const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
 # у каждого мира свои (заданы в окне «Новый мир» и лежат в сохранении): правка world.tres меняет их и в текущем мире
 const HOT_OPTS := ["mob_density", "mountains", "cliffs", "sky_islands"]
 var _hot_t := 0.0
@@ -3220,6 +3220,7 @@ func _surf_hot(delta: float, force := false) -> void:
 		_surf_relief_prep()
 		if sg_on:
 			_sg_params()
+		_sw_look()
 		_water_look()
 		_surf_gen += 1
 		_surf_redo.clear()

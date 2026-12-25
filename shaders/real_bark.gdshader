@@ -1,10 +1,13 @@
 shader_type spatial;
 // Кора реалистичных деревьев. COLOR — цвет породы, a — затенение; UV в метрах
 #include "res://shaders/blight.gdshaderinc"
+#include "res://shaders/texture_lay.gdshaderinc"
 varying vec2 bl_xz;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float size = 1.6;
+uniform vec4 lay = vec4(1.0, 0.0, 0.0, 0.0);   // поворот и сдвиг картинки (texture_lay.gdshaderinc)
+uniform float stretch = 1.0;
 uniform float own_color = 0.0;
 uniform float relief = 1.0;
 uniform float wind = 0.5;
@@ -22,11 +25,14 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 uv = UV / size;
+	vec4 l = lay_wall(lay, 1.0);
+	vec2 uv = lay_at(UV / size, l, stretch);
 	vec3 c = texture(tex, uv).rgb;
 	ALBEDO = mix(pow(COLOR.rgb, vec3(2.2)) * c / 0.214, c, own_color) * COLOR.a;
 	ALBEDO = blighted(ALBEDO, bl_xz);
-	NORMAL_MAP = texture(nrm, uv).rgb;
+	vec3 nm = texture(nrm, uv).rgb;
+	nm.xy = lay_bump(nm.xy * 2.0 - 1.0, l * vec4(1.0, -1.0, 1.0, 1.0)) * 0.5 + 0.5;
+	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = relief;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;

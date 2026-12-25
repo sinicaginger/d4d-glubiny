@@ -23,6 +23,26 @@ var _lab_t := 0.0
 var _lab_wait := {}      # изменённый файл → через сколько применить
 var _lab_ready := false
 
+# картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
+func _lab_tex(path: String, nm: String, v: Variant) -> void:
+	var r: Resource
+	match path:
+		SG_CONFIG: r = sg_def
+		RL_CONFIG: r = rl_def
+		SKY_FILE: r = _sw_def()
+		_: r = load(path)
+	for part in nm.split("/").slice(0, -1):
+		r = r.get(part) if r != null else null
+	if r == null or not surface:
+		return
+	r.set(nm.get_file(), v)
+	if path == RL_CONFIG:
+		rl_kit.refresh()
+	elif path == SKY_FILE:
+		_sw_look()
+	elif sg_on and sg_mat != null:
+		_sg_textures()
+
 func _lab_can() -> bool:
 	return CFG.lab_on and OS.has_feature("editor") and not Game.menu_bg
 
