@@ -154,15 +154,22 @@ func _cap_by_path(rng: RandomNumberGenerator) -> bool:
 		k += 1
 	var far := _path_far()
 	var prev := 0.0
+	var spots: Array = []
+	var got: Array = []
 	for i in order.size():
 		var d: CapturedDef = order[i][0]
 		var want := lerpf(far.x, far.y, float(i) / maxf(1.0, float(order.size() - 1)))
-		var c := _path_spot(d, want, prev, rng)
+		var c := _path_spot(d, want, prev, spots, rng)
 		if c.x < 0:
 			push_warning("Путь вышек: для места «%s» не нашлось земли" % d.title)
 			continue
 		prev = Vector2(c - village_cell).length() * CELL
-		_cap_make(d, c, int(order[i][1]))
+		spots.append(c)
+		got.append(order[i])
+	# на тесной карте место могло найтись только ближе прежнего: порядок всё равно идёт от деревни к краю
+	spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - village_cell).length_squared() < (b - village_cell).length_squared())
+	for i in spots.size():
+		_cap_make(got[i][0], spots[i], int(got[i][1]))
 	_trial_keep.clear()   # деревьев ещё нет: преграды на пути потом посчитаются заново
 	var h := _heart_def()
 	if h != null and final_cell.x >= 0:
@@ -170,31 +177,29 @@ func _cap_by_path(rng: RandomNumberGenerator) -> bool:
 	return true
 
 # клетка для места: примерно в want метрах от деревни и не ближе прежнего (prev)
-func _path_spot(d: CapturedDef, want: float, prev: float, rng: RandomNumberGenerator) -> Vector2i:
+func _path_spot(d: CapturedDef, want: float, prev: float, spots: Array, rng: RandomNumberGenerator) -> Vector2i:
 	var tp := _path()
 	var busy: Array = _busy_cells()
 	for cv: Dictionary in surf_caves:
 		busy.append(cv["cell"])
-	var others: Array = []
-	for m: Dictionary in captured_places:
-		others.append(m["cell"])
+	var others := spots.duplicate()
 	if final_cell.x >= 0:
 		others.append(final_cell)
 	var top := INF if final_cell.x < 0 else Vector2(final_cell - village_cell).length() * CELL - 10.0
 	var apart := clampf(_path_edge() * 0.32, 70.0, 220.0) / CELL
 	var lim := CAP_R + 6
-	for step: Array in [[1.0, 1.0, 9.0], [2.0, 0.75, 9.0], [4.0, 0.55, 12.0], [8.0, 0.4, 18.0]]:   # [разброс, просторность, неровность]
+	for step: Array in [[1.0, 1.0, 9.0], [2.0, 0.75, 9.0], [4.0, 0.55, 12.0], [8.0, 0.4, 18.0], [16.0, 0.3, 30.0]]:   # [разброс, просторность, неровность]
 		var best := Vector2i(-1, -1)
 		var bd := INF
 		var found := 0
 		for t in 1200:
 			var r := want + tp.spread * float(step[0]) * rng.randf_range(-1.0, 1.0)
-			if r > top or r < prev * (1.0 if float(step[0]) < 8.0 else 0.85) or r < _path_far().x * 0.8:
+			if r > top or r < prev * (1.0 if float(step[0]) < 8.0 else 0.85 if float(step[0]) < 16.0 else 0.0) or r < _path_far().x * 0.8:
 				continue
 			var c := village_cell + Vector2i((Vector2.from_angle(rng.randf() * TAU) * r / CELL).round())
-			if not _path_inside(c, lim) or not _reach(c) or not _surf_far(c, busy, 24.0) or not _surf_far(c, others, apart * float(step[1])):
+			if not _path_inside(c, lim) or not _reach(c) or not _surf_far(c, busy, 24.0 if float(step[0]) < 16.0 else CAP_R + 6.0) or not _surf_far(c, others, maxf(float(CAP_R) * 2.0 + 8.0, apart * float(step[1]))):
 				continue
-			if wild_cell.x >= 0 and Vector2(c - wild_cell).length() * CELL < _path_far().x * 0.6:   # и не рядом с тем, где герой появляется
+			if wild_cell.x >= 0 and Vector2(c - wild_cell).length() * CELL < _path_far().x * (0.6 if float(step[0]) < 8.0 else 0.35):   # и не рядом с тем, где герой появляется
 				continue
 			var rough := _path_rough(c, CAP_R + 2)
 			if rough > float(step[2]):
@@ -203,9 +208,9 @@ func _path_spot(d: CapturedDef, want: float, prev: float, rng: RandomNumberGener
 			var sc := rough + absf(r - want) / tp.spread
 			if off < INF and _wdef().captured_by_highway:   # вышку видно с дороги — или, наоборот, до неё надо идти
 				sc += (1.0 - d.away) * clampf((off - 32.0) * 0.4, 0.0, 6.0) - d.away * clampf(off * 0.06, 0.0, 9.0)
-			if captured_places.is_empty() and _path_in_view(c, d.tower_height):   # первую вышку прячем за холмом, если он есть
+			if spots.is_empty() and _path_in_view(c, d.tower_height):   # первую вышку прячем за холмом, если он есть
 				sc += 6.0
-			sc -= minf(3.0, float(int(_way_trial(village_cell, c)["n"]))) * (1.5 if captured_places.is_empty() else 0.4)   # по дороге есть что одолеть
+			sc -= minf(3.0, float(int(_way_trial(village_cell, c)["n"]))) * (1.5 if spots.is_empty() else 0.4)   # по дороге есть что одолеть
 			sc -= d.high * clampf((_fh(c) - _wdef().water_level) * 0.35, 0.0, 12.0)
 			found += 1
 			if sc < bd:
