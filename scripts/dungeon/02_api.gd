@@ -328,16 +328,23 @@ func _coast_lower() -> void:
 func _coast_smooth(_o: PackedFloat32Array, _src: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass
 
-func _coast_water() -> Material:
-	return null
-
-func _coast_look() -> void:
-	pass
-
 func _coast_reach() -> void:
 	pass
 
-func _coast_fog(_e: Environment) -> void:
+# вид воды: озёра и океан → 07f3_water.gd
+func _water_mat() -> Material:
+	return null
+
+func _water_def() -> WaterDef:
+	return null
+
+func _water_look() -> void:
+	pass
+
+func _water_tick(_delta: float) -> void:
+	pass
+
+func _water_fog(_e: Environment) -> void:
 	pass
 
 # гладкая земля → 07g_smooth_ground.gd

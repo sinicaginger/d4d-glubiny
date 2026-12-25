@@ -3,12 +3,11 @@ extends "res://scripts/dungeon/07f_surface.gd"
 # Настройки — config/world.tres → «Край мира: пляж и океан»; песок и пальмы — биом config/surface_biomes/beach.tres.
 # От стены мира внутрь: океан (ocean_width) → пляж (beach_width) → полоса, где земля переходит в обычную (beach_blend).
 # coast_s — сколько метров от линии берега вглубь земли (минус — океан); считается один раз на мир, дальше все берут оттуда.
+# Как выглядит сама вода — config/water.tres (07f3_water.gd).
 # Своё зерно (не gen_rng): с выключенной галочкой мир ровно прежний.
 
 const COAST_FAR := 1.0e6    # клетка далеко от берега
 var _coast_k := 1.0         # на маленьких картах полосы у́же
-var _coast_mat: ShaderMaterial
-var _coast_nrm: ImageTexture
 
 func _coast_on() -> bool:
 	return _wdef().ocean and not Game.menu_bg and try_biome == null
@@ -143,61 +142,6 @@ func _coast_reach() -> void:
 	for i in coast_s.size():
 		if coast_s[i] < bw:
 			surf_reach[i] = 0
-
-# ───── ВОДА ─────
-
-# одна вода на весь мир: озёра выглядят как раньше, а у берегов океана — мелководье, прибой и глубина
-func _coast_water() -> Material:
-	if _coast_mat == null:
-		_coast_mat = ShaderMaterial.new()
-		_coast_mat.shader = load("res://shaders/ocean.gdshader")
-		var fn := FastNoiseLite.new()
-		fn.seed = 9
-		fn.frequency = 0.02
-		fn.fractal_octaves = 3
-		var im := fn.get_seamless_image(256, 256)
-		im.convert(Image.FORMAT_RGBA8)
-		var bump := im.duplicate() as Image
-		bump.bump_map_to_normal_map(6.0)
-		for y in 256:   # рельеф ряби — в rgb, сама высота — в a (рвёт пену)
-			for x in 256:
-				var c := bump.get_pixel(x, y)
-				c.a = im.get_pixel(x, y).r
-				bump.set_pixel(x, y, c)
-		bump.generate_mipmaps()
-		_coast_nrm = ImageTexture.create_from_image(bump)
-		_coast_mat.set_shader_parameter("waves_t", _coast_nrm)
-	var data := PackedFloat32Array()
-	data.resize(MAP_W * MAP_H * 2)
-	var bw := _wdef().beach_width * _coast_k
-	for i in MAP_W * MAP_H:
-		data[i * 2] = floor_h[i]
-		data[i * 2 + 1] = 1.0 - smoothstep(bw * 0.5, bw, coast_s[i])   # 1 — океан, 0 — озеро
-	var img := Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGF, data.to_byte_array())
-	img.convert(Image.FORMAT_RGH)
-	_coast_mat.set_shader_parameter("ground", ImageTexture.create_from_image(img))
-	_coast_mat.set_shader_parameter("map_m", float(MAP_W) * CELL)
-	_coast_look()
-	return _coast_mat
-
-# цвета и волны: зовётся и при правке world.tres на ходу
-func _coast_look() -> void:
-	if _coast_mat == null:
-		return
-	var wd := _wdef()
-	for key: String in ["water_level", "water_color", "ocean_shallow", "ocean_color", "ocean_waves", "ocean_wave_size", "ocean_speed", "ocean_foam", "ocean_foam_color", "ocean_haze"]:
-		_coast_mat.set_shader_parameter(key, wd.get(key))
-	_coast_mat.set_shader_parameter("bottom", wd.water_level - wd.ocean_depth)
-	_coast_mat.set_shader_parameter("swash", wd.ocean_surf * wd.beach_rise / maxf(wd.beach_width * _coast_k, 1.0))   # метры по песку → метры высоты
-
-# дымка на воде — своя (настройки из окружения): общая при density > 1 вычитает солнечный блик, и на горизонте выходило тёмное пятно.
-# Зовётся из _hill_fog 5 раз в секунду
-func _coast_fog(e: Environment) -> void:
-	if _coast_mat == null or not _coast_on():
-		return
-	_coast_mat.set_shader_parameter("fog_col", e.fog_light_color)
-	_coast_mat.set_shader_parameter("fog_par", Vector4(e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_density if e.fog_enabled else 0.0))
-	_coast_mat.set_shader_parameter("fog_energy", e.fog_light_energy)
 
 # ───── У КРАЯ ─────
 
