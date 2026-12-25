@@ -10,13 +10,16 @@ extends "res://scripts/dungeon/07f4_fire.gd"
 
 const SG_CONFIG := "res://config/ground.tres"
 const SG_TILE := 8.0                 # сторона плитки травы, м
-const SG_PARTS := [1.0, 0.7, 0.45, 0.3, 0.2, 0.14, 0.1]   # меши плитки: доля травинок (вдали остальные всё равно не видны)
+const SG_PARTS := [1.0, 0.84, 0.7, 0.58, 0.48, 0.4, 0.33, 0.27, 0.22, 0.18, 0.15, 0.12, 0.1]   # меши плитки: доля травинок (вдали остальные всё равно не видны)
+const SG_STEP := 2.0                 # как часто переставлять плитки, м пути камеры
 const SG_FLOWERS := 2.0              # цветов на м² самое большее
 const SG_LAYERS := 32                # разных текстур земли (и скал) самое большее — столько мест в шейдере
 
 var sg_def: GroundLookDef
 var _sg_blade_mat: ShaderMaterial
 var _sg_meshes: Array[ArrayMesh] = []
+var _sg_live := {}                   # плитка → растёт ли на ней хоть что-то
+var _sg_lush := PackedByteArray()    # биом → есть ли в нём травинки или цветы
 var _sg_tiles := {}                  # плитка → MeshInstance3D
 var _sg_pc := Vector2i(-9999, -9999)
 var _sg_root: Node3D
@@ -89,6 +92,7 @@ func _sg_drop() -> void:
 		_sg_root.queue_free()
 	_sg_root = null
 	_sg_tiles.clear()
+	_sg_live.clear()
 	_sg_pc = Vector2i(-9999, -9999)
 
 # ───── КАРТЫ ДЛЯ ВИДЕОКАРТЫ ─────
@@ -229,7 +233,10 @@ func _sg_params() -> void:
 	var rt: Array[Texture2D] = [d.rock_tex]
 	var rn: Array[Texture2D] = [d.rock_normal]
 	var rp := PackedVector4Array([Vector4(d.rock_size, d.rock_own_color, 0, 0)])
+	_sg_live.clear()
+	_sg_lush.clear()
 	for x: SurfaceBiomeDef in _surf_biomes():
+		_sg_lush.append(int(_sg_blades(x) > 0.005))   # без травинок шейдер не ставит и цветы
 		ca.append(Color(x.grass_color, _sg_blades(x)).to_abgr32())
 		cb.append(Color(x.cliff_color, clampf(x.flowers * 5.5, 0.0, 1.0)).to_abgr32())   # flowers — доля мест 0.3×0.3 м
 		cs.append(Color(x.beach_color if x.beach_color.a > 0.0 else wd.sand_color, 1.0).to_abgr32())   # берег: свой у биома или общий
@@ -480,7 +487,7 @@ func _sg_build_meshes(force := false) -> void:
 					uv.append(Vector2(pt.x, 0))
 					uv2.append(rank)
 				ix.append_array([q, q + 1, q + 2, q + 1, q + 3, q + 2])
-			elif float(SG_PARTS[k]) > 0.5:
+			elif float(SG_PARTS[k]) > 0.45:
 				# вблизи травинка гнётся: два колена
 				for pt: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 0.5), Vector2(1, 0.5), Vector2(0, 1)]:
 					v.append(Vector3(x, pt.y, z))
@@ -562,7 +569,7 @@ func _sg_tick(delta: float) -> void:
 	_sg_blade_mat.set_shader_parameter("hero", player.global_position)
 	var cp := cam.global_position
 	_sg_blade_mat.set_shader_parameter("eye", cp)
-	var pc := Vector2i(int(floor(cp.x / (SG_TILE * 0.5))), int(floor(cp.z / (SG_TILE * 0.5))))
+	var pc := Vector2i(int(floor(cp.x / SG_STEP)), int(floor(cp.z / SG_STEP)))
 	if pc == _sg_pc:
 		return
 	_sg_pc = pc
@@ -577,8 +584,8 @@ func _sg_tick(delta: float) -> void:
 			for x in range(maxi(0, t0.x - r), mini(last, t0.x + r + 1)):
 				var o := Vector2(x, y) * SG_TILE
 				var near := Vector2(maxf(0.0, maxf(o.x - c.x, c.x - o.x - SG_TILE)), maxf(0.0, maxf(o.y - c.y, c.y - o.y - SG_TILE))).length()
-				near = maxf(0.0, near - SG_TILE * 0.75)   # запас: до следующей проверки камера успеет подойти
-				if near < far:
+				near = maxf(0.0, near - SG_STEP * 1.5)   # запас: до следующей проверки камера успеет подойти
+				if near < far and _sg_grows(Vector2i(x, y)):
 					want[Vector2i(x, y)] = _sg_part(near)
 	var free: Array[MeshInstance3D] = []
 	for t: Vector2i in _sg_tiles.keys():
@@ -602,6 +609,32 @@ func _sg_tick(delta: float) -> void:
 			mi.mesh = ms
 	for mi in free:
 		mi.queue_free()
+
+# растёт ли на плитке хоть что-нибудь: под водой, на пляже и на голой земле рисовать нечего (те же условия, что в шейдере)
+func _sg_grows(t: Vector2i) -> bool:
+	if not _sg_live.has(t):
+		_sg_live[t] = _sg_grows_at(t)
+	return _sg_live[t]
+
+func _sg_grows_at(t: Vector2i) -> bool:
+	var n := int(SG_TILE / CELL)
+	var lush := false
+	for y in range(maxi(0, t.y * n - 1), mini(MAP_H, (t.y + 1) * n + 2)):
+		for x in range(maxi(0, t.x * n - 1), mini(MAP_W, (t.x + 1) * n + 2)):
+			if _sg_lush[mini(surf_bmap[y * MAP_W + x], _sg_lush.size() - 1)] != 0:
+				lush = true
+				break
+		if lush:
+			break
+	if not lush:
+		return false
+	var low := _wdef().water_level + _wdef().beach_height + 0.1
+	var k := int(SG_TILE / HM_RES)
+	for j in range(t.y * k - 1, (t.y + 1) * k + 2):
+		for i in range(t.x * k - 1, (t.x + 1) * k + 2):
+			if surf_hm[clampi(j, 0, surf_hn - 1) * surf_hn + clampi(i, 0, surf_hn - 1)] > low:
+				return true
+	return false
 
 # коробка плитки по высотам земли: по ней движок отбрасывает плитки за кадром
 func _sg_box(t: Vector2i) -> AABB:

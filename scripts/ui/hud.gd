@@ -11,7 +11,21 @@ extends Control
 ## белая рамка поверх полосок здоровья, сил и маны — как у опыта (рамка берётся из темы: ProgressBar → background)
 @export var bar_outline := true
 
+# Стекло портрета размывает то, что под ним. Без этого узла движок каждый кадр копирует и размывает ради него весь экран,
+# с ним — только угол вокруг портрета. Портрет — единственное стекло в этом слое
+func _glass_copy() -> void:
+	var box := $PortraitBox as Control
+	var bc := BackBufferCopy.new()
+	bc.name = "PortraitBack"
+	bc.copy_mode = BackBufferCopy.COPY_MODE_RECT
+	add_child(bc)
+	move_child(bc, box.get_index())
+	var fit := func() -> void: bc.rect = box.get_rect().grow(32.0)
+	box.item_rect_changed.connect(fit)
+	fit.call()
+
 func _ready() -> void:
+	_glass_copy()
 	if bar_outline:
 		for bar: ProgressBar in [%Health, %Stamina, %Mana, %Xp]:
 			var bg := bar.get_theme_stylebox("background") as StyleBoxFlat

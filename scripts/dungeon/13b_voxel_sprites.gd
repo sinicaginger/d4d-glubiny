@@ -287,6 +287,14 @@ func _vs_vox_mesh(path: String, want_h: float, flip: bool) -> ArrayMesh:
 		cols[(y * h + (h - 1 - z)) * w + x] = pal[(ci - 1) & 255]
 	return _vs_grid_mesh(w, h, d, cols, want_h / float(h), flip)
 
+# далёкие и спрятанные ничего не показывают: каждый кадр обходим только те, что рядом (_vs_near), а весь список —
+# четыре раза в секунду, при новом спрайте и при телепорте
+const VS_SEE := 80.0        # дальше — за туманом
+var _vs_near: Array[Sprite3D] = []
+var _vs_ms := -1000
+var _vs_n := -1
+var _vs_at := Vector3.INF
+
 func _vs_update() -> void:
 	var mode := _vs_mode()
 	if mode == 0 or cam == null:
@@ -301,21 +309,29 @@ func _vs_update() -> void:
 	var cp := cam.global_position
 	if _vs_tex.size() > _vs_list.size() * 2 + 200:
 		_vs_tex.clear()   # записи об удалённых спрайтах; сетки пересоберутся из кэша
+	var all := _vs_n != _vs_list.size() or Time.get_ticks_msec() - _vs_ms > 250 or cp.distance_squared_to(_vs_at) > 64.0
+	if all:
+		_vs_ms = Time.get_ticks_msec()
+		_vs_at = cp
+		_vs_near.clear()
+	var list := _vs_list if all else _vs_near
 	var i := 0
-	while i < _vs_list.size():
-		var s := _vs_list[i]
+	while i < list.size():
+		var s := list[i]
 		if not is_instance_valid(s) or not s.is_inside_tree():
-			_vs_list.remove_at(i)
+			list.remove_at(i)
 			continue
 		i += 1
 		if s.has_meta("no_vs"):
 			var vx := s.get_node_or_null("Vox")
 			if vx != null:
 				vx.queue_free()
-			_vs_list.remove_at(i - 1)
+			list.remove_at(i - 1)
 			i -= 1
 			continue
 		var hand := s.has_meta("vs_hand")
+		if all and (hand or cp.distance_squared_to(s.global_position) < (VS_SEE + 25.0) * (VS_SEE + 25.0)):
+			_vs_near.append(s)
 		if not hand and not s.is_visible_in_tree():
 			continue   # спрятан (далёкий враг) — не пересчитываем
 		var mi := s.get_node_or_null("Vox") as MeshInstance3D
@@ -330,7 +346,7 @@ func _vs_update() -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			s.set_meta("vs_yaw", NAN)
 		if not hand:
-			var far := cp.distance_squared_to(s.global_position) > 6400.0   # 80 м: за туманом
+			var far := cp.distance_squared_to(s.global_position) > VS_SEE * VS_SEE
 			if mi.visible == far:
 				mi.visible = not far
 			if far:
@@ -370,6 +386,8 @@ func _vs_update() -> void:
 			var pitch := atan2(to.y, Vector2(to.x, to.z).length()) * CFG.sprite_tilt_amount
 			bs = bs * Basis(Vector3.RIGHT, -pitch)
 		mi.global_transform = Transform3D(bs.scaled(gb.get_scale() * sc), pos)
+	if all:
+		_vs_n = _vs_list.size()
 
 # ── «Всё в пикселях» (game_config pixel_view): модели → пиксельные картинки со всех сторон (PixelView) ──
 var _pv_t := 0.0
