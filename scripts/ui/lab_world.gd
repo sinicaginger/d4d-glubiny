@@ -87,9 +87,12 @@ var _file := ""
 var _find := ""
 var _like := ""                 # с какого биома делать новый
 var _tex := GROUND + "|rock"      # какую картинку крутим: файл|начало имён полей
+var _sky_file := ""              # чьё небо крутим на странице «★ Небо и туман биомов»
+var _sky_ph := "day"            # и в какое время суток
 var _hour: HSlider             # «который час» на странице «★ Что включено»
 var _undo: Array = []           # прежние тексты файлов: [{путь: текст}, …], последняя запись — в конце
 var _pages: OptionButton
+var _find_box: LineEdit
 var _files: OptionButton
 var _copy: Button
 var _head: Label
@@ -104,7 +107,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -132,6 +135,7 @@ func setup() -> void:
 		_find = t.strip_edges().to_lower()
 		fill())
 	h.add_child(f)
+	_find_box = f
 	o.item_selected.connect(func(i: int) -> void:
 		_topic = i
 		_file = ""
@@ -186,11 +190,13 @@ func fill() -> void:
 	ui._wipe(_rows)
 	var t: Array = _topics[_topic]
 	var list: bool = t[2] == "list"
-	var dir: bool = String(t[1]).ends_with("/") and _find == "" and not list
+	var dir: bool = String(t[1]).ends_with("/") and _find == "" and not list and t[2] != "sky"
 	_files.get_parent().visible = dir
 	_head.text = ""
 	if g.try_biome != null:
 		_rows.add_child(_try_bar())
+	if g.sky_show != null and (_find != "" or t[2] != "sky"):
+		g._sky_preview(null)   # ушли со страницы неба — вернуть настоящее
 	if _find != "":
 		_fill_find()
 	elif _topic == 0:
@@ -213,9 +219,12 @@ func fill() -> void:
 		_fill_sets()
 	elif t[2] == "tex":
 		_fill_tex()
+	elif t[2] == "sky":
+		_fill_sky()
 	elif dir:
 		if t[1] == BIOMES:
 			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
+			_rows.add_child(ui._button("Небо и туман: рассвет, день, закат, ночь →", func() -> void: _open_sky(_file)))
 		_fill_files(t[1])
 		_fill_file(_file, "")
 	else:
@@ -271,6 +280,8 @@ func _clock() -> Control:
 
 # часы идут и при открытом пульте, если бой не на паузе
 func _process(_delta: float) -> void:
+	if g.sky_show != null and not is_visible_in_tree():
+		g._sky_preview(null)   # пульт закрыли — небо снова настоящее
 	if is_instance_valid(_hour) and _hour.is_visible_in_tree() and absf(_hour.value - g.day_time * 24.0) > 0.25:
 		_hour.set_value_no_signal(g.day_time * 24.0)
 		(_hour.get_meta("tell") as Callable).call()
@@ -423,6 +434,107 @@ func _biome_row(it: Array, part: float) -> Control:
 	info.text = ", ".join(facts)
 	return vb
 
+# ───── небо и туман: каждому биому — своё в каждое время суток ─────
+
+func _open_sky(path: String) -> void:
+	_sky_file = path
+	_open(_topics.find_custom(func(t: Array) -> bool: return t[2] == "sky"), "")
+
+func _sky_hour(ph: String) -> float:
+	var dc: DayCycleDef = g._cycle()
+	return {"dawn": dc.dawn * 24.0, "day": 12.0, "dusk": dc.dusk * 24.0, "night": 0.0}[ph]
+
+func _fill_sky() -> void:
+	_head.text = "Выбери биом и время суток: небо вокруг сразу станет таким. Крути и смотри, потом «Записать»."
+	if not g.surface:
+		_rows.add_child(ui._note("Ты в пещере: небо будет видно, когда выйдешь."))
+	var list := _biome_list()
+	var here: SurfaceBiomeDef = g._surf_biome_at(g._cell_of(g.player.global_position)) if g.surface else null
+	var it: Array = []
+	for b: Array in list:
+		if b[0] == _sky_file or (_sky_file == "" and b[2] == here):
+			it = b
+	if it.is_empty():
+		it = list[0]
+	_sky_file = it[0]
+	var path: String = it[0]
+	var bio: SurfaceBiomeDef = it[2]
+	var pre := "" if it[1] == "enabled" else "biome/"
+	var o := _options()
+	o.focus_mode = Control.FOCUS_NONE
+	for b: Array in list:
+		o.add_item(_title(b[0]) + ("" if val(b[0], b[1]) else "   (нет в мире)"))
+		if b == it:
+			o.selected = o.item_count - 1
+	o.item_selected.connect(func(i: int) -> void:
+		_sky_file = list[i][0]
+		fill())
+	_rows.add_child(o)
+	var h := HBoxContainer.new()
+	_rows.add_child(h)
+	for ph: String in SurfaceBiomeDef.SKY_PHASES:
+		var b: Button = ui._button(SurfaceBiomeDef.SKY_PHASES[ph] + (" ✓" if val(path, pre + ph + "_own") else ""), func() -> void:
+			_sky_ph = ph
+			fill())
+		b.toggle_mode = true
+		b.set_pressed_no_signal(ph == _sky_ph)
+		b.tooltip_text = "✓ — у биома в это время своё небо"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	g._sky_preview(bio, _sky_hour(_sky_ph))
+	if here != null and here != bio:
+		_rows.add_child(ui._note("Небо показано от «%s», а земля вокруг — «%s». Увидеть вместе: «★ Биомы» → «Попробовать»." % [bio.title, here.title]))
+	var own := pre + _sky_ph + "_own"
+	var on: bool = val(path, own)
+	var c: CheckBox = ui._check("Своё небо и туман: %s" % String(SurfaceBiomeDef.SKY_PHASES[_sky_ph]).to_lower(), on, func(v: bool) -> void:
+		if v and _sky_untouched(path, pre):
+			_sky_take(path, pre, bio)
+		put(path, own, v)
+		fill())
+	c.modulate = Color(1.0, 0.85, 0.45) if pend.has(path) and (pend[path] as Dictionary).has(own) else Color.WHITE
+	_rows.add_child(c)
+	if on:
+		_sky_rows(path, pre, "Небо", ["sky_top", "sky_horizon", "ground_horizon", "ground_bottom", "sky_energy", "stars", "milky_way", "cloud_alpha", "cloud_tint"])
+		_sky_rows(path, pre, "Туман", ["fog_color", "fog_amount", "fog_far", "fog_sky_affect"])
+		_rows.add_child(ui._button("Начать заново от общего неба", func() -> void:
+			put(path, own, false)
+			_sky_take(path, pre, bio)
+			put(path, own, true)
+			fill()))
+	else:
+		_rows.add_child(ui._note("Сейчас здесь общее небо со страницы «Сутки и небо» с оттенками ниже. Отметь галочку — появятся все цвета, и начнёшь с того, что видишь."))
+		_rows.add_child(ui._label("Оттенки поверх общего неба", 17))
+		for nm in ["sky_tint", "fog_tint", "fog_density_mul"]:
+			_rows.add_child(_row(path, _prop(path, pre + nm)))
+	_rows.add_child(ui._label("Свет биома, весь день и всю ночь", 17))
+	for nm in ["light_tint", "light_mul"]:
+		_rows.add_child(_row(path, _prop(path, pre + nm)))
+
+func _sky_rows(path: String, pre: String, ttl: String, names: Array) -> void:
+	_rows.add_child(ui._label(ttl, 17))
+	for nm: String in names:
+		_rows.add_child(_row(path, _prop(path, "%s%s_%s" % [pre, _sky_ph, nm])))
+
+# своих цветов в это время ещё никто не выбирал
+func _sky_untouched(path: String, pre: String) -> bool:
+	return SurfaceBiomeDef.SKY_KEYS.keys().all(func(nm: String) -> bool:
+		var full := "%s%s_%s" % [pre, _sky_ph, nm]
+		return _same(val(path, full), _prop(path, full)["def"]))
+
+# начать с того, что видно без своих цветов: общее небо с оттенками биома
+func _sky_take(path: String, pre: String, bio: SurfaceBiomeDef) -> void:
+	var was: bool = bio.get(_sky_ph + "_own")
+	bio.set(_sky_ph + "_own", false)
+	var v: Dictionary = g._sky_look(_sky_ph, bio, bio) if g.surface else {}
+	bio.set(_sky_ph + "_own", was)
+	for nm: String in SurfaceBiomeDef.SKY_KEYS:
+		if v.has(SurfaceBiomeDef.SKY_KEYS[nm]):
+			put(path, "%s%s_%s" % [pre, _sky_ph, nm], 0.0 if nm == "fog_far" else v[SurfaceBiomeDef.SKY_KEYS[nm]])
+
+# правка неба, тумана или света биома: видна сразу
+func _is_sky(path: String, nm: String) -> bool:
+	return (path.begins_with(BIOMES) or nm.begins_with("biome/")) and SurfaceBiomeDef.sky_field(nm.get_file())
+
 # ───── текстуры: размер и расположение ─────
 
 # все картинки поверхностей: [название, файл, начало имён полей, поле картинки]
@@ -553,6 +665,8 @@ func _fill_file(path: String, group: String) -> void:
 	for p: Dictionary in _all(path):
 		if group != "" and p["top"] != group:
 			continue
+		if _is_sky(path, p["name"]) and SurfaceBiomeDef.sky_phase(String(p["name"]).get_file()) != "":
+			continue   # на своей странице: «★ Небо и туман биомов»
 		var gt: String = p["group"]
 		if gt != grp:
 			grp = gt
@@ -579,6 +693,7 @@ func _story_note(path: String) -> String:
 
 func _fill_find() -> void:
 	var n := 0
+	var sky := false
 	_head.text = "Ищу «%s» во всех настройках" % _find
 	var paths: Array[String] = [W, GC]
 	for pg: Array in PAGES:
@@ -590,6 +705,15 @@ func _fill_find() -> void:
 		var head := false
 		for p: Dictionary in _all(path):
 			if not (String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"])).to_lower().contains(_find):
+				continue
+			if _is_sky(path, p["name"]) and SurfaceBiomeDef.sky_phase(String(p["name"]).get_file()) != "":
+				if not sky:   # их больше полусотни у каждого биома: одна кнопка вместо всех
+					sky = true
+					n += 1
+					_rows.add_child(ui._button("Небо и туман биомов по времени суток →", func() -> void:
+						_find = ""
+						_find_box.text = ""
+						_open_sky(_sky_file)))
 				continue
 			if not head:
 				head = true
@@ -667,13 +791,15 @@ func put(path: String, nm: String, v: Variant) -> void:
 		pend[path][nm] = v
 	if _is_tex(path, nm):
 		g._lab_tex(path, nm, v)   # видно сразу, ещё до записи
+	elif _is_sky(path, nm):
+		g._lab_sky(path, nm, v)
 	if path == DAY and nm == "hold_time" and v == true:
 		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
 	if path == DAY and is_instance_valid(_hour):
 		(_hour.get_meta("tell") as Callable).call()
 	count()
 
-# забыть незаписанное; картинки, которые уже показаны по-новому, вернуть
+# забыть незаписанное; картинки и небо, которые уже показаны по-новому, вернуть
 func _forget() -> void:
 	var was := pend
 	pend = {}
@@ -681,6 +807,8 @@ func _forget() -> void:
 		for nm: String in was[path]:
 			if _is_tex(path, nm):
 				g._lab_tex(path, nm, _file_val(path, nm))
+			elif _is_sky(path, nm):
+				g._lab_sky(path, nm, _file_val(path, nm))
 
 func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):
@@ -757,6 +885,8 @@ func when(path: String, p: Dictionary) -> String:
 		return "world"
 	if path == W and NEW_HERO.has(nm):
 		return "hero"
+	if _is_sky(path, p["name"]):
+		return "live"
 	for f: String in RESTART_FILES:
 		if path.begins_with(f):
 			return "restart"

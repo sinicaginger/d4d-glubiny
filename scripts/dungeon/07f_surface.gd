@@ -1013,9 +1013,8 @@ func _mount_roads_mark() -> void:
 
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
 # Зовётся из _day_tick 5 раз в секунду
-func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
-	# world.tres → view_far: дымка начинается дальше обычного
-	var far0 := maxf(far00, _wdef().view_far)
+# far0 — где туман закрывает всё: у биома своё или общее (12b_world.gd → _sky_look)
+func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
 	if e.fog_depth_end != far0:
 		e.fog_depth_end = far0
 	if hill_r <= 0.0:
@@ -2998,19 +2997,22 @@ func _hot_mtime(path: String) -> String:
 	return FileAccess.get_md5(ProjectSettings.globalize_path(path))
 
 # всё, кроме «косметики», в одну строку — чтобы понять, нужен ли рельеф заново
-func _hot_sig(r: Resource) -> String:
+# full — вместе с «косметикой», без одного неба: так видно, что мир не нужно даже перекрашивать
+func _hot_sig(r: Resource, full := false) -> String:
 	var out := ""
 	for p: Dictionary in r.get_property_list():
 		var nm := String(p["name"])
-		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" or (r is VillagerDef and HOT_VILLAGER.has(nm)):
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or (r is SurfaceBiomeDef and SurfaceBiomeDef.sky_field(nm)):
+			continue
+		if not full and (HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" or (r is VillagerDef and HOT_VILLAGER.has(nm))):
 			continue
 		var v: Variant = r.get(nm)
 		if v is Array:
 			for it: Variant in v:
-				out += _hot_sig(it) if it is Resource else str(it)
+				out += _hot_sig(it, full) if it is Resource else str(it)
 				out += ";"
 		elif v is Resource:
-			out += _hot_sig(v)
+			out += _hot_sig(v, full)
 		else:
 			out += nm + "=" + str(v) + ";"
 	return out
@@ -3150,11 +3152,14 @@ func _surf_hot(delta: float, force := false) -> void:
 		var was: Dictionary = _hot_mt["zt"]
 		var sigs := {}   # изменённый биом → каким он был
 		var look_only := mz.size() == was.size()
+		var fulls := {}
 		for pth: String in mz:
 			if mz[pth] == was.get(pth, ""):
 				continue
 			if _hot_light(pth):
 				sigs[pth] = _hot_sig(load(pth))
+				if pth.contains("/surface_biomes/") or pth.contains("/zones/"):
+					fulls[pth] = _hot_sig(load(pth), true)
 			else:
 				look_only = false
 		for pth: String in _hot_dir_files():
@@ -3162,12 +3167,16 @@ func _surf_hot(delta: float, force := false) -> void:
 		for pth: String in sigs:
 			if _hot_sig(load(pth)) != String(sigs[pth]):
 				look_only = false
-		_zone_cache = []
-		_road_reload()
-		set("_mat_cache", {})   # материалы (config/materials) — перечитать
-		if not look_only:
-			force = true
-		w_changed = true
+		if look_only and not w_changed and fulls.size() == sigs.size() and fulls.keys().all(func(k: String) -> bool: return _hot_sig(load(k), true) == fulls[k]):
+			call("_sky_now")
+			_log("Небо и туман обновлены", Color(0.7, 0.9, 1.0))
+		else:
+			_zone_cache = []
+			_road_reload()
+			set("_mat_cache", {})   # материалы (config/materials) — перечитать
+			if not look_only:
+				force = true
+			w_changed = true
 	if mz.size() != _hot_keep.size() - 1:   # появились новые файлы
 		_hot_keep = [load(wp)]
 		for pth: String in mz:
