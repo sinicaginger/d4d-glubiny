@@ -9,6 +9,7 @@ size = 1.0
 turn_slow = 150.0
 turn_fast = 75.0
 stick = 1.5
+jump = 0.8
 fall_hit = 14.0
 power = 2.0
 climb = 1.4
