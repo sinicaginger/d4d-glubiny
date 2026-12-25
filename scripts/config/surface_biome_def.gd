@@ -139,7 +139,7 @@ extends Resource
 @export_group("Враги")
 ## Обычно здесь пусто: кто водится, решает земля (config/zones → mobs), уровень — расстояние от дома.
 ## Заполни, если в этом биоме свои враги (id из config/enemies, повтор = чаще)
-@export var field_mobs: Array[String] = []                ## стаи на полях (пусто — враги земли). Сколько стай — packs у земли, config/zones
+@export var field_mobs: Array[String] = []                ## стаи на полях (пусто — враги земли). Сколько стай — packs в конце файла
 @export var camp_kinds: Array[String] = []                ## лагеря и руины (пусто — враги земли)
 
 @export_group("Деревья")
@@ -178,6 +178,11 @@ extends Resource
 @export_range(-180.0, 180.0, 1.0) var cliff_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов (прибавляется к общему)
 @export var cliff_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину (прибавляется к общему)
 @export_range(-1.0, 1.0, 0.05) var cliff_own_color := -1.0
+
+@export_group("Враги: сколько стай")
+## сколько стай на полях этого биома, на весь биом: 0 — ни одной, −1 — решает земля (config/zones → packs).
+## Умножается на mob_density из world.tres и растёт с размером карты, как и у земли
+@export_range(-1, 400) var packs := -1
 
 # ───── небо и туман по времени суток: имена полей для игры и пульта ─────
 
