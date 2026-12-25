@@ -296,6 +296,7 @@ func _build_surface() -> void:
 	_sg_begin()   # гладкая земля вместо кубиков? (окно «Настройки»)
 	_surf_cut = []
 	surf_marks.clear()
+	_trial_keep.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
 	if hill_r > 0.0 and wd.hill_start_view:
@@ -1017,7 +1018,7 @@ func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
 	if e.fog_depth_end != far0:
 		e.fog_depth_end = far0
 	if hill_r <= 0.0:
-		_coast_fog(e)
+		_water_fog(e)
 		return
 	var wd := _wdef()
 	var y0 := lerpf(wd.village_height, hill_y, 0.2)
@@ -1026,6 +1027,7 @@ func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
 	_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
 	e.fog_depth_end = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
 	e.fog_depth_curve = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
+	_water_fog(e)
 
 var _surf_env: Environment
 
@@ -1172,10 +1174,10 @@ func _pv() -> float:
 	return _lk_vs * float(_wdef().prop_voxel)
 
 # «капля» из кубиков: эллипсоид с центром c и полуосями r (крона, облако, валун). Рисуются только внешние грани.
-func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, flat_bottom := false) -> void:
+func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, flat_bottom := false, rough := 1.0) -> void:
 	if _rl_kind != "-":
 		_rl_parts.append(["blob", c, r, col])
-	var s := _pv()
+	var s := _pv() * rough
 	var nx := int(ceil(r.x / s))
 	var ny := int(ceil(r.y / s))
 	var nz := int(ceil(r.z / s))
@@ -1235,13 +1237,13 @@ const PROP_VARIANTS := 6
 const PROP_GROUP := 16   # клеток в куске копий (32 м): невидимые куски отсекаются целиком
 var _prop_meshes := {}   # ключ варианта → [ArrayMesh, размер коробки столкновения, её высота центра]
 
-# всё, у чего два вида (кубики и реалистичный): ключ → {make: как собрать меши, sets: [копии по номеру меша], shape: столкновение}.
+# всё, у чего два вида (кубики и реалистичный): ключ → {make: как собрать меши, sets: [копии по номеру меша: подробный, огрублённый, для самой дали], shape: столкновение}.
 # По этому списку 07h_real_look.gd меняет вид на ходу: места и повороты копий не трогаются
 var _rl_items := {}
 
 func _rl_item(key: String, make: Callable, title := "") -> Array:
 	var meshes: Array = make.call()
-	_rl_items[key] = {"make": make, "sets": [[], []], "shape": null, "title": title}
+	_rl_items[key] = {"make": make, "sets": [[], [], []], "shape": null, "title": title}
 	return meshes
 
 func _vox_take() -> ArrayMesh:
@@ -1272,12 +1274,16 @@ func _prop_variant(bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 	var bc := b.cliff_color.lightened(0.12)
 	var rad := Vector3(w, h, w * rng.randf_range(0.8, 1.2))
 	var bm: ArrayMesh
+	var fm: ArrayMesh = null   # для самой дали
 	if _rl_rocks_on():
 		bm = _rl_boulder(rad, bc, b.grass_color)
 	else:
 		_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true)
 		bm = _vox_take()
-	var res := [bm, Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4]
+		if _wdef().far_rough:
+			_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true, 2.0)
+			fm = _vox_take()
+	var res := [bm, Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4, fm]
 	_prop_meshes[key] = res
 	return res
 
@@ -1331,7 +1337,9 @@ func _surf_props() -> void:
 			var v := _prop_variant(bi, k, b)
 			var ik := "prop|%d_%d" % [bi, k]
 			if not _rl_items.has(ik):
-				_rl_item(ik, func() -> Array: return [_prop_variant(bi, k, b)[0]], "Простой валун")
+				_rl_item(ik, func() -> Array: 
+					var pv := _prop_variant(bi, k, b)
+					return [pv[0], null, pv[3]], "Простой валун")
 			var p := _cc(c)
 			p.y = _surf_h(p)
 			var key := "b%d_%d|%d,%d" % [bi, k, x / PROP_GROUP, y / PROP_GROUP]
@@ -1365,6 +1373,8 @@ func _surf_props() -> void:
 		mmi.multimesh = mm
 		_far_mmi.append(mmi)
 		world_root.add_child(mmi)
+		_far_add(key, buckets[key][2], v[3] if v[3] != null else v[0], xs, [mmi])
+	_far_build()
 
 func _climb_cell(c: Vector2i) -> bool:
 	for cz: Dictionary in climbs:
@@ -1515,7 +1525,7 @@ func _surf_water() -> void:
 		bp.size = Vector2(side, side)
 		bed.mesh = bp
 		var bm := StandardMaterial3D.new()
-		bm.albedo_color = wd.sand_color.lerp(wd.water_color, 0.5)
+		bm.albedo_color = wd.sand_color.lerp(_water_def().lake_shallow, 0.5)
 		bm.roughness = 1.0
 		bed.material_override = bm
 		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1523,12 +1533,8 @@ func _surf_water() -> void:
 		world_root.add_child(bed)
 	pm.size = Vector2(side, side)
 	mi.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(wd.water_color.r, wd.water_color.g, wd.water_color.b, 0.78)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.15
-	m.metallic_specular = 0.8
-	mi.material_override = _coast_water() if _coast_on() else m
+	mi.material_override = _water_mat()   # вид — config/water.tres (07f3_water.gd)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(float(MAP_W) * CELL * 0.5, wd.water_level - 0.05, float(MAP_H) * CELL * 0.5)
 	world_root.add_child(mi)
 
@@ -2388,6 +2394,9 @@ func _surf_build_all(pc: Vector2i) -> void:
 	_surf_wait_all()
 	chunk_nodes.clear()
 	surf_lod.clear()
+	_big_lod.clear()
+	_big_nodes.clear()
+	_big_queue.clear()
 	_surf_queue.clear()
 	_surf_pc = Vector2i(pc.x / 8, pc.y / 8)
 	# сразу — подробно только рядом, остальное грубо; уточнится на ходу (в фоне). Считается во всех потоках разом
@@ -2399,6 +2408,8 @@ func _surf_build_all(pc: Vector2i) -> void:
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
 			var key := Vector2i(cx, cy)
+			if _big_here(Vector2i(cx / 8, cy / 8) / BIG_N, _surf_pc, false):
+				continue   # эту даль целиком закроет большой кусок
 			var want := _surf_want(key, pc)
 			# дальние куски — не при загрузке, а в фоне в первые секунды (загрузка в разы быстрее)
 			var kx := cx / 8 - _surf_pc.x
@@ -2424,6 +2435,7 @@ func _surf_build_all(pc: Vector2i) -> void:
 	later.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return (a - pc).length_squared() < (b - pc).length_squared())
 	_surf_queue.append_array(later)
+	_big_want(_surf_pc, _surf_r)
 	_bulk_out = []
 
 var _bulk_keys: Array[Vector2i] = []
@@ -2512,6 +2524,52 @@ func _surf_far_m() -> float:
 		f = maxf(f, _surf_env.fog_depth_end)
 	return f * 1.3 + 16.0
 
+# Вдали деревья и камни рисуются не кучками по 32 м, а сразу по 128 м: места те же, а поручений видеокарте в разы меньше.
+# Кубики там вдвое крупнее обычных дальних (world.tres far_rough): каждый и так меньше точки экрана.
+# Кучки поменьше прячет сам движок (visibility_parent): они видны, только пока большая ближе FAR_JOIN.
+const FAR_CELLS := 4          # кучек в стороне большой
+const FAR_JOIN := 240.0       # м до середины большой; ближе — тени солнца (100 м) и подробные деревья (tree_lod_m)
+var _far_sets := {}           # "меш|большая кучка" → {item, mesh, xs, kids}
+
+# bkey — "меш|x,y" кучки; item — ключ в _rl_items; mesh — каким он виден издалека; kids — её узлы (у дерева два: подробный и огрублённый)
+func _far_add(bkey: String, item: String, mesh: Mesh, xs: Array, kids: Array[GeometryInstance3D]) -> void:
+	var at := bkey.get_slice("|", bkey.get_slice_count("|") - 1).split(",")
+	var k := "%s#%d,%d" % [item, int(at[0]) / FAR_CELLS, int(at[1]) / FAR_CELLS]
+	if not _far_sets.has(k):
+		_far_sets[k] = {"item": item, "mesh": mesh, "xs": [], "kids": []}
+	(_far_sets[k]["xs"] as Array).append_array(xs)
+	(_far_sets[k]["kids"] as Array).append_array(kids)
+
+# людей и роботов дальше people_far не видно: на экране это пара точек, а стоят они как шестнадцать предметов каждый
+func _far_people(n: Node) -> void:
+	for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).visibility_range_end = _wdef().people_far
+
+func _far_build(shadow := false) -> void:
+	for k: String in _far_sets:
+		var f: Dictionary = _far_sets[k]
+		var kids: Array = f["kids"]
+		if kids.size() < 2:
+			continue
+		var xs: Array = f["xs"]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = f["mesh"]
+		(_rl_items[f["item"]]["sets"][2] as Array).append(mm)
+		mm.instance_count = xs.size()
+		for i in xs.size():
+			mm.set_instance_transform(i, xs[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.visibility_range_begin = maxf(FAR_JOIN, _wdef().tree_lod_m + _wdef().tree_lod_margin + 80.0)
+		if not shadow:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_far_mmi.append(mmi)
+		world_root.add_child(mmi)
+		for c: GeometryInstance3D in kids:
+			c.visibility_parent = c.get_path_to(mmi)
+	_far_sets.clear()
+
 # дымку отодвинули (view_far, вид с горы) — деревья и камни видны дальше
 func _far_tick() -> void:
 	var f := _surf_far_m() + 24.0 if not Game.menu_bg else 0.0
@@ -2553,11 +2611,15 @@ func _surf_job(key: Vector2i, step: int, gen: int, bs: Array[SurfaceBiomeDef]) -
 # дождаться всех задач и выбросить их результаты (перестройка мира, уход в пещеру, выход)
 func _surf_wait_all() -> void:
 	_surf_gen += 1
+	for t: Vector2i in _big_jobs.keys():
+		WorkerThreadPool.wait_for_task_completion(int(_big_jobs[t]))
+	_big_jobs.clear()
 	for key: Vector2i in _surf_jobs.keys():
 		WorkerThreadPool.wait_for_task_completion(int(_surf_jobs[key]))
 	_surf_jobs.clear()
 	_surf_mx.lock()
 	_surf_ready.clear()
+	_big_ready.clear()
 	_surf_mx.unlock()
 
 func _notification(what: int) -> void:
@@ -2569,9 +2631,10 @@ func _surf_stream(delta: float) -> void:
 	if not surface:
 		return
 	_sg_tick(delta)
+	_water_tick(delta)
 	_rl_tick(delta)
 	_surf_t += delta
-	if _gfx_again and _surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty():
+	if _gfx_again and _surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty() and _big_queue.is_empty() and _big_jobs.is_empty():
 		_gfx_again = false   # куски, которые считались в момент смены подробности, могли остаться со старой
 		_surf_recheck()
 	var pc := _cell_of(player.global_position)
@@ -2589,6 +2652,7 @@ func _surf_stream(delta: float) -> void:
 			var oy := key.y / 8 - pk.y
 			if ox * ox + oy * oy > (far_r + 2) * (far_r + 2):
 				_surf_chunk_drop(key)
+		_big_want(pk, far_r)
 		# ключ сортировки — одно число (расстояние² × 2^20 + номер куска): встроенная сортировка вместо лямбды
 		# (на большой карте ~1300 кусков сортировка лямбдой стоила ~5 мс при каждом переходе на новый кусок)
 		var g := Gfx.ground(_wdef())
@@ -2597,7 +2661,7 @@ func _surf_stream(delta: float) -> void:
 			for kx in range(maxi(0, pk.x - far_r), mini((MAP_W + 7) / 8, pk.x + far_r + 1)):
 				var ex := kx - pk.x
 				var ey := ky - pk.y
-				if ex * ex + ey * ey > far_r * far_r:
+				if ex * ex + ey * ey > far_r * far_r or _big_lod.has(Vector2i(kx, ky) / BIG_N) or _big_here(Vector2i(kx, ky) / BIG_N, pk, false):
 					continue
 				var cur := int(surf_lod.get(Vector2i(kx * 8, ky * 8), 0))   # 0 — ещё не построен
 				var cmp := cur if cur > 0 else 8
@@ -2613,6 +2677,7 @@ func _surf_stream(delta: float) -> void:
 		for k: int in keys:
 			var lo := k & 1048575
 			_surf_queue.append(Vector2i((lo & 1023) * 8, (lo >> 10) * 8))
+	_big_stream()
 	# готовые куски — на место
 	# готовые куски ставим, пока укладываемся в ~3 мс кадра (не меньше SURF_APPLY)
 	var t0 := Time.get_ticks_usec()
@@ -2629,7 +2694,7 @@ func _surf_stream(delta: float) -> void:
 		if _surf_jobs.has(key):
 			WorkerThreadPool.wait_for_task_completion(int(_surf_jobs[key]))   # уже готова: только освобождает задачу
 			_surf_jobs.erase(key)
-		if int(r[2]) == _surf_gen:
+		if int(r[2]) == _surf_gen and not _big_lod.has(key / 8 / BIG_N):   # пока считался, даль успел закрыть большой кусок
 			var nv := (r[3] as SBuf).vv.size()
 			# за кадр — не больше ~30 тыс. вершин (сборка меша ≈ 1 мс на 10–15 тыс. вершин); тяжёлый кусок идёт один
 			if n_vtx > 0 and n_vtx + nv > 30000:
@@ -2656,9 +2721,134 @@ func _surf_stream(delta: float) -> void:
 		if _surf_jobs.has(key):
 			continue
 		var want := _surf_want_h(key, pc, int(surf_lod.get(key, 8)))
-		if want == int(surf_lod.get(key, 0)):
+		if want == int(surf_lod.get(key, 0)) or _big_lod.has(key / 8 / BIG_N):
 			continue
 		_surf_jobs[key] = WorkerThreadPool.add_task(_surf_job.bind(key, want, _surf_gen, _surf_biomes().duplicate()))
+
+# ───── БОЛЬШИЕ КУСКИ ВДАЛИ ─────
+# Кусок земли 16×16 м — отдельное поручение видеокарте, и вдали, где в нём всего пара сотен треугольников, на поручения уходит
+# больше времени, чем на саму землю. Поэтому дальше lod_far куски 4×4 живут одним мешем 64×64 м: треугольники те же, вид тот же.
+# Замена разом: большой кусок встаёт в том же кадре, в котором уходят его малые, и наоборот — дыр и двойной земли нет.
+const BIG_N := 4              # малых кусков в стороне большого
+var _big_lod := {}            # большой кусок → шаг; −1 — устарел (сменили цвета или вид), ждёт замены
+var _big_nodes := {}          # большой кусок → MeshInstance3D
+var _big_queue: Array[Vector2i] = []
+var _big_jobs := {}
+var _big_ready: Array = []    # [большой кусок, шаг (0 — разобрать на малые), поколение, [SBuf]]
+
+# расстояние в малых кусках от героя до ближайшего малого куска внутри большого
+func _big_dist(t: Vector2i, pk: Vector2i) -> Vector2i:
+	var a := t * BIG_N
+	return Vector2i(maxi(0, maxi(a.x - pk.x, pk.x - a.x - BIG_N + 1)), maxi(0, maxi(a.y - pk.y, pk.y - a.y - BIG_N + 1)))
+
+# быть ли здесь большому куску; now — он уже стоит (запас в кусок, чтобы на границе не менять туда-сюда)
+func _big_here(t: Vector2i, pk: Vector2i, now: bool) -> bool:
+	var d := _big_dist(t, pk)
+	return maxi(d.x, d.y) > Gfx.ground(_wdef()).z + (1 if now else 2)
+
+func _big_want(pk: Vector2i, far_r: int) -> void:
+	_big_queue.clear()
+	var g := Gfx.ground(_wdef())
+	for t: Vector2i in _big_lod.keys():
+		var out := _big_dist(t, pk).length_squared()
+		if out > (far_r + 2) * (far_r + 2) or (out > far_r * far_r and int(_big_lod[t]) < 0):
+			_big_drop(t)
+	var keys := PackedInt64Array()
+	var last := Vector2i((MAP_W + 7) / 8 - 1, (MAP_H + 7) / 8 - 1) / BIG_N
+	for ty in range(maxi(0, pk.y - far_r) / BIG_N, mini(last.y, (pk.y + far_r) / BIG_N) + 1):
+		for tx in range(maxi(0, pk.x - far_r) / BIG_N, mini(last.x, (pk.x + far_r) / BIG_N) + 1):
+			var t := Vector2i(tx, ty)
+			var d := _big_dist(t, pk)
+			if d.length_squared() > far_r * far_r:
+				continue
+			var now := _big_lod.has(t)
+			var want := _surf_lvl(g, maxi(d.x, d.y)) if _big_here(t, pk, now) else 0
+			if want != int(_big_lod.get(t, 0)):
+				keys.append(d.length_squared() * 1048576 + ty * 1024 + tx)
+	keys.sort()
+	for k: int in keys:
+		_big_queue.append(Vector2i(k & 1023, (k & 1048575) >> 10))
+
+func _big_stream() -> void:
+	_surf_mx.lock()
+	var r: Array = _big_ready.pop_front() if not _big_ready.is_empty() else []
+	_surf_mx.unlock()
+	if not r.is_empty():
+		var t: Vector2i = r[0]
+		if _big_jobs.has(t):
+			WorkerThreadPool.wait_for_task_completion(int(_big_jobs[t]))
+			_big_jobs.erase(t)
+		if int(r[2]) == _surf_gen:
+			_big_apply(t, int(r[1]), r[3])
+	while _big_jobs.size() < SURF_JOBS and not _big_queue.is_empty():
+		var t: Vector2i = _big_queue.pop_front()
+		if _big_jobs.has(t):
+			continue
+		var d := _big_dist(t, _surf_pc)
+		var now := _big_lod.has(t)
+		var step := _surf_lvl(Gfx.ground(_wdef()), maxi(d.x, d.y)) if _big_here(t, _surf_pc, now) else 0
+		if step == int(_big_lod.get(t, 0)):
+			continue
+		_big_jobs[t] = WorkerThreadPool.add_task(_big_job.bind(t, step, _surf_gen, _surf_biomes().duplicate()))
+
+# малые куски большого, что попадают на карту
+func _big_keys(t: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in BIG_N:
+		for x in BIG_N:
+			var k := (t * BIG_N + Vector2i(x, y)) * 8
+			if k.x < MAP_W and k.y < MAP_H:
+				out.append(k)
+	return out
+
+func _big_job(t: Vector2i, step: int, gen: int, bs: Array[SurfaceBiomeDef]) -> void:
+	var out: Array[SBuf] = []
+	var sum := SBuf.new()
+	for k in _big_keys(t):
+		var b := _surf_chunk_data(k, step if step > 0 else 8, bs)
+		if step == 0:
+			out.append(b)
+			continue
+		var base := sum.vv.size()
+		for i in b.ii.size():
+			b.ii[i] += base
+		sum.vv.append_array(b.vv)
+		sum.nn.append_array(b.nn)
+		sum.cc.append_array(b.cc)
+		sum.ii.append_array(b.ii)
+	if step > 0:
+		out.append(sum)
+	_surf_mx.lock()
+	_big_ready.append([t, step, gen, out])
+	_surf_mx.unlock()
+
+func _big_apply(t: Vector2i, step: int, bufs: Array[SBuf]) -> void:
+	_big_drop(t)
+	var ks := _big_keys(t)
+	if step == 0:
+		for i in ks.size():
+			_surf_chunk_apply(ks[i], 8, bufs[i])
+		_surf_recheck()   # ближние из них тут же попросят подробность
+		return
+	for k in ks:
+		_surf_chunk_drop(k)
+	_big_lod[t] = step
+	var mi := _surf_mesh(bufs[0])
+	if mi != null:
+		_big_nodes[t] = mi
+
+func _big_drop(t: Vector2i) -> void:
+	var old: Variant = _big_nodes.get(t)
+	if is_instance_valid(old):
+		(old as Node).queue_free()
+	_big_nodes.erase(t)
+	_big_lod.erase(t)
+
+# цвета или вид земли поменялись: старые стоят, пока не готовы новые
+func _big_redo() -> void:
+	for t: Vector2i in _big_lod.keys():
+		_big_lod[t] = -1
+	_surf_recheck()
 
 # ───── ОКНО «ГРАФИКА» (scripts/autoload/gfx.gd) ─────
 var _gfx_again := false
@@ -2724,8 +2914,7 @@ const HOT_LOOK := ["cracks", "lines", "line_color", "side_color", "road_tex", "r
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
-	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch",
-	"ocean_shallow", "ocean_color", "ocean_waves", "ocean_wave_size", "ocean_speed", "ocean_foam", "ocean_foam_color", "ocean_surf", "ocean_haze"]
+	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
 # то, что игра читает на ходу: правка действует сразу, мир не перестраивается
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
@@ -2840,8 +3029,8 @@ func _hot_dir_mtimes() -> Dictionary:
 		out[pth] = _hot_mtime(pth)
 	return out
 
-# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории
-const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/night_mobs/", "res://config/weather/"]
+# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды
+const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -2855,6 +3044,8 @@ func _hot_live() -> void:
 		var m := _hot_mtime(pth)
 		if _hot_live_mt.has(pth) and _hot_live_mt[pth] != m:
 			Game.reread(pth)
+			if pth == "res://config/water.tres":
+				_water_look()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
 		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
 			set("_wx_list", [])   # новая погода
@@ -2977,10 +3168,11 @@ func _surf_hot(delta: float, force := false) -> void:
 		_surf_relief_prep()
 		if sg_on:
 			_sg_params()
-		_coast_look()
+		_water_look()
 		_surf_gen += 1
 		_surf_redo.clear()
 		var pc := _cell_of(player.global_position)
+		_big_redo()
 		for key: Vector2i in surf_lod.keys():
 			_surf_redo.append(key)
 		_surf_redo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -3073,8 +3265,13 @@ func _surf_chunk_apply(key: Vector2i, step: int, sb: SBuf) -> void:
 			old.queue_free()
 		chunk_nodes.erase(key)
 	surf_lod[key] = step
+	var mi := _surf_mesh(sb)
+	if mi != null:
+		chunk_nodes[key] = mi
+
+func _surf_mesh(sb: SBuf) -> MeshInstance3D:
 	if sb.vv.is_empty():
-		return
+		return null
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = sb.vv
@@ -3088,7 +3285,7 @@ func _surf_chunk_apply(key: Vector2i, step: int, sb: SBuf) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	world_root.add_child(mi)
-	chunk_nodes[key] = mi
+	return mi
 
 # Меш куска 16×16 м. Только чтение общих данных — можно звать из потока.
 # Столбики шириной cs = кубик × шаг; последний столбик обрезан по краю куска: края кусков совпадают
@@ -3642,6 +3839,7 @@ func _npc_make(r: VillagerDef, p: Vector3, face: Vector3, rng: RandomNumberGener
 	var n := {"id": role + str(village_npcs.size()) if at == "" else role + "@" + at, "name": nm, "role": role, "title": title,
 		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at}
 	village_npcs.append(n)
+	_far_people(root)
 	return n
 
 # торговец — житель вместо спрайта-мага
@@ -5078,9 +5276,68 @@ func _home_far(own := 0.0) -> float:
 	var edge := float(mini(mini(v.x, MAP_W - 1 - v.x), mini(v.y, MAP_H - 1 - v.y))) * CELL
 	return minf(maxf(own, _wdef().clear_home), edge * 0.75)
 
+# докуда вокруг деревни сказка: ни дорог для машин, ни шоссе, ни хайвея, ни вышек (world.tres → tale_home), м.
+# Всё, что принесли захватчики, и всё техническое ставим не ближе: _home_far(maxf(своё, _tale_far()))
+func _tale_far() -> float:
+	var v := village_cell
+	var edge := float(mini(mini(v.x, MAP_W - 1 - v.x), mini(v.y, MAP_H - 1 - v.y))) * CELL
+	return minf(_wdef().tale_home, edge * 0.5)
+
 # достаточно ли клетка далеко от деревни; d — метры из _home_far
 func _home_ok(c: Vector2i, d: float) -> bool:
 	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d
+
+# что лежит на прямой между клетками: {n — всего преград, cliffs, water, climbs, woods, captured}. Подряд идущее — одна преграда
+func _way_trial(a: Vector2i, b: Vector2i) -> Dictionary:
+	var key := [a, b]
+	if _trial_keep.has(key):
+		return _trial_keep[key]
+	var out := {"cliffs": 0, "water": 0, "climbs": 0, "woods": 0, "captured": 0}
+	var steps := maxi(1, int(Vector2(b - a).length()))
+	var h0 := _fh(a)
+	var low := h0             # нижняя точка нынешнего подъёма
+	var cliff_at := -99
+	var wet := 0
+	var trees := 0.0
+	for k in range(1, steps + 1):
+		var q := Vector2i(Vector2(a).lerp(Vector2(b), float(k) / float(steps)).round())
+		if not _inb(q.x, q.y):
+			continue
+		var h := _fh(q)
+		if absf(h - h0) > 1.3:
+			if k - cliff_at > 6:
+				out["cliffs"] += 1
+			cliff_at = k
+			low = h
+		elif h < low:
+			low = h
+		elif h - low > 9.0:   # долгий подъём без обрыва
+			out["climbs"] += 1
+			low = h
+		if pool_map[_idx(q.x, q.y)] == 1 and float(liquid_lvl.get(q, -99.0)) - h > CFG.swim_depth:
+			wet += 1
+			if wet == 3:
+				out["water"] += 1
+		else:
+			wet = 0
+		trees *= 0.93
+		for y in range(-1, 2):   # полоса в три клетки
+			if String(surf_props.get(q + Vector2i(0, y), "")) == "tree":
+				trees += 1.0
+		if trees > 5.0:
+			out["woods"] += 1
+			trees = -5.0
+		h0 = h
+	for m: Dictionary in surf_marks:
+		if String(m["kind"]) != "captured" or poi_done.has(String(m.get("poi", "-"))):
+			continue
+		var c := Vector2(m["cell"] as Vector2i)
+		if c.distance_to(Vector2(b)) > 3.0 and c.distance_to(Geometry2D.get_closest_point_to_segment(c, Vector2(a), Vector2(b))) < float(m.get("radius", 6)) + 4.0:
+			out["captured"] += 1
+	out["n"] = int(out["cliffs"]) + int(out["water"]) + int(out["climbs"]) + int(out["woods"]) + int(out["captured"])
+	_trial_keep[key] = out
+	return out
+var _trial_keep := {}   # посчитанные дороги; новый мир — заново
 
 # занятые места: деревни, башня, дом — чтобы новые места не липли к ним
 func _busy_cells() -> Array:
@@ -5475,6 +5732,12 @@ func _rock_mesh(rd: RockDef, skey: String, b: SurfaceBiomeDef) -> ArrayMesh:
 		return _rl_rock(rd, func(vs: float) -> VoxGrid: return _rock_grid(rd, skey, vs), cols)
 	return _rock_grid(rd, skey, _pv()).mesh(cols, _own_mat(), rd.shade)
 
+# тот же камень из кубиков вдвое крупнее: на 200 м кубик и так меньше точки экрана
+func _rock_far(rd: RockDef, skey: String, b: SurfaceBiomeDef) -> ArrayMesh:
+	if _rl_rocks_on() or not _wdef().far_rough:
+		return null
+	return _rock_grid(rd, skey, _pv() * 2.0).mesh(RockGen.colors(rd, b.cliff_color, b.grass_color), _own_mat(), rd.shade)
+
 func _surf_rocks() -> void:
 	var wd := _wdef()
 	if _lk_mat == null:
@@ -5486,7 +5749,7 @@ func _surf_rocks() -> void:
 	var wl := wd.water_level
 	var nvar := maxi(1, int(wd.tree_variants))
 	var shapes := {}    # "порода#вариант" → ConcavePolygonShape3D
-	var meshes := {}    # "биом|порода#вариант" → ArrayMesh
+	var meshes := {}    # "биом|порода#вариант" → [ArrayMesh, —, для самой дали]
 	var buckets := {}
 	var per_type := {}
 	var body := StaticBody3D.new()
@@ -5518,12 +5781,12 @@ func _surf_rocks() -> void:
 			var skey := "%s#%d" % [rkey, rng.randi() % nvar]
 			var mkey := "rock|%d|%s" % [bi, skey] if rd.biome_colors else "rock|" + skey
 			if not meshes.has(mkey):
-				meshes[mkey] = _rl_item(mkey, func() -> Array: return [_rock_mesh(rd, skey, b)], rd.title)[0]
-			if meshes[mkey] == null:
+				meshes[mkey] = _rl_item(mkey, func() -> Array: return [_rock_mesh(rd, skey, b), null, _rock_far(rd, skey, b)], rd.title)
+			if meshes[mkey][0] == null:
 				continue
 			if not shapes.has(skey):
 				# столкновение — по самим граням камня (коробка по габаритам торчала углами: стоишь в воздухе)
-				shapes[skey] = (meshes[mkey] as ArrayMesh).create_trimesh_shape()
+				shapes[skey] = (meshes[mkey][0] as ArrayMesh).create_trimesh_shape()
 				_rl_items[mkey]["shape"] = shapes[skey]
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 			p.y = _surf_h(p)
@@ -5548,7 +5811,8 @@ func _surf_rocks() -> void:
 		var xs: Array = buckets[bkey][1]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = buckets[bkey][0]
+		var ms: Array = buckets[bkey][0]
+		mm.mesh = ms[0]
 		(_rl_items[buckets[bkey][2]]["sets"][0] as Array).append(mm)
 		mm.instance_count = xs.size()
 		for j in xs.size():
@@ -5557,6 +5821,8 @@ func _surf_rocks() -> void:
 		mmi.multimesh = mm
 		_far_mmi.append(mmi)
 		world_root.add_child(mmi)
+		_far_add(bkey, buckets[bkey][2], ms[2] if ms[2] != null else ms[0], xs, [mmi])
+	_far_build()
 	world_root.add_child(body)   # со всеми столкновениями сразу (см. _surf_props)
 	if total > 0:
 		print("Камни: ", total, " ", per_type)
@@ -5600,12 +5866,13 @@ func _tree_shape(td: TreeDef, skey: String) -> TreeGen:
 	tg.build(td, r, _pv(), float(wd.tree_crown), float(wd.tree_trunk))
 	return tg
 
-# меши дерева: [ближний, дальний]
+# меши дерева: [ближний, дальний, для самой дали или null]
 func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 	var cl := _tree_colors(tg.d, b)
 	if _rl_trees_on():
-		return _rl_tree_pair(tg, cl, far)
-	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null]
+		return _rl_tree_pair(tg, cl, far) + [null]
+	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat()), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
+		tg.far().far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far and _wdef().far_rough else null]
 
 var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
 
@@ -5727,6 +5994,8 @@ func _surf_trees() -> void:
 		var xs: Array = buckets[bkey][1]
 		if pair[0] == null:
 			continue
+		var made: Array[GeometryInstance3D] = []
+		var last: Mesh = null
 		for i in 2:
 			var m: ArrayMesh = pair[i]
 			if i == 1 and lod_m <= 0.0:
@@ -5759,6 +6028,10 @@ func _surf_trees() -> void:
 					if wd.get("tree_far_shadow") != true:
 						mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			world_root.add_child(mmi)
+			made.append(mmi)
+			last = m
+		_far_add(bkey, buckets[bkey][2], pair[2] if pair[2] != null and lod_m > 0.0 else last, xs, made)
+	_far_build(wd.get("tree_far_shadow") == true or lod_m <= 0.0)
 	world_root.add_child(body)   # со всеми столкновениями сразу (см. _surf_props)
 	world_root.add_child(soft)
 	for tg: TreeGen in shapes.values():

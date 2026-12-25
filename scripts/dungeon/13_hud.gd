@@ -314,7 +314,7 @@ func _map_col(i: int, x: int, y: int, pitc: Color) -> Color:
 			if surf_road.size() == grid.size() and surf_road[i] == 1:
 				col = _road_cell_color(i).lightened(0.1)
 			if sw_cells.has(Vector2i(x, y)):
-				col = Color(0.66, 0.65, 0.63)
+				col = _sw_map_col(Vector2i(x, y))
 	return col
 
 # картинка карты: целиком — когда поменялся мир/этаж; иначе только клетки, открытые с прошлого раза
