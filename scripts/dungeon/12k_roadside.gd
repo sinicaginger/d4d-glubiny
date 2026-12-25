@@ -124,7 +124,7 @@ func _side_machines(d: RoadsideDef) -> void:
 func _side_spots(d: RoadsideDef) -> Array:
 	var out := []
 	var half := float(d.in_row) * 0.55 + 0.4
-	var far := maxf(40.0, _home_far(_wdef().places_home))   # в самой деревне автоматам не место
+	var far := maxf(40.0, _home_far(maxf(_wdef().places_home, _tale_far())))   # у деревни автоматам не место: там сказка
 	for ln: Array in _side_lines():
 		var pts: PackedVector2Array = ln[0]
 		var hws: PackedFloat32Array = ln[1]

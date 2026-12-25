@@ -100,7 +100,7 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dict
 	for cv: Dictionary in surf_caves:
 		busy.append(cv["cell"])
 	var home := _cc(village_cell)
-	var push := maxf(0.0, _home_far(_wdef().places_home) - d.home_from)   # world.tres → «Как далеко от деревни»
+	var push := maxf(0.0, _home_far(maxf(_wdef().places_home, _tale_far())) - d.home_from)   # world.tres → «Как далеко от деревни»
 	var from := d.home_from + push
 	var far := maxf(d.home_from, d.home_to) * (1.5 if easy else 1.0) + push
 	var clear := int(ceil((d.radius + (7.0 if easy else 11.0)) / CELL))
@@ -170,7 +170,7 @@ func _oil_pump_spot(d: OilLakeDef, q: Vector2, h: float, road: Vector2) -> Vecto
 	var best := Vector2.INF
 	var bs := INF
 	var ln := maxf(d.pipe_length, d.radius + 12.0)
-	var clear := _home_far(_wdef().places_home)
+	var clear := _home_far(maxf(_wdef().places_home, _tale_far()))
 	for k in 24:
 		var dir := Vector2.from_angle(TAU * float(k) / 24.0)
 		var at := q + dir * ln
