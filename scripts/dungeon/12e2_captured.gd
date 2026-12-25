@@ -549,6 +549,7 @@ func _cap_person_show(m: Dictionary, free: bool) -> void:
 				var g := c.get_luminance() * 0.8
 				look.set(k, c.lerp(Color(g, g, g * 1.04), 0.92))
 		HeroVox.apply(model, look, call("_vs_material", true))
+		_far_people(model)
 	model.set("sneak_crouch", 0.07)
 	model.set("sneak_lean", 0.5)
 	model.set("sneak", 0.0 if free else 1.0)
