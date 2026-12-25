@@ -1174,12 +1174,14 @@ func _spot_near(c: Vector2i, avoid_closets := true) -> Vector2i:
 				if maxi(absi(x), absi(y)) != r:
 					continue
 				var n := c + Vector2i(x, y)
-				if not _walk(n) or _has_prop(n) or n == start_cell or n == stairs_cell:
+				if not _walk(n) or n == start_cell or n == stairs_cell:
 					continue
 				var i := _idx(n.x, n.y)
 				if pool_map[i] == 1 or (hole_map.size() > i and hole_map[i] == 1) or absf(_fh(n) - h) > 0.01:
 					continue
 				if avoid_closets and closet_cells.has(n) and n != c:
+					continue
+				if _has_prop(n):   # последней: перебирает все предметы мира
 					continue
 				return n
 	return Vector2i(-1, -1)
