@@ -1444,6 +1444,7 @@ func _popup(pos: Vector3, text: String, col: Color) -> void:
 func _popup_raw(pos: Vector3, text: String, col: Color) -> void:
 	var l := Label3D.new()
 	l.text = text
+	l.layers = LAYER_MARKS
 	l.modulate = col
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.font_size = 24
