@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12k_roadside.gd"
+extends "res://scripts/dungeon/12l_transport.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -537,7 +537,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
 			continue
@@ -574,6 +574,8 @@ func _draw_map(s: Vector2) -> void:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		for mk: Dictionary in surf_marks:
 			var mc: Vector2i = mk["cell"]
+			if bool(mk.get("hide", false)):   # ещё не замечено
+				continue
 			if Vector2(mc - pc).length_squared() * CELL * CELL > see or afar and mk.has("find"):
 				continue
 			if explored[_idx(mc.x, mc.y)] == 0 and not (mk.has("find") and _find_near_map(mk["find"])) and not bool(mk.get("always", false)):
@@ -645,6 +647,7 @@ const MAP_ICONS := {
 	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
+	"moto_shed": ["Сарай у старой заправки", Color(0.8, 0.55, 0.38)], "moto_part": ["Деталь мотоцикла", Color(1.0, 0.72, 0.35)], "car_park": ["Чужая машина", Color(0.75, 1.0, 0.45)],
 	"post": ["Почта: грузы", Color(0.5, 0.85, 1.0)], "cargo": ["Груз", Color(1.0, 0.8, 0.35)],
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
@@ -698,7 +701,7 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			if done:
 				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.05, r * 0.82), p + Vector2(r * 0.35, r * 0.2), p + Vector2(r * 0.75, r * 0.82)]), Color(0.12, 0.1, 0.1))
 			return
-		"cargo":   # ящик с ремнями крест-накрест
+		"cargo", "moto_part":   # ящик с ремнями крест-накрест
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.1, r * 1.1), Vector2(r * 2.2, r * 2.2)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.85, r * 0.85), Vector2(r * 1.7, r * 1.7)), col)
 			overlay.draw_line(p + Vector2(0, -r * 0.85), p + Vector2(0, r * 0.85), ol, maxf(1.0, r * 0.22))
@@ -719,9 +722,9 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			return
 		"campfire":   # язычок пламени
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.2), p + Vector2(r * 0.8, r * 0.3), p + Vector2(0, r * 0.9), p + Vector2(-r * 0.8, r * 0.3)])
-		"tavern", "village":   # домик
+		"tavern", "village", "moto_shed":   # домик
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r, -r * 0.2), p + Vector2(r, r * 0.9), p + Vector2(-r, r * 0.9), p + Vector2(-r, -r * 0.2)])
-		"car":   # машинка сбоку: кузов, кабина, два колеса
+		"car", "car_park":   # машинка сбоку: кузов, кабина, два колеса
 			overlay.draw_rect(Rect2(p + Vector2(-r * 1.35, -r * 0.45), Vector2(r * 2.7, r * 0.95)), ol)
 			overlay.draw_rect(Rect2(p + Vector2(-r * 0.95, -r * 1.05), Vector2(r * 1.6, r * 0.8)), ol)
 			overlay.draw_rect(Rect2(p + Vector2(-r * 1.15, -r * 0.25), Vector2(r * 2.3, r * 0.6)), col)
@@ -835,6 +838,10 @@ func _map_mark_name(mk: Dictionary) -> String:
 					return "%s · ур. %d" % [String(lc.get("name", "Пещера")), _land_level(mk["cell"])]
 		"shelter":
 			return _dlv_village(int(mk["vi"]))
+		"moto_shed":
+			return "Старый сарай"
+		"moto_part":
+			return _tr_part_name(int(mk["part"]))
 		"boss":
 			return "Босс · ур. %d" % _land_level(mk["cell"])
 		"find":
