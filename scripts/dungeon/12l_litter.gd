@@ -92,6 +92,10 @@ func _lit_grass() -> void:
 				continue   # мир перестраивается (выход из пещеры): баки поставит заново _lit_place
 			var p := (b["node"] as Node3D).position
 			_lit_press(im, Vector2(p.x, p.z), 0.7)
+	if _fire_def().fire:   # у костров выгорела
+		for e: Dictionary in _fire_all:
+			var p: Vector3 = e["pos"]
+			_lit_press(im, Vector2(p.x, p.z), _fire_def().bare)
 	(_sg_blade_mat.get_shader_parameter("no_grass") as ImageTexture).update(im)
 
 func _lit_press(im: Image, at: Vector2, r: float) -> void:

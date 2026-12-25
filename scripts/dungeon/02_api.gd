@@ -355,6 +355,25 @@ func _water_tick(_delta: float) -> void:
 func _water_fog(_e: Environment) -> void:
 	pass
 
+# костры: огонь и дым → 07f4_fire.gd
+func _fire_add(_p: Vector3, _light: OmniLight3D = null, _tip := true, _smokes := true) -> void:
+	pass
+
+func _fire_look() -> void:
+	pass
+
+func _fire_tick(_delta: float) -> void:
+	pass
+
+func _lit_grass() -> void:
+	pass  # → 12l_litter.gd
+
+func _day_sun() -> DirectionalLight3D:
+	return null  # → 12b_world.gd
+
+func _wx_f(_prop: String, def: float) -> float:
+	return def  # → 12b_world.gd
+
 # гладкая земля → 07g_smooth_ground.gd
 var sg_on := false                # земля гладкая (иначе кубики); меняется, только когда фоновых задач нет
 var sg_mat: ShaderMaterial        # материал гладкой земли

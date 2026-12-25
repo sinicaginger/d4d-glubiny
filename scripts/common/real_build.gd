@@ -438,7 +438,6 @@ func _fire(p: Vector3) -> void:
 		var a := TAU * float(k) / 5.0 + 0.3
 		var d := Vector3(cos(a), 0.0, sin(a))
 		_log(p + d * 0.5 + Vector3.UP * 0.05, p - d * 0.08 + Vector3.UP * 0.4, 0.07, Color(0.32, 0.2, 0.12))
-	_flame(p + Vector3.UP * 0.15, 1.0)
 
 func _log(a: Vector3, b: Vector3, r: float, col: Color) -> void:
 	_lathe("wood", a, [Vector2(0, 0), Vector2(r, 0), Vector2(r * 0.9, a.distance_to(b)), Vector2(0, a.distance_to(b))], 8, [col], (b - a).normalized())

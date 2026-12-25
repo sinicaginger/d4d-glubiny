@@ -2629,6 +2629,7 @@ func _notification(what: int) -> void:
 
 # каждые 0.3 с при смене куска: какие куски не той подробности — в очередь (ближние первыми)
 func _surf_stream(delta: float) -> void:
+	_fire_tick(delta)   # костёр можно сложить и в пещере
 	if not surface:
 		return
 	_sg_tick(delta)
@@ -3030,8 +3031,8 @@ func _hot_dir_mtimes() -> Dictionary:
 		out[pth] = _hot_mtime(pth)
 	return out
 
-# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды
-const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres"]
+# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
+const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3047,6 +3048,8 @@ func _hot_live() -> void:
 			Game.reread(pth)
 			if pth == "res://config/water.tres":
 				_water_look()
+			elif pth == "res://config/fire.tres":
+				_fire_look()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
 		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
 			set("_wx_list", [])   # новая погода
@@ -3492,13 +3495,14 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 # ───── ВНУТРИ ДОМОВ ─────
 # Мебель из кубиков (в общий меш деревни), на столы и стойку можно запрыгнуть. Свет — свечи и очаг.
 
-func _light_at(p: Vector3, col: Color, energy: float, rng_m: float) -> void:
+func _light_at(p: Vector3, col: Color, energy: float, rng_m: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.light_energy = energy
 	l.omni_range = rng_m
 	l.position = p
 	world_root.add_child(l)
+	return l
 
 func _f_table(p: Vector3, w: float, dpt: float) -> void:
 	var wood := Color(0.45, 0.3, 0.17)
@@ -4756,14 +4760,12 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 	var p := _cc(c)
 	p.y = _surf_h(p)
 	_vox_begin()
-	# костёр: брёвна крестом и огонь
+	# костёр: брёвна крестом, огонь — ниже (_fire_add)
 	var log_c := Color(0.35, 0.22, 0.12)
 	_rl_part(["fire", p])
 	_rl_as("-")
 	_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
 	_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
-	_vox_box(p + Vector3(-0.25, 0.2, -0.25), p + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
-	_vox_box(p + Vector3(-0.12, 0.6, -0.12), p + Vector3(0.12, 0.85, 0.12), Color(1.0, 0.85, 0.3))
 	# две палатки по сторонам: треугольник уступами
 	var tent := Color(0.55, 0.45, 0.3) if rng.randf() < 0.5 else Color(0.5, 0.25, 0.22)
 	for s: float in [-1.0, 1.0]:
@@ -4784,6 +4786,7 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 	l.omni_range = 7.0
 	l.position = p + Vector3(0, 0.9, 0)
 	world_root.add_child(l)
+	_fire_add(p, l)
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
 			surf_props[c + Vector2i(dx, dy)] = "camp"
@@ -5419,12 +5422,11 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	_rl_as("-")
 	_vox_box(fp + Vector3(-0.6, 0, -0.12), fp + Vector3(0.6, 0.2, 0.12), log_c)
 	_vox_box(fp + Vector3(-0.12, 0.05, -0.6), fp + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
-	_vox_box(fp + Vector3(-0.25, 0.2, -0.25), fp + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
 	var ep := fp + Vector3(1.8, 0, 0.6)
 	ep.y = _surf_h(ep)
 	_f_person(ep, Vector3(-1, 0, 0), Color(0.35, 0.3, 0.5), Color(0.75, 0.75, 0.75))
 	_vox_flush()
-	_light_at(fp + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.25), 1.8, 9.0)
+	_fire_add(fp, _light_at(fp + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.25), 1.8, 9.0), false)
 	surf_props[v] = "fire"
 	interacts.append({"kind": "campfire", "pos": fp + Vector3(0, 0.6, 0)})
 	var lab := _label3d(vname, Color(1.0, 0.9, 0.6), 0.0, 56)

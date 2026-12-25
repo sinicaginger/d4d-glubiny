@@ -2166,7 +2166,7 @@ func _sun_place(delta: float) -> void:
 	_sun_elev = lerpf(_sun_elev, _sun_elev_t, minf(1.0, delta * 2.0))
 	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (u - 0.5) * 1.6, br.z)
 
-func _light_node(kind: String, p: Vector3) -> void:
+func _light_node(kind: String, p: Vector3, smokes := true) -> void:
 	var wd := _wdef()
 	_vox_begin()
 	if kind == "torch":
@@ -2180,8 +2180,6 @@ func _light_node(kind: String, p: Vector3) -> void:
 		_rl_as("-")
 		_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
 		_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
-		_vox_box(p + Vector3(-0.25, 0.2, -0.25), p + Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
-		_vox_box(p + Vector3(-0.12, 0.6, -0.12), p + Vector3(0.12, 0.85, 0.12), Color(1.0, 0.85, 0.3))
 	_vox_flush()
 	var l := OmniLight3D.new()
 	l.light_color = wd.torch_color
@@ -2192,6 +2190,7 @@ func _light_node(kind: String, p: Vector3) -> void:
 		l.omni_attenuation = 0.7   # ровный круг света: видно, докуда ночные твари не подходят
 	world_root.add_child(l)
 	if kind == "fire":
+		_fire_add(p, l, true, smokes)
 		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})
 
 # факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
