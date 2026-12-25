@@ -391,8 +391,8 @@ func _cave_tunnel_tick(delta: float) -> void:
 		cave_fade.color = Color(0, 0, 0, 0)
 		cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hud_layer.add_child(cave_fade)
-		hud_layer.move_child(cave_fade, 0)   # под интерфейсом
+		fx_layer.add_child(cave_fade)
+		fx_layer.move_child(cave_fade, 0)
 	var a := cave_fade.color.a
 	if dark > 0.0:
 		var c0 := Color.WHITE if white > 0.0 else Color.BLACK   # в пещеру — в черноту, наружу — в белый свет
@@ -3164,7 +3164,7 @@ func _wx_strike(p: Vector3, hit_hero: bool) -> void:
 		_wx_flash.color = Color(1, 1, 1, 0)
 		_wx_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_wx_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-		hud_layer.add_child(_wx_flash)
+		fx_layer.add_child(_wx_flash)
 	var dist := p.distance_to(player.global_position)
 	_wx_flash_a = wd.lightning_flash * clampf(1.2 - dist / 120.0, 0.25, 1.0)
 	shake = maxf(shake, clampf(0.5 - dist / 200.0, 0.05, 0.5))
