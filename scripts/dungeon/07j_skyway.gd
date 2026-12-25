@@ -1,6 +1,7 @@
 extends "res://scripts/dungeon/07i_roads.gd"
 # ХАЙВЕЙ НА СТОЛБАХ: широкая эстакада над миром. Настройки — config/skyway.tres (SkywayDef), рисунок — shaders/skyway.gdshader.
-# 1) трасса (_sw_route): рядом со старым шоссе, но прямее, в обход деревень, пещер и гор, без крутых поворотов;
+# Дорога захватчиков: прямой путь через весь мир к финалу. Кто на ней стоит и что её освобождает — 12e4_skyway_guard.gd.
+# 1) трасса (_sw_route): от дальнего берега мимо родной деревни к финалу, в обход деревень, пещер и гор, без крутых поворотов;
 # 2) обрывы и съезды (_sw_places): там, где внизу сухо, ровно и нет дорог; к их концам обычные дороги тянет _surf_roads;
 # 3) земля у концов плит — вровень с ними (_sw_land); 4) сетка, опоры, бортики, фонари и щиты (_sw_build).
 # Свои случайные числа: остальной мир (gen_rng) бросает те же кости.
@@ -9,6 +10,7 @@ const SKY_FILE := "res://config/skyway.tres"
 const SKY_STEP := 2.0         # точки полотна, м
 const SKY_THICK := 1.1        # край плиты, м
 const SKY_CORE := 2.6         # балка под серединой, м
+const SKY_DOCK := 45.0        # последняя плита ложится в стольких метрах от середины финала
 const SKY_CHUNK := 24         # точек в одном куске сетки
 
 var sw_strips: Array = []    # полосы полотна: {pts: PackedVector3Array, hw, left, right: где бортик, dmg, kind: main | ramp}
@@ -115,6 +117,67 @@ func _sw_make(ag: AStarGrid2D, ends: Dictionary, from: Vector2i) -> Array[Vector
 	print("Хайвей: ", int(float(_sw_line.size()) * SKY_STEP), " м, обрывов ", _sw_gaps.size(), ", съездов вниз ", _sw_ends.size())
 	return out
 
+# куда ведёт хайвей: место финала (final_cell, его ставит _surf_final); его нет — ровное сухое место далеко от деревни
+func _sw_goal(d: SkywayDef) -> Vector2i:
+	var f: Variant = get("final_cell")
+	if f is Vector2i and (f as Vector2i).x >= 0:
+		return f
+	var v := village_cell
+	var lim := maxi(34, int(_coast_band() / CELL) + 24) if _coast_on() else 34
+	var box := Rect2i(lim, lim, MAP_W - lim * 2, MAP_H - lim * 2)
+	var list: Array = []
+	for t in 400:
+		var c := Vector2i(_sw_rng.randi_range(box.position.x, box.end.x - 1), _sw_rng.randi_range(box.position.y, box.end.y - 1))
+		if not _reach(c):
+			continue
+		var lo := INF
+		var hi := -INF
+		for k in 12:
+			var q := c + Vector2i((Vector2.from_angle(TAU * float(k) / 12.0) * (10.0 if k % 2 == 0 else 18.0)).round())
+			if not _walk(q) or pool_map[_idx(q.x, q.y)] == 1 or surf_props.has(q):
+				hi = INF
+				break
+			lo = minf(lo, _fh(q))
+			hi = maxf(hi, _fh(q))
+		if hi < INF:
+			list.append([(hi - lo) * 2.0 - Vector2(c - v).length() / float(MAP_W) * 60.0, c])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var best := Vector2i(-1, -1)
+	var bs := INF
+	for l: Array in list.slice(0, 150):   # из дальних и ровных — куда хорошо ложится последняя плита
+		var s := float(l[0]) + float(_sw_dock(l[1], d)[0])
+		if s < bs:
+			bs = s
+			best = l[1]
+	return best
+
+# С какой стороны хайвею подойти к финалу: [насколько плохо, направление от финала наружу]. Лучше всего — со стороны деревни
+func _sw_dock(goal: Vector2i, d: SkywayDef) -> Array:
+	var to := (Vector2(goal) + Vector2(0.5, 0.5)) * CELL
+	var u := (Vector2(village_cell - goal)).normalized()
+	var w := minf(d.slab_width, d.width) * 0.5 + 2.0
+	var k := tan(deg_to_rad(d.slab_slope))
+	var best: Array = [INF, u]
+	for t in 25:
+		var a := float((t + 1) / 2) * (1.0 if t % 2 == 0 else -1.0) * 0.13
+		var f := u.rotated(a)
+		var g := _surf_raw(to.x + f.x * SKY_DOCK, to.y + f.y * SKY_DOCK)
+		var cost := absf(a) * 4.0
+		var s := SKY_DOCK - 3.0
+		while s < 170.0:
+			var p := to + f * s
+			if s < SKY_DOCK + 42.0:
+				var c := _sw_touch(p, f.orthogonal(), w)
+				cost += 12.0 if c == INF else c * 0.4
+			else:
+				for o: float in [-w, 0.0, w]:
+					var q := p + f.orthogonal() * o
+					cost += maxf(0.0, _surf_raw(q.x, q.y) + 3.0 - g - k * (s - SKY_DOCK)) * 0.3
+			s += 6.0
+		if cost < best[0]:
+			best = [cost, f]
+	return best
+
 func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	const Q := 8              # клеток в квадрате поиска (16 м)
 	var gw := MAP_W / Q
@@ -138,7 +201,7 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	sorted.sort()
 	var low := sorted[sorted.size() / 2]
 	var clear := _home_far(_wdef().skyway_home)
-	var homes: Array = [[Vector2(village_cell), maxf(60.0, clear)]]
+	var homes: Array = [[Vector2(village_cell), maxf(maxf(60.0, clear), _tale_far())]]
 	for vz: Dictionary in surf_villages:
 		homes.append([Vector2(vz["cell"] as Vector2i), 40.0])
 	for cv: Dictionary in surf_caves:
@@ -162,21 +225,23 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 			ag.set_point_weight_scale(Vector2i(gx, gy), w)
 	var world := Vector2(MAP_W, MAP_H) * CELL
 	var way: Array[Vector2] = []
-	if surf_highway.size() > 400:
-		var last := surf_highway.size() - int(120.0 / HM_RES)
-		var n := maxi(2, int(float(last) * HM_RES / 260.0))
-		for i in n + 1:
-			way.append(surf_highway[last * i / n])
-	else:   # шоссе нет — через весь мир, мимо дома
-		var a := Vector2.from_angle(_sw_rng.randf() * TAU)
-		var c := Vector2(village_cell) * CELL + a.orthogonal() * (half + 110.0)
-		way = [c - a * world.x * 0.45, c, c + a * world.x * 0.4]
-	if clear > 0.0:   # шоссе подходит к деревне ближе, чем можно хайвею, — здесь он идёт в стороне
-		var hc := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
-		for i in way.size():
-			var out := way[i] - hc
-			if out.length() < clear + half + side:
-				way[i] = hc + (out.normalized() if out.length() > 1.0 else Vector2.RIGHT) * (clear + half + side)
+	var home := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
+	var goal := _sw_goal(d)
+	var to := (Vector2(goal) + Vector2(0.5, 0.5)) * CELL if goal.x >= 0 else home + Vector2.from_angle(_sw_rng.randf() * TAU) * world.x * 0.4
+	var ahead := (to - home).normalized()
+	# мимо дома — в стороне: не ближе сказочной земли и skyway_home
+	var by := home + ahead.orthogonal() * (1.0 if _sw_rng.randf() < 0.5 else -1.0) * (maxf(maxf(clear, _tale_far()), 60.0) + half + side)
+	by = by.clamp(Vector2.ONE * (half + 25.0), world - Vector2.ONE * (half + 25.0))
+	var back := -(to - by).normalized().rotated(_sw_rng.randf_range(-0.35, 0.35))
+	var t := INF
+	for ax in 2:
+		if absf(back[ax]) > 0.01:
+			t = minf(t, ((world[ax] - 40.0 if back[ax] > 0.0 else 40.0) - by[ax]) / back[ax])
+	# конец — перед площадкой финала, там, где плите есть куда лечь; последние 130 м — прямо
+	var dock: Vector2 = _sw_dock(goal, d)[1] if goal.x >= 0 else -ahead
+	var stop := to + dock * SKY_DOCK
+	var pre := (stop + dock * 130.0).clamp(Vector2.ONE * (half + 25.0), world - Vector2.ONE * (half + 25.0))
+	way = [by + back * maxf(t, 0.0), by, by.lerp(pre, 0.5), pre]
 	var line := PackedVector2Array()
 	var prev := Vector2i(-1, -1)
 	for i in way.size():
@@ -202,6 +267,9 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	if line.size() < 6:
 		return PackedVector2Array()
 	line = _sw_untie(line, half)
+	line[line.size() - 1] = pre
+	for k in 8:
+		line.append(pre.lerp(stop, float(k + 1) / 8.0))
 	# край полотна не ближе 9 м к стене на краю мира; за край уходит только начало
 	for i in line.size():
 		line[i] = line[i].clamp(Vector2.ONE * (half + 9.0), world - Vector2.ONE * (half + 9.0))
@@ -313,6 +381,8 @@ func _sw_touch(p: Vector2, side: Vector2, w: float) -> float:
 		hi = maxf(hi, h)
 	if _highway_dist(Vector2i((p / CELL).floor())) * CELL < w + 9.0:
 		return INF
+	if (p / CELL).distance_to(Vector2(village_cell)) * CELL < _tale_far():   # в сказочную землю съездов нет
+		return INF
 	if lo < _wdef().water_level + 0.3:
 		return INF
 	return hi - lo
@@ -365,7 +435,7 @@ func _sw_places(d: SkywayDef) -> void:
 				return false
 		return true
 	var holes: Array = []
-	# у башни полотно кончается: последняя плита ложится на землю
+	# перед финалом полотно кончается: последняя плита ложится на землю
 	var stop := n - 1
 	for i in range(n - 6, n / 2, -3):
 		var sl := _sw_slab(i, 1, d)
@@ -386,7 +456,7 @@ func _sw_places(d: SkywayDef) -> void:
 			if b.is_empty():
 				continue
 			var near := _highway_dist(Vector2i((_sw_line[i] / CELL).floor())) * CELL if not _hw_dots.is_empty() else 0.0
-			list.append([float(a["cost"]) + float(b["cost"]) + near * 0.03 + float(more) * 0.2, a, b])
+			list.append([float(a["cost"]) + float(b["cost"]) + minf(near, 100.0) * 0.03 + float(more) * 0.2, a, b])
 			break
 	list.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	var km := float(n) * SKY_STEP / 1000.0
@@ -784,7 +854,7 @@ func _sw_build() -> void:
 			_sw_begin()
 			_sw_piece(s, a, b, d)
 			_sw_pillars(s, a, b, d)
-			_sw_flush([mats[0] if s["kind"] == "main" else mats[3], mats[1], mats[2]])
+			_sw_flush([mats[0] if s["kind"] == "main" else mats[3], mats[1], _sw_lamp(mats[2], (s["pts"] as PackedVector3Array)[(a + b) / 2])])
 			a = b
 	for g: Dictionary in _sw_gaps:
 		_sw_begin()
@@ -799,6 +869,13 @@ func _sw_build() -> void:
 	if d.signs:
 		for m: Dictionary in _sw_marks:
 			_sw_sign(m, d, mats)
+
+# чем светят фонари у точки p и какого цвета полотно на карте: свой кусок или чужой — 12e4_skyway_guard.gd
+func _sw_lamp(m: Material, _p: Vector3) -> Material:
+	return m
+
+func _sw_map_col(_c: Vector2i) -> Color:
+	return Color(0.66, 0.65, 0.63)
 
 # где трасса уходит за край мира: [точка, куда по трассе край: −1 — назад, 1 — вперёд]. Полотно там целиком внутри мира
 func _sw_edges() -> Array[Vector2i]:
@@ -851,7 +928,8 @@ func _sw_begin() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_sw_st.append(st)
 
-func _sw_flush(mats: Array) -> void:
+# возвращает [сетка, тело] (пусто — нечего строить)
+func _sw_flush(mats: Array) -> Array:
 	var mesh := ArrayMesh.new()
 	var solid := PackedVector3Array()
 	for k in 3:
@@ -864,7 +942,7 @@ func _sw_flush(mats: Array) -> void:
 			solid.append_array(arr[Mesh.ARRAY_VERTEX])
 	_sw_st = []
 	if solid.is_empty():
-		return
+		return []
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	world_root.add_child(mi)
@@ -876,6 +954,7 @@ func _sw_flush(mats: Array) -> void:
 	cs.shape = sh
 	body.add_child(cs)
 	world_root.add_child(body)
+	return [mi, body]
 
 func _sw_piece(s: Dictionary, a: int, b: int, d: SkywayDef) -> void:
 	var pts: PackedVector3Array = s["pts"]

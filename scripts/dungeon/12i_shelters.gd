@@ -98,7 +98,7 @@ func _shelter_ok(c: Vector2i) -> bool:
 
 # другие места рядом: сколько клеток им оставить
 func _way_clear(c: Vector2i, wide: bool) -> bool:
-	if _highway_dist(c) * CELL < _wdef().highway_quiet:
+	if _highway_dist(c) * CELL < (_wdef().highway_quiet if not (wide and _wdef().highway_shelters) else 14.0):   # приют бывает и у самого шоссе
 		return false
 	for m: Dictionary in surf_marks:
 		var r := 6.0
@@ -140,7 +140,7 @@ func _shelter_cells(n: int) -> Array:
 		if c.x < 8 or c.y < 8 or c.x > MAP_W - 9 or c.y > MAP_H - 9:
 			continue
 		if _journey_t(c) < 0.9 and _home_ok(c, far) and _shelter_ok(c) and _way_clear(c, true):
-			(near_pool if close else pool).append([c, _way_high(c)])
+			(near_pool if close else pool).append([c, _way_high(c) + (2.5 if _wdef().highway_shelters and _highway_dist(c) * CELL < 60.0 else 0.0)])
 	var busy: Array = _busy_cells()
 	var out: Array = []
 	var gap := d.shelter_gap * d.way_far / CELL
