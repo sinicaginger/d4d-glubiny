@@ -308,6 +308,15 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 		keep.call((vz["cell"] as Vector2i) / 2, 9, 12.0)
 	var clear := _home_far()
 	var near := maxf(minf(wd.highway_home, _home_far(wd.highway_home)), clear)   # так близко шоссе подходит к деревне, м
+	var core: Array[Vector2i] = []   # отодвинуто далеко — внутрь этого круга шоссе не заходит, даже если в обход труднее
+	if near >= 100.0:
+		var cr := int((near + 8.0) / (CELL * 2.0))
+		for dy in range(-cr, cr + 1):
+			for dx in range(-cr, cr + 1):
+				var cg := from + Vector2i(dx, dy)
+				if Vector2(dx, dy).length() <= float(cr) and hg.is_in_boundsv(cg) and not hg.is_point_solid(cg):
+					core.append(cg)
+					hg.set_point_solid(cg, true)
 	near += clampf((near - 70.0) * 0.3, 0.0, 45.0)   # сглаживание поворотов срезает большую дугу внутрь: берём с запасом
 	keep.call(from, maxi(maxi(6, int((near - 12.0) / (CELL * 2.0))), int(clear / (CELL * 2.0)) + 2), 12.0 if near < 100.0 else 60.0)
 	for cv: Dictionary in surf_caves:
@@ -340,6 +349,12 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 			last = g
 			continue
 		var path := hg.get_id_path(last, g)
+		if path.size() < 2 and not core.is_empty():   # в обход пути нет совсем — тогда напрямик
+			for cg: Vector2i in core:
+				hg.set_point_solid(cg, false)
+			path = hg.get_id_path(last, g)
+			for cg: Vector2i in core:
+				hg.set_point_solid(cg, true)
 		if path.size() < 2:
 			continue
 		for q: Vector2i in path:
