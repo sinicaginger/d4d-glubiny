@@ -102,110 +102,123 @@ void vertex() {
 		out_dir /= max(1.0, length(out_dir));
 		p = mix(p, c + out_dir * tuft_size * 0.18, tufts);
 	}
-	vec2 g = p * 2.0;
-	ivec2 gi = ivec2(floor(g));
-	vec2 f = fract(g);
-	float h00 = hh(gi);
-	float h10 = hh(gi + ivec2(1, 0));
-	float h01 = hh(gi + ivec2(0, 1));
-	float h11 = hh(gi + ivec2(1, 1));
-	float y = mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
-	vec3 n = normalize(vec3(-(mix(h10, h11, f.y) - mix(h00, h01, f.y)) * 2.0, 1.0, -(mix(h01, h11, f.x) - mix(h00, h10, f.x)) * 2.0));
-	float d = distance(eye, vec3(p.x, y, p.y));
-	vec4 ba = textureLod(biome_a, p / map_m, 0.0);
-	vec4 bm = textureLod(blade_map, p / map_m, 0.0);
-	float fl = textureLod(biome_b, p / map_m, 0.0).a;
-	// где трава не растёт: дорога, пляж, скала, дом, край карты
-	float rut;
-	float bare = road_bare(p, road_kind(p), textureLod(noise_t, p / 7.0, 0.0).r - 0.5, textureLod(noise_t, p / 1.9, 0.0).r - 0.5, rut);
-	float ok = 1.0 - smoothstep(0.25, 0.7, bare + r3 * 0.2);
-	ok *= smoothstep(0.1, 0.5, y - sand_y);
-	ok *= smoothstep(rock_cos - 0.02, rock_cos + 0.08, n.y);
-	ok *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02);
-	ok *= step(0.5, p.x) * step(0.5, p.y) * step(p.x, map_m - 0.5) * step(p.y, map_m - 0.5);
-	float lush = textureLod(noise_t, p / height_patch, 0.0).r;
-	float clump = textureLod(noise_t, p / 17.0, 0.0).r;
-	float edge = 1.0 - smoothstep(far_m * 0.72, far_m, d);
-	ok *= 1.0 - step(0.5, oil_bed(vec3(p.x, y, p.y)));   // не на дне озера
-	float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
-	float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
-	fl *= 1.0 - dead;
-	// на самой дороге трава низкая: её топчут
-	tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
-	float ang = r1 * 6.2832;
-	vec2 dir = vec2(cos(ang), sin(ang));
-	vec2 side = vec2(-dir.y, dir.x);
-	// порывы бегут по полю волнами
-	float tm = TIME * wind_speed;
-	float gust = textureLod(noise_t, p / wind_wave - wind_dir * tm * 0.04, 0.0).r;
-	vec2 sway = wind_dir * (gust * 1.5 - 0.35 + wind_shiver * sin(tm * 2.3 + r2 * 6.28 + p.x)) * wind;
-	vec2 away = p - hero.xz;
-	float pd = length(away);
-	float near_hero = push > 0.0 ? (1.0 - smoothstep(push * 0.35, push, pd)) * step(abs(hero.y - y), 1.5) : 0.0;
-	vec2 shove = away / max(pd, 0.05) * near_hero * push_power;
-	vec3 pos;
+	// Травинки за краем видимости и те, что на этом расстоянии всё равно проредились, дальше не считаем: их больше половины.
+	// Расстояние здесь без высоты, то есть не больше настоящего, — ни одна видимая травинка не пропадёт
+	float flat_d = distance(eye.xz, p);
+	bool seen = flat_d < far_m;
 	if (UV2.y < 0.5) {
-		// густота плавно падает с расстоянием, оставшиеся травинки шире: издали луг не редеет
-		float dens = clamp(pow(full_distance / max(d, full_distance), thinning), 0.0, 1.0);
-		float want = dens * amount * smoothstep(0.05, 0.6, ba.a);
-		float keep = 1.0 - smoothstep(want * 0.85, want + 0.0001, rank);
-		float k = ok * keep * edge;
-		float hgt = tall * mix(1.0, (0.45 + lush * 0.9) * (0.6 + 0.8 * r2), height_random) * k;
-		// у кустика середина выше краёв
-		hgt *= 1.0 - max(fluff * 0.2, tufts * 0.45) * dot(out_dir, out_dir);
-		float w = width * (1.0 - 0.3 * fluff) * (1.0 + width_random * (2.0 * r3 - 1.0) * 0.67) / sqrt(dens) * step(0.01, k);
-		vec2 lean = dir * bend * (0.3 + r3) * (1.0 - 0.6 * fluff) + out_dir * fluff * 0.8 + sway + shove;
-		float c = t * t;
-		if (blade_pic) {
-			pic = 1;
-			w = blade_tex_width * (0.8 + 0.4 * r3) / sqrt(dens) * step(0.01, k);
-			lean = lean * 0.5;
-		} else {
-			w *= 1.0 - t * sharp;
-		}
-		pos = vec3(p.x, y - 0.03, p.y);
-		pos.xz += side * UV.x * w * 0.5 + lean * hgt * c;
-		pos.y += hgt * t * (1.0 - 0.28 * min(1.5, dot(lean, lean)) * t) - hgt * near_hero * 0.5 * push_power * c;
-		vec3 base = meadow(p, bm.rgb) * (1.0 + color_random * (r2 - 0.5));
-		base = mix(base, dry_color, step(1.0 - dry_blades, r3) * 0.5);
-		// к краю видимости травинка сливается с землёй
-		float fade = smoothstep(far_m * 0.35, far_m * 0.95, d);
-		tone = base * mix(mix(1.0 - root_dark, 1.0 + tip_light, t), 1.0, fade);
-		tone = mix(tone, tip_color.rgb, tip_color.a * c);
-	} else {
-		float want = clamp(fl * flower_amount * mix(0.5, smoothstep(0.35, 0.65, clump), flower_clumps), 0.0, 1.0) * amount;
-		float k = ok * step(rank, want) * edge * step(0.01, ba.a);
-		// все точки одного цветка должны получить одни и те же случайные числа: они от очереди и плитки
-		float s1 = hash(vec2(rank * 977.0, org.x + org.y * 3.0));
-		float hgt = tall * flower_height * (0.75 + 0.5 * s1) * k;
-		vec2 lean = sway * 0.8 + shove;
-		pos = vec3(p.x, y, p.y);
-		float big = flower_size * (0.8 + 0.5 * s1) * k * (1.0 + d / 30.0);
-		vec2 off = UV;
-		if (UV2.y < 1.5) {
-			pos.xz += off * 0.006 * step(0.01, k) + lean * hgt * t * t;
-			pos.y += hgt * t;
-			tone = meadow(p, ba.rgb) * 0.7;
-		} else if (UV2.y < 3.5) {
-			pos.xz += lean * hgt + off * big;
-			pos.y += hgt + dot(off, off) * big * 0.35 - dot(off, lean) * big * 0.5;
-			tone = UV2.y > 2.5 ? flower_center : (s1 > 1.0 - flower_second ? flower_2 : flower_1) * (0.75 + 0.25 * dot(off, off));
-		} else {
-			// картинка цветка: две плоскости крест-накрест; UV — направление плоскости и бок
-			pic = 2;
-			float fh = flower_tex_height * (0.8 + 0.4 * s1) * k;
-			float s = UV.x + UV.y > 0.0 ? 1.0 : -1.0;
-			puv = vec2(s * 0.5 + 0.5, 1.0 - t);
-			pos.xz += off * fh * flower_tex_ratio * 0.5 + lean * fh * t * t * 0.5;
-			pos.y += fh * t - 0.02;
-			tone = vec3(1.0);
-		}
+		seen = seen && rank <= clamp(pow(full_distance / max(flat_d, full_distance), thinning), 0.0, 1.0) * amount + 0.0001;
 	}
-	tone = blighted(tone, p);
-	VERTEX = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
-	// свет — как на земле под травинкой, с небольшим разбросом: поле не рябит
-	vec3 bn = normalize(n + vec3(dir.x, 0.0, dir.y) * light_soft + vec3(out_dir.x, 0.0, out_dir.y) * fluff * 0.6);
-	NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
+	if (seen) {
+		vec2 g = p * 2.0;
+		ivec2 gi = ivec2(floor(g));
+		vec2 f = fract(g);
+		float h00 = hh(gi);
+		float h10 = hh(gi + ivec2(1, 0));
+		float h01 = hh(gi + ivec2(0, 1));
+		float h11 = hh(gi + ivec2(1, 1));
+		float y = mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+		vec3 n = normalize(vec3(-(mix(h10, h11, f.y) - mix(h00, h01, f.y)) * 2.0, 1.0, -(mix(h01, h11, f.x) - mix(h00, h10, f.x)) * 2.0));
+		float d = distance(eye, vec3(p.x, y, p.y));
+		vec4 ba = textureLod(biome_a, p / map_m, 0.0);
+		vec4 bm = textureLod(blade_map, p / map_m, 0.0);
+		float fl = textureLod(biome_b, p / map_m, 0.0).a;
+		// где трава не растёт: дорога, пляж, скала, дом, край карты
+		float rut;
+		float bare = road_bare(p, road_kind(p), textureLod(noise_t, p / 7.0, 0.0).r - 0.5, textureLod(noise_t, p / 1.9, 0.0).r - 0.5, rut);
+		float ok = 1.0 - smoothstep(0.25, 0.7, bare + r3 * 0.2);
+		ok *= smoothstep(0.1, 0.5, y - sand_y);
+		ok *= smoothstep(rock_cos - 0.02, rock_cos + 0.08, n.y);
+		ok *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02);
+		ok *= step(0.5, p.x) * step(0.5, p.y) * step(p.x, map_m - 0.5) * step(p.y, map_m - 0.5);
+		float lush = textureLod(noise_t, p / height_patch, 0.0).r;
+		float clump = textureLod(noise_t, p / 17.0, 0.0).r;
+		float edge = 1.0 - smoothstep(far_m * 0.72, far_m, d);
+		ok *= 1.0 - step(0.5, oil_bed(vec3(p.x, y, p.y)));   // не на дне озера
+		float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
+		float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
+		fl *= 1.0 - dead;
+		// на самой дороге трава низкая: её топчут
+		tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
+		float ang = r1 * 6.2832;
+		vec2 dir = vec2(cos(ang), sin(ang));
+		vec2 side = vec2(-dir.y, dir.x);
+		// порывы бегут по полю волнами
+		float tm = TIME * wind_speed;
+		float gust = textureLod(noise_t, p / wind_wave - wind_dir * tm * 0.04, 0.0).r;
+		vec2 sway = wind_dir * (gust * 1.5 - 0.35 + wind_shiver * sin(tm * 2.3 + r2 * 6.28 + p.x)) * wind;
+		vec2 away = p - hero.xz;
+		float pd = length(away);
+		float near_hero = push > 0.0 ? (1.0 - smoothstep(push * 0.35, push, pd)) * step(abs(hero.y - y), 1.5) : 0.0;
+		vec2 shove = away / max(pd, 0.05) * near_hero * push_power;
+		vec3 pos;
+		if (UV2.y < 0.5) {
+			// густота плавно падает с расстоянием, оставшиеся травинки шире: издали луг не редеет
+			float dens = clamp(pow(full_distance / max(d, full_distance), thinning), 0.0, 1.0);
+			float want = dens * amount * smoothstep(0.05, 0.6, ba.a);
+			float keep = 1.0 - smoothstep(want * 0.85, want + 0.0001, rank);
+			float k = ok * keep * edge;
+			float hgt = tall * mix(1.0, (0.45 + lush * 0.9) * (0.6 + 0.8 * r2), height_random) * k;
+			// у кустика середина выше краёв
+			hgt *= 1.0 - max(fluff * 0.2, tufts * 0.45) * dot(out_dir, out_dir);
+			float w = width * (1.0 - 0.3 * fluff) * (1.0 + width_random * (2.0 * r3 - 1.0) * 0.67) / sqrt(dens) * step(0.01, k);
+			vec2 lean = dir * bend * (0.3 + r3) * (1.0 - 0.6 * fluff) + out_dir * fluff * 0.8 + sway + shove;
+			float c = t * t;
+			if (blade_pic) {
+				pic = 1;
+				w = blade_tex_width * (0.8 + 0.4 * r3) / sqrt(dens) * step(0.01, k);
+				lean = lean * 0.5;
+			} else {
+				w *= 1.0 - t * sharp;
+			}
+			pos = vec3(p.x, y - 0.03, p.y);
+			pos.xz += side * UV.x * w * 0.5 + lean * hgt * c;
+			pos.y += hgt * t * (1.0 - 0.28 * min(1.5, dot(lean, lean)) * t) - hgt * near_hero * 0.5 * push_power * c;
+			vec3 base = meadow(p, bm.rgb) * (1.0 + color_random * (r2 - 0.5));
+			base = mix(base, dry_color, step(1.0 - dry_blades, r3) * 0.5);
+			// к краю видимости травинка сливается с землёй
+			float fade = smoothstep(far_m * 0.35, far_m * 0.95, d);
+			tone = base * mix(mix(1.0 - root_dark, 1.0 + tip_light, t), 1.0, fade);
+			tone = mix(tone, tip_color.rgb, tip_color.a * c);
+		} else {
+			float want = clamp(fl * flower_amount * mix(0.5, smoothstep(0.35, 0.65, clump), flower_clumps), 0.0, 1.0) * amount;
+			float k = ok * step(rank, want) * edge * step(0.01, ba.a);
+			// все точки одного цветка должны получить одни и те же случайные числа: они от очереди и плитки
+			float s1 = hash(vec2(rank * 977.0, org.x + org.y * 3.0));
+			float hgt = tall * flower_height * (0.75 + 0.5 * s1) * k;
+			vec2 lean = sway * 0.8 + shove;
+			pos = vec3(p.x, y, p.y);
+			float big = flower_size * (0.8 + 0.5 * s1) * k * (1.0 + d / 30.0);
+			vec2 off = UV;
+			if (UV2.y < 1.5) {
+				pos.xz += off * 0.006 * step(0.01, k) + lean * hgt * t * t;
+				pos.y += hgt * t;
+				tone = meadow(p, ba.rgb) * 0.7;
+			} else if (UV2.y < 3.5) {
+				pos.xz += lean * hgt + off * big;
+				pos.y += hgt + dot(off, off) * big * 0.35 - dot(off, lean) * big * 0.5;
+				tone = UV2.y > 2.5 ? flower_center : (s1 > 1.0 - flower_second ? flower_2 : flower_1) * (0.75 + 0.25 * dot(off, off));
+			} else {
+				// картинка цветка: две плоскости крест-накрест; UV — направление плоскости и бок
+				pic = 2;
+				float fh = flower_tex_height * (0.8 + 0.4 * s1) * k;
+				float s = UV.x + UV.y > 0.0 ? 1.0 : -1.0;
+				puv = vec2(s * 0.5 + 0.5, 1.0 - t);
+				pos.xz += off * fh * flower_tex_ratio * 0.5 + lean * fh * t * t * 0.5;
+				pos.y += fh * t - 0.02;
+				tone = vec3(1.0);
+			}
+		}
+		tone = blighted(tone, p);
+		VERTEX = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
+		// свет — как на земле под травинкой, с небольшим разбросом: поле не рябит
+		vec3 bn = normalize(n + vec3(dir.x, 0.0, dir.y) * light_soft + vec3(out_dir.x, 0.0, out_dir.y) * fluff * 0.6);
+		NORMAL = normalize((VIEW_MATRIX * vec4(bn, 0.0)).xyz);
+	} else {
+		VERTEX = vec3(0.0);   // все точки травинки в одном месте — рисовать нечего
+		NORMAL = vec3(0.0, 1.0, 0.0);
+		tone = vec3(0.0);
+	}
 }
 
 void fragment() {

@@ -10,7 +10,7 @@ extends "res://scripts/dungeon/07f3_water.gd"
 
 const SG_CONFIG := "res://config/ground.tres"
 const SG_TILE := 8.0                 # сторона плитки травы, м
-const SG_PARTS := [1.0, 0.45, 0.2]   # меши плитки: доля травинок (вдали остальные всё равно не видны)
+const SG_PARTS := [1.0, 0.7, 0.45, 0.3, 0.2, 0.14, 0.1]   # меши плитки: доля травинок (вдали остальные всё равно не видны)
 const SG_FLOWERS := 2.0              # цветов на м² самое большее
 const SG_LAYERS := 32                # разных текстур земли (и скал) самое большее — столько мест в шейдере
 
@@ -77,6 +77,7 @@ func _sg_switch() -> void:
 	player.global_position.y += 0.2   # новая земля может быть на полкубика выше
 	var pc := _cell_of(player.global_position)
 	_surf_redo.clear()
+	_big_redo()
 	for k: Vector2i in surf_lod.keys():
 		_surf_redo.append(k)
 	_surf_redo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -479,7 +480,7 @@ func _sg_build_meshes(force := false) -> void:
 					uv.append(Vector2(pt.x, 0))
 					uv2.append(rank)
 				ix.append_array([q, q + 1, q + 2, q + 1, q + 3, q + 2])
-			elif k == 0:
+			elif float(SG_PARTS[k]) > 0.5:
 				# вблизи травинка гнётся: два колена
 				for pt: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, 0.5), Vector2(1, 0.5), Vector2(0, 1)]:
 					v.append(Vector3(x, pt.y, z))
