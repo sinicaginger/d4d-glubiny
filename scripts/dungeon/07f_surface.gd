@@ -557,6 +557,7 @@ func _gen_surface_map() -> void:
 		# пороги по долям карты: шум -1..1 примерно равномерен в середине
 		var m_thr := 0.75 - wd.mountain_amount * 2.0
 		var c_thr := 0.35 - wd.cliff_amount * 1.0
+		var ledge := wd.cliff_height * wd.mountain_ledge
 		var cmul := _climate_cliffs()   # у биома может быть меньше скал (cliffs_mul); пусто — везде как в мире
 		var mparts := _par(MAP_H, func(y0: int, y1: int) -> Array:
 			var fo := fhl.slice(y0 * MAP_W, y1 * MAP_W)
@@ -582,9 +583,13 @@ func _gen_surface_map() -> void:
 						var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + wd.mountain_solid) / 0.2, 0.0, 1.0)
 						if mv > 0.0:
 							var m := clampf(mv, 0.0, 1.0)
-							fo[i - y0 * MAP_W] += wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
-							r = 2.0   # горы: уступы вдвое выше
-					if wd.cliffs and r < 1.0:
+							var rise := wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
+							fo[i - y0 * MAP_W] += rise
+							# горы: уступы вдвое выше. Среди дюн камень начинается, только когда гора уже выше уступа:
+							# иначе у подножия вместо стены выходит яма в песке
+							if rise > ledge or bs[bml[i]].dune_height <= 0.0:
+								r = 2.0
+					if wd.cliffs and r < 1.0 and bs[bml[i]].dune_height <= 0.0:   # мелких обрывов среди дюн нет
 						r = maxf(r, clampf((cn.get_noise_2d(float(x), float(y)) - c_thr) / 0.08, 0.0, 1.0))
 					ro[i - y0 * MAP_W] = r * fade if r < 1.5 else 1.0 + fade
 			return [fo, ro])
@@ -617,6 +622,10 @@ func _gen_surface_map() -> void:
 	on.seed = gen_rng.randi()
 	on.frequency = 0.06
 	var ny := surf_hn / k
+	var dunes := _dunes_prep(rock)
+	var sandy := PackedByteArray()   # не 255 — клетка среди дюн
+	if not dunes.is_empty():
+		sandy = dunes["own"]
 	surf_hm = _join_f(_par(ny, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o0 := y0 * k * surf_hn
 		var o := hml.slice(o0, y1 * k * surf_hn)
@@ -624,9 +633,22 @@ func _gen_surface_map() -> void:
 			o[q] += float(dd[o0 + q]) * k2 - amp
 		if not coast_s.is_empty():
 			_coast_smooth(o, hml, y0, y1, k)   # на пляже ряби нет
+		if not dunes.is_empty():
+			_dunes_add(dunes, o, hml, y0, y1, k)   # до уступов: скала из песка встаёт как обычно
 		for ci in range(y0 * MAP_W, y1 * MAP_W):
 			var r := rock[ci]
-			if r <= 0.0:
+			# среди дюн край скалы плавный: на голом песке ступенька шириной в клетку выглядит вырезанной
+			var soft := not sandy.is_empty() and sandy[ci] != 255
+			var r1 := r
+			var r2 := r
+			var r3 := r
+			if soft:
+				var right := 1 if ci % MAP_W < MAP_W - 1 else 0
+				var down := MAP_W if ci / MAP_W < MAP_H - 1 else 0
+				r1 = minf(rock[ci + right], 1.0)
+				r2 = minf(rock[ci + down], 1.0)
+				r3 = minf(rock[ci + right + down], 1.0)
+			if r <= 0.0 and r1 + r2 + r3 <= 0.0:
 				continue
 			var tier := wd.cliff_height * (wd.mountain_ledge if r > 1.0 else 1.0)
 			r = minf(r, 1.0)
@@ -642,7 +664,7 @@ func _gen_surface_map() -> void:
 					var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier
 					var base := floorf((h + off) / tier) * tier - off
 					var t := base + (h - base) * 0.04   # уступы почти ровные: меньше граней, стены чётче
-					o[q] = lerpf(h, t, r)
+					o[q] = lerpf(h, t, r if not soft else lerpf(lerpf(r, r1, float(ii) / k), lerpf(r2, r3, float(ii) / k), float(jj) / k))
 		return o))
 	hml = PackedFloat32Array()
 	# площадь деревни — ровная
@@ -2961,7 +2983,7 @@ func _gfx_trees() -> void:
 const HOT_LOOK := ["ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
-	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]

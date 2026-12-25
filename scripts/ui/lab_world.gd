@@ -442,7 +442,7 @@ func _tex_list() -> Array:
 
 # это размер или место картинки: правка видна сразу
 func _is_tex(path: String, nm: String) -> bool:
-	if path == GROUND and nm in ["rock_big", "grass_mix"]:
+	if path == GROUND and (nm in ["rock_big", "grass_mix", "ripple_turn"] or g.SG_SAND.has(nm)):
 		return true
 	var cut := nm.rfind("_")
 	if cut < 0 or not nm.substr(cut) in ["_size", "_stretch", "_turn", "_shift"]:

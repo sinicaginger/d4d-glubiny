@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f4_fire.gd"
+extends "res://scripts/dungeon/07f5_dunes.gd"
 # ГЛУБИНЫ · НАДМИР · ГЛАДКАЯ ЗЕМЛЯ: вместо кубиков — ровный рельеф с текстурами и травинки.
 # Галочка (smooth) и все настройки — res://config/ground.tres (GroundLookDef), своё у биома — группа «Гладкая земля»
 # в SurfaceBiomeDef; та же галочка — в окне «Настройки» (Gfx). Шейдеры — res://shaders/ground_*.
@@ -179,6 +179,13 @@ func _sg_grass() -> float:
 static func _sg_green(b: SurfaceBiomeDef) -> float:
 	return clampf((b.grass_color.g - b.grass_color.r) / 0.06, 0.0, 1.0)
 
+# песок ли земля биома (0..1): рябь, искры. Само — по цвету: жёлтая голая земля
+static func _sg_sandy(b: SurfaceBiomeDef) -> float:
+	if b.sandy >= 0.0:
+		return b.sandy
+	var c := b.grass_color
+	return 1.0 if c.r >= c.g and c.g > c.b and c.b < c.r * 0.85 and _sg_blades(b) <= 0.005 else 0.0
+
 # сколько травинок в биоме (0..1)
 static func _sg_blades(b: SurfaceBiomeDef) -> float:
 	if b.blades >= 0.0:
@@ -201,6 +208,7 @@ func _sg_cells(per_biome: PackedInt32Array) -> ImageTexture:
 const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough"]
 const SG_LAND := ["sand_own_color", "sand_tint", "rock_tint", "grass_mix",
 	"rock_edge_soft", "rock_big", "rock_layers", "ground_bumps", "rock_bumps", "wet", "gloss"]
+const SG_SAND := ["ripples", "ripple_size", "ripple_waves", "ripple_waves_size", "ripple_curve", "ripple_shore", "glitter", "glitter_size", "sand_sheen", "sand_rim"]
 const SG_BLADE := ["full_distance", "thinning", "height", "height_random", "height_patch", "width", "width_random", "sharp", "fluff", "tufts", "tuft_size",
 	"bend", "light_soft", "tip_color", "tip_light", "root_dark", "color_random", "dry_blades", "wind", "wind_speed", "wind_wave", "wind_shiver",
 	"push", "push_power", "blade_gloss", "flower_amount", "flower_size", "flower_height", "flower_clumps", "flower_second", "flower_center",
@@ -231,7 +239,7 @@ func _sg_params() -> void:
 		_sg_lush.append(int(_sg_blades(x) > 0.005))   # без травинок шейдер не ставит и цветы
 		ca.append(Color(x.grass_color, _sg_blades(x)).to_abgr32())
 		cb.append(Color(x.cliff_color, clampf(x.flowers * 5.5, 0.0, 1.0)).to_abgr32())   # flowers — доля мест 0.3×0.3 м
-		cs.append(Color(x.beach_color if x.beach_color.a > 0.0 else wd.sand_color, 1.0).to_abgr32())   # берег: свой у биома или общий
+		cs.append(Color(x.beach_color if x.beach_color.a > 0.0 else wd.sand_color, _sg_sandy(x)).to_abgr32())   # берег: свой у биома или общий; a — песок ли сама земля
 		ct.append(Color(_sg_over(_sg_over(x.grass_color, d.blade_color), x.blade_color), clampf(x.blade_height / 4.0, 0.0, 1.0)).to_abgr32())
 	_sg_both("biome_a", _sg_cells(ca))
 	_sg_both("biome_b", _sg_cells(cb))
@@ -261,8 +269,9 @@ var _sg_cl := PackedInt32Array()   # биом → его слои текстур
 func _sg_textures() -> void:
 	var d := sg_def
 	var m := sg_mat
-	for key: String in SG_LAND:
+	for key: String in SG_LAND + SG_SAND:
 		m.set_shader_parameter(key, d.get(key))
+	m.set_shader_parameter("ripple_dir", Vector2.from_angle(deg_to_rad(d.ripple_turn)))
 	# слои текстур биомов. Слой 0 — луг, 1 — голая земля; дальше — свои у биомов
 	var cl := PackedInt32Array()
 	var gt: Array[Texture2D] = [d.grass_tex, d.sand_tex]
