@@ -428,6 +428,18 @@ func _bird_home_again(pp: Vector3) -> void:
 				var q := _bird_free(f, _bird_rng, 0.15, 0.9)
 				_bird_add(f, l["key"], l["def"], q if q != Vector3.INF else f["pos"], randf() * TAU)
 
+# ближайшая к at клетка, где птица может ждать: у входа в пещеру бывает камень или вода
+func _bird_stand(at: Vector2i) -> Vector2i:
+	if at.x < 0:
+		return at
+	for r in 6:
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var c := at + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and _walk(c) and pool_map[_idx(c.x, c.y)] != 1:
+					return c
+	return Vector2i(-1, -1)
+
 # мир собран заново (вышли из пещеры, погибли): своя птица ждёт там, где оставлена, деревенская — там, где её оставили раньше
 func _surf_mount_spawn() -> void:
 	if my_bird.is_empty() or try_biome != null:
@@ -445,7 +457,8 @@ func _surf_mount_spawn() -> void:
 	my_bird = {}
 	_surf_mount_spawn()   # деревенская
 	_home_it = _mount_it
-	if at.x < 0 or not _walk(at) or pool_map[_idx(at.x, at.y)] == 1:
+	at = _bird_stand(at)
+	if at.x < 0:
 		mount_cell = Vector2i(-1, -1)
 		return   # ждать негде — вернулась к своим
 	mount_cell = at
