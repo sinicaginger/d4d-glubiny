@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12j_oil.gd"
+extends "res://scripts/dungeon/12k_roadside.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -537,12 +537,14 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
 			continue
 		if ik == "car" and int(it.get("veh", 0)) == 1:
 			ik = "moto"
+		if it.has("outside"):   # таверны нет, хозяин на улице — значок жителя
+			ik = "npc"
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
 		_map_icon(p2, ik, _map_ic_big() * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
 		_icons_seen[ik] = true

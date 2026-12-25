@@ -7,7 +7,7 @@ extends RefCounted
 const SEAM := 0.006   # грани чуть шире клетки, как у стен (без щелей между гранями)
 
 var d: TreeDef
-var g := PackedByteArray()      # 0 пусто, 1 кора, 2 листва, 3 листва-пятна
+var g := PackedByteArray()      # 0 пусто, 1 кора, 2 листва, 3 листва-пятна, 4 кокос
 var fill := PackedInt32Array()
 var w := 0
 var h := 0
@@ -25,6 +25,8 @@ var _caps: Array = []           # [центр, радиус] шапок — дл
 var real_limbs: Array = []      # [начало, конец, радиус начала, радиус конца]
 var real_pads: Array = []       # [центр, полуоси] шапок листвы
 var real_strands: Array = []    # [верх, длина] прядей
+var real_fronds: Array = []     # листья пальмы: точки вдоль листа
+var real_nuts: Array = []       # [центр, радиус] кокосов
 
 static func voxel_size(look_voxel: float, prop_voxel: int) -> float:
 	var n := maxi(1, int(round(2.0 / maxf(look_voxel, 0.01))))
@@ -43,7 +45,7 @@ func vset(ix: int, iy: int, iz: int, v: int) -> void:
 	if o == 0:
 		fill.append(q)
 		g[q] = v
-	elif v == 1:
+	elif v == 1 and o != 4:
 		g[q] = 1   # кора важнее листвы
 
 func ball(p: Vector3, r: float) -> void:
@@ -178,6 +180,8 @@ func build(def: TreeDef, rng: RandomNumberGenerator, voxel: float, crown_mul := 
 	H = _rv(rng, d.height)
 	var big_leaf := maxf(maxf(d.leaf_size.y, d.pad_size.y), d.top_cap_size.y) * crown
 	var reach := H * maxf(maxf(d.limb_length.y, d.tier_width.x), 0.3) * 1.6 * sqrt(crown) + d.limb_reach.y
+	if d.crown_style == 3:
+		reach = d.frond_length.y * crown
 	w = int(ceil((2.0 * (reach + big_leaf) + H * absf(d.lean.y) * 2.0 + 4.0) / s))
 	h = int(ceil((H * 1.3 + big_leaf + 4.0) / s))
 	g = PackedByteArray()
@@ -187,6 +191,8 @@ func build(def: TreeDef, rng: RandomNumberGenerator, voxel: float, crown_mul := 
 	real_limbs.clear()
 	real_pads.clear()
 	real_strands.clear()
+	real_fronds.clear()
+	real_nuts.clear()
 	seed_k = rng.randi()
 	r0 = clampf(H * d.trunk_thickness, d.trunk_radius_limits.x, d.trunk_radius_limits.y) * trunk_mul
 	h0 = H * _rv(rng, d.fork_height)
@@ -222,6 +228,8 @@ func build(def: TreeDef, rng: RandomNumberGenerator, voxel: float, crown_mul := 
 			_tiers(rng, top_y)
 		2:
 			_umbrella(rng, fork)
+		3:
+			_palm(rng, axis_at(top_y))
 		_:
 			if d.trunk_to_top:
 				var nb := _ri(rng, d.limbs)
@@ -255,7 +263,7 @@ func build(def: TreeDef, rng: RandomNumberGenerator, voxel: float, crown_mul := 
 				var rr := cr * sqrt(rng.randf_range(0.35, 1.0))
 				var p := c + Vector3(cos(a) * rr, -cr * 0.3, sin(a) * rr)
 				strand(p, (p.y - floor_y) * _rv(rng, d.strand_length), floor_y)
-	if d.crown_style == 1 or d.trunk_to_top:
+	if d.crown_style == 1 or d.crown_style == 3 or d.trunk_to_top:
 		h0 = maxf(h0, 1.0)
 
 func _tiers(rng: RandomNumberGenerator, top_y: float) -> void:
@@ -308,6 +316,56 @@ func _umbrella(rng: RandomNumberGenerator, fork: Vector3) -> void:
 		var R0 := maxf(spread * 0.75, 2.5)
 		leaves(Vector3(fork.x, top + 0.5, fork.z), Vector3(R0, maxf(R0 * d.pad_flatness * 0.7, s * 2.0), R0), d.leaf_gaps)
 
+# пальма: листья дугой из макушки, конец свисает; под ними кокосы
+func _palm(rng: RandomNumberGenerator, top: Vector3) -> void:
+	for i in _ri(rng, d.coconuts):
+		var a := rng.randf() * TAU
+		var r := maxf(0.17, s * 0.55)
+		var c := top + Vector3(cos(a), 0, sin(a)) * (r0 * 0.5 + r) - Vector3.UP * r * 1.2
+		real_nuts.append([c, 0.17])
+		vset(int(floor(c.x / s + float(w) * 0.5)), int(floor(c.y / s)), int(floor(c.z / s + float(w) * 0.5)), 4)
+	var n := _ri(rng, d.fronds)
+	var a0 := rng.randf() * TAU
+	for i in n:
+		var a := a0 + TAU * float(i) / float(maxi(n, 1)) + rng.randf_range(-0.2, 0.2)
+		# листья чередуются: одни торчат вверх, другие уже опустились
+		var up := lerpf(d.frond_angle.x, d.frond_angle.y, fposmod(float(i) * 0.618, 1.0))
+		var ln := _rv(rng, d.frond_length) * crown
+		var el := deg_to_rad(up + rng.randf_range(-6.0, 6.0))
+		var fall := deg_to_rad(95.0) * d.frond_droop * rng.randf_range(0.85, 1.15)
+		var pts := PackedVector3Array([top + Vector3.UP * 0.1])
+		const SEG := 8
+		for k in SEG:
+			var t := (float(k) + 0.5) / float(SEG)
+			var e := maxf(el - fall * t, deg_to_rad(-80.0))
+			pts.append(pts[k] + Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)) * ln / float(SEG))
+		real_fronds.append(pts)
+		_frond(pts, Vector3(-sin(a), 0, cos(a)), i)
+
+# лист из кубиков: полоса вдоль дуги, к концу у́же, края рваные
+func _frond(pts: PackedVector3Array, side: Vector3, id: int) -> void:
+	var half := float(w) * 0.5
+	var m := pts.size() - 1
+	var steps := int(ceil(float(m) * pts[0].distance_to(pts[1]) / (s * 0.5)))
+	for q in steps + 1:
+		var t := float(q) / float(steps)
+		var f := t * float(m)
+		var k := mini(int(f), m - 1)
+		var p := pts[k].lerp(pts[k + 1], f - float(k))
+		var wd := d.frond_width * 0.5 * minf(1.0, t * 5.0 + 0.2) * (1.0 - t * t * 0.85)
+		var nw := int(ceil(wd / (s * 0.5)))
+		for j in range(-nw, nw + 1):
+			var u := float(j) * s * 0.5
+			if absf(u) > wd:
+				continue
+			var v := p + side * u - Vector3.UP * absf(u) * 0.5   # половинки листа опущены от жилки
+			var ix := int(floor(v.x / s + half))
+			var iy := int(floor(v.y / s))
+			var iz := int(floor(v.z / s + half))
+			if absf(u) > s * 0.6 and hsh(ix, iy + id * 7, iz) < d.leaf_gaps:
+				continue
+			vset(ix, iy, iz, 3 if hsh(q / 3, id, 5) < d.leaf_spots else 2)
+
 static func _shade(base: Color, x: int, y: int, k: int, amount: float) -> Color:
 	var q := absi(hash(Vector3i(x, y, k))) % 1000
 	var v := 1.0 + (float(q) / 1000.0 - 0.5) * amount
@@ -344,7 +402,7 @@ func mesh(bark: Color, leaf: Color, leaf2: Color, mat: Material) -> ArrayMesh:
 	# цвет каждого кубика; грани одного цвета сливаются (VoxGrid.greedy): без градиента и двойных рёбер
 	var half := float(w) * 0.5
 	var sy := w * w
-	var cols := [Color.BLACK, bark, leaf, leaf2]
+	var cols := [Color.BLACK, bark, leaf, leaf2, d.coconut_color]
 	var cc := {}
 	for q in fill:
 		var v := g[q]
@@ -437,7 +495,7 @@ func half() -> TreeGen:
 		cnt[oq] = c + 1
 		if o.g[oq] == 0:
 			o.fill.append(oq)
-			o.g[oq] = v
+			o.g[oq] = v if v != 4 else 2
 	for oq: int in o.fill:
 		var c: int = cnt[oq]
 		var bark_n := c >> 4

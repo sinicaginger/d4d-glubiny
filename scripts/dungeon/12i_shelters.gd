@@ -304,6 +304,7 @@ func _way_beam(root: Node3D, y: float, h: float, col: Color) -> MeshInstance3D:
 	var bx := BoxMesh.new()
 	bx.size = Vector3(0.4, h, 0.4)
 	mi.mesh = bx
+	mi.layers = LAYER_BEAMS
 	var sh := ShaderMaterial.new()
 	sh.shader = _beam_shader()
 	sh.set_shader_parameter("col", col)

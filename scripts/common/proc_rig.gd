@@ -147,6 +147,8 @@ var sneak := 0.0       # крадётся: 0 — в полный рост, 1 —
 var sneak_crouch := 0.24   # насколько ниже таз, м
 var sneak_lean := 0.55     # наклон спины вперёд, рад
 var ride := {}         # едет на мотоцикле: {hips, feet: [л, п], hands: [л, п]} — точки в мире (moto_look.gd)
+var hold_at := Vector3.ZERO   # правая кисть держит вещь в этой точке мира (зонтик)
+var hold_k := 0.0             # 0 — рука свободна, 1 — кисть точно на вещи
 var _sit_k := 0.0      # 0 — стоит, 1 — сидит (плавно)
 var _cp := 0.0   # фаза перехватов на стене
 
@@ -483,6 +485,12 @@ func _pose() -> void:
 			var bend := ((run_arm_bend if _running else arm_bend) + absf(ang) * arm_bend_swing) * (1.0 if front_z else -1.0)
 			fg.basis = Basis(Vector3.RIGHT, -bend) * fg.basis
 			_set_g(fa, fg)
+			if side == "r" and hold_k > 0.0 and _swing <= 0.0:
+				var ra := skel.get_bone_global_rest(arm)
+				var rf := skel.get_bone_global_rest(fa)
+				var bone := rf.origin - ra.origin
+				var hand := fg.origin + fg.basis * rf.basis.inverse() * bone * 1.05
+				_reach_arm(arm, fa, ra, rf, hand.lerp(inv * hold_at, hold_k))
 
 # удар поперёк: рука вытянута вперёд и проходит справа налево (наискосок — сверху-справа вниз-влево), лезвие идёт ребром
 func _pose_slash(arm: int, fa: int) -> void:
