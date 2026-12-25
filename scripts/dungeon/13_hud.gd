@@ -760,6 +760,16 @@ func _draw_map(s: Vector2) -> void:
 	if big_map and not _map_sil:
 		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
+# чем нарисована карта: её картинка и краски, чтобы показать кусок в другом окне. Пусто — карты ещё нет
+func _map_look() -> Dictionary:
+	if _map_tex == null or not surface:
+		return {}
+	if not _map_sil or _map_mat == null:
+		return {"tex": _map_tex, "mat": null}
+	var m := _map_mat.duplicate() as ShaderMaterial
+	m.set_shader_parameter("round", 0.0)
+	return {"tex": _map_tex, "mat": m}
+
 # ───── ЗНАЧКИ КАРТЫ ─────
 # У каждого вида места своя форма (видно и на мини-карте), на большой карте — подписи и легенда.
 const MAP_ICONS := {

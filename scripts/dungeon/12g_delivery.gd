@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12f_fuel.gd"
+extends "res://scripts/dungeon/12f_way.gd"
 # ДОСТАВКА: взять груз на почте (или найти в поле), выбрать путь на карте, донести целым, получить плату и подарок.
 # Правила — config/delivery.tres (DeliveryDef), грузы — config/cargo/*.tres (CargoDef).
 # Груз — словарь из простых значений (так он и хранится у героя в этом мире):
@@ -38,6 +38,10 @@ var _post_lost := {}
 var _post_extra: Array = []        # что ещё можно на этой почте: [слова, Callable]
 var _legs: Array = []              # участки пути: [клетка, клетка, трудный ли]
 var _legs_len := 0.0
+var _way_now: Array[Vector2i] = []   # пеший путь до места, куда нести
+var _way_to := Vector2i(-1, -1)
+var _way_at := 0                   # докуда по нему уже дошли
+var _way_ms := 0
 var _dmap_o := Vector2.ZERO         # большая карта: где клетка (0, 0) и сколько пикселей в клетке
 var _dmap_px := 0.0
 var _dmap_clip := Rect2()
@@ -98,7 +102,11 @@ func _surf_car_spawn() -> void:
 	_dlv_node = null
 	_dlv_node_id = ""
 	_legs.clear()
+	_way_now = []
+	_way_to = Vector2i(-1, -1)
 	_goal = {}
+	if _dlv_on():
+		_dry_fill()
 	if _dlv_on():
 		_post_build(village_cell, -1)   # своя почта и приюты есть и без дальних деревень (world.tres → far_villages)
 		for vi in surf_villages.size():
@@ -206,7 +214,7 @@ func _lost_make(near: Vector2i) -> void:
 		return
 	var want := _dlv().lost_dist / CELL
 	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, Vector2(wild_dir) if wild_now else Vector2.ZERO)
-	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -9)
+	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -8)
 	if c.x < 0 or dest.is_empty():
 		return
 	var g := _cargo_new(id, dest[0])
@@ -350,11 +358,24 @@ func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 	var out := _dlv_places(kind, skip_vi)
 	var good: Array = []
 	var lo := _dist_lo()
-	var hi := maxf(lo, (d.dist_max if _ride_open() else minf(d.foot_dist, d.dist_max)) * d.way_far)
+	var hi := maxf(lo, (minf(d.foot_dist, d.dist_max) if _dlv_early() else d.dist_max) * d.way_far)
+	if d.way_dry:   # на остров и за отвесные скалы не посылают, если есть куда ещё
+		var dry := out.filter(func(o: Dictionary) -> bool: return _dry_ok(o["cell"]))
+		if not dry.is_empty():
+			out = dry
 	for o: Dictionary in out:
 		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
 		if float(o["dist"]) >= lo and float(o["dist"]) <= hi:
 			good.append(o)
+	if d.way_dry and _dlv_early() and skip_vi != -9 and good.size() > 1:   # и не в такой обход, что легче махнуть рукой
+		var near := good.filter(func(o: Dictionary) -> bool: return _way_fair(from, o["cell"]))
+		if near.is_empty():   # все в обход — туда, где он короче
+			good.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _dry_len(_dry_way(from, a["cell"])) < _dry_len(_dry_way(from, b["cell"])))
+			near = good.slice(0, 1)
+		good = near
+	if _dlv_early() and good.size() > 2:   # из них — где враги слабее
+		good.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _land_level(a["cell"]) < _land_level(b["cell"]))
+		good = good.slice(0, maxi(2, (good.size() + 1) / 2))
 	if d.way_hard > 0 and not good.is_empty():   # из них — те, до которых есть что преодолеть
 		var top := 0
 		for o: Dictionary in good:
@@ -373,6 +394,15 @@ func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 # отвечает здесь сам (переопределить дальше по цепочке)
 func _ride_open() -> bool:
 	return dlv_n >= _dlv().foot_n
+
+# начало игры: ехать не на чем или первые доставки ещё не сделаны. Зовут недалеко и дают лёгкое, даже если мотоцикл есть сразу
+func _dlv_early() -> bool:
+	return not _ride_open() or dlv_n < _dlv().foot_n
+
+# пешая дорога есть, не идёт через захваченный двор и не длиннее прямой больше чем в way_round раз
+func _way_fair(a: Vector2i, b: Vector2i) -> bool:
+	var w := _dry_way(a, b)
+	return not w.is_empty() and not _dry_raid(w) and _dry_len(w) <= Vector2(b - a).length() * CELL * _dlv().way_round + 40.0
 
 # ближе посылки не носят, м. На маленькой карте дальше трети её стороны не уйти
 func _dist_lo() -> float:
@@ -415,7 +445,7 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 	var pool: Array[String] = []
 	for k: String in _dlv_defs:
 		var cd: CargoDef = _dlv_defs[k]
-		if cd.enabled and cd.share > 0.0 and not cd.lost and (_ride_open() or cd.kg <= _dlv().foot_kg):
+		if cd.enabled and cd.share > 0.0 and not cd.lost and (not _dlv_early() or cd.kg <= _dlv().foot_kg):
 			pool.append(k)
 	var used := {}
 	while out.size() < n and not pool.is_empty():
@@ -485,9 +515,29 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	if cd.cold > 0.0:
 		fear.append("мороза")
 	var pay := _cargo_pay(c, 100.0)
-	return {"title": cd.title, "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
+	return {"map": _card_map(from, to, String(c["name"])), "map_open": _dlv().card_map_open, "title": cd.title, "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
 		"bring": "%s кг%s" % [String.num(cd.kg, 1).trim_suffix(".0"), ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
 		"reward": "%d золота · %d опыта, если донести целым" % [pay.x, pay.y]}
+
+# карта в карточке: тот же рисунок, что на большой карте, откуда и куда нести и пешая дорога
+func _card_map(from: Vector2i, to: Vector2i, title: String) -> Dictionary:
+	var d := _dlv()
+	if not d.card_map or not surface or _map_look().is_empty():
+		return {}
+	var way: Array[Vector2i] = []
+	if d.way_line:
+		way = _dry_way(from, to)
+	var box := Rect2(Vector2(from), Vector2.ONE).expand(Vector2(to) + Vector2.ONE)
+	for c: Vector2i in way:
+		box = box.expand(Vector2(c))
+	var side := maxf(box.size.x, box.size.y) * 1.25 + 16.0
+	var spots: Array = []
+	for p: Dictionary in _posts:
+		var vi := int(p["vi"])
+		if p["cell"] != to and (vi < SHELTER_VI or d.shelter_on_map or poi_done.has("dlv%d" % vi)):
+			spots.append([p["cell"], _dlv_village(vi)])
+	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side),
+		"from": from, "to": to, "title": title, "way": way, "spots": spots, "goal_color": d.goal_color, "route_color": d.route_color}
 
 # что встретится у прямой дороги: ночлег, заправки, захваченные земли
 func _card_more(from: Vector2i, to: Vector2i) -> String:
@@ -509,7 +559,11 @@ func _card_more(from: Vector2i, to: Vector2i) -> String:
 	for w: Array in [["cliffs", "обрывы"], ["water", "глубокая вода"], ["climbs", "крутые подъёмы"], ["woods", "чаща"]]:
 		if int(t[w[0]]) > 0:
 			what.append("%s (%d)" % [w[1], int(t[w[0]])])
-	return ("\n" + d.card_hard.replace("{what}", ", ".join(what)) if not what.is_empty() and d.card_hard != "" else "") + ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
+	var dry := ""
+	if d.way_dry:
+		var w := _dry_way(from, to)
+		dry = d.card_wet if w.is_empty() else d.card_round.replace("{m}", str(int(round(_dry_len(w) / 10.0)) * 10))
+	return ("\n" + d.card_hard.replace("{what}", ", ".join(what)) if not what.is_empty() and d.card_hard != "" else "") + ("\n" + dry if dry != "" else "") + ("\n" + d.card_captured if bad else "") + ("\n" + d.card_fuel % fuel if fuel > 0 else "")
 
 # ───── РАЗГОВОР НА ПОЧТЕ (то же окно, что у жителей) ─────
 
@@ -1043,6 +1097,14 @@ func _legs_count() -> void:
 	if not surface or player == null:
 		return
 	var pts: Array[Vector2i] = [_cell_of(player.global_position)]
+	if _way_follow(pts[0]):
+		for i in range(_way_at, _way_now.size(), 4):
+			pts.append(_way_now[i])
+		pts.append(_way_now[-1])
+		for i in pts.size() - 1:
+			_legs.append([pts[i], pts[i + 1], false])
+			_legs_len += Vector2(pts[i + 1] - pts[i]).length() * CELL
+		return
 	pts.append_array(route_pts)
 	if not cargo.is_empty():
 		pts.append(_dlv_cell(cargo))
@@ -1065,6 +1127,34 @@ func _legs_count() -> void:
 				from = q
 				hard = h
 			was = q
+
+# нести есть что, своих точек на карте нет — показываем пешую дорогу. Свернул с неё — ищем новую, но не чаще раза в 4 с
+func _way_follow(pc: Vector2i) -> bool:
+	if cargo.is_empty() or not surface or not _dlv().way_dry:
+		_way_drop()
+		return false
+	var to := _dlv_cell(cargo)
+	var off := INF
+	if _way_to == to:
+		for i in _way_now.size():
+			var l := Vector2(_way_now[i] - pc).length()
+			if l < off:
+				off = l
+				_way_at = i
+	var ms := Time.get_ticks_msec()
+	if (_way_to != to or off > 14.0) and (_way_to != to or ms - _way_ms > 4000):
+		_way_ms = ms
+		_way_to = to
+		_way_at = 0
+		_way_now = _dry_way(pc, to).duplicate()
+		_dry_hush(_way_now, _dlv().quiet_m if dlv_n < _dlv().quiet_n else 0.0)
+	return _dlv().way_line and route_pts.is_empty() and not _way_now.is_empty()
+
+func _way_drop() -> void:
+	if _way_to.x >= 0:
+		_way_to = Vector2i(-1, -1)
+		_way_now = []
+		_dry_hush(_way_now, 0.0)
 
 # зовёт 13_hud после значков карты
 func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
