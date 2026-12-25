@@ -13,6 +13,7 @@ func _mount_roads_make(base: PackedFloat32Array, rock: PackedFloat32Array) -> vo
 	var wd := _wdef()
 	if wd.mountain_roads <= 0:
 		return
+	var far := _home_far(wd.roads_home)
 	for m: Dictionary in _mr_mountains(base, rock):
 		if mount_roads.size() >= wd.mountain_roads:
 			break
@@ -20,6 +21,8 @@ func _mount_roads_make(base: PackedFloat32Array, rock: PackedFloat32Array) -> vo
 		for k: float in [1.0, 1.25, 0.8, 1.5]:
 			var smax := tan(deg_to_rad(wd.mountain_road_slope)) * k
 			var cells := _mr_path(m["peak"], base, rock, smax)
+			if not cells.all(func(c: Vector2i) -> bool: return _home_ok(c, far)):
+				break   # слишком близко к деревне (roads_home) — берём следующую гору
 			if cells.size() > 4 and _mr_carve(cells, smax):
 				break
 

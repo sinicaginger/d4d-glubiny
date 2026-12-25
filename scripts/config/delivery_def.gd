@@ -72,6 +72,10 @@ extends Resource
 @export var post_roof := Color(0.25, 0.45, 0.6)
 @export var post_cloth := Color(0.25, 0.42, 0.55)         ## одежда смотрителя
 
+@export_group("Кто ждёт груз у вышки")
+@export var goal_cloth := Color(0.62, 0.36, 0.24)         ## одежда того, кто ждёт груз не в деревне и не в приюте
+@export var goal_who := "Встречающий"                     ## как он подписан в разговоре
+
 @export_group("Тексты")
 @export var home_name := "Солнечная"                      ## как родную деревню называют в посылках
 @export var section := "Доставка"                         ## заголовок справа на экране
@@ -86,6 +90,8 @@ extends Resource
 @export var lost_who := "Бирка на ящике"
 @export var lost_yes := "Взять с собой"
 @export var lost_no := "Оставить"
+@export var goal_near := "{who} ждёт под лучом: подойди и нажми E"          ## справа, когда до места меньше 40 м (пусто — ничего)
+@export var moved := "Адрес груза сменился: теперь это {to}"                 ## мир перестроили, и прежнего места больше нет
 @export var state_good := "груз цел"
 @export var state_mid := "груз помят"
 @export var state_bad := "груз еле держится"

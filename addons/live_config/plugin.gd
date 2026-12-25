@@ -10,6 +10,8 @@ extends EditorPlugin
 
 var _snap := {}       # путь файла → отпечаток значений
 var _mt := {}         # путь файла → время файла, которое редактор уже видел
+var _shapes := {}     # путь файла → {скрипт: его поля по порядку}
+var _calm := {}       # путь файла → сколько проверок подряд ещё не сохранять
 var _files: PackedStringArray = []
 var _t := 0.0
 var _scan_t := 0.0
@@ -32,6 +34,21 @@ func _process(delta: float) -> void:
 			continue
 		var sig := _sig(r, path, 0)
 		var mt := FileAccess.get_modified_time(path)
+		# в скрипт добавили или убрали поле (пришло из Git): редактор на ходу сдвигает значения на соседние поля.
+		# Такое не сохраняем, а берём с диска
+		var shape := {}
+		_shape(r, path, 0, shape)
+		var old: Dictionary = _shapes.get(path, {})
+		for k: String in shape:
+			if old.has(k) and old[k] != shape[k]:
+				_calm[path] = 8
+		_shapes[path] = shape
+		if int(_calm.get(path, 0)) > 0:
+			_calm[path] = int(_calm[path]) - 1
+			_pull(r, path)
+			_mt[path] = mt
+			_snap[path] = _sig(r, path, 0)
+			continue
 		if _snap.has(path) and String(_snap[path]) != sig:
 			_no_nulls(r)
 			sig = _sig(r, path, 0)
@@ -41,6 +58,25 @@ func _process(delta: float) -> void:
 			sig = _sig(r, path, 0)
 		_mt[path] = mt
 		_snap[path] = sig
+
+# какие поля у ресурса и вложенных в него: по скриптам
+func _shape(r: Resource, file: String, depth: int, out: Dictionary) -> void:
+	var sc := r.get_script() as Script
+	if sc == null or depth > 6:
+		return
+	if not out.has(sc.resource_path):
+		var names := PackedStringArray()
+		for p: Dictionary in sc.get_script_property_list():
+			if int(p["usage"]) & PROPERTY_USAGE_STORAGE:
+				names.append(String(p["name"]))
+		out[sc.resource_path] = names
+	for p: Dictionary in r.get_property_list():
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+			continue
+		var v: Variant = r.get(String(p["name"]))
+		for it: Variant in (v if v is Array else [v]):
+			if it is Resource and ((it as Resource).resource_path == "" or (it as Resource).resource_path.begins_with(file + "::")):
+				_shape(it, file, depth + 1, out)
 
 # файл изменился на диске (игра, Git): новые значения — в открытый ресурс, чтобы следующая правка не вернула старые
 func _pull(r: Resource, path: String) -> bool:

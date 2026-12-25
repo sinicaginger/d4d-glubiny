@@ -1,16 +1,13 @@
-[gd_resource type="Resource" script_class="MotoDef" format=3]
+[gd_resource type="Resource" script_class="MotoDef" format=3 uid="uid://b48rg0lqwkkw5"]
 
-[ext_resource type="Script" path="res://scripts/config/moto_def.gd" id="1_def"]
+[ext_resource type="Script" uid="uid://oxho8d01l1ce" path="res://scripts/config/moto_def.gd" id="1_def"]
 
 [resource]
 script = ExtResource("1_def")
+stick = 0.6
+lean = 42.0
 start_dist = 11.0
-size = 1.0
-turn_slow = 150.0
-turn_fast = 75.0
-stick = 1.5
 jump = 0.8
-fall_hit = 14.0
 power = 2.0
 climb = 1.4
 speed_max = 130.0

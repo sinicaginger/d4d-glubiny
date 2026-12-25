@@ -144,7 +144,8 @@ func _station_rough(m: Vector2, along_x: bool, homes: Array, away: float) -> flo
 	var r := _station_rect(m, along_x).grow(1.0)
 	var c0 := Vector2i((r.position / CELL).floor())
 	var c1 := Vector2i((r.end / CELL).floor())
-	if c0.x < 12 or c0.y < 12 or c1.x > MAP_W - 13 or c1.y > MAP_H - 13 or not _surf_far(_cell_of(Vector3(m.x, 0, m.y)), homes, away):
+	if c0.x < 12 or c0.y < 12 or c1.x > MAP_W - 13 or c1.y > MAP_H - 13 or not _surf_far(_cell_of(Vector3(m.x, 0, m.y)), homes, away) \
+			or not _home_ok(_cell_of(Vector3(m.x, 0, m.y)), _home_far()):
 		return INF
 	for cv: Dictionary in surf_caves:   # вход в пещеру не загораживаем
 		if r.grow(8.0).has_point((Vector2(cv["cell"] as Vector2i) + Vector2(0.5, 0.5)) * CELL):
