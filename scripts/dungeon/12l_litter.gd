@@ -88,6 +88,8 @@ func _lit_grass() -> void:
 			if not bool(s["deck"]) and _lit_left(s) > 0:
 				_lit_press(im, s["at"], _lit_def().spread * _lit_def().press)
 		for b: Dictionary in _lit_bins:
+			if not is_instance_valid(b["node"]):
+				continue   # мир перестраивается (выход из пещеры): баки поставит заново _lit_place
 			var p := (b["node"] as Node3D).position
 			_lit_press(im, Vector2(p.x, p.z), 0.7)
 	(_sg_blade_mat.get_shader_parameter("no_grass") as ImageTexture).update(im)
