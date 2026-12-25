@@ -5623,9 +5623,12 @@ func _packs_tick(delta: float, now := false) -> void:
 			for i in range(enemies.size() - 1, -1, -1):
 				if (enemies[i] as Dictionary).has("hid"):
 					enemies.remove_at(i)
+	# по одному врагу, пока укладываемся в ~2 мс кадра: целая стая разом — заметный рывок на бегу
+	var t0 := Time.get_ticks_usec()
 	while not _packs_q.is_empty():
-		_pack_wake(_packs_q.pop_front())
-		if not now:
+		if _pack_wake(_packs_q[0]):
+			_packs_q.pop_front()
+		if not now and Time.get_ticks_usec() - t0 > 2000:
 			break
 
 # убитые возвращаются (world «Враги» → respawn_minutes): спустя время и только пока героя рядом нет
@@ -5637,21 +5640,29 @@ func _pack_back(rec: Dictionary, pp: Vector3) -> void:
 	rec["m"] = (rec["m0"] as Array).duplicate(true)
 	rec.erase("dead_t")
 
-func _pack_wake(rec: Dictionary) -> void:
+# ставит следующего врага стаи; true — стая вся на месте
+func _pack_wake(rec: Dictionary) -> bool:
 	if not rec.has("m0"):
 		rec["m0"] = (rec["m"] as Array).duplicate(true)
-	var keep_fl := floor_level
-	floor_level = int(rec["lvl"])
-	for m: Array in rec["m"]:
+	var ms: Array = rec["m"]
+	var i := int(rec.get("next", 0))
+	if i < ms.size():
+		var m: Array = ms[i]
+		var keep_fl := floor_level
+		floor_level = int(rec["lvl"])
 		var e := _spawn_enemy(m[0], m[1])
-		if e.is_empty():
-			continue
-		if m[2]:
-			_make_elite(e)
-		e["hp"] = float(e["hp"]) * float(m[3])
-		(rec["live"] as Array).append(e)
-	floor_level = keep_fl
+		if not e.is_empty():
+			if m[2]:
+				_make_elite(e)
+			e["hp"] = float(e["hp"]) * float(m[3])
+			(rec["live"] as Array).append(e)
+		floor_level = keep_fl
+	if i + 1 < ms.size():
+		rec["next"] = i + 1
+		return false
+	rec.erase("next")
 	_packs_live.append(rec)
+	return true
 
 # стая — обратно в запись. Кто-то гонится за героем или стоит рядом с ним — подождём
 func _pack_hide(rec: Dictionary, pp: Vector3) -> bool:

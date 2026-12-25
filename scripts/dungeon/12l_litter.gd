@@ -556,13 +556,15 @@ func _lit_tick(delta: float) -> void:
 		if _lit_was_real != _car_real() and d.enabled:   # переключили реалистичный вид
 			_lit_mesh = {}
 			_lit_place()
-		var made := 0
+		var t0 := Time.get_ticks_usec()
 		for s: Dictionary in lit_spots:
 			var dist := (s["at"] as Vector2).distance_to(q)
 			if s["node"] == null:
-				if dist < d.see_from and made < 4:   # понемногу за раз, чтобы не дёргалось
+				if dist < d.see_from:
+					if Time.get_ticks_usec() - t0 > 1500:   # понемногу за кадр, чтобы не дёргалось; остальные — следом
+						_lit_t = 0.0
+						break
 					_lit_show(s)
-					made += 1
 			elif dist > d.see_from + 15.0:
 				_lit_hide(s)
 		if d.by_itself and not driving and not riding and _lit_count() < d.bag and not _lit_near(d.reach).is_empty():
