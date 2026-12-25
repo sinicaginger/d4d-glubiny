@@ -522,7 +522,7 @@ func _car_ring(c: Vector3, yaw: float, r0: float, r1: float, soft: float) -> Arr
 		for i in n:
 			var a := yaw + TAU * float(i) / float(n)
 			var got := _car_try(c + Vector3(sin(a), 0, cos(a)) * r, yaw, soft)
-			if not got.is_empty():
+			if not got.is_empty() and (car.cnt == 4 or absf((got[0] as Transform3D).origin.y - c.y) < 1.8):   # мотоцикл сам встаёт на ходу: не закидывать его на скалу
 				return got
 		r += 1.0 if r < 12.0 else 2.0
 	return []

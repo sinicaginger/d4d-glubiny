@@ -9,6 +9,8 @@ extends CarBody
 ## а наклон в поворот и подъём носа по склону догоняют плавно.
 
 const RISE := 0.75     # на уступ выше этого (м) колесо не лезет: его держит корпус
+const HEAVY := 1.8     # в прыжке тяжелее, чем на земле: не висит
+const UPHILL := 7.0    # в гору набирает высоту не быстрее этого, м/с: со скалы не выстреливает
 const DROOP := 0.28    # земля ушла из-под колёс дальше — это уже прыжок
 
 var _yaw := 0.0
@@ -61,6 +63,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		_fresh -= 1
 	elif st.get_contact_count() > 0:
 		hit_dv = maxf(hit_dv, (vel - _v_set).length())
+	# столкновение останавливает и отклоняет, но не подкидывает
+	if st.get_contact_count() > 0 and not down:
+		vel.y = minf(vel.y, maxf(_v_set.y, 0.0))
+		vel = vel.limit_length(maxf(_v_set.length(), 1.0))
 	if d.fall_hit > 0.0 and hit_dv > d.fall_hit:
 		down = true
 	if down != _fell:
@@ -154,7 +160,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	var lost := 0.0
 	if air:
 		# в воздухе летит честно, только чуть слушается руля
-		vel += grav * dt
+		vel += grav * HEAVY * dt
+		vel.y = minf(vel.y, sqrt(2.0 * g * HEAVY * d.jump * _size))
 		vel -= vel * vel.length() * d.air_drag / d.mass * dt
 		vel += rt * turn * 4.0 * d.air_control * dt
 	else:
@@ -187,6 +194,9 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			_dip = lerpf(_dip, 0.0, 1.0 - exp(-dt * 6.0))
 		vx = move_toward(vx + (ax + gx) * dt, 0.0, brk * dt)
 		vx -= vx * absf(vx) * d.air_drag / d.mass * dt
+		var rise := lerpf(1.5, UPHILL, hold)
+		if vx * sin(_slope) > rise:
+			vx = move_toward(vx, rise / sin(_slope), 60.0 * dt)
 		# резина: вбок не едет. Ручник, лёд и масло — скользит
 		var old := vy
 		var keep := 13.0 * minf(1.3, _mu_now) * d.grip * (0.16 if hand and not parked else 1.0)
@@ -207,7 +217,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var vn2 := (vn + kw * e * dt) / (1.0 + cw * dt + kw * dt * dt)
 		if vn < -7.0 and vn2 - vn > 2.0:
 			lost = -vn
-		vn2 = minf(vn2, maxf(vn, e * 10.0))   # уступ приподнимает, а не подбрасывает
+		vn2 = minf(vn2, maxf(vn, minf(e * 10.0, 3.5)))   # уступ приподнимает, а не подбрасывает
 		vn = maxf(vn2, vn - (g + d.stick * (10.0 + 1.6 * vabs)) * dt)
 		vel = tn * vx + rt * vy + up * vn
 	if lost > 0.0:

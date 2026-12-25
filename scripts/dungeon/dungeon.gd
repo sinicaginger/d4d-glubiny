@@ -185,6 +185,9 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_F8 and surface:
 		time_frozen = not time_frozen
 		_log("Время %s — %02d:%02d" % ["остановлено" if time_frozen else "идёт", int(day_time * 24.0), int(fmod(day_time * 1440.0, 60.0))], Color(0.8, 0.85, 1.0))
+	elif k == _key_code(CFG.key_hide_ui):
+		ui_hidden = not ui_hidden
+		get_viewport().set_input_as_handled()
 	elif k == KEY_F3:
 		_perf_toggle()
 	elif k == KEY_F9 and surface:
@@ -407,7 +410,7 @@ func _physics_process(delta: float) -> void:
 			_air_fx.color = CFG.bow_air_tint
 			_air_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
 			_air_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			hud_layer.add_child(_air_fx)
+			fx_layer.add_child(_air_fx)
 		_air_fx.visible = aim
 	if want_block and not blocking:
 		block_t = 0.0
@@ -711,6 +714,7 @@ func _process(_d: float) -> void:
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()
+	_ui_hide_tick()
 	_q = _pf("интерфейс", _q)
 	_perf_tick(_d)
 	if inv_root.visible and held_icon.visible:
@@ -721,6 +725,18 @@ func _process(_d: float) -> void:
 	if _map_cv != null:
 		_map_cv.visible = false   # _draw_map включит, если карта в этом кадре рисуется
 	overlay.queue_redraw()
+
+# интерфейс спрятан для скриншота. Окна, пауза, большая карта и полный лог всё равно открываются
+func _ui_hide_tick() -> void:
+	var show_ui: bool = not ui_hidden or scr != "play" or big_map or (hud_ui.has_method("log_full_open") and hud_ui.log_full_open())
+	hud_layer.visible = show_ui
+	(hud_ui.get_parent() as CanvasLayer).visible = show_ui
+	var off := 0
+	if ui_hidden and CFG.hide_ui_marks:
+		off |= LAYER_MARKS
+	if ui_hidden and CFG.hide_ui_beams:
+		off |= LAYER_BEAMS
+	cam.cull_mask = (cam.cull_mask | LAYER_MARKS | LAYER_BEAMS) & ~off
 
 # ───────────────────────── ДВИЖЕНИЕ: ГРАВИТАЦИЯ, ПРЫЖОК, СТУПЕНИ, ЛЕСТНИЦЫ, ПАДЕНИЯ ─────────────────────────
 

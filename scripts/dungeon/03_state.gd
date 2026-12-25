@@ -151,6 +151,11 @@ var _t := 0.0
 # интерфейс
 var overlay: Control
 var hud_layer: CanvasLayer
+var fx_layer: CanvasLayer          # картинка, а не интерфейс: вспышка молнии, темнота входа в пещеру, оттенок замедления
+var ui_hidden := false             # интерфейс спрятан для скриншота (key_hide_ui)
+# слои отрисовки подсказок в мире: камера их не видит, пока интерфейс спрятан (_ui_hide_tick)
+const LAYER_MARKS := 1 << 19       # имена и полоски врагов, надписи, стрелка захвата, кольцо верёвки, клетка курсора
+const LAYER_BEAMS := 1 << 18       # столбы света над целью, приютами и находками
 var hot_slots: Array[Dictionary] = []
 var inv_root: Control
 var inv_title: Label

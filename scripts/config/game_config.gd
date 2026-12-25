@@ -466,6 +466,9 @@ extends Resource
 @export var text_popups := false                  ## всплывающие надписи («+золото», «блок», «пусто»…)
 @export var damage_numbers := false               ## цифры урона над врагами
 @export var world_labels := false                 ## надписи над предметами, люком, торговцем
+@export var key_hide_ui := "F1"                    ## спрятать весь интерфейс для скриншота, ещё раз — вернуть. На Mac — вместе с Fn; можно любую букву или знак, например "-"
+@export var hide_ui_marks := true                 ## вместе с интерфейсом прятать имена и полоски врагов, надписи, стрелку захвата цели
+@export var hide_ui_beams := true                 ## и столбы света над целью доставки, приютами и находками
 @export var show_hotbar := false                  ## ряд из 10 слотов внизу экрана (клавиши из hotbar_keys работают всегда)
 @export var inv_live := false   ## инвентарь не ставит игру на паузу (как в WoW): мир и враги идут, герой ходит на WASD, окна таскаются за заголовок
 

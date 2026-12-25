@@ -766,6 +766,7 @@ func _find_beacon(f: Dictionary) -> void:
 	var bx := BoxMesh.new()
 	bx.size = Vector3(0.5, d.beacon_height, 0.5)
 	mi.mesh = bx
+	mi.layers = LAYER_BEAMS
 	var sh := ShaderMaterial.new()
 	sh.shader = _beam_shader()
 	sh.set_shader_parameter("col", d.color)
