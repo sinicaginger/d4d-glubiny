@@ -9,7 +9,7 @@ extends Resource
 @export var title := "Земли"
 ## откуда начинается: доля пути от дома (0) до края карты (1)
 @export_range(0.0, 1.0, 0.01) var from := 0.0
-## как выглядит эта земля: файл из res://config/surface_biomes. Пусто — тот же, что у деревни (world.tres → village_biome)
+## как выглядит эта земля: файл из res://config/surface_biomes. Пусто или этот биом выключен — земле достанется один из включённых
 @export var biome: SurfaceBiomeDef
 ## уровень врагов НЕ НИЖЕ этого. Обычно он выше: растёт с расстоянием от дома (world.tres → level_edge, level_curve).
 ## Сколько выходит на самом деле — пишет проверка мира (scripts/editor/check_world.gd) и надпись при входе в землю

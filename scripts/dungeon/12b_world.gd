@@ -58,7 +58,7 @@ var _create_tp := false
 var _create_lamp: OmniLight3D = null
 
 func _hero_save() -> void:
-	if not world_on or Game.menu_bg or Game.create_backdrop or Game.hero_only or Game.hero_id == "":   # мир-фон и ещё не созданный герой не сохраняются
+	if not world_on or Game.menu_bg or Game.create_backdrop or Game.hero_only or Game.hero_id == "" or try_biome != null:   # мир-фон, проба биома и ещё не созданный герой не сохраняются
 		return
 	if CFG.test_on and not CFG.test_save:   # тестовый режим: настоящий герой не портится
 		return
@@ -320,7 +320,7 @@ func _explore_tick(delta: float) -> void:
 	if pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H and surf_bmap.size() == MAP_W * MAP_H:
 		var bs := _surf_biomes()
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(pc.x, pc.y)], bs.size() - 1)]
-		if b.patches and not surf_found.has(b.id):
+		if try_biome == null and _sb_patch.has(b) and not surf_found.has(b.id):
 			surf_found.append(b.id)
 			_title("Новые земли: %s" % b.title, 3.0)
 			if wd.discover_xp > 0:
@@ -559,6 +559,8 @@ func _world_end_run(won: bool) -> bool:
 		_death_open()
 		return true
 	_death_close()
+	if call("_try_death"):   # проба биома: ничего не теряется
+		return true
 	var wd := _wdef()
 	var lost := int(float(int(sv.get("gold", 0))) * wd.death_gold_loss)
 	sv["gold"] = int(sv.get("gold", 0)) - lost
@@ -1991,10 +1993,10 @@ func _atmo_target() -> Dictionary:
 	var out := {"fog": Color(1, 1, 1), "fogd": 1.0, "sky": Color(1, 1, 1), "light": Color(1, 1, 1), "lm": 1.0}
 	var pc := _cell_of(player.global_position)
 	var here := _surf_biome_at(pc)
-	var land := _land_at(pc)
 	var bs: Array[SurfaceBiomeDef] = [here]
-	if land != null and land.biome != null and land.biome != here:
-		bs.append(land.biome)
+	var under := _land_biome(pc)
+	if under != here:
+		bs.append(under)
 	for r: SurfaceBiomeDef in bs:
 		out["fog"] = (out["fog"] as Color) * (r.fog_tint as Color)
 		out["fogd"] = float(out["fogd"]) * float(r.fog_density_mul)

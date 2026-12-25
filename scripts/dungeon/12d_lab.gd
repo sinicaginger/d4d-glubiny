@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/12d_skills.gd"
 # ГЛУБИНЫ · подземелье · «Пульт экспериментов» (клавиша P, только при запуске из редактора)
-# Окно — scripts/ui/lab_panel.gd. Здесь: значения и их применение на ходу, запись в .tres, вызов врагов, замеры боя.
+# Окно — scripts/ui/lab_panel.gd. Здесь: значения и их применение на ходу, запись в .tres, вызов врагов, замеры боя, проба биомов.
 # Настройки: game_config → «Пульт экспериментов». Цепочка файлов: … → 12c_progress → 12d_lab → 13_hud → …
 
 const LAB_GC := "res://config/game_config.tres"
@@ -364,6 +364,8 @@ func _lab_open() -> void:
 	lab_ui.call("refresh")
 
 func _lab_shown(on: bool) -> void:
+	if _try_lbl != null:
+		_try_lbl.visible = try_biome != null and not on
 	if lab_ui != null:
 		lab_ui.visible = on
 
@@ -569,3 +571,162 @@ func _lab_meter() -> void:
 	_lab_lbl.visible = on
 	if on:
 		_lab_lbl.text = _lab_text()
+
+# ───── БИОМЫ: перейти и попробовать (окно — P → «Мир» → «Биомы») ─────
+# «Попробовать» — вместо мира строится маленькая полянка, где есть только этот биом: рельеф, деревья, климат, враги.
+# Правки биома видны на ней за пару секунд. Герой не сохраняется, при возврате он такой же и там же, где был.
+
+const TRY_KEEP: Array[String] = ["level", "xp", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
+	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs"]
+var _try_was := {}
+var _try_lbl: Label = null
+
+# полянка вместо мира: без гор, что не относятся к биому, и без уровней по расстоянию
+func _try_world(w: WorldDef) -> WorldDef:
+	if try_biome == null:
+		return w
+	w = w.duplicate() as WorldDef
+	w.size_cells = CFG.lab_try_size
+	w.hill_village = false
+	w.wild_start = false
+	w.fog_of_war = false
+	w.sky_islands = 0
+	return w
+
+# на полянке нет ничего своего мира: ни дорог и хайвея, ни мест, ни машин
+func _try_clear() -> void:
+	for k: String in STAGE_VARS["roads"]:
+		var v: Variant = get(k)
+		if not STAGE_VARS["land"].has(k) and (v is Dictionary or typeof(v) >= TYPE_ARRAY):
+			v = v.duplicate()
+			v.clear()
+			set(k, v)
+	surf_road.resize(MAP_W * MAP_H)
+	for k: String in ["captured_places", "oil_lakes", "nomob_cells", "finds", "_find_mats", "stations", "shelters", "_posts", "_legs", "cargo_ground", "route_pts"]:
+		get(k).clear()
+	set("_dlv_beam", null)
+	set("_dlv_node", null)
+	set("_dlv_node_id", "")
+	call("_cap_blight")
+	set("_oil_gpu", "-")
+	call("_oil_to_gpu", {})
+	call("_veh_each", Callable(self, "_car_spawn"))
+
+# почему сейчас нельзя ("" — можно)
+func _try_no() -> String:
+	if not surface:
+		return "Сначала выйди из пещеры."
+	return "Сначала слезь: пешком." if driving or riding else ""
+
+func _try_start(b: SurfaceBiomeDef) -> void:
+	if try_biome == null:
+		_hero_save()
+		_try_was = {"pos": player.global_position, "ry": player.rotation.y, "oy": orb_yaw, "gold": sv.get("gold", 0),
+			"stages": _stages, "stage_key": _stage_key, "files": [_hot_mt.get("w", ""), _hot_mt.get("zt", {})]}
+		for k in TRY_KEEP:
+			var v: Variant = get(k)
+			_try_was[k] = v.duplicate(true) if v is Array or v is Dictionary else _stage_copy(v)
+	try_biome = b
+	cave_from = Vector2i(-1, -1)
+	_zone_cache = []
+	_cur_land = -1
+	_surf_hot(0.0, true)
+	_go_cell(_biome_spot(b))
+	_title("Проба: %s" % b.title, 3.0)
+	_try_label()
+
+func _try_end() -> void:
+	if try_biome == null:
+		return
+	try_biome = null
+	_zone_cache = []
+	_cur_land = -1
+	for k in TRY_KEEP:
+		set(k, _try_was[k])
+	sv["gold"] = _try_was["gold"]
+	_recalc()
+	if _try_was["files"] == [_hot_mtime("res://config/world.tres"), _hot_dir_mtimes()]:
+		# настройки те же — рельеф и дороги своего мира уже посчитаны
+		Game.world = Game.apply_world_opts(load("res://config/world.tres") as WorldDef)
+		_sb_cache = []
+		_stages = _try_was["stages"]
+		_stage_key = _try_was["stage_key"]
+		_surf_look_reset()
+		_build_floor()
+	else:
+		_surf_hot(0.0, true)
+		hot_secs = maxf(hot_secs, _try_was["hot_secs"])
+	var p: Vector3 = _try_was["pos"]
+	_put_hero(p.x, p.z)
+	player.rotation.y = _try_was["ry"]
+	orb_yaw = _try_was["oy"]
+	_try_was = {}
+	_try_label()
+	_quest_hud()
+
+# погибла на пробе: просто встать снова
+func _try_death() -> bool:
+	if try_biome == null:
+		return false
+	timed.clear()
+	_recalc()
+	player_hp = max_hp
+	need_warm = 100.0
+	need_cool = 100.0
+	_go_cell(_biome_spot(try_biome))
+	_set_scr("play")
+	return true
+
+func _try_label() -> void:
+	if _try_lbl == null:
+		_try_lbl = Label.new()
+		_try_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_try_lbl.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_try_lbl.position.y = 14
+		_try_lbl.add_theme_font_size_override("font_size", Game.ui_px(16))
+		_try_lbl.add_theme_constant_override("outline_size", 6)
+		_try_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+		_try_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hud_layer.add_child(_try_lbl)
+	_try_lbl.visible = try_biome != null
+	if try_biome != null:
+		_try_lbl.text = "Проба биома «%s». %s — настройки и возврат в свой мир" % [try_biome.title, CFG.lab_key]
+
+# где в мире посмотреть на биом: сухое место, вокруг которого его больше всего; из равных — ближе к герою
+func _biome_spot(b: SurfaceBiomeDef) -> Vector2i:
+	var bi := _surf_biomes().find(b)
+	if bi < 0:
+		return Vector2i(-1, -1)
+	var pc := _cell_of(player.global_position)
+	var best := Vector2i(-1, -1)
+	var best_s := -INF
+	var st := maxi(2, MAP_W / 100)
+	for y in range(6, MAP_H - 6, st):
+		for x in range(6, MAP_W - 6, st):
+			var c := Vector2i(x, y)
+			var i := _idx(x, y)
+			if surf_bmap[i] != bi or pool_map[i] == 1 or not _walk(c) or surf_props.has(c) or not _reach(c):
+				continue
+			var s := -Vector2(c - pc).length() / float(MAP_W) * 4.0
+			for r: int in [4, 10, 20]:
+				for o: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
+					var q := c + o
+					if q.x >= 0 and q.y >= 0 and q.x < MAP_W and q.y < MAP_H and surf_bmap[_idx(q.x, q.y)] == bi:
+						s += 1.0
+			if s > best_s:
+				best_s = s
+				best = c
+	return best
+
+func _go_cell(c: Vector2i) -> void:
+	if c.x >= 0:
+		var p := _cc(c)
+		_put_hero(p.x, p.z)
+
+func _put_hero(x: float, z: float) -> void:
+	player.global_position = Vector3(x, _surf_raw(x, z) + 1.0, z)
+	player.velocity = Vector3.ZERO
+	vel_y = 0.0
+	fall_peak = player.global_position.y
+	_surf_recheck()
+	_packs_tick(0.0, true)
