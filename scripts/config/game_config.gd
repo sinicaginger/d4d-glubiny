@@ -109,7 +109,11 @@ extends Resource
 @export_range(0.0, 0.9, 0.05) var umbrella_block := 0.35   ## какую долю урона спереди забирает (щит — больше)
 @export_range(30.0, 240.0, 5.0) var umbrella_angle := 140.0   ## ширина защиты спереди, градусы
 @export_range(0.0, 1.5, 0.05) var umbrella_up := 0.45        ## на сколько поднят купол над головой, м (ниже — прячется за головой)
-@export var umbrella_color := Color(0.86, 0.36, 0.52)     ## купол (на модели героя)
+@export_range(0.6, 1.8, 0.05) var umbrella_radius := 1.05     ## размер купола: от ручки до края, м
+@export_range(0.03, 0.12, 0.005) var umbrella_cube := 0.04   ## размер кубика купола, м
+@export var umbrella_color := Color(0.86, 0.36, 0.52)     ## обшивка купола (на модели героя)
+@export var umbrella_glow_color := Color(0.35, 0.92, 1.0) ## светящиеся полосы и фонарики на концах рёбер
+@export_range(0.0, 5.0, 0.1) var umbrella_glow := 1.6     ## как ярко они светятся (0 — просто краска)
 
 @export_group("Сидя: отдых и камера")
 ## Камера ниже работает от третьего лица со свободной камерой (F5, tp_orbit). Сама поза (высота таза,
