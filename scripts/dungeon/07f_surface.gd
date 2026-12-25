@@ -1018,7 +1018,7 @@ func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
 	if e.fog_depth_end != far0:
 		e.fog_depth_end = far0
 	if hill_r <= 0.0:
-		_coast_fog(e)
+		_water_fog(e)
 		return
 	var wd := _wdef()
 	var y0 := lerpf(wd.village_height, hill_y, 0.2)
@@ -1027,6 +1027,7 @@ func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
 	_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
 	e.fog_depth_end = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
 	e.fog_depth_curve = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
+	_water_fog(e)
 
 var _surf_env: Environment
 
@@ -1524,7 +1525,7 @@ func _surf_water() -> void:
 		bp.size = Vector2(side, side)
 		bed.mesh = bp
 		var bm := StandardMaterial3D.new()
-		bm.albedo_color = wd.sand_color.lerp(wd.water_color, 0.5)
+		bm.albedo_color = wd.sand_color.lerp(_water_def().lake_shallow, 0.5)
 		bm.roughness = 1.0
 		bed.material_override = bm
 		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1532,12 +1533,8 @@ func _surf_water() -> void:
 		world_root.add_child(bed)
 	pm.size = Vector2(side, side)
 	mi.mesh = pm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(wd.water_color.r, wd.water_color.g, wd.water_color.b, 0.78)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.15
-	m.metallic_specular = 0.8
-	mi.material_override = _coast_water() if _coast_on() else m
+	mi.material_override = _water_mat()   # вид — config/water.tres (07f3_water.gd)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = Vector3(float(MAP_W) * CELL * 0.5, wd.water_level - 0.05, float(MAP_H) * CELL * 0.5)
 	world_root.add_child(mi)
 
@@ -2634,6 +2631,7 @@ func _surf_stream(delta: float) -> void:
 	if not surface:
 		return
 	_sg_tick(delta)
+	_water_tick(delta)
 	_rl_tick(delta)
 	_surf_t += delta
 	if _gfx_again and _surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty() and _big_queue.is_empty() and _big_jobs.is_empty():
@@ -2916,8 +2914,7 @@ const HOT_LOOK := ["cracks", "lines", "line_color", "side_color", "road_tex", "r
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
-	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch",
-	"ocean_shallow", "ocean_color", "ocean_waves", "ocean_wave_size", "ocean_speed", "ocean_foam", "ocean_foam_color", "ocean_surf", "ocean_haze"]
+	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
 # то, что игра читает на ходу: правка действует сразу, мир не перестраивается
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
@@ -3032,8 +3029,8 @@ func _hot_dir_mtimes() -> Dictionary:
 		out[pth] = _hot_mtime(pth)
 	return out
 
-# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории
-const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/night_mobs/", "res://config/weather/"]
+# файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды
+const HOT_LIVE_FILES := ["res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3047,6 +3044,8 @@ func _hot_live() -> void:
 		var m := _hot_mtime(pth)
 		if _hot_live_mt.has(pth) and _hot_live_mt[pth] != m:
 			Game.reread(pth)
+			if pth == "res://config/water.tres":
+				_water_look()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
 		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
 			set("_wx_list", [])   # новая погода
@@ -3169,7 +3168,7 @@ func _surf_hot(delta: float, force := false) -> void:
 		_surf_relief_prep()
 		if sg_on:
 			_sg_params()
-		_coast_look()
+		_water_look()
 		_surf_gen += 1
 		_surf_redo.clear()
 		var pc := _cell_of(player.global_position)
