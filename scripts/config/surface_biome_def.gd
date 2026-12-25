@@ -68,7 +68,7 @@ extends Resource
 @export_group("Враги")
 ## Обычно здесь пусто: кто водится, решает земля (config/zones → mobs), уровень — расстояние от дома.
 ## Заполни, если в этом биоме свои враги (id из config/enemies, повтор = чаще)
-@export var field_mobs: Array[String] = []                ## стаи на полях (пусто — враги земли)
+@export var field_mobs: Array[String] = []                ## стаи на полях (пусто — враги земли). Сколько стай — packs у земли, config/zones
 @export var camp_kinds: Array[String] = []                ## лагеря и руины (пусто — враги земли)
 
 @export_group("Деревья")
