@@ -317,7 +317,7 @@ func _biome_row(it: Array, part: float) -> Control:
 	h2.add_child(ui._button("Настроить", func() -> void: _open(_topics.find_custom(func(t: Array) -> bool: return t[1] == path.get_base_dir() + "/" and t[2] == ""), path)))
 	var facts: Array[String] = []
 	if g.try_biome == null:
-		facts.append("сейчас в мире: %s" % ("нет" if part <= 0.0 else "%d%%" % maxi(1, roundi(part * 100.0))))
+		facts.append("нет в мире" if part <= 0.0 else "%d%% мира" % maxi(1, roundi(part * 100.0)))
 	if b.climate > 0.0:
 		facts.append("жарко")
 	elif b.climate < 0.0:

@@ -18,7 +18,6 @@ cliff_free_radius = 44.0
 open_land = 0.45
 rock_passes = 5.0
 mountain_roads = 6
-climates_on = false
 level_calm = 30
 night_shadows = false
 village_radius = 2
