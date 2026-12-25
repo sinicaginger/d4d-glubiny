@@ -59,6 +59,11 @@ func _run() -> void:
 			_biome(z.resource_path.get_file(), zb, ids, used_trees)
 			continue
 		where[zb.resource_path] = where.get(zb.resource_path, []) + ["земля «%s»" % String(z.get("title"))]
+	var beach := world.get("beach_biome") as Resource
+	if beach != null:
+		where[beach.resource_path] = where.get(beach.resource_path, []) + ["пляж по краям мира%s" % ("" if bool(world.get("ocean")) else " (сейчас выключен: world.tres → ocean)")]
+	elif bool(world.get("ocean")):
+		_w("world.tres: океан включён, а beach_biome пуст — на берегу не будет ни песка, ни пальм")
 	var bid := {}
 	for b: Resource in biomes:
 		var bn := b.resource_path.get_file()

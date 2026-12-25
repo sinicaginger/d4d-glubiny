@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Пальма"
+space = 1
+height = Vector2(6.5, 11)
+collision_crown = false
+collision_roots = false
+trunk_thickness = 0.026
+trunk_radius_limits = Vector2(0.2, 0.3)
+trunk_flare = 1.5
+fork_height = Vector2(1, 1)
+lean = Vector2(0.08, 0.34)
+knee = 0.35
+roots = Vector2i(0, 0)
+depth = 0
+crown_style = 3
+fronds = Vector2i(10, 13)
+frond_length = Vector2(3.8, 5.2)
+frond_width = 1.0
+top_cap = false
+leaf_gaps = 0.2
+leaf_spots = 0.35
+bark = Color(0.55, 0.43, 0.3, 1)
+leaf = Color(0.27, 0.55, 0.17, 1)
+leaf2 = Color(0.42, 0.66, 0.24, 1)

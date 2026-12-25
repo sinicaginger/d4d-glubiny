@@ -320,11 +320,12 @@ func _explore_tick(delta: float) -> void:
 	if pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H and surf_bmap.size() == MAP_W * MAP_H:
 		var bs := _surf_biomes()
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(pc.x, pc.y)], bs.size() - 1)]
-		if try_biome == null and _sb_patch.has(b) and not surf_found.has(b.id):
+		if try_biome == null and (_sb_patch.has(b) or b == _coast_biome()) and not surf_found.has(b.id):
 			surf_found.append(b.id)
 			_title("Новые земли: %s" % b.title, 3.0)
 			if wd.discover_xp > 0:
 				_gain_xp(wd.discover_xp)
+	_coast_tick()
 	# вышка: стоишь наверху — открывается округа
 	for mk: Dictionary in surf_marks:
 		if String(mk["kind"]) != "tower" or mk.get("done", false):

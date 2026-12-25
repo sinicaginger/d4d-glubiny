@@ -73,6 +73,8 @@ func _surf_biomes() -> Array[SurfaceBiomeDef]:
 	for lb: SurfaceBiomeDef in _sb_lands:   # биомы земель
 		if not out.has(lb):
 			out.append(lb)
+	if _coast_biome() != null and not out.has(_coast_biome()):
+		out.append(_coast_biome())   # пляж по краям мира; где лежит, решает _coast_paint
 	for pb: SurfaceBiomeDef in _sb_patch:   # пятна поверх земель; где лежат, решает _climate_paint
 		if not out.has(pb):
 			out.append(pb)
@@ -106,7 +108,8 @@ func _sb_plan() -> SurfaceBiomeDef:
 	for b: SurfaceBiomeDef in placed + [home]:
 		if b != null and not known.has(b):
 			known.append(b)   # биом, сделанный прямо внутри земли
-	var on := known.filter(func(b: SurfaceBiomeDef) -> bool: return b.enabled)
+	var shore := _wdef().beach_biome   # пляж лежит только у океана, земли и пятна ему не достаются
+	var on := known.filter(func(b: SurfaceBiomeDef) -> bool: return b.enabled and (b != shore or b == home or placed.has(b)))
 	if on.is_empty():   # совсем без биомов мира не бывает
 		on = [home if home != null else (placed[0] if not placed.is_empty() else SurfaceBiomeDef.new())]
 	var base := on.filter(func(b: SurfaceBiomeDef) -> bool: return not b.patches or placed.has(b) or b == home)
@@ -188,7 +191,7 @@ func _surf_h(p: Vector3) -> float:
 const STAGE_VARS := {
 	"land": ["surf_hm", "surf_hn", "_zone_cache", "_land_noise", "_jmap", "grid", "ceil_h", "cave_map", "corr_map", "pool_map", "feats", "floor_h",
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
-		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell"],
+		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
 		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h"],
@@ -411,6 +414,7 @@ func _gen_surface_map() -> void:
 	village_cell = Vector2i(clampi(int(wd.home_pos.x * float(MAP_W)), 14, MAP_W - 15), clampi(int(wd.home_pos.y * float(MAP_H)), 14, MAP_H - 15))
 	tower_cell = Vector2i(-1, -1)
 	_hill_prep()
+	_coast_prep()   # пляж и океан по краям мира (07f2_coast.gd)
 	_zone_cache = []
 	_jmap = PackedFloat64Array()
 	_land_noise = FastNoiseLite.new()
@@ -422,7 +426,9 @@ func _gen_surface_map() -> void:
 	var best_s := -INF
 	var home0 := village_cell
 	var hm0 := maxi(24, _hill_margin())   # гора целиком помещается на карте
-	if hill_r > 0.0:
+	if _coast_on():
+		hm0 = maxi(hm0, int(_coast_band() / CELL) + (int(hill_r) + 4 if hill_r > 0.0 else 16))   # и дом — не на пляже
+	if hill_r > 0.0 or _coast_on():
 		home0 = Vector2i(clampi(home0.x, hm0, MAP_W - 1 - hm0), clampi(home0.y, hm0, MAP_H - 1 - hm0))
 		village_cell = home0
 	for cy in range(-36, 37, 4):
@@ -471,6 +477,7 @@ func _gen_surface_map() -> void:
 					i += 1
 			return o))
 	_climate_paint()   # пустыня, снега… пятнами поверх земель (12b2_climate.gd)
+	_coast_paint()
 	# высоты клеток
 	floor_h = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
@@ -560,6 +567,8 @@ func _gen_surface_map() -> void:
 					var fade := clampf((Vector2(x, y).distance_to(vcf) - wd.cliff_free_radius) / 10.0, 0.0, 1.0)
 					if not cmul.is_empty():
 						fade *= cmul[i]
+					if not coast_s.is_empty():
+						fade *= _coast_land(coast_s[i])   # к пляжу горы и скалы сходят на нет
 					if fade <= 0.0:
 						continue
 					var r := 0.0
@@ -583,6 +592,7 @@ func _gen_surface_map() -> void:
 			fhl.append_array(mp[0])
 			rock.append_array(mp[1])
 		floor_h = fhl
+	_coast_lower()   # берег и дно океана
 	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
 	var k := int(round(CELL / HM_RES))
 	surf_hn = MAP_W * k
@@ -610,6 +620,8 @@ func _gen_surface_map() -> void:
 		var o := hml.slice(o0, y1 * k * surf_hn)
 		for q in o.size():
 			o[q] += float(dd[o0 + q]) * k2 - amp
+		if not coast_s.is_empty():
+			_coast_smooth(o, hml, y0, y1, k)   # на пляже ряби нет
 		for ci in range(y0 * MAP_W, y1 * MAP_W):
 			var r := rock[ci]
 			if r <= 0.0:
@@ -820,7 +832,7 @@ func _hill_raise() -> void:
 		return
 	var wd := _wdef()
 	var sd := hash("hill") + int(surf_loc.get("seed", 1))   # не трогает gen_rng
-	if wd.hill_sea:
+	if wd.hill_sea and not _coast_on():
 		_hill_coast_make(sd)
 	var vc := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
 	hill_y = wd.village_height + wd.hill_height
@@ -1005,6 +1017,7 @@ func _hill_fog(e: Environment, far00: float, cur0: float) -> void:
 	if e.fog_depth_end != far0:
 		e.fog_depth_end = far0
 	if hill_r <= 0.0:
+		_coast_fog(e)
 		return
 	var wd := _wdef()
 	var y0 := lerpf(wd.village_height, hill_y, 0.2)
@@ -1493,7 +1506,9 @@ func _surf_water() -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	var side := float(MAP_W) * CELL + 400.0
-	if hill_r > 0.0 and wd.hill_sea:
+	if _coast_on():
+		side = float(MAP_W) * CELL + 6000.0   # океан до горизонта (дно не нужно: на глубине вода непрозрачная)
+	elif hill_r > 0.0 and wd.hill_sea:
 		side = float(MAP_W) * CELL + 6000.0   # море до горизонта; под ним — дно, чтобы край карты не просвечивал
 		var bed := MeshInstance3D.new()
 		var bp := PlaneMesh.new()
@@ -1513,7 +1528,7 @@ func _surf_water() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.roughness = 0.15
 	m.metallic_specular = 0.8
-	mi.material_override = m
+	mi.material_override = _coast_water() if _coast_on() else m
 	mi.position = Vector3(float(MAP_W) * CELL * 0.5, wd.water_level - 0.05, float(MAP_H) * CELL * 0.5)
 	world_root.add_child(mi)
 
@@ -2354,8 +2369,9 @@ func _surf_collision() -> void:
 
 # невидимые стены по краю карты
 func _surf_edges(body: StaticBody3D, fw: float) -> void:
-	for wall: Array in [[Vector3(-0.5, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw + 0.5, 0, fw * 0.5), Vector3(1, 400, fw)],
-			[Vector3(fw * 0.5, 0, -0.5), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw + 0.5), Vector3(fw, 400, 1)]]:
+	var o := CELL - 0.5 if _coast_on() else -0.5   # крайняя клетка для игры — не вода (_inb): в океане стена ближе на клетку, иначе у неё идёшь на дно
+	for wall: Array in [[Vector3(o, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw - o, 0, fw * 0.5), Vector3(1, 400, fw)],
+			[Vector3(fw * 0.5, 0, o), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw - o), Vector3(fw, 400, 1)]]:
 		var w := CollisionShape3D.new()
 		var b := BoxShape3D.new()
 		b.size = wall[1]
@@ -2708,7 +2724,8 @@ const HOT_LOOK := ["cracks", "lines", "line_color", "side_color", "road_tex", "r
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
-	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
+	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch",
+	"ocean_shallow", "ocean_color", "ocean_waves", "ocean_wave_size", "ocean_speed", "ocean_foam", "ocean_foam_color", "ocean_surf", "ocean_haze"]
 # то, что игра читает на ходу: правка действует сразу, мир не перестраивается
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
@@ -2723,7 +2740,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max"]
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/"]   # здесь есть цвета: перекрасить без постройки
@@ -2960,6 +2977,7 @@ func _surf_hot(delta: float, force := false) -> void:
 		_surf_relief_prep()
 		if sg_on:
 			_sg_params()
+		_coast_look()
 		_surf_gen += 1
 		_surf_redo.clear()
 		var pc := _cell_of(player.global_position)
@@ -4918,6 +4936,11 @@ func _land_radius() -> float:
 	var e := float(mini(mini(village_cell.x, MAP_W - 1 - village_cell.x), mini(village_cell.y, MAP_H - 1 - village_cell.y)))
 	var cx := float(maxi(village_cell.x, MAP_W - 1 - village_cell.x))
 	var cy := float(maxi(village_cell.y, MAP_H - 1 - village_cell.y))
+	if _coast_on():   # земля кончается у пляжа, а не у стены
+		var b := _coast_band() / CELL
+		e -= b
+		cx -= b
+		cy -= b
 	return maxf(20.0, (e + sqrt(cx * cx + cy * cy)) * 0.5 - 4.0)
 
 var _jmap := PackedFloat64Array()   # _journey_t всех клеток: считается один раз при постройке мира
@@ -5017,6 +5040,7 @@ func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 
 # куда можно дойти от дома пешком (вверх не больше 1.3 м за клетку, вода — вплавь). Вершины гор за отвесными
 # уступами недоступны — места (вышки, сундуки, деревни, пещеры) туда не ставятся
 var surf_reach := PackedByteArray()
+var coast_s := PackedFloat32Array()   # метров от линии берега вглубь земли по клеткам, минус — океан (07f2_coast.gd); пусто — океана нет
 func _surf_reach_fill() -> void:
 	var n := MAP_W * MAP_H
 	surf_reach = PackedByteArray()
@@ -5042,6 +5066,7 @@ func _surf_reach_fill() -> void:
 			for x in range(maxi(0, village_cell.x - int(hill_r) - 2), mini(MAP_W, village_cell.x + int(hill_r) + 3)):
 				if _on_hill(Vector2i(x, y)):
 					surf_reach[_idx(x, y)] = 0
+	_coast_reach()   # и на пляже, если он спокойный
 
 func _reach(c: Vector2i) -> bool:
 	return surf_reach.size() == MAP_W * MAP_H and surf_reach[_idx(c.x, c.y)] == 1

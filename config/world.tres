@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://fipdaps2o228" path="res://scripts/config/world_def.gd" id="1_world"]
 [ext_resource type="PackedScene" uid="uid://c67b4fmnx211u" path="res://scenes/surface_look.tscn" id="3_look"]
 [ext_resource type="Resource" path="res://config/story_dream_fields.tres" id="7_story"]
+[ext_resource type="Resource" path="res://config/surface_biomes/beach.tres" id="8_beach"]
 
 [sub_resource type="FastNoiseLite" id="FastNoiseLite_5wft7"]
 
@@ -18,6 +19,8 @@ cliff_free_radius = 44.0
 open_land = 0.45
 rock_passes = 5.0
 mountain_roads = 6
+ocean = true
+beach_biome = ExtResource("8_beach")
 level_calm = 30
 night_shadows = false
 village_radius = 2
