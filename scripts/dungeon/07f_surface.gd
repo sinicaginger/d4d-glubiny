@@ -3471,9 +3471,13 @@ func _surf_village() -> void:
 	var v := village_cell
 	# таверна: 4×3 клетки к северу от площади, дверь на юг
 	var tc := v + Vector2i(-2, -5)
-	var door := _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), _wdef().inn_wall, _wdef().inn_roof, rng, 2)
+	var inn_on := _wdef().on_inn
+	var door := _cc(tc + Vector2i(2, 2)) + Vector3(-CELL * 0.5, 0, CELL * 0.5)   # без таверны — где была бы дверь: от неё стоит доска
+	var keeper := Vector3.INF
+	if inn_on:
+		door = _surf_house(tc, Vector2i(4, 3), Vector2i(0, 1), _wdef().inn_wall, _wdef().inn_roof, rng, 2)
+		keeper = _tavern_interior(_house_box)
 	tavern_cell = _cell_of(door + Vector3(0, 0, 1.0))
-	var keeper := _tavern_interior(_house_box)
 	# жилые дома по бокам — тоже можно зайти (world «Родная деревня» → on_houses, home_houses)
 	if _wdef().on_houses:
 		var slots := [[Vector2i(-7, -1), 1], [Vector2i(5, -1), -1], [Vector2i(-7, 3), 1], [Vector2i(5, 3), -1], [Vector2i(-7, -5), 1], [Vector2i(5, -5), -1]]
@@ -3494,8 +3498,8 @@ func _surf_village() -> void:
 		surf_props[v] = "well"
 	_vox_flush()
 	# вывеска и вход в таверну
-	var sign := _inn_sign(door)
-	interacts.append({"kind": "tavern", "pos": keeper, "node": sign})   # задания и отдых — у хозяйки за стойкой
+	if inn_on:
+		interacts.append({"kind": "tavern", "pos": keeper, "node": _inn_sign(door)})   # задания и отдых — у хозяйки за стойкой
 	var npcs_on := _wdef().village_npcs
 	village_npcs.clear()
 	# доска заданий у таверны (с жителями — только если village_board)
@@ -3641,8 +3645,10 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 	var v := village_cell
 	var vy := _fh(v)
 	var cen := _cc(v)
-	# хозяйка за стойкой таверны
-	if _villager("keeper") != null:
+	# хозяйка за стойкой таверны, а без таверны — на площади
+	if _villager("keeper") != null and keeper == Vector3.INF:
+		_keeper_outside(rng)
+	elif _villager("keeper") != null:
 		_npc_make(_villager("keeper"), keeper - Vector3(-1.0, 1.0, 0), Vector3(-1, 0, 0), rng, true)
 	var roles := _villagers().filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper")
 	var a0 := rng.randf() * TAU
@@ -3682,6 +3688,19 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 		if roles[k].role == "smith":
 			_npc_anvil(p, face)
 		interacts.append({"kind": "npc", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"]})
+
+# таверны нет (world.tres → on_inn): хозяин стоит там, где была бы её дверь; дела с ним те же, что за стойкой
+func _keeper_outside(rng: RandomNumberGenerator) -> void:
+	var c := village_cell + Vector2i(0, -3)
+	if surf_props.has(c) or not _inb(c.x, c.y) or pool_map[_idx(c.x, c.y)] == 1 or absf(_fh(c) - _fh(village_cell)) > 1.0:
+		c = _npc_free_spot()
+	if c.x < 0:
+		return
+	var p := _cc(c)
+	p.y = _surf_h(p)
+	var n := _npc_make(_villager("keeper"), p, ((_cc(village_cell) - p) * Vector3(1, 0, 1)).normalized(), rng, true)
+	surf_props[c] = "npc"
+	interacts.append({"kind": "tavern", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"], "outside": true})
 
 # ближайшее к площади свободное место для жителя
 func _npc_free_spot() -> Vector2i:

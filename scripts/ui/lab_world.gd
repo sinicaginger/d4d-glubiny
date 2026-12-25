@@ -25,7 +25,7 @@ const PAGES := [
 # страница «Что включено»: [подпись, файл, поле]
 const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
-	["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
+	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
 	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"],
 	["Находки на полянах", W, "on_finds"], ["Захваченные места", W, "on_captured"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
