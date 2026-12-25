@@ -4379,10 +4379,11 @@ func _surf_pois() -> void:
 	var camps := 0
 	var tries := 0
 	var keep_fl := floor_level
+	var away := _home_far(wd.places_home)
 	while wd.on_camps and camps < _ak(wd.camps) and tries < int(4000.0 * _big_k() * _big_k()):
 		tries += 1
 		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0:
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0 or not _home_ok(c, away):
 			continue
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
 		if _camp_mobs(b, _land_at(c)).is_empty():
@@ -4419,7 +4420,7 @@ func _surf_start_pois(placed: Array[Vector2i]) -> void:
 	var bs := _surf_biomes()
 	for k in wd.start_camps:
 		var c := _land_spot(t1 * 0.6, 0.6, 1, away, 10.0)
-		if c.x < 0 or _land_index(c) != 0:
+		if c.x < 0 or _land_index(c) != 0 or not _home_ok(c, _home_far(wd.places_home)):
 			continue
 		away.append(c)
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
@@ -4547,6 +4548,8 @@ func _surf_landmarks() -> void:
 	var taken: Array = []
 	for cv: Dictionary in surf_caves:
 		taken.append(cv["cell"])
+	var tw_far := _home_far(wd.towers_home)
+	var far := _home_far(wd.places_home)
 	# вышки: самые высокие места, далеко друг от друга
 	var towers: Array = []
 	var tw_n := wd.towers if wd.on_towers else 0
@@ -4559,7 +4562,7 @@ func _surf_landmarks() -> void:
 		var bsc := -INF
 		for t in 500:
 			var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
-			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, towers, float(MAP_W if MAP_W <= BIG_FROM else BIG_REF) / 3.5) \
+			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _home_ok(c, tw_far) or not _reach(c) or not _surf_far(c, towers, float(MAP_W if MAP_W <= BIG_FROM else BIG_REF) / 3.5) \
 					or not _surf_far(c, taken, 8.0) or not _surf_free3(c, 1.6):
 				continue
 			var sc := _fh(c) + rng.randf() * 3.0
@@ -4577,7 +4580,7 @@ func _surf_landmarks() -> void:
 		if placed >= _ak(wd.shrines if wd.on_shrines else 0):
 			break
 		var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _home_ok(c, far) or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
 			continue
 		taken.append(c)
 		placed += 1
@@ -4588,7 +4591,7 @@ func _surf_landmarks() -> void:
 		if placed >= _ak(wd.ruins if wd.on_ruins else 0):
 			break
 		var c := Vector2i(rng.randi_range(6, MAP_W - 7), rng.randi_range(6, MAP_H - 7))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _reach(c) or not _surf_far(c, taken, 22.0):
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _home_ok(c, far) or not _reach(c) or not _surf_far(c, taken, 22.0):
 			continue
 		var ok := true
 		for dy in range(-2, 3):
@@ -4941,6 +4944,17 @@ func _surf_reach_fill() -> void:
 func _reach(c: Vector2i) -> bool:
 	return surf_reach.size() == MAP_W * MAP_H and surf_reach[_idx(c.x, c.y)] == 1
 
+# ── как далеко от родной деревни (world.tres → «Как далеко от деревни») ──
+# own — своё расстояние вещи, м; действует большее из него и общего clear_home. Дальше трёх четвертей пути до края не отодвинуть
+func _home_far(own := 0.0) -> float:
+	var v := village_cell
+	var edge := float(mini(mini(v.x, MAP_W - 1 - v.x), mini(v.y, MAP_H - 1 - v.y))) * CELL
+	return minf(maxf(own, _wdef().clear_home), edge * 0.75)
+
+# достаточно ли клетка далеко от деревни; d — метры из _home_far
+func _home_ok(c: Vector2i, d: float) -> bool:
+	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d
+
 # занятые места: деревни, башня, дом — чтобы новые места не липли к ним
 func _busy_cells() -> Array:
 	var out: Array = [village_cell]
@@ -5052,7 +5066,9 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 func _surf_wizard_tower() -> void:
 	if not _wdef().wizard_tower or _final_loc() == null:
 		return
-	tower_cell = _land_spot(_wdef().wizard_ring, 3.0, 5, _busy_cells(), 30.0)
+	# отступ от деревни дальше, чем wizard_ring, — башня уходит за него (0.06 — разброс внутри _land_spot)
+	var far := (_home_far(_wdef().towers_home) / CELL - hill_r) / maxf(1.0, _land_radius() - hill_r)
+	tower_cell = _land_spot(maxf(_wdef().wizard_ring, far + 0.06 if far > 0.0 else 0.0), 3.0, 5, _busy_cells(), 30.0)
 	if tower_cell.x < 0:
 		return
 	var c := tower_cell

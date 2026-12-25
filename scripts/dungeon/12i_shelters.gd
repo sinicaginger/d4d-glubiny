@@ -75,6 +75,9 @@ func _surf_car_spawn() -> void:
 func _ways_get(key: String, n: int, ok: Callable, make: Callable) -> Array:
 	var all: Dictionary = sv.get("ways", {})
 	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().way_off, _wdef().highway])
+	var far := _home_far(_wdef().places_home)
+	if far > 0.0:
+		sig += str(far)
 	var was: Dictionary = all.get(key, {})
 	if String(was.get("sig", "")) == sig:
 		var old: Array = (was["at"] as Array).map(func(a: Array) -> Vector2i: return Vector2i(int(a[0]), int(a[1])))
@@ -119,10 +122,11 @@ func _shelter_cells(n: int) -> Array:
 	var d := _dlv()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("shelters") + int(surf_loc.get("seed", 1))
+	var far := _home_far(_wdef().places_home)
 	var pool: Array = []
 	for t in 2500:
 		var c := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
-		if _journey_t(c) < 0.9 and _shelter_ok(c) and _way_clear(c, true):
+		if _journey_t(c) < 0.9 and _home_ok(c, far) and _shelter_ok(c) and _way_clear(c, true):
 			pool.append([c, _way_high(c)])
 	var busy: Array = _busy_cells()
 	var home := wild_cell if wild_cell.x >= 0 else village_cell
