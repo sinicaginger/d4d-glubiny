@@ -54,6 +54,8 @@ func _set_scr(s: String) -> void:
 
 # переход в другую сцену (таверна, главное меню)
 func _leave_to(scene_path: String) -> void:
+	if try_biome != null:
+		sv["gold"] = _try_was["gold"]   # на пробе биома ничего не нажито
 	_save()
 	Game.go(scene_path)
 

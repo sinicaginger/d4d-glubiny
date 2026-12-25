@@ -18,13 +18,12 @@ func _dir_res(dir: String) -> Array:
 	return out
 
 func _climate_defs() -> Array[SurfaceBiomeDef]:
-	var out: Array[SurfaceBiomeDef] = []
-	if not _wdef().climates_on:
-		return out
-	for r: Resource in _dir_res("res://config/surface_biomes/"):
-		if r is SurfaceBiomeDef and (r as SurfaceBiomeDef).patches and (r as SurfaceBiomeDef).share > 0.0:
-			out.append(r)
-	return out
+	_surf_biomes()   # кто лежит пятнами, решает _sb_plan (07f_surface.gd)
+	return _sb_patch.duplicate()
+
+# есть ли в этом мире жара или мороз: без них тёплая одежда и зонтик на прилавке ни к чему
+func _climate_any() -> bool:
+	return _surf_biomes().any(func(b: SurfaceBiomeDef) -> bool: return b.climate != 0.0 or b.climate_night != 0.0)
 
 func _cloth_defs() -> Array[ClothDef]:
 	var out: Array[ClothDef] = []
@@ -36,7 +35,7 @@ func _cloth_defs() -> Array[ClothDef]:
 # ───── ГДЕ ЛЕЖАТ ─────
 # Шум «температуры»: самые тёплые места — жаркие биомы, самые холодные — морозные, между ними всегда остаётся
 # обычная земля. Биомы без климата (climate = 0) ложатся по своему шуму туда, где свободно.
-# Свой сид: остальной мир (gen_rng) с галочкой и без неё бросает те же кости.
+# Свой сид: остальной мир (gen_rng) с пятнами и без них бросает те же кости.
 func _climate_paint() -> void:
 	surf_bedge = PackedByteArray()
 	var defs := _climate_defs()
@@ -164,7 +163,7 @@ func _make_cloth(d: ClothDef) -> Dictionary:
 
 # сундуки и враги надмира: иногда вместо обычной вещи — тёплая
 func _climate_loot(slot: String) -> Dictionary:
-	if not surface or not world_on or not _wdef().climates_on:
+	if not surface or not world_on or not _climate_any():
 		return {}
 	for d: ClothDef in _cloth_defs():
 		if d.slot == slot and randf() < d.loot:
@@ -173,7 +172,7 @@ func _climate_loot(slot: String) -> Dictionary:
 
 # прилавок в деревне: тёплые вещи и зонтик, если своего нет (рюкзак теряется при смерти)
 func _climate_shop() -> void:
-	if not surface or not world_on or not _wdef().climates_on:
+	if not surface or not world_on or not _climate_any():
 		return
 	for d: ClothDef in _cloth_defs():
 		if d.in_shop:

@@ -282,6 +282,7 @@ var relic_card: Dictionary = {}          # только что подобран�
 var surface := false                    # сейчас построена поверхность (открытое небо, без потолков)
 var world_on := false                   # герой живёт в надмире: пещеры возвращают наверх, смерть мягкая
 var surf_loc: Dictionary = {}           # «локация» поверхности
+var try_biome: SurfaceBiomeDef = null   # проба биома: вместо мира — маленькая полянка с ним одним (12d_lab.gd)
 var surf_bmap := PackedByteArray()      # клетка → номер биома надмира
 var surf_bedge := PackedByteArray()     # 1 — клетка у границы биома с климатом (граница рассыпается кубиками)
 var surf_themes: Array = []             # тема (цвета) каждого биома надмира

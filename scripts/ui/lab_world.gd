@@ -5,6 +5,7 @@ extends VBoxContainer
 
 const W := "res://config/world.tres"
 const GC := "res://config/game_config.tres"
+const BIOMES := "res://config/surface_biomes/"
 const SETS := "res://config/lab_sets/world/"
 const UNDO := "user://lab_undo.json"
 const UNDO_MAX := 20
@@ -38,7 +39,7 @@ const SWITCHES := [
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
 	["Земля"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
-	["Пустыня и снега пятнами", W, "climates_on"], ["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"],
+	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
@@ -65,7 +66,9 @@ var _topics: Array = []         # [название, путь, группа worl
 var _topic := 0
 var _file := ""
 var _find := ""
+var _like := ""                 # с какого биома делать новый
 var _undo: Array = []           # прежние тексты файлов: [{путь: текст}, …], последняя запись — в конце
+var _pages: OptionButton
 var _files: OptionButton
 var _copy: Button
 var _head: Label
@@ -80,7 +83,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Наборы мира и отмена", "", ""]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -92,6 +95,7 @@ func setup() -> void:
 	var h := HBoxContainer.new()
 	add_child(h)
 	var o := OptionButton.new()
+	_pages = o
 	o.focus_mode = Control.FOCUS_NONE
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	o.clip_text = true
@@ -158,13 +162,17 @@ func setup() -> void:
 func fill() -> void:
 	ui._wipe(_rows)
 	var t: Array = _topics[_topic]
-	var dir: bool = String(t[1]).ends_with("/") and _find == ""
+	var list: bool = t[2] == "list"
+	var dir: bool = String(t[1]).ends_with("/") and _find == "" and not list
 	_files.get_parent().visible = dir
 	_head.text = ""
+	if g.try_biome != null:
+		_rows.add_child(_try_bar())
 	if _find != "":
 		_fill_find()
 	elif _topic == 0:
 		_head.text = "Галочки всех систем игры. Справа — когда подействует. Числа — на страницах разделов."
+		_rows.add_child(ui._button("Биомы: включить, посмотреть, добавить →", func() -> void: _open(1, "")))
 		for s: Array in SWITCHES:
 			if s.size() == 1:
 				_rows.add_child(ui._label(s[0], 17))
@@ -172,14 +180,150 @@ func fill() -> void:
 				var p := _prop(s[1], s[2])
 				if not p.is_empty():
 					_rows.add_child(_row(s[1], p, s[0]))
-	elif _topic == 1:
+	elif list:
+		_fill_biomes()
+	elif _topic == 2:
 		_fill_sets()
 	elif dir:
+		if t[1] == BIOMES:
+			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
 		_fill_files(t[1])
 		_fill_file(_file, "")
 	else:
 		_fill_file(t[1], t[2])
 	count()
+
+func _open(topic: int, file: String) -> void:
+	_topic = topic
+	_pages.selected = topic
+	_file = file
+	fill()
+
+# ───── биомы ─────
+
+# полоска сверху, пока идёт проба
+func _try_bar() -> Control:
+	var b: Button = ui._button("← Вернуться в свой мир (сейчас проба: %s)" % g.try_biome.title, func() -> void:
+		_msg.text = "Возвращаюсь. Окно замрёт, это нормально."
+		await _paint()
+		g._try_end()
+		fill())
+	return b
+
+func _paint() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+# все биомы: [файл, поле-галочка, ресурс игры]. Биом, сделанный прямо внутри земли, — в файле этой земли
+func _biome_list() -> Array:
+	var out: Array = []
+	for pth: String in Game._list_res(BIOMES.trim_suffix("/")):
+		out.append([pth, "enabled", load(pth)])
+	for pth: String in Game._list_res("res://config/zones"):
+		var b: Variant = (load(pth) as Resource).get("biome")
+		if b is SurfaceBiomeDef and (b as Resource).resource_path.contains("::"):
+			out.append([pth, "biome/enabled", b])
+	return out
+
+func _fill_biomes() -> void:
+	_head.text = "В мире будут ровно те биомы, что отмечены. Место каждому найдётся само."
+	var list := _biome_list()
+	var whole := maxf(1.0, float(g.surf_bmap.size()))
+	var bs: Array = g._surf_biomes()
+	for it: Array in list:
+		_rows.add_child(_biome_row(it, float(g.surf_bmap.count(bs.find(it[2]))) / whole if bs.has(it[2]) and g.surface else 0.0))
+	var all := HBoxContainer.new()
+	for v: bool in [true, false]:
+		all.add_child(ui._button("Отметить все" if v else "Снять все", func() -> void:
+			for it: Array in list:
+				put(it[0], it[1], v)
+			fill()))
+	_rows.add_child(all)
+	_rows.add_child(HSeparator.new())
+	_rows.add_child(ui._label("Новый биом", 17))
+	var h := HBoxContainer.new()
+	_rows.add_child(h)
+	var e := LineEdit.new()
+	e.placeholder_text = "название"
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(e)
+	h.add_child(ui._label("похож на", 14))
+	var o := _options()
+	o.focus_mode = Control.FOCUS_NONE
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for pth: String in Game._list_res(BIOMES.trim_suffix("/")):
+		o.add_item(_title(pth))
+		o.set_item_metadata(o.item_count - 1, pth)
+		if pth == _like:
+			o.selected = o.item_count - 1
+	h.add_child(o)
+	h.add_child(ui._button("Создать", func() -> void:
+		_like = o.get_item_metadata(o.selected)
+		_file = _like
+		var was := _file
+		await _duplicate(e.text.strip_edges())
+		if _file != was:
+			_msg.text = "Биом «%s» создан. «Настроить» — цвета, холмы, деревья, климат, враги. «Попробовать» — походить по нему." % _title(_file)))
+
+func _biome_row(it: Array, part: float) -> Control:
+	var path: String = it[0]
+	var b: SurfaceBiomeDef = it[2]
+	var own := path.begins_with(BIOMES)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	var h := HBoxContainer.new()
+	vb.add_child(h)
+	var sw := ColorRect.new()
+	sw.color = val(path, "grass_color" if own else "biome/grass_color")
+	sw.custom_minimum_size = Vector2(22, 22)
+	sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(sw)
+	var changed := func() -> bool: return pend.has(path) and (pend[path] as Dictionary).has(it[1])
+	var c: CheckBox = ui._check(_title(path), val(path, it[1]), func(on: bool) -> void: put(path, it[1], on))
+	c.toggled.connect(func(_on: bool) -> void: c.modulate = Color(1.0, 0.85, 0.45) if changed.call() else Color.WHITE)
+	c.modulate = Color(1.0, 0.85, 0.45) if changed.call() else Color.WHITE
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.clip_text = true
+	h.add_child(c)
+	var h2 := HBoxContainer.new()
+	vb.add_child(h2)
+	var info: Label = ui._label("", 12)
+	info.modulate.a = 0.6
+	info.clip_text = true
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h2.add_child(info)
+	var go: Button = ui._button("Перейти", func() -> void:
+		var no: String = g._try_no()
+		if no == "":
+			g._go_cell(g._biome_spot(b))
+			g._set_scr("play")
+		else:
+			_msg.text = no)
+	go.tooltip_text = "Сразу оказаться в этом биоме в своём мире"
+	go.disabled = part <= 0.0 or g.try_biome != null
+	h2.add_child(go)
+	var tr: Button = ui._button("Попробовать", func() -> void:
+		var no: String = g._try_no()
+		if no != "":
+			_msg.text = no
+			return
+		_msg.text = "Строю полянку с этим биомом, пара секунд."
+		await _paint()
+		g._try_start(b)
+		g._set_scr("play"))
+	tr.tooltip_text = "Маленькая полянка, где есть только этот биом. Твой мир и герой не изменятся"
+	tr.disabled = g.try_biome == b
+	h2.add_child(tr)
+	h2.add_child(ui._button("Настроить", func() -> void: _open(_topics.find_custom(func(t: Array) -> bool: return t[1] == path.get_base_dir() + "/" and t[2] == ""), path)))
+	var facts: Array[String] = []
+	if g.try_biome == null:
+		facts.append("сейчас в мире: %s" % ("нет" if part <= 0.0 else "%d%%" % maxi(1, roundi(part * 100.0))))
+	if b.climate > 0.0:
+		facts.append("жарко")
+	elif b.climate < 0.0:
+		facts.append("холодно")
+	info.text = ", ".join(facts)
+	return vb
 
 func _fill_files(dir: String) -> void:
 	var fs: Array[String] = Game._list_res(dir.trim_suffix("/"))
@@ -423,11 +567,23 @@ func _row(path: String, p: Dictionary, caption := "") -> Control:
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.tooltip_text = "%s · %s" % [path.trim_prefix("res://config/"), nm] + ("\n" + String(p["desc"]) if caption != "" else "")
 	d.mouse_filter = Control.MOUSE_FILTER_PASS
-	var one := caption != "" and int(p["type"]) == TYPE_BOOL   # галочка с подписью в одну строку
-	d.visible = not one
-	vb.add_child(d)
+	var one := int(p["type"]) == TYPE_BOOL   # подпись стоит у самой галочки: видно, что она включает
+	if one and caption == "":
+		txt = txt.trim_prefix("вкл — ").trim_prefix("включить: ")
+		var cut := txt.find(". ")
+		if cut > 0:   # первое предложение — у галочки, остальное — мелко под ней
+			d.text = txt.substr(cut + 2)
+			d.modulate.a = 0.6
+			txt = txt.left(cut)
+		else:
+			d.text = ""
+		txt = txt.left(1).to_upper() + txt.substr(1)
+	d.visible = not one or caption == "" and d.text != ""
 	var h := HBoxContainer.new()
 	vb.add_child(h)
+	vb.add_child(d)
+	if not one:
+		vb.move_child(d, 0)
 	var back: Button = ui._button("↺", Callable())
 	var info: Label = ui._label("", 12)
 	info.modulate.a = 0.6
@@ -450,6 +606,7 @@ func _row(path: String, p: Dictionary, caption := "") -> Control:
 	h.add_child(w)
 	if one:
 		(w as CheckBox).text = txt
+		(w as CheckBox).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		w.tooltip_text = d.tooltip_text
 		h.add_child(info)
 	h.add_child(back)
@@ -828,7 +985,7 @@ func _spans(lines: Array) -> Dictionary:
 	return out
 
 # ещё один житель, задание, земля…: копия файла под новым именем
-func _duplicate() -> void:
+func _duplicate(named := "") -> void:
 	if _file == "":
 		return
 	if pend.has(_file):
@@ -849,9 +1006,11 @@ func _duplicate() -> void:
 		if r.get(nm) is String:
 			text = patch(text, r, nm, "%s_%d" % [r.get(nm), n])
 	if r.get("title") is String:
-		text = patch(text, r, "title", "%s %d" % [r.get("title"), n])
+		text = patch(text, r, "title", named if named != "" else "%s %d" % [r.get("title"), n])
 	if r.get("enabled") is bool:
 		text = patch(text, r, "enabled", true)
+	if r is SurfaceBiomeDef and float(r.get("share")) <= 0.0:
+		text = patch(text, r, "share", 0.18)   # с нулём новому биому не досталось бы места
 	if text == "" or not _store(to, text):
 		_msg.text = "Не получилось создать файл."
 		return

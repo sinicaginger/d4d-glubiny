@@ -10,5 +10,11 @@
 script = ExtResource("1")
 id = "home"
 title = "Родные луга"
+climate = 1.0
+air = 0.6
+air_color = Color(1, 1, 1, 0.9019608)
+air_size = 0.025
+air_fall = 1.1
+air_wind = 2.5
 trees = Array[ExtResource("2")]([ExtResource("t0")])
 rocks = Array[ExtResource("3")]([ExtResource("r0")])

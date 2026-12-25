@@ -556,7 +556,9 @@ var _beast_think := 0.0
 func _beast_pick(c: Vector2i, any: bool) -> NightMobDef:
 	var here := _surf_biome_at(c)
 	var bid := here.id if here != null else ""
-	var land := "" if here != null and here.patches else _land_name(_land_at(c))
+	# в пятне и там, где у земли сейчас чужой биом, её имя не считается: чудища ходят по биому
+	var zl := _land_at(c)
+	var land := "" if zl == null or zl.biome != here else _land_name(zl)
 	var pool: Array = []
 	var sum := 0.0
 	for nd: NightMobDef in _night_defs():
