@@ -474,7 +474,7 @@ func _physics_process(delta: float) -> void:
 	if world_on and need_rest < 25.0 and _wdef().needs_enabled:
 		spd *= 1.0 - _wdef().needs_slow
 	if riding:
-		spd *= _wdef().mount_speed
+		spd *= _wdef().mount_speed * _mount_k(0)
 	var pc := _cell_of(player.global_position)
 	var in_pool := _inb(pc.x, pc.y) and pool_map.size() > 0 and pool_map[_idx(pc.x, pc.y)] == 1 and player.global_position.y - 0.9 < float(liquid_lvl.get(pc, -99.0))
 	var pn: String = _liq(pc)
@@ -922,7 +922,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		if jump_buf > 0.0 and coyote > 0.0 and (stamina >= CFG.jump_cost or not CFG.jump_needs_stamina):
 			jump_buf = 0.0
 			coyote = 0.0
-			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump if riding else 1.0)
+			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump * _mount_k(1) if riding else 1.0)
 			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
@@ -1526,8 +1526,9 @@ func _tp_update(delta: float) -> void:
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
 		model.set("on_rope", rope_on)
-		model.set("sitting", sitting or driving)
-		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else {})
+		var rider := _mount_rider()
+		model.set("sitting", sitting or driving or not rider.is_empty())
+		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else rider)
 		model.set("sneak", sneak_k)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
