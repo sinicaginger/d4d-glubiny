@@ -220,7 +220,23 @@ func _path_spot(d: CapturedDef, want: float, prev: float, spots: Array, rng: Ran
 				break
 		if best.x >= 0:
 			return best
-	return Vector2i(-1, -1)
+	# тесная карта и наугад не нашлось: перебираем её всю и берём клетку, что просторнее других
+	var room := Vector2i(-1, -1)
+	var rd := float(CAP_R) * 2.0 + 6.0
+	var hop := maxi(2, MAP_W / 160)
+	for y in range(lim, MAP_H - lim, hop):
+		for x in range(lim, MAP_W - lim, hop):
+			var c := Vector2i(x, y)
+			var r := Vector2(c - village_cell).length() * CELL
+			if r > top or r < _path_far().x * 0.7 or not _reach(c) or not _surf_far(c, busy, CAP_R + 6.0) or (wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 24.0):
+				continue
+			var near := INF
+			for o: Vector2i in others:
+				near = minf(near, Vector2(c - o).length())
+			if near > rd and _path_rough(c, CAP_R + 2) < INF:
+				rd = near
+				room = c
+	return room
 
 # видно ли верхушку вышки в клетке c с деревенской площади
 func _path_in_view(c: Vector2i, top: float) -> bool:
