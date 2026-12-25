@@ -294,18 +294,22 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 	var turn := deg_to_rad(wd.highway_turn) * (1.0 if _road_rng.randf() < 0.5 else -1.0)
 	var a1 := (goal - home).angle()
 	var a0 := a1 - turn
-	# край мира в стороне, откуда приходит шоссе
+	# край мира в стороне, откуда приходит шоссе. Есть океан — оно начинается у пляжа
+	var lip := maxf(4.0, _coast_band() / (CELL * 2.0) + 3.0) if _coast_on() else 4.0
 	var dir := Vector2.from_angle(a0 - signf(turn) * 0.9)
 	var t := INF
 	for ax in 2:
 		if absf(dir[ax]) > 0.01:
-			t = minf(t, ((float(GW - 5) if dir[ax] > 0.0 else 4.0) - home[ax]) / dir[ax])
+			t = minf(t, ((float(GW - 1) - lip if dir[ax] > 0.0 else lip) - home[ax]) / dir[ax])
 	var way: Array[Vector2] = [home + dir * t]
 	way.append(home + Vector2.from_angle(a0 - signf(turn) * 0.6) * wd.highway_home / (CELL * 2.0))
 	var steps := maxi(1, int(ceil(absf(turn) / 0.7)))
 	for i in range(0, steps):
 		way.append(home + Vector2.from_angle(lerpf(a0 + signf(turn) * 0.5, a1, float(i) / float(steps))) * lerpf(ring, goal.distance_to(home), float(i) / float(steps)))
 	way.append(goal)
+	if _coast_on():
+		for i in way.size():
+			way[i] = way[i].clamp(Vector2.ONE * lip, Vector2(GW - 1, GH - 1) - Vector2.ONE * lip)
 	var line := PackedVector2Array()
 	var last := Vector2i(-1, -1)
 	for i in way.size():

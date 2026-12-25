@@ -293,7 +293,7 @@ func _car_surface(p: Vector3, n: Vector3) -> Array:
 		return [d.on_snow, 2.0, "snow"]
 	if n.y < 0.76:
 		return [d.on_rock * wet, 1.0, "rock"]
-	if b.climate > 0.3 or p.y < _wdef().water_level + _wdef().beach_height:
+	if b.climate > 0.3 or (_coast_on() and b == _wdef().beach_biome) or p.y < _wdef().water_level + _wdef().beach_height:
 		return [d.on_sand, 3.5, "sand"]
 	return [wet, 1.4, "grass"]
 

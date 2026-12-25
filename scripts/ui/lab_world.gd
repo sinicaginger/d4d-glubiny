@@ -37,7 +37,7 @@ const SWITCHES := [
 	["Как двигаться"], ["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
-	["Земля"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
+	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
 	["Пустыня и снега пятнами", W, "climates_on"], ["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу

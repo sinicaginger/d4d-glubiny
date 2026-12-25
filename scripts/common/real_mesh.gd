@@ -141,6 +141,7 @@ func refresh() -> void:
 
 var _rng := RandomNumberGenerator.new()
 var _t: TreeGen
+var out_mesh: ArrayMesh      # меш, который сейчас собирается
 var _lit := Vector3.ZERO     # середина кроны: от неё идут нормали листвы
 # накопленные вершины: [точки, нормали, цвета, UV, UV2, касательные, номера]
 var _b: Array
@@ -209,10 +210,13 @@ func _tree(tg: TreeGen, bark: Color, leaf: Color, leaf2: Color, far: bool) -> Ar
 		for p: Array in tg.real_pads:
 			_pad(p[0], p[1], leaf, leaf2, bark, far, kind)
 	var out := ArrayMesh.new()
+	out_mesh = out
 	var bt: Texture2D = td.real_bark_tex if td.real_bark_tex != null else (d.birch_tex if td.bark_marks > 0.0 else d.bark_tex)
 	var bn: Texture2D = null if td.real_bark_tex != null else (d.birch_normal if td.bark_marks > 0.0 else d.bark_normal)
 	_flush(out, _b, _bark_mat(bt, bn))
 	_flush(out, _leaf_buf(), _leaf_mat(_leaf_tex(td, kind)))
+	if not tg.real_fronds.is_empty():
+		_fronds(tg, leaf, leaf2, far)
 	if not tg.real_strands.is_empty():
 		_strands(tg, leaf, leaf2, far)
 		_flush(out, _leaf_buf(), _leaf_mat(d.strand_tex))
@@ -392,6 +396,66 @@ func _pad(c: Vector3, r: Vector3, leaf: Color, leaf2: Color, bark: Color, far: b
 			o.y = absf(o.y) * 0.7
 			var a := c - Vector3.UP * r.y * 0.3
 			_tube([[a, 0.05], [a + o * r * 0.45 + _rdir() * r.x * 0.08, 0.035], [a + o * r * 0.85, 0.012]], bark, false, false)
+
+# листья пальмы: жилка и узкие листочки по бокам — без картинок, краской в вершинах (материал растений)
+func _fronds(tg: TreeGen, leaf: Color, leaf2: Color, far: bool) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var td := tg.d
+	var y0 := Vector3.UP * tg.y0
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color, sa: float, sc: float) -> void:
+		for q: Array in [[a, sa], [b, sa], [c, sc]]:
+			st.set_color(Color(col, q[1]))
+			st.set_normal(n)
+			st.set_uv(Vector2(0.12, 0.35))
+			st.add_vertex((q[0] as Vector3) - y0)
+	for pts: PackedVector3Array in tg.real_fronds:
+		var m := pts.size() - 1
+		var flat := pts[m] - pts[0]
+		var side := Vector3(-flat.z, 0, flat.x).normalized()
+		var col := leaf2 if _rng.randf() < td.leaf_spots else leaf
+		col = col * (1.0 + (_rng.randf() - 0.5) * d.leaf_color_random)
+		var rib := col.lerp(Color(0.75, 0.7, 0.4), 0.35)
+		var at := func(t: float) -> Vector3:
+			var f := clampf(t, 0.0, 1.0) * float(m)
+			var k := mini(int(f), m - 1)
+			return pts[k].lerp(pts[k + 1], f - float(k))
+		var n := maxi(6, int((14.0 if far else 34.0) * minf(1.5, d.leaf_amount * td.real_leaf_amount)))
+		for k in m:   # жилка
+			var u0 := 0.05 * (1.0 - float(k) / float(m)) + 0.008
+			var u1 := 0.05 * (1.0 - float(k + 1) / float(m)) + 0.008
+			var sw := float(k) / float(m)
+			tri.call(pts[k] - side * u0, pts[k] + side * u0, pts[k + 1] + side * u1, Vector3.UP, rib, sw, sw)
+			tri.call(pts[k] - side * u0, pts[k + 1] + side * u1, pts[k + 1] - side * u1, Vector3.UP, rib, sw, sw)
+		for i in n:
+			var t := lerpf(0.1, 1.0, float(i) / float(n - 1))
+			var p: Vector3 = at.call(t)
+			var along := ((at.call(t + 0.05) as Vector3) - (at.call(t - 0.05) as Vector3)).normalized()
+			var up := side.cross(along).normalized()
+			if up.y < 0.0:
+				up = -up
+			var ln := td.frond_width * td.real_leaf_size * minf(1.0, 0.45 + t * 2.0) * (1.0 - t * t * 0.7)
+			var wd := (0.13 if far else 0.055) * td.real_leaf_size
+			for sg: float in [-1.0, 1.0]:
+				var tip := p + (side * sg * 0.8 + along * 0.55 - Vector3.UP * (0.45 + _rng.randf() * 0.15)) * ln
+				var c := col * (0.88 + _rng.randf() * 0.24)
+				tri.call(p - along * wd, p + along * wd, tip, (up + side * sg * 0.35).normalized(), c, t * 0.6, t * 0.6 + 0.6)
+	for nt: Array in tg.real_nuts:
+		if far:
+			break
+		var sp := SphereMesh.new()
+		sp.radius = nt[1]
+		sp.height = float(nt[1]) * 2.2
+		sp.radial_segments = 8
+		sp.rings = 5
+		var arr := sp.get_mesh_arrays()
+		for ix: int in arr[Mesh.ARRAY_INDEX]:
+			st.set_color(Color(td.coconut_color, 0.0))
+			st.set_normal(arr[Mesh.ARRAY_NORMAL][ix])
+			st.set_uv(Vector2(0.15, 0.0))
+			st.add_vertex((arr[Mesh.ARRAY_VERTEX][ix] as Vector3) + (nt[0] as Vector3) - y0)
+	st.commit(out_mesh)
+	out_mesh.surface_set_material(out_mesh.get_surface_count() - 1, plant_mat())
 
 # пряди ивы: узкие полосы, согнутые ветром
 func _strands(tg: TreeGen, leaf: Color, leaf2: Color, far: bool) -> void:
