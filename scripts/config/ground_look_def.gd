@@ -118,6 +118,20 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var gloss := 0.05             ## блеск земли: 0 — матовая, 1 — мокрая
 @export_range(0.0, 1.0, 0.05) var blade_gloss := 0.2        ## блеск травинок
 
+@export_group("Песок: рябь и блеск")
+## на песке биомов (surface_biomes → sandy) и на берегу. Высота и форма самих дюн — в биоме, группа «Песок и дюны»
+@export_range(0.0, 2.0, 0.05) var ripples := 1.0            ## рябь от ветра: насколько глубокая (0 — нет)
+@export_range(0.05, 3.0, 0.01) var ripple_size := 0.32      ## от гребешка до гребешка, м
+@export_range(0.0, 2.0, 0.05) var ripple_waves := 0.7       ## волны покрупнее под рябью (0 — нет)
+@export_range(0.3, 12.0, 0.1) var ripple_waves_size := 2.2  ## их ширина, м
+@export_range(-180.0, 180.0, 5.0) var ripple_turn := 45.0   ## куда дул ветер, градусов: рябь ложится поперёк
+@export_range(0.0, 2.0, 0.05) var ripple_curve := 0.7       ## линии ряби изгибаются: 0 — прямые
+@export_range(0.0, 1.0, 0.05) var ripple_shore := 0.4       ## рябь и блеск на берегу у воды, доля от песка пустыни
+@export_range(0.0, 2.0, 0.05) var glitter := 0.7            ## песчинки искрятся на солнце (0 — нет)
+@export_range(0.005, 0.1, 0.005) var glitter_size := 0.02   ## размер искры, м
+@export_range(0.0, 1.0, 0.05) var sand_sheen := 0.35        ## против солнца песок отливает, как шёлк (0 — матовый)
+@export_range(0.0, 1.0, 0.05) var sand_rim := 0.4           ## гребни дюн светлеют по краю, если смотреть вскользь
+
 @export_group("Пятна на лугу")
 @export var dry_color := Color(0.56, 0.54, 0.27)            ## подсохшая трава
 @export_range(0.0, 1.0, 0.05) var dry_amount := 0.4         ## 0 — луг одного цвета
