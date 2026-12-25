@@ -296,6 +296,7 @@ func _build_surface() -> void:
 	_sg_begin()   # гладкая земля вместо кубиков? (окно «Настройки»)
 	_surf_cut = []
 	surf_marks.clear()
+	_trial_keep.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
 	if hill_r > 0.0 and wd.hill_start_view:
@@ -5279,6 +5280,58 @@ func _home_far(own := 0.0) -> float:
 # достаточно ли клетка далеко от деревни; d — метры из _home_far
 func _home_ok(c: Vector2i, d: float) -> bool:
 	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d
+
+# что лежит на прямой между клетками: {n — всего преград, cliffs, water, climbs, woods, captured}. Подряд идущее — одна преграда
+func _way_trial(a: Vector2i, b: Vector2i) -> Dictionary:
+	var key := [a, b]
+	if _trial_keep.has(key):
+		return _trial_keep[key]
+	var out := {"cliffs": 0, "water": 0, "climbs": 0, "woods": 0, "captured": 0}
+	var steps := maxi(1, int(Vector2(b - a).length()))
+	var h0 := _fh(a)
+	var low := h0             # нижняя точка нынешнего подъёма
+	var cliff_at := -99
+	var wet := 0
+	var trees := 0.0
+	for k in range(1, steps + 1):
+		var q := Vector2i(Vector2(a).lerp(Vector2(b), float(k) / float(steps)).round())
+		if not _inb(q.x, q.y):
+			continue
+		var h := _fh(q)
+		if absf(h - h0) > 1.3:
+			if k - cliff_at > 6:
+				out["cliffs"] += 1
+			cliff_at = k
+			low = h
+		elif h < low:
+			low = h
+		elif h - low > 9.0:   # долгий подъём без обрыва
+			out["climbs"] += 1
+			low = h
+		if pool_map[_idx(q.x, q.y)] == 1 and float(liquid_lvl.get(q, -99.0)) - h > CFG.swim_depth:
+			wet += 1
+			if wet == 3:
+				out["water"] += 1
+		else:
+			wet = 0
+		trees *= 0.93
+		for y in range(-1, 2):   # полоса в три клетки
+			if String(surf_props.get(q + Vector2i(0, y), "")) == "tree":
+				trees += 1.0
+		if trees > 5.0:
+			out["woods"] += 1
+			trees = -5.0
+		h0 = h
+	for m: Dictionary in surf_marks:
+		if String(m["kind"]) != "captured" or poi_done.has(String(m.get("poi", "-"))):
+			continue
+		var c := Vector2(m["cell"] as Vector2i)
+		if c.distance_to(Vector2(b)) > 3.0 and c.distance_to(Geometry2D.get_closest_point_to_segment(c, Vector2(a), Vector2(b))) < float(m.get("radius", 6)) + 4.0:
+			out["captured"] += 1
+	out["n"] = int(out["cliffs"]) + int(out["water"]) + int(out["climbs"]) + int(out["woods"]) + int(out["captured"])
+	_trial_keep[key] = out
+	return out
+var _trial_keep := {}   # посчитанные дороги; новый мир — заново
 
 # занятые места: деревни, башня, дом — чтобы новые места не липли к ним
 func _busy_cells() -> Array:
