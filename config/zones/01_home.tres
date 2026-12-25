@@ -1,14 +1,13 @@
 [gd_resource type="Resource" script_class="ZoneDef" format=3 uid="uid://e71vlcwnccd4"]
 
 [ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
-[ext_resource type="Resource" path="res://config/surface_biomes/home.tres" id="2"]
+[ext_resource type="Resource" uid="uid://ccnna1g2gq43m" path="res://config/surface_biomes/home.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
-title = "Родные луга"
+title = "Поля грёз"
 biome = ExtResource("2")
 level_span = 2
 mobs = Array[String]([])
-packs = 14
 boss = "monster_1"
 boss_title = "Биг мома"

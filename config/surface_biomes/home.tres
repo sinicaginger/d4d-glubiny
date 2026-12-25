@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3 uid="uid://ccnna1g2gq43m"]
 
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://c8wj3x8y54ch1" path="res://sprites/ground/rock_n.png" id="1_dr85b"]
 [ext_resource type="Texture2D" uid="uid://cne3fw6cbwwts" path="res://sprites/real/bark.png" id="1_oklcj"]
 [ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="2"]
 [ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="3"]
@@ -17,11 +18,13 @@ air_color = Color(1, 1, 1, 0.9019608)
 air_size = 0.025
 air_fall = 1.1
 air_wind = 2.5
+hill_height = 7.0
 terrace = 3.0
 max_step = 7.0
-field_mobs = Array[String](["slime", "slime"])
+field_mobs = Array[String](["slime"])
 trees = Array[ExtResource("2")]([ExtResource("t0")])
 rocks = Array[ExtResource("3")]([ExtResource("r0")])
 cliff_tex = ExtResource("1_oklcj")
-cliff_size = 2.6
-cliff_stretch = 0.65
+cliff_normal = ExtResource("1_dr85b")
+cliff_size = 5.0
+cliff_turn = 1.0
