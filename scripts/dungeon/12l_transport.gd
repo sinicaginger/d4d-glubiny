@@ -197,6 +197,11 @@ func _tr_shed_make(c: Vector2i) -> void:
 	tr_shed = {"cell": c, "o": o, "fw": fw, "sd": sd}
 	surf_marks.append({"cell": c, "kind": "moto_shed", "radius": TR_R + 1, "hide": not poi_done.has("veh:seen")})
 	_surf_cut.append(Rect2(Vector2(o.x, o.z) - Vector2.ONE * 3.4, Vector2.ONE * 6.8))
+	for z in range(TR_R + 1, TR_R + 6):   # выезд: здесь не вырастет дерево
+		for x in range(-1, 2):
+			var q := c + Vector2i(int(fw.x), int(fw.z)) * z + Vector2i(int(sd.x), int(sd.z)) * x
+			if _inb(q.x, q.y) and not surf_props.has(q):
+				surf_props[q] = "transport"
 	var wood := Color(0.36, 0.27, 0.2)
 	var iron := Color(0.4, 0.24, 0.16)
 	_vox_begin()
@@ -451,7 +456,7 @@ func _tr_part_build(p: Dictionary) -> void:
 	_mesh_box(root, Vector3(-0.55, 0.18, -0.3), Vector3(0.9, 0.5, 0.7), Color(0.4, 0.31, 0.22))
 	_mesh_box(root, Vector3(-0.5, 0.5, -0.35), Vector3(0.6, 0.14, 0.5), rust.darkened(0.2)).rotation.y = 0.5
 	_tr_solid(root, Vector3(-0.55, 0.25, -0.3), Vector3(0.9, 0.7, 0.7))
-	var col := rust.lightened(0.25)
+	var col := rust.lightened(0.08)
 	match int(p["i"]):
 		0:
 			for t: Array in [[0.33, 0.13, Color(0.08, 0.08, 0.08)], [0.2, 0.15, col]]:
