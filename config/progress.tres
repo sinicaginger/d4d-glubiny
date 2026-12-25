@@ -108,3 +108,4 @@ mana = 4.0
 script = ExtResource("1_wwtsh")
 stats = Array[ExtResource("3_kwfys")]([SubResource("Resource_n7xwc"), SubResource("Resource_fruek"), SubResource("Resource_gjwkc"), SubResource("Resource_4ako5"), SubResource("Resource_b54mw")])
 skills = Array[ExtResource("2_wjtrn")]([SubResource("Resource_xe2fn"), SubResource("Resource_o5hox"), SubResource("Resource_ct4br"), SubResource("Resource_evfry"), SubResource("Resource_a42bq"), SubResource("Resource_dbttg"), SubResource("Resource_yxqow")])
+weekly = false
