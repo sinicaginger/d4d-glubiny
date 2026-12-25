@@ -96,7 +96,10 @@ void vertex() {
 	pic = 0;
 	puv = vec2(UV.x * 0.5 + 0.5, 1.0 - t);
 	vec2 out_dir = vec2(0.0);   // от середины кустика наружу, длина 0..1
-	if (UV2.y < 0.5 && (tufts > 0.0 || fluff > 0.0)) {
+	// кустик сдвигает травинку не дальше полутора своих размеров: ту, что и так не видна, не ищем
+	float flat_0 = max(distance(eye.xz, p) - tuft_size * 1.5, 0.0);
+	bool maybe = flat_0 < far_m && rank <= clamp(pow(full_distance / max(flat_0, full_distance), thinning), 0.0, 1.0) * amount + 0.0001;
+	if (UV2.y < 0.5 && maybe && (tufts > 0.0 || fluff > 0.0)) {
 		vec2 c = tuft_at(p);
 		out_dir = (p - c) / (tuft_size * 0.6);
 		out_dir /= max(1.0, length(out_dir));
@@ -108,6 +111,10 @@ void vertex() {
 	bool seen = flat_d < far_m;
 	if (UV2.y < 0.5) {
 		seen = seen && rank <= clamp(pow(full_distance / max(flat_d, full_distance), thinning), 0.0, 1.0) * amount + 0.0001;
+	} else if (seen) {
+		// цветок не вырастет — не считаем и его: таких большинство
+		float most = textureLod(biome_b, p / map_m, 0.0).a * flower_amount * mix(0.5, smoothstep(0.35, 0.65, textureLod(noise_t, p / 17.0, 0.0).r), flower_clumps);
+		seen = rank <= clamp(most, 0.0, 1.0) * amount;
 	}
 	if (seen) {
 		vec2 g = p * 2.0;

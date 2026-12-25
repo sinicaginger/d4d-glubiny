@@ -249,6 +249,9 @@ func _rl_swap() -> void:
 				while j > 0 and meshes[j] == null:
 					j -= 1
 				mm.mesh = meshes[j]
+		for mm: Variant in e["shades"]:
+			if is_instance_valid(mm):
+				mm.mesh = _shade_mesh(meshes[0])
 		var sh := e["shape"] as ConcavePolygonShape3D
 		if sh != null and meshes[0] != null:
 			sh.set_faces((meshes[0] as ArrayMesh).get_faces())

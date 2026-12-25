@@ -627,14 +627,55 @@ func _add_to_inv_check(it: Dictionary) -> bool:
 
 # ───────────────────────── ВЗАИМОДЕЙСТВИЕ ─────────────────────────
 
+# вещей в большом мире тысячи, а нужны те, что рядом: списки обновляются четыре раза в секунду, при телепорте
+# и как только вещь появилась или пропала
+const NEAR_IT := 14.0
+var _near_it: Array[Dictionary] = []    # до них можно дойти за четверть секунды
+var _near_map: Array[Dictionary] = []   # то, что влезает в мини-карту
+var _near_beam: Array[Dictionary] = []  # грузы с лучом, где бы ни лежали
+var _near_exit: Dictionary = {}         # лестница или выход (для компаса)
+var _near_ms := -1000
+var _near_n := -1
+var _near_last: Dictionary = {}
+var _near_at := Vector3.INF
+
+func _near_things() -> void:
+	var pp := player.global_position
+	var n := interacts.size()
+	if n == _near_n and (n == 0 or is_same(interacts[n - 1], _near_last)) and Time.get_ticks_msec() - _near_ms < 250 \
+			and pp.distance_squared_to(_near_at) < 16.0:
+		return
+	_near_n = n
+	_near_last = interacts[n - 1] if n > 0 else {}
+	_near_ms = Time.get_ticks_msec()
+	_near_at = pp
+	_near_it.clear()
+	_near_map.clear()
+	_near_beam.clear()
+	_near_exit = {}
+	var far := maxf(NEAR_IT, float(CFG.minimap_cells + 2) * CELL + 14.0)
+	for it: Dictionary in interacts:
+		var k: String = it["kind"]
+		if k == "stairs" or k == "exit":
+			_near_exit = it
+		if it.has("beam"):
+			_near_beam.append(it)
+		var at: Vector3 = it["pos"]
+		var d := maxf(absf(at.x - pp.x), absf(at.z - pp.z))
+		if d < far:
+			_near_map.append(it)
+			if d < NEAR_IT:
+				_near_it.append(it)
+
 func _find_interact() -> Dictionary:
 	if driving:
 		return call("_car_prompt")
+	_near_things()
 	var best: Dictionary = {}
 	var bs := -99.0
 	var look := _look_flat()
 	var pp := player.global_position
-	for it: Dictionary in interacts:
+	for it: Dictionary in _near_it:
 		if absf((it["pos"] as Vector3).x - pp.x) > 8.0:
 			continue
 		var k: String = it["kind"]

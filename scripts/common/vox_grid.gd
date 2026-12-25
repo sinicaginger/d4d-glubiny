@@ -133,7 +133,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, dd: Vector3, n: Vector3, ca: Colo
 ## ground — сетка стоит на земле: что ниже земли (y < 0) не рисуется (камни, растения)
 ## Грани одного цвета в одной плоскости сливаются в один прямоугольник (без двойных рёбер и швов),
 ## каждая грань — одного цвета (без градиента по кубику).
-func mesh(cols: Array, mat: Material, shade := 0.12, ground := true) -> ArrayMesh:
+## twin — приложить двойника для теней (см. shade_twin)
+func mesh(cols: Array, mat: Material, shade := 0.12, ground := true, twin := false) -> ArrayMesh:
 	var half := float(w) * 0.5
 	var cc := {}
 	for q in fill:
@@ -141,7 +142,16 @@ func mesh(cols: Array, mat: Material, shade := 0.12, ground := true) -> ArrayMes
 		var iz := (q / w) % w
 		var iy := q / (w * w)
 		cc[q] = _shade(cols[mini(g[q], cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, g[q], shade)
-	return greedy(g, fill, w, h, s, Vector3(-half * s, -below, -half * s), cc, ground, mat)
+	var o := Vector3(-half * s, -below, -half * s)
+	var m := greedy(g, fill, w, h, s, o, cc, ground, mat)
+	if twin:
+		shade_twin(m, g, fill, w, h, s, o, ground, mat)
+	return m
+
+## Двойник для теней: та же форма до кубика, но грани не разбиты по оттенкам — их в несколько раз меньше, а тень та же
+static func shade_twin(m: ArrayMesh, gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s: float, origin: Vector3, ground: bool, mat: Material) -> void:
+	if m != null:
+		m.set_meta("shade", greedy(gr, fl, w, h, s, origin, {}, ground, mat))
 
 ## общий «жадный» сборщик граней (камни, растения, мобы, герой, деревья).
 ## cc: номер клетки → цвет кубика. Верх светлее на top_l, низ темнее на bot_d, бока темнее на side_d

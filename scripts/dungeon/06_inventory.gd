@@ -89,8 +89,15 @@ func _close_inv() -> void:
 func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	var ic: TextureRect = w["ic"]
 	var lb: Label = w["lb"]
-	ic.texture = _item_tex(it)
-	lb.text = str(int(it["count"])) if (not it.is_empty() and it.has("count") and int(it["count"]) > 1) else ""
+	var tex := _item_tex(it)
+	var cnt := str(int(it["count"])) if (not it.is_empty() and it.has("count") and int(it["count"]) > 1) else ""
+	# хотбар зовёт это каждый кадр: та же вещь в той же ячейке — рамку заново не делаем
+	var now := [tex, cnt, sel, int(it.get("rarity", 0))]
+	if w.get("was") == now:
+		return
+	w["was"] = now
+	ic.texture = tex
+	lb.text = cnt
 	var p: Panel = w["p"]
 	var st := _slot_style(sel)
 	if not it.is_empty() and int(it.get("rarity", 0)) >= 1 and not sel:
