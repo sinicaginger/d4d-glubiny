@@ -212,7 +212,7 @@ func _clips(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictiona
 	var fade := dt / maxf(0.02, d.smooth_time)
 	var cad := 1.0
 	clip_steps = false
-	_ex = {"legs": 0.0, "body": 0.0, "head": 0.0, "arms": 0.0, "hit": 0.0}
+	_ex = {"legs": 0.0, "body": 0.0, "head": 0.0, "arms": 0.0}
 	for a: String in HeroAnimDef.ACTIONS:
 		var cd: HeroClipDef = d.get(a)
 		var now := act == a if a != "attack" else swing > 0.0
@@ -241,8 +241,6 @@ func _clips(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictiona
 		if cd.exact and cd.mode == 0:
 			for part: String in ["legs", "body", "head", "arms"]:
 				_ex[part] = minf(1.0, float(_ex[part]) + w * cd.share(part))
-			if a == "attack":
-				_ex["hit"] = w * cd.share("body")
 	if use.is_empty():
 		_strafe = 0.0
 		return 0.0
@@ -456,18 +454,6 @@ func _live(d: HeroAnimDef, dt: float, act: String, swing: float, foot: Dictionar
 			var ax := Vector3.UP.cross(a.normalized())
 			_turn("hips", Basis(ax, ang * 0.35))
 			_turn("spine", Basis(ax, ang * 0.65))
-	var hit := 1.0 - float(_ex.get("hit", 0.0))
-	if d.attack_body and swing > 0.0 and hit > 0.0:
-		var t := clampf(1.0 - swing / maxf(0.01, _sw_from), 0.0, 1.0)
-		var env := clampf(swing * 6.0, 0.0, 1.0) * clampf(t * 8.0, 0.0, 1.0) * hit
-		var turn := lerpf(-0.55, 0.5, smoothstep(0.1, 0.65, t)) * env * d.attack_body_power
-		_P[hi] += (fwd * 0.05 * smoothstep(0.1, 0.5, t) - Vector3(0, 0.05, 0)) * env * d.attack_body_power
-		_fk()
-		_turn("hips", Basis(Vector3.UP, turn * 0.35))
-		_turn("spine", Basis(Vector3.UP, turn * 0.35) * Basis(right, 0.12 * env))
-		_turn(chest, Basis(Vector3.UP, turn * 0.3))
-		_turn("head", Basis(Vector3.UP, -turn * 0.8))
-		_turn("arm_l", Basis(right, turn * 0.8) * Basis(fwd, _out("arm_l") * 0.25 * env))
 	if d.arms_loose and act != "climb" and act != "sit":
 		var k := d.arms_loose_power * fa
 		for sd: String in ["_l", "_r"]:
