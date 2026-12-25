@@ -2369,8 +2369,9 @@ func _surf_collision() -> void:
 
 # невидимые стены по краю карты
 func _surf_edges(body: StaticBody3D, fw: float) -> void:
-	for wall: Array in [[Vector3(-0.5, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw + 0.5, 0, fw * 0.5), Vector3(1, 400, fw)],
-			[Vector3(fw * 0.5, 0, -0.5), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw + 0.5), Vector3(fw, 400, 1)]]:
+	var o := CELL - 0.5 if _coast_on() else -0.5   # крайняя клетка для игры — не вода (_inb): в океане стена ближе на клетку, иначе у неё идёшь на дно
+	for wall: Array in [[Vector3(o, 0, fw * 0.5), Vector3(1, 400, fw)], [Vector3(fw - o, 0, fw * 0.5), Vector3(1, 400, fw)],
+			[Vector3(fw * 0.5, 0, o), Vector3(fw, 400, 1)], [Vector3(fw * 0.5, 0, fw - o), Vector3(fw, 400, 1)]]:
 		var w := CollisionShape3D.new()
 		var b := BoxShape3D.new()
 		b.size = wall[1]

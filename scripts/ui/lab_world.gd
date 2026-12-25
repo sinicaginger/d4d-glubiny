@@ -22,7 +22,7 @@ const PAGES := [
 	["История: общие слова", "res://config/story_dream_fields.tres"], ["Развитие героя", "res://config/progress.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
-# страница «Что включено»: [подпись, файл, поле]
+# галочка на странице «★ Что включено»: [подпись, файл, поле]
 const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
 	["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
@@ -323,7 +323,7 @@ func _biome_row(it: Array, part: float) -> Control:
 	elif b.climate < 0.0:
 		facts.append("холодно")
 	if b == g._wdef().beach_biome:
-		facts.append("только по берегу океана" if g._wdef().ocean else "океан выключен: «Что включено» → «Пляжи и океан»")
+		facts.append("только по берегу океана" if g._wdef().ocean else "океан выключен: галочка на странице «★ Что включено»")
 	info.text = ", ".join(facts)
 	return vb
 

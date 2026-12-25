@@ -209,6 +209,6 @@ func _coast_tick() -> void:
 		return
 	var p := player.global_position
 	var side := float(MAP_W) * CELL
-	if minf(minf(p.x, p.z), minf(side - p.x, side - p.z)) < 3.0:
+	if minf(minf(p.x, p.z), minf(side - p.x, side - p.z)) < CELL + 2.0:
 		_coast_said = _t
 		_say(_wdef().ocean_text, 4.0)
