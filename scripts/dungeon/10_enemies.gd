@@ -1053,7 +1053,12 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	var d2 := (e["node"] as Node3D).global_position.distance_squared_to(pp)
 	var near := d2 < CFG.plate_distance * CFG.plate_distance and not bool(e.get("dormant", false)) and not bool(e.get("under", false)) \
 			and not (e.has("hush") and float(e["hp"]) >= float(e["max_hp"]))
-	lab.visible = near
+	var t := float(e.get("plate_t", 0.0))
+	if t > 0.0:
+		e["plate_t"] = t - delta
+	# имя: у захваченной цели, после удара или у всех рядом — выбирает plate_names; кого показать, решает _plates_layout
+	var target := CFG.plate_target and not lock_e.is_empty() and is_same(lock_e, e)
+	var named := near and (target or CFG.plate_names == 1 or (CFG.plate_names == 0 and t > 0.0))
 	if near and String(e.get("plate_n", "")) != String(e["name"]):
 		e["plate_n"] = String(e["name"])   # имя меняется после появления (элитный, страж ключа)
 		lab.text = "%s\nур. %d" % [String(e["name"]), int(e.get("lvl", 1))]
@@ -1065,9 +1070,6 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 	elif near and world_on and int(e.get("plate_hl", -1)) != level and _wdef().plate_level_colors:
 		e["plate_hl"] = level   # герой вырос — цвет врага пересчитать
 		lab.modulate = _lvl_color(int(e.get("lvl", level)))
-	var t := float(e.get("plate_t", 0.0))
-	if t > 0.0:
-		e["plate_t"] = t - delta
 	var hurt := float(e["hp"]) < float(e["max_hp"]) - 0.01
 	bar.visible = near and (CFG.plate_hp_always or t > 0.0 or hurt)
 	if bar.visible:
@@ -1075,6 +1077,67 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 		if fr != float(e.get("plate_fr", -1.0)):
 			e["plate_fr"] = fr
 			bar.set_instance_shader_parameter("frac", fr)
+	if named or bar.visible:
+		# порядок: цель, потом свежий удар, потом ближние (у кого имя уже видно — небольшая фора, чтобы не мигало)
+		var pr := 1000.0 if target else (500.0 + t if t > 0.0 else -sqrt(d2) + (1.5 if lab.visible else 0.0))
+		_plate_want.append([pr, e, named])
+	if not named:
+		lab.visible = false
+
+var _plate_want: Array = []   # [важность, враг, положено ли имя]: у кого в этом кадре есть что показать
+
+# подписи не лезут друг на друга: сначала самые важные; кому не хватило места — только полоска, не влезла и она — ничего
+func _plates_layout() -> void:
+	if _plate_want.is_empty():
+		return
+	var want := _plate_want
+	_plate_want = []
+	var cam3 := get_viewport().get_camera_3d()
+	if cam3 == null:
+		return
+	want.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	# пикселей экрана в одном пикселе шрифта; полоска рисуется прямо в пикселях экрана
+	var px := PLATE_PX * plate_k * get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(cam3.fov) * 0.5)
+	var screen := get_viewport().get_visible_rect().grow(80.0)
+	var taken: Array[Rect2] = []
+	var names := 0
+	for w: Array in want:
+		var e: Dictionary = w[1]
+		if not is_instance_valid(e["plate"]):
+			continue
+		var lab: Label3D = e["plate"]
+		var bar: MeshInstance3D = e["hpbar"]
+		var at := lab.global_position
+		if cam3.is_position_behind(at):
+			lab.visible = false
+			bar.visible = false
+			continue
+		var c := cam3.unproject_position(at)
+		if not screen.has_point(c):
+			lab.visible = false   # за краем экрана: место и счёт имён не занимает
+			bar.visible = false
+			continue
+		var show_name := bool(w[2]) and (CFG.plate_max == 0 or names < CFG.plate_max)
+		if show_name:
+			if String(e.get("plate_wt", "")) != lab.text:
+				e["plate_wt"] = lab.text
+				e["plate_sz"] = ThemeDB.fallback_font.get_multiline_string_size(lab.text, HORIZONTAL_ALIGNMENT_CENTER, -1, lab.font_size)
+			var sz: Vector2 = e["plate_sz"]
+			sz = Vector2(maxf(sz.x * px, BAR_W), (sz.y + BAR_H + 4.0) * px)
+			show_name = _plate_take(taken, Rect2(c.x - sz.x * 0.5, c.y - sz.y, sz.x, sz.y))
+		if show_name:
+			names += 1
+		elif bar.visible:
+			bar.visible = _plate_take(taken, Rect2(c.x - BAR_W * 0.5, c.y - BAR_H, BAR_W, BAR_H))
+		lab.visible = show_name
+
+# занять место на экране; false — там уже чья-то подпись
+func _plate_take(taken: Array[Rect2], rect: Rect2) -> bool:
+	for o: Rect2 in taken:
+		if o.grow(4.0).intersects(rect):
+			return false
+	taken.append(rect)
+	return true
 
 const FAR_SKIP := 70.0   # м: дальше враги спят и не рисуются (на поверхности их сотни)
 var _att_prev := 0
@@ -1323,6 +1386,7 @@ func _update_enemies(delta: float) -> void:
 			else:
 				spr.global_position = e["hold"]
 				spr.scale = e["hold_sc"]
+	_plates_layout()
 	_att_prev = att_n
 	_shoot_prev = shoot_n
 	_sep_prev = sep_now
@@ -2020,6 +2084,11 @@ func _lock_tick(delta: float) -> void:
 	if lock_mark != null and is_instance_valid(lock_mark):
 		lock_mark.pixel_size = 0.004 * plate_k
 		lock_mark.global_position = en.global_position + Vector3(0, float(lock_e["h"]) + 0.55, 0)
+		lock_mark.offset.y = 0.0
+		if lock_e.has("plate_sz") and is_instance_valid(lock_e["plate"]) and (lock_e["plate"] as Label3D).visible:
+			# над целью видно имя — стрелка встаёт над ним, а не поверх
+			lock_mark.global_position = (lock_e["plate"] as Label3D).global_position
+			lock_mark.offset.y = ((lock_e["plate_sz"] as Vector2).y + BAR_H + 4.0) * PLATE_PX / 0.004 + lock_mark.font_size * 0.5
 	var d := tp - player.global_position
 	var yaw := atan2(-d.x, -d.z)
 	# настоящее время (стоп-кадр удара не замораживает камеру); вплотную к цели — мягче, направление там скачет

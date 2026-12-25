@@ -1,10 +1,10 @@
-[gd_resource type="Resource" script_class="GroundLookDef" format=3 uid="uid://dfaj5mawkphep"]
+[gd_resource type="Resource" script_class="GroundLookDef" format=3]
 
-[ext_resource type="Script" uid="uid://bvms1dpys4w85" path="res://scripts/config/ground_look_def.gd" id="1_def"]
-[ext_resource type="Texture2D" uid="uid://bu6uhyxerlkmm" path="res://sprites/ground/grass.png" id="2_grass"]
-[ext_resource type="Texture2D" uid="uid://c3pb7d7ravyph" path="res://sprites/ground/sand.png" id="4_sand"]
-[ext_resource type="Texture2D" uid="uid://bgox3qval33o3" path="res://sprites/ground/rock.png" id="5_rock"]
-[ext_resource type="Texture2D" uid="uid://c8wj3x8y54ch1" path="res://sprites/ground/rock_n.png" id="6_rockn"]
+[ext_resource type="Script" path="res://scripts/config/ground_look_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://sprites/ground/grass.png" id="2_grass"]
+[ext_resource type="Texture2D" path="res://sprites/ground/sand.png" id="4_sand"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock.png" id="5_rock"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock_n.png" id="6_rockn"]
 
 [resource]
 script = ExtResource("1_def")

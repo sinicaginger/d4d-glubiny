@@ -70,7 +70,6 @@ milky_way = 1.0
 
 [resource]
 script = ExtResource("1")
-hold_time = true
 night = SubResource("night")
 dawn_phase = SubResource("dawn")
 day = SubResource("day")

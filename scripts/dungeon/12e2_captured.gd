@@ -49,9 +49,16 @@ func _surf_captured() -> void:
 		return
 	var rng := RandomNumberGenerator.new()   # свой: остальной мир от этих мест не сдвигается
 	rng.seed = hash("captured") + int(surf_loc.get("seed", 1))
+	# отступ от деревни: все места сдвигаются на одно и то же, порядок «ферма, застава, копи» остаётся
+	var push := _home_far(_wdef().captured_home)
+	if push > 0.0:
+		var first := INF
+		for d: CapturedDef in _cap_defs():
+			first = minf(first, d.home_from)
+		push = maxf(0.0, push - first)
 	for d: CapturedDef in _cap_defs():
 		for k in int(round(float(d.count) * _big_k())):
-			var c := _cap_spot(d, rng, 1.0 if k < d.count else _big_k())
+			var c := _cap_spot(d, rng, 1.0 if k < d.count else _big_k(), push)
 			if c.x < 0:
 				push_warning("Захваченное место «%s»: в этом мире нет подходящей ровной земли (home_from–home_to)" % d.title)
 				break
@@ -60,18 +67,23 @@ func _surf_captured() -> void:
 	print("Захваченные места: ", captured_places.size())
 
 # far_k — большая карта: те, что сверх count, стоят по всему миру, а не только у дома
-func _cap_spot(d: CapturedDef, rng: RandomNumberGenerator, far_k := 1.0) -> Vector2i:
+func _cap_spot(d: CapturedDef, rng: RandomNumberGenerator, far_k := 1.0, push := 0.0) -> Vector2i:
 	var busy: Array = _busy_cells()
 	for m: Dictionary in captured_places:
 		busy.append(m["cell"])
 	for cv: Dictionary in surf_caves:
 		busy.append(cv["cell"])
+	var from := d.home_from
+	var to := maxf(d.home_from, d.home_to) * far_k
+	if push > 0.0:   # на маленькой карте дальние места прижаты к краю, а не пропадают за ним
+		to += push
+		from = minf(from + push, maxf(_land_radius() * CELL * 0.7, _home_far(_wdef().captured_home)))
 	var lim := CAP_R + 6
 	var best := Vector2i(-1, -1)
 	var bd := INF
 	for t in 900:
 		var a := rng.randf() * TAU
-		var r := lerpf(d.home_from, maxf(d.home_from, d.home_to) * far_k, rng.randf()) / CELL
+		var r := lerpf(from, to, rng.randf()) / CELL
 		var c := village_cell + Vector2i((Vector2.from_angle(a) * r).round())
 		if c.x < lim or c.y < lim or c.x >= MAP_W - lim or c.y >= MAP_H - lim or not _reach(c) or not _surf_far(c, busy, 24.0):
 			continue
