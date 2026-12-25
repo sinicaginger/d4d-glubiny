@@ -1098,6 +1098,7 @@ func _plates_layout() -> void:
 	want.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	# пикселей экрана в одном пикселе шрифта; полоска рисуется прямо в пикселях экрана
 	var px := PLATE_PX * plate_k * get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(cam3.fov) * 0.5)
+	var screen := get_viewport().get_visible_rect().grow(80.0)
 	var taken: Array[Rect2] = []
 	var names := 0
 	for w: Array in want:
@@ -1112,6 +1113,10 @@ func _plates_layout() -> void:
 			bar.visible = false
 			continue
 		var c := cam3.unproject_position(at)
+		if not screen.has_point(c):
+			lab.visible = false   # за краем экрана: место и счёт имён не занимает
+			bar.visible = false
+			continue
 		var show_name := bool(w[2]) and (CFG.plate_max == 0 or names < CFG.plate_max)
 		if show_name:
 			if String(e.get("plate_wt", "")) != lab.text:
