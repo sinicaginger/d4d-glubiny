@@ -9,25 +9,22 @@ const PUMPS := Rect2(-7.5, -8.2, 15.0, 10.4)         # где наливаетс
 const ROWS: Array[float] = [-5.0, -0.6]             # два ряда колонок (z)
 var lamps: Array[OmniLight3D] = []
 static var _done := {}   # все заправки одинаковы: собираем сетку один раз на вид
+var vending := false     # у входа стоят автоматы из config/vending (12k_roadside.gd) — свой простой не рисуем
+const VENDING: Array[Vector3] = [Vector3(-7.0, 0.2, 3.85), Vector3(-2.95, 0.2, 3.85), Vector3(-1.85, 0.2, 3.85)]   # места под них
 
 func build(realistic: bool, d: FuelDef) -> void:
 	real = realistic
 	for ch in get_children():
 		remove_child(ch)
 		ch.queue_free()
-	if not _done.has(real):
-		_done[real] = _mesh()
-	for m: ArrayMesh in _done[real]:
+	var key := [real, vending]
+	if not _done.has(key):
+		_done[key] = _mesh()
+	for m: ArrayMesh in _done[key]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
 		add_child(mi)
 	_extras(d)
-
-func _glow(k: String, c: Color, e: float) -> void:
-	var m := _mat(k, c, 0.4)
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = e
 
 func _mesh() -> Array:
 	_mats = {}
@@ -141,9 +138,10 @@ func _shop_front() -> void:
 	_box("red", -0.85, 0.35, 0.2, 2.75, 4.26, 4.36, 0.02)
 	_box("glass", -0.70, 0.20, 0.55, 2.60, 4.22, 4.28, 0.0)
 	_box("chrome", 0.05, 0.12, 1.1, 1.7, 4.14, 4.22, 0.01)
-	_box("red", -7.5, -6.5, 0.2, 2.15, 3.55, 4.25, 0.05)
-	_box("glow", -7.4, -6.6, 1.25, 2.02, 3.51, 3.57, 0.0)
-	_box("chrome", -7.4, -6.6, 0.55, 0.75, 3.50, 3.57, 0.01)
+	if not vending:
+		_box("red", -7.5, -6.5, 0.2, 2.15, 3.55, 4.25, 0.05)
+		_box("glow", -7.4, -6.6, 1.25, 2.02, 3.51, 3.57, 0.0)
+		_box("chrome", -7.4, -6.6, 0.55, 0.75, 3.50, 3.57, 0.01)
 	_box("white", -5.9, -4.2, 0.2, 1.55, 3.45, 4.25, 0.06)
 	_box("teal", -5.8, -4.3, 1.15, 1.40, 3.42, 3.47, 0.0)
 	for q: Array in [["red", 7.55, 7.4], ["teal", 8.25, 7.55], ["rust", 7.85, 6.75]]:
@@ -198,24 +196,6 @@ func _extras(d: FuelDef) -> void:
 		l.visible = false
 		add_child(l)
 		lamps.append(l)
-
-# надпись высотой h, но не шире w
-func _text(t: String, f: Font, at: Vector3, yaw: float, h: float, w: float, c: Color) -> void:
-	if t == "":
-		return
-	var l := Label3D.new()
-	l.text = t
-	l.font = f
-	l.font_size = 128
-	l.outline_size = 0
-	l.pixel_size = minf(h / 95.0, w / maxf(1.0, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x))
-	l.modulate = c
-	l.shaded = false
-	l.double_sided = false
-	l.position = at
-	l.rotation.y = yaw
-	l.visibility_range_end = 320.0
-	add_child(l)
 
 ## столкновения: [середина, размер]
 static func solids() -> Array:
