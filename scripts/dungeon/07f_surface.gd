@@ -5612,6 +5612,7 @@ func _surf_mobs() -> void:
 		for zi in zs.size():
 			cells[zi].append_array(part[zi])
 	var n := 0
+	var own := _packs_own(cells)   # биомы со своим числом стай забирают свои клетки у земель
 	for zi in zs.size():
 		var z: ZoneDef = zs[zi]
 		var cs: PackedInt32Array = cells[zi]
@@ -5622,27 +5623,76 @@ func _surf_mobs() -> void:
 			rng.seed = hash([_wdef().world_seed, "field_mobs", zi])
 		if cs.is_empty():
 			continue
-		for k in _ak(int(round(float(z.packs) * _wdef().mob_density))):
-			var ci := cs[rng.randi() % cs.size()]
-			var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
-			var fm: Array[String] = _surf_biome_at(c0).field_mobs
-			var pool: Array[String] = fm if not fm.is_empty() else z.mobs   # у биома свои враги на полях
-			var kind: String = pool[rng.randi() % pool.size()]
-			if not Game.enemy_defs.has(kind):
-				continue
-			var elite := rng.randf() < _wdef().elite_chance
-			var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
-			for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
-				var cc := c0 + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
-				if not _walk(cc) or surf_props.has(cc):
-					cc = c0
-				(rec["m"] as Array).append([_cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
-			var q := _pack_key(rec["at"])
-			if not _packs.has(q):
-				_packs[q] = []
-			(_packs[q] as Array).append(rec)
-			n += 1
+		for k in _ak(int(round(float(z.packs) * _wdef().mob_density * float((own["left"] as Array)[zi])))):
+			n += int(_pack_put(cs, z, rng))
+	for bi: int in own["cells"]:
+		var b: SurfaceBiomeDef = _surf_biomes()[bi]
+		var cs: PackedInt32Array = own["cells"][bi]
+		if b.field_mobs.is_empty():   # врагов даёт земля — там, где у неё они есть
+			cs = _cells_with_land_mobs(cs)
+		if cs.is_empty():
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([_wdef().world_seed, "biome_packs", b.id])
+		for k in _ak(int(round(float(b.packs) * _wdef().mob_density))):
+			n += int(_pack_put(cs, null, rng))
 	print("Стаи врагов: ", n)
+
+# одна стая на случайной клетке из cs; z — чья земля (null — посмотреть по клетке)
+func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> bool:
+	var ci := cs[rng.randi() % cs.size()]
+	var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
+	var fm: Array[String] = _surf_biome_at(c0).field_mobs
+	var pool: Array[String] = fm if not fm.is_empty() else (z if z != null else _land_at(c0)).mobs   # у биома свои враги на полях
+	var kind: String = pool[rng.randi() % pool.size()]
+	if not Game.enemy_defs.has(kind):
+		return false
+	var elite := rng.randf() < _wdef().elite_chance
+	var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
+	for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
+		var cc := c0 + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+		if not _walk(cc) or surf_props.has(cc):
+			cc = c0
+		(rec["m"] as Array).append([_cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
+	var q := _pack_key(rec["at"])
+	if not _packs.has(q):
+		_packs[q] = []
+	(_packs[q] as Array).append(rec)
+	return true
+
+# клетки биомов, у которых своё число стай (SurfaceBiomeDef.packs): cells — номер биома → клетки, left — какая доля клеток
+# осталась каждой земле (стай у неё станет во столько же раз меньше). Своих чисел нет — cells не тронуты, доли 1
+func _packs_own(cells: Array[PackedInt32Array]) -> Dictionary:
+	var bs := _surf_biomes()
+	var left := []
+	left.resize(cells.size())
+	left.fill(1.0)
+	var out := {}
+	if not bs.any(func(b: SurfaceBiomeDef) -> bool: return b.packs >= 0):
+		return {"cells": out, "left": left}
+	for zi in cells.size():
+		var keep := PackedInt32Array()
+		for ci in cells[zi]:
+			var bi := mini(surf_bmap[ci], bs.size() - 1)
+			if (bs[bi] as SurfaceBiomeDef).packs < 0:
+				keep.append(ci)
+				continue
+			if not out.has(bi):
+				out[bi] = []
+			(out[bi] as Array).append(ci)
+		left[zi] = float(keep.size()) / maxf(1.0, float(cells[zi].size()))
+		cells[zi] = keep
+	for bi: int in out:
+		out[bi] = PackedInt32Array(out[bi])
+	return {"cells": out, "left": left}
+
+func _cells_with_land_mobs(cs: PackedInt32Array) -> PackedInt32Array:
+	var zs := _lands()
+	var out := PackedInt32Array()
+	for ci in cs:
+		if not (zs[_land_index(Vector2i(ci % MAP_W, ci / MAP_W))] as ZoneDef).mobs.is_empty():
+			out.append(ci)
+	return out
 
 func _cells_with_field_mobs(cs: PackedInt32Array) -> PackedInt32Array:
 	var bs := _surf_biomes()

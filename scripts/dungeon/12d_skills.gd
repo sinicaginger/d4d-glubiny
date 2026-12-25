@@ -60,6 +60,8 @@ func _skill_use(id: String) -> bool:
 	var r := _sk(id)
 	if sd == null or sd.action == 0:
 		return false
+	if not _skills_on():
+		return r > 0   # скиллы выключены: клавиша изученного молчит, а не делает своё старое дело (R — этаж заново, Q — бросить)
 	if r <= 0:
 		if _hot_key(_key_code(_skill_lbl(sd))) < 0 and _tree() != null and _tree().skills.has(sd):
 			_say("«%s» ещё не изучено — %s (окно K)" % [sd.name, _skill_lock(sd) if _skill_lock(sd) != "" else "есть очко умений"], 1.5)
@@ -470,6 +472,9 @@ func _skills_hot(delta: float) -> void:
 		var r := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 		if r is ProgressDef:
 			prog = r
+			if not prog.skills_on:   # выключили посреди боя
+				cry_t = 0.0
+				_skills_clear()
 		elif r is SkillTreeDef:
 			r.take_over_path(path)
 			_tree_def = r
@@ -501,7 +506,7 @@ func _skill_bar_update() -> void:
 	_skill_bar.queue_redraw()
 
 func _skill_bar_draw() -> void:
-	if scr != "play" or not CFG.skill_bar or not _pd().enabled:
+	if scr != "play" or not CFG.skill_bar or not _skills_on():
 		return
 	var vs := _skill_bar.size
 	var sz := CFG.skill_bar_size
