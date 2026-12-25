@@ -303,6 +303,43 @@ func _make_chunk_surf(_key: Vector2i, _step := 0) -> void:
 func _surf_wait_all() -> void:
 	pass  # → 07f_surface.gd
 
+# пляж и океан по краям мира → 07f2_coast.gd
+func _coast_on() -> bool:
+	return false
+
+func _coast_biome() -> SurfaceBiomeDef:
+	return null
+
+func _coast_prep() -> void:
+	pass
+
+func _coast_band() -> float:
+	return 0.0
+
+func _coast_paint() -> void:
+	pass
+
+func _coast_land(_s: float) -> float:
+	return 1.0
+
+func _coast_lower() -> void:
+	pass
+
+func _coast_smooth(_o: PackedFloat32Array, _src: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
+	pass
+
+func _coast_water() -> Material:
+	return null
+
+func _coast_look() -> void:
+	pass
+
+func _coast_reach() -> void:
+	pass
+
+func _coast_fog(_e: Environment) -> void:
+	pass
+
 # гладкая земля → 07g_smooth_ground.gd
 var sg_on := false                # земля гладкая (иначе кубики); меняется, только когда фоновых задач нет
 var sg_mat: ShaderMaterial        # материал гладкой земли

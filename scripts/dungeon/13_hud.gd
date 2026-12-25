@@ -543,6 +543,8 @@ func _draw_map(s: Vector2) -> void:
 			continue
 		if ik == "car" and int(it.get("veh", 0)) == 1:
 			ik = "moto"
+		if it.has("outside"):   # таверны нет, хозяин на улице — значок жителя
+			ik = "npc"
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
 		_map_icon(p2, ik, _map_ic_big() * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
 		_icons_seen[ik] = true

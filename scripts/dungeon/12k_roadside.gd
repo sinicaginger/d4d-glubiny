@@ -124,6 +124,7 @@ func _side_machines(d: RoadsideDef) -> void:
 func _side_spots(d: RoadsideDef) -> Array:
 	var out := []
 	var half := float(d.in_row) * 0.55 + 0.4
+	var far := maxf(40.0, _home_far(_wdef().places_home))   # в самой деревне автоматам не место
 	for ln: Array in _side_lines():
 		var pts: PackedVector2Array = ln[0]
 		var hws: PackedFloat32Array = ln[1]
@@ -132,7 +133,7 @@ func _side_spots(d: RoadsideDef) -> Array:
 			for side: float in [-1.0, 1.0]:
 				var to := dir.orthogonal() * side   # от дороги к автоматам
 				var at := pts[i] + to * (hws[i] + 1.7)
-				if not _side_clear(at, 45.0) or sw_cells.has(_cell_of(Vector3(at.x, 0, at.y))):
+				if not _side_clear(at, 45.0) or not _home_ok(_cell_of(Vector3(at.x, 0, at.y)), far) or sw_cells.has(_cell_of(Vector3(at.x, 0, at.y))):
 					continue
 				var lo := INF
 				var hi := -INF

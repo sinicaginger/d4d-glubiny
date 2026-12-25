@@ -320,11 +320,12 @@ func _explore_tick(delta: float) -> void:
 	if pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H and surf_bmap.size() == MAP_W * MAP_H:
 		var bs := _surf_biomes()
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(pc.x, pc.y)], bs.size() - 1)]
-		if try_biome == null and _sb_patch.has(b) and not surf_found.has(b.id):
+		if try_biome == null and (_sb_patch.has(b) or b == _coast_biome()) and not surf_found.has(b.id):
 			surf_found.append(b.id)
 			_title("Новые земли: %s" % b.title, 3.0)
 			if wd.discover_xp > 0:
 				_gain_xp(wd.discover_xp)
+	_coast_tick()
 	# вышка: стоишь наверху — открывается округа
 	for mk: Dictionary in surf_marks:
 		if String(mk["kind"]) != "tower" or mk.get("done", false):
@@ -390,8 +391,8 @@ func _cave_tunnel_tick(delta: float) -> void:
 		cave_fade.color = Color(0, 0, 0, 0)
 		cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hud_layer.add_child(cave_fade)
-		hud_layer.move_child(cave_fade, 0)   # под интерфейсом
+		fx_layer.add_child(cave_fade)
+		fx_layer.move_child(cave_fade, 0)
 	var a := cave_fade.color.a
 	if dark > 0.0:
 		var c0 := Color.WHITE if white > 0.0 else Color.BLACK   # в пещеру — в черноту, наружу — в белый свет
@@ -3163,7 +3164,7 @@ func _wx_strike(p: Vector3, hit_hero: bool) -> void:
 		_wx_flash.color = Color(1, 1, 1, 0)
 		_wx_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_wx_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-		hud_layer.add_child(_wx_flash)
+		fx_layer.add_child(_wx_flash)
 	var dist := p.distance_to(player.global_position)
 	_wx_flash_a = wd.lightning_flash * clampf(1.2 - dist / 120.0, 0.25, 1.0)
 	shake = maxf(shake, clampf(0.5 - dist / 200.0, 0.05, 0.5))

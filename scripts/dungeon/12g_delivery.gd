@@ -1099,6 +1099,7 @@ func _beam_tick() -> void:
 		_dlv_beam = MeshInstance3D.new()
 		var bx := BoxMesh.new()
 		_dlv_beam.mesh = bx
+		_dlv_beam.layers = LAYER_BEAMS
 		var sh := ShaderMaterial.new()
 		sh.shader = _beam_shader()
 		_dlv_beam.material_override = sh
