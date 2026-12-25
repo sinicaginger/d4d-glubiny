@@ -323,7 +323,7 @@ func _biome_row(it: Array, part: float) -> Control:
 	elif b.climate < 0.0:
 		facts.append("холодно")
 	if b == g._wdef().beach_biome:
-		facts.append("только по берегу океана" if g._wdef().ocean else "океан выключен: галочка на странице «★ Что включено»")
+		facts.append("берег" if g._wdef().ocean else "океан выключен")
 	info.text = ", ".join(facts)
 	return vb
 
