@@ -1,7 +1,7 @@
 class_name PartKit
 extends Node3D
 ## НАБОР ДЕТАЛЕЙ: брусок, балка, цилиндр. Один и тот же список деталей собирается в сетку двумя способами —
-## гладкой с фасками (real) или из кубиков. Им пользуются машина, мотоцикл и заправка.
+## гладкой с фасками (real) или из кубиков. Им пользуются машина, мотоцикл, заправка, конусы и автоматы.
 
 var real := true
 var cube_m := 0.075                  # размер кубика, м
@@ -15,6 +15,12 @@ func _mat(k: String, c: Color, rough: float, metal := 0.0) -> StandardMaterial3D
 	m.metallic = metal
 	_mats[k] = m
 	return m
+
+func _glow(k: String, c: Color, e: float) -> void:
+	var m := _mat(k, c, 0.4)
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = e
 
 # ───── ДЕТАЛИ ─────
 
@@ -52,6 +58,24 @@ func _beam(m: String, a: Vector3, b: Vector3, t: float) -> void:
 
 func _cyl(m: String, c: Vector3, ax: Vector3, r: float, l: float, r2 := -1.0) -> void:
 	_parts.append({"m": m, "c": c, "ax": ax, "r": r, "l": l, "r2": r if r2 < 0.0 else r2})
+
+# надпись высотой h, но не шире w
+func _text(t: String, f: Font, at: Vector3, yaw: float, h: float, w: float, c: Color) -> void:
+	if t == "":
+		return
+	var l := Label3D.new()
+	l.text = t
+	l.font = f
+	l.font_size = 128
+	l.outline_size = 0
+	l.pixel_size = minf(h / 95.0, w / maxf(1.0, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x))
+	l.modulate = c
+	l.shaded = false
+	l.double_sided = false
+	l.position = at
+	l.rotation.y = yaw
+	l.visibility_range_end = 320.0
+	add_child(l)
 
 # ───── СБОРКА ─────
 

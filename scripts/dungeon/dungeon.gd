@@ -1847,50 +1847,35 @@ func _wall_climb(hv: Vector3, move_in: Vector2, on_floor: bool, delta: float) ->
 			Audio.play("climb", player.global_position, -3.0)
 	return true
 
-# раскрытый зонтик над героем (вид от третьего лица): купол-восьмигранник раскрывается за 0.15 с
+# раскрытый зонтик в правой руке героя (вид от третьего лица): из кубиков, раскрывается за 0.2 с (umbrella_look.gd)
+const UMB_HAND := Vector3(-0.30, 1.20, 0.30)   # где кулак, в осях tp_root (−x — правая рука, z — вперёд)
+const UMB_TILT := Vector3(-0.09, 0.0, -0.10)   # купол чуть назад и к голове
 var _umb_k := 0.0
 
 func _tp_umbrella(delta: float) -> void:
-	var u := tp_root.get_node_or_null("Umbrella") as Node3D
+	var u := tp_root.get_node_or_null("Umbrella") as UmbrellaLook
 	var open := _umbrella_open() or _parasol_on()   # в жару раскрыт и просто в руке
-	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.15)
+	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.2)
+	var model := tp_root.get_node_or_null("Model")
+	if _umb_k <= 0.0:
+		if u != null:
+			u.visible = false
+		if model != null:
+			model.set("hold_k", 0.0)
+		return
 	if u == null:
-		if _umb_k <= 0.0:
-			return
-		u = Node3D.new()
+		u = UmbrellaLook.new()
 		u.name = "Umbrella"
+		u.position = UMB_HAND
+		u.rotation = UMB_TILT
 		tp_root.add_child(u)
-		var cm := StandardMaterial3D.new()
-		cm.albedo_color = CFG.umbrella_color
-		cm.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.04
-		cone.bottom_radius = 0.85
-		cone.height = 0.32
-		cone.radial_segments = 8
-		cone.rings = 1
-		cone.cap_bottom = false
-		cone.material = cm
-		var mi := MeshInstance3D.new()
-		mi.name = "Canopy"
-		mi.mesh = cone
-		mi.position.y = 0.55
-		u.add_child(mi)
-		var hm := StandardMaterial3D.new()
-		hm.albedo_color = Color(0.35, 0.22, 0.12)
-		var rod := CylinderMesh.new()
-		rod.top_radius = 0.02
-		rod.bottom_radius = 0.02
-		rod.height = 1.0 + CFG.umbrella_up
-		rod.radial_segments = 6
-		rod.material = hm
-		var ri := MeshInstance3D.new()
-		ri.mesh = rod
-		ri.position.y = 0.1 - CFG.umbrella_up * 0.5
-		u.add_child(ri)
-	u.visible = _umb_k > 0.0
-	if u.visible:
-		u.position = Vector3(0.18, 1.55 + CFG.umbrella_up, 0.05)
-		u.rotation = Vector3(-0.15, 0, 0.12)
-		var c := u.get_node("Canopy") as Node3D
-		c.scale = Vector3(lerpf(0.15, 1.0, _umb_k), 1.0, lerpf(0.15, 1.0, _umb_k))
+	# поменяли настройку на ходу — собрать заново
+	var key := str([CFG.umbrella_radius, CFG.umbrella_cube, CFG.umbrella_up, CFG.umbrella_color, CFG.umbrella_glow_color, CFG.umbrella_glow])
+	if String(u.get_meta("key", "")) != key:
+		u.set_meta("key", key)
+		u.build(CFG.umbrella_radius, CFG.umbrella_cube, 1.95 + CFG.umbrella_up - UMB_HAND.y, CFG.umbrella_color, CFG.umbrella_glow_color, CFG.umbrella_glow)
+	u.visible = true
+	u.pose(_umb_k)
+	if model != null:
+		model.set("hold_at", u.global_position)
+		model.set("hold_k", _umb_k)

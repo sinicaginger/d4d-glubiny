@@ -144,10 +144,10 @@ extends Resource
 @export var home_pos := Vector2(0.5, 0.5)
 @export_range(2, 16) var village_radius := 8              ## ровная площадь деревни, клеток (клетка 2 м)
 @export_range(-5.0, 20.0, 0.5) var village_height := 3.0  ## высота площади деревни, м
-@export var on_houses := true                             ## жилые дома в деревнях (таверна, доска, торговец, староста и костёр остаются — они нужны для прохождения)
+@export var on_houses := true                             ## жилые дома в деревнях. Таверна — отдельно (on_inn); торговец, староста и костёр остаются
 @export_range(0, 6) var home_houses := 2                  ## сколько жилых домов в родной деревне (при включённом on_houses)
 @export var on_well := true                               ## колодец на площади домашней деревни (кристалл над ним — village_crystal)
-@export var windmill := true                              ## мельница у деревни
+@export var windmill := true                              ## мельница у деревни (выкл — нет её совсем)
 
 @export_subgroup("Дома")
 ## стены и крыши домов во всех деревнях, берутся по очереди. Свои дома из MagicaVoxel — ВОКСЕЛИ.md
@@ -155,6 +155,9 @@ extends Resource
 @export var house_roofs: Array[Color] = [Color(0.35, 0.3, 0.45), Color(0.45, 0.25, 0.18), Color(0.3, 0.4, 0.3)]
 
 @export_subgroup("Таверны")
+## таверна в родной деревне. Выкл — здания нет, а хозяин таверны стоит на площади: у него так же отдыхают и берут путь.
+## Таверны в других деревнях — village_inns
+@export var on_inn := true
 @export var inn_name := "Таверна"                         ## что написано на вывеске
 @export_range(0, 200) var rest_cost := 10                 ## отдых в таверне (полное здоровье и мана), золото
 ## таверны в других деревнях: 0 — только в родной, 0.5 — в каждой второй, 1 — в каждой. Внутри кровати и хозяйка
