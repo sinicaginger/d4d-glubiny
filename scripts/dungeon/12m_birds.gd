@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12l_litter.gd"
+extends "res://scripts/dungeon/12l_transport.gd"
 # ПОЛЯНЫ ТОПОТУНОВ: луга, где пасутся ездовые птицы. Настройки — config/bird_fields.tres (BirdFieldsDef), виды — config/birds/*.tres
 # (RideBirdDef), вид птицы — scripts/birds/bird_look.gd, кормушка, гнёзда и шесты — field_look.gd.
 # Ставится последним, на готовый мир, со своим счётчиком случайностей: сам мир не меняется (кроме стай врагов на поляне, см. quiet), правка настроек переставляет только поляны.
