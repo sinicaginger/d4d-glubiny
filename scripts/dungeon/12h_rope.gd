@@ -716,6 +716,7 @@ func _rope_mark() -> void:
 		t.rings = 24
 		t.ring_segments = 6
 		_rope_ring.mesh = t
+		_rope_ring.layers = LAYER_MARKS
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.no_depth_test = true

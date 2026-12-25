@@ -210,6 +210,7 @@ func _ro_cell_tick(on: bool) -> void:
 		var pm := PlaneMesh.new()
 		pm.size = Vector2.ONE
 		_ro_cell.mesh = pm
+		_ro_cell.layers = LAYER_MARKS
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
