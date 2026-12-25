@@ -9,11 +9,9 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "desert"
 title = "Пустыня"
-grass_color = Color(0.86, 0.78, 0.61, 1)
-cliff_color = Color(0.7, 0.54, 0.4, 1)
+grass_color = Color(1, 0.82748926, 0.6039216, 1)
 beach_color = Color(0.94, 0.83, 0.56, 1)
 climate = 1.0
 enter_text = "Пекло. Держи зонтик в руке или иди в тени."
