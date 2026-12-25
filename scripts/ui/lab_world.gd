@@ -47,6 +47,7 @@ const SWITCHES := [
 	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"], ["Погода меняется", W, "weather_on"],
 	["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
 	["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
+	["Герой"], ["Скиллы: клавиши, значки, дерево (изученное не пропадёт)", "res://config/progress.tres", "skills_on"],
 	["Как двигаться"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
@@ -55,6 +56,7 @@ const SWITCHES := [
 	["Сказка вокруг деревни, м", W, "tale_home"], ["Мостки на тропах", W, "foot_bridges"],
 	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
+	["Экран"], ["Время, биом и место наверху", GC, "place_on"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {

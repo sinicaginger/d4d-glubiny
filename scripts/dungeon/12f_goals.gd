@@ -101,9 +101,10 @@ func _goals_section() -> Dictionary:
 	for g: Dictionary in _goals_pick():
 		lines.append({"text": g["text"], "state": 3})
 	if _pd().enabled:
-		if wd.goals_points and stat_pts + skill_pts > 0:
-			lines.append({"text": "Есть очки развития: %d — нажми K" % (stat_pts + skill_pts), "state": 4})
-		if wd.goals_next_skill:
+		var pts := stat_pts + (skill_pts if _skills_on() else 0)
+		if wd.goals_points and pts > 0:
+			lines.append({"text": "Есть очки развития: %d — нажми K" % pts, "state": 4})
+		if wd.goals_next_skill and _skills_on():
 			var best: SkillDef = null
 			for s: SkillDef in _skills_all():
 				if s.action != 0 and s.need_level > level and (best == null or s.need_level < best.need_level):

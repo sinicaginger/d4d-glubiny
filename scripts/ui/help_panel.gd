@@ -7,6 +7,8 @@ signal closed
 func _ready() -> void:
 	var c := Game.cfg
 	var hot: PackedStringArray = c.hotbar_keys.split(" ", false)
+	if not load("res://config/progress.tres").get("skills_on"):
+		%Text.text = String(%Text.text).replace("{skills} и R Q B умения · ", "")
 	%Text.text = String(%Text.text).format({
 		"skills": c.skill_keys, "kick": c.key_kick, "torch": c.key_torch, "fire": c.key_fire, "sit": c.key_sit, "sneak": c.key_sneak, "hide_ui": c.key_hide_ui, "tent": "«%s»" % c.key_tent,
 		"drop": "«%s»" % String(load("res://config/delivery.tres").get("key_drop")),

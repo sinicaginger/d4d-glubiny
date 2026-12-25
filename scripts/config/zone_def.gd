@@ -16,7 +16,7 @@ extends Resource
 @export_range(1, 80) var level := 1
 @export_range(0, 20) var level_span := 3                  ## к дальнему краю земли «не ниже» растёт на столько
 @export var mobs: Array[String] = ["slime", "rat"]        ## враги этой земли, на полях и в лагерях: id из config/enemies (повтор = чаще). Если у биома свой список field_mobs, на полях живут они
-@export_range(0, 200) var packs := 10                     ## стай в этой земле (× mob_density из world.tres)
+@export_range(0, 200) var packs := 10                     ## стай в этой земле (× mob_density из world.tres). У биома своё число (packs) — в нём действует оно
 
 @export_group("Деревня")
 @export var village := ""                                 ## название деревни (пусто — деревни нет)
