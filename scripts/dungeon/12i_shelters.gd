@@ -79,7 +79,7 @@ func _surf_car_spawn() -> void:
 # клетки из сохранения, если мир тот же и они ещё годятся; иначе — новые
 func _ways_get(key: String, n: int, ok: Callable, make: Callable) -> Array:
 	var all: Dictionary = sv.get("ways", {})
-	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().way_off, _wdef().highway])
+	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().shelter_near, _dlv().way_far, _dlv().way_hard, _dlv().way_off, _wdef().highway])
 	var far := _home_far(_wdef().places_home)
 	if far > 0.0:
 		sig += str(far)
@@ -122,39 +122,65 @@ func _way_high(c: Vector2i) -> float:
 		sum += _fh(q)
 	return clampf(_fh(c) - sum / 8.0, -4.0, 5.0)
 
-# первый — недалеко от старта, остальные — в самых пустых местах между деревнями, повыше
+# первые shelter_near — в пешей доступности: от shelter_first метров от старта, каждый чуть дальше. Остальные — в пустых местах, повыше. У всех на прямой дороге есть преграды
 func _shelter_cells(n: int) -> Array:
 	var d := _dlv()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("shelters") + int(surf_loc.get("seed", 1))
 	var far := _home_far(_wdef().places_home)
-	var pool: Array = []
-	for t in 2500:
-		var c := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
-		if _journey_t(c) < 0.9 and _home_ok(c, far) and _shelter_ok(c) and _way_clear(c, true):
-			pool.append([c, _way_high(c)])
-	var busy: Array = _busy_cells()
 	var home := wild_cell if wild_cell.x >= 0 else village_cell
+	var edge := float(mini(mini(home.x, MAP_W - 1 - home.x), mini(home.y, MAP_H - 1 - home.y)))
+	var first := minf(d.shelter_first * d.way_far / CELL, maxf(edge, 40.0) * 0.8)
+	var pool: Array = []
+	var near_pool: Array = []
+	for t in 7000:
+		var close := t % 2 == 0   # половина проб — для ближних
+		var c := home + Vector2i((Vector2.from_angle(rng.randf() * TAU) * first * rng.randf_range(0.85, 1.6)).round()) if close \
+				else Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
+		if c.x < 8 or c.y < 8 or c.x > MAP_W - 9 or c.y > MAP_H - 9:
+			continue
+		if _journey_t(c) < 0.9 and _home_ok(c, far) and _shelter_ok(c) and _way_clear(c, true):
+			(near_pool if close else pool).append([c, _way_high(c)])
+	var busy: Array = _busy_cells()
 	var out: Array = []
-	var gap := d.shelter_gap / CELL
+	var gap := d.shelter_gap * d.way_far / CELL
 	while out.size() < n:
-		var best := Vector2i(-1, -1)
-		var bs := -INF
-		for e: Array in pool:
+		var from_home := out.size() < maxi(1, d.shelter_near) and not near_pool.is_empty()
+		var ring := minf(first * (1.0 + 0.2 * float(out.size())), maxf(edge, 40.0) * 0.9)
+		var fit: Array = []
+		for e: Array in (near_pool if from_home else pool):
 			var c: Vector2i = e[0]
 			var near := INF
+			var by := home
 			for b: Vector2i in busy:
-				near = minf(near, Vector2(c - b).length())
-			if near < (gap if not out.is_empty() else gap * 0.6):
+				var l := Vector2(c - b).length()
+				if l < near:
+					near = l
+					by = b
+			if near < (minf(gap, first) * 0.8 if from_home else gap):
 				continue
-			var s := minf(near, gap * 1.6) + float(e[1]) * 3.0
-			if out.is_empty():
-				s = float(e[1]) * 2.0 - absf(Vector2(c - home).length() - d.shelter_first / CELL)
+			# не слишком далеко от прочих: приюты тянутся цепочкой, а не жмутся к краям мира
+			var s := float(e[1]) * 2.0 - absf(Vector2(c - home).length() - ring) * 0.5 if from_home \
+					else float(e[1]) * 3.0 - maxf(0.0, near - gap * 1.5) * 0.4
+			fit.append([s, c, home if from_home else by])
+		if fit.is_empty():
+			if from_home:
+				near_pool.clear()   # рядом больше негде — встанут, как остальные
+			elif gap > 20.0:
+				gap *= 0.85         # все не помещаются — плотнее
+			else:
+				break
+			continue
+		fit.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+		var best := Vector2i(-1, -1)
+		var bs := -INF
+		for e: Array in fit.slice(0, 60):
+			var s := float(e[0])
+			if d.way_hard > 0:
+				s -= 25.0 * float(maxi(0, d.way_hard - int(_way_trial(e[2], e[1])["n"])))
 			if s > bs:
 				bs = s
-				best = c
-		if best.x < 0:
-			break
+				best = e[1]
 		out.append(best)
 		busy.append(best)
 	return out
@@ -496,9 +522,9 @@ func _drops_fill(enter: bool) -> void:
 				continue
 			if cargo_ground.any(func(g: Dictionary) -> bool: return Vector2(float(g["pos"][0]) - _cc(c).x, float(g["pos"][1]) - _cc(c).z).length() < 40.0):
 				continue
-			var os := _dlv_make_offers(c, -9, 4)
+			var os := _dlv_make_offers(c, -9, 4).filter(func(o: Dictionary) -> bool: return t > 60 or float(o["dist"]) >= _dist_lo())
 			if os.is_empty():
-				break
+				continue
 			var g: Dictionary = os[rng.randi() % os.size()]
 			g["lost"] = true
 			g["drop"] = true

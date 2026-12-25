@@ -117,6 +117,8 @@ func _tr_spot(rng: RandomNumberGenerator, mid: Vector2i, from: float, to: float,
 	for p: Dictionary in tr_parts:
 		busy.append(p["cell"])
 	var away := _home_far(maxf(_wdef().places_home, tale))
+	var ps := _tr_towers()
+	var lvl := (int((ps[0] as Dictionary)["lvl"]) if not ps.is_empty() else 1) + 1
 	for wide in 5:
 		var best := Vector2i(-1, -1)
 		var bs := INF
@@ -145,7 +147,7 @@ func _tr_spot(rng: RandomNumberGenerator, mid: Vector2i, from: float, to: float,
 				near = near or Vector2((p["cell"] as Vector2i) - c).length() < float(CAP_R) + 9.0
 			if near:
 				continue
-			var s := hi - lo
+			var s := hi - lo + float(maxi(0, _land_level(c) - lvl)) * 0.7   # не среди врагов сильнее, чем у первой вышки
 			if seen:   # вывеску видно, когда подходишь со стороны деревни
 				s += 0.0 if _tr_sees(c + Vector2i((Vector2(mid - c).normalized() * 35.0).round()), c) else 4.0
 			if s < bs:
