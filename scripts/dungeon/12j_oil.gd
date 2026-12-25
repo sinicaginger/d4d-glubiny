@@ -100,7 +100,9 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dict
 	for cv: Dictionary in surf_caves:
 		busy.append(cv["cell"])
 	var home := _cc(village_cell)
-	var far := maxf(d.home_from, d.home_to) * (1.5 if easy else 1.0)
+	var push := maxf(0.0, _home_far(_wdef().places_home) - d.home_from)   # world.tres → «Как далеко от деревни»
+	var from := d.home_from + push
+	var far := maxf(d.home_from, d.home_to) * (1.5 if easy else 1.0) + push
 	var clear := int(ceil((d.radius + (7.0 if easy else 11.0)) / CELL))
 	var lim := clear + 4
 	var best := {}
@@ -110,10 +112,10 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dict
 		if not roads.is_empty() and t < 700:
 			q = roads[rng.randi() % roads.size()] + Vector2.from_angle(rng.randf() * TAU) * (d.radius + rng.randf_range(14.0, 34.0))
 		else:
-			q = Vector2(home.x, home.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(d.home_from, far)
+			q = Vector2(home.x, home.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(from, far)
 		var hd := q.distance_to(Vector2(home.x, home.z))
 		var c := _cell_of(Vector3(q.x, 0, q.y))
-		if hd < d.home_from or hd > far or c.x < lim or c.y < lim or c.x >= MAP_W - lim or c.y >= MAP_H - lim or not _reach(c) or not _surf_far(c, busy, (d.radius + (16.0 if easy else 30.0)) / CELL):
+		if hd < from or hd > far or c.x < lim or c.y < lim or c.x >= MAP_W - lim or c.y >= MAP_H - lim or not _reach(c) or not _surf_far(c, busy, (d.radius + (16.0 if easy else 30.0)) / CELL):
 			continue
 		if wild_cell.x >= 0 and Vector2(c - wild_cell).length() * CELL < d.radius + 18.0:
 			continue
@@ -139,7 +141,7 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dict
 			if dd < rd * rd:
 				rd = sqrt(dd)
 				near = r
-		var sc := (hi - lo) + (hd - d.home_from) * 0.015 + (maxf(0.0, rd - d.radius - 30.0) * 0.1 if not roads.is_empty() else 0.0)
+		var sc := (hi - lo) + (hd - from) * 0.015 + (maxf(0.0, rd - d.radius - 30.0) * 0.1 if not roads.is_empty() else 0.0)
 		if not roads.is_empty() and rd < 200.0:   # с дороги видна вода до середины: ни бугор, ни берег её не закрывают
 			var eye := _surf_raw(near.x, near.y) + 2.4
 			var shore := 1.0 - (d.radius + 1.0) / rd
@@ -168,10 +170,11 @@ func _oil_pump_spot(d: OilLakeDef, q: Vector2, h: float, road: Vector2) -> Vecto
 	var best := Vector2.INF
 	var bs := INF
 	var ln := maxf(d.pipe_length, d.radius + 12.0)
+	var clear := _home_far(_wdef().places_home)
 	for k in 24:
 		var dir := Vector2.from_angle(TAU * float(k) / 24.0)
 		var at := q + dir * ln
-		var ok := true
+		var ok := _home_ok(_cell_of(Vector3(at.x, 0, at.y)), clear)
 		for y in range(-2, 3):
 			for x in range(-2, 3):
 				var n := _cell_of(Vector3(at.x, 0, at.y)) + Vector2i(x, y)

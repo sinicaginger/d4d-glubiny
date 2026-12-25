@@ -68,11 +68,14 @@ func _run() -> void:
 	for b: Resource in biomes:
 		var bn := b.resource_path.get_file()
 		var at: Array = where.get(b.resource_path, [])
+		if not bool(b.get("enabled")):
+			print("%s «%s» — выключен (enabled), в мире его нет" % [bn, String(b.get("title"))])
+			bid[String(b.get("id"))] = bn
+			_biome(bn, b, ids, used_trees)
+			continue
 		if bool(b.get("patches")):
-			at = at + ["пятнами: %d%% карты, не ближе %d%% пути%s" % [int(float(b.get("share")) * 100.0), int(float(b.get("from_home")) * 100.0), "" if bool(world.get("climates_on")) else " (сейчас выключены: world.tres → climates_on)"]]
-		print("%s «%s» — %s" % [bn, String(b.get("title")), ", ".join(at) if not at.is_empty() else "НИГДЕ"])
-		if at.is_empty():
-			_w("%s нигде не лежит (выбери его в земле: config/zones → biome, или поставь patches)" % bn)
+			at = at + ["пятнами: %d%% карты, не ближе %d%% пути" % [int(float(b.get("share")) * 100.0), int(float(b.get("from_home")) * 100.0)]]
+		print("%s «%s» — %s" % [bn, String(b.get("title")), ", ".join(at) if not at.is_empty() else "своей земли нет: займёт землю выключенного биома или ляжет пятнами"])
 		if bid.has(String(b.get("id"))):
 			_e("%s: id «%s» уже занят файлом %s" % [bn, String(b.get("id")), bid[String(b.get("id"))]])
 		bid[String(b.get("id"))] = bn

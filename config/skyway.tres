@@ -5,4 +5,5 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 road_tex = ExtResource("2")

@@ -9,6 +9,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 id = "desert"
 title = "Пустыня"
 grass_color = Color(0.86, 0.78, 0.61, 1)

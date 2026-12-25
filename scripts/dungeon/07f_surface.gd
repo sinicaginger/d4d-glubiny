@@ -69,19 +69,91 @@ var _sb_cache: Array[SurfaceBiomeDef] = []
 func _surf_biomes() -> Array[SurfaceBiomeDef]:
 	if not _sb_cache.is_empty():
 		return _sb_cache
-	var out: Array[SurfaceBiomeDef] = []
-	# нулевой — биом родной деревни (и земель, у которых своего нет)
-	out.append(_wdef().village_biome if _wdef().village_biome != null else SurfaceBiomeDef.new())
-	for z: ZoneDef in _lands():   # биомы земель
-		if z.biome != null and not out.has(z.biome):
-			out.append(z.biome)
-	if _coast_on() and _wdef().beach_biome != null and not out.has(_wdef().beach_biome):
-		out.append(_wdef().beach_biome)   # пляж по краям мира; где лежит, решает _coast_paint
-	for pb: SurfaceBiomeDef in _climate_defs():   # пятна поверх земель; где лежат, решает _climate_paint
+	var out: Array[SurfaceBiomeDef] = [_sb_plan()]   # нулевой — биом родной деревни
+	for lb: SurfaceBiomeDef in _sb_lands:   # биомы земель
+		if not out.has(lb):
+			out.append(lb)
+	if _coast_biome() != null and not out.has(_coast_biome()):
+		out.append(_coast_biome())   # пляж по краям мира; где лежит, решает _coast_paint
+	for pb: SurfaceBiomeDef in _sb_patch:   # пятна поверх земель; где лежат, решает _climate_paint
 		if not out.has(pb):
 			out.append(pb)
 	_sb_cache = out
 	return out
+
+# Где какой биом. В мире ровно те, у кого стоит enabled: биом земли — на своей земле, с patches — пятнами.
+# Земли выключенных биомов достаются включённым: сначала тем, кому места ещё нет, дальше поровну.
+# Заполняет _sb_lands (по порядку _lands) и _sb_patch, возвращает биом родной деревни
+var _sb_lands: Array[SurfaceBiomeDef] = []
+var _sb_patch: Array[SurfaceBiomeDef] = []
+
+func _sb_plan() -> SurfaceBiomeDef:
+	var zs := _lands()
+	_sb_lands = []
+	_sb_patch = []
+	if try_biome != null:
+		for z: ZoneDef in zs:
+			_sb_lands.append(try_biome)
+		return try_biome
+	var home := _wdef().village_biome
+	var known: Array[SurfaceBiomeDef] = []
+	for pth: String in Game._list_res("res://config/surface_biomes"):
+		var r := load(pth)
+		if r is SurfaceBiomeDef:
+			known.append(r)
+	var placed: Array[SurfaceBiomeDef] = []   # у кого есть своя земля
+	for z: ZoneDef in zs:
+		if z.biome != null and not placed.has(z.biome):
+			placed.append(z.biome)
+	for b: SurfaceBiomeDef in placed + [home]:
+		if b != null and not known.has(b):
+			known.append(b)   # биом, сделанный прямо внутри земли
+	var shore := _wdef().beach_biome   # пляж лежит только у океана, земли и пятна ему не достаются
+	var on := known.filter(func(b: SurfaceBiomeDef) -> bool: return b.enabled and (b != shore or b == home or placed.has(b)))
+	if on.is_empty():   # совсем без биомов мира не бывает
+		on = [home if home != null else (placed[0] if not placed.is_empty() else SurfaceBiomeDef.new())]
+	var base := on.filter(func(b: SurfaceBiomeDef) -> bool: return not b.patches or placed.has(b) or b == home)
+	for b: SurfaceBiomeDef in on:
+		if b.patches and b.share > 0.0 and not base.has(b):
+			_sb_patch.append(b)
+	if base.is_empty():   # включены одни «пятна» — делят земли между собой
+		base = on
+		_sb_patch = []
+	var spare := base.filter(func(b: SurfaceBiomeDef) -> bool: return not placed.has(b) and b != home)
+	var n := {}
+	for z: ZoneDef in zs:
+		if base.has(z.biome):
+			n[z.biome] = int(n.get(z.biome, 0)) + 1
+	for z: ZoneDef in zs:
+		var b := z.biome
+		if not base.has(b):
+			if not spare.is_empty():
+				b = spare.pop_front()
+			else:
+				var prev: SurfaceBiomeDef = _sb_lands[-1] if not _sb_lands.is_empty() else null
+				b = base[0]
+				for o: SurfaceBiomeDef in base:
+					var d := int(n.get(o, 0)) - int(n.get(b, 0))
+					if d < 0 or (d == 0 and b == prev):
+						b = o
+			n[b] = int(n.get(b, 0)) + 1
+		_sb_lands.append(b)
+	_sb_patch.append_array(spare)   # всем землям хватило своих — новый биом ложится пятнами
+	if home != null and base.has(home):
+		return home
+	# свой биом деревне не задан: площадь — как первая земля, но без деревьев и камней, жары и мороза
+	home = (_sb_lands[0] if not _sb_lands.is_empty() else base[0]).duplicate() as SurfaceBiomeDef
+	home.trees = [] as Array[TreeDef]
+	home.rocks = [] as Array[RockDef]
+	home.climate = 0.0
+	home.climate_night = 0.0
+	home.air = 0.0
+	return home
+
+# биом земли в клетке c (в пятне — той земли, что под ним)
+func _land_biome(c: Vector2i) -> SurfaceBiomeDef:
+	var bs := _surf_biomes()
+	return _sb_lands[_land_index(c)] if not _sb_lands.is_empty() else bs[0]
 
 func _surf_biome_at(c: Vector2i) -> SurfaceBiomeDef:
 	var bs := _surf_biomes()
@@ -199,7 +271,7 @@ func _build_surface() -> void:
 	_packs_clear()
 	_far_mmi = []
 	_far_now = -1.0
-	var skey := [int(surf_loc.get("seed", 1)), MAP_W, Game.menu_bg]
+	var skey := [int(surf_loc.get("seed", 1)), MAP_W, Game.menu_bg, try_biome]
 	if skey != _stage_key:
 		_stage_key = skey
 		_stages = {}
@@ -228,7 +300,10 @@ func _build_surface() -> void:
 	start_cell = village_cell + Vector2i(0, 3)
 	if hill_r > 0.0 and wd.hill_start_view:
 		start_cell = hill_look
-	var mb := Game.menu_bg   # фон главного меню: только природа — без домов, жителей, мобов и мест на карте
+	var mb := Game.menu_bg or try_biome != null   # фон меню и проба биома: только природа — без домов, жителей и мест на карте
+	village_npcs.clear()
+	if try_biome != null:
+		call("_try_clear")
 	if not mb:
 		_surf_village()
 	surf_villages.clear()
@@ -271,6 +346,9 @@ func _build_surface() -> void:
 		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
 		_surf_crystal()
+	if try_biome != null:   # проба биома: из живого — только враги
+		_surf_mobs()
+		_surf_mount_spawn()
 	_sw_build()   # хайвей на столбах (07j_skyway.gd, config/skyway.tres)
 	_surf_sky_islands()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
@@ -369,10 +447,11 @@ func _gen_surface_map() -> void:
 			if sc > best_s:
 				best_s = sc
 				village_cell = cand
-	# у земли свой биом — он и стоит на всей земле; под деревней и в землях без биома — village_biome
+	# у земли свой биом (_sb_plan) — он и стоит на всей земле; под деревней — биом деревни
 	var zbi: Array[int] = []
-	for z: ZoneDef in _lands():
-		zbi.append(maxi(0, bs.find(z.biome)))
+	_lands()   # прочитать земли здесь: ниже их список берут из потоков
+	for lb: SurfaceBiomeDef in _sb_lands:
+		zbi.append(maxi(0, bs.find(lb)))
 	_jmap = PackedFloat64Array()
 	var jparts := _par(MAP_H, func(y0: int, y1: int) -> PackedFloat64Array:
 		var o := PackedFloat64Array()
@@ -2726,7 +2805,7 @@ func _hot_dir_files() -> Array:
 
 # ждать ли F9 вместо постройки сразу (game_config → «Пульт экспериментов» → surf_rebuild)
 func _hot_must_wait() -> bool:
-	return CFG.surf_rebuild == 1 or (CFG.surf_rebuild == 2 and _wdef().size_cells > 320)
+	return try_biome == null and (CFG.surf_rebuild == 1 or CFG.surf_rebuild == 2 and _wdef().size_cells > 320)
 
 func _hot_eta() -> String:
 	return "примерно %d с" % ceili(hot_secs) if hot_secs > 0.0 else "на большом мире до минуты"
@@ -2872,7 +2951,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	for nm: String in HOT_OPTS:
 		if nw.get(nm) != was_opts[nm]:
 			Game.set_world_opt(nm, nw.get(nm))
-	nw = Game.apply_world_opts(nw)   # настройки мира из меню (сид, размер…) поверх файла
+	nw = call("_try_world", Game.apply_world_opts(nw))   # настройки мира из меню (сид, размер…) поверх файла; проба биома — своя полянка
 	Game.world = nw
 	_sb_cache = []   # новый массив: старый ещё читают фоновые задачи
 	if _hot_sig(nw) == old_sig and not force:
@@ -4191,7 +4270,7 @@ func _surf_mount_spawn() -> void:
 	head.position.y = 0.7
 	mount_node = null
 	_mount_it = {}
-	if not wd.mount:
+	if not wd.mount or try_biome != null:
 		return
 	var c := mount_cell
 	if c.x < 0 or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1:
@@ -4395,10 +4474,11 @@ func _surf_pois() -> void:
 	var camps := 0
 	var tries := 0
 	var keep_fl := floor_level
+	var away := _home_far(wd.places_home)
 	while wd.on_camps and camps < _ak(wd.camps) and tries < int(4000.0 * _big_k() * _big_k()):
 		tries += 1
 		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0:
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0 or not _home_ok(c, away):
 			continue
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
 		if _camp_mobs(b, _land_at(c)).is_empty():
@@ -4435,7 +4515,7 @@ func _surf_start_pois(placed: Array[Vector2i]) -> void:
 	var bs := _surf_biomes()
 	for k in wd.start_camps:
 		var c := _land_spot(t1 * 0.6, 0.6, 1, away, 10.0)
-		if c.x < 0 or _land_index(c) != 0:
+		if c.x < 0 or _land_index(c) != 0 or not _home_ok(c, _home_far(wd.places_home)):
 			continue
 		away.append(c)
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
@@ -4563,6 +4643,8 @@ func _surf_landmarks() -> void:
 	var taken: Array = []
 	for cv: Dictionary in surf_caves:
 		taken.append(cv["cell"])
+	var tw_far := _home_far(wd.towers_home)
+	var far := _home_far(wd.places_home)
 	# вышки: самые высокие места, далеко друг от друга
 	var towers: Array = []
 	var tw_n := wd.towers if wd.on_towers else 0
@@ -4575,7 +4657,7 @@ func _surf_landmarks() -> void:
 		var bsc := -INF
 		for t in 500:
 			var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
-			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, towers, float(MAP_W if MAP_W <= BIG_FROM else BIG_REF) / 3.5) \
+			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _home_ok(c, tw_far) or not _reach(c) or not _surf_far(c, towers, float(MAP_W if MAP_W <= BIG_FROM else BIG_REF) / 3.5) \
 					or not _surf_far(c, taken, 8.0) or not _surf_free3(c, 1.6):
 				continue
 			var sc := _fh(c) + rng.randf() * 3.0
@@ -4593,7 +4675,7 @@ func _surf_landmarks() -> void:
 		if placed >= _ak(wd.shrines if wd.on_shrines else 0):
 			break
 		var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _home_ok(c, far) or not _reach(c) or not _surf_far(c, taken, 18.0) or not _surf_free3(c, 0.6):
 			continue
 		taken.append(c)
 		placed += 1
@@ -4604,7 +4686,7 @@ func _surf_landmarks() -> void:
 		if placed >= _ak(wd.ruins if wd.on_ruins else 0):
 			break
 		var c := Vector2i(rng.randi_range(6, MAP_W - 7), rng.randi_range(6, MAP_H - 7))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _reach(c) or not _surf_far(c, taken, 22.0):
+		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 12.0 or not _home_ok(c, far) or not _reach(c) or not _surf_far(c, taken, 22.0):
 			continue
 		var ok := true
 		for dy in range(-2, 3):
@@ -4812,6 +4894,9 @@ func _lands() -> Array:
 			if z is ZoneDef and (z as ZoneDef).enabled:
 				_zone_cache.append(z)
 		_zone_cache.sort_custom(func(a: ZoneDef, b: ZoneDef) -> bool: return a.from < b.from)
+		if try_biome != null and not _zone_cache.is_empty():   # проба: одна земля — та, где этот биом живёт, с её врагами
+			var own := _zone_cache.filter(func(z: ZoneDef) -> bool: return z.biome == try_biome)
+			_zone_cache = [own[0] if not own.is_empty() else _zone_cache[0]]
 	return _zone_cache
 
 # уровень пещеры: на вывеске у входа и в заданиях один и тот же
@@ -4864,6 +4949,8 @@ func _land_level(c: Vector2i) -> int:
 	var zs := _lands()
 	if zs.is_empty():
 		return 1
+	if try_biome != null:
+		return level   # проба биома: враги герою по силам
 	var zi := _land_index(c)
 	var z: ZoneDef = zs[zi]
 	var t0 := z.from
@@ -4963,6 +5050,17 @@ func _surf_reach_fill() -> void:
 
 func _reach(c: Vector2i) -> bool:
 	return surf_reach.size() == MAP_W * MAP_H and surf_reach[_idx(c.x, c.y)] == 1
+
+# ── как далеко от родной деревни (world.tres → «Как далеко от деревни») ──
+# own — своё расстояние вещи, м; действует большее из него и общего clear_home. Дальше трёх четвертей пути до края не отодвинуть
+func _home_far(own := 0.0) -> float:
+	var v := village_cell
+	var edge := float(mini(mini(v.x, MAP_W - 1 - v.x), mini(v.y, MAP_H - 1 - v.y))) * CELL
+	return minf(maxf(own, _wdef().clear_home), edge * 0.75)
+
+# достаточно ли клетка далеко от деревни; d — метры из _home_far
+func _home_ok(c: Vector2i, d: float) -> bool:
+	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d
 
 # занятые места: деревни, башня, дом — чтобы новые места не липли к ним
 func _busy_cells() -> Array:
@@ -5075,7 +5173,9 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 func _surf_wizard_tower() -> void:
 	if not _wdef().wizard_tower or _final_loc() == null:
 		return
-	tower_cell = _land_spot(_wdef().wizard_ring, 3.0, 5, _busy_cells(), 30.0)
+	# отступ от деревни дальше, чем wizard_ring, — башня уходит за него (0.06 — разброс внутри _land_spot)
+	var far := (_home_far(_wdef().towers_home) / CELL - hill_r) / maxf(1.0, _land_radius() - hill_r)
+	tower_cell = _land_spot(maxf(_wdef().wizard_ring, far + 0.06 if far > 0.0 else 0.0), 3.0, 5, _busy_cells(), 30.0)
 	if tower_cell.x < 0:
 		return
 	var c := tower_cell

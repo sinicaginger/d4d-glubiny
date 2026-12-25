@@ -222,13 +222,34 @@ func _road_link(ag: AStarGrid2D, src: Vector2i, to: Vector2i, want: Vector2i, nm
 		line[line.size() - 1] = _road_near(line[line.size() - 1])
 	if ends.has(want):
 		line.append(ends[want])
-	if line.size() < 2:
-		return true
-	var pts := _road_add(line, _wdef().road_curves, false, -1, ends.has(want))
-	_road_soften(ag, pts)
-	if nm != "" and _highway_on(line[0]):
-		_road_exits.append({"at": line[0], "dir": pts[mini(40, pts.size() - 1)] - line[0], "name": nm})
+	for part: PackedVector2Array in _road_outside(line):
+		var pts := _road_add(part, _wdef().road_curves, false, -1, ends.has(want) and part[part.size() - 1] == line[line.size() - 1])
+		_road_soften(ag, pts)
+		if nm != "" and part[0] == line[0] and _highway_on(line[0]):
+			_road_exits.append({"at": line[0], "dir": pts[mini(40, pts.size() - 1)] - line[0], "name": nm})
 	return true
+
+# куски дороги дальше roads_home от родной деревни (world.tres → «Как далеко от деревни»); 0 — вся дорога
+func _road_outside(line: PackedVector2Array) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var far := _home_far(_wdef().roads_home)
+	if far <= 0.0:
+		if line.size() > 1:
+			out.append(line)
+		return out
+	far += _wdef().road_curves   # изгиб может увести дорогу чуть ближе
+	var home := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
+	var part := PackedVector2Array()
+	for p: Vector2 in line:
+		if p.distance_to(home) >= far:
+			part.append(p)
+			continue
+		if part.size() > 3:   # обрывки в пару шагов не нужны
+			out.append(part)
+		part = PackedVector2Array()
+	if part.size() > 3 or part.size() == line.size() and part.size() > 1:
+		out.append(part)
+	return out
 
 func _road_soften(ag: AStarGrid2D, pts: PackedVector2Array) -> void:
 	for p: Vector2 in pts:
@@ -285,11 +306,23 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 					hg.set_point_weight_scale(g, hg.get_point_weight_scale(g) + w)
 	for vz: Dictionary in surf_villages:
 		keep.call((vz["cell"] as Vector2i) / 2, 9, 12.0)
-	keep.call(from, maxi(6, int((wd.highway_home - 12.0) / (CELL * 2.0))), 12.0)
+	var clear := _home_far()
+	var near := maxf(minf(wd.highway_home, _home_far(wd.highway_home)), clear)   # так близко шоссе подходит к деревне, м
+	var core: Array[Vector2i] = []   # отодвинуто далеко — внутрь этого круга шоссе не заходит, даже если в обход труднее
+	if near >= 100.0:
+		var cr := int((near + 8.0) / (CELL * 2.0))
+		for dy in range(-cr, cr + 1):
+			for dx in range(-cr, cr + 1):
+				var cg := from + Vector2i(dx, dy)
+				if Vector2(dx, dy).length() <= float(cr) and hg.is_in_boundsv(cg) and not hg.is_point_solid(cg):
+					core.append(cg)
+					hg.set_point_solid(cg, true)
+	near += clampf((near - 70.0) * 0.3, 0.0, 45.0)   # сглаживание поворотов срезает большую дугу внутрь: берём с запасом
+	keep.call(from, maxi(maxi(6, int((near - 12.0) / (CELL * 2.0))), int(clear / (CELL * 2.0)) + 2), 12.0 if near < 100.0 else 60.0)
 	for cv: Dictionary in surf_caves:
 		keep.call((cv["cell"] as Vector2i) / 2, 5, 12.0)
 	var home := Vector2(from)
-	var ring := _land_radius() * wd.highway_ring * 0.5
+	var ring := maxf(_land_radius() * wd.highway_ring * 0.5, near / (CELL * 2.0))
 	var goal := Vector2(tower_gate) / 2.0 if tower_gate.x >= 0 else home + Vector2.from_angle(_road_rng.randf() * TAU) * ring
 	var turn := deg_to_rad(wd.highway_turn) * (1.0 if _road_rng.randf() < 0.5 else -1.0)
 	var a1 := (goal - home).angle()
@@ -302,7 +335,7 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 		if absf(dir[ax]) > 0.01:
 			t = minf(t, ((float(GW - 1) - lip if dir[ax] > 0.0 else lip) - home[ax]) / dir[ax])
 	var way: Array[Vector2] = [home + dir * t]
-	way.append(home + Vector2.from_angle(a0 - signf(turn) * 0.6) * wd.highway_home / (CELL * 2.0))
+	way.append(home + Vector2.from_angle(a0 - signf(turn) * 0.6) * near / (CELL * 2.0))
 	var steps := maxi(1, int(ceil(absf(turn) / 0.7)))
 	for i in range(0, steps):
 		way.append(home + Vector2.from_angle(lerpf(a0 + signf(turn) * 0.5, a1, float(i) / float(steps))) * lerpf(ring, goal.distance_to(home), float(i) / float(steps)))
@@ -320,6 +353,12 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 			last = g
 			continue
 		var path := hg.get_id_path(last, g)
+		if path.size() < 2 and not core.is_empty():   # в обход пути нет совсем — тогда напрямик
+			for cg: Vector2i in core:
+				hg.set_point_solid(cg, false)
+			path = hg.get_id_path(last, g)
+			for cg: Vector2i in core:
+				hg.set_point_solid(cg, true)
 		if path.size() < 2:
 			continue
 		for q: Vector2i in path:

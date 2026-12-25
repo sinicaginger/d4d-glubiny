@@ -307,6 +307,9 @@ func _surf_wait_all() -> void:
 func _coast_on() -> bool:
 	return false
 
+func _coast_biome() -> SurfaceBiomeDef:
+	return null
+
 func _coast_prep() -> void:
 	pass
 

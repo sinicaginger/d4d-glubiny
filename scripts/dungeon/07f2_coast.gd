@@ -11,7 +11,12 @@ var _coast_mat: ShaderMaterial
 var _coast_nrm: ImageTexture
 
 func _coast_on() -> bool:
-	return _wdef().ocean and not Game.menu_bg
+	return _wdef().ocean and not Game.menu_bg and try_biome == null
+
+# биом берега; null — океана нет или биом выключен, тогда к воде выходит обычная земля
+func _coast_biome() -> SurfaceBiomeDef:
+	var b := _wdef().beach_biome
+	return b if b != null and b.enabled and _coast_on() else null
 
 # океан и пляж вместе, м
 func _coast_band() -> float:
@@ -58,10 +63,10 @@ func _coast_land(s: float) -> float:
 # биом пляжа на клетках берега и дна
 func _coast_paint() -> void:
 	var wd := _wdef()
-	if coast_s.is_empty() or wd.beach_biome == null:
+	if coast_s.is_empty() or _coast_biome() == null:
 		return
 	var bs := _surf_biomes()
-	var bi := bs.find(wd.beach_biome)
+	var bi := bs.find(_coast_biome())
 	var bw := wd.beach_width * _coast_k
 	var n := MAP_W * MAP_H
 	var was := surf_bmap.duplicate()

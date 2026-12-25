@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 grass_color = Color(0.34833437, 0.5782466, 0.23222584, 1)
 cliff_color = Color(0.55, 0.4, 0.24, 1)
 base_height = 1.0

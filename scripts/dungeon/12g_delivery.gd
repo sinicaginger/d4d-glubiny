@@ -28,6 +28,7 @@ var _dlv_beam: MeshInstance3D
 var _dlv_node: Node3D              # груз на спине или в машине
 var _dlv_node_id := ""
 var _posts: Array = []             # {cell, vi, pos}
+var _goal := {}                    # кто ждёт груз у вышки или другого места: {to, root, who, spot, face, done}
 var _post_mode := ""               # разговор на почте: "", offers, card, bye, lost
 var _post_vi := -1
 var _post_words := ""
@@ -97,17 +98,16 @@ func _surf_car_spawn() -> void:
 	_dlv_node = null
 	_dlv_node_id = ""
 	_legs.clear()
+	_goal = {}
 	if _dlv_on():
+		_post_build(village_cell, -1)   # своя почта и приюты есть и без дальних деревень (world.tres → far_villages)
+		for vi in surf_villages.size():
+			_post_build(surf_villages[vi]["cell"], vi)
 		if not surf_villages.is_empty():
-			_post_build(village_cell, -1)
-			for vi in surf_villages.size():
-				_post_build(surf_villages[vi]["cell"], vi)
-		if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0 and not surf_villages.is_empty():
-			_lost_make(start_cell)
+			_lost_first()
 		for c: Dictionary in cargo_ground:
 			_ground_spawn(c)
-		_goal_box()
-	super()
+	super()   # куда нести и кто там ждёт — в конце 12i_shelters.gd, когда стоят и приюты
 
 # тестовый старт перенёс героя — нетронутая первая посылка ждёт рядом с новым местом
 func _car_bring(c: Vector2i) -> void:
@@ -155,6 +155,8 @@ func _dlv_at(c: Vector2i) -> Vector3:
 func _post_build(v: Vector2i, vi: int) -> void:
 	var c := _dlv_spot(v, 3.0, 11.0)
 	if c.x < 0:
+		c = _dlv_spot(v, 3.0, 24.0)   # у площади ровного места нет — чуть дальше
+	if c.x < 0:
 		return
 	var d := _dlv()
 	var p := _dlv_at(c)
@@ -190,6 +192,11 @@ func _post_build(v: Vector2i, vi: int) -> void:
 	interacts.append({"kind": "post", "pos": who + Vector3(0, 1.0, 0), "vi": vi, "node": lab})
 	_posts.append({"cell": c, "vi": vi, "pos": who})
 
+# самая первая посылка: в деревню, а если дальних деревень нет — в приют (зовёт 12i_shelters.gd, когда приюты стоят)
+func _lost_first() -> void:
+	if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0:
+		_lost_make(start_cell)
+
 func _lost_make(near: Vector2i) -> void:
 	var id := ""
 	for k: String in _dlv_defs:
@@ -199,7 +206,7 @@ func _lost_make(near: Vector2i) -> void:
 		return
 	var want := _dlv().lost_dist / CELL
 	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, Vector2(wild_dir) if wild_now else Vector2.ZERO)
-	var dest := _dlv_dests(near, "village", -9)
+	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -9)
 	if c.x < 0 or dest.is_empty():
 		return
 	var g := _cargo_new(id, dest[0])
@@ -230,33 +237,113 @@ func _ground_remove(c: Dictionary) -> void:
 			interacts.remove_at(i)
 	cur_interact = {}
 
-# груз несут не в деревню, а к вышке или другому месту: там нужна точка, где его отдать
+# груз несут не в деревню, а к вышке или другому месту: там его ждёт человек у помоста с фонарём.
+# Поставил груз на землю — человек остаётся, донёс — груз стоит на помосте, пока мир не построят заново
 func _goal_box() -> void:
 	for i in range(interacts.size() - 1, -1, -1):
 		if String(interacts[i]["kind"]) == "cargo_in":
 			interacts.remove_at(i)
 	if cargo.is_empty() or int(cargo["vi"]) != -2 or not surface:
 		return
-	var c := _dlv_spot(_dlv_cell(cargo), 0.0, 6.0)
+	var to := _dlv_cell(cargo)
+	if _goal.is_empty() or _goal["to"] != to or _goal.has("done") or not is_instance_valid(_goal["root"]):
+		if not _goal.is_empty() and is_instance_valid(_goal["root"]):
+			(_goal["root"] as Node).queue_free()
+		_goal_build(to)
+	interacts.append({"kind": "cargo_in", "pos": (_goal["who"] as Vector3) + Vector3(0, 1.0, 0)})
+
+func _goal_build(to: Vector2i) -> void:
+	var d := _dlv()
+	var c := _dlv_spot(to, 1.5, 6.0)
 	if c.x < 0:
-		c = _dlv_cell(cargo)
-	interacts.append({"kind": "cargo_in", "pos": _dlv_at(c) + Vector3(0, 0.9, 0)})
+		c = _dlv_spot(to, 1.5, 16.0)
+	if c.x < 0:
+		c = to
+	var p := _dlv_at(c)
+	var away := Vector2(c - to)   # лицом от вышки
+	var face := Vector3(0, 0, 1)
+	if away != Vector2.ZERO:
+		face = Vector3(signf(away.x), 0, 0) if absf(away.x) > absf(away.y) else Vector3(0, 0, signf(away.y))
+	var side := Vector3(-face.z, 0, face.x)
+	var root := Node3D.new()
+	world_root.add_child(root)
+	var spot := p + side * -0.55   # куда встанет груз
+	var who := p + side * 0.55
+	who.y = _surf_h(who)
+	var box := func(at: Vector3, sz: Vector3, col: Color) -> void:   # at: x вбок, y вверх, z вперёд
+		var o := spot + side * at.x + Vector3(0, at.y, 0) + face * at.z
+		var h := (side * sz.x + face * sz.z).abs() * 0.5
+		_vox_box(o - Vector3(h.x, 0, h.z), o + Vector3(h.x, sz.y, h.z), col)
+	_vox_begin()
+	_rl_as("plain")
+	box.call(Vector3(0, -0.4, 0), Vector3(1.0, 0.65, 0.9), d.post_wood)
+	box.call(Vector3(-0.4, 0.25, -0.35), Vector3(0.12, 1.9, 0.12), d.post_wood.darkened(0.2))
+	box.call(Vector3(-0.2, 2.05, -0.35), Vector3(0.5, 0.1, 0.1), d.post_wood.darkened(0.2))
+	_rl_as()
+	var n := world_root.get_child_count()
+	_f_person(who, face, d.goal_cloth, Color(0.3, 0.22, 0.16))
+	for i in range(world_root.get_child_count() - 1, n - 1, -1):   # тело человека убирается вместе с ним
+		world_root.get_child(i).reparent(root)
+	_vox_flush(root)
+	var warm := Color(1.0, 0.75, 0.45)
+	var lamp := spot + face * -0.35 + Vector3(0, 1.85, 0)
+	_mesh_box(root, lamp, Vector3(0.2, 0.28, 0.2), warm, 3.0)
+	var l := _find_lamp(root, 0.0, warm, 2.0, 10.0)
+	l.position = lamp + face * 0.4
+	_goal = {"to": to, "root": root, "who": who, "spot": spot + Vector3(0, 0.25, 0), "face": face}
+
+# где стоит тот, кому отдавать груз (INF — такого места в мире нет)
+func _goal_pos() -> Vector3:
+	if cargo.is_empty():
+		return Vector3.INF
+	if int(cargo["vi"]) == -2:
+		return _goal["who"] if not _goal.is_empty() and _goal["to"] == _dlv_cell(cargo) else Vector3.INF
+	for p: Dictionary in _posts:
+		if int(p["vi"]) == int(cargo["vi"]):
+			return p["pos"]
+	return Vector3.INF
+
+func _goal_who(_vi: int) -> String:   # имя смотрителя приюта → 12i_shelters.gd
+	return _dlv().goal_who if int(cargo.get("vi", -1)) == -2 else _dlv().post_who
+
+# Мир перестроили (биомы, горы, число деревень) — деревни и приюты встали на другие клетки. Груз помнит, куда его несут,
+# по названию: такого места больше нет — его ждут в ближайшем к старому
+func _dlv_aim_all() -> void:
+	for g: Dictionary in cargo_ground:
+		_dlv_aim(g)
+	for q: Dictionary in quest_board + quests:
+		if String(q["kind"]) == "deliver":
+			_dlv_aim(q["cargo"])
+	if not cargo.is_empty() and _dlv_aim(cargo):
+		_log(_dlv().moved.replace("{to}", _dlv_place(cargo)), Color(1.0, 0.85, 0.6))
+
+# true — теперь это другое место
+func _dlv_aim(c: Dictionary) -> bool:
+	var vi := int(c["vi"])
+	var kind := "shelter" if vi >= SHELTER_VI else ("village" if vi != -2 else _cargo_def(c).to)
+	var all := _dlv_places(kind)
+	if all.is_empty():
+		all = _dlv_places("village") + _dlv_places("shelter")
+	if all.is_empty():
+		return false
+	var same := all.filter(func(o: Dictionary) -> bool: return String(o["name"]) == String(c["name"]))
+	var was := _dlv_cell(c)
+	var best := {}
+	for o: Dictionary in (same if not same.is_empty() else all):
+		if best.is_empty() or Vector2((o["cell"] as Vector2i) - was).length() < Vector2((best["cell"] as Vector2i) - was).length():
+			best = o
+	var at: Vector2i = best["cell"]
+	c["to"] = [at.x, at.y]
+	c["vi"] = int(best["vi"])
+	c["name"] = String(best["name"])
+	return same.is_empty()
 
 # ───── ЧТО, КУДА, ЗА СКОЛЬКО ─────
 
 # места, куда можно нести из клетки: [{cell, vi, name, dist}], подходящие по расстоянию — первыми, ближние вперёд
 func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 	var d := _dlv()
-	var out: Array = []
-	if kind == "village" or kind == "shelter":
-		for p: Dictionary in _posts:
-			if int(p["vi"]) != skip_vi and (int(p["vi"]) >= SHELTER_VI) == (kind == "shelter"):
-				out.append({"cell": p["cell"], "vi": p["vi"], "name": _dlv_village(int(p["vi"]))})
-	else:
-		for m: Dictionary in surf_marks:
-			if String(m["kind"]) == kind:
-				var nm := _dlv_mark_name(m)
-				out.append({"cell": m["cell"], "vi": -2, "name": nm})
+	var out := _dlv_places(kind, skip_vi)
 	var good: Array = []
 	for o: Dictionary in out:
 		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
@@ -268,6 +355,19 @@ func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 		return good
 	out.sort_custom(by)
 	return out.slice(0, 2)
+
+# все такие места в мире: [{cell, vi, name}]
+func _dlv_places(kind: String, skip_vi := -9) -> Array:
+	var out: Array = []
+	if kind == "village" or kind == "shelter":
+		for p: Dictionary in _posts:
+			if int(p["vi"]) != skip_vi and (int(p["vi"]) >= SHELTER_VI) == (kind == "shelter"):
+				out.append({"cell": p["cell"], "vi": p["vi"], "name": _dlv_village(int(p["vi"]))})
+	else:
+		for m: Dictionary in surf_marks:
+			if String(m["kind"]) == kind:
+				out.append({"cell": m["cell"], "vi": -2, "name": _dlv_mark_name(m)})
+	return out
 
 func _dlv_village(vi: int) -> String:
 	return String((surf_villages[vi] as Dictionary)["name"]) if vi >= 0 and vi < surf_villages.size() else _dlv().home_name
@@ -396,7 +496,7 @@ func _interact_text(it: Dictionary) -> String:
 			var c: Dictionary = it["cargo"]
 			return "[E] %s: %s" % ["Осмотреть" if bool(c.get("lost", false)) else "Поднять", _cargo_def(c).title]
 		"cargo_in":
-			return "[E] Оставить здесь: %s" % _cargo_def(cargo).title if not cargo.is_empty() else ""
+			return "[E] Отдать: %s" % _cargo_def(cargo).title if not cargo.is_empty() else ""
 	return super(it)
 
 func _interact() -> void:
@@ -541,6 +641,7 @@ func _cargo_take(c: Dictionary) -> void:
 	cargo.erase("lost")
 	cargo.erase("drop")
 	_dlv_warn = ""
+	_dlv_aim(c)
 	var cd := _cargo_def(c)
 	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
 	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop, Color(0.8, 0.9, 1.0))
@@ -596,7 +697,14 @@ func _cargo_deliver() -> void:
 		_post_extra = []
 		_post_say("bye", _post_title(), words)
 	else:
-		_say(words, 5.0)
+		_goal["done"] = true
+		if is_instance_valid(_goal.get("root")):
+			var box := _cargo_mesh(cd)
+			(_goal["root"] as Node3D).add_child(box)
+			box.position = _goal["spot"]
+			var face: Vector3 = _goal["face"]
+			box.rotation.y = atan2(face.x, face.z)
+		_post_say("bye", "%s · %s" % [d.goal_who, String(c["name"])], words)
 	for g: CourierGiftDef in d.gifts:
 		if g != null and g.after == dlv_n:
 			_title("%s\n%s" % [g.title, g.text], 6.0)
@@ -810,6 +918,9 @@ func _delivery_section() -> Dictionary:
 		var hp := float(cargo["hp"])
 		lines.append({"text": "%s, %s" % [_cargo_def(cargo).title, _dlv_place(cargo)], "state": 1})
 		lines.append({"text": "%s, %d%%" % [d.state_good if hp > 85.0 else (d.state_mid if hp > 40.0 else d.state_bad), int(ceilf(hp))], "state": 3})
+		var gp := _goal_pos()
+		if surface and d.goal_near != "" and gp != Vector3.INF and Vector2(gp.x - player.global_position.x, gp.z - player.global_position.z).length() < 40.0:
+			lines.append({"text": d.goal_near.replace("{who}", _goal_who(int(cargo["vi"]))), "state": 1})
 	else:
 		for c: Dictionary in cargo_ground:
 			if c.has("drop") and not c.has("seen"):
@@ -998,7 +1109,12 @@ func _beam_tick() -> void:
 	m.set_shader_parameter("col", col)
 	m.set_shader_parameter("h", d.beam_height)
 	_dlv_beam.visible = true
-	_dlv_beam.global_position = _dlv_at(c) + Vector3(0, d.beam_height * 0.5, 0)
+	var at := _dlv_at(c)
+	if route_pts.is_empty() or not d.route:
+		var gp := _goal_pos()
+		if gp != Vector3.INF:
+			at = gp + Vector3(0, 2.3, 0)   # над головой того, кому отдавать
+	_dlv_beam.global_position = at + Vector3(0, d.beam_height * 0.5, 0)
 
 # ───── КАК ВЫГЛЯДИТ ─────
 

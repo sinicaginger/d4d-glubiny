@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 id = "trakt"
 title = "Холмы у старого тракта"
 grass_color = Color(0.13998714, 0.41989857, 0.27605563, 1)

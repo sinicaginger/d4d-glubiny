@@ -60,13 +60,18 @@ func _surf_car_spawn() -> void:
 	super()
 	if not _dlv_on():
 		return
-	var defs := _shelter_defs() if _dlv().shelters and not surf_villages.is_empty() else []
+	var defs := _shelter_defs() if _dlv().shelters else []
 	var n := mini(defs.size(), _ak(_dlv().shelter_count))
 	var cells := _ways_get("s", n, _shelter_ok, func() -> Array: return _shelter_cells(n))
 	for i in cells.size():
 		_shelter_build(defs[i], cells[i], SHELTER_VI + i)
 	_way_finds()
+	if surf_villages.is_empty() and not _dlv_lost_made:
+		_lost_first()
+		if _dlv_lost_made:
+			_ground_spawn(cargo_ground[-1])
 	_drops_fill(true)
+	_dlv_aim_all()
 	_goal_box()
 	if not cargo.is_empty() or not route_pts.is_empty():
 		_legs_count()
@@ -75,6 +80,9 @@ func _surf_car_spawn() -> void:
 func _ways_get(key: String, n: int, ok: Callable, make: Callable) -> Array:
 	var all: Dictionary = sv.get("ways", {})
 	var sig := str([int(surf_loc.get("seed", 1)), MAP_W, MAP_H, n, _dlv().shelter_gap, _dlv().shelter_first, _dlv().way_off, _wdef().highway])
+	var far := _home_far(_wdef().places_home)
+	if far > 0.0:
+		sig += str(far)
 	var was: Dictionary = all.get(key, {})
 	if String(was.get("sig", "")) == sig:
 		var old: Array = (was["at"] as Array).map(func(a: Array) -> Vector2i: return Vector2i(int(a[0]), int(a[1])))
@@ -119,10 +127,11 @@ func _shelter_cells(n: int) -> Array:
 	var d := _dlv()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("shelters") + int(surf_loc.get("seed", 1))
+	var far := _home_far(_wdef().places_home)
 	var pool: Array = []
 	for t in 2500:
 		var c := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
-		if _journey_t(c) < 0.9 and _shelter_ok(c) and _way_clear(c, true):
+		if _journey_t(c) < 0.9 and _home_ok(c, far) and _shelter_ok(c) and _way_clear(c, true):
 			pool.append([c, _way_high(c)])
 	var busy: Array = _busy_cells()
 	var home := wild_cell if wild_cell.x >= 0 else village_cell
@@ -298,6 +307,10 @@ func _interact() -> void:
 func _post_title() -> String:
 	var s := _shelter(_post_vi)
 	return super() if s.is_empty() else "%s · %s" % [(s["def"] as ShelterDef).keeper, (s["def"] as ShelterDef).title]
+
+func _goal_who(vi: int) -> String:
+	var s := _shelter(vi)
+	return super(vi) if s.is_empty() else (s["def"] as ShelterDef).keeper
 
 func _post_hello(vi: int) -> String:
 	var s := _shelter(vi)

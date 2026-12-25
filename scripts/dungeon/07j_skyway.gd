@@ -137,7 +137,8 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	var sorted := tops.duplicate()
 	sorted.sort()
 	var low := sorted[sorted.size() / 2]
-	var homes: Array = [[Vector2(village_cell), 60.0]]
+	var clear := _home_far(_wdef().skyway_home)
+	var homes: Array = [[Vector2(village_cell), maxf(60.0, clear)]]
 	for vz: Dictionary in surf_villages:
 		homes.append([Vector2(vz["cell"] as Vector2i), 40.0])
 	for cv: Dictionary in surf_caves:
@@ -170,6 +171,12 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 		var a := Vector2.from_angle(_sw_rng.randf() * TAU)
 		var c := Vector2(village_cell) * CELL + a.orthogonal() * (half + 110.0)
 		way = [c - a * world.x * 0.45, c, c + a * world.x * 0.4]
+	if clear > 0.0:   # шоссе подходит к деревне ближе, чем можно хайвею, — здесь он идёт в стороне
+		var hc := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
+		for i in way.size():
+			var out := way[i] - hc
+			if out.length() < clear + half + side:
+				way[i] = hc + (out.normalized() if out.length() > 1.0 else Vector2.RIGHT) * (clear + half + side)
 	var line := PackedVector2Array()
 	var prev := Vector2i(-1, -1)
 	for i in way.size():
