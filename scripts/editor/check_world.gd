@@ -98,7 +98,7 @@ func _run() -> void:
 			", ".join([String(z.get("village"))] + Array(z.get("more_villages"))) if String(z.get("village")) != "" else "нет"])
 		print("   враги на полях (mobs): %s; босс: %s" % [", ".join(Array(z.get("mobs"))), _boss_line(z, ids, bosses_on)])
 		if Array(z.get("mobs")).is_empty():
-			_w("%s: список mobs пуст — врагов на полях не будет" % zn)
+			_w("%s: список mobs пуст — враги на полях будут только там, где они заданы в биоме (field_mobs)" % zn)
 		for m: String in z.get("mobs"):
 			if not ids.has(m):
 				_e("%s: враг «%s» в mobs не найден в config/enemies" % [zn, m])

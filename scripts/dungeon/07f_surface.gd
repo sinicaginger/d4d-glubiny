@@ -5615,29 +5615,42 @@ func _surf_mobs() -> void:
 	for zi in zs.size():
 		var z: ZoneDef = zs[zi]
 		var cs: PackedInt32Array = cells[zi]
-		if cs.is_empty() or z.mobs.is_empty():
+		var rng := gen_rng
+		if z.mobs.is_empty():   # у земли врагов нет — стаи только там, где они есть у биома (field_mobs)
+			cs = _cells_with_field_mobs(cs)
+			rng = RandomNumberGenerator.new()   # свой счёт: остальной мир от этих стай не меняется
+			rng.seed = hash([_wdef().world_seed, "field_mobs", zi])
+		if cs.is_empty():
 			continue
 		for k in _ak(int(round(float(z.packs) * _wdef().mob_density))):
-			var ci := cs[gen_rng.randi() % cs.size()]
+			var ci := cs[rng.randi() % cs.size()]
 			var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
 			var fm: Array[String] = _surf_biome_at(c0).field_mobs
 			var pool: Array[String] = fm if not fm.is_empty() else z.mobs   # у биома свои враги на полях
-			var kind: String = pool[gen_rng.randi() % pool.size()]
+			var kind: String = pool[rng.randi() % pool.size()]
 			if not Game.enemy_defs.has(kind):
 				continue
-			var elite := gen_rng.randf() < _wdef().elite_chance
+			var elite := rng.randf() < _wdef().elite_chance
 			var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
-			for m in gen_rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
-				var cc := c0 + Vector2i(gen_rng.randi_range(-1, 1), gen_rng.randi_range(-1, 1))
+			for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
+				var cc := c0 + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
 				if not _walk(cc) or surf_props.has(cc):
 					cc = c0
-				(rec["m"] as Array).append([_cc(cc) + Vector3(gen_rng.randf_range(-0.4, 0.4), 0, gen_rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
+				(rec["m"] as Array).append([_cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
 			var q := _pack_key(rec["at"])
 			if not _packs.has(q):
 				_packs[q] = []
 			(_packs[q] as Array).append(rec)
 			n += 1
 	print("Стаи врагов: ", n)
+
+func _cells_with_field_mobs(cs: PackedInt32Array) -> PackedInt32Array:
+	var bs := _surf_biomes()
+	var out := PackedInt32Array()
+	for ci in cs:
+		if not (bs[mini(surf_bmap[ci], bs.size() - 1)] as SurfaceBiomeDef).field_mobs.is_empty():
+			out.append(ci)
+	return out
 
 func _packs_clear() -> void:
 	_packs = {}
