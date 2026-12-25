@@ -213,7 +213,7 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 		if float(e[0]) < near:
 			near = e[0]
 			gone = e[1]
-	line.insert(0, p0 + gone * (near + 60.0))
+	line.insert(0, p0 + gone * (near + (clampf(_wdef().view_far, 60.0, 500.0) + 40.0 if _coast_on() else 60.0)))   # над океаном — уходит в дымку
 	var pts := _sw_even(line)
 	pts = _road_soft(pts, int(45.0 / SKY_STEP), 3)
 	for it in 40:   # слишком крутые повороты распрямляются
