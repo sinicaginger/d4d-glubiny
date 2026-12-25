@@ -21,7 +21,7 @@ const PAGES := [
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
-	["Машина", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"],
+	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"],
 	["История: общие слова", "res://config/story_dream_fields.tres"], ["Развитие героя", "res://config/progress.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
@@ -38,7 +38,8 @@ const SWITCHES := [
 	["Тени ночью", W, "night_shadows"], ["Стаи врагов: множитель", W, "mob_density"],
 	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"], ["Погода меняется", W, "weather_on"], ["День сменяет ночь", W, "day_night"],
 	["Остановить время суток", "res://config/day_cycle.tres", "hold_time"], ["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
-	["Как двигаться"], ["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
+	["Как двигаться"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"],
+	["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
@@ -49,6 +50,7 @@ const SWITCHES := [
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
 	"res://config/car.tres": ["enabled"], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
+	"res://config/transport.tres": ["shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
 	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_off"], "res://config/game_config.tres": []}
 # этим папкам и файлам постройка нужна всегда
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
