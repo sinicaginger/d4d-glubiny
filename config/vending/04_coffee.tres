@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="VendingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/vending_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+shape = 2
+title = "Кофе"
+sign_text = "КОФЕ"
+small_text = "ГОРЯЧИЙ"
+body = Color(0.3, 0.18, 0.1, 1)
+trim = Color(0.8, 0.7, 0.52, 1)
+sign_color = Color(0.28, 0.14, 0.06, 1)
+glow = Color(1, 0.72, 0.38, 1)
+heal = 0.02
+rest = 20.0
+warm = 25.0
+take_text = "Горький и горячий. Руки согрелись."

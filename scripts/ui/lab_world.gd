@@ -18,14 +18,15 @@ const PAGES := [
 	["Захваченные места", "res://config/captured/"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
+	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Машина", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"],
 	["История: общие слова", "res://config/story_dream_fields.tres"], ["Развитие героя", "res://config/progress.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
-# страница «Что включено»: [подпись, файл, поле]
+# галочка на странице «★ Что включено»: [подпись, файл, поле]
 const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
-	["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
+	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
 	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"],
 	["Находки на полянах", W, "on_finds"], ["Захваченные места", W, "on_captured"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
@@ -38,7 +39,8 @@ const SWITCHES := [
 	["Как двигаться"], ["Машина", "res://config/car.tres", "enabled"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
-	["Земля"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
+	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"],
+	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
@@ -322,6 +324,8 @@ func _biome_row(it: Array, part: float) -> Control:
 		facts.append("жарко")
 	elif b.climate < 0.0:
 		facts.append("холодно")
+	if b == g._wdef().beach_biome:
+		facts.append("берег" if g._wdef().ocean else "океан выключен")
 	info.text = ", ".join(facts)
 	return vb
 

@@ -57,7 +57,7 @@ extends Resource
 
 @export_group("Листва")
 ## как растёт листва: шапки на концах ветвей (дуб, сакура, берёза), ярусы вдоль ствола (сосна), плоский зонтик
-@export_enum("Шапки на концах ветвей", "Ярусы вдоль ствола", "Плоский зонтик") var crown_style := 0
+@export_enum("Шапки на концах ветвей", "Ярусы вдоль ствола", "Плоский зонтик", "Пальма: длинные листья с макушки") var crown_style := 0
 @export var leaf_size := Vector2(1.7, 2.6)                  ## радиус шапки, м
 @export var leaf_flatness := Vector2(0.55, 0.75)            ## высота шапки / ширина (1 — шар, 0.3 — блин)
 @export_range(-1.0, 1.0, 0.05) var leaf_bottom := -0.75     ## срез снизу (−1 — без среза, 0 — полушар)
@@ -81,6 +81,15 @@ extends Resource
 @export var pad_size := Vector2(2.4, 3.3)                   ## радиус «блинов» листвы, м
 @export_range(0.05, 0.6, 0.01) var pad_flatness := 0.2      ## толщина блина / ширина
 @export var center_pad := true                              ## общий блин над серединой
+
+@export_group("Пальма")
+@export var fronds := Vector2i(9, 12)                       ## сколько листьев
+@export var frond_length := Vector2(3.0, 4.2)               ## длина листа, м
+@export var frond_angle := Vector2(5.0, 60.0)               ## под каким углом лист выходит из макушки, ° (90 — вверх)
+@export_range(0.0, 2.0, 0.05) var frond_droop := 1.0        ## как сильно конец листа свисает
+@export_range(0.1, 2.0, 0.05) var frond_width := 0.9        ## ширина листа, м
+@export var coconuts := Vector2i(0, 4)                      ## кокосов под листьями
+@export var coconut_color := Color(0.33, 0.2, 0.1)
 
 @export_group("Свисающие пряди (ива)")
 @export_range(0.0, 20.0, 0.1) var strands := 0.0            ## густота прядей с краёв шапок (0 — нет)

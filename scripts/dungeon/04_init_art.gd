@@ -233,6 +233,8 @@ func _mk_slot(parent: Control, pos: Vector2, sz: float, interactive: bool) -> Di
 	return {"p": p, "ic": ic, "lb": lb, "hint": hint}
 
 func _init_hud() -> void:
+	fx_layer = CanvasLayer.new()
+	add_child(fx_layer)   # раньше hud_layer — значит, под ним
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	overlay = Control.new()

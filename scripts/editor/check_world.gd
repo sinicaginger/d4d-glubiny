@@ -59,6 +59,11 @@ func _run() -> void:
 			_biome(z.resource_path.get_file(), zb, ids, used_trees)
 			continue
 		where[zb.resource_path] = where.get(zb.resource_path, []) + ["земля «%s»" % String(z.get("title"))]
+	var beach := world.get("beach_biome") as Resource
+	if beach != null:
+		where[beach.resource_path] = where.get(beach.resource_path, []) + ["пляж по краям мира%s" % ("" if bool(world.get("ocean")) else " (сейчас выключен: world.tres → ocean)")]
+	elif bool(world.get("ocean")):
+		_w("world.tres: океан включён, а beach_biome пуст — на берегу не будет ни песка, ни пальм")
 	var bid := {}
 	for b: Resource in biomes:
 		var bn := b.resource_path.get_file()
@@ -283,8 +288,10 @@ func _w(t: String) -> void:
 # клавиши, которые заняты не умениями: клавиша → чем. Q и R нет: выученное умение их забирает нарочно
 func _busy_keys(cfg: Resource) -> Dictionary:
 	var busy := {"W": "ходьба", "A": "ходьба", "S": "ходьба", "D": "ходьба", "E": "действие", "F": "щит", "G": "бомба", "H": "зелье",
-		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели"}
-	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_tent", "палатка"], ["key_sit", "сесть"], ["key_sneak", "красться"],
+		"I": "сумка", "J": "задания", "K": "развитие", "M": "карта", "Y": "лог", "Z": "захват цели",
+		"F3": "замер скорости", "F4": "камера Ragnarok", "F5": "вид от третьего лица", "F6": "прыжок по миру (проверка)", "F7": "перемотка времени",
+		"F8": "остановка времени", "F9": "построить мир", "F10": "поза удара"}
+	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_tent", "палатка"], ["key_sit", "сесть"], ["key_sneak", "красться"], ["key_hide_ui", "спрятать интерфейс"],
 		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
 	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
 		own.append([h, "хотбар"])

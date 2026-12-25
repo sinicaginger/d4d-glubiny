@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="2"]
+[ext_resource type="Resource" path="res://config/trees/09_palm.tres" id="t0"]
+
+[resource]
+script = ExtResource("1")
+id = "beach"
+title = "Побережье"
+grass_color = Color(0.93, 0.84, 0.62, 1)
+cliff_color = Color(0.7, 0.58, 0.43, 1)
+beach_color = Color(0.95, 0.86, 0.62, 1)
+cliffs_mul = 0.0
+base_height = 0.0
+hill_height = 1.0
+flowers = 0.0
+grass_tufts = 0.0
+wild_plants = false
+tree_chance = 0.02
+trees = Array[ExtResource("2")]([ExtResource("t0")])

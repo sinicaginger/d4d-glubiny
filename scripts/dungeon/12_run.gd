@@ -551,6 +551,7 @@ func _label3d(text: String, col: Color, y: float, size := 40) -> Label3D:
 	# надписи над объектами выключены по умолчанию (game_config → Интерфейс → world_labels)
 	var lab := Label3D.new()
 	lab.visible = CFG.world_labels
+	lab.layers = LAYER_MARKS
 	size = mini(size, 26)
 	lab.text = text
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
