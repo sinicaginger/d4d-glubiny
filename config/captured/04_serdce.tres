@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="CapturedDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tower_gift_def.gd" id="2"]
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2")
+title = "Тишина"
+text = "Гула больше нет нигде. Дышится так, будто с плеч сняли поклажу, которую и не замечаешь."
+who = "Слышишь? Вот и я не слышу. Какая тишина, а."
+stamina = 30.0
+hp = 30.0
+points = 3
+
+[resource]
+script = ExtResource("1")
+title = "Сердце гула"
+heart = true
+cold = 0.8
+tower_height = 62.0
+mirror = true
+see_far = 13.0
+see_time = 0.8
+walk_speed = 1.9
+paint = Color(0.3, 0.22, 0.34, 1)
+glow = Color(1, 0.3, 0.62, 1)
+blight_radius = 110.0
+gloom = 0.95
+gloom_tint = Color(0.66, 0.55, 0.62, 1)
+wave_speed = 22.0
+reward_gold = 600
+reward_xp = 80
+text_near = "Здесь гул не слышно. Он уже внутри, вместо мыслей."
+text_box = "Жила"
+use_box = "Разорвать жилу"
+text_box_off = "Жила погасла. Кристалл наверху вздрогнул."
+text_box_last = "Последняя жила погасла. Кристалл держится сам, из последних сил."
+text_tower = "Замок Сердца"
+use_tower = "Отпустить Сердце"
+text_locked = "Замок под током. К нему тянутся жилы"
+text_free = "Оно снова поёт"
+text_free_log = "Кристалл не погас. Он запел, как пели когда-то все. По полям пошёл свет, и ему не видно конца."
+free_title = "Поющее Сердце"
+people_name = "Хранитель"
+people_captured = Array[String](["Мы слушаем. Мы только слушаем.", "Сюда приходит всё. Вся радость. А отсюда ничего.", "Не смотри наверх.", "..."])
+people_free = Array[String](["Слышишь? Вот и я не слышу. Какая тишина, а.", "Это оно всегда так пело. Мы просто забыли.", "Куда ты теперь? Дорог-то сколько.", "Скажи дома, что поля вернулись."])
+notes = Array[String](["{far} {side}, на самом краю, висит розовая звезда. Она не гаснет и днём."])
+gifts = Array[ExtResource("2")]([SubResource("g1")])

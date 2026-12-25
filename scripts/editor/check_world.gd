@@ -184,6 +184,7 @@ func _run() -> void:
 			if not bids.has(bi):
 				_e("%s: нет ни биома, ни земли «%s» (config/surface_biomes, config/zones)" % [nn, bi])
 	print("\n— Захваченные места config/captured —")
+	var hearts := 0
 	for f: Resource in _load_dir("res://config/captured/"):
 		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
 		print("%s: %d шт., от деревни %d–%d м%s" % [fn, int(f.get("count")), int(f.get("home_from")), int(f.get("home_to")), "" if bool(f.get("enabled")) else ", ВЫКЛЮЧЕНО"])
@@ -192,6 +193,16 @@ func _run() -> void:
 				_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get(k))])
 		if float(f.get("home_to")) < float(f.get("home_from")):
 			_w("%s: home_to меньше home_from" % fn)
+		if bool(f.get("heart")):
+			hearts += 1
+		for g: Variant in f.get("gifts"):
+			if g == null:
+				_e("%s: в списке gifts пустая строка" % fn)
+	if hearts > 1:
+		_w("Сердце гула одно на мир, а heart включён у %d мест: действует первое" % hearts)
+	var tp: Resource = load("res://config/tower_path.tres") if ResourceLoader.exists("res://config/tower_path.tres") else null
+	if tp != null and bool(tp.get("enabled")):
+		print("Путь вышек включён: первая от %d м, дальше по порядку (home_from и home_to не действуют). Сердце — %s" % [int(tp.get("first_far")), "есть" if hearts > 0 else "нет, ни у одного места не включён heart"])
 	print("\n— Мазутные озёра config/oil_lakes —")
 	for f: Resource in _load_dir("res://config/oil_lakes/"):
 		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]

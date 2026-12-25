@@ -14,6 +14,13 @@ extends Resource
 @export_range(20.0, 900.0, 5.0) var home_to := 130.0      ## и не дальше, м
 @export_range(0, 100) var level := 0                      ## уровень наблюдателей и псов (0 — как у земли вокруг)
 
+@export_group("Путь вышек")
+## Действует, пока включён config/tower_path.tres: тогда расстояние и уровень берутся оттуда, а home_from и home_to не нужны
+@export var heart := false                                ## это Сердце гула: одно на мир, дальше всех, питает остальные вышки
+@export_range(0.0, 1.0, 0.05) var cold := 0.0             ## из земли выкачали тепло: мороз на серой земле (1 — как в снегах)
+@export_range(0.0, 1.0, 0.05) var high := 0.0             ## стоит на высоком месте: 0 — где придётся, 1 — на самом высоком, что найдётся
+@export_range(0.0, 1.0, 0.05) var away := 0.0             ## в стороне от шоссе и заправок: 0 — вышку видно с дороги, 1 — как можно дальше от неё
+
 @export_group("Что внутри")
 @export_range(1, 3) var boxes := 3                        ## щитков: пока горит хоть один, вышку не тронуть
 @export_range(0, 3) var watchers := 3                     ## наблюдателей на обходе
@@ -21,7 +28,7 @@ extends Resource
 @export_range(0, 2) var guards := 2                       ## стражей, что спят до тревоги
 @export var guard_enemy := "iron_dog"                     ## кто они (id из config/enemies)
 @export_range(0, 4) var people := 4                       ## людей, из которых качают радость
-@export_range(12.0, 60.0, 1.0) var tower_height := 28.0   ## высота вышки, м (видно издалека)
+@export_range(12.0, 90.0, 1.0) var tower_height := 28.0   ## высота вышки, м (видно издалека)
 @export var mirror := false                                ## двор зеркально: прореха и щитки с другой стороны
 @export var hole := true                                  ## прореха в заборе: пролезть можно, только пригнувшись
 
@@ -54,6 +61,8 @@ extends Resource
 @export_group("Награда")
 @export var reward_gold := 60
 @export var reward_xp := 120                              ## × уровень места
+## чем делятся люди: ближнее к деревне такое место дарит первый подарок, следующее — второй (TowerGiftDef). Остаётся навсегда
+@export var gifts: Array[TowerGiftDef] = []
 
 @export_group("Слова")
 @export var text_near := "Трава здесь серая. Над забором гудит вышка, и от этого гула ни о чём не хочется думать."

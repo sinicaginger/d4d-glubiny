@@ -34,11 +34,20 @@ var _rope_ring: MeshInstance3D
 var _rope_hot_t := 0.0
 var _rope_md := ""
 var _rope_step_d := 0.0
+var _rope_long: RopeDef = null      # она же с подарком
+var _rope_long_of: RopeDef = null
 
 func _rope_def() -> RopeDef:
 	if _rope_d == null:
 		_rope_d = load(ROPE_FILE) as RopeDef if ResourceLoader.exists(ROPE_FILE) else RopeDef.new()
-	return _rope_d
+	var more := _tower_gift("rope")   # подарок рудокопов: верёвка длиннее (12e3_tower_path.gd)
+	if more <= 0.0:
+		return _rope_d
+	if _rope_long == null or _rope_long_of != _rope_d or not is_equal_approx(_rope_long.length, _rope_d.length + more):
+		_rope_long = _rope_d.duplicate() as RopeDef
+		_rope_long.length = _rope_d.length + more
+		_rope_long_of = _rope_d
+	return _rope_long
 
 func _rope_works() -> bool:
 	return _rope_def().enabled and (surface or _rope_def().in_caves)

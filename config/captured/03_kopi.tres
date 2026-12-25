@@ -1,6 +1,28 @@
 [gd_resource type="Resource" script_class="CapturedDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tower_gift_def.gd" id="2"]
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2")
+title = "Верёвка рудокопов"
+text = "Плетёная из восьми нитей, длинная. Держала двоих и вагонетку."
+who = "Держала меня двадцать лет. Подержит и дальше."
+rope = 15.0
+
+[sub_resource type="Resource" id="g2"]
+script = ExtResource("2")
+title = "Рудокопий хват"
+text = "Не тяни руками, стой на ногах. Скала сама подскажет, где зацепка."
+who = "Ладонь клади плоско. Вот так. Скала не любит, когда её царапают."
+climb = 0.35
+
+[sub_resource type="Resource" id="g3"]
+script = ExtResource("2")
+title = "Тёплый кристалл"
+text = "Лежит у сердца и тихо гудит в такт. С ним крепче стоишь."
+who = "Он сам выпал из жилы. Прямо в руку. Наверное, это тебе."
+hp = 30.0
 
 [resource]
 script = ExtResource("1")
@@ -20,5 +42,9 @@ text_free_log = "Копи стихли, и из глубины донеслас�
 free_title = "Поющие копи"
 people_name = "Рудокоп"
 people_captured = Array[String](["Глубже. Велено глубже.", "Они кричат, когда их вынимают. Ты слышишь?", "Свет не наш. Свет чужой.", "..."])
-people_free = Array[String](["Поют! Слышишь? Опять поют!", "Мы больше не тронем их. Никогда.", "У меня руки синие от пыли. Смешно, да?", "Провода отсюда шли к старой башне. Все до одного."])
+people_free = Array[String](["Поют! Слышишь? Опять поют!", "Мы больше не тронем их. Никогда.", "У меня руки синие от пыли. Смешно, да?", "Провода отсюда шли к Сердцу. Все до одного."])
 notes = Array[String](["{far} {side} небо подсвечено холодным, а земля гудит, как улей."])
+cold = 0.7
+high = 1.0
+away = 0.7
+gifts = Array[ExtResource("2")]([SubResource("g1"), SubResource("g2"), SubResource("g3")])

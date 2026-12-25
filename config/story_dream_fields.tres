@@ -8,7 +8,7 @@
 script = ExtResource("2")
 chapter = "Последнее солнце"
 title = "Донести потерянную посылку"
-text = "Над деревней солнце. За полями его давно никто не видел. А в траве лежит ящик с чужим именем."
+text = "Над деревней солнце, в траве стрекочет. И лежит ящик с чужим именем."
 hint = "кому-то он очень нужен"
 kind = 11
 reward_xp = 20
@@ -22,14 +22,40 @@ reward_xp = 10
 
 [sub_resource type="Resource" id="s03"]
 script = ExtResource("2")
-title = "Взглянуть на вышку издали"
-text = "Раньше там жали рожь и пели. Теперь трава серая, а над забором мигает глаз."
-hint = "там, где кончается цвет"
-kind = 7
-target = "captured"
-reward_xp = 20
+title = "Отнести, о чём попросят"
+text = "Соседи годами не слышали друг о друге. Письмо или мешок муки значат теперь больше, чем меч."
+hint = "на почте всегда что-то ждёт"
+kind = 11
+count = 2
+reward_gold = 30
+reward_xp = 40
 
 [sub_resource type="Resource" id="s04"]
+script = ExtResource("2")
+title = "Дойти туда, где кончается цвет"
+text = "Последний адресат ждал брата. Брат ушёл за холмы, на старую ферму, и не вернулся."
+hint = "серая земля за дальними холмами"
+kind = 7
+target = "captured"
+reward_xp = 40
+
+[sub_resource type="Resource" id="s05"]
+script = ExtResource("2")
+title = "Поговорить: {herbalist}"
+text = "Трава серая. Над забором мигает глаз, а люди под ним ходят и не поднимают голов. {herbalist} лечит тех, кто вырвался."
+target = "herbalist"
+reward_xp = 10
+
+[sub_resource type="Resource" id="s06"]
+script = ExtResource("2")
+title = "Окрепнуть в дороге"
+text = "Туда ходили и крепче. Вернулись не все. Ещё пара посылок, пара ночей под открытым небом, и ноги сами скажут, что пора."
+hint = "чужие дороги учат лучше всего"
+kind = 8
+count = 4
+reward_gold = 30
+
+[sub_resource type="Resource" id="s07"]
 script = ExtResource("2")
 title = "Погасить вышку"
 text = "В заборе есть прореха, низкая, у самой земли. Железные сторожа глядят перед собой и слушают шаги. От щитков к вышке бежит ток."
@@ -38,14 +64,14 @@ kind = 12
 reward_gold = 40
 reward_xp = 60
 
-[sub_resource type="Resource" id="s05"]
+[sub_resource type="Resource" id="s08"]
 script = ExtResource("2")
 title = "Рассказать, что видно с той стороны: {hunter}"
-text = "Люди на ферме помнят свои имена. Об этом должны узнать дома."
+text = "Люди на ферме помнят свои имена. Один даже спасибо не дождался, ушёл искать какой-то мотор. Дома должны об этом узнать."
 target = "hunter"
 reward_xp = 20
 
-[sub_resource type="Resource" id="s06"]
+[sub_resource type="Resource" id="s09"]
 script = ExtResource("2")
 chapter = "Чужой гул"
 title = "Поговорить: {miner}"
@@ -53,7 +79,7 @@ text = "{miner} видел, как они пришли. Сначала им бы
 target = "miner"
 reward_xp = 10
 
-[sub_resource type="Resource" id="s07"]
+[sub_resource type="Resource" id="s10"]
 script = ExtResource("2")
 title = "Узнать, что они искали под землёй"
 text = "Кристаллы пели, пока их не увезли к вышкам. В глубине ещё слышно, как поют оставшиеся."
@@ -62,26 +88,17 @@ kind = 6
 reward_gold = 40
 reward_xp = 60
 
-[sub_resource type="Resource" id="s08"]
-script = ExtResource("2")
-title = "Отнести, о чём попросят"
-text = "Деревни не видели друг друга годами. Письмо или ящик посуды значат теперь больше, чем меч."
-hint = "на почте всегда что-то ждёт"
-kind = 11
-reward_gold = 30
-reward_xp = 40
-
-[sub_resource type="Resource" id="s09"]
+[sub_resource type="Resource" id="s11"]
 script = ExtResource("2")
 title = "Погасить вторую вышку"
-text = "Одна вышка замолчала, и остальные загудели громче. Они слышат друг друга."
-hint = "там, где кончается цвет"
+text = "Одна вышка замолчала, и остальные загудели громче. Они слышат друг друга. И ждут."
+hint = "там холодно, и солнце не греет"
 kind = 12
 count = 2
 reward_gold = 80
 reward_xp = 120
 
-[sub_resource type="Resource" id="s10"]
+[sub_resource type="Resource" id="s12"]
 script = ExtResource("2")
 chapter = "Кто не спит"
 title = "Дойти до соседней деревни"
@@ -91,35 +108,63 @@ kind = 7
 target = "village"
 reward_xp = 40
 
-[sub_resource type="Resource" id="s11"]
+[sub_resource type="Resource" id="s13"]
+script = ExtResource("2")
+title = "Разнести вести"
+text = "Люди с той стороны просят об одном: пусть дома знают, что они живы."
+hint = "на почте всегда что-то ждёт"
+kind = 11
+count = 2
+reward_gold = 60
+reward_xp = 80
+
+[sub_resource type="Resource" id="s14"]
 script = ExtResource("2")
 title = "Погасить третью вышку"
-text = "Осталась последняя из тех, что видно с холмов. От неё провода уходят к башне."
-hint = "там, где кончается цвет"
+text = "Она стоит там, где раньше пели копи. Под землёй кто-то всё ещё пытается подпевать."
+hint = "высоко, в стороне от дорог"
 kind = 12
 count = 3
 reward_gold = 120
 reward_xp = 200
 
-[sub_resource type="Resource" id="s12"]
+[sub_resource type="Resource" id="s15"]
 script = ExtResource("2")
-title = "Прийти туда, где сходятся провода"
-text = "Старую башню когда-то строил волшебник. Теперь в её окнах тот же розовый свет."
-hint = "башня за дальними землями"
+chapter = "Сердце гула"
+title = "Поговорить: {miner}"
+text = "В копях нашли провода толщиной в руку. Все уходят в одну сторону. {miner} знает, что так тянут жилу к сердцу."
+target = "miner"
+reward_xp = 20
+
+[sub_resource type="Resource" id="s16"]
+script = ExtResource("2")
+title = "Гасить вышки, пока Сердце не ослабнет"
+text = "Вышки кормят Сердце, а оно кормит их. Каждая замолчавшая отнимает у него силу."
+hint = "можно идти и сразу. Но оно ещё сильное"
+kind = 12
+count = 6
+reward_gold = 250
+reward_xp = 300
+
+[sub_resource type="Resource" id="s17"]
+script = ExtResource("2")
+title = "Увидеть Сердце"
+text = "Там, куда сходятся провода, над самым краем земли висит розовая звезда."
+hint = "на краю, куда ведут чужие дороги"
 kind = 7
-target = "wtower"
+target = "heart"
 reward_gold = 100
 reward_xp = 150
 
-[sub_resource type="Resource" id="s13"]
+[sub_resource type="Resource" id="s18"]
 script = ExtResource("2")
-title = "Разбудить башню"
-text = "Дверь не заперта. Внутри гудит, и в этом гуле слышен чей-то смех, который забрали и не вернули."
-hint = "до самого верха"
-kind = 6
-target = "wizard"
-reward_gold = 300
-reward_xp = 400
+title = "Отпустить Сердце"
+text = "Это тоже кристалл. Самый старый. Он помнит каждую радость, которую через него прогнали."
+hint = "разорвать жилы, потом открыть замок"
+kind = 12
+target = "04_serdce"
+reward_gold = 400
+reward_xp = 500
 
 [sub_resource type="Resource" id="n_hunter"]
 script = ExtResource("3")
@@ -131,7 +176,7 @@ gives = Array[String](["free", "deliver"])
 [sub_resource type="Resource" id="n_herbalist"]
 script = ExtResource("3")
 role = "herbalist"
-hello = "Тем, кто вернулся из-под вышек, снятся провода. Я варю им отвар, чтобы снилась трава."
+hello = "Тем, кто вернулся из-под вышек, снятся провода. Я варю им отвар, чтобы снилась трава. Не ходи туда налегке."
 hello_free = "С фермы пришли двое. Один улыбнулся, глядя на фиалки. Нужно ещё."
 gives = Array[String](["deliver", "gather"])
 
@@ -161,7 +206,7 @@ hello_free = "Сегодня в таверне пели. Впервые с те�
 
 [resource]
 script = ExtResource("1")
-steps = Array[ExtResource("2")]([SubResource("s01"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13")])
+steps = Array[ExtResource("2")]([SubResource("s01"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s15"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
 done_text = "Поля Грёз снова снятся людям. Гул стих, но дороги длинные, и на каждой кто-то ждёт."
 npcs = Array[ExtResource("3")]([SubResource("n_hunter"), SubResource("n_herbalist"), SubResource("n_miner"), SubResource("n_smith"), SubResource("n_merchant"), SubResource("n_keeper")])
 say_done = "По глазам вижу, всё получилось. Рассказывай."
