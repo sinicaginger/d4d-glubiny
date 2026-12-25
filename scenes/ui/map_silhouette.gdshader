@@ -1,6 +1,6 @@
 // Карта-силуэт (game_config map_style = «Силуэт суши»): суша с рельефом и белой обводкой прямо поверх игры.
 // Стили (game_config map_style): силуэт, акварель, чернила, пергамент, тёмная MMO — общая основа, разная раскраска.
-// TEXTURE: rgb — цвет земли клетки. mask_tex: r — суша (не вода), g — дорога, b — открыто, a — высота (0..1).
+// TEXTURE: rgb — цвет земли клетки, a — расстояние до океана (0.5 — линия берега, см. coast_range). mask_tex: r — суша (не вода), g — дорога, b — открыто, a — высота (0..1).
 // Данные — по клетке мира; гладкость даёт бикубическая выборка, мелкие детали (кроны леса, скалы, зерно)
 // дорисовывает шум прямо в шейдере, поэтому при любом масштабе карта не мыльная и без ступенек.
 shader_type canvas_item;
@@ -14,6 +14,9 @@ uniform float px = 4.0;                        // пикселей экрана 
 uniform float bright = 0.75;
 uniform float outline = 1.5;
 uniform vec4 outline_col : source_color = vec4(1.0, 1.0, 1.0, 0.95);
+uniform float coast_px = 0.0;                  // контур всей суши поверх тумана войны: толщина, пикселей (0 — нет)
+uniform vec4 coast_col : source_color = vec4(1.0, 1.0, 1.0, 0.95);
+uniform float coast_range = 16.0;              // сколько клеток от берега помещается в альфу TEXTURE в каждую сторону
 uniform float ragged = 0.5;
 uniform float alpha = 0.92;
 uniform float detail = 1.0;                    // мелкие детали (кроны, скалы, зерно)
@@ -174,6 +177,19 @@ void fragment() {
 	if (style == 5) { col += road_edge * smoothstep(0.12, 0.34, r) * (1.0 - re) * 0.25 * m.b; }   // свечение у дорог
 	vec3 outc = mix(col, outline_col.rgb, ol);
 	a = max(a, ol * outline_col.a);
+	if (coast_px > 0.0) {
+		// до края суши в пикселях экрана: берег океана или рваный край мира — что ближе; линия одной толщины при любом масштабе
+		float sea = (texture(TEXTURE, uv).a - 0.5) * 2.0 * coast_range + (fbm(cp * 0.9) - 0.5) * 0.5;
+		float rim = ed - n * ragged * 0.26 - 0.0075;
+		float far = min(sea * px, rim / max(length(vec2(dFdx(rim), dFdy(rim))), 1e-6));
+		float line = 1.0 - smoothstep(coast_px * 0.5 - 0.5, coast_px * 0.5 + 0.5, abs(far));
+		float halo = (1.0 - smoothstep(coast_px * 0.5, coast_px * 0.5 + 2.5, abs(far))) * 0.35 * coast_col.a;   // тень, чтобы белое читалось на светлом
+		float la = line * coast_col.a;
+		outc = mix(outc, vec3(0.0), halo * (1.0 - inside));
+		a = max(a, halo);
+		outc = mix(outc, coast_col.rgb, la);
+		a = max(a, la);
+	}
 	if (round > 0.5) {
 		vec2 lc = (uv - reg.xy) / reg.zw - 0.5;
 		a *= 1.0 - smoothstep(0.5 - max(round_soft, 0.004), 0.5, length(lc));
