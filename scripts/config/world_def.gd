@@ -62,8 +62,8 @@ extends Resource
 @export_range(3.0, 10.0, 0.5) var mountain_road_width := 5.5    ## ширина полки, вырубленной в склоне, м
 
 @export_group("Вода")
+## Цвет, рябь, пена и отражения озёр и океана — в отдельном файле config/water.tres
 @export_range(-10.0, 10.0, 0.25) var water_level := -2.5   ## ниже этой высоты — озёра
-@export var water_color := Color(0.15, 0.45, 0.85)
 @export var sand_color := Color(0.93, 0.82, 0.5)          ## берег: земля на 0.6 м выше воды и ниже
 @export_range(0.0, 3.0, 0.1) var beach_height := 0.6
 
@@ -81,17 +81,6 @@ extends Resource
 @export var beach_snow := true                            ## где к берегу выходит холодный биом, берег остаётся его: снег без пальм
 @export var beach_calm := true                            ## на пляже нет стай, лагерей и других мест: только берег (снято — всё как на лугах)
 @export var ocean_text := "Дальше только океан."          ## что говорит герой у самого края мира (пусто — молчит)
-
-@export_subgroup("Вид океана")
-@export var ocean_shallow := Color(0.3, 0.9, 0.82)      ## вода у берега
-@export var ocean_color := Color(0.03, 0.34, 0.6)        ## вода на глубине
-@export_range(0.0, 2.0, 0.05) var ocean_waves := 0.7      ## рябь: 0 — зеркало
-@export_range(2.0, 60.0, 1.0) var ocean_wave_size := 14.0 ## размер волн, м
-@export_range(0.0, 3.0, 0.05) var ocean_speed := 1.0      ## скорость волн и прибоя
-@export_range(0.0, 1.0, 0.05) var ocean_foam := 0.8       ## пена у берега
-@export var ocean_foam_color := Color(0.96, 0.99, 1.0)
-@export_range(0.0, 1.0, 0.05) var ocean_haze := 0.7       ## дымка на дальней воде: 1 — океан тает в тумане, 0 — синий до самого горизонта
-@export_range(0.0, 12.0, 0.5) var ocean_surf := 4.0       ## на сколько метров волна отступает от берега и набегает обратно
 
 @export_group("Биомы и земли")
 ## БИОМЫ — файлы config/surface_biomes/*.tres: один биом — один файл, цвета, рельеф, деревья, климат и атмосфера только там.

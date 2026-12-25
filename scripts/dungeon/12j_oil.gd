@@ -341,6 +341,8 @@ func _oil_water(p: Dictionary) -> void:
 	m.set_shader_parameter("shore", d.water_shore)
 	m.set_shader_parameter("oil", d.oil)
 	m.set_shader_parameter("rainbow", d.rainbow)
+	m.set_shader_parameter("depth_m", d.depth)
+	_water_add(m)   # отмытая вода — как во всех озёрах (config/water.tres)
 	mi.material_override = m
 	world_root.add_child(mi)
 
