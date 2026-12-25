@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 enemy = "frostbride"
 biomes = Array[String](["snow"])
 first = 10.0

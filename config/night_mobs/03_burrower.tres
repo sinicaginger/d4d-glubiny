@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 enemy = "burrower"
 biomes = Array[String](["desert"])
 max_alive = 2

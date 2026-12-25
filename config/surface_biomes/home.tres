@@ -10,7 +10,7 @@
 [resource]
 script = ExtResource("1")
 id = "home"
-title = "Родные луга"
+title = "Поля грёз"
 beach_color = Color(1, 0.7126534, 0.2117647, 1)
 air = 0.6
 air_color = Color(1, 1, 1, 0.9019608)
@@ -19,6 +19,9 @@ air_fall = 1.1
 air_wind = 2.5
 terrace = 3.0
 max_step = 7.0
+field_mobs = Array[String](["slime", "slime"])
 trees = Array[ExtResource("2")]([ExtResource("t0")])
 rocks = Array[ExtResource("3")]([ExtResource("r0")])
 cliff_tex = ExtResource("1_oklcj")
+cliff_size = 2.6
+cliff_stretch = 0.65

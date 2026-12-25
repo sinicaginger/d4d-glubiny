@@ -6,5 +6,8 @@
 
 [resource]
 script = ExtResource("1_def")
+fire_bright = 2.0
+smoke_height = 12.5
+smoke_dense_far = 0.13
 flame_tex = ExtResource("2_flame")
 smoke_tex = ExtResource("3_smoke")

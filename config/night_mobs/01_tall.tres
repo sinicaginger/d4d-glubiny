@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 enemy = "tall"
 biomes = Array[String](["home", "trakt", "wilds", "wizard"])
 first = 12.0
