@@ -404,6 +404,49 @@ func set_needs(items: Array) -> void:
 		_nbox.add_child(row)
 	_ntw.tween_property(_nbox, "modulate:a", 1.0, 0.8)
 
+## Время, биом и место — одна строка вверху экрана (узел создаётся сам). Пустые части пропускаются.
+## side: 0 — по центру, 1 — слева от мини-карты шириной map_w. Полоска босса при строке по центру съезжает ниже
+var _pl: Label = null
+var _boss_top := -1.0
+func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Color) -> void:
+	if _boss_top < 0.0:
+		_boss_top = %Boss.offset_top
+	var text := ""
+	for p in parts:
+		if p != "":
+			text += ("   ·   " if text != "" else "") + p
+	if _pl == null:
+		if text == "":
+			return
+		_pl = Label.new()
+		_pl.name = "Place"
+		_pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pl.anchor_right = 1.0
+		_pl.offset_top = 10.0
+		var f := load("res://scenes/ui/fonts/CormorantGaramond-Bold.ttf") as Font
+		if f != null and get_theme_default_font() != ThemeDB.fallback_font:
+			_pl.add_theme_font_override("font", f)
+		_pl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		_pl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
+		_pl.add_theme_constant_override("outline_size", 4)
+		add_child(_pl)
+	if _pl.text != text:
+		_pl.text = text
+	_pl.visible = text != ""
+	if not _pl.has_theme_font_size_override("font_size") or _pl.get_theme_font_size("font_size") != px:
+		_pl.add_theme_font_size_override("font_size", px)
+	if _pl.get_theme_color("font_color") != col:
+		_pl.add_theme_color_override("font_color", col)
+	_pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+	_pl.offset_right = 0.0 if side == 0 else -map_w - 34.0
+	var down := place_height()
+	%Boss.offset_bottom += _boss_top + down - %Boss.offset_top
+	%Boss.offset_top = _boss_top + down
+
+## сколько места сверху по центру заняла строка (0 — её там нет)
+func place_height() -> float:
+	return _pl.get_minimum_size().y if _pl != null and _pl.visible and _pl.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0
+
 func set_banner(text: String, alpha: float) -> void:
 	%Banner.text = text
 	%Banner.modulate.a = clampf(alpha, 0.0, 1.0)
@@ -426,6 +469,8 @@ func set_play_visible(on: bool) -> void:
 	%Bars.visible = on
 	%Crosshair.visible = on
 	%Bottom.visible = on
+	if _pl != null and not on:
+		_pl.visible = false
 	var lg := get_node_or_null("%Log")
 	if lg != null:
 		lg.visible = on and not log_full_open()

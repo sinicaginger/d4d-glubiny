@@ -55,6 +55,7 @@ const SWITCHES := [
 	["Сказка вокруг деревни, м", W, "tale_home"], ["Мостки на тропах", W, "foot_bridges"],
 	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
+	["Экран"], ["Время, биом и место наверху", GC, "place_on"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {

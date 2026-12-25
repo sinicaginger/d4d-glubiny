@@ -472,6 +472,18 @@ extends Resource
 @export var show_hotbar := false                  ## ряд из 10 слотов внизу экрана (клавиши из hotbar_keys работают всегда)
 @export var inv_live := false   ## инвентарь не ставит игру на паузу (как в WoW): мир и враги идут, герой ходит на WASD, окна таскаются за заголовок
 
+@export_subgroup("Время, биом и место наверху")
+## строка вверху экрана, как в Cube World: который час, какой вокруг биом и где ты (деревня, пещера, заправка, озеро…).
+## Места зовутся так же, как на карте. Прячется вместе со всем интерфейсом (key_hide_ui)
+@export var place_on := true
+@export var place_time := true                    ## писать время
+@export var place_biome := true                   ## писать биом (название — title в config/surface_biomes)
+@export var place_where := true                   ## писать место; рядом ничего нет — название земли, если оно не такое же, как у биома
+@export_range(1, 60, 1) var place_minutes := 10   ## часы идут шагами по столько минут (1 — каждую минуту)
+@export_enum("По центру", "Слева от мини-карты") var place_side := 0
+@export_range(12, 48, 1) var place_size := 24     ## размер букв, px
+@export var place_color := Color(1.0, 0.97, 0.88)
+
 @export_subgroup("Журнал слева внизу")
 @export_range(1, 12) var log_lines := 5           ## сколько строк лога видно слева внизу
 @export_range(0.0, 60.0, 0.5) var log_time := 8.0 ## через сколько секунд строка лога гаснет (0 — не гаснет, уходит только вверх)
