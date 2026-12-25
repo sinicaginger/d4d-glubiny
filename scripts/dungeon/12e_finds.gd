@@ -494,7 +494,7 @@ func _find_enemy_down(e: Dictionary) -> void:
 # ── привал странника ──
 func _find_camp(f: Dictionary, rng: RandomNumberGenerator) -> void:
 	var p: Vector3 = f["pos"]
-	_light_node("fire", p)   # тот же костёр, что складывает герой: у него можно отдохнуть
+	_light_node("fire", p, (f["def"] as FindDef).beacon != 1)   # тот же костёр, что складывает герой: у него можно отдохнуть
 	var a := rng.randf() * TAU
 	var tp := p + Vector3(cos(a), 0, sin(a)) * 2.4
 	tp.y = _surf_h(tp)
@@ -711,56 +711,8 @@ func _find_beacon(f: Dictionary) -> void:
 		return
 	var root: Node3D = f["node"]
 	if d.beacon == 1:
-		# дым: кубики поднимаются и расплываются, картинка — «стоп-моушн», как остальные движения
-		var ps := GPUParticles3D.new()
-		var pm := ParticleProcessMaterial.new()
-		pm.direction = Vector3(0.12, 1, 0.05)
-		pm.spread = 7.0
-		pm.gravity = Vector3.ZERO
-		var life := 12.0
-		pm.initial_velocity_min = d.beacon_height / life * 0.7
-		pm.initial_velocity_max = d.beacon_height / life
-		pm.scale_min = 0.55
-		pm.scale_max = 1.3
-		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-		pm.emission_sphere_radius = 0.35
-		var sc := Curve.new()
-		sc.max_value = 3.2
-		sc.add_point(Vector2(0, 0.45))
-		sc.add_point(Vector2(1, 3.2))
-		var sct := CurveTexture.new()
-		sct.curve = sc
-		pm.scale_curve = sct
-		var g := Gradient.new()
-		g.set_color(0, Color(0.62, 0.62, 0.64, 0.7))   # у костра гуще и темнее, наверху светлеет и тает
-		g.set_color(1, Color(1, 1, 1, 0.0))
-		var gt := GradientTexture1D.new()
-		gt.gradient = g
-		pm.color_ramp = gt
-		ps.process_material = pm
-		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * 0.9
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.vertex_color_use_as_albedo = true
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var sc0 := d.color.lerp(Color(0.95, 0.97, 1.0), 0.75) if d.kind == 6 else d.color   # над водой не дым, а пар
-		m.albedo_color = sc0
-		m.disable_fog = true
-		bm.material = m
-		_find_mats.append([m, sc0])
-		ps.draw_pass_1 = bm
-		ps.amount = 64
-		ps.lifetime = life
-		ps.preprocess = life
-		ps.randomness = 0.6
-		ps.fixed_fps = CFG.anim_fps if CFG.anim_fps > 0 else 30
-		ps.interpolate = false
-		ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ps.visibility_aabb = AABB(Vector3(-15, 0, -15), Vector3(30, d.beacon_height + 6.0, 30))
-		ps.position.y = 1.0
-		root.add_child(ps)
-		f["beacon"] = ps
+		var col := d.color.lerp(Color(0.95, 0.97, 1.0), 0.75) if d.kind == 6 else d.color   # над водой не дым, а пар
+		f["beacon"] = _smoke_add(root, d.beacon_height, col, d.kind == 3, _find_smoke_cubes.bind(d.beacon_height, col))
 		return
 	var mi := MeshInstance3D.new()
 	var bx := BoxMesh.new()
@@ -776,6 +728,56 @@ func _find_beacon(f: Dictionary) -> void:
 	mi.position.y = d.beacon_height * 0.5
 	root.add_child(mi)
 	f["beacon"] = mi
+
+# дым из кубиков: config/fire.tres без галочки smoke
+func _find_smoke_cubes(high: float, col: Color) -> GPUParticles3D:
+	# кубики поднимаются и расплываются, картинка — «стоп-моушн», как остальные движения
+	var ps := GPUParticles3D.new()
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.12, 1, 0.05)
+	pm.spread = 7.0
+	pm.gravity = Vector3.ZERO
+	var life := 12.0
+	pm.initial_velocity_min = high / life * 0.7
+	pm.initial_velocity_max = high / life
+	pm.scale_min = 0.55
+	pm.scale_max = 1.3
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.35
+	var sc := Curve.new()
+	sc.max_value = 3.2
+	sc.add_point(Vector2(0, 0.45))
+	sc.add_point(Vector2(1, 3.2))
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	pm.scale_curve = sct
+	var g := Gradient.new()
+	g.set_color(0, Color(0.62, 0.62, 0.64, 0.7))   # у костра гуще и темнее, наверху светлеет и тает
+	g.set_color(1, Color(1, 1, 1, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	ps.process_material = pm
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE * 0.9
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col
+	m.disable_fog = true
+	bm.material = m
+	_find_mats.append([m, col])
+	ps.draw_pass_1 = bm
+	ps.amount = 64
+	ps.lifetime = life
+	ps.preprocess = life
+	ps.randomness = 0.6
+	ps.fixed_fps = CFG.anim_fps if CFG.anim_fps > 0 else 30
+	ps.interpolate = false
+	ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ps.visibility_aabb = AABB(Vector3(-15, 0, -15), Vector3(30, high + 6.0, 30))
+	return ps
 
 static var _beam_sh: Shader
 func _beam_shader() -> Shader:
