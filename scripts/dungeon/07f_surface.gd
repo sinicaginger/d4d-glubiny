@@ -187,34 +187,191 @@ func _surf_h(p: Vector3) -> float:
 # ───── ВЕРНУТЬСЯ НАВЕРХ БЫСТРЕЕ ─────
 # Надмир собирается заново при каждом выходе из пещеры и после смерти. Самое долгое — рельеф, поиск мест под пещеры и дороги —
 # у того же мира выходит одинаковым, поэтому первый раз результат запоминается. Поменялся config — память стирается (_hot_tick).
+# То же лежит и на диске (scripts/common/world_cache.gd), поэтому вход в уже созданный мир ничего из этого не считает.
 # Новая переменная, которую заполняет _gen_surface_map или _surf_roads, должна попасть в этот список
 const STAGE_VARS := {
 	"land": ["surf_hm", "surf_hn", "_zone_cache", "_land_noise", "_jmap", "grid", "ceil_h", "cave_map", "corr_map", "pool_map", "feats", "floor_h",
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
-		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "glades", "peaks", "glade_k", "link_way"],
-	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
+		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way"],
+	"reach": ["surf_reach"],
+	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "_hw_map", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
-		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h"],
+		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h", "_sw_from"],
 }
 var _stages := {}
 var _stage_key: Array = []
+var _stage_new := false    # посчитано что-то, чего на диске нет
+var _stage_disk := {}      # этап → что было на входе, когда его считали: прочитано с диска и ещё не сверено
 
 func _stage_copy(v: Variant) -> Variant:
 	return v if v is Object or not (v is Dictionary or typeof(v) >= TYPE_ARRAY) else v.duplicate()
 
 func _stage(id: String, make: Callable) -> void:
+	_stage_check(id)
 	var st: Dictionary = _stages.get(id, {})
 	if st.is_empty():
+		_stages[id + "_in"] = _stage_input(id)
 		make.call()
 		for k: String in STAGE_VARS[id]:
 			st[k] = _stage_copy(get(k))
 		_stages[id] = st
 		_stages[id + "_rng"] = [gen_rng.state, _stage_rng().state]
+		_stage_new = true
 		return
 	for k: String in STAGE_VARS[id]:
 		set(k, _stage_copy(st[k]))
 	gen_rng.state = _stages[id + "_rng"][0]
 	_stage_rng().state = _stages[id + "_rng"][1]
+
+# ── на диске ──
+
+# свой ли это мир игрока: фон меню, создание героя и проба биома на диск не пишутся
+func _stage_slot() -> String:
+	return "" if Game.nature_only() or Game.create_backdrop or Game.hero_only or try_biome != null else Game.world_slot
+
+# Скрипты, от которых рельеф, пещеры и дороги не зависят: их правка счёт не отменяет. Остальные 07* — отменяет:
+# после обновления игры, где менялась постройка мира, первый вход снова долгий
+const STAGE_SKIP := ["07b", "07c", "07d", "07e", "07f3", "07f4", "07f7", "07g", "07h_real"]
+
+# отпечаток всего, из чего считаются этапы: настройки, скрипты постройки, версия Godot
+func _stage_print() -> String:
+	var wd := _wdef().duplicate() as WorldDef
+	wd.story = null   # тексты; на что сюжет влияет, видно по входу этапов (_stage_input)
+	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + _stage_sig(wd)
+	for dir: String in ["res://config/surface_biomes", "res://config/zones", "res://config/roads"]:
+		for pth: String in Game._list_res(dir):
+			out += pth + _stage_sig(load(pth))
+	if ResourceLoader.exists("res://config/skyway.tres"):
+		out += _stage_sig(load("res://config/skyway.tres"))
+	var fs := Array(DirAccess.get_files_at("res://scripts/dungeon"))
+	fs.sort()
+	for f: String in fs:
+		if f.get_extension() in ["gd", "gdc"] and (f.begins_with("07") or f.begins_with("12b2")) and not STAGE_SKIP.any(func(p: String) -> bool: return f.begins_with(p)):
+			out += FileAccess.get_md5("res://scripts/dungeon/" + f)
+	for f: String in ["world_def", "zone_def", "surface_biome_def", "road_def", "skyway_def"]:
+		for e: String in [".gd", ".gdc"]:
+			if FileAccess.file_exists("res://scripts/config/" + f + e):
+				out += FileAccess.get_md5("res://scripts/config/" + f + e)
+	return out.md5_text()
+
+# как _hot_sig, но вложенный файл (картинка, порода дерева, враг) — только именем: на рельеф и дороги он не влияет,
+# а биомы и земли, которые влияют, перебираются в _stage_print сами
+func _stage_sig(v: Variant) -> String:
+	if v is Array:
+		return "[" + ";".join(v.map(_stage_sig)) + "]"
+	if not (v is Resource):
+		return str(v)
+	var r := v as Resource
+	var out := r.resource_path + "{"
+	for p: Dictionary in r.get_property_list():
+		var nm := String(p["name"])
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" \
+				or nm.begins_with("resource_") or (r is SurfaceBiomeDef and SurfaceBiomeDef.sky_field(nm)):
+			continue
+		var x: Variant = r.get(nm)
+		if x is Resource and (x as Resource).resource_path.begins_with("res://") and not (x as Resource).resource_path.contains("::"):
+			out += nm + "=" + (x as Resource).resource_path + ";"
+		elif x is Array:
+			out += nm + "=" + str(x.map(func(e: Variant) -> String: return (e as Resource).resource_path if e is Resource and not (e as Resource).resource_path.contains("::") and (e as Resource).resource_path != "" else _stage_sig(e))) + ";"
+		else:
+			out += nm + "=" + _stage_sig(x) + ";"
+	return out + "}"
+
+# С чем этап начинает: всё, что до него сделали деревни, башня, Сердце и пещеры. На диске посчитано с другим — считаем заново
+func _stage_input(id: String) -> int:
+	if _stage_slot() == "" or id == "land" or id == "reach":
+		return 0
+	var o: Array = [gen_rng.state, floor_h, pool_map, surf_props, tower_cell, tower_gate, get("final_cell")]
+	for v: Dictionary in surf_villages:
+		o.append(v["cell"])
+	if id == "caves":
+		for l: LocationDef in Game.locations():
+			o.append([l.resource_path, l.tier])
+	else:
+		o.append_array([surf_hm, _surf_cut])
+	var parts := o.map(func(v: Variant) -> int: return hash(v))
+	return hash(parts)
+
+# первое обращение к этапу с диска: на том ли входе он посчитан
+func _stage_check(id: String) -> void:
+	if _stage_disk.has(id):
+		if int(_stage_disk[id]) != _stage_input(id):
+			_stages.erase(id)
+		_stage_disk.erase(id)
+
+func _stage_pack(v: Variant) -> Variant:
+	if v is FastNoiseLite:
+		var o := {}
+		for p: Dictionary in (v as Object).get_property_list():
+			if int(p["usage"]) & PROPERTY_USAGE_STORAGE and not String(p["name"]).begins_with("resource_") and p["name"] != "script":
+				o[p["name"]] = v.get(p["name"])
+		return {"@noise": o}
+	if v is Resource:
+		return {"@file": (v as Resource).resource_path}
+	if v is Array and v.any(func(x: Variant) -> bool: return x is Object):
+		return {"@list": v.map(_stage_pack)}
+	# вложенное мир потом меняет: в запись идёт то, что есть сейчас
+	return v.duplicate(true) if v is Array or v is Dictionary else v
+
+func _stage_unpack(v: Variant, was: Variant) -> Variant:
+	if not (v is Dictionary):
+		if v is Array and was is Array and (was as Array).is_typed():
+			return Array(v, (was as Array).get_typed_builtin(), (was as Array).get_typed_class_name(), (was as Array).get_typed_script())
+		return v
+	if v.has("@noise"):
+		var n := FastNoiseLite.new()
+		for k: String in v["@noise"]:
+			n.set(k, v["@noise"][k])
+		return n
+	if v.has("@file"):
+		return load(v["@file"])
+	if v.has("@list"):
+		return _stage_unpack(v["@list"].map(func(x: Variant) -> Variant: return _stage_unpack(x, null)), was)
+	return v
+
+# прочитать этапы своего мира, если в памяти их нет
+func _stage_fetch() -> void:
+	var slot := _stage_slot()
+	if slot == "" or _stages_ready():
+		return
+	var d := WorldCache.read(slot, _stage_print())
+	if d.is_empty():
+		return
+	_stage_key = _stage_skey()
+	_stages = {}
+	for id: String in STAGE_VARS:
+		_stages[id + "_rng"] = d[id + "_rng"]
+		var st := {}
+		for k: String in STAGE_VARS[id]:
+			st[k] = _stage_unpack(WorldCache.patch(d["land"]["surf_hm"], d[id][k]) if id == "roads" and k == "surf_hm" else d[id][k], get(k))
+		_stages[id] = st
+	var spots: Array = []
+	for k: Array in d["caves"][0]:
+		spots.append([k[0], k[1], _stage_unpack(k[2], null), k[3]])
+	_stages["caves"] = [spots, d["caves"][1], d["caves"][2]]
+	_stage_disk = {"caves": d["caves_in"], "roads": d["roads_in"]}
+	_stages["caves_in"] = d["caves_in"]
+	_stages["roads_in"] = d["roads_in"]
+
+# всё посчитано — записать, чтобы в следующий раз не считать
+func _stage_store() -> void:
+	var slot := _stage_slot()
+	if not _stage_new or slot == "" or not _stages.has("caves"):
+		return
+	_stage_new = false
+	var d := {}
+	for k: String in ["caves_in", "roads_in"]:
+		d[k] = _stages[k]
+	for id: String in STAGE_VARS:
+		d[id + "_rng"] = _stages[id + "_rng"]
+		d[id] = {}
+		for k: String in STAGE_VARS[id]:
+			d[id][k] = _stage_pack(_stages[id][k])
+	var spots: Array = []
+	for k: Array in _stages["caves"][0]:
+		spots.append([k[0], k[1], _stage_pack(k[2]), k[3]])
+	d["caves"] = [spots, _stages["caves"][1], _stages["caves"][2]]
+	WorldCache.write(slot, _stage_print(), d)
 
 func _stage_skey() -> Array:
 	var side := _wdef().size_cells
@@ -289,13 +446,16 @@ func _build_surface() -> void:
 	if skey != _stage_key:
 		_stage_key = skey
 		_stages = {}
+		_stage_disk = {}
+	_stage_fetch()
+	surf_road = PackedByteArray()   # и дороги тоже: иначе после пещеры Сердце и вышки искали бы место в обход старых дорог и переезжали
 	surf_caves.clear()   # входы прошлой постройки: _gen_surface_map чистит их сам, но в этот раз его может и не быть
 	Loading.step("land")
 	await _breath()
 	_stage("land", _gen_surface_map)
 	Loading.step("reach")
 	await _breath()
-	_surf_reach_fill()
+	_stage("reach", _surf_reach_fill)
 	explored = PackedByteArray()
 	explored.resize(n)
 	# карта: открыта там, где герой уже был (surf_seen хранится в герое); туман выкл — вся сразу
@@ -340,7 +500,10 @@ func _build_surface() -> void:
 		_surf_cave_entrances()
 		Loading.step("roads")
 		await _breath()
-		_stage("roads", _surf_roads)
+		_stage("roads", func() -> void:
+			_surf_roads()
+			_highway_dist(village_cell))   # и карту «сколько до шоссе»: она считается по первому вопросу
+		_stage_store()
 		_sw_under(true)
 		Loading.step("stations")
 		await _breath()
@@ -3368,6 +3531,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	var oy := orb_yaw
 	var t0 := Time.get_ticks_msec()
 	_stages = {}   # запомненный рельеф и дороги — от старых настроек
+	_stage_disk = {}
 	_surf_look_reset()
 	_build_floor()
 	hot_secs = float(Time.get_ticks_msec() - t0) / 1000.0
@@ -3719,19 +3883,87 @@ func _f_candle(p: Vector3) -> void:
 	_vox_box(p + Vector3(-0.025, 0.16, -0.025), p + Vector3(0.025, 0.22, 0.025), Color(1.0, 0.8, 0.3))
 	_light_at(p + Vector3(0, 0.35, 0), Color(1.0, 0.72, 0.4), 1.4, 5.5)
 
-# человечек из кубиков (хозяйка таверны); смотрит по −dir
-func _f_person(p: Vector3, face: Vector3, cloth: Color, hair: Color) -> void:
-	var side := Vector3(-face.z, 0, face.x)
-	var skin := Color(0.93, 0.78, 0.65)
-	_rl_as("plain")   # жители остаются из кубиков
-	_vox_box(p + Vector3(-0.2, 0, -0.2), p + Vector3(0.2, 0.85, 0.2), cloth.darkened(0.3))
-	_vox_box(p + Vector3(-0.24, 0.85, -0.18), p + Vector3(0.24, 1.45, 0.18), cloth)
-	_vox_box(p + face * 0.19 + Vector3(-0.17, 0.9, -0.17) * (side.abs() + Vector3(0, 1, 0)) - face.abs() * 0.0, p + face * 0.2 + Vector3(0.17, 1.35, 0.17) * (side.abs() + Vector3(0, 1, 0)), Color(0.95, 0.93, 0.88))   # фартук
-	_vox_box(p + Vector3(-0.15, 1.45, -0.15), p + Vector3(0.15, 1.75, 0.15), skin)
-	_vox_box(p + Vector3(-0.17, 1.68, -0.17), p + Vector3(0.17, 1.82, 0.17), hair)
-	_vox_box(p - face * 0.17 + Vector3(-0.17, 1.3, -0.17) * (side.abs() + Vector3(0, 1, 0)), p - face * 0.12 + Vector3(0.17, 1.78, 0.17) * (side.abs() + Vector3(0, 1, 0)), hair)   # коса сзади
-	_rl_as()
-	_static_box(p + Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.5))
+# Человек в мире, который не числится жителем (villagers): смотритель почты и приюта, староста, странник, встречающий, механик.
+# Собирается тем же генератором, что герой и жители (_npc_look → HeroVox): своё лицо, причёска, одежда, стоит на своих ногах.
+# Возвращает узел со всем, что к нему относится, вместе с твёрдым телом: убрать узел — убрать человека.
+# gender: 0 — случайно, 1 — мужчина, 2 — женщина. o: look — своя внешность (HeroLookDef), pack — с рюкзаком, hair — цвет волос
+var people: Array = []   # {node, body, look, pos, face, female, model}: фигура собирается, когда герой недалеко (_people_near), дальше — её нет
+
+func _f_person(p: Vector3, face: Vector3, cloth: Color, gender := 0, o := {}) -> Node3D:
+	var root := Node3D.new()
+	root.position = p
+	world_root.add_child(root)
+	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
+	body.reparent(root)
+	var rng := RandomNumberGenerator.new()   # свой, от места: один и тот же человек при каждом входе, и мир вокруг не сдвигается
+	rng.seed = hash([Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0)), int(surf_loc.get("seed", 1)), "person"])
+	var coin := rng.randf() < 0.5
+	var female := gender == 2 or (gender == 0 and coin)
+	var look := _npc_look(rng, female, cloth)
+	if look != null:
+		look.backpack = bool(o.get("pack", false))
+		look.bedroll = look.backpack
+		if o.has("hair"):
+			look.hair = o["hair"]
+	if o.get("look") != null:
+		look = o["look"]
+	_person_add(root, body, look, face, female)
+	return root
+
+func _person_add(root: Node3D, body: StaticBody3D, look: HeroLookDef, face: Vector3, female: bool) -> void:
+	people.append({"node": root, "body": body, "look": look, "pos": root.position, "face": face, "female": female, "model": null})
+	_person_t = 0.0
+
+# На двух километрах таких людей больше сотни, и каждый — скелет и шестнадцать деталей. Держим собранными только тех, кто рядом:
+# дальше people_far их всё равно не видно
+var _person_t := 0.0
+var _people_live: Array = []   # те из people, у кого сейчас есть фигура
+
+func _people_near(delta: float) -> void:
+	_person_t -= delta
+	if _person_t > 0.0:
+		return
+	_person_t = 0.25
+	var far := _wdef().people_far if _wdef().people_far > 0.0 else 300.0
+	var pp := player.global_position
+	var next: Dictionary = {}
+	var nd := far + 10.0
+	for i in range(people.size() - 1, -1, -1):
+		var h: Dictionary = people[i]
+		if not is_instance_valid(h["node"]):   # убрали вместе с местом (встречающий, механик)
+			people.remove_at(i)
+			_people_live = people.filter(func(o: Dictionary) -> bool: return o["model"] != null)
+			continue
+		var dist := pp.distance_to(h["pos"])
+		if h["model"] != null:
+			if dist > far + 40.0:
+				(h["model"] as Node3D).queue_free()
+				h["model"] = null
+				_people_live = people.filter(func(o: Dictionary) -> bool: return o["model"] != null)
+		elif dist < nd:   # по одному за раз, ближние вперёд: сборка не должна дёргать кадр
+			nd = dist
+			next = h
+	if not next.is_empty():
+		_person_build(next)
+		_person_t = 0.05
+
+# фигура со скелетом: рост и «стоп-моушн» как у героя
+func _person_build(h: Dictionary) -> void:
+	if not ResourceLoader.exists("res://models/hero_rig.tscn"):
+		return
+	var model := (load("res://models/hero_rig.tscn") as PackedScene).instantiate() as Node3D
+	(h["node"] as Node3D).add_child(model)
+	model.scale = Vector3.ONE * CFG.hero_model_scale
+	model.set("anim_fps", float(CFG.anim_fps))
+	var face: Vector3 = h["face"]
+	model.rotation.y = atan2(face.x, face.z) + (0.0 if bool(model.get("front_z")) else PI)
+	if "ignore" in model:   # ступни ищут пол, а не своё тело
+		model.set("ignore", [(h["body"] as StaticBody3D).get_rid()] as Array[RID])
+	if h["look"] != null:
+		HeroVox.apply(model, h["look"], call("_vs_material", true))
+	_far_people(model)
+	h["model"] = model
+	_people_live.append(h)
 
 # Таверна: внизу стойка с хозяйкой, очаг, столы с лавками; лестница вдоль задней стены на второй этаж,
 # там коридор с перилами и две спальни. Кровать — отдых (как у хозяйки). Возвращает, где говорить с хозяйкой.
@@ -3750,7 +3982,7 @@ func _tavern_interior(hb: Array) -> Vector3:
 	_static_box(Vector3(cx, fl + 0.6, (z0 + 1.4 + z1 - 1.2) * 0.5), Vector3(0.6, 1.2, z1 - 1.2 - z0 - 1.4))
 	var kp := Vector3(x1 - 0.75, fl, zm + 0.2)
 	if not _wdef().village_npcs:   # с жителями за стойкой — хозяйка-житель (_surf_npcs)
-		_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), Color(0.35, 0.2, 0.12))
+		_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), 2)
 	# бочки за стойкой
 	for k in 2:
 		var bp := Vector3(x1 - 0.45, fl, z0 + 1.7 + float(k) * 0.75)
@@ -4256,14 +4488,17 @@ func _surf_cave_entrances() -> void:
 	locs.sort_custom(func(a: LocationDef, b: LocationDef) -> bool: return a.tier < b.tier)
 	# кандидаты: ровная площадка, за которой земля поднимается (подножие скалы, горы, холма). [клетка, куда смотрит вход, подъём]
 	var cands: Array = []
+	_stage_check("caves")
 	var known: Array = _stages.get("caves", [])   # места уже найдены, когда мир собирался в прошлый раз
 	if not known.is_empty():
 		for k: Array in known[0]:
 			Loading.tick()
 			_surf_cave(k[0], k[1], k[2], k[3])
 		gen_rng.state = known[1]
-		_surf_reach_fill()
+		surf_reach = known[2].duplicate()
 		return
+	_stages["caves_in"] = _stage_input("caves")
+	_stage_new = true
 	var spots: Array = []
 	# start_cave: первая (самая лёгкая) пещера — на первой земле, ближе cave_min_dist
 	var span0 := _land_radius()
@@ -4338,8 +4573,8 @@ func _surf_cave_entrances() -> void:
 		placed.append(best[0])
 		spots.append([best[0], best[1], locs[k * locs.size() / total], float(best[2])])
 		_surf_cave(best[0], best[1], locs[k * locs.size() / total], float(best[2]))
-	_stages["caves"] = [spots, gen_rng.state]
 	_surf_reach_fill()   # скалы у входов подняли землю: туда больше не дойти пешком
+	_stages["caves"] = [spots, gen_rng.state, surf_reach.duplicate()]
 
 # годится ли клетка для входа, который смотрит в сторону d: перед ним ровно, свободно и сухо, за ним нет воды и ямы.
 # Возвращает, насколько земля сразу за входом (6 м вглубь) выше площадки, м (−INF — не годится)
@@ -4646,9 +4881,13 @@ func _cave_skin_normals(skin: MeshInstance3D, rock: PackedFloat32Array) -> Packe
 	var out := PackedVector3Array()
 	if skin == null:
 		return out
+	var known := {}   # в одном углу сходится много граней, а нормаль у них общая
 	for v: Vector3 in skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		out.append(Vector3(_hm_at(rock, v.x - HM_RES, v.z) - _hm_at(rock, v.x + HM_RES, v.z), 2.0 * HM_RES,
-			_hm_at(rock, v.x, v.z - HM_RES) - _hm_at(rock, v.x, v.z + HM_RES)).normalized())
+		var at := Vector2(v.x, v.z)
+		if not known.has(at):
+			known[at] = Vector3(_hm_at(rock, v.x - HM_RES, v.z) - _hm_at(rock, v.x + HM_RES, v.z), 2.0 * HM_RES,
+				_hm_at(rock, v.x, v.z - HM_RES) - _hm_at(rock, v.x, v.z + HM_RES)).normalized()
+		out.append(known[at])
 	return out
 
 # высота на карте hm в точке (то же, что _surf_raw, но для любой копии карты)
@@ -4803,36 +5042,45 @@ func _surf_pois() -> void:
 	var tops: Array = []
 	var nn := MAP_W * MAP_H
 	var rmax := PackedFloat32Array()
-	rmax.resize(nn)
 	var rsum := PackedFloat32Array()
-	rsum.resize(nn)
-	for y in MAP_H:
-		Loading.tick()
-		for x in range(3, MAP_W - 3):
-			var m := -INF
-			var sm := 0.0
-			for dx in range(-3, 4):
-				var hv := floor_h[y * MAP_W + x + dx]
-				m = maxf(m, hv)
-				sm += hv
-			rmax[y * MAP_W + x] = m
-			rsum[y * MAP_W + x] = sm
-	for y in range(3, MAP_H - 3):
-		Loading.tick()
-		for x in range(3, MAP_W - 3):
-			var i := y * MAP_W + x
-			var h := floor_h[i]
-			var m := -INF
-			var sm := 0.0
-			for dy in range(-3, 4):
-				m = maxf(m, rmax[i + dy * MAP_W])
-				sm += rsum[i + dy * MAP_W]
-			if m > h + 0.01 or h - sm / 49.0 <= 0.8:
-				continue
-			var c := Vector2i(x, y)
-			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not free.call(c):
-				continue
-			tops.append([h - sm / 49.0, c])
+	for part: Array in _par(MAP_H, func(y0: int, y1: int) -> Array:
+		var fh := floor_h
+		var om := PackedFloat32Array()
+		om.resize((y1 - y0) * MAP_W)
+		var os := PackedFloat32Array()
+		os.resize((y1 - y0) * MAP_W)
+		for y in range(y0, y1):
+			for x in range(3, MAP_W - 3):
+				var m := -INF
+				var sm := 0.0
+				for dx in range(-3, 4):
+					var hv := fh[y * MAP_W + x + dx]
+					m = maxf(m, hv)
+					sm += hv
+				om[(y - y0) * MAP_W + x] = m
+				os[(y - y0) * MAP_W + x] = sm
+		return [om, os]):
+		rmax.append_array(part[0])
+		rsum.append_array(part[1])
+	for part: Array in _par(MAP_H, func(y0: int, y1: int) -> Array:
+		var o := []
+		for y in range(maxi(3, y0), mini(MAP_H - 3, y1)):
+			for x in range(3, MAP_W - 3):
+				var i := y * MAP_W + x
+				var h := floor_h[i]
+				var m := -INF
+				var sm := 0.0
+				for dy in range(-3, 4):
+					m = maxf(m, rmax[i + dy * MAP_W])
+					sm += rsum[i + dy * MAP_W]
+				if m > h + 0.01 or h - sm / 49.0 <= 0.8:
+					continue
+				var c := Vector2i(x, y)
+				if Vector2(c).distance_to(Vector2(village_cell)) < vr or not free.call(c):
+					continue
+				o.append([h - sm / 49.0, c])
+		return o):
+		tops.append_array(part)
 	tops.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 	var placed: Array[Vector2i] = []
 	for t: Array in tops:
@@ -4851,19 +5099,22 @@ func _surf_pois() -> void:
 	# вершины, куда пешком не дойти: сундук-награда за лазание по скалам
 	if (CFG.wall_climb or call("_rope_def").enabled) and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
 		var peaks: Array = []
-		for y in range(4, MAP_H - 4, 2):
-			Loading.tick()
-			for x in range(4, MAP_W - 4, 2):
-				var c := Vector2i(x, y)
-				if surf_reach[_idx(x, y)] == 1 or _on_hill(c) or not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
-					continue
-				var h := _fh(c)
-				var ok := true
-				for d4: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					if ok and (not _walk(c + d4) or absf(_fh(c + d4) - h) > 1.0):
-						ok = false
-				if ok:
-					peaks.append([h, c])
+		for part: Array in _par((MAP_H - 7) / 2, func(k0: int, k1: int) -> Array:
+			var o := []
+			for y in range(4 + k0 * 2, 4 + k1 * 2, 2):
+				for x in range(4, MAP_W - 4, 2):
+					var c := Vector2i(x, y)
+					if surf_reach[_idx(x, y)] == 1 or _on_hill(c) or not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
+						continue
+					var h := _fh(c)
+					var ok := true
+					for d4: Vector2i in N4:
+						if ok and (not _walk(c + d4) or absf(_fh(c + d4) - h) > 1.0):
+							ok = false
+					if ok:
+						o.append([h, c])
+			return o):
+			peaks.append_array(part)
 		peaks.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
 		var pk := 0
 		for t: Array in peaks:
@@ -5630,7 +5881,7 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	_vox_box(fp + Vector3(-0.12, 0.05, -0.6), fp + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
 	var ep := fp + Vector3(1.8, 0, 0.6)
 	ep.y = _surf_h(ep)
-	_f_person(ep, Vector3(-1, 0, 0), Color(0.35, 0.3, 0.5), Color(0.75, 0.75, 0.75))
+	_f_person(ep, Vector3(-1, 0, 0), Color(0.35, 0.3, 0.5), 0, {"hair": Color(0.75, 0.75, 0.75)})
 	_vox_flush()
 	_fire_add(fp, _light_at(fp + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.25), 1.8, 9.0), false)
 	surf_props[v] = "fire"
@@ -6083,13 +6334,18 @@ func _surf_rocks() -> void:
 	body.name = "Rocks"
 	var total := 0
 	var sbs := _surf_biomes()
+	var bmap := surf_bmap
+	var chance := PackedFloat64Array()   # по номеру биома; −1 — камней нет, и кубик не бросаем
+	for b: SurfaceBiomeDef in sbs:
+		chance.append(maxf(0.0, b.rock_chance) if not b.rocks.is_empty() else -1.0)
 	for y in range(2, MAP_H - 2):
 		Loading.tick()
 		for x in range(2, MAP_W - 2):
-			var b := sbs[mini(surf_bmap[y * MAP_W + x], sbs.size() - 1)]
-			var rl := b.rocks
-			if rl.is_empty() or rng.randf() >= b.rock_chance:
+			var b_i := mini(bmap[y * MAP_W + x], sbs.size() - 1)
+			if chance[b_i] < 0.0 or rng.randf() >= chance[b_i]:
 				continue
+			var b := sbs[b_i]
+			var rl := b.rocks
 			var c := Vector2i(x, y)
 			var rd: RockDef = (rl as Array)[rng.randi() % (rl as Array).size()] as RockDef
 			if rd == null:
@@ -6236,13 +6492,18 @@ func _surf_trees() -> void:
 	soft.name = "TreeCrowns"
 	tree_crowns = soft
 	var sbs := _surf_biomes()
+	var bmap := surf_bmap
+	var chance := PackedFloat64Array()   # по номеру биома; −1 — деревьев нет, и кубик не бросаем
+	for b: SurfaceBiomeDef in sbs:
+		chance.append(maxf(0.0, b.tree_chance) if not b.trees.is_empty() else -1.0)
 	for y in range(2, MAP_H - 2):
 		Loading.tick()
 		for x in range(2, MAP_W - 2):
-			var b := sbs[mini(surf_bmap[y * MAP_W + x], sbs.size() - 1)]
-			var tl := b.trees
-			if tl.is_empty() or rng.randf() >= b.tree_chance:
+			var b_i := mini(bmap[y * MAP_W + x], nbio - 1)
+			if chance[b_i] < 0.0 or rng.randf() >= chance[b_i]:
 				continue
+			var b := sbs[b_i]
+			var tl := b.trees
 			var c := Vector2i(x, y)
 			var td: TreeDef = (tl as Array)[rng.randi() % (tl as Array).size()] as TreeDef
 			if td == null:

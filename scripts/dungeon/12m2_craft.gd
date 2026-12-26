@@ -128,6 +128,7 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 		7: return _at_hero_level(_forge_weapon.bind(r.rarity))
 		8: return _at_hero_level(_forge_armor.bind(r.item, r.rarity))
 		10: return _mat_item(r.item, r.amount)
+		11: return _make_glow(r.amount)
 	return {}
 
 # сила вещей считается от floor_level: в деревне это 1, а куём под героя
