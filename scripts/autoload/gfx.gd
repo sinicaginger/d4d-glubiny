@@ -7,7 +7,7 @@ extends Node
 signal changed(key: String)
 
 const CONFIG := "res://config/graphics.tres"
-const KEYS := ["sharpness", "fps", "shadows", "msaa", "detail", "grass", "clouds", "glow", "blur"]
+const KEYS := ["sharpness", "fps", "shadows", "msaa", "detail", "grass", "clouds", "glow", "rays", "blur"]
 const SUNS := &"gfx_sun"
 
 var def: GraphicsDef
@@ -44,7 +44,7 @@ func base(key: String) -> Variant:
 		"sharpness", "grass": return 1.0
 		"fps": return Game.cfg.fps_limit
 		"msaa": return Game.cfg.msaa_3d if Game.cfg.msaa_3d >= 0 else _msaa0
-		"glow", "blur": return true
+		"glow", "rays", "blur": return true
 		"steady": return false
 		"ground", "real":
 			var g := look_def(key)

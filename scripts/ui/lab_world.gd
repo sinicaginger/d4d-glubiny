@@ -519,7 +519,7 @@ func _fill_sky() -> void:
 	c.modulate = Color(1.0, 0.85, 0.45) if pend.has(path) and (pend[path] as Dictionary).has(own) else Color.WHITE
 	_rows.add_child(c)
 	if on:
-		_sky_rows(path, pre, "Небо", ["sky_top", "sky_horizon", "ground_horizon", "ground_bottom", "sky_energy", "stars", "milky_way", "cloud_alpha", "cloud_tint"])
+		_sky_rows(path, pre, "Небо", ["sky_top", "sky_horizon", "ground_horizon", "ground_bottom", "sky_energy", "sun_rays", "stars", "milky_way", "cloud_alpha", "cloud_tint"])
 		_sky_rows(path, pre, "Туман", ["fog_color", "fog_amount", "fog_far", "fog_sky_affect"])
 		_rows.add_child(ui._button("Начать заново от общего неба", func() -> void:
 			put(path, own, false)

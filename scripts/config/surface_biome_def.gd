@@ -59,6 +59,7 @@ extends Resource
 @export var dawn_ground_horizon := Color(0.9, 0.58, 0.45)  ## сразу под горизонтом (видно с высоты)
 @export var dawn_ground_bottom := Color(0.35, 0.35, 0.45)  ## глубоко под горизонтом (видно с высоты)
 @export_range(0.0, 4.0, 0.01) var dawn_sky_energy := 0.8  ## яркость неба
+@export_range(0.0, 3.0, 0.05) var dawn_sun_rays := 1.0  ## сила лучей солнца (ночью — луны): 0 — лучей нет
 @export_range(0.0, 1.0, 0.05) var dawn_stars := 0.0  ## сколько видно звёзд
 @export_range(0.0, 1.0, 0.05) var dawn_milky_way := 0.0  ## Млечный путь
 @export_range(0.0, 1.0, 0.05) var dawn_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
@@ -76,6 +77,7 @@ extends Resource
 @export var day_ground_horizon := Color(0.45, 0.7, 1.0)  ## сразу под горизонтом (видно с высоты)
 @export var day_ground_bottom := Color(0.315, 0.49, 0.7)  ## глубоко под горизонтом (видно с высоты)
 @export_range(0.0, 4.0, 0.01) var day_sky_energy := 1.0  ## яркость неба
+@export_range(0.0, 3.0, 0.05) var day_sun_rays := 0.5  ## сила лучей солнца (ночью — луны): 0 — лучей нет
 @export_range(0.0, 1.0, 0.05) var day_stars := 0.0  ## сколько видно звёзд
 @export_range(0.0, 1.0, 0.05) var day_milky_way := 0.0  ## Млечный путь
 @export_range(0.0, 1.0, 0.05) var day_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
@@ -93,6 +95,7 @@ extends Resource
 @export var dusk_ground_horizon := Color(0.9, 0.42, 0.28)  ## сразу под горизонтом (видно с высоты)
 @export var dusk_ground_bottom := Color(0.3, 0.25, 0.35)  ## глубоко под горизонтом (видно с высоты)
 @export_range(0.0, 4.0, 0.01) var dusk_sky_energy := 2.09  ## яркость неба
+@export_range(0.0, 3.0, 0.05) var dusk_sun_rays := 1.0  ## сила лучей солнца (ночью — луны): 0 — лучей нет
 @export_range(0.0, 1.0, 0.05) var dusk_stars := 0.0  ## сколько видно звёзд
 @export_range(0.0, 1.0, 0.05) var dusk_milky_way := 0.0  ## Млечный путь
 @export_range(0.0, 1.0, 0.05) var dusk_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
@@ -110,6 +113,7 @@ extends Resource
 @export var night_ground_horizon := Color(0.06, 0.08, 0.16)  ## сразу под горизонтом (видно с высоты)
 @export var night_ground_bottom := Color(0.03, 0.04, 0.08)  ## глубоко под горизонтом (видно с высоты)
 @export_range(0.0, 4.0, 0.01) var night_sky_energy := 1.15  ## яркость неба
+@export_range(0.0, 3.0, 0.05) var night_sun_rays := 0.2  ## сила лучей солнца (ночью — луны): 0 — лучей нет
 @export_range(0.0, 1.0, 0.05) var night_stars := 1.0  ## сколько видно звёзд
 @export_range(0.0, 1.0, 0.05) var night_milky_way := 1.0  ## Млечный путь
 @export_range(0.0, 1.0, 0.05) var night_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
@@ -206,7 +210,7 @@ extends Resource
 const SKY_PHASES := {"dawn": "Рассвет", "day": "День", "dusk": "Закат", "night": "Ночь"}
 # поле биома (без «dawn_») → ключ в значениях суток (12b_world.gd → _phase_vals)
 const SKY_KEYS := {"sky_top": "top", "sky_horizon": "hor", "ground_horizon": "ghor", "ground_bottom": "gbot", "sky_energy": "bg",
-	"stars": "st", "milky_way": "mw", "cloud_alpha": "ca", "cloud_tint": "ct", "fog_color": "fog", "fog_amount": "fogd", "fog_far": "ffar", "fog_sky_affect": "fsky"}
+	"sun_rays": "rays", "stars": "st", "milky_way": "mw", "cloud_alpha": "ca", "cloud_tint": "ct", "fog_color": "fog", "fog_amount": "fogd", "fog_far": "ffar", "fog_sky_affect": "fsky"}
 const SKY_TINTS := ["fog_tint", "fog_density_mul", "sky_tint", "light_tint", "light_mul"]
 
 # поле одного из времён суток: "dusk_fog_color" → "dusk", чужое поле → ""

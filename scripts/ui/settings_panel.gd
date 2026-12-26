@@ -30,6 +30,7 @@ const HINTS := {
 	"Ground": "Вместо кубиков — ровная земля с текстурами и травинками. То же, что smooth в config/ground.tres.",
 	"Real": "Деревья с корой и листвой вместо кубиков. То же, что real в config/real_look.tres.",
 	"Glow": "Свечение ярких мест (сейчас оно в пещерах) и размытие дали, если оно включено в сцене вида.",
+	"Rays": "Свет солнца и луны пробивается между деревьями, скалами и облаками. Считается, только когда солнце в кадре или у его края.",
 	"Blur": "Без него окна темнее и плотнее, а ячейки внизу просто полупрозрачные.",
 }
 
@@ -67,6 +68,7 @@ func _ready() -> void:
 	%Ground.toggled.connect(func(on: bool) -> void: _put("ground", on))
 	%Real.toggled.connect(func(on: bool) -> void: _put("real", on))
 	%Glow.toggled.connect(func(on: bool) -> void: _put("glow", on))
+	%Rays.toggled.connect(func(on: bool) -> void: _put("rays", on))
 	%Blur.toggled.connect(func(on: bool) -> void: _put("blur", on))
 	%Back.pressed.connect(func() -> void:
 		hide()
@@ -131,6 +133,7 @@ func _sync() -> void:
 	%Ground.set_pressed_no_signal(bool(Gfx.value("ground")))
 	%Real.set_pressed_no_signal(bool(Gfx.value("real")))
 	%Glow.set_pressed_no_signal(bool(Gfx.value("glow")))
+	%Rays.set_pressed_no_signal(bool(Gfx.value("rays")))
 	%Blur.set_pressed_no_signal(bool(Gfx.value("blur")))
 
 func _process(_delta: float) -> void:
