@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12u_mill.gd"
+extends "res://scripts/dungeon/12v_ridge.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -980,7 +980,7 @@ const MAP_ICONS := {
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)],
-	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)],
+	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
@@ -1125,6 +1125,8 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 				for q4: Vector2 in [Vector2(-0.95, -0.55), Vector2(0, -1.15), Vector2(0.95, -0.55), Vector2(0, 1.0)]:
 					overlay.draw_line(p + Vector2(0, r * 0.35), p + q4 * r, w4[0], maxf(1.5, r * float(w4[1])))
 			return
+		"ridge":   # язык огня
+			poly = PackedVector2Array([p + Vector2(0.1, -1.4) * r, p + Vector2(0.85, 0.1) * r, p + Vector2(0.45, 1.0) * r, p + Vector2(-0.45, 1.0) * r, p + Vector2(-0.85, 0.2) * r, p + Vector2(-0.35, -0.35) * r])
 		"altar":
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r * 0.7, 0), p + Vector2(0, r * 1.1), p + Vector2(-r * 0.7, 0)])
 		"stairs":   # стрелка вниз

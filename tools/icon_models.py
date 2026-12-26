@@ -1642,6 +1642,24 @@ def _():
     m = M().box(-6, -4, 0, 6, 4, 8, "#c4a06c").box(-1, -4, 0, 0, 4, 8, "#d8463c").box(-6, -1, 8, 6, 0, 8, "#d8463c").box(-1, -5, 0, 0, -5, 8, "#d8463c").box(6, -1, 0, 6, 0, 8, "#d8463c")
     m.ell(-3, -1, 10, 2, 1.2, 1.5, "#f0605a").ell(2, -1, 10, 2, 1.2, 1.5, "#f0605a").box(-1, -1, 9, 0, 0, 10, "#b8322c")
     return m.box(2, -5, 2, 4, -5, 4, "#fff6e0").put(3, -5, 3, "#5a4436")
+@item("cargo_drova")
+def _():
+    m = M()
+    for k, (y, z) in enumerate(((-3, 2), (1, 2), (4, 3), (-1, 5), (3, 6), (1, 9))):   # поленья лежат вдоль x
+        r = 2.1 if k % 2 else 1.8
+        for x in range(-8, 9):
+            for a in range(-3, 4):
+                for b in range(-3, 4):
+                    d = math.hypot(a, b)
+                    if d <= r:
+                        end = x in (-8, 8)
+                        m.put(x, y + a, z + b, ("#e2bd84" if d < 1.2 else "#c99a62") if end else ("#6b4a34" if (a + b + x // 3) % 4 else "#7d5940"))
+    for x in (-4, 4):
+        for (_x, y, z) in [q for q in m.v if q[0] == x]:
+            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (x, y + a, z + b) not in m.v:
+                    m.put(x, y + a, z + b, "#d8b98a")
+    return m
 @item("cargo_posuda")
 def _():
     m = parcel("#b98a55", "#8a6034", 7, 5, 6)

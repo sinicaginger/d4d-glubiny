@@ -5,11 +5,13 @@ extends "res://scripts/dungeon/12o_intro.gd"
 # В герое хранится «начинал с девушкой»: poi_done, ключ GIRL_KEY. Галочка снята или герой старый — ничего здесь не действует.
 
 const GIRL_KEY := "girl"
+const RIDGE_KEY := "ridge"   # начало с костром на высоте (StoryStartDef.journey, 12v_ridge.gd), а не с ящиком
 const GIRL_FILE := "res://config/story_girl.tres"
 const GIRL_MAN := "res://config/villagers/09_pastushka.tres"
 const GIRL_MOVE := 30.0      # дальше этого от обоих мест герой не заметит, как она перешла, м
 
 var _girl := false           # у этого героя начало с ней
+var _ridge := false          # и первым делом идёт к костру на высоте
 var _girl_story: StoryDef    # копия истории с её началом
 var _girl_base: StoryDef     # с какой истории снята
 var _girl_said := 0          # сколько реплик по дороге уже сказано
@@ -29,6 +31,7 @@ func _girl_fits(b: StoryDef) -> bool:
 
 func _hero_load() -> void:
 	_girl = false
+	_ridge = false
 	_girl_story = null
 	_girl_said = 0
 	super()
@@ -36,7 +39,10 @@ func _hero_load() -> void:
 		return
 	if story_i == 0 and dlv_n == 0 and not poi_done.has(INTRO_KEY) and not poi_done.has(BOX_KEY) and not poi_done.has(GIRL_KEY):
 		poi_done.append(GIRL_KEY)
+		if _girl_def().journey and _girl_def().top_steps.size() == _girl_def().steps.size():
+			poi_done.append(RIDGE_KEY)
 	_girl = poi_done.has(GIRL_KEY)
+	_ridge = _girl and poi_done.has(RIDGE_KEY)
 
 # ───── ИСТОРИЯ С ДРУГИМ НАЧАЛОМ ─────
 
@@ -63,9 +69,19 @@ func _girl_make(b: StoryDef, d: StoryStartDef) -> StoryDef:
 	s.box_hush = d.box_hush
 	if d.rope_lost != "":
 		s.rope_lost = d.rope_lost
+	var own := d.steps
+	if _ridge:
+		s.intro_says = d.top_says
+		s.intro_box = d.top_ask
+		s.intro_go = d.top_go
+		s.box_hush = ""     # костёр не горит — а отдохнуть и поторговать у неё всё равно можно
+		s.box_to = d.top_to
+		s.box_put = d.top_put
+		s.guide = false     # никуда не ведёт: герой идёт сам
+		own = d.top_steps
 	var st: Array[StoryStepDef] = b.steps.duplicate()
-	for i in d.steps.size():
-		st[i] = d.steps[i]
+	for i in own.size():
+		st[i] = own[i]
 	s.steps = st
 	var ns: Array[StoryNpcDef] = b.npcs.duplicate()
 	for o: StoryNpcDef in d.npcs:
@@ -103,7 +119,7 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 
 # [место, куда смотрит]: до разговора у кристалла — рядом с ним, потом — у двери мельницы (12u_mill.gd), а без мельницы — там же
 func _girl_spot() -> Array:
-	var yard: Dictionary = call("_mill_yard") if has_method("_mill_yard") and story_i >= _girl_def().steps.size() else {}
+	var yard: Dictionary = call("_mill_yard") if has_method("_mill_yard") and (_ridge or story_i >= _girl_def().steps.size()) else {}
 	if yard.has("door"):
 		var door: Vector3 = yard["door"]
 		door.y = _surf_h(door)
@@ -214,7 +230,7 @@ func _npc_tick(delta: float) -> void:
 
 # чего не успела сказать по дороге, говорит у кристалла
 func _step_says(s: StoryStepDef) -> Array[String]:
-	if not _girl or s.target != GIRL_KEY or _girl_said >= _girl_def().way.size():
+	if not _girl or _ridge or s.target != GIRL_KEY or _girl_said >= _girl_def().way.size():
 		return super(s)
 	_girl_hush()
 	return _girl_def().way.slice(_girl_said) + s.says

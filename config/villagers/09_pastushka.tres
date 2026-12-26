@@ -1,15 +1,6 @@
 [gd_resource type="Resource" script_class="VillagerDef" format=3]
 
 [ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
-[ext_resource type="Script" path="res://scripts/config/hero_look_def.gd" id="2"]
-
-[sub_resource type="Resource" id="look"]
-script = ExtResource("2")
-minimal = false
-own_body = "_pastushka@20"
-shoulder_width = 0.82
-hair = Color(0.93, 0.7, 0.72, 1)
-eyes = Color(0.26, 0.58, 0.59, 1)
 
 [resource]
 script = ExtResource("1")
@@ -21,4 +12,3 @@ own_name = "Юми"
 start_only = true
 hello = "Устанешь, приходи. Чай есть."
 shirt = Color(0.44, 0.58, 0.67, 1)
-look = SubResource("look")
