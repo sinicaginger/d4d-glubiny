@@ -74,6 +74,7 @@ func _surf_finds() -> void:
 	var a0 := rng.randf() * TAU
 	var near := 0
 	var i := 0
+	var late: Array = []   # [вид, клетка]: слишком близко к деревне, для них ищется место подальше
 	while near < wd.finds_at_start and i < queue.size():
 		var d: FindDef = queue[i]
 		var c := Vector2i(-1, -1)
@@ -91,7 +92,10 @@ func _surf_finds() -> void:
 			continue
 		taken.append(c)
 		queue.remove_at(i)
-		_find_make(d, c)
+		if _village_dist(c) < d.village_far:
+			late.append([d, c])
+		else:
+			_find_make(d, c)
 		near += 1
 		i = 0
 	for d: FindDef in queue:
@@ -100,11 +104,44 @@ func _surf_finds() -> void:
 			var q := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
 			if _find_fits(d, q, taken, wd.finds_gap):
 				taken.append(q)
-				_find_make(d, q)
+				if _village_dist(q) < d.village_far:
+					late.append([d, q])
+				else:
+					_find_make(d, q)
 				break
+	for l: Array in late:   # в конце: остальные находки стоят ровно там же, где стояли бы без этого
+		var q := _find_aside(l[0], l[1], taken)
+		taken.append(q)
+		_find_make(l[0], q)
 	for oc: Vector2i in was:
 		surf_props.erase(oc)
 	print("Находки: ", finds.size())
+
+# сколько метров до ближайшей деревни
+func _village_dist(c: Vector2i) -> float:
+	var best := Vector2(c - village_cell).length()
+	for v: Dictionary in surf_villages:
+		best = minf(best, Vector2(c - (v["cell"] as Vector2i)).length())
+	return best * CELL
+
+# ближайшее к c место не ближе village_far к деревням. На маленькой карте такого может не быть — тогда самое далёкое из найденных
+func _find_aside(d: FindDef, c: Vector2i, taken: Array) -> Vector2i:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([c, int(surf_loc.get("seed", 1)), "aside"])
+	var best := c
+	var bd := _village_dist(c)
+	for k in 80:   # кольца всё шире, на каждом — несколько попыток; второй проход — потеснее к соседям
+		Loading.tick()
+		var gap := _wdef().finds_gap * (1.0 if k < 40 else 0.5)
+		for t in 16:
+			var q := c + Vector2i((Vector2.from_angle(rng.randf() * TAU) * (6.0 + 5.0 * float(k % 40) + rng.randf() * 5.0)).round())
+			var far := _village_dist(q)
+			if far > bd and _find_fits(d, q, taken, gap):
+				if far >= d.village_far:
+					return q
+				best = q
+				bd = far
+	return best
 
 func _find_fits(d: FindDef, c: Vector2i, taken: Array, gap: float) -> bool:
 	var r := d.leg if d.kind == 1 else 2
@@ -502,8 +539,9 @@ func _find_camp(f: Dictionary, rng: RandomNumberGenerator) -> void:
 	var tp := p + Vector3(cos(a), 0, sin(a)) * 2.4
 	tp.y = _surf_h(tp)
 	var face := Vector3(-cos(a), 0, -sin(a))
+	_f_person(tp, face, Color.from_hsv(rng.randf(), 0.35, 0.6), 0, {"pack": true, "look": (f["def"] as FindDef).look})
+	f["female"] = bool((people[people.size() - 1] as Dictionary)["female"])
 	_vox_begin()
-	_f_person(tp, face, Color.from_hsv(rng.randf(), 0.35, 0.6), Color.from_hsv(rng.randf_range(0.03, 0.12), 0.5, rng.randf_range(0.25, 0.7)))
 	# бревно-скамья и мешок
 	var lp := p - face.rotated(Vector3.UP, 1.3) * 2.0
 	lp.y = _surf_h(lp)
@@ -890,7 +928,7 @@ func _find_text(it: Dictionary) -> String:
 	match d.kind:
 		1: return "" if bool((it["stone"] as Dictionary)["lit"]) else "[E] Коснуться камня"
 		2: return "[E] Разбудить: %s · ур. %d" % [d.title, _land_level(f["cell"]) + d.enemy_level]
-		3: return "[E] Поговорить со странником"
+		3: return "[E] Поговорить со странницей" if bool(f.get("female", false)) else "[E] Поговорить со странником"
 		4: return "[E] Поднять звезду"
 		5: return "[E] Оглядеться"
 		6: return "[E] Согреться в источнике"

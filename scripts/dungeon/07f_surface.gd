@@ -3711,19 +3711,87 @@ func _f_candle(p: Vector3) -> void:
 	_vox_box(p + Vector3(-0.025, 0.16, -0.025), p + Vector3(0.025, 0.22, 0.025), Color(1.0, 0.8, 0.3))
 	_light_at(p + Vector3(0, 0.35, 0), Color(1.0, 0.72, 0.4), 1.4, 5.5)
 
-# человечек из кубиков (хозяйка таверны); смотрит по −dir
-func _f_person(p: Vector3, face: Vector3, cloth: Color, hair: Color) -> void:
-	var side := Vector3(-face.z, 0, face.x)
-	var skin := Color(0.93, 0.78, 0.65)
-	_rl_as("plain")   # жители остаются из кубиков
-	_vox_box(p + Vector3(-0.2, 0, -0.2), p + Vector3(0.2, 0.85, 0.2), cloth.darkened(0.3))
-	_vox_box(p + Vector3(-0.24, 0.85, -0.18), p + Vector3(0.24, 1.45, 0.18), cloth)
-	_vox_box(p + face * 0.19 + Vector3(-0.17, 0.9, -0.17) * (side.abs() + Vector3(0, 1, 0)) - face.abs() * 0.0, p + face * 0.2 + Vector3(0.17, 1.35, 0.17) * (side.abs() + Vector3(0, 1, 0)), Color(0.95, 0.93, 0.88))   # фартук
-	_vox_box(p + Vector3(-0.15, 1.45, -0.15), p + Vector3(0.15, 1.75, 0.15), skin)
-	_vox_box(p + Vector3(-0.17, 1.68, -0.17), p + Vector3(0.17, 1.82, 0.17), hair)
-	_vox_box(p - face * 0.17 + Vector3(-0.17, 1.3, -0.17) * (side.abs() + Vector3(0, 1, 0)), p - face * 0.12 + Vector3(0.17, 1.78, 0.17) * (side.abs() + Vector3(0, 1, 0)), hair)   # коса сзади
-	_rl_as()
-	_static_box(p + Vector3(0, 0.9, 0), Vector3(0.5, 1.8, 0.5))
+# Человек в мире, который не числится жителем (villagers): смотритель почты и приюта, староста, странник, встречающий, механик.
+# Собирается тем же генератором, что герой и жители (_npc_look → HeroVox): своё лицо, причёска, одежда, стоит на своих ногах.
+# Возвращает узел со всем, что к нему относится, вместе с твёрдым телом: убрать узел — убрать человека.
+# gender: 0 — случайно, 1 — мужчина, 2 — женщина. o: look — своя внешность (HeroLookDef), pack — с рюкзаком, hair — цвет волос
+var people: Array = []   # {node, body, look, pos, face, female, model}: фигура собирается, когда герой недалеко (_people_near), дальше — её нет
+
+func _f_person(p: Vector3, face: Vector3, cloth: Color, gender := 0, o := {}) -> Node3D:
+	var root := Node3D.new()
+	root.position = p
+	world_root.add_child(root)
+	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
+	body.reparent(root)
+	var rng := RandomNumberGenerator.new()   # свой, от места: один и тот же человек при каждом входе, и мир вокруг не сдвигается
+	rng.seed = hash([Vector2i(roundi(p.x * 10.0), roundi(p.z * 10.0)), int(surf_loc.get("seed", 1)), "person"])
+	var coin := rng.randf() < 0.5
+	var female := gender == 2 or (gender == 0 and coin)
+	var look := _npc_look(rng, female, cloth)
+	if look != null:
+		look.backpack = bool(o.get("pack", false))
+		look.bedroll = look.backpack
+		if o.has("hair"):
+			look.hair = o["hair"]
+	if o.get("look") != null:
+		look = o["look"]
+	_person_add(root, body, look, face, female)
+	return root
+
+func _person_add(root: Node3D, body: StaticBody3D, look: HeroLookDef, face: Vector3, female: bool) -> void:
+	people.append({"node": root, "body": body, "look": look, "pos": root.position, "face": face, "female": female, "model": null})
+	_person_t = 0.0
+
+# На двух километрах таких людей больше сотни, и каждый — скелет и шестнадцать деталей. Держим собранными только тех, кто рядом:
+# дальше people_far их всё равно не видно
+var _person_t := 0.0
+var _people_live: Array = []   # те из people, у кого сейчас есть фигура
+
+func _people_near(delta: float) -> void:
+	_person_t -= delta
+	if _person_t > 0.0:
+		return
+	_person_t = 0.25
+	var far := _wdef().people_far if _wdef().people_far > 0.0 else 300.0
+	var pp := player.global_position
+	var next: Dictionary = {}
+	var nd := far + 10.0
+	for i in range(people.size() - 1, -1, -1):
+		var h: Dictionary = people[i]
+		if not is_instance_valid(h["node"]):   # убрали вместе с местом (встречающий, механик)
+			people.remove_at(i)
+			_people_live = people.filter(func(o: Dictionary) -> bool: return o["model"] != null)
+			continue
+		var dist := pp.distance_to(h["pos"])
+		if h["model"] != null:
+			if dist > far + 40.0:
+				(h["model"] as Node3D).queue_free()
+				h["model"] = null
+				_people_live = people.filter(func(o: Dictionary) -> bool: return o["model"] != null)
+		elif dist < nd:   # по одному за раз, ближние вперёд: сборка не должна дёргать кадр
+			nd = dist
+			next = h
+	if not next.is_empty():
+		_person_build(next)
+		_person_t = 0.05
+
+# фигура со скелетом: рост и «стоп-моушн» как у героя
+func _person_build(h: Dictionary) -> void:
+	if not ResourceLoader.exists("res://models/hero_rig.tscn"):
+		return
+	var model := (load("res://models/hero_rig.tscn") as PackedScene).instantiate() as Node3D
+	(h["node"] as Node3D).add_child(model)
+	model.scale = Vector3.ONE * CFG.hero_model_scale
+	model.set("anim_fps", float(CFG.anim_fps))
+	var face: Vector3 = h["face"]
+	model.rotation.y = atan2(face.x, face.z) + (0.0 if bool(model.get("front_z")) else PI)
+	if "ignore" in model:   # ступни ищут пол, а не своё тело
+		model.set("ignore", [(h["body"] as StaticBody3D).get_rid()] as Array[RID])
+	if h["look"] != null:
+		HeroVox.apply(model, h["look"], call("_vs_material", true))
+	_far_people(model)
+	h["model"] = model
+	_people_live.append(h)
 
 # Таверна: внизу стойка с хозяйкой, очаг, столы с лавками; лестница вдоль задней стены на второй этаж,
 # там коридор с перилами и две спальни. Кровать — отдых (как у хозяйки). Возвращает, где говорить с хозяйкой.
@@ -3742,7 +3810,7 @@ func _tavern_interior(hb: Array) -> Vector3:
 	_static_box(Vector3(cx, fl + 0.6, (z0 + 1.4 + z1 - 1.2) * 0.5), Vector3(0.6, 1.2, z1 - 1.2 - z0 - 1.4))
 	var kp := Vector3(x1 - 0.75, fl, zm + 0.2)
 	if not _wdef().village_npcs:   # с жителями за стойкой — хозяйка-житель (_surf_npcs)
-		_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), Color(0.35, 0.2, 0.12))
+		_f_person(kp, Vector3(-1, 0, 0), Color(0.45, 0.2, 0.25), 2)
 	# бочки за стойкой
 	for k in 2:
 		var bp := Vector3(x1 - 0.45, fl, z0 + 1.7 + float(k) * 0.75)
@@ -5622,7 +5690,7 @@ func _surf_small_village(v: Vector2i, zi: int, z: ZoneDef, rng: RandomNumberGene
 	_vox_box(fp + Vector3(-0.12, 0.05, -0.6), fp + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
 	var ep := fp + Vector3(1.8, 0, 0.6)
 	ep.y = _surf_h(ep)
-	_f_person(ep, Vector3(-1, 0, 0), Color(0.35, 0.3, 0.5), Color(0.75, 0.75, 0.75))
+	_f_person(ep, Vector3(-1, 0, 0), Color(0.35, 0.3, 0.5), 0, {"hair": Color(0.75, 0.75, 0.75)})
 	_vox_flush()
 	_fire_add(fp, _light_at(fp + Vector3(0, 1.0, 0), Color(1.0, 0.6, 0.25), 1.8, 9.0), false)
 	surf_props[v] = "fire"

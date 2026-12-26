@@ -22,5 +22,7 @@ extends Resource
 @export var wall := Color(0.55, 0.5, 0.45)                ## стены
 @export var roof := Color(0.4, 0.3, 0.25)                 ## крыша
 @export var cloth := Color(0.45, 0.35, 0.3)               ## одежда смотрителя
+@export_enum("Случайно", "Мужчина", "Женщина") var keeper_gender := 0
+@export var keeper_look: HeroLookDef                      ## своя внешность смотрителя (пусто — случайная, одежда цвета cloth)
 @export_range(4.0, 40.0, 0.5) var mast := 15.0            ## высота мачты, м
 @export var own_model: PackedScene                        ## своя модель (.glb или сцена) вместо домика и мачты: начало координат внизу, по середине

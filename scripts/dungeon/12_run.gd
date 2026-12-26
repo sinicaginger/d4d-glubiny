@@ -247,6 +247,8 @@ func _clear_world() -> void:
 	pickups.clear()
 	barrels.clear()
 	interacts.clear()
+	people.clear()
+	_people_live.clear()
 	fx.clear()
 	torch_lights.clear()
 	crack_nodes.clear()
@@ -603,8 +605,17 @@ func _spawn_merchant(c: Vector2i) -> void:
 	var root := Node3D.new()
 	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
-	var tex := _tex("merchant")
-	root.add_child(_sprite3d(tex, 0.08, 24.0 * 0.08 * 0.5))
+	var body := _static_box(Vector3(p.x, p.y + 1.0, p.z), Vector3(0.9, 2.0, 0.9))
+	if not surface:   # в пещере торговец — такой же человек, как жители; в деревне его ставит _npc_merchant_look
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([c, floor_level, "merchant"])
+		var look := _npc_look(rng, rng.randf() < 0.5, Color(0.36, 0.26, 0.5))
+		if look != null:
+			look.backpack = true
+			look.bedroll = true
+		_person_add(root, body, look, Vector3(0, 0, 1), false)
+	else:
+		root.add_child(_sprite3d(_tex("merchant"), 0.08, 24.0 * 0.08 * 0.5))
 	var lamp := _mesh_box(root, Vector3(-0.7, 0.9, 0.3), Vector3(0.18, 0.25, 0.18), Color(1.0, 0.8, 0.3), 3.0)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.8, 0.45)
@@ -613,7 +624,6 @@ func _spawn_merchant(c: Vector2i) -> void:
 	lamp.add_child(l)
 	_mesh_box(root, Vector3(0.75, 0.35, 0.2), Vector3(0.7, 0.7, 0.5), Color(0.45, 0.3, 0.18))
 	root.add_child(_label3d("Торговец", Color(1.0, 0.85, 0.5), 2.3))
-	_static_box(Vector3(p.x, p.y + 1.0, p.z), Vector3(0.9, 2.0, 0.9))
 	interacts.append({"kind": "merchant", "pos": Vector3(p.x, p.y + 0.5, p.z), "node": root})
 	shop_offers.clear()
 	var hp := _make_heal(1)
