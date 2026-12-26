@@ -66,7 +66,7 @@ func _dlv_scan(mode: ResourceLoader.CacheMode) -> void:
 				_dlv_defs[f.get_basename()] = d
 
 func _dlv_on() -> bool:
-	return world_on and _dlv().enabled and not Game.menu_bg
+	return world_on and _dlv().enabled and not Game.nature_only()
 
 func _cargo_def(c: Dictionary) -> CargoDef:
 	_dlv()
@@ -135,7 +135,8 @@ func _car_bring(c: Vector2i) -> void:
 	super(c)
 
 # свободная ровная клетка на расстоянии от a до b клеток; look — в какую сторону лучше
-func _dlv_spot(c0: Vector2i, a: float, b: float, look := Vector2.ZERO) -> Vector2i:
+# even — только там, куда от c0 можно подойти прямо: без обрыва и воды между ними
+func _dlv_spot(c0: Vector2i, a: float, b: float, look := Vector2.ZERO, even := false) -> Vector2i:
 	var best := Vector2i(-1, -1)
 	var bs := INF
 	var r := int(ceilf(b))
@@ -156,10 +157,22 @@ func _dlv_spot(c0: Vector2i, a: float, b: float, look := Vector2.ZERO) -> Vector
 			for it: Dictionary in interacts:
 				if ok and Vector2((it["pos"] as Vector3).x - p.x, (it["pos"] as Vector3).z - p.z).length() < 3.0:
 					ok = false
+			if ok and even:
+				ok = _dlv_even(c0, c)
 			if ok:
 				bs = s
 				best = c
 	return best
+
+func _dlv_even(a: Vector2i, b: Vector2i) -> bool:
+	var n := maxi(absi(b.x - a.x), absi(b.y - a.y))
+	var h := _fh(a)
+	for i in range(1, n + 1):
+		var q := Vector2i((Vector2(a).lerp(Vector2(b), float(i) / float(n))).round())
+		if absf(_fh(q) - h) > 1.0 or not _walk(q) or pool_map[_idx(q.x, q.y)] == 1:
+			return false
+		h = _fh(q)
+	return true
 
 func _dlv_at(c: Vector2i) -> Vector3:
 	var p := _cc(c)
@@ -219,7 +232,10 @@ func _lost_make(near: Vector2i) -> void:
 	if id == "":
 		return
 	var want := _dlv().lost_dist / CELL
-	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, Vector2(wild_dir) if wild_now else Vector2.ZERO)
+	var look := Vector2(wild_dir) if wild_now else Vector2.ZERO
+	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, look, true)
+	if c.x < 0:   # вокруг одни обрывы — хоть где-нибудь рядом
+		c = _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, look)
 	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -8)
 	if c.x < 0 or dest.is_empty():
 		return

@@ -59,7 +59,7 @@ func _set_scr(s: String) -> void:
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
-	Input.mouse_mode = _mouse_play_mode() if s == "play" else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = _mouse_play_mode() if s == "play" and not Game.menu_bg else Input.MOUSE_MODE_VISIBLE
 	_menu_sync()
 	if _skill_bar != null:
 		_skill_bar.queue_redraw()   # под окнами значков умений нет
@@ -125,8 +125,8 @@ func _menu_input(ev: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if Game.menu_bg:
 		return
-	# окна без паузы (inv_live): мышь крутит камеру везде, и над окнами тоже; не крутим, только пока тащим окно
-	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and _win_drag_off.x < 0.0:
+	# окна без паузы (inv_live): камера стоит. С галочкой inv_mouse_look мышь крутит её и над окнами, кроме перетаскивания окна
+	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and CFG.inv_mouse_look and _win_drag_off.x < 0.0:
 		_mouse_look((event as InputEventMouseMotion).relative)
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
@@ -721,7 +721,8 @@ func _wish_dir() -> Vector3:
 
 func _process(_d: float) -> void:
 	if Game.menu_bg:
-		_menu_bg_tick(_d)
+		if menu_ready:
+			_menu_bg_tick(_d)
 		return
 	anim_tick = true
 	if CFG.anim_fps > 0:
@@ -816,10 +817,17 @@ var _step_cd := 0.0
 # ───── ФОН ГЛАВНОГО МЕНЮ: настоящий мир (сид game_config menu_seed) у стартовой точки, без героя и интерфейса ─────
 var _mb_ang := 0.0
 var _mb_center := Vector3.ZERO
+var menu_ready := false             # мир за меню построен целиком
+var _mb_hidden: Array[CanvasLayer] = []
+var _mb_cam := {}                   # какой была камера до меню
 func _menu_bg_start() -> void:
 	scr = "menu"
+	_mb_hidden.clear()
 	for cl: Node in find_children("*", "CanvasLayer", true, false):
-		(cl as CanvasLayer).visible = false
+		if (cl as CanvasLayer).visible:
+			(cl as CanvasLayer).visible = false
+			_mb_hidden.append(cl)
+	_mb_cam = {"transform": cam.transform, "fov": cam.fov, "far": cam.far, "top_level": cam.top_level}
 	if tp_root != null and is_instance_valid(tp_root):
 		tp_root.visible = false
 	player.visible = false
@@ -833,7 +841,54 @@ func _menu_bg_start() -> void:
 	if surface:
 		day_time = fmod(CFG.menu_hour / 24.0, 1.0)
 		_dn_t = 0.0
+	menu_ready = true
 	_menu_bg_tick(0.0)
+
+## тот же мир становится фоном создания героя: ничего не строится заново (Game._start_create)
+func menu_to_create() -> void:
+	menu_ready = false
+	sv = Game.sv
+	for cl in _mb_hidden:
+		if is_instance_valid(cl):
+			cl.visible = true
+	_mb_hidden.clear()
+	cam.top_level = bool(_mb_cam["top_level"])
+	cam.transform = _mb_cam["transform"]
+	cam.fov = float(_mb_cam["fov"])
+	cam.far = float(_mb_cam["far"])
+	_create_place()
+	player.visible = true
+	hero_look_d = {}
+	hero_name = ""
+	_hero_relook()
+	day_time = _wdef().start_time
+	_dn_t = 0.0
+	_surf_recheck()   # фоновые куски земли при переезде выброшены: поставить их снова
+	_set_scr("play")
+	_open_create()
+
+## герой готов, мир снова за кнопками меню
+func create_to_menu() -> void:
+	if create_ui != null:
+		create_ui.queue_free()   # для следующего героя окно откроется с чистого листа
+		create_ui = null
+	if is_instance_valid(_create_lamp):
+		_create_lamp.queue_free()
+	_create_lamp = null
+	tp_on = _create_tp
+	_create_place()
+	player.rotation.y = _create_yaw
+	_orbit_reset()
+	_surf_recheck()
+	_menu_bg_start()
+
+# герой — на стартовой точке (за меню его место занимает камера)
+func _create_place() -> void:
+	var sp := _cc(start_cell)
+	player.global_position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
+	player.velocity = Vector3.ZERO
+	vel_y = 0.0
+	fall_peak = player.global_position.y
 
 func _menu_bg_tick(d: float) -> void:
 	_mb_ang += deg_to_rad(CFG.menu_cam_speed) * d
@@ -858,6 +913,7 @@ func _menu_bg_tick(d: float) -> void:
 		_weather_tick(d)
 	_stars_follow()
 	_sky_follow()
+	_rays_tick(d)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()
 		if wdc.anime_clouds and wdc.cloud_layout == 0:
@@ -1528,8 +1584,8 @@ func _orbit_reset() -> void:
 # медленно облетает героя (sit_spin). Встал — всё плавно возвращается, поворот остаётся где был
 func _sit_camera(delta: float) -> void:
 	sit_cam_k = move_toward(sit_cam_k, 1.0 if sitting and CFG.sit_cam else 0.0, delta / maxf(0.05, CFG.sit_cam_time))
-	if scr != "play" or not lock_e.is_empty():
-		return
+	if scr != "play" or big_map or not lock_e.is_empty():
+		return   # под окнами и картой камера не облетает героя
 	if sit_cam_k > 0.0 and not sit_mouse:
 		var want := deg_to_rad(CFG.sit_cam_pitch) if sitting else sit_pitch0
 		orb_pitch = lerpf(orb_pitch, want, 1.0 - exp(-delta * 4.0 / maxf(0.05, CFG.sit_cam_time)))
@@ -1787,6 +1843,8 @@ func _perf_tick(delta: float) -> void:
 		ms, _perf_worst * 1000.0, gpu, _perf_cpu / _perf_n, code])
 	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
 		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
+	if bool(Gfx.value("steady")):
+		lines.append("держать плавность: " + Gfx.steady_text())
 	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [
 		RenderingServer.viewport_get_render_info(vp, vis, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		RenderingServer.viewport_get_render_info(vp, shd, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
