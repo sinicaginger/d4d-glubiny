@@ -395,7 +395,8 @@ func _refresh_prog() -> void:
 	prog_ui.size = Vector2.ZERO
 	var pd := _pd()
 	var tr := _tree() if pd.skills_on else null
-	if _prog_tab == 0 and tr == null or _prog_tab == 2 and not pd.skills_on:
+	var beasts := pd.bestiary and not bool(call("_menu_has", "album"))   # в меню для бестиария своя вкладка
+	if _prog_tab == 0 and tr == null or _prog_tab == 2 and not pd.skills_on or _prog_tab == 3 and not beasts:
 		_prog_tab = 1
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -420,7 +421,7 @@ func _refresh_prog() -> void:
 		tb.pressed.connect(func() -> void:
 			_prog_tab = ti
 			_refresh_prog())
-		tb.visible = [tr != null, true, pd.skills_on and not pd.skills.is_empty(), pd.bestiary][ti]
+		tb.visible = [tr != null, true, pd.skills_on and not pd.skills.is_empty(), beasts][ti]
 		tabs.add_child(tb)
 	match _prog_tab:
 		0:
@@ -472,6 +473,7 @@ func _prog_center() -> void:
 	if is_instance_valid(prog_ui):
 		prog_ui.reset_size()
 		prog_ui.position = (get_viewport().get_visible_rect().size - prog_ui.size) * 0.5
+		prog_ui.position.y = maxf(prog_ui.position.y, float(call("_menu_top")))
 
 func _reset_btn() -> Button:
 	var b := Button.new()

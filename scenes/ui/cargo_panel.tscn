@@ -1,0 +1,113 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/ui/cargo_panel.gd" id="2_script"]
+[ext_resource type="Script" path="res://scripts/ui/way_map.gd" id="3_map"]
+
+[node name="CargoPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.4)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Box" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(1120, 540)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Box"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="Center/Box/VBox"]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Посылки"
+horizontal_alignment = 1
+
+[node name="Empty" type="Label" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 6
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Split" type="HBoxContainer" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="List" type="ItemList" parent="Center/Box/VBox/Split"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+auto_height = false
+
+[node name="Detail" type="VBoxContainer" parent="Center/Box/VBox/Split"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Center/Box/VBox/Split/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 28
+
+[node name="Rows" type="GridContainer" parent="Center/Box/VBox/Split/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="Note" type="Label" parent="Center/Box/VBox/Split/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.62, 1)
+autowrap_mode = 3
+
+[node name="Lead" type="Button" parent="Center/Box/VBox/Split/Detail"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Идти сюда сначала"
+
+[node name="WayMap" type="Control" parent="Center/Box/VBox/Split"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(380, 380)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("3_map")
+
+[node name="Bottom" type="HBoxContainer" parent="Center/Box/VBox"]
+layout_mode = 2
+
+[node name="Info" type="Label" parent="Center/Box/VBox/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SmallLabel"
+
+[node name="Close" type="Button" parent="Center/Box/VBox/Bottom"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+text = "Закрыть (Esc)"

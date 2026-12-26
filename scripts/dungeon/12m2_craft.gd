@@ -350,7 +350,9 @@ func _forge_rows(rows: Array) -> void:
 		rows.append({"text": "Выковать новое из твоей руды", "button": "Показать", "enabled": true})
 		_tavern_actions.append(["forge", {}])
 
-func _craft_open(forge: bool) -> void:
+var _craft_view := false   # открыто вкладкой меню: рецепты только посмотреть
+
+func _craft_open(forge: bool, view := false) -> void:
 	if craft_ui == null:
 		craft_ui = (load("res://scenes/ui/craft_panel.tscn") as PackedScene).instantiate()
 		pause_ui.get_parent().add_child(craft_ui)
@@ -362,10 +364,11 @@ func _craft_open(forge: bool) -> void:
 			_craft_show(false))
 		craft_ui.closed.connect(_craft_close)
 	_craft_forge = forge
+	_craft_view = view
 	var tabs := _craft_tabs()
 	if not tabs.has(_craft_tab):
 		_craft_tab = tabs[0]
-	if _craft().guess:
+	if _craft().guess and not view:
 		for r: RecipeDef in _recipes():
 			if not _recipe_open(r) and r.where in tabs and _recipe_can(r):
 				_recipe_learn(_recipe_id(r))
@@ -375,6 +378,8 @@ func _craft_open(forge: bool) -> void:
 	craft_ui.show()
 
 func _craft_tabs() -> Array:
+	if _craft_view:
+		return [0, 1, 2].filter(func(t: int) -> bool: return _craft_tab_on(t))
 	return [2] if _craft_forge else _fire_tabs()
 
 func _craft_close() -> void:
@@ -400,8 +405,9 @@ func _craft_show(keep: bool) -> void:
 			if _recipe_open(r) == (pass_i == 0):
 				_craft_rows.append(_recipe_id(r))
 				rows.append(_craft_row(r))
+	craft_ui.look_only(_craft_view)
 	craft_ui.show_rows(tabs.map(func(t: int) -> String: return [d.tab_cook, d.tab_craft, d.tab_smith][t]), tabs.find(_craft_tab), rows,
-		"Золото %d  ·  факелов %d" % [int(sv.get("gold", 0)), torches], keep)
+		"Готовят и мастерят у костра, куют у кузнеца" if _craft_view else "Золото %d  ·  факелов %d" % [int(sv.get("gold", 0)), torches], keep)
 
 func _need_row(id: String, n: int) -> Dictionary:
 	var md: MaterialDef = _materials().get(id)
