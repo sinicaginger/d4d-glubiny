@@ -201,7 +201,7 @@ func _kp_dress() -> void:
 		var spots := []
 		for a: float in _kp_c["doors_up"]:
 			spots.append(CastleMesh._dir(a) * 4.1 + Vector3(0, 1.5, 0))
-		var far := _kp_sparks(_kp_top, spots, _kp_spark(0.0, 3.2, 0.013, d.light_color), d.light_dist)
+		var far := _kp_sparks(_kp_top, spots, _kp_spark(0.0, 4.6, 0.03, d.light_color), d.light_dist)
 		far.name = "Far"
 		far.visibility_range_end = d.light_dist
 		if not free:
@@ -1008,10 +1008,10 @@ func _hook_plan(p: Vector3, n: Vector3) -> Dictionary:
 			return over if not over.is_empty() else {"to": p + Vector3(0, -1.35, 0), "ledge": Vector3.INF}
 	var w := Vector3(n.x, 0, n.z).normalized()
 	var to := p + w * 0.55
-	for deep: float in [0.35, 0.7]:
-		var top := p - w * deep + Vector3(0, 2.7, 0)
-		var dn := _rope_ray(top, top + Vector3.DOWN * 2.75)
-		if dn.is_empty() or (dn["normal"] as Vector3).y < 0.7 or (dn["position"] as Vector3).y < p.y - 0.05:
+	for k: Vector2 in [Vector2(0.35, 2.7), Vector2(0.7, 2.7), Vector2(1.2, 3.2), Vector2(1.8, 3.2)]:      # край скалы бывает покатый: ровное место дальше
+		var top := p - w * k.x + Vector3(0, k.y, 0)
+		var dn := _rope_ray(top, top + Vector3.DOWN * (k.y + 0.05))
+		if dn.is_empty() or (dn["normal"] as Vector3).y < 0.62 or (dn["position"] as Vector3).y < p.y - 0.05:
 			continue
 		var at: Vector3 = dn["position"]
 		# встанет ли в рост и нет ли козырька над краем
