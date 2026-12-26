@@ -796,7 +796,7 @@ func _pose_climb() -> void:
 		var tgt := Vector3(r.x, r.y + up + 0.08, r.z) + fwd * (climb_wall + up * 0.4)
 		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, fwd)
 
-# карабкается: кисти и ступни на самих камнях (точки мира даёт игра, 12s_climb.gd)
+# карабкается: кисти и ступни на самих камнях (точки мира даёт игра, 12t_climb.gd)
 var grip: Array[Vector3] = []   # две кисти, две ступни; пусто — общая поза лазания
 var grip_free := 0.0            # 0 — держится, 1 — уже встал
 var _ease_t := 0.0

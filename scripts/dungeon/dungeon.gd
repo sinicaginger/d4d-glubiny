@@ -1106,7 +1106,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	var down_key := Input.is_physical_key_pressed(KEY_S)
 	climbing = not cl.is_empty() and (up_key or down_key or not on_floor)
 	_clb_hot(delta)
-	if _clb_on():   # карабкается сам (12s_climb.gd)
+	if _clb_on():   # карабкается сам (12t_climb.gd)
 		if _clb_move(hv, move_in, on_floor, delta):
 			return
 		hv = _clb_walk(hv, on_floor, delta)

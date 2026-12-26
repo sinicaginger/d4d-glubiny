@@ -2704,7 +2704,7 @@ func _surf_collision() -> void:
 	coll_floor.clear()
 	var body := StaticBody3D.new()
 	coll_body = body
-	body.set_meta("climb", true)   # сюда герой карабкается (12s_climb.gd)
+	body.set_meta("climb", true)   # сюда герой карабкается (12t_climb.gd)
 	world_root.add_child(body)
 	var wm := int(float(MAP_W) * CELL)
 	var hs := HeightMapShape3D.new()
