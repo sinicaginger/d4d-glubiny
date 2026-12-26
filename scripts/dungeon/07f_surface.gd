@@ -191,7 +191,7 @@ func _surf_h(p: Vector3) -> float:
 const STAGE_VARS := {
 	"land": ["surf_hm", "surf_hn", "_zone_cache", "_land_noise", "_jmap", "grid", "ceil_h", "cave_map", "corr_map", "pool_map", "feats", "floor_h",
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
-		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s"],
+		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "glades", "peaks", "glade_k", "link_way"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
 		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h"],
@@ -354,6 +354,7 @@ func _build_surface() -> void:
 		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
 	Loading.step("water")
 	_surf_water()
+	_horizon_build()   # горы и холмы вдали (07f7_horizon.gd)
 	_surf_clouds()
 	Loading.step("ground")
 	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
@@ -634,6 +635,7 @@ func _gen_surface_map() -> void:
 			fhl.append_array(mp[0])
 			rock.append_array(mp[1])
 		floor_h = fhl
+	rock = _fable_shape(rock)   # поляны, высокие горы, крупные холмы (07f6_fable.gd)
 	_coast_lower()   # берег и дно океана
 	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
 	var k := int(round(CELL / HM_RES))
@@ -685,7 +687,7 @@ func _gen_surface_map() -> void:
 				r3 = minf(rock[ci + right + down], 1.0)
 			if r <= 0.0 and r1 + r2 + r3 <= 0.0:
 				continue
-			var tier := wd.cliff_height * (wd.mountain_ledge if r > 1.0 else 1.0)
+			var tier := wd.peak_ledge if r > 3.0 else wd.cliff_height * (wd.mountain_ledge if r > 1.0 else 1.0)
 			r = minf(r, 1.0)
 			var cx := ci % MAP_W
 			var cy := ci / MAP_W
@@ -713,6 +715,7 @@ func _gen_surface_map() -> void:
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
 			surf_hm[j * surf_hn + i] = lerpf(wd.village_height, surf_hm[j * surf_hn + i], t)
 	_mount_roads_make(floor_h, rock)   # подъёмы на горы (07h_mountain_roads.gd)
+	_fable_link()   # перешейки между отрезанными кусками суши (07f6_fable.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
 	# высота клетки — как у земли в её центре; ниже воды — озеро
 	floor_h = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
@@ -1076,6 +1079,7 @@ func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
 		e.fog_depth_end = far0
 	if hill_r <= 0.0:
 		_water_fog(e)
+		_horizon_fog(e)
 		return
 	var wd := _wdef()
 	var y0 := lerpf(wd.village_height, hill_y, 0.2)
@@ -1085,6 +1089,7 @@ func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
 	e.fog_depth_end = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
 	e.fog_depth_curve = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
 	_water_fog(e)
+	_horizon_fog(e)
 
 var _surf_env: Environment
 
@@ -1360,6 +1365,8 @@ func _prop_variant(bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 
 # клетка у дороги, у входа в пещеру или в деревне — дерево туда не ставим
 func _prop_blocked(c: Vector2i) -> bool:
+	if link_way.has(c):
+		return true   # перешеек — единственная сухая дорога, его не загораживать
 	if _hill_view_cell(c):
 		return true   # перед местом, откуда открывается вид, — ни деревьев, ни камней
 	for dy in range(-1, 2):
@@ -3046,7 +3053,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text"]
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -5378,6 +5385,12 @@ func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 
 # куда можно дойти от дома пешком (вверх не больше 1.3 м за клетку, вода — вплавь). Вершины гор за отвесными
 # уступами недоступны — места (вышки, сундуки, деревни, пещеры) туда не ставятся
 var surf_reach := PackedByteArray()
+var glades: Array[Vector3] = []       # просторные поляны: x, y — середина (клетки), z — радиус (клеток) — 07f6_fable.gd
+var peaks: Array[Vector3] = []        # отдельные высокие горы, так же
+var link_way := {}                    # клетки насыпанных перешейков
+var glade_k := PackedByteArray()      # сколько поляны в клетке, 0..255; пусто — полян нет
+var _glade_y := PackedFloat32Array()  # высота каждой поляны и каждой горы, м
+var _peak_h := PackedFloat32Array()
 var coast_s := PackedFloat32Array()   # метров от линии берега вглубь земли по клеткам, минус — океан (07f2_coast.gd); пусто — океана нет
 func _surf_reach_fill() -> void:
 	var n := MAP_W * MAP_H
@@ -6141,7 +6154,7 @@ func _surf_trees() -> void:
 			var td: TreeDef = (tl as Array)[rng.randi() % (tl as Array).size()] as TreeDef
 			if td == null:
 				continue
-			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.5 or surf_props.has(c) or _prop_blocked(c):
+			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.5 or surf_props.has(c) or _prop_blocked(c) or _fable_bare(c):
 				continue
 			var sp := td.space
 			var ok := true

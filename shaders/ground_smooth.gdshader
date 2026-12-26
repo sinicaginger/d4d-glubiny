@@ -2,6 +2,7 @@ shader_type spatial;
 // ГЛАДКАЯ ЗЕМЛЯ: трава, дорога, песок и камень на склонах. Настройки — config/ground.tres и группа «Гладкая земля» биомов.
 #include "res://shaders/ground_common.gdshaderinc"
 #include "res://shaders/texture_lay.gdshaderinc"
+#include "res://shaders/far_haze.gdshaderinc"
 // картинки земли и скал — стопками: у каждого биома свой номер слоя (layer_map: r — земля, g — скалы)
 uniform sampler2DArray ground_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray ground_nrm : filter_linear_mipmap, repeat_enable;
@@ -326,7 +327,12 @@ void fragment() {
 			shine = mix(shine, min(0.7 * max(glitter, 1.0), 1.0), spark);
 		}
 	}
+	// снег на вершинах высоких гор: на уступах лежит, на отвесных стенах — нет
+	float snow = smoothstep(far_lift.w - 3.0, far_lift.w + 5.0, wp.y + nz * 6.0) * smoothstep(0.55, 0.8, n.y + nz * 0.2);
+	col = mix(col, vec3(0.84, 0.9, 1.0), snow);
+	nn = normalize(mix(nn, n, snow * 0.7));
 	ALBEDO = blighted(bedded(col, wp), wp.xz);
+	FOG = far_haze(wp, CAMERA_POSITION_WORLD);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = mix(rough, 0.3, oil_at(wp.xz));   // мазут блестит
 	SPECULAR = shine;

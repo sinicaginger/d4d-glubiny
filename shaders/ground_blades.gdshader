@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform;
 //PICTURES
 #include "res://shaders/ground_common.gdshaderinc"
+global uniform vec4 far_lift;   // w — с какой высоты лежит снег (far_haze.gdshaderinc)
 uniform sampler2D heights : filter_nearest, repeat_disable;   // высоты земли, шаг 0.5 м
 uniform sampler2D no_grass : filter_linear, repeat_disable;   // 1 — пол домов и пещер
 uniform sampler2D blade_map : source_color, filter_linear, repeat_disable;   // цвет травинок биома, a — высота / 4
@@ -135,6 +136,7 @@ void vertex() {
 		float bare = road_bare(p, road_kind(p), textureLod(noise_t, p / 7.0, 0.0).r - 0.5, textureLod(noise_t, p / 1.9, 0.0).r - 0.5, rut);
 		float ok = 1.0 - smoothstep(0.25, 0.7, bare + r3 * 0.2);
 		ok *= smoothstep(0.1, 0.5, y - sand_y);
+		ok *= 1.0 - smoothstep(far_lift.w - 4.0, far_lift.w, y);
 		ok *= smoothstep(rock_cos - 0.02, rock_cos + 0.08, n.y);
 		ok *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02);
 		ok *= step(0.5, p.x) * step(0.5, p.y) * step(p.x, map_m - 0.5) * step(p.y, map_m - 0.5);
