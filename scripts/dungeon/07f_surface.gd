@@ -5958,6 +5958,12 @@ func _own_mat() -> ShaderMaterial:
 		_lk_mat_own.set_shader_parameter("mottle", false)
 	return _lk_mat_own if _lk_mat_own != null else _lk_mat
 
+# ближние деревья — тем же материалом, но отдельным: окно в кроне (tp_crown) не должно задевать камни и всё дальнее
+func _tree_mat() -> ShaderMaterial:
+	if _lk_mat_tree == null and _own_mat() != null:
+		_lk_mat_tree = _own_mat().duplicate() as ShaderMaterial
+	return _lk_mat_tree
+
 # Форму собирает RockGen (scripts/common/rock_gen.gd) — тот же, что в превью scenes/rock_preview.tscn.
 # сетка камня: порода + номер варианта. Одна и та же форма при любом размере кубика
 func _rock_grid(rd: RockDef, skey: String, voxel: float) -> VoxGrid:
@@ -6084,6 +6090,8 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 	return [t.bark, t.leaf, t.leaf2]
 
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
+var tree_tops := {}   # та же сетка → [[середина кроны xz, радиус кроны, радиус корней, земля, низ кроны, верх]] — для камеры
+var tree_top_r := 0.0  # самая широкая крона в мире
 
 func _tree_crowded(grid: Dictionary, p: Vector2, r: float) -> bool:
 	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
@@ -6114,7 +6122,7 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 	var cl := _tree_colors(tg.d, b)
 	if _rl_trees_on():
 		return _rl_tree_pair(tg, cl, far) + [null]
-	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
+	return [tg.mesh(cl[0], cl[1], cl[2], _tree_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
 		tg.far().far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far and _wdef().far_rough else null]
 
 var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
@@ -6122,6 +6130,8 @@ var tree_crowns: StaticBody3D   # столкновения крон и корн�
 func _surf_trees() -> void:
 	big_tree_cells.clear()
 	tree_foot.clear()
+	tree_tops.clear()
+	tree_top_r = 0.0
 	var wd := _wdef()
 	if _lk_mat == null:
 		_lk_prepare()
@@ -6225,6 +6235,12 @@ func _surf_trees() -> void:
 				cs3.position = p + Vector3(0, tg.root_h * 0.5 - 0.1, 0)
 				soft.add_child(cs3)
 			_tree_mark(tree_foot, fc, foot)
+			var top := p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z)
+			var tk := Vector2i(floori(top.x / 8.0), floori(top.z / 8.0))
+			if not tree_tops.has(tk):
+				tree_tops[tk] = []
+			(tree_tops[tk] as Array).append([Vector2(top.x, top.z), tg.crown_r, tg.root_r, p.y, p.y + tg.crown_y0, p.y + tg.crown_y1])
+			tree_top_r = maxf(tree_top_r, maxf(tg.crown_r, tg.root_r))
 			big_tree_cells.append(c)
 			per_type[td.title] = int(per_type.get(td.title, 0)) + 1
 			# вокруг — свободно от других деревьев и камней (под кроной)

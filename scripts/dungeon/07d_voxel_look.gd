@@ -24,6 +24,7 @@ var _lk_floor := PackedByteArray()     # 2D: рельеф пола
 var _lk_strata := PackedFloat32Array() # 1D: слои по высоте (индекс — кубик по высоте + 512)
 var _lk_mat: ShaderMaterial
 var _lk_mat_own: ShaderMaterial   # деревья и камни: кубики своего размера, без пестроты сетки рельефа
+var _lk_mat_tree: ShaderMaterial  # ближние деревья: то же самое, но в кроне перед камерой бывает окно (10b_ro_camera.gd)
 var _lk_cg: CaveGenDef
 var _lk_cinfo := {}                    # клетка → соседи (на время сборки куска)
 var _lk_cdigs: Array[Vector4] = []     # выбоины, задевающие текущий кусок
