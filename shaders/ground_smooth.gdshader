@@ -84,6 +84,12 @@ vec3 rock_mix(vec3 n, vec3 h) {
 	return k / (k.x + k.y + k.z);
 }
 
+// сторона, которую rock_mix всё равно отбросит, как бы высоко камень ни торчал: её картинку можно не читать
+bvec3 rock_seen(vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	return greaterThan(w, vec3(0.05 * (w.x + w.y + w.z)));
+}
+
 // большие выпуклости стены, −0.5..0.5
 float swell_at(vec3 q) {
 	return textureLod(noise_t, vec2(q.x + q.z * 0.37, q.y * 1.4 + q.z * 0.21) / 23.0, 2.0).r * 0.5
@@ -108,8 +114,17 @@ void vertex() {
 			Sides s = rock_sides(l, wall);
 			vec3 q = at / par.x;
 			float lod = max(log2(rock_detail * (1.0 + smoothstep(12.0, 24.0, far)) / par.x * float(textureSize(rock_hgt, 0).x)) + 0.7, 0.0);
-			vec3 h = vec3(textureLod(rock_hgt, vec3(lay_at(q.zy, s.lx, s.st), f), lod).r, textureLod(rock_hgt, vec3(lay_at(q.xz, s.ly, s.st), f), lod).r,
-				textureLod(rock_hgt, vec3(lay_at(q.xy, s.lz, s.st), f), lod).r);
+			bvec3 see = rock_seen(wall);
+			vec3 h = vec3(0.0);
+			if (see.x) {
+				h.x = textureLod(rock_hgt, vec3(lay_at(q.zy, s.lx, s.st), f), lod).r;
+			}
+			if (see.y) {
+				h.y = textureLod(rock_hgt, vec3(lay_at(q.xz, s.ly, s.st), f), lod).r;
+			}
+			if (see.z) {
+				h.z = textureLod(rock_hgt, vec3(lay_at(q.xy, s.lz, s.st), f), lod).r;
+			}
 			push = (dot(h, rock_mix(wall, h)) - 0.6) * par.w;
 		}
 		float big = rock_par3[l].w;
@@ -345,7 +360,16 @@ void fragment() {
 		bool deep = par.w > 0.0 || par2.y > 0.0;
 		vec3 hs = vec3(0.5);
 		if (deep) {
-			hs = vec3(textureGrad(rock_hgt, vec3(ux, f), uxx, uxy).r, textureGrad(rock_hgt, vec3(uy, f), uyx, uyy).r, textureGrad(rock_hgt, vec3(uz, f), uzx, uzy).r);
+			bvec3 see = rock_seen(fn);
+			if (see.x) {
+				hs.x = textureGrad(rock_hgt, vec3(ux, f), uxx, uxy).r;
+			}
+			if (see.y) {
+				hs.y = textureGrad(rock_hgt, vec3(uy, f), uyx, uyy).r;
+			}
+			if (see.z) {
+				hs.z = textureGrad(rock_hgt, vec3(uz, f), uzx, uzy).r;
+			}
 		}
 		vec3 w = rock_mix(fn, hs);
 		vec3 px = vec3(0.0);
