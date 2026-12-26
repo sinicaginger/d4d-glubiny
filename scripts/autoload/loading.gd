@@ -238,4 +238,6 @@ func _paint() -> void:
 			fv.opentype_features = {ts.name_to_tag("lnum"): 1, ts.name_to_tag("tnum"): 1}
 			_font = fv
 		var y := p.y - 10.0 - _font.get_descent(cfg.load_font_size)
-		_font.draw_string(ci, Vector2(p.x, y), "%d%%" % int(_shown * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, w, cfg.load_font_size, c)
+		# вне _draw плотность экрана надо назвать самим, иначе на Retina цифры мыльные
+		_font.draw_string(ci, Vector2(p.x, y), "%d%%" % int(_shown * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, w, cfg.load_font_size, c,
+			TextServer.JUSTIFICATION_NONE, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, get_viewport().get_oversampling())
