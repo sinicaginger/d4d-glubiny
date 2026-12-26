@@ -144,7 +144,7 @@ func _rye_in(p: Vector2) -> float:
 
 # у этой мельницы есть замена прежней, деревенской: двух рядом не нужно
 func _surf_windmill(rng: RandomNumberGenerator) -> void:
-	if _mill_yard().is_empty():
+	if not (_wdef().mill_now and _mill_def().enabled):
 		super(rng)
 
 # ───── ПОСТРОЙКА ─────
@@ -404,7 +404,7 @@ func _rye_take() -> void:
 	_rye_paint(at, 0.0)
 	_rye_tex.update(_rye_img)
 	_rye_cuts.append([at, d.rye_grow * 60.0])
-	Audio.play("pickup", p, -4.0)
+	Audio.play("gather", p, -4.0)
 	_burst(p + Vector3(0, 0.6, 0), d.rye_ear, 14, 2.2)
 	_popup(p + Vector3(0, 0.6, 0), "+ %s ×%d" % [_mat_title("rye"), d.rye_take], Color(1.0, 0.88, 0.55))
 	_recalc()
@@ -430,7 +430,7 @@ func _mill_grind() -> void:
 		return
 	_recalc()
 	var p := _mill_stone()
-	Audio.play("craft", p)
+	Audio.play("gather", p)
 	_burst(p + Vector3(0, 1.0, 0), Color(1.0, 0.98, 0.92), 18, 1.6)
 	_popup(p + Vector3(0, 1.2, 0), "+ %s ×%d" % [_mat_title("flour"), n * d.grind_flour], Color(1.0, 0.97, 0.88))
 	_hero_save()

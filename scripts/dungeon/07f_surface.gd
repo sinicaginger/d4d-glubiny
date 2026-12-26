@@ -956,6 +956,8 @@ func _gen_surface_map() -> void:
 	# площадь деревни — ровная
 	var vc := Vector2(village_cell) * CELL + Vector2(CELL, CELL) * 0.5
 	var vrm := vr * CELL
+	if valley.z > 0.0:
+		vrm = 0.1   # в кратере площадь уже врезана в склон (07f6b_valley.gd)
 	var j0 := maxi(0, int((vc.y - vrm) / HM_RES))
 	var j1 := mini(surf_hn - 1, int((vc.y + vrm) / HM_RES))
 	for j in range(j0, j1 + 1):
@@ -1349,27 +1351,35 @@ func _mount_roads_mark() -> void:
 
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
 # Зовётся из _day_tick 5 раз в секунду
-# far0 — где туман закрывает всё: у биома своё или общее (12b_world.gd → _sky_look)
-func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
+# near, far0 — где туман начинается и где закрывает всё, cur0 — как нарастает: у биома своё или общее (12b_world.gd → _sky_look).
+# thick — густота: больше 1 — конец тумана подходит ближе
+func _hill_fog(e: Environment, near: float, far0: float, cur0: float, thick: float) -> void:
 	_fog_own = -1.0
-	if e.fog_depth_end != far0:
-		e.fog_depth_end = far0
-	if e.fog_depth_curve != cur0:
-		e.fog_depth_curve = cur0
+	var far := far0
+	var cur := cur0
+	if hill_r > 0.0:
+		var wd := _wdef()
+		var y0 := lerpf(wd.village_height, hill_y, 0.2)
+		var y1 := lerpf(wd.village_height, hill_y, 0.8)
+		var want := smoothstep(y0, y1, cam.global_position.y)
+		_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
+		far = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
+		cur = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
+	near = minf(near, far - 1.0)
+	if thick > 1.0:
+		far = near + maxf(1.0, (far - near) * _fog_full(thick, cur))
+	e.fog_depth_begin = near
+	e.fog_depth_end = far
+	e.fog_depth_curve = cur
 	if hill_r <= 0.0:
 		call("_valley_air", e)   # 07f6b_valley.gd
-		_water_fog(e)
-		_horizon_fog(e)
-		return
-	var wd := _wdef()
-	var y0 := lerpf(wd.village_height, hill_y, 0.2)
-	var y1 := lerpf(wd.village_height, hill_y, 0.8)
-	var want := smoothstep(y0, y1, cam.global_position.y)
-	_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
-	e.fog_depth_end = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
-	e.fog_depth_curve = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
 	_water_fog(e)
 	_horizon_fog(e)
+
+# туман гуще единицы закрывает всё раньше своего конца: на какой доле пути. Обратное к smoothstep(x)^cur × thick = 1
+func _fog_full(thick: float, cur: float) -> float:
+	var t := pow(thick, -1.0 / maxf(cur, 0.01))
+	return 0.5 - sin(asin(1.0 - 2.0 * t) / 3.0)
 
 # низ облаков: над кратером у старта — выше его гребней
 func _cloud_low() -> float:
@@ -4315,7 +4325,7 @@ func _villagers(far := false) -> Array[VillagerDef]:
 			_vil_cache.append(load(pth))
 	for r: Resource in _vil_cache:
 		var d := r as VillagerDef
-		if d != null and d.enabled and (d.where != 0 if far else d.where != 1):
+		if d != null and d.enabled and not d.start_only and (d.where != 0 if far else d.where != 1):
 			out.append(d)
 	return out
 

@@ -11,6 +11,7 @@ const CLIFFS := "res://config/cliffs/"
 const REAL := "res://config/real_look.tres"
 const SKYWAY := "res://config/skyway.tres"
 const DAY := "res://config/day_cycle.tres"
+const FOG_ROWS := ["fog_color", "fog_amount", "fog_near", "fog_far", "fog_curve", "fog_energy", "fog_sky_affect", "fog_low", "fog_low_top"]
 const SMOG := "res://config/smog.tres"
 const INK := "res://config/ink.tres"
 const NIGHT := "res://config/night_mobs/"
@@ -19,6 +20,7 @@ const SOUND := LabSound.FILE
 const WHEEL := "res://config/wheel.tres"
 const PROLOGUE := "res://config/prologue.tres"
 const ANGEL := "res://config/angel.tres"
+const GIRL := "res://config/story_girl.tres"
 const SETS := "res://config/lab_sets/world/"
 const UNDO := "user://lab_undo.json"
 const UNDO_MAX := 20
@@ -42,7 +44,7 @@ const PAGES := [
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
-	["История: общие слова", "res://config/story_dream_fields.tres"], ["Ангел: слова во сне, вид, статуя в поле", ANGEL], ["Завод в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
+	["История: общие слова", "res://config/story_dream_fields.tres"], ["Начало с пастушкой: слова, кто когда приходит", GIRL], ["Ангел: слова во сне, вид, статуя в поле", ANGEL], ["Завод в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
 # галочка на странице «★ Что включено»: [подпись, файл, поле]
@@ -54,7 +56,7 @@ const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"], ["Жители сидят кругом у кристалла (пока нет домов)", W, "village_circle"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница в деревне", W, "windmill"], ["Мельница у начала пути, в новых мирах", "res://config/mill.tres", "enabled"], ["Поле ржи у этой мельницы", "res://config/mill.tres", "rye"], ["Овечки у этой мельницы", "res://config/mill.tres", "sheep"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
-	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Сон с ангелом перед началом, у нового героя в новом мире (Esc — пропустить)", ANGEL, "dream"], ["Ангел из кубиков (без галочки — гладкий)", ANGEL, "voxel"], ["Статуя ангела там, где просыпаешься", ANGEL, "statue"], ["Надгробия и кресты рядом со статуей", ANGEL, "graves"], ["После гибели просыпаться у статуи, пока не спал в палатке или приюте (без галочки — в деревне)", ANGEL, "wake"],
+	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Героя находит пастушка, в деревне больше никого, остальные приходят потом (без галочки — охотник и все в кругу; для нового героя)", GIRL, "enabled"], ["Сон с ангелом перед началом, у нового героя в новом мире (Esc — пропустить)", ANGEL, "dream"], ["Ангел из кубиков (без галочки — гладкий)", ANGEL, "voxel"], ["Статуя ангела там, где просыпаешься", ANGEL, "statue"], ["Надгробия и кресты рядом со статуей", ANGEL, "graves"], ["После гибели просыпаться у статуи, пока не спал в палатке или приюте (без галочки — в деревне)", ANGEL, "wake"],
 	["Ролик про завод перед сном, у нового героя в новом мире (Esc — пропустить)", PROLOGUE, "enabled"],
 	["Захваченные места", W, "on_captured"], ["Путь вышек: по порядку, с подарками и Сердцем", "res://config/tower_path.tres", "enabled"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
@@ -95,7 +97,7 @@ const SWITCHES := [
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
 	["Деревня", ["Деревни и люди"], [NAMES_PAGE, "res://config/villagers/", "res://config/mill.tres", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
-	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", ANGEL, PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
+	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", GIRL, ANGEL, PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/first_parcels.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
@@ -684,7 +686,8 @@ func _fill_sky() -> void:
 	_rows.add_child(c)
 	if on:
 		_sky_rows(path, pre, "Небо", ["sky_top", "sky_horizon", "ground_horizon", "ground_bottom", "sky_energy", "sun_rays", "stars", "milky_way", "cloud_alpha", "cloud_tint"])
-		_sky_rows(path, pre, "Туман", ["fog_color", "fog_amount", "fog_far", "fog_sky_affect"])
+		_sky_rows(path, pre, "Туман", FOG_ROWS)
+		_rows.add_child(_row(W, _prop(W, "view_far"), "Насколько далеко видно мир, м: дальше туман не отодвинуть"))
 		_rows.add_child(ui._button("Начать заново от общего неба", func() -> void:
 			put(path, own, false)
 			_sky_take(path, pre, bio)
@@ -695,6 +698,11 @@ func _fill_sky() -> void:
 		_rows.add_child(ui._label("Оттенки поверх общего неба", 17))
 		for nm in ["sky_tint", "fog_tint", "fog_density_mul"]:
 			_rows.add_child(_row(path, _prop(path, pre + nm)))
+		var day: String = {"dawn": "dawn_phase", "dusk": "dusk_phase"}.get(_sky_ph, _sky_ph)
+		_rows.add_child(ui._label("Общий туман: %s, во всех биомах без своего" % String(SurfaceBiomeDef.SKY_PHASES[_sky_ph]).to_lower(), 17))
+		for nm: String in FOG_ROWS:
+			_rows.add_child(_row(DAY, _prop(DAY, day + "/" + nm)))
+		_rows.add_child(_row(W, _prop(W, "view_far"), "Насколько далеко видно мир, м: дальше туман не отодвинуть"))
 	_rows.add_child(ui._label("Свет биома, весь день и всю ночь", 17))
 	for nm in ["light_tint", "light_mul"]:
 		_rows.add_child(_row(path, _prop(path, pre + nm)))
@@ -718,7 +726,7 @@ func _sky_take(path: String, pre: String, bio: SurfaceBiomeDef) -> void:
 	bio.set(_sky_ph + "_own", was)
 	for nm: String in SurfaceBiomeDef.SKY_KEYS:
 		if v.has(SurfaceBiomeDef.SKY_KEYS[nm]):
-			put(path, "%s%s_%s" % [pre, _sky_ph, nm], 0.0 if nm == "fog_far" else v[SurfaceBiomeDef.SKY_KEYS[nm]])
+			put(path, "%s%s_%s" % [pre, _sky_ph, nm], 0.0 if nm == "fog_far" and float(v["ffar"]) >= maxf(float(g._dn_base["fde"]), g._wdef().view_far) else v[SurfaceBiomeDef.SKY_KEYS[nm]])
 
 # правка неба, тумана или света биома: видна сразу
 func _is_sky(path: String, nm: String) -> bool:

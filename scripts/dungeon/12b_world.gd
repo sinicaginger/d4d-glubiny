@@ -1736,13 +1736,18 @@ func _open_tavern(tab := "") -> void:
 	_set_scr("tavern")
 	_refresh_tavern(tab)
 
+# кто принимает вместо хозяина таверны (12o_girl.gd); пусто — он сам
+func _inn_host() -> Dictionary:
+	return {}
+
 func _refresh_tavern(tab := "") -> void:
 	var wd := _wdef()
 	_tavern_actions.clear()
 	var rows: Array = []
 	_quest_hud()
 	var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
-	var npcs := not village_npcs.is_empty() and surface and Vector2(_cell_of(player.global_position) - village_cell).length() < 20.0
+	var host := _inn_host()
+	var npcs := not host.is_empty() or not village_npcs.is_empty() and surface and Vector2(_cell_of(player.global_position) - village_cell).length() < 20.0
 	if not npcs:
 		rows.append({"text": "Задания: на доске %d, взято %d из %d%s" % [quest_board.size(), quests.size(), wd.quests_active, (", готово к сдаче: %d" % ready) if ready > 0 else ""], "button": "Открыть", "enabled": true})
 		_tavern_actions.append(["quests", {}])
@@ -1761,7 +1766,7 @@ func _refresh_tavern(tab := "") -> void:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
 	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
-	var kp := _npc_of_role("keeper") if npcs else {}
+	var kp := host if not host.is_empty() else _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
 		tavern_ui.show_tavern(_npc_name(kp), info, rest, rows)
@@ -2135,10 +2140,12 @@ func _phase_vals0(ph: DayPhaseDef) -> Dictionary:
 		return {"top": _dn_base.get("top", Color(0.3, 0.5, 0.9)), "hor": _dn_base.get("hor", Color(0.6, 0.75, 1)),
 			"ghor": _dn_base.get("ghor", Color(0.6, 0.75, 1)), "gbot": _dn_base.get("gbot", Color(0.3, 0.4, 0.6)),
 			"bg": _dn_base["bg"], "fog": _dn_base["fog"], "fogd": 1.0, "fsky": _dn_base["fsky"],
+			"fnear": _dn_base["fdb"], "ffar": 0.0, "fcur": _dn_base["fdc"], "fen": _dn_base["fen"], "flow": 0.0, "ftop": 4.0,
 			"ambc": _dn_base["ambc"], "amb": _dn_base["amb"], "sunc": _dn_base["sun_c"], "sun": _dn_base["sun_e"],
 			"elev": _dn_base["elev"], "exp": _dn_base["exp"]}
 	return {"top": ph.sky_top, "hor": ph.sky_horizon, "ghor": ph.ground_horizon, "gbot": ph.ground_bottom,
 		"bg": ph.sky_energy, "fog": ph.fog_color, "fogd": ph.fog_amount, "fsky": ph.fog_sky_affect,
+		"fnear": ph.fog_near, "ffar": ph.fog_far, "fcur": ph.fog_curve, "fen": ph.fog_energy, "flow": ph.fog_low, "ftop": ph.fog_low_top,
 		"ambc": ph.ambient_color, "amb": ph.ambient_energy, "sunc": ph.sun_color, "sun": ph.sun_energy,
 		"elev": ph.sun_height, "exp": ph.exposure}
 
@@ -2186,7 +2193,7 @@ func _sky_look(ph: String, here: SurfaceBiomeDef, under: SurfaceBiomeDef) -> Dic
 	var dc := _cycle()
 	var base := _phase_vals({"dawn": dc.dawn_phase, "day": dc.day, "dusk": dc.dusk_phase, "night": dc.night}[ph])
 	var far := maxf(float(_dn_base["fde"]), _wdef().view_far)   # world.tres → view_far: дымка начинается дальше обычного
-	base["ffar"] = far
+	base["ffar"] = far if float(base["ffar"]) <= 0.0 else minf(far, float(base["ffar"]))
 	base["ct"] = Color.WHITE
 	var out := base.duplicate()
 	for b: SurfaceBiomeDef in ([here] if under == here or under == null else [under, here]):
@@ -2329,7 +2336,7 @@ func _day_tick(delta: float) -> void:
 		_dn_env = _surf_env
 		_dn_base = {"amb": _surf_env.ambient_light_energy, "ambc": _surf_env.ambient_light_color,
 			"bg": _surf_env.background_energy_multiplier, "fog": _surf_env.fog_light_color,
-			"fde": _surf_env.fog_depth_end, "fdc": _surf_env.fog_depth_curve, "fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
+			"fde": _surf_env.fog_depth_end, "fdb": _surf_env.fog_depth_begin, "fdc": _surf_env.fog_depth_curve, "fen": _surf_env.fog_light_energy, "fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
 			"sun_e": sn.light_energy if sn != null else 1.0, "sun_c": sn.light_color if sn != null else Color(1, 1, 1),
 			"sun_r": sn.rotation if sn != null else Vector3(-0.7, 0, 0)}
 		_dn_base["elev"] = rad_to_deg(absf((_dn_base["sun_r"] as Vector3).x))
@@ -2355,9 +2362,13 @@ func _day_tick(delta: float) -> void:
 	_dn_put(e, "background_energy_multiplier", "bg", float(v["bg"]))
 	var gr := float(a.get("grey", 0.0))
 	_dn_put(e, "fog_light_color", "fog", _grey((v["fog"] as Color) * (a["fog"] as Color), gr))
-	_dn_put(e, "fog_density", "fogd", float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"]))
+	var thick := float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"])
+	_dn_put(e, "fog_density", "fogd", minf(thick, 1.0))   # больше 1 движку нельзя: даль светится ярче самого тумана
+	e.fog_light_energy = float(v["fen"])
+	e.fog_height = _wdef().water_level + float(v["ftop"])
+	e.fog_height_density = float(v["flow"])
 	_dn_put(e, "fog_sky_affect", "fsky", float(v["fsky"]))
-	_hill_fog(e, float(v["ffar"]), float(_dn_base["fdc"]))   # деревня на горе: сверху видно дальше
+	_hill_fog(e, float(v["fnear"]), float(v["ffar"]), float(v["fcur"]), thick)   # деревня на горе: сверху видно дальше
 	_dn_put(e, "tonemap_exposure", "exp", float(v["exp"]))
 	var sm2 := e.sky.sky_material if e.sky != null else null
 	if sm2 is ProceduralSkyMaterial:
@@ -3085,7 +3096,7 @@ func _story_need(s: StoryStepDef) -> int:
 	return n
 
 # жители, которых упоминает история, и как их назвать, если такого жителя в мире нет
-const STORY_ROLES := {"hunter": "охотник", "herbalist": "травник", "miner": "рудокоп", "smith": "кузнец", "merchant": "торговец", "keeper": "хозяин таверны"}
+const STORY_ROLES := {"hunter": "охотник", "herbalist": "травник", "miner": "рудокоп", "smith": "кузнец", "merchant": "торговец", "keeper": "хозяин таверны", "girl": "пастушка"}
 
 # {hunter} и т. п. → «Мила, охотница»; жителей нет — просто занятие
 func _story_fmt(t: String) -> String:
@@ -3099,6 +3110,10 @@ func _story_fmt(t: String) -> String:
 
 func _story_check() -> void:
 	var s := _story_step()
+	while s != null and s.skip:
+		story_i += 1
+		story_n = 0
+		s = _story_step()
 	if s == null:
 		return
 	# поговорить с жителем, которого в этом мире нет (жители выключены) — шаг пропускается
@@ -3129,6 +3144,8 @@ func _story_check() -> void:
 	if story_i >= _story().steps.size() and _story().done_text != "":
 		_log(_story().done_text, Color(0.95, 0.9, 0.7))
 	_quest_hud()
+	while _story_step() != null and _story_step().skip:
+		story_i += 1
 	_hero_save()
 
 func _story_tick(delta: float) -> void:
@@ -3137,6 +3154,9 @@ func _story_tick(delta: float) -> void:
 		return
 	_story_t = 0.5
 	var s := _story_step()
+	if s != null and s.skip:
+		_story_check()
+		s = _story_step()
 	_story_cell = Vector2i(-1, -1)
 	if s == null:
 		return
@@ -3205,6 +3225,8 @@ func _story_section() -> Dictionary:
 	var lines: Array = []
 	for k in range(a, b):
 		var st: StoryStepDef = d.steps[k]
+		if st.skip:
+			continue
 		var t := _story_fmt(st.title)
 		if k == story_i:
 			var need := _story_need(st)
@@ -3298,6 +3320,8 @@ func _story_passed() -> Array:
 		var b := _story_to(a)
 		var t := ""
 		for i in range(a, b):
+			if d.steps[i].skip:
+				continue
 			t += "[color=#ffe08a]✔ %s[/color]\n%s\n\n" % [_story_fmt(d.steps[i].title), _story_fmt(d.steps[i].text)]
 		out.push_front({"title": _story_chapter(a), "desc": t.strip_edges(), "progress": -1.0, "done": true, "story": true})
 		a = b

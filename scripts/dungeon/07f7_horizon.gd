@@ -88,6 +88,7 @@ func _horizon_fog(e: Environment) -> void:
 	RenderingServer.global_shader_parameter_set("far_fog", Vector4(e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_density if e.fog_enabled else 0.0))
 	if _hz_mat != null:
 		_hz_mat.set_shader_parameter("from_m", e.fog_depth_end if _fog_own <= 0.0 else maxf(_fog_own, 430.0))
+	RenderingServer.global_shader_parameter_set("far_low", Vector2(e.fog_height, e.fog_height_density if e.fog_enabled else 0.0))
 	RenderingServer.global_shader_parameter_set("far_col", Vector4(c.r, c.g, c.b, wd.horizon_clear if on else 0.0))
 	RenderingServer.global_shader_parameter_set("far_lift", Vector4(wd.water_level + wd.horizon_mist, maxf(wd.horizon_mist_soft, 0.5), maxf(wd.horizon_fade, 10.0),
 		maxf(wd.peak_snow, _valley_over() + 25.0) if _fable_on() and wd.peak_snow > 0.0 else 1.0e6))
