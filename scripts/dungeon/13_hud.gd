@@ -980,7 +980,7 @@ const MAP_ICONS := {
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)],
-	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
+	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
@@ -1114,6 +1114,12 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 					overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(0, r6 * 0.5), p + Vector2(s6 * r6 * 0.7, -r6), p + Vector2(s6 * r6 * 1.25, -r6 * 0.7), p + Vector2(s6 * r6 * 1.1, r6 * 0.7)]), w6[0])
 				overlay.draw_circle(p + Vector2(0, -r * 0.35), r6 * 0.42, w6[0])
 			return
+		"mill":   # крылья мельницы
+			for w7: Array in [[ol, 0.62], [col, 0.34]]:
+				for a7 in 4:
+					var u7 := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(a7))
+					overlay.draw_line(p + u7 * r * 0.1, p + u7 * r * 1.3, w7[0], maxf(1.5, r * float(w7[1])))
+			return
 		"birds":   # след птичьей лапы
 			for w4: Array in [[ol, 0.75], [col, 0.36]]:
 				for q4: Vector2 in [Vector2(-0.95, -0.55), Vector2(0, -1.15), Vector2(0.95, -0.55), Vector2(0, 1.0)]:
@@ -1220,6 +1226,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return String(call("_castle_name", mk["castle"]))
 		"angel":
 			return Angel.def().title
+		"mill":
+			return _mill_def().title
 		"moto_shed":
 			return "Старый сарай"
 		"moto_part":

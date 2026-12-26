@@ -199,6 +199,7 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 	var edge := 4 if strict >= 1.0 else 2
 	var birds: BirdFieldsDef = call("_birds")
 	var br := ceili(birds.radius / CELL) if birds != null and birds.enabled else 0
+	var show: Vector2 = _valley_keep() if tries > 1 else Vector2.INF
 	var best := {}
 	var bs := -INF
 	var ways := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
@@ -206,9 +207,12 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 		if t % 200 == 0:
 			Loading.tick()
 		var at := village_cell + Vector2i((Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(lr0 * lr0, lr * lr, rng.randf()))).round())
-		if at.x < lim or at.y < lim or at.x >= MAP_W - lim or at.y >= MAP_H - lim or not _reach(at) or not _home_ok(at, home):
+		var shown := show != Vector2.INF and t < 60
+		if shown:   # площадка на склоне кратера уже готова
+			at = Vector2i(show) + Vector2i((Vector2.from_angle(float(t)) * float(t) * 0.12).round())
+		if at.x < lim or at.y < lim or at.x >= MAP_W - lim or at.y >= MAP_H - lim or not _reach(at) or not (shown or _home_ok(at, home)):
 			continue
-		if wild_cell.x >= 0 and Vector2(at - wild_cell).length() * CELL < minf(c.from_home, home) + half:
+		if not shown and wild_cell.x >= 0 and Vector2(at - wild_cell).length() * CELL < minf(c.from_home, home) + half:
 			continue
 		if not ids.is_empty() and not ids.has(_surf_biome_at(at).id):
 			continue
@@ -243,6 +247,8 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 		for i in 16:
 			ring += _fh(at + Vector2i((Vector2.from_angle(TAU * i / 16.0) * (float(hc) + 8.0)).round())) / 16.0
 		var sc := -(hi - lo) + d.high * (clampf(h - ring, -4.0, 6.0) * 1.6 + clampf(h - _wdef().water_level, 0.0, 40.0) * 0.18)
+		if tries > 1:
+			sc += 14.0 * _valley_sight(at) + (30.0 if shown else 0.0)   # первый замок — там, куда смотрит проснувшийся герой
 		if sc < bs - 2.0:
 			continue
 		if br > 0:   # большая ровная поляна нужнее топотунам

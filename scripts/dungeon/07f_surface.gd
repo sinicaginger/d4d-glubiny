@@ -202,7 +202,7 @@ func _surf_h(p: Vector3) -> float:
 const STAGE_VARS := {
 	"land": ["surf_hm", "surf_hn", "_zone_cache", "_land_noise", "_jmap", "grid", "ceil_h", "cave_map", "corr_map", "pool_map", "feats", "floor_h",
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
-		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way"],
+		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way", "valley", "valley_home"],
 	"reach": ["surf_reach"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "_hw_map", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
@@ -956,13 +956,15 @@ func _gen_surface_map() -> void:
 	# площадь деревни — ровная
 	var vc := Vector2(village_cell) * CELL + Vector2(CELL, CELL) * 0.5
 	var vrm := vr * CELL
+	if valley.z > 0.0:
+		vrm = 0.1   # в кратере площадь уже врезана в склон (07f6b_valley.gd)
 	var j0 := maxi(0, int((vc.y - vrm) / HM_RES))
 	var j1 := mini(surf_hn - 1, int((vc.y + vrm) / HM_RES))
 	for j in range(j0, j1 + 1):
 		for i in range(maxi(0, int((vc.x - vrm) / HM_RES)), mini(surf_hn - 1, int((vc.x + vrm) / HM_RES)) + 1):
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var t := clampf((p.distance_to(vc) - vrm * 0.75) / (vrm * 0.25), 0.0, 1.0)
-			surf_hm[j * surf_hn + i] = lerpf(wd.village_height, surf_hm[j * surf_hn + i], t)
+			surf_hm[j * surf_hn + i] = lerpf(wd.village_height if valley.z <= 0.0 else valley_home, surf_hm[j * surf_hn + i], t)
 	_mount_roads_make(floor_h, rock)   # подъёмы на горы (07h_mountain_roads.gd)
 	_fable_link()   # перешейки между отрезанными кусками суши (07f6_fable.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
@@ -1049,6 +1051,8 @@ func _noise_map(fn: FastNoiseLite) -> PackedFloat32Array:
 # Где начать: сухой ровный пригорок без дорог и построек на расстоянии wild_start_dist от деревни.
 # Из подходящих — самый высокий над округой: с него видно, куда пойти.
 func _surf_wild_cell() -> Vector2i:
+	if valley.z > 0.0:
+		return _valley_start()
 	var wd := _wdef()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("wild") + int(surf_loc.get("seed", 1))
@@ -1091,12 +1095,24 @@ func _surf_wild_cell() -> Vector2i:
 		if v > bd:
 			bd = v
 			wild_dir = Vector2(cos(ang), sin(ang))
+	_wild_clear(best)
+	return best
+
+# здесь не вырастет дерево и не ляжет камень
+func _wild_clear(c: Vector2i) -> void:
 	for dy in range(-2, 3):
 		for dx in range(-2, 3):
-			var q := best + Vector2i(dx, dy)
+			var q := c + Vector2i(dx, dy)
 			if not surf_props.has(q):
-				surf_props[q] = "start"   # здесь не вырастет дерево и не ляжет камень
-	return best
+				surf_props[q] = "start"
+
+# герой просыпается на дне долины (07f6b_valley.gd)
+func _valley_start() -> Vector2i:
+	return Vector2i(-1, -1)
+
+# здесь простор: камню не лежать → 07f6b_valley.gd
+func _valley_tidy(_c: Vector2i) -> bool:
+	return false
 
 # сколько клеток видно от c в сторону ang, пока землю не закроет подъём (до 60)
 func _wild_sight(c: Vector2i, ang: float) -> float:
@@ -1338,6 +1354,7 @@ func _mount_roads_mark() -> void:
 # near, far0 — где туман начинается и где закрывает всё, cur0 — как нарастает: у биома своё или общее (12b_world.gd → _sky_look).
 # thick — густота: больше 1 — конец тумана подходит ближе
 func _hill_fog(e: Environment, near: float, far0: float, cur0: float, thick: float) -> void:
+	_fog_own = -1.0
 	var far := far0
 	var cur := cur0
 	if hill_r > 0.0:
@@ -1354,6 +1371,8 @@ func _hill_fog(e: Environment, near: float, far0: float, cur0: float, thick: flo
 	e.fog_depth_begin = near
 	e.fog_depth_end = far
 	e.fog_depth_curve = cur
+	if hill_r <= 0.0:
+		call("_valley_air", e)   # 07f6b_valley.gd
 	_water_fog(e)
 	_horizon_fog(e)
 
@@ -1362,6 +1381,11 @@ func _fog_full(thick: float, cur: float) -> float:
 	var t := pow(thick, -1.0 / maxf(cur, 0.01))
 	return 0.5 - sin(asin(1.0 - 2.0 * t) / 3.0)
 
+# низ облаков: над кратером у старта — выше его гребней
+func _cloud_low() -> float:
+	return maxf(_wdef().cloud_height, float(call("_valley_over")) + 22.0)
+
+var _fog_own := -1.0      # дымку отодвинул кратер (07f6b_valley.gd): столько метров было без него; землю и деревья рисуем по-прежнему до сюда
 var _surf_env: Environment
 
 # Наверху своё окружение (небо, солнце, лёгкая дымка), окружение подземелья (dungeon.tscn) не меняется:
@@ -1913,7 +1937,7 @@ func _surf_clouds() -> void:
 		_gfx_clouds()
 		return
 	for k in wd.clouds:
-		var c := Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-6.0, 10.0), rng.randf_range(-60.0, span + 60.0))
+		var c := Vector3(rng.randf_range(-60.0, span + 60.0), _cloud_low() + rng.randf_range(-6.0, 10.0), rng.randf_range(-60.0, span + 60.0))
 		var mi: MeshInstance3D = null
 		if shapes.size() < 4:
 			_vox_begin()
@@ -2464,9 +2488,9 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 			var r: float = wd.cloud_ring * lerpf(1.0, 1.6, t)
 			# размер растёт с расстоянием: на экране облака одной величины, громады до трети неба
 			mi.scale = Vector3.ONE * sc * r / 140.0
-			mi.position = Vector3(cos(a) * r, wd.cloud_height + r * rng.randf_range(0.03, 0.08), sin(a) * r)
+			mi.position = Vector3(cos(a) * r, _cloud_low() + r * rng.randf_range(0.03, 0.08), sin(a) * r)
 		else:
-			mi.position = Vector3(rng.randf_range(-60.0, span + 60.0), wd.cloud_height + rng.randf_range(-4.0, 14.0), rng.randf_range(-60.0, span + 60.0))
+			mi.position = Vector3(rng.randf_range(-60.0, span + 60.0), _cloud_low() + rng.randf_range(-4.0, 14.0), rng.randf_range(-60.0, span + 60.0))
 	# перистые штрихи высоко — дугами вокруг героя
 	if wd.cirrus > 0:
 		var cm := _cirrus_material()
@@ -2474,7 +2498,7 @@ func _surf_anime_clouds(rng: RandomNumberGenerator, span: float) -> void:
 			var r: float = wd.cloud_ring * rng.randf_range(0.5, 1.3)
 			var mi := MeshInstance3D.new()
 			mi.mesh = _cirrus_mesh(r, rng.randf() * TAU, rng.randf_range(0.25, 0.7), rng.randf_range(2.0, 6.0) * wd.cloud_size,
-				wd.cloud_height + rng.randf_range(110.0, 220.0), rng.randf_range(-0.15, 0.15) * r)
+				_cloud_low() + rng.randf_range(110.0, 220.0), rng.randf_range(-0.15, 0.15) * r)
 			mi.material_override = cm
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			clouds_root.add_child(mi)
@@ -2901,7 +2925,7 @@ func _surf_far_r() -> int:
 func _surf_far_m() -> float:
 	var f := maxf(100.0, _wdef().view_far)
 	if _surf_env != null and _surf_env.fog_enabled:
-		f = maxf(f, _surf_env.fog_depth_end)
+		f = maxf(f, _surf_env.fog_depth_end if _fog_own <= 0.0 else _fog_own)
 	return f * 1.3 + 16.0
 
 # Вдали деревья и камни рисуются не кучками по 32 м, а сразу по 128 м: места те же, а поручений видеокарте в разы меньше.
@@ -3376,7 +3400,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size"]
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_crater", "start_view_fields", "start_view_grass", "start_view_colors"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -4715,6 +4739,14 @@ func _surf_cave_entrances() -> void:
 			for x in range(maxi(0, village_cell.x - int(hill_r) - 2), mini(MAP_W, village_cell.x + int(hill_r) + 3)):
 				if _on_hill(Vector2i(x, y)):
 					no[y * MAP_W + x] |= 2
+	if valley.z > 0.0:   # у места, где просыпается герой, простор: горы с пещерой там нет. И двор замка на склоне свободен
+		var court: Vector2 = call("_valley_keep")
+		for o: Vector3 in [Vector3(valley.x, valley.y, 60.0), Vector3(court.x, court.y, 44.0)]:
+			if o.x == INF:
+				continue
+			for y in range(maxi(0, int(o.y - o.z)), mini(MAP_H, int(o.y + o.z) + 1)):
+				for x in range(maxi(0, int(o.x - o.z)), mini(MAP_W, int(o.x + o.z) + 1)):
+					no[y * MAP_W + x] = 3
 	var fh := floor_h
 	var wide := MAP_W
 	var vcf := Vector2(village_cell)
@@ -5952,6 +5984,8 @@ func _land_spot(t: float, flat: float, free_r: int, away: Array = [], away_d := 
 # уступами недоступны — места (вышки, сундуки, деревни, пещеры) туда не ставятся
 var surf_reach := PackedByteArray()
 var glades: Array[Vector3] = []       # просторные поляны: x, y — середина (клетки), z — радиус (клеток) — 07f6_fable.gd
+var valley := Vector3.ZERO            # долина (или возвышение) у старта: x, y — середина (клетки), z — во сколько раз шире обычной; 0 — нет её
+var valley_home := 0.0                # высота деревни на её склоне, м
 var peaks: Array[Vector3] = []        # отдельные высокие горы, так же
 var link_way := {}                    # клетки насыпанных перешейков
 var glade_k := PackedByteArray()      # сколько поляны в клетке, 0..255; пусто — полян нет
@@ -6014,6 +6048,13 @@ func _tale_far() -> float:
 
 # достаточно ли клетка далеко от деревни; d — метры из _home_far
 func _home_ok(c: Vector2i, d: float) -> bool:
+	return not _valley_floor(c) and _far_ok(c, d)
+
+# чистый луг вокруг места, где просыпается герой (07f6b_valley.gd)
+func _valley_floor(_c: Vector2i) -> bool:
+	return false
+
+func _far_ok(c: Vector2i, d: float) -> bool:
 	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d
 
 # что лежит на прямой между клетками: {n — всего преград, cliffs, water, climbs, woods, captured}. Подряд идущее — одна преграда
@@ -6278,7 +6319,7 @@ func _surf_mobs() -> void:
 			for x in range(3, MAP_W - 3, 2):
 				var c := Vector2i(x, y)
 				if _walk(c) and not surf_props.has(c) and pool_map[y * MAP_W + x] == 0 and _reach(c) and Vector2(c).distance_to(vcf) > from_home:
-					if wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 10.0:   # и не вплотную к старту в поле
+					if wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 10.0 or _valley_floor(c):   # и не вплотную к старту в поле, а на лугу в кратере их нет совсем
 						continue
 					var near_v := false
 					for v: Vector2 in near:
@@ -6663,7 +6704,7 @@ func _surf_rocks() -> void:
 			var rd: RockDef = (rl as Array)[rng.randi() % (rl as Array).size()] as RockDef
 			if rd == null:
 				continue
-			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.3 or surf_props.has(c) or _prop_blocked(c):
+			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.3 or surf_props.has(c) or _prop_blocked(c) or valley.z > 0.0 and _valley_tidy(c):
 				continue
 			var sp := rd.space
 			var ok := true
