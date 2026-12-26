@@ -346,6 +346,9 @@ func _fable_bare(_c: Vector2i) -> bool:
 func _fable_link() -> void:
 	pass
 
+func _meadow_at(_c: Vector2i) -> float:
+	return 0.0
+
 func _horizon_build() -> void:
 	pass
 

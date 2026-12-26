@@ -357,6 +357,8 @@ func _car_toggle() -> void:
 		_car_set_lamps(_is_night())
 	Audio.play("door", car.global_position)
 	_log("W S A D — ехать, пробел — ручник", Color(0.8, 0.9, 1.0))
+	if car is MotoBody and (_car_def() as MotoDef).rear_angle > 0.0:
+		_log("Стрелка ↓ вместе с W — на заднее колесо", Color(0.8, 0.9, 1.0))
 	_log("L — фары, E — выйти", Color(0.8, 0.9, 1.0))
 
 # герой и машина не толкают друг друга, пока он в ней; после выхода — ещё мгновение, иначе её подбросит
@@ -451,13 +453,14 @@ func _car_leave(front: Vector2i, dir: Vector2i) -> void:
 
 # ───── ЗАСТРЯЛА, ПЕРЕВЕРНУЛАСЬ, УТОНУЛА ─────
 
-# лежит на боку или на крыше, повисла брюхом на камне, встала на дыбы
+# лежит на боку или на крыше, повисла брюхом на камне, встала на дыбы. Мотоцикл лежит, только когда упал (down):
+# нос вверх у него — крутой подъём или езда на заднем колесе
 func _car_flipped() -> bool:
-	return is_instance_valid(car) and (((car.down or car.global_basis.y.y < 0.6) and car.linear_velocity.length() < 3.0) or _car_tip_t > 1.0)
+	return is_instance_valid(car) and (((car.down or car.cnt == 4 and car.global_basis.y.y < 0.6) and car.linear_velocity.length() < 3.0) or _car_tip_t > 1.0)
 
 # самой уже не уехать: перевернулась, упёрлась, повисла на краю
 func _car_bad() -> bool:
-	return is_instance_valid(car) and (_car_flipped() or _car_stuck > 1.5 or (car.linear_velocity.length() < 1.0 and (car.on_ground < car.cnt * 3 / 4 + car.cnt % 4 / 2 or car.global_basis.y.y < 0.7)))
+	return is_instance_valid(car) and (_car_flipped() or _car_stuck > 1.5 or (car.linear_velocity.length() < 1.0 and (car.on_ground < car.cnt * 3 / 4 + car.cnt % 4 / 2 or car.cnt == 4 and car.global_basis.y.y < 0.7)))
 
 func _car_prompt() -> Dictionary:
 	return {"kind": "car_fix", "pos": player.global_position} if _car_bad() else {}
@@ -647,6 +650,8 @@ func _car_drive(delta: float) -> void:
 	car.gas = car_test[0] if not car_test.is_empty() else k.call(KEY_W, KEY_S)
 	car.turn = car_test[1] if not car_test.is_empty() else k.call(KEY_D, KEY_A)
 	car.hand = Input.is_physical_key_pressed(KEY_SPACE) if car_test.is_empty() else false
+	if car is MotoBody and car_test.is_empty():
+		(car as MotoBody).rear = Input.is_physical_key_pressed(KEY_DOWN)
 	if timed.has("confuse"):
 		car.turn = -car.turn
 	jump_buf = 0.0
