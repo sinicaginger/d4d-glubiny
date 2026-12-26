@@ -800,6 +800,7 @@ func _process(_d: float) -> void:
 	_q = _pf("объёмные спрайты", _q)
 	_mob3d_update(_d)
 	_lock_outline_tick()
+	_ink_tick(_d)
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
 	if scr == "play" or scr == "pause" or scr == "lab" or (scr == "inv" and CFG.inv_live):
