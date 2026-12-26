@@ -7,7 +7,7 @@ signal action(what: String, index: int)   # what: "take", "turn_in", "abandon"; 
 signal tab_changed(tab: int)
 signal closed
 
-const TABS := ["Доска", "Взятые", "Журнал"]
+const TABS := ["Доска", "Текущие", "Журнал"]
 var _rows: Array = []
 var _tab := 0
 var _sel := -1
@@ -19,13 +19,14 @@ func _ready() -> void:
 		_tab = t
 		tab_changed.emit(t))
 	%List.item_selected.connect(_select)
-	%Take.pressed.connect(func() -> void: action.emit("take", _sel))
-	%TurnIn.pressed.connect(func() -> void: action.emit("turn_in", _sel))
-	%Abandon.pressed.connect(func() -> void: action.emit("abandon", _sel))
+	%Take.pressed.connect(func() -> void: action.emit("take", _at()))
+	%TurnIn.pressed.connect(func() -> void: action.emit("turn_in", _at()))
+	%Abandon.pressed.connect(func() -> void: action.emit("abandon", _at()))
 	%Close.pressed.connect(func() -> void: closed.emit())
 
 ## tab — вкладка; rows — [{title, giver, desc, progress (0..1, <0 — без полосы), progress_text, reward,
-## done, can_take, can_turn, can_abandon, kind}]; info — строка внизу (золото, сколько взято)
+## done, can_take, can_turn, can_abandon, kind, at (номер для action, если в списке есть и другое), story (сюжет: не сдать и не бросить)}]
+## или {head} — подзаголовок в списке; info — строка внизу (золото, сколько взято)
 func show_quests(tab: int, rows: Array, info: String, keep_sel := false) -> void:
 	_tab = tab
 	if %Tabs.current_tab != tab:
@@ -37,6 +38,11 @@ func show_quests(tab: int, rows: Array, info: String, keep_sel := false) -> void
 	var old := _sel
 	%List.clear()
 	for r: Dictionary in rows:
+		if r.has("head"):
+			var h: int = %List.add_item(String(r["head"]), null, false)
+			%List.set_item_disabled(h, true)
+			%List.set_item_custom_fg_color(h, Color(1.0, 0.88, 0.54))
+			continue
 		var mark := "✔ " if bool(r.get("done", false)) else ""
 		var i: int = %List.add_item(mark + String(r.get("title", "")))
 		if bool(r.get("done", false)):
@@ -44,6 +50,8 @@ func show_quests(tab: int, rows: Array, info: String, keep_sel := false) -> void
 	_sel = -1
 	if not rows.is_empty():
 		var s := clampi(old, 0, rows.size() - 1) if keep_sel and old >= 0 else 0
+		while s < rows.size() - 1 and (rows[s] as Dictionary).has("head"):
+			s += 1
 		%List.select(s)
 		_select(s)
 	else:
@@ -62,9 +70,13 @@ func set_tab0_shown(on: bool) -> void:
 	%Tabs.set_tab_hidden(0, not on)
 	%Tabs.set_block_signals(false)
 
+# номер выбранного среди заданий: строка сюжета и подзаголовки не в счёт
+func _at() -> int:
+	return int((_rows[_sel] as Dictionary).get("at", _sel)) if _sel >= 0 and _sel < _rows.size() else -1
+
 func _show_empty() -> void:
 	%Title.text = ""
-	%Desc.text = ["Пока просить нечего. Загляни позже.", "Ты не взяла ни одного задания. Задания дают жители деревни.", "Здесь будут выполненные задания."][_tab]
+	%Desc.text = ["Пока просить нечего. Загляни позже.", "Сейчас никто ни о чём не просит. Дела найдутся у жителей деревни.", "Здесь останется то, что уже сделано."][_tab]
 	%Progress.visible = false
 	%ProgressText.text = ""
 	%Reward.text = ""
@@ -89,7 +101,7 @@ func _select(i: int) -> void:
 	%Reward.text = String(r.get("reward", ""))
 	%Take.visible = bool(r.get("can_take", false)) or (_tab == 0)
 	%Take.disabled = not bool(r.get("can_take", false))
-	%TurnIn.visible = _tab == 1
+	%TurnIn.visible = _tab == 1 and not r.has("story")
 	%TurnIn.disabled = not bool(r.get("can_turn", false))
-	%Abandon.visible = _tab == 1
+	%Abandon.visible = _tab == 1 and not r.has("story")
 	%Abandon.disabled = not bool(r.get("can_abandon", false))
