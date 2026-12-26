@@ -73,6 +73,10 @@ far_col={
 "type": "vec4",
 "value": Vector4(0.12, 0.33, 1, 0)
 }
+far_low={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 far_lift={
 "type": "vec4",
 "value": Vector4(4, 20, 900, 1000000)

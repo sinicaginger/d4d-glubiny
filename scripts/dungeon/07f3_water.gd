@@ -94,6 +94,7 @@ func _water_fog(e: Environment) -> void:
 	_wat_mat.set_shader_parameter("fog_col", e.fog_light_color)
 	_wat_mat.set_shader_parameter("fog_par", Vector4(e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_density if e.fog_enabled else 0.0))
 	_wat_mat.set_shader_parameter("fog_energy", e.fog_light_energy)
+	_wat_mat.set_shader_parameter("fog_low", Vector2(e.fog_height, e.fog_height_density if e.fog_enabled else 0.0))
 
 # каждый кадр: круги вокруг героя; раз в секунду — не перерисован ли PNG
 func _water_tick(delta: float) -> void:
