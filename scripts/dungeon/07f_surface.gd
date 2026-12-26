@@ -390,7 +390,9 @@ var _surf_rev := 0   # сколько раз строили надмир: по �
 # нарисовать кадр и ответить на мышь. В остальных случаях ничего не делает, сборка идёт за один заход
 func _breath() -> void:
 	if Game.menu_slow:
-		await get_tree().process_frame
+		await Game.get_tree().process_frame
+		while not is_inside_tree():   # меню закрыли посреди постройки: дальше не строить, мир сейчас удалят
+			await Game.get_tree().process_frame
 
 func _build_surface() -> void:
 	_surf_rev += 1
