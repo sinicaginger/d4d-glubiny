@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/varenye.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Варенье из снежной ягоды"
+description = "Ягода росла на морозе и научилась его не бояться."
+need_1 = "snowberry"
+count_1 = 3
+warm = true
+heal = 0.15
+minutes = 7.0
+icon = ExtResource("2")

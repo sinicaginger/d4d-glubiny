@@ -16,7 +16,7 @@ func _attack() -> void:
 	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
 	if not held.is_empty():
 		match String(held["slot"]):
-			"heal", "potion":
+			"heal", "potion", "food":
 				_drink(held)
 				attack_cd = 0.35
 				swing_t = 0.35
