@@ -83,9 +83,13 @@ func _dry_cell(c: Vector2i, at := 2, r := 5) -> Vector2i:
 func _dry_ok(c: Vector2i) -> bool:
 	return _dry_cell(c).x >= 0
 
+# какой участок из _dry_grid смотрит _dry_way
+func _dry_how(bold := false) -> int:
+	return 1 if bold else (0 if bool(call("_dlv_quiet")) else 2)
+
 # дорога посуху, подальше от стай и захваченных дворов. Пусто — такой нет. bold — самая короткая, прямо через них
 func _dry_way(a: Vector2i, b: Vector2i, bold := false) -> Array[Vector2i]:
-	var how := 1 if bold else (0 if bool(call("_dlv_quiet")) else 2)
+	var how := _dry_how(bold)
 	var key := [a, b, how]
 	if _dry_keep.has(key):
 		return _dry_keep[key]

@@ -3977,7 +3977,7 @@ func _npc_make(r: VillagerDef, p: Vector3, face: Vector3, rng: RandomNumberGener
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
 	var n := {"id": role + str(village_npcs.size()) if at == "" else role + "@" + at, "name": nm, "role": role, "title": title,
-		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at}
+		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at, "body": body}
 	village_npcs.append(n)
 	_far_people(root)
 	return n

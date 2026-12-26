@@ -90,7 +90,7 @@ func _grow_add(vi: int, g: Dictionary, k: int) -> void:
 		if now == 3:
 			g["crop_t"] = grow_min   # первый урожай уже созрел
 			g["told"] = true
-		var t: String = [d.title_light, d.title_garden, d.title_bloom][now - 1]
+		var t: String = [d.title_light, d.title_garden if d.garden else d.title_folk, d.title_bloom][now - 1]
 		var pk := _grow_perk(vi)
 		_title("%s\n%s" % [_dlv_village(vi), t], 5.0)
 		_log("%s: %s" % [_dlv_village(vi), t.to_lower()], Color(0.75, 1.0, 0.7))
@@ -100,12 +100,16 @@ func _grow_add(vi: int, g: Dictionary, k: int) -> void:
 	if surface:
 		_grow_build(vi, true)
 
+# семена без сада никому не нужны
+func _cargo_offered(cd: CargoDef) -> bool:
+	return super(cd) and (cd.grows != 2 or cd.to != "any" or (_grow_on() and _growth().garden))
+
 func _dlv_words(vi: int) -> String:
 	var t := super(vi)
 	if t != "" or _grow_new == 0:   # у приюта на первую посылку свои слова
 		return t
 	var d := _growth()
-	var s: String = [d.say_light, d.say_garden, d.say_bloom][_grow_new - 1]
+	var s: String = [d.say_light, d.say_garden if d.garden else d.say_folk, d.say_bloom][_grow_new - 1]
 	return "\n\n" + s if s != "" else ""
 
 # ───── СВОЯ ПОЛЬЗА ─────
@@ -284,7 +288,7 @@ func _grow_hint(c: Dictionary) -> String:
 		var n := int(_grow_of(vi).get("n", 0))
 		match _grow_step_n(n):
 			0: out.append(d.card_light)
-			1: out.append(d.card_garden.replace("{n}", str(d.garden_at - n)))
+			1: out.append((d.card_garden if d.garden else d.card_folk).replace("{n}", str(d.garden_at - n)))
 			2: out.append(d.card_bloom.replace("{n}", str(d.bloom_at - n)))
 		if _cargo_def(c).grows > 0 and d.kind_bonus > 0 and _grow_step_n(n) < 3:
 			out.append(d.card_kind)
@@ -452,6 +456,8 @@ func _grow_build(vi: int, fresh: bool) -> void:
 		smoke_at = _dlv_at(sh["cell"]) + Vector3(-face.z, 0, face.x) * 1.5 + face * -1.4 + Vector3(0, 3.8, 0)
 	# грядки: семена дают их сразу, даже если до сада ещё далеко
 	n = (d.beds if step >= 2 else 0) + (d.beds_more if step >= 3 else 0) + d.beds_more * int(g.get("garden", 0))
+	if not d.garden:
+		n = 0
 	var rng := _own_rng(a["cell"], 502)
 	var crops := _crop_ids(vi)
 	var grows := crops.filter(func(id: String) -> bool: return (_materials()[id] as MaterialDef).plant > 0) + d.flower_kinds.filter(func(id: String) -> bool: return _materials().has(id))
@@ -472,7 +478,7 @@ func _grow_build(vi: int, fresh: bool) -> void:
 		seen.append(p)
 		bare.append([p, 1.5])
 	# молодые деревья
-	if step >= 3:
+	if step >= 3 and d.garden:
 		for q: Vector2i in a["trees"]:
 			var p := _grow_pt(q)
 			_rl_as("wood")
@@ -508,7 +514,8 @@ func _grow_build(vi: int, fresh: bool) -> void:
 		var col := Color(0.86, 0.86, 0.88)
 		_smoke_add(hold, d.smoke_height, col, false, _find_smoke_cubes.bind(d.smoke_height, col))
 	if step >= 2:
-		_grow_flowers(a, plants, mini(d.flowers_max, d.flowers * (int(g["n"]) - d.garden_at + 1)))
+		if d.garden:
+			_grow_flowers(a, plants, mini(d.flowers_max, d.flowers * (int(g["n"]) - d.garden_at + 1)))
 		_grow_flies(a, root)
 	_grow_plants(a, root, plants)
 	if crop_at != Vector3.INF:
@@ -697,6 +704,8 @@ func _crop_ids(vi: int) -> Array:
 	var d := _growth()
 	var has := func(id: String) -> bool: return _materials().has(id)
 	var all := d.crop_mats.filter(has)
+	if not d.garden:   # на столе с урожаем цветов тоже нет
+		all = all.filter(func(id: String) -> bool: return not d.flower_kinds.has(id))
 	var out: Array = []
 	for k in mini(2, all.size()):
 		out.append(all[posmod(vi + 1 + k, all.size())])

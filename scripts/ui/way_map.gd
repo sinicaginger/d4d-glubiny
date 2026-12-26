@@ -69,6 +69,10 @@ func _draw() -> void:
 	for s: Array in _d["spots"]:
 		var p := _at(s[0])
 		if Rect2(Vector2.ZERO, size).has_point(p):
+			if not bool(_d["names"]):   # весь мир целиком — имена легли бы друг на друга
+				draw_circle(p, 3.5, Color(0, 0, 0, 0.5))
+				draw_circle(p, 2.2, Color(1, 1, 1, 0.75))
+				continue
 			draw_circle(p, 5.0, Color(0, 0, 0, 0.6))
 			draw_circle(p, 3.0, Color(1, 1, 1, 0.9))
 			if not _word_at(p, String(s[1]), 13).intersects(main):   # имя места, куда нести, важнее
