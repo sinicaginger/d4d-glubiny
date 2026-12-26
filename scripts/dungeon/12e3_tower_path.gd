@@ -326,6 +326,18 @@ func _wild_cap(at: Vector3) -> int:
 			top = mini(top, int(p["lvl"]) + tp.wild_over)
 	return top
 
+# у работающей вышки дикие стаи не просыпаются (wild_clear)
+func _wild_off(at: Vector3) -> bool:
+	var tp := _path()
+	if not _path_on() or tp.wild_clear <= 0.0:
+		return false
+	for p: Dictionary in captured_places:
+		var o: Vector3 = p["o"]
+		# только что погасла (hush): звери вернутся, когда герой уйдёт, а не ему под ноги
+		if (not bool(p["done"]) or bool(p.get("hush", false))) and Vector2(at.x - o.x, at.z - o.z).length() < tp.wild_clear:
+			return true
+	return false
+
 # на сколько уровней охрана старше героя
 func _cap_gap(p: Dictionary) -> int:
 	return int(p["lvl"]) - level

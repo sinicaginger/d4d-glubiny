@@ -371,7 +371,7 @@ func _tr_sync() -> void:
 		_tr_drop(_tr_bike)
 		_tr_bike = null
 	# механик: пришёл, как только погасла вышка, и остаётся после починки
-	want = moto_on and not d.from_start and not tr_shed.is_empty() and (_veh_have(1) or _tr_freed(d.moto_after))
+	want = moto_on and not d.from_start and not tr_shed.is_empty() and (_veh_have(1) and not poi_done.has("fp:moto") or _tr_freed(d.moto_after))   # fp:moto — мотоцикл дали за посылку (12r_first_parcels.gd), сарай ещё пустой
 	if want and not is_instance_valid(_tr_man):
 		_tr_man_make()
 	elif not want:

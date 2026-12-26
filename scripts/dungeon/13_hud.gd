@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12q_pal.gd"
+extends "res://scripts/dungeon/12r_keep.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -101,7 +101,7 @@ func _update_hud_ui() -> void:
 	else:
 		hud_ui.set_boss("", 0.0, Color.WHITE, false)
 
-# ───── ВРЕМЯ, БИОМ И МЕСТО НАВЕРХУ (game_config → «Время, биом и место наверху») ─────
+# ───── ВРЕМЯ, ПОГОДА, БИОМ И МЕСТО НАВЕРХУ (game_config → «Время, погода, биом и место наверху») ─────
 const PLACE_R := {"village": 9.0, "wtower": 9.0, "cave": 5.0, "fuel": 7.0, "shelter": 7.0, "ruin": 6.0}   # докуда «здесь», клеток; у остальных — radius метки или 5
 var _place_t := 0.0
 var _place_biome := ""
@@ -121,6 +121,8 @@ func _place_tick() -> void:
 			var m := int(day_time * 1440.0 + 0.01) % 1440
 			m -= m % maxi(1, CFG.place_minutes)
 			parts.append("%02d:%02d" % [m / 60, m % 60])
+		if CFG.place_weather:
+			parts.append(_wx_title())
 		if CFG.place_biome:
 			parts.append(_place_biome)
 		if CFG.place_where and _place_name != _place_biome:

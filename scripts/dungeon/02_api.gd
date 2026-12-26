@@ -399,6 +399,9 @@ func _fire_add(_p: Vector3, _light: OmniLight3D = null, _tip := true, _smokes :=
 	pass
 
 # выше какого уровня звери здесь не бывают: → 12e3_tower_path.gd
+func _wild_off(_at: Vector3) -> bool:
+	return false  # → 12e3_tower_path.gd
+
 func _wild_cap(_at: Vector3) -> int:
 	return 9999
 
@@ -598,6 +601,9 @@ func _mouse_look(_rel: Vector2) -> void:
 func _intro_on() -> bool:
 	return false  # → 12o_intro.gd
 
+func _story_waits(_npc: String) -> bool:
+	return false  # → 12b_world.gd
+
 func _story_event(_kind: int, _what := "", _n := 1) -> void:
 	pass
 
@@ -722,3 +728,14 @@ func _news_mark(_tab: String, _key := "", _sub := -1) -> void:
 
 func _cr_tramplers() -> PackedVector4Array:
 	return PackedVector4Array()  # → 12n_creatures.gd
+
+# замок с подземельем (12r_keep.gd)
+func _castle_form(p: Dictionary) -> CastleMesh:
+	return CastleMesh.build(p["def"], p["k"])
+
+func _kp_ripple(_p: Vector3) -> void:
+	pass
+
+# середина замка с подземельем, м; INF — его нет
+func _keep_spot() -> Vector3:
+	return Vector3.INF

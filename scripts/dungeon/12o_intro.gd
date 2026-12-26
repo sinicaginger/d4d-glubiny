@@ -29,6 +29,7 @@ func _surf_car_spawn() -> void:
 func _intro_after() -> void:
 	_lie_end()
 	_tell_n = {}
+	_after = {}
 	_rope_at = Vector2i(-2, -2)
 	_rope_way = []
 	_rope_none = false
@@ -217,7 +218,62 @@ func _rope_boss() -> void:
 			_dry_aside(e, _rope_way)
 
 func _story_section() -> Dictionary:
-	return {} if _intro_hush() else super()
+	if _intro_hush():
+		return {}
+	var out := super()
+	var w := _weak_text()
+	if w != "":
+		(out["lines"] as Array).append({"text": w, "state": 3})
+	return out
+
+# ───── У ВЫШКИ: видно, что охрана сильнее, а как погасла — человек оттуда рассказывает, что дальше ─────
+
+const AFTER_FAR := 45.0     # дальше от погасшей вышки рассказа нет, м
+var _after := {}            # {p — место, says, t — через сколько секунд}
+
+func _weak_text() -> String:
+	var s := _story_step()
+	if s == null or s.kind != 12 or _story().weak_hint == "":
+		return ""
+	var p: Dictionary = _heart_place() if s.target != "" else (_cap_live()[0] if not _cap_live().is_empty() else {})
+	return _story().weak_hint.format({"guard": int(p["lvl"]), "level": level}) if not p.is_empty() and _cap_gap(p) > 0 else ""
+
+func _cap_free(p: Dictionary) -> void:
+	if bool(p["done"]):
+		return
+	var from := story_i
+	super(p)
+	var d := _story()
+	if d == null or not d.enabled:
+		return
+	for i in range(maxi(0, from), d.steps.size()):   # пришёл раньше, чем позвала история, — расскажут всё равно
+		var s := d.steps[i]
+		if s.kind == 12 and not s.after.is_empty() and (s.target == _cap_id(p) or s.target == "" and s.count == _cap_freed()):
+			_after = {"p": p, "says": s.after, "t": d.after_wait}
+			return
+
+func _after_tick(delta: float) -> void:
+	_after["t"] = float(_after["t"]) - delta
+	if float(_after["t"]) > 0.0 or scr != "play" or not player.is_on_floor():
+		return
+	var p: Dictionary = _after["p"]
+	var best := {}
+	var bd := AFTER_FAR
+	for m: Dictionary in p["people"]:
+		if is_instance_valid(m["node"]):
+			var dd := (m["node"] as Node3D).global_position.distance_to(player.global_position)
+			if dd < bd:
+				bd = dd
+				best = m
+	if best.is_empty():
+		return
+	var says: Array[String] = _after["says"]
+	_after = {}
+	_tell({"id": "captured", "name": (p["def"] as CapturedDef).people_name, "title": "", "role": "", "model": best["model"], "node": best["node"]}, says, func() -> void: pass)
+
+# рассказывать может и тот, кто не живёт в деревне
+func _npc_by_id(id: String) -> Dictionary:
+	return _tell_n if not _tell_n.is_empty() and String(_tell_n["id"]) == id else super(id)
 
 func _delivery_section() -> Dictionary:
 	return {} if _intro_hush() or _box_section() else super()
@@ -564,6 +620,8 @@ func _npc_tick(delta: float) -> void:
 		_people_sync()
 	if not _guide.is_empty():
 		_guide_tick(delta)
+	if not _after.is_empty():
+		_after_tick(delta)
 
 # ───── ГЕРОЯ НАХОДЯТ В ПОЛЕ: темно, слышен голос; открыл глаза — лежит в траве, над ним житель; потом сел, потом встал ─────
 
@@ -740,6 +798,8 @@ func _story_cant(s: StoryStepDef) -> bool:
 		return _guide.is_empty() and _box_find().is_empty()
 	if s.kind == 13:
 		return not _rope_def().enabled or _rope_place().x < 0
+	if s.kind == 7 and s.target == "captured" and _cap_freed() > 0:
+		return true   # вышка уже погашена — дорогу туда герой знает
 	return false if s.kind == 7 and s.target == "home" else super(s)
 
 # ───── ВЕРЁВКА: даёт житель (StoryStepDef.gives_rope), испытать — у обрыва рядом с деревней ─────

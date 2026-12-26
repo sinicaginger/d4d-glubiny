@@ -561,11 +561,12 @@ extends Resource
 }
 @export_range(0.0, 3.0, 0.05) var load_fade := 0.6        ## за сколько секунд экран тает, когда всё готово
 
-@export_subgroup("Время, биом и место наверху")
-## строка вверху экрана, как в Cube World: который час, какой вокруг биом и где ты (деревня, пещера, заправка, озеро…).
+@export_subgroup("Время, погода, биом и место наверху")
+## строка вверху экрана, как в Cube World: который час, какая погода, какой вокруг биом и где ты (деревня, пещера, заправка, озеро…).
 ## Места зовутся так же, как на карте. Прячется вместе со всем интерфейсом (key_hide_ui)
 @export var place_on := true
 @export var place_time := true                    ## писать время
+@export var place_weather := true                 ## писать погоду (название — title в config/weather; world.tres weather_on выключен — всегда «Ясно»)
 @export var place_biome := true                   ## писать биом (название — title в config/surface_biomes)
 @export var place_where := true                   ## писать место; рядом ничего нет — название земли, если оно не такое же, как у биома
 @export_range(1, 60, 1) var place_minutes := 10   ## часы идут шагами по столько минут (1 — каждую минуту)

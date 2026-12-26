@@ -72,7 +72,7 @@ func _hero_save() -> void:
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "bow_given": _bow_given, "pet_given": _pet_given,
-		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "story_v": _story_added(), "stories": _story_save(),
+		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "story_v": _story_added(), "story_m": _story_moves(), "stories": _story_save(),
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
 	_night_save(h)
@@ -2959,12 +2959,15 @@ func _story_id() -> String:
 func _story_added() -> int:
 	return _story().added_first if _story() != null else 0
 
-var _story_all := {}      # прогресс всех историй героя: имя → [шаг, сколько сделано]
+func _story_moves() -> int:
+	return _story().moved.size() if _story() != null else 0
+
+var _story_all := {}      # прогресс всех историй героя: имя → [шаг, сколько сделано, added_first, сколько перемен moved учтено]
 
 func _story_load(h: Dictionary) -> void:
 	_story_all = (h.get("stories", {}) as Dictionary).duplicate(true)
 	if h.has("story"):   # до появления второй истории шаг относился к прежней
-		_story_all[String(h.get("story_id", "story"))] = [int(h["story"]), int(h.get("story_n", 0)), int(h.get("story_v", 0))]
+		_story_all[String(h.get("story_id", "story"))] = [int(h["story"]), int(h.get("story_n", 0)), int(h.get("story_v", 0)), int(h.get("story_m", 0))]
 	var me: Array = _story_all.get(_story_id(), [0, 0])
 	story_i = int(me[0])
 	story_n = int(me[1])
@@ -2975,11 +2978,19 @@ func _story_load(h: Dictionary) -> void:
 			if to != story_i + _story_added() - was:
 				story_n = 0
 			story_i = to
+	for k in range(int(me[3]) if me.size() > 3 else 0, _story_moves()):   # и в середине
+		var mv: PackedInt32Array = _story().moved[k]
+		if story_i < 0 or mv.is_empty():
+			continue
+		var i := mini(story_i, mv.size() - 1)
+		if i + 1 < mv.size() and mv[i + 1] == mv[i]:   # этого шага больше нет — сразу следующий
+			story_n = 0
+		story_i = mv[i]
 	_story_shown = -1
 	_story_told = story_i if story_i > 0 else -1
 
 func _story_save() -> Dictionary:
-	_story_all[_story_id()] = [story_i, story_n, _story_added()]
+	_story_all[_story_id()] = [story_i, story_n, _story_added(), _story_moves()]
 	return _story_all.duplicate(true)
 
 # житель в этой истории (нет записи — null, всё как в файле жителя config/villagers)
@@ -3020,6 +3031,11 @@ func _story_step() -> StoryStepDef:
 	return d.steps[story_i]
 
 # событие игры: kind — как в StoryStepDef.kind, what — id врага/пещеры/собеседника
+# текущий шаг сюжета — поговорить именно с этим жителем
+func _story_waits(npc: String) -> bool:
+	var s := _story_step()
+	return s != null and s.kind == 0 and s.target != "" and npc != "" and String(_npc_by_id(npc).get("role", "")) == s.target
+
 func _story_event(kind: int, what := "", n := 1) -> void:
 	var s := _story_step()
 	if s == null or s.kind != kind or (s.target != "" and s.target != what):
@@ -3251,7 +3267,7 @@ func _story_row() -> Dictionary:
 			0: was += "\n✔ %s" % l["text"]
 			1, 4: now = String(l["text"])
 			2: next += "\n%s" % l["text"]
-			3: hint = String(l["text"])
+			3: hint += ("\n" if hint != "" else "") + String(l["text"])
 	var t := "[color=#ffe08a]%s[/color]" % now
 	if s.text != "":
 		t += "\n\n" + _story_fmt(s.text)
@@ -3348,6 +3364,15 @@ func _wx_c(prop: String) -> Color:
 
 func _wx_active() -> bool:
 	return surface and world_on and _wdef().weather_on
+
+# как зовётся погода, которую сейчас видно ("" — под землёй неба нет). Погода не меняется — всегда первая из списка
+func _wx_title() -> String:
+	if not surface or not world_on:
+		return ""
+	if not _wdef().weather_on or _wx_cur == null:
+		var defs := _wx_defs()
+		return (defs[0] as WeatherDef).title if not defs.is_empty() else ""
+	return (_wx_prev if _wx_prev != null and _wx_k < 0.5 else _wx_cur).title
 
 func _wx_pick() -> void:
 	var defs := _wx_defs()

@@ -150,7 +150,7 @@ func _lab_wrote(paths: Array) -> void:
 		call("_veh_each", func() -> void:
 			if is_instance_valid(get("car")) and get("car_look") != null:
 				call("_car_hot", 2.0))
-		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot", "_rhy_hot", "_castle_hot", "_sand_hot"]:
+		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot", "_rhy_hot", "_castle_hot", "_fp_hot", "_sand_hot"]:
 			call(f)
 		for nm: String in ["_fuel_hot_t", "_side_t", "_tr_t", "_bird_t"]:   # эти работают и на паузе: в следующем кадре
 			set(nm, 9.0)
