@@ -681,6 +681,15 @@ def _():
     for z, r, c in [(13, 2.4, "#ff6a1e"), (14, 2.8, "#ff7a22"), (15, 2.6, "#ff8c28"), (16, 2, "#ff9c2e"), (17, 1.5, "#ff7a22"), (18, 1, "#ff6a1e"), (19, .8, "#e84a14")]:
         m.ell(.5 + (z > 16) * .5, .5, z, r, r, .6, c)
     return m.ell(.5, -1, 14.5, 1.5, 1.5, 1.8, "#ffe680")
+@item("glowstick")
+def _():
+    m = M(O="#7dff8a", L="#eafff0")
+    for z in range(0, 17):
+        m.lathe([(z, 1.6, "#39424a" if z in (0, 1, 15, 16) else "O")])
+    m.box(-1, -2, 4, 0, -2, 12, "L").box(0, 0, 17, 0, 0, 18, "#c0c6d4")
+    for p in [(-5, 0, 5), (5, 0, 8), (-4, 0, 13), (4, 0, 14), (5, 0, 2)]:
+        m.put(*p, "O+")
+    return m
 @item("pet")
 def _():
     m = M(O="#ffe08a", L="#fff8dc", D="#b98a2e").ell(0, 0, 0, 4.6, 4.6, 4.6, lambda x, y, z: "L" if x < 0 and z > 1 and y < 0 else "O" if z > -2.5 else "D")
