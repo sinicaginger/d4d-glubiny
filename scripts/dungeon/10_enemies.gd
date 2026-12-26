@@ -7,8 +7,8 @@ extends "res://scripts/dungeon/09_custom_level.gd"
 func _boss_name(bk: String) -> String:
 	if String(biome.get("boss", "")) == bk and String(biome.get("boss_name", "")) != "":
 		return String(biome["boss_name"])
-	return {"skelking": "Костяной король", "sporemother": "Матка-грибница", "sorrow": "Тоска Глубины",
-		"forgelord": "Владыка кузни", "abyss": "Владыка Бездны", "thornking": "Терновый король"}.get(bk, "Страж")
+	return {"skelking": "Морфеон, Спящий Король", "sporemother": "Споривелла, Матерь Сияния", "sorrow": "Талассия, Тоска Глубины",
+		"forgelord": "Вулкарис, Кователь Звёзд", "abyss": "Ноктеран, Владыка Бездны", "thornking": "Тернивэль, Король Терний"}.get(bk, "Страж")
 
 # Враги на этаже собираются «встречами»: у каждой комнаты бюджет угрозы (game_config → «Темп и враги»),
 # на него покупаются враги по их threat. Часть комнат тихие. У выхода один сильный враг, на последнем этаже босс.
@@ -804,7 +804,7 @@ func _on_boss_dead(pos: Vector3) -> void:
 		ac = _free_cell_near(ac)
 	_spawn_altar(ac, _roll_relic())
 	if run_floor >= last_floor:
-		_say("%s повержен!\nЛокация пройдена. Войди в портал — вернёшься в таверну с победой." % _boss_name(String(biome["boss"])), 6.0)
+		_say("Хозяин повержен: %s!\nЛокация пройдена. Войди в портал — вернёшься в таверну с победой." % _boss_name(String(biome["boss"])), 6.0)
 		var root := Node3D.new()
 		root.position = Vector3(pos.x, 0, pos.z)
 		world_root.add_child(root)
@@ -824,7 +824,7 @@ func _on_boss_dead(pos: Vector3) -> void:
 		root.add_child(_label3d("Портал на поверхность", Color(1.0, 0.9, 0.5), 1.8))
 		interacts.append({"kind": "exit", "pos": Vector3(pos.x, 0.5, pos.z), "node": root})
 	else:
-		_say("%s повержен!\nЛюк вниз открыт. Не забудь реликвию." % _boss_name(String(biome["boss"])), 5.0)
+		_say("Хозяин повержен: %s!\nЛюк вниз открыт. Не забудь реликвию." % _boss_name(String(biome["boss"])), 5.0)
 		var hc := _cell_of(pos)
 		if not _walk(hc):
 			hc = _free_cell_near(hc)

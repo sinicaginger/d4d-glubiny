@@ -16,5 +16,5 @@ liquid_color = Color(0.1, 0.02, 0.15, 1)
 liquid = "пустота"
 mobs = Array[String](["wraith", "wraith", "cultist", "necro", "imp", "ghost", "golem", "beetle", "guard", "hound", "bloater"])
 boss = "abyss"
-boss_title = "Владыка Бездны"
+boss_title = "Ноктеран, Владыка Бездны"
 boss_hp = 420.0

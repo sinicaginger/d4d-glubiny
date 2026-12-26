@@ -2696,7 +2696,7 @@ func _field_boss_down(e: Dictionary) -> void:
 	_drop_gold(pos, 60 + floor_level * 25)
 	for k in 2:
 		_drop_item(pos + Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)), _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], 3))
-	var msg := "%s повержен!" % z.boss_title
+	var msg := "Хозяин повержен: %s!" % z.boss_title
 	if z.boss_shard:
 		_poi_opened("shard%d" % zi)
 	if z.boss_shard and _wdef().wizard_tower:   # башня выключена — печати открывать нечего

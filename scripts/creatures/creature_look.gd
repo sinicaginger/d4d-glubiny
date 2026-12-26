@@ -174,19 +174,18 @@ func _body_box() -> AABB:
 		_box = b if _box.size == Vector3.ZERO else _box.merge(b)
 	return _box
 
-## во сколько раз ужаться, чтобы поместиться
-func fit(w: float, d: float, h: float) -> float:
+## какого размера он в дороге: size — доля своего роста, но не больше tall метров в длину и в высоту
+func ride_scale(size: float, tall: float) -> float:
 	var b := _body_box().size
-	b.z *= 1.0 - 0.45 * _rear() / REAR
-	return minf(1.0, minf(w / maxf(0.01, b.x), minf(d / maxf(0.01, b.z), h / maxf(0.01, b.y))))
+	return minf(size, tall / maxf(0.01, maxf(b.x, maxf(b.y, b.z))))
 
-## макушка сидящего над сиденьем, если ужать в k раз. Ниже — половина тела (x — вбок, y — где обхватить, z — спереди назад), м
-func sit_top_at(k: float) -> float:
-	return (_body_box().end.y - _drop()) * k
+## шар вместо тела: радиус, м. Ниже — где его середина у сидящего
+func ball() -> float:
+	var b := _body_box().size
+	return 0.48 * pow(maxf(0.001, b.x * b.y * b.z), 1.0 / 3.0)
 
-func sit_half() -> Vector3:
-	var b := _body_box()
-	return Vector3(b.size.x * 0.42, b.size.y * 0.42, b.size.z * 0.05) * scale.x
+func ball_mid() -> Vector3:
+	return Vector3(0, _body_box().get_center().y - _drop(), 0)
 
 # длинные (на четырёх лапах) сидят столбиком: насколько задирают перед, рад
 func _rear() -> float:
@@ -199,8 +198,8 @@ func _drop() -> float:
 		return maxf(0.0, _body_box().position.y)
 	return (parts["leg_l"] as Node3D).position.y * _size() * 0.7
 
-## k — насколько уже сел (0…1), astride — верхом, push — куда толкает (ускорение в своих осях), hold — за что держаться: две точки в мире
-func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array) -> void:
+## k — насколько уже сел (0…1), astride — верхом, push — куда толкает (ускорение в своих осях), hold — за что держаться: две точки в мире, flat — сплющило (меньше нуля) или вытянуло
+func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array, flat := 0.0) -> void:
 	if _inner == null:
 		return
 	_t += delta
@@ -211,7 +210,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array) -> v
 	_go = 0.0
 	_head = lerp_angle(_head, clampf(look_yaw, -1.1, 1.1), minf(1.0, delta * 4.0))
 	var hop := absf(sin(_t * 9.0)) * 0.05 if cheer > 0.0 else 0.0
-	var s := 1.0 + sin(_t * 2.6) * 0.018 - clampf(push.y, -12.0, 12.0) * 0.008 + hop
+	var s := 1.0 + sin(_t * 2.6) * 0.018 - clampf(push.y, -12.0, 12.0) * 0.008 + hop + flat
 	var up := _rear() * k
 	_inner.position = Vector3(0, -_drop() * k + hop + _body_box().end.z * sin(up) * 0.75, -_body_box().get_center().z * k)
 	_inner.rotation = Vector3(up + clampf(-push.z, -8.0, 8.0) * 0.02, 0, clampf(push.x, -10.0, 10.0) * 0.022)   # назад при разгоне, наружу в повороте
@@ -219,7 +218,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array) -> v
 		var m: Node3D = fig.get_meta("m3d") if fig.has_meta("m3d") else null
 		if m != null:
 			MobModel.animate(m, 0.0, 0.0, 0.0, _t, false)
-		_inner.scale = Vector3(1.0, s, 1.0) * def.size
+		_inner.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s)) * def.size
 	else:
 		_inner.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s)) * _size()
 		var out := 0.75 if astride else 0.2

@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("1_v2vbj")
 title = "Склеп Спящего Короля"
+boss_title = "Морфеон, Спящий Король"
 wall_color = Color(0.23079252, 0.1945849, 0.18143034, 1)
 floor_color = Color(0.5163571, 0.24715623, 0.15009475, 1)
 wall_texture = ExtResource("1_tabtq")

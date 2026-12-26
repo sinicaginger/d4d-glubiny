@@ -6,7 +6,7 @@ const RB_SEGS := 96
 const RB_FADE := 8.0        # за сколько секунд проступает и тает
 var _rb_mi: MeshInstance3D = null
 var _rb_mat: ShaderMaterial = null
-var _rb_shape := Vector3.ZERO   # для каких размеров построена дуга
+var _rb_shape := []   # для каких размеров построена дуга
 var _rb_k := 0.0            # насколько проступила
 var _rb_left := 0.0         # сколько секунд ещё стоит
 var _rb_next := -1.0        # секунд до следующей при ясном небе
@@ -67,13 +67,26 @@ func _rainbow_tick(delta: float) -> void:
 	_rb_mi.global_transform = Transform3D(Basis.looking_at(_rb_dir, Vector3.UP).scaled(Vector3.ONE * minf(dc.rainbow_far, cam.far * 0.8)), cam.global_position)
 	var grey := float((get("_atmo") as Dictionary).get("grey", 0.0))
 	var ex := _surf_env.tonemap_exposure if _surf_env != null else 1.0
-	_rb_mat.set_shader_parameter("power", dc.rainbow_power * 0.6 * smoothstep(0.0, 1.0, _rb_k) * (1.0 - grey) / maxf(0.05, ex))
-	_rb_mat.set_shader_parameter("cover", dc.rainbow_power * 0.7 * smoothstep(0.0, 1.0, _rb_k) * (1.0 - grey))
+	# низкое солнце, рассвет и закат: своя яркость
+	var sun_up := smoothstep(0.1, 0.45, sn.global_transform.basis.z.y)
+	var bright := dc.rainbow_power * lerpf(dc.rainbow_dusk, 1.0, sun_up)
+	_rb_mat.set_shader_parameter("power", bright * 0.6 * smoothstep(0.0, 1.0, _rb_k) * (1.0 - grey) / maxf(0.05, ex))
+	_rb_mat.set_shader_parameter("cover", bright * 0.7 * smoothstep(0.0, 1.0, _rb_k) * (1.0 - grey))
 	_rb_mat.set_shader_parameter("light", 0.9 / maxf(0.05, ex))
 	_rb_mat.set_shader_parameter("second", dc.rainbow_second)
 	_rb_mat.set_shader_parameter("edge", dc.rainbow_edge)
 	_rb_mat.set_shader_parameter("saturation", dc.rainbow_saturation)
 	_rb_mat.set_shader_parameter("own", dc.rainbow_own)
+	_rb_mat.set_shader_parameter("glow", dc.rainbow_own_glow if dc.rainbow_own else dc.rainbow_glow)
+	for nm: String in ["pale", "haze", "patchy", "inner"]:
+		_rb_mat.set_shader_parameter(nm, dc.get("rainbow_" + nm))
+	_rb_mat.set_shader_parameter("ground", sin(deg_to_rad(dc.rainbow_ground)))
+	# цвет солнца без его яркости: только оттенок
+	var sc := sn.light_color.srgb_to_linear()
+	var lum := maxf(0.05, sc.r * 0.3 + sc.g * 0.59 + sc.b * 0.11)
+	_rb_mat.set_shader_parameter("sun_tint", Vector3.ONE.lerp(Vector3(sc.r, sc.g, sc.b) / lum, dc.rainbow_sun))
+	var fog := (_surf_env.fog_light_color if _surf_env != null else Color.WHITE).srgb_to_linear()
+	_rb_mat.set_shader_parameter("fog", Vector3(fog.r, fog.g, fog.b) * 0.9 / maxf(0.05, ex))
 	if dc.rainbow_own:
 		_rb_mat.set_shader_parameter("stripes", dc.rainbow_stripes)
 		_rb_mat.set_shader_parameter("sharp", dc.rainbow_sharp)
@@ -100,7 +113,7 @@ func _rainbow_near_water() -> bool:
 	return false
 
 func _rainbow_mesh(dc: DayCycleDef) -> void:
-	var shape := Vector3(dc.rainbow_size, dc.rainbow_width, dc.rainbow_second)
+	var shape := [dc.rainbow_size, dc.rainbow_width, dc.rainbow_gap, dc.rainbow_second_width, dc.rainbow_second > 0.0, dc.rainbow_inner > 0.0]
 	if is_instance_valid(_rb_mi) and shape == _rb_shape:
 		return
 	_rb_shape = shape
@@ -108,9 +121,19 @@ func _rainbow_mesh(dc: DayCycleDef) -> void:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for ring in (2 if dc.rainbow_second > 0.0 else 1):
-		var a0 := deg_to_rad(dc.rainbow_size - dc.rainbow_width * 0.5 + (dc.rainbow_width * 1.2 + 7.0) * ring)
-		var a1 := a0 + deg_to_rad(dc.rainbow_width * (1.0 + 0.5 * ring))
+	for ring in 3:   # 0 — главная дуга, 1 — вторая, 2 — сияние внутри
+		if (ring == 1 and dc.rainbow_second <= 0.0) or (ring == 2 and dc.rainbow_inner <= 0.0):
+			continue
+		var from := dc.rainbow_size - dc.rainbow_width * 0.5
+		var wide := dc.rainbow_width
+		if ring == 1:
+			from += dc.rainbow_width * 1.2 + dc.rainbow_gap
+			wide *= dc.rainbow_second_width
+		elif ring == 2:
+			wide = from * 0.6 + dc.rainbow_width * 0.6   # заходит под саму дугу, чтобы не было видно края
+			from *= 0.4
+		var a0 := deg_to_rad(from)
+		var a1 := a0 + deg_to_rad(wide)
 		for i in RB_SEGS + 1:
 			var p := i * TAU / RB_SEGS
 			for e in 2:

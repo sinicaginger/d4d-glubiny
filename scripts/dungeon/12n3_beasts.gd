@@ -3,7 +3,7 @@ extends "res://scripts/dungeon/12n2b_friends_ride.gd"
 # здесь — первая встреча, хозяева земель под своими именами и модели для картинок. Окно — scripts/ui/creature_album.gd.
 # Настройки — config/progress.tres → «Бестиарий».
 
-var beast_met := {}        # id врага или "b:имя хозяина земли" → {where, when, kind, n (только у хозяев: сколько раз побеждён)}
+var beast_met := {}        # id врага или "b:файл хозяина" ("b:zones/02_trakt") → {where, when, kind, n (только у хозяев: сколько раз побеждён)}
 var _bm_t := 0.0
 
 func _prog_save(h: Dictionary) -> void:
@@ -12,7 +12,11 @@ func _prog_save(h: Dictionary) -> void:
 
 func _prog_load(h: Dictionary) -> void:
 	super(h)
-	beast_met = (h["met"] as Dictionary).duplicate(true) if h.get("met") is Dictionary else {}
+	beast_met = {}
+	if h.get("met") is Dictionary:
+		var was: Dictionary = (h["met"] as Dictionary).duplicate(true)
+		for k: String in was:
+			beast_met[_lord_key(k)] = was[k]
 
 func _car_frame(delta: float) -> void:
 	super(delta)
@@ -33,10 +37,43 @@ func _beast_open(p: Vector3) -> bool:
 	q.exclude = [player.get_rid()]
 	return player.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+# прежние имена хозяев: в старых сохранениях страница записана по имени, а не по файлу
+const LORDS_WERE := {"Биг мома": "zones/01_home",
+	"Вожак Серая Грива": "zones/02_trakt",
+	"Каменный страж кургана": "zones/03_wastes",
+	"Ведьма Чёрной воды": "zones/04_mire",
+	"Матушка Слизь": "glades/01_slime",
+	"Старый Пыхтун": "glades/02_mushroom",
+	"Вожак": "glades/03_hounds",
+	"Огр-загонщик": "glades/04_goblins",
+	"Старый Рогач": "glades/05_beetles",
+	"Каменный Дед": "glades/06_stones",
+	"Пастух теней": "glades/07_ghosts",
+	"Большой Огр": "glades/08_brawl",
+	"Знойный дух": "glades/09_desert",
+	"Белый Жнец": "glades/10_snow"}
+
+# файл хозяина: имя можно менять, страница в бестиарии останется той же
+func _lord_id(e: Dictionary) -> String:
+	var r: Resource = _lands()[int(e["fboss"])] if e.has("fboss") else (e["gboss"] as Dictionary)["def"]
+	return r.resource_path.trim_prefix("res://config/").get_basename() if r.resource_path.ends_with(".tres") else ""
+
+# как хозяина зовут сейчас
+func _lord_name(k: String) -> String:
+	var path := "res://config/%s.tres" % k.substr(2)
+	var r: Resource = load(path) if ResourceLoader.exists(path) else null
+	var nm := String(r.get("boss_title")) if r != null else ""
+	return "★ " + nm if nm != "" else String(beast_met[k].get("name", k.substr(2)))
+
+# ключ страницы: старый, по имени → нынешний, по файлу
+func _lord_key(k: String) -> String:
+	return "b:" + String(LORDS_WERE.get(k.trim_prefix("b:★ "), k.substr(2))) if k.begins_with("b:★ ") else k
+
 func _beast_key(e: Dictionary) -> String:
 	var kind := String(e["kind"])
 	if e.has("fboss") or e.has("gboss"):
-		return "b:" + String(e["name"])
+		var id := _lord_id(e)
+		return "b:" + (id if id != "" else String(e["name"]))
 	return kind if Game.enemy_defs.has(kind) else ""
 
 # имя врага без приставок ночи и элиты: страница у них общая
@@ -47,7 +84,7 @@ func _foe_name(e: Dictionary) -> String:
 func _beast_meet(e: Dictionary) -> void:
 	var c := _cell_of((e["node"] as Node3D).global_position)
 	var where := String(_land_biome(c).title) if surface and world_on else String(biome.get("name", ""))
-	beast_met[_beast_key(e)] = {"where": where, "when": ("ночью" if _is_night() else "днём") if surface and world_on else "", "kind": String(e["kind"]), "n": 0}
+	beast_met[_beast_key(e)] = {"where": where, "when": ("ночью" if _is_night() else "днём") if surface and world_on else "", "kind": String(e["kind"]), "name": String(e["name"]), "n": 0}
 	if not _news("foe_new", "album", _foe_name(e), _beast_key(e), 1):
 		_log("В бестиарии новая запись: %s. Открыть — %s" % [String(e["name"]), _crd().key_album], Color(0.7, 0.9, 1.0))
 
@@ -85,7 +122,7 @@ func _beast_pages() -> Array:
 	var lords := []
 	for k: String in beast_met:
 		if k.begins_with("b:") and Game.enemy_defs.has(String(beast_met[k].get("kind", ""))):
-			lords.append({"def": Game.enemy_defs[String(beast_met[k]["kind"])], "title": k.substr(2), "met": beast_met[k], "kills": int(beast_met[k].get("n", 0)), "home": "", "known": true, "lord": true})
+			lords.append({"def": Game.enemy_defs[String(beast_met[k]["kind"])], "title": _lord_name(k), "key": k, "met": beast_met[k], "kills": int(beast_met[k].get("n", 0)), "home": "", "known": true, "lord": true})
 	return known + lords + other
 
 # где живёт — из настроек мира: биомы, пещеры, ночь. Пусто — нигде не водится
