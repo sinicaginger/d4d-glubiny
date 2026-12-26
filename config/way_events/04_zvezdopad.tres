@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Звездопад"
+kind = 3
+when = 2
+often = 1.2
+life = 70.0
+color = Color(1, 0.93, 0.6, 1)
+count = Vector2i(6, 8)
+notes = Array[String](["Звёзды падают совсем рядом!"])
+done = "Все осколки собраны"
+fail = "Осколки погасли"
+gold = 6
+xp = 8
+item_chance = 0.6
+item_bonus = 2

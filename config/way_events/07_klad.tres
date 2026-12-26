@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Взрыхлённая земля"
+kind = 6
+life = 120.0
+color = Color(1, 0.88, 0.5, 1)
+foes = Vector2i(2, 3)
+notes = Array[String](["Впереди кто-то недавно копал землю.", "Что-то блеснуло в земле."])
+done = "Клад!"
+gold = 25
+xp = 10
+item_chance = 0.5
+materials = Array[String](["ore"])

@@ -534,7 +534,9 @@ func _physics_process(delta: float) -> void:
 	_sneak_tick(delta)
 	if sneaking:
 		spd *= CFG.sneak_speed
-	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
+	# бег — в любую сторону; только на стене и верёвке вбок Shift не ускоряет, поэтому и силы там не тратит
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking \
+			and (move_in.y != 0.0 or not (wall_on or rope_on))
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or climbing or wall_on or rope_on or riding
 	if not grounded and not CFG.air_sprint:
@@ -1910,6 +1912,18 @@ var _umb_k := 0.0
 
 func _tp_umbrella(delta: float) -> void:
 	var u := tp_root.get_node_or_null("Umbrella") as UmbrellaLook
+	if _umb_riding():
+		# за рулём зонтик над машиной или за кормой: его рисует 12f2_umbrella_ride.gd, рука только держит
+		_umb_k = 0.0
+		if u != null:
+			u.visible = false
+		var rider := tp_root.get_node_or_null("Model")
+		if rider != null:
+			var at := _umb_hand_at()
+			rider.set("hold_k", 1.0 if at != Vector3.INF else 0.0)
+			if at != Vector3.INF:
+				rider.set("hold_at", at)
+		return
 	var open := _umbrella_open() or _parasol_on()   # в жару раскрыт и просто в руке
 	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.2)
 	var model := tp_root.get_node_or_null("Model")

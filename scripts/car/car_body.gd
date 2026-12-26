@@ -48,6 +48,14 @@ var _skip: Array[RID] = []   # чего не щупают лучи колёс
 var _put: Array = []    # куда перенести в ближайшем шаге: [Transform3D]
 var _fresh := 3         # первые кадры после переноса удары не считать
 
+const GLIDE := 1          # спускается под зонтиком
+const BOAT := 2           # плывёт, зонтик — мотор
+var sail := 0             # 0 — обычная езда; решает 12f2_umbrella_ride.gd
+var sail_def: UmbrellaRideDef
+var sail_high := 0.0      # высота над землёй или водой, м
+var steady := 0.0         # ещё столько секунд после посадки зонтик не даёт опрокинуться
+var float_y := 0.0        # на какой высоте держится на воде
+
 var boost := 1.0         # подарок механиков (12e3_tower_path.gd): во сколько раз быстрее обычного
 
 func setup(d: CarDef) -> void:
@@ -202,6 +210,36 @@ func _gear_pick(uphill: float, vabs: float) -> void:
 		elif gear > first and wr * gs[gear] < up * gs[gear] / gs[gear - 1] * 0.72:
 			gear -= 1
 			_shift_t = def.shift_time
+
+# ───── ПОД ЗОНТИКОМ И НА ВОДЕ (общее с мотоциклом) ─────
+
+# какой станет скорость через шаг; flat — куда смотрит нос, без наклона
+func _sail_vel(v: Vector3, flat: Vector3, g: float, dt: float) -> Vector3:
+	var d := sail_def
+	var hv := Vector3(v.x, 0, v.z)
+	if sail == GLIDE:
+		var go := d.glide_speed * (0.5 + 0.5 * clampf(gas, -1.0, 1.0))
+		hv = hv.lerp(flat * go, 1.0 - exp(-dt * 0.9))
+		var vy := v.y - g * dt
+		if vy < -d.glide_fall:
+			# падала быстро, а до земли близко — тормозит сильнее, чтобы успеть
+			var need := (vy * vy - d.glide_fall * d.glide_fall) / (2.0 * maxf(0.5, sail_high - 1.0))
+			vy = move_toward(vy, -d.glide_fall, (g + maxf(16.0, need * 1.2)) * dt)
+		return Vector3(hv.x, vy, hv.z)
+	var top := d.boat_speed * gas if gas > 0.0 else d.boat_back * gas
+	var along := hv.dot(flat)
+	var side := hv - flat * along
+	along = lerpf(along, top, 1.0 - exp(-dt * 2.0 / d.boat_push))
+	hv = flat * along + side * exp(-dt * 2.5)
+	var up_v := clampf((float_y - global_position.y) * 3.5, -2.5, 3.5)
+	return Vector3(hv.x, lerpf(v.y, up_v, 1.0 - exp(-dt * 6.0)), hv.z)
+
+# поворот, рад/с, вправо +
+func _sail_turn(along: float) -> float:
+	if sail == GLIDE:
+		return turn * deg_to_rad(sail_def.glide_turn)
+	var k := clampf(absf(along) / 3.0, 0.3 if absf(gas) > 0.05 else 0.0, 1.0)
+	return turn * deg_to_rad(sail_def.boat_turn) * k * (-1.0 if along < -0.3 else 1.0)
 
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if def == null or wheels.is_empty():
@@ -417,6 +455,32 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var force := bn * nl + lon * f.x + side * f.y
 		st.apply_force(force, r_at)
 		ftot += force
+
+	if sail != 0 and sail_def != null:
+		var flat := Vector3(fw.x, 0, fw.z).normalized() if Vector2(fw.x, fw.z).length() > 0.1 else Vector3(up.x, 0, up.z).normalized()
+		var fs := (_sail_vel(st.linear_velocity, flat, g, dt) - st.linear_velocity) / dt * def.mass - st.total_gravity * def.mass
+		if on_ground > 0 and fs.y < 0.0 or (sail == BOAT and on_ground > 0 and float_y <= xf.origin.y):
+			fs.y = 0.0   # уже на колёсах: дальше держат они
+		if on_ground > 0 and up.y < 0.75:
+			fs.x = 0.0   # колёса упёрлись в кручу: зонтик не затаскивает на стену
+			fs.z = 0.0
+		st.apply_central_force(fs)
+		var want := (up.cross(Vector3.UP) if up.y > 0.0 else fw * (1.0 if xf.basis.x.y < 0.0 else -1.0)) * lerpf(8.0, 3.5, clampf(up.y, 0.0, 1.0)) + Vector3.UP * -_sail_turn(speed)
+		st.angular_velocity = st.angular_velocity.lerp(want, 1.0 - exp(-dt * lerpf(14.0, 5.0, clampf(up.y, 0.0, 1.0))))   # летит боком или носом вниз — переворачивает быстрее
+		_f_prev = (ftot + fs) / def.mass + st.total_gravity
+		return
+
+	if steady > 0.0:
+		steady -= dt
+		# держит вдоль склона под колёсами и гасит снос вбок
+		var nm := Vector3.UP
+		for w: Dictionary in wheels:
+			if bool(w["on"]):
+				nm += w["n"]
+		nm = nm.normalized()
+		var right := xf.basis.x
+		st.angular_velocity = st.angular_velocity.lerp(up.cross(nm) * 5.0 + up * st.angular_velocity.dot(up), 1.0 - exp(-dt * 10.0))
+		st.linear_velocity -= right * st.linear_velocity.dot(right) * (1.0 - exp(-dt * 2.0))
 
 	# блокировка: ведущие колёса делятся вращением (на скорости слабее, иначе не повернуть)
 	if absf(drive_in) > 0.0 and def.diff_lock > 0.0:

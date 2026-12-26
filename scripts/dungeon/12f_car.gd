@@ -650,7 +650,7 @@ func _car_drive(delta: float) -> void:
 		if _car_lie_t > 0.7 or _car_stuck > 2.5:
 			_car_fix()
 	# вода глубже брода: мотор глохнет, через пару секунд вытягивает на берег
-	car.dead = car.wet > d.ford
+	car.dead = car.wet > d.ford and car.sail != CarBody.BOAT   # с зонтиком-мотором плывёт (12f2_umbrella_ride.gd)
 	if car.dead:
 		if _car_sunk == 0.0:
 			_say("Слишком глубоко", 1.5)

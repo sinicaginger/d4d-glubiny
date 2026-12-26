@@ -415,7 +415,7 @@ func _build_floor_now() -> void:
 			_spawn_chest(cc, 0, Vector2i.ZERO)
 			if k == 0 and CFG.weapon_chest:
 				(interacts[interacts.size() - 1] as Dictionary)["weapon"] = true
-	Loading.step("props")
+	Loading.step("inside")
 	_spawn_bridges()
 	_spawn_weak_floors()
 	_spawn_doors()
@@ -431,7 +431,7 @@ func _build_floor_now() -> void:
 	Loading.step("mobs")
 	_populate(far_f)
 	_loot_by_path()
-	Loading.step("end")
+	Loading.step("cave_end")
 	_finish_floor()
 	call("_exit_tunnel_build")
 
