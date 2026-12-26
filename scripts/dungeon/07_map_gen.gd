@@ -1461,6 +1461,7 @@ func _popup_raw(pos: Vector3, text: String, col: Color) -> void:
 	l.pixel_size = 0.006
 	l.no_depth_test = true
 	l.outline_size = 6
+	WorldText.on_top(l)
 	l.position = pos
 	world_root.add_child(l)
 	var tw := l.create_tween()

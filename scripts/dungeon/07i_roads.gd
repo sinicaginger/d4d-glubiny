@@ -648,6 +648,7 @@ func _road_signs() -> void:
 			lab.position = Vector3(0.6, 2.0, 0.056 * f)
 			lab.rotation.y = 0.0 if f > 0.0 else PI
 			lab.visibility_range_end = 60.0
+			WorldText.on_top(lab)
 			root.add_child(lab)
 		surf_props[_cell_of(root.position)] = "sign"
 
@@ -681,6 +682,7 @@ func _highway_end() -> void:
 	lab.pixel_size = minf(0.0075, 3.5 / (float(most) * 36.0))
 	lab.modulate = Color(0.95, 0.93, 0.85)
 	lab.position = Vector3(0, 2.3, 0.15)
+	WorldText.on_top(lab)
 	s.add_child(lab)
 	var b: Node3D = stand.call(surf_highway[n - 1] + f * 9.0 + x * 5.0)
 	var wood := Color(0.42, 0.31, 0.21)
