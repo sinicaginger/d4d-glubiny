@@ -534,7 +534,9 @@ func _physics_process(delta: float) -> void:
 	_sneak_tick(delta)
 	if sneaking:
 		spd *= CFG.sneak_speed
-	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
+	# бег — в любую сторону; только на стене и верёвке вбок Shift не ускоряет, поэтому и силы там не тратит
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking \
+			and (move_in.y != 0.0 or not (wall_on or rope_on))
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or climbing or wall_on or rope_on or riding
 	if not grounded and not CFG.air_sprint:
