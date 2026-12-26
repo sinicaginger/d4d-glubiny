@@ -1171,4 +1171,5 @@ func _sw_sign(m: Dictionary, d: SkywayDef, mats: Array) -> void:
 	lab.pixel_size = minf(0.0135, w * 0.9 / (float(most) * 56.0))
 	lab.modulate = Color(0.95, 0.95, 0.9)
 	lab.position = Vector3(0, 0, 0.125)
+	WorldText.on_top(lab)
 	root.add_child(lab)

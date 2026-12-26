@@ -245,6 +245,7 @@ func _sk_post(i: int, k: int, d: SkywayDef, mats: Array) -> Dictionary:
 		lab.font_size = 96
 		lab.outline_size = 0
 		lab.position = Vector3(0, 0, 0.1)
+		WorldText.on_top(lab)
 		root.add_child(lab)
 		labs.append(lab)
 	out["labels"] = labs
