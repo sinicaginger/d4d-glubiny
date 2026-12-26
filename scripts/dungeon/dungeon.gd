@@ -19,6 +19,7 @@ func _connect_ui() -> void:
 		_pause_end()
 		scr = "play"
 		_end_run(false))
+	pause_ui.save_requested.connect(func() -> void: pause_ui.saved(_save_now()))
 	pause_ui.menu_requested.connect(func() -> void:
 		_hero_save()
 		_leave_to(Game.SCENE_MENU))
@@ -113,6 +114,7 @@ func _go_pause() -> void:
 				_pause_end()
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
+	pause_ui.can_save(world_on and CFG.save_button)
 	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:

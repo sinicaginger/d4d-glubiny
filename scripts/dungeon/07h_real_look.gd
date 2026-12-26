@@ -72,14 +72,16 @@ func _rl_rock(rd: RockDef, make: Callable, cols: Array) -> ArrayMesh:
 	return rl_kit.rock(rd, make, cols)
 
 # простой валун биома (boulder_chance)
-func _rl_boulder(rad: Vector3, stone: Color, moss: Color) -> ArrayMesh:
+func _rl_boulder(rad: Vector3, stone: Color, moss: Color, root := 0.0) -> ArrayMesh:
 	var vg := VoxGrid.new()
 	var s := maxf(rad.x, rad.z) * 2.0 / float(rl_def.rock_detail)
-	vg.setup(maxf(rad.x, rad.z) + s, rad.y * 1.4 + s, rad.y * 0.6 + s, s)
+	vg.setup(maxf(rad.x, rad.z) + s, rad.y * 1.4 + s, maxf(rad.y * 0.6, root) + s, s)
 	# не шар: основная глыба, плечо сбоку и срезанная макушка
 	vg.blob(Vector3(0, rad.y * 0.25, 0), rad * Vector3(0.95, 0.85, 0.95), 1)
 	vg.blob(Vector3(rad.x * 0.35, rad.y * 0.55, -rad.z * 0.2), rad * Vector3(0.6, 0.6, 0.7), 1)
 	vg.blob(Vector3(-rad.x * 0.4, rad.y * 0.1, rad.z * 0.35), rad * Vector3(0.6, 0.55, 0.6), 1)
+	vg.lip = maxf(0.2, rad.y * 0.35)
+	vg.grow_root(root)
 	return rl_kit.stone(vg, [Color.BLACK, stone, stone.darkened(0.15), moss])
 
 # ───── ВХОД В ПЕЩЕРУ ─────
