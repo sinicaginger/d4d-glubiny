@@ -21,7 +21,7 @@ const HINTS := {
 	"Preset": "«Как задумано» — полная картинка. Остальные легче для компьютера.",
 	"Sharpness": "Разрешение 3D. Ниже — мягче картинка и заметно меньше работы видеокарте. Интерфейс остаётся чётким.",
 	"Fps": "Меньше кадров — меньше греется. 30 кадров — примерно вдвое меньше работы, чем 60.",
-	"Steady": "Когда видеокарта не успевает, картинка сама становится чуть мягче, а потом возвращается. Интерфейс не меняется.",
+	"Steady": "Когда видеокарта не успевает: сначала реже трава вдали, потом чуть мягче картинка, потом ближе тени. Станет легче — всё вернётся.",
 	"Shadows": "Для теней вся сцена рисуется ещё раз. «Лёгкие» — короче и мягче.",
 	"Msaa": "Убирает лесенки на краях кубиков.",
 	"Detail": "Как близко земля и деревья становятся из крупных кубиков.",
@@ -127,6 +127,7 @@ func _sync() -> void:
 	%Grass.set_value_no_signal(float(Gfx.value("grass")))
 	%GrassValue.text = "%d%%" % roundi(float(Gfx.value("grass")) * 100.0)
 	%Steady.set_pressed_no_signal(bool(Gfx.value("steady")))
+	%Steady.text = "Держать плавность" + ("  ·  " + Gfx.steady_text() if Gfx.value("steady") else "")
 	%Ground.set_pressed_no_signal(bool(Gfx.value("ground")))
 	%Real.set_pressed_no_signal(bool(Gfx.value("real")))
 	%Glow.set_pressed_no_signal(bool(Gfx.value("glow")))

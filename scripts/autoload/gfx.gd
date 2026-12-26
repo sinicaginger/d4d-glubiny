@@ -14,6 +14,7 @@ var def: GraphicsDef
 var grass := 1.0        # копия для фоновых потоков, которые строят землю
 var _msaa0 := 0         # сглаживание из project.godot
 var _pos0 := 4096       # карта теней ламп из project.godot
+var _mode0 := Viewport.SCALING_3D_MODE_BILINEAR   # чем увеличивается 3D до размера окна, из project.godot
 var _views: Array[SubViewport] = []   # окна с 3D помимо главного (мир на фоне меню)
 
 func _ready() -> void:
@@ -23,8 +24,12 @@ func _ready() -> void:
 	if def == null:
 		def = GraphicsDef.new()
 	_msaa0 = get_tree().root.msaa_3d
+	_mode0 = get_tree().root.scaling_3d_mode
 	_pos0 = get_tree().root.positional_shadow_atlas_size
 	RenderingServer.frame_pre_draw.connect(func() -> void: _code_us = Time.get_ticks_usec() - _begin_us)
+	get_tree().physics_frame.connect(func() -> void:
+		if _phys_us == 0:
+			_phys_us = Time.get_ticks_usec())
 	apply()
 
 # ───── ЗНАЧЕНИЯ ─────
@@ -155,6 +160,9 @@ func _view(vp: Viewport) -> void:
 	var main := vp == get_tree().root
 	vp.scaling_3d_scale = clampf((base_scale() * steady_k if main else 1.0) * k, 0.25, 1.0)
 	if main:
+		# режим плавности снизил чёткость: картинку увеличивает умный фильтр (на Mac — MetalFX), и она почти не мягче
+		var smart := def.steady_smart and steady_k < 0.999 and vp.scaling_3d_scale < 0.999
+		vp.scaling_3d_mode = (Viewport.SCALING_3D_MODE_METALFX_SPATIAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR) if smart else _mode0
 		vp.msaa_3d = int(value("msaa")) as Viewport.MSAA
 	# лампы и фонари: размер их карты теней, 0 — теней от них нет
 	vp.positional_shadow_atlas_size = [0, _pos0 / 2, _pos0][int(value("shadows"))]
@@ -174,7 +182,7 @@ func sun(l: DirectionalLight3D) -> void:
 	var lvl := int(value("shadows"))
 	l.shadow_enabled = bool(o[0]) and lvl > 0
 	l.directional_shadow_mode = o[1] if lvl != 1 else DirectionalLight3D.SHADOW_ORTHOGONAL
-	l.directional_shadow_max_distance = float(o[2]) if lvl != 1 else minf(float(o[2]), def.light_shadow_distance)
+	l.directional_shadow_max_distance = (float(o[2]) if lvl != 1 else minf(float(o[2]), def.light_shadow_distance)) * steady_near
 
 ## свечение окружения и размытие камеры; включено — как настроено в сцене
 func environment(e: Environment, c: CameraAttributes) -> void:
@@ -266,7 +274,7 @@ func _wake(sec: float) -> void:
 		_thaw()
 
 func _process(_d: float) -> void:
-	_steady_tick()
+	_steady_tick(_d)
 	if _hold == null:
 		return
 	if not is_instance_valid(_hold):
@@ -338,92 +346,177 @@ func _thaw() -> void:
 		(_still.get_node("Picture") as TextureRect).texture = null
 
 # ───── ДЕРЖАТЬ ПЛАВНОСТЬ ─────
-# Галочка в «Настройках» (сама не включается). Пока кадр успевает — чёткость как выбрано. Не успевает, и дело в видеокарте,
-# а не в коде, — чёткость 3D понемногу падает (не ниже steady_min из config/graphics.tres), стало легче — возвращается.
+# Галочка в «Настройках» (сама не включается). Пока кадр успевает — картинка как выбрано. Пропускает кадры, и дело в видеокарте,
+# а не в коде, — режим уступает понемногу, от незаметного к заметному (steady_ease, 0…3):
+#   0…1 — дальняя трава реже, оставшиеся травинки шире; 1…2 — чёткость 3D до steady_min; 2…3 — тени от солнца ближе.
+# Стало легче — возвращает в обратном порядке, чёткость — пока камера поворачивается: так перемены не видно.
+# Насколько уступать — config/graphics.tres → «Держать плавность».
 # Mac (Metal) не сообщает, сколько работала видеокарта, поэтому там судим по остатку: кадр минус работа процессора.
 
-var steady_k := 1.0        # на сколько сейчас снижена чёткость (1 — не снижена)
+var steady_ease := 0.0     # сколько сейчас уступлено, 0…3
+var steady_k := 1.0        # во сколько раз снижена чёткость (1 — не снижена)
+var steady_thin := 1.0     # во сколько раз быстрее редеет трава вдали: читает 07g_smooth_ground.gd
+var steady_near := 1.0     # во сколько раз ближе кончаются тени от солнца
 var steady_skip := 100.0   # кадр дольше этого — подгрузка, а не скорость, мс
 var _begin_us := 0         # когда начался кадр
 var _code_us := 0          # сколько в нём заняли скрипты
+var _phys_us := 0          # когда в этом кадре началась физика (0 — её не было)
 var _st_n := 0
+var _st_late := 0          # сколько кадров пропущено из-за видеокарты
 var _st_ms := 0.0
-var _st_cpu := 0.0
 var _st_gpu := 0.0
+var _st_blind := 0         # сколько ближайших кадров не мерить: только что сами поменяли картинку
 var _st_slow := 0          # сколько замеров подряд не успеваем
+var _st_rare := 0          # то же, но пропуски редкие: копится, пока они повторяются
 var _st_calm := 0.0        # сколько секунд подряд успеваем
-var _st_wait := 6.0        # через сколько спокойных секунд пробовать чётче; не вышло — вдвое дольше
-var _st_since := 99.0      # секунд с последней попытки чётче
+var _st_wait := STEADY_WAIT   # через сколько спокойных секунд вернуть немного; не вышло — вдвое дольше
+var _st_since := 99.0      # секунд с последнего возврата
+var _st_heavy := 0.0       # сколько было на экране, когда возврат не удался
+var _st_look := Vector3.ZERO
+var _st_turn := 0.0        # сколько секунд назад камера поворачивалась
+
+const STEADY_WAIT := 5.0
 
 func _steady_reset() -> void:
+	steady_ease = 0.0
 	steady_k = 1.0
-	_st_n = 0
+	_steady_clear()
 	_st_slow = 0
+	_st_rare = 0
 	_st_calm = 0.0
-	_st_wait = 6.0
+	_st_wait = STEADY_WAIT
 	_st_since = 99.0
+	_st_heavy = 0.0
 	measure(false)
 
-## сколько работал процессор в прошлом кадре, мс: скрипты, физика и подготовка картинки
-func cpu_ms() -> float:
-	return _code_us / 1000.0 + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0 \
-		+ RenderingServer.viewport_get_measured_render_time_cpu(get_tree().root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
-
-func _steady_tick() -> void:
-	var now := Time.get_ticks_usec()
-	var ms := (now - _begin_us) / 1000.0
-	_begin_us = now
-	if not bool(value("steady")):
-		return
-	var root := get_tree().root
-	if _hold != null or root.disable_3d or not root.has_focus() or ms > steady_skip:
-		_st_n = 0      # пауза, загрузка, окно не на виду: такой замер ничего не говорит
-		_st_ms = 0.0
-		_st_cpu = 0.0
-		_st_gpu = 0.0
-		return
-	_st_n += 1
-	_st_ms += ms
-	_st_cpu += cpu_ms()
-	_st_gpu += gpu_ms()
-	if _st_ms < 500.0:
-		return
-	var sec := _st_ms / 1000.0
-	var k := steady_step(_st_ms / _st_n, _st_cpu / _st_n, _st_gpu / _st_n, sec)
+func _steady_clear() -> void:
 	_st_n = 0
+	_st_late = 0
 	_st_ms = 0.0
-	_st_cpu = 0.0
 	_st_gpu = 0.0
-	if not is_equal_approx(k, steady_k):
-		steady_k = k
-		_view(root)
 
-## какой быть чёткости после замера: кадр, процессор, видеокарта (0 — неизвестно), мс; sec — сколько длился замер
-func steady_step(frame: float, cpu: float, gpu: float, sec: float) -> float:
+func _steady_need() -> float:
 	var hz := DisplayServer.screen_get_refresh_rate()
 	var goal := minf(60.0, hz if hz > 1.0 else 60.0)
 	if int(value("fps")) > 0:
 		goal = minf(goal, float(value("fps")))
-	var need := 1000.0 / goal
+	return 1000.0 / goal
+
+func _steady_tick(delta: float) -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _begin_us) / 1000.0
+	var phys := (now - _phys_us) / 1000.0 if _phys_us > 0 else 0.0
+	_begin_us = now
+	_phys_us = 0
+	_steady_glide(delta)
+	if not bool(value("steady")):
+		return
+	var root := get_tree().root
+	if _hold != null or root.disable_3d or not root.has_focus() or ms > steady_skip:
+		_steady_clear()    # пауза, загрузка, окно не на виду: такой замер ничего не говорит
+		return
+	var cam := root.get_camera_3d()
+	_st_turn += delta
+	if cam != null:
+		var to := -cam.global_basis.z
+		if to.dot(_st_look) < 0.9998:   # быстрее ~1° за кадр
+			_st_turn = 0.0
+		_st_look = to
+	if _st_blind > 0:
+		_st_blind -= 1
+		return
+	var need := _steady_need()
+	var gpu := gpu_ms()
+	# кадр опоздал. Если скрипты и подготовка сами заняли почти всё время — картинку снижать бесполезно
+	var cpu := _code_us / 1000.0 + phys + RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
+	if ms > need * 1.3 and (gpu > need * 0.9 if gpu > 0.01 else cpu < need * 0.85):
+		_st_late += 1
+	_st_n += 1
+	_st_ms += ms
+	_st_gpu += gpu
+	if _st_ms < 500.0:
+		return
+	var was := steady_ease
+	steady_ease = steady_step(float(_st_late) / _st_n, _st_gpu / _st_n / need, _st_ms / 1000.0, _steady_weight(), _st_turn < 0.15)
+	_steady_clear()
+	if steady_ease == was:
+		return
+	_st_blind = 3
+	if minf(was, steady_ease) < 1.0:
+		_st_blind = 70     # трава меняется плавно, около секунды: судить раньше рано
+	# чёткость — ступенями по 5 %: каждая перемена заново выделяет память под кадр
+	var k := maxf(minf(def.steady_min, 1.0), snappedf(lerpf(1.0, def.steady_min, clampf(steady_ease - 1.0, 0.0, 1.0)), 0.05))
+	if not is_equal_approx(k, steady_k):
+		steady_k = k
+		_view(root)
+
+## сколько уступить после замера. late — доля кадров, пропущенных из-за видеокарты; load — занятость видеокарты (1 — весь кадр, 0 — неизвестно);
+## sec — сколько длился замер; weight — сколько всего на экране; turning — камера поворачивается
+func steady_step(late: float, load: float, sec: float, weight: float, turning: bool) -> float:
 	_st_since += sec
-	if frame > need * 1.12:
+	_st_rare = _st_rare + 1 if late > 0.0 else maxi(0, _st_rare - 1)
+	if late >= 0.07 or _st_rare >= 5:   # пропуск-другой в каждом замере — тоже рывки, просто заметны не сразу
 		_st_calm = 0.0
-		var by_gpu := gpu > need * 0.95 if gpu > 0.01 else cpu < frame * 0.7
-		_st_slow = _st_slow + 1 if by_gpu else 0
-		if _st_slow < 2:
-			return steady_k
+		if _st_rare >= 5:
+			_st_slow = 1
+		_st_rare = 0
+		_st_slow += 1
+		if _st_slow < 2 and late < 0.35:
+			return steady_ease   # одиночная заминка
 		_st_slow = 0
-		if _st_since < 8.0:
+		if _st_since < 8.0:      # вернули — и сразу не успеваем: в следующий раз подождать дольше
 			_st_wait = minf(_st_wait * 2.0, 120.0)
 			_st_since = 99.0
-		return maxf(minf(def.steady_min, 1.0), steady_k - (0.1 if frame > need * 1.4 else 0.05))
+			_st_heavy = weight
+		if steady_ease < 1.0:
+			return 1.0 if late < 0.6 else 1.4
+		return minf(3.0, steady_ease + (0.6 if late > 0.6 else 0.2))
 	_st_slow = 0
+	if late > 0.0:
+		return steady_ease
 	_st_calm += sec
-	if steady_k < 1.0 and _st_calm >= _st_wait and (gpu <= 0.01 or gpu < need * 0.8):
-		_st_calm = 0.0
-		_st_since = 0.0
-		return minf(1.0, steady_k + 0.05)
-	return steady_k
+	if _st_heavy > 0.0 and weight < _st_heavy * 0.8:
+		_st_heavy = 0.0          # ушли из тяжёлого места: можно пробовать снова
+		_st_wait = STEADY_WAIT
+	if steady_ease <= 0.0 or _st_calm < _st_wait or (not turning and _st_calm < _st_wait + 8.0) or load > 0.8:
+		return steady_ease
+	_st_calm = 0.0
+	_st_since = 0.0
+	return 0.0 if steady_ease <= 1.0 else maxf(1.0, steady_ease - 0.2)
+
+# сколько всего на экране: треугольники и вызовы, вместе с тенями
+func _steady_weight() -> float:
+	var vp := get_tree().root.get_viewport_rid()
+	var out := 0.0
+	for t: int in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+		out += RenderingServer.viewport_get_render_info(vp, t, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		out += 300.0 * RenderingServer.viewport_get_render_info(vp, t, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	return out
+
+func steady_thin_to() -> float:
+	return lerpf(1.0, maxf(1.0, def.steady_grass), clampf(steady_ease, 0.0, 1.0))
+
+# трава и тени меняются не ступенью, а понемногу каждый кадр
+func _steady_glide(delta: float) -> void:
+	steady_thin = move_toward(steady_thin, steady_thin_to(), delta * absf(def.steady_grass - 1.0))
+	var near := lerpf(1.0, minf(1.0, def.steady_shadows), clampf(steady_ease - 2.0, 0.0, 1.0))
+	if steady_near != near:
+		steady_near = move_toward(steady_near, near, delta * 0.15)
+		for l: DirectionalLight3D in get_tree().get_nodes_in_group(SUNS):
+			sun(l)
+
+## что режим делает сейчас, для «Настроек» и F3
+func steady_text() -> String:
+	if steady_ease <= 0.0:
+		return "полная картинка"
+	var out: Array[String] = []
+	if steady_k < 0.999:
+		out.append("чёткость %d%%" % roundi(steady_k * 100.0))
+	if def.steady_grass > 1.0:
+		out.append("дальняя трава реже")
+	if steady_ease > 2.0 and def.steady_shadows < 1.0:
+		out.append("тени ближе")
+	return ", ".join(out)
 
 # ───── ЗАМЕР для окна ─────
 
