@@ -560,7 +560,8 @@ func _card_map(from: Vector2i, to: Vector2i, title: String, plan := {}) -> Dicti
 		var vi := int(p["vi"])
 		if p["cell"] != to and (vi < SHELTER_VI or d.shelter_on_map or poi_done.has("dlv%d" % vi)):
 			spots.append([p["cell"], _dlv_village(vi)])
-	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side),
+	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "names": d.card_map_zoom,
+		"view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side) if d.card_map_zoom else Rect2(0, 0, MAP_W, MAP_H),
 		"from": from, "to": to, "title": title, "way": way, "short": short, "foes": foes, "hard_color": d.hard_color, "spots": spots, "goal_color": d.goal_color, "route_color": d.route_color}
 
 # короткая дорога и засады словами: насколько короче и по силам ли те, кто там стоит
