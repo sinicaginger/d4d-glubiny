@@ -43,6 +43,7 @@ var _rope_vis_a := Vector3.INF # где он был виден на прошло
 var _rope_vis_b := Vector3.INF
 var _rope_pos := Vector3.INF    # где была опора на прошлом шаге
 var _rope_stuck := 0.0         # сколько не может спуститься
+var _rope_hop := false         # пора перепрыгнуть то, что мешает
 var _rope_long: RopeDef = null      # она же с подарком
 var _rope_long_of: RopeDef = null
 
@@ -261,7 +262,8 @@ func _rope_look(delta: float) -> void:
 		_rope_push = Vector3.ZERO
 		_rope_vis_b = Vector3.INF
 	if on and sm > 0.0:
-		_rope_lag = ((_rope_lag - step) * exp(-delta / sm)).limit_length(0.6)
+		# через край — почти без отставания: иначе герой срежет угол прямо сквозь землю
+		_rope_lag = ((_rope_lag - step) * exp(-delta / (sm * (0.3 if _rope_climb_t > 0.0 else 1.0)))).limit_length(1.2)
 	else:
 		_rope_lag *= exp(-delta * 10.0)
 	_rope_push = _rope_push.lerp(_rope_push_want() if on else Vector3.ZERO, 1.0 - exp(-delta * 7.0))
@@ -436,8 +438,8 @@ func _rope_text(it: Dictionary) -> String:
 			return "[E] Сбросить верёвку: %.0f м вниз%s (верёвок %d)" % [h, ", не хватит %.0f м" % short if short > 1.5 else "", n]
 	return ""
 
-func _rope_at_top(r: RopeLine) -> bool:
-	return player.global_position.y - 0.9 > r.anchor.y - 1.2
+func _rope_at_top(r: RopeLine, low := 1.2) -> bool:
+	return player.global_position.y - 0.9 > r.anchor.y - low
 
 func _rope_act(it: Dictionary) -> void:
 	match String(it["kind"]):
@@ -487,6 +489,7 @@ func _rope_grab(r: RopeLine) -> void:
 	_rope_climb_t = 0.0
 	_rope_kick_t = 0.0
 	_rope_wall_t = 0.0
+	_rope_hop = false
 	_rope_stuck = 0.0
 	_rope_blocked = 0.0
 	_rope_was = INF
@@ -542,7 +545,7 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 		_rope_hold(np + Vector3(0, ROPE_HAND, 0))
 		if _rope_climb_t <= 0.0:
 			player.velocity = Vector3.ZERO
-			if _rope_at_top(r):
+			if _rope_at_top(r, 0.6):
 				_rope_release(false)
 				was_floor = true
 			else:
@@ -588,13 +591,14 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 		elif up and total - last > 0.1 or up and hold.y < hand.y + 0.4:
 			want -= r.out * 2.2
 		_rope_v = Vector3(want.x, -1.0, want.z)
-		if jump_buf > 0.0 and not _rope_at_top(r):
-			_rope_v = r.out * rd.kick + Vector3(want.x, 2.5, want.z)
+		if jump_buf > 0.0 and not _rope_at_top(r) or _rope_hop:
+			_rope_hop = false
+			_rope_v = r.out * rd.kick + Vector3(want.x, 2.5 if jump_buf > 0.0 else 4.5, want.z)
 			_rope_kick_t = ROPE_KICK   # с уступа — прыжок от скалы
 			Audio.play("jump", p)
 		jump_buf = 0.0
 		# дошла до верха — отпускаем верёвку; встала внизу и жмёшь вниз — тоже
-		if up and _rope_at_top(r) and Vector2(p.x - r.anchor.x, p.z - r.anchor.z).length() < 1.3:
+		if up and _rope_at_top(r, 0.6) and Vector2(p.x - r.anchor.x, p.z - r.anchor.z).length() < 1.3:
 			_rope_release(false)
 			return true
 		if down and not _rope_at_top(r):
@@ -694,13 +698,17 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 		_rope_blocked = 0.0
 		_rope_was = INF
 	# лезет вниз, а не спускается: зажало между скалой и камнем. Отталкивается сама
-	_rope_stuck = _rope_stuck + delta if down and not on and _rope_kick_t <= 0.0 and p.y - player.global_position.y < rd.down_speed * delta * 0.15 else 0.0
+	var idle := player.global_position.distance_to(p) < 0.006 if on else p.y - player.global_position.y < rd.down_speed * delta * 0.15
+	_rope_stuck = _rope_stuck + delta if down and idle and _rope_kick_t <= 0.0 else 0.0
 	if _rope_stuck > 0.5:
 		_rope_stuck = 0.0
-		_rope_v = r.out * rd.kick + Vector3(0, 2.0, 0)
-		_rope_kick_t = ROPE_KICK
-		_rope_wall = Vector3.ZERO
-		_rope_wall_t = 0.0
+		if on:
+			_rope_hop = true
+		else:
+			_rope_v = r.out * rd.kick + Vector3(0, 2.0, 0)
+			_rope_kick_t = ROPE_KICK
+			_rope_wall = Vector3.ZERO
+			_rope_wall_t = 0.0
 	# ── лицом к стене, а в воздухе — к верёвке
 	var face := -_rope_wall if _rope_wall != Vector3.ZERO else Vector3(hold.x - p.x, 0, hold.z - p.z)
 	if on and down:
@@ -745,6 +753,8 @@ func _rope_mantle(edge: Vector3) -> void:
 		var to := (h["position"] as Vector3) + Vector3(0, 0.95, 0)
 		if to.y - p.y > 2.6 or to.y < p.y - 0.4:
 			continue
+		if to.distance_to(a) > p.distance_to(a) - 0.15:
+			continue   # тот же уступ, где уже стоит: ближе к закрепу не станет
 		_rope_over(to)
 		return
 	# ровного места нет: застряла под выступом — подтягиваемся через него вдоль верёвки
