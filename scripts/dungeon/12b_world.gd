@@ -1158,13 +1158,13 @@ func _fill_board() -> void:
 func _quest_took(q: Dictionary) -> void:
 	if String(q["kind"]) == "deliver" and _news_on():
 		return   # сразу станет посылкой, о ней и скажут
-	if not _news("quest_new", "quests", _quest_name(q)):
+	if not _news("quest_new", "quests", _quest_name0(q)):
 		_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
 
 func _quest_progress(q: Dictionary) -> void:
 	if not bool(q.get("done", false)) and int(q.get("have", 0)) >= int(q.get("need", 1)):
 		q["done"] = true
-		if not _news("quest_done", "quests", _quest_name(q)):
+		if not _news("quest_done", "quests", _quest_name0(q)):
 			_log("Задание выполнено: %s" % _quest_text(q), Color(0.7, 1.0, 0.7))
 		Audio.play("quest_done")
 	_quest_hud()

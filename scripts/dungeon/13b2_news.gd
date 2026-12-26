@@ -112,7 +112,7 @@ func _news_tick(delta: float) -> void:
 	_news_box.reset_size()
 	if d.place == 0:
 		var bars := hud_ui.get_node("%Bars") as Control
-		_news_box.position = Vector2(20.0, bars.position.y + bars.get_combined_minimum_size().y + 16.0 + 20.0 * float(stat_notes.size()))   # ниже строк «+6 к здоровью»
+		_news_box.position = Vector2(20.0, bars.position.y + bars.get_combined_minimum_size().y + 26.0 + 20.0 * float(stat_notes.size()))   # ниже строк «+6 к здоровью»
 	else:
 		_news_box.position = hud_ui.size - _news_box.size - Vector2(20.0, 24.0)
 
