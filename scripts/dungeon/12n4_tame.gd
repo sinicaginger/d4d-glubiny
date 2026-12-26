@@ -9,7 +9,7 @@ var _tm_told := false
 
 func _tame_ok(e: Dictionary) -> bool:
 	var d: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
-	return d != null and d.tameable and not (e.has("fboss") or e.has("lab") or e.has("small") or bool(e.get("key", false)) or String(e["name"]).begins_with("Тень: "))
+	return d != null and d.tameable and not (e.has("fboss") or e.has("gboss") or e.has("lab") or e.has("small") or bool(e.get("key", false)) or String(e["name"]).begins_with("Тень: "))
 
 func _tame_weak(e: Dictionary) -> bool:
 	return float(e["hp"]) > 0.0 and float(e["hp"]) <= float(e["max_hp"]) * _crd().tame_hp and not bool(e.get("under", false)) and is_instance_valid(e["node"]) and _tame_ok(e)

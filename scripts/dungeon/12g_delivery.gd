@@ -447,6 +447,10 @@ func _cargo_new(id: String, o: Dictionary) -> Dictionary:
 	return {"id": id, "hp": 100.0, "to": [c.x, c.y], "vi": int(o["vi"]), "name": String(o["name"]), "dist": float(o["dist"])}
 
 # посылки на выбор: одни и те же, пока что-нибудь не доставлено
+# можно ли сейчас просить отнести такой груз (12i2_growth.gd)
+func _cargo_offered(_cd: CargoDef) -> bool:
+	return true
+
 func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 	_dlv()
 	var rng := RandomNumberGenerator.new()
@@ -455,7 +459,7 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 	var pool: Array[String] = []
 	for k: String in _dlv_defs:
 		var cd: CargoDef = _dlv_defs[k]
-		if cd.enabled and cd.share > 0.0 and not cd.lost and (not _dlv_early() or cd.kg <= _dlv().foot_kg):
+		if cd.enabled and cd.share > 0.0 and not cd.lost and _cargo_offered(cd) and (not _dlv_early() or cd.kg <= _dlv().foot_kg):
 			pool.append(k)
 	var used := {}
 	while out.size() < n and not pool.is_empty():
@@ -568,7 +572,8 @@ func _card_map(from: Vector2i, to: Vector2i, title: String, plan := {}) -> Dicti
 		var vi := int(p["vi"])
 		if p["cell"] != to and (vi < SHELTER_VI or d.shelter_on_map or poi_done.has("dlv%d" % vi)):
 			spots.append([p["cell"], _dlv_village(vi)])
-	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side),
+	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "names": d.card_map_zoom,
+		"view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side) if d.card_map_zoom else Rect2(0, 0, MAP_W, MAP_H),
 		"from": from, "to": to, "title": title, "way": way, "short": short, "foes": foes, "hard_color": d.hard_color, "spots": spots, "goal_color": d.goal_color, "route_color": d.route_color}
 
 # короткая дорога и засады словами: насколько короче и по силам ли те, кто там стоит

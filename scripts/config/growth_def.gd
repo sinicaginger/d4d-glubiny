@@ -9,11 +9,12 @@ extends Resource
 
 @export_group("Когда что появляется")
 @export_range(1, 50) var light_at := 1                    ## сколько посылок нужно, чтобы зажглись фонари и пошёл дым
-@export_range(1, 50) var garden_at := 3                   ## чтобы выросли сад и цветы, пришёл первый новый житель и прилетели светлячки
+@export_range(1, 50) var garden_at := 3                   ## чтобы пришёл первый новый житель, прилетели светлячки и вырос сад, если он включён
 @export_range(1, 100) var bloom_at := 6                   ## чтобы место расцвело: урожай, просьбы, своя польза
 @export_range(0, 5) var kind_bonus := 1                   ## груз, который сам что-то растит (семена, лампы: config/cargo → «Что растит»), считается ещё за столько посылок
 
 @export_group("Как выглядит")
+@export var garden := false                               ## сад у мест: грядки, цветы вокруг, молодые деревья и посылки с семенами. Выкл — на второй ступени приходят люди и светлячки
 @export_range(0, 12) var lanterns := 3                    ## фонарей после первой посылки
 @export_range(0, 6) var lanterns_more := 2                ## и ещё столько за каждый принесённый свет
 @export_range(1, 16) var lanterns_max := 9
@@ -60,11 +61,14 @@ extends Resource
 @export_multiline var say_light := "Ну вот, и у нас теперь светло."
 @export_multiline var say_garden := "Видишь грядки? Вчера тут была одна крапива. И жить к нам пришли."
 @export_multiline var say_bloom := "Помнишь, как тут было? Я уже плохо помню. Приходи за урожаем, он теперь каждый день."
+@export_multiline var say_folk := "Видишь, огни не гаснут. И жить к нам пришли."   ## вместо say_garden, когда сад выключен
 @export var title_light := "Здесь зажглись огни"
 @export var title_garden := "Здесь вырос сад"
+@export var title_folk := "Сюда пришли жить"               ## вместо title_garden, когда сад выключен
 @export var title_bloom := "Место расцвело"
 @export var card_light := "Там ещё темно. Эта посылка зажжёт огни."
 @export var card_garden := "До сада там не хватает посылок: {n}."
+@export var card_folk := "Пока туда никто не едет жить. Не хватает посылок: {n}."   ## вместо card_garden, когда сад выключен
 @export var card_bloom := "Там скоро всё расцветёт. Не хватает посылок: {n}."
 @export var card_kind := "Такой груз поможет месту вырасти быстрее."
 @export var card_dear := "Платят дороже обычного."
