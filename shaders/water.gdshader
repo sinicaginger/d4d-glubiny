@@ -16,6 +16,7 @@ uniform float haze = 0.7;
 uniform vec4 fog_col : source_color = vec4(0.4, 0.6, 1.0, 1.0);
 uniform vec4 fog_par = vec4(10.0, 350.0, 0.66, 1.0);   // начало, конец, кривая, густота
 uniform float fog_energy = 1.0;
+uniform vec2 fog_low = vec2(0.0);   // туман в низинах: до какой высоты, густота
 varying vec3 wp;
 
 void vertex() {
@@ -41,5 +42,5 @@ void fragment() {
 	// Озёра тают в ней, как всё вокруг, океан — не до конца
 	float far = distance(CAMERA_POSITION_WORLD, wp);
 	float f = clamp(pow(smoothstep(fog_par.x, fog_par.y, far), fog_par.z) * fog_par.w, 0.0, 1.0);
-	FOG = vec4(fog_col.rgb * fog_energy, f * mix(1.0, haze, sea));
+	FOG = vec4(fog_col.rgb * fog_energy, max(f * mix(1.0, haze, sea), 1.0 - exp(min(0.0, (wp.y - fog_low.x) * fog_low.y))));
 }
