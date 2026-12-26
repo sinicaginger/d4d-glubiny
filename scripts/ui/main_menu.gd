@@ -46,6 +46,22 @@ func _backdrop() -> void:
 	add_child(bd)
 	var bc := get_node_or_null("BackgroundColor")
 	move_child(bd, bc.get_index() + 1 if bc != null else 0)
+	# открыто окно (настройки, миры, герои…) — мир за ним замирает на последнем кадре и не нагружает компьютер
+	var vps := bd.find_children("*", "SubViewport", true, false)
+	if vps.is_empty():
+		return
+	var vp := vps[0] as SubViewport
+	%Buttons.visibility_changed.connect(func() -> void:
+		if %Buttons.visible or not is_inside_tree():
+			Gfx.release()
+		else:
+			Gfx.hold(vp, _backdrop_busy.bind(vp)))
+
+func _backdrop_busy(_dt: float, vp: SubViewport) -> bool:
+	if _menu_world == null:
+		return false
+	var dg := vp.get_child(0) if vp.get_child_count() > 0 else null
+	return dg == null or not dg.is_node_ready() or bool(dg.call("_surf_busy"))
 
 # настоящий мир по сиду game_config.menu_seed: строится в своём окне (SubViewport) под кнопками.
 # Без героя, интерфейса, домов, жителей и мобов; камера облетает стартовую точку (game_config menu_cam_*).

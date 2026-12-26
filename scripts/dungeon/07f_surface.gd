@@ -2737,8 +2737,14 @@ func _notification(what: int) -> void:
 		_surf_wait_all()
 
 # каждые 0.3 с при смене куска: какие куски не той подробности — в очередь (ближние первыми)
+# земля ещё достраивается (для стоп-кадра: Gfx.hold)
+func _surf_busy() -> bool:
+	return surface and (surf_lod.is_empty() or _gfx_again or not (_surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty()
+		and _big_queue.is_empty() and _big_jobs.is_empty()))
+
 func _surf_stream(delta: float) -> void:
-	_fire_tick(delta)   # костёр можно сложить и в пещере
+	if not get_tree().paused:
+		_fire_tick(delta)   # костёр можно сложить и в пещере
 	if not surface:
 		return
 	_sg_tick(delta)

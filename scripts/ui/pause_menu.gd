@@ -29,6 +29,12 @@ func open(info := "") -> void:
 	%Info.text = info
 	show()
 
+# в походе на паузе стоит всё дерево сцены, поэтому Esc окно ловит само (в таверне — tavern.gd)
+func _unhandled_input(ev: InputEvent) -> void:
+	if visible and get_tree().paused and ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		back()
+
 func is_sub_open() -> bool:
 	return %HelpPanel.visible or %SettingsPanel.visible
 

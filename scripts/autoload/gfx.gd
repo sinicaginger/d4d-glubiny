@@ -17,6 +17,8 @@ var _pos0 := 4096       # карта теней ламп из project.godot
 var _views: Array[SubViewport] = []   # окна с 3D помимо главного (мир на фоне меню)
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # стоп-кадр живёт и на паузе
+	get_tree().root.size_changed.connect(_wake.bind(0.3))
 	def = load(CONFIG) as GraphicsDef if ResourceLoader.exists(CONFIG) else null
 	if def == null:
 		def = GraphicsDef.new()
@@ -133,6 +135,8 @@ func apply(key := "") -> void:
 			sun(l)
 	if key == "" or key == "blur":
 		Game.set_glass(bool(value("blur")))
+	if key != "fps" and key != "blur":
+		_wake(1.0)   # стоп-кадр: показать, что поменялось
 	changed.emit(key)
 
 ## доля разрешения экрана, в которой 3D рисуется при чёткости 100% (game_config render_scale_3d; 0 = 1/масштаб экрана)
@@ -207,6 +211,126 @@ func cloud_on(i: int) -> bool:
 		0: return false
 		1: return int(float(i + 1) * def.clouds_less) > int(float(i) * def.clouds_less)
 	return true
+
+# ───── СТОП-КАДР ─────
+# Пауза и окна главного меню: мир стоит, поэтому заново его не рисуем — на экране последний кадр, а интерфейс живой.
+# Поменялась настройка или размер окна — мир ненадолго рисуется вживую (заодно и замер скорости) и снова замирает.
+
+var live_fps := 0.0        # скорость, пока мир рисовался вживую в последний раз (0 — ещё не мерили)
+var live_ms := 0.0         # и сколько это стоило видеокарте
+var _hold: Viewport = null
+var _hold_busy := Callable()   # (секунд с прошлого кадра) -> bool: мир ещё достраивается, замирать рано
+var _frozen := false
+var _wake_t := 0.0
+var _live_n := 0
+var _live_us := 0
+var _tick_us := 0
+var _still: CanvasLayer = null
+
+## остановить картинку: vp — главное окно или окно с миром за меню
+func hold(vp: Viewport, busy := Callable()) -> void:
+	if vp == _hold:
+		return
+	release()
+	_hold = vp
+	_hold_busy = busy
+	_tick_us = Time.get_ticks_usec()
+	_wake(0.0)
+
+func release() -> void:
+	if is_instance_valid(_hold):
+		_thaw()
+	_hold = null
+	_hold_busy = Callable()
+	live_fps = 0.0
+	live_ms = 0.0
+
+func holding() -> bool:
+	return is_instance_valid(_hold) and Game.cfg.pause_still
+
+## порисовать мир вживую и замерить скорость (окно «Настройки» открылось)
+func look() -> void:
+	live_fps = 0.0
+	_wake(0.7)
+
+func _wake(sec: float) -> void:
+	if not is_instance_valid(_hold):
+		return
+	_wake_t = maxf(_wake_t, sec)
+	_live_n = 0
+	if _frozen:
+		_thaw()
+
+func _process(_d: float) -> void:
+	if _hold == null:
+		return
+	if not is_instance_valid(_hold):
+		_hold = null
+		_frozen = false
+		return
+	# по часам, а не по delta: на паузе время игры стоит
+	var now := Time.get_ticks_usec()
+	var dt := (now - _tick_us) / 1000000.0
+	_tick_us = now
+	var busy: bool = _hold_busy.is_valid() and _hold_busy.call(dt)
+	_wake_t -= dt
+	if _frozen:
+		# правишь config в редакторе, а игра на паузе рядом — раз в секунду свежий кадр
+		if busy or (_wake_t < -1.0 and OS.has_feature("editor") and not get_tree().root.has_focus()):
+			_wake_t = 0.0
+			_wake(0.0)
+		return
+	_live_n += 1
+	if _live_n == 2:
+		_live_us = now   # первые кадры после смены настройки не показательны
+	if busy or _wake_t > 0.0 or _live_n < 5 or not Game.cfg.pause_still:
+		return
+	live_fps = (_live_n - 2) * 1000000.0 / maxf(1.0, now - _live_us)
+	live_ms = gpu_ms()
+	_freeze()
+
+func _freeze() -> void:
+	_wake_t = 0.0
+	var sub := _hold as SubViewport
+	if sub != null:
+		sub.render_target_update_mode = SubViewport.UPDATE_DISABLED   # последний кадр остаётся в текстуре
+		sub.process_mode = Node.PROCESS_MODE_DISABLED
+		_frozen = true
+		return
+	# снимок мира без интерфейса; на экран этот кадр не выводится
+	var rid := _hold.get_viewport_rid()
+	RenderingServer.viewport_set_disable_2d(rid, true)
+	RenderingServer.force_draw(false)
+	var img := _hold.get_texture().get_image()
+	RenderingServer.viewport_set_disable_2d(rid, false)
+	_frozen = true
+	if img == null or img.is_empty():
+		return   # без экрана (--headless)
+	if _still == null:
+		_still = CanvasLayer.new()
+		_still.layer = -100   # под всем интерфейсом
+		var tr := TextureRect.new()
+		tr.name = "Picture"
+		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_still.add_child(tr)
+		add_child(_still)
+	(_still.get_node("Picture") as TextureRect).texture = ImageTexture.create_from_image(img)
+	_still.show()
+	_hold.disable_3d = true
+
+func _thaw() -> void:
+	_frozen = false
+	var sub := _hold as SubViewport
+	if sub != null:
+		sub.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		sub.process_mode = Node.PROCESS_MODE_INHERIT
+		return
+	_hold.disable_3d = false
+	if _still != null:
+		_still.hide()
+		(_still.get_node("Picture") as TextureRect).texture = null
 
 # ───── ЗАМЕР для окна ─────
 
