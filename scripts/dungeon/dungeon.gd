@@ -272,7 +272,7 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_ALT:
 		_dodge(_wish_dir())
 	elif k == KEY_Z:
-		_lock_toggle()
+		_lock_key()
 	elif (k == KEY_W or k == KEY_A or k == KEY_S or k == KEY_D) and CFG.dodge_doubletap and not event.is_echo():
 		var now := Time.get_ticks_msec()
 		if now - int(_tap_t.get(k, -9999)) < 260:
@@ -369,7 +369,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _ro_on() and _ro_mouse(mb):
 			return
 		if mb.button_index == MOUSE_BUTTON_MIDDLE and scr == "play":
-			_lock_toggle()
+			_lock_key()
 			return
 		if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN) and big_map:
 			# большая карта: колесо — приблизить / отдалить (game_config map_zoom)
@@ -1604,7 +1604,7 @@ func _mouse_look(rel: Vector2) -> void:
 		return
 	if _orbit_on():
 		# свободная камера: крутим её, а не героя. При захвате цели камера держит цель (game_config lock_mouse)
-		if not lock_e.is_empty():
+		if not _cam_goal().is_empty():
 			rel *= CFG.lock_mouse
 		sit_idle = 0.0
 		sit_mouse = true
@@ -1650,7 +1650,8 @@ func _orbit_camera(delta: float) -> void:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
 		orb_pos = hp
-	var locked := not lock_e.is_empty() and is_instance_valid(lock_e.get("node"))
+	var goal := _cam_goal()
+	var locked := not goal.is_empty() and is_instance_valid(goal.get("node"))
 	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
 	want *= 1.0 - 0.3 * _lie_cam
@@ -1669,10 +1670,10 @@ func _orbit_camera(delta: float) -> void:
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
 	var cp := orb_pos + off * (tp_dist / maxf(0.01, want))
 	cam.global_transform = Transform3D(b, cp)
-	if lk > 0.001 and locked and is_instance_valid(lock_e.get("node")):
+	if lk > 0.001 and locked:
 		# смотреть между героем и врагом: оба в кадре, враг не за затылком
-		var en: Node3D = lock_e["node"]
-		var tgt := en.global_position + Vector3(0, float(lock_e.get("h", 1.0)) * 0.55, 0)
+		var en: Node3D = goal["node"]
+		var tgt := en.global_position + Vector3(0, float(goal.get("h", 1.0)) * 0.55, 0)
 		# точка цели — сглаженная: враг от удара дёргается (отскок, вздрагивание) — камера за ним не скачет;
 		# время — настоящее, без замедления стоп-кадра удара (иначе камера замирает и рывком догоняет)
 		var rdt := delta / maxf(0.05, Engine.time_scale)

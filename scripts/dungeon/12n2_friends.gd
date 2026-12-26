@@ -596,14 +596,15 @@ func _interact() -> void:
 	if not is_instance_valid(f["node"]):
 		return
 	var lk: CreatureLook = f["node"]
-	f["pet_t"] = 90.0
+	if float(f["pet_t"]) <= 0.0:      # выбранного (Z) можно гладить сколько угодно, а сердечки — раз в полторы минуты
+		_cr_hearts(f["id"], 2)
+		f["pet_t"] = 90.0
 	lk.cheer = 1.6
 	var to := player.global_position - lk.position
 	lk.rotation.y = atan2(-to.x, -to.z)
 	_burst(lk.position + Vector3(0, lk.top + 0.1, 0), Color(1.0, 0.55, 0.65), 9, 1.6)
 	_cr_cry(f["def"], lk.position, -3.0, 1.15)
 	_popup(lk.position + Vector3(0, lk.top + 0.3, 0), "♥", Color(1.0, 0.6, 0.7))
-	_cr_hearts(f["id"], 2)
 
 # ───── АЛЬБОМ ─────
 
