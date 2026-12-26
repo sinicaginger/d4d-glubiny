@@ -448,6 +448,7 @@ func _build_surface() -> void:
 		_stages = {}
 		_stage_disk = {}
 	_stage_fetch()
+	surf_road = PackedByteArray()   # и дороги тоже: иначе после пещеры Сердце и вышки искали бы место в обход старых дорог и переезжали
 	surf_caves.clear()   # входы прошлой постройки: _gen_surface_map чистит их сам, но в этот раз его может и не быть
 	Loading.step("land")
 	await _breath()
