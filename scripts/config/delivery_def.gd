@@ -64,7 +64,9 @@ extends Resource
 
 @export_group("Дорога")
 @export_range(1, 5) var offers := 3                       ## сколько посылок на выбор на одной почте
-@export var lost_parcel := true                           ## первая посылка лежит в поле, рядом с местом, где герой появляется
+## первая посылка лежит в поле, рядом с местом, где герой появляется. В истории со встречей (StoryDef → intro) её уносит
+## в деревню проводник: она стоит у почты и зовёт за собой, только когда до неё дойдёт рассказ
+@export var lost_parcel := true
 @export_range(4.0, 60.0, 1.0) var lost_dist := 9.0        ## в скольких метрах от героя
 
 @export_group("Ноша")
@@ -140,6 +142,7 @@ extends Resource
 @export_multiline var post_none := "Сегодня нести некуда. Загляни позже."
 @export var post_take := "Ничего, я просто смотрю."
 @export_multiline var lost_hint := "В траве лежит чей-то ящик."          ## справа, пока первую посылку не подняла
+@export_multiline var home_hint := "Ящик почтальона стоит у почты."       ## справа, когда история просит его отнести
 @export_multiline var idle_hint := ""                                      ## справа, когда рук ничем не заняты (пусто — ничего)
 @export var lost_who := "Бирка на ящике"
 @export var lost_yes := "Взять с собой"

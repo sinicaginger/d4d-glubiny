@@ -16,11 +16,14 @@ extends Resource
 ## Один раз на героя в каждом мире, пока не пройден ни один шаг истории. Выкл — герой появляется один, как раньше
 @export var intro := false
 @export_enum("hunter", "herbalist", "miner", "smith", "merchant", "keeper") var intro_who := "hunter"   ## кто встречает
-@export_range(0.0, 10.0, 0.1) var intro_after := 1.5      ## через сколько секунд после появления заговорит сам
+## герой лежит в траве без памяти: сперва темно и слышен голос (первая реплика intro_wake), потом глаза открываются. Выкл — стоит на ногах
+@export var intro_lie := true
+@export_multiline var intro_wake: Array[String] = []       ## чем его окликают, пока лежит. Дальше садится и слушает intro_says
+@export_range(0.0, 10.0, 0.1) var intro_after := 1.5      ## через сколько секунд после появления заговорит сам (если intro_lie выкл)
 ## что говорит: одна строка — одна реплика (дальше по клику или E, Esc — пропустить всё).
 ## Вставки: {hero} — имя героя, {hunter}, {herbalist}, {miner}, {smith}, {merchant}, {keeper} — имя и занятие жителя
 @export_multiline var intro_says: Array[String] = []
-@export_multiline var intro_box: Array[String] = []        ## потом это, если рядом лежит первая посылка (delivery.tres → lost_parcel)
+@export_multiline var intro_box: Array[String] = []        ## потом это, если проводник несёт первую посылку (delivery.tres → lost_parcel)
 @export_multiline var intro_go: Array[String] = []         ## и в конце: зовёт за собой. Это же повторит, если заговорить по дороге
 @export var guide := true                                  ## ведёт в деревню сам. Выкл — ждёт на месте, а в деревне окажется, когда отойдёшь
 @export_range(1.0, 8.0, 0.1) var guide_speed := 3.2        ## как быстро идёт, м/с (герой шагом — game_config → move_speed)

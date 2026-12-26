@@ -253,7 +253,7 @@ func _cargo_page(c: Dictionary) -> Dictionary:
 	rows.append(["Награда", "%d золота и %d опыта" % [pay.x, pay.y] + (", за целую было бы %d и %d" % [full.x, full.y] if pay != full else "")])
 	var lead := is_same(c, cargo)
 	return {"icon": _cargo_icon(cd), "title": cd.title + (" · " + d.rich_word if bool(c.get("rich", false)) else ""), "rows": rows, "map": map,
-		"can_lead": not lead and not lies, "note": "Карта и столб света ведут сюда" if lead else ("Подойди и подними её" if lies else "")}
+		"can_lead": not lead and not lies, "note": "Карта и столб света ведут сюда" if lead and _dlv_calls(c) else ("Подойди и подними её" if lies else "")}
 
 func _cargo_far(a: Vector2i, b: Vector2i) -> String:
 	var m := int(round(Vector2(b - a).length() * CELL / 10.0)) * 10
