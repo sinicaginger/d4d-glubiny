@@ -218,7 +218,7 @@ func _stage(id: String, make: Callable) -> void:
 
 func _stage_skey() -> Array:
 	var side := _wdef().size_cells
-	return [int(surf_loc.get("seed", 1)), mini(side, BIG_REF) if Game.menu_bg else side, Game.menu_bg, try_biome]
+	return [int(surf_loc.get("seed", 1)), mini(side, BIG_REF) if Game.nature_only() else side, Game.nature_only(), try_biome]
 
 # рельеф и дороги этого мира уже посчитаны — сборка пойдёт быстрее
 func _stages_ready() -> bool:
@@ -229,6 +229,12 @@ func _stage_rng() -> RandomNumberGenerator:
 
 var _surf_rev := 0   # сколько раз строили надмир: по нему карта знает, что её пора перерисовать
 
+# передышка между этапами. Мир за кнопками меню (Game.menu_slow) строится, пока меню уже на экране: здесь оно успевает
+# нарисовать кадр и ответить на мышь. В остальных случаях ничего не делает, сборка идёт за один заход
+func _breath() -> void:
+	if Game.menu_slow:
+		await get_tree().process_frame
+
 func _build_surface() -> void:
 	_surf_rev += 1
 	_vil_cache = []
@@ -237,7 +243,7 @@ func _build_surface() -> void:
 	_surf_wait_all()
 	var wd := _wdef()
 	_sb_cache = []
-	MAP_W = mini(wd.size_cells, BIG_REF) if Game.menu_bg else wd.size_cells   # фон меню: большой мир там не нужен, только дольше ждать
+	MAP_W = mini(wd.size_cells, BIG_REF) if Game.nature_only() else wd.size_cells   # фон меню: большой мир там не нужен, только дольше ждать
 	MAP_H = MAP_W
 	_clear_world()
 	surface = true
@@ -285,8 +291,10 @@ func _build_surface() -> void:
 		_stages = {}
 	surf_caves.clear()   # входы прошлой постройки: _gen_surface_map чистит их сам, но в этот раз его может и не быть
 	Loading.step("land")
+	await _breath()
 	_stage("land", _gen_surface_map)
 	Loading.step("reach")
+	await _breath()
 	_surf_reach_fill()
 	explored = PackedByteArray()
 	explored.resize(n)
@@ -302,6 +310,7 @@ func _build_surface() -> void:
 	_surface_env(true)
 	_lk_prepare()
 	Loading.step("relief")
+	await _breath()
 	_surf_relief_prep()
 	_rl_begin()   # реалистичные деревья вместо кубиков? (config/real_look.tres)
 	_sg_begin()   # гладкая земля вместо кубиков? (окно «Настройки»)
@@ -312,13 +321,14 @@ func _build_surface() -> void:
 	start_cell = village_cell + Vector2i(0, 3)
 	if hill_r > 0.0 and wd.hill_start_view:
 		start_cell = hill_look
-	var mb := Game.menu_bg or try_biome != null   # фон меню и проба биома: только природа — без домов, жителей и мест на карте
+	var mb := Game.nature_only() or try_biome != null   # фон меню и проба биома: только природа — без домов, жителей и мест на карте
 	village_npcs.clear()
 	if try_biome != null:
 		call("_try_clear")
 	if not mb:
 		_surf_village()
 	Loading.step("villages")
+	await _breath()
 	surf_villages.clear()
 	tower_gate = Vector2i(-1, -1)
 	if not mb:
@@ -326,22 +336,29 @@ func _build_surface() -> void:
 		_surf_wizard_tower()
 		call("_surf_final")   # Сердце гула: место — до дорог, хайвей ведёт к нему (12e3_tower_path.gd)
 		Loading.step("caves")
+		await _breath()
 		_surf_cave_entrances()
 		Loading.step("roads")
+		await _breath()
 		_stage("roads", _surf_roads)
 		_sw_under(true)
 		Loading.step("stations")
+		await _breath()
 		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 		_road_verge()
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	if not mb:
 		Loading.step("captured")
+		await _breath()
 		call("_surf_captured")   # захваченные места (12e2_captured.gd, config/captured): ровняют землю и занимают двор до деревьев
 	Loading.step("trees")
+	await _breath()
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	Loading.step("rocks")
+	await _breath()
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	Loading.step("props")
+	await _breath()
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
@@ -353,27 +370,36 @@ func _build_surface() -> void:
 	elif cave_from.x < 0:
 		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
 	Loading.step("water")
+	await _breath()
 	_surf_water()
 	_horizon_build()   # горы и холмы вдали (07f7_horizon.gd)
 	_surf_clouds()
 	Loading.step("ground")
+	await _breath()
 	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
 	Loading.step("collision")
+	await _breath()
 	_surf_collision()
 	Loading.step("chunks")
+	await _breath()
 	_surf_build_all(start_cell)
 	Loading.step("people")
+	await _breath()
 	if not mb:
 		_surf_mobs()
 		call("_captured_people")
 		Loading.step("places")
+		await _breath()
 		_surf_pois()
 		_surf_landmarks()
 		Loading.step("signs")
+		await _breath()
 		_road_signs()
 		Loading.step("bosses")
+		await _breath()
 		_surf_field_bosses()
 		Loading.step("finds")
+		await _breath()
 		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
 		_surf_crystal()
@@ -381,19 +407,24 @@ func _build_surface() -> void:
 		_surf_mobs()
 		_surf_mount_spawn()
 	Loading.step("skyway")
+	await _breath()
 	_sw_build()   # хайвей на столбах (07j_skyway.gd, config/skyway.tres)
 	_surf_sky_islands()
 	Loading.step("gather")
+	await _breath()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	if not mb:
 		_respawn_lights()
 		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
 		Loading.step("stations2")
+		await _breath()
 		_surf_mount_spawn()
 		call("_surf_stations_build")
 		Loading.step("cars")
+		await _breath()
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	Loading.step("end")
+	await _breath()
 	_finish_floor()
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
@@ -871,7 +902,7 @@ func _hill_prep() -> void:
 	hill_r = 0.0
 	hill_path = PackedVector2Array()
 	_hill_k = -1.0
-	if not wd.hill_village or Game.menu_bg:
+	if not wd.hill_village or Game.nature_only():
 		return
 	var r := _hill_top() + float(wd.hill_slope)
 	if (r + 4.0) * 2.0 >= float(mini(MAP_W, MAP_H)) * 0.8:
@@ -2609,7 +2640,7 @@ var _far_mmi: Array = []     # деревья и камни (кучки копи
 var _far_now := -1.0
 
 func _surf_far_r() -> int:
-	if Game.menu_bg:
+	if Game.nature_only():
 		return 9999
 	return maxi(12, int(ceil(_surf_far_m() / 16.0)))
 
@@ -2694,7 +2725,7 @@ func _far_build(shadow := false) -> void:
 
 # дымку отодвинули (view_far, вид с горы) — деревья и камни видны дальше
 func _far_tick() -> void:
-	var f := _surf_far_m() + 24.0 if not Game.menu_bg else 0.0
+	var f := _surf_far_m() + 24.0 if not Game.nature_only() else 0.0
 	if absf(f - _far_now) < 8.0:
 		return
 	_far_now = f
@@ -6006,6 +6037,12 @@ func _own_mat() -> ShaderMaterial:
 		_lk_mat_own.set_shader_parameter("mottle", false)
 	return _lk_mat_own if _lk_mat_own != null else _lk_mat
 
+# ближние деревья — тем же материалом, но отдельным: окно в кроне (tp_crown) не должно задевать камни и всё дальнее
+func _tree_mat() -> ShaderMaterial:
+	if _lk_mat_tree == null and _own_mat() != null:
+		_lk_mat_tree = _own_mat().duplicate() as ShaderMaterial
+	return _lk_mat_tree
+
 # Форму собирает RockGen (scripts/common/rock_gen.gd) — тот же, что в превью scenes/rock_preview.tscn.
 # сетка камня: порода + номер варианта. Одна и та же форма при любом размере кубика
 func _rock_grid(rd: RockDef, skey: String, voxel: float) -> VoxGrid:
@@ -6132,6 +6169,8 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 	return [t.bark, t.leaf, t.leaf2]
 
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
+var tree_tops := {}   # та же сетка → [[середина кроны xz, радиус кроны, радиус корней, земля, низ кроны, верх]] — для камеры
+var tree_top_r := 0.0  # самая широкая крона в мире
 
 func _tree_crowded(grid: Dictionary, p: Vector2, r: float) -> bool:
 	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
@@ -6162,7 +6201,7 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 	var cl := _tree_colors(tg.d, b)
 	if _rl_trees_on():
 		return _rl_tree_pair(tg, cl, far) + [null]
-	return [tg.mesh(cl[0], cl[1], cl[2], _own_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
+	return [tg.mesh(cl[0], cl[1], cl[2], _tree_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
 		tg.far().far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far and _wdef().far_rough else null]
 
 var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
@@ -6170,6 +6209,8 @@ var tree_crowns: StaticBody3D   # столкновения крон и корн�
 func _surf_trees() -> void:
 	big_tree_cells.clear()
 	tree_foot.clear()
+	tree_tops.clear()
+	tree_top_r = 0.0
 	var wd := _wdef()
 	if _lk_mat == null:
 		_lk_prepare()
@@ -6273,6 +6314,12 @@ func _surf_trees() -> void:
 				cs3.position = p + Vector3(0, tg.root_h * 0.5 - 0.1, 0)
 				soft.add_child(cs3)
 			_tree_mark(tree_foot, fc, foot)
+			var top := p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z)
+			var tk := Vector2i(floori(top.x / 8.0), floori(top.z / 8.0))
+			if not tree_tops.has(tk):
+				tree_tops[tk] = []
+			(tree_tops[tk] as Array).append([Vector2(top.x, top.z), tg.crown_r, tg.root_r, p.y, p.y + tg.crown_y0, p.y + tg.crown_y1])
+			tree_top_r = maxf(tree_top_r, maxf(tg.crown_r, tg.root_r))
 			big_tree_cells.append(c)
 			per_type[td.title] = int(per_type.get(td.title, 0)) + 1
 			# вокруг — свободно от других деревьев и камней (под кроной)

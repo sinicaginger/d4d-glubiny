@@ -538,6 +538,8 @@ func _cap_freed_now(p: Dictionary) -> void:
 	var g := _gift_of(p)
 	if g != null:
 		skill_pts += g.points
+		if g.points > 0:
+			_news_mark("prog")
 		_log("%s: %s. %s" % [tp.gift_title, g.title, g.text], Color(1.0, 0.85, 0.4))
 		quest_log.push_front({"title": "%s: %s" % [tp.gift_title, g.title], "giver": (p["def"] as CapturedDef).free_title, "desc": g.text, "reward": ""})
 		_path_later(5.0, func() -> void:

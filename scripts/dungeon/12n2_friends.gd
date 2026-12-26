@@ -35,7 +35,8 @@ func _cr_hearts(id: String, n: int) -> void:
 	b["hearts"] = int(b.get("hearts", 0)) + n
 	if _cr_step(id) > was:
 		var d := _cr_def(id)
-		_say("%s: дружба крепче, ступень %d" % [_cr_name(id), _cr_step(id)], 2.5, Color(1.0, 0.8, 0.85))
+		if not _news("creature_bond", "album", _cr_name(id), id, int(id.begins_with("m:"))):
+			_say("%s: дружба крепче, ступень %d" % [_cr_name(id), _cr_step(id)], 2.5, Color(1.0, 0.8, 0.85))
 		if d != null:
 			_log("%s: %s" % [_cr_name(id), _cr_help_text(d, _cr_step(id))], Color(1.0, 0.85, 0.85))
 		for f: Dictionary in _fr:

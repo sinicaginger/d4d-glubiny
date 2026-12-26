@@ -257,7 +257,7 @@ func _cr_births_tick() -> void:
 
 func _car_frame(delta: float) -> void:
 	super(delta)
-	if Game.menu_bg or player == null or not is_instance_valid(world_root):
+	if Game.nature_only() or player == null or not is_instance_valid(world_root):
 		return
 	_cr_purge()
 	if _cr_clock - day_time > 0.5:
@@ -565,7 +565,8 @@ func _cr_seen(id: String) -> bool:
 
 func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 	cr_book[k.id] = {"seen": true, "n": 0, "hearts": 0}
-	_log("Новое существо: %s%s. Альбом — %s" % [k.title, ", да ещё редкого окраса" if rare else "", _crd().key_album], Color(0.8, 1.0, 0.75))
+	if not _news("creature_new", "album", k.title + (", редкий окрас" if rare else ""), k.id, 0):
+		_log("Новое существо: %s%s. Альбом — %s" % [k.title, ", да ещё редкого окраса" if rare else "", _crd().key_album], Color(0.8, 1.0, 0.75))
 	if not _cr_told and cr_team.is_empty() and not cr_book.values().any(func(b: Dictionary) -> bool: return int(b.get("n", 0)) > 0):
 		_cr_told = true
 		_say("Подкрадись (%s) и угости. %s — бросить угощение издалека" % [CFG.key_sneak, _crd().key_lure], 5.0)
@@ -768,14 +769,16 @@ func _cr_befriend(c: Dictionary) -> void:
 	Audio.play("cr_friend", lk.position, -2.0)
 	if first:
 		_title(_crd().friend_text % k.title, 3.0)
-		_log("%s — %s" % [_crd().friend_text % k.title, _cr_help_text(k, 0)], Color(1.0, 0.9, 0.6))
+		if not _news("creature_friend", "album", k.title, k.id, int(k.id.begins_with("m:"))):
+			_log("%s — %s" % [_crd().friend_text % k.title, _cr_help_text(k, 0)], Color(1.0, 0.9, 0.6))
 		if cr_team.size() < _crd().team:
 			cr_team.append(k.id)
 	else:
 		_cr_hearts(k.id, 15)
 		_say(_crd().again_text % k.title, 2.5)
 		if c["rare"]:
-			_log("%s: теперь есть и редкий окрас, включается в альбоме" % k.title, Color(1.0, 0.95, 0.7))
+			if not _news("creature_color", "album", k.title, k.id, int(k.id.begins_with("m:"))):
+				_log("%s: теперь есть и редкий окрас, включается в альбоме" % k.title, Color(1.0, 0.95, 0.7))
 	cr_meet = {}
 	c["do"] = 2
 	_cr_gone(c, false)

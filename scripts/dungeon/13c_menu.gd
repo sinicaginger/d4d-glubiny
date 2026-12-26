@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13b_voxel_sprites.gd"
+extends "res://scripts/dungeon/13b2_news.gd"
 # ГЛУБИНЫ · подземелье · МЕНЮ С ВКЛАДКАМИ (Tab) и окно «Посылки»
-# Цепочка файлов: 01_data → … → 13_hud → 13b_voxel_sprites → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
 #
 # Окна остались теми же, что были (рюкзак, задания, развитие, бестиарий, карта): над ними полоса вкладок
 # scenes/ui/menu_tabs.tscn, она закрывает одно окно и открывает другое. Какие вкладки, в каком порядке и как называются —
@@ -58,6 +58,7 @@ func _menu_top() -> float:
 
 # полоса видна ровно тогда, когда открыто меню; зовётся после смены окна и каждый кадр (карта открывается без смены окна)
 func _menu_sync() -> void:
+	_news_look()
 	var at := _menu_now()
 	if at == "":
 		if menu_ui != null:
@@ -72,7 +73,8 @@ func _menu_sync() -> void:
 		top.add_child(menu_ui)
 		menu_ui.connect("picked", _menu_go)
 	_menu_last = at
-	menu_ui.call("put", _menu_ids(), CFG.menu_tabs, at, CFG.key_menu_prev, CFG.key_menu_next)
+	menu_ui.call("put", _menu_ids(), CFG.menu_tabs, at, CFG.key_menu_prev, CFG.key_menu_next,
+		menu_new.keys() if _newsd().enabled and _newsd().dots else [], _newsd().dot_color)
 	menu_ui.show()
 	hud_ui.offset_top = _menu_top() - 10.0   # полоски и строка с местом — под вкладками
 	if at != "map":
@@ -136,7 +138,9 @@ func _menu_key(k: int) -> bool:
 	if at == "":
 		if scr != "play" or k != KEY_TAB or not CFG.menu_on:
 			return false
-		var id := _menu_last if CFG.menu_remember and _menu_has(_menu_last) else "inv"
+		var id := _news_goto()
+		if id == "" or not _menu_has(id):
+			id = _menu_last if CFG.menu_remember and _menu_has(_menu_last) else "inv"
 		if not _menu_has(id):
 			var ids := _menu_ids()
 			if ids.is_empty():
