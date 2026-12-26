@@ -56,6 +56,7 @@ func _climate_paint() -> void:
 	# сначала самые жаркие и самые холодные: они у краёв шкалы
 	defs.sort_custom(func(a: SurfaceBiomeDef, b: SurfaceBiomeDef) -> bool: return absf(a.climate) > absf(b.climate))
 	for d: SurfaceBiomeDef in defs:
+		Loading.tick()
 		var v := tv
 		var sgn := signf(d.climate)
 		if sgn == 0.0:
@@ -91,6 +92,7 @@ func _climate_paint() -> void:
 		return
 	surf_bedge.resize(n)
 	for y in range(1, MAP_H):
+		Loading.tick()
 		for x in range(1, MAP_W):
 			var i := _idx(x, y)
 			for j: int in [i - 1, i - MAP_W]:

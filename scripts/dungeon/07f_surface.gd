@@ -46,7 +46,7 @@ func _par(n: int, fn: Callable) -> Array:
 	var out := []
 	out.resize(bands)
 	var id := WorkerThreadPool.add_group_task(func(b: int) -> void: out[b] = fn.call(n * b / bands, n * (b + 1) / bands), bands, -1, true)
-	WorkerThreadPool.wait_for_group_task_completion(id)
+	Loading.wait_group(id)
 	return out
 
 func _join_f(parts: Array) -> PackedFloat32Array:
@@ -216,6 +216,14 @@ func _stage(id: String, make: Callable) -> void:
 	gen_rng.state = _stages[id + "_rng"][0]
 	_stage_rng().state = _stages[id + "_rng"][1]
 
+func _stage_skey() -> Array:
+	var side := _wdef().size_cells
+	return [int(surf_loc.get("seed", 1)), mini(side, BIG_REF) if Game.menu_bg else side, Game.menu_bg, try_biome]
+
+# рельеф и дороги этого мира уже посчитаны — сборка пойдёт быстрее
+func _stages_ready() -> bool:
+	return not _stages.is_empty() and _stage_key == _stage_skey()
+
 func _stage_rng() -> RandomNumberGenerator:
 	return get("_road_rng")
 
@@ -271,12 +279,14 @@ func _build_surface() -> void:
 	_packs_clear()
 	_far_mmi = []
 	_far_now = -1.0
-	var skey := [int(surf_loc.get("seed", 1)), MAP_W, Game.menu_bg, try_biome]
+	var skey := _stage_skey()
 	if skey != _stage_key:
 		_stage_key = skey
 		_stages = {}
 	surf_caves.clear()   # входы прошлой постройки: _gen_surface_map чистит их сам, но в этот раз его может и не быть
+	Loading.step("land")
 	_stage("land", _gen_surface_map)
+	Loading.step("reach")
 	_surf_reach_fill()
 	explored = PackedByteArray()
 	explored.resize(n)
@@ -291,6 +301,7 @@ func _build_surface() -> void:
 	flow_from = Vector2i(-999, -999)
 	_surface_env(true)
 	_lk_prepare()
+	Loading.step("relief")
 	_surf_relief_prep()
 	_rl_begin()   # реалистичные деревья вместо кубиков? (config/real_look.tres)
 	_sg_begin()   # гладкая земля вместо кубиков? (окно «Настройки»)
@@ -307,22 +318,30 @@ func _build_surface() -> void:
 		call("_try_clear")
 	if not mb:
 		_surf_village()
+	Loading.step("villages")
 	surf_villages.clear()
 	tower_gate = Vector2i(-1, -1)
 	if not mb:
 		_surf_far_villages()
 		_surf_wizard_tower()
 		call("_surf_final")   # Сердце гула: место — до дорог, хайвей ведёт к нему (12e3_tower_path.gd)
+		Loading.step("caves")
 		_surf_cave_entrances()
+		Loading.step("roads")
 		_stage("roads", _surf_roads)
 		_sw_under(true)
+		Loading.step("stations")
 		call("_surf_stations")   # заправки (12f_fuel.gd, config/fuel.tres): до деревьев, чтобы те не выросли под навесом
 		_road_verge()
 	wild_cell = _surf_wild_cell() if wd.wild_start and not mb else Vector2i(-1, -1)
 	if not mb:
+		Loading.step("captured")
 		call("_surf_captured")   # захваченные места (12e2_captured.gd, config/captured): ровняют землю и занимают двор до деревьев
+	Loading.step("trees")
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
+	Loading.step("rocks")
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
+	Loading.step("props")
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
@@ -333,33 +352,47 @@ func _build_surface() -> void:
 		start_cell = wild_cell
 	elif cave_from.x < 0:
 		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
+	Loading.step("water")
 	_surf_water()
 	_surf_clouds()
+	Loading.step("ground")
 	_sg_prepare()   # гладкая земля: карты для видеокарты (если включена)
+	Loading.step("collision")
 	_surf_collision()
+	Loading.step("chunks")
 	_surf_build_all(start_cell)
+	Loading.step("people")
 	if not mb:
 		_surf_mobs()
 		call("_captured_people")
+		Loading.step("places")
 		_surf_pois()
 		_surf_landmarks()
+		Loading.step("signs")
 		_road_signs()
+		Loading.step("bosses")
 		_surf_field_bosses()
+		Loading.step("finds")
 		call("_surf_finds")   # находки на полянах (12e_finds.gd, config/finds)
 	if not mb:
 		_surf_crystal()
 	if try_biome != null:   # проба биома: из живого — только враги
 		_surf_mobs()
 		_surf_mount_spawn()
+	Loading.step("skyway")
 	_sw_build()   # хайвей на столбах (07j_skyway.gd, config/skyway.tres)
 	_surf_sky_islands()
+	Loading.step("gather")
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	if not mb:
 		_respawn_lights()
 		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
+		Loading.step("stations2")
 		_surf_mount_spawn()
 		call("_surf_stations_build")
+		Loading.step("cars")
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
+	Loading.step("end")
 	_finish_floor()
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
@@ -522,6 +555,8 @@ func _gen_surface_map() -> void:
 	while head < qn.size() and head < n * 24:
 		var i := qn[head]
 		head += 1
+		if head & 16383 == 0:
+			Loading.tick()
 		inq[i] = 0
 		var x := i % MAP_W
 		var lo := INF
@@ -1359,6 +1394,7 @@ func _surf_props() -> void:
 	# на картах до 1 км бросок — после проверок места (так эти миры остаются прежними), на больших — до них: быстрее в разы
 	var early := MAP_W > 512
 	for y in range(2, MAP_H - 2 if any else 2):
+		Loading.tick()
 		for x in range(2, MAP_W - 2):
 			var c := Vector2i(x, y)
 			var bi := mini(surf_bmap[y * MAP_W + x], sbs.size() - 1)
@@ -1394,6 +1430,7 @@ func _surf_props() -> void:
 			surf_props[c] = "rock"
 	world_root.add_child(body)   # со всеми коробками сразу: по одной физика пересобирала бы тело каждый раз
 	for key: String in buckets:
+		Loading.tick()
 		var v: Array = buckets[key][0]
 		var xs: Array = buckets[key][1]
 		if v[0] == null:
@@ -2380,6 +2417,7 @@ func _surf_collision() -> void:
 		# гладкая земля: сетка ровно та же, что рисуется (0.5 м). С шагом 1 м у обрывов торчал невидимый уступ
 		var fd := surf_hm.duplicate()
 		for r: Rect2 in _surf_cut:
+			Loading.tick()
 			for j in range(maxi(0, ceili(r.position.y / HM_RES)), mini(surf_hn, ceili(r.end.y / HM_RES))):
 				for i in range(maxi(0, ceili(r.position.x / HM_RES)), mini(surf_hn, ceili(r.end.x / HM_RES))):
 					fd[j * surf_hn + i] = _surf_col(float(i) * HM_RES, float(j) * HM_RES, _lk_vs)
@@ -2387,6 +2425,7 @@ func _surf_collision() -> void:
 		var n := surf_hn + 1
 		var full := PackedFloat32Array()
 		for j in n:
+			Loading.tick()
 			var row := fd.slice(mini(j, surf_hn - 1) * surf_hn, (mini(j, surf_hn - 1) + 1) * surf_hn)
 			row.append(row[surf_hn - 1])
 			full.append_array(row)
@@ -2469,8 +2508,9 @@ func _surf_build_all(pc: Vector2i) -> void:
 	_bulk_out = []
 	_bulk_out.resize(keys.size())
 	var gid := WorkerThreadPool.add_group_task(_surf_bulk_one, keys.size())
-	WorkerThreadPool.wait_for_group_task_completion(gid)
+	Loading.wait_group(gid)
 	for i in keys.size():
+		Loading.tick()
 		surf_lod[keys[i]] = steps[i]
 		_surf_chunk_apply(keys[i], steps[i], _bulk_out[i])
 		if steps[i] != _surf_want(keys[i], pc):
@@ -4161,6 +4201,7 @@ func _surf_cave_entrances() -> void:
 	var known: Array = _stages.get("caves", [])   # места уже найдены, когда мир собирался в прошлый раз
 	if not known.is_empty():
 		for k: Array in known[0]:
+			Loading.tick()
 			_surf_cave(k[0], k[1], k[2], k[3])
 		gen_rng.state = known[1]
 		_surf_reach_fill()
@@ -4206,6 +4247,7 @@ func _surf_cave_entrances() -> void:
 	# на большой карте у каждой пещеры несколько входов в разных местах (world.tres → «Пещеры» → cave_more)
 	var total := int(round(float(locs.size()) * lerpf(1.0, _big_k(), wd.cave_more)))
 	for k in total:
+		Loading.tick()
 		# лёгкие — ближе к дому, сложные — в дальних землях; стороны света — любые
 		var want := lerpf(maxf(float(wd.cave_min_dist), hill_r + 8.0), span * 0.85, float(k) / float(maxi(1, total - 1)))
 		var first := k == 0 and first_d > 0.0
@@ -4214,6 +4256,7 @@ func _surf_cave_entrances() -> void:
 		var best: Array = []
 		var bs := -INF
 		for cd: Array in cands:
+			Loading.tick()
 			var dh: float = cd[3]
 			if not first and dh < cmin or first and int(cd[5]) != 0:
 				continue
@@ -4706,6 +4749,7 @@ func _surf_pois() -> void:
 	var rsum := PackedFloat32Array()
 	rsum.resize(nn)
 	for y in MAP_H:
+		Loading.tick()
 		for x in range(3, MAP_W - 3):
 			var m := -INF
 			var sm := 0.0
@@ -4716,6 +4760,7 @@ func _surf_pois() -> void:
 			rmax[y * MAP_W + x] = m
 			rsum[y * MAP_W + x] = sm
 	for y in range(3, MAP_H - 3):
+		Loading.tick()
 		for x in range(3, MAP_W - 3):
 			var i := y * MAP_W + x
 			var h := floor_h[i]
@@ -4749,6 +4794,7 @@ func _surf_pois() -> void:
 	if (CFG.wall_climb or call("_rope_def").enabled) and wd.on_peak_chests and wd.peak_chests > 0 and surf_reach.size() == MAP_W * MAP_H:
 		var peaks: Array = []
 		for y in range(4, MAP_H - 4, 2):
+			Loading.tick()
 			for x in range(4, MAP_W - 4, 2):
 				var c := Vector2i(x, y)
 				if surf_reach[_idx(x, y)] == 1 or _on_hill(c) or not _walk(c) or pool_map[_idx(x, y)] == 1 or surf_props.has(c):
@@ -4785,6 +4831,7 @@ func _surf_pois() -> void:
 	var keep_fl := floor_level
 	var away := _home_far(wd.places_home)
 	while wd.on_camps and camps < _ak(wd.camps) and tries < int(4000.0 * _big_k() * _big_k()):
+		Loading.tick()
 		tries += 1
 		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0 or not _home_ok(c, away):
@@ -4961,6 +5008,7 @@ func _surf_landmarks() -> void:
 	else:
 		tw_n = _ak(tw_n)
 	for k in tw_n:
+		Loading.tick()
 		var best := Vector2i(-1, -1)
 		var bsc := -INF
 		for t in 500:
@@ -4980,6 +5028,7 @@ func _surf_landmarks() -> void:
 	# святилища и руины: случайные ровные места вне деревни
 	var placed := 0
 	for t in int(3000.0 * _big_k() * _big_k()):
+		Loading.tick()
 		if placed >= _ak(wd.shrines if wd.on_shrines else 0):
 			break
 		var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
@@ -4991,6 +5040,7 @@ func _surf_landmarks() -> void:
 	placed = 0
 	var keep_fl := floor_level
 	for t in int(3000.0 * _big_k() * _big_k()):
+		Loading.tick()
 		if placed >= _ak(wd.ruins if wd.on_ruins else 0):
 			break
 		var c := Vector2i(rng.randi_range(6, MAP_W - 7), rng.randi_range(6, MAP_H - 7))
@@ -5337,9 +5387,13 @@ func _surf_reach_fill() -> void:
 	var pool := pool_map
 	var st := PackedInt32Array([_idx(village_cell.x, village_cell.y)])
 	surf_reach[st[0]] = 1
+	var steps := 0
 	while not st.is_empty():
 		var i := st[st.size() - 1]
 		st.resize(st.size() - 1)
+		steps += 1
+		if steps & 16383 == 0:
+			Loading.tick()
 		var x := i % MAP_W
 		for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
 			if nb < 0 or nb >= n or surf_reach[nb] == 1 or (nb / MAP_W != i / MAP_W and nb % MAP_W != x):
@@ -5461,12 +5515,14 @@ func _surf_far_villages() -> void:
 		if want < names.size():
 			names.resize(want)
 		for k in want - names.size():
+			Loading.tick()
 			if spare >= _wdef().village_names.size():
 				break
 			names.append(_wdef().village_names[spare])
 			spare += 1
 		var a0 := rng.randf() * TAU
 		for k in names.size():
+			Loading.tick()
 			var nm := names[k]
 			var c := _land_spot(lerpf(z.from, t1, rng.randf_range(0.3, 0.7)), 3.0, 7, _busy_cells(), gap, fmod(a0 + TAU * float(k) / float(names.size()), TAU))
 			if c.x < 0:
@@ -5662,8 +5718,10 @@ func _surf_mobs() -> void:
 		if cs.is_empty():
 			continue
 		for k in _ak(int(round(float(z.packs) * _wdef().mob_density * float((own["left"] as Array)[zi])))):
+			Loading.tick()
 			n += int(_pack_put(cs, z, rng))
 	for bi: int in own["cells"]:
+		Loading.tick()
 		var b: SurfaceBiomeDef = _surf_biomes()[bi]
 		var cs: PackedInt32Array = own["cells"][bi]
 		if b.field_mobs.is_empty():   # врагов даёт земля — там, где у неё они есть
@@ -5673,6 +5731,7 @@ func _surf_mobs() -> void:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([_wdef().world_seed, "biome_packs", b.id])
 		for k in _ak(int(round(float(b.packs) * _wdef().mob_density))):
+			Loading.tick()
 			n += int(_pack_put(cs, null, rng))
 	print("Стаи врагов: ", n)
 
@@ -5923,6 +5982,7 @@ func _surf_rocks() -> void:
 	var total := 0
 	var sbs := _surf_biomes()
 	for y in range(2, MAP_H - 2):
+		Loading.tick()
 		for x in range(2, MAP_W - 2):
 			var b := sbs[mini(surf_bmap[y * MAP_W + x], sbs.size() - 1)]
 			var rl := b.rocks
@@ -5974,6 +6034,7 @@ func _surf_rocks() -> void:
 					if not surf_props.has(nb):
 						surf_props[nb] = "rock" if (dx == 0 and dy == 0) else "near_rock"
 	for bkey: String in buckets:
+		Loading.tick()
 		var xs: Array = buckets[bkey][1]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -6070,6 +6131,7 @@ func _surf_trees() -> void:
 	tree_crowns = soft
 	var sbs := _surf_biomes()
 	for y in range(2, MAP_H - 2):
+		Loading.tick()
 		for x in range(2, MAP_W - 2):
 			var b := sbs[mini(surf_bmap[y * MAP_W + x], sbs.size() - 1)]
 			var tl := b.trees
@@ -6158,6 +6220,7 @@ func _surf_trees() -> void:
 					if not surf_props.has(nb):
 						surf_props[nb] = "tree" if (dx == 0 and dy == 0) else "under_tree"
 	for bkey: String in buckets:
+		Loading.tick()
 		var pair: Array = buckets[bkey][0]
 		var xs: Array = buckets[bkey][1]
 		if pair[0] == null:

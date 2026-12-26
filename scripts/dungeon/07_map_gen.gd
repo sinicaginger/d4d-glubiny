@@ -167,6 +167,7 @@ func _gen_map() -> void:
 		gap = maxi(CFG.room_gap, 3)   # у готовой комнаты своя стена, между ними нужно место под коридор
 	var cavern_tried := false
 	while (feats.size() < want or not cavern_tried) and tries < 400:
+		Loading.tick()
 		tries += 1
 		# большая пещера через все ярусы (game_config → «Большая пещера»): ставится второй, после старта
 		if not cavern_tried and not feats.is_empty():
@@ -255,6 +256,7 @@ func _gen_map() -> void:
 	_carve(start_cell.x, start_cell.y, 4.0)
 	var dist := _bfs(start_cell, 9999)
 	for y2 in range(MAP_H):
+		Loading.tick()
 		for x2 in range(MAP_W):
 			if grid[_idx(x2, y2)] != ROCK and dist[_idx(x2, y2)] < 0:
 				grid[_idx(x2, y2)] = ROCK
@@ -723,6 +725,7 @@ func _build_geometry(th: Dictionary) -> void:
 		_lk_prepare()   # воксельный вид: 07d_voxel_look.gd
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
+			Loading.tick()
 			_make_chunk(Vector2i(cx, cy))
 
 func _make_chunk(key: Vector2i) -> void:
