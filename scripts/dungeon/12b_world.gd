@@ -1813,14 +1813,27 @@ func _refresh_quests(keep := false) -> void:
 					"progress": -1.0, "progress_text": "", "reward": "Награда: " + _quest_reward_text(q),
 					"can_take": here and quests.size() < wd.quests_active})
 		1:
-			for q: Dictionary in quests:
+			var st := _story_row()
+			if not st.is_empty():
+				rows.append({"head": "Сюжет"})
+				rows.append(st)
+				if not quests.is_empty():
+					rows.append({"head": "Просьбы жителей"})
+			for qi in quests.size():
+				var q: Dictionary = quests[qi]
 				var p := _quest_progress_of(q)
 				var done := bool(q.get("done", false))
 				var can := done and _quest_can_turn(q)
 				rows.append({"title": _quest_name(q), "giver": String(q.get("giver", "")), "giver_text": _quest_giver_text(q), "desc": _quest_desc(q) + ("" if can or not done else "\n\n[color=#9f9]Готово! %s[/color]" % _quest_where_turn(q)),
 					"progress": float(p[0]), "progress_text": String(p[1]), "reward": "Награда: " + _quest_reward_text(q),
-					"done": done, "can_turn": can, "can_abandon": true})
+					"done": done, "can_turn": can, "can_abandon": true, "at": qi})
 		2:
+			var was := _story_passed()
+			if not was.is_empty():
+				rows.append({"head": "Сюжет"})
+				rows.append_array(was)
+				if not quest_log.is_empty():
+					rows.append({"head": "Просьбы жителей"})
 			for e: Dictionary in quest_log:
 				rows.append({"title": String(e.get("title", "")), "giver": String(e.get("giver", "")), "desc": String(e.get("desc", "")),
 					"progress": -1.0, "reward": "Получено: " + String(e.get("reward", "")), "done": true})
@@ -2800,6 +2813,7 @@ var story_i := 0          # номер текущего шага (у героя)
 var story_n := 0          # сколько уже сделано в шаге (убито, взято, сдано…)
 var _story_res: StoryDef = null
 var _story_shown := -1    # про какой шаг уже сказали
+var _story_told := -1     # про какой шаг уже было оповещение (при входе в мир не повторяется)
 var _story_t := 0.0
 var _story_cell := Vector2i(-1, -1)   # куда идти — кольцо на карте
 var _story_last := -1
@@ -2830,6 +2844,7 @@ func _story_load(h: Dictionary) -> void:
 	if story_i > 0:   # с тех пор в начало истории добавили шаги — остаёмся на своём
 		story_i += maxi(0, _story_added() - (int(me[2]) if me.size() > 2 else 0))
 	_story_shown = -1
+	_story_told = story_i if story_i > 0 else -1
 
 func _story_save() -> Dictionary:
 	_story_all[_story_id()] = [story_i, story_n, _story_added()]
@@ -2982,6 +2997,12 @@ func _story_tick(delta: float) -> void:
 		_title(_story_fmt(s.title), 3.5)
 		if s.text != "":
 			_log(_story_fmt(s.text), Color(0.95, 0.9, 0.7))
+		if _story_told != story_i:
+			_story_told = story_i
+			if s.chapter != "":
+				_news("chapter_new", "quests", s.chapter, "story")
+			else:
+				_news("story_new", "quests", _story_fmt(s.title), "story")
 		_quest_hud()
 	if not surface:
 		return
@@ -3031,12 +3052,8 @@ func _story_section() -> Dictionary:
 	var s := _story_step()
 	if s == null:
 		return {}
-	var a := story_i
-	while a > 0 and d.steps[a].chapter == "":
-		a -= 1
-	var b := story_i + 1
-	while b < d.steps.size() and d.steps[b].chapter == "":
-		b += 1
+	var a := _story_from(story_i)
+	var b := _story_to(story_i)
 	var lines: Array = []
 	for k in range(a, b):
 		var st: StoryStepDef = d.steps[k]
@@ -3060,8 +3077,83 @@ func _story_section() -> Dictionary:
 				lines.append({"text": _story_fmt(st.hint), "state": 3})
 		elif k < story_i or _wdef().get("story_show_future") == true:
 			lines.append({"text": t, "state": 0 if k < story_i else 2})
-	var ch: String = d.steps[a].chapter
-	return {"title": ch if ch != "" else "Путь героя", "lines": lines}
+	return {"title": _story_chapter(a), "lines": lines}
+
+# первый шаг главы, в которой стоит шаг i, и первый шаг следующей главы
+func _story_from(i: int) -> int:
+	while i > 0 and _story().steps[i].chapter == "":
+		i -= 1
+	return i
+
+func _story_to(i: int) -> int:
+	i += 1
+	while i < _story().steps.size() and _story().steps[i].chapter == "":
+		i += 1
+	return i
+
+# «Глава 1. Последнее солнце»; a — первый шаг главы
+func _story_chapter(a: int) -> String:
+	var d := _story()
+	if d.steps[a].chapter == "":
+		return "Путь героя"
+	if d.chapter_title == "":
+		return d.steps[a].chapter
+	var n := 0
+	for i in a + 1:
+		if d.steps[i].chapter != "":
+			n += 1
+	return d.chapter_title.format({"n": n, "name": d.steps[a].chapter})
+
+# сюжет строкой в окне заданий: глава, текущий шаг с подсказкой и ходом, что в этой главе уже пройдено
+func _story_row() -> Dictionary:
+	var sec := _story_section()
+	if sec.is_empty():
+		return {}
+	var s := _story_step()
+	var now := ""
+	var hint := ""
+	var was := ""
+	var next := ""
+	for l: Dictionary in sec["lines"]:
+		match int(l["state"]):
+			0: was += "\n✔ %s" % l["text"]
+			1, 4: now = String(l["text"])
+			2: next += "\n%s" % l["text"]
+			3: hint = String(l["text"])
+	var t := "[color=#ffe08a]%s[/color]" % now
+	if s.text != "":
+		t += "\n\n" + _story_fmt(s.text)
+	if hint != "":
+		t += "\n\n[i]%s[/i]" % (hint.left(1).to_upper() + hint.substr(1))
+	if was != "":
+		t += "\n\n[color=#a8a69e]Пройдено:%s[/color]" % was
+	if next != "":
+		t += "\n\n[color=#a8a69e]Впереди:%s[/color]" % next
+	var need := _story_need(s)
+	var have := mini(_story_have(s), need)
+	var gift: Array[String] = []
+	if s.reward_gold > 0:
+		gift.append("%d зол." % s.reward_gold)
+	if s.reward_xp > 0:
+		gift.append("%d опыта" % s.reward_xp)
+	return {"title": sec["title"], "desc": t, "progress": float(have) / need if need > 1 else -1.0, "progress_text": "%d из %d" % [have, need] if need > 1 else "",
+		"reward": "Награда: " + ", ".join(gift) if not gift.is_empty() else "", "story": true}
+
+# пройденные главы — в журнал, последняя сверху
+func _story_passed() -> Array:
+	var d := _story()
+	var out: Array = []
+	if d == null or not d.enabled or not world_on:
+		return out
+	var a := 0
+	while a < d.steps.size() and _story_to(a) <= story_i:
+		var b := _story_to(a)
+		var t := ""
+		for i in range(a, b):
+			t += "[color=#ffe08a]✔ %s[/color]\n%s\n\n" % [_story_fmt(d.steps[i].title), _story_fmt(d.steps[i].text)]
+		out.push_front({"title": _story_chapter(a), "desc": t.strip_edges(), "progress": -1.0, "done": true, "story": true})
+		a = b
+	return out
 
 func _story_lines() -> Array[String]:
 	var sec := _story_section()
