@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Тёплый источник"
+title = "Источник Лунного Тепла"
 kind = 6
 count = 2
 by_way = true

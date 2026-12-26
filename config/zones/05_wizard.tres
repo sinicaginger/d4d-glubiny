@@ -5,11 +5,11 @@
 
 [resource]
 script = ExtResource("1")
-title = "Дикие края"
+title = "Сияющее безбрежье"
 from = 0.84
 biome = ExtResource("2")
 level = 18
 level_span = 4
 mobs = Array[String](["wraith", "imp", "necro", "fire_el"])
 packs = 70
-village = "Застава"
+village = "Звёздный Порог"

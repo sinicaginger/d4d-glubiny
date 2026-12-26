@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_1vguq")
 id = "flooded"
-title = "Затопленные чертоги"
+title = "Чертоги Утонувшей Луны"
 wall_color = Color(0.28, 0.36, 0.45, 1)
 floor_color = Color(0.22, 0.28, 0.34, 1)
 light_color = Color(0.5, 0.8, 1, 1)

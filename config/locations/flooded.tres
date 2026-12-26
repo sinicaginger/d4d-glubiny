@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_re6b1")
 id = "flooded"
-title = "Затопленные чертоги"
+title = "Чертоги Утонувшей Луны"
 description = "Залы под водой. Утопленники и призраки, а на дне — Тоска Глубины."
 biome = "flooded"
 tier = 2

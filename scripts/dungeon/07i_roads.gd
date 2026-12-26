@@ -645,7 +645,7 @@ func _road_signs() -> void:
 			var lab := Label3D.new()
 			lab.text = String(e["name"])
 			lab.font_size = 48
-			lab.pixel_size = 0.0075 if String(e["name"]).length() < 11 else 0.0055
+			lab.pixel_size = minf(0.0075, 2.2 / ThemeDB.fallback_font.get_string_size(lab.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x)   # длинное название — мельче, но на доске
 			lab.modulate = Color(0.95, 0.9, 0.78)
 			lab.outline_size = 0
 			lab.position = Vector3(0.6, 2.0, 0.056 * f)

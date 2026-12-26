@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Жучий луг"
+title = "Луг Сапфировых Жуков"
 from_level = 4
 mobs = Array[String](["beetle", "spider", "beetle", "bat"])
 boss = "beetle"

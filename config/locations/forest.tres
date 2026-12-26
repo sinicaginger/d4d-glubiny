@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_j516p")
 id = "forest"
-title = "Тёмный лес"
+title = "Лес Тёмных Грёз"
 description = "Чаща, где не видно неба. Пауки, гоблины-лучники и Терновый король."
 biome = "forest"
 tier = 1

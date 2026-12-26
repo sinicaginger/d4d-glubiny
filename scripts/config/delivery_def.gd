@@ -129,7 +129,7 @@ extends Resource
 @export var goal_who := "Встречающий"                     ## как он подписан в разговоре
 
 @export_group("Тексты")
-@export var home_name := "Солнечная"                      ## как родную деревню называют в посылках
+@export var home_name := "Солейна"                        ## как зовут родную деревню: в посылках и наверху экрана
 @export var section := "Доставка"                         ## заголовок справа на экране
 @export var post_name := "Почта"
 @export var post_who := "Смотритель почты"

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Псиный луг"
+title = "Луг Воющей Луны"
 from_level = 8
 mobs = Array[String](["hound", "hound", "rat"])
 groups = Vector2i(3, 4)

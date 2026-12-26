@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Призрачный луг"
+title = "Луг Белых Теней"
 often = 0.9
 from_level = 12
 mobs = Array[String](["ghost", "wraith", "cultist"])

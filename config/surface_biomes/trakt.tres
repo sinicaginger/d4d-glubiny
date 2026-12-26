@@ -6,7 +6,7 @@
 script = ExtResource("1")
 enabled = false
 id = "trakt"
-title = "Холмы у старого тракта"
+title = "Холмы лунного ветра"
 grass_color = Color(0.13998714, 0.41989857, 0.27605563, 1)
 base_height = 11.0
 hill_height = 9.0

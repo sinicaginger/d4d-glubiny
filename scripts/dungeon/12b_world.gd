@@ -340,7 +340,7 @@ func _explore_tick(delta: float) -> void:
 			var key := "tw" + _poi_key(tc)
 			if not poi_done.has(key):
 				_poi_opened(key)
-				_title("Смотровая вышка: округа на карте (M)", 3.0)
+				_title("%s: округа на карте (M)" % _wdef().name_tower, 3.0)
 				_news_mark("map")
 				_gain_xp(20)
 

@@ -26,5 +26,6 @@ quiet = 0.3
 
 [resource]
 script = ExtResource("1")
-title = "Захваченная ферма"
+title = "Ферма Угасших Снов"
+free_title = "Ферма Золотых Снов"
 gifts = Array[ExtResource("2")]([SubResource("g1"), SubResource("g2"), SubResource("g3")])

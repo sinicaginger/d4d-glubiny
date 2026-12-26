@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-title = "Мазутное озеро"
+title = "Озеро Чёрных Слёз"
+clean_title = "Озеро Небесных Зеркал"

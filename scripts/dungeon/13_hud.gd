@@ -167,8 +167,12 @@ func _place_title(mk: Dictionary) -> String:
 			var cp: Dictionary = mk["captured"]
 			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title
 		"tower":
-			return "Смотровая вышка"
-		"fuel", "shrine", "ruin":
+			return _wdef().name_tower
+		"shrine":
+			return _wdef().name_shrine
+		"ruin":
+			return _wdef().name_ruin
+		"fuel":
 			return String(MAP_ICONS[String(mk["kind"])][0])
 		"boss", "moto_part":
 			return ""   # это не место
@@ -1170,9 +1174,9 @@ func _map_mark_name(mk: Dictionary) -> String:
 		"find":
 			return ((mk["find"] as Dictionary)["def"] as FindDef).title if _find_known(mk["find"]) else ""
 		"wtower":
-			return "Башня колдуна"
+			return _final_loc().title if _final_loc() != null else ""
 		"birds":
-			return "Поляна топотунов"
+			return _wdef().name_birds
 		"glade":
 			var gd: Dictionary = mk["glade"]
 			return "%s · ур. %d" % [(gd["def"] as GladeDef).title, int(gd["lvl"])]

@@ -344,9 +344,21 @@ func _dlv_aim_all() -> void:
 	for q: Dictionary in quest_board + quests:
 		if String(q["kind"]) == "deliver":
 			_dlv_aim(q["cargo"])
+		elif String(q["kind"]) in ["clear", "delve", "free"]:   # место могли переименовать: в задании — нынешнее название
+			q["title"] = _quest_place(q)
 	for c: Dictionary in _cargos():
 		if _dlv_aim(c):
 			_log(_dlv().moved.replace("{to}", _dlv_place(c)), Color(1.0, 0.85, 0.6))
+
+# как сейчас зовут место из задания
+func _quest_place(q: Dictionary) -> String:
+	if String(q["kind"]) == "free":
+		for p: Dictionary in captured_places:
+			if String(p["key"]) == String(q["loc"]):
+				return (p["def"] as CapturedDef).title
+		return String(q["title"])
+	var l := _loc_def(String(q["loc"]))
+	return l.title if l != null else String(q["title"])
 
 # true — теперь это другое место
 func _dlv_aim(c: Dictionary) -> bool:
@@ -359,6 +371,8 @@ func _dlv_aim(c: Dictionary) -> bool:
 		return false
 	var same := all.filter(func(o: Dictionary) -> bool: return String(o["name"]) == String(c["name"]))
 	var was := _dlv_cell(c)
+	if same.is_empty():   # переименовали, а стоит там же — это то же место
+		same = all.filter(func(o: Dictionary) -> bool: return o["cell"] == was)
 	var best := {}
 	for o: Dictionary in (same if not same.is_empty() else all):
 		if best.is_empty() or Vector2((o["cell"] as Vector2i) - was).length() < Vector2((best["cell"] as Vector2i) - was).length():

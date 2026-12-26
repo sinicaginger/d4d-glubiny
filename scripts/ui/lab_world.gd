@@ -82,7 +82,7 @@ const SWITCHES := [
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Деревня", ["Деревни и люди"], ["res://config/villagers/", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
+	["Деревня", ["Деревни и люди"], [NAMES_PAGE, "res://config/villagers/", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
 	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
@@ -102,6 +102,22 @@ const TABS := [
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"
+const NAMES_PAGE := "★ Названия мест"
+# страница «★ Названия мест»: [заголовок], дальше [файл или папка, поле, подпись]
+const NAMES := [
+	["Деревни"], ["res://config/delivery.tres", "home_name", "Родная деревня"], ["res://config/zones/", "village", "Первая деревня земли"], ["res://config/zones/", "more_villages", "Ещё деревни этой земли, по одной в строке"],
+	[W, "village_names", "Запасные: для больших карт, берутся по порядку"],
+	["Земли"], ["res://config/zones/", "title", "Земля"],
+	["Биомы"], [BIOMES, "title", "Биом"],
+	["Приюты"], ["res://config/shelters/", "title", "Приют"], ["res://config/shelters/", "keeper", "Кто там живёт"],
+	["Захваченные места"], ["res://config/captured/", "title", "Пока захвачено"], ["res://config/captured/", "free_title", "Когда свободно"],
+	["Поляны монстров"], ["res://config/glades/", "title", "Поляна"],
+	["Озёра"], ["res://config/oil_lakes/", "title", "Пока грязное"], ["res://config/oil_lakes/", "clean_title", "Когда отмыто"],
+	["Дороги"], [W, "highway_title", "Шоссе"], [SKYWAY, "title", "Хайвей на столбах"],
+	["Пещеры и башни"], ["res://config/locations/", "title", "Пещера или башня"],
+	["Находки и места на карте"], [W, "name_tower", "Смотровая вышка"], [W, "name_shrine", "Святилище"], [W, "name_ruin", "Руины"], [W, "name_birds", "Поляна топотунов"], ["res://config/finds/", "title", "Находка"],
+	["Имена жителей"], [W, "npc_names_f", "Женские"], [W, "npc_names_m", "Мужские"],
+]
 const ALL := "Всё"
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
@@ -158,7 +174,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabFriends.PAGE, "", "walk"]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabFriends.PAGE, "", "walk"], [NAMES_PAGE, "", "names"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -367,6 +383,8 @@ func fill() -> void:
 		_fill_sky()
 	elif t[2] == "walk":
 		LabFriends.fill(self, _rows)
+	elif t[2] == "names":
+		_fill_names()
 	elif dir:
 		if t[1] == BIOMES:
 			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
@@ -825,6 +843,18 @@ func _tex_note(path: String, pre: String) -> String:
 		if not own.is_empty():
 			return "Свои скалы у биомов: %s. Их меняй отдельно, в списке сверху." % ", ".join(own)
 	return ""
+
+# все названия мест одной страницей; файлов папки, где поле пустое, тут нет
+func _fill_names() -> void:
+	_head.text = "Название меняется везде: на карте, на указателях, в посылках. Взятые задания и посылки не теряются."
+	for s: Array in NAMES:
+		if s.size() == 1:
+			_rows.add_child(ui._label(s[0], 17))
+			continue
+		for pth: String in (Game._list_res(String(s[0]).trim_suffix("/")) if String(s[0]).ends_with("/") else [s[0]]):
+			var p := _prop(pth, s[1])
+			if not p.is_empty() and (String(s[0]) == pth or not val(pth, s[1]).is_empty() or pend.has(pth)):
+				_rows.add_child(_row(pth, p, s[2] if String(s[0]) == pth else "%s · %s" % [s[2], pth.get_file().get_basename()]))
 
 func _fill_files(dir: String) -> void:
 	var fs: Array[String] = Game._list_res(dir.trim_suffix("/"))

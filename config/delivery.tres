@@ -41,3 +41,4 @@ light = 0.35
 [resource]
 script = ExtResource("1")
 gifts = Array[ExtResource("2")]([SubResource("g_lyamki"), SubResource("g_soloma"), SubResource("g_chehol"), SubResource("g_voylok"), SubResource("g_rama")])
+home_name = "Солейна"
