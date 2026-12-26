@@ -169,17 +169,20 @@ func _close_stage() -> void:
 func _part() -> float:
 	var all := 0.0
 	var done := 0.0
+	var known := 0.0
 	var real := 0.0
 	for s: String in _want:
 		all += float(_want[s])
 		if _was.has(s) and s != _stage:
 			done += float(_want[s])
-			real += float(_was[s])
+			if s != "scene" and s != "hero":   # чтение с диска: второй раз за запуск — мгновенно, по нему о скорости не судят
+				known += float(_want[s])
+				real += float(_was[s])
 	if all <= 0.0:
 		return 0.0
 	if _want.has(_stage):
 		# этот компьютер может быть быстрее того, где меряли: поправка — по уже пройденным этапам
-		var k := real / done if done > all * 0.03 else 1.0
+		var k := real / known if known > all * 0.1 else 1.0
 		var x := float(Time.get_ticks_msec() - _stage_t) / maxf(1.0, float(_want[_stage]) * k)
 		# этап затянулся — полоска замедляется, но не стоит
 		done += float(_want[_stage]) * (x if x < 0.8 else 1.0 - 0.2 * exp(-(x - 0.8) / 0.2))
@@ -191,7 +194,12 @@ func _times(kind: String) -> Dictionary:
 	var own: Variant = f.get_value("times", kind, null)
 	if own is Dictionary and not (own as Dictionary).is_empty():
 		return own
-	return TIMES.get(kind.get_slice(" ", 0), {})
+	# меряли на медленном компьютере, обычный раза в два-три быстрее
+	var out := {}
+	var d: Dictionary = TIMES.get(kind.get_slice(" ", 0), {})
+	for s: String in d:
+		out[s] = float(d[s]) * 0.4
+	return out
 
 func _save_times() -> void:
 	var f := ConfigFile.new()
