@@ -771,7 +771,7 @@ func _is_tex(path: String, nm: String) -> bool:
 	if path == GROUND and (nm in ["rock_look", "rock_relief", "rock_detail", "rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass", "rock_big", "grass_mix", "ripple_turn"] or g.SG_SAND.has(nm)):
 		return true
 	var cut := nm.rfind("_")
-	if cut < 0 or not nm.substr(cut) in ["_size", "_stretch", "_turn", "_shift"]:
+	if cut < 0 or not nm.substr(cut) in ["_size", "_scale", "_stretch", "_turn", "_shift"]:
 		return false
 	var pre := nm.left(cut)
 	if path == GROUND:
@@ -812,7 +812,7 @@ func _fill_tex() -> void:
 		look = val(path, look_nm)
 		_rows.add_child(_row(path, _prop(path, look_nm), "Порода: из какого камня скалы"))
 		if look != null:
-			_rows.add_child(ui._note("Размер, рельеф и цвет крути у самой породы: выбери её в списке сверху."))
+			_rows.add_child(ui._note("Рельеф и цвет крути у самой породы: выбери её в списке сверху."))
 			pic = look.rock_tex
 	if own and pic == null:
 		_rows.add_child(ui._note("Своей картинки у биома нет, лежит общая. Здесь её можно положить иначе только в этом биоме."))
@@ -834,15 +834,16 @@ func _fill_tex() -> void:
 	var add := " (прибавляется к общему)" if own else ""
 	var up := "вверх" if pre.get_file() in ["rock", "cliff"] or path == REAL else "на север"
 	for c: Array in [["_size", "Размер: сколько метров занимает одна картинка" + (" (0 — как у общей)" if own else "")],
+			["_scale", "Размер рисунка целиком: 2 — вдвое крупнее, 0.5 — вдвое мельче" + ("" if own else " (на всех скалах сразу)")],
 			["_stretch", "Вытянуть в высоту: 2 — вдвое выше, 0.5 — вдвое ниже" + (" (умножается на общее)" if own else "")],
 			["_turn", "Повернуть по часовой стрелке, градусов" + add], ["_shift", "Сдвинуть вправо и %s, в долях картинки%s" % [up, add]]]:
 		var p := _prop(path, pre + String(c[0]))
-		if look != null and (c[0] == "_size" or path == GROUND):
+		if look != null and (c[0] == "_size" or (path == GROUND and c[0] != "_scale")):
 			continue
 		if not p.is_empty():
 			_rows.add_child(_row(path, p, c[1]))
 	if path.begins_with(CLIFFS):
-		for nm: String in ["relief", "bulge", "bumps", "cavity", "spots", "cover", "cover_color", "rock_own_color", "rock_tint"]:
+		for nm: String in ["relief", "bulge", "bumps", "cavity", "spots", "crumb", "cover", "cover_color", "rock_own_color", "rock_tint"]:
 			_rows.add_child(_row(path, _prop(path, nm)))
 	elif path == GROUND and pre == "rock":
 		for nm: String in ["rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass"]:

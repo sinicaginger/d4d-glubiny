@@ -14,6 +14,7 @@ uniform sampler2DArray rock_hgt : filter_linear_mipmap, repeat_enable;   // вы
 uniform vec4 rock_par[32];     // x, y — так же, z — вытянута, w — рельеф, м
 uniform vec4 rock_par2[32];    // неровности, тёмные трещины, крупный рисунок (у породы — пятна), налёт сверху
 uniform vec4 rock_par3[32];    // rgb — оттенок, a — большие выпуклости, м
+uniform float rock_crumb[32];  // мелкая крошка вблизи
 uniform vec4 rock_cover[32];   // rgb — цвет налёта, a — горизонтальные слои
 uniform float relief_far = 40.0;     // дальше от камеры стены ровные: там и меши простые
 uniform float rock_detail = 0.35;
@@ -444,7 +445,7 @@ void fragment() {
 			r = tint(px, mean, bb.rgb, par.y) * (1.0 + par2.z * 2.2 * sp);
 			r *= 1.0 - par2.y * (1.0 - smoothstep(0.0, 0.45, h));
 			// вблизи — ещё и мелкая крошка: та же высота, но в семь раз мельче
-			float near = 1.0 - smoothstep(6.0, 22.0, distance(CAMERA_POSITION_WORLD, wp));
+			float near = rock_crumb[rl] * (1.0 - smoothstep(6.0, 22.0, distance(CAMERA_POSITION_WORLD, wp)));
 			if (near > 0.0) {
 				bool sx = w.x > w.z && w.x > w.y;
 				bool sz = !sx && w.z > w.y;
@@ -473,7 +474,7 @@ void fragment() {
 		vec3 rn = normalize(nn - swell * rock + d * par2.x * rock);
 		if (par2.w > 0.0) {
 			// налёт лежит там, где камень смотрит вверх, рваными пятнами
-			float up = rn.y + (swell_at(flat_p * 3.1) + 0.5 * swell_at(flat_p.zyx * 11.0)) * 1.3;
+			float up = rn.y + (swell_at(flat_p * 3.1) + 0.5 * swell_at(flat_p.zyx * 11.0)) * mix(0.5, 1.3, rock_crumb[rl]);   // у рисованного камня налёт лежит по граням
 			float c = smoothstep(1.02 - par2.w, 1.22 - par2.w, up);
 			r = mix(r, cover.rgb * (0.75 + 0.5 * px.g / mean.g * 0.5), c * 0.92);
 		}
