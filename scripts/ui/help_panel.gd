@@ -14,6 +14,7 @@ func _ready() -> void:
 		"next": "«%s»" % String(load("res://config/delivery.tres").get("key_next")),
 		"drop": "«%s»" % String(load("res://config/delivery.tres").get("key_drop")),
 		"lure": "«%s»" % String(load("res://config/creatures.tres").get("key_lure")), "album": "«%s»" % String(load("res://config/creatures.tres").get("key_album")),
+		"glow": "«%s»" % String(load("res://config/glow.tres").get("key")),
 		"cleaner": "«%s»" % String(load("res://config/cleaner.tres").get("key")),
 		"hotbar": "%s–%s" % [hot[0], hot[-1]] if hot.size() > 1 else c.hotbar_keys})
 	%Back.pressed.connect(func() -> void:

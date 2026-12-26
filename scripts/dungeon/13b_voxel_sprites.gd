@@ -440,7 +440,7 @@ func _pv_tick(dt: float) -> void:
 			PixelView.apply(s, px, vert, _vs_name(s.texture) if s.texture != null else "")
 		else:
 			PixelView.revert(s)
-	for n: Dictionary in get("village_npcs") if get("village_npcs") is Array else []:
+	for n: Dictionary in village_npcs + _people_live:
 		var nd: Variant = n.get("node")
 		if nd == null or not is_instance_valid(nd):
 			continue

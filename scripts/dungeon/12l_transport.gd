@@ -464,16 +464,9 @@ func _tr_prop(i: int, xf: Transform3D, size: Vector3, part: String, reach_y: flo
 	return root
 
 func _tr_man_make() -> void:
-	var root := Node3D.new()
-	world_root.add_child(root)
 	var at := _tr_at(1.9, 0.0, 1.9)
 	at.y = _surf_h(at)
-	_vox_begin()
-	var n := world_root.get_child_count()
-	_f_person(at, tr_shed["fw"], _tr().cloth, Color(0.2, 0.16, 0.13))
-	for i in range(world_root.get_child_count() - 1, n - 1, -1):   # тело убирается вместе с ним
-		world_root.get_child(i).reparent(root)
-	_vox_flush(root)
+	var root := _f_person(at, tr_shed["fw"], _tr().cloth, 1)
 	_tr_it(root, "man", at + Vector3(0, 1.0, 0))
 	_tr_man = root
 
