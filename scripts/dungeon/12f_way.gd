@@ -25,12 +25,14 @@ func _dry_fill() -> void:
 	_guards.clear()
 	var deep := CFG.swim_depth - DRY_DEEP
 	var hs := PackedFloat32Array()
+	var k := surf_hn / MAP_W
+	var k2 := k / 2
 	for part: PackedFloat32Array in _par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
 		o.resize((y1 - y0) * MAP_W)
 		for y in range(y0, y1):
 			for x in MAP_W:
-				o[(y - y0) * MAP_W + x] = _surf_raw((float(x) + 0.5) * CELL, (float(y) + 0.5) * CELL)
+				o[(y - y0) * MAP_W + x] = surf_hm[(y * k + k2) * surf_hn + x * k + k2]   # = _surf_raw середины клетки
 		return o):
 		hs.append_array(part)
 	dry_map = PackedByteArray()
