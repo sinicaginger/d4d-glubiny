@@ -209,24 +209,24 @@ func _weather(ad: AudioDef, pp: Vector3, inside: bool) -> void:
 ## шаг героя: какая земля — ground(), как идёт — gait()
 func step(at: Vector3, vol := -4.0) -> void:
 	_foot = not _foot
-	foot(at, ground(at), gait(), Audio.def.step_kind, _foot, vol, g.riding)
+	foot(at, ground(at), gait(), Audio.def.step_whose, _foot, vol, g.riding)
 
 var _foot := false
 
-## один шаг. at — где (null — просто в уши, для пульта); how — "", "_run", "_sneak"; kind — как step_kind в audio.tres
+## один шаг. at — где (null — просто в уши, для пульта); how — "", "_run", "_sneak"; kind — как step_whose в audio.tres
 static func foot(at: Variant, land: String, how: String, kind: int, left: bool, vol := -4.0, mount := false) -> void:
 	var ad := Audio.def
+	if kind == 0 or kind == 2 and randf() < 0.5 or Audio.streams(land).is_empty():   # твой шаг — ровно как в файле
+		Audio.play("step", at, vol)
+		if ad.step_under > 0.0:
+			Audio.play(land, at, vol + linear_to_db(ad.step_under))
+		return
 	var vr: float = ad.step_vary
 	vol += randf_range(-4.0, 1.5) * vr
 	if how == "_sneak":
 		vol += linear_to_db(maxf(0.001, ad.step_sneak))
 	elif how == "_run":
 		vol += 2.0
-	if kind == 0 or kind == 2 and randf() < 0.5 or Audio.streams(land).is_empty():
-		Audio.play("step", at, vol)
-		if ad.step_ground > 0.0:
-			Audio.play(land, at, vol + linear_to_db(ad.step_ground))
-		return
 	if ad.step_new_volume <= 0.0:
 		return
 	vol += linear_to_db(ad.step_new_volume)
