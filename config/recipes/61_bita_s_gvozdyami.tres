@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Бита с гвоздями"
+description = "Гвозди наружу, ромашку на рукоять. Чтобы не забыть, за что дерёшься."
+junk = true
+where = 1
+need_1 = "07_doska"
+count_1 = 2
+need_2 = "08_gvozdi"
+count_2 = 3
+need_3 = "10_izolenta"
+count_3 = 1
+need_4 = "daisy"
+count_4 = 1
+gives = 7
+item = "bita_s_gvozdyami"

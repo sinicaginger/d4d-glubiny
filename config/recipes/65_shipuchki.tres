@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Шипучки"
+description = "Взболтать, бросить, отбежать."
+junk = true
+where = 1
+need_1 = "01_banka"
+count_1 = 3
+need_2 = "08_gvozdi"
+count_2 = 2
+gives = 3
+amount = 2

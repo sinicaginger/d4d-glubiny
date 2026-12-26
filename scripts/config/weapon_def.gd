@@ -12,6 +12,10 @@ extends Resource
 @export_enum("melee", "bow", "magic") var kind := "melee"   ## melee — ближний бой, bow — стреляет за выносливость, magic — за ману
 @export_range(0, 10) var weight := 1              ## как часто находится (0 — не находится, 2 — вдвое чаще)
 
+@export var junk := false                         ## индустриальное: попадается, только пока в config/craft.tres включено junk_on, и так часто, как там junk_weapons
+## как зовётся от обычного к легендарному, четыре слова в мужском роде (пусто — Ржавый, Железный, Стальной, Мифриловый)
+@export var ranks := PackedStringArray()
+
 @export_group("Числа")
 @export_range(0.5, 60.0, 0.5) var damage := 8.0   ## урон за удар. От 10 — «тяжёлое»: сбивает замах врага
 @export_range(0.1, 4.0, 0.01) var cooldown := 0.7 ## секунд от удара до удара
@@ -67,4 +71,6 @@ func to_dict() -> Dictionary:
 		d["crit"] = crit
 	if tint.a > 0.0:
 		d["tint"] = tint
+	if ranks.size() == 4:
+		d["ranks"] = ranks
 	return d

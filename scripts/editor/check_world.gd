@@ -476,7 +476,21 @@ func _recipes(mats: Array, wild: bool) -> void:
 	var src := {}
 	for m: Resource in mats:
 		src[String(m.get("id"))] = not (m.get("drop_from") as Array).is_empty() or (int(m.get("gather_count")) > 0 and (wild or not bool(m.get("for_craft"))))
+	for k: Resource in _load_dir("res://config/litter/"):   # мусор и еда тоже идут в дело
+		src[k.resource_path.get_file().get_basename()] = bool(k.get("enabled")) and float(k.get("often")) > 0.0
+		if String(k.get("food")) != "" and not ResourceLoader.exists("res://config/recipes/%s.tres" % k.get("food")):
+			_e("%s: food «%s» — такого файла нет в config/recipes" % [k.resource_path.get_file(), k.get("food")])
 	for r: Resource in _load_dir("res://config/recipes/"):
+		if int(r.get("gives")) == 0:
+			src[r.resource_path.get_file().get_basename()] = bool(r.get("enabled"))
+	for v: Resource in _load_dir("res://config/vending/"):
+		if String(v.get("food")) != "" and not src.has(String(v.get("food"))):
+			_e("%s: food «%s» — такого файла нет в config/recipes" % [v.resource_path.get_file(), v.get("food")])
+	for r: Resource in _load_dir("res://config/recipes/"):
+		if int(r.get("where")) == 3:
+			continue
+		if String(r.get("leaves")) != "" and not src.has(String(r.get("leaves"))):
+			_e("%s: leaves «%s» — такого файла нет в config/litter" % [r.resource_path.get_file(), r.get("leaves")])
 		var rn := "%s «%s»" % [r.resource_path.get_file(), String(r.get("title"))]
 		var needs: Array[String] = []
 		for i in range(1, 5):
@@ -485,7 +499,7 @@ func _recipes(mats: Array, wild: bool) -> void:
 				continue
 			needs.append("%s ×%d" % [id, int(r.get("count_%d" % i))])
 			if not src.has(id):
-				_e("%s: материала «%s» нет в config/materials" % [rn, id])
+				_e("%s: «%s» нет ни в config/materials, ни в config/litter, ни среди еды" % [rn, id])
 			elif not src[id]:
 				_w("%s: «%s» негде взять (не растёт и не падает с врагов)" % [rn, id])
 		print("%s: %s%s%s" % [rn, ", ".join(needs), "" if bool(r.get("known")) else ", закрыт", "" if bool(r.get("enabled")) else ", ВЫКЛЮЧЕН"])
@@ -496,6 +510,9 @@ func _recipes(mats: Array, wild: bool) -> void:
 			6:
 				if not ResourceLoader.exists("res://config/clothes/%s.tres" % item):
 					_e("%s: item «%s» — такого файла нет в config/clothes" % [rn, item])
+			7:
+				if item != "" and not ResourceLoader.exists("res://config/weapons/%s.tres" % item):
+					_e("%s: item «%s» — такого файла нет в config/weapons" % [rn, item])
 			8:
 				if not item in ["shield", "head", "body", "feet"]:
 					_e("%s: item «%s» — нужно shield, head, body или feet" % [rn, item])
