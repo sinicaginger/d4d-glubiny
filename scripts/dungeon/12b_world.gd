@@ -253,7 +253,7 @@ func _world_begin() -> void:
 	var wd0 := _wdef()
 	_title("Надмир", 3.5)
 	if bool(call("_intro_on")):
-		pass   # сейчас всё расскажут (12n_intro.gd)
+		pass   # сейчас всё расскажут (12o_intro.gd)
 	elif wild_now and wild_cell.x >= 0:
 		_say("Иди куда хочешь, в любую сторону", 5.0)
 		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)

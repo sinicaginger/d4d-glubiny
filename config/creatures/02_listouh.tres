@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "listouh"
+title = "Листоух"
+about = "Уши у него как молодые листья. Слышит, как растёт трава, поэтому всегда знает, где что спрятано."
+often = 3.0
+group = Vector2i(1, 2)
+place = 2
+time = 1
+temper = 0
+shy = 13.0
+nerve = 1.3
+walk = 1.3
+run = 7.5
+likes = Array[String](["herb", "mushroom"])
+hits = 2
+ring_time = 1.3
+ring_band = 0.17
+help = 5
+help_power = 0.5
+fight = 0.2
+fight_every = 2.2
+form = 1
+size = 0.95
+coat = Color(0.847, 0.725, 0.549, 1)
+stripe = Color(0.663, 0.498, 0.333, 1)
+belly = Color(0.984, 0.953, 0.875, 1)
+accent = Color(0.490, 0.729, 0.290, 1)
+nose = Color(0.294, 0.200, 0.157, 1)
+paws = Color(0.541, 0.384, 0.259, 1)
+rare_coat = Color(0.953, 0.929, 0.902, 1)
+rare_stripe = Color(0.851, 0.718, 0.769, 1)
+rare_accent = Color(0.941, 0.561, 0.706, 1)
