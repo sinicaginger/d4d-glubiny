@@ -71,7 +71,7 @@ func _hero_save() -> void:
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
 		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "pet_given": _pet_given,
-		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "stories": _story_save(),
+		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "story_v": _story_added(), "stories": _story_save(),
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
 	_night_save(h)
@@ -252,7 +252,9 @@ func _world_begin() -> void:
 	_build_floor()
 	var wd0 := _wdef()
 	_title("Надмир", 3.5)
-	if wild_now and wild_cell.x >= 0:
+	if bool(call("_intro_on")):
+		pass   # сейчас всё расскажут (12n_intro.gd)
+	elif wild_now and wild_cell.x >= 0:
 		_say("Иди куда хочешь, в любую сторону", 5.0)
 		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)
 	else:
@@ -1319,12 +1321,15 @@ func _talk_npc(it: Dictionary) -> void:
 			_talk_npc_id = String(n["id"])
 			_set_scr("talk")
 			talk_ui.speed = _wdef().npc_type_speed
-			if talk_ui.has_method("portrait"):
-				var pic := _talk_picture(n)
-				talk_ui.portrait((pic if pic != null else _talk_portrait(n)) if _wdef().npc_portrait else null, _wdef().npc_portrait_size,
-					pic != null and _wdef().npc_portrait_pixel)
+			_talk_face(n)
 			# сдать — обычное окно заданий (там видно всё взятое); новые — разговором
 			_talk_step("done" if ready else "hello")
+
+func _talk_face(n: Dictionary) -> void:
+	if talk_ui.has_method("portrait"):
+		var pic := _talk_picture(n)
+		talk_ui.portrait((pic if pic != null else _talk_portrait(n)) if _wdef().npc_portrait else null, _wdef().npc_portrait_size,
+			pic != null and _wdef().npc_portrait_pixel)
 
 # ───── РАЗГОВОР С ЖИТЕЛЕМ (scenes/ui/npc_dialog.tscn) ─────
 # hello: приветствие жителя → ask: вопрос и выбор заданий → карточка задания → thanks. Тексты — world.tres «Жители деревни».
@@ -1590,7 +1595,7 @@ func _npc_tick(delta: float) -> void:
 		m.set_process(dist < 60.0)   # дальних ног не считать
 		var face: Vector3 = n["face"]
 		var want := atan2(face.x, face.z)
-		if dist < la:
+		if dist < la and not n.get("walk", false):
 			want = atan2(d.x, d.z)
 		if not bool(m.get("front_z")):
 			want += PI
@@ -2769,19 +2774,24 @@ func _story() -> StoryDef:
 func _story_id() -> String:
 	return _story().resource_path.get_file().get_basename() if _story() != null else "story"
 
+func _story_added() -> int:
+	return _story().added_first if _story() != null else 0
+
 var _story_all := {}      # прогресс всех историй героя: имя → [шаг, сколько сделано]
 
 func _story_load(h: Dictionary) -> void:
 	_story_all = (h.get("stories", {}) as Dictionary).duplicate(true)
 	if h.has("story"):   # до появления второй истории шаг относился к прежней
-		_story_all[String(h.get("story_id", "story"))] = [int(h["story"]), int(h.get("story_n", 0))]
+		_story_all[String(h.get("story_id", "story"))] = [int(h["story"]), int(h.get("story_n", 0)), int(h.get("story_v", 0))]
 	var me: Array = _story_all.get(_story_id(), [0, 0])
 	story_i = int(me[0])
 	story_n = int(me[1])
+	if story_i > 0:   # с тех пор в начало истории добавили шаги — остаёмся на своём
+		story_i += maxi(0, _story_added() - (int(me[2]) if me.size() > 2 else 0))
 	_story_shown = -1
 
 func _story_save() -> Dictionary:
-	_story_all[_story_id()] = [story_i, story_n]
+	_story_all[_story_id()] = [story_i, story_n, _story_added()]
 	return _story_all.duplicate(true)
 
 # житель в этой истории (нет записи — null, всё как в файле жителя config/villagers)
@@ -2835,6 +2845,9 @@ func _story_have(s: StoryStepDef) -> int:
 		12: return int(call("_cap_freed_of", s.target)) if s.target != "" else int(call("_cap_freed"))
 		2: return _mat_count(s.target)
 		8: return level
+		11:
+			if s.count_all:
+				return maxi(story_n, int(get("dlv_n")))
 		9:
 			var b := 0
 			for k: Variant in poi_done:
@@ -2878,7 +2891,7 @@ func _story_fmt(t: String) -> String:
 		var n := _npc_of_role(r)
 		var rep: String = ("%s, %s" % [n["name"], n["title"]]) if not n.is_empty() else (_villager(r).title_m if _villager(r) != null else String(STORY_ROLES[r]))
 		t = t.replace("{%s}" % r, rep)
-	return t
+	return t.replace("{hero}", hero_name)
 
 func _story_check() -> void:
 	var s := _story_step()
@@ -2949,6 +2962,8 @@ func _story_tick(delta: float) -> void:
 						and not (mk == "captured" and poi_done.has(String(m.get("poi", "")))) \
 						and not (mk == "village" and _village_saved(int(m.get("village", -1)))):
 					cells.append(m["cell"])
+			if s.kind == 7 and s.target == "home":
+				cells.append(village_cell)
 			if mk == "captured":
 				cells = call("_cap_story_cells", s, cells)
 		10:
@@ -2961,7 +2976,7 @@ func _story_tick(delta: float) -> void:
 			best = d
 			if s.show_on_map:
 				_story_cell = c
-	if s.kind == 7 and best <= (float(call("_cap_story_near")) if s.target == "captured" or s.target == "heart" else 3.5):
+	if s.kind == 7 and best <= (float(call("_cap_story_near")) if s.target == "captured" or s.target == "heart" else (8.0 if s.target == "home" else 3.5)):
 		story_n = s.count
 	var hv := _story_have(s)
 	if hv != _story_last:
