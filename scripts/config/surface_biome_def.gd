@@ -185,6 +185,9 @@ extends Resource
 @export_range(-180.0, 180.0, 1.0) var ground_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов (прибавляется к общему)
 @export var ground_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и на север, в долях её размера: 0.5 — на половину (прибавляется к общему)
 @export_range(-1.0, 1.0, 0.05) var ground_own_color := -1.0   ## 0 — цвет биома, 1 — цвет картинки, −1 — как в ground.tres
+## порода скал этого биома: файл из res://config/cliffs. Пусто — cliff_tex, а без неё — общая из ground.tres (rock_look).
+## С породой cliff_tex, cliff_normal, cliff_size и cliff_own_color не действуют
+@export var cliff_look: CliffLookDef
 @export var cliff_tex: Texture2D                          ## своя текстура скал
 @export var cliff_normal: Texture2D
 @export_range(0.0, 100.0, 0.1) var cliff_size := 0.0       ## метров на картинку скал (0 — как в ground.tres)

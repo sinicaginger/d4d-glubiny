@@ -9,7 +9,13 @@ uniform sampler2DArray rock_tex : source_color, filter_linear_mipmap_anisotropic
 uniform sampler2DArray rock_nrm : filter_linear_mipmap, repeat_enable;
 uniform sampler2D layer_map : filter_nearest, repeat_disable;
 uniform vec4 ground_par[32];   // x — метров на картинку, y — свой цвет картинки, z — 1: луг (пятна), 0: голая земля, w — вытянута
-uniform vec4 rock_par[32];     // x, y — так же, z — вытянута
+uniform sampler2DArray rock_hgt : filter_linear_mipmap, repeat_enable;   // высота камня: светлое торчит
+uniform vec4 rock_par[32];     // x, y — так же, z — вытянута, w — рельеф, м
+uniform vec4 rock_par2[32];    // неровности, тёмные трещины, крупный рисунок (у породы — пятна), налёт сверху
+uniform vec4 rock_par3[32];    // rgb — оттенок, a — большие выпуклости, м
+uniform vec4 rock_cover[32];   // rgb — цвет налёта, a — горизонтальные слои
+uniform float relief_far = 40.0;     // дальше от камеры стены ровные: там и меши простые
+uniform float rock_detail = 0.35;
 uniform vec4 ground_lay[32];   // поворот и сдвиг картинки, м (texture_lay.gdshaderinc)
 uniform vec4 rock_lay[32];     // то же, сдвиг — в долях картинки
 uniform vec4 road_lay[16];
@@ -28,14 +34,10 @@ uniform vec4 road_tints[16];   // a — трещины
 uniform vec4 road_line[16];    // rgb — середина, a — насколько видна разметка
 uniform vec4 road_line2[16];   // rgb — линии по краям, a — вытянута картинка
 uniform vec3 sand_tint : source_color = vec3(1.0);
-uniform vec3 rock_tint : source_color = vec3(1.0);
 uniform sampler2D beach : source_color, filter_linear, repeat_disable;   // цвет берега по биомам
 uniform float grass_mix = 0.45;
 uniform float rock_edge_soft = 0.12;
-uniform float rock_big = 0.7;
-uniform float rock_layers = 0.4;
 uniform float ground_bumps = 1.0;
-uniform float rock_bumps = 1.0;
 uniform float wet = 0.28;
 uniform float gloss = 0.05;
 uniform float ground_dark = 0.32;   // под травинками земля темнее
@@ -54,10 +56,74 @@ uniform float sand_sheen = 0.35;
 uniform float sand_rim = 0.4;
 varying vec3 wp;
 varying vec3 wn;
+varying vec3 flat_p;       // место до того, как рельеф его сдвинул: по нему лежат картинки скал
+varying vec3 wall;         // наклон самой стены
+varying float walled;      // есть ли он у этой точки
+varying vec3 swell;        // поворот света от больших выпуклостей
+
+// скала у точки: слой стопок (номер породы)
+int rock_layer(vec2 p) {
+	ivec2 cells = textureSize(layer_map, 0);
+	return int(texelFetch(layer_map, clamp(ivec2(p / map_m * vec2(cells)), ivec2(0), cells - 1), 0).g * 255.0 + 0.5);
+}
+
+// камень кладётся с трёх сторон. a — место в метрах, делённое на размер картинки (или его производная)
+struct Sides { vec4 lx; vec4 ly; vec4 lz; float st; };
+
+Sides rock_sides(int l, vec3 n) {
+	vec4 lay = rock_lay[l];
+	return Sides(lay_wall(lay, n.x > 0.0 ? -1.0 : 1.0), lay * vec4(1.0, 1.0, 1.0, -1.0), lay_wall(lay, n.z > 0.0 ? 1.0 : -1.0), rock_par[l].z);
+}
+
+// какая сторона главнее. h — высота камня с каждой: на стыке побеждает то, что торчит, а не размытая смесь
+vec3 rock_mix(vec3 n, vec3 h) {
+	vec3 w = pow(abs(n), vec3(4.0));
+	w /= w.x + w.y + w.z;
+	vec3 k = w + h * 0.35 * smoothstep(0.0, 0.2, w);
+	k = max(k - max(k.x, max(k.y, k.z)) + 0.2, 0.0);
+	return k / (k.x + k.y + k.z);
+}
+
+// большие выпуклости стены, −0.5..0.5
+float swell_at(vec3 q) {
+	return textureLod(noise_t, vec2(q.x + q.z * 0.37, q.y * 1.4 + q.z * 0.21) / 23.0, 2.0).r * 0.5
+		+ textureLod(noise_t, vec2(q.z - q.x * 0.43, q.y * 1.2 - q.x * 0.17) / 17.0 + 0.4, 2.0).r * 0.5 - 0.5;
+}
 
 void vertex() {
-	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	flat_p = at;
 	wn = NORMAL;
+	walled = UV.y;
+	wall = vec3(UV2.x, sqrt(max(1.0 - dot(UV2, UV2), 0.0)), UV2.y);
+	swell = vec3(0.0);
+	float far = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, at);
+	float k = UV.x * (1.0 - smoothstep(relief_far * 0.7, relief_far, far));
+	if (k > 0.0) {
+		int l = rock_layer(at.xz);
+		vec4 par = rock_par[l];
+		float push = 0.0;
+		if (par.w > 0.0) {
+			float f = float(l);
+			Sides s = rock_sides(l, wall);
+			vec3 q = at / par.x;
+			float lod = max(log2(rock_detail * (1.0 + smoothstep(12.0, 24.0, far)) / par.x * float(textureSize(rock_hgt, 0).x)) + 0.7, 0.0);
+			vec3 h = vec3(textureLod(rock_hgt, vec3(lay_at(q.zy, s.lx, s.st), f), lod).r, textureLod(rock_hgt, vec3(lay_at(q.xz, s.ly, s.st), f), lod).r,
+				textureLod(rock_hgt, vec3(lay_at(q.xy, s.lz, s.st), f), lod).r);
+			push = (dot(h, rock_mix(wall, h)) - 0.6) * par.w;
+		}
+		float big = rock_par3[l].w;
+		if (big > 0.0) {
+			float b = swell_at(at);
+			push += (b - 0.05) * 1.6 * big;
+			vec3 g = vec3(swell_at(at + vec3(0.5, 0.0, 0.0)), swell_at(at + vec3(0.0, 0.5, 0.0)), swell_at(at + vec3(0.0, 0.0, 0.5))) - b;
+			g *= 3.2 * big * k;
+			swell = g - wall * dot(g, wall);
+		}
+		at += wall * push * k;
+		VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
+	}
+	wp = at;
 }
 
 // рисунок картинки поверх нужного цвета: средний цвет картинки — её самый мелкий мип
@@ -149,8 +215,6 @@ void fragment() {
 	vec2 p = wp.xz;
 	vec2 dx = dFdx(p);
 	vec2 dy = dFdy(p);
-	vec3 wdx = dFdx(wp);
-	vec3 wdy = dFdy(wp);
 	float nz = texture(noise_t, p / 5.0).r - 0.5;
 	vec4 ba = texture(biome_a, p / map_m);
 	vec4 bb = texture(biome_b, p / map_m);
@@ -254,52 +318,99 @@ void fragment() {
 		ivec2 rc = clamp(ivec2(p / map_m * vec2(cells) + nz * 1.5), ivec2(0), cells - 1);
 		int rl = int(texelFetch(layer_map, rc, 0).g * 255.0 + 0.5);
 		float f = float(rl);
-		float size = rock_par[rl].x;
-		// с какой стороны класть картинку — по настоящему наклону грани: иначе на обрывах она растягивается
-		vec3 fn = normalize(cross(wdx, wdy));
+		vec4 par = rock_par[rl];
+		vec4 par2 = rock_par2[rl];
+		vec4 cover = rock_cover[rl];
+		float size = par.x;
+		vec3 fdx = dFdx(flat_p);
+		vec3 fdy = dFdy(flat_p);
+		// с какой стороны класть картинку — по наклону самой стены, а где он не посчитан — по грани: иначе на обрывах она растягивается
+		vec3 fn = normalize(cross(fdx, fdy) + vec3(0.0, 1e-9, 0.0));
 		fn *= dot(fn, n) < 0.0 ? -1.0 : 1.0;
-		vec3 w = pow(abs(fn), vec3(4.0));
-		w /= w.x + w.y + w.z;
-		vec3 q = wp / size;
-		vec3 gx = wdx / size;
-		vec3 gy = wdy / size;
+		fn = walled > 0.99 ? normalize(wall) : fn;
+		vec3 q = flat_p / size;
+		vec3 gx = fdx / size;
+		vec3 gy = fdy / size;
 		// три стороны: место на картинке и его производные с поворотом, сдвигом и вытянутостью
-		float st = rock_par[rl].z;
-		vec4 lx = lay_wall(rock_lay[rl], fn.x > 0.0 ? -1.0 : 1.0);
-		vec4 ly = rock_lay[rl] * vec4(1.0, 1.0, 1.0, -1.0);   // сверху «вверх» — это на север
-		vec4 lz = lay_wall(rock_lay[rl], fn.z > 0.0 ? 1.0 : -1.0);
-		vec2 ux = lay_at(q.zy, lx, st);
-		vec2 uy = lay_at(q.xz, ly, st);
-		vec2 uz = lay_at(q.xy, lz, st);
-		vec2 uxx = lay_dir(gx.zy, lx, st);
-		vec2 uxy = lay_dir(gy.zy, lx, st);
-		vec2 uyx = lay_dir(gx.xz, ly, st);
-		vec2 uyy = lay_dir(gy.xz, ly, st);
-		vec2 uzx = lay_dir(gx.xy, lz, st);
-		vec2 uzy = lay_dir(gy.xy, lz, st);
-		vec3 px = textureGrad(rock_tex, vec3(ux, f), uxx, uxy).rgb * w.x + textureGrad(rock_tex, vec3(uy, f), uyx, uyy).rgb * w.y
-			+ textureGrad(rock_tex, vec3(uz, f), uzx, uzy).rgb * w.z;
-		vec3 mean = max(textureLod(rock_tex, vec3(0.5, 0.5, f), 12.0).rgb, vec3(0.01));
-		vec3 r;
-		if (rock_big > 0.0) {
-			// тот же камень крупнее; где-то главнее мелкий рисунок, где-то крупный: стена не выглядит обоями
-			vec4 lb = lay_wall(rock_lay[rl], fn.z > fn.x ? 1.0 : -1.0);
-			vec2 k = vec2(0.23, 0.299);
-			vec2 bq = lay_at(vec2(q.x + q.z, q.y), lb, st) * k;
-			vec3 big = textureGrad(rock_tex, vec3(bq + 0.37, f), lay_dir(vec2(gx.x + gx.z, gx.y), lb, st) * k, lay_dir(vec2(gy.x + gy.z, gy.y), lb, st) * k).rgb;
-			float big_k = smoothstep(0.35, 0.65, texture(noise_t, vec2(q.x + q.z, q.y) * 0.31).r);
-			r = tint(mix(px, big, big_k * min(rock_big * 1.07, 1.0)), mean, bb.rgb, rock_par[rl].y) * mix(vec3(1.0), big / mean, rock_big);
-		} else {
-			r = tint(px, mean, bb.rgb, rock_par[rl].y);
+		Sides s = rock_sides(rl, fn);
+		vec2 ux = lay_at(q.zy, s.lx, s.st);
+		vec2 uy = lay_at(q.xz, s.ly, s.st);
+		vec2 uz = lay_at(q.xy, s.lz, s.st);
+		vec2 uxx = lay_dir(gx.zy, s.lx, s.st);
+		vec2 uxy = lay_dir(gy.zy, s.lx, s.st);
+		vec2 uyx = lay_dir(gx.xz, s.ly, s.st);
+		vec2 uyy = lay_dir(gy.xz, s.ly, s.st);
+		vec2 uzx = lay_dir(gx.xy, s.lz, s.st);
+		vec2 uzy = lay_dir(gy.xy, s.lz, s.st);
+		bool deep = par.w > 0.0 || par2.y > 0.0;
+		vec3 hs = vec3(0.5);
+		if (deep) {
+			hs = vec3(textureGrad(rock_hgt, vec3(ux, f), uxx, uxy).r, textureGrad(rock_hgt, vec3(uy, f), uyx, uyy).r, textureGrad(rock_hgt, vec3(uz, f), uzx, uzy).r);
 		}
-		r *= rock_tint * (1.0 + rock_layers * (texture(noise_t, vec2((q.x + q.z) * 0.06, q.y * 0.7)).r - 0.5));
+		vec3 w = rock_mix(fn, hs);
+		vec3 px = vec3(0.0);
+		vec3 d = vec3(0.0);
+		// с той стороны, что не видна, картинку и не читаем
+		if (w.x > 0.01) {
+			px += textureGrad(rock_tex, vec3(ux, f), uxx, uxy).rgb * w.x;
+			vec2 t = lay_bump(textureGrad(rock_nrm, vec3(ux, f), uxx, uxy).xy * 2.0 - 1.0, s.lx);
+			d += vec3(0.0, t.y, t.x) * w.x;
+		}
+		if (w.y > 0.01) {
+			px += textureGrad(rock_tex, vec3(uy, f), uyx, uyy).rgb * w.y;
+			vec2 t = lay_bump(textureGrad(rock_nrm, vec3(uy, f), uyx, uyy).xy * 2.0 - 1.0, s.ly);
+			d += vec3(t.x, 0.0, t.y) * w.y;
+		}
+		if (w.z > 0.01) {
+			px += textureGrad(rock_tex, vec3(uz, f), uzx, uzy).rgb * w.z;
+			vec2 t = lay_bump(textureGrad(rock_nrm, vec3(uz, f), uzx, uzy).xy * 2.0 - 1.0, s.lz);
+			d += vec3(t.x, t.y, 0.0) * w.z;
+		}
+		vec3 mean = max(textureLod(rock_tex, vec3(0.5, 0.5, f), 12.0).rgb, vec3(0.01));
+		vec3 r = px;
+		if (deep) {
+			// порода: пятна посветлее и потемнее и чёрные щели
+			float h = dot(hs, w);
+			float sp = swell_at(flat_p.zyx * 1.7) + 0.6 * swell_at(flat_p * 5.3);
+			r = tint(px, mean, bb.rgb, par.y) * (1.0 + par2.z * 2.2 * sp);
+			r *= 1.0 - par2.y * (1.0 - smoothstep(0.0, 0.45, h));
+			// вблизи — ещё и мелкая крошка: та же высота, но в семь раз мельче
+			float near = 1.0 - smoothstep(6.0, 22.0, distance(CAMERA_POSITION_WORLD, wp));
+			if (near > 0.0) {
+				bool sx = w.x > w.z && w.x > w.y;
+				bool sz = !sx && w.z > w.y;
+				vec2 fu = sx ? ux : (sz ? uz : uy);
+				vec2 fx = sx ? uxx : (sz ? uzx : uyx);
+				vec2 fy = sx ? uxy : (sz ? uzy : uyy);
+				float g = textureGrad(rock_hgt, vec3(fu * 7.0 + 0.2, f), fx * 7.0, fy * 7.0).r;
+				r *= 1.0 + (g - 0.5) * 0.55 * near;
+			}
+		} else if (par2.z > 0.0) {
+			// тот же камень крупнее; где-то главнее мелкий рисунок, где-то крупный: стена не выглядит обоями
+			vec2 k = vec2(0.23, 0.299);
+			vec3 big = vec3(0.0);
+			big += w.x > 0.01 ? textureGrad(rock_tex, vec3(ux * k + 0.37, f), uxx * k, uxy * k).rgb * w.x : vec3(0.0);
+			big += w.y > 0.01 ? textureGrad(rock_tex, vec3(uy * k + 0.37, f), uyx * k, uyy * k).rgb * w.y : vec3(0.0);
+			big += w.z > 0.01 ? textureGrad(rock_tex, vec3(uz * k + 0.37, f), uzx * k, uzy * k).rgb * w.z : vec3(0.0);
+			float big_k = smoothstep(0.35, 0.65, swell_at(flat_p * 2.0) + 0.5);
+			r = tint(mix(px, big, big_k * min(par2.z * 1.07, 1.0)), mean, bb.rgb, par.y) * mix(vec3(1.0), big / mean, par2.z);
+		} else {
+			r = tint(px, mean, bb.rgb, par.y);
+		}
+		r *= rock_par3[rl].rgb;
+		if (cover.a > 0.0) {
+			r *= 1.0 + cover.a * (texture(noise_t, vec2((q.x + q.z * 0.6) * 0.06, q.y * 0.7)).r - 0.5);
+		}
+		vec3 rn = normalize(nn - swell * rock + d * par2.x * rock);
+		if (par2.w > 0.0) {
+			// налёт лежит там, где камень смотрит вверх, рваными пятнами
+			float up = rn.y + (swell_at(flat_p * 3.1) + 0.5 * swell_at(flat_p.zyx * 11.0)) * 1.3;
+			float c = smoothstep(1.02 - par2.w, 1.22 - par2.w, up);
+			r = mix(r, cover.rgb * (0.75 + 0.5 * px.g / mean.g * 0.5), c * 0.92);
+		}
 		col = mix(col, r, rock);
 		rough = mix(rough, max(rough - 0.07, 0.0), rock);
-		vec2 tx = lay_bump(textureGrad(rock_nrm, vec3(ux, f), uxx, uxy).xy * 2.0 - 1.0, lx);
-		vec2 ty = lay_bump(textureGrad(rock_nrm, vec3(uy, f), uyx, uyy).xy * 2.0 - 1.0, ly);
-		vec2 tz = lay_bump(textureGrad(rock_nrm, vec3(uz, f), uzx, uzy).xy * 2.0 - 1.0, lz);
-		vec3 d = vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z;
-		nn = normalize(nn + d * rock_bumps * rock);
+		nn = rn;
 	}
 	float shine = 0.25;
 	if (dust > 0.01) {
