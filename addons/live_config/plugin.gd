@@ -2,7 +2,7 @@
 extends EditorPlugin
 # Ctrl+S сохраняет открытую сцену, а ресурсы вроде config/world.tres или config/day_cycle.tres ни в одной
 # сцене не открыты — их правки остаются только в памяти редактора, и игра их не видит.
-# Этот плагин раз в полсекунды сравнивает открытые в редакторе ресурсы из config/ с тем, что было,
+# Этот плагин примерно раз в секунду сравнивает открытые в редакторе ресурсы из config/ с тем, что было,
 # и если что-то поменяли (в том числе вложенный ресурс — фазу суток, биом внутри world.tres) — сохраняет файл.
 # Работает и когда игра запущена (она подхватит правку сама), и когда нет.
 # И наоборот: файл поменяла игра («Пульт» → «Записать в файлы») — новые значения сразу видны в инспекторе,
@@ -15,49 +15,86 @@ var _calm := {}       # путь файла → сколько проверок 
 var _files: PackedStringArray = []
 var _t := 0.0
 var _scan_t := 0.0
+var _at := 0             # до какого файла дошла проверка
+var _away := false       # редактор не активен: ты в игре или в другой программе
+var _last := false       # проверить всё ещё раз и отдыхать
+
+# Файлов сотни, и проверить их все — около 0,1 с. Поэтому за раз — не дольше SLICE, а пока редактор не активен,
+# проверок нет совсем: править в нём некому, а процессор нужен игре. Вернулась в редактор — проверка сразу.
+const SLICE := 3000      # мкс
+const AWAY_SLEEP := 300000   # пока идёт игра, а редактор не активен, он перерисовывается не чаще 3 раз в секунду (обычно 10)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_away = true
+		_last = true     # правка могла быть сделана за миг до этого
+		_at = 0
+		_t = 0.0
+		_doze.call_deferred()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_away = false    # частоту редактор возвращает сам
+		_last = false
+		_at = 0
+		_t = 0.0
+		_scan_t = 0.0
+
+func _doze() -> void:
+	if _away and EditorInterface.is_playing_scene():
+		OS.low_processor_usage_mode_sleep_usec = maxi(OS.low_processor_usage_mode_sleep_usec, AWAY_SLEEP)
 
 func _process(delta: float) -> void:
 	_t -= delta
 	_scan_t -= delta
-	if _t > 0.0:
+	if _t > 0.0 or (_away and not _last):
 		return
-	_t = 0.5
-	if _scan_t <= 0.0:
+	if _at == 0 and _scan_t <= 0.0:
 		_scan_t = 10.0
 		_files = PackedStringArray()
 		_scan("res://config")
-	for path: String in _files:
-		if not ResourceLoader.has_cached(path):
-			continue
-		var r := load(path)   # из кэша редактора — тот самый, что правится в инспекторе
-		if r == null:
-			continue
-		var sig := _sig(r, path, 0)
-		var mt := FileAccess.get_modified_time(path)
-		# в скрипт добавили или убрали поле (пришло из Git): редактор на ходу сдвигает значения на соседние поля.
-		# Такое не сохраняем, а берём с диска
-		var shape := {}
-		_shape(r, path, 0, shape)
-		var old: Dictionary = _shapes.get(path, {})
-		for k: String in shape:
-			if old.has(k) and old[k] != shape[k]:
-				_calm[path] = 8
-		_shapes[path] = shape
-		if int(_calm.get(path, 0)) > 0:
-			_calm[path] = int(_calm[path]) - 1
-			_pull(r, path)
-			_mt[path] = mt
-			_snap[path] = _sig(r, path, 0)
-			continue
-		if _snap.has(path) and String(_snap[path]) != sig:
-			_no_nulls(r)
-			sig = _sig(r, path, 0)
-			ResourceSaver.save(r, path)
-			mt = FileAccess.get_modified_time(path)
-		elif _mt.has(path) and mt != int(_mt[path]) and _pull(r, path):
-			sig = _sig(r, path, 0)
+	var t0 := Time.get_ticks_usec()
+	while _at < _files.size():
+		_check(_files[_at])
+		_at += 1
+		if not _last and Time.get_ticks_usec() - t0 > SLICE:
+			return
+	_at = 0
+	_t = 0.5
+	if _away:
+		_last = false
+		_doze()
+
+func _check(path: String) -> void:
+	if not ResourceLoader.has_cached(path):
+		return
+	var r := load(path)   # из кэша редактора — тот самый, что правится в инспекторе
+	if r == null:
+		return
+	var sig := _sig(r, path, 0)
+	var mt := FileAccess.get_modified_time(path)
+	# в скрипт добавили или убрали поле (пришло из Git): редактор на ходу сдвигает значения на соседние поля.
+	# Такое не сохраняем, а берём с диска
+	var shape := {}
+	_shape(r, path, 0, shape)
+	var old: Dictionary = _shapes.get(path, {})
+	for k: String in shape:
+		if old.has(k) and old[k] != shape[k]:
+			_calm[path] = 8
+	_shapes[path] = shape
+	if int(_calm.get(path, 0)) > 0:
+		_calm[path] = int(_calm[path]) - 1
+		_pull(r, path)
 		_mt[path] = mt
-		_snap[path] = sig
+		_snap[path] = _sig(r, path, 0)
+		return
+	if _snap.has(path) and String(_snap[path]) != sig:
+		_no_nulls(r)
+		sig = _sig(r, path, 0)
+		ResourceSaver.save(r, path)
+		mt = FileAccess.get_modified_time(path)
+	elif _mt.has(path) and mt != int(_mt[path]) and _pull(r, path):
+		sig = _sig(r, path, 0)
+	_mt[path] = mt
+	_snap[path] = sig
 
 # какие поля у ресурса и вложенных в него: по скриптам
 func _shape(r: Resource, file: String, depth: int, out: Dictionary) -> void:

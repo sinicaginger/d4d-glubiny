@@ -12,8 +12,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(SPR + "slime.png"):
 		tex_slime = load(SPR + "slime.png")
 	_init_scene()
-	if Game.menu_slow:
-		await get_tree().process_frame
+	await call("_breath")
 	# на наклоне лестничного марша вверх и вниз одна скорость (без этого вверх медленнее)
 	player.floor_constant_speed = true
 	player.floor_max_angle = maxf(player.floor_max_angle, deg_to_rad(46.0))
@@ -26,8 +25,7 @@ func _ready() -> void:
 			_gfx_late = true   # мир за меню ещё строится: учесть, когда будет готов
 		else:
 			call("_gfx_changed", key))
-	if Game.menu_slow:
-		await get_tree().process_frame
+	await call("_breath")
 	await _new_run(Game.run_cls)
 	if Game.menu_bg:
 		if _gfx_late:
@@ -255,6 +253,15 @@ func _init_hud() -> void:
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	overlay.draw.connect(_draw_overlay)
 	hud_layer.add_child(overlay)
+	_relic_cv = Control.new()
+	_relic_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_relic_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_relic_cv.draw.connect(func() -> void:
+		if not _relic_pics.is_empty():
+			_relic_cv.texture_filter = IconVox.filter(_relic_pics[0][0])
+		for r: Array in _relic_pics:
+			_relic_cv.draw_texture_rect(r[0], r[1], false))
+	overlay.add_child(_relic_cv)
 	for i in HOTBAR:
 		var s := _mk_slot(overlay, Vector2.ZERO, 50.0, false)
 		if not CFG.ui_glass_hud:

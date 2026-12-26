@@ -206,16 +206,44 @@ func _weather(ad: AudioDef, pp: Vector3, inside: bool) -> void:
 
 # ───── ШАГ ─────
 
-## общий шаг и поверх него — то, что под ногой
+## шаг героя: какая земля — ground(), как идёт — gait()
 func step(at: Vector3, vol := -4.0) -> void:
-	Audio.play("step", at, vol)
-	var k: float = Audio.def.step_ground
-	if k > 0.0:
-		var id := ground(at)
-		if id != "":
-			Audio.play(id, at, vol + linear_to_db(k))
+	_foot = not _foot
+	foot(at, ground(at), gait(), Audio.def.step_whose, _foot, vol, g.riding)
 
-## step_grass, step_sand, step_snow, step_stone, step_wood, step_water; для своего биома хватит файла sounds/sfx/step_<id биома>
+var _foot := false
+
+## один шаг. at — где (null — просто в уши, для пульта); how — "", "_run", "_sneak"; kind — как step_whose в audio.tres
+static func foot(at: Variant, land: String, how: String, kind: int, left: bool, vol := -4.0, mount := false) -> void:
+	var ad := Audio.def
+	if kind == 0 or kind == 2 and randf() < 0.5 or Audio.streams(land).is_empty():   # твой шаг — ровно как в файле
+		Audio.play("step", at, vol)
+		if ad.step_under > 0.0:
+			Audio.play(land, at, vol + linear_to_db(ad.step_under))
+		return
+	var vr: float = ad.step_vary
+	vol += randf_range(-4.0, 1.5) * vr
+	if how == "_sneak":
+		vol += linear_to_db(maxf(0.001, ad.step_sneak))
+	elif how == "_run":
+		vol += 2.0
+	if ad.step_new_volume <= 0.0:
+		return
+	vol += linear_to_db(ad.step_new_volume)
+	var pitch := (0.85 if mount else 1.0) * (1.0 + randf_range(-0.12, 0.12) * vr) * (1.0 + (0.025 if left else -0.025) * vr)   # левая и правая чуть разные
+	Audio.play(land, at, vol, pitch, "sfx", how)
+	if randf() < ad.step_extra and not Audio.streams(land + "_extra").is_empty():
+		Audio.play(land + "_extra", at, vol - 5.0, pitch)
+	if how == "_run" and ad.step_gear > 0.0 and not mount:
+		Audio.play("step_gear", at, vol - 2.0 + linear_to_db(ad.step_gear), pitch)
+
+## "" — идёт, "_run" — бежит, "_sneak" — крадётся: хвост имени файла (step_grass_run)
+func gait() -> String:
+	if g.sneaking:
+		return "_sneak"
+	return "_run" if g.run_now else ""
+
+## step_grass, step_dirt, step_sand, step_snow, step_stone, step_wood, step_water, step_mire, step_wastes; для своего биома хватит файла sounds/sfx/step_<id биома>
 func ground(at: Vector3) -> String:
 	var c: Vector2i = g._cell_of(at)
 	if g._in_water(c) and at.y - 0.3 < float(g.liquid_lvl.get(c, -99.0)):
@@ -225,7 +253,7 @@ func ground(at: Vector3) -> String:
 	if g._indoors(at):
 		return "step_wood"
 	if g._road_at(at.x, at.z):
-		return "step_stone"
+		return "step_stone" if g._road_high_at(at.x, at.z) else "step_dirt"
 	var b: SurfaceBiomeDef = g._surf_biome_at(c)
 	if not Audio.streams("step_" + b.id).is_empty():
 		return "step_" + b.id

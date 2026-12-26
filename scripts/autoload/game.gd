@@ -28,6 +28,7 @@ var enemy_defs: Dictionary = {}  # id -> EnemyDef
 var perk_defs: Dictionary = {}   # id -> PerkDef
 
 func _ready() -> void:
+	BuildPrint.warm()   # в фоне: по нему вход в мир решает, что взять с диска
 	reload_config()
 	load_game()
 	apply_settings()
@@ -375,7 +376,7 @@ func leave_world() -> void:
 # У героя с собой: уровень, опыт, вещи, характеристики, умения, бестиарий, внешность, имя, класс.
 # У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
 const HEROES := "user://heroes.save"
-const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given",
+const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given",
 	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met"]
 var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
 var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
@@ -556,6 +557,7 @@ func delete_world(slot: String) -> void:
 	if slot == world_slot:
 		leave_world()
 	DirAccess.remove_absolute(_world_path(slot))
+	WorldCache.forget(slot)
 
 ## поменять настройку текущего мира в его файле. Пишется отдельно от героя: в тестовом режиме герой не сохраняется, а мир — должен
 func set_world_opt(key: String, v: Variant) -> void:
