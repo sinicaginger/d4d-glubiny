@@ -16,3 +16,4 @@ gold = 20
 size = Vector3(0.36, 0.7, 0.36)
 color = Color(0.4, 0.62, 0.32, 1)
 band = Color(0.62, 0.36, 0.24, 1)
+grows = 2
