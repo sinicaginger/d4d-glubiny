@@ -113,11 +113,11 @@ func step(delta: float, v: float) -> void:
 		pitch = -0.22 * _go
 	else:
 		# прыжок: быстрее идёт — длиннее и чаще
-		_ph += delta * (4.5 + v * 1.1) * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
-		var h := absf(sin(_ph)) * maxf(_go, 0.9 if cheer > 0.0 else 0.0)
+		_ph += delta * minf(4.5 + v * 1.1, 10.0) * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
+		var h := pow(absf(sin(_ph)), 1.5) * maxf(_go, 0.9 if cheer > 0.0 else 0.0)
 		y = h * (0.11 + 0.035 * minf(v, 6.0)) / maxf(0.5, sqrt(_size()))
 		s += (h - 0.45) * 0.24 * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
-		pitch = cos(_ph) * 0.13 * _go * signf(sin(_ph))
+		pitch = sin(_ph * 2.0) * 0.13 * _go      # вверх — нос выше, вниз — ниже; в миг приземления ровно, без скачка
 		_turn("leg_l", Vector3(0.7 * h, 0, 0))
 		_turn("leg_r", Vector3(0.7 * h, 0, 0))
 		_turn("wing_l", Vector3(0, 0, -0.1 - 0.6 * h - 0.05 * sin(_t * 3.0)))
@@ -135,7 +135,7 @@ func step(delta: float, v: float) -> void:
 
 # приручённый враг двигается, как двигался врагом; от радости подпрыгивает
 func _step_fig(delta: float, v: float) -> void:
-	_ph += delta * (3.0 + v * 2.6)
+	_ph += delta * minf(3.0 + v * 2.6, 20.0)
 	var m: Node3D = fig.get_meta("m3d") if fig.has_meta("m3d") else null
 	if m != null:
 		MobModel.animate(m, _ph, v, sin(lunge * PI), _t, def.hover > 0.0)
@@ -143,6 +143,140 @@ func _step_fig(delta: float, v: float) -> void:
 	_inner.position = Vector3(0, def.hover + hop, -sin(lunge * PI) * 0.4)
 	_inner.rotation = Vector3(-0.1 * _low - sin(lunge * PI) * 0.2, sin(cheer * 9.0) * 0.3 if cheer > 0.0 else _head * 0.4, 0)
 	_inner.scale = Vector3.ONE * def.size
+
+# ───── В ДОРОГЕ: сидит и держится лапками ─────
+
+const REAR := 0.95
+var _box := AABB()              # тело и голова без хвоста и крыльев, до масштаба узла
+var _arms: Array[Node3D] = []
+
+func _body_box() -> AABB:
+	if _box.size != Vector3.ZERO:
+		return _box
+	if fig != null:
+		var inv := fig.global_transform.affine_inverse()
+		for m: MeshInstance3D in fig.find_children("*", "MeshInstance3D", true, false):
+			if m.mesh != null and m.is_visible_in_tree():
+				var q := (inv * m.global_transform) * m.mesh.get_aabb()
+				_box = q if _box.size == Vector3.ZERO else _box.merge(q)
+		if _box.size == Vector3.ZERO:   # картинка вместо модели
+			var h := float(fig.get_meta("h", 1.0))
+			_box = AABB(Vector3(-h * 0.3, 0, -h * 0.3), Vector3(h * 0.6, h, h * 0.6))
+		_box = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * def.size), Vector3.ZERO) * _box
+		return _box
+	for p: String in parts:
+		var mi: MeshInstance3D = parts[p]
+		if mi.mesh == null or p == "tail" or p.begins_with("wing"):
+			continue
+		var b := mi.mesh.get_aabb()
+		b.position = (b.position + mi.position) * _size()
+		b.size *= _size()
+		_box = b if _box.size == Vector3.ZERO else _box.merge(b)
+	return _box
+
+## во сколько раз ужаться, чтобы поместиться
+func fit(w: float, d: float, h: float) -> float:
+	var b := _body_box().size
+	b.z *= 1.0 - 0.45 * _rear() / REAR
+	return minf(1.0, minf(w / maxf(0.01, b.x), minf(d / maxf(0.01, b.z), h / maxf(0.01, b.y))))
+
+## макушка сидящего над сиденьем, если ужать в k раз. Ниже — половина тела (x — вбок, y — где обхватить, z — спереди назад), м
+func sit_top_at(k: float) -> float:
+	return (_body_box().end.y - _drop()) * k
+
+func sit_half() -> Vector3:
+	var b := _body_box()
+	return Vector3(b.size.x * 0.42, b.size.y * 0.42, b.size.z * 0.05) * scale.x
+
+# длинные (на четырёх лапах) сидят столбиком: насколько задирают перед, рад
+func _rear() -> float:
+	var b := _body_box().size
+	return clampf((b.z / maxf(0.01, b.y) - 0.8) * 1.6, 0.0, 1.0) * REAR
+
+# сидя опускается: лапы больше не под ним
+func _drop() -> float:
+	if fig != null or not parts.has("leg_l"):
+		return maxf(0.0, _body_box().position.y)
+	return (parts["leg_l"] as Node3D).position.y * _size() * 0.7
+
+## k — насколько уже сел (0…1), astride — верхом, push — куда толкает (ускорение в своих осях), hold — за что держаться: две точки в мире
+func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array) -> void:
+	if _inner == null:
+		return
+	_t += delta
+	cheer = maxf(0.0, cheer - delta)
+	lunge = 0.0
+	leap = 0.0
+	eat = 0.0
+	_go = 0.0
+	_head = lerp_angle(_head, clampf(look_yaw, -1.1, 1.1), minf(1.0, delta * 4.0))
+	var hop := absf(sin(_t * 9.0)) * 0.05 if cheer > 0.0 else 0.0
+	var s := 1.0 + sin(_t * 2.6) * 0.018 - clampf(push.y, -12.0, 12.0) * 0.008 + hop
+	var up := _rear() * k
+	_inner.position = Vector3(0, -_drop() * k + hop + _body_box().end.z * sin(up) * 0.75, -_body_box().get_center().z * k)
+	_inner.rotation = Vector3(up + clampf(-push.z, -8.0, 8.0) * 0.02, 0, clampf(push.x, -10.0, 10.0) * 0.022)   # назад при разгоне, наружу в повороте
+	if fig != null:
+		var m: Node3D = fig.get_meta("m3d") if fig.has_meta("m3d") else null
+		if m != null:
+			MobModel.animate(m, 0.0, 0.0, 0.0, _t, false)
+		_inner.scale = Vector3(1.0, s, 1.0) * def.size
+	else:
+		_inner.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s)) * _size()
+		var out := 0.75 if astride else 0.2
+		_turn("leg_l", Vector3(1.1 * k, 0, -out * k))
+		_turn("leg_r", Vector3(1.1 * k, 0, out * k))
+		var w := 0.12 + 0.05 * sin(_t * 3.0) + (0.5 * absf(sin(_t * 9.0)) if cheer > 0.0 else 0.0)
+		_turn("wing_l", Vector3(0, 0, -w))
+		_turn("wing_r", Vector3(0, 0, w))
+		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9, _head, sin(_t * 0.8) * 0.06))
+		_turn("tail", Vector3(0.25 * k, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * 0.2, 0))
+	_hug(hold)
+
+func _hug(hold: Array) -> void:
+	if hold.size() < 2:
+		for a: Node3D in _arms:
+			a.visible = false
+		return
+	if _arms.is_empty():
+		for i in 2:
+			var a := Node3D.new()
+			add_child(a)
+			for q: Array in [[rare_col("coat"), 0.075], [def.paws, 0.09]]:
+				var mi := MeshInstance3D.new()
+				mi.mesh = BoxMesh.new()
+				(mi.mesh as BoxMesh).size = Vector3.ONE * float(q[1])
+				var mat := StandardMaterial3D.new()
+				mat.albedo_color = q[0]
+				mat.roughness = 0.9
+				mi.material_override = mat
+				mi.visibility_range_end = 80.0
+				a.add_child(mi)
+			_arms.append(a)
+	var b := _body_box()
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var a := _arms[i]
+		a.visible = true
+		# плечо — на боку, внутри тела; кисть — на том, за кого держится
+		var from := Vector3(side * b.size.x * 0.36, b.position.y - _drop() + b.size.y * 0.42, -b.size.z * 0.12)
+		var v := to_local(hold[i]) - from
+		var len := clampf(v.length(), 0.05, 0.62 / maxf(0.05, scale.x))
+		var th := 1.0 / maxf(0.05, scale.x)
+		a.position = from
+		a.basis = Basis.looking_at(v.normalized(), Vector3.UP if absf(v.normalized().y) < 0.98 else Vector3.BACK)
+		var arm := a.get_child(0) as MeshInstance3D
+		arm.position = Vector3(0, 0, -len * 0.5)
+		arm.scale = Vector3(th, th, len / 0.075)
+		var paw := a.get_child(1) as MeshInstance3D
+		paw.position = Vector3(0, 0, -len)
+		paw.scale = Vector3.ONE * th
+
+func rare_col(f: String) -> Color:
+	return def.get("rare_" + f) if rare and ("rare_" + f) in def else def.get(f)
+
+## встал: лапки убраны, дальше снова step()
+func stand() -> void:
+	_hug([])
 
 func _turn(p: String, r: Vector3) -> void:
 	if parts.has(p):

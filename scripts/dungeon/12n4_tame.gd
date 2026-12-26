@@ -41,6 +41,8 @@ func _cr_def(id: String) -> CreatureDef:
 	k.element = d.tame_element
 	k.size = d.tame_size
 	k.accent = d.model_accent
+	k.coat = d.model_body
+	k.paws = d.model_accent
 	k.glow = Color(1.0, 0.85, 0.6)
 	_tm_defs[id] = k
 	return k
