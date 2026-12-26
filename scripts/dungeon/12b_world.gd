@@ -340,6 +340,7 @@ func _explore_tick(delta: float) -> void:
 			if not poi_done.has(key):
 				_poi_opened(key)
 				_title("Смотровая вышка: округа на карте (M)", 3.0)
+				_news_mark("map")
 				_gain_xp(20)
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
@@ -1154,10 +1155,17 @@ func _fill_board() -> void:
 		if not same:
 			quest_board.append(q)
 
+func _quest_took(q: Dictionary) -> void:
+	if String(q["kind"]) == "deliver" and _news_on():
+		return   # сразу станет посылкой, о ней и скажут
+	if not _news("quest_new", "quests", _quest_name0(q)):
+		_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+
 func _quest_progress(q: Dictionary) -> void:
 	if not bool(q.get("done", false)) and int(q.get("have", 0)) >= int(q.get("need", 1)):
 		q["done"] = true
-		_log("Задание выполнено: %s" % _quest_text(q), Color(0.7, 1.0, 0.7))
+		if not _news("quest_done", "quests", _quest_name0(q)):
+			_log("Задание выполнено: %s" % _quest_text(q), Color(0.7, 1.0, 0.7))
 		Audio.play("quest_done")
 	_quest_hud()
 
@@ -1536,7 +1544,7 @@ func _talk_accept() -> void:
 		return
 	quest_board.erase(q)
 	quests.append(q)
-	_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+	_quest_took(q)
 	_story_event(3)
 	Audio.play("quest_take")
 	_quest_hud()
@@ -1660,7 +1668,7 @@ func _tavern_action(i: int) -> void:
 			if quests.size() < _wdef().quests_active:
 				quest_board.erase(q)
 				quests.append(q)
-				_log("Взято задание: %s" % _quest_text(q), Color(0.95, 0.9, 0.7))
+				_quest_took(q)
 		"quests":
 			tavern_ui.hide()
 			_open_quests(1 if quests.any(func(x: Dictionary) -> bool: return bool(x.get("done", false))) else 0, true)
@@ -1832,7 +1840,7 @@ func _quest_action(what: String, i: int) -> void:
 				var q: Dictionary = _board_view[i]
 				quest_board.erase(q)
 				quests.append(q)
-				_log("Взято задание: %s" % _quest_name(q), Color(0.95, 0.9, 0.7))
+				_quest_took(q)
 				_story_event(3)
 				Audio.play("quest_take")
 		"turn_in":
@@ -2567,6 +2575,7 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 	quests.append({"kind": "hunt", "mob": mob, "have": 0, "need": mini(wd.elder_hunt, int(n[mob])), "done": false, "elder": vi, "lvl": lv,
 		"giver": "Староста, %s" % String(surf_villages[vi]["name"]), "gold": wd.gold_per_quest * 2, "xp": int(float(wd.xp_per_quest) * (1.0 + 0.25 * float(lv)))})
 	_say("Староста: «%s»" % wd.elder_ask.replace("{mob}", _enemy_title(mob)).replace("{name}", String(surf_villages[vi]["name"])), 8.0)
+	_news_mark("quests")
 	_quest_hud()
 	_hero_save()
 	return false

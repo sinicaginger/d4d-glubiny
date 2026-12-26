@@ -549,6 +549,7 @@ func _camp_talk(f: Dictionary) -> void:
 	if best.has("find"):
 		_find_learn(best["find"], false)
 	_surf_reveal(c, 5)
+	_news_mark("map")
 	if int(f["told"]) == 0:
 		_say(d.hello, 5.0)
 	f["told"] = int(f["told"]) + 1
@@ -596,6 +597,7 @@ func _view_use(f: Dictionary) -> void:
 # открыть карту вокруг и узнать все места на этом куске
 func _reveal_places(c: Vector2i, metres: float) -> void:
 	_surf_reveal(c, int(round(metres / CELL)))
+	_news_mark("map")
 	for o: Dictionary in finds:
 		if Vector2((o["cell"] as Vector2i) - c).length() * CELL <= metres:
 			_find_learn(o, false)

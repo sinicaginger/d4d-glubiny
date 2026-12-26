@@ -184,11 +184,27 @@ func _cr_root_make() -> void:
 	_cr_lands = {}
 	cr_meet = {}
 
+# Мир могли построить заново (правка в P, F9, пещера, смерть, загрузка), и узлы удалены вместе с ним, а записи о них ещё здесь.
+# Зовётся до всякого обращения к node: кадр сначала ищет, с чем поговорить (_find_interact), и только потом двигает существ
+func _cr_purge() -> void:
+	for i in range(cr_wild.size() - 1, -1, -1):
+		if not _cr_alive(cr_wild[i]):
+			cr_wild.remove_at(i)
+	for i in range(_cr_baits.size() - 1, -1, -1):
+		if not _cr_alive(_cr_baits[i]):
+			_cr_baits.remove_at(i)
+	if not cr_meet.is_empty() and not _cr_alive(cr_meet["c"]):
+		_cr_meet_end()
+
+func _cr_alive(c: Dictionary) -> bool:
+	return is_instance_valid(c["node"]) and not (c["node"] as Node).is_queued_for_deletion()
+
 func _cr_gone(c: Dictionary, puff := true) -> void:
-	var n: Node3D = c["node"]
-	if puff:
-		_burst(n.global_position + Vector3(0, 0.3, 0), Color(0.6, 0.8, 0.45), 9, 2.0)
-	n.queue_free()
+	if is_instance_valid(c["node"]):
+		var n: Node3D = c["node"]
+		if puff:
+			_burst(n.global_position + Vector3(0, 0.3, 0), Color(0.6, 0.8, 0.45), 9, 2.0)
+		n.queue_free()
 	for i in range(cr_wild.size() - 1, -1, -1):   # erase сравнивал бы словари по содержимому
 		if is_same(cr_wild[i], c):
 			cr_wild.remove_at(i)
@@ -243,6 +259,7 @@ func _car_frame(delta: float) -> void:
 	super(delta)
 	if Game.menu_bg or player == null or not is_instance_valid(world_root):
 		return
+	_cr_purge()
 	if _cr_clock - day_time > 0.5:
 		_cr_day += 1       # полночь: завтра на лугах другие
 	_cr_clock = day_time
@@ -548,7 +565,8 @@ func _cr_seen(id: String) -> bool:
 
 func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 	cr_book[k.id] = {"seen": true, "n": 0, "hearts": 0}
-	_log("Новое существо: %s%s. Альбом — %s" % [k.title, ", да ещё редкого окраса" if rare else "", _crd().key_album], Color(0.8, 1.0, 0.75))
+	if not _news("creature_new", "album", k.title + (", редкий окрас" if rare else ""), k.id, 0):
+		_log("Новое существо: %s%s. Альбом — %s" % [k.title, ", да ещё редкого окраса" if rare else "", _crd().key_album], Color(0.8, 1.0, 0.75))
 	if not _cr_told and cr_team.is_empty() and not cr_book.values().any(func(b: Dictionary) -> bool: return int(b.get("n", 0)) > 0):
 		_cr_told = true
 		_say("Подкрадись (%s) и угости. %s — бросить угощение издалека" % [CFG.key_sneak, _crd().key_lure], 5.0)
@@ -632,6 +650,7 @@ func _cr_reach() -> Dictionary:
 	return best
 
 func _find_interact() -> Dictionary:
+	_cr_purge()
 	if not cr_meet.is_empty() and not driving and not riding:
 		return {"kind": "creature", "c": cr_meet["c"], "pos": ((cr_meet["c"] as Dictionary)["node"] as Node3D).position}
 	var best := super()
@@ -652,6 +671,7 @@ func _interact_text(it: Dictionary) -> String:
 	return "[E] Угостить: %s (%s%s)" % [k.title, _mat_title(food).to_lower(), ", любимое" if _cr_loves(k, food) else ""]
 
 func _interact() -> void:
+	_cr_purge()
 	if String(cur_interact.get("kind", "")) != "creature":
 		super()
 		return
@@ -659,7 +679,7 @@ func _interact() -> void:
 		_cr_press()
 		return
 	var c: Dictionary = cur_interact["c"]
-	if not is_instance_valid(c["node"]):
+	if not _cr_alive(c):
 		return
 	var k: CreatureDef = c["def"]
 	var food := _cr_food(k)
@@ -749,14 +769,16 @@ func _cr_befriend(c: Dictionary) -> void:
 	Audio.play("cr_friend", lk.position, -2.0)
 	if first:
 		_title(_crd().friend_text % k.title, 3.0)
-		_log("%s — %s" % [_crd().friend_text % k.title, _cr_help_text(k, 0)], Color(1.0, 0.9, 0.6))
+		if not _news("creature_friend", "album", k.title, k.id, int(k.id.begins_with("m:"))):
+			_log("%s — %s" % [_crd().friend_text % k.title, _cr_help_text(k, 0)], Color(1.0, 0.9, 0.6))
 		if cr_team.size() < _crd().team:
 			cr_team.append(k.id)
 	else:
 		_cr_hearts(k.id, 15)
 		_say(_crd().again_text % k.title, 2.5)
 		if c["rare"]:
-			_log("%s: теперь есть и редкий окрас, включается в альбоме" % k.title, Color(1.0, 0.95, 0.7))
+			if not _news("creature_color", "album", k.title, k.id, int(k.id.begins_with("m:"))):
+				_log("%s: теперь есть и редкий окрас, включается в альбоме" % k.title, Color(1.0, 0.95, 0.7))
 	cr_meet = {}
 	c["do"] = 2
 	_cr_gone(c, false)
@@ -789,7 +811,7 @@ func _cr_ring_tick() -> void:
 		_cr_ring.queue_redraw()
 
 func _cr_ring_draw() -> void:
-	if cr_meet.is_empty():
+	if cr_meet.is_empty() or not _cr_alive(cr_meet["c"]):
 		return
 	var lk: CreatureLook = (cr_meet["c"] as Dictionary)["node"]
 	if not is_instance_valid(lk):

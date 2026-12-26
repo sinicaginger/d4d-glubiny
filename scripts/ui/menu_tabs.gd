@@ -6,8 +6,8 @@ signal picked(id: String)
 
 var _was := []   # что уже нарисовано: полоса обновляется каждый кадр, кнопки пересобираются только при переменах
 
-func put(ids: Array, names: Dictionary, now: String, prev: String, next: String) -> void:
-	var want := [ids, ids.map(func(id: String) -> String: return names[id]), now, prev, next]
+func put(ids: Array, names: Dictionary, now: String, prev: String, next: String, fresh := [], dot := Color.WHITE) -> void:
+	var want := [ids, ids.map(func(id: String) -> String: return names[id]), now, prev, next, fresh, dot]
 	if want == _was:
 		return
 	_was = want
@@ -23,11 +23,26 @@ func put(ids: Array, names: Dictionary, now: String, prev: String, next: String)
 		b.button_pressed = id == now
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_filter = Control.MOUSE_FILTER_STOP
-		b.modulate.a = 1.0 if id == now else 0.75
+		b.self_modulate.a = 1.0 if id == now else 0.75
 		b.pressed.connect(func() -> void:
 			b.set_pressed_no_signal(true)   # открытая вкладка не «отжимается»
 			picked.emit(id))
 		%Tabs.add_child(b)
+		if fresh.has(id):   # на вкладке есть новое
+			var p := Panel.new()
+			p.set_meta("no_glass", true)
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var st := StyleBoxFlat.new()
+			st.bg_color = dot
+			st.set_corner_radius_all(6)
+			p.add_theme_stylebox_override("panel", st)
+			p.anchor_left = 1.0
+			p.anchor_right = 1.0
+			p.offset_left = -9.0
+			p.offset_right = 3.0
+			p.offset_top = -3.0
+			p.offset_bottom = 9.0
+			b.add_child(p)
 
 ## нижний край полосы с зазором, px
 func bottom() -> float:

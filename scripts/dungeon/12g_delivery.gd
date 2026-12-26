@@ -885,7 +885,8 @@ func _cargo_take(c: Dictionary) -> void:
 		var pc := _cell_of(player.global_position)
 		c["from"] = [pc.x, pc.y]
 	var cd := _cargo_def(c)
-	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
+	if not _news("cargo_new", "cargo", cd.title):
+		_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
 	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop if cargo_more.is_empty() else "Клавиша «%s» — к кому идти сначала" % _dlv().key_next, Color(0.8, 0.9, 1.0))
 	Audio.play("quest_take")
 	Audio.play("crate", player.global_position)

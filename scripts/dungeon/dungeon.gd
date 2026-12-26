@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/13c_menu.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -61,6 +61,8 @@ func _set_scr(s: String) -> void:
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = _mouse_play_mode() if s == "play" else Input.MOUSE_MODE_VISIBLE
 	_menu_sync()
+	if _skill_bar != null:
+		_skill_bar.queue_redraw()   # под окнами значков умений нет
 
 # переход в другую сцену (таверна, главное меню)
 func _leave_to(scene_path: String) -> void:
@@ -744,6 +746,7 @@ func _process(_d: float) -> void:
 	_car_frame(_d)
 	_ro_tick()
 	_tp_update(_d)
+	_crown_tick(_d)
 	call("_hero_portrait_tick")
 	call("_test_tick")
 	call("_lab_tick", _d)
@@ -773,6 +776,7 @@ func _process(_d: float) -> void:
 		_layout_hud()
 		_update_hud_ui()
 	_menu_sync()
+	_news_tick(_d)
 	_ui_hide_tick()
 	_q = _pf("интерфейс", _q)
 	_perf_tick(_d)
@@ -1548,7 +1552,7 @@ func _orbit_camera(delta: float) -> void:
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
-	q.exclude = [player.get_rid()] + cam_exclude
+	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
 	q.collision_mask = SEE_MASK
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want
@@ -1681,7 +1685,7 @@ func _tp_update(delta: float) -> void:
 	var side := head.global_transform.basis.x
 	var target := hp + back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side
 	var q := PhysicsRayQueryParameters3D.create(hp, target)
-	q.exclude = [player.get_rid()] + cam_exclude
+	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
 	q.collision_mask = SEE_MASK
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want

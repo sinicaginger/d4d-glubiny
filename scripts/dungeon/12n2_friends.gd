@@ -35,7 +35,8 @@ func _cr_hearts(id: String, n: int) -> void:
 	b["hearts"] = int(b.get("hearts", 0)) + n
 	if _cr_step(id) > was:
 		var d := _cr_def(id)
-		_say("%s: дружба крепче, ступень %d" % [_cr_name(id), _cr_step(id)], 2.5, Color(1.0, 0.8, 0.85))
+		if not _news("creature_bond", "album", _cr_name(id), id, int(id.begins_with("m:"))):
+			_say("%s: дружба крепче, ступень %d" % [_cr_name(id), _cr_step(id)], 2.5, Color(1.0, 0.8, 0.85))
 		if d != null:
 			_log("%s: %s" % [_cr_name(id), _cr_help_text(d, _cr_step(id))], Color(1.0, 0.85, 0.85))
 		for f: Dictionary in _fr:
@@ -53,6 +54,12 @@ func _cr_help_text(k: CreatureDef, st: int) -> String:
 	if k.fight > 0.0:
 		out.append("в бою бьёт на %d%% твоего удара%s" % [int(round(k.fight * q * 100.0)), ["", ", поджигает", ", морозит", ", травит", ", бьёт молнией"][k.element] + (" и оглушает" if k.stun > 0.0 else "")])
 	return "; ".join(out)
+
+func _cr_purge() -> void:
+	super()
+	for i in range(_fr.size() - 1, -1, -1):
+		if not _cr_alive(_fr[i]):
+			_fr.remove_at(i)
 
 # сумма помощи такого вида от тех, кто сейчас рядом
 func _fr_help(kind: int) -> float:
