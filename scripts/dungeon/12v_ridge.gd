@@ -15,6 +15,8 @@ var _rg_node: Node3D
 var _rg_pal := {}                  # {pal: [x, y]} — где зверёк с собаками
 var _rg_from := Vector3.INF        # откуда считали эту дорогу
 var _rg_t := 0.0
+var _rg_turn := false              # камеру поворачивали к флагу
+var _rg_cam: Camera3D
 var _rg_seen: Array = []           # [{pos, text}] — что подписано сверху
 var _rg_box: Control
 var _rg_labs: Array[Label] = []
@@ -93,6 +95,9 @@ func _rg_find() -> Vector2i:
 		var s := float(e[0]) - absf(_dry_len(way) - d.top_way) / d.top_way - _fp_hard(way) * 2.0
 		if _fp_boss_near(c):
 			s -= 2.0
+		s -= float(maxi(0, _land_level(c) - level - 5)) * 0.1
+		if surf_marks.any(func(m: Dictionary) -> bool: return Vector2((m["cell"] as Vector2i) - c).length() < 32.0):   # чужая вышка рядом заслоняет вид
+			s -= 1.2
 		if s > bs:
 			bs = s
 			best = c
@@ -161,6 +166,58 @@ func _rg_fire() -> Vector3:
 	p.y = _surf_h(p)
 	return p
 
+# ───── «ВИДИШЬ ФЛАГ?» — КАМЕРА ПОВОРАЧИВАЕТСЯ К НЕМУ ─────
+
+func _rg_flag() -> Vector3:
+	return _rg_pos() + Vector3(0, _girl_def().top_mast, 0)
+
+func _rg_talks() -> bool:
+	return _ridge and _rg_cell().x >= 0 and _girl_def().top_look > 0.0 and not _tell_n.is_empty() and not _rg_lit() \
+		and _tell_i < _tell_pages.size() and "{ridge}" in _tell_pages[_tell_i]
+
+# куда смотреть, чтобы флаг был в верхней половине кадра
+func _rg_pitch(low: float) -> float:
+	var v := _rg_flag() - player.global_position
+	return clampf(atan2(v.y, Vector2(v.x, v.z).length()) - low, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+
+# своя камера над головой героя: обычная, пока он сидит, стоит низко в траве
+func _lie_tick(delta: float) -> void:
+	super(delta)
+	var on := _rg_talks() and cam != null
+	if not on:
+		if is_instance_valid(_rg_cam):
+			_rg_cam.queue_free()
+			_rg_cam = null
+			cam.make_current()
+		return
+	var v := _rg_flag() - player.global_position
+	if not is_instance_valid(_rg_cam):
+		_rg_turn = true
+		orb_yaw = atan2(-v.x, -v.z)   # и потом флаг останется впереди
+		_rg_cam = Camera3D.new()
+		_rg_cam.far = cam.far
+		_rg_cam.fov = cam.fov
+		_rg_cam.attributes = cam.attributes
+		_rg_cam.environment = cam.environment
+		_rg_cam.cull_mask = cam.cull_mask
+		world_root.add_child(_rg_cam)
+		_rg_cam.global_transform = cam.global_transform
+		_rg_cam.make_current()
+	var at := player.global_position + Vector3(0, 1.6, 0) + Vector3(v.x, 0, v.z).normalized() * 0.8
+	var to := Transform3D(Basis(), at).looking_at(_rg_flag() - Vector3(0, v.length() * 0.05, 0), Vector3.UP)   # ниже — чтобы флаг не закрыло окно слов
+	var k := 1.0 - exp(-delta * 2.5)
+	_rg_cam.global_transform = _rg_cam.global_transform.interpolate_with(to, k)
+	_rg_cam.fov = lerpf(_rg_cam.fov, _girl_def().top_look, k)
+
+# встал на ноги — флаг виден впереди
+func _lie_end() -> void:
+	var was := _lie
+	super()
+	if was != "" and _rg_turn:
+		orb_pitch = maxf(-0.25, _rg_pitch(0.35))
+		sit_pitch0 = orb_pitch
+		player.rotation.y = orb_yaw
+
 # ───── МАЧТА И КОСТЁР ─────
 
 func _surf_car_spawn() -> void:
@@ -185,8 +242,11 @@ func _rg_build() -> void:
 	var dark := Color(0.3, 0.22, 0.17)
 	var pole := Node3D.new()
 	pole.position = p
+	var to := _cc(_rg_start()) - p
+	pole.rotation.y = atan2(to.x, to.z)   # полотнище развёрнуто к статуе, а не ребром
 	root.add_child(pole)
-	var h := d.top_mast
+	var big := clampf(Vector2(_rg_cell() - _rg_start()).length() * CELL / 130.0, 1.0, 3.0)   # флаг видно и за полкилометра
+	var h := d.top_mast * lerpf(1.0, 1.5, (big - 1.0) * 0.5)
 	_mesh_box(pole, Vector3(0, h * 0.25 - 0.3, 0), Vector3(0.3, h * 0.5 + 0.6, 0.3), dark)
 	_mesh_box(pole, Vector3(0, h * 0.7, 0), Vector3(0.2, h * 0.6, 0.2), wood)
 	_mesh_box(pole, Vector3(0, h * 0.86, 0), Vector3(2.0, 0.12, 0.12), wood)
@@ -197,7 +257,7 @@ func _rg_build() -> void:
 		b.rotation.x = -s * 0.5
 	var red := Color(0.8, 0.16, 0.13)
 	for i in 6:   # флаг, полосами: волной и с рваным краем
-		var fl := _mesh_box(pole, Vector3(0.28 + 0.42 * float(i), h - 0.75 - 0.05 * float(i), sin(float(i) * 1.1) * 0.16), Vector3(0.44, 1.35 - 0.1 * float(i) - (0.25 if i == 5 else 0.0), 0.05), red if i % 2 == 0 else red.darkened(0.14))
+		var fl := _mesh_box(pole, Vector3(0.1, h, 0) + Vector3(0.21 + 0.42 * float(i), -0.75 - 0.05 * float(i), sin(float(i) * 1.1) * 0.16) * big, Vector3(0.44, 1.35 - 0.1 * float(i) - (0.25 if i == 5 else 0.0), 0.05) * big, red if i % 2 == 0 else red.darkened(0.14))
 		fl.rotation.y = cos(float(i) * 1.1) * 0.35
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(_rg_cell())
@@ -418,6 +478,15 @@ func _story_section() -> Dictionary:
 		return super()
 	return {"title": _girl_def().view_title, "lines": _rg_seen.map(func(v: Dictionary) -> Dictionary: return {"text": "%s, %s" % [v["text"], v["side"]], "state": 3})}
 
+func _rope_asked() -> bool:
+	return super() and not _rg_choose()
+
+# пока она говорит, дальние холмы достраиваются: на них и смотрим
+func _world_tick(delta: float) -> void:
+	super(delta)
+	if _ridge and surface and world_on and scr == "talk" and _lie != "":
+		_surf_stream(delta)
+
 # пока выбирает, ни на что одно не показываем
 func _story_box(s: StoryStepDef) -> void:
 	if _rg_choose():
@@ -432,12 +501,33 @@ func _car_frame(delta: float) -> void:
 	_rg_t -= delta
 	if _rg_t <= 0.0:
 		_rg_t = 0.5
+		_rg_quiet()
 		if _rg_choose():
 			var p := player.global_position
 			if not cargo.is_empty() or _rg_seen.any(func(v: Dictionary) -> bool: return Vector2((v["pos"] as Vector3).x - p.x, (v["pos"] as Vector3).z - p.z).length() < 45.0):
 				poi_done.append(RG_GONE)
 				_quest_hud()
 	_rg_view()
+
+# у костра спокойно: звери и враги держатся от мачты поодаль. Кто уже увидел героя, тот увидел
+func _rg_quiet() -> void:
+	if _rg_cell().x < 0 or player.global_position.distance_to(_rg_pos()) > 110.0:
+		return
+	var m := _rg_pos()
+	for e: Dictionary in enemies:
+		if bool(e["aggro"]) or e.has("fboss") or not e.has("home"):
+			continue
+		var h: Vector3 = e["home"]
+		var v := Vector2(h.x - m.x, h.z - m.z)
+		if v.length() > 26.0:
+			continue
+		for k in 8:
+			var q := v.normalized().rotated((float(k / 2) + 0.5) * (0.7 if k % 2 == 0 else -0.7) if k > 0 else 0.0) * 34.0
+			var c := _cell_of(m + Vector3(q.x, 0, q.y))
+			if _inb(c.x, c.y) and dry_map[_idx(c.x, c.y)] == 2:
+				e["home"] = Vector3(m.x + q.x, h.y, m.z + q.y)
+				e["wander_t"] = 0.0
+				break
 
 # подписи в той стороне, где место: видны, только пока стоишь у костра
 func _rg_view() -> void:
