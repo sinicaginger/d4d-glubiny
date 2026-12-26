@@ -147,7 +147,7 @@ func _lamp_make() -> void:
 
 # ───── ЛЬДИНЫ: ГДЕ СТОЯТ ─────
 
-func _sand_build() -> void:
+func _snow_build() -> void:
 	super()
 	_ice_place()
 
@@ -257,7 +257,7 @@ func _ice_show(b: Dictionary) -> void:
 			b["item"] = b.get("item", _make_item("weapon", 1))
 			var sp := Sprite3D.new()
 			sp.texture = _item_icon(b["item"])
-			sp.pixel_size = 0.95 / maxf(1.0, sp.texture.get_width())
+			sp.pixel_size = 1.4 / maxf(1.0, sp.texture.get_width())
 			sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			sp.shaded = false
@@ -461,7 +461,7 @@ func _ice_free(b: Dictionary) -> void:
 
 func _sand_hot() -> void:
 	super()
-	if not surface or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(LAMP_FILE):
+	if not surface or try_biome != null or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(LAMP_FILE):
 		return
 	if _lamp_md != FileAccess.get_md5(LAMP_FILE):
 		_lamp_d = Game.reread(LAMP_FILE) as WarmLanternDef

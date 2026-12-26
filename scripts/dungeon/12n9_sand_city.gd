@@ -54,7 +54,10 @@ func _place_spot(land: String, key: String, rad: float) -> Vector2i:
 	var taken := []   # находки и прочая мелочь: лучше мимо, но можно и рядом
 	for m: Dictionary in surf_marks:
 		if not m.has("castle"):
-			taken.append([Vector2(m["cell"] as Vector2i), 4.0 if m.has("find") else 14.0, 8.0 if m.has("find") else 60.0])
+			taken.append([Vector2(m["cell"] as Vector2i), 4.0 if m.has("find") else maxf(14.0, float(m.get("radius", 0)) + 4.0), 8.0 if m.has("find") else 60.0])
+	if key != "sand_city":   # чудеса ложатся позже города, но раньше остальных мест
+		for p: Vector3 in (get("_wd_spots") as Dictionary).values():
+			taken.append([Vector2(_cell_of(p)), 6.0, 60.0])
 	# сюда нельзя совсем: замки, деревни, приюты, захваченные места
 	var shut := []
 	for p: Dictionary in castles:

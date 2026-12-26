@@ -22,8 +22,12 @@ func _crown_def() -> SnowCrownDef:
 			_crown_d.enabled = false
 	return _crown_d
 
-func _sand_build() -> void:
+# самым последним: приюты, загадки и поляны с монстрами уже стоят и от снегов не сдвинутся
+func _surf_car_spawn() -> void:
 	super()
+	_snow_build()
+
+func _snow_build() -> void:
 	_crown_build()
 
 func _ice_mat(shine: float, seen := 0.0, snowy := 1.0) -> ShaderMaterial:

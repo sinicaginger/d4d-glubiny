@@ -25,7 +25,7 @@ func _giant_def() -> SnowGiantDef:
 			_giant_d.enabled = false
 	return _giant_d
 
-func _sand_build() -> void:
+func _snow_build() -> void:
 	super()
 	_giant_build()
 
@@ -291,7 +291,7 @@ func _climate_cold(night_rate: float, cloth: int, dt: float) -> float:
 
 func _sand_hot() -> void:
 	super()
-	if not surface or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(GIANT_FILE):
+	if not surface or try_biome != null or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(GIANT_FILE):
 		return
 	if _giant_md != FileAccess.get_md5(GIANT_FILE):
 		_giant_d = Game.reread(GIANT_FILE) as SnowGiantDef
