@@ -223,7 +223,7 @@ func _on_peak(c: Vector2, more := 0.0) -> bool:
 	return peaks.any(func(p: Vector3) -> bool: return c.distance_squared_to(Vector2(p.x, p.y)) < (p.z + more) * (p.z + more))
 
 # сколько здесь поляны, 0..1
-func _glade_at(c: Vector2i) -> float:
+func _meadow_at(c: Vector2i) -> float:
 	return float(glade_k[_idx(c.x, c.y)]) / 255.0 if glade_k.size() == MAP_W * MAP_H else 0.0
 
 # деревья: на поляне — редкие одиночки, под снегом на вершинах — ни одного
@@ -233,7 +233,7 @@ func _fable_bare(c: Vector2i) -> bool:
 	var wd := _wdef()
 	if wd.peak_snow > 0.0 and _fh(c) > wd.peak_snow - 4.0:
 		return true
-	var k := _glade_at(c)
+	var k := _meadow_at(c)
 	return k > 0.0 and float(absi(hash(c)) % 1000) * 0.001 < k * (1.0 - wd.glade_trees)
 
 # ───── ПЕРЕШЕЙКИ ─────
@@ -253,7 +253,6 @@ func _fable_link() -> void:
 	# новая насыпь может перебить соседнюю, поэтому проверяем ещё раз
 	for t in 3:
 		var made := _link_pass()
-		if OS.has_environment("FABLE_LOG"): print("OK link pass ", made, " ms ", Time.get_ticks_msec())
 		if made == 0:
 			break
 
@@ -325,7 +324,6 @@ func _link_pass() -> int:
 		joined[id] = true   # не вышло — больше к нему не возвращаемся
 		if path.is_empty():
 			continue
-		if OS.has_environment("FABLE_LOG"): print("OK path ", cells.size(), " ", path.size(), " ", path[0] / CELL, " ", path[-1] / CELL)
 		_link_fill(path)
 		made += 1
 	return made

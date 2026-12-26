@@ -44,7 +44,7 @@ func _horizon_build() -> void:
 			var c := Vector2i(clampi(int(p.x / CELL), 0, MAP_W - 1), clampi(int(p.y / CELL), 0, MAP_H - 1))
 			var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
 			# лес вдали — тёмные пятна
-			var col := b.grass_color.darkened(0.3 * smoothstep(-0.1, 0.3, woods.get_noise_2d(p.x, p.y)) * minf(b.tree_chance * 60.0, 1.0) * (1.0 - _glade_at(c)))
+			var col := b.grass_color.darkened(0.3 * smoothstep(-0.1, 0.3, woods.get_noise_2d(p.x, p.y)) * minf(b.tree_chance * 60.0, 1.0) * (1.0 - _meadow_at(c)))
 			col = col.lerp(b.cliff_color, smoothstep(0.9, 0.72, nrm.y))
 			col = col.lerp(Color(0.93, 0.96, 1.0), smoothstep(snow - 3.0, snow + 5.0, h) * smoothstep(0.45, 0.7, nrm.y))
 			vv.append(Vector3(p.x, h, p.y))
