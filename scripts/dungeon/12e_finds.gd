@@ -866,7 +866,7 @@ func _find_learn(f: Dictionary, seen: bool) -> void:
 	if seen:
 		_title((f["def"] as FindDef).title, 2.2)
 		if _wdef().discover_xp > 0:
-			_gain_xp(_wdef().discover_xp)
+			_gain_xp(_wdef().discover_xp, "find_seen", (f["def"] as FindDef).title)
 
 # сундук решённой находки: огонёк приводит к нему, у камней он в середине круга
 func _find_chest(f: Dictionary) -> void:
@@ -913,9 +913,10 @@ func _find_solved(f: Dictionary) -> void:
 		_drop_item(at, _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], d.item_bonus))
 	_burst(at + Vector3(0, 1.0, 0), d.color, 24, 5.0)
 	Audio.play("quest_done")
-	_title(["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title, "Отсюда видно далеко", "", "Песня спета", "Узоры сошлись", "Звери смотрят друг на друга", "Загадка разгадана"][d.kind], 3.0)
+	var told: String = ["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title, "Отсюда видно далеко", "", "Песня спета", "Узоры сошлись", "Звери смотрят друг на друга", "Загадка разгадана"][d.kind]
+	_title(told, 3.0)
 	if d.xp > 0:
-		_gain_xp(int(round(float(d.xp) * k)))
+		_gain_xp(int(round(float(d.xp) * k)), "find_done", told if told != "" else d.title)
 	if d.kind == 0 and is_instance_valid(f["node"]):
 		(f["node"] as Node).queue_free()
 	if d.kind == 4:

@@ -860,7 +860,7 @@ func _oil_clean(p: Dictionary) -> void:
 	_say(d.text_clean_log, 6.0, d.water_shore)
 	_oil_chest(p)
 	if d.reward_xp > 0:
-		_gain_xp(d.reward_xp * maxi(1, int(p["lvl"])))
+		_gain_xp(d.reward_xp * maxi(1, int(p["lvl"])), "oil", d.title)
 	_quest_hud()
 	_hero_save()
 

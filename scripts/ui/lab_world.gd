@@ -29,7 +29,7 @@ const PAGES := [
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
-	["Звук и музыка", SOUND], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"],
+	["Звук и музыка", SOUND], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
@@ -75,7 +75,7 @@ const SWITCHES := [
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"],
 	["Дороги"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
 	["Мостки на тропах", W, "foot_bridges"], ["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"], ["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"],
-	["Экран"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
+	["Экран"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Полоска здоровья вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
 	["Карта"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
 ]
@@ -98,7 +98,7 @@ const TABS := [
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток", "Погода"], ["★ Небо и туман биомов", DAY, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
-	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "Мир: Карта (M): что открыто"]],
+	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "res://config/xp.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"

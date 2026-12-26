@@ -132,9 +132,6 @@ func _new_run(c: int) -> void:
 	orb_pos = Vector3.ZERO
 	_ro_start()
 	if hud_ui.has_method("clear_log"):
-		hud_ui.log_lines = CFG.log_lines
-		hud_ui.log_time = CFG.log_time
-		hud_ui.log_bg = Color(0, 0, 0, CFG.log_bg)
 		log_acc.clear()
 		hud_ui.clear_log()
 	world_on = false

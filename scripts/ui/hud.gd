@@ -57,6 +57,7 @@ func _ready() -> void:
 	%Xp.add_child(ticks)
 
 func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool) -> void:
+	_hp_lost(hp, max_hp)
 	%Health.max_value = max_hp
 	%Health.value = hp
 	%HealthText.text = "Здоровье %d / %d" % [int(ceil(hp)), int(max_hp)]
@@ -66,6 +67,40 @@ func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana
 	%Mana.max_value = max_mana
 	%Mana.value = mana
 	%Xp.value = xp_ratio * 100.0
+
+## Потеря здоровья видна сразу: полоска вспыхивает, а потерянный кусок светится и стекает (hp_flash — включить)
+var hp_flash := true
+var _hp_was := -1.0
+var _hp_ghost := 0.0   # докуда доходила полоска, доля
+var _hp_hold := 0.0
+var _hp_k := 0.0       # вспышка 1 → 0
+var _hp_cv: Control = null
+func _hp_lost(hp: float, max_hp: float) -> void:
+	var r := hp / maxf(1.0, max_hp)
+	if _hp_was >= 0.0 and r < _hp_was - 0.002 and hp_flash:
+		_hp_ghost = maxf(_hp_ghost, _hp_was)
+		_hp_hold = 0.5
+		_hp_k = 1.0
+	_hp_was = r
+
+func _hp_ghost_tick(delta: float) -> void:
+	if _hp_k <= 0.0 and _hp_ghost <= _hp_was:
+		return
+	if _hp_cv == null:
+		_hp_cv = Control.new()
+		_hp_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_hp_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hp_cv.draw.connect(func() -> void:
+			var s := _hp_cv.size
+			if _hp_ghost > _hp_was:
+				_hp_cv.draw_rect(Rect2(s.x * _hp_was, 0, s.x * (_hp_ghost - _hp_was), s.y), Color(1.0, 0.82, 0.6, 0.9))
+			_hp_cv.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.45 * _hp_k)))
+		%Health.add_child(_hp_cv)
+	_hp_k = maxf(0.0, _hp_k - delta * 3.0)
+	_hp_hold -= delta
+	if _hp_hold <= 0.0:
+		_hp_ghost = maxf(_hp_was, _hp_ghost - delta * 0.6)
+	_hp_cv.queue_redraw()
 
 func set_info(text: String) -> void:
 	%Info.text = text
@@ -81,12 +116,14 @@ func set_interact(text: String) -> void:
 
 ## ЛОГ слева внизу (узел %Log, VBoxContainer): видно log_lines строк, новая — снизу.
 ## Чем выше строка, тем прозрачнее; самая верхняя исчезает, когда приходит новая.
-## Строка ещё и гаснет сама через log_time секунд (0 — не гаснет). Шрифт/цвет — тема, вариант SmallLabel.
+## Новая строка показывает и прежние: гаснут все вместе через log_time секунд после последней (0 — не гаснут).
+## Шрифт/цвет — тема, вариант SmallLabel.
 var log_lines := 5
-var log_time := 8.0
+var log_time := 12.0
+var log_wrap := 2   ## на сколько строк экрана переносится длинное сообщение
 ## подложка строки лога (альфа 0 — без подложки)
 var log_bg := Color(0, 0, 0, 0)
-var _log_age: Array[float] = []
+var _log_quiet := 0.0   # сколько секунд нет новых сообщений
 
 func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 	var box := get_node_or_null("%Log") as VBoxContainer
@@ -98,7 +135,7 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 		if last != null and String(last.get_meta("mk", "")) == merge_key:
 			last.text = text
 			last.add_theme_color_override("font_color", col)
-			_log_age[_log_age.size() - 1] = 0.0
+			_log_quiet = 0.0
 			_log_fade()
 			return
 	for line in text.split("\n", false):
@@ -126,16 +163,23 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 			l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			l.add_theme_stylebox_override("normal", bg)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # длинная строка не залезает под хотбар (вся — в логе по Y)
+		# длинная строка не залезает под хотбар: переносится, а что не вошло — в логе по Y
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if log_wrap > 1 else TextServer.AUTOWRAP_OFF
+		l.max_lines_visible = log_wrap
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.custom_minimum_size.x = 1.0
 		box.add_child(l)
-		_log_age.append(0.0)
 	while box.get_child_count() > log_lines:
 		var old := box.get_child(0)
 		box.remove_child(old)
 		old.queue_free()
-		_log_age.pop_front()
+	_log_quiet = 0.0
 	_log_fade()
+
+# ключ последней строки: в неё ещё можно дописать (merge_key), пока под ней не появилась новая
+func log_last_key() -> String:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	return String(box.get_child(-1).get_meta("mk", "")) if box != null and box.get_child_count() > 0 else ""
 
 ## ВЕСЬ ЛОГ (клавиша Y): окно на месте лога, выше; колесо мыши над ним листает назад. Хранится log_history строк.
 @export_range(20, 1000, 10) var log_history := 300
@@ -204,11 +248,12 @@ func _log_full_add(line: String, col: Color) -> void:
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
 	_log_full_box.add_child(l)
 
-## лог не залезает под хотбар: правый край — левее хотбара; если места мало — лог поднимается над ним
+## лог не залезает под хотбар: правый край — левее хотбара; если места мало — лог поднимается над ним.
+## wall — левый край открытого окна, правее лог не идёт
 var _log_r0 := -1.0
 var _log_b0 := 0.0
 var _log_h0 := 0.0
-func log_avoid(hot: Rect2) -> void:
+func log_avoid(hot: Rect2, wall := INF) -> void:
 	var lg := get_node_or_null("%Log") as Control
 	if lg == null:
 		return
@@ -228,6 +273,7 @@ func log_avoid(hot: Rect2) -> void:
 	else:
 		lg.offset_right = _log_r0
 		lg.offset_bottom = minf(_log_b0, hot.position.y - size.y - 8.0)
+	lg.offset_right = minf(lg.offset_right, maxf(lg.offset_left + 220.0, wall - 12.0))
 	lg.offset_top = lg.offset_bottom - _log_h0
 
 func clear_log() -> void:
@@ -237,25 +283,45 @@ func clear_log() -> void:
 	for ch in box.get_children():
 		box.remove_child(ch)
 		ch.queue_free()
-	_log_age.clear()
 
 func _log_fade() -> void:
 	var box := get_node_or_null("%Log") as VBoxContainer
 	if box == null:
 		return
 	var n := box.get_child_count()
+	var k := clampf((log_time - _log_quiet) / 2.0, 0.0, 1.0) if log_time > 0.0 else 1.0   # последние две секунды — гаснут
 	for i in n:
 		var from_bottom := n - 1 - i
-		var a := 1.0 - float(from_bottom) / float(maxi(1, log_lines)) * 0.85   # снизу 1.0, сверху ~0.3
-		if log_time > 0.0 and i < _log_age.size():
-			a *= clampf((log_time - _log_age[i]) / 1.0, 0.0, 1.0)            # последняя секунда — гаснет
-		(box.get_child(i) as CanvasItem).modulate.a = a
+		var a := (1.0 - float(from_bottom) / float(maxi(1, log_lines)) * 0.4) * k   # снизу 1.0, сверху ~0.7
+		var l := box.get_child(i) as Control
+		if from_bottom > 0 and box.position.y + l.position.y < log_ceil + _needs_h():
+			a = 0.0   # выше — плашки оповещений: старые строки уступают им место
+		l.modulate.a = a
+
+## ниже этой высоты начинается место журнала: выше — плашки оповещений (0 — их нет)
+var log_ceil := 0.0
+func _needs_h() -> float:
+	return _nbox.get_combined_minimum_size().y + 16.0 if _nbox != null and _nbox.modulate.a > 0.01 and log_ceil > 0.0 else 0.0
+
+# верх самой высокой видимой строки
+func _log_y() -> float:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null or not box.visible:
+		return INF
+	for c: Control in box.get_children():
+		if c.modulate.a > 0.0:
+			return box.position.y + c.position.y
+	return INF
 
 func _process(delta: float) -> void:
-	if _log_age.is_empty():
+	_hp_ghost_tick(delta)
+	if _nbox != null:   # усталость и холод — над логом, сколько бы строк в нём ни было
+		var up := minf(-158.0, _log_y() - size.y - 8.0)
+		_nbox.offset_bottom = up
+		_nbox.offset_top = up - 72.0
+	if log_time <= 0.0 or _log_quiet > log_time:
 		return
-	for i in _log_age.size():
-		_log_age[i] += delta
+	_log_quiet += delta
 	_log_fade()
 
 ## задания надмира справа вверху, под картой (узел %Quests в hud.tscn; если его нет — создаётся)
@@ -367,6 +433,7 @@ func set_needs(items: Array) -> void:
 		_nbox.offset_top = -230.0
 		_nbox.offset_bottom = -158.0
 		_nbox.alignment = BoxContainer.ALIGNMENT_END
+		_nbox.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_nbox.add_theme_constant_override("separation", 4)
 		_nbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_nbox.modulate.a = 0.0

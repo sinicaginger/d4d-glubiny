@@ -306,7 +306,7 @@ func _explore_tick(delta: float) -> void:
 				_title("%s\nуровень %d–%d%s" % [z.title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
-					_gain_xp(wd.discover_xp * (1 + zi) * 2)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", z.title)
 			_cur_land = zi
 	if not surf_found.has("skyway") and _sw_on(player.global_position):
 		surf_found.append("skyway")
@@ -327,7 +327,7 @@ func _explore_tick(delta: float) -> void:
 			surf_found.append(b.id)
 			_title("Новые земли: %s" % b.title, 3.0)
 			if wd.discover_xp > 0:
-				_gain_xp(wd.discover_xp)
+				_gain_xp(wd.discover_xp, "biome", b.title)
 	_coast_tick()
 	# вышка: стоишь наверху — открывается округа
 	for mk: Dictionary in surf_marks:
@@ -342,7 +342,7 @@ func _explore_tick(delta: float) -> void:
 				_poi_opened(key)
 				_title("Смотровая вышка: округа на карте (M)", 3.0)
 				_news_mark("map")
-				_gain_xp(20)
+				_gain_xp(20, "tower")
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
 func _world_shrine(it: Dictionary) -> void:
@@ -1701,8 +1701,8 @@ func _tavern_action(i: int) -> void:
 			if bool(q.get("done", false)):
 				quests.erase(q)
 				sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-				_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
-				_gain_xp(int(q["xp"]))
+				_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
+				_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 				_own_quest_done(q)
 				_fill_board()
 	_quest_hud()
@@ -1873,10 +1873,10 @@ func _quest_action(what: String, i: int) -> void:
 						_mat_take(String(q["mat"]), int(q["need"]))
 					quests.erase(q)
 					sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-					_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+					_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
 					Audio.play("quest_turn_in")
 					_story_event(4)
-					_gain_xp(int(q["xp"]))
+					_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 					_own_quest_done(q)
 					quest_log.push_front({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q), "reward": _quest_reward_text(q)})
 					if quest_log.size() > 50:
@@ -2596,8 +2596,8 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 			return false
 		quests.erase(q)
 		sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-		_gain_xp(int(q["xp"]))
-		_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+		_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
+		_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
 		Audio.play("quest_turn_in")
 		_title(wd.elder_done.replace("{name}", String(surf_villages[vi]["name"])), 5.0)
 		_quest_hud()
@@ -2984,7 +2984,7 @@ func _story_check() -> void:
 	if s.reward_gold > 0 or s.reward_xp > 0:
 		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % s.reward_xp)] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
 	if s.reward_xp > 0:
-		_gain_xp(s.reward_xp)
+		_gain_xp(s.reward_xp, "story", _story_fmt(s.title), true)
 	story_i += 1
 	story_n = 0
 	if story_i >= _story().steps.size() and _story().done_text != "":

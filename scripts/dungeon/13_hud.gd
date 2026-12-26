@@ -40,18 +40,31 @@ func _draw_overlay() -> void:
 			var r := (hs["p"] as Control).get_global_rect()
 			hot_r = r if hot_r.size.x <= 0.0 else hot_r.merge(r)
 	if hud_ui != null and hud_ui.has_method("log_avoid"):
-		hud_ui.log_avoid(hot_r)
+		var wall := INF
+		if inv_root.visible:   # с открытым инвентарём — свой хотбар, и окна, что заходят на лог
+			hot_r = (inv_root.get_node("hotbar") as Control).get_global_rect()
+			for wn: String in ["eqwin", "win"]:
+				var wr := (inv_root.get_node(wn) as Control).get_global_rect()
+				if wr.end.y > s.y - 280.0:
+					wall = minf(wall, wr.position.x)
+		hud_ui.log_avoid(hot_r, wall)
+		hud_ui.hp_flash = CFG.hp_flash
+		hud_ui.log_lines = CFG.log_lines
+		hud_ui.log_time = CFG.log_time
+		hud_ui.log_wrap = CFG.log_wrap
+		hud_ui.log_bg = Color(0, 0, 0, CFG.log_bg)
 	if in_run:
 		_draw_hud(s)
 
 # обновляет узлы сцены scenes/ui/hud.tscn (полоски, надписи, босс)
 func _update_hud_ui() -> void:
-	var play := scr == "play"
+	# инвентарь не останавливает игру (inv_live) — полоски под ним живые, как и без него
+	var play := scr == "play" or (scr == "inv" and CFG.inv_live)
 	hud_ui.set_play_visible(play)
 	hud_ui.modulate.a = 0.0 if play and big_map and CFG.map_hide_hud else 1.0   # на большой карте — только карта
 	if play:
 		_place_tick()
-	if _ro_on():
+	if _ro_on() or scr == "inv":
 		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
 		return
@@ -78,7 +91,7 @@ func _update_hud_ui() -> void:
 	if String(w.get("type", "")) == "bow" and not w.has("noammo"):
 		wt = ("%s · " % wt if wt != "" else "") + "стрел: %d  ·  бомб: %d" % [_arrow_count(), _bomb_count()]
 	hud_ui.set_weapon(wt, RARITY_COLORS[int(w.get("rarity", 0))] if CFG.show_hotbar else Color(0.85, 0.8, 0.7), blocking)
-	hud_ui.set_interact(_interact_text(cur_interact) if not cur_interact.is_empty() else "")
+	hud_ui.set_interact(_interact_text(cur_interact) if not cur_interact.is_empty() and scr == "play" else "")
 	hud_ui.set_banner(banner_text, banner_t if scr == "play" else 0.0)   # под меню и инвентарём надпись не просвечивает
 	var fb := focus_t > 0.0 and not focus_enemy.is_empty() and float(focus_enemy["hp"]) > 0.0
 	if fb:
