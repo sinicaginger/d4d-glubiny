@@ -3021,6 +3021,11 @@ func _gfx_changed(key: String) -> void:
 	if key == "glow" or key == "":
 		Gfx.environment(env, null)
 		Gfx.environment(_surf_env, _surf_cattr)
+	if key == "rays" or key == "":
+		set("_dn_t", 0.0)   # силу лучей пересчитает смена суток
+		if not bool(Gfx.value("rays")):
+			call("_rays_set", 0.0, Color.WHITE, 1.0)
+			call("_rays_tick", 0.0)
 	if not surface:
 		return   # землю, деревья и облака учтёт сборка надмира
 	if key == "clouds" or key == "":
