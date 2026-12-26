@@ -1615,7 +1615,7 @@ func _orbit_camera(delta: float) -> void:
 	var sk := smoothstep(0.0, 1.0, sit_cam_k)
 	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
 	var hp := head.global_position + _rope_shift() + Vector3(0, CFG.tp_height, 0)
-	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k
+	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k + _fr_up * _crd().ride_cam
 	hp.y -= CFG.sneak_cam * sneak_k
 	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
@@ -1624,7 +1624,7 @@ func _orbit_camera(delta: float) -> void:
 	var locked := not lock_e.is_empty() and is_instance_valid(lock_e.get("node"))
 	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
-	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k
+	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k + _fr_up * _crd().ride_cam * 0.8
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
