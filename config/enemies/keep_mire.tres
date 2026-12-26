@@ -1,0 +1,168 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/enemy_brains/keep_mire.gd" id="3"]
+
+[sub_resource type="Resource" id="brain"]
+script = ExtResource("3")
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "тулово"
+kind = 2
+role = 0
+pos = Vector3(0, 0.02, -0.12)
+to = Vector3(0, 0.42, 0.0)
+thick = 0.3
+thick_end = 0.2
+color = 0
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "шея"
+kind = 2
+role = 0
+pos = Vector3(0, 0.4, 0)
+to = Vector3(0, 0.72, 0.06)
+thick = 0.19
+thick_end = 0.13
+color = 0
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "голова"
+kind = 1
+role = 2
+pos = Vector3(0, 0.8, 0.14)
+size = Vector3(0.2, 0.15, 0.34)
+color = 0
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "челюсть"
+kind = 1
+role = 2
+pos = Vector3(0, 0.73, 0.17)
+size = Vector3(0.15, 0.07, 0.28)
+color = 1
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "глаз"
+kind = 0
+role = 2
+pos = Vector3(0.075, 0.835, 0.22)
+size = Vector3(0.03, 0.03, 0.04)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "ус"
+kind = 2
+role = 1
+pos = Vector3(0.05, 0.74, 0.3)
+to = Vector3(0.12, 0.55, 0.36)
+thick = 0.018
+thick_end = 0.01
+color = 2
+mirror = true
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "гребень"
+kind = 0
+role = 1
+pos = Vector3(0, 0.62, -0.1)
+size = Vector3(0.025, 0.34, 0.12)
+color = 2
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "гребень на голове"
+kind = 0
+role = 2
+pos = Vector3(0, 0.9, 0.05)
+size = Vector3(0.025, 0.1, 0.18)
+color = 2
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "брюхо"
+kind = 0
+role = 1
+pos = Vector3(0, 0.3, 0.1)
+size = Vector3(0.13, 0.3, 0.05)
+color = 1
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "рука"
+kind = 2
+role = 4
+pos = Vector3(0.12, 0.42, 0.02)
+to = Vector3(0.26, 0.2, 0.16)
+thick = 0.06
+thick_end = 0.05
+color = 0
+mirror = true
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "перепонка"
+kind = 1
+role = 4
+pos = Vector3(0.28, 0.16, 0.2)
+size = Vector3(0.11, 0.05, 0.15)
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0.12, 0.42, 0.02)
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "хвост"
+kind = 2
+role = 6
+pos = Vector3(0, 0.08, -0.2)
+to = Vector3(0, 0.04, -0.6)
+thick = 0.18
+thick_end = 0.05
+color = 0
+
+[resource]
+script = ExtResource("1")
+id = "keep_mire"
+title = "Тинник"
+hp = 26.0
+damage = 7.0
+speed = 3.4
+reach = 2.1
+windup = 0.5
+xp = 16
+gold = 6
+ai = "melee"
+sight = 11.0
+dodge = 0.0
+poise = 0.3
+climb = 0.8
+opens_doors = false
+threat = 4
+tameable = true
+tame_likes = Array[String](["meat", "treat"])
+tame_help = 2
+tame_power = 0.35
+tame_fight = 0.4
+tame_size = 0.6
+model_body = Color(0.12, 0.2, 0.19, 1)
+model_belly = Color(0.42, 0.5, 0.38, 1)
+model_accent = Color(0.2, 0.34, 0.24, 1)
+model_eyes = Color(0.75, 1, 0.6, 1)
+model_height = 1.9
+model_voxels = 36
+eyes_glow = 3.0
+brain = SubResource("brain")
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11")])

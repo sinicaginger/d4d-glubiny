@@ -725,3 +725,14 @@ func _news_mark(_tab: String, _key := "", _sub := -1) -> void:
 
 func _cr_tramplers() -> PackedVector4Array:
 	return PackedVector4Array()  # → 12n_creatures.gd
+
+# замок с подземельем (12r_keep.gd)
+func _castle_form(p: Dictionary) -> CastleMesh:
+	return CastleMesh.build(p["def"], p["k"])
+
+func _kp_ripple(_p: Vector3) -> void:
+	pass
+
+# середина замка с подземельем, м; INF — его нет
+func _keep_spot() -> Vector3:
+	return Vector3.INF

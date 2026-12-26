@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="KeepDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/keep_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")

@@ -203,3 +203,30 @@ func chill_hero(amount: float) -> float:
 ## у каждого врага своя сторона: чтобы двое кружили в разные
 func id_side() -> bool:
 	return float(_e.get("slot", 1.0)) > 0.0
+
+# ───── ДЛЯ ВОДЯНЫХ (scripts/enemy_brains/keep_mire.gd) ─────
+
+## стоит ли эта точка в воде
+func wet(p: Vector3) -> bool:
+	return _d._in_water(_d._cell_of(p))
+
+## плыть к точке, не выходя на берег (и под водой, и на виду)
+func swim_to(point: Vector3, delta: float, speed := 1.0) -> void:
+	var was: Variant = _e.get("under", false)
+	_e["under"] = false
+	var p := position()
+	var mv := point - p
+	mv.y = 0.0
+	if mv.length() > 0.05:
+		mv = mv.normalized() * float(_e["speed"]) * speed * delta
+		_e["face"] = mv.normalized()
+		for v: Vector3 in [mv, Vector3(mv.x, 0, 0), Vector3(0, 0, mv.z)]:
+			if v != Vector3.ZERO and wet(p + v * 6.0) and _d._emove(_e, p, v) != p:
+				var q: Vector3 = _d._emove(_e, p, v)
+				(_e["node"] as Node3D).global_position = Vector3(q.x, p.y, q.z)
+				break
+	_e["under"] = was
+
+## круги на воде над тем, кто под водой
+func ripple() -> void:
+	_d._kp_ripple(position())
