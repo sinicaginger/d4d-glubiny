@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" path="res://sprites/ground/sand.png" id="4_sand"]
 [ext_resource type="Texture2D" path="res://sprites/ground/rock.png" id="5_rock"]
 [ext_resource type="Texture2D" path="res://sprites/ground/rock_n.png" id="6_rockn"]
-[ext_resource type="Resource" path="res://config/cliffs/01_granite.tres" id="cl"]
+[ext_resource type="Resource" path="res://config/cliffs/10_paint_facets.tres" id="cl"]
 
 [resource]
 script = ExtResource("1_def")
@@ -23,4 +23,3 @@ sand_tex = ExtResource("4_sand")
 rock_tex = ExtResource("5_rock")
 rock_normal = ExtResource("6_rockn")
 rock_look = ExtResource("cl")
-rock_voxels = true

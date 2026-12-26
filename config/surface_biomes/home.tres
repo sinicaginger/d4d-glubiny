@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3 uid="uid://ccnna1g2gq43m"]
 
-[ext_resource type="Resource" path="res://config/cliffs/08_moss_granite.tres" id="cl"]
+[ext_resource type="Resource" path="res://config/cliffs/11_paint_facets_moss.tres" id="cl"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 [ext_resource type="Texture2D" uid="uid://c8wj3x8y54ch1" path="res://sprites/ground/rock_n.png" id="1_dr85b"]
 [ext_resource type="Texture2D" uid="uid://cne3fw6cbwwts" path="res://sprites/real/bark.png" id="1_oklcj"]

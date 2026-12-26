@@ -218,6 +218,8 @@ extends Resource
 @export var cliff_tex: Texture2D                          ## своя текстура скал
 @export var cliff_normal: Texture2D
 @export_range(0.0, 100.0, 0.1) var cliff_size := 0.0       ## метров на картинку скал (0 — как в ground.tres)
+## рисунок на скалах этого биома крупнее или мельче, в обе стороны, × к rock_scale из ground.tres: 2 — вдвое крупнее, 0.5 — вдвое мельче
+@export_range(0.1, 10.0, 0.05) var cliff_scale := 1.0
 @export_range(0.1, 10.0, 0.05) var cliff_stretch := 1.0      ## вытянуть в высоту, × к общему из ground.tres: 2 — вдвое выше, 0.5 — вдвое ниже
 @export_range(-180.0, 180.0, 1.0) var cliff_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов (прибавляется к общему)
 @export var cliff_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину (прибавляется к общему)
