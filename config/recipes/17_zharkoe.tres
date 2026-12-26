@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/zharkoe.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Жаркое"
+description = "Мясо из пещер, корень издалека. Сил хватит на двоих."
+need_1 = "meat"
+count_1 = 2
+need_2 = "root"
+heal = 0.3
+carry = 15.0
+armor = 3.0
+minutes = 8.0
+icon = ExtResource("2")

@@ -311,7 +311,10 @@ func _campfire_rest() -> void:
 	if b.is_empty():
 		_sit_toggle()
 		return
-	for id: String in b:
+	_brew_do()
+
+func _brew_do() -> void:
+	for id: String in _brew_pick():
 		_mat_take(id, 1)
 	brew_t = _camp().brew_minutes * 60.0
 	need_warm = 100.0

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m_birds.gd"
+extends "res://scripts/dungeon/12m2_craft.gd"
 # ЗАГАДКИ: песня камней, каменные близнецы, каменные звери, каменная голова. Это находки (config/finds, FindDef.kind от FIND_RIDDLE):
 # значок, заметка, сундук и память о решённом у них общие с остальными (12e_finds.gd).
 # Ставятся самыми последними, со своим счётчиком случайностей и запоминаются в мире: всё, что стояло раньше, остаётся на местах.
@@ -25,14 +25,55 @@ func _riddles_place() -> void:
 		Loading.tick()
 		if d.kind < FIND_RIDDLE:
 			continue
-		var n := maxi(1, int(round(float(_ak(d.count)) * wd.finds_density)))
+		if d.count <= 0:
+			continue
+		# до 640 м — с площадью карты, дальше со стороной: на двух километрах их десятки, а не сотни, и загадки головы не повторяются
+		var many := float(_ak(d.count)) / _big_k()
+		var n := maxi(1, int(round(many * wd.finds_density)))
 		var id := d.resource_path.get_file()
 		for c: Vector2i in _ways_get("r:" + id, n, _riddle_fits.bind(d), func() -> Array: return _riddle_cells(d, n, id)):
 			_find_make(d, c)
 			cells.append(c)
 	if not cells.is_empty() and dry_map.size() == MAP_W * MAP_H:
 		_dry_patch(cells)
+	_riddle_hush()
 	print("Загадки: %d, %d мс" % [cells.size(), Time.get_ticks_msec() - t0])
+
+# у нерешённой загадки можно спокойно подумать: стаи рядом с ней не появляются (world.tres → riddle_calm). Решил — всё как везде
+var _riddle_quiet: Array = []
+
+func _riddle_hush() -> void:
+	for rec: Dictionary in _riddle_quiet:
+		if not _dry_quiet.any(func(o: Dictionary) -> bool: return is_same(o, rec)):
+			rec.erase("quiet")
+			for e: Dictionary in rec["live"]:
+				e.erase("calm")
+	_riddle_quiet.clear()
+	var r := _wdef().riddle_calm
+	var at := finds.filter(func(f: Dictionary) -> bool: return (f["def"] as FindDef).kind >= FIND_RIDDLE and not bool(f["done"]))
+	if r <= 0.0 or at.is_empty():
+		return
+	for q: Vector2i in _packs:
+		for rec: Dictionary in _packs[q]:
+			if rec.has("guard"):
+				continue
+			var p := Vector2((rec["at"] as Vector3).x, (rec["at"] as Vector3).z)
+			for f: Dictionary in at:
+				if p.distance_to(Vector2((f["pos"] as Vector3).x, (f["pos"] as Vector3).z)) < r:
+					rec["quiet"] = true
+					for e: Dictionary in rec["live"]:
+						e["calm"] = true
+					_riddle_quiet.append(rec)
+					break
+
+func _dry_hush(way: Array[Vector2i], r: float) -> void:
+	super(way, r)
+	_riddle_hush()
+
+func _find_solved(f: Dictionary) -> void:
+	super(f)
+	if (f["def"] as FindDef).kind >= FIND_RIDDLE:
+		_riddle_hush()
 
 func _riddle_cells(d: FindDef, n: int, id: String) -> Array:
 	var rng := RandomNumberGenerator.new()
@@ -46,9 +87,9 @@ func _riddle_cells(d: FindDef, n: int, id: String) -> Array:
 	var out: Array = []
 	for k in n:
 		Loading.tick()
-		for t in 1600:
+		for t in 9000:   # ровный круг нужного размера попадается один раз на сотни проб
 			var c := Vector2i(rng.randi_range(10, MAP_W - 11), rng.randi_range(10, MAP_H - 11))
-			if k == 0 and t < 700:   # первая — недалеко от старта, чтобы с загадками познакомиться сразу
+			if k == 0 and t < 3000:   # первая — недалеко от старта, чтобы с загадками познакомиться сразу
 				c = home + Vector2i((Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, RIDDLE_START) / CELL).round())
 			elif not ways.is_empty() and t < 900:
 				c = _way_cell(rng, ways)

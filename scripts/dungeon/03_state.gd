@@ -97,6 +97,7 @@ var combo_step := 0
 var combo_last := 0   # до какого времени (мс) следующий удар продолжает серию
 var lock_e: Dictionary = {}
 var lock_mark: Label3D
+var lock_line := TargetOutline.new()   # обводка захваченного врага
 var need_warm := 100.0   # тепло 0..100 (world «Усталость, холод и жара»)
 var need_cool := 100.0   # прохлада 0..100 (world «Усталость, холод и жара»)
 var need_rest := 100.0   # бодрость 0..100
@@ -104,6 +105,8 @@ var sneaking := false  # крадётся (клавиша key_sneak)
 var swimming := false         # герой плывёт
 var wall_on := false          # герой висит на стене
 var sneak_k := 0.0     # 0 — стоит, 1 — пригнулся (плавно)
+var guard_k := 0.0     # 0 — щит опущен, 1 — поднят перед собой (плавно, только для позы)
+var guard_low_k := 0.0 # то же для полуприседа со щитом (game_config shield_crouch)
 var _sneak_tog := false   # пригнулся одним нажатием (sneak_toggle)
 var sitting := false   # сидит на земле (X): отдых
 var sit_cam_k := 0.0      # 0..1: насколько камера перешла в вид «сидя»
