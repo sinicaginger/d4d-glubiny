@@ -4,11 +4,11 @@
 
 [resource]
 script = ExtResource("1")
-title = "Песчаный круг"
+title = "Круг Золотых Песков"
 biomes = Array[String](["desert"])
 mobs = Array[String](["beetle", "skeleton", "fire_el", "spider"])
 boss = "fire_el"
-boss_title = "Знойный дух"
+boss_title = "Сироккан, Принц Миражей"
 boss_scale = 2.8
 boss_hp = 10.0
 boss_dmg = 1.4

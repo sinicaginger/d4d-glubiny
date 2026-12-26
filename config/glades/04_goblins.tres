@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1")
-title = "Гоблинский выгон"
+title = "Изумрудный Выгон"
 often = 1.2
 from_level = 7
 mobs = Array[String](["archer", "guard", "thief"])
 boss = "ogre"
-boss_title = "Огр-загонщик"
+boss_title = "Гормунд, Погонщик Бурь"
 boss_scale = 1.6
 boss_hp = 3.0
 boss_dmg = 1.2

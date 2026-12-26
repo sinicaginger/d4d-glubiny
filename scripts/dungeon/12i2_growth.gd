@@ -217,12 +217,12 @@ func _ask_done(vi: int) -> void:
 	var gold := int(round(float(d.ask_gold) * k))
 	var xp := int(round(float(d.ask_xp) * k))
 	sv["gold"] = int(sv.get("gold", 0)) + gold
-	_log("Награда: %d зол., %d опыта" % [gold, xp], Color(1.0, 0.85, 0.3))
+	_log_reward("ask", _mat_title(String(ask["mat"])), "%d зол., %d опыта" % [gold, xp])
 	Audio.play("quest_turn_in")
 	_grow_add(vi, g, 1)
 	_ask_say(vi, d.ask_thanks)
 	if xp > 0:
-		_gain_xp(xp)
+		_gain_xp(xp, "ask", _mat_title(String(ask["mat"])), true)
 	_recalc()
 	_quest_hud()
 	_hero_save()

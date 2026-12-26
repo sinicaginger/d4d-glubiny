@@ -344,9 +344,21 @@ func _dlv_aim_all() -> void:
 	for q: Dictionary in quest_board + quests:
 		if String(q["kind"]) == "deliver":
 			_dlv_aim(q["cargo"])
+		elif String(q["kind"]) in ["clear", "delve", "free"]:   # место могли переименовать: в задании — нынешнее название
+			q["title"] = _quest_place(q)
 	for c: Dictionary in _cargos():
 		if _dlv_aim(c):
 			_log(_dlv().moved.replace("{to}", _dlv_place(c)), Color(1.0, 0.85, 0.6))
+
+# как сейчас зовут место из задания
+func _quest_place(q: Dictionary) -> String:
+	if String(q["kind"]) == "free":
+		for p: Dictionary in captured_places:
+			if String(p["key"]) == String(q["loc"]):
+				return (p["def"] as CapturedDef).title
+		return String(q["title"])
+	var l := _loc_def(String(q["loc"]))
+	return l.title if l != null else String(q["title"])
 
 # true — теперь это другое место
 func _dlv_aim(c: Dictionary) -> bool:
@@ -359,6 +371,8 @@ func _dlv_aim(c: Dictionary) -> bool:
 		return false
 	var same := all.filter(func(o: Dictionary) -> bool: return String(o["name"]) == String(c["name"]))
 	var was := _dlv_cell(c)
+	if same.is_empty():   # переименовали, а стоит там же — это то же место
+		same = all.filter(func(o: Dictionary) -> bool: return o["cell"] == was)
 	var best := {}
 	for o: Dictionary in (same if not same.is_empty() else all):
 		if best.is_empty() or Vector2((o["cell"] as Vector2i) - was).length() < Vector2((best["cell"] as Vector2i) - was).length():
@@ -931,7 +945,7 @@ func _cargo_deliver() -> void:
 	route_pts.clear()
 	dlv_n += 1
 	sv["gold"] = int(sv.get("gold", 0)) + pay.x
-	_log("Награда: %d зол., %d опыта" % [pay.x, pay.y], Color(1.0, 0.85, 0.3))
+	_log_reward("cargo", cd.title, "%d зол., %d опыта" % [pay.x, pay.y])
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
 		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
@@ -960,7 +974,7 @@ func _cargo_deliver() -> void:
 			_log("%s. %s" % [g.title, g.text], Color(0.75, 0.95, 1.0))
 	_story_event(11, String(c["id"]))
 	if pay.y > 0:
-		_gain_xp(pay.y)
+		_gain_xp(pay.y, "cargo", cd.title, true)
 	_cargo_fresh()
 	_hero_save()
 
@@ -1568,6 +1582,13 @@ func _cargo_mesh(cd: CargoDef) -> Node3D:
 		return root
 	var s := cd.size
 	var glow := maxf(cd.glow.r, maxf(cd.glow.g, cd.glow.b))
+	var body := IconVox.body(_cargo_icon(cd))   # та же модель, что на иконке посылки
+	if body != null:
+		var t := VoxThing.make(body, s, true, _vs_material(true))
+		if glow > 0.01:
+			t.set_instance_shader_parameter("glow", 1.5 * glow)
+		root.add_child(t)
+		return root
 	_mesh_box(root, Vector3(0, s.y * 0.5, 0), s, cd.color)
 	_mesh_box(root, Vector3(0, s.y * 0.96, 0), Vector3(s.x * 1.05, s.y * 0.12, s.z * 1.05), cd.color.darkened(0.2))
 	for x: float in [-0.28, 0.28]:

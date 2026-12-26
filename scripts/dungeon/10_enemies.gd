@@ -7,8 +7,8 @@ extends "res://scripts/dungeon/09_custom_level.gd"
 func _boss_name(bk: String) -> String:
 	if String(biome.get("boss", "")) == bk and String(biome.get("boss_name", "")) != "":
 		return String(biome["boss_name"])
-	return {"skelking": "Костяной король", "sporemother": "Матка-грибница", "sorrow": "Тоска Глубины",
-		"forgelord": "Владыка кузни", "abyss": "Владыка Бездны", "thornking": "Терновый король"}.get(bk, "Страж")
+	return {"skelking": "Морфеон, Спящий Король", "sporemother": "Споривелла, Матерь Сияния", "sorrow": "Талассия, Тоска Глубины",
+		"forgelord": "Вулкарис, Кователь Звёзд", "abyss": "Ноктеран, Владыка Бездны", "thornking": "Тернивэль, Король Терний"}.get(bk, "Страж")
 
 # Враги на этаже собираются «встречами»: у каждой комнаты бюджет угрозы (game_config → «Темп и враги»),
 # на него покупаются враги по их threat. Часть комнат тихие. У выхода один сильный враг, на последнем этаже босс.
@@ -760,10 +760,8 @@ func _kill_enemy(i: int) -> void:
 			ne["hp"] = float(ne["hp"]) * 0.35
 			ne["aggro"] = true
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
-	if CFG.log_kills and not e.has("small") and not lab:
-		_log("%s убит, +%d опыта" % [String(e["name"]), int(e["xp"])], Color(0.75, 0.9, 0.7))
 	if not lab:
-		_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())))
+		_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())), "foe", String(e["name"]), not CFG.log_kills)
 		_prog_kill(e)
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
@@ -806,7 +804,7 @@ func _on_boss_dead(pos: Vector3) -> void:
 		ac = _free_cell_near(ac)
 	_spawn_altar(ac, _roll_relic())
 	if run_floor >= last_floor:
-		_say("%s повержен!\nЛокация пройдена. Войди в портал — вернёшься в таверну с победой." % _boss_name(String(biome["boss"])), 6.0)
+		_say("Хозяин повержен: %s!\nЛокация пройдена. Войди в портал — вернёшься в таверну с победой." % _boss_name(String(biome["boss"])), 6.0)
 		var root := Node3D.new()
 		root.position = Vector3(pos.x, 0, pos.z)
 		world_root.add_child(root)
@@ -826,7 +824,7 @@ func _on_boss_dead(pos: Vector3) -> void:
 		root.add_child(_label3d("Портал на поверхность", Color(1.0, 0.9, 0.5), 1.8))
 		interacts.append({"kind": "exit", "pos": Vector3(pos.x, 0.5, pos.z), "node": root})
 	else:
-		_say("%s повержен!\nЛюк вниз открыт. Не забудь реликвию." % _boss_name(String(biome["boss"])), 5.0)
+		_say("Хозяин повержен: %s!\nЛюк вниз открыт. Не забудь реликвию." % _boss_name(String(biome["boss"])), 5.0)
 		var hc := _cell_of(pos)
 		if not _walk(hc):
 			hc = _free_cell_near(hc)
@@ -841,9 +839,56 @@ func _spore_cloud(pos: Vector3, rad: float, hurt_enemies: bool) -> void:
 		last_hit_by = "ядовитые споры"
 		_hurt_player(3.0 + float(floor_level), pos, {}, false)
 
-func _gain_xp(amount: int) -> void:
-	if level >= CFG.level_cap:
+const XP_FILE := "res://config/xp.tres"
+var _xp_def: XpDef = null
+var _xp_sum := {}   # строка журнала, в которую складывается одинаковое подряд: {kind, t, xp, names}
+
+func _xpd() -> XpDef:
+	if _xp_def == null:
+		_xp_def = load(XP_FILE) as XpDef if ResourceLoader.exists(XP_FILE) else null
+		if _xp_def == null:
+			_xp_def = XpDef.new()
+	return _xp_def
+
+# за что опыт, словами: kind — поле с текстом в config/xp.tres
+func _xp_why(kind: String, name_ := "") -> String:
+	return String(_xpd().get(kind)).format({"name": name_}) if kind in _xpd() else ""
+
+# «Доставлено: Мешок писем. Награда: …»
+func _log_reward(kind: String, name_: String, what: String) -> void:
+	var why := _xp_why(kind, name_) if _xpd().enabled else ""
+	_log((why + ". " if why != "" else "") + "Награда: " + what, Color(1.0, 0.85, 0.3))
+
+func _xp_log(amount: int, kind: String, name_: String) -> void:
+	var d := _xpd()
+	if not d.enabled or _xp_why(kind) == "":
 		return
+	var key := "xp:" + kind
+	if _xp_sum.get("key", "") != key or _t - float(_xp_sum["t"]) > d.sum_time or hud_ui == null or hud_ui.log_last_key() != key:
+		_xp_sum = {"key": key, "xp": 0, "names": {}}
+	_xp_sum["t"] = _t
+	_xp_sum["xp"] = int(_xp_sum["xp"]) + amount
+	var ns: Dictionary = _xp_sum["names"]
+	ns[name_] = int(ns.get(name_, 0)) + 1
+	var parts: Array[String] = []
+	var more := 0
+	for n: String in ns:
+		if parts.size() < d.names:
+			parts.append(n + (" ×%d" % ns[n] if int(ns[n]) > 1 else ""))
+		else:
+			more += int(ns[n])
+	var why := _xp_why(kind, ", ".join(PackedStringArray(parts)) + (" и ещё %d" % more if more > 0 else ""))
+	# выше последнего уровня опыта уже нет, а кто побеждён — видно
+	_log(d.line.format({"why": why, "xp": _xp_sum["xp"]}) if int(_xp_sum["xp"]) > 0 else why, Color(0.75, 0.9, 0.7), key)
+
+# опыт герою. kind, name_ — за что (config/xp.tres); told — о награде уже сказано своей строкой, в журнал не писать
+func _gain_xp(amount: int, kind := "", name_ := "", told := false) -> void:
+	if level >= CFG.level_cap:
+		if kind == "foe" and not told:
+			_xp_log(0, kind, name_)
+		return
+	if amount > 0 and not told:
+		_xp_log(amount, kind, name_)
 	xp += amount
 	var need := _xp_need()
 	while xp >= need and level < CFG.level_cap:
@@ -853,7 +898,8 @@ func _gain_xp(amount: int) -> void:
 		_recalc()
 		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
 		mana = max_mana
-		_say("Новый уровень: %d!\n+5 к здоровью, +3 к мане, +0.5 к урону" % level, 3.0)
+		var why := _xp_why(kind, name_)
+		_say("%s\n+5 к здоровью, +3 к мане, +0.5 к урону" % (_xpd().level_up.format({"level": level, "why": why}) if why != "" else "Новый уровень: %d" % level), 3.0)
 		Audio.play("level_up")
 		relic_flash = 0.6
 		need = _xp_need()
@@ -2002,6 +2048,7 @@ func _update_orbs(delta: float) -> void:
 	var n := int(S.get("orbs", 0))
 	while orb_nodes.size() < n:
 		var s := _sprite3d(_relic_tex("orbs"), 0.03, 0.0)
+		_item_look(s, _relic_tex("orbs"), _relic_icon("orbs"))
 		s.shaded = false
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		add_child(s)

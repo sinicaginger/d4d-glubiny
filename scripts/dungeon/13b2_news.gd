@@ -19,7 +19,7 @@ var _news_at := ""     # какая вкладка открыта
 var _news_tab := ""    # куда ведёт Tab
 var _news_tab_t := 0.0
 var _news_d: NewsDef
-var _news_md := 0
+var _news_md := {}
 var _news_hot_t := 0.0
 
 func _newsd() -> NewsDef:
@@ -82,6 +82,7 @@ func _news_tick(delta: float) -> void:
 	var on := scr == "play" and not big_map
 	if _news_box != null:
 		_news_box.visible = on
+	hud_ui.log_ceil = 0.0
 	if not on or _news_list.is_empty():
 		return
 	var d := _newsd()
@@ -113,6 +114,8 @@ func _news_tick(delta: float) -> void:
 	if d.place == 0:
 		var bars := hud_ui.get_node("%Bars") as Control
 		_news_box.position = Vector2(20.0, bars.position.y + bars.get_combined_minimum_size().y + 26.0 + 20.0 * float(stat_notes.size()))   # ниже строк «+6 к здоровью»
+		if not _news_list.is_empty():
+			hud_ui.log_ceil = _news_box.position.y + _news_box.size.y + 8.0   # журнал слева внизу до плашек не достаёт
 	else:
 		_news_box.position = hud_ui.size - _news_box.size - Vector2(20.0, 24.0)
 
@@ -148,7 +151,8 @@ func _news_hot(delta: float) -> void:
 	if _news_hot_t > 0.0 or not OS.has_feature("editor"):
 		return
 	_news_hot_t = 1.0
-	var md := FileAccess.get_modified_time(NEWS_FILE)
-	if _news_md != 0 and md != _news_md:
-		Game.reread(NEWS_FILE)
-	_news_md = md
+	for f: String in [NEWS_FILE, XP_FILE]:
+		var md := FileAccess.get_modified_time(f)
+		if _news_md.has(f) and md != _news_md[f]:
+			Game.reread(f)
+		_news_md[f] = md

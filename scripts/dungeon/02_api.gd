@@ -56,7 +56,7 @@ func _hit_door(c: Vector2i, power: int) -> bool:
 func _flash_enemy(e: Dictionary) -> void:
 	pass  # → 10_enemies.gd
 
-func _gain_xp(amount: int) -> void:
+func _gain_xp(_amount: int, _kind := "", _name := "", _told := false) -> void:
 	pass  # → 10_enemies.gd
 
 func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:

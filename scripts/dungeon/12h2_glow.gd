@@ -167,8 +167,18 @@ func _glow_dress(g: Dictionary) -> void:
 		old.queue_free()
 	var look: Node3D
 	g["mat"] = null
+	g["vox"] = null
+	var col: Color = g["col"]
+	var body := IconVox.body(IconVox.icon(["glowstick"], {"O": col, "L": col.lerp(Color.WHITE, 0.7)}, _tex("glowstick"), IconVox.redrawn(_tex("glowstick"))))
 	if gd.model != null:
 		look = gd.model.instantiate() as Node3D
+	elif body != null:   # та же палочка, что на иконке, но цвета брошенной
+		var t := VoxThing.make(body, Vector3(9.0, gd.length, 9.0), false, _vs_material(true))
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g["vox"] = t
+		look = Node3D.new()
+		look.scale = Vector3(gd.thickness / 0.03, 1.0, gd.thickness / 0.03)
+		look.add_child(t)
 	else:
 		look = Node3D.new()
 		var m := StandardMaterial3D.new()
@@ -235,6 +245,8 @@ func _glow_place(g: Dictionary) -> void:
 	(g["light"] as OmniLight3D).light_energy = gd.energy * k
 	(g["halo"] as Sprite3D).global_position = p + Vector3(0, 0.05, 0)
 	(g["halo"] as Sprite3D).modulate = Color(g["col"], k)
+	if g["vox"] != null:
+		(g["vox"] as VoxThing).set_instance_shader_parameter("glow", 1.7 * k)
 	if g["mat"] != null:
 		(g["mat"] as StandardMaterial3D).emission_energy_multiplier = 2.5 * k
 

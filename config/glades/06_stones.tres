@@ -4,14 +4,14 @@
 
 [resource]
 script = ExtResource("1")
-title = "Поляна живых камней"
+title = "Поляна Дышащих Камней"
 often = 0.8
 from_level = 10
 mobs = Array[String](["skeleton", "golem", "skeleton"])
 groups = Vector2i(3, 4)
 group_size = Vector2i(1, 3)
 boss = "golem"
-boss_title = "Каменный Дед"
+boss_title = "Орданис, Дыхание Гор"
 boss_scale = 2.0
 boss_hp = 3.0
 boss_dmg = 1.2

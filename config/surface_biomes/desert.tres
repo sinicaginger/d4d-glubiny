@@ -11,7 +11,7 @@
 [resource]
 script = ExtResource("1")
 id = "desert"
-title = "Пустыня"
+title = "Пески миражей"
 patches = true
 grass_color = Color(1, 0.82748926, 0.6039216, 1)
 beach_color = Color(0.94, 0.83, 0.56, 1)

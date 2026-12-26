@@ -3298,7 +3298,7 @@ const HOT_LOOK := ["cliff_look", "ground_stretch", "ground_turn", "ground_shift"
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
 	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed", "death_gold_loss", "death_lose_backpack",
-	"highway_title", "highway_text", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
+	"highway_title", "highway_text", "name_tower", "name_shrine", "name_ruin", "name_birds", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
 	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
 	"needs_enabled", "cold_rate", "cold_rate_dusk", "cloth_warm", "warm_day", "warm_fire", "warm_radius", "tired_minutes", "rest_sit", "needs_slow", "needs_stamina",
 	"heat_rate", "cool_rate", "umbrella_shade", "umbrella_auto", "shade_works", "warm_in_heat", "frost_rate", "plain_warm", "climate_damage", "climate_min_hp",
@@ -6063,7 +6063,7 @@ func _surf_wizard_tower() -> void:
 	l.position = Vector3(p.x, y + 1.0, p.z)
 	world_root.add_child(l)
 	_light_at(m + fw * 1.5 + Vector3(0, 2.5, 0), glow, 1.5, 6.0)
-	var lab := _label3d("Башня колдуна", Color(0.85, 0.6, 1.0), 0.0, 64)
+	var lab := _label3d(_final_loc().title, Color(0.85, 0.6, 1.0), 0.0, 64)
 	lab.position = m + fw * 0.8 + Vector3(0, 4.2, 0)
 	world_root.add_child(lab)
 	for dy in range(-3, 4):

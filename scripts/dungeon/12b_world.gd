@@ -306,7 +306,7 @@ func _explore_tick(delta: float) -> void:
 				_title("%s\nуровень %d–%d%s" % [z.title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
-					_gain_xp(wd.discover_xp * (1 + zi) * 2)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", z.title)
 			_cur_land = zi
 	if not surf_found.has("skyway") and _sw_on(player.global_position):
 		surf_found.append("skyway")
@@ -327,7 +327,7 @@ func _explore_tick(delta: float) -> void:
 			surf_found.append(b.id)
 			_title("Новые земли: %s" % b.title, 3.0)
 			if wd.discover_xp > 0:
-				_gain_xp(wd.discover_xp)
+				_gain_xp(wd.discover_xp, "biome", b.title)
 	_coast_tick()
 	# вышка: стоишь наверху — открывается округа
 	for mk: Dictionary in surf_marks:
@@ -340,9 +340,9 @@ func _explore_tick(delta: float) -> void:
 			var key := "tw" + _poi_key(tc)
 			if not poi_done.has(key):
 				_poi_opened(key)
-				_title("Смотровая вышка: округа на карте (M)", 3.0)
+				_title("%s: округа на карте (M)" % _wdef().name_tower, 3.0)
 				_news_mark("map")
-				_gain_xp(20)
+				_gain_xp(20, "tower")
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
 func _world_shrine(it: Dictionary) -> void:
@@ -959,6 +959,7 @@ func _surf_gather() -> void:
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
 	var all: Array = _materials().values()
+	var off_road: Array = []   # кому выпало место на дороге: [материал, точка, вариант, поворот]
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
 		if md.for_craft and not bool(call("_wild_food")):
 			continue
@@ -998,12 +999,62 @@ func _surf_gather() -> void:
 				if md.plant > 0:
 					p += Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
 					p.y = _surf_h(p)
-					_plant_spawn(md, p, rng, placed % 4)
+					var turn := float(rng.randi() % 4) * PI * 0.5
+					if _on_road(p, md.plant_size * 0.6):
+						off_road.append([md, p, placed % 4, turn])
+					else:
+						_plant_spawn(md, p, turn, placed % 4)
+				elif _on_road(p, 0.3):
+					off_road.append([md, p, 0, 0.0])
 				else:
 					p.y = _surf_h(p) + 0.3
 					_drop_item(p, _mat_item(md.id))
 				surf_props[cc] = "mat"
 				placed += 1
+	# с дороги — на ближайшую обочину. В самом конце и без rng: всё остальное лежит там же, где и раньше
+	for o: Array in off_road:
+		var md: MaterialDef = o[0]
+		var p := _road_aside(o[1], md.plant_size * 0.6 if md.plant > 0 else 0.3)
+		if p == Vector3.INF:
+			continue
+		surf_props[_cell_of(p)] = "mat"
+		if md.plant > 0:
+			_plant_spawn(md, p, o[3], o[2])
+		else:
+			_drop_item(p + Vector3(0, 0.3, 0), _mat_item(md.id))
+
+# дорога любого вида ближе r м, а также мостки и полотно хайвея у самой земли
+func _on_road(p: Vector3, r: float) -> bool:
+	if surf_rside.size() == surf_hn * surf_hn:
+		var i := clampi(int(p.x / HM_RES + 0.5), 0, surf_hn - 1)
+		var j := clampi(int(p.z / HM_RES + 0.5), 0, surf_hn - 1)
+		var most := 0
+		for q: int in [0, -1, 1, -surf_hn, surf_hn]:
+			most = maxi(most, surf_rside[clampi(j * surf_hn + i + q, 0, surf_rside.size() - 1)])
+		if most > 0 and float(most - 128) / 32.0 > -r:
+			return true
+	for b: PackedVector2Array in _foot_decks:
+		if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), b[0], b[1]).distance_to(Vector2(p.x, p.z)) < 0.8 + r:
+			return true
+	var y := float(call("_sw_y", p.x, p.z))
+	return y != -INF and y - _surf_h(p) < 2.5
+
+# ближайшее свободное место рядом с дорогой (INF — не нашлось)
+func _road_aside(p: Vector3, r: float) -> Vector3:
+	var c0 := _cell_of(p)
+	var a0 := float(absi(hash(c0)) % 360)
+	for ring in range(1, 17):
+		for k in 12:
+			var a := deg_to_rad(a0 + 30.0 * float(k))
+			var q := p + Vector3(cos(a), 0, sin(a)) * 0.6 * float(ring)
+			var c := _cell_of(q)
+			if c.x < 4 or c.y < 4 or c.x >= MAP_W - 4 or c.y >= MAP_H - 4 or (c != c0 and surf_props.has(c)):
+				continue
+			if not _walk(c) or _fh(c) < _wdef().water_level + 0.3 or absf(_fh(c) - _fh(c0)) > 1.5 or _on_road(q, r):
+				continue
+			q.y = _surf_h(q)
+			return q
+	return Vector3.INF
 
 # место под цветок: ни постройки, ни дерева, ни камня рядом (иначе цветок прячется внутри модели), и не у входов/мест на карте
 func _gather_free(c: Vector2i) -> bool:
@@ -1021,7 +1072,7 @@ func _gather_free(c: Vector2i) -> bool:
 
 # растение из кубиков (материал → «Растение»): собирается на E, после пещеры вырастает снова
 var _plant_meshes := {}
-func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, variant: int) -> void:
+func _plant_spawn(md: MaterialDef, p: Vector3, turn: float, variant: int) -> void:
 	var key := "%s#%d" % [md.id, variant]
 	if not _plant_meshes.has(key):
 		_plant_meshes[key] = _plant_mesh(md, key)
@@ -1031,7 +1082,7 @@ func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, varia
 	mi.mesh = _plant_meshes[key]
 	(_rl_items["plant|" + key]["sets"][0] as Array).append(mi)
 	mi.position = p
-	mi.rotation.y = float(rng.randi() % 4) * PI * 0.5
+	mi.rotation.y = turn
 	if md.for_craft:
 		mi.visibility_range_end = 90.0   # их много, а дальше такую мелочь не разглядеть
 	world_root.add_child(mi)
@@ -1701,8 +1752,8 @@ func _tavern_action(i: int) -> void:
 			if bool(q.get("done", false)):
 				quests.erase(q)
 				sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-				_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
-				_gain_xp(int(q["xp"]))
+				_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
+				_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 				_own_quest_done(q)
 				_fill_board()
 	_quest_hud()
@@ -1873,10 +1924,10 @@ func _quest_action(what: String, i: int) -> void:
 						_mat_take(String(q["mat"]), int(q["need"]))
 					quests.erase(q)
 					sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-					_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+					_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
 					Audio.play("quest_turn_in")
 					_story_event(4)
-					_gain_xp(int(q["xp"]))
+					_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 					_own_quest_done(q)
 					quest_log.push_front({"title": _quest_name(q), "giver": String(q.get("giver", "")), "desc": _quest_desc(q), "reward": _quest_reward_text(q)})
 					if quest_log.size() > 50:
@@ -2596,8 +2647,8 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 			return false
 		quests.erase(q)
 		sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-		_gain_xp(int(q["xp"]))
-		_log("Награда: %s" % _quest_reward_text(q), Color(1.0, 0.85, 0.3))
+		_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
+		_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
 		Audio.play("quest_turn_in")
 		_title(wd.elder_done.replace("{name}", String(surf_villages[vi]["name"])), 5.0)
 		_quest_hud()
@@ -2645,7 +2696,7 @@ func _field_boss_down(e: Dictionary) -> void:
 	_drop_gold(pos, 60 + floor_level * 25)
 	for k in 2:
 		_drop_item(pos + Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)), _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], 3))
-	var msg := "%s повержен!" % z.boss_title
+	var msg := "Хозяин повержен: %s!" % z.boss_title
 	if z.boss_shard:
 		_poi_opened("shard%d" % zi)
 	if z.boss_shard and _wdef().wizard_tower:   # башня выключена — печати открывать нечего
@@ -2984,7 +3035,7 @@ func _story_check() -> void:
 	if s.reward_gold > 0 or s.reward_xp > 0:
 		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % s.reward_xp)] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
 	if s.reward_xp > 0:
-		_gain_xp(s.reward_xp)
+		_gain_xp(s.reward_xp, "story", _story_fmt(s.title), true)
 	story_i += 1
 	story_n = 0
 	if story_i >= _story().steps.size() and _story().done_text != "":

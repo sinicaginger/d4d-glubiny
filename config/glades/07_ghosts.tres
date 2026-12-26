@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1")
-title = "Призрачный луг"
+title = "Луг Белых Теней"
 often = 0.9
 from_level = 12
 mobs = Array[String](["ghost", "wraith", "cultist"])
 boss = "necro"
-boss_title = "Пастух теней"
+boss_title = "Элегиар, Пастух Теней"
 boss_scale = 2.4
 boss_hp = 10.0
 boss_dmg = 1.5

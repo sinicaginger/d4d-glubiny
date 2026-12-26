@@ -867,7 +867,7 @@ func _cap_free(p: Dictionary) -> void:
 	if d.reward_gold > 0:
 		sv["gold"] = int(sv.get("gold", 0)) + d.reward_gold
 	if d.reward_xp > 0:
-		_gain_xp(d.reward_xp * maxi(1, int(p["lvl"])))
+		_gain_xp(d.reward_xp * maxi(1, int(p["lvl"])), "captured", d.title)
 	_cap_freed_now(p)
 	_story_event(12, _cap_id(p))
 	call("_quest_on_free", p)
@@ -1091,7 +1091,7 @@ func _quest_desc(q: Dictionary) -> String:
 	var d := _story()
 	var v := Vector2((q["cell"] as Vector2i) - village_cell)
 	var side: String = (call("_goal_sides") as Array)[posmod(int(round(v.angle() / (PI * 0.25))), 8)]
-	return (d.say_free if d != null else "{place}").format({"place": String(q["title"]).to_lower(), "side": side})
+	return (d.say_free if d != null else "{place}").format({"place": q["title"], "side": side})
 
 func _quest_card(q: Dictionary) -> Dictionary:
 	var c := super(q)

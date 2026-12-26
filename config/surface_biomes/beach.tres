@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1")
 id = "beach"
-title = "Побережье"
+title = "Жемчужный берег"
 grass_color = Color(0.93, 0.84, 0.62, 1)
 cliff_color = Color(0.7, 0.58, 0.43, 1)
 beach_color = Color(0.95, 0.86, 0.62, 1)

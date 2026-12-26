@@ -132,9 +132,6 @@ func _new_run(c: int) -> void:
 	orb_pos = Vector3.ZERO
 	_ro_start()
 	if hud_ui.has_method("clear_log"):
-		hud_ui.log_lines = CFG.log_lines
-		hud_ui.log_time = CFG.log_time
-		hud_ui.log_bg = Color(0, 0, 0, CFG.log_bg)
 		log_acc.clear()
 		hud_ui.clear_log()
 	world_on = false
@@ -670,6 +667,7 @@ func _spawn_altar(c: Vector2i, rid: String) -> void:
 	var glow: Color = theme["glow"]
 	_mesh_box(root, Vector3(0, 0.79, 0), Vector3(0.7, 0.02, 0.7), glow, 2.0)
 	var spr := _sprite3d(_relic_tex(rid), 0.035, 1.35)
+	_item_look(spr, _relic_tex(rid), _relic_icon(rid))
 	spr.shaded = false
 	root.add_child(spr)
 	var l := OmniLight3D.new()
@@ -761,6 +759,7 @@ func _spawn_event(c: Vector2i, kind: String) -> void:
 				hrn.rotation.z = 0.4 - 0.8 * k
 			var rid := _roll_relic()
 			var spr := _sprite3d(_relic_tex(rid), 0.035, 1.35)
+			_item_look(spr, _relic_tex(rid), _relic_icon(rid))
 			spr.shaded = false
 			root.add_child(spr)
 			it["relic"] = rid

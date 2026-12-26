@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_h6rs6")
 id = "tower"
-title = "Башня мастера"
+title = "Башня Облачного Мастера"
 description = "Уровни, сделанные вручную. Добавь свои сцены из levels/ в поле levels этой локации."
 floors = 1
 levels = Array[String](["res://levels/example_tower.tscn"])

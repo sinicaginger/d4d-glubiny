@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_j516p")
 id = "forest"
-title = "Тёмный лес"
-description = "Чаща, где не видно неба. Пауки, гоблины-лучники и Терновый король."
+title = "Лес Тёмных Грёз"
+description = "Чаща, где не видно неба. Пауки, гоблины-лучники и Король Терний."
 biome = "forest"
 tier = 1
 requires = Array[String](["crypt"])

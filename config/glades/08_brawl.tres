@@ -4,14 +4,14 @@
 
 [resource]
 script = ExtResource("1")
-title = "Поляна раздора"
+title = "Поляна Грозовых Сердец"
 often = 0.8
 from_level = 8
 mobs = Array[String](["ogre", "hound", "archer", "imp", "beetle"])
 groups = Vector2i(4, 6)
 group_size = Vector2i(1, 3)
 boss = "ogre"
-boss_title = "Большой Огр"
+boss_title = "Бронтар, Сын Грозы"
 boss_scale = 2.1
 boss_hp = 4.0
 boss_dmg = 1.4

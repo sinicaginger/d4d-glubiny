@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_7fjtd")
 id = "abyss"
-title = "Бездна"
+title = "Звёздная Бездна"
 wall_color = Color(0.26, 0.2, 0.34, 1)
 floor_color = Color(0.18, 0.14, 0.24, 1)
 light_color = Color(0.8, 0.45, 1, 1)
@@ -16,5 +16,5 @@ liquid_color = Color(0.1, 0.02, 0.15, 1)
 liquid = "пустота"
 mobs = Array[String](["wraith", "wraith", "cultist", "necro", "imp", "ghost", "golem", "beetle", "guard", "hound", "bloater"])
 boss = "abyss"
-boss_title = "Владыка Бездны"
+boss_title = "Ноктеран, Владыка Бездны"
 boss_hp = 420.0

@@ -29,7 +29,7 @@ const PAGES := [
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
-	["Звук и музыка", SOUND], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"],
+	["Звук и музыка", SOUND], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
@@ -75,14 +75,14 @@ const SWITCHES := [
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"],
 	["Дороги"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
 	["Мостки на тропах", W, "foot_bridges"], ["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"], ["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"],
-	["Экран"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
+	["Экран"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Полоска здоровья вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
 	["Карта"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
 ]
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Деревня", ["Деревни и люди"], ["res://config/villagers/", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
+	["Деревня", ["Деревни и люди"], [NAMES_PAGE, "res://config/villagers/", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
 	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
@@ -98,10 +98,27 @@ const TABS := [
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток", "Погода"], ["★ Небо и туман биомов", DAY, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
-	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
+	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"
+const NAMES_PAGE := "★ Названия мест"
+# страница «★ Названия мест»: [заголовок], дальше [файл или папка, поле, подпись]
+const NAMES := [
+	["Деревни"], ["res://config/delivery.tres", "home_name", "Родная деревня"], ["res://config/zones/", "village", "Первая деревня земли"], ["res://config/zones/", "more_villages", "Ещё деревни этой земли, по одной в строке"],
+	[W, "village_names", "Запасные: для больших карт, берутся по порядку"],
+	["Земли"], ["res://config/zones/", "title", "Земля"],
+	["Биомы"], [BIOMES, "title", "Биом"],
+	["Приюты"], ["res://config/shelters/", "title", "Приют"], ["res://config/shelters/", "keeper", "Кто там живёт"],
+	["Захваченные места"], ["res://config/captured/", "title", "Пока захвачено"], ["res://config/captured/", "free_title", "Когда свободно"],
+	["Поляны монстров"], ["res://config/glades/", "title", "Поляна"],
+	["Боссы"], ["res://config/zones/", "boss_title", "Хозяин земли"], ["res://config/glades/", "boss_title", "Хозяин поляны"], ["res://config/biomes/", "boss_title", "Хозяин пещеры"],
+	["Озёра"], ["res://config/oil_lakes/", "title", "Пока грязное"], ["res://config/oil_lakes/", "clean_title", "Когда отмыто"],
+	["Дороги"], [W, "highway_title", "Шоссе"], [SKYWAY, "title", "Хайвей на столбах"],
+	["Пещеры и башни"], ["res://config/locations/", "title", "Пещера или башня"],
+	["Находки и места на карте"], [W, "name_tower", "Смотровая вышка"], [W, "name_shrine", "Святилище"], [W, "name_ruin", "Руины"], [W, "name_birds", "Поляна топотунов"], ["res://config/finds/", "title", "Находка"],
+	["Имена жителей"], [W, "npc_names_f", "Женские"], [W, "npc_names_m", "Мужские"],
+]
 const ALL := "Всё"
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
@@ -158,7 +175,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabFriends.PAGE, "", "walk"]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabFriends.PAGE, "", "walk"], [NAMES_PAGE, "", "names"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -367,6 +384,8 @@ func fill() -> void:
 		_fill_sky()
 	elif t[2] == "walk":
 		LabFriends.fill(self, _rows)
+	elif t[2] == "names":
+		_fill_names()
 	elif dir:
 		if t[1] == BIOMES:
 			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
@@ -825,6 +844,18 @@ func _tex_note(path: String, pre: String) -> String:
 		if not own.is_empty():
 			return "Свои скалы у биомов: %s. Их меняй отдельно, в списке сверху." % ", ".join(own)
 	return ""
+
+# все названия мест одной страницей; файлов папки, где поле пустое, тут нет
+func _fill_names() -> void:
+	_head.text = "Название меняется везде: на карте, на указателях, в посылках. Взятые задания и посылки не теряются."
+	for s: Array in NAMES:
+		if s.size() == 1:
+			_rows.add_child(ui._label(s[0], 17))
+			continue
+		for pth: String in (Game._list_res(String(s[0]).trim_suffix("/")) if String(s[0]).ends_with("/") else [s[0]]):
+			var p := _prop(pth, s[1])
+			if not p.is_empty() and (String(s[0]) == pth or not val(pth, s[1]).is_empty() or pend.has(pth)):
+				_rows.add_child(_row(pth, p, s[2] if String(s[0]) == pth else "%s · %s" % [s[2], pth.get_file().get_basename()]))
 
 func _fill_files(dir: String) -> void:
 	var fs: Array[String] = Game._list_res(dir.trim_suffix("/"))
