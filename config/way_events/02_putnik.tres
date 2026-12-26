@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Путник в беде"
+kind = 1
+from = 120.0
+life = 150.0
+notes = Array[String](["Впереди кто-то зовёт на помощь!", "Крик впереди. Кого-то окружили."])
+hello = Array[String](["Думал, тут и останусь. Возьми, мне это уже не нести.", "Спасибо! Я же только грибов хотел набрать.", "Ты вовремя. Держи, и смотри по сторонам."])
+done = "Путник спасён"
+gold = 15
+xp = 30
+item_chance = 0.4
+tells = true
