@@ -13,6 +13,7 @@ const TRACK := 1.42
 const MOTO_BASE := 1.42
 const RIM: Array[float] = [0.0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05]   # углы лучей по ободу от «прямо вниз», рад
 const WHEEL_INERTIA := 1.6
+const WALL := 0.5        # большая машина держится за склон не круче 60°: дальше стена
 const RAY_UP := 0.45    # лучи начинаются настолько выше верхней точки хода
 
 var def: CarDef
@@ -56,6 +57,11 @@ var sail_high := 0.0      # высота над землёй или водой, 
 var steady := 0.0         # ещё столько секунд после посадки зонтик не даёт опрокинуться
 var float_y := 0.0        # на какой высоте держится на воде
 
+var half := Vector2(0.95, 1.95)   # половина ширины и длины вместе с колёсами
+var _big: BigCarDef      # машина с большими колёсами: держится склона
+var _form := ""          # по каким размерам собран корпус
+var _tilt_to := Vector3.UP # наклон земли под колёсами, сглаженный
+
 var boost := 1.0         # подарок механиков (12e3_tower_path.gd): во сколько раз быстрее обычного
 
 func setup(d: CarDef) -> void:
@@ -71,11 +77,21 @@ func setup(d: CarDef) -> void:
 		d.brake *= sz
 		d.hand_brake *= sz
 	def = d
+	_big = d as BigCarDef
+	var form := str([d.wheel_radius, _big.lift, _big.track_width, _big.wheel_base]) if _big != null else ""
+	var grown := not wheels.is_empty() and form != _form
+	_form = form
+	if not moto:
+		base = _big.wheel_base if _big != null else WHEELBASE
+		track = _big.track_width if _big != null else TRACK
+		half = Vector2((track + d.wheel_width) * 0.5, base * 0.5 + d.wheel_radius) if _big != null else Vector2(0.95, 1.95)
+	else:
+		half = Vector2(0.45, 1.15)
 	if wheels.is_empty():
 		cnt = 2 if moto else 4
 		_size = sz
-		base = WHEELBASE
-		track = 0.0 if moto else TRACK
+		if moto:
+			track = 0.0
 		for i in cnt:
 			var side := (-1.0 if i % 2 == 0 else 1.0) if not moto else 0.0
 			var front := i < cnt / 2
@@ -83,7 +99,7 @@ func setup(d: CarDef) -> void:
 				"ang": 0.0, "steer": 0.0, "on": false, "n": Vector3.UP, "load": 0.0, "dx": 0.0, "dy": 0.0, "slip": 0.0,
 				"at": Vector3.ZERO, "kind": "grass"})
 		_shapes()
-	elif sz != _size:
+	elif sz != _size or grown:
 		for ch in get_children():
 			if ch is CollisionShape3D:
 				remove_child(ch)
@@ -129,6 +145,9 @@ func _shapes() -> void:
 				pts.append(Vector3(x, q.y, q.x) * _size)
 		_shape(pts)
 		return
+	if _big != null:
+		_big_shapes()
+		return
 	# низ со срезанными носом и кормой (чтобы не цеплял подъём) и кабина
 	var lo := PackedVector3Array()
 	for x: float in [-0.76, 0.76]:
@@ -140,6 +159,29 @@ func _shapes() -> void:
 			hi.append(Vector3(x, q.y, q.x))
 	_shape(lo)
 	_shape(hi)
+
+# Большие колёса торчат за кузов со всех сторон, поэтому корпус начинается выше их осей: в подъём упираются они, а не он.
+func _big_shapes() -> void:
+	var h := def.wheel_radius + _big.lift
+	var zz := base * 0.5
+	# пояс вокруг колёс: спереди и сзади клином, чтобы ствол или камень соскользнул вбок, а не застрял между носом и колесом
+	var belt := PackedVector3Array()
+	for q: Vector3 in [Vector3(0.42, 0.12, zz + 0.62), Vector3(half.x - 0.05, 0.12, zz + 0.05), Vector3(0.42, -0.02, zz - 0.2)]:
+		for sx: float in [-1.0, 1.0]:
+			for sz: float in [-1.0, 1.0]:
+				belt.append(Vector3(q.x * sx, h + q.y, q.z * sz))
+				belt.append(Vector3(q.x * sx, h + 0.45, q.z * sz))
+	_shape(belt)
+	# [полуширина, [(z, y)…]]: нос, кабина с дугой, кузов
+	for q: Array in [
+			[0.40, [Vector2(-zz - 0.5, h + 0.2), Vector2(-zz - 0.45, h + 0.72), Vector2(-0.4, h - 0.1), Vector2(0.6, h - 0.1), Vector2(-0.4, h + 0.8)]],
+			[0.72, [Vector2(-0.55, h), Vector2(-0.55, h + 0.8), Vector2(0.3, h + 1.5), Vector2(0.55, h + 1.5), Vector2(0.6, h)]],
+			[0.84, [Vector2(0.55, h + 0.3), Vector2(0.55, h + 0.92), Vector2(zz + 0.7, h + 0.4), Vector2(zz + 0.7, h + 0.92)]]]:
+		var pts := PackedVector3Array()
+		for x: float in [-float(q[0]), float(q[0])]:
+			for v: Vector2 in q[1]:
+				pts.append(Vector3(x, v.y, v.x))
+		_shape(pts)
 
 func _shape(pts: PackedVector3Array) -> void:
 	var sh := ConvexPolygonShape3D.new()
@@ -261,6 +303,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 
 	# на колёсах днище и бампер скользят по земле, а не цепляются за каждый склон; лёжа — тормозят
 	physics_material_override.friction = 0.05 if up.y > 0.5 else 0.5
+	if _big != null and parked:
+		physics_material_override.friction = 1.0   # на стоянке не сползает и брюхом
 
 	# удар: скорость изменилась больше, чем могли колёса и тяжесть
 	if _fresh > 0:
@@ -402,6 +446,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var sf: Array = surface_at.call(bp, bn) if surface_at.is_valid() else [1.0, 1.0, "grass"]
 		w["kind"] = sf[2]
 		var mu := def.grip * def.climb * float(sf[0])
+		if _big != null:
+			mu *= smoothstep(WALL - 0.12, WALL + 0.06, maxf(bn.y, up.y))   # на стену не заезжает: туда — с верёвкой
 		_mu_now = lerpf(_mu_now, float(sf[0]), minf(1.0, dt * 8.0))
 		if water_at.is_valid():
 			wet = maxf(wet, float(water_at.call(bp)) - bp.y)
@@ -498,6 +544,9 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var want_w := clampf(-speed * tan(steer) / base, -most, most) if on_ground > 0 else 0.0
 		st.apply_torque(up * inertia.y * 14.0 * def.obey * (want_w - st.angular_velocity.dot(up)))
 
+	if _big != null:
+		_big_hold(st, xf, g, dt)
+
 	# воздух, вода, наклон в прыжке
 	var vel := st.linear_velocity
 	var fa := -vel * vel.length() * def.air_drag
@@ -510,3 +559,25 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if on_ground == 0 and def.air_control > 0.0 and not parked and st.get_contact_count() == 0:
 		st.apply_torque((xf.basis.x * -gas + fw * turn) * def.mass * 9.0 * def.air_control)
 	_f_prev = ftot / def.mass + st.total_gravity
+
+# Большая машина ложится вдоль склона, на котором стоит, а в прыжке — ровно; у земли её чуть прижимает,
+# чтобы на гребнях не взлетала.
+func _big_hold(st: PhysicsDirectBodyState3D, xf: Transform3D, g: float, dt: float) -> void:
+	var up := xf.basis.y
+	var to := Vector3.ZERO
+	for w: Dictionary in wheels:
+		if bool(w["on"]):
+			to += w["n"]
+	to = to.normalized() if on_ground > 0 else Vector3.UP
+	if to.y < WALL:   # прижалась к стене — не ложится на неё, а выравнивается
+		to = Vector3.UP
+	_tilt_to = _tilt_to.lerp(to, 1.0 - exp(-dt * (10.0 if on_ground > 0 else 2.0))).normalized()
+	var av := st.angular_velocity
+	av -= up * av.dot(up)   # руль не трогаем
+	var k := _big.hug * def.mass
+	var axis := up.cross(_tilt_to)
+	if up.dot(_tilt_to) < 0.0:
+		axis = axis.normalized() if axis.length() > 0.05 else xf.basis.z   # лежит на крыше: через бок
+	st.apply_torque((axis * 22.0 - av * 4.0) * k)
+	if on_ground >= 2 and _big.stick > 0.0 and _tilt_to.y > WALL and up.y > WALL:
+		st.apply_central_force(-_tilt_to * def.mass * g * _big.stick * clampf(absf(speed) / 8.0, 0.3, 1.0))
