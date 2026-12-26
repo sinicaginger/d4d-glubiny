@@ -12,9 +12,14 @@ var _wat_more: Array[WeakRef] = []   # другие материалы с это
 var _wat_rings := false
 var _wat_t := 0.0
 
+var _water_d: WaterDef   # держим в памяти, иначе файл читался бы с диска на каждый вызов
+
 func _water_def() -> WaterDef:
-	var d := load(WATER) as WaterDef if ResourceLoader.exists(WATER) else null
-	return d if d != null else WaterDef.new()
+	if _water_d == null:
+		_water_d = load(WATER) as WaterDef if ResourceLoader.exists(WATER) else null
+		if _water_d == null:
+			_water_d = WaterDef.new()
+	return _water_d
 
 # одна вода на весь мир; зовётся, когда рельеф уже готов
 func _water_mat() -> Material:
