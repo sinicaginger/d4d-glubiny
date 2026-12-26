@@ -88,7 +88,7 @@ extends Node3D
 @export_subgroup("")
 @export_range(0.0, 0.6, 0.01) var lotus_height := 0.12  ## медитирует: высота таза, м
 @export_range(-0.5, 0.5, 0.01) var lotus_lean := 0.04   ## и наклон спины вперёд
-@export_range(0.0, 2.5, 0.05) var lotus_arm := 0.55     ## руки вперёд, на колени, рад
+@export_range(0.0, 0.3, 0.01) var lotus_hand := 0.08    ## кисти над коленями, м
 @export_range(0.5, 10.0, 0.1) var sit_speed := 3.0      ## как быстро садится и встаёт
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
@@ -652,14 +652,17 @@ func _pose_sit(k: float) -> void:
 			continue
 		var ag := _gp(arm)
 		var aside := 1.0 if skel.get_bone_global_rest(arm).origin.x > 0.0 else -1.0
+		if lotus and int(_b["forearm_" + sd]) >= 0:   # кисть на своём колене
+			for leg: Dictionary in _legs:
+				if skel.get_bone_global_rest(int(leg["foot"])).origin.x * aside > 0.0:
+					var hand := _gp(int(leg["shin"])).origin + Vector3(0, lotus_hand / sc, 0)
+					_reach_arm(arm, int(_b["forearm_" + sd]), skel.get_bone_global_rest(arm), skel.get_bone_global_rest(int(_b["forearm_" + sd])),
+						(ag.origin + Vector3(aside * 0.1, -0.5, 0) / sc).lerp(hand, k))
+			continue
 		var lft := (aside > 0.0) == front_z
 		var af: float = sit_arm_l_fwd if lft else sit_arm_r_fwd
 		var asd: float = sit_arm_l_side if lft else sit_arm_r_side
 		var ab: float = sit_arm_l_bend if lft else sit_arm_r_bend
-		if lotus:
-			af = lotus_arm
-			asd = 0.32
-			ab = 0.35
 		ag.basis = Basis(Vector3(0, 0, 1), asd * aside * k) * Basis(Vector3.RIGHT, -af * sgn * k) * ag.basis
 		_set_g(arm, ag)
 		var fa: int = _b["forearm_" + sd]
