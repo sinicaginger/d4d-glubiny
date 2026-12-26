@@ -14,7 +14,9 @@ extends Resource
 @export var base_mana := 40.0                    ## запас маны на старте
 @export var mana_regen := 3.0                    ## маны возвращается в секунду
 @export var start_gold := 40                     ## золота на старте
-@export var start_arrows := 30                    ## стрел в колчане у лучника/на старте с луком
+@export var classes_on := false                                ## классы героя: выбор при создании, свои вещи и бонусы. Без галочки все начинают одинаково (hero_start)
+@export var hero_start: HeroClassDef                           ## с чем начинают все, когда классы выключены: config/hero_start.tres
+@export var start_arrows := 30                    ## стрел на старте, если есть лук
 
 @export_subgroup("Опыт и уровни")
 ## Развитие (окно K): очки, характеристики, умения, бестиарий — в config/progress.tres

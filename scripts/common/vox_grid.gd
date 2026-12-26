@@ -158,8 +158,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, dd: Vector3, n: Vector3, ca: Colo
 ## ground — сетка стоит на земле: что ниже земли (y < 0) не рисуется (камни, растения)
 ## Грани одного цвета в одной плоскости сливаются в один прямоугольник (без двойных рёбер и швов),
 ## каждая грань — одного цвета (без градиента по кубику).
-## twin — приложить двойника для теней (см. shade_twin)
-func mesh(cols: Array, mat: Material, shade := 0.12, ground := true, twin := false) -> ArrayMesh:
+## twin — приложить двойника для теней (см. shade_twin); body — это кусок персонажа, ему может понадобиться обводка (см. CharInk)
+func mesh(cols: Array, mat: Material, shade := 0.12, ground := true, twin := false, body := false) -> ArrayMesh:
 	var half := float(w) * 0.5
 	var cc := {}
 	for q in fill:
@@ -172,7 +172,7 @@ func mesh(cols: Array, mat: Material, shade := 0.12, ground := true, twin := fal
 			iz >>= 1
 		cc[q] = _shade(cols[mini(g[q], cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, g[q], shade)
 	var o := Vector3(-half * s, -below, -half * s)
-	var m := greedy(g, fill, w, h, s, o, cc, ground, mat, 0.08, 0.05, 0.35, root)
+	var m := greedy(g, fill, w, h, s, o, cc, ground, mat, 0.08, 0.05, 0.35, root, body)
 	if twin:
 		shade_twin(m, g, fill, w, h, s, o, ground, mat, root)
 	return m
@@ -186,7 +186,7 @@ static func shade_twin(m: ArrayMesh, gr: PackedByteArray, fl: PackedInt32Array, 
 ## under — на сколько ниже земли ещё рисовать грани (корень камня).
 ## cc: номер клетки → цвет кубика. Верх светлее на top_l, низ темнее на bot_d, бока темнее на side_d
 static func greedy(gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s: float, origin: Vector3, cc: Dictionary,
-		ground := false, mat: Material = null, top_l := 0.08, side_d := 0.05, bot_d := 0.35, under := 0.0) -> ArrayMesh:
+		ground := false, mat: Material = null, top_l := 0.08, side_d := 0.05, bot_d := 0.35, under := 0.0, body := false) -> ArrayMesh:
 	var sy := w * w
 	var sl: Array = [{}, {}, {}, {}, {}, {}]   # направление → слой → {Vector2i(u, v): цвет (rgba32)}
 	var colmap := {}
@@ -285,6 +285,8 @@ static func greedy(gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if body:
+		CharInk.keep(am, arr)
 	if mat != null:
 		am.surface_set_material(0, mat)
 	return am

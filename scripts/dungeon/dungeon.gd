@@ -115,7 +115,7 @@ func _go_pause() -> void:
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
 	pause_ui.can_save(world_on and CFG.save_button)
-	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
+	pause_ui.open("%s · %s · этаж %d/%d" % [_hero_title(), loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -297,7 +297,7 @@ func _input(event: InputEvent) -> void:
 	elif k == _key_code(CFG.key_torch) and world_on:
 		_place_light("torch")
 	elif k == _key_code(CFG.key_fire) and world_on:
-		_place_light("fire")
+		_fire_key()
 	elif k == _key_code(CFG.key_tent) and world_on:
 		_tent_key()
 	elif k == _key_code(_cleaner().key) and _cleaner().enabled and world_on:
@@ -806,6 +806,7 @@ func _process(_d: float) -> void:
 	_q = _pf("объёмные спрайты", _q)
 	_mob3d_update(_d)
 	_lock_outline_tick()
+	_ink_tick(_d)
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
 	if scr == "play" or scr == "pause" or scr == "lab" or (scr == "inv" and CFG.inv_live):
