@@ -65,6 +65,8 @@ func _update_hud_ui() -> void:
 		var tn: Array = TIMED_NAMES.get(key, [key, Color.WHITE])
 		eff.append("%s  %d с" % [tn[0], int(ceil(float(timed[key])))])
 	hud_ui.set_effects(eff)
+	if hud_ui.has_method("show_portrait"):
+		hud_ui.show_portrait(CFG.hero_portrait)
 	var w := _weapon()
 	# название оружия — только с хотбаром; без него внизу лишь счётчик стрел у лука
 	var wt := _iname(w) if CFG.show_hotbar else ""

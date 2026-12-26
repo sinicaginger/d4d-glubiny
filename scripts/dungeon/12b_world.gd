@@ -1450,7 +1450,7 @@ var _hp_want := false
 var _hp_vp: SubViewport = null
 var _hp_dirty := true
 func _hero_portrait_tick() -> void:
-	if not _hp_want or not _hp_dirty or tp_root == null or not is_instance_valid(tp_root):
+	if not CFG.hero_portrait or not _hp_want or not _hp_dirty or tp_root == null or not is_instance_valid(tp_root):
 		return
 	var m := tp_root.get_node_or_null("Model") as Node3D
 	if m == null or not m.has_method("drive"):
