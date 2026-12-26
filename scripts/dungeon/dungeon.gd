@@ -929,6 +929,11 @@ func _swim_drown() -> void:
 		stamina = MAX_STAMINA * 0.3
 		_log("Не хватило сил плыть — тебя вынесло на берег", Color(0.7, 0.85, 1.0))
 
+# на сколько метров поднимает прыжок: пешком или верхом (у каждой птицы свой)
+func _jump_rise(mounted: bool) -> float:
+	var v := CFG.jump_velocity * (_wdef().mount_jump * _mount_k(1) if mounted else 1.0)
+	return v * v / (2.0 * maxf(1.0, CFG.gravity))
+
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if driving:
 		_car_drive(delta)
@@ -1045,8 +1050,9 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if player.is_on_floor() and not was_floor and not climbing:
 		var drop := fall_peak - player.global_position.y
 		var pc2 := _cell_of(player.global_position)
-		if drop > CFG.fall_safe_height and not (CFG.water_breaks_fall and _in_water(pc2)) and not (CFG.test_on and CFG.god_no_fall):
-			var dmg := (drop - CFG.fall_safe_height) * CFG.fall_damage_per_m
+		var safe := maxf(CFG.fall_safe_height, _jump_rise(false) + 0.4) + (_jump_rise(true) if riding else 0.0)   # свой прыжок не ранит никогда
+		if drop > safe and not (CFG.water_breaks_fall and _in_water(pc2)) and not (CFG.test_on and CFG.god_no_fall):
+			var dmg := (drop - safe) * CFG.fall_damage_per_m
 			shake = maxf(shake, 0.5)
 			last_hit_by = "падение с высоты %d м" % int(round(drop))
 			_burst(player.global_position + Vector3(0, -0.8, 0), Color(0.5, 0.45, 0.4), 10, 3.0)
