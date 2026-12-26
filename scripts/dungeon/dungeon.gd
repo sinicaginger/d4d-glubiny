@@ -28,7 +28,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -48,10 +48,12 @@ func _set_scr(s: String) -> void:
 		(get("prog_ui") as Control).hide()
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
+	if s != "album" and album_ui != null:
+		album_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -156,6 +158,12 @@ func _input(event: InputEvent) -> void:
 			_close_prog()
 			get_viewport().set_input_as_handled()
 		return
+	if scr == "album":
+		# пока пишут имя, буквы — ему
+		if k == KEY_ESCAPE or (k == _key_code(_crd().key_album) and not get_viewport().gui_get_focus_owner() is LineEdit):
+			_close_album()
+			get_viewport().set_input_as_handled()
+		return
 	if scr == "tavern":
 		if k == KEY_ESCAPE or k == KEY_E:
 			_close_tavern()
@@ -188,6 +196,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _skill_key(k) != "" and _skill_use(_skill_key(k)):
 		get_viewport().set_input_as_handled()   # умение выучено — клавиша его (иначе — как раньше: Q бросить, R перезапуск)
+	elif _cr_key(k):
+		get_viewport().set_input_as_handled()   # угощение и альбом существ
 	elif k == KEY_ESCAPE:
 		_go_pause()
 		get_viewport().set_input_as_handled()
@@ -250,6 +260,8 @@ func _input(event: InputEvent) -> void:
 			_tap_t[k] = now
 	elif k == _key_code(CFG.key_sit) and CFG.sit_enabled:
 		_sit_toggle()
+	elif k == _key_code(_dlv().key_next):
+		_cargo_next()
 	elif k == _key_code(_dlv().key_drop):
 		_cargo_put()
 	elif k == _key_code(CFG.key_sneak) and CFG.sneak_on and CFG.sneak_toggle and not event.is_echo():

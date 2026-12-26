@@ -27,3 +27,4 @@ model_accent = Color(0.02, 0.018, 0.018, 1)
 model_eyes = Color(1, 0.72, 0.2, 1)
 model_height = 1.6
 model_bulk = 0.9
+tameable = false

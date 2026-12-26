@@ -18,3 +18,7 @@ skill = "blink"
 skill_cooldown = Vector2(4, 6)
 threat = 3
 ghostly = true
+tame_help = 6
+tame_power = 0.4
+tame_fight = 0.4
+tame_element = 2

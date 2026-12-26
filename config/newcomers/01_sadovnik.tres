@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "gardener"
+title_m = "садовник"
+title_f = "садовница"
+hello = "Земля тут добрая. Её просто давно никто не спрашивал."
+more_words = Array[String](["Семена принесёшь, посажу. Не принесёшь, посажу что найду."])
+shirt = Color(0.36, 0.52, 0.3, 1)

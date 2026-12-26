@@ -16,3 +16,7 @@ gold = 4
 ai = "swarm"
 skill = "blink"
 pack_size = Vector2i(2, 3)
+tame_help = 7
+tame_power = 0.25
+tame_fight = 0.35
+tame_element = 1
