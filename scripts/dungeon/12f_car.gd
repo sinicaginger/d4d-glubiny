@@ -120,7 +120,7 @@ func _car_spawn() -> void:
 	_car_snd = null
 	_car_skid = null
 	_car_it = {}
-	if not _car_def().enabled or Game.menu_bg or try_biome != null:
+	if not _car_def().enabled or Game.nature_only() or try_biome != null:
 		return
 	if not _car_known:
 		_car_at = _car_place_near(start_cell)

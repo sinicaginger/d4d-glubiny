@@ -8,7 +8,7 @@ const HZ_STEP := 8.0        # м между точками
 var _hz_mat: ShaderMaterial
 
 func _horizon_build() -> void:
-	if not _wdef().horizon or Game.menu_bg or try_biome != null or surf_hn < 2:
+	if not _wdef().horizon or Game.nature_only() or try_biome != null or surf_hn < 2:
 		return
 	var wd := _wdef()
 	var bs := _surf_biomes()
@@ -83,7 +83,7 @@ func _horizon_build() -> void:
 # дымка для земли и дали — из окружения. Зовётся вместе с _water_fog, 5 раз в секунду
 func _horizon_fog(e: Environment) -> void:
 	var wd := _wdef()
-	var on := wd.horizon and not Game.menu_bg and try_biome == null
+	var on := wd.horizon and not Game.nature_only() and try_biome == null
 	var c := e.fog_light_color.srgb_to_linear() * e.fog_light_energy
 	RenderingServer.global_shader_parameter_set("far_fog", Vector4(e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_density if e.fog_enabled else 0.0))
 	RenderingServer.global_shader_parameter_set("far_col", Vector4(c.r, c.g, c.b, wd.horizon_clear if on else 0.0))

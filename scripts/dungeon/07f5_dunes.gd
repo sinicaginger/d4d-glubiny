@@ -12,7 +12,7 @@ const DUNE_DRY := 3.0         # на столько выше воды дюны �
 # сколько дюн в клетке (0..1), сглажено: у края биома, у воды и у скал они сходят на нет. Пусто — дюн нигде нет
 func _dunes_prep(rock: PackedFloat32Array) -> Dictionary:
 	var bs := _surf_biomes()
-	if Game.menu_bg or not bs.any(func(b: SurfaceBiomeDef) -> bool: return b.dune_height > 0.0):
+	if Game.nature_only() or not bs.any(func(b: SurfaceBiomeDef) -> bool: return b.dune_height > 0.0):
 		return {}
 	var wl := _wdef().water_level
 	var fh := floor_h

@@ -10,7 +10,7 @@ const COAST_FAR := 1.0e6    # клетка далеко от берега
 var _coast_k := 1.0         # на маленьких картах полосы у́же
 
 func _coast_on() -> bool:
-	return _wdef().ocean and not Game.menu_bg and try_biome == null
+	return _wdef().ocean and not Game.nature_only() and try_biome == null
 
 # биом берега; null — океана нет или биом выключен, тогда к воде выходит обычная земля
 func _coast_biome() -> SurfaceBiomeDef:
