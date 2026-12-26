@@ -348,7 +348,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_lock_toggle()
 			return
 		if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN) and big_map:
-			# большая карта: колесо — приблизить / отдалить
+			# большая карта: колесо — приблизить / отдалить (game_config map_zoom)
+			if not CFG.map_zoom:
+				return
 			var whole := float(maxi(MAP_W, MAP_H))
 			var k := CFG.map_zoom_step if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / CFG.map_zoom_step
 			var v := clampf(float(get("_map_view")) * k, float(CFG.map_zoom_min), whole)
