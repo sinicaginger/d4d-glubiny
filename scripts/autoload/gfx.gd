@@ -375,6 +375,9 @@ var _st_heavy := 0.0       # сколько было на экране, когд
 var _st_look := Vector3.ZERO
 var _st_turn := 0.0        # сколько секунд назад камера поворачивалась
 
+var _hz := 60.0            # частота экрана
+var _hz_at := 0
+
 const STEADY_WAIT := 5.0
 
 func _steady_reset() -> void:
@@ -396,7 +399,11 @@ func _steady_clear() -> void:
 	_st_gpu = 0.0
 
 func _steady_need() -> float:
-	var hz := DisplayServer.screen_get_refresh_rate()
+	var now := Time.get_ticks_msec()
+	if now > _hz_at:   # спрашивать систему каждый кадр незачем
+		_hz_at = now + 2000
+		_hz = DisplayServer.screen_get_refresh_rate()
+	var hz := _hz
 	var goal := minf(60.0, hz if hz > 1.0 else 60.0)
 	if int(value("fps")) > 0:
 		goal = minf(goal, float(value("fps")))
@@ -412,7 +419,7 @@ func _steady_tick(delta: float) -> void:
 	if not bool(value("steady")):
 		return
 	var root := get_tree().root
-	if _hold != null or root.disable_3d or not root.has_focus() or ms > steady_skip:
+	if _hold != null or root.disable_3d or get_tree().paused or not root.has_focus() or ms > steady_skip:
 		_steady_clear()    # пауза, загрузка, окно не на виду: такой замер ничего не говорит
 		return
 	var cam := root.get_camera_3d()

@@ -12,8 +12,7 @@ func _ready() -> void:
 	if ResourceLoader.exists(SPR + "slime.png"):
 		tex_slime = load(SPR + "slime.png")
 	_init_scene()
-	if Game.menu_slow:
-		await get_tree().process_frame
+	await call("_breath")
 	# на наклоне лестничного марша вверх и вниз одна скорость (без этого вверх медленнее)
 	player.floor_constant_speed = true
 	player.floor_max_angle = maxf(player.floor_max_angle, deg_to_rad(46.0))
@@ -26,8 +25,7 @@ func _ready() -> void:
 			_gfx_late = true   # мир за меню ещё строится: учесть, когда будет готов
 		else:
 			call("_gfx_changed", key))
-	if Game.menu_slow:
-		await get_tree().process_frame
+	await call("_breath")
 	await _new_run(Game.run_cls)
 	if Game.menu_bg:
 		if _gfx_late:
