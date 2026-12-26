@@ -102,6 +102,7 @@ var need_warm := 100.0   # тепло 0..100 (world «Усталость, хол
 var need_cool := 100.0   # прохлада 0..100 (world «Усталость, холод и жара»)
 var need_rest := 100.0   # бодрость 0..100
 var sneaking := false  # крадётся (клавиша key_sneak)
+var run_now := false   # бежит (Shift)
 var swimming := false         # герой плывёт
 var wall_on := false          # герой висит на стене
 var sneak_k := 0.0     # 0 — стоит, 1 — пригнулся (плавно)
@@ -169,6 +170,8 @@ var slot_w: Dictionary = {}
 var shop_panel: Control
 var shop_slots: Array[Dictionary] = []
 var held_icon: TextureRect
+var _relic_cv: Control            # реликвии на экране: отдельный слой, чтобы иконки уменьшались сглаженно
+var _relic_pics: Array = []       # [картинка, место], наполняет _draw_hud
 var relic_box: HFlowContainer
 var relic_lbl: Label
 var stats_grid: GridContainer

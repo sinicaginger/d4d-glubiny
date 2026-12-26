@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12h_rope.gd"
+extends "res://scripts/dungeon/12h2_glow.gd"
 # ПРИЮТЫ И МЕСТА ПО ДОРОГЕ: куда надо дойти и что попадается в стороне от пути.
 # Приют — домик с мачтой между деревнями. Для доставки он такая же почта (_posts), только vi = SHELTER_VI + номер.
 # Донесли первый груз — на мачте горит огонь: открывается карта вокруг, можно отдыхать.
@@ -247,9 +247,7 @@ func _shelter_build(d: ShelterDef, c: Vector2i, vi: int) -> void:
 		_shelter_flag(root, top - p + Vector3(0, -1.2, 0), d.color)
 	var who := p + face * 1.9 + side * 0.9
 	who.y = _surf_h(who)
-	_vox_begin()
-	_f_person(who, face, d.cloth, Color(0.4, 0.36, 0.33))
-	_vox_flush()
+	_f_person(who, face, d.cloth, d.keeper_gender, {"look": d.keeper_look})
 	var lab := _label3d(d.title, d.color.lightened(0.45), 0.0, 44)
 	lab.position = p + Vector3(0, 4.2, 0)
 	world_root.add_child(lab)

@@ -56,13 +56,22 @@ extends Resource
 @export_range(0.0, 1.5, 0.05) var weather_volume := 1.0    ## дождь и ветер
 @export_range(0.0, 1.0, 0.05) var cave_echo := 0.35        ## эхо в пещерах (0 — нет)
 
-@export_group("Герой")
-@export var step: Array[AudioStream] = []                  ## шаг
-## громкость самого шага (sounds/sfx/step.wav записан очень тихо, поэтому усилен): 1 — как в файле
+@export_group("Шаги")
+## Чьи шаги. Мои — твой sounds/sfx/step.wav и тихо поверх него земля. Новые — записи для каждой земли, свои для ходьбы, бега и когда крадёшься. Вперемешку — то те, то другие
+@export_enum("Мои", "Новые", "Вперемешку") var step_kind := 1
+@export var step: Array[AudioStream] = []                  ## твой шаг
+## громкость твоего шага (sounds/sfx/step.wav записан очень тихо, поэтому усилен): 1 — как в файле
 @export_range(0.0, 8.0, 0.25) var step_volume := 5.0
-@export_range(0.5, 4.0, 0.1) var step_every := 1.8        ## шаг звучит каждые N метров
-## что под ногами (трава, песок, снег, камень, доски, вода) слышно поверх общего шага: 0 — не слышно, 1 — в полную силу
+@export_range(0.0, 3.0, 0.05) var step_new_volume := 1.0   ## громкость новых шагов
+## с твоим шагом: что под ногами (трава, песок, снег, камень, доски, вода), 0 — не слышно, 1 — в полную силу
 @export_range(0.0, 1.0, 0.05) var step_ground := 0.6
+@export_range(0.0, 1.0, 0.05) var step_vary := 0.5         ## насколько шаги разные по громкости и высоте: 0 — ровные
+@export_range(0.0, 1.0, 0.01) var step_extra := 0.08       ## как часто под ногой хрустнет ветка, покатится камешек, скрипнет доска: 0.08 — примерно каждый 12-й шаг
+@export_range(0.0, 1.0, 0.05) var step_gear := 0.25        ## на бегу слышно ремни и одежду
+@export_range(0.0, 1.0, 0.05) var step_sneak := 0.35       ## громкость шага, когда крадёшься
+@export_range(0.5, 4.0, 0.1) var step_every := 1.8         ## верхом: шаг звучит каждые N метров
+
+@export_group("Герой")
 @export var jump: Array[AudioStream] = []
 @export var land: Array[AudioStream] = []                  ## приземление
 @export var land_hard: Array[AudioStream] = []             ## падение с уроном

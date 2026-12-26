@@ -40,6 +40,8 @@ func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool)
 	%List.clear()
 	for r: Dictionary in rows:
 		var i: int = %List.add_item(String(r["title"]), r.get("icon"))
+		if r.get("icon") != null:
+			%List.texture_filter = IconVox.filter(r["icon"])
 		if not bool(r.get("can", false)):
 			%List.set_item_custom_fg_color(i, Color(1, 1, 1, 0.3 if r.has("closed") else 0.55))
 			%List.set_item_icon_modulate(i, Color(1, 1, 1, 0.5))
@@ -85,11 +87,10 @@ func _need(n: Dictionary) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	var ic := TextureRect.new()
-	ic.texture = n["icon"]
-	ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	IconVox.put(ic, n["icon"])
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2(32, 32)
+	ic.custom_minimum_size = Vector2(40, 40)
 	h.add_child(ic)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", -2)
