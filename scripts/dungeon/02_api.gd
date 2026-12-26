@@ -680,5 +680,18 @@ func _map_look() -> Dictionary:
 func _ride_open() -> bool:
 	return true
 
+# оповещения (13b2_news.gd). false — выключены, пиши в журнал сам
+func _news(_kind: String, _tab: String, _name := "", _key := "", _sub := -1, _text := "") -> bool:
+	return false
+
+func _news_fresh(_tab: String) -> Dictionary:
+	return {}
+
+func _news_on() -> bool:
+	return false
+
+func _news_mark(_tab: String, _key := "", _sub := -1) -> void:
+	pass
+
 func _cr_tramplers() -> PackedVector4Array:
 	return PackedVector4Array()  # → 12n_creatures.gd

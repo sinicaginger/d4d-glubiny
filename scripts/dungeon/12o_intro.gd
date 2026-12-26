@@ -25,6 +25,8 @@ func _surf_car_spawn() -> void:
 	_guide = {}
 	_tell_n = {}
 	_rope_at = Vector2i(-2, -2)
+	_rope_way = []
+	_rope_none = false
 	_people_sync(true)
 	if _intro_on():
 		_guide_place()
@@ -113,9 +115,12 @@ func _guide_place() -> void:
 func _hush_r() -> float:
 	return _dlv().quiet_m if _dlv_quiet() and not _way_now.is_empty() else 0.0
 
+# То же, пока идут пробовать верёвку: до обрыва новичок доходит без драки, босс земли на этой дороге его не трогает
 func _dry_hush(way: Array[Vector2i], r: float) -> void:
 	var led: Array[Vector2i] = []
 	led.assign(_guide.get("cells", []))
+	led.append_array(_rope_way)
+	_rope_boss()
 	if led.is_empty():
 		super(way, r)
 	elif r <= 0.0:
@@ -165,8 +170,32 @@ func _story_tick(delta: float) -> void:
 		return
 	super(delta)
 	var s := _story_step()
-	if s != null and s.kind == 13 and surface and s.show_on_map:
+	var rope := s != null and s.kind == 13 and surface
+	if rope and s.show_on_map:
 		_story_cell = _rope_place()
+	if rope == _rope_way.is_empty() and (not rope or not _rope_none):
+		_rope_way.clear()
+		if rope and _dlv().quiet_n > 0 and _rope_place().x >= 0:
+			_rope_way = _dry_way(village_cell, _rope_place()).duplicate()
+		_rope_none = rope and _rope_way.is_empty()
+		_dry_hush(_way_now, _hush_r())
+
+# боссы земель стоят не стаями, их тихая дорога сама не касается
+func _rope_boss() -> void:
+	for e: Dictionary in enemies:
+		if not e.has("fboss") or float(e["hp"]) <= 0.0:
+			continue
+		if e.has("rope_home"):
+			e["home"] = e["rope_home"]
+			e.erase("rope_home")
+			e.erase("calm")
+		if bool(e["aggro"]):
+			continue
+		var h := Vector2((e["home"] as Vector3).x, (e["home"] as Vector3).z)
+		if _rope_way.any(func(c: Vector2i) -> bool: return h.distance_to((Vector2(c) + Vector2(0.5, 0.5)) * CELL) < _dlv().quiet_m):
+			e["rope_home"] = e["home"]
+			e["calm"] = true
+			_dry_aside(e, _rope_way)
 
 func _story_section() -> Dictionary:
 	return {} if _intro_hush() else super()
@@ -409,6 +438,8 @@ func _story_cant(s: StoryStepDef) -> bool:
 const ROPE_FAR := 70        # дальше от деревни обрыв не ищем, клеток
 const ROPE_HIGH := 5.0      # ищем обрыв повыше, метров; такого нет — подойдёт самый близкий
 var _rope_at := Vector2i(-2, -2)   # где испытать верёвку: −2 — ещё не искали, −1 — такого места нет
+var _rope_way: Array[Vector2i] = []     # дорога из деревни к этому обрыву, пока он нужен
+var _rope_none := false                # дороги туда нет: не искать каждый кадр
 var _rope_y0 := INF         # на какой высоте герой взялся за верёвку
 
 func _rope_later() -> bool:
