@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/meat.png" id="p"]
+
+[resource]
+script = ExtResource("1")
+id = "meat"
+title = "Мясо"
+description = "Жёсткое, но у костра это поправимо."
+icon = ExtResource("p")
+value = 4
+quests = false
+drop_from = Array[String](["hound", "rat", "ogre"])
+drop_chance = 0.6

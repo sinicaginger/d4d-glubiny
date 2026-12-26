@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Тулуп"
+description = "Тяжёлый, зато в снегах как у печки."
+where = 1
+need_1 = "hide"
+count_1 = 5
+need_2 = "fang"
+gives = 6
+item = "tulup"

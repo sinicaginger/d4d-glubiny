@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m_birds.gd"
+extends "res://scripts/dungeon/12m2_craft.gd"
 # СУЩЕСТВА: дикие — где живут, повадки, угощение и знакомство. Друзья, которые идут рядом, — 12n2_friends.gd.
 # Настройки — config/creatures.tres (CreaturesDef), какие бывают — config/creatures/*.tres (CreatureDef), вид — scripts/creatures/creature_look.gd.
 # На постройку мира не влияют: рядом с героем участок мира (CR_LAND) сам решает, кто на нём живёт, — по номеру мира, дню и времени суток.
@@ -312,7 +312,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 					c["t"] = _crd().eat_time
 					var b := _cr_bait_near(c["goal"])
 					b["t"] = minf(float(b["t"]), _crd().eat_time)
-					c["fav"] = k.likes.has(String(b["mat"]))
+					c["fav"] = _cr_loves(k, String(b["mat"]))
 					c["fed"] = _crd().eat_time + 12.0
 				else:
 					c["do"] = 2
@@ -365,7 +365,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 		return
 	# угощение на земле чует издалека
 	for b: Dictionary in _cr_baits:
-		if (b["pos"] as Vector3).distance_to(p) < _crd().smell and float(c["fed"]) < 3.0 and (k.likes.has(String(b["mat"])) or (b["pos"] as Vector3).distance_to(p) < _crd().smell * 0.5):
+		if (b["pos"] as Vector3).distance_to(p) < _crd().smell and float(c["fed"]) < 3.0 and (_cr_loves(k, String(b["mat"])) or (b["pos"] as Vector3).distance_to(p) < _crd().smell * 0.5):
 			c["do"] = 4
 			c["goal"] = b["pos"]
 			c["t"] = 12.0
@@ -499,11 +499,17 @@ func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 # ───── УГОЩЕНИЕ ─────
 
 # чем угостить: любимое, если есть, иначе любые цветы, ягоды, грибы, трава
+func _cr_loves(k: CreatureDef, food: String) -> bool:
+	return food != "" and (k.likes.has(food) or food == _crd().treat)
+
+# чем угостить: сначала любимое, потом общее лакомство, потом любые ягоды, цветы и грибы
 func _cr_food(k: CreatureDef) -> String:
 	if k != null:
 		for id: String in k.likes:
 			if _mat_count(id) > 0:
 				return id
+	if _crd().treat != "" and _mat_count(_crd().treat) > 0:
+		return _crd().treat
 	for md: MaterialDef in _materials().values():
 		if md.plant in BIRD_FOOD and _mat_count(md.id) > 0:
 			return md.id
@@ -586,7 +592,7 @@ func _interact_text(it: Dictionary) -> String:
 	var food := _cr_food(k)
 	if food == "":
 		return "%s. %s" % [k.title, _crd().no_food_text % _cr_likes(k)]
-	return "[E] Угостить: %s (%s%s)" % [k.title, _mat_title(food).to_lower(), ", любимое" if k.likes.has(food) else ""]
+	return "[E] Угостить: %s (%s%s)" % [k.title, _mat_title(food).to_lower(), ", любимое" if _cr_loves(k, food) else ""]
 
 func _interact() -> void:
 	if String(cur_interact.get("kind", "")) != "creature":
@@ -606,7 +612,7 @@ func _interact() -> void:
 	_mat_take(food, 1)
 	_recalc()
 	_popup((c["node"] as Node3D).position + Vector3(0, 1.0, 0), "− %s" % _mat_title(food), Color(0.85, 1.0, 0.8))
-	var band := k.ring_band * (_crd().favourite if k.likes.has(food) or bool(c["fav"]) else 1.0) * (_crd().quiet if sneaking or sitting else 1.0)
+	var band := k.ring_band * (_crd().favourite if _cr_loves(k, food) or bool(c["fav"]) else 1.0) * (_crd().quiet if sneaking or sitting else 1.0)
 	cr_meet = {"c": c, "need": k.hits, "got": 0, "miss": 0, "k": 1.0, "band": band, "loops": 0, "flash": 0.0}
 	c["do"] = 8
 	c["alert"] = 0.0

@@ -74,10 +74,11 @@ func _surf_car_spawn() -> void:
 	_drops_fill(true)
 	_dlv_aim_all()
 	_goal_box()
+	_guards_set()
 	# враги вокруг героя сейчас появятся: на его дороге (с грузом или к первой посылке) их быть не должно
 	var first := cargo_ground.filter(func(g: Dictionary) -> bool: return bool(g.get("lost", false)) and not g.has("drop"))
 	var take: Dictionary = cargo if not cargo.is_empty() else (first[0] if not first.is_empty() else {})
-	if not take.is_empty() and _dlv().way_dry and dlv_n < _dlv().quiet_n:
+	if not take.is_empty() and _dlv().way_dry and _dlv_quiet():
 		_dry_hush(_dry_way(start_cell, _dlv_cell(take)), _dlv().quiet_m)
 	if not cargo.is_empty() or not route_pts.is_empty():
 		_legs_count()

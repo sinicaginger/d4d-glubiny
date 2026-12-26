@@ -4,9 +4,12 @@ extends Resource
 ## ЗВУКИ И МУЗЫКА. Файл — config/audio.tres. Два способа подключить звук:
 ##  1) перетащи файлы (.ogg, .wav, .mp3) в нужное поле ниже — несколько файлов = случайный из них;
 ##  2) или просто положи файл в папку с ИМЕНЕМ события: sounds/sfx/hit.wav, sounds/sfx/hit_2.wav (варианты),
-##     музыка — sounds/music/day.ogg, sounds/music/day_2.ogg…, фон — sounds/ambient/night.ogg.
-## Поле важнее папки. Пустое поле и нет файла — тишина, игра работает как раньше.
-## Включи log_missing — в Output будет видно, какое событие сыграло без звука (так видно все имена).
+##     музыка — sounds/music/road.ogg, sounds/music/road_2.ogg…, фон — sounds/ambient/night.ogg.
+## Поле важнее папки, твоя папка важнее готовых звуков (sounds/stock). Нигде нет файла — тишина.
+## Какие есть имена — README, «Звуки и музыка». Или включи log_missing: в Output видно, какое событие сыграло без звука.
+
+## Готовые звуки. Без галочки слышны только те файлы, что положены в sounds/sfx, sounds/ambient и в поля ниже
+@export var stock := true
 
 @export_group("Громкость")
 @export_range(0.0, 1.0, 0.01) var master := 1.0
@@ -15,29 +18,49 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var ambient_volume := 0.5
 @export_range(0.0, 1.0, 0.01) var ui_volume := 0.7
 @export_range(0.0, 0.5, 0.01) var pitch_random := 0.08     ## звуки чуть разные по высоте каждый раз
+## громкость отдельных звуков: имя → 0…3 (1 — как есть). Например fire → 0.5, step_grass → 0
+@export var one_by_one: Dictionary[String, float] = {}
 @export var log_missing := false                           ## писать в Output события без звука
 
-@export_group("Музыка")
-@export_range(0.0, 8.0, 0.1) var crossfade := 2.5          ## плавная смена трека, с
-@export var music_menu: Array[AudioStream] = []            ## главное меню
-@export var music_village: Array[AudioStream] = []         ## в деревне
-@export var music_day: Array[AudioStream] = []             ## в поле днём
-@export var music_night: Array[AudioStream] = []           ## в поле ночью
-@export var music_cave: Array[AudioStream] = []            ## в пещере / подземелье
-@export var music_combat: Array[AudioStream] = []          ## бой (враги рядом гонятся); пусто — музыка места
-@export var music_boss: Array[AudioStream] = []            ## босс
+@export_group("Музыка: как сменяется")
+@export_range(0.1, 12.0, 0.1) var crossfade := 3.0         ## плавная смена трека, с
+@export_range(0.0, 20.0, 0.5) var music_hold := 4.0        ## сколько пробыть в новом месте, чтобы музыка сменилась, с (бой и босс — сразу)
+@export var music_gap := Vector2(4.0, 15.0)                ## тишина между треками, с (от и до). В бою пауз нет
+@export_range(0.0, 30.0, 0.5) var music_back := 5.0        ## вернулся не позже чем через столько минут — трек продолжится с того же места (0 — всегда сначала)
 @export_range(5.0, 40.0, 1.0) var combat_range := 16.0     ## бой — если злой враг ближе, м
 @export_range(0.0, 10.0, 0.5) var combat_linger := 4.0     ## бойная музыка держится ещё столько секунд
+
+# Нет трека для места — играет более общий: у снегов snow, потом road, потом day. Музыка биома — файлом: sounds/music/snow.ogg, snow_night.ogg
+@export_group("Музыка: треки")
+@export var music_menu: Array[AudioStream] = []            ## главное меню
+@export var music_village: Array[AudioStream] = []         ## в деревне
+@export var music_road: Array[AudioStream] = []            ## в пути днём
+@export var music_day: Array[AudioStream] = []             ## в поле днём, если нет трека дороги
+@export var music_night: Array[AudioStream] = []           ## в поле ночью
+@export var music_captured: Array[AudioStream] = []        ## на захваченной земле, пока вышка гудит
+@export var music_heart: Array[AudioStream] = []           ## у Сердца гула; пусто — как на захваченной земле
+@export var music_camp: Array[AudioStream] = []            ## сидишь у костра
+@export var music_storm: Array[AudioStream] = []           ## гроза; пусто — музыка места
+@export var music_cave: Array[AudioStream] = []            ## в пещере / подземелье
+@export var music_combat: Array[AudioStream] = []          ## бой (враги рядом гонятся); пусто — музыка места
+@export var music_boss: Array[AudioStream] = []            ## босс; пусто — как в бою
 
 @export_group("Фон (ambient)")
 @export var amb_day: Array[AudioStream] = []               ## ветер, птицы
 @export var amb_night: Array[AudioStream] = []             ## сверчки
 @export var amb_cave: Array[AudioStream] = []              ## капли, гул
 @export var amb_village: Array[AudioStream] = []           ## голоса, кузница
+@export var amb_captured: Array[AudioStream] = []          ## захваченная земля: гул и железо
+@export var calls_every := Vector2(7.0, 20.0)              ## птица, сова, волк подают голос раз в столько секунд (от и до; 0 и 0 — молчат)
+@export_range(0.0, 1.5, 0.05) var places_volume := 1.0     ## костры, прибой, озёра, гул вышек, насос
+@export_range(0.0, 1.5, 0.05) var weather_volume := 1.0    ## дождь и ветер
+@export_range(0.0, 1.0, 0.05) var cave_echo := 0.35        ## эхо в пещерах (0 — нет)
 
 @export_group("Герой")
 @export var step: Array[AudioStream] = []                  ## шаг
 @export_range(0.5, 4.0, 0.1) var step_every := 1.8        ## шаг звучит каждые N метров
+## что под ногами (трава, песок, снег, камень, доски, вода) слышно поверх общего шага: 0 — не слышно, 1 — в полную силу
+@export_range(0.0, 1.0, 0.05) var step_ground := 0.6
 @export var jump: Array[AudioStream] = []
 @export var land: Array[AudioStream] = []                  ## приземление
 @export var land_hard: Array[AudioStream] = []             ## падение с уроном
@@ -46,6 +69,10 @@ extends Resource
 @export var level_up: Array[AudioStream] = []
 @export var potion: Array[AudioStream] = []                ## выпил зелье
 @export var splash: Array[AudioStream] = []                ## в воду
+@export var swim: Array[AudioStream] = []                  ## гребок (раз в step_every метров)
+@export var dodge: Array[AudioStream] = []                 ## кувырок, рывок
+@export var dodge_perfect: Array[AudioStream] = []         ## идеальный уворот
+@export var kick: Array[AudioStream] = []                  ## пинок
 @export var climb: Array[AudioStream] = []                 ## лезет по скале или по верёвке (раз в метр)
 @export var rope_throw: Array[AudioStream] = []            ## бросил верёвку или крюк
 @export var rope_hook: Array[AudioStream] = []             ## крюк зацепился, колышек вбит
@@ -81,6 +108,9 @@ extends Resource
 @export var quest_take: Array[AudioStream] = []
 @export var quest_done: Array[AudioStream] = []            ## задание выполнено (можно сдавать)
 @export var quest_turn_in: Array[AudioStream] = []         ## сдал задание, награда
+@export var crate: Array[AudioStream] = []                 ## посылку взвалил, поставил или стукнул
+@export var thunder: Array[AudioStream] = []               ## гром
+@export var spark: Array[AudioStream] = []                 ## металл искрит перед молнией
 @export var mount: Array[AudioStream] = []                 ## сел / слез с птицы
 @export var flap: Array[AudioStream] = []                  ## взмах крыльев птицы
 
