@@ -94,6 +94,7 @@ func _surf_finds() -> void:
 		near += 1
 		i = 0
 	for d: FindDef in queue:
+		Loading.tick()
 		for t in 400:
 			var q := Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
 			if _find_fits(d, q, taken, wd.finds_gap):

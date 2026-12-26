@@ -958,6 +958,7 @@ func _surf_gather() -> void:
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
 		if md.for_craft and not bool(call("_wild_food")):
 			continue
+		Loading.tick()
 		var placed := 0
 		# большая карта: сколько написано — вокруг дома, как в мире поменьше, и ещё столько же раз — по остальной земле
 		var count := int(round(float(md.gather_count) * _big_k()))

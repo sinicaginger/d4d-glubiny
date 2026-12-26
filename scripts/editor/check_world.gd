@@ -440,7 +440,7 @@ func _people(mobs: Dictionary) -> void:
 		print("%s: «%s», %s%s" % [fn, q.get("title"), q.get("giver"), "" if bool(q.get("enabled")) else " (выключено)"])
 
 # рецепты: из чего есть, что получится, можно ли это добыть
-func _recipes(mats: Array[Resource], wild: bool) -> void:
+func _recipes(mats: Array, wild: bool) -> void:
 	print("\n— Рецепты config/recipes —")
 	var src := {}
 	for m: Resource in mats:

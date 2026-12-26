@@ -116,6 +116,7 @@ func _surf_roads() -> void:
 		# с горы — только по своей дороге: гора для поиска пути закрыта, остальные дороги начинаются у подножия
 		var hc := Vector2(village_cell)
 		for gy in GH:
+			Loading.tick()
 			for gx in GW:
 				if (Vector2(gx, gy) * 2.0 + Vector2(0.5, 0.5)).distance_to(hc) < hill_r + 1.0:
 					ag.set_point_solid(Vector2i(gx, gy), true)
@@ -167,6 +168,7 @@ func _surf_roads() -> void:
 		_road_link(ag, h0, from, h0, "Родная деревня", ends, true)
 		done.append_array(high)
 	while not todo.is_empty():
+		Loading.tick()
 		var bi := -1
 		var bj := -1
 		var bd := INF
@@ -350,10 +352,12 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 		way.append(home + de * te)
 	if _coast_on():
 		for i in way.size():
+			Loading.tick()
 			way[i] = way[i].clamp(Vector2.ONE * lip, Vector2(GW - 1, GH - 1) - Vector2.ONE * lip)
 	var line := PackedVector2Array()
 	var last := Vector2i(-1, -1)
 	for i in way.size():
+		Loading.tick()
 		var g := _highway_free(hg, Vector2i(way[i].round()), 14)
 		if g.x < 0 or g == last:
 			continue
@@ -380,15 +384,18 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 	surf_highway = pts
 	surf_highway_hw = surf_road_hw[surf_road_hw.size() - 1]
 	for i in range(0, pts.size(), 12):
+		Loading.tick()
 		_hw_dots.append(pts[i])
 	_road_soften(ag, pts)
 	for i in range(30, pts.size() - 20, 40):
+		Loading.tick()
 		var g := Vector2i((pts[i] / (CELL * 2.0)).floor())
 		if ag.is_in_boundsv(g) and not ag.is_point_solid(g):
 			out.append(g)
 	# высоты клеток — по насыпи
 	var ri := surf_road.find(1)
 	while ri >= 0:
+		Loading.tick()
 		var fc := _cc(Vector2i(ri % MAP_W, ri / MAP_W))
 		floor_h[ri] = _surf_raw(fc.x, fc.z)
 		ri = surf_road.find(1, ri + 1)
@@ -724,10 +731,12 @@ func _road_soft(pts: PackedVector2Array, win: int, passes := 2) -> PackedVector2
 		sx.resize(n + 1)
 		sy.resize(n + 1)
 		for i in n:
+			Loading.tick()
 			sx[i + 1] = sx[i] + pts[i].x
 			sy[i + 1] = sy[i] + pts[i].y
 		var out := pts.duplicate()
 		for i in n:
+			Loading.tick()
 			var w := mini(win, mini(i, n - 1 - i))
 			var k := 1.0 / float(2 * w + 1)
 			out[i] = Vector2((sx[i + w + 1] - sx[i - w]) * k, (sy[i + w + 1] - sy[i - w]) * k)
@@ -796,6 +805,7 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 	var next := every * _road_rng.randf_range(0.6, 1.4) if every > 0.0 and not mount and high < 0 else INF
 	var i0 := 0
 	while i0 < n:
+		Loading.tick()
 		var i1 := n
 		var kn := kind
 		if float(i0) + next < float(n) - 60.0:   # короткий хвост вида не меняет
@@ -818,6 +828,7 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 	var hw := PackedFloat32Array()
 	hw.resize(n)
 	for i in n:
+		Loading.tick()
 		var s := float(i) * HM_RES
 		var a := defs[ka[i]]
 		var b := defs[kb[i]]
@@ -831,6 +842,7 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 	if curves >= 0.0 and n > 8:
 		pts = _road_bend(pts, hw, ka, kb, kt, curves, ns, int(wd.highway_smooth / HM_RES) if high >= 0 else wd.road_smooth * 10)
 	for i in pts.size():
+		Loading.tick()
 		var g := Vector2i((pts[i] / (CELL * 2.0)).floor())
 		if not _road_own.has(g):
 			_road_own[g] = PackedVector2Array()
@@ -873,6 +885,7 @@ func _road_bend(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteA
 	var mid := _road_soft(pts, win)
 	var want := mid.duplicate()
 	for i in n:
+		Loading.tick()
 		var dir := mid[mini(n - 1, i + 4)] - mid[maxi(0, i - 4)]
 		if dir.length_squared() < 0.0001:
 			continue
@@ -892,6 +905,7 @@ func _road_bend(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteA
 	for it in 8:
 		var bad := PackedInt32Array()
 		for i in range(0, n, 2):
+			Loading.tick()
 			if k[i] > 0.0 and _road_blocked(pts[i].lerp(want[i], k[i]), hw[i], pts[i] if high else Vector2.INF):
 				bad.append(i)
 		if bad.is_empty():
@@ -900,15 +914,18 @@ func _road_bend(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteA
 		cut.resize(n)
 		var pow_ := 1.0 if it >= 5 else 0.45
 		for i in bad:
+			Loading.tick()
 			for j in range(maxi(0, i - reach), mini(n, i + reach + 1)):
 				var f := smoothstep(0.0, 1.0, 1.0 - float(absi(j - i)) / float(reach)) * pow_
 				if f > cut[j]:
 					cut[j] = f
 		for i in n:
+			Loading.tick()
 			k[i] *= 1.0 - cut[i]
 	var out := PackedVector2Array()
 	out.resize(n)
 	for i in n:
+		Loading.tick()
 		out[i] = pts[i].lerp(want[i], k[i])
 	if high:
 		out = _highway_ease(_road_soft(out, 26), hw)
@@ -1030,10 +1047,12 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 	var sum := PackedFloat64Array()
 	sum.resize(n + 1)
 	for i in n:
+		Loading.tick()
 		sum[i + 1] = sum[i] + _surf_raw(pts[i].x, pts[i].y)
 	var hs := PackedFloat32Array()
 	hs.resize(n)
 	for i in n:
+		Loading.tick()
 		# к концам окно сжимается: конец дороги вровень с тем, к чему она подошла, — без ступеньки у подножия горы
 		var i0 := maxi(0, i - win)
 		var i1 := mini(n, i + win + 1)
@@ -1044,6 +1063,7 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 		hs[i] = (sum[i1] - sum[i0]) / float(i1 - i0)
 	if high:   # не круче highway_slope: посередине между «только срезать» и «только подсыпать»
 		for i in n:
+			Loading.tick()
 			hs[i] = maxf(hs[i], wd.water_level + 1.2)   # у воды — насыпь
 		var smax := tan(deg_to_rad(wd.highway_slope))
 		var sm := PackedFloat32Array()
@@ -1055,21 +1075,26 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 		var lo := hs.duplicate()
 		var hi := hs.duplicate()
 		for i in range(1, n):
+			Loading.tick()
 			var dh := sm[i] * pts[i].distance_to(pts[i - 1])
 			lo[i] = minf(lo[i], lo[i - 1] + dh)
 			hi[i] = maxf(hi[i], hi[i - 1] - dh)
 		for i in range(n - 2, -1, -1):
+			Loading.tick()
 			var dh := sm[i + 1] * pts[i].distance_to(pts[i + 1])
 			lo[i] = minf(lo[i], lo[i + 1] + dh)
 			hi[i] = maxf(hi[i], hi[i + 1] - dh)
 		for i in n:
+			Loading.tick()
 			hs[i] = (lo[i] + hi[i]) * 0.5
 		# переломы — плавные: горка, а не трамплин
 		var run := PackedFloat64Array()
 		run.resize(n + 1)
 		for i in n:
+			Loading.tick()
 			run[i + 1] = run[i] + hs[i]
 		for i in n:
+			Loading.tick()
 			var w := mini(10, mini(i, n - 1 - i))
 			hs[i] = (run[i + w + 1] - run[i - w]) / float(2 * w + 1)
 	var bank := PackedFloat32Array()   # на сколько метров насыпь шире обычной обочины
@@ -1078,24 +1103,29 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 		var run := PackedFloat32Array()
 		run.resize(n)
 		for i in range(1, n):
+			Loading.tick()
 			run[i] = run[i - 1] + pts[i].distance_to(pts[i - 1])
 		var end := hs[n - 1]
 		var k := maxf(tan(deg_to_rad(12.0)), absf(end - hs[0]) / maxf(run[n - 1], 1.0) * 1.05)
 		var was := hs.duplicate()
 		for i in n:
+			Loading.tick()
 			var far := (run[n - 1] - run[i]) * k
 			hs[i] = clampf(hs[i], end - far, end + far)
 		var add := PackedFloat64Array()
 		add.resize(n + 1)
 		for i in n:
+			Loading.tick()
 			add[i + 1] = add[i] + hs[i]
 		for i in n:
+			Loading.tick()
 			var w := mini(6, mini(i, n - 1 - i))
 			hs[i] = (add[i + w + 1] - add[i - w]) / float(2 * w + 1)
 			bank[i] = absf(hs[i] - was[i]) * 1.1
 	var edge0 := wd.highway_edge if high else wd.road_edge
 	var flat := wd.road_flatten
 	for i in n:
+		Loading.tick()
 		var edge := edge0 + bank[i]
 		var side := maxf(ROAD_SIDE, edge)
 		var h := hs[i]

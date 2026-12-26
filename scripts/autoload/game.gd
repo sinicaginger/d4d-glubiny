@@ -600,7 +600,16 @@ func world_enabled() -> bool:
 	return world != null and world.enabled
 
 func go(scene: String) -> void:
+	Gfx.release()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if scene == SCENE_DUNGEON:
+		Loading.begin("world %d" % (world.size_cells if world != null else 0))   # чёрный экран — сразу по нажатию
+		Loading.step("scene")
+		var ps := Loading.fetch(scene) as PackedScene
+		if ps != null:
+			get_tree().change_scene_to_packed(ps)
+			Loading.step("hero")
+			return
 	get_tree().change_scene_to_file(scene)

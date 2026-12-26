@@ -15,6 +15,7 @@ func _mount_roads_make(base: PackedFloat32Array, rock: PackedFloat32Array) -> vo
 		return
 	var far := _home_far(wd.roads_home)
 	for m: Dictionary in _mr_mountains(base, rock):
+		Loading.tick()
 		if mount_roads.size() >= wd.mountain_roads:
 			break
 		# витки серпантина налезли друг на друга — пробуем чуть круче или положе; не вышло — берём следующую гору
