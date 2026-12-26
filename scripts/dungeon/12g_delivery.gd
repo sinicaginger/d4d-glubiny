@@ -952,7 +952,7 @@ func _cargo_deliver() -> void:
 	_dlv_done(c)
 	var words := (cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks) + _dlv_words(int(c["vi"]))
 	if _bye_words != words:   # отдали сразу несколько — слова подряд
-		words = _bye_words + ("\n\n" if _bye_words != "" else "") + words
+		words = _bye_words + ("\n" if _bye_words != "" else "") + words
 	_bye_words = words
 	if int(c["vi"]) != -2:
 		_post_vi = int(c["vi"])
