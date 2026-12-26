@@ -38,6 +38,7 @@ var _up := 0.0
 
 static func forget() -> void:
 	_kits.clear()
+	_half.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	def = d
@@ -150,6 +151,12 @@ func _turn(p: String, r: Vector3) -> void:
 # ───── СБОРКА ─────
 
 static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
+	while not warm(d, rare_one):
+		pass
+	return _kits[_key(d, rare_one)[0]]
+
+# облик → [ключ, свои цвета, есть ли своя модель]
+static func _key(d: CreatureDef, rare_one: bool) -> Array:
 	var own := d.own_vox != "" and FileAccess.file_exists(d.own_vox)
 	var cols: Array = []
 	for f: String in FIELDS:
@@ -157,9 +164,31 @@ static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
 	var key := [d.form, d.own_vox if own else "", FileAccess.get_modified_time(d.own_vox) if own else 0, d.own_voxel]
 	for c: Color in cols:
 		key.append(c.to_rgba32())
-	var h := hash(key)
+	return [hash(key), cols, own]
+
+static var _half := {}      # недособранные облики: ключ → {src, pal, lit, left: какие куски остались, kit}
+
+## собрать облик заранее, по куску за вызов: целиком это 10–30 мс, рывок кадра. true — готов
+static func warm(d: CreatureDef, rare_one: bool) -> bool:
+	var k0 := _key(d, rare_one)
+	var h: int = k0[0]
 	if _kits.has(h):
-		return _kits[h]
+		return true
+	if not _half.has(h):
+		_half[h] = _begin(d, k0[1], k0[2])
+		return false
+	var w: Dictionary = _half[h]
+	var left: Array = w["left"]
+	if not left.is_empty():
+		var p: String = left.pop_front()
+		w["kit"][p] = _piece(w["src"], p, w["pal"], w["lit"])
+	if left.is_empty():
+		_kits[h] = w["kit"]
+		_half.erase(h)
+		return true
+	return false
+
+static func _begin(d: CreatureDef, cols: Array, own: bool) -> Dictionary:
 	var src := {}
 	if own:
 		var nm := d.own_vox.get_file().get_basename()
@@ -176,17 +205,16 @@ static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
 		for k in FIELDS.size():
 			if c == (BirdLook.KEYS[k] as Color).to_rgba32():
 				pal[i] = cols[k]
-	var kit := {}
-	for p: String in src["pieces"]:
-		var at: Vector3i = src["joints"][p]
-		var dull := {}
-		var bright := {}
-		for c: Vector3i in src["pieces"][p]:
-			(bright if lit.has(int(src["pieces"][p][c])) else dull)[c] = src["pieces"][p][c]
-		var s := float(src["s"])
-		kit[p] = [BirdLook._mesh(dull, at, pal, s), Vector3(at) * s, BirdLook._mesh(bright, at, pal, s)]
-	_kits[h] = kit
-	return kit
+	return {"src": src, "pal": pal, "lit": lit, "left": (src["pieces"] as Dictionary).keys(), "kit": {}}
+
+static func _piece(src: Dictionary, p: String, pal: Array, lit: Dictionary) -> Array:
+	var at: Vector3i = src["joints"][p]
+	var dull := {}
+	var bright := {}
+	for c: Vector3i in src["pieces"][p]:
+		(bright if lit.has(int(src["pieces"][p][c])) else dull)[c] = src["pieces"][p][c]
+	var s := float(src["s"])
+	return [BirdLook._mesh(dull, at, pal, s), Vector3(at) * s, BirdLook._mesh(bright, at, pal, s)]
 
 # ───── ПРОСТЫЕ ФИГУРКИ ─────
 

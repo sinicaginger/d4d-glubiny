@@ -158,6 +158,11 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 
+[node name="Steady" type="CheckButton" parent="Margin/Panel/VBox/Scroll/Pad/List"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Держать плавность"
+
 [node name="ShadowsRow" type="HBoxContainer" parent="Margin/Panel/VBox/Scroll/Pad/List"]
 layout_mode = 2
 theme_override_constants/separation = 12

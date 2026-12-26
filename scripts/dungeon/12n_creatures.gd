@@ -18,6 +18,7 @@ var cr_meet := {}                # знакомство: {c, need, got, miss, k 
 var _cr_d: CreaturesDef
 var _cr_kinds: Array = []
 var _cr_lands := {}              # участок → под какое время он заселён
+var _cr_births: Array = []       # кто вот-вот появится: [вид, где, редкий, участок]
 var _cr_root: Node3D
 var _cr_baits: Array = []        # {pos, mat, node, t}
 var _cr_day := 0
@@ -147,7 +148,7 @@ func _cr_settle(land: Vector2i, w: String) -> void:
 			for i in rng.randi_range(mini(who.group.x, who.group.y), maxi(who.group.x, who.group.y)):
 				var p := _cc(c) + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)) * (0.0 if i == 0 else 1.0)
 				if _cr_cell_ok(_cell_of(p)):
-					_cr_add(who, p, rng.randi() % maxi(1, d.rare_one_in) == 0, land)
+					_cr_births.append([who, p, rng.randi() % maxi(1, d.rare_one_in) == 0, land])
 			return
 		kinds.erase(who)
 
@@ -179,6 +180,7 @@ func _cr_root_make() -> void:
 	world_root.add_child(_cr_root)
 	cr_wild = []
 	_cr_baits = []
+	_cr_births = []
 	_cr_lands = {}
 	cr_meet = {}
 
@@ -225,6 +227,16 @@ func _cr_lands_tick(pp: Vector3) -> void:
 				_cr_settle(k, w)
 				made += 1
 
+# по одному за кадр, а новый облик собирается по куску: стадо сразу — рывок в 30 мс
+func _cr_births_tick() -> void:
+	if _cr_births.is_empty():
+		return
+	var b: Array = _cr_births[0]
+	if not CreatureLook.warm(b[0], b[2]):
+		return
+	_cr_births.pop_front()
+	_cr_add(b[0], b[1], b[2], b[3])
+
 # ───── КАЖДЫЙ КАДР ─────
 
 func _car_frame(delta: float) -> void:
@@ -246,6 +258,7 @@ func _car_frame(delta: float) -> void:
 		_cr_root.queue_free()
 		_cr_root = null
 		cr_wild = []
+		_cr_births = []
 		cr_meet = {}
 	_cr_ring_tick()
 
@@ -256,6 +269,8 @@ func _cr_tick(delta: float) -> void:
 		_cr_t = 0.5
 		_cr_hot()
 		_cr_lands_tick(pp)
+	else:
+		_cr_births_tick()
 	var speed := car.linear_velocity.length() if driving and is_instance_valid(car) else Vector2(player.velocity.x, player.velocity.z).length()
 	_cr_still = _cr_still + delta if speed < 0.4 else 0.0
 	for i in range(_cr_baits.size() - 1, -1, -1):
@@ -838,4 +853,5 @@ func _cr_fresh() -> void:
 	_cr_meet_end()
 	for c: Dictionary in cr_wild.duplicate():
 		_cr_gone(c, false)
+	_cr_births = []
 	_cr_lands = {}
