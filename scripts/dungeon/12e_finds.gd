@@ -45,7 +45,7 @@ func _surf_finds() -> void:
 	# Места должны выйти теми же при каждом входе в мир, что бы герой ни успел сделать: убитый босс и открытый
 	# сундук с карты исчезают, поэтому босса не считаем, а клетки открытых сундуков на время занимаем
 	for m: Dictionary in surf_marks:
-		if String(m["kind"]) != "boss":
+		if String(m["kind"]) != "boss" and not m.has("castle"):   # замок находок не сдвигает: см. _find_put
 			taken.append(m["cell"])
 	var was: Array[Vector2i] = []
 	for k: Variant in poi_done:
@@ -95,7 +95,7 @@ func _surf_finds() -> void:
 		if _village_dist(c) < d.village_far:
 			late.append([d, c])
 		else:
-			_find_make(d, c)
+			_find_put(d, c)
 		near += 1
 		i = 0
 	for d: FindDef in queue:
@@ -107,8 +107,9 @@ func _surf_finds() -> void:
 				if _village_dist(q) < d.village_far:
 					late.append([d, q])
 				else:
-					_find_make(d, q)
+					_find_put(d, q)
 				break
+	taken.append_array(surf_marks.filter(func(m: Dictionary) -> bool: return m.has("castle")).map(func(m: Dictionary) -> Vector2i: return m["cell"]))
 	for l: Array in late:   # в конце: остальные находки стоят ровно там же, где стояли бы без этого
 		var q := _find_aside(l[0], l[1], taken)
 		taken.append(q)
@@ -116,6 +117,11 @@ func _surf_finds() -> void:
 	for oc: Vector2i in was:
 		surf_props.erase(oc)
 	print("Находки: ", finds.size())
+
+# место выбрано, как если бы замков не было: так остальные находки не переезжают; ту, что попала во двор, не ставим
+func _find_put(d: FindDef, c: Vector2i) -> void:
+	if not castle_was.has(c):
+		_find_make(d, c)
 
 # сколько метров до ближайшей деревни
 func _village_dist(c: Vector2i) -> float:
@@ -136,7 +142,7 @@ func _find_aside(d: FindDef, c: Vector2i, taken: Array) -> Vector2i:
 		for t in 16:
 			var q := c + Vector2i((Vector2.from_angle(rng.randf() * TAU) * (6.0 + 5.0 * float(k % 40) + rng.randf() * 5.0)).round())
 			var far := _village_dist(q)
-			if far > bd and _find_fits(d, q, taken, gap):
+			if far > bd and not castle_was.has(q) and _find_fits(d, q, taken, gap):
 				if far >= d.village_far:
 					return q
 				best = q
@@ -148,7 +154,7 @@ func _find_fits(d: FindDef, c: Vector2i, taken: Array, gap: float) -> bool:
 	if c.x < r + 4 or c.y < r + 4 or c.x >= MAP_W - r - 4 or c.y >= MAP_H - r - 4 or not _reach(c):
 		return false
 	var t := _journey_t(c)
-	if t < d.from or t > d.to or not _surf_free3(c, 0.8) or _highway_dist(c) * CELL < _wdef().highway_quiet or not _surf_far(c, taken, gap):
+	if t < d.from or t > d.to or not _free_was(c, 0.8) or _highway_dist(c) * CELL < _wdef().highway_quiet or not _surf_far(c, taken, gap):
 		return false
 	if d.kind != 1:
 		return true

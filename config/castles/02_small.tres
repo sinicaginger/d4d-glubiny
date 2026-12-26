@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CastleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/castle_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Замок Забытых Знамён"
+more_titles = Array[String](["Замок Лунной Стражи", "Замок Спящих Колоколов", "Замок Вересковой Зари"])
+plan = 1
+count = 1
+ruin = 0.4
+shape_seed = 3
+cloth = Color(0.13, 0.19, 0.31, 1)

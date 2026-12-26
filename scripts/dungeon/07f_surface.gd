@@ -485,6 +485,8 @@ func _build_surface() -> void:
 	_sg_begin()   # гладкая земля вместо кубиков? (окно «Настройки»)
 	_surf_cut = []
 	surf_marks.clear()
+	castle_zone.clear()
+	castle_was.clear()
 	_trial_keep.clear()
 	# старт: у входа, из которого вышли, иначе на площади у таверны
 	start_cell = village_cell + Vector2i(0, 3)
@@ -532,6 +534,8 @@ func _build_surface() -> void:
 	Loading.step("props")
 	await _breath()
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
+	if not mb:
+		call("_castles_land")   # замки и башни: места выбраны ещё до деревьев, а земля ровняется теперь (12n8_castles.gd)
 	if cave_from.x >= 0:
 		for cv: Dictionary in surf_caves:
 			if (cv["cell"] as Vector2i) == cave_from:
@@ -1675,6 +1679,10 @@ func _surf_props() -> void:
 			if not early and rng.randf() >= b.boulder_chance:
 				continue
 			var k := rng.randi() % PROP_VARIANTS
+			if castle_zone.has(c):
+				rng.randi()
+				surf_props[c] = "rock"
+				continue
 			var v := _prop_variant(bi, k, b)
 			var ik := "prop|%d_%d" % [bi, k]
 			if not _rl_items.has(ik):
@@ -5506,6 +5514,18 @@ func _surf_free3(c: Vector2i, flat: float) -> bool:
 				return false
 	return true
 
+# было ли здесь свободно до замка
+func _free_was(c: Vector2i, flat: float) -> bool:
+	return float(castle_was[c]) <= flat if castle_was.has(c) else _surf_free3(c, flat)
+
+# клетка занята, а вокруг неё — тоже (дерево, камень)
+func _prop_spread(c: Vector2i, sp: int, mid: String, around: String) -> void:
+	for dy in range(-sp, sp + 1):
+		for dx in range(-sp, sp + 1):
+			var nb := c + Vector2i(dx, dy)
+			if not surf_props.has(nb):
+				surf_props[nb] = mid if dx == 0 and dy == 0 else around
+
 func _surf_far(c: Vector2i, others: Array, d: float) -> bool:
 	for o: Vector2i in others:
 		if Vector2(c).distance_to(Vector2(o)) < d:
@@ -5525,6 +5545,7 @@ func _surf_landmarks() -> void:
 	var far := _home_far(wd.places_home)
 	# вышки: самые высокие места, далеко друг от друга
 	var towers: Array = []
+	var lost: Array = []
 	var tw_n := wd.towers if wd.on_towers else 0
 	if MAP_W > BIG_FROM and wd.scale_by_size:   # вышка видна издалека: растут со стороной карты, а не с площадью
 		tw_n = int(round(float(tw_n) * pow(float(BIG_REF) / float(wd.size_ref), 2.0) * _big_k()))
@@ -5537,7 +5558,7 @@ func _surf_landmarks() -> void:
 		for t in 500:
 			var c := Vector2i(rng.randi_range(5, MAP_W - 6), rng.randi_range(5, MAP_H - 6))
 			if Vector2(c).distance_to(Vector2(village_cell)) < vr or not _home_ok(c, tw_far) or not _reach(c) or not _surf_far(c, towers, float(MAP_W if MAP_W <= BIG_FROM else BIG_REF) / 3.5) \
-					or not _surf_far(c, taken, 8.0) or not _surf_free3(c, 1.6):
+					or not _surf_far(c, taken, 8.0) or not _free_was(c, 1.6):
 				continue
 			var sc := _fh(c) + rng.randf() * 3.0
 			if sc > bsc:
@@ -5547,7 +5568,25 @@ func _surf_landmarks() -> void:
 			break
 		towers.append(best)
 		taken.append(best)
-		_surf_tower(best)
+		if castle_was.has(best):   # здесь теперь замок: остальные вышки стоят как стояли, а этой ищется место в конце
+			lost.append(best)
+		else:
+			_surf_tower(best)
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = hash("towers") + int(surf_loc.get("seed", 1))
+	for was: Vector2i in lost:
+		Loading.tick()
+		towers.erase(was)
+		var best := Vector2i(-1, -1)
+		for t in 1500:
+			var c := Vector2i(rng2.randi_range(5, MAP_W - 6), rng2.randi_range(5, MAP_H - 6))
+			if castle_was.has(c) or best.x >= 0 and _fh(c) <= _fh(best) or not _home_ok(c, tw_far) or not _reach(c) or not _surf_far(c, towers, float(mini(MAP_W, BIG_REF)) / 5.0) \
+					or not _surf_far(c, taken, 8.0) or not _surf_free3(c, 1.6) or Vector2(c).distance_to(Vector2(village_cell)) < vr:
+				continue
+			best = c
+		if best.x >= 0:
+			towers.append(best)
+			_surf_tower(best)
 	# святилища и руины: случайные ровные места вне деревни
 	var placed := 0
 	for t in int(3000.0 * _big_k() * _big_k()):
@@ -6637,6 +6676,9 @@ func _surf_rocks() -> void:
 				var fg := _rock_grid(rd, skey, _pv())
 				feet[skey] = [_rock_foot(fg), fg.root]
 			var turn := float(rng.randi() % 4) * PI * 0.5
+			if castle_zone.has(c):
+				_prop_spread(c, sp, "rock", "near_rock")
+				continue
 			p.y = _stone_y(p, feet[skey][0], feet[skey][1], turn)
 			var rot := Basis(Vector3.UP, turn)
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
@@ -6811,6 +6853,10 @@ func _surf_trees() -> void:
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
 			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
 			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
+			if castle_zone.has(c):
+				_tree_mark(tree_foot, fc, foot)
+				_prop_spread(c, sp, "tree", "under_tree")
+				continue
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
 				buckets[bkey] = [meshes[mkey], [], mkey]

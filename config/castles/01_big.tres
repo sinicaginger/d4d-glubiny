@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CastleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/castle_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Замок Тихой Клятвы"
+more_titles = Array[String](["Замок Последнего Снега", "Замок Серых Лебедей", "Замок Долгого Вечера"])
+plan = 0
+count = 1
+ruin = 0.3
+high = 0.8
