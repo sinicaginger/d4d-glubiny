@@ -270,7 +270,22 @@ func _clear_world() -> void:
 	webs.clear()
 	focus_enemy = {}
 
+# вид загрузки: у экрана загрузки (scripts/autoload/loading.gd) для каждого свои замеры времени
+func _load_kind() -> String:
+	if not bool(loc.get("surface", false)):
+		return "cave"
+	if Game.menu_bg:
+		return "menu"
+	return "%s %d" % ["back" if _stages_ready() else "world", _wdef().size_cells]
+
 func _build_floor() -> void:
+	Loading.begin(_load_kind(), get_viewport())
+	_build_floor_now()
+	Loading.finish()
+	if Loading.is_open():
+		iframes = maxf(iframes, 3.0)   # пока экран загрузки тает, героя не ранят
+
+func _build_floor_now() -> void:
 	if bool(loc.get("surface", false)):
 		_build_surface()   # надмир: 07f_surface.gd
 		return
@@ -290,6 +305,7 @@ func _build_floor() -> void:
 	if _is_custom_floor():
 		_build_custom_floor(String((loc["levels"] as Array)[run_floor - 1]))
 		return
+	Loading.step("map")
 	_gen_map()
 	var closets := _add_closets()
 	traps.clear()
@@ -308,6 +324,7 @@ func _build_floor() -> void:
 			far_f = f   # комната-заготовка «выход»/«босс»
 	stairs_cell = far_f["center"]
 	# комнаты из каталога: форма, высоты, жидкости (08b_rooms.gd)
+	Loading.step("rooms")
 	_assign_rooms(far_f)
 	_shape_rooms()
 	_storeys()
@@ -334,7 +351,9 @@ func _build_floor() -> void:
 	if not own_env:
 		env.background_color = th["fog"]
 		env.fog_light_color = th["fog"]
+	Loading.step("walls")
 	_build_geometry(th)
+	Loading.step("collision")
 	_build_collision()
 	_spawn_flights()
 	if not _is_boss_floor():
@@ -396,6 +415,7 @@ func _build_floor() -> void:
 			_spawn_chest(cc, 0, Vector2i.ZERO)
 			if k == 0 and CFG.weapon_chest:
 				(interacts[interacts.size() - 1] as Dictionary)["weapon"] = true
+	Loading.step("props")
 	_spawn_bridges()
 	_spawn_weak_floors()
 	_spawn_doors()
@@ -408,8 +428,10 @@ func _build_floor() -> void:
 	_decorate(th)
 	_spawn_traps()
 	_tunnel_surprises()
+	Loading.step("mobs")
 	_populate(far_f)
 	_loot_by_path()
+	Loading.step("end")
 	_finish_floor()
 	call("_exit_tunnel_build")
 

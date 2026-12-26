@@ -583,7 +583,7 @@ func _alert(e: Dictionary) -> void:
 		return
 	e["aggro"] = true
 	var en: Node3D = e["node"]
-	Audio.play("enemy_alert", en.global_position)
+	Audio.play_of("enemy_alert", String(e["kind"]), en.global_position)
 	_popup(en.global_position + Vector3(0, float(e["h"]) + 0.3, 0), "!", Color(1.0, 0.4, 0.2))
 	for o: Dictionary in enemies:
 		if not bool(o["aggro"]) and not o.has("calm"):
@@ -1952,12 +1952,14 @@ func _dodge(dir: Vector3) -> void:
 	dodge_age = 0.0
 	dodge_cd_t = CFG.dodge_time + CFG.dodge_cooldown
 	swing_pending = false
+	Audio.play("dodge", player.global_position)
 	_burst(player.global_position - Vector3(0, 0.7, 0), Color(0.85, 0.8, 0.7), 6, 2.5)
 
 func _flurry_start(src: Dictionary) -> void:
 	flurry_until = Time.get_ticks_msec() + int(CFG.flurry_time * 1000.0)
 	Engine.time_scale = CFG.flurry_speed
 	_lab_note("dodge", src)
+	Audio.play("dodge_perfect", player.global_position)
 	_log("Идеальный уворот!", Color(0.6, 0.9, 1.0))
 	if not src.is_empty():
 		src["stg"] = float(src.get("stg", 0.0)) + 0.35
@@ -2083,6 +2085,14 @@ func _lock_point() -> Vector3:
 		return player.global_position
 	var en: Node3D = env
 	return en.global_position + Vector3(0, float(lock_e["h"]) * 0.55, 0)
+
+# обводка захваченного врага: каждый кадр, чтобы сошла и там, где захват сняли в обход _lock_clear
+func _lock_outline_tick() -> void:
+	var en: Variant = lock_e.get("node") if CFG.lock_outline and not (ui_hidden and CFG.hide_ui_marks) and not lock_e.is_empty() and float(lock_e["hp"]) > 0.0 else null
+	lock_line.color = CFG.lock_outline_color
+	lock_line.width = CFG.lock_outline_width
+	lock_line.skip_layers = LAYER_MARKS | LAYER_BEAMS
+	lock_line.update(en as Node3D if is_instance_valid(en) else null)
 
 # камера и герой держат захваченного врага
 func _lock_tick(delta: float) -> void:

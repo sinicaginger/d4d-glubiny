@@ -17,3 +17,7 @@ plant_color2 = Color(0.22, 0.45, 0.2, 1)
 plant_size = 0.9
 plant_dots = 0.4
 plant_yield = Vector2i(2, 4)
+gather_count = 50
+gather_cluster = Vector2i(1, 3)
+gather_to = 0.55
+for_craft = true

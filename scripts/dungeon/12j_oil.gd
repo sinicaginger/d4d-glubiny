@@ -108,6 +108,7 @@ func _oil_spot(d: OilLakeDef, rng: RandomNumberGenerator, easy := false) -> Dict
 	var best := {}
 	var bs := INF
 	for t in 900:
+		Loading.tick()
 		var q := Vector2.ZERO
 		if not roads.is_empty() and t < 700:
 			q = roads[rng.randi() % roads.size()] + Vector2.from_angle(rng.randf() * TAU) * (d.radius + rng.randf_range(14.0, 34.0))

@@ -191,6 +191,7 @@ func _station_near(s: Dictionary, p: Vector3) -> bool:
 func _surf_stations_build() -> void:
 	var d := _fuel()
 	for s: Dictionary in stations:
+		Loading.tick()
 		var xf := Transform3D(Basis(Vector3.UP, float(s["yaw"])), s["pos"])
 		if d.own_model != null:
 			var own := d.own_model.instantiate() as Node3D
