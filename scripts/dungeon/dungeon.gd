@@ -575,7 +575,7 @@ func _physics_process(delta: float) -> void:
 	if sneaking:
 		spd *= CFG.sneak_speed
 	# бег — в любую сторону; только на стене и верёвке вбок Shift не ускоряет, поэтому и силы там не тратит
-	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and not aim_on \
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and not (wall_on and _clb_on()) and wish.length() > 0.1 and stamina > 1.0 and not blocking and not aim_on \
 			and (move_in.y != 0.0 or not (wall_on or rope_on))
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or water_run or climbing or wall_on or rope_on or riding
@@ -857,7 +857,6 @@ func _ui_hide_tick() -> void:
 
 # ───────────────────────── ДВИЖЕНИЕ: ГРАВИТАЦИЯ, ПРЫЖОК, СТУПЕНИ, ЛЕСТНИЦЫ, ПАДЕНИЯ ─────────────────────────
 
-var _flap_t := 0.0   # >0 — птица только что махала крыльями (выносливость не восстанавливается)
 var _step_d := 0.0   # пройдено с прошлого звука шага
 var _flap_snd := 0.0
 var _was_water := false
@@ -972,7 +971,6 @@ func _menu_bg_tick(d: float) -> void:
 			clouds_root.rotation.y += d * wdc.cloud_speed / maxf(wdc.cloud_ring * 1.3, 1.0)
 var _guard_was := 0             # какие кнопки щита были нажаты кадром раньше: 1 — правая, 2 — F
 var air_aim := false            # лук в прыжке: время замедлено
-var surfing := false            # катится на щите (game_config «Движение и падения» → «Катание на щите»)
 var surf_v := Vector3.ZERO
 var _surf_slow := 0.0
 
@@ -1107,7 +1105,12 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	var up_key := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_SPACE)
 	var down_key := Input.is_physical_key_pressed(KEY_S)
 	climbing = not cl.is_empty() and (up_key or down_key or not on_floor)
-	if not climbing and not swimming and _wall_climb(hv, move_in, on_floor, delta):
+	_clb_hot(delta)
+	if _clb_on():   # карабкается сам (12t_climb.gd)
+		if _clb_move(hv, move_in, on_floor, delta):
+			return
+		hv = _clb_walk(hv, on_floor, delta)
+	elif not climbing and not swimming and _wall_climb(hv, move_in, on_floor, delta):
 		return
 	if on_floor and not _in_water(pc):
 		_land_pos = player.global_position
@@ -1806,6 +1809,7 @@ func _tp_update(delta: float) -> void:
 		model.set("guard", guard_k)
 		model.set("guard_pos", CFG.shield_arm_pos)
 		_aim_pose(model)
+		_clb_pose(tp_root, model)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
 		if scr == "create":
@@ -2040,7 +2044,6 @@ func _perf_tick(_delta: float) -> void:
 	_perf_worst = 0.0
 
 # ───── ЛАЗАНИЕ ПО СКАЛАМ ─────
-var wall_n := Vector3.ZERO    # нормаль стены (от стены к герою)
 var _wall_push := 0.0         # сколько упирается в стену (зацеп через wall_climb_grab с)
 var _wall_jump_cd := 0.0
 var _wall_y0 := 0.0           # с какой высоты полез (выше wall_climb_max без верёвки не пускает)
