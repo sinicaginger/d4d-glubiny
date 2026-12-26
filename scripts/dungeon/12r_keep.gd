@@ -753,6 +753,7 @@ func _kp_env(on: bool) -> void:
 	base_fog = 0.012
 	lantern_energy *= 0.35
 	RenderingServer.global_shader_parameter_set("far_fog", Vector4(900, 1350, 1.0, 1.0))
+	RenderingServer.global_shader_parameter_set("far_low", Vector2.ZERO)
 
 func _dig(pos: Vector3, radius: float) -> bool:
 	return false if _kp_in() else super(pos, radius)

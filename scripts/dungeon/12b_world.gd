@@ -2135,10 +2135,12 @@ func _phase_vals0(ph: DayPhaseDef) -> Dictionary:
 		return {"top": _dn_base.get("top", Color(0.3, 0.5, 0.9)), "hor": _dn_base.get("hor", Color(0.6, 0.75, 1)),
 			"ghor": _dn_base.get("ghor", Color(0.6, 0.75, 1)), "gbot": _dn_base.get("gbot", Color(0.3, 0.4, 0.6)),
 			"bg": _dn_base["bg"], "fog": _dn_base["fog"], "fogd": 1.0, "fsky": _dn_base["fsky"],
+			"fnear": _dn_base["fdb"], "ffar": 0.0, "fcur": _dn_base["fdc"], "fen": _dn_base["fen"], "flow": 0.0, "ftop": 4.0,
 			"ambc": _dn_base["ambc"], "amb": _dn_base["amb"], "sunc": _dn_base["sun_c"], "sun": _dn_base["sun_e"],
 			"elev": _dn_base["elev"], "exp": _dn_base["exp"]}
 	return {"top": ph.sky_top, "hor": ph.sky_horizon, "ghor": ph.ground_horizon, "gbot": ph.ground_bottom,
 		"bg": ph.sky_energy, "fog": ph.fog_color, "fogd": ph.fog_amount, "fsky": ph.fog_sky_affect,
+		"fnear": ph.fog_near, "ffar": ph.fog_far, "fcur": ph.fog_curve, "fen": ph.fog_energy, "flow": ph.fog_low, "ftop": ph.fog_low_top,
 		"ambc": ph.ambient_color, "amb": ph.ambient_energy, "sunc": ph.sun_color, "sun": ph.sun_energy,
 		"elev": ph.sun_height, "exp": ph.exposure}
 
@@ -2186,7 +2188,7 @@ func _sky_look(ph: String, here: SurfaceBiomeDef, under: SurfaceBiomeDef) -> Dic
 	var dc := _cycle()
 	var base := _phase_vals({"dawn": dc.dawn_phase, "day": dc.day, "dusk": dc.dusk_phase, "night": dc.night}[ph])
 	var far := maxf(float(_dn_base["fde"]), _wdef().view_far)   # world.tres → view_far: дымка начинается дальше обычного
-	base["ffar"] = far
+	base["ffar"] = far if float(base["ffar"]) <= 0.0 else minf(far, float(base["ffar"]))
 	base["ct"] = Color.WHITE
 	var out := base.duplicate()
 	for b: SurfaceBiomeDef in ([here] if under == here or under == null else [under, here]):
@@ -2329,7 +2331,7 @@ func _day_tick(delta: float) -> void:
 		_dn_env = _surf_env
 		_dn_base = {"amb": _surf_env.ambient_light_energy, "ambc": _surf_env.ambient_light_color,
 			"bg": _surf_env.background_energy_multiplier, "fog": _surf_env.fog_light_color,
-			"fde": _surf_env.fog_depth_end, "fdc": _surf_env.fog_depth_curve, "fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
+			"fde": _surf_env.fog_depth_end, "fdb": _surf_env.fog_depth_begin, "fdc": _surf_env.fog_depth_curve, "fen": _surf_env.fog_light_energy, "fogd": _surf_env.fog_density, "fsky": _surf_env.fog_sky_affect, "exp": _surf_env.tonemap_exposure,
 			"sun_e": sn.light_energy if sn != null else 1.0, "sun_c": sn.light_color if sn != null else Color(1, 1, 1),
 			"sun_r": sn.rotation if sn != null else Vector3(-0.7, 0, 0)}
 		_dn_base["elev"] = rad_to_deg(absf((_dn_base["sun_r"] as Vector3).x))
@@ -2355,9 +2357,13 @@ func _day_tick(delta: float) -> void:
 	_dn_put(e, "background_energy_multiplier", "bg", float(v["bg"]))
 	var gr := float(a.get("grey", 0.0))
 	_dn_put(e, "fog_light_color", "fog", _grey((v["fog"] as Color) * (a["fog"] as Color), gr))
-	_dn_put(e, "fog_density", "fogd", float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"]))
+	var thick := float(_dn_base["fogd"]) * float(v["fogd"]) * float(a["fogd"])
+	_dn_put(e, "fog_density", "fogd", minf(thick, 1.0))   # больше 1 движку нельзя: даль светится ярче самого тумана
+	e.fog_light_energy = float(v["fen"])
+	e.fog_height = _wdef().water_level + float(v["ftop"])
+	e.fog_height_density = float(v["flow"])
 	_dn_put(e, "fog_sky_affect", "fsky", float(v["fsky"]))
-	_hill_fog(e, float(v["ffar"]), float(_dn_base["fdc"]))   # деревня на горе: сверху видно дальше
+	_hill_fog(e, float(v["fnear"]), float(v["ffar"]), float(v["fcur"]), thick)   # деревня на горе: сверху видно дальше
 	_dn_put(e, "tonemap_exposure", "exp", float(v["exp"]))
 	var sm2 := e.sky.sky_material if e.sky != null else null
 	if sm2 is ProceduralSkyMaterial:
