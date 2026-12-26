@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12r_keep.gd"
+extends "res://scripts/dungeon/12s2_wonder_powers.gd"
 # КАРАБКАТЬСЯ ТЕЛОМ (config/climb.tres, ClimbDef): герой упёрся в камень или уступ — лезет сам, не выходит — срывается.
 # Зовёт _move_player (dungeon.gd) вместо _wall_climb, позу рук и ног рисует ProcRig (grip, skid, trip, uphill).
 # Лезть можно только на то, у чего есть метка "climb": земля, камни, валуны (07f_surface.gd). Дома, заборы и деревья — нет.

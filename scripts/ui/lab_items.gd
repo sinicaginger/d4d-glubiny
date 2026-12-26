@@ -18,7 +18,7 @@ static func build(page: Control, ui: Control) -> void:
 	var find := LineEdit.new()
 	var box: VBoxContainer = ui._scroll(page)
 	var show := func() -> void: _fill(box, ui)
-	var strip: HFlowContainer = ui._strip(["Оружие", "Броня", "Снаряжение", "Зелья", "Еда", "Материалы", "Мусор", ALL], func(n: String) -> void:
+	var strip: HFlowContainer = ui._strip(["Чудеса", "Оружие", "Броня", "Снаряжение", "Зелья", "Еда", "Материалы", "Мусор", ALL], func(n: String) -> void:
 		_tab = n
 		_find = ""
 		find.text = ""
@@ -99,6 +99,9 @@ static func _gear(g: Node, add: Callable) -> void:
 	add.call("Снаряжение", func(k: int) -> Dictionary: return {"slot": "torch", "name": "Факел", "icon": "torch", "count": k, "ov": {}}, "torch")
 	add.call("Снаряжение", func(_k: int) -> Dictionary: return g._make_umbrella())
 	add.call("Снаряжение", func(_k: int) -> Dictionary: return g._make_pet())
+	for e: Array in g._wd_defs():
+		if (e[1] as WonderDef).enabled:
+			add.call("Чудеса", func(_k: int) -> Dictionary: return g._make_wonder(e[0]), "wonder")
 
 ## положить: сколько влезло. Одинаковые складываются в стопку, поэтому по одной
 static func give(g: Node, e: Dictionary, n: int) -> int:
@@ -111,6 +114,9 @@ static func give(g: Node, e: Dictionary, n: int) -> int:
 		"torch":
 			g.torches += n
 			got = n
+		"wonder":
+			g._wd_give(String(e["it"]["id"]))
+			got = 1
 		_:
 			while got < n and g._add_to_inv((e["make"] as Callable).call(1)):
 				got += 1
@@ -132,6 +138,7 @@ static func _have(g: Node, e: Dictionary) -> int:
 	match String(e["to"]):
 		"bag": return int(g.lit_bag.get(String(it["id"]), 0))
 		"torch": return g.torches
+		"wonder": return int(g._wd_has(String(it["id"])))
 	var n := 0
 	for x: Dictionary in g.inv:
 		if not x.is_empty() and (g._stackable(x, it) or not many(e) and String(x["slot"]) == String(it["slot"]) and String(x.get("name", "")) == String(it["name"])):

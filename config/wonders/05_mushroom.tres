@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderMushroom" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_mushroom.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Прыгучий гриб"
+icon = "wonder_mushroom"
+story = "Оторвался от пола пещеры и прыгает до сих пор."
+does = "Бросишь, и он прирастёт. Подбросит героя, друзей и машину, а падать на него не больно."
+rumor = "{side}, {far}, есть пещера, где грибы светятся. На самом дне растёт такой, от которого отскакивают камни."
+place = 8
+color = Color(1, 0.62, 0.75, 1)

@@ -15,7 +15,7 @@ extends Resource
 ## Самое начало игры: рядом с новым героем стоит житель и сам заговаривает: кто ты, где ты и что делать. Потом ведёт в деревню.
 ## Один раз на героя в каждом мире, пока не пройден ни один шаг истории. Выкл — герой появляется один, как раньше
 @export var intro := false
-@export_enum("hunter", "herbalist", "miner", "smith", "merchant", "keeper") var intro_who := "hunter"   ## кто встречает
+@export_enum("hunter", "herbalist", "miner", "smith", "merchant", "keeper", "girl") var intro_who := "hunter"   ## кто встречает
 ## герой лежит в траве без памяти: сперва темно и слышен голос (первая реплика intro_wake), потом глаза открываются. Выкл — стоит на ногах
 @export var intro_lie := true
 @export_multiline var intro_wake: Array[String] = []       ## чем его окликают, пока лежит. Дальше садится и слушает intro_says

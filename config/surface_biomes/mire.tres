@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
 
-[ext_resource type="Resource" path="res://config/cliffs/03_basalt.tres" id="cl"]
+[ext_resource type="Resource" path="res://config/cliffs/16_paint_columns.tres" id="cl"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 
 [resource]

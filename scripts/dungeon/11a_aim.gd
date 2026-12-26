@@ -355,7 +355,7 @@ func _throw_weapon() -> void:
 		spin.add_child(m)
 	else:
 		spin.add_child(_sprite3d(_item_tex(it), 0.03, 0.0))
-	_flying.append({"node": n, "spin": spin, "vel": dir * pd.throw_speed, "item": it, "dmg": dmg, "way": 0.0, "hit": [], "safe": player.global_position})
+	_flying.append({"node": n, "spin": spin, "vel": dir * pd.throw_speed, "item": it, "dmg": dmg, "way": 0.0, "hit": [], "safe": player.global_position, "slot": hot_sel})
 	Audio.play("swing", player.global_position)
 	_recalc()
 
@@ -368,6 +368,10 @@ func _fly_tick(delta: float) -> void:
 				_drop_item(player.global_position, f["item"])
 			_recalc()
 			continue
+		if f.has("back"):   # на красной нити летит обратно в руку (12s2_wonder_powers.gd)
+			if _thread_back(f, delta):
+				_flying.remove_at(i)
+			continue
 		var n: Node3D = f["node"]
 		var vel: Vector3 = f["vel"]
 		f["way"] = float(f["way"]) + vel.length() * delta
@@ -378,7 +382,7 @@ func _fly_tick(delta: float) -> void:
 		var a := n.global_position
 		var b := a + vel * delta
 		var end := b
-		var stop := float(f["way"]) > 120.0
+		var stop := float(f["way"]) > _thread_far()
 		var c := _cell_of(b)
 		var q := PhysicsRayQueryParameters3D.create(a, b)
 		q.exclude = [player.get_rid()]
@@ -417,6 +421,9 @@ func _fly_tick(delta: float) -> void:
 		if _walk(_cell_of(end)):
 			f["safe"] = end
 		n.global_position = end
+		if stop and _thread_turn(f):
+			Audio.play("block", end)
+			continue
 		if stop:
 			_flying.remove_at(i)
 			n.queue_free()

@@ -486,10 +486,11 @@ func _interact() -> void:
 				return
 	super()
 
-func _lit_take() -> void:
+# pull — с какого расстояния (0 — на вытянутую руку): магнитная катушка тянет сама, поэтому молча и без записи на диск
+func _lit_take(pull := 0.0) -> void:
 	var d := _lit_def()
 	var room := d.bag - _lit_count()
-	var near := _lit_near(d.reach)
+	var near := _lit_near(pull if pull > 0.0 else d.reach)
 	if room <= 0 and not near.any(func(e: Array) -> bool: return _lit_kept(_lit_kind(e[1]["kind"]))):
 		if _t - _lit_full_t > 4.0:
 			_lit_full_t = _t
@@ -533,7 +534,8 @@ func _lit_take() -> void:
 	for s: Dictionary in spots:
 		if _lit_left(s) == 0:
 			_lit_clean(s)
-	_hero_save()
+	if pull <= 0.0:
+		_hero_save()
 
 # вещь прыгает к герою в мешок
 func _lit_fly(n: Node3D, wait: float) -> void:

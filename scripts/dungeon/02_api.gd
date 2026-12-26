@@ -739,3 +739,13 @@ func _kp_ripple(_p: Vector3) -> void:
 # середина замка с подземельем, м; INF — его нет
 func _keep_spot() -> Vector3:
 	return Vector3.INF
+
+# чудеса (12s_wonders.gd, 12s2_wonder_powers.gd)
+func _thread_far() -> float:
+	return 120.0
+
+func _thread_turn(_f: Dictionary) -> bool:
+	return false
+
+func _thread_back(_f: Dictionary, _delta: float) -> bool:
+	return true

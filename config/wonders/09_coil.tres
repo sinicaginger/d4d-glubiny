@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderCoil" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_coil.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Магнитная катушка"
+icon = "wonder_coil"
+story = "Тянула провода к вышке. Теперь тянет всё подряд."
+does = "Травы, ягоды и мусор сами летят к тебе, даже на ходу."
+rumor = "{side}, {far}, вышка держит чужое место. На ней висит катушка: к той ложки со стола улетали."
+place = 7
+color = Color(1, 0.7, 0.5, 1)

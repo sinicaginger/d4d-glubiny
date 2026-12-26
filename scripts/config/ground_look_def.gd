@@ -104,6 +104,8 @@ extends Resource
 @export_range(0.0, 0.5, 0.01) var rock_voxel_size := 0.0    ## сторона кубика скал, м: 0 — как у всего мира (look_voxel в game_config). Меньше — тяжелее
 @export_range(0.0, 1.0, 0.05) var rock_voxel_pic := 1.0     ## 1 — каждый кубик берёт цвет у породы скал, 0 — все одного цвета, cliff_color биома
 @export_range(0.0, 1.0, 0.05) var rock_voxel_grass := 0.0   ## трава на уступах стен: 1 — зелёные все ступеньки, как было у земли из кубиков
+## рисунок на всех скалах мира сразу крупнее или мельче, в обе стороны: 2 — вдвое крупнее, 0.5 — вдвое мельче
+@export_range(0.1, 10.0, 0.05) var rock_scale := 1.0
 ## Порода скал: файл из res://config/cliffs — картинки, рельеф, мох. Пусто — картинка ниже, стены ровные. У биома может быть своя (cliff_look).
 ## С породой rock_tex, rock_size и остальное до rock_tint не действуют, как и rock_big и rock_layers: всё это есть в её файле
 @export var rock_look: CliffLookDef
