@@ -126,7 +126,7 @@ func _surf_car_spawn() -> void:
 # тестовый старт перенёс героя — нетронутая первая посылка ждёт рядом с новым местом
 func _car_bring(c: Vector2i) -> void:
 	for g: Dictionary in cargo_ground.duplicate():
-		if bool(g.get("lost", false)) and not g.has("seen") and not g.has("drop"):
+		if bool(g.get("lost", false)) and not g.has("seen") and not g.has("drop") and not g.has("home"):
 			_ground_remove(g)
 			_lost_make(c)
 			if not cargo_ground.is_empty():
@@ -224,19 +224,20 @@ func _lost_first() -> void:
 	if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0:
 		_lost_make(start_cell)
 
-func _lost_make(near: Vector2i) -> void:
+# off — в скольких метрах от near (меньше 0 — lost_dist)
+func _lost_make(near: Vector2i, off := -1.0) -> void:
 	var id := ""
 	for k: String in _dlv_defs:
 		if (_dlv_defs[k] as CargoDef).lost and (_dlv_defs[k] as CargoDef).enabled:
 			id = k
 	if id == "":
 		return
-	var want := _dlv().lost_dist / CELL
+	var want := (_dlv().lost_dist if off < 0.0 else off) / CELL
 	var look := Vector2(wild_dir) if wild_now else Vector2.ZERO
 	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, look, true)
 	if c.x < 0:   # вокруг одни обрывы — хоть где-нибудь рядом
 		c = _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, look)
-	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -8)
+	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -1 if off >= 0.0 else -8)   # из родной деревни — не в неё же
 	if c.x < 0 or dest.is_empty():
 		return
 	var g := _cargo_new(id, dest[0])
@@ -1219,6 +1220,11 @@ func _dlv_adopt() -> void:
 			_say(_dlv().post_busy if _cargos().size() >= _dlv().carry_n else _dlv().carry_heavy, 2.5)
 		_quest_hud()
 
+# Зовёт ли груз за собой: столб света, дорога на карте, строка справа. Пока история ведёт в другое место,
+# ящик почтальона молчит → 12o_intro.gd
+func _dlv_calls(c: Dictionary) -> bool:
+	return not c.is_empty()
+
 # ───── СПРАВА НА ЭКРАНЕ ─────
 
 func _delivery_section() -> Dictionary:
@@ -1226,6 +1232,8 @@ func _delivery_section() -> Dictionary:
 		return {}
 	var d := _dlv()
 	var lines: Array = []
+	if not cargo.is_empty() and not _dlv_calls(cargo):
+		return {}
 	if not cargo.is_empty():
 		var hp := float(cargo["hp"])
 		lines.append({"text": "%s, %s" % [_cargo_def(cargo).title, _dlv_place(cargo)], "state": 1})
@@ -1239,7 +1247,9 @@ func _delivery_section() -> Dictionary:
 		for c: Dictionary in cargo_ground:
 			if c.has("drop") and not c.has("seen"):
 				continue   # оброненные кем-то: о них узнаёшь в пути
-			lines.append({"text": d.lost_hint if bool(c.get("lost", false)) else "Оставлено: %s" % _cargo_def(c).title, "state": 3})
+			if not _dlv_calls(c):
+				continue
+			lines.append({"text": d.home_hint if c.has("home") and bool(c.get("lost", false)) else d.lost_hint if bool(c.get("lost", false)) else "Оставлено: %s" % _cargo_def(c).title, "state": 3})
 		if lines.is_empty() and d.idle_hint != "":
 			lines.append({"text": d.idle_hint, "state": 3})
 	return {} if lines.is_empty() else {"title": d.section, "lines": lines}
@@ -1346,7 +1356,7 @@ func _legs_count() -> void:
 			_legs_len += Vector2(pts[i + 1] - pts[i]).length() * CELL
 		return
 	pts.append_array(route_pts)
-	if not cargo.is_empty():
+	if _dlv_calls(cargo):
 		pts.append(_dlv_cell(cargo))
 	for i in pts.size() - 1:
 		var a := pts[i]
@@ -1370,7 +1380,7 @@ func _legs_count() -> void:
 
 # нести есть что, своих точек на карте нет — показываем пешую дорогу. Свернул с неё — ищем новую, но не чаще раза в 4 с
 func _way_follow(pc: Vector2i) -> bool:
-	if cargo.is_empty() or not surface or not _dlv().way_dry:
+	if not _dlv_calls(cargo) or not surface or not _dlv().way_dry:
 		_way_drop()
 		return false
 	var to := _dlv_cell(cargo)
@@ -1504,7 +1514,7 @@ func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 			if seen.call(p):
 				overlay.draw_circle(p, 6.0 if big_map else 4.0, Color(0, 0, 0, 0.7))
 				overlay.draw_circle(p, 4.0 if big_map else 2.5, d.route_color)
-	if not cargo.is_empty() and d.way_line and route_pts.is_empty():
+	if _dlv_calls(cargo) and d.way_line and route_pts.is_empty():
 		if not _way_bold:
 			for i in range(0, _way_short.size() - 4, 4):   # короткая дорога — пунктиром
 				var a: Vector2 = at.call(_way_short[i])
@@ -1520,7 +1530,7 @@ func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 		var p: Vector2 = at.call(_dlv_cell(c))
 		if seen.call(p):
 			call("_map_icon", p, "cargo", 8.0 if big_map else 5.0)
-	if not cargo.is_empty():
+	if _dlv_calls(cargo):
 		var p: Vector2 = at.call(_dlv_cell(cargo))
 		if not seen.call(p):   # за краем — стрелкой у края
 			p = mid + (p - mid) * ((rr - 4.0) / maxf(1.0, maxf(absf((p - mid).x), absf((p - mid).y)) if big_map else (p - mid).length()))
@@ -1540,11 +1550,11 @@ func _beam_tick() -> void:
 	if not route_pts.is_empty() and d.route:
 		c = route_pts[0]
 		col = d.route_color
-	elif not cargo.is_empty():
+	elif _dlv_calls(cargo):
 		c = _dlv_cell(cargo)
-	else:
+	elif cargo.is_empty():
 		for g: Dictionary in cargo_ground:
-			if not g.has("drop"):
+			if not g.has("drop") and _dlv_calls(g):
 				var a: Array = g["pos"]
 				c = _cell_of(Vector3(float(a[0]), 0, float(a[1])))
 	if c.x < 0 or not d.beam:
@@ -1567,7 +1577,7 @@ func _beam_tick() -> void:
 	m.set_shader_parameter("h", d.beam_height)
 	_dlv_beam.visible = true
 	var at := _dlv_at(c)
-	if route_pts.is_empty() or not d.route:
+	if (route_pts.is_empty() or not d.route) and _dlv_calls(cargo):
 		var gp := _goal_pos()
 		if gp != Vector3.INF:
 			at = gp + Vector3(0, 2.3, 0)   # над головой того, кому отдавать

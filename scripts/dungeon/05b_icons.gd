@@ -9,7 +9,7 @@ extends "res://scripts/dungeon/05_items.gd"
 
 # доспехи и украшения из кода (05_items.gd → _make_item) узнаём по названию: у найденных раньше другого признака нет
 const ICON_WORDS := [["капюшон", "hood"], ["шапель", "kettle_hat"], ["шлем", "helmet"], ["стёганка", "padded"], ["кольчуга", "mail"], ["латы", "armor"],
-	["скороходы", "swift_boots"], ["поножи", "greaves"], ["сапоги", "boots"], ["баклер", "buckler"], ["деревянный щит", "wood_shield"], ["башенный щит", "tower_shield"],
+	["скороходы", "swift_boots"], ["поножи", "greaves"], ["сапоги", "boots"], ["знак", "sign_shield"], ["баклер", "buckler"], ["деревянный щит", "wood_shield"], ["башенный щит", "tower_shield"],
 	["амулет мага", "amulet_mage"], ["амулет стойкости", "amulet_stamina"], ["клык вампира", "vampire_fang"]]
 # что показать, если своей модели у вещи нет: по прежней картинке
 const ICON_KINDS := {"sword": "mech", "dagger": "kinzhal", "axe": "topor", "mace": "bulava", "hammer": "molot", "spear": "kopyo", "bow": "korotkiy_luk",
