@@ -100,6 +100,7 @@ func _card(d: CreatureDef) -> Control:
 	lk.rotation.y = 0.5
 	vb.add_child(_portrait(lk, maxf(0.7, lk.top + 0.1), (maxf(0.7, lk.top + 0.1) + d.hover) * 0.5, seen))
 	lk.step(0.01, 0.0)
+	_fresh(vb, [d.id])
 	if mine:
 		vb.add_child(_name_edit(d.id, d.title))
 	else:
@@ -196,6 +197,7 @@ func _foe(f: Dictionary) -> Control:
 		fig.rotation.y = PI + 0.5
 	var h := maxf(0.5, float(fig.get_meta("h")))
 	vb.add_child(_portrait(fig, h, h * 0.5, known))
+	_fresh(vb, ["b:" + String(f["title"])] if lord else [d.id, pal])
 	if mine:
 		vb.add_child(_name_edit(pal, d.title))
 	else:
@@ -240,6 +242,16 @@ func _foe(f: Dictionary) -> Control:
 		vb.add_child(hp)
 		_team_row(vb, pal)
 	return bx
+
+# «новое»: страница изменилась с тех пор, как сюда заглядывали (13b2_news.gd)
+func _fresh(vb: Control, keys: Array) -> void:
+	var now: Dictionary = g.menu_fresh.get("album", {})
+	if not keys.any(func(k: String) -> bool: return now.has(k)):
+		return
+	var l := _label("новое", 14)
+	l.modulate = g._newsd().dot_color
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(l)
 
 func _up(t: String) -> String:
 	return t.left(1).to_upper() + t.substr(1)
