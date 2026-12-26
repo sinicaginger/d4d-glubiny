@@ -1020,6 +1020,7 @@ void fragment() {
 	m.shader = _plate_shader
 	m.set_shader_parameter("px", PLATE_PX)
 	m.set_shader_parameter("bar_h", BAR_H)
+	m.render_priority = WorldText.TEXT
 	bar.material_override = m
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bar.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
@@ -1042,6 +1043,7 @@ void fragment() {
 	lab.modulate = Color(1.0, 0.92, 0.8) if not String(e["name"]).begins_with("Элитный") else Color(1.0, 0.75, 0.3)
 	lab.position.y = top
 	lab.visible = false
+	WorldText.on_top(lab)
 	root.add_child(lab)
 	e["plate"] = lab
 	e["hpbar"] = bar
@@ -2142,6 +2144,7 @@ func _lock_toggle() -> void:
 		lock_mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lock_mark.no_depth_test = true
 		lock_mark.fixed_size = true
+		WorldText.on_top(lock_mark)
 		world_root.add_child(lock_mark)
 	lock_mark.modulate = CFG.lock_mark_color
 	lock_mark.outline_size = CFG.lock_mark_outline

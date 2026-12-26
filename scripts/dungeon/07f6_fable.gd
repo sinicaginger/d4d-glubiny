@@ -41,6 +41,14 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var pk := peaks
 	var lv := _glade_y
 	var calm := (float(wd.village_radius) + 5.0) * CELL
+	# для потоков — всё заранее (см. _par)
+	var sea0 := wd.beach_width * _coast_k
+	var sea1 := wd.beach_blend * _coast_k
+	var big := wd.big_hills
+	var ring := wd.home_hills
+	var wave := wd.glade_roll
+	var led := wd.peak_ledge
+	var tall := _peak_h
 	var out_h := PackedFloat32Array()
 	var out_r := PackedFloat32Array()
 	for part: Array in _par(MAP_H, func(y0: int, y1: int) -> Array:
@@ -51,10 +59,16 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 			# только те, что задевают эту полосу
 			var gs := range(gl.size()).filter(func(j: int) -> bool: return gl[j].y + gl[j].z * 1.4 > y0 and gl[j].y - gl[j].z * 1.4 < y1)
 			var ps := range(pk.size()).filter(func(j: int) -> bool: return pk[j].y + pk[j].z * 1.6 > y0 and pk[j].y - pk[j].z * 1.6 < y1)
+			var cx := -1
+			var cy := y0
 			for i in h.size():
-				var c := Vector2(float(i % MAP_W), float(y0 + i / MAP_W))
+				cx += 1
+				if cx == MAP_W:
+					cx = 0
+					cy += 1
+				var c := Vector2(float(cx), float(cy))
 				var p := c * CELL
-				var land := 1.0 if coast_s.is_empty() else _coast_land(coast_s[y0 * MAP_W + i])
+				var land := 1.0 if coast_s.is_empty() else smoothstep(0.0, 1.0, (coast_s[y0 * MAP_W + i] - sea0) / sea1)
 				if land <= 0.0:
 					continue
 				var y := h[i]
@@ -62,12 +76,12 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 				# холмы — только на суше: у воды сходят на нет, и озёра остаются как были
 				var dry := smoothstep(0.6, 4.0, y - wl) * land * smoothstep(calm, calm + 60.0, dv)
 				if dry > 0.0:
-					var up := wd.big_hills * smoothstep(-0.05, 0.55, swell.get_noise_2d(p.x, p.y))
-					if dv < HOME_RING.y and dv > HOME_RING.x and wd.home_hills > 0.0:
+					var up := big * smoothstep(-0.05, 0.55, swell.get_noise_2d(p.x, p.y))
+					if dv < HOME_RING.y and dv > HOME_RING.x and ring > 0.0:
 						var t := (dv - HOME_RING.x) / (HOME_RING.y - HOME_RING.x)
 						var hump := sin(t * PI)
 						# в гряде остаются широкие проходы
-						up = maxf(up, wd.home_hills * hump * hump * smoothstep(-0.3, 0.1, swell.get_noise_2d(p.x * 1.6 + 900.0, p.y * 1.6)))
+						up = maxf(up, ring * hump * hump * smoothstep(-0.3, 0.1, swell.get_noise_2d(p.x * 1.6 + 900.0, p.y * 1.6)))
 					y += up * dry
 				var wob := edge.get_noise_2d(p.x, p.y)
 				for j: int in gs:
@@ -77,7 +91,7 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 						continue
 					var k := 1.0 - smoothstep(GLADE_EDGE, 1.0, d)
 					k *= land * smoothstep(calm, calm + 24.0, dv)
-					y = lerpf(y, lv[j] + wd.glade_roll * roll.get_noise_2d(p.x, p.y) * 1.6, k)
+					y = lerpf(y, lv[j] + wave * roll.get_noise_2d(p.x, p.y) * 1.6, k)
 					r[i] = 0.0 if k > 0.3 else r[i] * (1.0 - k)
 					g[i] = maxi(g[i], int(k * 255.0))
 				for j: int in ps:
@@ -96,9 +110,9 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 					var k := 1.0 - maxf(d, 0.0)
 					var rid := ridge.get_noise_2d(p.x, p.y)
 					var f := pow(k, 1.25) * (1.0 + 0.35 * rid * smoothstep(0.0, 0.35, k)) * land
-					var rise := f * _peak_h[j]
+					var rise := f * tall[j]
 					y = lerpf(y, maxf(y, wl + 1.5), smoothstep(0.0, 0.2, k)) + rise
-					if rise > wd.peak_ledge * 0.35:
+					if rise > led * 0.35:
 						r[i] = PEAK_ROCK
 				h[i] = y
 			return [h, r, g]):
@@ -260,11 +274,13 @@ func _fable_link() -> void:
 func _link_pass() -> int:
 	var n := MAP_W * MAP_H
 	var wl := _wdef().water_level
+	var k := surf_hn / MAP_W
+	var k2 := k / 2
 	var hs := _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
 		for y in range(y0, y1):
 			for x in MAP_W:
-				o.append(_surf_raw((float(x) + 0.5) * CELL, (float(y) + 0.5) * CELL))
+				o.append(surf_hm[(y * k + k2) * surf_hn + x * k + k2])   # = _surf_raw середины клетки
 		return o))
 	# 0 — не пройти, 1 — сухо и полого
 	var free := _join_b(_par(MAP_H, func(y0: int, y1: int) -> PackedByteArray:
@@ -330,8 +346,13 @@ func _link_pass() -> int:
 
 # кратчайшая насыпь от куска суши до уже связанных: очередь по корзинам цены
 func _link_path(cells: PackedInt32Array, label: PackedInt32Array, free: PackedByteArray, joined: Dictionary) -> PackedVector2Array:
-	var cost := {}
-	var from := {}
+	var far := 1 << 30
+	var cost := PackedInt32Array()
+	cost.resize(MAP_W * MAP_H)
+	cost.fill(far)
+	var from := PackedInt32Array()
+	from.resize(cost.size())
+	from.fill(-1)
 	var buckets: Array = [[]]
 	for i in cells:
 		if free[i - 1] + free[i + 1] + free[i - MAP_W] + free[i + MAP_W] < 4:   # только края куска
@@ -345,7 +366,7 @@ func _link_path(cells: PackedInt32Array, label: PackedInt32Array, free: PackedBy
 		while at < q.size():
 			var i: int = q[at]
 			at += 1
-			if int(cost[i]) < b:
+			if cost[i] < b:
 				continue
 			if joined.has(label[i]):
 				end = i
@@ -358,7 +379,7 @@ func _link_path(cells: PackedInt32Array, label: PackedInt32Array, free: PackedBy
 				if nx < 3 or ny < 3 or nx > MAP_W - 4 or ny > MAP_H - 4 or (not coast_s.is_empty() and coast_s[nb] < 4.0):
 					continue
 				var c := b + (1 if free[nb] == 1 else LINK_COST)
-				if c < int(cost.get(nb, 1 << 30)):
+				if c < cost[nb]:
 					cost[nb] = c
 					from[nb] = i
 					while buckets.size() <= c:
@@ -373,7 +394,7 @@ func _link_path(cells: PackedInt32Array, label: PackedInt32Array, free: PackedBy
 	var line: Array[int] = []
 	while end >= 0:
 		line.append(end)
-		end = int(from.get(end, -1))
+		end = from[end]
 	# с обоих концов дорожка заходит на готовую землю: там она плавно сравняется с ней по высоте
 	var a := _link_tail(line[0], line[-1], free)
 	a.reverse()

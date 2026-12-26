@@ -108,24 +108,41 @@ func _coast_lower() -> void:
 	if coast_s.is_empty():
 		return
 	var fh := floor_h
-	var wet := _wdef().water_level + 1.2
-	for i in fh.size():
-		var s := coast_s[i]
-		if s < COAST_FAR:
-			var t := _coast_land(s)
-			# озеро вплотную к пляжу засыпается: иначе от океана его отделяет узкая дамба
-			var land := lerpf(maxf(fh[i], wet), fh[i], smoothstep(0.4, 1.0, t))
-			fh[i] = lerpf(_coast_height(s), land, t)
+	var wd := _wdef()
+	var wet := wd.water_level + 1.2
+	# = _coast_land и _coast_height, но без вызовов: считают потоки (см. _par)
+	var bw := wd.beach_width * _coast_k
+	var blend := wd.beach_blend * _coast_k
+	var wl := wd.water_level
+	var up := wd.beach_rise
+	var deep := wd.ocean_depth
+	var half := wd.ocean_width * _coast_k * 0.5
+	fh = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
+		var o := fh.slice(y0 * MAP_W, y1 * MAP_W)
+		for i in o.size():
+			var s := coast_s[y0 * MAP_W + i]
+			if s < COAST_FAR:
+				var t := smoothstep(0.0, 1.0, (s - bw) / blend)
+				# озеро вплотную к пляжу засыпается: иначе от океана его отделяет узкая дамба
+				var land := lerpf(maxf(o[i], wet), o[i], smoothstep(0.4, 1.0, t))
+				var h := wl + up * minf(s, bw) / bw
+				if s < 0.0:
+					h = maxf(h, wl - deep * 0.4) - deep * 0.6 * smoothstep(0.0, 1.0, -s / half)
+				o[i] = lerpf(h, land, t)
+		return o))
 	floor_h = fh
 
 # рябь земли на пляже убирается: иначе у воды лужи и островки. o — полоса карты высот, src — вся карта без ряби
 func _coast_smooth(o: PackedFloat32Array, src: PackedFloat32Array, y0: int, y1: int, k: int) -> void:
 	var o0 := y0 * k * surf_hn
+	var wd := _wdef()   # зовут из потоков: см. _par
+	var sea0 := wd.beach_width * _coast_k
+	var sea1 := wd.beach_blend * _coast_k
 	for ci in range(y0 * MAP_W, y1 * MAP_W):
 		var s := coast_s[ci]
 		if s >= COAST_FAR:
 			continue
-		var t := _coast_land(s)
+		var t := smoothstep(0.0, 1.0, (s - sea0) / sea1)   # _coast_land
 		if t >= 1.0:
 			continue
 		var at := (ci / MAP_W) * k * surf_hn + (ci % MAP_W) * k

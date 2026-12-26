@@ -18,11 +18,17 @@ func _dunes_prep(rock: PackedFloat32Array) -> Dictionary:
 	var fh := floor_h
 	var bm := surf_bmap
 	var coast := coast_s
+	# для потоков — всё заранее (см. _par)
+	var b_high := _of(bs, "dune_height")
+	var b_turn := _of(bs, "dune_turn")
+	var b_wide := _of(bs, "dune_width")
+	var b_curve := _of(bs, "dune_curve")
+	var b_mix := _of(bs, "dune_mix")
 	var a := _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
 		o.resize((y1 - y0) * MAP_W)
 		for i in range(y0 * MAP_W, y1 * MAP_W):
-			if bs[bm[i]].dune_height > 0.0 and rock[i] < 1.0:
+			if b_high[bm[i]] > 0.0 and rock[i] < 1.0:
 				o[i - y0 * MAP_W] = (1.0 - rock[i]) * smoothstep(0.2, DUNE_DRY, fh[i] - wl)
 		return o))
 	var img := Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RF, a.to_byte_array())
@@ -68,30 +74,35 @@ func _dunes_prep(rock: PackedFloat32Array) -> Dictionary:
 			ou.resize((y1 - y0) * MAP_W)
 			var om := ou.duplicate()
 			var ov := ou.duplicate()
+			var x := -1
+			var cy := y0
 			for i in range(y0 * MAP_W, y1 * MAP_W):
+				x += 1
+				if x == MAP_W:
+					x = 0
+					cy += 1
 				if own[i] == 255:
 					continue
-				var b: SurfaceBiomeDef = bs[own[i]]
-				var dir := Vector2.from_angle(deg_to_rad(b.dune_turn))
-				var c := Vector2(i % MAP_W, i / MAP_W)
+				var b := own[i]
+				var dir := Vector2.from_angle(deg_to_rad(b_turn[b]))
+				var c := Vector2(x, cy)
 				var at := c * CELL
-				var w := maxf(b.dune_width, 5.0)
+				var w := maxf(b_wide[b], 5.0)
 				var q := at / (w * 2.6)
-				var turn := b.dune_curve * 1.3
+				var turn := b_curve[b] * 1.3
 				var here := at.dot(dir) / w + bend.get_noise_2d(q.x, q.y) * turn
 				# где изгиб сжал дюну или земля и так крутая, она ниже: иначе склон станет обрывом
 				var e := CELL / (w * 2.6)
 				var tight := Vector2(dir.x * CELL / w + (bend.get_noise_2d(q.x + e, q.y) - bend.get_noise_2d(q.x, q.y)) * turn,
 					dir.y * CELL / w + (bend.get_noise_2d(q.x, q.y + e) - bend.get_noise_2d(q.x, q.y)) * turn).length() / CELL
-				var x := int(c.x)
 				var tilt := Vector2(fh[i + (1 if x < MAP_W - 1 else 0)] - fh[i - (1 if x > 0 else 0)],
 					fh[i + MAP_W if i + MAP_W < n else i] - fh[i - MAP_W if i >= MAP_W else i]).length() / (2.0 * CELL)
-				var h := b.dune_height * (1.0 - b.dune_mix * smoothstep(-0.45, 0.45, size.get_noise_2d(at.x / (w * 1.4), at.y / (w * 1.4))))
+				var h := b_high[b] * (1.0 - b_mix[b] * smoothstep(-0.45, 0.45, size.get_noise_2d(at.x / (w * 1.4), at.y / (w * 1.4))))
 				var o := i - y0 * MAP_W
 				ou[o] = here
 				om[o] = minf(h, maxf(DUNE_STEEP - tilt, 0.0) * DUNE_LEE / (1.5 * maxf(tight, 0.0001)))
 				# маленькие дюны: чуть наискосок к большим
-				ov[o] = at.dot(dir.rotated(0.45)) / (w * 0.3) + bend.get_noise_2d(q.y * 2.0 + 9.0, q.x * 2.0) * b.dune_curve * 1.6
+				ov[o] = at.dot(dir.rotated(0.45)) / (w * 0.3) + bend.get_noise_2d(q.y * 2.0 + 9.0, q.x * 2.0) * b_curve[b] * 1.6
 			return [ou, om, ov]):
 		u.append_array(p[0])
 		m.append_array(p[1])
@@ -115,18 +126,23 @@ func _dunes_add(du: Dictionary, o: PackedFloat32Array, src: PackedFloat32Array, 
 	var o0 := y0 * k * surf_hn
 	var fk := 1.0 / float(k)
 	var top := 1.0 - DUNE_LEE
-	for i0 in range(y0 * MAP_W, y1 * MAP_W):
-		var cx := i0 % MAP_W
-		var cy := i0 / MAP_W
+	var b_sharp := _of(bs, "dune_sharp")
+	var b_small := _of(bs, "dune_small")
+	var cx := -1
+	var cy := y0
+	for i0 in range(y0 * MAP_W, y1 * MAP_W):   # зовут из потоков: см. _par
+		cx += 1
+		if cx == MAP_W:
+			cx = 0
+			cy += 1
 		var i1 := i0 + (1 if cx < MAP_W - 1 else 0)
 		var down := MAP_W if cy < MAP_H - 1 else 0
 		var i2 := i0 + down
 		var i3 := i1 + down
 		if own[i0] == 255 or a[i0] + a[i1] + a[i2] + a[i3] <= 0.0:
 			continue
-		var b: SurfaceBiomeDef = bs[own[i0]]
-		var sharp := b.dune_sharp
-		var small := b.dune_small * 0.64
+		var sharp := b_sharp[own[i0]]
+		var small := b_small[own[i0]] * 0.64
 		for jj in k:
 			var fy := float(jj) * fk
 			var row := (cy * k + jj) * surf_hn + cx * k
