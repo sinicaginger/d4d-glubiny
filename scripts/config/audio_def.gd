@@ -15,7 +15,7 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var master := 1.0
 @export_range(0.0, 1.0, 0.01) var music_volume := 0.6
 @export_range(0.0, 1.0, 0.01) var sfx_volume := 0.9
-@export_range(0.0, 1.0, 0.01) var ambient_volume := 0.5
+@export_range(0.0, 1.0, 0.01) var ambient_volume := 0.35
 @export_range(0.0, 1.0, 0.01) var ui_volume := 0.7
 @export_range(0.0, 0.5, 0.01) var pitch_random := 0.08     ## звуки чуть разные по высоте каждый раз
 ## громкость отдельных звуков: имя → 0…3 (1 — как есть). Например fire → 0.5, step_grass → 0
@@ -58,6 +58,8 @@ extends Resource
 
 @export_group("Герой")
 @export var step: Array[AudioStream] = []                  ## шаг
+## громкость самого шага (sounds/sfx/step.wav записан очень тихо, поэтому усилен): 1 — как в файле
+@export_range(0.0, 8.0, 0.25) var step_volume := 5.0
 @export_range(0.5, 4.0, 0.1) var step_every := 1.8        ## шаг звучит каждые N метров
 ## что под ногами (трава, песок, снег, камень, доски, вода) слышно поверх общего шага: 0 — не слышно, 1 — в полную силу
 @export_range(0.0, 1.0, 0.05) var step_ground := 0.6

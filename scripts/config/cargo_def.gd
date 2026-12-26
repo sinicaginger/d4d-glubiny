@@ -14,7 +14,8 @@ extends Resource
 @export_multiline var thanks_bad := ""
 
 @export_group("Куда и когда")
-## куда нести: village — в другую деревню, shelter — в приют (config/shelters), tower — к вышке, или любой вид отметки на карте (cave, captured …)
+## куда нести: village — в другую деревню, shelter — в приют (config/shelters), tower — к вышке, или любой вид отметки на карте (cave, captured …),
+## any — в любую деревню или приют
 @export var to := "village"
 ## как часто предлагают по сравнению с другими грузами (0 — сам не предлагается, только по сюжету)
 @export_range(0.0, 10.0, 0.1) var share := 1.0
@@ -22,6 +23,9 @@ extends Resource
 @export var lost := false
 ## что написано на бирке потерянной посылки ({to}, {side})
 @export_multiline var note := ""
+
+## что растит там, куда его принесли (config/growth.tres): лампы — больше фонарей, семена и саженцы — больше грядок
+@export_enum("Ничего особого", "Свет", "Сад") var grows := 0
 
 @export_group("Вес и что его портит")
 @export_range(0.5, 60.0, 0.5) var kg := 8.0               ## вес: чем тяжелее, тем медленнее идёшь и быстрее устаёшь на бегу

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12i_shelters.gd"
+extends "res://scripts/dungeon/12i2_growth.gd"
 # МАЗУТНЫЕ ОЗЁРА И ОЧИСТИТЕЛЬ. Озёра — config/oil_lakes/*.tres (OilLakeDef), очиститель и его галочка — config/cleaner.tres
 # (CleanerDef), всё разом выключить — world.tres → «Места на карте» → «Мазутные озёра».
 # Порядок: найти насос по трубе → закрыть вентиль (E) → отмыть озеро струёй → вода живая. Без очистителя озеро после вентиля светлеет само.

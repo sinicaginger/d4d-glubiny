@@ -983,7 +983,7 @@ E собирает всё, до чего можно дотянуться, в м�
 **Фон** ищется так же: `<биом>` → `day`, ночью `<биом>_night` → `night`, ещё `village`, `village_night`, `captured`, `cave`. Голоса (птица, сова, волк, чайка) — `calls_` и то же имя: `calls_day_1.ogg`, `calls_snow_night_1.ogg`.
 Из своего места в `sounds/ambient` звучат `fire` (костёр), `tower_hum` (вышка), `surf` (прибой), `lake`, `pump`; отовсюду — `rain` и `wind` (погода, высота, скорость).
 
-**Шаг** — общий `step` и поверх него земля: `step_grass`, `step_sand`, `step_snow`, `step_stone`, `step_wood`, `step_water` (громкость слоя — `step_ground`). Для одного биома — `step_<id биома>`.
+**Шаг** — общий `step` и поверх него земля: `step_grass`, `step_sand`, `step_snow`, `step_stone`, `step_wood`, `step_water` (громкость самого шага — `step_volume`, слоя земли — `step_ground`). Для одного биома — `step_<id биома>`.
 **Враг заметил** — `enemy_alert_<id врага>`, а если такого нет — `enemy_alert`.
 
 Галочка `log_missing` — в Output напишется каждое событие, для которого звука нет. Звуки с позицией тише вдали и слышны с нужной стороны. Шины Music / SFX / Ambient / UI создаются сами; в пещерах на SFX включается эхо (`cave_echo`), в доме фон глуше.
