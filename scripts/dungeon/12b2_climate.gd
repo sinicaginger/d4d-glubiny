@@ -94,9 +94,12 @@ func _climate_paint() -> void:
 	for y in range(1, MAP_H):
 		Loading.tick()
 		for x in range(1, MAP_W):
-			var i := _idx(x, y)
+			var i := y * MAP_W + x
+			var here := surf_bmap[i]
+			if here == surf_bmap[i - 1] and here == surf_bmap[i - MAP_W]:
+				continue
 			for j: int in [i - 1, i - MAP_W]:
-				if surf_bmap[i] != surf_bmap[j] and (own[i] == 1 or own[j] == 1):
+				if here != surf_bmap[j] and (own[i] == 1 or own[j] == 1):
 					for dy in range(-r, r + 1):
 						for dx in range(-r, r + 1):
 							var c := Vector2i(x + dx, y + dy)
