@@ -959,6 +959,7 @@ func _surf_gather() -> void:
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
 	var all: Array = _materials().values()
+	var off_road: Array = []   # кому выпало место на дороге: [материал, точка, вариант, поворот]
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
 		if md.for_craft and not bool(call("_wild_food")):
 			continue
@@ -998,12 +999,62 @@ func _surf_gather() -> void:
 				if md.plant > 0:
 					p += Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
 					p.y = _surf_h(p)
-					_plant_spawn(md, p, rng, placed % 4)
+					var turn := float(rng.randi() % 4) * PI * 0.5
+					if _on_road(p, md.plant_size * 0.6):
+						off_road.append([md, p, placed % 4, turn])
+					else:
+						_plant_spawn(md, p, turn, placed % 4)
+				elif _on_road(p, 0.3):
+					off_road.append([md, p, 0, 0.0])
 				else:
 					p.y = _surf_h(p) + 0.3
 					_drop_item(p, _mat_item(md.id))
 				surf_props[cc] = "mat"
 				placed += 1
+	# с дороги — на ближайшую обочину. В самом конце и без rng: всё остальное лежит там же, где и раньше
+	for o: Array in off_road:
+		var md: MaterialDef = o[0]
+		var p := _road_aside(o[1], md.plant_size * 0.6 if md.plant > 0 else 0.3)
+		if p == Vector3.INF:
+			continue
+		surf_props[_cell_of(p)] = "mat"
+		if md.plant > 0:
+			_plant_spawn(md, p, o[3], o[2])
+		else:
+			_drop_item(p + Vector3(0, 0.3, 0), _mat_item(md.id))
+
+# дорога любого вида ближе r м, а также мостки и полотно хайвея у самой земли
+func _on_road(p: Vector3, r: float) -> bool:
+	if surf_rside.size() == surf_hn * surf_hn:
+		var i := clampi(int(p.x / HM_RES + 0.5), 0, surf_hn - 1)
+		var j := clampi(int(p.z / HM_RES + 0.5), 0, surf_hn - 1)
+		var most := 0
+		for q: int in [0, -1, 1, -surf_hn, surf_hn]:
+			most = maxi(most, surf_rside[clampi(j * surf_hn + i + q, 0, surf_rside.size() - 1)])
+		if most > 0 and float(most - 128) / 32.0 > -r:
+			return true
+	for b: PackedVector2Array in _foot_decks:
+		if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), b[0], b[1]).distance_to(Vector2(p.x, p.z)) < 0.8 + r:
+			return true
+	var y := float(call("_sw_y", p.x, p.z))
+	return y != -INF and y - _surf_h(p) < 2.5
+
+# ближайшее свободное место рядом с дорогой (INF — не нашлось)
+func _road_aside(p: Vector3, r: float) -> Vector3:
+	var c0 := _cell_of(p)
+	var a0 := float(absi(hash(c0)) % 360)
+	for ring in range(1, 17):
+		for k in 12:
+			var a := deg_to_rad(a0 + 30.0 * float(k))
+			var q := p + Vector3(cos(a), 0, sin(a)) * 0.6 * float(ring)
+			var c := _cell_of(q)
+			if c.x < 4 or c.y < 4 or c.x >= MAP_W - 4 or c.y >= MAP_H - 4 or (c != c0 and surf_props.has(c)):
+				continue
+			if not _walk(c) or _fh(c) < _wdef().water_level + 0.3 or absf(_fh(c) - _fh(c0)) > 1.5 or _on_road(q, r):
+				continue
+			q.y = _surf_h(q)
+			return q
+	return Vector3.INF
 
 # место под цветок: ни постройки, ни дерева, ни камня рядом (иначе цветок прячется внутри модели), и не у входов/мест на карте
 func _gather_free(c: Vector2i) -> bool:
@@ -1021,7 +1072,7 @@ func _gather_free(c: Vector2i) -> bool:
 
 # растение из кубиков (материал → «Растение»): собирается на E, после пещеры вырастает снова
 var _plant_meshes := {}
-func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, variant: int) -> void:
+func _plant_spawn(md: MaterialDef, p: Vector3, turn: float, variant: int) -> void:
 	var key := "%s#%d" % [md.id, variant]
 	if not _plant_meshes.has(key):
 		_plant_meshes[key] = _plant_mesh(md, key)
@@ -1031,7 +1082,7 @@ func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, varia
 	mi.mesh = _plant_meshes[key]
 	(_rl_items["plant|" + key]["sets"][0] as Array).append(mi)
 	mi.position = p
-	mi.rotation.y = float(rng.randi() % 4) * PI * 0.5
+	mi.rotation.y = turn
 	if md.for_craft:
 		mi.visibility_range_end = 90.0   # их много, а дальше такую мелочь не разглядеть
 	world_root.add_child(mi)

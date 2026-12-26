@@ -244,7 +244,7 @@ extends Resource
 ## при ударе переходит в правую руку. Выкл — как раньше, плоская картинка сбоку
 @export var weapon_back := true
 @export_range(0.3, 4.0, 0.05) var weapon_back_size := 1.5           ## длина оружия, м (у Клауда меч почти с него ростом)
-@export_range(1, 16) var weapon_back_depth := 3                    ## толщина в кубиках
+@export_range(1, 16) var weapon_back_depth := 3                    ## толщина в кубиках, если иконки вещей плоские (config/icons.tres); иначе в руке модель с иконки
 @export var weapon_back_offset := Vector3(0.0, 0.12, -0.2)          ## от груди: x вбок, y вверх, z назад (−)
 @export var weapon_back_rot := Vector3(0.0, 0.0, -90.0)             ## поворот на спине, градусы (z — наклон через плечо)
 @export var weapon_hand_attack := true                             ## при ударе — в руке; выкл — всегда на спине
@@ -257,7 +257,7 @@ extends Resource
 ## ЩИТ на герое (3-е лицо, модель со скелетом): за спиной, а пока держишь блок (ПКМ) — в левой руке
 @export var shield_show := true
 @export_range(0.2, 1.5, 0.05) var shield_size := 0.6               ## размер щита, м
-@export_range(1, 8) var shield_depth := 2                          ## толщина в кубиках
+@export_range(1, 8) var shield_depth := 2                          ## толщина в кубиках, если иконки вещей плоские; иначе щит — модель с иконки
 @export var shield_back_offset := Vector3(0.0, 0.05, -0.27)         ## на спине — от груди: x вбок, y вверх, z назад (−)
 @export var shield_back_rot := Vector3(0.0, 180.0, 0.0)             ## поворот на спине, градусы
 @export var shield_hand_offset := Vector3(0.0, 0.0, 0.1)            ## в руке — от кисти левой руки
@@ -647,6 +647,9 @@ extends Resource
 ## Меню открывается сразу: кнопки работают, а мир за ними достраивается и плавно проявляется; до этого виден его снимок с прошлого
 ## запуска. Выкл — как раньше: сначала экран загрузки, потом меню вместе с миром
 @export var menu_instant := true
+## Картинка за кнопками, пока мир достраивается, для самого первого запуска. Дальше игра показывает свой снимок с прошлого раза.
+## Свою можно подставить сюда; шире экрана — хорошо, лишнее по бокам обрежется.
+@export_file("*.jpg", "*.png", "*.webp") var menu_picture := "res://sprites/menu_world.jpg"
 @export var menu_seed := 7                        ## сид мира для фона меню (подбирай: меняй число — другой вид)
 @export var menu_cam_center := Vector3(0, 0, 0)   ## точка, вокруг которой ходит камера: смещение от стартовой точки героя, м
 @export_range(2.0, 200.0, 0.5) var menu_cam_radius := 18.0   ## радиус круга камеры, м

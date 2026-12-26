@@ -394,7 +394,7 @@ func _lit_flowers(s: Dictionary, grow: bool) -> void:
 		var q := (s["at"] as Vector2) + Vector2.from_angle(rng.randf() * TAU) * _lit_def().spread * sqrt(rng.randf())
 		var c := _cell_of(Vector3(q.x, 0, q.y))
 		var yaw := rng.randf() * TAU
-		if not _lit_free(q) or surf_road[_idx(c.x, c.y)] == 1 or _road_at(q.x, q.y) or not _surf_biome_at(c).wild_plants:
+		if not _lit_free(q) or _on_road(Vector3(q.x, 0, q.y), md.plant_size * 0.4) or not _surf_biome_at(c).wild_plants:
 			continue
 		want -= 1
 		var key := "%s#%d" % [md.id, i % 4]

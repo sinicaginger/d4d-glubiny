@@ -2,6 +2,7 @@ class_name IconVox
 extends RefCounted
 ## ИКОНКИ ВЕЩЕЙ ИЗ КУБИКОВ: модель models/icons/<имя>.vox или пиксельная картинка → картинка в 3/4. Настройки — config/icons.tres.
 ## Каждая иконка рисуется один раз, в фоновом потоке, и дальше это обычная картинка: кадров она не стоит.
+## Та же модель фигурой в руках и в мире — icon_body.gd.
 ## Пока она рисуется (первые кадры), в той же картинке видна прежняя пиксельная.
 ##
 ## Перекраска (редкость, стихия): первые 16 цветов палитры — «краски» с буквами SLOTS, следующие 16 — они же темнее,
@@ -75,10 +76,29 @@ static func icon(names: Array, ov: Dictionary, pic: Texture2D, own := false) -> 
 			img.convert(Image.FORMAT_RGBA8)
 	var tex := ImageTexture.create_from_image(_stub(img, d.pixels))
 	tex.set_meta("vox_icon", true)
+	if pic != null:   # имя прежней картинки: по нему ищется свой рисунок для «Всё в пикселях»
+		tex.resource_name = pic.resource_path.get_file().get_basename() if pic.resource_path != "" else pic.resource_name
+	var b := IconBody.new()   # фигура для мира: соберётся, когда понадобится (body)
+	b.path = path
+	b.pic = img
+	b.ov = ov.duplicate()
+	tex.set_meta("body", b)
 	# картинка держится в "src": пока она жива, её номер (ключ) не достанется другой
 	_made[key] = {"tex": tex, "path": path, "pic": img, "src": pic, "ov": ov.duplicate(), "n": 0}
 	_order(key)
 	return tex
+
+## та же вещь фигурой из кубиков — для рук и мира (icon_body.gd). null — картинка плоская: иконки выключены или она такой нарисована
+static func body(tex: Texture2D) -> IconBody:
+	if tex == null or not tex.has_meta("body"):
+		return null
+	var b: IconBody = tex.get_meta("body")
+	if b._n == 0:
+		b.order()
+	return b
+
+static func cells_of(path: String, pic: Image, ov: Dictionary) -> Dictionary:
+	return _model(DIR + path + ".vox", ov) if path != "" else _from_pic(pic)
 
 ## картинку PNG перерисовали (или положили новую) взамен нашей заготовки, для которой есть модель: тогда она важнее модели
 static func redrawn(pic: Texture2D) -> bool:
@@ -115,6 +135,12 @@ static func filter(tex: Texture2D) -> CanvasItem.TextureFilter:
 static func redraw() -> void:
 	for key: String in _made:
 		_order(key)
+		_rebody(key)
+
+static func _rebody(key: String) -> void:
+	var b: IconBody = (_made[key]["tex"] as Texture2D).get_meta("body")
+	if b._n > 0:
+		b.order()
 
 ## модель поправили или добавили (запуск из редактора, раз в секунду). true — появились или пропали файлы
 static func watch() -> bool:
@@ -133,6 +159,7 @@ static func watch() -> bool:
 		var p: String = _made[key]["path"]
 		if p != "" and now[p] != was[p]:
 			_order(key)
+			_rebody(key)
 	return false
 
 # ───── ФОНОВЫЙ ПОТОК ─────
@@ -148,7 +175,7 @@ static func _order(key: String) -> void:
 	var ov: Dictionary = m["ov"]
 	var lay := lies(path)
 	id[0] = WorkerThreadPool.add_task(func() -> void:
-		var img := draw(_model(DIR + path + ".vox", ov) if path != "" else _from_pic(pic), d, lay)
+		var img := draw(cells_of(path, pic, ov), d, lay)
 		_ready.call_deferred(key, n, img, id), false, "иконка")
 
 static func _ready(key: String, n: int, img: Image, id: Array) -> void:

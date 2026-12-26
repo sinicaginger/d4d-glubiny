@@ -695,7 +695,9 @@ func _highway_end() -> void:
 		_mesh_box(b, Vector3(e, 0.1, 0), Vector3(0.1, 0.8, 0.45), wood)
 
 # Мостки на тропах: где тропа ныряет в ложбину, поверху лежат доски. Можно по ним, можно низом
+var _foot_decks: Array[PackedVector2Array] = []   # [начало, конец] каждых мостков: под ними и на них ничего не растёт
 func _foot_bridges() -> void:
+	_foot_decks.clear()
 	var wd := _wdef()
 	if not wd.foot_bridges or wd.tale_home <= 0.0:
 		return
@@ -744,6 +746,7 @@ func _foot_bridges() -> void:
 		print("Мостки на тропах: ", made.size())
 
 func _foot_bridge(a: Vector3, b: Vector3) -> void:
+	_foot_decks.append(PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z)]))
 	var root := Node3D.new()
 	var f := (b - a).normalized()
 	var x := f.cross(Vector3.UP).normalized()

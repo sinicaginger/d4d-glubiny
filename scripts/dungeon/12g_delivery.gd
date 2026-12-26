@@ -1582,6 +1582,13 @@ func _cargo_mesh(cd: CargoDef) -> Node3D:
 		return root
 	var s := cd.size
 	var glow := maxf(cd.glow.r, maxf(cd.glow.g, cd.glow.b))
+	var body := IconVox.body(_cargo_icon(cd))   # та же модель, что на иконке посылки
+	if body != null:
+		var t := VoxThing.make(body, s, true, _vs_material(true))
+		if glow > 0.01:
+			t.set_instance_shader_parameter("glow", 1.5 * glow)
+		root.add_child(t)
+		return root
 	_mesh_box(root, Vector3(0, s.y * 0.5, 0), s, cd.color)
 	_mesh_box(root, Vector3(0, s.y * 0.96, 0), Vector3(s.x * 1.05, s.y * 0.12, s.z * 1.05), cd.color.darkened(0.2))
 	for x: float in [-0.28, 0.28]:

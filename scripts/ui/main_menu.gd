@@ -110,8 +110,11 @@ func _world_backdrop() -> Control:
 	return box
 
 # ───── МЕНЮ СРАЗУ, МИР — ПОТОМ (game_config menu_instant) ─────
-# Меню уже на экране, а мир за ним строится по частям (dungeon: Game.menu_slow, _breath). Пока его нет — снимок с прошлого запуска.
-const PICTURE := "user://menu_world.jpg"
+# Меню уже на экране, а мир за ним строится по частям (dungeon: Game.menu_slow, _breath). Пока его нет — его же снимок:
+# с прошлого запуска, а если такого нет (первый запуск, сменили вид меню) — картинка из комплекта (game_config menu_picture).
+const PICTURE := "user://menu_world_%s.jpg"
+const OWN_PICTURE := "res://sprites/menu_world.jpg"
+const PICTURE_W := 2560         # ширина снимка: на экране Retina он не должен отличаться от живого мира
 var _dungeon: Node = null       # мир за кнопками
 var _view: SubViewport = null
 var _asked := false             # мир уже отдают окну создания героя
@@ -125,6 +128,24 @@ func _frame() -> void:
 func _grown() -> bool:
 	return is_instance_valid(_dungeon) and _dungeon.get("menu_ready") == true
 
+# у каждого вида меню свой снимок: сменили сид, камеру или час — прежний не подходит
+func _picture_path() -> String:
+	var c: GameConfig = Game.cfg
+	var dc := load("res://config/day_cycle.tres") as DayCycleDef if ResourceLoader.exists("res://config/day_cycle.tres") else null
+	var hour: float = dc.hold_hour if dc != null and dc.hold_time else c.menu_hour
+	return PICTURE % str(hash([c.menu_seed, c.menu_cam_center, c.menu_cam_radius, c.menu_cam_height, c.menu_cam_tilt,
+		c.menu_cam_start, c.menu_cam_outward, c.menu_cam_fov, hour]))
+
+func _picture() -> Texture2D:
+	var path := _picture_path()
+	var img := Image.load_from_file(path) if FileAccess.file_exists(path) else null
+	if img != null and not img.is_empty():
+		return ImageTexture.create_from_image(img)
+	var own: String = Game.cfg.menu_picture
+	if own == "" or not ResourceLoader.exists(own):
+		own = OWN_PICTURE   # пусто или файл пропал: тёмного экрана быть не должно
+	return load(own) as Texture2D if ResourceLoader.exists(own) else null
+
 func _grow(box: Control) -> void:
 	var pic := TextureRect.new()
 	pic.name = "Picture"
@@ -132,9 +153,7 @@ func _grow(box: Control) -> void:
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var img := Image.load_from_file(PICTURE) if FileAccess.file_exists(PICTURE) else null
-	if img != null and not img.is_empty():
-		pic.texture = ImageTexture.create_from_image(img)
+	pic.texture = _picture()
 	add_child(pic)
 	move_child(pic, box.get_index())   # под миром: он проявляется поверх снимка
 	for i in 3:
@@ -160,13 +179,13 @@ func _grow(box: Control) -> void:
 	# первые кадры — самые долгие (видеокарта готовит материалы), а земля вокруг камеры ещё грубая: их не видно
 	var t := Time.get_ticks_msec()
 	var n := 0
-	while n < 20 or (bool(_dungeon.call("_surf_busy")) and Time.get_ticks_msec() - t < 2500):
+	while n < 20 or (bool(_dungeon.call("_surf_busy")) and Time.get_ticks_msec() - t < 8000):
 		await _frame()
 		if _asked:
 			return
 		n += 1
 	var tw := create_tween()
-	tw.tween_property(box, "modulate:a", 1.0, 0.8)
+	tw.tween_property(box, "modulate:a", 1.0, 1.2)
 	tw.tween_callback(pic.queue_free)
 	tw.tween_interval(1.5)   # трава и дальняя земля уже точно на месте
 	tw.tween_callback(_keep_picture)
@@ -178,11 +197,15 @@ func _keep_picture() -> void:
 	var img := _view.get_texture().get_image()
 	if img == null or img.is_empty():
 		return
+	var path := _picture_path()
 	WorkerThreadPool.add_task(func() -> void:
-		if img.get_width() > 1920:
-			img.resize(1920, img.get_height() * 1920 / img.get_width(), Image.INTERPOLATE_BILINEAR)
+		for f in DirAccess.get_files_at("user://"):   # снимки прежних видов меню больше не нужны
+			if f.begins_with("menu_world") and f.ends_with(".jpg"):
+				DirAccess.remove_absolute("user://" + f)
+		if img.get_width() > PICTURE_W:
+			img.resize(PICTURE_W, img.get_height() * PICTURE_W / img.get_width(), Image.INTERPOLATE_BILINEAR)
 		img.convert(Image.FORMAT_RGB8)
-		img.save_jpg(PICTURE, 0.9))
+		img.save_jpg(path, 0.92))
 
 ## отдать построенный мир окну создания героя (Game._start_create); null — такого мира за меню нет.
 ## Ещё строится — достроить сразу, за экраном загрузки

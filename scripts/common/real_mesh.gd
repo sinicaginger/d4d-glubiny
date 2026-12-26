@@ -572,6 +572,22 @@ func bush(S: float, leaf: Color, seed_k: int) -> ArrayMesh:
 	_flush(out, _leaf_buf(), _leaf_mat(d.small_leaves_tex))
 	return out
 
+## листва куста с веточками: небольшие пучки (PlantGen.bush_twigs), между ними просвет
+func shrub(S: float, tufts: Array, leaf: Color, seed_k: int) -> ArrayMesh:
+	_t = TreeGen.new()
+	_t.d = TreeDef.new()
+	_t.y0 = 0.0
+	_t.d.real_leaf_size = S * 0.17 / d.leaf_size
+	_t.d.leaf_bottom = -0.8
+	_rng.seed = seed_k
+	_lit = Vector3(0, S * 0.3, 0)
+	_b = _buf()
+	for e: Array in tufts:
+		_pad(e[0], (e[1] as Vector3) * 1.1, leaf, leaf.lightened(0.14), Color(0.36, 0.26, 0.17), false, SMALL)
+	var out := ArrayMesh.new()
+	_flush(out, _leaf_buf(), _leaf_mat(d.small_leaves_tex))
+	return out
+
 # ───── КАМНИ ─────
 
 ## Камень той же породы: RockGen строит его из мелких кубиков, а по ним натягивается гладкая поверхность.
