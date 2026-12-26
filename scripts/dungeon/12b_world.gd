@@ -209,6 +209,7 @@ func _world_begin() -> void:
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
 	call("_rope_give")   # верёвки (config/rope.tres start_count)
+	call("_glow_give")   # светящиеся палочки (config/glow.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
 	if CFG.pet_on and CFG.pet_start and not _pet_given:
 		var has_p := not (equip.get("pet", {}) as Dictionary).is_empty()

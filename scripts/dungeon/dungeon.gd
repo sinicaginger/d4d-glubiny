@@ -280,6 +280,8 @@ func _input(event: InputEvent) -> void:
 		jump_buf = 0.18
 	elif k == KEY_G:
 		_throw_bomb()
+	elif k == _key_code(_glow_def().key) and _glow_def().enabled:
+		_glow_throw()
 	elif k == _key_code(CFG.key_torch) and world_on:
 		_place_light("torch")
 	elif k == _key_code(CFG.key_fire) and world_on:
