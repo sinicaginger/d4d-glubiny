@@ -292,7 +292,7 @@ func _castles_make(list: Array) -> void:
 	# сама форма считается во всех потоках сразу
 	var made := []
 	made.resize(list.size())
-	var id := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = CastleMesh.build(list[i]["def"], list[i]["k"]), list.size(), -1, true)
+	var id := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _castle_form(list[i]), list.size(), -1, true)
 	Loading.wait_group(id)
 	for i in list.size():
 		Loading.tick()

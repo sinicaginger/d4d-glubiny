@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/enemy_brains/keep_statue.gd" id="3"]
+
+[sub_resource type="Resource" id="brain"]
+script = ExtResource("3")
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "плащ"
+kind = 2
+role = 0
+pos = Vector3(0, 0.02, 0)
+to = Vector3(0, 0.6, 0)
+thick = 0.3
+thick_end = 0.2
+color = 0
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "грудь"
+kind = 1
+role = 0
+pos = Vector3(0, 0.68, 0)
+size = Vector3(0.36, 0.28, 0.26)
+color = 1
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "плечи"
+kind = 1
+role = 1
+pos = Vector3(0.17, 0.75, 0)
+size = Vector3(0.16, 0.13, 0.18)
+color = 0
+mirror = true
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "шлем"
+kind = 0
+role = 2
+pos = Vector3(0, 0.9, 0)
+size = Vector3(0.17, 0.19, 0.18)
+color = 0
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "прорезь"
+kind = 0
+role = 2
+pos = Vector3(0, 0.9, 0.09)
+size = Vector3(0.12, 0.02, 0.02)
+color = 2
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "меч"
+kind = 2
+role = 1
+pos = Vector3(0, 0.55, 0.2)
+to = Vector3(0, 0.02, 0.2)
+thick = 0.03
+thick_end = 0.02
+color = 1
+
+[resource]
+script = ExtResource("1")
+id = "keep_knight"
+title = "Каменный Рыцарь"
+hp = 34.0
+damage = 8.0
+speed = 3.0
+reach = 2.0
+windup = 0.6
+armor = 0.2
+xp = 20
+gold = 8
+ai = "melee"
+sight = 30.0
+dodge = 0.0
+poise = 1.0
+opens_doors = false
+threat = 5
+tameable = false
+model_body = Color(0.45, 0.45, 0.46, 1)
+model_belly = Color(0.5, 0.5, 0.52, 1)
+model_accent = Color(0.3, 0.3, 0.32, 1)
+model_eyes = Color(0.1, 0.1, 0.1, 1)
+model_height = 2.4
+model_voxels = 36
+brain = SubResource("brain")
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])

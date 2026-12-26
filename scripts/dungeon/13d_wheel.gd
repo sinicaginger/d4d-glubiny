@@ -198,7 +198,7 @@ func _wheel_cargo() -> Array[Dictionary]:
 	return out
 
 func _wheel_things() -> Array[Dictionary]:
-	var by := {"weapon": [], "umbrella": [], "rope": [], "glow": [], "bomb": [], "food": []}
+	var by := {"weapon": [], "umbrella": [], "rope": [], "hook": [], "glow": [], "bomb": [], "food": []}
 	for i in inv.size():
 		var it: Dictionary = inv[i]
 		if it.is_empty():
@@ -225,7 +225,7 @@ func _wheel_things() -> Array[Dictionary]:
 	if not held.is_empty() and not arms.has(held[0]):
 		arms[-1] = held[0]
 	out.append_array(arms)
-	for k: String in ["umbrella", "rope", "glow", "bomb"]:
+	for k: String in ["umbrella", "rope", "hook", "glow", "bomb"]:
 		if (k == "umbrella" and not CFG.umbrella) or (k == "glow" and not _glow_def().enabled):
 			continue
 		out.append_array(by[k])
@@ -244,6 +244,7 @@ func _wheel_about(it: Dictionary) -> String:
 					return "Строить и убирать кубики"
 			return "Урон %s" % _num(float(it.get("dmg", 0.0)))
 		"umbrella": return "Держи F — раскроется"
+		"hook": return "Зажми левую кнопку, прицелься в камень, отпусти"
 		"rope": return "У обрыва или скалы, левая кнопка"
 		"glow", "bomb": return "Левая кнопка бросает"
 		"heal": return "Выпить: здоровье +%d%%" % roundi(CFG.heal_potion * 100.0)

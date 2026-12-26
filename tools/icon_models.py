@@ -856,6 +856,34 @@ def _():
     for i, p in enumerate([(5, -6, 0), (6, -7, 0), (7, -7, 0), (8, -6, 0), (9, -6, 0)]):
         m.box(p[0], p[1], 0, p[0], p[1] + 1, 0, "H" if i % 2 else "H+")
     return m
+@item("hook")
+def _():
+    m = M(B="#aeb6c6", H="#c79e61", G="#d6a63c")
+    # три лапы кошки, кольцо и моток верёвки
+    m.box(-1, -1, -3, 0, 0, 5, "B").box(-1, -2, -1, 0, -2, 3, "B+").box(-2, -1, 5, 1, 0, 6, "G")
+    for sx, sy in ((-1, 0), (1, 0), (0, -1)):
+        for k, (r, z) in enumerate([(1, 6), (2, 7), (3, 8), (5, 8), (6, 7), (7, 6), (7, 4), (6, 2)]):
+            x, y = sx * r, sy * r
+            m.box(x - 1, y - 1, z, x, y, z + 1, "B+" if k in (2, 3) else "B" if k < 6 else "B-")
+        m.put(sx * 5, sy * 5, 2, "B+")
+    for i in range(48):
+        a = i / 48 * math.tau
+        for dz in (0, 1):
+            m.put(math.cos(a) * 3.4, math.sin(a) * 1.4, -7 + math.sin(a) * 3.2 + dz, "H" if i % 4 < 2 else "H-")
+    m.box(-1, 0, -5, 0, 0, -3, "H")
+    return m
+@item("key")
+def _():
+    m = M(B="#9aa0ad", G="#d6a63c")
+    for i in range(40):
+        a = i / 40 * math.tau
+        for r in (3.2, 4.0):
+            m.put(math.cos(a) * r, 0, 5 + math.sin(a) * r, "B")
+            m.put(math.cos(a) * r, 1, 5 + math.sin(a) * r, "B-")
+    m.box(-1, 0, -9, 0, 1, 1, "B").box(-1, -1, -8, -1, -1, 1, "B+")
+    m.box(1, 0, -9, 3, 1, -8, "B").box(1, 0, -6, 2, 1, -5, "B").box(3, 0, -9, 3, 1, -7, "B-")
+    m.box(-2, -1, 0, 1, 2, 1, "G")
+    return m
 @item("umbrella")
 def _():
     m = M(R="#db5c85", L="#ffb8d1", H="#808a9e", G="#59ebff")
