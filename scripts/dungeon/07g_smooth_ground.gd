@@ -153,6 +153,8 @@ func _sg_prepare() -> void:
 # камень над тоннелем пещеры остаётся столбиками, но красится той же землёй, что и скала вокруг, — без шва
 func _sg_caves() -> void:
 	for cv: Dictionary in surf_caves:
+		if not cv.has("skin"):   # вход без своей скалы: купол города в песках
+			continue
 		var mi := cv["skin"] as MeshInstance3D
 		if not is_instance_valid(mi):
 			continue

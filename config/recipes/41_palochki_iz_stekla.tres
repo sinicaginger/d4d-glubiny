@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Светящиеся палочки из стекла"
+description = "Песчаное стекло помнит полуденный свет. Надломи, и оно отдаст его."
+where = 1
+known = false
+hint = "Осколки из песков в темноте чуть-чуть светятся."
+need_1 = "sandglass"
+count_1 = 2
+gives = 11
+amount = 4

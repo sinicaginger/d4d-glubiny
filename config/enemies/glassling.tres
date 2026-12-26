@@ -1,0 +1,127 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "ядро"
+kind = 0
+role = 0
+pos = Vector3(0, 0.45, 0)
+size = Vector3(0.36, 0.42, 0.34)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "осколок"
+kind = 2
+role = 1
+pos = Vector3(0, 0.55, 0)
+to = Vector3(0.05, 1.0, -0.05)
+thick = 0.3
+thick_end = 0.03
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "осколок"
+kind = 2
+role = 1
+pos = Vector3(0.08, 0.5, 0)
+to = Vector3(0.38, 0.86, -0.08)
+thick = 0.2
+thick_end = 0.03
+color = 1
+mirror = true
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "осколок"
+kind = 2
+role = 1
+pos = Vector3(0.05, 0.5, -0.1)
+to = Vector3(0.2, 0.78, -0.36)
+thick = 0.2
+thick_end = 0.03
+color = 2
+mirror = true
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "глаз"
+kind = 0
+role = 1
+pos = Vector3(0.09, 0.5, 0.18)
+size = Vector3(0.09, 0.07, 0.04)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.12, 0.3, 0.05)
+to = Vector3(0.2, 0, 0.12)
+thick = 0.14
+thick_end = 0.05
+color = 2
+mirror = true
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.12, 0.3, -0.08)
+to = Vector3(0.2, 0, -0.16)
+thick = 0.14
+thick_end = 0.05
+color = 2
+mirror = true
+phase = 0.5
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "клинок"
+kind = 2
+role = 4
+pos = Vector3(0.18, 0.5, 0.08)
+to = Vector3(0.42, 0.36, 0.46)
+thick = 0.12
+thick_end = 0.02
+color = 1
+mirror = true
+
+[resource]
+script = ExtResource("1")
+id = "glassling"
+title = "Осколыш"
+hp = 13.0
+damage = 5.0
+speed = 3.2
+reach = 1.5
+windup = 0.45
+xp = 9
+gold = 3
+ai = "swarm"
+armor = 0.15
+sight = 15.0
+dodge = 0.2
+opens_doors = false
+threat = 2
+pack_size = Vector2i(2, 3)
+on_death = "split"
+light_color = Color(0.3, 0.75, 0.75, 0.6)
+model_body = Color(0.42, 0.84, 0.84, 1)
+model_belly = Color(0.8, 0.97, 0.92, 1)
+model_accent = Color(0.2, 0.52, 0.6, 1)
+model_eyes = Color(1, 0.78, 0.35, 1)
+model_height = 1.15
+model_voxels = 26
+eyes_glow = 3.0
+tame_likes = Array[String](["sandglass"])
+tame_help = 6
+tame_power = 0.5
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7")])

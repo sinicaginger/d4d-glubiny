@@ -178,7 +178,7 @@ func _dig(pos: Vector3, radius: float) -> bool:
 				opened = true
 	if removed == 0:
 		return false
-	if CFG.voxel_look:
+	if _vox_walls():
 		# воксельный вид рисует выбоину сам (07d_voxel_look.gd): шар, не ниже пола прохода рядом
 		lk_digs.append(Vector4(pos.x, pos.y, pos.z, radius))
 		var ref := 999.0

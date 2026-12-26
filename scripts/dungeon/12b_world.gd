@@ -995,13 +995,18 @@ func _mat_drop(kind: String, pos: Vector3) -> void:
 # материалы на земле надмира: лежат как предметы, подбираются как обычно
 func _surf_gather() -> void:
 	_plant_meshes.clear()
+	_gather_put(false)
+
+func _gather_put(newer: bool) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("gather") + int(surf_loc.get("seed", 1))
+	rng.seed = hash("gather_newer" if newer else "gather") + int(surf_loc.get("seed", 1))
 	var home := Vector2(village_cell)
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
 	var all: Array = _materials().values()
 	var off_road: Array = []   # кому выпало место на дороге: [материал, точка, вариант, поворот]
+	# newer — добавленное позже: его зовут отдельно, когда всё уже стоит, и прежнее не сдвигается
+	all = all.filter(func(m: MaterialDef) -> bool: return m.newer == newer)
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
 		if md.for_craft and not bool(call("_wild_food")):
 			continue
@@ -2035,6 +2040,7 @@ func _world_tick(delta: float) -> void:
 	_rays_tick(delta)
 	_rainbow_tick(delta)
 	_smog_tick(delta)
+	call("_sand_tick", delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()

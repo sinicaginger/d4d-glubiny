@@ -663,6 +663,38 @@ static func simple(form: int) -> Dictionary:
 			for z: int in [-6, 5]:
 				_b(l, -8, 1.6, z, 2.6, 1.8, 2.4, 6)
 			jt = {"head": Vector3i(0, 6, -6), "tail": Vector3i(0, 4, 10), "leg_l": Vector3i(-6, 3, 0)}
+		8:   # парусник: лёгкий длинноногий зверёк с парусом во всю спину и хвостом-рулём
+			_b(b, 0, 10, 2, 4.2, 3.8, 8, 1)
+			_b(b, 0, 8.4, 0, 3.2, 3, 6.6, 3)
+			for z in range(-5, 13):          # парус: спицы и тонкая ткань между ними
+				var a := (z + 5) / 17.0
+				var top := 11.0 + 15.0 * sin(pow(a, 0.72) * PI)
+				for y in range(12, int(top) + 1):
+					var spoke := (z + 5) % 4 == 0
+					b[Vector3i(0, y, z + (y - 12) / 5)] = 2 if spoke else (3 if y > int(top) - 2 else 4)
+					if spoke and y < top - 3.0:
+						b[Vector3i(-1, y, z + (y - 12) / 5)] = 2
+			_b(b, 0, 13, -4.5, 3, 3.6, 3, 1)
+			_b(h, 0, 18, -7, 5, 4.4, 4.8, 1)
+			_b(h, 0, 16.4, -10.6, 2.8, 2.2, 3.2, 3)
+			for sx: int in [-1, 1]:
+				for i in 9:                  # уши назад, как вымпелы
+					var a := float(i) / 8.0
+					_b(h, sx * (3.4 + a * 4.2), 21 + a * 3.4, -5.5 + a * 7.5, 1.9 - a * 1.2, 1.3 - a * 0.6, 1.5, 1 if i < 6 else 4)
+				_b(h, sx * 2.0, 22.4, -8.5, 0.8, 1.8, 0.8, 2)
+			_eyes(h, 3, 17, 3, 4)
+			_face(h, 0, 17.2, 0.9, 0.6, 5)
+			_face(h, 4.2, 15.8, 1.0, 0.8, 4, true)
+			for i in 9:
+				_b(t, 0, 10.5 + i * 0.7, 10 + i * 1.0, 1.4, 1.4, 1.2, 1)
+			for y in range(0, 9):
+				for z in range(0, 7):
+					if absi(y - 4) + absi(z - 3) < 6:
+						t[Vector3i(0, 14 + y, 17 + z)] = 2 if absi(y - 4) + absi(z - 3) == 5 else 4
+			for z: int in [-4, 7]:
+				BirdLook._brick(l, Vector3i(-4, 0, z), Vector3i(-2, 9, z + 2), 1)
+				BirdLook._brick(l, Vector3i(-5, 0, z - 1), Vector3i(-2, 2, z + 2), 6)
+			jt = {"head": Vector3i(0, 14, -5), "tail": Vector3i(0, 10, 9), "leg_l": Vector3i(-3, 9, 2)}
 		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
 			_b(b, 0, 9, 2, 8, 8, 8, 1)
 			_b(b, 0, 7.4, -1.6, 5.8, 6, 5.6, 3)

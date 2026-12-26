@@ -1,0 +1,196 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "подол"
+kind = 1
+role = 0
+pos = Vector3(0, 0.12, 0)
+size = Vector3(0.5, 0.3, 0.46)
+color = 2
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "подол"
+kind = 1
+role = 0
+pos = Vector3(0, 0.26, 0)
+size = Vector3(0.38, 0.34, 0.34)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "стан"
+kind = 1
+role = 0
+pos = Vector3(0, 0.46, 0)
+size = Vector3(0.22, 0.34, 0.2)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "грудь"
+kind = 0
+role = 0
+pos = Vector3(0, 0.6, 0)
+size = Vector3(0.24, 0.13, 0.16)
+color = 1
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "ворот"
+kind = 0
+role = 1
+pos = Vector3(0, 0.68, -0.05)
+size = Vector3(0.3, 0.14, 0.05)
+color = 2
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "голова"
+kind = 1
+role = 2
+pos = Vector3(0, 0.77, 0.02)
+size = Vector3(0.14, 0.17, 0.15)
+color = 1
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "венец"
+kind = 0
+role = 2
+pos = Vector3(0, 0.86, 0.0)
+size = Vector3(0.13, 0.04, 0.13)
+color = 2
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "венец"
+kind = 2
+role = 2
+pos = Vector3(0, 0.86, 0)
+to = Vector3(0, 1.03, -0.02)
+thick = 0.05
+thick_end = 0.01
+color = 2
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "венец"
+kind = 2
+role = 2
+pos = Vector3(0.05, 0.86, 0)
+to = Vector3(0.1, 0.98, -0.03)
+thick = 0.04
+thick_end = 0.01
+color = 2
+mirror = true
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "глаз"
+kind = 0
+role = 2
+pos = Vector3(0.032, 0.775, 0.095)
+size = Vector3(0.03, 0.022, 0.02)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "рука"
+kind = 2
+role = 4
+pos = Vector3(0.13, 0.62, 0)
+to = Vector3(0.27, 0.42, 0.1)
+thick = 0.07
+thick_end = 0.05
+mirror = true
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "ладонь"
+kind = 2
+role = 4
+pos = Vector3(0.27, 0.42, 0.1)
+to = Vector3(0.33, 0.4, 0.18)
+thick = 0.05
+thick_end = 0.015
+color = 1
+mirror = true
+
+[sub_resource type="Resource" id="p12"]
+script = ExtResource("2")
+title = "зеркало"
+kind = 2
+role = 1
+pos = Vector3(0.103, 0.862, -0.16)
+to = Vector3(0.185, 1.087, -0.2)
+thick = 0.09
+thick_end = 0.02
+mirror = true
+
+[sub_resource type="Resource" id="p13"]
+script = ExtResource("2")
+title = "зеркало"
+kind = 2
+role = 1
+pos = Vector3(0.254, 0.739, -0.16)
+to = Vector3(0.458, 0.866, -0.2)
+thick = 0.09
+thick_end = 0.02
+color = 1
+mirror = true
+
+[sub_resource type="Resource" id="p14"]
+script = ExtResource("2")
+title = "зеркало"
+kind = 2
+role = 1
+pos = Vector3(0.298, 0.549, -0.16)
+to = Vector3(0.537, 0.524, -0.2)
+thick = 0.09
+thick_end = 0.02
+mirror = true
+
+[sub_resource type="Resource" id="p15"]
+script = ExtResource("2")
+title = "зеркало"
+kind = 2
+role = 1
+pos = Vector3(0.216, 0.372, -0.16)
+to = Vector3(0.388, 0.205, -0.2)
+thick = 0.09
+thick_end = 0.02
+color = 1
+mirror = true
+
+[resource]
+script = ExtResource("1")
+id = "mirage_queen"
+title = "Мираэль, Царица Отражений"
+hp = 320.0
+damage = 12.0
+speed = 2.3
+reach = 2.8
+windup = 0.85
+xp = 150
+gold = 60
+ai = "caster"
+flying = true
+poise = 1.0
+skill = "ring"
+threat = 12
+tameable = false
+light_color = Color(0.4, 0.9, 0.9, 1)
+model_body = Color(0.42, 0.8, 0.8, 1)
+model_belly = Color(0.97, 0.88, 0.68, 1)
+model_accent = Color(0.16, 0.42, 0.5, 1)
+model_eyes = Color(1, 0.8, 0.3, 1)
+model_height = 3.4
+model_voxels = 40
+eyes_glow = 4.0
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15")])

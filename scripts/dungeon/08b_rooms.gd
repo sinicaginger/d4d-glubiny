@@ -162,7 +162,7 @@ func _shape_rooms() -> void:
 	liq_kind.clear()
 	flights.clear()
 	flight_at.clear()
-	if CFG.gen_style == 3:
+	if _gen_style() == 3:
 		_noise_lakes()   # «Шумовые пещеры»: озёра в низинах (07e_noise_caves.gd)
 	var classic := _classic()
 	var noise := FastNoiseLite.new()
@@ -179,7 +179,7 @@ func _shape_rooms() -> void:
 		f["zone"] = zone
 		var base := -CFG.zone_drop * float(zone)
 		# «Пещеры и залы»: комнаты одного яруса чуть выше или ниже друг друга, коридоры между ними — спуски
-		if CFG.gen_style != 1 and f != feats[0] and String(f["room"]) != "gallery":
+		if _gen_style() != 1 and f != feats[0] and String(f["room"]) != "gallery":
 			var j := int(CFG.room_height_jitter * 2.0)
 			base += float(gen_rng.randi_range(-j, j)) * 0.5
 		f["base"] = base
@@ -469,7 +469,7 @@ func _storeys() -> void:
 	var zone := PackedInt32Array()
 	zone.resize(MAP_W * MAP_H)
 	zone.fill(-1)
-	if CFG.gen_style == 3:
+	if _gen_style() == 3:
 		# «Шумовые пещеры»: высоты уже из шума, ярус — по высоте пола; ничего не выравниваем
 		for i in grid.size():
 			if grid[i] != ROCK:
@@ -506,7 +506,7 @@ func _storeys() -> void:
 			floor_h[i] = -CFG.zone_drop * float(zone[i])
 	if CFG.flights:
 		_place_flights(zone, in_room)
-	if CFG.gen_style != 1 and CFG.tunnel_slopes:
+	if _gen_style() != 1 and CFG.tunnel_slopes:
 		_slope_corridors(zone, in_room)
 	cell_zone = zone
 	_zone_cliffs(zone)
@@ -881,9 +881,22 @@ func _climb_glow(cz: Dictionary) -> void:
 		mi.position = edge + side * 0.5 * sx + Vector3(0, bottom + hgt * 0.5, 0)
 		world_root.add_child(mi)
 
+# цвет ступеней: у них нет текстуры, поэтому в залах с текстурой пола берётся её средний цвет
+func _step_tone() -> Color:
+	var c: Color = theme["floor"]
+	var tex := biome.get("floor_tex") as Texture2D
+	if not _halls() or tex == null:
+		return c
+	var img := tex.get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.resize(1, 1, Image.INTERPOLATE_LANCZOS)
+	return c * img.get_pixel(0, 0)
+
 # Ступени марша: невидимая наклонная плоскость (по ней ходят герой и физика) и ступени по 4 на клетку.
 func _spawn_flights() -> void:
-	var stone: Color = (theme["floor"] as Color)
+	var stone: Color = _step_tone()
+	var wide := CELL - (0.02 if _halls() else 0.0)   # у ровной стены ступень не лежит с ней в одной плоскости: иначе рябит
 	for fl: Dictionary in flights:
 		var cells: Array = fl["cells"]
 		var d: Vector2i = fl["dir"]
@@ -908,7 +921,7 @@ func _spawn_flights() -> void:
 		var mid := Vector3(start.x, top, start.z) + slope * 0.5
 		body.transform = Transform3D(Basis(side, nrm, z), mid - nrm * 0.2)
 		world_root.add_child(body)
-		if CFG.voxel_look and _lk_mat != null:
+		if _vox_walls() and _lk_mat != null:
 			_flight_voxels(fl, stone)
 			continue
 		var per := 4
@@ -919,7 +932,7 @@ func _spawn_flights() -> void:
 			var h := top - rise * (float(k) + 0.5)
 			var lo := top - rise * float((k / per + 1) * per) - 0.3   # до пола своей клетки марша
 			var centre := Vector3(start.x, 0, start.z) + fwd * tread * (float(k) + 0.5)
-			var size := Vector3(CELL, h - lo, tread) if d.x == 0 else Vector3(tread, h - lo, CELL)
+			var size := Vector3(wide, h - lo, tread) if d.x == 0 else Vector3(tread, h - lo, wide)
 			_mesh_box(world_root, Vector3(centre.x, (h + lo) * 0.5, centre.z), size, _shade(stone, k, cells.size(), 5, 0.12).lightened(0.05 if k % 2 == 0 else 0.0))
 
 # воксельный марш (воксельный вид): ступени высотой в кубик look_voxel, каждая ступень — ряд кубиков

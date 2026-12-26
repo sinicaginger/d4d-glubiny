@@ -11,7 +11,7 @@ extends "res://scripts/dungeon/07b_voxel_walls.gd"
 const PREFAB_FURNISH := ["hall", "nest", "gauntlet", "vault", "arena", "barracks", "library", "shrine", "collapsed", "grove"]
 
 func _prefab_mode() -> bool:
-	return CFG.gen_style == 2 or Game.test_room != ""
+	return _gen_style() == 2 or Game.test_room != ""
 
 # все комнаты из папки (разбор сцен — один раз за игру)
 func _prefab_list() -> Array[Dictionary]:

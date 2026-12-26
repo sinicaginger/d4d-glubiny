@@ -114,8 +114,20 @@ func _mobs_at(c: Vector2i) -> Array:
 	var m: Array = _biome_at(c).get("mobs", [])
 	return m if not m.is_empty() else (biome["mobs"] as Array)
 
+# «Залы, а не пещеры» (файл биома → halls): ровные стены с текстурой, прямые коридоры, никаких нор и сосулек
+func _halls() -> bool:
+	return not surface and bool(biome.get("halls", false))
+
+# стены из маленьких неровных кубиков (game_config → voxel_look); в биоме с залами — ровные
+func _vox_walls() -> bool:
+	return CFG.voxel_look and not _halls()
+
+func _gen_style() -> int:
+	return 1 if _halls() else CFG.gen_style
+
 func _classic() -> bool:
-	return CFG.gen_style == 0 or (CFG.gen_style == 2 and CFG.mix_style == 0)
+	var g := _gen_style()
+	return g == 0 or (g == 2 and CFG.mix_style == 0)
 
 func _gen_map() -> void:
 	var rng := gen_rng
@@ -157,7 +169,7 @@ func _gen_map() -> void:
 	var boss_floor := _is_boss_floor()
 	# «Готовые комнаты»: сцены из res://rooms (07c_prefabs.gd); если их нет — обычный генератор
 	# доля prefab_share — готовые, остальное добирается случайными комнатами
-	if CFG.gen_style == 3:
+	if _gen_style() == 3:
 		_gen_noise_map(want)   # «Шумовые пещеры»: 07e_noise_caves.gd
 		return
 	var prefabs: bool = _prefab_mode() and _place_prefabs(want)
@@ -408,7 +420,7 @@ func _corr_cells() -> int:
 	return clampi(ceili(CFG.corridor_width / CELL - 0.001), 1, 3)
 
 func _corr_inset() -> float:
-	if not CFG.voxel_look:
+	if not _vox_walls():
 		return 0.0
 	return clampf((float(_corr_cells()) * CELL - CFG.corridor_width) * 0.5, 0.0, 0.9)
 
@@ -464,7 +476,7 @@ func _carve_tunnel_main(a: Vector2i, b: Vector2i, noise: FastNoiseLite) -> void:
 		# каменный коридор с поворотом (иногда двойной ширины); в «Коробках» — всегда, в одну клетку
 		var ch: float = CFG.tunnel_height
 		var wn := _corr_cells()
-		var cave := not _classic() and rng.randf() < 0.5   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
+		var cave := not _classic() and rng.randf() < 0.5 and not _halls()   # в «Коробках» половина коридоров — пещерные (стены, сталактиты)
 		var p := a
 		var horiz_first := rng.randf() < 0.5
 		var steps := 0
@@ -721,7 +733,7 @@ func _build_geometry(th: Dictionary) -> void:
 	floor_mat = _geo_material(biome.get("floor_tex"))
 	ceil_mat = _geo_material(biome.get("ceil_tex", biome.get("wall_tex")))
 	chunk_nodes.clear()
-	if CFG.voxel_look or surface:
+	if _vox_walls() or surface:
 		_lk_prepare()   # воксельный вид: 07d_voxel_look.gd
 	for cy in range(0, MAP_H, 8):
 		for cx in range(0, MAP_W, 8):
@@ -732,7 +744,7 @@ func _make_chunk(key: Vector2i) -> void:
 	if surface:
 		_make_chunk_surf(key)   # надмир: свой быстрый построитель (07f_surface.gd)
 		return
-	if CFG.voxel_look:
+	if _vox_walls():
 		_make_chunk_vox(key)
 		return
 	if chunk_nodes.has(key):
@@ -1009,7 +1021,7 @@ func _spawn_crack(c: Vector2i, th: Dictionary) -> void:
 	var h := 4.0
 	var b := _static_box(Vector3(p.x, p.y + h * 0.5, p.z), Vector3(CELL, h, CELL))
 	crack_nodes[c] = b
-	if CFG.voxel_look:
+	if _vox_walls():
 		return   # в воксельном виде трещина — кубики чуть светлее камня (07d_voxel_look.gd), здесь только коллизия
 	var wc: Color = th["wall"]
 	_mesh_box(b, Vector3.ZERO, Vector3(CELL, h, CELL), wc.lightened(0.06))
@@ -1036,7 +1048,7 @@ func _break_crack(c: Vector2i) -> void:
 		b.queue_free()
 	_say("Тайный проход!", 2.0)
 	flow_from = Vector2i(-999, -999)
-	if CFG.voxel_look:
+	if _vox_walls():
 		var keys := {}
 		for dy in range(-1, 2):
 			for dx in range(-1, 2):
@@ -1229,7 +1241,7 @@ func _los_shot(a: Vector3, b: Vector3) -> bool:
 	return _phys_clear(a, b)
 
 func _shot_margin() -> float:
-	return 0.3 if CFG.voxel_look else 0.05
+	return 0.3 if _vox_walls() else 0.05
 
 # точка свободна для снаряда: клетка открыта, по высоте между полом и потолком и не вплотную к камню
 func _shot_free(p: Vector3, m: float) -> bool:
