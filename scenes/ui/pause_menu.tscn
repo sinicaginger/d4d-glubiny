@@ -60,6 +60,13 @@ custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 text = "Продолжить"
 
+[node name="Save" type="Button" parent="Center/Box/VBox" unique_id=402771539]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Сохранить"
+
 [node name="Inventory" type="Button" parent="Center/Box/VBox" unique_id=582578371]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)

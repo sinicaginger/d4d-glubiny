@@ -541,6 +541,7 @@ func _build_surface() -> void:
 		start_cell = wild_cell
 	elif cave_from.x < 0:
 		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
+		start_cell = call("_keep_cell", start_cell)   # «Продолжить» — там, где герой стоял (12p_place.gd)
 	Loading.step("water")
 	await _breath()
 	_surf_water()
@@ -609,6 +610,7 @@ func _build_surface() -> void:
 		if wd.fog_of_war:
 			call("_surf_reveal", village_cell, 9)   # где деревня — известно с самого начала
 		orb_yaw = player.rotation.y
+	call("_keep_start")
 	hunt_t = 1.0e9      # охотников на поверхности нет
 	cavein_t = 1.0e9    # обвалов тоже
 	_packs_tick(0.0, true)   # враги вокруг героя — сразу, остальные — когда подойдёт
@@ -1046,6 +1048,10 @@ func _surf_wild_cell() -> Vector2i:
 	var wd := _wdef()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("wild") + int(surf_loc.get("seed", 1))
+	var field := Vector3.ZERO   # большое поле у старта (07f6_fable.gd): начинать на нём и лицом к его середине
+	if wd.start_field_r > 0.0 and not glades.is_empty():
+		field = glades[0]
+	var mid := Vector2(field.x, field.y)
 	var best := Vector2i(-1, -1)
 	var bs := -INF
 	for t in 600:
@@ -1064,6 +1070,8 @@ func _surf_wild_cell() -> Vector2i:
 		var s := 0.0
 		for k in 16:
 			s += _wild_sight(c, TAU * float(k) / 16.0)
+		if Vector2(c).distance_to(mid) < field.z and _meadow_at(c) > 0.9:
+			s += 1000.0
 		if s > bs:
 			bs = s
 			best = c
@@ -1074,6 +1082,8 @@ func _surf_wild_cell() -> Vector2i:
 	for k in 24:
 		var ang := TAU * float(k) / 24.0
 		var v := _wild_sight(best, ang) + 0.5 * (_wild_sight(best, ang + 0.26) + _wild_sight(best, ang - 0.26))
+		if Vector2(best).distance_to(mid) < field.z:
+			v += 60.0 * Vector2(cos(ang), sin(ang)).dot((mid - Vector2(best)).normalized())
 		if v > bd:
 			bd = v
 			wild_dir = Vector2(cos(ang), sin(ang))
@@ -1498,7 +1508,8 @@ func _pv() -> float:
 	return _lk_vs * float(_wdef().prop_voxel)
 
 # «капля» из кубиков: эллипсоид с центром c и полуосями r (крона, облако, валун). Рисуются только внешние грани.
-func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, flat_bottom := false, rough := 1.0) -> void:
+# root — срезанный низ продолжается вниз ещё на столько метров (корень валуна на склоне)
+func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, flat_bottom := false, rough := 1.0, root := 0.0) -> void:
 	if _rl_kind != "-":
 		_rl_parts.append(["blob", c, r, col])
 	var s := _pv() * rough
@@ -1507,25 +1518,27 @@ func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, f
 	var nz := int(ceil(r.z / s))
 	# маска «внутри» с полосой в один кубик вокруг
 	var wx := nx * 2 + 2
-	var wy := ny * 2 + 2
+	var cut := -ny / 3
+	var lo := mini(-ny, cut - int(ceil(root / s))) if root > 0.0 else -ny
+	var wy := ny - lo + 2
 	var wz := nz * 2 + 2
 	var m := PackedByteArray()
 	m.resize(wx * wy * wz)
-	for iy in range(-ny, ny):
-		if flat_bottom and iy < -ny / 3:
+	for iy in range(lo, ny):
+		if flat_bottom and iy < cut and root <= 0.0:
 			continue
-		var vy := (float(iy) + 0.5) * s / r.y
+		var vy := (float(maxi(iy, cut) if root > 0.0 else iy) + 0.5) * s / r.y
 		for iz in range(-nz, nz):
 			var vz := (float(iz) + 0.5) * s / r.z
 			for ix in range(-nx, nx):
 				var vx := (float(ix) + 0.5) * s / r.x
 				if vx * vx + vy * vy + vz * vz <= 1.0:
-					m[((iy + ny + 1) * wz + (iz + nz + 1)) * wx + (ix + nx + 1)] = 1
+					m[((iy - lo + 1) * wz + (iz + nz + 1)) * wx + (ix + nx + 1)] = 1
 	var sy := wz * wx
-	for iy in range(-ny, ny):
+	for iy in range(lo, ny):
 		for iz in range(-nz, nz):
 			for ix in range(-nx, nx):
-				var q := ((iy + ny + 1) * wz + (iz + nz + 1)) * wx + (ix + nx + 1)
+				var q := ((iy - lo + 1) * wz + (iz + nz + 1)) * wx + (ix + nx + 1)
 				if m[q] == 0:
 					continue
 				var up := m[q + sy] == 0
@@ -1558,6 +1571,7 @@ func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, f
 # Деревья и валуны: на биом по PROP_VARIANTS готовых мешей, ставятся копиями (MultiMesh кусками по 32 м) —
 # так 2000 деревьев собираются за доли секунды; столкновения — коробки в одном теле.
 const PROP_VARIANTS := 6
+const PROP_ROOT := 1.4    # корень простого валуна, м: на склоне нижний край не висит
 const PROP_GROUP := 16   # клеток в куске копий (32 м): невидимые куски отсекаются целиком
 var _prop_meshes := {}   # ключ варианта → [ArrayMesh, размер коробки столкновения, её высота центра]
 
@@ -1600,14 +1614,14 @@ func _prop_variant(bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 	var bm: ArrayMesh
 	var fm: ArrayMesh = null   # для самой дали
 	if _rl_rocks_on():
-		bm = _rl_boulder(rad, bc, b.grass_color)
+		bm = _rl_boulder(rad, bc, b.grass_color, PROP_ROOT)
 	else:
-		_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true)
+		_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true, 1.0, PROP_ROOT)
 		bm = _vox_take()
 		if _wdef().far_rough:
-			_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true, 2.0)
+			_vox_blob(Vector3(0, h * 0.4, 0), rad, bc, rng, true, 2.0, PROP_ROOT)
 			fm = _vox_take()
-	var res := [bm, Vector3(w * 1.6, h * 1.2, w * 1.6), h * 0.4, fm]
+	var res := [bm, Vector3(w * 1.6, h * 1.2 + PROP_ROOT, w * 1.6), h * 0.4 - PROP_ROOT * 0.5, fm]
 	_prop_meshes[key] = res
 	return res
 
@@ -1668,7 +1682,7 @@ func _surf_props() -> void:
 					var pv := _prop_variant(bi, k, b)
 					return [pv[0], null, pv[3]], "Простой валун")
 			var p := _cc(c)
-			p.y = _surf_h(p)
+			p.y = _stone_y(p, _disc_foot((v[1] as Vector3).x * 0.85), PROP_ROOT)
 			var key := "b%d_%d|%d,%d" % [bi, k, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(key):
 				buckets[key] = [v, [], ik]
@@ -3336,7 +3350,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft"]
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -6385,7 +6399,10 @@ func _surf_field_bosses() -> void:
 			push_warning("Босс земли «%s» не появится: врага с id «%s» нет в config/enemies" % [z.title, z.boss])
 			continue
 		var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
-		var c := _land_spot(lerpf(z.from, t1, 0.6), 2.0, 2, _busy_cells(), 24.0)
+		var busy := _busy_cells()
+		if _wdef().start_field_r > 0.0 and wild_cell.x >= 0:
+			busy = busy + [wild_cell]   # не на поле рядом с новичком
+		var c := _land_spot(lerpf(z.from, t1, 0.6), 2.0, 2, busy, 24.0)
 		if c.x < 0:
 			c = _land_spot(lerpf(z.from, t1, 0.5), 6.0, 1)   # не нашлось ровного — попроще
 		if c.x < 0:
@@ -6426,7 +6443,43 @@ func _tree_mat() -> ShaderMaterial:
 func _rock_grid(rd: RockDef, skey: String, voxel: float) -> VoxGrid:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("rock" + skey) + int(surf_loc.get("seed", 1))
-	return RockGen.build(rd, r, voxel)
+	return RockGen.build(rd, r, voxel, rd.real_model == null)   # у своей модели корня нет: она только садится глубже
+
+# подошва камня: точки по её краю и на 0.25 м снаружи (у обрыва земля падает на метры и между точками), м от середины
+func _rock_foot(vg: VoxGrid) -> PackedVector2Array:
+	var cells := {}
+	for f: Vector3i in vg.foot():
+		cells[Vector2i(f.x, f.z)] = true
+	var pts := {}
+	for c: Vector2i in cells:
+		if cells.has(c + Vector2i.LEFT) and cells.has(c + Vector2i.RIGHT) and cells.has(c + Vector2i.UP) and cells.has(c + Vector2i.DOWN):
+			continue
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				pts[c + Vector2i(dx, dy)] = true
+	var out := PackedVector2Array()
+	for c: Vector2i in pts:
+		var q := vg.pos(c.x, 0, c.y)
+		out.append(Vector2(q.x, q.z))
+	return out
+
+func _disc_foot(r: float) -> PackedVector2Array:
+	var out := PackedVector2Array([Vector2.ZERO])
+	for k in 12:
+		for j in [0.5, 1.0]:
+			out.append(Vector2.from_angle(TAU * float(k) / 12.0) * r * j)
+	return out
+
+const STONE_SINK := 0.35   # какую долю перепада высоты под камнем он садится; остальное закрывает корень
+
+# на какой высоте стоит камень, чтобы ни один край не висел: foot — его подошва, root — глубина корня
+func _stone_y(p: Vector3, foot: PackedVector2Array, root: float, turn := 0.0) -> float:
+	var y := minf(_surf_h(p), _surf_raw(p.x, p.z))
+	var low := y
+	for f in foot:
+		var q := f.rotated(-turn)   # поворот вокруг Y в плоскости xz идёт в обратную сторону
+		low = minf(low, _surf_raw(p.x + q.x, p.z + q.y))
+	return y - maxf((y - low) * STONE_SINK, y - low - root + 0.15) if low < y - 0.05 else y - 0.05
 
 func _rock_mesh(rd: RockDef, skey: String, b: SurfaceBiomeDef) -> ArrayMesh:
 	var cols := RockGen.colors(rd, b.cliff_color, b.grass_color)
@@ -6451,6 +6504,7 @@ func _surf_rocks() -> void:
 	var wl := wd.water_level
 	var nvar := maxi(1, int(wd.tree_variants))
 	var shapes := {}    # "порода#вариант" → ConcavePolygonShape3D
+	var feet := {}      # "порода#вариант" → [подошва, глубина корня]
 	var meshes := {}    # "биом|порода#вариант" → [ArrayMesh, —, для самой дали]
 	var buckets := {}
 	var per_type := {}
@@ -6497,8 +6551,12 @@ func _surf_rocks() -> void:
 				shapes[skey] = (meshes[mkey][0] as ArrayMesh).create_trimesh_shape()
 				_rl_items[mkey]["shape"] = shapes[skey]
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
-			p.y = _surf_h(p)
-			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
+			if not feet.has(skey):
+				var fg := _rock_grid(rd, skey, _pv())
+				feet[skey] = [_rock_foot(fg), fg.root]
+			var turn := float(rng.randi() % 4) * PI * 0.5
+			p.y = _stone_y(p, feet[skey][0], feet[skey][1], turn)
+			var rot := Basis(Vector3.UP, turn)
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
 				buckets[bkey] = [meshes[mkey], [], mkey]

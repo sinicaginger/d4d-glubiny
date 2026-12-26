@@ -370,19 +370,79 @@ func _side_wall(m: String, s: float, x0: float, x1: float, y0: float, X0: float,
 	else:
 		_taper(m, x0, x1, z0, z1, y0, X0, X1, z0, z1, y1, 0.012)
 
+# надписи; зовут и отдельно, когда слово меняют в пульте
 func _signs() -> void:
+	for ch in get_children():
+		if ch is Label3D:
+			remove_child(ch)
+			ch.queue_free()
 	var b := _b()
 	var f := FontVariation.new()
 	f.base_font = ThemeDB.fallback_font
 	f.variation_embolden = 1.4
 	f.variation_transform = Transform2D(Vector2(1, 0.12), Vector2(0.1, 1), Vector2.ZERO)   # от руки, с наклоном
 	var o := 0.0 if real else cube_m * 1.1   # кубики чуть выступают за гладкую деталь
-	_text(b.door_text, f, Vector3(-0.716 - o, _h() + 0.34, 0.06), -PI * 0.5, 0.34, 0.75, b.bone_color)
-	_text(b.door_text, f, Vector3(0.716 + o, _h() + 0.34, 0.06), PI * 0.5, 0.34, 0.75, b.bone_color)
-	_text(b.tail_text, f, Vector3(0, _h() + 0.88, _zz() + 0.736 + o), 0.0, 0.17, 1.3, b.bone_color)
-	for ch in get_children():
-		if ch is Label3D:
-			(ch as Label3D).shaded = true   # иначе ночью надписи светятся
+	_sign(b.door_text, f, Vector3(-0.716 - o, _h() + 0.32, 0.06), -PI * 0.5, 0.33, 1.04)
+	_sign(b.door_text, f, Vector3(0.716 + o, _h() + 0.32, 0.06), PI * 0.5, 0.33, 1.04)
+	_sign(b.tail_text, f, Vector3(0, _h() + 0.88, _zz() + 0.736 + o), 0.0, 0.17, 1.3)
+
+# слово любой длины в поле w × h: строки делятся так, чтобы буквы вышли крупнее, длинное слово сжимается, потом мельчает
+func _sign(t: String, f: Font, at: Vector3, yaw: float, h: float, w: float) -> void:
+	var words := t.strip_edges().split(" ", false)
+	if words.is_empty():
+		return
+	const STEP := 122.0   # между строками, в точках шрифта размером 128
+	const CAPS := "ЁЙ"
+	const TAILS := "ДЦЩдруцщфgjpqyQ,;"
+	var best := 0.0
+	var txt := ""
+	var thin := 1.0
+	var dy := 0.0
+	for n in range(1, mini(words.size(), 4) + 1):
+		var s := _split(words, n, f)
+		var wide := 1.0
+		for line in s.split("\n"):
+			wide = maxf(wide, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x + 14.0)
+		var ends := s.split("\n")
+		var up := 26.0 if _has(ends[0], CAPS) else 0.0              # точки над Ё
+		var down := 26.0 if _has(ends[-1], TAILS) else 0.0          # хвостики у «р» и «у»
+		var by_h := h / (95.0 + up + down + STEP * (n - 1))
+		var k := minf(by_h, w / (wide * 0.7))
+		if k > best * 1.05:
+			best = k
+			txt = s
+			thin = minf(1.0, w / (wide * k))
+			dy = (down - up) * 0.5 * k
+	_text(txt, f, at + Vector3(0, dy, 0), yaw, h, w, _b().bone_color)
+	var l := get_child(get_child_count() - 1) as Label3D
+	l.pixel_size = best
+	l.line_spacing = STEP - f.get_height(128)
+	l.scale.x = thin
+	l.shaded = true   # иначе ночью надписи светятся
+
+func _has(t: String, any: String) -> bool:
+	for c in any:
+		if t.contains(c):
+			return true
+	return false
+
+# разложить слова на n строк поровну
+func _split(words: PackedStringArray, n: int, f: Font) -> String:
+	var full := f.get_string_size(" ".join(words), HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x
+	var out := ""
+	var line := 1
+	for i in words.size():
+		if i == 0:
+			out = words[0]
+			continue
+		var past := f.get_string_size(" ".join(words.slice(0, i + 1)), HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x - f.get_string_size(words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 128).x * 0.5
+		if line < n and (past > full * line / n or words.size() - i <= n - line):
+			out += "\n"
+			line += 1
+		else:
+			out += " "
+		out += words[i]
+	return out
 
 func _flag() -> void:
 	_whip = Node3D.new()

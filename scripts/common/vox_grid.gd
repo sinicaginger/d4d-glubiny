@@ -11,6 +11,8 @@ var w := 1          # кубиков по x и по z
 var h := 1          # кубиков по y
 var s := 0.25       # размер кубика, м
 var below := 0.0    # сколько метров сетки под землёй
+var root := 0.0     # глубина корня, м (grow_root)
+var lip := 0.2      # край, который висит над землёй не выше, — тоже подошва (foot), м
 var boxy := false   # blob и line рисуют коробки вместо шаров (простые плоские грани)
 
 func setup(half_width: float, height: float, below_m: float, voxel: float) -> void:
@@ -78,6 +80,29 @@ func line(a: Vector3, b: Vector3, ra: float, rb: float, v: int, over := false) -
 		var r := maxf(lerpf(ra, rb, t), s * 0.45)
 		blob(a.lerp(b, t), Vector3(r, r, r), v, over)
 
+## столбцы, которыми камень стоит на земле: Vector3i(x, нижний кубик, z)
+func foot() -> Array[Vector3i]:
+	var low := {}
+	for q in fill:
+		var k := Vector2i(q % w, (q / w) % w)
+		low[k] = mini(int(low.get(k, h)), q / (w * w))
+	var out: Array[Vector3i] = []
+	for k: Vector2i in low:
+		if float(low[k]) * s - below <= maxf(lip, s * 0.6):
+			out.append(Vector3i(k.x, low[k], k.y))
+	return out
+
+## продолжить подошву вниз на depth м: на склоне из земли выходит камень, а не пустота. Сетка должна быть не мельче (setup, below_m)
+func grow_root(depth: float) -> void:
+	root = depth
+	if depth <= 0.0:
+		return
+	var to := maxi(0, int(floor((below - depth) / s)))
+	var ground := int(floor(below / s))
+	for f: Vector3i in foot():
+		for iy in range(to, maxi(f.y, ground)):
+			vset(f.x, iy, f.z, 1, false)
+
 ## верхний занятый кубик столбца (-1 — пусто)
 func top(ix: int, iz: int) -> int:
 	for iy in range(h - 1, -1, -1):
@@ -141,22 +166,27 @@ func mesh(cols: Array, mat: Material, shade := 0.12, ground := true, twin := fal
 		var ix := q % w
 		var iz := (q / w) % w
 		var iy := q / (w * w)
+		if root > 0.0 and float(iy + 2) * s < below:   # корень почти всегда под землёй: оттенок на 2×2×2 кубика, граней вчетверо меньше
+			ix >>= 1
+			iy >>= 1
+			iz >>= 1
 		cc[q] = _shade(cols[mini(g[q], cols.size() - 1)], ix * 7 + iy, iz * 5 - iy, g[q], shade)
 	var o := Vector3(-half * s, -below, -half * s)
-	var m := greedy(g, fill, w, h, s, o, cc, ground, mat)
+	var m := greedy(g, fill, w, h, s, o, cc, ground, mat, 0.08, 0.05, 0.35, root)
 	if twin:
-		shade_twin(m, g, fill, w, h, s, o, ground, mat)
+		shade_twin(m, g, fill, w, h, s, o, ground, mat, root)
 	return m
 
 ## Двойник для теней: та же форма до кубика, но грани не разбиты по оттенкам — их в несколько раз меньше, а тень та же
-static func shade_twin(m: ArrayMesh, gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s: float, origin: Vector3, ground: bool, mat: Material) -> void:
+static func shade_twin(m: ArrayMesh, gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s: float, origin: Vector3, ground: bool, mat: Material, under := 0.0) -> void:
 	if m != null:
-		m.set_meta("shade", greedy(gr, fl, w, h, s, origin, {}, ground, mat))
+		m.set_meta("shade", greedy(gr, fl, w, h, s, origin, {}, ground, mat, 0.08, 0.05, 0.35, under))
 
 ## общий «жадный» сборщик граней (камни, растения, мобы, герой, деревья).
+## under — на сколько ниже земли ещё рисовать грани (корень камня).
 ## cc: номер клетки → цвет кубика. Верх светлее на top_l, низ темнее на bot_d, бока темнее на side_d
 static func greedy(gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s: float, origin: Vector3, cc: Dictionary,
-		ground := false, mat: Material = null, top_l := 0.08, side_d := 0.05, bot_d := 0.35) -> ArrayMesh:
+		ground := false, mat: Material = null, top_l := 0.08, side_d := 0.05, bot_d := 0.35, under := 0.0) -> ArrayMesh:
 	var sy := w * w
 	var sl: Array = [{}, {}, {}, {}, {}, {}]   # направление → слой → {Vector2i(u, v): цвет (rgba32)}
 	var colmap := {}
@@ -174,12 +204,12 @@ static func greedy(gr: PackedByteArray, fl: PackedInt32Array, w: int, h: int, s:
 			continue
 		var base: Color = cc.get(q, Color.MAGENTA)
 		var by := origin.y + float(iy) * s
-		var deep := ground and by + s < -0.05
+		var deep := ground and by + s < -0.05 - under
 		if up:
 			_gadd(sl, colmap, 0, iy, Vector2i(ix, iz), base.lightened(top_l))
 		if deep:
 			continue   # глубоко под землёй — видно только верх
-		if dn and (not ground or by > -0.05):
+		if dn and (not ground or by > -0.05 - under):
 			_gadd(sl, colmap, 1, iy, Vector2i(ix, iz), base.darkened(bot_d))
 		var sd := base.darkened(side_d)
 		if fz:

@@ -164,7 +164,7 @@ func _riddle_block(p: Vector3, w: float, h: float, col: Color, moss: Color) -> v
 	_vox_begin()
 	_rl_part(["stone", p, w, h, col, moss])
 	_rl_as("-")
-	_vox_box(p + Vector3(-w * 1.2, -0.6, -w), p + Vector3(w * 1.2, h * 0.3, w), col.darkened(0.1))
+	_vox_box(p + Vector3(-w * 1.2, -2.0, -w), p + Vector3(w * 1.2, h * 0.3, w), col.darkened(0.1))
 	_vox_box(p + Vector3(-w, h * 0.3, -w * 0.85), p + Vector3(w, h, w * 0.85), col)
 	_vox_box(p + Vector3(-w * 0.8, h, -w * 0.7), p + Vector3(w * 0.4, h + 0.1, w * 0.7), moss)
 	_vox_flush()
