@@ -75,6 +75,7 @@ func _text(t: String, f: Font, at: Vector3, yaw: float, h: float, w: float, c: C
 	l.position = at
 	l.rotation.y = yaw
 	l.visibility_range_end = 320.0
+	WorldText.on_top(l)
 	add_child(l)
 
 # ───── СБОРКА ─────
