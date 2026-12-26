@@ -167,7 +167,6 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 	for m: Dictionary in surf_marks:
 		if not m.has("castle"):
 			busy.append(m["cell"])
-	busy.append_array(keep)
 	var home := _home_far(maxf(c.from_home, _wdef().places_home)) * strict
 	var lr := minf(_land_radius(), (home + band) / CELL)
 	var lr0 := minf(home / CELL, lr * 0.9)
@@ -189,7 +188,7 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 			continue
 		if not ids.is_empty() and not ids.has(_surf_biome_at(at).id):
 			continue
-		if not _surf_far(at, busy, float(hc) + 14.0 * strict):
+		if not _surf_far(at, busy, float(hc) + 14.0 * strict) or not _surf_far(at, keep, float(hc) * 1.3 + 15.0):   # до угла двора дальше, чем до стены
 			continue
 		if castles.any(func(q: Dictionary) -> bool: return Vector2(at - (q["cell"] as Vector2i)).length() * CELL < c.gap * strict + half + float(q["half"])):
 			continue
