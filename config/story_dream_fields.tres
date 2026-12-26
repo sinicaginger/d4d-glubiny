@@ -71,7 +71,7 @@ reward_xp = 10
 script = ExtResource("2")
 title = "Поговорить: {hunter}"
 text = "{hunter} знает, что там, за холмами."
-says = Array[String](["Хорошо, что ящик на месте. Спасибо тебе.", "За холмами старая ферма, над ней вышка. Почтальон ушёл туда.", "Сразу туда не лезь, там охрана. Разнеси пока пару посылок, освойся.", "Потом сходи и посмотри издалека. Только посмотри."])
+says = Array[String](["Хорошо, что ящик на месте. Спасибо тебе.", "За холмами старая ферма, над ней вышка. Почтальон ушёл туда и не вернулся.", "Вышку можно выключить. Сначала щитки во дворе, потом пульт под ней.", "Там железная охрана. Крадись, тогда не услышат. В заборе есть дыра.", "Сначала разнеси посылки, освойся. А потом иди прямо туда."])
 target = "hunter"
 reward_xp = 10
 
@@ -88,28 +88,11 @@ reward_xp = 40
 [sub_resource type="Resource" id="s04"]
 script = ExtResource("2")
 title = "Дойти до старой фермы"
-text = "За холмами ферма, над ней вышка. Туда ушёл почтальон. Подойди и посмотри, что там."
+text = "За холмами ферма, над ней вышка. Туда ушёл почтальон."
 hint = "серая земля за холмами"
 kind = 7
 target = "captured"
-reward_xp = 40
-
-[sub_resource type="Resource" id="s05"]
-script = ExtResource("2")
-title = "Поговорить: {herbalist}"
-text = "На ферме охрана, и люди ходят как сонные. {herbalist} лечит тех, кто оттуда вернулся."
-says = Array[String](["Руки, ноги целы? Хорошо.", "Под вышкой не больно. Людям там просто всё равно. Поэтому никто и не уходит.", "Сначала выключи щитки, потом пульт. По-другому её не погасить.", "Там железная охрана. Наберись сил, потом иди."])
-target = "herbalist"
-reward_xp = 10
-
-[sub_resource type="Resource" id="s06"]
-script = ExtResource("2")
-title = "Набраться сил"
-text = "На ферме сильная охрана. Сначала отнеси ещё несколько посылок."
-hint = "опыт дают посылки и дорога"
-kind = 8
-count = 4
-reward_gold = 30
+reward_xp = 50
 
 [sub_resource type="Resource" id="s07"]
 script = ExtResource("2")
@@ -117,25 +100,10 @@ title = "Выключить вышку"
 text = "В заборе фермы есть дыра. Охрана ходит кругом и слышит шаги. Сначала щитки, потом пульт."
 hint = "пока щитки работают, пульт не включится"
 kind = 12
-reward_gold = 40
-reward_xp = 60
-
-[sub_resource type="Resource" id="s08"]
-script = ExtResource("2")
-title = "Поговорить: {hunter}"
-text = "Вышка не работает, люди свободны. Расскажи об этом в деревне."
-says = Array[String](["Гудеть перестало. Твоя работа?", "С фермы вернулись люди. И почтальон с ними, худой, но живой. Сказал, сумка теперь твоя.", "Ещё с ними {miner}. Расспроси про вышки."])
-target = "hunter"
-reward_xp = 20
-
-[sub_resource type="Resource" id="s09"]
-script = ExtResource("2")
-chapter = "Чужой гул"
-title = "Поговорить: {miner}"
-text = "{miner} был на ферме и видел, как пришли чужие."
-says = Array[String](["Спасибо тебе за ферму. Мы думали, так там и останемся.", "Сначала чужие просто покупали кристаллы. Платили хорошо, никто не спорил.", "Потом они поставили кристаллы в вышки. И люди вокруг перестали радоваться.", "В пещерах кристаллы ещё есть. Спустись в любую до дна, посмотри."])
-target = "miner"
-reward_xp = 10
+reward_gold = 70
+reward_xp = 90
+test_level = 5
+after = Array[String](["Тихо стало. Спасибо тебе.", "Почтальон ваш здесь, живой, только худой. Говорит, сумка теперь твоя.", "Сначала чужие просто покупали у нас кристаллы. Потом поставили их в вышки.", "В пещерах кристаллы ещё есть. Спустись в любую до дна, посмотри."])
 
 [sub_resource type="Resource" id="s10"]
 script = ExtResource("2")
@@ -145,6 +113,7 @@ hint = "подойдёт любая пещера"
 kind = 6
 reward_gold = 40
 reward_xp = 60
+chapter = "Чужой гул"
 
 [sub_resource type="Resource" id="s11"]
 script = ExtResource("2")
@@ -184,16 +153,8 @@ hint = "высоко, в стороне от дорог"
 kind = 12
 count = 3
 reward_gold = 120
-reward_xp = 200
-
-[sub_resource type="Resource" id="s15"]
-script = ExtResource("2")
-chapter = "Сердце гула"
-title = "Поговорить: {miner}"
-text = "В копях нашли толстые провода. {miner} понимает, куда они ведут."
-says = Array[String](["В копях нашли толстые провода. От каждой вышки свой, и все идут в одну сторону.", "Там у них главное, Сердце. Вышки его питают.", "Чем больше вышек выключишь, тем оно слабее."])
-target = "miner"
-reward_xp = 20
+reward_xp = 220
+after = Array[String](["Видишь толстый провод? Такой идёт от каждой вышки. И все в одну сторону.", "Там у них главное, Сердце. Вышки его питают.", "Чем больше вышек выключишь, тем оно слабее."])
 
 [sub_resource type="Resource" id="s16"]
 script = ExtResource("2")
@@ -204,6 +165,7 @@ kind = 12
 count = 6
 reward_gold = 250
 reward_xp = 300
+chapter = "Сердце гула"
 
 [sub_resource type="Resource" id="s17"]
 script = ExtResource("2")
@@ -227,7 +189,7 @@ reward_xp = 500
 
 [resource]
 script = ExtResource("1")
-steps = Array[ExtResource("2")]([SubResource("a01"), SubResource("a02"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s15"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
+steps = Array[ExtResource("2")]([SubResource("a01"), SubResource("a02"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s07"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
 intro = true
 intro_wake = Array[String](["Хей! Живой там кто? ...Хей. Слышишь меня?", "Дышишь. Фух. Иду себе полем, а из травы сапоги торчат. И давно ты тут лежишь?"])
 intro_says = Array[String](["Тихо, не вставай сразу. Ты с той стороны, из-за холмов?", "Имя помнишь? На воротнике вышито: {hero}.", "Там стоят вышки. Кто под ними живёт, всё забывает. Оттуда почти никто не выходит."])
@@ -235,6 +197,8 @@ intro_box = Array[String](["Рядом с тобой ящик лежал. Это
 box_hush = "Поставь сначала ящик под кристалл. Потом поговорим."
 intro_go = Array[String](["Пойдём, тут рядом. Кристалл издалека видно, под него и ставь."])
 added_first = 1
+moved = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3, 4, 5, 5, 5, 6, 6, 6, 7, 8, 9, 10, 11, 11, 12, 13, 14)])
+weak_hint = "охрана {guard} уровня, у тебя {level}. Крадись или вернись сильнее"
 done_text = "Сердце больше не работает. Люди вернулись домой. А посылки всё равно надо кому-то носить."
 npcs = Array[ExtResource("3")]([SubResource("n_hunter"), SubResource("n_herbalist"), SubResource("n_miner"), SubResource("n_smith"), SubResource("n_merchant"), SubResource("n_keeper")])
 say_done = "Ну как, получилось?"
