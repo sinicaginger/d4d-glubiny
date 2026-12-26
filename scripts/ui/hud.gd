@@ -485,3 +485,16 @@ func set_portrait(tex: Texture2D) -> void:
 	var pr := get_node_or_null("%Portrait") as TextureRect
 	if pr != null:
 		pr.texture = tex
+
+## портрет героя есть или нет (game_config hero_portrait); без него полоски стоят на его месте, у края экрана
+var _bars_x := -1.0
+func show_portrait(on: bool) -> void:
+	var box := $PortraitBox as Control
+	var bars := %Bars as Control
+	if _bars_x < 0.0:
+		_bars_x = bars.position.x
+	if box.visible == on:
+		return
+	box.visible = on
+	($PortraitBack as CanvasItem).visible = on   # нет стекла — незачем копировать экран под ним
+	bars.position.x = _bars_x if on else box.position.x

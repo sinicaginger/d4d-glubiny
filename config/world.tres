@@ -82,5 +82,6 @@ quests_active = 2
 story = ExtResource("7_story")
 goals_on = false
 npc_done = "О, ты всё сделала! Давай посмотрим."
+npc_portrait = false
 mount_color = Color(0.21141303, 0.6129462, 0.99999994, 1)
 mount_fly = false

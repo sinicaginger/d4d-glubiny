@@ -527,7 +527,8 @@ extends Resource
 @export var plate_hp_always := false                ## полоска здоровья видна всегда, даже у целых
 
 @export_subgroup("Портрет героя")
-@export var hero_portrait_model := true           ## портрет героя слева вверху: у класса нет своей картинки — снимок модели героя (как у жителей)
+@export var hero_portrait := true                 ## портрет героя слева вверху, рядом с полосками (выключен — полоски встают на его место)
+@export var hero_portrait_model := true           ## что в портрете: у класса нет своей картинки — снимок модели героя (как у жителей)
 @export_range(32, 256, 8) var hero_portrait_px := 96       ## размер этого снимка, px
 @export_range(0.5, 3.0, 0.05) var hero_portrait_zoom := 1.15
 @export_range(-180.0, 180.0, 1.0) var hero_portrait_turn := 15.0

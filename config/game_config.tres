@@ -87,6 +87,7 @@ inv_live = true
 ui_blur = 4.0
 ui_glass_slots = false
 ui_glass_hud = true
+hero_portrait = false
 minimap_size = 204.0
 minimap_edge_soft = 0.1
 minimap_ring_width = 0.0

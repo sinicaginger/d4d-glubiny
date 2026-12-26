@@ -90,7 +90,7 @@ func _grow_add(vi: int, g: Dictionary, k: int) -> void:
 		if now == 3:
 			g["crop_t"] = grow_min   # первый урожай уже созрел
 			g["told"] = true
-		var t: String = [d.title_light, d.title_garden if d.garden else d.title_folk, d.title_bloom][now - 1]
+		var t: String = [d.title_light if d.lantern_on else d.title_smoke, d.title_garden if d.garden else d.title_folk, d.title_bloom][now - 1]
 		var pk := _grow_perk(vi)
 		_title("%s\n%s" % [_dlv_village(vi), t], 5.0)
 		_log("%s: %s" % [_dlv_village(vi), t.to_lower()], Color(0.75, 1.0, 0.7))
@@ -100,16 +100,17 @@ func _grow_add(vi: int, g: Dictionary, k: int) -> void:
 	if surface:
 		_grow_build(vi, true)
 
-# семена без сада никому не нужны
+# семена без сада никому не нужны, лампы без фонарей тоже
 func _cargo_offered(cd: CargoDef) -> bool:
-	return super(cd) and (cd.grows != 2 or cd.to != "any" or (_grow_on() and _growth().garden))
+	var d := _growth()
+	return super(cd) and (cd.grows == 0 or cd.to != "any" or (_grow_on() and (d.lantern_on if cd.grows == 1 else d.garden)))
 
 func _dlv_words(vi: int) -> String:
 	var t := super(vi)
 	if t != "" or _grow_new == 0:   # у приюта на первую посылку свои слова
 		return t
 	var d := _growth()
-	var s: String = [d.say_light, d.say_garden if d.garden else d.say_folk, d.say_bloom][_grow_new - 1]
+	var s: String = [d.say_light if d.lantern_on else d.say_smoke, d.say_garden if d.garden else d.say_folk, d.say_bloom][_grow_new - 1]
 	return "\n\n" + s if s != "" else ""
 
 # ───── СВОЯ ПОЛЬЗА ─────
@@ -287,7 +288,7 @@ func _grow_hint(c: Dictionary) -> String:
 	if vi != -2:
 		var n := int(_grow_of(vi).get("n", 0))
 		match _grow_step_n(n):
-			0: out.append(d.card_light)
+			0: out.append(d.card_light if d.lantern_on else d.card_smoke)
 			1: out.append((d.card_garden if d.garden else d.card_folk).replace("{n}", str(d.garden_at - n)))
 			2: out.append(d.card_bloom.replace("{n}", str(d.bloom_at - n)))
 		if _cargo_def(c).grows > 0 and d.kind_bonus > 0 and _grow_step_n(n) < 3:
@@ -418,7 +419,7 @@ func _grow_build(vi: int, fresh: bool) -> void:
 	_vox_begin()
 	# фонари
 	var wood := _dlv().post_wood
-	var n := mini(d.lanterns_max, d.lanterns + d.lanterns_more * int(g.get("light", 0)))
+	var n := mini(d.lanterns_max, d.lanterns + d.lanterns_more * int(g.get("light", 0))) if d.lantern_on else 0
 	for q: Vector2i in (a["lanterns"] as Array).slice(0, n):
 		var p := _grow_pt(q)
 		var to := Vector2(a["cell"] - q)
@@ -661,6 +662,11 @@ func _grow_basket(root: Node3D, p: Vector3, crops: Array) -> Node3D:
 # новые жители: обычные люди с именем и парой слов, дел не поручают
 func _grow_people(vi: int, a: Dictionary, n: int) -> void:
 	var defs := _dir_res(NEW_DIR + "/").filter(func(r: Resource) -> bool: return r is VillagerDef and (r as VillagerDef).enabled)
+	# без сада нет садовника, без фонарей фонарщика
+	var idle := [] if _growth().garden else ["01_sadovnik"]
+	if not _growth().lantern_on:
+		idle.append("04_fonarshchik")
+	defs = defs.filter(func(r: Resource) -> bool: return not idle.has(r.resource_path.get_file().get_basename()))
 	var people: Array = a["people"]
 	if defs.is_empty():
 		return
