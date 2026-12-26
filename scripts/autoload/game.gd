@@ -324,12 +324,23 @@ func new_world(name: String, opts: Dictionary) -> String:
 		opts["seed"] = randi() % 999999 + 1
 	if not opts.has("field"):
 		opts["field"] = _roll_field(int(opts["seed"]))
+	if not opts.has("biome_start"):
+		opts["biome_start"] = _biome_start()
 	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
 	world_slot = slot
 	save_game()
 	world_slot = ""
 	load_game()
 	return slot
+
+# какие биомы держать подальше от начала игры: id → м (from_start биома). Записывается в мир навсегда
+func _biome_start() -> Dictionary:
+	var out := {}
+	for p: String in _list_res("res://config/surface_biomes"):
+		var b := load(p) as SurfaceBiomeDef
+		if b != null and b.from_start > 0.0:
+			out[b.id] = b.from_start
+	return out
 
 # большое поле у старта: выпало ли оно миру с этим сидом, радиус в метрах (0 — нет). Записывается в мир навсегда
 func _roll_field(sd: int) -> float:
@@ -391,7 +402,7 @@ func leave_world() -> void:
 # У героя с собой: уровень, опыт, вещи, характеристики, умения, бестиарий, внешность, имя, класс.
 # У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
 const HEROES := "user://heroes.save"
-const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given", "bow_given",
+const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given", "bow_given", "parry_told", "parry_n",
 	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met"]
 var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
 var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
@@ -616,6 +627,7 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	# мир без записанного размера создан, когда размер был один — 320; иначе новый размер в world.tres переделал бы его
 	wd.size_cells = int(o.get("size", 320))
 	wd.start_field_r = float(o.get("field", 0.0))   # миры, созданные до этой настройки, остаются как были
+	wd.biome_start = o.get("biome_start", {})       # и пустыня в них лежит там же, где лежала
 	if o.has("mob_density"):
 		wd.mob_density = float(o["mob_density"])
 	if o.has("mountains"):
