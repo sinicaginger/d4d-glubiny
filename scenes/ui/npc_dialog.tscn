@@ -69,7 +69,9 @@ layout_mode = 2
 size_flags_vertical = 3
 bbcode_enabled = true
 text = "Текст"
+fit_content = true
 scroll_active = false
+visible_characters_behavior = 1
 
 [node name="Choices" type="VBoxContainer" parent="Box/Margin/VBox" unique_id=991308488]
 unique_name_in_owner = true

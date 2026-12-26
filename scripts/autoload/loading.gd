@@ -7,6 +7,8 @@ extends CanvasLayer
 
 const FILE := "user://load_times.cfg"
 const DRAW_MS := 50        # чаще не рисуем: каждый кадр отнимает время у самой загрузки
+const BEFORE := ["scene", "hero"]   # этапы до самой постройки мира
+const BEFORE_MAX := 0.1    # дальше этого полоска до постройки не заходит, что бы ни говорили замеры
 const SETTLE_MS := 2500    # дольше стольки не ждём, пока за чёрным экраном доделается земля вокруг героя
 
 # доли этапов, пока на этом компьютере такой загрузки ещё не было (замер мира 1024, мс; важно только соотношение)
@@ -35,6 +37,8 @@ var _stage := ""
 var _text := ""            # подпись над полоской: game_config load_texts по имени этапа
 var _stage_t := 0
 var _shown := 0.0          # сколько нарисовано, 0…1: назад полоска не ходит
+var _from := 0.0           # с какого места полоска идёт по замерам _want: вид загрузки уточняется уже на ходу (begin во второй раз)
+var _from_part := 0.0      # и какая доля этих замеров к тому месту уже пройдена
 var _alpha := 1.0
 var _drawn := 0
 var _built := 0
@@ -74,6 +78,8 @@ func begin(kind: String, vp: Viewport = null) -> void:
 		get_tree().root.gui_disable_input = true   # нажатия во время сборки попали бы в наполовину собранный мир
 	_kind = kind
 	_want = _times(kind)
+	_from = _shown
+	_from_part = minf(_part(), 0.99)
 	if vp != null and vp != _vp:
 		_show_3d()
 		_vp = vp
@@ -138,6 +144,7 @@ func _process(delta: float) -> void:
 	_frames += 1
 	if not _live:
 		if _frames > 120:   # мир так и не начал собираться (ошибка в скрипте или сцене) — не оставаться навсегда в черноте
+			_was = {}
 			finish()
 		return
 	var waited := Time.get_ticks_msec() - _built
@@ -202,7 +209,7 @@ func _times(kind: String) -> Dictionary:
 	var f := ConfigFile.new()
 	f.load(FILE)
 	var own: Variant = f.get_value("times", kind, null)
-	if own is Dictionary and not (own as Dictionary).is_empty():
+	if own is Dictionary and _whole(own):
 		return own
 	# меряли на медленном компьютере, обычный раза в два-три быстрее
 	var out := {}
@@ -211,7 +218,14 @@ func _times(kind: String) -> Dictionary:
 		out[s] = float(d[s]) * 0.4
 	return out
 
+# замеры целой загрузки, от первого этапа постройки до последнего. По обрывку (загрузка сорвалась или экран появился
+# посреди постройки) полоска доходила до 99% в самом начале и стояла там до конца
+func _whole(t: Dictionary) -> bool:
+	return t.has("land") and t.has("end") or t.has("map") and t.has("cave_end")
+
 func _save_times() -> void:
+	if not _whole(_was):
+		return
 	var f := ConfigFile.new()
 	f.load(FILE)
 	f.set_value("times", _kind, _was)
@@ -221,7 +235,8 @@ func _save_times() -> void:
 
 # показать экран прямо сейчас, посреди сборки
 func _draw_now() -> void:
-	_shown = maxf(_shown, minf(_part(), 0.99))
+	var x := _from + (1.0 - _from) * (_part() - _from_part) / (1.0 - _from_part)
+	_shown = maxf(_shown, minf(x, BEFORE_MAX if _stage in BEFORE else 0.99))
 	_paint()
 	DisplayServer.process_events()   # иначе macOS решит, что игра не отвечает
 	RenderingServer.force_draw()
