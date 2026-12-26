@@ -79,12 +79,16 @@ func _open_inv(shop: bool) -> void:
 	_refresh_inv()
 
 func _close_inv() -> void:
+	_held_back()
+	_set_scr("play")
+
+# вещь «в руке» — обратно в рюкзак (нет места — на землю)
+func _held_back() -> void:
 	if not held.is_empty():
 		if not _add_to_inv(held) and not held.has("keep"):
 			_drop_item(player.global_position + _look_flat(), held, true)
 		held = {}
 	_recalc()
-	_set_scr("play")
 
 func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	var ic: TextureRect = w["ic"]
@@ -113,7 +117,7 @@ func _refresh_inv() -> void:
 	eq_gold.text = "золото: %d" % int(sv["gold"])
 	var qb := inv_root.get_node_or_null("eqwin/QuestsBtn") as Button
 	if qb != null:
-		qb.visible = world_on and surface and not shop
+		qb.visible = world_on and surface and not shop and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
 		var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
 		qb.text = "Задания  (J)" + ("  · %d" % quests.size() if quests.size() > 0 else "") + ("  ✔%d" % ready if ready > 0 else "")
 	for s: String in EQ_SLOTS:
@@ -159,6 +163,11 @@ func _refresh_inv() -> void:
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		v.custom_minimum_size = Vector2(240, 0)
+	if surface and not shop:   # окно не короче таблицы
+		var line := _mk_label(Vector2.ZERO, 14, stats_grid, Color.WHITE, false)
+		(inv_root.get_node("eqwin") as Control).size.y = maxf(480.0, stats_grid.position.y + (line.get_combined_minimum_size().y + 2.0) * float(rows.size()) + 14.0)
+		line.free()
+		_place_windows()
 	# реликвии забега — только в пещерах (в открытом мире их нет)
 	relic_lbl.visible = not surface and not shop
 	relic_box.visible = not surface and not shop
@@ -332,11 +341,12 @@ func _place_windows() -> void:
 	hb.size = Vector2(54.0 * HOTBAR - 4.0, 50.0)
 	hb.position = Vector2(floorf(vp.x * 0.5 - 54.0 * HOTBAR * 0.5), vp.y - 50.0 - 18.0)   # как хотбар в игре (_layout_hud)
 	y0 = minf(y0, hb.position.y - 12.0 - maxf(eqw.size.y, win.size.y))
-	y0 = maxf(y0, 8.0)
+	var top := float(call("_menu_top"))   # сверху — вкладки меню
+	y0 = maxf(y0, maxf(8.0, top))
 	for p: Array in [[eqw, Vector2(x0, y0)], [win, Vector2(x0 + eqw.size.x + gap, y0)]]:
 		var c: Control = p[0]
 		var pos: Vector2 = saved.get(String(c.name), p[1])
-		c.position = pos.clamp(Vector2.ZERO, (vp - c.size).max(Vector2.ZERO))
+		c.position = pos.clamp(Vector2(0, top), (vp - c.size).max(Vector2(0, top)))
 
 # окно тянется за заголовок (верхние 40 px)
 func _win_drag(ev: InputEvent, w: Control) -> void:
@@ -352,7 +362,8 @@ func _win_drag(ev: InputEvent, w: Control) -> void:
 			(sv["ui_win"] as Dictionary)[String(w.name)] = w.position
 	elif ev is InputEventMouseMotion and _win_drag_off.x >= 0.0:
 		var vp := get_viewport().get_visible_rect().size
-		w.position = (w.position + (ev as InputEventMouseMotion).position - _win_drag_off).clamp(Vector2.ZERO, (vp - w.size).max(Vector2.ZERO))
+		var top := float(call("_menu_top"))
+		w.position = (w.position + (ev as InputEventMouseMotion).position - _win_drag_off).clamp(Vector2(0, top), (vp - w.size).max(Vector2(0, top)))
 
 # k брони против врага уровня lv (как в 10_enemies: урон × k / (k + броня))
 func _armor_k_at(lv: int) -> float:

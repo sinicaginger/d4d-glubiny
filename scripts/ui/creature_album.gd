@@ -70,10 +70,12 @@ func fill() -> void:
 	if not is_instance_valid(sc):
 		return
 	var scr := get_viewport().get_visible_rect().size
-	sc.custom_minimum_size = Vector2(grid.get_combined_minimum_size().x + 14.0, minf(grid.get_combined_minimum_size().y, scr.y - 210.0))
+	var top := float(g.call("_menu_top"))   # сверху — вкладки меню
+	sc.custom_minimum_size = Vector2(grid.get_combined_minimum_size().x + 14.0, minf(grid.get_combined_minimum_size().y, scr.y - 210.0 - maxf(0.0, top - 30.0)))
 	await get_tree().process_frame
 	reset_size()
 	position = (scr - size) * 0.5
+	position.y = maxf(position.y, top)
 
 func _label(t: String, px: int, wrap := false) -> Label:
 	var l := Label.new()
