@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3 uid="uid://d0gytldbomo6q"]
 
-[ext_resource type="Resource" path="res://config/cliffs/05_limestone.tres" id="cl"]
+[ext_resource type="Resource" path="res://config/cliffs/13_paint_slabs_warm.tres" id="cl"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 [ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="1_aq7wj"]
 [ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="3_p5cyt"]

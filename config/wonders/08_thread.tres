@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderThread" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_thread.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Красная нить"
+icon = "wonder_thread"
+story = "Хозяин поляны носил её на лапе. Другой конец ни к чему не привязан."
+does = "Брошенное оружие возвращается в руку."
+rumor = "{side}, {far}, на поляне живёт зверь с красной ниткой на лапе. Что к ней привяжешь, то не потеряешь."
+place = 6
+color = Color(1, 0.4, 0.42, 1)

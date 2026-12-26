@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderMirror" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_mirror.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Зеркальце"
+icon = "wonder_mirror"
+story = "В нём видно не себя, а свой дом."
+does = "Посмотри, и окажешься дома. Посмотри ещё раз, и вернёшься на то же место."
+rumor = "{side}, {far}, стоит брошенный замок. Во дворе осталось зеркальце: смотришь в него, а там твоя дверь."
+place = 3
+color = Color(1, 0.75, 0.8, 1)

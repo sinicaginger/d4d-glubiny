@@ -29,7 +29,7 @@ const LAB_CAR := "res://config/car_big.tres"
 const INK_LAB := "res://config/ink.tres"   # обводку перекрасит _ink_tick (13b3_ink.gd)
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
-	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
+	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/wonders.tres", "res://config/wonders/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
 
 # картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
 func _lab_tex(path: String, nm: String, v: Variant) -> void:
@@ -144,13 +144,13 @@ func _lab_wrote(paths: Array) -> void:
 				_skill_mt[path] = -1
 			if (get("_wev_md") as Dictionary).has(path):
 				get("_wev_md")[path] = 0
-		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot", "_wheel_hot"]:
+		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot", "_wheel_hot", "_clb_hot"]:
 			call(f, 2.0)
 		call("_board_hot")
 		call("_veh_each", func() -> void:
 			if is_instance_valid(get("car")) and get("car_look") != null:
 				call("_car_hot", 2.0))
-		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot", "_rhy_hot", "_castle_hot", "_fp_hot", "_sand_hot"]:
+		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot", "_rhy_hot", "_castle_hot", "_fp_hot", "_sand_hot", "_wd_hot"]:
 			call(f)
 		for nm: String in ["_fuel_hot_t", "_side_t", "_tr_t", "_bird_t"]:   # эти работают и на паузе: в следующем кадре
 			set(nm, 9.0)
@@ -736,7 +736,7 @@ func _lab_meter() -> void:
 # Правки биома видны на ней за пару секунд. Герой не сохраняется, при возврате он такой же и там же, где был.
 
 const TRY_KEEP: Array[String] = ["level", "xp", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
-	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_more", "guard_won", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs", "cr_book", "cr_team", "beast_met", "beast_kills"]
+	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_more", "guard_won", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs", "cr_book", "cr_team", "beast_met", "beast_kills", "wonders", "wd_sleep", "wd_back"]
 var _try_was := {}
 var _try_lbl: Label = null
 

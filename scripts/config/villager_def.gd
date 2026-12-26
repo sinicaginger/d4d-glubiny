@@ -20,6 +20,8 @@ extends Resource
 
 @export var circle_only := false                           ## есть, только пока жители сидят кругом у кристалла (world.tres → village_circle)
 
+@export var start_only := false                            ## только для начала с пастушкой (config/story_girl.tres): без него этого жителя нет
+
 @export_group("Слова и дела")
 ## чем встречает. Если у истории (config/story_….tres → npcs) для этого жителя есть свои слова и дела, берутся они
 @export_multiline var hello := "Доброго дня."

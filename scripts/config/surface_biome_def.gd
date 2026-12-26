@@ -68,9 +68,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var dawn_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
 @export var dawn_cloud_tint := Color(1, 1, 1)  ## оттенок облаков (белый — без изменений)
 @export var dawn_fog_color := Color(0.95, 0.66, 0.55)  ## цвет тумана
-@export_range(0.0, 4.0, 0.01) var dawn_fog_amount := 0.78  ## густота тумана: 0 — тумана нет, 1 — вдали не видно ничего, кроме него
-@export_range(0.0, 1000.0, 5.0) var dawn_fog_far := 0.0  ## на каком расстоянии туман закрывает всё, м (0 — как в мире: world.tres → view_far, дальше него не бывает)
+@export_range(0.0, 4.0, 0.01) var dawn_fog_amount := 0.78  ## густота: 0 — тумана нет, до 1 — всё заметнее, но даль ещё видна, 1 — у конца тумана не видно ничего, больше 1 — конец подходит ближе (2 — примерно вдвое)
+@export_range(0.0, 300.0, 1.0) var dawn_fog_near := 10.0  ## где туман начинается, м от камеры: ближе всё чистое
+@export_range(0.0, 1000.0, 5.0) var dawn_fog_far := 0.0  ## дальность: где туман закрывает всё, м (0 — у конца видимости мира, дальше него не бывает)
+@export_range(0.2, 6.0, 0.02) var dawn_fog_curve := 0.66  ## как туман нарастает: меньше 1 — дымка уже рядом, 1 — ровно, больше — вблизи чисто, а вдали стена
+@export_range(0.0, 3.0, 0.01) var dawn_fog_energy := 1.0  ## яркость тумана: 1 — ровно его цвет, меньше — темнее, больше — светится
 @export_range(0.0, 1.0, 0.01) var dawn_fog_sky_affect := 0.06  ## сколько тумана ложится на само небо
+@export_range(0.0, 1.0, 0.01) var dawn_fog_low := 0.0  ## туман в низинах, у воды и в ямах: 0 — нет, 0.1 — лёгкий, 0.5 — как молоко
+@export_range(0.0, 40.0, 0.5) var dawn_fog_low_top := 4.0  ## до какой высоты над водой он поднимается, м
 
 @export_group("Небо и туман: день")
 ## свои небо и туман в это время суток. Выкл — общие из config/day_cycle.tres с оттенками из «Атмосферы»
@@ -86,9 +91,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var day_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
 @export var day_cloud_tint := Color(1, 1, 1)  ## оттенок облаков (белый — без изменений)
 @export var day_fog_color := Color(0.38, 0.608, 1.0)  ## цвет тумана
-@export_range(0.0, 4.0, 0.01) var day_fog_amount := 1.0  ## густота тумана: 0 — тумана нет, 1 — вдали не видно ничего, кроме него
-@export_range(0.0, 1000.0, 5.0) var day_fog_far := 0.0  ## на каком расстоянии туман закрывает всё, м (0 — как в мире: world.tres → view_far, дальше него не бывает)
+@export_range(0.0, 4.0, 0.01) var day_fog_amount := 1.0  ## густота: 0 — тумана нет, до 1 — всё заметнее, но даль ещё видна, 1 — у конца тумана не видно ничего, больше 1 — конец подходит ближе (2 — примерно вдвое)
+@export_range(0.0, 300.0, 1.0) var day_fog_near := 10.0  ## где туман начинается, м от камеры: ближе всё чистое
+@export_range(0.0, 1000.0, 5.0) var day_fog_far := 0.0  ## дальность: где туман закрывает всё, м (0 — у конца видимости мира, дальше него не бывает)
+@export_range(0.2, 6.0, 0.02) var day_fog_curve := 0.66  ## как туман нарастает: меньше 1 — дымка уже рядом, 1 — ровно, больше — вблизи чисто, а вдали стена
+@export_range(0.0, 3.0, 0.01) var day_fog_energy := 1.0  ## яркость тумана: 1 — ровно его цвет, меньше — темнее, больше — светится
 @export_range(0.0, 1.0, 0.01) var day_fog_sky_affect := 0.0  ## сколько тумана ложится на само небо
+@export_range(0.0, 1.0, 0.01) var day_fog_low := 0.0  ## туман в низинах, у воды и в ямах: 0 — нет, 0.1 — лёгкий, 0.5 — как молоко
+@export_range(0.0, 40.0, 0.5) var day_fog_low_top := 4.0  ## до какой высоты над водой он поднимается, м
 
 @export_group("Небо и туман: закат")
 ## свои небо и туман в это время суток. Выкл — общие из config/day_cycle.tres с оттенками из «Атмосферы»
@@ -104,9 +114,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var dusk_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
 @export var dusk_cloud_tint := Color(1, 1, 1)  ## оттенок облаков (белый — без изменений)
 @export var dusk_fog_color := Color(0.878, 0.49, 0.352)  ## цвет тумана
-@export_range(0.0, 4.0, 0.01) var dusk_fog_amount := 1.0  ## густота тумана: 0 — тумана нет, 1 — вдали не видно ничего, кроме него
-@export_range(0.0, 1000.0, 5.0) var dusk_fog_far := 0.0  ## на каком расстоянии туман закрывает всё, м (0 — как в мире: world.tres → view_far, дальше него не бывает)
+@export_range(0.0, 4.0, 0.01) var dusk_fog_amount := 1.0  ## густота: 0 — тумана нет, до 1 — всё заметнее, но даль ещё видна, 1 — у конца тумана не видно ничего, больше 1 — конец подходит ближе (2 — примерно вдвое)
+@export_range(0.0, 300.0, 1.0) var dusk_fog_near := 10.0  ## где туман начинается, м от камеры: ближе всё чистое
+@export_range(0.0, 1000.0, 5.0) var dusk_fog_far := 0.0  ## дальность: где туман закрывает всё, м (0 — у конца видимости мира, дальше него не бывает)
+@export_range(0.2, 6.0, 0.02) var dusk_fog_curve := 0.66  ## как туман нарастает: меньше 1 — дымка уже рядом, 1 — ровно, больше — вблизи чисто, а вдали стена
+@export_range(0.0, 3.0, 0.01) var dusk_fog_energy := 1.0  ## яркость тумана: 1 — ровно его цвет, меньше — темнее, больше — светится
 @export_range(0.0, 1.0, 0.01) var dusk_fog_sky_affect := 0.11  ## сколько тумана ложится на само небо
+@export_range(0.0, 1.0, 0.01) var dusk_fog_low := 0.0  ## туман в низинах, у воды и в ямах: 0 — нет, 0.1 — лёгкий, 0.5 — как молоко
+@export_range(0.0, 40.0, 0.5) var dusk_fog_low_top := 4.0  ## до какой высоты над водой он поднимается, м
 
 @export_group("Небо и туман: ночь")
 ## свои небо и туман в это время суток. Выкл — общие из config/day_cycle.tres с оттенками из «Атмосферы»
@@ -122,9 +137,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var night_cloud_alpha := 1.0  ## сколько видно облаков: 0 — облаков нет
 @export var night_cloud_tint := Color(1, 1, 1)  ## оттенок облаков (белый — без изменений)
 @export var night_fog_color := Color(0.227, 0.306, 0.445)  ## цвет тумана
-@export_range(0.0, 4.0, 0.01) var night_fog_amount := 1.0  ## густота тумана: 0 — тумана нет, 1 — вдали не видно ничего, кроме него
-@export_range(0.0, 1000.0, 5.0) var night_fog_far := 0.0  ## на каком расстоянии туман закрывает всё, м (0 — как в мире: world.tres → view_far, дальше него не бывает)
+@export_range(0.0, 4.0, 0.01) var night_fog_amount := 1.0  ## густота: 0 — тумана нет, до 1 — всё заметнее, но даль ещё видна, 1 — у конца тумана не видно ничего, больше 1 — конец подходит ближе (2 — примерно вдвое)
+@export_range(0.0, 300.0, 1.0) var night_fog_near := 10.0  ## где туман начинается, м от камеры: ближе всё чистое
+@export_range(0.0, 1000.0, 5.0) var night_fog_far := 0.0  ## дальность: где туман закрывает всё, м (0 — у конца видимости мира, дальше него не бывает)
+@export_range(0.2, 6.0, 0.02) var night_fog_curve := 0.66  ## как туман нарастает: меньше 1 — дымка уже рядом, 1 — ровно, больше — вблизи чисто, а вдали стена
+@export_range(0.0, 3.0, 0.01) var night_fog_energy := 1.0  ## яркость тумана: 1 — ровно его цвет, меньше — темнее, больше — светится
 @export_range(0.0, 1.0, 0.01) var night_fog_sky_affect := 0.0  ## сколько тумана ложится на само небо
+@export_range(0.0, 1.0, 0.01) var night_fog_low := 0.0  ## туман в низинах, у воды и в ямах: 0 — нет, 0.1 — лёгкий, 0.5 — как молоко
+@export_range(0.0, 40.0, 0.5) var night_fog_low_top := 4.0  ## до какой высоты над водой он поднимается, м
 
 @export_group("Рельеф")
 @export_range(-10.0, 20.0, 0.5) var base_height := 0.0    ## средняя высота земли, м
@@ -198,6 +218,8 @@ extends Resource
 @export var cliff_tex: Texture2D                          ## своя текстура скал
 @export var cliff_normal: Texture2D
 @export_range(0.0, 100.0, 0.1) var cliff_size := 0.0       ## метров на картинку скал (0 — как в ground.tres)
+## рисунок на скалах этого биома крупнее или мельче, в обе стороны, × к rock_scale из ground.tres: 2 — вдвое крупнее, 0.5 — вдвое мельче
+@export_range(0.1, 10.0, 0.05) var cliff_scale := 1.0
 @export_range(0.1, 10.0, 0.05) var cliff_stretch := 1.0      ## вытянуть в высоту, × к общему из ground.tres: 2 — вдвое выше, 0.5 — вдвое ниже
 @export_range(-180.0, 180.0, 1.0) var cliff_turn := 0.0        ## повернуть картинку по часовой стрелке, градусов (прибавляется к общему)
 @export var cliff_shift := Vector2.ZERO                  ## сдвинуть картинку вправо и вверх, в долях её размера: 0.5 — на половину (прибавляется к общему)
@@ -213,7 +235,8 @@ extends Resource
 const SKY_PHASES := {"dawn": "Рассвет", "day": "День", "dusk": "Закат", "night": "Ночь"}
 # поле биома (без «dawn_») → ключ в значениях суток (12b_world.gd → _phase_vals)
 const SKY_KEYS := {"sky_top": "top", "sky_horizon": "hor", "ground_horizon": "ghor", "ground_bottom": "gbot", "sky_energy": "bg",
-	"sun_rays": "rays", "stars": "st", "milky_way": "mw", "cloud_alpha": "ca", "cloud_tint": "ct", "fog_color": "fog", "fog_amount": "fogd", "fog_far": "ffar", "fog_sky_affect": "fsky"}
+	"sun_rays": "rays", "stars": "st", "milky_way": "mw", "cloud_alpha": "ca", "cloud_tint": "ct", "fog_color": "fog", "fog_amount": "fogd", "fog_near": "fnear", "fog_far": "ffar", "fog_curve": "fcur",
+	"fog_energy": "fen", "fog_sky_affect": "fsky", "fog_low": "flow", "fog_low_top": "ftop"}
 const SKY_TINTS := ["fog_tint", "fog_density_mul", "sky_tint", "light_tint", "light_mul"]
 
 # поле одного из времён суток: "dusk_fog_color" → "dusk", чужое поле → ""

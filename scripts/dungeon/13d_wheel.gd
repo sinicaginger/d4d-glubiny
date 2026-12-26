@@ -184,6 +184,8 @@ func _wheel_friends() -> Array[Dictionary]:
 		out.append(_wheel_do("friends", 1, "Бросить угощение", "Дикое существо придёт на запах", _wheel_pic("treat"), _cr_lure))
 	if (world_on and _crd().enabled) or _pd().bestiary:
 		out.append(_wheel_do("friends", 0, "Бестиарий", "Кого встретила и кто идёт с тобой", _wheel_pic("do_album"), _open_album))
+	if _wd_pow("bell") != null and surface:
+		out.append(_wheel_do("friends", 2, _wd_pow("bell").title, "Гости расходятся" if bell_t > 0.0 else "Позвать всех, с кем дружишь", _wheel_pic(_wd_pow("bell").icon), _bell_ring, 0, bell_t > 0.0))
 	return out
 
 func _wheel_cargo() -> Array[Dictionary]:
@@ -231,6 +233,10 @@ func _wheel_things() -> Array[Dictionary]:
 		out.append_array(by[k])
 	if _cleaner_has() and surface and not riding:
 		out.append(_wheel_do("things", -1, "Убрать очиститель" if cleaner_out else "Очиститель", "" if cleaner_out else "Левая кнопка смывает мазут", _wheel_pic("cleaner"), _cleaner_toggle, 0, cleaner_out))
+	if _wd_pow("mushroom") != null and not riding:
+		out.append(_wheel_do("things", -1, _wd_pow("mushroom").title, "Бросить, куда смотришь: прирастёт и подбросит", _wheel_pic(_wd_pow("mushroom").icon), _shroom_throw))
+	if _wd_pow("mirror") != null and (_wheel_stand() or mirror_t > 0.0):
+		out.append(_wheel_do("things", -1, _wd_pow("mirror").title, _mirror_text(), _wheel_pic(_wd_pow("mirror").icon), _mirror_use))
 	out.append_array((by["food"] as Array).slice(0, _wheel().foods))
 	return out
 

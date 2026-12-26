@@ -91,5 +91,5 @@ void fragment() {
 	SPECULAR = 0.28;
 	float f = clamp(pow(smoothstep(far_fog.x, far_fog.y, far), far_fog.z) * far_fog.w, 0.0, 1.0);
 	float seen = far_seen * smoothstep(1.0, 14.0, up_m) * exp(-max(far - far_fog.y, 0.0) / 700.0);
-	FOG = vec4(far_col.rgb, min(f, 1.0 - seen * 0.55));
+	FOG = vec4(far_col.rgb, max(min(f, 1.0 - seen * 0.55), low_mist(wp.y)));
 }

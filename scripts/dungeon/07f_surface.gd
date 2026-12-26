@@ -1335,23 +1335,32 @@ func _mount_roads_mark() -> void:
 
 # сверху видно далеко: чем выше камера, тем дальше отодвигается дымка; внизу она как обычно.
 # Зовётся из _day_tick 5 раз в секунду
-# far0 — где туман закрывает всё: у биома своё или общее (12b_world.gd → _sky_look)
-func _hill_fog(e: Environment, far0: float, cur0: float) -> void:
-	if e.fog_depth_end != far0:
-		e.fog_depth_end = far0
-	if hill_r <= 0.0:
-		_water_fog(e)
-		_horizon_fog(e)
-		return
-	var wd := _wdef()
-	var y0 := lerpf(wd.village_height, hill_y, 0.2)
-	var y1 := lerpf(wd.village_height, hill_y, 0.8)
-	var want := smoothstep(y0, y1, cam.global_position.y)
-	_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
-	e.fog_depth_end = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
-	e.fog_depth_curve = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
+# near, far0 — где туман начинается и где закрывает всё, cur0 — как нарастает: у биома своё или общее (12b_world.gd → _sky_look).
+# thick — густота: больше 1 — конец тумана подходит ближе
+func _hill_fog(e: Environment, near: float, far0: float, cur0: float, thick: float) -> void:
+	var far := far0
+	var cur := cur0
+	if hill_r > 0.0:
+		var wd := _wdef()
+		var y0 := lerpf(wd.village_height, hill_y, 0.2)
+		var y1 := lerpf(wd.village_height, hill_y, 0.8)
+		var want := smoothstep(y0, y1, cam.global_position.y)
+		_hill_k = want if _hill_k < 0.0 else move_toward(_hill_k, want, 0.08)
+		far = lerpf(far0, maxf(far0, wd.hill_view), _hill_k)
+		cur = lerpf(cur0, lerpf(3.0, 0.5, wd.hill_haze), _hill_k)
+	near = minf(near, far - 1.0)
+	if thick > 1.0:
+		far = near + maxf(1.0, (far - near) * _fog_full(thick, cur))
+	e.fog_depth_begin = near
+	e.fog_depth_end = far
+	e.fog_depth_curve = cur
 	_water_fog(e)
 	_horizon_fog(e)
+
+# туман гуще единицы закрывает всё раньше своего конца: на какой доле пути. Обратное к smoothstep(x)^cur × thick = 1
+func _fog_full(thick: float, cur: float) -> float:
+	var t := pow(thick, -1.0 / maxf(cur, 0.01))
+	return 0.5 - sin(asin(1.0 - 2.0 * t) / 3.0)
 
 var _surf_env: Environment
 
@@ -1661,6 +1670,7 @@ func _surf_props() -> void:
 	var wl := _wdef().water_level
 	var buckets := {}   # "вариант|кусок" → [вариант, Array[Transform3D]]
 	var body := StaticBody3D.new()
+	body.set_meta("climb", true)
 	var shapes := {}
 	var sbs := _surf_biomes()
 	var any := sbs.any(func(q: SurfaceBiomeDef) -> bool: return q.boulder_chance > 0.0)
@@ -2694,6 +2704,7 @@ func _surf_collision() -> void:
 	coll_floor.clear()
 	var body := StaticBody3D.new()
 	coll_body = body
+	body.set_meta("climb", true)   # сюда герой карабкается (12t_climb.gd)
 	world_root.add_child(body)
 	var wm := int(float(MAP_W) * CELL)
 	var hs := HeightMapShape3D.new()
@@ -3344,7 +3355,7 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["cliff_look", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
+const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
@@ -4292,7 +4303,7 @@ func _villagers(far := false) -> Array[VillagerDef]:
 			_vil_cache.append(load(pth))
 	for r: Resource in _vil_cache:
 		var d := r as VillagerDef
-		if d != null and d.enabled and (d.where != 0 if far else d.where != 1):
+		if d != null and d.enabled and not d.start_only and (d.where != 0 if far else d.where != 1):
 			out.append(d)
 	return out
 
@@ -6633,6 +6644,7 @@ func _surf_rocks() -> void:
 	var per_type := {}
 	var body := StaticBody3D.new()
 	body.name = "Rocks"
+	body.set_meta("climb", true)
 	var total := 0
 	var sbs := _surf_biomes()
 	var bmap := surf_bmap

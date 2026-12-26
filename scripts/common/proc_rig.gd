@@ -213,8 +213,13 @@ func _tick(delta: float) -> void:
 			if _acc < 1.0 / anim_fps:
 				return
 			_acc = fmod(_acc, 1.0 / anim_fps)
-		_pose_climb()
-		_layers()
+		if grip.size() == 4:
+			_pose_grip()
+			_ease(delta, true)
+			_ldt = 0.0
+		else:
+			_pose_climb()
+			_layers()
 		return
 	var st := steps
 	_feet(delta)
@@ -227,6 +232,7 @@ func _tick(delta: float) -> void:
 		_acc = fmod(_acc, 1.0 / anim_fps)
 	_pose()
 	_layers()
+	_ease(delta, false)
 
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
 var layers: AnimLayers = null
@@ -240,6 +246,8 @@ func _layers() -> void:
 	_ldt = 0.0
 	if sneak > 0.001 and not climbing and _sit_k <= 0.001:
 		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
+	if (skid > 0.001 or trip > 0.001 or uphill > 0.01) and not climbing and _sit_k <= 0.001:
+		_slope_pose()
 	if ride_board != Vector3.ZERO and not climbing and _sit_k <= 0.001:
 		_board_stand()
 	if guard > 0.001 and not climbing and _sit_k <= 0.001:
@@ -787,6 +795,122 @@ func _pose_climb() -> void:
 		var up := (0.5 + 0.5 * sin(ph)) * climb_knee
 		var tgt := Vector3(r.x, r.y + up + 0.08, r.z) + fwd * (climb_wall + up * 0.4)
 		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, fwd)
+
+# карабкается: кисти и ступни на самих камнях (точки мира даёт игра, 12t_climb.gd)
+var grip: Array[Vector3] = []   # две кисти, две ступни; пусто — общая поза лазания
+var grip_free := 0.0            # 0 — держится, 1 — уже встал
+var _ease_t := 0.0
+var _ease_on := false
+var _ease_q: Array[Quaternion] = []
+var _ease_p := Vector3.ZERO
+
+func _pose_grip() -> void:
+	skel.reset_bone_poses()
+	_g.clear()
+	var inv := skel.global_transform.affine_inverse()
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
+	var fwd := Vector3(0, 0, 1.0 if front_z else -1.0)
+	var right := Vector3.UP.cross(fwd)
+	var pts: Array[Vector3] = []
+	for q in grip:
+		pts.append(inv * q)
+	var hold := 1.0 - grip_free
+	var hips: int = _b["hips"]
+	if hips >= 0:
+		# таз переваливается к той ноге, что выше, и подсаживается, если обе близко
+		var hg := _gp(hips)
+		var hi := pts[2] if pts[2].y > pts[3].y else pts[3]
+		var dy := absf(pts[2].y - pts[3].y) * sc
+		hg.origin += Vector3(signf(hi.x) * 0.05 / sc, -0.06 / sc, 0) * hold - fwd * 0.05 / sc * hold
+		hg.basis = Basis(fwd, -signf(hi.x) * fwd.z * clampf(dy, 0.0, 0.4) * 0.35 * hold) * hg.basis
+		_set_g(hips, hg)
+	var spine: int = _b["spine"]
+	if spine >= 0:
+		var up := pts[0] if pts[0].y > pts[1].y else pts[1]
+		var low := maxf(0.0, _gp(spine).origin.y + 0.1 / sc - maxf(pts[0].y, pts[1].y)) * sc   # руки ниже груди — выжимается, наклонясь вперёд
+		var sg := _gp(spine)
+		sg.basis = Basis(Vector3.UP, -signf(up.x) * fwd.z * 0.16 * hold) * Basis(right, (0.14 + clampf(low * 1.6, 0.0, 0.7)) * hold) * sg.basis
+		_set_g(spine, sg)
+	var head: int = _b["head"]
+	if head >= 0:
+		var g := _gp(head)
+		g.basis = Basis(right, -0.35 * hold) * g.basis   # смотрит, куда лезет
+		_set_g(head, g)
+	for leg: Dictionary in _legs:
+		var rx := skel.get_bone_global_rest(int(leg["foot"])).origin
+		var i := 2 if (pts[2].x > pts[3].x) == (rx.x > 0.0) else 3
+		var tgt := (pts[i] - fwd * 0.1 / sc + Vector3(0, _ankle(leg) * 0.5 / sc, 0)).lerp(rx, grip_free)
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, (fwd + Vector3(signf(rx.x) * 0.55, 0.25, 0)).normalized())
+	for side in ["l", "r"]:
+		var arm: int = _b["arm_" + side]
+		var fa: int = _b["forearm_" + side]
+		if arm < 0 or fa < 0:
+			continue
+		var ra := skel.get_bone_global_rest(arm)
+		var i := 0 if (pts[0].x > pts[1].x) == (ra.origin.x > 0.0) else 1
+		var rest := _gp(arm).origin + Vector3(signf(ra.origin.x) * 0.1, -0.5, 0) / sc
+		_reach_arm(arm, fa, ra, skel.get_bone_global_rest(fa), pts[i].lerp(rest, grip_free))
+
+# поза не перескакивает, когда герой хватается за камень и встаёт на ноги: 0.16 с одно перетекает в другое
+func _ease(delta: float, on: bool) -> void:
+	if on != _ease_on:
+		_ease_on = on
+		_ease_t = 0.16 if _ease_q.size() == skel.get_bone_count() else 0.0
+	var hips: int = _b["hips"]
+	if _ease_t > 0.0:
+		_ease_t -= delta
+		var k := clampf(1.0 - _ease_t / 0.16, 0.0, 1.0)
+		for i in _ease_q.size():
+			skel.set_bone_pose_rotation(i, _ease_q[i].slerp(skel.get_bone_pose_rotation(i), k))
+		if hips >= 0:
+			skel.set_bone_pose_position(hips, _ease_p.lerp(skel.get_bone_pose_position(hips), k))
+	_ease_q.resize(skel.get_bone_count())
+	for i in _ease_q.size():
+		_ease_q[i] = skel.get_bone_pose_rotation(i)
+	if hips >= 0:
+		_ease_p = skel.get_bone_pose_position(hips)
+
+var skid := 0.0     # съезжает по крутому на ногах: присел, откинулся, руки в стороны
+var trip := 0.0     # споткнулся: клюнул вперёд, руки ловят равновесие
+var uphill := 0.0   # идёт в крутую гору: наклонился вперёд
+var _skid_k := 0.0
+func _slope_pose() -> void:
+	var hips: int = _b["hips"]
+	if hips < 0:
+		return
+	_skid_k = lerpf(_skid_k, skid, 0.2)
+	var tk := sin(PI * sqrt(trip))
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
+	var fwd := Vector3(0, 0, 1.0 if front_z else -1.0)
+	var right := Vector3.UP.cross(fwd)
+	var feet: Array[Vector3] = []
+	for leg: Dictionary in _legs:
+		var f := skel.get_bone_global_pose(int(leg["foot"])).origin
+		var r := skel.get_bone_global_rest(int(leg["foot"])).origin
+		var lead := 0.22 if r.x > 0.0 else 0.02
+		feet.append(f.lerp(Vector3(r.x * 1.3, r.y + 0.05 / sc, r.z) + fwd * lead / sc, _skid_k))
+	skel.set_bone_pose_position(hips, skel.get_bone_pose_position(hips) - Vector3(0, (0.3 * _skid_k + 0.14 * tk) / sc, 0) - fwd * 0.16 / sc * _skid_k)
+	for q: Array in [["spine", 0.32 * uphill + 0.6 * tk - 0.12 * _skid_k], ["head", -0.24 * uphill - 0.3 * tk]]:
+		var i: int = _b[q[0]]
+		if i >= 0:
+			var par := skel.get_bone_parent(i)
+			var pb := skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+			skel.set_bone_pose_rotation(i, (pb.inverse() * Basis(right, float(q[1])) * skel.get_bone_global_pose(i).basis).orthonormalized().get_rotation_quaternion())
+	var out := maxf(_skid_k * 0.95, tk * 1.1)
+	if out > 0.01:
+		for r: Array in [["arm_l", 1.0], ["arm_r", -1.0]]:
+			var i: int = _b[r[0]]
+			if i < 0:
+				continue
+			var par := skel.get_bone_parent(i)
+			var pb := skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+			var wave := sin(Time.get_ticks_msec() * 0.012 + float(r[1])) * 0.25
+			skel.set_bone_pose_rotation(i, (pb.inverse() * Basis(Vector3.BACK, signf(skel.get_bone_global_rest(i).origin.x) * out * (1.0 + wave)) * skel.get_bone_global_pose(i).basis).orthonormalized().get_rotation_quaternion())
+	_g.clear()
+	for i in skel.get_bone_count():
+		_g[i] = skel.get_bone_global_pose(i)
+	for i in _legs.size():
+		_two_bone(int(_legs[i]["thigh"]), int(_legs[i]["shin"]), int(_legs[i]["foot"]), feet[i], fwd)
 
 func _two_bone(t: int, s: int, f: int, target: Vector3, pole: Vector3) -> void:
 	var gt0 := _gp(t)
