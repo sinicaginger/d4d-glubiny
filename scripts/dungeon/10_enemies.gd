@@ -550,6 +550,8 @@ func _mob3d_update(delta: float) -> void:
 			pass   # кусок целиком: только поворот и масштаб (ниже)
 		else:
 			MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
+			if e.has("sunk"):   # врыт в землю (EnemyHandle.sink)
+				m.position.y -= float(e["sunk"])
 		var spr: Sprite3D = e["spr"]
 		var md := spr.modulate
 		if md != e.get("m3d_mod", Color(-1, 0, 0)):   # цвет (вспышка от удара) — только когда поменялся

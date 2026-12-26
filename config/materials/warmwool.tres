@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "warmwool"
+title = "Тёплая шерсть"
+description = "Клок шерсти гороступа. Лежал на снегу, а снег под ним растаял."
+icon_name = "orb"
+tint = Color(0.8, 0.84, 0.94, 1)
+value = 10
+quests = false
+drop_from = Array[String](["frosthorn", "snowmaw"])
+drop_chance = 0.3
+gather_count = 0
+newer = true
+where_text = "Хрустальные снега: там, где прошёл гороступ"

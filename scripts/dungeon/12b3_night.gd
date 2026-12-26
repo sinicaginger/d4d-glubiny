@@ -469,6 +469,8 @@ func _beast_eyes(e: Dictionary, ed: EnemyDef) -> void:
 			mi.material_override = _eye_mats[key]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.position = p.pos * Vector3(sx, 1, 1) * H + Vector3(0, 0, p.size.z * H * 0.3)
+			mi.set_meta("eye", true)
+			mi.visible = float(e.get("sunk", 0.0)) <= 0.0   # врытый в снег глазами не светит
 			hold.add_child(mi)
 
 # спрятать под землю / показать

@@ -1,0 +1,462 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "туловище"
+kind = 1
+role = 0
+pos = Vector3(0, 0.66, -0.02)
+size = Vector3(0.42, 0.38, 0.98)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "грудь"
+kind = 1
+role = 0
+pos = Vector3(0, 0.68, 0.34)
+size = Vector3(0.44, 0.48, 0.42)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "грива"
+kind = 1
+role = 0
+pos = Vector3(0, 0.6, 0.44)
+size = Vector3(0.36, 0.52, 0.34)
+color = 1
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "грива"
+kind = 1
+role = 0
+pos = Vector3(0, 0.82, 0.42)
+size = Vector3(0.34, 0.4, 0.36)
+color = 1
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.15, 0.58, 0.36)
+to = Vector3(0.17, 0.3, 0.33)
+thick = 0.15
+thick_end = 0.08
+phase = 0.0
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "голень"
+kind = 2
+role = 3
+pos = Vector3(0.17, 0.3, 0.33)
+to = Vector3(0.17, 0.06, 0.39)
+thick = 0.07
+thick_end = 0.055
+color = 1
+own_joint = true
+joint = Vector3(0.15, 0.58, 0.36)
+phase = 0.0
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "копыто"
+kind = 0
+role = 3
+pos = Vector3(0.17, 0.035, 0.41)
+size = Vector3(0.09, 0.07, 0.12)
+color = 2
+own_joint = true
+joint = Vector3(0.15, 0.58, 0.36)
+phase = 0.0
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(-0.15, 0.58, 0.36)
+to = Vector3(-0.17, 0.3, 0.33)
+thick = 0.15
+thick_end = 0.08
+phase = 0.5
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "голень"
+kind = 2
+role = 3
+pos = Vector3(-0.17, 0.3, 0.33)
+to = Vector3(-0.17, 0.06, 0.39)
+thick = 0.07
+thick_end = 0.055
+color = 1
+own_joint = true
+joint = Vector3(-0.15, 0.58, 0.36)
+phase = 0.5
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "копыто"
+kind = 0
+role = 3
+pos = Vector3(-0.17, 0.035, 0.41)
+size = Vector3(0.09, 0.07, 0.12)
+color = 2
+own_joint = true
+joint = Vector3(-0.15, 0.58, 0.36)
+phase = 0.5
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.15, 0.58, -0.4)
+to = Vector3(0.17, 0.3, -0.43)
+thick = 0.15
+thick_end = 0.08
+phase = 0.5
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "голень"
+kind = 2
+role = 3
+pos = Vector3(0.17, 0.3, -0.43)
+to = Vector3(0.17, 0.06, -0.37)
+thick = 0.07
+thick_end = 0.055
+color = 1
+own_joint = true
+joint = Vector3(0.15, 0.58, -0.4)
+phase = 0.5
+
+[sub_resource type="Resource" id="p12"]
+script = ExtResource("2")
+title = "копыто"
+kind = 0
+role = 3
+pos = Vector3(0.17, 0.035, -0.35)
+size = Vector3(0.09, 0.07, 0.12)
+color = 2
+own_joint = true
+joint = Vector3(0.15, 0.58, -0.4)
+phase = 0.5
+
+[sub_resource type="Resource" id="p13"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(-0.15, 0.58, -0.4)
+to = Vector3(-0.17, 0.3, -0.43)
+thick = 0.15
+thick_end = 0.08
+phase = 0.0
+
+[sub_resource type="Resource" id="p14"]
+script = ExtResource("2")
+title = "голень"
+kind = 2
+role = 3
+pos = Vector3(-0.17, 0.3, -0.43)
+to = Vector3(-0.17, 0.06, -0.37)
+thick = 0.07
+thick_end = 0.055
+color = 1
+own_joint = true
+joint = Vector3(-0.15, 0.58, -0.4)
+phase = 0.0
+
+[sub_resource type="Resource" id="p15"]
+script = ExtResource("2")
+title = "копыто"
+kind = 0
+role = 3
+pos = Vector3(-0.17, 0.035, -0.35)
+size = Vector3(0.09, 0.07, 0.12)
+color = 2
+own_joint = true
+joint = Vector3(-0.15, 0.58, -0.4)
+phase = 0.0
+
+[sub_resource type="Resource" id="p16"]
+script = ExtResource("2")
+title = "шея"
+kind = 2
+role = 2
+pos = Vector3(0, 0.76, 0.42)
+to = Vector3(0, 0.96, 0.58)
+thick = 0.24
+thick_end = 0.17
+color = 1
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p17"]
+script = ExtResource("2")
+title = "голова"
+kind = 1
+role = 2
+pos = Vector3(0, 0.96, 0.66)
+size = Vector3(0.2, 0.2, 0.26)
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p18"]
+script = ExtResource("2")
+title = "морда"
+kind = 0
+role = 2
+pos = Vector3(0, 0.91, 0.82)
+size = Vector3(0.11, 0.11, 0.2)
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p19"]
+script = ExtResource("2")
+title = "нос"
+kind = 0
+role = 2
+pos = Vector3(0, 0.93, 0.92)
+size = Vector3(0.08, 0.05, 0.03)
+color = 2
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p20"]
+script = ExtResource("2")
+title = "глаз"
+kind = 0
+role = 2
+pos = Vector3(0.085, 0.98, 0.73)
+size = Vector3(0.035, 0.035, 0.05)
+color = 3
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p21"]
+script = ExtResource("2")
+title = "ухо"
+kind = 1
+role = 2
+pos = Vector3(0.14, 1.0, 0.58)
+size = Vector3(0.14, 0.06, 0.07)
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p22"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.05, 0.98, 0.62)
+to = Vector3(0.17, 1.1, 0.55)
+thick = 0.07
+thick_end = 0.06
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p23"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.17, 1.1, 0.55)
+to = Vector3(0.36, 1.22, 0.48)
+thick = 0.06
+thick_end = 0.05
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p24"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.36, 1.22, 0.48)
+to = Vector3(0.44, 1.48, 0.42)
+thick = 0.05
+thick_end = 0.012
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p25"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.2, 1.12, 0.54)
+to = Vector3(0.2, 1.38, 0.46)
+thick = 0.05
+thick_end = 0.012
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p26"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.31, 1.19, 0.5)
+to = Vector3(0.56, 1.27, 0.5)
+thick = 0.045
+thick_end = 0.012
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p27"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.1, 1.03, 0.6)
+to = Vector3(0.13, 1.2, 0.72)
+thick = 0.04
+thick_end = 0.012
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p28"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0.27, 1.17, 0.51)
+to = Vector3(0.34, 1.34, 0.62)
+thick = 0.04
+thick_end = 0.01
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p29"]
+script = ExtResource("2")
+title = "корона"
+kind = 2
+role = 2
+pos = Vector3(0, 1.04, 0.6)
+to = Vector3(0, 1.34, 0.52)
+thick = 0.07
+thick_end = 0.012
+color = 3
+own_joint = true
+joint = Vector3(0, 0.72, 0.42)
+
+[sub_resource type="Resource" id="p30"]
+script = ExtResource("2")
+title = "хребет"
+kind = 2
+role = 1
+pos = Vector3(0, 0.82, 0.2)
+to = Vector3(0, 1.08, 0.08)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p31"]
+script = ExtResource("2")
+title = "хребет"
+kind = 2
+role = 1
+pos = Vector3(0, 0.82, 0.02)
+to = Vector3(0, 1.04, -0.1)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p32"]
+script = ExtResource("2")
+title = "хребет"
+kind = 2
+role = 1
+pos = Vector3(0, 0.82, -0.16)
+to = Vector3(0, 1.01, -0.28)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p33"]
+script = ExtResource("2")
+title = "хребет"
+kind = 2
+role = 1
+pos = Vector3(0, 0.82, -0.32)
+to = Vector3(0, 0.98, -0.44)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p34"]
+script = ExtResource("2")
+title = "хвост"
+kind = 2
+role = 6
+pos = Vector3(0, 0.74, -0.48)
+to = Vector3(0, 0.5, -0.7)
+thick = 0.12
+thick_end = 0.1
+color = 1
+
+[sub_resource type="Resource" id="p35"]
+script = ExtResource("2")
+title = "хвост"
+kind = 2
+role = 6
+pos = Vector3(0, 0.5, -0.7)
+to = Vector3(0, 0.2, -0.76)
+thick = 0.1
+thick_end = 0.03
+color = 1
+own_joint = true
+joint = Vector3(0, 0.74, -0.48)
+
+[resource]
+script = ExtResource("1")
+id = "winterking"
+title = "Эльдрим, Корона Зимы"
+hp = 340.0
+damage = 13.0
+speed = 3.4
+reach = 3.0
+windup = 0.8
+xp = 170
+gold = 70
+ai = "charger"
+poise = 1.0
+skill = "ring"
+shot_color = Color(0.65, 0.93, 1, 1)
+shot_effect = "slow"
+threat = 12
+tameable = false
+light_color = Color(0.4, 0.75, 1, 1)
+model_body = Color(0.50, 0.60, 0.76, 1)
+model_belly = Color(0.60, 0.69, 0.80, 1)
+model_accent = Color(0.42, 0.76, 0.98, 1)
+model_eyes = Color(0.62, 0.98, 1, 1)
+model_height = 2.5
+model_voxels = 40
+eyes_glow = 4.0
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18"), SubResource("p19"), SubResource("p20"), SubResource("p21"), SubResource("p22"), SubResource("p23"), SubResource("p24"), SubResource("p25"), SubResource("p26"), SubResource("p27"), SubResource("p28"), SubResource("p29"), SubResource("p30"), SubResource("p31"), SubResource("p32"), SubResource("p33"), SubResource("p34"), SubResource("p35")])

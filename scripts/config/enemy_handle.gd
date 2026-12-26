@@ -180,6 +180,19 @@ func set_under(on: bool) -> void:
 	_e["under"] = on
 	_d._beast_show(_e, not on)
 
+## врыт в землю на долю роста (0 — стоит как обычно): видно только макушку
+func sink(share: float) -> void:
+	_e["sunk"] = share * float(_e.get("h", 1.0))
+	if is_instance_valid(_e.get("m3d")):   # издалека лапы не двигаются, а врыт он всё равно
+		(_e["m3d"] as Node3D).position.y = -float(_e["sunk"])
+		for ch in (_e["m3d_h"] as Node3D).get_children():   # огоньки глаз висели бы над снегом
+			if ch.has_meta("eye"):
+				(ch as Node3D).visible = share <= 0.0
+
+## оглушить на столько секунд
+func stun(sec: float) -> void:
+	_e["stun"] = maxf(float(_e["stun"]), sec)
+
 func is_under() -> bool:
 	return bool(_e.get("under", false))
 

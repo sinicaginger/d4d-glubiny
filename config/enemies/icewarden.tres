@@ -1,0 +1,210 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "грудь"
+kind = 0
+role = 0
+pos = Vector3(0, 0.62, 0)
+size = Vector3(0.46, 0.34, 0.3)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "иней"
+kind = 0
+role = 0
+pos = Vector3(0, 0.8, 0)
+size = Vector3(0.5, 0.06, 0.32)
+color = 1
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "нагрудник"
+kind = 0
+role = 0
+pos = Vector3(0, 0.62, 0.15)
+size = Vector3(0.26, 0.26, 0.05)
+color = 2
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "живот"
+kind = 0
+role = 0
+pos = Vector3(0, 0.41, 0)
+size = Vector3(0.32, 0.14, 0.22)
+color = 2
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "голова"
+kind = 0
+role = 2
+pos = Vector3(0, 0.89, 0.03)
+size = Vector3(0.2, 0.18, 0.2)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "щель"
+kind = 0
+role = 2
+pos = Vector3(0, 0.9, 0.135)
+size = Vector3(0.14, 0.035, 0.02)
+color = 3
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "шапка"
+kind = 0
+role = 2
+pos = Vector3(0, 0.99, 0.03)
+size = Vector3(0.22, 0.04, 0.22)
+color = 1
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "гребень"
+kind = 2
+role = 2
+pos = Vector3(0, 0.98, 0.0)
+to = Vector3(0, 1.16, -0.1)
+thick = 0.08
+thick_end = 0.01
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "осколок"
+kind = 2
+role = 1
+pos = Vector3(0.2, 0.8, -0.02)
+to = Vector3(0.3, 1.05, -0.12)
+thick = 0.12
+thick_end = 0.015
+mirror = true
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "осколок"
+kind = 2
+role = 1
+pos = Vector3(0.28, 0.8, -0.02)
+to = Vector3(0.42, 0.94, -0.12)
+thick = 0.12
+thick_end = 0.015
+mirror = true
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "рука"
+kind = 2
+role = 4
+pos = Vector3(0.29, 0.72, 0)
+to = Vector3(0.37, 0.48, 0.04)
+thick = 0.15
+thick_end = 0.13
+mirror = true
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "кулак"
+kind = 0
+role = 4
+pos = Vector3(0.39, 0.34, 0.08)
+size = Vector3(0.18, 0.2, 0.2)
+mirror = true
+own_joint = true
+joint = Vector3(0.29, 0.72, 0)
+
+[sub_resource type="Resource" id="p12"]
+script = ExtResource("2")
+title = "шип"
+kind = 2
+role = 4
+pos = Vector3(0.39, 0.3, 0.16)
+to = Vector3(0.41, 0.22, 0.42)
+thick = 0.1
+thick_end = 0.012
+color = 1
+mirror = true
+own_joint = true
+joint = Vector3(0.29, 0.72, 0)
+
+[sub_resource type="Resource" id="p13"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.12, 0.36, 0)
+to = Vector3(0.13, 0.12, 0)
+thick = 0.16
+thick_end = 0.14
+
+[sub_resource type="Resource" id="p14"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(-0.12, 0.36, 0)
+to = Vector3(-0.13, 0.12, 0)
+thick = 0.16
+thick_end = 0.14
+phase = 0.5
+
+[sub_resource type="Resource" id="p15"]
+script = ExtResource("2")
+title = "ступня"
+kind = 0
+role = 3
+pos = Vector3(0.13, 0.06, 0.03)
+size = Vector3(0.18, 0.12, 0.24)
+color = 2
+own_joint = true
+joint = Vector3(0.12, 0.36, 0)
+
+[sub_resource type="Resource" id="p16"]
+script = ExtResource("2")
+title = "ступня"
+kind = 0
+role = 3
+pos = Vector3(-0.13, 0.06, 0.03)
+size = Vector3(0.18, 0.12, 0.24)
+color = 2
+own_joint = true
+joint = Vector3(-0.12, 0.36, 0)
+phase = 0.5
+
+[resource]
+script = ExtResource("1")
+id = "icewarden"
+title = "Мёрзлый дозорный"
+hp = 30.0
+damage = 9.0
+speed = 2.5
+reach = 2.2
+windup = 0.7
+armor = 0.25
+xp = 20
+gold = 6
+ai = "melee"
+poise = 0.8
+dodge = 0.0
+threat = 5
+smashes_doors = true
+light_color = Color(0.35, 0.65, 1, 0.5)
+model_body = Color(0.5, 0.78, 0.95, 1)
+model_belly = Color(0.94, 0.97, 1, 1)
+model_accent = Color(0.27, 0.36, 0.56, 1)
+model_eyes = Color(1, 0.75, 0.35, 1)
+model_height = 2.1
+model_voxels = 28
+eyes_glow = 3.0
+tame_help = 4
+tame_power = 0.5
+tame_fight = 0.6
+tame_element = 2
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16")])
