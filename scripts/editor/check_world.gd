@@ -169,6 +169,21 @@ func _run() -> void:
 			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
 		if float(f.get("to")) < float(f.get("from")):
 			_w("%s: to меньше from — такой находке негде встать" % fn)
+		if int(f.get("kind")) == 10:
+			for r: String in f.get("riddles"):
+				if r.split("|", false).size() < 3:
+					_w("%s: в загадке «%s» нужны ответы: «загадка | верный | неверный»" % [fn, r.left(30)])
+	# события в дороге
+	print("\n— Неожиданное в дороге config/way_events —")
+	for f: Resource in _load_dir("res://config/way_events/"):
+		var fn := "%s «%s»" % [f.resource_path.get_file(), String(f.get("title"))]
+		print("%s: частота %.1f%s" % [fn, float(f.get("often")), "" if bool(f.get("enabled")) else ", ВЫКЛЮЧЕНО"])
+		for i: String in f.get("foe_ids"):
+			if not ids.has(i):
+				_e("%s: враг «%s» не найден в config/enemies" % [fn, i])
+		for i: String in f.get("materials"):
+			if not ResourceLoader.exists("res://config/materials/%s.tres" % i):
+				_w("%s: материал «%s» не найден в config/materials" % [fn, i])
 	# населённые поляны
 	print("\n— Поляны с монстрами config/glades —")
 	var gls: Resource = load("res://config/glades.tres")

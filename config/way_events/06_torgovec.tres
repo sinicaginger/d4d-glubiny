@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Бродячий торговец"
+kind = 5
+often = 0.8
+life = 240.0
+color = Color(1, 0.75, 0.4, 1)
+notes = Array[String](["Впереди отдыхает торговец."])
+hello = Array[String](["Далеко же тебя занесло. Смотри, что есть.", "В деревнях такого не носят. Выбирай.", "Спина отваливается. Купи что-нибудь, легче будет."])
+xp = 0

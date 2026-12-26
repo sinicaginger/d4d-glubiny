@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Каменные близнецы"
+kind = 8
+count = 1
+by_way = true
+color = Color(0.75, 0.95, 0.6, 1)
+xp = 25
+notes = Array[String](["{side} камни стоят слишком ровно. Кто-то их расставил.", "{far} на траве два одинаковых узора. Почти одинаковых."])
