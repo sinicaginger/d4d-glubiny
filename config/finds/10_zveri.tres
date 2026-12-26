@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Каменные звери"
+kind = 9
+count = 1
+color = Color(1, 0.75, 0.5, 1)
+leg = 2
+xp = 25
+notes = Array[String](["{side} сидят каменные звери и не смотрят друг на друга.", "{far} четыре каменных зверя. Похоже, поссорились."])

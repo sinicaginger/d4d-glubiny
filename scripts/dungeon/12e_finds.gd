@@ -3,7 +3,8 @@ extends "res://scripts/dungeon/12d_lab.gd"
 # общие настройки — world.tres → «Места на карте». Решённые хранятся в герое (poi_done, ключ "f:x,y"),
 # узнанные (значок вместо «?») — ключ "k:x,y", рассказанные странником — "t:x,y".
 
-const FIND_ICON := ["f_wisp", "f_stones", "f_sleeper", "f_camp", "f_star", "f_view", "f_spring"]
+const FIND_ICON := ["f_wisp", "f_stones", "f_sleeper", "f_camp", "f_star", "f_view", "f_spring", "f_song", "f_twins", "f_beasts", "f_head"]
+const FIND_RIDDLE := 7         # с этого вида начинаются загадки: их ставит и ведёт 12n_riddles.gd
 const FIND_LIGHT_FAR := 45.0   # дальше этого лампы находок гаснут (м)
 
 var finds: Array = []          # {key, def, cell, pos, node, done, …поля своего вида}
@@ -60,7 +61,7 @@ func _surf_finds() -> void:
 	var queue: Array = []
 	var left := {}
 	for d: FindDef in _find_defs():
-		if d.kind != 4 and not d.by_way:   # by_way расставит 12i_shelters.gd: ему нужны дороги
+		if d.kind != 4 and d.kind < FIND_RIDDLE and not d.by_way:   # by_way расставит 12i_shelters.gd: ему нужны дороги
 			left[d] = maxi(1, int(round(float(_ak(d.count)) * wd.finds_density)))
 	while not left.is_empty():
 		for d: FindDef in left.keys():
@@ -153,9 +154,10 @@ func _find_make(d: FindDef, c: Vector2i) -> void:
 		3: _find_camp(f, rng)
 		5: _find_view(f, rng)
 		6: _find_spring(f, rng)
+		_: call("_riddle_make", f, rng)
 	if not bool(f["done"]) or d.kind == 3 or d.kind == 6:
 		_find_beacon(f)
-	elif d.chest and d.kind < 2:
+	elif _find_pays(d):
 		_find_chest(f)   # решена, а сундук остался закрытым — он ждёт на месте
 
 func _find_lamp(root: Node3D, y: float, col: Color, energy: float, r: float) -> OmniLight3D:
@@ -840,6 +842,10 @@ func _find_chest(f: Dictionary) -> void:
 	if interacts.size() > n:
 		interacts[interacts.size() - 1]["poi"] = key
 
+# за решение на месте появляется сундук
+func _find_pays(d: FindDef) -> bool:
+	return d.chest and (d.kind < 2 or d.kind >= FIND_RIDDLE)
+
 func _find_solved(f: Dictionary) -> void:
 	if bool(f["done"]):
 		return
@@ -856,7 +862,7 @@ func _find_solved(f: Dictionary) -> void:
 	if f.has("cell_end"):
 		at = _cc(f["cell_end"])
 		at.y = _surf_h(at)
-	if d.chest and d.kind < 2:
+	if _find_pays(d):
 		_find_chest(f)
 	var lv := _land_level(f["cell"])
 	var k := 1.0 + 0.25 * float(lv - 1)
@@ -866,7 +872,7 @@ func _find_solved(f: Dictionary) -> void:
 		_drop_item(at, _make_item(["weapon", "body", "head", "shield", "ring", "amulet"][randi() % 6], d.item_bonus))
 	_burst(at + Vector3(0, 1.0, 0), d.color, 24, 5.0)
 	Audio.play("quest_done")
-	_title(["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title, "Отсюда видно далеко", ""][d.kind], 3.0)
+	_title(["Огонёк пойман", "Камни поют вместе", "%s повержен" % d.title, "", d.title, "Отсюда видно далеко", "", "Песня спета", "Узоры сошлись", "Звери смотрят друг на друга", "Загадка разгадана"][d.kind], 3.0)
 	if d.xp > 0:
 		_gain_xp(int(round(float(d.xp) * k)))
 	if d.kind == 0 and is_instance_valid(f["node"]):
@@ -885,7 +891,7 @@ func _find_text(it: Dictionary) -> String:
 		4: return "[E] Поднять звезду"
 		5: return "[E] Оглядеться"
 		6: return "[E] Согреться в источнике"
-	return ""
+	return call("_riddle_text", it)
 
 func _find_use(it: Dictionary) -> void:
 	var f: Dictionary = it["find"]
@@ -896,6 +902,7 @@ func _find_use(it: Dictionary) -> void:
 		4: _find_solved(f)
 		5: _view_use(f)
 		6: _spring_use()
+		_: call("_riddle_use", it)
 
 var _finds_near: Array = []
 
@@ -928,6 +935,7 @@ func _finds_tick(delta: float) -> void:
 		match d.kind:
 			0: _wisp_tick(f, delta, pp)
 			1: _stones_tick(f, delta)
+			7, 8, 9, 10: call("_riddle_tick", f, delta)
 			2:
 				if is_instance_valid(f.get("body")):
 					# дышит, рывками — как все движения (anim_fps)

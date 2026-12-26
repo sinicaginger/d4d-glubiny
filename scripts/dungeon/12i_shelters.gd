@@ -484,7 +484,7 @@ func _way_finds() -> void:
 		return
 	var i := 0
 	for d: FindDef in _find_defs():
-		if not d.by_way or d.kind == 4:
+		if not d.by_way or d.kind == 4 or d.kind >= FIND_RIDDLE:
 			continue
 		i += 1
 		var n := maxi(1, int(round(float(_ak(d.count)) * wd.finds_density)))
