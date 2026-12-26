@@ -21,3 +21,4 @@ shot_color = Color(0.4, 1, 0.5, 1)
 skill = "summon"
 skill_cooldown = Vector2(6, 9)
 threat = 5
+tameable = false

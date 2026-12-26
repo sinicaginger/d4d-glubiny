@@ -18,3 +18,6 @@ ai = "charger"
 poise = 0.8
 smashes_doors = true
 threat = 7
+tame_help = 4
+tame_power = 0.4
+tame_fight = 0.6

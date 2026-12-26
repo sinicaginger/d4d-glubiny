@@ -1,0 +1,446 @@
+@tool
+class_name CreatureLook
+extends Node3D
+## ВИД СУЩЕСТВА И ЕГО ДВИЖЕНИЯ. Куски из кубиков, как у ездовых птиц (scripts/birds/bird_look.gd): туловище, голова, лапы, крылья, хвост.
+## Берутся из MagicaVoxel (CreatureDef.own_vox) или собираются здесь по form. (0,0,0) — земля под ним, смотрит по −Z.
+## Ходит прыжками: приседает, вытягивается, приземляется. Парящие машут крыльями.
+
+const VOXEL := 0.035
+# краски-метки своей модели: первые шесть — те же, что у птицы, седьмая — то, что светится
+const FIELDS := ["coat", "stripe", "belly", "accent", "nose", "paws"]
+const GLOW_KEY := Color8(90, 230, 220)
+const EYE := 7
+const SHINE := 8
+const GLOW := 9
+
+static var _kits := {}      # облик и цвета → {кусок: [сетка, сустав, светящаяся сетка]}
+
+var def: CreatureDef
+var rare := false
+var parts := {}
+var look_yaw := 0.0         # куда повернуть голову, рад от туловища
+var eat := 0.0              # 1 — ест
+var cheer := 0.0            # сколько ещё радуется, с
+var scared := 0.0           # 1 — насторожилось: вытянулось и замерло
+var lunge := 0.0            # рывок вперёд, 1 → 0
+var top := 0.6              # высота, м
+var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
+var _inner: Node3D
+var _t := 0.0
+var _ph := 0.0
+var _head := 0.0
+var _low := 0.0
+var _go := 0.0
+var _up := 0.0
+
+static func forget() -> void:
+	_kits.clear()
+
+func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
+	def = d
+	rare = rare_one
+	_t = phase
+	for c: Node in get_children():
+		c.free()
+	parts = {}
+	_inner = Node3D.new()
+	add_child(_inner)
+	_inner.scale = Vector3.ONE * d.size
+	if fig != null:
+		fig.rotation.y = PI
+		_inner.add_child(fig)
+		top = float(fig.get_meta("h", 1.0)) * d.size + d.hover
+		return
+	var kit := kit_of(d, rare_one)
+	top = 0.0
+	for p: String in kit:
+		var mi := MeshInstance3D.new()
+		mi.name = p
+		mi.mesh = kit[p][0]
+		mi.position = kit[p][1]
+		mi.visibility_range_end = 120.0
+		_inner.add_child(mi)
+		parts[p] = mi
+		if mi.mesh != null:
+			top = maxf(top, (mi.position.y + mi.mesh.get_aabb().end.y) * d.size)
+		if kit[p][2] != null:
+			var g := MeshInstance3D.new()
+			g.mesh = kit[p][2]
+			g.material_override = _glow_mat(d)
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			g.visibility_range_end = 160.0
+			mi.add_child(g)
+			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * d.size)
+	top += d.hover
+
+static func _glow_mat(d: CreatureDef) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = d.glow
+	m.emission_enabled = true
+	m.emission = d.glow
+	m.emission_energy_multiplier = d.glow_power
+	return m
+
+## v — скорость, м/с
+func step(delta: float, v: float) -> void:
+	if _inner == null:
+		return
+	_t += delta
+	cheer = maxf(0.0, cheer - delta)
+	lunge = maxf(0.0, lunge - delta * 3.5)
+	_go = lerpf(_go, minf(1.0, v), minf(1.0, delta * 9.0))
+	_head = lerp_angle(_head, clampf(look_yaw, -1.1, 1.1), minf(1.0, delta * 5.0))
+	_low = move_toward(_low, eat, delta * 2.5)
+	_up = move_toward(_up, scared, delta * 6.0)
+	if fig != null:
+		_step_fig(delta, v)
+		return
+	var s := 1.0 + sin(_t * 2.6) * 0.018        # дышит
+	var y := 0.0
+	var pitch := 0.0
+	if def.hover > 0.0:
+		y = def.hover + sin(_t * 2.1) * 0.08
+		var w := sin(_t * (13.0 + 9.0 * _go)) * 0.75
+		_turn("wing_l", Vector3(0, 0, -0.25 - w))
+		_turn("wing_r", Vector3(0, 0, 0.25 + w))
+		pitch = -0.22 * _go
+	else:
+		# прыжок: быстрее идёт — длиннее и чаще
+		_ph += delta * (4.5 + v * 1.1) * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
+		var h := absf(sin(_ph)) * maxf(_go, 0.9 if cheer > 0.0 else 0.0)
+		y = h * (0.11 + 0.035 * minf(v, 6.0)) / maxf(0.5, sqrt(def.size))
+		s += (h - 0.45) * 0.24 * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
+		pitch = cos(_ph) * 0.13 * _go * signf(sin(_ph))
+		_turn("leg_l", Vector3(0.7 * h, 0, 0))
+		_turn("leg_r", Vector3(0.7 * h, 0, 0))
+		_turn("wing_l", Vector3(0, 0, -0.1 - 0.6 * h - 0.05 * sin(_t * 3.0)))
+		_turn("wing_r", Vector3(0, 0, 0.1 + 0.6 * h + 0.05 * sin(_t * 3.0)))
+	s *= 1.0 + 0.1 * _up
+	_inner.position = Vector3(0, y, -sin(lunge * PI) * 0.35)
+	_inner.rotation = Vector3(pitch - sin(lunge * PI) * 0.35, sin(cheer * 9.0) * 0.35 if cheer > 0.0 else 0.0, 0)
+	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * def.size
+	_turn("head", Vector3(-_low * (0.5 + 0.13 * sin(_t * 11.0)) + 0.12 * _up + sin(_t * 1.4) * 0.03, _head * (1.0 - _low), sin(_t * 0.8) * 0.06 * (1.0 - _up)))
+	_turn("tail", Vector3(sin(_t * 1.7) * 0.06 + 0.2 * _up, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * (0.16 + (0.3 if cheer > 0.0 else 0.0)), 0))
+
+# приручённый враг двигается, как двигался врагом; от радости подпрыгивает
+func _step_fig(delta: float, v: float) -> void:
+	_ph += delta * (3.0 + v * 2.6)
+	var m: Node3D = fig.get_meta("m3d") if fig.has_meta("m3d") else null
+	if m != null:
+		MobModel.animate(m, _ph, v, sin(lunge * PI), _t, def.hover > 0.0)
+	var hop := absf(sin(_t * 9.0)) * 0.22 if cheer > 0.0 else (absf(sin(_ph)) * 0.08 * _go if m == null else 0.0)
+	_inner.position = Vector3(0, def.hover + hop, -sin(lunge * PI) * 0.4)
+	_inner.rotation = Vector3(-0.1 * _low - sin(lunge * PI) * 0.2, sin(cheer * 9.0) * 0.3 if cheer > 0.0 else _head * 0.4, 0)
+	_inner.scale = Vector3.ONE * def.size
+
+func _turn(p: String, r: Vector3) -> void:
+	if parts.has(p):
+		(parts[p] as Node3D).rotation = r
+
+# ───── СБОРКА ─────
+
+static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
+	var own := d.own_vox != "" and FileAccess.file_exists(d.own_vox)
+	var cols: Array = []
+	for f: String in FIELDS:
+		cols.append(d.get("rare_" + f) if rare_one and ("rare_" + f) in d else d.get(f))
+	var key := [d.form, d.own_vox if own else "", FileAccess.get_modified_time(d.own_vox) if own else 0, d.own_voxel]
+	for c: Color in cols:
+		key.append(c.to_rgba32())
+	var h := hash(key)
+	if _kits.has(h):
+		return _kits[h]
+	var src := {}
+	if own:
+		var nm := d.own_vox.get_file().get_basename()
+		var mm := nm.get_slice("@", 1) if "@" in nm else ""
+		src = BirdLook.from_vox(d.own_vox, clampf(float(mm) * 0.001, 0.01, 0.2) if mm.is_valid_float() and float(mm) > 0.0 else d.own_voxel)
+	if src.is_empty():
+		src = simple(d.form)
+	var pal: Array = (src["palette"] as Array).duplicate()
+	var lit := {}
+	for i in pal.size():
+		var c: int = (pal[i] as Color).to_rgba32()
+		if c == GLOW_KEY.to_rgba32():
+			lit[i] = true
+		for k in FIELDS.size():
+			if c == (BirdLook.KEYS[k] as Color).to_rgba32():
+				pal[i] = cols[k]
+	var kit := {}
+	for p: String in src["pieces"]:
+		var at: Vector3i = src["joints"][p]
+		var dull := {}
+		var bright := {}
+		for c: Vector3i in src["pieces"][p]:
+			(bright if lit.has(int(src["pieces"][p][c])) else dull)[c] = src["pieces"][p][c]
+		var s := float(src["s"])
+		kit[p] = [BirdLook._mesh(dull, at, pal, s), Vector3(at) * s, BirdLook._mesh(bright, at, pal, s)]
+	_kits[h] = kit
+	return kit
+
+# ───── ПРОСТЫЕ ФИГУРКИ ─────
+
+static func _b(d: Dictionary, x: float, y: float, z: float, rx: float, ry: float, rz: float, v: int) -> void:
+	BirdLook._ball(d, Vector3(x, y, z), Vector3(rx, ry, rz), v)
+
+# глаз на поверхности: вертикальный, с бликом. z — где лицо, x — от середины
+static func _eyes(d: Dictionary, x: int, y: int, w: int, h: int, zmin := -40) -> void:
+	for sx: int in [-1, 1]:
+		for i in w:
+			for j in h:
+				if (i == 0 or i == w - 1) and (j == 0 or j == h - 1) and w > 2:
+					continue
+				var c := Vector3i((x + i) if sx > 0 else (-x - i - 1), y + j, zmin)
+				while c.z < 10 and not d.has(c):
+					c.z += 1
+				if c.z >= 10:
+					continue
+				var shine := i == w / 2 and j == h - 2 or h > 4 and j == h - 3 and i == (0 if sx > 0 else w - 1)
+				d[c] = SHINE if shine else EYE
+
+# пятно на поверхности спереди
+static func _face(d: Dictionary, cx: float, cy: float, rx: float, ry: float, v: int, both := false) -> void:
+	for sx: float in ([-1.0, 1.0] if both else [1.0]):
+		for y in range(int(floor(cy - ry)), int(ceil(cy + ry)) + 1):
+			for x in range(int(floor(sx * cx - rx)), int(ceil(sx * cx + rx)) + 1):
+				if pow((float(x) + 0.5 - sx * cx) / rx, 2.0) + pow((float(y) + 0.5 - cy) / ry, 2.0) > 1.0:
+					continue
+				var c := Vector3i(x, y, -40)
+				while c.z < 4 and not d.has(c):
+					c.z += 1
+				if c.z < 4:
+					d[c] = v
+
+# лохматость: часть кубиков на поверхности торчит наружу
+static func _fluff(d: Dictionary, k: float, v: int, seed_: int) -> void:
+	var out: Array[Vector3i] = []
+	for c: Vector3i in d:
+		for o: Vector3i in [Vector3i.UP, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.BACK]:
+			if not d.has(c + o) and float(absi(hash([c, o, seed_])) % 1000) < k * 1000.0:
+				out.append(c + o)
+	for c in out:
+		d[c] = v
+
+static func simple(form: int) -> Dictionary:
+	var pal: Array = [Color.BLACK]
+	pal.append_array(BirdLook.KEYS)
+	pal.append_array([Color8(26, 22, 34), Color8(250, 250, 246), GLOW_KEY])
+	var pc := {}
+	var jt := {}
+	var b := {}
+	var h := {}
+	var t := {}
+	var w := {}
+	var l := {}
+	match form:
+		0:   # пушистый шар: одна большая голова на лапках, хохолок и круглый хвост
+			_b(h, 0, 11, 0, 9.5, 9, 9, 1)
+			_fluff(h, 0.22, 1, 1)
+			_b(h, 0, 7, -3.5, 6.5, 5, 6.5, 3)
+			_face(h, 0, 8.5, 6.5, 5, 3)
+			for sx: int in [-1, 1]:
+				_b(h, sx * 6.5, 19, 1, 2.6, 3.4, 1.8, 1)
+				_b(h, sx * 6.5, 19, -0.6, 1.5, 2.2, 0.9, 4)
+			for i in 6:
+				_b(h, sin(i * 1.3) * 0.8, 19.5 + i * 0.8, -1 + i * 0.55, 1.7 - i * 0.16, 1.2, 1.7 - i * 0.16, 2)
+			_eyes(h, 3, 9, 3, 5)
+			_face(h, 7.0, 8.5, 1.4, 1.0, 4, true)
+			_face(h, 0, 8.6, 1.1, 0.7, 5)
+			_b(t, 0, 9, 11, 3.2, 3.2, 3.2, 2)
+			_fluff(t, 0.3, 3, 2)
+			_b(l, -4, 1.4, -1, 2.4, 1.8, 3.2, 6)
+			jt = {"head": Vector3i(0, 3, 0), "tail": Vector3i(0, 9, 8), "leg_l": Vector3i(-4, 2, 1)}
+		1:   # листоухий: зверёк с длинными ушами-листьями и хвостом-веткой
+			_b(b, 0, 8, 3, 4.8, 4.8, 7, 1)
+			_b(b, 0, 6.5, -1, 3.8, 4, 4.5, 3)
+			for c: Vector3i in b.keys():
+				if c.y >= 10 and posmod(c.z, 4) < 2:
+					b[c] = 2
+			_b(h, 0, 16, -5, 6.6, 5.8, 5.8, 1)
+			_b(h, 0, 13.8, -8.6, 3.4, 2.6, 3.2, 3)
+			for sx: int in [-1, 1]:
+				for i in 14:      # ухо-лист: широкий посередине, острый на конце, жилка светлее
+					var a := float(i) / 13.0
+					var q := Vector3(sx * (3.6 + a * 5.5), 20.0 + a * 10.0 - a * a * 2.5, -4.0 + a * 5.5)
+					_b(h, q.x, q.y, q.z, 0.7 + sin(a * PI) * 2.9, 1.0, 0.9 + sin(a * PI) * 0.4, 4)
+					h[Vector3i((q + Vector3(0, 0, -0.9 - sin(a * PI) * 0.4)).floor())] = 3
+			_eyes(h, 3, 14, 3, 5)
+			_face(h, 0, 14.6, 1.1, 0.8, 5)
+			_face(h, 5.4, 13.4, 1.1, 0.9, 4, true)
+			for i in 12:
+				var a := float(i) / 11.0
+				_b(t, 0, 9 + a * 11.0, 9 + sin(a * 2.4) * 5.0, 0.9 + sin(a * PI) * 2.7, 1.3, 1.1 + sin(a * PI) * 1.2, 1 if i < 5 else 4)
+			for z: int in [-3, 6]:
+				BirdLook._brick(l, Vector3i(-5, 0, z), Vector3i(-2, 6, z + 3), 1)
+				BirdLook._brick(l, Vector3i(-5, 0, z - 1), Vector3i(-2, 2, z + 3), 6)
+			jt = {"head": Vector3i(0, 12, -2), "tail": Vector3i(0, 9, 8), "leg_l": Vector3i(-3, 6, 3)}
+		2:   # капля: гладкая, с хвостиком наверху, плавники и хвост-русалка
+			_b(h, 0, 9, 0, 8.6, 8.2, 8.4, 1)
+			for i in 12:
+				var a := float(i) / 11.0
+				_b(h, 0, 15 + a * 10.0, a * a * 7.0, 5.6 * pow(1.0 - a, 0.8) + 0.7, 1.6, 5.4 * pow(1.0 - a, 0.8) + 0.7, 1 if i < 9 else 4)
+			_b(h, 0, 6, -3, 6.4, 5, 6.2, 3)
+			_face(h, 0, 6.5, 6.2, 4.6, 3)
+			for c: Vector3i in h.keys():
+				if h[c] == 1 and c.z > 1 and (c.y / 3 + c.x) % 5 == 0:
+					h[c] = 2
+			_eyes(h, 4, 8, 3, 5)
+			_face(h, 0, 7, 2.0, 0.6, 5)
+			_face(h, 7.0, 6.6, 1.2, 1.0, 4, true)
+			for i in 7:
+				_b(w, -9 - i * 0.8, 8 - i * 0.5, 0.5 + i * 0.3, 1.2, 2.8 - i * 0.28, 1.0, 4 if i > 3 else 2)
+			for sx: int in [-1, 1]:
+				for i in 7:
+					_b(t, sx * (0.6 + i * 0.75), 5 + i * 0.55, 8.5 + i * 0.9, 1.6, 0.9, 1.6, 4 if i > 3 else 2)
+			_b(l, -4, 0.8, -3, 2.6, 1.3, 3, 6)
+			jt = {"head": Vector3i(0, 2, 0), "tail": Vector3i(0, 5, 8), "wing_l": Vector3i(-8, 9, 0), "leg_l": Vector3i(-4, 1, 0)}
+		3:   # рогатый: крепыш с каменными плитами на спине и широким лбом
+			_b(b, 0, 10, 3, 8.2, 6.8, 9.5, 1)
+			_b(b, 0, 6.8, 1, 6.6, 4.6, 8, 3)
+			for q: Array in [[0, 16, -1, 4.2, 2.6, 3.2], [-4.5, 15, 4, 3, 2.6, 3], [4.5, 15, 3, 3, 2.6, 3], [0, 16, 6.5, 3.8, 3, 3.4], [0, 13.5, 11, 3, 2.6, 2.4]]:
+				_b(b, q[0], q[1], q[2], q[3], q[4], q[5], 2)
+			for c: Vector3i in b.keys():       # мох на плитах сверху
+				if b[c] == 2 and not b.has(c + Vector3i.UP) and absi(hash(c)) % 5 < 2:
+					b[c] = 4
+			_b(h, 0, 13, -9, 7, 6, 5.6, 1)
+			_b(h, 0, 16.6, -10.4, 6, 3.4, 4.4, 2)
+			_b(h, 0, 10, -12.6, 4.6, 3, 3, 3)
+			for sx: int in [-1, 1]:
+				for i in 9:
+					var a := float(i) / 8.0
+					_b(h, sx * (5.5 + sin(a * 2.2) * 4.0), 17 + a * 5.0, -9.5 - a * a * 5.0, 1.9 - a * 1.1, 1.7 - a * 0.9, 1.9 - a * 1.1, 5)
+			_eyes(h, 4, 11, 3, 3)
+			_face(h, 1.6, 10.4, 0.7, 0.7, 5, true)
+			_b(t, 0, 10, 13.5, 1.8, 1.8, 2.4, 2)
+			for z: int in [-5, 6]:
+				BirdLook._brick(l, Vector3i(-8, 0, z), Vector3i(-3, 7, z + 5), 1)
+				BirdLook._brick(l, Vector3i(-8, 0, z - 1), Vector3i(-3, 2, z + 5), 6)
+			jt = {"head": Vector3i(0, 11, -5), "tail": Vector3i(0, 10, 11), "leg_l": Vector3i(-5, 7, 3)}
+		4:   # крылатый: ночной мотылёк-лисичка, усики и хвост светятся
+			_b(b, 0, 7, 3, 3.8, 3.8, 5.5, 1)
+			_b(b, 0, 9, -1.5, 4.8, 3, 3.2, 3)
+			_fluff(b, 0.2, 3, 5)
+			_b(h, 0, 13, -4, 5.6, 5, 5, 1)
+			_b(h, 0, 11.4, -7.4, 2.8, 2.2, 2.4, 3)
+			for sx: int in [-1, 1]:
+				_b(h, sx * 4.2, 18, -3, 1.9, 3.2, 1.3, 1)
+				_b(h, sx * 4.2, 18, -4.1, 1.0, 2.0, 0.7, 4)
+				for i in 8:
+					_b(h, sx * (1.6 + i * 0.45), 17.5 + i * 0.9, -6.5 - i * 0.55, 0.6, 0.7, 0.6, 5)
+				_b(h, sx * 5.2, 25.2, -11, 1.6, 1.6, 1.6, GLOW)
+			_eyes(h, 3, 11, 3, 5)
+			_face(h, 0, 11.8, 0.9, 0.6, 5)
+			for y in range(-4, 15):          # крылья: верхнее большое, нижнее поменьше
+				for x in range(0, 15):
+					var up := pow((x - 7.0) / 7.5, 2.0) + pow((y - 7.5 - x * 0.35) / 5.5, 2.0)
+					var dn := pow((x - 4.5) / 5.0, 2.0) + pow((y + 0.2) / 4.2, 2.0)
+					if minf(up, dn) <= 1.0:
+						var e := minf(up, dn) > 0.62
+						var spot := pow(x - 8.0, 2.0) + pow(y - 10.5, 2.0) < 5.0
+						w[Vector3i(-4 - x, 8 + y - 2, 1 + x / 6)] = GLOW if spot else (4 if e else 2)
+			for i in 7:
+				_b(t, 0, 7 + i * 0.3, 8.5 + i * 1.1, 1.6 + sin(i * 0.5) * 1.2, 1.5 + sin(i * 0.5) * 1.2, 1.4, 1 if i < 5 else 3)
+			_b(t, 0, 9.3, 17, 2, 2, 2, GLOW)
+			jt = {"head": Vector3i(0, 9, -2), "tail": Vector3i(0, 7, 7), "wing_l": Vector3i(-3, 9, 1)}
+		5:   # тучка: зверёк в облачной гриве, рожки-разряды светятся
+			_b(b, 0, 8, 4, 4.8, 4.6, 6.4, 1)
+			for q: Array in [[0, 12, -1, 7.5, 5, 4.5], [-5.5, 10, 0, 4.4, 4.2, 4.2], [5.5, 10, 0, 4.4, 4.2, 4.2], [-3, 15.5, 2, 4.2, 3.8, 3.8], [3.4, 16, 1.5, 4.4, 4, 4], [0, 7, -1, 5, 3.4, 3.6], [0, 12.5, 6, 4.6, 3.8, 4]]:
+				_b(b, q[0], q[1], q[2], q[3], q[4], q[5], 3)
+			for c: Vector3i in b.keys():
+				if b[c] == 3 and c.y < 9:
+					b[c] = 2
+			_b(h, 0, 13, -6, 5.6, 5, 4.6, 1)
+			_b(h, 0, 11.2, -9, 2.8, 2.2, 2.2, 4)
+			_eyes(h, 3, 12, 3, 4)
+			_face(h, 0, 11.8, 0.9, 0.6, 5)
+			for sx: int in [-1, 1]:
+				_b(h, sx * 6.0, 15.5, -5, 2.6, 1.7, 1.4, 1)
+				var q := Vector3(sx * 2.8, 17.5, -7)
+				for st: Vector2 in [Vector2(1.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 1.0), Vector2(-1.0, 0.7), Vector2(-1.0, 0.7), Vector2(1.0, 1.2), Vector2(1.0, 1.2), Vector2(0.8, 1.2)]:
+					q += Vector3(sx * st.x, st.y, 0.15)
+					_b(h, q.x, q.y, q.z, 0.95, 0.9, 0.8, GLOW)
+			for q: Array in [[0, 9, 11.5, 3, 2.8, 3], [1.5, 11.5, 14, 3.2, 3, 3], [-1.5, 13, 15.5, 2.6, 2.4, 2.4]]:
+				_b(t, q[0], q[1], q[2], q[3], q[4], q[5], 3)
+			for z: int in [-2, 6]:
+				BirdLook._brick(l, Vector3i(-5, 0, z), Vector3i(-2, 6, z + 3), 1)
+				BirdLook._brick(l, Vector3i(-5, 0, z - 1), Vector3i(-2, 2, z + 3), 6)
+			jt = {"head": Vector3i(0, 10, -3), "tail": Vector3i(0, 9, 9), "leg_l": Vector3i(-3, 6, 3)}
+		6:   # плоский: песчаный ползун с ушами-парусами и гребнем
+			_b(b, 0, 4.6, 2, 7.4, 4, 10, 1)
+			_b(b, 0, 2.6, 1, 6, 2.6, 9, 3)
+			for c: Vector3i in b.keys():
+				if b[c] == 1 and posmod(c.z + absi(c.x) / 2, 4) == 0:
+					b[c] = 2
+			for i in 6:
+				_b(b, 0, 9 + sin(i * 0.6) * 0.8, -4 + i * 2.6, 0.9, 2.2 - absf(i - 2.5) * 0.35, 1.5, 4)
+			_b(h, 0, 7, -10, 6, 4.6, 5, 1)
+			_b(h, 0, 5.2, -12.5, 4.6, 2.6, 3.6, 3)
+			for sx: int in [-1, 1]:
+				for y in 11:
+					for x in 9:
+						if pow((x - 3.5) / 4.8, 2.0) + pow((y - 4.8) / 5.6, 2.0) <= 1.0:
+							h[Vector3i((5 + x) if sx > 0 else (-6 - x), 8 + y, -9 + x / 3)] = 4 if (x + y) % 4 != 0 else 2
+			_eyes(h, 3, 7, 3, 4)
+			_face(h, 1.2, 6, 0.6, 0.6, 5, true)
+			for i in 11:
+				_b(t, 0, 4.5 - i * 0.12, 11 + i * 1.1, 3.0 - i * 0.22, 2.2 - i * 0.14, 1.4, 1 if i % 3 != 0 else 2)
+			for z: int in [-6, 5]:
+				_b(l, -8, 1.6, z, 2.6, 1.8, 2.4, 6)
+			jt = {"head": Vector3i(0, 6, -6), "tail": Vector3i(0, 4, 10), "leg_l": Vector3i(-6, 3, 0)}
+		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
+			_b(b, 0, 9, 2, 8, 8, 8, 1)
+			_b(b, 0, 7.4, -1.6, 5.8, 6, 5.6, 3)
+			_fluff(b, 0.2, 1, 7)
+			for q: Array in [[0, 17, 5, 5.0], [-3.5, 15.5, 7, 3.6], [3.5, 15.5, 7, 3.6], [0, 13, 9.5, 3.4]]:
+				for i in int(float(q[3]) * 1.4):
+					var a := float(i) / (float(q[3]) * 1.4)
+					_b(b, q[0], q[1] + i * 0.8, q[2] + i * 0.7, 1.7 * (1.0 - a) + 0.4, 0.8, 1.7 * (1.0 - a) + 0.4, GLOW)
+			_b(h, 0, 19, -2, 6.8, 5.8, 6, 1)
+			_b(h, 0, 17.4, -4.8, 4.6, 3.8, 4, 3)
+			_b(h, 0, 13.6, -1.5, 6.6, 2.4, 6.2, 4)       # шарф-грива
+			_fluff(h, 0.12, 1, 9)
+			for sx: int in [-1, 1]:
+				_b(h, sx * 5.4, 24, -1, 2.3, 2.3, 1.7, 1)
+				_b(h, sx * 5.4, 24, -2.4, 1.2, 1.2, 0.8, 4)
+			_eyes(h, 3, 17, 3, 5)
+			_face(h, 0, 17.4, 1.4, 0.9, 5)
+			_b(w, -9, 9.5, -1, 2.4, 4.4, 2.8, 1)
+			_b(w, -9.6, 6, -2, 2, 1.8, 2.2, 6)
+			_b(t, 0, 6, 11, 2.6, 2.6, 2.6, 3)
+			_b(l, -4, 1.2, -1, 3, 1.8, 4, 6)
+			jt = {"head": Vector3i(0, 13, 0), "tail": Vector3i(0, 6, 9), "wing_l": Vector3i(-7, 13, 0), "leg_l": Vector3i(-4, 2, 1)}
+	pc = {"body": b, "head": h, "tail": t, "wing_l": w, "leg_l": l}
+	if not w.is_empty():
+		pc["wing_r"] = BirdLook._flip(w)
+		var j: Vector3i = jt["wing_l"]
+		jt["wing_r"] = Vector3i(-j.x, j.y, j.z)
+	if not l.is_empty():
+		pc["leg_r"] = BirdLook._flip(l)
+		var j: Vector3i = jt["leg_l"]
+		jt["leg_r"] = Vector3i(-j.x, j.y, j.z)
+	for p: String in pc.keys():
+		if (pc[p] as Dictionary).is_empty():
+			pc.erase(p)
+	jt["body"] = Vector3i.ZERO
+	return {"pieces": pc, "joints": jt, "palette": pal, "s": VOXEL}
+
+## записать простую фигурку файлом MagicaVoxel: заготовка, поверх которой рисуется своя
+static func template(path: String, form: int) -> int:
+	var src := simple(form)
+	var objs: Array = []
+	for p: String in src["pieces"]:
+		var cells := {}
+		var lo := Vector3i.MAX
+		var hi := Vector3i.MIN
+		for c: Vector3i in src["pieces"][p]:
+			var q := BirdLook.to_mv(c)
+			cells[q] = src["pieces"][p][c]
+			lo = lo.min(q)
+			hi = hi.max(q)
+		lo -= Vector3i.ONE * 4
+		hi += Vector3i.ONE * 4
+		objs.append({"name": p, "hidden": false, "lo": lo, "size": hi - lo + Vector3i.ONE, "cells": cells})
+		if p != "body":
+			var j := BirdLook.to_mv(src["joints"][p])
+			objs.append({"name": "_joint_" + p, "hidden": true, "lo": j, "size": Vector3i.ONE, "cells": {j: 4}})
+	return VoxFile.write(path, objs, src["palette"])

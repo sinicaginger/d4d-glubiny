@@ -3977,7 +3977,7 @@ func _npc_make(r: VillagerDef, p: Vector3, face: Vector3, rng: RandomNumberGener
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
 	var n := {"id": role + str(village_npcs.size()) if at == "" else role + "@" + at, "name": nm, "role": role, "title": title,
-		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at}
+		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at, "body": body}
 	village_npcs.append(n)
 	_far_people(root)
 	return n
@@ -5837,7 +5837,7 @@ func _packs_tick(delta: float, now := false) -> void:
 		var gone := false
 		for i in range(_packs_live.size() - 1, -1, -1):
 			var rec: Dictionary = _packs_live[i]
-			if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() > (PACK_OUT if not rec.has("quiet") else PACK_SEE) and _pack_hide(rec, pp):
+			if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() > (float(rec.get("out", PACK_OUT)) if not rec.has("quiet") else PACK_SEE) and _pack_hide(rec, pp):
 				_packs_live.remove_at(i)
 				gone = true
 		if gone:
@@ -5878,6 +5878,8 @@ func _pack_wake(rec: Dictionary) -> bool:
 			e["hp"] = float(e["hp"]) * float(m[3])
 			if rec.has("quiet"):   # тихая дорога с посылкой (12f_way.gd)
 				e["calm"] = true
+			if rec.has("glade"):   # поляна монстров (12n5_glades.gd)
+				call("_glade_born", rec, e)
 			(rec["live"] as Array).append(e)
 		floor_level = keep_fl
 	if i + 1 < ms.size():

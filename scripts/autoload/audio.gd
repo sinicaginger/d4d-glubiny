@@ -10,6 +10,7 @@ const EXT := ["ogg", "wav", "mp3"]
 const ROOTS := ["res://sounds/%s/", "res://sounds/stock/%s/"]
 # слышно дальше обычного: [сколько метров, до скольких метров в полную силу]
 const FAR := {"thunder": [900.0, 120.0], "alarm": [220.0, 25.0], "tower_off": [260.0, 30.0], "explosion": [140.0, 14.0], "tower_hum": [130.0, 9.0],
+	"step": [60.0, 10.0],   # шаги: камера в 5–10 м от героя не должна их глушить
 	"surf": [130.0, 16.0], "pump": [70.0, 7.0], "fire": [28.0, 3.5], "lake": [30.0, 5.0]}
 const NOW := ["combat", "boss", "menu", "heart"]   # эта музыка вступает сразу, не выжидая music_hold
 
@@ -66,6 +67,10 @@ func _ready() -> void:
 		p2.bus = "SFX"
 		add_child(p2)
 		_pool2.append(p2)
+	# шаг идёт через свою шину: сам проигрыватель не умеет усилить тихую запись сильнее +3 дБ
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Step")
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, "SFX")
 	reload()
 	_watch = _stamp()
 	get_tree().node_added.connect(_on_node_added)
@@ -85,6 +90,7 @@ func apply_volumes() -> void:
 	_bus_vol("Master", def.master)
 	_bus_vol("Music", def.music_volume)
 	_bus_vol("SFX", def.sfx_volume)
+	_bus_vol("Step", def.step_volume)
 	_bus_vol("Ambient", def.ambient_volume)
 	_bus_vol("UI", def.ui_volume)
 
@@ -151,7 +157,7 @@ func preview(id: String, folder := "sfx") -> void:
 	if arr.is_empty():
 		return
 	var p := _pool2[0]   # один и тот же: новый звук обрывает прежний
-	p.bus = "UI" if id.begins_with("ui_") else ("SFX" if folder == "sfx" else "Ambient")
+	p.bus = "UI" if id.begins_with("ui_") else ("Step" if id == "step" else ("SFX" if folder == "sfx" else "Ambient"))
 	p.stream = arr[randi() % arr.size()]
 	p.volume_linear = _vol(id)
 	p.pitch_scale = 1.0
@@ -229,7 +235,9 @@ func play(id: String, pos: Variant = null, vol := 0.0, pitch := 1.0, folder := "
 	if pos is Vector3:
 		var p := _free3()
 		var far: Array = FAR.get(id, [40.0, 4.0] if folder == "sfx" else [90.0, 12.0])
-		p.bus = "SFX" if folder == "sfx" else "Ambient"
+		if id.begins_with("step"):
+			far = FAR["step"]
+		p.bus = "Step" if id == "step" else ("SFX" if folder == "sfx" else "Ambient")
 		p.max_distance = far[0]
 		p.unit_size = far[1]
 		p.stream = st
