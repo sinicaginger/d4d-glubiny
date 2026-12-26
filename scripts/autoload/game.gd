@@ -229,6 +229,8 @@ func load_game() -> void:
 	if not (sv.get("cleared") is Dictionary):
 		sv["cleared"] = {}
 
+var save_ok := true   ## false — последнее сохранение не записалось на диск (кнопка «Сохранить» скажет об этом)
+
 func save_game() -> void:
 	if world_slot != "":
 		# в мире: всё — в файл мира, а настройки и «последний мир» — в общий файл
@@ -236,6 +238,8 @@ func save_game() -> void:
 		var wf := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
 		if wf:
 			wf.store_var(sv)
+		else:
+			save_ok = false
 		var g := _read(SAVE)
 		for k: String in GLOBAL_KEYS:
 			if sv.has(k):
@@ -318,12 +322,23 @@ func new_world(name: String, opts: Dictionary) -> String:
 	sv.merge(keep, true)
 	if int(opts.get("seed", 0)) == 0:
 		opts["seed"] = randi() % 999999 + 1
+	if not opts.has("field"):
+		opts["field"] = _roll_field(int(opts["seed"]))
 	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
 	world_slot = slot
 	save_game()
 	world_slot = ""
 	load_game()
 	return slot
+
+# большое поле у старта: выпало ли оно миру с этим сидом, радиус в метрах (0 — нет). Записывается в мир навсегда
+func _roll_field(sd: int) -> float:
+	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	if wd == null:
+		return 0.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("start field") + sd
+	return wd.start_field_size if rng.randf() < wd.start_field else 0.0
 
 ## войти в мир героем hid (из «Продолжить» или окна «Герои»); hid "?" — тем, кем играли тут в последний раз,
 ## "" — новым героем (откроется создание героя: внешность, имя, класс)
@@ -400,6 +415,8 @@ func hero_put(hid: String, h: Dictionary) -> void:
 	var f := FileAccess.open(HEROES, FileAccess.WRITE)
 	if f:
 		f.store_var(d)
+	else:
+		save_ok = false
 
 func hero_delete(hid: String) -> void:
 	var d := _read(HEROES)
@@ -590,6 +607,7 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	wd.world_seed = int(w.get("seed", 1))
 	# мир без записанного размера создан, когда размер был один — 320; иначе новый размер в world.tres переделал бы его
 	wd.size_cells = int(o.get("size", 320))
+	wd.start_field_r = float(o.get("field", 0.0))   # миры, созданные до этой настройки, остаются как были
 	if o.has("mob_density"):
 		wd.mob_density = float(o["mob_density"])
 	if o.has("mountains"):

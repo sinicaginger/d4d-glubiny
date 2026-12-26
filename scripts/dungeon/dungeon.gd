@@ -19,6 +19,7 @@ func _connect_ui() -> void:
 		_pause_end()
 		scr = "play"
 		_end_run(false))
+	pause_ui.save_requested.connect(func() -> void: pause_ui.saved(_save_now()))
 	pause_ui.menu_requested.connect(func() -> void:
 		_hero_save()
 		_leave_to(Game.SCENE_MENU))
@@ -113,6 +114,7 @@ func _go_pause() -> void:
 				_pause_end()
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
+	pause_ui.can_save(world_on and CFG.save_button)
 	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
@@ -2096,6 +2098,16 @@ func _tp_umbrella(delta: float) -> void:
 		u.set_meta("key", key)
 		u.build(CFG.umbrella_radius, CFG.umbrella_cube, 1.95 + CFG.umbrella_up - UMB_HAND.y, CFG.umbrella_color, CFG.umbrella_glow_color, CFG.umbrella_glow)
 	u.visible = true
+	# верхом: купол не проходит сквозь друзей за спиной
+	var bow := 0.0
+	u.position = UMB_HAND
+	if riding and is_instance_valid(mount_node):
+		var mx := Transform3D(Basis(Vector3.UP, player.rotation.y), mount_node.global_position)
+		var seat := _mount_rider()
+		if not seat.is_empty():      # сидя рука ближе к плечу, чем у стоящего
+			u.global_position = (seat["hips"] as Vector3) + mx.basis * Vector3(0.26, 0.66, -0.26)
+		bow = _ur_tilt(mx.affine_inverse() * u.global_position, CFG.umbrella_radius, 1.95 + CFG.umbrella_up - UMB_HAND.y, UMB_BOW, delta)
+	u.basis = Basis(Vector3.RIGHT, bow) * Basis.from_euler(UMB_TILT)
 	u.pose(_umb_k)
 	if model != null:
 		model.set("hold_at", u.global_position)

@@ -653,6 +653,17 @@ extends Resource
 @export var map_road_color := Color(0.52, 0.52, 0.52)    ## дороги
 @export var map_road_edge := Color(0.95, 0.95, 0.95)     ## кайма дорог
 
+@export_group("Сохранение")
+## Игра и так сохраняет сама: раз в минуту, после важных событий и при выходе в меню. Это кнопка, чтобы сохранить самой, когда хочется
+@export var save_button := true                   ## кнопка «Сохранить» на паузе (Esc)
+## «Продолжить» возвращает туда, где герой стоял, а машина, мотоцикл и птица ждут там, где их оставили. Выкл — всегда в деревне, транспорт рядом
+@export var save_place := true
+
+@export_group("Главное меню: кнопки")
+@export var menu_editor := false                  ## «Редактор уровней» (сам редактор на месте: scenes/editor)
+@export var menu_help := false                    ## «Как играть» (на паузе это окно есть всегда)
+@export var menu_credits := true                  ## «Кредитс»: кто делал игру и лицензии, тексты — config/credits.tres
+
 @export_group("Главное меню: фон")
 @export var menu_backdrop := true                 ## фон главного меню — настоящий мир у стартовой точки (выкл — тёмный фон)
 @export_enum("Мир по сиду", "Поляна-заготовка") var menu_backdrop_kind := 0   ## мир: строится твой мир (world.tres) по сиду menu_seed без домов, жителей и мобов; поляна — scenes/ui/menu_backdrop.tscn

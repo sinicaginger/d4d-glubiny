@@ -38,6 +38,7 @@ var _up := 0.0
 
 static func forget() -> void:
 	_kits.clear()
+	_seated.clear()
 	_half.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
@@ -144,11 +145,10 @@ func _step_fig(delta: float, v: float) -> void:
 	_inner.rotation = Vector3(-0.1 * _low - sin(lunge * PI) * 0.2, sin(cheer * 9.0) * 0.3 if cheer > 0.0 else _head * 0.4, 0)
 	_inner.scale = Vector3.ONE * def.size
 
-# ───── В ДОРОГЕ: сидит и держится лапками ─────
+# ───── В ДОРОГЕ: сидит ─────
 
 const REAR := 0.95
 var _box := AABB()              # тело и голова без хвоста и крыльев, до масштаба узла
-var _arms: Array[Node3D] = []
 
 func _body_box() -> AABB:
 	if _box.size != Vector3.ZERO:
@@ -179,10 +179,38 @@ func ride_scale(size: float, tall: float) -> float:
 	var b := _body_box().size
 	return minf(size, tall / maxf(0.01, maxf(b.x, maxf(b.y, b.z))))
 
-## шар вместо тела: радиус, м. Ниже — где его середина у сидящего
+## шар вместо тела: радиус, м. Ниже — где середина у сидящего
 func ball() -> float:
 	var b := _body_box().size
 	return 0.48 * pow(maxf(0.001, b.x * b.y * b.z), 1.0 / 3.0)
+
+static var _seated := {}
+## сидящий, от середины шара, м: low — сколько до низа (без лап, они по бокам), front — до груди, back — до спины, wide — полуширина.
+## Меряется по самим кубикам: длинные сидят столбиком, и по их размеру этого не угадать
+func seated() -> Dictionary:
+	var key := hash([def.id, def.form, def.own_vox, def.size, big])
+	if _seated.has(key):
+		return _seated[key]
+	sit(0.0, 1.0, true, Vector3.ZERO)
+	var out := {"low": 0.0, "front": 0.0, "back": 0.0, "wide": 0.0}
+	var mid := ball_mid()
+	var inv := global_transform.affine_inverse()
+	var pts := PackedVector3Array()
+	for m: MeshInstance3D in _inner.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh != null and m.is_visible_in_tree() and not (m.name.begins_with("leg") or m.name.begins_with("tail") or m.name.begins_with("wing")):
+			pts.append_array((inv * m.global_transform) * m.mesh.get_faces())
+	for p in pts:
+		out["low"] = maxf(out["low"], mid.y - p.y)
+	for p in pts:
+		out["wide"] = maxf(out["wide"], absf(p.x))
+		if p.y < mid.y - float(out["low"]) + 0.8:      # на высоте спины героя
+			out["front"] = maxf(out["front"], -p.z)
+			out["back"] = maxf(out["back"], p.z)
+	if pts.is_empty():
+		var b := _body_box().size
+		out = {"low": b.y * 0.5, "front": b.z * 0.5, "back": b.z * 0.5, "wide": b.x * 0.5}
+	_seated[key] = out
+	return out
 
 func ball_mid() -> Vector3:
 	return Vector3(0, _body_box().get_center().y - _drop(), 0)
@@ -198,8 +226,8 @@ func _drop() -> float:
 		return maxf(0.0, _body_box().position.y)
 	return (parts["leg_l"] as Node3D).position.y * _size() * 0.7
 
-## k — насколько уже сел (0…1), astride — верхом, push — куда толкает (ускорение в своих осях), hold — за что держаться: две точки в мире, flat — сплющило (меньше нуля) или вытянуло
-func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array, flat := 0.0) -> void:
+## k — насколько уже сел (0…1), astride — верхом, push — куда толкает (ускорение в своих осях), flat — сплющило (меньше нуля) или вытянуло
+func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> void:
 	if _inner == null:
 		return
 	_t += delta
@@ -229,53 +257,9 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, hold: Array, flat
 		_turn("wing_r", Vector3(0, 0, w))
 		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9, _head, sin(_t * 0.8) * 0.06))
 		_turn("tail", Vector3(0.25 * k, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * 0.2, 0))
-	_hug(hold)
-
-func _hug(hold: Array) -> void:
-	if hold.size() < 2:
-		for a: Node3D in _arms:
-			a.visible = false
-		return
-	if _arms.is_empty():
-		for i in 2:
-			var a := Node3D.new()
-			add_child(a)
-			for q: Array in [[rare_col("coat"), 0.075], [def.paws, 0.09]]:
-				var mi := MeshInstance3D.new()
-				mi.mesh = BoxMesh.new()
-				(mi.mesh as BoxMesh).size = Vector3.ONE * float(q[1])
-				var mat := StandardMaterial3D.new()
-				mat.albedo_color = q[0]
-				mat.roughness = 0.9
-				mi.material_override = mat
-				mi.visibility_range_end = 80.0
-				a.add_child(mi)
-			_arms.append(a)
-	var b := _body_box()
-	for i in 2:
-		var side := -1.0 if i == 0 else 1.0
-		var a := _arms[i]
-		a.visible = true
-		# плечо — на боку, внутри тела; кисть — на том, за кого держится
-		var from := Vector3(side * b.size.x * 0.36, b.position.y - _drop() + b.size.y * 0.42, -b.size.z * 0.12)
-		var v := to_local(hold[i]) - from
-		var len := clampf(v.length(), 0.05, 0.62 / maxf(0.05, scale.x))
-		var th := 1.0 / maxf(0.05, scale.x)
-		a.position = from
-		a.basis = Basis.looking_at(v.normalized(), Vector3.UP if absf(v.normalized().y) < 0.98 else Vector3.BACK)
-		var arm := a.get_child(0) as MeshInstance3D
-		arm.position = Vector3(0, 0, -len * 0.5)
-		arm.scale = Vector3(th, th, len / 0.075)
-		var paw := a.get_child(1) as MeshInstance3D
-		paw.position = Vector3(0, 0, -len)
-		paw.scale = Vector3.ONE * th
 
 func rare_col(f: String) -> Color:
 	return def.get("rare_" + f) if rare and ("rare_" + f) in def else def.get(f)
-
-## встал: лапки убраны, дальше снова step()
-func stand() -> void:
-	_hug([])
 
 func _turn(p: String, r: Vector3) -> void:
 	if parts.has(p):

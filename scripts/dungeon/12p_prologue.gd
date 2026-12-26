@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12o_intro.gd"
+extends "res://scripts/dungeon/12p_place.gd"
 # ТЁМНОЕ НАЧАЛО: когда герой впервые входит в мир, до поля и встречи идёт короткая сцена (scripts/ui/prologue.gd,
 # настройки — config/prologue.tres). Пока она идёт, scr = "prologue": мир под ней стоит, клавиши игры не действуют.
 # В сохранение ничего не пишется: герой, который в этом мире уже был, её не увидит.
