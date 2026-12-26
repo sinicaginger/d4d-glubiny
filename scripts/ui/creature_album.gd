@@ -211,7 +211,7 @@ func _foe(f: Dictionary) -> Control:
 		if not lord and st > 0:
 			t += "  ·  +%d%% урона" % int(round(g._beast_bonus(d.id) * 100.0))
 		if not lord and st < pd.max_steps:
-			t += "\nДо прибавки ещё %d" % ((st + 1) * pd.kills_step - kills)
+			t += "\nДо прибавки ещё %d" % ((st + 1) * g._beast_every() - kills)
 		var w := _label(t, 14, true)
 		w.modulate = Color(1.0, 0.86, 0.6)
 		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

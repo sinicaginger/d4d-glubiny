@@ -1193,7 +1193,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return _wdef().name_birds
 		"glade":
 			var gd: Dictionary = mk["glade"]
-			return "%s · ур. %d" % [(gd["def"] as GladeDef).title, int(gd["lvl"])]
+			var note := String(call("_glade_note", gd))
+			return (gd["def"] as GladeDef).title + (note if note != "" else " · ур. %d" % int(gd["lvl"]))
 		"oil":
 			var ol: Dictionary = mk["oil"]
 			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title

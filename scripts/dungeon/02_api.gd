@@ -158,6 +158,19 @@ func _prog_level_up() -> void:
 func _prog_xp_mul() -> float:
 	return 1.0  # → 12c_progress.gd
 
+# «Зачем драться» (config/purpose.tres) → 12n6_purpose.gd: сколько опыта стоит дело, доля опыта за врага, отвлечён ли враг едой
+func _purpose_on() -> bool:
+	return false
+
+func _xp_worth(_kind: String, amount: int, _per := -1.0, _lvl := -1) -> int:
+	return amount
+
+func _xp_foe_k(_e: Dictionary) -> float:
+	return 1.0
+
+func _lure_k(_e: Dictionary) -> float:
+	return 1.0
+
 func _prog_vs(_e: Dictionary) -> float:
 	return 1.0  # → 12c_progress.gd
 
