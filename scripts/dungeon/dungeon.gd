@@ -854,6 +854,7 @@ func _menu_bg_tick(d: float) -> void:
 		_weather_tick(d)
 	_stars_follow()
 	_sky_follow()
+	_rays_tick(d)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()
 		if wdc.anime_clouds and wdc.cloud_layout == 0:
