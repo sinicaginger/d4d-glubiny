@@ -784,11 +784,12 @@ func _process(_d: float) -> void:
 	if inv_root.visible and held_icon.visible:
 		held_icon.position = inv_root.get_local_mouse_position() - Vector2(22, 22)
 	if inv_root.visible and (not held.is_empty()) != held_icon.visible:
-		held_icon.texture = _item_tex(held)
+		IconVox.put(held_icon, _item_icon(held))
 		held_icon.visible = not held.is_empty()
 	if _map_cv != null:
 		_map_cv.visible = false   # _draw_map включит, если карта в этом кадре рисуется
 	overlay.queue_redraw()
+	_relic_cv.queue_redraw()
 	if scr == "pause":
 		_pause_begin()
 

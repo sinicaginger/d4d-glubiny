@@ -415,7 +415,7 @@ func _craft_show(keep: bool) -> void:
 
 func _need_row(id: String, n: int) -> Dictionary:
 	var md: MaterialDef = _materials().get(id)
-	return {"icon": _item_tex(_mat_item(id)) if md != null else null, "name": _mat_title(id), "have": _mat_count(id), "need": n, "where": _mat_where(md) if md != null else ""}
+	return {"icon": _item_icon(_mat_item(id)) if md != null else null, "name": _mat_title(id), "have": _mat_count(id), "need": n, "where": _mat_where(md) if md != null else ""}
 
 func _craft_row(r: RecipeDef) -> Dictionary:
 	if not _recipe_open(r):
@@ -423,7 +423,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	var needs := _recipe_needs(r)
 	var row := {"title": r.title + (" ×%d" % r.amount if r.amount > 1 and r.gives != 9 else ""), "desc": r.description, "can": _recipe_can(r), "now": r.gives == 0, "effect": "", "gold": r.gold,
 		"needs": needs.keys().map(func(id: String) -> Dictionary: return _need_row(id, int(needs[id]))), "do": ["Приготовить", "Сделать", "Выковать"][r.where]}
-	row["icon"] = r.icon if r.icon != null else _recipe_icon(r)
+	row["icon"] = _recipe_icon(r)
 	match r.gives:
 		0:
 			row["effect"] = _food_text(r)
@@ -444,12 +444,14 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид
 func _recipe_icon(r: RecipeDef) -> Texture2D:
+	if r.icon != null:
+		return IconVox.icon([_recipe_id(r)], {}, r.icon, IconVox.redrawn(r.icon))
 	match r.gives:
-		5: return _tex("torch")
-		7: return _item_tex(_weapon()) if _weapon().has("n") else _tex("sword")
-		8: return _tex({"shield": "shield", "head": "helmet", "body": "chest", "feet": "boots"}.get(r.item, "shield"))
-		9: return _tex("crate")
-	return _item_tex(_recipe_make(r))
+		5: return IconVox.icon(["torch"], {}, _tex("torch"), IconVox.redrawn(_tex("torch")))
+		7: return _item_icon(_weapon()) if _weapon().has("n") else _item_icon({"slot": "weapon", "n": "Меч", "icon": "sword"})
+		8: return _item_icon({"slot": r.item, "icon": {"shield": "shield", "head": "helmet", "body": "chest", "feet": "boots"}.get(r.item, "shield")})
+		9: return IconVox.icon(["cargo"], {}, _tex("crate"), IconVox.redrawn(_tex("crate")))
+	return _item_icon(_recipe_make(r))
 
 func _brew_row() -> Dictionary:
 	var cd := _camp()
@@ -458,7 +460,7 @@ func _brew_row() -> Dictionary:
 	for id: String in cd.brew_from:
 		have += _mat_count(id)
 		names.append(_mat_title(id).to_lower())
-	return {"title": "Горячий отвар", "icon": _tex("potion", {"L": Color(0.9, 0.6, 0.25)}), "desc": "Любые травы, ягоды и грибы, лишь бы горячее.", "can": not _brew_pick().is_empty(), "now": false,
+	return {"title": "Горячий отвар", "icon": IconVox.icon(["brew"], {}, _tex("potion", {"L": Color(0.9, 0.6, 0.25)})), "desc": "Любые травы, ягоды и грибы, лишь бы горячее.", "can": not _brew_pick().is_empty(), "now": false,
 		"effect": ("Прошлый отвар ещё греет" if brew_t > 60.0 else "%s мин: холод не страшен, силы возвращаются быстрее. Не мешает другой еде" % str(cd.brew_minutes).trim_suffix(".0")),
 		"needs": [{"icon": null, "name": "Что найдётся в сумке", "have": have, "need": cd.brew_need, "where": ", ".join(names)}], "do": "Заварить"}
 

@@ -215,7 +215,8 @@ func _cargo_list() -> void:
 			info += ", по ощущению как %d" % int(round(_carry_felt()))
 	if _cargo_rows.size() > n:
 		info += " · на земле %d" % (_cargo_rows.size() - n)
-	cargo_ui.call("show_rows", names, info, "Ты ничего не несёшь. Посылки дают на почте и в приютах." if d.idle_hint == "" else d.idle_hint)
+	cargo_ui.call("show_rows", names, info, "Ты ничего не несёшь. Посылки дают на почте и в приютах." if d.idle_hint == "" else d.idle_hint,
+		_cargo_rows.map(func(c: Dictionary) -> Texture2D: return _cargo_icon(_cargo_def(c))))
 
 # страница посылки: всё, что о ней известно сейчас
 func _cargo_page(c: Dictionary) -> Dictionary:
@@ -251,7 +252,7 @@ func _cargo_page(c: Dictionary) -> Dictionary:
 	var full := _cargo_pay(c, 100.0)
 	rows.append(["Награда", "%d золота и %d опыта" % [pay.x, pay.y] + (", за целую было бы %d и %d" % [full.x, full.y] if pay != full else "")])
 	var lead := is_same(c, cargo)
-	return {"title": cd.title + (" · " + d.rich_word if bool(c.get("rich", false)) else ""), "rows": rows, "map": map,
+	return {"icon": _cargo_icon(cd), "title": cd.title + (" · " + d.rich_word if bool(c.get("rich", false)) else ""), "rows": rows, "map": map,
 		"can_lead": not lead and not lies, "note": "Карта и столб света ведут сюда" if lead else ("Подойди и подними её" if lies else "")}
 
 func _cargo_far(a: Vector2i, b: Vector2i) -> String:

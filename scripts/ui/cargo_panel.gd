@@ -14,11 +14,14 @@ func _ready() -> void:
 	%Close.pressed.connect(func() -> void: closed.emit())
 
 ## names — строки списка; первая — та, к кому ведёт карта
-func show_rows(names: Array, info: String, empty: String) -> void:
+func show_rows(names: Array, info: String, empty: String, icons: Array = []) -> void:
 	%Info.text = info
 	%List.clear()
-	for n: String in names:
-		%List.add_item(n)
+	for i in names.size():
+		var ic: Texture2D = icons[i] if i < icons.size() else null
+		%List.add_item(names[i], ic)
+		if ic != null:
+			%List.texture_filter = IconVox.filter(ic)
 	%Split.visible = not names.is_empty()
 	%Empty.visible = names.is_empty()
 	%Empty.text = empty
@@ -33,6 +36,8 @@ func _select(i: int) -> void:
 ## d — {title, rows: [[подпись, значение]…], map, can_lead, note}; map — как в карточке посылки (12g _card_map), пусто — без карты
 func detail(d: Dictionary) -> void:
 	%Title.text = String(d["title"])
+	IconVox.put(%Pic, d.get("icon"))
+	%Pic.visible = %Pic.texture != null
 	for c in %Rows.get_children():
 		%Rows.remove_child(c)
 		c.queue_free()
