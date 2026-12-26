@@ -543,7 +543,7 @@ func _add(m: ArrayMesh, at: Vector3, turn := 0.0) -> void:
 # стоячий камень: сужается кверху, на макушке мох
 func _menhir(p: Vector3, w: float, h: float, col: Color, moss: Color) -> void:
 	var vg := VoxGrid.new()
-	vg.setup(w * 1.7, h + 0.4, 0.8, h / 26.0)
+	vg.setup(w * 1.7, h + 0.4, 2.0, h / 26.0)
 	var ln := h + 0.6
 	for iy in vg.h:
 		for iz in vg.w:

@@ -419,12 +419,12 @@ func _find_stones(f: Dictionary) -> void:
 		_vox_begin()
 		_rl_part(["stone", p, w, h, gray, moss])
 		_rl_as("-")
-		_vox_box(p + Vector3(-w * 1.25, -0.6, -w), p + Vector3(w * 1.25, h * 0.3, w), gray.darkened(0.1))
+		_vox_box(p + Vector3(-w * 1.25, -2.0, -w), p + Vector3(w * 1.25, h * 0.3, w), gray.darkened(0.1))
 		_vox_box(p + Vector3(-w, h * 0.3, -w * 0.8), p + Vector3(w, h * 0.8, w * 0.8), gray)
 		_vox_box(p + Vector3(-w * 0.75, h * 0.8, -w * 0.65), p + Vector3(w * 0.7, h, w * 0.65), gray.lightened(0.06))
 		_vox_box(p + Vector3(-w * 0.75, h, -w * 0.65), p + Vector3(w * 0.3, h + 0.12, w * 0.65), moss)
 		_vox_flush()
-		_static_box(p + Vector3(0, h * 0.5, 0), Vector3(w * 2.2, h, w * 1.8))
+		_static_box(p + Vector3(0, h * 0.5 - 1.0, 0), Vector3(w * 2.2, h + 2.0, w * 1.8))   # и под землёй: на склоне нижний край открыт
 		var rune := Node3D.new()   # руна — светящийся пояс, виден со всех сторон
 		rune.position = p
 		world_root.add_child(rune)
@@ -485,15 +485,17 @@ func _find_sleeper(f: Dictionary, rng: RandomNumberGenerator) -> void:
 	var s := d.size
 	_vox_begin()
 	_rl_as("-")   # это спящий враг: остаётся из кубиков
-	_vox_blob(Vector3(0, 1.0 * s, 0), Vector3(1.9, 1.6, 1.6) * s, d.color.darkened(0.25), rng)
-	_vox_blob(Vector3(1.2 * s, 0.7 * s, 0.7 * s), Vector3(1.0, 0.9, 0.9) * s, d.color.darkened(0.35), rng)
-	_vox_blob(Vector3(-1.4 * s, 0.6 * s, -0.4 * s), Vector3(0.9, 0.8, 1.0) * s, d.color.darkened(0.3), rng)
-	_vox_blob(Vector3(-0.2 * s, 2.35 * s, 0), Vector3(1.0, 0.4, 0.9) * s, moss.darkened(0.1), rng)
+	# на склоне лежит глубже, чтобы край не висел
+	var o := Vector3(0, _stone_y(f["pos"], _disc_foot(1.9 * s), 0.6 * s) - (f["pos"] as Vector3).y, 0)
+	_vox_blob(o + Vector3(0, 1.0 * s, 0), Vector3(1.9, 1.6, 1.6) * s, d.color.darkened(0.25), rng)
+	_vox_blob(o + Vector3(1.2 * s, 0.7 * s, 0.7 * s), Vector3(1.0, 0.9, 0.9) * s, d.color.darkened(0.35), rng)
+	_vox_blob(o + Vector3(-1.4 * s, 0.6 * s, -0.4 * s), Vector3(0.9, 0.8, 1.0) * s, d.color.darkened(0.3), rng)
+	_vox_blob(o + Vector3(-0.2 * s, 2.35 * s, 0), Vector3(1.0, 0.4, 0.9) * s, moss.darkened(0.1), rng)
 	var mi := _vox_flush(root)
 	if mi != null:
 		mi.material_override = _own_mat()   # пестрота по сетке мира поползла бы, когда камень дышит
 	f["body"] = mi
-	var sb := _static_box((f["pos"] as Vector3) + Vector3(0, 1.2 * s, 0), Vector3(3.2, 2.4, 2.8) * s)
+	var sb := _static_box((f["pos"] as Vector3) + o + Vector3(0, 1.2 * s, 0), Vector3(3.2, 2.4, 2.8) * s)
 	f["solid"] = sb
 	# E достаёт с любой стороны: точка сама держится у ближнего к герою края камня (_finds_tick)
 	var it := {"kind": "find", "pos": (f["pos"] as Vector3) + Vector3(0, 0.9, 0), "find": f, "node": root}

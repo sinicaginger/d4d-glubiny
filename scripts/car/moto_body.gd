@@ -11,6 +11,7 @@ extends CarBody
 const RISE := 0.75     # на уступ выше этого (м) колесо не лезет: его держит корпус
 const HEAVY := 1.8     # в прыжке тяжелее, чем на земле: не висит
 const UPHILL := 7.0    # в гору набирает высоту не быстрее этого, м/с: со скалы не выстреливает
+const STEEP := 1.25    # самый крутой склон, по которому ложится мотоцикл, рад (72°): круче — стена
 const DROOP := 0.28    # земля ушла из-под колёс дальше — это уже прыжок
 
 var _yaw := 0.0
@@ -19,6 +20,13 @@ var _lean := 0.0       # наклон, вправо +
 var _pitch := 0.0      # нос вверх +
 var _slope := 0.0      # подъём земли под колёсами вдоль хода
 var _dip := 0.0        # клевок носом: газ и тормоз
+var rear := false      # просят встать на заднее колесо (стрелка вниз)
+var _up := 0.0         # на сколько поднят на заднем колесе, рад. Всё остальное считается так, будто он едет на обоих
+var _up_v := 0.0
+var _up_t := 0.0
+var _up_at := Vector3.ZERO     # на сколько из-за этого сдвинуто начало координат: крутится вокруг оси заднего колеса
+var _up_mass := Vector3.ZERO   # и центр тяжести
+var _up_go := Vector3.ZERO     # с какой скоростью он сдвигается
 var _fell := false     # лежит: дальше обычная физика
 var _v_set := Vector3.ZERO
 
@@ -38,10 +46,47 @@ func place(xf: Transform3D) -> void:
 	_rate = 0.0
 	_lean = 0.0
 	_dip = 0.0
-	_slope = clampf(asin(clampf(-xf.basis.z.y, -1.0, 1.0)), -1.0, 1.0)
+	_rear_off()
+	_slope = clampf(asin(clampf(-xf.basis.z.y, -1.0, 1.0)), -STEEP, STEEP)
 	_pitch = _slope
 	_v_set = Vector3.ZERO
 	_solid(true)
+
+## на сколько поднят на заднем колесе, рад
+func rear_up() -> float:
+	return _up
+
+func _rear_off() -> void:
+	_up = 0.0
+	_up_v = 0.0
+	_up_at = Vector3.ZERO
+	_up_mass = Vector3.ZERO
+	_up_go = Vector3.ZERO
+
+# На заднем колесе: угол плавно догоняет нужный, а корпус поворачивается вокруг оси заднего колеса. Назад не опрокидывается.
+func _rear_step(d: MotoDef, v: float, dt: float) -> void:
+	var most := minf(deg_to_rad(d.rear_angle), deg_to_rad(80.0) - _slope)   # на крутом подъёме нос и так высоко
+	var want := 0.0
+	if rear and not (parked or dead or empty or hand) and sail == 0 and gas > -0.02 and (gas > 0.02 or v > 4.0):
+		_up_t += dt
+		want = maxf(0.0, most) * smoothstep(0.3, 3.5, v) + 0.025 * sin(_up_t * 2.6) * float(v > 3.5)
+	else:
+		_up_t = 0.0
+	var k := d.rear_speed
+	_up_v += ((want - _up) * k * k - 2.0 * k * _up_v) * dt
+	_up += _up_v * dt
+	if _up <= 0.0005 and want <= 0.0:
+		_up = 0.0
+		_up_v = 0.0
+	var f := Vector3(-sin(_yaw), 0, -cos(_yaw))
+	var tn := f * cos(_slope) + Vector3.UP * sin(_slope)
+	var up := Vector3.UP * cos(_slope) - f * sin(_slope)
+	var s := sin(_up)
+	var c := 1.0 - cos(_up)
+	_up_at = up * (d.wheel_radius * c + base * 0.5 * s) + tn * (d.wheel_radius * s - base * 0.5 * c)
+	var was := _up_mass
+	_up_mass = _up_at - (tn * s + up * c) * center_of_mass.y
+	_up_go = (_up_mass - was) / dt
 
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if def == null or wheels.is_empty():
@@ -72,11 +117,14 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if down != _fell:
 		_solid(not down)
 	physics_material_override.friction = 0.5 if down else 0.0
-	var pos := st.transform.origin
+	var pos := st.transform.origin - _up_at
 	wet = maxf(0.0, float(water_at.call(pos)) - pos.y) if water_at.is_valid() else 0.0
 	if down:
+		_rear_off()
 		_lie(st, vel, grav, dt)
 		return
+
+	vel -= _up_go   # как поднимается нос — отдельно, езда об этом не знает
 
 	# ── земля под колёсами ──
 	var fh := Vector3(-sin(_yaw), 0, -cos(_yaw))
@@ -140,13 +188,15 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 
 	# куда идёт земля: в прыжке нос заранее ложится под место, куда летим
 	var land := hubs[0] > -INF and hubs[1] > -INF
-	var way := clampf(atan2(hubs[0] - hubs[1], 2.0 * half), -1.0, 1.0) if land else _slope
+	var way := clampf(atan2(hubs[0] - hubs[1], 2.0 * half), -STEEP, STEEP) if land else _slope
 	if air:
 		var fall := clampf(atan2(vel.y, maxf(3.0, absf(vel.dot(fh)))), -0.7, 0.6)
 		way = lerpf(fall, way, 0.5) if land else fall
 		way += -gas * 0.35 * d.air_control * float(not parked)
 	_slope = lerp_angle(_slope, way, 1.0 - exp(-dt * (4.0 if air else 22.0)))
 	_pitch += clampf((way - _pitch) * (1.0 - exp(-dt * (4.0 if air else 13.0))), -5.0 * dt, 5.0 * dt)
+
+	_rear_step(d, vel.dot(fh * cos(_slope) + Vector3.UP * sin(_slope)), dt)
 
 	if sail != 0 and sail_def != null:
 		_sail(st, hubs, vel, fh, g, dt)
@@ -170,7 +220,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		vel += rt * turn * 4.0 * d.air_control * dt
 	else:
 		# насколько держит склон: до предела — уверенно, круче — сползает
-		var most := clampf(atan(d.grip * d.climb * _mu_now), 0.35, 1.15)
+		var most := clampf(atan(d.grip * d.climb * _mu_now), 0.35, STEEP - 0.05)
 		var steep := acos(clampf(nrm.y, 0.0, 1.0))
 		var hold := 1.0 - smoothstep(most, most + 0.15, steep)
 		var gx := -g * sin(_slope)
@@ -242,6 +292,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		want_w = turn * most_w * 0.45
 	elif hand:
 		want_w *= 1.35
+	want_w *= lerpf(1.0, d.rear_turn, clampf(_up / 0.5, 0.0, 1.0))
 	if parked:
 		want_w = 0.0
 	_rate = lerpf(_rate, want_w, 1.0 - exp(-dt * d.steer_speed * (2.5 if not air else 0.8)))
@@ -260,7 +311,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 func _sail(st: PhysicsDirectBodyState3D, hubs: Array[float], vel: Vector3, fh: Vector3, g: float, dt: float) -> void:
 	vel = _sail_vel(vel, fh, g, dt)
 	# земля под колёсами держит, как на ходу
-	var y := st.transform.origin.y
+	var y := st.transform.origin.y - _up_at.y
 	if on_ground > 0 and hubs[0] > -INF and hubs[1] > -INF:
 		vel.y = maxf(vel.y, clampf(((hubs[0] + hubs[1]) * 0.5 - def.wheel_radius - y) * 10.0, -3.0, 4.0))
 	speed = vel.dot(fh)
@@ -280,7 +331,9 @@ func _sail(st: PhysicsDirectBodyState3D, hubs: Array[float], vel: Vector3, fh: V
 	_look(st, hubs, false, 0.0, dt, sail_def.boat_speed if sail == BOAT else def.speed_max / 3.6)
 
 func _set_pose(st: PhysicsDirectBodyState3D, vel: Vector3, dt: float) -> void:
-	var to := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch + maxf(_dip, -0.2)) * Basis(Vector3.BACK, -_lean)
+	vel += _up_go
+	var nose := _pitch + maxf(_dip, -0.2) * (1.0 - clampf(_up / 0.3, 0.0, 1.0)) + _up
+	var to := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, nose) * Basis(Vector3.BACK, -_lean)
 	var turn_q := (to * st.transform.basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if turn_q.w < 0.0:
 		turn_q = -turn_q
@@ -309,6 +362,8 @@ func _lie(st: PhysicsDirectBodyState3D, vel: Vector3, grav: Vector3, dt: float) 
 func _look(st: PhysicsDirectBodyState3D, hubs: Array[float], air: bool, vy: float, dt: float, top: float) -> void:
 	var xf := st.transform
 	var R := def.wheel_radius
+	if _up > 0.06:
+		wheels[0]["on"] = false   # переднее висит: ни пыли, ни следа
 	for i in 2:
 		var w := wheels[i]
 		var c := xf * Vector3(0, R, float(w["z"]) * base * 0.5)

@@ -4,7 +4,10 @@ extends RefCounted
 ## Камень из кубиков по породе RockDef. Им пользуются игра (07f_surface.gd → _surf_rocks) и превью scenes/rock_preview.tscn.
 ## Цвета кубиков: 1 — камень, 2 — слои и пятна, 3 — мох.
 
-static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float) -> VoxGrid:
+const ROOT := Vector2(0.4, 1.5)   # корень не короче и не длиннее, м
+
+## rooted — с корнем под землёй (RockDef.root): в игре камни стоят и на склонах
+static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float, rooted := false) -> VoxGrid:
 	var s := voxel * d.voxel_mul
 	var wdt := rng.randf_range(d.size.x, maxf(d.size.x, d.size.y))
 	var hr := rng.randf_range(d.height_ratio.x, maxf(d.height_ratio.x, d.height_ratio.y))
@@ -16,7 +19,10 @@ static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float) -> VoxGr
 	var lean_k := tan(deg_to_rad(d.lean))
 	var rf := d.roughness if d.style == 0 else 0.6   # запас по краям: у гранёного вершины торчат дальше «радиуса»
 	var vg := VoxGrid.new()
-	vg.setup(R * (1.0 + rf) * (1.0 + d.stretch * 0.5) + spread + sh_max * lean_k + s * 2.0, sh_max + H * 0.3 + s * 2.0, H * d.sink + s * 2.0, s)
+	var root := clampf(H * (1.0 - d.sink) * d.root, ROOT.x, ROOT.y) if rooted and d.root > 0.0 else 0.0
+	# сетка глубже на целое число кубиков: сам камень от корня не меняется
+	var below := H * d.sink + s * 2.0 + ceilf(maxf(0.0, root - H * d.sink) / s) * s
+	vg.setup(R * (1.0 + rf) * (1.0 + d.stretch * 0.5) + spread + sh_max * lean_k + s * 2.0, sh_max + H * 0.3 + s * 2.0, below, s)
 	var nz := FastNoiseLite.new()
 	nz.seed = rng.randi()
 	nz.frequency = d.noise_scale * 0.6
@@ -83,6 +89,9 @@ static func build(d: RockDef, rng: RandomNumberGenerator, voxel: float) -> VoxGr
 		var hgt := R * 2.0 * d.spike_height * rng.randf_range(0.6, 1.0)
 		var tip := base + Vector3(rng.randf_range(-0.2, 0.2) * hgt + hgt * lean_k, hgt, rng.randf_range(-0.2, 0.2) * hgt)
 		vg.line(base - Vector3(0, r.y * 0.4, 0), tip, R * 2.0 * d.spike_width, s * 0.45, 1)
+	if root > 0.0:
+		vg.lip = clampf(H * (1.0 - d.sink) * 0.4, 0.2, 0.6)   # иначе корень тоньше камня, и на склоне тот стоит грибом
+	vg.grow_root(root)
 	# слои и пятна
 	var sy := vg.w * vg.w
 	for q in vg.fill:
