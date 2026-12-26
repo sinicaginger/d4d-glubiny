@@ -13,7 +13,7 @@ extends Resource
 @export_range(5, 500) var rare_one_in := 40                 ## редкий окрас: один из стольких
 
 @export_group("Знакомство")
-@export var key_lure := ";"                                 ## бросить угощение на землю (на русской раскладке — «Ж»)
+@export var key_lure := "["                                 ## бросить угощение на землю (на русской раскладке — «Х»)
 @export var key_album := "'"                                ## альбом существ (на русской раскладке — «Э»)
 @export var treat := "treat"                                 ## лакомство, которое любят все: id из config/materials, варят у костра. Пусто — такого нет
 @export_range(3.0, 40.0, 1.0) var smell := 16.0             ## с какого расстояния чуют угощение, м
