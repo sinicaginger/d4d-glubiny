@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dfo8gnyippebg" path="res://scripts/ui/main_menu.gd" id="2_oa1go"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="3_tbmy8"]
 [ext_resource type="PackedScene" path="res://scenes/ui/help_panel.tscn" id="5_5dd4i"]
+[ext_resource type="PackedScene" path="res://scenes/ui/credits_panel.tscn" id="10_cred"]
 [ext_resource type="Texture2D" uid="uid://ck2bqun4t72p3" path="res://sprites/logo.png" id="5_8ln24"]
 [ext_resource type="Script" uid="uid://dyn1afr2fum1l" path="res://scenes/logo.gd" id="6_rtw2f"]
 [ext_resource type="Texture2D" uid="uid://5yuhl8a4fmul" path="res://sprites/girl.png" id="7_oa1go"]
@@ -112,6 +113,12 @@ custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 text = "Настройки"
 
+[node name="Credits" type="Button" parent="Margin/Column/Buttons" unique_id=871204466]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Кредитс"
+
 [node name="Quit" type="Button" parent="Margin/Column/Buttons" unique_id=1331125085]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
@@ -138,6 +145,14 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="HelpPanel" parent="." unique_id=1877896373 instance=ExtResource("5_5dd4i")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CreditsPanel" parent="." unique_id=1290457713 instance=ExtResource("10_cred")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
