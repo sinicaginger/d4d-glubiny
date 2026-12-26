@@ -328,6 +328,8 @@ func new_world(name: String, opts: Dictionary) -> String:
 		opts["crater"] = _start_crater()
 	if not opts.has("mill"):
 		opts["mill"] = _start_mill()
+	if not opts.has("land"):
+		opts["land"] = _start_land()
 	if not opts.has("biome_start"):
 		opts["biome_start"] = _biome_start()
 	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
@@ -340,10 +342,26 @@ func new_world(name: String, opts: Dictionary) -> String:
 # какие биомы держать подальше от начала игры: id → м (from_start биома). Записывается в мир навсегда
 func _biome_start() -> Dictionary:
 	var out := {}
+	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	if wd != null and not wd.biomes_far:
+		return out
 	for p: String in _list_res("res://config/surface_biomes"):
 		var b := load(p) as SurfaceBiomeDef
 		if b != null and b.from_start > 0.0:
 			out[b.id] = b.from_start
+	return out
+
+# Как лежит земля: эти поля world.tres записываются в мир, когда он создаётся, и дальше берутся из него.
+# Здесь — значения, с которыми стоят миры, созданные до этой записи (26 декабря)
+const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "peak_height": 115.0, "big_hills": 11.0, "home_hills": 9.0,
+	"open_land": 0.45, "cliff_amount": 0.31, "cliff_height": 3.0, "mountain_amount": 0.22, "cliff_free_radius": 44.0, "rock_passes": 5.0}
+
+func _start_land() -> Dictionary:
+	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	var out := {}
+	if wd != null:
+		for k: String in LAND:
+			out[k] = wd.get(k)
 	return out
 
 # долина или возвышение вокруг места старта (0 — обычная земля). Записывается в мир навсегда
@@ -644,6 +662,14 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	wd.crater_now = bool(o.get("crater", false))
 	wd.mill_now = bool(o.get("mill", false))
 	wd.biome_start = o.get("biome_start", {})       # и пустыня в них лежит там же, где лежала
+	var land: Dictionary = o.get("land", {})
+	for k: String in LAND:
+		wd.set(k, land.get(k, LAND[k]))
+	if not wd.fable:
+		wd.peaks = 0
+		wd.peak_snow = 0.0
+		wd.big_hills = 0.0
+	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
 	if o.has("mob_density"):
 		wd.mob_density = float(o["mob_density"])
 	if o.has("mountains"):
