@@ -15,7 +15,7 @@ var _people_t := 0.0
 
 func _intro_on() -> bool:
 	var d := _story()
-	return d != null and d.enabled and d.intro and world_on and surface and story_i == 0 and not CFG.test_on \
+	return d != null and d.enabled and d.intro and world_on and surface and story_i == 0 and not CFG.test_on and not Game.trial() \
 		and not poi_done.has(INTRO_KEY) and not Game.nature_only() and try_biome == null and not _npc_of_role(d.intro_who).is_empty()
 
 # ───── КТО УЖЕ В ДЕРЕВНЕ ─────

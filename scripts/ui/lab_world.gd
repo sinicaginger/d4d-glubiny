@@ -50,6 +50,24 @@ const PAGES := [
 # галочка на странице «★ Что включено»: [подпись, файл, поле]
 # (вместо файла папка — по галочке на каждый файл в ней)
 const SWITCHES := [
+	["Как лежит земля"], ["Большие поляны: сколько", W, "glades"], ["Радиус поляны, м", W, "glade_size"],
+	["Большое поле у старта: в скольких новых мирах (0 — нет, 1 — в каждом)", W, "start_field"],
+	["Луга без скал и гор: доля земли (меньше — теснее, дальше не видно)", W, "open_land"],
+	["Скалы: сколько", W, "cliff_amount"], ["Скалы: высота уступа, м", W, "cliff_height"], ["Горы: сколько", W, "mountain_amount"],
+	["Проходы сквозь скалы, ширина в клетках", W, "rock_passes"], ["Гряда холмов вокруг деревни, высота, м", W, "home_hills"],
+	["Отдельные высокие горы и пологие холмы (без галочки — обычные холмы и скалы)", W, "fable"],
+	["Старт на дне кратера", W, "start_crater"], ["Горы на горизонте", W, "horizon"],
+	["Биомы: где и какие"], ["Пятна пустыни и снегов (меньше число — крупнее пятна)", W, "climate_freq"],
+	["Пустыня и снега далеко от деревни (без галочки — где угодно)", W, "biomes_far"],
+	["", BIOMES, "enabled"],
+	["Как далеко друг от друга"], ["Первый приют от старта, м", "res://config/delivery.tres", "shelter_first"], ["Между приютами, м", "res://config/delivery.tres", "shelter_gap"],
+	["Между полянами монстров, м", "res://config/glades.tres", "gap"], ["Между стаями в полях, м", W, "pack_gap"], ["Между замками, м", "res://config/castles.tres", "gap"],
+	["Между находками, клеток (клетка 2 м)", W, "finds_gap"], ["Вышки и дороги не ближе к деревне, м", W, "clear_home"],
+	["Тихий кусок дороги, м", "res://config/rhythm.tres", "quiet_len"], ["Событие в дороге: через сколько метров, от и до", "res://config/way_events.tres", "every"],
+	["Сколько всего вокруг"], ["Приюты", "res://config/delivery.tres", "shelter_count"], ["Поляны монстров", "res://config/glades.tres", "count"],
+	["Стаи в полях: множитель", W, "mob_density"], ["Существа: на какой доле земли", "res://config/creatures.tres", "density"],
+	["Замки и башни: множитель", "res://config/castles.tres", "many"], ["Находки: множитель всех", W, "finds_density"],
+	["Находки, привалы с костром и загадки: сколько каждых"], ["", "res://config/finds/", "count"],
 	["Время суток"], ["", DAY, "hold_hour"], ["Остановить время", DAY, "hold_time"], ["День сменяет ночь", W, "day_night"],
 	["Погода"], ["Погода меняется", W, "weather_on"],
 	["Небо вдали"], ["Серое небо и дым завода в стороне Сердца (видно, куда идти)", SMOG, "enabled"], ["Под дымом видно очертание завода", SMOG, "factory"],
@@ -69,7 +87,6 @@ const SWITCHES := [
 	["Опасности и добыча"], ["Расти от путешествий, а не от убийств: у боя есть причина (без галочки — опыт за врагов, как раньше)", "res://config/purpose.tres", "enabled"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на полянах с монстрами (по всему миру)", "res://config/glades.tres", "bosses"],
 	["Лагеря врагов", W, "on_camps"], ["Боссы земель (по одному на землю)", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"],
-	["Стаи врагов: множитель", W, "mob_density"],
 	["Кто выходит ночью"], ["Тени", W, "night_shadows"], ["", NIGHT, "enabled"],
 	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"],
 	["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
@@ -83,10 +100,6 @@ const SWITCHES := [
 	["Как двигаться"], ["Сам карабкается на камни и уступы, не выходит — срывается", "res://config/climb.tres", "enabled"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Песчаная доска", "res://config/board.tres", "enabled"], ["Тёплый фонарь: греет и топит лёд", "res://config/warm_lantern.tres", "enabled"], ["Тёплый фонарь сразу (попробовать)", "res://config/warm_lantern.tres", "at_start"], ["Светящиеся палочки", "res://config/glow.tres", "enabled"], ["Прежнее лазание по скалам (когда карабканье выключено)", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
 	["Чудеса"], ["Девять особых вещей, спрятанных в мире", "res://config/wonders.tres", "enabled"], ["", "res://config/wonders/", "enabled"], ["Все чудеса сразу (попробовать)", "res://config/wonders.tres", "start_all"], ["Луч света над чудом", "res://config/wonders.tres", "beam"], ["Жители рассказывают, где искать", "res://config/wonders.tres", "rumors"], ["Вместо колец и сапог «+5» чаще полезное, доля", "res://config/wonders.tres", "fewer_plain"],
-	["Как лежит земля"], ["Отдельные высокие горы и пологие холмы (без галочки — обычные холмы и скалы)", W, "fable"],
-	["Пустыня и снега далеко от деревни (без галочки — где угодно, как раньше)", W, "biomes_far"],
-	["Большое поле у старта: в скольких новых мирах (0 — нет, 1 — в каждом)", W, "start_field"], ["Старт на дне кратера", W, "start_crater"],
-	["Горы на горизонте", W, "horizon"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"],
 	["Сказка вокруг деревни, м", W, "tale_home"],
 	["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Скалы и горы из кубиков (верх с травой — гладкий)", GROUND, "rock_voxels"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
@@ -101,6 +114,7 @@ const SWITCHES := [
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
+	["Главное", ["Как лежит земля", "Биомы: где и какие", "Как далеко друг от друга", "Сколько всего вокруг", "Находки, привалы с костром и загадки: сколько каждых"], []],
 	["Деревня", ["Деревни и люди"], [NAMES_PAGE, "res://config/villagers/", "res://config/mill.tres", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
 	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", GIRL, ANGEL, PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
@@ -113,7 +127,7 @@ const TABS := [
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
-	["Земля", ["Как лежит земля", "Земля"], ["★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
+	["Земля", ["Земля"], ["★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
 		"Мир: Сказочный рельеф", "Мир: Вода", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток", "Погода", "Небо вдали"], ["★ Небо и туман биомов", DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
@@ -155,7 +169,7 @@ const BUILD_PROPS := {
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
-const NEW_WORLD := ["fable", "biomes_far", "size_cells", "world_seed", "start_field", "start_field_size", "from_start", "start_crater", "start_view_high", "start_view_wide", "start_view_home"]
+const NEW_WORLD := ["biomes_far", "size_cells", "world_seed", "start_field", "start_field_size", "from_start", "start_crater", "start_view_high", "start_view_wide", "start_view_home"]
 # уже начатое идёт по-старому, новое — по-новому
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]
@@ -377,7 +391,9 @@ func fill() -> void:
 	if _find != "":
 		_fill_find()
 	elif _topic == 0:
-		_head.text = "Справа — когда подействует. Числа — в списке сверху."
+		_head.text = "Справа — когда подействует. Числа — в списке сверху." if _tab != TABS[0][0] else ""
+		if _tab == TABS[0][0]:
+			_fill_trial()
 		if _tab_topics(_tab).has(1):
 			_rows.add_child(ui._button("Биомы: включить, посмотреть, добавить →", func() -> void: _open(1, "")))
 		var walk := _topics.find_custom(func(x: Array) -> bool: return x[2] == "walk")
@@ -426,6 +442,25 @@ func fill() -> void:
 			_rows.add_child(ui._button("Дать хлам для пробы: банки, доски, гвозди, трубы, кола", func() -> void: _msg.text = g._junk_trial()))
 		_fill_file(t[1], t[2])
 	count()
+
+# «Главное»: построить мир по нынешним ползункам и сразу в нём оказаться
+func _fill_trial() -> void:
+	_rows.add_child(ui._note("Земля меняется только в новых мирах, твои миры не сдвинутся. Расстановка и количество меняются и в этом мире: «Записать и построить». Увидеть всё вместе — пробный мир."))
+	if Game.trial():
+		_rows.add_child(ui._button("← Вернуться в свой мир", func() -> void:
+			g._hero_save()
+			Game.trial_end()))
+	_rows.add_child(ui._button("Построить пробный мир с этими настройками", func() -> void:
+		var no: String = "Сначала вернись с пробы биома." if g.try_biome != null else g._try_no()
+		if no != "":
+			_msg.text = no
+			return
+		_msg.text = "Строю пробный мир, около минуты."
+		await _paint()
+		for path: String in await write(false, false):
+			Game.reread(path)
+		g._hero_save()
+		Game.trial_start()))
 
 # ползунок «который час»: небо меняется сразу. Время остановлено — час ещё и ждёт записи в day_cycle.tres (hold_hour)
 func _clock() -> Control:
@@ -1174,7 +1209,7 @@ func when(path: String, p: Dictionary) -> String:
 			if String(p["top"]).begins_with(c):
 				return "cave"
 		return "live"
-	if path == W and NEW_WORLD.has(nm):
+	if path == W and (NEW_WORLD.has(nm) or Game.LAND.has(nm)):
 		return "world"
 	if path == PROLOGUE or path == ANGEL and p["top"] != "Статуя в поле" and nm != "voxel":
 		return "world"
@@ -1514,7 +1549,8 @@ func _cliff_pick(v: Variant, f: Callable) -> Control:
 
 # ───── запись ─────
 
-func write(build: bool) -> void:
+# вернуть записанные файлы; apply = false — игра их пока не берёт (сейчас откроется другой мир)
+func write(build: bool, apply := true) -> Array:
 	var before := {}
 	var bad: Array[String] = []
 	var n := 0
@@ -1530,6 +1566,8 @@ func write(build: bool) -> void:
 		n += (pend[path] as Dictionary).size()
 		pend.erase(path)
 	_undo_push(before)
+	if not apply:
+		return before.keys()
 	await _apply(before.keys(), build)
 	fill()
 	if not bad.is_empty():
@@ -1538,6 +1576,7 @@ func write(build: bool) -> void:
 		_msg.text = "Записано: %d. Не забудь закоммитить." % n
 	elif build:
 		_msg.text = "Мир построен за %d с." % ceili(g.hot_secs)
+	return before.keys()
 
 # файлы на диске новые: пусть игра их возьмёт
 func _apply(paths: Array, build: bool) -> void:
