@@ -2000,6 +2000,7 @@ func _update_orbs(delta: float) -> void:
 	var n := int(S.get("orbs", 0))
 	while orb_nodes.size() < n:
 		var s := _sprite3d(_relic_tex("orbs"), 0.03, 0.0)
+		_item_look(s, _relic_tex("orbs"), _relic_icon("orbs"))
 		s.shaded = false
 		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		add_child(s)

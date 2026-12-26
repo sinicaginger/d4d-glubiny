@@ -207,7 +207,7 @@ func _draw_held(s: Vector2) -> void:
 		var up := 1.0 if blocking else 0.0
 		var sp := ((_rig("shield_pos", Vector3(-0.34, -0.28, -0.38)) as Vector3).lerp(_rig("shield_block_pos", Vector3(-0.18, -0.14, -0.32)), up) + Vector3(bob_x * 0.6, bob_y * 0.6, 0.0)) * fk
 		_hand_shield.visible = stex != null
-		_hand_shield.texture = stex
+		_item_look(_hand_shield, stex, _item_icon(sh))
 		_hand_shield.position = sp
 		_hand_shield.rotation = Vector3(0.0, 0.0, lerpf(0.25, 0.0, up))
 		_hand_shield.scale = Vector3.ONE * sc * (1.0 + up * 0.35)
@@ -247,7 +247,7 @@ func _draw_held(s: Vector2) -> void:
 
 	_hand_weapon.visible = true
 	_hand_weapon.flip_h = true
-	_hand_weapon.texture = tex
+	_item_look(_hand_weapon, tex, _item_icon(w))
 	_hand_weapon.position = (base_pos + off) * fk
 	_hand_weapon.rotation = Vector3(0.0, 0.0, ang)
 	_hand_weapon.scale = Vector3.ONE * sc

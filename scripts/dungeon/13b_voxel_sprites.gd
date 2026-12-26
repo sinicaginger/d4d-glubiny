@@ -7,6 +7,7 @@ extends "res://scripts/dungeon/13_hud.gd"
 #   1 «Объёмные спрайты»   — каждый пиксель — кубик толщиной voxel_sprite_depth (как предметы в руках в Minecraft);
 #   2 «Воксельные модели»  — настоящая объёмная фигура: своя модель models/<имя картинки>.vox (MagicaVoxel),
 #                            а если её нет — фигура «надувается» из картинки: в середине толще, к краям тоньше.
+# Вещи (на земле, на алтаре, в руках от первого лица) в вариантах 1 и 2 — та же модель, что на их иконке (05b_icons.gd → _item_look).
 # Сам Sprite3D остаётся (вспышки, анимации, смерть работают с ним), его делаем невидимым (transparency = 1),
 # а сетка из кубиков — его дочерний узел: берёт картинку, цвет (modulate) и видимость спрайта.
 # Враги поворачиваются к игроку, вещи на полу крутятся, в варианте 2 бочки и сундуки стоят как поставлены.
@@ -48,10 +49,12 @@ func _vs_material(lit: bool) -> ShaderMaterial:
 shader_type spatial;
 render_mode depth_prepass_alpha, cull_back%s;
 instance uniform vec4 mod = vec4(1.0);
+instance uniform float glow = 0.0;   // светятся только светлые кубики (фонарь, палочка)
 void fragment() {
 	vec3 c = COLOR.rgb;
 	ALBEDO = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045))) * mod.rgb;
 	ALPHA = clamp(mod.a, 0.0, 1.0);
+	EMISSION = ALBEDO * glow * smoothstep(0.7, 0.95, max(c.r, max(c.g, c.b)));
 	ROUGHNESS = 0.9;
 }
 """ % ("" if lit else ", unshaded")
@@ -353,18 +356,23 @@ func _vs_update() -> void:
 				continue
 		var tex := s.texture
 		var sid := s.get_instance_id()
+		var body := IconVox.body(tex)   # вещь с иконкой из кубиков: та же модель
 		var key := "%s|%d" % [tex.get_rid().get_id() if tex != null else 0, int(s.flip_h)]
 		if not _vs_tex.has(sid) or _vs_tex[sid] != key:
 			_vs_tex[sid] = key
-			mi.mesh = _vs_mesh(tex, mode, s.flip_h, hand) if tex != null else null
+			mi.mesh = body.mesh if body != null else _vs_mesh(tex, mode, s.flip_h, hand) if tex != null else null
 			mi.material_override = _vs_material(s.shaded)
 		mi.set_instance_shader_parameter("mod", s.modulate)
 		var sc := s.pixel_size
+		var fit := Transform3D.IDENTITY
+		if body != null:
+			fit = body.pose(IconVox.def().lean * (-1.0 if s.flip_h else 1.0))
+			sc = float(s.get_meta("vox_m", 0.45))
 		var gb := s.global_basis
 		var pos := s.global_position + gb * Vector3(s.offset.x, s.offset.y, 0.0) * sc
 		if hand:
 			# в руке — как спрайт, но чуть боком, чтобы было видно толщину
-			mi.global_transform = Transform3D(gb * Basis(Vector3.UP, -0.45 if s.flip_h else 0.45) * Basis.from_scale(Vector3.ONE * sc), pos)
+			mi.global_transform = Transform3D(gb * Basis(Vector3.UP, -0.45 if s.flip_h else 0.45) * Basis.from_scale(Vector3.ONE * sc), pos) * fit
 			continue
 		var to := cp - s.global_position
 		var yaw := atan2(to.x, to.z)
@@ -385,7 +393,7 @@ func _vs_update() -> void:
 			# наклон к камере: смотришь сверху — модель поворачивается лицом вверх
 			var pitch := atan2(to.y, Vector2(to.x, to.z).length()) * CFG.sprite_tilt_amount
 			bs = bs * Basis(Vector3.RIGHT, -pitch)
-		mi.global_transform = Transform3D(bs.scaled(gb.get_scale() * sc), pos)
+		mi.global_transform = Transform3D(bs.scaled(gb.get_scale() * sc), pos) * fit
 	if all:
 		_vs_n = _vs_list.size()
 

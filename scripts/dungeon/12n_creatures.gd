@@ -629,6 +629,7 @@ func _cr_lure() -> void:
 	_mat_take(food, 1)
 	_recalc()
 	var s := _sprite3d(_item_tex(_mat_item(food)), 0.03, 0.25)
+	_item_look(s, s.texture, _item_icon(_mat_item(food)))
 	_cr_root.add_child(s)
 	s.position = p + Vector3(0, 0.25, 0)
 	_cr_baits.append({"pos": p, "mat": food, "node": s, "t": 45.0})
