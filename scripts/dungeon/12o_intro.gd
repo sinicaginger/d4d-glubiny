@@ -165,6 +165,7 @@ func _intro_talk() -> void:
 	if _lie != "":
 		pages.append_array(d.intro_wake)
 	_lie_n = pages.size()
+	pages.append_array(_intro_around())
 	pages.append_array(d.intro_says)
 	if _box_due() and not _box_find().is_empty() and not _box_carried():
 		pages.append_array(d.intro_box)
@@ -592,6 +593,10 @@ func _lie_start() -> void:
 			on.move_child(_lie_cover, talk_ui.get_index())   # поверх игры и полосок, но под словами
 	_lie_show()
 	_intro_before()
+
+# что рядом с лежащим героем: одна реплика после окликов (12p_angel.gd — статуя)
+func _intro_around() -> Array[String]:
+	return []
 
 # МЕСТО ДЛЯ ПРОЛОГА: всё, что показывают до встречи в поле. Экран уже чёрный, герой лежит; закончилось — позвать _wake_scene()
 func _intro_before() -> void:

@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="AngelDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/angel_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+lines = Array[String](["Не бойся. Это сон.", "Раньше эта земля звалась Полями Грёз.", "Потом пришли чужие и поставили вышки.", "Под вышками люди разучились радоваться.", "Ты тоже оттуда. Тебе удалось сбежать.", "Рядом есть деревня, до неё вышки пока не достают. Иди туда.", "Пора просыпаться. Тебя уже нашли."])
