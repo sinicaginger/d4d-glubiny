@@ -2,10 +2,10 @@ class_name WorldCache
 # ГОТОВЫЙ МИР НА ДИСКЕ: рельеф, места пещер и дороги, посчитанные при первом входе, лежат в user://world_cache/<мир>.bin.
 # В следующий раз они читаются оттуда, а не считаются заново (кто зовёт — _stage в 07f_surface.gd).
 # Файл не сохранение: его можно удалить, мир посчитается снова и выйдет тем же.
-# key — отпечаток всего, от чего зависит счёт; не совпал — файла как будто нет
+# Годится ли он ещё, решает _stage_fetch по отпечаткам этапов (build_print.gd)
 
 const DIR := "user://world_cache"
-const VERSION := 1      # поменялся вид самого файла — прибавить единицу
+const VERSION := 2      # поменялся вид самого файла — прибавить единицу
 const KEEP := 4         # для скольких миров хранить: большой мир занимает десятки мегабайт
 const BLOCK := 1024     # байт: такими кусками хранится, что изменилось в большой карте
 
@@ -24,13 +24,13 @@ static func wait() -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 
-## что лежит для этого мира; {} — ничего или посчитано по другим настройкам
-static func read(slot: String, key: String) -> Dictionary:
+## что лежит для этого мира; {} — ничего
+static func read(slot: String) -> Dictionary:
 	wait()
 	if not FileAccess.file_exists(path_of(slot)):
 		return {}
 	var f := FileAccess.open_compressed(path_of(slot), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
-	if f == null or f.get_32() != VERSION or f.get_pascal_string() != key:
+	if f == null or f.get_32() != VERSION:
 		return {}
 	var v: Variant = f.get_var()
 	# последнее слово дописывается в самом конце: нет его — файл оборван
@@ -39,18 +39,17 @@ static func read(slot: String, key: String) -> Dictionary:
 	return v
 
 ## записать в фоне. data больше никто не должен менять
-static func write(slot: String, key: String, data: Dictionary) -> void:
+static func write(slot: String, data: Dictionary) -> void:
 	wait()
-	_task = WorkerThreadPool.add_task(_write.bind(slot, key, data), false, "world_cache")
+	_task = WorkerThreadPool.add_task(_write.bind(slot, data), false, "world_cache")
 
-static func _write(slot: String, key: String, data: Dictionary) -> void:
+static func _write(slot: String, data: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var tmp := path_of(slot) + ".tmp"
 	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if f == null:
 		return
 	f.store_32(VERSION)
-	f.store_pascal_string(key)
 	data["roads"]["surf_hm"] = diff(data["land"]["surf_hm"], data["roads"]["surf_hm"])
 	f.store_var(data)
 	f.store_pascal_string("end")
