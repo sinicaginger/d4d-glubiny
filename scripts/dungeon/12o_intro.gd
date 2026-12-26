@@ -23,6 +23,10 @@ func _intro_on() -> bool:
 func _surf_car_spawn() -> void:
 	super()
 	_guide = {}
+	_intro_after()
+
+# и после постройки мира, и после возрождения без неё (12p_wake.gd)
+func _intro_after() -> void:
 	_lie_end()
 	_tell_n = {}
 	_rope_at = Vector2i(-2, -2)

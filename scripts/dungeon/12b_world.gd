@@ -377,6 +377,16 @@ func _world_shrine(it: Dictionary) -> void:
 # Тоннель в скале: чем глубже, тем темнее экран; в полной темноте — спуск в пещеру, после — плавно светлеет.
 var cave_fade: ColorRect
 
+func _cave_fade_make() -> void:
+	if cave_fade != null:
+		return
+	cave_fade = ColorRect.new()
+	cave_fade.color = Color(0, 0, 0, 0)
+	cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(cave_fade)
+	fx_layer.move_child(cave_fade, 0)
+
 func _cave_tunnel_tick(delta: float) -> void:
 	var dark := 0.0
 	var go: Dictionary = {}
@@ -396,13 +406,7 @@ func _cave_tunnel_tick(delta: float) -> void:
 		dark = white
 	if cave_fade == null and dark <= 0.0:
 		return
-	if cave_fade == null:
-		cave_fade = ColorRect.new()
-		cave_fade.color = Color(0, 0, 0, 0)
-		cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fx_layer.add_child(cave_fade)
-		fx_layer.move_child(cave_fade, 0)
+	_cave_fade_make()
 	var a := cave_fade.color.a
 	if dark > 0.0:
 		var c0 := Color.WHITE if white > 0.0 else Color.BLACK   # в пещеру — в черноту, наружу — в белый свет
@@ -554,6 +558,10 @@ func _back_to_surface() -> void:
 	_quest_hud()
 	_hero_save()
 
+# после смерти. Погибшему в надмире мир заново не строят — 12p_wake.gd
+func _wake_up() -> void:
+	_back_to_surface()
+
 # вместо экрана конца забега: победа — наверх с отметкой, смерть — мягкая (таверна, потеря части золота)
 func _world_end_run(won: bool) -> bool:
 	if not world_on:
@@ -588,7 +596,7 @@ func _world_end_run(won: bool) -> bool:
 	stamina = MAX_STAMINA
 	cave_from = Vector2i(-1, -1)
 	var who := last_hit_by if last_hit_by != "" else "что-то"
-	_back_to_surface()
+	_wake_up()
 	var at_tent := _tent_wake()
 	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else "Тебя убил: %s. Очнулась в таверне.") % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost > 0 or bag > 0:
