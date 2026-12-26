@@ -5,11 +5,12 @@ extends "res://scripts/dungeon/12n2_friends.gd"
 # Физика только для вида: на машину друзья не давят и ничего не весят. Кого выбросило на ухабе, тот кувыркается, догоняет и запрыгивает обратно.
 # Такты и кадры: машину рисуют плавно между тактами физики, поэтому друзья качаются по времени кадра (_fr_dt), а скорость машины
 # берётся у самой физики. Перепутать — и всех дёргает.
-# Позу и лапки делает CreatureLook.sit(). Настройки — config/creatures.tres → «Друзья едут с тобой».
+# Позу делает CreatureLook.sit(). Настройки — config/creatures.tres → «Друзья едут с тобой».
 
 const FR_HOP := 0.45        # прыжок на место, с
 const FR_FAR := 14.0        # кто дальше — просто оказывается на месте
 const FR_STEP := 1.0 / 60.0
+const FR_BACK := 0.13        # от таза героя до его спины, м: к ней прижат нижний в башне
 const FR_PILE := 0.86       # башня: на сколько радиусов выше сидит следующий (мягкие, чуть вминаются)
 
 var _fr_v := Vector3.ZERO   # скорость того, на чём едем
@@ -66,12 +67,21 @@ func _fr_room() -> Dictionary:
 	var hips := mx.affine_inverse() * (r["hips"] as Vector3) if not r.is_empty() else Vector3(0, 1.2, 0.05)
 	return {"xf": mx, "v": player.velocity, "hero": [hips, hips + Vector3(0, 0.75, 0)], "back": hips.y}
 
+func _ur_near() -> Array:
+	var out := super()
+	if _fr_board():
+		for f: Dictionary in _fr:
+			if float(f.get("sit", 0.0)) >= 1.0:
+				var b: Dictionary = f["ball"]
+				out.append([b["p"], maxf(b["r"], float(b["wide"]) * 0.9)])
+	return out
+
 # тело друга в куче: шар радиуса r. p, v — где и куда, turn, spin — как повёрнут и крутится, flat, bob — сплющило и пружинит
 func _fr_ball(f: Dictionary) -> Dictionary:
 	var lk: CreatureLook = f["node"]
 	var k := lk.ride_scale(_crd().ride_size, _crd().ride_big)
 	var h := absi(hash(f["id"]))
-	return {"k": k, "r": lk.ball() * k, "mid": lk.ball_mid() * k, "p": Vector3.ZERO, "v": Vector3.ZERO, "p0": Vector3.ZERO, "turn0": Quaternion.IDENTITY, "lean": Vector3.ZERO, "sway": Vector3.ZERO, "turn": Quaternion.IDENTITY, "spin": Vector3.ZERO, "flat": 0.0, "bob": 0.0, "flat0": 0.0, "hop": 0.0, "vy": 0.0,
+	return {"k": k, "r": lk.ball() * k, "mid": lk.ball_mid() * k, "low": lk.seated()["low"] * k, "front": lk.seated()["front"] * k, "back": lk.seated()["back"] * k, "wide": lk.seated()["wide"] * k, "p": Vector3.ZERO, "v": Vector3.ZERO, "p0": Vector3.ZERO, "turn0": Quaternion.IDENTITY, "lean": Vector3.ZERO, "sway": Vector3.ZERO, "turn": Quaternion.IDENTITY, "spin": Vector3.ZERO, "flat": 0.0, "bob": 0.0, "flat0": 0.0, "hop": 0.0, "vy": 0.0,
 		"yaw": lerpf(-1.3, 1.3, float(h % 97) / 96.0), "tilt": lerpf(0.25, 0.95, float(h / 97 % 89) / 88.0), "to": TAU * float(h / 9973 % 83) / 83.0, "off": Vector3(float(h / 7 % 61) / 60.0 - 0.5, 0, float(h / 11 % 67) / 66.0 - 0.5)}
 
 # куда каждого тянет: он держится. i — какой по счёту, prev — кто уже сел
@@ -90,7 +100,7 @@ func _fr_home(b: Dictionary, i: int, room: Dictionary, prev: Array) -> void:
 		return
 	b["grip"] = 0.0
 	b["rest"] = Quaternion(Vector3.UP, 0.0 if i == 0 else float(b["yaw"]) * 0.45)
-	b["home"] = Vector3(0, float(room["back"]) + r * 0.85, (room["hero"][0] as Vector3).z + 0.18 + r * 0.85) if i == 0 else (prev[i - 1]["home"] as Vector3) + Vector3(0, (float(prev[i - 1]["r"]) + r) * FR_PILE, 0)
+	b["home"] = Vector3(0, float(room["back"]) + float(b["low"]), (room["hero"][0] as Vector3).z + FR_BACK + float(b["front"])) if i == 0 else (prev[i - 1]["home"] as Vector3) + Vector3(0, (float(prev[i - 1]["r"]) + r) * FR_PILE, 0)
 
 # Башня: каждый стоит на том, кто под ним. lean — куда он наклонён, в мире (y не нужен), sway — как быстро.
 # Нижнего клонит вместе с седлом, верхних — вслед за нижними, с опозданием; разгон, торможение и поворот толкают вершину сильнее
@@ -343,7 +353,7 @@ func _fr_ride(delta: float) -> void:
 		# на героя поглядывает, в повороте смотрит туда же
 		var t := fmod(_t + float(i) * 3.7, 11.0)
 		lk.look_yaw = clampf(-float(b["yaw"]), -0.9, 0.9) if t < 5.0 else clampf(-_fr_push.x * 0.08, -0.7, 0.7)
-		lk.sit(delta, u, tower, Vector3.ZERO, _fr_grab(on, i, room) if u >= 1.0 else [], b["flat"])
+		lk.sit(delta, u, tower, Vector3.ZERO, b["flat"])
 	var head: float = (room["hero"][1] as Vector3).y + 0.1
 	var ek := 1.0 - exp(-3.0 * delta)
 	_fr_up = lerpf(_fr_up, clampf(top - head, 0.0, 2.5) * (0.35 if tower else 1.0), ek)
@@ -373,44 +383,6 @@ func _fr_above(b: Dictionary, bs: Array) -> Vector3:
 				h.y = maxf(h.y, q.y + (float(c["r"]) + float(b["r"])) * 0.9)
 	return h
 
-# за что держится: первый за спиной — за пояс героя, остальные — за ближайшего соседа. Две точки в мире
-func _fr_grab(on: Array, i: int, room: Dictionary) -> Array:
-	var xf: Transform3D = room["xf"]
-	var b: Dictionary = on[i]["ball"]
-	var p: Vector3 = b["p"]
-	if room.has("bed") and i == 0:
-		return []
-	if i == 0:
-		var h: Vector3 = room["hero"][0]
-		var y := h.y + (0.5 if float(room["back"]) > h.y + 0.05 else 0.22)
-		return [xf * Vector3(-0.16, y, h.z - 0.02), xf * Vector3(0.16, y, h.z - 0.02)]
-	if not room.has("bed"):      # верхом на том, кто ниже
-		var c: Dictionary = on[i - 1]["ball"]
-		var hug := Basis(b["turn"] as Quaternion)
-		var low := (c["p"] as Vector3) + hug.y * float(c["r"]) * 0.35 - hug.z * float(c["r"]) * 0.45
-		return [xf * (low - hug.x * float(c["r"]) * 0.75), xf * (low + hug.x * float(c["r"]) * 0.75)] if float(on[i - 1]["sit"]) >= 1.0 else []
-	var best := {}
-	var who := ""
-	var bd := 99.0
-	for j in on.size():
-		if j == i or float(on[j]["sit"]) < 1.0:
-			continue
-		var c: Dictionary = on[j]["ball"]
-		var far := ((c["p"] as Vector3) - p).length() - float(c["r"])
-		if on[j]["id"] == b.get("hug", ""):
-			far -= 0.25     # не перехватывает без нужды
-		if far < bd:
-			bd = far
-			best = c
-			who = on[j]["id"]
-	if best.is_empty():
-		return []
-	b["hug"] = who
-	var to := (best["p"] as Vector3) - p
-	var across := Basis(b["turn"] as Quaternion).x * float(best["r"]) * 0.5
-	var at := (best["p"] as Vector3) - to.normalized() * float(best["r"]) * 0.75
-	return [xf * (at - across), xf * (at + across)]
-
 # сильно тряхнуло — верхний вылетает; перевернулись — вылетают все
 func _fr_spill(on: Array, xf: Transform3D, delta: float) -> void:
 	_fr_lost -= delta
@@ -439,7 +411,6 @@ func _fr_throw(f: Dictionary, xf: Transform3D) -> void:
 	f["at"] = xf * (b["p"] as Vector3)
 	f["spd"] = _fr_v * 0.75 + xf.basis * ((b["v"] as Vector3) + Vector3(signf((b["p"] as Vector3).x) * 1.5, 0, 0.5)) + Vector3(0, 3.0, 0)
 	f["rot"] = Quaternion(xf.basis) * (b["turn"] as Quaternion)
-	(f["node"] as CreatureLook).stand()
 	_cr_cry(f["def"], f["at"], -4.0, 1.35)
 
 # кувыркается по земле, встаёт и бежит догонять
@@ -473,13 +444,12 @@ func _fr_roll(f: Dictionary, delta: float) -> void:
 	f["rot"] = turn
 	var bs := Basis(turn)
 	lk.global_transform = Transform3D(bs.scaled_local(Vector3.ONE * float(b["k"])), q - bs * (b["mid"] as Vector3))
-	lk.sit(delta, 1.0, false, Vector3.ZERO, [], 0.0)
+	lk.sit(delta, 1.0, false, Vector3.ZERO)
 	if done and q.y < fl + 0.05:
 		f.erase("roll")
 		f["back"] = 0.0
 		f["stuck"] = 0.0
 		f["vel"] = flat
-		lk.stand()
 		lk.transform = Transform3D(Basis(Vector3.UP, atan2(-flat.x, -flat.z)), q - Vector3(0, r * 0.9, 0))
 
 # приехали: спрыгивает на землю и бежит дальше сам. true — ещё в прыжке
@@ -499,7 +469,6 @@ func _fr_leave(f: Dictionary, i: int, delta: float) -> bool:
 		var p := _fr_spot(i)
 		f["to"] = _fr_floor(p if _fr_can(p) else player.global_position)
 		f["stuck"] = 0.0
-		lk.stand()
 		_fr_at = Vector3.ZERO
 		_fr_v = Vector3.ZERO
 	if not f.has("out"):
