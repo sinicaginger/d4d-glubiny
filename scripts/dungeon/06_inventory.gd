@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/05_items.gd"
+extends "res://scripts/dungeon/05b_icons.gd"
 # ГЛУБИНЫ · подземелье · инвентарь как в Minecraft, торговец
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -93,14 +93,17 @@ func _held_back() -> void:
 func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	var ic: TextureRect = w["ic"]
 	var lb: Label = w["lb"]
-	var tex := _item_tex(it)
+	var tex := _item_icon(it)
 	var cnt := str(int(it["count"])) if (not it.is_empty() and it.has("count") and int(it["count"]) > 1) else ""
 	# хотбар зовёт это каждый кадр: та же вещь в той же ячейке — рамку заново не делаем
 	var now := [tex, cnt, sel, int(it.get("rarity", 0))]
 	if w.get("was") == now:
 		return
 	w["was"] = now
-	ic.texture = tex
+	IconVox.put(ic, tex)
+	var pad := 2.0 if tex != null and tex.has_meta("vox_icon") else 5.0   # у иконки из кубиков поля уже внутри картинки
+	ic.position = Vector2(pad, pad)
+	ic.size = (w["p"] as Control).size - Vector2(pad, pad) * 2.0
 	lb.text = cnt
 	var p: Panel = w["p"]
 	var st := _slot_style(sel)
@@ -176,8 +179,7 @@ func _refresh_inv() -> void:
 		c.queue_free()
 	for id: String in relics:
 		var tr := TextureRect.new()
-		tr.texture = _relic_tex(id)
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		IconVox.put(tr, _relic_icon(id))
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.custom_minimum_size = Vector2(30, 30)
 		tr.tooltip_text = "%s — %s" % [RELICS[id][0], RELICS[id][1]]
@@ -187,7 +189,7 @@ func _refresh_inv() -> void:
 		inv_hint.text = "Клик по товару — купить. ПКМ по своей вещи — продать за полцены. Tab/Esc — закрыть."
 	else:
 		inv_hint.text = "ЛКМ — взять/положить · Shift+ЛКМ — переложить · ПКМ — надеть/выпить · за окно — выбросить · окна тянутся за заголовок · Tab — закрыть"
-	held_icon.texture = _item_tex(held)
+	IconVox.put(held_icon, _item_icon(held))
 	held_icon.visible = not held.is_empty()
 
 func _slot_hover(kind: String, key: Variant) -> void:

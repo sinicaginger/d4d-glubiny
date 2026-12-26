@@ -3363,7 +3363,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3381,12 +3381,15 @@ func _hot_live() -> void:
 				_water_look()
 			elif pth == "res://config/fire.tres":
 				_fire_look()
+			elif pth == "res://config/icons.tres":
+				call("_icons_hot", true)
 			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
 				_sg_textures()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
 		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
 			set("_wx_list", [])   # новая погода
 		_hot_live_mt[pth] = m
+	call("_icons_hot", false)
 
 func _surf_hot(delta: float, force := false) -> void:
 	if not surface or not OS.has_feature("editor"):

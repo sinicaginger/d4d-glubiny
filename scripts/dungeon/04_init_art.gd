@@ -253,6 +253,15 @@ func _init_hud() -> void:
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	overlay.draw.connect(_draw_overlay)
 	hud_layer.add_child(overlay)
+	_relic_cv = Control.new()
+	_relic_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_relic_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_relic_cv.draw.connect(func() -> void:
+		if not _relic_pics.is_empty():
+			_relic_cv.texture_filter = IconVox.filter(_relic_pics[0][0])
+		for r: Array in _relic_pics:
+			_relic_cv.draw_texture_rect(r[0], r[1], false))
+	overlay.add_child(_relic_cv)
 	for i in HOTBAR:
 		var s := _mk_slot(overlay, Vector2.ZERO, 50.0, false)
 		if not CFG.ui_glass_hud:
