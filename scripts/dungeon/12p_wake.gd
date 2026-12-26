@@ -131,6 +131,9 @@ func _wk_reset() -> void:
 	webs.clear()
 	_wk_mobs_back()
 	_wk_things_back()
+	if not _guide.is_empty():
+		_guide_home()   # проводник не ждёт на полпути: он уже в деревне, и ящик почтальона у почты (12o_intro.gd)
+	_intro_after()
 	_ways_after()   # груз, стража и тихая дорога (12i_shelters.gd)
 	if cargo.is_empty():   # без груза стаи населённых полян не прячутся (так же, как после постройки)
 		for q: Vector2i in _packs:
@@ -396,6 +399,8 @@ func _st_take() -> void:
 	_st_drop()
 	_surf_wait_all()
 	_cr_meet_end()
+	if not _guide.is_empty():
+		_guide_home()
 	for n: Variant in [_fr_root, _cr_root]:   # друзья идут с героем, дикие существа расселятся заново
 		if is_instance_valid(n):
 			(n as Node).free()
