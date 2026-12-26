@@ -1,0 +1,31 @@
+name: rec
+on: {push: {branches: [claude/project-thread-9j25gc]}}
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: convert
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string
+          for p in PresetHighestQuality PresetHEVCHighestQuality; do
+            echo "== $p"; time taskpolicy -b avconvert --source .github/t.mov --output /tmp/$p.mp4 --preset $p --replace || true
+            ls -l /tmp/$p.mp4; mdls /tmp/$p.mp4 | grep -i "codec\|pixel\|dura" || true
+          done
+      - name: godot
+        run: |
+          curl -sSL -o g.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_macos.universal.zip
+          unzip -q g.zip -d /tmp/g; G=/tmp/g/Godot.app/Contents/MacOS/Godot; rm g.zip
+          $G --headless --import > /tmp/imp.log 2>&1 || true; grep -a "SCRIPT ERR" /tmp/imp.log | head || true
+          ($G --resolution 1280x720 --script $PWD/.github/rec_test.gd > /tmp/run.log 2>&1 & P=$!; sleep 60; kill $P 2>/dev/null) || true
+          head -c 6000 /tmp/run.log; ls -la ~/Movies/Dreamfields || true
+      - name: look
+        if: always()
+        run: |
+          brew install ffmpeg > /dev/null 2>&1 || true
+          mkdir -p out; cp /tmp/*.mp4 ~/Movies/Dreamfields/* /tmp/screen.png /tmp/run.log out/ || true
+          for f in out/*.mp4 out/*.mov; do echo "== $f"; ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames,color_range,color_space,avg_frame_rate:format=duration,size -of compact "$f"; ffmpeg -v error -y -ss 2 -i "$f" -frames:v 1 "$f.png" && ffmpeg -v error -i "$f.png" -vf "crop=600:1:0:50,scale=6:1:flags=area" -f rawvideo -pix_fmt rgb24 - | xxd -c 18; done || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: out, path: out}
