@@ -117,7 +117,7 @@ prototypes/              старые прототипы (roguelike, runner, suc
 | `12f_car.gd` | **машина и мотоцикл**: сесть и выйти, руль, таран, камера, звук (`config/car.tres`, `config/moto.tres`; физика машины — `scripts/car/car_body.gd`, езда мотоцикла — `moto_body.gd`, вид — `car_look.gd`, `moto_look.gd`) |
 | `12f2_umbrella_ride.gd` | **зонтик на машине и мотоцикле**: спуск с обрыва и мотор в воде (`config/umbrella_ride.tres`; само движение — `_sail_vel` в `car_body.gd`) |
 | `12f_fuel.gd` | **бензин**: расход, канистра, полоска бака, расстановка заправок (`config/fuel.tres`; вид заправки — `scripts/car/station_look.gd`) |
-| `12g_delivery.gd` | **доставка**: почта в деревнях, груз на спине и в машине, вес и порча, путь на карте, награды (`config/delivery.tres`, грузы — `config/cargo`) |
+| `12g_delivery.gd` | **доставка**: почта в деревнях (домик в пне — `scripts/common/post_house.gd`; вид, сова, свет и своя модель — `delivery.tres` → «Почта: вид»), груз на спине и в машине, вес и порча, путь на карте, награды (`config/delivery.tres`, грузы — `config/cargo`) |
 | `12i_shelters.gd` | **приюты** между деревнями (`config/shelters`) и места в стороне от дороги: оброненные посылки, находки с галочкой `by_way` |
 | `12j_oil.gd` | **мазутные озёра и очиститель**: расстановка, насос и вентиль, струя, огонь, кто вылезает (`config/oil_lakes`, `config/cleaner.tres`) |
 | `12k_roadside.gd` | **конусы и старые автоматы** у дорог (`config/roadside.tres`, `config/vending`; вид — `scripts/car/cone_look.gd`, `vending_look.gd`) |

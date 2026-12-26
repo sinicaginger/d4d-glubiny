@@ -372,7 +372,7 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	e["node"] = root
 	e["lvl"] = fl
 	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
-		var dl := _land_level(_cell_of(pos))   # поле: уровень по месту (дальше от дома — сильнее)
+		var dl := mini(_land_level(_cell_of(pos)), _wild_cap(pos))   # поле: уровень по месту (дальше от дома — сильнее)
 		if dl > fl:
 			e["lvl"] = dl
 			var k := _ehp_k(dl) / _ehp_k(fl)
