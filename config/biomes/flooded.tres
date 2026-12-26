@@ -14,5 +14,5 @@ glow_color = Color(0.4, 0.8, 1, 1)
 liquid_color = Color(0.15, 0.4, 0.75, 1)
 mobs = Array[String](["drowned", "drowned", "ghost", "ghost", "skeleton", "archer", "slime", "bat", "bloater", "bloater", "guard"])
 boss = "sorrow"
-boss_title = "Тоска Глубины"
+boss_title = "Талассия, Тоска Глубины"
 boss_hp = 240.0

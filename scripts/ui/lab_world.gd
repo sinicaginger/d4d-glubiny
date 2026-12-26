@@ -112,6 +112,7 @@ const NAMES := [
 	["Приюты"], ["res://config/shelters/", "title", "Приют"], ["res://config/shelters/", "keeper", "Кто там живёт"],
 	["Захваченные места"], ["res://config/captured/", "title", "Пока захвачено"], ["res://config/captured/", "free_title", "Когда свободно"],
 	["Поляны монстров"], ["res://config/glades/", "title", "Поляна"],
+	["Боссы"], ["res://config/zones/", "boss_title", "Хозяин земли"], ["res://config/glades/", "boss_title", "Хозяин поляны"], ["res://config/biomes/", "boss_title", "Хозяин пещеры"],
 	["Озёра"], ["res://config/oil_lakes/", "title", "Пока грязное"], ["res://config/oil_lakes/", "clean_title", "Когда отмыто"],
 	["Дороги"], [W, "highway_title", "Шоссе"], [SKYWAY, "title", "Хайвей на столбах"],
 	["Пещеры и башни"], ["res://config/locations/", "title", "Пещера или башня"],

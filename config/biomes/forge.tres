@@ -15,5 +15,5 @@ liquid_color = Color(1, 0.4, 0.1, 1)
 liquid = "лава"
 mobs = Array[String](["imp", "imp", "fire_el", "fire_el", "golem", "cultist", "skeleton", "archer", "guard", "guard", "hound"])
 boss = "forgelord"
-boss_title = "Владыка кузни"
+boss_title = "Вулкарис, Кователь Звёзд"
 boss_hp = 320.0
