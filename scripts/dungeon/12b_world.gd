@@ -1736,13 +1736,18 @@ func _open_tavern(tab := "") -> void:
 	_set_scr("tavern")
 	_refresh_tavern(tab)
 
+# кто принимает вместо хозяина таверны (12o_girl.gd); пусто — он сам
+func _inn_host() -> Dictionary:
+	return {}
+
 func _refresh_tavern(tab := "") -> void:
 	var wd := _wdef()
 	_tavern_actions.clear()
 	var rows: Array = []
 	_quest_hud()
 	var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
-	var npcs := not village_npcs.is_empty() and surface and Vector2(_cell_of(player.global_position) - village_cell).length() < 20.0
+	var host := _inn_host()
+	var npcs := not host.is_empty() or not village_npcs.is_empty() and surface and Vector2(_cell_of(player.global_position) - village_cell).length() < 20.0
 	if not npcs:
 		rows.append({"text": "Задания: на доске %d, взято %d из %d%s" % [quest_board.size(), quests.size(), wd.quests_active, (", готово к сдаче: %d" % ready) if ready > 0 else ""], "button": "Открыть", "enabled": true})
 		_tavern_actions.append(["quests", {}])
@@ -1761,7 +1766,7 @@ func _refresh_tavern(tab := "") -> void:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
 	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
-	var kp := _npc_of_role("keeper") if npcs else {}
+	var kp := host if not host.is_empty() else _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
 		tavern_ui.show_tavern(_npc_name(kp), info, rest, rows)
@@ -3085,7 +3090,7 @@ func _story_need(s: StoryStepDef) -> int:
 	return n
 
 # жители, которых упоминает история, и как их назвать, если такого жителя в мире нет
-const STORY_ROLES := {"hunter": "охотник", "herbalist": "травник", "miner": "рудокоп", "smith": "кузнец", "merchant": "торговец", "keeper": "хозяин таверны"}
+const STORY_ROLES := {"hunter": "охотник", "herbalist": "травник", "miner": "рудокоп", "smith": "кузнец", "merchant": "торговец", "keeper": "хозяин таверны", "girl": "пастушка"}
 
 # {hunter} и т. п. → «Мила, охотница»; жителей нет — просто занятие
 func _story_fmt(t: String) -> String:
@@ -3099,6 +3104,10 @@ func _story_fmt(t: String) -> String:
 
 func _story_check() -> void:
 	var s := _story_step()
+	while s != null and s.skip:
+		story_i += 1
+		story_n = 0
+		s = _story_step()
 	if s == null:
 		return
 	# поговорить с жителем, которого в этом мире нет (жители выключены) — шаг пропускается
@@ -3129,6 +3138,8 @@ func _story_check() -> void:
 	if story_i >= _story().steps.size() and _story().done_text != "":
 		_log(_story().done_text, Color(0.95, 0.9, 0.7))
 	_quest_hud()
+	while _story_step() != null and _story_step().skip:
+		story_i += 1
 	_hero_save()
 
 func _story_tick(delta: float) -> void:
@@ -3137,6 +3148,9 @@ func _story_tick(delta: float) -> void:
 		return
 	_story_t = 0.5
 	var s := _story_step()
+	if s != null and s.skip:
+		_story_check()
+		s = _story_step()
 	_story_cell = Vector2i(-1, -1)
 	if s == null:
 		return
@@ -3205,6 +3219,8 @@ func _story_section() -> Dictionary:
 	var lines: Array = []
 	for k in range(a, b):
 		var st: StoryStepDef = d.steps[k]
+		if st.skip:
+			continue
 		var t := _story_fmt(st.title)
 		if k == story_i:
 			var need := _story_need(st)
@@ -3298,6 +3314,8 @@ func _story_passed() -> Array:
 		var b := _story_to(a)
 		var t := ""
 		for i in range(a, b):
+			if d.steps[i].skip:
+				continue
 			t += "[color=#ffe08a]✔ %s[/color]\n%s\n\n" % [_story_fmt(d.steps[i].title), _story_fmt(d.steps[i].text)]
 		out.push_front({"title": _story_chapter(a), "desc": t.strip_edges(), "progress": -1.0, "done": true, "story": true})
 		a = b
