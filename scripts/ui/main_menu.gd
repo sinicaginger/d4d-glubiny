@@ -116,6 +116,12 @@ var _dungeon: Node = null       # мир за кнопками
 var _view: SubViewport = null
 var _asked := false             # мир уже отдают окну создания героя
 
+# следующий кадр. Меню уже закрывают (нажали «Продолжить») — ждать здесь, пока его не удалят, и ничего больше не делать
+func _frame() -> void:
+	await Game.get_tree().process_frame
+	while not is_inside_tree():
+		await Game.get_tree().process_frame
+
 func _grown() -> bool:
 	return is_instance_valid(_dungeon) and _dungeon.get("menu_ready") == true
 
@@ -132,12 +138,12 @@ func _grow(box: Control) -> void:
 	add_child(pic)
 	move_child(pic, box.get_index())   # под миром: он проявляется поверх снимка
 	for i in 3:
-		await get_tree().process_frame
+		await _frame()
 	# сцена со всеми скриптами читается с диска в фоне
 	var ps: PackedScene = null
 	if ResourceLoader.load_threaded_request(Game.SCENE_DUNGEON) == OK:
 		while not _asked and ResourceLoader.load_threaded_get_status(Game.SCENE_DUNGEON) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			await get_tree().process_frame
+			await _frame()
 		ps = ResourceLoader.load_threaded_get(Game.SCENE_DUNGEON) as PackedScene
 	if ps == null:
 		ps = load(Game.SCENE_DUNGEON) as PackedScene
@@ -145,7 +151,7 @@ func _grow(box: Control) -> void:
 	Game.menu_slow = not _asked
 	_view.add_child(_dungeon)
 	while not _asked and not _grown():
-		await get_tree().process_frame
+		await _frame()
 	if _asked:
 		return   # дальше миром распоряжается give_world
 	Game.menu_slow = false
@@ -155,7 +161,7 @@ func _grow(box: Control) -> void:
 	var t := Time.get_ticks_msec()
 	var n := 0
 	while n < 20 or (bool(_dungeon.call("_surf_busy")) and Time.get_ticks_msec() - t < 2500):
-		await get_tree().process_frame
+		await _frame()
 		if _asked:
 			return
 		n += 1
@@ -188,7 +194,7 @@ func give_world(world_seed: int) -> Node:
 		Loading.begin("menu")
 		Game.menu_slow = false   # дальше без передышек
 		while not _grown():
-			await get_tree().process_frame
+			await _frame()
 		Loading.finish()
 	var dg := _dungeon
 	_dungeon = null
