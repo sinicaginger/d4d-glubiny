@@ -1694,6 +1694,7 @@ func _surf_props() -> void:
 	var wl := _wdef().water_level
 	var buckets := {}   # "вариант|кусок" → [вариант, Array[Transform3D]]
 	var body := StaticBody3D.new()
+	body.set_meta("climb", true)
 	var shapes := {}
 	var sbs := _surf_biomes()
 	var any := sbs.any(func(q: SurfaceBiomeDef) -> bool: return q.boulder_chance > 0.0)
@@ -2727,6 +2728,7 @@ func _surf_collision() -> void:
 	coll_floor.clear()
 	var body := StaticBody3D.new()
 	coll_body = body
+	body.set_meta("climb", true)   # сюда герой карабкается (12t_climb.gd)
 	world_root.add_child(body)
 	var wm := int(float(MAP_W) * CELL)
 	var hs := HeightMapShape3D.new()
@@ -3377,7 +3379,7 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["cliff_look", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
+const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
@@ -6683,6 +6685,7 @@ func _surf_rocks() -> void:
 	var per_type := {}
 	var body := StaticBody3D.new()
 	body.name = "Rocks"
+	body.set_meta("climb", true)
 	var total := 0
 	var sbs := _surf_biomes()
 	var bmap := surf_bmap

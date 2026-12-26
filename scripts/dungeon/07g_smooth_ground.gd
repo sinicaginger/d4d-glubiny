@@ -314,7 +314,7 @@ func _sg_textures() -> void:
 		var rl := 0
 		var look := x.cliff_look if x.cliff_look != null else (d.rock_look if x.cliff_tex == null else null)
 		if (x.cliff_look != null or x.cliff_tex != null or x.cliff_normal != null or x.cliff_size > 0.0 or x.cliff_own_color >= 0.0
-				or x.cliff_stretch != 1.0 or x.cliff_turn != 0.0 or x.cliff_shift != Vector2.ZERO) and rk.tex.size() < SG_LAYERS:
+				or x.cliff_scale != 1.0 or x.cliff_stretch != 1.0 or x.cliff_turn != 0.0 or x.cliff_shift != Vector2.ZERO) and rk.tex.size() < SG_LAYERS:
 			_sg_rock(rk, look, x)
 			rl = rk.tex.size() - 1
 		steep.append(int(rk.par[rl].w > 0.0 or rk.par3[rl].w > 0.0))
@@ -343,6 +343,8 @@ func _sg_textures() -> void:
 	m.set_shader_parameter("rock_par2", rk.par2)
 	m.set_shader_parameter("rock_par3", rk.par3)
 	m.set_shader_parameter("rock_cover", rk.cover)
+	rk.crumb.resize(SG_LAYERS)
+	m.set_shader_parameter("rock_crumb", rk.crumb)
 	m.set_shader_parameter("relief_far", _sg_relief_far())
 	m.set_shader_parameter("rock_detail", d.rock_detail)
 	_sg_push_prep(rk, cl)
@@ -412,6 +414,7 @@ class _SgRocks:
 	var lay := PackedVector4Array()     # поворот и сдвиг
 	var par2 := PackedVector4Array()    # неровности, тёмные трещины, крупный рисунок, налёт
 	var par3 := PackedVector4Array()    # rgb — оттенок, a — большие выпуклости, м
+	var crumb := PackedFloat32Array()   # мелкая крошка вблизи
 	var cover := PackedVector4Array()   # rgb — цвет налёта, a — слои породы (rock_layers, только без породы)
 
 # ещё один слой. look — порода (null — картинка скал, как раньше), x — биом, чьи поправки прибавить (null — общий слой)
@@ -420,6 +423,8 @@ func _sg_rock(rk: _SgRocks, look: CliffLookDef, x: SurfaceBiomeDef) -> void:
 	var turn := x.cliff_turn if x != null else 0.0
 	var shift := x.cliff_shift if x != null else Vector2.ZERO
 	var st := x.cliff_stretch if x != null else 1.0
+	var zoom := d.rock_scale * (x.cliff_scale if x != null else 1.0)
+	rk.crumb.append(look.crumb if look != null else 1.0)
 	if look != null:
 		var own := x != null and x.cliff_look == null   # порода общая: размер и цвет биом может поправить
 		var size := x.cliff_size if own and x.cliff_size > 0.0 else look.rock_size
@@ -428,7 +433,7 @@ func _sg_rock(rk: _SgRocks, look: CliffLookDef, x: SurfaceBiomeDef) -> void:
 		rk.tex.append(look.rock_tex)
 		rk.nrm.append(look.rock_normal if look.rock_normal != null else _sg_nrm_of(look.rock_height))
 		rk.hgt.append(look.rock_height)
-		rk.par.append(Vector4(maxf(size, 0.05), col, maxf(look.rock_stretch * st, 0.05), look.relief * d.rock_relief if high else 0.0))
+		rk.par.append(Vector4(maxf(size * zoom, 0.05), col, maxf(look.rock_stretch * st, 0.05), look.relief * d.rock_relief if high else 0.0))
 		rk.lay.append(PicTex.lay(180.0 + look.rock_turn + turn, look.rock_shift + shift))   # 180 — верх картинки вверху
 		rk.par2.append(Vector4(look.bumps * d.rock_bumps, look.cavity if high else 0.0, look.spots, look.cover))
 		var t := look.rock_tint.srgb_to_linear()
@@ -440,7 +445,7 @@ func _sg_rock(rk: _SgRocks, look: CliffLookDef, x: SurfaceBiomeDef) -> void:
 	rk.tex.append(pic if pic != null else d.rock_tex)
 	rk.nrm.append(x.cliff_normal if x != null and (x.cliff_normal != null or pic != null) else d.rock_normal)
 	rk.hgt.append(null)
-	rk.par.append(Vector4(maxf(x.cliff_size if x != null and x.cliff_size > 0.0 else d.rock_size, 0.05),
+	rk.par.append(Vector4(maxf((x.cliff_size if x != null and x.cliff_size > 0.0 else d.rock_size) * zoom, 0.05),
 		x.cliff_own_color if x != null and x.cliff_own_color >= 0.0 else d.rock_own_color, maxf(d.rock_stretch * st, 0.05), 0.0))
 	rk.lay.append(PicTex.lay(d.rock_turn + turn, d.rock_shift + shift))
 	rk.par2.append(Vector4(d.rock_bumps, 0.0, d.rock_big, 0.0))

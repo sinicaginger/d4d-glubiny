@@ -1777,6 +1777,122 @@ def _():
     m.line((-4, 0, 11), (0, -1, 12), "#33343f").line((0, -1, 12), (3, -1, 6), "#33343f")
     return m.line((2, -1, 5), (8, -1, 12), "#c8ced8", .8).box(1, -1, 3, 2, -1, 5, "#5a5e70").ell(9, -1, 13, 1.4, 1.4, 1.4, "#6edcff").put(11, -1, 15, "#bff0ff").put(10, -1, 16, "#bff0ff").put(12, -1, 13, "#bff0ff")
 
+# ───── ЧУДЕСА (config/wonders) ─────
+@item("wonder_firefly")
+def _():
+    # банка пустая внутри: стекло — редкими гранями, посередине огонёк
+    m = M(O="#8be9ff", L="#eafcff", H="#7a4c2a")
+    for z in range(0, 13):
+        r = 5.4 if 1 <= z <= 10 else 4.6
+        for i in range(56):
+            a = i / 56 * math.tau
+            x, y = round(math.cos(a) * r), round(math.sin(a) * r)
+            if y > 1 or z in (0, 12) or abs(x) >= 5 or (x == -3 and 3 < z < 10):
+                m.put(x, y, z, "#d8f2f4" if x == -3 or z in (0, 12) else "#a9d3da")
+    m.lathe([(0, 4.6, "#a9d3da"), (13, 4.4, "H"), (14, 4.8, "H+"), (15, 4.8, "H"), (16, 3.6, "H-")])
+    m.ell(0, 0, 6, 2.4, 2.2, 2.4, "O").ell(0, -1, 6.5, 1.4, 1.6, 1.4, "L")
+    m.put(-2, -2, 10, "O+").put(3, -1, 3, "O+").put(2, -2, 9, "L")
+    return m.box(-4, -5, 11, 4, -5, 11, "#e2574c").box(3, -6, 9, 3, -6, 10, "#e2574c").box(4, -6, 8, 4, -6, 9, "#c4463d")
+@item("wonder_bell")
+def _():
+    m = M(G="#e0b04a").lathe([(0, 6.6, "G-"), (1, 6.4, "G"), (2, 5.4, "G"), (3, 4.8, "G"), (4, 4.6, "#7fa7c9"), (5, 4.4, "G"), (6, 4.3, "G"), (7, 4.1, "G"), (8, 3.8, "G"), (9, 3.2, "G+"), (10, 2.2, "G+")])
+    m.ell(0, 0, -1, 1.6, 1.6, 1.6, "#8a5a2c").box(-3, -4, 5, -3, -4, 8, "#fff0c0").box(-4, -5, 2, -4, -4, 3, "#fff0c0")
+    for i in range(24):
+        a = i / 24 * math.tau
+        m.put(math.cos(a) * 2.3, 0, 13 + math.sin(a) * 2.3, "G-")
+    return m.box(-1, -1, 12, 1, 1, 12, "#4f7fae").line((1, -1, 12), (5, -2, 8), "#4f7fae").line((-1, -1, 12), (-5, -2, 9), "#5f92c4")
+@item("wonder_striders")
+def _():
+    # сапожки, а от подошвы в стороны — тонкие лапки водомерки
+    b = boot(M(W="#4fb3b0", B="#2f7f86", G="#1f4f5a"), lambda x, y, z: "W" if z > 8 else "B", "B", "G", 11)
+    m = pair(b)
+    xs = [p[0] for p in m.v]
+    x0, x1 = min(xs), max(xs)
+    for sx, x in ((-1, x0), (1, x1)):
+        for y in (-3, 2):
+            m.line((x, y, 2), (x + sx * 3, y, 4), "#bfeee6").line((x + sx * 3, y, 4), (x + sx * 6, y, 0), "#bfeee6")
+            m.box(x + sx * 6 - 1, y, 0, x + sx * 6 + 1, y, 0, "#e8fffa")
+    return m
+@item("wonder_cloak")
+def _():
+    m = M()
+    for z in range(0, 17):
+        w = 3 + round((16 - z) * .34)
+        for x in range(-w, w + 1):
+            y = round(math.sin(x * 1.1) * .8 + (16 - z) * .1)
+            c = "#ffffff" if (x + z // 5) % 4 == 0 else "#dbe9fa" if (x + z // 5) % 4 < 3 else "#b7cdea"
+            m.put(x, y, z, c).put(x, y + 1, z, "#9db8dc")
+    for cx, r in ((-8, 2.6), (-4, 3.2), (0, 3.4), (4, 3.2), (8, 2.6)):   # понизу облако
+        m.ell(cx, 0, 0, r, 2.8, r * .8, lambda x, y, z: "#ffffff" if z > -.6 else "#cfe0f5")
+    for x in (-3, -2, 2, 3):
+        m.ell(x, 0, 17, 1.6, 1.8, 1.4, "#ffffff")
+    return m.box(-1, -2, 16, 1, -2, 17, "#f0c24b")
+@item("wonder_mushroom")
+def _():
+    m = M(R="#e2607f", L="#fff4e8")
+    m.lathe([(0, 2.8, "#e9d9c4"), (1, 2.6, "L"), (2, 2.3, "L"), (3, 2.2, "L"), (4, 2.3, "L"), (5, 2.6, "#e9d9c4")])
+    m.ell(0, 0, 6, 8, 8, 5.4, lambda x, y, z: "" if z < 0 else "#ffd7c2" if z < 1 else "R")
+    for x, y, z in ((-3, -6, 9), (3, -5, 10), (0, -7, 7), (6, -4, 8), (-6, -3, 8), (0, -2, 11), (-3, 1, 11), (4, 1, 11)):
+        m.ell(x, y, z, 1.3, 1.3, 1.0, "#fff4e8")
+    return m
+@item("wonder_springs")
+def _():
+    m = M(B="#c9ced8", G="#e8a33c")
+    for cx in (-4, 4):
+        for i in range(150):
+            t = i / 150
+            a = t * math.tau * 4
+            m.put(cx + math.cos(a) * 2.7, math.sin(a) * 2.7, 2 + t * 12, "B+" if math.sin(a) < -.3 else "B" if math.sin(a) < .5 else "B-")
+        for z in (0, 1, 15, 16):
+            for x in range(-3, 4):
+                for y in range(-3, 4):
+                    if x * x + y * y <= 10:
+                        m.put(cx + x, y, z, "G" if z in (1, 15) else "G-")
+        m.box(cx, 0, 2, cx, 0, 14, "#7d8696")
+    return m.box(-1, -1, 7, 1, 0, 8, "#7d8696").ell(8, -3, 15, 1.6, 1.2, 1.6, "#fff2b8")
+@item("wonder_mirror")
+def _():
+    m = M(G="#d9ae52")
+    for x in range(-7, 8):
+        for z in range(-8, 9):
+            d = (x / 6.4) ** 2 + (z / 7.6) ** 2
+            if d <= 1:
+                m.put(x, 0, z + 12, "G" if d > .66 else "#a9d8ee" if x + z > 1 else "#d7f1fb").put(x, 1, z + 12, "G-")
+                if d > .66:
+                    m.put(x, -1, z + 12, "G+" if z > 0 else "G")
+    # в зеркале виден дом с тёплым окном
+    m.art(["..R..", ".RRR.", "RRRRR", ".WYW.", ".WWW."], {"R": "#c9584c", "W": "#fff1d6", "Y": "#ffc64a"}, -2, 9, 0)
+    m.box(-1, 0, 0, 1, 1, 4, "G").box(-1, -1, 1, 1, -1, 2, "G-").ell(0, 0, -1, 1.8, 1.4, 1.6, "G+")
+    return m.ell(0, 0, 21, 1.6, 1.2, 1.4, "#e2607f")
+@item("wonder_thread")
+def _():
+    m = M(R="#d8343f", H="#a8743f")
+    for z in (0, 1, 12, 13):
+        m.lathe([(z, 4.8, "H" if z in (0, 12) else "H+")])
+    for z in range(2, 12):
+        r = 3.8 + (.5 if 3 < z < 10 else 0)
+        m.lathe([(z, r, "R" if z % 2 else "R-")])
+    m.lathe([(14, 1.2, "H-")]).box(-2, -5, 5, -1, -5, 8, "#ff7f86")
+    m.line((4, -2, 4), (7, -3, 1), "R").line((7, -3, 1), (9, -2, 5), "R").line((9, -2, 5), (11, -2, 9), "R")
+    return m.line((10, -2, 7), (12, -2, 15), "#d5dbe6").put(12, -2, 16, "#ffffff")
+@item("wonder_coil")
+def _():
+    # подкова магнита, обмотанная медью; к концам летят искры
+    m = M(R="#c94848", B="#dfe4ec", C="#c67a3c")
+    for i in range(60):
+        a = i / 59 * math.pi
+        for r in (5, 6, 7):
+            for y in (-1, 0, 1):
+                m.put(math.cos(a) * r, y, 6 - math.sin(a) * r, "R" if r < 7 else "R-")
+    for sx in (-1, 1):
+        x0, x1 = (5, 7) if sx > 0 else (-7, -5)
+        m.box(x0, -1, 6, x1, 1, 10, "R").box(x0, -1, 11, x1, 1, 14, "B")
+        for z in range(5, 11, 2):
+            m.box(x0 - 1, -2, z, x1 + 1, 2, z, "C").box(x0, -1, z, x1, 1, z, "C-")
+    for x, z in ((-2, 14), (1, 12), (0, 17), (3, 16)):
+        m.put(x, 0, z, "#9fe8ff")
+    return m.put(-2, 0, 15, "#e6fbff").put(1, 0, 13, "#e6fbff")
+
 
 if __name__ == "__main__":
     force = "--force" in sys.argv

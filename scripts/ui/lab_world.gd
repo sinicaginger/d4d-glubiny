@@ -31,7 +31,7 @@ const PAGES := [
 	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
 	["Дорога с передышками: где тихо, где враги", "res://config/rhythm.tres"], ["Неожиданное в дороге: как часто", "res://config/way_events.tres"], ["Неожиданное в дороге: что бывает", WAY],
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Первые посылки: друг, мотоцикл, скала, погоня", "res://config/first_parcels.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
-	["Город в песках: мираж в небе и вход", "res://config/sand_city.tres"], ["Песчаная доска", "res://config/board.tres"], ["Мельница, рожь и овечки у начала пути", "res://config/mill.tres"],
+	["Город в песках: мираж в небе и вход", "res://config/sand_city.tres"], ["Песчаная доска", "res://config/board.tres"], ["Мельница, рожь и овечки у начала пути", "res://config/mill.tres"], ["Чудеса: луч, слухи, обычная добыча", "res://config/wonders.tres"], ["Чудеса: что умеют и где лежат", "res://config/wonders/"],
 	["Замки и башни: сколько, вид камня, окна", "res://config/castles.tres"], ["Замки и башни: какие бывают", "res://config/castles/"], ["Замок с подземельем: огонёк, кто внизу, крюк", "res://config/keep.tres"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
@@ -43,7 +43,7 @@ const PAGES := [
 	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
-	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
+	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Карабкаться на камни и уступы", "res://config/climb.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
 	["История: общие слова", "res://config/story_dream_fields.tres"], ["Начало с пастушкой: слова, кто когда приходит", GIRL], ["Ангел: слова во сне, вид, статуя в поле", ANGEL], ["Завод в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
@@ -66,7 +66,7 @@ const SWITCHES := [
 	["Друзья живые в дороге: визжат, спят, мёрзнут, смотрят по сторонам", "res://config/creatures.tres", "alive"], ["Привалы: друзья устраиваются у костра и вокруг тебя", "res://config/creatures.tres", "camp"], ["На привале любимчик спит у тебя на коленях", "res://config/creatures.tres", "camp_lap"], ["", "res://config/creatures/", "enabled"],
 	["Кого из врагов можно приручить"], ["Диких врагов можно приручать", "res://config/creatures.tres", "tame"], ["", "res://config/enemies/", "tameable"],
 	["Места и сундуки"], ["Город в песках: мираж в небе", "res://config/sand_city.tres", "enabled"], ["Замки и башни из серого кирпича", "res://config/castles.tres", "enabled"], ["", "res://config/castles/", "enabled"], ["Большой замок у деревни: огонёк в башне, подземелье, крюк (без галочки — обычный замок)", "res://config/keep.tres", "enabled"], ["Находки на полянах", W, "on_finds"], ["Загадки", W, "on_riddles"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
-	["Опасности и добыча"], ["Расти от путешествий, а не от убийств: у боя есть причина (без галочки — опыт за врагов, как раньше)", "res://config/purpose.tres", "enabled"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на этих полянах", "res://config/glades.tres", "bosses"],
+	["Опасности и добыча"], ["Расти от путешествий, а не от убийств: у боя есть причина (без галочки — опыт за врагов, как раньше)", "res://config/purpose.tres", "enabled"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на полянах с монстрами (по всему миру)", "res://config/glades.tres", "bosses"],
 	["Лагеря врагов", W, "on_camps"], ["Боссы земель (по одному на землю)", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"],
 	["Стаи врагов: множитель", W, "mob_density"],
@@ -80,8 +80,9 @@ const SWITCHES := [
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина", "res://config/car.tres", "enabled"], ["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Зонтик спускает машину и мотоцикл с обрыва", "res://config/umbrella_ride.tres", "glide"], ["Зонтик — мотор на воде", "res://config/umbrella_ride.tres", "boat"],
-	["Как двигаться"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Песчаная доска", "res://config/board.tres", "enabled"], ["Светящиеся палочки", "res://config/glow.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
+	["Как двигаться"], ["Сам карабкается на камни и уступы, не выходит — срывается", "res://config/climb.tres", "enabled"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Песчаная доска", "res://config/board.tres", "enabled"], ["Светящиеся палочки", "res://config/glow.tres", "enabled"], ["Прежнее лазание по скалам (когда карабканье выключено)", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
+	["Чудеса"], ["Девять особых вещей, спрятанных в мире", "res://config/wonders.tres", "enabled"], ["", "res://config/wonders/", "enabled"], ["Все чудеса сразу (попробовать)", "res://config/wonders.tres", "start_all"], ["Луч света над чудом", "res://config/wonders.tres", "beam"], ["Жители рассказывают, где искать", "res://config/wonders.tres", "rumors"], ["Вместо колец и сапог «+5» чаще полезное, доля", "res://config/wonders.tres", "fewer_plain"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"],
 	["Сказка вокруг деревни, м", W, "tale_home"],
 	["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Сказочный рельеф: поляны, высокие горы, крупные холмы", W, "fable"], ["Горы на горизонте", W, "horizon"], ["Скалы и горы из кубиков (верх с травой — гладкий)", GROUND, "rock_voxels"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
@@ -103,7 +104,8 @@ const TABS := [
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
-	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/glow.tres", "Мир: Начало игры"]],
+	["Чудеса", ["Чудеса"], ["res://config/wonders.tres", "res://config/wonders/"]],
+	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
@@ -772,7 +774,7 @@ func _is_tex(path: String, nm: String) -> bool:
 	if path == GROUND and (nm in ["rock_look", "rock_relief", "rock_detail", "rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass", "rock_big", "grass_mix", "ripple_turn"] or g.SG_SAND.has(nm)):
 		return true
 	var cut := nm.rfind("_")
-	if cut < 0 or not nm.substr(cut) in ["_size", "_stretch", "_turn", "_shift"]:
+	if cut < 0 or not nm.substr(cut) in ["_size", "_scale", "_stretch", "_turn", "_shift"]:
 		return false
 	var pre := nm.left(cut)
 	if path == GROUND:
@@ -813,7 +815,7 @@ func _fill_tex() -> void:
 		look = val(path, look_nm)
 		_rows.add_child(_row(path, _prop(path, look_nm), "Порода: из какого камня скалы"))
 		if look != null:
-			_rows.add_child(ui._note("Размер, рельеф и цвет крути у самой породы: выбери её в списке сверху."))
+			_rows.add_child(ui._note("Рельеф и цвет крути у самой породы: выбери её в списке сверху."))
 			pic = look.rock_tex
 	if own and pic == null:
 		_rows.add_child(ui._note("Своей картинки у биома нет, лежит общая. Здесь её можно положить иначе только в этом биоме."))
@@ -835,15 +837,16 @@ func _fill_tex() -> void:
 	var add := " (прибавляется к общему)" if own else ""
 	var up := "вверх" if pre.get_file() in ["rock", "cliff"] or path == REAL else "на север"
 	for c: Array in [["_size", "Размер: сколько метров занимает одна картинка" + (" (0 — как у общей)" if own else "")],
+			["_scale", "Размер рисунка целиком: 2 — вдвое крупнее, 0.5 — вдвое мельче" + ("" if own else " (на всех скалах сразу)")],
 			["_stretch", "Вытянуть в высоту: 2 — вдвое выше, 0.5 — вдвое ниже" + (" (умножается на общее)" if own else "")],
 			["_turn", "Повернуть по часовой стрелке, градусов" + add], ["_shift", "Сдвинуть вправо и %s, в долях картинки%s" % [up, add]]]:
 		var p := _prop(path, pre + String(c[0]))
-		if look != null and (c[0] == "_size" or path == GROUND):
+		if look != null and (c[0] == "_size" or (path == GROUND and c[0] != "_scale")):
 			continue
 		if not p.is_empty():
 			_rows.add_child(_row(path, p, c[1]))
 	if path.begins_with(CLIFFS):
-		for nm: String in ["relief", "bulge", "bumps", "cavity", "spots", "cover", "cover_color", "rock_own_color", "rock_tint"]:
+		for nm: String in ["relief", "bulge", "bumps", "cavity", "spots", "crumb", "cover", "cover_color", "rock_own_color", "rock_tint"]:
 			_rows.add_child(_row(path, _prop(path, nm)))
 	elif path == GROUND and pre == "rock":
 		for nm: String in ["rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass"]:

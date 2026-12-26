@@ -29,6 +29,7 @@ var _up_mass := Vector3.ZERO   # и центр тяжести
 var _up_go := Vector3.ZERO     # с какой скоростью он сдвигается
 var _fell := false     # лежит: дальше обычная физика
 var _v_set := Vector3.ZERO
+var _flung := false    # подброшен (hop): предел высоты прыжка не действует, пока не сел
 
 func setup(d: CarDef) -> void:
 	super(d)
@@ -124,6 +125,12 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		_lie(st, vel, grav, dt)
 		return
 
+	aloft = maxf(0.0, aloft - dt)
+	if _hop > 0.0:
+		vel.y = hop_v(vel.y, g * HEAVY)
+		_hop = 0.0
+		aloft = 0.35
+		_flung = true
 	vel -= _up_go   # как поднимается нос — отдельно, езда об этом не знает
 
 	# ── земля под колёсами ──
@@ -163,7 +170,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 				n = hit["normal"]
 		var w := wheels[i]
 		var gap := mid.y + R - hubs[i]
-		w["on"] = gap < near
+		w["on"] = gap < near and aloft <= 0.0
 		if not bool(w["on"]):
 			w["load"] = 0.0
 			w["slip"] = 0.0
@@ -181,6 +188,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 			wet = maxf(wet, float(water_at.call(at)) - at.y)
 	var air := on_ground == 0
 	if not air:
+		_flung = false
 		mu /= float(on_ground)
 		drag /= float(on_ground)
 		_mu_now = lerpf(_mu_now, mu, minf(1.0, dt * 10.0))
@@ -215,7 +223,8 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if air:
 		# в воздухе летит честно, только чуть слушается руля
 		vel += grav * HEAVY * dt
-		vel.y = minf(vel.y, sqrt(2.0 * g * HEAVY * d.jump * _size))
+		if not _flung:
+			vel.y = minf(vel.y, sqrt(2.0 * g * HEAVY * d.jump * _size))
 		vel -= vel * vel.length() * d.air_drag / d.mass * dt
 		vel += rt * turn * 4.0 * d.air_control * dt
 	else:

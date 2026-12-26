@@ -101,7 +101,7 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 	n["title"] = ""
 	interacts.append({"kind": "npc", "pos": (at[0] as Vector3) + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"]})
 
-# [место, куда смотрит]: до разговора у кристалла — рядом с ним, потом — у двери мельницы (12s_mill.gd), а без мельницы — там же
+# [место, куда смотрит]: до разговора у кристалла — рядом с ним, потом — у двери мельницы (12u_mill.gd), а без мельницы — там же
 func _girl_spot() -> Array:
 	var yard: Dictionary = call("_mill_yard") if has_method("_mill_yard") and story_i >= _girl_def().steps.size() else {}
 	if yard.has("door"):

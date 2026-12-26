@@ -1,6 +1,6 @@
 class_name MillHouse
 extends RefCounted
-## МЕЛЬНИЦА из кубиков (config/mill.tres). Ставит 12s_mill.gd. x — вправо, y — вверх от земли, z — к тому, кто подошёл: там дверь и крылья.
+## МЕЛЬНИЦА из кубиков (config/mill.tres). Ставит 12u_mill.gd. x — вправо, y — вверх от земли, z — к тому, кто подошёл: там дверь и крылья.
 
 const VOX := 0.2
 const HIGH := 7.4                          # где кончаются стены, м

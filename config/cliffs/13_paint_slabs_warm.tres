@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CliffLookDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cliff_look_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/cliffs/paint_slabs.png" id="2"]
+[ext_resource type="Texture2D" path="res://sprites/cliffs/paint_slabs_n.png" id="3"]
+[ext_resource type="Texture2D" path="res://sprites/cliffs/paint_slabs_h.png" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Рисованный: светлые тёплые плиты"
+rock_tex = ExtResource("2")
+rock_normal = ExtResource("3")
+rock_height = ExtResource("4")
+rock_size = 14.0
+rock_own_color = 1.0
+relief = 1.0
+cavity = 0.0
+spots = 0.15
+crumb = 0.2
+rock_tint = Color(1.12, 1.03, 0.88, 1)

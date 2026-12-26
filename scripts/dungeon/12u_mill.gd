@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12r_keep.gd"
+extends "res://scripts/dungeon/12t_climb.gd"
 # МЕЛЬНИЦА, РОЖЬ И ОВЕЧКИ рядом с местом, где просыпается герой. Настройки — config/mill.tres (MillDef), вид мельницы — scripts/common/mill_house.gd,
 # рожь — shaders/rye.gdshader, овечка — config/creatures/10_ovechka.tres. Только в мирах, созданных с мельницей (Game.new_world → opts.mill).
 # Место выбирается сразу после места героя (_surf_wild_cell): деревья, камни и находки ставятся позже и его обходят.
