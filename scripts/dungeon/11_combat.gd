@@ -4,6 +4,16 @@ extends "res://scripts/dungeon/10b_ro_camera.gd"
 
 # ───────────────────────── БОЙ ИГРОКА ─────────────────────────
 
+var _weary_t := 0.0   # до этого времени «нет сил» второй раз не пишем
+
+# сил на удар нет. Паузы удара (attack_cd) здесь нет нарочно: пока она идёт, силы не возвращаются,
+# и частые нажатия держали бы героя без сил сколько угодно
+func _weary() -> void:
+	if _t < _weary_t:
+		return
+	_weary_t = _t + 0.6
+	_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
+
 func _attack() -> void:
 	if driving or get("rope_on") == true:
 		return
@@ -57,8 +67,7 @@ func _attack() -> void:
 		"bow":
 			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina
 			if stamina < sc:
-				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
-				attack_cd = 0.3
+				_weary()
 				return
 			var needs_ammo := not w.has("noammo")
 			if needs_ammo and not _take_one("ammo"):
@@ -78,8 +87,7 @@ func _attack() -> void:
 		_:
 			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina
 			if stamina < cost * 0.4:
-				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
-				attack_cd = 0.4
+				_weary()
 				return
 			stamina = maxf(0.0, stamina - cost)
 			attack_cd = float(w["cd"]) / rate
@@ -699,7 +707,7 @@ func _find_interact() -> Dictionary:
 		if dist > 2.6:
 			continue
 		var dt := look.dot(d.normalized()) if dist > 0.01 else 1.0
-		if dt < 0.55 and dist > 1.2 and not big:   # к машине лицом стоять не нужно
+		if dt < 0.55 and dist > 1.2 and not big and k != "crystal":   # к машине лицом стоять не нужно, под кристаллом тоже
 			continue
 		var sc := dt - dist * 0.2
 		if sc > bs:
@@ -718,13 +726,13 @@ func _interact_text(it: Dictionary) -> String:
 			if it.has("npc"):
 				var mn: Dictionary = call("_npc_by_id", String(it["npc"]))
 				if not mn.is_empty():
-					return "[E] %s, %s: торговать (золото: %d)" % [mn["name"], mn["title"], int(sv["gold"])]
+					return "[E] %s: торговать (золото: %d)" % [_npc_name(mn), int(sv["gold"])]
 			return "[E] Торговать (золото: %d)" % int(sv["gold"])
 		"npc":
 			var nn: Dictionary = call("_npc_by_id", String(it["npc"]))
 			if nn.is_empty():
 				return ""
-			return "[E] Поговорить: %s, %s" % [nn["name"], nn["title"]]
+			return "[E] Поговорить: %s" % _npc_name(nn)
 		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
 		"altar":
 			var rid: String = it["relic"]
@@ -749,7 +757,7 @@ func _interact_text(it: Dictionary) -> String:
 		"tavern":
 			var kn: Dictionary = call("_npc_by_id", String(it.get("npc", ""))) if it.has("inn") else call("_npc_of_role", "keeper")
 			if not kn.is_empty() and (it.has("inn") or String(kn["at"]) == ""):
-				return "[E] Поговорить: %s, %s" % [kn["name"], kn["title"]]
+				return "[E] Поговорить: %s" % _npc_name(kn)
 			return "[E] %s: задания, отдых" % _wdef().inn_name
 		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"

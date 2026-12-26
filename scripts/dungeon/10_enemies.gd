@@ -372,7 +372,7 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	e["node"] = root
 	e["lvl"] = fl
 	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
-		var dl := _land_level(_cell_of(pos))   # поле: уровень по месту (дальше от дома — сильнее)
+		var dl := mini(_land_level(_cell_of(pos)), _wild_cap(pos))   # поле: уровень по месту (дальше от дома — сильнее)
 		if dl > fl:
 			e["lvl"] = dl
 			var k := _ehp_k(dl) / _ehp_k(fl)
@@ -2331,6 +2331,9 @@ func _lock_toggle() -> void:
 	if best.is_empty():
 		return
 	lock_e = best
+	_lock_mark_show(CFG.lock_mark_color)
+
+func _lock_mark_show(col: Color) -> void:
 	if lock_mark == null or not is_instance_valid(lock_mark):
 		lock_mark = Label3D.new()
 		lock_mark.text = "▼"
@@ -2341,10 +2344,14 @@ func _lock_toggle() -> void:
 		lock_mark.fixed_size = true
 		WorldText.on_top(lock_mark)
 		world_root.add_child(lock_mark)
-	lock_mark.modulate = CFG.lock_mark_color
+	lock_mark.modulate = col
 	lock_mark.outline_size = CFG.lock_mark_outline
 	lock_mark.font_size = CFG.lock_mark_size
 	lock_mark.visible = true
+
+# за кем сейчас держится камера: захваченный враг, а без него — выбранный друг или житель (12q_pal.gd)
+func _cam_goal() -> Dictionary:
+	return lock_e
 
 func _lock_clear() -> void:
 	lock_e = {}
@@ -2383,10 +2390,13 @@ func _lock_point() -> Vector3:
 # обводка захваченного врага: каждый кадр, чтобы сошла и там, где захват сняли в обход _lock_clear
 func _lock_outline_tick() -> void:
 	var en: Variant = lock_e.get("node") if CFG.lock_outline and not (ui_hidden and CFG.hide_ui_marks) and not lock_e.is_empty() and float(lock_e["hp"]) > 0.0 else null
-	lock_line.color = CFG.lock_outline_color
+	_lock_line_put(en as Node3D if is_instance_valid(en) else null, CFG.lock_outline_color)
+
+func _lock_line_put(n: Node3D, col: Color) -> void:
+	lock_line.color = col
 	lock_line.width = CFG.lock_outline_width
 	lock_line.skip_layers = LAYER_MARKS | LAYER_BEAMS
-	lock_line.update(en as Node3D if is_instance_valid(en) else null)
+	lock_line.update(n)
 
 # камера и герой держат захваченного врага
 func _lock_tick(delta: float) -> void:
@@ -2402,6 +2412,10 @@ func _lock_tick(delta: float) -> void:
 			# над целью видно имя — стрелка встаёт над ним, а не поверх
 			lock_mark.global_position = (lock_e["plate"] as Label3D).global_position
 			lock_mark.offset.y = ((lock_e["plate_sz"] as Vector2).y + BAR_H + 4.0) * PLATE_PX / 0.004 + lock_mark.font_size * 0.5
+	_lock_turn(tp, delta)
+
+# камера и герой поворачиваются к точке. near — ближе этого наклон камеры уже не растёт (друг маленький и стоит вплотную)
+func _lock_turn(tp: Vector3, delta: float, near := 0.5) -> void:
 	var d := tp - player.global_position
 	var yaw := atan2(-d.x, -d.z)
 	# настоящее время (стоп-кадр удара не замораживает камеру); вплотную к цели — мягче, направление там скачет
@@ -2413,7 +2427,7 @@ func _lock_tick(delta: float) -> void:
 	elif _orbit_on():
 		orb_yaw = lerp_angle(orb_yaw, yaw, k)
 		var hd := Vector2(d.x, d.z).length()
-		var want_pitch := clampf(-atan2(orb_pos.y - tp.y, maxf(0.5, hd)) - 0.12, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+		var want_pitch := clampf(-atan2(orb_pos.y - tp.y, maxf(near, hd)) - 0.12, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
 		orb_pitch = lerp_angle(orb_pitch, want_pitch, k * 0.5)
 		face_t = maxf(face_t, 0.1)   # герой смотрит на цель, ходит боком
 	else:

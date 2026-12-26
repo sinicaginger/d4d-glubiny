@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "circle1"
+circle_only = true
+hello = "Погоди, я дышу. Двадцать один, двадцать два."
+more_words = Array[String](["Тут главное не уснуть."])
+shirt = Color(0.62, 0.6, 0.72, 1)

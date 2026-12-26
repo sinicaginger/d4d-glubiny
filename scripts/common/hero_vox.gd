@@ -100,6 +100,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	if sk == null:
 		return
 	skeleton(sk, d)
+	model.add_to_group(CharInk.PEOPLE)
 	for ba in sk.get_children():
 		if not (ba is BoneAttachment3D):
 			continue
@@ -182,7 +183,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		var mi := MeshInstance3D.new()
 		mi.name = "HeroVox"
 		if g != null:
-			mi.mesh = g.mesh(cols, mat, 0.0 if d.minimal else d.shade, false)
+			mi.mesh = g.mesh(cols, mat, 0.0 if d.minimal else d.shade, false, false, true)
 		if mi.mesh == null:
 			mi.free()
 			continue
@@ -221,7 +222,7 @@ static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Arra
 			var g := _part(sk, bn, look, what)
 			_lattice = false
 			if g != null and not g.fill.is_empty():
-				ms.append(g.mesh(cols, mat, shade, false))
+				ms.append(g.mesh(cols, mat, shade, false, false, true))
 		for m in ms:
 			if m == null:
 				continue

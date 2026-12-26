@@ -42,6 +42,7 @@ func _ready(n: int, r: Dictionary, id: Array) -> void:
 		return
 	mesh.clear_surfaces()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r["arr"])
+	CharInk.keep(mesh, r["arr"])
 	size = r["size"]
 	haft = r["haft"]
 	lay = IconVox.lies(path) or size.y > float(int(2.3 * maxf(size.x, size.z)))

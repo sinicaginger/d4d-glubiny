@@ -26,6 +26,7 @@ const LAB_WORLD := "res://config/world.tres"
 const LAB_WATER := "res://config/water.tres"
 const LAB_FIRE := "res://config/fire.tres"
 const LAB_CAR := "res://config/car_big.tres"
+const INK_LAB := "res://config/ink.tres"   # обводку перекрасит _ink_tick (13b3_ink.gd)
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
@@ -70,7 +71,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if r == null:
 		return
 	r.set(nm.get_file(), v)
-	if not surface:
+	if not surface or path == INK_LAB:
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
 		call("_veh_each", func() -> void:
@@ -142,7 +143,7 @@ func _lab_wrote(paths: Array) -> void:
 				_skill_mt[path] = -1
 			if (get("_wev_md") as Dictionary).has(path):
 				get("_wev_md")[path] = 0
-		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot"]:
+		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot", "_wheel_hot"]:
 			call(f, 2.0)
 		call("_veh_each", func() -> void:
 			if is_instance_valid(get("car")) and get("car_look") != null:

@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13c_menu.gd"
+extends "res://scripts/dungeon/13d_wheel.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -115,7 +115,7 @@ func _go_pause() -> void:
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
 	pause_ui.can_save(world_on and CFG.save_button)
-	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
+	pause_ui.open("%s · %s · этаж %d/%d" % [_hero_title(), loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -132,6 +132,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if Game.menu_bg:
+		return
+	if _wheel_input(event):
+		get_viewport().set_input_as_handled()   # колесо действий (13d_wheel.gd)
 		return
 	# окна без паузы (inv_live): камера стоит. С галочкой inv_mouse_look мышь крутит её и над окнами, кроме перетаскивания окна
 	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and CFG.inv_mouse_look and _win_drag_off.x < 0.0:
@@ -272,7 +275,7 @@ func _input(event: InputEvent) -> void:
 	elif k == KEY_ALT:
 		_dodge(_wish_dir())
 	elif k == KEY_Z:
-		_lock_toggle()
+		_lock_key()
 	elif (k == KEY_W or k == KEY_A or k == KEY_S or k == KEY_D) and CFG.dodge_doubletap and not event.is_echo():
 		var now := Time.get_ticks_msec()
 		if now - int(_tap_t.get(k, -9999)) < 260:
@@ -297,7 +300,7 @@ func _input(event: InputEvent) -> void:
 	elif k == _key_code(CFG.key_torch) and world_on:
 		_place_light("torch")
 	elif k == _key_code(CFG.key_fire) and world_on:
-		_place_light("fire")
+		_fire_key()
 	elif k == _key_code(CFG.key_tent) and world_on:
 		_tent_key()
 	elif k == _key_code(_cleaner().key) and _cleaner().enabled and world_on:
@@ -368,8 +371,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if _ro_on() and _ro_mouse(mb):
 			return
+		_tap_note(mb)
 		if mb.button_index == MOUSE_BUTTON_MIDDLE and scr == "play":
-			_lock_toggle()
+			_lock_key()
 			return
 		if (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN) and big_map:
 			# большая карта: колесо — приблизить / отдалить (game_config map_zoom)
@@ -452,10 +456,12 @@ func _physics_process(delta: float) -> void:
 	var sh := _shield()
 	var captured := _mouse_game()
 	# камера как в Ragnarok: правая кнопка крутит камеру, поэтому щит и лук в прыжке — на F
-	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured and not _mac_ctrl() and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
+	var rmb := (_tap_r or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and captured and not _mac_ctrl() and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
 	var key_f := Input.is_physical_key_pressed(KEY_F)
 	guard_break = maxf(0.0, guard_break - delta)
-	var lmb := captured and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
+	var lmb := captured and (_tap_l or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
+	_tap_l = false
+	_tap_r = false
 	var aiming := _aim_tick(delta, lmb, rmb, key_f)   # прицел и броски (11a_aim.gd): с луком правая кнопка целится, щит — на F
 	var want_block := (rmb and not aiming) or key_f
 	# каждое новое нажатие — попытка парировать: и короткий тык, и F поверх уже поднятого щита
@@ -797,12 +803,14 @@ func _process(_d: float) -> void:
 			_air_fx.visible = false
 		if hitstop_until == 0:
 			Engine.time_scale = float(call("_time_base"))
+	_wheel_tick(_d)
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()
 	_q = _pf("объёмные спрайты", _q)
 	_mob3d_update(_d)
 	_lock_outline_tick()
+	_ink_tick(_d)
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
 	if scr == "play" or scr == "pause" or scr == "lab" or (scr == "inv" and CFG.inv_live):
@@ -1023,6 +1031,50 @@ func _swim_drown() -> void:
 		stamina = MAX_STAMINA * 0.3
 		_log("Не хватило сил плыть — тебя вынесло на берег", Color(0.7, 0.85, 1.0))
 
+# из воды на берег: плывёшь в него — герой подтягивается. Без этого невысокий обрывчик держал в воде, пока не кончатся силы
+var _out_t := 0.0
+var _out_push := 0.0   # сколько секунд упирается в берег
+var _out_from := Vector3.ZERO
+var _out_to := Vector3.ZERO
+const OUT_TIME := 0.6
+
+func _swim_out(hv: Vector3, delta: float) -> bool:
+	if _out_t <= 0.0:
+		var dir := Vector3(hv.x, 0, hv.z)
+		if not swimming or CFG.swim_out <= 0.0 or dir.length() < 0.2:
+			return false
+		dir = dir.normalized()
+		var p := player.global_position
+		var lvl := float(liquid_lvl.get(_cell_of(p), p.y + CFG.swim_float))
+		# пологий берег: выйдешь ногами. Подтягивается, только когда упёрся и плыть дальше некуда
+		var v := player.get_real_velocity()
+		_out_push = _out_push + delta if Vector3(v.x, 0, v.z).dot(dir) < hv.length() * 0.4 else 0.0
+		if _out_push < 0.15:
+			return false
+		var top := lvl + CFG.swim_out
+		var to := Vector3.INF
+		for r: float in [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8]:   # под водой берег часто крутой: ровное место бывает и дальше
+			var dn := _wall_ray(Vector3(p.x, top + 0.05, p.z) + dir * r, Vector3.DOWN, CFG.swim_out + 0.2)
+			if not dn.is_empty() and (dn["normal"] as Vector3).y > 0.7:
+				to = dn["position"]
+				break
+		if to == Vector3.INF or not _wall_ray(Vector3(p.x, to.y + 0.9, p.z), dir, Vector2(to.x - p.x, to.z - p.z).length() + 0.4).is_empty():
+			return false
+		_out_push = 0.0
+		_out_from = p
+		_out_to = to + Vector3(0, 0.95, 0)
+		_out_t = OUT_TIME
+	_out_t -= delta
+	var k := 1.0 - clampf(_out_t / OUT_TIME, 0.0, 1.0)
+	# сначала вверх, потом вперёд: иначе прошёл бы сквозь край
+	var at := _out_from.lerp(_out_to, smoothstep(0.35, 1.0, k))
+	at.y = lerpf(_out_from.y, _out_to.y, smoothstep(0.0, 0.65, k))
+	player.global_position = at
+	player.velocity = Vector3.ZERO
+	vel_y = 0.0
+	fall_peak = at.y
+	return true
+
 # на сколько метров поднимает прыжок: пешком или верхом (у каждой птицы свой)
 func _jump_rise(mounted: bool) -> float:
 	var v := CFG.jump_velocity * (_wdef().mount_jump * _mount_k(1) if mounted else 1.0)
@@ -1033,6 +1085,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		_car_drive(delta)
 		return
 	if _rope_move(move_in, delta):   # держится за верёвку (12h_rope.gd)
+		return
+	if _swim_out(hv, delta):
 		return
 	var on_floor := player.is_on_floor()
 	jump_buf = maxf(0.0, jump_buf - delta)
@@ -1607,7 +1661,7 @@ func _mouse_look(rel: Vector2) -> void:
 		return
 	if _orbit_on():
 		# свободная камера: крутим её, а не героя. При захвате цели камера держит цель (game_config lock_mouse)
-		if not lock_e.is_empty():
+		if not _cam_goal().is_empty():
 			rel *= CFG.lock_mouse
 		sit_idle = 0.0
 		sit_mouse = true
@@ -1653,7 +1707,8 @@ func _orbit_camera(delta: float) -> void:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
 		orb_pos = hp
-	var locked := not lock_e.is_empty() and is_instance_valid(lock_e.get("node"))
+	var goal := _cam_goal()
+	var locked := not goal.is_empty() and is_instance_valid(goal.get("node"))
 	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
 	want *= 1.0 - 0.3 * _lie_cam
@@ -1672,10 +1727,10 @@ func _orbit_camera(delta: float) -> void:
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
 	var cp := orb_pos + off * (tp_dist / maxf(0.01, want))
 	cam.global_transform = Transform3D(b, cp)
-	if lk > 0.001 and locked and is_instance_valid(lock_e.get("node")):
+	if lk > 0.001 and locked:
 		# смотреть между героем и врагом: оба в кадре, враг не за затылком
-		var en: Node3D = lock_e["node"]
-		var tgt := en.global_position + Vector3(0, float(lock_e.get("h", 1.0)) * 0.55, 0)
+		var en: Node3D = goal["node"]
+		var tgt := en.global_position + Vector3(0, float(goal.get("h", 1.0)) * 0.55, 0)
 		# точка цели — сглаженная: враг от удара дёргается (отскок, вздрагивание) — камера за ним не скачет;
 		# время — настоящее, без замедления стоп-кадра удара (иначе камера замирает и рывком догоняет)
 		var rdt := delta / maxf(0.05, Engine.time_scale)

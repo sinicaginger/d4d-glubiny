@@ -6,7 +6,7 @@ extends "res://scripts/dungeon/02_api.gd"
 
 var scr := "play"
 var sv: Dictionary = {}
-var cls := 0
+var cls := 0          # номер класса (Game.classes); вещи и бонусы — через Game.hero_def(cls)
 var biome: Dictionary = {}
 var end_won := false
 var end_stats := ""

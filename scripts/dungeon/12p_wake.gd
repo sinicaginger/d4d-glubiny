@@ -107,6 +107,7 @@ func _wk_out() -> void:
 	_rope_plan = {}
 	wall_on = false
 	set("_mantle_t", 0.0)   # dungeon.gd
+	set("_out_t", 0.0)
 	climbing = false
 	swimming = false
 	sitting = false
@@ -315,7 +316,7 @@ func _wk_place() -> void:
 # это живёт дальше, а не возвращается: герой, задания, общие запасы картинок и сеток, счётчики фоновых кусков
 const ST_KEEP: Array[String] = ["_story_all", "_icon_memo", "tcache", "_scene_cache", "_mob3d_cache", "_vs_mesh_cache", "_liquid_shader", "_liquid_mats",
 	"shop_offers", "banner_t", "banner_text", "banner_queue", "vel_y", "fall_peak", "loc", "run_floor", "last_floor", "floor_level", "cave_from", "surface", "_surf_on",
-	"_surf_jobs", "_surf_gen", "_big_jobs", "world_root", "lock_e", "focus_enemy", "_leap", "orb_nodes", "floor_time", "iframes", "player_hp", "mana", "stamina",
+	"_surf_jobs", "_surf_gen", "_big_jobs", "world_root", "lock_e", "pal", "focus_enemy", "_leap", "orb_nodes", "floor_time", "iframes", "player_hp", "mana", "stamina",
 	"_st_was", "_st_names", "_st_root", "_st_print", "_st_spr", "_st_veh", "_vs_list", "cur_interact", "_fr_root", "_cr_root", "_veh", "_veh_i", "flow_from", "_t", "gen_rng", "inv", "equip", "quests", "sv", "S"]
 
 var _st_was := {}                     # переменная → значение, каким его оставил надмир

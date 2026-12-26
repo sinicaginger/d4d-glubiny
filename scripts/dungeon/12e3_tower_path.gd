@@ -314,6 +314,18 @@ func _path_level(p: Dictionary) -> int:
 		return lv + tp.heart_per_tower * live
 	return lv + tp.anger_level * _anger()
 
+# звери на серой земле у работающей вышки не сильнее её охраны (+ wild_over): иначе к первой вышке пускали бы только через тех, кто втрое старше
+func _wild_cap(at: Vector3) -> int:
+	var tp := _path()
+	var top := super(at)
+	if not _path_on() or tp.wild_over < 0:
+		return top
+	for p: Dictionary in captured_places:
+		var o: Vector3 = p["o"]
+		if not bool(p["done"]) and Vector2(at.x - o.x, at.z - o.z).length() < (p["def"] as CapturedDef).blight_radius:
+			top = mini(top, int(p["lvl"]) + tp.wild_over)
+	return top
+
 # на сколько уровней охрана старше героя
 func _cap_gap(p: Dictionary) -> int:
 	return int(p["lvl"]) - level

@@ -35,7 +35,7 @@ func _cue_rmb() -> bool:
 	return not _ro_on() and (not _aim_free() or _aim_what() == "")
 
 func _cue_keys() -> String:
-	return "правую кнопку мыши или F" if _cue_rmb() else "F"
+	return "F или правую кнопку (два пальца на тачпаде)" if _cue_rmb() else "F"
 
 # через сколько секунд враг ударит так, что это можно отбить; INF — не ударит или не отбить
 func _cue_eta(e: Dictionary) -> float:
@@ -133,6 +133,9 @@ func _cue_put(i: int, at: Vector3, k: float) -> void:
 		world_root.add_child(mi)
 		_cues[i] = mi
 	var c := _cues[i]
+	if c.get_parent() != world_root:   # ушёл в пещеру или вернулся: блик остался в прежнем мире
+		c.get_parent().remove_child(c)
+		world_root.add_child(c)
 	c.visible = true
 	c.global_position = at
 	# издалека блик не мельче, чем вблизи
@@ -177,7 +180,8 @@ func _cue_pressed() -> int:
 
 func _lesson_tick(first: Dictionary) -> void:
 	var now := _cue_pressed()
-	var fresh := now & ~_cue_held != 0
+	var fresh := now & ~_cue_held != 0 or (_tap_cue and _cue_rmb())
+	_tap_cue = false
 	_cue_held = now
 	if lesson_on:
 		if fresh:
