@@ -1021,6 +1021,11 @@ E собирает всё, до чего можно дотянуться, в м�
 
 Код — `scripts/dungeon/12h2_glow.gd`.
 
+### Колесо действий
+
+Держать C, повести в сторону нужного, отпустить. Настройки — `config/wheel.tres`: `enabled`, `key`, `hold` (без него — нажать, выбрать, нажать ещё раз), `slow`, `parts` (части колеса и их названия, лишнюю строку можно удалить), `weapons`, `foods`, `eat_now`, `mouse`, размеры и цвета.
+Код — `scripts/dungeon/13d_wheel.gd`, вид — `scripts/ui/action_wheel.gd`. Новый пункт — строка в `_wheel_camp`, `_wheel_friends`, `_wheel_cargo` или `_wheel_things`. Значки дел — `models/icons/do_*.vox`, их можно перерисовать в MagicaVoxel.
+
 ## Лазание по скалам
 
 Руками теперь лезут только на уступы до `wall_climb_max` (3 м), выше нужна верёвка. Сравнить: `wall_climb_max` 0 — руками

@@ -1,6 +1,6 @@
 extends Control
 ## Окно «Как играть» (scenes/ui/help_panel.tscn). Текст правится прямо в сцене (узел %Text).
-## Слова в фигурных скобках ({skills}, {hotbar}, {kick}, {torch}, {fire}, {tent}, {sit}, {sneak}, {drop}, {next}, {cleaner}, {hide_ui}, {rec}, {throw}) заменяются клавишами из game_config.
+## Слова в фигурных скобках ({skills}, {hotbar}, {kick}, {torch}, {fire}, {tent}, {sit}, {sneak}, {drop}, {next}, {cleaner}, {hide_ui}, {rec}, {throw}, {wheel}) заменяются клавишами из game_config.
 
 signal closed
 
@@ -9,7 +9,14 @@ func _ready() -> void:
 	var hot: PackedStringArray = c.hotbar_keys.split(" ", false)
 	if not load("res://config/progress.tres").get("skills_on"):
 		%Text.text = String(%Text.text).replace("{skills} и R Q B умения · ", "")
+	var wh := load("res://config/wheel.tres") as WheelDef
+	if wh == null or not wh.enabled:
+		var t := String(%Text.text)
+		var from := t.find("[b]КОЛЕСО.[/b]")
+		if from >= 0:
+			%Text.text = t.erase(from, t.find("\n\n", from) + 2 - from)
 	%Text.text = String(%Text.text).format({
+		"wheel": wh.key if wh != null else "",
 		"skills": c.skill_keys, "kick": c.key_kick, "torch": c.key_torch, "fire": c.key_fire, "sit": c.key_sit, "sneak": c.key_sneak, "hide_ui": c.key_hide_ui, "rec": c.key_rec, "tent": "«%s»" % c.key_tent,
 		"next": "«%s»" % String(load("res://config/delivery.tres").get("key_next")),
 		"drop": "«%s»" % String(load("res://config/delivery.tres").get("key_drop")),

@@ -257,6 +257,9 @@ func _wheel_eat(it: Dictionary) -> void:
 	if inv.any(func(x: Dictionary) -> bool: return is_same(x, it)):
 		_drink(it)
 
+func _dusk_text() -> String:
+	return "Темнеет. Держи %s: там палатка, костёр и факел (%d)" % [_wheel().key, torches] if _wheel().enabled else super()
+
 # взять в руку. Из рюкзака вещь переходит в нижний ряд: на свободное место или вместо той, что в руке (та ложится в рюкзак)
 func _wheel_hand(it: Dictionary) -> void:
 	for i in inv.size():

@@ -55,10 +55,13 @@ func _pop() -> float:
 func _mid() -> float:
 	return _d.radius * lerpf(0.86, 1.0, _pop())
 
+func _steps(arc: float) -> int:
+	return maxi(3, int(absf(arc) / 0.05))
+
 func _sector(from: float, to: float, r0: float, r1: float) -> PackedVector2Array:
 	var c := size * 0.5
 	var pts := PackedVector2Array()
-	var n := maxi(3, int(absf(to - from) / 0.05))
+	var n := _steps(to - from)
 	for i in n + 1:
 		pts.append(c + Vector2.from_angle(lerpf(from, to, float(i) / float(n))) * r1)
 	for i in n + 1:
@@ -70,6 +73,8 @@ func _draw_ring() -> void:
 	var b := _d.band * 0.5
 	for i in 8:   # целиком кольцо одним многоугольником не нарисовать
 		_ring.draw_colored_polygon(_sector(TAU * float(i) / 8.0, TAU * float(i + 1) / 8.0, r - b, r + b), _d.back)
+	for i in 4:   # середина: светлее кольца, чтобы название читалось и поверх героя
+		_ring.draw_colored_polygon(_sector(TAU * float(i) / 4.0, TAU * float(i + 1) / 4.0, 0.0, r - b).slice(0, -_steps(TAU / 4.0)), Color(_d.back, _d.back.a * 0.65))
 	if _sel >= 0:
 		var e := _items[_sel]
 		_ring.draw_colored_polygon(_sector(float(e["a"]) - float(e["half"]), float(e["a"]) + float(e["half"]), r - b, r + b), _d.pick)
@@ -83,7 +88,11 @@ func _draw_top() -> void:
 	var faint := Color(_d.line, _d.line.a * 0.28 * k)
 	_top.draw_arc(c, r - b, 0.0, TAU, 128, thin, 1.2, true)
 	_top.draw_arc(c, r + b, 0.0, TAU, 128, thin, 1.2, true)
-	# границы между частями и короткие чёрточки между соседями
+	# границы частей ярче, между соседями бледнее
+	for part: String in PARTS:
+		for s: float in [-0.5, 0.5]:
+			var dir := Vector2.from_angle(deg_to_rad(float(PARTS[part][0]) + float(PARTS[part][1]) * s))
+			_top.draw_line(c + dir * (r - b), c + dir * (r + b), Color(thin, thin.a * 0.6), 1.5, true)
 	var shown := {}
 	for e in _items:
 		shown[e["part"]] = true
