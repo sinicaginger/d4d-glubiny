@@ -685,7 +685,36 @@ func _wd_rumor(npc: String) -> String:
 	return (_wdc().rumor_field if _wd_lost(best) else _wd_def(best).rumor).format({"side": sides[posmod(int(round(Vector2(to).angle() / (PI * 0.25))), 8)] + " отсюда",
 		"far": "недалеко" if bd < 160.0 else "не так уж близко" if bd < 400.0 else "далеко"})
 
+# у пастушки (12o_girl.gd) вместо приветствия сразу список дел: слух она рассказывает перед ним
+var _wd_it := {}
+
+func _talk_npc(it: Dictionary) -> void:
+	var n := _npc_by_id(String(it.get("npc", "")))
+	if not n.is_empty() and String(n["role"]) == GIRL_KEY and talk_ui != null and (story_i >= 3 or _story() == null or not _story().enabled):
+		var t := _wd_rumor(String(n["id"]))
+		if t != "":
+			_talk_npc_id = String(n["id"])
+			_post_mode = ""
+			_talk_state = "rumor"
+			_wd_it = it
+			_set_scr("talk")
+			talk_ui.speed = _wdef().npc_type_speed
+			_talk_face(n)
+			talk_ui.say(_talk_who(), t)
+			return
+	super(it)
+
+func _talk_close() -> void:
+	_wd_it = {}
+	super()
+
 func _talk_next() -> void:
+	if _talk_state == "rumor" and not _wd_it.is_empty():
+		var it := _wd_it
+		_talk_close()
+		_hero_save()
+		_talk_npc(it)
+		return
 	if _post_mode == "" and _talk_state == "hello":
 		var t := _wd_rumor(_talk_npc_id)
 		if t != "":
