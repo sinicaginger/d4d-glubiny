@@ -189,6 +189,56 @@ func _post_build(v: Vector2i, vi: int) -> void:
 	var p := _dlv_at(c)
 	var to := Vector2(v - c)
 	var face := Vector3(signf(to.x), 0, 0) if absf(to.x) > absf(to.y) else Vector3(0, 0, signf(to.y))
+	var who := p + face * 1.25 + Vector3(-face.z, 0, face.x) * 0.4
+	var tall := 3.0
+	if d.own_model != null or d.post_fairy:
+		who = p + face * 1.5 + Vector3(face.z, 0, -face.x) * 1.15   # сбоку от прилавка, под вывеской
+		tall = 5.7
+		_post_house(p, face)
+	else:
+		_post_shed(p, face)
+	who.y = _surf_h(who)
+	_f_person(who, face, d.post_cloth)
+	var lab := _label3d(d.post_name, Color(0.8, 0.95, 1.0), 0.0, 44)
+	lab.position = p + Vector3(0, tall, 0)
+	world_root.add_child(lab)
+	surf_props[c] = "post"
+	interacts.append({"kind": "post", "pos": who + Vector3(0, 1.0, 0), "vi": vi, "node": lab})
+	_posts.append({"cell": c, "vi": vi, "pos": who})
+
+# домик почты (scripts/common/post_house.gd) или своя модель
+var _post_mesh: Array = []   # [вид, меш домика, меш мелочей]: один на все деревни
+func _post_house(p: Vector3, face: Vector3) -> void:
+	var d := _dlv()
+	var root := Node3D.new()
+	root.position = p
+	root.rotation.y = atan2(face.x, face.z)
+	world_root.add_child(root)
+	if d.own_model != null:
+		root.add_child(d.own_model.instantiate())
+	else:
+		var key := [d.post_wood, d.post_roof, d.post_owl]
+		if _post_mesh.is_empty() or _post_mesh[0] != key:
+			if _lk_mat == null:
+				_lk_prepare()
+			_post_mesh = [key, PostHouse.house(d.post_wood, d.post_roof, _lk_mat), PostHouse.things(d.post_wood, d.post_owl, _lk_mat)]
+		for k in [1, 2]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _post_mesh[k]
+			if k == 2:
+				mi.visibility_range_end = 70.0   # письма и сова издалека не видны
+			root.add_child(mi)
+		if d.post_lights:
+			var warm := Color(1.0, 0.75, 0.45)
+			_mesh_box(root, PostHouse.LAMP, Vector3(0.2, 0.28, 0.2), warm, 3.0)
+			_find_lamp(root, 0.0, warm, 1.6, 9.0).position = PostHouse.LAMP + Vector3(0.0, -0.3, 0.5)
+			_find_lamp(root, 0.0, warm, 1.3, 4.0).position = PostHouse.INSIDE
+	_static_box(p + Vector3(0, 1.3, 0) - face * 0.3, Vector3(2.0, 3.4, 2.0))
+	_static_box(p + Vector3(0, 0.6, 0) + face * 0.85 + Vector3(face.z, 0, -face.x) * -0.31, (Vector3(face.z, 0, face.x) * 1.8 + face * 0.7).abs() + Vector3(0, 0.6, 0))
+
+# прежний навес на столбах
+func _post_shed(p: Vector3, face: Vector3) -> void:
+	var d := _dlv()
 	var side := Vector3(-face.z, 0, face.x)
 	var box := func(at: Vector3, sz: Vector3, col: Color) -> void:   # at: x вбок, y вверх, z вперёд
 		var o := p + side * at.x + Vector3(0, at.y, 0) + face * at.z
@@ -207,17 +257,8 @@ func _post_build(v: Vector2i, vi: int) -> void:
 	box.call(Vector3(0.45, 0.15, -0.4), Vector3(0.5, 0.75, 0.35), Color(0.5, 0.55, 0.45))
 	box.call(Vector3(0.45, 0.45, -0.4), Vector3(0.52, 0.08, 0.37), Color(0.85, 0.7, 0.35))
 	_rl_as()
-	var who := p + face * 1.25 + side * 0.4
-	who.y = _surf_h(who)
-	_f_person(who, face, d.post_cloth)
 	_vox_flush()
 	_static_box(p + Vector3(0, 0.4, 0), (side * 2.4 + face * 1.4).abs() + Vector3(0, 1.2, 0))
-	var lab := _label3d(d.post_name, Color(0.8, 0.95, 1.0), 0.0, 44)
-	lab.position = p + Vector3(0, 3.0, 0)
-	world_root.add_child(lab)
-	surf_props[c] = "post"
-	interacts.append({"kind": "post", "pos": who + Vector3(0, 1.0, 0), "vi": vi, "node": lab})
-	_posts.append({"cell": c, "vi": vi, "pos": who})
 
 # самая первая посылка: в деревню, а если дальних деревень нет — в приют (зовёт 12i_shelters.gd, когда приюты стоят)
 func _lost_first() -> void:

@@ -122,8 +122,12 @@ extends Resource
 ## сами места (обзорные кучи камней, источники) — config/finds/*.tres с галочкой by_way
 
 @export_group("Почта: вид")
-@export var post_wood := Color(0.5, 0.36, 0.22)
-@export var post_roof := Color(0.25, 0.45, 0.6)
+@export var post_fairy := true                            ## домик в старом пне под острой крышей (выкл — прежний навес на столбах)
+@export var post_owl := true                              ## сова с письмом на прилавке
+@export var post_lights := true                           ## тёплый свет внутри и огонёк на кончике крыши
+@export var own_model: PackedScene                        ## своя модель (.glb или сцена) вместо домика: начало координат на земле, лицом к +Z
+@export var post_wood := Color(0.5, 0.36, 0.22)           ## кора и доски
+@export var post_roof := Color(0.25, 0.45, 0.6)           ## крыша
 @export var post_cloth := Color(0.25, 0.42, 0.55)         ## одежда смотрителя
 
 @export_group("Кто ждёт груз у вышки")
