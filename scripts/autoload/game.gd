@@ -600,6 +600,7 @@ func world_enabled() -> bool:
 	return world != null and world.enabled
 
 func go(scene: String) -> void:
+	Gfx.release()
 	Engine.time_scale = 1.0
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
