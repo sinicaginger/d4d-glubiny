@@ -51,7 +51,7 @@ func _new_run(c: int) -> void:
 		inv.append({})
 	equip.clear()
 	# класс героя и купленные улучшения — из game_config (HeroClassDef, PerkDef)
-	var cdef: HeroClassDef = CLASSES[cls]["def"]
+	var cdef := Game.hero_def(cls)   # классы выключены — общий герой, config/hero_start.tres
 	if hud_ui.has_method("set_portrait"):
 		hud_ui.set_portrait(ClassPortraits.texture(cdef.id, cdef.portrait))   # портрет в рамке слева вверху
 		# у класса нет своей картинки — портрет из модели героя, как у жителей (game_config hero_portrait_model)
@@ -104,10 +104,12 @@ func _new_run(c: int) -> void:
 	inv[3] = _make_arrows(CFG.start_arrows if has_bow else 8)
 	inv[4] = _make_bombs(2)
 	# случайное запасное оружие — каждый забег начинается немного по-разному
-	var spare := _make_weapon(0)
-	if not spare.has("mod") and randf() < 0.6:
+	var spare := _make_weapon(0) if cdef.spare_weapon else {}
+	if not spare.is_empty() and not spare.has("mod") and randf() < 0.6:
 		_weapon_mod(spare, String(spare.get("g", "m")))
-	if slot < 2:
+	if spare.is_empty():
+		pass
+	elif slot < 2:
 		inv[slot] = spare
 	elif not CFG.builder:
 		inv[5] = spare
@@ -181,8 +183,8 @@ func _end_run(won: bool) -> void:
 		sv["best"] = floor_level
 	if won:
 		sv["wins"] = int(sv.get("wins", 0)) + 1
-	end_stats = "Класс: %s · %s, этаж %d/%d\nУровень %d · убито врагов %d · золото +%d · реликвий %d" % [
-		CLASSES[cls]["name"], loc["name"], run_floor, last_floor, level, kills, maxi(0, run_gold), relics.size()]
+	end_stats = "%s · %s, этаж %d/%d\nУровень %d · убито врагов %d · золото +%d · реликвий %d" % [
+		("Класс: " if Game.classes_on() else "") + _hero_title(), loc["name"], run_floor, last_floor, level, kills, maxi(0, run_gold), relics.size()]
 	_save()
 	_clear_world()
 	_set_scr("end")

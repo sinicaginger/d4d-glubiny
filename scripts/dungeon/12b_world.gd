@@ -46,6 +46,7 @@ func _plain(v: Variant) -> Variant:
 	return v
 
 var _umb_given := false
+var _bow_given := false
 var _pet_given := false
 var hero_look_d := {}        # внешность героя: изменения поверх config/hero_look.tres (окно создания героя)
 var hero_name := ""
@@ -70,7 +71,7 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "pet_given": _pet_given,
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "bow_given": _bow_given, "pet_given": _pet_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "story_v": _story_added(), "stories": _story_save(),
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
@@ -100,7 +101,7 @@ func _hero_load() -> void:
 	if g.is_empty() and not CFG.char_create and not Game.hero_only:
 		# окно создания выключено: героя заводим сразу, имя — по классу
 		Game.hero_id = Game.new_hero_id()
-		hero_name = String(CLASSES[cls]["name"])
+		hero_name = _hero_title()
 		var w0: Dictionary = sv.get("world", {})
 		w0["hero"] = Game.hero_id
 	var h := hw.duplicate()
@@ -179,6 +180,7 @@ func _hero_load_self(h: Dictionary) -> void:
 		if RELICS.has(rid):
 			_apply_relic(rid)
 	_umb_given = bool(h.get("umb", false))
+	_bow_given = bool(h.get("bow_given", false))
 	set("_rope_given", bool(h.get("ropes_given", false)))
 	_pet_given = bool(h.get("pet_given", false))
 	need_warm = float(h.get("warm", 100.0))
@@ -189,6 +191,27 @@ func _hero_load_end(g: Dictionary) -> void:
 	_recalc()
 	player_hp = clampf(float(g.get("hp", max_hp)), 1.0, max_hp)
 	mana = max_mana
+
+# классы выключены: лук есть у всех. Герою, созданному раньше (мечом, посохом), — один раз, со стрелами
+func _bow_give() -> void:
+	if Game.classes_on() or _bow_given:
+		return
+	for it: Dictionary in inv:
+		if String(it.get("type", "")) == "bow" and not it.has("noammo"):
+			_bow_given = true
+			return
+	for wn: String in Game.hero_def(cls).start_weapons:
+		var w := _make_weapon(0, wn)
+		if String(w.get("type", "")) != "bow":
+			continue
+		if not _add_to_inv(w):
+			return   # рюкзак полон — в другой раз
+		_bow_given = true
+		var n := CFG.start_arrows - _arrow_count()
+		if n > 0:
+			_add_to_inv(_make_arrows(n))
+		_log("У тебя теперь есть лук и стрелы: возьми в руку, держи левую кнопку и отпусти", Color(1.0, 0.85, 0.6))
+		return
 
 # ───── НАЧАЛО: из _new_run, когда локация — надмир ─────
 
@@ -209,6 +232,7 @@ func _world_begin() -> void:
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
 	call("_rope_give")   # верёвки (config/rope.tres start_count)
+	_bow_give()
 	call("_glow_give")   # светящиеся палочки (config/glow.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
 	if CFG.pet_on and CFG.pet_start and not _pet_given:
@@ -2784,9 +2808,9 @@ func _open_create() -> void:
 	_create_orbit = 0.0
 	_create_idle = 0.0
 	var base: Resource = CFG.hero_look if CFG.hero_look != null else load("res://config/hero_look.tres")
-	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]))
+	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]) if Game.classes_on() else "")
 	# класс выбирают здесь, при создании героя (не в мире)
-	if Game.hero_id == "" and create_ui.has_method("set_classes"):
+	if Game.classes_on() and Game.hero_id == "" and create_ui.has_method("set_classes"):
 		var cl: Array = []
 		for c: Dictionary in CLASSES:
 			cl.append({"name": String(c["name"]), "desc": String(c.get("desc", ""))})
@@ -2804,7 +2828,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 		var cid := String((CLASSES[ci]["def"] as HeroClassDef).id)
 		var hid := Game.new_hero_id()
 		if hero_name == "":
-			hero_name = String(CLASSES[ci]["name"])
+			hero_name = String(CLASSES[ci]["name"]) if Game.classes_on() else Game.hero_def(ci).title
 		Game.hero_put(hid, {"name": hero_name, "cls": cid, "look": d.duplicate(), "level": 1})
 		Game.pending_cls = ci
 		if Game.hero_only:
