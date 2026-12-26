@@ -517,7 +517,7 @@ func _rl_rocks_on() -> bool:
 func _rl_rock(_rd: RockDef, _make: Callable, _cols: Array) -> ArrayMesh:
 	return null
 
-func _rl_boulder(_rad: Vector3, _stone: Color, _moss: Color) -> ArrayMesh:
+func _rl_boulder(_rad: Vector3, _stone: Color, _moss: Color, _root := 0.0) -> ArrayMesh:
 	return null
 
 func _rl_tree_pair(_tg: TreeGen, _cl: Array, _far: bool) -> Array:
