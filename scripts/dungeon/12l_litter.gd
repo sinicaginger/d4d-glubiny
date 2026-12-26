@@ -121,7 +121,7 @@ func _lit_place() -> void:
 	if ["litter", "litter_bin"].has(String(cur_interact.get("kind", ""))):
 		cur_interact = {}
 	var d := _lit_def()
-	if not d.enabled or Game.menu_bg or try_biome != null:
+	if not d.enabled or Game.nature_only() or try_biome != null:
 		_lit_grass()
 		return
 	_lit_was_real = _car_real()

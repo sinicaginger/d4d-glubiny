@@ -12,6 +12,8 @@ func _ready() -> void:
 	if ResourceLoader.exists(SPR + "slime.png"):
 		tex_slime = load(SPR + "slime.png")
 	_init_scene()
+	if Game.menu_slow:
+		await get_tree().process_frame
 	# на наклоне лестничного марша вверх и вниз одна скорость (без этого вверх медленнее)
 	player.floor_constant_speed = true
 	player.floor_max_angle = maxf(player.floor_max_angle, deg_to_rad(46.0))
@@ -19,10 +21,20 @@ func _ready() -> void:
 	_init_inventory()
 	_connect_ui()
 	_apply_settings()
-	Gfx.changed.connect(func(key: String) -> void: call("_gfx_changed", key))
-	_new_run(Game.run_cls)
+	Gfx.changed.connect(func(key: String) -> void:
+		if Game.menu_slow:
+			_gfx_late = true   # мир за меню ещё строится: учесть, когда будет готов
+		else:
+			call("_gfx_changed", key))
+	if Game.menu_slow:
+		await get_tree().process_frame
+	await _new_run(Game.run_cls)
 	if Game.menu_bg:
+		if _gfx_late:
+			call("_gfx_changed", "")
 		call("_menu_bg_start")
+
+var _gfx_late := false
 
 func _apply_settings() -> void:
 	mouse_sens = MOUSE_SENS * float(sv.get("sens", 1.0))

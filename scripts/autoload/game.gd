@@ -255,7 +255,12 @@ const WORLDS_DIR := "user://worlds"
 const GLOBAL_KEYS := ["sens", "fov", "full", "gfx"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
 var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
-var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_seed): героя не сохраняем
+var menu_slow := false        # …и строится по частям, пока меню уже на экране (game_config menu_instant)
+var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_fast или char_create_seed): героя не сохраняем
+
+## сейчас строится или стоит мир-фон (меню, быстрое создание героя): маленький, одна природа — без деревень, дорог, жителей и врагов
+func nature_only() -> bool:
+	return menu_bg or (cfg.char_create_fast and (hero_only or create_backdrop))
 
 func _read(path: String) -> Dictionary:
 	if FileAccess.file_exists(path):
@@ -351,10 +356,10 @@ func enter_world(slot: String, hid := "?") -> void:
 	# новый герой и задан сид фона (game_config char_create_seed): сначала окно создания в мире-фоне,
 	# потом (_close_create) — снова сюда, уже готовым героем
 	create_backdrop = false
-	if cfg.char_create and cfg.char_create_seed > 0 and hid == "" and world != null:
+	if cfg.char_create and (cfg.char_create_fast or cfg.char_create_seed > 0) and hid == "" and world != null:
 		create_backdrop = true
-		world = world.duplicate() as WorldDef
-		world.world_seed = cfg.char_create_seed
+		_start_create(cls)
+		return
 	start_world(cls)
 
 ## вернуться из мира (главное меню): сохранить мир, дальше — общий файл
@@ -431,12 +436,67 @@ func create_hero_only() -> void:
 	hero_only = true
 	hero_id = ""
 	create_backdrop = false
-	world = (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
+	_start_create(maxi(0, pending_cls))
+
+# окно создания героя на мире-фоне. Быстрое (char_create_fast): за меню уже стоит такой же мир — берём его целиком,
+# без загрузки; нет его (фон меню выключен или сид другой) — строится такой же маленький
+func _start_create(cls: int) -> void:
+	var w := (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
 	if cfg.char_create_seed > 0:
-		world.world_seed = cfg.char_create_seed
-	elif world.world_seed == 0:
-		world.world_seed = 1
-	start_world(maxi(0, pending_cls))
+		w.world_seed = cfg.char_create_seed
+	elif cfg.char_create_fast and cfg.menu_seed != 0:
+		w.world_seed = cfg.menu_seed
+	elif w.world_seed == 0:
+		w.world_seed = 1
+	var menu := get_tree().current_scene
+	if cfg.char_create_fast and menu != null and menu.has_method("give_world"):
+		var dg: Node = await menu.call("give_world", w.world_seed)
+		if dg != null:
+			_swap_scene(dg)
+			menu_bg = false
+			dg.call("menu_to_create")
+			return
+	world = w
+	start_world(cls)
+
+## герой создан из меню: назад в меню. Мир-фон остаётся тем же, меню открывается сразу
+var kept_world: Node = null
+func create_to_menu(dg: Node) -> void:
+	var keep := nature_only() and cfg.menu_backdrop and cfg.menu_backdrop_kind == 0 and (cfg.menu_seed == 0 or world.world_seed == cfg.menu_seed)
+	hero_only = false
+	if not keep:
+		go(SCENE_MENU)
+		return
+	menu_bg = true
+	kept_world = dg
+	get_tree().root.remove_child.call_deferred(dg)
+	_swap_scene.call_deferred((load(SCENE_MENU) as PackedScene).instantiate())
+
+# сменить сцену на уже готовую. Прежняя картинка тает поверх новой: первый кадр мира в другом окне видеокарта готовит дольше
+func _swap_scene(to: Node) -> void:
+	var tree := get_tree()
+	Gfx.release()
+	var img := tree.root.get_texture().get_image()
+	if img != null and not img.is_empty():
+		var top := CanvasLayer.new()
+		top.layer = 100
+		var pic := TextureRect.new()
+		pic.texture = ImageTexture.create_from_image(img)
+		pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		top.add_child(pic)
+		add_child(top)
+		var tw := top.create_tween()
+		tw.tween_interval(0.15)
+		tw.tween_property(pic, "modulate:a", 0.0, 0.35)
+		tw.tween_callback(top.queue_free)
+	var old := tree.current_scene
+	if old != null and old.is_inside_tree():
+		tree.root.remove_child(old)
+	tree.root.add_child(to)
+	tree.current_scene = to
+	if old != null:
+		old.queue_free()
 
 # старые сохранения: герои жили внутри мира по классу (heroes[id класса]) — разносим один раз:
 # герой → в общий список, его задания и карта остаются в мире под новым id

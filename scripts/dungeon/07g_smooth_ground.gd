@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f7_horizon.gd"
+extends "res://scripts/dungeon/07f8_sun_rays.gd"
 # ГЛУБИНЫ · НАДМИР · ГЛАДКАЯ ЗЕМЛЯ: вместо кубиков — ровный рельеф с текстурами и травинки.
 # Галочка (smooth) и все настройки — res://config/ground.tres (GroundLookDef), своё у биома — группа «Гладкая земля»
 # в SurfaceBiomeDef; та же галочка — в окне «Настройки» (Gfx). Шейдеры — res://shaders/ground_*.
@@ -833,6 +833,13 @@ func _sg_tick(delta: float) -> void:
 		return
 	_sg_blade_mat.set_shader_parameter("hero", player.global_position)
 	var tr := _cr_tramplers()
+	var cut := 0.8
+	if scr == "create" and CFG.char_create_grass < 1.0:
+		# окно создания: на всём круге, где ходит камера, трава ниже, иначе она закрывает героя
+		var f := player.global_position - Vector3(0, 0.9, 0)
+		tr = PackedVector4Array([Vector4(f.x, f.y, f.z, (Vector2(CFG.char_create_cam.x, CFG.char_create_cam.z).length() + 1.0) * 1.5)])
+		cut = 1.0 - CFG.char_create_grass
+	_sg_blade_mat.set_shader_parameter("critter_cut", cut)
 	_sg_blade_mat.set_shader_parameter("critter_n", tr.size())
 	if not tr.is_empty():
 		_sg_blade_mat.set_shader_parameter("critters", tr)

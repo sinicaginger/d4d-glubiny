@@ -19,6 +19,7 @@ sun_color = Color(1, 0.6, 0.35, 1)
 sun_energy = 1.4
 sun_height = 6.0
 exposure = 0.49
+sun_rays = 1.0
 clouds_own = true
 cloud_bright = 1.15
 
@@ -45,6 +46,7 @@ ambient_energy = 0.28
 sun_color = Color(1, 0.45, 0.2, 1)
 sun_energy = 1.4
 sun_height = 12.0
+sun_rays = 1.0
 cloud_flat = 1.0
 cloud_flat_top = Color(0.6918528, 0.432861, 0.44471776, 1)
 cloud_flat_bottom = Color(0.8869663, 0.44512123, 0.5446452, 1)
@@ -62,6 +64,7 @@ sun_color = Color(0.6, 0.7, 1, 1)
 sun_energy = 2.1
 sun_height = 21.0
 exposure = 0.24
+sun_rays = 0.2
 clouds_own = true
 cloud_bright = 0.4
 cloud_flat_bottom = Color(0.48422337, 0.76546377, 0.93834454, 1)
@@ -70,7 +73,6 @@ milky_way = 1.0
 
 [resource]
 script = ExtResource("1")
-hold_time = true
 night = SubResource("night")
 dawn_phase = SubResource("dawn")
 day = SubResource("day")

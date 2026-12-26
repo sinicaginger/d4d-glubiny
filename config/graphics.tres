@@ -24,6 +24,7 @@ detail = 0
 grass = 0.3
 clouds = 0
 glow = false
+rays = false
 blur = false
 
 [resource]
