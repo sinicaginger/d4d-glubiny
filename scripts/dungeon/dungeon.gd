@@ -1699,7 +1699,7 @@ func _tp_update(delta: float) -> void:
 		model.set("on_rope", rope_on)
 		var rider := _mount_rider()
 		model.set("sitting", sitting or driving or not rider.is_empty())
-		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else rider)
+		model.set("ride", car_look.call("rider") if driving and car_look.has_method("rider") else rider)
 		model.set("sneak", maxf(sneak_k, guard_low_k))
 		model.set("guard", guard_k)
 		model.set("guard_pos", CFG.shield_arm_pos)

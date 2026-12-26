@@ -78,7 +78,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 			_cloud_material()
 			_cirrus_material()
 			_sky_layer_set()
-	if path != LAB_WATER and path != LAB_FIRE:
+	if path != LAB_WATER and path != LAB_FIRE and path != SMOG_FILE:
 		_sky_now()
 	if nm.begins_with("rainbow"):
 		_rainbow_try()   # правят радугу — показать её, даже если сейчас её нет
@@ -123,6 +123,7 @@ func _lab_look_tick(delta: float) -> void:
 	_sky_follow()
 	_rays_tick(delta)
 	_rainbow_tick(delta if _is_night() else 0.0)   # показанная радуга не тает, пока открыт пульт
+	_smog_tick(delta, true)   # серое небо в пульте — сразу, без долгого проступания
 	if not Game.nature_only():
 		call("_cr_births_tick")   # существа после правки приходят по одному
 
@@ -205,6 +206,9 @@ func _lab_list(path: String) -> Array:
 
 func _lab_descs(scr_path: String) -> Dictionary:
 	var out := {}
+	var base := (load(scr_path) as Script).get_base_script() if ResourceLoader.exists(scr_path) else null
+	if base != null and base.resource_path != "":
+		out = _lab_descs(base.resource_path)   # поля, общие с родителем: мотоцикл и большая машина — это CarDef
 	var above := ""
 	var re := RegEx.create_from_string("^@export.*?\\bvar (\\w+)")
 	for line: String in FileAccess.get_file_as_string(scr_path).split("\n"):

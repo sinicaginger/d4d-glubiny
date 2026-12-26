@@ -24,6 +24,14 @@ func eye() -> Vector3:
 func cargo_at() -> Vector3:
 	return Vector3(0, 1.86, 0.5) if def.roof or def.own_body != null else Vector3(0, 0.76, 1.12)
 
+## сколько места друзьям: seat — рядом с водителем, bed — пустой объём сзади (position — угол пола, size.y — высота борта)
+func friend_room() -> Dictionary:
+	return {"seat": Vector3(-SEAT.x, 0.74, 0.12), "bed": AABB(Vector3(-0.6, 0.8, 0.65), Vector3(1.2, 0.35, 0.9))}
+
+## где зонтик-мотор, когда машина плывёт
+func stern() -> Vector3:
+	return Vector3(0, 0.92, 1.72)
+
 func build(d: CarDef, realistic: bool) -> void:
 	def = d
 	real = realistic

@@ -24,6 +24,12 @@ func eye() -> Vector3:
 func cargo_at() -> Vector3:
 	return Vector3(0, 0.97, 0.83) * _k()   # багажник за сиденьем
 
+func friend_room() -> Dictionary:
+	return {}   # сидят друг за другом, см. 12n2b_friends_ride.gd
+
+func stern() -> Vector3:
+	return Vector3(0, 0.88, 0.98) * _k()
+
 ## точки, за которые держится седок, в мире: таз, ступни и кисти (слева, справа)
 func rider() -> Dictionary:
 	var g := _all.global_transform
