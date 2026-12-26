@@ -401,10 +401,21 @@ func _dlv_dests(from: Vector2i, kind: String, skip_vi: int) -> Array:
 		var dry := out.filter(func(o: Dictionary) -> bool: return _dry_ok(o["cell"]))
 		if not dry.is_empty():
 			out = dry
+	var cool := _umb_wait() and not _has_umbrella()   # без зонтика в пески не посылают
+	if cool:
+		var shady := out.filter(func(o: Dictionary) -> bool: return not _hot_cell(o["cell"]))
+		if not shady.is_empty():
+			out = shady
 	for o: Dictionary in out:
 		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
 		if float(o["dist"]) >= lo and float(o["dist"]) <= hi:
 			good.append(o)
+	if cool and skip_vi != -9 and good.size() > 1:   # и через пески тоже; если иначе никак — туда, где их меньше
+		var least := 1 << 30
+		for o: Dictionary in good:
+			o["hot"] = _hot_way(from, o["cell"])
+			least = mini(least, int(o["hot"]))
+		good = good.filter(func(o: Dictionary) -> bool: return int(o["hot"]) <= maxi(least, 3))
 	if d.way_dry and _dlv_early() and skip_vi != -9 and good.size() > 1:   # и не в такой обход, что легче махнуть рукой
 		var near := good.filter(func(o: Dictionary) -> bool: return _way_fair(from, o["cell"]))
 		if near.is_empty():   # все в обход — туда, где он короче
@@ -490,6 +501,8 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 		if cd.enabled and cd.share > 0.0 and not cd.lost and _cargo_offered(cd) and (not _dlv_early() or cd.kg <= _dlv().foot_kg):
 			pool.append(k)
 	var used := {}
+	var cool := _umb_wait() and not _has_umbrella()
+	var hot := {}   # без зонтика через пески не посылают; такая посылка — только если других нет вовсе
 	while out.size() < n and not pool.is_empty():
 		var sum := 0.0
 		for k in pool:
@@ -505,11 +518,18 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 		var ds := _dlv_dests(from, (_dlv_defs[id] as CargoDef).to, vi).filter(func(o: Dictionary) -> bool: return not used.has(o["cell"]))
 		if ds.is_empty():
 			ds = _dlv_dests(from, (_dlv_defs[id] as CargoDef).to, vi)
+		if cool:
+			var shady := ds.filter(func(o: Dictionary) -> bool: return not _hot_cell(o["cell"]) and _hot_way(from, o["cell"]) <= 3)
+			if shady.is_empty() and not ds.is_empty() and hot.is_empty():
+				hot = _cargo_new(id, ds[0])
+			ds = shady
 		if ds.is_empty():
 			continue
 		var o: Dictionary = ds[rng.randi() % ds.size()]
 		used[o["cell"]] = true
 		out.append(_cargo_new(id, o))
+	if out.is_empty() and not hot.is_empty():
+		out.append(hot)
 	if vi != -9 and _dlv().rich and dlv_n >= _dlv().rich_after and out.size() > 1:   # одна из посылок — дорогая
 		var at := 0   # та, что идёт в самую слабую землю: засаду должно быть можно побить
 		for i in out.size():
@@ -973,6 +993,7 @@ func _cargo_deliver() -> void:
 		if g != null and g.after == dlv_n:
 			_title("%s\n%s" % [g.title, g.text], 6.0)
 			_log("%s. %s" % [g.title, g.text], Color(0.75, 0.95, 1.0))
+	_umb_gift()
 	_story_event(11, String(c["id"]))
 	if pay.y > 0:
 		_gain_xp(pay.y, "cargo", cd.title, true)
@@ -994,6 +1015,35 @@ func _gift(field: String) -> float:
 		if g != null and dlv_n >= g.after:
 			k *= 1.0 - float(g.get(field))
 	return k
+
+# зонтик в подарок: за доставку, а если срок уже прошёл (подарок передвинули в настройках) — при входе в мир
+func _umb_gift() -> void:
+	if not _umb_wait() or not _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.umbrella and dlv_n >= g.after):
+		return
+	_umb_given = true
+	if _has_umbrella():   # успел купить
+		return
+	var it := _make_umbrella()
+	if not _add_to_inv(it):
+		_drop_item(player.global_position + _look_flat(), it)
+		_log("Рюкзак полон, зонтик лежит рядом", Color(1.0, 0.8, 0.9))
+		return
+	_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
+
+# зонтик ещё подарят
+func _umb_wait() -> bool:
+	return CFG.umbrella and not _umb_given and _dlv_on() and _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.umbrella)
+
+func _hot_cell(c: Vector2i) -> bool:
+	return _surf_biome_at(c).climate > 0.01
+
+# сколько клеток пешей дороги идёт по жаре
+func _hot_way(a: Vector2i, b: Vector2i) -> int:
+	var n := 0
+	for c: Vector2i in _dry_way(a, b):
+		if _hot_cell(c):
+			n += 1
+	return n
 
 func _gift_dry() -> bool:
 	return _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.dry and dlv_n >= g.after)

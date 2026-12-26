@@ -63,10 +63,15 @@ func _climate_paint() -> void:
 			sgn = 1.0
 			temp.seed = hash("climate" + d.id) + int(surf_loc.get("seed", 1))
 			v = _noise_map(temp)
+		var ok := _climate_far(d)   # пусто — держаться подальше от начала игры не нужно
+		if not ok.is_empty():
+			v = v.duplicate()
+			for i in n:
+				v[i] = v[i] - sgn * ok[i]
 		var vals := PackedFloat32Array()
 		var land := 0
 		for i in n:
-			if far[i] >= d.from_home:
+			if far[i] >= d.from_home and (ok.is_empty() or ok[i] < CLIM_NO):
 				land += 1
 				if own[i] == 0:
 					vals.append(v[i] * sgn)
@@ -77,7 +82,7 @@ func _climate_paint() -> void:
 		var mark := PackedByteArray()
 		mark.resize(n)
 		for i in n:
-			if own[i] == 0 and far[i] >= d.from_home and v[i] * sgn > thr:
+			if own[i] == 0 and far[i] >= d.from_home and v[i] * sgn > thr and (ok.is_empty() or ok[i] < CLIM_NO):
 				mark[i] = 1
 		var bi := bs.find(d)
 		for patch: PackedInt32Array in _climate_patches(mark):
@@ -105,6 +110,26 @@ func _climate_paint() -> void:
 							var c := Vector2i(x + dx, y + dy)
 							if c.x >= 0 and c.y >= 0 and c.x < MAP_W and c.y < MAP_H:
 								surf_bedge[_idx(c.x, c.y)] = 1
+
+# Биом не ближе стольких метров к деревне (wd.biome_start): сколько вычесть из его шума в каждой клетке. CLIM_NO — нельзя совсем,
+# дальше на CLIM_EASE метров запрет слабеет понемногу, поэтому край пятна остаётся рваным, а не обрезан по кругу
+const CLIM_NO := 9.0
+const CLIM_EASE := 200.0
+func _climate_far(d: SurfaceBiomeDef) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var m := float(_wdef().biome_start.get(d.id, 0.0))
+	if m <= 0.0 or try_biome != null:
+		return out
+	var from := minf(m / CELL, _land_radius() * 0.6)
+	var ease := minf(CLIM_EASE / CELL, from * 0.35)
+	out.resize(MAP_W * MAP_H)
+	var i := 0
+	for y in MAP_H:
+		for x in MAP_W:
+			var r := Vector2(x - village_cell.x, y - village_cell.y).length() - from
+			out[i] = CLIM_NO if r < 0.0 else 0.35 * maxf(0.0, 1.0 - r / ease)
+			i += 1
+	return out
 
 # множитель скал по клеткам, сглаженный: горы у границы биома сходят на нет, а не обрываются стеной
 func _climate_cliffs() -> PackedFloat32Array:
@@ -175,6 +200,9 @@ func _climate_loot(slot: String) -> Dictionary:
 			return _make_cloth(d)
 	return {}
 
+func _has_umbrella() -> bool:
+	return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "umbrella")
+
 # прилавок в деревне: тёплые вещи и зонтик, если своего нет (рюкзак теряется при смерти)
 func _climate_shop() -> void:
 	if not surface or not world_on or not _climate_any():
@@ -182,7 +210,7 @@ func _climate_shop() -> void:
 	for d: ClothDef in _cloth_defs():
 		if d.in_shop:
 			shop_offers.append(_make_cloth(d))
-	if CFG.umbrella and not inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "umbrella"):
+	if CFG.umbrella and not _has_umbrella():
 		shop_offers.append(_make_umbrella())
 
 # сколько мороза снимает надетое: 1 — весь
@@ -281,7 +309,7 @@ func _climate_items(items: Array) -> void:
 	var cold := Color(0.62, 0.8, 1.0)
 	if _clim > 0.01 and not _clim_cover and need_cool < 90.0:
 		var t := "Тепловой удар" if need_cool <= 0.0 else "Жарко"
-		items.append({"text": t, "hint": "зонтик в руку или в тень", "frac": need_cool / 100.0, "col": hot if need_cool > 25.0 else Color(1.0, 0.4, 0.25)})
+		items.append({"text": t, "hint": "зонтик в руку или в тень" if _has_umbrella() else "в тень или в воду", "frac": need_cool / 100.0, "col": hot if need_cool > 25.0 else Color(1.0, 0.4, 0.25)})
 	elif need_cool < 70.0:
 		items.append({"text": "Остываешь", "hint": "", "frac": need_cool / 100.0, "col": Color(0.7, 0.92, 0.95)})
 	if _clim < -0.01 and need_warm < 90.0 and _warm_worn() < 0.99:
