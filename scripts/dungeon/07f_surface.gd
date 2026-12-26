@@ -5748,6 +5748,16 @@ func _surf_mobs() -> void:
 func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> bool:
 	var ci := cs[rng.randi() % cs.size()]
 	var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
+	# стаи не стоят вплотную (world.tres pack_gap): занято — пробуем другие клетки. Счёт свой, остальной мир от этого не меняется
+	var gap := _wdef().pack_gap
+	if _packs_near(_cc(c0), gap):
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = hash([_wdef().world_seed, "pack_gap", ci])
+		for t in 12:
+			ci = cs[r2.randi() % cs.size()]
+			if not _packs_near(_cc(Vector2i(ci % MAP_W, ci / MAP_W)), gap):
+				c0 = Vector2i(ci % MAP_W, ci / MAP_W)
+				break
 	var fm: Array[String] = _surf_biome_at(c0).field_mobs
 	var pool: Array[String] = fm if not fm.is_empty() else (z if z != null else _land_at(c0)).mobs   # у биома свои враги на полях
 	var kind: String = pool[rng.randi() % pool.size()]
@@ -5755,16 +5765,35 @@ func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> 
 		return false
 	var elite := rng.randf() < _wdef().elite_chance
 	var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
+	var most := (Game.enemy_defs[kind] as EnemyDef).field_max   # у слизня стаи меньше: каждый ещё и делится
 	for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
 		var cc := c0 + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
 		if not _walk(cc) or surf_props.has(cc):
 			cc = c0
-		(rec["m"] as Array).append([_cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), kind, elite and m == 0, 1.0])
+		var at := _cc(cc) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
+		if most <= 0 or m < most:
+			(rec["m"] as Array).append([at, kind, elite and m == 0, 1.0])
+	if _packs_near(rec["at"], _wdef().pack_gap):   # вокруг тесно (см. выбор места выше)
+		return false
 	var q := _pack_key(rec["at"])
 	if not _packs.has(q):
 		_packs[q] = []
 	(_packs[q] as Array).append(rec)
 	return true
+
+# есть ли стая ближе gap метров
+func _packs_near(p: Vector3, gap: float) -> bool:
+	if gap <= 0.0:
+		return false
+	var o := _pack_key(p)
+	var r := int(ceil(gap / PACK_CELL))
+	for y in range(o.y - r, o.y + r + 1):
+		for x in range(o.x - r, o.x + r + 1):
+			for rec: Dictionary in _packs.get(Vector2i(x, y), []):
+				var a: Vector3 = rec["at"]
+				if Vector2(a.x - p.x, a.z - p.z).length_squared() < gap * gap:
+					return true
+	return false
 
 # клетки биомов, у которых своё число стай (SurfaceBiomeDef.packs): cells — номер биома → клетки, left — какая доля клеток
 # осталась каждой земле (стай у неё станет во столько же раз меньше). Своих чисел нет — cells не тронуты, доли 1
@@ -5880,6 +5909,7 @@ func _pack_wake(rec: Dictionary) -> bool:
 				e["calm"] = true
 			if rec.has("glade"):   # поляна монстров (12n5_glades.gd)
 				call("_glade_born", rec, e)
+			call("_pack_apart", e)   # 10_enemies.gd
 			(rec["live"] as Array).append(e)
 		floor_level = keep_fl
 	if i + 1 < ms.size():
