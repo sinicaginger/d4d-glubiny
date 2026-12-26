@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Щит из дорожного знака"
+description = "«Въезд запрещён». Всем понятно."
+junk = true
+where = 1
+need_1 = "11_znak"
+count_1 = 1
+need_2 = "10_izolenta"
+count_2 = 1
+need_3 = "03_paket"
+count_3 = 2
+gives = 8
+item = "shield"
+item_name = "Щит-знак"
