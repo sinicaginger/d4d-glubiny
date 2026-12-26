@@ -34,6 +34,7 @@ village_names = PackedStringArray("Росиэлла", "Рассветный Яр
 crystal_size = 2.0
 hill_haze = 1.0
 wild_start = true
+start_field = 0.8
 start_camps = 0
 hill_chests = 14
 on_camps = false

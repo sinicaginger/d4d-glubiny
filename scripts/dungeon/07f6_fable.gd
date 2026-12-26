@@ -181,6 +181,8 @@ func _fable_pick(rock: PackedFloat32Array) -> void:
 	_glade_y = PackedFloat32Array()
 	_peak_h = PackedFloat32Array()
 	var clear := (float(wd.village_radius) + 14.0)
+	if wd.start_field_r > 0.0 and hill_r <= 0.0:
+		_start_field(look, fits)
 	var want := _fable_n(wd.glades)
 	for n in want:
 		var home := n < mini(3, want)   # первые — недалеко от деревни: просторно с самого начала
@@ -231,6 +233,29 @@ func _fable_pick(rock: PackedFloat32Array) -> void:
 		if bs > -INF:
 			peaks.append(best)
 			_peak_h.append(bh)
+
+# большое поле у старта: всегда первое в glades. Деревня — у самого его края, поэтому место старта (wild_start_dist
+# от деревни) оказывается на поле, а простор — впереди. Свои броски: остальные поляны выбираются как без него
+func _start_field(look: Callable, fits: Callable) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("start field place") + int(surf_loc.get("seed", 1))
+	var r := minf(_wdef().start_field_r / CELL, float(MAP_W) * 0.17)
+	var best := Vector3.ZERO
+	var bs := -INF
+	var by := 0.0
+	for t in 48:
+		var c := Vector2(village_cell) + Vector2.from_angle(rng.randf() * TAU) * (r * 0.8 + 10.0)
+		if not fits.call(c, r):
+			continue
+		var l: Vector3 = look.call(c, r)
+		var s := l.x * 2.0 - l.y + rng.randf() * 0.2
+		if s > bs:
+			bs = s
+			best = Vector3(c.x, c.y, r)
+			by = l.z
+	if bs > -INF:
+		glades.append(best)
+		_glade_y.append(maxf(by, _wdef().water_level + 2.4))
 
 # стоит ли здесь высокая гора; more — на столько клеток шире подножия
 func _on_peak(c: Vector2, more := 0.0) -> bool:
