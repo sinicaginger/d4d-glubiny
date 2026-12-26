@@ -31,4 +31,4 @@ extends Resource
 ## убитый хозяин возвращается, когда мир построится заново. Выкл — убитый герою больше не встретится
 @export var boss_back := false
 @export_range(0, 6) var boss_loot := 2                      ## сколько хороших вещей с него падает
-@export var boss_text := "{boss} повержен!\n{glade}: дальше дорога спокойнее"   ## {boss} — имя, {glade} — поляна
+@export var boss_text := "Хозяин повержен: {boss}!\n{glade}: дальше дорога спокойнее"   ## {boss} — имя, {glade} — поляна

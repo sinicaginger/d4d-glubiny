@@ -6,7 +6,7 @@
 script = ExtResource("1_gqmft")
 id = "forge"
 title = "Кузня Падающих Звёзд"
-description = "Лава, бесы и големы. Владыка кузни куёт оружие для Бездны."
+description = "Лава, бесы и големы. Вулкарис куёт оружие для Бездны."
 biome = "forge"
 tier = 3
 requires = Array[String](["shroom", "flooded"])

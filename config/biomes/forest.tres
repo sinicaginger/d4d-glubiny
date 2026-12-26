@@ -15,4 +15,4 @@ liquid_color = Color(0.2, 0.42, 0.55, 1)
 ceiling_height = 1.7
 mobs = Array[String](["spider", "spider", "bat", "archer", "archer", "slime", "beetle", "rat", "hound", "hound", "bloater"])
 boss = "thornking"
-boss_title = "Терновый король"
+boss_title = "Тернивэль, Король Терний"

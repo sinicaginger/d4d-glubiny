@@ -197,7 +197,7 @@ func _foe(f: Dictionary) -> Control:
 		fig.rotation.y = PI + 0.5
 	var h := maxf(0.5, float(fig.get_meta("h")))
 	vb.add_child(_portrait(fig, h, h * 0.5, known))
-	_fresh(vb, ["b:" + String(f["title"])] if lord else [d.id, pal])
+	_fresh(vb, [f["key"]] if lord else [d.id, pal])
 	if mine:
 		vb.add_child(_name_edit(pal, d.title))
 	else:
