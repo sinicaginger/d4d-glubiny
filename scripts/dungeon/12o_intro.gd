@@ -23,10 +23,12 @@ func _intro_on() -> bool:
 func _surf_car_spawn() -> void:
 	super()
 	_guide = {}
+	_lie_end()
 	_tell_n = {}
 	_rope_at = Vector2i(-2, -2)
 	_rope_way = []
 	_rope_none = false
+	_box_bring()
 	_people_sync(true)
 	if _intro_on():
 		_guide_place()
@@ -95,7 +97,7 @@ func _guide_place() -> void:
 	var a := _cc(start_cell)
 	var spot := Vector3.INF
 	for ang: float in [0.5, -0.5, 0.25, -0.25, 1.0, -1.0, 1.6, -1.6, 2.4, PI]:   # перед героем, чуть сбоку
-		var v := to.rotated(ang) * 3.4
+		var v := to.rotated(ang) * (2.3 if _story().intro_lie else 3.4)
 		var p := a + Vector3(v.x, 0, v.y)
 		var c := _cell_of(p)
 		if _at_wheels(p, 0.9):
@@ -109,6 +111,8 @@ func _guide_place() -> void:
 	n["face"] = ((a - spot) * Vector3(1, 0, 1)).normalized()
 	_guide_put(spot)
 	_guide["cells"] = _guide_cells(_cell_of(spot), _cell_of(_guide["home"]))
+	_guide_box()
+	_lie_start()
 	_dry_hush(_way_now, _hush_r())
 
 # пока проводник не довёл, стаи не выходят и на его тропу (12f_way.gd). Дошли — тихо только на дороге с посылкой
@@ -144,17 +148,27 @@ func _guide_home() -> void:
 	n["face"] = _guide["face0"]
 	n.erase("walk")
 	_npc_solid(n, true)
+	if is_instance_valid(_guide.get("pack")):
+		(_guide["pack"] as Node).queue_free()
+	for it: Dictionary in _guide.get("box", []):   # донёс: ящик стоит у почты
+		(it["node"] as Node3D).visible = true
+		interacts.append(it)
 	_guide = {}
 	_dry_hush(_way_now, _hush_r())
 
 func _intro_talk() -> void:
 	var d := _story()
 	var n := _npc_of_role(d.intro_who)
-	var pages: Array[String] = d.intro_says.duplicate()
-	if _box_near():
+	var pages: Array[String] = []
+	if _lie != "":
+		pages.append_array(d.intro_wake)
+	_lie_n = pages.size()
+	pages.append_array(d.intro_says)
+	if not (_guide.get("box", []) as Array).is_empty():
 		pages.append_array(d.intro_box)
 	pages.append_array(d.intro_go)
 	_tell(n, pages, func() -> void:
+		_lie_end()
 		_poi_opened(INTRO_KEY)
 		if not _guide.is_empty():
 			_guide["state"] = "talked"
@@ -170,9 +184,13 @@ func _story_tick(delta: float) -> void:
 		return
 	super(delta)
 	var s := _story_step()
-	var rope := s != null and s.kind == 13 and surface
-	if rope and s.show_on_map:
+	# испытать верёвку — и вернуться: пока ящик почтальона не взят, дорога от обрыва тоже тихая
+	var back := s != null and s.kind == 11 and surface and story_i == _box_step() and cargo.is_empty() and dlv_n == 0
+	var test := s != null and s.kind == 13 and surface
+	var rope := test or back
+	if test and s.show_on_map:
 		_story_cell = _rope_place()
+	_story_box(s)
 	if rope == _rope_way.is_empty() and (not rope or not _rope_none):
 		_rope_way.clear()
 		if rope and _dlv().quiet_n > 0 and _rope_place().x >= 0:
@@ -203,13 +221,101 @@ func _story_section() -> Dictionary:
 func _delivery_section() -> Dictionary:
 	return {} if _intro_hush() else super()
 
-# первая посылка ещё лежит в траве неподалёку
-func _box_near() -> bool:
-	return cargo_ground.any(func(c: Dictionary) -> bool:
-		if not bool(c.get("lost", false)) or c.has("drop"):
-			return false
-		var a: Array = c["pos"]
-		return Vector2(float(a[0]) - player.global_position.x, float(a[1]) - player.global_position.z).length() < 40.0)
+# ───── ЯЩИК ПОЧТАЛЬОНА: первая посылка ждёт у почты в деревне и зовёт за собой, только когда до неё дойдёт история ─────
+
+# номер шага, который первым просит что-то отнести; −1 — история начинается не со встречи или такого шага нет
+func _box_step() -> int:
+	var d := _story()
+	if d == null or not d.enabled or not d.intro or CFG.test_on or not world_on:
+		return -1
+	for i in d.steps.size():
+		if d.steps[i].kind == 11:
+			return i
+	return -1
+
+# история ещё ведёт в другое место
+func _box_early() -> bool:
+	return story_i < _box_step()
+
+# Сама взяла ящик у почты раньше срока — ведём к адресату. А тот, что подняли в поле (так игра начиналась раньше), молчит до своего шага
+func _dlv_calls(c: Dictionary) -> bool:
+	if not super(c):
+		return false
+	var box := _cargo_def(c).lost and not c.has("drop")
+	return not box or not _box_early() or c.has("home") and not c.has("pos")
+
+func _lost_first() -> void:
+	if _dlv_lost_made or story_i > _box_step():
+		super()
+		return
+	if not _dlv().lost_parcel or dlv_n > 0:
+		return
+	var n := cargo_ground.size()
+	var at := village_cell
+	for p: Dictionary in _posts:
+		if int(p["vi"]) == -1:
+			at = p["cell"]
+	_lost_make(at, 4.0)
+	if cargo_ground.size() > n:
+		cargo_ground[-1]["home"] = true
+
+# мир начат раньше, и ящик ещё лежит в поле — теперь он в деревне
+func _box_bring() -> void:
+	if not _dlv_on() or story_i > _box_step() or dlv_n > 0:
+		return
+	for g: Dictionary in cargo_ground.duplicate():
+		if not bool(g.get("lost", false)) or g.has("drop") or g.has("home"):
+			continue
+		_ground_remove(g)
+		_dlv_lost_made = false
+		_lost_first()
+		if not _dlv_lost_made:   # у почты места нет — пусть лежит, где лежал
+			_dlv_lost_made = true
+			cargo_ground.append(g)
+		_ground_spawn(cargo_ground[-1])
+
+# ящик у проводника за спиной; у почты он появится, когда тот придёт
+func _guide_box() -> void:
+	var its := interacts.filter(func(it: Dictionary) -> bool:
+		return String(it["kind"]) == "cargo" and bool((it["cargo"] as Dictionary).get("lost", false)) and (it["cargo"] as Dictionary).has("home"))
+	if its.is_empty():
+		return
+	_guide["box"] = its
+	for it: Dictionary in its:
+		interacts.erase(it)
+		(it["node"] as Node3D).visible = false
+	var n: Dictionary = _guide["n"]
+	var on: Node3D = n["model"] if is_instance_valid(n.get("model")) else n["node"]
+	var cd := _cargo_def(its[0]["cargo"])
+	var pack := _cargo_mesh(cd)
+	on.add_child(pack)
+	pack.position = Vector3(0, 1.2 - cd.size.y * 0.5, (0.2 + cd.size.z * 0.5) * (-1.0 if bool(on.get("front_z")) else 1.0))
+	_guide["pack"] = pack
+
+# цель одна: взяли груз раньше срока — кольцо истории ждёт; просят отнести, а в руках пусто — оно на ящике или на почте
+func _story_box(s: StoryStepDef) -> void:
+	if s == null or not surface or not s.show_on_map:
+		return
+	if _box_early() and _dlv_calls(cargo):
+		_story_cell = Vector2i(-1, -1)
+	elif s.kind == 11 and cargo.is_empty() and _story_cell.x < 0:
+		var best := INF
+		for p: Dictionary in _posts:
+			var l := Vector2((p["cell"] as Vector2i) - _cell_of(player.global_position)).length()
+			if int(p["vi"]) < SHELTER_VI and l < best:
+				best = l
+				_story_cell = p["cell"]
+		for g: Dictionary in cargo_ground:
+			if not g.has("drop") and _dlv_calls(g):
+				var at := _ground_at(g)
+				_story_cell = _cell_of(Vector3(at.x, 0, at.y))
+	elif s.kind == 11 and not cargo.is_empty():
+		_story_cell = Vector2i(-1, -1)
+
+# первая дорога — за проводником: о зверях по пути расскажем в другой раз
+func _cr_first_look(k: CreatureDef, rare: bool) -> void:
+	if _guide.is_empty():
+		super(k, rare)
 
 func _guide_tick(delta: float) -> void:
 	var d := _story()
@@ -219,7 +325,9 @@ func _guide_tick(delta: float) -> void:
 	match String(_guide["state"]):
 		"wait":
 			_guide["t"] = float(_guide["t"]) + delta
-			if float(_guide["t"]) >= d.intro_after and gap < 8.0 and player.is_on_floor() and scr == "play":
+			if _lie == "before":
+				return   # пока идёт то, что показано перед встречей
+			if float(_guide["t"]) >= (0.8 if _lie != "" else d.intro_after) and gap < 8.0 and player.is_on_floor() and scr == "play":
 				_intro_talk()
 			elif gap > 60.0 and not _on_screen(node.position):
 				_guide_home()   # герой ушёл сам: поговорят в деревне
@@ -227,7 +335,7 @@ func _guide_tick(delta: float) -> void:
 			if not d.guide:
 				if gap > 30.0 and not _on_screen(node.position) and not _on_screen(_guide["home"]):
 					_guide_home()
-			elif not cargo.is_empty() or not _box_near() or gap > 14.0:
+			else:
 				_guide["path"] = _guide_path(node.position, _guide["home"])
 				_guide["i"] = 0
 				_guide["state"] = "lead"
@@ -355,6 +463,88 @@ func _npc_tick(delta: float) -> void:
 	if not _guide.is_empty():
 		_guide_tick(delta)
 
+# ───── ГЕРОЯ НАХОДЯТ В ПОЛЕ: темно, слышен голос; открыл глаза — лежит в траве, над ним житель; потом сел, потом встал ─────
+
+var _lie := ""              # пусто — на ногах, before — идёт пролог, lie — лежит, sit — сидит
+var _lie_t := 0.0
+var _lie_n := 0             # сколько реплик слышит лёжа
+var _lie_dark := 0.0        # темнота сейчас: 1 — глаза закрыты
+var _lie_want := 0.0        # к чему она идёт
+var _lie_cam := 0.0         # камера ближе и ниже, пока герой на земле
+var _lie_cover: ColorRect
+
+func _lie_start() -> void:
+	_lie = "before"
+	_lie_t = 0.0
+	_lie_n = 0
+	_lie_dark = 1.0
+	_lie_want = 1.0
+	orb_pitch = -0.5
+	if _lie_cover == null:
+		_lie_cover = ColorRect.new()
+		_lie_cover.color = Color.BLACK
+		_lie_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_lie_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var on := talk_ui.get_parent() if talk_ui != null else hud_ui.get_parent()
+		on.add_child(_lie_cover)
+		if talk_ui != null:
+			on.move_child(_lie_cover, talk_ui.get_index())   # поверх игры и полосок, но под словами
+	_lie_show()
+	_intro_before()
+
+# МЕСТО ДЛЯ ПРОЛОГА: всё, что показывают до встречи в поле. Экран уже чёрный, герой лежит; закончилось — позвать _wake_scene()
+func _intro_before() -> void:
+	_wake_scene()
+
+# сцена в поле: из черноты слышен голос, герой открывает глаза. Без intro_lie — просто светлеет, и герой на ногах
+func _wake_scene() -> void:
+	if _lie != "before":
+		return
+	_guide["t"] = 0.0
+	_lie_t = 0.0
+	_lie = "lie"
+	if not _story().intro_lie:
+		_lie_end()
+
+# следующая реплика: после первой открывает глаза, а когда оклики кончились — моргнул и уже сидит
+func _lie_page(i: int) -> void:
+	if i < _lie_n:
+		_lie_want = 0.0
+	elif _lie == "lie":
+		_lie = "sit"
+		_lie_dark = 1.0
+		_lie_want = 0.0
+		sit_pitch0 = -0.25
+		sitting = true
+
+# зовёт dungeon.gd каждый кадр: при разговоре мир стоит, а глаза открываются
+func _lie_tick(delta: float) -> void:
+	_lie_cam = move_toward(_lie_cam, 0.0 if _lie == "" else 1.0, delta / (1.5 if _lie == "" else 0.1))
+	if _lie == "" and _lie_dark <= 0.0:
+		return
+	_lie_t += delta
+	if _lie != "" and _guide.is_empty() and _tell_n.is_empty():
+		_lie_end()   # встреча не состоялась
+	_lie_dark = move_toward(_lie_dark, _lie_want, delta / 1.4)
+	_lie_show()
+
+func _lie_show() -> void:
+	if _lie_cover != null:
+		_lie_cover.visible = _lie_dark > 0.0
+		_lie_cover.color.a = smoothstep(0.0, 1.0, _lie_dark)
+
+func _lie_end() -> void:
+	if _lie == "":
+		return
+	_lie = ""
+	_lie_want = 0.0
+	sitting = false
+	orb_pitch = -0.25
+
+# вид со стороны (dungeon.gd): 0 — как обычно, 1 — показать и при разговоре, 2 — лежит
+func _lie_pose() -> int:
+	return 0 if _lie == "" else (1 if _lie == "sit" or _lie_t < 0.3 else 2)   # первые кадры стоит в темноте: тело принимает позу
+
 # ───── РАССКАЗ: несколько реплик подряд ─────
 
 func _tell(n: Dictionary, pages: Array[String], done: Callable) -> void:
@@ -386,6 +576,8 @@ func _talk_next() -> void:
 		super()
 		return
 	_tell_i += 1
+	if _lie != "" and _tell_i < _tell_pages.size():
+		_lie_page(_tell_i)
 	if _tell_i < _tell_pages.size():
 		talk_ui.say(_talk_who(), _story_fmt(_tell_pages[_tell_i]))
 	else:

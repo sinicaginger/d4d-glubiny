@@ -12,12 +12,12 @@ var _pro: Prologue = null
 func _prologue_def() -> PrologueDef:
 	return load(PROLOGUE_FILE) as PrologueDef if ResourceLoader.exists(PROLOGUE_FILE) else null
 
-func _surf_car_spawn() -> void:
-	super()
+func _surf_car_spawn() -> void:   # решаем до super: внутри него 12o_intro.gd кладёт героя в поле и зовёт _intro_before
 	var d := _prologue_def()
 	_pro_wake = false
 	_pro_want = d != null and d.enabled and wild_now and world_on and surface and not CFG.test_on and try_biome == null \
 		and not Game.nature_only() and _hero_look() != null and ResourceLoader.exists(Prologue.RIG)
+	super()
 
 # мир построен, герой лежит в поле, экран чёрный: сначала — тёмная сцена
 func _intro_before() -> void:
