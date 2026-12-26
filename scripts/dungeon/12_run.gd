@@ -276,7 +276,9 @@ func _load_kind() -> String:
 		return "cave"
 	if Game.nature_only():
 		return "menu"
-	return "%s %d" % ["back" if _stages_ready() else "world", _wdef().size_cells]
+	var here := _stages_ready()
+	_stage_fetch()   # готовый мир с диска — и полоска меряет его по своим прошлым входам, а не по долгой постройке
+	return "%s %d" % ["back" if here else "ready" if _stages_ready() else "world", _wdef().size_cells]
 
 func _build_floor() -> void:
 	if Game.menu_slow:
