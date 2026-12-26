@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/treat.png" id="p"]
+
+[resource]
+script = ExtResource("1")
+id = "treat"
+title = "Лакомство"
+description = "Пахнет так, что любое существо подойдёт поближе."
+icon = ExtResource("p")
+value = 6
+quests = false
+where_text = "варят у костра"

@@ -16,3 +16,7 @@ ai = "exploder"
 poise = 0.3
 on_death = "explode"
 threat = 3
+tame_help = 0
+tame_power = 0.25
+tame_fight = 0.45
+tame_element = 3
