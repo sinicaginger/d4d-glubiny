@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Грибная поляна"
+mobs = Array[String](["shroom", "bloater", "spider"])
+boss = "shroom"
+boss_title = "Старый Пыхтун"
+boss_scale = 3.2
+boss_hp = 14.0
+boss_dmg = 1.2

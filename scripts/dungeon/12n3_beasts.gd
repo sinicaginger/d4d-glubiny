@@ -35,7 +35,7 @@ func _beast_open(p: Vector3) -> bool:
 
 func _beast_key(e: Dictionary) -> String:
 	var kind := String(e["kind"])
-	if e.has("fboss"):
+	if e.has("fboss") or e.has("gboss"):
 		return "b:" + String(e["name"])
 	return kind if Game.enemy_defs.has(kind) else ""
 
@@ -52,7 +52,7 @@ func _prog_kill(e: Dictionary) -> void:
 		return
 	if not beast_met.has(k):
 		_beast_meet(e)
-	if e.has("fboss"):
+	if e.has("fboss") or e.has("gboss"):
 		beast_met[k]["n"] = int(beast_met[k].get("n", 0)) + 1
 
 func _cr_key(k: int) -> bool:

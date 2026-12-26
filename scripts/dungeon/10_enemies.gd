@@ -696,6 +696,8 @@ func _kill_enemy(i: int) -> void:
 	Audio.play("kill", pos)
 	if e.has("fboss"):
 		_field_boss_down(e)
+	if e.has("gboss"):
+		call("_glade_boss_down", e)
 	if e.has("find"):
 		call("_find_enemy_down", e)
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
@@ -713,7 +715,7 @@ func _kill_enemy(i: int) -> void:
 	elif roll < CFG.enemy_heal_drop + 0.04 + float(S.get("luck", 0.0)) * 0.3:
 		_drop_item(pos, _make_potion())
 	# вещь с обычного врага (game_config «Добыча с врагов» → enemy_gear_drop); мелочь от разделившихся не считается
-	if not lab and not fell and not bool(e.get("elite", false)) and not e.has("fboss") and String(e["kind"]) != "boss" and not e.has("small") and randf() < CFG.enemy_gear_drop:
+	if not lab and not fell and not bool(e.get("elite", false)) and not e.has("fboss") and not e.has("gboss") and String(e["kind"]) != "boss" and not e.has("small") and randf() < CFG.enemy_gear_drop:
 		_drop_item(pos + Vector3(-0.4, 0, 0.3), _make_item(_random_slot(), CFG.enemy_gear_bonus))
 	if String(e["ai"]) == "ranged" and randf() < 0.6 and not fell and not lab:
 		_drop_item(pos + Vector3(0.3, 0, 0), _make_arrows(randi_range(2, 5)))
@@ -1174,7 +1176,7 @@ func _update_enemies(delta: float) -> void:
 			continue
 		# далеко (за туманом) и без горения/яда: не рисуем и не считаем совсем
 		var far2 := en.global_position.distance_squared_to(pp)
-		if far2 > FAR_SKIP * FAR_SKIP and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0 and float(e["hp"]) > 0.0:
+		if far2 > FAR_SKIP * FAR_SKIP and far2 > pow(float(e.get("see", 0.0)), 2.0) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0 and float(e["hp"]) > 0.0:
 			if en.visible:
 				en.visible = false
 			e["zz"] = 8 + (i % 5)

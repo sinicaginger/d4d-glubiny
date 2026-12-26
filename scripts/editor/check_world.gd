@@ -169,6 +169,16 @@ func _run() -> void:
 			_e("%s: враг «%s» не найден в config/enemies" % [fn, String(f.get("enemy"))])
 		if float(f.get("to")) < float(f.get("from")):
 			_w("%s: to меньше from — такой находке негде встать" % fn)
+	# населённые поляны
+	print("\n— Поляны с монстрами config/glades —")
+	var gls: Resource = load("res://config/glades.tres")
+	print("полян %d, на дорогах %d%%%s" % [int(gls.get("count")), int(float(gls.get("on_way")) * 100.0), "" if bool(gls.get("enabled")) else " — ВЫКЛЮЧЕНЫ"])
+	for gd: Resource in _load_dir("res://config/glades/"):
+		var gn := "%s «%s»" % [gd.resource_path.get_file(), String(gd.get("title"))]
+		print("%s: %s; хозяин: %s, с %d уровня%s" % [gn, ", ".join(Array(gd.get("mobs"))), String(gd.get("boss_title")) if String(gd.get("boss")) != "" else "нет", int(gd.get("from_level")), "" if bool(gd.get("enabled")) else ", ВЫКЛЮЧЕНА"])
+		for m: String in Array(gd.get("mobs")) + ([gd.get("boss")] if String(gd.get("boss")) != "" else []):
+			if not ids.has(m):
+				_e("%s: враг «%s» не найден в config/enemies" % [gn, m])
 	# ночные монстры
 	print("\n— Кто выходит ночью config/night_mobs —")
 	var bids := {}

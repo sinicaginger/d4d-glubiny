@@ -210,7 +210,7 @@ func _dry_hush(way: Array[Vector2i], r: float) -> void:
 		return
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
-			if rec.has("guard"):   # эти ждут именно тебя
+			if rec.has("guard") or (rec.has("glade") and not bool(call("_glade_calm"))):   # эти ждут именно тебя
 				continue
 			var p := Vector2((rec["at"] as Vector3).x, (rec["at"] as Vector3).z)
 			for i in range(0, way.size(), 3):

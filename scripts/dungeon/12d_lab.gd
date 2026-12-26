@@ -439,7 +439,7 @@ func _lab_clear(all: bool) -> void:
 		if not is_instance_valid(n):
 			continue
 		var near := (n as Node3D).global_position.distance_to(player.global_position) < 45.0
-		if e.has("lab") or (all and near and not e.has("fboss") and not bool(e.get("key", false)) and String(e["kind"]) != "boss"):
+		if e.has("lab") or (all and near and not e.has("fboss") and not e.has("gboss") and not bool(e.get("key", false)) and String(e["kind"]) != "boss"):
 			if is_same(e, lock_e):
 				_lock_clear()
 			if is_same(e, focus_enemy):
