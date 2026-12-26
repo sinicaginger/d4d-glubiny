@@ -28,6 +28,7 @@ var enemy_defs: Dictionary = {}  # id -> EnemyDef
 var perk_defs: Dictionary = {}   # id -> PerkDef
 
 func _ready() -> void:
+	BuildPrint.warm()   # в фоне: по нему вход в мир решает, что взять с диска
 	reload_config()
 	load_game()
 	apply_settings()

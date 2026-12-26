@@ -198,6 +198,7 @@ const STAGE_VARS := {
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
 		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h", "_sw_from"],
 }
+const STAGE_NAMES := {"land": "рельеф", "reach": "куда дойти пешком", "caves": "пещеры", "roads": "дороги"}
 var _stages := {}
 var _stage_key: Array = []
 var _stage_new := false    # посчитано что-то, чего на диске нет
@@ -229,52 +230,38 @@ func _stage(id: String, make: Callable) -> void:
 func _stage_slot() -> String:
 	return "" if Game.nature_only() or Game.create_backdrop or Game.hero_only or try_biome != null else Game.world_slot
 
-# Скрипты, от которых рельеф, пещеры и дороги не зависят: их правка счёт не отменяет. Остальные 07* — отменяет:
-# после обновления игры, где менялась постройка мира, первый вход снова долгий
-const STAGE_SKIP := ["07b", "07c", "07d", "07e", "07f3", "07f4", "07f7", "07g", "07h_real"]
-
-# отпечаток всего, из чего считаются этапы: настройки, скрипты постройки, версия Godot
-func _stage_print() -> String:
-	var wd := _wdef().duplicate() as WorldDef
-	wd.story = null   # тексты; на что сюжет влияет, видно по входу этапов (_stage_input)
-	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + _stage_sig(wd)
-	for dir: String in ["res://config/surface_biomes", "res://config/zones", "res://config/roads"]:
+# отпечаток всего, из чего считается этап: сам мир, функции постройки (scripts/common/build_print.gd) и настройки, которые они читают.
+# Правка, которая до формы мира не доходит, готовый мир не сбрасывает; поменялись одни дороги — рельеф и пещеры остаются с диска
+func _stage_print(id: String) -> String:
+	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + BuildPrint.code(id) + _stage_sig(_wdef(), id)
+	for dir: String in ["res://config/surface_biomes", "res://config/zones"] + (["res://config/roads"] if id == "roads" else []):
 		for pth: String in Game._list_res(dir):
-			out += pth + _stage_sig(load(pth))
-	if ResourceLoader.exists("res://config/skyway.tres"):
-		out += _stage_sig(load("res://config/skyway.tres"))
-	var fs := Array(DirAccess.get_files_at("res://scripts/dungeon"))
-	fs.sort()
-	for f: String in fs:
-		if f.get_extension() in ["gd", "gdc"] and (f.begins_with("07") or f.begins_with("12b2")) and not STAGE_SKIP.any(func(p: String) -> bool: return f.begins_with(p)):
-			out += FileAccess.get_md5("res://scripts/dungeon/" + f)
-	for f: String in ["world_def", "zone_def", "surface_biome_def", "road_def", "skyway_def"]:
-		for e: String in [".gd", ".gdc"]:
-			if FileAccess.file_exists("res://scripts/config/" + f + e):
-				out += FileAccess.get_md5("res://scripts/config/" + f + e)
+			out += pth + _stage_sig(load(pth), id)
+	if id == "roads" and ResourceLoader.exists("res://config/skyway.tres"):
+		out += _stage_sig(load("res://config/skyway.tres"), id)
 	return out.md5_text()
 
 # как _hot_sig, но вложенный файл (картинка, порода дерева, враг) — только именем: на рельеф и дороги он не влияет,
-# а биомы и земли, которые влияют, перебираются в _stage_print сами
-func _stage_sig(v: Variant) -> String:
+# а биомы и земли, которые влияют, перебираются в _stage_print сами. Поля, которые этап не читает, пропускаются
+func _stage_sig(v: Variant, id: String) -> String:
 	if v is Array:
-		return "[" + ";".join(v.map(_stage_sig)) + "]"
+		return "[" + ";".join(v.map(_stage_sig.bind(id))) + "]"
 	if not (v is Resource):
 		return str(v)
 	var r := v as Resource
 	var out := r.resource_path + "{"
 	for p: Dictionary in r.get_property_list():
 		var nm := String(p["name"])
-		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" \
-				or nm.begins_with("resource_") or (r is SurfaceBiomeDef and SurfaceBiomeDef.sky_field(nm)):
+		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or HOT_LOOK.has(nm) or HOT_LIVE.has(nm) or nm == "look_scene" or nm == "story" \
+				or nm.begins_with("resource_") or (r is SurfaceBiomeDef and SurfaceBiomeDef.sky_field(nm)) or not BuildPrint.reads(id, nm):
 			continue
 		var x: Variant = r.get(nm)
 		if x is Resource and (x as Resource).resource_path.begins_with("res://") and not (x as Resource).resource_path.contains("::"):
 			out += nm + "=" + (x as Resource).resource_path + ";"
 		elif x is Array:
-			out += nm + "=" + str(x.map(func(e: Variant) -> String: return (e as Resource).resource_path if e is Resource and not (e as Resource).resource_path.contains("::") and (e as Resource).resource_path != "" else _stage_sig(e))) + ";"
+			out += nm + "=" + str(x.map(func(e: Variant) -> String: return (e as Resource).resource_path if e is Resource and not (e as Resource).resource_path.contains("::") and (e as Resource).resource_path != "" else _stage_sig(e, id))) + ";"
 		else:
-			out += nm + "=" + _stage_sig(x) + ";"
+			out += nm + "=" + _stage_sig(x, id) + ";"
 	return out + "}"
 
 # С чем этап начинает: всё, что до него сделали деревни, башня, Сердце и пещеры. На диске посчитано с другим — считаем заново
@@ -288,7 +275,8 @@ func _stage_input(id: String) -> int:
 		for l: LocationDef in Game.locations():
 			o.append([l.resource_path, l.tier])
 	else:
-		o.append_array([surf_hm, _surf_cut])
+		o.append(_surf_cut)
+	o.append(surf_hm)
 	var parts := o.map(func(v: Variant) -> int: return hash(v))
 	return hash(parts)
 
@@ -296,6 +284,7 @@ func _stage_input(id: String) -> int:
 func _stage_check(id: String) -> void:
 	if _stage_disk.has(id):
 		if int(_stage_disk[id]) != _stage_input(id):
+			print("Мир «%s»: %s — считаю заново, вокруг что-то поменялось" % [_stage_slot(), STAGE_NAMES[id]])
 			_stages.erase(id)
 		_stage_disk.erase(id)
 
@@ -332,26 +321,32 @@ func _stage_unpack(v: Variant, was: Variant) -> Variant:
 # прочитать этапы своего мира, если в памяти их нет
 func _stage_fetch() -> void:
 	var slot := _stage_slot()
-	if slot == "" or _stages_ready():
+	if slot == "" or not _stages.is_empty() and _stage_key == _stage_skey():
 		return
-	var d := WorldCache.read(slot, _stage_print())
+	var d := WorldCache.read(slot)
 	if d.is_empty():
 		return
 	_stage_key = _stage_skey()
 	_stages = {}
-	for id: String in STAGE_VARS:
-		_stages[id + "_rng"] = d[id + "_rng"]
-		var st := {}
-		for k: String in STAGE_VARS[id]:
-			st[k] = _stage_unpack(WorldCache.patch(d["land"]["surf_hm"], d[id][k]) if id == "roads" and k == "surf_hm" else d[id][k], get(k))
-		_stages[id] = st
-	var spots: Array = []
-	for k: Array in d["caves"][0]:
-		spots.append([k[0], k[1], _stage_unpack(k[2], null), k[3]])
-	_stages["caves"] = [spots, d["caves"][1], d["caves"][2]]
-	_stage_disk = {"caves": d["caves_in"], "roads": d["roads_in"]}
-	_stages["caves_in"] = d["caves_in"]
-	_stages["roads_in"] = d["roads_in"]
+	_stage_disk = {}
+	for id: String in ["land", "reach", "caves", "roads"]:
+		if d["print"][id] != _stage_print(id):
+			print("Мир «%s»: %s — считаю заново, дальше снова с диска" % [slot, STAGE_NAMES[id]])
+			return   # следующие этапы стоят на этом
+		if id == "caves":
+			var spots: Array = []
+			for k: Array in d["caves"][0]:
+				spots.append([k[0], k[1], _stage_unpack(k[2], null), k[3]])
+			_stages["caves"] = [spots, d["caves"][1], d["caves"][2]]
+		else:
+			_stages[id + "_rng"] = d[id + "_rng"]
+			var st := {}
+			for k: String in STAGE_VARS[id]:
+				st[k] = _stage_unpack(WorldCache.patch(d["land"]["surf_hm"], d[id][k]) if id == "roads" and k == "surf_hm" else d[id][k], get(k))
+			_stages[id] = st
+		if d.has(id + "_in"):
+			_stage_disk[id] = d[id + "_in"]
+			_stages[id + "_in"] = d[id + "_in"]
 
 # всё посчитано — записать, чтобы в следующий раз не считать
 func _stage_store() -> void:
@@ -359,7 +354,9 @@ func _stage_store() -> void:
 	if not _stage_new or slot == "" or not _stages.has("caves"):
 		return
 	_stage_new = false
-	var d := {}
+	var d := {"print": {}}
+	for id: String in STAGE_NAMES:
+		d["print"][id] = _stage_print(id)
 	for k: String in ["caves_in", "roads_in"]:
 		d[k] = _stages[k]
 	for id: String in STAGE_VARS:
@@ -371,7 +368,7 @@ func _stage_store() -> void:
 	for k: Array in _stages["caves"][0]:
 		spots.append([k[0], k[1], _stage_pack(k[2]), k[3]])
 	d["caves"] = [spots, _stages["caves"][1], _stages["caves"][2]]
-	WorldCache.write(slot, _stage_print(), d)
+	WorldCache.write(slot, d)
 
 func _stage_skey() -> Array:
 	var side := _wdef().size_cells
@@ -379,7 +376,7 @@ func _stage_skey() -> Array:
 
 # рельеф и дороги этого мира уже посчитаны — сборка пойдёт быстрее
 func _stages_ready() -> bool:
-	return not _stages.is_empty() and _stage_key == _stage_skey()
+	return _stages.has("roads") and _stage_key == _stage_skey()
 
 func _stage_rng() -> RandomNumberGenerator:
 	return get("_road_rng")
@@ -390,7 +387,9 @@ var _surf_rev := 0   # сколько раз строили надмир: по �
 # нарисовать кадр и ответить на мышь. В остальных случаях ничего не делает, сборка идёт за один заход
 func _breath() -> void:
 	if Game.menu_slow:
-		await get_tree().process_frame
+		await Game.get_tree().process_frame
+		while not is_inside_tree():   # меню закрыли посреди постройки: дальше не строить, мир сейчас удалят
+			await Game.get_tree().process_frame
 
 func _build_surface() -> void:
 	_surf_rev += 1
