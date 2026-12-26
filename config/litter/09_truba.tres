@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LitterKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/litter_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Обрезок трубы"
+shape = 6
+colors = PackedColorArray(0.5, 0.52, 0.54, 1, 0.36, 0.46, 0.45, 1)
+color2 = Color(0.52, 0.27, 0.14, 1)
+often = 0.6
+gold = 0
+far_more = 3.5
+keep = true

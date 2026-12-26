@@ -587,7 +587,7 @@ func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 
 # чем угостить: любимое, если есть, иначе любые цветы, ягоды, грибы, трава
 func _cr_loves(k: CreatureDef, food: String) -> bool:
-	return food != "" and (k.likes.has(food) or food == _crd().treat)
+	return food != "" and (k.likes.has(food) or food == _crd().treat or _food_lure(food))
 
 # чем угостить: сначала любимое, потом общее лакомство, потом любые ягоды, цветы и грибы
 func _cr_food(k: CreatureDef) -> String:
@@ -597,6 +597,9 @@ func _cr_food(k: CreatureDef) -> String:
 				return id
 	if _crd().treat != "" and _mat_count(_crd().treat) > 0:
 		return _crd().treat
+	for it: Dictionary in inv:   # шоколадка
+		if String(it.get("slot", "")) == "food" and _food_lure(String(it["id"])):
+			return String(it["id"])
 	for md: MaterialDef in _materials().values():
 		if md.plant in BIRD_FOOD and _mat_count(md.id) > 0:
 			return md.id

@@ -13,7 +13,7 @@ func _adj(word: String, g: String) -> String:
 		return word
 	var stem := word.substr(0, word.length() - 2)
 	if word.ends_with("ий") and not word.ends_with("кий") and not word.ends_with("гий"):
-		return stem + ("яя" if g == "f" else "ее")
+		return stem + (("ая" if stem.right(1) in "жчшщ" else "яя") if g == "f" else "ее")   # колючая, но синяя
 	return stem + ("ая" if g == "f" else "ое")
 
 func _tier_bonus() -> int:
@@ -66,9 +66,11 @@ func _weapon_defs() -> Array[WeaponDef]:
 
 func _weapon_rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var cr := load("res://config/craft.tres") as CraftDef   # биты и трубы: сколько их рядом с мечами
+	var k := cr.junk_weapons if cr != null and cr.junk_on else 0.0
 	for d in _weapon_defs():
 		var row := d.to_dict()
-		row["_w"] = d.weight
+		row["_w"] = roundi(10.0 * float(d.weight) * (k if d.junk else 1.0))
 		out.append(row)
 	return out
 
@@ -134,6 +136,7 @@ func _make_weapon(rar: int, kind := "", clean := false) -> Dictionary:
 	var it: Dictionary = {"slot": "weapon", "rarity": rar}
 	it.merge(t)
 	it.erase("_w")
+	it.erase("ranks")
 	it["base"] = _weapon_base(t)
 	it["dmg"] = snappedf(float(t["dmg"]) * m, 0.1)
 	var typ: String = t["type"]
@@ -156,6 +159,8 @@ func _make_weapon(rar: int, kind := "", clean := false) -> Dictionary:
 			it["ov"]["H"] = t["tint"]
 		if String(t["n"]) == "Рапира":
 			it["ov"]["G"] = Color(0.9, 0.9, 0.95)
+	if t.has("ranks"):
+		mats.assign(t["ranks"])
 	it["name"] = _adj(mats[rar], String(t["g"])) + " " + String(t["n"]).to_lower()
 	if String(t["g"]) == "p":
 		it["name"] = mats[rar] + " " + String(t["n"]).to_lower()

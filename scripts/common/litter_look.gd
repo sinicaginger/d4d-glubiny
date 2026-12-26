@@ -24,6 +24,14 @@ func _crumpled(d: LitterKindDef, c: Color) -> ArrayMesh:
 		2: _bag(c)
 		3: _cup(c, d.color2)
 		4: _food_box(c, d.color2)
+		6: _pipe(c, d.color2)
+		7: _nails(c)
+		8: _plank(c)
+		9: _tape(c, d.color2)
+		10: _sign(c, d.color2)
+		11: _full_can(c, d.color2)
+		12: _chocolate(c, d.color2)
+		13: _tin(c, d.color2)
 		_: _vial(c, d.color2)
 	var low := INF
 	for k: String in _st:
@@ -40,10 +48,10 @@ func _crumpled(d: LitterKindDef, c: Color) -> ArrayMesh:
 			for i in 3:
 				s.add_vertex((t[i] as Vector3) - Vector3(0, low, 0))
 		s.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, _skin(k, d.glow))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _skin(k, d.glow, Color(1.0, 0.62, 0.3) if d.shape == 5 else d.color2))
 	return mesh
 
-func _skin(k: String, glow: float) -> StandardMaterial3D:
+func _skin(k: String, glow: float, shine: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
@@ -58,7 +66,7 @@ func _skin(k: String, glow: float) -> StandardMaterial3D:
 			m.roughness = 0.18
 		"glow":
 			m.emission_enabled = glow > 0.0
-			m.emission = Color(1.0, 0.62, 0.3)
+			m.emission = shine
 			m.emission_energy_multiplier = glow
 	return m
 
@@ -210,6 +218,93 @@ func _vial(c: Color, cap: Color) -> void:
 		rows.append([-0.049 + 0.018 * float(i), 0.016 - 0.0028 * float(i), "glow", c])
 	_turned(rows, 8, func(p: Vector3) -> Vector3: return Vector3(p.x, minf(p.y, 0.004) - 0.003, p.z))
 
+# обрезок трубы: ржавчина пятнами, на одном конце муфта
+func _pipe(c: Color, rust: Color) -> void:
+	var same := func(p: Vector3) -> Vector3: return p
+	var rows: Array = []
+	for i in 9:
+		rows.append([-0.24 + 0.05 * float(i), 0.027, "metal", rust if _rng.randf() < 0.35 else c.darkened(_rng.randf() * 0.12)])
+	rows.append([0.17, 0.027, "metal", c])
+	_turned(rows, 10, same, false, false)
+	_turned([[0.16, 0.028, "metal", rust], [0.161, 0.036, "metal", rust], [0.215, 0.036, "metal", rust.lightened(0.1)], [0.216, 0.029, "metal", rust]], 8, same, false, false)
+	for x: float in [-0.238, 0.21]:   # темно внутри
+		_turned([[x, 0.026, "matte", Color(0.05, 0.045, 0.05)], [x + 0.002, 0.026, "matte", Color(0.05, 0.045, 0.05)]], 10, same)
+
+# россыпь гвоздей
+func _nails(c: Color) -> void:
+	for i in 6:
+		var a := _rng.randf() * TAU
+		var o := Vector3(_rng.randf_range(-0.05, 0.05), 0.006 + 0.004 * float(i % 3), _rng.randf_range(-0.05, 0.05))
+		var kink := _rng.randf_range(-0.5, 0.5) if i % 3 == 0 else 0.0
+		var xf := Basis(Vector3.UP, a)
+		var bend := func(p: Vector3) -> Vector3: return o + xf * (p + Vector3(0, 0, maxf(0.0, p.x) * kink))
+		var col := c.lightened(_rng.randf() * 0.25)
+		_turned([[-0.05, 0.012, "metal", col], [-0.046, 0.012, "metal", col], [-0.045, 0.0045, "metal", col], [0.0, 0.0045, "metal", col], [0.04, 0.0045, "metal", col], [0.055, 0.0005, "metal", col]], 6, bend)
+
+# обломок доски: конец обломан зубцами
+func _plank(c: Color) -> void:
+	var n := 5
+	for i in n:   # продольные волокна, каждое своей длины
+		var z0 := -0.05 + 0.1 * float(i) / float(n)
+		var z1 := z0 + 0.1 / float(n)
+		var x0 := -0.24 + _rng.randf_range(0.0, 0.015)
+		var x1 := 0.2 + _rng.randf_range(-0.07, 0.05)
+		var col := c.darkened(_rng.randf() * 0.22)
+		var lo: Array[Vector3] = [Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1 + 0.02, 0, z1), Vector3(x0, 0, z1)]
+		var up := Vector3(0, 0.028, 0)
+		_face4("matte", lo[0] + up, lo[1] + up, lo[2] + up, lo[3] + up, col)
+		_face4("matte", lo[3], lo[2], lo[1], lo[0], col.darkened(0.3))
+		for k in 4:
+			_face4("matte", lo[k], lo[(k + 1) % 4], lo[(k + 1) % 4] + up, lo[k] + up, col.lightened(0.15) if k == 1 else col.darkened(0.15))
+
+# плашмя: ось X тела вращения становится вертикалью
+func _flat(p: Vector3) -> Vector3:
+	return Vector3(p.y, -p.x, p.z)
+
+func _tape(c: Color, core: Color) -> void:
+	_turned([[-0.018, 0.034, "matte", c], [-0.018, 0.055, "matte", c.lightened(0.08)], [0.018, 0.055, "matte", c], [0.018, 0.034, "matte", core], [-0.018, 0.034, "matte", core]], 16, _flat, false, false)
+	var a := Vector3(0.03, 0.0, 0.046)   # отклеившийся хвостик
+	var b := a + Vector3(0.05, 0.0, 0.012)
+	_face4("matte", a + Vector3(0, -0.018, 0), b + Vector3(0, -0.018, 0), b + Vector3(0, 0.018, 0), a + Vector3(0, 0.018, 0), c.lightened(0.05))
+
+# круглый дорожный знак, погнутый об столб
+func _sign(c: Color, face: Color) -> void:
+	var fold := _rng.randf_range(0.25, 0.5)
+	var bend := func(p: Vector3) -> Vector3:
+		var q := _flat(p)
+		return q + Vector3(0, absf(q.x) * fold * 0.5, 0)
+	_turned([[-0.004, 0.0, "matte", c], [-0.004, 0.17, "matte", c], [-0.0041, 0.18, "matte", face], [-0.004, 0.2, "matte", face], [0.004, 0.2, "metal", Color(0.55, 0.55, 0.57)], [0.004, 0.0, "metal", Color(0.55, 0.55, 0.57)]], 18, bend, false, false)
+	for s: float in [-1.0, 1.0]:   # белая полоса: въезд запрещён
+		var y := Vector3(0, 0.007, 0)
+		_face4("matte", y + Vector3(0, 0, -0.028), y + Vector3(s * 0.12, 0.06 * fold, -0.028), y + Vector3(s * 0.12, 0.06 * fold, 0.028), y + Vector3(0, 0, 0.028), face)
+
+# целая банка: стоит, не мятая, поясок светится
+func _full_can(c: Color, band: Color) -> void:
+	var tin := Color(0.8, 0.81, 0.83)
+	_turned([[-0.061, 0.026, "metal", tin], [-0.055, 0.033, "metal", c], [-0.03, 0.033, "metal", c], [-0.012, 0.034, "glow", band], [0.006, 0.033, "metal", c], [0.05, 0.033, "metal", c], [0.061, 0.026, "metal", tin]], 14, _flat)
+
+func _slab(k: String, a: Vector3, b: Vector3, col: Color) -> void:
+	var lo: Array[Vector3] = [a, Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z)]
+	var up := Vector3(0, b.y - a.y, 0)
+	_face4(k, lo[0] + up, lo[1] + up, lo[2] + up, lo[3] + up, col)
+	_face4(k, lo[3], lo[2], lo[1], lo[0], col)
+	for i in 4:
+		_face4(k, lo[i], lo[(i + 1) % 4], lo[(i + 1) % 4] + up, lo[i] + up, col.darkened(0.12))
+
+# шоколадка: обёртка, золотая фольга и открытые дольки
+func _chocolate(c: Color, foil: Color) -> void:
+	_slab("matte", Vector3(-0.1, 0, -0.045), Vector3(0.03, 0.018, 0.045), c)
+	_slab("glow", Vector3(-0.06, 0.017, -0.046), Vector3(-0.03, 0.0195, 0.046), foil)
+	_slab("glow", Vector3(0.025, 0.001, -0.047), Vector3(0.045, 0.019, 0.047), foil)
+	for i in 2:
+		for k in 3:
+			var o := Vector3(0.047 + 0.028 * float(i), 0.0, -0.042 + 0.029 * float(k))
+			_slab("matte", o, o + Vector3(0.025, 0.015, 0.026), Color(0.3, 0.17, 0.1))
+
+func _tin(c: Color, label: Color) -> void:
+	var tin := Color(0.78, 0.78, 0.8)
+	_turned([[-0.05, 0.036, "metal", tin], [-0.048, 0.042, "metal", tin], [-0.036, 0.042, "metal", tin], [-0.034, 0.041, "matte", c], [-0.016, 0.0415, "glow", label], [0.012, 0.041, "matte", c], [0.034, 0.042, "metal", tin], [0.05, 0.042, "metal", tin]], 16, _flat)
+
 # ───── ИЗ КУБИКОВ ─────
 
 func _blocky(d: LitterKindDef, c: Color) -> ArrayMesh:
@@ -222,9 +317,9 @@ func _blocky(d: LitterKindDef, c: Color) -> ArrayMesh:
 	_mat("b", c2, 0.7)
 	_mat("light", c.lightened(0.35), 0.7)
 	if d.glow > 0.0:
-		var g := _mat("glow", c, 0.4)
+		var g := _mat("glow", c if d.shape == 5 else c2, 0.4)
 		g.emission_enabled = true
-		g.emission = c
+		g.emission = c if d.shape == 5 else c2
 		g.emission_energy_multiplier = d.glow
 	var k := _rng.randf_range(-0.02, 0.02)
 	match d.shape:
@@ -266,6 +361,48 @@ func _blocky(d: LitterKindDef, c: Color) -> ArrayMesh:
 			_box("light", -0.08, 0.08, 0.0, 0.06, 0.08, 0.10)
 			_box("light", -0.10, 0.10, 0.02, 0.20, -0.12, -0.10)
 			_box("b", -0.04, 0.02, 0.02, 0.04, -0.02, 0.04)
+		6:
+			_box("a", -0.24, 0.16, 0.0, 0.06, -0.02, 0.02)
+			_box("a", -0.24, 0.16, 0.02, 0.04, -0.04, 0.04)
+			_box("b", -0.10 + k, -0.04 + k, 0.02, 0.06, -0.02, 0.04)
+			_box("b", 0.16, 0.22, 0.0, 0.08, -0.04, 0.04)
+		7:
+			for i in 4:
+				var o := Vector2(_rng.randi_range(-3, 3), _rng.randi_range(-3, 3)) * 0.02
+				var m := "a" if i % 2 == 0 else "light"
+				if i % 2 == 0:
+					_box(m, o.x - 0.06, o.x + 0.06, 0.0, 0.02, o.y, o.y + 0.02)
+					_box(m, o.x - 0.08, o.x - 0.06, 0.0, 0.04, o.y - 0.02, o.y + 0.04)
+				else:
+					_box(m, o.x, o.x + 0.02, 0.02, 0.04, o.y - 0.06, o.y + 0.06)
+					_box(m, o.x - 0.02, o.x + 0.04, 0.0, 0.06, o.y - 0.08, o.y - 0.06)
+		8:
+			for i in 3:
+				var z := -0.06 + 0.04 * float(i)
+				_box("light" if i == 1 else "a", -0.24, 0.16 + 0.02 * float(_rng.randi_range(-2, 3)), 0.0, 0.04, z, z + 0.04)
+		9:
+			_box("a", -0.06, 0.06, 0.0, 0.04, -0.04, 0.04)
+			_box("a", -0.04, 0.04, 0.0, 0.04, -0.06, 0.06)
+			_box("b", -0.02, 0.02, 0.02, 0.06, -0.02, 0.02)
+		10:
+			for r: Array in [[0.2, 0.08], [0.16, 0.14], [0.12, 0.18]]:
+				_box("a", -r[0], r[0], 0.0, 0.02, -r[1], r[1])
+			_box("b", -0.14, 0.14, 0.02, 0.04, -0.04, 0.04)
+		11:
+			_box("tin", -0.02, 0.02, 0.0, 0.16, -0.02, 0.02)
+			_box("a", -0.04, 0.04, 0.02, 0.06, -0.04, 0.04)
+			_box("glow" if d.glow > 0.0 else "b", -0.04, 0.04, 0.06, 0.08, -0.04, 0.04)
+			_box("a", -0.04, 0.04, 0.08, 0.14, -0.04, 0.04)
+		12:
+			_box("a", -0.10, 0.02, 0.0, 0.04, -0.04, 0.04)
+			_box("glow" if d.glow > 0.0 else "b", 0.02, 0.04, 0.0, 0.04, -0.04, 0.04)
+			_mat("choco", Color(0.3, 0.17, 0.1), 0.6)
+			_box("choco", 0.04, 0.10, 0.0, 0.02, -0.04, 0.04)
+		13:
+			_box("tin", -0.04, 0.04, 0.0, 0.12, -0.04, 0.04)
+			_box("a", -0.06, 0.06, 0.02, 0.04, -0.06, 0.06)
+			_box("glow" if d.glow > 0.0 else "b", -0.06, 0.06, 0.04, 0.06, -0.06, 0.06)
+			_box("a", -0.06, 0.06, 0.06, 0.10, -0.06, 0.06)
 		_:
 			_box("b", -0.10, -0.06, 0.0, 0.06, -0.03, 0.03)
 			_box("glow" if d.glow > 0.0 else "a", -0.06, 0.0, 0.0, 0.04, -0.02, 0.02)
