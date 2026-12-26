@@ -102,6 +102,7 @@ var need_warm := 100.0   # тепло 0..100 (world «Усталость, хол
 var need_cool := 100.0   # прохлада 0..100 (world «Усталость, холод и жара»)
 var need_rest := 100.0   # бодрость 0..100
 var sneaking := false  # крадётся (клавиша key_sneak)
+var run_now := false   # бежит (Shift)
 var swimming := false         # герой плывёт
 var wall_on := false          # герой висит на стене
 var sneak_k := 0.0     # 0 — стоит, 1 — пригнулся (плавно)
