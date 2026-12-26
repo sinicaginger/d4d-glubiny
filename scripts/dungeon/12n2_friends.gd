@@ -19,7 +19,7 @@ var album_ui: Control
 # ───── ПРОБА ИЗ ПУЛЬТА (scripts/ui/lab_friends.gd) ─────
 # Кто отмечен в пульте, идёт рядом вместо своих друзей. Не сохраняется и дружбы не меняет
 
-const FR_TRIAL_MAX := 8
+const FR_TRIAL_MAX := 12
 var cr_trial: Variant = null     # null — идут свои (cr_team), иначе список id
 
 func _fr_ids() -> Array:
