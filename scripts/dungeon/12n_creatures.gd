@@ -257,7 +257,7 @@ func _cr_births_tick() -> void:
 
 func _car_frame(delta: float) -> void:
 	super(delta)
-	if Game.menu_bg or player == null or not is_instance_valid(world_root):
+	if Game.nature_only() or player == null or not is_instance_valid(world_root):
 		return
 	_cr_purge()
 	if _cr_clock - day_time > 0.5:

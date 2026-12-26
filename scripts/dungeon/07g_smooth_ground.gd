@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f7_horizon.gd"
+extends "res://scripts/dungeon/07f9_rainbow.gd"
 # ГЛУБИНЫ · НАДМИР · ГЛАДКАЯ ЗЕМЛЯ: вместо кубиков — ровный рельеф с текстурами и травинки.
 # Галочка (smooth) и все настройки — res://config/ground.tres (GroundLookDef), своё у биома — группа «Гладкая земля»
 # в SurfaceBiomeDef; та же галочка — в окне «Настройки» (Gfx). Шейдеры — res://shaders/ground_*.
@@ -241,6 +241,7 @@ func _sg_params() -> void:
 		_sg_both(key, d.get(key))
 	for key: String in SG_BLADE:
 		g.set_shader_parameter(key, d.get(key))
+	_sg_thin_mat = 1.0
 	# биомы: цвета
 	var ca := PackedInt32Array()
 	var cb := PackedInt32Array()
@@ -1096,8 +1097,21 @@ func _sg_flower(at: Vector2, rank: float, a0: float, v: PackedVector3Array, uv: 
 		add.call(1.0, Vector2.from_angle(a0 + PI * 0.5 * float(p)) * 0.28 , 3.0)
 	ix.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
 
+var _sg_thin := 1.0        # насколько реже обычного трава вдали: по этому числу подобраны меши плиток (Gfx, «Держать плавность»)
+var _sg_thin_mat := 1.0    # то же в шейдере: он догоняет плавно
+
+# меши — не реже, чем сейчас рисует шейдер: реже становятся в конце перехода, гуще — в начале
+func _sg_thin_tick() -> void:
+	if _sg_thin_mat != Gfx.steady_thin:
+		_sg_thin_mat = Gfx.steady_thin
+		_sg_blade_mat.set_shader_parameter("thinning", sg_def.thinning * _sg_thin_mat)
+	var to := Gfx.steady_thin_to()
+	if to != _sg_thin and (to < _sg_thin or is_equal_approx(_sg_thin_mat, to)):
+		_sg_thin = to
+		_sg_pc = Vector2i(-9999, -9999)
+
 func _sg_part(d: float) -> int:
-	var need := pow(sg_def.full_distance / maxf(d, sg_def.full_distance), sg_def.thinning)   # та же густота, что в шейдере
+	var need := pow(sg_def.full_distance / maxf(d, sg_def.full_distance), sg_def.thinning * _sg_thin)   # та же густота, что в шейдере
 	for k in range(SG_PARTS.size() - 1, -1, -1):
 		if need <= float(SG_PARTS[k]):
 			return k
@@ -1108,8 +1122,16 @@ func _sg_tick(delta: float) -> void:
 	_sg_hot(delta)
 	if not sg_on or not is_instance_valid(_sg_root) or cam == null:
 		return
+	_sg_thin_tick()
 	_sg_blade_mat.set_shader_parameter("hero", player.global_position)
 	var tr := _cr_tramplers()
+	var cut := 0.8
+	if scr == "create" and CFG.char_create_grass < 1.0:
+		# окно создания: на всём круге, где ходит камера, трава ниже, иначе она закрывает героя
+		var f := player.global_position - Vector3(0, 0.9, 0)
+		tr = PackedVector4Array([Vector4(f.x, f.y, f.z, (Vector2(CFG.char_create_cam.x, CFG.char_create_cam.z).length() + 1.0) * 1.5)])
+		cut = 1.0 - CFG.char_create_grass
+	_sg_blade_mat.set_shader_parameter("critter_cut", cut)
 	_sg_blade_mat.set_shader_parameter("critter_n", tr.size())
 	if not tr.is_empty():
 		_sg_blade_mat.set_shader_parameter("critters", tr)

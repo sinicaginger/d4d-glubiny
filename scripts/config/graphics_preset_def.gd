@@ -13,4 +13,5 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var grass := 1.0       ## доля травы и цветов
 @export_enum("Выкл", "Меньше", "Все") var clouds := 2
 @export var glow := true                             ## свечение и размытие вдали (DoF)
+@export var rays := true                             ## лучи солнца
 @export var blur := true                             ## размытие под окнами и хотбаром
