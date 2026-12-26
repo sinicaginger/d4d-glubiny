@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="QuestData" format=3 uid="uid://vnpfg50nooga"]
+
+[ext_resource type="Script" uid="uid://cvtjfgjo453n4" path="res://data/items/item_data.gd" id="1_2bb3q"]
+[ext_resource type="Resource" uid="uid://bj6noed38cnfw" path="res://data/items/health_potion_item.tres" id="2_i106a"]
+[ext_resource type="Resource" uid="uid://d2i06xypx874g" path="res://data/items/test_item.tres" id="3_5kbun"]
+[ext_resource type="Script" uid="uid://dv2w85b8kaala" path="res://data/quests/quest_data.gd" id="4_ppbc7"]
+
+[resource]
+script = ExtResource("4_ppbc7")
+id = "quest_02"
+quest_name = "New begginings."
+quest_text = "Well, I suppose you're ready for adventure now... I'm gonna miss you so much! Have fun good luch! Find the main town and talk to the dude on the main square."
+in_progress_text = ""
+completed_text = ""
+needed_items = Dictionary[ExtResource("1_2bb3q"), int]({
+ExtResource("3_5kbun"): 2
+})
+item_reward = Dictionary[ExtResource("1_2bb3q"), int]({
+ExtResource("2_i106a"): 5
+})
+metadata/_custom_type_script = "uid://dv2w85b8kaala"

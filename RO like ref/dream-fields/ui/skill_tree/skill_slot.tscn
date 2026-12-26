@@ -1,0 +1,102 @@
+[gd_scene format=3 uid="uid://bw5cbpyp6od6d"]
+
+[ext_resource type="Script" uid="uid://dpui4fpiukkad" path="res://ui/skill_tree/skill_slot.gd" id="1_6w8gp"]
+[ext_resource type="FontFile" uid="uid://pl0qspcpd34f" path="res://ui/fonts/CormorantGaramond-Bold.ttf" id="1_sdpie"]
+[ext_resource type="Texture2D" uid="uid://mrjcjnog2b8a" path="res://ui/skill_tree/arrow_right.png" id="2_a4ppc"]
+[ext_resource type="FontFile" uid="uid://bgrk7oyyd5vy5" path="res://ui/fonts/CormorantGaramond-SemiBold.ttf" id="2_gti7v"]
+[ext_resource type="Texture2D" uid="uid://ymxy56uk6lbo" path="res://data/items/health_potion.png" id="2_yhllh"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_o6csg"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[node name="PanelContainer" type="PanelContainer" unique_id=1180621330]
+offset_right = 80.0
+offset_bottom = 80.0
+offset_transform_enabled = true
+mouse_filter = 1
+script = ExtResource("1_6w8gp")
+
+[node name="SkillSlot" type="Panel" parent="." unique_id=1882768917]
+layout_mode = 2
+mouse_filter = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_o6csg")
+
+[node name="SkillIcon" type="TextureRect" parent="SkillSlot" unique_id=382535947]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -40.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(2, 2)
+texture = ExtResource("2_yhllh")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="SkillSlot" unique_id=29236440]
+layout_mode = 0
+offset_left = -104.0
+offset_top = 81.0
+offset_right = 180.0
+offset_bottom = 128.0
+alignment = 1
+
+[node name="SkillName" type="Label" parent="SkillSlot/VBoxContainer" unique_id=875566375]
+custom_minimum_size = Vector2(1, 1)
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 12
+theme_override_fonts/font = ExtResource("2_gti7v")
+theme_override_font_sizes/font_size = 24
+text = "Test Name"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="LevelHBox" type="HBoxContainer" parent="SkillSlot" unique_id=309467515]
+layout_mode = 0
+offset_left = 34.0
+offset_top = -24.0
+offset_right = 82.0
+offset_bottom = 16.0
+
+[node name="LevelLabel" type="Label" parent="SkillSlot/LevelHBox" unique_id=1333822383]
+layout_mode = 2
+theme_override_constants/outline_size = 12
+theme_override_fonts/font = ExtResource("1_sdpie")
+theme_override_font_sizes/font_size = 32
+text = "1/10"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BtnUp" type="TextureButton" parent="SkillSlot" unique_id=219395742]
+texture_filter = 1
+layout_mode = 0
+offset_left = 78.0
+offset_top = 9.0
+offset_right = 94.0
+offset_bottom = 25.0
+scale = Vector2(3, 3)
+texture_normal = ExtResource("2_a4ppc")
+
+[node name="BtnDown" type="TextureButton" parent="SkillSlot" unique_id=800063293]
+texture_filter = 1
+layout_mode = 0
+offset_left = -48.000004
+offset_top = 9.0
+offset_right = -32.000004
+offset_bottom = 25.0
+scale = Vector2(3, 3)
+texture_normal = ExtResource("2_a4ppc")
+flip_h = true
+
+[connection signal="pressed" from="SkillSlot/BtnUp" to="." method="_on_btn_up_pressed"]
+[connection signal="pressed" from="SkillSlot/BtnDown" to="." method="_on_btn_down_pressed"]

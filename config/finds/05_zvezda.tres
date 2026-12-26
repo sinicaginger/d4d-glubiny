@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="FindDef" format=3 uid="uid://bxur8vp210f11"]
+
+[ext_resource type="Script" uid="uid://dvsmtf3ox4s50" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Упавшая звезда"
+kind = 4
+count = 1
+beacon = 2
+color = Color(1, 0.93, 0.6, 1)
+beacon_height = 120.0
+notes = Array[String](["{side} в темноту бьёт столб света. Туда упала звезда."])
+chest = false
+gold = 25
+xp = 30
+item_chance = 1.0
+item_bonus = 2

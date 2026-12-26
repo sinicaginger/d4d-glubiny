@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dbeyfs5cteufb"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_5bwly"]
+
+[resource]
+script = ExtResource("1_5bwly")
+id = "hound"
+title = "Пещерный пёс"
+hp = 8.0
+damage = 4.0
+speed = 5.0
+windup = 0.25
+xp = 4
+ai = "swarm"
+climb = 1.1
+threat = 1
+pack_size = Vector2i(3, 4)
+tame_help = 1
+tame_power = 0.3
+tame_fight = 0.4

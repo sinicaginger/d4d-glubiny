@@ -1,0 +1,144 @@
+[gd_scene format=3 uid="uid://u7udl1k77w18"]
+
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_th"]
+[ext_resource type="Script" uid="uid://bd6cknsjpf72p" path="res://scripts/ui/hero_create_panel.gd" id="2_sc"]
+
+[node name="HeroCreatePanel" type="Control" unique_id=1281023336]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("1_th")
+script = ExtResource("2_sc")
+
+[node name="Turn" type="Control" parent="." unique_id=1201159543]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_default_cursor_shape = 13
+
+[node name="Title" type="Label" parent="." unique_id=345160668]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 46.0
+offset_bottom = 98.0
+grow_horizontal = 2
+theme_type_variation = &"HeaderLabel"
+theme_override_font_sizes/font_size = 45
+text = "Создание персонажа"
+horizontal_alignment = 1
+
+[node name="Box" type="PanelContainer" parent="." unique_id=777831817]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 404.0
+offset_bottom = 64.0
+
+[node name="VBox" type="VBoxContainer" parent="Box" unique_id=226166803]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="NameRow" type="HBoxContainer" parent="Box/VBox" unique_id=155640279]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Box/VBox/NameRow" unique_id=1667556232]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "Имя"
+
+[node name="Name" type="LineEdit" parent="Box/VBox/NameRow" unique_id=1415915414]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Безымянный"
+max_length = 24
+
+[node name="Class" type="Label" parent="Box/VBox" unique_id=1227538239]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Класс"
+
+[node name="Scroll" type="ScrollContainer" parent="Box/VBox" unique_id=67807257]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="Box/VBox/Scroll" unique_id=861744329]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Box2" type="PanelContainer" parent="." unique_id=1016679450]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -404.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 64.0
+grow_horizontal = 0
+
+[node name="Colors" type="VBoxContainer" parent="Box2" unique_id=1244806922]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Bottom" type="VBoxContainer" parent="." unique_id=424725297]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -130.0
+offset_right = 190.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 8
+
+[node name="Hint" type="Label" parent="Bottom" unique_id=209055085]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Тяни мышью — герой повернётся"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Bottom" unique_id=2129675796]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Random" type="Button" parent="Bottom/Buttons" unique_id=175071935]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Случайно"
+
+[node name="Reset" type="Button" parent="Bottom/Buttons" unique_id=1658345959]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Сбросить"
+
+[node name="Go" type="Button" parent="Bottom/Buttons" unique_id=1360486396]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "В путь"

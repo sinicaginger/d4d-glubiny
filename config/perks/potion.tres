@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="1_avaj2"]
+
+[resource]
+script = ExtResource("1_avaj2")
+id = "potion"
+title = "Фляга"
+description = "+1 зелье лечения на старте"
+price = 50
+extra_heal_potions = 1

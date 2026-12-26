@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Древо-великан"
+space = 6
+height = Vector2(21, 33)
+trunk_thickness = 0.097
+trunk_radius_limits = Vector2(1, 2.5)
+fork_height = Vector2(0.36, 0.46)
+twist = 1.2
+roots = Vector2i(7, 9)
+root_length = 1.7
+root_height = 1.7
+limbs = Vector2i(4, 6)
+limb_length = Vector2(0.38, 0.5)
+leaf_size = Vector2(2.55, 3.9)
+top_cap_size = Vector2(3.6, 4.8)
+bark = Color(0.35, 0.27, 0.2, 1)

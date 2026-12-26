@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "herb"
+title = "Луговая трава"
+description = "Пахнет мёдом. Травники в деревнях берут охотно."
+icon_name = "clover"
+quests = false
+plant = 5
+plant_color = Color(0.95, 0.92, 0.7, 1)
+plant_color2 = Color(0.36, 0.6, 0.22, 1)
+plant_size = 0.6
+gather_count = 90
+gather_cluster = Vector2i(2, 4)
+gather_to = 0.5
+for_craft = true

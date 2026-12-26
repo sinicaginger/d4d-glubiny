@@ -1,0 +1,150 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/mascot/mascot.gd" id="2_msc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/shop_panel.tscn" id="3_shop"]
+[ext_resource type="PackedScene" path="res://scenes/ui/departure_panel.tscn" id="4_dep"]
+[ext_resource type="PackedScene" path="res://scenes/ui/menu_descent.tscn" id="5_desc"]
+
+[sub_resource type="StyleBoxFlat" id="Box_ff"]
+content_margin_left = 26.0
+content_margin_top = 18.0
+content_margin_right = 26.0
+content_margin_bottom = 18.0
+bg_color = Color(0, 0, 0, 0.6)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StyleBoxFlat" id="Name_ff"]
+content_margin_left = 14.0
+content_margin_top = 4.0
+content_margin_right = 14.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0, 0, 0.6)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 1)
+
+[node name="Mascot" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("1_theme")
+script = ExtResource("2_msc")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Descent" parent="." instance=ExtResource("5_desc")]
+layout_mode = 1
+
+[node name="PortraitArea" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 0.68
+mouse_filter = 2
+
+[node name="Portrait" type="TextureRect" parent="PortraitArea"]
+unique_name_in_owner = true
+texture_filter = 1
+layout_mode = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Gold" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 324.0
+offset_bottom = 44.0
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+text = "Золото: 0"
+
+[node name="Box" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -470.0
+offset_top = -230.0
+offset_right = 470.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("Box_ff")
+
+[node name="Row" type="HBoxContainer" parent="Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Text" type="Label" parent="Box/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(560, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 22
+text = "…"
+autowrap_mode = 3
+
+[node name="Choices" type="VBoxContainer" parent="Box/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="More" type="Label" parent="Box"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "▼"
+
+[node name="NameTag" type="PanelContainer" parent="."]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -456.0
+offset_top = -268.0
+offset_right = -256.0
+offset_bottom = -228.0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("Name_ff")
+
+[node name="Name" type="Label" parent="NameTag"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.8, 0.95, 1)
+text = "Незнакомка"
+
+[node name="ShopPanel" parent="." instance=ExtResource("3_shop")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+
+[node name="DeparturePanel" parent="." instance=ExtResource("4_dep")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

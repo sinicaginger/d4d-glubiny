@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bkf51ye1u3jik"]
+
+[ext_resource type="Shader" uid="uid://d2remvhjbo2kk" path="res://lol/sha_grass.gdshader" id="1"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1")
+shader_parameter/color_top = Color(0.2601704, 0.43440965, 0.08409635, 1)
+shader_parameter/color_bottom = Color(0.04701156, 0.2529167, 0.12347173, 1)
+shader_parameter/deg_sway_pitch = 80.0
+shader_parameter/deg_sway_yaw = 45.0
+shader_parameter/wind_scale = 2.57
+shader_parameter/wind_speed = 0.94
+shader_parameter/wind_direction = Vector3(0, 0, 1)

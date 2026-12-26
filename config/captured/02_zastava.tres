@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="CapturedDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/captured_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/tower_gift_def.gd" id="2"]
+
+[sub_resource type="Resource" id="g1"]
+script = ExtResource("2")
+title = "Второй бак"
+text = "Снят с их же грузовика. С ним едешь дальше, и мотор тянет злее."
+who = "Снял с их грузовика. Пусть теперь возит тебя, а не нас."
+tank = 0.4
+drive = 0.15
+
+[sub_resource type="Resource" id="g2"]
+script = ExtResource("2")
+title = "Расписание обходов"
+text = "Кривые строчки на обороте пропуска: кто куда смотрит и когда отворачивается."
+who = "Я годами смотрел, как они ходят. Вот. Тут всё записано."
+quiet = 0.25
+
+[sub_resource type="Resource" id="g3"]
+script = ExtResource("2")
+title = "Чистое топливо"
+text = "Прозрачное, как вода. Мотор на нём поёт."
+who = "У них был целый погреб. Нам столько не выпить. Шучу. Шучу!"
+tank = 0.4
+drive = 0.1
+
+[resource]
+script = ExtResource("1")
+title = "Застава у тракта"
+home_from = 170.0
+home_to = 250.0
+mirror = true
+tower_height = 32.0
+see_time = 0.95
+paint = Color(0.36, 0.4, 0.3, 1)
+glow = Color(1, 0.42, 0.2, 1)
+reward_gold = 120
+reward_xp = 60
+text_near = "Гул здесь ниже. Земля под ногами чуть дрожит."
+text_free_log = "Застава молчит. Дорога снова просто дорога."
+free_title = "Вольная застава"
+people_name = "Путник"
+people_captured = Array[String](["Документы. Покажи документы. Нет? И у меня нет.", "Шёл к сестре. Давно. Или вчера.", "Не стой в луче.", "..."])
+people_free = Array[String](["Сестра! Я же шёл к сестре!", "Дорога свободна? Совсем свободна?", "Ноги сами хотят идти. Забытое чувство.", "Там, дальше, есть ещё одна. Самая громкая."])
+notes = Array[String](["{far} {side} над дорогой висит рыжий свет и не гаснет даже днём."])
+cold = 0.35
+high = 0.3
+gifts = Array[ExtResource("2")]([SubResource("g1"), SubResource("g2"), SubResource("g3")])

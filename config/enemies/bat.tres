@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://bcg7423d86bob"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_bpuqc"]
+
+[resource]
+script = ExtResource("1_bpuqc")
+id = "bat"
+title = "Нетопырь"
+hp = 5.0
+speed = 3.6
+reach = 1.4
+windup = 0.3
+xp = 4
+ai = "swarm"
+flying = true
+sight = 9.0
+erratic = true
+threat = 1
+pack_size = Vector2i(2, 3)
+hover_m = 1.3
+tame_help = 6
+tame_power = 0.3
+tame_fight = 0.25

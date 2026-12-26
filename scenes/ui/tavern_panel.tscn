@@ -1,0 +1,66 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_theme"]
+[ext_resource type="Script" path="res://scripts/ui/tavern_panel.gd" id="2_script"]
+
+[node name="TavernPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_theme")
+script = ExtResource("2_script")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.45)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Box" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(620, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Box"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="Label" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Таверна"
+horizontal_alignment = 1
+
+[node name="Info" type="Label" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="QuestsTitle" type="Label" parent="Center/Box/VBox"]
+layout_mode = 2
+text = "Задания"
+
+[node name="Quests" type="VBoxContainer" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Rest" type="Button" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Отдохнуть"
+
+[node name="Close" type="Button" parent="Center/Box/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Выйти на улицу"

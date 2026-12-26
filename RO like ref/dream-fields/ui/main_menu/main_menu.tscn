@@ -1,0 +1,294 @@
+[gd_scene format=3 uid="uid://c34w1wss4kq54"]
+
+[ext_resource type="FontFile" uid="uid://pl0qspcpd34f" path="res://ui/fonts/CormorantGaramond-Bold.ttf" id="1_uhj5c"]
+[ext_resource type="Texture2D" uid="uid://drrso0ybg04u" path="res://entities/player/test_sprites/player_idle.png" id="2_3c04x"]
+[ext_resource type="Texture2D" uid="uid://djliykca4rmlb" path="res://entities/npc.png" id="3_joh67"]
+[ext_resource type="Script" uid="uid://bkw3jy2ysrmbe" path="res://world/directional_light_3d.gd" id="3_omy8q"]
+[ext_resource type="Script" uid="uid://2mvmgp5nfvds" path="res://ui/cursor.gd" id="4_i5wg5"]
+[ext_resource type="Script" uid="uid://k7n1racqlkvd" path="res://addons/zylann.hterrain/hterrain.gd" id="6_lknku"]
+[ext_resource type="Resource" uid="uid://caiyfkesyw54a" path="res://addons/data.hterrain" id="7_u2jyo"]
+[ext_resource type="Script" uid="uid://rbc67wrn70oi" path="res://addons/zylann.hterrain/hterrain_texture_set.gd" id="8_bpbph"]
+[ext_resource type="Texture2D" uid="uid://dcj8oe2lcjkok" path="res://world/terra_brush_slot0_albedo_bump.png" id="9_qewnw"]
+[ext_resource type="Texture2D" uid="uid://bikjwupoewsso" path="res://world/terra_brush_slot1_albedo_bump.png" id="10_db6af"]
+[ext_resource type="Texture2D" uid="uid://cklhffoixigq" path="res://world/terra_brush_slot0_normal_roughness.png" id="11_rkggs"]
+[ext_resource type="Texture2D" uid="uid://dr2cbmwopa7vd" path="res://world/terra_brush_slot1_normal_roughness.png" id="12_1bnxd"]
+[ext_resource type="Script" uid="uid://cuxjdtr6kvxb2" path="res://addons/zylann.hterrain/hterrain_detail_layer.gd" id="13_3xnla"]
+[ext_resource type="Texture2D" uid="uid://bawijbaglmo81" path="res://world/grass_obj — копия.png" id="14_ln2ma"]
+[ext_resource type="Texture2D" uid="uid://6jmdwj3vn6m0" path="res://addons/zylann.hterrain/tools/icons/icon_detail_layer_node.svg" id="15_5pot6"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_omy8q"]
+bg_color = Color(0, 0, 0, 0.47843137)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+shadow_color = Color(0, 0, 0, 0.4745098)
+shadow_size = 15
+shadow_offset = Vector2(0, 15)
+
+[sub_resource type="Environment" id="Environment_mu8pm"]
+background_energy_multiplier = 3.4
+glow_intensity = 0.84
+glow_strength = 0.55
+glow_bloom = 0.5
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.2792094, 0.4381375, 1, 1)
+fog_light_energy = 1.3
+fog_density = 1.0
+fog_height = 1.0
+fog_height_density = -0.0086
+fog_depth_curve = 25.991737
+fog_depth_begin = 1.4
+fog_depth_end = 121.6
+volumetric_fog_density = 0.0057
+volumetric_fog_albedo = Color(0, 0.90820736, 0.9132502, 1)
+volumetric_fog_emission = Color(0.7500023, 0.41501138, 0.5853394, 1)
+volumetric_fog_gi_inject = 12.77
+volumetric_fog_anisotropy = -0.9
+volumetric_fog_length = 60.93
+volumetric_fog_detail_spread = 6.0
+volumetric_fog_ambient_inject = 0.72
+volumetric_fog_sky_affect = 0.212
+adjustment_enabled = true
+adjustment_contrast = 1.135
+
+[sub_resource type="Resource" id="Resource_abcvk"]
+script = ExtResource("8_bpbph")
+mode = 0
+textures = [[ExtResource("9_qewnw"), ExtResource("10_db6af")], [ExtResource("11_rkggs"), ExtResource("12_1bnxd")]]
+
+[node name="Node3D" type="Node3D" unique_id=132601456]
+
+[node name="MainMenu" type="Control" parent="." unique_id=1834273050]
+layout_mode = 3
+anchors_preset = 0
+
+[node name="Main Menu" type="Control" parent="MainMenu" unique_id=1638269]
+anchors_preset = 0
+offset_left = 1053.0
+offset_top = 345.0
+offset_right = 1093.0
+offset_bottom = 385.0
+
+[node name="SkillWindow" type="Panel" parent="MainMenu/Main Menu" unique_id=2130658060]
+layout_mode = 0
+offset_left = 162.0
+offset_top = 709.0
+offset_right = 760.0
+offset_bottom = 1091.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_omy8q")
+
+[node name="Version2" type="Label" parent="MainMenu/Main Menu" unique_id=1544801684]
+layout_mode = 0
+offset_left = 317.0
+offset_top = 772.0
+offset_right = 618.0
+offset_bottom = 1037.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 52
+text = "New game
+Load game
+Settings
+Quit"
+horizontal_alignment = 1
+
+[node name="NameLabel4" type="Label" parent="MainMenu/Main Menu" unique_id=2135580431]
+layout_mode = 0
+offset_left = -22.0
+offset_top = -61.0
+offset_right = 1156.0
+offset_bottom = 238.0
+theme_override_constants/outline_size = 15
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 246
+text = "reamfields"
+horizontal_alignment = 1
+
+[node name="NameLabel5" type="Label" parent="MainMenu/Main Menu" unique_id=1235028090]
+layout_mode = 0
+offset_left = -646.0
+offset_top = -189.0
+offset_right = 532.0
+offset_bottom = 505.0
+theme_override_constants/outline_size = 15
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 389
+text = "D"
+horizontal_alignment = 1
+
+[node name="CharacterCreation" type="Control" parent="MainMenu" unique_id=1787558205]
+visible = false
+anchors_preset = 0
+offset_left = 1053.0
+offset_top = 345.0
+offset_right = 1093.0
+offset_bottom = 385.0
+
+[node name="Sprite2D" type="Sprite2D" parent="MainMenu/CharacterCreation" unique_id=2145486249]
+texture_filter = 1
+position = Vector2(310, 328)
+scale = Vector2(5, 5)
+texture = ExtResource("2_3c04x")
+
+[node name="Sprite2D2" type="Sprite2D" parent="MainMenu/CharacterCreation" unique_id=116827195]
+texture_filter = 1
+position = Vector2(589, 328)
+scale = Vector2(5, 5)
+texture = ExtResource("3_joh67")
+
+[node name="SkillWindow" type="Panel" parent="MainMenu/CharacterCreation" unique_id=1052087385]
+visible = false
+layout_mode = 0
+offset_left = 162.0
+offset_top = 709.0
+offset_right = 760.0
+offset_bottom = 1091.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_omy8q")
+
+[node name="SkillWindow2" type="Panel" parent="MainMenu/CharacterCreation" unique_id=1059752052]
+layout_mode = 0
+offset_left = 159.0
+offset_top = 645.0
+offset_right = 766.0
+offset_bottom = 1010.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_omy8q")
+
+[node name="Version4" type="Label" parent="MainMenu/CharacterCreation" unique_id=2145354937]
+layout_mode = 0
+offset_left = 318.0
+offset_top = 701.0
+offset_right = 619.0
+offset_bottom = 966.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 52
+text = "Race
+Class
+Hair"
+horizontal_alignment = 1
+
+[node name="Version2" type="Label" parent="MainMenu/CharacterCreation" unique_id=497671045]
+visible = false
+layout_mode = 0
+offset_left = 317.0
+offset_top = 772.0
+offset_right = 618.0
+offset_bottom = 1037.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 52
+text = "New game
+Load game
+Settings
+Quit"
+horizontal_alignment = 1
+
+[node name="Version3" type="Label" parent="MainMenu/CharacterCreation" unique_id=1940022579]
+layout_mode = 0
+offset_left = 23.0
+offset_top = -186.0
+offset_right = 900.0
+offset_bottom = 79.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 114
+text = "Character Creation"
+horizontal_alignment = 1
+
+[node name="NameLabel4" type="Label" parent="MainMenu/CharacterCreation" unique_id=473966946]
+visible = false
+layout_mode = 0
+offset_left = -22.0
+offset_top = -61.0
+offset_right = 1156.0
+offset_bottom = 238.0
+theme_override_constants/outline_size = 15
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 246
+text = "reamfields"
+horizontal_alignment = 1
+
+[node name="NameLabel5" type="Label" parent="MainMenu/CharacterCreation" unique_id=1621452778]
+visible = false
+layout_mode = 0
+offset_left = -646.0
+offset_top = -189.0
+offset_right = 532.0
+offset_bottom = 505.0
+theme_override_constants/outline_size = 15
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 389
+text = "D"
+horizontal_alignment = 1
+
+[node name="Version" type="Label" parent="MainMenu" unique_id=1439951855]
+layout_mode = 0
+offset_left = 2642.0
+offset_top = 1541.0
+offset_right = 3019.0
+offset_bottom = 1615.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("1_uhj5c")
+theme_override_font_sizes/font_size = 42
+text = "Dreamfields V0.1"
+horizontal_alignment = 1
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1940470794]
+transform = Transform3D(0.89021283, 0.18237695, -0.41744438, 0.060681213, 0.86072254, 0.50544494, 0.45148528, -0.47528458, 0.7551594, 151.818, 45.50306, 94.801)
+environment = SubResource("Environment_mu8pm")
+fov = 19.1
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1114842292]
+transform = Transform3D(-0.8389777, 0.28044963, -0.4663309, -0.11770364, 0.7431514, 0.6586895, 0.53128374, 0.6075147, -0.59047747, 0, 0, 0)
+shadow_enabled = true
+shadow_transmittance_bias = -3.03
+shadow_blur = 2.605
+directional_shadow_split_1 = 0.61
+directional_shadow_max_distance = 200.0
+script = ExtResource("3_omy8q")
+start_time = 8.0
+
+[node name="Node" type="Node" parent="." unique_id=1820391248]
+script = ExtResource("4_i5wg5")
+
+[node name="HTerrain" type="Node3D" parent="." unique_id=543166712]
+script = ExtResource("6_lknku")
+ambient_wind = 0.395
+map_scale = Vector3(0.5, 0.5, 0.5)
+_terrain_data = ExtResource("7_u2jyo")
+chunk_size = 32
+collision_enabled = true
+collision_layer = 1
+collision_mask = 1
+physics_material = null
+shader_type = "Classic4Lite"
+custom_shader = null
+custom_globalmap_shader = null
+texture_set = SubResource("Resource_abcvk")
+render_layers = 1
+cast_shadow = 1
+shader_params/u_ground_uv_scale = 20
+shader_params/u_depth_blending = true
+shader_params/u_triplanar = false
+shader_params/u_tile_reduction = Vector4(0, 0, 0, 0)
+shader_params/u_specular = 0.5
+metadata/_custom_type_script = "uid://k7n1racqlkvd"
+
+[node name="HTerrainDetailLayer" type="Node3D" parent="HTerrain" unique_id=1772213127]
+script = ExtResource("13_3xnla")
+layer_index = 1
+texture = ExtResource("14_ln2ma")
+view_distance = 174.202
+density = 3.1
+shader_params/u_globalmap_tint_bottom = 0.0
+shader_params/u_globalmap_tint_top = 0.0
+shader_params/u_bottom_ao = 0.0
+shader_params/u_instance_scale = Vector3(0, 1, 0.31)
+shader_params/u_roughness = 0.9
+metadata/_editor_icon = ExtResource("15_5pot6")

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://dy7txqlp4b2w0"]
+
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
+
+[resource]
+script = ExtResource("1_room")
+id = "terraces"
+title = "Уступы"
+what_inside = "Уступы: пол по шуму на 3 уровнях с шагом 2 м (только «Пещеры и залы» и height_rooms). Заходят прыжком/лестницей."
+weight = 1.6
+max_per_floor = 2

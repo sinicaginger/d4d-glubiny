@@ -10,16 +10,34 @@ config_version=5
 
 [application]
 
-config/name="D4D"
-run/main_scene="res://crawler.tscn"
+config/name="Dreamfields"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Game="*res://scripts/autoload/game.gd"
+Audio="*res://scripts/autoload/audio.gd"
+Gfx="*res://scripts/autoload/gfx.gd"
+Loading="*res://scripts/autoload/loading.gd"
+
 [display]
 
+window/size/viewport_width=1400
+window/size/viewport_height=800
+window/size/window_width_override=2800
+window/size/window_height_override=1600
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/dpi/allow_hidpi=false
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/live_config/plugin.cfg")
+
+[gui]
+
+theme/custom="res://scenes/ui/game_theme.tres"
 
 [input_devices]
 
@@ -32,3 +50,40 @@ joypads/ignore_joypad_on_unfocused_application=true
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+anti_aliasing/quality/msaa_3d=1
+limits/global_shader_variables/buffer_size=262144
+
+[shader_globals]
+
+blight_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+far_fog={
+"type": "vec4",
+"value": Vector4(10, 350, 0.66, 1)
+}
+far_col={
+"type": "vec4",
+"value": Vector4(0.12, 0.33, 1, 0)
+}
+far_lift={
+"type": "vec4",
+"value": Vector4(4, 20, 900, 1000000)
+}
+blight_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+oil_mask={
+"type": "sampler2D",
+"value": ""
+}
+oil_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+oil_tint={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

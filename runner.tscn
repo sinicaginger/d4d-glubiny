@@ -1,6 +1,0 @@
-[gd_scene format=3 uid="uid://bbh8c5620vul5"]
-
-[ext_resource type="Script" uid="uid://drcmp7a50twlh" path="res://runner.gd" id="1_m3p76"]
-
-[node name="Runner" type="Node3D" unique_id=336150106]
-script = ExtResource("1_m3p76")

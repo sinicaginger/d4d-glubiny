@@ -1,0 +1,447 @@
+extends "res://scripts/dungeon/12n_creatures.gd"
+# ДРУЗЬЯ: приручённые существа, которые идут рядом (cr_team), их помощь в дороге и в бою, дружба и альбом.
+# Дикие и знакомство — 12n_creatures.gd, окно альбома — scripts/ui/creature_album.gd.
+# Хранится в самом герое (переходит с ним между мирами), "friends": {book, team}.
+
+const FR_HELP := ["", "бежать легче", "плыть легче", "лезть легче", "несёт часть груза", "находит растения и тайники", "светит в темноте", "греет в мороз", "освежает в жару", "понемногу лечит"]
+const FR_FIND := ["plant", "chest", "find", "cargo", "parcel"]
+
+var _fr: Array = []             # {id, def, node, rare, cd, foe, fight_t, walked, find_t, find, light, pet_t}
+var _fr_root: Node3D
+var _fr_stam := -1.0
+var _fr_last := Vector3.ZERO
+var _fr_walk := 0.0
+var _fr_save := 0.0
+var album_ui: Control
+
+# ───── ДРУЖБА ─────
+
+func _cr_step(id: String) -> int:
+	var h := int((cr_book.get(id, {}) as Dictionary).get("hearts", 0))
+	var n := 0
+	for s: int in _crd().bond_steps:
+		if h >= s:
+			n += 1
+	return n
+
+func _cr_k(id: String) -> float:
+	return 1.0 + _crd().bond_help * float(_cr_step(id))
+
+func _cr_hearts(id: String, n: int) -> void:
+	if not cr_book.has(id):
+		return
+	var b: Dictionary = cr_book[id]
+	var was := _cr_step(id)
+	b["hearts"] = int(b.get("hearts", 0)) + n
+	if _cr_step(id) > was:
+		var d := _cr_def(id)
+		if not _news("creature_bond", "album", _cr_name(id), id, int(id.begins_with("m:"))):
+			_say("%s: дружба крепче, ступень %d" % [_cr_name(id), _cr_step(id)], 2.5, Color(1.0, 0.8, 0.85))
+		if d != null:
+			_log("%s: %s" % [_cr_name(id), _cr_help_text(d, _cr_step(id))], Color(1.0, 0.85, 0.85))
+		for f: Dictionary in _fr:
+			if f["id"] == id and is_instance_valid(f["node"]):
+				(f["node"] as CreatureLook).cheer = 1.5
+
+func _cr_help_text(k: CreatureDef, st: int) -> String:
+	var out: Array[String] = []
+	var q := 1.0 + _crd().bond_help * float(st)
+	if k.help > 0:
+		var t: String = FR_HELP[k.help]
+		if k.help in [1, 2, 3, 4]:
+			t += " на %d%%" % int(round(100.0 * minf(0.9, k.help_power * q)))
+		out.append(t)
+	if k.fight > 0.0:
+		out.append("в бою бьёт на %d%% твоего удара%s" % [int(round(k.fight * q * 100.0)), ["", ", поджигает", ", морозит", ", травит", ", бьёт молнией"][k.element] + (" и оглушает" if k.stun > 0.0 else "")])
+	return "; ".join(out)
+
+func _cr_purge() -> void:
+	super()
+	for i in range(_fr.size() - 1, -1, -1):
+		if not _cr_alive(_fr[i]):
+			_fr.remove_at(i)
+
+# сумма помощи такого вида от тех, кто сейчас рядом
+func _fr_help(kind: int) -> float:
+	if not _crd().help or not _crd().enabled:
+		return 0.0
+	var s := 0.0
+	for f: Dictionary in _fr:
+		var d: CreatureDef = f["def"]
+		if d.help == kind:
+			s += d.help_power * _cr_k(f["id"])
+	return s
+
+# ───── СОХРАНЕНИЕ ─────
+
+func _prog_save(h: Dictionary) -> void:
+	super(h)
+	h["friends"] = {"book": cr_book.duplicate(true), "team": cr_team.duplicate()}
+
+func _prog_load(h: Dictionary) -> void:
+	super(h)
+	var s: Dictionary = h["friends"] if h.get("friends") is Dictionary else {}
+	cr_book = (s.get("book", {}) as Dictionary).duplicate(true)
+	cr_team = (s.get("team", []) as Array).duplicate()
+	_fr_clear()
+
+# ───── РЯДОМ С ГЕРОЕМ ─────
+
+func _fr_clear() -> void:
+	for f: Dictionary in _fr:
+		if is_instance_valid(f["node"]):
+			(f["node"] as Node3D).queue_free()
+	_fr = []
+
+func _fr_add(id: String, at: Vector3, yaw := 0.0) -> void:
+	var d := _cr_def(id)
+	if d == null:
+		return
+	var lk := CreatureLook.new()
+	_fr_root.add_child(lk)
+	_cr_dress(lk, d)
+	var b: Dictionary = cr_book.get(id, {})
+	lk.build(d, bool(b.get("rare", false)) and bool(b.get("shiny", false)), randf() * 9.0)
+	lk.position = at
+	lk.rotation.y = yaw
+	var f := {"id": id, "def": d, "node": lk, "cd": 1.0, "foe": {}, "find_t": 3.0, "find": {}, "pet_t": 0.0, "light": null, "stuck": 0.0, "idle": 0.0, "cry": randf_range(10.0, 25.0)}
+	if d.help == 6:
+		var l := OmniLight3D.new()
+		l.light_color = d.glow.lerp(Color.WHITE, 0.4)
+		l.position.y = lk.top
+		l.light_energy = 0.0
+		lk.add_child(l)
+		f["light"] = l
+	_fr.append(f)
+
+# только что подружились: побежит за тобой прямо с этого места
+func _cr_joined(id: String, at: Vector3, yaw: float) -> void:
+	_fr_root_make()
+	for f: Dictionary in _fr:
+		if f["id"] == id:
+			(f["node"] as CreatureLook).cheer = 1.6
+			return
+	if cr_team.has(id):
+		_fr_add(id, at, yaw)
+		(_fr[-1]["node"] as CreatureLook).cheer = 2.0
+
+func _fr_root_make() -> void:
+	if is_instance_valid(_fr_root):
+		return
+	_fr_root = Node3D.new()
+	_fr_root.name = "Friends"
+	world_root.add_child(_fr_root)
+	_fr = []
+
+# где им идти: по бокам и чуть сзади
+func _fr_spot(i: int) -> Vector3:
+	var a: float = [2.5, -2.5, 3.0, -3.0][i % 4]
+	return player.global_position + _look_flat().rotated(Vector3.UP, a) * (1.7 + 0.5 * float(i / 2))
+
+func _fr_floor(p: Vector3) -> Vector3:
+	return _bird_ground(p) if surface and not _sw_on(p) else _ground(p)
+
+func _fr_can(p: Vector3) -> bool:
+	var c := _cell_of(p)
+	return _inb(c.x, c.y) and _walk(c) and absf(_fr_floor(p).y - (player.global_position.y - 0.9)) < 6.0
+
+func _car_frame(delta: float) -> void:
+	super(delta)
+	if Game.menu_bg or player == null or not is_instance_valid(world_root) or not world_on or scr == "create":
+		return
+	_fr_tick(delta)
+
+func _fr_tick(delta: float) -> void:
+	_fr_root_make()
+	var d := _crd()
+	var want: Array = cr_team.slice(0, d.team) if d.enabled and not driving and not riding else []
+	for i in range(_fr.size() - 1, -1, -1):
+		if not want.has(_fr[i]["id"]):   # в машине и на птице едут в рюкзаке
+			(_fr[i]["node"] as Node3D).queue_free()
+			_fr.remove_at(i)
+	for i in want.size():
+		if not _fr.any(func(f: Dictionary) -> bool: return f["id"] == want[i]) and _cr_def(want[i]) != null:
+			var p := _fr_spot(i)
+			_fr_add(want[i], _fr_floor(p if _fr_can(p) else player.global_position))
+	if not _live() or _fr.is_empty():
+		_fr_stam = stamina
+		_fr_last = player.global_position
+		return
+	_fr_body(delta)
+	for i in _fr.size():
+		_fr_live(_fr[i], i, delta)
+
+# помощь, которая не зависит от того, где кто стоит
+func _fr_body(delta: float) -> void:
+	# силы: возвращаем часть того, что ушло за кадр. Рывки (удар, прыжок) не в счёт
+	var gone := _fr_stam - stamina
+	if _fr_stam >= 0.0 and gone > 0.0 and gone < 60.0 * delta + 0.5 and swing_t <= 0.0:
+		var k := _fr_help(2) if swimming else (_fr_help(3) if wall_on or climbing or rope_on else _fr_help(1))
+		stamina = minf(MAX_STAMINA, stamina + gone * minf(0.9, k))
+	_fr_stam = stamina
+	need_warm = minf(100.0, need_warm + _fr_help(7) * 4.0 * delta)
+	need_cool = minf(100.0, need_cool + _fr_help(8) * 4.0 * delta)
+	var heal := _fr_help(9)
+	if heal > 0.0 and player_hp > 0.0 and player_hp < max_hp:
+		player_hp = minf(max_hp, player_hp + max_hp * 0.01 * heal * delta)
+	# метры вместе — сердечки
+	var step := Vector2(player.global_position.x - _fr_last.x, player.global_position.z - _fr_last.z).length()
+	_fr_last = player.global_position
+	if step < 3.0:
+		_fr_walk += step
+	if _fr_walk >= _crd().bond_walk:
+		_fr_walk = 0.0
+		for f: Dictionary in _fr:
+			_cr_hearts(f["id"], 1)
+
+func _cargo_weight() -> float:
+	return super() * (1.0 - minf(0.9, _fr_help(4)))
+
+func _fr_live(f: Dictionary, i: int, delta: float) -> void:
+	var lk: CreatureLook = f["node"]
+	var d: CreatureDef = f["def"]
+	var pp := player.global_position
+	f["cd"] = float(f["cd"]) - delta
+	f["pet_t"] = float(f["pet_t"]) - delta
+	f["cry"] = float(f["cry"]) - delta
+	if float(f["cry"]) < 0.0:
+		f["cry"] = randf_range(18.0, 40.0)
+		_cr_cry(d, lk.position, -12.0)
+	if f["light"] != null:
+		var l: OmniLight3D = f["light"]
+		l.light_energy = (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
+		l.omni_range = 9.0 + 6.0 * d.help_power * _cr_k(f["id"])
+	lk.eat = 0.0
+	if _crd().fight and d.fight > 0.0 and _fr_fight(f, delta):
+		return
+	if d.help == 5 and _crd().help and _fr_seek(f, delta):
+		return
+	# просто рядом
+	var goal := _fr_spot(i)
+	var v := Vector3(goal.x - lk.position.x, 0, goal.z - lk.position.z)
+	var far := v.length()
+	var away := Vector2(pp.x - lk.position.x, pp.z - lk.position.z).length()
+	if away > 22.0 or absf(pp.y - 0.9 - lk.position.y) > 7.0 and player.is_on_floor() or float(f["stuck"]) > 1.5:
+		f["stuck"] = 0.0
+		if (player.is_on_floor() or swimming) and _fr_can(goal):
+			lk.position = _fr_floor(goal)
+			_burst(lk.position + Vector3(0, 0.4, 0), Color(1.0, 1.0, 0.9), 5, 1.5)
+		return
+	var hv := Vector2(player.velocity.x, player.velocity.z).length()
+	if far > (1.2 if hv > 0.5 else 2.4) and away > 1.1:
+		f["idle"] = 0.0
+		_fr_go(f, goal, clampf(hv * 1.05 + (far - 1.0) * 1.6, 1.2, 14.0), delta)
+		return
+	f["idle"] = float(f["idle"]) + delta
+	var face := atan2(-(pp.x - lk.position.x), -(pp.z - lk.position.z))
+	if sitting:
+		lk.rotation.y = lerp_angle(lk.rotation.y, face, minf(1.0, delta * 2.0))
+	lk.look_yaw = angle_difference(lk.rotation.y, face) if fmod(float(f["idle"]), 9.0) < 5.0 else 0.0
+	lk.eat = 1.0 if d.hover <= 0.0 and fmod(float(f["idle"]), 13.0) > 9.5 else 0.0
+	lk.step(delta, 0.0)
+
+func _fr_go(f: Dictionary, goal: Vector3, sp: float, delta: float) -> bool:
+	var lk: CreatureLook = f["node"]
+	var p := lk.position
+	var v := Vector3(goal.x - p.x, 0, goal.z - p.z)
+	lk.look_yaw = 0.0
+	if v.length() < 0.15:
+		lk.step(delta, 0.0)
+		return true
+	lk.rotation.y = lerp_angle(lk.rotation.y, atan2(-v.x, -v.z), minf(1.0, delta * 10.0))
+	var q := p + v.normalized() * minf(sp * delta, v.length())
+	lk.step(delta, sp)
+	# деревья и камни обходит боком
+	for o: float in [0.0, 0.7, -0.7, 1.3, -1.3]:
+		var r := p + (q - p).rotated(Vector3.UP, o)
+		if _fr_can(r) or not _fr_can(p):
+			var g := _fr_floor(r)
+			var c := _cell_of(r)
+			if _inb(c.x, c.y) and pool_map.size() > 0 and pool_map[_idx(c.x, c.y)] == 1:
+				g.y = maxf(g.y, float(liquid_lvl.get(c, g.y + 0.3)) - 0.25)   # по воде плывёт
+			g.y = lerpf(p.y, g.y, minf(1.0, delta * 14.0))
+			lk.position = g
+			f["stuck"] = 0.0
+			return false
+	f["stuck"] = float(f["stuck"]) + delta
+	return false
+
+# ───── В БОЮ ─────
+
+func _fr_foe(p: Vector3) -> Dictionary:
+	var best := {}
+	var bd := _crd().fight_from
+	for e: Dictionary in enemies:
+		if not bool(e["aggro"]) or bool(e.get("under", false)) or bool(e.get("dormant", false)) or float(e["hp"]) <= 0.0 or not is_instance_valid(e["node"]) or float(e.get("weak_t", 0.0)) > _t:
+			continue
+		var ep := (e["node"] as Node3D).global_position
+		if ep.distance_to(player.global_position) > _crd().fight_from or absf(ep.y - p.y) > 4.0:
+			continue
+		var far := ep.distance_to(p) * (0.6 if is_same(e, focus_enemy) else 1.0)   # того, кого бьёшь ты, — охотнее
+		if far < bd:
+			bd = far
+			best = e
+	return best
+
+func _fr_fight(f: Dictionary, delta: float) -> bool:
+	var lk: CreatureLook = f["node"]
+	var d: CreatureDef = f["def"]
+	var e := _fr_foe(lk.position)
+	if e.is_empty():
+		return false
+	var ep := (e["node"] as Node3D).global_position
+	var v := Vector3(ep.x - lk.position.x, 0, ep.z - lk.position.z)
+	var near := 1.1 + float(e.get("rad", 0.4))
+	if float(f["cd"]) > 0.0:
+		# кружит рядом и ждёт
+		var side := ep + (-v.normalized() if v.length() > 0.1 else Vector3.RIGHT).rotated(Vector3.UP, 0.5) * 2.8
+		_fr_go(f, side, d.run * 0.6, delta)
+		lk.rotation.y = lerp_angle(lk.rotation.y, atan2(-v.x, -v.z), minf(1.0, delta * 14.0))
+		return true
+	if v.length() > near:
+		_fr_go(f, ep, d.run * 1.4, delta)
+		return true
+	f["cd"] = d.fight_every * randf_range(0.85, 1.2)
+	lk.lunge = 1.0
+	var dmg := _fr_power() * d.fight * _cr_k(f["id"])
+	_cr_cry(d, lk.position, -6.0, 1.2)
+	_hit_enemy(e, dmg, v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
+	if d.element == 4:
+		_burst(ep + Vector3(0, 1.0, 0), ELEM["bolt"], 10, 4.0)
+	_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
+	return true
+
+# твой удар: по лучшему оружию в рюкзаке, что бы ни было сейчас в руке
+func _fr_power() -> float:
+	var w := float(_weapon().get("dmg", 3.0))
+	for it: Dictionary in inv:
+		if not it.is_empty() and String(it["slot"]) == "weapon":
+			w = maxf(w, float(it.get("dmg", 0.0)))
+	return (w + float(level - 1) * 0.5) * CFG.hero_damage
+
+# ───── НАХОДКИ ─────
+
+# подбегает к растению, сундуку или находке рядом и прыгает возле неё
+func _fr_seek(f: Dictionary, delta: float) -> bool:
+	var lk: CreatureLook = f["node"]
+	var d: CreatureDef = f["def"]
+	var it: Dictionary = f["find"]
+	f["find_t"] = float(f["find_t"]) - delta
+	var see := 14.0 + 16.0 * d.help_power * _cr_k(f["id"])
+	if it.is_empty():
+		if float(f["find_t"]) > 0.0 or sneaking:
+			return false
+		f["find_t"] = 6.0
+		var bd := see
+		for q: Dictionary in interacts:
+			if not FR_FIND.has(String(q["kind"])) or bool(q.get("used", false)) or bool(q.get("open", false)) or q.has("fr_told"):
+				continue
+			var far := (q["pos"] as Vector3).distance_to(player.global_position)
+			if far < bd and far > 3.0:
+				bd = far
+				it = q
+		if it.is_empty():
+			return false
+		f["find"] = it
+		f["find_t"] = 9.0
+	var at: Vector3 = it["pos"]
+	if bool(it.get("used", false)) or bool(it.get("open", false)) or float(f["find_t"]) < 0.0 or at.distance_to(player.global_position) > see + 8.0 or at.distance_to(player.global_position) < 2.0:
+		it["fr_told"] = true    # уже показано: второй раз туда не зовёт
+		f["find"] = {}
+		f["find_t"] = 12.0
+		return false
+	if Vector2(at.x - lk.position.x, at.z - lk.position.z).length() > 1.2:
+		_fr_go(f, at, d.run, delta)
+		if float(f["stuck"]) > 1.0:
+			it["fr_told"] = true
+			f["find"] = {}
+		return true
+	if lk.cheer <= 0.0:
+		lk.cheer = 1.2
+		_cr_cry(d, lk.position, -3.0, 1.2)
+		_popup(lk.position + Vector3(0, lk.top + 0.2, 0), "сюда!", Color(0.8, 1.0, 0.7))
+		_burst(at + Vector3(0, 0.4, 0), Color(1.0, 0.95, 0.6), 6, 1.5)
+	lk.step(delta, 0.0)
+	return true
+
+# ───── ПОГЛАДИТЬ ─────
+
+func _find_interact() -> Dictionary:
+	var best := super()
+	if not best.is_empty() or driving or riding or _fr.is_empty() or _cr_still < 0.6 and not sitting:
+		return best
+	for f: Dictionary in _fr:
+		var v := (f["node"] as Node3D).position - player.global_position + Vector3(0, 0.9, 0)
+		if float(f["pet_t"]) <= 0.0 and (f["foe"] as Dictionary).is_empty() and v.length() < 2.7:
+			return {"kind": "friend", "f": f, "pos": (f["node"] as Node3D).position}
+	return best
+
+func _interact_text(it: Dictionary) -> String:
+	return "[E] Погладить: %s" % _cr_name(it["f"]["id"]) if String(it["kind"]) == "friend" else super(it)
+
+func _interact() -> void:
+	if String(cur_interact.get("kind", "")) != "friend":
+		super()
+		return
+	var f: Dictionary = cur_interact["f"]
+	cur_interact = {}
+	if not is_instance_valid(f["node"]):
+		return
+	var lk: CreatureLook = f["node"]
+	f["pet_t"] = 90.0
+	lk.cheer = 1.6
+	var to := player.global_position - lk.position
+	lk.rotation.y = atan2(-to.x, -to.z)
+	_burst(lk.position + Vector3(0, lk.top + 0.1, 0), Color(1.0, 0.55, 0.65), 9, 1.6)
+	_cr_cry(f["def"], lk.position, -3.0, 1.15)
+	_popup(lk.position + Vector3(0, lk.top + 0.3, 0), "♥", Color(1.0, 0.6, 0.7))
+	_cr_hearts(f["id"], 2)
+
+# ───── АЛЬБОМ ─────
+
+func _cr_key(k: int) -> bool:
+	if not world_on or not _crd().enabled:
+		return false
+	if k == _key_code(_crd().key_lure):
+		_cr_lure()
+		return true
+	if k == _key_code(_crd().key_album):
+		_open_album()
+		return true
+	return false
+
+func _open_album() -> void:
+	if album_ui == null:
+		album_ui = CreatureAlbum.new()
+		album_ui.set("g", self)
+		hud_layer.add_child(album_ui)
+	_cr_meet_end()
+	_set_scr("album")
+	album_ui.show()
+	album_ui.call("fill")
+
+func _close_album() -> void:
+	if album_ui != null:
+		album_ui.hide()
+	_set_scr("play")
+	_hero_save()
+
+# взять с собой или отпустить погулять. Мест нет — уходит тот, кто идёт дольше всех
+func _cr_take(id: String) -> void:
+	if cr_team.has(id):
+		cr_team.erase(id)
+	elif _cr_friend(id):
+		cr_team.append(id)
+		while cr_team.size() > _crd().team:
+			cr_team.pop_front()
+
+func _cr_shiny(id: String, on: bool) -> void:
+	(cr_book[id] as Dictionary)["shiny"] = on
+	for i in range(_fr.size() - 1, -1, -1):
+		if _fr[i]["id"] == id:
+			(_fr[i]["node"] as Node3D).queue_free()
+			_fr.remove_at(i)
+
+func _cr_fresh() -> void:
+	super()
+	_fr_clear()

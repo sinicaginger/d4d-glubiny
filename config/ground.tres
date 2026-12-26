@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="GroundLookDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/ground_look_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://sprites/ground/grass.png" id="2_grass"]
+[ext_resource type="Texture2D" path="res://sprites/ground/sand.png" id="4_sand"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock.png" id="5_rock"]
+[ext_resource type="Texture2D" path="res://sprites/ground/rock_n.png" id="6_rockn"]
+[ext_resource type="Resource" path="res://config/cliffs/01_granite.tres" id="cl"]
+
+[resource]
+script = ExtResource("1_def")
+height = 0.66
+height_random = 0.75
+height_patch = 95.0
+width = 0.064
+sharp = 0.6
+tip_light = 1.65
+root_dark = 0.75
+wind = 1.04
+flower_amount = 9.2
+grass_tex = ExtResource("2_grass")
+sand_tex = ExtResource("4_sand")
+rock_tex = ExtResource("5_rock")
+rock_normal = ExtResource("6_rockn")
+rock_look = ExtResource("cl")

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3 uid="uid://ci2r40d0ojoye"]
+
+[ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_n6g4f"]
+
+[resource]
+script = ExtResource("1_n6g4f")
+id = "forge"
+title = "Огненная кузня"
+wall_color = Color(0.42, 0.26, 0.22, 1)
+floor_color = Color(0.3, 0.2, 0.18, 1)
+light_color = Color(1, 0.55, 0.25, 1)
+fog_color = Color(0.09, 0.03, 0.02, 1)
+glow_color = Color(1, 0.45, 0.15, 1)
+liquid_color = Color(1, 0.4, 0.1, 1)
+liquid = "лава"
+mobs = Array[String](["imp", "imp", "fire_el", "fire_el", "golem", "cultist", "skeleton", "archer", "guard", "guard", "hound"])
+boss = "forgelord"
+boss_title = "Владыка кузни"
+boss_hp = 320.0

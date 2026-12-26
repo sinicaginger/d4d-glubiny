@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AudioDef" format=3 uid="uid://83lqcjg374oq"]
+
+[ext_resource type="Script" uid="uid://db5peirbdnxfq" path="res://scripts/config/audio_def.gd" id="1"]
+[ext_resource type="AudioStream" uid="uid://chwlrjb2l1syb" path="res://sounds/sfx/step.wav" id="2_6i3v0"]
+
+[resource]
+script = ExtResource("1")
+pitch_random = 0.2
+step = Array[AudioStream]([ExtResource("2_6i3v0")])

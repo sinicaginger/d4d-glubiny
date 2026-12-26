@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3 uid="uid://cx0hebh0fnlbm"]
+
+[ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/surface_biomes/wastes.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Каменные пустоши"
+from = 0.45
+biome = ExtResource("2")
+level = 8
+level_span = 4
+mobs = Array[String](["golem", "skeleton", "cultist", "ogre"])
+packs = 50
+village = "Вереск"
+more_villages = Array[String](["Сухой Лог"])
+trouble = "У старого кургана проснулся каменный страж. Он бродит по полям и давит всех, кто идёт к нам."
+boss = "golem"
+boss_title = "Каменный страж кургана"
+boss_scale = 2.8
+boss_hp = 4.0

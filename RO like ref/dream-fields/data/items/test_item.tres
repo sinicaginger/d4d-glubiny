@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ItemData" format=3 uid="uid://d2i06xypx874g"]
+
+[ext_resource type="Texture2D" uid="uid://cf878s5yrig4w" path="res://world/grass_obj.png" id="1_cs8ah"]
+[ext_resource type="Script" uid="uid://cvtjfgjo453n4" path="res://data/items/item_data.gd" id="1_kwwdd"]
+
+[resource]
+script = ExtResource("1_kwwdd")
+item_name = "Juicy Grass"
+item_sprite = ExtResource("1_cs8ah")
+item_type = 1
+sp_restore_amount = 20.0
+metadata/_custom_type_script = "uid://cvtjfgjo453n4"

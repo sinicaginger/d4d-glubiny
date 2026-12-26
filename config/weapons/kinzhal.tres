@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кинжал"
+icon = "dagger"
+damage = 5.0
+cooldown = 0.45
+stamina = 7.0
+reach = 2.3
+arc = 0.55

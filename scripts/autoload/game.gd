@@ -1,0 +1,615 @@
+extends Node
+# ГЛОБАЛЬНОЕ СОСТОЯНИЕ ИГРЫ (автозагрузка «Game», доступна из любой сцены как Game.что-то).
+# Хранит сохранение (золото, улучшения, пройденные локации, настройки), выбор для следующего похода
+# и все настройки игры из res://config/game_config.tres (правятся в инспекторе).
+
+const SAVE := "user://glubiny2.save"
+const CONFIG := "res://config/game_config.tres"
+const SCENE_MENU := "res://scenes/main_menu.tscn"
+const SCENE_TAVERN := "res://scenes/tavern.tscn"   # старая таверна (сейчас не используется)
+const SCENE_HUB := "res://scenes/mascot.tscn"      # куда попадаешь между забегами: разговор с ней
+const SCENE_DUNGEON := "res://scenes/dungeon.tscn"
+const SCENE_EDITOR := "res://scenes/level_editor.tscn"
+
+var cfg: GameConfig
+var world: WorldDef              # надмир: res://config/world.tres
+var sv: Dictionary = {}
+# выбор для следующего забега (заполняет окно отправления в таверне, редактор уровней или сцена уровня)
+var run_loc: Dictionary = {}
+var run_cls := 0
+var test_room := ""   # F6 на комнате-заготовке: этаж начинается с неё
+# чем кончился последний забег: "win", "lose" или ""
+var last_result := ""
+
+# таблицы, собранные из конфига (их читает подземелье)
+var classes: Array = []          # [{id, name, desc, icon, def}]
+var biomes: Dictionary = {}      # id -> словарь биома
+var enemy_defs: Dictionary = {}  # id -> EnemyDef
+var perk_defs: Dictionary = {}   # id -> PerkDef
+
+func _ready() -> void:
+	reload_config()
+	load_game()
+	apply_settings()
+	get_tree().node_added.connect(_glass_node)
+	get_tree().node_added.connect(_light_node)
+	_apply_ui_font()
+
+# game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
+func _apply_ui_font() -> void:
+	if cfg == null or cfg.ui_font != 1:
+		return
+	var th := ThemeDB.get_project_theme()
+	if th == null:
+		return
+	th.default_font = null
+	th.default_font_size = 18
+	for t: StringName in [&"Button", &"HeaderLabel", &"TitleLabel", &"CheckBox", &"CheckButton"]:
+		th.clear_font(&"font", t)
+	th.clear_font(&"bold_font", &"RichTextLabel")
+	th.clear_font_size(&"font_size", &"Button")
+	th.set_font_size(&"font_size", &"HeaderLabel", 30)
+	th.set_font_size(&"font_size", &"TitleLabel", 72)
+	th.set_font_size(&"font_size", &"SmallLabel", 15)
+	th.set_constant(&"outline_size", &"Label", 3)
+	th.set_constant(&"outline_size", &"HeaderLabel", 3)
+	th.set_constant(&"outline_size", &"TitleLabel", 3)
+
+# «Стекло» под каждой панелью (game_config «Интерфейс» → ui_glass): Panel/PanelContainer получают
+# материал scenes/ui/glass.tres, если у узла нет своего материала и нет метки no_glass.
+# Ячейки инвентаря помечены glass_slot и стеклянные только при ui_glass_slots.
+const GLASS_MAT := preload("res://scenes/ui/glass.tres")
+
+# дальние огни гаснут (game_config light_fade) — Forward+ не считает их для каждого пикселя
+func _light_node(n: Node) -> void:
+	if n is DirectionalLight3D:
+		# тени солнца: каждая «часть» — ещё один проход всей сцены в карту теней
+		if cfg != null and cfg.sun_shadow_splits > 0:
+			(n as DirectionalLight3D).directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][cfg.sun_shadow_splits - 1]
+		Gfx.sun(n as DirectionalLight3D)   # окно «Настройки» → тени
+		return
+	if not (n is OmniLight3D or n is SpotLight3D) or cfg == null or cfg.light_fade <= 0.0:
+		return
+	var l := n as Light3D
+	if l.distance_fade_enabled:
+		return
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = cfg.light_fade
+	l.distance_fade_length = cfg.light_fade * 0.25
+	l.distance_fade_shadow = cfg.light_fade * 0.5
+
+var _glass_on := true   # окно «Настройки» → размытие под окнами
+
+## размытие под окнами на ходу: без него окна — тех же цветов, только плотнее (scenes/ui/no_blur_panel.gdshader)
+func set_glass(on: bool) -> void:
+	if on == _glass_on:
+		return
+	_glass_on = on
+	for c: CanvasItem in get_tree().root.find_children("*", "CanvasItem", true, false):
+		if on:
+			if not c.has_meta("glass_off"):
+				continue
+			c.remove_meta("glass_off")
+			c.material = GLASS_MAT
+		elif c.material == GLASS_MAT:
+			_glass_put(c)
+
+func _glass_node(n: Node) -> void:
+	if cfg == null or not cfg.ui_glass:
+		return
+	if n is ColorRect and cfg.get("ui_blur_backdrop") == true and (n.name in [&"Dim", &"Background"] or n.has_meta("glass")) and not n.has_meta("no_glass"):
+		if (n as ColorRect).material == null:
+			GLASS_MAT.set_shader_parameter("blur_amount", cfg.ui_blur)
+			_glass_put(n as ColorRect)
+		return
+	if not (n is Panel or n is PanelContainer):
+		return
+	var c := n as Control
+	if c.material != null or c.has_meta("no_glass"):
+		return
+	if c.has_meta("glass_slot") and not cfg.ui_glass_slots:
+		return
+	GLASS_MAT.set_shader_parameter("blur_amount", cfg.ui_blur)
+	_glass_put(c)
+
+func _glass_put(c: CanvasItem) -> void:
+	if _glass_on:
+		c.material = GLASS_MAT
+	else:
+		c.set_meta("glass_off", true)   # включат размытие — set_glass вернёт
+		# ячейки и затемнение фона остаются просто полупрозрачными
+		c.material = null if c is ColorRect or c.has_meta("glass_slot") else _no_blur_mat()
+
+var _no_blur: ShaderMaterial
+func _no_blur_mat() -> ShaderMaterial:
+	if _no_blur == null:
+		_no_blur = ShaderMaterial.new()
+		_no_blur.shader = load("res://scenes/ui/no_blur_panel.gdshader")
+	return _no_blur
+
+func ui_px(sz: int) -> int:
+	if cfg == null or cfg.ui_font == 1:
+		return sz
+	return int(round(sz * cfg.ui_font_scale))
+
+func reload_config() -> void:
+	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	cfg = load(CONFIG) as GameConfig
+	if cfg == null:
+		push_error("Не найден " + CONFIG)
+		cfg = GameConfig.new()
+	classes.clear()
+	for c: HeroClassDef in cfg.classes:
+		if c != null:
+			classes.append({"id": c.id, "name": c.title, "desc": c.description, "icon": c.icon_sprite, "def": c})
+	biomes.clear()
+	# биомы подземелий и враги — все файлы из папок; порядок биомов — cfg.biome_order, остальные следом
+	var bs := {}
+	for path in _list_res("res://config/biomes"):
+		var b := load(path) as BiomeDef
+		if b != null:
+			bs[b.id] = b
+	for bid: String in cfg.biome_order + bs.keys():
+		if bs.has(bid) and not biomes.has(bid):
+			biomes[bid] = (bs[bid] as BiomeDef).to_dict()
+	enemy_defs.clear()
+	for path in _list_res("res://config/enemies"):
+		var e := load(path) as EnemyDef
+		if e != null and not enemy_defs.has(e.id):
+			enemy_defs[e.id] = e
+	# «Где встречается»: враг сам добавляется в список врагов своих биомов
+	for e2: EnemyDef in enemy_defs.values():
+		for bid in e2.appears_in:
+			if biomes.has(bid):
+				var mobs: Array = biomes[bid]["mobs"]
+				for k in range(e2.appear_weight):
+					mobs.append(e2.id)
+	perk_defs.clear()
+	for p: PerkDef in cfg.perks:
+		if p != null:
+			perk_defs[p.id] = p
+
+# все ресурсы папки (в собранной игре у файлов бывает суффикс .remap)
+func _list_res(dir: String) -> Array[String]:
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		var n := f.trim_suffix(".remap")
+		if n.ends_with(".tres") or n.ends_with(".tscn"):
+			out.append(dir.path_join(n))
+	out.sort()
+	return out
+
+## перечитать файл настроек, изменённый во время игры: все, кто держит этот ресурс, видят новые значения.
+## Своё, а не CACHE_MODE_REPLACE: тот берёт только то, что записано в файле, а значения по умолчанию Godot в файл не пишет —
+## поле, которое вернули к исходному, осталось бы прежним
+func reread(path: String) -> Resource:
+	var old := load(path)
+	var fresh := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if old == null or fresh == null or old.get_script() != fresh.get_script():
+		return fresh if fresh != null else old
+	for p: Dictionary in fresh.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			old.set(p["name"], fresh.get(p["name"]))
+	return old
+
+func biome(id: String) -> Dictionary:
+	if biomes.has(id):
+		return biomes[id]
+	return biomes.values()[0] if not biomes.is_empty() else BiomeDef.new().to_dict()
+
+func locations() -> Array[LocationDef]:
+	var out: Array[LocationDef] = []
+	for l: LocationDef in cfg.locations:
+		if l != null:
+			out.append(l)
+	return out
+
+func is_open(l: LocationDef) -> bool:
+	if l.requires.is_empty():
+		return true
+	for r in l.requires:
+		if is_cleared(r):
+			return true
+	return false
+
+func default_save() -> Dictionary:
+	return {"gold": cfg.start_gold if cfg else 40, "perks": {}, "best": 0, "runs": 0, "wins": 0, "kills": 0, "sens": 1.0, "fov": 78.0,
+		"full": false, "gfx": {}, "seen": {}, "cleared": {}}
+
+func load_game() -> void:
+	sv = default_save()
+	if FileAccess.file_exists(SAVE):
+		var f := FileAccess.open(SAVE, FileAccess.READ)
+		if f:
+			var d: Variant = f.get_var()
+			if d is Dictionary:
+				for k in (d as Dictionary).keys():
+					sv[k] = (d as Dictionary)[k]
+	if not (sv.get("cleared") is Dictionary):
+		sv["cleared"] = {}
+
+func save_game() -> void:
+	if world_slot != "":
+		# в мире: всё — в файл мира, а настройки и «последний мир» — в общий файл
+		DirAccess.make_dir_recursive_absolute(WORLDS_DIR)
+		var wf := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
+		if wf:
+			wf.store_var(sv)
+		var g := _read(SAVE)
+		for k: String in GLOBAL_KEYS:
+			if sv.has(k):
+				g[k] = sv[k]
+		g["last_world"] = world_slot
+		var gf := FileAccess.open(SAVE, FileAccess.WRITE)
+		if gf:
+			gf.store_var(g)
+		return
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f:
+		f.store_var(sv)
+
+# ───── МИРЫ (как в Minecraft / Cube World): у каждого свой сид, настройки и герои ─────
+# Файл мира — user://worlds/<имя>.save (всё сохранение: герои, золото, открытые сундуки, карта).
+# В общем файле SAVE — настройки (мышь, обзор, экран, графика) и имя последнего мира для «Продолжить».
+const WORLDS_DIR := "user://worlds"
+const GLOBAL_KEYS := ["sens", "fov", "full", "gfx"]
+var world_slot := ""          # имя файла текущего мира ("" — не в мире)
+var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
+var create_backdrop := false  # идёт окно создания героя в мире-фоне (char_create_seed): героя не сохраняем
+
+func _read(path: String) -> Dictionary:
+	if FileAccess.file_exists(path):
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f:
+			var d: Variant = f.get_var()
+			if d is Dictionary:
+				return d
+	return {}
+
+func _world_path(slot: String) -> String:
+	return WORLDS_DIR.path_join(slot + ".save")
+
+func _slug(name: String) -> String:
+	var out := ""
+	for ch in name.strip_edges():
+		out += ch if ch.is_valid_identifier() or ch.is_valid_int() or ch.unicode_at(0) > 127 else "_"
+	return out if out != "" else "мир"
+
+## список миров: [{slot, name, seed, opts, time (unix), heroes}] — новые сверху
+func list_worlds() -> Array:
+	var out: Array = []
+	DirAccess.make_dir_recursive_absolute(WORLDS_DIR)
+	for f in DirAccess.get_files_at(WORLDS_DIR):
+		if not f.ends_with(".save"):
+			continue
+		var slot := f.get_basename()
+		var d := _read(_world_path(slot))
+		var w: Dictionary = d.get("world", {})
+		out.append({"slot": slot, "name": String(w.get("name", slot)), "seed": int(w.get("seed", 0)), "opts": w.get("opts", {}),
+			"time": FileAccess.get_modified_time(_world_path(slot)), "heroes": (d.get("heroes", {}) as Dictionary).size() if d.get("heroes") is Dictionary else 0,
+			"hero": String(w.get("hero", ""))})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) > int(b["time"]))
+	return out
+
+func last_world() -> String:
+	var g := _read(SAVE)
+	var slot := String(g.get("last_world", ""))
+	return slot if slot != "" and FileAccess.file_exists(_world_path(slot)) else ""
+
+## создать мир: opts — {seed, size, mob_density, mountains, cliffs, sky_islands}; возвращает имя файла.
+## Героя в него выбирают потом (окно «Герои»): герои живут отдельно от миров, как в Cube World.
+func new_world(name: String, opts: Dictionary) -> String:
+	var slot := _slug(name)
+	var n := 2
+	while FileAccess.file_exists(_world_path(slot)):
+		slot = "%s_%d" % [_slug(name), n]
+		n += 1
+	leave_world()
+	var keep := {}
+	for k: String in GLOBAL_KEYS:
+		keep[k] = sv.get(k)
+	sv = default_save()
+	sv.merge(keep, true)
+	if int(opts.get("seed", 0)) == 0:
+		opts["seed"] = randi() % 999999 + 1
+	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
+	world_slot = slot
+	save_game()
+	world_slot = ""
+	load_game()
+	return slot
+
+## войти в мир героем hid (из «Продолжить» или окна «Герои»); hid "?" — тем, кем играли тут в последний раз,
+## "" — новым героем (откроется создание героя: внешность, имя, класс)
+func enter_world(slot: String, hid := "?") -> void:
+	var d := _read(_world_path(slot))
+	if d.is_empty():
+		return
+	var keep := {}
+	for k: String in GLOBAL_KEYS:
+		keep[k] = sv.get(k)
+	sv = default_save()
+	for k in d.keys():
+		sv[k] = d[k]
+	sv.merge(keep, true)
+	if not (sv.get("cleared") is Dictionary):
+		sv["cleared"] = {}
+	world_slot = slot
+	hero_only = false
+	var w: Dictionary = sv.get("world", {})
+	if hid == "?":
+		hid = String(w.get("hero", ""))
+	if hid != "" and hero_get(hid).is_empty():
+		hid = ""
+	hero_id = hid
+	if hid != "":
+		w["hero"] = hid
+	sv["world"] = w
+	var cls := class_index(String(hero_get(hid).get("cls", ""))) if hid != "" else maxi(0, pending_cls)
+	world = apply_world_opts(load("res://config/world.tres") as WorldDef)
+	save_game()
+	# новый герой и задан сид фона (game_config char_create_seed): сначала окно создания в мире-фоне,
+	# потом (_close_create) — снова сюда, уже готовым героем
+	create_backdrop = false
+	if cfg.char_create and cfg.char_create_seed > 0 and hid == "" and world != null:
+		create_backdrop = true
+		world = world.duplicate() as WorldDef
+		world.world_seed = cfg.char_create_seed
+	start_world(cls)
+
+## вернуться из мира (главное меню): сохранить мир, дальше — общий файл
+func leave_world() -> void:
+	if world_slot == "":
+		return
+	save_game()
+	world_slot = ""
+	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	load_game()
+
+# ───── ГЕРОИ: отдельно от миров (user://heroes.save), любой герой входит в любой мир ─────
+# У героя с собой: уровень, опыт, вещи, характеристики, умения, бестиарий, внешность, имя, класс.
+# У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
+const HEROES := "user://heroes.save"
+const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given",
+	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met"]
+var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
+var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
+var pending_cls := 0
+
+func heroes_all() -> Dictionary:
+	_migrate_heroes()
+	var d := _read(HEROES)
+	return d.get("list", {}) if d.get("list") is Dictionary else {}
+
+func hero_get(hid: String) -> Dictionary:
+	return heroes_all().get(hid, {}) if hid != "" else {}
+
+func hero_put(hid: String, h: Dictionary) -> void:
+	var d := _read(HEROES)
+	var l: Dictionary = d.get("list", {}) if d.get("list") is Dictionary else {}
+	h["time"] = int(Time.get_unix_time_from_system())
+	l[hid] = h
+	d["list"] = l
+	d["v"] = 2
+	var f := FileAccess.open(HEROES, FileAccess.WRITE)
+	if f:
+		f.store_var(d)
+
+func hero_delete(hid: String) -> void:
+	var d := _read(HEROES)
+	if d.get("list") is Dictionary:
+		(d["list"] as Dictionary).erase(hid)
+		var f := FileAccess.open(HEROES, FileAccess.WRITE)
+		if f:
+			f.store_var(d)
+
+func new_hero_id() -> String:
+	return "h%d_%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]
+
+func class_index(cid: String) -> int:
+	for i in classes.size():
+		if String((classes[i]["def"] as HeroClassDef).id) == cid:
+			return i
+	return 0
+
+func class_name_of(cid: String) -> String:
+	return String(classes[class_index(cid)]["name"]) if not classes.is_empty() else ""
+
+## список героев для окон: [{id, name, cls, level, time}] — свежие сверху
+func list_heroes() -> Array:
+	var out: Array = []
+	var all := heroes_all()
+	for hid: String in all.keys():
+		var h: Dictionary = all[hid]
+		out.append({"id": hid, "name": String(h.get("name", "")), "cls": String(h.get("cls", "")), "level": int(h.get("level", 1)), "time": int(h.get("time", 0))})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) > int(b["time"]))
+	return out
+
+## создать героя из меню: окно создания на мире-фоне (char_create_seed или сид из world.tres), мир не сохраняется
+func create_hero_only() -> void:
+	leave_world()
+	hero_only = true
+	hero_id = ""
+	create_backdrop = false
+	world = (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
+	if cfg.char_create_seed > 0:
+		world.world_seed = cfg.char_create_seed
+	elif world.world_seed == 0:
+		world.world_seed = 1
+	start_world(maxi(0, pending_cls))
+
+# старые сохранения: герои жили внутри мира по классу (heroes[id класса]) — разносим один раз:
+# герой → в общий список, его задания и карта остаются в мире под новым id
+var _migrated := false
+func _migrate_heroes() -> void:
+	if _migrated:
+		return
+	_migrated = true
+	var hd := _read(HEROES)
+	if int(hd.get("v", 0)) >= 2:
+		return
+	var l: Dictionary = hd.get("list", {}) if hd.get("list") is Dictionary else {}
+	DirAccess.make_dir_recursive_absolute(WORLDS_DIR)
+	for fn in DirAccess.get_files_at(WORLDS_DIR):
+		if not fn.ends_with(".save"):
+			continue
+		var path := WORLDS_DIR.path_join(fn)
+		var d := _read(path)
+		if not (d.get("heroes") is Dictionary):
+			continue
+		var hs: Dictionary = d["heroes"]
+		var nhs := {}
+		var w: Dictionary = d.get("world", {}) if d.get("world") is Dictionary else {}
+		for cid: String in hs.keys():
+			var h: Dictionary = hs[cid]
+			if not h.has("level"):
+				nhs[cid] = h
+				continue
+			var hid := "%s_%s" % [fn.get_basename(), cid]
+			var g := {}
+			var wh := {}
+			for k: String in h.keys():
+				if k in HERO_KEYS:
+					g[k] = h[k]
+				else:
+					wh[k] = h[k]
+			g["cls"] = cid
+			if String(g.get("name", "")) == "":
+				g["name"] = "%s (%s)" % [class_name_of(cid), String(w.get("name", fn.get_basename()))]
+			g["time"] = FileAccess.get_modified_time(path)
+			l[hid] = g
+			nhs[hid] = wh
+			if String(w.get("hero", "")) == "" and classes.size() > 0 and class_index(cid) == int(w.get("cls", 0)):
+				w["hero"] = hid
+		d["heroes"] = nhs
+		d["world"] = w
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		if f:
+			f.store_var(d)
+	hd["list"] = l
+	hd["v"] = 2
+	var hf := FileAccess.open(HEROES, FileAccess.WRITE)
+	if hf:
+		hf.store_var(hd)
+
+func delete_world(slot: String) -> void:
+	if slot == world_slot:
+		leave_world()
+	DirAccess.remove_absolute(_world_path(slot))
+
+## поменять настройку текущего мира в его файле. Пишется отдельно от героя: в тестовом режиме герой не сохраняется, а мир — должен
+func set_world_opt(key: String, v: Variant) -> void:
+	if world_slot == "":
+		return
+	var w: Dictionary = sv.get("world", {})
+	var o: Dictionary = w.get("opts", {})
+	o[key] = v
+	w["opts"] = o
+	sv["world"] = w
+	var d := _read(_world_path(world_slot))
+	if d.is_empty():
+		return
+	var dw: Dictionary = d.get("world", {})
+	var dop: Dictionary = dw.get("opts", {})
+	dop[key] = v
+	dw["opts"] = dop
+	d["world"] = dw
+	var f := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
+	if f:
+		f.store_var(d)
+
+## настройки мира поверх config/world.tres (копия: сам файл не меняется)
+func apply_world_opts(base: WorldDef) -> WorldDef:
+	if base == null or world_slot == "":
+		return base
+	var w: Dictionary = sv.get("world", {})
+	var o: Dictionary = w.get("opts", {})
+	var wd := base.duplicate() as WorldDef
+	wd.world_seed = int(w.get("seed", 1))
+	# мир без записанного размера создан, когда размер был один — 320; иначе новый размер в world.tres переделал бы его
+	wd.size_cells = int(o.get("size", 320))
+	if o.has("mob_density"):
+		wd.mob_density = float(o["mob_density"])
+	if o.has("mountains"):
+		wd.mountains = bool(o["mountains"])
+	if o.has("cliffs"):
+		wd.cliffs = bool(o["cliffs"])
+	if o.has("sky_islands"):
+		wd.sky_islands = int(o["sky_islands"])
+	return wd
+
+func reset_progress() -> void:
+	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "gfx": sv.get("gfx", {})}
+	sv = default_save()
+	sv.merge(keep, true)
+	save_game()
+
+func apply_settings() -> void:
+	if DisplayServer.get_name() != "headless":
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(sv.get("full", false)) else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
+			DisplayServer.window_set_mode(want)
+
+func is_cleared(loc_id: String) -> bool:
+	return (sv["cleared"] as Dictionary).has(loc_id)
+
+func mark_cleared(loc_id: String) -> void:
+	if loc_id != "":
+		(sv["cleared"] as Dictionary)[loc_id] = true
+		save_game()
+
+func has_perk(id: String) -> bool:
+	return (sv["perks"] as Dictionary).has(id)
+
+func owned_perks() -> Array[PerkDef]:
+	var out: Array[PerkDef] = []
+	if not cfg.perks_enabled:
+		return out   # улучшения временно выключены (game_config → perks_enabled)
+	for id: String in (sv["perks"] as Dictionary).keys():
+		if perk_defs.has(id):
+			out.append(perk_defs[id])
+	return out
+
+# купить постоянное улучшение; возвращает текст для игрока
+func buy_perk(p: PerkDef) -> String:
+	if p == null:
+		return ""
+	if not perk_defs.has(p.id):
+		perk_defs[p.id] = p
+	if has_perk(p.id):
+		return "Уже куплено: %s." % p.title
+	if int(sv["gold"]) < p.price:
+		return "Не хватает золота: нужно %d." % p.price
+	sv["gold"] = int(sv["gold"]) - p.price
+	(sv["perks"] as Dictionary)[p.id] = true
+	save_game()
+	return "Куплено: %s — %s." % [p.title, p.description]
+
+func start_run(loc: Dictionary, cls: int, room := "") -> void:
+	test_room = room   # F6 на комнате-заготовке: этаж начинается с неё
+	run_loc = loc.duplicate(true)
+	run_cls = cls
+	go(SCENE_DUNGEON)
+
+## надмир (config/world.tres): деревня, таверна, входы в пещеры; герой класса cls — постоянный
+func start_world(cls: int) -> void:
+	var first := String(biomes.keys()[0]) if not biomes.is_empty() else "crypt"
+	start_run({"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}, cls)
+
+func world_enabled() -> bool:
+	return world != null and world.enabled
+
+func go(scene: String) -> void:
+	Gfx.release()
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if scene == SCENE_DUNGEON:
+		Loading.begin("world %d" % (world.size_cells if world != null else 0))   # чёрный экран — сразу по нажатию
+		Loading.step("scene")
+		var ps := Loading.fetch(scene) as PackedScene
+		if ps != null:
+			get_tree().change_scene_to_packed(ps)
+			Loading.step("hero")
+			return
+	get_tree().change_scene_to_file(scene)

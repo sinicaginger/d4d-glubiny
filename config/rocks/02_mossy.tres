@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="RockDef" format=3 uid="uid://0ovy7fa8qd8w"]
+
+[ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мшистая груда"
+pieces = Vector2i(2, 4)
+moss = 0.7
+moss_depth = 2

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3 uid="uid://b5sm7jh1173r2"]
+
+[ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="1_oqdfc"]
+[ext_resource type="Resource" path="res://config/skills/mage.tres" id="9_tree"]
+
+[resource]
+script = ExtResource("1_oqdfc")
+id = "mage"
+title = "Маг"
+description = "Посох льда и жезл искр. +30 маны и быстрый её реген, но меньше здоровья."
+icon_sprite = "staff"
+skill_tree = ExtResource("9_tree")
+start_weapons = Array[String](["Посох льда", "Жезл искр"])
+hp_bonus = -6.0
+mana_bonus = 30.0
+mana_regen_bonus = 1.0

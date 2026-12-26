@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Resource" path="res://config/cliffs/04_slate.tres" id="cl"]
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enabled = false
+id = "wilds"
+title = "Дикие края"
+grass_color = Color(0.34833437, 0.5782466, 0.23222584, 1)
+cliff_color = Color(0.55, 0.4, 0.24, 1)
+base_height = 1.0
+hill_height = 11.0
+terrace = 1.5
+boulder_chance = 0.003
+flowers = 0.035
+grass_tufts = 0.08
+tree_chance = 0.0
+fog_tint = Color(0.85, 0.7, 1.05, 1)
+fog_density_mul = 1.6
+sky_tint = Color(0.75, 0.65, 0.95, 1)
+light_tint = Color(0.92, 0.85, 1, 1)
+light_mul = 0.75
+cliff_look = ExtResource("cl")

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dvdlwgrjwyje7"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_jgc0s"]
+
+[resource]
+script = ExtResource("1_jgc0s")
+id = "skeleton"
+title = "Скелет"
+hp = 16.0
+damage = 6.0
+speed = 2.3
+reach = 1.9
+windup = 0.6
+xp = 10
+gold = 6
+ai = "melee"
+tame_help = 0
+tame_power = 0.25
+tame_fight = 0.4

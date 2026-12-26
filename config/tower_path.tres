@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="TowerPathDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tower_path_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+first_far = 170.0

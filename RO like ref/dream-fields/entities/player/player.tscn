@@ -1,0 +1,159 @@
+[gd_scene format=3 uid="uid://b86o8udb4bvi"]
+
+[ext_resource type="Script" uid="uid://d05gruls6wlif" path="res://entities/player/player.gd" id="1_symyc"]
+[ext_resource type="Texture2D" uid="uid://hq1r0rqtopci" path="res://icon.svg" id="2_abrql"]
+[ext_resource type="Texture2D" uid="uid://cdkolpr6eipbd" path="res://entities/mobs/test_sprites/test_sprite_2.png" id="2_sglur"]
+[ext_resource type="Texture2D" uid="uid://cnwkkq4144e4g" path="res://fx/light.png" id="3_bls4j"]
+[ext_resource type="Texture2D" uid="uid://jyigb1xy0ipy" path="res://entities/player/test_sprites/player_animations_sheet.png" id="5_8fjmc"]
+[ext_resource type="Texture2D" uid="uid://bxeixj2oq64lv" path="res://entities/player/test_sprites/player_animations_sheet_LARGE.png" id="5_qiwj3"]
+[ext_resource type="Script" uid="uid://cnv5wwdcw1nso" path="res://entities/player/player_sprites.gd" id="6_qiwj3"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_o6csg"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_o6csg"]
+size = Vector3(1, 1.96, 1)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_26q78"]
+atlas = ExtResource("5_qiwj3")
+region = Rect2(0, 0, 288, 336)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_7thud"]
+atlas = ExtResource("5_qiwj3")
+region = Rect2(288, 0, 288, 336)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_a1qjk"]
+atlas = ExtResource("5_qiwj3")
+region = Rect2(576, 0, 288, 336)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_j3ovn"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_26q78")
+}],
+"loop": 1,
+"name": &"idle_down",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_7thud")
+}],
+"loop": 1,
+"name": &"idle_right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_a1qjk")
+}],
+"loop": 1,
+"name": &"idle_up",
+"speed": 5.0
+}]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qiwj3"]
+atlas = ExtResource("5_8fjmc")
+region = Rect2(0, 0, 96, 112)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_bectd"]
+atlas = ExtResource("5_8fjmc")
+region = Rect2(96, 0, 96, 112)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wvtmh"]
+atlas = ExtResource("5_8fjmc")
+region = Rect2(192, 0, 96, 112)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_o6csg"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qiwj3")
+}],
+"loop": 1,
+"name": &"idle_down",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_bectd")
+}],
+"loop": 1,
+"name": &"idle_right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wvtmh")
+}],
+"loop": 1,
+"name": &"idle_up",
+"speed": 5.0
+}]
+
+[node name="Player" type="CharacterBody3D" unique_id=1558855973 groups=["player"]]
+script = ExtResource("1_symyc")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1003821786]
+shape = SubResource("CapsuleShape3D_o6csg")
+
+[node name="Sprite3D" type="Sprite3D" parent="." unique_id=177808548]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 0.1731019, -0.69428134, -0.120903015)
+visible = false
+offset = Vector2(-2.77, 19.52)
+pixel_size = 0.011
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("2_sglur")
+
+[node name="Shadow" type="Sprite3D" parent="." unique_id=183531792]
+transform = Transform3D(2, 0, 0, 0, -8.742278e-08, -2, 0, 2, -8.742278e-08, 0, -0.9316023, 0)
+modulate = Color(0, 0, 0, 0.8117647)
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("3_bls4j")
+
+[node name="Sprite3D4" type="Sprite3D" parent="." unique_id=112357245]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.020568073, 0)
+visible = false
+billboard = 1
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("2_abrql")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=367783525]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2749481, 0, 0)
+visible = false
+mesh = SubResource("BoxMesh_o6csg")
+
+[node name="AnimatedSprite3D3" type="AnimatedSprite3D" parent="." unique_id=1754814895]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.03945923, -0.5402715, 0.04783225)
+offset = Vector2(0, 80)
+pixel_size = 0.008
+billboard = 1
+alpha_cut = 1
+alpha_antialiasing_mode = 2
+texture_filter = 0
+sprite_frames = SubResource("SpriteFrames_j3ovn")
+animation = &"idle_down"
+script = ExtResource("6_qiwj3")
+
+[node name="AnimatedSprite3D" type="AnimatedSprite3D" parent="." unique_id=64930280]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.031, -0.787, 0)
+visible = false
+offset = Vector2(0, 29.49)
+pixel_size = 0.025
+billboard = 1
+alpha_cut = 1
+alpha_scissor_threshold = 0.848
+alpha_antialiasing_mode = 2
+alpha_antialiasing_edge = 0.11
+texture_filter = 2
+sprite_frames = SubResource("SpriteFrames_o6csg")
+animation = &"idle_down"
+script = ExtResource("6_qiwj3")

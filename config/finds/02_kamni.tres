@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Поющие камни"
+kind = 1
+count = 4
+color = Color(1, 0.8, 0.35, 1)
+steps = 3
+leg = 4
+time_limit = 14.0
+xp = 15
+notes = Array[String](["{side} стоят камни кругом. Если прислушаться, они гудят.", "{side} кто-то поёт одну ноту. Людей там нет."])

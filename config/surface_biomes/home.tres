@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3 uid="uid://ccnna1g2gq43m"]
+
+[ext_resource type="Resource" path="res://config/cliffs/08_moss_granite.tres" id="cl"]
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
+[ext_resource type="Texture2D" uid="uid://c8wj3x8y54ch1" path="res://sprites/ground/rock_n.png" id="1_dr85b"]
+[ext_resource type="Texture2D" uid="uid://cne3fw6cbwwts" path="res://sprites/real/bark.png" id="1_oklcj"]
+[ext_resource type="Script" uid="uid://xms23wepuymu" path="res://scripts/config/tree_def.gd" id="2"]
+[ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="3"]
+[ext_resource type="Resource" uid="uid://djp7t258wi6dn" path="res://config/rocks/06_homerock.tres" id="r0"]
+[ext_resource type="Resource" uid="uid://brqaof4or1vv" path="res://config/trees/08_home_tree.tres" id="t0"]
+
+[resource]
+script = ExtResource("1")
+id = "home"
+title = "Поля грёз"
+beach_color = Color(1, 0.7126534, 0.2117647, 1)
+air = 0.6
+air_color = Color(1, 1, 1, 0.9019608)
+air_size = 0.025
+air_fall = 1.1
+air_wind = 2.5
+hill_height = 7.0
+terrace = 3.0
+max_step = 7.0
+field_mobs = Array[String](["slime"])
+trees = Array[ExtResource("2")]([ExtResource("t0")])
+rocks = Array[ExtResource("3")]([ExtResource("r0")])
+cliff_tex = ExtResource("1_oklcj")
+cliff_normal = ExtResource("1_dr85b")
+cliff_size = 5.0
+cliff_turn = 1.0
+cliff_look = ExtResource("cl")

@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/shadow.png" id="sh"]
+[ext_resource type="Texture2D" path="res://sprites/crate.png" id="tex"]
+
+[sub_resource type="BoxShape3D" id="shape"]
+size = Vector3(0.8, 0.8, 0.8)
+
+[node name="Crate" type="StaticBody3D"]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+shape = SubResource("shape")
+
+[node name="Sprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5000, 0)
+pixel_size = 0.03125
+billboard = 2
+shaded = true
+alpha_cut = 1
+texture_filter = 0
+texture = ExtResource("tex")
+
+[node name="Shadow" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, 0)
+modulate = Color(1, 1, 1, 0.75)
+pixel_size = 0.06250
+shaded = false
+texture_filter = 0
+render_priority = -1
+texture = ExtResource("sh")
+

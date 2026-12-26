@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://dbrhves70lhp3"]
+
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
+
+[resource]
+script = ExtResource("1_room")
+id = "lava_lake"
+title = "Огненное озеро"
+what_inside = "Лавовое озеро: лава глубиной 0.8 м с островками, посередине островок с хорошим сундуком."
+weight = 0.7
+min_floor = 2
+max_per_floor = 1
+enemy_mult = 0.8

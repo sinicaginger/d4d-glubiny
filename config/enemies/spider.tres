@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://ka8jnkxxtpnx"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_5bwly"]
+
+[resource]
+script = ExtResource("1_5bwly")
+id = "spider"
+title = "Паук"
+hp = 7.0
+damage = 4.0
+speed = 3.9
+reach = 1.4
+windup = 0.35
+xp = 4
+ai = "leaper"
+climb = 2.5
+opens_doors = false
+tame_help = 3
+tame_power = 0.3
+tame_fight = 0.3
+tame_element = 3

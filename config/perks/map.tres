@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/perk_def.gd" id="1_bndr8"]
+
+[resource]
+script = ExtResource("1_bndr8")
+id = "map"
+title = "Видение"
+description = "карта этажа видна сразу"
+price = 160
+reveal_map = true

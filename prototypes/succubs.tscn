@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://dr4l1a0ee3b4b"]
+
+[ext_resource type="Script" uid="uid://dtyujc7bpjjav" path="res://prototypes/succubs.gd" id="1_3k73v"]
+[ext_resource type="Texture2D" uid="uid://c1uvcqnnk4tsc" path="res://prototypes/test_slime.png" id="2_kgskj"]
+[ext_resource type="Texture2D" uid="uid://bcju5yq01elej" path="res://prototypes/bat.png" id="3_dwesv"]
+
+[node name="Node3D" type="Node3D" unique_id=996080884]
+script = ExtResource("1_3k73v")
+grunt_sprite = ExtResource("2_kgskj")
+grunt_pixel_size = 0.06
+bat_sprite = ExtResource("3_dwesv")
+bat_offset = Vector3(0, 0.42, 0)

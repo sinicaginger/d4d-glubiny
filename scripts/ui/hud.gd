@@ -1,0 +1,500 @@
+extends Control
+## HUD ПОДЗЕМЕЛЬЯ (scenes/ui/hud.tscn): полоски, надписи, прицел.
+## Подземелье каждый кадр вызывает update_*; внешний вид полосок — в теме или прямо у узлов
+## (ProgressBar → Theme Overrides → Styles: fill/background; можно поставить StyleBoxTexture со своей картинкой).
+
+## Деления на полоске опыта (%Xp), как в WoW: xp_ticks — включить, xp_segments — на сколько частей.
+## Полоску можно перетащить в hud.tscn куда угодно (например вниз на всю ширину) — деления подстроятся.
+@export var xp_ticks := false
+@export_range(2, 40, 1) var xp_segments := 20
+
+## белая рамка поверх полосок здоровья, сил и маны — как у опыта (рамка берётся из темы: ProgressBar → background)
+@export var bar_outline := true
+
+# Стекло портрета размывает то, что под ним. Без этого узла движок каждый кадр копирует и размывает ради него весь экран,
+# с ним — только угол вокруг портрета. Портрет — единственное стекло в этом слое
+func _glass_copy() -> void:
+	var box := $PortraitBox as Control
+	var bc := BackBufferCopy.new()
+	bc.name = "PortraitBack"
+	bc.copy_mode = BackBufferCopy.COPY_MODE_RECT
+	add_child(bc)
+	move_child(bc, box.get_index())
+	var fit := func() -> void: bc.rect = box.get_rect().grow(32.0)
+	box.item_rect_changed.connect(fit)
+	fit.call()
+
+func _ready() -> void:
+	_glass_copy()
+	if bar_outline:
+		for bar: ProgressBar in [%Health, %Stamina, %Mana, %Xp]:
+			var bg := bar.get_theme_stylebox("background") as StyleBoxFlat
+			if bg == null:
+				continue
+			var ol := bg.duplicate() as StyleBoxFlat
+			ol.draw_center = false
+			var p := Panel.new()
+			p.name = "Outline"
+			p.set_anchors_preset(Control.PRESET_FULL_RECT)
+			p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p.add_theme_stylebox_override("panel", ol)
+			p.set_meta("no_glass", true)
+			bar.add_child(p)
+	if not xp_ticks:
+		return
+	var ticks := Control.new()
+	ticks.name = "XpTicks"
+	ticks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ticks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticks.draw.connect(func() -> void:
+		if xp_segments < 2:
+			return
+		var w := ticks.size.x
+		for i in range(1, xp_segments):
+			var x := roundf(w * float(i) / float(xp_segments))
+			ticks.draw_line(Vector2(x, 1), Vector2(x, ticks.size.y - 1), Color(0, 0, 0, 0.55), 1.0))
+	ticks.resized.connect(ticks.queue_redraw)
+	%Xp.add_child(ticks)
+
+func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool) -> void:
+	%Health.max_value = max_hp
+	%Health.value = hp
+	%HealthText.text = "Здоровье %d / %d" % [int(ceil(hp)), int(max_hp)]
+	%Stamina.max_value = max_stamina
+	%Stamina.value = stamina
+	%Stamina.modulate = Color(0.6, 0.55, 0.5) if tired else Color.WHITE
+	%Mana.max_value = max_mana
+	%Mana.value = mana
+	%Xp.value = xp_ratio * 100.0
+
+func set_info(text: String) -> void:
+	%Info.text = text
+
+func set_weapon(text: String, col: Color, blocking: bool) -> void:
+	%Weapon.text = text
+	%Weapon.add_theme_color_override("font_color", col)
+	%Block.visible = blocking
+
+func set_interact(text: String) -> void:
+	%Interact.text = text
+	%Interact.visible = text != ""
+
+## ЛОГ слева внизу (узел %Log, VBoxContainer): видно log_lines строк, новая — снизу.
+## Чем выше строка, тем прозрачнее; самая верхняя исчезает, когда приходит новая.
+## Строка ещё и гаснет сама через log_time секунд (0 — не гаснет). Шрифт/цвет — тема, вариант SmallLabel.
+var log_lines := 5
+var log_time := 8.0
+## подложка строки лога (альфа 0 — без подложки)
+var log_bg := Color(0, 0, 0, 0)
+var _log_age: Array[float] = []
+
+func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null:
+		return
+	# merge_key: строка с тем же ключом, если она последняя, заменяется (золото не спамит лог)
+	if merge_key != "" and box.get_child_count() > 0:
+		var last := box.get_child(box.get_child_count() - 1) as Label
+		if last != null and String(last.get_meta("mk", "")) == merge_key:
+			last.text = text
+			last.add_theme_color_override("font_color", col)
+			_log_age[_log_age.size() - 1] = 0.0
+			_log_fade()
+			return
+	for line in text.split("\n", false):
+		_log_hist.append([line, col])
+		if _log_hist.size() > log_history:
+			_log_hist.pop_front()
+		if _log_full != null and _log_full.visible:
+			_log_full_add(line, col)
+		var l := Label.new()
+		l.theme_type_variation = &"SmallLabel"
+		l.text = line
+		l.set_meta("mk", merge_key)
+		l.add_theme_color_override("font_color", col)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		l.add_theme_constant_override("shadow_offset_x", 1)
+		l.add_theme_constant_override("shadow_offset_y", 1)
+		# тёмная подложка под строкой, чтобы текст читался поверх рук и светлого пола
+		if log_bg.a > 0.0:
+			var bg := StyleBoxFlat.new()
+			bg.bg_color = log_bg
+			bg.content_margin_left = 6
+			bg.content_margin_right = 6
+			bg.content_margin_top = 1
+			bg.content_margin_bottom = 1
+			l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			l.add_theme_stylebox_override("normal", bg)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS   # длинная строка не залезает под хотбар (вся — в логе по Y)
+		l.custom_minimum_size.x = 1.0
+		box.add_child(l)
+		_log_age.append(0.0)
+	while box.get_child_count() > log_lines:
+		var old := box.get_child(0)
+		box.remove_child(old)
+		old.queue_free()
+		_log_age.pop_front()
+	_log_fade()
+
+## ВЕСЬ ЛОГ (клавиша Y): окно на месте лога, выше; колесо мыши над ним листает назад. Хранится log_history строк.
+@export_range(20, 1000, 10) var log_history := 300
+@export_range(0.2, 0.9, 0.05) var log_full_height := 0.5   ## высота окна — доля экрана
+var _log_hist: Array = []
+var _log_full: PanelContainer = null
+var _log_full_box: VBoxContainer = null
+
+func log_full_open() -> bool:
+	return _log_full != null and _log_full.visible
+
+func toggle_log_full() -> bool:
+	if _log_full == null:
+		_log_full = PanelContainer.new()
+		_log_full.name = "LogFull"
+		_log_full.visible = false
+		_log_full.mouse_filter = Control.MOUSE_FILTER_STOP
+		var sc := ScrollContainer.new()
+		sc.name = "Scroll"
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_log_full.add_child(sc)
+		_log_full_box = VBoxContainer.new()
+		_log_full_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_log_full_box.add_theme_constant_override("separation", 2)
+		sc.add_child(_log_full_box)
+		var t := Label.new()
+		t.theme_type_variation = &"SmallLabel"
+		t.text = "Лог  ·  колесо мыши — листать  ·  Y — закрыть"
+		t.modulate = Color(1, 1, 1, 0.6)
+		_log_full_box.add_child(t)
+		add_child(_log_full)
+	var lg := get_node_or_null("%Log") as Control
+	_log_full.visible = not _log_full.visible
+	if _log_full.visible:
+		while _log_full_box.get_child_count() > 1:
+			var c := _log_full_box.get_child(1)
+			_log_full_box.remove_child(c)
+			c.queue_free()
+		for e: Array in _log_hist:
+			_log_full_add(String(e[0]), e[1])
+		# там же, где лог, только выше
+		var r := lg.get_global_rect() if lg != null else Rect2(18, size.y - 150, 480, 134)
+		var h := size.y * log_full_height - 24.0
+		var w := r.size.x + 12.0   # ширина — как у лога (он уже обходит хотбар)
+		(_log_full.get_node("Scroll") as Control).custom_minimum_size = Vector2(0, h)
+		_log_full.size = Vector2(w, 0)
+		_log_full.position = Vector2(r.position.x - 6, 0)
+		_log_full.set_meta("bottom", minf(r.end.y, size.y - 8.0))
+		_scroll_end.call_deferred()
+	if lg != null:
+		lg.visible = not _log_full.visible
+	return _log_full.visible
+
+func _scroll_end() -> void:
+	var sc := _log_full.get_node("Scroll") as ScrollContainer
+	await get_tree().process_frame
+	_log_full.position.y = float(_log_full.get_meta("bottom", size.y)) - _log_full.size.y   # низ — там же, где был лог
+	sc.scroll_vertical = int(sc.get_v_scroll_bar().max_value)
+
+func _log_full_add(line: String, col: Color) -> void:
+	var l := Label.new()
+	l.theme_type_variation = &"SmallLabel"
+	l.text = line
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	_log_full_box.add_child(l)
+
+## лог не залезает под хотбар: правый край — левее хотбара; если места мало — лог поднимается над ним
+var _log_r0 := -1.0
+var _log_b0 := 0.0
+var _log_h0 := 0.0
+func log_avoid(hot: Rect2) -> void:
+	var lg := get_node_or_null("%Log") as Control
+	if lg == null:
+		return
+	if _log_r0 < 0.0:
+		_log_r0 = lg.offset_right
+		_log_b0 = lg.offset_bottom
+		_log_h0 = lg.offset_bottom - lg.offset_top
+	if hot.size.x <= 0.0:
+		lg.offset_right = _log_r0
+		lg.offset_bottom = _log_b0
+		lg.offset_top = _log_b0 - _log_h0
+		return
+	var room := hot.position.x - 16.0 - lg.offset_left
+	if room >= 260.0:
+		lg.offset_right = minf(_log_r0, lg.offset_left + room)
+		lg.offset_bottom = _log_b0
+	else:
+		lg.offset_right = _log_r0
+		lg.offset_bottom = minf(_log_b0, hot.position.y - size.y - 8.0)
+	lg.offset_top = lg.offset_bottom - _log_h0
+
+func clear_log() -> void:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null:
+		return
+	for ch in box.get_children():
+		box.remove_child(ch)
+		ch.queue_free()
+	_log_age.clear()
+
+func _log_fade() -> void:
+	var box := get_node_or_null("%Log") as VBoxContainer
+	if box == null:
+		return
+	var n := box.get_child_count()
+	for i in n:
+		var from_bottom := n - 1 - i
+		var a := 1.0 - float(from_bottom) / float(maxi(1, log_lines)) * 0.85   # снизу 1.0, сверху ~0.3
+		if log_time > 0.0 and i < _log_age.size():
+			a *= clampf((log_time - _log_age[i]) / 1.0, 0.0, 1.0)            # последняя секунда — гаснет
+		(box.get_child(i) as CanvasItem).modulate.a = a
+
+func _process(delta: float) -> void:
+	if _log_age.is_empty():
+		return
+	for i in _log_age.size():
+		_log_age[i] += delta
+	_log_fade()
+
+## задания надмира справа вверху, под картой (узел %Quests в hud.tscn; если его нет — создаётся)
+func set_quests(text: String) -> void:
+	var l := get_node_or_null("%Quests") as Label
+	if l == null:
+		l = Label.new()
+		l.name = "Quests"
+		l.theme_type_variation = &"SmallLabel"
+		l.anchor_left = 1.0
+		l.anchor_right = 1.0
+		l.offset_left = -430.0
+		l.offset_right = -16.0
+		l.offset_top = 196.0
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(l)
+		l.unique_name_in_owner = true
+		l.owner = self
+	l.text = text
+	l.visible = text != ""
+
+## Список заданий справа под картой: «Задания», тонкая полоса, затем разделы — заголовок (глава цепочки, «Охота»…)
+## и пункты под ним. sections — [{title, lines: [{text, state}]}]; state: 0 сделано, 1 текущий шаг, 2 впереди, 3 обычный, 4 готово
+@export var quest_done_color := Color(1.0, 0.84, 0.3)   ## готовое задание (пора сдавать) в списке справа
+var QUEST_COLS := [Color(0.62, 0.62, 0.6, 0.8), Color(1.0, 0.97, 0.88), Color(0.75, 0.73, 0.7, 0.55), Color(0.9, 0.88, 0.82), Color(0.7, 1.0, 0.7)]
+var _qbox: VBoxContainer = null
+func set_quest_list(sections: Array) -> void:
+	var old := get_node_or_null("%Quests")
+	if old != null:
+		old.visible = false
+	if _qbox == null:
+		_qbox = VBoxContainer.new()
+		_qbox.name = "QuestList"
+		_qbox.anchor_left = 1.0
+		_qbox.anchor_right = 1.0
+		_qbox.offset_left = -430.0
+		_qbox.offset_right = -16.0
+		_qbox.offset_top = 196.0
+		_qbox.add_theme_constant_override("separation", 0)
+		_qbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_qbox)
+	for c in _qbox.get_children():
+		c.queue_free()
+	_qbox.visible = not sections.is_empty()
+	if sections.is_empty():
+		return
+	_qbox.add_child(_ql("Задания", Color(1, 1, 1), "", 0))
+	var line := ColorRect.new()
+	line.color = Color(1, 1, 1, 0.55)
+	line.custom_minimum_size = Vector2(220, 1)
+	line.size_flags_horizontal = Control.SIZE_SHRINK_END
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qbox.add_child(line)
+	var shade := ColorRect.new()   # тень под полосой — видна и на белых облаках
+	shade.color = Color(0, 0, 0, 0.45)
+	shade.custom_minimum_size = Vector2(220, 1)
+	shade.size_flags_horizontal = Control.SIZE_SHRINK_END
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_qbox.add_child(shade)
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(0, 4)
+	_qbox.add_child(sp)
+	for si in sections.size():
+		var sec: Dictionary = sections[si]
+		if si > 0:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 6)
+			_qbox.add_child(gap)
+		_qbox.add_child(_ql(String(sec.get("title", "")), Color(1.0, 0.9, 0.65), "bold", 0))
+		for l: Dictionary in sec.get("lines", []):
+			var st := int(l.get("state", 3))
+			var t := String(l.get("text", ""))
+			if st == 0:
+				t = "✓ " + t
+			_qbox.add_child(_ql(t, quest_done_color if st == 4 else QUEST_COLS[clampi(st, 0, 4)], "small", st))
+
+func _ql(text: String, col: Color, kind: String, st: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	if kind == "small":
+		l.theme_type_variation = &"SmallLabel"
+		if st == 0 or st == 2:
+			l.add_theme_font_size_override("font_size", int(get_theme_font_size("font_size", &"SmallLabel") * 0.9))
+	elif kind == "bold":
+		var f := load("res://scenes/ui/fonts/CormorantGaramond-Bold.ttf") as Font
+		if f != null:
+			l.add_theme_font_override("font", f)
+	return l
+
+## Усталость и холод — тихая строка слева внизу над логом: [{text, hint, frac 0..1, col}]; пусто — плавно исчезает
+var _nbox: VBoxContainer = null
+var _ntw: Tween = null
+func set_needs(items: Array) -> void:
+	if _nbox == null:
+		_nbox = VBoxContainer.new()
+		_nbox.name = "Needs"
+		_nbox.anchor_top = 1.0
+		_nbox.anchor_bottom = 1.0
+		_nbox.offset_left = 18.0
+		_nbox.offset_right = 360.0
+		_nbox.offset_top = -230.0
+		_nbox.offset_bottom = -158.0
+		_nbox.alignment = BoxContainer.ALIGNMENT_END
+		_nbox.add_theme_constant_override("separation", 4)
+		_nbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_nbox.modulate.a = 0.0
+		add_child(_nbox)
+	if _ntw != null:
+		_ntw.kill()
+	_ntw = create_tween()
+	if items.is_empty():
+		_ntw.tween_property(_nbox, "modulate:a", 0.0, 1.2)
+		return
+	for c in _nbox.get_children():
+		c.queue_free()
+	for it: Dictionary in items:
+		var col: Color = it.get("col", Color.WHITE)
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 1)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := Label.new()
+		var hint := String(it.get("hint", ""))
+		l.text = String(it.get("text", "")) + (("  ·  " + hint) if hint != "" else "")
+		l.theme_type_variation = &"SmallLabel"
+		l.add_theme_color_override("font_color", col)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(l)
+		var bar := Control.new()   # тонкая полоска: сколько осталось тепла / сил
+		bar.custom_minimum_size = Vector2(120, 2)
+		bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fr := clampf(float(it.get("frac", 1.0)), 0.0, 1.0)
+		bar.draw.connect(func() -> void:
+			bar.draw_rect(Rect2(0, 0, 120, 2), Color(1, 1, 1, 0.18))
+			bar.draw_rect(Rect2(0, 0, 120.0 * fr, 2), Color(col, 0.85)))
+		row.add_child(bar)
+		_nbox.add_child(row)
+	_ntw.tween_property(_nbox, "modulate:a", 1.0, 0.8)
+
+## Время, биом и место — одна строка вверху экрана (узел создаётся сам). Пустые части пропускаются.
+## side: 0 — по центру, 1 — слева от мини-карты шириной map_w. Полоска босса при строке по центру съезжает ниже
+var _pl: Label = null
+var _boss_top := -1.0
+func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Color) -> void:
+	if _boss_top < 0.0:
+		_boss_top = %Boss.offset_top
+	var text := ""
+	for p in parts:
+		if p != "":
+			text += ("   ·   " if text != "" else "") + p
+	if _pl == null:
+		if text == "":
+			return
+		_pl = Label.new()
+		_pl.name = "Place"
+		_pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pl.anchor_right = 1.0
+		_pl.offset_top = 10.0
+		var f := load("res://scenes/ui/fonts/CormorantGaramond-Bold.ttf") as Font
+		if f != null and get_theme_default_font() != ThemeDB.fallback_font:
+			_pl.add_theme_font_override("font", f)
+		_pl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+		_pl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.35))
+		_pl.add_theme_constant_override("outline_size", 4)
+		add_child(_pl)
+	if _pl.text != text:
+		_pl.text = text
+	_pl.visible = text != ""
+	if not _pl.has_theme_font_size_override("font_size") or _pl.get_theme_font_size("font_size") != px:
+		_pl.add_theme_font_size_override("font_size", px)
+	if _pl.get_theme_color("font_color") != col:
+		_pl.add_theme_color_override("font_color", col)
+	_pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+	_pl.offset_right = 0.0 if side == 0 else -map_w - 34.0
+	var down := place_height()
+	%Boss.offset_bottom += _boss_top + down - %Boss.offset_top
+	%Boss.offset_top = _boss_top + down
+
+## сколько места сверху по центру заняла строка (0 — её там нет)
+func place_height() -> float:
+	return _pl.get_minimum_size().y if _pl != null and _pl.visible and _pl.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0
+
+func set_banner(text: String, alpha: float) -> void:
+	%Banner.text = text
+	%Banner.modulate.a = clampf(alpha, 0.0, 1.0)
+	%Banner.visible = alpha > 0.0 and text != ""
+
+func set_boss(name_: String, ratio: float, col: Color, show_: bool) -> void:
+	%Boss.visible = show_
+	if show_:
+		%BossName.text = name_
+		%BossBar.value = ratio * 100.0
+		%BossBar.self_modulate = col
+
+func set_effects(lines: Array) -> void:
+	var t := ""
+	for l in lines:
+		t += String(l) + "\n"
+	%Effects.text = t
+
+func set_play_visible(on: bool) -> void:
+	%Bars.visible = on
+	%Crosshair.visible = on
+	%Bottom.visible = on
+	if _pl != null and not on:
+		_pl.visible = false
+	var lg := get_node_or_null("%Log")
+	if lg != null:
+		lg.visible = on and not log_full_open()
+	if not on and log_full_open():
+		_log_full.hide()
+	if not on:
+		%Interact.visible = false
+		%Boss.visible = false
+
+## портрет героя в рамке слева вверху (как в старых данжн-кроулерах); узел %Portrait в hud.tscn
+func set_portrait(tex: Texture2D) -> void:
+	var pr := get_node_or_null("%Portrait") as TextureRect
+	if pr != null:
+		pr.texture = tex
+
+## портрет героя есть или нет (game_config hero_portrait); без него полоски стоят на его месте, у края экрана
+var _bars_x := -1.0
+func show_portrait(on: bool) -> void:
+	var box := $PortraitBox as Control
+	var bars := %Bars as Control
+	if _bars_x < 0.0:
+		_bars_x = bars.position.x
+	if box.visible == on:
+		return
+	box.visible = on
+	($PortraitBack as CanvasItem).visible = on   # нет стекла — незачем копировать экран под ним
+	bars.position.x = _bars_x if on else box.position.x

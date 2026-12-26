@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dvc3ergyypvhd"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_1vhn8"]
+
+[resource]
+script = ExtResource("1_1vhn8")
+id = "imp"
+title = "Бес"
+hp = 10.0
+damage = 5.0
+speed = 3.8
+reach = 1.5
+windup = 0.35
+xp = 9
+gold = 4
+ai = "swarm"
+skill = "blink"
+pack_size = Vector2i(2, 3)
+tame_help = 7
+tame_power = 0.25
+tame_fight = 0.35
+tame_element = 1

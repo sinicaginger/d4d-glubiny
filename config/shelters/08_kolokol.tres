@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Приют с колоколом"
+keeper = "Звонарь Тим"
+hello = "Раньше я звонил, когда кто-нибудь приходил. Потом стало не для кого."
+first = "Колокол, огонь и гость, всё в один день. Запомню его."
+notes = Array[String](["{side} бирюзовый флаг. Иногда оттуда доносится один удар колокола.", "{far} тихо звякнул колокол. Может, просто ветер."])
+color = Color(0.3, 0.8, 0.78, 1)
+wall = Color(0.58, 0.55, 0.48, 1)
+roof = Color(0.32, 0.38, 0.4, 1)
+cloth = Color(0.3, 0.5, 0.5, 1)
+mast = 17.0
+perk = "kolokol"

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="SkywayDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/skyway_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/ground/asphalt.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+road_tex = ExtResource("2")

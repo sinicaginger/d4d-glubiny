@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeatherDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weather_def.gd" id="1_w"]
+
+[resource]
+script = ExtResource("1_w")
+title = "Дождь"
+weight = 1.5
+minutes = Vector2(2, 5)
+announce = "Начинается дождь. На скалах скользко."
+sky_grey = 0.65
+sky_tint = Color(0.55, 0.6, 0.68, 1)
+cloud_tint = Color(0.62, 0.65, 0.72, 1)
+light_mul = 0.55
+fog_tint = Color(0.7, 0.75, 0.82, 1)
+fog_mul = 2.2
+rain = 0.7
+wind = 0.35
+climb_cost = 1.5
+climb_slip = 0.35

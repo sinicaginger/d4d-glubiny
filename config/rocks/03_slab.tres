@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RockDef" format=3 uid="uid://be05kcgpnipih"]
+
+[ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Слоистая плита"
+size = Vector2(2.5, 4)
+height_ratio = Vector2(0.3, 0.45)
+flat_top = 0.5
+layers = 0.5
+layer_step = 0.6
+moss = 0.2

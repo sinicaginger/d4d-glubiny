@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="QuestData" format=3 uid="uid://187mba8h3ptr"]
+
+[ext_resource type="Script" uid="uid://dv2w85b8kaala" path="res://data/quests/quest_data.gd" id="1_3tryv"]
+[ext_resource type="Script" uid="uid://cvtjfgjo453n4" path="res://data/items/item_data.gd" id="1_egqxu"]
+[ext_resource type="Resource" uid="uid://bj6noed38cnfw" path="res://data/items/health_potion_item.tres" id="2_wmba0"]
+[ext_resource type="Resource" uid="uid://d2i06xypx874g" path="res://data/items/test_item.tres" id="3_a1jen"]
+
+[resource]
+script = ExtResource("1_3tryv")
+id = "quest_00"
+quest_name = "Reduce slimes populaition1"
+quest_text = "Hey, brother
+You slept too long. . . And you finnaly awake! This makes me really happy!
+Bring me lots of some woods and slime."
+in_progress_text = "Let's see... There's not enough of items, brother!"
+completed_text = "Well done!"
+needed_items = Dictionary[ExtResource("1_egqxu"), int]({
+ExtResource("3_a1jen"): 2
+})
+item_reward = Dictionary[ExtResource("1_egqxu"), int]({
+ExtResource("2_wmba0"): 5
+})
+metadata/_custom_type_script = "uid://dv2w85b8kaala"

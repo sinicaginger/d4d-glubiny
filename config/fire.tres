@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="FireDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fire_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://sprites/fire/flame.png" id="2_flame"]
+[ext_resource type="Texture2D" path="res://sprites/fire/smoke.png" id="3_smoke"]
+
+[resource]
+script = ExtResource("1_def")
+fire_bright = 2.0
+smoke_height = 12.5
+smoke_dense_far = 0.13
+flame_tex = ExtResource("2_flame")
+smoke_tex = ExtResource("3_smoke")

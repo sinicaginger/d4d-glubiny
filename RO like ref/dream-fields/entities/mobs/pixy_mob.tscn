@@ -1,0 +1,45 @@
+[gd_scene format=3 uid="uid://xs0dgu58gp7y"]
+
+[ext_resource type="Script" uid="uid://da0htn8phkvtt" path="res://entities/mobs/mob.gd" id="1_47v2r"]
+[ext_resource type="Resource" uid="uid://d2i06xypx874g" path="res://data/items/test_item.tres" id="2_pusgv"]
+[ext_resource type="PackedScene" uid="uid://dw3yi6jc78pw8" path="res://world/drop_item.tscn" id="3_mmwxs"]
+[ext_resource type="Texture2D" uid="uid://hq1r0rqtopci" path="res://icon.svg" id="4_7uix6"]
+[ext_resource type="Texture2D" uid="uid://lrtlcdfkua3g" path="res://entities/mobs/test_sprites/test_sprite_4.png" id="5_47v2r"]
+[ext_resource type="Script" uid="uid://bjveu3pkclxfs" path="res://entities/mobs/sin_sprite.gd" id="6_pusgv"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_o6csg"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_pusgv"]
+radius = 1.7
+
+[node name="Mob" type="CharacterBody3D" unique_id=1558855973]
+script = ExtResource("1_47v2r")
+item_res = ExtResource("2_pusgv")
+drop_item_scene = ExtResource("3_mmwxs")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1003821786]
+shape = SubResource("CapsuleShape3D_o6csg")
+
+[node name="Sprite3D" type="Sprite3D" parent="." unique_id=177808548]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.36420035, 0)
+visible = false
+billboard = 1
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("4_7uix6")
+
+[node name="Sprite3D2" type="Sprite3D" parent="." unique_id=1472974116]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 0, -0.13128436, 0)
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("5_47v2r")
+script = ExtResource("6_pusgv")
+
+[node name="ClickArea3D" type="Area3D" parent="." unique_id=273783248 groups=["mob"]]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea3D" unique_id=1677466799]
+shape = SubResource("SphereShape3D_pusgv")

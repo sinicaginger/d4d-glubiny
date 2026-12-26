@@ -1,0 +1,146 @@
+@tool
+class_name EnemyDef
+extends Resource
+## Враг. Цифры — на первом этаже; дальше они растут (см. difficulty в game_config).
+
+@export var id := "rat"                          ## id, на который ссылаются биомы и уровни
+@export var title := "Пещерная крыса"            ## имя врага
+@export var hp := 6.0                            ## здоровье на первом уровне
+@export var damage := 3.0                        ## урон за удар на первом уровне
+@export var speed := 3.4                         ## скорость ходьбы, м/с
+@export var reach := 1.3                         ## дальность атаки (больше 5 — стреляет)
+@export var windup := 0.4                        ## замах перед ударом, с
+@export_range(0.0, 0.9, 0.05) var armor := 0.0   ## доля поглощённого урона
+@export var xp := 3                              ## опыт за победу
+@export var gold := 1                            ## золото за победу
+
+@export_group("Где встречается")
+## в каких биомах появляется сам, без правки биомов: crypt, shroom, flooded, forge, abyss, forest.
+## (Ещё враг попадает в биом, если его id есть в списке mobs у биома подземелья — config/biomes/*.tres;
+## на поверхности — в mobs земли, config/zones, или в группе «Враги» биома, config/surface_biomes.)
+@export var appears_in: Array[String] = []
+@export_range(1, 10) var appear_weight := 1     ## насколько часто среди врагов биома (2 — вдвое чаще)
+
+@export_group("Поведение")
+## как враг воюет:
+## melee — подходит и бьёт; swarm — стайный, окружает и кусает с флангов; ranged — держит дистанцию, стрейфит;
+## leaper — прыгает издалека; exploder — подкрадывается и взрывается; guard — щит спереди, бить сбоку/пинком;
+## charger — разбег; caster — колдует и призывает; ambusher — прячется (мимик, лежит в засаде)
+@export_enum("auto", "melee", "swarm", "ranged", "leaper", "exploder", "guard", "charger", "caster", "ambusher") var ai := "auto"
+@export var flying := false                      ## летает: не боится пропастей и высот
+@export_range(0.0, 10.0, 0.1) var climb := 0.65  ## на какую высоту запрыгивает (м). Пауки — 2.5
+@export_range(0.0, 1.0, 0.05) var poise := 0.0   ## устойчивость: 1 — удары не сбивают замах
+@export_range(0.5, 2.0, 0.05) var aggression := 1.0   ## как часто атакует (кулдаун делится на это)
+
+@export_range(1.0, 40.0, 0.5) var sight := 13.0      ## замечает героя на таком расстоянии (если видит его)
+@export_range(0.0, 1.0, 0.05) var dodge := 0.35      ## шанс отскочить от замаха героя (melee, swarm, leaper)
+@export_range(0.0, 0.9, 0.05) var flee_below := 0.0  ## при здоровье ниже этой доли убегает (0 — бьётся до конца)
+@export var erratic := false                         ## мечется зигзагом (летучие мыши)
+@export var opens_doors := true                      ## открывает двери, когда гонится
+@export var smashes_doors := false                   ## выбивает двери с размаху (огр, голем)
+
+@export_group("Выстрел")
+## для ai = ranged и caster: держат дистанцию и стреляют
+@export_range(2.0, 20.0, 0.5) var keep_distance := 8.0
+@export_range(1.0, 30.0, 0.5) var shot_speed := 10.0 ## скорость снаряда, м/с
+@export_range(1, 9) var shots := 1                   ## снарядов за выстрел (веером)
+@export_range(0.2, 3.0, 0.05) var shot_size := 0.8 ## размер снаряда
+@export var shot_color := Color(0.9, 0.8, 0.5)   ## цвет снаряда
+## arrow — стрела (её можно подобрать), burn — поджигает, poison — травит, slow — замедляет, homing — летит за героем
+@export_enum("none", "arrow", "burn", "poison", "slow", "homing") var shot_effect := "none"
+
+@export_group("Умение")
+## blink — телепорт к герою; summon — призыв; ring — кольцо снарядов вокруг; spray — веер снарядов в героя
+@export_enum("none", "blink", "summon", "ring", "spray") var skill := "none"
+@export var skill_cooldown := Vector2(3.0, 5.0)      ## от и до, секунд
+@export var summon_id := "skeleton"                  ## кого призывает (id врага)
+@export_range(1, 6) var summon_count := 2        ## сколько призывает за раз
+
+@export_group("Смерть")
+## explode — взрыв; spores — облако спор; split — делится на двух маленьких
+@export_enum("none", "explode", "spores", "split") var on_death := "none"
+
+@export_group("Встречи")
+## «цена» врага в бюджете комнаты: крыса 1, скелет 2, лучник 3, огр 6. Чем больше, тем меньше врагов рядом с ним
+@export_range(1, 12) var threat := 2
+## стая: сколько особей приходит вместе (1–1 — одиночка). Стая стоит threat × число особей
+@export var pack_size := Vector2i(1, 1)
+## на полях и полянах в одной стае не больше стольких (0 — сколько задано в world.tres и у поляны). Видно, когда мир построится заново
+@export_range(0, 12) var field_max := 0
+
+@export_group("Приручить")
+## Ослабел в бою — подойди и угости. Общие правила — config/creatures.tres → «Приручить врага»
+@export var tameable := true                     ## можно приручить (хозяев земель и теней — нельзя никогда)
+@export var tame_likes: Array[String] = ["meat"] ## любимое угощение (id из config/materials). Ягоды, цветы и грибы тоже возьмёт, но поймать момент труднее
+@export_enum("Нет", "Легче бежать", "Легче плыть", "Легче лезть", "Несёт часть груза", "Находит растения и тайники", "Светит", "Греет", "Освежает", "Лечит") var tame_help := 0   ## чем поможет в дороге
+@export_range(0.0, 1.0, 0.05) var tame_power := 0.25 ## сила помощи
+@export_range(0.0, 2.0, 0.05) var tame_fight := 0.35 ## удар рядом с тобой, доля от удара твоего оружия (0 — не дерётся)
+@export_enum("Обычный", "Огонь", "Лёд", "Яд", "Молния") var tame_element := 0
+@export_range(0.2, 1.5, 0.05) var tame_size := 0.8   ## рост друга от роста врага
+
+@export_group("Своё поведение (скрипт)")
+## Скрипт-«мозг» поверх встроенного ИИ: свои правила, когда идти, бить, убегать, звать подмогу.
+## Как сделать — в начале scripts/config/enemy_brain.gd. Пример — scripts/enemy_brains/hit_and_run.gd.
+@export var brain: EnemyBrain
+
+@export_group("Сцена")
+## Своя сцена врага (scenes/entities/enemies/<id>.tscn). Внутри нужен Sprite3D с именем Sprite
+## и (необязательно) Shadow. Пусто — общая сцена scenes/entities/enemy.tscn.
+@export var scene: PackedScene
+
+@export_group("3D-модель (кубики)")
+## объёмная модель из кубиков вместо картинки (если в game_config включено mob_models).
+## «Авто» — форма по id врага; «Нет» — картинка, как раньше; «Своя (из частей)» — монстр из model_parts ниже
+## (собирать удобно в scenes/mob_preview.tscn: там же кнопка заготовки, с которой начать)
+@export_enum("Нет (картинка)", "Авто", "Капля", "Зверь", "Человечек", "Паук/жук", "Летун", "Призрак", "Гриб", "Своя (из частей)") var model3d := 1
+## части своего монстра: коробки, шары и палки; у каждой роль (нога шагает, крыло машет…). Только для «Своя (из частей)»
+@export var model_parts: Array[MobPartDef] = []
+@export var model_auto_colors := true                 ## цвета взять с картинки врага (выкл — цвета ниже)
+@export var model_body := Color(0.5, 0.45, 0.4)       ## тело
+@export var model_belly := Color(0.7, 0.65, 0.6)      ## брюхо, ноги, светлые места
+@export var model_accent := Color(0.3, 0.25, 0.2)     ## рога, когти, пояс, пятна
+@export var model_eyes := Color(1.0, 0.85, 0.3)       ## глаза
+@export_range(0.0, 6.0, 0.05) var model_height := 0.0 ## рост модели, м (0 — как у картинки)
+@export_range(0.4, 2.5, 0.05) var model_bulk := 1.0   ## толщина тела
+@export_range(0.4, 2.5, 0.05) var model_head := 1.0   ## размер головы
+@export_range(0.3, 2.5, 0.05) var model_legs_len := 1.0   ## длина ног
+@export_range(0, 12) var model_legs := 0              ## сколько лап (0 — как у формы: зверь 4, паук 8)
+@export_enum("Нет", "Уши", "Рога") var model_horns := 0 ## уши или рога
+@export var model_tail := false                       ## хвост
+@export_range(0.0, 8.0, 0.1) var eyes_glow := 0.0       ## глаза светятся в темноте (части цвета «Глаза» у «Своя (из частей)»; 0 — нет)
+@export_range(6, 40) var model_voxels := 14           ## кубиков на рост (больше — мельче кубики, подробнее)
+
+@export_group("Графика")
+## Своя картинка врага (билборд). Пусто — нарисованный кодом спрайт.
+@export var texture: Texture2D
+@export_range(0.2, 6.0, 0.05) var height_m := 1.0   ## высота картинки в метрах (только для своей текстуры)
+@export_range(0.0, 3.0, 0.05) var hover_m := 0.0    ## висит над полом (летающие)
+@export var ghostly := false                         ## полупрозрачный, светится сам
+@export var light_color := Color(0, 0, 0, 0)         ## свой свет вокруг (прозрачный цвет — без света)
+
+func to_stats() -> Dictionary:
+	var st := {"hp": hp, "dmg": damage, "speed": speed, "reach": reach, "windup": windup, "xp": xp, "gold": gold, "name": title}
+	if armor > 0.0:
+		st["arm"] = armor
+	st["ai"] = ai
+	st["flying"] = flying
+	st["climb"] = climb
+	st["poise"] = poise
+	st["aggr"] = aggression
+	st["threat"] = threat
+	st["sight"] = sight
+	st["dodge"] = dodge
+	st["flee_below"] = flee_below
+	st["erratic"] = erratic
+	st["opens_doors"] = opens_doors
+	st["smashes_doors"] = smashes_doors
+	st["keep_d"] = keep_distance
+	st["shot"] = {"speed": shot_speed, "n": shots, "size": shot_size, "color": shot_color, "fx": shot_effect}
+	st["skill"] = skill
+	st["skill_cdr"] = skill_cooldown
+	st["summon_id"] = summon_id
+	st["summon_n"] = summon_count
+	st["on_death"] = on_death
+	st["ghostly"] = ghostly
+	st["light"] = light_color
+	return st

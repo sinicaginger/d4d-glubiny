@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3 uid="uid://di0es58wsipvo"]
+
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="1_room"]
+
+[resource]
+script = ExtResource("1_room")
+id = "grove"
+title = "Грибная роща"
+what_inside = "Грибная роща: светящиеся грибы (20% клеток), лужи, 2 спящих гриба-врага (просыпаются в 2.5 м)."
+weight = 0.6
+max_per_floor = 2

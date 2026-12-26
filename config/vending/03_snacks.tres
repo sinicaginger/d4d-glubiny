@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="VendingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/vending_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+shape = 1
+title = "Орешки"
+sign_text = "ЗАКУСКИ"
+small_text = ""
+body = Color(0.13, 0.36, 0.38, 1)
+sign_color = Color(0.12, 0.3, 0.32, 1)
+glow = Color(1, 0.93, 0.76, 1)
+price = 2
+heal = 0.1
+rest = 5.0
+take_text = "Солёные. Хрустят, как новые."

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://oimojwc68abv"]
+
+[ext_resource type="Texture2D" uid="uid://c8uuddglni6j2" path="res://ui/cursor_attack.png" id="1_kd1x3"]
+[ext_resource type="Script" uid="uid://cqhtej4yybnf4" path="res://ui/skill_tree/SkillData.gd" id="2_6j47g"]
+
+[resource]
+script = ExtResource("2_6j47g")
+id = "agi"
+skill_name = "Agility"
+icon = ExtResource("1_kd1x3")
+max_level = 99
+category = 2
+stat_type = "attack_speed"
+bonus_per_level = 0.1
+metadata/_custom_type_script = "uid://cqhtej4yybnf4"

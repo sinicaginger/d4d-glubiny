@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LocationDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/location_def.gd" id="1_ktkf1"]
+
+[resource]
+script = ExtResource("1_ktkf1")
+id = "shroom"
+title = "Грибные пещеры"
+description = "Ядовитые споры и кислотные лужи. Матка-грибница ждёт в глубине."
+biome = "shroom"
+tier = 1
+requires = Array[String](["crypt"])

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Бегущая стайка"
+kind = 7
+when = 1
+often = 0.7
+life = 40.0
+speed = 7.5
+count = Vector2i(6, 9)
+notes = Array[String](["Земля дрожит. Кто-то бежит!"])
+xp = 0
+materials = Array[String](["bilberry"])
+materials_count = Vector2i(2, 4)

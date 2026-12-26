@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Слизневый луг"
+often = 1.2
+to_level = 40
+mobs = Array[String](["slime", "shroom", "beetle"])
+group_size = Vector2i(2, 3)
+boss = "slime"
+boss_title = "Матушка Слизь"
+boss_scale = 2.8
+boss_hp = 7.0
+boss_dmg = 1.4

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3 uid="uid://dg8n3vneajo5u"]
+
+[ext_resource type="Texture2D" uid="uid://cpop6jt1ufuqj" path="res://sprites/port1.png" id="1_a1qeo"]
+[ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="1_kck1p"]
+[ext_resource type="Resource" uid="uid://bq4dfecyf4x1m" path="res://config/skills/rogue.tres" id="9_tree"]
+
+[resource]
+script = ExtResource("1_kck1p")
+id = "rogue"
+title = "Разбойник"
+description = "Кинжал и метательные ножи. +12% крита, +25% золота, нет щита."
+icon_sprite = "dagger"
+portrait = ExtResource("1_a1qeo")
+skill_tree = ExtResource("9_tree")
+start_weapons = Array[String](["Кинжал", "Метательные ножи"])
+shield_level = -1
+crit_bonus = 0.12
+gold_bonus = 0.25

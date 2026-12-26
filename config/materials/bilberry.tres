@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bilberry"
+title = "Черника"
+description = "Ягоды с кустика. Вкусно и полезно."
+icon_name = "orb"
+tint = Color(0.45, 0.35, 0.85, 1)
+value = 3
+quests = false
+plant = 2
+plant_color = Color(0.4, 0.3, 0.8, 1)
+plant_color2 = Color(0.22, 0.45, 0.2, 1)
+plant_size = 0.9
+plant_dots = 0.4
+plant_yield = Vector2i(2, 4)
+gather_count = 50
+gather_cluster = Vector2i(1, 3)
+gather_to = 0.55
+for_craft = true

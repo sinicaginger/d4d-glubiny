@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://67vr2g8qb1oa"]
+
+[ext_resource type="Texture2D" uid="uid://dkstw2vl8vlqo" path="res://ui/health_bar_empty.png" id="1_a0wnc"]
+[ext_resource type="Texture2D" uid="uid://bmgynwpfrwiu7" path="res://ui/health_bar_full.png" id="2_fib0m"]
+[ext_resource type="Script" uid="uid://ve1cu4qr0eo2" path="res://systems/mob_health_bar.gd" id="3_k6me3"]
+
+[node name="HealthBar" type="Control" unique_id=302546011]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 12.0
+offset_bottom = 12.0
+script = ExtResource("3_k6me3")
+
+[node name="TextureProgressBar" type="TextureProgressBar" parent="." unique_id=1721417515]
+texture_filter = 1
+layout_mode = 1
+offset_left = -39.0
+offset_top = 70.0
+offset_right = 57.0
+offset_bottom = 102.0
+texture_under = ExtResource("1_a0wnc")
+texture_progress = ExtResource("2_fib0m")

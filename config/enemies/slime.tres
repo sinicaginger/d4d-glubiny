@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://bdk23wsfvxjt3"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_5d464"]
+[ext_resource type="Script" uid="uid://bgk0hs8ti4eg5" path="res://scripts/config/mob_part_def.gd" id="1_iaxds"]
+
+[resource]
+script = ExtResource("1_5d464")
+id = "slime"
+title = "Слизень"
+hp = 18.0
+damage = 5.0
+speed = 1.5
+reach = 1.5
+windup = 0.7
+xp = 8
+gold = 4
+ai = "melee"
+opens_doors = false
+on_death = "split"
+field_max = 2
+model_height = 1.5
+model_bulk = 0.75
+model_head = 0.95
+model_legs_len = 0.3
+height_m = 1.25
+tame_help = 2
+tame_power = 0.3
+tame_fight = 0.25
+tame_element = 3

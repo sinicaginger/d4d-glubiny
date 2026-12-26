@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Крайний приют"
+keeper = "Нина"
+hello = "Дальше никто не ходит. Точнее, ходят, но оттуда мало кто заглядывает на обратном пути."
+first = "Пусть горит. Если кто-то идёт с той стороны, ему будет куда идти."
+notes = Array[String](["{side} на мачте лоскут красного флага. За ним как будто уже ничего.", "{far} одинокая мачта. Флаг на ней латали много раз."])
+color = Color(0.9, 0.25, 0.28, 1)
+wall = Color(0.45, 0.4, 0.38, 1)
+roof = Color(0.3, 0.2, 0.2, 1)
+cloth = Color(0.42, 0.25, 0.28, 1)
+mast = 18.0
+perk = "pripasy"

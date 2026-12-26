@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/surface_biomes/desert.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="b"]
+[ext_resource type="Texture2D" path="res://sprites/craft/cactus.png" id="p"]
+
+[resource]
+script = ExtResource("1")
+id = "cactus"
+title = "Опунция"
+description = "Колючий плод, внутри прохладный и сладкий."
+icon = ExtResource("p")
+value = 5
+quests = false
+gather_count = 40
+gather_cluster = Vector2i(1, 2)
+for_craft = true
+plant = 2
+plant_color = Color(0.9, 0.3, 0.42, 1)
+plant_color2 = Color(0.36, 0.55, 0.34, 1)
+plant_size = 0.9
+plant_dots = 0.3
+gather_biomes = Array[ExtResource("b")]([ExtResource("2")])

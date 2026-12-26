@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://cl1p61s74gnbo"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_orqin"]
+
+[resource]
+script = ExtResource("1_orqin")
+id = "fire_el"
+title = "Огненный дух"
+hp = 16.0
+damage = 7.0
+speed = 1.8
+reach = 10.0
+windup = 0.8
+xp = 12
+gold = 6
+ai = "ranged"
+flying = true
+shot_speed = 9.0
+shot_size = 1.2
+shot_color = Color(1, 0.5, 0.15, 1)
+shot_effect = "burn"
+threat = 3
+hover_m = 0.5
+light_color = Color(1, 0.5, 0.2, 1)
+tame_help = 7
+tame_power = 0.4
+tame_fight = 0.35
+tame_element = 1

@@ -1,0 +1,271 @@
+[gd_resource type="Resource" script_class="StoryDef" format=3 uid="uid://dht8uqix7p4lw"]
+
+[ext_resource type="Script" uid="uid://bmcjbxj50kv1k" path="res://scripts/config/story_def.gd" id="1"]
+[ext_resource type="Script" uid="uid://8vyn4uwgf6kh" path="res://scripts/config/story_step_def.gd" id="2"]
+[ext_resource type="Script" uid="uid://6255ku2ub18" path="res://scripts/config/story_npc_def.gd" id="3"]
+
+[sub_resource type="Resource" id="n_hunter"]
+script = ExtResource("3")
+hello = "Видишь, где небо серое? Там были Поля Грёз. Мы ходили туда за радостью, как за водой."
+hello_free = "Я смотрю на ферму, а над ней птицы. Птицы! Но серого ещё много."
+gives = Array[String](["free", "hunt"])
+asks_after = 3
+early = "Не торопись. Сначала узнай дороги, а дороги пусть узнают тебя. На почте всегда есть что отнести."
+
+[sub_resource type="Resource" id="n_herbalist"]
+script = ExtResource("3")
+role = "herbalist"
+hello = "Тем, кто вернулся из-под вышек, снятся провода. Я варю им отвар, чтобы снилась трава. Не ходи туда налегке."
+hello_free = "С фермы пришли двое. Один улыбнулся, глядя на фиалки. Нужно ещё."
+gives = Array[String](["gather"])
+comes_deliveries = 1
+comes_text = "{herbalist}: в деревне снова пахнет отваром."
+asks_after = 3
+early = "Пахнет дорогой. Хорошо пахнет, живым. Мне пока ничего не нужно, просто приятно, что кто-то ходит."
+
+[sub_resource type="Resource" id="n_miner"]
+script = ExtResource("3")
+role = "miner"
+hello = "Кристалл в руке тёплый, как хлеб. А они сделали из него кнут."
+hello_free = "Слышишь? Гул стал тише. Глубина опять поёт."
+gives = Array[String](["clear", "delve"])
+comes_towers = 1
+comes_text = "С фермы пришли люди. Среди них {miner}."
+
+[sub_resource type="Resource" id="n_smith"]
+script = ExtResource("3")
+role = "smith"
+hello = "Их железо холодное, без имени. Дай взгляну на твоё."
+
+[sub_resource type="Resource" id="n_merchant"]
+script = ExtResource("3")
+role = "merchant"
+hello = "Раньше сюда шли караваны. Теперь хожу я, и то огородами."
+hello_free = "На дороге снова встретился человек. Живой. Поздоровался!"
+comes_deliveries = 3
+comes_text = "По дороге пришёл человек с тюком. {merchant}: первый за много месяцев."
+
+[sub_resource type="Resource" id="n_keeper"]
+script = ExtResource("3")
+role = "keeper"
+hello = "Садись к огню. Пока он горит, их гул сюда не доходит."
+hello_free = "Сегодня в таверне пели. Впервые с тех пор."
+
+[sub_resource type="Resource" id="a01"]
+script = ExtResource("2")
+chapter = "Последнее солнце"
+title = "Дойти до деревни"
+text = "Над холмами солнце, в траве стрекочет. {hunter} знает дорогу."
+hint = "тут рядом"
+kind = 7
+target = "home"
+reward_xp = 10
+
+[sub_resource type="Resource" id="a02"]
+script = ExtResource("2")
+title = "Поговорить: {keeper}"
+text = "У огня всегда кто-то есть. {keeper} помнит всех, кто ходил по этим дорогам."
+says = Array[String](["Ещё одна живая душа! Грейся. С той стороны все приходят замёрзшие, даже летом.", "Раньше сюда по вечерам приходили из десяти деревень. Пели так, что утром болело горло. Теперь каждый сидит у себя и слушает, не загудит ли ближе.", "Люди не знают, жива ли родня за соседним холмом. Почтальон знал всех. Ушёл за холмы и не вернулся, и мы теперь как пальцы без ладони.", "Отнеси его ящик, {hero}. Там увидят, что по дорогам снова кто-то ходит, и сами выйдут за порог. А для тебя у огня всегда есть место."])
+target = "keeper"
+reward_xp = 10
+
+[sub_resource type="Resource" id="a03"]
+script = ExtResource("2")
+title = "Поговорить: {smith}"
+text = "{smith} смотрит на твои сапоги, потом на холмы, потом опять на сапоги."
+says = Array[String](["Железо у тебя сносное. А верёвки нет. Кто ж тебя так собирал?", "Почтальон ходил низом, где тропа. Долго, зато сухо. А напрямик одни обрывы, и туда никто не суётся. С верёвкой полдороги долой.", "Держи мою. Колышек сверху, крюк снизу, остальное сделают руки. Обрыв тут рядом, испытай, пока до деревни слышно, если что."])
+target = "smith"
+gives_rope = true
+reward_xp = 10
+
+[sub_resource type="Resource" id="a04"]
+script = ExtResource("2")
+title = "Испытать верёвку"
+text = "Верёвка тяжёлая и пахнет дымом. Обрыв {cliff}."
+hint = "обрыв {cliff}, на краю или под скалой"
+kind = 13
+reward_xp = 20
+
+[sub_resource type="Resource" id="s01"]
+script = ExtResource("2")
+title = "Отнести ящик почтальона"
+text = "Почтальон не дошёл, а ящик ещё может дойти. На бирке чужое имя."
+hint = "его давно ждут"
+kind = 11
+count_all = true
+reward_xp = 20
+
+[sub_resource type="Resource" id="s02"]
+script = ExtResource("2")
+title = "Поговорить: {hunter}"
+text = "{hunter} уходит дальше всех и возвращается молча. Стоит спросить, что там, за полями."
+says = Array[String](["Дошёл ящик? По лицу вижу, что дошёл. Видишь, как просто: одна дорога, и сегодня кто-то уснёт спокойно.", "Теперь слушай. За дальними холмами трава серая, и птиц нет. Там старая ферма, а над ней вышка. Туда и ушёл наш почтальон. И не он один.", "Сразу туда не ходи. Пусть ноги привыкнут, а люди запомнят тебя в лицо. Отнеси ещё пару посылок. А потом дойди до края и просто посмотри."])
+target = "hunter"
+reward_xp = 10
+
+[sub_resource type="Resource" id="s03"]
+script = ExtResource("2")
+title = "Отнести, о чём попросят"
+text = "Соседи годами не слышали друг о друге. Письмо или мешок муки значат теперь больше, чем меч."
+hint = "на почте всегда что-то ждёт"
+kind = 11
+count = 2
+reward_gold = 30
+reward_xp = 40
+
+[sub_resource type="Resource" id="s04"]
+script = ExtResource("2")
+title = "Дойти туда, где кончается цвет"
+text = "Последний адресат ждал брата. Брат ушёл за холмы, на старую ферму, и не вернулся."
+hint = "серая земля за дальними холмами"
+kind = 7
+target = "captured"
+reward_xp = 40
+
+[sub_resource type="Resource" id="s05"]
+script = ExtResource("2")
+title = "Поговорить: {herbalist}"
+text = "Трава серая. Над забором мигает глаз, а люди под ним ходят и не поднимают голов. {herbalist} лечит тех, кто вырвался."
+says = Array[String](["Дай взгляну на твои глаза. Серое видно сразу, оно долго не смывается.", "Под вышкой не больно. В этом вся беда. Человек ходит, носит, крутит ручку, и ему никак. Радость утекает по проводам, а куда, никто не знает.", "Провода идут от щитков. Замолчат щитки, замолчит и вышка. Только вокруг ходят железные, и налегке мимо них не пройти. Окрепни сначала. А я пока отвару наварю."])
+target = "herbalist"
+reward_xp = 10
+
+[sub_resource type="Resource" id="s06"]
+script = ExtResource("2")
+title = "Окрепнуть в дороге"
+text = "Туда ходили и крепче. Вернулись не все. Ещё пара посылок, пара ночей под открытым небом, и ноги сами скажут, что пора."
+hint = "чужие дороги учат лучше всего"
+kind = 8
+count = 4
+reward_gold = 30
+
+[sub_resource type="Resource" id="s07"]
+script = ExtResource("2")
+title = "Погасить вышку"
+text = "В заборе есть прореха, низкая, у самой земли. Железные сторожа глядят перед собой и слушают шаги. От щитков к вышке бежит ток."
+hint = "пока горят щитки, пульт не тронуть"
+kind = 12
+reward_gold = 40
+reward_xp = 60
+
+[sub_resource type="Resource" id="s08"]
+script = ExtResource("2")
+title = "Рассказать, что видно с той стороны: {hunter}"
+text = "Люди на ферме помнят свои имена. Один даже спасибо не дождался, ушёл искать какой-то мотор. Дома должны об этом узнать."
+says = Array[String](["Гул пропал. Я стою и не понимаю, что не так. А это просто тихо.", "С фермы пришли люди. Помнят, как зовут детей. И почтальон с ними, худой, как палка. Просил передать: сумка теперь твоя, ему бы пока отоспаться.", "И ещё с ними {miner}. Поговори. Там есть что рассказать о том, как всё началось."])
+target = "hunter"
+reward_xp = 20
+
+[sub_resource type="Resource" id="s09"]
+script = ExtResource("2")
+chapter = "Чужой гул"
+title = "Поговорить: {miner}"
+text = "{miner} видел, как они пришли. Сначала им были нужны только кристаллы."
+says = Array[String](["Так это из-за тебя я снова помню, какой на вкус хлеб.", "Сначала они пришли за кристаллами. Платили хорошо, улыбались. А кристаллы пели, и под землёй никогда не было страшно.", "Потом они поняли, что поющий кристалл тянет радость, как губка воду. И поставили вышки. Спустись в любую пещеру до самого дна и послушай. Там ещё поют."])
+target = "miner"
+reward_xp = 10
+
+[sub_resource type="Resource" id="s10"]
+script = ExtResource("2")
+title = "Узнать, что они искали под землёй"
+text = "Кристаллы пели, пока их не увезли к вышкам. В глубине ещё слышно, как поют оставшиеся."
+hint = "любая пещера, до самого дна"
+kind = 6
+reward_gold = 40
+reward_xp = 60
+
+[sub_resource type="Resource" id="s11"]
+script = ExtResource("2")
+title = "Погасить вторую вышку"
+text = "Одна вышка замолчала, и остальные загудели громче. Они слышат друг друга. И ждут."
+hint = "там холодно, и солнце не греет"
+kind = 12
+count = 2
+reward_gold = 80
+reward_xp = 120
+
+[sub_resource type="Resource" id="s12"]
+script = ExtResource("2")
+chapter = "Кто не спит"
+title = "Дойти до соседней деревни"
+text = "Туда солнце ещё достаёт, но уже не каждый день."
+hint = "по ту сторону полей"
+kind = 7
+target = "village"
+reward_xp = 40
+
+[sub_resource type="Resource" id="s13"]
+script = ExtResource("2")
+title = "Разнести вести"
+text = "Люди с той стороны просят об одном: пусть дома знают, что они живы."
+hint = "на почте всегда что-то ждёт"
+kind = 11
+count = 2
+reward_gold = 60
+reward_xp = 80
+
+[sub_resource type="Resource" id="s14"]
+script = ExtResource("2")
+title = "Погасить третью вышку"
+text = "Она стоит там, где раньше пели копи. Под землёй кто-то всё ещё пытается подпевать."
+hint = "высоко, в стороне от дорог"
+kind = 12
+count = 3
+reward_gold = 120
+reward_xp = 200
+
+[sub_resource type="Resource" id="s15"]
+script = ExtResource("2")
+chapter = "Сердце гула"
+title = "Поговорить: {miner}"
+text = "В копях нашли провода толщиной в руку. Все уходят в одну сторону. {miner} знает, что так тянут жилу к сердцу."
+says = Array[String](["В копях нашли провода толщиной в руку. От каждой вышки свой. И все тянутся в одну сторону.", "Так под землёй идёт жила. Идёшь вдоль неё и приходишь к сердцу. Вышки его кормят. Гаснет вышка, и ему голодно."])
+target = "miner"
+reward_xp = 20
+
+[sub_resource type="Resource" id="s16"]
+script = ExtResource("2")
+title = "Гасить вышки, пока Сердце не ослабнет"
+text = "Вышки кормят Сердце, а оно кормит их. Каждая замолчавшая отнимает у него силу."
+hint = "можно идти и сразу. Но оно ещё сильное"
+kind = 12
+count = 6
+reward_gold = 250
+reward_xp = 300
+
+[sub_resource type="Resource" id="s17"]
+script = ExtResource("2")
+title = "Увидеть Сердце"
+text = "Там, куда сходятся провода, над самым краем земли висит розовая звезда."
+hint = "на краю, куда ведут чужие дороги"
+kind = 7
+target = "heart"
+reward_gold = 100
+reward_xp = 150
+
+[sub_resource type="Resource" id="s18"]
+script = ExtResource("2")
+title = "Отпустить Сердце"
+text = "Это тоже кристалл. Самый старый. Он помнит каждую радость, которую через него прогнали."
+hint = "разорвать жилы, потом открыть замок"
+kind = 12
+target = "04_serdce"
+reward_gold = 400
+reward_xp = 500
+
+[resource]
+script = ExtResource("1")
+steps = Array[ExtResource("2")]([SubResource("a01"), SubResource("a02"), SubResource("a03"), SubResource("a04"), SubResource("s01"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s15"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
+intro = true
+intro_says = Array[String](["Стой, стой, не падай. Вот так. Ты с той стороны, да? Оттуда все приходят с такими глазами.", "Имя помнишь? На воротнике вышито: {hero}. Ну вот, уже что-то. Остальное вернётся. А не вернётся, наживёшь новое.", "За теми холмами были Поля Грёз. Потом пришли чужие и поставили вышки. Вышка гудит, и человек под ней забывает, чему радовался. Потом забывает дом. Оттуда почти никто не выходит. А ты здесь."])
+intro_box = Array[String](["Видишь ящик в траве? Его нёс наш почтальон. Ящик тут, а самого нет. Возьми с собой, кто-то эту посылку ждёт."])
+intro_go = Array[String](["Пойдём, тут рядом деревня. Там тепло и пока ещё светло."])
+added_first = 4
+done_text = "Поля Грёз снова снятся людям. Гул стих, но дороги длинные, и на каждой кто-то ждёт."
+npcs = Array[ExtResource("3")]([SubResource("n_hunter"), SubResource("n_herbalist"), SubResource("n_miner"), SubResource("n_smith"), SubResource("n_merchant"), SubResource("n_keeper")])
+say_done = "По глазам вижу, всё получилось. Рассказывай."
+say_hunt = "Железные распугали зверя, и он пришёл к нам. {mob}, голодные и злые. Их {count}, не меньше."
+say_gather = "Отвар кончается, а люди всё идут. Нужно вот что: {item}, {count}."
+say_clear = "В пещере «{cave}» они бросили свои машины. Кто-то должен дойти до дна и посмотреть, что ещё шевелится."
+say_delve = "В «{cave}» кристаллы ещё живые, но далеко внизу. Спустись, послушай, поют ли. Этаж {count}, там и услышишь."
+say_free = "Там, {side}, {place}. Вышка гудит, и люди под ней не помнят дома. Замолчит она, и они вспомнят."

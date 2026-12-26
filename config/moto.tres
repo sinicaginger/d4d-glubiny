@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="MotoDef" format=3 uid="uid://b48rg0lqwkkw5"]
+
+[ext_resource type="Script" uid="uid://oxho8d01l1ce" path="res://scripts/config/moto_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+stick = 0.6
+lean = 42.0
+start_dist = 11.0
+power = 2.0
+climb = 1.4
+speed_max = 130.0
+tank_range = 900.0
+rpm_max = 9000.0
+rpm_idle = 1200.0
+gears = PackedFloat32Array(8.2, 4.4, 2.5, 1.6, 1.1, 0.85)
+engine_brake = 0.8
+speed_back = 15.0
+wheel_radius = 0.34
+wheel_width = 0.13
+mass = 220.0
+mass_height = 0.5
+spring = 1.7
+damper = 0.5
+travel = 0.18
+air_drag = 0.35
+steer_angle = 30.0
+steer_fast = 9.0
+steer_speed = 4.0
+brake = 900.0
+hand_brake = 500.0
+air_control = 0.3
+crash_damage = 0.9
+armor = 0.0
+ram_damage = 0.8
+ford = 0.6
+paint = Color(0.62, 0.2, 0.1, 1)
+seat_color = Color(0.09, 0.08, 0.08, 1)
+hero_scale = 1.0
+hero_down = 0.0
+cube = 0.05
+cam_back = 2.0
+cam_up = 0.4
+cam_follow = 4.0
+cam_wait = 0.7

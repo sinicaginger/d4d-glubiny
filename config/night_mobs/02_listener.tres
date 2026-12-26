@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NightMobDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/night_mob_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enabled = false
+enemy = "listener"
+biomes = Array[String](["wastes", "mire", "wilds", "wizard"])
+max_alive = 2
+first = 10.0
+every = 30.0
+dist = Vector2(24, 34)
+from_village = 16
+sound = "night_listener"
+sound_every = Vector2(4, 9)

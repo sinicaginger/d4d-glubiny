@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3 uid="uid://4dd526xibe0u"]
+
+[ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/surface_biomes/wilds.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Дикие края"
+from = 0.84
+biome = ExtResource("2")
+level = 18
+level_span = 4
+mobs = Array[String](["wraith", "imp", "necro", "fire_el"])
+packs = 70
+village = "Застава"

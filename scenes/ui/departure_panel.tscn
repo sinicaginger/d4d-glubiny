@@ -1,0 +1,91 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_45pxh"]
+[ext_resource type="Script" path="res://scripts/ui/departure_panel.gd" id="2_1513q"]
+
+[node name="DeparturePanel" type="Control" unique_id=2080443086]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("1_45pxh")
+script = ExtResource("2_1513q")
+
+[node name="Dim" type="ColorRect" parent="." unique_id=399553789]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.35)
+
+[node name="Center" type="CenterContainer" parent="." unique_id=180315062]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center" unique_id=181976757]
+custom_minimum_size = Vector2(980, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="Center/Panel" unique_id=313448815]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="Label" parent="Center/Panel/VBox" unique_id=292885733]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "В ПУТЬ"
+horizontal_alignment = 1
+
+[node name="HeroLabel" type="Label" parent="Center/Panel/VBox" unique_id=277508330]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Герой:"
+
+[node name="Classes" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=398795778]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="WhereLabel" type="Label" parent="Center/Panel/VBox" unique_id=109989764]
+layout_mode = 2
+theme_type_variation = &"SmallLabel"
+text = "Куда идти:"
+
+[node name="Body" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=1264906533]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Scroll" type="ScrollContainer" parent="Center/Panel/VBox/Body" unique_id=783046696]
+custom_minimum_size = Vector2(360, 300)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Locations" type="VBoxContainer" parent="Center/Panel/VBox/Body/Scroll" unique_id=556184553]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Info" type="Label" parent="Center/Panel/VBox/Body" unique_id=1016633534]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=878971223]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="Cancel" type="Button" parent="Center/Panel/VBox/Buttons" unique_id=292075937]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+text = "Остаться (Esc)"
+
+[node name="Go" type="Button" parent="Center/Panel/VBox/Buttons" unique_id=1962311942]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+text = "В путь!"

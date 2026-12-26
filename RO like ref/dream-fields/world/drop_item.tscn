@@ -1,0 +1,24 @@
+[gd_scene format=3 uid="uid://dw3yi6jc78pw8"]
+
+[ext_resource type="Script" uid="uid://op7wfbakepnh" path="res://world/drop_item.gd" id="1_xc840"]
+[ext_resource type="Script" uid="uid://bjveu3pkclxfs" path="res://entities/mobs/sin_sprite.gd" id="2_uhp54"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_o6csg"]
+radius = 1.0
+
+[node name="DropItem" type="Node3D" unique_id=259174394 groups=["item"]]
+script = ExtResource("1_xc840")
+
+[node name="Sprite3D" type="Sprite3D" parent="." unique_id=1156760588]
+transform = Transform3D(0.66, 0, 0, 0, 0.66, 0, 0, 0, 0.66, 0, 0, 0)
+pixel_size = 0.1
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 2
+texture_filter = 0
+script = ExtResource("2_uhp54")
+
+[node name="Area3D" type="Area3D" parent="." unique_id=1753635975 groups=["item"]]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Area3D" unique_id=1689038811]
+shape = SubResource("SphereShape3D_o6csg")

@@ -1,0 +1,53 @@
+[gd_scene format=3 uid="uid://cfxt8areo558p"]
+
+[ext_resource type="Script" uid="uid://da0htn8phkvtt" path="res://entities/mobs/mob.gd" id="1_44tkv"]
+[ext_resource type="Resource" uid="uid://d2i06xypx874g" path="res://data/items/test_item.tres" id="2_0jk33"]
+[ext_resource type="Script" uid="uid://dtw2edqvsmpo8" path="res://data/mob_stats.gd" id="2_8mlod"]
+[ext_resource type="Texture2D" uid="uid://hq1r0rqtopci" path="res://icon.svg" id="2_itdb4"]
+[ext_resource type="Texture2D" uid="uid://ct2o7vdnttiwp" path="res://entities/mobs/test_sprites/test_sprite_1.png" id="3_2dyar"]
+[ext_resource type="PackedScene" uid="uid://dw3yi6jc78pw8" path="res://world/drop_item.tscn" id="3_e644c"]
+[ext_resource type="Script" uid="uid://bjveu3pkclxfs" path="res://entities/mobs/sin_sprite.gd" id="6_e644c"]
+
+[sub_resource type="Resource" id="Resource_e644c"]
+script = ExtResource("2_8mlod")
+attack_speed = 10.0
+exp_reward = 20
+metadata/_custom_type_script = "uid://dtw2edqvsmpo8"
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_o6csg"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_o6csg"]
+radius = 0.9615524
+
+[node name="Mob" type="CharacterBody3D" unique_id=1558855973]
+script = ExtResource("1_44tkv")
+stats_resource = SubResource("Resource_e644c")
+item_res = ExtResource("2_0jk33")
+drop_item_scene = ExtResource("3_e644c")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1003821786]
+shape = SubResource("CapsuleShape3D_o6csg")
+
+[node name="Sprite3D" type="Sprite3D" parent="." unique_id=177808548]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.36420035, 0)
+visible = false
+billboard = 1
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("2_itdb4")
+
+[node name="Sprite3D2" type="Sprite3D" parent="." unique_id=1472974116]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0.019455194, 0)
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("3_2dyar")
+script = ExtResource("6_e644c")
+
+[node name="ClickArea3D" type="Area3D" parent="." unique_id=331595391 groups=["mob"]]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea3D" unique_id=1094458732]
+shape = SubResource("SphereShape3D_o6csg")

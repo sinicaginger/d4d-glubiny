@@ -1,0 +1,89 @@
+[gd_scene format=3 uid="uid://dawgfqpjsn2r0"]
+
+[ext_resource type="Script" uid="uid://da0htn8phkvtt" path="res://entities/mobs/mob.gd" id="1_52fgs"]
+[ext_resource type="Script" uid="uid://dtw2edqvsmpo8" path="res://data/mob_stats.gd" id="2_jp5yj"]
+[ext_resource type="Texture2D" uid="uid://hq1r0rqtopci" path="res://icon.svg" id="4_xpv5u"]
+[ext_resource type="Texture2D" uid="uid://bhkoug47sfeib" path="res://entities/mobs/test_sprites/stump.png" id="5_df73e"]
+[ext_resource type="Script" uid="uid://bqcuv4btcii6p" path="res://entities/mobs/mob_sprite.gd" id="6_52fgs"]
+[ext_resource type="Texture2D" uid="uid://daix0kd4pdql6" path="res://entities/mobs/test_sprites/stump_x3.png" id="7_xpv5u"]
+[ext_resource type="Texture2D" uid="uid://cnwkkq4144e4g" path="res://fx/light.png" id="7_ytfc1"]
+[ext_resource type="FontFile" uid="uid://pl0qspcpd34f" path="res://ui/fonts/CormorantGaramond-Bold.ttf" id="8_jp5yj"]
+
+[sub_resource type="Resource" id="Resource_o6csg"]
+script = ExtResource("2_jp5yj")
+max_health = 7.0
+damage = 3.0
+metadata/_custom_type_script = "uid://dtw2edqvsmpo8"
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_o6csg"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_df73e"]
+radius = 1.7
+
+[node name="Mob" type="CharacterBody3D" unique_id=1558855973]
+script = ExtResource("1_52fgs")
+stats_resource = SubResource("Resource_o6csg")
+display_name = "Stump"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1003821786]
+shape = SubResource("CapsuleShape3D_o6csg")
+
+[node name="Sprite3D" type="Sprite3D" parent="." unique_id=177808548]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.36420035, 0)
+visible = false
+billboard = 1
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("4_xpv5u")
+
+[node name="Sprite3D23" type="Sprite3D" parent="." unique_id=1472974116]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05659294, -0.23591554, 0)
+visible = false
+pixel_size = 0.035
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("5_df73e")
+script = ExtResource("6_52fgs")
+
+[node name="Sprite3D2" type="Sprite3D" parent="." unique_id=1061050018]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05659294, -0.23660505, 0)
+pixel_size = 0.012
+billboard = 1
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 1
+texture = ExtResource("7_xpv5u")
+script = ExtResource("6_52fgs")
+
+[node name="ClickArea3D" type="Area3D" parent="." unique_id=690962683 groups=["mob"]]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="ClickArea3D" unique_id=795699964]
+shape = SubResource("SphereShape3D_df73e")
+
+[node name="Shadow" type="Sprite3D" parent="." unique_id=1878691853]
+transform = Transform3D(2, 0, 0, 0, -8.742278e-08, -2, 0, 2, -8.742278e-08, 0, -0.983, 0)
+modulate = Color(0, 0, 0, 0.5764706)
+shaded = true
+alpha_cut = 2
+alpha_antialiasing_mode = 1
+texture_filter = 0
+texture = ExtResource("7_ytfc1")
+
+[node name="Label3D" type="Label3D" parent="." unique_id=746213179]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.99415, 0)
+visible = false
+billboard = 1
+text = "Stump"
+font = ExtResource("8_jp5yj")
+font_size = 80
+outline_size = 30
+
+[node name="HPBarMarker" type="Marker3D" parent="." unique_id=1723919613]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 0, 0)
+
+[node name="NameMarker" type="Marker3D" parent="." unique_id=380852713]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, 1, 0)

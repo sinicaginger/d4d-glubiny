@@ -1,0 +1,156 @@
+[gd_resource type="Resource" script_class="GameConfig" format=3 uid="uid://b7qxuy518y0h6"]
+
+[ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="8_d4xln"]
+[ext_resource type="Resource" uid="uid://b64d3lj2m32fd" path="res://config/classes/warrior.tres" id="9_wte2p"]
+[ext_resource type="Resource" uid="uid://brivhldtrfd85" path="res://config/classes/ranger.tres" id="10_jykwh"]
+[ext_resource type="Resource" uid="uid://b5sm7jh1173r2" path="res://config/classes/mage.tres" id="11_urhky"]
+[ext_resource type="Resource" uid="uid://dg8n3vneajo5u" path="res://config/classes/rogue.tres" id="12_7q621"]
+[ext_resource type="Script" uid="uid://b3b5n1ewm3xdw" path="res://scripts/config/location_def.gd" id="31_jbcs4"]
+[ext_resource type="Resource" path="res://config/locations/crypt.tres" id="32_vro2u"]
+[ext_resource type="Resource" path="res://config/locations/forest.tres" id="33_7v3nw"]
+[ext_resource type="Resource" path="res://config/locations/shroom.tres" id="34_g6kne"]
+[ext_resource type="Resource" path="res://config/locations/flooded.tres" id="35_kn4sd"]
+[ext_resource type="Resource" path="res://config/locations/forge.tres" id="36_yt45y"]
+[ext_resource type="Resource" path="res://config/locations/abyss.tres" id="37_4jlv7"]
+[ext_resource type="Resource" path="res://config/locations/tower.tres" id="38_lxaxo"]
+[ext_resource type="Script" uid="uid://1q7jb4habg7e" path="res://scripts/config/perk_def.gd" id="39_31wml"]
+[ext_resource type="Resource" path="res://config/perks/hp.tres" id="40_iq0j7"]
+[ext_resource type="Script" uid="uid://be1wxhau6a7c7" path="res://scripts/config/room_def.gd" id="40_rdef"]
+[ext_resource type="Resource" path="res://config/perks/hp2.tres" id="41_6b3kw"]
+[ext_resource type="Resource" uid="uid://dnydyikjrn5hs" path="res://config/rooms/hall.tres" id="41_room"]
+[ext_resource type="Resource" path="res://config/perks/gold.tres" id="42_arsow"]
+[ext_resource type="Resource" uid="uid://b3wjw1rjk4ce4" path="res://config/rooms/pillars.tres" id="42_room"]
+[ext_resource type="Resource" path="res://config/perks/potion.tres" id="43_gjp6o"]
+[ext_resource type="Resource" uid="uid://dy7txqlp4b2w0" path="res://config/rooms/terraces.tres" id="43_room"]
+[ext_resource type="Resource" path="res://config/perks/potion2.tres" id="44_lh8r3"]
+[ext_resource type="Resource" uid="uid://da6opl6svdcif" path="res://config/rooms/pit.tres" id="44_room"]
+[ext_resource type="Resource" path="res://config/perks/mana.tres" id="45_na31q"]
+[ext_resource type="Resource" uid="uid://dbrhves70lhp3" path="res://config/rooms/lava_lake.tres" id="45_room"]
+[ext_resource type="Resource" uid="uid://daye2si4jx1db" path="res://config/rooms/flooded.tres" id="46_room"]
+[ext_resource type="Resource" path="res://config/perks/shield.tres" id="46_vpnfr"]
+[ext_resource type="Resource" path="res://config/perks/dmg.tres" id="47_ibgu2"]
+[ext_resource type="Resource" uid="uid://d3858ac1ag7ev" path="res://config/rooms/cascade.tres" id="47_room"]
+[ext_resource type="Resource" path="res://config/perks/dmg2.tres" id="48_lo888"]
+[ext_resource type="Resource" path="res://config/perks/map.tres" id="49_fm308"]
+[ext_resource type="Resource" uid="uid://cmmlsk8cmuv3w" path="res://config/rooms/nest.tres" id="49_room"]
+[ext_resource type="Resource" path="res://config/perks/spd.tres" id="50_7oftb"]
+[ext_resource type="Resource" uid="uid://by6svcjb3vkj2" path="res://config/rooms/gauntlet.tres" id="50_room"]
+[ext_resource type="Resource" path="res://config/perks/dash.tres" id="51_p7c1c"]
+[ext_resource type="Resource" uid="uid://c07u7r140fh78" path="res://config/rooms/vault.tres" id="51_room"]
+[ext_resource type="Resource" path="res://config/perks/relic.tres" id="52_6jh7b"]
+[ext_resource type="Resource" uid="uid://d0xal4f53d8iq" path="res://config/rooms/arena.tres" id="52_room"]
+[ext_resource type="Resource" path="res://config/perks/luck.tres" id="53_ayn70"]
+[ext_resource type="Resource" uid="uid://b08kebhg7y18c" path="res://config/rooms/barracks.tres" id="53_room"]
+[ext_resource type="Resource" path="res://config/perks/armor.tres" id="54_5n8mg"]
+[ext_resource type="Resource" uid="uid://dei7281cty41n" path="res://config/rooms/gallery.tres" id="54_room"]
+[ext_resource type="Resource" uid="uid://djqpw6a83ifbv" path="res://config/rooms/shaft.tres" id="55_room"]
+[ext_resource type="Resource" path="res://config/perks/merchant.tres" id="55_rxpgp"]
+[ext_resource type="Resource" uid="uid://bcd66w1l87bbt" path="res://config/rooms/collapsed.tres" id="56_room"]
+[ext_resource type="Script" uid="uid://d2fcvyj48g2ii" path="res://scripts/config/game_config.gd" id="56_v6jxw"]
+[ext_resource type="Resource" uid="uid://di0es58wsipvo" path="res://config/rooms/grove.tres" id="57_room"]
+[ext_resource type="Resource" uid="uid://bkjw2fhujsc7i" path="res://config/rooms/library.tres" id="58_room"]
+[ext_resource type="Resource" uid="uid://qttn1f68net5" path="res://config/rooms/chasm_bridge.tres" id="59_room"]
+[ext_resource type="Resource" uid="uid://dn87lscn3tiyj" path="res://config/rooms/shrine.tres" id="60_room"]
+[ext_resource type="Resource" uid="uid://cyhjc3fenkrnk" path="res://config/cave_gen.tres" id="cave_gen_1"]
+
+[resource]
+script = ExtResource("56_v6jxw")
+move_speed = 3.0
+sprint_mult = 1.35
+gravity = 15.0
+jump_velocity = 8.0
+wall_climb = false
+umbrella_radius = null
+umbrella_cube = null
+umbrella_glow_color = null
+umbrella_glow = null
+sit_cam_height = 1.9500000000000002
+sit_cam_distance = 6.7
+sit_cam_fov = 70.0
+third_person = true
+tp_distance = 7.0
+tp_fov = 70.0
+hero_model_scale = 1.2
+weapon_hand_rot = Vector3(-90, 0, -45)
+flurry_time = 5.0
+min_enemies = 20
+pet_start = false
+pet_glow = 1.0
+pet_height = 1.9
+pet_follow = 4.0
+damage_numbers = true
+key_hide_ui = null
+hide_ui_marks = null
+hide_ui_beams = null
+show_hotbar = true
+inv_live = true
+ui_blur = 4.0
+ui_glass_slots = false
+ui_glass_hud = true
+hero_portrait = false
+minimap_size = 204.0
+minimap_edge_soft = 0.1
+minimap_ring_width = 0.0
+map_icon_big = 7.0
+map_label_size = 12
+map_style = 4
+map_bright = 1.0
+map_outline = 0.0
+map_ragged = 0.25
+map_detail = 0.0
+map_relief = 0.85
+map_light_angle = 80.0
+map_forest = 1.95
+map_snow = 0.95
+map_contours = 1.0
+menu_cam_radius = 34.0
+menu_cam_height = 0.5
+menu_cam_tilt = 21.0
+menu_cam_speed = 0.0
+menu_cam_outward = false
+menu_hour = 0.0
+menu_time_flow = true
+char_create_cam = Vector3(0, 1.21, 5.05)
+char_create_yaw = -146.0
+char_create_look_y = 1.15
+char_create_fov = 66.0
+char_create_hour = 8.75
+char_create_spin_pause = 0.0
+anim_fps = 0
+look_voxel = 0.15000000000000002
+pixel_view_mobs = false
+pixel_view_npcs = false
+mob_minimal = false
+sprite_tilt_amount = 0.5
+voxel_sprite_depth = 5
+hero_sprites_pixel_art = true
+hero_sprites_pixel = 0.02
+hero_sprites_depth = 0.007
+hero_sprites_side_hold = 0.0
+hero_sprites_side_by_body = false
+hero_sprites_high = false
+hero_sprites_low = false
+gen_style = 0
+prefab_share = 1.0
+tunnel_height = 4.0
+cave_tunnel_height = 4.0
+corridor_width = 4.0
+zones = 4
+zone_drop = 8.0
+floor_progression = false
+rooms_floor_1 = PackedStringArray("hall", "pillars", "terraces", "barracks", "library", "shrine", "grove", "collapsed")
+rooms_floor_2 = PackedStringArray()
+rooms_floor_3 = PackedStringArray("pillars", "arena", "gallery", "chasm_bridge", "pit", "shaft", "cascade", "lava_lake", "nest", "gauntlet", "vault", "shrine")
+zones_by_floor = PackedInt32Array(2, 3, 3)
+layered_biomes = false
+cave_gen = ExtResource("cave_gen_1")
+big_cavern = false
+destructible_walls = false
+builder = false
+lab_try_size = null
+test_level = 1
+test_story_end = 40
+classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
+locations = Array[ExtResource("31_jbcs4")]([ExtResource("32_vro2u"), ExtResource("33_7v3nw"), ExtResource("34_g6kne"), ExtResource("35_kn4sd"), ExtResource("36_yt45y"), ExtResource("37_4jlv7"), ExtResource("38_lxaxo")])
+perks = Array[ExtResource("39_31wml")]([ExtResource("40_iq0j7"), ExtResource("41_6b3kw"), ExtResource("42_arsow"), ExtResource("43_gjp6o"), ExtResource("44_lh8r3"), ExtResource("45_na31q"), ExtResource("46_vpnfr"), ExtResource("47_ibgu2"), ExtResource("48_lo888"), ExtResource("49_fm308"), ExtResource("50_7oftb"), ExtResource("51_p7c1c"), ExtResource("52_6jh7b"), ExtResource("53_ayn70"), ExtResource("54_5n8mg"), ExtResource("55_rxpgp")])
+rooms = Array[ExtResource("40_rdef")]([ExtResource("41_room"), ExtResource("42_room"), ExtResource("43_room"), ExtResource("44_room"), ExtResource("45_room"), ExtResource("46_room"), ExtResource("47_room"), ExtResource("49_room"), ExtResource("50_room"), ExtResource("51_room"), ExtResource("52_room"), ExtResource("53_room"), ExtResource("54_room"), ExtResource("55_room"), ExtResource("56_room"), ExtResource("57_room"), ExtResource("58_room"), ExtResource("59_room"), ExtResource("60_room")])

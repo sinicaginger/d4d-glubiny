@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Немой приют"
+keeper = "Молчун"
+hello = "..."
+first = "...Спасибо. Огонь скажет остальное."
+notes = Array[String](["{side} белеет флаг. Оттуда не доносится ни звука.", "{far} стоит дом, рядом с которым молчат даже птицы."])
+color = Color(0.92, 0.92, 0.88, 1)
+wall = Color(0.5, 0.52, 0.55, 1)
+roof = Color(0.3, 0.32, 0.36, 1)
+cloth = Color(0.35, 0.36, 0.4, 1)
+mast = 17.0
+perk = "chay"

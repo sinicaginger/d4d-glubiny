@@ -1,0 +1,13 @@
+[gd_scene format=3 uid="uid://3dj1bn8nt0va"]
+
+[ext_resource type="Script" uid="uid://bc1b04uyjmvy6" path="res://scripts/ui/menu_descent.gd" id="1_desc"]
+
+[node name="Descent" type="SubViewportContainer" unique_id=1905040143]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch = true
+script = ExtResource("1_desc")

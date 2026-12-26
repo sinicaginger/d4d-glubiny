@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://cfibyj852vbay"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_ug6y7"]
+
+[resource]
+script = ExtResource("1_ug6y7")
+id = "drowned"
+title = "Утопленник"
+hp = 26.0
+damage = 7.0
+speed = 1.8
+reach = 1.9
+windup = 0.75
+xp = 12
+gold = 7
+ai = "melee"
+threat = 3
+tame_help = 2
+tame_power = 0.4
+tame_fight = 0.35
+tame_element = 2

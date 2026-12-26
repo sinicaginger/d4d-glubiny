@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dylu4qjdsap0j"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_85x2l"]
+
+[resource]
+script = ExtResource("1_85x2l")
+id = "ogre"
+title = "Огр"
+hp = 75.0
+damage = 12.0
+speed = 1.9
+reach = 2.6
+windup = 0.95
+xp = 50
+gold = 50
+ai = "charger"
+poise = 0.8
+smashes_doors = true
+threat = 6
+tame_help = 4
+tame_power = 0.35
+tame_fight = 0.6

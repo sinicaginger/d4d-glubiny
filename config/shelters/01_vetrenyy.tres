@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ShelterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/shelter_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ветреный приют"
+keeper = "Тётка Мара"
+hello = "Ветер тут не стихает. Зато слышно всё, что делается внизу. Садись, рассказывай."
+first = "Вот теперь зажгу. Двенадцать лет мачта стояла пустая, а я всё масло берегла."
+notes = Array[String](["{side} на мачте бьётся рыжий флаг. Кто-то там живёт.", "{far} хлопает на ветру флаг. Мачта высокая, а огня на ней нет."])
+color = Color(0.95, 0.5, 0.22, 1)
+wall = Color(0.6, 0.52, 0.42, 1)
+roof = Color(0.38, 0.26, 0.2, 1)
+cloth = Color(0.6, 0.3, 0.2, 1)
+mast = 16.0
+perk = "son"

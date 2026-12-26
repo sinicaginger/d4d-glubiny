@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" format=3 uid="uid://4kmhe0l8267v"]
+
+[ext_resource type="Texture2D" uid="uid://c8uuddglni6j2" path="res://ui/cursor_attack.png" id="1_f84ws"]
+[ext_resource type="Script" uid="uid://cqhtej4yybnf4" path="res://ui/skill_tree/SkillData.gd" id="2_j3g4s"]
+
+[resource]
+script = ExtResource("2_j3g4s")
+id = "str"
+skill_name = "Strength"
+icon = ExtResource("1_f84ws")
+max_level = 99
+category = 2
+stat_type = "damage"
+bonus_per_level = 2.0
+metadata/_custom_type_script = "uid://cqhtej4yybnf4"

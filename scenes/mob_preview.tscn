@@ -1,0 +1,46 @@
+[gd_scene format=3 uid="uid://dy3qlqylx8cx0"]
+
+[ext_resource type="Script" uid="uid://d0bj2tc38rlgb" path="res://scripts/editor/mob_preview.gd" id="1"]
+[ext_resource type="Resource" uid="uid://b3lb2d3crhl6b" path="res://config/enemies/monster_1.tres" id="2_7qs0e"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+sky_top_color = Color(0.35, 0.55, 0.9, 1)
+sky_horizon_color = Color(0.75, 0.85, 0.95, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.4
+
+[sub_resource type="PlaneMesh" id="plane"]
+size = Vector2(300, 300)
+
+[sub_resource type="StandardMaterial3D" id="ground_mat"]
+albedo_color = Color(0.33, 0.55, 0.22, 1)
+
+[node name="MobPreview" type="Node3D" unique_id=1695207676]
+script = ExtResource("1")
+enemy = ExtResource("2_7qs0e")
+show_sprite = false
+side_by_side = false
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1963647737]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1781912926]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 30, 0)
+light_energy = 0.9
+shadow_enabled = true
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=1643231693]
+mesh = SubResource("plane")
+surface_material_override/0 = SubResource("ground_mat")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=806859795]
+transform = Transform3D(1, 0, 0, 0, 0.94, 0.342, 0, -0.342, 0.94, 0, 2, 5)
+current = true
+fov = 50.0

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+enabled = false
+id = "trakt"
+title = "Холмы у старого тракта"
+grass_color = Color(0.13998714, 0.41989857, 0.27605563, 1)
+base_height = 11.0
+hill_height = 9.0
+flowers = 0.0

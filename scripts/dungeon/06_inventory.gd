@@ -1,0 +1,370 @@
+extends "res://scripts/dungeon/05_items.gd"
+# ГЛУБИНЫ · подземелье · инвентарь как в Minecraft, торговец
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
+
+# ───────────────────────── ИНВЕНТАРЬ (как в Minecraft) ─────────────────────────
+
+func _stackable(a: Dictionary, b: Dictionary) -> bool:
+	if a.is_empty() or b.is_empty():
+		return false
+	var sa: String = a["slot"]
+	if sa != String(b["slot"]):
+		return false
+	if sa == "heal" or sa == "ammo" or sa == "bomb" or sa == "rope":
+		return true
+	if sa == "potion":
+		return int(a["pc"]) == int(b["pc"])
+	if sa == "mat" or sa == "food":
+		return String(a.get("id", "")) == String(b.get("id", ""))
+	return false
+
+func _stack_max(it: Dictionary) -> int:
+	if String(it.get("slot", "")) == "mat":
+		var md: Variant = (call("_materials") as Dictionary).get(String(it.get("id", ""))) if has_method("_materials") else null
+		return int(md.stack) if md != null else 20
+	return 99 if String(it.get("slot", "")) == "ammo" else 9
+
+func _add_to_inv(it: Dictionary) -> bool:
+	for i in INV_SIZE:
+		if _stackable(inv[i], it) and int(inv[i]["count"]) + int(it["count"]) <= _stack_max(it):
+			inv[i]["count"] = int(inv[i]["count"]) + int(it["count"])
+			return true
+	var slot: String = it["slot"]
+	var order: Array[int] = []
+	if slot == "weapon" or slot == "heal" or slot == "potion" or slot == "food":
+		for i in INV_SIZE:
+			order.append(i)
+	else:
+		for i in range(HOTBAR, INV_SIZE):
+			order.append(i)
+		for i in HOTBAR:
+			order.append(i)
+	for i: int in order:
+		if inv[i].is_empty():
+			inv[i] = it
+			return true
+	return false
+
+func _get_slot(kind: String, key: Variant) -> Dictionary:
+	match kind:
+		"inv": return inv[int(key)]
+		"eq": return equip.get(String(key), {})
+		"shop":
+			var k := int(key)
+			return shop_offers[k] if k < shop_offers.size() else {}
+	return {}
+
+func _set_slot(kind: String, key: Variant, it: Dictionary) -> void:
+	if kind == "inv":
+		inv[int(key)] = it
+	elif kind == "eq":
+		if it.is_empty():
+			equip.erase(String(key))
+		else:
+			equip[String(key)] = it
+
+func _accepts(kind: String, key: Variant, it: Dictionary) -> bool:
+	if kind == "inv":
+		return true
+	if kind == "eq":
+		return String(it["slot"]) == String(key)
+	return false
+
+func _open_inv(shop: bool) -> void:
+	_set_scr("shop" if shop else "inv")
+	blocking = false
+	held = {}
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	detail_label.text = "Наведи на предмет, чтобы увидеть характеристики."
+	_refresh_inv()
+
+func _close_inv() -> void:
+	_held_back()
+	_set_scr("play")
+
+# вещь «в руке» — обратно в рюкзак (нет места — на землю)
+func _held_back() -> void:
+	if not held.is_empty():
+		if not _add_to_inv(held) and not held.has("keep"):
+			_drop_item(player.global_position + _look_flat(), held, true)
+		held = {}
+	_recalc()
+
+func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
+	var ic: TextureRect = w["ic"]
+	var lb: Label = w["lb"]
+	var tex := _item_tex(it)
+	var cnt := str(int(it["count"])) if (not it.is_empty() and it.has("count") and int(it["count"]) > 1) else ""
+	# хотбар зовёт это каждый кадр: та же вещь в той же ячейке — рамку заново не делаем
+	var now := [tex, cnt, sel, int(it.get("rarity", 0))]
+	if w.get("was") == now:
+		return
+	w["was"] = now
+	ic.texture = tex
+	lb.text = cnt
+	var p: Panel = w["p"]
+	var st := _slot_style(sel)
+	if not it.is_empty() and int(it.get("rarity", 0)) >= 1 and not sel:
+		st.border_color = (RARITY_COLORS[int(it["rarity"])] as Color).darkened(0.25)
+	p.add_theme_stylebox_override("panel", st)
+
+func _refresh_inv() -> void:
+	var shop := scr == "shop"
+	(inv_root.get_node("eqwin") as Control).size.y = (500.0 if shop else 480.0) if surface else 570.0   # на поверхности нет реликвий забега
+	_place_windows()
+	var hn := String(get("hero_name")) if get("hero_name") != null else ""
+	eq_title.text = "Торговец" if shop else (hn if hn != "" else "Персонаж")
+	eq_gold.text = "золото: %d" % int(sv["gold"])
+	var qb := inv_root.get_node_or_null("eqwin/QuestsBtn") as Button
+	if qb != null:
+		qb.visible = world_on and surface and not shop and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
+		var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
+		qb.text = "Задания  (J)" + ("  · %d" % quests.size() if quests.size() > 0 else "") + ("  ✔%d" % ready if ready > 0 else "")
+	for s: String in EQ_SLOTS:
+		var w: Dictionary = slot_w["eq:" + s]
+		var it: Dictionary = equip.get(s, {})
+		_fill_slot(w, it)
+		(w["hint"] as Label).text = ""
+	for i in INV_SIZE:
+		_fill_slot(slot_w["inv:%d" % i], inv[i], i == hot_sel)
+	stats_grid.visible = not shop
+	shop_panel.visible = shop
+	if shop:
+		for i in shop_slots.size():
+			var o: Dictionary = shop_offers[i] if i < shop_offers.size() else {}
+			_fill_slot(shop_slots[i], o)
+			(shop_slots[i]["price"] as Label).text = ("%d з." % int(o["value"])) if not o.is_empty() else ""
+	var w := _weapon()
+	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [String(CLASSES[cls]["name"]), level, xp, _xp_need()]
+	var rows: Array = [
+		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
+		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
+		["Оружие", _iname(w)],
+		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
+		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
+		["Крит", "%d%%" % int(round(crit * 100.0))],
+		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
+		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
+	if world_on and bool(call("_wdef").needs_enabled):
+		rows.append(["Бодрость", "%d / 100%s" % [int(need_rest), "  · устала" if need_rest < 25.0 else ""]])
+		rows.append(["Тепло", "%d / 100%s" % [int(need_warm), "  · замёрзла" if need_warm < 25.0 else ""]])
+		if need_cool < 99.0:
+			rows.append(["Прохлада", "%d / 100%s" % [int(need_cool), "  · перегрелась" if need_cool < 25.0 else ""]])
+	if not surface:
+		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
+	rows.append(["Убито", str(kills)])
+	for c in stats_grid.get_children():
+		c.queue_free()
+	for r: Array in rows:
+		var k := _mk_label(Vector2.ZERO, 14, stats_grid, Color(1, 1, 1, 0.6), false)
+		k.text = String(r[0])
+		var v := _mk_label(Vector2.ZERO, 14, stats_grid, Color(0.95, 0.95, 0.95), false)
+		v.text = String(r[1])
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		v.custom_minimum_size = Vector2(240, 0)
+	if surface and not shop:   # окно не короче таблицы
+		var line := _mk_label(Vector2.ZERO, 14, stats_grid, Color.WHITE, false)
+		(inv_root.get_node("eqwin") as Control).size.y = maxf(480.0, stats_grid.position.y + (line.get_combined_minimum_size().y + 2.0) * float(rows.size()) + 14.0)
+		line.free()
+		_place_windows()
+	# реликвии забега — только в пещерах (в открытом мире их нет)
+	relic_lbl.visible = not surface and not shop
+	relic_box.visible = not surface and not shop
+	stats_label.text = ""
+	for c in relic_box.get_children():
+		c.queue_free()
+	for id: String in relics:
+		var tr := TextureRect.new()
+		tr.texture = _relic_tex(id)
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.custom_minimum_size = Vector2(30, 30)
+		tr.tooltip_text = "%s — %s" % [RELICS[id][0], RELICS[id][1]]
+		tr.mouse_entered.connect(func() -> void: detail_label.text = "Реликвия: %s — %s" % [RELICS[id][0], RELICS[id][1]])
+		relic_box.add_child(tr)
+	if shop:
+		inv_hint.text = "Клик по товару — купить. ПКМ по своей вещи — продать за полцены. Tab/Esc — закрыть."
+	else:
+		inv_hint.text = "ЛКМ — взять/положить · Shift+ЛКМ — переложить · ПКМ — надеть/выпить · за окно — выбросить · окна тянутся за заголовок · Tab — закрыть"
+	held_icon.texture = _item_tex(held)
+	held_icon.visible = not held.is_empty()
+
+func _slot_hover(kind: String, key: Variant) -> void:
+	var it := _get_slot(kind, key)
+	if it.is_empty():
+		detail_label.text = SLOT_NAMES.get(String(key), "Пустая ячейка") if kind == "eq" else "Пустая ячейка"
+		return
+	var t := _item_desc(it)
+	if kind == "shop" and String(it.get("slot", "")) == "relic":
+		t = "Реликвия: %s — %s\nЦена %d зол." % [RELICS[it["id"]][0], RELICS[it["id"]][1], int(it["value"])]
+	if kind != "eq" and EQ_SLOTS.has(String(it.get("slot", ""))):
+		var cur: Dictionary = equip.get(String(it["slot"]), {})
+		if not cur.is_empty():
+			t += "\nСейчас надето: " + _item_desc(cur).replace("\n", " · ")
+	detail_label.text = t
+
+func _slot_input(ev: InputEvent, kind: String, key: Variant) -> void:
+	if not (ev is InputEventMouseButton) or not (ev as InputEventMouseButton).pressed:
+		return
+	var mb := ev as InputEventMouseButton
+	if kind == "shop":
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_buy(int(key))
+		_refresh_inv()
+		return
+	var cur := _get_slot(kind, key)
+	if mb.button_index == MOUSE_BUTTON_LEFT:
+		if held.is_empty():
+			if cur.is_empty():
+				return
+			if mb.shift_pressed:
+				_quick_move(kind, key, cur)
+			else:
+				held = cur
+				_set_slot(kind, key, {})
+		else:
+			if not _accepts(kind, key, held):
+				detail_label.text = "Сюда это не надеть."
+				return
+			if cur.is_empty():
+				_set_slot(kind, key, held)
+				held = {}
+			elif _stackable(cur, held) and int(cur["count"]) + int(held["count"]) <= _stack_max(cur):
+				cur["count"] = int(cur["count"]) + int(held["count"])
+				held = {}
+			else:
+				_set_slot(kind, key, held)
+				held = cur
+	elif mb.button_index == MOUSE_BUTTON_RIGHT:
+		if cur.is_empty():
+			return
+		var slot: String = cur["slot"]
+		if scr == "shop" and kind == "inv" and cur.has("keep"):
+			detail_label.text = "Это не продаётся"
+		elif scr == "shop" and kind == "inv":
+			var price := int(cur["value"]) / 2
+			sv["gold"] = int(sv["gold"]) + price
+			if cur.has("count") and int(cur["count"]) > 1:
+				cur["count"] = int(cur["count"]) - 1
+			else:
+				_set_slot(kind, key, {})
+			detail_label.text = "Продано за %d зол." % price
+		elif slot == "heal" or slot == "potion" or slot == "food":
+			_drink(cur)
+		elif kind == "eq":
+			if _add_to_inv(cur):
+				equip.erase(String(key))
+		else:
+			_quick_move(kind, key, cur)
+	_recalc()
+	_refresh_inv()
+
+func _quick_move(kind: String, key: Variant, cur: Dictionary) -> void:
+	var slot: String = cur["slot"]
+	if kind == "eq":
+		if _add_to_inv(cur):
+			equip.erase(String(key))
+		return
+	if EQ_SLOTS.has(slot):
+		var old: Dictionary = equip.get(slot, {})
+		equip[slot] = cur
+		inv[int(key)] = old
+		return
+	var i := int(key)
+	var rng: Array = range(HOTBAR, INV_SIZE) if i < HOTBAR else range(HOTBAR)
+	for j: int in rng:
+		if inv[j].is_empty():
+			inv[j] = cur
+			inv[i] = {}
+			return
+
+func _inv_bg_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		held_icon.position = mm.position - Vector2(22, 22)
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and not held.is_empty():
+		var mp := (ev as InputEventMouseButton).position
+		var on_win := false
+		for wn: String in ["win", "eqwin", "hotbar"]:
+			var wp := inv_root.get_node(wn) as Control
+			if Rect2(wp.position, wp.size).has_point(mp):
+				on_win = true
+		if not on_win:
+			if held.has("keep"):
+				detail_label.text = "%s остаётся с тобой" % _iname(held)
+				return
+			_drop_item(player.global_position + _look_flat() * 1.2, held, true)
+			detail_label.text = "Выброшено: %s" % _iname(held)
+			held = {}
+			_refresh_inv()
+
+func _buy(i: int) -> void:
+	if i >= shop_offers.size():
+		return
+	var o: Dictionary = shop_offers[i]
+	var price: int = o["value"]
+	if int(sv["gold"]) < price:
+		detail_label.text = "Не хватает золота (нужно %d)." % price
+		return
+	if String(o["slot"]) == "relic":
+		sv["gold"] = int(sv["gold"]) - price
+		_apply_relic(String(o["id"]))
+		shop_offers.remove_at(i)
+		detail_label.text = "Куплено: %s — %s" % [RELICS[o["id"]][0], RELICS[o["id"]][1]]
+		Audio.play("buy")
+		return
+	var it := o.duplicate(true)
+	if it.has("count"):
+		it["count"] = 1
+	if not _add_to_inv(it):
+		detail_label.text = "Инвентарь полон."
+		return
+	sv["gold"] = int(sv["gold"]) - price
+	if not o.has("count"):
+		shop_offers.remove_at(i)
+	detail_label.text = "Куплено: %s" % _iname(it)
+	Audio.play("buy")
+
+
+# окна по местам: сохранённые (сдвинула мышью) или рядом по центру экрана
+func _place_windows() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var eqw := inv_root.get_node("eqwin") as Control
+	var win := inv_root.get_node("win") as Control
+	var gap := 16.0
+	var total := eqw.size.x + gap + win.size.x
+	var x0 := floorf((vp.x - total) * 0.5)
+	var y0 := floorf((vp.y - maxf(eqw.size.y, win.size.y)) * 0.5)
+	var saved: Dictionary = sv.get("ui_win", {}) if sv.get("ui_win") is Dictionary else {}
+	var hb := inv_root.get_node("hotbar") as Control
+	hb.size = Vector2(54.0 * HOTBAR - 4.0, 50.0)
+	hb.position = Vector2(floorf(vp.x * 0.5 - 54.0 * HOTBAR * 0.5), vp.y - 50.0 - 18.0)   # как хотбар в игре (_layout_hud)
+	y0 = minf(y0, hb.position.y - 12.0 - maxf(eqw.size.y, win.size.y))
+	var top := float(call("_menu_top"))   # сверху — вкладки меню
+	y0 = maxf(y0, maxf(8.0, top))
+	for p: Array in [[eqw, Vector2(x0, y0)], [win, Vector2(x0 + eqw.size.x + gap, y0)]]:
+		var c: Control = p[0]
+		var pos: Vector2 = saved.get(String(c.name), p[1])
+		c.position = pos.clamp(Vector2(0, top), (vp - c.size).max(Vector2(0, top)))
+
+# окно тянется за заголовок (верхние 40 px)
+func _win_drag(ev: InputEvent, w: Control) -> void:
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var mb := ev as InputEventMouseButton
+		if mb.pressed and mb.position.y < 40.0 and held.is_empty():
+			_win_drag_off = mb.position
+			w.move_to_front()
+		elif not mb.pressed and _win_drag_off.x >= 0.0:
+			_win_drag_off = Vector2(-1, -1)
+			if not (sv.get("ui_win") is Dictionary):
+				sv["ui_win"] = {}
+			(sv["ui_win"] as Dictionary)[String(w.name)] = w.position
+	elif ev is InputEventMouseMotion and _win_drag_off.x >= 0.0:
+		var vp := get_viewport().get_visible_rect().size
+		var top := float(call("_menu_top"))
+		w.position = (w.position + (ev as InputEventMouseMotion).position - _win_drag_off).clamp(Vector2(0, top), (vp - w.size).max(Vector2(0, top)))
+
+# k брони против врага уровня lv (как в 10_enemies: урон × k / (k + броня))
+func _armor_k_at(lv: int) -> float:
+	return CFG.armor_k * (1.0 + CFG.armor_k_per_level * float(maxi(0, lv - 1)))

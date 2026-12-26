@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ZoneDef" format=3 uid="uid://b8wjx3djgf75c"]
+
+[ext_resource type="Script" uid="uid://bd4q732k1f3pm" path="res://scripts/config/zone_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/surface_biomes/trakt.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Холмы у старого тракта"
+from = 0.22
+biome = ExtResource("2")
+level = 4
+mobs = Array[String](["hound", "hound", "spider", "archer"])
+packs = 34
+village = "Бродовая"
+more_villages = Array[String](["Ольховка", "Камышино"])
+trouble = "Вожак волчьей стаи режет наш скот у брода. Пока он жив, к нам никто не ходит."
+boss = "hound"
+boss_title = "Вожак Серая Грива"

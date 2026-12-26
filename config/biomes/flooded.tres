@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3 uid="uid://cte1f6qeg08kt"]
+
+[ext_resource type="Script" uid="uid://beydfb64c3f1j" path="res://scripts/config/biome_def.gd" id="1_1vguq"]
+
+[resource]
+script = ExtResource("1_1vguq")
+id = "flooded"
+title = "Затопленные чертоги"
+wall_color = Color(0.28, 0.36, 0.45, 1)
+floor_color = Color(0.22, 0.28, 0.34, 1)
+light_color = Color(0.5, 0.8, 1, 1)
+fog_color = Color(0.03, 0.05, 0.09, 1)
+glow_color = Color(0.4, 0.8, 1, 1)
+liquid_color = Color(0.15, 0.4, 0.75, 1)
+mobs = Array[String](["drowned", "drowned", "ghost", "ghost", "skeleton", "archer", "slime", "bat", "bloater", "bloater", "guard"])
+boss = "sorrow"
+boss_title = "Тоска Глубины"
+boss_hp = 240.0

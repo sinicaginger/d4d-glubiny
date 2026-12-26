@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="WeatherDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weather_def.gd" id="1_w"]
+
+[resource]
+script = ExtResource("1_w")
+title = "Ясно"
+weight = 3.0
+minutes = Vector2(4, 8)

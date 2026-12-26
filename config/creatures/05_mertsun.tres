@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mertsun"
+title = "Мерцун"
+about = "Просыпается, когда гаснет закат. Летит туда, где темнее всего, чтобы там стало светлее."
+often = 3.0
+group = Vector2i(1, 3)
+place = 1
+time = 2
+temper = 0
+shy = 10.0
+nerve = 1.6
+walk = 1.2
+run = 6.0
+hover = 0.7
+likes = Array[String](["violet", "bluebell"])
+hits = 3
+ring_time = 1.25
+ring_band = 0.15
+help = 6
+help_power = 0.6
+fight = 0.2
+fight_every = 2.0
+form = 4
+size = 0.8
+coat = Color(0.420, 0.384, 0.659, 1)
+stripe = Color(0.561, 0.525, 0.847, 1)
+belly = Color(0.914, 0.886, 1.000, 1)
+accent = Color(0.949, 0.722, 0.918, 1)
+nose = Color(0.227, 0.196, 0.400, 1)
+paws = Color(0.290, 0.259, 0.502, 1)
+glow = Color(0.561, 0.957, 1.000, 1)
+glow_power = 2.2
+rare_coat = Color(0.949, 0.941, 0.980, 1)
+rare_stripe = Color(1.000, 0.886, 0.627, 1)
+rare_accent = Color(1.000, 0.702, 0.369, 1)

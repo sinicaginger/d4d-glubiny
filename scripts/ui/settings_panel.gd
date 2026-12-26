@@ -1,0 +1,158 @@
+extends Control
+## Окно «Настройки» (scenes/ui/settings_panel.tscn): в главном меню и на паузе. Мышь, экран и графика; меняется сразу, на ходу.
+## Внешний вид меняй в сцене; узлы ищутся по уникальным именам (%Имя), их можно двигать как угодно.
+## Графика: значения и применение — autoload Gfx, готовые наборы и ступени — config/graphics.tres.
+
+signal closed
+
+@export var allow_reset := true   ## показывать кнопку «Сбросить прогресс»
+
+# списки: ключ Gfx → [узел, [[надпись, значение], …]]
+const LISTS := {
+	"fps": ["Fps", [["Без лимита", 0], ["60", 60], ["40", 40], ["30", 30]]],
+	"shadows": ["Shadows", [["Полные", 2], ["Лёгкие", 1], ["Выкл", 0]]],
+	"msaa": ["Msaa", [["Выкл", 0], ["2×", 1], ["4×", 2]]],
+	"detail": ["Detail", [["Полная", 2], ["Средняя", 1], ["Низкая", 0]]],
+	"clouds": ["Clouds", [["Все", 2], ["Меньше", 1], ["Выкл", 0]]],
+}
+const HINTS := {
+	"Sens": "Как быстро поворачивается камера от движения мыши.",
+	"Fullscreen": "Игра на весь экран или в окне.",
+	"Preset": "«Как задумано» — полная картинка. Остальные легче для компьютера.",
+	"Sharpness": "Разрешение 3D. Ниже — мягче картинка и заметно меньше работы видеокарте. Интерфейс остаётся чётким.",
+	"Fps": "Меньше кадров — меньше греется. 30 кадров — примерно вдвое меньше работы, чем 60.",
+	"Steady": "Когда видеокарта не успевает, картинка сама становится чуть мягче, а потом возвращается. Интерфейс не меняется.",
+	"Shadows": "Для теней вся сцена рисуется ещё раз. «Лёгкие» — короче и мягче.",
+	"Msaa": "Убирает лесенки на краях кубиков.",
+	"Detail": "Как близко земля и деревья становятся из крупных кубиков.",
+	"Grass": "Пучки травы и цветы рядом с героем.",
+	"Clouds": "«Выкл» убирает и объёмные облака, и слой облаков на небе.",
+	"Ground": "Вместо кубиков — ровная земля с текстурами и травинками. То же, что smooth в config/ground.tres.",
+	"Real": "Деревья с корой и листвой вместо кубиков. То же, что real в config/real_look.tres.",
+	"Glow": "Свечение ярких мест (сейчас оно в пещерах) и размытие дали, если оно включено в сцене вида.",
+	"Blur": "Без него окна темнее и плотнее, а ячейки внизу просто полупрозрачные.",
+}
+
+var _t := 0   # когда обновили строку замера, мс
+
+func _ready() -> void:
+	%Sens.value_changed.connect(func(v: float) -> void:
+		Game.sv["sens"] = v
+		_sync())
+	%Fullscreen.toggled.connect(func(on: bool) -> void:
+		Game.sv["full"] = on
+		Game.apply_settings())
+	%Reset.visible = allow_reset
+	%Line2.visible = allow_reset
+	%Reset.pressed.connect(func() -> void: %ResetConfirm.popup_centered())
+	%ResetConfirm.confirmed.connect(func() -> void:
+		Game.reset_progress()
+		_sync())
+	%Preset.add_item("Как задумано", 0)
+	for i in Gfx.def.presets.size():
+		%Preset.add_item(Gfx.def.presets[i].title if Gfx.def.presets[i] != null else "—", i + 1)
+	%Preset.add_item("Свой", 100)
+	%Preset.set_item_disabled(%Preset.item_count - 1, true)   # включается сам, когда меняешь что-то ниже
+	%Preset.item_selected.connect(func(i: int) -> void:
+		Gfx.use_preset(i)
+		_sync())
+	for key: String in LISTS:
+		var ob := _node(LISTS[key][0]) as OptionButton
+		for it: Array in LISTS[key][1]:
+			ob.add_item(it[0], it[1])
+		ob.item_selected.connect(func(i: int) -> void: _put(key, ob.get_item_id(i)))
+	%Sharpness.value_changed.connect(func(v: float) -> void: _put("sharpness", snappedf(v, 0.05)))
+	%Grass.value_changed.connect(func(v: float) -> void: _put("grass", snappedf(v, 0.1)))
+	%Steady.toggled.connect(func(on: bool) -> void: _put("steady", on))
+	%Ground.toggled.connect(func(on: bool) -> void: _put("ground", on))
+	%Real.toggled.connect(func(on: bool) -> void: _put("real", on))
+	%Glow.toggled.connect(func(on: bool) -> void: _put("glow", on))
+	%Blur.toggled.connect(func(on: bool) -> void: _put("blur", on))
+	%Back.pressed.connect(func() -> void:
+		hide()
+		closed.emit())
+	for n: String in HINTS:
+		var c := _node(n)
+		c.mouse_entered.connect(_hint.bind(n))
+		c.focus_entered.connect(_hint.bind(n))
+	visibility_changed.connect(_shown)
+	_shown()
+
+func _node(n: String) -> Control:
+	return get_node("%" + n) as Control
+
+func _hint(n: String) -> void:
+	%Hint.text = HINTS[n]
+
+func _put(key: String, v: Variant) -> void:
+	Gfx.put(key, v)
+	_sync()
+
+var _open := false
+func _shown() -> void:
+	var on := is_visible_in_tree()
+	if on == _open:
+		return
+	_open = on
+	Gfx.measure(on)
+	if not on:
+		Game.save_game()   # закрыли как угодно (кнопка, Esc) — выбор сохранён
+		return
+	_t = 0
+	%Load.text = "Замер…"
+	Gfx.look()
+	_sync()
+	%Hint.text = ""
+	_focus.call_deferred(%Back)
+
+func _sync() -> void:
+	%Sens.set_value_no_signal(float(Game.sv.get("sens", 1.0)))
+	%SensValue.text = "%.2f" % float(Game.sv.get("sens", 1.0))
+	%Fullscreen.set_pressed_no_signal(bool(Game.sv.get("full", false)))
+	var p := Gfx.current_preset()
+	%Preset.select(p if p >= 0 else %Preset.item_count - 1)
+	for key: String in LISTS:
+		var ob := _node(LISTS[key][0]) as OptionButton
+		var v := int(Gfx.value(key))
+		var i := ob.get_item_index(v)
+		if i < 0:   # в game_config стоит число не из списка (например, fps_limit 75)
+			ob.add_item(str(v), v)
+			i = ob.item_count - 1
+		ob.select(i)
+	# на Retina 100% — это половина экрана (game_config render_scale_3d): можно и чётче
+	%Sharpness.max_value = snappedf(1.0 / Gfx.base_scale(), 0.05)
+	%Sharpness.set_value_no_signal(float(Gfx.value("sharpness")))
+	var px := Vector2(get_tree().root.size) * clampf(Gfx.base_scale() * float(Gfx.value("sharpness")), 0.25, 1.0)
+	%SharpnessValue.text = "%d%% · %d×%d" % [roundi(float(Gfx.value("sharpness")) * 100.0), roundi(px.x), roundi(px.y)]
+	%Grass.set_value_no_signal(float(Gfx.value("grass")))
+	%GrassValue.text = "%d%%" % roundi(float(Gfx.value("grass")) * 100.0)
+	%Steady.set_pressed_no_signal(bool(Gfx.value("steady")))
+	%Ground.set_pressed_no_signal(bool(Gfx.value("ground")))
+	%Real.set_pressed_no_signal(bool(Gfx.value("real")))
+	%Glow.set_pressed_no_signal(bool(Gfx.value("glow")))
+	%Blur.set_pressed_no_signal(bool(Gfx.value("blur")))
+
+func _process(_delta: float) -> void:
+	if not _open:
+		return
+	var now := Time.get_ticks_msec()   # не delta: на паузе время игры стоит
+	if _t == 0:
+		_t = now
+	if now - _t < 500:
+		return
+	_t = now
+	# мир за окном стоит: показываем, с какой скоростью он рисовался, пока был живым, а не скорость самого меню
+	var still := Gfx.holding()
+	var ms := Gfx.live_ms if still else Gfx.gpu_ms()
+	var gpu := "  ·  видеокарта %.1f мс на кадр" % ms if ms > 0.01 else ""
+	if not still:
+		%Load.text = "Кадров в секунду сейчас: %d" % Engine.get_frames_per_second() + gpu
+	elif Gfx.live_fps > 0.0:
+		var top := float(Gfx.value("fps"))
+		%Load.text = "В игре примерно %d кадров в секунду" % roundi(minf(Gfx.live_fps, top) if top > 0.0 else Gfx.live_fps) + gpu
+	else:
+		%Load.text = "Замер…"
+
+func _focus(c: Control) -> void:
+	if is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree():
+		c.grab_focus()

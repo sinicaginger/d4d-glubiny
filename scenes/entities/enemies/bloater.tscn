@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://sprites/shadow.png" id="sh"]
+[ext_resource type="Texture2D" path="res://sprites/bloater.png" id="tex"]
+
+[node name="bloater" type="Node3D"]
+
+[node name="Sprite" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5250, 0)
+pixel_size = 0.05250
+billboard = 1
+shaded = true
+alpha_cut = 1
+texture_filter = 0
+texture = ExtResource("tex")
+
+[node name="Shadow" type="Sprite3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.03, 0)
+modulate = Color(1, 1, 1, 0.75)
+pixel_size = 0.05000
+shaded = false
+texture_filter = 0
+render_priority = -1
+texture = ExtResource("sh")
+

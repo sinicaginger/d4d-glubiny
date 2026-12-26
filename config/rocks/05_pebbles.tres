@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RockDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/rock_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Камешки"
+size = Vector2(0.5, 0.9)
+space = 0
+collision = false
+pieces = Vector2i(2, 4)
+piece_spread = 1.2
+moss = 0.1
+voxel_mul = 0.5

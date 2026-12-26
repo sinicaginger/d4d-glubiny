@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="RoadsideDef" format=3 uid="uid://be1yi610jgfee"]
+
+[ext_resource type="Script" uid="uid://cqpsbhpwtuab7" path="res://scripts/config/roadside_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")

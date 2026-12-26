@@ -1,0 +1,155 @@
+[gd_resource type="Resource" script_class="StoryDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/story_def.gd" id="1_xqayq"]
+[ext_resource type="Script" path="res://scripts/config/story_step_def.gd" id="2_vdnqr"]
+
+[sub_resource type="Resource" id="Resource_cjkvp"]
+script = ExtResource("2_vdnqr")
+chapter = "Первые шаги"
+title = "Поговори: {hunter}"
+text = "Жителям деревни нужна помощь. {hunter} стоит у площади — подойди и нажми E."
+hint = "кольцо на карте"
+target = "hunter"
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_ox1q0"]
+script = ExtResource("2_vdnqr")
+title = "Возьми задание на охоту"
+text = "Выбери задание и нажми «Взять». Взятые задания — J."
+kind = 3
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_phxjk"]
+script = ExtResource("2_vdnqr")
+title = "Выполни охоту"
+text = "Ход охоты — в списке справа. Готово — отнеси тому, кто просил."
+kind = 4
+reward_gold = 15
+reward_xp = 30
+
+[sub_resource type="Resource" id="Resource_itb7d"]
+script = ExtResource("2_vdnqr")
+title = "Поговори: {herbalist}"
+text = "{herbalist} ищет того, кто соберёт цветы на полянах."
+hint = "кольцо на карте"
+target = "herbalist"
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_bk3de"]
+script = ExtResource("2_vdnqr")
+title = "Собери фиалки"
+text = "Фиолетовые цветы растут на полянах. Подойди и нажми E — они лягут в сумку."
+hint = "фиалки в сумке"
+kind = 2
+target = "violet"
+count = 3
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_phbjc"]
+script = ExtResource("2_vdnqr")
+title = "Загляни: {smith}"
+text = "За золото оружие станет острее."
+hint = "кольцо на карте"
+target = "smith"
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_n04bf"]
+script = ExtResource("2_vdnqr")
+chapter = "Пещеры"
+title = "Поговори: {miner}"
+text = "{miner} знает, где вход в пещеру."
+hint = "кольцо на карте"
+target = "miner"
+reward_xp = 10
+
+[sub_resource type="Resource" id="Resource_j7uij"]
+script = ExtResource("2_vdnqr")
+title = "Найди вход в пещеру"
+text = "Пещеры отмечены на карте (M)."
+hint = "кольцо на карте"
+kind = 7
+target = "cave"
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_6mq5n"]
+script = ExtResource("2_vdnqr")
+title = "Пройди пещеру до конца"
+text = "На каждом этаже есть люк вниз. С последнего этажа выйдешь обратно наверх."
+hint = "любая пещера"
+kind = 6
+reward_gold = 40
+reward_xp = 60
+
+[sub_resource type="Resource" id="Resource_au5lm"]
+script = ExtResource("2_vdnqr")
+title = "Дорасти до 3 уровня"
+text = "Задания жителей, враги и пещеры дают опыт."
+kind = 8
+count = 3
+
+[sub_resource type="Resource" id="Resource_y2f5s"]
+script = ExtResource("2_vdnqr")
+chapter = "Дальние земли"
+title = "Поднимись на вышку"
+text = "С вышек видно округу. Ближайшая отмечена на карте."
+hint = "кольцо на карте"
+kind = 7
+target = "tower"
+reward_xp = 40
+
+[sub_resource type="Resource" id="Resource_4j411"]
+script = ExtResource("2_vdnqr")
+title = "Дойди до соседней деревни"
+text = "За родной деревней есть другие. В них беда — им нужна помощь."
+hint = "кольцо на карте"
+kind = 7
+target = "village"
+reward_xp = 40
+
+[sub_resource type="Resource" id="Resource_bhglv"]
+script = ExtResource("2_vdnqr")
+text = "Староста расскажет, что случилось с его землёй."
+hint = "староста у костра"
+target = "elder"
+reward_xp = 20
+
+[sub_resource type="Resource" id="Resource_slx4g"]
+script = ExtResource("2_vdnqr")
+title = "Победи хозяина земель"
+text = "Полевой босс отмечен на карте красной звездой. Сначала подкачайся."
+hint = "кольцо на карте"
+kind = 9
+
+[sub_resource type="Resource" id="Resource_has6y"]
+script = ExtResource("2_vdnqr")
+title = "Вернись к старосте"
+text = "Расскажи старосте, что земля снова спокойна. Спасённая деревня откроет путь через таверну."
+hint = "староста у костра"
+kind = 10
+reward_gold = 50
+reward_xp = 80
+
+[sub_resource type="Resource" id="Resource_e7uau"]
+script = ExtResource("2_vdnqr")
+chapter = "Башня волшебника"
+title = "Найди башню волшебника"
+text = "Говорят, за дальними землями стоит башня волшебника."
+hint = "кольцо на карте"
+kind = 7
+target = "wtower"
+reward_gold = 100
+reward_xp = 150
+
+[sub_resource type="Resource" id="Resource_wfin"]
+script = ExtResource("2_vdnqr")
+title = "Узнай, кто живёт в башне"
+text = "Дверь не заперта. Внутри тихо, только где-то глубоко кто-то ходит."
+hint = "кольцо на карте"
+kind = 6
+target = "wizard"
+reward_gold = 300
+reward_xp = 400
+
+[resource]
+script = ExtResource("1_xqayq")
+steps = Array[ExtResource("2_vdnqr")]([SubResource("Resource_cjkvp"), SubResource("Resource_ox1q0"), SubResource("Resource_phxjk"), SubResource("Resource_itb7d"), SubResource("Resource_bk3de"), SubResource("Resource_phbjc"), SubResource("Resource_n04bf"), SubResource("Resource_j7uij"), SubResource("Resource_6mq5n"), SubResource("Resource_au5lm"), SubResource("Resource_y2f5s"), SubResource("Resource_4j411"), SubResource("Resource_bhglv"), SubResource("Resource_slx4g"), SubResource("Resource_has6y"), SubResource("Resource_e7uau"), SubResource("Resource_wfin")])

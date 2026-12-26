@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://d3ab133ic6uj0"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_4n6nx"]
+
+[resource]
+script = ExtResource("1_4n6nx")
+id = "wraith"
+title = "Призрачный жнец"
+hp = 18.0
+damage = 8.0
+reach = 1.8
+windup = 0.45
+xp = 16
+gold = 8
+ai = "melee"
+flying = true
+skill = "blink"
+skill_cooldown = Vector2(4, 6)
+threat = 3
+ghostly = true
+tame_help = 6
+tame_power = 0.4
+tame_fight = 0.4
+tame_element = 2

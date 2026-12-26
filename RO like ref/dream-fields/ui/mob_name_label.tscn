@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://q8jhkaque6dm"]
+
+[ext_resource type="Script" uid="uid://6oev6xbd6mok" path="res://ui/mob_name_label.gd" id="1_oxbs3"]
+[ext_resource type="FontFile" uid="uid://bgrk7oyyd5vy5" path="res://ui/fonts/CormorantGaramond-SemiBold.ttf" id="2_7inq3"]
+
+[node name="MobNameLabel" type="Control" unique_id=1277647059]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_oxbs3")
+
+[node name="Label" type="Label" parent="." unique_id=916286908]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = ExtResource("2_7inq3")
+theme_override_font_sizes/font_size = 30
+text = "Test"

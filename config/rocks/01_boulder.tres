@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="RockDef" format=3 uid="uid://cruvfslrk3kmq"]
+
+[ext_resource type="Script" uid="uid://1xylwqwo1pr0" path="res://scripts/config/rock_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")

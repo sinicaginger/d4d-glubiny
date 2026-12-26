@@ -1,0 +1,528 @@
+extends "res://scripts/dungeon/12o_way_events.gd"
+# НАЧАЛО ИГРЫ И РАССКАЗЫ ЖИТЕЛЕЙ: встреча в поле, дорога в деревню за проводником, реплики шагов истории (StoryStepDef.says),
+# кто из жителей уже в деревне и кто уже поручает дела (StoryNpcDef). Все слова и числа — в файле истории (world.tres → story).
+# Нет истории или выключена — все жители на местах и говорят как раньше.
+# В герое хранится только «встреча была»: poi_done, ключ INTRO_KEY.
+
+const INTRO_KEY := "intro"
+
+var _guide := {}            # проводник: {n, state: wait — ждёт героя, talked — зовёт, lead — ведёт, home, face, face0, path, i, t}
+var _tell_n := {}           # кто рассказывает (пусто — никто)
+var _tell_pages: Array[String] = []
+var _tell_i := 0
+var _tell_done := Callable()
+var _people_t := 0.0
+
+func _intro_on() -> bool:
+	var d := _story()
+	return d != null and d.enabled and d.intro and world_on and surface and story_i == 0 and not CFG.test_on \
+		and not poi_done.has(INTRO_KEY) and not Game.menu_bg and try_biome == null and not _npc_of_role(d.intro_who).is_empty()
+
+# ───── КТО УЖЕ В ДЕРЕВНЕ ─────
+
+func _surf_car_spawn() -> void:
+	super()
+	_guide = {}
+	_tell_n = {}
+	_rope_at = Vector2i(-2, -2)
+	_rope_way = []
+	_rope_none = false
+	_people_sync(true)
+	if _intro_on():
+		_guide_place()
+
+func _npc_here(n: Dictionary) -> bool:
+	var s := _story_npc(String(n["role"]))
+	if s == null or String(n["at"]) != "":
+		return true
+	var st := _story_step()
+	if st != null and st.kind == 0 and st.target == String(n["role"]):
+		return true
+	if _dlv_on() and dlv_n < s.comes_deliveries:
+		return false
+	return captured_places.is_empty() or _cap_freed() >= s.comes_towers
+
+func _people_sync(first := false) -> void:
+	for n: Dictionary in village_npcs:
+		if String(n["at"]) != "":
+			continue
+		var here := _npc_here(n)
+		if here == not n.has("away"):
+			continue
+		if not first and here and _on_screen(n["pos"]):
+			continue   # не из воздуха: появится, когда отвернёшься или отойдёшь
+		_npc_away(n, not here)
+		if here and not first:
+			var s := _story_npc(String(n["role"]))
+			if s != null and s.comes_text != "":
+				_say(_story_fmt(s.comes_text), 5.0)
+
+func _on_screen(p: Vector3) -> bool:
+	return cam != null and cam.global_position.distance_to(p) < 60.0 and cam.is_position_in_frustum(p + Vector3.UP)
+
+func _npc_away(n: Dictionary, away: bool) -> void:
+	if away:
+		var its := interacts.filter(func(it: Dictionary) -> bool: return String(it.get("npc", "")) == String(n["id"]))
+		n["away"] = its
+		for it: Dictionary in its:
+			interacts.erase(it)
+			if is_instance_valid(it.get("node")):
+				(it["node"] as Node3D).visible = false   # у торговца это и прилавок
+		cur_interact = {}
+	else:
+		for it: Dictionary in n["away"]:
+			interacts.append(it)
+			if is_instance_valid(it.get("node")):
+				(it["node"] as Node3D).visible = true
+		n.erase("away")
+	(n["node"] as Node3D).visible = not away
+	_npc_solid(n, not away)
+
+func _npc_solid(n: Dictionary, on: bool) -> void:
+	for ch: Node in (n["body"] as Node).get_children():
+		if ch is CollisionShape3D:
+			(ch as CollisionShape3D).set_deferred("disabled", not on)
+
+func _npc_early(n: Dictionary) -> bool:
+	var s := _story_npc(String(n.get("role", "")))
+	return s != null and String(n.get("at", "")) == "" and _dlv_on() and dlv_n < s.asks_after
+
+# ───── ВСТРЕЧА И ДОРОГА В ДЕРЕВНЮ ─────
+
+func _guide_place() -> void:
+	var n := _npc_of_role(_story().intro_who)
+	var to := wild_dir if wild_now and start_cell == wild_cell else Vector2(0, -1)
+	var a := _cc(start_cell)
+	var spot := Vector3.INF
+	for ang: float in [0.5, -0.5, 0.25, -0.25, 1.0, -1.0, 1.6, -1.6, 2.4, PI]:   # перед героем, чуть сбоку
+		var v := to.rotated(ang) * 3.4
+		var p := a + Vector3(v.x, 0, v.y)
+		var c := _cell_of(p)
+		if _at_wheels(p, 0.9):
+			continue
+		if _walk(c) and pool_map[_idx(c.x, c.y)] == 0 and String(surf_props.get(c, "start")) in ["start", "square"] and absf(_surf_h(p) - _surf_h(a)) < 0.9:
+			spot = p
+			break
+	if spot == Vector3.INF:
+		return   # встать негде: ждёт в деревне, заговорит, когда подойдёшь
+	_guide = {"n": n, "state": "wait", "home": n["pos"], "face0": n["face"], "t": 0.0}
+	n["face"] = ((a - spot) * Vector3(1, 0, 1)).normalized()
+	_guide_put(spot)
+	_guide["cells"] = _guide_cells(_cell_of(spot), _cell_of(_guide["home"]))
+	_dry_hush(_way_now, _hush_r())
+
+# пока проводник не довёл, стаи не выходят и на его тропу (12f_way.gd). Дошли — тихо только на дороге с посылкой
+func _hush_r() -> float:
+	return _dlv().quiet_m if _dlv_quiet() and not _way_now.is_empty() else 0.0
+
+# То же, пока идут пробовать верёвку: до обрыва новичок доходит без драки, босс земли на этой дороге его не трогает
+func _dry_hush(way: Array[Vector2i], r: float) -> void:
+	var led: Array[Vector2i] = []
+	led.assign(_guide.get("cells", []))
+	led.append_array(_rope_way)
+	_rope_boss()
+	if led.is_empty():
+		super(way, r)
+	elif r <= 0.0:
+		super(led, _dlv().quiet_m)
+	else:
+		super(led + way, r)
+
+func _guide_put(p: Vector3) -> void:
+	var n: Dictionary = _guide["n"]
+	p.y = _surf_h(p)
+	(n["node"] as Node3D).position = p
+	(n["body"] as Node3D).position = p + Vector3(0, 0.9, 0)
+	n["pos"] = p
+	for it: Dictionary in interacts:
+		if String(it.get("npc", "")) == String(n["id"]):
+			it["pos"] = p + Vector3(0, 1.0, 0)
+
+func _guide_home() -> void:
+	var n: Dictionary = _guide["n"]
+	_guide_put(_guide["home"])
+	n["face"] = _guide["face0"]
+	n.erase("walk")
+	_npc_solid(n, true)
+	_guide = {}
+	_dry_hush(_way_now, _hush_r())
+
+func _intro_talk() -> void:
+	var d := _story()
+	var n := _npc_of_role(d.intro_who)
+	var pages: Array[String] = d.intro_says.duplicate()
+	if _box_near():
+		pages.append_array(d.intro_box)
+	pages.append_array(d.intro_go)
+	_tell(n, pages, func() -> void:
+		_poi_opened(INTRO_KEY)
+		if not _guide.is_empty():
+			_guide["state"] = "talked"
+		_quest_hud()
+		_hero_save())
+
+# пока не поговорили, справа и посреди экрана ничего не подсказывает: всё скажет проводник
+func _intro_hush() -> bool:
+	return not _guide.is_empty() and String(_guide["state"]) == "wait"
+
+func _story_tick(delta: float) -> void:
+	if _intro_hush():
+		return
+	super(delta)
+	var s := _story_step()
+	var rope := s != null and s.kind == 13 and surface
+	if rope and s.show_on_map:
+		_story_cell = _rope_place()
+	if rope == _rope_way.is_empty() and (not rope or not _rope_none):
+		_rope_way.clear()
+		if rope and _dlv().quiet_n > 0 and _rope_place().x >= 0:
+			_rope_way = _dry_way(village_cell, _rope_place()).duplicate()
+		_rope_none = rope and _rope_way.is_empty()
+		_dry_hush(_way_now, _hush_r())
+
+# боссы земель стоят не стаями, их тихая дорога сама не касается
+func _rope_boss() -> void:
+	for e: Dictionary in enemies:
+		if not e.has("fboss") or float(e["hp"]) <= 0.0:
+			continue
+		if e.has("rope_home"):
+			e["home"] = e["rope_home"]
+			e.erase("rope_home")
+			e.erase("calm")
+		if bool(e["aggro"]):
+			continue
+		var h := Vector2((e["home"] as Vector3).x, (e["home"] as Vector3).z)
+		if _rope_way.any(func(c: Vector2i) -> bool: return h.distance_to((Vector2(c) + Vector2(0.5, 0.5)) * CELL) < _dlv().quiet_m):
+			e["rope_home"] = e["home"]
+			e["calm"] = true
+			_dry_aside(e, _rope_way)
+
+func _story_section() -> Dictionary:
+	return {} if _intro_hush() else super()
+
+func _delivery_section() -> Dictionary:
+	return {} if _intro_hush() else super()
+
+# первая посылка ещё лежит в траве неподалёку
+func _box_near() -> bool:
+	return cargo_ground.any(func(c: Dictionary) -> bool:
+		if not bool(c.get("lost", false)) or c.has("drop"):
+			return false
+		var a: Array = c["pos"]
+		return Vector2(float(a[0]) - player.global_position.x, float(a[1]) - player.global_position.z).length() < 40.0)
+
+func _guide_tick(delta: float) -> void:
+	var d := _story()
+	var n: Dictionary = _guide["n"]
+	var node := n["node"] as Node3D
+	var gap := Vector2(player.global_position.x - node.position.x, player.global_position.z - node.position.z).length()
+	match String(_guide["state"]):
+		"wait":
+			_guide["t"] = float(_guide["t"]) + delta
+			if float(_guide["t"]) >= d.intro_after and gap < 8.0 and player.is_on_floor() and scr == "play":
+				_intro_talk()
+			elif gap > 60.0 and not _on_screen(node.position):
+				_guide_home()   # герой ушёл сам: поговорят в деревне
+		"talked":
+			if not d.guide:
+				if gap > 30.0 and not _on_screen(node.position) and not _on_screen(_guide["home"]):
+					_guide_home()
+			elif not cargo.is_empty() or not _box_near() or gap > 14.0:
+				_guide["path"] = _guide_path(node.position, _guide["home"])
+				_guide["i"] = 0
+				_guide["state"] = "lead"
+				_npc_solid(n, false)   # идёт сквозь траву и героя, а не толкается
+		"lead":
+			var path: PackedVector2Array = _guide["path"]
+			if path.is_empty() or gap > 70.0:
+				if not _on_screen(node.position) and not _on_screen(_guide["home"]) or gap > 90.0:
+					_guide_home()
+				return
+			var at := Vector2(node.position.x, node.position.z)
+			var left := d.guide_speed * delta
+			# отстал герой — ждёт лицом к нему; пошёл дальше, только когда тот снова близко
+			var close := node.position.distance_to(_guide["home"]) < 16.0   # уже в деревне: идёт на своё место
+			var hold := not close and gap > (d.guide_wait * 0.7 if bool(_guide.get("hold", false)) else d.guide_wait)
+			var i: int = _guide["i"]
+			var me := Vector2(player.global_position.x, player.global_position.z)
+			if hold and me.distance_to(path[-1]) < at.distance_to(path[-1]):
+				hold = false   # герой ушёл вперёд — догоняет
+				left *= 1.5
+			_guide["hold"] = hold
+			n["walk"] = not hold
+			if hold:
+				n["face"] = Vector3(me.x - at.x, 0, me.y - at.y).normalized()
+				return
+			while left > 0.0 and i < path.size():
+				var v := path[i] - at
+				if v.length() > 0.01:
+					n["face"] = Vector3(v.x, 0, v.y).normalized()
+				if v.length() <= left:
+					left -= v.length()
+					at = path[i]
+					i += 1
+				else:
+					at += v.normalized() * left
+					left = 0.0
+			_guide["i"] = i
+			_guide_put(Vector3(at.x, 0, at.y))
+			if i >= path.size():
+				_guide_home()
+
+# путь точками: посуху (12f_way.gd), углы срезаны
+func _guide_path(a: Vector3, b: Vector3) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var cells := _guide_cells(_cell_of(a), _cell_of(b))
+	if cells.is_empty():
+		return out
+	for k in range(1, cells.size() - 1):
+		var p := _cc(cells[k])
+		var p0 := _cc(cells[k - 1])
+		var p1 := _cc(cells[k + 1])
+		if _at_wheels(p, 3.0) or String(surf_props.get(cells[k - 1], "")) == "near_rock" or String(surf_props.get(cells[k + 1], "")) == "near_rock":
+			out.append(Vector2(p.x, p.z))   # здесь углов не срезаем
+			continue
+		out.append(Vector2((p0.x + p.x * 2.0 + p1.x) * 0.25, (p0.z + p.z * 2.0 + p1.z) * 0.25))
+	out.append(Vector2(b.x, b.z))
+	return out
+
+# машина, мотоцикл или птица стоят здесь (с запасом more, м): на карте проходимых клеток их нет
+func _at_wheels(p: Vector3, more: float) -> bool:
+	for it: Dictionary in interacts:
+		var kind := String(it["kind"])
+		if (kind == "car" or kind == "mount") and is_instance_valid(it.get("node")):
+			var q := (it["node"] as Node3D).global_transform.affine_inverse() * p
+			var half := Vector2(1.1, 2.5) if kind == "car" and int(it.get("veh", 0)) == 0 else Vector2(0.6, 1.2)
+			if absf(q.x) < half.x + more and absf(q.z) < half.y + more:
+				return true
+	return false
+
+# дорога посуху в обход того, что стоит на колёсах
+func _guide_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	_dry_keep.erase([a, b, _dry_how()])   # путь мог запомниться, а участок земли — уже смениться: нужен и он
+	var way := _dry_way(a, b)
+	var grid: AStarGrid2D = _dry_grid.get(_dry_how())
+	if way.is_empty() or grid == null or not grid.is_in_boundsv(way[0]) or not grid.is_in_boundsv(way[-1]):
+		return way
+	# вплотную к камням — только если иначе никак: проводник пройдёт, а герой за ним упрётся
+	var hard := {}
+	for y in range(grid.region.position.y, grid.region.end.y):
+		for x in range(grid.region.position.x, grid.region.end.x):
+			var c := Vector2i(x, y)
+			if String(surf_props.get(c, "")) == "near_rock":
+				hard[c] = grid.get_point_weight_scale(c)
+				grid.set_point_weight_scale(c, float(hard[c]) + 8.0)
+	var out: Array[Vector2i] = []
+	for more: float in [2.0, 1.2, 0.6]:   # стороной не обойти — протискиваемся ближе
+		var shut := _guide_shut(grid, way, more)
+		out = grid.get_id_path(way[0], way[-1])
+		for c: Vector2i in shut:
+			grid.set_point_solid(c, false)
+		if not out.is_empty():
+			break
+	for c: Vector2i in hard:
+		grid.set_point_weight_scale(c, hard[c])
+	return out if not out.is_empty() else way
+
+# закрыть на время клетки, где стоят машина, мотоцикл, птица (с запасом more, м) и соседи
+func _guide_shut(grid: AStarGrid2D, way: Array[Vector2i], more: float) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var shut := func(c: Vector2i) -> void:
+		if c != way[0] and c != way[-1] and grid.is_in_boundsv(c) and not grid.is_point_solid(c):
+			grid.set_point_solid(c, true)
+			out.append(c)
+	for it: Dictionary in interacts:
+		if String(it["kind"]) in ["car", "mount"]:
+			var c0 := _cell_of(it["pos"])
+			for dy in range(-3, 4):
+				for dx in range(-3, 4):
+					var c := c0 + Vector2i(dx, dy)
+					if _at_wheels(_cc(c), more):
+						shut.call(c)
+	for n: Dictionary in village_npcs:   # и сквозь соседей не ходит
+		if String(n["at"]) == "":
+			shut.call(_cell_of(n["pos"]))
+	return out
+
+func _npc_tick(delta: float) -> void:
+	super(delta)
+	if not surface or not world_on:
+		return
+	_people_t -= delta
+	if _people_t <= 0.0:
+		_people_t = 0.5
+		_people_sync()
+	if not _guide.is_empty():
+		_guide_tick(delta)
+
+# ───── РАССКАЗ: несколько реплик подряд ─────
+
+func _tell(n: Dictionary, pages: Array[String], done: Callable) -> void:
+	if talk_ui == null or pages.is_empty():
+		for t: String in pages:
+			_say(_story_fmt(t), 6.0)
+		done.call()
+		return
+	_tell_n = n
+	_tell_pages = pages
+	_tell_i = 0
+	_tell_done = done
+	_talk_npc_id = String(n["id"])
+	_set_scr("talk")
+	talk_ui.speed = _wdef().npc_type_speed
+	_talk_face(n)
+	talk_ui.say(_talk_who(), _story_fmt(pages[0]))
+
+func _talk_next() -> void:
+	if _tell_n.is_empty():
+		var n := _npc_by_id(_talk_npc_id)
+		if _post_mode == "" and _talk_state == "hello" and not n.is_empty() and _npc_early(n):
+			# рано просить о помощи: только свои задания (config/quests), случайных не предлагает
+			quest_board = quest_board.filter(func(q: Dictionary) -> bool: return String(q.get("npc", "")) != _talk_npc_id or q.has("own"))
+			_own_quest_sync(n)
+			if not (quest_board + quests).any(func(q: Dictionary) -> bool: return String(q.get("npc", "")) == _talk_npc_id):
+				_talk_close()
+				return
+		super()
+		return
+	_tell_i += 1
+	if _tell_i < _tell_pages.size():
+		talk_ui.say(_talk_who(), _story_fmt(_tell_pages[_tell_i]))
+	else:
+		_talk_close()
+
+# дослушали или пропустили (Esc) — одинаково
+func _talk_close() -> void:
+	super()
+	if not _tell_n.is_empty():
+		_tell_n = {}
+		_tell_done.call()
+
+func _npc_hello(n: Dictionary) -> String:
+	var s := _story_npc(String(n.get("role", "")))
+	if s != null and s.early != "" and _npc_early(n):
+		return _story_fmt(s.early)
+	return super(n)
+
+# кто перед героем: житель родной деревни (за стойкой таверны — хозяйка)
+func _npc_front() -> Dictionary:
+	var it := cur_interact
+	var n := _npc_by_id(String(it.get("npc", "")))
+	if n.is_empty() and String(it.get("kind", "")) == "tavern" and not it.has("inn"):
+		n = _npc_of_role("keeper")
+	return n if not n.is_empty() and String(n["at"]) == "" else {}
+
+func _interact() -> void:
+	var n := _npc_front()
+	if not n.is_empty():
+		if _intro_on() and String(n["role"]) == _story().intro_who:
+			_intro_talk()
+			return
+		var s := _story_step()
+		if s != null and s.kind == 0 and s.target == String(n["role"]) and not s.says.is_empty():
+			_tell(n, s.says, func() -> void: _story_event(0, s.target))
+			return
+		if not _guide.is_empty() and is_same(_guide["n"], n) and not _story().intro_go.is_empty():
+			_tell(n, _story().intro_go, func() -> void: pass)
+			return
+	super()
+
+# до родной деревни дойти можно всегда; верёвку негде испытать — шаг пропускается
+func _story_cant(s: StoryStepDef) -> bool:
+	if s.kind == 13:
+		return not _rope_def().enabled or _rope_place().x < 0
+	return false if s.kind == 7 and s.target == "home" else super(s)
+
+# ───── ВЕРЁВКА: даёт житель (StoryStepDef.gives_rope), испытать — у обрыва рядом с деревней ─────
+
+const ROPE_FAR := 70        # дальше от деревни обрыв не ищем, клеток
+const ROPE_HIGH := 5.0      # ищем обрыв повыше, метров; такого нет — подойдёт самый близкий
+var _rope_at := Vector2i(-2, -2)   # где испытать верёвку: −2 — ещё не искали, −1 — такого места нет
+var _rope_way: Array[Vector2i] = []     # дорога из деревни к этому обрыву, пока он нужен
+var _rope_none := false                # дороги туда нет: не искать каждый кадр
+var _rope_y0 := INF         # на какой высоте герой взялся за верёвку
+
+func _rope_later() -> bool:
+	var d := _story()
+	if d == null or not d.enabled or not d.intro or CFG.test_on or not world_on:
+		return false
+	for i in range(maxi(0, story_i), d.steps.size()):
+		if d.steps[i].gives_rope:
+			return true
+	return false
+
+# при входе в мир: новому герою верёвки даст житель, а не рюкзак
+func _rope_give() -> void:
+	if _rope_given or not _rope_later():
+		super()
+		return
+	if wild_now and level == 1:
+		for i in inv.size():
+			if not (inv[i] as Dictionary).is_empty() and String((inv[i] as Dictionary).get("slot", "")) == "rope":
+				inv[i] = {}
+
+func _story_check() -> void:
+	var was := story_i
+	super()
+	var d := _story()
+	for i in range(was, mini(story_i, d.steps.size() if d != null else 0)):
+		if d.steps[i].gives_rope:
+			_rope_gift()
+
+func _rope_gift() -> void:
+	var n := _rope_def().start_count
+	if not _rope_def().enabled or n <= 0 or (_rope_given and _rope_count() > 0):
+		return
+	_rope_given = true
+	var it := _make_rope(n)
+	if not _add_to_inv(it):
+		_drop_item(player.global_position + _look_flat(), it)   # рюкзак полон — ляжет рядом
+	_log("Верёвка ×%d: подойди к обрыву или скале и нажми E" % n, Color(0.9, 0.8, 0.55))
+	Audio.play("quest_take")
+	_hero_save()
+
+# ближайший к деревне обрыв, куда можно дойти и где верёвка закрепится
+func _rope_place() -> Vector2i:
+	if _rope_at.x != -2:
+		return _rope_at
+	_rope_at = Vector2i(-1, -1)
+	var rd := _rope_def()
+	for r in range(4, ROPE_FAR):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1) if absi(dy) == r else [-r, r]:
+				var c := village_cell + Vector2i(dx, dy)
+				if not _inb(c.x - 3, c.y - 3) or not _inb(c.x + 3, c.y + 3) or dry_map.size() != MAP_W * MAP_H or dry_map[_idx(c.x, c.y)] != 2:
+					continue
+				var p := _cc(c)
+				p.y = _surf_raw(p.x, p.z)
+				for v: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+					var q := p + v * 3.5
+					q.y = _surf_raw(q.x, q.z)
+					if absf(q.y - p.y) < rd.min_height or minf(p.y, q.y) < _wdef().water_level + 0.3:
+						continue
+					var pl := _rope_scan(p + Vector3(0, 0.9, 0), v, rd.near, rd.near)
+					if not pl.is_empty() and bool(pl["ok"]) and bool(pl["terrain"]) and float(pl["h"]) <= minf(rd.throw_height, rd.length * 0.6):
+						if _rope_at.x < 0:
+							_rope_at = c
+						if float(pl["h"]) >= ROPE_HIGH:
+							_rope_at = c
+							return c
+	return _rope_at
+
+func _story_fmt(t: String) -> String:
+	if "{cliff}" in t:
+		var c := _rope_place()
+		var v := Vector2(c - village_cell)
+		t = t.replace("{cliff}", "" if c.x < 0 else GOAL_SIDES[posmod(int(round(v.angle() / (PI * 0.25))), 8)] + " от деревни")
+	return super(t)
+
+# сколько поднялись или спустились, пока держались
+func _rope_tick(delta: float) -> void:
+	super(delta)
+	if not rope_on:
+		_rope_y0 = INF
+	elif _rope_y0 == INF:
+		_rope_y0 = player.global_position.y
+	elif absf(player.global_position.y - _rope_y0) > 2.0:
+		_rope_y0 = player.global_position.y
+		_story_event(13)

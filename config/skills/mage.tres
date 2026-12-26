@@ -1,0 +1,193 @@
+[gd_resource type="Resource" script_class="SkillTreeDef" format=3 uid="uid://ccr3rkdeoq106"]
+
+[ext_resource type="Script" uid="uid://vxd5d8fahbh4" path="res://scripts/config/skill_tree_def.gd" id="1_ujqoi"]
+[ext_resource type="Script" uid="uid://6bt13fkhy37k" path="res://scripts/config/skill_def.gd" id="2_qj23g"]
+
+[sub_resource type="Resource" id="Resource_7nabx"]
+script = ExtResource("2_qj23g")
+id = "mag_fire"
+name = "Огненный шар"
+desc = "Летит, куда смотришь, взрывается и поджигает."
+start_rank = 1
+action = 7
+stamina = 0.0
+mana = 12.0
+cooldown = 5.0
+cooldown_rank = -0.2
+power = 1.6
+power_rank = 0.2
+stun = 0.2
+elem = "fire"
+speed = 18.0
+
+[sub_resource type="Resource" id="Resource_o03bk"]
+script = ExtResource("2_qj23g")
+id = "mag_fire_hot"
+name = "Жар"
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(-0.5, 1)
+needs = Array[String](["mag_fire"])
+boosts = "mag_fire"
+b_power = 0.15
+
+[sub_resource type="Resource" id="Resource_v5av0"]
+script = ExtResource("2_qj23g")
+id = "mag_fire_fast"
+name = "Быстрые руки"
+need_level = 3
+max_rank = 3
+tree_pos = Vector2(0.5, 1)
+needs = Array[String](["mag_fire"])
+boosts = "mag_fire"
+b_cooldown = -0.5
+
+[sub_resource type="Resource" id="Resource_g3tvd"]
+script = ExtResource("2_qj23g")
+id = "mag_power"
+name = "Сила стихий"
+need_level = 5
+tree_pos = Vector2(0, 2)
+needs = Array[String](["mag_fire_hot", "mag_fire_fast"])
+p_dmg = 0.03
+
+[sub_resource type="Resource" id="Resource_6s6km"]
+script = ExtResource("2_qj23g")
+id = "mag_fire_three"
+name = "Три шара"
+desc = "Вместо одного шара летят три веером. Каждый чуть слабее."
+need_level = 15
+max_rank = 1
+tree_pos = Vector2(0, 3)
+needs = Array[String](["mag_power"])
+needs_rank = 3
+boosts = "mag_fire"
+b_power = -0.6
+b_count = 2
+
+[sub_resource type="Resource" id="Resource_qyxuy"]
+script = ExtResource("2_qj23g")
+id = "mag_nova"
+name = "Ледяная волна"
+desc = "Холод во все стороны: ранит, замораживает на месте и потом замедляет."
+need_level = 3
+tree_pos = Vector2(2, 0)
+action = 2
+stamina = 0.0
+mana = 18.0
+cooldown = 12.0
+power_rank = 0.15
+reach = 4.5
+reach_rank = 0.0
+stun = 1.1
+push = 3.0
+elem = "ice"
+
+[sub_resource type="Resource" id="Resource_1d0bl"]
+script = ExtResource("2_qj23g")
+id = "mag_nova_wide"
+name = "Широкий холод"
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(1.5, 1)
+needs = Array[String](["mag_nova"])
+boosts = "mag_nova"
+b_reach = 0.6
+
+[sub_resource type="Resource" id="Resource_srj1i"]
+script = ExtResource("2_qj23g")
+id = "mag_nova_deep"
+name = "Глубокая заморозка"
+need_level = 5
+max_rank = 3
+tree_pos = Vector2(2.5, 1)
+needs = Array[String](["mag_nova"])
+boosts = "mag_nova"
+b_stun = 0.3
+
+[sub_resource type="Resource" id="Resource_x7q5v"]
+script = ExtResource("2_qj23g")
+id = "mag_well"
+name = "Запас маны"
+need_level = 8
+tree_pos = Vector2(2, 2)
+needs = Array[String](["mag_nova_wide", "mag_nova_deep"])
+p_mana = 6.0
+
+[sub_resource type="Resource" id="Resource_7een7"]
+script = ExtResource("2_qj23g")
+id = "mag_nova_twice"
+name = "Вторая волна"
+desc = "Следом идёт ещё одна волна."
+need_level = 20
+max_rank = 1
+tree_pos = Vector2(2, 3)
+needs = Array[String](["mag_well"])
+needs_rank = 3
+boosts = "mag_nova"
+b_repeat = 1
+
+[sub_resource type="Resource" id="Resource_ffyqd"]
+script = ExtResource("2_qj23g")
+id = "mag_blink"
+name = "Телепорт"
+desc = "Мгновенно переносит вперёд (или туда, куда идёшь). Сквозь стены не проходит."
+need_level = 6
+tree_pos = Vector2(4, 0)
+action = 8
+stamina = 0.0
+mana = 14.0
+cooldown = 10.0
+reach = 7.0
+stun = 0.0
+
+[sub_resource type="Resource" id="Resource_bibyf"]
+script = ExtResource("2_qj23g")
+id = "mag_blink_far"
+name = "Дальний шаг"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(3.5, 1)
+needs = Array[String](["mag_blink"])
+boosts = "mag_blink"
+b_reach = 1.0
+
+[sub_resource type="Resource" id="Resource_6ldbq"]
+script = ExtResource("2_qj23g")
+id = "mag_blink_cheap"
+name = "Лёгкость"
+need_level = 8
+max_rank = 3
+tree_pos = Vector2(4.5, 1)
+needs = Array[String](["mag_blink"])
+boosts = "mag_blink"
+b_cost = -2.0
+
+[sub_resource type="Resource" id="Resource_y4mch"]
+script = ExtResource("2_qj23g")
+id = "mag_calm"
+name = "Спокойствие"
+need_level = 11
+tree_pos = Vector2(4, 2)
+needs = Array[String](["mag_blink_far", "mag_blink_cheap"])
+p_mana_regen = 0.4
+
+[sub_resource type="Resource" id="Resource_bvxfm"]
+script = ExtResource("2_qj23g")
+id = "mag_blink_heal"
+name = "Целебный свет"
+desc = "Телепорт ещё и лечит."
+need_level = 25
+max_rank = 1
+tree_pos = Vector2(4, 3)
+needs = Array[String](["mag_calm"])
+needs_rank = 3
+boosts = "mag_blink"
+b_heal = 0.15
+
+[resource]
+script = ExtResource("1_ujqoi")
+title = "Умения мага"
+branches = Array[String](["Огонь", "Лёд", "Пространство"])
+branch_x = Array[float]([0.0, 2.0, 4.0])
+skills = Array[ExtResource("2_qj23g")]([SubResource("Resource_7nabx"), SubResource("Resource_o03bk"), SubResource("Resource_v5av0"), SubResource("Resource_g3tvd"), SubResource("Resource_6s6km"), SubResource("Resource_qyxuy"), SubResource("Resource_1d0bl"), SubResource("Resource_srj1i"), SubResource("Resource_x7q5v"), SubResource("Resource_7een7"), SubResource("Resource_ffyqd"), SubResource("Resource_bibyf"), SubResource("Resource_6ldbq"), SubResource("Resource_y4mch"), SubResource("Resource_bvxfm")])

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Глефа"
+gender = "f"
+icon = "spear"
+tint = Color(0.7, 0.7, 0.75, 1)
+damage = 11.0
+cooldown = 1.05
+stamina = 17.0
+reach = 3.7
+arc = 0.1

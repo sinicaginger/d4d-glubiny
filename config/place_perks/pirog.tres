@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PlacePerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/place_perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Рецепт: дорожный пирог"
+text = "Мельница снова мелет, а Ося и Рома помнят, как печь дорожный пирог."
+kind = 1
+recipe = "pirog_dorozhnyy"

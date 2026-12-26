@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/room_prefab.gd" id="1_uhee5"]
+[ext_resource type="MeshLibrary" path="res://levels/tiles/level_tiles.tres" id="2_1cei0"]
+
+[node name="SpiderCave" type="Node3D" unique_id=1114983620]
+script = ExtResource("1_uhee5")
+room_type = "nest"
+max_per_floor = 1
+
+[node name="Tiles" type="GridMap" parent="." unique_id=1020574998]
+mesh_library = ExtResource("2_1cei0")
+cell_size = Vector3(2, 0.5, 2)
+cell_center_y = false
+data = {
+"cells": PackedInt32Array(65534, 65532, 2, 65535, 65532, 2, 0, 65532, 42, 65532, 65533, 2, 65533, 65533, 2, 65534, 65533, 2, 65535, 65533, 2, 0, 65533, 2, 1, 65533, 2, 2, 65533, 2, 65531, 65534, 2, 65532, 65534, 2, 65533, 65534, 2, 65534, 65534, 2, 65535, 65534, 2, 0, 65534, 2, 1, 65534, 2, 2, 65534, 2, 3, 65534, 2, 65531, 65535, 42, 65532, 65535, 2, 65533, 65535, 2, 65534, 65535, 2, 65535, 65535, 2, 0, 65535, 2, 1, 65535, 2, 2, 65535, 2, 3, 65535, 2, 4, 65535, 2, 65532, 0, 2, 65533, 0, 2, 65534, 0, 2, 65535, 0, 2, 0, 0, 2, 1, 0, 2, 2, 0, 2, 3, 0, 2, 65533, 1, 2, 65534, 1, 2, 65535, 1, 2, 0, 1, 2, 1, 1, 2, 2, 1, 2, 3, 1, 2, 4, 1, 42, 65533, 2, 2, 65534, 2, 2, 65535, 2, 2, 0, 2, 2, 1, 2, 2, 2, 2, 2, 65534, 3, 2, 65535, 3, 2, 0, 3, 2, 1, 3, 2, 65535, 4, 42)
+}
+
+[node name="Objects" type="GridMap" parent="." unique_id=697792523]
+mesh_library = ExtResource("2_1cei0")
+cell_size = Vector3(2, 0.5, 2)
+cell_center_y = false

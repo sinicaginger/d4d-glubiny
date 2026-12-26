@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://dov3in7ih1wri"]
+
+[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_1lla7"]
+
+[resource]
+script = ExtResource("1_1lla7")
+id = "shroom"
+title = "Гриб-пыхтун"
+hp = 9.0
+damage = 9.0
+speed = 2.6
+reach = 1.6
+windup = 0.8
+xp = 6
+gold = 2
+ai = "exploder"
+on_death = "spores"
+tame_help = 9
+tame_power = 0.4
+tame_fight = 0.2
+tame_element = 3

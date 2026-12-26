@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Обзорное место"
+kind = 5
+count = 3
+by_way = true
+color = Color(0.95, 0.75, 0.35, 1)
+chest = false
+xp = 15
+notes = Array[String](["{side} на возвышении кто-то сложил камни. Оттуда, наверное, видно всю дорогу.", "{far} на куче камней треплется лоскут."])

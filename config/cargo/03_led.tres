@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Короб со льдом"
+ask = "В деревне {to} кто-то лежит в жару. Лёд надо донести, пока он ещё лёд. Через пески не ходи."
+thanks = "Холодный! Вовремя. Теперь он выспится."
+thanks_bad = "Тут больше воды, чем льда. Попробуем и этим."
+kg = 9.0
+fragile = 0.5
+wet = 1.0
+heat = 1.4
+gold = 30
+size = Vector3(0.5, 0.5, 0.38)
+color = Color(0.75, 0.88, 0.95, 1)
+band = Color(0.5, 0.62, 0.7, 1)
+glow = Color(0.1, 0.22, 0.3, 1)
