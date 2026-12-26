@@ -6319,7 +6319,7 @@ func _surf_mobs() -> void:
 			for x in range(3, MAP_W - 3, 2):
 				var c := Vector2i(x, y)
 				if _walk(c) and not surf_props.has(c) and pool_map[y * MAP_W + x] == 0 and _reach(c) and Vector2(c).distance_to(vcf) > from_home:
-					if wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 10.0:   # и не вплотную к старту в поле
+					if wild_cell.x >= 0 and Vector2(c - wild_cell).length() < 10.0 or _valley_floor(c):   # и не вплотную к старту в поле, а на лугу в кратере их нет совсем
 						continue
 					var near_v := false
 					for v: Vector2 in near:
