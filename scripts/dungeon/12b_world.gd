@@ -266,7 +266,7 @@ func _world_begin() -> void:
 		_say("Иди куда хочешь, в любую сторону", 5.0)
 		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)
 	else:
-		_say("Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры." if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
+		_say(("Деревня. Задания дают жители, вокруг — входы в пещеры." if _circle_on() else "Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры.") if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
 	wild_now = false
 	_quest_hud()
 	_hero_save()
@@ -599,7 +599,7 @@ func _world_end_run(won: bool) -> bool:
 	var who := last_hit_by if last_hit_by != "" else "что-то"
 	_wake_up()
 	var at_tent := _tent_wake()
-	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else "Тебя убил: %s. Очнулась в таверне.") % who, 3.0, Color(1.0, 0.6, 0.55))
+	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else ("Тебя убил: %s. Тебя выходили в деревне." if _circle_on() else "Тебя убил: %s. Очнулась в таверне.")) % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost > 0 or bag > 0:
 		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
 	return true
@@ -1192,7 +1192,7 @@ func _own_quest_sync(n: Dictionary) -> void:
 			continue
 		else:
 			q["npc"] = nid
-			q["giver"] = "%s, %s" % [n["name"], n["title"]]
+			q["giver"] = _npc_name(n)
 		quest_board.push_front(q)
 
 func _own_quest_done(q: Dictionary) -> void:
@@ -1289,6 +1289,9 @@ func _quest_hud() -> void:
 		(by[head] as Array).append({"text": ("Сдать задание: %s" % _quest_giver_name(q)) if dn else rest, "state": 4 if dn else 3})
 	for h: String in order:
 		secs.append({"title": h, "lines": by[h]})
+	var rs: Dictionary = call("_rope_section")   # побочное: испытать верёвку (12o)
+	if not rs.is_empty():
+		secs.append(rs)
 	var gs: Dictionary = call("_goals_section")   # «Заметки» (12f)
 	if not gs.is_empty():
 		secs.append(gs)
@@ -1328,7 +1331,7 @@ func _fill_npc_board() -> void:
 					quest_board.erase(q)
 			else:
 				q["npc"] = who["id"]
-				q["giver"] = "%s, %s" % [who["name"], who["title"]]
+				q["giver"] = _npc_name(who)
 	for n: Dictionary in village_npcs:
 		var kinds: Array = n["kinds"]
 		# у жителей других деревень дела придумываются, только когда с ними заговорили: их бывает больше сотни
@@ -1347,7 +1350,7 @@ func _fill_npc_board() -> void:
 			if same:
 				continue
 			q["npc"] = n["id"]
-			q["giver"] = "%s, %s" % [n["name"], n["title"]]
+			q["giver"] = _npc_name(n)
 			quest_board.append(q)
 
 # кому сдавать: имя жителя («Мила»), без ремесла; задание с доски — «на доске»
@@ -1394,6 +1397,8 @@ func _talk_npc(it: Dictionary) -> void:
 	match String(n["role"]):
 		"smith":
 			_open_smith(n)
+		"keeper":   # сидит в кругу, а не за стойкой: у неё так же отдыхают и берут путь
+			_open_tavern()
 		_:
 			var ready := quests.any(func(q: Dictionary) -> bool: return bool(q.get("done", false)) and String(q.get("npc", "")) == String(n["id"]))
 			if talk_ui == null:
@@ -1540,7 +1545,7 @@ func _hero_portrait_tick() -> void:
 
 func _talk_who() -> String:
 	var n := _npc_by_id(_talk_npc_id)
-	return "%s, %s" % [n["name"], n["title"]] if not n.is_empty() else ""
+	return _npc_name(n) if not n.is_empty() else ""
 
 func _talk_step(st: String) -> void:
 	_talk_state = st
@@ -1658,7 +1663,7 @@ func _refresh_smith() -> void:
 	_tavern_actions.append(["smith", {}])
 	var rows: Array = [sr]
 	call("_forge_rows", rows)
-	tavern_ui.show_tavern("%s, %s" % [_smith_npc["name"], _smith_npc["title"]],
+	tavern_ui.show_tavern(_npc_name(_smith_npc),
 		"«%s»  ·  золото %d" % [_npc_hello(_smith_npc), int(sv.get("gold", 0))], "", rows)
 
 # жители смотрят на героя, когда он рядом
@@ -1685,7 +1690,7 @@ func _people_tick(who: Array, la: float, delta: float) -> void:
 		m.set_process(dist < 60.0)   # дальних ног не считать
 		var face: Vector3 = n["face"]
 		var want := atan2(face.x, face.z)
-		if dist < la and not n.get("walk", false):
+		if dist < (minf(la, 2.4) if n.get("sit", false) else la) and not n.get("walk", false):   # кто сидит в кругу, отвлекается, только если подойти вплотную
 			want = atan2(d.x, d.z)
 		if not bool(m.get("front_z")):
 			want += PI
@@ -1723,11 +1728,11 @@ func _refresh_tavern(tab := "") -> void:
 			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
-	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
+	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
 	var kp := _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
-		tavern_ui.show_tavern("%s, %s" % [kp["name"], kp["title"]], info, rest, rows)
+		tavern_ui.show_tavern(_npc_name(kp), info, rest, rows)
 	else:
 		tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
 	tavern_title = _wdef().inn_name
@@ -1812,11 +1817,11 @@ func _smith_upgrade() -> void:
 	var base := String(w.get("base_name", w["name"]))
 	w["base_name"] = base
 	w["name"] = "%s +%d" % [base, pl + 1]
-	_log("Кузнец заточил: %s (урон %.1f)" % [String(w["name"]), float(w["dmg"])], Color(1.0, 0.8, 0.45))
+	_log("Заточено: %s (урон %.1f)" % [String(w["name"]), float(w["dmg"])], Color(1.0, 0.8, 0.45))
 	_recalc()
 
 func _tavern_rest() -> void:
-	var cost := _wdef().rest_cost
+	var cost := _wdef().rest_cost if not _circle_on() else 0   # посидеть в кругу ничего не стоит
 	if int(sv.get("gold", 0)) < cost:
 		_log("Не хватает золота на отдых (нужно %d)" % cost, Color(1.0, 0.6, 0.5))
 		return
@@ -1891,6 +1896,9 @@ func _refresh_quests(keep := false) -> void:
 			if not st.is_empty():
 				rows.append({"head": "Сюжет"})
 				rows.append(st)
+				var rp: Dictionary = call("_rope_row")
+				if not rp.is_empty():
+					rows.append(rp)
 				if not quests.is_empty():
 					rows.append({"head": "Просьбы жителей"})
 			for qi in quests.size():
@@ -2917,8 +2925,13 @@ func _story_load(h: Dictionary) -> void:
 	var me: Array = _story_all.get(_story_id(), [0, 0])
 	story_i = int(me[0])
 	story_n = int(me[1])
-	if story_i > 0:   # с тех пор в начало истории добавили шаги — остаёмся на своём
-		story_i += maxi(0, _story_added() - (int(me[2]) if me.size() > 2 else 0))
+	if story_i > 0:   # с тех пор в начале истории прибавилось или убавилось шагов — остаёмся на своём
+		var was := int(me[2]) if me.size() > 2 else 0
+		if was != _story_added():
+			var to := maxi(1, story_i + _story_added() - was)   # свой шаг убрали — ближайший после первого
+			if to != story_i + _story_added() - was:
+				story_n = 0
+			story_i = to
 	_story_shown = -1
 	_story_told = story_i if story_i > 0 else -1
 
@@ -3021,7 +3034,7 @@ func _story_fmt(t: String) -> String:
 		return t
 	for r: String in STORY_ROLES:
 		var n := _npc_of_role(r)
-		var rep: String = ("%s, %s" % [n["name"], n["title"]]) if not n.is_empty() else (_villager(r).title_m if _villager(r) != null else String(STORY_ROLES[r]))
+		var rep: String = _npc_name(n) if not n.is_empty() else (_villager(r).title_m if _villager(r) != null else String(STORY_ROLES[r]))
 		t = t.replace("{%s}" % r, rep)
 	return t.replace("{hero}", hero_name)
 
