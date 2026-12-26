@@ -147,6 +147,8 @@ var sitting := false   # сидит на земле (игра ставит по 
 var sneak := 0.0       # крадётся: 0 — в полный рост, 1 — пригнулся (игра ставит сама, game_config «Красться»)
 var sneak_crouch := 0.24   # насколько ниже таз, м
 var sneak_lean := 0.55     # наклон спины вперёд, рад
+var guard := 0.0       # щит: 0 — рука свободна, 1 — левая рука держит щит перед собой (game_config «Щит»)
+var guard_pos := Vector3(-0.1, -0.12, 0.34)   # где кисть, от плеча, м: наружу, вверх, вперёд
 var ride := {}         # едет на мотоцикле: {hips, feet: [л, п], hands: [л, п]} — точки в мире (moto_look.gd)
 var hold_at := Vector3.ZERO   # правая кисть держит вещь в этой точке мира (зонтик)
 var hold_k := 0.0             # 0 — рука свободна, 1 — кисть точно на вещи
@@ -234,6 +236,8 @@ func _layers() -> void:
 	_ldt = 0.0
 	if sneak > 0.001 and not climbing and _sit_k <= 0.001:
 		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
+	if guard > 0.001 and not climbing and _sit_k <= 0.001:
+		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if _swing > 0.0 and not climbing and _sit_k <= 0.001:
 		strike.apply()
 
@@ -261,6 +265,32 @@ func _sneak_pose(k: float) -> void:
 		_g[i] = skel.get_bone_global_pose(i)
 	for i in _legs.size():
 		_two_bone(int(_legs[i]["thigh"]), int(_legs[i]["shin"]), int(_legs[i]["foot"]), feet[i], fwd)
+
+# щит перед собой поверх любой позы: левая кисть впереди плеча, повёрнута как в покое — щит смотрит вперёд при любом наклоне спины
+func _guard_pose(k: float) -> void:
+	var arm: int = _b["arm_l"]
+	var fa: int = _b["forearm_l"]
+	if arm < 0 or fa < 0:
+		return
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
+	var ra := skel.get_bone_global_rest(arm)
+	var hand := skel.find_bone("hand.L")
+	var bones: Array[int] = [arm, fa]
+	if hand >= 0:
+		bones.append(hand)
+	var was: Array[Quaternion] = []
+	for i in bones:
+		was.append(skel.get_bone_pose_rotation(i))
+	_g.clear()
+	for i in skel.get_bone_count():
+		_g[i] = skel.get_bone_global_pose(i)
+	var off := Vector3(guard_pos.x * signf(ra.origin.x), guard_pos.y, guard_pos.z * (1.0 if front_z else -1.0)) / sc
+	_reach_arm(arm, fa, ra, skel.get_bone_global_rest(fa), skel.get_bone_global_pose(arm).origin + off)
+	if hand >= 0:
+		var pb := skel.get_bone_global_pose(skel.get_bone_parent(hand)).basis
+		skel.set_bone_pose_rotation(hand, (pb.inverse() * skel.get_bone_global_rest(hand).basis).orthonormalized().get_rotation_quaternion())
+	for i in bones.size():
+		skel.set_bone_pose_rotation(bones[i], was[i].slerp(skel.get_bone_pose_rotation(bones[i]), k))
 
 func _ray_down(p: Vector3) -> Dictionary:
 	var w := get_world_3d()
