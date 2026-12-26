@@ -151,6 +151,7 @@ func _vs_grid_mesh(w: int, h: int, d: int, cols: PackedColorArray, k: float, fli
 	arr[Mesh.ARRAY_INDEX] = ix
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	CharInk.keep(mesh, arr)
 	return mesh
 
 # лестница/лиана/верёвка объёмными кубиками: картинка повторена tiles раз по высоте и выдавлена
