@@ -577,6 +577,7 @@ func _kick() -> void:
 	kick_cd = CFG.kick_cooldown
 	kick_t = 0.25
 	stamina -= CFG.kick_cost
+	Audio.play("kick", player.global_position)
 	var look := _look_flat()
 	var pp := player.global_position
 	var hit := false
