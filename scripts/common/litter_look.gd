@@ -315,4 +315,5 @@ func build_bin(realistic: bool, text: String) -> void:
 	l.position = Vector3(0, 0.56, -0.375 if real else -0.50)
 	l.rotation.y = PI
 	l.visibility_range_end = 60.0
+	WorldText.on_top(l)
 	add_child(l)
