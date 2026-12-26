@@ -263,6 +263,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Свечение и размытие вдали"
 
+[node name="Rays" type="CheckButton" parent="Margin/Panel/VBox/Scroll/Pad/List"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Лучи солнца"
+
 [node name="Blur" type="CheckButton" parent="Margin/Panel/VBox/Scroll/Pad/List"]
 unique_name_in_owner = true
 layout_mode = 2

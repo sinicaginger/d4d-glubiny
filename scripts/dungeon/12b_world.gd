@@ -1923,6 +1923,7 @@ func _world_tick(delta: float) -> void:
 	_climate_air_tick(delta)
 	_stars_follow()
 	_sky_follow()
+	_rays_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()
@@ -2008,6 +2009,7 @@ func _phase_vals(ph: DayPhaseDef) -> Dictionary:
 	out["st"] = ph.stars if real else 0.0
 	out["ca"] = ph.cloud_alpha if real else 1.0
 	out["mw"] = ph.milky_way if real else 0.0
+	out["rays"] = ph.sun_rays if real else 0.5
 	return out
 
 func _phase_vals0(ph: DayPhaseDef) -> Dictionary:
@@ -2174,6 +2176,9 @@ func _sky_now() -> void:
 	_atmo = {}
 	_day_tick(0.0)
 	_sun_place(10.0)   # солнце — сразу на место, а не плавно
+	_rays_dir = Vector3.ZERO   # и лучи тоже
+	_rays_k = 1.0
+	_rays_tick(0.0)
 
 func _day_tick(delta: float) -> void:
 	var wd := _wdef()
@@ -2262,6 +2267,7 @@ func _day_tick(delta: float) -> void:
 		sdir = sn.global_transform.basis.z
 	_sky_layer_light(v["cl"], v["cs"], float(v["ca"]), sdir, (v["sunc"] as Color) if v.has("sunc") else Color.WHITE,
 		float(v["cf"]), (v["cft"] as Color).lerp(v["cfb"], 0.4))
+	_rays_set(float(v["rays"]) * minf(1.0, lm) * (1.0 - gr), (v["sunc"] as Color) * (a["light"] as Color), float(v["exp"]))
 	var cim: ShaderMaterial = get("_cirrus_mat")
 	if cim != null:
 		cim.set_shader_parameter("col", v["cl"])
