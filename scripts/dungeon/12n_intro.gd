@@ -263,32 +263,18 @@ func _at_wheels(p: Vector3, more: float) -> bool:
 		var kind := String(it["kind"])
 		if (kind == "car" or kind == "mount") and is_instance_valid(it.get("node")):
 			var q := (it["node"] as Node3D).global_transform.affine_inverse() * p
-			var half := Vector2(1.1, 2.5) if kind == "car" else Vector2(0.6, 1.0)
+			var half := Vector2(1.1, 2.5) if kind == "car" and int(it.get("veh", 0)) == 0 else Vector2(0.6, 1.2)
 			if absf(q.x) < half.x + more and absf(q.z) < half.y + more:
 				return true
 	return false
 
 # дорога посуху в обход того, что стоит на колёсах
 func _guide_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	_dry_keep.erase([a, b, _dry_how()])   # путь мог запомниться, а участок земли — уже смениться: нужен и он
 	var way := _dry_way(a, b)
-	var grid: AStarGrid2D = _dry_grid.get(false)
-	if way.is_empty() or grid == null:
+	var grid: AStarGrid2D = _dry_grid.get(_dry_how())
+	if way.is_empty() or grid == null or not grid.is_in_boundsv(way[0]) or not grid.is_in_boundsv(way[-1]):
 		return way
-	var shut: Array[Vector2i] = []
-	for it: Dictionary in interacts:
-		if String(it["kind"]) in ["car", "mount"]:
-			var c0 := _cell_of(it["pos"])
-			for dy in range(-3, 4):
-				for dx in range(-3, 4):
-					var c := c0 + Vector2i(dx, dy)
-					if c != way[0] and c != way[-1] and grid.is_in_boundsv(c) and not grid.is_point_solid(c) and _at_wheels(_cc(c), 2.0):
-						grid.set_point_solid(c, true)
-						shut.append(c)
-	for n: Dictionary in village_npcs:   # и сквозь соседей не ходит
-		var c := _cell_of(n["pos"])
-		if String(n["at"]) == "" and c != way[0] and c != way[-1] and grid.is_in_boundsv(c) and not grid.is_point_solid(c):
-			grid.set_point_solid(c, true)
-			shut.append(c)
 	# вплотную к камням — только если иначе никак: проводник пройдёт, а герой за ним упрётся
 	var hard := {}
 	for y in range(grid.region.position.y, grid.region.end.y):
@@ -297,14 +283,37 @@ func _guide_cells(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 			if String(surf_props.get(c, "")) == "near_rock":
 				hard[c] = grid.get_point_weight_scale(c)
 				grid.set_point_weight_scale(c, float(hard[c]) + 8.0)
-	var out := way
-	if grid.is_in_boundsv(way[0]) and grid.is_in_boundsv(way[-1]):
+	var out: Array[Vector2i] = []
+	for more: float in [2.0, 1.2, 0.6]:   # стороной не обойти — протискиваемся ближе
+		var shut := _guide_shut(grid, way, more)
 		out = grid.get_id_path(way[0], way[-1])
-	for c: Vector2i in shut:
-		grid.set_point_solid(c, false)
+		for c: Vector2i in shut:
+			grid.set_point_solid(c, false)
+		if not out.is_empty():
+			break
 	for c: Vector2i in hard:
 		grid.set_point_weight_scale(c, hard[c])
 	return out if not out.is_empty() else way
+
+# закрыть на время клетки, где стоят машина, мотоцикл, птица (с запасом more, м) и соседи
+func _guide_shut(grid: AStarGrid2D, way: Array[Vector2i], more: float) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var shut := func(c: Vector2i) -> void:
+		if c != way[0] and c != way[-1] and grid.is_in_boundsv(c) and not grid.is_point_solid(c):
+			grid.set_point_solid(c, true)
+			out.append(c)
+	for it: Dictionary in interacts:
+		if String(it["kind"]) in ["car", "mount"]:
+			var c0 := _cell_of(it["pos"])
+			for dy in range(-3, 4):
+				for dx in range(-3, 4):
+					var c := c0 + Vector2i(dx, dy)
+					if _at_wheels(_cc(c), more):
+						shut.call(c)
+	for n: Dictionary in village_npcs:   # и сквозь соседей не ходит
+		if String(n["at"]) == "":
+			shut.call(_cell_of(n["pos"]))
+	return out
 
 func _npc_tick(delta: float) -> void:
 	super(delta)
