@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CastleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/castle_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Башня Одинокой Свечи"
+more_titles = Array[String](["Башня Вечерней Звезды", "Башня Ушедшего Лета", "Башня Молчания", "Башня Дальних Огней", "Башня Первого Инея", "Башня Синих Сумерек", "Башня Старой Песни"])
+plan = 2
+count = 2
+ruin = 0.15
+high = 0.9
+lit = 0.6
+shape_seed = 2

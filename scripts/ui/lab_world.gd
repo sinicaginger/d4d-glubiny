@@ -26,6 +26,7 @@ const PAGES := [
 	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
 	["Дорога с передышками: где тихо, где враги", "res://config/rhythm.tres"], ["Неожиданное в дороге: как часто", "res://config/way_events.tres"], ["Неожиданное в дороге: что бывает", WAY],
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
+	["Замки и башни: сколько, вид камня, окна", "res://config/castles.tres"], ["Замки и башни: какие бывают", "res://config/castles/"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
@@ -57,7 +58,7 @@ const SWITCHES := [
 	["Существа"], ["Существа живут в мире", "res://config/creatures.tres", "enabled"], ["Друзья помогают в дороге", "res://config/creatures.tres", "help"], ["Друзья помогают в бою", "res://config/creatures.tres", "fight"],
 	["Друзья живые в дороге: визжат, спят, мёрзнут, смотрят по сторонам", "res://config/creatures.tres", "alive"], ["Привалы: друзья устраиваются у костра и вокруг тебя", "res://config/creatures.tres", "camp"], ["На привале любимчик спит у тебя на коленях", "res://config/creatures.tres", "camp_lap"], ["", "res://config/creatures/", "enabled"],
 	["Кого из врагов можно приручить"], ["Диких врагов можно приручать", "res://config/creatures.tres", "tame"], ["", "res://config/enemies/", "tameable"],
-	["Места и сундуки"], ["Находки на полянах", W, "on_finds"], ["Загадки", W, "on_riddles"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
+	["Места и сундуки"], ["Замки и башни из серого кирпича", "res://config/castles.tres", "enabled"], ["", "res://config/castles/", "enabled"], ["Находки на полянах", W, "on_finds"], ["Загадки", W, "on_riddles"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
 	["Опасности и добыча"], ["Расти от путешествий, а не от убийств: у боя есть причина (без галочки — опыт за врагов, как раньше)", "res://config/purpose.tres", "enabled"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на этих полянах", "res://config/glades.tres", "bosses"],
 	["Лагеря врагов", W, "on_camps"], ["Боссы земель (по одному на землю)", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"],
@@ -91,7 +92,7 @@ const TABS := [
 	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
-	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
+	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/castles.tres", "res://config/castles/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/progress.tres", "res://config/physical.tres", "res://config/rope.tres", "res://config/glow.tres", "Мир: Начало игры"]],
@@ -115,6 +116,7 @@ const NAMES := [
 	["Земли"], ["res://config/zones/", "title", "Земля"],
 	["Биомы"], [BIOMES, "title", "Биом"],
 	["Приюты"], ["res://config/shelters/", "title", "Приют"], ["res://config/shelters/", "keeper", "Кто там живёт"],
+	["Замки и башни"], ["res://config/castles/", "title", "Первый такой"], ["res://config/castles/", "more_titles", "Следующие такие же, по одному в строке"],
 	["Захваченные места"], ["res://config/captured/", "title", "Пока захвачено"], ["res://config/captured/", "free_title", "Когда свободно"],
 	["Поляны монстров"], ["res://config/glades/", "title", "Поляна"],
 	["Боссы"], ["res://config/zones/", "boss_title", "Хозяин земли"], ["res://config/glades/", "boss_title", "Хозяин поляны"], ["res://config/biomes/", "boss_title", "Хозяин пещеры"],
@@ -128,6 +130,7 @@ const ALL := "Всё"
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
+	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
 	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_dry", "way_round", "way_off"], "res://config/craft.tres": ["wild_food"], "res://config/game_config.tres": []}
@@ -1163,6 +1166,8 @@ func when(path: String, p: Dictionary) -> String:
 			return "next"
 	if BUILD_PROPS.has(path):
 		return "build" if BUILD_PROPS[path].has(nm) else "live"
+	if BUILD_PROPS.has(path.get_base_dir() + "/"):   # правило на всю папку
+		return "build" if BUILD_PROPS[path.get_base_dir() + "/"].has(nm) else "live"
 	for f: String in BUILD_FILES:
 		if path.begins_with(f):
 			if path == W and (g.HOT_LIVE.has(nm) or g.HOT_LOOK.has(nm)):

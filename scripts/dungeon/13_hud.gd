@@ -977,6 +977,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1011,6 +1012,18 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
 			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"castle", "keep":   # зубчатая стена между двух башен; одинокая башня — без стены
+			for w: float in [1.0, 0.0]:
+				var g := maxf(1.5, r * 0.28) * w
+				var cc := ol if w > 0.0 else col
+				for tx: float in ([-0.95, 0.95] if k == "castle" else [0.0]):
+					var tw := r * (0.42 if k == "castle" else 0.6)
+					overlay.draw_rect(Rect2(p + Vector2(r * tx - tw - g, -r * 0.7 - g), Vector2(tw * 2.0 + g * 2.0, r * 1.9 + g * 2.0)), cc)
+					overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(r * tx - tw * 1.3 - g * 1.5, -r * 0.7 + g), p + Vector2(r * tx, -r * 1.9 - g * 1.6), p + Vector2(r * tx + tw * 1.3 + g * 1.5, -r * 0.7 + g)]), cc)
+				if k == "castle":
+					overlay.draw_rect(Rect2(p + Vector2(-r * 0.6 - g, -g), Vector2(r * 1.2 + g * 2.0, r * 1.2 + g * 2.0)), cc)
+			overlay.draw_rect(Rect2(p + Vector2(-r * 0.22, r * 0.5), Vector2(r * 0.44, r * 0.7)), ol)
 			return
 		"glade":   # морда с рогами
 			for w: float in [1.25, 1.0]:
@@ -1185,6 +1198,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 					return "%s · ур. %d" % [String(lc.get("name", "Пещера")), _land_level(mk["cell"])]
 		"shelter":
 			return _dlv_village(int(mk["vi"]))
+		"castle", "keep":
+			return String(call("_castle_name", mk["castle"]))
 		"moto_shed":
 			return "Старый сарай"
 		"moto_part":
