@@ -3265,7 +3265,7 @@ func _wx_strike(p: Vector3, hit_hero: bool) -> void:
 	var dist := p.distance_to(player.global_position)
 	_wx_flash_a = wd.lightning_flash * clampf(1.2 - dist / 120.0, 0.25, 1.0)
 	shake = maxf(shake, clampf(0.5 - dist / 200.0, 0.05, 0.5))
-	get_tree().create_timer(dist / 340.0).timeout.connect(func() -> void: Audio.play("thunder", p))
+	get_tree().create_timer(dist / 340.0).timeout.connect(func() -> void: Audio.play("thunder", p, 4.0))
 	if hit_hero:
 		last_hit_by = "молния"
 		iframes = 0.0
