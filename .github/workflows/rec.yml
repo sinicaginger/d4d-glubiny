@@ -2,7 +2,8 @@ name: rec
 on: {push: {branches: [claude/project-thread-9j25gc]}}
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: ${{ matrix.os }}
+    strategy: {fail-fast: false, matrix: {os: [macos-15, macos-14, macos-26]}}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -28,4 +29,4 @@ jobs:
           for f in out/*.mp4 out/*.mov; do echo "== $f"; ffprobe -v error -show_entries stream=codec_name,width,height,duration,nb_frames,color_range,color_space,avg_frame_rate:format=duration,size -of compact "$f"; ffmpeg -v error -y -ss 2 -i "$f" -frames:v 1 "$f.png" && ffmpeg -v error -i "$f.png" -vf "crop=600:1:0:50,scale=6:1:flags=area" -f rawvideo -pix_fmt rgb24 - | xxd -c 18; done || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: out, path: out}
+        with: {name: "out-${{ matrix.os }}", path: out}
