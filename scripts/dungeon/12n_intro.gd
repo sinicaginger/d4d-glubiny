@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m_birds.gd"
+extends "res://scripts/dungeon/12m2_craft.gd"
 # НАЧАЛО ИГРЫ И РАССКАЗЫ ЖИТЕЛЕЙ: встреча в поле, дорога в деревню за проводником, реплики шагов истории (StoryStepDef.says),
 # кто из жителей уже в деревне и кто уже поручает дела (StoryNpcDef). Все слова и числа — в файле истории (world.tres → story).
 # Нет истории или выключена — все жители на местах и говорят как раньше.
@@ -24,6 +24,7 @@ func _surf_car_spawn() -> void:
 	super()
 	_guide = {}
 	_tell_n = {}
+	_rope_at = Vector2i(-2, -2)
 	_people_sync(true)
 	if _intro_on():
 		_guide_place()
@@ -160,8 +161,12 @@ func _intro_hush() -> bool:
 	return not _guide.is_empty() and String(_guide["state"]) == "wait"
 
 func _story_tick(delta: float) -> void:
-	if not _intro_hush():
-		super(delta)
+	if _intro_hush():
+		return
+	super(delta)
+	var s := _story_step()
+	if s != null and s.kind == 13 and surface and s.show_on_map:
+		_story_cell = _rope_place()
 
 func _story_section() -> Dictionary:
 	return {} if _intro_hush() else super()
@@ -384,6 +389,100 @@ func _interact() -> void:
 			return
 	super()
 
-# до родной деревни дойти можно всегда
+# до родной деревни дойти можно всегда; верёвку негде испытать — шаг пропускается
 func _story_cant(s: StoryStepDef) -> bool:
+	if s.kind == 13:
+		return not _rope_def().enabled or _rope_place().x < 0
 	return false if s.kind == 7 and s.target == "home" else super(s)
+
+# ───── ВЕРЁВКА: даёт житель (StoryStepDef.gives_rope), испытать — у обрыва рядом с деревней ─────
+
+const ROPE_FAR := 70        # дальше от деревни обрыв не ищем, клеток
+const ROPE_HIGH := 5.0      # ищем обрыв повыше, метров; такого нет — подойдёт самый близкий
+var _rope_at := Vector2i(-2, -2)   # где испытать верёвку: −2 — ещё не искали, −1 — такого места нет
+var _rope_y0 := INF         # на какой высоте герой взялся за верёвку
+
+func _rope_later() -> bool:
+	var d := _story()
+	if d == null or not d.enabled or not d.intro or CFG.test_on or not world_on:
+		return false
+	for i in range(maxi(0, story_i), d.steps.size()):
+		if d.steps[i].gives_rope:
+			return true
+	return false
+
+# при входе в мир: новому герою верёвки даст житель, а не рюкзак
+func _rope_give() -> void:
+	if _rope_given or not _rope_later():
+		super()
+		return
+	if wild_now and level == 1:
+		for i in inv.size():
+			if not (inv[i] as Dictionary).is_empty() and String((inv[i] as Dictionary).get("slot", "")) == "rope":
+				inv[i] = {}
+
+func _story_check() -> void:
+	var was := story_i
+	super()
+	var d := _story()
+	for i in range(was, mini(story_i, d.steps.size() if d != null else 0)):
+		if d.steps[i].gives_rope:
+			_rope_gift()
+
+func _rope_gift() -> void:
+	var n := _rope_def().start_count
+	if not _rope_def().enabled or n <= 0 or (_rope_given and _rope_count() > 0):
+		return
+	_rope_given = true
+	var it := _make_rope(n)
+	if not _add_to_inv(it):
+		_drop_item(player.global_position + _look_flat(), it)   # рюкзак полон — ляжет рядом
+	_log("Верёвка ×%d: подойди к обрыву или скале и нажми E" % n, Color(0.9, 0.8, 0.55))
+	Audio.play("quest_take")
+	_hero_save()
+
+# ближайший к деревне обрыв, куда можно дойти и где верёвка закрепится
+func _rope_place() -> Vector2i:
+	if _rope_at.x != -2:
+		return _rope_at
+	_rope_at = Vector2i(-1, -1)
+	var rd := _rope_def()
+	for r in range(4, ROPE_FAR):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1) if absi(dy) == r else [-r, r]:
+				var c := village_cell + Vector2i(dx, dy)
+				if not _inb(c.x - 3, c.y - 3) or not _inb(c.x + 3, c.y + 3) or dry_map.size() != MAP_W * MAP_H or dry_map[_idx(c.x, c.y)] != 2:
+					continue
+				var p := _cc(c)
+				p.y = _surf_raw(p.x, p.z)
+				for v: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+					var q := p + v * 3.5
+					q.y = _surf_raw(q.x, q.z)
+					if absf(q.y - p.y) < rd.min_height or minf(p.y, q.y) < _wdef().water_level + 0.3:
+						continue
+					var pl := _rope_scan(p + Vector3(0, 0.9, 0), v, rd.near, rd.near)
+					if not pl.is_empty() and bool(pl["ok"]) and bool(pl["terrain"]) and float(pl["h"]) <= minf(rd.throw_height, rd.length * 0.6):
+						if _rope_at.x < 0:
+							_rope_at = c
+						if float(pl["h"]) >= ROPE_HIGH:
+							_rope_at = c
+							return c
+	return _rope_at
+
+func _story_fmt(t: String) -> String:
+	if "{cliff}" in t:
+		var c := _rope_place()
+		var v := Vector2(c - village_cell)
+		t = t.replace("{cliff}", "" if c.x < 0 else GOAL_SIDES[posmod(int(round(v.angle() / (PI * 0.25))), 8)] + " от деревни")
+	return super(t)
+
+# сколько поднялись или спустились, пока держались
+func _rope_tick(delta: float) -> void:
+	super(delta)
+	if not rope_on:
+		_rope_y0 = INF
+	elif _rope_y0 == INF:
+		_rope_y0 = player.global_position.y
+	elif absf(player.global_position.y - _rope_y0) > 2.0:
+		_rope_y0 = player.global_position.y
+		_story_event(13)

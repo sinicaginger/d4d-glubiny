@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Щит"
+description = "Кость внутри, железо снаружи."
+where = 2
+need_1 = "ore"
+count_1 = 5
+need_2 = "bone"
+count_2 = 2
+gold = 25
+gives = 8
+item = "shield"

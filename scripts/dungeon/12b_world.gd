@@ -955,7 +955,11 @@ func _surf_gather() -> void:
 	rng.seed = hash("gather") + int(surf_loc.get("seed", 1))
 	var home := Vector2(village_cell)
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
-	for md: MaterialDef in _materials().values():
+	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
+	var all: Array = _materials().values()
+	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
+		if md.for_craft and not bool(call("_wild_food")):
+			continue
 		Loading.tick()
 		var placed := 0
 		# большая карта: сколько написано — вокруг дома, как в мире поменьше, и ещё столько же раз — по остальной земле
@@ -968,7 +972,7 @@ func _surf_gather() -> void:
 				continue
 			if not _gather_free(c) or not _reach(c) or _fh(c) < _wdef().water_level + 0.3:
 				continue
-			if Vector2(c).distance_to(home) < maxf(10.0, md.gather_from * edge):
+			if Vector2(c).distance_to(home) < maxf(10.0, md.gather_from * edge) or (md.gather_to < 1.0 and Vector2(c).distance_to(home) > md.gather_to * edge):
 				continue
 			if not md.gather_biomes.is_empty() and not md.gather_biomes.has(_surf_biome_at(c)):
 				continue
@@ -1026,6 +1030,8 @@ func _plant_spawn(md: MaterialDef, p: Vector3, rng: RandomNumberGenerator, varia
 	(_rl_items["plant|" + key]["sets"][0] as Array).append(mi)
 	mi.position = p
 	mi.rotation.y = float(rng.randi() % 4) * PI * 0.5
+	if md.for_craft:
+		mi.visibility_range_end = 90.0   # их много, а дальше такую мелочь не разглядеть
 	world_root.add_child(mi)
 	interacts.append({"kind": "plant", "pos": p + Vector3(0, 0.5, 0), "node": mi, "mat": md.id, "used": false})
 
@@ -1575,8 +1581,10 @@ func _refresh_smith() -> void:
 	var sr := _smith_row()
 	sr["text"] = String(sr["text"]).trim_prefix("Кузнец: ")
 	_tavern_actions.append(["smith", {}])
+	var rows: Array = [sr]
+	call("_forge_rows", rows)
 	tavern_ui.show_tavern("%s, %s" % [_smith_npc["name"], _smith_npc["title"]],
-		"«%s»  ·  золото %d" % [_npc_hello(_smith_npc), int(sv.get("gold", 0))], "", [sr])
+		"«%s»  ·  золото %d" % [_npc_hello(_smith_npc), int(sv.get("gold", 0))], "", rows)
 
 # жители смотрят на героя, когда он рядом
 var _npc_t := 0.0
@@ -1624,6 +1632,7 @@ func _refresh_tavern(tab := "") -> void:
 		if not sr.is_empty():
 			rows.append(sr)
 			_tavern_actions.append(["smith", {}])
+			call("_forge_rows", rows)
 	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
 		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	if tab != "board":
@@ -1658,6 +1667,10 @@ func _tavern_action(i: int) -> void:
 			return
 		"smith":
 			_smith_upgrade()
+		"forge":
+			tavern_ui.hide()
+			call("_craft_open", true)
+			return
 		"travel":
 			var gate: Vector2i = q["gate"]
 			var gp := _cc(gate)
@@ -3016,7 +3029,7 @@ func _story_section() -> Dictionary:
 						break
 			lines.append({"text": t, "state": 1})
 			if st.hint != "":
-				lines.append({"text": st.hint, "state": 3})
+				lines.append({"text": _story_fmt(st.hint), "state": 3})
 		elif k < story_i or _wdef().get("story_show_future") == true:
 			lines.append({"text": t, "state": 0 if k < story_i else 2})
 	var ch: String = d.steps[a].chapter

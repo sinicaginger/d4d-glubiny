@@ -69,6 +69,23 @@ says = Array[String](["Ещё одна живая душа! Грейся. С т�
 target = "keeper"
 reward_xp = 10
 
+[sub_resource type="Resource" id="a03"]
+script = ExtResource("2")
+title = "Поговорить: {smith}"
+text = "{smith} смотрит на твои сапоги, потом на холмы, потом опять на сапоги."
+says = Array[String](["Железо у тебя сносное. А верёвки нет. Кто ж тебя так собирал?", "Почтальон ходил низом, где тропа. Долго, зато сухо. А напрямик одни обрывы, и туда никто не суётся. С верёвкой полдороги долой.", "Держи мою. Колышек сверху, крюк снизу, остальное сделают руки. Обрыв тут рядом, испытай, пока до деревни слышно, если что."])
+target = "smith"
+gives_rope = true
+reward_xp = 10
+
+[sub_resource type="Resource" id="a04"]
+script = ExtResource("2")
+title = "Испытать верёвку"
+text = "Верёвка тяжёлая и пахнет дымом. Обрыв {cliff}."
+hint = "обрыв {cliff}, на краю или под скалой"
+kind = 13
+reward_xp = 20
+
 [sub_resource type="Resource" id="s01"]
 script = ExtResource("2")
 title = "Отнести ящик почтальона"
@@ -238,12 +255,12 @@ reward_xp = 500
 
 [resource]
 script = ExtResource("1")
-steps = Array[ExtResource("2")]([SubResource("a01"), SubResource("a02"), SubResource("s01"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s15"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
+steps = Array[ExtResource("2")]([SubResource("a01"), SubResource("a02"), SubResource("a03"), SubResource("a04"), SubResource("s01"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s05"), SubResource("s06"), SubResource("s07"), SubResource("s08"), SubResource("s09"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s15"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
 intro = true
 intro_says = Array[String](["Стой, стой, не падай. Вот так. Ты с той стороны, да? Оттуда все приходят с такими глазами.", "Имя помнишь? На воротнике вышито: {hero}. Ну вот, уже что-то. Остальное вернётся. А не вернётся, наживёшь новое.", "За теми холмами были Поля Грёз. Потом пришли чужие и поставили вышки. Вышка гудит, и человек под ней забывает, чему радовался. Потом забывает дом. Оттуда почти никто не выходит. А ты здесь."])
 intro_box = Array[String](["Видишь ящик в траве? Его нёс наш почтальон. Ящик тут, а самого нет. Возьми с собой, кто-то эту посылку ждёт."])
 intro_go = Array[String](["Пойдём, тут рядом деревня. Там тепло и пока ещё светло."])
-added_first = 2
+added_first = 4
 done_text = "Поля Грёз снова снятся людям. Гул стих, но дороги длинные, и на каждой кто-то ждёт."
 npcs = Array[ExtResource("3")]([SubResource("n_hunter"), SubResource("n_herbalist"), SubResource("n_miner"), SubResource("n_smith"), SubResource("n_merchant"), SubResource("n_keeper")])
 say_done = "По глазам вижу, всё получилось. Рассказывай."

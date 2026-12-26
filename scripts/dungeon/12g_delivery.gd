@@ -926,6 +926,18 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	if hurt_flash >= 0.6 and block_vis < 1.0 and not src.is_empty() and not cargo.is_empty():
 		_cargo_harm(_dlv().hit, true)
 
+# подлатать посылку: рецепт «Починить посылку» (12m2_craft.gd). true — было что чинить
+func _cargo_mend(pct: float) -> bool:
+	if cargo.is_empty() or float(cargo["hp"]) >= 99.5:
+		return false
+	cargo["hp"] = minf(100.0, float(cargo["hp"]) + pct)
+	_quest_hud()
+	return true
+
+# целость самой помятой посылки на спине, %; −1 — ничего не несёшь
+func _cargo_worst() -> float:
+	return float(cargo["hp"]) if not cargo.is_empty() else -1.0
+
 # bump — от удара (важна хрупкость), иначе вода, жара, мороз
 func _cargo_harm(pct: float, bump: bool) -> void:
 	if cargo.is_empty() or pct <= 0.0:
