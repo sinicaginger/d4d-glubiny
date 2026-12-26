@@ -60,7 +60,7 @@ func _new_run(c: int) -> void:
 	var slot := 0
 	for wn: String in cdef.start_weapons:
 		if slot < 2:
-			inv[slot] = _make_weapon(0, wn)
+			inv[slot] = _make_weapon(0, wn, not Game.classes_on())   # без классов — простое, без случайных свойств: старт у всех один
 			slot += 1
 	var sh_lvl := cdef.shield_level
 	S["hp"] = cdef.hp_bonus

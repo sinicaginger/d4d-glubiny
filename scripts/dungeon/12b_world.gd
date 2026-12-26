@@ -201,7 +201,7 @@ func _bow_give() -> void:
 			_bow_given = true
 			return
 	for wn: String in Game.hero_def(cls).start_weapons:
-		var w := _make_weapon(0, wn)
+		var w := _make_weapon(0, wn, true)
 		if String(w.get("type", "")) != "bow":
 			continue
 		if not _add_to_inv(w):
