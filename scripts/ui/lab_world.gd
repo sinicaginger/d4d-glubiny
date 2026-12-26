@@ -11,6 +11,7 @@ const CLIFFS := "res://config/cliffs/"
 const REAL := "res://config/real_look.tres"
 const SKYWAY := "res://config/skyway.tres"
 const DAY := "res://config/day_cycle.tres"
+const FOG_ROWS := ["fog_color", "fog_amount", "fog_near", "fog_far", "fog_curve", "fog_energy", "fog_sky_affect", "fog_low", "fog_low_top"]
 const SMOG := "res://config/smog.tres"
 const INK := "res://config/ink.tres"
 const NIGHT := "res://config/night_mobs/"
@@ -686,7 +687,8 @@ func _fill_sky() -> void:
 	_rows.add_child(c)
 	if on:
 		_sky_rows(path, pre, "Небо", ["sky_top", "sky_horizon", "ground_horizon", "ground_bottom", "sky_energy", "sun_rays", "stars", "milky_way", "cloud_alpha", "cloud_tint"])
-		_sky_rows(path, pre, "Туман", ["fog_color", "fog_amount", "fog_far", "fog_sky_affect"])
+		_sky_rows(path, pre, "Туман", FOG_ROWS)
+		_rows.add_child(_row(W, _prop(W, "view_far"), "Насколько далеко видно мир, м: дальше туман не отодвинуть"))
 		_rows.add_child(ui._button("Начать заново от общего неба", func() -> void:
 			put(path, own, false)
 			_sky_take(path, pre, bio)
@@ -697,6 +699,11 @@ func _fill_sky() -> void:
 		_rows.add_child(ui._label("Оттенки поверх общего неба", 17))
 		for nm in ["sky_tint", "fog_tint", "fog_density_mul"]:
 			_rows.add_child(_row(path, _prop(path, pre + nm)))
+		var day: String = {"dawn": "dawn_phase", "dusk": "dusk_phase"}.get(_sky_ph, _sky_ph)
+		_rows.add_child(ui._label("Общий туман: %s, во всех биомах без своего" % String(SurfaceBiomeDef.SKY_PHASES[_sky_ph]).to_lower(), 17))
+		for nm: String in FOG_ROWS:
+			_rows.add_child(_row(DAY, _prop(DAY, day + "/" + nm)))
+		_rows.add_child(_row(W, _prop(W, "view_far"), "Насколько далеко видно мир, м: дальше туман не отодвинуть"))
 	_rows.add_child(ui._label("Свет биома, весь день и всю ночь", 17))
 	for nm in ["light_tint", "light_mul"]:
 		_rows.add_child(_row(path, _prop(path, pre + nm)))
@@ -720,7 +727,7 @@ func _sky_take(path: String, pre: String, bio: SurfaceBiomeDef) -> void:
 	bio.set(_sky_ph + "_own", was)
 	for nm: String in SurfaceBiomeDef.SKY_KEYS:
 		if v.has(SurfaceBiomeDef.SKY_KEYS[nm]):
-			put(path, "%s%s_%s" % [pre, _sky_ph, nm], 0.0 if nm == "fog_far" else v[SurfaceBiomeDef.SKY_KEYS[nm]])
+			put(path, "%s%s_%s" % [pre, _sky_ph, nm], 0.0 if nm == "fog_far" and float(v["ffar"]) >= maxf(float(g._dn_base["fde"]), g._wdef().view_far) else v[SurfaceBiomeDef.SKY_KEYS[nm]])
 
 # правка неба, тумана или света биома: видна сразу
 func _is_sky(path: String, nm: String) -> bool:
