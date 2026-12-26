@@ -358,7 +358,11 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 		root.add_child(fl2)
 	e["spr"] = spr
 	e["spr_y"] = spr.position.y
-	_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
+	var look_id := String(biome.get("boss_look", "")) if kind == "boss" else ""   # у босса может быть облик врага из config/enemies
+	if Game.enemy_defs.has(look_id):
+		_mob3d_attach(e, root, spr, Game.enemy_defs[look_id], look_id, hpx * px, by)
+	else:
+		_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
 	e["shadow"] = root.get_node_or_null("Shadow")
 	e["base_mod"] = spr.modulate
 	e["h"] = hpx * px

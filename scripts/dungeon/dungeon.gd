@@ -973,6 +973,8 @@ var _surf_slow := 0.0
 # катание на щите (как в BotW): блок щитом + прыжок — встаёшь на щит и катишься с горки.
 # Отпустила блок, попала в воду, полезла на стену или остановилась — слезаешь.
 func _surf_move(hv: Vector3, move_in: Vector2, on_floor: bool, water: bool, delta: float) -> Vector3:
+	if board_on:   # песчаная доска (12n9b_board.gd)
+		return _board_move(Vector2(move_in.x, float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))), on_floor, water, delta)
 	if not CFG.shield_surf or riding or climbing or wall_on or rope_on or swimming:
 		surfing = false
 		return hv
@@ -1105,7 +1107,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		_land_pos = player.global_position
 	var was_surf := surfing
 	hv = _surf_move(hv, move_in, on_floor, water, delta)
-	if surfing and not was_surf:
+	if surfing and not was_surf and not board_on:
 		jump_buf = 0.0
 		vel_y = CFG.jump_velocity * 0.45
 		on_floor = false
@@ -1140,7 +1142,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		if jump_buf > 0.0 and coyote > 0.0 and (stamina >= CFG.jump_cost or not CFG.jump_needs_stamina):
 			jump_buf = 0.0
 			coyote = 0.0
-			vel_y = CFG.jump_velocity * (0.75 if water else 1.0) * (_wdef().mount_jump * _mount_k(1) if riding else 1.0)
+			vel_y = CFG.jump_velocity * (_board_def().jump if board_on else 0.75 if water else 1.0) * (_wdef().mount_jump * _mount_k(1) if riding else 1.0)
 			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
@@ -1190,7 +1192,9 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 				player.global_position = pre + Vector3(0, dh + 0.04, 0)
 				player.velocity = flat
 				player.move_and_slide()
-	if surfing:
+	if board_on:
+		_board_after()
+	elif surfing:
 		surf_v = Vector3(player.velocity.x, 0.0, player.velocity.z)   # упёрлась в стену — скорость гасится
 	if player.is_on_ceiling() and vel_y > 0.0:
 		vel_y = 0.0
@@ -1488,13 +1492,13 @@ func _tp_shield3d(model: Node) -> void:
 		mi.set_meta("pv_name", _vs_name(tex))
 	var in_hand := blocking or CFG.shield_in_hand
 	var holder: Node3D = hand if in_hand else back
-	if surfing:
+	if surfing and not board_on:
 		holder = model as Node3D   # катимся: щит под ногами
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
 	var rot := CFG.shield_hand_rot if in_hand else CFG.shield_back_rot
 	var off := CFG.shield_hand_offset if in_hand else CFG.shield_back_offset
-	if surfing:
+	if surfing and not board_on:
 		rot = CFG.shield_surf_rot
 		off = CFG.shield_surf_offset
 	var px := CFG.shield_size / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())))
@@ -1787,7 +1791,7 @@ func _tp_update(delta: float) -> void:
 		var rider := _mount_rider()
 		model.set("sitting", sitting or driving or not rider.is_empty())
 		model.set("ride", car_look.call("rider") if driving and car_look.has_method("rider") else rider)
-		model.set("sneak", maxf(sneak_k, guard_low_k))
+		model.set("sneak", maxf(sneak_k, _board_def().crouch if board_on else guard_low_k))
 		model.set("guard", guard_k)
 		model.set("guard_pos", CFG.shield_arm_pos)
 		_aim_pose(model)
@@ -1798,7 +1802,8 @@ func _tp_update(delta: float) -> void:
 			model.set("sitting", false)
 			model.call("drive", delta, Vector3.ZERO, true, 0.0, false)
 		else:
-			model.call("drive", delta, player.velocity, player.is_on_floor() or driving, swing_t, wall_on or (rope_on and not player.is_on_floor()))
+			model.call("drive", delta, Vector3.ZERO if board_on else player.velocity, player.is_on_floor() or driving or board_on, swing_t, wall_on or (rope_on and not player.is_on_floor()))
+			_board_pose(tp_root, model as Node3D, delta)
 	elif model != null:
 		var ap := _tp_find_anim(model)
 		if ap != null:

@@ -93,6 +93,8 @@ const CAVE_STEP := 0.25   # подробность скалы над входо�
 func _rl_caves(again := false) -> void:
 	var on := sg_on and _rl_rocks_on() and _sg_cube <= 0.0   # в скале из кубиков и вход из кубиков
 	for cv: Dictionary in surf_caves:
+		if not cv.has("skin"):
+			continue
 		if again and is_instance_valid(cv.get("real")):
 			(cv["real"] as Node3D).queue_free()
 			cv.erase("real")

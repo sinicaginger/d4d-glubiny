@@ -434,7 +434,7 @@ func _vis_floor(p: Vector3) -> float:
 		return _surf_h(p)
 	var c := _cell_of(p)
 	var fh := _fh(c)
-	if not CFG.voxel_look or _lk_grid or _lk_floor.is_empty() or _lk_cg == null or _bottom(c) < fh - 0.01 or flight_at.has(c):
+	if not _vox_walls() or _lk_grid or _lk_floor.is_empty() or _lk_cg == null or _bottom(c) < fh - 0.01 or flight_at.has(c):
 		return fh
 	var gx := floori(p.x / _lk_vs)
 	var gz := floori(p.z / _lk_vs)

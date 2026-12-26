@@ -76,7 +76,7 @@ func _place(ad: AudioDef, pp: Vector3, open: bool) -> void:
 			boss = true
 		if d < ad.combat_range:
 			_combat = maxf(0.3, ad.combat_linger)
-	var mus: Array = ["cave"]
+	var mus: Array = [String(g.loc.get("biome", "")), "cave"]   # у подземелья может быть своя музыка: имя — id его биома
 	var amb: Array = ["cave"]
 	_calls = ["calls_cave"]
 	if open:

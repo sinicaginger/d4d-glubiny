@@ -198,7 +198,7 @@ func _wheel_cargo() -> Array[Dictionary]:
 	return out
 
 func _wheel_things() -> Array[Dictionary]:
-	var by := {"weapon": [], "umbrella": [], "rope": [], "hook": [], "glow": [], "bomb": [], "food": []}
+	var by := {"weapon": [], "umbrella": [], "rope": [], "hook": [], "glow": [], "bomb": [], "board": [], "food": []}
 	for i in inv.size():
 		var it: Dictionary = inv[i]
 		if it.is_empty():
@@ -215,8 +215,8 @@ func _wheel_things() -> Array[Dictionary]:
 				same[0]["now"] = same[0]["now"] or i == hot_sel
 				continue
 		var eat: bool = is_same(row, by["food"]) and _wheel().eat_now
-		row.append(_wheel_do("things", -1, _iname(it), _wheel_about(it), _item_icon(it), _wheel_eat.bind(it) if eat else _wheel_hand.bind(it),
-			int(it.get("count", 1)) if it.has("count") else 0, i == hot_sel and not cleaner_out))
+		row.append(_wheel_do("things", -1, _iname(it), _wheel_about(it), _item_icon(it), _wheel_eat.bind(it) if eat else _board_toggle if slot == "board" else _wheel_hand.bind(it),
+			int(it.get("count", 1)) if it.has("count") else 0, (i == hot_sel and not cleaner_out) or (slot == "board" and board_on)))
 	var out: Array[Dictionary] = []
 	var arms: Array = by["weapon"]
 	# в руке — всегда в колесе, даже если оружия больше, чем помещается
@@ -225,8 +225,8 @@ func _wheel_things() -> Array[Dictionary]:
 	if not held.is_empty() and not arms.has(held[0]):
 		arms[-1] = held[0]
 	out.append_array(arms)
-	for k: String in ["umbrella", "rope", "hook", "glow", "bomb"]:
-		if (k == "umbrella" and not CFG.umbrella) or (k == "glow" and not _glow_def().enabled):
+	for k: String in ["board", "umbrella", "rope", "hook", "glow", "bomb"]:
+		if (k == "umbrella" and not CFG.umbrella) or (k == "glow" and not _glow_def().enabled) or (k == "board" and not _board_def().enabled):
 			continue
 		out.append_array(by[k])
 	if _cleaner_has() and surface and not riding:

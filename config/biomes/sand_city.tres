@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="BiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/biome_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/sand_city/wall.png" id="2"]
+[ext_resource type="Texture2D" path="res://sprites/sand_city/floor.png" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = "sand_city"
+title = "Фатаморья"
+wall_color = Color(1, 1, 1, 1)
+floor_color = Color(1, 1, 1, 1)
+light_color = Color(1, 0.76, 0.42, 1)
+fog_color = Color(0.16, 0.11, 0.07, 1)
+glow_color = Color(0.35, 0.9, 0.88, 1)
+liquid_color = Color(0.2, 0.62, 0.66, 1)
+wall_texture = ExtResource("2")
+floor_texture = ExtResource("3")
+ceiling_texture = ExtResource("2")
+liquid = "вода"
+ceiling_height = 6.5
+halls = true
+own_air = true
+own_light = 0.32
+mobs = Array[String](["glassling", "glassling", "glassling", "sand_guard", "sand_guard", "skeleton", "beetle"])
+elite = "sand_guard"
+boss = "mirage_queen"
+boss_look = "mirage_queen"
+boss_title = "Мираэль, Царица Отражений"
+boss_hp = 300.0

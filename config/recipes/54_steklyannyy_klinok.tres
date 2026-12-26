@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Стеклянный клинок"
+description = "Лёгкий и такой острый, что ветер об него свистит. Куют его только из песчаного стекла."
+where = 2
+known = false
+hint = "В песках попадаются бирюзовые осколки. Кузнец давно хочет подержать такой в руках."
+need_1 = "sandglass"
+count_1 = 6
+need_2 = "ore"
+count_2 = 2
+gold = 40
+gives = 7
+item = "steklyannyy_klinok"
+rarity = 2

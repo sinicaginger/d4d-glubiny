@@ -15,6 +15,7 @@ func _build_custom_floor(path: String) -> void:
 	if BIOMES.has(bid):
 		loc["biome"] = bid
 	theme = _make_theme()
+	call("_biome_air")
 	var th := theme
 	traps.clear()
 	boss_alive = false

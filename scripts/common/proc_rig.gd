@@ -240,12 +240,39 @@ func _layers() -> void:
 	_ldt = 0.0
 	if sneak > 0.001 and not climbing and _sit_k <= 0.001:
 		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
+	if ride_board != Vector3.ZERO and not climbing and _sit_k <= 0.001:
+		_board_stand()
 	if guard > 0.001 and not climbing and _sit_k <= 0.001:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
 		_aim_pose(aim * aim * (3.0 - 2.0 * aim))
 	if _swing > 0.0 and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
 		strike.apply()
+
+# едет стоя на доске: ступни по краям доски, руки в стороны. Длина — от середины до ступни, м, направление — нос доски (в осях модели)
+var ride_board := Vector3.ZERO
+var ride_sway := 0.0   # −1…1: поворот, руки ловят равновесие
+func _board_stand() -> void:
+	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
+	var fwd := Vector3(0, 0, 1.0 if front_z else -1.0)
+	var side := Vector3.UP.cross(fwd)
+	_g.clear()
+	for i in skel.get_bone_count():
+		_g[i] = skel.get_bone_global_pose(i)
+	for leg: Dictionary in _legs:
+		# которая нога ближе к носу, решает сторона тела: ноги не перекрещиваются
+		var hip: Vector3 = (_g[int(leg["thigh"])] as Transform3D).origin
+		var mine := signf(hip.x * ride_board.x + hip.z * ride_board.z)
+		var at := ride_board * (mine if mine != 0.0 else 1.0) / sc
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), at + Vector3(0, (_ankle(leg) + 0.07) / sc, 0), fwd)
+	for r: Array in [["arm_l", 1.0], ["arm_r", -1.0]]:
+		var i: int = _b[r[0]]
+		if i < 0:
+			continue
+		var par := skel.get_bone_parent(i)
+		var pb := skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+		var out := signf(skel.get_bone_global_rest(i).origin.x) * (0.75 + 0.25 * ride_sway * float(r[1]))
+		skel.set_bone_pose_rotation(i, (pb.inverse() * Basis(Vector3.BACK, out) * skel.get_bone_global_pose(i).basis).orthonormalized().get_rotation_quaternion())
 
 # пригнуться поверх любой позы (походка или клип): таз ниже, спина вперёд, голова смотрит прямо, ступни на своих местах
 func _sneak_pose(k: float) -> void:

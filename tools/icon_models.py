@@ -905,6 +905,50 @@ def _():
     for z, r, c in [(13, 2.4, "#ff6a1e"), (14, 2.8, "#ff7a22"), (15, 2.6, "#ff8c28"), (16, 2, "#ff9c2e"), (17, 1.5, "#ff7a22"), (18, 1, "#ff6a1e"), (19, .8, "#e84a14")]:
         m.ell(.5 + (z > 16) * .5, .5, z, r, r, .6, c)
     return m.ell(.5, -1, 14.5, 1.5, 1.5, 1.8, "#ffe680")
+@item("steklyannyy_klinok")
+def _():
+    m = M(O="#6fe0da", L="#e9fffb", D="#2f9aa0")
+    for z in range(18):
+        w = 2 if z < 11 else 1 if z < 16 else 0
+        s = 1 if z in (5, 6, 12) else 0   # сколы по краю
+        for x in range(-w, w + 1):
+            c = "L" if x == -w else "D" if x == w else "O"
+            if not (s and x == w and w):
+                m.put(x, 0, z + 7, c)
+        if w:
+            m.put(0, -1, z + 7, "L" if z % 5 < 2 else "O").put(0, 1, z + 7, "D")
+    m.box(-4, -1, 5, 4, 1, 6, "#d9b277").box(-5, 0, 6, -5, 0, 7, "#d9b277").box(5, 0, 6, 5, 0, 7, "#d9b277").box(0, -2, 5, 0, -2, 6, "O+")
+    for z in range(5):
+        m.box(0, -1, z, 1, 1, z, "#5b3a22" if z % 2 else "#8a5c38")
+    return m.box(0, -1, -1, 1, 1, -1, "O")
+@item("sandglass")
+def _():
+    m = M(O="#6fe0da", L="#e9fffb", D="#2f9aa0", C="#d9b277")
+    for bx, by, h, r, dx in ((0, 0, 15, 2.6, .05), (-4, 1, 9, 1.9, -.22), (4, 1, 11, 2.0, .2), (1, -3, 6, 1.6, .1), (-2, -3, 5, 1.3, -.2)):
+        for z in range(h + 1):
+            q = r * min(1.0, (h - z + .6) / (h * .38))
+            cx = bx + dx * z
+            for x in range(-3, 4):
+                for y in range(-3, 4):
+                    if abs(x) + abs(y) * .9 <= q:
+                        m.put(cx + x, by + y, z, "L" if x < 0 and y <= 0 and z % 6 < 3 else "D" if x > 0 and y > 0 else "O")
+    return m.ell(0, 0, 0, 6.5, 4.5, 1.6, "C")
+@item("sand_board")
+def _():
+    # длина вверх (z), верх доски — к зрителю (маленькие y); нос и пятка загнуты
+    m = M(C="#c98f4e", O="#3fb6b4", L="#fff2cf")
+    for z in range(-17, 18):
+        k = abs(z) / 17.0
+        w = 4 if k < .62 else 4 - round((k - .62) / .38 * 2.6)
+        y = 0 if k < .74 else -1 if k < .9 else -2
+        for x in range(-w, w + 1):
+            c = "O" if abs(x) == w or k > .94 else "C-" if (z + 40) % 9 == 0 else "C"
+            m.put(x, y, z, c).put(x, y + 1, z, "O-")
+    for z0 in (-7, 6):   # ремни
+        m.box(-3, -1, z0, 3, -1, z0 + 1, "#5b3a22")
+    for z, w in ((-1, 0), (0, 1), (1, 2), (2, 1), (3, 0)):   # солнце посередине
+        m.box(-w, 0, z - 1, w, 0, z - 1, "L")
+    return m
 @item("glowstick")
 def _():
     m = M(O="#7dff8a", L="#eafff0")

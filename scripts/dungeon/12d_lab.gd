@@ -29,7 +29,7 @@ const LAB_CAR := "res://config/car_big.tres"
 const INK_LAB := "res://config/ink.tres"   # обводку перекрасит _ink_tick (13b3_ink.gd)
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
-	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
+	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
 
 # картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
 func _lab_tex(path: String, nm: String, v: Variant) -> void:
@@ -130,6 +130,7 @@ func _lab_look_tick(delta: float) -> void:
 	_sky_follow()
 	_rays_tick(delta)
 	_rainbow_tick(delta if _is_night() else 0.0)   # показанная радуга не тает, пока открыт пульт
+	call("_sand_tick", delta)
 	_smog_tick(delta, true)   # серое небо в пульте — сразу, без долгого проступания
 	if not Game.nature_only():
 		call("_cr_births_tick")   # существа после правки приходят по одному
@@ -145,10 +146,11 @@ func _lab_wrote(paths: Array) -> void:
 				get("_wev_md")[path] = 0
 		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot", "_wheel_hot"]:
 			call(f, 2.0)
+		call("_board_hot")
 		call("_veh_each", func() -> void:
 			if is_instance_valid(get("car")) and get("car_look") != null:
 				call("_car_hot", 2.0))
-		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot", "_rhy_hot", "_castle_hot", "_fp_hot"]:
+		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot", "_rhy_hot", "_castle_hot", "_fp_hot", "_sand_hot"]:
 			call(f)
 		for nm: String in ["_fuel_hot_t", "_side_t", "_tr_t", "_bird_t"]:   # эти работают и на паузе: в следующем кадре
 			set(nm, 9.0)
@@ -759,7 +761,7 @@ func _try_clear() -> void:
 			v.clear()
 			set(k, v)
 	surf_road.resize(MAP_W * MAP_H)
-	for k: String in ["captured_places", "castles", "oil_lakes", "nomob_cells", "finds", "_find_mats", "stations", "shelters", "_posts", "_legs", "cargo_ground", "route_pts"]:
+	for k: String in ["captured_places", "castles", "sand_city", "oil_lakes", "nomob_cells", "finds", "_find_mats", "stations", "shelters", "_posts", "_legs", "cargo_ground", "route_pts"]:
 		get(k).clear()
 	set("_dlv_beam", null)
 	set("_dlv_node", null)

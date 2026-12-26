@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2"]
+[ext_resource type="Resource" path="res://config/surface_biomes/desert.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+biomes = Array[ExtResource("2")]([ExtResource("3")])
+id = "parusenok"
+title = "Парусёнок"
+about = "Ловит ветер спиной и бежит, почти не касаясь песка. Рядом с ним и ноги легче."
+often = 3.0
+group = Vector2i(2, 3)
+place = 1
+time = 0
+temper = 0
+shy = 13.0
+nerve = 1.5
+walk = 1.8
+run = 8.5
+likes = Array[String](["cactus", "root"])
+hits = 3
+ring_time = 1.25
+ring_band = 0.16
+help = 1
+help_power = 0.4
+fight = 0.2
+fight_every = 2.4
+form = 8
+size = 1.05
+coat = Color(0.965, 0.88, 0.74, 1)
+stripe = Color(0.72, 0.5, 0.32, 1)
+belly = Color(1, 0.975, 0.9, 1)
+accent = Color(0.27, 0.68, 0.68, 1)
+nose = Color(0.3, 0.2, 0.18, 1)
+paws = Color(0.62, 0.42, 0.28, 1)
+rare_coat = Color(0.36, 0.34, 0.52, 1)
+rare_stripe = Color(0.22, 0.2, 0.36, 1)
+rare_accent = Color(1, 0.72, 0.36, 1)

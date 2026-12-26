@@ -1,0 +1,137 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "туловище"
+kind = 0
+role = 0
+pos = Vector3(0, 0.6, 0)
+size = Vector3(0.3, 0.34, 0.2)
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "пояс"
+kind = 0
+role = 0
+pos = Vector3(0, 0.42, 0)
+size = Vector3(0.33, 0.08, 0.22)
+color = 2
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "юбка"
+kind = 0
+role = 0
+pos = Vector3(0, 0.33, 0)
+size = Vector3(0.36, 0.14, 0.25)
+color = 1
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "плечо"
+kind = 1
+role = 1
+pos = Vector3(0.21, 0.74, 0)
+size = Vector3(0.2, 0.15, 0.22)
+color = 2
+mirror = true
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "голова"
+kind = 0
+role = 2
+pos = Vector3(0, 0.86, 0.01)
+size = Vector3(0.17, 0.17, 0.18)
+color = 1
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "шлем-купол"
+kind = 1
+role = 2
+pos = Vector3(0, 0.95, 0)
+size = Vector3(0.23, 0.17, 0.23)
+color = 2
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "шпиль"
+kind = 2
+role = 2
+pos = Vector3(0, 1.0, 0)
+to = Vector3(0, 1.14, 0)
+thick = 0.06
+thick_end = 0.01
+color = 2
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "глаз"
+kind = 0
+role = 2
+pos = Vector3(0.045, 0.86, 0.105)
+size = Vector3(0.04, 0.03, 0.02)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "рука"
+kind = 2
+role = 4
+pos = Vector3(0.2, 0.72, 0)
+to = Vector3(0.25, 0.4, 0.08)
+thick = 0.09
+thick_end = 0.08
+mirror = true
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "нога"
+kind = 2
+role = 3
+pos = Vector3(0.09, 0.28, 0)
+to = Vector3(0.1, 0, 0.03)
+thick = 0.12
+thick_end = 0.11
+mirror = true
+
+[resource]
+script = ExtResource("1")
+id = "sand_guard"
+title = "Песчаный страж"
+hp = 26.0
+damage = 7.0
+speed = 2.6
+reach = 9.0
+windup = 0.8
+armor = 0.25
+xp = 16
+gold = 5
+ai = "ranged"
+keep_distance = 6.0
+shot_speed = 9.0
+shots = 3
+shot_size = 0.7
+shot_color = Color(0.45, 0.95, 0.9, 1)
+skill = "ring"
+skill_cooldown = Vector2(6, 9)
+poise = 0.5
+sight = 16.0
+threat = 4
+model_body = Color(0.82, 0.66, 0.44, 1)
+model_belly = Color(0.95, 0.84, 0.62, 1)
+model_accent = Color(0.26, 0.6, 0.6, 1)
+model_eyes = Color(0.5, 1, 0.95, 1)
+model_height = 2.1
+model_voxels = 34
+eyes_glow = 3.0
+tame_help = 4
+tame_power = 0.4
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9")])

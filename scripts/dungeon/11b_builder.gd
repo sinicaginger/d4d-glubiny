@@ -43,7 +43,7 @@ func _bld_active() -> bool:
 	return CFG.builder and String(_weapon().get("type", "")) == "builder"
 
 func _bld_vs() -> float:
-	return CFG.look_voxel if CFG.voxel_look else CFG.builder_block
+	return CFG.look_voxel if _vox_walls() else CFG.builder_block
 
 func _bld_reset() -> void:
 	bld_vox.clear()
@@ -58,7 +58,7 @@ func _bld_reset() -> void:
 	bld_left = 0
 
 func _bld_material() -> Material:
-	if CFG.voxel_look and _lk_mat != null:
+	if _vox_walls() and _lk_mat != null:
 		return _lk_mat   # тот же материал, что у стен: та же текстура по миру
 	if bld_mat == null:
 		var sh := Shader.new()

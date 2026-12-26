@@ -221,6 +221,20 @@ func _setup_zone_biomes() -> void:
 		zone_biomes.append(b)
 		zone_themes.append(_theme_of(b, 0.06 * float(z)))   # ниже — темнее
 
+# туман под землёй: общий (сцена dungeon.tscn) или свой у биома (файл биома → own_air)
+var _air_was := {}
+
+func _biome_air() -> void:
+	if _air_was.is_empty():
+		_air_was = {"c": env.fog_light_color, "e": env.fog_light_energy, "as": env.ambient_light_source, "ac": env.ambient_light_color, "ae": env.ambient_light_energy}
+	var own := bool(biome.get("own_air", false))
+	env.fog_light_color = biome["fog"] if own else _air_was["c"]
+	env.fog_light_energy = 1.0 if own else float(_air_was["e"])
+	var lit := float(biome.get("own_light", 0.0))
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if lit > 0.0 else _air_was["as"]
+	env.ambient_light_color = (biome["light"] as Color).lerp(Color.WHITE, 0.45) if lit > 0.0 else _air_was["ac"]
+	env.ambient_light_energy = lit if lit > 0.0 else float(_air_was["ae"])
+
 func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 	var wall: Color = b["wall"]
 	var fl: Color = b["floor"]
@@ -308,6 +322,7 @@ func _build_floor_now() -> void:
 	level_hunters = true
 	theme = _make_theme()
 	_setup_zone_biomes()
+	_biome_air()
 	if _is_custom_floor():
 		_build_custom_floor(String((loc["levels"] as Array)[run_floor - 1]))
 		return

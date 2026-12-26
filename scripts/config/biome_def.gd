@@ -27,9 +27,17 @@ extends Resource
 ## (их высота — game_config → «Генератор пещер (шумы)»).
 ## Только случайные комнаты; у готовых комнат высота — поле ceiling в их сцене, в шумовых пещерах — cave_gen
 @export_range(0.0, 12.0, 0.1) var ceiling_height := 0.0
+## залы, а не пещеры: ровные стены с текстурой, прямые коридоры, без нор и сосулек. Выкл — как в game_config → «Генератор подземелья»
+@export var halls := false
+## даль под землёй цвета fog_color. Выкл — общий фиолетовый туман подземелий
+@export var own_air := false
+## свет, который есть везде, даже вдали от огней (цвета light_color). 0 — темнота, как в остальных подземельях
+@export_range(0.0, 2.0, 0.05) var own_light := 0.0
 @export var mobs: Array[String] = ["rat", "skeleton"]     ## id врагов из списка enemies в game_config (повтор = чаще)
 @export var elite := ""                                   ## сильный враг у выхода (пусто — огр, с 5-го этажа голем)
 @export var boss := "skelking"                             ## id босса
+## облик босса: id врага из config/enemies (берётся только вид, не сила). Пусто — обычный
+@export var boss_look := ""
 @export var boss_title := "Костяной король"
 @export var boss_hp := 250.0
 
@@ -61,7 +69,7 @@ func _paths(a: Array[PackedScene]) -> Array:
 func to_dict() -> Dictionary:
 	var d := {"id": id, "name": title, "wall": wall_color, "floor": floor_color, "light": light_color, "fog": fog_color,
 		"glow": glow_color, "pit": liquid_color, "pn": liquid, "mobs": mobs.duplicate(), "boss": boss,
-		"boss_name": boss_title, "elite": elite, "boss_hp": boss_hp, "wall_tex": wall_texture, "floor_tex": floor_texture,
+		"boss_name": boss_title, "boss_look": boss_look, "halls": halls, "own_air": own_air, "own_light": own_light, "elite": elite, "boss_hp": boss_hp, "wall_tex": wall_texture, "floor_tex": floor_texture,
 		"ceil_tex": ceiling_texture,
 		"rooms_f": [_ids(rooms_floor_1), _ids(rooms_floor_2), _ids(rooms_floor_3)],
 		"prefabs_f": [_paths(prefabs_floor_1), _paths(prefabs_floor_2), _paths(prefabs_floor_3)]}
