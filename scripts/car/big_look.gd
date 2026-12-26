@@ -37,7 +37,8 @@ func cargo_at() -> Vector3:
 	return Vector3(0, _h() + 0.36, 1.05)
 
 func friend_room() -> Dictionary:
-	return {"seat": Vector3(0.34, _h() + 0.44, 0.12), "bed": AABB(Vector3(-0.58, _h() + 0.36, 0.66), Vector3(1.16, 0.62, _zz() - 0.05))}
+	return {"seat": Vector3(0.34, _h() + 0.44, 0.12), "bed": AABB(Vector3(-0.62, _h() + 0.36, 0.66), Vector3(1.24, 0.70, _zz() - 0.05)),
+		"hood": Vector3(0, _h() + 0.97, -1.12), "bar": Vector3(0.2, _h() + 1.72, 0.54), "tail": Vector3(0, _h() + 1.01, _zz() + 0.70)}
 
 func stern() -> Vector3:
 	return Vector3(0, _h() + 0.25, _zz() + 0.85)
