@@ -663,3 +663,6 @@ func _map_look() -> Dictionary:
 # пора ли давать дальние и тяжёлые посылки → 12g_delivery.gd, 12l_transport.gd
 func _ride_open() -> bool:
 	return true
+
+func _cr_tramplers() -> PackedVector4Array:
+	return PackedVector4Array()  # → 12n_creatures.gd
