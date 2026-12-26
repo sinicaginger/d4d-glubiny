@@ -5,7 +5,7 @@ extends "res://scripts/dungeon/12o_intro.gd"
 # В герое хранится «начинал с девушкой»: poi_done, ключ GIRL_KEY. Галочка снята или герой старый — ничего здесь не действует.
 
 const GIRL_KEY := "girl"
-const RIDGE_KEY := "ridge"   # начало с костром на высоте (StoryStartDef.journey, 12u_ridge.gd), а не с ящиком
+const RIDGE_KEY := "ridge"   # начало с костром на высоте (StoryStartDef.journey, 12v_ridge.gd), а не с ящиком
 const GIRL_FILE := "res://config/story_girl.tres"
 const GIRL_MAN := "res://config/villagers/09_pastushka.tres"
 const GIRL_MOVE := 30.0      # дальше этого от обоих мест герой не заметит, как она перешла, м

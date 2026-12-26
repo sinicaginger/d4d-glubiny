@@ -338,8 +338,9 @@ func _rg_plan(way: Array[Vector2i], k: float) -> void:
 func _rg_scene() -> Dictionary:
 	if not _ridge or not surface or poi_done.has("fp:pal") or not poi_done.has(INTRO_KEY) or not _guide.is_empty() and String(_guide["state"]) == "wait" or _fp_friend_id() == "":
 		return {}
-	if not _fp_friend.is_empty():
-		return _rg_pal
+	if not _fp_friend.is_empty():   # ушёл от них далеко — пусть расходятся (_fp_leave), встретятся на новой дороге
+		var pet: Dictionary = _fp_friend["c"]
+		return _rg_pal if _cr_alive(pet) and (pet["node"] as Node3D).global_position.distance_to(player.global_position) < 90.0 else {}
 	if _rg_pal.has("pal_ok"):
 		return {}
 	var p := player.global_position

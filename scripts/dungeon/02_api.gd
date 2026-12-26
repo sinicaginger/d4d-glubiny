@@ -738,7 +738,7 @@ func _kp_ripple(_p: Vector3) -> void:
 
 # середина замка с подземельем, м; INF — его нет
 func _rg_scene() -> Dictionary:
-	return {}  # → 12u_ridge.gd
+	return {}  # → 12v_ridge.gd
 
 func _keep_spot() -> Vector3:
 	return Vector3.INF

@@ -847,7 +847,7 @@ func _car_frame(delta: float) -> void:
 	if _fp_moto_due():
 		_fp_moto_give()
 	var c := _fp_out()
-	var own: Dictionary = call("_rg_scene") if c.is_empty() else {}   # та же встреча по дороге к костру (12u_ridge.gd)
+	var own: Dictionary = call("_rg_scene") if c.is_empty() else {}   # та же встреча по дороге к костру (12v_ridge.gd)
 	_fp_bosses(not own.is_empty() or not c.is_empty() and int(c["fp"]) < 3)
 	if not own.is_empty():
 		_fp_friend_tick(own)
