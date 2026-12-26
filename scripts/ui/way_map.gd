@@ -4,6 +4,8 @@ extends Control
 
 @export var water := Color(0.16, 0.3, 0.42, 0.9)   ## под картой: видно там, где вода и где ещё не открыто
 
+const Way := preload("res://scripts/dungeon/12g_delivery.gd")
+
 var _d := {}
 var _pic: Control = null   # сама карта, под метками: у неё свои краски (шейдер)
 
@@ -55,6 +57,12 @@ func _draw() -> void:
 		pts.append(_at(way[-1]))
 		draw_polyline(pts, Color(0, 0, 0, 0.55), 5.0, true)
 		draw_polyline(pts, _d["route_color"], 2.5, true)
+	var short: Array = _d.get("short", [])
+	for i in range(0, short.size() - 4, 5):   # короткая дорога, которую стерегут, — пунктиром
+		draw_line(_at(short[i]), _at(short[i + 3]), Color(0, 0, 0, 0.5), 4.0)
+		draw_line(_at(short[i]), _at(short[i + 3]), _d["hard_color"], 2.0)
+	for c: Vector2i in _d.get("foes", []):
+		Way.foe_mark(self, _at(c), 7.0, _d["hard_color"])
 	var gold: Color = _d["goal_color"]
 	var b := _at(_d["to"])
 	var main := _word_at(b + Vector2(8, 0), String(_d["title"]), 16)

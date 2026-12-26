@@ -40,6 +40,8 @@ var _legs: Array = []              # участки пути: [клетка, к�
 var _legs_len := 0.0
 var _way_now: Array[Vector2i] = []   # пеший путь до места, куда нести
 var _way_to := Vector2i(-1, -1)
+var _way_short: Array[Vector2i] = []  # короткий, но его стерегут; пусто — такого нет или он уже свободен
+var _way_bold := false             # герой сейчас идёт по короткому
 var _way_at := 0                   # докуда по нему уже дошли
 var _way_ms := 0
 var _dmap_o := Vector2.ZERO         # большая карта: где клетка (0, 0) и сколько пикселей в клетке
@@ -78,7 +80,7 @@ func _dlv_cell(c: Dictionary) -> Vector2i:
 
 func _prog_save(h: Dictionary) -> void:
 	super(h)
-	h["dlv"] = {"n": dlv_n, "back": cargo.duplicate(true), "ground": cargo_ground.duplicate(true), "lost": _dlv_lost_made,
+	h["dlv"] = {"n": dlv_n, "back": cargo.duplicate(true), "ground": cargo_ground.duplicate(true), "lost": _dlv_lost_made, "won": guard_won.duplicate(true),
 		"route": route_pts.map(func(p: Vector2i) -> Array: return [p.x, p.y])}
 
 func _hero_load() -> void:
@@ -90,6 +92,7 @@ func _hero_load() -> void:
 	cargo = (s.get("back", {}) as Dictionary).duplicate(true)
 	cargo_ground = (s.get("ground", []) as Array).duplicate(true)
 	_dlv_lost_made = bool(s.get("lost", false))
+	guard_won = (s.get("won", []) as Array).duplicate(true)
 	route_pts.clear()
 	for p: Array in s.get("route", []):
 		route_pts.append(Vector2i(int(p[0]), int(p[1])))
@@ -104,6 +107,7 @@ func _surf_car_spawn() -> void:
 	_legs.clear()
 	_way_now = []
 	_way_to = Vector2i(-1, -1)
+	_way_short = []
 	_goal = {}
 	if _dlv_on():
 		_dry_fill()
@@ -468,12 +472,18 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 		var o: Dictionary = ds[rng.randi() % ds.size()]
 		used[o["cell"]] = true
 		out.append(_cargo_new(id, o))
+	if vi != -9 and _dlv().rich and dlv_n >= _dlv().rich_after and out.size() > 1:   # одна из посылок — дорогая
+		var at := 0   # та, что идёт в самую слабую землю: засаду должно быть можно побить
+		for i in out.size():
+			if _land_level(_dlv_cell(out[i])) < _land_level(_dlv_cell(out[at])):
+				at = i
+		(out[at] as Dictionary)["rich"] = true
 	return out
 
 func _cargo_pay(c: Dictionary, hp: float) -> Vector2i:
 	var d := _dlv()
 	var cd := _cargo_def(c)
-	var k := d.reward * lerpf(d.pay_least, 1.0, clampf(hp / 100.0, 0.0, 1.0))
+	var k := d.reward * (d.rich_pay if bool(c.get("rich", false)) else 1.0) * lerpf(d.pay_least, 1.0, clampf(hp / 100.0, 0.0, 1.0))
 	var way := float(c["dist"]) / 100.0 * (1.0 + cd.kg / 40.0)
 	return Vector2i(int(round((way * d.gold_per_100m + cd.gold) * k)), int(round((way * d.xp_per_100m + cd.xp) * k)))
 
@@ -503,8 +513,12 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	var way := "Куда: %s, %s. По прямой %d м." % [_dlv_place(c), _dlv_side(c, from), int(round(float(c["dist"]) / 10.0)) * 10]
 	if not lands.is_empty():
 		way += "\nПо пути: %s." % ", ".join(lands).to_lower()
-	way += "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
-	way += _card_more(from, to)
+	var plan := _guard_plan(from, to, bool(c.get("rich", false)))
+	if _dlv_quiet() and _dlv().card_quiet != "" and _dlv().way_dry and not _dry_way(from, to).is_empty():
+		way += "\n" + _dlv().card_quiet
+	else:
+		way += "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
+	way += _card_more(from, to) + _card_guards(plan)
 	var fear: Array[String] = []
 	if cd.fragile >= 2.0:
 		fear.append("ударов")
@@ -515,12 +529,12 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	if cd.cold > 0.0:
 		fear.append("мороза")
 	var pay := _cargo_pay(c, 100.0)
-	return {"map": _card_map(from, to, String(c["name"])), "map_open": _dlv().card_map_open, "title": cd.title, "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
-		"bring": "%s кг%s" % [String.num(cd.kg, 1).trim_suffix(".0"), ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
+	return {"map": _card_map(from, to, String(c["name"]), plan), "map_open": _dlv().card_map_open, "title": cd.title + (" · " + _dlv().rich_word if bool(c.get("rich", false)) else ""), "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
+		"bring": "%s кг%s%s" % [String.num(cd.kg, 1).trim_suffix(".0"), _dlv().card_strong.replace("{kg}", str(int(round(_cargo_felt(cd.kg * _dlv().weight * _gift("light")))))) if _strong_kg() >= 1.0 and _dlv().weight > 0.0 else "", ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
 		"reward": "%d золота · %d опыта, если донести целым" % [pay.x, pay.y]}
 
 # карта в карточке: тот же рисунок, что на большой карте, откуда и куда нести и пешая дорога
-func _card_map(from: Vector2i, to: Vector2i, title: String) -> Dictionary:
+func _card_map(from: Vector2i, to: Vector2i, title: String, plan := {}) -> Dictionary:
 	var d := _dlv()
 	if not d.card_map or not surface or _map_look().is_empty():
 		return {}
@@ -530,6 +544,16 @@ func _card_map(from: Vector2i, to: Vector2i, title: String) -> Dictionary:
 	var box := Rect2(Vector2(from), Vector2.ONE).expand(Vector2(to) + Vector2.ONE)
 	for c: Vector2i in way:
 		box = box.expand(Vector2(c))
+	var short: Array[Vector2i] = []
+	var foes: Array = []
+	if d.way_line and not plan.is_empty():
+		if bool(plan["open"]):
+			way = plan["short"]
+		else:
+			short = plan["short"]
+		foes = (plan["spots"] as Array).map(func(s: Dictionary) -> Vector2i: return s["at"])
+	for c: Vector2i in short:
+		box = box.expand(Vector2(c))
 	var side := maxf(box.size.x, box.size.y) * 1.25 + 16.0
 	var spots: Array = []
 	for p: Dictionary in _posts:
@@ -537,7 +561,27 @@ func _card_map(from: Vector2i, to: Vector2i, title: String) -> Dictionary:
 		if p["cell"] != to and (vi < SHELTER_VI or d.shelter_on_map or poi_done.has("dlv%d" % vi)):
 			spots.append([p["cell"], _dlv_village(vi)])
 	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side),
-		"from": from, "to": to, "title": title, "way": way, "spots": spots, "goal_color": d.goal_color, "route_color": d.route_color}
+		"from": from, "to": to, "title": title, "way": way, "short": short, "foes": foes, "hard_color": d.hard_color, "spots": spots, "goal_color": d.goal_color, "route_color": d.route_color}
+
+# короткая дорога и засады словами: насколько короче и по силам ли те, кто там стоит
+func _card_guards(plan: Dictionary) -> String:
+	var d := _dlv()
+	var out := ""
+	var top := {true: 0, false: 0}
+	for s: Dictionary in plan["spots"]:
+		top[s["short"]] = maxi(top[s["short"]], int(s["lvl"]) + d.guard_level)
+	var short: Array[Vector2i] = plan["short"]
+	if not short.is_empty():
+		var m := str(int(round(_dry_len(short) / 10.0)) * 10)
+		out += "\n" + (d.card_open if bool(plan["open"]) else d.card_short + " " + _guard_word(top[true])).replace("{m}", m)
+	if int(top[false]) > 0:
+		out += "\n" + d.card_rich + " " + _guard_word(top[false])
+	return out
+
+func _guard_word(lv: int) -> String:
+	var d := _dlv()
+	# отряд опаснее одиночки своего уровня, поэтому «по силам» — это уровень не выше твоего
+	return d.guard_weak if lv < level - 4 else (d.guard_even if lv <= level else (d.guard_strong if lv <= level + 4 else d.guard_deadly))
 
 # что встретится у прямой дороги: ночлег, заправки, захваченные земли
 func _card_more(from: Vector2i, to: Vector2i) -> String:
@@ -647,7 +691,7 @@ func _post_ask() -> void:
 		return
 	var ch: Array = []
 	for c: Dictionary in _post_offers:
-		ch.append("%s  ·  %s, %d м" % [_cargo_def(c).title, _dlv_place(c), int(round(float(c["dist"]) / 10.0)) * 10])
+		ch.append("%s%s  ·  %s, %d м" % [_cargo_def(c).title, "  ·  " + _dlv().rich_word if bool(c.get("rich", false)) else "", _dlv_place(c), int(round(float(c["dist"]) / 10.0)) * 10])
 	for e: Array in _post_extra:
 		ch.append(e[0])
 	ch.append(_dlv().post_take)
@@ -723,6 +767,10 @@ func _cargo_take(c: Dictionary) -> void:
 	cargo.erase("drop")
 	_dlv_warn = ""
 	_dlv_aim(c)
+	if not c.has("from"):
+		var pc := _cell_of(player.global_position)
+		c["from"] = [pc.x, pc.y]
+	_guards_set()
 	var cd := _cargo_def(c)
 	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
 	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop, Color(0.8, 0.9, 1.0))
@@ -763,6 +811,7 @@ func _cargo_deliver() -> void:
 	var hp := float(c["hp"])
 	var pay := _cargo_pay(c, hp)
 	cargo = {}
+	_guards_off()
 	route_pts.clear()
 	dlv_n += 1
 	_goal_box()
@@ -814,9 +863,19 @@ func _gift_dry() -> bool:
 
 # сколько груз весит для героя, кг (0 — ничего не несёт или груз везёт машина)
 func _cargo_weight() -> float:
+	return _cargo_felt(_cargo_kg())
+
+func _cargo_kg() -> float:
 	if cargo.is_empty() or driving or not _dlv_on():
 		return 0.0
 	return _cargo_def(cargo).kg * _dlv().weight * _gift("light")
+
+# с уровнем герой крепче: часть веса он уже не замечает. Совсем невесомым груз не станет
+func _strong_kg() -> float:
+	return _dlv().strong_kg * float(level - 1)
+
+func _cargo_felt(kg: float) -> float:
+	return maxf(kg * 0.2, kg - _strong_kg())
 
 # до и после шага движения (зовёт dungeon.gd вокруг _move_player): вес, падение, авария
 func _cargo_pre(hv: Vector3, run: bool, delta: float) -> Vector3:
@@ -832,7 +891,7 @@ func _cargo_pre(hv: Vector3, run: bool, delta: float) -> Vector3:
 		hv *= lerpf(slow, 1.0, 0.6) if riding else slow   # птице легче, чем герою
 		if run and not riding and player.is_on_floor():
 			stamina = maxf(0.0, stamina - w * d.run_per_kg * delta)
-		if riding and w > d.bird_max_kg:
+		if riding and _cargo_kg() > d.bird_max_kg:
 			wd.mount_fly = false
 			if _dlv_fly and jump_buf > 0.0 and _dlv_warn != "bird":
 				_dlv_warn = "bird"
@@ -880,6 +939,7 @@ func _cargo_harm(pct: float, bump: bool) -> void:
 		_popup(player.global_position + Vector3(0, 1.1, 0), "груз −%d%%" % int(round(pct)), Color(1.0, 0.75, 0.4))
 	if float(cargo["hp"]) <= 0.0:
 		cargo = {}
+		_guards_off()
 		_goal_box()
 		_title(d.broken, 4.0)
 		Audio.play("land_hard", player.global_position)
@@ -1027,6 +1087,7 @@ func _goals_tick(delta: float) -> void:
 		return
 	_dlv_weather(dt)
 	if surface:
+		_guards_tick()
 		var pc := _cell_of(player.global_position)
 		while not route_pts.is_empty() and Vector2(route_pts[0] - pc).length() < 4.0:
 			route_pts.pop_front()
@@ -1098,11 +1159,12 @@ func _legs_count() -> void:
 		return
 	var pts: Array[Vector2i] = [_cell_of(player.global_position)]
 	if _way_follow(pts[0]):
-		for i in range(_way_at, _way_now.size(), 4):
-			pts.append(_way_now[i])
-		pts.append(_way_now[-1])
+		var line := _way_short if _way_bold else _way_now
+		for i in range(_way_at, line.size(), 4):
+			pts.append(line[i])
+		pts.append(line[-1])
 		for i in pts.size() - 1:
-			_legs.append([pts[i], pts[i + 1], false])
+			_legs.append([pts[i], pts[i + 1], _way_bold])
 			_legs_len += Vector2(pts[i + 1] - pts[i]).length() * CELL
 		return
 	pts.append_array(route_pts)
@@ -1141,20 +1203,93 @@ func _way_follow(pc: Vector2i) -> bool:
 			if l < off:
 				off = l
 				_way_at = i
+	_way_bold = false
+	if _way_to == to and not _way_short.is_empty():   # свернул на короткий — ведём по нему
+		var off2 := INF
+		var at2 := 0
+		for i in _way_short.size():
+			var l := Vector2(_way_short[i] - pc).length()
+			if l < off2:
+				off2 = l
+				at2 = i
+		if off2 < 14.0 and off2 < off - 2.0:
+			_way_bold = true
+			_way_at = at2
+			off = off2
 	var ms := Time.get_ticks_msec()
 	if (_way_to != to or off > 14.0) and (_way_to != to or ms - _way_ms > 4000):
 		_way_ms = ms
 		_way_to = to
 		_way_at = 0
-		_way_now = _dry_way(pc, to).duplicate()
-		_dry_hush(_way_now, _dlv().quiet_m if dlv_n < _dlv().quiet_n else 0.0)
+		_way_now = _dry_way(pc, to, _way_open and Vector2(_cargo_from() - pc).length() < 20.0).duplicate()
+		_dry_hush(_way_now, _dlv().quiet_m if _dlv_quiet() else 0.0)
 	return _dlv().way_line and route_pts.is_empty() and not _way_now.is_empty()
+
+func _cargo_from() -> Vector2i:
+	var a: Array = cargo.get("from", [-1, -1])
+	return Vector2i(int(a[0]), int(a[1]))
+
+# пока с грузом, голубая дорога тихая (quiet_n = 100 — всегда)
+func _dlv_quiet() -> bool:
+	return _dlv().quiet_n >= 100 or dlv_n < _dlv().quiet_n
+
+# кто ждёт на дорогах этого груза: при взятии, при входе в мир и когда стражу побили
+var _way_open := false
+var _guard_of := {}   # чей это груз: его можно положить и драться налегке, стража остаётся
+func _guards_set() -> void:
+	_way_short = []
+	_way_open = false
+	if cargo.is_empty() or not surface:
+		_guards_off()
+		return
+	var plan := _guard_plan(_cargo_from(), _dlv_cell(cargo), bool(cargo.get("rich", false)), cargo.get("beat", []))
+	_way_open = plan["open"]
+	if not _way_open:
+		_way_short = plan["short"]
+	if not is_same(_guard_of, cargo) or _guards.is_empty():
+		_guards_on(plan["spots"])
+	_guard_of = cargo
+
+func _guards_tick() -> void:
+	if _guards.is_empty():
+		return
+	var rec := _guard_beaten()
+	if rec.is_empty():
+		return
+	var d := _dlv()
+	var s: Dictionary = rec["guard"]
+	var c: Vector2i = s["at"]
+	var gold := int(round(float(d.guard_gold) * (1.0 + 0.1 * float(int(rec["lvl"]) - 1))))
+	if gold > 0:
+		_drop_gold(player.global_position + _look_flat() * 1.2, gold)
+	if bool(s["short"]):
+		guard_won.append([c.x, c.y])
+		_way_open = not _guards.any(func(g: Dictionary) -> bool: return bool((g["guard"] as Dictionary)["short"]))
+	else:
+		if not _guard_of.has("beat"):
+			_guard_of["beat"] = []
+		(_guard_of["beat"] as Array).append([c.x, c.y])
+	if bool(s["short"]) and _way_open and not cargo.is_empty():   # стерегли здесь — теперь это и есть тихая дорога
+		_way_now = _way_short
+		_way_short = []
+		_way_bold = false
+		_dry_hush(_way_now, d.quiet_m if _dlv_quiet() else 0.0)
+	_say(d.guard_done if _way_open or not bool(s["short"]) else d.guard_part, 3.0)
+	_hero_save()
 
 func _way_drop() -> void:
 	if _way_to.x >= 0:
 		_way_to = Vector2i(-1, -1)
 		_way_now = []
 		_dry_hush(_way_now, 0.0)
+
+# метка стражи: ромб с перекладиной. Ею же рисует карта в карточке (scripts/ui/way_map.gd)
+static func foe_mark(on: CanvasItem, p: Vector2, r: float, col: Color) -> void:
+	for k: Array in [[r + 2.5, Color(0, 0, 0, 0.75)], [r, col]]:
+		var q: float = k[0]
+		on.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -q), p + Vector2(q, 0), p + Vector2(0, q), p + Vector2(-q, 0)]), k[1])
+	on.draw_line(p + Vector2(-r, -r) * 0.4, p + Vector2(r, r) * 0.4, Color(0, 0, 0, 0.85), r * 0.35)
+	on.draw_line(p + Vector2(r, -r) * 0.4, p + Vector2(-r, r) * 0.4, Color(0, 0, 0, 0.85), r * 0.35)
 
 # зовёт 13_hud после значков карты
 func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
@@ -1181,6 +1316,18 @@ func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 			if seen.call(p):
 				overlay.draw_circle(p, 6.0 if big_map else 4.0, Color(0, 0, 0, 0.7))
 				overlay.draw_circle(p, 4.0 if big_map else 2.5, d.route_color)
+	if not cargo.is_empty() and d.way_line and route_pts.is_empty():
+		if not _way_bold:
+			for i in range(0, _way_short.size() - 4, 4):   # короткая дорога — пунктиром
+				var a: Vector2 = at.call(_way_short[i])
+				var b: Vector2 = at.call(_way_short[i + 2])
+				if seen.call(a) and seen.call(b):
+					overlay.draw_line(a, b, Color(0, 0, 0, 0.5), 4.0 if big_map else 3.0)
+					overlay.draw_line(a, b, d.hard_color, 2.0 if big_map else 1.6)
+		for g: Dictionary in _guards:
+			var p: Vector2 = at.call((g["guard"] as Dictionary)["at"])
+			if seen.call(p):
+				foe_mark(overlay, p, 6.0 if big_map else 4.0, d.hard_color)
 	if not cargo.is_empty():
 		var p: Vector2 = at.call(_dlv_cell(cargo))
 		if not seen.call(p):   # за краем — стрелкой у края
@@ -1191,7 +1338,7 @@ func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 		if _legs_len > 0.0:
 			t = "Путь: %d м  ·  %s" % [int(round(_legs_len / 10.0)) * 10, t]
 		if _legs.any(func(l: Array) -> bool: return bool(l[2])):
-			t += "  ·  оранжевое — обрыв или глубокая вода"
+			t += "  ·  оранжевое — обрыв или глубокая вода" if not route_pts.is_empty() else "  ·  здесь стерегут"
 		call("_txt", Vector2(clip.position.x, clip.end.y + 12.0), t, CFG.map_label_size, Color(1, 1, 1, 0.9))
 
 func _beam_tick() -> void:

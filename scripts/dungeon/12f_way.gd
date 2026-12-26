@@ -11,15 +11,18 @@ const DRY_BLOCK: Array[String] = ["tree", "rock", "house", "well", "mill", "cave
 
 var dry_map := PackedByteArray()   # 0 — не пройти, 1 — можно стоять, 2 — сюда дойдёшь от дома
 var _dry_keep := {}                # [откуда, куда] → клетки пути
-var _dry_grid: AStarGrid2D = null  # последний участок: соседние вопросы обычно про него же
+var _dry_grid := {}                # последний участок: соседние вопросы обычно про него же. true — без оглядки на врагов
+var _guards: Array = []            # стража на дорогах нынешнего груза: записи стай из _packs
+var guard_won: Array = []          # где стражу уже побили: [x, y]; дорога там свободна насовсем (хранится у героя)
 var _dry_quiet: Array = []         # стаи, которые сейчас не выходят на тропу
 
 # считается один раз, когда мир уже стоит: деревья, камни и дома на местах
 func _dry_fill() -> void:
 	var n := MAP_W * MAP_H
 	_dry_keep.clear()
-	_dry_grid = null
+	_dry_grid.clear()
 	_dry_quiet.clear()
+	_guards.clear()
 	var deep := CFG.swim_depth - DRY_DEEP
 	var hs := PackedFloat32Array()
 	for part: PackedFloat32Array in _par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
@@ -80,9 +83,9 @@ func _dry_cell(c: Vector2i, at := 2, r := 5) -> Vector2i:
 func _dry_ok(c: Vector2i) -> bool:
 	return _dry_cell(c).x >= 0
 
-# дорога посуху, подальше от стай и захваченных дворов. Пусто — такой нет
-func _dry_way(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
-	var key := [a, b]
+# дорога посуху, подальше от стай и захваченных дворов. Пусто — такой нет. bold — самая короткая, прямо через них
+func _dry_way(a: Vector2i, b: Vector2i, bold := false) -> Array[Vector2i]:
+	var key := [a, b, bold]
 	if _dry_keep.has(key):
 		return _dry_keep[key]
 	var out: Array[Vector2i] = []
@@ -92,9 +95,9 @@ func _dry_way(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 		var side := DRY_SIDE
 		for tries in 3:   # не нашлась рядом — смотрим шире
 			var need := Rect2i(from, Vector2i.ONE).expand(to).grow(side).intersection(Rect2i(0, 0, MAP_W, MAP_H))
-			if _dry_grid == null or not _dry_grid.region.encloses(need):
-				_dry_build(need)
-			out = _dry_grid.get_id_path(from, to)
+			if not _dry_grid.has(bold) or not (_dry_grid[bold] as AStarGrid2D).region.encloses(need):
+				_dry_grid[bold] = _dry_build(need, bold)
+			out = (_dry_grid[bold] as AStarGrid2D).get_id_path(from, to)
 			if not out.is_empty() or need.size == Vector2i(MAP_W, MAP_H):
 				break
 			side *= 3
@@ -102,7 +105,7 @@ func _dry_way(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
 	return out
 
 # участок земли для поиска дороги. Рядом с врагами идти можно, но «дорого»: дорога их обогнёт, если есть где
-func _dry_build(r: Rect2i) -> void:
+func _dry_build(r: Rect2i, bold: bool) -> AStarGrid2D:
 	var g := AStarGrid2D.new()
 	g.region = r
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -119,11 +122,13 @@ func _dry_build(r: Rect2i) -> void:
 				e += 1
 			g.fill_solid_region(Rect2i(r.position.x + x, y, e - x, 1), false)
 			x = row.find(2, e)
+	if bold:
+		return g
 	var bad: Array = []   # [клетка, радиус, во сколько раз дороже идти]
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
 			if not (rec["m"] as Array).is_empty() or rec.has("on"):
-				bad.append([_cell_of(rec["at"]), 7, 3.0])
+				bad.append([_cell_of(rec["at"]), 7, 3.0] if not rec.has("guard") else [_cell_of(rec["at"]), 14, 40.0])
 	for m: Dictionary in _dry_held():
 		bad.append([m["cell"], int(m.get("radius", 6)) + 12, 40.0])
 	for b: Array in bad:
@@ -131,7 +136,7 @@ func _dry_build(r: Rect2i) -> void:
 		var a := Rect2i(c - Vector2i.ONE * int(b[1]), Vector2i.ONE * (int(b[1]) * 2 + 1)).intersection(r)
 		if a.has_area():
 			g.fill_weight_scale_region(a, b[2])
-	_dry_grid = g
+	return g
 
 # дворы захватчиков, которые ещё не освобождены
 func _dry_held() -> Array:
@@ -161,7 +166,7 @@ func _dry_patch(cells: Array) -> void:
 				if _inb(q.x, q.y) and String(surf_props.get(q, "")) in DRY_BLOCK:
 					dry_map[_idx(q.x, q.y)] = 0
 	_dry_keep.clear()
-	_dry_grid = null
+	_dry_grid.clear()
 
 # враг стоит на самой дороге — пусть отойдёт шагов на десять в сторону
 func _dry_aside(e: Dictionary, way: Array[Vector2i]) -> void:
@@ -197,6 +202,8 @@ func _dry_hush(way: Array[Vector2i], r: float) -> void:
 		return
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
+			if rec.has("guard"):   # эти ждут именно тебя
+				continue
 			var p := Vector2((rec["at"] as Vector3).x, (rec["at"] as Vector3).z)
 			for i in range(0, way.size(), 3):
 				if p.distance_to((Vector2(way[i]) + Vector2(0.5, 0.5)) * CELL) < r:
@@ -207,3 +214,140 @@ func _dry_hush(way: Array[Vector2i], r: float) -> void:
 							_dry_aside(e, way)
 					_dry_quiet.append(rec)
 					break
+
+# ───── СТРАЖА: короткая дорога и дорогой груз (config/delivery.tres → «Бой в дороге») ─────
+
+# что ждёт по дороге: {short — короткая дорога (пусто — такой нет), open — стражи на ней больше нет, spots — где стерегут: [{at, lvl, short}]}.
+# rich — груз, за которым охотятся: засада есть и на тихой дороге; beat — засады, которые с этим грузом уже отбили
+func _guard_plan(a: Vector2i, b: Vector2i, rich: bool, beat: Array = []) -> Dictionary:
+	var d: DeliveryDef = call("_dlv")
+	var out := {"short": [] as Array[Vector2i], "open": false, "spots": []}
+	if not d.guards or not d.way_dry:
+		return out
+	var calm := _dry_way(a, b)
+	var bold := _dry_way(a, b, true)
+	if calm.is_empty() or bold.is_empty():
+		return out
+	var spots: Array = out["spots"]
+	if _dry_len(bold) < _dry_len(calm) * d.short_from:
+		var apart: Array[int] = []   # куски, где короткая дорога далеко от тихой: стража не должна достать до тихой
+		for i in range(GUARD_END, bold.size() - GUARD_END, 3):
+			var free := true
+			for k in range(0, calm.size(), 3):
+				if Vector2(calm[k] - bold[i]).length() < GUARD_OFF:
+					free = false
+					break
+			if free:
+				apart.append(i)
+		if apart.size() >= 2:
+			var n := clampi(int(round(_dry_len(bold) / 300.0)), 1, d.guard_groups)
+			var left := 0
+			var was := Vector2i(-999, -999)
+			for k in n:
+				var c := _guard_spot(bold, apart.slice(int((float(k) + 0.2) / float(n) * float(apart.size())), maxi(1, int((float(k) + 0.8) / float(n) * float(apart.size())))))
+				if c.x < 0:
+					continue
+				if Vector2(c - was).length() < 30.0:
+					continue
+				was = c
+				if not _guard_near(c, guard_won):
+					spots.append({"at": c, "lvl": _land_level(c), "short": true})
+					left += 1
+			out["short"] = bold
+			out["open"] = left == 0
+	if rich:
+		var way: Array[Vector2i] = bold if bool(out["open"]) else calm
+		var n := 1 if _dry_len(way) < 700.0 else 2
+		for k in n:
+			var w: Vector2 = Vector2(0.4, 0.75) if n == 1 else [Vector2(0.25, 0.5), Vector2(0.6, 0.8)][k]
+			var c := _guard_spot(way, range(maxi(GUARD_END, int(float(way.size()) * w.x)), mini(way.size() - GUARD_END / 2, int(float(way.size()) * w.y)), 3))
+			if c.x >= 0 and not _guard_near(c, beat):
+				spots.append({"at": c, "lvl": _land_level(c), "short": false})
+	return out
+
+# где на этом куске стоять страже: там, где земля слабее, — чтобы бой чаще был по силам
+func _guard_spot(way: Array[Vector2i], at: Array) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var low := 99999
+	for i: int in at:
+		var l := _land_level(way[i])
+		if l < low:
+			low = l
+			best = way[i]
+	return best
+
+const GUARD_END := 38      # ближе стольких клеток к началу и концу пути стражи нет: не у порога
+const GUARD_OFF := 13.0    # клеток от тихой дороги
+
+func _guard_near(c: Vector2i, list: Array) -> bool:
+	return list.any(func(w: Array) -> bool: return Vector2(int(w[0]) - c.x, int(w[1]) - c.y).length() < 24.0)
+
+# поставить стражу; живой она станет, как любая стая, когда герой подойдёт
+func _guards_on(spots: Array) -> void:
+	_guards_off()
+	var d: DeliveryDef = call("_dlv")
+	for s: Dictionary in spots:
+		var c: Vector2i = s["at"]
+		var here := _packs_live.filter(func(r: Dictionary) -> bool: return r.has("guard") and (r["guard"] as Dictionary)["at"] == c)
+		if not here.is_empty():   # эти ещё стоят здесь с прошлого раза
+			_packs[_pack_key(here[0]["at"])].append(here[0])
+			_guards.append(here[0])
+			continue
+		var pool: Array[String] = _surf_biome_at(c).field_mobs
+		if pool.is_empty():
+			pool = (_lands()[_land_index(c)] as ZoneDef).mobs
+		if pool.is_empty():   # на спокойной земле своих врагов нет — приходят из соседней
+			for z: ZoneDef in _lands():
+				if not z.mobs.is_empty():
+					pool = z.mobs
+					break
+		pool = pool.filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
+		if pool.is_empty():
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([c, int(surf_loc.get("seed", 1)), "guard"])
+		var rec := {"at": _cc(c), "lvl": maxi(1, int(s["lvl"]) + d.guard_level), "m": [], "live": [], "guard": s}
+		for k in d.guard_size:
+			var q := c
+			for t in 12:
+				var o := c + Vector2i(rng.randi_range(-3, 3), rng.randi_range(-3, 3))
+				if _inb(o.x, o.y) and dry_map[_idx(o.x, o.y)] == 2:
+					q = o
+					break
+			(rec["m"] as Array).append([_cc(q) + Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5)), pool[rng.randi() % pool.size()], k == 0 and d.guard_chief, 1.0])
+		var key := _pack_key(rec["at"])
+		if not _packs.has(key):
+			_packs[key] = []
+		(_packs[key] as Array).append(rec)
+		_guards.append(rec)
+	if not _guards.is_empty():
+		_dry_grid.erase(false)   # тихая дорога, если её придётся искать заново, обойдёт и стражу
+
+# груза на спине больше нет: кто не появился — не появится, кто уже здесь — останется, пока герой рядом
+func _guards_off() -> void:
+	for rec: Dictionary in _guards:
+		for q: Vector2i in _packs:
+			(_packs[q] as Array).erase(rec)
+		_packs_q.erase(rec)
+		if rec.has("next"):   # вышла не вся: кто вышел, уйдёт вместе с остальными
+			rec.erase("next")
+			_packs_live.append(rec)
+	if not _guards.is_empty():
+		_dry_grid.erase(false)
+	_guards.clear()
+
+# побитая стража: вернуть и забыть. Пусто — все на месте
+func _guard_beaten() -> Dictionary:
+	for rec: Dictionary in _guards:
+		if not rec.has("m0") or rec.has("next"):
+			continue
+		var gone := (rec["m"] as Array).is_empty()   # ушёл далеко, а живых там не осталось
+		if rec.has("on") and not (rec["live"] as Array).is_empty():
+			gone = (rec["live"] as Array).all(func(e: Dictionary) -> bool: return float(e["hp"]) <= 0.0 or not is_instance_valid(e["node"]))
+		if gone:
+			_guards.erase(rec)
+			for q: Vector2i in _packs:
+				(_packs[q] as Array).erase(rec)
+			_dry_grid.erase(false)
+			return rec
+	return {}
