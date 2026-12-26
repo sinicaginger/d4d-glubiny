@@ -114,9 +114,9 @@ func _glade_room(c: Vector2i, r: int) -> float:
 			lo = minf(lo, _fh(q))
 			hi = maxf(hi, _fh(q))
 	var free := float(ok) / float(maxi(1, n))
-	if free < GLADE_MIN or hi - lo > 11.0:
+	if free < GLADE_MIN or hi - lo > 8.0:
 		return 0.0
-	return clampf(free - (hi - lo) * 0.03, 0.01, 1.0)
+	return clampf(free - (hi - lo) * 0.05, 0.01, 1.0)
 
 func _glade_cells(need: int, r: int) -> Array:
 	var d := _gl()
