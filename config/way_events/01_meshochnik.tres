@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мешочник"
+life = 40.0
+color = Color(0.72, 0.56, 0.36, 1)
+notes = Array[String](["Впереди звенят монеты. И шагают.", "В траве прыгает мешок. Сам."])
+done = "Мешочник пойман"
+fail = "Мешочник нырнул под землю"
+gold = 30
+xp = 15
+item_chance = 0.35
