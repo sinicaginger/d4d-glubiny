@@ -43,7 +43,7 @@ func _fr_room() -> Dictionary:
 				load_h += _cargo_def(c).size.y
 		if car_look is MotoLook:
 			var h: Vector3 = xf.affine_inverse() * (car_look.rider()["hips"] as Vector3)
-			return {"xf": xf, "v": car.linear_velocity, "hero": [h, h + Vector3(0, 0.75, -0.1)], "back": maxf(h.y, car_look.cargo_at().y + load_h if load_h > 0.0 else 0.0)}
+			return {"xf": xf, "v": car.linear_velocity, "hero": [h, h + Vector3(0, 0.75, -0.1)], "back": maxf(h.y, car_look.cargo_at().y + load_h if load_h > 0.0 else 0.0), "rear": (car as MotoBody).rear_up() if car is MotoBody else 0.0}
 		var out := {"seat": Vector3(-car_look.seat().x, 0.74, 0.12), "bed": AABB(Vector3(-0.66, 0.8, 0.6), Vector3(1.32, 0.36, 1.05))}
 		if car_look.has_method("friend_room"):
 			out = (car_look.call("friend_room") as Dictionary).duplicate()
@@ -97,7 +97,9 @@ func _fr_home(b: Dictionary, i: int, room: Dictionary, prev: Array) -> void:
 func _fr_tower(bs: Array, room: Dictionary, acc: Vector3) -> void:
 	var dt := FR_STEP
 	var xf: Transform3D = room["xf"]
-	var under := Vector3(xf.basis.y.x, 0, xf.basis.y.z).limit_length(0.8) * 0.8
+	# мотоцикл на заднем колесе: башня выпрямляется, а не ложится назад вместе с ним
+	var sit := xf.basis.y.rotated(xf.basis.x.normalized(), -0.65 * float(room.get("rear", 0.0)))
+	var under := Vector3(sit.x, 0, sit.z).limit_length(0.8) * 0.8
 	for i in bs.size():
 		var b: Dictionary = bs[i]
 		b["lean0"] = b["lean"]

@@ -1990,6 +1990,7 @@ func _world_tick(delta: float) -> void:
 	_sky_follow()
 	_rays_tick(delta)
 	_rainbow_tick(delta)
+	_smog_tick(delta)
 	_surf_hot(delta)
 	if is_instance_valid(clouds_root):
 		var wdc := _wdef()

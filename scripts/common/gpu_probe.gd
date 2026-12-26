@@ -199,7 +199,7 @@ func _parts(root: Window) -> Array:
 	var many: Array = []      # деревья, камни, мелочь: всё, что нарисовано пачками
 	var single: Array = []    # отдельные предметы: дома, вышки, жители, враги
 	var skip := {}
-	for n: Variant in ground + named.call("Horizon") + named.call("SunRays") + named.call("Rainbow") + [d._sky_mi]:
+	for n: Variant in ground + named.call("Horizon") + named.call("SunRays") + named.call("Rainbow") + named.call("Smog") + [d._sky_mi]:
 		skip[n] = true
 	for n: Node in world.find_children("*", "GeometryInstance3D", true, false):
 		if skip.has(n) or (is_instance_valid(d.clouds_root) and d.clouds_root.is_ancestor_of(n)) or String(n.get_parent().name) == "Blades":
@@ -227,6 +227,7 @@ func _parts(root: Window) -> Array:
 		["облака", func() -> void: _hide([d.clouds_root])],
 		["небо", func() -> void: _hide([d._sky_mi])],
 		["лучи солнца", func() -> void: _hide(named.call("SunRays"))],
+		["серое небо вдали", func() -> void: _hide(named.call("Smog"))],
 		["горы на горизонте", func() -> void: _hide(named.call("Horizon"))],
 		["интерфейс", func() -> void: _hide(layers)],
 		["сглаживание", func() -> void: _put(root, "msaa_3d", Viewport.MSAA_DISABLED)],
