@@ -86,6 +86,9 @@ extends Node3D
 @export_range(-1.6, 1.6, 0.05) var sit_arm_r_side := 0.35
 @export_range(0.0, 2.5, 0.05) var sit_arm_r_bend := 0.0
 @export_subgroup("")
+@export_range(0.0, 0.6, 0.01) var lotus_height := 0.12  ## медитирует: высота таза, м
+@export_range(-0.5, 0.5, 0.01) var lotus_lean := 0.04   ## и наклон спины вперёд
+@export_range(0.0, 0.3, 0.01) var lotus_hand := 0.08    ## кисти над коленями, м
 @export_range(0.5, 10.0, 0.1) var sit_speed := 3.0      ## как быстро садится и встаёт
 @export_group("Прочее")
 @export_flags_3d_physics var ground_mask := 1           ## слои, по которым ходят ноги
@@ -144,6 +147,7 @@ func _find_skel(n: Node) -> Skeleton3D:
 var climbing := false
 var on_rope := false   # лезет по верёвке: руки сведены к ней, а не разведены по стене
 var sitting := false   # сидит на земле (игра ставит по X): колени вверх, руки на коленях
+var lotus := false     # сидит скрестив ноги, спина прямая, кисти на коленях (жители у кристалла)
 var sneak := 0.0       # крадётся: 0 — в полный рост, 1 — пригнулся (игра ставит сама, game_config «Красться»)
 var sneak_crouch := 0.24   # насколько ниже таз, м
 var sneak_lean := 0.55     # наклон спины вперёд, рад
@@ -618,13 +622,13 @@ func _pose_sit(k: float) -> void:
 	if hips >= 0:
 		var hg := _gp(hips)
 		var rest_y := hg.origin.y
-		var down := maxf(0.0, rest_y - sit_height / sc) * k
+		var down := maxf(0.0, rest_y - (lotus_height if lotus else sit_height) / sc) * k
 		hg.origin += Vector3(0, -down, 0) - fwd * (0.06 / sc) * k
 		_set_g(hips, hg)
 	var spine: int = _b["spine"]
 	if spine >= 0:
 		var sg := _gp(spine)
-		sg.basis = Basis(fwd, -sit_tilt * sgn * k) * Basis(Vector3.RIGHT, sit_lean * sgn * k) * sg.basis
+		sg.basis = Basis(fwd, -(0.0 if lotus else sit_tilt) * sgn * k) * Basis(Vector3.RIGHT, (lotus_lean if lotus else sit_lean) * sgn * k) * sg.basis
 		_set_g(spine, sg)
 	# каждая нога и рука — свои поля (левая/правая — со стороны самого героя)
 	for leg: Dictionary in _legs:
@@ -638,6 +642,9 @@ func _pose_sit(k: float) -> void:
 		var seat := Vector3(rf.x + side * ls / sc, rf.y + lu / sc, rf.z) + fwd * (lf / sc)
 		var stand: Vector3 = inv * ((leg["planted"] as Vector3) + Vector3.UP * _ankle(leg))
 		var pole := (fwd + Vector3.UP + Vector3(side * kn, 0, 0)).normalized()
+		if lotus:   # ступня под другим коленом, колено в сторону
+			seat = Vector3(-side * 0.1 / sc, (0.09 if lft else 0.04) / sc, rf.z) + fwd * ((0.3 if lft else 0.36) / sc)
+			pole = (fwd * 0.5 + Vector3(side, 0.15, 0)).normalized()
 		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), stand.lerp(seat, k), pole)
 	for sd in ["l", "r"]:
 		var arm: int = _b["arm_" + sd]
@@ -645,6 +652,13 @@ func _pose_sit(k: float) -> void:
 			continue
 		var ag := _gp(arm)
 		var aside := 1.0 if skel.get_bone_global_rest(arm).origin.x > 0.0 else -1.0
+		if lotus and int(_b["forearm_" + sd]) >= 0:   # кисть на своём колене
+			for leg: Dictionary in _legs:
+				if skel.get_bone_global_rest(int(leg["foot"])).origin.x * aside > 0.0:
+					var hand := _gp(int(leg["shin"])).origin + Vector3(0, lotus_hand / sc, 0)
+					_reach_arm(arm, int(_b["forearm_" + sd]), skel.get_bone_global_rest(arm), skel.get_bone_global_rest(int(_b["forearm_" + sd])),
+						(ag.origin + Vector3(aside * 0.1, -0.5, 0) / sc).lerp(hand, k))
+			continue
 		var lft := (aside > 0.0) == front_z
 		var af: float = sit_arm_l_fwd if lft else sit_arm_r_fwd
 		var asd: float = sit_arm_l_side if lft else sit_arm_r_side

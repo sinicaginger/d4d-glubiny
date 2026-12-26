@@ -45,7 +45,8 @@ func _sync() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var nm := String(h["name"]) if String(h["name"]) != "" else "Безымянный"
-		b.text = "%s   ·   %s   ·   ур. %d" % [nm, Game.class_name_of(String(h["cls"])), int(h["level"])]
+		var cn := "   ·   " + Game.class_name_of(String(h["cls"])) if Game.classes_on() else ""
+		b.text = "%s%s   ·   ур. %d" % [nm, cn, int(h["level"])]
 		var hid := String(h["id"])
 		if slot != "":
 			b.pressed.connect(func() -> void: Game.enter_world(slot, hid))

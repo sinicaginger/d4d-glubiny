@@ -115,7 +115,7 @@ func _go_pause() -> void:
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
 	pause_ui.can_save(world_on and CFG.save_button)
-	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
+	pause_ui.open("%s · %s · этаж %d/%d" % [_hero_title(), loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -458,9 +458,11 @@ func _physics_process(delta: float) -> void:
 	var lmb := captured and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
 	var aiming := _aim_tick(delta, lmb, rmb, key_f)   # прицел и броски (11a_aim.gd): с луком правая кнопка целится, щит — на F
 	var want_block := (rmb and not aiming) or key_f
-	if want_block and not _guard_was and sh.is_empty():
-		_parry_swing()   # щита нет — отбить оружием
-	_guard_was = want_block
+	# каждое новое нажатие — попытка парировать: и короткий тык, и F поверх уже поднятого щита
+	var guard_keys := int(rmb and not aiming) + int(key_f) * 2
+	if guard_keys & ~_guard_was != 0:
+		_parry_press()
+	_guard_was = guard_keys
 	want_block = want_block and not driving and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
 	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
 	var aim := false
@@ -763,6 +765,7 @@ func _process(_d: float) -> void:
 	_liquid_tick()
 	_flurry_tick()
 	_parry_tick(_d)
+	_cue_frame(_d)
 	_grips_tick(_d)
 	if pose_hold >= 0.0:
 		swing_t = pose_hold
@@ -954,7 +957,7 @@ func _menu_bg_tick(d: float) -> void:
 		if wdc.anime_clouds and wdc.cloud_layout == 0:
 			clouds_root.global_position = Vector3(p.x, 0.0, p.z)
 			clouds_root.rotation.y += d * wdc.cloud_speed / maxf(wdc.cloud_ring * 1.3, 1.0)
-var _guard_was := false         # кнопка щита была нажата кадром раньше
+var _guard_was := 0             # какие кнопки щита были нажаты кадром раньше: 1 — правая, 2 — F
 var air_aim := false            # лук в прыжке: время замедлено
 var surfing := false            # катится на щите (game_config «Движение и падения» → «Катание на щите»)
 var surf_v := Vector3.ZERO

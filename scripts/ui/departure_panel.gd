@@ -16,6 +16,7 @@ func open() -> void:
 	cls = clampi(Game.run_cls, 0, maxi(0, Game.classes.size() - 1))
 	for c in %Classes.get_children():
 		c.queue_free()
+	%Classes.visible = Game.classes_on()
 	for i in Game.classes.size():
 		var b := Button.new()
 		b.toggle_mode = true
@@ -67,7 +68,7 @@ func _refresh() -> void:
 		i += 1
 	var t := ""
 	_show_portrait()
-	if cls < Game.classes.size():
+	if Game.classes_on() and cls < Game.classes.size():
 		t += "%s — %s\n\n" % [Game.classes[cls]["name"], Game.classes[cls]["desc"]]
 	if Game.world_enabled():
 		# надмир: список подземелий не нужен, входы в них — на поверхности (выкл. — config/world.tres → enabled)

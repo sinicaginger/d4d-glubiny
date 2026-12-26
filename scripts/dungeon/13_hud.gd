@@ -924,7 +924,13 @@ func _draw_map(s: Vector2) -> void:
 		var pr := maxf(6.0, cell_px * 2.0) * (1.0 + 0.2 * sin(_t * 4.0))
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(0, 0, 0, 0.7), 4.0)
 		overlay.draw_arc(ps, pr, 0.0, TAU, 32, Color(1.0, 0.85, 0.3), 2.0)
+		var st := _story_step()
+		if big_map and st != null:
+			_map_spot_goal(ps, _story_fmt(st.title))
 	_delivery_map(origin, cell_px, clip)   # путь и место, куда нести груз (12g)
+	if big_map and surface and _dlv_on():
+		for c: Dictionary in cargo_more + ([cargo] if _dlv_calls(cargo) else []):
+			_map_spot_goal(origin + (Vector2(_dlv_cell(c)) + Vector2(0.5, 0.5)) * cell_px, "Отнести сюда: %s" % _cargo_def(c).title)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
 	if not big_map and _map_sil and CFG.minimap_ring.a > 0.01 and CFG.minimap_ring_width > 0.0:
 		overlay.draw_arc(clip.get_center(), clip.size.x * 0.5 - CFG.minimap_ring_width * 0.5, 0.0, TAU, 96, CFG.minimap_ring, CFG.minimap_ring_width, true)
@@ -1231,6 +1237,16 @@ func _map_word(p: Vector2, r: float, t: String, clip: Rect2) -> Rect2:
 	if x + sz.x > clip.end.x:
 		x = p.x - r * 1.6 - sz.x
 	return Rect2(Vector2(x, p.y - sz.y * 0.55), sz)
+
+# цель на карте (кольцо истории, груз): под мышью — что там делать, а стоит на месте с именем — и его имя
+func _map_spot_goal(p: Vector2, what: String) -> void:
+	for i in range(_map_spots.size() - 1, -1, -1):
+		var sp := _map_spots[i]
+		if p.distance_to(sp[0]) < 8.0 and String(sp[2]) != "":
+			what += "  ·  " + String(sp[2])
+			_map_spots.remove_at(i)   # иначе спорили бы, чья подпись
+			break
+	_map_spots.append([p, "goal", what])
 
 # имя места под мышью
 var _map_spots: Array[Array] = []   # [где на экране, вид, имя] — всё, что нарисовано на большой карте
