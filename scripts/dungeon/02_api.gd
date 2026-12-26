@@ -336,6 +336,22 @@ func _coast_lower() -> void:
 func _coast_smooth(_o: PackedFloat32Array, _src: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
 	pass
 
+# поляны, высокие горы, крупные холмы (07f6_fable.gd) и то, как они видны вдали (07f7_horizon.gd)
+func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
+	return rock
+
+func _fable_bare(_c: Vector2i) -> bool:
+	return false
+
+func _fable_link() -> void:
+	pass
+
+func _horizon_build() -> void:
+	pass
+
+func _horizon_fog(_e: Environment) -> void:
+	pass
+
 # дюны (07f5_dunes.gd)
 func _dunes_prep(_rock: PackedFloat32Array) -> Dictionary:
 	return {}

@@ -59,6 +59,18 @@ blight_a={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+far_fog={
+"type": "vec4",
+"value": Vector4(10, 350, 0.66, 1)
+}
+far_col={
+"type": "vec4",
+"value": Vector4(0.12, 0.33, 1, 0)
+}
+far_lift={
+"type": "vec4",
+"value": Vector4(4, 20, 900, 1000000)
+}
 blight_b={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
