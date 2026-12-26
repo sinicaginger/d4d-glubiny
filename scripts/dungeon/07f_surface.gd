@@ -1046,6 +1046,10 @@ func _surf_wild_cell() -> Vector2i:
 	var wd := _wdef()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("wild") + int(surf_loc.get("seed", 1))
+	var field := Vector3.ZERO   # большое поле у старта (07f6_fable.gd): начинать на нём и лицом к его середине
+	if wd.start_field_r > 0.0 and not glades.is_empty():
+		field = glades[0]
+	var mid := Vector2(field.x, field.y)
 	var best := Vector2i(-1, -1)
 	var bs := -INF
 	for t in 600:
@@ -1064,6 +1068,8 @@ func _surf_wild_cell() -> Vector2i:
 		var s := 0.0
 		for k in 16:
 			s += _wild_sight(c, TAU * float(k) / 16.0)
+		if Vector2(c).distance_to(mid) < field.z and _meadow_at(c) > 0.9:
+			s += 1000.0
 		if s > bs:
 			bs = s
 			best = c
@@ -1074,6 +1080,8 @@ func _surf_wild_cell() -> Vector2i:
 	for k in 24:
 		var ang := TAU * float(k) / 24.0
 		var v := _wild_sight(best, ang) + 0.5 * (_wild_sight(best, ang + 0.26) + _wild_sight(best, ang - 0.26))
+		if Vector2(best).distance_to(mid) < field.z:
+			v += 60.0 * Vector2(cos(ang), sin(ang)).dot((mid - Vector2(best)).normalized())
 		if v > bd:
 			bd = v
 			wild_dir = Vector2(cos(ang), sin(ang))
@@ -3308,7 +3316,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft"]
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -6357,7 +6365,10 @@ func _surf_field_bosses() -> void:
 			push_warning("Босс земли «%s» не появится: врага с id «%s» нет в config/enemies" % [z.title, z.boss])
 			continue
 		var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
-		var c := _land_spot(lerpf(z.from, t1, 0.6), 2.0, 2, _busy_cells(), 24.0)
+		var busy := _busy_cells()
+		if _wdef().start_field_r > 0.0 and wild_cell.x >= 0:
+			busy = busy + [wild_cell]   # не на поле рядом с новичком
+		var c := _land_spot(lerpf(z.from, t1, 0.6), 2.0, 2, busy, 24.0)
 		if c.x < 0:
 			c = _land_spot(lerpf(z.from, t1, 0.5), 6.0, 1)   # не нашлось ровного — попроще
 		if c.x < 0:
