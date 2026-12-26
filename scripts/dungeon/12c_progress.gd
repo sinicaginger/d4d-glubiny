@@ -212,7 +212,11 @@ func _beast_step(kind: String) -> int:
 	var pd := _pd()
 	if not pd.bestiary or kind == "":
 		return 0
-	return mini(pd.max_steps, int(beast_kills.get(kind, 0)) / maxi(1, pd.kills_step))
+	return mini(pd.max_steps, int(beast_kills.get(kind, 0)) / maxi(1, _beast_every()))
+
+# сколько побед — ступень
+func _beast_every() -> int:
+	return _pd().kills_step
 
 func _beast_bonus(kind: String) -> float:
 	return float(_beast_step(kind)) * _pd().bonus_step
@@ -587,7 +591,7 @@ func _skill_tex(s: SkillDef) -> Texture2D:
 
 func _refresh_bestiary(vb: VBoxContainer) -> void:
 	var pd := _pd()
-	vb.add_child(_prog_head("Каждые %d убийств вида — ступень, +%d%% урона по нему (до %d ступеней)" % [pd.kills_step, int(round(pd.bonus_step * 100.0)), pd.max_steps]))
+	vb.add_child(_prog_head("Побед над видом на ступень: %d, за ступень +%d%% урона по нему (до %d ступеней)" % [_beast_every(), int(round(pd.bonus_step * 100.0)), pd.max_steps]))
 	var ks: Array = beast_kills.keys()
 	ks.sort_custom(func(a: String, b: String) -> bool: return int(beast_kills[a]) > int(beast_kills[b]))
 	if ks.is_empty():
@@ -599,7 +603,7 @@ func _refresh_bestiary(vb: VBoxContainer) -> void:
 		var ed: EnemyDef = Game.enemy_defs.get(k)
 		var nm: String = ed.title if ed != null and ed.title != "" else k
 		var st := _beast_step(k)
-		var nxt := "" if st >= pd.max_steps else " · до следующей ступени %d" % ((st + 1) * pd.kills_step - int(beast_kills[k]))
+		var nxt := "" if st >= pd.max_steps else " · до следующей ступени %d" % ((st + 1) * _beast_every() - int(beast_kills[k]))
 		var row := _prog_row("%s  ×%d" % [nm, int(beast_kills[k])], "ступень %d/%d, +%d%% урона%s" % [st, pd.max_steps, int(round(_beast_bonus(k) * 100.0)), nxt], false)
 		row.get_node("Btn").queue_free()
 		vb.add_child(row)

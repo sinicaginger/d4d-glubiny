@@ -171,7 +171,8 @@ func _cr_befriend(c: Dictionary) -> void:
 	_quest_on_kill(String(e["kind"]))
 	if e.has("find"):
 		call("_find_enemy_down", e)
-	_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))))), "tame", String(e["name"]))
+	if not _purpose_on():      # иначе опыт за дружбу даёт 12n6_purpose.gd
+		_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))))), "tame", String(e["name"]))
 	e["hp"] = 0.0      # для стаи, стражи и заданий его больше нет
 	if is_instance_valid(e["node"]):
 		(e["node"] as Node3D).queue_free()
