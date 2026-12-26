@@ -94,6 +94,7 @@ func _dry_way(a: Vector2i, b: Vector2i, bold := false) -> Array[Vector2i]:
 	if from.x >= 0 and to.x >= 0:
 		var side := DRY_SIDE
 		for tries in 3:   # не нашлась рядом — смотрим шире
+			Loading.tick()
 			var need := Rect2i(from, Vector2i.ONE).expand(to).grow(side).intersection(Rect2i(0, 0, MAP_W, MAP_H))
 			if not _dry_grid.has(bold) or not (_dry_grid[bold] as AStarGrid2D).region.encloses(need):
 				_dry_grid[bold] = _dry_build(need, bold)
@@ -114,6 +115,7 @@ func _dry_build(r: Rect2i, bold: bool) -> AStarGrid2D:
 	g.update()
 	g.fill_solid_region(r)
 	for y in range(r.position.y, r.end.y):   # проходимое — целыми отрезками ряда: клетка за клеткой вышло бы в разы дольше
+		Loading.tick()
 		var row := dry_map.slice(y * MAP_W + r.position.x, y * MAP_W + r.end.x)
 		var x := row.find(2)
 		while x >= 0:
