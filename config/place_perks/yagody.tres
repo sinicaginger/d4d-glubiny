@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PlacePerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/place_perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ягодник"
+text = "Пчёлы сделали своё дело: ягод столько, что хватит всем."
+kind = 0
+villages = true
+mats = Array[String](["bilberry", "violet"])

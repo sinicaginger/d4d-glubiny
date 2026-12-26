@@ -821,6 +821,7 @@ func _cargo_deliver() -> void:
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
 		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
+	_dlv_done(c)
 	var words := (cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks) + _dlv_words(int(c["vi"]))
 	if int(c["vi"]) != -2:
 		_post_vi = int(c["vi"])
@@ -846,6 +847,10 @@ func _cargo_deliver() -> void:
 	_legs_count()
 	_quest_hud()
 	_hero_save()
+
+# зовётся на каждую отданную посылку → 12i2_growth.gd: место от неё меняется
+func _dlv_done(_c: Dictionary) -> void:
+	pass
 
 func _dlv_words(_vi: int) -> String:
 	return ""   # → 12i_shelters.gd: слова, когда сюда донесли впервые

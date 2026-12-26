@@ -14,6 +14,9 @@ extends Resource
 ## что герой замечает издалека, пока огонь не горит (раздел «Заметки»): {side} — «на юге», {far} — «неподалёку»
 @export var notes: Array[String] = []
 
+## чем он полезен, когда расцветёт: имя файла из config/place_perks без .tres (пусто — только урожай и просьбы)
+@export var perk := ""
+
 @export_group("Вид")
 @export var color := Color(0.95, 0.55, 0.25)              ## цвет флага, огня на мачте и столба света
 @export var wall := Color(0.55, 0.5, 0.45)                ## стены
