@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m2_craft.gd"
+extends "res://scripts/dungeon/12m3_take_light.gd"
 # СУЩЕСТВА: дикие — где живут, повадки, угощение и знакомство. Друзья, которые идут рядом, — 12n2_friends.gd.
 # Настройки — config/creatures.tres (CreaturesDef), какие бывают — config/creatures/*.tres (CreatureDef), вид — scripts/creatures/creature_look.gd.
 # На постройку мира не влияют: рядом с героем участок мира (CR_LAND) сам решает, кто на нём живёт, — по номеру мира, дню и времени суток.
