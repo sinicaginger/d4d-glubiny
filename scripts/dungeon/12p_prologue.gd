@@ -17,7 +17,7 @@ func _prologue_def() -> PrologueDef:
 func _surf_car_spawn() -> void:   # решаем до super: внутри него 12o_intro.gd кладёт героя в поле и зовёт _intro_before
 	_pro_wake = false
 	_pro_list.clear()
-	if wild_now and world_on and surface and not CFG.test_on and try_biome == null and not Game.nature_only():
+	if wild_now and world_on and surface and not CFG.test_on and try_biome == null and not Game.nature_only() and not Game.trial():
 		var d := _prologue_def()
 		if d != null and d.enabled and _hero_look() != null and ResourceLoader.exists(Prologue.RIG):
 			_pro_list.append("factory")

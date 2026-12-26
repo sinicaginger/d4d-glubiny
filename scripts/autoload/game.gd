@@ -339,6 +339,34 @@ func new_world(name: String, opts: Dictionary) -> String:
 	load_game()
 	return slot
 
+# ───── ПРОБНЫЙ МИР (P → «Мир» → «Главное») ─────
+# Настоящий мир с тем же сидом и размером, но по нынешним настройкам. Гуляет в нём копия героя, поэтому свой мир и свой герой целы.
+# Пробный мир всегда один: следующий заменяет прошлый.
+const TRIAL_HERO := "proba"
+
+func trial() -> bool:
+	return world_slot != "" and ((sv.get("world", {}) as Dictionary).get("opts", {}) as Dictionary).has("trial")
+
+func trial_start() -> void:
+	var w: Dictionary = sv.get("world", {})
+	var o: Dictionary = w.get("opts", {})
+	var from: Array = o["trial"] if trial() else [world_slot, hero_id]
+	var opts := {"seed": int(w.get("seed", 1)), "size": int(o.get("size", 320)), "trial": from}
+	for it: Dictionary in list_worlds():
+		if (it["opts"] as Dictionary).has("trial"):
+			delete_world(it["slot"])
+	var h := hero_get(String(from[1])).duplicate(true)
+	h["name"] = "Проба"
+	hero_put(TRIAL_HERO, h)
+	enter_world(new_world("Проба", opts), TRIAL_HERO)
+
+func trial_end() -> void:
+	var from: Array = sv["world"]["opts"]["trial"]
+	if not FileAccess.file_exists(_world_path(String(from[0]))):
+		return
+	leave_world()
+	enter_world(String(from[0]), String(from[1]))
+
 # какие биомы держать подальше от начала игры: id → м (from_start биома). Записывается в мир навсегда
 func _biome_start() -> Dictionary:
 	var out := {}
@@ -354,7 +382,8 @@ func _biome_start() -> Dictionary:
 # Как лежит земля: эти поля world.tres записываются в мир, когда он создаётся, и дальше берутся из него.
 # Здесь — значения, с которыми стоят миры, созданные до этой записи (26 декабря)
 const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "peak_height": 115.0, "big_hills": 11.0, "home_hills": 9.0,
-	"open_land": 0.45, "cliff_amount": 0.31, "cliff_height": 3.0, "mountain_amount": 0.22, "cliff_free_radius": 44.0, "rock_passes": 5.0}
+	"open_land": 0.45, "cliff_amount": 0.31, "cliff_height": 3.0, "mountain_amount": 0.22, "cliff_free_radius": 44.0, "rock_passes": 5.0,
+	"climate_freq": 0.006}
 
 func _start_land() -> Dictionary:
 	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
