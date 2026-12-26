@@ -786,7 +786,7 @@ func _process(_d: float) -> void:
 	_lock_outline_tick()
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
-	if scr == "play" or scr == "pause" or (scr == "inv" and CFG.inv_live):
+	if scr == "play" or scr == "pause" or scr == "lab" or (scr == "inv" and CFG.inv_live):
 		_layout_hud()
 		_update_hud_ui()
 	if scr == "inv" and CFG.inv_live:
@@ -805,6 +805,7 @@ func _process(_d: float) -> void:
 		_map_cv.visible = false   # _draw_map включит, если карта в этом кадре рисуется
 	overlay.queue_redraw()
 	_relic_cv.queue_redraw()
+	_map_still_tick(_d)
 	if scr == "pause":
 		_pause_begin()
 
@@ -1311,10 +1312,12 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		return true
 	var gr := _grip(String(w.get("icon", ""))) if is_wpn else null
 	var mir := gr != null and gr.mirror
-	var key := "%d|%d|%s" % [tex.get_rid().get_id(), CFG.weapon_back_depth, mir]
+	var body := IconVox.body(_item_icon(w))   # та же модель, что на иконке; null — иконка плоская, тогда сетка из картинки
+	var fit := _hand_fit(body, tex, is_wpn, mir, String(w.get("icon", "")) == "bow") if body != null else Transform3D.IDENTITY
+	var key := "%d|%d|%s" % [tex.get_rid().get_id(), CFG.weapon_back_depth, mir] if body == null else "b%d" % body.mesh.get_rid().get_id()
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
-		mi.mesh = _tp_weapon_mesh(tex, mir)
+		mi.mesh = body.mesh if body != null else _tp_weapon_mesh(tex, mir)
 		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or not is_wpn
@@ -1327,7 +1330,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		var ri := CFG.item_hand_rot
 		var bi := Basis.from_euler(Vector3(deg_to_rad(ri.x), deg_to_rad(ri.y), deg_to_rad(ri.z))).scaled(Vector3.ONE * px)
 		var mid := Vector3(float(tex.get_width()) * 0.5, float(tex.get_height()) * 0.5, float(CFG.weapon_back_depth) * 0.5)
-		mi.transform = Transform3D(bi, CFG.item_hand_offset - bi * mid)
+		mi.transform = Transform3D(bi, CFG.item_hand_offset - bi * mid) * fit
 		return true
 	var px2 := CFG.weapon_back_size * (gr.size if gr != null else 1.0) / maxf(1.0, tw * 1.41)
 	var rot: Vector3
@@ -1347,7 +1350,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if in_hand and roll != 0.0:
 		# доворот вокруг клинка (на картинке клинок идёт по диагонали вверх-вправо)
 		b = b * Basis(Vector3(-1.0 if mir else 1.0, 1, 0).normalized(), deg_to_rad(roll))
-	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off)
+	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off) * fit
 	return true
 
 # удар всем телом (hero_strike.gd): что в руке и насколько глубокий выпад
@@ -1399,10 +1402,12 @@ func _tp_shield3d(model: Node) -> void:
 			mi.visible = false
 		return
 	mi.visible = true
-	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.shield_depth]
+	var body := IconVox.body(_item_icon(sh))
+	var fit := _hand_fit(body, tex, false) if body != null else Transform3D.IDENTITY
+	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.shield_depth] if body == null else "b%d" % body.mesh.get_rid().get_id()
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
-		mi.mesh = _tp_weapon_mesh(tex, false, CFG.shield_depth)
+		mi.mesh = body.mesh if body != null else _tp_weapon_mesh(tex, false, CFG.shield_depth)
 		mi.set_meta("pv_name", _vs_name(tex))
 	var in_hand := blocking or CFG.shield_in_hand
 	var holder: Node3D = hand if in_hand else back
@@ -1417,7 +1422,7 @@ func _tp_shield3d(model: Node) -> void:
 		off = CFG.shield_surf_offset
 	var px := CFG.shield_size / maxf(1.0, float(maxi(tex.get_width(), tex.get_height())))
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))).scaled(Vector3.ONE * px)
-	mi.transform = Transform3D(b, off)   # сетка уже с серединой в начале координат
+	mi.transform = Transform3D(b, off) * fit   # сетка уже с серединой в начале координат
 
 # хват оружия: config/weapon_grips/*.tres (WeaponGripDef); файл со списком icons важнее общего
 var _grips: Array = []
@@ -1744,7 +1749,7 @@ func _tp_update(delta: float) -> void:
 		wpn.visible = false
 	_car_gear(model)
 	if wpn.visible:
-		wpn.texture = _item_tex(w)
+		_item_look(wpn, _item_tex(w), _item_icon(w))
 		var sw := clampf(_sws, 0.0, 1.0)
 		wpn.position = Vector3(-0.42, 0.85 + sw * 0.35, -0.15 - sw * 0.45)
 	if scr == "create":

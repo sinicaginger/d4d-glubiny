@@ -13,6 +13,7 @@ const CR_GOAL := 0.36            # где золотое кольцо, доля 
 
 var cr_wild: Array = []          # {def, rare, node, pos, goal, do, t, alert, land, fed, runs, trust, cry, still}
 var cr_book := {}                # id → {seen, n (сколько раз подружились), rare (есть редкий), hearts, name, shiny (показывать редкий)}
+var _cr_making := false          # знакомятся прямо сейчас: эта дружба настоящая и во время пробы из пульта
 var cr_team: Array = []          # id друзей, которые идут рядом
 var cr_meet := {}                # знакомство: {c, need, got, miss, k (1 → 0), band, fav, food}
 var _cr_d: CreaturesDef
@@ -561,6 +562,7 @@ func _cr_mark(c: Dictionary, dist: float) -> void:
 		l.font_size = 64
 		l.outline_size = 16
 		l.pixel_size = 0.0065
+		WorldText.on_top(l)
 		(c["node"] as Node3D).add_child(l)
 		c["mark"] = l
 	l.visible = on
@@ -629,6 +631,7 @@ func _cr_lure() -> void:
 	_mat_take(food, 1)
 	_recalc()
 	var s := _sprite3d(_item_tex(_mat_item(food)), 0.03, 0.25)
+	_item_look(s, s.texture, _item_icon(_mat_item(food)))
 	_cr_root.add_child(s)
 	s.position = p + Vector3(0, 0.25, 0)
 	_cr_baits.append({"pos": p, "mat": food, "node": s, "t": 45.0})
@@ -784,7 +787,9 @@ func _cr_befriend(c: Dictionary) -> void:
 		if cr_team.size() < _crd().team:
 			cr_team.append(k.id)
 	else:
+		_cr_making = true
 		_cr_hearts(k.id, 15)
+		_cr_making = false
 		_say(_crd().again_text % k.title, 2.5)
 		if c["rare"]:
 			if not _news("creature_color", "album", k.title, k.id, int(k.id.begins_with("m:"))):

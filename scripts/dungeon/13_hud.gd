@@ -58,8 +58,9 @@ func _draw_overlay() -> void:
 
 # обновляет узлы сцены scenes/ui/hud.tscn (полоски, надписи, босс)
 func _update_hud_ui() -> void:
-	# инвентарь не останавливает игру (inv_live) — полоски под ним живые, как и без него
-	var play := scr == "play" or (scr == "inv" and CFG.inv_live)
+	# инвентарь не останавливает игру (inv_live) — полоски под ним живые, как и без него;
+	# пульт открыт сбоку: что в нём меняют на экране, видно сразу
+	var play := scr == "play" or scr == "lab" or (scr == "inv" and CFG.inv_live)
 	hud_ui.set_play_visible(play)
 	hud_ui.modulate.a = 0.0 if play and big_map and CFG.map_hide_hud else 1.0   # на большой карте — только карта
 	if play:
@@ -220,7 +221,7 @@ func _draw_held(s: Vector2) -> void:
 		var up := 1.0 if blocking else 0.0
 		var sp := ((_rig("shield_pos", Vector3(-0.34, -0.28, -0.38)) as Vector3).lerp(_rig("shield_block_pos", Vector3(-0.18, -0.14, -0.32)), up) + Vector3(bob_x * 0.6, bob_y * 0.6, 0.0)) * fk
 		_hand_shield.visible = stex != null
-		_hand_shield.texture = stex
+		_item_look(_hand_shield, stex, _item_icon(sh))
 		_hand_shield.position = sp
 		_hand_shield.rotation = Vector3(0.0, 0.0, lerpf(0.25, 0.0, up))
 		_hand_shield.scale = Vector3.ONE * sc * (1.0 + up * 0.35)
@@ -260,7 +261,7 @@ func _draw_held(s: Vector2) -> void:
 
 	_hand_weapon.visible = true
 	_hand_weapon.flip_h = true
-	_hand_weapon.texture = tex
+	_item_look(_hand_weapon, tex, _item_icon(w))
 	_hand_weapon.position = (base_pos + off) * fk
 	_hand_weapon.rotation = Vector3(0.0, 0.0, ang)
 	_hand_weapon.scale = Vector3.ONE * sc
@@ -496,6 +497,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 			_map_img = Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RGBA8, _join_b(rows))
 		_map_seen = explored.duplicate()
 		_map_tex = ImageTexture.create_from_image(_map_img)
+		_map_rev += 1
 		return
 	if explored == _map_seen:
 		return
@@ -514,6 +516,7 @@ func _map_tex_update(pc: Vector2i) -> void:
 				if explored[i] != _map_seen[i]:
 					_map_px(i, x, y, pitc)
 		_map_seen = explored.duplicate()
+	_map_rev += 1
 	if _map_sil:
 		_map_mask_tex.update(_map_mask)
 	else:
@@ -532,6 +535,114 @@ var _marks_near: Array[Dictionary] = []
 var _marks_ms := -1000
 var _marks_n := -1
 var _marks_pc := Vector2i(-9999, -9999)
+
+# ───── БОЛЬШАЯ КАРТА: СНИМОК ─────
+# Шейдер карты дорогой, а картинка от кадра к кадру та же: рисуем её один раз в снимок размером ровно в пиксели экрана
+# и показываем его. Открылось новое, поменялись настройки карты или размер окна — снимок заново. Метки и стрелка — поверх, каждый кадр.
+var _map_shot: SubViewport = null
+var _map_shot_cv: Control = null
+var _map_shot_mat: CanvasItemMaterial = null
+var _map_shot_on := false
+var _map_shot_key: Array = []
+var _map_shot_rect := Rect2()      # где снимок на экране
+var _map_rev := 0                  # растёт, когда меняются картинки карты
+var _map_set := {}                 # что сейчас стоит в шейдере карты
+
+func _map_shoot() -> void:
+	if _map_shot == null:
+		_map_shot = SubViewport.new()
+		_map_shot.disable_3d = true
+		_map_shot.transparent_bg = true
+		_map_shot.gui_snap_controls_to_pixels = false   # иначе картинка съедет на долю пикселя
+		_map_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_map_shot_cv = Control.new()
+		_map_shot_cv.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		_map_shot_cv.draw.connect(func() -> void:
+			_map_shot_cv.draw_texture_rect_region(_map_tex, Rect2(Vector2.ZERO, _map_cv_rect.size), _map_cv_src))
+		_map_shot.add_child(_map_shot_cv)
+		overlay.add_child(_map_shot)
+		_map_shot_mat = CanvasItemMaterial.new()
+		_map_shot_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_PREMULT_ALPHA   # в прозрачном снимке цвет уже умножен на альфу
+	_map_cv.material = _map_shot_mat
+	_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var to_px := overlay.get_viewport().get_final_transform() * overlay.get_global_transform_with_canvas()
+	var key := [_map_rev, _map_cv_rect, _map_cv_src, to_px, _map_set]
+	if key == _map_shot_key:
+		return
+	_map_shot_key = key
+	var a := to_px * _map_cv_rect.position
+	var from := (a * 0.5).floor() * 2.0   # с чётного пикселя: видеокарта считает толщину линий парами пикселей, пары должны совпасть с экранными
+	var size := ((to_px * _map_cv_rect.end).ceil() - from).max(Vector2(2, 2))
+	_map_shot.size = Vector2i(size)
+	_map_shot_cv.material = _map_mat
+	_map_shot_cv.position = a - from
+	_map_shot_cv.scale = to_px.get_scale()
+	_map_shot_cv.size = _map_cv_rect.size
+	_map_shot_cv.queue_redraw()
+	_map_shot.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_map_shot_rect = to_px.affine_inverse() * Rect2(from, size)
+
+# что вообще может попасть на большую карту: вещей и отметок в мире тысячи, поэтому отбираем четыре раза в секунду
+var _big_it: Array[Dictionary] = []
+var _big_mk: Array[Dictionary] = []
+var _big_key: Array = []
+var _big_ms := -1000
+
+func _map_lists(afar: bool, plain: bool) -> void:
+	var key := [interacts.size(), surf_marks.size(), afar, plain, CFG.map_places]
+	if key == _big_key and Time.get_ticks_msec() - _big_ms < 250:
+		return
+	_big_key = key
+	_big_ms = Time.get_ticks_msec()
+	_big_it.clear()
+	for it: Dictionary in interacts:
+		if not afar or String(it["kind"]) in MAP_AFAR:
+			_big_it.append(it)
+	_big_mk.clear()
+	for mk: Dictionary in surf_marks:
+		if afar and mk.has("find") or plain and CFG.map_places != 1 and not String(mk["kind"]) in CFG.map_main:
+			continue
+		_big_mk.append(mk)
+
+# ───── СТОП-КАДР ПОД БОЛЬШОЙ КАРТОЙ ─────
+# Игра под картой идёт, но пока герой и камера стоят, мир за ней не перерисовываем (game_config map_still).
+# Пошли, поехали, рядом разозлился враг, задели — картинка снова живая.
+const MAP_REST := 0.5       # сколько секунд постоять, прежде чем картинка замрёт
+const MAP_ALARM := 45.0     # злой враг ближе этого, м — картинка живая
+var _map_held := false
+var _map_rest := 0.0
+var _map_rest_at := Transform3D()
+var _map_alarm := false
+var _map_alarm_ms := -1000
+
+func _map_still_tick(delta: float) -> void:
+	var ok := big_map and scr == "play" and CFG.map_still and cam != null
+	if ok:
+		var at := cam.global_transform
+		if at.origin.distance_squared_to(_map_rest_at.origin) > 0.0025 or at.basis.z.distance_squared_to(_map_rest_at.basis.z) > 0.0001:
+			_map_rest_at = at
+			_map_rest = 0.0
+		if hurt_flash > 0.0:
+			_map_rest = 0.0
+		if Time.get_ticks_msec() - _map_alarm_ms > 250:
+			_map_alarm_ms = Time.get_ticks_msec()
+			_map_alarm = false
+			for e: Dictionary in enemies:
+				var en := e["node"] as Node3D if bool(e["aggro"]) and is_instance_valid(e["node"]) else null
+				if en != null and en.global_position.distance_squared_to(player.global_position) < MAP_ALARM * MAP_ALARM:
+					_map_alarm = true
+					break
+		_map_rest += delta
+		ok = _map_rest >= MAP_REST and not _map_alarm
+	else:
+		_map_rest = 0.0
+	if ok == _map_held:
+		return
+	_map_held = ok
+	if ok:
+		Gfx.hold(get_tree().root, func(_dt: float) -> bool: return _surf_busy())
+	else:
+		Gfx.release()
 
 func _draw_map(s: Vector2) -> void:
 	if _map_cv != null:
@@ -612,6 +723,9 @@ func _draw_map(s: Vector2) -> void:
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		_map_cv.draw.connect(func() -> void:
 			if _map_tex != null and _map_cv_on:
+				if _map_shot_on:
+					_map_cv.draw_texture_rect(_map_shot.get_texture(), _map_shot_rect, false)
+					return
 				if not _map_sil:
 					var bg: Rect2 = _map_bg[0]
 					_map_cv.draw_rect(bg, Color(0, 0, 0, 0.6))
@@ -626,38 +740,48 @@ func _draw_map(s: Vector2) -> void:
 		_map_cv.material = _map_mat
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		var cells := Vector2(MAP_W, MAP_H)
-		_map_mat.set_shader_parameter("mask_tex", _map_mask_tex)
-		_map_mat.set_shader_parameter("cells", cells)
-		_map_mat.set_shader_parameter("reg", Rect2(_map_cv_src.position / cells, _map_cv_src.size / cells))
-		_map_mat.set_shader_parameter("round", 0.0 if big_map else 1.0)
-		_map_mat.set_shader_parameter("round_soft", CFG.minimap_edge_soft)
-		_map_mat.set_shader_parameter("px", _map_cv_rect.size.x / maxf(1.0, _map_cv_src.size.x))
-		_map_mat.set_shader_parameter("bright", CFG.map_bright)
-		_map_mat.set_shader_parameter("outline", CFG.map_outline)
-		_map_mat.set_shader_parameter("outline_col", CFG.map_outline_color)
-		_map_mat.set_shader_parameter("coast_px", CFG.map_coast_width if _map_coast_on() else 0.0)
-		_map_mat.set_shader_parameter("coast_col", CFG.map_coast_color)
-		_map_mat.set_shader_parameter("coast_range", COAST_CELLS)
 		var far := CFG.map_new_look and big_map and _map_view >= float(maxi(MAP_W, MAP_H))
-		_map_mat.set_shader_parameter("calm", CFG.map_calm if far else 0.0)
-		_map_mat.set_shader_parameter("water_col", CFG.map_water if far else Color(0, 0, 0, 0))
-		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
-		_map_mat.set_shader_parameter("alpha", CFG.map_alpha)
-		_map_mat.set_shader_parameter("detail", CFG.map_detail)
-		_map_mat.set_shader_parameter("style", CFG.map_style)
-		_map_mat.set_shader_parameter("saturation", CFG.map_saturation)
-		_map_mat.set_shader_parameter("relief", CFG.map_relief)
-		_map_mat.set_shader_parameter("light_dir", Vector2(sin(deg_to_rad(CFG.map_light_angle)), -cos(deg_to_rad(CFG.map_light_angle))))
-		_map_mat.set_shader_parameter("forest", CFG.map_forest)
-		_map_mat.set_shader_parameter("snow", CFG.map_snow)
-		_map_mat.set_shader_parameter("contours", CFG.map_contours)
-		_map_mat.set_shader_parameter("contour_step", float(CFG.map_contour_step))
-		_map_mat.set_shader_parameter("paper", CFG.map_paper)
-		_map_mat.set_shader_parameter("tint", CFG.map_tint)
-		_map_mat.set_shader_parameter("ink", CFG.map_ink_color)
-		_map_mat.set_shader_parameter("road_col", CFG.map_road_color)
-		_map_mat.set_shader_parameter("road_edge", CFG.map_road_edge)
+		var look := {
+			"mask_tex": _map_mask_tex,
+			"cells": cells,
+			"reg": Rect2(_map_cv_src.position / cells, _map_cv_src.size / cells),
+			"round": 0.0 if big_map else 1.0,
+			"round_soft": CFG.minimap_edge_soft,
+			"px": _map_cv_rect.size.x / maxf(1.0, _map_cv_src.size.x),
+			"bright": CFG.map_bright,
+			"outline": CFG.map_outline,
+			"outline_col": CFG.map_outline_color,
+			"coast_px": CFG.map_coast_width if _map_coast_on() else 0.0,
+			"coast_col": CFG.map_coast_color,
+			"coast_range": COAST_CELLS,
+			"calm": CFG.map_calm if far else 0.0,
+			"water_col": CFG.map_water if far else Color(0, 0, 0, 0),
+			"ragged": CFG.map_ragged,
+			"alpha": CFG.map_alpha,
+			"detail": CFG.map_detail,
+			"style": CFG.map_style,
+			"saturation": CFG.map_saturation,
+			"relief": CFG.map_relief,
+			"light_dir": Vector2(sin(deg_to_rad(CFG.map_light_angle)), -cos(deg_to_rad(CFG.map_light_angle))),
+			"forest": CFG.map_forest,
+			"snow": CFG.map_snow,
+			"contours": CFG.map_contours,
+			"contour_step": float(CFG.map_contour_step),
+			"paper": CFG.map_paper,
+			"tint": CFG.map_tint,
+			"ink": CFG.map_ink_color,
+			"road_col": CFG.map_road_color,
+			"road_edge": CFG.map_road_edge,
+		}
+		for k: String in look:
+			if not _map_set.has(k) or _map_set[k] != look[k]:
+				_map_mat.set_shader_parameter(k, look[k])
+		_map_set = look
+		_map_shot_on = big_map
+		if big_map:
+			_map_shoot()
 	else:
+		_map_shot_on = false
 		_map_cv.material = null
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_map_cv.visible = true
@@ -675,7 +799,9 @@ func _draw_map(s: Vector2) -> void:
 	_map_spots.clear()
 	var tops: Array[Array] = []   # главные места: рисуются поверх точек
 	_near_things()
-	for it: Dictionary in (interacts if big_map else _near_map):
+	if big_map:
+		_map_lists(afar, plain)
+	for it: Dictionary in (_big_it if big_map else _near_map):
 		if Vector2((it["pos"] as Vector3).x - ppos.x, (it["pos"] as Vector3).z - ppos.z).length_squared() > see:
 			continue
 		if afar and not String(it["kind"]) in MAP_AFAR:
@@ -732,7 +858,7 @@ func _draw_map(s: Vector2) -> void:
 			for mk: Dictionary in surf_marks:
 				if (mk["cell"] as Vector2i).distance_squared_to(pc) < pow(float(CFG.minimap_cells + 9), 2.0):
 					_marks_near.append(mk)
-		for mk: Dictionary in (surf_marks if big_map else _marks_near):
+		for mk: Dictionary in (_big_mk if big_map else _marks_near):
 			var mc: Vector2i = mk["cell"]
 			if bool(mk.get("hide", false)):   # ещё не замечено
 				continue

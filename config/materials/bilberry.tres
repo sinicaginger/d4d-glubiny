@@ -12,6 +12,7 @@ tint = Color(0.45, 0.35, 0.85, 1)
 value = 3
 quests = false
 plant = 2
+plant_voxel = 0.25
 plant_color = Color(0.4, 0.3, 0.8, 1)
 plant_color2 = Color(0.22, 0.45, 0.2, 1)
 plant_size = 0.9

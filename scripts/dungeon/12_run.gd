@@ -586,6 +586,7 @@ func _label3d(text: String, col: Color, y: float, size := 40) -> Label3D:
 	lab.outline_size = 6
 	lab.modulate = col
 	lab.position = Vector3(0, y, 0)
+	WorldText.on_top(lab)
 	return lab
 
 func _sprite3d(tex: Texture2D, px: float, y: float) -> Sprite3D:
@@ -666,6 +667,7 @@ func _spawn_altar(c: Vector2i, rid: String) -> void:
 	var glow: Color = theme["glow"]
 	_mesh_box(root, Vector3(0, 0.79, 0), Vector3(0.7, 0.02, 0.7), glow, 2.0)
 	var spr := _sprite3d(_relic_tex(rid), 0.035, 1.35)
+	_item_look(spr, _relic_tex(rid), _relic_icon(rid))
 	spr.shaded = false
 	root.add_child(spr)
 	var l := OmniLight3D.new()
@@ -757,6 +759,7 @@ func _spawn_event(c: Vector2i, kind: String) -> void:
 				hrn.rotation.z = 0.4 - 0.8 * k
 			var rid := _roll_relic()
 			var spr := _sprite3d(_relic_tex(rid), 0.035, 1.35)
+			_item_look(spr, _relic_tex(rid), _relic_icon(rid))
 			spr.shaded = false
 			root.add_child(spr)
 			it["relic"] = rid
