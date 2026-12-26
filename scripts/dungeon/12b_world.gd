@@ -1640,7 +1640,7 @@ func _quest_card(q: Dictionary) -> Dictionary:
 		task += "\nСложность: ур. %d" % int(q["lvl"])
 	task += "\n" + _quest_where_turn(q)
 	return {"title": _quest_name0(q), "giver": _quest_giver_text(q), "ask": "«%s»" % _quest_desc(q).replace("\n", " "),
-		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), int(q["xp"])]}
+		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), _xp_worth("quest", int(q["xp"]))]}
 
 var _smith_npc := {}
 func _open_smith(n: Dictionary) -> void:
@@ -2662,8 +2662,8 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 			return false
 		quests.erase(q)
 		sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-		_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 		_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
+		_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 		Audio.play("quest_turn_in")
 		_title(wd.elder_done.replace("{name}", String(surf_villages[vi]["name"])), 5.0)
 		_quest_hud()
@@ -3048,7 +3048,7 @@ func _story_check() -> void:
 	if s.reward_gold > 0:
 		sv["gold"] = int(sv.get("gold", 0)) + s.reward_gold
 	if s.reward_gold > 0 or s.reward_xp > 0:
-		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % s.reward_xp)] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
+		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % _xp_worth("story", s.reward_xp))] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
 	if s.reward_xp > 0:
 		_gain_xp(s.reward_xp, "story", _story_fmt(s.title), true)
 	story_i += 1
@@ -3210,7 +3210,7 @@ func _story_row() -> Dictionary:
 	if s.reward_gold > 0:
 		gift.append("%d зол." % s.reward_gold)
 	if s.reward_xp > 0:
-		gift.append("%d опыта" % s.reward_xp)
+		gift.append("%d опыта" % _xp_worth("story", s.reward_xp))
 	return {"title": sec["title"], "desc": t, "progress": float(have) / need if need > 1 else -1.0, "progress_text": "%d из %d" % [have, need] if need > 1 else "",
 		"reward": "Награда: " + ", ".join(gift) if not gift.is_empty() else "", "story": true}
 

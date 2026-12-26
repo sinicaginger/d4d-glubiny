@@ -24,9 +24,13 @@ func eye() -> Vector3:
 func cargo_at() -> Vector3:
 	return Vector3(0, 1.86, 0.5) if def.roof or def.own_body != null else Vector3(0, 0.76, 1.12)
 
-## сколько места друзьям: seat — рядом с водителем, bed — пустой объём сзади (position — угол пола, size.y — высота борта)
+## сколько места друзьям: seat — рядом с водителем, bed — пустой объём сзади (position — угол пола, size.y — высота борта),
+## hood, bar, tail — верх капота, дуги и запаски, там тоже сидят
 func friend_room() -> Dictionary:
-	return {"seat": Vector3(-SEAT.x, 0.74, 0.12), "bed": AABB(Vector3(-0.6, 0.8, 0.65), Vector3(1.2, 0.35, 0.9))}
+	var out := {"seat": Vector3(-SEAT.x, 0.74, 0.12), "bed": AABB(Vector3(-0.6, 0.8, 0.65), Vector3(1.2, 0.37, 0.9))}
+	if def.own_body == null:      # у своей модели капот и дуга неизвестно где
+		out.merge({"hood": Vector3(0.18, 1.16, -1.14), "bar": Vector3(0.24, 1.77, 0.56), "tail": Vector3(0, 1.38, 1.80)})
+	return out
 
 ## где зонтик-мотор, когда машина плывёт
 func stern() -> Vector3:

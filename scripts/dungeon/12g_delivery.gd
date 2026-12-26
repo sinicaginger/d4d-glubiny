@@ -523,7 +523,7 @@ func _cargo_pay(c: Dictionary, hp: float) -> Vector2i:
 	var cd := _cargo_def(c)
 	var k := d.reward * (d.rich_pay if bool(c.get("rich", false)) else 1.0) * lerpf(d.pay_least, 1.0, clampf(hp / 100.0, 0.0, 1.0))
 	var way := float(c["dist"]) / 100.0 * (1.0 + cd.kg / 40.0)
-	return Vector2i(int(round((way * d.gold_per_100m + cd.gold) * k)), int(round((way * d.xp_per_100m + cd.xp) * k)))
+	return Vector2i(int(round((way * d.gold_per_100m + cd.gold) * k)), int(round(float(_xp_worth("cargo", int(round(way * d.xp_per_100m + cd.xp)), way, _land_level(_dlv_cell(c)))) * k)))
 
 func _dlv_side(c: Dictionary, from: Vector2i) -> String:
 	return GOAL_SIDES[posmod(int(round(Vector2(_dlv_cell(c) - from).angle() / (PI * 0.25))), 8)]

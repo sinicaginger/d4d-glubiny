@@ -27,4 +27,7 @@ extends Resource
 @export var litter := "Здесь снова чисто"
 @export var captured := "Вышка погашена: {name}"
 @export var oil := "Вода снова живая: {name}"
+@export var place := "Новое место: {name}"                     ## впервые в деревне, приюте, пещере… (config/purpose.tres)
+@export var friend := "Новый друг: {name}"
+@export var glade := "Поляна свободна: {name}"
 @export var potion := "Глоток чужой памяти"                   ## зелье опыта
