@@ -398,6 +398,10 @@ func _water_fog(_e: Environment) -> void:
 func _fire_add(_p: Vector3, _light: OmniLight3D = null, _tip := true, _smokes := true, _parent: Node3D = null) -> void:
 	pass
 
+# выше какого уровня звери здесь не бывают: → 12e3_tower_path.gd
+func _wild_cap(_at: Vector3) -> int:
+	return 9999
+
 func _fire_look() -> void:
 	pass
 
