@@ -23,3 +23,4 @@ sand_tex = ExtResource("4_sand")
 rock_tex = ExtResource("5_rock")
 rock_normal = ExtResource("6_rockn")
 rock_look = ExtResource("cl")
+rock_voxels = true
