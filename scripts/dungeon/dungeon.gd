@@ -786,7 +786,7 @@ func _process(_d: float) -> void:
 	_lock_outline_tick()
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
-	if scr == "play" or scr == "pause":
+	if scr == "play" or scr == "pause" or scr == "lab":
 		_layout_hud()
 		_update_hud_ui()
 	_menu_sync()

@@ -22,6 +22,12 @@ var _lab_lbl: Label = null
 var _lab_t := 0.0
 var _lab_wait := {}      # изменённый файл → через сколько применить
 var _lab_ready := false
+const LAB_WORLD := "res://config/world.tres"
+const LAB_WATER := "res://config/water.tres"
+const LAB_FIRE := "res://config/fire.tres"
+# эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
+const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
+	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
 
 # картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
 func _lab_tex(path: String, nm: String, v: Variant) -> void:
@@ -53,6 +59,115 @@ func _lab_sky(path: String, nm: String, v: Variant) -> void:
 	r.set(nm.get_file(), v)
 	if surface:
 		_sky_now()
+
+# вода, костры, погода, сутки и облака: ползунок двигают — видно сразу, файл пока прежний
+func _lab_look(path: String, nm: String, v: Variant) -> void:
+	var clouds := path == LAB_WORLD
+	var r: Resource = _wdef() if clouds else load(path)
+	for part in nm.split("/").slice(0, -1):
+		r = r.get(part) if r != null else null
+	if r == null:
+		return
+	r.set(nm.get_file(), v)
+	if not surface:
+		return
+	match path:
+		LAB_WATER: _water_look()
+		LAB_FIRE: _fire_look()
+		LAB_WORLD:
+			_cloud_material()
+			_cirrus_material()
+			_sky_layer_set()
+	if path != LAB_WATER and path != LAB_FIRE:
+		_sky_now()
+	if nm.begins_with("rainbow"):
+		_rainbow_try()   # правят радугу — показать её, даже если сейчас её нет
+	_lab_rainbow()
+
+# радугу держат в небе (rainbow_show) — без долгого проступания
+func _lab_rainbow() -> void:
+	if _cycle().rainbow and _cycle().rainbow_show:
+		_rb_k = 1.0
+
+# повернуть камеру к радуге. "" — вышло, иначе почему её нет
+func _lab_to_rainbow() -> String:
+	if not surface:
+		return "Радуга бывает только под открытым небом."
+	if _is_night():
+		return "Ночью радуги нет: поставь день на вкладке «Небо», «Который час»."
+	var sn := _day_sun()
+	if not _cycle().rainbow or sn == null:
+		return "Радуга выключена галочкой."
+	var away := -sn.global_transform.basis.z
+	var yaw := atan2(-away.x, -away.z)
+	player.rotation.y = yaw
+	orb_yaw = yaw
+	orb_pitch = deg_to_rad(8.0)
+	return "" if _cycle().rainbow_show or _rb_k > 0.0 else "Радуга встаёт здесь. Чтобы увидеть её сейчас, отметь «держать в небе» и крути."
+
+func _world_tick(delta: float) -> void:
+	super(delta)
+	if scr == "lab" and world_on and surface and not _live():
+		_lab_look_tick(delta)
+
+# пульт открыт, игра на паузе: время и враги стоят, а мир за окном перекрашивается, достраивается и меняет небо
+func _lab_look_tick(delta: float) -> void:
+	_surf_stream(delta)
+	_dn_t -= delta
+	_day_tick(0.0)
+	if _wx_active() and _wx_cur != null:
+		_wx_k = minf(1.0, _wx_k + delta / maxf(1.0, _wdef().weather_fade))
+	_weather_tick(0.0)
+	_climate_air_tick(delta)
+	_stars_follow()
+	_sky_follow()
+	_rays_tick(delta)
+	_rainbow_tick(delta if _is_night() else 0.0)   # показанная радуга не тает, пока открыт пульт
+	if not Game.nature_only():
+		call("_cr_births_tick")   # существа после правки приходят по одному
+
+# «Записать» нажали: у систем свои сторожа файлов, они смотрят раз в секунду, а на паузе и вовсе спят. Позвать всех сразу
+func _lab_wrote(paths: Array) -> void:
+	if surface:
+		# эти сравнивают время файла в секундах: две записи подряд они бы не различили
+		for path: String in paths:
+			if _skill_mt.has(path):
+				_skill_mt[path] = -1
+			if (get("_wev_md") as Dictionary).has(path):
+				get("_wev_md")[path] = 0
+		for f: String in ["_rope_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot"]:
+			call(f, 2.0)
+		call("_veh_each", func() -> void:
+			if is_instance_valid(get("car")) and get("car_look") != null:
+				call("_car_hot", 2.0))
+		for f: String in ["_dlv_hot", "_wev_hot", "_glade_hot", "_bird_hot"]:
+			call(f)
+		for nm: String in ["_fuel_hot_t", "_side_t", "_tr_t", "_bird_t"]:   # эти работают и на паузе: в следующем кадре
+			set(nm, 9.0)
+		_lab_rainbow()
+	Audio.set("_watch_t", 0.0)
+	# остальное читают из памяти, когда понадобится: пусть там лежит новое
+	for path: String in paths:
+		if ResourceLoader.exists(path) and ResourceLoader.has_cached(path) and not lab_file.has(path) and not LAB_LATER.any(func(d: String) -> bool: return path.begins_with(d)):
+			Game.reread(path)
+	if surface and scr == "lab":
+		_lab_people()
+
+# кого стало больше или меньше, видно тоже сразу: стаи, ночные чудища, жители, существа. Время при этом не идёт
+func _lab_people() -> void:
+	if try_biome != null:
+		return
+	_packs_tick(0.0, true)
+	_dawn_t = 0.0
+	_night_tick(0.0)
+	set("_people_t", 0.0)
+	_npc_tick(0.0)
+	if not Game.nature_only() and call("_crd").enabled:
+		set("_cr_t", 0.0)
+		if is_instance_valid(get("_cr_root")):
+			call("_cr_tick", 0.0)
+	set("_goal_last", "")
+	_quest_hud()   # заметки «что вокруг» и список дел
 
 func _lab_can() -> bool:
 	return CFG.lab_on and OS.has_feature("editor") and not Game.menu_bg

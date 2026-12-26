@@ -46,7 +46,7 @@ func _draw_overlay() -> void:
 
 # обновляет узлы сцены scenes/ui/hud.tscn (полоски, надписи, босс)
 func _update_hud_ui() -> void:
-	var play := scr == "play"
+	var play := scr == "play" or scr == "lab"   # пульт открыт сбоку: что в нём меняют на экране, видно сразу
 	hud_ui.set_play_visible(play)
 	hud_ui.modulate.a = 0.0 if play and big_map and CFG.map_hide_hud else 1.0   # на большой карте — только карта
 	if play:
