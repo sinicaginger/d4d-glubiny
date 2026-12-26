@@ -10,6 +10,13 @@ text = "Кто-то сшил их по твоей спине. Груз тяне�
 after = 1
 light = 0.25
 
+[sub_resource type="Resource" id="g_zontik"]
+script = ExtResource("2")
+title = "Зонтик"
+text = "Его подарили на дорогу. В пекло он даёт тень, а с обрыва под ним спускаешься как пёрышко."
+after = 2
+umbrella = true
+
 [sub_resource type="Resource" id="g_soloma"]
 script = ExtResource("2")
 title = "Короб с соломой"
@@ -40,5 +47,5 @@ light = 0.35
 
 [resource]
 script = ExtResource("1")
-gifts = Array[ExtResource("2")]([SubResource("g_lyamki"), SubResource("g_soloma"), SubResource("g_chehol"), SubResource("g_voylok"), SubResource("g_rama")])
+gifts = Array[ExtResource("2")]([SubResource("g_lyamki"), SubResource("g_zontik"), SubResource("g_soloma"), SubResource("g_chehol"), SubResource("g_voylok"), SubResource("g_rama")])
 home_name = "Солейна"
