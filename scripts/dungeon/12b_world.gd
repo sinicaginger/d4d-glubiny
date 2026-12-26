@@ -209,6 +209,7 @@ func _world_begin() -> void:
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
 	call("_rope_give")   # верёвки (config/rope.tres start_count)
+	call("_glow_give")   # светящиеся палочки (config/glow.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
 	if CFG.pet_on and CFG.pet_start and not _pet_given:
 		var has_p := not (equip.get("pet", {}) as Dictionary).is_empty()
@@ -1597,15 +1598,22 @@ func _refresh_smith() -> void:
 # жители смотрят на героя, когда он рядом
 var _npc_t := 0.0
 func _npc_tick(delta: float) -> void:
+	_people_near(delta)
 	var la := _wdef().npc_look_at
-	if village_npcs.is_empty() or la <= 0.0 or not surface:
+	if la <= 0.0:
 		return
+	_people_tick(_people_live, la, delta)
+	if surface:
+		_people_tick(village_npcs, la, delta)
+
+func _people_tick(who: Array, la: float, delta: float) -> void:
 	# поворот к герою — каждый кадр (раньше 10 раз в секунду: выглядело как «слоу фпс»)
 	var pp := player.global_position
-	for n: Dictionary in village_npcs:
-		var m: Node3D = n.get("model")
-		if m == null or not is_instance_valid(m):
+	for n: Dictionary in who:
+		var mv: Variant = n.get("model")
+		if mv == null or not is_instance_valid(mv):
 			continue
+		var m: Node3D = mv
 		var d := pp - (n["node"] as Node3D).global_position
 		var dist := Vector2(d.x, d.z).length()
 		m.set_process(dist < 60.0)   # дальних ног не считать

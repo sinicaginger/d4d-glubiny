@@ -180,15 +180,104 @@ def many(name, sounds, folder="sfx"):
         a = s()
         save(folder, f"{name}_{i + 1}", a)
 
-# ───── шаги: слой земли поверх общего шага ─────
+# ───── шаги ─────
+# Шаг = удар пятки + носок чуть позже (из записей) и шорох земли под ними. Походка меняет, как быстро и мягко ложится нога:
+# идёт — пятка и носок врозь, бежит — почти сразу и резче, крадётся — медленно, глухо, без удара.
+
+GAITS = {   # носок через, с; длина шороха, с; мягкость начала, с; удар; выше этой частоты глухо
+    "": (.115, .055, .004, 1.0, 12000), "_run": (.05, .075, .002, 1.25, 14000), "_sneak": (.21, .10, .03, .35, 4200)}
+
+def foot(thud, rustle, gait, hit=1.0, dry=1.0):
+    """thud, rustle — функции, каждый раз дающие новый кусок записи; hit и dry — сколько удара и сколько шороха"""
+    gap, dec, att, k, top = GAITS[gait]
+    gap *= rng.uniform(.8, 1.25)
+    n = int((gap + dec * 5 + .12) * SR)
+    t = np.arange(n) / SR
+    press = lambda at, d: np.where(t > at, np.minimum(1, (t - at) / att) * np.exp(-np.maximum(0, t - at - att) / d), 0)
+    toe = rng.uniform(.55, .95)
+    o = np.zeros(n)
+    for at, g in ((0.0, 1.0), (gap, toe * .6)):
+        h = thud()[:n - int(at * SR)]
+        o[int(at * SR):int(at * SR) + len(h)] += h * g * k * hit
+    if att > .01:
+        o *= np.minimum(1, t / att)
+    r = rustle(n)
+    r = r / max(1e-6, np.sqrt((r ** 2).mean())) * .16
+    o += r * (press(0, dec * rng.uniform(.8, 1.3)) + press(gap, dec * rng.uniform(1.0, 1.7)) * toe) * dry
+    return filt(o, 60, top)
+
+def bits(names, lo, hi, p=(.85, 1.2)):
+    """случайное место одной из записей шороха, длиной n"""
+    def f(n):
+        a = rec(names[rng.integers(len(names))], rng.uniform(*p))
+        a = filt(a, lo, hi)
+        e = np.sqrt(np.convolve(a ** 2, np.ones(1323) / 1323, "same"))
+        a = a / np.maximum(e, e.max() * .12)       # сама запись то тише, то громче: ровняем, форму даёт нога
+        while len(a) < n + 10:
+            a = np.concatenate([a, a[::-1]])
+        i = rng.integers(0, len(a) - n)
+        return a[i:i + n]
+    return f
+
+def grit(per_sec, lo, hi, dec=.004):
+    """песчинки и камешки: много коротких щелчков разной величины"""
+    def f(n):
+        a = np.zeros(n)
+        m = max(3, int(per_sec * n / SR))
+        a[rng.integers(0, n, m)] = rng.normal(size=m) * rng.random(m) ** 2
+        ker = rng.normal(size=int(dec * 5 * SR)) * env(int(dec * 5 * SR), .0002, dec)
+        return filt(np.convolve(a, ker)[:n], lo, hi)
+    return f
+
+def both(*fs):
+    """несколько шорохов сразу: (шорох, доля) …"""
+    def f(n):
+        o = np.zeros(n)
+        for g, k in fs:
+            a = g(n)
+            o += a / max(1e-6, np.sqrt((a ** 2).mean())) * k
+        return o
+    return f
 
 def steps():
-    many("step_grass", [lambda i=i: cut(rec(f"footstep_grass_00{i}"), 0, 0.45) for i in range(5)])
-    many("step_snow", [lambda i=i: filt(rec(f"footstep_snow_00{i}"), 150) for i in range(5)])
-    many("step_sand", [lambda i=i: filt(rec(f"footstep_snow_00{i}", 1.25), 250, 3200) for i in range(5)])
-    many("step_stone", [lambda i=i: rec(f"footstep_concrete_00{i}") for i in range(5)])
-    many("step_wood", [lambda i=i: rec(f"footstep_wood_00{i}") for i in range(5)])
-    many("step_water", [lambda n=n, p=p: filt(cut(rec(n, p), 0, 0.5), 120, 5500) for n, p in (("splash-1", 1), ("splash-4", .8), ("splash-1", .8), ("swim-1", 1))])
+    any_of = lambda nm, ks, lo, hi, p: (lambda: filt(rec(nm % ks[rng.integers(len(ks))], rng.uniform(*p)), lo, hi))
+    five = range(5)
+    boot = any_of("footstep0%d", range(10), 60, 5000, (.8, 1.05))            # сапог по твёрдому
+    soft = any_of("footstep_carpet_00%d", five, 50, 2500, (.8, 1.15))        # сапог по мягкому
+    turf = any_of("footstep_grass_00%d", five, 60, 3000, (.8, 1.15))
+    leaves = ["leaves-1", "leaves-3", "leaves-4"]
+    snow = ["footstep_snow_00%d" % i for i in five]
+    land = {
+        # трава: мягкий удар и шелест
+        "grass": (turf, both((bits(leaves, 900, 7000, (.55, .85)), 1), (bits(snow, 300, 2500), .35)), .8, .8),
+        # просёлок и тропа: утоптанная земля с песком
+        "dirt": (turf, both((grit(900, 700, 6000), 1), (bits(["dig-1"], 500, 5000, (.5, .8)), .6)), 1.0, .5),
+        "sand": (soft, both((bits(["dig-1", "sprinkle-1"], 500, 4200, (.4, .6)), 1), (lambda n: filt(noise(n / SR, .6)[:n], 300, 3000), .7)), .45, 1.0),
+        "snow": (soft, both((bits(snow, 250, 5000, (.8, 1.1)), 1), (grit(2600, 900, 5500, .003), .5)), .5, 1.1),
+        "stone": (boot, grit(260, 1500, 9000, .003), 1.0, .22),
+        # каменные пустоши: щебень под ногой
+        "wastes": (boot, both((grit(420, 900, 8000, .007), 1), (bits(["ice-2", "ice-4"], 700, 6000, (.9, 1.3)), .5)), .65, .85),
+        "wood": (lambda: mix((any_of("footstep_wood_00%d", five, 140, 5000, (.9, 1.25))(), 1, 0), (filt(boot(), 250), .5, .004)), bits(["cloth2", "cloth4"], 400, 4000), 1.0, .15),
+        # топь: чавкает
+        "mire": (soft, both((bits(["squish-1", "squish-3", "squish-4", "squish-5"], 150, 3500, (.5, .8)), 1), (bits(["bubbles-2", "bubbles-3"], 150, 2500, (.6, .9)), .4)), .7, .95),
+        "water": (soft, both((bits(["splash-2", "splash-3", "splash-5"], 200, 6000, (.6, .95)), 1), (bits(["swim-1"], 200, 6000), .5)), .35, 1.1),
+    }
+    for nm, (thud, rustle, hit, dry) in land.items():
+        for g in GAITS:
+            many(f"step_{nm}{g}", [lambda: foot(thud, rustle, g, hit, dry)] * (8 if g != "_sneak" else 6))
+    # изредка поверх шага: веточка, камешек, скрип доски, бульк
+    few = lambda nm, l: many(f"step_{nm}_extra", l)
+    twig = lambda n, p: (lambda: filt(rec(n, p), 500, 8000))
+    peb = lambda p: (lambda: room(mix(*[(filt(rec(f"impactGeneric_light_00{rng.integers(5)}", p * rng.uniform(1.6, 2.4)), 500, 7000), .9 ** j * rng.uniform(.4, 1), .05 + .09 * j * rng.uniform(.7, 1.3)) for j in range(3)]), .25, .1))
+    few("grass", [twig("twig_snap-1", .8), twig("twig_snap-2", .7), twig("twig_snap-1", .6), lambda: cut(filt(rec("leaves-2", .8), 700, 7000), .3, .9, .2)])
+    few("dirt", [peb(.8), peb(1.0), twig("twig_snap-1", .7)])
+    few("stone", [peb(1.0), peb(1.2), peb(.9)])
+    few("wastes", [peb(.7), peb(.9), peb(1.1), peb(.8)])
+    few("wood", [lambda p=p, n=n: filt(rec(n, p), 200, 3500) for n, p in (("creak3", .7), ("creak2", .6), ("creak3", .55))])
+    few("mire", [lambda n=n, p=p: filt(cut(rec(n, p), 0, .6, .1), 100, 3000) for n, p in (("bubbles-2", .8), ("bubbles-3", .7), ("bubbles-5", .8))])
+    few("snow", [lambda p=p: filt(rec("creak3", p), 300, 3000) for p in (1.3, 1.1)])
+    # снаряжение: ремни и ткань на бегу
+    many("step_gear", [lambda n=n, p=p: filt(cut(rec(n, p), 0, .4, .1), 200, 6000) for n, p in (("handleSmallLeather", 1), ("handleSmallLeather2", 1), ("cloth2", 1), ("cloth4", 1), ("handleSmallLeather", .85), ("cloth3", 1.1))])
 
 # ───── герой ─────
 
@@ -380,13 +469,21 @@ def credits():
         "Имён авторов OpenGameArt и Freesound в самом пакете нет: по его словам, они перечислены в `more-sounds.json` в репозитории ChrisWu132/game-sfx.", "",
         "Обработка и всё, что «посчитано кодом», — tools/sounds.py. Файлы здесь пересобираются, свои звуки клади в sounds/sfx и sounds/ambient.", "",
         "| Файл | Из чего |", "|---|---|"]
-    for k in sorted(used):
-        t.append(f"| {k} | {', '.join(f'{x.split(chr(47))[1]} ({who[x.split(chr(47))[0]]})' for x in used[k]) or 'посчитано кодом'} |")
+    rows = {}
+    old = OUT / "ОТКУДА.md"
+    for l in old.read_text(encoding="utf-8").splitlines() if old.exists() else []:   # что в этот раз не пересобирали
+        k = l.split("|")[1].strip() if l.startswith("| ") else ""
+        if (OUT / f"{k}.ogg").exists():
+            rows[k] = l
+    for k in used:
+        rows[k] = f"| {k} | {', '.join(f'{x.split(chr(47))[1]} ({who[x.split(chr(47))[0]]})' for x in used[k]) or 'посчитано кодом'} |"
+    t += [rows[k] for k in sorted(rows)]
     (OUT / "ОТКУДА.md").write_text("\n".join(t) + "\n", encoding="utf-8")
 
 if __name__ == "__main__":
     if SRC is None or not SRC.is_dir():
         sys.exit(__doc__)
-    for part in (steps, hero, fight, things, places, credits):
+    only = sys.argv[2:]   # назвать части (steps, hero…) — пересобрать лишь их
+    for part in [globals()[x] for x in only + ["credits"]] if only else (steps, hero, fight, things, places, credits):
         part()
     print(len(used), "звуков →", OUT)

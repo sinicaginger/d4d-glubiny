@@ -163,6 +163,20 @@ func preview(id: String, folder := "sfx") -> void:
 	p.pitch_scale = 1.0
 	p.play()
 
+## пульт: пройтись по этой земле — шагом, бегом и крадучись. kind: 0 — мои, 1 — новые, 2 — вперемешку
+func walk(land: String, kind: int) -> void:
+	_walk_n += 1
+	var me := _walk_n
+	for part: Array in [["", 6, 0.42], ["_run", 7, 0.29], ["_sneak", 4, 0.7]]:
+		for i in int(part[1]):
+			if me != _walk_n:   # нажали другую кнопку
+				return
+			Soundscape.foot(null, land, part[0], kind, i % 2 == 0, -8.0)
+			await get_tree().create_timer(float(part[2]) * randf_range(0.95, 1.05), true, false, true).timeout
+		await get_tree().create_timer(0.35, true, false, true).timeout
+
+var _walk_n := 0
+
 ## пульт: значение из audio.tres, ещё не записанное в файл
 func try_out(nm: String, v: Variant) -> void:
 	def.set(nm, v)
@@ -217,19 +231,24 @@ func first(ids: Array, folder: String) -> String:
 	return ""
 
 ## звук события. pos — где (3D, тише вдали); без pos — просто звук. vol — ±дБ
-func play(id: String, pos: Variant = null, vol := 0.0, pitch := 1.0, folder := "sfx") -> void:
+## tail — особый вариант того же звука (step_grass + _run): нет такого файла — обычный. С ним высоту сверх pitch не разбрасываем
+func play(id: String, pos: Variant = null, vol := 0.0, pitch := 1.0, folder := "sfx", tail := "") -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(id, -1000)) < 40:
 		return
 	_last[id] = now
 	var arr := streams(id, folder)
+	if tail != "":
+		var arr2 := streams(id + tail, folder)
+		if not arr2.is_empty() and (_own.get(folder + "/" + id + tail, false) or not _own.get(folder + "/" + id, false)):   # твой step_grass важнее готового step_grass_run
+			arr = arr2
 	if arr.is_empty():
 		if def != null and def.log_missing and not _missing.has(id):
 			_missing[id] = true
 			print("[звук] нет звука для события «%s» (sounds/sfx/%s.ogg или поле %s в config/audio.tres)" % [id, id, id])
 		return
-	var st: AudioStream = arr[randi() % arr.size()]
-	var prn := def.pitch_random if def != null else 0.0
+	var st := _any(arr)
+	var prn := def.pitch_random if def != null and not id.begins_with("step_") else 0.0   # у шагов свой разброс — step_vary
 	var pr := maxf(0.05, pitch * (1.0 + randf_range(-prn, prn)))
 	var db := vol + linear_to_db(maxf(0.0001, _vol(id)))
 	if pos is Vector3:
@@ -247,11 +266,25 @@ func play(id: String, pos: Variant = null, vol := 0.0, pitch := 1.0, folder := "
 		p.play()
 	else:
 		var p := _free2()
-		p.bus = "UI" if id.begins_with("ui_") else "SFX"
+		p.bus = "UI" if id.begins_with("ui_") else ("Step" if id == "step" else "SFX")
 		p.stream = st
 		p.volume_db = db
 		p.pitch_scale = pr
 		p.play()
+
+# случайный вариант, но не один из недавних: повтор подряд ухо замечает сразу
+var _late: Array = []
+
+func _any(arr: Array) -> AudioStream:
+	var st: AudioStream = arr[randi() % arr.size()]
+	for i in 6:
+		if arr.size() < 2 or not _late.slice(-mini(arr.size() / 2, _late.size())).has(st) or _late.is_empty():
+			break
+		st = arr[randi() % arr.size()]
+	_late.append(st)
+	if _late.size() > 12:
+		_late.pop_front()
+	return st
 
 ## звук вида: enemy_alert_rat, а если такого нет — общий enemy_alert. Твой общий звук важнее готового частного
 func play_of(id: String, kind: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:

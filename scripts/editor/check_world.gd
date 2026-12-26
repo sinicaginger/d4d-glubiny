@@ -344,6 +344,12 @@ func _busy_keys(cfg: Resource) -> Dictionary:
 		if busy.has(ck):
 			_e("cleaner.tres: клавиша %s уже занята: %s" % [ck, busy[ck]])
 		busy[ck] = "очиститель"
+	var gl: Resource = load("res://config/glow.tres")
+	if gl != null and bool(gl.get("enabled")):
+		var gk := String(gl.get("key"))
+		if busy.has(gk):
+			_e("glow.tres: клавиша %s уже занята: %s" % [gk, busy[gk]])
+		busy[gk] = "светящаяся палочка"
 	return busy
 
 func _litter() -> void:
