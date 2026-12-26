@@ -55,6 +55,12 @@ func _cr_help_text(k: CreatureDef, st: int) -> String:
 		out.append("в бою бьёт на %d%% твоего удара%s" % [int(round(k.fight * q * 100.0)), ["", ", поджигает", ", морозит", ", травит", ", бьёт молнией"][k.element] + (" и оглушает" if k.stun > 0.0 else "")])
 	return "; ".join(out)
 
+func _cr_purge() -> void:
+	super()
+	for i in range(_fr.size() - 1, -1, -1):
+		if not _cr_alive(_fr[i]):
+			_fr.remove_at(i)
+
 # сумма помощи такого вида от тех, кто сейчас рядом
 func _fr_help(kind: int) -> float:
 	if not _crd().help or not _crd().enabled:
