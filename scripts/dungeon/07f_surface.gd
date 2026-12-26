@@ -3398,7 +3398,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_view", "start_view_fields", "start_view_colors"]
+	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_crater", "start_view_fields", "start_view_grass", "start_view_colors"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -4737,10 +4737,14 @@ func _surf_cave_entrances() -> void:
 			for x in range(maxi(0, village_cell.x - int(hill_r) - 2), mini(MAP_W, village_cell.x + int(hill_r) + 3)):
 				if _on_hill(Vector2i(x, y)):
 					no[y * MAP_W + x] |= 2
-	if valley.z > 0.0:   # у места, где просыпается герой, простор: горы с пещерой там нет
-		for y in range(maxi(0, int(valley.y) - 60), mini(MAP_H, int(valley.y) + 61)):
-			for x in range(maxi(0, int(valley.x) - 60), mini(MAP_W, int(valley.x) + 61)):
-				no[y * MAP_W + x] = 3
+	if valley.z > 0.0:   # у места, где просыпается герой, простор: горы с пещерой там нет. И двор замка на склоне свободен
+		var court: Vector2 = call("_valley_keep")
+		for o: Vector3 in [Vector3(valley.x, valley.y, 60.0), Vector3(court.x, court.y, 44.0)]:
+			if o.x == INF:
+				continue
+			for y in range(maxi(0, int(o.y - o.z)), mini(MAP_H, int(o.y + o.z) + 1)):
+				for x in range(maxi(0, int(o.x - o.z)), mini(MAP_W, int(o.x + o.z) + 1)):
+					no[y * MAP_W + x] = 3
 	var fh := floor_h
 	var wide := MAP_W
 	var vcf := Vector2(village_cell)
@@ -6042,6 +6046,13 @@ func _tale_far() -> float:
 
 # достаточно ли клетка далеко от деревни; d — метры из _home_far
 func _home_ok(c: Vector2i, d: float) -> bool:
+	return not _valley_floor(c) and _far_ok(c, d)
+
+# чистый луг вокруг места, где просыпается герой (07f6b_valley.gd)
+func _valley_floor(_c: Vector2i) -> bool:
+	return false
+
+func _far_ok(c: Vector2i, d: float) -> bool:
 	return d <= 0.0 or Vector2(c - village_cell).length() * CELL >= d
 
 # что лежит на прямой между клетками: {n — всего преград, cliffs, water, climbs, woods, captured}. Подряд идущее — одна преграда

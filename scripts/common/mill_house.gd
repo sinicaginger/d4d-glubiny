@@ -157,8 +157,8 @@ static func blades(d: MillDef, mat: Material) -> ArrayMesh:
 			for j in range(1, int(wide / VOX) + 1):
 				var q := u * r + s * (0.1 + float(j) * VOX)
 				var edge := j == int(wide / VOX)
-				var bar := i % 6 == 5
-				g.put(q - Vector3(0, 0, VOX), 5 if absi(hash(Vector3i(k, i / 5, j / 3))) % 9 == 0 else (4 if i % 12 >= 10 else 3), true)
+				var bar := i % 16 == 15
+				g.put(q - Vector3(0, 0, VOX), 5 if absf(r / WING - 0.72) < 0.07 else (4 if i % 12 >= 10 else 3), true)
 				if edge or bar:
 					g.put(q, 1 if edge else 2, true)
 	g.blob(Vector3.ZERO, Vector3(0.42, 0.42, 0.42), 2, true)

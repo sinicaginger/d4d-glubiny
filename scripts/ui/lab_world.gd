@@ -85,7 +85,7 @@ const SWITCHES := [
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"],
 	["Сказка вокруг деревни, м", W, "tale_home"],
 	["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Сказочный рельеф: поляны, высокие горы, крупные холмы", W, "fable"], ["Горы на горизонте", W, "horizon"], ["Скалы и горы из кубиков (верх с травой — гладкий)", GROUND, "rock_voxels"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
-	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Большое поле у старта: в скольких новых мирах (1 — в каждом)", W, "start_field"], ["Земля вокруг старта в новых мирах: огромный кратер, возвышение или обычная", W, "start_view"],
+	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Большое поле у старта: в скольких новых мирах (1 — в каждом)", W, "start_field"], ["Герой просыпается на дне огромного кратера, в новых мирах (без галочки земля обычная)", W, "start_crater"],
 	["Дороги"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
 	["Мостки на тропах", W, "foot_bridges"], ["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"], ["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"],
 	["Экран"], ["Кнопка «Сохранить» на паузе", GC, "save_button"], ["«Продолжить» возвращает на то же место (без галочки — в деревню)", GC, "save_place"], ["Главное меню: «Редактор уровней»", GC, "menu_editor"], ["Главное меню: «Как играть»", GC, "menu_help"], ["Главное меню: «Кредитс»", GC, "menu_credits"], ["Колесо действий: держать C", WHEEL, "enabled"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Полоска здоровья вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, погода, биом и место наверху", GC, "place_on"], ["Погода в строке наверху", GC, "place_weather"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
@@ -148,7 +148,7 @@ const BUILD_PROPS := {
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
-const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size", "from_start", "start_view", "start_view_high", "start_view_wide", "start_view_home"]
+const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size", "from_start", "start_crater", "start_view_high", "start_view_wide", "start_view_home"]
 # уже начатое идёт по-старому, новое — по-новому
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]

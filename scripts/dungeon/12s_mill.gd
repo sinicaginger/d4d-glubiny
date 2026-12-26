@@ -57,12 +57,13 @@ func _mill_pick(c: Vector2i) -> void:
 	var hero := Vector2(a.x, a.z)
 	var best := {}
 	var bs := -INF
-	for far: float in [1.0, 0.85, 1.18]:
+	for tier: Vector2 in [Vector2(1.0, 1.6), Vector2(0.85, 1.6), Vector2(1.18, 1.6), Vector2(0.75, 2.6), Vector2(1.0, 3.6)]:   # во сколько раз дальше и какой уклон терпим: в тесном мире склон начинается раньше
+		var far := tier.x
 		for k in 24:
 			var ang := (float(k / 2) * 0.12 + 0.3) * (1.0 if k % 2 == 0 else -1.0)
 			var v := look.rotated(ang)
 			var m := hero + v * _mill_def().away * far
-			if m.distance_to(Geometry2D.get_closest_point_to_segment(m, hero, home)) < 11.0 or not _mill_fits(m, 5.0, 1.6):
+			if m.distance_to(Geometry2D.get_closest_point_to_segment(m, hero, home)) < 11.0 or not _mill_fits(m, 5.0, tier.y):
 				continue
 			var out := v.rotated(0.2 * signf(ang))                # поле — за мельницей, чуть дальше от взгляда: его видно через её плечо
 			var rye := hero + out * (_mill_def().away * far + 21.0)

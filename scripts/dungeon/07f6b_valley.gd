@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/07f6_fable.gd"
-# ГЛУБИНЫ · НАДМИР · ДОЛИНА У СТАРТА: герой просыпается на дне широкой мягкой чаши, земля вокруг поднимается, и на склонах
-# и гребнях видно, куда идти. Или наоборот: на возвышении, и видно вдаль. Настройки — config/world.tres → «Начало игры» (start_view).
+# ГЛУБИНЫ · НАДМИР · КРАТЕР У СТАРТА: герой просыпается на дне огромной мягкой чаши, земля вокруг поднимается, и на склонах
+# и гребнях видно, куда идти. Настройки — config/world.tres → «Начало игры» (start_crater, start_view_…).
 # Решается, когда мир создаётся (Game.new_world), поэтому в старых мирах земля прежняя. Своё зерно, не gen_rng.
 
 const VAL_FLOOR := 26.0      # ровное дно, м от середины. Все расстояния — для мира в 2 км, в меньшем мире кратер меньше целиком
@@ -8,15 +8,13 @@ const VAL_BEND := 112.0      # здесь склон набирает полну
 const VAL_RIM := 385.0       # гребень
 const VAL_BACK := Vector2(430.0, 850.0)   # за гребнем земля плавно сходит к обычной
 const VAL_OPEN := Vector2(400.0, 520.0)   # до сих пор земля целиком своя, дальше — всё больше обычная
-const HIGH_SIDE := Vector2(18.0, 200.0)   # возвышение: где начинается и кончается спуск
-const HIGH_UP := 0.22        # и на сколько оно ниже гребней кратера
 const VAL_SIGHT := 0.8       # на сколько радиан от взгляда героя ещё хорошо видно
 
 var _val_wood: FastNoiseLite
 
 func _valley_pick(look: Callable) -> void:
 	var wd := _wdef()
-	if wd.start_view_now <= 0 or hill_r > 0.0:
+	if not wd.crater_now or hill_r > 0.0:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("valley") + int(surf_loc.get("seed", 1))
@@ -45,18 +43,47 @@ func _valley_near(c: Vector2, r: float) -> bool:
 func _valley_home_far() -> float:
 	return _wdef().start_view_home * lerpf(clampf(float(MAP_W) / 1024.0, 0.35, 1.0), 1.0, 0.4)
 
+## кратер этого мира: mid — клетка середины, rim — сколько метров от неё до гребня. Пусто — кратера нет
+func _crater() -> Dictionary:
+	return {"mid": Vector2i(int(valley.x), int(valley.y)), "rim": VAL_RIM * valley.z} if valley.z > 0.0 else {}
+
+## свободное ровное место 5×5 м на гребне в сторону dir: клетка, или (-1, -1). Звать, когда надмир уже построен
+func _crater_rim(dir: Vector2) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	if valley.z <= 0.0:
+		return best
+	var bs := -INF
+	for k in range(-6, 7):
+		var v := dir.normalized().rotated(float(k) * 0.03)
+		for r in range(int(340.0 * valley.z / CELL), int(395.0 * valley.z / CELL)):   # дальше гребень уже закруглён вниз
+			var c := Vector2i((Vector2(valley.x, valley.y) + v * float(r)).round())
+			if not _inb(c.x - 2, c.y - 2) or not _inb(c.x + 2, c.y + 2):
+				continue
+			var lo := INF
+			var hi := -INF
+			var free := true
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					var q := c + Vector2i(x, y)
+					free = free and _walk(q) and _reach(q) and pool_map[_idx(q.x, q.y)] == 0 and not surf_props.has(q)
+					lo = minf(lo, _fh(q))
+					hi = maxf(hi, _fh(q))
+			var s := _fh(c) - (hi - lo) * 3.0 - absf(float(k)) * 0.4
+			if free and s > bs:
+				bs = s
+				best = c
+	return best
+
 # где на склоне стоит замок: чуть в стороне от деревни и выше неё. INF — в этом мире кратера нет или он мал
 func _valley_keep() -> Vector2:
-	if valley.z < 0.7 or _wdef().start_view_now != 1:
+	if valley.z < 0.7 or not _wdef().crater_now:
 		return Vector2.INF
 	var c := Vector2(valley.x, valley.y)
 	var side := 1.0 if absi(hash([int(surf_loc.get("seed", 1)), "замок"])) % 2 == 0 else -1.0
 	return (c + (Vector2(village_cell) - c).normalized().rotated(0.36 * side) * 268.0 * valley.z / CELL).round()
 
 # своя высота земли в d (м, для мира в 2 км) от середины; swell — крупные складки, −1..1; k — какая сторона, −1..1: гребень не ровный, как край миски
-static func _valley_lift(high: bool, up: float, d: float, swell: float, k: float) -> float:
-	if high:
-		return up * HIGH_UP * (1.0 - smoothstep(HIGH_SIDE.x, HIGH_SIDE.y, d)) + swell * 5.0 * smoothstep(60.0, 170.0, d)
+static func _valley_lift(up: float, d: float, swell: float, k: float) -> float:
 	# дно, плавный изгиб, ровный склон и скруглённый гребень
 	var bend := VAL_BEND - VAL_FLOOR
 	var t := clampf(d - VAL_FLOOR, 0.0, bend)
@@ -77,16 +104,15 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var s := valley.z
 	var y0 := _glade_y[0]
 	var up := wd.start_view_high * s / wd.start_view_wide
-	var high := wd.start_view_now == 2
 	var vm := (Vector2(village_cell) - c) * CELL
 	# деревня стоит на ровной площадке на склоне
-	valley_home = y0 + _valley_lift(high, up, vm.length() / s, swell.get_noise_2d(vm.x, vm.y), 0.0)
-	var pads: Array = [[vm, float(wd.village_radius) * CELL + 8.0, valley_home]]
+	valley_home = y0 + _valley_lift(up, vm.length() / s, swell.get_noise_2d(vm.x, vm.y), 0.0)
+	var pads: Array = [[vm, float(wd.village_radius) * CELL + 8.0, valley_home, 2.0, 5.0]]
 	var kp := _valley_keep()
 	if kp != Vector2.INF:   # и замок на склоне, чтобы его сразу было видно
 		var km := (kp - c) * CELL
-		pads.append([km, 44.0, y0 + _valley_lift(high, up, km.length() / s, swell.get_noise_2d(km.x, km.y), 0.0)])
-	var far := (VAL_BACK.y if not high else VAL_OPEN.y) * s / CELL
+		pads.push_front([km, 40.0, y0 + _valley_lift(up, km.length() / s, swell.get_noise_2d(km.x, km.y), 0.0), 1.4, 4.6])
+	var far := VAL_BACK.y * s / CELL
 	for y in range(maxi(0, int(c.y - far)), mini(MAP_H, int(c.y + far) + 1)):
 		if y % 32 == 0:
 			Loading.tick()
@@ -100,17 +126,16 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 			# гребни пониже там, где деревня: за ней видно дальше
 			var side := turn.get_noise_2dv(p.normalized() * 130.0) * 1.6
 			side = lerpf(side, 0.0, smoothstep(90.0, 30.0, p.distance_to(vm)))
-			var lift := _valley_lift(high, up, d, swell.get_noise_2d(p.x, p.y), clampf(side, -1.0, 1.0))
+			var lift := _valley_lift(up, d, swell.get_noise_2d(p.x, p.y), clampf(side, -1.0, 1.0))
 			var own := (1.0 - smoothstep(VAL_OPEN.x, VAL_OPEN.y, d)) * land
 			var y1 := y0 + lift + roll.get_noise_2d(p.x, p.y) * 0.7
 			for q: Array in pads:   # ровная площадка врезана в склон и сходится с ним не круче самого склона
 				var far_q := p.distance_to(q[0])
 				var a: float = q[1]
-				if far_q < a * 5.0:
-					y1 = lerpf(q[2], y1, 1.0 - a / maxf(far_q, a) * (1.0 - smoothstep(a * 2.0, a * 5.0, far_q)))
+				if far_q < a * float(q[4]):
+					y1 = lerpf(q[2], y1, 1.0 - a / maxf(far_q, a) * (1.0 - smoothstep(a * float(q[3]), a * float(q[4]), far_q)))
 			var old := floor_h[i]
-			if not high:
-				old += lift * (1.0 - smoothstep(VAL_BACK.x, VAL_BACK.y, d)) * land
+			old += lift * (1.0 - smoothstep(VAL_BACK.x, VAL_BACK.y, d)) * land
 			floor_h[i] = lerpf(old, y1, own)
 			rock[i] = 0.0 if own > 0.25 else rock[i] * (1.0 - own)
 			glade_k[i] = maxi(glade_k[i], int(255.0 * land * (1.0 - smoothstep(330.0, 420.0, d))))
@@ -178,13 +203,22 @@ func _valley_sight(at: Vector2i) -> float:
 # ───── ПРОСТОР ─────
 # На дне деревьев и камней нет совсем, на склонах — редкие одиночки, а между героем и деревней ничего не заслоняет вид
 
+# вокруг места, где просыпается герой, — чистый луг: ни руин, ни чужих построек, ни находок
+func _valley_floor(c: Vector2i) -> bool:
+	return valley.z > 0.0 and (Vector2(c.x - valley.x, c.y - valley.y).length() * CELL < 85.0 or _valley_court(c))
+
+# двор замка на склоне: место для него держим свободным
+func _valley_court(c: Vector2i) -> bool:
+	var k := _valley_keep()
+	return k != Vector2.INF and k.distance_to(Vector2(c)) * CELL < 74.0
+
 func _valley_empty(c: Vector2i, left: float) -> bool:
 	var v := Vector2(c.x - valley.x, c.y - valley.y)
 	var m := v.length() * CELL
 	var d := m / valley.z
 	if d > 440.0:
 		return false
-	if m < 75.0:
+	if m < 75.0 or _valley_court(c):
 		return true
 	var home := Vector2(village_cell.x - valley.x, village_cell.y - valley.y)
 	if absf(v.angle_to(home)) < 0.25 and m < home.length() * CELL + 40.0:
@@ -199,7 +233,7 @@ func _valley_empty(c: Vector2i, left: float) -> bool:
 # В кратере видно от края до края: обычная дымка съела бы дальний склон
 
 func _valley_air(e: Environment) -> void:
-	if valley.z <= 0.0 or _wdef().start_view_now != 1 or cam == null:
+	if valley.z <= 0.0 or not _wdef().crater_now or cam == null:
 		return
 	var at := Vector2(cam.global_position.x, cam.global_position.z) / CELL
 	var k := 1.0 - smoothstep(VAL_RIM, VAL_RIM + 120.0, at.distance_to(Vector2(valley.x, valley.y)) * CELL / valley.z)
@@ -218,10 +252,11 @@ const FIELD_CELL := 62.0     # сторона поля в среднем, м
 
 func _valley_fields() -> void:
 	var wd := _wdef()
-	var on := valley.z > 0.0 and wd.start_view_now == 1 and wd.start_view_fields > 0.0 and not wd.start_view_colors.is_empty()
+	var on := valley.z > 0.0 and wd.crater_now and wd.start_view_fields > 0.0 and not wd.start_view_colors.is_empty()
 	var side := 2.0 * VAL_RIM * 1.15 * maxf(valley.z, 0.1)
 	var mid := Vector2(valley.x, valley.y) * CELL
 	_sg_both("fields", Vector4(mid.x - side * 0.5, mid.y - side * 0.5, side, wd.start_view_fields if on else 0.0))
+	_sg_both("far_grass", wd.start_view_grass if valley.z > 0.0 else 0.0)
 	if not on:
 		return
 	var cols := wd.start_view_colors
@@ -262,7 +297,7 @@ func _sg_both(_key: String, _v: Variant) -> void:
 
 # облака и снег — выше гребней
 func _valley_over() -> float:
-	return _glade_y[0] + _wdef().start_view_high * valley.z / _wdef().start_view_wide * 1.17 if valley.z > 0.0 and _wdef().start_view_now == 1 else -INF
+	return _glade_y[0] + _wdef().start_view_high * valley.z / _wdef().start_view_wide * 1.17 if valley.z > 0.0 and _wdef().crater_now else -INF
 
 func _valley_tidy(c: Vector2i) -> bool:
 	return _valley_empty(c, 0.12)

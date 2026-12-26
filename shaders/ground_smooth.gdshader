@@ -46,6 +46,9 @@ uniform float wet = 0.28;
 uniform float gloss = 0.05;
 uniform float ground_dark = 0.32;   // под травинками земля темнее
 uniform float blade_far = 56.0;
+uniform float far_grass = 0.0;      // трава вдалеке, где травинок уже нет (world.tres → start_view_grass)
+uniform float wind_speed = 1.3;     // ветер — тот же, что у травинок
+uniform vec2 wind_dir = vec2(0.82, 0.57);
 // песок: рябь, искры, отлив (ground.tres → «Песок: рябь и блеск»)
 uniform float ripples = 1.0;
 uniform float ripple_size = 0.32;
@@ -186,6 +189,67 @@ vec3 sand_waves(vec2 p, vec2 dx, vec2 dy) {
 	return r;
 }
 
+vec2 tuft_hash(vec2 c) {
+	vec3 q = fract(c.xyx * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+// нарисованные кустики травы: стоят на своих местах в мире, но всегда повёрнуты к камере, как настоящие издали.
+// rt — вправо от взгляда, up — вверх по экрану (на земле), size — шаг, м. x — светлота, y — есть ли травинка, z — цветок
+vec3 far_tufts(vec2 p, float size, vec2 rt, vec2 up, float lean) {
+	vec3 r = vec3(0.0);
+	float front = 1e9;
+	vec2 c = floor(p / size);
+	for (int k = 0; k < 9; k++) {
+		vec2 id = c + vec2(float(k % 3 - 1), float(k / 3 - 1));
+		vec2 h = tuft_hash(id);
+		vec2 q = p / size - id - 0.5 - (h - 0.5) * 0.9;
+		float y = dot(q, up) / (0.7 + 0.5 * h.y);
+		if (y < 0.0 || y > 1.0) {
+			continue;
+		}
+		float x = dot(q, rt) - lean * y * y * 0.45;
+		float blade = clamp(round(x / (0.34 * y + 0.02)), -1.0, 1.0);
+		float s = 1.0 - smoothstep(0.0, 0.2, abs(x - blade * 0.34 * y) - 0.1 * (1.0 - y));
+		float at = dot(id + h, up);
+		if (s > 0.3 && at < front) {   // ближний кустик закрывает дальний
+			front = at;
+			r = vec3(y + (h.x - 0.5) * 0.35, s, step(0.94, h.x) * step(0.7, y) * step(abs(blade), 0.5));
+		}
+	}
+	return r;
+}
+
+vec3 far_meadow(vec3 col, vec2 p, vec3 n, vec3 cam) {
+	vec3 eye = cam - wp;
+	float d = length(eye);
+	float k = far_grass * smoothstep(blade_far * 0.55, blade_far * 1.05, d) * smoothstep(0.75, 0.88, n.y);
+	if (k < 0.01) {
+		return col;
+	}
+	vec2 fw = -normalize(eye.xz + vec2(1e-5));
+	vec2 rt = vec2(-fw.y, fw.x);
+	vec2 up = fw * clamp(dot(n, eye) / (d * n.y), 0.3, 1.0);   // склон лежит под углом: кустик вытянут вдоль него
+	// порыв ветра: широкие светлые волны
+	float tm = TIME * wind_speed;
+	float gust = texture(noise_t, p / 190.0 - wind_dir * tm * 0.012).r * 0.6 + texture(noise_t, p.yx / 83.0 - wind_dir.yx * tm * 0.03).r * 0.4;
+	gust = smoothstep(0.42, 0.68, gust);
+	float lean = (gust - 0.3) * 1.3 * sign(dot(wind_dir, rt));
+	// чем дальше, тем крупнее кустики: на экране они одинаковые. Между размерами — плавная смена
+	float l = log2(d * 0.017);
+	float f = smoothstep(0.35, 0.65, fract(l));
+	vec3 a = f < 1.0 ? far_tufts(p, exp2(floor(l)), rt, up, lean) : vec3(0.0);
+	vec3 b = f > 0.0 ? far_tufts(p + 37.0, exp2(floor(l) + 1.0), rt, up, lean) : vec3(0.0);
+	float shade = mix((a.x - 0.35) * a.y, (b.x - 0.35) * b.y, f);
+	float bare = 1.0 - mix(a.y, b.y, f);
+	float bloom = mix(a.z * a.y, b.z * b.y, f) * (1.0 - smoothstep(120.0, 260.0, d));
+	vec3 c = col * (1.0 + shade * 1.0 - bare * 0.28 + (gust - 0.35) * 0.26);
+	c = mix(c, c * vec3(1.12, 1.06, 0.8), clamp(shade, 0.0, 1.0));   // кончики теплее
+	c = mix(c, vec3(0.93, 0.92, 0.82), bloom * 0.7);
+	return mix(col, c, k);
+}
+
 vec3 road_layer(int k, vec2 p, vec2 dx, vec2 dy, out vec3 bump) {
 	float size = road_rut_par[k].w;
 	vec4 lay = road_lay[k];
@@ -315,6 +379,9 @@ void fragment() {
 			}
 			float under = ground_dark * smoothstep(0.1, 0.6, ba.a);
 			g *= 1.0 - under * (1.0 - smoothstep(0.0, blade_far, distance(CAMERA_POSITION_WORLD.xz, p)));
+			if (far_grass > 0.0) {
+				g = mix(g, far_meadow(g, p, n, CAMERA_POSITION_WORLD), smoothstep(0.15, 0.5, ba.a) * (1.0 - shore.a));
+			}
 		}
 		if (sand > 0.01) {
 			vec2 sp = lay_at(p, sand_lay, sand_stretch) / sand_size;

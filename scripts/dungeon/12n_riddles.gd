@@ -111,7 +111,7 @@ func _riddle_spots(d: FindDef, c: Vector2i) -> Array[Vector2i]:
 	return _find_ring(d, c)
 
 func _riddle_fits(c: Vector2i, d: FindDef) -> bool:
-	if c.x < 10 or c.y < 10 or c.x > MAP_W - 11 or c.y > MAP_H - 11 or not _reach(c) or not _surf_free3(c, 0.9):
+	if c.x < 10 or c.y < 10 or c.x > MAP_W - 11 or c.y > MAP_H - 11 or not _reach(c) or _valley_floor(c) or not _surf_free3(c, 0.9):
 		return false
 	var t := _journey_t(c)
 	if t < d.from or t > d.to or _highway_dist(c) * CELL < _wdef().highway_quiet or (dry_map.size() == MAP_W * MAP_H and not _dry_ok(c)):
