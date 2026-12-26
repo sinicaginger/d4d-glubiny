@@ -64,6 +64,7 @@ const SWITCHES := [
 	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"],
 	["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
 	["Готовка у костра", "res://config/craft.tres", "cook_on"], ["Поделки у костра", "res://config/craft.tres", "craft_on"], ["Ковка у кузнеца из своей руды", "res://config/craft.tres", "smith_on"], ["Ягоды, грибы, травы и руда растут", "res://config/craft.tres", "wild_food"],
+	["Хлам с дороги: биты, трубы, поделки из мусора, кола (без галочки — одни мечи и травы)", "res://config/craft.tres", "junk_on"], ["Биты и трубы рядом с мечами: 0 — только сделать, 1 — наравне", "res://config/craft.tres", "junk_weapons"],
 	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
 	["Герой"], ["Скиллы: клавиши, значки, дерево (изученное не пропадёт)", "res://config/progress.tres", "skills_on"],
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
@@ -399,6 +400,8 @@ func fill() -> void:
 				_msg.text = no if no != "" else "Началось. Закрой пульт: это впереди."))
 		_fill_file(_file, "")
 	else:
+		if t[1] == "res://config/craft.tres":
+			_rows.add_child(ui._button("Дать хлам для пробы: банки, доски, гвозди, трубы, кола", func() -> void: _msg.text = g._junk_trial()))
 		_fill_file(t[1], t[2])
 	count()
 

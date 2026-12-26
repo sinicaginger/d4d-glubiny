@@ -620,6 +620,192 @@ def _():
         m.box(x0, -1, z, x1, 0, z, "#fff6e4" if z > -3 else "R")
     return m
 
+# ───── ХЛАМ С ДОРОГИ: оружие, мусор, еда ─────
+WD, WD2, WD3 = "#c08a52", "#a87442", "#dba86c"
+def bat(m, daisy=False, tape="#2f63a8"):
+    for z in range(0, 27):
+        r = 2.0 if z < 1 else 1.1 if z < 9 else 1.1 + (z - 9) * .12 if z < 19 else 2.3 if z < 25 else 1.7
+        for x in range(-4, 5):
+            for y in range(-4, 5):
+                if x * x + y * y <= r * r + .3:
+                    c = WD3 if x < -1 else WD2 if (x + z // 7) % 3 == 1 else WD
+                    if 1 <= z < 8:
+                        c = tape if (z + x) % 3 else "#4b86cc"
+                    m.put(x, y, z, c)
+    return m
+def daisy(m, x, y, z):
+    for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        m.put(x + a, y, z + b, "#ffffff")
+    return m.put(x, y - 1, z, "#ffc933").put(x, y, z, "#ffc933").put(x + 2, y, z - 1, "#5aa845")
+@item("bita")
+def _(): return bat(M()).box(-1, -2, 20, 1, -2, 21, "#8d2f3a")
+@item("bita_s_gvozdyami")
+def _():
+    m = bat(M(), tape="#7a3d8c")
+    for i, z in enumerate((15, 17, 19, 21, 23)):
+        s = 1 if i % 2 else -1
+        m.box(min(s * 2, s * 4), 0, z, max(s * 2, s * 4), 0, z, "W").put(s * 4, 0, z, "B")
+        m.box(-s, -4, z, -s, -2, z, "W").put(-s, -4, z, "B")
+    m.box(0, 0, 27, 0, 0, 28, "W")
+    return daisy(m, 0, -2, 10)
+@item("truba")
+def _():
+    m = M()
+    for z in range(0, 27):
+        m.lathe([(z, 1.6, "B-" if z % 9 == 4 else "B")])
+        m.put(-1, -1, z, "W")
+    m.lathe([(z, 2.5, "#a3552a" if z in (21, 24) else "#7d3f22") for z in (21, 22, 23, 24)])
+    m.lathe([(z, 2.0, "#2f3036" if z % 2 else "#46474f") for z in range(1, 8)])
+    for p in [(1, -1, 14), (1, -1, 15), (0, -1, 11), (1, -1, 18)]:
+        m.put(*p, "#a3552a")
+    return m.box(0, 0, 25, 0, 0, 26, "#1b1520")
+@item("neonovaya_trubka")
+def _():
+    m = M()
+    for z in range(0, 11):
+        m.lathe([(z, 1.6, "#7f868f" if z % 4 else "#a3552a")])
+    for z in range(11, 25):
+        m.lathe([(z, 1.6, "O" if z % 5 else "O+")])
+        m.put(-1, -1, z, "L")
+    m.lathe([(11, 2.4, "#c9a14a"), (18, 2.0, "#c9a14a"), (25, 2.4, "#c9a14a"), (26, 1.2, "#c9a14a")])
+    for p in [(-4, 0, 14), (4, 0, 17), (-4, 0, 21), (4, 0, 23)]:
+        m.put(*p, "O+")
+    for i in range(12):   # провод обвивает рукоять
+        m.put(2 * math.cos(i * 1.1), 2 * math.sin(i * 1.1), i, "#d8463c")
+    return m
+@item("sign_shield")
+def _():
+    m = M()
+    for x in range(-9, 10):
+        for z in range(-9, 10):
+            r = math.hypot(x, z)
+            if r <= 9.3:
+                y = round(r * r * .03)
+                c = "#e8e4da" if abs(z) <= 1 and abs(x) <= 6 else "#c92f26" if r < 8.4 else "#eeeae0"
+                if (x, z) in ((5, 5), (6, 4), (-6, -5), (-5, -6), (4, -7)):
+                    c = "#8a5230"
+                m.box(x, y, z, x, y + 1, z, c).put(x, y + 1, z, "#8b9098")
+    return m.box(-1, 3, -4, 1, 4, 4, "#2f63a8")
+def can(m, c, c2, band, h=13):
+    m.lathe([(0, 3.4, "#b9bec8")] + [(z, 4.3, c2 if z % 5 == 0 else c) for z in range(1, h)] + [(h, 3.4, "#d5d9e0")])
+    m.box(-1, -1, h + 1, 1, 0, h + 1, "#9aa0ac")
+    m.box(-3, -3, 2, -3, -3, h - 2, "#ffffff")
+    for z in (h // 2, h // 2 + 1):
+        m.lathe([(z, 4.4, band)])
+    return m
+@item("kola")
+def _(): return can(M(), "#d3202a", "#b01822", "#ffe9b0")
+@item("apelsinovaya")
+def _(): return can(M(), "#f58a1f", "#dd7414", "#fff3cf")
+@item("persiki")
+def _():
+    m = M()
+    m.lathe([(0, 5.6, "#c3c8d0"), (1, 5.3, "#aeb4be")] + [(z, 5.4, "#f2d9a0") for z in range(2, 9)] + [(9, 5.6, "#c3c8d0"), (10, 4.8, "#e1e5ea")])
+    m.ell(0, -4.6, 5.4, 2.6, 1.4, 2.6, "#ff9a4a").put(-1, -6, 7, "#ffc890").put(1, -6, 8, "#5aa845").put(2, -6, 8, "#5aa845")
+    return m
+@item("shokoladka")
+def _():
+    m = M().box(-5, -1, 0, 5, 1, 9, "#5b2a72").box(-5, -2, 3, 5, -2, 6, "#ffd466").box(-3, -3, 4, 3, -3, 5, "#5b2a72")
+    m.box(-5, -1, 10, 5, 1, 10, "#ffd466").put(-4, -1, 11, "#ffd466").put(0, -1, 11, "#ffe9a8").put(4, -1, 11, "#ffd466")
+    for x in (-5, -1, 3):
+        for z in (11, 15):
+            m.box(x, 0, z, x + 2, 1, z + 2, "#6b3d24").put(x, 0, z + 2, "#8c5636")
+    return m.box(-4, 1, 11, 4, 1, 17, "#4a2917").box(3, 0, 15, 5, 1, 17, None)
+@item("oreshki")
+def _():
+    m = M()
+    for z in range(0, 14):
+        d = 2 if 3 < z < 11 else 1
+        m.box(-5, -d, z, 5, d, z, "#1f7a78" if z not in (0, 13) else "#d9dde2")
+    m.box(-4, -3, 5, 4, -3, 9, "#ffe2a0")
+    for x, z in ((-2, 7), (1, 6), (2, 8)):
+        m.ell(x, -4, z, 1.3, .9, 1.1, "#b9773a")
+    return m
+@item("18_goryachiy_shokolad")
+def _(): return steam(cup("#5a3018", "#e6d4f2", "#8a5ab0").ell(-1, -1, 6.4, 2, 2, .6, "#fff6ea"), 10)
+@item("19_kola_s_kornem")
+def _():
+    m = can(M(), "#8f1c2c", "#74131f", "#ffb04a", 11)
+    for p in [(-3, 0, 13), (0, 0, 15), (3, 0, 14), (-1, 0, 18)]:
+        m.put(*p, "#ffd98a")
+    return m.line((2, -1, 12), (6, -1, 17), "#c98a4a", 1)
+@item("01_banka")
+def _():
+    m = M()
+    for z in range(0, 12):
+        sq = 2.0 if 4 <= z <= 7 else 0.6 if z in (3, 8) else 0
+        for x in range(-5, 6):
+            for y in range(-5, 6):
+                if (x / (4.3 - sq)) ** 2 + (y / (4.3 + sq * .3)) ** 2 <= 1:
+                    m.put(x + (z - 5) // 3, y, z, "#c3c8d0" if z in (0, 11) else "#eee6d2" if z in (5, 6) else "#c4252b" if x > -2 else "#e04a48")
+    return m
+@item("02_butylka")
+def _():
+    m = M().lathe([(0, 3.4, "#8fc6d2")] + [(z, 4.2, "#b5e2ea" if z % 3 else "#93ccd8") for z in range(1, 12)] + [(12, 3.3, "#b5e2ea"), (13, 2.2, "#b5e2ea"), (14, 1.6, "#b5e2ea"), (15, 2, "#c4252b"), (16, 2, "#c4252b")])
+    return m.lathe([(z, 4.4, "#d8463c") for z in (5, 6, 7, 8)]).box(-3, -4, 2, -3, -3, 11, "#f2fdff")
+@item("03_paket")
+def _():
+    m = M()
+    for z, r in enumerate((4, 5.4, 6, 6, 5.4, 4.6, 3.4, 2, 1.4)):
+        m.ell(0, 0, z, r, r * .8, .6, "#dfe6ea" if z % 3 else "#c3ced6")
+    for s in (-1, 1):
+        m.box(s * 2, 0, 9, s * 2, 1, 10, "#eef3f6").box(s * 3, 0, 11, s * 4, 1, 12, "#dfe6ea")
+    return m.box(-2, -6, 2, 2, -4, 4, "#d8463c")
+@item("04_stakan")
+def _():
+    m = M().lathe([(z, 2.7 + z * .14, "#1f8583" if 3 <= z <= 6 else "#ece2cc") for z in range(0, 11)] + [(11, 4.8, "#f7f2e6"), (12, 3.8, "#f7f2e6")])
+    return m.box(1, 0, 13, 1, 0, 17, "#d8463c").box(2, 0, 17, 3, 0, 17, "#d8463c")
+@item("05_korobka")
+def _():
+    m = M().box(-6, -5, 0, 6, 5, 4, "#d9c49c").box(-5, -4, 1, 5, 4, 4, None).box(-5, -4, 1, 5, 4, 1, "#b99b6c")
+    m.box(-6, 5, 5, 6, 6, 12, "#e8d7b2").box(-3, 4, 7, 3, 4, 10, "#c4252b")
+    return m.ell(1, 0, 1.6, 2.6, 2, .8, "#c4452b")
+@item("06_puzyrek")
+def _():
+    m = M().lathe([(0, 3, "#a5834a"), (1, 3, "#c9a560")] + [(z, 2.6, "#ffb648" if z < 5 else "#d6eaf0") for z in range(2, 11)] + [(11, 3, "#c9a560"), (12, 3, "#a5834a"), (13, 1.2, "#c9a560")])
+    m.box(-1, -3, 3, -1, -2, 9, "#ffffff")
+    for p in [(5, 0, 5), (-5, 0, 8), (4, 0, 11)]:
+        m.put(*p, "#ffd98a")
+    return m
+@item("07_doska")
+def _():
+    m = M()
+    for i, (x, h) in enumerate(((-3, 15), (-2, 17), (-1, 16), (0, 19), (1, 17), (2, 14), (3, 16))):
+        m.box(x, 0, 0, x, 1, h, (WD, WD2, WD3, WD, WD2, WD, WD3)[i])
+    return m.box(-1, 0, 6, 0, 0, 7, "#7c5230").box(2, 0, 11, 2, 0, 11, "#7c5230").put(-2, -1, 3, "#8b9098").put(2, -1, 3, "#8b9098")
+@item("08_gvozdi")
+def _():
+    m = M()
+    for a, b, c in (((-5, 0, 0), (4, 0, 11), "#a9afba"), ((5, 2, 0), (-4, 2, 10), "#a3552a"), ((0, -2, 0), (1, -2, 13), "#c3c8d2")):
+        m.line(a, b, c).line((a[0] + 1, a[1], a[2]), (b[0] + 1, b[1], b[2]), c)
+        m.box(round(b[0]) - 1, b[1] - 1, b[2] + 1, round(b[0]) + 2, b[1] + 1, b[2] + 1, "#7f868f" if c != "#a3552a" else "#7d3f22")
+    return m
+@item("09_truba")
+def _():
+    m = M()
+    for x in range(-9, 10):
+        for y in range(-3, 4):
+            for z in range(-3, 4):
+                r = math.hypot(y, z)
+                R = 3.4 if x > 5 else 2.5
+                if r <= R:
+                    c = "#7d3f22" if x > 5 else "#a3552a" if (x * 7 + z * 3) % 11 < 3 else "#a9b2ba" if z > 1 else "#868f98"
+                    m.put(x, y, z, c)
+                if x in (-9, 9) and r <= 1.5:
+                    m.put(x, y, z, "#1b1520")
+    return m
+@item("10_izolenta")
+def _():
+    m = M()
+    for x in range(-7, 8):
+        for z in range(-7, 8):
+            r = math.hypot(x, z)
+            if 3 <= r <= 7.2:
+                m.box(x, -2, z, x, 2, z, "#d9bd8a" if r < 4.1 else "#2f63a8" if round(r) % 2 else "#4b86cc")
+    return m.box(3, -2, -7, 9, 2, -7, "#4b86cc")
+@item("11_znak")
+def _(): return ALL["sign_shield"]().box(-1, 2, -15, 0, 3, -9, "#8b9098")
+
 # ───── ЗЕЛЬЯ, ПРИПАСЫ ─────
 GL, GL2 = "#cfe0ec", "#a9c0d2"
 def bottle(m, prof, liquid, level, cork=True):

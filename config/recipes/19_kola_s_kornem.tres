@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кола с жгучим корнем"
+description = "Шипит, жжётся и подгоняет."
+junk = true
+need_1 = "kola"
+count_1 = 1
+need_2 = "root"
+count_2 = 1
+minutes = 4.0
+rest = 20.0
+stamina = 5.0
+speed = 0.12
+leaves = "01_banka"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LitterKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/litter_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Персики в банке"
+shape = 13
+colors = PackedColorArray(0.9, 0.72, 0.4, 1)
+color2 = Color(1, 0.6, 0.35, 1)
+often = 0.2
+gold = 0
+food = "persiki"
+glow = 0.7
