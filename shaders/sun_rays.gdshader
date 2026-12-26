@@ -13,6 +13,10 @@ uniform float streaks = 0.35;                 // полосы даже на чи
 uniform float seen = 1.0;                       // тает, когда солнце уходит за край экрана
 uniform float spokes = 192.0;
 
+uniform float wide = 0.0;                      // лучи шире и реже: на сколько радиан смешивать соседние направления
+uniform float halo = 0.0;                      // 1 — без лучей, ровное сияние вокруг солнца
+uniform float fade = 2.0;                      // как быстро слабеют к краю
+
 const int STEPS = 48;
 varying float glow;
 
@@ -63,7 +67,7 @@ void vertex() {
 		if (to > from) {
 			float r = mix(from, to, UV.y * UV.y * 0.6 + UV.y * 0.4);
 			// сколько света дошло: доля открытого неба вдоль луча, ближе к солнцу она важнее
-			float da = span / spokes * 0.55;
+			float da = span / spokes * 0.55 + wide * 0.5;
 			float len = min(to - from, spread * 1.6);
 			float sum = 0.0;
 			float all = 0.0;
@@ -78,9 +82,23 @@ void vertex() {
 				sum += w * (textureLod(depth_tex, uv, 0.0).r <= 0.0 ? 1.0 : 0.0);
 				all += w;
 			}
-			float fall = max(1.0 - r / reach, 0.0);
-			float line = mix(1.0, 0.35 + 1.3 * ring(a, 37.0, 1.0) * ring(a, 23.0, 7.0) * 1.6, streaks);
-			glow = sum / all * fall * fall * mix(1.0, line, smoothstep(0.02, 0.2, r));
+			float open = sum / all;
+			if (wide > 0.0) {
+				open = smoothstep(0.0, 1.0, open);
+			}
+			if (halo > 0.0) {
+				// насколько открыто само солнце: точки вокруг него
+				float seen_sun = 0.0;
+				for (int j = 0; j < 24; j++) {
+					vec2 q = s + vec2(cos(float(j) * 2.4), sin(float(j) * 2.4)) * sqrt(float(j) + 0.5) * 0.05;
+					vec2 uv = clamp(q / box * 0.5 + 0.5, vec2(0.002), vec2(0.998));
+					seen_sun += textureLod(depth_tex, uv, 0.0).r <= 0.0 ? 1.0 : 0.0;
+				}
+				open = mix(open, seen_sun / 24.0, halo);
+			}
+			float fall = pow(max(1.0 - r / reach, 0.0), fade);
+			float line = mix(1.0, wide > 0.0 ? 1.6 * ring(a, 17.0, 3.0) + 0.1 : 0.35 + 1.3 * ring(a, 37.0, 1.0) * ring(a, 23.0, 7.0) * 1.6, streaks);
+			glow = open * fall * mix(1.0, line, smoothstep(0.02, 0.2, r));
 			POSITION = vec4((s + dir * r) / box, 0.5, 1.0);
 		}
 	}
