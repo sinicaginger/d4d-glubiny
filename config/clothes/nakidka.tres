@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ClothDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cloth_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Накидка из тёплой шерсти"
+description = "Легче перины. Внутри будто кто-то большой спит и дышит."
+slot = "body"
+warm = 0.9
+armor = 2.0
+speed = 0.0
+price = 160
+tint = Color(0.62, 0.68, 0.82, 1)
+trim = Color(0.95, 0.97, 1, 1)
+in_shop = false
+loot = 0.0

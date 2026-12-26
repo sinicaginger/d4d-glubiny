@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2"]
+[ext_resource type="Resource" path="res://config/surface_biomes/snow.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+biomes = Array[ExtResource("2")]([ExtResource("3")])
+id = "tyulyunya"
+title = "Тюлюня"
+about = "Скатывается с горок на животе и сама же смеётся. Хрусталик на лбу загорается, если под снегом что-то спрятано."
+often = 3.5
+group = Vector2i(2, 4)
+place = 1
+time = 0
+temper = 1
+shy = 9.0
+nerve = 2.4
+walk = 1.2
+run = 6.5
+likes = Array[String](["snowberry", "meat"])
+hits = 2
+ring_time = 1.3
+ring_band = 0.17
+help = 5
+help_power = 0.6
+fight = 0.2
+fight_every = 2.6
+element = 2
+form = 9
+size = 0.95
+coat = Color(0.9, 0.93, 0.98, 1)
+stripe = Color(0.62, 0.7, 0.84, 1)
+belly = Color(1, 1, 1, 1)
+accent = Color(0.98, 0.68, 0.72, 1)
+nose = Color(0.2, 0.22, 0.32, 1)
+paws = Color(0.5, 0.6, 0.78, 1)
+glow = Color(0.55, 0.92, 1, 1)
+glow_power = 1.4
+rare_coat = Color(0.36, 0.42, 0.62, 1)
+rare_stripe = Color(0.24, 0.28, 0.46, 1)
+rare_accent = Color(0.75, 0.95, 1, 1)

@@ -198,7 +198,7 @@ func _wheel_cargo() -> Array[Dictionary]:
 	return out
 
 func _wheel_things() -> Array[Dictionary]:
-	var by := {"weapon": [], "umbrella": [], "rope": [], "hook": [], "glow": [], "bomb": [], "board": [], "food": []}
+	var by := {"weapon": [], "umbrella": [], "rope": [], "hook": [], "glow": [], "bomb": [], "board": [], "lantern": [], "food": []}
 	for i in inv.size():
 		var it: Dictionary = inv[i]
 		if it.is_empty():
@@ -215,8 +215,8 @@ func _wheel_things() -> Array[Dictionary]:
 				same[0]["now"] = same[0]["now"] or i == hot_sel
 				continue
 		var eat: bool = is_same(row, by["food"]) and _wheel().eat_now
-		row.append(_wheel_do("things", -1, _iname(it), _wheel_about(it), _item_icon(it), _wheel_eat.bind(it) if eat else _board_toggle if slot == "board" else _wheel_hand.bind(it),
-			int(it.get("count", 1)) if it.has("count") else 0, (i == hot_sel and not cleaner_out) or (slot == "board" and board_on)))
+		row.append(_wheel_do("things", -1, _iname(it), _wheel_about(it), _item_icon(it), _wheel_eat.bind(it) if eat else _board_toggle if slot == "board" else _lamp_toggle if slot == "lantern" else _wheel_hand.bind(it),
+			int(it.get("count", 1)) if it.has("count") else 0, (i == hot_sel and not cleaner_out) or (slot == "board" and board_on) or (slot == "lantern" and _lamp_lit())))
 	var out: Array[Dictionary] = []
 	var arms: Array = by["weapon"]
 	# в руке — всегда в колесе, даже если оружия больше, чем помещается
@@ -225,8 +225,8 @@ func _wheel_things() -> Array[Dictionary]:
 	if not held.is_empty() and not arms.has(held[0]):
 		arms[-1] = held[0]
 	out.append_array(arms)
-	for k: String in ["board", "umbrella", "rope", "hook", "glow", "bomb"]:
-		if (k == "umbrella" and not CFG.umbrella) or (k == "glow" and not _glow_def().enabled) or (k == "board" and not _board_def().enabled):
+	for k: String in ["board", "lantern", "umbrella", "rope", "hook", "glow", "bomb"]:
+		if (k == "umbrella" and not CFG.umbrella) or (k == "glow" and not _glow_def().enabled) or (k == "board" and not _board_def().enabled) or (k == "lantern" and not _lamp_def().enabled):
 			continue
 		out.append_array(by[k])
 	if _cleaner_has() and surface and not riding:
@@ -244,6 +244,7 @@ func _wheel_about(it: Dictionary) -> String:
 					return "Строить и убирать кубики"
 			return "Урон %s" % _num(float(it.get("dmg", 0.0)))
 		"umbrella": return "Держи F — раскроется"
+		"lantern": return "Погасить" if bool(it.get("lit", false)) else "Зажечь: греет и топит лёд"
 		"hook": return "Зажми левую кнопку, прицелься в камень, отпусти"
 		"rope": return "У обрыва или скалы, левая кнопка"
 		"glow", "bomb": return "Левая кнопка бросает"

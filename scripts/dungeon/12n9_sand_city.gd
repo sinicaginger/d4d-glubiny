@@ -35,18 +35,22 @@ func _surf_stations_build() -> void:
 
 # середина самого большого ровного и пустого куска пустыни
 func _sand_spot() -> Vector2i:
+	return _place_spot("desert", "sand_city", SAND_R)
+
+# то же для любой земли: биом, где в сохранении помнить место, радиус в метрах
+func _place_spot(land: String, key: String, rad: float) -> Vector2i:
 	var bi := -1
 	var bs := _surf_biomes()
 	for i in bs.size():
-		if bs[i].id == "desert":
+		if bs[i].id == land:
 			bi = i
 	if bi < 0:
 		return Vector2i(-1, -1)
-	# однажды поставленный город не переезжает, что бы ни появилось вокруг
-	var was: Array = sv.get("sand_city", [])
+	# однажды поставленное не переезжает, что бы ни появилось вокруг
+	var was: Array = sv.get(key, [])
 	if was.size() == 3 and int(was[2]) == MAP_W and surf_bmap[int(was[1]) * MAP_W + int(was[0])] == bi:
 		return Vector2i(int(was[0]), int(was[1]))
-	var r := int(SAND_R / CELL)
+	var r := int(rad / CELL)
 	var taken := []   # находки и прочая мелочь: лучше мимо, но можно и рядом
 	for m: Dictionary in surf_marks:
 		if not m.has("castle"):
@@ -205,6 +209,13 @@ func _sand_node(m: SandCityMesh, look: CastleDef, to: Node3D) -> void:
 # вход: сторона большого купола, где песок лежит ровнее всего; пол — чуть выше песка, перед ним пологий спуск
 func _sand_gate(d: SandCityDef, look: CastleDef, nd: Node3D) -> void:
 	var o: Vector3 = sand_city["o"]
+	var best := _gate_side(o, SandCityMesh.hall_r, _sand_mesh.tops)
+	var gn := _gate_node(best, o, nd, d.window_color)
+	_sand_node(SandCityMesh.gate(), look, gn)
+	sand_city["door"] = _gate_put(best, "sand_city", "sand", {"id": "sand_city", "name": d.title, "biome": "sand_city", "floors": d.floors, "tier": d.tier, "levels": [], "desc": ""}, d.on_map)
+
+# у круглой постройки с серединой o и радиусом round_at(высота) — сторона, где перед входом ровнее всего
+func _gate_side(o: Vector3, round_at: Callable, tops: Array[Vector4], open_view := false) -> Dictionary:
 	var home := _cc(village_cell) - o
 	var best := {}
 	var top := -INF
@@ -213,7 +224,7 @@ func _sand_gate(d: SandCityDef, look: CastleDef, nd: Node3D) -> void:
 		var fw := Vector3(cos(a), 0, sin(a))
 		var sd := Vector3(-fw.z, 0, fw.x)
 		var g := _surf_raw(o.x + fw.x * 20.0, o.z + fw.z * 20.0)
-		var r := SandCityMesh.hall_r(g - o.y) + SandCityMesh.GATE_IN + 0.6
+		var r := float(round_at.call(g - o.y)) + SandCityMesh.GATE_IN + 0.6
 		var hi := -INF
 		for z in range(-7, 1):
 			for x: float in [-1.8, 0.0, 1.8]:
@@ -231,42 +242,56 @@ func _sand_gate(d: SandCityDef, look: CastleDef, nd: Node3D) -> void:
 					s -= 3.0
 				if _in_water(Vector2i(floori(q.x / CELL), floori(q.z / CELL))):
 					s -= 6.0
-		for t in _sand_mesh.tops:   # башни прямо перед входом
+		for t in tops:   # башни прямо перед входом
 			var rel := Vector3(t.x, 0, t.z) - fw * (r + 6.0)
 			if rel.length() < t.w * 1.4 + 7.0 and o.y + t.y > y:
 				s -= 25.0
+		if open_view:   # не упираться в скалу и не висеть над обрывом, и чтобы сюда можно было дойти
+			var was := y
+			for z in range(8, 31, 2):
+				var q := o + fw * (r + z)
+				var h := _surf_raw(q.x, q.z)
+				var c := _cell_of(q)
+				s -= maxf(0.0, h - y - 1.5) * 1.5 + maxf(0.0, absf(h - was) - 1.6) * 3.0 + (4.0 if not _inb(c.x, c.y) or surf_reach[_idx(c.x, c.y)] == 0 else 0.0)
+				was = h
 		s += fw.dot(home.normalized()) * 4.0
 		if s > top:
 			top = s
-			best = {"fw": fw, "sd": sd, "r": r, "y": y}
-	var at: Vector3 = o + best["fw"] * float(best["r"])
-	at.y = best["y"]
+			best = {"fw": fw, "sd": sd, "r": r, "y": y, "score": s}
+	best["at"] = Vector3(o.x, 0, o.z) + (best["fw"] as Vector3) * float(best["r"]) + Vector3.UP * float(best["y"])
+	return best
+
+func _gate_node(best: Dictionary, o: Vector3, nd: Node3D, light: Color) -> Node3D:
 	var fw: Vector3 = best["fw"]
 	var gn := Node3D.new()
 	gn.name = "Gate"
-	gn.transform = Transform3D(Basis(Vector3.UP.cross(fw), Vector3.UP, fw), at - o)
+	gn.transform = Transform3D(Basis(Vector3.UP.cross(fw), Vector3.UP, fw), (best["at"] as Vector3) - o)
 	nd.add_child(gn)
-	_sand_node(SandCityMesh.gate(), look, gn)
 	var l := OmniLight3D.new()
 	l.position = Vector3(0, 3.6, -1.6)
-	l.light_color = d.window_color
+	l.light_color = light
 	l.light_energy = 2.2
 	l.omni_range = 9.0
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 45.0
 	l.distance_fade_length = 15.0
 	gn.add_child(l)
+	return gn
+
+# записать вход: он ведёт в loc_d; mark — метка, по которой его убирают при перестройке
+func _gate_put(best: Dictionary, id: String, mark: String, loc_d: Dictionary, on_map: bool) -> Dictionary:
+	var fw: Vector3 = best["fw"]
+	var at: Vector3 = best["at"]
 	var cell := _cell_of(at - fw * 1.5)
 	var front := _cell_of(at + fw * 7.5)
-	sand_city["door"] = {"cell": cell, "pos": at, "fw": fw, "score": top}
-	var loc_d := {"id": "sand_city", "name": d.title, "biome": "sand_city", "floors": d.floors, "tier": d.tier, "levels": [], "desc": ""}
 	var it := {"kind": "cave", "loc": loc_d, "cell": cell, "front": front}
-	surf_caves.append({"sand": true, "cell": cell, "front": front, "loc": "sand_city", "mouth": at, "fw": fw, "sd": best["sd"], "hw": SandCityMesh.GATE_ARCH, "it": it})
-	if d.on_map:
-		surf_marks.append({"sand": true, "cell": cell, "kind": "cave"})
+	surf_caves.append({mark: true, "cell": cell, "front": front, "loc": id, "mouth": at, "fw": fw, "sd": best["sd"], "hw": SandCityMesh.GATE_ARCH, "it": it})
+	if on_map:
+		surf_marks.append({mark: true, "cell": cell, "kind": "cave"})
 	for z in range(-7, 1):
 		for x in range(-3, 4):
 			nomob_cells[_cell_of(at + fw * z * 1.6 + (best["sd"] as Vector3) * x * 1.6)] = true
+	return {"cell": cell, "pos": at, "fw": fw, "score": best["score"]}
 
 # вышли из города — встать перед его воротами: при постройке мира вход ставится позже, чем выбирается место героя
 func _finish_floor() -> void:
@@ -276,14 +301,14 @@ func _finish_floor() -> void:
 				start_cell = cv["front"]
 	super()
 	if not surface and String(loc.get("id", "")) == "sand_city":
-		_sand_halls()
+		_sand_halls(_sand_def().shape_seed, Color(0.9, 0.72, 0.46))
 
 # ───── ЗАЛЫ ─────
 
 # в каждом зале висит стеклянная лампа, под стенами лежит нанесённый песок
-func _sand_halls() -> void:
+func _sand_halls(seed_: int, dust: Color) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([_sand_def().shape_seed, run_floor])
+	rng.seed = hash([seed_, run_floor])
 	var heap: Array[Transform3D] = []
 	var n := 0
 	for f: Dictionary in feats:
@@ -308,7 +333,7 @@ func _sand_halls() -> void:
 	ball.radial_segments = 14
 	ball.rings = 6
 	var mt := StandardMaterial3D.new()
-	mt.albedo_color = Color(0.9, 0.72, 0.46)
+	mt.albedo_color = dust
 	mt.roughness = 1.0
 	ball.material = mt
 	var mm := MultiMesh.new()

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Накидка из тёплой шерсти"
+description = "Сшить клоки изнанкой внутрь, и мороз останется снаружи."
+where = 1
+known = false
+hint = "На снегу лежит клок шерсти, а снег под ним растаял."
+need_1 = "warmwool"
+count_1 = 5
+gives = 6
+item = "nakidka"
+amount = 1
