@@ -1029,15 +1029,22 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 
 # подлатать посылку: рецепт «Починить посылку» (12m2_craft.gd). true — было что чинить
 func _cargo_mend(pct: float) -> bool:
-	if cargo.is_empty() or float(cargo["hp"]) >= 99.5:
+	var worst := {}   # чинят самую помятую
+	for c: Dictionary in _cargos():
+		if worst.is_empty() or float(c["hp"]) < float(worst["hp"]):
+			worst = c
+	if worst.is_empty() or float(worst["hp"]) >= 99.5:
 		return false
-	cargo["hp"] = minf(100.0, float(cargo["hp"]) + pct)
+	worst["hp"] = minf(100.0, float(worst["hp"]) + pct)
 	_quest_hud()
 	return true
 
 # целость самой помятой посылки на спине, %; −1 — ничего не несёшь
 func _cargo_worst() -> float:
-	return float(cargo["hp"]) if not cargo.is_empty() else -1.0
+	var out := -1.0
+	for c: Dictionary in _cargos():
+		out = float(c["hp"]) if out < 0.0 else minf(out, float(c["hp"]))
+	return out
 
 # bump — от удара (важна хрупкость), иначе вода, жара, мороз
 func _cargo_harm(pct: float, bump: bool) -> void:
