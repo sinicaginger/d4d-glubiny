@@ -285,8 +285,11 @@ func _glade_put(c: Vector2i, def: GladeDef, rng: RandomNumberGenerator) -> void:
 		var kind: String = mobs[(k0 + i) % mobs.size()]   # по кругу: рядом всегда кто-то другой
 		var elite := rng.randf() < def.elite
 		var ms: Array = []
+		var most := (Game.enemy_defs[kind] as EnemyDef).field_max
 		for m in rng.randi_range(mini(def.group_size.x, def.group_size.y), maxi(def.group_size.x, def.group_size.y)):
 			var q := p + Vector3(rng.randf_range(-2.4, 2.4), 0, rng.randf_range(-2.4, 2.4))
+			if most > 0 and m >= most:
+				break
 			ms.append([q if _find_free(_cell_of(q)) else p, kind, elite and m == 0, 1.0])
 		_glade_pack(g, ms, p, false)
 

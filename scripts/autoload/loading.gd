@@ -1,5 +1,5 @@
 extends CanvasLayer
-# ЭКРАН ЗАГРУЗКИ (автозагрузка «Loading»): чёрный фон, справа внизу тонкая полоска и проценты над ней.
+# ЭКРАН ЗАГРУЗКИ (автозагрузка «Loading»): чёрный фон, справа внизу тонкая полоска, над ней — что сейчас делается и проценты.
 # Вид — game_config «Интерфейс» → «Экран загрузки».
 # Мир собирается за один заход, кадры сами в это время не идут. Поэтому сборка по дороге зовёт step («начался такой-то этап»)
 # и tick («я ещё жива»), а экран рисует себя прямо оттуда (_draw_now) — полоска едет, и система не считает игру зависшей.
@@ -11,15 +11,15 @@ const SETTLE_MS := 2500    # дольше стольки не ждём, пока
 
 # доли этапов, пока на этом компьютере такой загрузки ещё не было (замер мира 1024, мс; важно только соотношение)
 const TIMES := {
-	"world": {"scene": 3400, "hero": 130, "land": 25700, "reach": 800, "relief": 250, "villages": 1150, "caves": 6900, "roads": 15300, "stations": 680,
+	"world": {"scene": 3400, "hero": 130, "land": 13200, "climate": 1900, "heights": 7000, "dunes": 5000, "reach": 800, "relief": 250, "villages": 1150, "caves": 6900, "roads": 15300, "stations": 680,
 		"captured": 1060, "trees": 1670, "rocks": 1400, "props": 290, "water": 200, "ground": 1500, "collision": 1360, "chunks": 130, "people": 1490,
 		"places": 2240, "signs": 60, "bosses": 30, "finds": 5300, "skyway": 610, "gather": 230, "stations2": 950, "cars": 4600, "end": 2800},
 	"back": {"land": 90, "reach": 900, "relief": 260, "villages": 1400, "caves": 3000, "roads": 70, "stations": 1500, "captured": 890, "trees": 2160,
 		"rocks": 1570, "props": 280, "water": 190, "ground": 1260, "collision": 1440, "chunks": 120, "people": 1500, "places": 2380, "signs": 70, "bosses": 50,
 		"finds": 5990, "skyway": 590, "gather": 260, "stations2": 1000, "cars": 2900, "end": 2380},
-	"menu": {"scene": 3000, "hero": 150, "land": 2040, "reach": 80, "relief": 120, "villages": 10, "trees": 800, "rocks": 720, "props": 290, "water": 90,
+	"menu": {"scene": 3000, "hero": 150, "land": 800, "climate": 160, "heights": 580, "dunes": 500, "reach": 80, "relief": 120, "villages": 10, "trees": 800, "rocks": 720, "props": 290, "water": 90,
 		"ground": 230, "collision": 150, "chunks": 80, "skyway": 280, "gather": 40, "end": 20},
-	"cave": {"map": 10, "rooms": 380, "walls": 10200, "collision": 130, "props": 210, "mobs": 130, "end": 20},
+	"cave": {"map": 10, "rooms": 380, "walls": 10200, "collision": 130, "inside": 210, "mobs": 130, "cave_end": 20},
 }
 
 var _on := false
@@ -29,6 +29,7 @@ var _kind := ""
 var _want := {}            # этап → сколько мс он обычно идёт
 var _was := {}             # этап → сколько шёл сейчас
 var _stage := ""
+var _text := ""            # подпись над полоской: game_config load_texts по имени этапа
 var _stage_t := 0
 var _shown := 0.0          # сколько нарисовано, 0…1: назад полоска не ходит
 var _alpha := 1.0
@@ -63,6 +64,7 @@ func begin(kind: String, vp: Viewport = null) -> void:
 		_alpha = 1.0
 		_was = {}
 		_stage = ""
+		_text = ""
 		_font = null
 		_frames = 0
 		set_process(true)
@@ -82,7 +84,12 @@ func step(stage: String) -> void:
 	_close_stage()
 	_stage = stage
 	_stage_t = Time.get_ticks_msec()
-	tick()
+	var t := String(Game.cfg.load_texts.get(stage, ""))
+	if t != "" and t != _text:
+		_text = t
+		_draw_now()   # сразу: внутри этапа до первого tick может пройти секунда
+	else:
+		tick()
 
 ## звать из долгих циклов сколько угодно часто: рисует не чаще DRAW_MS. Из фоновых потоков ничего не делает
 func tick() -> void:
@@ -229,15 +236,31 @@ func _paint() -> void:
 	var c := cfg.load_color
 	RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(w, cfg.load_thick)), Color(c, c.a * 0.22))
 	RenderingServer.canvas_item_add_rect(ci, Rect2(p, Vector2(w * _shown, cfg.load_thick)), c)
+	if _font == null:
+		_font = _make_font()
+	var right := p.x + w   # где кончается место для подписи
 	if cfg.load_percent:
-		if _font == null:
-			var fv := FontVariation.new()
-			fv.base_font = ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() != null and ThemeDB.get_project_theme().default_font != null else ThemeDB.fallback_font
-			# у Cormorant цифры по умолчанию разного роста и ширины: просим ровные, чтобы проценты не прыгали
-			var ts := TextServerManager.get_primary_interface()
-			fv.opentype_features = {ts.name_to_tag("lnum"): 1, ts.name_to_tag("tnum"): 1}
-			_font = fv
-		var y := p.y - 10.0 - _font.get_descent(cfg.load_font_size)
-		# вне _draw плотность экрана надо назвать самим, иначе на Retina цифры мыльные
-		_font.draw_string(ci, Vector2(p.x, y), "%d%%" % int(_shown * 100.0), HORIZONTAL_ALIGNMENT_RIGHT, w, cfg.load_font_size, c,
-			TextServer.JUSTIFICATION_NONE, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, get_viewport().get_oversampling())
+		var num := "%d%%" % int(_shown * 100.0)
+		right -= _font.get_string_size(num, HORIZONTAL_ALIGNMENT_LEFT, -1, cfg.load_font_size).x
+		_write(num, right, cfg.load_font_size, c)
+		right -= 14.0
+	if cfg.load_status and _text != "":
+		# подпись — от левого края полоски; длинная не налезает на проценты, а выступает влево
+		var long := _font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfg.load_status_size).x
+		_write(_text, minf(p.x, right - long), cfg.load_status_size, Color(c, c.a * 0.7))
+
+# строка над полоской, x — левый край
+func _write(text: String, x: float, px: int, c: Color) -> void:
+	var y := get_viewport().get_visible_rect().size.y - Game.cfg.load_margin.y - Game.cfg.load_thick - 10.0 - _font.get_descent(Game.cfg.load_font_size)
+	# вне _draw плотность экрана надо назвать самим, иначе на Retina буквы мыльные
+	_font.draw_string(_item, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c,
+		TextServer.JUSTIFICATION_NONE, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, get_viewport().get_oversampling())
+
+func _make_font() -> Font:
+	var th := ThemeDB.get_project_theme()
+	var fv := FontVariation.new()
+	fv.base_font = th.default_font if th != null and th.default_font != null else ThemeDB.fallback_font
+	# у Cormorant цифры по умолчанию разного роста и ширины: просим ровные, чтобы проценты не прыгали
+	var ts := TextServerManager.get_primary_interface()
+	fv.opentype_features = {ts.name_to_tag("lnum"): 1, ts.name_to_tag("tnum"): 1}
+	return fv

@@ -17,6 +17,7 @@ gold = 4
 ai = "melee"
 opens_doors = false
 on_death = "split"
+field_max = 2
 model_height = 1.5
 model_bulk = 0.75
 model_head = 0.95

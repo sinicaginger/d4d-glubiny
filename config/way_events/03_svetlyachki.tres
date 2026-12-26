@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WayEventDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/way_event_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Светлячки"
+kind = 2
+when = 2
+often = 1.5
+life = 60.0
+color = Color(0.75, 1, 0.45, 1)
+speed = 5.0
+count = Vector2i(26, 26)
+notes = Array[String](["Светлячки собрались в стайку и ждут.", "Огоньки кружат и куда-то зовут."])
+done = "Светлячки привели"
+xp = 15

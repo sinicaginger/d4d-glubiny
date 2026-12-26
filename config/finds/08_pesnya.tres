@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/find_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Песня камней"
+kind = 7
+count = 1
+by_way = true
+color = Color(0.65, 0.8, 1, 1)
+steps = 5
+leg = 3
+xp = 25
+notes = Array[String](["{side} тихо поют камни. Каждый свою ноту.", "{far} слышна короткая песня, всё время одна и та же."])

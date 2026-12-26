@@ -31,6 +31,7 @@ var _cr_told := false
 func _crd() -> CreaturesDef:
 	if _cr_d == null:
 		_cr_d = load(CR_FILE) as CreaturesDef if ResourceLoader.exists(CR_FILE) else CreaturesDef.new()
+		CreatureLook.big = _cr_d.big
 	return _cr_d
 
 func _cr_all() -> Array:
@@ -268,6 +269,25 @@ func _cr_tick(delta: float) -> void:
 			_cr_live(c, pp, speed, delta)
 	_cr_meet_tick(delta)
 
+# кто сейчас мнёт траву: ближайшие к камере, x y z и радиус (шейдер травы берёт не больше восьми)
+func _cr_tramplers() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var r := _crd().trample
+	if not surface or not _crd().enabled or r <= 0.0:
+		return out
+	var pp := player.global_position
+	var near := []
+	for c: Dictionary in cr_wild:
+		if is_instance_valid(c["node"]):
+			var p := (c["node"] as Node3D).position
+			var far := p.distance_squared_to(pp)
+			if far < 3600.0:
+				near.append([far, Vector4(p.x, p.y, p.z, r * sqrt((c["def"] as CreatureDef).size))])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for q: Array in near.slice(0, 8):
+		out.append(q[1])
+	return out
+
 # do: 0 — щиплет траву, 1 — идёт, 2 — стоит, 3 — убегает, 4 — идёт к угощению, 5 — ест, 6 — подходит из любопытства, 7 — разбегается и бодает, 8 — знакомится
 func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 	var k: CreatureDef = c["def"]
@@ -289,6 +309,14 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 	if c["rare"] and randf() < delta * 1.3:
 		_burst(p + Vector3(randf_range(-0.3, 0.3), lk.top * 0.8, randf_range(-0.3, 0.3)), Color(1.0, 0.95, 0.6), 1, 0.7)
 	var act := int(c["do"])
+	# издали видно: выпрыгнет над травой и снова в неё
+	if act <= 2 and _crd().leap_every > 0.0 and dist > _crd().leap_from and k.hover <= 0.0:
+		c["leap_t"] = float(c.get("leap_t", randf() * _crd().leap_every)) - delta
+		if float(c["leap_t"]) <= 0.0:
+			c["leap_t"] = _crd().leap_every * randf_range(0.7, 1.4)
+			lk.leap = 1.0
+			lk.leap_h = _crd().leap_height
+			_burst(p + Vector3(0, 0.7, 0), k.accent.lerp(Color(1.0, 0.95, 0.6), 0.5), 10, 2.2)
 	# насторожённость: быстрее и ближе идёшь, скорее заметит. Крадёшься или стоишь — не боится; пока ест — боится меньше
 	if act != 3 and act != 7 and act != 8:
 		var noise := clampf(speed / maxf(0.5, MOVE_SPEED), 0.0, 2.5)

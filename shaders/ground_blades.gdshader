@@ -35,6 +35,8 @@ uniform float wind_shiver = 0.18;
 uniform float push = 0.9;
 uniform float push_power = 0.9;
 uniform vec3 hero;
+uniform int critter_n = 0;           // существа в траве (12n_creatures.gd): вокруг каждого она примята
+uniform vec4 critters[8];            // где и радиус
 uniform vec3 eye;                  // камера игрока (в проходе теней CAMERA_POSITION_WORLD — не она)
 uniform float blade_gloss = 0.2;
 uniform float flower_amount = 2.2;
@@ -147,6 +149,10 @@ void vertex() {
 		fl *= 1.0 - dead;
 		// на самой дороге трава низкая: её топчут
 		tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
+		for (int i = 0; i < critter_n; i++) {
+			float cd = distance(p, critters[i].xz);
+			tall *= 1.0 - 0.8 * (1.0 - smoothstep(critters[i].w * 0.5, critters[i].w, cd)) * step(abs(critters[i].y - y), 1.5);
+		}
 		float ang = r1 * 6.2832;
 		vec2 dir = vec2(cos(ang), sin(ang));
 		vec2 side = vec2(-dir.y, dir.x);
