@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "rye"
+title = "Рожь"
+description = "Колосья с поля у мельницы. Мельница мелет их в муку, а овечки за них пойдут куда угодно."
+icon_name = "clover"
+tint = Color(0.95, 0.76, 0.36, 1)
+stack = 40
+value = 2
+newer = true
+where_text = "растёт у мельницы, там, где начинается путь"
+quests = false

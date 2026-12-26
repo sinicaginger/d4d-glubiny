@@ -933,6 +933,41 @@ def _():
                     if abs(x) + abs(y) * .9 <= q:
                         m.put(cx + x, by + y, z, "L" if x < 0 and y <= 0 and z % 6 < 3 else "D" if x > 0 and y > 0 else "O")
     return m.ell(0, 0, 0, 6.5, 4.5, 1.6, "C")
+@item("rye")
+def _():
+    # сноп: стебли пучком, перехвачены верёвкой, сверху колосья
+    m = M()
+    for i, (dx, dy, h) in enumerate(((-5, 0, 13), (-3, -2, 15), (0, 0, 17), (0, -3, 14), (3, -1, 16), (5, 1, 13), (-2, 2, 15), (2, 2, 14))):
+        k = lambda z: abs(z - 5) / 9 if z > 5 else abs(z - 5) / 16
+        for z in range(-4, h - 5):
+            m.put(round(dx * (.25 + k(z))), round(dy * (.4 + k(z) * .7)), z, "#c99b3c" if i % 2 else "#dcb255")
+        for z in range(h - 5, h + 1):
+            x, y = round(dx * (.25 + k(z))), round(dy * (.4 + k(z) * .7))
+            w = 1 if h - 5 < z < h else 0
+            m.box(x - w, y, z, x + w, y, z, "#f2cd68" if z % 2 else "#e0ab42")
+    return m.ell(0, 0, 5, 3, 2.6, 1.2, "#a8583c")
+@item("flour")
+def _():
+    m = M().ell(0, 0, 4, 6.6, 5.6, 6, lambda x, y, z: "#c9ae84" if z < -4 else "#dcc49a" if (x + z) % 5 else "#d1b88c")
+    m.lathe([(9, 3.2, "#a8583c"), (10, 3.6, "#dcc49a"), (11, 4.4, "#dcc49a"), (12, 4.2, "#fbf6ea")])
+    m.ell(0, 0, 13, 3.2, 3.0, 1.4, "#fffaf0")
+    for z, x in ((2, 0), (3, -1), (3, 1), (4, 0), (5, -1), (5, 1), (6, 0)):
+        for y in range(-7, 0):
+            if (x, y, z) in m.v:
+                m.put(x, y, z, "#b98a3a")
+                break
+    return m
+@item("21_rzhanoy_hleb")
+def _():
+    m = M()
+    for x in range(-9, 10):
+        for y in range(-5, 6):
+            for z in range(0, 8):
+                if (x / 9.4) ** 2 + (y / 5.4) ** 2 + (max(0, z - 1) / 7) ** 2 <= 1:
+                    top = (x / 9.4) ** 2 + (y / 5.4) ** 2 + (z / 7) ** 2 > 1
+                    cut = top and (x + y // 2) % 5 == 0 and abs(x) < 8
+                    m.put(x, y, z, "#fbe3b0" if cut else "#c97a34" if z > 3 else "#a85c26" if z > 0 else "#7a3f1c")
+    return m
 @item("sand_board")
 def _():
     # длина вверх (z), верх доски — к зрителю (маленькие y); нос и пятка загнуты

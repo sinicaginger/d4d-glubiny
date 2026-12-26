@@ -19,7 +19,7 @@ const STAND := ["prascha", "knut", "metatelnye_nozhi"]   # оружие, кот�
 # отпечатки картинок-заготовок (print_of): пока картинка та же, показывается модель
 const OURS := {"glowstick.png": 2576123516, "arrows.png": 1560348748, "bomb.png": 2251928678, "potion.png": 3200925678, "shield.png": 29623220, "sword.png": 3175576929,
 	"torch.png": 4227371276, "crate.png": 1413325716, "craft/cactus.png": 2570957059, "craft/chay.png": 193821336, "craft/chay_t.png": 2923288569,
-	"craft/hide.png": 984097731, "craft/kasha.png": 1238338273, "craft/kisel.png": 2611443926, "craft/lepyoshki.png": 372258054, "craft/meat.png": 1819513067,
+	"craft/hide.png": 984097731, "craft/hleb.png": 1748104108, "craft/kasha.png": 1238338273, "craft/kisel.png": 2611443926, "craft/lepyoshki.png": 372258054, "craft/meat.png": 1819513067,
 	"craft/pirog.png": 2667955652, "craft/pohlebka.png": 3568347835, "craft/ragu.png": 1450361543, "craft/root.png": 395452105, "craft/snowberry.png": 3717599600,
 	"craft/treat.png": 3580065280, "craft/varenye.png": 3158752196, "craft/zharkoe.png": 1331256338}
 
