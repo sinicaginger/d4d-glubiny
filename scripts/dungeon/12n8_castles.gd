@@ -41,6 +41,8 @@ func _surf_captured() -> void:
 	if not _castles_recall():
 		_castles_find(c)
 		_castles_remember()
+	elif _castles_better(c):
+		_castles_remember()
 	for p: Dictionary in castles:
 		var far := ceili(float(p["half"]) / CELL) + ceili(_castle_blend(p) / CELL) + 1
 		for y in range(-far, far + 1):
@@ -113,10 +115,13 @@ func _castles_recall() -> bool:
 	return true
 
 # что в этом мире уже есть у героя: сохранённые приюты, поляны, загадки, место, где он стоял, его машина и птица
-func _castle_keep_off() -> Array:
+func _castle_keep_off(shelters_only := false) -> Array:
 	var out := []
-	for w: Dictionary in (sv.get("ways", {}) as Dictionary).values():
-		for a: Array in w.get("at", []):
+	var all: Dictionary = sv.get("ways", {})
+	for id: String in all:
+		if shelters_only and id != "s":
+			continue
+		for a: Array in (all[id] as Dictionary).get("at", []):
 			out.append(Vector2i(int(a[0]), int(a[1])))
 	var hs: Variant = sv.get("heroes")
 	for h: Variant in ((hs as Dictionary).values() if hs is Dictionary else []):
@@ -135,6 +140,14 @@ func _castle_keep_off() -> Array:
 			out.append(Vector2i(int(b[0]), int(b[1])))
 	return out
 
+# особое место первому замку такого вида (12r_keep.gd: замок с подземельем — ближе к деревне)
+func _castle_first(_c: CastlesDef, _d: CastleDef, _keep_off: Array) -> Dictionary:
+	return {}
+
+# замки взяты из сохранения; true — один из них переехал, запомнить заново
+func _castles_better(_c: CastlesDef) -> bool:
+	return false
+
 func _castles_find(c: CastlesDef) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("castles") + int(surf_loc.get("seed", 1))
@@ -145,7 +158,9 @@ func _castles_find(c: CastlesDef) -> void:
 		for k in int(round(float(d.count) * c.many * _big_k())):
 			Loading.tick()
 			# первый такой — недалеко от дома, остальные — по всему миру
-			var p := _castle_spot(c, d, rng, keep, 1.0, 450.0) if k == 0 else {}
+			var p := _castle_first(c, d, keep) if k == 0 else {}
+			if p.is_empty() and k == 0:
+				p = _castle_spot(c, d, rng, keep, 1.0, 450.0)
 			if p.is_empty():
 				p = _castle_spot(c, d, rng, keep)
 			if p.is_empty():   # тесный мир: ближе к дому и к дорогам, на насыпи повыше
@@ -156,8 +171,15 @@ func _castles_find(c: CastlesDef) -> void:
 			p["k"] = k
 			_castle_place(p)
 
+# до сохранённых мест: до угла двора дальше, чем до стены; в тесноте — лишь бы насыпь замка их не задела
+func _castle_clear(at: Vector2i, keep: Array, hc: int, strict: float) -> bool:
+	if strict >= 0.6:
+		return _surf_far(at, keep, float(hc) * 1.3 + 15.0)
+	var far := hc + ceili(16.0 / CELL) + 4
+	return keep.all(func(q: Vector2i) -> bool: return maxi(absi(q.x - at.x), absi(q.y - at.y)) > far)
+
 # место: ровнее и выше соседней земли, без дорог, воды и построек; ворота — туда, откуда можно подойти
-func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep: Array, strict := 1.0, band := INF) -> Dictionary:
+func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep: Array, strict := 1.0, band := INF, tries := 1) -> Dictionary:
 	var half := CastleMesh.reach(d.plan)
 	var hc := ceili(half / CELL)
 	var lim := hc + 10
@@ -172,13 +194,15 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 	var lr0 := minf(home / CELL, lr * 0.9)
 	var ids := d.biomes
 	var rough := lerpf(5.0, 11.0, clampf(half / 33.0, 0.0, 1.0)) / strict   # больше перепад — слишком большая насыпь, м
+	if tries > 1:
+		rough = minf(rough, 13.0)
 	var edge := 4 if strict >= 1.0 else 2
 	var birds: BirdFieldsDef = call("_birds")
 	var br := ceili(birds.radius / CELL) if birds != null and birds.enabled else 0
 	var best := {}
 	var bs := -INF
 	var ways := [Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)]
-	for t in (8000 if d.plan < 2 else 2600):
+	for t in (8000 if d.plan < 2 else 2600) * tries:
 		if t % 200 == 0:
 			Loading.tick()
 		var at := village_cell + Vector2i((Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(lr0 * lr0, lr * lr, rng.randf()))).round())
@@ -188,7 +212,7 @@ func _castle_spot(c: CastlesDef, d: CastleDef, rng: RandomNumberGenerator, keep:
 			continue
 		if not ids.is_empty() and not ids.has(_surf_biome_at(at).id):
 			continue
-		if not _surf_far(at, busy, float(hc) + 14.0 * strict) or not _surf_far(at, keep, float(hc) * 1.3 + 15.0):   # до угла двора дальше, чем до стены
+		if not _surf_far(at, busy, float(hc) + 14.0 * strict) or not _castle_clear(at, keep, hc, strict):
 			continue
 		if castles.any(func(q: Dictionary) -> bool: return Vector2(at - (q["cell"] as Vector2i)).length() * CELL < c.gap * strict + half + float(q["half"])):
 			continue

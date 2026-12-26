@@ -64,6 +64,82 @@ func _castles_make(list: Array) -> void:
 		_kp_c["kp"] = true
 	super(list)
 
+# место не дальше near_village от деревни: сначала как всем замкам, потом потеснее, с насыпью повыше
+func _castle_first(c: CastlesDef, d: CastleDef, off: Array) -> Dictionary:
+	var k := _keep()
+	if not k.enabled or d.plan != 0 or k.near_village <= 0.0:
+		return {}
+	var rng := RandomNumberGenerator.new()      # свой счётчик: остальные замки ищут места как раньше
+	rng.seed = hash("keep") + int(surf_loc.get("seed", 1))
+	var t0 := Time.get_ticks_msec()
+	for q: Vector2 in [Vector2(1.0, 1.0), Vector2(0.6, 1.0), Vector2(0.4, 1.0), Vector2(1.0, 1.5), Vector2(0.4, 1.5)]:      # теснота, во сколько раз дальше
+		var home := _home_far(maxf(c.from_home, _wdef().places_home)) * q.x
+		if k.near_village * q.y <= home:
+			continue
+		var p := _castle_spot(c, d, rng, off, q.x, k.near_village * q.y - home, 4)
+		if not p.is_empty():
+			print("Замок с подземельем: место искали %d мс, теснота %.1f" % [Time.get_ticks_msec() - t0, q.x])
+			return p
+	print("Замок с подземельем: рядом с деревней места нет, искали %d мс" % (Time.get_ticks_msec() - t0))
+	return {}
+
+func _kp_make_room(p: Dictionary) -> void:
+	var at: Vector2i = p["cell"]
+	var far := ceili(float(p["half"]) / CELL) + ceili(16.0 / CELL) + 4
+	var all: Dictionary = sv.get("ways", {})
+	var n := 0
+	for id: String in all:
+		if id != "s":
+			var w: Dictionary = all[id]
+			var had: Array = w["at"]
+			w["at"] = had.filter(func(a: Array) -> bool: return maxi(absi(int(a[0]) - at.x), absi(int(a[1]) - at.y)) > far)
+			n += had.size() - (w["at"] as Array).size()
+	print("Замок с подземельем: уступили место: ", n)
+
+# мир построен раньше: один раз ищем замку место поближе, если в подземелье ещё никто не начал
+func _castles_better(c: CastlesDef) -> bool:
+	var k := _keep()
+	if not k.enabled or k.near_village <= 0.0 or float(sv.get("keep_near", -1.0)) == k.near_village:
+		return false
+	var hs: Variant = sv.get("heroes")
+	for h: Variant in ((hs as Dictionary).values() if hs is Dictionary else []):
+		if h is Dictionary and ((h as Dictionary).get("pois", []) as Array).any(func(q: Variant) -> bool: return String(q).begins_with("kp:")):
+			return false
+	if poi_done.any(func(q: Variant) -> bool: return String(q).begins_with("kp:")):
+		return false
+	sv["keep_near"] = k.near_village
+	var was := {}
+	for p: Dictionary in castles:
+		var far := Vector2((p["cell"] as Vector2i) - village_cell).length() * CELL
+		if (p["def"] as CastleDef).plan == 0:
+			if far <= k.near_village * 1.5:
+				return false
+			if int(p["k"]) == 0:
+				was = p
+	var d: CastleDef = was.get("def")
+	if d == null:
+		for q: CastleDef in _castle_defs():
+			if q.enabled and q.plan == 0 and d == null:
+				d = q
+	if d == null:
+		return false
+	var i := castles.find(was)
+	if i >= 0:
+		castles.remove_at(i)
+	var p := _castle_first(c, d, _castle_keep_off())
+	if p.is_empty():   # мешают находки, загадка или поляна: те, что прямо под замком, уступят место, остальные и все приюты стоят где стояли
+		p = _castle_first(c, d, _castle_keep_off(true))
+		if not p.is_empty():
+			_kp_make_room(p)
+	if p.is_empty():
+		if i >= 0:
+			castles.insert(i, was)
+		return false
+	p["k"] = 0
+	_castle_place(p)
+	print("Замок с подземельем переехал ближе к деревне")
+	return true
+
 func _castle_form(p: Dictionary) -> CastleMesh:   # считается в фоновом потоке
 	if not p.has("kp"):
 		return super(p)
