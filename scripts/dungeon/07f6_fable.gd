@@ -12,7 +12,7 @@ const FOOT := 0.22           # ширина обхода вокруг подно
 const HOME_RING := Vector2(140.0, 235.0)   # гряда холмов вокруг деревни, м
 
 func _fable_on() -> bool:
-	return _wdef().fable and not Game.menu_bg and try_biome == null and MAP_W >= 192
+	return _wdef().fable and not Game.nature_only() and try_biome == null and MAP_W >= 192
 
 # число мест на карте в 2 км → на этой карте
 func _fable_n(n: int) -> int:

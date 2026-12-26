@@ -286,7 +286,7 @@ func _surf_car_spawn() -> void:
 	_tr_was = _tr().from_start
 	_tr_bird = _tr_ready("bird")
 	super()
-	if not Game.menu_bg and try_biome == null:
+	if not Game.nature_only() and try_biome == null:
 		_tr_sync()
 
 func _car_spawn() -> void:
@@ -655,7 +655,7 @@ func _goal_note(m: Dictionary) -> String:
 func _car_frame(delta: float) -> void:
 	super(delta)
 	_tr_t += delta
-	if _tr_t < 1.0 or not surface or Game.menu_bg or try_biome != null:
+	if _tr_t < 1.0 or not surface or Game.nature_only() or try_biome != null:
 		return
 	_tr_t = 0.0
 	if OS.has_feature("editor") and FileAccess.file_exists(TR_FILE):

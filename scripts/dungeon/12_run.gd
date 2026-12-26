@@ -139,7 +139,7 @@ func _new_run(c: int) -> void:
 		hud_ui.clear_log()
 	world_on = false
 	if bool(loc.get("surface", false)):
-		_world_begin()   # надмир: 12b_world.gd
+		await _world_begin()   # надмир: 12b_world.gd
 		return
 	_build_floor()
 	if perks.any(func(p: PerkDef) -> bool: return p.start_relic):
@@ -274,20 +274,23 @@ func _clear_world() -> void:
 func _load_kind() -> String:
 	if not bool(loc.get("surface", false)):
 		return "cave"
-	if Game.menu_bg:
+	if Game.nature_only():
 		return "menu"
 	return "%s %d" % ["back" if _stages_ready() else "world", _wdef().size_cells]
 
 func _build_floor() -> void:
+	if Game.menu_slow:
+		await _build_floor_now()   # мир за кнопками меню: по частям, без экрана загрузки (_breath)
+		return
 	Loading.begin(_load_kind(), get_viewport())
-	_build_floor_now()
+	await _build_floor_now()
 	Loading.finish()
 	if Loading.is_open():
 		iframes = maxf(iframes, 3.0)   # пока экран загрузки тает, героя не ранят
 
 func _build_floor_now() -> void:
 	if bool(loc.get("surface", false)):
-		_build_surface()   # надмир: 07f_surface.gd
+		await _build_surface()   # надмир: 07f_surface.gd
 		return
 	if surface:
 		surface = false
