@@ -169,7 +169,7 @@ for z in range(-3, 3):
 arm("hand_L", 40, 46, [(40, 1.5), (43, 2.1), (46, 1.8)], lambda x, y, z: "skin" if y > 40 else "skin2")
 put("hand_L", 8, 43, 2, "skin", False); put("hand_L", 8, 42, 2, "skin", False)
 
-# ───── ноги: чулки и сапожки с шерстью ─────
+# ───── ноги: сапожки ─────
 L = 5.0
 def leg(p, y0, y1, r, paint):
     for y in range(y0, y1):
@@ -177,10 +177,9 @@ def leg(p, y0, y1, r, paint):
         for x in range(0, 11):
             for z in range(-6, 6):
                 if ((x + .5 - L) / q) ** 2 + ((z + .5) / q) ** 2 <= 1: put(p, x, y, z, paint(x, y, z), False)
-leg("thigh_L", 23, 46, [(23, 2.6), (34, 3.1), (46, 3.4)], lambda x, y, z: "cloth" if y < 33 else "skin")
-leg("shin_L", 14, 26, [(14, 2.3), (20, 2.7), (26, 2.6)], lambda x, y, z: "cloth")
-leg("shin_L", 3, 16, [(3, 2.7), (15, 3.1)], lambda x, y, z: "boot_d" if (x == 7 or z == -3) else "boot")
-leg("shin_L", 15, 18, [(15, 3.6), (18, 3.4)], lambda x, y, z: "wool" if (x + y * 2 + z) % 3 else "wool2")
+# выше сапог под длинной юбкой ног не видно: их нет, чтобы на шаге колени не протыкали подол
+leg("thigh_L", 40, 44, [(40, 1.5), (44, 1.5)], lambda x, y, z: "cloth")
+leg("shin_L", 3, 13, [(3, 2.7), (13, 2.8)], lambda x, y, z: "boot_d" if (x == 7 or z == -3) else "boot")
 for y in range(0, 5):
     for x in range(2, 8):
         for z in range(-3, 8 - max(0, y - 2) * 2):
