@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Рисунок вышек"
+ask = "Здесь нарисованы вышки и дороги. Отвези к людям, они {side}. Псы с вышек охотятся за такими бумагами. Увидишь их, не стой на месте."
+thanks = "Все вышки, и дороги тоже. Теперь мы хотя бы знаем, где они. Спасибо."
+share = 0.0
+kg = 1.0
+fragile = 0.0

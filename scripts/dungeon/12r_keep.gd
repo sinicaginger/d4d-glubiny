@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12q_pal.gd"
+extends "res://scripts/dungeon/12r_first_parcels.gd"
 # ЗАМОК С ПОДЗЕМЕЛЬЕМ (config/keep.tres, KeepDef): один большой замок, ближний к деревне. В высокой башне без лестницы
 # ходит огонёк, дверь в зале заперта, ключ — на соседней башне. Внизу три яруса (scripts/common/keep_mesh.gd), свои
 # существа (config/enemies/keep_*.tres) и крюк-кошка: с ней отсюда выбираются колодцем и попадают в комнату с огоньком.
