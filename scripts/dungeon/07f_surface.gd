@@ -4301,7 +4301,7 @@ func _villagers(far := false) -> Array[VillagerDef]:
 			_vil_cache.append(load(pth))
 	for r: Resource in _vil_cache:
 		var d := r as VillagerDef
-		if d != null and d.enabled and (d.where != 0 if far else d.where != 1):
+		if d != null and d.enabled and not d.start_only and (d.where != 0 if far else d.where != 1):
 			out.append(d)
 	return out
 

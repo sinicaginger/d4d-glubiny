@@ -64,6 +64,18 @@ var _tilt_to := Vector3.UP # наклон земли под колёсами, с
 
 var boost := 1.0         # подарок механиков (12e3_tower_path.gd): во сколько раз быстрее обычного
 
+var _hop := 0.0          # подпрыгнуть на столько метров в следующем шаге физики
+var aloft := 0.0         # сколько секунд ещё считается прыжком: колёса не тянутся к земле
+
+## подбросить на high метров (лунные рессоры, прыгучий гриб — 12s2_wonder_powers.gd)
+func hop(high: float) -> void:
+	_hop = high
+
+# скорость вверх для прыжка. Разгон в гору добавляет, но не больше чем в полтора раза: иначе с холма улетает за деревья
+func hop_v(vy: float, g: float) -> float:
+	var v := sqrt(2.0 * g * _hop)
+	return minf(sqrt(v * v + maxf(vy, 0.0) * maxf(vy, 0.0)), v * 1.25)
+
 func setup(d: CarDef) -> void:
 	var moto := d is MotoDef
 	var sz := (d as MotoDef).size if moto else 1.0
@@ -294,6 +306,13 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		_seen_b = _put[0]
 		_put = []
 	var dt := st.step
+	aloft = maxf(0.0, aloft - dt)
+	if _hop > 0.0:
+		var v := st.linear_velocity
+		st.linear_velocity = Vector3(v.x, hop_v(v.y, st.total_gravity.length()), v.z)
+		_hop = 0.0
+		aloft = 0.35
+		_fresh = maxi(_fresh, 3)
 	var xf := st.transform
 	var up := xf.basis.y
 	var fw := -xf.basis.z

@@ -560,9 +560,12 @@ func _physics_process(delta: float) -> void:
 	var lvl := float(liquid_lvl.get(pc, -99.0))
 	swimming = CFG.swim_enabled and surface and in_pool and not riding and not rope_on and lvl - _fh(pc) > CFG.swim_depth \
 			and player.global_position.y - 0.9 < lvl - CFG.swim_depth * 0.5
+	water_run = _water_run(pc, in_pool, pn, lvl, wish)   # сапоги водомерки (12s2_wonder_powers.gd)
+	if water_run:
+		swimming = false
 	if swimming:
 		spd *= CFG.swim_speed
-	elif in_pool and (pn == "вода" or pn == "чернила"):
+	elif in_pool and not water_run and (pn == "вода" or pn == "чернила"):
 		spd *= 0.6
 	if webs.has(pc):
 		spd *= 0.4
@@ -575,7 +578,7 @@ func _physics_process(delta: float) -> void:
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and not aim_on \
 			and (move_in.y != 0.0 or not (wall_on or rope_on))
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
-	var grounded := player.is_on_floor() or swimming or climbing or wall_on or rope_on or riding
+	var grounded := player.is_on_floor() or swimming or water_run or climbing or wall_on or rope_on or riding
 	if not grounded and not CFG.air_sprint:
 		sprinting = _air_sprint and wish.length() > 0.1
 	else:
@@ -585,7 +588,10 @@ func _physics_process(delta: float) -> void:
 		spd *= SPRINT_MULT
 		if swimming:
 			spd *= CFG.swim_sprint / SPRINT_MULT
-		if not bool(S.get("feather", false)) and not riding and grounded:
+		if water_run:
+			spd *= _water_run_k()
+			stamina = maxf(0.0, stamina - _water_run_cost() * delta)
+		elif not bool(S.get("feather", false)) and not riding and grounded:
 			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost if swimming else SPRINT_COST) * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
@@ -1111,6 +1117,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		jump_buf = 0.0
 		vel_y = CFG.jump_velocity * 0.45
 		on_floor = false
+	if water_run and _water_run_move(hv, pc):
+		return
 	if swimming:
 		# держимся на воде: грудь у поверхности (game_config swim_float), прыжка нет
 		var lvl := float(liquid_lvl.get(pc, player.global_position.y))
@@ -1139,6 +1147,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	else:
 		if on_floor:
 			coyote = 0.12
+			_cloak_n = 0
 		if jump_buf > 0.0 and coyote > 0.0 and (stamina >= CFG.jump_cost or not CFG.jump_needs_stamina):
 			jump_buf = 0.0
 			coyote = 0.0
@@ -1146,6 +1155,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
+		elif jump_buf > 0.0 and not on_floor and not riding and not water and _cloak_jump():
+			on_floor = false
 		elif riding and not on_floor and not water and _wdef().mount_fly:
 			# полёт на птице: пробел в воздухе — взмахи вверх, без пробела — планирование
 			var wd := _wdef()
@@ -1802,7 +1813,7 @@ func _tp_update(delta: float) -> void:
 			model.set("sitting", false)
 			model.call("drive", delta, Vector3.ZERO, true, 0.0, false)
 		else:
-			model.call("drive", delta, Vector3.ZERO if board_on else player.velocity, player.is_on_floor() or driving or board_on, swing_t, wall_on or (rope_on and not player.is_on_floor()))
+			model.call("drive", delta, Vector3.ZERO if board_on else player.velocity, player.is_on_floor() or driving or board_on or water_run, swing_t, wall_on or (rope_on and not player.is_on_floor()))
 			_board_pose(tp_root, model as Node3D, delta)
 	elif model != null:
 		var ap := _tp_find_anim(model)

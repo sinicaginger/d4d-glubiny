@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12r_keep.gd"
+extends "res://scripts/dungeon/12s2_wonder_powers.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -981,7 +981,7 @@ const MAP_ICONS := {
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)],
-	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
+	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
 	"f_stones": ["Поющие камни", Color(1.0, 0.8, 0.35)], "f_sleeper": ["Спящий валун", Color(0.72, 0.7, 0.66)],
@@ -1026,6 +1026,13 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 				if k == "castle":
 					overlay.draw_rect(Rect2(p + Vector2(-r * 0.6 - g, -g), Vector2(r * 1.2 + g * 2.0, r * 1.2 + g * 2.0)), cc)
 			overlay.draw_rect(Rect2(p + Vector2(-r * 0.22, r * 0.5), Vector2(r * 0.44, r * 0.7)), ol)
+			return
+		"wonder":   # звезда с четырьмя лучами
+			for w: float in [1.45, 1.05]:
+				var star := PackedVector2Array()
+				for i in 8:
+					star.append(p + Vector2.from_angle(float(i) * PI * 0.25) * r * w * (1.35 if i % 2 == 0 else 0.5))
+				overlay.draw_colored_polygon(star, ol if w > 1.2 else col)
 			return
 		"glade":   # морда с рогами
 			for w: float in [1.25, 1.0]:
@@ -1215,6 +1222,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return "Старый сарай"
 		"moto_part":
 			return _tr_part_name(int(mk["part"]))
+		"wonder":
+			return _wd_def(String(mk["wonder"])).title
 		"boss":
 			return "Босс · ур. %d" % _land_level(mk["cell"])
 		"find":

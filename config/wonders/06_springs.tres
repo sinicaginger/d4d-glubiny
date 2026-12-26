@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderSprings" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_springs.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лунные рессоры"
+icon = "wonder_springs"
+story = "С машины, которая ездила там, где всё в шесть раз легче."
+does = "Машина и мотоцикл прыгают: коротко нажми пробел."
+rumor = "{side}, {far}, у заправки валяются рессоры. Старик клялся, что они с луномобиля. Врал, наверное."
+place = 2
+color = Color(1, 0.8, 0.45, 1)

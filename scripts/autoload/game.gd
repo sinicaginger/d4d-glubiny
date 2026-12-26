@@ -403,7 +403,7 @@ func leave_world() -> void:
 # У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
 const HEROES := "user://heroes.save"
 const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given", "bow_given", "parry_told", "parry_n",
-	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met"]
+	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met", "wonders"]
 var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
 var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
 var pending_cls := 0

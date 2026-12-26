@@ -785,12 +785,16 @@ func _interact() -> void:
 			_tell(n, [_story().box_hush] as Array[String], func() -> void: pass)
 			return
 		if s != null and s.kind == 0 and s.target == String(n["role"]) and not s.says.is_empty():
-			_tell(n, s.says, func() -> void: _story_event(0, s.target))
+			_tell(n, _step_says(s), func() -> void: _story_event(0, s.target))
 			return
 		if not _guide.is_empty() and is_same(_guide["n"], n) and not _story().intro_go.is_empty():
 			_tell(n, _story().intro_go, func() -> void: pass)
 			return
 	super()
+
+# что житель говорит на шаге истории
+func _step_says(s: StoryStepDef) -> Array[String]:
+	return s.says
 
 # до родной деревни дойти можно всегда; верёвку негде испытать — шаг пропускается
 func _story_cant(s: StoryStepDef) -> bool:

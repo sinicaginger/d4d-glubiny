@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="StoryStartDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/story_start_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/story_step_def.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/config/story_npc_def.gd" id="3"]
+
+[sub_resource type="Resource" id="g01"]
+script = ExtResource("2")
+chapter = "Последнее солнце"
+title = "Отнести ящик к кристаллу"
+text = "{girl} просит донести ящик с письмами до деревни."
+hint = "кристалл висит посреди деревни"
+kind = 14
+reward_xp = 20
+
+[sub_resource type="Resource" id="g02"]
+script = ExtResource("2")
+title = "Поговорить: {girl}"
+text = "Кристалл поднялся выше. {girl} ждёт рядом."
+says = Array[String](["Смотри, поднялся! А утром висел почти у самой земли.", "Когда кому-то приносят письмо, он поднимается. Почему, не знаю.", "Письма носил почтальон. Ушёл за холмы, на старую ферму, и не вернулся.", "Там вышка. Её можно выключить: сначала щитки во дворе, потом пульт под ней.", "Только охрана там железная и слышит шаги. Сначала разнеси посылки, освойся.", "Одна посылка моя, пирог. Он на почте, ещё горячий.", "В ящике была верёвка почтальона. Возьми, пригодится.", "А я к овцам, на мельницу. Устанешь, приходи. Отдохнёшь, и оружие поправлю."])
+target = "girl"
+gives_rope = true
+reward_xp = 20
+
+[sub_resource type="Resource" id="g03"]
+script = ExtResource("2")
+title = ""
+skip = true
+
+[sub_resource type="Resource" id="n_girl"]
+script = ExtResource("3")
+role = "girl"
+hello = "О, привет. Как дорога? Чай будешь?"
+hello_free = "Слышишь, как тихо? Овцы наконец-то спят."
+gives = Array[String](["gather", "hunt"])
+asks_after = 2
+
+[sub_resource type="Resource" id="n_merchant"]
+script = ExtResource("3")
+role = "merchant"
+comes_deliveries = 4
+comes_text = "В деревню пришёл человек с товаром. Это {merchant}."
+
+[sub_resource type="Resource" id="n_miner"]
+script = ExtResource("3")
+role = "miner"
+comes_towers = 1
+comes_text = "С фермы вернулись люди. Среди них {miner} и {hunter}."
+
+[sub_resource type="Resource" id="n_hunter"]
+script = ExtResource("3")
+comes_towers = 1
+
+[sub_resource type="Resource" id="n_smith"]
+script = ExtResource("3")
+role = "smith"
+comes_towers = 2
+comes_text = "В деревню вернулись ещё двое: {smith} и {herbalist}."
+
+[sub_resource type="Resource" id="n_herbalist"]
+script = ExtResource("3")
+role = "herbalist"
+comes_towers = 2
+
+[sub_resource type="Resource" id="n_keeper"]
+script = ExtResource("3")
+role = "keeper"
+comes_towers = 3
+comes_text = "У кристалла снова сидят люди. Там {keeper}."
+
+[sub_resource type="Resource" id="n_circle1"]
+script = ExtResource("3")
+role = "circle1"
+comes_towers = 3
+
+[sub_resource type="Resource" id="n_circle2"]
+script = ExtResource("3")
+role = "circle2"
+comes_towers = 3
+
+[resource]
+script = ExtResource("1")
+wake = Array[String](["Эй! Слышишь меня?", "Дышишь. Фух, я уже испугалась."])
+says = Array[String](["Я {girl}. Пасу овец, живу тут рядом, на мельнице.", "Это овцы тебя нашли. Встали кругом и не уходят.", "На воротнике вышито: {hero}. Это ты?"])
+box = Array[String](["Слушай, поможешь мне? Вот ящик, там письма. Его надо отнести в деревню.", "Я пробовала сама. Тяжёлый."])
+go = Array[String](["Бери, а я покажу дорогу. Тут недалеко."])
+way = Array[String](["Ты из-за холмов, да? Там вышки. Кто под ними живёт, всё забывает.", "Раньше в деревне было полно народу. Потом всех увели к вышкам.", "Остались мы со смотрителем почты. Ну и овцы.", "Пока кристалл висит, чужие в деревню не ходят. Вот и слежу за ним."])
+way_to = 0.7
+way_time = 5.0
+box_hush = "Ставь ящик прямо под кристалл."
+steps = Array[ExtResource("2")]([SubResource("g01"), SubResource("g02"), SubResource("g03")])
+rope_lost = "верёвки нет, новую даст {girl}"
+npcs = Array[ExtResource("3")]([SubResource("n_girl"), SubResource("n_merchant"), SubResource("n_miner"), SubResource("n_hunter"), SubResource("n_smith"), SubResource("n_herbalist"), SubResource("n_keeper"), SubResource("n_circle1"), SubResource("n_circle2")])
