@@ -4,6 +4,16 @@ extends "res://scripts/dungeon/10b_ro_camera.gd"
 
 # ───────────────────────── БОЙ ИГРОКА ─────────────────────────
 
+var _weary_t := 0.0   # до этого времени «нет сил» второй раз не пишем
+
+# сил на удар нет. Паузы удара (attack_cd) здесь нет нарочно: пока она идёт, силы не возвращаются,
+# и частые нажатия держали бы героя без сил сколько угодно
+func _weary() -> void:
+	if _t < _weary_t:
+		return
+	_weary_t = _t + 0.6
+	_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
+
 func _attack() -> void:
 	if driving or get("rope_on") == true:
 		return
@@ -57,8 +67,7 @@ func _attack() -> void:
 		"bow":
 			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina
 			if stamina < sc:
-				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
-				attack_cd = 0.3
+				_weary()
 				return
 			var needs_ammo := not w.has("noammo")
 			if needs_ammo and not _take_one("ammo"):
@@ -78,8 +87,7 @@ func _attack() -> void:
 		_:
 			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina
 			if stamina < cost * 0.4:
-				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
-				attack_cd = 0.4
+				_weary()
 				return
 			stamina = maxf(0.0, stamina - cost)
 			attack_cd = float(w["cd"]) / rate
