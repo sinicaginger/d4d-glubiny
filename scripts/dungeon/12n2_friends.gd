@@ -166,10 +166,104 @@ func _fr_root_make() -> void:
 	world_root.add_child(_fr_root)
 	_fr = []
 
-# где им идти: по бокам и чуть сзади
+# ───── СТРОЙ: где кому идти ─────
+# Два крыла за спиной героя, посередине свободно, чтобы его было видно. В каждом ряду крыла по walk_row друзей, места — по размеру каждого
+
+var _fr_slots: Array = []     # [Vector2(вбок, назад)] по порядку _fr, в осях хода
+var _fr_slot_key := 0
+var _fr_swap_t := 0.0
+
+# полуширина на земле, м
+func _fr_wide(f: Dictionary) -> float:
+	if not f.has("wide"):
+		f["wide"] = (f["node"] as CreatureLook).ground_r()
+	return f["wide"]
+
+func _fr_lay() -> void:
+	var d := _crd()
+	var lane := 1.9 if driving else (1.1 if riding else 0.7)      # свободная середина, в одну сторону
+	var ids: Array = [lane, d.walk_gap, d.walk_back, d.walk_side, d.walk_row]
+	for f: Dictionary in _fr:
+		ids.append(f["id"])
+		ids.append(_fr_wide(f))
+	var key := hash(ids)
+	if key == _fr_slot_key and _fr_slots.size() == _fr.size():
+		return
+	_fr_slot_key = key
+	_fr_slots = []
+	var x := [lane + d.walk_side, lane + d.walk_side]     # до какого места крыло занято
+	var y := [d.walk_back, d.walk_back]                    # где начинается ряд
+	var deep := [0.0, 0.0]
+	var n := [0, 0]
+	for i in _fr.size():
+		var w := i % 2
+		var r := _fr_wide(_fr[i])
+		if int(n[w]) >= d.walk_row:      # следующий ряд
+			n[w] = 0
+			x[w] = lane + d.walk_side
+			y[w] = float(y[w]) + float(deep[w]) + d.walk_gap
+			deep[w] = 0.0
+		# дальние от середины чуть отстают: клин, а не линейка
+		_fr_slots.append(Vector2((float(x[w]) + r) * (1.0 if w == 0 else -1.0), float(y[w]) + r + 0.35 * float(n[w])))
+		x[w] = float(x[w]) + r * 2.0 + d.walk_gap
+		deep[w] = maxf(deep[w], r * 2.0 + 0.35 * float(n[w]))
+		n[w] = int(n[w]) + 1
+
+func _fr_at_slot(v: Vector2) -> Vector3:
+	return player.global_position + Basis(Vector3.UP, _fr_yaw) * Vector3(v.x, 0, v.y)
+
 func _fr_spot(i: int) -> Vector3:
-	var a: float = [2.5, -2.5, 3.0, -3.0][i % 4]
-	return player.global_position + Vector3(-sin(_fr_yaw), 0, -cos(_fr_yaw)).rotated(Vector3.UP, a) * (1.7 + 0.5 * float(i / 2) + (1.6 if driving else (0.6 if riding else 0.0)))
+	_fr_lay()
+	var v: Vector2 = _fr_slots[i] if i < _fr_slots.size() else Vector2(1.5 if i % 2 == 0 else -1.5, 2.0 + 0.6 * float(i))
+	# узко: крыло складывается, и друзья идут друг за другом
+	for k: float in [1.0, 0.6, 0.25]:
+		var p := _fr_at_slot(Vector2(v.x * k, v.y + absf(v.x) * (1.0 - k)))
+		if _fr_can(p):
+			return p
+	return _fr_at_slot(Vector2(0, v.y + absf(v.x)))
+
+# герой резко повернул: кому ближе чужое место, меняются, а не бегут сквозь друг друга
+func _fr_swap(delta: float) -> void:
+	_fr_swap_t -= delta
+	if _fr_swap_t > 0.0 or _fr.size() < 2:
+		return
+	_fr_swap_t = 0.3
+	_fr_lay()
+	var at: Array = _fr_slots.map(_fr_at_slot)
+	var best := 1.0
+	var a := -1
+	var b := -1
+	for i in _fr.size():
+		for j in range(i + 1, _fr.size()):
+			if _fr[i].has("sit") or _fr[j].has("sit") or _fr[i].has("roll") or _fr[j].has("roll"):
+				continue
+			var p: Vector3 = (_fr[i]["node"] as Node3D).position
+			var q: Vector3 = (_fr[j]["node"] as Node3D).position
+			var win := p.distance_to(at[i]) + q.distance_to(at[j]) - p.distance_to(at[j]) - q.distance_to(at[i])
+			if win > best:
+				best = win
+				a = i
+				b = j
+	if a >= 0:
+		var f: Dictionary = _fr[a]
+		_fr[a] = _fr[b]
+		_fr[b] = f
+		_fr_swap_t = 0.05
+
+# расступиться: скорость прочь от тех, к кому подошёл вплотную
+func _fr_apart(f: Dictionary) -> Vector3:
+	var lk: CreatureLook = f["node"]
+	var out := Vector3.ZERO
+	for o: Dictionary in _fr:
+		if is_same(o, f) or o.has("sit"):
+			continue
+		var v := lk.position - (o["node"] as Node3D).position
+		var need := _fr_wide(f) + _fr_wide(o) + minf(_crd().walk_gap, 1.0) * 0.5
+		v.y = 0.0
+		var far := v.length()
+		if far < need:
+			out += (v / far if far > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, float(hash(f["id"]) % 628) * 0.01)) * (need - far)
+	return (out * 4.0).limit_length(5.0)
 
 # скорость того, за кем бегут
 func _fr_pace() -> Vector3:
@@ -219,6 +313,8 @@ func _fr_tick(delta: float) -> void:
 		_fr_ride(delta)
 	else:
 		_fr_body(delta)
+	if delta > 0.0:
+		_fr_swap(delta)
 	for i in _fr.size():
 		if _fr[i].has("sit") and _fr_board():
 			continue
@@ -304,10 +400,14 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	# с места срывается не сразу, а когда герой отошёл; встаёт, когда герой встал и до места рукой подать
 	var on: bool = f.get("on", false)
 	on = far > 0.5 or hv > 0.5 if on else far > (1.0 if hv > 0.5 else 2.2)
+	var apart := _fr_apart(f)
+	on = on or apart.length() > 0.5
 	f["on"] = on
 	if on:
 		f["idle"] = 0.0
-		_fr_move(f, (pv + v * 1.8).limit_length(60.0 if fast else maxf(15.0, far * 1.2)), delta)
+		if hv < 0.5 and far < 2.2:      # все стоят, тесно только соседям
+			v *= 0.3
+		_fr_move(f, (pv + v * 1.8 + apart).limit_length(60.0 if fast else maxf(15.0, far * 1.2)), delta)
 		return
 	f["vel"] = Vector3.ZERO
 	f["idle"] = float(f["idle"]) + delta

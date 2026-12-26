@@ -85,7 +85,11 @@ func _ways_after() -> void:
 	var first := cargo_ground.filter(func(g: Dictionary) -> bool: return bool(g.get("lost", false)) and not g.has("drop"))
 	var take: Dictionary = cargo if not cargo.is_empty() else (first[0] if not first.is_empty() else {})
 	if not take.is_empty() and _dlv().way_dry and _dlv_quiet():
-		_dry_hush(_dry_way(start_cell, _dlv_cell(take)), _dlv().quiet_m)
+		var from := start_cell
+		if take.has("home") and take.has("pos"):   # ящик ждёт в деревне: оттуда и понесут
+			var at := _ground_at(take)
+			from = _cell_of(Vector3(at.x, 0, at.y))
+		_dry_hush(_dry_way(from, _dlv_cell(take)), _dlv().quiet_m)
 	if not cargo.is_empty() or not route_pts.is_empty():
 		_legs_count()
 

@@ -761,6 +761,7 @@ func _process(_d: float) -> void:
 	_car_frame(_d)
 	_ro_tick()
 	_rope_frame()
+	_lie_tick(_d)
 	_tp_update(_d)
 	_crown_tick(_d)
 	call("_hero_portrait_tick")
@@ -1625,7 +1626,8 @@ func _orbit_camera(delta: float) -> void:
 	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
 	var hp := head.global_position + _rope_shift() + Vector3(0, CFG.tp_height, 0)
 	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k + _fr_up * _crd().ride_cam
-	hp.y -= CFG.sneak_cam * sneak_k
+	hp.y -= CFG.sneak_cam * sneak_k + 1.5 * _lie_cam   # лежит в траве: он выше окна разговора и крупнее
+	hp -= _look_flat() * 1.3 * _lie_cam
 	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
 		orb_pos = orb_pos.lerp(hp, minf(1.0, delta * CFG.tp_follow))
 	else:
@@ -1633,6 +1635,7 @@ func _orbit_camera(delta: float) -> void:
 	var locked := not lock_e.is_empty() and is_instance_valid(lock_e.get("node"))
 	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
+	want *= 1.0 - 0.3 * _lie_cam
 	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k + _fr_up * _crd().ride_cam * 0.8
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk + _fr_aside * _crd().ride_cam) + Vector3.UP * CFG.lock_cam_height * lk
@@ -1663,7 +1666,7 @@ func _orbit_camera(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
-	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead" or _menu_now() != "") and falling <= 0.0
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead" or _menu_now() != "" or _lie_pose() > 0) and falling <= 0.0
 	if not on:
 		if tp_root != null and is_instance_valid(tp_root):
 			tp_root.visible = false
@@ -1688,6 +1691,10 @@ func _tp_update(delta: float) -> void:
 				k = floorf(k * CFG.death_fall_time * float(CFG.anim_fps)) / maxf(1.0, CFG.death_fall_time * float(CFG.anim_fps))
 			tp_root.rotate_object_local(Vector3.RIGHT, -PI * 0.5 * k)
 			tp_root.global_position += Vector3.UP * 0.15 * k
+		return
+	if _lie_pose() == 2:   # лежит на спине в траве (12o_intro.gd)
+		tp_root.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
+		tp_root.global_position += Vector3.UP * 0.15
 		return
 	_tp_umbrella(delta)
 	# шаги
@@ -2098,6 +2105,16 @@ func _tp_umbrella(delta: float) -> void:
 		u.set_meta("key", key)
 		u.build(CFG.umbrella_radius, CFG.umbrella_cube, 1.95 + CFG.umbrella_up - UMB_HAND.y, CFG.umbrella_color, CFG.umbrella_glow_color, CFG.umbrella_glow)
 	u.visible = true
+	# верхом: купол не проходит сквозь друзей за спиной
+	var bow := 0.0
+	u.position = UMB_HAND
+	if riding and is_instance_valid(mount_node):
+		var mx := Transform3D(Basis(Vector3.UP, player.rotation.y), mount_node.global_position)
+		var seat := _mount_rider()
+		if not seat.is_empty():      # сидя рука ближе к плечу, чем у стоящего
+			u.global_position = (seat["hips"] as Vector3) + mx.basis * Vector3(0.26, 0.66, -0.26)
+		bow = _ur_tilt(mx.affine_inverse() * u.global_position, CFG.umbrella_radius, 1.95 + CFG.umbrella_up - UMB_HAND.y, UMB_BOW, delta)
+	u.basis = Basis(Vector3.RIGHT, bow) * Basis.from_euler(UMB_TILT)
 	u.pose(_umb_k)
 	if model != null:
 		model.set("hold_at", u.global_position)
