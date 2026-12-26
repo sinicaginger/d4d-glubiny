@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кола"
+description = "Холодная. Пузырьки щиплют нос и чуть-чуть светятся."
+where = 3
+junk = true
+need_1 = ""
+minutes = 2.0
+rest = 20.0
+stamina = 5.0
+leaves = "01_banka"

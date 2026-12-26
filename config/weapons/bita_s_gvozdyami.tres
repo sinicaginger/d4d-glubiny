@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Бита с гвоздями"
+gender = "f"
+icon = "mace"
+junk = true
+ranks = PackedStringArray("Кривой", "Колючий", "Злой", "Легендарный")
+damage = 10.5
+cooldown = 0.9
+stamina = 15.0
+reach = 2.6
+arc = 0.35
+push = 1.5
+crit = 0.12

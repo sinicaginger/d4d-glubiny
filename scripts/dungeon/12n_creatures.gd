@@ -113,7 +113,7 @@ func _cr_place_ok(d: CreatureDef, c: Vector2i) -> bool:
 func _cr_cell_ok(c: Vector2i) -> bool:
 	if not _find_free(c) or _cr_home_near(c):
 		return false
-	if has_method("_glade_at") and not (call("_glade_at", _cc(c)) as Dictionary).is_empty():
+	if call("_glade_busy", _cc(c)):
 		return false       # поляна с врагами у дороги: мирным там не место
 	var d := _crd()
 	return not (d.fear_towers and _blight_at(_cc(c)) > 0.05)
@@ -587,7 +587,7 @@ func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 
 # чем угостить: любимое, если есть, иначе любые цветы, ягоды, грибы, трава
 func _cr_loves(k: CreatureDef, food: String) -> bool:
-	return food != "" and (k.likes.has(food) or food == _crd().treat)
+	return food != "" and (k.likes.has(food) or food == _crd().treat or _food_lure(food))
 
 # чем угостить: сначала любимое, потом общее лакомство, потом любые ягоды, цветы и грибы
 func _cr_food(k: CreatureDef) -> String:
@@ -597,6 +597,9 @@ func _cr_food(k: CreatureDef) -> String:
 				return id
 	if _crd().treat != "" and _mat_count(_crd().treat) > 0:
 		return _crd().treat
+	for it: Dictionary in inv:   # шоколадка
+		if String(it.get("slot", "")) == "food" and _food_lure(String(it["id"])):
+			return String(it["id"])
 	for md: MaterialDef in _materials().values():
 		if md.plant in BIRD_FOOD and _mat_count(md.id) > 0:
 			return md.id
@@ -624,7 +627,7 @@ func _cr_lure() -> void:
 	if food == "":
 		_say(_crd().no_food_text % (_cr_likes(near) if near != null and _cr_seen(near.id) else "ягоды, цветы, грибы"), 2.5)
 		return
-	var p := player.global_position + _look_flat() * 3.0
+	var p := player.global_position + _look_flat() * _cr_throw()
 	if not _walk(_cell_of(p)):
 		p = player.global_position
 	p = _bird_ground(p)
@@ -637,6 +640,10 @@ func _cr_lure() -> void:
 	_cr_baits.append({"pos": p, "mat": food, "node": s, "t": 45.0})
 	Audio.play("drop", p, -4.0)
 	_popup(p, "− %s" % _mat_title(food), Color(0.85, 1.0, 0.8))
+
+# на сколько метров летит угощение → 12n6_purpose.gd: рядом враги — дальше
+func _cr_throw() -> float:
+	return 3.0
 
 func _cr_bait_near(p: Vector3) -> Dictionary:
 	for b: Dictionary in _cr_baits:

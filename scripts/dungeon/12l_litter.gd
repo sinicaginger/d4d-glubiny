@@ -29,7 +29,14 @@ func _lit_def() -> LitterDef:
 	return _lit_d
 
 func _lit_kinds() -> Array:
-	return _dir_res(LIT_DIR).filter(func(r: Resource) -> bool: return r is LitterKindDef and (r as LitterKindDef).enabled and (r as LitterKindDef).often > 0.0)
+	return _dir_res(LIT_DIR).filter(func(r: Resource) -> bool: return r is LitterKindDef and (r as LitterKindDef).enabled and (r as LitterKindDef).often > 0.0 and (_lit_junk() or not _lit_kept(r)))
+
+func _lit_junk() -> bool:
+	return (load("res://config/craft.tres") as CraftDef).junk_on
+
+# пригодится или съедобно: в счёт мешка не идёт и в бак не сдаётся
+func _lit_kept(k: LitterKindDef) -> bool:
+	return k != null and (k.keep or k.food != "")
 
 func _lit_kind(id: String) -> LitterKindDef:
 	var p := LIT_DIR + id + ".tres"
@@ -41,7 +48,8 @@ func _lit_id(k: LitterKindDef) -> String:
 func _lit_count() -> int:
 	var n := 0
 	for k: String in lit_bag:
-		n += int(lit_bag[k])
+		if not _lit_kept(_lit_kind(k)):
+			n += int(lit_bag[k])
 	return n
 
 # ───── СОХРАНЕНИЕ ─────
@@ -320,8 +328,11 @@ func _lit_show(s: Dictionary) -> void:
 	rng.seed = int(s["seed"])
 	var kinds := _lit_kinds().filter(func(k: LitterKindDef) -> bool: return bool(s["cap"]) or not k.only_captured)
 	var sum := 0.0
+	var far := _lit_to_heart(s["at"])
+	var often := {}
 	for k: LitterKindDef in kinds:
-		sum += k.often
+		often[k] = k.often * lerpf(1.0, k.far_more, far)
+		sum += often[k]
 	if sum <= 0.0:
 		return
 	var at: Vector2 = s["at"]
@@ -329,7 +340,7 @@ func _lit_show(s: Dictionary) -> void:
 		var r := rng.randf() * sum
 		var kd: LitterKindDef = kinds[-1]
 		for k: LitterKindDef in kinds:
-			r -= k.often
+			r -= often[k]
 			if r <= 0.0:
 				kd = k
 				break
@@ -357,6 +368,16 @@ func _lit_show(s: Dictionary) -> void:
 		n.transform = Transform3D(Basis(x, up, x.cross(up)).scaled(Vector3.ONE * k), p)
 		root.add_child(n)
 		(s["parts"] as Array).append({"node": n, "pos": p, "kind": _lit_id(kd), "i": i, "sway": kd.shape == 2, "b": n.basis, "ph": rng.randf() * TAU})
+
+# 0 — у деревни, 1 — у завода (Сердца); нет его в этом мире — у края карты
+func _lit_to_heart(q: Vector2) -> float:
+	var v := _cc(village_cell)
+	var home := Vector2(v.x, v.z)
+	var ln := Vector2(MAP_W, MAP_H).length() * 0.5 * CELL
+	if final_cell.x >= 0:
+		var f := _cc(final_cell)
+		ln = home.distance_to(Vector2(f.x, f.z))
+	return clampf(home.distance_to(q) / maxf(1.0, ln), 0.0, 1.0)
 
 func _lit_piece(kd: LitterKindDef, v: int) -> Node3D:
 	if kd.own_model != null:
@@ -439,7 +460,9 @@ func _interact_text(it: Dictionary) -> String:
 	var n := _lit_count()
 	match String(it["kind"]):
 		"litter":
-			return "[E] %s  ·  в мешке %d из %d" % [d.text_take, n, d.bag] if n < d.bag else d.text_full
+			if n >= d.bag and not _lit_near(d.reach).any(func(e: Array) -> bool: return _lit_kept(_lit_kind(e[1]["kind"]))):
+				return d.text_full
+			return "[E] %s  ·  в мешке %d из %d" % [d.text_take, n, d.bag]
 		"litter_bin":
 			return "[E] %s: %d" % [d.text_give, n] if n > 0 else "%s  ·  %s" % [d.text_bin, d.text_empty]
 		"vending":
@@ -466,23 +489,30 @@ func _interact() -> void:
 func _lit_take() -> void:
 	var d := _lit_def()
 	var room := d.bag - _lit_count()
-	if room <= 0:
+	var near := _lit_near(d.reach)
+	if room <= 0 and not near.any(func(e: Array) -> bool: return _lit_kept(_lit_kind(e[1]["kind"]))):
 		if _t - _lit_full_t > 4.0:
 			_lit_full_t = _t
 			_say(d.text_full, 3.0, Color(1.0, 0.85, 0.6))
 		return
 	var got := {}
+	var full := false
 	var spots: Array = []
-	for e: Array in _lit_near(d.reach):
-		if room <= 0:
-			break
+	for e: Array in near:
 		var s: Dictionary = e[0]
 		var p: Dictionary = e[1]
-		room -= 1
 		var kd := _lit_kind(p["kind"])
+		if not _lit_kept(kd):
+			if room <= 0:
+				continue
+			room -= 1
+		elif kd.food != "" and not bool(call("_food_find", kd.food)):
+			full = true   # рюкзак полон: пусть лежит
+			continue
 		var nm := kd.title if kd != null else String(p["kind"])
 		got[nm] = int(got.get(nm, 0)) + 1
-		lit_bag[p["kind"]] = int(lit_bag.get(p["kind"], 0)) + 1
+		if kd == null or kd.food == "":
+			lit_bag[p["kind"]] = int(lit_bag.get(p["kind"], 0)) + 1
 		s["gone"] = int(s["gone"]) | (1 << int(p["i"]))
 		_lit_gone[s["key"]] = s["gone"]
 		(s["parts"] as Array).erase(p)
@@ -490,6 +520,9 @@ func _lit_take() -> void:
 			spots.append(s)
 		_lit_fly(p["node"], 0.05 * float(got.size()))
 	if spots.is_empty():
+		if full and _t - _lit_full_t > 4.0:
+			_lit_full_t = _t
+			_say("Рюкзак полон", 2.0, Color(1.0, 0.85, 0.6))
 		return
 	cur_interact = {}
 	Audio.play("pickup", player.global_position)
@@ -531,10 +564,14 @@ func _lit_give(it: Dictionary) -> void:
 	var d := _lit_def()
 	var n := _lit_count()
 	var gold := 0.0
+	var keep := {}
 	for id: String in lit_bag:
 		var kd := _lit_kind(id)
+		if _lit_kept(kd):
+			keep[id] = lit_bag[id]
+			continue
 		gold += float(int(lit_bag[id]) * (kd.gold if kd != null else 1))
-	lit_bag = {}
+	lit_bag = keep
 	cur_interact = {}
 	var pay := roundi(gold * d.pay)
 	sv["gold"] = int(sv.get("gold", 0)) + pay

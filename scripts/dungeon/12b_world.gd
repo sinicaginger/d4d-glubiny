@@ -377,6 +377,16 @@ func _world_shrine(it: Dictionary) -> void:
 # Тоннель в скале: чем глубже, тем темнее экран; в полной темноте — спуск в пещеру, после — плавно светлеет.
 var cave_fade: ColorRect
 
+func _cave_fade_make() -> void:
+	if cave_fade != null:
+		return
+	cave_fade = ColorRect.new()
+	cave_fade.color = Color(0, 0, 0, 0)
+	cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx_layer.add_child(cave_fade)
+	fx_layer.move_child(cave_fade, 0)
+
 func _cave_tunnel_tick(delta: float) -> void:
 	var dark := 0.0
 	var go: Dictionary = {}
@@ -396,13 +406,7 @@ func _cave_tunnel_tick(delta: float) -> void:
 		dark = white
 	if cave_fade == null and dark <= 0.0:
 		return
-	if cave_fade == null:
-		cave_fade = ColorRect.new()
-		cave_fade.color = Color(0, 0, 0, 0)
-		cave_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
-		cave_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fx_layer.add_child(cave_fade)
-		fx_layer.move_child(cave_fade, 0)
+	_cave_fade_make()
 	var a := cave_fade.color.a
 	if dark > 0.0:
 		var c0 := Color.WHITE if white > 0.0 else Color.BLACK   # в пещеру — в черноту, наружу — в белый свет
@@ -554,6 +558,10 @@ func _back_to_surface() -> void:
 	_quest_hud()
 	_hero_save()
 
+# после смерти. Погибшему в надмире мир заново не строят — 12p_wake.gd
+func _wake_up() -> void:
+	_back_to_surface()
+
 # вместо экрана конца забега: победа — наверх с отметкой, смерть — мягкая (таверна, потеря части золота)
 func _world_end_run(won: bool) -> bool:
 	if not world_on:
@@ -588,7 +596,7 @@ func _world_end_run(won: bool) -> bool:
 	stamina = MAX_STAMINA
 	cave_from = Vector2i(-1, -1)
 	var who := last_hit_by if last_hit_by != "" else "что-то"
-	_back_to_surface()
+	_wake_up()
 	var at_tent := _tent_wake()
 	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else "Тебя убил: %s. Очнулась в таверне.") % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost > 0 or bag > 0:
@@ -1632,7 +1640,7 @@ func _quest_card(q: Dictionary) -> Dictionary:
 		task += "\nСложность: ур. %d" % int(q["lvl"])
 	task += "\n" + _quest_where_turn(q)
 	return {"title": _quest_name0(q), "giver": _quest_giver_text(q), "ask": "«%s»" % _quest_desc(q).replace("\n", " "),
-		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), int(q["xp"])]}
+		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), _xp_worth("quest", int(q["xp"]))]}
 
 var _smith_npc := {}
 func _open_smith(n: Dictionary) -> void:
@@ -2654,8 +2662,8 @@ func _elder_deed(vi: int, it: Dictionary) -> bool:
 			return false
 		quests.erase(q)
 		sv["gold"] = int(sv.get("gold", 0)) + int(q["gold"])
-		_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 		_log_reward("quest", _quest_name0(q), _quest_reward_text(q))
+		_gain_xp(int(q["xp"]), "quest", _quest_name0(q), true)
 		Audio.play("quest_turn_in")
 		_title(wd.elder_done.replace("{name}", String(surf_villages[vi]["name"])), 5.0)
 		_quest_hud()
@@ -3040,7 +3048,7 @@ func _story_check() -> void:
 	if s.reward_gold > 0:
 		sv["gold"] = int(sv.get("gold", 0)) + s.reward_gold
 	if s.reward_gold > 0 or s.reward_xp > 0:
-		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % s.reward_xp)] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
+		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % _xp_worth("story", s.reward_xp))] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
 	if s.reward_xp > 0:
 		_gain_xp(s.reward_xp, "story", _story_fmt(s.title), true)
 	story_i += 1
@@ -3202,7 +3210,7 @@ func _story_row() -> Dictionary:
 	if s.reward_gold > 0:
 		gift.append("%d зол." % s.reward_gold)
 	if s.reward_xp > 0:
-		gift.append("%d опыта" % s.reward_xp)
+		gift.append("%d опыта" % _xp_worth("story", s.reward_xp))
 	return {"title": sec["title"], "desc": t, "progress": float(have) / need if need > 1 else -1.0, "progress_text": "%d из %d" % [have, need] if need > 1 else "",
 		"reward": "Награда: " + ", ".join(gift) if not gift.is_empty() else "", "story": true}
 

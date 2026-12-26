@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Неоновая трубка"
+description = "В пузырьках на донышке ещё осталась чужая радость. Её хватит, чтобы светить."
+junk = true
+where = 1
+known = false
+hint = "В пустых пузырьках у вышек что-то ещё светится. Вот бы им стекло подлиннее."
+need_1 = "06_puzyrek"
+count_1 = 3
+need_2 = "02_butylka"
+count_2 = 2
+need_3 = "09_truba"
+count_3 = 1
+gives = 7
+item = "neonovaya_trubka"

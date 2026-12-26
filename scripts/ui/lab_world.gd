@@ -33,7 +33,7 @@ const PAGES := [
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Звук и музыка", SOUND], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
-	["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
+	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
@@ -54,10 +54,11 @@ const SWITCHES := [
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
 	["Доставка"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"], ["Места оживают от доставок", "res://config/growth.tres", "enabled"],
 	["Неожиданное в дороге"], ["Случается", "res://config/way_events.tres", "enabled"], ["", WAY, "enabled"],
-	["Существа"], ["Существа живут в мире", "res://config/creatures.tres", "enabled"], ["Друзья помогают в дороге", "res://config/creatures.tres", "help"], ["Друзья помогают в бою", "res://config/creatures.tres", "fight"], ["", "res://config/creatures/", "enabled"],
+	["Существа"], ["Существа живут в мире", "res://config/creatures.tres", "enabled"], ["Друзья помогают в дороге", "res://config/creatures.tres", "help"], ["Друзья помогают в бою", "res://config/creatures.tres", "fight"],
+	["Друзья живые в дороге: визжат, спят, мёрзнут, смотрят по сторонам", "res://config/creatures.tres", "alive"], ["Привалы: друзья устраиваются у костра и вокруг тебя", "res://config/creatures.tres", "camp"], ["На привале любимчик спит у тебя на коленях", "res://config/creatures.tres", "camp_lap"], ["", "res://config/creatures/", "enabled"],
 	["Кого из врагов можно приручить"], ["Диких врагов можно приручать", "res://config/creatures.tres", "tame"], ["", "res://config/enemies/", "tameable"],
 	["Места и сундуки"], ["Находки на полянах", W, "on_finds"], ["Загадки", W, "on_riddles"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
-	["Опасности и добыча"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на этих полянах", "res://config/glades.tres", "bosses"],
+	["Опасности и добыча"], ["Расти от путешествий, а не от убийств: у боя есть причина (без галочки — опыт за врагов, как раньше)", "res://config/purpose.tres", "enabled"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на этих полянах", "res://config/glades.tres", "bosses"],
 	["Лагеря врагов", W, "on_camps"], ["Боссы земель (по одному на землю)", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"],
 	["Стаи врагов: множитель", W, "mob_density"],
@@ -65,7 +66,8 @@ const SWITCHES := [
 	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"],
 	["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
 	["Готовка у костра", "res://config/craft.tres", "cook_on"], ["Поделки у костра", "res://config/craft.tres", "craft_on"], ["Ковка у кузнеца из своей руды", "res://config/craft.tres", "smith_on"], ["Ягоды, грибы, травы и руда растут", "res://config/craft.tres", "wild_food"],
-	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
+	["Хлам с дороги: биты, трубы, поделки из мусора, кола (без галочки — одни мечи и травы)", "res://config/craft.tres", "junk_on"], ["Биты и трубы рядом с мечами: 0 — только сделать, 1 — наравне", "res://config/craft.tres", "junk_weapons"],
+	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Окошко с крутящейся моделью при наведении на вещь", "res://config/icons.tres", "card_on"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
 	["Герой"], ["Скиллы: клавиши, значки, дерево (изученное не пропадёт)", "res://config/progress.tres", "skills_on"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина", "res://config/car.tres", "enabled"], ["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
@@ -90,7 +92,7 @@ const TABS := [
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/finds/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
-	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
+	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/progress.tres", "res://config/physical.tres", "res://config/rope.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
@@ -400,6 +402,8 @@ func fill() -> void:
 				_msg.text = no if no != "" else "Началось. Закрой пульт: это впереди."))
 		_fill_file(_file, "")
 	else:
+		if t[1] == "res://config/craft.tres":
+			_rows.add_child(ui._button("Дать хлам для пробы: банки, доски, гвозди, трубы, кола", func() -> void: _msg.text = g._junk_trial()))
 		_fill_file(t[1], t[2])
 	count()
 

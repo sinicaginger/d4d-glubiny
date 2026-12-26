@@ -267,6 +267,7 @@ func _init_hud() -> void:
 		if not CFG.ui_glass_hud:
 			(s["p"] as Control).remove_meta("glass_off")
 			(s["p"] as Control).material = null   # размытие под хотбаром каждый кадр — дорого (особенно на Retina)
+		(s["p"] as Control).set_meta("cell", ["inv", i])
 		hot_slots.append(s)
 
 func _init_inventory() -> void:
@@ -307,6 +308,7 @@ func _init_inventory() -> void:
 		var w := _mk_slot(eqw, pos, 52.0, true)
 		(w["p"] as Panel).gui_input.connect(_slot_input.bind("eq", sname))
 		(w["p"] as Panel).mouse_entered.connect(_slot_hover.bind("eq", sname))
+		(w["p"] as Panel).set_meta("cell", ["eq", sname])   # окошко вещи (06b_item_card.gd)
 		var cap := _mk_label(pos + Vector2(-10, 54), 11, eqw, Color(1, 1, 1, 0.55), false)
 		cap.size = Vector2(72, 16)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -359,6 +361,7 @@ func _init_inventory() -> void:
 		var w4 := _mk_slot(shop_panel, Vector2((i % 4) * 72, 28 + (i / 4) * 78), 52.0, true)
 		(w4["p"] as Panel).gui_input.connect(_slot_input.bind("shop", i))
 		(w4["p"] as Panel).mouse_entered.connect(_slot_hover.bind("shop", i))
+		(w4["p"] as Panel).set_meta("cell", ["shop", i])   # окошко вещи (06b_item_card.gd)
 		var price := _mk_label(Vector2(-6, 54), 12, w4["p"], Color(1, 0.85, 0.4), false)
 		price.size = Vector2(64, 16)
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -372,6 +375,7 @@ func _init_inventory() -> void:
 		var w2 := _mk_slot(win, Vector2(22 + (k % 6) * 56, 52 + (k / 6) * 56), 52.0, true)
 		(w2["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w2["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
+		(w2["p"] as Panel).set_meta("cell", ["inv", i])   # окошко вещи (06b_item_card.gd)
 		slot_w["inv:%d" % i] = w2
 	var rows := int(ceil(float(INV_SIZE - HOTBAR) / 6.0))
 	# хотбар при открытом инвентаре — на своём месте внизу экрана (те же ячейки, что в игре, но их можно трогать)
@@ -383,6 +387,7 @@ func _init_inventory() -> void:
 		var w3 := _mk_slot(hb, Vector2(float(i) * 54.0, 0.0), 50.0, true)
 		(w3["p"] as Panel).gui_input.connect(_slot_input.bind("inv", i))
 		(w3["p"] as Panel).mouse_entered.connect(_slot_hover.bind("inv", i))
+		(w3["p"] as Panel).set_meta("cell", ["inv", i])   # окошко вещи (06b_item_card.gd)
 		(w3["hint"] as Label).text = _hot_label(i)
 		slot_w["inv:%d" % i] = w3
 	var dy := 52 + rows * 56 + 12

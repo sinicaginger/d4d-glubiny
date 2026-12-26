@@ -86,7 +86,7 @@ func _wev_free(pp: Vector3) -> bool:
 	var d := _wev_def()
 	if swimming or climbing or wall_on or rope_on or sitting:
 		return false
-	if not _glade_at(pp).is_empty():   # вокруг и так монстры
+	if _glade_busy(pp):   # вокруг и так монстры
 		return false
 	var lead: Dictionary = get("_guide")   # проводник рядом: первая встреча важнее (12o_intro.gd)
 	if not lead.is_empty() and (lead["n"]["pos"] as Vector3).distance_to(pp) < 60.0:

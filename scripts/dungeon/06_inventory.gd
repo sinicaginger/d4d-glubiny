@@ -75,7 +75,7 @@ func _open_inv(shop: bool) -> void:
 	blocking = false
 	held = {}
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	detail_label.text = "Наведи на предмет, чтобы увидеть характеристики."
+	detail_label.text = "Наведи на вещь, чтобы рассмотреть её."
 	_refresh_inv()
 
 func _close_inv() -> void:
@@ -167,6 +167,11 @@ func _win_off_bars(pos: Vector2, sz: Vector2, vp: Vector2) -> Vector2:
 func _refresh_inv() -> void:
 	var shop := scr == "shop"
 	(inv_root.get_node("eqwin") as Control).size.y = (500.0 if shop else 480.0) if surface else 570.0   # на поверхности нет реликвий забега
+	# под ячейками рюкзака: описание вещи, а если оно в своём окошке (06b_item_card.gd) — только короткие сообщения
+	var bag := inv_root.get_node("win") as Control
+	bag.size.y = detail_label.position.y + (116.0 if bool(call("_card_on")) else 190.0)
+	detail_label.size = Vector2(336, bag.size.y - detail_label.position.y - 64.0)
+	inv_hint.position.y = bag.size.y - 60.0
 	_place_windows()
 	var hn := String(get("hero_name")) if get("hero_name") != null else ""
 	eq_title.text = "Торговец" if shop else (hn if hn != "" else "Персонаж")
@@ -219,8 +224,10 @@ func _refresh_inv() -> void:
 		IconVox.put(tr, _relic_icon(id))
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.custom_minimum_size = Vector2(30, 30)
-		tr.tooltip_text = "%s — %s" % [RELICS[id][0], RELICS[id][1]]
-		tr.mouse_entered.connect(func() -> void: detail_label.text = "Реликвия: %s — %s" % [RELICS[id][0], RELICS[id][1]])
+		tr.set_meta("cell", ["relic", id])
+		if not bool(call("_card_on")):
+			tr.tooltip_text = "%s — %s" % [RELICS[id][0], RELICS[id][1]]
+		tr.mouse_entered.connect(func() -> void: detail_label.text = "" if bool(call("_card_on")) else "Реликвия: %s — %s" % [RELICS[id][0], RELICS[id][1]])
 		relic_box.add_child(tr)
 	if shop:
 		inv_hint.text = "Клик по товару — купить. ПКМ по своей вещи — продать за полцены. Tab/Esc — закрыть."
@@ -230,6 +237,9 @@ func _refresh_inv() -> void:
 	held_icon.visible = not held.is_empty()
 
 func _slot_hover(kind: String, key: Variant) -> void:
+	if bool(call("_card_on")):   # название и описание — в окошке вещи (06b_item_card.gd), здесь только «Продано», «Выброшено»…
+		detail_label.text = ""
+		return
 	var it := _get_slot(kind, key)
 	if it.is_empty():
 		detail_label.text = SLOT_NAMES.get(String(key), "Пустая ячейка") if kind == "eq" else "Пустая ячейка"

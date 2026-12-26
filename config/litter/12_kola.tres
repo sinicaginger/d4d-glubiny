@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LitterKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/litter_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Целая кола"
+shape = 11
+colors = PackedColorArray(0.75, 0.08, 0.06, 1)
+color2 = Color(1, 0.86, 0.6, 1)
+often = 0.3
+gold = 0
+food = "kola"
+glow = 0.7
