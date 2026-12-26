@@ -117,7 +117,7 @@ var _view: SubViewport = null
 var _asked := false             # мир уже отдают окну создания героя
 
 func _grown() -> bool:
-	return is_instance_valid(_dungeon) and bool(_dungeon.get("menu_ready"))
+	return is_instance_valid(_dungeon) and _dungeon.get("menu_ready") == true
 
 func _grow(box: Control) -> void:
 	var pic := TextureRect.new()
