@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_7fjtd")
 id = "abyss"
-title = "Бездна"
+title = "Звёздная Бездна"
 wall_color = Color(0.26, 0.2, 0.34, 1)
 floor_color = Color(0.18, 0.14, 0.24, 1)
 light_color = Color(0.8, 0.45, 1, 1)

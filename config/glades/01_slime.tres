@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Слизневый луг"
+title = "Луг Лунных Капель"
 often = 1.2
 to_level = 40
 mobs = Array[String](["slime", "shroom", "beetle"])

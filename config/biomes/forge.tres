@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_n6g4f")
 id = "forge"
-title = "Огненная кузня"
+title = "Кузня Падающих Звёзд"
 wall_color = Color(0.42, 0.26, 0.22, 1)
 floor_color = Color(0.3, 0.2, 0.18, 1)
 light_color = Color(1, 0.55, 0.25, 1)

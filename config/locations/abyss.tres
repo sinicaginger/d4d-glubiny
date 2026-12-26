@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_l5nof")
 id = "abyss"
-title = "Бездна"
+title = "Звёздная Бездна"
 description = "Последний спуск. Победи Владыку Бездны."
 biome = "abyss"
 floors = 4

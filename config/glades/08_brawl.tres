@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Поляна раздора"
+title = "Поляна Грозовых Сердец"
 often = 0.8
 from_level = 8
 mobs = Array[String](["ogre", "hound", "archer", "imp", "beetle"])

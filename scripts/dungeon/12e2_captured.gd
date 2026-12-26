@@ -1091,7 +1091,7 @@ func _quest_desc(q: Dictionary) -> String:
 	var d := _story()
 	var v := Vector2((q["cell"] as Vector2i) - village_cell)
 	var side: String = (call("_goal_sides") as Array)[posmod(int(round(v.angle() / (PI * 0.25))), 8)]
-	return (d.say_free if d != null else "{place}").format({"place": String(q["title"]).to_lower(), "side": side})
+	return (d.say_free if d != null else "{place}").format({"place": q["title"], "side": side})
 
 func _quest_card(q: Dictionary) -> Dictionary:
 	var c := super(q)

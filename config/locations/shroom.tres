@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_ktkf1")
 id = "shroom"
-title = "Грибные пещеры"
+title = "Гроты Сияющих Спор"
 description = "Ядовитые споры и кислотные лужи. Матка-грибница ждёт в глубине."
 biome = "shroom"
 tier = 1

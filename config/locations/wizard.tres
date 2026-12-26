@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "wizard"
-title = "Башня колдуна"
+title = "Башня Звёздного Колдуна"
 description = "Цель путешествия. Дверь запечатана: нужны осколки печати от боссов земель. Наверху — колдун."
 biome = "abyss"
 floors = 3

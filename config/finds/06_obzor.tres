@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Обзорное место"
+title = "Небесный Уступ"
 kind = 5
 count = 3
 by_way = true

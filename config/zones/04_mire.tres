@@ -5,15 +5,15 @@
 
 [resource]
 script = ExtResource("1")
-title = "Мёртвые топи"
+title = "Топи забытых снов"
 from = 0.66
 biome = ExtResource("2")
 level = 13
 level_span = 4
 mobs = Array[String](["drowned", "bloater", "ghost", "necro"])
 packs = 60
-village = "Последний приют"
-more_villages = Array[String](["Гнилая Гать"])
+village = "Последний Свет"
+more_villages = Array[String](["Жемчужная Гать"])
 trouble = "Из топей выходит утопленница-ведьма. Это гул поднял её со дна. Убей её, и на тропах снова станет тихо."
 boss = "drowned"
 boss_title = "Ведьма Чёрной воды"

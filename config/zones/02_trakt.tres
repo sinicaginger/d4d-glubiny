@@ -5,14 +5,14 @@
 
 [resource]
 script = ExtResource("1")
-title = "Холмы у старого тракта"
+title = "Холмы лунного ветра"
 from = 0.22
 biome = ExtResource("2")
 level = 4
 mobs = Array[String](["hound", "hound", "spider", "archer"])
 packs = 34
-village = "Бродовая"
-more_villages = Array[String](["Ольховка", "Камышино"])
+village = "Лунный Брод"
+more_villages = Array[String](["Эйвелла", "Серебряный Шёпот"])
 trouble = "Вожак волчьей стаи режет наш скот у брода. Пока он жив, к нам никто не ходит."
 boss = "hound"
 boss_title = "Вожак Серая Грива"

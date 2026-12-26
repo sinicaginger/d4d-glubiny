@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Песчаный круг"
+title = "Круг Золотых Песков"
 biomes = Array[String](["desert"])
 mobs = Array[String](["beetle", "skeleton", "fire_el", "spider"])
 boss = "fire_el"
