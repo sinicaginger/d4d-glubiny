@@ -439,7 +439,7 @@ func _lab_clear(all: bool) -> void:
 		if not is_instance_valid(n):
 			continue
 		var near := (n as Node3D).global_position.distance_to(player.global_position) < 45.0
-		if e.has("lab") or (all and near and not e.has("fboss") and not bool(e.get("key", false)) and String(e["kind"]) != "boss"):
+		if e.has("lab") or (all and near and not e.has("fboss") and not e.has("gboss") and not bool(e.get("key", false)) and String(e["kind"]) != "boss"):
 			if is_same(e, lock_e):
 				_lock_clear()
 			if is_same(e, focus_enemy):
@@ -608,7 +608,7 @@ func _lab_meter() -> void:
 # Правки биома видны на ней за пару секунд. Герой не сохраняется, при возврате он такой же и там же, где был.
 
 const TRY_KEEP: Array[String] = ["level", "xp", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
-	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_more", "guard_won", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs"]
+	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_more", "guard_won", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs", "cr_book", "cr_team", "beast_met", "beast_kills"]
 var _try_was := {}
 var _try_lbl: Label = null
 

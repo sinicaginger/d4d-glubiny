@@ -506,7 +506,7 @@ func _skill_bar_update() -> void:
 	_skill_bar.queue_redraw()
 
 func _skill_bar_draw() -> void:
-	if scr != "play" or not CFG.skill_bar or not _skills_on():
+	if scr != "play" or not CFG.skill_bar or not _skills_on() or (big_map and CFG.map_hide_hud):
 		return
 	var vs := _skill_bar.size
 	var sz := CFG.skill_bar_size

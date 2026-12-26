@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Песчаный круг"
+biomes = Array[String](["desert"])
+mobs = Array[String](["beetle", "skeleton", "fire_el", "spider"])
+boss = "fire_el"
+boss_title = "Знойный дух"
+boss_scale = 2.8
+boss_hp = 10.0
+boss_dmg = 1.4

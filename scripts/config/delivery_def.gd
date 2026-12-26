@@ -93,6 +93,7 @@ extends Resource
 @export var route := true                                 ## на большой карте (M) можно ставить точки пути мышью
 @export var way_line := true                              ## показывать пешую дорогу до места, пока своих точек на карте нет
 @export var card_map := true                              ## карта с точкой, куда нести, в окне выбора посылки
+@export var card_map_zoom := false                        ## приблизить её к дороге (выкл — весь мир целиком, как на большой карте)
 @export var card_map_open := true                         ## она видна сразу (выкл — открывается кнопкой «Карта»)
 @export var beam := true                                  ## столб света над следующей точкой пути и над местом, куда нести
 @export var route_color := Color(0.45, 0.9, 1.0)          ## цвет пути на карте

@@ -10,6 +10,8 @@ const NAMES := {
 	"shield_surf": "Катание на щите", "tent": "Палатка", "night_tall": "Ночью: Долговязый", "night_listener": "Ночью: Слухач", "night_burrower": "Ночью: Подпесочник",
 	"night_frostbride": "Ночью: Стужа", "enemy_alert_rat": "Заметила крыса", "enemy_alert_slime": "Заметил слизень", "enemy_alert_skeleton": "Заметил скелет", "enemy_alert_ghost": "Заметил призрак",
 	"enemy_alert_wraith": "Заметил дух", "enemy_alert_necro": "Заметил некромант", "enemy_alert_watcher": "Заметил наблюдатель", "enemy_alert_guard": "Заметил охранник", "enemy_alert_iron_dog": "Заметил железный пёс",
+	"cr_friend": "Существо подружилось", "cr_puhl": "Голос: Пухль", "cr_listouh": "Голос: Листоух", "cr_kaplyush": "Голос: Каплюш", "cr_kamnelob": "Голос: Камнелоб",
+	"cr_mertsun": "Голос: Мерцун", "cr_gromushek": "Голос: Громушек", "cr_peschen": "Голос: Песчень", "cr_snezhen": "Голос: Снежень",
 	"day": "Поле днём", "night": "Поле ночью", "village": "Деревня днём", "village_night": "Деревня ночью", "desert": "Пустыня", "snow": "Снега", "wastes": "Пустоши", "snow_night": "Снега ночью", "wastes_night": "Пустоши ночью", "mire": "Топь", "beach": "Берег",
 	"cave": "Пещера", "captured": "Захваченная земля", "fire": "Костёр", "tower_hum": "Гул вышки", "surf": "Прибой", "lake": "Озеро", "pump": "Насос у нефти", "rain": "Дождь", "wind": "Ветер",
 	"calls_day": "Голоса: птицы", "calls_night": "Голоса: сова", "calls_village": "Голоса: деревня", "calls_village_night": "Голоса: деревня ночью", "calls_snow": "Голоса: порыв в снегах",
