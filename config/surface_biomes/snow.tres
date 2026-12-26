@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
 
+[ext_resource type="Resource" path="res://config/cliffs/07_snowy.tres" id="cl"]
 [ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/config/rock_def.gd" id="3"]
@@ -40,3 +41,4 @@ tree_leaf2 = Color(0.86, 0.92, 0.97, 1)
 rock_chance = 0.008
 trees = Array[ExtResource("2")]([ExtResource("t0")])
 rocks = Array[ExtResource("3")]([ExtResource("r0"), ExtResource("r1")])
+cliff_look = ExtResource("cl")

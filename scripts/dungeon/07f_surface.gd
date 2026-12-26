@@ -2548,6 +2548,8 @@ class SBuf:
 	var nn := PackedVector3Array()
 	var cc := PackedColorArray()
 	var ii := PackedInt32Array()
+	var uv := PackedVector2Array()    # рельеф скал (07g): x — насколько здесь скала, y = 1 — в uv2 лежит наклон стены
+	var uv2 := PackedVector2Array()
 
 	func _grow(v: Vector3, m: Vector3, n: Vector3) -> Vector3:
 		var e := Vector3(signf(v.x - m.x), signf(v.y - m.y), signf(v.z - m.z)) * SEAM
@@ -3025,7 +3027,7 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
+const HOT_LOOK := ["cliff_look", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
@@ -3150,7 +3152,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres"]
+const HOT_LIVE_FILES := ["res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3168,6 +3170,8 @@ func _hot_live() -> void:
 				_water_look()
 			elif pth == "res://config/fire.tres":
 				_fire_look()
+			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
+				_sg_textures()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
 		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
 			set("_wx_list", [])   # новая погода
@@ -3408,12 +3412,17 @@ func _surf_mesh(sb: SBuf) -> MeshInstance3D:
 	arr[Mesh.ARRAY_NORMAL] = sb.nn
 	if not sb.cc.is_empty():
 		arr[Mesh.ARRAY_COLOR] = sb.cc
+	if not sb.uv.is_empty():
+		arr[Mesh.ARRAY_TEX_UV] = sb.uv
+		arr[Mesh.ARRAY_TEX_UV2] = sb.uv2
 	arr[Mesh.ARRAY_INDEX] = sb.ii
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, sg_mat if sg_on else _lk_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	if not sb.uv.is_empty():
+		mi.extra_cull_margin = 2.0   # скалы выступают за меш
 	world_root.add_child(mi)
 	return mi
 
