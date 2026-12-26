@@ -15,3 +15,6 @@ ai = "swarm"
 climb = 1.1
 threat = 1
 pack_size = Vector2i(3, 4)
+tame_help = 1
+tame_power = 0.3
+tame_fight = 0.4

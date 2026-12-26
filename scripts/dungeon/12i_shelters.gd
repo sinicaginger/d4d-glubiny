@@ -339,8 +339,8 @@ func _interact_text(it: Dictionary) -> String:
 	if String(it["kind"]) != "shelter":
 		return super(it)
 	var vi := int(it["vi"])
-	if not cargo.is_empty() and int(cargo["vi"]) == vi:
-		return "[E] Отдать: %s" % _cargo_def(cargo).title
+	if not _cargo_for(vi).is_empty():
+		return "[E] Отдать: %s" % _cargo_names(_cargo_for(vi))
 	return "[E] %s" % _dlv_village(vi)
 
 func _interact() -> void:

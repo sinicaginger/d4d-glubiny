@@ -19,9 +19,16 @@ var _fire_grass := false      # появились новые костры: тр
 var _fire_t := 0.0
 var _fire_t2 := 0.0
 
+# файл держим в памяти: иначе Godot выбрасывает его сразу после вызова и читает с диска заново каждый кадр (~19 мс).
+# Правки на ходу приходят сами: Game.reread меняет этот же объект
+var _fire_d: FireDef
+
 func _fire_def() -> FireDef:
-	var d := load(FIRE) as FireDef if ResourceLoader.exists(FIRE) else null
-	return d if d != null else FireDef.new()
+	if _fire_d == null:
+		_fire_d = load(FIRE) as FireDef if ResourceLoader.exists(FIRE) else null
+		if _fire_d == null:
+			_fire_d = FireDef.new()
+	return _fire_d
 
 # огонь костра на земле в точке p. tip — у огня из кубиков есть верхушка; smokes — дымит ли сам
 func _fire_add(p: Vector3, light: OmniLight3D = null, tip := true, smokes := true) -> void:

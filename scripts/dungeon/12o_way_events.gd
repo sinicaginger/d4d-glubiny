@@ -86,6 +86,11 @@ func _wev_free(pp: Vector3) -> bool:
 	var d := _wev_def()
 	if swimming or climbing or wall_on or rope_on or sitting:
 		return false
+	if not _glade_at(pp).is_empty():   # вокруг и так монстры
+		return false
+	var lead: Dictionary = get("_guide")   # проводник рядом: первая встреча важнее (12o_intro.gd)
+	if not lead.is_empty() and (lead["n"]["pos"] as Vector3).distance_to(pp) < 60.0:
+		return false
 	var c := _cell_of(pp)
 	if Vector2(c - village_cell).length() * CELL < d.from_village:
 		return false
@@ -103,7 +108,7 @@ func _wev_free(pp: Vector3) -> bool:
 
 # первые посылки дорога тихая (delivery.tres → quiet_n): врагов события тогда не приводят
 func _wev_quiet() -> bool:
-	return not cargo.is_empty() and dlv_n < _dlv().quiet_n
+	return not cargo.is_empty() and _dlv_quiet()
 
 func _wev_pool() -> Array:
 	var out := []
@@ -170,7 +175,7 @@ func _wev_start(d: WayEventDef) -> bool:
 	match d.kind:
 		0: _sack_make(ev)
 		1: ok = _wev_lost_make(ev)
-		2: ok = _guide_make(ev)
+		2: ok = _wev_guide_make(ev)
 		3: _stars_make(ev)
 		4: _whale_make(ev)
 		5: _trader_make(ev)
@@ -197,7 +202,7 @@ func _wev_live(ev: Dictionary, delta: float, pp: Vector3) -> void:
 	match d.kind:
 		0: _sack_tick(ev, delta, pp)
 		1: _wev_lost_tick(ev, delta, pp, dist)
-		2: _guide_tick(ev, delta, pp)
+		2: _wev_guide_tick(ev, delta, pp)
 		3: _stars_tick(ev, delta, pp)
 		4: _whale_tick(ev, delta, pp)
 		5: _trader_tick(ev, delta, pp, dist)
@@ -834,7 +839,7 @@ func _whale_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
 
 # ───── СВЕТЛЯЧКИ-ПРОВОДНИКИ ─────
 
-func _guide_make(ev: Dictionary) -> bool:
+func _wev_guide_make(ev: Dictionary) -> bool:
 	var d: WayEventDef = ev["def"]
 	var from := _cell_of(ev["pos"])
 	var path: Array[Vector3] = []
@@ -876,10 +881,10 @@ func _guide_make(ev: Dictionary) -> bool:
 	ev["mm"] = mm
 	ev["wide"] = 2.4
 	ev["go"] = false
-	_guide_swarm(ev)
+	_wev_guide_swarm(ev)
 	return true
 
-func _guide_swarm(ev: Dictionary) -> void:
+func _wev_guide_swarm(ev: Dictionary) -> void:
 	var mm: MultiMesh = ev["mm"]
 	var w := float(ev["wide"])
 	for i in mm.instance_count:
@@ -890,7 +895,7 @@ func _guide_swarm(ev: Dictionary) -> void:
 		var k := 0.45 + 0.75 * pow(0.5 + 0.5 * sin(_t * 3.0 + h * 5.0), 2.0)
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * k), p))
 
-func _guide_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
+func _wev_guide_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
 	var d: WayEventDef = ev["def"]
 	var root: Node3D = ev["node"]
 	var path: Array = ev["path"]
@@ -929,7 +934,7 @@ func _guide_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
 	p.y = lerpf(p.y, _surf_raw(p.x, p.z), 1.0 - exp(-delta * 3.0))
 	root.position = p
 	ev["pos"] = p
-	_guide_swarm(ev)
+	_wev_guide_swarm(ev)
 
 # ───── БЕГУЩАЯ СТАЙКА ─────
 

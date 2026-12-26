@@ -8,7 +8,8 @@ const DLV_FILE := "res://config/delivery.tres"
 const CARGO_DIR := "res://config/cargo/"
 const SHELTER_VI := 100            # vi приютов: 100, 101 … (12i_shelters.gd)
 
-var cargo := {}                    # что герой несёт (пусто — ничего)
+var cargo := {}                    # что герой несёт (пусто — ничего). Посылок несколько — это та, к чьему адресату ведёт карта
+var cargo_more: Array = []         # остальные за спиной. Все вместе — _cargos()
 var cargo_ground: Array = []       # что лежит на земле
 var route_pts: Array[Vector2i] = []
 var dlv_n := 0                     # сколько доставлено
@@ -80,7 +81,7 @@ func _dlv_cell(c: Dictionary) -> Vector2i:
 
 func _prog_save(h: Dictionary) -> void:
 	super(h)
-	h["dlv"] = {"n": dlv_n, "back": cargo.duplicate(true), "ground": cargo_ground.duplicate(true), "lost": _dlv_lost_made, "won": guard_won.duplicate(true),
+	h["dlv"] = {"n": dlv_n, "back": cargo.duplicate(true), "more": cargo_more.duplicate(true), "ground": cargo_ground.duplicate(true), "lost": _dlv_lost_made, "won": guard_won.duplicate(true),
 		"route": route_pts.map(func(p: Vector2i) -> Array: return [p.x, p.y])}
 
 func _hero_load() -> void:
@@ -90,6 +91,7 @@ func _hero_load() -> void:
 	var s: Dictionary = (w as Dictionary).get("dlv", {}) if w is Dictionary else {}
 	dlv_n = int(s.get("n", 0))
 	cargo = (s.get("back", {}) as Dictionary).duplicate(true)
+	cargo_more = (s.get("more", []) as Array).duplicate(true)
 	cargo_ground = (s.get("ground", []) as Array).duplicate(true)
 	_dlv_lost_made = bool(s.get("lost", false))
 	guard_won = (s.get("won", []) as Array).duplicate(true)
@@ -258,8 +260,11 @@ func _goal_box() -> void:
 	if cargo.is_empty() or int(cargo["vi"]) != -2 or not surface:
 		return
 	var to := _dlv_cell(cargo)
+	if not _goal.is_empty() and _goal["to"] == to and _goal.has("done") and is_instance_valid(_goal["root"]) and (_goal["who"] as Vector3).distance_to(player.global_position) < 60.0:
+		_goal.erase("done")   # сюда же несут ещё одну: ждёт тот же человек
 	if _goal.is_empty() or _goal["to"] != to or _goal.has("done") or not is_instance_valid(_goal["root"]):
-		if not _goal.is_empty() and is_instance_valid(_goal["root"]):
+		# кому только что отдали, не исчезает на глазах
+		if not _goal.is_empty() and is_instance_valid(_goal["root"]) and not (_goal.has("done") and (_goal["who"] as Vector3).distance_to(player.global_position) < 60.0):
 			(_goal["root"] as Node).queue_free()
 		_goal_build(to)
 	interacts.append({"kind": "cargo_in", "pos": (_goal["who"] as Vector3) + Vector3(0, 1.0, 0)})
@@ -326,8 +331,9 @@ func _dlv_aim_all() -> void:
 	for q: Dictionary in quest_board + quests:
 		if String(q["kind"]) == "deliver":
 			_dlv_aim(q["cargo"])
-	if not cargo.is_empty() and _dlv_aim(cargo):
-		_log(_dlv().moved.replace("{to}", _dlv_place(cargo)), Color(1.0, 0.85, 0.6))
+	for c: Dictionary in _cargos():
+		if _dlv_aim(c):
+			_log(_dlv().moved.replace("{to}", _dlv_place(c)), Color(1.0, 0.85, 0.6))
 
 # true — теперь это другое место
 func _dlv_aim(c: Dictionary) -> bool:
@@ -441,6 +447,10 @@ func _cargo_new(id: String, o: Dictionary) -> Dictionary:
 	return {"id": id, "hp": 100.0, "to": [c.x, c.y], "vi": int(o["vi"]), "name": String(o["name"]), "dist": float(o["dist"])}
 
 # посылки на выбор: одни и те же, пока что-нибудь не доставлено
+# можно ли сейчас просить отнести такой груз (12i2_growth.gd)
+func _cargo_offered(_cd: CargoDef) -> bool:
+	return true
+
 func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 	_dlv()
 	var rng := RandomNumberGenerator.new()
@@ -449,7 +459,7 @@ func _dlv_make_offers(from: Vector2i, vi: int, n: int) -> Array:
 	var pool: Array[String] = []
 	for k: String in _dlv_defs:
 		var cd: CargoDef = _dlv_defs[k]
-		if cd.enabled and cd.share > 0.0 and not cd.lost and (not _dlv_early() or cd.kg <= _dlv().foot_kg):
+		if cd.enabled and cd.share > 0.0 and not cd.lost and _cargo_offered(cd) and (not _dlv_early() or cd.kg <= _dlv().foot_kg):
 			pool.append(k)
 	var used := {}
 	while out.size() < n and not pool.is_empty():
@@ -519,6 +529,8 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	else:
 		way += "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
 	way += _card_more(from, to) + _card_guards(plan)
+	if not cargo.is_empty() and _dlv().weight > 0.0:
+		way += "\n" + (_dlv().card_with.replace("{kg}", str(int(round(_carry_felt(c))))) if _carry_ok(c) else _dlv().carry_heavy)
 	var fear: Array[String] = []
 	if cd.fragile >= 2.0:
 		fear.append("ударов")
@@ -560,7 +572,8 @@ func _card_map(from: Vector2i, to: Vector2i, title: String, plan := {}) -> Dicti
 		var vi := int(p["vi"])
 		if p["cell"] != to and (vi < SHELTER_VI or d.shelter_on_map or poi_done.has("dlv%d" % vi)):
 			spots.append([p["cell"], _dlv_village(vi)])
-	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side),
+	return {"look": _map_look(), "cells": Vector2(MAP_W, MAP_H), "names": d.card_map_zoom,
+		"view": Rect2(box.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side) if d.card_map_zoom else Rect2(0, 0, MAP_W, MAP_H),
 		"from": from, "to": to, "title": title, "way": way, "short": short, "foes": foes, "hard_color": d.hard_color, "spots": spots, "goal_color": d.goal_color, "route_color": d.route_color}
 
 # короткая дорога и засады словами: насколько короче и по силам ли те, кто там стоит
@@ -614,14 +627,14 @@ func _card_more(from: Vector2i, to: Vector2i) -> String:
 func _interact_text(it: Dictionary) -> String:
 	match String(it["kind"]):
 		"post":
-			if not cargo.is_empty() and int(cargo["vi"]) == int(it["vi"]):
-				return "[E] Отдать: %s" % _cargo_def(cargo).title
-			return "[E] %s: взять груз" % _dlv().post_name if cargo.is_empty() else "[E] %s" % _dlv().post_name
+			if not _cargo_for(int(it["vi"])).is_empty():
+				return "[E] Отдать: %s" % _cargo_names(_cargo_for(int(it["vi"])))
+			return "[E] %s: взять груз" % _dlv().post_name if _cargos().size() < _dlv().carry_n else "[E] %s" % _dlv().post_name
 		"cargo":
 			var c: Dictionary = it["cargo"]
 			return "[E] %s: %s" % ["Осмотреть" if bool(c.get("lost", false)) else "Поднять", _cargo_def(c).title]
 		"cargo_in":
-			return "[E] Отдать: %s" % _cargo_def(cargo).title if not cargo.is_empty() else ""
+			return "[E] Отдать: %s" % _cargo_names(_cargo_for(-2)) if not cargo.is_empty() else ""
 	return super(it)
 
 func _interact() -> void:
@@ -632,8 +645,7 @@ func _interact() -> void:
 		"cargo":
 			_cargo_look(it["cargo"])
 		"cargo_in":
-			if not cargo.is_empty():
-				_cargo_deliver()
+			_cargo_hand(-2)
 		_:
 			super()
 
@@ -659,15 +671,16 @@ func _post_open(vi: int) -> void:
 	_post_offers = []
 	_post_extra = _post_more(vi)
 	_post_words = _post_hello(vi)
-	if not cargo.is_empty():
-		if int(cargo["vi"]) == vi:
-			_cargo_deliver()
-		else:
-			_post_words = d.post_busy
-			_post_talk()
+	if _cargo_hand(vi):
+		return
+	if not cargo.is_empty() and _cargos().size() >= d.carry_n:
+		_post_words = d.post_busy
+		_post_talk()
 		return
 	var from := _cell_of(player.global_position)
-	_post_offers = _dlv_make_offers(from, vi, d.offers)
+	var mine := _cargos() + cargo_ground   # уже взятое второй раз не предложат
+	_post_offers = _dlv_make_offers(from, vi, d.offers).filter(func(o: Dictionary) -> bool:
+		return not mine.any(func(c: Dictionary) -> bool: return c["id"] == o["id"] and c["name"] == o["name"]))
 	if _post_offers.is_empty():
 		_post_words = d.post_none
 	_post_talk()
@@ -724,7 +737,7 @@ func _talk_choice(i: int) -> void:
 			talk_ui.card(_cargo_card(_post_pick, _cell_of(player.global_position), _post_title()), true, "")
 		"lost":
 			_talk_close()
-			if i == 0 and cargo.is_empty():
+			if i == 0 and _carry_ok(_post_lost):
 				_ground_remove(_post_lost)
 				_cargo_take(_post_lost)
 
@@ -734,10 +747,14 @@ func _talk_accept() -> void:
 		_dlv_adopt()
 		return
 	var c := _post_pick
-	_talk_close()
-	if not c.is_empty() and cargo.is_empty():
-		_cargo_take(c)
 	_post_pick = {}
+	if not c.is_empty() and not _carry_ok(c):   # не поднять — пусть выберет другую
+		_post_words = _dlv().carry_heavy
+		_post_ask()
+		return
+	_talk_close()
+	if not c.is_empty():
+		_cargo_take(c)
 
 func _talk_close() -> void:
 	_post_mode = ""
@@ -746,8 +763,8 @@ func _talk_close() -> void:
 # ───── ВЗЯТЬ, ПОСТАВИТЬ, ОТДАТЬ ─────
 
 func _cargo_look(c: Dictionary) -> void:
-	if not cargo.is_empty():
-		_say(_dlv().post_busy, 2.5)
+	if not _carry_ok(c):
+		_say(_dlv().post_busy if _cargos().size() >= _dlv().carry_n else _dlv().carry_heavy, 2.5)
 		return
 	var cd := _cargo_def(c)
 	var note := _dlv().drop_note if c.has("drop") else cd.note
@@ -757,28 +774,102 @@ func _cargo_look(c: Dictionary) -> void:
 		var d := _dlv()
 		_post_say("lost", d.lost_who, _dlv_fmt(note, c, _cell_of(player.global_position)), [d.lost_yes, d.lost_no])
 		return
-	_ground_remove(c)
-	_cargo_take(c)
+	var at := _ground_at(c)
+	var pile := [c]
+	if c.has("from") and not c.has("drop"):   # своё: ставили вместе — вместе и поднимаем
+		pile.append_array(cargo_ground.filter(func(g: Dictionary) -> bool:
+			return not is_same(g, c) and g.has("from") and not g.has("drop") and _ground_at(g).distance_to(at) < 3.5))
+	for g: Dictionary in pile:
+		if _carry_ok(g):
+			_ground_remove(g)
+			_cargo_take(g)
+
+func _ground_at(c: Dictionary) -> Vector2:
+	var a: Array = c["pos"]
+	return Vector2(float(a[0]), float(a[1]))
+
+# ───── НЕСКОЛЬКО ПОСЫЛОК СРАЗУ ─────
+
+func _cargos() -> Array:
+	return [] if cargo.is_empty() else [cargo] + cargo_more
+
+# сколько килограммов кажется всё вместе; plus — ещё не взятая
+func _carry_felt(plus := {}) -> float:
+	var kg := 0.0
+	for c: Dictionary in _cargos() + ([] if plus.is_empty() else [plus]):
+		kg += _cargo_def(c).kg
+	return _cargo_felt(kg * _dlv().weight * _gift("light"))
+
+# одну поднимешь любую, дальше — по числу и по весу
+func _carry_ok(c: Dictionary) -> bool:
+	return cargo.is_empty() or (_cargos().size() < _dlv().carry_n and _carry_felt(c) <= _dlv().carry_kg)
+
+# что из ноши отдают здесь: vi места, −2 — человеку у помоста (он ждёт нынешнюю и всё, что идёт туда же)
+func _cargo_for(vi: int) -> Array:
+	return _cargos().filter(func(c: Dictionary) -> bool: return int(c["vi"]) == vi and (vi != -2 or _dlv_cell(c) == _dlv_cell(cargo)))
+
+func _cargo_names(list: Array) -> String:
+	return ", ".join(list.map(func(c: Dictionary) -> String: return _cargo_def(c).title))
+
+# отдать всё, что ждут здесь; false — ничего такого нет
+var _bye_words := ""
+func _cargo_hand(vi: int) -> bool:
+	var list := _cargo_for(vi)
+	_bye_words = ""
+	for c: Dictionary in list:
+		_cargo_lead(c)
+		_cargo_deliver()
+	return not list.is_empty()
+
+# теперь карта ведёт к адресату этой посылки
+func _cargo_lead(c: Dictionary) -> void:
+	if is_same(c, cargo) or not cargo_more.any(func(x: Dictionary) -> bool: return is_same(x, c)):
+		return
+	var all := _cargos()
+	cargo = c
+	cargo_more = all.filter(func(x: Dictionary) -> bool: return not is_same(x, c))
+	_cargo_fresh()
+
+# клавиша key_next
+func _cargo_next() -> void:
+	if cargo_more.is_empty() or scr != "play" or not _dlv_on():
+		return
+	cargo_more.append(cargo)
+	cargo = cargo_more.pop_front()
+	_cargo_fresh()
+	_say("%s, %s" % [_cargo_def(cargo).title, _dlv_place(cargo)], 2.0)
+	Audio.play("ui_open")
+
+# ноша стала другой: адресат, стража, линия на карте, список справа
+func _cargo_fresh() -> void:
+	_goal_box()
+	_way_drop()
+	if cargo.is_empty():
+		_guards_off()
+	else:
+		_guards_set()
+	_legs_count()
+	_quest_hud()
 
 func _cargo_take(c: Dictionary) -> void:
-	cargo = c
-	cargo.erase("pos")
-	cargo.erase("lost")
-	cargo.erase("drop")
+	if cargo.is_empty():
+		cargo = c
+	else:
+		cargo_more.append(c)
+	c.erase("pos")
+	c.erase("lost")
+	c.erase("drop")
 	_dlv_warn = ""
 	_dlv_aim(c)
 	if not c.has("from"):
 		var pc := _cell_of(player.global_position)
 		c["from"] = [pc.x, pc.y]
-	_guards_set()
 	var cd := _cargo_def(c)
 	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
-	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop, Color(0.8, 0.9, 1.0))
+	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop if cargo_more.is_empty() else "Клавиша «%s» — к кому идти сначала" % _dlv().key_next, Color(0.8, 0.9, 1.0))
 	Audio.play("quest_take")
 	Audio.play("crate", player.global_position)
-	_goal_box()
-	_legs_count()
-	_quest_hud()
+	_cargo_fresh()
 	_hero_save()
 
 # клавиша key_drop
@@ -796,12 +887,19 @@ func _cargo_put() -> void:
 	_hero_save()
 
 func _cargo_lay(p: Vector3) -> void:
-	var c := cargo
+	var all := _cargos()
 	cargo = {}
-	c["pos"] = [p.x, p.z]
-	cargo_ground.append(c)
-	if surface:
-		_ground_spawn(c)
+	cargo_more = []
+	var side := _look_flat().cross(Vector3.UP).normalized() * 0.9
+	for i in all.size():
+		var c: Dictionary = all[i]
+		var q := p + side * float([0, 1, -1, 2, -2, 3, -3, 4][i % 8])
+		if surface and (not _walk(_cell_of(q)) or _in_water(_cell_of(q))):
+			q = p
+		c["pos"] = [q.x, q.z]
+		cargo_ground.append(c)
+		if surface:
+			_ground_spawn(c)
 	_goal_box()
 	_quest_hud()
 
@@ -811,17 +909,19 @@ func _cargo_deliver() -> void:
 	var cd := _cargo_def(c)
 	var hp := float(c["hp"])
 	var pay := _cargo_pay(c, hp)
-	cargo = {}
-	_guards_off()
+	cargo = cargo_more.pop_front() if not cargo_more.is_empty() else {}
 	route_pts.clear()
 	dlv_n += 1
-	_goal_box()
 	sv["gold"] = int(sv.get("gold", 0)) + pay.x
 	_log("Награда: %d зол., %d опыта" % [pay.x, pay.y], Color(1.0, 0.85, 0.3))
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
 		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
+	_dlv_done(c)
 	var words := (cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks) + _dlv_words(int(c["vi"]))
+	if _bye_words != words:   # отдали сразу несколько — слова подряд
+		words = _bye_words + ("\n\n" if _bye_words != "" else "") + words
+	_bye_words = words
 	if int(c["vi"]) != -2:
 		_post_vi = int(c["vi"])
 		_post_offers = []
@@ -843,9 +943,12 @@ func _cargo_deliver() -> void:
 	_story_event(11, String(c["id"]))
 	if pay.y > 0:
 		_gain_xp(pay.y)
-	_legs_count()
-	_quest_hud()
+	_cargo_fresh()
 	_hero_save()
+
+# зовётся на каждую отданную посылку → 12i2_growth.gd: место от неё меняется
+func _dlv_done(_c: Dictionary) -> void:
+	pass
 
 func _dlv_words(_vi: int) -> String:
 	return ""   # → 12i_shelters.gd: слова, когда сюда донесли впервые
@@ -864,12 +967,15 @@ func _gift_dry() -> bool:
 
 # сколько груз весит для героя, кг (0 — ничего не несёт или груз везёт машина)
 func _cargo_weight() -> float:
-	return _cargo_felt(_cargo_kg())
+	return 0.0 if cargo.is_empty() or driving or not _dlv_on() else _carry_felt()
 
 func _cargo_kg() -> float:
 	if cargo.is_empty() or driving or not _dlv_on():
 		return 0.0
-	return _cargo_def(cargo).kg * _dlv().weight * _gift("light")
+	var kg := 0.0
+	for c: Dictionary in _cargos():
+		kg += _cargo_def(c).kg
+	return kg * _dlv().weight * _gift("light")
 
 # с уровнем герой крепче: часть веса он уже не замечает. Совсем невесомым груз не станет
 func _strong_kg() -> float:
@@ -928,56 +1034,74 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 
 # подлатать посылку: рецепт «Починить посылку» (12m2_craft.gd). true — было что чинить
 func _cargo_mend(pct: float) -> bool:
-	if cargo.is_empty() or float(cargo["hp"]) >= 99.5:
+	var worst := {}   # чинят самую помятую
+	for c: Dictionary in _cargos():
+		if worst.is_empty() or float(c["hp"]) < float(worst["hp"]):
+			worst = c
+	if worst.is_empty() or float(worst["hp"]) >= 99.5:
 		return false
-	cargo["hp"] = minf(100.0, float(cargo["hp"]) + pct)
+	worst["hp"] = minf(100.0, float(worst["hp"]) + pct)
 	_quest_hud()
 	return true
 
 # целость самой помятой посылки на спине, %; −1 — ничего не несёшь
 func _cargo_worst() -> float:
-	return float(cargo["hp"]) if not cargo.is_empty() else -1.0
+	var out := -1.0
+	for c: Dictionary in _cargos():
+		out = float(c["hp"]) if out < 0.0 else minf(out, float(c["hp"]))
+	return out
 
 # bump — от удара (важна хрупкость), иначе вода, жара, мороз
 func _cargo_harm(pct: float, bump: bool) -> void:
-	if cargo.is_empty() or pct <= 0.0:
-		return
+	var most := 0.0
+	for c: Dictionary in _cargos():
+		most = maxf(most, _cargo_harm1(c, pct, bump))
+	if bump and most >= 1.0:
+		Audio.play("crate", player.global_position)
+		_popup(player.global_position + Vector3(0, 1.1, 0), "груз −%d%%" % int(round(most)), Color(1.0, 0.75, 0.4))
+
+# одной посылке; вернёт, сколько она потеряла
+func _cargo_harm1(c: Dictionary, pct: float, bump: bool) -> float:
 	var d := _dlv()
-	var cd := _cargo_def(cargo)
+	var cd := _cargo_def(c)
 	pct *= d.damage * (cd.fragile * _gift("soft") if bump else 1.0)
 	if pct <= 0.0:
-		return
-	cargo["hp"] = float(cargo["hp"]) - pct
-	if bump and pct >= 1.0:
-		Audio.play("crate", player.global_position)
-		_popup(player.global_position + Vector3(0, 1.1, 0), "груз −%d%%" % int(round(pct)), Color(1.0, 0.75, 0.4))
-	if float(cargo["hp"]) <= 0.0:
-		cargo = {}
-		_guards_off()
-		_goal_box()
-		_title(d.broken, 4.0)
+		return 0.0
+	c["hp"] = float(c["hp"]) - pct
+	if float(c["hp"]) <= 0.0:
+		var left := _cargos().filter(func(x: Dictionary) -> bool: return not is_same(x, c))
+		cargo = left.pop_front() if not left.is_empty() else {}
+		cargo_more = left
+		_cargo_fresh()
+		_title(d.broken if cargo.is_empty() else "%s: %s" % [cd.title, d.broken.to_lower()], 4.0)
 		Audio.play("land_hard", player.global_position)
 		_burst(player.global_position + Vector3(0, 0.6, 0), cd.color, 18, 4.0)
-		_quest_hud()
 		_hero_save()
+	return pct
 
 func _dlv_weather(dt: float) -> void:
 	if cargo.is_empty() or not surface:
 		return
-	var cd := _cargo_def(cargo)
-	var why := ""
-	if bool(get("swimming")) and cd.wet > 0.0 and not _gift_dry():
-		why = "мокнет"
-		_cargo_harm(cd.wet * dt, false)
 	var cl := _surf_biome_at(_cell_of(player.global_position)).climate
-	if cl > 0.3 and cd.heat > 0.0:
-		why = "портится от жары"
-		_cargo_harm(cd.heat * cl * _gift("climate") * dt, false)
-	elif cl < -0.3 and cd.cold > 0.0:
-		why = "портится от мороза"
-		_cargo_harm(cd.cold * -cl * _gift("climate") * dt, false)
+	var why := ""
+	var what := ""
+	for c: Dictionary in _cargos():
+		var cd := _cargo_def(c)
+		var bad := ""
+		if bool(get("swimming")) and cd.wet > 0.0 and not _gift_dry():
+			bad = "мокнет"
+			_cargo_harm1(c, cd.wet * dt, false)
+		if cl > 0.3 and cd.heat > 0.0:
+			bad = "портится от жары"
+			_cargo_harm1(c, cd.heat * cl * _gift("climate") * dt, false)
+		elif cl < -0.3 and cd.cold > 0.0:
+			bad = "портится от мороза"
+			_cargo_harm1(c, cd.cold * -cl * _gift("climate") * dt, false)
+		if bad != "" and why == "":
+			why = bad
+			what = cd.title
 	if why != "" and why != _dlv_warn and not cargo.is_empty():
-		_say("%s: %s" % [cd.title, why], 2.5, Color(1.0, 0.8, 0.5))
+		_say("%s: %s" % [what, why], 2.5, Color(1.0, 0.8, 0.5))
 	if why != "":
 		_dlv_warn = why
 	elif _dlv_warn != "bird":
@@ -1055,11 +1179,11 @@ func _dlv_adopt() -> void:
 		if String(q["kind"]) != "deliver":
 			continue
 		quests.erase(q)
-		if cargo.is_empty():
+		if _carry_ok(q["cargo"]):
 			_cargo_take((q["cargo"] as Dictionary).duplicate(true))
 		else:
 			quest_board.append(q)
-			_say(_dlv().post_busy, 2.5)
+			_say(_dlv().post_busy if _cargos().size() >= _dlv().carry_n else _dlv().carry_heavy, 2.5)
 		_quest_hud()
 
 # ───── СПРАВА НА ЭКРАНЕ ─────
@@ -1076,6 +1200,8 @@ func _delivery_section() -> Dictionary:
 		var gp := _goal_pos()
 		if surface and d.goal_near != "" and gp != Vector3.INF and Vector2(gp.x - player.global_position.x, gp.z - player.global_position.z).length() < 40.0:
 			lines.append({"text": d.goal_near.replace("{who}", _goal_who(int(cargo["vi"]))), "state": 1})
+		for c: Dictionary in cargo_more:
+			lines.append({"text": "%s, %s, %d%%" % [_cargo_def(c).title, _dlv_place(c), int(ceilf(float(c["hp"])))], "state": 3})
 	else:
 		for c: Dictionary in cargo_ground:
 			if c.has("drop") and not c.has("seen"):
@@ -1103,6 +1229,11 @@ func _goals_tick(delta: float) -> void:
 	if surface:
 		_guards_tick()
 		var pc := _cell_of(player.global_position)
+		if not cargo_more.is_empty() and Vector2(_dlv_cell(cargo) - pc).length() * CELL > 40.0:   # пришли к кому-то из остальных — он и ждёт
+			for c: Dictionary in cargo_more:
+				if Vector2(_dlv_cell(c) - pc).length() * CELL < 40.0:
+					_cargo_lead(c)
+					break
 		while not route_pts.is_empty() and Vector2(route_pts[0] - pc).length() < 4.0:
 			route_pts.pop_front()
 		if big_map or not route_pts.is_empty() or not cargo.is_empty():
@@ -1239,8 +1370,8 @@ func _way_follow(pc: Vector2i) -> bool:
 		_dry_hush(_way_now, _dlv().quiet_m if _dlv_quiet() else 0.0)
 	return _dlv().way_line and route_pts.is_empty() and not _way_now.is_empty()
 
-func _cargo_from() -> Vector2i:
-	var a: Array = cargo.get("from", [-1, -1])
+func _cargo_from(c: Dictionary = cargo) -> Vector2i:
+	var a: Array = c.get("from", [-1, -1])
 	return Vector2i(int(a[0]), int(a[1]))
 
 # пока с грузом, голубая дорога тихая (quiet_n = 100 — всегда)
@@ -1249,20 +1380,26 @@ func _dlv_quiet() -> bool:
 
 # кто ждёт на дорогах этого груза: при взятии, при входе в мир и когда стражу побили
 var _way_open := false
-var _guard_of := {}   # чей это груз: его можно положить и драться налегке, стража остаётся
+var _way_free: Array[Vector2i] = []   # короткая дорога нынешней посылки, свободна она или нет
 func _guards_set() -> void:
 	_way_short = []
 	_way_open = false
 	if cargo.is_empty() or not surface:
 		_guards_off()
 		return
-	var plan := _guard_plan(_cargo_from(), _dlv_cell(cargo), bool(cargo.get("rich", false)), cargo.get("beat", []))
-	_way_open = plan["open"]
-	if not _way_open:
-		_way_short = plan["short"]
-	if not is_same(_guard_of, cargo) or _guards.is_empty():
-		_guards_on(plan["spots"])
-	_guard_of = cargo
+	var spots: Array = []
+	for c: Dictionary in _cargos():
+		var plan := _guard_plan(_cargo_from(c), _dlv_cell(c), bool(c.get("rich", false)), c.get("beat", []))
+		for s: Dictionary in plan["spots"]:
+			if not spots.any(func(o: Dictionary) -> bool: return Vector2((o["at"] as Vector2i) - (s["at"] as Vector2i)).length() < 12.0):
+				s["of"] = c
+				spots.append(s)
+		if is_same(c, cargo):
+			_way_open = plan["open"]
+			if not _way_open:
+				_way_short = plan["short"]
+			_way_free = plan["short"]
+	_guards_on(spots)
 
 func _guards_tick() -> void:
 	if _guards.is_empty():
@@ -1278,17 +1415,21 @@ func _guards_tick() -> void:
 		_drop_gold(player.global_position + _look_flat() * 1.2, gold)
 	if bool(s["short"]):
 		guard_won.append([c.x, c.y])
-		_way_open = not _guards.any(func(g: Dictionary) -> bool: return bool((g["guard"] as Dictionary)["short"]))
 	else:
-		if not _guard_of.has("beat"):
-			_guard_of["beat"] = []
-		(_guard_of["beat"] as Array).append([c.x, c.y])
-	if bool(s["short"]) and _way_open and not cargo.is_empty():   # стерегли здесь — теперь это и есть тихая дорога
-		_way_now = _way_short
-		_way_short = []
-		_way_bold = false
-		_dry_hush(_way_now, d.quiet_m if _dlv_quiet() else 0.0)
-	_say(d.guard_done if _way_open or not bool(s["short"]) else d.guard_part, 3.0)
+		var of: Dictionary = s["of"]
+		if not of.has("beat"):
+			of["beat"] = []
+		(of["beat"] as Array).append([c.x, c.y])
+	# груз могли поставить на землю, чтобы драться налегке: тогда всё остальное решится, когда его поднимут
+	var more := _guards.any(func(g: Dictionary) -> bool: return bool((g["guard"] as Dictionary)["short"]) == bool(s["short"]) and is_same((g["guard"] as Dictionary)["of"], s["of"]))
+	if not cargo.is_empty():
+		var was := _way_open
+		_guards_set()
+		if _way_open and not was:   # стерегли здесь — теперь это и есть тихая дорога
+			_way_now = _way_free
+			_way_bold = false
+			_dry_hush(_way_now, d.quiet_m if _dlv_quiet() else 0.0)
+	_say(d.guard_part if more else d.guard_done, 3.0)
 	_hero_save()
 
 func _way_drop() -> void:
@@ -1342,6 +1483,10 @@ func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 			var p: Vector2 = at.call((g["guard"] as Dictionary)["at"])
 			if seen.call(p):
 				foe_mark(overlay, p, 6.0 if big_map else 4.0, d.hard_color)
+	for c: Dictionary in cargo_more:
+		var p: Vector2 = at.call(_dlv_cell(c))
+		if seen.call(p):
+			call("_map_icon", p, "cargo", 8.0 if big_map else 5.0)
 	if not cargo.is_empty():
 		var p: Vector2 = at.call(_dlv_cell(cargo))
 		if not seen.call(p):   # за краем — стрелкой у края
@@ -1424,7 +1569,7 @@ func _cargo_show() -> void:
 			want = car_look
 		elif not driving and tp_root != null and is_instance_valid(tp_root):
 			want = tp_root
-	var id := String(cargo.get("id", "")) if want != null else ""
+	var id := ",".join(_cargos().map(func(c: Dictionary) -> String: return String(c["id"]))) if want != null else ""
 	if is_instance_valid(_dlv_node) and id == _dlv_node_id and want != null and want.is_ancestor_of(_dlv_node):
 		return
 	if is_instance_valid(_dlv_node):
@@ -1433,8 +1578,16 @@ func _cargo_show() -> void:
 	_dlv_node_id = id
 	if want == null:
 		return
-	var cd := _cargo_def(cargo)
-	_dlv_node = _cargo_mesh(cd)
+	var defs := _cargos().map(func(c: Dictionary) -> CargoDef: return _cargo_def(c))
+	defs.sort_custom(func(a: CargoDef, b: CargoDef) -> bool: return a.kg > b.kg)   # тяжёлое внизу
+	var cd: CargoDef = defs[0]
+	_dlv_node = Node3D.new()
+	var up := 0.0
+	for o: CargoDef in defs:
+		var box := _cargo_mesh(o)
+		_dlv_node.add_child(box)
+		box.position = Vector3(0, up, (cd.size.z - o.size.z) * 0.5)
+		up += o.size.y
 	if want == car_look:
 		car_look.add_child(_dlv_node)
 		_dlv_node.position = car_look.cargo_at()

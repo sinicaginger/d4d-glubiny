@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m2_craft.gd"
+extends "res://scripts/dungeon/12n5_glades.gd"
 # ЗАГАДКИ: песня камней, каменные близнецы, каменные звери, каменная голова. Это находки (config/finds, FindDef.kind от FIND_RIDDLE):
 # значок, заметка, сундук и память о решённом у них общие с остальными (12e_finds.gd).
 # Ставятся самыми последними, со своим счётчиком случайностей и запоминаются в мире: всё, что стояло раньше, остаётся на местах.
@@ -55,7 +55,7 @@ func _riddle_hush() -> void:
 		return
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
-			if rec.has("guard"):
+			if rec.has("guard") or rec.has("glade"):
 				continue
 			var p := Vector2((rec["at"] as Vector3).x, (rec["at"] as Vector3).z)
 			for f: Dictionary in at:
@@ -115,6 +115,8 @@ func _riddle_fits(c: Vector2i, d: FindDef) -> bool:
 		return false
 	var t := _journey_t(c)
 	if t < d.from or t > d.to or _highway_dist(c) * CELL < _wdef().highway_quiet or (dry_map.size() == MAP_W * MAP_H and not _dry_ok(c)):
+		return false
+	if not _glade_at(_cc(c)).is_empty():   # на поляне с монстрами не подумаешь
 		return false
 	for q: Vector2i in _riddle_spots(d, c):
 		if not _find_free(q) or absf(_fh(q) - _fh(c)) > (1.6 if d.kind != 8 else 2.2):

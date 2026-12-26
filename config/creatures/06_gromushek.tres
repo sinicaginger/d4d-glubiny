@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "gromushek"
+title = "Громушек"
+about = "Приходит с дождём. Говорят, если его погладить, целый день пахнет грозой."
+often = 1.5
+group = Vector2i(1, 1)
+place = 0
+time = 4
+temper = 0
+shy = 14.0
+nerve = 0.9
+walk = 1.5
+run = 9.0
+likes = Array[String](["violet", "ore"])
+hits = 4
+ring_time = 1.05
+ring_band = 0.13
+help = 3
+help_power = 0.4
+fight = 0.5
+fight_every = 3.0
+element = 4
+stun = 1.0
+form = 5
+size = 0.95
+coat = Color(0.337, 0.384, 0.494, 1)
+stripe = Color(0.604, 0.659, 0.753, 1)
+belly = Color(0.910, 0.933, 0.973, 1)
+accent = Color(0.725, 0.776, 0.867, 1)
+nose = Color(0.149, 0.173, 0.235, 1)
+paws = Color(0.231, 0.267, 0.349, 1)
+glow = Color(0.624, 0.941, 1.000, 1)
+glow_power = 2.6
+rare_coat = Color(0.478, 0.290, 0.447, 1)
+rare_stripe = Color(0.851, 0.604, 0.753, 1)
+rare_accent = Color(1.000, 0.851, 0.925, 1)

@@ -22,3 +22,7 @@ model_bulk = 0.75
 model_head = 0.95
 model_legs_len = 0.3
 height_m = 1.25
+tame_help = 2
+tame_power = 0.3
+tame_fight = 0.25
+tame_element = 3
