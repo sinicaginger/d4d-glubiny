@@ -17,3 +17,6 @@ gold = 5
 ai = "charger"
 poise = 0.5
 threat = 4
+tame_help = 4
+tame_power = 0.2
+tame_fight = 0.35

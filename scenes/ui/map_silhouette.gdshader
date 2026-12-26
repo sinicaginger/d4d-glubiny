@@ -17,6 +17,8 @@ uniform vec4 outline_col : source_color = vec4(1.0, 1.0, 1.0, 0.95);
 uniform float coast_px = 0.0;                  // контур всей суши поверх тумана войны: толщина, пикселей (0 — нет)
 uniform vec4 coast_col : source_color = vec4(1.0, 1.0, 1.0, 0.95);
 uniform float coast_range = 16.0;              // сколько клеток от берега помещается в альфу TEXTURE в каждую сторону
+uniform float calm = 0.0;                      // карта целиком: убрать рябь (линии высот, мелкий рельеф, обводку озёр)
+uniform vec4 water_col : source_color = vec4(0.0);   // озёра на карте целиком
 uniform float ragged = 0.5;
 uniform float alpha = 0.92;
 uniform float detail = 1.0;                    // мелкие детали (кроны, скалы, зерно)
@@ -72,6 +74,11 @@ void fragment() {
 	vec2 uv = UV;
 	vec2 cp = uv * cells;                              // координата в клетках
 	vec4 m = bicubic_m(uv);
+	if (calm > 0.0) {   // лужи в пару клеток на карте целиком — рябь: берег сглажен
+		vec2 q = 2.5 / cells;
+		float wide = (bicubic_m(uv + q).r + bicubic_m(uv - q).r + bicubic_m(uv + vec2(q.x, -q.y)).r + bicubic_m(uv + vec2(-q.x, q.y)).r) * 0.25;
+		m.r = mix(m.r, mix(m.r, wide, 0.75), calm);
+	}
 	// рваный край мира и чуть неровный берег
 	vec2 e = min(uv, 1.0 - uv);
 	float ed = min(e.x, e.y);
@@ -81,6 +88,7 @@ void fragment() {
 	float w = max(fwidth(v), 1e-4);
 	float inside = smoothstep(0.5 - w * 0.5, 0.5 + w * 0.5, v);
 	float ol = 1.0 - smoothstep(outline * 0.5 * w, (outline * 0.5 + 1.0) * w, abs(v - 0.5));
+	ol *= mix(1.0, clamp(outline, 0.0, 1.0), calm);
 	// цвет земли: границы биомов размыты и изрезаны (выборка со сдвигом по шуму)
 	vec2 warp = (vec2(fbm(cp * 0.35), fbm(cp * 0.35 + 17.3)) - 0.5) * 2.2 / cells;
 	vec4 c = texture(TEXTURE, uv + warp);
@@ -89,6 +97,8 @@ void fragment() {
 	float hc = bicubic_m(uv).a;
 	float hx = bicubic_m(uv + vec2(d.x, 0.0)).a - bicubic_m(uv - vec2(d.x, 0.0)).a;
 	float hy = bicubic_m(uv + vec2(0.0, d.y)).a - bicubic_m(uv - vec2(0.0, d.y)).a;
+	hx *= 1.0 - 0.6 * calm;
+	hy *= 1.0 - 0.6 * calm;
 	float slope = clamp(length(vec2(hx, hy)) * 25.0, 0.0, 1.0);
 	float b0 = fbm(cp * 2.0);
 	float bx = fbm(cp * 2.0 + vec2(0.05, 0.0)) - b0;
@@ -124,6 +134,7 @@ void fragment() {
 	float cfw = max(fwidth(hz), 1e-4);
 	float cfr = abs(fract(hz) - 0.5);
 	float cline = smoothstep(0.5 - cfw * 1.3, 0.5, cfr) * smoothstep(0.02, 0.06, hc);
+	cline *= 1.0 - calm * smoothstep(0.04, 0.12, cfw);            // линии гуще, чем через 8 пикселей, сливаются в грязь
 	float cont = contours;
 	float pap = paper;
 	float coast = smoothstep(0.78, 0.52, v);                     // полоса у берега (внутри суши)
@@ -177,6 +188,11 @@ void fragment() {
 	if (style == 5) { col += road_edge * smoothstep(0.12, 0.34, r) * (1.0 - re) * 0.25 * m.b; }   // свечение у дорог
 	vec3 outc = mix(col, outline_col.rgb, ol);
 	a = max(a, ol * outline_col.a);
+	if (water_col.a > 0.0) {
+		float lake = smoothstep(0.3, 0.7, m.b) * edge * smoothstep(0.5, 0.53, texture(TEXTURE, uv).a) * (1.0 - inside) * water_col.a;
+		outc = mix(outc, water_col.rgb, lake * (1.0 - ol));
+		a = max(a, lake);
+	}
 	if (coast_px > 0.0) {
 		// до края суши в пикселях экрана: берег океана или рваный край мира — что ближе; линия одной толщины при любом масштабе
 		float sea = (texture(TEXTURE, uv).a - 0.5) * 2.0 * coast_range + (fbm(cp * 0.9) - 0.5) * 0.5;

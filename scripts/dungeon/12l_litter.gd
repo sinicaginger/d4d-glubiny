@@ -96,6 +96,9 @@ func _lit_grass() -> void:
 		for e: Dictionary in _fire_all:
 			var p: Vector3 = e["pos"]
 			_lit_press(im, Vector2(p.x, p.z), _fire_def().bare)
+	for vi: int in _grow_at:   # у оживших мест вытоптана: грядки, фонари, стол с урожаем
+		for b: Array in _grow_at[vi].get("bare", []):
+			_lit_press(im, Vector2((b[0] as Vector3).x, (b[0] as Vector3).z), b[1])
 	(_sg_blade_mat.get_shader_parameter("no_grass") as ImageTexture).update(im)
 
 func _lit_press(im: Image, at: Vector2, r: float) -> void:

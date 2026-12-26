@@ -454,6 +454,9 @@ func _road_cell_color(_i: int) -> Color:
 func _mount_roads_make(_base: PackedFloat32Array, _rock: PackedFloat32Array) -> void:
 	pass
 
+func _sg_textures() -> void:
+	pass
+
 func _sg_h(_x: float, _z: float) -> float:
 	return 0.0
 
@@ -571,6 +574,9 @@ func _win_drag(_ev: InputEvent, _w: Control) -> void:
 
 func _mouse_look(_rel: Vector2) -> void:
 	pass
+
+func _intro_on() -> bool:
+	return false  # → 12o_intro.gd
 
 func _story_event(_kind: int, _what := "", _n := 1) -> void:
 	pass

@@ -1,5 +1,6 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
 
+[ext_resource type="Resource" path="res://config/cliffs/04_slate.tres" id="cl"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 
 [resource]
@@ -21,3 +22,4 @@ fog_density_mul = 1.6
 sky_tint = Color(0.75, 0.65, 0.95, 1)
 light_tint = Color(0.92, 0.85, 1, 1)
 light_mul = 0.75
+cliff_look = ExtResource("cl")

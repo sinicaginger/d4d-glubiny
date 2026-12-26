@@ -44,7 +44,6 @@ on_shrines = false
 shrines = 5
 on_ruins = false
 ruins = 4
-on_field_bosses = false
 wizard_tower = false
 shards_needed = 3
 on_finds = true

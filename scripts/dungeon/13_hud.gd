@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m2_craft.gd"
+extends "res://scripts/dungeon/12o_intro.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -35,7 +35,7 @@ func _draw_overlay() -> void:
 	var in_run := scr == "play" or scr == "pause" or scr == "inv" or scr == "shop"
 	var hot_r := Rect2()
 	for hs: Dictionary in hot_slots:
-		(hs["p"] as Control).visible = CFG.show_hotbar and scr == "play"
+		(hs["p"] as Control).visible = CFG.show_hotbar and scr == "play" and not (big_map and CFG.map_hide_hud)
 		if (hs["p"] as Control).visible:
 			var r := (hs["p"] as Control).get_global_rect()
 			hot_r = r if hot_r.size.x <= 0.0 else hot_r.merge(r)
@@ -48,15 +48,13 @@ func _draw_overlay() -> void:
 func _update_hud_ui() -> void:
 	var play := scr == "play"
 	hud_ui.set_play_visible(play)
+	hud_ui.modulate.a = 0.0 if play and big_map and CFG.map_hide_hud else 1.0   # на большой карте — только карта
 	if play:
 		_place_tick()
 	if _ro_on():
 		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
 		return
-	var qn := hud_ui.get_node_or_null("%Quests") as CanvasItem
-	if qn != null:
-		qn.modulate.a = 0.0 if big_map else 1.0   # большая карта — задания под ней не просвечивают
 	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
 	if surface:
 		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
@@ -161,7 +159,7 @@ func _place_near(pc: Vector2i) -> String:
 
 func _place_title(mk: Dictionary) -> String:
 	match String(mk["kind"]):
-		"cave":
+		"cave", "glade":
 			return _map_mark_name(mk).get_slice(" · ", 0)
 		"captured":
 			var cp: Dictionary = mk["captured"]
@@ -285,6 +283,9 @@ func _draw_hud(s: Vector2) -> void:
 		overlay.draw_rect(Rect2(Vector2.ZERO, s), Color(1.0, 1.0, 1.0, relic_flash * 0.25))
 	if scr != "play":
 		return
+	if big_map and CFG.map_hide_hud:
+		_draw_map(s)
+		return
 	# реликвии (последняя подобранная сначала показывается крупно и улетает в свой слот)
 	var msz := CFG.minimap_size
 	var rx := s.x - msz - 18.0
@@ -367,6 +368,7 @@ func _layout_hud() -> void:
 		(hs["hint"] as Label).text = _hot_label(i)
 
 var _map_cv: Control = null      # рисует картинку карты под метками
+var _map_dim: Control = null     # затемнение под большой картой
 var _map_cv_on := false
 var _map_cv_rect := Rect2()
 var _map_cv_src := Rect2()
@@ -519,6 +521,7 @@ func _draw_map(s: Vector2) -> void:
 	if _map_cv != null:
 		_map_cv_on = false
 		_map_cv.queue_redraw()
+		_map_dim.queue_redraw()
 	if explored.size() != MAP_W * MAP_H or grid.size() != MAP_W * MAP_H:
 		return   # карта ещё строится (размер мира поменялся)
 	var pc := _cell_of(player.global_position)
@@ -533,14 +536,16 @@ func _draw_map(s: Vector2) -> void:
 	if big_map:
 		# большая карта — кусок мира вокруг героя (колесо мыши — ближе/дальше), а не весь мир в 1 пиксель на клетку
 		var whole := float(maxi(MAP_W, MAP_H))
-		if _map_view <= 0.0:
+		if not CFG.map_zoom:
+			_map_view = whole
+		elif _map_view <= 0.0:
 			_map_view = float(CFG.map_view_cells) if CFG.map_view_cells > 0 else whole
 		var across := clampf(_map_view, float(CFG.map_zoom_min), whole)
 		cell_px = minf(s.x, s.y) * 0.85 / across
 		if across >= whole:
 			# весь мир, как раньше: целое число пикселей на клетку, по центру экрана
 			# (мир больше экрана — меньше пикселя на клетку, иначе карта не влезет)
-			cell_px = floorf(cell_px) if CFG.map_pixel_snap and cell_px >= 1.0 else cell_px
+			cell_px = floorf(cell_px) if CFG.map_pixel_snap and cell_px >= 1.0 and not (surface and CFG.map_style >= 1) else cell_px
 		_map_cell_px = cell_px
 	if big_map and _map_view >= float(maxi(MAP_W, MAP_H)):
 		origin = s * 0.5 - Vector2(MAP_W, MAP_H) * cell_px * 0.5
@@ -578,6 +583,13 @@ func _draw_map(s: Vector2) -> void:
 	_map_cv_rect = Rect2(origin + Vector2(x0, y0) * cell_px, Vector2(x1 - x0, y1 - y0) * cell_px)
 	_map_cv_src = Rect2(x0, y0, x1 - x0, y1 - y0)
 	if _map_cv == null:
+		_map_dim = Control.new()   # игра под большой картой темнее
+		_map_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_map_dim.show_behind_parent = true
+		_map_dim.draw.connect(func() -> void:
+			if _map_cv_on and big_map and CFG.map_dim > 0.0:
+				_map_dim.draw_rect(Rect2(Vector2.ZERO, overlay.size), Color(0, 0, 0, CFG.map_dim)))
+		overlay.add_child(_map_dim)
 		_map_cv = Control.new()
 		_map_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_map_cv.show_behind_parent = true    # под метками, которые рисует overlay
@@ -610,6 +622,9 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("coast_px", CFG.map_coast_width if _map_coast_on() else 0.0)
 		_map_mat.set_shader_parameter("coast_col", CFG.map_coast_color)
 		_map_mat.set_shader_parameter("coast_range", COAST_CELLS)
+		var far := big_map and _map_view >= float(maxi(MAP_W, MAP_H))
+		_map_mat.set_shader_parameter("calm", CFG.map_calm if far else 0.0)
+		_map_mat.set_shader_parameter("water_col", CFG.map_water if far else Color(0, 0, 0, 0))
 		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
 		_map_mat.set_shader_parameter("alpha", CFG.map_alpha)
 		_map_mat.set_shader_parameter("detail", CFG.map_detail)
@@ -631,11 +646,18 @@ func _draw_map(s: Vector2) -> void:
 		_map_cv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_map_cv.visible = true
 	_map_cv.queue_redraw()
+	_map_dim.queue_redraw()
 	# мини-карта: что дальше её круга, даже не смотрим (на большой карте тысячи вещей)
 	var see := INF if big_map else pow(float(CFG.minimap_cells + 2) * CELL, 2.0)
 	var ppos := player.global_position
 	# отдалили карту так, что мелочь слилась бы в кашу, — только деревни, пещеры, вышки и свой транспорт
-	var afar := big_map and CFG.map_small_cells > 0 and minf(s.x, s.y) * 0.85 / cell_px > float(CFG.map_small_cells)
+	# (map_places ≥ 1 — и на маленьком мире, когда карта целиком)
+	var plain := big_map and surface and CFG.map_places > 0
+	var across_now := minf(s.x, s.y) * 0.85 / cell_px
+	var afar := big_map and CFG.map_small_cells > 0 and across_now > float(CFG.map_small_cells) or plain and _map_view >= float(maxi(MAP_W, MAP_H))
+	plain = plain and afar
+	_map_spots.clear()
+	var tops: Array[Array] = []   # главные места: рисуются поверх точек
 	_near_things()
 	for it: Dictionary in (interacts if big_map else _near_map):
 		if Vector2((it["pos"] as Vector3).x - ppos.x, (it["pos"] as Vector3).z - ppos.z).length_squared() > see:
@@ -658,6 +680,8 @@ func _draw_map(s: Vector2) -> void:
 		if it.has("outside"):   # таверны нет, хозяин на улице — значок жителя
 			ik = "npc"
 		var idone := bool(it.get("open", false)) or bool(it.get("taken", false))
+		if big_map:
+			_map_spots.append([p2, ik, ""])
 		_map_icon(p2, ik, _map_ic_big() * 0.8 if big_map else CFG.map_icon_mini * 0.8, idone)
 		_icons_seen[ik] = true
 	if not surface and CFG.climb_glow:
@@ -721,12 +745,25 @@ func _draw_map(s: Vector2) -> void:
 				r3 *= 1.3   # сюда идут — виднее остальных
 			if mkk == "village" and not _village_saved(int(mk["village"])):
 				done = true
+			var nm := _map_mark_name(mk) if big_map else ""
+			if plain:
+				if String(mk["kind"]) in CFG.map_main:
+					tops.append([p3, mkk, r3, done, nm if mkk in ["village", "wtower"] else ""])
+				elif CFG.map_places == 1:
+					_map_dot(p3, mkk, done)
+				else:
+					continue
+				_map_spots.append([p3, mkk, nm])
+				_icons_seen[mkk] = true
+				continue
+			if big_map:
+				_map_spots.append([p3, mkk, nm])
 			_map_icon(p3, mkk, r3, done)
 			_icons_seen[mkk] = true
 			if big_map and (not afar or mkk in ["village", "wtower"]):
-				var nm := _map_mark_name(mk)
 				if nm != "":
 					_txt(p3 + Vector2(r3 * 1.3, -r3 - CFG.map_label_size * 0.6), nm, CFG.map_label_size, Color(1, 1, 1, 0.95))
+		_map_tops(tops, clip)
 	if big_map and CFG.map_legend:
 		_map_legend(s)
 	if surface and _story_cell.x >= 0:
@@ -757,6 +794,8 @@ func _draw_map(s: Vector2) -> void:
 	var sd := Vector2(-fd.y, fd.x)
 	var sz := maxf(_map_ic_big() if big_map else 5.0, cell_px * 1.2)
 	overlay.draw_colored_polygon(PackedVector2Array([pp + fd * sz, pp - fd * sz * 0.6 + sd * sz * 0.6, pp - fd * sz * 0.6 - sd * sz * 0.6]), Color(1.0, 0.3, 0.2))
+	if big_map:
+		_map_hover()
 	if big_map and not _map_sil:
 		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
@@ -768,6 +807,8 @@ func _map_look() -> Dictionary:
 		return {"tex": _map_tex, "mat": null}
 	var m := _map_mat.duplicate() as ShaderMaterial
 	m.set_shader_parameter("round", 0.0)
+	m.set_shader_parameter("calm", CFG.map_calm)
+	m.set_shader_parameter("water_col", CFG.map_water)
 	return {"tex": _map_tex, "mat": m}
 
 # ───── ЗНАЧКИ КАРТЫ ─────
@@ -777,11 +818,11 @@ const MAP_ICONS := {
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
 	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
-	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)],
+	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)], "glade": ["Поляна монстров", Color(1.0, 0.5, 0.35)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
 	"moto_shed": ["Сарай у старой заправки", Color(0.8, 0.55, 0.38)], "moto_part": ["Деталь мотоцикла", Color(1.0, 0.72, 0.35)], "car_park": ["Чужая машина", Color(0.75, 1.0, 0.45)],
 	"post": ["Почта: грузы", Color(0.5, 0.85, 1.0)], "cargo": ["Груз", Color(1.0, 0.8, 0.35)],
-	"shelter": ["Приют", Color(1.0, 0.62, 0.3)],
+	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
@@ -816,6 +857,15 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
 			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"glade":   # морда с рогами
+			for w: float in [1.25, 1.0]:
+				var gc := ol if w > 1.0 else col
+				for sx: float in [-1.0, 1.0]:
+					overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(sx * r * 0.15, -r * 0.35) * w, p + Vector2(sx * r * 0.95, -r * 1.3) * w, p + Vector2(sx * r * 0.85, r * 0.1) * w]), gc)
+				overlay.draw_circle(p + Vector2(0, r * 0.2), r * 0.85 * w, gc)
+			for sx: float in [-1.0, 1.0]:
+				overlay.draw_circle(p + Vector2(sx * r * 0.35, r * 0.1), maxf(1.0, r * 0.2), ol)
 			return
 		"post":   # конверт
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.2, r * 0.9), Vector2(r * 2.4, r * 1.8)), ol)
@@ -987,6 +1037,9 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return "Башня колдуна"
 		"birds":
 			return "Поляна топотунов"
+		"glade":
+			var gd: Dictionary = mk["glade"]
+			return "%s · ур. %d" % [(gd["def"] as GladeDef).title, int(gd["lvl"])]
 		"oil":
 			var ol: Dictionary = mk["oil"]
 			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title
@@ -994,6 +1047,65 @@ func _map_mark_name(mk: Dictionary) -> String:
 			var cp: Dictionary = mk["captured"]
 			return (cp["def"] as CapturedDef).free_title if bool(cp["done"]) else (cp["def"] as CapturedDef).title + call("_cap_map_note", cp)
 	return ""
+
+# мелкое место на открытой целиком карте — точка своего цвета
+func _map_dot(p: Vector2, kind: String, done: bool) -> void:
+	var k := String(MAP_ALIAS.get(kind, kind))
+	var col: Color = (MAP_ICONS[k][1] as Color) if MAP_ICONS.has(k) else Color.WHITE
+	var r := maxf(1.8, _map_ic_big() * 0.32)
+	overlay.draw_circle(p, r + 1.2, Color(0, 0, 0, 0.5), true, -1.0, true)
+	overlay.draw_circle(p, r, Color(col, 0.45 if done else 0.9), true, -1.0, true)
+
+# главные места и их подписи: подпись, которая легла бы на другую, не рисуется (имя — под мышью)
+func _map_tops(tops: Array[Array], clip: Rect2) -> void:
+	for t: Array in tops:
+		_map_icon(t[0], t[1], t[2], t[3])
+	var busy: Array[Rect2] = []
+	for t: Array in tops:
+		if String(t[4]) == "":
+			continue
+		var r := _map_word(t[0], float(t[2]), String(t[4]), clip)
+		if not busy.any(func(b: Rect2) -> bool: return b.intersects(r)):
+			busy.append(r)
+			_txt(r.position, String(t[4]), CFG.map_label_size, Color(1, 1, 1, 0.95))
+
+# где встанет подпись места: справа от значка, а у правого края — слева
+func _map_word(p: Vector2, r: float, t: String, clip: Rect2) -> Rect2:
+	var sz := ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, CFG.map_label_size)
+	var x := p.x + r * 1.6
+	if x + sz.x > clip.end.x:
+		x = p.x - r * 1.6 - sz.x
+	return Rect2(Vector2(x, p.y - sz.y * 0.55), sz)
+
+# имя места под мышью
+var _map_spots: Array[Array] = []   # [где на экране, вид, имя] — всё, что нарисовано на большой карте
+func _map_hover() -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+		return
+	var at := overlay.get_local_mouse_position()
+	var best := 14.0
+	var it: Array = []
+	for sp: Array in _map_spots:
+		var d := at.distance_to(sp[0])
+		if d < best:
+			best = d
+			it = sp
+	if it.is_empty():
+		return
+	var k := String(MAP_ALIAS.get(it[1], it[1]))
+	var kn := String(MAP_ICONS[k][0]) if MAP_ICONS.has(k) else ""
+	var t := String(it[2])
+	if t == "":
+		t = kn
+	elif kn != "" and not t.begins_with(kn):
+		t += "  ·  " + kn
+	if t == "":
+		return
+	var px := CFG.map_label_size + 2
+	var sz := ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+	var o := Vector2(clampf((it[0] as Vector2).x - sz.x * 0.5, 12.0, overlay.size.x - sz.x - 12.0), (it[0] as Vector2).y - sz.y - 16.0)
+	overlay.draw_rect(Rect2(o - Vector2(8, 3), sz + Vector2(16, 6)), Color(0, 0, 0, 0.8))
+	overlay.draw_string(ThemeDB.fallback_font, o + Vector2(0, ThemeDB.fallback_font.get_ascent(px)), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color.WHITE)
 
 # легенда большой карты: только то, что на ней уже встречалось
 func _map_legend(s: Vector2) -> void:

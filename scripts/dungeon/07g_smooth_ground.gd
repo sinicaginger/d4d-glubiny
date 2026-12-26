@@ -206,8 +206,7 @@ func _sg_cells(per_biome: PackedInt32Array) -> ImageTexture:
 
 # одноимённые настройки ground.tres → параметры шейдеров
 const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough"]
-const SG_LAND := ["sand_own_color", "sand_tint", "rock_tint", "grass_mix",
-	"rock_edge_soft", "rock_big", "rock_layers", "ground_bumps", "rock_bumps", "wet", "gloss"]
+const SG_LAND := ["sand_own_color", "sand_tint", "grass_mix", "rock_edge_soft", "ground_bumps", "wet", "gloss"]
 const SG_SAND := ["ripples", "ripple_size", "ripple_waves", "ripple_waves_size", "ripple_curve", "ripple_shore", "glitter", "glitter_size", "sand_sheen", "sand_rim"]
 const SG_BLADE := ["full_distance", "thinning", "height", "height_random", "height_patch", "width", "width_random", "sharp", "fluff", "tufts", "tuft_size",
 	"bend", "light_soft", "tip_color", "tip_light", "root_dark", "color_random", "dry_blades", "wind", "wind_speed", "wind_wave", "wind_shiver",
@@ -278,10 +277,9 @@ func _sg_textures() -> void:
 	var gn: Array[Texture2D] = [d.grass_normal, d.sand_normal]
 	var gp := PackedVector4Array([Vector4(d.grass_size, d.grass_own_color, 1, d.grass_stretch), Vector4(d.sand_size, 0, 0, d.sand_stretch)])
 	var gw := PackedVector4Array([PicTex.lay(d.grass_turn, d.grass_shift, d.grass_size, true), PicTex.lay(d.sand_turn, d.sand_shift, d.sand_size, true)])
-	var rt: Array[Texture2D] = [d.rock_tex]
-	var rn: Array[Texture2D] = [d.rock_normal]
-	var rp := PackedVector4Array([Vector4(d.rock_size, d.rock_own_color, d.rock_stretch, 0)])
-	var rw := PackedVector4Array([PicTex.lay(d.rock_turn, d.rock_shift)])
+	var rk := _SgRocks.new()
+	_sg_rock(rk, d.rock_look, null)
+	var steep := PackedByteArray()
 	for x: SurfaceBiomeDef in _surf_biomes():
 		var meadow := _sg_green(x) * clampf(x.grass_tufts / 0.02, 0.0, 1.0) > 0.4
 		var gl := 0 if meadow else 1
@@ -294,13 +292,12 @@ func _sg_textures() -> void:
 			gw.append(PicTex.lay((d.grass_turn if meadow else d.sand_turn) + x.ground_turn, (d.grass_shift if meadow else d.sand_shift) + x.ground_shift, size, true))
 			gl = gt.size() - 1
 		var rl := 0
-		if (x.cliff_tex != null or x.cliff_normal != null or x.cliff_size > 0.0 or x.cliff_own_color >= 0.0
-				or x.cliff_stretch != 1.0 or x.cliff_turn != 0.0 or x.cliff_shift != Vector2.ZERO) and rt.size() < SG_LAYERS:
-			rt.append(x.cliff_tex if x.cliff_tex != null else rt[0])
-			rn.append(x.cliff_normal if x.cliff_normal != null or x.cliff_tex != null else rn[0])
-			rp.append(Vector4(x.cliff_size if x.cliff_size > 0.0 else rp[0].x, x.cliff_own_color if x.cliff_own_color >= 0.0 else rp[0].y, rp[0].z * x.cliff_stretch, 0))
-			rw.append(PicTex.lay(d.rock_turn + x.cliff_turn, d.rock_shift + x.cliff_shift))
-			rl = rt.size() - 1
+		var look := x.cliff_look if x.cliff_look != null else (d.rock_look if x.cliff_tex == null else null)
+		if (x.cliff_look != null or x.cliff_tex != null or x.cliff_normal != null or x.cliff_size > 0.0 or x.cliff_own_color >= 0.0
+				or x.cliff_stretch != 1.0 or x.cliff_turn != 0.0 or x.cliff_shift != Vector2.ZERO) and rk.tex.size() < SG_LAYERS:
+			_sg_rock(rk, look, x)
+			rl = rk.tex.size() - 1
+		steep.append(int(rk.par[rl].w > 0.0 or rk.par3[rl].w > 0.0))
 		cl.append(Color8(gl, rl, 0, 255).to_abgr32())
 	if cl != _sg_cl:
 		_sg_cl = cl
@@ -309,21 +306,31 @@ func _sg_textures() -> void:
 	var flat := Color(0.5, 0.5, 1.0)
 	m.set_shader_parameter("ground_tex", _sg_stack("ground", gt, grey))
 	m.set_shader_parameter("ground_nrm", _sg_stack("ground_n", gn, flat))
-	m.set_shader_parameter("rock_tex", _sg_stack("rock", rt, grey))
-	m.set_shader_parameter("rock_nrm", _sg_stack("rock_n", rn, flat))
+	m.set_shader_parameter("rock_tex", _sg_stack("rock", rk.tex, grey))
+	m.set_shader_parameter("rock_nrm", _sg_stack("rock_n", rk.nrm, flat))
+	m.set_shader_parameter("rock_hgt", _sg_stack("rock_h", rk.hgt, grey, true))
 	for i in gp.size():   # ноль в числовом поле не должен ломать картинку
 		gp[i] = Vector4(maxf(gp[i].x, 0.05), gp[i].y, gp[i].z, maxf(gp[i].w, 0.05))
-	for i in rp.size():
-		rp[i] = Vector4(maxf(rp[i].x, 0.05), rp[i].y, maxf(rp[i].z, 0.05), 0.0)
 	m.set_shader_parameter("sand_size", gp[1].x)
 	m.set_shader_parameter("sand_stretch", gp[1].w)
 	m.set_shader_parameter("sand_lay", gw[1])
-	for q: PackedVector4Array in [gp, gw, rp, rw]:
+	for q: PackedVector4Array in [gp, gw, rk.par, rk.lay, rk.par2, rk.par3, rk.cover]:
 		q.resize(SG_LAYERS)
 	m.set_shader_parameter("ground_par", gp)
 	m.set_shader_parameter("ground_lay", gw)
-	m.set_shader_parameter("rock_par", rp)
-	m.set_shader_parameter("rock_lay", rw)
+	m.set_shader_parameter("rock_par", rk.par)
+	m.set_shader_parameter("rock_lay", rk.lay)
+	m.set_shader_parameter("rock_par2", rk.par2)
+	m.set_shader_parameter("rock_par3", rk.par3)
+	m.set_shader_parameter("rock_cover", rk.cover)
+	m.set_shader_parameter("relief_far", _sg_relief_far())
+	m.set_shader_parameter("rock_detail", d.rock_detail)
+	# где-то рельеф появился, пропал или стал подробнее — нужны другие меши
+	_sg_steep = steep   # фоновые куски читают: массив новый, прежний не трогаем
+	var sig := str([steep, d.rock_relief > 0.0, d.rock_detail, d.rock_angle])
+	if _sg_steep_sig != "" and _sg_steep_sig != sig:
+		_sg_remesh()
+	_sg_steep_sig = sig
 	# дороги: слой стопки = вид дороги (config/roads)
 	var rdt: Array[Texture2D] = []
 	var rdn: Array[Texture2D] = []
@@ -363,6 +370,83 @@ func _sg_textures() -> void:
 	m.set_shader_parameter("sand_nrm", _sg_pics.mips(d.sand_normal, flat))
 	m.set_shader_parameter("bumpy", d.ground_bumps > 0.0 and (rdn.any(func(t: Texture2D) -> bool: return t != null) or gn.any(func(t: Texture2D) -> bool: return t != null)))
 
+# стопки картинок и числа пород: слой = одна порода (или картинка скал биома)
+class _SgRocks:
+	var tex: Array[Texture2D] = []
+	var nrm: Array[Texture2D] = []
+	var hgt: Array[Texture2D] = []
+	var par := PackedVector4Array()     # метров на картинку, свой цвет, вытянутость, рельеф, м
+	var lay := PackedVector4Array()     # поворот и сдвиг
+	var par2 := PackedVector4Array()    # неровности, тёмные трещины, крупный рисунок, налёт
+	var par3 := PackedVector4Array()    # rgb — оттенок, a — большие выпуклости, м
+	var cover := PackedVector4Array()   # rgb — цвет налёта, a — слои породы (rock_layers, только без породы)
+
+# ещё один слой. look — порода (null — картинка скал, как раньше), x — биом, чьи поправки прибавить (null — общий слой)
+func _sg_rock(rk: _SgRocks, look: CliffLookDef, x: SurfaceBiomeDef) -> void:
+	var d := sg_def
+	var turn := x.cliff_turn if x != null else 0.0
+	var shift := x.cliff_shift if x != null else Vector2.ZERO
+	var st := x.cliff_stretch if x != null else 1.0
+	if look != null:
+		var own := x != null and x.cliff_look == null   # порода общая: размер и цвет биом может поправить
+		var size := x.cliff_size if own and x.cliff_size > 0.0 else look.rock_size
+		var col := x.cliff_own_color if own and x.cliff_own_color >= 0.0 else look.rock_own_color
+		var high := look.rock_height != null
+		rk.tex.append(look.rock_tex)
+		rk.nrm.append(look.rock_normal if look.rock_normal != null else _sg_nrm_of(look.rock_height))
+		rk.hgt.append(look.rock_height)
+		rk.par.append(Vector4(maxf(size, 0.05), col, maxf(look.rock_stretch * st, 0.05), look.relief * d.rock_relief if high else 0.0))
+		rk.lay.append(PicTex.lay(180.0 + look.rock_turn + turn, look.rock_shift + shift))   # 180 — верх картинки вверху
+		rk.par2.append(Vector4(look.bumps * d.rock_bumps, look.cavity if high else 0.0, look.spots, look.cover))
+		var t := look.rock_tint.srgb_to_linear()
+		var c := look.cover_color.srgb_to_linear()
+		rk.par3.append(Vector4(t.r, t.g, t.b, look.bulge * d.rock_relief))
+		rk.cover.append(Vector4(c.r, c.g, c.b, 0.0))
+		return
+	var pic := x.cliff_tex if x != null else null
+	rk.tex.append(pic if pic != null else d.rock_tex)
+	rk.nrm.append(x.cliff_normal if x != null and (x.cliff_normal != null or pic != null) else d.rock_normal)
+	rk.hgt.append(null)
+	rk.par.append(Vector4(maxf(x.cliff_size if x != null and x.cliff_size > 0.0 else d.rock_size, 0.05),
+		x.cliff_own_color if x != null and x.cliff_own_color >= 0.0 else d.rock_own_color, maxf(d.rock_stretch * st, 0.05), 0.0))
+	rk.lay.append(PicTex.lay(d.rock_turn + turn, d.rock_shift + shift))
+	rk.par2.append(Vector4(d.rock_bumps, 0.0, d.rock_big, 0.0))
+	var tc := d.rock_tint.srgb_to_linear()
+	rk.par3.append(Vector4(tc.r, tc.g, tc.b, 0.0))
+	rk.cover.append(Vector4(0.0, 0.0, 0.0, d.rock_layers))
+
+# карты нормалей нет — посчитать из карты высоты
+func _sg_nrm_of(h: Texture2D) -> Texture2D:
+	if h == null:
+		return null
+	var im := _sg_pics.image(h)
+	var key := "nrm|" + _sg_pics.stamp(h)
+	if im != null and not _sg_arr.has(key):
+		im = im.duplicate() as Image
+		im.convert(Image.FORMAT_RGB8)
+		im.bump_map_to_normal_map(float(im.get_width()) / 64.0)
+		_sg_arr[key] = ImageTexture.create_from_image(im)
+	return _sg_arr.get(key)
+
+var _sg_steep := PackedByteArray()   # биом → есть ли у его скал рельеф
+var _sg_steep_sig := ""
+
+# до скольких метров от камеры виден рельеф: подробные куски стоят только вокруг героя (0 — выключен)
+func _sg_relief_far() -> float:
+	if sg_def.rock_relief <= 0.0:
+		return 0.0
+	return maxf(1.0, float(Gfx.ground(_wdef()).y) * 8.0 * CELL - 2.0)
+
+# ближние куски — заново, в фоне
+func _sg_remesh() -> void:
+	var pc := _cell_of(player.global_position)
+	var near: Array[Vector2i] = []
+	for k: Vector2i in surf_lod:
+		if int(surf_lod[k]) <= 2 and not _surf_redo.has(k):
+			near.append(k)
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - pc).length_squared() < (b - pc).length_squared())
+	_surf_redo.append_array(near)
+
 # варианты шейдера: чёткие пиксели (pixel_textures) и картинки с прозрачностью (без них видеокарте легче)
 func _sg_shader(path: String, pixel: bool, pics: bool) -> Shader:
 	var src := load(path) as Shader
@@ -382,7 +466,7 @@ func _sg_shader(path: String, pixel: bool, pics: bool) -> Shader:
 	return _sg_shaders[key]
 
 # стопка текстур одного размера (по самой крупной, не больше 2048)
-func _sg_stack(key: String, list: Array[Texture2D], empty: Color) -> Texture2DArray:
+func _sg_stack(key: String, list: Array[Texture2D], empty: Color, high := false) -> Texture2DArray:
 	var ims: Array[Image] = []
 	var size := 4
 	var sig := str(sg_def.pixel_textures)
@@ -401,6 +485,8 @@ func _sg_stack(key: String, list: Array[Texture2D], empty: Color) -> Texture2DAr
 			ims[i] = ims[i].duplicate() as Image
 			if ims[i].get_size() != Vector2i(size, size):
 				ims[i].resize(size, size, Image.INTERPOLATE_NEAREST if sg_def.pixel_textures else Image.INTERPOLATE_CUBIC)
+		if high:
+			ims[i].convert(Image.FORMAT_L8)   # карта высоты: один канал
 		ims[i].generate_mipmaps()
 	var arr := Texture2DArray.new()
 	arr.create_from_images(ims)
@@ -462,9 +548,12 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 			vv[j * w + i] = p
 			# наклон — по соседям на карте, а не по граням куска: на стыках кусков свет одинаковый
 			nn[j * w + i] = Vector3(hm[zr + maxi(x - st, 0)] - hm[zr + mini(x + st, hn - 1)], 2.0 * cs, hm[zu + x] - hm[zd + x]).normalized()
+	var fine := _sg_fine(nn, w, key) if step <= 2 else PackedByteArray()
 	# диагональ каждой клетки — вдоль меньшего перепада: края обрывов без зубцов
 	for j in n:
 		for i in n:
+			if not fine.is_empty() and fine[j * n + i] == 1:
+				continue   # скала: её клетки мельче, они ниже
 			var a := j * w + i
 			var b := a + 1
 			var c := a + w
@@ -488,9 +577,143 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 			vv.append_array([vv[p0], vv[p1], vv[p1] - drop, vv[p0] - drop])
 			nn.append_array([nn[p0], nn[p1], nn[p1], nn[p0]])
 			ii.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
+	if not fine.is_empty():
+		_sg_fine_add(sb, vv, nn, ii, fine, w, gx, gz, step)
 	sb.vv = vv
 	sb.nn = nn
 	sb.ii = ii
+
+# ───── РЕЛЬЕФ СКАЛ ─────
+# Стена обрыва в карте высот — это клетка 0.5 м, вытянутая на несколько метров вниз. Здесь такие клетки делятся
+# на кусочки около rock_detail, а выступы и трещины выдвигает шейдер по карте высоты породы: поэтому рельеф
+# меняется ползунком сразу. Щелей нет: сторона клетки делится по своей длине, одинаково для обоих соседей,
+# а там, где скала кончается, выдвигать нечего. Столкновения прежние — по карте высот.
+
+const SG_AROUND: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 0)]   # клетки вокруг вершины
+
+# какие клетки куска делить (пусто — ни одной)
+func _sg_fine(nn: PackedVector3Array, w: int, key: Vector2i) -> PackedByteArray:
+	var out := PackedByteArray()
+	if sg_def.rock_relief <= 0.0 or _sg_steep.is_empty():
+		return out
+	var edge := cos(deg_to_rad(sg_def.rock_angle)) + 0.02
+	var n := w - 1
+	var k := n / 8   # клеток сетки на клетку карты
+	var any := false
+	out.resize(n * n)
+	for j in w:
+		for i in w:
+			if nn[j * w + i].y >= edge:
+				continue
+			var c := mini(key.y + j / k, MAP_H - 1) * MAP_W + mini(key.x + i / k, MAP_W - 1)
+			if _sg_steep[mini(surf_bmap[c], _sg_steep.size() - 1)] == 0:
+				continue
+			any = true
+			for q: Vector2i in SG_AROUND:
+				var x := i + q.x
+				var y := j + q.y
+				if x >= 0 and y >= 0 and x < n and y < n:
+					out[y * n + x] = 1
+	return out if any else PackedByteArray()
+
+# наклон самой стены у вершины: из граней вокруг главнее крутые, иначе у кромки обрыва он был бы «наполовину вверх»
+func _sg_wall_n(x: int, z: int) -> Vector2:
+	var hn := surf_hn
+	var g := Vector2.ZERO
+	var sum := 0.0
+	for q: Vector2i in SG_AROUND:
+		var a := clampi(z + q.y, 0, hn - 2) * hn + clampi(x + q.x, 0, hn - 2)
+		var h0 := surf_hm[a]
+		var h1 := surf_hm[a + 1]
+		var h2 := surf_hm[a + hn]
+		var h3 := surf_hm[a + hn + 1]
+		var s := Vector2(h1 - h0 + h3 - h2, h2 - h0 + h3 - h1) * 0.5 / HM_RES
+		var k := s.length_squared() + 0.0001
+		g += s * k
+		sum += k
+	g /= -sum
+	return g / sqrt(g.length_squared() + 1.0)
+
+# у входов в пещеры и домов рельефа нет: там стоят свои стены, и скала должна к ним подходить вплотную
+func _sg_away(p: Vector3) -> float:
+	var out := 1.0
+	for r: Rect2 in _surf_cut:
+		var d := Vector2(maxf(maxf(r.position.x - p.x, p.x - r.end.x), 0.0), maxf(maxf(r.position.y - p.z, p.z - r.end.y), 0.0)).length()
+		out = minf(out, clampf((d - 1.5) / 2.0, 0.0, 1.0))
+	return out
+
+# на сколько частей делить сторону: степень двойки
+func _sg_cut(a: Vector3, b: Vector3, wa: float, wb: float, size: float) -> int:
+	if wa <= 0.0 and wb <= 0.0:
+		return 1
+	var far := a.distance_to(b)
+	var c := 1
+	while far > size * float(c) * 1.42 and c < 64:
+		c *= 2
+	return c
+
+func _sg_fine_add(sb: RefCounted, vv: PackedVector3Array, nn: PackedVector3Array, ii: PackedInt32Array, fine: PackedByteArray, w: int, gx: int, gz: int, step: int) -> void:
+	var n := w - 1
+	var edge := cos(deg_to_rad(sg_def.rock_angle))
+	# дальние куски вдвое грубее; край куска всегда грубый — тогда он сходится с соседом любой подробности
+	var rim := maxf(sg_def.rock_detail, 0.1) * 2.0
+	var size := rim * (0.5 if step <= 1 else 1.0)
+	var uv := PackedVector2Array()
+	uv.resize(vv.size())
+	var uv2 := uv.duplicate()
+	# насколько вершина — скала (0 — земля) и наклон стены в ней
+	var kw := PackedFloat32Array()
+	kw.resize(w * w)
+	var wl := PackedVector2Array()
+	wl.resize(w * w)
+	for j in w:
+		for i in w:
+			for q: Vector2i in SG_AROUND:
+				var x := i + q.x
+				var y := j + q.y
+				if x >= 0 and y >= 0 and x < n and y < n and fine[y * n + x] == 1:
+					kw[j * w + i] = (1.0 - smoothstep(edge - 0.2, edge + 0.02, nn[j * w + i].y)) * _sg_away(vv[j * w + i])
+					wl[j * w + i] = _sg_wall_n(gx + i, gz + j)
+					break
+	for j in n:
+		for i in n:
+			if fine[j * n + i] == 0:
+				continue
+			var a := j * w + i
+			var b := a + 1
+			var c := a + w
+			var d := c + 1
+			# стороны: a–b, c–d, a–c, b–d
+			var e0 := _sg_cut(vv[a], vv[b], kw[a], kw[b], size if j > 0 else rim)
+			var e1 := _sg_cut(vv[c], vv[d], kw[c], kw[d], size if j < n - 1 else rim)
+			var e2 := _sg_cut(vv[a], vv[c], kw[a], kw[c], size if i > 0 else rim)
+			var e3 := _sg_cut(vv[b], vv[d], kw[b], kw[d], size if i < n - 1 else rim)
+			var nx := maxi(e0, e1)
+			var nz := maxi(e2, e3)
+			var q := vv.size()
+			for y in nz + 1:
+				for x in nx + 1:
+					# на общей стороне — только те точки, что есть и у соседа: лишние слипаются с ними
+					var fx := float(x) / float(nx)
+					var fz := float(y) / float(nz)
+					if y == 0:
+						fx = float(x * e0 / nx) / float(e0)
+					elif y == nz:
+						fx = float(x * e1 / nx) / float(e1)
+					if x == 0:
+						fz = float(y * e2 / nz) / float(e2)
+					elif x == nx:
+						fz = float(y * e3 / nz) / float(e3)
+					vv.append(vv[a].lerp(vv[b], fx).lerp(vv[c].lerp(vv[d], fx), fz))
+					nn.append(nn[a].lerp(nn[b], fx).lerp(nn[c].lerp(nn[d], fx), fz).normalized())
+					uv.append(Vector2(lerpf(lerpf(kw[a], kw[b], fx), lerpf(kw[c], kw[d], fx), fz), 1.0))
+					uv2.append(wl[a].lerp(wl[b], fx).lerp(wl[c].lerp(wl[d], fx), fz))
+			for y in nz:
+				for x in nx:
+					var p := q + y * (nx + 1) + x
+					ii.append_array([p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1])
+	sb.uv = uv
+	sb.uv2 = uv2
 
 # ───── ТРАВИНКИ ─────
 

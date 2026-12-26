@@ -14,3 +14,4 @@ wall = Color(0.72, 0.6, 0.38, 1)
 roof = Color(0.5, 0.36, 0.18, 1)
 cloth = Color(0.75, 0.6, 0.3, 1)
 mast = 14.0
+perk = "yagody"

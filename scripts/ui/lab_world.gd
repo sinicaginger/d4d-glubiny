@@ -7,6 +7,7 @@ const W := "res://config/world.tres"
 const GC := "res://config/game_config.tres"
 const BIOMES := "res://config/surface_biomes/"
 const GROUND := "res://config/ground.tres"
+const CLIFFS := "res://config/cliffs/"
 const REAL := "res://config/real_look.tres"
 const SKYWAY := "res://config/skyway.tres"
 const DAY := "res://config/day_cycle.tres"
@@ -19,8 +20,8 @@ const UNDO_MAX := 20
 # раздел → файл или папка. Группы world.tres добавляются сами
 const PAGES := [
 	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Земли: уровни, мобы, деревни, боссы", "res://config/zones/"],
-	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки на полянах", "res://config/finds/"],
-	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"],
+	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки на полянах", "res://config/finds/"],
+	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
@@ -28,6 +29,8 @@ const PAGES := [
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Звук и музыка", SOUND],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
+	["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
+	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"],
 	["История: общие слова", "res://config/story_dream_fields.tres"], ["Развитие героя", "res://config/progress.tres"],
@@ -40,10 +43,13 @@ const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
-	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"],
+	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"], ["Места оживают от доставок", "res://config/growth.tres", "enabled"],
 	["Находки на полянах", W, "on_finds"], ["Захваченные места", W, "on_captured"], ["Путь вышек: по порядку, с подарками и Сердцем", "res://config/tower_path.tres", "enabled"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
-	["Опасности и добыча"], ["Лагеря врагов", W, "on_camps"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Боссы на полях", W, "on_field_bosses"],
+	["Существа"], ["Существа живут в мире", "res://config/creatures.tres", "enabled"], ["Друзья помогают в дороге", "res://config/creatures.tres", "help"], ["Друзья помогают в бою", "res://config/creatures.tres", "fight"], ["", "res://config/creatures/", "enabled"],
+	["Кого из врагов можно приручить"], ["Диких врагов можно приручать", "res://config/creatures.tres", "tame"], ["", "res://config/enemies/", "tameable"],
+	["Опасности и добыча"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на этих полянах", "res://config/glades.tres", "bosses"],
+	["Лагеря врагов", W, "on_camps"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Боссы земель (по одному на землю)", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
 	["Стаи врагов: множитель", W, "mob_density"],
 	["Кто выходит ночью"], ["Тени", W, "night_shadows"], ["", NIGHT, "enabled"],
@@ -58,7 +64,7 @@ const SWITCHES := [
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
 	["Сказка вокруг деревни, м", W, "tale_home"], ["Мостки на тропах", W, "foot_bridges"],
-	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
+	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Экран"], ["Время, биом и место наверху", GC, "place_on"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
@@ -214,6 +220,11 @@ func fill() -> void:
 				_rows.add_child(_clock())
 			elif s[1] == NIGHT:
 				_fill_night()
+			elif String(s[1]).ends_with("/"):      # папка: галочка на каждый файл
+				for pth: String in Game._list_res(String(s[1]).trim_suffix("/")):
+					var fp := _prop(pth, s[2])
+					if not fp.is_empty():
+						_rows.add_child(_row(pth, fp, _title(pth)))
 			elif FileAccess.file_exists(s[1]):
 				var p := _prop(s[1], s[2])
 				if not p.is_empty():
@@ -552,6 +563,8 @@ func _tex_list() -> Array:
 		var ttl: String = (it[2] as SurfaceBiomeDef).title if pre == "" else _title(it[0])
 		out.append(["Биом «%s»: скалы" % ttl, it[0], pre + "cliff", pre + "cliff_tex"])
 		out.append(["Биом «%s»: земля" % ttl, it[0], pre + "ground", pre + "ground_tex"])
+	for pth: String in Game._list_res(CLIFFS.trim_suffix("/")):
+		out.append(["Порода «%s»" % _title(pth), pth, "rock", "rock_tex"])
 	for pth: String in Game._list_res("res://config/roads"):
 		out.append(["Дорога «%s»" % _title(pth), pth, "road", "road_tex"])
 	if FileAccess.file_exists(SKYWAY):
@@ -563,7 +576,11 @@ func _tex_list() -> Array:
 
 # это размер или место картинки: правка видна сразу
 func _is_tex(path: String, nm: String) -> bool:
-	if path == GROUND and (nm in ["rock_big", "grass_mix", "ripple_turn"] or g.SG_SAND.has(nm)):
+	if path.begins_with(CLIFFS):
+		return nm != "title"
+	if nm.get_file() == "cliff_look":
+		return true
+	if path == GROUND and (nm in ["rock_look", "rock_relief", "rock_detail", "rock_big", "grass_mix", "ripple_turn"] or g.SG_SAND.has(nm)):
 		return true
 	var cut := nm.rfind("_")
 	if cut < 0 or not nm.substr(cut) in ["_size", "_stretch", "_turn", "_shift"]:
@@ -600,6 +617,15 @@ func _fill_tex() -> void:
 	var pre: String = it[2]
 	var own := pre.get_file() in ["cliff", "ground"]
 	var pic: Variant = val(path, it[3])
+	# скалы: сначала — из какой они породы. Картинка и размер тогда у породы, здесь — только поворот и сдвиг
+	var look_nm: String = pre + "_look" if pre.get_file() == "cliff" else ("rock_look" if path == GROUND and pre == "rock" else "")
+	var look: CliffLookDef = null
+	if look_nm != "":
+		look = val(path, look_nm)
+		_rows.add_child(_row(path, _prop(path, look_nm), "Порода: из какого камня скалы"))
+		if look != null:
+			_rows.add_child(ui._note("Размер, рельеф и цвет крути у самой породы: выбери её в списке сверху."))
+			pic = look.rock_tex
 	if own and pic == null:
 		_rows.add_child(ui._note("Своей картинки у биома нет, лежит общая. Здесь её можно положить иначе только в этом биоме."))
 	var note := _tex_note(path, pre)
@@ -623,9 +649,17 @@ func _fill_tex() -> void:
 			["_stretch", "Вытянуть в высоту: 2 — вдвое выше, 0.5 — вдвое ниже" + (" (умножается на общее)" if own else "")],
 			["_turn", "Повернуть по часовой стрелке, градусов" + add], ["_shift", "Сдвинуть вправо и %s, в долях картинки%s" % [up, add]]]:
 		var p := _prop(path, pre + String(c[0]))
+		if look != null and (c[0] == "_size" or path == GROUND):
+			continue
 		if not p.is_empty():
 			_rows.add_child(_row(path, p, c[1]))
-	if path == GROUND and pre == "rock":
+	if path.begins_with(CLIFFS):
+		for nm: String in ["relief", "bulge", "bumps", "cavity", "spots", "cover", "cover_color", "rock_own_color", "rock_tint"]:
+			_rows.add_child(_row(path, _prop(path, nm)))
+	elif path == GROUND and pre == "rock":
+		_rows.add_child(_row(path, _prop(path, "rock_relief")))
+		_rows.add_child(_row(path, _prop(path, "rock_detail")))
+	if path == GROUND and pre == "rock" and look == null:
 		_rows.add_child(_row(path, _prop(path, "rock_big"), "Крупный рисунок поверх мелкого: 0 — картинка ровно как нарисована"))
 	elif path == GROUND and pre == "grass":
 		_rows.add_child(_row(path, _prop(path, "grass_mix"), "Подмешать ту же картинку крупнее и под углом: 0 — ровно как нарисована"))
@@ -642,10 +676,10 @@ func _tex_note(path: String, pre: String) -> String:
 		var own: Array[String] = []
 		for it: Array in _biome_list():
 			var b: SurfaceBiomeDef = it[2]
-			if b.enabled and b.cliff_size > 0.0:
+			if b.enabled and (b.cliff_look != null or b.cliff_tex != null or b.cliff_size > 0.0):
 				own.append(b.title)
 		if not own.is_empty():
-			return "Свой размер скал у биомов: %s. Их крути отдельно." % ", ".join(own)
+			return "Свои скалы у биомов: %s. Их меняй отдельно, в списке сверху." % ", ".join(own)
 	return ""
 
 func _fill_files(dir: String) -> void:
@@ -1068,6 +1102,8 @@ func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
 		TYPE_OBJECT:
 			if hs == "SurfaceBiomeDef":
 				return _biome_pick(v, set_v)
+			if hs == "CliffLookDef":
+				return _cliff_pick(v, set_v)
 	var l: Label = ui._label("меняется в инспекторе: %s" % path.trim_prefix("res://"), 14)
 	l.modulate.a = 0.6
 	l.clip_text = true
@@ -1207,6 +1243,20 @@ func _biome_pick(v: Variant, f: Callable) -> Control:
 		if v is Resource and (v as Resource).resource_path == pth:
 			o.selected = o.item_count - 1
 	o.item_selected.connect(func(i: int) -> void: f.call(o.get_item_metadata(i)))
+	return o
+
+func _cliff_pick(v: Variant, f: Callable) -> Control:
+	var o := _options()
+	o.add_item("без породы: картинка скал, стены ровные")
+	o.set_item_metadata(0, null)
+	for pth: String in Game._list_res(CLIFFS.trim_suffix("/")):
+		o.add_item(_title(pth))
+		o.set_item_metadata(o.item_count - 1, load(pth))
+		if v is Resource and (v as Resource).resource_path == pth:
+			o.selected = o.item_count - 1
+	o.item_selected.connect(func(i: int) -> void:
+		f.call(o.get_item_metadata(i))
+		fill.call_deferred())
 	return o
 
 # ───── запись ─────

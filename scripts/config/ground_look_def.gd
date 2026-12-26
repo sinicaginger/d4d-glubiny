@@ -99,6 +99,11 @@ extends Resource
 @export_range(0.0, 3.0, 0.05) var sand_edge_rough := 0.5    ## граница песка и травы волнами, м
 
 @export_subgroup("Скалы")
+## Порода скал: файл из res://config/cliffs — картинки, рельеф, мох. Пусто — картинка ниже, стены ровные. У биома может быть своя (cliff_look).
+## С породой rock_tex, rock_size и остальное до rock_tint не действуют, как и rock_big и rock_layers: всё это есть в её файле
+@export var rock_look: CliffLookDef
+@export_range(0.0, 3.0, 0.05) var rock_relief := 1.0        ## рельеф всех пород сразу: 0 — стены ровные, 2 — выступы вдвое больше
+@export_range(0.1, 1.0, 0.05) var rock_detail := 0.35       ## подробность рельефа, м: меньше — тоньше, но видеокарте тяжелее
 @export var rock_tex: Texture2D
 @export var rock_normal: Texture2D
 @export_range(0.2, 100.0, 0.1) var rock_size := 7.0

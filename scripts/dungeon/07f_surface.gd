@@ -2555,6 +2555,8 @@ class SBuf:
 	var nn := PackedVector3Array()
 	var cc := PackedColorArray()
 	var ii := PackedInt32Array()
+	var uv := PackedVector2Array()    # рельеф скал (07g): x — насколько здесь скала, y = 1 — в uv2 лежит наклон стены
+	var uv2 := PackedVector2Array()
 
 	func _grow(v: Vector3, m: Vector3, n: Vector3) -> Vector3:
 		var e := Vector3(signf(v.x - m.x), signf(v.y - m.y), signf(v.z - m.z)) * SEAM
@@ -3032,7 +3034,7 @@ func _gfx_trees() -> void:
 #  • поменялась сцена вида — окружение, размытие, солнце и камера обновляются сразу.
 # F9 — то же принудительно (перестроить надмир целиком).
 
-const HOT_LOOK := ["ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
+const HOT_LOOK := ["cliff_look", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
@@ -3157,7 +3159,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres"]
+const HOT_LIVE_FILES := ["res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3175,6 +3177,8 @@ func _hot_live() -> void:
 				_water_look()
 			elif pth == "res://config/fire.tres":
 				_fire_look()
+			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
+				_sg_textures()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
 		elif not _hot_live_mt.has(pth) and not _hot_live_mt.is_empty() and pth.contains("/weather/"):
 			set("_wx_list", [])   # новая погода
@@ -3415,12 +3419,17 @@ func _surf_mesh(sb: SBuf) -> MeshInstance3D:
 	arr[Mesh.ARRAY_NORMAL] = sb.nn
 	if not sb.cc.is_empty():
 		arr[Mesh.ARRAY_COLOR] = sb.cc
+	if not sb.uv.is_empty():
+		arr[Mesh.ARRAY_TEX_UV] = sb.uv
+		arr[Mesh.ARRAY_TEX_UV2] = sb.uv2
 	arr[Mesh.ARRAY_INDEX] = sb.ii
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, sg_mat if sg_on else _lk_mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
+	if not sb.uv.is_empty():
+		mi.extra_cull_margin = 2.0   # скалы выступают за меш
 	world_root.add_child(mi)
 	return mi
 
@@ -3975,7 +3984,7 @@ func _npc_make(r: VillagerDef, p: Vector3, face: Vector3, rng: RandomNumberGener
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
 	var n := {"id": role + str(village_npcs.size()) if at == "" else role + "@" + at, "name": nm, "role": role, "title": title,
-		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at}
+		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at, "body": body}
 	village_npcs.append(n)
 	_far_people(root)
 	return n
@@ -5841,7 +5850,7 @@ func _packs_tick(delta: float, now := false) -> void:
 		var gone := false
 		for i in range(_packs_live.size() - 1, -1, -1):
 			var rec: Dictionary = _packs_live[i]
-			if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() > (PACK_OUT if not rec.has("quiet") else PACK_SEE) and _pack_hide(rec, pp):
+			if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() > (float(rec.get("out", PACK_OUT)) if not rec.has("quiet") else PACK_SEE) and _pack_hide(rec, pp):
 				_packs_live.remove_at(i)
 				gone = true
 		if gone:
@@ -5882,6 +5891,8 @@ func _pack_wake(rec: Dictionary) -> bool:
 			e["hp"] = float(e["hp"]) * float(m[3])
 			if rec.has("quiet"):   # тихая дорога с посылкой (12f_way.gd)
 				e["calm"] = true
+			if rec.has("glade"):   # поляна монстров (12n5_glades.gd)
+				call("_glade_born", rec, e)
 			(rec["live"] as Array).append(e)
 		floor_level = keep_fl
 	if i + 1 < ms.size():

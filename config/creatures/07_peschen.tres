@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2"]
+[ext_resource type="Resource" path="res://config/surface_biomes/desert.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+biomes = Array[ExtResource("2")]([ExtResource("3")])
+id = "peschen"
+title = "Песчень"
+about = "Днём лежит в тени собственных ушей. Машет ими так, что рядом прохладно даже в полдень."
+often = 3.0
+group = Vector2i(1, 2)
+place = 0
+time = 0
+temper = 1
+shy = 10.0
+nerve = 1.8
+walk = 1.2
+run = 7.0
+likes = Array[String](["cactus", "bilberry"])
+hits = 3
+ring_time = 1.3
+ring_band = 0.16
+help = 8
+help_power = 0.5
+fight = 0.3
+fight_every = 2.6
+form = 6
+size = 0.95
+coat = Color(0.910, 0.761, 0.478, 1)
+stripe = Color(0.769, 0.573, 0.290, 1)
+belly = Color(1.000, 0.941, 0.816, 1)
+accent = Color(0.886, 0.471, 0.306, 1)
+nose = Color(0.361, 0.227, 0.157, 1)
+paws = Color(0.659, 0.455, 0.235, 1)
+rare_coat = Color(0.498, 0.816, 0.753, 1)
+rare_stripe = Color(0.290, 0.612, 0.596, 1)
+rare_accent = Color(1.000, 0.812, 0.416, 1)
