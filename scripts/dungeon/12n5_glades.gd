@@ -423,5 +423,5 @@ func _beast_home(d: EnemyDef) -> String:
 		return out
 	for k: Resource in _dir_res(GLADE_DIR):
 		if k is GladeDef and (k as GladeDef).enabled and (k as GladeDef).often > 0.0 and (k as GladeDef).mobs.has(d.id):
-			out += (", " if out != "" else "") + "поляна «%s»" % (k as GladeDef).title
+			out += (", " if out != "" else "") + (k as GladeDef).title
 	return out
