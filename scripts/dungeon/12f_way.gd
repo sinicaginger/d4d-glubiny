@@ -11,7 +11,7 @@ const DRY_BLOCK: Array[String] = ["tree", "rock", "house", "well", "mill", "cave
 
 var dry_map := PackedByteArray()   # 0 — не пройти, 1 — можно стоять, 2 — сюда дойдёшь от дома
 var _dry_keep := {}                # [откуда, куда] → клетки пути
-var _dry_grid := {}                # последний участок: соседние вопросы обычно про него же. true — без оглядки на врагов
+var _dry_grid := {}                # последний участок: соседние вопросы обычно про него же. 0 — тихая, 1 — без оглядки на врагов, 2 — через населённые поляны
 var _guards: Array = []            # стража на дорогах нынешнего груза: записи стай из _packs
 var guard_won: Array = []          # где стражу уже побили: [x, y]; дорога там свободна насовсем (хранится у героя)
 var _dry_quiet: Array = []         # стаи, которые сейчас не выходят на тропу
@@ -85,7 +85,8 @@ func _dry_ok(c: Vector2i) -> bool:
 
 # дорога посуху, подальше от стай и захваченных дворов. Пусто — такой нет. bold — самая короткая, прямо через них
 func _dry_way(a: Vector2i, b: Vector2i, bold := false) -> Array[Vector2i]:
-	var key := [a, b, bold]
+	var how := 1 if bold else (0 if bool(call("_dlv_quiet")) else 2)
+	var key := [a, b, how]
 	if _dry_keep.has(key):
 		return _dry_keep[key]
 	var out: Array[Vector2i] = []
@@ -96,9 +97,9 @@ func _dry_way(a: Vector2i, b: Vector2i, bold := false) -> Array[Vector2i]:
 		for tries in 3:   # не нашлась рядом — смотрим шире
 			Loading.tick()
 			var need := Rect2i(from, Vector2i.ONE).expand(to).grow(side).intersection(Rect2i(0, 0, MAP_W, MAP_H))
-			if not _dry_grid.has(bold) or not (_dry_grid[bold] as AStarGrid2D).region.encloses(need):
-				_dry_grid[bold] = _dry_build(need, bold)
-			out = (_dry_grid[bold] as AStarGrid2D).get_id_path(from, to)
+			if not _dry_grid.has(how) or not (_dry_grid[how] as AStarGrid2D).region.encloses(need):
+				_dry_grid[how] = _dry_build(need, how)
+			out = (_dry_grid[how] as AStarGrid2D).get_id_path(from, to)
 			if not out.is_empty() or need.size == Vector2i(MAP_W, MAP_H):
 				break
 			side *= 3
@@ -106,7 +107,7 @@ func _dry_way(a: Vector2i, b: Vector2i, bold := false) -> Array[Vector2i]:
 	return out
 
 # участок земли для поиска дороги. Рядом с врагами идти можно, но «дорого»: дорога их обогнёт, если есть где
-func _dry_build(r: Rect2i, bold: bool) -> AStarGrid2D:
+func _dry_build(r: Rect2i, how: int) -> AStarGrid2D:
 	var g := AStarGrid2D.new()
 	g.region = r
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -124,13 +125,14 @@ func _dry_build(r: Rect2i, bold: bool) -> AStarGrid2D:
 				e += 1
 			g.fill_solid_region(Rect2i(r.position.x + x, y, e - x, 1), false)
 			x = row.find(2, e)
-	if bold:
+	if how == 1:
 		return g
+	var shy: float = 3.0 if how == 0 else (call("_dlv") as DeliveryDef).way_shy
 	var bad: Array = []   # [клетка, радиус, во сколько раз дороже идти]
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
 			if not (rec["m"] as Array).is_empty() or rec.has("on"):
-				bad.append([_cell_of(rec["at"]), 7, 3.0] if not rec.has("guard") else [_cell_of(rec["at"]), 14, 40.0])
+				bad.append([_cell_of(rec["at"]), 7, 1.0 if rec.has("glade") else shy] if not rec.has("guard") else [_cell_of(rec["at"]), 14, 40.0])
 	for m: Dictionary in _dry_held():
 		bad.append([m["cell"], int(m.get("radius", 6)) + 12, 40.0])
 	for b: Array in bad:
@@ -330,7 +332,7 @@ func _guards_on(spots: Array) -> void:
 		(_packs[key] as Array).append(rec)
 		_guards.append(rec)
 	if not _guards.is_empty():
-		_dry_grid.erase(false)   # тихая дорога, если её придётся искать заново, обойдёт и стражу
+		_dry_grid.clear()   # тихая дорога, если её придётся искать заново, обойдёт и стражу
 
 # груза на спине больше нет: кто не появился — не появится, кто уже здесь — останется, пока герой рядом
 func _guards_off() -> void:
@@ -344,7 +346,7 @@ func _guards_off() -> void:
 			rec.erase("next")
 			_packs_live.append(rec)
 	if not _guards.is_empty():
-		_dry_grid.erase(false)
+		_dry_grid.clear()
 	_guards.clear()
 
 # побитая стража: вернуть и забыть. Пусто — все на месте
@@ -359,6 +361,6 @@ func _guard_beaten() -> Dictionary:
 			_guards.erase(rec)
 			for q: Vector2i in _packs:
 				(_packs[q] as Array).erase(rec)
-			_dry_grid.erase(false)
+			_dry_grid.clear()
 			return rec
 	return {}
