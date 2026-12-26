@@ -1,6 +1,7 @@
 extends Control
 ## РАЗГОВОР С ЖИТЕЛЕМ (scenes/ui/npc_dialog.tscn), как в JRPG: внизу стеклянная плашка — имя и печатающийся текст,
 ## потом варианты ответа; выбрала задание — карточка по центру (название, просьба, что сделать, принести, награда).
+## Плашка растёт вверх под длинный текст, её обычная высота — в сцене.
 ## Вид, размеры и места — в сцене; узлы ищутся по %Имени. Скорость печати — world.tres «Жители деревни» npc_type_speed.
 
 signal next                ## текст дочитан, вариантов нет — дальше (клик, E, пробел)
@@ -29,6 +30,7 @@ func _ready() -> void:
 			back.emit())
 	if get_node_or_null("%MapBtn") != null:   # карта рядом с карточкой: кнопка её прячет и показывает
 		%MapBtn.toggled.connect(func(on: bool) -> void: %MapCard.visible = on)
+	(%Box as Control).item_rect_changed.connect(_portrait_sit)
 	%Box.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			advance())
@@ -175,5 +177,14 @@ func portrait(tex: Texture2D, px := 300.0, pixel := false) -> void:
 	# картинка любой формы: высота = px, ширина по её пропорциям (низ всегда на плашке)
 	var ts := tex.get_size()
 	pr.offset_right = pr.offset_left + (px * ts.x / ts.y if ts.y > 0.0 else px)
-	pr.offset_bottom = (%Box as Control).offset_top + 1.0
-	pr.offset_top = pr.offset_bottom - px
+	_portrait_px = px
+	_portrait_sit()
+
+# длинный текст растит плашку вверх — портрет поднимается вместе с ней
+var _portrait_px := 300.0
+func _portrait_sit() -> void:
+	var pr := get_node_or_null("%Portrait") as TextureRect
+	if pr == null:
+		return
+	pr.offset_bottom = (%Box as Control).position.y - size.y * pr.anchor_bottom + 1.0
+	pr.offset_top = pr.offset_bottom - _portrait_px
