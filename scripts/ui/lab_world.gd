@@ -135,7 +135,7 @@ const BUILD_PROPS := {
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
-const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size"]
+const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size", "from_start"]
 # уже начатое идёт по-старому, новое — по-новому
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]

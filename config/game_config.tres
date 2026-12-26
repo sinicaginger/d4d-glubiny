@@ -60,6 +60,7 @@ sprint_mult = 1.35
 gravity = 15.0
 jump_velocity = 8.0
 wall_climb = false
+start_umbrella = false
 umbrella_radius = null
 umbrella_cube = null
 umbrella_glow_color = null

@@ -208,6 +208,7 @@ func _world_begin() -> void:
 		if not has_u and _add_to_inv(_make_umbrella()):
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
+	call("_umb_gift")    # или зонтик подарят за доставки (12g_delivery.gd)
 	call("_rope_give")   # верёвки (config/rope.tres start_count)
 	call("_glow_give")   # светящиеся палочки (config/glow.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
