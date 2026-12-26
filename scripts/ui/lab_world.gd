@@ -11,6 +11,7 @@ const REAL := "res://config/real_look.tres"
 const SKYWAY := "res://config/skyway.tres"
 const DAY := "res://config/day_cycle.tres"
 const NIGHT := "res://config/night_mobs/"
+const SOUND := LabSound.FILE
 const SETS := "res://config/lab_sets/world/"
 const UNDO := "user://lab_undo.json"
 const UNDO_MAX := 20
@@ -24,6 +25,7 @@ const PAGES := [
 	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
+	["Звук и музыка", SOUND],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"],
@@ -57,6 +59,7 @@ const SWITCHES := [
 	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"],
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Экран"], ["Время, биом и место наверху", GC, "place_on"],
+	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
@@ -229,6 +232,8 @@ func fill() -> void:
 		_fill_file(_file, "")
 	else:
 		_fill_file(t[1], t[2])
+		if t[1] == SOUND:
+			LabSound.fill(self, _rows)
 	count()
 
 # ползунок «который час»: небо меняется сразу. Время остановлено — час ещё и ждёт записи в day_cycle.tres (hold_hour)
@@ -659,6 +664,8 @@ func _fill_file(path: String, group: String) -> void:
 		return
 	_head.text = path.trim_prefix("res://")
 	var note := _story_note(path)
+	if path == SOUND:
+		note = "Громкость и смена музыки. Ниже — что играет сейчас и громкость каждого звука, его можно послушать."
 	if note != "":
 		_rows.add_child(ui._note(note))
 	var grp := ""
@@ -793,6 +800,8 @@ func put(path: String, nm: String, v: Variant) -> void:
 		g._lab_tex(path, nm, v)   # видно сразу, ещё до записи
 	elif _is_sky(path, nm):
 		g._lab_sky(path, nm, v)
+	elif path == SOUND:
+		Audio.try_out(nm, v)   # слышно сразу
 	if path == DAY and nm == "hold_time" and v == true:
 		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
 	if path == DAY and is_instance_valid(_hour):
@@ -809,6 +818,8 @@ func _forget() -> void:
 				g._lab_tex(path, nm, _file_val(path, nm))
 			elif _is_sky(path, nm):
 				g._lab_sky(path, nm, _file_val(path, nm))
+			elif path == SOUND:
+				Audio.try_out(nm, _file_val(path, nm))
 
 func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):

@@ -1038,13 +1038,18 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			var n := int(rig.get("steps"))
 			if n != _step_n:
 				if n > _step_n and _step_cd <= 0.0:
-					Audio.play("step", rig.get("step_at"), -4.0)
+					_step_sound(rig.get("step_at"))
 					_step_cd = CFG.step_sound_gap
 				_step_n = n
 			_step_d = 0.0
 		elif _step_d > se * (1.6 if riding else 1.0):
 			_step_d = 0.0
-			Audio.play("step", player.global_position + Vector3(0, -0.8, 0), -4.0)
+			_step_sound(player.global_position + Vector3(0, -0.8, 0))
+	elif swimming:
+		_step_d += Vector2(player.global_position.x - pre.x, player.global_position.z - pre.z).length()
+		if _step_d > Audio.def.step_every:
+			_step_d = 0.0
+			Audio.play("swim", player.global_position, -6.0)
 	# всплеск при входе в воду
 	if water and not _was_water and vel_y < -2.0:
 		Audio.play("splash", player.global_position)
@@ -1659,57 +1664,17 @@ func _tp_update(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 # ───── МУЗЫКА И ФОН ПО МЕСТУ ─────
-# Раз в полсекунды: пещера / деревня / день / ночь; бой — злой враг ближе combat_range; босс — злой босс рядом.
-var _actx_t := 0.0
-var _combat_t := 0.0
+# Что слышно вокруг героя, решает scripts/common/soundscape.gd; звуки и громкость — config/audio.tres.
+var _snd: Soundscape
 
 func _audio_ctx(delta: float) -> void:
-	_actx_t -= delta
-	_combat_t = maxf(0.0, _combat_t - delta)
-	if _actx_t > 0.0 or player == null:
-		return
-	_actx_t = 0.5
-	var ad := Audio.def
-	var pp := player.global_position
-	var rng := ad.combat_range if ad != null else 16.0
-	var boss := false
-	var fight := false
-	for e: Dictionary in enemies:
-		if not bool(e.get("aggro", false)) or float(e.get("hp", 0.0)) <= 0.0:
-			continue
-		var en: Node3D = e["node"]
-		if not is_instance_valid(en):
-			continue
-		var d := en.global_position.distance_to(pp)
-		if d < rng * 1.5 and (e.has("fboss") or String(e.get("kind", "")) == "boss"):
-			boss = true
-		if d < rng:
-			fight = true
-	if fight:
-		_combat_t = ad.combat_linger if ad != null else 4.0
-	var place := "cave"
-	var amb := "cave"
-	if world_on and surface:
-		var night := _is_night()
-		place = "night" if night else "day"
-		amb = place
-		var pc := _cell_of(pp)
-		var vc0: Vector2i = get("village_cell")
-		if absi(vc0.x - pc.x) + absi(vc0.y - pc.y) < 12:
-			place = "village"
-			amb = "village"
-		for vz: Dictionary in get("surf_villages"):
-			var vc: Vector2i = vz["cell"]
-			if absi(vc.x - pc.x) + absi(vc.y - pc.y) < 12:
-				place = "village"
-				amb = "village"
-				break
-	var mus := place
-	if boss:
-		mus = "boss"
-	elif _combat_t > 0.0 and not Audio.streams("combat", "music").is_empty():
-		mus = "combat"
-	Audio.set_context(mus, amb)
+	if _snd == null:
+		_snd = Soundscape.new(self)
+	_snd.tick(delta)
+
+func _step_sound(at: Vector3) -> void:
+	if _snd != null:
+		_snd.step(at)
 
 # ───── F3: ЗАМЕР СКОРОСТИ ─────
 # Кадры в секунду, время кадра, вызовы отрисовки и что в коде дольше всего (среднее за полсекунды).

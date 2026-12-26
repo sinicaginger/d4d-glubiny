@@ -863,6 +863,7 @@ func _cargo_take(c: Dictionary) -> void:
 	_log("%s: %s, %s" % [cd.title, _dlv_place(c), _dlv_side(c, _cell_of(player.global_position))], Color(0.95, 0.9, 0.7))
 	_log("Клавиша «%s» — поставить на землю, M — карта и путь" % _dlv().key_drop if cargo_more.is_empty() else "Клавиша «%s» — к кому идти сначала" % _dlv().key_next, Color(0.8, 0.9, 1.0))
 	Audio.play("quest_take")
+	Audio.play("crate", player.global_position)
 	_cargo_fresh()
 	_hero_save()
 
@@ -877,7 +878,7 @@ func _cargo_put() -> void:
 	if not _walk(_cell_of(p)) or absf(_surf_raw(p.x, p.z) - (player.global_position.y - 0.9)) > 0.6:
 		p = player.global_position
 	_cargo_lay(p)
-	Audio.play("land", p)
+	Audio.play("crate", p)
 	_hero_save()
 
 func _cargo_lay(p: Vector3) -> void:
@@ -1027,6 +1028,7 @@ func _cargo_harm(pct: float, bump: bool) -> void:
 	for c: Dictionary in _cargos():
 		most = maxf(most, _cargo_harm1(c, pct, bump))
 	if bump and most >= 1.0:
+		Audio.play("crate", player.global_position)
 		_popup(player.global_position + Vector3(0, 1.1, 0), "груз −%d%%" % int(round(most)), Color(1.0, 0.75, 0.4))
 
 # одной посылке; вернёт, сколько она потеряла
