@@ -26,6 +26,12 @@ var lunge := 0.0            # рывок вперёд, 1 → 0
 static var big := 1.0        # общий множитель роста (creatures.tres → big)
 var leap := 0.0             # прыжок над травой, 1 → 0
 var leap_h := 1.2
+# настроение: ставят привал (12n2c_friends_camp.gd) и дорога (12n2d_friends_alive.gd), действует и на ногах, и сидя
+var doze := 0.0             # 0…1: спит — глаза закрыты, голова опущена, дышит медленно
+var thrill := 0.0           # 0…1: восторг от скорости — вытянулось, голова выше, крылья и хвост по ветру
+var chill := 0.0            # 0…1: мёрзнет — съёжилось и дрожит
+var peek := Vector3.ZERO    # высунулось: сдвиг тела в своих осях, м
+var gaze := INF             # засмотрелось: куда, рад от туловища (INF — смотрит как обычно). Главнее look_yaw
 var top := 0.6              # высота, м
 var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
 var _inner: Node3D
@@ -33,6 +39,8 @@ var _t := 0.0
 var _ph := 0.0
 var _head := 0.0
 var _low := 0.0
+var _glad := 0.0
+var _wag := 0.0
 var _go := 0.0
 var _up := 0.0
 
@@ -40,6 +48,7 @@ static func forget() -> void:
 	_kits.clear()
 	_seated.clear()
 	_half.clear()
+	_shut.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	def = d
@@ -48,6 +57,9 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	for c: Node in get_children():
 		c.free()
 	parts = {}
+	_open = null
+	_side = -1.0 if fmod(phase, 2.0) < 1.0 else 1.0
+	_blink = 1.0 + fmod(phase, 4.0)
 	_inner = Node3D.new()
 	add_child(_inner)
 	_inner.scale = Vector3.ONE * _size()
@@ -97,7 +109,8 @@ func step(delta: float, v: float) -> void:
 	cheer = maxf(0.0, cheer - delta)
 	lunge = maxf(0.0, lunge - delta * 3.5)
 	_go = lerpf(_go, minf(1.0, v), minf(1.0, delta * 9.0))
-	_head = lerp_angle(_head, clampf(look_yaw, -1.1, 1.1), minf(1.0, delta * 5.0))
+	_head = lerp_angle(_head, clampf(look_yaw if gaze == INF else gaze, -1.1, 1.1), minf(1.0, delta * 5.0))
+	_eyes_tick(delta)
 	_low = move_toward(_low, eat, delta * 2.5)
 	_up = move_toward(_up, scared, delta * 6.0)
 	if fig != null:
@@ -123,12 +136,12 @@ func step(delta: float, v: float) -> void:
 		_turn("leg_r", Vector3(0.7 * h, 0, 0))
 		_turn("wing_l", Vector3(0, 0, -0.1 - 0.6 * h - 0.05 * sin(_t * 3.0)))
 		_turn("wing_r", Vector3(0, 0, 0.1 + 0.6 * h + 0.05 * sin(_t * 3.0)))
-	s *= 1.0 + 0.1 * _up
+	s *= 1.0 + 0.1 * _up - 0.07 * chill
 	if leap > 0.0:
 		leap = maxf(0.0, leap - delta / 0.75)
 		y += sin(leap * PI) * leap_h
 		s += 0.12 * sin(leap * PI)
-	_inner.position = Vector3(0, y, -sin(lunge * PI) * 0.35)
+	_inner.position = Vector3(_shiver(), y, -sin(lunge * PI) * 0.35)
 	_inner.rotation = Vector3(pitch - sin(lunge * PI) * 0.35, sin(cheer * 9.0) * 0.35 if cheer > 0.0 else 0.0, 0)
 	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * _size()
 	_turn("head", Vector3(-_low * (0.5 + 0.13 * sin(_t * 11.0)) + 0.12 * _up + sin(_t * 1.4) * 0.03, _head * (1.0 - _low), sin(_t * 0.8) * 0.06 * (1.0 - _up)))
@@ -196,7 +209,13 @@ func seated() -> Dictionary:
 	var key := hash([def.id, def.form, def.own_vox, def.size, big])
 	if _seated.has(key):
 		return _seated[key]
+	var mood := [doze, thrill, chill, peek]
+	calm()
 	sit(0.0, 1.0, true, Vector3.ZERO)
+	doze = mood[0]
+	thrill = mood[1]
+	chill = mood[2]
+	peek = mood[3]
 	var out := {"low": 0.0, "front": 0.0, "back": 0.0, "wide": 0.0}
 	var mid := ball_mid()
 	var inv := global_transform.affine_inverse()
@@ -239,14 +258,18 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 	cheer = maxf(0.0, cheer - delta)
 	lunge = 0.0
 	leap = 0.0
-	eat = 0.0
 	_go = 0.0
-	_head = lerp_angle(_head, clampf(look_yaw, -1.1, 1.1), minf(1.0, delta * 4.0))
-	var hop := absf(sin(_t * 9.0)) * 0.05 if cheer > 0.0 else 0.0
-	var s := 1.0 + sin(_t * 2.6) * 0.018 - clampf(push.y, -12.0, 12.0) * 0.008 + hop + flat
-	var up := _rear() * k
-	_inner.position = Vector3(0, -_drop() * k + hop + _body_box().end.z * sin(up) * 0.75, -_body_box().get_center().z * k)
-	_inner.rotation = Vector3(up + clampf(-push.z, -8.0, 8.0) * 0.02, 0, clampf(push.x, -10.0, 10.0) * 0.022)   # назад при разгоне, наружу в повороте
+	_head = lerp_angle(_head, clampf(look_yaw if gaze == INF else gaze, -1.1, 1.1) * (1.0 - doze), minf(1.0, delta * 4.0))
+	_low = move_toward(_low, eat, delta * 2.5)
+	eat = 0.0
+	_eyes_tick(delta)
+	_wag += delta * (2.0 + 9.0 * _glad + 12.0 * thrill)
+	_glad = move_toward(_glad, 1.0 if cheer > 0.0 else 0.0, delta * 4.0)      # плавно: иначе в начале и в конце радости его дёргало бы
+	var hop := pow(sin(_t * 6.0), 2.0) * 0.05 * _glad
+	var s := 1.0 + lerpf(sin(_t * 2.6) * 0.018, sin(_t * 1.3) * 0.035 - 0.05, doze) - clampf(push.y, -12.0, 12.0) * 0.008 + hop + flat + 0.07 * thrill - 0.07 * chill
+	var up := _rear() * k * (1.0 - 0.85 * doze * (0.0 if astride else 1.0))      # спит на земле — ложится, а в башенке остаётся столбиком
+	_inner.position = Vector3(_shiver(), -_drop() * k + hop + _body_box().end.z * sin(up) * 0.75, -_body_box().get_center().z * k) + peek
+	_inner.rotation = Vector3(up + clampf(-push.z, -8.0, 8.0) * 0.02 - (0.15 * doze + 0.12 * _low if fig != null else 0.0), _head * 0.25, clampf(push.x, -10.0, 10.0) * 0.022 + 0.1 * doze * _side)   # назад при разгоне, наружу в повороте
 	if fig != null:
 		var m: Node3D = fig.get_meta("m3d") if fig.has_meta("m3d") else null
 		if m != null:
@@ -257,11 +280,103 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 		var out := 0.75 if astride else 0.2
 		_turn("leg_l", Vector3(1.1 * k, 0, -out * k))
 		_turn("leg_r", Vector3(1.1 * k, 0, out * k))
-		var w := 0.12 + 0.05 * sin(_t * 3.0) + (0.5 * absf(sin(_t * 9.0)) if cheer > 0.0 else 0.0)
+		var w := 0.12 + 0.05 * sin(_t * 3.0) + 0.5 * pow(sin(_t * 6.0), 2.0) * _glad + thrill * (0.75 + 0.18 * sin(_t * 19.0))
 		_turn("wing_l", Vector3(0, 0, -w))
 		_turn("wing_r", Vector3(0, 0, w))
-		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9, _head, sin(_t * 0.8) * 0.06))
-		_turn("tail", Vector3(0.25 * k, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * 0.2, 0))
+		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9 - 0.32 * doze - _low * (0.4 + 0.12 * sin(_t * 11.0)) + thrill * (0.16 + 0.025 * sin(_t * 23.0)) - 0.15 * chill, _head, sin(_t * 0.8) * 0.06 + 0.16 * doze * _side))
+		_turn("tail", Vector3(0.25 * k + 0.35 * thrill, sin(_wag) * 0.2 * (1.0 - doze), 0))
+
+## спокойно: снять всё настроение разом
+func calm() -> void:
+	doze = 0.0
+	thrill = 0.0
+	chill = 0.0
+	peek = Vector3.ZERO
+	gaze = INF
+
+func _shiver() -> float:
+	return sin(_t * 41.0) * 0.007 * chill
+
+# ───── ГЛАЗА: закрываются во сне, моргают ─────
+# Закрытые глаза — второй меш головы: белки и зрачки закрашены шерстью, снизу остаётся тёмная щёлка. Собирается в стороннем потоке,
+# когда понадобился в первый раз. У приручённых врагов и у своей модели без красок глаз (EYE_COL) глаза не закрываются
+
+const EYE_COL := Color8(26, 22, 34)
+const SHINE_COL := Color8(250, 250, 246)
+static var _shut := {}      # ключ облика → {task, mesh}
+
+var blinks := false         # моргает: друзья рядом
+var _blink := 2.0
+var _open: Mesh             # голова с открытыми глазами
+var _side := 1.0             # на какой бок клонится во сне
+
+func _eyes_tick(delta: float) -> void:
+	if fig != null or not blinks and doze <= 0.0 and _open == null or not parts.has("head"):
+		return
+	_blink -= delta
+	if _blink < -0.12:
+		_blink = randf_range(1.5, 6.0)
+	var shut := doze > 0.45 or blinks and _blink < 0.0
+	var h: MeshInstance3D = parts["head"]
+	if shut == (_open != null):
+		return
+	if not shut:
+		h.mesh = _open
+		_open = null
+		return
+	var m := _shut_head(def, rare)
+	if m != null:
+		_open = h.mesh
+		h.mesh = m
+
+static func _shut_head(d: CreatureDef, rare_one: bool) -> Mesh:
+	var k0 := _key(d, rare_one)
+	var h: int = k0[0]
+	if not _shut.has(h):
+		var w := {"mesh": null}
+		w["task"] = WorkerThreadPool.add_task(func() -> void: w["mesh"] = _shut_make(d, k0))
+		_shut[h] = w
+	var q: Dictionary = _shut[h]
+	if q.has("task"):
+		if not WorkerThreadPool.is_task_completed(q["task"]):
+			return null
+		WorkerThreadPool.wait_for_task_completion(q["task"])
+		q.erase("task")
+	return q["mesh"]
+
+static func _shut_make(d: CreatureDef, k0: Array) -> Mesh:
+	var w := _begin(d, k0[1], k0[2])
+	var cells: Dictionary = ((w["src"] as Dictionary)["pieces"] as Dictionary).get("head", {})
+	var pal: Array = w["pal"]
+	var eye := {}
+	for i in pal.size():
+		var c: int = (pal[i] as Color).to_rgba32()
+		if c == EYE_COL.to_rgba32() or c == SHINE_COL.to_rgba32():
+			eye[i] = true
+	# столбик глаза: нижний кубик — щёлка, выше — веко цвета того, что над глазом
+	var out := cells.duplicate()
+	var some := false
+	for c: Vector3i in cells:
+		if not eye.has(int(cells[c])):
+			continue
+		some = true
+		var above := false          # ниже есть ещё глаз: значит, это уже веко
+		for z in range(-3, 4):
+			above = above or eye.has(int(cells.get(c + Vector3i(0, -1, z), -1)))
+		if not above:
+			continue
+		out[c] = _lid(cells, eye, c)
+	if not some:
+		return null
+	return _piece({"joints": w["src"]["joints"], "pieces": {"head": out}, "s": w["src"]["s"]}, "head", pal, w["lit"])[0]
+
+# краска кубика рядом с глазом: сбоку или сверху
+static func _lid(cells: Dictionary, eye: Dictionary, c: Vector3i) -> int:
+	for r in range(1, 8):
+		for o: Vector3i in [Vector3i(0, r, 0), Vector3i(0, r, 1), Vector3i(r, 0, 0), Vector3i(-r, 0, 0), Vector3i(0, r, 2)]:
+			if cells.has(c + o) and not eye.has(int(cells[c + o])):
+				return cells[c + o]
+	return 1
 
 func rare_col(f: String) -> Color:
 	return def.get("rare_" + f) if rare and ("rare_" + f) in def else def.get(f)
