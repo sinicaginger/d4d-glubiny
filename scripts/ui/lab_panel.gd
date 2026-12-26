@@ -35,6 +35,7 @@ var _weapon := ""
 var _set_list: OptionButton
 var _set_name: LineEdit
 var _status: Label
+var _items: VBoxContainer  # вкладка «Вещи» (lab_items.gd)
 var _save_btn: Button
 var _back_btn: Button
 var _bottom: HBoxContainer
@@ -68,13 +69,20 @@ func _ready() -> void:
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
-	_tabs.add_theme_font_size_override("font_size", Game.ui_px(15))   # чтобы все шесть помещались без стрелок
+	_tabs.add_theme_font_size_override("font_size", Game.ui_px(14))   # чтобы все семь помещались без стрелок
+	for st: String in ["tab_selected", "tab_unselected", "tab_hovered"]:
+		var sb := _tabs.get_theme_stylebox(st).duplicate() as StyleBox
+		sb.content_margin_left = 7
+		sb.content_margin_right = 7
+		_tabs.add_theme_stylebox_override(st, sb)
 	vb.add_child(_tabs)
 	_arena = _page("Арена")
 	_build_cfg_tab()
 	_build_pick_tab("Враг", true)
 	_build_pick_tab("Оружие", false)
 	_build_sets_tab()
+	_items = _plain_page("Вещи")
+	LabItems.build(_items, self)
 	world = (load("res://scripts/ui/lab_world.gd") as GDScript).new()
 	world.name = "Мир"
 	world.set("g", g)
@@ -107,7 +115,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var on_world := _tabs.current_tab == 0
-	_bottom.visible = not on_world   # у «Мира» свои кнопки записи
+	_bottom.visible = not on_world and _tabs.get_current_tab_control() != _items   # у «Мира» свои кнопки записи, вещи в файлы не пишутся
 	_status.visible = not on_world
 	match _tabs.current_tab:
 		0: world.call("fill")
@@ -116,7 +124,10 @@ func refresh() -> void:
 		3: _fill(_en_rows, _enemy_path(), "", "")
 		4: _fill(_we_rows, _weapon_path(), "", "")
 		5: _fill_sets("")
+		6: (_items.get_meta("show") as Callable).call()
 	_count()
+	if _tabs.current_tab == 6:
+		_status.text = "Нажми на вещь, и она в рюкзаке. Число в углу — сколько уже есть."
 
 func _count() -> void:
 	var n: int = g._lab_changes().size()
