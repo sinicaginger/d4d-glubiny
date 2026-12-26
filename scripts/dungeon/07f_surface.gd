@@ -5845,7 +5845,7 @@ func _packs_tick(delta: float, now := false) -> void:
 
 # убитые возвращаются (world «Враги» → respawn_minutes): спустя время и только пока героя рядом нет
 func _pack_back(rec: Dictionary, pp: Vector3) -> void:
-	if not rec.has("dead_t") or rec.has("on") or _wdef().respawn_minutes <= 0.0 or _t - float(rec["dead_t"]) < _wdef().respawn_minutes * 60.0:
+	if not rec.has("dead_t") or rec.has("guard") or rec.has("on") or _wdef().respawn_minutes <= 0.0 or _t - float(rec["dead_t"]) < _wdef().respawn_minutes * 60.0:
 		return
 	if Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() < 80.0:
 		return
