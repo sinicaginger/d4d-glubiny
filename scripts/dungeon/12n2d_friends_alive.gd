@@ -180,12 +180,18 @@ func _fa_ride(dt: float) -> void:
 	if room.is_empty():
 		return
 	var axes := (room["xf"] as Transform3D).basis.orthonormalized()
-	for i in on.size():
-		var f: Dictionary = on[i]
+	# один не спит и следит за дорогой: кто рядом с водителем, а нет такого — первый за спиной
+	var watch: Dictionary = on[0]
+	for f: Dictionary in on:
+		if String(f.get("spot", "")) == "seat" and int(f.get("tier", 0)) == 0:
+			watch = f
+	var turn := 0.0      # чья очередь засыпать
+	for f: Dictionary in on:
 		var lk: CreatureLook = f["node"]
 		var b: Dictionary = f["ball"]
-		# первый — рядом с водителем или прямо за спиной — следит за дорогой
-		var nap := i > 0 and _fa_calm > d.alive_nap + float(i - 1) * d.alive_nap * 0.45 and lk.cheer <= 0.0
+		var nap := not is_same(f, watch) and _fa_calm > d.alive_nap * (1.0 + 0.45 * turn) and lk.cheer <= 0.0
+		if not is_same(f, watch):
+			turn += 1.0
 		if not nap and lk.doze > 0.6 and _fa_calm < 0.1:      # разбудили
 			lk.cheer = 0.5
 		lk.doze = move_toward(lk.doze, 1.0 if nap else 0.0, dt * (0.3 if nap else 3.0))

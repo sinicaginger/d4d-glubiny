@@ -39,6 +39,8 @@ var _t := 0.0
 var _ph := 0.0
 var _head := 0.0
 var _low := 0.0
+var _glad := 0.0
+var _wag := 0.0
 var _go := 0.0
 var _up := 0.0
 
@@ -261,7 +263,9 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 	_low = move_toward(_low, eat, delta * 2.5)
 	eat = 0.0
 	_eyes_tick(delta)
-	var hop := absf(sin(_t * 9.0)) * 0.05 if cheer > 0.0 else 0.0
+	_wag += delta * (2.0 + 9.0 * _glad + 12.0 * thrill)
+	_glad = move_toward(_glad, 1.0 if cheer > 0.0 else 0.0, delta * 4.0)      # плавно: иначе в начале и в конце радости его дёргало бы
+	var hop := pow(sin(_t * 6.0), 2.0) * 0.05 * _glad
 	var s := 1.0 + lerpf(sin(_t * 2.6) * 0.018, sin(_t * 1.3) * 0.035 - 0.05, doze) - clampf(push.y, -12.0, 12.0) * 0.008 + hop + flat + 0.07 * thrill - 0.07 * chill
 	var up := _rear() * k * (1.0 - 0.85 * doze * (0.0 if astride else 1.0))      # спит на земле — ложится, а в башенке остаётся столбиком
 	_inner.position = Vector3(_shiver(), -_drop() * k + hop + _body_box().end.z * sin(up) * 0.75, -_body_box().get_center().z * k) + peek
@@ -276,11 +280,11 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 		var out := 0.75 if astride else 0.2
 		_turn("leg_l", Vector3(1.1 * k, 0, -out * k))
 		_turn("leg_r", Vector3(1.1 * k, 0, out * k))
-		var w := 0.12 + 0.05 * sin(_t * 3.0) + (0.5 * absf(sin(_t * 9.0)) if cheer > 0.0 else 0.0) + thrill * (0.75 + 0.18 * sin(_t * 19.0))
+		var w := 0.12 + 0.05 * sin(_t * 3.0) + 0.5 * pow(sin(_t * 6.0), 2.0) * _glad + thrill * (0.75 + 0.18 * sin(_t * 19.0))
 		_turn("wing_l", Vector3(0, 0, -w))
 		_turn("wing_r", Vector3(0, 0, w))
 		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9 - 0.32 * doze - _low * (0.4 + 0.12 * sin(_t * 11.0)) + thrill * (0.16 + 0.025 * sin(_t * 23.0)) - 0.15 * chill, _head, sin(_t * 0.8) * 0.06 + 0.16 * doze * _side))
-		_turn("tail", Vector3(0.25 * k + 0.35 * thrill, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0) + 12.0 * thrill)) * 0.2 * (1.0 - doze), 0))
+		_turn("tail", Vector3(0.25 * k + 0.35 * thrill, sin(_wag) * 0.2 * (1.0 - doze), 0))
 
 ## спокойно: снять всё настроение разом
 func calm() -> void:
