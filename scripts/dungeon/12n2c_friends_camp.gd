@@ -39,15 +39,15 @@ func _fc_tick(delta: float) -> void:
 		_fc = {"fire": fire != Vector3.INF, "at": fire, "t": 0.0, "key": 0, "spots": {}, "lap": ""}
 		return _fc_lay()
 	_fc["t"] = float(_fc["t"]) + delta
+	if bool(_fc["fire"]) and _fc_fire(_fc["at"], 1.0) == Vector3.INF:   # костёр сложили
+		_fc = {}
+		return
 	if not sitting:
 		_fc["lap"] = ""
 		var gone := pp.distance_to(_fc["at"]) > _crd().camp_near + 2.0 if bool(_fc["fire"]) else pp.distance_to(_fc["hero"]) > 2.0
 		if gone:
 			_fc = {}
 			return
-	elif bool(_fc["fire"]) and _fc_fire(pp, _crd().camp_near + 2.0) == Vector3.INF:   # костёр убрали
-		_fc = {}
-		return
 	_fc_lay()
 	_fc_lap_pick()
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="HeroClassDef" format=3]
+
+[ext_resource type="Script" uid="uid://bb7kxgaqrb4p3" path="res://scripts/config/hero_class_def.gd" id="1_k2tem"]
+[ext_resource type="Texture2D" uid="uid://cpop6jt1ufuqj" path="res://sprites/port1.png" id="1_osqwt"]
+
+[resource]
+script = ExtResource("1_k2tem")
+id = "hero"
+title = "Путник"
+description = "Меч, лук со стрелами и железный щит."
+portrait = ExtResource("1_osqwt")
+start_weapons = Array[String](["Меч", "Короткий лук"])
+shield_level = 1
+spare_weapon = false
+hp_bonus = 10.0
+armor_bonus = 1.0

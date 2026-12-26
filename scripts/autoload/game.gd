@@ -402,7 +402,7 @@ func leave_world() -> void:
 # У героя с собой: уровень, опыт, вещи, характеристики, умения, бестиарий, внешность, имя, класс.
 # У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
 const HEROES := "user://heroes.save"
-const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given", "parry_told", "parry_n",
+const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given", "bow_given", "parry_told", "parry_n",
 	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met"]
 var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
 var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
@@ -445,6 +445,14 @@ func class_index(cid: String) -> int:
 		if String((classes[i]["def"] as HeroClassDef).id) == cid:
 			return i
 	return 0
+
+## классы героя в игре (game_config classes_on); выключены — все начинают одинаково, config/hero_start.tres
+func classes_on() -> bool:
+	return cfg.classes_on or cfg.hero_start == null
+
+## стартовые вещи и бонусы: класса номер i или общие. Класс героя в сохранении остаётся, галочку можно вернуть
+func hero_def(i: int) -> HeroClassDef:
+	return classes[i]["def"] if classes_on() else cfg.hero_start
 
 func class_name_of(cid: String) -> String:
 	return String(classes[class_index(cid)]["name"]) if not classes.is_empty() else ""

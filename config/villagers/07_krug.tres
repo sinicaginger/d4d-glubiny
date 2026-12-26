@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "circle1"
+circle_only = true
+hello = "Я вспоминаю, как пахнет дождь. От этого он держится выше."
+more_words = Array[String](["Закрой глаза. Слышишь? Он поёт, только очень тихо."])
+shirt = Color(0.62, 0.6, 0.72, 1)

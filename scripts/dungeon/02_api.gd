@@ -395,7 +395,7 @@ func _water_fog(_e: Environment) -> void:
 	pass
 
 # костры: огонь и дым → 07f4_fire.gd
-func _fire_add(_p: Vector3, _light: OmniLight3D = null, _tip := true, _smokes := true) -> void:
+func _fire_add(_p: Vector3, _light: OmniLight3D = null, _tip := true, _smokes := true, _parent: Node3D = null) -> void:
 	pass
 
 func _fire_look() -> void:
@@ -634,6 +634,13 @@ func _night_load(_h: Dictionary) -> void:
 
 func _in_firelight(_p: Vector3, _add := 0.0) -> bool:
 	return false
+
+# клавиша костра и свой костёр рядом → 12m3_take_light.gd
+func _fire_key() -> void:
+	pass
+
+func _fire_near() -> Dictionary:
+	return {}
 
 func _tent_key() -> void:
 	pass

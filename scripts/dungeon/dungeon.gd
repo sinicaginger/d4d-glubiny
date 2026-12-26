@@ -115,7 +115,7 @@ func _go_pause() -> void:
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
 	pause_ui.can_save(world_on and CFG.save_button)
-	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
+	pause_ui.open("%s · %s · этаж %d/%d" % [_hero_title(), loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -297,7 +297,7 @@ func _input(event: InputEvent) -> void:
 	elif k == _key_code(CFG.key_torch) and world_on:
 		_place_light("torch")
 	elif k == _key_code(CFG.key_fire) and world_on:
-		_place_light("fire")
+		_fire_key()
 	elif k == _key_code(CFG.key_tent) and world_on:
 		_tent_key()
 	elif k == _key_code(_cleaner().key) and _cleaner().enabled and world_on:
@@ -368,6 +368,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if _ro_on() and _ro_mouse(mb):
 			return
+		_tap_note(mb)
 		if mb.button_index == MOUSE_BUTTON_MIDDLE and scr == "play":
 			_lock_toggle()
 			return
@@ -452,10 +453,12 @@ func _physics_process(delta: float) -> void:
 	var sh := _shield()
 	var captured := _mouse_game()
 	# камера как в Ragnarok: правая кнопка крутит камеру, поэтому щит и лук в прыжке — на F
-	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured and not _mac_ctrl() and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
+	var rmb := (_tap_r or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and captured and not _mac_ctrl() and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
 	var key_f := Input.is_physical_key_pressed(KEY_F)
 	guard_break = maxf(0.0, guard_break - delta)
-	var lmb := captured and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
+	var lmb := captured and (_tap_l or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
+	_tap_l = false
+	_tap_r = false
 	var aiming := _aim_tick(delta, lmb, rmb, key_f)   # прицел и броски (11a_aim.gd): с луком правая кнопка целится, щит — на F
 	var want_block := (rmb and not aiming) or key_f
 	# каждое новое нажатие — попытка парировать: и короткий тык, и F поверх уже поднятого щита
@@ -803,6 +806,7 @@ func _process(_d: float) -> void:
 	_q = _pf("объёмные спрайты", _q)
 	_mob3d_update(_d)
 	_lock_outline_tick()
+	_ink_tick(_d)
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
 	if scr == "play" or scr == "pause" or scr == "lab" or (scr == "inv" and CFG.inv_live):

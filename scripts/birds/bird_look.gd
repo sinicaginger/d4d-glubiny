@@ -39,6 +39,7 @@ static func forget() -> void:
 	_warned.clear()
 
 func build(d: RideBirdDef, phase := 0.0) -> void:
+	add_to_group(CharInk.BIRDS)
 	def = d
 	_t = phase
 	for c: Node in get_children():
@@ -169,7 +170,7 @@ static func _mesh(cells: Dictionary, at: Vector3i, pal: Array, s: float) -> Arra
 		g[i] = 1
 		fl.append(i)
 		cc[i] = pal[int(cells[c])]
-	return VoxGrid.greedy(g, fl, w, ht, s, Vector3(lo - at) * s, cc, false, _mat)
+	return VoxGrid.greedy(g, fl, w, ht, s, Vector3(lo - at) * s, cc, false, _mat, 0.08, 0.05, 0.35, 0.0, true)
 
 # ───── СВОЯ МОДЕЛЬ ─────
 
