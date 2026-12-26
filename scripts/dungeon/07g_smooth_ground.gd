@@ -325,6 +325,7 @@ func _sg_textures() -> void:
 	m.set_shader_parameter("rock_cover", rk.cover)
 	m.set_shader_parameter("relief_far", _sg_relief_far())
 	m.set_shader_parameter("rock_detail", d.rock_detail)
+	_sg_push_prep(rk, cl)
 	# где-то рельеф появился, пропал или стал подробнее — нужны другие меши
 	_sg_steep = steep   # фоновые куски читают: массив новый, прежний не трогаем
 	var sig := str([steep, d.rock_relief > 0.0, d.rock_detail, d.rock_angle])
@@ -714,6 +715,122 @@ func _sg_fine_add(sb: RefCounted, vv: PackedVector3Array, nn: PackedVector3Array
 					ii.append_array([p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1])
 	sb.uv = uv
 	sb.uv2 = uv2
+
+# ───── ГДЕ СТЕНА ВИДНА ─────
+# Рельеф двигает только картинку, столкновения остались по карте высот. Тем, кто стоит на стене или висит на верёвке,
+# нужно знать, где стена видна: то же, что делает vertex() в ground_smooth.gdshader, но на процессоре.
+
+var _sg_rocks: _SgRocks                         # породы, как их видит шейдер
+var _sg_push_rl := PackedByteArray()            # биом → слой породы
+var _sg_push_h: Array[Image] = []               # слой → карта высоты той подробности, что берёт сетка скалы (null — нет)
+var _sg_push_n: Image                           # шум больших выпуклостей
+var sg_push_v := 0                              # растёт, когда рельеф поменялся: кто запомнил ответ — спросит заново
+
+func _sg_push_prep(rk: _SgRocks, cl: PackedInt32Array) -> void:
+	_sg_rocks = rk
+	_sg_push_rl.resize(cl.size())
+	for i in cl.size():
+		_sg_push_rl[i] = (cl[i] >> 8) & 255
+	_sg_push_h.clear()
+	_sg_push_n = null
+	sg_push_v += 1
+
+func _sg_push_pic(l: int) -> Image:
+	if _sg_push_h.is_empty():
+		_sg_push_h.resize(_sg_rocks.hgt.size())
+	if _sg_push_h[l] == null:
+		var im := _sg_pics.image(_sg_rocks.hgt[l])
+		if im == null:
+			return null
+		im = im.duplicate() as Image
+		im.convert(Image.FORMAT_L8)
+		var side := clampi(int(_sg_rocks.par[l].x / maxf(sg_def.rock_detail, 0.05) / 1.6), 4, im.get_width())
+		im.resize(side, side, Image.INTERPOLATE_TRILINEAR)
+		_sg_push_h[l] = im
+	return _sg_push_h[l]
+
+# точка картинки, которая повторяется; u, v — в долях картинки
+func _sg_px(im: Image, u: float, v: float) -> float:
+	var w := im.get_width()
+	var h := im.get_height()
+	var x := u * float(w) - 0.5
+	var y := v * float(h) - 0.5
+	var x0 := floori(x)
+	var y0 := floori(y)
+	var a := posmod(x0, w)
+	var b := posmod(x0 + 1, w)
+	var c := posmod(y0, h)
+	var d := posmod(y0 + 1, h)
+	return lerpf(lerpf(im.get_pixel(a, c).r, im.get_pixel(b, c).r, x - float(x0)), lerpf(im.get_pixel(a, d).r, im.get_pixel(b, d).r, x - float(x0)), y - float(y0))
+
+func _sg_lay(p: Vector2, lay: Vector4, side: float, st: float) -> Vector2:
+	var s := lay.y * -side
+	var d := p - Vector2(lay.z * side, lay.w)
+	return Vector2(lay.x * d.x + s * d.y, (lay.x * d.y - s * d.x) / st)
+
+## на сколько метров видимая стена в точке p выступает наружу от столкновений, вдоль [наклон стены по x, z]; меньше нуля — впадина
+func _sg_push(p: Vector3) -> float:
+	if not sg_on or not surface or sg_def.rock_relief <= 0.0 or _sg_rocks == null or _sg_push_rl.is_empty():
+		return 0.0
+	var c := _cell_of(p)
+	if c.x < 0 or c.y < 0 or c.x >= MAP_W or c.y >= MAP_H:
+		return 0.0
+	var l := int(_sg_push_rl[mini(surf_bmap[c.y * MAP_W + c.x], _sg_push_rl.size() - 1)])
+	var par := _sg_rocks.par[l]
+	var big := _sg_rocks.par3[l].w
+	if par.w <= 0.0 and big <= 0.0:
+		return 0.0
+	# насколько здесь скала и куда она смотрит: по четырём углам клетки, как у сетки
+	var edge := cos(deg_to_rad(sg_def.rock_angle))
+	var hn := surf_hn
+	var gx := clampf(p.x / HM_RES, 1.0, float(hn - 3))
+	var gz := clampf(p.z / HM_RES, 1.0, float(hn - 3))
+	var x0 := int(gx)
+	var z0 := int(gz)
+	var k := 0.0
+	var wl := Vector2.ZERO
+	for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+		var x := x0 + q.x
+		var z := z0 + q.y
+		var w := (gx - float(x0) if q.x == 1 else 1.0 - gx + float(x0)) * (gz - float(z0) if q.y == 1 else 1.0 - gz + float(z0))
+		var i := z * hn + x
+		var ny := Vector3(surf_hm[i - 1] - surf_hm[i + 1], 2.0 * HM_RES, surf_hm[i - hn] - surf_hm[i + hn]).normalized().y
+		k += w * (1.0 - smoothstep(edge - 0.2, edge + 0.02, ny))
+		wl += _sg_wall_n(x, z) * w
+	k *= _sg_away(p)
+	if k <= 0.0:
+		return 0.0
+	var n := Vector3(wl.x, sqrt(maxf(1.0 - wl.length_squared(), 0.0)), wl.y)
+	var push := 0.0
+	var im := _sg_push_pic(l) if par.w > 0.0 else null
+	if im != null:
+		var lay := _sg_rocks.lay[l]
+		var u := p / par.x
+		var w := Vector3(pow(absf(n.x), 4.0), pow(absf(n.y), 4.0), pow(absf(n.z), 4.0))
+		w /= w.x + w.y + w.z
+		var h := Vector3.ZERO
+		if w.x > 0.05:
+			var a := _sg_lay(Vector2(u.z, u.y), lay, -1.0 if n.x > 0.0 else 1.0, par.z)
+			h.x = _sg_px(im, a.x, a.y)
+		if w.y > 0.05:
+			var a := _sg_lay(Vector2(u.x, u.z), Vector4(lay.x, lay.y, -lay.z, -lay.w), -1.0, par.z)   # сверху картинка не зеркалится
+			h.y = _sg_px(im, a.x, a.y)
+		if w.z > 0.05:
+			var a := _sg_lay(Vector2(u.x, u.y), lay, 1.0 if n.z > 0.0 else -1.0, par.z)
+			h.z = _sg_px(im, a.x, a.y)
+		var m := Vector3(w.x + h.x * 0.35 * smoothstep(0.0, 0.2, w.x), w.y + h.y * 0.35 * smoothstep(0.0, 0.2, w.y), w.z + h.z * 0.35 * smoothstep(0.0, 0.2, w.z))
+		var top := maxf(m.x, maxf(m.y, m.z)) - 0.2
+		m = Vector3(maxf(m.x - top, 0.0), maxf(m.y - top, 0.0), maxf(m.z - top, 0.0))
+		push = (h.dot(m) / (m.x + m.y + m.z) - 0.6) * par.w
+	if big > 0.0:
+		if _sg_push_n == null:
+			_sg_push_n = (_sg_noise.get_image().duplicate() as Image)
+			_sg_push_n.clear_mipmaps()
+			_sg_push_n.resize(64, 64, Image.INTERPOLATE_TRILINEAR)
+		var b := _sg_px(_sg_push_n, (p.x + p.z * 0.37) / 23.0, (p.y * 1.4 + p.z * 0.21) / 23.0) * 0.5 \
+				+ _sg_px(_sg_push_n, (p.z - p.x * 0.43) / 17.0 + 0.4, (p.y * 1.2 - p.x * 0.17) / 17.0 + 0.4) * 0.5 - 0.5
+		push += (b - 0.05) * 1.6 * big
+	return push * k
 
 # ───── ТРАВИНКИ ─────
 

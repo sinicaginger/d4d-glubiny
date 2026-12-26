@@ -616,6 +616,7 @@ func _physics_process(delta: float) -> void:
 	hvel = _cargo_pre(hvel, sprinting and not swimming, delta)   # груз на спине (12g)
 	_move_player(hvel, move_in, delta)
 	_cargo_post()
+	_rope_look(delta)
 	_q = _pf("движение героя", _q)
 	if not _live():
 		return
@@ -746,6 +747,7 @@ func _process(_d: float) -> void:
 	var _q := Time.get_ticks_usec()
 	_car_frame(_d)
 	_ro_tick()
+	_rope_frame()
 	_tp_update(_d)
 	_crown_tick(_d)
 	call("_hero_portrait_tick")
@@ -1594,7 +1596,7 @@ func _orbit_camera(delta: float) -> void:
 	_sit_camera(delta)
 	var sk := smoothstep(0.0, 1.0, sit_cam_k)
 	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
-	var hp := head.global_position + Vector3(0, CFG.tp_height, 0)
+	var hp := head.global_position + _rope_shift() + Vector3(0, CFG.tp_height, 0)
 	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k
 	hp.y -= CFG.sneak_cam * sneak_k
 	if CFG.tp_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 6.0:
@@ -1642,7 +1644,7 @@ func _tp_update(delta: float) -> void:
 	if tp_root == null or not is_instance_valid(tp_root) or tp_root.get_parent() != world_root:
 		_tp_build()
 	tp_root.visible = true
-	var feet := player.global_position - Vector3(0, 0.9, 0)
+	var feet := player.global_position + _rope_shift() - Vector3(0, 0.9, 0)
 	tp_root.global_position = feet
 	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
 	if driving:
