@@ -130,6 +130,7 @@ func _sg_prepare() -> void:
 	_sw_bare(ci)   # и у лежащих на земле плит хайвея
 	call("_castle_bare", ci)   # и на дорожках замков (12n8_castles.gd)
 	_circle_bare(ci)
+	_valley_fields()   # лоскуты полей в кратере у старта (07f6b_valley.gd)
 	_sg_blade_mat.set_shader_parameter("no_grass", ImageTexture.create_from_image(ci))
 	_sg_both("roads", ImageTexture.create_from_image(ri))
 	_sg_both("road_px", Vector2(float(n) * HM_RES, 0.0))

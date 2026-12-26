@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f6_fable.gd"
+extends "res://scripts/dungeon/07f6b_valley.gd"
 # ГЛУБИНЫ · НАДМИР · ГОРИЗОНТ: горы и холмы видны сквозь дымку дальше, чем стоит вся остальная земля.
 # Настройки — config/world.tres → «Вид и даль» → horizon*. Шейдер — shaders/horizon.gdshader.
 # Это один меш на весь мир: та же земля шагом 8 м. Рисуется только то, что дальше конца обычной дымки (view_far), поэтому видеокарте
@@ -16,7 +16,7 @@ func _horizon_build() -> void:
 	var n := surf_hn / k + 1
 	var hm := surf_hm
 	var hn := surf_hn
-	var snow := wd.peak_snow if _fable_on() and wd.peak_snow > 0.0 else 1.0e6
+	var snow := maxf(wd.peak_snow, _valley_over() + 25.0) if _fable_on() and wd.peak_snow > 0.0 else 1.0e6
 	var woods := _fable_noise(hash("woods") + int(surf_loc.get("seed", 1)), 1.0 / 60.0, 3)
 	# высота точки — середина между самой высокой и средней вокруг: гребни вдали не стачиваются
 	var hs := _join_f(_par(n, func(y0: int, y1: int) -> PackedFloat32Array:
@@ -86,6 +86,8 @@ func _horizon_fog(e: Environment) -> void:
 	var on := wd.horizon and not Game.nature_only() and try_biome == null
 	var c := e.fog_light_color.srgb_to_linear() * e.fog_light_energy
 	RenderingServer.global_shader_parameter_set("far_fog", Vector4(e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_density if e.fog_enabled else 0.0))
+	if _hz_mat != null:
+		_hz_mat.set_shader_parameter("from_m", e.fog_depth_end if _fog_own <= 0.0 else maxf(_fog_own, 430.0))
 	RenderingServer.global_shader_parameter_set("far_col", Vector4(c.r, c.g, c.b, wd.horizon_clear if on else 0.0))
 	RenderingServer.global_shader_parameter_set("far_lift", Vector4(wd.water_level + wd.horizon_mist, maxf(wd.horizon_mist_soft, 0.5), maxf(wd.horizon_fade, 10.0),
-		wd.peak_snow if _fable_on() and wd.peak_snow > 0.0 else 1.0e6))
+		maxf(wd.peak_snow, _valley_over() + 25.0) if _fable_on() and wd.peak_snow > 0.0 else 1.0e6))

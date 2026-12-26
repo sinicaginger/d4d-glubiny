@@ -48,8 +48,15 @@ float road_bare(vec2 p, int kind, float n1, float n2, out float rut) {
 float sand_at(float y, vec2 p) {
 	return 1.0 - smoothstep(-0.12, 0.18, y - sand_y + (texture(noise_t, p / 11.0).r - 0.5) * sand_edge_rough);
 }
+uniform vec4 fields;              // поля в кратере у старта (07f6b_valley.gd): угол и сторона картинки, м; w — сила
+uniform sampler2D field_map : source_color, filter_linear, repeat_disable;
+
 vec3 meadow(vec2 p, vec3 base) {
 	float n = texture(noise_t, p / dry_size / 4.0).r * 0.7 + texture(noise_t, p / dry_size * 1.7).r * 0.3;
 	base = mix(base, dry_color, smoothstep(0.42, 0.75, n) * dry_amount) * grass_tint;
+	if (fields.w > 0.0) {
+		vec4 f = textureLod(field_map, (p - fields.xy) / fields.z, 0.0);
+		base = mix(base, f.rgb, f.a * fields.w);
+	}
 	return base * (1.0 + spots * (texture(noise_t, p.yx / spots_size).r - 0.5));
 }
