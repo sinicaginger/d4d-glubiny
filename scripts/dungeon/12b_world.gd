@@ -249,7 +249,7 @@ func _world_begin() -> void:
 		talk_ui.accept.connect(_talk_accept)
 		talk_ui.back.connect(func() -> void: _talk_step("ask"))
 	_fill_board()
-	_build_floor()
+	await _build_floor()
 	var wd0 := _wdef()
 	_title("Надмир", 3.5)
 	if bool(call("_intro_on")):
@@ -1876,7 +1876,21 @@ func _close_tavern() -> void:
 		tavern_ui.hide()
 	_set_scr("play")
 
+# окно создания героя: земля достраивается, трава стоит вокруг камеры, облака плывут. Времени, врагов и заданий нет
+func _create_world_tick(delta: float) -> void:
+	_surf_stream(delta)
+	_stars_follow()
+	_sky_follow()
+	var wd := _wdef()
+	if is_instance_valid(clouds_root) and wd.anime_clouds and wd.cloud_layout == 0:
+		var cp := cam.global_position
+		clouds_root.global_position = Vector3(cp.x, 0.0, cp.z)
+		clouds_root.rotation.y += delta * wd.cloud_speed / maxf(wd.cloud_ring * 1.3, 1.0)
+
 func _world_tick(delta: float) -> void:
+	if world_on and scr == "create":
+		_create_world_tick(delta)   # игра стоит, а мир за окном создания героя живёт
+		return
 	if not world_on or not _live():
 		return
 	_surf_stream(delta)
@@ -2701,8 +2715,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 		Game.pending_cls = ci
 		if Game.hero_only:
 			# создавали из меню — герой готов, назад в меню (в мир его добавят из «Миры»)
-			Game.hero_only = false
-			Game.go(Game.SCENE_MENU)
+			Game.create_to_menu(self)
 			return
 		if Game.create_backdrop or ci != cls:
 			# мир-фон или другой класс (другие стартовые вещи): входим в мир заново уже этим героем
