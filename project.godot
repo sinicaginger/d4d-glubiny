@@ -21,6 +21,7 @@ Game="*res://scripts/autoload/game.gd"
 Audio="*res://scripts/autoload/audio.gd"
 Gfx="*res://scripts/autoload/gfx.gd"
 Loading="*res://scripts/autoload/loading.gd"
+Rec="*res://scripts/autoload/recorder.gd"
 
 [display]
 

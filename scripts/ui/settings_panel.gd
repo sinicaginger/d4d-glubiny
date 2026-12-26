@@ -18,6 +18,7 @@ const LISTS := {
 const HINTS := {
 	"Sens": "Как быстро поворачивается камера от движения мыши.",
 	"Fullscreen": "Игра на весь экран или в окне.",
+	"Videos": "Здесь лежат записи экрана. Начать и остановить запись — F2 (клавиша key_rec в game_config).",
 	"Preset": "«Как задумано» — полная картинка. Остальные легче для компьютера.",
 	"Sharpness": "Разрешение 3D. Ниже — мягче картинка и заметно меньше работы видеокарте. Интерфейс остаётся чётким.",
 	"Fps": "Меньше кадров — меньше греется. 30 кадров — примерно вдвое меньше работы, чем 60.",
@@ -43,6 +44,7 @@ func _ready() -> void:
 	%Fullscreen.toggled.connect(func(on: bool) -> void:
 		Game.sv["full"] = on
 		Game.apply_settings())
+	%Videos.pressed.connect(Rec.open_folder)
 	%Reset.visible = allow_reset
 	%Line2.visible = allow_reset
 	%Reset.pressed.connect(func() -> void: %ResetConfirm.popup_centered())
