@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderStriders" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_striders.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сапоги водомерки"
+icon = "wonder_striders"
+story = "Кто-то добежал в них до камня посреди воды и дальше пошёл босиком."
+does = "На бегу держит вода. Остановишься — провалишься."
+rumor = "{side}, {far}, есть озеро, а посреди него камень. На камне сапоги. Сухие! Как их туда занесло?"
+place = 0
+color = Color(0.6, 1, 0.9, 1)

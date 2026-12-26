@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderBell" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_bell.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Медный колокольчик"
+icon = "wonder_bell"
+story = "Отозвался на песню камней и с тех пор звенит сам."
+does = "Позвони в него, и прибегут все, с кем ты дружишь. В колесе — у друзей."
+rumor = "{side}, {far}, стоят камни, которые поют. Кто споёт с ними вместе, тому они что-то отдадут."
+place = 5
+color = Color(0.7, 0.8, 1, 1)
