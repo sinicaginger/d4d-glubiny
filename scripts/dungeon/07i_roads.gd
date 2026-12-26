@@ -412,9 +412,9 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 func _highway_trace(hg: AStarGrid2D, way: Array[Vector2]) -> PackedVector2Array:
 	var line := PackedVector2Array()
 	var last := Vector2i(-1, -1)
-	for w: Vector2 in way:
+	for wi in way.size():
 		Loading.tick()
-		var g := _highway_free(hg, Vector2i(w.round()), 14)
+		var g := _highway_free(hg, Vector2i(way[wi].round()), 14)
 		if g.x < 0 or g == last:
 			continue
 		if last.x < 0:
@@ -425,6 +425,25 @@ func _highway_trace(hg: AStarGrid2D, way: Array[Vector2]) -> PackedVector2Array:
 			if line.is_empty():   # начало на отрезанном берегу — начинаем со следующей
 				last = g
 			continue
+		if wi + 1 < way.size():   # точка в тупике: дальше ехать тем же путём назад — до неё не доезжаем
+			var next := _highway_free(hg, Vector2i(way[wi + 1].round()), 14)
+			var on := hg.get_id_path(g, next) if next.x >= 0 else []
+			var turn := path.size() - 1
+			for q: Vector2i in on:
+				var k := path.size() - 1
+				var near := -1
+				while k > 0 and near < 0:
+					if Vector2(path[k] - q).length() < 4.0:
+						near = k
+					k -= 1
+				if near < 0:
+					break
+				turn = mini(turn, near)
+			if path.size() - turn > 10:
+				path = path.slice(0, turn + 1)
+				g = path[turn]
+				if path.size() < 2:
+					continue
 		for q: Vector2i in path:
 			line.append((Vector2(q) + Vector2(0.5, 0.5)) * CELL * 2.0)
 			hg.set_point_weight_scale(q, hg.get_point_weight_scale(q) + 25.0)   # назад по себе не идём
