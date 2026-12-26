@@ -598,6 +598,9 @@ func _mouse_look(_rel: Vector2) -> void:
 func _intro_on() -> bool:
 	return false  # → 12o_intro.gd
 
+func _story_waits(_npc: String) -> bool:
+	return false  # → 12b_world.gd
+
 func _story_event(_kind: int, _what := "", _n := 1) -> void:
 	pass
 

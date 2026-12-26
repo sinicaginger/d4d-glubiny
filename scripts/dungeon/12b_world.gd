@@ -3025,6 +3025,11 @@ func _story_step() -> StoryStepDef:
 	return d.steps[story_i]
 
 # событие игры: kind — как в StoryStepDef.kind, what — id врага/пещеры/собеседника
+# текущий шаг сюжета — поговорить именно с этим жителем
+func _story_waits(npc: String) -> bool:
+	var s := _story_step()
+	return s != null and s.kind == 0 and s.target != "" and npc != "" and String(_npc_by_id(npc).get("role", "")) == s.target
+
 func _story_event(kind: int, what := "", n := 1) -> void:
 	var s := _story_step()
 	if s == null or s.kind != kind or (s.target != "" and s.target != what):
