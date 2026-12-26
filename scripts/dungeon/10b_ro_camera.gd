@@ -31,6 +31,7 @@ func _ro_start() -> void:
 		_ro_set(true)
 
 func _ro_set(on: bool) -> void:
+	_crown_off()   # дальше кронами занимается эта камера
 	_ro_stop_walk()
 	ro_rot = false
 	if on:
@@ -304,7 +305,7 @@ func _ro_materials() -> void:
 	if _lk_mat == null or (not _ro_on() and _ro_holed.is_empty()):
 		return
 	_ro_roof_update()
-	var ms: Array = [_lk_mat, _lk_mat_own]
+	var ms: Array = [_lk_mat, _lk_mat_own, _lk_mat_tree]
 	if rl_kit != null:
 		for a: Array in rl_kit._mats.values():
 			ms.append(a[0])
@@ -323,6 +324,113 @@ func _ro_materials() -> void:
 		m.set_shader_parameter("roof_tex", _ro_roof)
 		m.set_shader_parameter("hole_hero", player.global_position - Vector3(0, 0.9, 0))
 		m.set_shader_parameter("hole_eye", cam.global_position)
+
+# ───── ОБЫЧНАЯ КАМЕРА И КРОНЫ (галочка tp_crown) ─────
+# Крона камеру не останавливает (_crown_through), а листва и ветки между камерой и героем не рисуются: окно вдоль
+# луча «герой — камера», у камеры шире. Шейдер с окном стоит на деревьях, только пока крона рядом с этим лучом:
+# discard видеокарте не бесплатен. В проходе теней окна нет — тень от дерева целая.
+const CROWN_HOLE := """
+uniform vec3 hole_hero;
+uniform vec3 hole_eye;
+uniform float hole_low = -100000.0;   // листва ниже — под ногами героя, её не трогаем
+uniform float hole_r = 0.0;
+void fragment() {
+	if (!IN_SHADOW_PASS && hole_r > 0.0) {
+		vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 ax = hole_eye - hole_hero;
+		float len = max(length(ax), 0.01);
+		float s = dot(wp - hole_hero, ax) / len;
+		if (s > 0.5 && wp.y > hole_low) {
+			float t = min(s / len, 1.0);
+			float d = distance(wp, hole_hero + ax * t) / (hole_r * mix(1.0, %.1f, t));
+			if (d < 0.7 + 0.3 * fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
+				discard;
+			}
+		}
+	}"""
+const CROWN_WIDE := 2.0      # у камеры окно шире, чем у героя, во столько раз
+const CROWN_WARM := 30       # кадров в начале мира шейдер с окном стоит заранее: соберётся тогда, а не рывком на бегу
+
+var _leafy_holed := {}          # обычный шейдер → с окном
+var _leafy_plain := {}          # и обратно
+var _leafy_k := 0.0             # окно открыто: 0..1
+var _leafy_keep := 0.0          # сколько ещё держать шейдер после того, как окно закрылось, с
+var _leafy_warm := CROWN_WARM
+
+func _crown_on() -> bool:
+	return CFG.tp_crown and surface and tp_on and not _ro_on()
+
+# тела, которые не должны останавливать обычную камеру
+func _crown_through() -> Array[RID]:
+	var out: Array[RID] = []
+	if _crown_on() and is_instance_valid(tree_crowns):
+		out.append(tree_crowns.get_rid())
+	return out
+
+func _crown_mats() -> Array:
+	var ms: Array = [_lk_mat_tree]
+	if rl_kit != null:
+		for key: String in rl_kit._mats:
+			if key.begins_with("leaf") or key.begins_with("bark"):
+				ms.append(rl_kit._mats[key][0])
+	return ms.filter(func(m: ShaderMaterial) -> bool: return m != null and m.shader != null)
+
+func _crown_off() -> void:
+	_leafy_k = 0.0
+	_leafy_keep = 0.0
+	for m: ShaderMaterial in _crown_mats():
+		if _leafy_plain.has(m.shader):
+			m.shader = _leafy_plain[m.shader]
+
+# каждый кадр, после камеры
+func _crown_tick(delta: float) -> void:
+	if not _crown_on():
+		if _leafy_k > 0.0 or _leafy_keep > 0.0:
+			_crown_off()
+		return
+	var hero := player.global_position + Vector3(0, 0.3, 0)
+	var eye := cam.global_position
+	var near := _crown_near(hero, eye, CFG.tp_crown_size * CROWN_WIDE)
+	_leafy_k = move_toward(_leafy_k, 1.0 if near else 0.0, delta / maxf(0.05, Engine.time_scale) * 5.0)
+	if _leafy_k > 0.0 or _leafy_warm > 0:
+		_leafy_warm = maxi(0, _leafy_warm - 1)
+		_leafy_keep = 1.0
+	elif _leafy_keep > 0.0:
+		_leafy_keep -= delta
+		if _leafy_keep <= 0.0:
+			_crown_off()
+	if _leafy_keep <= 0.0:
+		return
+	var feet := player.global_position.y - 0.9
+	for m: ShaderMaterial in _crown_mats():
+		if not _leafy_plain.has(m.shader):
+			if not _leafy_holed.has(m.shader):
+				var v := Shader.new()
+				v.code = m.shader.code.replace("void fragment() {", CROWN_HOLE % CROWN_WIDE)
+				_leafy_holed[m.shader] = v
+				_leafy_plain[v] = m.shader
+			m.shader = _leafy_holed[m.shader]
+		m.set_shader_parameter("hole_hero", hero)
+		m.set_shader_parameter("hole_eye", eye)
+		m.set_shader_parameter("hole_low", feet - 0.05 if eye.y > feet else -100000.0)
+		m.set_shader_parameter("hole_r", CFG.tp_crown_size * _leafy_k)
+
+# есть ли крона (или корни) у отрезка «герой — камера»
+func _crown_near(a: Vector3, b: Vector3, r: float) -> bool:
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	var lo := minf(a.y, b.y) - r
+	var hi := maxf(a.y, b.y) + r
+	var from := ((a2.min(b2) - Vector2.ONE * (tree_top_r + r)) / 8.0).floor()
+	var to := ((a2.max(b2) + Vector2.ONE * (tree_top_r + r)) / 8.0).floor()
+	for y in range(int(from.y), int(to.y) + 1):
+		for x in range(int(from.x), int(to.x) + 1):
+			for t: Array in tree_tops.get(Vector2i(x, y), []):
+				var c: Vector2 = t[0]
+				var d := c.distance_to(Geometry2D.get_closest_point_to_segment(c, a2, b2)) - r
+				if d < float(t[1]) and lo < float(t[5]) and hi > float(t[4]) or d < float(t[2]) and lo < float(t[4]) and hi > float(t[3]):
+					return true
+	return false
 
 func _ro_camera(delta: float) -> void:
 	var rdt := delta / maxf(0.05, Engine.time_scale)   # замедление от ударов камеру не тормозит

@@ -746,6 +746,7 @@ func _process(_d: float) -> void:
 	_car_frame(_d)
 	_ro_tick()
 	_tp_update(_d)
+	_crown_tick(_d)
 	call("_hero_portrait_tick")
 	call("_test_tick")
 	call("_lab_tick", _d)
@@ -1551,7 +1552,7 @@ func _orbit_camera(delta: float) -> void:
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
-	q.exclude = [player.get_rid()] + cam_exclude
+	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
 	q.collision_mask = SEE_MASK
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want
@@ -1684,7 +1685,7 @@ func _tp_update(delta: float) -> void:
 	var side := head.global_transform.basis.x
 	var target := hp + back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side
 	var q := PhysicsRayQueryParameters3D.create(hp, target)
-	q.exclude = [player.get_rid()] + cam_exclude
+	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
 	q.collision_mask = SEE_MASK
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want

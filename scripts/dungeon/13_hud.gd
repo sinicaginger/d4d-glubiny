@@ -589,7 +589,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_map_dim.show_behind_parent = true
 		_map_dim.draw.connect(func() -> void:
-			if _map_cv_on and big_map and CFG.map_new_look and CFG.map_dim > 0.0:
+			if _map_cv_on and big_map and CFG.map_dim > 0.0:
 				_map_dim.draw_rect(Rect2(Vector2.ZERO, overlay.size), Color(0, 0, 0, CFG.map_dim)))
 		overlay.add_child(_map_dim)
 		_map_cv = Control.new()
