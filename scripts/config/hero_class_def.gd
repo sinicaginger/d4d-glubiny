@@ -1,7 +1,8 @@
 @tool
 class_name HeroClassDef
 extends Resource
-## Класс героя (выбирается перед походом).
+## Класс героя (выбирается при создании, если включены классы: game_config classes_on). Тот же ресурс — config/hero_start.tres:
+## с чем начинают все, пока классы выключены.
 
 @export var id := "warrior"
 @export var title := "Воин"
@@ -15,6 +16,7 @@ extends Resource
 ## названия оружия (поле title в config/weapons): Меч, Топор, Кинжал, Короткий лук, Посох льда, Жезл искр, Метательные ножи ...
 @export var start_weapons: Array[String] = ["Меч"]
 @export_range(-1, 2) var shield_level := 0     ## -1 без щита, 0 деревянный, 1 железный, 2 стальной
+@export var spare_weapon := true               ## ещё одно случайное простое оружие в рюкзак
 
 @export_group("Бонусы")
 @export var hp_bonus := 0.0
