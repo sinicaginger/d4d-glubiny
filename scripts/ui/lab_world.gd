@@ -18,6 +18,7 @@ const WAY := "res://config/way_events/"
 const SOUND := LabSound.FILE
 const WHEEL := "res://config/wheel.tres"
 const PROLOGUE := "res://config/prologue.tres"
+const ANGEL := "res://config/angel.tres"
 const SETS := "res://config/lab_sets/world/"
 const UNDO := "user://lab_undo.json"
 const UNDO_MAX := 20
@@ -39,7 +40,7 @@ const PAGES := [
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
-	["История: общие слова", "res://config/story_dream_fields.tres"], ["Тёмная сцена в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
+	["История: общие слова", "res://config/story_dream_fields.tres"], ["Ангел: слова во сне, вид, статуя в поле", ANGEL], ["Завод в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
 # галочка на странице «★ Что включено»: [подпись, файл, поле]
@@ -51,7 +52,8 @@ const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"], ["Жители сидят кругом у кристалла (пока нет домов)", W, "village_circle"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
-	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Тёмная сцена перед началом, у нового героя в новом мире (во время неё Esc — пропустить)", PROLOGUE, "enabled"],
+	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Сон с ангелом перед началом, у нового героя в новом мире (Esc — пропустить)", ANGEL, "dream"], ["Статуя ангела там, где просыпаешься", ANGEL, "statue"], ["После гибели просыпаться у статуи, пока не спал в палатке или приюте (без галочки — в деревне)", ANGEL, "wake"],
+	["Ролик про завод перед сном, у нового героя в новом мире (Esc — пропустить)", PROLOGUE, "enabled"],
 	["Захваченные места", W, "on_captured"], ["Путь вышек: по порядку, с подарками и Сердцем", "res://config/tower_path.tres", "enabled"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
 	["Доставка"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"], ["Сказочный домик почты", "res://config/delivery.tres", "post_fairy"], ["Места оживают от доставок", "res://config/growth.tres", "enabled"],
@@ -91,7 +93,7 @@ const SWITCHES := [
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
 	["Деревня", ["Деревни и люди"], [NAMES_PAGE, "res://config/villagers/", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
-	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
+	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", ANGEL, PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
@@ -1152,7 +1154,7 @@ func when(path: String, p: Dictionary) -> String:
 		return "live"
 	if path == W and NEW_WORLD.has(nm):
 		return "world"
-	if path == PROLOGUE:
+	if path == PROLOGUE or path == ANGEL and p["top"] != "Статуя в поле":
 		return "world"
 	if path == W and NEW_HERO.has(nm):
 		return "hero"

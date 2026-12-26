@@ -1,12 +1,8 @@
 class_name Prologue
-extends CanvasLayer
-# ТЁМНОЕ НАЧАЛО: сцена поверх игры в своём маленьком мире (SubViewport). Настройки — config/prologue.tres (PrologueDef).
-# Начинается и кончается чёрным экраном. Кто и когда её показывает — scripts/dungeon/12p_prologue.gd.
-
-signal ended        ## экран чёрный: пора начинать игру под ним
+extends IntroScene
+# ТЁМНОЕ НАЧАЛО: завод, ряд силуэтов, «Беги!». Настройки — config/prologue.tres (PrologueDef). Чернота, звук, пропуск — intro_scene.gd.
 
 const RIG := "res://models/hero_rig.tscn"
-const FONT := "res://scenes/ui/fonts/CormorantGaramond-BoldItalic.ttf"
 const WALK := 1.15          # м/с: идут в ногу
 const RUN := 5.2
 const GAP := 1.35           # между людьми в ряду, м
@@ -19,7 +15,6 @@ const T_FACE := 0.63        # тревога, лицо героя
 const T_SHOUT := 0.67
 const T_RUN := 0.71
 const T_BLACK := 0.90
-const FADE := 0.5           # как быстро чернота потом тает, с
 
 # цифры 3×5: по строке на ряд точек
 const DOTS := {
@@ -27,23 +22,14 @@ const DOTS := {
 	"5": "111100111001111", "6": "111100111101111", "7": "111001010010010", "8": "111101111101111", "9": "111101111001111", "-": "000000111000000"}
 
 var def: PrologueDef
-var _t := 0.0
-var _over := false          # уже отдали управление, чернота тает
-var _skip := -1.0           # пропускают: сколько до полной черноты, с
-var _alpha := 1.0
-var _box: SubViewportContainer
-var _vp: SubViewport
 var _cam: Camera3D
 var _env: Environment
 var _hero: ProcRig
 var _crowd: Array[ProcRig] = []
 var _lamps: Array[Light3D] = []
 var _red: OmniLight3D
-var _black: ColorRect
 var _word: Label
-var _hint: Label
 var _hum: AudioStreamPlayer
-var _mute := {}             # шина → была ли выключена
 var _siren := 0.0
 var _steps := 0
 var _shouted := false
@@ -52,52 +38,16 @@ var _rng := RandomNumberGenerator.new()
 ## look — внешность героя, mat — материал кубиков героя, sc — его размер
 func setup(d: PrologueDef, look: HeroLookDef, mat: Material, sc: float) -> void:
 	def = d
-	layer = 100   # выше игры и её окон, ниже экрана загрузки (128)
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_box = SubViewportContainer.new()
-	_box.stretch = true
-	_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	_fill(_box)
-	_vp = SubViewport.new()
-	_vp.own_world_3d = true
-	_vp.audio_listener_enable_3d = false
-	_box.add_child(_vp)
+	_open()
 	_hall()
 	_people(look, mat, sc)
-	_black = ColorRect.new()
-	_black.color = Color.BLACK
-	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fill(_black)
+	_cover(def.skip_text)
 	_word = _label(96, HORIZONTAL_ALIGNMENT_CENTER)
 	_word.text = def.shout
 	_word.hide()
-	_hint = _label(20, HORIZONTAL_ALIGNMENT_RIGHT)
-	_hint.text = def.skip_text
-	_hint.modulate = Color(1, 1, 1, 0)
-
-func _fill(c: Control) -> void:
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(c)
-
-func _label(px: int, side: HorizontalAlignment) -> Label:
-	var l := Label.new()
-	l.add_theme_font_override("font", load(FONT))
-	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", Color(0.93, 0.93, 0.9))
-	l.horizontal_alignment = side
-	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fill(l)
-	l.offset_right = -40.0 if side == HORIZONTAL_ALIGNMENT_RIGHT else 0.0
-	l.offset_bottom = -28.0 if side == HORIZONTAL_ALIGNMENT_RIGHT else -110.0
-	return l
 
 func _ready() -> void:
-	for b: String in ["Music", "Ambient"]:   # птиц и ветра поля здесь не слышно
-		var i := AudioServer.get_bus_index(b)
-		if i >= 0:
-			_mute[i] = AudioServer.is_bus_mute(i)
-			AudioServer.set_bus_mute(i, true)
+	super()
 	var id := Audio.first(["prologue_hum", "tower_hum"], "ambient")
 	if id != "":
 		_hum = AudioStreamPlayer.new()
@@ -105,14 +55,6 @@ func _ready() -> void:
 		_hum.stream = Audio._ring(Audio.streams(id, "ambient")[0])
 		_hum.volume_linear = 0.0
 		add_child(_hum)
-
-func _exit_tree() -> void:
-	_sound_back()
-
-func _sound_back() -> void:
-	for i: int in _mute:
-		AudioServer.set_bus_mute(i, _mute[i])
-	_mute.clear()
 
 # ───── ЦЕХ ─────
 
@@ -301,21 +243,11 @@ func _raise(k: float) -> void:
 
 # ───── ХОД СЦЕНЫ ─────
 
-func _process(delta: float) -> void:
-	if _over:
-		_alpha = move_toward(_alpha, 0.0, delta / FADE)
-		_black.color.a = _alpha
-		if _alpha <= 0.0:
-			queue_free()
-		return
-	if Loading.is_open():
-		return   # экран загрузки ещё тает: под ним чернота
-	delta = minf(delta, 0.05)
-	_t += delta
+func _play(delta: float) -> float:
 	var k := _t / def.seconds
 	if k >= 1.0:
 		_finish()
-		return
+		return 1.0
 	_move(delta, k)
 	_shoot(k)
 	_lights(k)
@@ -323,18 +255,12 @@ func _process(delta: float) -> void:
 	var dark := 1.0 - smoothstep(T_ROW, T_ROW + 0.12, k)
 	if k >= T_BLACK:
 		dark = 1.0
-	if _skip >= 0.0:
-		_skip -= delta
-		dark = maxf(dark, 1.0 - _skip / 0.3)
-		if _skip <= 0.0:
-			_finish()
-			return
-	_black.color.a = clampf(dark, 0.0, 1.0)
 	_word.visible = k >= T_SHOUT and k < T_BLACK + 0.03 and _skip < 0.0
 	if _word.visible:
 		var sh := 5.0 * (1.0 - smoothstep(T_SHOUT, T_SHOUT + 0.1, k))
 		_word.position = Vector2(_rng.randf_range(-sh, sh), _rng.randf_range(-sh, sh))
 	_hint.modulate.a = 0.45 * smoothstep(T_ROW, T_ROW + 0.1, k) * (1.0 - smoothstep(T_ARM, T_ARM + 0.08, k))
+	return dark
 
 func _move(delta: float, k: float) -> void:
 	for r in _crowd:   # крик слышит только герой: ряд идёт дальше
@@ -411,30 +337,13 @@ func _sounds(delta: float, k: float) -> void:
 			Audio.play("prologue_shout")
 
 func _finish() -> void:
-	_over = true
-	_alpha = 1.0
-	_black.color.a = 1.0
 	_word.hide()
-	_hint.hide()
-	_box.hide()
 	if _hum != null:
 		_hum.stop()
-	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_sound_back()
-	ended.emit()
+	super()
 
-## вот-вот кончится: поле под чернотой пора рисовать
 func almost() -> bool:
-	return _over or _skip >= 0.0 or _t > def.seconds - 0.6
+	return super() or _t > def.seconds - 0.6
 
-func _input(ev: InputEvent) -> void:
-	if _over:
-		return
-	var key := ev as InputEventKey
-	if key != null:
-		if key.physical_keycode >= KEY_F1 and key.physical_keycode <= KEY_F12:
-			return   # запись видео, снимок
-		if key.pressed and not key.echo and _skip < 0.0 and not Loading.is_open() and key.physical_keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
-			_skip = 0.3
-	if key != null or ev is InputEventMouseButton:
-		get_viewport().set_input_as_handled()
+func _press(ev: InputEvent) -> bool:
+	return ev is InputEventKey and (ev as InputEventKey).physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]
