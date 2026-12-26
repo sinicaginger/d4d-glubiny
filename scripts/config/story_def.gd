@@ -7,6 +7,8 @@ extends Resource
 
 @export var enabled := true
 @export var steps: Array[StoryStepDef] = []
+## как подписана глава в списке под картой и в окне заданий: {n} — номер, {name} — название. Пусто — одно название
+@export var chapter_title := "Глава {n}. {name}"
 @export_multiline var done_text := "Вводная история пройдена. Дальше — куда захочешь: доска заданий, пещеры, дальние земли."
 
 @export_group("Начало: встреча и дорога в деревню")
