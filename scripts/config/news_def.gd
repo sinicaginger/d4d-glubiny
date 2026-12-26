@@ -20,6 +20,8 @@ extends Resource
 @export var foe_step := "Найдено слабое место: {name}"            ## прибавка к урону за победы
 
 @export_group("Тексты: остальное")
+@export var chapter_new := "Новая глава: {name}"                  ## началась глава сюжета
+@export var story_new := ""                                       ## новый шаг сюжета: его название и так крупно на экране, поэтому только точка
 @export var quest_new := "Записано в заданиях: {name}"
 @export var quest_done := "Задание выполнено: {name}"
 @export var level := "Есть чему поучиться"                        ## появились очки умений и характеристик
