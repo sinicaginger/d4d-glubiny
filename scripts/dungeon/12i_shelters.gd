@@ -401,7 +401,7 @@ func _shelter_rest(vi: int) -> void:
 
 func _dlv_words(vi: int) -> String:
 	var s := _shelter(vi)
-	return super(vi) if s.is_empty() or _shelter_new != vi else "\n\n" + (s["def"] as ShelterDef).first
+	return super(vi) if s.is_empty() or _shelter_new != vi else "\n" + (s["def"] as ShelterDef).first
 
 func _cargo_deliver() -> void:
 	var vi := int(cargo["vi"])
