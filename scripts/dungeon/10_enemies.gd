@@ -811,9 +811,14 @@ func _on_boss_dead(pos: Vector3) -> void:
 		ac = _free_cell_near(ac)
 	_spawn_altar(ac, _roll_relic())
 	if run_floor >= last_floor:
-		_say("Хозяин повержен: %s!\nЛокация пройдена. Войди в портал — вернёшься в таверну с победой." % _boss_name(String(biome["boss"])), 6.0)
+		_say("Хозяин повержен: %s!\nЛокация пройдена. Войди в портал — %s." % [_boss_name(String(biome["boss"])), "поднимешься наверх" if world_on else "вернёшься в таверну с победой"], 6.0)
+		# портал — на полу, где упал хозяин: дно пещеры на десятки метров ниже нуля. Над ямой или водой — на ближайшей клетке пола
+		var gate := pos
+		var gc := _cell_of(pos)
+		if not _walk(gc) or pool_map[_idx(gc.x, gc.y)] == 1:
+			gate = _ground(_cc(_dry_near(gc)))
 		var root := Node3D.new()
-		root.position = Vector3(pos.x, 0, pos.z)
+		root.position = gate
 		world_root.add_child(root)
 		var ring := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
@@ -829,13 +834,23 @@ func _on_boss_dead(pos: Vector3) -> void:
 		l.omni_range = 9.0
 		root.add_child(l)
 		root.add_child(_label3d("Портал на поверхность", Color(1.0, 0.9, 0.5), 1.8))
-		interacts.append({"kind": "exit", "pos": Vector3(pos.x, 0.5, pos.z), "node": root})
+		interacts.append({"kind": "exit", "pos": gate + Vector3(0, 0.5, 0), "node": root})
 	else:
 		_say("Хозяин повержен: %s!\nЛюк вниз открыт. Не забудь реликвию." % _boss_name(String(biome["boss"])), 5.0)
 		var hc := _cell_of(pos)
 		if not _walk(hc):
 			hc = _free_cell_near(hc)
 		_spawn_hatch(hc)
+
+# ближайшая клетка пола без воды и лавы
+func _dry_near(c: Vector2i) -> Vector2i:
+	for r in range(1, 9):
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var q := c + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and _walk(q) and pool_map[_idx(q.x, q.y)] != 1:
+					return q
+	return _free_cell_near(c)
 
 func _spore_cloud(pos: Vector3, rad: float, hurt_enemies: bool) -> void:
 	_burst(pos + Vector3(0, 0.5, 0), Color(0.6, 0.9, 0.3), 22, 3.0)

@@ -700,7 +700,7 @@ func _find_interact() -> Dictionary:
 		var d: Vector3 = (it["pos"] as Vector3) - pp
 		# машина большая и может лежать боком в яме: достаём до борта, а не до середины
 		var big := k == "car"
-		if absf(d.y + 0.4) > (3.0 if big else 1.6):
+		if absf(d.y + 0.4) > (3.0 if big or k == "crystal" else 1.6):   # кристалл висит высоко: подсказка не пропадает и в прыжке
 			continue
 		d.y = 0.0
 		var dist := maxf(0.0, d.length() - (float(call("_car_reach", it)) if big else 0.0))
@@ -710,6 +710,8 @@ func _find_interact() -> Dictionary:
 		if dt < 0.55 and dist > 1.2 and not big and k != "crystal":   # к машине лицом стоять не нужно, под кристаллом тоже
 			continue
 		var sc := dt - dist * 0.2
+		if k == "npc" and _story_waits(String(it.get("npc", ""))):
+			sc += 0.8   # к нему ведёт сюжет: почта или сосед рядом не перехватывают E
 		if sc > bs:
 			bs = sc
 			best = it
@@ -721,7 +723,8 @@ func _interact_text(it: Dictionary) -> String:
 		"stairs":
 			if not floor_key:
 				return "Люк заперт: ключ у хранителя (компас покажет)" if not key_holder.is_empty() and String(key_holder.get("name", "")).begins_with("Хранитель") else "Люк заперт: ключ у стража выхода"
-			return "[E] Спуститься на этаж %d" % (floor_level + 1)
+			# этажи считаются внутри пещеры: уровень её врагов здесь ни при чём
+			return "[E] Спуститься на этаж %d" % (run_floor + 1) if run_floor < last_floor else "[E] Выйти наверх"
 		"merchant":
 			if it.has("npc"):
 				var mn: Dictionary = call("_npc_by_id", String(it["npc"]))
@@ -733,7 +736,7 @@ func _interact_text(it: Dictionary) -> String:
 			if nn.is_empty():
 				return ""
 			return "[E] Поговорить: %s" % _npc_name(nn)
-		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
+		"exit": return "[E] Войти в портал: " + ("подняться наверх" if world_on else "вернуться в таверну с победой")
 		"altar":
 			var rid: String = it["relic"]
 			return "[E] Взять реликвию: %s — %s" % [RELICS[rid][0], RELICS[rid][1]]
