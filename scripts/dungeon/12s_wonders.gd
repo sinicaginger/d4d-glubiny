@@ -597,15 +597,21 @@ func _refresh_inv() -> void:
 	super()
 	var mine := _wd_mine()
 	var shop := scr == "shop"
+	relic_lbl.text = "Реликвии забега"
+	relic_lbl.position.y = 478.0
+	relic_box.position.y = 504.0
 	if mine.is_empty() or shop:
-		relic_lbl.text = "Реликвии забега"
 		return
 	if surface:
 		for c in relic_box.get_children():
 			c.visible = false
+		var win := inv_root.get_node("eqwin") as Control   # окно подрастает: строка встаёт под характеристиками
+		relic_lbl.position.y = win.size.y - 6.0
+		relic_box.position.y = win.size.y + 16.0
+		win.size.y += 62.0
+		relic_lbl.text = _wdc().text_row
 	relic_lbl.visible = true
 	relic_box.visible = true
-	relic_lbl.text = _wdc().text_row
 	for e: Array in mine:
 		var id: String = e[0]
 		var tr := TextureRect.new()

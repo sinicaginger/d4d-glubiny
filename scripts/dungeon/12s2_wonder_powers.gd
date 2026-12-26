@@ -43,18 +43,25 @@ func _ff_tick(delta: float) -> void:
 	if not is_instance_valid(_ff):
 		_ff = Node3D.new()
 		_ff.name = "Firefly"
-		var h := Sprite3D.new()   # сияние
-		h.texture = _glow_halo_tex()
-		h.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		h.shaded = false
-		h.pixel_size = 1.7 / 64.0
-		h.modulate = d.color
+		var h := MeshInstance3D.new()   # сияние
+		var q := QuadMesh.new()
+		q.size = Vector2(1.5, 1.5)
+		var hm := StandardMaterial3D.new()
+		hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		hm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		hm.billboard_keep_scale = true
+		hm.albedo_texture = _glow_halo_tex()
+		hm.albedo_color = d.color * 1.5
+		q.material = hm
+		h.mesh = q
 		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_ff.add_child(h)
 		var dot := MeshInstance3D.new()   # сам огонёк
 		var ball := SphereMesh.new()
-		ball.radius = 0.05
-		ball.height = 0.1
+		ball.radius = 0.035
+		ball.height = 0.07
 		ball.radial_segments = 8
 		ball.rings = 4
 		var m := StandardMaterial3D.new()
