@@ -50,6 +50,8 @@ func _backdrop() -> void:
 # настоящий мир по сиду game_config.menu_seed: строится в своём окне (SubViewport) под кнопками.
 # Без героя, интерфейса, домов, жителей и мобов; камера облетает стартовую точку (game_config menu_cam_*).
 func _world_backdrop() -> Control:
+	Loading.begin("menu")   # до сборки фона меню ещё не показывается: экран загрузки (game_config «Экран загрузки»)
+	Loading.step("scene")
 	var w := (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
 	if Game.cfg.menu_seed != 0:
 		w.world_seed = Game.cfg.menu_seed
@@ -68,7 +70,9 @@ func _world_backdrop() -> Control:
 	vp.audio_listener_enable_3d = false
 	box.add_child(vp)
 	Gfx.add_view(vp)
-	var dg := (load(Game.SCENE_DUNGEON) as PackedScene).instantiate()
+	var ps := Loading.fetch(Game.SCENE_DUNGEON) as PackedScene
+	var dg := (ps if ps != null else load(Game.SCENE_DUNGEON) as PackedScene).instantiate()
+	Loading.step("hero")
 	vp.add_child.call_deferred(dg)   # мир строится уже после того, как меню показалось
 	return box
 
