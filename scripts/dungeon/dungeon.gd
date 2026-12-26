@@ -125,8 +125,8 @@ func _menu_input(ev: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if Game.menu_bg:
 		return
-	# окна без паузы (inv_live): мышь крутит камеру везде, и над окнами тоже; не крутим, только пока тащим окно
-	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and _win_drag_off.x < 0.0:
+	# окна без паузы (inv_live): камера стоит. С галочкой inv_mouse_look мышь крутит её и над окнами, кроме перетаскивания окна
+	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and CFG.inv_mouse_look and _win_drag_off.x < 0.0:
 		_mouse_look((event as InputEventMouseMotion).relative)
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
@@ -1577,8 +1577,8 @@ func _orbit_reset() -> void:
 # медленно облетает героя (sit_spin). Встал — всё плавно возвращается, поворот остаётся где был
 func _sit_camera(delta: float) -> void:
 	sit_cam_k = move_toward(sit_cam_k, 1.0 if sitting and CFG.sit_cam else 0.0, delta / maxf(0.05, CFG.sit_cam_time))
-	if scr != "play" or not lock_e.is_empty():
-		return
+	if scr != "play" or big_map or not lock_e.is_empty():
+		return   # под окнами и картой камера не облетает героя
 	if sit_cam_k > 0.0 and not sit_mouse:
 		var want := deg_to_rad(CFG.sit_cam_pitch) if sitting else sit_pitch0
 		orb_pitch = lerpf(orb_pitch, want, 1.0 - exp(-delta * 4.0 / maxf(0.05, CFG.sit_cam_time)))
