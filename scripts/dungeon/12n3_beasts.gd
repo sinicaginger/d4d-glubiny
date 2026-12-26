@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12n2b_friends_ride.gd"
+extends "res://scripts/dungeon/12n2d_friends_alive.gd"
 # БЕСТИАРИЙ, ВРАГИ: кого герой встретил и победил. Счёт побед и прибавка к урону — 12c_progress.gd (beast_kills),
 # здесь — первая встреча, хозяева земель под своими именами и модели для картинок. Окно — scripts/ui/creature_album.gd.
 # Настройки — config/progress.tres → «Бестиарий».
