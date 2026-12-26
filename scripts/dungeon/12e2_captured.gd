@@ -839,6 +839,7 @@ func _cap_free(p: Dictionary) -> void:
 		return
 	var d: CapturedDef = p["def"]
 	p["done"] = true
+	p["hush"] = true   # тихо вокруг, пока герой не уйдёт (12e3_tower_path.gd, _wild_off)
 	p["alarm"] = false
 	p["wave"] = 0.01
 	_poi_opened(String(p["key"]))
@@ -930,6 +931,8 @@ func _captured_tick(delta: float) -> void:
 			p["hole_open"] = open
 			(p["hole_body"] as StaticBody3D).collision_layer = 0 if open else CAP_FENCE
 		if bool(p["done"]):
+			if dist > 100.0:
+				p["hush"] = false
 			continue
 		var head: Node3D = p["head"]
 		head.rotation.y += delta * (2.6 if bool(p["alarm"]) else 0.5)

@@ -6426,6 +6426,8 @@ func _packs_tick(delta: float, now := false) -> void:
 				for rec: Dictionary in _packs.get(Vector2i(x, y), []):
 					_pack_back(rec, pp)
 					if not rec.has("on") and not rec.has("quiet") and not (rec["m"] as Array).is_empty() and Vector2((rec["at"] as Vector3).x - pp.x, (rec["at"] as Vector3).z - pp.z).length() < PACK_IN:
+						if not rec.has("gboss") and not rec.has("glade") and not rec.has("guard") and _wild_off(rec["at"]):
+							continue
 						rec["on"] = true
 						_packs_q.append(rec)
 		var gone := false
