@@ -83,10 +83,14 @@ const SWITCHES := [
 	["Как двигаться"], ["Сам карабкается на камни и уступы, не выходит — срывается", "res://config/climb.tres", "enabled"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Песчаная доска", "res://config/board.tres", "enabled"], ["Тёплый фонарь: греет и топит лёд", "res://config/warm_lantern.tres", "enabled"], ["Тёплый фонарь сразу (попробовать)", "res://config/warm_lantern.tres", "at_start"], ["Светящиеся палочки", "res://config/glow.tres", "enabled"], ["Прежнее лазание по скалам (когда карабканье выключено)", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
 	["Чудеса"], ["Девять особых вещей, спрятанных в мире", "res://config/wonders.tres", "enabled"], ["", "res://config/wonders/", "enabled"], ["Все чудеса сразу (попробовать)", "res://config/wonders.tres", "start_all"], ["Луч света над чудом", "res://config/wonders.tres", "beam"], ["Жители рассказывают, где искать", "res://config/wonders.tres", "rumors"], ["Вместо колец и сапог «+5» чаще полезное, доля", "res://config/wonders.tres", "fewer_plain"],
+	["Как лежит земля"], ["Отдельные высокие горы и пологие холмы (без галочки — обычные холмы и скалы)", W, "fable"],
+	["Пустыня и снега далеко от деревни (без галочки — где угодно, как раньше)", W, "biomes_far"],
+	["Большое поле у старта: в скольких новых мирах (0 — нет, 1 — в каждом)", W, "start_field"], ["Старт на дне кратера", W, "start_crater"],
+	["Горы на горизонте", W, "horizon"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"],
 	["Сказка вокруг деревни, м", W, "tale_home"],
-	["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Сказочный рельеф: поляны, высокие горы, крупные холмы", W, "fable"], ["Горы на горизонте", W, "horizon"], ["Скалы и горы из кубиков (верх с травой — гладкий)", GROUND, "rock_voxels"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
-	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Большое поле у старта: в скольких новых мирах (1 — в каждом)", W, "start_field"], ["Начало в новых мирах: с галочкой — на дне кратера, без галочки — обычное поле", W, "start_crater"],
+	["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Скалы и горы из кубиков (верх с травой — гладкий)", GROUND, "rock_voxels"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
+	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"],
 	["Дороги"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
 	["Мостки на тропах", W, "foot_bridges"], ["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"], ["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"],
 	["Экран"], ["Кнопка «Сохранить» на паузе", GC, "save_button"], ["«Продолжить» возвращает на то же место (без галочки — в деревню)", GC, "save_place"], ["Главное меню: «Редактор уровней»", GC, "menu_editor"], ["Главное меню: «Как играть»", GC, "menu_help"], ["Главное меню: «Кредитс»", GC, "menu_credits"], ["Колесо действий: держать C", WHEEL, "enabled"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Полоска здоровья вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, погода, биом и место наверху", GC, "place_on"], ["Погода в строке наверху", GC, "place_weather"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
@@ -109,7 +113,7 @@ const TABS := [
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
-	["Земля", ["Земля"], ["★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
+	["Земля", ["Как лежит земля", "Земля"], ["★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
 		"Мир: Сказочный рельеф", "Мир: Вода", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток", "Погода", "Небо вдали"], ["★ Небо и туман биомов", DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
@@ -151,7 +155,7 @@ const BUILD_PROPS := {
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
-const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size", "from_start", "start_crater", "start_view_high", "start_view_wide", "start_view_home"]
+const NEW_WORLD := ["fable", "biomes_far", "size_cells", "world_seed", "start_field", "start_field_size", "from_start", "start_crater", "start_view_high", "start_view_wide", "start_view_home"]
 # уже начатое идёт по-старому, новое — по-новому
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]
