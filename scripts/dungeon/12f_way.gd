@@ -7,7 +7,7 @@ const DRY_DEEP := 0.2       # на столько мельче плавания 
 const DRY_SIDE := 60        # насколько клеток дорога может уйти в сторону от прямой
 # что стоит на клетке и не даёт пройти
 const DRY_BLOCK: Array[String] = ["tree", "rock", "house", "well", "mill", "cave", "tower", "shrine", "ruin", "merchant", "board", "chest",
-	"find", "fuel", "shelter", "post", "sign", "transport", "fire", "ladder", "angel", "grave"]
+	"find", "fuel", "shelter", "post", "sign", "transport", "fire", "ladder", "angel", "grave", "ridge"]
 
 var dry_map := PackedByteArray()   # 0 — не пройти, 1 — можно стоять, 2 — сюда дойдёшь от дома
 var _dry_keep := {}                # [откуда, куда] → клетки пути
