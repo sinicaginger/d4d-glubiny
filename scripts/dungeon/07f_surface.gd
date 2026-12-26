@@ -512,9 +512,11 @@ func _gen_surface_map() -> void:
 						o[i] = zbi[_land_index(Vector2i(x, y))]
 					i += 1
 			return o))
+	Loading.step("climate")
 	_climate_paint()   # пустыня, снега… пятнами поверх земель (12b2_climate.gd)
 	_coast_paint()
 	# высоты клеток
+	Loading.step("heights")
 	floor_h = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
 		o.resize((y1 - y0) * MAP_W)
@@ -638,6 +640,7 @@ func _gen_surface_map() -> void:
 	rock = _fable_shape(rock)   # поляны, высокие горы, крупные холмы (07f6_fable.gd)
 	_coast_lower()   # берег и дно океана
 	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
+	Loading.step("dunes")
 	var k := int(round(CELL / HM_RES))
 	surf_hn = MAP_W * k
 	var img := Image.create_from_data(MAP_W, MAP_H, false, Image.FORMAT_RF, floor_h.to_byte_array())

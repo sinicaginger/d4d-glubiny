@@ -65,6 +65,8 @@ func _update_hud_ui() -> void:
 		var tn: Array = TIMED_NAMES.get(key, [key, Color.WHITE])
 		eff.append("%s  %d с" % [tn[0], int(ceil(float(timed[key])))])
 	hud_ui.set_effects(eff)
+	if hud_ui.has_method("show_portrait"):
+		hud_ui.show_portrait(CFG.hero_portrait)
 	var w := _weapon()
 	# название оружия — только с хотбаром; без него внизу лишь счётчик стрел у лука
 	var wt := _iname(w) if CFG.show_hotbar else ""
@@ -587,7 +589,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_map_dim.show_behind_parent = true
 		_map_dim.draw.connect(func() -> void:
-			if _map_cv_on and big_map and CFG.map_dim > 0.0:
+			if _map_cv_on and big_map and CFG.map_new_look and CFG.map_dim > 0.0:
 				_map_dim.draw_rect(Rect2(Vector2.ZERO, overlay.size), Color(0, 0, 0, CFG.map_dim)))
 		overlay.add_child(_map_dim)
 		_map_cv = Control.new()
@@ -622,7 +624,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("coast_px", CFG.map_coast_width if _map_coast_on() else 0.0)
 		_map_mat.set_shader_parameter("coast_col", CFG.map_coast_color)
 		_map_mat.set_shader_parameter("coast_range", COAST_CELLS)
-		var far := big_map and _map_view >= float(maxi(MAP_W, MAP_H))
+		var far := CFG.map_new_look and big_map and _map_view >= float(maxi(MAP_W, MAP_H))
 		_map_mat.set_shader_parameter("calm", CFG.map_calm if far else 0.0)
 		_map_mat.set_shader_parameter("water_col", CFG.map_water if far else Color(0, 0, 0, 0))
 		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
@@ -671,7 +673,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "bird" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "bird" or ik == "way" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
 			continue
@@ -807,8 +809,8 @@ func _map_look() -> Dictionary:
 		return {"tex": _map_tex, "mat": null}
 	var m := _map_mat.duplicate() as ShaderMaterial
 	m.set_shader_parameter("round", 0.0)
-	m.set_shader_parameter("calm", CFG.map_calm)
-	m.set_shader_parameter("water_col", CFG.map_water)
+	m.set_shader_parameter("calm", CFG.map_calm if CFG.map_new_look else 0.0)
+	m.set_shader_parameter("water_col", CFG.map_water if CFG.map_new_look else Color(0, 0, 0, 0))
 	return {"tex": _map_tex, "mat": m}
 
 # ───── ЗНАЧКИ КАРТЫ ─────
@@ -834,6 +836,8 @@ const MAP_ICONS := {
 	"oil": ["Мазутное озеро", Color(0.62, 0.5, 0.72)], "lake": ["Чистое озеро", Color(0.4, 0.85, 1.0)],
 	"f_camp": ["Привал странника", Color(1.0, 0.65, 0.35)], "f_star": ["Упавшая звезда", Color(1.0, 0.95, 0.5)],
 	"f_view": ["Обзорное место", Color(0.95, 0.9, 0.75)], "f_spring": ["Источник", Color(0.45, 0.95, 0.9)],
+	"f_song": ["Песня камней", Color(0.65, 0.8, 1.0)], "f_twins": ["Каменные близнецы", Color(0.75, 0.95, 0.6)],
+	"f_beasts": ["Каменные звери", Color(1.0, 0.75, 0.5)], "f_head": ["Каменная голова", Color(0.85, 0.7, 1.0)],
 }
 const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
 const MAP_AFAR := ["car", "mount", "tent", "stairs", "exit"]   # вещи, которые видно и на отдалённой карте (мотоцикл — тоже car)
@@ -976,6 +980,12 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 				var bx := Rect2(p + Vector2(q3.x - 0.28, q3.y - q3.z * 0.6) * r, Vector2(0.56, q3.z * 1.2) * r)
 				overlay.draw_rect(bx.grow(maxf(1.0, r * 0.2)), ol)
 				overlay.draw_rect(bx, col)
+			return
+		"f_song", "f_twins", "f_beasts", "f_head":   # загадки — камень с огоньком внутри
+			for w5: Array in [[ol, 1.25], [col, 1.0]]:
+				var r5 := r * float(w5[1])
+				overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(-r5 * 0.8, r5), p + Vector2(-r5 * 0.7, -r5 * 0.5), p + Vector2(0, -r5 * 1.2), p + Vector2(r5 * 0.7, -r5 * 0.5), p + Vector2(r5 * 0.8, r5)]), w5[0])
+			overlay.draw_circle(p + Vector2(0, -r * 0.1), r * 0.32, ol)
 			return
 		"f_sleeper":   # валун
 			poly = PackedVector2Array([p + Vector2(-r * 1.1, r * 0.7), p + Vector2(-r * 0.8, -r * 0.3), p + Vector2(-r * 0.1, -r * 0.8), p + Vector2(r * 0.7, -r * 0.4), p + Vector2(r * 1.1, r * 0.7)])
