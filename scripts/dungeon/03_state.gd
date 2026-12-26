@@ -170,6 +170,8 @@ var slot_w: Dictionary = {}
 var shop_panel: Control
 var shop_slots: Array[Dictionary] = []
 var held_icon: TextureRect
+var _relic_cv: Control            # реликвии на экране: отдельный слой, чтобы иконки уменьшались сглаженно
+var _relic_pics: Array = []       # [картинка, место], наполняет _draw_hud
 var relic_box: HFlowContainer
 var relic_lbl: Label
 var stats_grid: GridContainer

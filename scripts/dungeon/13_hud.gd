@@ -269,6 +269,7 @@ func _draw_held(s: Vector2) -> void:
 	_hand_weapon.modulate = wm
 
 func _draw_hud(s: Vector2) -> void:
+	_relic_pics.clear()
 	var c := s * 0.5
 	_draw_held(s)
 	if timed.has("blind"):
@@ -297,7 +298,7 @@ func _draw_hud(s: Vector2) -> void:
 		var flying_in := not relic_card.is_empty() and String(relic_card["id"]) == id
 		slot_pos = Vector2(rx, ry)
 		if not flying_in:
-			overlay.draw_texture_rect(_relic_tex(id), Rect2(rx, ry, 24, 24), false)
+			_relic_pics.append([_relic_icon(id), Rect2(rx, ry, 24, 24)])
 		rx += 26.0
 		if rx > s.x - 40.0:
 			rx = s.x - msz - 18.0
@@ -309,7 +310,7 @@ func _draw_hud(s: Vector2) -> void:
 		var big := Vector2(c.x - 40.0, 150.0)
 		var pos := big.lerp(slot_pos, fly)
 		var sz := lerpf(80.0, 24.0, fly)
-		overlay.draw_texture_rect(_relic_tex(rid), Rect2(pos, Vector2(sz, sz)), false)
+		_relic_pics.append([_relic_icon(rid), Rect2(pos, Vector2(sz, sz))])
 		if fly <= 0.0 and RELICS.has(rid):
 			_txt(Vector2(c.x - 260.0, 236.0), RELICS[rid][0], 22, Color(1.0, 0.85, 0.4), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
 			_txt(Vector2(c.x - 260.0, 264.0), RELICS[rid][1], 16, Color(0.9, 0.88, 0.8), 520.0, HORIZONTAL_ALIGNMENT_CENTER)

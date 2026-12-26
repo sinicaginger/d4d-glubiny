@@ -53,18 +53,32 @@ theme_override_constants/separation = 16
 
 [node name="List" type="ItemList" parent="Center/Box/VBox/Split"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(280, 0)
+custom_minimum_size = Vector2(300, 0)
 layout_mode = 2
 auto_height = false
+fixed_icon_size = Vector2i(40, 40)
 
 [node name="Detail" type="VBoxContainer" parent="Center/Box/VBox/Split"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
-[node name="Title" type="Label" parent="Center/Box/VBox/Split/Detail"]
+[node name="Head" type="HBoxContainer" parent="Center/Box/VBox/Split/Detail"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Pic" type="TextureRect" parent="Center/Box/VBox/Split/Detail/Head"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Center/Box/VBox/Split/Detail/Head"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 28
 
