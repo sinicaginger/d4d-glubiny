@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PlacePerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/place_perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лавка"
+text = "Сюда стали заходить торговцы. Спроси, что есть на продажу."
+kind = 3
+villages = true

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="VillagerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/villager_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+role = "stove"
+title_m = "печник"
+title_f = "печница"
+hello = "Дым видно с того берега, вот и иду на него жить. Раз топят, значит, живут."
+more_words = Array[String](["Печь тянет хорошо. Послушай, как гудит."])
+shirt = Color(0.55, 0.35, 0.25, 1)

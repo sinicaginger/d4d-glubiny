@@ -14,3 +14,4 @@ wall = Color(0.6, 0.52, 0.42, 1)
 roof = Color(0.38, 0.26, 0.2, 1)
 cloth = Color(0.6, 0.3, 0.2, 1)
 mast = 16.0
+perk = "son"
