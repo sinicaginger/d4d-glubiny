@@ -3,7 +3,9 @@ class_name AngelDef
 extends Resource
 ## АНГЕЛ: во сне перед началом игры говорит с героем, а потом герой просыпается у его каменной статуи. Это один и тот же ангел.
 ## У статуи герой очнётся и после гибели, пока не поспал в палатке или в приюте.
-## Файл — res://config/angel.tres. Сама фигура — models/angel.glb.
+## Файл — res://config/angel.tres. Сама фигура из кубиков — models/angel.vox (правится в MagicaVoxel), гладкая — models/angel.glb.
+
+@export var voxel := false                                    ## ангел из кубиков, и во сне, и статуя. Без галочки — гладкий
 
 @export_group("Сон перед началом")
 @export var dream := true                                     ## показывать сон новому герою в новом мире. Без галочки игра сразу начинается в поле
@@ -15,9 +17,11 @@ extends Resource
 @export var hint := "E — дальше     Esc — пропустить"         ## подсказка в углу (пусто — без неё, клавиши всё равно работают)
 
 @export_subgroup("Какой он живой")
+# Платье, кожа, волосы, губы и перья — у гладкого; у ангела из кубиков цвета берутся из models/angel.vox
 @export var robe := Color(0.93, 0.92, 0.9)                    ## платье
 @export var skin := Color(0.93, 0.74, 0.62)                   ## кожа
-@export var hair := Color(0.46, 0.33, 0.2)                   ## волосы
+@export var hair := Color(0.92, 0.82, 0.63)                    ## волосы
+@export var lips := Color(0.84, 0.5, 0.47)                    ## губы и румянец
 @export var feather := Color(0.97, 0.97, 1.0)                 ## перья
 @export var aura := Color(0.72, 0.83, 1.0)                    ## свет вокруг
 @export_range(0.0, 3.0, 0.05) var glow := 1.0                 ## сила этого света
@@ -31,6 +35,9 @@ extends Resource
 @export var title := "Статуя ангела"                          ## как называется на карте
 @export_range(1.5, 8.0, 0.1) var height := 3.4                ## рост ангела вместе с крыльями, м
 @export_range(0.0, 2.0, 0.05) var base := 0.6                 ## высота камня, на котором он стоит, м
+@export var graves := true                                    ## рядом старые надгробия и кресты из того же камня. Чтобы их не было в уже начатом мире, зайди в него заново
+@export_range(1, 14) var graves_count := 9                    ## сколько их, если хватит ровного места
+@export_range(0.5, 2.0, 0.05) var graves_size := 1.35         ## размер (1 — плиты около метра, кресты до полутора)
 @export var stone := Color(0.76, 0.75, 0.71)                  ## цвет камня
 @export_range(0.0, 1.0, 0.05) var moss := 0.35                ## сколько на нём мха
 

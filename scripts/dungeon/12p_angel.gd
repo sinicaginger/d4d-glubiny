@@ -6,11 +6,16 @@ const ANGEL_AT: Array[float] = [-0.62, 0.62, -0.95, 0.95, -1.3, 1.3, PI]   # г�
 const ANGEL_FAR := 4.6      # от героя, м
 
 var _angel_at := Vector3.INF
+const GRAVE_AT: Array[Vector2] = [Vector2(-2.7, 1.0), Vector2(2.8, 1.4), Vector2(-1.5, 3.3), Vector2(4.6, 3.2), Vector2(-4.5, 2.9), Vector2(1.6, 4.2), Vector2(-3.2, 5.4),
+	Vector2(3.6, 6.0), Vector2(-6.2, 4.9), Vector2(0.1, 6.6), Vector2(6.4, 5.0), Vector2(-5.0, 7.5), Vector2(-1.9, 8.6), Vector2(2.4, 8.4)]   # от статуи: вбок и за спину, м
+
+var _graves: Array[Vector3] = []
 var _angel_wake := false    # сейчас возрождаемся
 
 func _surf_wild_cell() -> Vector2i:
 	var c := super()
 	_angel_at = Vector3.INF
+	_graves.clear()
 	var d := Angel.def()
 	if c.x < 0 or d == null or not d.statue or Game.nature_only() or not ResourceLoader.exists(Angel.MODEL):
 		return c
@@ -26,8 +31,64 @@ func _surf_wild_cell() -> Vector2i:
 				if not surf_props.has(q + Vector2i(dx, dy)):
 					surf_props[q + Vector2i(dx, dy)] = "start"
 		surf_props[q] = "angel"
+		if d.graves:
+			_graves_place(c, d)
 		break
 	return c
+
+# надгробия стоят за спиной статуи и по бокам: между ней и героем и по дороге в деревню пусто
+func _graves_place(from: Vector2i, d: AngelDef) -> void:
+	var a := Vector2(_angel_at.x, _angel_at.z)
+	var h := Vector2(_cc(from).x, _cc(from).z)
+	var back := (a - h).normalized()
+	var home := Vector2(_cc(village_cell).x, _cc(village_cell).z)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(from)
+	for i in GRAVE_AT.size():
+		if _graves.size() >= d.graves_count:
+			break
+		var o := GRAVE_AT[i] + Vector2(rng.randf_range(-0.35, 0.35), rng.randf_range(-0.35, 0.35))
+		var p := a + back.orthogonal() * o.x + back * o.y
+		var q := _cell_of(Vector3(p.x, 0, p.y))
+		if not _angel_fits(q, from) or p.distance_to(h) < 3.5 or p.distance_to(Geometry2D.get_closest_point_to_segment(p, h, home)) < 2.2:
+			continue
+		_graves.append(Vector3(p.x, 0, p.y))
+		surf_props[q] = "grave"
+		for n: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if not surf_props.has(q + n):
+				surf_props[q + n] = "start"
+
+func _graves_build(d: AngelDef, a: Angel, face: float) -> void:
+	var kinds := a.graves()
+	if kinds.is_empty():
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(wild_cell) + 1
+	var body := StaticBody3D.new()
+	body.name = "Graves"
+	var last := -1
+	for p in _graves:
+		var k := rng.randi() % kinds.size()
+		if k == last:   # рядом не стоят одинаковые
+			k = (k + 1) % kinds.size()
+		last = k
+		var s := d.graves_size * rng.randf_range(0.92, 1.12)
+		var g := MeshInstance3D.new()
+		g.mesh = kinds[k]
+		g.material_override = a.mat
+		g.scale = Vector3.ONE * s
+		g.rotation = Vector3(rng.randf_range(-0.07, 0.05), face + rng.randf_range(-0.2, 0.2), rng.randf_range(-0.07, 0.07))   # от старости покосились
+		g.position = Vector3(p.x, _surf_raw(p.x, p.z) - 0.03, p.z)
+		g.set_instance_shader_parameter("shift", Vector3(rng.randi() % 40, rng.randi() % 40, rng.randi() % 40) * maxf(a.cube, 0.05))
+		body.add_child(g)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		var box := g.mesh.get_aabb()
+		bs.size = box.size * s * Vector3(0.9, 1.0, 0.9)
+		cs.shape = bs
+		cs.transform = Transform3D(g.basis.orthonormalized(), g.position + g.basis * box.get_center())
+		body.add_child(cs)
+	world_root.add_child(body)
 
 func _angel_fits(q: Vector2i, from: Vector2i) -> bool:
 	return _inb(q.x, q.y) and _walk(q) and pool_map[_idx(q.x, q.y)] == 0 and surf_road[_idx(q.x, q.y)] == 0 \
@@ -54,7 +115,12 @@ func _angel_build(d: AngelDef) -> void:
 	root.add_child(a)
 	# камень: две плиты, нижняя шире и уходит в землю
 	var deep := top - p.y + 0.4
-	if d.base > 0.0:
+	if d.base > 0.0 and a.cube > 0.0:
+		var s := a.cube * a.scale.y
+		var g := a.cube_block(roundi(r * 1.075 / s) * 2, maxi(1, roundi(minf(d.base * 0.4, 0.28) / s)), ceili(deep / s))
+		g.scale = a.scale
+		root.add_child(g)
+	elif d.base > 0.0:
 		var lip := minf(d.base * 0.4, 0.28)
 		_angel_slab(root, a.mat, Vector3(r * 1.75, lip, r * 1.75), -lip * 0.5)
 		_angel_slab(root, a.mat, Vector3(r * 2.15, deep - lip, r * 2.15), -lip - (deep - lip) * 0.5)
@@ -68,6 +134,7 @@ func _angel_build(d: AngelDef) -> void:
 		body.add_child(cs)
 	root.add_child(body)
 	world_root.add_child(root)
+	_graves_build(d, a, root.rotation.y)
 	if d.on_map:
 		surf_marks.append({"cell": _cell_of(p), "kind": "angel", "always": true})
 
@@ -113,12 +180,16 @@ func _circle_bare(no_grass: Image) -> void:
 	super(no_grass)
 	if _angel_at == Vector3.INF:
 		return
-	var r := Angel.def().height * 0.22 + 0.25
-	var a := Vector2i(((Vector2(_angel_at.x, _angel_at.z) - Vector2.ONE * r) / HM_RES).floor())
+	_angel_bare(no_grass, _angel_at, Angel.def().height * 0.22 + 0.25)
+	for p in _graves:
+		_angel_bare(no_grass, p, 0.5 * Angel.def().graves_size)
+
+func _angel_bare(no_grass: Image, p: Vector3, r: float) -> void:
+	var a := Vector2i(((Vector2(p.x, p.z) - Vector2.ONE * r) / HM_RES).floor())
 	var n := int(ceilf(r * 2.0 / HM_RES))
 	for y in range(maxi(0, a.y), mini(no_grass.get_height(), a.y + n + 1)):
 		for x in range(maxi(0, a.x), mini(no_grass.get_width(), a.x + n + 1)):
-			if maxf(absf(float(x) * HM_RES - _angel_at.x), absf(float(y) * HM_RES - _angel_at.z)) < r:
+			if maxf(absf(float(x) * HM_RES - p.x), absf(float(y) * HM_RES - p.z)) < r:
 				no_grass.set_pixel(x, y, Color.WHITE)
 
 # ───── ОЧНУТЬСЯ У СТАТУИ ─────

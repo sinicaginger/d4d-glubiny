@@ -3343,6 +3343,15 @@ func _wx_c(prop: String) -> Color:
 func _wx_active() -> bool:
 	return surface and world_on and _wdef().weather_on
 
+# как зовётся погода, которую сейчас видно ("" — под землёй неба нет). Погода не меняется — всегда первая из списка
+func _wx_title() -> String:
+	if not surface or not world_on:
+		return ""
+	if not _wdef().weather_on or _wx_cur == null:
+		var defs := _wx_defs()
+		return (defs[0] as WeatherDef).title if not defs.is_empty() else ""
+	return (_wx_prev if _wx_prev != null and _wx_k < 0.5 else _wx_cur).title
+
 func _wx_pick() -> void:
 	var defs := _wx_defs()
 	if defs.is_empty():
