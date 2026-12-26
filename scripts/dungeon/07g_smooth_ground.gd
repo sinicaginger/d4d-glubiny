@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f9_rainbow.gd"
+extends "res://scripts/dungeon/07f9b_smog.gd"
 # ГЛУБИНЫ · НАДМИР · ГЛАДКАЯ ЗЕМЛЯ: вместо кубиков — ровный рельеф с текстурами и травинки.
 # Галочка (smooth) и все настройки — res://config/ground.tres (GroundLookDef), своё у биома — группа «Гладкая земля»
 # в SurfaceBiomeDef; та же галочка — в окне «Настройки» (Gfx). Шейдеры — res://shaders/ground_*.
