@@ -510,13 +510,13 @@ func steady_text() -> String:
 	if steady_ease <= 0.0:
 		return "полная картинка"
 	var out: Array[String] = []
+	if def.steady_grass > 1.0:
+		out.append("трава")
 	if steady_k < 0.999:
 		out.append("чёткость %d%%" % roundi(steady_k * 100.0))
-	if def.steady_grass > 1.0:
-		out.append("дальняя трава реже")
 	if steady_ease > 2.0 and def.steady_shadows < 1.0:
-		out.append("тени ближе")
-	return ", ".join(out)
+		out.append("тени")
+	return "легче: " + ", ".join(out)
 
 # ───── ЗАМЕР для окна ─────
 
