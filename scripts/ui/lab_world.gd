@@ -21,7 +21,7 @@ const UNDO_MAX := 20
 const PAGES := [
 	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Земли: уровни, мобы, деревни, боссы", "res://config/zones/"],
 	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки на полянах", "res://config/finds/"],
-	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"],
+	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
@@ -42,7 +42,7 @@ const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
-	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"],
+	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Доставка и грузы", "res://config/delivery.tres", "enabled"], ["Приюты", "res://config/delivery.tres", "shelters"], ["Места оживают от доставок", "res://config/growth.tres", "enabled"],
 	["Находки на полянах", W, "on_finds"], ["Захваченные места", W, "on_captured"], ["Путь вышек: по порядку, с подарками и Сердцем", "res://config/tower_path.tres", "enabled"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
 	["Опасности и добыча"], ["Поляны с монстрами на дорогах", "res://config/glades.tres", "enabled"], ["Боссы на этих полянах", "res://config/glades.tres", "bosses"],

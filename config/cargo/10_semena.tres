@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CargoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/cargo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Семена в мешочках"
+ask = "Тут на целый сад. Отнеси туда, где «{to}», это {side}. Там одна земля, и та голая."
+thanks = "Столько всего! Сажаем прямо сегодня."
+thanks_bad = "Половина отсырела. Ничего, другая половина упрямая."
+to = "any"
+share = 1.4
+grows = 2
+kg = 4.0
+fragile = 0.2
+wet = 5.0
+gold = 20
+size = Vector3(0.42, 0.4, 0.3)
+color = Color(0.6, 0.66, 0.36, 1)
+band = Color(0.42, 0.3, 0.2, 1)
