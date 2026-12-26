@@ -28,7 +28,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -48,8 +48,10 @@ func _set_scr(s: String) -> void:
 		(get("prog_ui") as Control).hide()
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
+	if s != "craft" and craft_ui != null and craft_ui.visible:
+		craft_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -125,6 +127,11 @@ func _input(event: InputEvent) -> void:
 	if scr == "quests":
 		if k == KEY_ESCAPE or k == KEY_J or k == KEY_E:
 			_close_quests()
+			get_viewport().set_input_as_handled()
+		return
+	if scr == "craft":
+		if k == KEY_ESCAPE or k == KEY_E:
+			_craft_close()
 			get_viewport().set_input_as_handled()
 		return
 	if scr == "talk":

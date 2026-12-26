@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/kisel.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Кисель из опунции"
+description = "Холодный даже посреди песков."
+need_1 = "cactus"
+count_1 = 2
+need_2 = "daisy"
+cool = true
+rest = 10.0
+minutes = 6.0
+icon = ExtResource("2")

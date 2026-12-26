@@ -912,6 +912,7 @@ func _cargo_deliver() -> void:
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
 		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
+	_dlv_done(c)
 	var words := (cd.thanks_bad if hp < 50.0 and cd.thanks_bad != "" else cd.thanks) + _dlv_words(int(c["vi"]))
 	if _bye_words != words:   # отдали сразу несколько — слова подряд
 		words = _bye_words + ("\n\n" if _bye_words != "" else "") + words
@@ -939,6 +940,10 @@ func _cargo_deliver() -> void:
 		_gain_xp(pay.y)
 	_cargo_fresh()
 	_hero_save()
+
+# зовётся на каждую отданную посылку → 12i2_growth.gd: место от неё меняется
+func _dlv_done(_c: Dictionary) -> void:
+	pass
 
 func _dlv_words(_vi: int) -> String:
 	return ""   # → 12i_shelters.gd: слова, когда сюда донесли впервые
@@ -1021,6 +1026,18 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	super(amount, from_pos, src, blockable)
 	if hurt_flash >= 0.6 and block_vis < 1.0 and not src.is_empty() and not cargo.is_empty():
 		_cargo_harm(_dlv().hit, true)
+
+# подлатать посылку: рецепт «Починить посылку» (12m2_craft.gd). true — было что чинить
+func _cargo_mend(pct: float) -> bool:
+	if cargo.is_empty() or float(cargo["hp"]) >= 99.5:
+		return false
+	cargo["hp"] = minf(100.0, float(cargo["hp"]) + pct)
+	_quest_hud()
+	return true
+
+# целость самой помятой посылки на спине, %; −1 — ничего не несёшь
+func _cargo_worst() -> float:
+	return float(cargo["hp"]) if not cargo.is_empty() else -1.0
 
 # bump — от удара (важна хрупкость), иначе вода, жара, мороз
 func _cargo_harm(pct: float, bump: bool) -> void:

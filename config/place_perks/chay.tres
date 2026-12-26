@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PlacePerkDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/place_perk_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Рецепт: чай тишины"
+text = "Молчун протянул листок. На нём написано, как заваривать тишину."
+kind = 1
+recipe = "chay_tishiny"

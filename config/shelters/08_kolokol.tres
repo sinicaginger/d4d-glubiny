@@ -14,3 +14,4 @@ wall = Color(0.58, 0.55, 0.48, 1)
 roof = Color(0.32, 0.38, 0.4, 1)
 cloth = Color(0.3, 0.5, 0.5, 1)
 mast = 17.0
+perk = "kolokol"
