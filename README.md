@@ -92,6 +92,7 @@ prototypes/              старые прототипы (roguelike, runner, suc
 | `05_items.gd` | оружие (числа — в `config/weapons/*.tres`), броня, реликвии, зелья |
 | `05b_icons.gd` | какая иконка у какой вещи; рисует их `scripts/common/icon_vox.gd` из `models/icons/*.vox`, настройки — `config/icons.tres`. Та же модель в руках и в мире — `scripts/common/icon_body.gd` |
 | `06_inventory.gd` | инвентарь в стиле Minecraft, торговец |
+| `06b_item_card.gd` | окошко вещи под мышью: крутящаяся модель, название, описание; само окошко — `scenes/ui/item_card.tscn`, настройки — `config/icons.tres` |
 | `07_map_gen.gd` | генерация карты, стены и пол (с текстурами биома), бочки, сундуки, факелы, частицы |
 | `07b_voxel_walls.gd` | **разрушаемые стены из вокселей**, обломки с физикой |
 | `07c_prefabs.gd` | **готовые комнаты**: расстановка сцен из `rooms/`, коридоры между проходами, их объекты |
