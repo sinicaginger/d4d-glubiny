@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2"]
+[ext_resource type="Resource" path="res://config/surface_biomes/snow.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+biomes = Array[ExtResource("2")]([ExtResource("3")])
+id = "snezhen"
+title = "Снежень"
+about = "Большой, белый и очень тёплый. Ложится с подветренной стороны и ждёт, пока ты согреешься."
+often = 3.0
+group = Vector2i(1, 2)
+place = 0
+time = 0
+temper = 1
+shy = 10.0
+nerve = 2.2
+walk = 0.8
+run = 5.5
+likes = Array[String](["mushroom", "bilberry"])
+hits = 3
+ring_time = 1.35
+ring_band = 0.16
+help = 7
+help_power = 0.5
+fight = 0.4
+fight_every = 3.0
+element = 2
+form = 7
+size = 1.1
+coat = Color(0.953, 0.969, 0.988, 1)
+stripe = Color(0.784, 0.847, 0.918, 1)
+belly = Color(1.000, 1.000, 1.000, 1)
+accent = Color(0.494, 0.651, 0.878, 1)
+nose = Color(0.235, 0.275, 0.376, 1)
+paws = Color(0.624, 0.706, 0.800, 1)
+glow = Color(0.659, 0.910, 1.000, 1)
+glow_power = 0.9
+rare_coat = Color(1.000, 0.875, 0.910, 1)
+rare_stripe = Color(0.949, 0.706, 0.784, 1)
+rare_accent = Color(0.878, 0.478, 0.612, 1)

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "puhl"
+title = "Пухль"
+about = "Катается по лугу за бабочками. Рядом с ним бежится легче: он всё время зовёт вперёд."
+often = 4.0
+group = Vector2i(1, 3)
+place = 1
+time = 1
+temper = 1
+shy = 9.0
+nerve = 2.4
+walk = 1.1
+run = 5.0
+likes = Array[String](["daisy", "bilberry"])
+hits = 2
+ring_time = 1.5
+ring_band = 0.2
+help = 1
+help_power = 0.3
+fight = 0.15
+fight_every = 2.6
+form = 0
+size = 0.85
+coat = Color(0.965, 0.886, 0.722, 1)
+stripe = Color(0.863, 0.635, 0.361, 1)
+belly = Color(1.000, 0.980, 0.941, 1)
+accent = Color(0.941, 0.553, 0.518, 1)
+nose = Color(0.353, 0.227, 0.227, 1)
+paws = Color(0.788, 0.541, 0.322, 1)
+rare_coat = Color(0.663, 0.784, 1.000, 1)
+rare_stripe = Color(0.427, 0.514, 0.878, 1)
+rare_accent = Color(1.000, 0.851, 0.369, 1)
