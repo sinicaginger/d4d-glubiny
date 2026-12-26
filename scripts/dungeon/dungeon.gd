@@ -237,6 +237,8 @@ func _input(event: InputEvent) -> void:
 	elif k == _key_code(CFG.key_hide_ui):
 		ui_hidden = not ui_hidden
 		get_viewport().set_input_as_handled()
+	elif k == KEY_F3 and Input.is_key_pressed(KEY_SHIFT):
+		GPU_PROBE.start(self)
 	elif k == KEY_F3:
 		_perf_toggle()
 	elif k == KEY_F9 and surface:
@@ -1773,6 +1775,7 @@ func _step_sound(at: Vector3) -> void:
 		_snd.step(at)
 
 # ───── F3: ЗАМЕР СКОРОСТИ ─────
+const GPU_PROBE := preload("res://scripts/common/gpu_probe.gd")   # Shift+F3: что сколько стоит видеокарте
 # Кадры в секунду, время кадра, вызовы отрисовки и что в коде дольше всего (среднее за полсекунды).
 # Если на Mac где-то тормозит — нажми F3 и пришли скриншот: будет видно, что именно виновато.
 # «видеокарта» и «подготовка» — средние за кадр. Встроенный счётчик времени кода сюда не годится: он показывает худший кадр
@@ -1796,6 +1799,9 @@ func _perf_toggle() -> void:
 	_perf_on = not _perf_on
 	_perf.clear()
 	_perf_n = 0
+	_perf_t = 0.0
+	_perf_us = Time.get_ticks_usec()
+	_perf_phys = Engine.get_physics_frames()
 	if _perf_lbl == null:
 		_perf_lbl = Label.new()
 		_perf_lbl.position = Vector2(12, 120)
@@ -1811,9 +1817,31 @@ func _perf_toggle() -> void:
 	_perf_worst = 0.0
 	_perf_lbl.text = "замер…"
 
-func _perf_tick(delta: float) -> void:
+var _perf_us := 0          # когда был прошлый кадр
+var _perf_phys := 0        # шагов физики к началу замера
+var _perf_best := 0.0      # самый быстрый прогон пробы за всю игру, мкс
+
+# Одна и та же маленькая работа: во сколько раз дольше она идёт, чем в лучший момент, во столько раз процессор сейчас медленнее.
+# Большое число — виноват не код игры: процессор занят другой программой, перегрет или бережёт батарею
+func _perf_probe() -> float:
+	var us := INF
+	for k in 3:
+		var t := Time.get_ticks_usec()
+		var x := 0
+		for i in 4000:
+			x = (x * 31 + i) & 65535
+		us = minf(us, float(Time.get_ticks_usec() - t))
+	us = maxf(us, 1.0)
+	_perf_best = us if _perf_best <= 0.0 else minf(_perf_best, us)
+	return us / _perf_best
+
+func _perf_tick(_delta: float) -> void:
 	if not _perf_on:
 		return
+	# по часам: delta движок урезает, когда кадров совсем мало
+	var now := Time.get_ticks_usec()
+	var delta := (now - _perf_us) / 1000000.0
+	_perf_us = now
 	_perf_n += 1
 	_perf_t += delta
 	_perf_worst = maxf(_perf_worst, delta)
@@ -1843,6 +1871,10 @@ func _perf_tick(delta: float) -> void:
 		ms, _perf_worst * 1000.0, gpu, _perf_cpu / _perf_n, code])
 	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
 		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
+	lines.append("%s %d×%d%s   процессор медленнее обычного в %.1f раза   физика %.1f шага на кадр" % [
+		"полный экран" if get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN] else "окно", get_window().size.x, get_window().size.y,
+		"" if get_window().has_focus() else " (не активно)", _perf_probe(), float(Engine.get_physics_frames() - _perf_phys) / _perf_n])
+	_perf_phys = Engine.get_physics_frames()
 	if bool(Gfx.value("steady")):
 		lines.append("держать плавность: " + Gfx.steady_text())
 	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [
