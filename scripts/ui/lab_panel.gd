@@ -2,16 +2,33 @@ extends PanelContainer
 # «Пульт экспериментов» (P в игре). Логика — scripts/dungeon/12d_lab.gd (g — сцена подземелья).
 # Ползунки строятся сами: новое поле в game_config / WeaponDef / EnemyDef появится здесь с подписью из комментария ##.
 
-const FIRST_GROUPS: Array[String] = ["Бой: удар героя, щит, пинок", "Бой: уворот, серия, ошеломление", "Захват цели (Z)", "Бой: попадания и приёмы врагов",
-	"Сложность", "Темп и враги", "Герой", "Движение и падения", "Камера"]
+# вкладки «Боя и героя»: группы game_config. Группа, которой здесь нет, соберётся на вкладке «Остальное»
+const CFG_TABS := [
+	["Бой", ["Бой: удар героя, щит, пинок", "Бой: уворот, серия, ошеломление", "Захват цели (Z)", "Бой: попадания и приёмы врагов", "Сложность", "Темп и враги", "Лечение", "Добыча с врагов", "Смерть"]],
+	["Герой", ["Герой", "Движение и падения", "Красться", "Плавание", "Зонтик", "Сидя: отдых и камера", "Умения и хотбар", "Спутник"]],
+	["Облик", ["Герой: модель и вещи на нём", "Создание героя", "Воксельный вид", "Герой плоскими картинками (опыт)"]],
+	["Камера и экран", ["Камера", "Камера как в Ragnarok Online", "Интерфейс", "Карта и мини-карта", "Главное меню: фон", "Скорость игры (FPS) и чёткость"]],
+	["Подземелья", ["Генератор подземелья", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Генератор пещер (шумы)", "Большая пещера", "Пещеры: темнота и выход", "Разрушаемые стены", "Строительный жезл"]],
+	["Тест", ["Тест: прыжок по уровням и бессмертие"]],
+]
+const REST := "Остальное"
+const ALL := "Всё"
+const LONG_PAGE := 20   # страница длиннее делится на вкладки по своим группам
 
 var g: Node = null
+var sub_open := {}         # какая вкладка открыта внутри длинной страницы: страница → название
+var _cfg_tab: String = CFG_TABS[0][0]
+var _cfg_strip: HFlowContainer
+var _cfg_pick: OptionButton
+var _cfg_find: LineEdit
+var _arena_tab := "Враги"
+var _pick_sub: HFlowContainer   # вкладки внутри «Врага» и «Оружия»
 var _tabs: TabContainer
 var _arena: VBoxContainer
 var _cfg_rows: VBoxContainer
 var _en_rows: VBoxContainer
 var _we_rows: VBoxContainer
-var _group := FIRST_GROUPS[0]
+var _group: String = CFG_TABS[0][1][0]
 var _find := ""
 var _enemy := ""
 var _weapon := ""
@@ -51,6 +68,7 @@ func _ready() -> void:
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_tabs.get_tab_bar().focus_mode = Control.FOCUS_NONE
+	_tabs.add_theme_font_size_override("font_size", Game.ui_px(15))   # чтобы все шесть помещались без стрелок
 	vb.add_child(_tabs)
 	_arena = _page("Арена")
 	_build_cfg_tab()
@@ -102,6 +120,9 @@ func refresh() -> void:
 
 func _count() -> void:
 	var n: int = g._lab_changes().size()
+	for st: HFlowContainer in [_cfg_strip, _pick_sub]:
+		if is_instance_valid(st):
+			_strip_mark(st)
 	_save_btn.text = "Записать в файлы (%d)" % n
 	_save_btn.disabled = n == 0
 	_back_btn.disabled = n == 0
@@ -110,6 +131,27 @@ func _count() -> void:
 func _build_arena() -> void:
 	_wipe(_arena)
 	var c: Dictionary = g.lab_cfg
+	var st := _strip(["Враги", "Оружие", "Мир и герой"], func(n: String) -> void:
+		_arena_tab = n
+		_build_arena())
+	_strip_mark(st, _arena_tab)
+	_arena.add_child(st)
+	match _arena_tab:
+		"Враги": _arena_mobs(c)
+		"Оружие": _arena_weapon(c)
+		_: _arena_hero()
+	_arena.add_child(HSeparator.new())
+	var h2 := HBoxContainer.new()
+	_arena.add_child(h2)
+	var go := _button("В бой! (в игре — %s)" % Game.cfg.lab_repeat_key, func() -> void:
+		g._lab_state_save()
+		g._set_scr("play")
+		g._lab_fight())
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h2.add_child(go)
+	h2.add_child(_button("Убрать всех рядом", func() -> void: g._lab_clear(true)))
+
+func _arena_mobs(c: Dictionary) -> void:
 	_arena.add_child(_label("Кого поставить", 18))
 	var ids: Array = Game.enemy_defs.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool: return Game.enemy_defs[a].title < Game.enemy_defs[b].title)
@@ -135,16 +177,8 @@ func _build_arena() -> void:
 	_arena.add_child(_check("Убирать чужих врагов рядом", c["clear"], func(on: bool) -> void: c["clear"] = on))
 	_arena.add_child(_check("Лечить меня перед боем", c["heal"], func(on: bool) -> void: c["heal"] = on))
 	_arena.add_child(_check("Показывать замеры боя", c["meter"], func(on: bool) -> void: c["meter"] = on))
-	var h2 := HBoxContainer.new()
-	_arena.add_child(h2)
-	var go := _button("В бой! (в игре — %s)" % Game.cfg.lab_repeat_key, func() -> void:
-		g._lab_state_save()
-		g._set_scr("play")
-		g._lab_fight())
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h2.add_child(go)
-	h2.add_child(_button("Убрать всех рядом", func() -> void: g._lab_clear(true)))
-	_arena.add_child(HSeparator.new())
+
+func _arena_weapon(c: Dictionary) -> void:
 	_arena.add_child(_label("Оружие на пробу", 18))
 	var h3 := HBoxContainer.new()
 	_arena.add_child(h3)
@@ -169,7 +203,8 @@ func _build_arena() -> void:
 	_arena.add_child(h4)
 	h4.add_child(_button("Взять в руку", func() -> void: g._lab_weapon()))
 	h4.add_child(_button("Вернуть своё", func() -> void: g._lab_weapon_back()))
-	_arena.add_child(HSeparator.new())
+
+func _arena_hero() -> void:
 	_arena.add_child(_label("Мир и герой (только на этот запуск)", 18))
 	var sp := HSlider.new()
 	sp.min_value = 0.1
@@ -210,6 +245,13 @@ func _build_arena() -> void:
 
 func _build_cfg_tab() -> void:
 	var page := _plain_page("Бой и герой")
+	var names: Array = CFG_TABS.map(func(t: Array) -> String: return t[0])
+	if not _cfg_groups(REST).is_empty():
+		names.append(REST)
+	_cfg_strip = _strip(names, _cfg_go, func(n: String) -> bool:
+		var gs := _cfg_groups(n)
+		return g._lab_list(g.LAB_GC).any(func(p: Dictionary) -> bool: return gs.has(p["group"]) and g._lab_is_changed(g.LAB_GC, p["name"])))
+	page.add_child(_cfg_strip)
 	var h := HBoxContainer.new()
 	page.add_child(h)
 	var o := OptionButton.new()
@@ -217,26 +259,50 @@ func _build_cfg_tab() -> void:
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	o.clip_text = true
 	o.fit_to_longest_item = false
-	var groups: Array[String] = FIRST_GROUPS.duplicate()
-	for p: Dictionary in g._lab_list(g.LAB_GC):
-		if not groups.has(p["group"]) and p["group"] != "Пульт экспериментов":
-			groups.append(p["group"])
-	for t in groups:
-		o.add_item(t)
 	o.item_selected.connect(func(i: int) -> void:
-		_group = groups[i]
-		_fill_cfg())
+		_group = o.get_item_text(i)
+		_fill_cfg()
+		_to_top(_cfg_rows))
+	_cfg_pick = o
 	h.add_child(o)
 	var f := LineEdit.new()
 	f.placeholder_text = "поиск: уворот, щит…"
 	f.custom_minimum_size.x = 170
+	f.clear_button_enabled = true
 	f.text_changed.connect(func(t: String) -> void:
 		_find = t.strip_edges().to_lower()
 		_fill_cfg())
 	h.add_child(f)
+	_cfg_find = f
 	_cfg_rows = _scroll(page)
 
+# группы вкладки, какие есть в game_config
+func _cfg_groups(tab: String) -> Array:
+	var have: Array = []
+	for p: Dictionary in g._lab_list(g.LAB_GC):
+		if not have.has(p["group"]) and p["group"] != "Пульт экспериментов":
+			have.append(p["group"])
+	for t: Array in CFG_TABS:
+		if t[0] == tab:
+			return (t[1] as Array).filter(func(x: String) -> bool: return have.has(x))
+		have = have.filter(func(x: String) -> bool: return not (t[1] as Array).has(x))
+	return have
+
+func _cfg_go(tab: String) -> void:
+	_cfg_tab = tab
+	_group = _cfg_groups(tab)[0]
+	_find = ""
+	_cfg_find.text = ""
+	_fill_cfg()
+	_to_top(_cfg_rows)
+
 func _fill_cfg() -> void:
+	_cfg_pick.clear()
+	for t: String in _cfg_groups(_cfg_tab):
+		_cfg_pick.add_item(t)
+		if t == _group:
+			_cfg_pick.selected = _cfg_pick.item_count - 1
+	_strip_mark(_cfg_strip, _cfg_tab if _find == "" else "")
 	_fill(_cfg_rows, g.LAB_GC, _group, _find)
 
 func _build_pick_tab(title: String, enemy: bool) -> void:
@@ -322,7 +388,23 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 	_wipe(box)
 	var grp := ""
 	var n := 0
-	for p: Dictionary in g._lab_list(path):
+	var list: Array = g._lab_list(path)
+	if group == "" and find == "":
+		list = list.filter(func(p: Dictionary) -> bool: return not g._lab_temp(p["name"]) and String(p["name"]) != "id")
+		var subs := _sub_tabs(path.get_base_dir(), list)
+		if not subs.is_empty():
+			for p: Dictionary in subs["first"]:
+				box.add_child(_prop_row(path, p))
+			_pick_sub = _strip(subs["names"], func(nm: String) -> void:
+				sub_open[subs["key"]] = nm
+				_fill(box, path, group, find)
+				_to_top(box), func(nm: String) -> bool:
+					return (subs["tabs"] as Dictionary).get(nm, []).any(func(p: Dictionary) -> bool: return g._lab_is_changed(path, p["name"])))
+			_strip_mark(_pick_sub, subs["cur"])
+			box.add_child(_pick_sub)
+			list = subs["list"]
+			grp = subs["cur"]
+	for p: Dictionary in list:
 		if g._lab_temp(p["name"]) or String(p["name"]) == "id":
 			continue
 		if find != "":
@@ -470,6 +552,72 @@ func _slider(p: Dictionary, v: float, put: Callable) -> Control:
 		s.set_value_no_signal(x)
 		put.call(int(x) if isint else x))
 	return h
+
+# ───── полоски вкладок ─────
+
+# вкладки в несколько строк. press(название) — нажали, hot(название) — внутри есть незаписанная правка: вкладка желтеет
+func _strip(names: Array, press: Callable, hot := Callable()) -> HFlowContainer:
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 4)
+	f.add_theme_constant_override("v_separation", 4)
+	for n: String in names:
+		var b := _button(n, func() -> void: press.call(n))
+		b.toggle_mode = true
+		for st: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var box := StyleBoxFlat.new()
+			box.bg_color = Color(1, 1, 1, {"normal": 0.08, "hover": 0.18}.get(st, 0.34))
+			box.set_corner_radius_all(7)
+			box.content_margin_left = 9
+			box.content_margin_right = 9
+			box.content_margin_top = 2
+			box.content_margin_bottom = 2
+			b.add_theme_stylebox_override(st, box)
+		f.add_child(b)
+	f.set_meta("hot", hot)
+	return f
+
+# отметить открытую вкладку (без cur — оставить как есть) и вкладки с незаписанным
+func _strip_mark(f: HFlowContainer, cur: Variant = null) -> void:
+	if cur != null:
+		f.set_meta("cur", cur)
+	var hot: Callable = f.get_meta("hot")
+	for b: Button in f.get_children():
+		b.set_pressed_no_signal(b.text == f.get_meta("cur", ""))
+		b.modulate = Color(1.0, 0.85, 0.45) if hot.is_valid() and hot.call(b.text) else Color.WHITE
+
+# делит поля длинной страницы на вкладки по группам. Пусто — страница короткая, делить незачем.
+# first — пара главных галочек, видны на любой вкладке; list — поля открытой вкладки
+func _sub_tabs(key: String, list: Array, extra: Array = []) -> Dictionary:
+	if list.size() <= LONG_PAGE:
+		return {}
+	var tabs := {}
+	var top := String(list[0]["group"]).get_slice(" → ", 0)
+	var one := list.all(func(p: Dictionary) -> bool: return String(p["group"]).get_slice(" → ", 0) == top)
+	for p: Dictionary in list:
+		var parts := String(p["group"]).split(" → ")
+		var n := parts[0]
+		if one:   # вся страница — одна группа: делим по подгруппам
+			n = parts[1] if parts.size() > 1 else "Основное"
+		if not tabs.has(n):
+			tabs[n] = []
+		tabs[n].append(p)
+	var first: Array = []
+	if tabs.has("Основное") and (tabs["Основное"] as Array).size() <= 3:
+		first = tabs["Основное"]
+		tabs.erase("Основное")
+	if tabs.size() + extra.size() < 2:
+		return {}
+	var names: Array = extra + tabs.keys() + [ALL]
+	var cur: String = sub_open.get(key, names[0])
+	if not names.has(cur):
+		cur = names[0]
+	var all: Array = []
+	for n: String in tabs:
+		all.append_array(tabs[n])
+	return {"key": key, "names": names, "tabs": tabs, "cur": cur, "first": first, "list": all if cur == ALL else tabs.get(cur, [])}
+
+func _to_top(box: Control) -> void:
+	(box.get_parent() as ScrollContainer).scroll_vertical = 0
 
 # ───── мелочи ─────
 
