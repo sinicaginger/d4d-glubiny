@@ -5,7 +5,7 @@ render_mode cull_back, diffuse_burley;
 uniform float life : hint_range(0.0, 1.0) = 0.0;
 uniform float glow : hint_range(0.0, 3.0) = 0.0;
 uniform float moss : hint_range(0.0, 1.0) = 0.35;
-uniform vec3 stone : source_color = vec3(0.62, 0.61, 0.57);
+uniform vec3 stone : source_color = vec3(0.76, 0.75, 0.71);
 uniform vec3 moss_color : source_color = vec3(0.27, 0.33, 0.15);
 uniform vec3 robe : source_color = vec3(0.93, 0.92, 0.9);
 uniform vec3 skin : source_color = vec3(0.93, 0.74, 0.62);
@@ -43,8 +43,8 @@ void fragment() {
 	ALBEDO *= d;
 	ROUGHNESS = mix(0.92, 0.62, life);
 	SPECULAR = 0.35 * d;
-	AO = mix(0.35, 1.0, ao);
-	AO_LIGHT_AFFECT = 0.45;
+	AO = mix(0.55, 1.0, ao);
+	AO_LIGHT_AFFECT = 0.35;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
 	EMISSION = life * glow * (aura * rim * 0.55 + c * 0.05) * ao * d;
 }

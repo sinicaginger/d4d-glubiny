@@ -31,7 +31,7 @@ extends Resource
 @export var title := "Статуя ангела"                          ## как называется на карте
 @export_range(1.5, 8.0, 0.1) var height := 3.4                ## рост ангела вместе с крыльями, м
 @export_range(0.0, 2.0, 0.05) var base := 0.6                 ## высота камня, на котором он стоит, м
-@export var stone := Color(0.62, 0.61, 0.57)                  ## цвет камня
+@export var stone := Color(0.76, 0.75, 0.71)                  ## цвет камня
 @export_range(0.0, 1.0, 0.05) var moss := 0.35                ## сколько на нём мха
 
 # Своя музыка сна — файлом sounds/music/angel.ogg (или .mp3)

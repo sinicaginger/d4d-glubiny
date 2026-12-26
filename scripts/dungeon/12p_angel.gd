@@ -3,7 +3,7 @@ extends "res://scripts/dungeon/12p_wake.gd"
 # После гибели герой очнётся у неё, пока не поспал в палатке или в приюте: дальше решают они (12b3_night.gd, 12i_shelters.gd).
 
 const ANGEL_AT: Array[float] = [-0.62, 0.62, -0.95, 0.95, -1.3, 1.3, PI]   # где стоит относительно взгляда героя, рад
-const ANGEL_FAR := 4.0      # от героя, м
+const ANGEL_FAR := 4.6      # от героя, м
 
 var _angel_at := Vector3.INF
 var _angel_wake := false    # сейчас возрождаемся
@@ -21,8 +21,8 @@ func _surf_wild_cell() -> Vector2i:
 		if not _angel_fits(q, c):
 			continue
 		_angel_at = a + Vector3(v.x, 0, v.y)
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):   # рядом не растут деревья и не ложатся камни
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):   # рядом не растут деревья и не ложатся камни
 				if not surf_props.has(q + Vector2i(dx, dy)):
 					surf_props[q + Vector2i(dx, dy)] = "start"
 		surf_props[q] = "angel"
@@ -90,7 +90,7 @@ func _angel_block(size: Vector3) -> ArrayMesh:
 		var z := h.z - lv.y
 		rings.append([Vector3(-x, lv.x, z), Vector3(x, lv.x, z), Vector3(x, lv.x, -z), Vector3(-x, lv.x, -z)])
 	var quad := func(q: Array, ao: Array) -> void:
-		var n := ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).normalized()
+		var n: Vector3 = ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).normalized()
 		for i: int in [0, 2, 1, 0, 3, 2]:
 			st.set_normal(n)
 			st.set_color(Color(ao[i], 0.0, 0.0))
