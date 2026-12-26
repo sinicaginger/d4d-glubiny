@@ -129,6 +129,8 @@ func _dry_build(r: Rect2i, bold: bool) -> AStarGrid2D:
 	var bad: Array = []   # [клетка, радиус, во сколько раз дороже идти]
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
+			if rec.has("glade"):   # через населённую поляну дорога идёт прямо (12n_glades.gd)
+				continue
 			if not (rec["m"] as Array).is_empty() or rec.has("on"):
 				bad.append([_cell_of(rec["at"]), 7, 3.0] if not rec.has("guard") else [_cell_of(rec["at"]), 14, 40.0])
 	for m: Dictionary in _dry_held():
@@ -204,7 +206,7 @@ func _dry_hush(way: Array[Vector2i], r: float) -> void:
 		return
 	for q: Vector2i in _packs:
 		for rec: Dictionary in _packs[q]:
-			if rec.has("guard"):   # эти ждут именно тебя
+			if rec.has("guard") or (rec.has("glade") and not bool(call("_glade_calm"))):   # эти ждут именно тебя
 				continue
 			var p := Vector2((rec["at"] as Vector3).x, (rec["at"] as Vector3).z)
 			for i in range(0, way.size(), 3):

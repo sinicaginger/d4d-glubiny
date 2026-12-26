@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Жучий луг"
+from_level = 5
+mobs = Array[String](["beetle", "spider", "beetle", "bat"])
+boss = "beetle"
+boss_title = "Старый Рогач"
+boss_scale = 2.8
+boss_hp = 8.0
+boss_dmg = 1.5

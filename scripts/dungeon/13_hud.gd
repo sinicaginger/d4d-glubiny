@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m2_craft.gd"
+extends "res://scripts/dungeon/12n_glades.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -161,7 +161,7 @@ func _place_near(pc: Vector2i) -> String:
 
 func _place_title(mk: Dictionary) -> String:
 	match String(mk["kind"]):
-		"cave":
+		"cave", "glade":
 			return _map_mark_name(mk).get_slice(" · ", 0)
 		"captured":
 			var cp: Dictionary = mk["captured"]
@@ -777,7 +777,7 @@ const MAP_ICONS := {
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
 	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
-	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)],
+	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)], "glade": ["Поляна монстров", Color(1.0, 0.5, 0.35)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
 	"moto_shed": ["Сарай у старой заправки", Color(0.8, 0.55, 0.38)], "moto_part": ["Деталь мотоцикла", Color(1.0, 0.72, 0.35)], "car_park": ["Чужая машина", Color(0.75, 1.0, 0.45)],
 	"post": ["Почта: грузы", Color(0.5, 0.85, 1.0)], "cargo": ["Груз", Color(1.0, 0.8, 0.35)],
@@ -816,6 +816,15 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
 			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"glade":   # морда с рогами
+			for w: float in [1.25, 1.0]:
+				var gc := ol if w > 1.0 else col
+				for sx: float in [-1.0, 1.0]:
+					overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(sx * r * 0.15, -r * 0.35) * w, p + Vector2(sx * r * 0.95, -r * 1.3) * w, p + Vector2(sx * r * 0.85, r * 0.1) * w]), gc)
+				overlay.draw_circle(p + Vector2(0, r * 0.2), r * 0.85 * w, gc)
+			for sx: float in [-1.0, 1.0]:
+				overlay.draw_circle(p + Vector2(sx * r * 0.35, r * 0.1), maxf(1.0, r * 0.2), ol)
 			return
 		"post":   # конверт
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.2, r * 0.9), Vector2(r * 2.4, r * 1.8)), ol)
@@ -987,6 +996,9 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return "Башня колдуна"
 		"birds":
 			return "Поляна топотунов"
+		"glade":
+			var gd: Dictionary = mk["glade"]
+			return "%s · ур. %d" % [(gd["def"] as GladeDef).title, int(gd["lvl"])]
 		"oil":
 			var ol: Dictionary = mk["oil"]
 			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title
