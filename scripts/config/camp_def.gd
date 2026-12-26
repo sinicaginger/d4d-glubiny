@@ -38,6 +38,13 @@ extends Resource
 @export_range(0.5, 6.0, 0.1) var fire_light := 2.4            ## яркость костра (× torch_energy из world.tres)
 @export_range(0.0, 10.0, 0.5) var torch_safe := 2.5          ## то же у воткнутого факела
 
+@export_group("Костёр и факел: убрать")
+## Свой костёр складывается той же клавишей, что и ставится (key_fire), если стоишь рядом. Воткнутый факел забирают на E
+@export var fire_fold := true                                ## костёр можно сложить
+@export_range(0.0, 1.0, 0.25) var fire_back := 1.0           ## какая доля факелов возвращается (1 — все; сколько стоит костёр — campfire_cost в world.tres)
+@export var torch_take := true                               ## поставленный факел можно забрать
+@export_range(1.0, 5.0, 0.1) var take_reach := 2.6           ## с какого расстояния, м
+
 @export_group("Костёр: отдых и отвар")
 ## E у костра — присесть; E ещё раз — заварить отвар, если в сумке есть из чего
 @export_range(0.0, 0.2, 0.005) var fire_heal := 0.03         ## сидя у огня: доля здоровья в секунду

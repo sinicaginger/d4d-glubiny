@@ -2032,6 +2032,7 @@ func _world_tick(delta: float) -> void:
 var day_time := 0.3            # 0 — полночь, 0.25 — рассвет, 0.5 — полдень, 0.75 — закат
 var torches := 8
 var placed_lights: Array = []  # поставленные на надмире факелы и костры: [вид, x, y, z]
+var _own_lights: Array = []    # они же и огни в пещере, как стоят на сцене: {kind, pos, node}; убирает 12m3_take_light.gd
 @onready var tavern_title := _wdef().inn_name
 var _dn_env: Environment
 var _dn_base := {}
@@ -2377,8 +2378,13 @@ func _sun_place(delta: float) -> void:
 	_sun_elev = lerpf(_sun_elev, _sun_elev_t, minf(1.0, delta * 2.0))
 	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z)
 
-func _light_node(kind: String, p: Vector3, smokes := true) -> void:
+# own — поставил герой: можно забрать
+func _light_node(kind: String, p: Vector3, smokes := true, own := false) -> void:
 	var wd := _wdef()
+	var root := Node3D.new()
+	world_root.add_child(root)
+	if own:
+		_own_lights.append({"kind": kind, "pos": p, "node": root})
 	_vox_begin()
 	if kind == "torch":
 		_vox_box(p + Vector3(-0.06, -0.2, -0.06), p + Vector3(0.06, 1.3, 0.06), Color(0.35, 0.24, 0.14))
@@ -2391,7 +2397,7 @@ func _light_node(kind: String, p: Vector3, smokes := true) -> void:
 		_rl_as("-")
 		_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
 		_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
-	_vox_flush()
+	_vox_flush(root)
 	var l := OmniLight3D.new()
 	l.light_color = wd.torch_color
 	l.light_energy = wd.torch_energy * (1.0 if kind == "torch" else _camp().fire_light)
@@ -2399,9 +2405,9 @@ func _light_node(kind: String, p: Vector3, smokes := true) -> void:
 	l.position = p + Vector3(0, 1.5, 0)
 	if kind == "fire":
 		l.omni_attenuation = 0.7   # ровный круг света: видно, докуда ночные твари не подходят
-	world_root.add_child(l)
+	root.add_child(l)
 	if kind == "fire":
-		_fire_add(p, l, true, smokes)
+		_fire_add(p, l, true, smokes, root)
 		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})
 
 # факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
@@ -2422,14 +2428,14 @@ func _place_light(kind: String) -> void:
 		return
 	var p: Vector3 = hit["position"]
 	torches -= cost
-	_light_node(kind, p)
+	_light_node(kind, p, true, true)
 	if _surf_on:
 		placed_lights.append([kind, p.x, p.y, p.z])
 	_log("Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
 
 func _respawn_lights() -> void:
 	for pl: Array in placed_lights:
-		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])))
+		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])), true, true)
 
 # ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
 var _needs_t := 0.0
