@@ -324,6 +324,10 @@ func new_world(name: String, opts: Dictionary) -> String:
 		opts["seed"] = randi() % 999999 + 1
 	if not opts.has("field"):
 		opts["field"] = _roll_field(int(opts["seed"]))
+	if not opts.has("crater"):
+		opts["crater"] = _start_crater()
+	if not opts.has("mill"):
+		opts["mill"] = _start_mill()
 	if not opts.has("biome_start"):
 		opts["biome_start"] = _biome_start()
 	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
@@ -341,6 +345,16 @@ func _biome_start() -> Dictionary:
 		if b != null and b.from_start > 0.0:
 			out[b.id] = b.from_start
 	return out
+
+# долина или возвышение вокруг места старта (0 — обычная земля). Записывается в мир навсегда
+func _start_crater() -> bool:
+	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
+	return wd != null and wd.start_crater
+
+# мельница с рожью и овечками у места старта. Записывается в мир навсегда
+func _start_mill() -> bool:
+	var d := load("res://config/mill.tres") as MillDef if ResourceLoader.exists("res://config/mill.tres") else null
+	return d != null and d.enabled
 
 # большое поле у старта: выпало ли оно миру с этим сидом, радиус в метрах (0 — нет). Записывается в мир навсегда
 func _roll_field(sd: int) -> float:
@@ -627,6 +641,8 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	# мир без записанного размера создан, когда размер был один — 320; иначе новый размер в world.tres переделал бы его
 	wd.size_cells = int(o.get("size", 320))
 	wd.start_field_r = float(o.get("field", 0.0))   # миры, созданные до этой настройки, остаются как были
+	wd.crater_now = bool(o.get("crater", false))
+	wd.mill_now = bool(o.get("mill", false))
 	wd.biome_start = o.get("biome_start", {})       # и пустыня в них лежит там же, где лежала
 	if o.has("mob_density"):
 		wd.mob_density = float(o["mob_density"])

@@ -24,6 +24,7 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	peaks = []
 	glade_k = PackedByteArray()
 	link_way = {}
+	valley = Vector3.ZERO
 	if not _fable_on():
 		return rock
 	_fable_pick(rock)
@@ -120,7 +121,18 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 		out_r.append_array(part[1])
 		glade_k.append_array(part[2])
 	floor_h = out_h
-	return out_r
+	return _valley_shape(out_r)
+
+func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
+	return rock       # → 07f6b_valley.gd
+
+# место долины у старта: ставит valley → 07f6b_valley.gd
+func _valley_pick(_look: Callable) -> void:
+	pass
+
+# от подножия новой горы до долины слишком близко?
+func _valley_near(_c: Vector2, _r: float) -> bool:
+	return false
 
 func _fable_noise(sd: int, freq: float, octaves: int) -> FastNoiseLite:
 	var fn := FastNoiseLite.new()
@@ -181,7 +193,8 @@ func _fable_pick(rock: PackedFloat32Array) -> void:
 	_glade_y = PackedFloat32Array()
 	_peak_h = PackedFloat32Array()
 	var clear := (float(wd.village_radius) + 14.0)
-	if wd.start_field_r > 0.0 and hill_r <= 0.0:
+	_valley_pick(look)
+	if valley.z <= 0.0 and wd.start_field_r > 0.0 and hill_r <= 0.0:
 		_start_field(look, fits)
 	var want := _fable_n(wd.glades)
 	for n in want:
@@ -215,7 +228,7 @@ func _fable_pick(rock: PackedFloat32Array) -> void:
 			var r := wd.peak_size / CELL * k
 			var near := n < 4   # первые горы видны от деревни
 			var c: Vector2 = spot.call(r, hr + r, hr + r + 110.0) if near else spot.call(r, 0.0, 0.0)
-			if not fits.call(c, r) or c.distance_to(vc) < hr + r:
+			if not fits.call(c, r) or c.distance_to(vc) < hr + r or _valley_near(c, r):
 				continue
 			if glades.any(func(g: Vector3) -> bool: return c.distance_to(Vector2(g.x, g.y)) < g.z + r * 1.05):
 				continue
@@ -270,7 +283,7 @@ func _fable_bare(c: Vector2i) -> bool:
 	if peaks.is_empty() and glades.is_empty():
 		return false
 	var wd := _wdef()
-	if wd.peak_snow > 0.0 and _fh(c) > wd.peak_snow - 4.0:
+	if wd.peak_snow > 0.0 and _fh(c) > maxf(wd.peak_snow, float(call("_valley_over")) + 25.0) - 4.0:
 		return true
 	var k := _meadow_at(c)
 	return k > 0.0 and float(absi(hash(c)) % 1000) * 0.001 < k * (1.0 - wd.glade_trees)

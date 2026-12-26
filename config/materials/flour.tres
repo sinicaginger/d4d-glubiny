@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "flour"
+title = "Ржаная мука"
+description = "Мешочек свежей муки, ещё тёплой от жёрнова."
+icon_name = "orb"
+tint = Color(0.96, 0.92, 0.84, 1)
+stack = 40
+value = 5
+newer = true
+where_text = "мельница мелет её из ржи"
+quests = false
