@@ -496,6 +496,7 @@ func delete_world(slot: String) -> void:
 	if slot == world_slot:
 		leave_world()
 	DirAccess.remove_absolute(_world_path(slot))
+	WorldCache.forget(slot)
 
 ## поменять настройку текущего мира в его файле. Пишется отдельно от героя: в тестовом режиме герой не сохраняется, а мир — должен
 func set_world_opt(key: String, v: Variant) -> void:

@@ -208,6 +208,12 @@ func _path_spot(d: CapturedDef, want: float, prev: float, spots: Array, rng: Ran
 			var sc := rough + absf(r - want) / tp.spread
 			if off < INF and _wdef().captured_by_highway:   # вышку видно с дороги — или, наоборот, до неё надо идти
 				sc += (1.0 - d.away) * clampf((off - 32.0) * 0.4, 0.0, 6.0) - d.away * clampf(off * 0.06, 0.0, 9.0)
+			# дорогу до места считать долго: если и с лучшей из возможных оно не лучше найденного — не считаем
+			if sc - 4.5 - maxf(0.0, d.high) * 12.0 >= bd:
+				found += 1
+				if found >= 40:
+					break
+				continue
 			if spots.is_empty() and _path_in_view(c, d.tower_height):   # первую вышку прячем за холмом, если он есть
 				sc += 6.0
 			sc -= minf(3.0, float(int(_way_trial(village_cell, c)["n"]))) * (1.5 if spots.is_empty() else 0.4)   # по дороге есть что одолеть
