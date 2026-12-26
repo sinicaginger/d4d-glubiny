@@ -255,7 +255,17 @@ func _cr_births_tick() -> void:
 
 # ───── КАЖДЫЙ КАДР ─────
 
+# Герой, машина и камера сдвигаются по тактам физики (60 в секунду), а кадров бывает меньше или неровно: за один кадр то один такт,
+# то два. Пока герой движется, существа шагают на столько же тактов, иначе рядом с ним они дрожали бы; стоит — по времени кадра
+var _cr_dt := 0.0
+var _cr_pf := 0
+
 func _car_frame(delta: float) -> void:
+	var pf := Engine.get_physics_frames()
+	_cr_dt = minf(0.12, float(pf - _cr_pf) / float(Engine.physics_ticks_per_second) * Engine.time_scale)
+	_cr_pf = pf
+	if player == null or not driving and player.velocity.length_squared() < 0.25:
+		_cr_dt = delta
 	super(delta)
 	if Game.nature_only() or player == null or not is_instance_valid(world_root):
 		return
@@ -266,11 +276,11 @@ func _car_frame(delta: float) -> void:
 	if surface and world_on and _crd().enabled:
 		_cr_root_make()
 		if _live():
-			_cr_tick(delta)
+			_cr_tick(_cr_dt)
 	elif _crd().enabled and not cr_meet.is_empty() and is_instance_valid(_cr_root):
 		if _live():            # в пещере: знакомство с ослабевшим врагом
-			_cr_live(cr_meet["c"], player.global_position, 0.0, delta)
-			_cr_meet_tick(delta)
+			_cr_live(cr_meet["c"], player.global_position, 0.0, _cr_dt)
+			_cr_meet_tick(_cr_dt)
 	elif is_instance_valid(_cr_root):
 		_cr_root.queue_free()
 		_cr_root = null

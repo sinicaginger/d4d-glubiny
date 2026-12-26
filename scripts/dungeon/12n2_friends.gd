@@ -8,6 +8,7 @@ const FR_FIND := ["plant", "chest", "find", "cargo", "parcel"]
 
 var _fr: Array = []             # {id, def, node, rare, cd, foe, fight_t, walked, find_t, find, light, pet_t}
 var _fr_root: Node3D
+var _fr_yaw := 0.0             # куда идёт герой, плавно: по нему места рядом. Не взгляд: иначе от каждого движения мыши они бегали бы вокруг
 var _fr_stam := -1.0
 var _fr_last := Vector3.ZERO
 var _fr_walk := 0.0
@@ -136,7 +137,12 @@ func _fr_root_make() -> void:
 # где им идти: по бокам и чуть сзади
 func _fr_spot(i: int) -> Vector3:
 	var a: float = [2.5, -2.5, 3.0, -3.0][i % 4]
-	return player.global_position + _look_flat().rotated(Vector3.UP, a) * (1.7 + 0.5 * float(i / 2))
+	return player.global_position + Vector3(-sin(_fr_yaw), 0, -cos(_fr_yaw)).rotated(Vector3.UP, a) * (1.7 + 0.5 * float(i / 2) + (1.6 if driving else (0.6 if riding else 0.0)))
+
+# скорость того, за кем бегут
+func _fr_pace() -> Vector3:
+	var v: Vector3 = car.linear_velocity if driving and is_instance_valid(car) else player.velocity
+	return Vector3(v.x, 0, v.z)
 
 func _fr_floor(p: Vector3) -> Vector3:
 	return _bird_ground(p) if surface and not _sw_on(p) else _ground(p)
@@ -149,27 +155,53 @@ func _car_frame(delta: float) -> void:
 	super(delta)
 	if Game.menu_bg or player == null or not is_instance_valid(world_root) or not world_on or scr == "create":
 		return
-	_fr_tick(delta)
+	_fr_tick(_cr_dt)
 
 func _fr_tick(delta: float) -> void:
 	_fr_root_make()
+	var pace := _fr_pace()
+	if pace.length() > 0.5:
+		_fr_yaw = lerp_angle(_fr_yaw, atan2(-pace.x, -pace.z), 1.0 - exp(-3.5 * delta))
 	var d := _crd()
-	var want: Array = cr_team.slice(0, d.team) if d.enabled and not driving and not riding else []
+	var want: Array = cr_team.slice(0, d.team) if d.enabled and (d.ride or not driving and not riding) else []
 	for i in range(_fr.size() - 1, -1, -1):
-		if not want.has(_fr[i]["id"]):   # в машине и на птице едут в рюкзаке
+		if not want.has(_fr[i]["id"]):   # отпустили, или ride выключен и герой за рулём
 			(_fr[i]["node"] as Node3D).queue_free()
 			_fr.remove_at(i)
 	for i in want.size():
 		if not _fr.any(func(f: Dictionary) -> bool: return f["id"] == want[i]) and _cr_def(want[i]) != null:
 			var p := _fr_spot(i)
 			_fr_add(want[i], _fr_floor(p if _fr_can(p) else player.global_position))
+			_fr[-1]["new"] = true
 	if not _live() or _fr.is_empty():
 		_fr_stam = stamina
 		_fr_last = player.global_position
+		if _fr_board() and not _fr.is_empty():
+			_fr_ride(0.0)
 		return
-	_fr_body(delta)
+	if _fr_board():
+		_fr_stam = -1.0      # за рулём силы и метры вместе не считаем
+		_fr_last = player.global_position
+		_fr_body(delta)
+		_fr_ride(delta)
+	else:
+		_fr_body(delta)
 	for i in _fr.size():
-		_fr_live(_fr[i], i, delta)
+		if _fr[i].has("sit") and _fr_board():
+			continue
+		_fr[i].erase("new")
+		if not _fr_leave(_fr[i], i, delta):
+			_fr_live(_fr[i], i, delta)
+
+# → 12n2b_friends_ride.gd
+func _fr_board() -> bool:
+	return false
+
+func _fr_ride(_delta: float) -> void:
+	pass
+
+func _fr_leave(_f: Dictionary, _i: int, _delta: float) -> bool:
+	return false
 
 # помощь, которая не зависит от того, где кто стоит
 func _fr_body(delta: float) -> void:
@@ -197,41 +229,54 @@ func _fr_body(delta: float) -> void:
 func _cargo_weight() -> float:
 	return super() * (1.0 - minf(0.9, _fr_help(4)))
 
-func _fr_live(f: Dictionary, i: int, delta: float) -> void:
+# голос, свет и отсчёты: и пешком, и в дороге
+func _fr_always(f: Dictionary, delta: float) -> void:
 	var lk: CreatureLook = f["node"]
 	var d: CreatureDef = f["def"]
-	var pp := player.global_position
 	f["cd"] = float(f["cd"]) - delta
 	f["pet_t"] = float(f["pet_t"]) - delta
 	f["cry"] = float(f["cry"]) - delta
 	if float(f["cry"]) < 0.0:
 		f["cry"] = randf_range(18.0, 40.0)
-		_cr_cry(d, lk.position, -12.0)
+		_cr_cry(d, lk.global_position, -12.0)
 	if f["light"] != null:
 		var l: OmniLight3D = f["light"]
 		l.light_energy = (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
 		l.omni_range = 9.0 + 6.0 * d.help_power * _cr_k(f["id"])
+
+func _fr_live(f: Dictionary, i: int, delta: float) -> void:
+	var lk: CreatureLook = f["node"]
+	var d: CreatureDef = f["def"]
+	var pp := player.global_position
+	_fr_always(f, delta)
 	lk.eat = 0.0
-	if _crd().fight and d.fight > 0.0 and _fr_fight(f, delta):
+	var pv := _fr_pace()
+	if _crd().fight and d.fight > 0.0 and pv.length() < 12.0 and _fr_fight(f, delta):
 		return
-	if d.help == 5 and _crd().help and _fr_seek(f, delta):
+	if d.help == 5 and _crd().help and pv.length() < 12.0 and _fr_seek(f, delta):
 		return
-	# просто рядом
+	# просто рядом: бежит с той же скоростью, что и герой, и понемногу подтягивается к своему месту
 	var goal := _fr_spot(i)
 	var v := Vector3(goal.x - lk.position.x, 0, goal.z - lk.position.z)
 	var far := v.length()
-	var away := Vector2(pp.x - lk.position.x, pp.z - lk.position.z).length()
-	if away > 22.0 or absf(pp.y - 0.9 - lk.position.y) > 7.0 and player.is_on_floor() or float(f["stuck"]) > 1.5:
+	var fast := driving or riding
+	var feet := pp.y - (0.7 if driving else 0.9)
+	if far > 60.0 or absf(feet - lk.position.y) > 7.0 and (player.is_on_floor() or driving) or float(f["stuck"]) > (0.8 if fast else 1.5):
 		f["stuck"] = 0.0
-		if (player.is_on_floor() or swimming) and _fr_can(goal):
+		if (player.is_on_floor() or swimming or driving) and _fr_can(goal):
 			lk.position = _fr_floor(goal)
 			_burst(lk.position + Vector3(0, 0.4, 0), Color(1.0, 1.0, 0.9), 5, 1.5)
 		return
-	var hv := Vector2(player.velocity.x, player.velocity.z).length()
-	if far > (1.2 if hv > 0.5 else 2.4) and away > 1.1:
+	var hv := pv.length()
+	# с места срывается не сразу, а когда герой отошёл; встаёт, когда герой встал и до места рукой подать
+	var on: bool = f.get("on", false)
+	on = far > 0.5 or hv > 0.5 if on else far > (1.0 if hv > 0.5 else 2.2)
+	f["on"] = on
+	if on:
 		f["idle"] = 0.0
-		_fr_go(f, goal, clampf(hv * 1.05 + (far - 1.0) * 1.6, 1.2, 14.0), delta)
+		_fr_move(f, (pv + v * 1.8).limit_length(60.0 if fast else maxf(15.0, far * 1.2)), delta)
 		return
+	f["vel"] = Vector3.ZERO
 	f["idle"] = float(f["idle"]) + delta
 	var face := atan2(-(pp.x - lk.position.x), -(pp.z - lk.position.z))
 	if sitting:
@@ -240,31 +285,61 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	lk.eat = 1.0 if d.hover <= 0.0 and fmod(float(f["idle"]), 13.0) > 9.5 else 0.0
 	lk.step(delta, 0.0)
 
+# к точке со скоростью до sp; true — пришёл
 func _fr_go(f: Dictionary, goal: Vector3, sp: float, delta: float) -> bool:
 	var lk: CreatureLook = f["node"]
-	var p := lk.position
-	var v := Vector3(goal.x - p.x, 0, goal.z - p.z)
-	lk.look_yaw = 0.0
+	var v := Vector3(goal.x - lk.position.x, 0, goal.z - lk.position.z)
 	if v.length() < 0.15:
+		f["vel"] = Vector3.ZERO
 		lk.step(delta, 0.0)
 		return true
-	lk.rotation.y = lerp_angle(lk.rotation.y, atan2(-v.x, -v.z), minf(1.0, delta * 10.0))
-	var q := p + v.normalized() * minf(sp * delta, v.length())
-	lk.step(delta, sp)
-	# деревья и камни обходит боком
-	for o: float in [0.0, 0.7, -0.7, 1.3, -1.3]:
-		var r := p + (q - p).rotated(Vector3.UP, o)
-		if _fr_can(r) or not _fr_can(p):
-			var g := _fr_floor(r)
-			var c := _cell_of(r)
-			if _inb(c.x, c.y) and pool_map.size() > 0 and pool_map[_idx(c.x, c.y)] == 1:
-				g.y = maxf(g.y, float(liquid_lvl.get(c, g.y + 0.3)) - 0.25)   # по воде плывёт
-			g.y = lerpf(p.y, g.y, minf(1.0, delta * 14.0))
-			lk.position = g
-			f["stuck"] = 0.0
-			return false
-	f["stuck"] = float(f["stuck"]) + delta
+	_fr_move(f, v.normalized() * minf(sp, v.length() * 6.0), delta)
 	return false
+
+# бежать, куда просят: скорость и поворот меняются плавно
+func _fr_move(f: Dictionary, want: Vector3, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var lk: CreatureLook = f["node"]
+	var p := lk.position
+	lk.look_yaw = 0.0
+	# деревья и камни обходит боком: заранее видит преграду и держится выбранной стороны, пока путь прямо не свободен
+	var side := float(f.get("side", 0.0))
+	var free := _fr_can(p)
+	if free and want.length() > 0.3:
+		var see := want.normalized() * clampf(want.length() * 0.25, 0.7, 2.5)
+		var s := signf(side) if side != 0.0 else 1.0
+		side = 0.0
+		for o: float in [0.0, 0.7 * s, 1.3 * s, -0.7 * s, -1.3 * s]:
+			if _fr_can(p + see.rotated(Vector3.UP, o)) and _fr_can(p + see.rotated(Vector3.UP, o) * 0.4):
+				side = o
+				break
+	f["side"] = side
+	var turn := lerpf(float(f.get("turn", 0.0)), side, 1.0 - exp(-9.0 * delta))   # поворачивает не рывком
+	f["turn"] = turn
+	var vel: Vector3 = f.get("vel", Vector3.ZERO)
+	vel = vel.lerp(want.rotated(Vector3.UP, turn), 1.0 - exp(-10.0 * delta))
+	var q := p + vel * delta
+	# впритык к преграде скользит вдоль неё
+	if free and not _fr_can(q):
+		if _fr_can(Vector3(q.x, p.y, p.z)):
+			vel.z = 0.0
+		elif _fr_can(Vector3(p.x, p.y, q.z)):
+			vel.x = 0.0
+		else:
+			vel = Vector3.ZERO
+		q = p + vel * delta
+	f["vel"] = vel
+	f["stuck"] = float(f["stuck"]) + delta if vel.length() < want.length() * 0.2 and want.length() > 1.0 else 0.0
+	if vel.length() > 0.3:
+		lk.rotation.y = lerp_angle(lk.rotation.y, atan2(-vel.x, -vel.z), 1.0 - exp(-9.0 * delta))
+	lk.step(delta, vel.length())
+	var g := _fr_floor(q)
+	var c := _cell_of(q)
+	if _inb(c.x, c.y) and pool_map.size() > 0 and pool_map[_idx(c.x, c.y)] == 1:
+		g.y = maxf(g.y, float(liquid_lvl.get(c, g.y + 0.3)) - 0.25)   # по воде плывёт
+	g.y = lerpf(p.y, g.y, 1.0 - exp(-16.0 * delta))
+	lk.position = g
 
 # ───── В БОЮ ─────
 
@@ -345,7 +420,7 @@ func _fr_seek(f: Dictionary, delta: float) -> bool:
 		f["find"] = it
 		f["find_t"] = 9.0
 	var at: Vector3 = it["pos"]
-	if bool(it.get("used", false)) or bool(it.get("open", false)) or float(f["find_t"]) < 0.0 or at.distance_to(player.global_position) > see + 8.0 or at.distance_to(player.global_position) < 2.0:
+	if bool(it.get("used", false)) or bool(it.get("open", false)) or float(f["find_t"]) < 0.0 or at.distance_to(player.global_position) > minf(see + 8.0, 20.0) or at.distance_to(player.global_position) < 2.0:
 		it["fr_told"] = true    # уже показано: второй раз туда не зовёт
 		f["find"] = {}
 		f["find_t"] = 12.0

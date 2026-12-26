@@ -1037,8 +1037,9 @@ func _cargo_post() -> void:
 			_cargo_harm((_dlv_dv - d.crash_from) * d.crash_per, true)
 	elif _dlv_air and player.is_on_floor() and not climbing and not _in_water(_cell_of(player.global_position)):
 		var drop := _dlv_peak - player.global_position.y
-		if drop > d.fall_from:
-			_cargo_harm((drop - d.fall_from) * d.fall_per_m, true)
+		var from := d.fall_from + (float(call("_jump_rise", true)) if riding else 0.0)   # прыжок верхом выше, но мягче
+		if drop > from:
+			_cargo_harm((drop - from) * d.fall_per_m, true)
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
 	if cargo.is_empty() or _dlv_move or driving:

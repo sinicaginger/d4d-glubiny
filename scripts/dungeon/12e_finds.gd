@@ -145,10 +145,10 @@ func _find_aside(d: FindDef, c: Vector2i, taken: Array) -> Vector2i:
 
 func _find_fits(d: FindDef, c: Vector2i, taken: Array, gap: float) -> bool:
 	var r := d.leg if d.kind == 1 else 2
-	if c.x < r + 4 or c.y < r + 4 or c.x >= MAP_W - r - 4 or c.y >= MAP_H - r - 4 or not _reach(c) or _highway_dist(c) * CELL < _wdef().highway_quiet:
+	if c.x < r + 4 or c.y < r + 4 or c.x >= MAP_W - r - 4 or c.y >= MAP_H - r - 4 or not _reach(c):
 		return false
 	var t := _journey_t(c)
-	if t < d.from or t > d.to or not _surf_far(c, taken, gap) or not _surf_free3(c, 0.8):
+	if t < d.from or t > d.to or not _surf_free3(c, 0.8) or _highway_dist(c) * CELL < _wdef().highway_quiet or not _surf_far(c, taken, gap):
 		return false
 	if d.kind != 1:
 		return true

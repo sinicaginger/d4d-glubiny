@@ -17,6 +17,9 @@ uniform vec4 rock_par3[32];    // rgb — оттенок, a — большие �
 uniform vec4 rock_cover[32];   // rgb — цвет налёта, a — горизонтальные слои
 uniform float relief_far = 40.0;     // дальше от камеры стены ровные: там и меши простые
 uniform float rock_detail = 0.35;
+uniform float cube = 0.15;           // скалы из кубиков: сторона кубика, м
+uniform float cube_pic = 1.0;        // сколько цвета кубику даёт порода
+uniform float cube_grass = 0.0;      // трава на уступах
 uniform vec4 ground_lay[32];   // поворот и сдвиг картинки, м (texture_lay.gdshaderinc)
 uniform vec4 rock_lay[32];     // то же, сдвиг — в долях картинки
 uniform vec4 road_lay[16];
@@ -105,6 +108,7 @@ void vertex() {
 	wall = vec3(UV2.x, sqrt(max(1.0 - dot(UV2, UV2), 0.0)), UV2.y);
 	swell = vec3(0.0);
 	float far = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, at);
+	walled = UV.y > 1.5 ? 2.0 : walled;
 	float k = UV.x * (1.0 - smoothstep(relief_far * 0.7, relief_far, far));
 	if (k > 0.0) {
 		int l = rock_layer(at.xz);
@@ -226,6 +230,40 @@ vec3 ground_layer(int l, vec2 p, vec2 dx, vec2 dy, vec3 base, float nz, out vec3
 	return mix(base * px.g / max(mean.g, 0.01), px, max(par.y, 0.0));
 }
 
+// скала из кубиков: у каждого кубика свой оттенок. top — камень ли верх столбика, down — сколько метров до верха
+vec3 cube_color(vec3 n, vec3 grass, vec3 stone, float top, float down, float px) {
+	vec3 id = floor((wp - n * cube * 0.5) / cube + 0.001);
+	vec3 h = fract(id * vec3(0.1031, 0.1130, 0.0973));
+	h += dot(h, h.zyx + 31.32);
+	float tone = mix(fract((h.x + h.y) * h.z), 0.5, smoothstep(0.3, 1.0, px / cube));   // вдали кубики мельче пикселя — не рябят
+	bool side = abs(n.y) < 0.5;
+	vec3 col = stone;
+	int l = rock_layer((id.xz + 0.5) * cube);
+	if (cube_pic > 0.0) {
+		float size = rock_par[l].x;
+		vec3 q = (id + 0.5) * cube / size;
+		Sides s = rock_sides(l, n);
+		vec2 u = !side ? lay_at(q.xz, s.ly, s.st) : (abs(n.x) > 0.5 ? lay_at(q.zy, s.lx, s.st) : lay_at(q.xy, s.lz, s.st));
+		float lod = log2(max(cube, px) / size * float(textureSize(rock_tex, 0).x));
+		vec3 pic = textureLod(rock_tex, vec3(u, float(l)), lod).rgb;
+		vec3 mean = textureLod(rock_tex, vec3(0.5, 0.5, float(l)), 12.0).rgb;
+		col = mix(stone, tint(pic, mean, stone, rock_par[l].y) * rock_par3[l].rgb, cube_pic);
+	}
+	if (side) {
+		col *= 1.0 - 0.45 * clamp(down / 12.0, 0.0, 0.35);   // к подножию темнее
+	}
+	// мох или снег породы: целыми кубиками, больше сверху
+	float over = rock_par2[l].w;
+	if (over > 0.0) {
+		vec3 c = (id + 0.5) * cube;
+		float up = (side ? 0.45 : 0.85) + (swell_at(c * 3.1) + 0.5 * swell_at(c.zyx * 11.0)) * 1.3;
+		col = mix(col, rock_cover[l].rgb, step(1.12 - over, up) * 0.92);
+	}
+	float green = (1.0 - top * (1.0 - cube_grass)) * (side ? 1.0 - step(cube * 2.0, down) : 1.0);
+	col = mix(col, grass * (side ? 0.7 : 1.0), green);
+	return col * mix(0.72, 1.0, tone);
+}
+
 void fragment() {
 	vec3 n = normalize(wn);
 	vec2 p = wp.xz;
@@ -242,7 +280,13 @@ void fragment() {
 	vec3 nn = n;
 	float dust = 0.0;       // сколько здесь песка
 	ivec2 cells = textureSize(layer_map, 0);
-	if (rock < 0.995) {
+	bool cubes = walled > 1.5;
+	if (cubes) {
+		vec3 ground = mix(ba.rgb, shore.rgb, sand_at(wp.y, p));
+		col = cube_color(n, shore.a > 0.5 ? ground : meadow(p, ground), bb.rgb, UV2.x, UV2.y, max(length(dFdx(wp)), length(dFdy(wp))));
+		rough = 0.95;
+	}
+	if (rock < 0.995 && !cubes) {
 		float sand = sand_at(wp.y, p);
 		dust = mix(shore.a, ripple_shore, sand) * (1.0 - rock);
 		vec3 g = vec3(0.0);
@@ -330,7 +374,7 @@ void fragment() {
 			col *= 1.0 + w.z * 0.24;
 		}
 	}
-	if (rock > 0.005) {
+	if (rock > 0.005 && !cubes) {
 		ivec2 rc = clamp(ivec2(p / map_m * vec2(cells) + nz * 1.5), ivec2(0), cells - 1);
 		int rl = int(texelFetch(layer_map, rc, 0).g * 255.0 + 0.5);
 		float f = float(rl);
