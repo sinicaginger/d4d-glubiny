@@ -250,6 +250,8 @@ func _input(event: InputEvent) -> void:
 			_tap_t[k] = now
 	elif k == _key_code(CFG.key_sit) and CFG.sit_enabled:
 		_sit_toggle()
+	elif k == _key_code(_dlv().key_next):
+		_cargo_next()
 	elif k == _key_code(_dlv().key_drop):
 		_cargo_put()
 	elif k == _key_code(CFG.key_sneak) and CFG.sneak_on and CFG.sneak_toggle and not event.is_echo():
