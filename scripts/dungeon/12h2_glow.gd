@@ -63,10 +63,12 @@ func _glow_give() -> void:
 func _prog_save(h: Dictionary) -> void:
 	super(h)
 	h["glow_given"] = _glow_given
+	_cue_save(h)
 
 func _hero_load() -> void:
 	super()
 	_glow_given = bool(Game.hero_get(_hero_id()).get("glow_given", false))
+	_cue_load(Game.hero_get(_hero_id()))
 
 func _climate_shop() -> void:
 	super()
@@ -87,6 +89,8 @@ func _attack() -> void:
 		return
 	if attack_cd > 0.0 or blocking or guard_break > 0.0 or driving or rope_on:
 		return
+	if _aim_free() and _aim_what() == "glow":
+		return   # бросит _aim_tick, когда отпустят кнопку
 	_glow_throw()
 
 func _glow_throw() -> void:

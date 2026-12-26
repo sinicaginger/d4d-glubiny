@@ -31,9 +31,9 @@ func _fire_def() -> FireDef:
 	return _fire_d
 
 # огонь костра на земле в точке p. tip — у огня из кубиков есть верхушка; smokes — дымит ли сам
-func _fire_add(p: Vector3, light: OmniLight3D = null, tip := true, smokes := true) -> void:
+func _fire_add(p: Vector3, light: OmniLight3D = null, tip := true, smokes := true, parent: Node3D = null) -> void:
 	var root := Node3D.new()
-	world_root.add_child(root)
+	(parent if parent != null else world_root).add_child(root)
 	var vox := Node3D.new()
 	root.add_child(vox)
 	_vox_begin()
@@ -48,6 +48,12 @@ func _fire_add(p: Vector3, light: OmniLight3D = null, tip := true, smokes := tru
 	_fire_all.append(e)
 	_fire_grass = true
 	_fire_show(e)
+
+# костёр в точке p сложили: трава там снова растёт
+func _fire_gone(p: Vector3) -> void:
+	_fire_all = _fire_all.filter(func(e: Dictionary) -> bool: return (e["pos"] as Vector3).distance_to(p) > 0.05)
+	_fire_grass = true
+	_lit_grass()
 
 # высокий дым (маяк находки): make() собирает прежний столб из кубиков. fire — внизу горит костёр
 func _smoke_add(parent: Node3D, high: float, col: Color, fire: bool, make: Callable) -> Node3D:

@@ -5,6 +5,7 @@
 [ext_resource type="Resource" uid="uid://brivhldtrfd85" path="res://config/classes/ranger.tres" id="10_jykwh"]
 [ext_resource type="Resource" uid="uid://b5sm7jh1173r2" path="res://config/classes/mage.tres" id="11_urhky"]
 [ext_resource type="Resource" uid="uid://dg8n3vneajo5u" path="res://config/classes/rogue.tres" id="12_7q621"]
+[ext_resource type="Resource" path="res://config/hero_start.tres" id="12_start"]
 [ext_resource type="Script" uid="uid://b3b5n1ewm3xdw" path="res://scripts/config/location_def.gd" id="31_jbcs4"]
 [ext_resource type="Resource" path="res://config/locations/crypt.tres" id="32_vro2u"]
 [ext_resource type="Resource" path="res://config/locations/forest.tres" id="33_7v3nw"]
@@ -60,6 +61,7 @@ sprint_mult = 1.35
 gravity = 15.0
 jump_velocity = 8.0
 wall_climb = false
+start_umbrella = false
 umbrella_radius = null
 umbrella_cube = null
 umbrella_glow_color = null
@@ -150,6 +152,7 @@ builder = false
 lab_try_size = null
 test_level = 1
 test_story_end = 40
+hero_start = ExtResource("12_start")
 classes = Array[ExtResource("8_d4xln")]([ExtResource("9_wte2p"), ExtResource("10_jykwh"), ExtResource("11_urhky"), ExtResource("12_7q621")])
 locations = Array[ExtResource("31_jbcs4")]([ExtResource("32_vro2u"), ExtResource("33_7v3nw"), ExtResource("34_g6kne"), ExtResource("35_kn4sd"), ExtResource("36_yt45y"), ExtResource("37_4jlv7"), ExtResource("38_lxaxo")])
 perks = Array[ExtResource("39_31wml")]([ExtResource("40_iq0j7"), ExtResource("41_6b3kw"), ExtResource("42_arsow"), ExtResource("43_gjp6o"), ExtResource("44_lh8r3"), ExtResource("45_na31q"), ExtResource("46_vpnfr"), ExtResource("47_ibgu2"), ExtResource("48_lo888"), ExtResource("49_fm308"), ExtResource("50_7oftb"), ExtResource("51_p7c1c"), ExtResource("52_6jh7b"), ExtResource("53_ayn70"), ExtResource("54_5n8mg"), ExtResource("55_rxpgp")])

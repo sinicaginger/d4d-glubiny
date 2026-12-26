@@ -24,6 +24,13 @@ func _stack_max(it: Dictionary) -> int:
 		return int(md.stack) if md != null else 20
 	return 99 if String(it.get("slot", "")) == "ammo" else 9
 
+# как подписать героя в окнах: класс, а без классов — имя
+func _hero_title() -> String:
+	if Game.classes_on():
+		return String(CLASSES[cls]["name"])
+	var nm := String(get("hero_name"))   # 12b_world.gd
+	return nm if nm != "" else Game.hero_def(cls).title
+
 func _add_to_inv(it: Dictionary) -> bool:
 	for i in INV_SIZE:
 		if _stackable(inv[i], it) and int(inv[i]["count"]) + int(it["count"]) <= _stack_max(it):
@@ -196,7 +203,7 @@ func _refresh_inv() -> void:
 			_fill_slot(shop_slots[i], o)
 			(shop_slots[i]["price"] as Label).text = ("%d з." % int(o["value"])) if not o.is_empty() else ""
 	var w := _weapon()
-	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [String(CLASSES[cls]["name"]), level, xp, _xp_need()]
+	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [_hero_title(), level, xp, _xp_need()]
 	var rows := _inv_rows()
 	for c in stats_grid.get_children():
 		c.queue_free()

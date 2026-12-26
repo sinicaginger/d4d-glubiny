@@ -51,6 +51,7 @@ static func forget() -> void:
 	_shut.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
+	add_to_group(CharInk.BEASTS)
 	def = d
 	rare = rare_one
 	_t = phase
