@@ -89,7 +89,7 @@ const CAVE_STEP := 0.25   # подробность скалы над входо�
 # гладкая скала с тоннелем вместо столбиков. Только вместе с гладкой землёй: снаружи на скале лежит её материал.
 # again — собрать заново (поменялись настройки камней)
 func _rl_caves(again := false) -> void:
-	var on := sg_on and _rl_rocks_on()
+	var on := sg_on and _rl_rocks_on() and _sg_cube <= 0.0   # в скале из кубиков и вход из кубиков
 	for cv: Dictionary in surf_caves:
 		if again and is_instance_valid(cv.get("real")):
 			(cv["real"] as Node3D).queue_free()
