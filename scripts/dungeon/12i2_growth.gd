@@ -111,7 +111,7 @@ func _dlv_words(vi: int) -> String:
 		return t
 	var d := _growth()
 	var s: String = [d.say_light if d.lantern_on else d.say_smoke, d.say_garden if d.garden else d.say_folk, d.say_bloom][_grow_new - 1]
-	return "\n\n" + s if s != "" else ""
+	return "\n" + s if s != "" else ""
 
 # ───── СВОЯ ПОЛЬЗА ─────
 
