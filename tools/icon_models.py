@@ -1603,6 +1603,73 @@ def _():
 @item("cargo")
 def _(): return parcel("#b98a55", "#8a6034")
 
+# ───── ДЕЛА В КОЛЕСЕ (config/wheel.tres): значки того, чего нет в рюкзаке ─────
+@item("do_fire")
+def _():
+    m = M()
+    for i in range(10):
+        a = i / 10 * math.tau
+        m.ell(math.cos(a) * 6.4, math.sin(a) * 6.4, .6, 1.6, 1.6, 1.3, "#8d919e" if i % 2 else "#a5a9b6")
+    for a in (.4, 1.5, 2.6):
+        x, y = math.cos(a) * 5, math.sin(a) * 5
+        m.line((x, y, 1), (-x, -y, 3), "H" if a > 1 else "C", .9)
+    for z in range(3, 15):
+        r = 3.9 * math.sin(min(1, (z - 1) / 5) * math.pi / 2) * (1 - (z - 3) / 13) + .3
+        dx = math.sin(z * .7) * .8
+        m.ell(dx, 0, z, r, r, .6, "#ff7a1f" if z < 12 else "#ffb23a")
+        if z < 11:
+            m.ell(dx, -1.6, z, r * .66, r * .66, .6, "#ffd34d" if z > 6 else "#fff2b0")
+    return m
+@item("do_tent")
+def _():
+    m = M()
+    for y in range(-6, 7):
+        for z in range(0, 12):
+            w = round((11 - z) * .72)
+            for x in (-w, w):
+                m.put(x, y, z, "#d98a3f" if (y + 6) % 4 else "#f0c27a")
+                m.put(x - (1 if x > 0 else -1), y, z, "#b86f2e")
+    for z in range(0, 11):
+        w = round((11 - z) * .72)
+        for x in range(-w + 1, w):
+            m.put(x, 6, z, "#b86f2e")
+            if abs(x) > (8 - z) * .45:
+                m.put(x, -5, z, "#e9a55a")
+            elif z < 1:
+                m.put(x, -4, z, "#6b4630")
+            else:
+                m.put(x, 1, z, "#5a3a2a")
+    m.box(0, -8, 11, 0, 7, 11, "H").box(0, -7, 0, 0, -7, 11, "H")
+    return m
+@item("do_sit")
+def _():
+    m = M().lathe([(0, 6.6, "#6b4226"), (1, 6, "#7a4c2a"), (2, 5.6, "#8c5a34"), (3, 5.6, "#7a4c2a"), (4, 5.6, "#8c5a34"), (5, 5.7, "#7a4c2a")])
+    m.lathe([(6, 5.7, "#8c5a34"), (6, 4.9, "#e6c48c"), (6, 3.6, "#cfa568"), (6, 2.5, "#e6c48c"), (6, 1.2, "#cfa568")])
+    m.ell(-6, -3, .6, 2, 1.6, 1.6, "#5f9a48").ell(5, -5, .4, 1.8, 1.4, 1.3, "#74b257")
+    return m.put(4, -6, 2, "#ffffff").put(-6, -5, 2, "#ffe27a")
+@item("do_album")
+def _():
+    m = book("#2f7d78", "#1f5a58")
+    y = min(p[1] for p in m.v)
+    for x, z in [(-1, 6), (0, 6), (1, 6), (-1, 5), (0, 5), (1, 5), (0, 4), (-2, 8), (0, 9), (2, 8)]:   # след лапы
+        m.put(x, y, z + 1, "#ffe9b0")
+    return m
+@item("do_next")
+def _():
+    m = M().box(-1, 0, 0, 0, 1, 17, "#7a4c2a").box(-1, 0, 5, -1, 0, 17, "#8c5a34")
+    for z in range(11, 16):
+        k = 2 - abs(z - 13)
+        m.box(-5, -1, z, 5 + k, -1, z, "#e6c48c" if z % 2 else "#d8b478")
+    for z in range(6, 10):
+        k = 1 if z in (7, 8) else 0
+        m.box(-6 - k, -1, z, 4, -1, z, "#c99a62" if z % 2 else "#b98a55")
+    return m.ell(0, 0, 0, 4, 3, 1.4, "#74b257")
+@item("cleaner")
+def _():
+    m = M().add(M().lathe([(0, 3, "#3f6fb0"), (1, 3.4, "#4a86c8"), (8, 3.4, "#4a86c8"), (9, 3, "#3f6fb0"), (10, 1.2, "#c8ced8")] + [(z, 3.4, "#4a86c8" if z != 5 else "#e8edf5") for z in range(2, 8)]), -4, 0, 0)
+    m.line((-4, 0, 11), (0, -1, 12), "#33343f").line((0, -1, 12), (3, -1, 6), "#33343f")
+    return m.line((2, -1, 5), (8, -1, 12), "#c8ced8", .8).box(1, -1, 3, 2, -1, 5, "#5a5e70").ell(9, -1, 13, 1.4, 1.4, 1.4, "#6edcff").put(11, -1, 15, "#bff0ff").put(10, -1, 16, "#bff0ff").put(12, -1, 13, "#bff0ff")
+
 
 if __name__ == "__main__":
     force = "--force" in sys.argv

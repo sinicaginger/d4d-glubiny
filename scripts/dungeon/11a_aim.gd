@@ -11,6 +11,14 @@ var aim_on := false         # целится прямо сейчас
 var aim_kind := ""          # чем: bow, magic, bomb, glow, throw
 var draw_k := 0.0           # натяжение тетивы 0..1
 var _drawing := false
+var _tap_l := false         # касание тачпада нажимает и отпускает кнопку за один кадр: опрос его не видит, поэтому помним
+var _tap_r := false
+var _tap_cue := false       # то же для объяснения в первом бою (11a2_parry_cue.gd)
+var aim_keep := false       # прицел включён правой кнопкой и держится сам
+var _rmb_was := false
+var _rmb_shot := false      # пока держали правую кнопку, был выстрел
+var _arming := false        # бомба или палочка в замахе: видно дугу, отпустишь — полетит
+var _hold_told := {}        # чем уже подсказали пользоваться (до выхода из игры)
 var _draw_stop := false     # передумал (F): пока левая кнопка не отпущена, заново не натягивать
 var _shot_k := -1.0         # сила вылетающей стрелы; −1 — обычный выстрел
 var _throw_t := -1.0        # сколько держит клавишу броска; −1 — не держит
@@ -87,9 +95,27 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 	var what := _aim_what() if free else ""
 	if not lmb:
 		_draw_stop = false
+	_hold_tell(what)
+	# клавиша броска с луком, посохом, бомбой — вместо левой кнопки
+	var shoot := what != "" and not f and pd.key_shoots and _throw_key()
+	if shoot and what == "magic" and not lmb:
+		super._attack()
+	lmb = lmb or shoot
+	# правая кнопка (два пальца на тачпаде) включает прицел и выключает: держать две кнопки сразу не надо.
+	# Выстрелил, пока держал её, — значит, это мышь: отпустил — прицел убрался
+	if rmb:
+		if not _rmb_was:
+			_rmb_shot = false
+		_rmb_shot = _rmb_shot or lmb
+	elif _rmb_was and pd.aim_toggle and what != "" and not _rmb_shot:
+		aim_keep = not aim_keep
+	_rmb_was = rmb
+	if what == "" or f or hot_sel != _aim_slot or Input.is_physical_key_pressed(KEY_SHIFT):
+		aim_keep = false
 	if hot_sel != _aim_slot or f:
 		# сменил вещь в руке или поднял щит — тетива отпущена без выстрела
-		_draw_stop = _draw_stop or _drawing
+		_draw_stop = _draw_stop or _drawing or _arming
+		_arming = false
 		_aim_slot = hot_sel
 		_drawing = false
 		_throw_t = -1.0
@@ -113,6 +139,18 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 			draw_k = 0.0
 	else:
 		_drawing = false
+	# бомба и палочка: зажал — видно, куда упадёт, отпустил — бросил
+	if what == "bomb" or what == "glow":
+		if lmb and not _draw_stop and not _arming and attack_cd <= 0.0:
+			_arming = true
+		elif _arming and not lmb:
+			_arming = false
+			if what == "bomb":
+				super._attack()
+			else:
+				call("_glow_throw")
+	else:
+		_arming = false
 	# бросок оружия
 	if free and not f and _can_throw():
 		if _throw_key():
@@ -126,7 +164,7 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 			_throw_t = -1.0
 	else:
 		_throw_t = -1.0
-	var kind := "throw" if _throw_t >= 0.0 else (what if rmb or _drawing else "")
+	var kind := "throw" if _throw_t >= 0.0 else (what if rmb or _drawing or _arming or aim_keep else "")
 	aim_on = kind != ""
 	if aim_on:
 		aim_kind = kind
@@ -135,6 +173,25 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 		draw_k = 0.0
 	aim_k = move_toward(aim_k, 1.0 if aim_on else 0.0, delta * hk / maxf(0.02, pd.aim_time))
 	return what != "" and rmb
+
+# нажатие мыши из _unhandled_input
+func _tap_note(mb: InputEventMouseButton) -> void:
+	if mb.button_index == MOUSE_BUTTON_LEFT:
+		_tap_l = true
+	elif mb.button_index == MOUSE_BUTTON_RIGHT and not bool(call("_mac_ctrl")):
+		_tap_r = true
+		_tap_cue = true
+
+# взял лук, посох, бомбу или палочку — коротко, как этим пользоваться (по разу за игру)
+func _hold_tell(what: String) -> void:
+	if what == "" or not _phys().hints or _hold_told.has(what):
+		return
+	_hold_told[what] = true
+	match what:
+		"bow": _say("Лук: нажми и держи (или клавиша %s), веди пальцем или мышью, отпусти — выстрел. F — передумать" % _phys().key_throw + "", 5.0)
+		"magic": _say("Посох: нажал — выстрел. Правая кнопка (два пальца на тачпаде) — включить и выключить прицел", 5.0)
+		"bomb": _say("Бомба: нажми и держи — видно, куда упадёт. Отпусти — бросок. F — передумать", 5.0)
+		"glow": _say("Палочка: нажми и держи — видно, куда упадёт. Отпусти — бросок. F — передумать", 5.0)
 
 func _bow_ready() -> bool:
 	var w := _weapon()
@@ -153,7 +210,7 @@ func _full_draw() -> void:
 
 # левая кнопка: у лука ею занимается _aim_tick, пока замахнулся для броска — не бьёт
 func _attack() -> void:
-	if _aim_free() and (_throw_t >= 0.0 or _aim_what() == "bow"):
+	if _aim_free() and (_throw_t >= 0.0 or _aim_what() in ["bow", "bomb", "glow"]):
 		return
 	if blocking and enemies.any(func(e: Dictionary) -> bool: return float(e.get("open_t", 0.0)) > 0.0):
 		blocking = false   # парировал — бить в ответ можно, не отпуская щит

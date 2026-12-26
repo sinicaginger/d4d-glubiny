@@ -89,6 +89,8 @@ func _attack() -> void:
 		return
 	if attack_cd > 0.0 or blocking or guard_break > 0.0 or driving or rope_on:
 		return
+	if _aim_free() and _aim_what() == "glow":
+		return   # бросит _aim_tick, когда отпустят кнопку
 	_glow_throw()
 
 func _glow_throw() -> void:

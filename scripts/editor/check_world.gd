@@ -350,6 +350,13 @@ func _busy_keys(cfg: Resource) -> Dictionary:
 		if busy.has(gk):
 			_e("glow.tres: клавиша %s уже занята: %s" % [gk, busy[gk]])
 		busy[gk] = "светящаяся палочка"
+	var wh: Resource = load("res://config/wheel.tres")
+	if wh != null and bool(wh.get("enabled")):
+		var wk := String(wh.get("key"))
+		if busy.has(wk):
+			_e("wheel.tres: клавиша %s уже занята: %s" % [wk, busy[wk]])
+		if bool((load("res://config/progress.tres") as Resource).get("skills_on")):   # пока скиллы выключены, их клавиши свободны
+			busy[wk] = "колесо действий"
 	return busy
 
 func _litter() -> void:
