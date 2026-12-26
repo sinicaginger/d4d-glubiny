@@ -108,10 +108,14 @@ func _fp_dest(from: Vector2i, vi: int, want: float) -> Dictionary:
 
 # насколько земля по дороге сильнее героя
 func _fp_hard(way: Array[Vector2i]) -> float:
+	return float(maxi(0, _fp_top(way) - level - 4)) * 0.1
+
+# самая сильная земля на пути, уровень
+func _fp_top(way: Array[Vector2i]) -> int:
 	var top := 0
 	for i in range(0, way.size(), 5):
 		top = maxi(top, _land_level(way[i]))
-	return float(maxi(0, top - level - 4)) * 0.1
+	return top
 
 # видно ли отсюда замок: стены высокие, выше деревьев
 func _fp_sees(a: Vector2i, b: Vector2i) -> bool:
@@ -199,6 +203,8 @@ func _fp_rock_find(from: Vector2i) -> Dictionary:
 	for e: Dictionary in list.slice(0, 14):   # по прямой близко, а обходить может быть далеко
 		var way := _dry_way(from, e["foot"])
 		if way.is_empty() or _dry_len(way) > d.way_3 * 2.5 or _dry_raid(way):
+			continue
+		if _fp_top(way) > level + d.rock_land:   # пешком через такую землю не пройти
 			continue
 		var s := float(e["s"]) + absf(_dry_len(way) - d.way_3) / d.way_3 + _fp_hard(way)
 		if s < bs and _fp_climbs(e):
@@ -665,6 +671,21 @@ func _fp_foot_under() -> Vector2i:
 	var q := _dry_cell(c, 2, 14)
 	return q if q.x >= 0 else c
 
+# мотоцикл поставил вплотную к тому, кто ждёт: E отдаёт посылку, а не сажает обратно
+func _find_interact() -> Dictionary:
+	var best := super()
+	if driving or String(best.get("kind", "")) != "car" or not _fp_is(cargo):
+		return best
+	var vi := int(cargo["vi"])
+	for it: Dictionary in interacts:
+		var k := String(it["kind"])
+		if not (k == "cargo_in" if vi == -2 else k in ["post", "shelter"] and int(it.get("vi", -1)) == vi):
+			continue
+		var v := (it["pos"] as Vector3) - player.global_position
+		if absf(v.y) < 2.6 and Vector2(v.x, v.z).length() < 2.6:   # и с самого мотоцикла тоже
+			return it
+	return best
+
 # ───── 4. ПОГОНЯ ─────
 
 func _fp_wheels() -> bool:
@@ -673,6 +694,12 @@ func _fp_wheels() -> bool:
 func _fp_run_tick(c: Dictionary, delta: float) -> void:
 	var d := _fp()
 	var pp := player.global_position
+	var home := _cc(_dlv_cell(c))
+	if Vector2(home.x - pp.x, home.z - pp.z).length() < d.chase_home:   # доехал: к жилью псы не подходят
+		if not _fp_run.is_empty():
+			c["ran"] = 2
+			_fp_run_end(true)
+		return
 	if _fp_run.is_empty():
 		if int(c.get("ran", 0)) >= 2 or not Game.enemy_defs.has(d.chasers):
 			return
@@ -758,6 +785,7 @@ func _fp_run_start(ahead: bool) -> void:
 			break
 		e["leash"] = 999.0
 		e["walk"] = e["speed"]
+		e["dmg"] = float(e["dmg"]) * d.chase_harm
 		e["aggro"] = true
 		foes.append(e)
 	if foes.is_empty():
