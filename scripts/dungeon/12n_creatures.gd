@@ -49,6 +49,13 @@ func _cr_name(id: String) -> String:
 	var d := _cr_def(id)
 	return own if own != "" else (d.title if d != null else id)
 
+# голос вида: sounds/sfx/cr_<id>.wav; у приручённых врагов — их же рык (12n4_tame.gd)
+func _cr_cry(k: CreatureDef, p: Vector3, vol := 0.0, pitch := 1.0) -> void:
+	Audio.play("cr_" + k.id, p, vol, pitch)
+
+func _cr_dress(_lk: CreatureLook, _k: CreatureDef) -> void:
+	pass       # → 12n4_tame.gd: модель врага вместо существа
+
 func _cr_friend(id: String) -> bool:
 	return int((cr_book.get(id, {}) as Dictionary).get("n", 0)) > 0
 
@@ -103,6 +110,8 @@ func _cr_place_ok(d: CreatureDef, c: Vector2i) -> bool:
 func _cr_cell_ok(c: Vector2i) -> bool:
 	if not _find_free(c) or _cr_home_near(c):
 		return false
+	if has_method("_glade_at") and not (call("_glade_at", _cc(c)) as Dictionary).is_empty():
+		return false       # поляна с врагами у дороги: мирным там не место
 	var d := _crd()
 	return not (d.fear_towers and _blight_at(_cc(c)) > 0.05)
 
@@ -144,6 +153,7 @@ func _cr_settle(land: Vector2i, w: String) -> void:
 func _cr_add(k: CreatureDef, p: Vector3, rare: bool, land: Vector2i) -> Dictionary:
 	var lk := CreatureLook.new()
 	_cr_root.add_child(lk)
+	_cr_dress(lk, k)
 	lk.build(k, rare, randf() * 9.0)
 	lk.position = _bird_ground(p)
 	lk.rotation.y = randf() * TAU
@@ -227,6 +237,10 @@ func _car_frame(delta: float) -> void:
 		_cr_root_make()
 		if _live():
 			_cr_tick(delta)
+	elif _crd().enabled and not cr_meet.is_empty() and is_instance_valid(_cr_root):
+		if _live():            # в пещере: знакомство с ослабевшим врагом
+			_cr_live(cr_meet["c"], player.global_position, 0.0, delta)
+			_cr_meet_tick(delta)
 	elif is_instance_valid(_cr_root):
 		_cr_root.queue_free()
 		_cr_root = null
@@ -269,7 +283,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 	if float(c["cry"]) <= 0.0:
 		c["cry"] = randf_range(7.0, 16.0)
 		if dist < 26.0:
-			Audio.play("cr_" + k.id, p + Vector3(0, 0.4, 0), -7.0)
+			_cr_cry(k, p + Vector3(0, 0.4, 0), -7.0)
 	if dist < 24.0 and not _cr_seen(k.id) and cam.is_position_in_frustum(p + Vector3(0, 0.4, 0)):
 		_cr_first_look(k, c["rare"])
 	if c["rare"] and randf() < delta * 1.3:
@@ -292,7 +306,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 			if k.temper == 2 and int(c["trust"]) == 0 and not driving and not riding:
 				c["do"] = 7
 				c["t"] = 1.0     # роет землю копытом, потом бросок
-				Audio.play("cr_" + k.id, p, -2.0, 0.75)
+				_cr_cry(k, p, -2.0, 0.75)
 			else:
 				_cr_flee(c, to)
 			act = int(c["do"])
@@ -347,7 +361,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 				c["do"] = 2
 				c["t"] = 6.0
 				lk.cheer = 0.9
-				Audio.play("cr_" + k.id, p, -4.0, 1.15)
+				_cr_cry(k, p, -4.0, 1.15)
 			return
 		7:
 			_cr_butt(c, to, dist, delta)
@@ -418,7 +432,7 @@ func _cr_flee(c: Dictionary, to: Vector3) -> void:
 	if is_same(cr_meet.get("c"), c):
 		_cr_meet_end()
 	if int(c["runs"]) == 1:
-		Audio.play("cr_" + k.id, lk.position, -3.0, 1.3)
+		_cr_cry(k, lk.position, -3.0, 1.3)
 	var away := -to.normalized() if to.length() > 0.1 else Vector3.RIGHT
 	for a: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]:
 		for far: float in [13.0, 7.0]:
@@ -616,7 +630,7 @@ func _interact() -> void:
 	cr_meet = {"c": c, "need": k.hits, "got": 0, "miss": 0, "k": 1.0, "band": band, "loops": 0, "flash": 0.0}
 	c["do"] = 8
 	c["alert"] = 0.0
-	Audio.play("cr_" + k.id, (c["node"] as Node3D).position, -3.0, 1.1)
+	_cr_cry(k, (c["node"] as Node3D).position, -3.0, 1.1)
 
 func _cr_press() -> void:
 	var c: Dictionary = cr_meet["c"]
@@ -629,7 +643,7 @@ func _cr_press() -> void:
 		cr_meet["flash"] = 1.0
 		lk.cheer = 0.6
 		_burst(lk.position + Vector3(0, lk.top, 0), Color(1.0, 0.85, 0.45), 8, 2.0)
-		Audio.play("cr_" + k.id, lk.position, -3.0, 1.1 + 0.12 * float(cr_meet["got"]))
+		_cr_cry(k, lk.position, -3.0, 1.1 + 0.12 * float(cr_meet["got"]))
 		if int(cr_meet["got"]) >= int(cr_meet["need"]):
 			_cr_befriend(c)
 	else:
@@ -642,9 +656,12 @@ func _cr_missed() -> void:
 	cr_meet["flash"] = -1.0
 	if int(cr_meet["miss"]) > _crd().misses:
 		var p := (c["node"] as Node3D).position
-		_say(_crd().ran_text % (c["def"] as CreatureDef).title, 1.8)
+		_say(_cr_ran_text(c), 1.8)
 		_cr_meet_end()
 		_cr_flee(c, player.global_position - p)
+
+func _cr_ran_text(c: Dictionary) -> String:
+	return _crd().ran_text % (c["def"] as CreatureDef).title
 
 func _cr_meet_end() -> void:
 	if cr_meet.is_empty():

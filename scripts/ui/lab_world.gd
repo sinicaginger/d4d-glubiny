@@ -46,6 +46,7 @@ const SWITCHES := [
 	["Находки на полянах", W, "on_finds"], ["Захваченные места", W, "on_captured"], ["Путь вышек: по порядку, с подарками и Сердцем", "res://config/tower_path.tres", "enabled"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
 	["Существа"], ["Существа живут в мире", "res://config/creatures.tres", "enabled"], ["Друзья помогают в дороге", "res://config/creatures.tres", "help"], ["Друзья помогают в бою", "res://config/creatures.tres", "fight"], ["", "res://config/creatures/", "enabled"],
+	["Кого из врагов можно приручить"], ["Диких врагов можно приручать", "res://config/creatures.tres", "tame"], ["", "res://config/enemies/", "tameable"],
 	["Опасности и добыча"], ["Лагеря врагов", W, "on_camps"], ["Руины", W, "on_ruins"], ["Святилища", W, "on_shrines"], ["Вышки", W, "on_towers"], ["Боссы на полях", W, "on_field_bosses"],
 	["Башня колдуна", W, "wizard_tower"], ["Сундуки на холмах", W, "on_hill_chests"], ["Сундуки на вершинах", W, "on_peak_chests"], ["Лагерь и сундуки у старта", W, "on_start_pois"],
 	["Стаи врагов: множитель", W, "mob_density"],

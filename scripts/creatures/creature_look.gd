@@ -24,6 +24,7 @@ var cheer := 0.0            # сколько ещё радуется, с
 var scared := 0.0           # 1 — насторожилось: вытянулось и замерло
 var lunge := 0.0            # рывок вперёд, 1 → 0
 var top := 0.6              # высота, м
+var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
 var _inner: Node3D
 var _t := 0.0
 var _ph := 0.0
@@ -45,6 +46,11 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	_inner = Node3D.new()
 	add_child(_inner)
 	_inner.scale = Vector3.ONE * d.size
+	if fig != null:
+		fig.rotation.y = PI
+		_inner.add_child(fig)
+		top = float(fig.get_meta("h", 1.0)) * d.size + d.hover
+		return
 	var kit := kit_of(d, rare_one)
 	top = 0.0
 	for p: String in kit:
@@ -86,6 +92,9 @@ func step(delta: float, v: float) -> void:
 	_head = lerp_angle(_head, clampf(look_yaw, -1.1, 1.1), minf(1.0, delta * 5.0))
 	_low = move_toward(_low, eat, delta * 2.5)
 	_up = move_toward(_up, scared, delta * 6.0)
+	if fig != null:
+		_step_fig(delta, v)
+		return
 	var s := 1.0 + sin(_t * 2.6) * 0.018        # дышит
 	var y := 0.0
 	var pitch := 0.0
@@ -112,6 +121,17 @@ func step(delta: float, v: float) -> void:
 	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * def.size
 	_turn("head", Vector3(-_low * (0.5 + 0.13 * sin(_t * 11.0)) + 0.12 * _up + sin(_t * 1.4) * 0.03, _head * (1.0 - _low), sin(_t * 0.8) * 0.06 * (1.0 - _up)))
 	_turn("tail", Vector3(sin(_t * 1.7) * 0.06 + 0.2 * _up, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * (0.16 + (0.3 if cheer > 0.0 else 0.0)), 0))
+
+# приручённый враг двигается, как двигался врагом; от радости подпрыгивает
+func _step_fig(delta: float, v: float) -> void:
+	_ph += delta * (3.0 + v * 2.6)
+	var m: Node3D = fig.get_meta("m3d") if fig.has_meta("m3d") else null
+	if m != null:
+		MobModel.animate(m, _ph, v, sin(lunge * PI), _t, def.hover > 0.0)
+	var hop := absf(sin(_t * 9.0)) * 0.22 if cheer > 0.0 else (absf(sin(_ph)) * 0.08 * _go if m == null else 0.0)
+	_inner.position = Vector3(0, def.hover + hop, -sin(lunge * PI) * 0.4)
+	_inner.rotation = Vector3(-0.1 * _low - sin(lunge * PI) * 0.2, sin(cheer * 9.0) * 0.3 if cheer > 0.0 else _head * 0.4, 0)
+	_inner.scale = Vector3.ONE * def.size
 
 func _turn(p: String, r: Vector3) -> void:
 	if parts.has(p):

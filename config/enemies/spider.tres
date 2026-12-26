@@ -15,3 +15,7 @@ xp = 4
 ai = "leaper"
 climb = 2.5
 opens_doors = false
+tame_help = 3
+tame_power = 0.3
+tame_fight = 0.3
+tame_element = 3

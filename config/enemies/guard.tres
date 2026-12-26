@@ -16,3 +16,4 @@ xp = 8
 ai = "guard"
 poise = 0.7
 threat = 3
+tameable = false

@@ -12,6 +12,7 @@ func _ready() -> void:
 	%Text.text = String(%Text.text).format({
 		"skills": c.skill_keys, "kick": c.key_kick, "torch": c.key_torch, "fire": c.key_fire, "sit": c.key_sit, "sneak": c.key_sneak, "hide_ui": c.key_hide_ui, "tent": "«%s»" % c.key_tent,
 		"drop": "«%s»" % String(load("res://config/delivery.tres").get("key_drop")),
+		"lure": "«%s»" % String(load("res://config/creatures.tres").get("key_lure")), "album": "«%s»" % String(load("res://config/creatures.tres").get("key_album")),
 		"cleaner": "«%s»" % String(load("res://config/cleaner.tres").get("key")),
 		"hotbar": "%s–%s" % [hot[0], hot[-1]] if hot.size() > 1 else c.hotbar_keys})
 	%Back.pressed.connect(func() -> void:

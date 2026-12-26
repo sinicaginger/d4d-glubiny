@@ -92,6 +92,7 @@ func _fr_add(id: String, at: Vector3, yaw := 0.0) -> void:
 		return
 	var lk := CreatureLook.new()
 	_fr_root.add_child(lk)
+	_cr_dress(lk, d)
 	var b: Dictionary = cr_book.get(id, {})
 	lk.build(d, bool(b.get("rare", false)) and bool(b.get("shiny", false)), randf() * 9.0)
 	lk.position = at
@@ -198,7 +199,7 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	f["cry"] = float(f["cry"]) - delta
 	if float(f["cry"]) < 0.0:
 		f["cry"] = randf_range(18.0, 40.0)
-		Audio.play("cr_" + d.id, lk.position, -12.0)
+		_cr_cry(d, lk.position, -12.0)
 	if f["light"] != null:
 		var l: OmniLight3D = f["light"]
 		l.light_energy = (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
@@ -264,7 +265,7 @@ func _fr_foe(p: Vector3) -> Dictionary:
 	var best := {}
 	var bd := _crd().fight_from
 	for e: Dictionary in enemies:
-		if not bool(e["aggro"]) or bool(e.get("under", false)) or bool(e.get("dormant", false)) or float(e["hp"]) <= 0.0 or not is_instance_valid(e["node"]):
+		if not bool(e["aggro"]) or bool(e.get("under", false)) or bool(e.get("dormant", false)) or float(e["hp"]) <= 0.0 or not is_instance_valid(e["node"]) or float(e.get("weak_t", 0.0)) > _t:
 			continue
 		var ep := (e["node"] as Node3D).global_position
 		if ep.distance_to(player.global_position) > _crd().fight_from or absf(ep.y - p.y) > 4.0:
@@ -296,7 +297,7 @@ func _fr_fight(f: Dictionary, delta: float) -> bool:
 	f["cd"] = d.fight_every * randf_range(0.85, 1.2)
 	lk.lunge = 1.0
 	var dmg := _fr_power() * d.fight * _cr_k(f["id"])
-	Audio.play("cr_" + d.id, lk.position, -6.0, 1.2)
+	_cr_cry(d, lk.position, -6.0, 1.2)
 	_hit_enemy(e, dmg, v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
 	if d.element == 4:
 		_burst(ep + Vector3(0, 1.0, 0), ELEM["bolt"], 10, 4.0)
@@ -350,7 +351,7 @@ func _fr_seek(f: Dictionary, delta: float) -> bool:
 		return true
 	if lk.cheer <= 0.0:
 		lk.cheer = 1.2
-		Audio.play("cr_" + d.id, lk.position, -3.0, 1.2)
+		_cr_cry(d, lk.position, -3.0, 1.2)
 		_popup(lk.position + Vector3(0, lk.top + 0.2, 0), "сюда!", Color(0.8, 1.0, 0.7))
 		_burst(at + Vector3(0, 0.4, 0), Color(1.0, 0.95, 0.6), 6, 1.5)
 	lk.step(delta, 0.0)
@@ -385,7 +386,7 @@ func _interact() -> void:
 	var to := player.global_position - lk.position
 	lk.rotation.y = atan2(-to.x, -to.z)
 	_burst(lk.position + Vector3(0, lk.top + 0.1, 0), Color(1.0, 0.55, 0.65), 9, 1.6)
-	Audio.play("cr_" + String(f["id"]), lk.position, -3.0, 1.15)
+	_cr_cry(f["def"], lk.position, -3.0, 1.15)
 	_popup(lk.position + Vector3(0, lk.top + 0.3, 0), "♥", Color(1.0, 0.6, 0.7))
 	_cr_hearts(f["id"], 2)
 
