@@ -518,7 +518,7 @@ func _lit_fly(n: Node3D, wait: float) -> void:
 func _lit_clean(s: Dictionary) -> void:
 	var d := _lit_def()
 	if d.clean_xp > 0:
-		_gain_xp(d.clean_xp * maxi(1, level))
+		_gain_xp(d.clean_xp * maxi(1, level), "litter")
 	Audio.play("gather", player.global_position)
 	_say(d.text_clean, 3.0, Color(0.75, 1.0, 0.75))
 	_lit_grass()

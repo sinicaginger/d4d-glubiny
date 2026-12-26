@@ -256,7 +256,7 @@ func _wev_pay(d: WayEventDef, at: Vector3) -> void:
 		_drop_item(at, _make_item(_random_slot(), d.item_bonus))
 	_wev_mats(d, at)
 	if d.xp > 0:
-		_gain_xp(int(round(float(d.xp) * k)))
+		_gain_xp(int(round(float(d.xp) * k)), "way", d.title)
 
 func _wev_mats(d: WayEventDef, at: Vector3) -> void:
 	for id: String in d.materials:
@@ -723,7 +723,7 @@ func _shards_tick(ev: Dictionary, delta: float, pp: Vector3) -> bool:
 			if d.gold > 0:
 				_drop_gold(to + Vector3(0, 0.4, 0), int(round(float(d.gold) * kl)))
 			if d.xp > 0:
-				_gain_xp(int(round(float(d.xp) * kl)))
+				_gain_xp(int(round(float(d.xp) * kl)), "way", d.title)
 			if d.kind == 4:
 				player_hp = minf(max_hp, player_hp + max_hp * 0.1)
 				stamina = MAX_STAMINA
@@ -922,7 +922,7 @@ func _wev_guide_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
 				_burst(p + Vector3(0, 1.5, 0), d.color, 24, 5.0)
 				_find_learn(ev["find"], true)
 				if d.xp > 0:
-					_gain_xp(d.xp)
+					_gain_xp(d.xp, "way", d.title)
 				_wev_end(true)
 				return
 			ev["i"] = i + 1
@@ -1000,7 +1000,7 @@ func _run_tick(ev: Dictionary, delta: float) -> void:
 			if d.gold > 0:
 				_drop_gold(p + Vector3(0, 0.5, 0), d.gold)
 			if d.xp > 0:
-				_gain_xp(d.xp)
+				_gain_xp(d.xp, "way", d.title)
 	if far or float(ev["t"]) > d.life:
 		_wev_end(true)
 

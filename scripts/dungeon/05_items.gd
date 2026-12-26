@@ -688,7 +688,7 @@ func _potion_effect(eff: String) -> void:
 				e["aggro"] = false
 		"confuse": timed["confuse"] = 10.0
 		"blind": timed["blind"] = 12.0
-		"xp": _gain_xp(_xp_need() - xp)
+		"xp": _gain_xp(_xp_need() - xp, "potion")
 		"gold":
 			for k in range(8):
 				_drop_gold(pp + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), randi_range(2, 6) * floor_level)

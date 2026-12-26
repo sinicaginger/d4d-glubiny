@@ -945,7 +945,7 @@ func _cargo_deliver() -> void:
 	route_pts.clear()
 	dlv_n += 1
 	sv["gold"] = int(sv.get("gold", 0)) + pay.x
-	_log("Награда: %d зол., %d опыта" % [pay.x, pay.y], Color(1.0, 0.85, 0.3))
+	_log_reward("cargo", cd.title, "%d зол., %d опыта" % [pay.x, pay.y])
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
 		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
@@ -974,7 +974,7 @@ func _cargo_deliver() -> void:
 			_log("%s. %s" % [g.title, g.text], Color(0.75, 0.95, 1.0))
 	_story_event(11, String(c["id"]))
 	if pay.y > 0:
-		_gain_xp(pay.y)
+		_gain_xp(pay.y, "cargo", cd.title, true)
 	_cargo_fresh()
 	_hero_save()
 

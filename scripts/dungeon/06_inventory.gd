@@ -111,6 +111,59 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 		st.border_color = (RARITY_COLORS[int(it["rarity"])] as Color).darkened(0.25)
 	p.add_theme_stylebox_override("panel", st)
 
+# таблица в окне героя: [название, значение]
+func _inv_rows() -> Array:
+	var w := _weapon()
+	var rows: Array = [
+		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
+		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
+		["Оружие", _iname(w)],
+		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
+		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
+		["Крит", "%d%%" % int(round(crit * 100.0))],
+		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
+		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
+	if world_on and bool(call("_wdef").needs_enabled):
+		rows.append(["Бодрость", "%d / 100%s" % [int(need_rest), "  · нет сил" if need_rest < 25.0 else ""]])
+		rows.append(["Тепло", "%d / 100%s" % [int(need_warm), "  · холодно" if need_warm < 25.0 else ""]])
+		if need_cool < 99.0:
+			rows.append(["Прохлада", "%d / 100%s" % [int(need_cool), "  · жарко" if need_cool < 25.0 else ""]])
+	if not surface:
+		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
+	rows.append(["Убито", str(kills)])
+	return rows
+
+var _inv_live_t := 0.0
+# игра под инвентарём идёт: здоровье, мана, тепло и бодрость в окне героя меняются на глазах
+func _inv_live_tick(delta: float) -> void:
+	_inv_live_t -= delta
+	if _inv_live_t > 0.0:
+		return
+	_inv_live_t = 0.2
+	var rows := _inv_rows()
+	var ls := stats_grid.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion())
+	if ls.size() != rows.size() * 2 or range(rows.size()).any(func(i: int) -> bool: return (ls[i * 2] as Label).text != String(rows[i][0])):
+		if held.is_empty() and _win_drag_off.x < 0.0:
+			_refresh_inv()   # появилась или ушла строка («Прохлада»)
+		return
+	for i in rows.size():
+		var v := ls[i * 2 + 1] as Label
+		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "Здоровье" and player_hp < max_hp * 0.3
+		v.text = String(rows[i][1])
+		v.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if low else Color(0.95, 0.95, 0.95))
+
+# полоски здоровья остаются на виду: окно, что на них заходит, встаёт правее или ниже
+func _win_off_bars(pos: Vector2, sz: Vector2, vp: Vector2) -> Vector2:
+	var bars := hud_ui.get_node_or_null("%Bars") as Control if hud_ui != null else null
+	if bars == null or not CFG.inv_live or scr != "inv":
+		return pos
+	var r := Rect2(bars.position + Vector2(0, maxf(0.0, float(call("_menu_top")) - 10.0)), bars.size)
+	if not r.intersects(Rect2(pos, sz)):
+		return pos
+	if r.end.x + 8.0 - pos.x <= r.end.y + 8.0 - pos.y or r.end.y + 8.0 + sz.y > vp.y:
+		return Vector2(minf(r.end.x + 8.0, vp.x - sz.x), pos.y)
+	return Vector2(pos.x, r.end.y + 8.0)
+
 func _refresh_inv() -> void:
 	var shop := scr == "shop"
 	(inv_root.get_node("eqwin") as Control).size.y = (500.0 if shop else 480.0) if surface else 570.0   # на поверхности нет реликвий забега
@@ -139,23 +192,7 @@ func _refresh_inv() -> void:
 			(shop_slots[i]["price"] as Label).text = ("%d з." % int(o["value"])) if not o.is_empty() else ""
 	var w := _weapon()
 	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [String(CLASSES[cls]["name"]), level, xp, _xp_need()]
-	var rows: Array = [
-		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
-		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
-		["Оружие", _iname(w)],
-		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
-		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
-		["Крит", "%d%%" % int(round(crit * 100.0))],
-		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
-		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
-	if world_on and bool(call("_wdef").needs_enabled):
-		rows.append(["Бодрость", "%d / 100%s" % [int(need_rest), "  · устала" if need_rest < 25.0 else ""]])
-		rows.append(["Тепло", "%d / 100%s" % [int(need_warm), "  · замёрзла" if need_warm < 25.0 else ""]])
-		if need_cool < 99.0:
-			rows.append(["Прохлада", "%d / 100%s" % [int(need_cool), "  · перегрелась" if need_cool < 25.0 else ""]])
-	if not surface:
-		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
-	rows.append(["Убито", str(kills)])
+	var rows := _inv_rows()
 	for c in stats_grid.get_children():
 		c.queue_free()
 	for r: Array in rows:
@@ -345,10 +382,11 @@ func _place_windows() -> void:
 	y0 = minf(y0, hb.position.y - 12.0 - maxf(eqw.size.y, win.size.y))
 	var top := float(call("_menu_top"))   # сверху — вкладки меню
 	y0 = maxf(y0, maxf(8.0, top))
+	x0 = maxf(x0, minf(_win_off_bars(Vector2(x0, y0), eqw.size, vp).x, vp.x - total))
 	for p: Array in [[eqw, Vector2(x0, y0)], [win, Vector2(x0 + eqw.size.x + gap, y0)]]:
 		var c: Control = p[0]
 		var pos: Vector2 = saved.get(String(c.name), p[1])
-		c.position = pos.clamp(Vector2(0, top), (vp - c.size).max(Vector2(0, top)))
+		c.position = _win_off_bars(pos.clamp(Vector2(0, top), (vp - c.size).max(Vector2(0, top))), c.size, vp)
 
 # окно тянется за заголовок (верхние 40 px)
 func _win_drag(ev: InputEvent, w: Control) -> void:
@@ -359,6 +397,7 @@ func _win_drag(ev: InputEvent, w: Control) -> void:
 			w.move_to_front()
 		elif not mb.pressed and _win_drag_off.x >= 0.0:
 			_win_drag_off = Vector2(-1, -1)
+			w.position = _win_off_bars(w.position, w.size, get_viewport().get_visible_rect().size)
 			if not (sv.get("ui_win") is Dictionary):
 				sv["ui_win"] = {}
 			(sv["ui_win"] as Dictionary)[String(w.name)] = w.position
