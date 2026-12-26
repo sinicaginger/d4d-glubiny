@@ -180,17 +180,12 @@ func _fa_ride(dt: float) -> void:
 	if room.is_empty():
 		return
 	var axes := (room["xf"] as Transform3D).basis.orthonormalized()
-	var heap := room.has("bed")
-	var mid := Vector3.ZERO
-	for f: Dictionary in on:
-		mid += f["ball"]["p"] / float(on.size())
 	for i in on.size():
 		var f: Dictionary = on[i]
 		var lk: CreatureLook = f["node"]
 		var b: Dictionary = f["ball"]
-		var h := absi(hash(f["id"]))
 		# первый — рядом с водителем или прямо за спиной — следит за дорогой
-		var nap := (i > 0 or on.size() == 1 and not heap) and _fa_calm > d.alive_nap + float(i - 1) * d.alive_nap * 0.45 and lk.cheer <= 0.0
+		var nap := i > 0 and _fa_calm > d.alive_nap + float(i - 1) * d.alive_nap * 0.45 and lk.cheer <= 0.0
 		if not nap and lk.doze > 0.6 and _fa_calm < 0.1:      # разбудили
 			lk.cheer = 0.5
 		lk.doze = move_toward(lk.doze, 1.0 if nap else 0.0, dt * (0.3 if nap else 3.0))
@@ -198,14 +193,8 @@ func _fa_ride(dt: float) -> void:
 			f["cry"] = maxf(f["cry"], 4.0)
 		var t := maxf(fast, 1.0 if fly else 0.0) * (1.0 - lk.doze)
 		lk.thrill = move_toward(lk.thrill, t, dt * 2.5)
-		# высовывается в свою сторону, по очереди глубже и мельче; спящий и замёрзший — наоборот, к своим
-		var p: Vector3 = b["p"]
-		var side := signf(p.x) if heap and absf(p.x) > 0.12 else (1.0 if h % 2 == 0 else -1.0)
-		var out := Vector3(side * (0.12 + 0.07 * sin(_t * 0.6 + float(h % 60) * 0.1)), 0.05, -0.05) * lk.thrill
-		if heap:
-			var near := mid - p
-			out += near.limit_length(1.0) * Vector3(1, 0, 1) * 0.12 * maxf(lk.chill, lk.doze * 0.6)
-		else:
-			out += Vector3(0, 0, -0.05) * lk.chill
+		# в машине вся башенка высовывается в свою сторону, в мороз жмётся к середине. Башню за спиной не трогаем: она и так качается
+		var side: float = {"seat": signf((b["p"] as Vector3).x), "left": -1.0, "right": 1.0}.get(String(f.get("spot", "")), 0.0)
+		var out := Vector3(side * ((0.11 + 0.05 * sin(_t * 0.6 + side)) * lk.thrill - 0.06 * lk.chill), 0, 0)
 		var want := lk.global_basis.orthonormalized().inverse() * (axes * out) / maxf(0.2, float(b["k"]))
 		lk.peek = lk.peek.lerp(want, 1.0 - exp(-4.0 * dt))

@@ -263,7 +263,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 	_eyes_tick(delta)
 	var hop := absf(sin(_t * 9.0)) * 0.05 if cheer > 0.0 else 0.0
 	var s := 1.0 + lerpf(sin(_t * 2.6) * 0.018, sin(_t * 1.3) * 0.035 - 0.05, doze) - clampf(push.y, -12.0, 12.0) * 0.008 + hop + flat + 0.07 * thrill - 0.07 * chill
-	var up := _rear() * k * (1.0 - 0.85 * doze)      # спит — ложится, а не сидит столбиком
+	var up := _rear() * k * (1.0 - 0.85 * doze * (0.0 if astride else 1.0))      # спит на земле — ложится, а в башенке остаётся столбиком
 	_inner.position = Vector3(_shiver(), -_drop() * k + hop + _body_box().end.z * sin(up) * 0.75, -_body_box().get_center().z * k) + peek
 	_inner.rotation = Vector3(up + clampf(-push.z, -8.0, 8.0) * 0.02 - (0.15 * doze + 0.12 * _low if fig != null else 0.0), _head * 0.25, clampf(push.x, -10.0, 10.0) * 0.022 + 0.1 * doze * _side)   # назад при разгоне, наружу в повороте
 	if fig != null:

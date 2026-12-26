@@ -804,6 +804,7 @@ func _process(_d: float) -> void:
 	if inv_root.visible and (not held.is_empty()) != held_icon.visible:
 		IconVox.put(held_icon, _item_icon(held))
 		held_icon.visible = not held.is_empty()
+	_card_tick()
 	if _map_cv != null:
 		_map_cv.visible = false   # _draw_map включит, если карта в этом кадре рисуется
 	overlay.queue_redraw()

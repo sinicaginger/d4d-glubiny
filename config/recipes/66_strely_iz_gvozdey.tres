@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Стрелы из гвоздей"
+description = "Криво, но летит."
+junk = true
+where = 1
+need_1 = "08_gvozdi"
+count_1 = 3
+need_2 = "herb"
+count_2 = 2
+gives = 2
+amount = 8

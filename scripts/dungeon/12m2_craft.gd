@@ -32,7 +32,7 @@ func _recipe(id: String) -> RecipeDef:
 	return load(p) as RecipeDef if id != "" and ResourceLoader.exists(p) else null
 
 func _recipes(where := -1) -> Array:
-	return _dir_res(RECIPE_DIR).filter(func(r: Resource) -> bool: return r is RecipeDef and (r as RecipeDef).enabled and (where < 0 or (r as RecipeDef).where == where))
+	return _dir_res(RECIPE_DIR).filter(func(r: Resource) -> bool: return r is RecipeDef and (r as RecipeDef).enabled and (_craft().junk_on or not (r as RecipeDef).junk) and (where < 0 or (r as RecipeDef).where == where))
 
 # ───── СОХРАНЕНИЕ: рецепты и еда — у героя, во всех мирах ─────
 
@@ -56,7 +56,7 @@ func _recipe_open(r: RecipeDef) -> bool:
 # рассказать герою закрытый рецепт. true — это новость
 func _recipe_learn(id: String) -> bool:
 	var r := _recipe(id)
-	if r == null or not r.enabled or _recipe_open(r):
+	if r == null or not r.enabled or r.junk and not _craft().junk_on or _recipe_open(r):
 		return false
 	recipes_known.append(id)
 	if not _news_recipe(r, id):
@@ -87,6 +87,63 @@ func _recipe_can(r: RecipeDef) -> bool:
 		if _mat_count(id) < int(needs[id]):
 			return false
 	return true
+
+# Кроме материалов в дело идут мусор из мешка (id — имя файла из config/litter) и еда из рюкзака (имя файла рецепта)
+func _need_litter(id: String) -> LitterKindDef:
+	return null if _materials().has(id) else _lit_kind(id)
+
+func _need_food(id: String) -> RecipeDef:
+	return null if _materials().has(id) else _recipe(id)
+
+func _mat_count(id: String) -> int:
+	if _need_litter(id) != null:
+		return int(lit_bag.get(id, 0))
+	if _need_food(id) == null:
+		return super(id)
+	var n := 0
+	for it: Dictionary in inv:
+		if String(it.get("slot", "")) == "food" and String(it.get("id", "")) == id:
+			n += int(it.get("count", 1))
+	return n
+
+func _mat_take(id: String, n: int) -> void:
+	if _need_litter(id) != null:
+		lit_bag[id] = int(lit_bag.get(id, 0)) - n
+		if int(lit_bag[id]) <= 0:
+			lit_bag.erase(id)
+		return
+	if _need_food(id) == null:
+		super(id, n)
+		return
+	for i in inv.size():
+		var it: Dictionary = inv[i]
+		if n > 0 and String(it.get("slot", "")) == "food" and String(it.get("id", "")) == id:
+			var k := mini(n, int(it.get("count", 1)))
+			it["count"] = int(it["count"]) - k
+			n -= k
+			if int(it["count"]) <= 0:
+				inv[i] = {}
+
+func _mat_title(id: String) -> String:
+	var k := _need_litter(id)
+	var r := _need_food(id)
+	return k.title if k != null else (r.title if r != null else super(id))
+
+func _mat_item(id: String, n := 1) -> Dictionary:
+	var k := _need_litter(id)
+	if k != null:   # только для картинки: сам мусор лежит в мешке, а не в рюкзаке
+		return {"slot": "mat", "id": id, "name": k.title, "icon": "gem", "count": n, "value": k.gold, "rarity": 0}
+	var r := _need_food(id)
+	return _food_item(r, n) if r != null else super(id, n)
+
+func _need_where(id: String) -> String:
+	if _materials().has(id):
+		return _mat_where(_materials()[id])
+	var k := _need_litter(id)
+	if k != null:
+		return "в мусоре у захваченных мест" if k.only_captured else ("в мусоре у шоссе, ближе к заводу чаще" if k.far_more > 1.0 else "в мусоре у шоссе и вышек")
+	var r := _need_food(id)
+	return "" if r == null else ("в автоматах и в мусоре у шоссе" if r.where == 3 else "готовят у костра")
 
 # где искать материал: словами из файла или по биомам, дальности и врагам
 func _mat_where(md: MaterialDef) -> String:
@@ -125,8 +182,12 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 		6:
 			var p := "res://config/clothes/%s.tres" % r.item
 			return _at_hero_level(func() -> Dictionary: return _make_cloth(load(p))) if ResourceLoader.exists(p) else {}
-		7: return _at_hero_level(_forge_weapon.bind(r.rarity))
-		8: return _at_hero_level(_forge_armor.bind(r.item, r.rarity))
+		7: return _at_hero_level(_forge_weapon.bind(r.rarity, _weapon_title(r.item)))
+		8:
+			var it := _at_hero_level(_forge_armor.bind(r.item, r.rarity))
+			if r.item_name != "":
+				it["name"] = r.item_name
+			return it
 		10: return _mat_item(r.item, r.amount)
 		11: return _make_glow(r.amount)
 	return {}
@@ -139,9 +200,17 @@ func _at_hero_level(f: Callable) -> Dictionary:
 	floor_level = was
 	return it
 
-# того же вида, что в руке; с пустыми руками — какое выйдет
-func _forge_weapon(rar: int) -> Dictionary:
-	return _make_weapon(rar, String(_weapon().get("n", "")))
+# kind — какое; пусто — того же вида, что в руке, а с пустыми руками — какое выйдет
+func _forge_weapon(rar: int, kind := "") -> Dictionary:
+	return _make_weapon(rar, kind if kind != "" else String(_weapon().get("n", "")))
+
+func _weapon_title(file: String) -> String:
+	var w := _weapon_by_file(file)
+	return w.title if w != null else ""
+
+func _weapon_by_file(file: String) -> WeaponDef:
+	var p := "res://config/weapons/%s.tres" % file
+	return load(p) as WeaponDef if file != "" and ResourceLoader.exists(p) else null
 
 func _forge_armor(slot: String, rar: int) -> Dictionary:
 	var pity := rarity_pity
@@ -160,6 +229,7 @@ func _recipe_do(r: RecipeDef) -> bool:
 		return false
 	var needs := _recipe_needs(r)
 	var was := inv.duplicate(true)
+	var bag := lit_bag.duplicate()
 	var it := {}
 	if r.gives == 9:
 		if not _cargo_mend(float(r.amount)):
@@ -173,6 +243,7 @@ func _recipe_do(r: RecipeDef) -> bool:
 	if not it.is_empty() and not _add_to_inv(it):
 		for i in was.size():
 			inv[i] = was[i]
+		lit_bag = bag
 		_craft_note(_craft().no_room)
 		return false
 	if r.gives == 5:
@@ -199,6 +270,27 @@ func _food_k(field: String) -> float:
 func _food_is(field: String) -> bool:
 	var r := _food_def()
 	return r != null and bool(r.get(field))
+
+func _food_lure(id: String) -> bool:
+	var r := _need_food(id)
+	return r != null and r.lure
+
+## нашлась целая еда: в рюкзак. false — некуда
+func _food_find(id: String) -> bool:
+	var r := _recipe(id)
+	return r != null and _add_to_inv(_food_item(r, 1))
+
+# автомат выдаёт банку в рюкзак; некуда или хлам выключен — выпивается сразу, как раньше
+func _vend_give(it: Dictionary) -> String:
+	var v: VendingDef = it["def"]
+	var r := _recipe(v.food)
+	if bool(it["dead"]) or not _craft().junk_on or r == null or not r.enabled or not _add_to_inv(_food_item(r, 1)):
+		return super(it)
+	Audio.play("block", it["pos"], -6.0, 0.7)   # банка стукнула о лоток
+	Audio.play("pickup", player.global_position)
+	_say("%s — в рюкзаке" % r.title, 2.2)
+	_hero_save()
+	return r.title
 
 # что даёт блюдо, словами
 func _food_text(r: RecipeDef) -> String:
@@ -232,6 +324,8 @@ func _food_text(r: RecipeDef) -> String:
 	var out := ", ".join(now)
 	if not w.is_empty():
 		out += ("; " if out != "" else "") + "%s мин: %s" % [str(snappedf(r.minutes * _craft().last, 0.1)).trim_suffix(".0"), ", ".join(w)]
+	if r.lure:
+		out += ("; " if out != "" else "") + "любят все существа"
 	return out.left(1).to_upper() + out.substr(1)
 
 func _eat(r: RecipeDef) -> void:
@@ -244,11 +338,34 @@ func _eat(r: RecipeDef) -> void:
 	if r.cure:
 		for k: String in ["poison", "confuse", "blind"]:
 			timed.erase(k)
-	food = {"id": _recipe_id(r), "t": r.minutes * _craft().last * 60.0}
+	if _food_lasts(r):
+		food = {"id": _recipe_id(r), "t": r.minutes * _craft().last * 60.0}
+	if _craft().junk_on and _lit_def().enabled and _lit_kind(r.leaves) != null:
+		lit_bag[r.leaves] = int(lit_bag.get(r.leaves, 0)) + 1
 	_needs_shown = "-"
 	Audio.play("potion", player.global_position)
 	_say(_craft().eaten.replace("{what}", r.title).replace("{effect}", _food_text(r)), 3.5, Color(1.0, 0.88, 0.65))
 	_recalc()
+
+## кнопка в пульте (P → «Мир» → «Готовка и крафт»): всего понемногу, чтобы попробовать поделки сразу
+func _junk_trial() -> String:
+	if not _craft().junk_on:
+		return "Хлам с дороги выключен: сначала поставь галочку и запиши"
+	for k: LitterKindDef in _lit_kinds():
+		if k.food == "":
+			lit_bag[_lit_id(k)] = maxi(10, int(lit_bag.get(_lit_id(k), 0)))
+	var room := true
+	for id: String in ["kola", "shokoladka"]:
+		room = room and _add_to_inv(_food_item(_recipe(id), 3))
+	for id: String in ["daisy", "herb", "mushroom", "root"]:
+		room = room and (_mat_count(id) >= 4 or _add_to_inv(_mat_item(id, 4)))
+	_recalc()
+	_hero_save()
+	return "Хлам в мешке. Закрой пульт, сядь у костра (E, ещё раз E) — вкладка «%s»%s" % [_craft().tab_craft, "" if room else ". Рюкзак полон: трав или еды влезло не всё"]
+
+# есть ли у блюда действие на время; у шоколадки — только сразу, и прежнего блюда она не сбивает
+func _food_lasts(r: RecipeDef) -> bool:
+	return r.regen > 0.0 or r.stamina > 0.0 or r.carry > 0.0 or r.speed > 0.0 or r.damage > 0.0 or r.armor > 0.0 or r.quiet > 0.0 or r.warm or r.cool
 
 func _drink(it: Dictionary) -> void:
 	if String(it["slot"]) != "food":
@@ -333,7 +450,7 @@ func _climate_heat_tick(dt: float) -> void:
 
 func _craft_tab_on(where: int) -> bool:
 	var d := _craft()
-	return [d.cook_on, d.craft_on, d.smith_on][where]
+	return where < 3 and bool([d.cook_on, d.craft_on, d.smith_on][where])
 
 func _fire_tabs() -> Array:
 	return [0, 1].filter(func(t: int) -> bool: return _craft_tab_on(t))
@@ -415,8 +532,8 @@ func _craft_show(keep: bool) -> void:
 		"Готовят и мастерят у костра, куют у кузнеца" if _craft_view else "Золото %d  ·  факелов %d" % [int(sv.get("gold", 0)), torches], keep)
 
 func _need_row(id: String, n: int) -> Dictionary:
-	var md: MaterialDef = _materials().get(id)
-	return {"icon": _item_icon(_mat_item(id)) if md != null else null, "name": _mat_title(id), "have": _mat_count(id), "need": n, "where": _mat_where(md) if md != null else ""}
+	var it := _mat_item(id)
+	return {"icon": _item_icon(it) if not it.is_empty() else null, "name": _mat_title(id), "have": _mat_count(id), "need": n, "where": _need_where(id)}
 
 func _craft_row(r: RecipeDef) -> Dictionary:
 	if not _recipe_open(r):
@@ -432,7 +549,8 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 			row["effect"] = "Сейчас факелов: %d. Два факела — это костёр" % torches if _wdef().campfire_cost == 2 else "Сейчас факелов: %d" % torches
 		7:
 			var w := _weapon()
-			row["effect"] = "Выйдет %s: «%s»" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], String(w["n"])] if w.has("n") else "Какое выйдет, такое выйдет. Возьми в руку оружие, и новое будет того же вида"
+			var wd := _weapon_by_file(r.item)
+			row["effect"] = _weapon_text(wd, r.rarity) if wd != null else "Выйдет %s: «%s»" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], String(w["n"])] if w.has("n") else "Какое выйдет, такое выйдет. Возьми в руку оружие, и новое будет того же вида"
 		9:
 			row["effect"] = "Целость посылки +%d%%" % r.amount
 			var worst := _cargo_worst()
@@ -443,14 +561,29 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 		row["title"] = String(row["title"]) + " · новое"
 	return row
 
+# чем это оружие отличается: по числам из его файла
+func _weapon_text(d: WeaponDef, rar: int) -> String:
+	var it := _at_hero_level(_make_weapon.bind(rar, d.title, true))
+	var w: Array[String] = ["урон %s" % str(it["dmg"]).trim_suffix(".0")]
+	if d.kind == "magic":
+		w.append("%s, мана %d" % [ELEM_DESC[it["elem"]], int(d.mana)])
+	if d.push >= 2.0:
+		w.append("враги улетают")
+	if d.stun >= 0.3:
+		w.append("оглушает")
+	if d.crit > 0.0:
+		w.append("чаще бьёт в больное место")
+	return "%s: %s. Сила — под твой уровень" % [String(it["name"]), ", ".join(w)]
+
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид
 func _recipe_icon(r: RecipeDef) -> Texture2D:
 	if r.icon != null:
 		return IconVox.icon([_recipe_id(r)], {}, r.icon, IconVox.redrawn(r.icon))
 	match r.gives:
 		5: return IconVox.icon(["torch"], {}, _tex("torch"), IconVox.redrawn(_tex("torch")))
+		7 when r.item != "": return _item_icon(_at_hero_level(_make_weapon.bind(r.rarity, _weapon_title(r.item), true)))
 		7: return _item_icon(_weapon()) if _weapon().has("n") else _item_icon({"slot": "weapon", "n": "Меч", "icon": "sword"})
-		8: return _item_icon({"slot": r.item, "icon": {"shield": "shield", "head": "helmet", "body": "chest", "feet": "boots"}.get(r.item, "shield")})
+		8: return _item_icon({"slot": r.item, "name": r.item_name, "icon": {"shield": "shield", "head": "helmet", "body": "chest", "feet": "boots"}.get(r.item, "shield")})
 		9: return IconVox.icon(["cargo"], {}, _tex("crate"), IconVox.redrawn(_tex("crate")))
 	return _item_icon(_recipe_make(r))
 
