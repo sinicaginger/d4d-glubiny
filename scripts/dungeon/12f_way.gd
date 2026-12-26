@@ -284,16 +284,23 @@ const GUARD_OFF := 13.0    # клеток от тихой дороги
 func _guard_near(c: Vector2i, list: Array) -> bool:
 	return list.any(func(w: Array) -> bool: return Vector2(int(w[0]) - c.x, int(w[1]) - c.y).length() < 24.0)
 
-# поставить стражу; живой она станет, как любая стая, когда герой подойдёт
+# поставить стражу; живой она станет, как любая стая, когда герой подойдёт. Кто уже стоит на своём месте, остаётся
 func _guards_on(spots: Array) -> void:
+	var at_spot := func(r: Dictionary) -> int: return spots.find_custom(func(s: Dictionary) -> bool: return s["at"] == (r["guard"] as Dictionary)["at"])
+	var stay := _guards.filter(func(r: Dictionary) -> bool: return int(at_spot.call(r)) >= 0)
+	_guards = _guards.filter(func(r: Dictionary) -> bool: return int(at_spot.call(r)) < 0)
 	_guards_off()
+	_guards = stay
+	for r: Dictionary in _packs_live:   # эти ещё стоят здесь с прошлого раза
+		if r.has("guard") and int(at_spot.call(r)) >= 0 and not _guards.any(func(g: Dictionary) -> bool: return is_same(g, r)):
+			(_packs[_pack_key(r["at"])] as Array).append(r)
+			_guards.append(r)
 	var d: DeliveryDef = call("_dlv")
 	for s: Dictionary in spots:
 		var c: Vector2i = s["at"]
-		var here := _packs_live.filter(func(r: Dictionary) -> bool: return r.has("guard") and (r["guard"] as Dictionary)["at"] == c)
-		if not here.is_empty():   # эти ещё стоят здесь с прошлого раза
-			_packs[_pack_key(here[0]["at"])].append(here[0])
-			_guards.append(here[0])
+		var here := _guards.filter(func(r: Dictionary) -> bool: return (r["guard"] as Dictionary)["at"] == c)
+		if not here.is_empty():
+			here[0]["guard"] = s
 			continue
 		var pool: Array[String] = _surf_biome_at(c).field_mobs
 		if pool.is_empty():
@@ -331,6 +338,8 @@ func _guards_off() -> void:
 		for q: Vector2i in _packs:
 			(_packs[q] as Array).erase(rec)
 		_packs_q.erase(rec)
+		if (rec["live"] as Array).is_empty():
+			rec.erase("on")
 		if rec.has("next"):   # вышла не вся: кто вышел, уйдёт вместе с остальными
 			rec.erase("next")
 			_packs_live.append(rec)
