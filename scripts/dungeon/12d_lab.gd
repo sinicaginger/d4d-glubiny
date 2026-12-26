@@ -80,6 +80,8 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 			_sky_layer_set()
 	if path != LAB_WATER and path != LAB_FIRE:
 		_sky_now()
+	if nm.begins_with("rainbow"):
+		_rainbow_try()   # правят радугу — показать её, даже если сейчас её нет
 	_lab_rainbow()
 
 # радугу держат в небе (rainbow_show) — без долгого проступания
@@ -120,7 +122,7 @@ func _lab_look_tick(delta: float) -> void:
 	_stars_follow()
 	_sky_follow()
 	_rays_tick(delta)
-	_rainbow_tick(delta)
+	_rainbow_tick(delta if _is_night() else 0.0)   # показанная радуга не тает, пока открыт пульт
 	if not Game.nature_only():
 		call("_cr_births_tick")   # существа после правки приходят по одному
 

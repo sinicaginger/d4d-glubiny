@@ -998,21 +998,11 @@ func put(path: String, nm: String, v: Variant) -> void:
 		g._lab_look(path, nm, v)
 	elif path == SOUND:
 		Audio.try_out(nm, v)   # слышно сразу
-	elif path == DAY and (nm.begins_with("rays_") or nm.begins_with("rainbow")):
-		_day_try(nm, v)
 	if path == DAY and nm == "hold_time" and v == true:
 		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
 	if path == DAY and is_instance_valid(_hour):
 		(_hour.get_meta("tell") as Callable).call()
 	count()
-
-# лучи солнца и радуга: видно сразу, ещё до записи
-func _day_try(nm: String, v: Variant) -> void:
-	g._cycle().set(nm, v)
-	if nm.begins_with("rainbow"):
-		g._rainbow_try()
-	elif g.surface:
-		g._sky_now()
 
 # забыть незаписанное; картинки и небо, которые уже показаны по-новому, вернуть
 func _forget() -> void:
@@ -1028,8 +1018,6 @@ func _forget() -> void:
 				g._lab_look(path, nm, _file_val(path, nm))
 			elif path == SOUND:
 				Audio.try_out(nm, _file_val(path, nm))
-			elif path == DAY and (nm.begins_with("rays_") or nm.begins_with("rainbow")):
-				_day_try(nm, _file_val(path, nm))
 
 func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):
