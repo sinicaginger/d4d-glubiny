@@ -6,7 +6,8 @@ extends RefCounted
 const FILE := "res://config/audio.tres"
 # подписи звуков, у которых нет своего поля в audio.tres
 const NAMES := {
-	"step_grass": "Шаг: трава", "step_sand": "Шаг: песок", "step_snow": "Шаг: снег", "step_stone": "Шаг: камень и дорога", "step_wood": "Шаг: доски", "step_water": "Шаг: по воде",
+	"step_grass": "Шаг: трава", "step_dirt": "Шаг: просёлок и тропа", "step_sand": "Шаг: песок", "step_snow": "Шаг: снег", "step_stone": "Шаг: камень и шоссе", "step_wastes": "Шаг: щебень в пустошах",
+	"step_mire": "Шаг: топь", "step_wood": "Шаг: доски", "step_water": "Шаг: по воде", "step_gear": "Ремни и одежда на бегу",
 	"shield_surf": "Катание на щите", "tent": "Палатка", "night_tall": "Ночью: Долговязый", "night_listener": "Ночью: Слухач", "night_burrower": "Ночью: Подпесочник",
 	"night_frostbride": "Ночью: Стужа", "enemy_alert_rat": "Заметила крыса", "enemy_alert_slime": "Заметил слизень", "enemy_alert_skeleton": "Заметил скелет", "enemy_alert_ghost": "Заметил призрак",
 	"enemy_alert_wraith": "Заметил дух", "enemy_alert_necro": "Заметил некромант", "enemy_alert_watcher": "Заметил наблюдатель", "enemy_alert_guard": "Заметил охранник", "enemy_alert_iron_dog": "Заметил железный пёс",
@@ -18,6 +19,8 @@ const NAMES := {
 	"calls_snow_night": "Голоса: волки", "calls_wastes": "Голоса: ворона", "calls_beach": "Голоса: чайки", "calls_mire": "Голоса: лягушки", "calls_desert": "Голоса: порыв в пустыне",
 	"calls_cave": "Голоса: капли в пещере", "calls_captured": "Голоса: далёкое железо"}
 
+const LANDS := ["step_grass", "step_dirt", "step_sand", "step_snow", "step_stone", "step_wastes", "step_mire", "step_wood", "step_water"]
+
 static func fill(w: Control, rows: Control) -> void:
 	var now: Label = w.ui._note(Audio.now_text())
 	rows.add_child(now)
@@ -27,6 +30,18 @@ static func fill(w: Control, rows: Control) -> void:
 	t.timeout.connect(func() -> void: now.text = Audio.now_text())
 	now.add_child(t)
 	rows.add_child(w.ui._note("Музыка меняется сама. Положи трек в sounds/music с одним из имён выше — и он заиграет, перезапускать игру не нужно."))
+	rows.add_child(w.ui._label("Шаги: послушать и сравнить", 17))
+	rows.add_child(w.ui._note("Герой пройдёт шагом, пробежит и прокрадётся. Какие звучат в игре, выбирается выше, в группе «Шаги»."))
+	for land in LANDS:
+		var h := HBoxContainer.new()
+		var l: Label = w.ui._label(String(NAMES[land]).trim_prefix("Шаг: "), 14)
+		l.custom_minimum_size.x = 190
+		h.add_child(l)
+		for k in 3:
+			var b: Button = w.ui._button(["▶ мои", "▶ новые", "▶ вперемешку"][k], func() -> void: Audio.walk(land, k))
+			b.set_meta("no_click", true)
+			h.add_child(b)
+		rows.add_child(h)
 	var desc: Dictionary = {}
 	for p: Dictionary in w.props(FILE):
 		desc[p["name"]] = p["desc"]
@@ -50,6 +65,8 @@ static func _ids(folder: String, props: Array) -> Array:
 			var fn := f.trim_suffix(".import")
 			if Audio.EXT.has(fn.get_extension().to_lower()):
 				var b := fn.get_basename()
+				if b.begins_with("step_") and (b.contains("_run") or b.contains("_sneak") or b.contains("_extra")):   # их громкость — у самой земли
+					continue
 				var i := b.rfind("_")
 				out[b.left(i) if i > 0 and b.substr(i + 1).is_valid_int() else b] = true
 	return out.keys()

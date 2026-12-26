@@ -553,6 +553,7 @@ func _physics_process(delta: float) -> void:
 		sprinting = _air_sprint and wish.length() > 0.1
 	else:
 		_air_sprint = sprinting
+	run_now = sprinting
 	if sprinting:
 		spd *= SPRINT_MULT
 		if swimming:
