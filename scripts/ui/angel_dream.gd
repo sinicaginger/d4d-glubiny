@@ -98,12 +98,19 @@ void fragment() {
 	q.position = Vector3(0, 1.9, -1.1)
 	_vp.add_child(q)
 	_key = DirectionalLight3D.new()
-	_key.rotation_degrees = Vector3(-40, -42, 0)
+	_key.rotation_degrees = Vector3(-40, -20 if _angel.cube > 0.0 else -42, 0)   # кубикам свет ближе к прямому: сбоку они рябят
 	_key.light_color = Color(1.0, 0.95, 0.88)
 	_key.shadow_enabled = true
 	_key.directional_shadow_max_distance = 12.0
 	_key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_vp.add_child(_key)
+	var soft := OmniLight3D.new()   # мягкий тёплый свет на лицо
+	soft.light_color = Color(1.0, 0.9, 0.8)
+	soft.light_energy = 0.22
+	soft.light_specular = 0.0
+	soft.omni_range = 2.2
+	soft.position = Vector3(0.15, 1.5, 1.3)
+	_vp.add_child(soft)
 	for s: float in [-1.0, 1.0]:   # свет из-за спины очерчивает крылья
 		var o := OmniLight3D.new()
 		o.light_color = def.aura

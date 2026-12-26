@@ -53,7 +53,7 @@ const SWITCHES := [
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"], ["Жители сидят кругом у кристалла (пока нет домов)", W, "village_circle"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
-	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Сон с ангелом перед началом, у нового героя в новом мире (Esc — пропустить)", ANGEL, "dream"], ["Статуя ангела там, где просыпаешься", ANGEL, "statue"], ["После гибели просыпаться у статуи, пока не спал в палатке или приюте (без галочки — в деревне)", ANGEL, "wake"],
+	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Сон с ангелом перед началом, у нового героя в новом мире (Esc — пропустить)", ANGEL, "dream"], ["Ангел из кубиков (без галочки — гладкий)", ANGEL, "voxel"], ["Статуя ангела там, где просыпаешься", ANGEL, "statue"], ["Надгробия и кресты рядом со статуей", ANGEL, "graves"], ["После гибели просыпаться у статуи, пока не спал в палатке или приюте (без галочки — в деревне)", ANGEL, "wake"],
 	["Ролик про завод перед сном, у нового героя в новом мире (Esc — пропустить)", PROLOGUE, "enabled"],
 	["Захваченные места", W, "on_captured"], ["Путь вышек: по порядку, с подарками и Сердцем", "res://config/tower_path.tres", "enabled"], ["Мазутные озёра", W, "on_oil_lakes"], ["Очиститель", "res://config/cleaner.tres", "enabled"],
 	["Заметки «что вокруг»", W, "goals_on"], ["Ежедневные и недельные дела", "res://config/progress.tres", "weekly"],
@@ -1157,7 +1157,7 @@ func when(path: String, p: Dictionary) -> String:
 		return "live"
 	if path == W and NEW_WORLD.has(nm):
 		return "world"
-	if path == PROLOGUE or path == ANGEL and p["top"] != "Статуя в поле":
+	if path == PROLOGUE or path == ANGEL and p["top"] != "Статуя в поле" and nm != "voxel":
 		return "world"
 	if path == W and NEW_HERO.has(nm):
 		return "hero"
