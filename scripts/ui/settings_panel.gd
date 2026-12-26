@@ -21,6 +21,7 @@ const HINTS := {
 	"Preset": "«Как задумано» — полная картинка. Остальные легче для компьютера.",
 	"Sharpness": "Разрешение 3D. Ниже — мягче картинка и заметно меньше работы видеокарте. Интерфейс остаётся чётким.",
 	"Fps": "Меньше кадров — меньше греется. 30 кадров — примерно вдвое меньше работы, чем 60.",
+	"Steady": "Когда видеокарта не успевает, картинка сама становится чуть мягче, а потом возвращается. Интерфейс не меняется.",
 	"Shadows": "Для теней вся сцена рисуется ещё раз. «Лёгкие» — короче и мягче.",
 	"Msaa": "Убирает лесенки на краях кубиков.",
 	"Detail": "Как близко земля и деревья становятся из крупных кубиков.",
@@ -62,6 +63,7 @@ func _ready() -> void:
 		ob.item_selected.connect(func(i: int) -> void: _put(key, ob.get_item_id(i)))
 	%Sharpness.value_changed.connect(func(v: float) -> void: _put("sharpness", snappedf(v, 0.05)))
 	%Grass.value_changed.connect(func(v: float) -> void: _put("grass", snappedf(v, 0.1)))
+	%Steady.toggled.connect(func(on: bool) -> void: _put("steady", on))
 	%Ground.toggled.connect(func(on: bool) -> void: _put("ground", on))
 	%Real.toggled.connect(func(on: bool) -> void: _put("real", on))
 	%Glow.toggled.connect(func(on: bool) -> void: _put("glow", on))
@@ -124,6 +126,7 @@ func _sync() -> void:
 	%SharpnessValue.text = "%d%% · %d×%d" % [roundi(float(Gfx.value("sharpness")) * 100.0), roundi(px.x), roundi(px.y)]
 	%Grass.set_value_no_signal(float(Gfx.value("grass")))
 	%GrassValue.text = "%d%%" % roundi(float(Gfx.value("grass")) * 100.0)
+	%Steady.set_pressed_no_signal(bool(Gfx.value("steady")))
 	%Ground.set_pressed_no_signal(bool(Gfx.value("ground")))
 	%Real.set_pressed_no_signal(bool(Gfx.value("real")))
 	%Glow.set_pressed_no_signal(bool(Gfx.value("glow")))

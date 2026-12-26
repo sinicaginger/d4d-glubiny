@@ -1761,8 +1761,11 @@ func _perf_tick(delta: float) -> void:
 	var code := 0.0
 	for k: String in _perf:
 		code += float(_perf[k]) / 1000.0 / _perf_n
-	lines.append("FPS %d   кадр %.1f мс (худший %.1f)   видеокарта %.1f мс   подготовка %.1f мс   код %.1f мс" % [Engine.get_frames_per_second(),
-		_perf_t * 1000.0 / _perf_n, _perf_worst * 1000.0, _perf_gpu / _perf_n, _perf_cpu / _perf_n, code])
+	var ms := _perf_t * 1000.0 / _perf_n
+	# Mac времени видеокарты не отдаёт: показываем, сколько кадр ждал её и экран
+	var gpu := "видеокарта %.1f мс" % (_perf_gpu / _perf_n) if _perf_gpu > 0.01 else "ожидание видеокарты и экрана %.1f мс" % maxf(0.0, ms - code - _perf_cpu / _perf_n)
+	lines.append("FPS %d   кадр %.1f мс (худший %.1f)   %s   подготовка %.1f мс   код %.1f мс" % [Engine.get_frames_per_second(),
+		ms, _perf_worst * 1000.0, gpu, _perf_cpu / _perf_n, code])
 	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
 		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
 	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [
