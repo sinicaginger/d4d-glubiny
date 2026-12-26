@@ -253,9 +253,19 @@ def _():
     return m.box(2, -1, 1, 4, 1, 2, "G")
 @item("metatelnye_nozhi")
 def _():
-    k = M().art(["..W..", ".WBb.", ".WBb.", ".WBb.", ".WBb.", ".WBb.", "..B..", "..P..", "..P..", ".P.P.", "..P.."], {"W": "W", "B": "B", "b": "B-", "P": ("P", 0)})
+    # три ножа веером, рукояти вместе: их держат в одной руке
     m = M()
-    return m.add(k, 0, 0, 0).add(k, 5, 3, 3).add(k, 10, 6, 6)
+    for q, y in ((-1, 2), (1, 0)):
+        for i in range(0, 25):
+            t = i / 2.0
+            x, z = q * t * .62, t * .8
+            c = "P" if t < 4 else "#33343f" if t < 5 else None
+            if c:
+                m.box(round(x), y, round(z), round(x) + 1, y, round(z), c)
+            else:
+                m.put(x, y, z, "B").put(round(x) + 1, y, z, "W" if q > 0 else "B-").put(round(x) - (t < 10.5), y, z, "W" if q < 0 else "B-")
+    k = M().art(["..W..", ".WBb.", ".WBb.", ".WBb.", ".WBb.", ".WBb.", ".WBb.", ".KKK.", "..P..", "..P..", "..P..", "..P..", "..P.."], {"W": "W", "B": "B", "b": "B-", "P": "P", "K": "#33343f"})
+    return m.add(k, -2, 1, 0)
 
 def bow(m, n, bend, tip="G"):
     """лук: дуга слева, тетива справа"""
