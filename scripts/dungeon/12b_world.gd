@@ -623,10 +623,13 @@ func _world_end_run(won: bool) -> bool:
 	var who := last_hit_by if last_hit_by != "" else "что-то"
 	_wake_up()
 	var at_tent := _tent_wake()
-	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else ("Тебя убил: %s. Тебя выходили в деревне." if _circle_on() else "Тебя убил: %s. Очнулась в таверне.")) % who, 3.0, Color(1.0, 0.6, 0.55))
+	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else _wake_said()) % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost > 0 or bag > 0:
 		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
 	return true
+
+func _wake_said() -> String:
+	return "Тебя убил: %s. Тебя выходили в деревне." if _circle_on() else "Тебя убил: %s. Очнулась в таверне."
 
 # ───── ЭКРАН СМЕРТИ ─────
 var death_t := 0.0

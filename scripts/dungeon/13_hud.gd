@@ -977,7 +977,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)],
+	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
 	"find": ["Что-то интересное", Color(1.0, 0.95, 0.75)], "f_wisp": ["Огонёк", Color(0.55, 0.95, 1.0)],
@@ -1085,6 +1085,13 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.3), p + Vector2(0, r * 0.4), p + Vector2(r, -r * 0.3)]), ol, r * 0.7)
 			overlay.draw_polyline(PackedVector2Array([p + Vector2(-r, -r * 0.3), p + Vector2(0, r * 0.4), p + Vector2(r, -r * 0.3)]), col, r * 0.4)
 			return
+		"angel":   # два крыла и голова
+			for w6: Array in [[ol, 1.25], [col, 1.0]]:
+				var r6 := r * float(w6[1])
+				for s6: float in [-1.0, 1.0]:
+					overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(0, r6 * 0.5), p + Vector2(s6 * r6 * 0.7, -r6), p + Vector2(s6 * r6 * 1.25, -r6 * 0.7), p + Vector2(s6 * r6 * 1.1, r6 * 0.7)]), w6[0])
+				overlay.draw_circle(p + Vector2(0, -r * 0.35), r6 * 0.42, w6[0])
+			return
 		"birds":   # след птичьей лапы
 			for w4: Array in [[ol, 0.75], [col, 0.36]]:
 				for q4: Vector2 in [Vector2(-0.95, -0.55), Vector2(0, -1.15), Vector2(0.95, -0.55), Vector2(0, 1.0)]:
@@ -1185,6 +1192,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 					return "%s · ур. %d" % [String(lc.get("name", "Пещера")), _land_level(mk["cell"])]
 		"shelter":
 			return _dlv_village(int(mk["vi"]))
+		"angel":
+			return Angel.def().title
 		"moto_shed":
 			return "Старый сарай"
 		"moto_part":
