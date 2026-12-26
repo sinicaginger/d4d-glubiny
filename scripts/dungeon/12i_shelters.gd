@@ -140,6 +140,7 @@ func _shelter_cells(n: int) -> Array:
 	var pool: Array = []
 	var near_pool: Array = []
 	for t in 7000:
+		Loading.tick()
 		var close := t % 2 == 0   # половина проб — для ближних
 		var c := home + Vector2i((Vector2.from_angle(rng.randf() * TAU) * first * rng.randf_range(0.85, 1.6)).round()) if close \
 				else Vector2i(rng.randi_range(8, MAP_W - 9), rng.randi_range(8, MAP_H - 9))
@@ -151,6 +152,7 @@ func _shelter_cells(n: int) -> Array:
 	var out: Array = []
 	var gap := d.shelter_gap * d.way_far / CELL
 	while out.size() < n:
+		Loading.tick()
 		var from_home := out.size() < maxi(1, d.shelter_near) and not near_pool.is_empty()
 		var ring := minf(first * (1.0 + 0.2 * float(out.size())), maxf(edge, 40.0) * 0.9)
 		var fit: Array = []

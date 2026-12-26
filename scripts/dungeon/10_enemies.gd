@@ -2086,6 +2086,14 @@ func _lock_point() -> Vector3:
 	var en: Node3D = env
 	return en.global_position + Vector3(0, float(lock_e["h"]) * 0.55, 0)
 
+# обводка захваченного врага: каждый кадр, чтобы сошла и там, где захват сняли в обход _lock_clear
+func _lock_outline_tick() -> void:
+	var en: Variant = lock_e.get("node") if CFG.lock_outline and not (ui_hidden and CFG.hide_ui_marks) and not lock_e.is_empty() and float(lock_e["hp"]) > 0.0 else null
+	lock_line.color = CFG.lock_outline_color
+	lock_line.width = CFG.lock_outline_width
+	lock_line.skip_layers = LAYER_MARKS | LAYER_BEAMS
+	lock_line.update(en as Node3D if is_instance_valid(en) else null)
+
 # камера и герой держат захваченного врага
 func _lock_tick(delta: float) -> void:
 	if not _lock_valid():
