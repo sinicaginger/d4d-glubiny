@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12f_car.gd"
+extends "res://scripts/dungeon/12f2_umbrella_ride.gd"
 # БЕНЗИН И ЗАПРАВКИ: расход, канистра, полоска бака, расстановка заправок. Настройки — config/fuel.tres (FuelDef),
 # запас хода — tank_range у машины и мотоцикла, вид заправки — scripts/car/station_look.gd.
 # Клеток заправок нет в сохранении: они каждый раз выходят теми же из номера мира. Бак и канистра хранятся у героя.

@@ -1910,6 +1910,18 @@ var _umb_k := 0.0
 
 func _tp_umbrella(delta: float) -> void:
 	var u := tp_root.get_node_or_null("Umbrella") as UmbrellaLook
+	if _umb_riding():
+		# за рулём зонтик над машиной или за кормой: его рисует 12f2_umbrella_ride.gd, рука только держит
+		_umb_k = 0.0
+		if u != null:
+			u.visible = false
+		var rider := tp_root.get_node_or_null("Model")
+		if rider != null:
+			var at := _umb_hand_at()
+			rider.set("hold_k", 1.0 if at != Vector3.INF else 0.0)
+			if at != Vector3.INF:
+				rider.set("hold_at", at)
+		return
 	var open := _umbrella_open() or _parasol_on()   # в жару раскрыт и просто в руке
 	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.2)
 	var model := tp_root.get_node_or_null("Model")
