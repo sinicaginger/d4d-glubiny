@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13b_voxel_sprites.gd"
+extends "res://scripts/dungeon/13c_menu.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -28,7 +28,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -50,14 +50,17 @@ func _set_scr(s: String) -> void:
 		(get("quest_ui") as Control).hide()
 	if s != "album" and album_ui != null:
 		album_ui.hide()
+	if s != "cargo" and cargo_ui != null:
+		cargo_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = _mouse_play_mode() if s == "play" else Input.MOUSE_MODE_VISIBLE
+	_menu_sync()
 
 # переход в другую сцену (таверна, главное меню)
 func _leave_to(scene_path: String) -> void:
@@ -126,6 +129,11 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
+	if _menu_key(k):
+		get_viewport().set_input_as_handled()
+		return
+	if scr == "cargo":
+		return
 	if scr == "quests":
 		if k == KEY_ESCAPE or k == KEY_J or k == KEY_E:
 			_close_quests()
@@ -534,7 +542,9 @@ func _physics_process(delta: float) -> void:
 	_sneak_tick(delta)
 	if sneaking:
 		spd *= CFG.sneak_speed
-	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and move_in.y != 0.0
+	# бег — в любую сторону; только на стене и верёвке вбок Shift не ускоряет, поэтому и силы там не тратит
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking \
+			and (move_in.y != 0.0 or not (wall_on or rope_on))
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or climbing or wall_on or rope_on or riding
 	if not grounded and not CFG.air_sprint:
@@ -763,6 +773,7 @@ func _process(_d: float) -> void:
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()
+	_menu_sync()
 	_ui_hide_tick()
 	_q = _pf("интерфейс", _q)
 	_perf_tick(_d)
@@ -1564,7 +1575,7 @@ func _orbit_camera(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
-	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead") and falling <= 0.0
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead" or _menu_now() != "") and falling <= 0.0
 	if not on:
 		if tp_root != null and is_instance_valid(tp_root):
 			tp_root.visible = false
@@ -1760,8 +1771,11 @@ func _perf_tick(delta: float) -> void:
 	var code := 0.0
 	for k: String in _perf:
 		code += float(_perf[k]) / 1000.0 / _perf_n
-	lines.append("FPS %d   кадр %.1f мс (худший %.1f)   видеокарта %.1f мс   подготовка %.1f мс   код %.1f мс" % [Engine.get_frames_per_second(),
-		_perf_t * 1000.0 / _perf_n, _perf_worst * 1000.0, _perf_gpu / _perf_n, _perf_cpu / _perf_n, code])
+	var ms := _perf_t * 1000.0 / _perf_n
+	# Mac времени видеокарты не отдаёт: показываем, сколько кадр ждал её и экран
+	var gpu := "видеокарта %.1f мс" % (_perf_gpu / _perf_n) if _perf_gpu > 0.01 else "ожидание видеокарты и экрана %.1f мс" % maxf(0.0, ms - code - _perf_cpu / _perf_n)
+	lines.append("FPS %d   кадр %.1f мс (худший %.1f)   %s   подготовка %.1f мс   код %.1f мс" % [Engine.get_frames_per_second(),
+		ms, _perf_worst * 1000.0, gpu, _perf_cpu / _perf_n, code])
 	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
 		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
 	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [

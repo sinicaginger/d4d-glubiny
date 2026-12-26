@@ -24,6 +24,7 @@ func _ready() -> void:
 		def = GraphicsDef.new()
 	_msaa0 = get_tree().root.msaa_3d
 	_pos0 = get_tree().root.positional_shadow_atlas_size
+	RenderingServer.frame_pre_draw.connect(func() -> void: _code_us = Time.get_ticks_usec() - _begin_us)
 	apply()
 
 # ───── ЗНАЧЕНИЯ ─────
@@ -39,6 +40,7 @@ func base(key: String) -> Variant:
 		"fps": return Game.cfg.fps_limit
 		"msaa": return Game.cfg.msaa_3d if Game.cfg.msaa_3d >= 0 else _msaa0
 		"glow", "blur": return true
+		"steady": return false
 		"ground", "real":
 			var g := look_def(key)
 			return g != null and bool(g.get(LOOKS[key][1]))
@@ -122,6 +124,8 @@ func current_preset() -> int:
 func apply(key := "") -> void:
 	grass = float(value("grass"))
 	Engine.max_fps = int(value("fps"))
+	if key == "" or key == "steady" or key == "sharpness" or key == "fps":
+		_steady_reset()
 	_view(get_tree().root)
 	for vp in _views:
 		if is_instance_valid(vp):
@@ -135,7 +139,7 @@ func apply(key := "") -> void:
 			sun(l)
 	if key == "" or key == "blur":
 		Game.set_glass(bool(value("blur")))
-	if key != "fps" and key != "blur":
+	if key != "fps" and key != "blur" and key != "steady":
 		_wake(1.0)   # стоп-кадр: показать, что поменялось
 	changed.emit(key)
 
@@ -149,7 +153,7 @@ func base_scale() -> float:
 func _view(vp: Viewport) -> void:
 	var k := float(value("sharpness"))
 	var main := vp == get_tree().root
-	vp.scaling_3d_scale = clampf((base_scale() if main else 1.0) * k, 0.25, 1.0)
+	vp.scaling_3d_scale = clampf((base_scale() * steady_k if main else 1.0) * k, 0.25, 1.0)
 	if main:
 		vp.msaa_3d = int(value("msaa")) as Viewport.MSAA
 	# лампы и фонари: размер их карты теней, 0 — теней от них нет
@@ -262,6 +266,7 @@ func _wake(sec: float) -> void:
 		_thaw()
 
 func _process(_d: float) -> void:
+	_steady_tick()
 	if _hold == null:
 		return
 	if not is_instance_valid(_hold):
@@ -332,9 +337,98 @@ func _thaw() -> void:
 		_still.hide()
 		(_still.get_node("Picture") as TextureRect).texture = null
 
+# ───── ДЕРЖАТЬ ПЛАВНОСТЬ ─────
+# Галочка в «Настройках» (сама не включается). Пока кадр успевает — чёткость как выбрано. Не успевает, и дело в видеокарте,
+# а не в коде, — чёткость 3D понемногу падает (не ниже steady_min из config/graphics.tres), стало легче — возвращается.
+# Mac (Metal) не сообщает, сколько работала видеокарта, поэтому там судим по остатку: кадр минус работа процессора.
+
+var steady_k := 1.0        # на сколько сейчас снижена чёткость (1 — не снижена)
+var steady_skip := 100.0   # кадр дольше этого — подгрузка, а не скорость, мс
+var _begin_us := 0         # когда начался кадр
+var _code_us := 0          # сколько в нём заняли скрипты
+var _st_n := 0
+var _st_ms := 0.0
+var _st_cpu := 0.0
+var _st_gpu := 0.0
+var _st_slow := 0          # сколько замеров подряд не успеваем
+var _st_calm := 0.0        # сколько секунд подряд успеваем
+var _st_wait := 6.0        # через сколько спокойных секунд пробовать чётче; не вышло — вдвое дольше
+var _st_since := 99.0      # секунд с последней попытки чётче
+
+func _steady_reset() -> void:
+	steady_k = 1.0
+	_st_n = 0
+	_st_slow = 0
+	_st_calm = 0.0
+	_st_wait = 6.0
+	_st_since = 99.0
+	measure(false)
+
+## сколько работал процессор в прошлом кадре, мс: скрипты, физика и подготовка картинки
+func cpu_ms() -> float:
+	return _code_us / 1000.0 + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0 \
+		+ RenderingServer.viewport_get_measured_render_time_cpu(get_tree().root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
+
+func _steady_tick() -> void:
+	var now := Time.get_ticks_usec()
+	var ms := (now - _begin_us) / 1000.0
+	_begin_us = now
+	if not bool(value("steady")):
+		return
+	var root := get_tree().root
+	if _hold != null or root.disable_3d or not root.has_focus() or ms > steady_skip:
+		_st_n = 0      # пауза, загрузка, окно не на виду: такой замер ничего не говорит
+		_st_ms = 0.0
+		_st_cpu = 0.0
+		_st_gpu = 0.0
+		return
+	_st_n += 1
+	_st_ms += ms
+	_st_cpu += cpu_ms()
+	_st_gpu += gpu_ms()
+	if _st_ms < 500.0:
+		return
+	var sec := _st_ms / 1000.0
+	var k := steady_step(_st_ms / _st_n, _st_cpu / _st_n, _st_gpu / _st_n, sec)
+	_st_n = 0
+	_st_ms = 0.0
+	_st_cpu = 0.0
+	_st_gpu = 0.0
+	if not is_equal_approx(k, steady_k):
+		steady_k = k
+		_view(root)
+
+## какой быть чёткости после замера: кадр, процессор, видеокарта (0 — неизвестно), мс; sec — сколько длился замер
+func steady_step(frame: float, cpu: float, gpu: float, sec: float) -> float:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var goal := minf(60.0, hz if hz > 1.0 else 60.0)
+	if int(value("fps")) > 0:
+		goal = minf(goal, float(value("fps")))
+	var need := 1000.0 / goal
+	_st_since += sec
+	if frame > need * 1.12:
+		_st_calm = 0.0
+		var by_gpu := gpu > need * 0.95 if gpu > 0.01 else cpu < frame * 0.7
+		_st_slow = _st_slow + 1 if by_gpu else 0
+		if _st_slow < 2:
+			return steady_k
+		_st_slow = 0
+		if _st_since < 8.0:
+			_st_wait = minf(_st_wait * 2.0, 120.0)
+			_st_since = 99.0
+		return maxf(minf(def.steady_min, 1.0), steady_k - (0.1 if frame > need * 1.4 else 0.05))
+	_st_slow = 0
+	_st_calm += sec
+	if steady_k < 1.0 and _st_calm >= _st_wait and (gpu <= 0.01 or gpu < need * 0.8):
+		_st_calm = 0.0
+		_st_since = 0.0
+		return minf(1.0, steady_k + 0.05)
+	return steady_k
+
 # ───── ЗАМЕР для окна ─────
 
 func measure(on: bool) -> void:
+	on = on or bool(value("steady"))
 	for vp: Viewport in _all_views():
 		RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), on)
 

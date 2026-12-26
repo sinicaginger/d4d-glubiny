@@ -18,6 +18,7 @@ var cr_meet := {}                # знакомство: {c, need, got, miss, k 
 var _cr_d: CreaturesDef
 var _cr_kinds: Array = []
 var _cr_lands := {}              # участок → под какое время он заселён
+var _cr_births: Array = []       # кто вот-вот появится: [вид, где, редкий, участок]
 var _cr_root: Node3D
 var _cr_baits: Array = []        # {pos, mat, node, t}
 var _cr_day := 0
@@ -31,6 +32,7 @@ var _cr_told := false
 func _crd() -> CreaturesDef:
 	if _cr_d == null:
 		_cr_d = load(CR_FILE) as CreaturesDef if ResourceLoader.exists(CR_FILE) else CreaturesDef.new()
+		CreatureLook.big = _cr_d.big
 	return _cr_d
 
 func _cr_all() -> Array:
@@ -146,7 +148,7 @@ func _cr_settle(land: Vector2i, w: String) -> void:
 			for i in rng.randi_range(mini(who.group.x, who.group.y), maxi(who.group.x, who.group.y)):
 				var p := _cc(c) + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)) * (0.0 if i == 0 else 1.0)
 				if _cr_cell_ok(_cell_of(p)):
-					_cr_add(who, p, rng.randi() % maxi(1, d.rare_one_in) == 0, land)
+					_cr_births.append([who, p, rng.randi() % maxi(1, d.rare_one_in) == 0, land])
 			return
 		kinds.erase(who)
 
@@ -178,14 +180,31 @@ func _cr_root_make() -> void:
 	world_root.add_child(_cr_root)
 	cr_wild = []
 	_cr_baits = []
+	_cr_births = []
 	_cr_lands = {}
 	cr_meet = {}
 
+# Мир могли построить заново (правка в P, F9, пещера, смерть, загрузка), и узлы удалены вместе с ним, а записи о них ещё здесь.
+# Зовётся до всякого обращения к node: кадр сначала ищет, с чем поговорить (_find_interact), и только потом двигает существ
+func _cr_purge() -> void:
+	for i in range(cr_wild.size() - 1, -1, -1):
+		if not _cr_alive(cr_wild[i]):
+			cr_wild.remove_at(i)
+	for i in range(_cr_baits.size() - 1, -1, -1):
+		if not _cr_alive(_cr_baits[i]):
+			_cr_baits.remove_at(i)
+	if not cr_meet.is_empty() and not _cr_alive(cr_meet["c"]):
+		_cr_meet_end()
+
+func _cr_alive(c: Dictionary) -> bool:
+	return is_instance_valid(c["node"]) and not (c["node"] as Node).is_queued_for_deletion()
+
 func _cr_gone(c: Dictionary, puff := true) -> void:
-	var n: Node3D = c["node"]
-	if puff:
-		_burst(n.global_position + Vector3(0, 0.3, 0), Color(0.6, 0.8, 0.45), 9, 2.0)
-	n.queue_free()
+	if is_instance_valid(c["node"]):
+		var n: Node3D = c["node"]
+		if puff:
+			_burst(n.global_position + Vector3(0, 0.3, 0), Color(0.6, 0.8, 0.45), 9, 2.0)
+		n.queue_free()
 	for i in range(cr_wild.size() - 1, -1, -1):   # erase сравнивал бы словари по содержимому
 		if is_same(cr_wild[i], c):
 			cr_wild.remove_at(i)
@@ -224,12 +243,23 @@ func _cr_lands_tick(pp: Vector3) -> void:
 				_cr_settle(k, w)
 				made += 1
 
+# по одному за кадр, а новый облик собирается по куску: стадо сразу — рывок в 30 мс
+func _cr_births_tick() -> void:
+	if _cr_births.is_empty():
+		return
+	var b: Array = _cr_births[0]
+	if not CreatureLook.warm(b[0], b[2]):
+		return
+	_cr_births.pop_front()
+	_cr_add(b[0], b[1], b[2], b[3])
+
 # ───── КАЖДЫЙ КАДР ─────
 
 func _car_frame(delta: float) -> void:
 	super(delta)
 	if Game.menu_bg or player == null or not is_instance_valid(world_root):
 		return
+	_cr_purge()
 	if _cr_clock - day_time > 0.5:
 		_cr_day += 1       # полночь: завтра на лугах другие
 	_cr_clock = day_time
@@ -245,6 +275,7 @@ func _car_frame(delta: float) -> void:
 		_cr_root.queue_free()
 		_cr_root = null
 		cr_wild = []
+		_cr_births = []
 		cr_meet = {}
 	_cr_ring_tick()
 
@@ -255,6 +286,8 @@ func _cr_tick(delta: float) -> void:
 		_cr_t = 0.5
 		_cr_hot()
 		_cr_lands_tick(pp)
+	else:
+		_cr_births_tick()
 	var speed := car.linear_velocity.length() if driving and is_instance_valid(car) else Vector2(player.velocity.x, player.velocity.z).length()
 	_cr_still = _cr_still + delta if speed < 0.4 else 0.0
 	for i in range(_cr_baits.size() - 1, -1, -1):
@@ -267,6 +300,25 @@ func _cr_tick(delta: float) -> void:
 		if is_instance_valid(c["node"]):
 			_cr_live(c, pp, speed, delta)
 	_cr_meet_tick(delta)
+
+# кто сейчас мнёт траву: ближайшие к камере, x y z и радиус (шейдер травы берёт не больше восьми)
+func _cr_tramplers() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var r := _crd().trample
+	if not surface or not _crd().enabled or r <= 0.0:
+		return out
+	var pp := player.global_position
+	var near := []
+	for c: Dictionary in cr_wild:
+		if is_instance_valid(c["node"]):
+			var p := (c["node"] as Node3D).position
+			var far := p.distance_squared_to(pp)
+			if far < 3600.0:
+				near.append([far, Vector4(p.x, p.y, p.z, r * sqrt((c["def"] as CreatureDef).size))])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for q: Array in near.slice(0, 8):
+		out.append(q[1])
+	return out
 
 # do: 0 — щиплет траву, 1 — идёт, 2 — стоит, 3 — убегает, 4 — идёт к угощению, 5 — ест, 6 — подходит из любопытства, 7 — разбегается и бодает, 8 — знакомится
 func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
@@ -289,6 +341,14 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 	if c["rare"] and randf() < delta * 1.3:
 		_burst(p + Vector3(randf_range(-0.3, 0.3), lk.top * 0.8, randf_range(-0.3, 0.3)), Color(1.0, 0.95, 0.6), 1, 0.7)
 	var act := int(c["do"])
+	# издали видно: выпрыгнет над травой и снова в неё
+	if act <= 2 and _crd().leap_every > 0.0 and dist > _crd().leap_from and k.hover <= 0.0:
+		c["leap_t"] = float(c.get("leap_t", randf() * _crd().leap_every)) - delta
+		if float(c["leap_t"]) <= 0.0:
+			c["leap_t"] = _crd().leap_every * randf_range(0.7, 1.4)
+			lk.leap = 1.0
+			lk.leap_h = _crd().leap_height
+			_burst(p + Vector3(0, 0.7, 0), k.accent.lerp(Color(1.0, 0.95, 0.6), 0.5), 10, 2.2)
 	# насторожённость: быстрее и ближе идёшь, скорее заметит. Крадёшься или стоишь — не боится; пока ест — боится меньше
 	if act != 3 and act != 7 and act != 8:
 		var noise := clampf(speed / maxf(0.5, MOVE_SPEED), 0.0, 2.5)
@@ -589,6 +649,7 @@ func _cr_reach() -> Dictionary:
 	return best
 
 func _find_interact() -> Dictionary:
+	_cr_purge()
 	if not cr_meet.is_empty() and not driving and not riding:
 		return {"kind": "creature", "c": cr_meet["c"], "pos": ((cr_meet["c"] as Dictionary)["node"] as Node3D).position}
 	var best := super()
@@ -609,6 +670,7 @@ func _interact_text(it: Dictionary) -> String:
 	return "[E] Угостить: %s (%s%s)" % [k.title, _mat_title(food).to_lower(), ", любимое" if _cr_loves(k, food) else ""]
 
 func _interact() -> void:
+	_cr_purge()
 	if String(cur_interact.get("kind", "")) != "creature":
 		super()
 		return
@@ -616,7 +678,7 @@ func _interact() -> void:
 		_cr_press()
 		return
 	var c: Dictionary = cur_interact["c"]
-	if not is_instance_valid(c["node"]):
+	if not _cr_alive(c):
 		return
 	var k: CreatureDef = c["def"]
 	var food := _cr_food(k)
@@ -746,7 +808,7 @@ func _cr_ring_tick() -> void:
 		_cr_ring.queue_redraw()
 
 func _cr_ring_draw() -> void:
-	if cr_meet.is_empty():
+	if cr_meet.is_empty() or not _cr_alive(cr_meet["c"]):
 		return
 	var lk: CreatureLook = (cr_meet["c"] as Dictionary)["node"]
 	if not is_instance_valid(lk):
@@ -810,4 +872,5 @@ func _cr_fresh() -> void:
 	_cr_meet_end()
 	for c: Dictionary in cr_wild.duplicate():
 		_cr_gone(c, false)
+	_cr_births = []
 	_cr_lands = {}

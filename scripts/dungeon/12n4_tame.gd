@@ -144,7 +144,7 @@ func _cr_meet_end() -> void:
 		return
 	var e: Dictionary = c["foe"]
 	c.erase("foe")
-	if is_instance_valid(e["node"]):
+	if _cr_alive(e):
 		(e["node"] as Node3D).visible = true
 		e["aggro"] = true
 		e["stun"] = 0.6

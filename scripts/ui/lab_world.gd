@@ -66,10 +66,10 @@ const SWITCHES := [
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Лазание по скалам", GC, "wall_climb"], ["Зонтик", GC, "umbrella"], ["Зонтик спускает машину и мотоцикл с обрыва", "res://config/umbrella_ride.tres", "glide"], ["Зонтик — мотор на воде", "res://config/umbrella_ride.tres", "boat"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
-	["Сказка вокруг деревни, м", W, "tale_home"], ["Мостки на тропах", W, "foot_bridges"],
-	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
+	["Сказка вокруг деревни, м", W, "tale_home"], ["Мостки на тропах", W, "foot_bridges"], ["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"],
+	["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"], ["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Сказочный рельеф: поляны, высокие горы, крупные холмы", W, "fable"], ["Горы на горизонте", W, "horizon"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
 	["Летающие острова (сколько)", W, "sky_islands"], ["Начинать в поле, а не в деревне", W, "wild_start"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
-	["Экран"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
+	["Экран"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
 ]
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу

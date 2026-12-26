@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f5_dunes.gd"
+extends "res://scripts/dungeon/07f7_horizon.gd"
 # ГЛУБИНЫ · НАДМИР · ГЛАДКАЯ ЗЕМЛЯ: вместо кубиков — ровный рельеф с текстурами и травинки.
 # Галочка (smooth) и все настройки — res://config/ground.tres (GroundLookDef), своё у биома — группа «Гладкая земля»
 # в SurfaceBiomeDef; та же галочка — в окне «Настройки» (Gfx). Шейдеры — res://shaders/ground_*.
@@ -832,6 +832,10 @@ func _sg_tick(delta: float) -> void:
 	if not sg_on or not is_instance_valid(_sg_root) or cam == null:
 		return
 	_sg_blade_mat.set_shader_parameter("hero", player.global_position)
+	var tr := _cr_tramplers()
+	_sg_blade_mat.set_shader_parameter("critter_n", tr.size())
+	if not tr.is_empty():
+		_sg_blade_mat.set_shader_parameter("critters", tr)
 	var cp := cam.global_position
 	_sg_blade_mat.set_shader_parameter("eye", cp)
 	var pc := Vector2i(int(floor(cp.x / SG_STEP)), int(floor(cp.z / SG_STEP)))

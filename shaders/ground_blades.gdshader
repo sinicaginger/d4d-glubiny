@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform;
 //PICTURES
 #include "res://shaders/ground_common.gdshaderinc"
+global uniform vec4 far_lift;   // w — с какой высоты лежит снег (far_haze.gdshaderinc)
 uniform sampler2D heights : filter_nearest, repeat_disable;   // высоты земли, шаг 0.5 м
 uniform sampler2D no_grass : filter_linear, repeat_disable;   // 1 — пол домов и пещер
 uniform sampler2D blade_map : source_color, filter_linear, repeat_disable;   // цвет травинок биома, a — высота / 4
@@ -35,6 +36,8 @@ uniform float wind_shiver = 0.18;
 uniform float push = 0.9;
 uniform float push_power = 0.9;
 uniform vec3 hero;
+uniform int critter_n = 0;           // существа в траве (12n_creatures.gd): вокруг каждого она примята
+uniform vec4 critters[8];            // где и радиус
 uniform vec3 eye;                  // камера игрока (в проходе теней CAMERA_POSITION_WORLD — не она)
 uniform float blade_gloss = 0.2;
 uniform float flower_amount = 2.2;
@@ -135,6 +138,7 @@ void vertex() {
 		float bare = road_bare(p, road_kind(p), textureLod(noise_t, p / 7.0, 0.0).r - 0.5, textureLod(noise_t, p / 1.9, 0.0).r - 0.5, rut);
 		float ok = 1.0 - smoothstep(0.25, 0.7, bare + r3 * 0.2);
 		ok *= smoothstep(0.1, 0.5, y - sand_y);
+		ok *= 1.0 - smoothstep(far_lift.w - 4.0, far_lift.w, y);
 		ok *= smoothstep(rock_cos - 0.02, rock_cos + 0.08, n.y);
 		ok *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02);
 		ok *= step(0.5, p.x) * step(0.5, p.y) * step(p.x, map_m - 0.5) * step(p.y, map_m - 0.5);
@@ -147,6 +151,10 @@ void vertex() {
 		fl *= 1.0 - dead;
 		// на самой дороге трава низкая: её топчут
 		tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
+		for (int i = 0; i < critter_n; i++) {
+			float cd = distance(p, critters[i].xz);
+			tall *= 1.0 - 0.8 * (1.0 - smoothstep(critters[i].w * 0.5, critters[i].w, cd)) * step(abs(critters[i].y - y), 1.5);
+		}
 		float ang = r1 * 6.2832;
 		vec2 dir = vec2(cos(ang), sin(ang));
 		vec2 side = vec2(-dir.y, dir.x);

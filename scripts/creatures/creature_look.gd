@@ -23,6 +23,9 @@ var eat := 0.0              # 1 — ест
 var cheer := 0.0            # сколько ещё радуется, с
 var scared := 0.0           # 1 — насторожилось: вытянулось и замерло
 var lunge := 0.0            # рывок вперёд, 1 → 0
+static var big := 1.0        # общий множитель роста (creatures.tres → big)
+var leap := 0.0             # прыжок над травой, 1 → 0
+var leap_h := 1.2
 var top := 0.6              # высота, м
 var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
 var _inner: Node3D
@@ -35,6 +38,7 @@ var _up := 0.0
 
 static func forget() -> void:
 	_kits.clear()
+	_half.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	def = d
@@ -45,7 +49,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	parts = {}
 	_inner = Node3D.new()
 	add_child(_inner)
-	_inner.scale = Vector3.ONE * d.size
+	_inner.scale = Vector3.ONE * _size()
 	if fig != null:
 		fig.rotation.y = PI
 		_inner.add_child(fig)
@@ -62,7 +66,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		_inner.add_child(mi)
 		parts[p] = mi
 		if mi.mesh != null:
-			top = maxf(top, (mi.position.y + mi.mesh.get_aabb().end.y) * d.size)
+			top = maxf(top, (mi.position.y + mi.mesh.get_aabb().end.y) * _size())
 		if kit[p][2] != null:
 			var g := MeshInstance3D.new()
 			g.mesh = kit[p][2]
@@ -70,7 +74,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.visibility_range_end = 160.0
 			mi.add_child(g)
-			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * d.size)
+			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * _size())
 	top += d.hover
 
 static func _glow_mat(d: CreatureDef) -> StandardMaterial3D:
@@ -80,6 +84,9 @@ static func _glow_mat(d: CreatureDef) -> StandardMaterial3D:
 	m.emission = d.glow
 	m.emission_energy_multiplier = d.glow_power
 	return m
+
+func _size() -> float:
+	return def.size * (big if fig == null else 1.0)
 
 ## v — скорость, м/с
 func step(delta: float, v: float) -> void:
@@ -108,7 +115,7 @@ func step(delta: float, v: float) -> void:
 		# прыжок: быстрее идёт — длиннее и чаще
 		_ph += delta * (4.5 + v * 1.1) * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
 		var h := absf(sin(_ph)) * maxf(_go, 0.9 if cheer > 0.0 else 0.0)
-		y = h * (0.11 + 0.035 * minf(v, 6.0)) / maxf(0.5, sqrt(def.size))
+		y = h * (0.11 + 0.035 * minf(v, 6.0)) / maxf(0.5, sqrt(_size()))
 		s += (h - 0.45) * 0.24 * maxf(_go, 1.0 if cheer > 0.0 else 0.0)
 		pitch = cos(_ph) * 0.13 * _go * signf(sin(_ph))
 		_turn("leg_l", Vector3(0.7 * h, 0, 0))
@@ -116,9 +123,13 @@ func step(delta: float, v: float) -> void:
 		_turn("wing_l", Vector3(0, 0, -0.1 - 0.6 * h - 0.05 * sin(_t * 3.0)))
 		_turn("wing_r", Vector3(0, 0, 0.1 + 0.6 * h + 0.05 * sin(_t * 3.0)))
 	s *= 1.0 + 0.1 * _up
+	if leap > 0.0:
+		leap = maxf(0.0, leap - delta / 0.75)
+		y += sin(leap * PI) * leap_h
+		s += 0.12 * sin(leap * PI)
 	_inner.position = Vector3(0, y, -sin(lunge * PI) * 0.35)
 	_inner.rotation = Vector3(pitch - sin(lunge * PI) * 0.35, sin(cheer * 9.0) * 0.35 if cheer > 0.0 else 0.0, 0)
-	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * def.size
+	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * _size()
 	_turn("head", Vector3(-_low * (0.5 + 0.13 * sin(_t * 11.0)) + 0.12 * _up + sin(_t * 1.4) * 0.03, _head * (1.0 - _low), sin(_t * 0.8) * 0.06 * (1.0 - _up)))
 	_turn("tail", Vector3(sin(_t * 1.7) * 0.06 + 0.2 * _up, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * (0.16 + (0.3 if cheer > 0.0 else 0.0)), 0))
 
@@ -140,6 +151,12 @@ func _turn(p: String, r: Vector3) -> void:
 # ───── СБОРКА ─────
 
 static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
+	while not warm(d, rare_one):
+		pass
+	return _kits[_key(d, rare_one)[0]]
+
+# облик → [ключ, свои цвета, есть ли своя модель]
+static func _key(d: CreatureDef, rare_one: bool) -> Array:
 	var own := d.own_vox != "" and FileAccess.file_exists(d.own_vox)
 	var cols: Array = []
 	for f: String in FIELDS:
@@ -147,9 +164,31 @@ static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
 	var key := [d.form, d.own_vox if own else "", FileAccess.get_modified_time(d.own_vox) if own else 0, d.own_voxel]
 	for c: Color in cols:
 		key.append(c.to_rgba32())
-	var h := hash(key)
+	return [hash(key), cols, own]
+
+static var _half := {}      # недособранные облики: ключ → {src, pal, lit, left: какие куски остались, kit}
+
+## собрать облик заранее, по куску за вызов: целиком это 10–30 мс, рывок кадра. true — готов
+static func warm(d: CreatureDef, rare_one: bool) -> bool:
+	var k0 := _key(d, rare_one)
+	var h: int = k0[0]
 	if _kits.has(h):
-		return _kits[h]
+		return true
+	if not _half.has(h):
+		_half[h] = _begin(d, k0[1], k0[2])
+		return false
+	var w: Dictionary = _half[h]
+	var left: Array = w["left"]
+	if not left.is_empty():
+		var p: String = left.pop_front()
+		w["kit"][p] = _piece(w["src"], p, w["pal"], w["lit"])
+	if left.is_empty():
+		_kits[h] = w["kit"]
+		_half.erase(h)
+		return true
+	return false
+
+static func _begin(d: CreatureDef, cols: Array, own: bool) -> Dictionary:
 	var src := {}
 	if own:
 		var nm := d.own_vox.get_file().get_basename()
@@ -166,17 +205,16 @@ static func kit_of(d: CreatureDef, rare_one: bool) -> Dictionary:
 		for k in FIELDS.size():
 			if c == (BirdLook.KEYS[k] as Color).to_rgba32():
 				pal[i] = cols[k]
-	var kit := {}
-	for p: String in src["pieces"]:
-		var at: Vector3i = src["joints"][p]
-		var dull := {}
-		var bright := {}
-		for c: Vector3i in src["pieces"][p]:
-			(bright if lit.has(int(src["pieces"][p][c])) else dull)[c] = src["pieces"][p][c]
-		var s := float(src["s"])
-		kit[p] = [BirdLook._mesh(dull, at, pal, s), Vector3(at) * s, BirdLook._mesh(bright, at, pal, s)]
-	_kits[h] = kit
-	return kit
+	return {"src": src, "pal": pal, "lit": lit, "left": (src["pieces"] as Dictionary).keys(), "kit": {}}
+
+static func _piece(src: Dictionary, p: String, pal: Array, lit: Dictionary) -> Array:
+	var at: Vector3i = src["joints"][p]
+	var dull := {}
+	var bright := {}
+	for c: Vector3i in src["pieces"][p]:
+		(bright if lit.has(int(src["pieces"][p][c])) else dull)[c] = src["pieces"][p][c]
+	var s := float(src["s"])
+	return [BirdLook._mesh(dull, at, pal, s), Vector3(at) * s, BirdLook._mesh(bright, at, pal, s)]
 
 # ───── ПРОСТЫЕ ФИГУРКИ ─────
 

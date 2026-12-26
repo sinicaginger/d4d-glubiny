@@ -217,6 +217,8 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 		for gx in gw:
 			var p := (Vector2(gx, gy) + Vector2(0.5, 0.5)) * side
 			var w := 1.0 + maxf(0.0, tops[gy * gw + gx] - low - 5.0) * 0.25
+			if _on_peak(p / CELL, 22.0):
+				w += 40.0   # высокие горы обходит: над ними полотно ушло бы под облака
 			for v: Array in homes:
 				var far := p.distance_to((v[0] as Vector2) * CELL) - half - float(v[1])
 				if far < 0.0:
