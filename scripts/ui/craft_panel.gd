@@ -10,12 +10,13 @@ const OK := Color(0.75, 1.0, 0.75)
 const NO := Color(1.0, 0.72, 0.6)
 var _rows: Array = []
 var _sel := -1
+var _look := false   # вкладка меню: только смотреть
 
 func _ready() -> void:
 	%Tabs.tab_changed.connect(func(t: int) -> void: tab_changed.emit(t))
 	%List.item_selected.connect(_select)
 	%List.item_activated.connect(func(i: int) -> void:
-		if bool(_rows[i].get("can", false)):
+		if bool(_rows[i].get("can", false)) and not _look:
 			make.emit(i, false))
 	%Make.pressed.connect(func() -> void: make.emit(_sel, false))
 	%Now.pressed.connect(func() -> void: make.emit(_sel, true))
@@ -52,6 +53,11 @@ func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool)
 	if keep_sel:
 		%List.get_v_scroll_bar().set_deferred("value", at)
 
+## true — кнопок «сделать» нет: рецепты открыты из меню, а не у костра
+func look_only(on: bool) -> void:
+	_look = on
+	%Close.text = "Закрыть (Esc)" if on else "Закрыть (E)"
+
 func note(t: String) -> void:
 	%Note.text = t
 
@@ -69,10 +75,10 @@ func _select(i: int) -> void:
 	var gold := int(r.get("gold", 0))
 	if gold > 0:
 		%Needs.add_child(_need({"icon": null, "name": "Кузнецу за работу: %d золота" % gold, "have": -1, "need": 0, "where": ""}))
-	%Make.visible = not r.is_empty() and not r.has("closed")
+	%Make.visible = not _look and not r.is_empty() and not r.has("closed")
 	%Make.text = String(r.get("do", "Сделать"))
 	%Make.disabled = not bool(r.get("can", false))
-	%Now.visible = bool(r.get("now", false))
+	%Now.visible = not _look and bool(r.get("now", false))
 	%Now.disabled = %Make.disabled
 
 func _need(n: Dictionary) -> Control:

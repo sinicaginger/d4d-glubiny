@@ -409,6 +409,7 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	if not _mob3d_cache.has(key):
 		var c4: Array = MobModel.colors_from(spr.texture) if edef.model_auto_colors else [edef.model_body, edef.model_belly, edef.model_accent, edef.model_eyes]
 		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false), CFG.mob_minimal)
+		(_mob3d_cache[key] as Node3D).set_meta("body", _model_body(_mob3d_cache[key]))
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	m.set_meta("shape", shape)
 	var holder := Node3D.new()
@@ -1147,7 +1148,7 @@ func _plate_take(taken: Array[Rect2], rect: Rect2) -> bool:
 
 const FAR_SKIP := 70.0   # м: дальше враги спят и не рисуются (на поверхности их сотни)
 var _att_prev := 0
-var _sep_prev: Array = []   # враги, которых в прошлом кадре расталкивали (не спят и рядом)
+var _crowd: Array = []      # враги рядом с героем в этом кадре: их расталкивает _crowd_push()
 var _shoot_prev := 0
 
 func _update_enemies(delta: float) -> void:
@@ -1160,8 +1161,7 @@ func _update_enemies(delta: float) -> void:
 	shooters_now = _shoot_prev
 	var att_n := 0
 	var shoot_n := 0
-	var sep: Array = _sep_prev
-	var sep_now: Array = []
+	_crowd.clear()
 	for i in range(enemies.size() - 1, -1, -1):
 		if i >= enemies.size() or scr == "end":   # герой погиб посреди цикла — список врагов уже очищен
 			break
@@ -1233,6 +1233,8 @@ func _update_enemies(delta: float) -> void:
 		var v: Vector3 = e["vel"]
 		e["kicked"] = maxf(0.0, float(e.get("kicked", 0.0)) - delta)
 		# спящие и засады: ждут, пока не разбудят
+		if not bool(e.get("under", false)):
+			_crowd.append(e)
 		if bool(e.get("dormant", false)):
 			if float(e["hp"]) < float(e["max_hp"]) or (dist < float(e.get("wake_r", 0.0)) and not invis):
 				_wake(e)
@@ -1345,20 +1347,14 @@ func _update_enemies(delta: float) -> void:
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 			_enemy_ai(e, en, pos, dir, dist, delta * sl)
 			pos = en.global_position
-		# не налезать друг на друга: сверяемся только с теми, кто в прошлом кадре дошёл до этого места
-		# (на надмире врагов ~600; обход всех для каждого стоил ~1 мс на врага)
-		sep_now.append(e)
-		for o: Dictionary in sep:
-			if is_same(o, e):
-				continue
-			if not is_instance_valid(o["node"]):   # убит или этаж сменился с прошлого кадра
-				continue
-			var on: Node3D = o["node"]
-			var dd := pos - on.global_position
-			dd.y = 0.0
-			var md := rad + float(o["rad"])
-			if dd.length() < md and dd.length() > 0.001:
-				pos = _emove(e, pos, dd.normalized() * (md - dd.length()) * 0.5)
+		# не налезать друг на друга: сдвиг посчитан в конце прошлого кадра (_crowd_push)
+		var push: Vector2 = e.get("push", Vector2.ZERO)
+		if push != Vector2.ZERO:
+			e["push"] = Vector2.ZERO
+			var was := pos
+			pos = _emove(e, pos, Vector3(push.x, 0, push.y))
+			# упёрся в камень или обрыв — пусть подвинется сосед
+			e["pin"] = 20 if Vector2(pos.x - was.x, pos.z - was.z).length_squared() < push.length_squared() * 0.25 else maxi(0, int(e.get("pin", 0)) - 1)
 		# и на героя
 		var dp := pos - pp
 		dp.y = 0.0
@@ -1399,7 +1395,105 @@ func _update_enemies(delta: float) -> void:
 	_plates_layout()
 	_att_prev = att_n
 	_shoot_prev = shoot_n
-	_sep_prev = sep_now
+	_crowd_push(delta)
+
+# сколько места занимает враг, м: половина нарисованной ширины (MobModel), но не меньше rad. rad остаётся для стен и ударов
+func _body_of(e: Dictionary) -> float:
+	if not e.has("body"):   # один раз, когда рост уже задан (элитный, хозяин поляны, половинка слизня)
+		var b := float(e["rad"])
+		if e.has("m3d"):
+			var m: Node3D = e["m3d"]
+			b = maxf(b, float(m.get_meta("body", 0.0)) * (e["node"] as Node3D).scale.x)
+		e["body"] = minf(b, 2.2)
+	return e["body"]
+
+# половина ширины модели: у длинных (зверь, жук) — ближе к длинной стороне
+func _model_body(m: Node3D) -> float:
+	var bb := AABB()
+	for ch in m.get_children():
+		if ch is VisualInstance3D and ch.name != "Whole":
+			var b: AABB = (ch as Node3D).transform * (ch as VisualInstance3D).get_aabb()
+			bb = b if bb.size == Vector3.ZERO else bb.merge(b)
+	return lerpf(minf(bb.size.x, bb.size.z), maxf(bb.size.x, bb.size.z), 0.65) * 0.5
+
+# враги расступаются (game_config mob_apart): каждый занимает столько места, сколько нарисован. Крупного мелкие не сдвинут.
+# Список упорядочен по x, поэтому сверяются только соседи, а не каждый с каждым
+func _crowd_push(delta: float) -> void:
+	var n := _crowd.size()
+	if n < 2 or CFG.mob_apart <= 0.0:
+		return
+	var keys: Array[Vector2] = []   # x и номер в _crowd
+	var at := PackedVector3Array()
+	var body := PackedFloat32Array()
+	var mass := PackedFloat32Array()   # кто тяжелее, того меньше двигает; прижатого к камню не двигаем
+	var big := 0.0
+	for i in n:
+		var e: Dictionary = _crowd[i]
+		var p := Vector3.INF
+		var b := 0.0
+		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0:
+			p = (e["node"] as Node3D).global_position
+			b = _body_of(e) * CFG.mob_apart
+			keys.append(Vector2(p.x, i))
+			big = maxf(big, b)
+		at.append(p)
+		body.append(b)
+		mass.append(b * b * (30.0 if int(e.get("pin", 0)) > 0 else 1.0))
+	keys.sort()
+	var k := minf(1.0, delta * 30.0)   # расходятся плавно, без рывка
+	for a in keys.size():
+		var i := int(keys[a].y)
+		var p := at[i]
+		for c in range(a + 1, keys.size()):
+			var gx := keys[c].x - p.x
+			if gx >= body[i] + big:
+				break
+			var j := int(keys[c].y)
+			var md := body[i] + body[j]
+			var gz := at[j].z - p.z
+			if gx >= md or absf(gz) >= md or absf(at[j].y - p.y) > 2.0:
+				continue
+			var d2 := gx * gx + gz * gz
+			if d2 >= md * md:
+				continue
+			var d := sqrt(d2)
+			var way := Vector2(gx, gz) / d if d > 0.01 else Vector2.from_angle(float((_crowd[i] as Dictionary)["ph"]))
+			var share := mass[i] / (mass[i] + mass[j])
+			var ei: Dictionary = _crowd[i]
+			var ej: Dictionary = _crowd[j]
+			if int(ei.get("pin", 0)) > 0 and int(ej.get("pin", 0)) > 0:
+				way = way.rotated(1.2)   # зажаты оба — расходятся вбок
+			ei["push"] = (ei.get("push", Vector2.ZERO) as Vector2) - way * (md - d) * k * (1.0 - share)
+			ej["push"] = (ej.get("push", Vector2.ZERO) as Vector2) + way * (md - d) * k * share
+
+# новый враг появляется рядом с остальными, а не внутри них: занято — ближайшее свободное место вокруг
+func _pack_apart(e: Dictionary) -> void:
+	if CFG.mob_apart <= 0.0 or not is_instance_valid(e["node"]):
+		return
+	var en: Node3D = e["node"]
+	var p0 := en.global_position
+	var body := _body_of(e) * CFG.mob_apart
+	var near: Array[Vector3] = []   # x, z, сколько места занимает
+	for o: Dictionary in enemies:
+		if not is_same(o, e) and is_instance_valid(o["node"]):
+			var op := (o["node"] as Node3D).global_position
+			if absf(op.x - p0.x) < 10.0 and absf(op.z - p0.z) < 10.0:
+				near.append(Vector3(op.x, op.z, _body_of(o) * CFG.mob_apart))
+	var free := func(p: Vector3) -> bool:
+		return near.all(func(o: Vector3) -> bool: return Vector2(o.x - p.x, o.y - p.z).length() >= o.z + body)
+	if near.is_empty() or free.call(p0):
+		return
+	var g0 := _fh(_cell_of(p0))
+	for t in 40:   # по спирали наружу
+		var p := p0 + Vector3(0.5 + 0.12 * t, 0, 0).rotated(Vector3.UP, float(e["ph"]) + 2.4 * t)
+		var c := _cell_of(p)
+		if _walk(c) and not surf_props.has(c) and absf(_fh(c) - g0) < 1.5 and free.call(p):
+			var g := _fh(c)
+			en.global_position = Vector3(p.x, p0.y + g - g0, p.z)
+			e["gy"] = g
+			e["home"] = Vector3(p.x, g, p.z)
+			e["wander"] = e["home"]
+			return
 
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
@@ -1416,7 +1510,7 @@ func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> voi
 		gy = lerpf(gy, maxf(target, player.global_position.y - 1.2 if bool(e["aggro"]) else target), minf(1.0, delta * 3.0))
 		e["vy"] = 0.0
 	elif target >= gy - 0.05:
-		gy = lerpf(gy, target, minf(1.0, delta * 14.0)) if target - gy < 0.8 else target
+		gy = lerpf(gy, target, minf(1.0, delta * 30.0)) if target - gy < 0.8 else target
 		e["vy"] = 0.0
 	else:
 		var vy := float(e["vy"]) - CFG.gravity * delta
