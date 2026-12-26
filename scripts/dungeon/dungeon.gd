@@ -123,6 +123,12 @@ func _menu_input(ev: InputEvent) -> void:
 # ───────────────────────── ВВОД ─────────────────────────
 
 func _input(event: InputEvent) -> void:
+	var pk := event as InputEventKey
+	if _perf_on and _perf_last != "" and pk != null and pk.pressed and pk.keycode == KEY_C and pk.is_command_or_control_pressed():
+		DisplayServer.clipboard_set(_perf_last)
+		_say("Замер скопирован", 1.5)
+		get_viewport().set_input_as_handled()
+		return
 	if Game.menu_bg:
 		return
 	# окна без паузы (inv_live): камера стоит. С галочкой inv_mouse_look мышь крутит её и над окнами, кроме перетаскивания окна
@@ -1789,6 +1795,8 @@ var _perf := {}
 var _perf_t := 0.0
 var _perf_n := 0
 var _perf_lbl: Label
+var _perf_box: PanelContainer
+var _perf_last := ""       # последний готовый замер: его копирует Cmd+C
 var _perf_gpu := 0.0
 var _perf_cpu := 0.0
 var _perf_worst := 0.0
@@ -1807,19 +1815,36 @@ func _perf_toggle() -> void:
 	_perf_us = Time.get_ticks_usec()
 	_perf_phys = Engine.get_physics_frames()
 	if _perf_lbl == null:
-		_perf_lbl = Label.new()
-		_perf_lbl.position = Vector2(12, 120)
-		_perf_lbl.add_theme_font_size_override("font_size", 15)
-		_perf_lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-		_perf_lbl.add_theme_constant_override("outline_size", 5)
+		var layer := CanvasLayer.new()
+		layer.layer = 110   # над всем интерфейсом
+		add_child(layer)
+		_perf_box = GPU_PROBE.plate()
+		_perf_box.position = Vector2(12, 12)
+		_perf_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(_perf_box)
+		_perf_lbl = GPU_PROBE.text_in(_perf_box, 14)
 		_perf_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		overlay.add_child(_perf_lbl)
-	_perf_lbl.visible = _perf_on
+	_perf_box.visible = _perf_on
 	Gfx.measure(_perf_on)
 	_perf_gpu = 0.0
 	_perf_cpu = 0.0
 	_perf_worst = 0.0
+	_perf_last = ""
 	_perf_lbl.text = "замер…"
+
+# строки F3 для Shift+F3: вместе с замером видеокарты. Сам F3 после этого закрыт
+func _perf_take() -> String:
+	if not _perf_on:
+		_perf_toggle()
+		_perf_box.visible = false
+	for i in 600:
+		if _perf_last != "":
+			break
+		await get_tree().process_frame
+	var out := _perf_last
+	if _perf_on:
+		_perf_toggle()
+	return out
 
 var _perf_us := 0          # когда был прошлый кадр
 var _perf_phys := 0        # шагов физики к началу замера
@@ -1871,11 +1896,11 @@ func _perf_tick(_delta: float) -> void:
 	var ms := _perf_t * 1000.0 / _perf_n
 	# Mac времени видеокарты не отдаёт: показываем, сколько кадр ждал её и экран
 	var gpu := "видеокарта %.1f мс" % (_perf_gpu / _perf_n) if _perf_gpu > 0.01 else "ожидание видеокарты и экрана %.1f мс" % maxf(0.0, ms - code - _perf_cpu / _perf_n)
-	lines.append("FPS %d   кадр %.1f мс (худший %.1f)   %s   подготовка %.1f мс   код %.1f мс" % [Engine.get_frames_per_second(),
-		ms, _perf_worst * 1000.0, gpu, _perf_cpu / _perf_n, code])
+	lines.append("FPS %d   кадр %.1f мс (худший %.1f)" % [roundi(1000.0 / maxf(ms, 0.01)), ms, _perf_worst * 1000.0])
+	lines.append("%s   подготовка %.1f мс   код %.1f мс" % [gpu, _perf_cpu / _perf_n, code])
 	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
 		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
-	lines.append("%s %d×%d%s   процессор медленнее обычного в %.1f раза   физика %.1f шага на кадр" % [
+	lines.append("%s %d×%d%s\nпроцессор медленнее обычного в %.1f раза   физика %.1f шага на кадр" % [
 		"полный экран" if get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN] else "окно", get_window().size.x, get_window().size.y,
 		"" if get_window().has_focus() else " (не активно)", _perf_probe(), float(Engine.get_physics_frames() - _perf_phys) / _perf_n])
 	_perf_phys = Engine.get_physics_frames()
@@ -1892,7 +1917,8 @@ func _perf_tick(_delta: float) -> void:
 	ks.sort_custom(func(a: String, b: String) -> bool: return int(_perf[a]) > int(_perf[b]))
 	for k: String in ks.slice(0, 6):
 		lines.append("  %-30s %.2f мс" % [k, float(_perf[k]) / 1000.0 / _perf_n])
-	_perf_lbl.text = "\n".join(lines)
+	_perf_last = "\n".join(lines)
+	_perf_lbl.text = _perf_last + "\n" + ("Cmd+C — скопировать" if OS.get_name() == "macOS" else "Ctrl+C — скопировать")
 	_perf.clear()
 	_perf_n = 0
 	_perf_t = 0.0
