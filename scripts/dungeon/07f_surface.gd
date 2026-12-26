@@ -41,13 +41,23 @@ func _big_k() -> float:
 
 # Считать по полосам во всех потоках разом. fn(от, до) возвращает кусок ответа; куски идут по порядку.
 # Внутри fn мир только читается: писать можно лишь в свои переменные
-func _par(n: int, fn: Callable) -> Array:
-	var bands := clampi(n / 16, 1, 32)
+# ВНУТРИ fn, В ЦИКЛЕ ПО КЛЕТКАМ: ни вызовов своих функций, ни полей ресурсов (wd.x, биом.x), ни целых «%» и «/».
+# На каждом из них потоки ждут друг друга, и вчетвером выходит медленнее, чем в одиночку. Всё нужное — заранее в локальные
+# переменные и плоские массивы (_of); массивы читать, static func без массивов, Vector2, maxf, smoothstep — можно
+func _par(n: int, fn: Callable, grain := 16) -> Array:   # grain — меньше скольких строк на задачу не давать
+	var bands := clampi(n / grain, 1, 32)
 	var out := []
 	out.resize(bands)
 	var id := WorkerThreadPool.add_group_task(func(b: int) -> void: out[b] = fn.call(n * b / bands, n * (b + 1) / bands), bands, -1, true)
 	Loading.wait_group(id)
 	return out
+
+# поле f всех ресурсов списка по порядку: в потоках читать его, а не сам ресурс
+func _of(list: Array, f: String) -> PackedFloat64Array:
+	var o := PackedFloat64Array()
+	for x: Resource in list:
+		o.append(float(x.get(f)))
+	return o
 
 func _join_f(parts: Array) -> PackedFloat32Array:
 	var o := PackedFloat32Array()
@@ -682,19 +692,28 @@ func _gen_surface_map() -> void:
 	for lb: SurfaceBiomeDef in _sb_lands:
 		zbi.append(maxi(0, bs.find(lb)))
 	_jmap = PackedFloat64Array()
+	# то же, что _journey_t, но без вызовов внутри цикла (см. _par)
+	var j_len := maxf(1.0, _land_radius() - hill_r)
+	var j_warp := wd.land_warp
+	var j_noise := _land_noise
 	var jparts := _par(MAP_H, func(y0: int, y1: int) -> PackedFloat64Array:
 		var o := PackedFloat64Array()
 		o.resize((y1 - y0) * MAP_W)
 		var i := 0
 		for y in range(y0, y1):
 			for x in MAP_W:
-				o[i] = _journey_t(Vector2i(x, y))
+				var t := maxf(0.0, Vector2(Vector2i(x, y) - village_cell).length() - hill_r) / j_len
+				if t > 0.12:
+					t += j_noise.get_noise_2d(float(x), float(y)) * j_warp
+				o[i] = clampf(t, 0.0, 1.0)
 				i += 1
 		return o)
 	for jp: PackedFloat64Array in jparts:
 		_jmap.append_array(jp)
 	if not zbi.is_empty():
 		var vc0 := Vector2(village_cell)
+		var z_from := _of(_lands(), "from")
+		var z_bi := PackedInt32Array(zbi)
 		surf_bmap = _join_b(_par(MAP_H, func(y0: int, y1: int) -> PackedByteArray:
 			var o := PackedByteArray()
 			o.resize((y1 - y0) * MAP_W)
@@ -702,7 +721,12 @@ func _gen_surface_map() -> void:
 			for y in range(y0, y1):
 				for x in MAP_W:
 					if Vector2(x, y).distance_to(vc0) > vr + 3.0:
-						o[i] = zbi[_land_index(Vector2i(x, y))]
+						var t := _jmap[y * MAP_W + x]   # как _land_index
+						var zi := 0
+						for z in z_from.size():
+							if t >= z_from[z]:
+								zi = z
+						o[i] = z_bi[zi]
 					i += 1
 			return o))
 	Loading.step("climate")
@@ -710,6 +734,14 @@ func _gen_surface_map() -> void:
 	_coast_paint()
 	# высоты клеток
 	Loading.step("heights")
+	var b_base := _of(bs, "base_height")
+	var b_hill := _of(bs, "hill_height")
+	var b_terr := _of(bs, "terrace")
+	var b_dune := _of(bs, "dune_height")
+	var land_h := wd.land_height
+	var vil_h := wd.village_height
+	var e_rise := wd.edge_rise
+	var e_wide := wd.edge_width
 	floor_h = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
 		o.resize((y1 - y0) * MAP_W)
@@ -717,18 +749,19 @@ func _gen_surface_map() -> void:
 		var vcf := Vector2(village_cell)
 		for y in range(y0, y1):
 			for x in MAP_W:
-				var b: SurfaceBiomeDef = bs[surf_bmap[y * MAP_W + x]]
-				var h := b.base_height + hn.get_noise_2d(float(x), float(y)) * b.hill_height + ln.get_noise_2d(float(x), float(y)) * wd.land_height
-				if b.terrace > 0.5:
-					h = floorf(h / b.terrace) * b.terrace
+				var b := surf_bmap[y * MAP_W + x]
+				var h := b_base[b] + hn.get_noise_2d(float(x), float(y)) * b_hill[b] + ln.get_noise_2d(float(x), float(y)) * land_h
+				var terr := b_terr[b]
+				if terr > 0.5:
+					h = floorf(h / terr) * terr
 				var dv := Vector2(x, y).distance_to(vcf)
 				if dv < vr:
-					h = wd.village_height
+					h = vil_h
 				elif dv < vr + 5.0:
-					h = lerpf(wd.village_height, h, (dv - vr) / 5.0)
+					h = lerpf(vil_h, h, (dv - vr) / 5.0)
 				var edge := mini(mini(x, y), mini(MAP_W - 1 - x, MAP_H - 1 - y))
-				if wd.edge_rise > 0.0 and edge < wd.edge_width:
-					h += wd.edge_rise * pow(1.0 - float(edge) / float(wd.edge_width), 2.0)
+				if e_rise > 0.0 and edge < e_wide:
+					h += e_rise * pow(1.0 - float(edge) / float(e_wide), 2.0)
 				o[i] = h
 				i += 1
 		return o))
@@ -790,6 +823,13 @@ func _gen_surface_map() -> void:
 		var c_thr := 0.35 - wd.cliff_amount * 1.0
 		var ledge := wd.cliff_height * wd.mountain_ledge
 		var cmul := _climate_cliffs()   # у биома может быть меньше скал (cliffs_mul); пусто — везде как в мире
+		var free_r := wd.cliff_free_radius
+		var sea0: float = wd.beach_width * get("_coast_k")   # 07f2_coast.gd
+		var sea1: float = wd.beach_blend * get("_coast_k")
+		var mounts := wd.mountains
+		var cliffs := wd.cliffs
+		var solid := wd.mountain_solid
+		var m_high := wd.mountain_height
 		var mparts := _par(MAP_H, func(y0: int, y1: int) -> Array:
 			var fo := fhl.slice(y0 * MAP_W, y1 * MAP_W)
 			var ro := PackedFloat32Array()
@@ -798,11 +838,11 @@ func _gen_surface_map() -> void:
 			for y in range(y0, y1):
 				for x in MAP_W:
 					var i := y * MAP_W + x
-					var fade := clampf((Vector2(x, y).distance_to(vcf) - wd.cliff_free_radius) / 10.0, 0.0, 1.0)
+					var fade := clampf((Vector2(x, y).distance_to(vcf) - free_r) / 10.0, 0.0, 1.0)
 					if not cmul.is_empty():
 						fade *= cmul[i]
 					if not coast_s.is_empty():
-						fade *= _coast_land(coast_s[i])   # к пляжу горы и скалы сходят на нет
+						fade *= smoothstep(0.0, 1.0, (coast_s[i] - sea0) / sea1)   # к пляжу горы и скалы сходят на нет
 					if fade <= 0.0:
 						continue
 					var r := 0.0
@@ -810,17 +850,17 @@ func _gen_surface_map() -> void:
 						fade *= open[i]
 						if fade <= 0.0:
 							continue
-					if wd.mountains:
-						var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + wd.mountain_solid) / 0.2, 0.0, 1.0)
+					if mounts:
+						var mv := (mn.get_noise_2d(float(x), float(y)) - m_thr) / 0.2 * clampf((gn.get_noise_2d(float(x), float(y)) + solid) / 0.2, 0.0, 1.0)
 						if mv > 0.0:
 							var m := clampf(mv, 0.0, 1.0)
-							var rise := wd.mountain_height * m * m * (3.0 - 2.0 * m) * fade
+							var rise := m_high * m * m * (3.0 - 2.0 * m) * fade
 							fo[i - y0 * MAP_W] += rise
 							# горы: уступы вдвое выше. Среди дюн камень начинается, только когда гора уже выше уступа:
 							# иначе у подножия вместо стены выходит яма в песке
-							if rise > ledge or bs[bml[i]].dune_height <= 0.0:
+							if rise > ledge or b_dune[bml[i]] <= 0.0:
 								r = 2.0
-					if wd.cliffs and r < 1.0 and bs[bml[i]].dune_height <= 0.0:   # мелких обрывов среди дюн нет
+					if cliffs and r < 1.0 and b_dune[bml[i]] <= 0.0:   # мелких обрывов среди дюн нет
 						r = maxf(r, clampf((cn.get_noise_2d(float(x), float(y)) - c_thr) / 0.08, 0.0, 1.0))
 					ro[i - y0 * MAP_W] = r * fade if r < 1.5 else 1.0 + fade
 			return [fo, ro])
@@ -859,6 +899,9 @@ func _gen_surface_map() -> void:
 	var sandy := PackedByteArray()   # не 255 — клетка среди дюн
 	if not dunes.is_empty():
 		sandy = dunes["own"]
+	var led_p := wd.peak_ledge
+	var led_c := wd.cliff_height
+	var led_m := wd.mountain_ledge
 	surf_hm = _join_f(_par(ny, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o0 := y0 * k * surf_hn
 		var o := hml.slice(o0, y1 * k * surf_hn)
@@ -868,7 +911,13 @@ func _gen_surface_map() -> void:
 			_coast_smooth(o, hml, y0, y1, k)   # на пляже ряби нет
 		if not dunes.is_empty():
 			_dunes_add(dunes, o, hml, y0, y1, k)   # до уступов: скала из песка встаёт как обычно
+		var cx := -1
+		var cy := y0
 		for ci in range(y0 * MAP_W, y1 * MAP_W):
+			cx += 1
+			if cx == MAP_W:
+				cx = 0
+				cy += 1
 			var r := rock[ci]
 			# среди дюн край скалы плавный: на голом песке ступенька шириной в клетку выглядит вырезанной
 			var soft := not sandy.is_empty() and sandy[ci] != 255
@@ -876,17 +925,15 @@ func _gen_surface_map() -> void:
 			var r2 := r
 			var r3 := r
 			if soft:
-				var right := 1 if ci % MAP_W < MAP_W - 1 else 0
-				var down := MAP_W if ci / MAP_W < MAP_H - 1 else 0
+				var right := 1 if cx < MAP_W - 1 else 0
+				var down := MAP_W if cy < MAP_H - 1 else 0
 				r1 = minf(rock[ci + right], 1.0)
 				r2 = minf(rock[ci + down], 1.0)
 				r3 = minf(rock[ci + right + down], 1.0)
 			if r <= 0.0 and r1 + r2 + r3 <= 0.0:
 				continue
-			var tier := wd.peak_ledge if r > 3.0 else wd.cliff_height * (wd.mountain_ledge if r > 1.0 else 1.0)
+			var tier := led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
 			r = minf(r, 1.0)
-			var cx := ci % MAP_W
-			var cy := ci / MAP_W
 			for jj in k:
 				var row := (cy * k + jj) * surf_hn + cx * k - o0
 				for ii in k:
@@ -914,13 +961,14 @@ func _gen_surface_map() -> void:
 	_fable_link()   # перешейки между отрезанными кусками суши (07f6_fable.gd)
 	_hill_raise()   # гора под деревней и берег у края карты (world «Деревня на горе»)
 	# высота клетки — как у земли в её центре; ниже воды — озеро
+	var k2h := k / 2
 	floor_h = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o := PackedFloat32Array()
 		o.resize((y1 - y0) * MAP_W)
 		var i := 0
 		for y in range(y0, y1):
 			for x in MAP_W:
-				o[i] = _surf_raw((float(x) + 0.5) * CELL, (float(y) + 0.5) * CELL)
+				o[i] = surf_hm[(y * k + k2h) * surf_hn + x * k + k2h]   # = _surf_raw середины клетки: там как раз точка карты
 				i += 1
 		return o))
 	var wet := wd.water_level - 0.1
@@ -968,11 +1016,15 @@ func _surf_open_map() -> PackedFloat32Array:
 		var half := wd.rock_passes * 0.5
 		out = _join_f(_par(MAP_H, func(y0: int, y1: int) -> PackedFloat32Array:
 			var o := out.slice(y0 * MAP_W, y1 * MAP_W)
+			var fx := -1.0
+			var fy := float(y0)
 			for i in o.size():
+				fx += 1.0
+				if fx == float(MAP_W):
+					fx = 0.0
+					fy += 1.0
 				if o[i] <= 0.0:
 					continue
-				var fx := float(i % MAP_W)
-				var fy := float(y0 + i / MAP_W)
 				var v0 := pn.get_noise_2d(fx, fy)
 				var g := Vector2(pn.get_noise_2d(fx + 1.0, fy) - v0, pn.get_noise_2d(fx, fy + 1.0) - v0).length()
 				o[i] *= smoothstep(half, half + 2.5, absf(v0) / maxf(g, 0.0005))
@@ -4506,17 +4558,35 @@ func _surf_cave_entrances() -> void:
 	var first_d := hill_r + t1 * (span0 - hill_r) * 0.7 if wd.start_cave and not _lands().is_empty() else -1.0
 	var min_d := minf(float(wd.cave_min_dist), first_d * 0.75) if first_d > 0.0 else float(wd.cave_min_dist)
 	var st := 2 if MAP_W <= 512 else 4   # на большой карте мест и так тысячи: смотрим через четыре клетки, это вчетверо быстрее
+	# для потоков (см. _par): 1 — перед входом такой клетки быть не должно (занято, вода, не дойти), 2 — за входом
+	var no := PackedByteArray()
+	no.resize(MAP_W * MAP_H)
+	var can := surf_reach.size() == no.size()
+	for i in no.size():
+		no[i] = 3 if pool_map[i] == 1 else 1 if not can or surf_reach[i] != 1 or grid[i] != FLOOR else 0
+	for q: Vector2i in surf_props:
+		if q.x >= 0 and q.y >= 0 and q.x < MAP_W and q.y < MAP_H:
+			no[q.y * MAP_W + q.x] = 3
+	if hill_r > 0.0:
+		for y in range(maxi(0, village_cell.y - int(hill_r) - 2), mini(MAP_H, village_cell.y + int(hill_r) + 3)):
+			for x in range(maxi(0, village_cell.x - int(hill_r) - 2), mini(MAP_W, village_cell.x + int(hill_r) + 3)):
+				if _on_hill(Vector2i(x, y)):
+					no[y * MAP_W + x] |= 2
+	var fh := floor_h
+	var wide := MAP_W
+	var vcf := Vector2(village_cell)
 	for part: Array in _par((MAP_H - 25 + st) / st, func(k0: int, k1: int) -> Array:
 		var o := []
 		for y in range(12 + k0 * st, 12 + k1 * st, st):
 			for x in range(12, MAP_W - 12, st):
-				var c := Vector2i(x, y)
-				if Vector2(c).distance_to(Vector2(village_cell)) < min_d or surf_props.has(c) or not _reach(c):
+				var i := y * MAP_W + x
+				if no[i] & 1 or Vector2(x, y).distance_to(vcf) < min_d:
 					continue
+				var c := Vector2i(x, y)
 				var bd := Vector2i.ZERO
 				var br := -INF
 				for d: Vector2i in N4:
-					var r := _cave_rise(c, d)
+					var r := _cave_rise(i, d, fh, no, wide)
 					if r > -INF:
 						r += 1.5 * Vector2(d).dot(Vector2(village_cell - c).normalized())   # чуть охотнее — лицом к дому: видно, когда идёшь оттуда
 					if r > br:
@@ -4532,8 +4602,20 @@ func _surf_cave_entrances() -> void:
 					o.append([c, bd, br, Vector2(c).distance_to(Vector2(village_cell)), nv, _land_index(c)])
 		return o):
 		cands.append_array(part)
+	# для перебора ниже — плоскими списками: он идёт по всем местам на каждый вход
+	var c_at := PackedVector2Array()
+	var c_dh := PackedFloat64Array()
+	var c_nv := PackedFloat64Array()
+	var c_up := PackedFloat64Array()
+	var c_land := PackedInt32Array()
+	for cd: Array in cands:
+		c_at.append(Vector2(cd[0]))
+		c_up.append(cd[2])
+		c_dh.append(cd[3])
+		c_nv.append(cd[4])
+		c_land.append(cd[5])
 	# по кругу вокруг деревни: следующий вход — в стороне от прошлых, сложные — дальше
-	var placed: Array[Vector2i] = []
+	var put := PackedVector2Array()
 	var span := _land_radius()
 	var cmin := float(wd.cave_min_dist)
 	var big := MAP_W > 512
@@ -4546,31 +4628,32 @@ func _surf_cave_entrances() -> void:
 		var first := k == 0 and first_d > 0.0
 		if first:
 			want = first_d
-		var best: Array = []
+		var win := -1
 		var bs := -INF
-		for cd: Array in cands:
-			Loading.tick()
-			var dh: float = cd[3]
-			if not first and dh < cmin or first and int(cd[5]) != 0:
+		var alone := min_d * 0.8 if first else 20.0
+		for ci in c_dh.size():
+			var dh := c_dh[ci]
+			if not first and dh < cmin or first and c_land[ci] != 0:
 				continue
 			if big and absf(dh - want) > 60.0:
 				continue   # большая карта: далёкие от нужного кольца не перебираем
-			if float(cd[4]) < (min_d * 0.8 if first else 20.0):
+			if c_nv[ci] < alone:
 				continue
-			var c: Vector2i = cd[0]
+			var at := c_at[ci]
 			var md := 999.0
-			for p: Vector2i in placed:
-				md = minf(md, Vector2(c).distance_to(Vector2(p)))
+			for p: Vector2 in put:
+				md = minf(md, at.distance_to(p))
 			if md < cmin * 0.8:
 				continue
 			var s := -absf(dh - want) + minf(md, 30.0 if not big else 150.0) * 0.3 + gen_rng.randf() * 2.0
-			s += minf(float(cd[2]), 8.0) * wd.cave_seek_cliff   # настоящая скала рядом — вход в ней, а не там, где ровнее расстояние
+			s += minf(c_up[ci], 8.0) * wd.cave_seek_cliff   # настоящая скала рядом — вход в ней, а не там, где ровнее расстояние
 			if s > bs:
 				bs = s
-				best = cd
+				win = ci
+		var best: Array = cands[win] if win >= 0 else []
 		if best.is_empty():
 			break
-		placed.append(best[0])
+		put.append(c_at[win])
 		spots.append([best[0], best[1], locs[k * locs.size() / total], float(best[2])])
 		_surf_cave(best[0], best[1], locs[k * locs.size() / total], float(best[2]))
 	_surf_reach_fill()   # скалы у входов подняли землю: туда больше не дойти пешком
@@ -4578,21 +4661,26 @@ func _surf_cave_entrances() -> void:
 
 # годится ли клетка для входа, который смотрит в сторону d: перед ним ровно, свободно и сухо, за ним нет воды и ямы.
 # Возвращает, насколько земля сразу за входом (6 м вглубь) выше площадки, м (−INF — не годится)
-func _cave_rise(c: Vector2i, d: Vector2i) -> float:
-	var h := _fh(c)
-	var sd := Vector2i(absi(d.y), absi(d.x))
-	for k in range(0, 5):
+# i — номер клетки, no — что где мешает (см. _surf_cave_entrances). static и без вызовов: считают потоки
+static func _cave_rise(i: int, d: Vector2i, fh: PackedFloat32Array, no: PackedByteArray, wide: int) -> float:
+	var h := fh[i]
+	var on := d.y * wide + d.x
+	var side := absi(d.x) * wide + absi(d.y)
+	for k in 5:
+		var lim := 0.8 if k < 3 else 1.3
+		var at := i + on * k
 		for w in range(-2, 3):
-			var n := c + d * k + sd * w
-			if absf(_fh(n) - h) > (0.8 if k < 3 else 1.3) or pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n) or not _walk(n) or not _reach(n):
+			var n := at + side * w
+			if absf(fh[n] - h) > lim or no[n] & 1:
 				return -INF
 	var sum := 0.0
 	for k in range(1, 7):
+		var at := i - on * k
 		for w in range(-5, 6):
-			var n := c - d * k + sd * w
-			if pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n) or _on_hill(n):
+			var n := at + side * w
+			if no[n] & 2:
 				return -INF
-			var up := _fh(n) - h
+			var up := fh[n] - h
 			if absi(w) <= 3 and up < -2.0:
 				return -INF
 			if absi(w) <= 3 and k <= 3:
@@ -5284,11 +5372,13 @@ func _road_at(x: float, z: float) -> bool:
 func _surf_free3(c: Vector2i, flat: float) -> bool:
 	if c.x < 4 or c.y < 4 or c.x > MAP_W - 5 or c.y > MAP_H - 5:
 		return false
+	# без вызовов: при постройке мира спрашивают сотни тысяч раз
+	var i := c.y * MAP_W + c.x
+	var h := floor_h[i]
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
-			var n := c + Vector2i(dx, dy)
-			if not _walk(n) or pool_map[_idx(n.x, n.y)] == 1 or surf_props.has(n) or surf_road[_idx(n.x, n.y)] == 1 \
-					or absf(_fh(n) - _fh(c)) > flat:
+			var j := i + dy * MAP_W + dx
+			if grid[j] != FLOOR or pool_map[j] == 1 or surf_road[j] == 1 or absf(floor_h[j] - h) > flat or surf_props.has(Vector2i(c.x + dx, c.y + dy)):
 				return false
 	return true
 
@@ -5710,13 +5800,19 @@ func _surf_reach_fill() -> void:
 		if steps & 16383 == 0:
 			Loading.tick()
 		var x := i % MAP_W
-		for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
-			if nb < 0 or nb >= n or surf_reach[nb] == 1 or (nb / MAP_W != i / MAP_W and nb % MAP_W != x):
-				continue
-			if pool[nb] == 0 and fh[nb] - fh[i] > 1.3:
-				continue
-			surf_reach[nb] = 1
-			st.append(nb)
+		var h := fh[i]
+		if x > 0 and surf_reach[i - 1] == 0 and (pool[i - 1] != 0 or fh[i - 1] - h <= 1.3):
+			surf_reach[i - 1] = 1
+			st.append(i - 1)
+		if x < MAP_W - 1 and surf_reach[i + 1] == 0 and (pool[i + 1] != 0 or fh[i + 1] - h <= 1.3):
+			surf_reach[i + 1] = 1
+			st.append(i + 1)
+		if i >= MAP_W and surf_reach[i - MAP_W] == 0 and (pool[i - MAP_W] != 0 or fh[i - MAP_W] - h <= 1.3):
+			surf_reach[i - MAP_W] = 1
+			st.append(i - MAP_W)
+		if i + MAP_W < n and surf_reach[i + MAP_W] == 0 and (pool[i + MAP_W] != 0 or fh[i + MAP_W] - h <= 1.3):
+			surf_reach[i + MAP_W] = 1
+			st.append(i + MAP_W)
 	# на самой горе ничего случайного не ставится (мобы, пещеры, сундуки, лагеря): там только деревня и дорога
 	if hill_r > 0.0:
 		for y in range(maxi(0, village_cell.y - int(hill_r) - 2), mini(MAP_H, village_cell.y + int(hill_r) + 3)):
