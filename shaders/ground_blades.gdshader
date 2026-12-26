@@ -119,6 +119,8 @@ void vertex() {
 		// цветок не вырастет — не считаем и его: таких большинство
 		float most = textureLod(biome_b, p / map_m, 0.0).a * flower_amount * mix(0.5, smoothstep(0.35, 0.65, textureLod(noise_t, p / 17.0, 0.0).r), flower_clumps);
 		seen = rank <= clamp(most, 0.0, 1.0) * amount;
+		// и на дороге цветы не растут, даже где она заросла травой (0.5 — край, 0.47 — чуть за ним)
+		seen = seen && textureLod(roads, (p + 0.25) / road_px.x, 0.0).r < 0.47;
 	}
 	if (seen) {
 		vec2 g = p * 2.0;
