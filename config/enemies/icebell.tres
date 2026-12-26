@@ -1,0 +1,242 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "огонёк"
+kind = 1
+role = 2
+pos = Vector3(0, 0.53, 0)
+size = Vector3(0.26, 0.26, 0.26)
+color = 3
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(0.2, 0.52, 0.0)
+to = Vector3(0.36, 0.06, 0.0)
+thick = 0.1
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(0.2, 0.55, 0.0)
+to = Vector3(0.4, 0.895, 0.0)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(0.125, 0.52, 0.156)
+to = Vector3(0.224, 0.18, 0.281)
+thick = 0.1
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(0.125, 0.55, 0.156)
+to = Vector3(0.249, 0.805, 0.313)
+thick = 0.09
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.045, 0.52, 0.195)
+to = Vector3(-0.08, 0.06, 0.351)
+thick = 0.1
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.045, 0.55, 0.195)
+to = Vector3(-0.089, 0.895, 0.39)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.18, 0.52, 0.087)
+to = Vector3(-0.324, 0.18, 0.156)
+thick = 0.1
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.18, 0.55, 0.087)
+to = Vector3(-0.36, 0.805, 0.174)
+thick = 0.09
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.18, 0.52, -0.087)
+to = Vector3(-0.324, 0.06, -0.156)
+thick = 0.1
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.18, 0.55, -0.087)
+to = Vector3(-0.36, 0.895, -0.174)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.045, 0.52, -0.195)
+to = Vector3(-0.08, 0.18, -0.351)
+thick = 0.1
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p12"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(-0.045, 0.55, -0.195)
+to = Vector3(-0.089, 0.805, -0.39)
+thick = 0.09
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p13"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(0.125, 0.52, -0.156)
+to = Vector3(0.224, 0.06, -0.281)
+thick = 0.1
+thick_end = 0.012
+
+[sub_resource type="Resource" id="p14"]
+script = ExtResource("2")
+title = "игла"
+kind = 2
+role = 1
+pos = Vector3(0.125, 0.55, -0.156)
+to = Vector3(0.249, 0.895, -0.313)
+thick = 0.09
+thick_end = 0.012
+color = 2
+
+[sub_resource type="Resource" id="p15"]
+script = ExtResource("2")
+title = "шапка"
+kind = 1
+role = 1
+pos = Vector3(0, 0.76, 0)
+size = Vector3(0.3, 0.14, 0.3)
+color = 1
+
+[sub_resource type="Resource" id="p16"]
+script = ExtResource("2")
+title = "язык"
+kind = 2
+role = 6
+pos = Vector3(0, 0.42, 0)
+to = Vector3(0, 0.04, 0)
+thick = 0.09
+thick_end = 0.012
+swing = 0.25
+
+[sub_resource type="Resource" id="p17"]
+script = ExtResource("2")
+title = "крыло"
+kind = 0
+role = 5
+pos = Vector3(0.44, 0.62, -0.06)
+size = Vector3(0.4, 0.03, 0.2)
+color = 1
+mirror = true
+
+[sub_resource type="Resource" id="p18"]
+script = ExtResource("2")
+title = "крыло"
+kind = 0
+role = 5
+pos = Vector3(0.68, 0.62, -0.12)
+size = Vector3(0.16, 0.03, 0.12)
+color = 2
+mirror = true
+own_joint = true
+joint = Vector3(0.25, 0.62, -0.06)
+
+[resource]
+script = ExtResource("1")
+id = "icebell"
+title = "Ледозвон"
+hp = 9.0
+damage = 4.5
+speed = 3.4
+reach = 11.0
+windup = 0.7
+xp = 12
+gold = 3
+ai = "ranged"
+flying = true
+sight = 16.0
+opens_doors = false
+threat = 3
+pack_size = Vector2i(2, 3)
+keep_distance = 7.0
+shot_speed = 11.0
+shots = 3
+shot_size = 0.55
+shot_color = Color(0.65, 0.93, 1, 1)
+shot_effect = "slow"
+hover_m = 0.7
+light_color = Color(0.4, 0.75, 1, 0.7)
+model_body = Color(0.6, 0.87, 0.98, 1)
+model_belly = Color(0.95, 0.98, 1, 1)
+model_accent = Color(0.35, 0.62, 0.93, 1)
+model_eyes = Color(1, 0.82, 0.45, 1)
+model_height = 1.15
+model_voxels = 34
+eyes_glow = 3.5
+tame_likes = Array[String](["snowberry", "bluebell"])
+tame_help = 6
+tame_power = 0.6
+tame_element = 2
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18")])
