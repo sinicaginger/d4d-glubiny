@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12m2_craft.gd"
+extends "res://scripts/dungeon/12n4_tame.gd"
 # НАСЕЛЁННЫЕ ПОЛЯНЫ: просторные места с разными стаями и хозяином-боссом, большей частью прямо на дорогах между деревнями и приютами.
 # Настройки — config/glades.tres (GladesDef), кто живёт — config/glades/*.tres (GladeDef).
 # Стаи лежат там же, где все остальные (_packs, 07f_surface.gd), с полем "glade": голубая дорога такие не обходит (12f_way.gd).
@@ -26,9 +26,9 @@ func _gl() -> GladesDef:
 
 # приюты и почта уже стоят, пешие дороги известны
 func _surf_car_spawn() -> void:
-	super()
-	mob_glades = []        # стаи прежнего мира уже убраны
+	mob_glades = []    # стаи прежнего мира уже убраны
 	_glade_off = []
+	super()
 	_glade_build()
 
 func _glade_build() -> void:
@@ -415,3 +415,13 @@ func _glade_hot() -> void:
 		_packs_tick(0.0, true)
 		_log("Населённые поляны: новые настройки", Color(1.0, 0.85, 0.6))
 	_glade_md = md
+
+# в бестиарии: на каких полянах водится (12n3_beasts.gd)
+func _beast_home(d: EnemyDef) -> String:
+	var out := super(d)
+	if not _gl().enabled:
+		return out
+	for k: Resource in _dir_res(GLADE_DIR):
+		if k is GladeDef and (k as GladeDef).enabled and (k as GladeDef).often > 0.0 and (k as GladeDef).mobs.has(d.id):
+			out += (", " if out != "" else "") + "поляна «%s»" % (k as GladeDef).title
+	return out

@@ -5878,7 +5878,7 @@ func _pack_wake(rec: Dictionary) -> bool:
 			e["hp"] = float(e["hp"]) * float(m[3])
 			if rec.has("quiet"):   # тихая дорога с посылкой (12f_way.gd)
 				e["calm"] = true
-			if rec.has("glade"):   # поляна монстров (12n_glades.gd)
+			if rec.has("glade"):   # поляна монстров (12n5_glades.gd)
 				call("_glade_born", rec, e)
 			(rec["live"] as Array).append(e)
 		floor_level = keep_fl

@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Голоса существ: sounds/sfx/cr_<id>.wav и звук новой дружбы cr_friend.wav. Временные, рисуются формулами.
+Свой звук — положи файл с тем же именем (.wav или .ogg)."""
+import wave
+from pathlib import Path
+import numpy as np
+
+SR = 32000
+OUT = Path(__file__).resolve().parent.parent / "sounds" / "sfx"
+
+
+def note(f0, f1, sec, vib=0.0, vibf=9.0, tone=(1, .35, .12), breath=0.0, bend=1.0, attack=.02):
+    n = int(SR * sec)
+    t = np.linspace(0, 1, n)
+    f = f0 + (f1 - f0) * t ** bend
+    f = f * (1 + vib * np.sin(2 * np.pi * vibf * t * sec))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(a * np.sin(ph * (i + 1)) for i, a in enumerate(tone))
+    if breath:
+        r = np.random.default_rng(3).normal(size=n)
+        x = x + breath * np.convolve(r, np.ones(6) / 6, "same")
+    env = np.minimum(1, t * sec / attack) * np.minimum(1, (1 - t) * sec / (sec * .45))
+    return x * env
+
+
+def join(*parts):
+    return np.concatenate([p if isinstance(p, np.ndarray) else np.zeros(int(SR * p)) for p in parts])
+
+
+def save(name, x):
+    x = x / (np.abs(x).max() + 1e-6) * .7
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+
+
+soft = (1, .2, .05)
+save("cr_puhl", join(note(620, 900, .11, tone=soft), .04, note(760, 1080, .16, .02, tone=soft)))
+save("cr_listouh", join(note(1500, 1900, .06, breath=.2), .05, note(1700, 1350, .08, breath=.2), .05, note(1500, 2100, .09, breath=.2)))
+save("cr_kaplyush", join(note(380, 950, .09, bend=2.4, tone=(1, .1)), .06, note(450, 1250, .11, bend=2.6, tone=(1, .1)), .05, note(700, 520, .16, .03, tone=(1, .1))))
+save("cr_kamnelob", join(note(190, 130, .22, .05, 24, (1, .7, .5, .3), .35), .05, note(150, 105, .34, .06, 21, (1, .7, .5, .3), .4)))
+save("cr_mertsun", join(note(1250, 1260, .16, .012, 14, (1, 0, .3)), note(1680, 1670, .2, .012, 14, (1, 0, .3)), note(2100, 2080, .34, .015, 14, (1, 0, .25))))
+save("cr_gromushek", join(note(520, 300, .12, .12, 42, (1, .6, .4), .4), .03, note(900, 1500, .08, .05, 50, (1, .5, .4), .3), note(1500, 480, .2, .1, 45, (1, .5, .4), .3)))
+save("cr_peschen", join(note(700, 640, .05, breath=.7), .04, note(720, 660, .05, breath=.7), .04, note(690, 980, .16, .03, 18, breath=.4)))
+save("cr_snezhen", join(note(300, 390, .22, .02, 6, (1, .4, .15), .12), .03, note(390, 280, .36, .03, 6, (1, .4, .15), .12)))
+bell = (1, 0, .35, 0, .12)
+tune = [523, 659, 784, 1047, 1319]
+buf = np.zeros(int(SR * 1.5))
+for i, f in enumerate(tune):
+    x = note(f, f, .75, tone=bell, attack=.004) * np.exp(-np.linspace(0, 4, int(SR * .75)))
+    a = int(SR * .1 * i)
+    buf[a:a + len(x)] += x
+save("cr_friend", buf)

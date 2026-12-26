@@ -18,3 +18,6 @@ erratic = true
 threat = 1
 pack_size = Vector2i(2, 3)
 hover_m = 1.3
+tame_help = 6
+tame_power = 0.3
+tame_fight = 0.25

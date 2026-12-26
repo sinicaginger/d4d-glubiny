@@ -15,3 +15,6 @@ xp = 14
 ai = "ambusher"
 poise = 0.6
 threat = 5
+tame_help = 5
+tame_power = 0.4
+tame_fight = 0.5

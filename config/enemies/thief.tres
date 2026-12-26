@@ -28,3 +28,4 @@ threat = 2
 brain = SubResource("Resource_brain")
 texture = ExtResource("3_tex")
 height_m = 1.05
+tameable = false
