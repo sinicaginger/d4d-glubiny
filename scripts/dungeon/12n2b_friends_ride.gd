@@ -9,6 +9,7 @@ const FR_FAR := 14.0        # кто дальше — просто оказыв�
 var _fr_v := Vector3.ZERO   # скорость того, на чём едем: по ней качает и радует
 var _fr_at := Vector3.ZERO
 var _fr_push := Vector3.ZERO
+var _fr_acc := Vector3.ZERO
 var _fr_air := 0.0
 
 func _fr_board() -> bool:
@@ -56,14 +57,16 @@ func _fr_ride(delta: float) -> void:
 		return
 	var xf := (q[0] as Transform3D).orthonormalized()
 	var seats: Array = q[1]
-	# как качает: ускорение в осях машины, плавно
-	if delta > 0.0:
-		var v := (xf.origin - _fr_at) / delta
-		if v.length() > 90.0 or _fr_at == Vector3.ZERO:   # перенесло
-			v = _fr_v
-		_fr_push = _fr_push.lerp((xf.basis.inverse() * ((v - _fr_v) / delta)).limit_length(25.0), minf(1.0, delta * 5.0))
+	# как качает: ускорение в осях машины, плавно. Скорость берём у самой физики: если мерить её по кадрам, при неровных кадрах всех дёргает
+	var v: Vector3 = car.linear_velocity if driving else player.velocity
+	if delta > 0.0:      # прошли такты физики
+		_fr_acc = (xf.basis.inverse() * ((v - _fr_v) / delta)).limit_length(25.0) if _fr_at != Vector3.ZERO and xf.origin.distance_to(_fr_at) < 6.0 else Vector3.ZERO
 		_fr_v = v
 		_fr_at = xf.origin
+		delta = _fr_dt
+	elif _live():
+		delta = _fr_dt
+	_fr_push = _fr_push.lerp(_fr_acc, 1.0 - exp(-5.0 * delta))
 	var fly := driving and is_instance_valid(car) and car.on_ground == 0 and car.sail == 0
 	var was_air := _fr_air
 	_fr_air = _fr_air + delta if fly else 0.0
