@@ -541,6 +541,7 @@ func _build_surface() -> void:
 		start_cell = wild_cell
 	elif cave_from.x < 0:
 		start_cell = call("_wake_cell", start_cell)   # после смерти — в приюте, где герой ночевал (12i_shelters.gd)
+		start_cell = call("_keep_cell", start_cell)   # «Продолжить» — там, где герой стоял (12p_place.gd)
 	Loading.step("water")
 	await _breath()
 	_surf_water()
@@ -609,6 +610,7 @@ func _build_surface() -> void:
 		if wd.fog_of_war:
 			call("_surf_reveal", village_cell, 9)   # где деревня — известно с самого начала
 		orb_yaw = player.rotation.y
+	call("_keep_start")
 	hunt_t = 1.0e9      # охотников на поверхности нет
 	cavein_t = 1.0e9    # обвалов тоже
 	_packs_tick(0.0, true)   # враги вокруг героя — сразу, остальные — когда подойдёт

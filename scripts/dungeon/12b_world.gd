@@ -251,10 +251,16 @@ func _world_begin() -> void:
 		talk_ui.back.connect(func() -> void: _talk_step("ask"))
 	_fill_board()
 	await _build_floor()
+	var back := not (get("_resume") as Dictionary).is_empty()   # продолжаем с того же места (12p_place.gd)
+	await call("_keep_check")
+	if not is_inside_tree():
+		return
 	var wd0 := _wdef()
 	_title("Надмир", 3.5)
 	if bool(call("_intro_on")):
 		pass   # сейчас всё расскажут (12o_intro.gd)
+	elif back:
+		pass   # герой уже знает, где он
 	elif wild_now and wild_cell.x >= 0:
 		_say("Иди куда хочешь, в любую сторону", 5.0)
 		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)

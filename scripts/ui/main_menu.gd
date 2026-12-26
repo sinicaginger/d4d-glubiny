@@ -3,8 +3,6 @@ extends Control
 ## шрифты и стиль кнопок (тема res://scenes/ui/game_theme.tres), расположение — как угодно.
 
 @export_file("*.tscn") var play_scene := "res://scenes/mascot.tscn"
-@export var show_editor_button := true
-
 @export var show_dungeon_button := false   ## старый режим «забеги по подземельям» (через хаб)
 
 var _new_world: Control
@@ -23,7 +21,13 @@ func _ready() -> void:
 	%Play.pressed.connect(func() -> void: Game.go(play_scene))
 	%Play.visible = show_dungeon_button
 	_world_buttons()
-	%Editor.visible = show_editor_button
+	%Editor.visible = Game.cfg.menu_editor
+	%Help.visible = Game.cfg.menu_help
+	%Credits.visible = Game.cfg.menu_credits
+	%Credits.text = %CreditsPanel.button_text()
+	%Credits.pressed.connect(func() -> void:
+		_panel(%CreditsPanel)
+		%Title.hide())
 	%Editor.pressed.connect(func() -> void: Game.go(Game.SCENE_EDITOR))
 	%Help.pressed.connect(func() -> void: _panel(%HelpPanel))
 	%Settings.pressed.connect(func() -> void:
@@ -32,6 +36,7 @@ func _ready() -> void:
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
+	%CreditsPanel.closed.connect(_back)
 	_back()
 
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
@@ -303,6 +308,7 @@ func _panel(p: Control) -> void:
 func _back() -> void:
 	%HelpPanel.hide()
 	%SettingsPanel.hide()
+	%CreditsPanel.hide()
 	%Title.show()
 	if _new_world != null:
 		_new_world.hide()

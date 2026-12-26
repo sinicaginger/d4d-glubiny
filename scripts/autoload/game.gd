@@ -229,6 +229,8 @@ func load_game() -> void:
 	if not (sv.get("cleared") is Dictionary):
 		sv["cleared"] = {}
 
+var save_ok := true   ## false — последнее сохранение не записалось на диск (кнопка «Сохранить» скажет об этом)
+
 func save_game() -> void:
 	if world_slot != "":
 		# в мире: всё — в файл мира, а настройки и «последний мир» — в общий файл
@@ -236,6 +238,8 @@ func save_game() -> void:
 		var wf := FileAccess.open(_world_path(world_slot), FileAccess.WRITE)
 		if wf:
 			wf.store_var(sv)
+		else:
+			save_ok = false
 		var g := _read(SAVE)
 		for k: String in GLOBAL_KEYS:
 			if sv.has(k):
@@ -400,6 +404,8 @@ func hero_put(hid: String, h: Dictionary) -> void:
 	var f := FileAccess.open(HEROES, FileAccess.WRITE)
 	if f:
 		f.store_var(d)
+	else:
+		save_ok = false
 
 func hero_delete(hid: String) -> void:
 	var d := _read(HEROES)
