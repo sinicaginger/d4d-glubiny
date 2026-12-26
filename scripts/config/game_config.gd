@@ -181,6 +181,9 @@ extends Resource
 @export_range(12, 96) var lock_mark_size := 30                ## треугольник над целью: размер
 @export_range(0, 16) var lock_mark_outline := 3               ## его обводка (0 — без обводки)
 @export var lock_mark_color := Color(1.0, 0.45, 0.35) ## цвет метки захвата
+@export var lock_outline := true                           ## обводка вокруг захваченного врага
+@export_range(0.5, 8.0, 0.25) var lock_outline_width := 2.5 ## толщина обводки, пикселей (на экране высотой 1080)
+@export var lock_outline_color := Color(0.95, 0.0, 0.03)   ## цвет обводки (прозрачность тоже действует)
 
 @export_group("Камера как в Ragnarok Online")
 ## Вид сверху под углом, курсор на экране. F4 в игре включает и выключает его, обычная камера остаётся.
