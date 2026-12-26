@@ -32,7 +32,7 @@ const HINTS := {
 	"Blur": "Без него окна темнее и плотнее, а ячейки внизу просто полупрозрачные.",
 }
 
-var _t := 0.0
+var _t := 0   # когда обновили строку замера, мс
 
 func _ready() -> void:
 	%Sens.value_changed.connect(func(v: float) -> void:
@@ -96,8 +96,9 @@ func _shown() -> void:
 	if not on:
 		Game.save_game()   # закрыли как угодно (кнопка, Esc) — выбор сохранён
 		return
-	_t = 0.0
+	_t = 0
 	%Load.text = "Замер…"
+	Gfx.look()
 	_sync()
 	%Hint.text = ""
 	_focus.call_deferred(%Back)
@@ -128,15 +129,26 @@ func _sync() -> void:
 	%Glow.set_pressed_no_signal(bool(Gfx.value("glow")))
 	%Blur.set_pressed_no_signal(bool(Gfx.value("blur")))
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if not _open:
 		return
-	_t += delta
-	if _t < 0.5:
+	var now := Time.get_ticks_msec()   # не delta: на паузе время игры стоит
+	if _t == 0:
+		_t = now
+	if now - _t < 500:
 		return
-	_t = 0.0
-	var ms := Gfx.gpu_ms()
-	%Load.text = "Кадров в секунду сейчас: %d" % Engine.get_frames_per_second() + ("  ·  видеокарта %.1f мс на кадр" % ms if ms > 0.01 else "")
+	_t = now
+	# мир за окном стоит: показываем, с какой скоростью он рисовался, пока был живым, а не скорость самого меню
+	var still := Gfx.holding()
+	var ms := Gfx.live_ms if still else Gfx.gpu_ms()
+	var gpu := "  ·  видеокарта %.1f мс на кадр" % ms if ms > 0.01 else ""
+	if not still:
+		%Load.text = "Кадров в секунду сейчас: %d" % Engine.get_frames_per_second() + gpu
+	elif Gfx.live_fps > 0.0:
+		var top := float(Gfx.value("fps"))
+		%Load.text = "В игре примерно %d кадров в секунду" % roundi(minf(Gfx.live_fps, top) if top > 0.0 else Gfx.live_fps) + gpu
+	else:
+		%Load.text = "Замер…"
 
 func _focus(c: Control) -> void:
 	if is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree():

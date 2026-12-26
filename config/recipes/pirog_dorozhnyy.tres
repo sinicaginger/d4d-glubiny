@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/pirog.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Дорожный пирог"
+description = "Такой пекут тем, кого ждут обратно."
+known = false
+hint = "В нём и ягода из-под дома, и ягода из снегов. Одной дорогой их не собрать."
+need_1 = "bilberry"
+count_1 = 2
+need_2 = "snowberry"
+count_2 = 2
+need_3 = "mushroom"
+need_4 = "herb"
+count_4 = 2
+heal = 0.4
+carry = 12.0
+speed = 0.08
+stamina = 3.0
+minutes = 10.0
+icon = ExtResource("2")

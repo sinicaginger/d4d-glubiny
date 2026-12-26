@@ -100,11 +100,14 @@ func _sw_make(ag: AStarGrid2D, ends: Dictionary, from: Vector2i) -> Array[Vector
 		_sw_line = PackedVector2Array()
 		return out
 	_sw_profile(d)
+	Loading.tick()
 	_sw_ag = ag
 	_sw_from = from
 	_sw_places(d)
+	Loading.tick()
 	_sw_ag = null
 	_sw_land(ag, d)
+	Loading.tick()
 	for i in sw_strips.size():
 		_sw_index(i)
 	for e: Dictionary in _sw_ends:
@@ -191,6 +194,7 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	ag.update()
 	var tops := PackedFloat32Array()
 	for gy in gh:
+		Loading.tick()
 		for gx in gw:
 			var h := -INF
 			for y in range(0, Q, 2):
@@ -209,6 +213,7 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	if tower_cell.x >= 0:
 		homes.append([Vector2(tower_cell), 30.0])
 	for gy in gh:
+		Loading.tick()
 		for gx in gw:
 			var p := (Vector2(gx, gy) + Vector2(0.5, 0.5)) * side
 			var w := 1.0 + maxf(0.0, tops[gy * gw + gx] - low - 5.0) * 0.25
@@ -245,6 +250,7 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	var line := PackedVector2Array()
 	var prev := Vector2i(-1, -1)
 	for i in way.size():
+		Loading.tick()
 		var g0 := Vector2i((way[i] / side).floor())
 		var g := g0
 		var bs := INF
@@ -285,6 +291,7 @@ func _sw_route(d: SkywayDef) -> PackedVector2Array:
 	var pts := _sw_even(line)
 	pts = _road_soft(pts, int(45.0 / SKY_STEP), 3)
 	for it in 40:   # слишком крутые повороты распрямляются
+		Loading.tick()
 		pts = _sw_even(pts)
 		if _sw_bend(pts) >= d.turn_radius:
 			break
@@ -438,6 +445,7 @@ func _sw_places(d: SkywayDef) -> void:
 	# перед финалом полотно кончается: последняя плита ложится на землю
 	var stop := n - 1
 	for i in range(n - 6, n / 2, -3):
+		Loading.tick()
 		var sl := _sw_slab(i, 1, d)
 		if not sl.is_empty() and float(sl["cost"]) < 6.0 and _sw_slab_linked(sl):
 			holes.append([sl, {}])
@@ -448,6 +456,7 @@ func _sw_places(d: SkywayDef) -> void:
 	var gap := int(d.break_len / SKY_STEP)
 	var list: Array = []
 	for i in range(60, stop, 6):
+		Loading.tick()
 		var a := _sw_slab(i, 1, d)
 		if a.is_empty():
 			continue
@@ -476,6 +485,7 @@ func _sw_places(d: SkywayDef) -> void:
 	# боковые съезды
 	var side_list: Array = []
 	for i in range(60, stop - 40, 8):
+		Loading.tick()
 		for s: float in [1.0, -1.0]:
 			for along: int in [1, -1]:
 				var r := _sw_ramp(i, s, along, d)
@@ -668,6 +678,7 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 		for e: int in [0, pts.size() - 1]:
 			ends[e] = pts[e].y - _surf_raw(pts[e].x, pts[e].z) < 1.0
 		for i in pts.size():
+			Loading.tick()
 			var p := pts[i]
 			var clear := p.y - _surf_raw(p.x, p.z)
 			var hw: float = s["hw"][i]
@@ -700,6 +711,7 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 						want[q] = [key, p.y, out, tip]
 	var cells := {}
 	for q: int in want:
+		Loading.tick()
 		if surf_rmask[q] == 1:
 			continue   # старое шоссе не трогаем
 		var w: Array = want[q]
@@ -857,6 +869,7 @@ func _sw_build() -> void:
 	_sw_rng.seed = hash("skyway look") + int(surf_loc.get("seed", 1))
 	var mats := _sw_mats(d)
 	for s: Dictionary in sw_strips:
+		Loading.tick()
 		var n: int = (s["pts"] as PackedVector3Array).size()
 		var a := 0
 		while a < n - 1:
@@ -873,6 +886,7 @@ func _sw_build() -> void:
 		_sw_ruin(g, d)
 		_sw_flush([mats[0], mats[1], mats[2]])
 	for e: Vector2i in _sw_edges():
+		Loading.tick()
 		_sw_begin()
 		_sw_heap(e, d)
 		_sw_flush([mats[0], mats[1], mats[2]])

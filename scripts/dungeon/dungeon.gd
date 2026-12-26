@@ -16,6 +16,7 @@ func _connect_ui() -> void:
 			_hero_save()
 			_leave_to(Game.SCENE_MENU)
 			return
+		_pause_end()
 		scr = "play"
 		_end_run(false))
 	pause_ui.menu_requested.connect(func() -> void:
@@ -27,12 +28,14 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
 		elif s == "play" and WIN.has(scr):
 			Audio.play("ui_close")
+	if s != "pause":
+		_pause_end()
 	scr = s
 	inv_root.visible = s == "inv" or s == "shop"
 	if not inv_root.visible and held_icon != null:
@@ -45,8 +48,10 @@ func _set_scr(s: String) -> void:
 		(get("prog_ui") as Control).hide()
 	if s != "quests" and get("quest_ui") != null and (get("quest_ui") as Control).visible:
 		(get("quest_ui") as Control).hide()
+	if s != "craft" and craft_ui != null and craft_ui.visible:
+		craft_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -58,6 +63,26 @@ func _leave_to(scene_path: String) -> void:
 		sv["gold"] = _try_was["gold"]   # на пробе биома ничего не нажито
 	_save()
 	Game.go(scene_path)
+
+# Пауза останавливает всё: врагов, героя, частицы, физику, таймеры и ветер в шейдерах (им нужен time_scale 0).
+# Включается после первого кадра с открытым меню, когда интерфейс уже перестроился под паузу (_process).
+# Окно паузы работает само (process_mode «Always» в pause_menu.tscn), Esc ловит pause_menu.gd.
+func _pause_begin() -> void:
+	get_tree().paused = true
+	Engine.time_scale = 0.0
+	Gfx.hold(get_tree().root, _pause_busy)
+
+func _pause_end() -> void:
+	if not get_tree().paused:
+		return
+	Gfx.release()
+	get_tree().paused = false
+	Engine.time_scale = float(call("_time_base"))
+
+# окно «Настройки» на паузе: земля перестраивается сразу
+func _pause_busy(delta: float) -> bool:
+	_surf_stream(delta)
+	return _surf_busy()
 
 func _go_pause() -> void:
 	_set_scr("pause")
@@ -78,15 +103,14 @@ func _go_pause() -> void:
 			vb.move_child(ob, 1)
 			ob.pressed.connect(func() -> void:
 				pause_ui.hide()
+				_pause_end()
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
 	pause_ui.open("%s · %s · этаж %d/%d" % [CLASSES[cls]["name"], loc["name"], run_floor, last_floor])
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
-		if scr == "pause":
-			pause_ui.back()
-		elif scr == "end":
+		if scr == "end":
 			_leave_to(String(loc.get("return", Game.SCENE_HUB)))
 
 # ───────────────────────── ВВОД ─────────────────────────
@@ -103,6 +127,11 @@ func _input(event: InputEvent) -> void:
 	if scr == "quests":
 		if k == KEY_ESCAPE or k == KEY_J or k == KEY_E:
 			_close_quests()
+			get_viewport().set_input_as_handled()
+		return
+	if scr == "craft":
+		if k == KEY_ESCAPE or k == KEY_E:
+			_craft_close()
 			get_viewport().set_input_as_handled()
 		return
 	if scr == "talk":
@@ -350,8 +379,6 @@ func _physics_process(delta: float) -> void:
 	if world_root.get_child_count() > 0:
 		_update_fx(delta)
 	if not _live():
-		if scr == "pause":
-			_surf_stream(delta)   # окно «Настройки»: земля перестраивается сразу, на паузе
 		return
 	# временные эффекты зелий
 	var changed := false
@@ -625,7 +652,13 @@ func _sneak_tick(delta: float) -> void:
 	if CFG.sneak_on:
 		want = _sneak_tog if CFG.sneak_toggle else Input.is_physical_key_pressed(_key_code(CFG.key_sneak) as Key)
 	sneaking = want and not driving and not riding and not swimming and not climbing and not wall_on and not rope_on and not sitting and player.is_on_floor()
-	sneak_k = move_toward(sneak_k, 1.0 if sneaking else 0.0, delta / maxf(0.02, CFG.sneak_time))
+	var step := delta / maxf(0.02, CFG.sneak_time)
+	sneak_k = move_toward(sneak_k, 1.0 if sneaking else 0.0, step)
+	# щит поднят: та же поза, что на Ctrl, но это не «красться» — скорость, шум и заметность не меняются
+	var guard := blocking and not surfing and not _umbrella_open()
+	var low := guard and CFG.shield_crouch and not riding and not swimming and not climbing and not wall_on and not rope_on and not sitting and player.is_on_floor()
+	guard_k = move_toward(guard_k, 1.0 if guard and CFG.shield_arm else 0.0, step)
+	guard_low_k = move_toward(guard_low_k, 1.0 if low else 0.0, step)
 
 # на Маке левая кнопка вместе с Ctrl приходит как правая: крадёшься с Ctrl — она всё равно бьёт (щит — на F)
 func _mac_ctrl() -> bool:
@@ -709,6 +742,7 @@ func _process(_d: float) -> void:
 	_vs_update()
 	_q = _pf("объёмные спрайты", _q)
 	_mob3d_update(_d)
+	_lock_outline_tick()
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
 	if scr == "play" or scr == "pause":
@@ -725,6 +759,8 @@ func _process(_d: float) -> void:
 	if _map_cv != null:
 		_map_cv.visible = false   # _draw_map включит, если карта в этом кадре рисуется
 	overlay.queue_redraw()
+	if scr == "pause":
+		_pause_begin()
 
 # интерфейс спрятан для скриншота. Окна, пауза, большая карта и полный лог всё равно открываются
 func _ui_hide_tick() -> void:
@@ -1007,13 +1043,18 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			var n := int(rig.get("steps"))
 			if n != _step_n:
 				if n > _step_n and _step_cd <= 0.0:
-					Audio.play("step", rig.get("step_at"), -4.0)
+					_step_sound(rig.get("step_at"))
 					_step_cd = CFG.step_sound_gap
 				_step_n = n
 			_step_d = 0.0
 		elif _step_d > se * (1.6 if riding else 1.0):
 			_step_d = 0.0
-			Audio.play("step", player.global_position + Vector3(0, -0.8, 0), -4.0)
+			_step_sound(player.global_position + Vector3(0, -0.8, 0))
+	elif swimming:
+		_step_d += Vector2(player.global_position.x - pre.x, player.global_position.z - pre.z).length()
+		if _step_d > Audio.def.step_every:
+			_step_d = 0.0
+			Audio.play("swim", player.global_position, -6.0)
 	# всплеск при входе в воду
 	if water and not _was_water and vel_y < -2.0:
 		Audio.play("splash", player.global_position)
@@ -1547,7 +1588,9 @@ func _tp_update(delta: float) -> void:
 		var rider := _mount_rider()
 		model.set("sitting", sitting or driving or not rider.is_empty())
 		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else rider)
-		model.set("sneak", sneak_k)
+		model.set("sneak", maxf(sneak_k, guard_low_k))
+		model.set("guard", guard_k)
+		model.set("guard_pos", CFG.shield_arm_pos)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
 		if scr == "create":
@@ -1626,57 +1669,17 @@ func _tp_update(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 # ───── МУЗЫКА И ФОН ПО МЕСТУ ─────
-# Раз в полсекунды: пещера / деревня / день / ночь; бой — злой враг ближе combat_range; босс — злой босс рядом.
-var _actx_t := 0.0
-var _combat_t := 0.0
+# Что слышно вокруг героя, решает scripts/common/soundscape.gd; звуки и громкость — config/audio.tres.
+var _snd: Soundscape
 
 func _audio_ctx(delta: float) -> void:
-	_actx_t -= delta
-	_combat_t = maxf(0.0, _combat_t - delta)
-	if _actx_t > 0.0 or player == null:
-		return
-	_actx_t = 0.5
-	var ad := Audio.def
-	var pp := player.global_position
-	var rng := ad.combat_range if ad != null else 16.0
-	var boss := false
-	var fight := false
-	for e: Dictionary in enemies:
-		if not bool(e.get("aggro", false)) or float(e.get("hp", 0.0)) <= 0.0:
-			continue
-		var en: Node3D = e["node"]
-		if not is_instance_valid(en):
-			continue
-		var d := en.global_position.distance_to(pp)
-		if d < rng * 1.5 and (e.has("fboss") or String(e.get("kind", "")) == "boss"):
-			boss = true
-		if d < rng:
-			fight = true
-	if fight:
-		_combat_t = ad.combat_linger if ad != null else 4.0
-	var place := "cave"
-	var amb := "cave"
-	if world_on and surface:
-		var night := _is_night()
-		place = "night" if night else "day"
-		amb = place
-		var pc := _cell_of(pp)
-		var vc0: Vector2i = get("village_cell")
-		if absi(vc0.x - pc.x) + absi(vc0.y - pc.y) < 12:
-			place = "village"
-			amb = "village"
-		for vz: Dictionary in get("surf_villages"):
-			var vc: Vector2i = vz["cell"]
-			if absi(vc.x - pc.x) + absi(vc.y - pc.y) < 12:
-				place = "village"
-				amb = "village"
-				break
-	var mus := place
-	if boss:
-		mus = "boss"
-	elif _combat_t > 0.0 and not Audio.streams("combat", "music").is_empty():
-		mus = "combat"
-	Audio.set_context(mus, amb)
+	if _snd == null:
+		_snd = Soundscape.new(self)
+	_snd.tick(delta)
+
+func _step_sound(at: Vector3) -> void:
+	if _snd != null:
+		_snd.step(at)
 
 # ───── F3: ЗАМЕР СКОРОСТИ ─────
 # Кадры в секунду, время кадра, вызовы отрисовки и что в коде дольше всего (среднее за полсекунды).
