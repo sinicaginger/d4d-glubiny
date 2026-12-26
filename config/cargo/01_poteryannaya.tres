@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Потерянная посылка"
+title = "Ящик почтальона"
 share = 0.0
 lost = true
 ask = ""

@@ -4,6 +4,7 @@ extends "res://scripts/dungeon/12f_car.gd"
 # Здесь решается, что сейчас: езда, полёт или лодка, и рисуется зонтик. Само движение — car_body.gd (_sail_vel) и moto_body.gd.
 
 const UMB_RIDE_FILE := "res://config/umbrella_ride.tres"
+const UMB_BOW := 1.15         # дальше вперёд не наклоняется, рад
 const UMB_SHADE := 3          # едет по жаре: зонтик над головой просто от солнца
 
 var _ur_d: UmbrellaRideDef
@@ -19,6 +20,8 @@ var _ur_k := 0.0              # насколько раскрыт
 var _ur_spin := 0.0
 var _ur_rps := 0.0
 var _ur_drops: CPUParticles3D
+var _ur_bow := 0.0            # наклонён вперёд, рад: сзади мешают друзья
+var _ur_bow_v := 0.0
 
 func _umb_ride() -> UmbrellaRideDef:
 	if _ur_d == null:
@@ -245,9 +248,38 @@ func _ur_draw(delta: float) -> void:
 	else:
 		_ur_spin = 0.0
 		var sway := Vector3(-0.05 + sin(_t * 1.3) * 0.03, 0, sin(_t * 1.9) * 0.04)
-		_ur_node.global_transform = Transform3D(xf.basis * Basis.from_euler(sway), xf * _ur_grip())
+		var tilt := _ur_tilt(_ur_grip(), r, 1.35 if _ur_mode == CarBody.GLIDE else 1.1, 0.6 if _ur_mode == CarBody.GLIDE else UMB_BOW, delta)
+		_ur_node.global_transform = Transform3D(xf.basis * Basis(Vector3.RIGHT, -tilt) * Basis.from_euler(sway), xf * _ur_grip())
 		_ur_node.pose(_ur_k)
 	_ur_spray(boat and d.boat_spray and absf(car.gas) > 0.05 and _car_water(car.global_position) > -INF)
+
+# кто может задеть купол: шары [середина, радиус] в осях того, на чём едем → 12n2b_friends_ride.gd
+func _ur_near() -> Array:
+	return []
+
+# На сколько зонтик отклонён вперёд, чтобы купол не проходил сквозь друзей за спиной. Подаётся мягко, с отдачей, как от толчка.
+# grip — ладонь, r — радиус купола, h — от ладони до его края, всё в осях того, на чём едем
+func _ur_tilt(grip: Vector3, r: float, h: float, most: float, delta: float) -> float:
+	var want := 0.0
+	var near := _ur_near()
+	if not near.is_empty():
+		while want < most and _ur_hits(near, grip, r, h, want):
+			want += 0.05
+	delta = minf(delta, 0.05)
+	_ur_bow_v += ((want - _ur_bow) * 90.0 - _ur_bow_v * 11.0) * delta
+	_ur_bow = clampf(_ur_bow + _ur_bow_v * delta, -0.1, most + 0.15)
+	return _ur_bow
+
+func _ur_hits(near: Array, grip: Vector3, r: float, h: float, a: float) -> bool:
+	var up := Vector3(0, cos(a), -sin(a))
+	var c := grip + up * (h + r * 0.17)
+	for q: Array in near:
+		var d: Vector3 = q[0] - c
+		var along := d.dot(up)
+		var side := (d - up * along).length()
+		if Vector2(maxf(0.0, side - r), maxf(0.0, absf(along) - r * 0.17)).length() < float(q[1]):
+			return true
+	return false
 
 # за что держится зонтик: поднятая рука водителя, а у закрытой машины — крыша
 func _ur_grip() -> Vector3:
