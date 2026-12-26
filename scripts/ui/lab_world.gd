@@ -12,6 +12,7 @@ const REAL := "res://config/real_look.tres"
 const SKYWAY := "res://config/skyway.tres"
 const DAY := "res://config/day_cycle.tres"
 const SMOG := "res://config/smog.tres"
+const INK := "res://config/ink.tres"
 const NIGHT := "res://config/night_mobs/"
 const WAY := "res://config/way_events/"
 const SOUND := LabSound.FILE
@@ -31,13 +32,13 @@ const PAGES := [
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
-	["Звук и музыка", SOUND], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"],
+	["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
-	["История: общие слова", "res://config/story_dream_fields.tres"], ["Тёмная сцена в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"],
+	["История: общие слова", "res://config/story_dream_fields.tres"], ["Тёмная сцена в начале: номер, крик, длина, звук", PROLOGUE], ["Развитие героя", "res://config/progress.tres"], ["С чем начинают все герои (без классов)", "res://config/hero_start.tres"],
 	["Подземелья: какие есть", "res://config/locations/"], ["Подземелья: биомы и мобы", "res://config/biomes/"],
 ]
 # галочка на странице «★ Что включено»: [подпись, файл, поле]
@@ -46,7 +47,7 @@ const SWITCHES := [
 	["Время суток"], ["", DAY, "hold_hour"], ["Остановить время", DAY, "hold_time"], ["День сменяет ночь", W, "day_night"],
 	["Погода"], ["Погода меняется", W, "weather_on"],
 	["Небо вдали"], ["Серое небо и дым завода в стороне Сердца (видно, куда идти)", SMOG, "enabled"], ["Под дымом видно очертание завода", SMOG, "factory"],
-	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"],
+	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"], ["Жители сидят кругом у кристалла (пока нет домов)", W, "village_circle"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница", W, "windmill"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
 	["Дела"], ["История", "res://config/story_dream_fields.tres", "enabled"], ["Встреча в начале: рассказывают, кто ты, и ведут в деревню", "res://config/story_dream_fields.tres", "intro"], ["Тёмная сцена перед началом, у нового героя в новом мире (во время неё Esc — пропустить)", PROLOGUE, "enabled"],
@@ -68,7 +69,7 @@ const SWITCHES := [
 	["Готовка у костра", "res://config/craft.tres", "cook_on"], ["Поделки у костра", "res://config/craft.tres", "craft_on"], ["Ковка у кузнеца из своей руды", "res://config/craft.tres", "smith_on"], ["Ягоды, грибы, травы и руда растут", "res://config/craft.tres", "wild_food"],
 	["Хлам с дороги: биты, трубы, поделки из мусора, кола (без галочки — одни мечи и травы)", "res://config/craft.tres", "junk_on"], ["Биты и трубы рядом с мечами: 0 — только сделать, 1 — наравне", "res://config/craft.tres", "junk_weapons"],
 	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Окошко с крутящейся моделью при наведении на вещь", "res://config/icons.tres", "card_on"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
-	["Герой"], ["Скиллы: клавиши, значки, дерево (изученное не пропадёт)", "res://config/progress.tres", "skills_on"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
+	["Герой"], ["Классы героя: выбор при создании (без галочки все начинают с мечом и луком)", GC, "classes_on"], ["Скиллы: клавиши, значки, дерево (изученное не пропадёт)", "res://config/progress.tres", "skills_on"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина", "res://config/car.tres", "enabled"], ["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"], ["Мотоцикл", "res://config/moto.tres", "enabled"], ["Бензин и заправки", "res://config/fuel.tres", "enabled"],
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Зонтик спускает машину и мотоцикл с обрыва", "res://config/umbrella_ride.tres", "glide"], ["Зонтик — мотор на воде", "res://config/umbrella_ride.tres", "boat"],
@@ -81,6 +82,7 @@ const SWITCHES := [
 	["Дороги"], ["Дороги", W, "roads"], ["Старое шоссе", W, "highway"], ["Хайвей на столбах", "res://config/skyway.tres", "enabled"], ["Захватчики на хайвее", "res://config/skyway.tres", "guarded"],
 	["Мостки на тропах", W, "foot_bridges"], ["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"], ["Конусы у дорог", "res://config/roadside.tres", "cones"], ["Старые автоматы", "res://config/roadside.tres", "machines"], ["Мусор и баки", "res://config/litter.tres", "enabled"],
 	["Экран"], ["Кнопка «Сохранить» на паузе", GC, "save_button"], ["«Продолжить» возвращает на то же место (без галочки — в деревню)", GC, "save_place"], ["Главное меню: «Редактор уровней»", GC, "menu_editor"], ["Главное меню: «Как играть»", GC, "menu_help"], ["Главное меню: «Кредитс»", GC, "menu_credits"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Полоска здоровья вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, биом и место наверху", GC, "place_on"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
+	["Обводка персонажей"], ["Чёрная обводка у героя, жителей, врагов, существ и друзей", INK, "enabled"], ["Толщина обводки, м (0.012 — как у машины)", INK, "width"],
 	["Карта"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
 ]
@@ -94,7 +96,7 @@ const TABS := [
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
-	["Герой", ["Герой", "Как двигаться"], ["res://config/progress.tres", "res://config/physical.tres", "res://config/rope.tres", "res://config/glow.tres", "Мир: Начало игры"]],
+	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/rope.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
@@ -103,7 +105,7 @@ const TABS := [
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток", "Погода", "Небо вдали"], ["★ Небо и туман биомов", DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
-	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
+	["Экран и звук", ["Экран", "Обводка персонажей", "Карта", "Звук"], [INK, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"
@@ -135,7 +137,7 @@ const BUILD_PROPS := {
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
-const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size"]
+const NEW_WORLD := ["size_cells", "world_seed", "start_field", "start_field_size", "from_start"]
 # уже начатое идёт по-старому, новое — по-новому
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]
@@ -721,7 +723,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG] or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK] or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 

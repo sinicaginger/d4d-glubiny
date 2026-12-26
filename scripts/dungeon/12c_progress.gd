@@ -413,7 +413,7 @@ func _refresh_prog() -> void:
 	vb.add_theme_constant_override("separation", 6)
 	m.add_child(vb)
 	var title := Label.new()
-	title.text = "Развитие · %s · ур. %d" % [String(CLASSES[cls]["name"]), level]
+	title.text = "Развитие · %s · ур. %d" % [_hero_title(), level]
 	title.add_theme_font_size_override("font_size", Game.ui_px(22))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)

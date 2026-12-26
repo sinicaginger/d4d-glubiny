@@ -46,6 +46,7 @@ func _plain(v: Variant) -> Variant:
 	return v
 
 var _umb_given := false
+var _bow_given := false
 var _pet_given := false
 var hero_look_d := {}        # внешность героя: изменения поверх config/hero_look.tres (окно создания героя)
 var hero_name := ""
@@ -70,7 +71,7 @@ func _hero_save() -> void:
 		"seed": int(surf_loc.get("seed", 1)), "potions": _plain(potion_map), "known": _plain(identified),
 		"pois": poi_done.duplicate(), "found": surf_found.duplicate(), "bless": surf_bless.duplicate(),
 		"seen": Marshalls.raw_to_base64(surf_seen.compress(FileAccess.COMPRESSION_DEFLATE)) if surf_seen.size() > 0 else "",
-		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "pet_given": _pet_given,
+		"seen_n": surf_seen.size(), "time": day_time, "torches": torches, "placed": placed_lights.duplicate(true), "placed_ropes": (get("placed_ropes") as Array).duplicate(true), "ropes_given": get("_rope_given"), "umb": _umb_given, "bow_given": _bow_given, "pet_given": _pet_given,
 		"look": hero_look_d.duplicate(), "name": hero_name, "story": story_i, "story_n": story_n, "story_id": _story_id(), "story_v": _story_added(), "stories": _story_save(),
 		"warm": need_warm, "cool": need_cool, "rest": need_rest, "cls": _cls_id()}
 	_prog_save(h)
@@ -100,7 +101,7 @@ func _hero_load() -> void:
 	if g.is_empty() and not CFG.char_create and not Game.hero_only:
 		# окно создания выключено: героя заводим сразу, имя — по классу
 		Game.hero_id = Game.new_hero_id()
-		hero_name = String(CLASSES[cls]["name"])
+		hero_name = _hero_title()
 		var w0: Dictionary = sv.get("world", {})
 		w0["hero"] = Game.hero_id
 	var h := hw.duplicate()
@@ -179,6 +180,7 @@ func _hero_load_self(h: Dictionary) -> void:
 		if RELICS.has(rid):
 			_apply_relic(rid)
 	_umb_given = bool(h.get("umb", false))
+	_bow_given = bool(h.get("bow_given", false))
 	set("_rope_given", bool(h.get("ropes_given", false)))
 	_pet_given = bool(h.get("pet_given", false))
 	need_warm = float(h.get("warm", 100.0))
@@ -189,6 +191,27 @@ func _hero_load_end(g: Dictionary) -> void:
 	_recalc()
 	player_hp = clampf(float(g.get("hp", max_hp)), 1.0, max_hp)
 	mana = max_mana
+
+# классы выключены: лук есть у всех. Герою, созданному раньше (мечом, посохом), — один раз, со стрелами
+func _bow_give() -> void:
+	if Game.classes_on() or _bow_given:
+		return
+	for it: Dictionary in inv:
+		if String(it.get("type", "")) == "bow" and not it.has("noammo"):
+			_bow_given = true
+			return
+	for wn: String in Game.hero_def(cls).start_weapons:
+		var w := _make_weapon(0, wn, true)
+		if String(w.get("type", "")) != "bow":
+			continue
+		if not _add_to_inv(w):
+			return   # рюкзак полон — в другой раз
+		_bow_given = true
+		var n := CFG.start_arrows - _arrow_count()
+		if n > 0:
+			_add_to_inv(_make_arrows(n))
+		_log("У тебя теперь есть лук и стрелы: возьми в руку, держи левую кнопку и отпусти", Color(1.0, 0.85, 0.6))
+		return
 
 # ───── НАЧАЛО: из _new_run, когда локация — надмир ─────
 
@@ -208,7 +231,9 @@ func _world_begin() -> void:
 		if not has_u and _add_to_inv(_make_umbrella()):
 			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
 		_umb_given = true
+	call("_umb_gift")    # или зонтик подарят за доставки (12g_delivery.gd)
 	call("_rope_give")   # верёвки (config/rope.tres start_count)
+	_bow_give()
 	call("_glow_give")   # светящиеся палочки (config/glow.tres start_count)
 	# спутник-шарик: новому герою и один раз — уже созданному (game_config pet_start)
 	if CFG.pet_on and CFG.pet_start and not _pet_given:
@@ -265,7 +290,7 @@ func _world_begin() -> void:
 		_say("Иди куда хочешь, в любую сторону", 5.0)
 		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)
 	else:
-		_say("Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры." if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
+		_say(("Деревня. Задания дают жители, вокруг — входы в пещеры." if _circle_on() else "Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры.") if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
 	wild_now = false
 	_quest_hud()
 	_hero_save()
@@ -598,7 +623,7 @@ func _world_end_run(won: bool) -> bool:
 	var who := last_hit_by if last_hit_by != "" else "что-то"
 	_wake_up()
 	var at_tent := _tent_wake()
-	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else "Тебя убил: %s. Очнулась в таверне.") % who, 3.0, Color(1.0, 0.6, 0.55))
+	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else ("Тебя убил: %s. Тебя выходили в деревне." if _circle_on() else "Тебя убил: %s. Очнулась в таверне.")) % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost > 0 or bag > 0:
 		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
 	return true
@@ -1191,7 +1216,7 @@ func _own_quest_sync(n: Dictionary) -> void:
 			continue
 		else:
 			q["npc"] = nid
-			q["giver"] = "%s, %s" % [n["name"], n["title"]]
+			q["giver"] = _npc_name(n)
 		quest_board.push_front(q)
 
 func _own_quest_done(q: Dictionary) -> void:
@@ -1288,6 +1313,9 @@ func _quest_hud() -> void:
 		(by[head] as Array).append({"text": ("Сдать задание: %s" % _quest_giver_name(q)) if dn else rest, "state": 4 if dn else 3})
 	for h: String in order:
 		secs.append({"title": h, "lines": by[h]})
+	var rs: Dictionary = call("_rope_section")   # побочное: испытать верёвку (12o)
+	if not rs.is_empty():
+		secs.append(rs)
 	var gs: Dictionary = call("_goals_section")   # «Заметки» (12f)
 	if not gs.is_empty():
 		secs.append(gs)
@@ -1327,7 +1355,7 @@ func _fill_npc_board() -> void:
 					quest_board.erase(q)
 			else:
 				q["npc"] = who["id"]
-				q["giver"] = "%s, %s" % [who["name"], who["title"]]
+				q["giver"] = _npc_name(who)
 	for n: Dictionary in village_npcs:
 		var kinds: Array = n["kinds"]
 		# у жителей других деревень дела придумываются, только когда с ними заговорили: их бывает больше сотни
@@ -1346,7 +1374,7 @@ func _fill_npc_board() -> void:
 			if same:
 				continue
 			q["npc"] = n["id"]
-			q["giver"] = "%s, %s" % [n["name"], n["title"]]
+			q["giver"] = _npc_name(n)
 			quest_board.append(q)
 
 # кому сдавать: имя жителя («Мила»), без ремесла; задание с доски — «на доске»
@@ -1393,6 +1421,8 @@ func _talk_npc(it: Dictionary) -> void:
 	match String(n["role"]):
 		"smith":
 			_open_smith(n)
+		"keeper":   # сидит в кругу, а не за стойкой: у неё так же отдыхают и берут путь
+			_open_tavern()
 		_:
 			var ready := quests.any(func(q: Dictionary) -> bool: return bool(q.get("done", false)) and String(q.get("npc", "")) == String(n["id"]))
 			if talk_ui == null:
@@ -1539,7 +1569,7 @@ func _hero_portrait_tick() -> void:
 
 func _talk_who() -> String:
 	var n := _npc_by_id(_talk_npc_id)
-	return "%s, %s" % [n["name"], n["title"]] if not n.is_empty() else ""
+	return _npc_name(n) if not n.is_empty() else ""
 
 func _talk_step(st: String) -> void:
 	_talk_state = st
@@ -1657,7 +1687,7 @@ func _refresh_smith() -> void:
 	_tavern_actions.append(["smith", {}])
 	var rows: Array = [sr]
 	call("_forge_rows", rows)
-	tavern_ui.show_tavern("%s, %s" % [_smith_npc["name"], _smith_npc["title"]],
+	tavern_ui.show_tavern(_npc_name(_smith_npc),
 		"«%s»  ·  золото %d" % [_npc_hello(_smith_npc), int(sv.get("gold", 0))], "", rows)
 
 # жители смотрят на героя, когда он рядом
@@ -1684,7 +1714,7 @@ func _people_tick(who: Array, la: float, delta: float) -> void:
 		m.set_process(dist < 60.0)   # дальних ног не считать
 		var face: Vector3 = n["face"]
 		var want := atan2(face.x, face.z)
-		if dist < la and not n.get("walk", false):
+		if dist < (minf(la, 2.4) if n.get("sit", false) else la) and not n.get("walk", false):   # кто сидит в кругу, отвлекается, только если подойти вплотную
 			want = atan2(d.x, d.z)
 		if not bool(m.get("front_z")):
 			want += PI
@@ -1722,11 +1752,11 @@ func _refresh_tavern(tab := "") -> void:
 			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
-	var rest := "" if tab == "board" else "Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost
+	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
 	var kp := _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
-		tavern_ui.show_tavern("%s, %s" % [kp["name"], kp["title"]], info, rest, rows)
+		tavern_ui.show_tavern(_npc_name(kp), info, rest, rows)
 	else:
 		tavern_ui.show_tavern("Доска заданий" if tab == "board" else tavern_title, info, rest, rows)
 	tavern_title = _wdef().inn_name
@@ -1811,11 +1841,11 @@ func _smith_upgrade() -> void:
 	var base := String(w.get("base_name", w["name"]))
 	w["base_name"] = base
 	w["name"] = "%s +%d" % [base, pl + 1]
-	_log("Кузнец заточил: %s (урон %.1f)" % [String(w["name"]), float(w["dmg"])], Color(1.0, 0.8, 0.45))
+	_log("Заточено: %s (урон %.1f)" % [String(w["name"]), float(w["dmg"])], Color(1.0, 0.8, 0.45))
 	_recalc()
 
 func _tavern_rest() -> void:
-	var cost := _wdef().rest_cost
+	var cost := _wdef().rest_cost if not _circle_on() else 0   # посидеть в кругу ничего не стоит
 	if int(sv.get("gold", 0)) < cost:
 		_log("Не хватает золота на отдых (нужно %d)" % cost, Color(1.0, 0.6, 0.5))
 		return
@@ -1890,6 +1920,9 @@ func _refresh_quests(keep := false) -> void:
 			if not st.is_empty():
 				rows.append({"head": "Сюжет"})
 				rows.append(st)
+				var rp: Dictionary = call("_rope_row")
+				if not rp.is_empty():
+					rows.append(rp)
 				if not quests.is_empty():
 					rows.append({"head": "Просьбы жителей"})
 			for qi in quests.size():
@@ -2032,6 +2065,7 @@ func _world_tick(delta: float) -> void:
 var day_time := 0.3            # 0 — полночь, 0.25 — рассвет, 0.5 — полдень, 0.75 — закат
 var torches := 8
 var placed_lights: Array = []  # поставленные на надмире факелы и костры: [вид, x, y, z]
+var _own_lights: Array = []    # они же и огни в пещере, как стоят на сцене: {kind, pos, node}; убирает 12m3_take_light.gd
 @onready var tavern_title := _wdef().inn_name
 var _dn_env: Environment
 var _dn_base := {}
@@ -2377,8 +2411,13 @@ func _sun_place(delta: float) -> void:
 	_sun_elev = lerpf(_sun_elev, _sun_elev_t, minf(1.0, delta * 2.0))
 	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z)
 
-func _light_node(kind: String, p: Vector3, smokes := true) -> void:
+# own — поставил герой: можно забрать
+func _light_node(kind: String, p: Vector3, smokes := true, own := false) -> void:
 	var wd := _wdef()
+	var root := Node3D.new()
+	world_root.add_child(root)
+	if own:
+		_own_lights.append({"kind": kind, "pos": p, "node": root})
 	_vox_begin()
 	if kind == "torch":
 		_vox_box(p + Vector3(-0.06, -0.2, -0.06), p + Vector3(0.06, 1.3, 0.06), Color(0.35, 0.24, 0.14))
@@ -2391,7 +2430,7 @@ func _light_node(kind: String, p: Vector3, smokes := true) -> void:
 		_rl_as("-")
 		_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
 		_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
-	_vox_flush()
+	_vox_flush(root)
 	var l := OmniLight3D.new()
 	l.light_color = wd.torch_color
 	l.light_energy = wd.torch_energy * (1.0 if kind == "torch" else _camp().fire_light)
@@ -2399,9 +2438,9 @@ func _light_node(kind: String, p: Vector3, smokes := true) -> void:
 	l.position = p + Vector3(0, 1.5, 0)
 	if kind == "fire":
 		l.omni_attenuation = 0.7   # ровный круг света: видно, докуда ночные твари не подходят
-	world_root.add_child(l)
+	root.add_child(l)
 	if kind == "fire":
-		_fire_add(p, l, true, smokes)
+		_fire_add(p, l, true, smokes, root)
 		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})
 
 # факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
@@ -2422,14 +2461,14 @@ func _place_light(kind: String) -> void:
 		return
 	var p: Vector3 = hit["position"]
 	torches -= cost
-	_light_node(kind, p)
+	_light_node(kind, p, true, true)
 	if _surf_on:
 		placed_lights.append([kind, p.x, p.y, p.z])
 	_log("Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
 
 func _respawn_lights() -> void:
 	for pl: Array in placed_lights:
-		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])))
+		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])), true, true)
 
 # ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
 var _needs_t := 0.0
@@ -2784,9 +2823,9 @@ func _open_create() -> void:
 	_create_orbit = 0.0
 	_create_idle = 0.0
 	var base: Resource = CFG.hero_look if CFG.hero_look != null else load("res://config/hero_look.tres")
-	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]))
+	create_ui.call("open", base, hero_look_d, hero_name, String(CLASSES[cls]["name"]) if Game.classes_on() else "")
 	# класс выбирают здесь, при создании героя (не в мире)
-	if Game.hero_id == "" and create_ui.has_method("set_classes"):
+	if Game.classes_on() and Game.hero_id == "" and create_ui.has_method("set_classes"):
 		var cl: Array = []
 		for c: Dictionary in CLASSES:
 			cl.append({"name": String(c["name"]), "desc": String(c.get("desc", ""))})
@@ -2804,7 +2843,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 		var cid := String((CLASSES[ci]["def"] as HeroClassDef).id)
 		var hid := Game.new_hero_id()
 		if hero_name == "":
-			hero_name = String(CLASSES[ci]["name"])
+			hero_name = String(CLASSES[ci]["name"]) if Game.classes_on() else Game.hero_def(ci).title
 		Game.hero_put(hid, {"name": hero_name, "cls": cid, "look": d.duplicate(), "level": 1})
 		Game.pending_cls = ci
 		if Game.hero_only:
@@ -2916,8 +2955,13 @@ func _story_load(h: Dictionary) -> void:
 	var me: Array = _story_all.get(_story_id(), [0, 0])
 	story_i = int(me[0])
 	story_n = int(me[1])
-	if story_i > 0:   # с тех пор в начало истории добавили шаги — остаёмся на своём
-		story_i += maxi(0, _story_added() - (int(me[2]) if me.size() > 2 else 0))
+	if story_i > 0:   # с тех пор в начале истории прибавилось или убавилось шагов — остаёмся на своём
+		var was := int(me[2]) if me.size() > 2 else 0
+		if was != _story_added():
+			var to := maxi(1, story_i + _story_added() - was)   # свой шаг убрали — ближайший после первого
+			if to != story_i + _story_added() - was:
+				story_n = 0
+			story_i = to
 	_story_shown = -1
 	_story_told = story_i if story_i > 0 else -1
 
@@ -3020,7 +3064,7 @@ func _story_fmt(t: String) -> String:
 		return t
 	for r: String in STORY_ROLES:
 		var n := _npc_of_role(r)
-		var rep: String = ("%s, %s" % [n["name"], n["title"]]) if not n.is_empty() else (_villager(r).title_m if _villager(r) != null else String(STORY_ROLES[r]))
+		var rep: String = _npc_name(n) if not n.is_empty() else (_villager(r).title_m if _villager(r) != null else String(STORY_ROLES[r]))
 		t = t.replace("{%s}" % r, rep)
 	return t.replace("{hero}", hero_name)
 

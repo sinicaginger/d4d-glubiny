@@ -61,7 +61,7 @@ static func colors_from(tex: Texture2D) -> Array:
 static func _part(vg: VoxGrid, cols: Array, mat: Material, name: String, at: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
-	mi.mesh = vg.mesh(cols, mat, 0.0 if minimal else 0.1, false)
+	mi.mesh = vg.mesh(cols, mat, 0.0 if minimal else 0.1, false, false, true)
 	mi.position = at
 	return mi
 
@@ -254,7 +254,11 @@ static func _add_whole(root: Node3D, mat: Material) -> void:
 			st.append_from(mi.mesh, si, mi.transform)
 	var w := MeshInstance3D.new()
 	w.name = "Whole"
-	w.mesh = st.commit()
+	var arr := st.commit_to_arrays()
+	var one := ArrayMesh.new()
+	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	CharInk.keep(one, arr)
+	w.mesh = one
 	if w.mesh != null and w.mesh.get_surface_count() > 0:
 		w.mesh.surface_set_material(0, mat)
 	w.visible = false

@@ -923,6 +923,9 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		if not src.is_empty() and CFG.perfect_window > 0.0 and dodge_age <= CFG.perfect_window and not _flurry_on():
 			_flurry_start(src)
 		return
+	if blockable and not src.is_empty() and _parry_now(from_pos):
+		_parry(src, from_pos)
+		return
 	if iframes > 0.0:
 		return
 	amount *= float(call("_car_armor"))   # за рулём часть урона берёт кузов
@@ -936,9 +939,8 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		iframes = 0.4
 		return
 	var sh := _shield()
-	if blockable and not src.is_empty() and _parry_now(from_pos):
-		_parry(src, from_pos)
-		return
+	if blockable and not src.is_empty():
+		call("_cue_missed")
 	if blockable and blocking and not sh.is_empty():
 		var to_src := from_pos - player.global_position
 		to_src.y = 0.0
@@ -2081,6 +2083,8 @@ func _hero_k() -> float:
 
 # обычная скорость мира без хитстопа: шквал, прицел из лука в прыжке (game_config bow_air_slow) или 1
 func _time_base() -> float:
+	if bool(get("lesson_on")):
+		return 0.01   # первый бой: мир ждёт, пока игрок нажмёт (11a2_parry_cue.gd)
 	if _flurry_on():
 		return CFG.flurry_speed
 	if Time.get_ticks_msec() < parry_until:
@@ -2124,7 +2128,7 @@ func _flurry_start(src: Dictionary) -> void:
 
 # ───── ПАРИРОВАНИЕ: щит или оружие подняты в последний миг (game_config parry_…) ─────
 
-var parry_age := 99.0      # сколько прошло с начала отбива оружием (у кого щита нет)
+var parry_age := 99.0      # сколько прошло с последнего нажатия щита
 var parry_until := 0       # до какого времени (мс) мир замедлен
 var _parry_fx: ColorRect = null
 var _parry_a := 0.0        # вспышка
@@ -2133,23 +2137,41 @@ var _parry_a := 0.0        # вспышка
 func _parry_now(from_pos: Vector3) -> bool:
 	if CFG.parry_window <= 0.0:
 		return false
+	if parry_age >= CFG.parry_window:
+		return false
 	var sh := _shield()
 	var half := 65.0
-	if blocking and not sh.is_empty():
-		if block_t >= CFG.parry_window:
-			return false
+	if not sh.is_empty():
 		half = maxf(half, float(sh["angle"]) * 0.5)
-	elif parry_age >= CFG.parry_window:
-		return false
 	var to := from_pos - player.global_position
 	to.y = 0.0
-	return _look_flat().dot(to.normalized()) >= cos(deg_to_rad(half))
+	return _parry_faced(to, half)
 
-# щита нет: правая кнопка или F с оружием ближнего боя — короткий встречный взмах
-func _parry_swing() -> void:
-	if not CFG.parry_weapon or parry_age < 0.55 or attack_cd > 0.35 or driving or climbing or wall_on or swimming:
+# враг перед героем или перед камерой: без захвата цели тело героя может смотреть вбок, а игрок-то врага видит
+func _parry_faced(to: Vector3, half := 65.0) -> bool:
+	var dir := Vector3(to.x, 0.0, to.z).normalized()
+	var c := cos(deg_to_rad(half))
+	if _look_flat().dot(dir) >= c:
+		return true
+	return _orbit_on() and Vector3(-sin(orb_yaw), 0.0, -cos(orb_yaw)).dot(dir) >= c
+
+# чем герой может отбить удар прямо сейчас: "shield", "weapon" или "" — нечем
+func _parry_with() -> String:
+	if CFG.parry_window <= 0.0 or driving or climbing or wall_on or swimming or riding or guard_break > 0.0 or bool(call("_bld_active")):
+		return ""
+	if not _shield().is_empty():
+		return "shield"
+	if not CFG.parry_weapon or inv.size() <= hot_sel or inv[hot_sel].is_empty():
+		return ""
+	return "weapon" if String(inv[hot_sel]["slot"]) == "weapon" and String(_weapon().get("type", "")) == "melee" else ""
+
+# нажали щит (правая кнопка или F). Щита нет — короткий встречный взмах оружием, даже посреди своего удара
+func _parry_press() -> void:
+	var how := _parry_with()
+	if how == "" or parry_age < 0.3:
 		return
-	if inv.size() <= hot_sel or inv[hot_sel].is_empty() or String(_weapon().get("type", "")) != "melee" or String(inv[hot_sel]["slot"]) != "weapon":
+	if how == "shield":
+		parry_age = 0.0
 		return
 	parry_age = 0.0
 	swing_pending = false
@@ -2163,6 +2185,8 @@ func _parry_swing() -> void:
 func _parry(src: Dictionary, from_pos: Vector3) -> void:
 	var to := from_pos - player.global_position
 	to.y = 0.0
+	if _orbit_on() and to.length() > 0.1:
+		player.rotation.y = atan2(-to.x, -to.z)   # развернулся к тому, кого отбил
 	_lab_note("parry", src)
 	var boss := String(src["kind"]) == "boss"
 	var t := CFG.parry_stun * (0.6 if boss else 1.0)
@@ -2181,6 +2205,7 @@ func _parry_ring() -> void:
 	var at := player.global_position + _look_flat() * 0.9 + Vector3(0, 0.6, 0)
 	Audio.play("parry", player.global_position)
 	_popup(at + Vector3(0, 0.4, 0), "ПАРИРОВАНИЕ", Color(1.0, 0.95, 0.6))
+	call("_cue_done")
 	_burst(at, Color(1.0, 1.0, 0.75), 22, 7.0)
 	_burst(at, Color(1.0, 0.7, 0.25), 12, 4.0)
 	shake = maxf(shake, 0.25)

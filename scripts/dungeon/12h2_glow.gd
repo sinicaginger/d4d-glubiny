@@ -63,10 +63,12 @@ func _glow_give() -> void:
 func _prog_save(h: Dictionary) -> void:
 	super(h)
 	h["glow_given"] = _glow_given
+	_cue_save(h)
 
 func _hero_load() -> void:
 	super()
 	_glow_given = bool(Game.hero_get(_hero_id()).get("glow_given", false))
+	_cue_load(Game.hero_get(_hero_id()))
 
 func _climate_shop() -> void:
 	super()

@@ -50,6 +50,7 @@ func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String)
 	_look = look.duplicate()
 	%Name.text = hero_name
 	%Class.text = "Класс: " + cls_name if cls_name != "" else ""
+	%Class.visible = cls_name != ""
 	_build()
 	show()
 

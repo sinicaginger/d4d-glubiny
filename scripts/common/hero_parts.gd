@@ -292,7 +292,7 @@ static func mesh(q: Array, cols: Array, mat: Material, shade: float) -> ArrayMes
 		fl.append(i)
 		var col: Color = pal[cells[c]]
 		cc[i] = VoxGrid._shade(col, r.x * 7 + r.y, r.z * 5 - r.y, cells[c], shade) if shade > 0.0 else col
-	var m := VoxGrid.greedy(g, fl, w, ht, s, Vector3(lo) * s, cc, false, mat)
+	var m := VoxGrid.greedy(g, fl, w, ht, s, Vector3(lo) * s, cc, false, mat, 0.08, 0.05, 0.35, 0.0, true)
 	_meshes[h] = m
 	return m
 

@@ -38,8 +38,8 @@ func update(root: Node3D) -> void:
 		_tune(_on[id][1], g as Sprite3D)
 
 func _collect(n: Node, out: Dictionary) -> void:
-	if n is Node3D and (not (n as Node3D).visible or (n as Node3D).top_level and n is MeshInstance3D and n.name != "Vox" or n.name == "Shadow"):
-		return   # спрятано; луч взгляда дозорного; тень-пятно
+	if n is Node3D and (not (n as Node3D).visible or n.name == CharInk.NODE or (n as Node3D).top_level and n is MeshInstance3D and n.name != "Vox" or n.name == "Shadow"):
+		return   # спрятано; чёрная обводка (CharInk); луч взгляда дозорного; тень-пятно
 	if n is MeshInstance3D or n is Sprite3D:
 		var g := n as GeometryInstance3D
 		if g.layers != 0 and g.layers & skip_layers == 0 and g.transparency < 1.0 \
