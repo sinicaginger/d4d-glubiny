@@ -12,15 +12,20 @@ var length := 25.0
 var pts := PackedVector3Array()
 var ignore: Array[RID] = []    # тела, которых верёвка не замечает (герой)
 var floor_at := Callable()     # высота земли под точкой: спасает точки, оказавшиеся под землёй
-var seen_at := Callable()      # высота видимой земли (по ней рисуем)
+var seen_at := Callable()      # сколько от точки наружу до видимой скалы (по ней рисуем)
 var _gap := PackedFloat32Array()
 var grip := -1                 # точка, которую держит герой; выше неё верёвка натянута по taut
 var grip_pos := Vector3.ZERO
+var grip_eye := Vector3.ZERO   # насколько герой с этой точкой нарисован в стороне (плавность, выступы скалы)
 var taut := PackedVector3Array()
 var tail_pin := Vector3.INF    # другой конец в руке (пока крюк летит и пока герой не отошёл)
 var flying := false
 
 var _old := PackedVector3Array()
+var _was := PackedVector3Array()   # точки на прошлом шаге: кадры рисуются между ним и нынешним
+var _seen := {}                # место (клетка 0.25 м) → что ответил seen_at
+var _seen_v := -1
+var _dirty := true
 var _fly_a := Vector3.ZERO
 var _fly_b := Vector3.ZERO
 var _fly_t := 0.0
@@ -66,8 +71,7 @@ func dress() -> void:
 	_tip = ps.instantiate() as Node3D if ps != null else (_hook_node() if hook else _stake_node())
 	add_child(_tip)
 	_tip_place()
-	if _old.size() == pts.size():
-		_draw()
+	_dirty = true
 
 ## все точки в одном месте (моток в руках), дальний конец летит со скоростью v
 func coil(at: Vector3, v: Vector3, dt: float) -> void:
@@ -78,6 +82,7 @@ func coil(at: Vector3, v: Vector3, dt: float) -> void:
 		_old[i] = pts[i] - v * (0.35 + 0.65 * k) * dt
 	pts[0] = anchor
 	_old[0] = anchor
+	_was = pts.duplicate()
 	wake()
 
 ## сразу лежит вдоль ломаной path (после загрузки)
@@ -85,8 +90,9 @@ func lay(path: PackedVector3Array) -> void:
 	for i in pts.size():
 		pts[i] = along(path, float(i) * seg)
 	_old = pts.duplicate()
+	_was = pts.duplicate()
 	_awake = 0.0
-	_draw()
+	_dirty = true
 
 func throw_hook(from: Vector3, to: Vector3) -> void:
 	flying = true
@@ -154,6 +160,7 @@ func step(dt: float) -> bool:
 		_tip_place()
 	var n := pts.size()
 	var was := pts.duplicate()
+	_was = was
 	var g := Vector3.DOWN * def.gravity * dt * dt
 	var keep := 1.0 - def.damping
 	var first := 1
@@ -240,8 +247,42 @@ func step(dt: float) -> bool:
 	_still = _still + dt if mx < 0.00002 else 0.0
 	if _still > 0.6 or _awake < dt:
 		_awake = 0.0   # дальше не считается: рисуется последний раз, уже начисто
-	_draw()
+		_was = pts.duplicate()
+	_dirty = true
 	return landed
+
+## кадр: k — доля шага физики, v — номер вида скал (поменялся — спросить заново)
+func frame(k: float, v: int) -> void:
+	if v != _seen_v:
+		_seen_v = v
+		_seen.clear()
+		_dirty = true
+	if not is_awake() and not _dirty:
+		return
+	_dirty = false
+	_draw(1.0 if not is_awake() else k)
+
+# видимая скала у точки: по восьми углам клетки, ответы запоминаются
+func _seen_from(p: Vector3) -> float:
+	var g := p / 0.25
+	var c := Vector3i(g.floor())
+	var f := g - Vector3(c)
+	var sum := 0.0
+	var ws := 0.0
+	for i in 8:
+		var o := Vector3i(i & 1, (i >> 1) & 1, i >> 2)
+		var w := (f.x if o.x == 1 else 1.0 - f.x) * (f.y if o.y == 1 else 1.0 - f.y) * (f.z if o.z == 1 else 1.0 - f.z)
+		if w < 0.02:
+			continue
+		var q := c + o
+		if not _seen.has(q):
+			_seen[q] = float(seen_at.call(Vector3(q) * 0.25))
+		var s: float = _seen[q]
+		if s > -9.0:
+			# ответ — от угла клетки; переносим его в саму точку
+			sum += (s - (p - Vector3(q) * 0.25).dot(out)) * w
+			ws += w
+	return sum / ws if ws > 0.3 else -INF
 
 func _tip_place() -> void:
 	if _tip == null:
@@ -255,8 +296,27 @@ func _tip_place() -> void:
 		_tip.global_rotation = Vector3(0.0, atan2(f.x, f.z), 0.0)
 
 const SIDES := 6
-func _draw() -> void:
+func _draw(k0: float) -> void:
 	var n := pts.size()
+	# где точка видна: между шагами физики и поверх выступов скалы
+	var sm := 0.25 if is_awake() else 1.0
+	var at := PackedVector3Array()
+	at.resize(n)
+	var need := PackedFloat32Array()
+	need.resize(n)
+	for i in n:
+		at[i] = _was[i].lerp(pts[i], k0) if _was.size() == n else pts[i]
+		if seen_at.is_valid() and i > 0:
+			need[i] = clampf(_seen_from(at[i]) + def.thickness * 1.3, 0.0, 2.0)
+	if seen_at.is_valid():
+		# верёвка не ложится в каждую ямку: между выступами она идёт по прямой
+		for i in range(1, n):
+			need[i] = maxf(need[i], need[i - 1] - 0.05)
+		for i in range(n - 2, -1, -1):
+			need[i] = maxf(need[i], need[i + 1] - 0.05)
+	need[0] = 0.0
+	for i in n:
+		_gap[i] = lerpf(_gap[i], need[i], sm)
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -268,15 +328,12 @@ func _draw() -> void:
 	var side := Vector3.RIGHT
 	var k := 0
 	for i in n:
-		var t := pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]
-		# видимый камень местами выступает из-под столкновений: рисуем верёвку поверх него
-		var c := pts[i]
-		if seen_at.is_valid() and i != grip:
-			var o := 0.0
-			while o < 1.2 and float(seen_at.call(pts[i] + out * o)) > pts[i].y - def.thickness:
-				o += 0.12
-			_gap[i] = lerpf(_gap[i], (o + 0.1 if o > 0.0 else 0.0) if o < 1.2 else 0.0, 0.3 if is_awake() else 1.0)
-			c += out * _gap[i]
+		var t := at[mini(i + 1, n - 1)] - at[maxi(i - 1, 0)]
+		var c := at[i] + out * _gap[i]
+		if grip > 0 and i <= grip + 6:
+			# у рук — там же, где нарисованы руки; чем дальше от них, тем больше по скале
+			var hk := smoothstep(0.0, 1.0, 1.0 - float(absi(i - grip)) / float(maxi(6, mini(grip, 8)))) if absi(i - grip) < 8 else 0.0
+			c = c.lerp(at[i] + grip_eye, hk)
 		t = t.normalized() if t.length_squared() > 0.000001 else Vector3.DOWN
 		side = side - t * side.dot(t)   # рамка переносится вдоль верёвки — трубка не перекручивается
 		if side.length_squared() < 0.0001:

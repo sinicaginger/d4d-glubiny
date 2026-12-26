@@ -65,9 +65,14 @@ func _mr_mountains(base: PackedFloat32Array, rock: PackedFloat32Array) -> Array:
 func _mr_path(peak: Vector2i, base: PackedFloat32Array, rock: PackedFloat32Array, smax: float) -> Array[Vector2i]:
 	var wd := _wdef()
 	var wl := wd.water_level + 0.8
-	var cost := {}
-	var from := {}
-	var done := {}
+	var cost := PackedFloat64Array()
+	cost.resize(MAP_W * MAP_H)
+	cost.fill(INF)
+	var from := PackedInt32Array()
+	from.resize(cost.size())
+	from.fill(-1)
+	var done := PackedByteArray()
+	done.resize(cost.size())
 	var pk := _idx(peak.x, peak.y)
 	cost[pk] = 0.0
 	# очередь по корзинам: цена с шагом 1 м
@@ -85,9 +90,9 @@ func _mr_path(peak: Vector2i, base: PackedFloat32Array, rock: PackedFloat32Array
 			b += 1
 			continue
 		var i: int = list.pop_back()
-		if done.has(i):
+		if done[i] == 1:
 			continue
-		done[i] = true
+		done[i] = 1
 		var x := i % MAP_W
 		var y := i / MAP_W
 		if rock[i] <= 0.0 and base[i] > wl and _mr_flat(x, y, base, rock):
@@ -102,12 +107,12 @@ func _mr_path(peak: Vector2i, base: PackedFloat32Array, rock: PackedFloat32Array
 				if nx < 4 or ny < 4 or nx > MAP_W - 5 or ny > MAP_H - 5:
 					continue
 				var j := ny * MAP_W + nx
-				if done.has(j) or base[j] < wl:
+				if done[j] == 1 or base[j] < wl:
 					continue
 				var l := CELL * (1.4142 if dx != 0 and dy != 0 else 1.0)
 				var gr := absf(base[j] - base[i]) / l
-				var c := float(cost[i]) + l * (1.0 + 45.0 * maxf(0.0, gr - smax))
-				if c < float(cost.get(j, INF)):
+				var c := cost[i] + l * (1.0 + 45.0 * maxf(0.0, gr - smax))
+				if c < cost[j]:
 					cost[j] = c
 					from[j] = i
 					var q := int(c)
@@ -118,7 +123,7 @@ func _mr_path(peak: Vector2i, base: PackedFloat32Array, rock: PackedFloat32Array
 	var out: Array[Vector2i] = []
 	while end >= 0:
 		out.append(Vector2i(end % MAP_W, end / MAP_W))
-		end = int(from.get(end, -1))
+		end = from[end]
 	return out
 
 func _mr_flat(x: int, y: int, base: PackedFloat32Array, rock: PackedFloat32Array) -> bool:

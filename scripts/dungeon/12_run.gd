@@ -589,6 +589,7 @@ func _label3d(text: String, col: Color, y: float, size := 40) -> Label3D:
 	lab.outline_size = 6
 	lab.modulate = col
 	lab.position = Vector3(0, y, 0)
+	WorldText.on_top(lab)
 	return lab
 
 func _sprite3d(tex: Texture2D, px: float, y: float) -> Sprite3D:

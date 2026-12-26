@@ -3,6 +3,7 @@ extends Node
 ## кадра стоит каждая часть именно на этом компьютере. На это время снимается ограничение кадров, поэтому картинка может рваться.
 ## Итог — на экране и в файле user://gpu_probe.txt. В самой игре ничего не меняется: всё возвращается как было.
 
+const FILE := "user://gpu_probe.txt"
 const SKIP := 4          # кадров после переключения не мерить
 const SPAN := 400000     # сколько мерить каждую часть, мкс
 
@@ -11,6 +12,11 @@ static var busy := false
 var d: Node              # подземелье (dungeon.gd)
 var lbl: Label
 var _back: Array[Callable] = []
+var _done: Array[Callable] = []   # вернуть, когда таблицу закроют
+var _box: VBoxContainer
+var _cols: HBoxContainer
+var _copy: Button
+var _text := ""
 
 static func start(dungeon: Node) -> void:
 	if busy or DisplayServer.get_name() == "headless":
@@ -24,6 +30,8 @@ static func start(dungeon: Node) -> void:
 
 func _exit_tree() -> void:
 	_undo()
+	for c in _done:
+		c.call()
 	busy = false
 
 func _undo() -> void:
@@ -58,18 +66,16 @@ func _span() -> float:
 func _run() -> void:
 	var tree := get_tree()
 	var root := tree.root
-	var layer := CanvasLayer.new()
-	layer.layer = 120
-	add_child(layer)
-	lbl = Label.new()
-	lbl.position = Vector2(24, 24)
-	lbl.add_theme_font_size_override("font_size", 17)
-	lbl.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl.add_theme_constant_override("outline_size", 6)
-	layer.add_child(lbl)
+	_build()
+	lbl.text = "Замер…"
+	var info: String = await d.call("_perf_take")
 	var paused := tree.paused
 	var fps := Engine.max_fps
 	var vsync := DisplayServer.window_get_vsync_mode()
+	_done.append(func() -> void:
+		tree.paused = paused
+		Engine.max_fps = fps
+		DisplayServer.window_set_vsync_mode(vsync))
 	tree.paused = true
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -87,13 +93,12 @@ func _run() -> void:
 		full += base / parts.size()
 		rows.append([base - without, parts[i][0]])
 		before = after
-	tree.paused = paused
 	Engine.max_fps = fps
 	DisplayServer.window_set_vsync_mode(vsync)
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	var vp := root.get_viewport_rid()
 	var px := Vector2(root.size) * root.scaling_3d_scale
-	var out: Array[String] = ["ЗАМЕР ВИДЕОКАРТЫ (Shift+F3 или Esc закроет)",
+	var out: Array[String] = ["ЗАМЕР ВИДЕОКАРТЫ",
 		"кадр целиком %.1f мс   3D %d×%d   %s" % [full, roundi(px.x), roundi(px.y), RenderingServer.get_video_adapter_name()],
 		"держать плавность: %s" % (Gfx.steady_text() if bool(Gfx.value("steady")) else "выключено"),
 		"тыс. треугольников %d, теней %d" % [
@@ -103,17 +108,87 @@ func _run() -> void:
 	for r: Array in rows:
 		out.append("%6.1f мс   %s" % [r[0], r[1]])
 	lbl.text = "\n".join(out)
-	var f := FileAccess.open("user://gpu_probe.txt", FileAccess.WRITE)
+	text_in(_cols, 15).text = info   # рядом, а не ниже: на невысоком экране всё должно поместиться
+	_text = lbl.text + "\n\n" + info
+	var f := FileAccess.open(FILE, FileAccess.WRITE)
 	if f != null:
-		f.store_string(lbl.text)
+		f.store_string(_text)
+	# таблица: игра стоит, остальной интерфейс спрятан, пока её не закроют
+	_hide(_layers())
+	var mouse := Input.mouse_mode
+	_done.append(func() -> void: Input.mouse_mode = mouse)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	_box.add_child(row)
+	_copy = _button(row, "Скопировать", copy)
+	_button(row, "Закрыть", queue_free)
+	_copy.grab_focus()
 	busy = false
-	set_process_input(true)
+
+func copy() -> void:
+	DisplayServer.clipboard_set(_text)
+	_copy.text = "Скопировано"
+
+func _button(row: Node, text: String, act: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(190, 44)
+	b.pressed.connect(act)
+	row.add_child(b)
+	return b
+
+## тёмная непрозрачная плашка с ровными строками — общая для F3 и Shift+F3
+static func plate() -> PanelContainer:
+	var p := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.06, 0.08)
+	st.set_corner_radius_all(8)
+	st.set_content_margin_all(16)
+	p.add_theme_stylebox_override("panel", st)
+	return p
+
+static func text_in(p: Node, size: int) -> Label:
+	var l := Label.new()
+	var f := SystemFont.new()
+	f.font_names = PackedStringArray(["Menlo", "Consolas", "DejaVu Sans Mono", "monospace"])
+	l.add_theme_font_override("font", f)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color(0.94, 0.95, 0.97))
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_constant_override("line_spacing", 2)
+	l.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	p.add_child(l)
+	return l
+
+func _build() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 200
+	add_child(layer)
+	var p := plate()
+	p.position = Vector2(24, 24)
+	layer.add_child(p)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 12)
+	p.add_child(_box)
+	_cols = HBoxContainer.new()
+	_cols.add_theme_constant_override("separation", 28)
+	_box.add_child(_cols)
+	lbl = text_in(_cols, 15)
+
+func _layers() -> Array:
+	return get_tree().root.find_children("*", "CanvasLayer", true, false).filter(func(c: Node) -> bool: return c.get_parent() != self)
 
 func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
-	if not busy and k != null and k.pressed and k.keycode in [KEY_F3, KEY_ESCAPE]:
+	if busy or k == null or not k.pressed:
+		return
+	if k.keycode in [KEY_F3, KEY_ESCAPE]:
 		get_viewport().set_input_as_handled()
 		queue_free()
+	elif k.keycode == KEY_C and k.is_command_or_control_pressed():
+		get_viewport().set_input_as_handled()
+		copy()
 
 # [название, что выключить]
 func _parts(root: Window) -> Array:
@@ -138,7 +213,7 @@ func _parts(root: Window) -> Array:
 			single.append(g)
 	var suns := world.find_children("*", "DirectionalLight3D", true, false)
 	var lamps := world.find_children("*", "OmniLight3D", true, false) + world.find_children("*", "SpotLight3D", true, false)
-	var layers := root.find_children("*", "CanvasLayer", true, false).filter(func(c: Node) -> bool: return c.get_parent() != self)
+	var layers := _layers()
 	var out := [
 		["трава", func() -> void: _hide(named.call("Blades"))],
 		["тени от солнца", func() -> void:
