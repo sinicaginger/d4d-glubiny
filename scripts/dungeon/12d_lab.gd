@@ -78,7 +78,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 			_cloud_material()
 			_cirrus_material()
 			_sky_layer_set()
-	if path != LAB_WATER and path != LAB_FIRE:
+	if path != LAB_WATER and path != LAB_FIRE and path != SMOG_FILE:
 		_sky_now()
 	if nm.begins_with("rainbow"):
 		_rainbow_try()   # правят радугу — показать её, даже если сейчас её нет
@@ -123,6 +123,7 @@ func _lab_look_tick(delta: float) -> void:
 	_sky_follow()
 	_rays_tick(delta)
 	_rainbow_tick(delta if _is_night() else 0.0)   # показанная радуга не тает, пока открыт пульт
+	_smog_tick(delta, true)   # серое небо в пульте — сразу, без долгого проступания
 	if not Game.nature_only():
 		call("_cr_births_tick")   # существа после правки приходят по одному
 
