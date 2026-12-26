@@ -6,6 +6,6 @@
 script = ExtResource("1")
 role = "circle1"
 circle_only = true
-hello = "Я вспоминаю, как пахнет дождь. От этого он держится выше."
-more_words = Array[String](["Закрой глаза. Слышишь? Он поёт, только очень тихо."])
+hello = "Погоди, я дышу. Двадцать один, двадцать два."
+more_words = Array[String](["Тут главное не уснуть."])
 shirt = Color(0.62, 0.6, 0.72, 1)

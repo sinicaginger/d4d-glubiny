@@ -107,6 +107,7 @@ func _wk_out() -> void:
 	_rope_plan = {}
 	wall_on = false
 	set("_mantle_t", 0.0)   # dungeon.gd
+	set("_out_t", 0.0)
 	climbing = false
 	swimming = false
 	sitting = false

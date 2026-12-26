@@ -6425,7 +6425,7 @@ func _pack_wake(rec: Dictionary) -> bool:
 	if i < ms.size():
 		var m: Array = ms[i]
 		var keep_fl := floor_level
-		floor_level = int(rec["lvl"])
+		floor_level = int(rec["lvl"]) if rec.has("gboss") else mini(int(rec["lvl"]), _wild_cap(m[0]))
 		var e := _spawn_enemy(m[0], m[1])
 		if not e.is_empty():
 			if m[2]:

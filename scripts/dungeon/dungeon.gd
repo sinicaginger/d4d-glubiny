@@ -1031,6 +1031,50 @@ func _swim_drown() -> void:
 		stamina = MAX_STAMINA * 0.3
 		_log("Не хватило сил плыть — тебя вынесло на берег", Color(0.7, 0.85, 1.0))
 
+# из воды на берег: плывёшь в него — герой подтягивается. Без этого невысокий обрывчик держал в воде, пока не кончатся силы
+var _out_t := 0.0
+var _out_push := 0.0   # сколько секунд упирается в берег
+var _out_from := Vector3.ZERO
+var _out_to := Vector3.ZERO
+const OUT_TIME := 0.6
+
+func _swim_out(hv: Vector3, delta: float) -> bool:
+	if _out_t <= 0.0:
+		var dir := Vector3(hv.x, 0, hv.z)
+		if not swimming or CFG.swim_out <= 0.0 or dir.length() < 0.2:
+			return false
+		dir = dir.normalized()
+		var p := player.global_position
+		var lvl := float(liquid_lvl.get(_cell_of(p), p.y + CFG.swim_float))
+		# пологий берег: выйдешь ногами. Подтягивается, только когда упёрся и плыть дальше некуда
+		var v := player.get_real_velocity()
+		_out_push = _out_push + delta if Vector3(v.x, 0, v.z).dot(dir) < hv.length() * 0.4 else 0.0
+		if _out_push < 0.15:
+			return false
+		var top := lvl + CFG.swim_out
+		var to := Vector3.INF
+		for r: float in [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8]:   # под водой берег часто крутой: ровное место бывает и дальше
+			var dn := _wall_ray(Vector3(p.x, top + 0.05, p.z) + dir * r, Vector3.DOWN, CFG.swim_out + 0.2)
+			if not dn.is_empty() and (dn["normal"] as Vector3).y > 0.7:
+				to = dn["position"]
+				break
+		if to == Vector3.INF or not _wall_ray(Vector3(p.x, to.y + 0.9, p.z), dir, Vector2(to.x - p.x, to.z - p.z).length() + 0.4).is_empty():
+			return false
+		_out_push = 0.0
+		_out_from = p
+		_out_to = to + Vector3(0, 0.95, 0)
+		_out_t = OUT_TIME
+	_out_t -= delta
+	var k := 1.0 - clampf(_out_t / OUT_TIME, 0.0, 1.0)
+	# сначала вверх, потом вперёд: иначе прошёл бы сквозь край
+	var at := _out_from.lerp(_out_to, smoothstep(0.35, 1.0, k))
+	at.y = lerpf(_out_from.y, _out_to.y, smoothstep(0.0, 0.65, k))
+	player.global_position = at
+	player.velocity = Vector3.ZERO
+	vel_y = 0.0
+	fall_peak = at.y
+	return true
+
 # на сколько метров поднимает прыжок: пешком или верхом (у каждой птицы свой)
 func _jump_rise(mounted: bool) -> float:
 	var v := CFG.jump_velocity * (_wdef().mount_jump * _mount_k(1) if mounted else 1.0)
@@ -1041,6 +1085,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		_car_drive(delta)
 		return
 	if _rope_move(move_in, delta):   # держится за верёвку (12h_rope.gd)
+		return
+	if _swim_out(hv, delta):
 		return
 	var on_floor := player.is_on_floor()
 	jump_buf = maxf(0.0, jump_buf - delta)

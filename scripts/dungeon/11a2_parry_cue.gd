@@ -133,6 +133,9 @@ func _cue_put(i: int, at: Vector3, k: float) -> void:
 		world_root.add_child(mi)
 		_cues[i] = mi
 	var c := _cues[i]
+	if c.get_parent() != world_root:   # ушёл в пещеру или вернулся: блик остался в прежнем мире
+		c.get_parent().remove_child(c)
+		world_root.add_child(c)
 	c.visible = true
 	c.global_position = at
 	# издалека блик не мельче, чем вблизи
