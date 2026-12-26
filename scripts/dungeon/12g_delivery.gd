@@ -224,20 +224,19 @@ func _lost_first() -> void:
 	if not _dlv_lost_made and _dlv().lost_parcel and dlv_n == 0:
 		_lost_make(start_cell)
 
-# off — в скольких метрах от near (меньше 0 — lost_dist)
-func _lost_make(near: Vector2i, off := -1.0) -> void:
+func _lost_make(near: Vector2i) -> void:
 	var id := ""
 	for k: String in _dlv_defs:
 		if (_dlv_defs[k] as CargoDef).lost and (_dlv_defs[k] as CargoDef).enabled:
 			id = k
 	if id == "":
 		return
-	var want := (_dlv().lost_dist if off < 0.0 else off) / CELL
+	var want := _dlv().lost_dist / CELL
 	var look := Vector2(wild_dir) if wild_now else Vector2.ZERO
 	var c := _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, look, true)
 	if c.x < 0:   # вокруг одни обрывы — хоть где-нибудь рядом
 		c = _dlv_spot(near, maxf(1.5, want - 1.0), want + 5.0, look)
-	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -1 if off >= 0.0 else -8)   # из родной деревни — не в неё же
+	var dest := _dlv_dests(near, "village" if not surf_villages.is_empty() else "shelter", -8)
 	if c.x < 0 or dest.is_empty():
 		return
 	var g := _cargo_new(id, dest[0])

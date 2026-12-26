@@ -32,7 +32,8 @@ func _intro_after() -> void:
 	_rope_at = Vector2i(-2, -2)
 	_rope_way = []
 	_rope_none = false
-	_box_bring()
+	_box_fix()
+	_box_show()
 	_people_sync(true)
 	if _intro_on():
 		_guide_place()
@@ -115,7 +116,7 @@ func _guide_place() -> void:
 	n["face"] = ((a - spot) * Vector3(1, 0, 1)).normalized()
 	_guide_put(spot)
 	_guide["cells"] = _guide_cells(_cell_of(spot), _cell_of(_guide["home"]))
-	_guide_box()
+	_npc_sit(n, false)
 	_lie_start()
 	_dry_hush(_way_now, _hush_r())
 
@@ -152,11 +153,7 @@ func _guide_home() -> void:
 	n["face"] = _guide["face0"]
 	n.erase("walk")
 	_npc_solid(n, true)
-	if is_instance_valid(_guide.get("pack")):
-		(_guide["pack"] as Node).queue_free()
-	for it: Dictionary in _guide.get("box", []):   # донёс: ящик стоит у почты
-		(it["node"] as Node3D).visible = true
-		interacts.append(it)
+	_npc_sit(n, _circle_on())
 	_guide = {}
 	_dry_hush(_way_now, _hush_r())
 
@@ -168,7 +165,7 @@ func _intro_talk() -> void:
 		pages.append_array(d.intro_wake)
 	_lie_n = pages.size()
 	pages.append_array(d.intro_says)
-	if not (_guide.get("box", []) as Array).is_empty():
+	if _box_due() and not _box_find().is_empty() and not _box_carried():
 		pages.append_array(d.intro_box)
 	pages.append_array(d.intro_go)
 	_tell(n, pages, func() -> void:
@@ -188,11 +185,8 @@ func _story_tick(delta: float) -> void:
 		return
 	super(delta)
 	var s := _story_step()
-	# испытать верёвку — и вернуться: пока ящик почтальона не взят, дорога от обрыва тоже тихая
-	var back := s != null and s.kind == 11 and surface and story_i == _box_step() and cargo.is_empty() and dlv_n == 0
-	var test := s != null and s.kind == 13 and surface
-	var rope := test or back
-	if test and s.show_on_map:
+	var rope := s != null and s.kind == 13 and surface   # испытать верёвку: дорога до обрыва тихая
+	if rope and s.show_on_map:
 		_story_cell = _rope_place()
 	_story_box(s)
 	if rope == _rope_way.is_empty() and (not rope or not _rope_none):
@@ -223,85 +217,185 @@ func _story_section() -> Dictionary:
 	return {} if _intro_hush() else super()
 
 func _delivery_section() -> Dictionary:
-	return {} if _intro_hush() else super()
+	return {} if _intro_hush() or _box_section() else super()
 
-# ───── ЯЩИК ПОЧТАЛЬОНА: первая посылка ждёт у почты в деревне и зовёт за собой, только когда до неё дойдёт история ─────
+# ───── ЯЩИК ПОЧТАЛЬОНА: лежит рядом с героем, и первым делом его несут в деревню, под кристалл ─────
 
-# номер шага, который первым просит что-то отнести; −1 — история начинается не со встречи или такого шага нет
-func _box_step() -> int:
-	var d := _story()
-	if d == null or not d.enabled or not d.intro or CFG.test_on or not world_on:
-		return -1
-	for i in d.steps.size():
-		if d.steps[i].kind == 11:
-			return i
-	return -1
+const STEP_BOX := 14        # StoryStepDef.kind «Ящик к кристаллу»
+const BOX_KEY := "box"      # poi_done: ящик донесён, он стоит под кристаллом
+const CRYSTAL_VI := -3      # «адрес» этого ящика (у деревень 0 и больше, своя почта −1, люди у вышек −2)
 
-# история ещё ведёт в другое место
-func _box_early() -> bool:
-	return story_i < _box_step()
+var _box_node: Node3D
 
-# Сама взяла ящик у почты раньше срока — ведём к адресату. А тот, что подняли в поле (так игра начиналась раньше), молчит до своего шага
-func _dlv_calls(c: Dictionary) -> bool:
-	if not super(c):
-		return false
-	var box := _cargo_def(c).lost and not c.has("drop")
-	return not box or not _box_early() or c.has("home") and not c.has("pos")
+# история сейчас ждёт ящик у кристалла
+func _box_due() -> bool:
+	var s := _story_step()
+	return s != null and s.kind == STEP_BOX and _dlv_on() and not CFG.test_on
+
+func _box_is(c: Dictionary) -> bool:
+	return int(c.get("vi", -1)) == CRYSTAL_VI
+
+func _box_find() -> Dictionary:
+	for c: Dictionary in _cargos() + cargo_ground:
+		if _box_is(c):
+			return c
+	return {}
+
+func _box_carried() -> bool:
+	return _cargos().any(_box_is)
+
+func _box_address(c: Dictionary) -> void:
+	c["to"] = [village_cell.x, village_cell.y]
+	c["vi"] = CRYSTAL_VI
+	c["name"] = _story().box_to
+	c["seen_note"] = true   # про бирку уже рассказали: поднимается сразу
+	c.erase("home")
+
+func _dlv_aim(c: Dictionary) -> bool:
+	if not _box_is(c):
+		return super(c)
+	_box_address(c)
+	return false
 
 func _lost_first() -> void:
-	if _dlv_lost_made or story_i > _box_step():
+	if not _box_due():
 		super()
 		return
-	if not _dlv().lost_parcel or dlv_n > 0:
+	if _dlv_lost_made or not _dlv().lost_parcel or dlv_n > 0:
 		return
-	var n := cargo_ground.size()
-	var at := village_cell
-	for p: Dictionary in _posts:
-		if int(p["vi"]) == -1:
-			at = p["cell"]
-	_lost_make(at, 4.0)
-	if cargo_ground.size() > n:
-		cargo_ground[-1]["home"] = true
-
-# мир начат раньше, и ящик ещё лежит в поле — теперь он в деревне
-func _box_bring() -> void:
-	if not _dlv_on() or story_i > _box_step() or dlv_n > 0:
-		return
-	for g: Dictionary in cargo_ground.duplicate():
-		if not bool(g.get("lost", false)) or g.has("drop") or g.has("home"):
+	for k: String in _dlv_defs:
+		var cd: CargoDef = _dlv_defs[k]
+		if not cd.lost or not cd.enabled:
 			continue
-		_ground_remove(g)
+		var look := Vector2(wild_dir) if wild_now else Vector2.ZERO
+		var c := Vector2i(-1, -1)
+		for r: float in [2.6, 4.0, 9.0]:
+			for even: bool in [true, false]:
+				if c.x < 0:
+					c = _dlv_spot(start_cell, 1.5, r, look, even)
+		if c.x < 0:
+			return
+		var g := _cargo_new(k, {"cell": village_cell, "vi": CRYSTAL_VI, "name": "", "dist": Vector2(village_cell - c).length() * CELL})
+		_box_address(g)
+		var p := _cc(c)
+		g["lost"] = true
+		g["pos"] = [p.x, p.z]
+		cargo_ground.append(g)
+		_dlv_lost_made = true
+		return
+
+# мир начат раньше, а история ещё в самом начале: ящик у почты, в поле или за спиной — теперь его ждут у кристалла
+func _box_fix() -> void:
+	if story_i == 1 and dlv_n == 0 and poi_done.has(INTRO_KEY) and not poi_done.has(BOX_KEY) \
+			and (_cargos() + cargo_ground).any(func(c: Dictionary) -> bool: return _cargo_def(c).lost and not c.has("drop")):
+		story_i = 0   # раньше к ящику вели верёвка и кузница; теперь с него всё начинается
+		story_n = 0
+	if not _box_due() or not _box_find().is_empty() or dlv_n > 0:
+		return
+	for c: Dictionary in _cargos():
+		if _cargo_def(c).lost:
+			_box_address(c)
+			_cargo_fresh()
+			return
+	for g: Dictionary in cargo_ground.duplicate():
+		if not _cargo_def(g).lost or g.has("drop"):
+			continue
+		if not _intro_on():
+			_box_address(g)
+			return
+		_ground_remove(g)   # героя ещё не нашли — пусть и ящик лежит рядом с ним
+	if _intro_on():
 		_dlv_lost_made = false
 		_lost_first()
-		if not _dlv_lost_made:   # у почты места нет — пусть лежит, где лежал
-			_dlv_lost_made = true
-			cargo_ground.append(g)
-		_ground_spawn(cargo_ground[-1])
+		if not _box_find().is_empty():
+			_ground_spawn(_box_find())
 
-# ящик у проводника за спиной; у почты он появится, когда тот придёт
-func _guide_box() -> void:
-	var its := interacts.filter(func(it: Dictionary) -> bool:
-		return String(it["kind"]) == "cargo" and bool((it["cargo"] as Dictionary).get("lost", false)) and (it["cargo"] as Dictionary).has("home"))
-	if its.is_empty():
+# пока героя не окликнули, ничего не зовёт
+func _dlv_calls(c: Dictionary) -> bool:
+	return super(c) and not (_box_is(c) and _intro_hush())
+
+# справа про ящик уже сказала история: второй раз не повторяем
+func _box_section() -> bool:
+	return cargo_more.is_empty() and _box_due() and (_box_is(cargo) or cargo.is_empty())
+
+func _box_at() -> Vector3:
+	return _dlv_at(village_cell)
+
+func _goal_pos() -> Vector3:
+	return _box_at() if _box_is(cargo) else super()
+
+func _dlv_place(c: Dictionary) -> String:
+	return String(c["name"]) if _box_is(c) else super(c)
+
+func _goal_who(vi: int) -> String:
+	return _story().box_to if vi == CRYSTAL_VI else super(vi)
+
+# на этой дороге засад нет
+func _guards_set() -> void:
+	if not _box_is(cargo):
+		super()
 		return
-	_guide["box"] = its
-	for it: Dictionary in its:
-		interacts.erase(it)
-		(it["node"] as Node3D).visible = false
-	var n: Dictionary = _guide["n"]
-	var on: Node3D = n["model"] if is_instance_valid(n.get("model")) else n["node"]
-	var cd := _cargo_def(its[0]["cargo"])
-	var pack := _cargo_mesh(cd)
-	on.add_child(pack)
-	pack.position = Vector3(0, 1.2 - cd.size.y * 0.5, (0.2 + cd.size.z * 0.5) * (-1.0 if bool(on.get("front_z")) else 1.0))
-	_guide["pack"] = pack
+	_way_short = []
+	_way_open = false
+	_guards_off()
 
-# цель одна: взяли груз раньше срока — кольцо истории ждёт; просят отнести, а в руках пусто — оно на ящике или на почте
+func _goal_box() -> void:
+	super()
+	for i in range(interacts.size() - 1, -1, -1):
+		if String(interacts[i]["kind"]) == "crystal":
+			interacts.remove_at(i)
+	if surface and _box_carried():
+		interacts.append({"kind": "crystal", "pos": _box_at() + Vector3(0, 1.0, 0)})
+
+func _interact_text(it: Dictionary) -> String:
+	if String(it["kind"]) == "crystal":
+		return "[E] " + _story().box_put
+	return "[E] Взять: %s" % _cargo_def(it["cargo"]).title if String(it["kind"]) == "cargo" and _box_is(it["cargo"]) else super(it)
+
+# донёс: ящик остаётся под кристаллом, тот вспыхивает и поднимается выше
+func _box_put() -> void:
+	var box := {}
+	for c: Dictionary in _cargos():
+		if _box_is(c):
+			box = c
+	if box.is_empty():
+		return
+	_cargo_lead(box)
+	cargo = cargo_more.pop_front() if not cargo_more.is_empty() else {}
+	route_pts.clear()
+	if not poi_done.has(BOX_KEY):
+		poi_done.append(BOX_KEY)
+	_box_show()
+	_crystal_up = 1.0
+	Audio.play("crate", _box_at())
+	Audio.play("quest_turn_in")
+	_story_event(STEP_BOX)
+	_cargo_fresh()
+	_hero_save()
+
+func _box_show() -> void:
+	if is_instance_valid(_box_node):
+		_box_node.queue_free()
+	if not surface or not poi_done.has(BOX_KEY):
+		return
+	for k: String in _dlv_defs:
+		if (_dlv_defs[k] as CargoDef).lost:
+			_box_node = _cargo_mesh(_dlv_defs[k])
+			world_root.add_child(_box_node)
+			_box_node.position = _box_at()
+			_box_node.rotation.y = 0.5
+			return
+
+# цель одна: ящик в траве — кольцо на нём, взял — карта ведёт к кристаллу сама.
+# Просят отнести посылку, а в руках пусто — кольцо на ближайшей почте
 func _story_box(s: StoryStepDef) -> void:
 	if s == null or not surface or not s.show_on_map:
 		return
-	if _box_early() and _dlv_calls(cargo):
-		_story_cell = Vector2i(-1, -1)
+	if s.kind == STEP_BOX:
+		for g: Dictionary in cargo_ground:
+			if _box_is(g):
+				var at := _ground_at(g)
+				_story_cell = _cell_of(Vector3(at.x, 0, at.y))
 	elif s.kind == 11 and cargo.is_empty() and _story_cell.x < 0:
 		var best := INF
 		for p: Dictionary in _posts:
@@ -313,8 +407,6 @@ func _story_box(s: StoryStepDef) -> void:
 			if not g.has("drop") and _dlv_calls(g):
 				var at := _ground_at(g)
 				_story_cell = _cell_of(Vector3(at.x, 0, at.y))
-	elif s.kind == 11 and not cargo.is_empty():
-		_story_cell = Vector2i(-1, -1)
 
 # первая дорога — за проводником: о зверях по пути расскажем в другой раз
 func _cr_first_look(k: CreatureDef, rare: bool) -> void:
@@ -336,7 +428,10 @@ func _guide_tick(delta: float) -> void:
 			elif gap > 60.0 and not _on_screen(node.position):
 				_guide_home()   # герой ушёл сам: поговорят в деревне
 		"talked":
-			if not d.guide:
+			if _box_due() and not _box_find().is_empty() and not _box_carried():
+				if gap > 60.0 and not _on_screen(node.position):
+					_guide_home()   # герой ушёл без ящика — встретятся в деревне
+			elif not d.guide:
 				if gap > 30.0 and not _on_screen(node.position) and not _on_screen(_guide["home"]):
 					_guide_home()
 			else:
@@ -609,12 +704,18 @@ func _npc_front() -> Dictionary:
 	return n if not n.is_empty() and String(n["at"]) == "" else {}
 
 func _interact() -> void:
+	if String(cur_interact.get("kind", "")) == "crystal":
+		_box_put()
+		return
 	var n := _npc_front()
 	if not n.is_empty():
 		if _intro_on() and String(n["role"]) == _story().intro_who:
 			_intro_talk()
 			return
 		var s := _story_step()
+		if _box_due() and _guide.is_empty() and _story().box_hush != "" and not _box_find().is_empty():
+			_tell(n, [_story().box_hush] as Array[String], func() -> void: pass)
+			return
 		if s != null and s.kind == 0 and s.target == String(n["role"]) and not s.says.is_empty():
 			_tell(n, s.says, func() -> void: _story_event(0, s.target))
 			return
@@ -625,6 +726,8 @@ func _interact() -> void:
 
 # до родной деревни дойти можно всегда; верёвку негде испытать — шаг пропускается
 func _story_cant(s: StoryStepDef) -> bool:
+	if s.kind == STEP_BOX:
+		return _guide.is_empty() and _box_find().is_empty()
 	if s.kind == 13:
 		return not _rope_def().enabled or _rope_place().x < 0
 	return false if s.kind == 7 and s.target == "home" else super(s)

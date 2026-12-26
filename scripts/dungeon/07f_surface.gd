@@ -2524,12 +2524,19 @@ func _surf_crystal() -> void:
 	root.position = Vector3(p.x, _crystal_y, p.z)
 	crystal_node = root
 
+var _crystal_up := 0.0      # к нему что-то принесли: поднимается выше и светит ярче, потом успокаивается
 func _crystal_tick(delta: float) -> void:
 	if crystal_node == null or not is_instance_valid(crystal_node):
 		return
 	var mi := crystal_node.get_child(0) as Node3D
 	mi.rotation.y = _ts * 0.8
 	crystal_node.position.y = _crystal_y + sin(_ts * 1.3) * 0.25
+	if _crystal_up > 0.0:
+		_crystal_up = maxf(0.0, _crystal_up - delta / 6.0)
+		var k := smoothstep(0.0, 1.0, minf(_crystal_up, 1.0 - _crystal_up) * 3.0)
+		crystal_node.position.y += k * 1.2
+		mi.rotation.y += k * 2.0
+		(crystal_node.get_child(1) as OmniLight3D).light_energy = _wdef().crystal_glow * lerpf(0.8, 3.0, k)
 
 # ───── ЛЕТАЮЩИЕ ОСТРОВА ─────
 # Столбики-кубики (крупнее, чем у земли: острова далеко): сверху трава, под ней земля, ниже скала конусом.
@@ -4345,17 +4352,49 @@ func _npc_make(r: VillagerDef, p: Vector3, face: Vector3, rng: RandomNumberGener
 			look = r.look
 		if look != null and model.has_method("drive"):
 			HeroVox.apply(model, look, call("_vs_material", true))
-	var title: String = r.title_f if female else r.title_m
-	var lab := _label3d("%s\n%s" % [nm, title], Color(1.0, 0.9, 0.65), 2.25 * maxf(1.0, CFG.hero_model_scale), 36)
+	var title: String = "" if _circle_on() else (r.title_f if female else r.title_m)   # домов нет — нет ни таверны, ни кузницы, ни занятий
+	var lab := _label3d(nm if title == "" else "%s\n%s" % [nm, title], Color(1.0, 0.9, 0.65), 2.25 * maxf(1.0, CFG.hero_model_scale), 36)
 	root.add_child(lab)
 	var body := _static_box(p + Vector3(0, 0.9, 0), Vector3(0.6, 1.8, 0.6))
 	if model != null and "ignore" in model:
 		model.set("ignore", [body.get_rid()] as Array[RID])
 	var n := {"id": role + str(village_npcs.size()) if at == "" else role + "@" + at, "name": nm, "role": role, "title": title,
-		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at, "body": body}
+		"kinds": call("_npc_kinds", role, Array(r.kinds)), "node": root, "model": model, "pos": p, "female": female, "hello": r.hello, "face": face, "def": r, "at": at, "body": body, "label": lab}
 	village_npcs.append(n)
 	_far_people(root)
 	return n
+
+# «Мила, охотница», а пока занятий нет — просто «Мила»
+func _npc_name(n: Dictionary) -> String:
+	return String(n["name"]) if String(n["title"]) == "" else "%s, %s" % [n["name"], n["title"]]
+
+# ───── КРУГ У КРИСТАЛЛА (world.tres → «Круг у кристалла»): жители сидят и держат его в воздухе ─────
+
+func _circle_on() -> bool:
+	var wd := _wdef()
+	return wd.village_npcs and (wd.village_circle == 1 or wd.village_circle == 0 and not wd.on_houses)
+
+# место k из n; к югу (откуда обычно приходят) круг открыт
+func _circle_seat(k: int, n: int) -> Vector3:
+	var a := PI * 0.5 + (float(k) + 1.0) / float(n + 1) * TAU
+	var p := _cc(village_cell) + Vector3(cos(a), 0, sin(a)) * _wdef().circle_radius
+	p.y = _surf_h(p)
+	return p
+
+func _circle_sit(n: Dictionary, p: Vector3) -> void:
+	n["pos"] = p
+	n["face"] = ((_cc(village_cell) - p) * Vector3(1, 0, 1)).normalized()
+	(n["node"] as Node3D).position = p
+	(n["body"] as Node3D).position = p + Vector3(0, 0.9, 0)
+	_npc_sit(n, true)
+
+func _npc_sit(n: Dictionary, on: bool) -> void:
+	n["sit"] = on
+	(n["label"] as Node3D).position.y = (1.55 if on else 2.25) * maxf(1.0, CFG.hero_model_scale)
+	var m: Variant = n.get("model")
+	if m != null and is_instance_valid(m) and "sitting" in m:
+		m.set("lotus", on)
+		m.set("sitting", on)
 
 # торговец — житель вместо спрайта-мага
 func _npc_merchant_look(rng: RandomNumberGenerator) -> void:
@@ -4381,7 +4420,11 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 		_keeper_outside(rng)
 	elif _villager("keeper") != null:
 		_npc_make(_villager("keeper"), keeper - Vector3(-1.0, 1.0, 0), Vector3(-1, 0, 0), rng, true)
-	var roles := _villagers().filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper")
+	var roles := _villagers().filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper" and not d.circle_only)
+	var ring := _circle_on()
+	var sits: Array = []
+	if ring:
+		sits.append_array(village_npcs.filter(func(o: Dictionary) -> bool: return String(o["role"]) == "keeper" and keeper == Vector3.INF))
 	var a0 := rng.randf() * TAU
 	for k in roles.size():
 		var best := Vector2i(-1, -1)
@@ -4408,6 +4451,8 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 		if best.x < 0:   # тесно или склон — первое свободное место подальше: включённый житель должен быть
 			best = _npc_free_spot()
 			who = _own_rng(best, k)
+		if best.x < 0 and ring:
+			best = v
 		if best.x < 0:
 			continue
 		var p := _cc(best)
@@ -4415,10 +4460,24 @@ func _surf_npcs(rng: RandomNumberGenerator, keeper: Vector3) -> void:
 		var face := (cen - p) * Vector3(1, 0, 1)
 		face = face.normalized() if face.length() > 0.1 else Vector3.FORWARD
 		var n := _npc_make(roles[k], p, face, who, who.randf() < 0.5)
+		if ring:
+			sits.append(n)
+			continue
 		surf_props[best] = "npc"
 		if roles[k].role == "smith":
 			_npc_anvil(p, face)
 		interacts.append({"kind": "npc", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"]})
+	if not ring:
+		return
+	var more := _own_rng(v, 91)
+	for d: VillagerDef in _villagers():
+		if d.circle_only:
+			sits.insert(more.randi() % (sits.size() + 1), _npc_make(d, cen, Vector3.FORWARD, more, more.randf() < 0.5))
+	for k in sits.size():
+		var n: Dictionary = sits[k]
+		_circle_sit(n, _circle_seat(k, sits.size()))
+		surf_props[_cell_of(n["pos"])] = "npc"
+		interacts.append({"kind": "npc", "pos": (n["pos"] as Vector3) + Vector3(0, 0.8, 0), "node": n["node"], "npc": n["id"]})
 
 # таверны нет (world.tres → on_inn): хозяин стоит там, где была бы её дверь; дела с ним те же, что за стойкой
 func _keeper_outside(rng: RandomNumberGenerator) -> void:
@@ -4430,6 +4489,8 @@ func _keeper_outside(rng: RandomNumberGenerator) -> void:
 	var p := _cc(c)
 	p.y = _surf_h(p)
 	var n := _npc_make(_villager("keeper"), p, ((_cc(village_cell) - p) * Vector3(1, 0, 1)).normalized(), rng, true)
+	if _circle_on():
+		return   # место в кругу даст _surf_npcs
 	surf_props[c] = "npc"
 	interacts.append({"kind": "tavern", "pos": p + Vector3(0, 1.0, 0), "node": n["node"], "npc": n["id"], "outside": true})
 
@@ -4463,7 +4524,7 @@ func _npc_anvil(p: Vector3, face: Vector3) -> void:
 # жители других деревень: у кого в файле where — «Другие деревни» или «Везде»
 func _surf_far_npcs(v: Vector2i, vname: String) -> void:
 	var rng := _own_rng(v, 77)
-	var defs := _villagers(true).filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper")
+	var defs := _villagers(true).filter(func(d: VillagerDef) -> bool: return d.role != "merchant" and d.role != "keeper" and not d.circle_only)
 	var a0 := rng.randf() * TAU
 	for k in defs.size():
 		for tr in 120:

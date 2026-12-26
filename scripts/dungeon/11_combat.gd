@@ -718,13 +718,13 @@ func _interact_text(it: Dictionary) -> String:
 			if it.has("npc"):
 				var mn: Dictionary = call("_npc_by_id", String(it["npc"]))
 				if not mn.is_empty():
-					return "[E] %s, %s: торговать (золото: %d)" % [mn["name"], mn["title"], int(sv["gold"])]
+					return "[E] %s: торговать (золото: %d)" % [_npc_name(mn), int(sv["gold"])]
 			return "[E] Торговать (золото: %d)" % int(sv["gold"])
 		"npc":
 			var nn: Dictionary = call("_npc_by_id", String(it["npc"]))
 			if nn.is_empty():
 				return ""
-			return "[E] Поговорить: %s, %s" % [nn["name"], nn["title"]]
+			return "[E] Поговорить: %s" % _npc_name(nn)
 		"exit": return "[E] Войти в портал: вернуться в таверну с победой"
 		"altar":
 			var rid: String = it["relic"]
@@ -749,7 +749,7 @@ func _interact_text(it: Dictionary) -> String:
 		"tavern":
 			var kn: Dictionary = call("_npc_by_id", String(it.get("npc", ""))) if it.has("inn") else call("_npc_of_role", "keeper")
 			if not kn.is_empty() and (it.has("inn") or String(kn["at"]) == ""):
-				return "[E] Поговорить: %s, %s" % [kn["name"], kn["title"]]
+				return "[E] Поговорить: %s" % _npc_name(kn)
 			return "[E] %s: задания, отдых" % _wdef().inn_name
 		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
