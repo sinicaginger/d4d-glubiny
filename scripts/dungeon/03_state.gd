@@ -97,6 +97,7 @@ var combo_step := 0
 var combo_last := 0   # до какого времени (мс) следующий удар продолжает серию
 var lock_e: Dictionary = {}
 var lock_mark: Label3D
+var lock_line := TargetOutline.new()   # обводка захваченного врага
 var need_warm := 100.0   # тепло 0..100 (world «Усталость, холод и жара»)
 var need_cool := 100.0   # прохлада 0..100 (world «Усталость, холод и жара»)
 var need_rest := 100.0   # бодрость 0..100
