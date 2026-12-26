@@ -159,12 +159,26 @@ func _sg_caves() -> void:
 				continue
 			cv["skin_vox"] = mi.mesh
 			var arr := mi.mesh.surface_get_arrays(0)
+			var flat: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 			arr[Mesh.ARRAY_NORMAL] = cv["skin_n"]
 			var sm := ArrayMesh.new()
 			sm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 			sm.surface_set_material(0, sg_mat)
 			cv["skin_sm"] = sm
-		mi.mesh = cv["skin_sm"] if sg_on else cv["skin_vox"]
+			# и тот же камень для скал из кубиков
+			var cubes := PackedVector2Array()
+			cubes.resize(flat.size())
+			var rock := cubes.duplicate()
+			cubes.fill(Vector2(0.0, 2.0))
+			rock.fill(Vector2(1.0, 0.0))
+			arr[Mesh.ARRAY_NORMAL] = flat
+			arr[Mesh.ARRAY_TEX_UV] = cubes
+			arr[Mesh.ARRAY_TEX_UV2] = rock
+			var cm := ArrayMesh.new()
+			cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			cm.surface_set_material(0, sg_mat)
+			cv["skin_cube"] = cm
+		mi.mesh = cv["skin_vox"] if not sg_on else cv["skin_cube" if _sg_cube > 0.0 else "skin_sm"]
 	_rl_caves()   # а с реалистичными камнями вход целиком гладкий
 
 func _sg_both(key: String, v: Variant) -> void:
@@ -332,6 +346,18 @@ func _sg_textures() -> void:
 	if _sg_steep_sig != "" and _sg_steep_sig != sig:
 		_sg_remesh()
 	_sg_steep_sig = sig
+	m.set_shader_parameter("cube", maxf(_sg_cube_want(), 0.05))
+	m.set_shader_parameter("cube_pic", d.rock_voxel_pic)
+	m.set_shader_parameter("cube_grass", d.rock_voxel_grass)
+	var sandy := PackedByteArray()
+	for x: SurfaceBiomeDef in _surf_biomes():
+		sandy.append(int(_sg_sandy(x) > 0.5))
+	_sg_sandy_bi = sandy
+	if _sg_cube != _sg_cube_want():
+		if surf_lod.is_empty():
+			_sg_cube = _sg_cube_want()   # мир ещё собирается
+		else:
+			_sg_revox()
 	# дороги: слой стопки = вид дороги (config/roads)
 	var rdt: Array[Texture2D] = []
 	var rdn: Array[Texture2D] = []
@@ -549,12 +575,19 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 			vv[j * w + i] = p
 			# наклон — по соседям на карте, а не по граням куска: на стыках кусков свет одинаковый
 			nn[j * w + i] = Vector3(hm[zr + maxi(x - st, 0)] - hm[zr + mini(x + st, hn - 1)], 2.0 * cs, hm[zu + x] - hm[zd + x]).normalized()
-	var fine := _sg_fine(nn, w, key) if step <= 2 else PackedByteArray()
+	var cube := _sg_cube
+	var fine := _sg_fine(nn, w, key) if step <= 2 and cube <= 0.0 else PackedByteArray()
+	var vox := _sg_vox_cells(key, n, st) if cube > 0.0 else PackedByteArray()
+	if not vox.is_empty():
+		fine.resize(n * n)
+		for j in n:
+			for i in n:
+				fine[j * n + i] = vox[(j + 1) * (n + 2) + i + 1]
 	# диагональ каждой клетки — вдоль меньшего перепада: края обрывов без зубцов
 	for j in n:
 		for i in n:
 			if not fine.is_empty() and fine[j * n + i] == 1:
-				continue   # скала: её клетки мельче, они ниже
+				continue   # скала: её клетки мельче или из кубиков, они ниже
 			var a := j * w + i
 			var b := a + 1
 			var c := a + w
@@ -575,10 +608,16 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 				2: p0 = i * w; p1 = (i + 1) * w
 				_: p0 = (i + 1) * w + n; p1 = i * w + n
 			var q := vv.size()
+			if not vox.is_empty():
+				# рядом стена из кубиков: у соседа другой подробности она стоит чуть иначе, юбка длиннее
+				var y := maxf(vv[p0].y, vv[p1].y)
+				drop.y = maxf(0.4 + cs, y - _sg_low(vv[p0], cs) + 0.3)
 			vv.append_array([vv[p0], vv[p1], vv[p1] - drop, vv[p0] - drop])
 			nn.append_array([nn[p0], nn[p1], nn[p1], nn[p0]])
 			ii.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
-	if not fine.is_empty():
+	if not vox.is_empty():
+		_sg_vox_add(sb, vv, nn, ii, vox, n, ox, oz, cs, step, cuts)
+	elif not fine.is_empty():
 		_sg_fine_add(sb, vv, nn, ii, fine, w, gx, gz, step)
 	sb.vv = vv
 	sb.nn = nn
@@ -715,6 +754,244 @@ func _sg_fine_add(sb: RefCounted, vv: PackedVector3Array, nn: PackedVector3Array
 					ii.append_array([p, p + 1, p + nx + 2, p, p + nx + 2, p + nx + 1])
 	sb.uv = uv
 	sb.uv2 = uv2
+
+# ───── СКАЛЫ ИЗ КУБИКОВ ─────
+# Галочка rock_voxels: крутые клетки рисуются столбиками из кубиков, как земля до гладкой (07f, _surf_chunk_data), а пологая земля
+# и трава вокруг остаются гладкими. Щелей на границе нет: бок столбика доходит ровно до края гладкой клетки.
+# В сетке: uv.y = 2 — это кубики, uv2.x — камень ли верх столбика, uv2.y — сколько метров до его верха.
+
+var _sg_cube := 0.0                       # сторона кубика, м (0 — скалы гладкие). Читают потоки
+var _sg_sandy_bi := PackedByteArray()     # биом → песок ли его земля: песок держится и на склонах покруче
+
+# кубик укладывается в клетку карты высот (0.5 м) целое число раз
+func _sg_cube_want() -> float:
+	if not sg_def.rock_voxels:
+		return 0.0
+	return HM_RES / float(maxi(1, int(round(HM_RES / (sg_def.rock_voxel_size if sg_def.rock_voxel_size > 0.0 else _lk_vs)))))
+
+# галочка или размер кубика поменялись на ходу: вся земля заново, ближняя первой
+func _sg_revox() -> void:
+	_surf_wait_all()   # фоновые куски читают _sg_cube
+	_sg_cube = _sg_cube_want()
+	_sg_caves()
+	var pc := _cell_of(player.global_position)
+	_surf_redo.clear()
+	_big_redo()
+	for k: Vector2i in surf_lod.keys():
+		_surf_redo.append(k)
+	_surf_redo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - pc).length_squared() < (b - pc).length_squared())
+	_gfx_again = true
+
+# самое низкое место вокруг точки
+func _sg_low(p: Vector3, r: float) -> float:
+	var out := p.y
+	for q: Vector2i in SG_AROUND:
+		out = minf(out, _surf_raw(p.x + (float(q.x) * 4.0 + 2.0) * r, p.z + (float(q.y) * 4.0 + 2.0) * r))
+	return out
+
+# клетки куска и полоса в одну клетку вокруг: 1 — стена из кубиков. Считается по карте высот, поэтому соседние куски согласны
+func _sg_vox_cells(key: Vector2i, n: int, st: int) -> PackedByteArray:
+	var hn := surf_hn
+	var hm := surf_hm
+	var k := int(round(CELL / HM_RES))
+	var x0 := key.x * k - st
+	var z0 := key.y * k - st
+	var edge := cos(deg_to_rad(sg_def.rock_angle)) + 0.04
+	var m := n + 2
+	var out := PackedByteArray()
+	out.resize(m * m)
+	var any := false
+	# n.y < edge, без корня: наклон в квадрате больше tan²
+	var lim := 4.0 * HM_RES * HM_RES * float(st * st)
+	var t0 := lim * (1.0 / (edge * edge) - 1.0)
+	var t1 := lim * (1.0 / ((edge - 0.14) * (edge - 0.14)) - 1.0)
+	for j in m + 1:
+		var z := clampi(z0 + j * st, 0, hn - 1)
+		var zr := z * hn
+		var zu := maxi(z - st, 0) * hn
+		var zd := mini(z + st, hn - 1) * hn
+		for i in m + 1:
+			var x := clampi(x0 + i * st, 0, hn - 1)
+			var a := hm[zr + maxi(x - st, 0)] - hm[zr + mini(x + st, hn - 1)]
+			var b := hm[zu + x] - hm[zd + x]
+			var s := a * a + b * b
+			if s <= t0:
+				continue
+			if s <= t1:
+				var bi := surf_bmap[mini(z / k, MAP_H - 1) * MAP_W + mini(x / k, MAP_W - 1)]
+				if bi < _sg_sandy_bi.size() and _sg_sandy_bi[bi] == 1:
+					continue
+			any = true
+			if i > 0 and j > 0:
+				out[(j - 1) * m + i - 1] = 1
+			if i < m and j > 0:
+				out[(j - 1) * m + i] = 1
+			if i > 0 and j < m:
+				out[j * m + i - 1] = 1
+			if i < m and j < m:
+				out[j * m + i] = 1
+	return out if any else PackedByteArray()
+
+func _sg_vox_add(sb: RefCounted, vv: PackedVector3Array, nn: PackedVector3Array, ii: PackedInt32Array, vox: PackedByteArray, n: int, ox: float, oz: float, cs: float, step: int, cuts: Array[Rect2]) -> void:
+	var cube := _sg_cube
+	var sn := maxi(1, int(round(cs / (cube * float(step) + 0.05))))   # столбиков в стороне клетки: вдали они толще
+	var c := cs / float(sn)
+	var w := n * sn + 2
+	var m := n + 2
+	# высоты столбиков и полосы вокруг; INF — там гладкая земля
+	var hh := PackedFloat32Array()
+	hh.resize(w * w)
+	hh.fill(INF)
+	var top := PackedFloat32Array()   # камень ли верх
+	top.resize(m * m)
+	var edge := cos(deg_to_rad(sg_def.rock_angle))
+	var bumps := _surf_rel > 0 and _surf_rn != null
+	for j in m:
+		for i in m:
+			if vox[j * m + i] == 0:
+				continue
+			var x := ox + float(i - 1) * cs
+			var z := oz + float(j - 1) * cs
+			var a := _surf_raw(x, z)
+			var b := _surf_raw(x + cs, z)
+			var d := _surf_raw(x, z + cs)
+			var e := _surf_raw(x + cs, z + cs)
+			var g := Vector2(b - a + e - d, d - a + e - b) * 0.5 / cs
+			top[j * m + i] = 1.0 - smoothstep(edge - 0.1, edge + 0.02, 1.0 / sqrt(1.0 + g.length_squared()))
+			for v in range(maxi(0, (j - 1) * sn + 1), mini(w, j * sn + 1)):
+				for u in range(maxi(0, (i - 1) * sn + 1), mini(w, i * sn + 1)):
+					var px := ox + (float(u) - 0.5) * c
+					var pz := oz + (float(v) - 0.5) * c
+					var h: float
+					if step <= 2:
+						var fx := (px - x) / cs
+						h = lerpf(lerpf(a, b, fx), lerpf(d, e, fx), (pz - z) / cs)
+					else:
+						h = _surf_raw(px, pz)
+					h = roundf(h / cube) * cube
+					if bumps:
+						h += float(clampi(int(round(_surf_rn.get_noise_2d(px, pz) * 2.2 * float(_surf_rel))), -_surf_rel, _surf_rel)) * cube
+					for r: Rect2 in cuts:
+						if r.has_point(Vector2(px, pz)):
+							h -= _lk_vs
+							break
+					hh[v * w + u] = h
+	var uv := PackedVector2Array()
+	uv.resize(vv.size())
+	var uv2 := uv.duplicate()
+	var gw := n + 1
+	var last := w - 2
+	# бока, что идут подряд вдоль стены и одинаковы, — одной гранью. Для каждой из 4 сторон: последняя грань, её низ, верх и камень
+	var run := PackedInt32Array()
+	run.resize(w * 4)
+	run.fill(-1)
+	var run_y := PackedVector3Array()
+	run_y.resize(w * 4)
+	for v in range(1, w - 1):
+		var j := (v - 1) / sn
+		for u in range(1, w - 1):
+			var h := hh[v * w + u]
+			# где столбиков нет, грань обрывается
+			if h == INF:
+				run[0] = -1
+				run[2] = -1
+				run[u * 4 + 1] = -1
+				run[u * 4 + 3] = -1
+				continue
+			var i := (u - 1) / sn
+			var rock := top[(j + 1) * m + i + 1]
+			var x0 := ox + float(u - 1) * c
+			var z0 := oz + float(v - 1) * c
+			var x1 := x0 + c
+			var z1 := z0 + c
+			# верх; подряд идущие столбики одной высоты — одной гранью
+			if u == 1 or hh[v * w + u - 1] != h or top[(j + 1) * m + (u - 2) / sn + 1 if u > 1 else 0] != rock:
+				var u2 := u + 1
+				while u2 <= last and hh[v * w + u2] == h and top[(j + 1) * m + (u2 - 1) / sn + 1] == rock:
+					u2 += 1
+				var q := vv.size()
+				var xe := ox + float(u2 - 1) * c
+				vv.append_array([Vector3(x0, h, z0), Vector3(xe, h, z0), Vector3(xe, h, z1), Vector3(x0, h, z1)])
+				nn.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+				uv.append_array([Vector2(0, 2), Vector2(0, 2), Vector2(0, 2), Vector2(0, 2)])
+				uv2.append_array([Vector2(rock, 0), Vector2(rock, 0), Vector2(rock, 0), Vector2(rock, 0)])
+				ii.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
+			# бока: a → b — ребро столбика, если смотреть на бок снаружи, слева направо
+			for s in 4:
+				var a: Vector2
+				var b: Vector2
+				var d: Vector2i
+				match s:
+					0:
+						d = Vector2i(0, 1); a = Vector2(x0, z1); b = Vector2(x1, z1)
+					1:
+						d = Vector2i(1, 0); a = Vector2(x1, z1); b = Vector2(x1, z0)
+					2:
+						d = Vector2i(0, -1); a = Vector2(x1, z0); b = Vector2(x0, z0)
+					_:
+						d = Vector2i(-1, 0); a = Vector2(x0, z0); b = Vector2(x0, z1)
+				var nh := hh[(v + d.y) * w + u + d.x]
+				var rim := u + d.x < 1 or u + d.x > last or v + d.y < 1 or v + d.y > last
+				var la := nh
+				var lb := nh
+				if nh == INF:
+					# край гладкой клетки — прямая между её вершинами
+					var p: Vector3
+					var r: Vector3
+					if d.x == 0:
+						var row := (j + (1 if d.y > 0 else 0)) * gw + i
+						p = vv[row]
+						r = vv[row + 1]
+						la = lerpf(p.y, r.y, (a.x - p.x) / cs)
+						lb = lerpf(p.y, r.y, (b.x - p.x) / cs)
+					else:
+						var col := j * gw + i + (1 if d.x > 0 else 0)
+						p = vv[col]
+						r = vv[col + gw]
+						la = lerpf(p.y, r.y, (a.y - p.z) / cs)
+						lb = lerpf(p.y, r.y, (b.y - p.z) / cs)
+					if maxf(la, lb) > h:
+						# гладкая кромка выше столбика: её торец смотрит на столбик
+						var ha := maxf(la, h)
+						var hb := maxf(lb, h)
+						_sg_vox_side(vv, nn, uv, uv2, ii, b, a, h, h, hb, ha, Vector3(-d.x, 0, -d.y), 1.0)
+				if rim:
+					# стык кусков: у соседа другой подробности стена стоит чуть иначе — бок уходит вниз с запасом
+					var low := minf(minf(la, lb), h)
+					low = minf(low, _sg_low(Vector3((a.x + b.x) * 0.5, low, (a.y + b.y) * 0.5), cs)) - 0.3
+					la = low
+					lb = low
+				# вдоль x (s 0 и 2) сосед по ряду, вдоль z (1 и 3) — по столбцу
+				var ri := s if d.x == 0 else u * 4 + s
+				if la == lb and la < h:
+					var same := Vector3(la, h, rock)
+					var q0 := run[ri]
+					if q0 >= 0 and run_y[ri] == same and (d.x != 0 or u > 1):
+						# к нам грань пришла слева: у сторон 0 и 3 растёт край b, у 1 и 2 — край a
+						var e := q0 + (1 if s == 0 or s == 3 else 0)
+						var f := q0 + (2 if s == 0 or s == 3 else 3)
+						var to := b if s == 0 or s == 3 else a
+						vv[e] = Vector3(to.x, vv[e].y, to.y)
+						vv[f] = Vector3(to.x, vv[f].y, to.y)
+						continue
+					run[ri] = vv.size()
+					run_y[ri] = same
+				else:
+					run[ri] = -1
+				if minf(la, lb) < h:
+					_sg_vox_side(vv, nn, uv, uv2, ii, a, b, minf(la, h), minf(lb, h), h, h, Vector3(d.x, 0, d.y), rock)
+	sb.uv = uv
+	sb.uv2 = uv2
+
+# бок: низ и верх у края a и у края b
+func _sg_vox_side(vv: PackedVector3Array, nn: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, ii: PackedInt32Array, a: Vector2, b: Vector2, la: float, lb: float, ha: float, hb: float, n: Vector3, rock: float) -> void:
+	var q := vv.size()
+	# на волос ниже: на стыке граней не просвечивает фон
+	vv.append_array([Vector3(a.x, ha, a.y), Vector3(b.x, hb, b.y), Vector3(b.x, lb - 0.006, b.y), Vector3(a.x, la - 0.006, a.y)])
+	nn.append_array([n, n, n, n])
+	uv.append_array([Vector2(0, 2), Vector2(0, 2), Vector2(0, 2), Vector2(0, 2)])
+	uv2.append_array([Vector2(rock, 0), Vector2(rock, 0), Vector2(rock, hb - lb), Vector2(rock, ha - la)])
+	ii.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
 
 # ───── ТРАВИНКИ ─────
 
