@@ -607,6 +607,10 @@ func _cargo_fear(cd: CargoDef) -> Array[String]:
 		fear.append("мороза")
 	return fear
 
+# кого можно встретить: top — самый высокий уровень земли по дороге
+func _card_foes(top: int) -> String:
+	return "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
+
 # карточка груза: куда, через какие земли, чего боится, сколько заплатят
 func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	var cd := _cargo_def(c)
@@ -627,7 +631,7 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	if _dlv_quiet() and _dlv().card_quiet != "" and _dlv().way_dry and not _dry_way(from, to).is_empty():
 		way += "\n" + _dlv().card_quiet
 	else:
-		way += "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
+		way += _card_foes(top)
 	way += _card_more(from, to) + _card_guards(plan)
 	if not cargo.is_empty() and _dlv().weight > 0.0:
 		way += "\n" + (_dlv().card_with.replace("{kg}", str(int(round(_carry_felt(c))))) if _carry_ok(c) else _dlv().carry_heavy)
@@ -1030,7 +1034,7 @@ func _cargo_deliver() -> void:
 			box.rotation.y = atan2(face.x, face.z)
 		_post_say("bye", "%s · %s" % [d.goal_who, String(c["name"])], words)
 	for g: CourierGiftDef in d.gifts:
-		if g != null and g.after == dlv_n:
+		if g != null and _gift_after(g) == dlv_n:
 			_title("%s\n%s" % [g.title, g.text], 6.0)
 			_log("%s. %s" % [g.title, g.text], Color(0.75, 0.95, 1.0))
 	_umb_gift()
@@ -1049,16 +1053,20 @@ func _dlv_words(_vi: int) -> String:
 
 # ───── ВЕС ─────
 
+# после скольких доставок дарят (первые посылки сдвигают → 12r_first_parcels.gd)
+func _gift_after(g: CourierGiftDef) -> int:
+	return g.after
+
 func _gift(field: String) -> float:
 	var k := 1.0
 	for g: CourierGiftDef in _dlv().gifts:
-		if g != null and dlv_n >= g.after:
+		if g != null and dlv_n >= _gift_after(g):
 			k *= 1.0 - float(g.get(field))
 	return k
 
 # зонтик в подарок: за доставку, а если срок уже прошёл (подарок передвинули в настройках) — при входе в мир
 func _umb_gift() -> void:
-	if not _umb_wait() or not _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.umbrella and dlv_n >= g.after):
+	if not _umb_wait() or not _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.umbrella and dlv_n >= _gift_after(g)):
 		return
 	_umb_given = true
 	if _has_umbrella():   # успел купить
@@ -1086,7 +1094,7 @@ func _hot_way(a: Vector2i, b: Vector2i) -> int:
 	return n
 
 func _gift_dry() -> bool:
-	return _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.dry and dlv_n >= g.after)
+	return _dlv().gifts.any(func(g: CourierGiftDef) -> bool: return g != null and g.dry and dlv_n >= _gift_after(g))
 
 # сколько груз весит для героя, кг (0 — ничего не несёт или груз везёт машина)
 func _cargo_weight() -> float:
@@ -1468,12 +1476,16 @@ func _legs_count() -> void:
 				hard = h
 			was = q
 
+# куда ведёт пешая дорога: к адресату, а если он на скале — к её подножию → 12r_first_parcels.gd
+func _dlv_foot(c: Dictionary) -> Vector2i:
+	return _dlv_cell(c)
+
 # нести есть что, своих точек на карте нет — показываем пешую дорогу. Свернул с неё — ищем новую, но не чаще раза в 4 с
 func _way_follow(pc: Vector2i) -> bool:
 	if not _dlv_calls(cargo) or not surface or not _dlv().way_dry:
 		_way_drop()
 		return false
-	var to := _dlv_cell(cargo)
+	var to := _dlv_foot(cargo)
 	var off := INF
 	if _way_to == to:
 		for i in _way_now.size():
