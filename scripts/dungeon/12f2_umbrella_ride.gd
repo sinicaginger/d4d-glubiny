@@ -237,7 +237,7 @@ func _ur_draw(delta: float) -> void:
 	if boat:
 		_ur_rps = lerpf(_ur_rps, d.boat_spin * (0.12 + 0.88 * absf(car.gas)) * (-1.0 if car.gas < 0.0 else 1.0), 1.0 - exp(-delta * 4.0))
 		_ur_spin = wrapf(_ur_spin + _ur_rps * TAU * delta, -PI, PI)
-		var stern := Vector3(0, 0.92, 1.72) if car.cnt == 4 else Vector3(0, 0.88, 0.98) * (car_look as MotoLook)._k()
+		var stern := car_look.stern()
 		# ось — назад и вниз, в воду; руль поворачивает и мотор
 		var b := Basis(Vector3.UP, -car.turn * 0.35) * Basis(Vector3.RIGHT, PI * 0.5 + 0.42) * Basis(Vector3.UP, _ur_spin)
 		_ur_node.global_transform = xf * Transform3D(b, stern)
@@ -294,7 +294,7 @@ func _ur_spray(on: bool) -> void:
 	_ur_drops.emitting = on
 	if on:
 		var xf := car_look.global_transform
-		var at := xf * Vector3(0, 0, 2.5 if car.cnt == 4 else 1.7)
+		var at := xf * Vector3(0, 0, car_look.stern().z + 0.75)
 		at.y = _car_water(car.global_position) + 0.05
 		_ur_drops.global_position = at
 		var back := xf.basis.z * (1.0 if car.gas > 0.0 else -1.0)

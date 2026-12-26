@@ -94,6 +94,12 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Полный экран"
 
+[node name="Videos" type="Button" parent="Margin/Panel/VBox/Scroll/Pad/List"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Папка с видео"
+
 [node name="Line1" type="HSeparator" parent="Margin/Panel/VBox/Scroll/Pad/List"]
 layout_mode = 2
 

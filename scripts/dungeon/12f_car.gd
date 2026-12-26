@@ -5,12 +5,13 @@ extends "res://scripts/dungeon/12f_goals.gd"
 # За рулём riding тоже true («не пешком»): уворот, лазание, умения и так далее выключаются там же, где на птице.
 
 const VEH_FILES := ["res://config/car.tres", "res://config/moto.tres"]
+const CAR_BIG := "res://config/car_big.tres"   # машина с большими колёсами: ездит вместо car.tres, если включена в transport.tres
 const VEH_NAMES := ["Машина", "Мотоцикл"]
 # Поля одной машины. Всё в этом файле работает с «нынешней»: car, car_look, _car_… — это она. Остальные лежат в _veh,
 # и _veh_pick(i) меняет их местами. Пока едешь, нынешняя — та, за рулём которой сидишь, иначе — последняя
 const VEH_KEEP: Array[String] = ["car", "car_look", "_car_at", "_car_known", "_car_it", "_car_d", "_car_md", "_car_good", "_car_good_t",
 	"_car_stuck", "_car_stuck_at", "_car_sunk", "_car_ghost_n", "_car_tip_t", "_car_lie_t", "_car_fix_t", "_car_fix_at", "_car_fix_n", "_car_trail",
-	"_car_held", "_car_v", "_car_lamps", "_car_lamps_own", "_car_snd", "_car_skid", "_car_dust", "_car_gas"]
+	"_car_held", "_car_src", "_car_hot_t", "_car_v", "_car_lamps", "_car_lamps_own", "_car_snd", "_car_skid", "_car_dust", "_car_gas"]
 var _veh: Array = [{}, {}]
 var _veh_i := 0
 var _veh_drv := -1                # на какой едем
@@ -22,6 +23,7 @@ var _car_known := false
 var _car_it: Dictionary = {}
 var _car_d: CarDef
 var _car_md := ""
+var _car_src := ""                # из какого файла настройки: машин две, выбирает transport.tres → car_big
 var _car_hot_t := 0.0
 var _car_good := Transform3D()    # последнее место, где она уверенно ехала: сюда её вытаскивает
 var _car_good_t := 0.0
@@ -53,9 +55,23 @@ var _car_gas := 1.0               # бензин: 0 — пусто, 1 — пол
 
 func _car_def() -> CarDef:
 	if _car_d == null:
-		var f: String = VEH_FILES[_veh_i]
+		var f := _veh_file(_veh_i)
+		_car_src = f
 		_car_d = load(f) as CarDef if ResourceLoader.exists(f) else (CarDef.new() if _veh_i == 0 else MotoDef.new())
 	return _car_d
+
+func _car_big() -> bool:
+	return (load("res://config/transport.tres") as TransportDef).car_big
+
+func _veh_file(i: int) -> String:
+	return CAR_BIG if i == 0 and _car_big() else VEH_FILES[i]
+
+# галочка «есть в мире» у обеих машин общая
+func _veh_on(i: int) -> bool:
+	return (load(VEH_FILES[i]) as CarDef).enabled
+
+func _veh_look(d: CarDef) -> CarLook:
+	return MotoLook.new() if d is MotoDef else (BigLook.new() if d is BigCarDef else CarLook.new())
 
 func _veh_pick(i: int) -> void:
 	if i == _veh_i:
@@ -74,6 +90,8 @@ func _veh_pick(i: int) -> void:
 		_car_it = {}
 		_car_d = null
 		_car_md = ""
+		_car_src = ""
+		_car_hot_t = 0.0
 		_car_trail = []
 		_car_snd = null
 		_car_skid = null
@@ -120,7 +138,7 @@ func _car_spawn() -> void:
 	_car_snd = null
 	_car_skid = null
 	_car_it = {}
-	if not _car_def().enabled or Game.nature_only() or try_biome != null:
+	if not _veh_on(_veh_i) or Game.nature_only() or try_biome != null:
 		return
 	if not _car_known:
 		_car_at = _car_place_near(start_cell)
@@ -142,7 +160,7 @@ func _car_spawn() -> void:
 func _car_dress() -> void:
 	if car_look != null:
 		car_look.queue_free()
-	car_look = MotoLook.new() if _car_def() is MotoDef else CarLook.new()
+	car_look = _veh_look(_car_def())
 	car_look.top_level = true
 	car.add_child(car_look)
 	car_look.build(_car_def(), _car_real())
@@ -461,7 +479,7 @@ func _car_use(it: Dictionary) -> void:
 func _car_reach(it: Dictionary) -> float:
 	var was := _veh_i
 	_car_pick(it)
-	var r := 4.0 if _car_flipped() else 1.2
+	var r := 4.0 if _car_flipped() else maxf(1.2, car.half.x + 0.3)
 	_veh_pick(was)
 	return r
 
@@ -525,7 +543,7 @@ func _car_ring(c: Vector3, yaw: float, r0: float, r1: float, soft: float) -> Arr
 		for i in n:
 			var a := yaw + TAU * float(i) / float(n)
 			var got := _car_try(c + Vector3(sin(a), 0, cos(a)) * r, yaw, soft)
-			if not got.is_empty() and (car.cnt == 4 or absf((got[0] as Transform3D).origin.y - c.y) < 1.8):   # мотоцикл сам встаёт на ходу: не закидывать его на скалу
+			if not got.is_empty() and ((car.cnt == 4 and not _car_def() is BigCarDef) or absf((got[0] as Transform3D).origin.y - c.y) < 1.8):   # мотоцикл сам встаёт на ходу: не закидывать его на скалу
 				return got
 		r += 1.0 if r < 12.0 else 2.0
 	return []
@@ -546,14 +564,15 @@ func _car_fits(xf: Transform3D, soft: float) -> bool:
 	if xf.basis.y.y < 0.88 * lerpf(1.0, soft, 0.6):
 		return false
 	# земля под колёсами и под днищем — почти плоскость
-	for x: float in [-0.75, 0.0, 0.75]:
+	var big := maxf(1.0, car.half.x / 0.95)   # во сколько раз шире внедорожника
+	for x: float in [-0.75 * big, 0.0, 0.75 * big]:
 		for z: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
 			var p := xf * Vector3(x, 0, z)
 			var over := _ground_y(p.x, p.z, p.y) - p.y
-			if over > 0.22 or (over < -0.45 and x != 0.0) or _car_water(p) > p.y + 0.3:
+			if over > 0.22 * big or (over < (-0.45 if big <= 1.0 else -0.3) and x != 0.0) or _car_water(p) > p.y + 0.3:
 				return false
 	# обочина не обрывается
-	for q: Vector3 in [Vector3(-1.9, 0, 0), Vector3(1.9, 0, 0), Vector3(0, 0, -2.8), Vector3(0, 0, 2.8)]:
+	for q: Vector3 in [Vector3(-1.9 * big, 0, 0), Vector3(1.9 * big, 0, 0), Vector3(0, 0, -2.8), Vector3(0, 0, 2.8)]:
 		var p := xf * q
 		if _ground_y(p.x, p.z, p.y) < p.y - 1.4 / soft:
 			return false
@@ -568,7 +587,7 @@ func _car_fits(xf: Transform3D, soft: float) -> bool:
 		h0 = h
 	var sp := player.get_world_3d().direct_space_state
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.9, 1.35, 3.8)
+	box.size = Vector3(1.9 * big, 1.35, 3.8)
 	var sh := PhysicsShapeQueryParameters3D.new()
 	sh.shape = box
 	sh.transform = xf * Transform3D(Basis(), Vector3(0, 1.2, 0))
@@ -645,9 +664,10 @@ func _car_drive(delta: float) -> void:
 	elif absf(car.gas) > 0.5 and not car.empty:   # без бензина F не поможет
 		_car_stuck += delta
 	# мотоцикл упал или упёрся, а газ нажат — поднимает его сама и едет дальше, без F
-	if car.cnt == 2:
+	var lifts := d is BigCarDef and (d as BigCarDef).self_lift
+	if car.cnt == 2 or lifts:
 		_car_lie_t = _car_lie_t + delta if absf(car.gas) > 0.5 and _car_flipped() else 0.0
-		if _car_lie_t > 0.7 or _car_stuck > 2.5:
+		if _car_lie_t > 0.7 or (_car_stuck > 2.5 and not lifts):
 			_car_fix()
 	# вода глубже брода: мотор глохнет, через пару секунд вытягивает на берег
 	car.dead = car.wet > d.ford and car.sail != CarBody.BOAT   # с зонтиком-мотором плывёт (12f2_umbrella_ride.gd)
@@ -699,7 +719,7 @@ func _car_ram(d: CarDef) -> void:
 		if not is_instance_valid(en) or not en.visible or float(e["hp"]) <= 0.0 or _t < float(e.get("ram_t", 0.0)):
 			continue
 		var q := inv_xf * en.global_position
-		if absf(q.x) > 1.25 or absf(q.z) > 2.3 or q.y > 1.8 or q.y < -1.6:
+		if absf(q.x) > maxf(1.25, car.half.x + 0.2) or absf(q.z) > maxf(2.3, car.half.y + 0.2) or q.y > 1.8 or q.y < -1.6:
 			continue
 		e["ram_t"] = _t + 0.7
 		var dir := Vector3(v.x, 0, v.z).normalized()
@@ -861,22 +881,33 @@ func _car_hot(delta: float) -> void:
 	_car_hot_t = 0.0
 	if car_look.real != _car_real():
 		_car_dress()
-	if not OS.has_feature("editor") or not FileAccess.file_exists(VEH_FILES[_veh_i]):
+	var file := _veh_file(_veh_i)
+	if _car_src != file:   # выбрали другую машину
+		_car_d = null
+		_car_md = ""
+		_car_new_def(_car_def())
+		if car.global_basis.y.y > 0.5:
+			car.place(car.global_transform.translated(Vector3(0, 0.35, 0)))
 		return
-	var md := FileAccess.get_md5(VEH_FILES[_veh_i])
+	if not OS.has_feature("editor") or not FileAccess.file_exists(file):
+		return
+	var md := FileAccess.get_md5(file)
 	if _car_md == "":
 		_car_md = md
 	elif md != _car_md:
 		_car_md = md
-		var nd := Game.reread(VEH_FILES[_veh_i]) as CarDef
+		var nd := Game.reread(file) as CarDef
 		if nd != null:
-			_car_d = nd
-			car.setup(nd)
-			if _car_snd != null and is_instance_valid(_car_snd):
-				_car_snd.stop()
-				_car_snd.stream = nd.engine_sound if nd.engine_sound != null else _car_engine_wav(car.cnt)
-			_car_dress()
+			_car_new_def(nd)
 			_log("%s: новые настройки" % VEH_NAMES[_veh_i], Color(0.7, 0.9, 1.0))
+
+func _car_new_def(nd: CarDef) -> void:
+	_car_d = nd
+	car.setup(nd)
+	if _car_snd != null and is_instance_valid(_car_snd):
+		_car_snd.stop()
+		_car_snd.stream = nd.engine_sound if nd.engine_sound != null else _car_engine_wav(car.cnt)
+	_car_dress()
 
 # ───── ЗВУК, СОБРАННЫЙ КОДОМ ─────
 
