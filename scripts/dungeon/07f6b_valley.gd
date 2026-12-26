@@ -74,13 +74,16 @@ func _crater_rim(dir: Vector2) -> Vector2i:
 				best = c
 	return best
 
-# где на склоне стоит замок: чуть в стороне от деревни и выше неё. INF — в этом мире кратера нет или он мал
+# по какую сторону от деревни стоит замок; мельница — по другую
+func _valley_side() -> float:
+	return 1.0 if absi(hash([int(surf_loc.get("seed", 1)), "замок"])) % 2 == 0 else -1.0
+
+# где на склоне стоит замок: в стороне от деревни и выше неё. INF — в этом мире кратера нет или он мал
 func _valley_keep() -> Vector2:
 	if valley.z < 0.7 or not _wdef().crater_now:
 		return Vector2.INF
 	var c := Vector2(valley.x, valley.y)
-	var side := 1.0 if absi(hash([int(surf_loc.get("seed", 1)), "замок"])) % 2 == 0 else -1.0
-	return (c + (Vector2(village_cell) - c).normalized().rotated(0.36 * side) * 268.0 * valley.z / CELL).round()
+	return (c + (Vector2(village_cell) - c).normalized().rotated(0.5 * _valley_side()) * 245.0 * valley.z / CELL).round()
 
 # своя высота земли в d (м, для мира в 2 км) от середины; swell — крупные складки, −1..1; k — какая сторона, −1..1: гребень не ровный, как край миски
 static func _valley_lift(up: float, d: float, swell: float, k: float) -> float:
@@ -106,12 +109,12 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var up := wd.start_view_high * s / wd.start_view_wide
 	var vm := (Vector2(village_cell) - c) * CELL
 	# деревня стоит на ровной площадке на склоне
-	valley_home = y0 + _valley_lift(up, vm.length() / s, swell.get_noise_2d(vm.x, vm.y), 0.0)
-	var pads: Array = [[vm, float(wd.village_radius) * CELL + 8.0, valley_home, 2.0, 5.0]]
+	valley_home = y0 + _valley_lift(up, vm.length() / s, swell.get_noise_2d(vm.x, vm.y) * 0.2, 0.0)
+	var pads: Array = [[vm, float(wd.village_radius) * CELL + 8.0, valley_home, 2.0, 9.0]]
 	var kp := _valley_keep()
 	if kp != Vector2.INF:   # и замок на склоне, чтобы его сразу было видно
 		var km := (kp - c) * CELL
-		pads.push_front([km, 40.0, y0 + _valley_lift(up, km.length() / s, swell.get_noise_2d(km.x, km.y), 0.0), 1.4, 4.6])
+		pads.push_front([km, 40.0, y0 + _valley_lift(up, km.length() / s, swell.get_noise_2d(km.x, km.y) * 0.2, 0.0), 1.4, 4.2])
 	var far := VAL_BACK.y * s / CELL
 	for y in range(maxi(0, int(c.y - far)), mini(MAP_H, int(c.y + far) + 1)):
 		if y % 32 == 0:
@@ -126,7 +129,10 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 			# гребни пониже там, где деревня: за ней видно дальше
 			var side := turn.get_noise_2dv(p.normalized() * 130.0) * 1.6
 			side = lerpf(side, 0.0, smoothstep(90.0, 30.0, p.distance_to(vm)))
-			var lift := _valley_lift(up, d, swell.get_noise_2d(p.x, p.y), clampf(side, -1.0, 1.0))
+			var fold := 1.0      # у деревни и замка склон без складок: иначе вместе с их площадками он круче травы и становится камнем
+			for q: Array in pads:
+				fold = minf(fold, lerpf(0.2, 1.0, smoothstep(90.0, 190.0, p.distance_to(q[0]))))
+			var lift := _valley_lift(up, d, swell.get_noise_2d(p.x, p.y) * fold, clampf(side, -1.0, 1.0))
 			var own := (1.0 - smoothstep(VAL_OPEN.x, VAL_OPEN.y, d)) * land
 			var y1 := y0 + lift + roll.get_noise_2d(p.x, p.y) * 0.7
 			for q: Array in pads:   # ровная площадка врезана в склон и сходится с ним не круче самого склона

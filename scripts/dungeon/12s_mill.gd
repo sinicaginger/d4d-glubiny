@@ -73,7 +73,7 @@ func _mill_pick(c: Vector2i) -> void:
 				for i in 7:
 					var q := rye + out.orthogonal() * (float(i) - 3.0) * 6.0 + out * (float(j) - 2.0) * 5.0
 					free += int(_rye_fits(_cell_of(Vector3(q.x, 0, q.y)))) - 2 * int(q.distance_to(Geometry2D.get_closest_point_to_segment(q, hero, home)) < 7.0)
-			var s := float(free) / 35.0 * 3.0 - absf(absf(ang) - 0.62) * 1.6 + float(_mill_fits(sheep, 6.0, 2.0)) - absf(far - 1.0)
+			var s := float(free) / 35.0 * 3.0 - absf(absf(ang) - 0.62) * 1.6 + float(_mill_fits(sheep, 6.0, 2.0)) - absf(far - 1.0) - (0.8 if valley.z > 0.0 and signf(ang) == _valley_side() else 0.0)
 			if s > bs:
 				bs = s
 				var face := (hero - m).normalized()
