@@ -256,6 +256,9 @@ extends Resource
 @export var shield_hand_offset := Vector3(0.0, 0.0, 0.1)            ## в руке — от кисти левой руки
 @export var shield_hand_rot := Vector3(0.0, 0.0, 0.0)               ## поворот в руке, градусы
 @export var shield_in_hand := false                                ## всегда в руке (выкл — в руке только в блоке)
+@export var shield_crouch := true                                  ## поднял щит — герой в полуприседе, как на Ctrl (глубина, наклон и время — в группе «Красться»)
+@export var shield_arm := true                                     ## рука со щитом поднята перед собой (выкл — опущена вдоль тела)
+@export var shield_arm_pos := Vector3(-0.1, -0.12, 0.34)            ## где кисть со щитом — от левого плеча, м: x наружу (− к середине груди), y вверх, z вперёд
 
 @export_subgroup("Вещи в руке")
 ## не оружие (склянки, верёвка, бомбы…) — всегда в руке, на спину не вешается

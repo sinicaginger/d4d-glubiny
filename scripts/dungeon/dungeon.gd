@@ -645,7 +645,13 @@ func _sneak_tick(delta: float) -> void:
 	if CFG.sneak_on:
 		want = _sneak_tog if CFG.sneak_toggle else Input.is_physical_key_pressed(_key_code(CFG.key_sneak) as Key)
 	sneaking = want and not driving and not riding and not swimming and not climbing and not wall_on and not rope_on and not sitting and player.is_on_floor()
-	sneak_k = move_toward(sneak_k, 1.0 if sneaking else 0.0, delta / maxf(0.02, CFG.sneak_time))
+	var step := delta / maxf(0.02, CFG.sneak_time)
+	sneak_k = move_toward(sneak_k, 1.0 if sneaking else 0.0, step)
+	# щит поднят: та же поза, что на Ctrl, но это не «красться» — скорость, шум и заметность не меняются
+	var guard := blocking and not surfing and not _umbrella_open()
+	var low := guard and CFG.shield_crouch and not riding and not swimming and not climbing and not wall_on and not rope_on and not sitting and player.is_on_floor()
+	guard_k = move_toward(guard_k, 1.0 if guard and CFG.shield_arm else 0.0, step)
+	guard_low_k = move_toward(guard_low_k, 1.0 if low else 0.0, step)
 
 # на Маке левая кнопка вместе с Ctrl приходит как правая: крадёшься с Ctrl — она всё равно бьёт (щит — на F)
 func _mac_ctrl() -> bool:
@@ -1569,7 +1575,9 @@ func _tp_update(delta: float) -> void:
 		var rider := _mount_rider()
 		model.set("sitting", sitting or driving or not rider.is_empty())
 		model.set("ride", (car_look as MotoLook).rider() if driving and car_look is MotoLook else rider)
-		model.set("sneak", sneak_k)
+		model.set("sneak", maxf(sneak_k, guard_low_k))
+		model.set("guard", guard_k)
+		model.set("guard_pos", CFG.shield_arm_pos)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
 		if scr == "create":
