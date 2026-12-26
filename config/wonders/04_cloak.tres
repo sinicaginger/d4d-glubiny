@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WonderCloak" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/wonders/wonder_cloak.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Облачный плащ"
+icon = "wonder_cloak"
+story = "Зацепился за вершину и ждал, пока кто-нибудь поднимется."
+does = "Ещё один прыжок, прямо от воздуха."
+rumor = "{side}, {far}, стоит гора. На самой макушке что-то белеет, и это не снег."
+place = 1
+color = Color(0.92, 0.96, 1, 1)
