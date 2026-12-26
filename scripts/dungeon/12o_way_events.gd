@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12n_riddles.gd"
+extends "res://scripts/dungeon/12n7_rhythm.gd"
 # НЕОЖИДАННОЕ В ДОРОГЕ: пройдено достаточно метров — впереди по ходу что-то случается. Правила — config/way_events.tres (WayEventsDef),
 # что бывает — config/way_events/*.tres (WayEventDef). Одновременно живёт одно событие (way_ev), в сохранение ничего не пишется.
 # Новый вид: строка в WayEventDef.kind, ветка в _wev_start и в _wev_live; закончить — _wev_end(получилось ли).
@@ -145,6 +145,12 @@ func _wev_spot(lo: float, hi: float, wide := 0.7) -> Vector3:
 			spare = p
 	return spare
 
+# место для начала события. С колёс оно дальше и ближе к направлению езды: иначе за полсотни метров вбок его не заметить
+func _wev_first(d: WayEventDef) -> Vector3:
+	var w := _wev_def()
+	var k := _rhy_early() if d.kind != 7 else 1.0   # стайка пробежит раньше, чем к ней подъедешь
+	return _wev_spot(w.ahead.x * k, w.ahead.y * k, 0.7 / k)
+
 # ───── НАЧАЛО И КОНЕЦ ─────
 
 # «Показать рядом» в пульте: начать это событие сейчас. Возвращает, почему не вышло ("" — началось)
@@ -161,8 +167,7 @@ func _wev_show(path: String) -> String:
 	return "Поблизости нет неизвестных находок, вести некуда." if d.kind == 2 else "Впереди нет ровного места. Отойди и повернись к простору."
 
 func _wev_start(d: WayEventDef) -> bool:
-	var w := _wev_def()
-	var p := _wev_spot(w.ahead.x, w.ahead.y) if d.kind != 4 else player.global_position
+	var p := _wev_first(d) if d.kind != 4 else player.global_position
 	if d.kind == 2:
 		p = _wev_spot(9.0, 16.0)
 	if p == Vector3.INF:
@@ -196,7 +201,7 @@ func _wev_live(ev: Dictionary, delta: float, pp: Vector3) -> void:
 	var d: WayEventDef = ev["def"]
 	ev["t"] = float(ev["t"]) + delta
 	var dist := Vector2(pp.x - (ev["pos"] as Vector3).x, pp.z - (ev["pos"] as Vector3).z).length()
-	if dist > _wev_def().lose * (_wev_def().wheels_ahead if _wev_wheels() else 1.0) and d.kind != 4:
+	if dist > _wev_def().lose * (_wev_def().wheels_ahead if _wev_wheels() else 1.0) * _rhy_early() and d.kind != 4:
 		_wev_end(false, true)
 		return
 	match d.kind:
