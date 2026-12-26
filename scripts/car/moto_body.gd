@@ -148,6 +148,10 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_slope = lerp_angle(_slope, way, 1.0 - exp(-dt * (4.0 if air else 22.0)))
 	_pitch += clampf((way - _pitch) * (1.0 - exp(-dt * (4.0 if air else 13.0))), -5.0 * dt, 5.0 * dt)
 
+	if sail != 0 and sail_def != null:
+		_sail(st, hubs, vel, fh, g, dt)
+		return
+
 	# ── скорость ──
 	var tn := fh * cos(_slope) + Vector3.UP * sin(_slope)
 	var up := Vector3.UP * cos(_slope) - fh * sin(_slope)
@@ -249,7 +253,33 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_lean = lerpf(_lean, tilt * cos(_pitch), 1.0 - exp(-dt * 9.0))
 	steer = lerpf(steer, turn * deg_to_rad(lerpf(d.steer_angle, d.steer_fast, sqrt(fast))), 1.0 - exp(-dt * 14.0))
 
-	# ── ставим ──
+	_set_pose(st, vel, dt)
+	_look(st, hubs, air, vy, dt, top)
+
+# под зонтиком или на воде: скорость и поворот считает общий код (car_body.gd)
+func _sail(st: PhysicsDirectBodyState3D, hubs: Array[float], vel: Vector3, fh: Vector3, g: float, dt: float) -> void:
+	vel = _sail_vel(vel, fh, g, dt)
+	# земля под колёсами держит, как на ходу
+	var y := st.transform.origin.y
+	if on_ground > 0 and hubs[0] > -INF and hubs[1] > -INF:
+		vel.y = maxf(vel.y, clampf(((hubs[0] + hubs[1]) * 0.5 - def.wheel_radius - y) * 10.0, -3.0, 4.0))
+	speed = vel.dot(fh)
+	_rate = lerpf(_rate, _sail_turn(speed), 1.0 - exp(-dt * 4.0))
+	_yaw = wrapf(_yaw - _rate * dt, -PI, PI)
+	var nose := _slope
+	if sail == GLIDE:
+		nose = -0.06
+	elif on_ground == 0:
+		nose = 0.07 * clampf(speed / 6.0, 0.0, 1.0)   # на ходу нос чуть приподнят
+	_slope = nose
+	_pitch = lerpf(_pitch, nose, 1.0 - exp(-dt * 4.0))
+	_dip = lerpf(_dip, 0.0, 1.0 - exp(-dt * 6.0))
+	_lean = lerpf(_lean, clampf(_rate * 0.22, -0.4, 0.4), 1.0 - exp(-dt * 5.0))
+	steer = lerpf(steer, turn * deg_to_rad(def.steer_angle), 1.0 - exp(-dt * 10.0))
+	_set_pose(st, vel, dt)
+	_look(st, hubs, false, 0.0, dt, sail_def.boat_speed if sail == BOAT else def.speed_max / 3.6)
+
+func _set_pose(st: PhysicsDirectBodyState3D, vel: Vector3, dt: float) -> void:
 	var to := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch + maxf(_dip, -0.2)) * Basis(Vector3.BACK, -_lean)
 	var turn_q := (to * st.transform.basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if turn_q.w < 0.0:
@@ -258,8 +288,6 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	st.angular_velocity = turn_q.get_axis() * minf(ang / dt, 12.0) if ang > 0.0001 else Vector3.ZERO
 	st.linear_velocity = vel
 	_v_set = vel
-
-	_look(st, hubs, air, vy, dt, top)
 
 # лежит на боку: катится и останавливается сам
 func _lie(st: PhysicsDirectBodyState3D, vel: Vector3, grav: Vector3, dt: float) -> void:

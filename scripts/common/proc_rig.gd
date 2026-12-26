@@ -603,6 +603,8 @@ func _pose_sit(k: float) -> void:
 			var fg := _gp(fa)
 			fg.basis = Basis(Vector3.RIGHT, -ab * sgn * k) * fg.basis
 			_set_g(fa, fg)
+			if sd == "r" and hold_k > 0.0:   # за рулём держит зонтик
+				_reach_arm(arm, fa, skel.get_bone_global_rest(arm), skel.get_bone_global_rest(fa), inv * hold_at)
 
 # верхом на мотоцикле: таз на сиденье, ступни на подножках, кисти на руле
 func _pose_ride() -> void:
@@ -637,7 +639,8 @@ func _pose_ride() -> void:
 		var rf := skel.get_bone_global_rest(fa)
 		var at := inv * ((ride["hands"][0] as Vector3))
 		var bt := inv * ((ride["hands"][1] as Vector3))
-		_reach_arm(arm, fa, ra, rf, at if (at.x > bt.x) == (ra.origin.x > 0.0) else bt)
+		var bar := at if (at.x > bt.x) == (ra.origin.x > 0.0) else bt
+		_reach_arm(arm, fa, ra, rf, bar.lerp(inv * hold_at, hold_k) if sd == "r" else bar)
 
 # рука дотягивается кистью до точки; кости кисти в скелете нет, её место — продолжение предплечья
 func _reach_arm(arm: int, fa: int, ra: Transform3D, rf: Transform3D, target: Vector3) -> void:
