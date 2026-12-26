@@ -3504,6 +3504,7 @@ func _surf_hot(delta: float, force := false) -> void:
 			_cloud_material()   # цвета облаков — сразу
 		if _cirrus_mat != null:
 			_cirrus_material()
+		_sky_layer_set()
 		for i in surf_themes.size():
 			var bs := _surf_biomes()
 			if i < bs.size():
