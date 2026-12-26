@@ -273,6 +273,19 @@ func _add_affix(it: Dictionary, rar: int) -> void:
 		"speed": it["speed_b"] = float(it.get("speed_b", 0.0)) + 0.06
 		"steal": it["steal"] = float(it.get("steal", 0.0)) + 0.04
 
+# щиты, броня и украшения: из этих строк берутся и находки, и вкладка «Вещи» в пульте
+const GEAR := {
+	"shield": [
+		{"n": "Баклер", "block": 0.6, "angle": 65.0, "smult": 1.0, "slow": 0.8, "armor": 1.0},
+		{"n": "Деревянный щит", "block": 0.75, "angle": 80.0, "smult": 1.25, "slow": 0.65, "armor": 1.0},
+		{"n": "Железный щит", "block": 0.88, "angle": 85.0, "smult": 1.0, "slow": 0.6, "armor": 2.0},
+		{"n": "Башенный щит", "block": 1.0, "angle": 105.0, "smult": 0.8, "slow": 0.45, "armor": 3.0}],
+	"head": [{"n": "Капюшон", "g": "m", "armor": 1.0}, {"n": "Шлем", "g": "m", "armor": 2.5}, {"n": "Шапель", "g": "f", "armor": 2.0, "crit": 0.03}],
+	"body": [{"n": "Стёганка", "g": "f", "armor": 2.5}, {"n": "Кольчуга", "g": "f", "armor": 4.5}, {"n": "Латы", "g": "p", "armor": 7.0, "speed_b": -0.06}],
+	"feet": [{"n": "Сапоги", "g": "p", "armor": 1.0, "speed_b": 0.04}, {"n": "Поножи", "g": "p", "armor": 2.5}, {"n": "Сапоги-скороходы", "g": "p", "armor": 0.5, "speed_b": 0.12}],
+	"ring": [{"n": "Кольцо силы", "dmgp": 0.1, "c": Color(0.95, 0.3, 0.3)}, {"n": "Кольцо жизни", "hp": 8.0, "c": Color(0.3, 0.95, 0.4)}, {"n": "Кольцо точности", "crit": 0.07, "c": Color(0.4, 0.7, 1.0)}],
+	"amulet": [{"n": "Амулет мага", "mana_b": 25.0, "c": Color(0.4, 0.5, 1.0)}, {"n": "Амулет стойкости", "sregen": 5.0, "c": Color(1.0, 0.8, 0.3)}, {"n": "Клык вампира", "steal": 0.06, "c": Color(0.85, 0.1, 0.2)}]}
+
 func _make_item(slot: String, bonus := 0) -> Dictionary:
 	var warm_it := _climate_loot(slot)   # тёплая одежда (config/clothes → loot)
 	if not warm_it.is_empty():
@@ -280,61 +293,48 @@ func _make_item(slot: String, bonus := 0) -> Dictionary:
 	var rar := _roll_rarity(bonus)
 	if slot == "weapon":
 		return _make_weapon(rar)
+	var rows: Array = GEAR[slot]
+	var it := _make_gear(slot, rows[randi() % rows.size()], rar)
+	_add_affix(it, rar)
+	return it
+
+# вещь по строке из GEAR, без случайных свойств
+func _make_gear(slot: String, row: Dictionary, rar: int) -> Dictionary:
 	var m := _power() + 0.22 * float(rar)
 	var it: Dictionary = {"slot": slot, "rarity": rar}
+	it.merge(row)
 	match slot:
 		"shield":
-			var s: Array[Dictionary] = [
-				{"n": "Баклер", "block": 0.6, "angle": 65.0, "smult": 1.0, "slow": 0.8, "armor": 1.0},
-				{"n": "Деревянный щит", "block": 0.75, "angle": 80.0, "smult": 1.25, "slow": 0.65, "armor": 1.0},
-				{"n": "Железный щит", "block": 0.88, "angle": 85.0, "smult": 1.0, "slow": 0.6, "armor": 2.0},
-				{"n": "Башенный щит", "block": 1.0, "angle": 105.0, "smult": 0.8, "slow": 0.45, "armor": 3.0}]
-			var ts: Dictionary = s[randi() % s.size()]
-			it.merge(ts)
-			it["block"] = minf(1.0, float(ts["block"]) + 0.03 * float(rar))
-			it["smult"] = float(ts["smult"]) * (1.0 - 0.1 * float(rar))
-			it["armor"] = snappedf(float(ts["armor"]) * m, 0.1)
-			var sn: String = ts["n"]
+			it["block"] = minf(1.0, float(row["block"]) + 0.03 * float(rar))
+			it["smult"] = float(row["smult"]) * (1.0 - 0.1 * float(rar))
+			it["armor"] = snappedf(float(row["armor"]) * m, 0.1)
+			var sn: String = row["n"]
 			it["name"] = sn if rar == 0 else (["", "Крепкий", "Окованный", "Зачарованный"][rar] + " " + sn.to_lower())
 			_shield_look(it)
 		"head", "body", "feet":
-			var opts: Dictionary = {
-				"head": [{"n": "Капюшон", "g": "m", "armor": 1.0}, {"n": "Шлем", "g": "m", "armor": 2.5}, {"n": "Шапель", "g": "f", "armor": 2.0, "crit": 0.03}],
-				"body": [{"n": "Стёганка", "g": "f", "armor": 2.5}, {"n": "Кольчуга", "g": "f", "armor": 4.5}, {"n": "Латы", "g": "p", "armor": 7.0, "speed_b": -0.06}],
-				"feet": [{"n": "Сапоги", "g": "p", "armor": 1.0, "speed_b": 0.04}, {"n": "Поножи", "g": "p", "armor": 2.5}, {"n": "Сапоги-скороходы", "g": "p", "armor": 0.5, "speed_b": 0.12}]}
-			var arr: Array = opts[slot]
-			var ta: Dictionary = arr[randi() % arr.size()]
-			it.merge(ta)
-			it["armor"] = snappedf(float(ta["armor"]) * m, 0.1)
+			it["armor"] = snappedf(float(row["armor"]) * m, 0.1)
 			var adjs: Array[String] = ["Потёртый", "Крепкий", "Добротный", "Королевский"]
-			it["name"] = _adj(adjs[rar], String(ta["g"])) + " " + String(ta["n"]).to_lower()
+			it["name"] = _adj(adjs[rar], String(row["g"])) + " " + String(row["n"]).to_lower()
 			it["icon"] = {"head": "helmet", "body": "chest", "feet": "boots"}[slot]
 			it["ov"] = (ARMOR_TINT[rar] as Dictionary).duplicate()
 			if slot == "feet":
 				it["ov"] = {"W": (ARMOR_TINT[rar]["W"] as Color), "B": (ARMOR_TINT[rar]["B"] as Color), "G": (ARMOR_TINT[rar]["B"] as Color).darkened(0.4)}
 		"ring":
-			var rr: Array[Dictionary] = [{"n": "Кольцо силы", "dmgp": 0.1, "c": Color(0.95, 0.3, 0.3)}, {"n": "Кольцо жизни", "hp": 8.0, "c": Color(0.3, 0.95, 0.4)}, {"n": "Кольцо точности", "crit": 0.07, "c": Color(0.4, 0.7, 1.0)}]
-			var tr: Dictionary = rr[randi() % rr.size()]
-			it.merge(tr)
 			for k: String in ["dmgp", "hp", "crit"]:
 				if it.has(k):
 					it[k] = snappedf(float(it[k]) * m, 0.01)
-			it["name"] = String(tr["n"]) + (" +%d" % rar if rar > 0 else "")
+			it["name"] = String(row["n"]) + (" +%d" % rar if rar > 0 else "")
 			it["icon"] = "ring"
-			it["ov"] = {"R": tr["c"]}
+			it["ov"] = {"R": row["c"]}
 			it.erase("c")
 		"amulet":
-			var aa: Array[Dictionary] = [{"n": "Амулет мага", "mana_b": 25.0, "c": Color(0.4, 0.5, 1.0)}, {"n": "Амулет стойкости", "sregen": 5.0, "c": Color(1.0, 0.8, 0.3)}, {"n": "Клык вампира", "steal": 0.06, "c": Color(0.85, 0.1, 0.2)}]
-			var tam: Dictionary = aa[randi() % aa.size()]
-			it.merge(tam)
 			for k2: String in ["mana_b", "sregen", "steal"]:
 				if it.has(k2):
 					it[k2] = snappedf(float(it[k2]) * m, 0.01)
-			it["name"] = String(tam["n"]) + (" +%d" % rar if rar > 0 else "")
+			it["name"] = String(row["n"]) + (" +%d" % rar if rar > 0 else "")
 			it["icon"] = "amulet"
-			it["ov"] = {"R": tam["c"]}
+			it["ov"] = {"R": row["c"]}
 			it.erase("c")
-	_add_affix(it, rar)
 	it.erase("n")
 	it.erase("g")
 	it["value"] = int(18.0 * m * (1.0 + float(rar) * 1.6))
