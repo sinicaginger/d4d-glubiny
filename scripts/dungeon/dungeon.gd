@@ -1837,6 +1837,8 @@ func _perf_tick(delta: float) -> void:
 		ms, _perf_worst * 1000.0, gpu, _perf_cpu / _perf_n, code])
 	lines.append("мир %d   3D %d×%d   %s" % [MAP_W, roundi(get_viewport().get_visible_rect().size.x * get_viewport().get_screen_transform().get_scale().x * get_viewport().scaling_3d_scale),
 		roundi(get_viewport().get_visible_rect().size.y * get_viewport().get_screen_transform().get_scale().y * get_viewport().scaling_3d_scale), RenderingServer.get_video_adapter_name()])
+	if bool(Gfx.value("steady")):
+		lines.append("держать плавность: " + Gfx.steady_text())
 	lines.append("отрисовка: %d вызовов (+%d тени), %d объектов, %d тыс. треугольников" % [
 		RenderingServer.viewport_get_render_info(vp, vis, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		RenderingServer.viewport_get_render_info(vp, shd, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
