@@ -90,6 +90,9 @@ func _fp_dest(from: Vector2i, vi: int, want: float) -> Dictionary:
 	for o: Dictionary in all:
 		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
 	all = all.filter(func(o: Dictionary) -> bool: return float(o["dist"]) > 40.0 and _dry_ok(o["cell"]))
+	var ok := all.filter(func(o: Dictionary) -> bool: return _land_level(o["cell"]) <= level + _fp().rock_land)
+	if not ok.is_empty():   # пусть ближе, зато земля по силам
+		all = ok
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(float(a["dist"]) - want * 0.75) < absf(float(b["dist"]) - want * 0.75))
 	var best := {}
 	var bs := INF
@@ -98,7 +101,7 @@ func _fp_dest(from: Vector2i, vi: int, want: float) -> Dictionary:
 		if way.is_empty() or _dry_raid(way):
 			continue
 		var s := absf(_dry_len(way) - want) / want
-		s += _fp_hard(way) * (0.4 if _fp_n() == 3 else 1.0)   # на мотоцикле и через сильных проскочишь
+		s += _fp_hard(way)
 		s += 0.3 if poi_done.has("dlv%d" % int(o["vi"])) else 0.0
 		s -= 0.15 * float(mini(2, _fp_finds(way).size()))
 		if s < bs:
@@ -671,11 +674,15 @@ func _fp_foot_under() -> Vector2i:
 	var q := _dry_cell(c, 2, 14)
 	return q if q.x >= 0 else c
 
-# мотоцикл поставил вплотную к тому, кто ждёт: E отдаёт посылку, а не сажает обратно
+# мотоцикл поставил вплотную к скале или к тому, кто ждёт: E закидывает верёвку и отдаёт посылку, а не сажает обратно
 func _find_interact() -> Dictionary:
 	var best := super()
 	if driving or String(best.get("kind", "")) != "car" or not _fp_is(cargo):
 		return best
+	if cargo.has("foot") and not _fp_up(cargo) and Vector2(_fp_foot(cargo) - _cell_of(player.global_position)).length() * CELL < 8.0:
+		var r: Dictionary = _rope_prompt()   # мотоцикл у подножия: лицом к скале E — верёвка
+		if String(r.get("kind", "")) in ["rope", "rope_plan"]:
+			return r
 	var vi := int(cargo["vi"])
 	for it: Dictionary in interacts:
 		var k := String(it["kind"])
