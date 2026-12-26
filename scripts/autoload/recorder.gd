@@ -35,6 +35,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	process_priority = 1000
 	set_process(false)
+	# подготовить видеокарту заранее, пока открывается меню: иначе первая запись начиналась бы с заминки
+	await get_tree().create_timer(1.0, true, false, true).timeout
+	_rd = RenderingServer.get_rendering_device()
+	if _rd != null:
+		RenderingServer.call_on_render_thread(_warm)
 
 func recording() -> bool:
 	return job != null
@@ -146,18 +151,22 @@ func _shot() -> void:
 	var tex := get_tree().root.get_texture().get_rid()
 	RenderingServer.call_on_render_thread(_grab.bind(job, tex, get_tree().root.size, t))
 
+func _warm() -> void:
+	if _pipe.is_valid():
+		return
+	_shader = _rd.shader_create_from_spirv((load(GLSL) as RDShaderFile).get_spirv())
+	_pipe = _rd.compute_pipeline_create(_shader)
+	var st := RDSamplerState.new()
+	st.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	st.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
+	_samp = _rd.sampler_create(st)
+
 func _grab(j: RecJob, tex: RID, win: Vector2i, t: float) -> void:
 	var src := RenderingServer.texture_get_rd_texture(tex)
 	if not src.is_valid() or win.x < 1 or win.y < 1:
 		_sent -= 1
 		return
-	if not _pipe.is_valid():
-		_shader = _rd.shader_create_from_spirv((load(GLSL) as RDShaderFile).get_spirv())
-		_pipe = _rd.compute_pipeline_create(_shader)
-		var st := RDSamplerState.new()
-		st.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		st.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-		_samp = _rd.sampler_create(st)
+	_warm()
 	var need := j.size.x * j.size.y * 3
 	if _buf_size != need:
 		if _buf.is_valid():
