@@ -72,6 +72,12 @@ func _surf_car_spawn() -> void:
 		if _dlv_lost_made:
 			_ground_spawn(cargo_ground[-1])
 	_drops_fill(true)
+	_ways_after()
+
+# куда нести, где стража и какая дорога тихая: когда всё в мире стоит на местах (постройка, возрождение)
+func _ways_after() -> void:
+	if not _dlv_on():
+		return
 	_dlv_aim_all()
 	_goal_box()
 	_guards_set()

@@ -2999,6 +2999,34 @@ func _surf_busy() -> bool:
 	return surface and (surf_lod.is_empty() or _gfx_again or not (_surf_queue.is_empty() and _surf_jobs.is_empty() and _surf_redo.is_empty()
 		and _big_queue.is_empty() and _big_jobs.is_empty()))
 
+# герой перенёсся далеко: подробная земля вокруг него — сразу, остальное дойдёт на ходу
+func _surf_near_now(pc: Vector2i) -> void:
+	_surf_wait_all()
+	var pk := Vector2i(pc.x / 8, pc.y / 8)
+	var r := Gfx.ground(_wdef()).z + 2 + BIG_N   # большой кусок уходит целиком: на его месте нужны все мелкие
+	var keys: Array[Vector2i] = []
+	var steps: Array[int] = []
+	for y in range(maxi(0, pk.y - r), mini((MAP_H + 7) / 8, pk.y + r + 1)):
+		for x in range(maxi(0, pk.x - r), mini((MAP_W + 7) / 8, pk.x + r + 1)):
+			var key := Vector2i(x * 8, y * 8)
+			var want := _surf_want(key, pc)
+			if not _big_here(Vector2i(x, y) / BIG_N, pk, false) and int(surf_lod.get(key, 0)) != want:
+				keys.append(key)
+				steps.append(want)
+	_bulk_keys = keys
+	_bulk_steps = steps
+	_bulk_bs = _surf_biomes().duplicate()
+	_bulk_out = []
+	_bulk_out.resize(keys.size())
+	Loading.wait_group(WorkerThreadPool.add_group_task(_surf_bulk_one, keys.size()))
+	for t: Vector2i in _big_lod.keys():
+		if not _big_here(t, pk, false):
+			_big_drop(t)
+	for i in keys.size():
+		_surf_chunk_apply(keys[i], steps[i], _bulk_out[i])
+	_bulk_out = []
+	_surf_recheck()
+
 func _surf_stream(delta: float) -> void:
 	if not get_tree().paused:
 		_fire_tick(delta)   # костёр можно сложить и в пещере
