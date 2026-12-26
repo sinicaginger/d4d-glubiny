@@ -343,7 +343,7 @@ func _tr_sync() -> void:
 		var was := _veh_i
 		for i in VEH_FILES.size():
 			_veh_pick(i)
-			if _veh_have(i) and not is_instance_valid(car) and _car_def().enabled:
+			if _veh_have(i) and not is_instance_valid(car) and _veh_on(i):
 				if turned:   # галочку включили на ходу — рядом с героем, а не у далёкого старта
 					_car_at = _car_place_near(_cell_of(player.global_position))
 					_car_known = true
@@ -361,8 +361,8 @@ func _tr_sync() -> void:
 			mount_node.queue_free()
 			mount_node = null
 		_surf_mount_spawn()
-	var moto_on := (load(VEH_FILES[1]) as CarDef).enabled
-	var car_on := (load(VEH_FILES[0]) as CarDef).enabled
+	var moto_on := _veh_on(1)
+	var car_on := _veh_on(0)
 	# ржавый мотоцикл
 	var want := moto_on and not tr_shed.is_empty() and not _veh_have(1)
 	if want and not is_instance_valid(_tr_bike):
@@ -394,8 +394,12 @@ func _tr_sync() -> void:
 		_tr_mark(p["cell"], "moto_part", lit, {"part": p["i"]})
 	# машина захватчиков
 	want = car_on and not tr_car.is_empty() and not _veh_have(0)
+	if is_instance_valid(_tr_auto) and String(_tr_auto.get_meta("file", "")) != _veh_file(0):   # выбрали другую машину
+		_tr_drop(_tr_auto)
+		_tr_auto = null
 	if want and not is_instance_valid(_tr_auto):
-		_tr_auto = _tr_prop(0, tr_car["xf"], Vector3(2.0, 1.7, 4.2), "auto", 1.0)
+		_tr_auto = _tr_prop(0, tr_car["xf"], Vector3(2.0, 1.7, 4.2) if not _car_big() else Vector3(2.3, 2.2, 4.4), "auto", 1.0)
+		_tr_auto.set_meta("file", _veh_file(0))
 	elif not want:
 		_tr_drop(_tr_auto)
 		_tr_auto = null
@@ -447,7 +451,7 @@ func _tr_solid(root: Node3D, at: Vector3, size: Vector3) -> void:
 
 # машина или мотоцикл, на которых ещё не поедешь: только вид и твёрдый короб
 func _tr_prop(i: int, xf: Transform3D, size: Vector3, part: String, reach_y: float) -> Node3D:
-	var cd := (load(VEH_FILES[i]) as CarDef).duplicate() as CarDef
+	var cd := (load(_veh_file(i)) as CarDef).duplicate() as CarDef
 	if i == 1:
 		cd.paint = _tr().rust
 		cd.trim_color = _tr().rust.darkened(0.35)
@@ -456,7 +460,7 @@ func _tr_prop(i: int, xf: Transform3D, size: Vector3, part: String, reach_y: flo
 	var root := Node3D.new()
 	world_root.add_child(root)
 	root.global_transform = xf
-	var lk: CarLook = MotoLook.new() if i == 1 else CarLook.new()
+	var lk := _veh_look(cd)
 	root.add_child(lk)
 	lk.build(cd, _car_real())
 	lk.set_lamps(false)

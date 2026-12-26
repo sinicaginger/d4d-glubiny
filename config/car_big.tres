@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="BigCarDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/big_car_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+power = 2.4
+engine_brake = 0.7
+climb = 1.5
+speed_max = 90.0
+stable = 0.9
+obey = 0.9
+tank_range = 800.0
+torque = 260.0
+rpm_max = 5200.0
+rpm_idle = 700.0
+gear_final = 6.2
+shift_time = 0.12
+speed_back = 30.0
+diff_lock = 1.0
+wheel_radius = 0.68
+wheel_width = 0.46
+tire_soft = 0.3
+on_rock = 1.15
+on_sand = 0.95
+on_snow = 0.75
+in_rain = 0.9
+mass = 1300.0
+mass_height = 0.6
+spring = 1.35
+damper = 0.5
+travel = 0.3
+anti_roll = 0.3
+steer_angle = 32.0
+steer_fast = 8.0
+steer_speed = 4.5
+brake = 7000.0
+hand_brake = 6000.0
+ram_damage = 2.0
+ford = 1.2
+paint = Color(0.36, 0.62, 0.55, 1)
+cube = 0.05
+trim_color = Color(0.07, 0.07, 0.075, 1)
+rim_color = Color(0.6, 0.58, 0.54, 1)
+seat_color = Color(0.36, 0.2, 0.16, 1)
+roof = false
+hero_scale = 1.0
+hero_down = 0.0
+cam_back = 3.0
+cam_up = 1.2
+cam_follow = 4.0
+volume = -8.0
+wear = 0.35

@@ -205,6 +205,9 @@ func _lab_list(path: String) -> Array:
 
 func _lab_descs(scr_path: String) -> Dictionary:
 	var out := {}
+	var base := (load(scr_path) as Script).get_base_script() if ResourceLoader.exists(scr_path) else null
+	if base != null and base.resource_path != "":
+		out = _lab_descs(base.resource_path)   # поля, общие с родителем: мотоцикл и большая машина — это CarDef
 	var above := ""
 	var re := RegEx.create_from_string("^@export.*?\\bvar (\\w+)")
 	for line: String in FileAccess.get_file_as_string(scr_path).split("\n"):

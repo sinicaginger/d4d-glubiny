@@ -364,7 +364,7 @@ func _side_knock() -> void:
 	var by: Array = []   # [куда смотрит, скорость, половина ширины, половина длины]
 	_veh_each(func() -> void:
 		if is_instance_valid(car) and car.linear_velocity.length() > 0.7:
-			by.append([car.global_transform.affine_inverse(), car.linear_velocity, 0.45 if car.cnt == 2 else 0.95, 1.15 if car.cnt == 2 else 1.95]))
+			by.append([car.global_transform.affine_inverse(), car.linear_velocity, car.half.x, car.half.y]))
 	if not driving and Vector2(player.velocity.x, player.velocity.z).length() > 1.0:
 		by.append([Transform3D(Basis(), player.global_position).affine_inverse(), player.velocity * 0.7, 0.42, 0.42])
 	if by.is_empty():
