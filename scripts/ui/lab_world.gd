@@ -714,6 +714,8 @@ func _is_look(path: String, nm: String) -> bool:
 		return not nm.begins_with("hold_")   # часами ведает _clock
 	if path == W:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
+	if path == g.LAB_CAR:
+		return nm in ["door_text", "tail_text"]
 	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG] or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
@@ -1095,6 +1097,14 @@ func _script_props(r: Resource) -> Array:
 				continue
 			out.append({"name": nm, "top": top, "group": top if sub == "" else top + " → " + sub, "desc": String(desc.get(nm, "")), "type": int(p["type"]),
 				"hint": int(p["hint"]), "hint_string": String(p["hint_string"]), "def": r.property_get_revert(nm) if r.property_can_revert(nm) else sc.get_property_default_value(nm)})
+	var first := String(sc.get_script_constant_map().get("FIRST_GROUP", ""))
+	if first != "":   # эта группа — на самый верх страницы, над вкладками
+		var up := out.filter(func(q: Dictionary) -> bool: return q["top"] == first)
+		var rest := out.filter(func(q: Dictionary) -> bool: return q["top"] != first)
+		for q: Dictionary in up:
+			q["top"] = "Основное"
+			q["group"] = "Основное"
+		out = up + rest
 	_props[sc.resource_path] = out
 	return out
 

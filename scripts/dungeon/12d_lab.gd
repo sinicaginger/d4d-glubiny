@@ -25,6 +25,7 @@ var _lab_ready := false
 const LAB_WORLD := "res://config/world.tres"
 const LAB_WATER := "res://config/water.tres"
 const LAB_FIRE := "res://config/fire.tres"
+const LAB_CAR := "res://config/car_big.tres"
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
@@ -70,6 +71,11 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 		return
 	r.set(nm.get_file(), v)
 	if not surface:
+		return
+	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
+		call("_veh_each", func() -> void:
+			if is_instance_valid(get("car_look")) and get("car_look") is BigLook:
+				(get("car_look") as BigLook)._signs())
 		return
 	match path:
 		LAB_WATER: _water_look()
