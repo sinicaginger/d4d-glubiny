@@ -2,6 +2,8 @@
 // x, z — середина, z — радиус, w — волна света от погашенной вышки: внутри неё цвет уже вернулся.
 global uniform vec4 blight_a;
 global uniform vec4 blight_b;
+// светлая волна от освобождённой поляны (scripts/dungeon/12n6_purpose.gd): x, z — откуда, z — докуда, w — где сейчас
+global uniform vec4 joy_wave;
 // Мазут у озера (scripts/dungeon/12j_oil.gd): oil_mask — где он лежит; oil_box — середина x, z, половина стороны, высота воды. Одно озеро, ближнее к герою
 global uniform sampler2D oil_mask : filter_linear, repeat_disable;
 global uniform vec4 oil_box;
@@ -39,7 +41,8 @@ float blight_at(vec2 p) {
 float blight_edge(vec2 p) {
 	float a = blight_a.w > 0.0 ? exp(-pow((distance(blight_a.xy, p) - blight_a.w + 2.0) / 1.6, 2.0)) : 0.0;
 	float b = blight_b.w > 0.0 ? exp(-pow((distance(blight_b.xy, p) - blight_b.w + 2.0) / 1.6, 2.0)) : 0.0;
-	return max(a, b);
+	float j = joy_wave.w > 0.0 ? exp(-pow((distance(joy_wave.xy, p) - joy_wave.w + 2.0) / 1.6, 2.0)) * (1.0 - smoothstep(0.6, 1.0, joy_wave.w / joy_wave.z)) : 0.0;
+	return max(max(a, b), j);
 }
 vec3 blighted(vec3 c, vec2 p) {
 	float g = dot(c, vec3(0.299, 0.587, 0.114));

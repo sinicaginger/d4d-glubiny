@@ -215,7 +215,7 @@ func _ask_done(vi: int) -> void:
 	g["ask_t"] = grow_min + d.ask_minutes
 	var k := 1.0 + d.ask_level * float(level - 1)
 	var gold := int(round(float(d.ask_gold) * k))
-	var xp := int(round(float(d.ask_xp) * k))
+	var xp := _xp_worth("ask", int(round(float(d.ask_xp) * k)))
 	sv["gold"] = int(sv.get("gold", 0)) + gold
 	_log_reward("ask", _mat_title(String(ask["mat"])), "%d зол., %d опыта" % [gold, xp])
 	Audio.play("quest_turn_in")

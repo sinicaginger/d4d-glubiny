@@ -761,7 +761,7 @@ func _kill_enemy(i: int) -> void:
 			ne["aggro"] = true
 			(ne["node"] as Node3D).scale = Vector3.ONE * 0.6
 	if not lab:
-		_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul())), "foe", String(e["name"]), not CFG.log_kills)
+		_gain_xp(int(round(float(e["xp"]) * _xp_mul(int(e.get("lvl", level))) * (1.0 + CFG.xp_mob_level * float(int(e.get("lvl", 1)) - 1)) * _prog_xp_mul() * _xp_foe_k(e))), "foe", String(e["name"]), not CFG.log_kills)
 		_prog_kill(e)
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
@@ -887,7 +887,8 @@ func _gain_xp(amount: int, kind := "", name_ := "", told := false) -> void:
 		if kind == "foe" and not told:
 			_xp_log(0, kind, name_)
 		return
-	if amount > 0 and not told:
+	amount = _xp_worth(kind, amount)
+	if (amount > 0 or kind == "foe" and _purpose_on()) and not told:
 		_xp_log(amount, kind, name_)
 	xp += amount
 	var need := _xp_need()
@@ -1353,7 +1354,7 @@ func _update_enemies(delta: float) -> void:
 		elif not bool(e["aggro"]):
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
-				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _seen_k() * _night_seen_k(e) * (0.12 if e.has("calm") else 1.0) and _los(pos + Vector3(0, 1, 0), pp):
+				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _seen_k() * _night_seen_k(e) * (0.12 if e.has("calm") else 1.0) * _lure_k(e) and _los(pos + Vector3(0, 1, 0), pp):
 					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
 					if not sneaky or dist < 7.0 * _seen_k():
 						_alert(e)
@@ -1370,7 +1371,7 @@ func _update_enemies(delta: float) -> void:
 			var wd := wt - pos
 			wd.y = 0.0
 			if wd.length() > 0.3:
-				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * (0.35 if lead == null else 0.5) * delta)
+				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * float(e.get("pace", 0.35 if lead == null else 0.5)) * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
 			var leash := float(e.get("leash", CFG.aggro_leash))
@@ -1882,8 +1883,11 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		e["leap_b"] = tgt
 		return
 	if ai == "exploder":
-		e["hp"] = 0.0   # взрыв или споры — в _kill_enemy по on_death
-		return
+		if not (e.has("gboss") or e.has("fboss")):
+			e["hp"] = 0.0   # взрыв или споры — в _kill_enemy по on_death
+			return
+		if String(e["on_death"]) == "spores":   # хозяин поляны от своих спор не гибнет: облако и обычный удар
+			_spore_cloud(pos, 3.4, false)
 	if ai == "ranged" or ai == "caster":
 		# за время замаха герой мог уйти за угол — тогда выстрела нет
 		if _los_shot(pos + Vector3(0, 1.1, 0), player.global_position + Vector3(0, -0.2, 0)):
