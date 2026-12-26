@@ -1670,6 +1670,7 @@ func _surf_props() -> void:
 	var wl := _wdef().water_level
 	var buckets := {}   # "вариант|кусок" → [вариант, Array[Transform3D]]
 	var body := StaticBody3D.new()
+	body.set_meta("climb", true)
 	var shapes := {}
 	var sbs := _surf_biomes()
 	var any := sbs.any(func(q: SurfaceBiomeDef) -> bool: return q.boulder_chance > 0.0)
@@ -2703,6 +2704,7 @@ func _surf_collision() -> void:
 	coll_floor.clear()
 	var body := StaticBody3D.new()
 	coll_body = body
+	body.set_meta("climb", true)   # сюда герой карабкается (12s_climb.gd)
 	world_root.add_child(body)
 	var wm := int(float(MAP_W) * CELL)
 	var hs := HeightMapShape3D.new()
@@ -6642,6 +6644,7 @@ func _surf_rocks() -> void:
 	var per_type := {}
 	var body := StaticBody3D.new()
 	body.name = "Rocks"
+	body.set_meta("climb", true)
 	var total := 0
 	var sbs := _surf_biomes()
 	var bmap := surf_bmap
