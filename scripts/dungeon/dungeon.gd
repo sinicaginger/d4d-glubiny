@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13b_voxel_sprites.gd"
+extends "res://scripts/dungeon/13c_menu.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -28,7 +28,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -50,14 +50,17 @@ func _set_scr(s: String) -> void:
 		(get("quest_ui") as Control).hide()
 	if s != "album" and album_ui != null:
 		album_ui.hide()
+	if s != "cargo" and cargo_ui != null:
+		cargo_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
 	Input.mouse_mode = _mouse_play_mode() if s == "play" else Input.MOUSE_MODE_VISIBLE
+	_menu_sync()
 
 # переход в другую сцену (таверна, главное меню)
 func _leave_to(scene_path: String) -> void:
@@ -126,6 +129,11 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
+	if _menu_key(k):
+		get_viewport().set_input_as_handled()
+		return
+	if scr == "cargo":
+		return
 	if scr == "quests":
 		if k == KEY_ESCAPE or k == KEY_J or k == KEY_E:
 			_close_quests()
@@ -762,6 +770,7 @@ func _process(_d: float) -> void:
 	if scr == "play" or scr == "pause":
 		_layout_hud()
 		_update_hud_ui()
+	_menu_sync()
 	_ui_hide_tick()
 	_q = _pf("интерфейс", _q)
 	_perf_tick(_d)
@@ -1563,7 +1572,7 @@ func _orbit_camera(delta: float) -> void:
 	tp_root.visible = tp_dist > 0.9
 
 func _tp_update(delta: float) -> void:
-	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead") and falling <= 0.0
+	var on := tp_on and (scr == "play" or scr == "pause" or scr == "inv" or scr == "shop" or scr == "create" or scr == "dead" or _menu_now() != "") and falling <= 0.0
 	if not on:
 		if tp_root != null and is_instance_valid(tp_root):
 			tp_root.visible = false

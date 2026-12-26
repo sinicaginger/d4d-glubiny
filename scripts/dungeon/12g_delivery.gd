@@ -507,6 +507,18 @@ func _dlv_fmt(t: String, c: Dictionary, from: Vector2i) -> String:
 func _dlv_place(c: Dictionary) -> String:
 	return ("деревня " if int(c["vi"]) != -2 and int(c["vi"]) < SHELTER_VI else "") + String(c["name"])
 
+func _cargo_fear(cd: CargoDef) -> Array[String]:
+	var fear: Array[String] = []
+	if cd.fragile >= 2.0:
+		fear.append("ударов")
+	if cd.wet > 0.0:
+		fear.append("воды")
+	if cd.heat > 0.0:
+		fear.append("жары")
+	if cd.cold > 0.0:
+		fear.append("мороза")
+	return fear
+
 # карточка груза: куда, через какие земли, чего боится, сколько заплатят
 func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	var cd := _cargo_def(c)
@@ -531,15 +543,7 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	way += _card_more(from, to) + _card_guards(plan)
 	if not cargo.is_empty() and _dlv().weight > 0.0:
 		way += "\n" + (_dlv().card_with.replace("{kg}", str(int(round(_carry_felt(c))))) if _carry_ok(c) else _dlv().carry_heavy)
-	var fear: Array[String] = []
-	if cd.fragile >= 2.0:
-		fear.append("ударов")
-	if cd.wet > 0.0:
-		fear.append("воды")
-	if cd.heat > 0.0:
-		fear.append("жары")
-	if cd.cold > 0.0:
-		fear.append("мороза")
+	var fear := _cargo_fear(cd)
 	var pay := _cargo_pay(c, 100.0)
 	return {"map": _card_map(from, to, String(c["name"]), plan), "map_open": _dlv().card_map_open, "title": cd.title + (" · " + _dlv().rich_word if bool(c.get("rich", false)) else ""), "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
 		"bring": "%s кг%s%s" % [String.num(cd.kg, 1).trim_suffix(".0"), _dlv().card_strong.replace("{kg}", str(int(round(_cargo_felt(cd.kg * _dlv().weight * _gift("light")))))) if _strong_kg() >= 1.0 and _dlv().weight > 0.0 else "", ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
