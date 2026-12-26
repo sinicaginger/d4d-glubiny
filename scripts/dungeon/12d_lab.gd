@@ -142,7 +142,7 @@ func _lab_wrote(paths: Array) -> void:
 				_skill_mt[path] = -1
 			if (get("_wev_md") as Dictionary).has(path):
 				get("_wev_md")[path] = 0
-		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot"]:
+		for f: String in ["_rope_hot", "_phys_hot", "_glow_hot", "_ur_hot_tick", "_oil_hot", "_lit_hot", "_skills_hot", "_news_hot", "_wheel_hot"]:
 			call(f, 2.0)
 		call("_veh_each", func() -> void:
 			if is_instance_valid(get("car")) and get("car_look") != null:
