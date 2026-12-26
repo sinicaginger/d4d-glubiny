@@ -15,6 +15,34 @@ var _fr_walk := 0.0
 var _fr_save := 0.0
 var album_ui: Control
 
+# ───── ПРОБА ИЗ ПУЛЬТА (scripts/ui/lab_friends.gd) ─────
+# Кто отмечен в пульте, идёт рядом вместо своих друзей. Не сохраняется и дружбы не меняет
+
+const FR_TRIAL_MAX := 8
+var cr_trial: Variant = null     # null — идут свои (cr_team), иначе список id
+
+func _fr_ids() -> Array:
+	return cr_trial if cr_trial != null else cr_team.slice(0, _crd().team)
+
+func _fr_trial(ids: Array) -> void:
+	cr_trial = ids
+
+func _fr_trial_end() -> void:
+	cr_trial = null
+
+# false — мест больше нет. Осталось ровно столько же своих, сколько и было, — проба закончилась
+func _fr_trial_set(id: String, on: bool) -> bool:
+	var ids := _fr_ids().duplicate()
+	if on and not ids.has(id):
+		if ids.size() >= FR_TRIAL_MAX:
+			return false
+		ids.append(id)
+	elif not on:
+		ids.erase(id)
+	var own: Array = cr_team.slice(0, _crd().team)
+	cr_trial = null if ids.size() == own.size() and own.all(func(x: String) -> bool: return ids.has(x)) else ids
+	return true
+
 # ───── ДРУЖБА ─────
 
 func _cr_step(id: String) -> int:
@@ -29,8 +57,8 @@ func _cr_k(id: String) -> float:
 	return 1.0 + _crd().bond_help * float(_cr_step(id))
 
 func _cr_hearts(id: String, n: int) -> void:
-	if not cr_book.has(id):
-		return
+	if not cr_book.has(id) or cr_trial != null and not _cr_making:
+		return      # проба из пульта дружбы не прибавляет
 	var b: Dictionary = cr_book[id]
 	var was := _cr_step(id)
 	b["hearts"] = int(b.get("hearts", 0)) + n
@@ -84,6 +112,7 @@ func _prog_load(h: Dictionary) -> void:
 	var s: Dictionary = h["friends"] if h.get("friends") is Dictionary else {}
 	cr_book = (s.get("book", {}) as Dictionary).duplicate(true)
 	cr_team = (s.get("team", []) as Array).duplicate()
+	cr_trial = null
 	_fr_clear()
 
 # ───── РЯДОМ С ГЕРОЕМ ─────
@@ -122,7 +151,9 @@ func _cr_joined(id: String, at: Vector3, yaw: float) -> void:
 		if f["id"] == id:
 			(f["node"] as CreatureLook).cheer = 1.6
 			return
-	if cr_team.has(id):
+	if cr_trial != null and cr_team.has(id) and cr_trial.size() < FR_TRIAL_MAX:
+		cr_trial.append(id)     # новый настоящий друг идёт и во время пробы
+	if _fr_ids().has(id):
 		_fr_add(id, at, yaw)
 		(_fr[-1]["node"] as CreatureLook).cheer = 2.0
 
@@ -163,7 +194,7 @@ func _fr_tick(delta: float) -> void:
 	if pace.length() > 0.5:
 		_fr_yaw = lerp_angle(_fr_yaw, atan2(-pace.x, -pace.z), 1.0 - exp(-3.5 * delta))
 	var d := _crd()
-	var want: Array = cr_team.slice(0, d.team) if d.enabled and (d.ride or not driving and not riding) else []
+	var want: Array = _fr_ids() if d.enabled and (d.ride or not driving and not riding) else []
 	for i in range(_fr.size() - 1, -1, -1):
 		if not want.has(_fr[i]["id"]):   # отпустили, или ride выключен и герой за рулём
 			(_fr[i]["node"] as Node3D).queue_free()
@@ -503,6 +534,7 @@ func _close_album() -> void:
 
 # взять с собой или отпустить погулять. Мест нет — уходит тот, кто идёт дольше всех
 func _cr_take(id: String) -> void:
+	cr_trial = null         # выбрали в бестиарии — проба закончилась
 	if cr_team.has(id):
 		cr_team.erase(id)
 	elif _cr_friend(id):

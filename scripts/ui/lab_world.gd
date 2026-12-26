@@ -88,7 +88,7 @@ const TABS := [
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/finds/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
-	["Существа", ["Существа", "Кого из врагов можно приручить"], ["res://config/creatures.tres", "res://config/creatures/"]],
+	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/progress.tres", "res://config/rope.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
@@ -156,7 +156,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabFriends.PAGE, "", "walk"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -336,6 +336,9 @@ func fill() -> void:
 		_head.text = "Справа — когда подействует. Числа — в списке сверху."
 		if _tab_topics(_tab).has(1):
 			_rows.add_child(ui._button("Биомы: включить, посмотреть, добавить →", func() -> void: _open(1, "")))
+		var walk := _topics.find_custom(func(x: Array) -> bool: return x[2] == "walk")
+		if _tab_topics(_tab).has(walk):
+			_rows.add_child(ui._button("Кто идёт со мной: отметить любых, без ловли →", func() -> void: _open(walk, "")))
 		for s: Array in _tab_switches(_tab):
 			if s.size() == 1:
 				_rows.add_child(ui._label(s[0], 17))
@@ -360,6 +363,8 @@ func fill() -> void:
 		_fill_tex()
 	elif t[2] == "sky":
 		_fill_sky()
+	elif t[2] == "walk":
+		LabFriends.fill(self, _rows)
 	elif dir:
 		if t[1] == BIOMES:
 			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
