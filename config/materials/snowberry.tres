@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/surface_biomes/snow.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="b"]
+[ext_resource type="Texture2D" path="res://sprites/craft/snowberry.png" id="p"]
+
+[resource]
+script = ExtResource("1")
+id = "snowberry"
+title = "Снежная ягода"
+description = "Рыжая ягода из-под снега. Кислая, а внутри от неё тепло."
+icon = ExtResource("p")
+value = 5
+quests = false
+gather_count = 40
+gather_cluster = Vector2i(1, 3)
+for_craft = true
+plant = 2
+plant_color = Color(1.0, 0.55, 0.2, 1)
+plant_color2 = Color(0.4, 0.5, 0.46, 1)
+plant_size = 0.6
+plant_dots = 0.45
+plant_yield = Vector2i(2, 3)
+gather_biomes = Array[ExtResource("b")]([ExtResource("2")])

@@ -159,6 +159,7 @@ func _run() -> void:
 		print("%s: %s%s" % [mn, ", ".join(src) if not src.is_empty() else "НИОТКУДА", ", в заданиях" if bool(m.get("quests")) else ""])
 		if src.is_empty():
 			(_e if bool(m.get("quests")) else _w).call("%s: не падает с врагов и не лежит на земле%s" % [mn, " — а задания его просят!" if bool(m.get("quests")) else ""])
+	_recipes(mats, bool((load("res://config/craft.tres") as Resource).get("wild_food")))
 	# находки
 	print("\n— Находки config/finds —")
 	for f: Resource in _load_dir("res://config/finds/"):
@@ -437,3 +438,36 @@ func _people(mobs: Dictionary) -> void:
 		if after != "" and (not names.has(after) or after == fn.get_basename()):
 			_e("%s: after «%s» — нет такого задания" % [fn, after])
 		print("%s: «%s», %s%s" % [fn, q.get("title"), q.get("giver"), "" if bool(q.get("enabled")) else " (выключено)"])
+
+# рецепты: из чего есть, что получится, можно ли это добыть
+func _recipes(mats: Array[Resource], wild: bool) -> void:
+	print("\n— Рецепты config/recipes —")
+	var src := {}
+	for m: Resource in mats:
+		src[String(m.get("id"))] = not (m.get("drop_from") as Array).is_empty() or (int(m.get("gather_count")) > 0 and (wild or not bool(m.get("for_craft"))))
+	for r: Resource in _load_dir("res://config/recipes/"):
+		var rn := "%s «%s»" % [r.resource_path.get_file(), String(r.get("title"))]
+		var needs: Array[String] = []
+		for i in range(1, 5):
+			var id := String(r.get("need_%d" % i))
+			if id == "" or int(r.get("count_%d" % i)) <= 0:
+				continue
+			needs.append("%s ×%d" % [id, int(r.get("count_%d" % i))])
+			if not src.has(id):
+				_e("%s: материала «%s» нет в config/materials" % [rn, id])
+			elif not src[id]:
+				_w("%s: «%s» негде взять (не растёт и не падает с врагов)" % [rn, id])
+		print("%s: %s%s%s" % [rn, ", ".join(needs), "" if bool(r.get("known")) else ", закрыт", "" if bool(r.get("enabled")) else ", ВЫКЛЮЧЕН"])
+		if needs.is_empty():
+			_w("%s: ничего не требует" % rn)
+		var item := String(r.get("item"))
+		match int(r.get("gives")):
+			6:
+				if not ResourceLoader.exists("res://config/clothes/%s.tres" % item):
+					_e("%s: item «%s» — такого файла нет в config/clothes" % [rn, item])
+			8:
+				if not item in ["shield", "head", "body", "feet"]:
+					_e("%s: item «%s» — нужно shield, head, body или feet" % [rn, item])
+			10:
+				if not src.has(item):
+					_e("%s: item «%s» — такого материала нет" % [rn, item])

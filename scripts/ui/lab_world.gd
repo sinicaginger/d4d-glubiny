@@ -22,6 +22,7 @@ const PAGES := [
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
+	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
@@ -46,6 +47,7 @@ const SWITCHES := [
 	["Кто выходит ночью"], ["Тени", W, "night_shadows"], ["", NIGHT, "enabled"],
 	["Выживание"], ["Усталость, холод и жара", W, "needs_enabled"], ["Погода меняется", W, "weather_on"],
 	["Палатка", "res://config/camp.tres", "tent_on"], ["Отвар на костре", "res://config/camp.tres", "brew_on"],
+	["Готовка у костра", "res://config/craft.tres", "cook_on"], ["Поделки у костра", "res://config/craft.tres", "craft_on"], ["Ковка у кузнеца из своей руды", "res://config/craft.tres", "smith_on"], ["Ягоды, грибы, травы и руда растут", "res://config/craft.tres", "wild_food"],
 	["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
 	["Герой"], ["Скиллы: клавиши, значки, дерево (изученное не пропадёт)", "res://config/progress.tres", "skills_on"],
 	["Как двигаться"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
@@ -63,10 +65,10 @@ const BUILD_PROPS := {
 	"res://config/car.tres": ["enabled"], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
-	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_dry", "way_round", "way_off"], "res://config/game_config.tres": []}
+	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_dry", "way_round", "way_off"], "res://config/craft.tres": ["wild_food"], "res://config/game_config.tres": []}
 # этим папкам и файлам постройка нужна всегда
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
-	"res://config/oil_lakes/", "res://config/villagers/", "res://config/skyway.tres"]
+	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
 const NEW_WORLD := ["size_cells", "world_seed"]
 const NEW_HERO := ["start_time", "torches_start"]
@@ -1110,6 +1112,16 @@ func _ids(path: String, nm: String) -> Dictionary:
 		for f: String in Game._list_res("res://config/materials" if val(path, "kind") == "gather" else "res://config/locations"):
 			var r := load(f)
 			out[r.get("id")] = r.get("title")
+	elif nm.begins_with("need_") or nm == "item":
+		var g0 := int(val(path, "gives")) if nm == "item" else 10
+		if g0 == 6:
+			for f: String in Game._list_res("res://config/clothes"):
+				out[f.get_file().get_basename()] = val(f, "title")
+		elif g0 == 8:
+			out = {"shield": "Щит", "head": "Голова", "body": "Тело", "feet": "Ноги"}
+		elif g0 == 10:
+			for f: String in Game._list_res("res://config/materials"):
+				out[val(f, "id")] = val(f, "title")
 	elif nm == "giver":
 		for f: String in Game._list_res("res://config/villagers"):
 			out[val(f, "role")] = val(f, "title_m")

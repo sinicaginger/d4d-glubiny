@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Добротное оружие"
+description = "Из своей руды, под свою руку."
+where = 2
+need_1 = "ore"
+count_1 = 4
+gold = 20
+gives = 7

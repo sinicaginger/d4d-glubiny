@@ -14,7 +14,7 @@ func _stackable(a: Dictionary, b: Dictionary) -> bool:
 		return true
 	if sa == "potion":
 		return int(a["pc"]) == int(b["pc"])
-	if sa == "mat":
+	if sa == "mat" or sa == "food":
 		return String(a.get("id", "")) == String(b.get("id", ""))
 	return false
 
@@ -31,7 +31,7 @@ func _add_to_inv(it: Dictionary) -> bool:
 			return true
 	var slot: String = it["slot"]
 	var order: Array[int] = []
-	if slot == "weapon" or slot == "heal" or slot == "potion":
+	if slot == "weapon" or slot == "heal" or slot == "potion" or slot == "food":
 		for i in INV_SIZE:
 			order.append(i)
 	else:
@@ -241,7 +241,7 @@ func _slot_input(ev: InputEvent, kind: String, key: Variant) -> void:
 			else:
 				_set_slot(kind, key, {})
 			detail_label.text = "Продано за %d зол." % price
-		elif slot == "heal" or slot == "potion":
+		elif slot == "heal" or slot == "potion" or slot == "food":
 			_drink(cur)
 		elif kind == "eq":
 			if _add_to_inv(cur):

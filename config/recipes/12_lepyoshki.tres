@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sprites/craft/lepyoshki.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Лепёшки в дорогу"
+description = "С ними и тяжёлый ящик не такой тяжёлый."
+need_1 = "bilberry"
+count_1 = 2
+need_2 = "mushroom"
+need_3 = "herb"
+heal = 0.1
+carry = 8.0
+minutes = 6.0
+icon = ExtResource("2")
