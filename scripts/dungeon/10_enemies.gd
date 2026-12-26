@@ -640,6 +640,13 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 		dmg *= CFG.flurry_damage
 	if float(e.get("stg_t", 0.0)) > 0.0:
 		dmg *= CFG.stagger_damage
+	if float(e.get("open_t", 0.0)) > 0.0:   # открыт после парирования: первый удар — самый больной
+		e["open_t"] = 0.0
+		dmg *= CFG.parry_riposte
+		_popup((e["node"] as Node3D).global_position + Vector3(0, float(e["h"]) + 0.5, 0), "ответный удар!", Color(1.0, 0.85, 0.35))
+		_burst((e["node"] as Node3D).global_position + Vector3(0, float(e["h"]) * 0.6, 0), Color(1.0, 0.85, 0.4), 16, 5.0)
+		_hitstop(0.09)
+		shake = maxf(shake, 0.25)
 	e["hp"] = float(e["hp"]) - dmg
 	_lab_note("hit", e, dmg)
 	_stagger_add(e, dmg, (1.6 if stun > 0.3 else 1.0) * (1.5 if _flurry_on() else 1.0))
@@ -929,21 +936,14 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		iframes = 0.4
 		return
 	var sh := _shield()
+	if blockable and not src.is_empty() and _parry_now(from_pos):
+		_parry(src, from_pos)
+		return
 	if blockable and blocking and not sh.is_empty():
 		var to_src := from_pos - player.global_position
 		to_src.y = 0.0
 		var look := _look_flat()
 		if look.dot(to_src.normalized()) >= cos(deg_to_rad(float(sh["angle"]) * 0.5)):
-			if block_t < CFG.parry_window and not src.is_empty():
-				_lab_note("parry", src)
-				src["stun"] = CFG.parry_stun
-				src["state"] = "chase"
-				src["vel"] = -to_src.normalized() * 5.0
-				_popup(player.global_position + look * 1.2 + Vector3(0, 0.8, 0), "ПАРИРОВАНИЕ", Color(0.5, 1.0, 1.0))
-				Audio.play("parry", player.global_position)
-				_burst(player.global_position + look * 0.9 + Vector3(0, 0.6, 0), Color(1.0, 1.0, 0.7), 10, 4.0)
-				shake = maxf(shake, 0.15)
-				return
 			var cost := amount * CFG.block_cost * float(sh["smult"])
 			if stamina >= cost:
 				stamina -= cost
@@ -2083,6 +2083,8 @@ func _hero_k() -> float:
 func _time_base() -> float:
 	if _flurry_on():
 		return CFG.flurry_speed
+	if Time.get_ticks_msec() < parry_until:
+		return CFG.parry_slow
 	if bool(get("air_aim")):
 		return CFG.bow_air_slow
 	return lab_speed
@@ -2120,6 +2122,121 @@ func _flurry_start(src: Dictionary) -> void:
 		fx_layer.add_child(_flurry_fx)
 	_flurry_fx.visible = true
 
+# ───── ПАРИРОВАНИЕ: щит или оружие подняты в последний миг (game_config parry_…) ─────
+
+var parry_age := 99.0      # сколько прошло с начала отбива оружием (у кого щита нет)
+var parry_until := 0       # до какого времени (мс) мир замедлен
+var _parry_fx: ColorRect = null
+var _parry_a := 0.0        # вспышка
+
+# удар оттуда сейчас отобьётся
+func _parry_now(from_pos: Vector3) -> bool:
+	if CFG.parry_window <= 0.0:
+		return false
+	var sh := _shield()
+	var half := 65.0
+	if blocking and not sh.is_empty():
+		if block_t >= CFG.parry_window:
+			return false
+		half = maxf(half, float(sh["angle"]) * 0.5)
+	elif parry_age >= CFG.parry_window:
+		return false
+	var to := from_pos - player.global_position
+	to.y = 0.0
+	return _look_flat().dot(to.normalized()) >= cos(deg_to_rad(half))
+
+# щита нет: правая кнопка или F с оружием ближнего боя — короткий встречный взмах
+func _parry_swing() -> void:
+	if not CFG.parry_weapon or parry_age < 0.55 or attack_cd > 0.35 or driving or climbing or wall_on or swimming:
+		return
+	if inv.size() <= hot_sel or inv[hot_sel].is_empty() or String(_weapon().get("type", "")) != "melee" or String(inv[hot_sel]["slot"]) != "weapon":
+		return
+	parry_age = 0.0
+	swing_pending = false
+	swing_t = maxf(swing_t, 0.75)
+	attack_cd = maxf(attack_cd, 0.25)
+	face_t = 0.4
+	if _orbit_on():
+		player.rotation.y = _face_yaw()
+	Audio.play("swing", player.global_position)
+
+func _parry(src: Dictionary, from_pos: Vector3) -> void:
+	var to := from_pos - player.global_position
+	to.y = 0.0
+	_lab_note("parry", src)
+	var boss := String(src["kind"]) == "boss"
+	var t := CFG.parry_stun * (0.6 if boss else 1.0)
+	src["stun"] = maxf(float(src["stun"]), t)
+	src["stg_t"] = maxf(float(src.get("stg_t", 0.0)), t)   # мерцает золотом и получает больше урона
+	src["open_t"] = t
+	src["state"] = "chase"
+	src["token"] = false
+	src["heavy"] = false
+	src["vel"] = to.normalized() * 1.5   # отшатнулся, но достать его можно
+	_parry_ring()
+	attack_cd = 0.0   # бей в ответ сразу
+
+# звон, вспышка, искры и короткое замедление
+func _parry_ring() -> void:
+	var at := player.global_position + _look_flat() * 0.9 + Vector3(0, 0.6, 0)
+	Audio.play("parry", player.global_position)
+	_popup(at + Vector3(0, 0.4, 0), "ПАРИРОВАНИЕ", Color(1.0, 0.95, 0.6))
+	_burst(at, Color(1.0, 1.0, 0.75), 22, 7.0)
+	_burst(at, Color(1.0, 0.7, 0.25), 12, 4.0)
+	shake = maxf(shake, 0.25)
+	iframes = maxf(iframes, 0.35)
+	_parry_a = CFG.parry_flash
+	_hitstop(0.06)
+	if CFG.parry_slow_time > 0.0:
+		parry_until = maxi(hitstop_until, Time.get_ticks_msec()) + int(CFG.parry_slow_time * 1000.0)
+		if hitstop_until == 0:
+			Engine.time_scale = _time_base()
+
+# вражеский снаряд отбит — летит обратно в того, кто ближе всех к линии выстрела
+func _parry_shot(p: Dictionary, vel: Vector3) -> bool:
+	var pn: Node3D = p["node"]
+	if not CFG.parry_shots or not _parry_now(pn.global_position - vel.normalized() * 2.0):
+		return false
+	var back := -vel.normalized()
+	var best := 0.75
+	var to := back
+	for e: Dictionary in enemies:
+		var en: Variant = e["node"]
+		if not is_instance_valid(en) or float(e["hp"]) <= 0.0:
+			continue
+		var d := (en as Node3D).global_position + Vector3(0, float(e["h"]) * 0.55, 0) - pn.global_position
+		if d.length() < 40.0 and d.normalized().dot(back) > best:
+			best = d.normalized().dot(back)
+			to = d.normalized()
+	p["fp"] = true
+	p["vel"] = to * maxf(vel.length() * 1.6, 18.0)
+	p["dmg"] = float(p["dmg"]) * 2.0
+	p["life"] = 3.0
+	p["hit"] = []
+	p["ehoming"] = 0.0
+	if absf(to.y) < 0.99:
+		pn.look_at(pn.global_position + to, Vector3.UP)
+	_lab_note("parry", {})
+	_parry_ring()
+	return true
+
+func _parry_tick(delta: float) -> void:
+	parry_age += delta
+	if parry_until > 0 and Time.get_ticks_msec() >= parry_until:
+		parry_until = 0
+		if hitstop_until == 0:
+			Engine.time_scale = _time_base()
+	if _parry_a <= 0.0 and _parry_fx == null:
+		return
+	if not is_instance_valid(_parry_fx):
+		_parry_fx = ColorRect.new()
+		_parry_fx.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_parry_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fx_layer.add_child(_parry_fx)
+	_parry_a = maxf(0.0, _parry_a - delta / maxf(0.05, Engine.time_scale) * 1.4)
+	_parry_fx.color = Color(1.0, 0.97, 0.85, _parry_a)
+	_parry_fx.visible = _parry_a > 0.0
+
 func _flurry_tick() -> void:
 	if flurry_until > 0 and Time.get_ticks_msec() >= flurry_until:
 		flurry_until = 0
@@ -2148,6 +2265,8 @@ func _stagger_add(e: Dictionary, dmg: float, k := 1.0) -> void:
 
 # каждый кадр у каждого врага: шкала убывает, ошеломлённый мерцает золотом
 func _stagger_tick(e: Dictionary, delta: float) -> void:
+	if float(e.get("open_t", 0.0)) > 0.0:
+		e["open_t"] = float(e["open_t"]) - delta
 	var t := float(e.get("stg_t", 0.0))
 	if t > 0.0:
 		t -= delta

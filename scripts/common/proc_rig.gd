@@ -238,7 +238,9 @@ func _layers() -> void:
 		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
 	if guard > 0.001 and not climbing and _sit_k <= 0.001:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
-	if _swing > 0.0 and not climbing and _sit_k <= 0.001:
+	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
+		_aim_pose(aim * aim * (3.0 - 2.0 * aim))
+	if _swing > 0.0 and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
 		strike.apply()
 
 # пригнуться поверх любой позы (походка или клип): таз ниже, спина вперёд, голова смотрит прямо, ступни на своих местах
@@ -265,6 +267,57 @@ func _sneak_pose(k: float) -> void:
 		_g[i] = skel.get_bone_global_pose(i)
 	for i in _legs.size():
 		_two_bone(int(_legs[i]["thigh"]), int(_legs[i]["shin"]), int(_legs[i]["foot"]), feet[i], fwd)
+
+var aim := 0.0         # прицел: 0 — нет, 1 — целится (11a_aim.gd)
+var aim_kind := 0      # 1 — лук, 2 — посох, 3 — замах для броска оружия
+var aim_draw := 0.0    # натяжение тетивы
+var aim_pitch := 0.0   # вверх или вниз, рад
+
+# целится поверх любой позы: правая рука с луком или посохом вытянута к цели, левая тянет тетиву к щеке
+func _aim_pose(k: float) -> void:
+	var ar: int = _b["arm_r"]
+	var fr: int = _b["forearm_r"]
+	var al: int = _b["arm_l"]
+	var fl: int = _b["forearm_l"]
+	var sp: int = _b["spine"]
+	var hd: int = _b["head"]
+	if ar < 0 or fr < 0 or al < 0 or fl < 0 or sp < 0:
+		return
+	var sgn := 1.0 if front_z else -1.0
+	var fwd := Vector3(0, 0, sgn)
+	var right := Vector3.UP.cross(fwd)   # плюс вокруг неё — наклон вперёд
+	var was: Array[Quaternion] = []
+	for i in skel.get_bone_count():
+		was.append(skel.get_bone_pose_rotation(i))
+	var hb := skel.get_bone_global_pose(hd).basis if hd >= 0 else Basis()
+	# стоит боком: плечо с луком впереди; в замахе для броска — наоборот, рука с оружием сзади
+	var rx := signf(skel.get_bone_global_rest(ar).origin.x)
+	var turn := (0.85 if aim_kind == 1 else (0.35 if aim_kind == 2 else -0.6)) * -rx * sgn
+	var par := skel.get_bone_parent(sp)
+	var pb := skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+	skel.set_bone_pose_rotation(sp, (pb.inverse() * Basis(right, -aim_pitch * 0.4) * Basis(Vector3.UP, turn) * skel.get_bone_global_pose(sp).basis).orthonormalized().get_rotation_quaternion())
+	if hd >= 0:
+		var hp := skel.get_bone_global_pose(skel.get_bone_parent(hd)).basis
+		skel.set_bone_pose_rotation(hd, (hp.inverse() * Basis(right, -aim_pitch * 0.6) * hb).orthonormalized().get_rotation_quaternion())
+	_g.clear()
+	for i in skel.get_bone_count():
+		_g[i] = skel.get_bone_global_pose(i)
+	var ra := skel.get_bone_global_rest(ar)
+	var rf := skel.get_bone_global_rest(fr)
+	var ln := (rf.origin - ra.origin).length() * 2.05   # длина руки
+	var dir := Basis(right, -aim_pitch) * fwd
+	var sr := _gp(ar).origin
+	if aim_kind == 3:
+		_reach_arm(ar, fr, ra, rf, sr + Vector3(rx * 0.15, 0.62, 0) * ln - fwd * ln * 0.35)
+		_reach_arm(al, fl, skel.get_bone_global_rest(al), skel.get_bone_global_rest(fl), _gp(al).origin + dir * ln * 0.9)
+	else:
+		var grip := sr + dir * ln * 0.97
+		_reach_arm(ar, fr, ra, rf, grip)
+		if aim_kind == 1:
+			var cheek := grip - dir * ln * lerpf(0.4, 1.15, aim_draw)
+			_reach_arm(al, fl, skel.get_bone_global_rest(al), skel.get_bone_global_rest(fl), cheek)
+	for i in was.size():
+		skel.set_bone_pose_rotation(i, was[i].slerp(skel.get_bone_pose_rotation(i), k))
 
 # щит перед собой поверх любой позы: левая кисть впереди плеча, повёрнута как в покое — щит смотрит вперёд при любом наклоне спины
 func _guard_pose(k: float) -> void:

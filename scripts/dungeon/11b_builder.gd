@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/11_combat.gd"
+extends "res://scripts/dungeon/11a_aim.gd"
 # ГЛУБИНЫ · подземелье · СТРОИТЕЛЬНЫЙ ЖЕЗЛ (game_config → «Строительный жезл»)
 # Цепочка файлов: 01_data → 02_api → … → 11_combat → 11b_builder → 12_run → … → dungeon.gd.
 #

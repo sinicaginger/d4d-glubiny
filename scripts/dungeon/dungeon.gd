@@ -223,6 +223,8 @@ func _input(event: InputEvent) -> void:
 		_drop_held(Input.is_physical_key_pressed(KEY_CTRL))
 	elif k == KEY_H:
 		_quick_heal()
+	elif _phys().enabled and _phys().throw_on and k == _key_code(_phys().key_throw):
+		get_viewport().set_input_as_handled()   # бросок оружия: клавишу держат, её читает _aim_tick (11a_aim.gd)
 	elif k == KEY_R and CFG.r_restart:
 		_build_floor()   # тот же этаж заново, новая раскладка (герой и вещи те же)
 		_say("Этаж перезапущен", 1.2)
@@ -453,11 +455,16 @@ func _physics_process(delta: float) -> void:
 	var rmb := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and captured and not _mac_ctrl() and not (_ro_on() and _ro_button() == MOUSE_BUTTON_RIGHT)
 	var key_f := Input.is_physical_key_pressed(KEY_F)
 	guard_break = maxf(0.0, guard_break - delta)
-	var want_block := rmb or key_f
+	var lmb := captured and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)))
+	var aiming := _aim_tick(delta, lmb, rmb, key_f)   # прицел и броски (11a_aim.gd): с луком правая кнопка целится, щит — на F
+	var want_block := (rmb and not aiming) or key_f
+	if want_block and not _guard_was and sh.is_empty():
+		_parry_swing()   # щита нет — отбить оружием
+	_guard_was = want_block
 	want_block = want_block and not driving and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
 	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
 	var aim := false
-	if CFG.bow_air_slowmo and (rmb or (key_f and _ro_on())) and String(_weapon().get("type", "")) == "bow" \
+	if CFG.bow_air_slowmo and (rmb or _drawing or (key_f and _ro_on())) and String(_weapon().get("type", "")) == "bow" \
 			and not player.is_on_floor() and not climbing and not wall_on and not rope_on and not swimming and not riding and stamina > 0.5:
 		var gnd := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(_cell_of(player.global_position))
 		aim = player.global_position.y - 0.9 - gnd > CFG.bow_air_height or air_aim
@@ -557,7 +564,7 @@ func _physics_process(delta: float) -> void:
 	if sneaking:
 		spd *= CFG.sneak_speed
 	# бег — в любую сторону; только на стене и верёвке вбок Shift не ускоряет, поэтому и силы там не тратит
-	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking \
+	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and wish.length() > 0.1 and stamina > 1.0 and not blocking and not aim_on \
 			and (move_in.y != 0.0 or not (wall_on or rope_on))
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or climbing or wall_on or rope_on or riding
@@ -574,6 +581,8 @@ func _physics_process(delta: float) -> void:
 			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost if swimming else SPRINT_COST) * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
+	if aim_on:
+		spd *= _phys().aim_walk
 	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
 	if world_on and (need_rest < 25.0 or need_warm < 25.0 or need_cool < 25.0) and _wdef().needs_enabled:
 		regen *= 1.0 - _wdef().needs_stamina
@@ -598,7 +607,9 @@ func _physics_process(delta: float) -> void:
 	if _ro_on():
 		bfov = CFG.ro_fov
 		fov_add = 0.0
-	cam.fov = lerpf(cam.fov, bfov + fov_add, delta * 6.0)
+	elif aim_k > 0.0 and not _lock_valid():
+		bfov = lerpf(bfov, _phys().aim_fov, aim_k)
+	cam.fov = lerpf(cam.fov, bfov + fov_add, minf(1.0, delta * (14.0 if aim_on else 6.0)))
 	# лужи: лава/кислота/пустота жгут
 	if in_pool and (pn == "лава" or pn == "кислота" or pn == "пустота"):
 		pool_tick -= delta
@@ -642,7 +653,7 @@ func _physics_process(delta: float) -> void:
 
 	if _ro_on():
 		_ro_hold(delta)
-	elif captured and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or (_mac_ctrl() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))):
+	elif lmb:
 		_attack()
 	_bld_update(delta)
 	if swing_pending and swing_t <= 1.0 - CFG.hero_hit_moment:
@@ -751,6 +762,7 @@ func _process(_d: float) -> void:
 		_tpas = tp_anim
 	_liquid_tick()
 	_flurry_tick()
+	_parry_tick(_d)
 	_grips_tick(_d)
 	if pose_hold >= 0.0:
 		swing_t = pose_hold
@@ -763,6 +775,7 @@ func _process(_d: float) -> void:
 	_rope_frame()
 	_lie_tick(_d)
 	_tp_update(_d)
+	_aim_frame(_d)
 	_crown_tick(_d)
 	call("_hero_portrait_tick")
 	call("_test_tick")
@@ -940,6 +953,7 @@ func _menu_bg_tick(d: float) -> void:
 		if wdc.anime_clouds and wdc.cloud_layout == 0:
 			clouds_root.global_position = Vector3(p.x, 0.0, p.z)
 			clouds_root.rotation.y += d * wdc.cloud_speed / maxf(wdc.cloud_ring * 1.3, 1.0)
+var _guard_was := false         # кнопка щита была нажата кадром раньше
 var air_aim := false            # лук в прыжке: время замедлено
 var surfing := false            # катится на щите (game_config «Движение и падения» → «Катание на щите»)
 var surf_v := Vector3.ZERO
@@ -1324,7 +1338,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.mesh = body.mesh if body != null else _tp_weapon_mesh(tex, mir)
 		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
-	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or not is_wpn
+	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
@@ -1355,6 +1369,8 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		# доворот вокруг клинка (на картинке клинок идёт по диагонали вверх-вправо)
 		b = b * Basis(Vector3(-1.0 if mir else 1.0, 1, 0).normalized(), deg_to_rad(roll))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off) * fit
+	if in_hand:
+		_aim_grip(mi, hand, fit, px2, mir, String(w.get("icon", "")) == "bow")
 	return true
 
 # удар всем телом (hero_strike.gd): что в руке и насколько глубокий выпад
@@ -1592,8 +1608,9 @@ func _mouse_look(rel: Vector2) -> void:
 			rel *= CFG.lock_mouse
 		sit_idle = 0.0
 		sit_mouse = true
-		orb_yaw -= rel.x * mouse_sens * CFG.tp_mouse
-		orb_pitch = clampf(orb_pitch - rel.y * mouse_sens * CFG.tp_mouse, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
+		var ms := mouse_sens * CFG.tp_mouse * lerpf(1.0, _phys().aim_mouse, aim_k)
+		orb_yaw -= rel.x * ms
+		orb_pitch = clampf(orb_pitch - rel.y * ms, deg_to_rad(CFG.tp_pitch_min), deg_to_rad(CFG.tp_pitch_max))
 	else:
 		player.rotate_y(-rel.x * mouse_sens)
 		head.rotate_x(-rel.y * mouse_sens)
@@ -1637,9 +1654,11 @@ func _orbit_camera(delta: float) -> void:
 	lock_cam_k = move_toward(lock_cam_k, 1.0 if locked else 0.0, delta * CFG.lock_cam_speed * 0.5)
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
 	want *= 1.0 - 0.3 * _lie_cam
+	var ak := smoothstep(0.0, 1.0, aim_k) * (1.0 - lk)   # прицел из-за плеча; при захвате цели камера прежняя
+	want = lerpf(want, _phys().aim_dist, ak)
 	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k + _fr_up * _crd().ride_cam * 0.8
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
-	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk + _fr_aside * _crd().ride_cam) + Vector3.UP * CFG.lock_cam_height * lk
+	var off := b.z * want + b.x * (lerpf(lerpf(CFG.tp_side, CFG.sit_cam_side, sk), _phys().aim_side, ak) + CFG.lock_cam_side * lk + _fr_aside * _crd().ride_cam) + Vector3.UP * (CFG.lock_cam_height * lk + _phys().aim_height * ak)
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
 	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
 	q.collision_mask = SEE_MASK
@@ -1713,6 +1732,7 @@ func _tp_update(delta: float) -> void:
 		model.set("sneak", maxf(sneak_k, guard_low_k))
 		model.set("guard", guard_k)
 		model.set("guard_pos", CFG.shield_arm_pos)
+		_aim_pose(model)
 		model.set("sneak_crouch", CFG.sneak_crouch)
 		model.set("sneak_lean", CFG.sneak_lean)
 		if scr == "create":

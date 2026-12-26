@@ -308,6 +308,8 @@ func _update_projectiles(delta: float) -> void:
 			var want2 := (player.global_position - pn.global_position).normalized() * vel.length()
 			vel = vel.lerp(want2, clampf(float(p["ehoming"]) * delta, 0.0, 1.0))
 			p["vel"] = vel
+		if p.has("grav"):
+			vel = call("_arrow_fall", p, vel, delta)   # прицельная стрела: дуга (11a_aim.gd)
 		var old := pn.global_position
 		var pos := old + vel * delta
 		pn.global_position = pos
@@ -361,11 +363,14 @@ func _update_projectiles(delta: float) -> void:
 				var en: Node3D = e["node"]
 				if not is_instance_valid(en) or hits.has(en.get_instance_id()):
 					continue
-				var d := en.global_position - pos
-				var cy := en.global_position.y + float(e["h"]) * 0.5
-				if Vector2(d.x, d.z).length() < float(e["rad"]) + 0.25 * float(p["big"]) and absf(cy - pos.y) < float(e["h"]) * 0.5 + 0.5:
+				# весь путь за кадр, а не только его конец: быстрая стрела не проскочит насквозь
+				var at: Vector3 = call("_touch", old, pos, e, 0.25 * float(p["big"]), 0.12 if p.has("aimed") else 0.5)
+				if at != Vector3.INF:
 					hits.append(en.get_instance_id())
-					_hit_enemy(e, float(p["dmg"]), vel, 4.0, float(p.get("wstun", 0.0)), "poison" if bool(p.get("wpoison", false)) else elem)
+					if p.has("aimed"):
+						call("_arrow_hit", p, e, at, vel)
+					else:
+						_hit_enemy(e, float(p["dmg"]), vel, 4.0, float(p.get("wstun", 0.0)), "poison" if bool(p.get("wpoison", false)) else elem)
 					_proj_effect(p, pos, e)
 					if bool(p.get("chain", false)):
 						_chain_bolt(e, float(p["dmg"]) * 0.5, 2)
@@ -389,6 +394,8 @@ func _update_projectiles(delta: float) -> void:
 			var pd := player.global_position - pos
 			pd.y = 0.0
 			if pd.length() < 0.55 and absf(pos.y - player.global_position.y) < 1.0:
+				if _parry_shot(p, vel):
+					continue
 				var hp0 := player_hp
 				last_hit_by = String(p.get("src", "снаряд"))
 				_hurt_player(float(p["dmg"]), pos - vel.normalized() * 2.0)
