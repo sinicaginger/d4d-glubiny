@@ -39,11 +39,17 @@ func _beast_key(e: Dictionary) -> String:
 		return "b:" + String(e["name"])
 	return kind if Game.enemy_defs.has(kind) else ""
 
+# имя врага без приставок ночи и элиты: страница у них общая
+func _foe_name(e: Dictionary) -> String:
+	var d: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
+	return String(e["name"]) if d == null or _beast_key(e).begins_with("b:") else d.title
+
 func _beast_meet(e: Dictionary) -> void:
 	var c := _cell_of((e["node"] as Node3D).global_position)
 	var where := String(_land_biome(c).title) if surface and world_on else String(biome.get("name", ""))
 	beast_met[_beast_key(e)] = {"where": where, "when": ("ночью" if _is_night() else "днём") if surface and world_on else "", "kind": String(e["kind"]), "n": 0}
-	_log("В бестиарии новая запись: %s. Открыть — %s" % [String(e["name"]), _crd().key_album], Color(0.7, 0.9, 1.0))
+	if not _news("foe_new", "album", _foe_name(e), _beast_key(e), 1):
+		_log("В бестиарии новая запись: %s. Открыть — %s" % [String(e["name"]), _crd().key_album], Color(0.7, 0.9, 1.0))
 
 func _prog_kill(e: Dictionary) -> void:
 	super(e)
@@ -52,6 +58,8 @@ func _prog_kill(e: Dictionary) -> void:
 		return
 	if not beast_met.has(k):
 		_beast_meet(e)
+	elif int(beast_kills.get(k, 0)) == 1 or k.begins_with("b:") and int(beast_met[k].get("n", 0)) == 0:   # первая победа: на странице теперь повадки
+		_news("foe_won", "album", _foe_name(e), k, 1)
 	if e.has("fboss") or e.has("gboss"):
 		beast_met[k]["n"] = int(beast_met[k].get("n", 0)) + 1
 

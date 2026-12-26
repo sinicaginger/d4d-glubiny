@@ -59,9 +59,13 @@ func _recipe_learn(id: String) -> bool:
 	if r == null or not r.enabled or _recipe_open(r):
 		return false
 	recipes_known.append(id)
-	_say(_craft().learned.replace("{what}", r.title), 4.0, Color(1.0, 0.9, 0.6))
+	if not _news_recipe(r, id):
+		_say(_craft().learned.replace("{what}", r.title), 4.0, Color(1.0, 0.9, 0.6))
 	Audio.play("quest_take")
 	return true
+
+func _news_recipe(r: RecipeDef, id: String) -> bool:
+	return (load("res://config/news.tres") as NewsDef).recipes and _news("recipe", "craft", r.title, id, r.where, _craft().learned.replace("{what}", "{name}"))
 
 # ───── ИЗ ЧЕГО ─────
 
@@ -434,6 +438,8 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 			if worst < 0.0 or worst >= 99.5:
 				row["can"] = false
 				row["effect"] = "Сейчас чинить нечего" if worst >= 0.0 else "Ты ничего не несёшь"
+	if _news_fresh("craft").has(_recipe_id(r)):
+		row["title"] = String(row["title"]) + " · новое"
 	return row
 
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид

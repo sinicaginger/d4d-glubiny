@@ -225,7 +225,8 @@ func _prog_kill(e: Dictionary) -> void:
 	beast_kills[kind] = int(beast_kills.get(kind, 0)) + 1
 	if _beast_step(kind) > before:
 		var nm := String(e.get("name", kind)).replace("Тень: ", "").replace("Элитный: ", "")
-		_log("Бестиарий: %s — ступень %d (+%d%% урона по ним)" % [nm, _beast_step(kind), int(round(_beast_bonus(kind) * 100.0))], Color(0.7, 0.9, 1.0))
+		if not _news("foe_step", "album", nm, kind, 1):
+			_log("Бестиарий: %s — ступень %d (+%d%% урона по ним)" % [nm, _beast_step(kind), int(round(_beast_bonus(kind) * 100.0))], Color(0.7, 0.9, 1.0))
 
 func _prog_level_up() -> void:
 	var pd := _pd()
@@ -233,6 +234,8 @@ func _prog_level_up() -> void:
 		return
 	stat_pts += pd.stat_points
 	skill_pts += pd.skill_points
+	if pd.stat_points + pd.skill_points > 0 and _news("level", "prog"):
+		return
 	_log("Новый уровень: +%d очк. характеристик%s — окно «Развитие» (K)" % [pd.stat_points, ", +%d умений" % pd.skill_points if pd.skills_on else ""], Color(1.0, 0.9, 0.5))
 
 func _prog_save(h: Dictionary) -> void:
