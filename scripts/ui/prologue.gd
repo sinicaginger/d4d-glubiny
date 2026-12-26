@@ -423,6 +423,10 @@ func _finish() -> void:
 	_sound_back()
 	ended.emit()
 
+## вот-вот кончится: поле под чернотой пора рисовать
+func almost() -> bool:
+	return _over or _skip >= 0.0 or _t > def.seconds - 0.6
+
 func _input(ev: InputEvent) -> void:
 	if _over:
 		return
