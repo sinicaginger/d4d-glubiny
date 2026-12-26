@@ -66,7 +66,7 @@ func _dlv_scan(mode: ResourceLoader.CacheMode) -> void:
 				_dlv_defs[f.get_basename()] = d
 
 func _dlv_on() -> bool:
-	return world_on and _dlv().enabled and not Game.menu_bg
+	return world_on and _dlv().enabled and not Game.nature_only()
 
 func _cargo_def(c: Dictionary) -> CargoDef:
 	_dlv()

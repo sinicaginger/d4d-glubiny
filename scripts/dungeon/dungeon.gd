@@ -59,7 +59,7 @@ func _set_scr(s: String) -> void:
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
-	Input.mouse_mode = _mouse_play_mode() if s == "play" else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = _mouse_play_mode() if s == "play" and not Game.menu_bg else Input.MOUSE_MODE_VISIBLE
 	_menu_sync()
 
 # переход в другую сцену (таверна, главное меню)
@@ -719,7 +719,8 @@ func _wish_dir() -> Vector3:
 
 func _process(_d: float) -> void:
 	if Game.menu_bg:
-		_menu_bg_tick(_d)
+		if menu_ready:
+			_menu_bg_tick(_d)
 		return
 	anim_tick = true
 	if CFG.anim_fps > 0:
@@ -813,10 +814,17 @@ var _step_cd := 0.0
 # ───── ФОН ГЛАВНОГО МЕНЮ: настоящий мир (сид game_config menu_seed) у стартовой точки, без героя и интерфейса ─────
 var _mb_ang := 0.0
 var _mb_center := Vector3.ZERO
+var menu_ready := false             # мир за меню построен целиком
+var _mb_hidden: Array[CanvasLayer] = []
+var _mb_cam := {}                   # какой была камера до меню
 func _menu_bg_start() -> void:
 	scr = "menu"
+	_mb_hidden.clear()
 	for cl: Node in find_children("*", "CanvasLayer", true, false):
-		(cl as CanvasLayer).visible = false
+		if (cl as CanvasLayer).visible:
+			(cl as CanvasLayer).visible = false
+			_mb_hidden.append(cl)
+	_mb_cam = {"transform": cam.transform, "fov": cam.fov, "far": cam.far, "top_level": cam.top_level}
 	if tp_root != null and is_instance_valid(tp_root):
 		tp_root.visible = false
 	player.visible = false
@@ -830,7 +838,54 @@ func _menu_bg_start() -> void:
 	if surface:
 		day_time = fmod(CFG.menu_hour / 24.0, 1.0)
 		_dn_t = 0.0
+	menu_ready = true
 	_menu_bg_tick(0.0)
+
+## тот же мир становится фоном создания героя: ничего не строится заново (Game._start_create)
+func menu_to_create() -> void:
+	menu_ready = false
+	sv = Game.sv
+	for cl in _mb_hidden:
+		if is_instance_valid(cl):
+			cl.visible = true
+	_mb_hidden.clear()
+	cam.top_level = bool(_mb_cam["top_level"])
+	cam.transform = _mb_cam["transform"]
+	cam.fov = float(_mb_cam["fov"])
+	cam.far = float(_mb_cam["far"])
+	_create_place()
+	player.visible = true
+	hero_look_d = {}
+	hero_name = ""
+	_hero_relook()
+	day_time = _wdef().start_time
+	_dn_t = 0.0
+	_surf_recheck()   # фоновые куски земли при переезде выброшены: поставить их снова
+	_set_scr("play")
+	_open_create()
+
+## герой готов, мир снова за кнопками меню
+func create_to_menu() -> void:
+	if create_ui != null:
+		create_ui.queue_free()   # для следующего героя окно откроется с чистого листа
+		create_ui = null
+	if is_instance_valid(_create_lamp):
+		_create_lamp.queue_free()
+	_create_lamp = null
+	tp_on = _create_tp
+	_create_place()
+	player.rotation.y = _create_yaw
+	_orbit_reset()
+	_surf_recheck()
+	_menu_bg_start()
+
+# герой — на стартовой точке (за меню его место занимает камера)
+func _create_place() -> void:
+	var sp := _cc(start_cell)
+	player.global_position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
+	player.velocity = Vector3.ZERO
+	vel_y = 0.0
+	fall_peak = player.global_position.y
 
 func _menu_bg_tick(d: float) -> void:
 	_mb_ang += deg_to_rad(CFG.menu_cam_speed) * d

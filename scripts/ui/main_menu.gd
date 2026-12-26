@@ -15,6 +15,9 @@ var _continue: Button
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Game.leave_world()   # вернулись из мира — он сохранён
+	Game.hero_id = ""
+	Game.hero_only = false
+	Game.create_backdrop = false
 	Audio.set_context("menu", "")
 	_backdrop()
 	%Play.pressed.connect(func() -> void: Game.go(play_scene))
@@ -60,15 +63,18 @@ func _backdrop() -> void:
 func _backdrop_busy(_dt: float, vp: SubViewport) -> bool:
 	if _menu_world == null:
 		return false
-	var dg := vp.get_child(0) if vp.get_child_count() > 0 else null
-	return dg == null or not dg.is_node_ready() or bool(dg.call("_surf_busy"))
+	return not _grown() or bool(_dungeon.call("_surf_busy"))
 
 # настоящий мир по сиду game_config.menu_seed: строится в своём окне (SubViewport) под кнопками.
 # Без героя, интерфейса, домов, жителей и мобов; камера облетает стартовую точку (game_config menu_cam_*).
 func _world_backdrop() -> Control:
-	Loading.begin("menu")   # до сборки фона меню ещё не показывается: экран загрузки (game_config «Экран загрузки»)
-	Loading.step("scene")
-	var w := (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
+	var kept := Game.kept_world   # вернулись из создания героя: мир уже построен
+	Game.kept_world = null
+	var slow: bool = Game.cfg.menu_instant and kept == null
+	if not slow and kept == null:
+		Loading.begin("menu")   # до сборки фона меню ещё не показывается: экран загрузки (game_config «Экран загрузки»)
+		Loading.step("scene")
+	var w := Game.world if kept != null else (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
 	if Game.cfg.menu_seed != 0:
 		w.world_seed = Game.cfg.menu_seed
 	Game.world = w
@@ -86,14 +92,114 @@ func _world_backdrop() -> Control:
 	vp.audio_listener_enable_3d = false
 	box.add_child(vp)
 	Gfx.add_view(vp)
+	_view = vp
+	if kept != null:
+		_dungeon = kept
+		vp.add_child(kept)
+		kept.call_deferred("create_to_menu")   # когда окно встанет на экран
+		return box
+	if slow:
+		box.hide()   # пока мир не готов, не рисуется
+		_grow.call_deferred(box)
+		return box
 	var ps := Loading.fetch(Game.SCENE_DUNGEON) as PackedScene
 	var dg := (ps if ps != null else load(Game.SCENE_DUNGEON) as PackedScene).instantiate()
 	Loading.step("hero")
-	vp.add_child.call_deferred(dg)   # мир строится уже после того, как меню показалось
+	_dungeon = dg
+	vp.add_child.call_deferred(dg)
 	return box
+
+# ───── МЕНЮ СРАЗУ, МИР — ПОТОМ (game_config menu_instant) ─────
+# Меню уже на экране, а мир за ним строится по частям (dungeon: Game.menu_slow, _breath). Пока его нет — снимок с прошлого запуска.
+const PICTURE := "user://menu_world.jpg"
+var _dungeon: Node = null       # мир за кнопками
+var _view: SubViewport = null
+var _asked := false             # мир уже отдают окну создания героя
+
+func _grown() -> bool:
+	return is_instance_valid(_dungeon) and bool(_dungeon.get("menu_ready"))
+
+func _grow(box: Control) -> void:
+	var pic := TextureRect.new()
+	pic.name = "Picture"
+	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var img := Image.load_from_file(PICTURE) if FileAccess.file_exists(PICTURE) else null
+	if img != null and not img.is_empty():
+		pic.texture = ImageTexture.create_from_image(img)
+	add_child(pic)
+	move_child(pic, box.get_index())   # под миром: он проявляется поверх снимка
+	for i in 3:
+		await get_tree().process_frame
+	# сцена со всеми скриптами читается с диска в фоне
+	var ps: PackedScene = null
+	if ResourceLoader.load_threaded_request(Game.SCENE_DUNGEON) == OK:
+		while not _asked and ResourceLoader.load_threaded_get_status(Game.SCENE_DUNGEON) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		ps = ResourceLoader.load_threaded_get(Game.SCENE_DUNGEON) as PackedScene
+	if ps == null:
+		ps = load(Game.SCENE_DUNGEON) as PackedScene
+	_dungeon = ps.instantiate()
+	Game.menu_slow = not _asked
+	_view.add_child(_dungeon)
+	while not _asked and not _grown():
+		await get_tree().process_frame
+	if _asked:
+		return   # дальше миром распоряжается give_world
+	Game.menu_slow = false
+	box.modulate.a = 0.0
+	box.show()
+	# первые кадры — самые долгие (видеокарта готовит материалы), а земля вокруг камеры ещё грубая: их не видно
+	var t := Time.get_ticks_msec()
+	var n := 0
+	while n < 20 or (bool(_dungeon.call("_surf_busy")) and Time.get_ticks_msec() - t < 2500):
+		await get_tree().process_frame
+		if _asked:
+			return
+		n += 1
+	var tw := create_tween()
+	tw.tween_property(box, "modulate:a", 1.0, 0.8)
+	tw.tween_callback(pic.queue_free)
+	tw.tween_interval(1.5)   # трава и дальняя земля уже точно на месте
+	tw.tween_callback(_keep_picture)
+
+# снимок мира без кнопок — на следующий запуск
+func _keep_picture() -> void:
+	if _asked:
+		return
+	var img := _view.get_texture().get_image()
+	if img == null or img.is_empty():
+		return
+	WorkerThreadPool.add_task(func() -> void:
+		if img.get_width() > 1920:
+			img.resize(1920, img.get_height() * 1920 / img.get_width(), Image.INTERPOLATE_BILINEAR)
+		img.convert(Image.FORMAT_RGB8)
+		img.save_jpg(PICTURE, 0.9))
+
+## отдать построенный мир окну создания героя (Game._start_create); null — такого мира за меню нет.
+## Ещё строится — достроить сразу, за экраном загрузки
+func give_world(world_seed: int) -> Node:
+	if _menu_world == null or _menu_world.world_seed != world_seed or _asked:
+		return null
+	_asked = true
+	if not _grown():
+		Loading.begin("menu")
+		Game.menu_slow = false   # дальше без передышек
+		while not _grown():
+			await get_tree().process_frame
+		Loading.finish()
+	var dg := _dungeon
+	_dungeon = null
+	Game.world = _menu_world
+	_menu_world = null   # мир ушёл вместе с окном: при закрытии меню его не трогать
+	_view.remove_child(dg)
+	return dg
 
 var _menu_world: WorldDef = null
 func _exit_tree() -> void:
+	Game.menu_slow = false
 	Game.menu_bg = false
 	if _menu_world != null and Game.world == _menu_world:
 		Game.world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
