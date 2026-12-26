@@ -76,4 +76,4 @@ extends Resource
 @export_multiline var ask_say := "Есть одно дело. Нам бы вот чего: {what}. Не к спеху."
 @export_multiline var ask_wait := "Всё ещё ждём: {what}. У тебя пока {have}."
 @export_multiline var ask_none := "Пока ничего. Отдохни, загляни потом."
-@export_multiline var ask_thanks := "Принесла! Теперь заживём ещё лучше."
+@export_multiline var ask_thanks := "Вот это да, спасибо! Теперь заживём ещё лучше."

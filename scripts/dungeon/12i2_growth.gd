@@ -301,6 +301,7 @@ func _surf_car_spawn() -> void:
 	for p: Dictionary in _posts:
 		if _grow_step(int(p["vi"])) > 0:
 			_grow_build(int(p["vi"]), false)
+			Loading.tick()
 
 # места под всё разом: место растёт дальше, а то, что уже стоит, не переезжает
 func _grow_plan(vi: int) -> Dictionary:
