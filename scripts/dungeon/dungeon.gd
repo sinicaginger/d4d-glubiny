@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13c_menu.gd"
+extends "res://scripts/dungeon/13d_wheel.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -132,6 +132,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if Game.menu_bg:
+		return
+	if _wheel_input(event):
+		get_viewport().set_input_as_handled()   # колесо действий (13d_wheel.gd)
 		return
 	# окна без паузы (inv_live): камера стоит. С галочкой inv_mouse_look мышь крутит её и над окнами, кроме перетаскивания окна
 	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and CFG.inv_mouse_look and _win_drag_off.x < 0.0:
@@ -800,6 +803,7 @@ func _process(_d: float) -> void:
 			_air_fx.visible = false
 		if hitstop_until == 0:
 			Engine.time_scale = float(call("_time_base"))
+	_wheel_tick(_d)
 	_end_hitstop()
 	_vs_hook()
 	_vs_update()

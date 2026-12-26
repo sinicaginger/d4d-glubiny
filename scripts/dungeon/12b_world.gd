@@ -2393,7 +2393,7 @@ func _day_tick(delta: float) -> void:
 	var night := _is_night()
 	if night != _was_night:
 		_was_night = night
-		_log("Темнеет. [%s] палатка · [%s] костёр · [%s] факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches] if night else "Рассвет", Color(0.8, 0.85, 1.0))
+		_log(_dusk_text() if night else "Рассвет", Color(0.8, 0.85, 1.0))
 
 # где солнце между востоком (0) и западом (1); ночью луна стоит посередине
 func _sun_u() -> float:
@@ -2442,6 +2442,10 @@ func _light_node(kind: String, p: Vector3, smokes := true, own := false) -> void
 	if kind == "fire":
 		_fire_add(p, l, true, smokes, root)
 		interacts.append({"kind": "campfire", "pos": p + Vector3(0, 0.6, 0)})
+
+# что подсказать в сумерках → 13d_wheel.gd: с колесом клавиши не перечисляем
+func _dusk_text() -> String:
+	return "Темнеет. [%s] палатка · [%s] костёр · [%s] факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches]
 
 # факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
 func _place_light(kind: String) -> void:
