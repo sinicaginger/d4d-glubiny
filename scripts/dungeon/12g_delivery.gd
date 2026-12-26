@@ -209,7 +209,7 @@ func _post_build(v: Vector2i, vi: int) -> void:
 	_rl_as()
 	var who := p + face * 1.25 + side * 0.4
 	who.y = _surf_h(who)
-	_f_person(who, face, d.post_cloth, Color(0.35, 0.24, 0.16))
+	_f_person(who, face, d.post_cloth)
 	_vox_flush()
 	_static_box(p + Vector3(0, 0.4, 0), (side * 2.4 + face * 1.4).abs() + Vector3(0, 1.2, 0))
 	var lab := _label3d(d.post_name, Color(0.8, 0.95, 1.0), 0.0, 44)
@@ -313,10 +313,7 @@ func _goal_build(to: Vector2i) -> void:
 	box.call(Vector3(-0.4, 0.25, -0.35), Vector3(0.12, 1.9, 0.12), d.post_wood.darkened(0.2))
 	box.call(Vector3(-0.2, 2.05, -0.35), Vector3(0.5, 0.1, 0.1), d.post_wood.darkened(0.2))
 	_rl_as()
-	var n := world_root.get_child_count()
-	_f_person(who, face, d.goal_cloth, Color(0.3, 0.22, 0.16))
-	for i in range(world_root.get_child_count() - 1, n - 1, -1):   # тело человека убирается вместе с ним
-		world_root.get_child(i).reparent(root)
+	_f_person(who, face, d.goal_cloth, 1).reparent(root)   # убирается вместе с местом
 	_vox_flush(root)
 	var warm := Color(1.0, 0.75, 0.45)
 	var lamp := spot + face * -0.35 + Vector3(0, 1.85, 0)
