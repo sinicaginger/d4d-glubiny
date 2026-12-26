@@ -4381,7 +4381,28 @@ func _circle_seat(k: int, n: int) -> Vector3:
 	p.y = _surf_h(p)
 	return p
 
+# в кругу трава вытоптана: иначе сидящих за ней не видно
+func _circle_bare(no_grass: Image) -> void:
+	if not _circle_on():
+		return
+	var c := _cc(village_cell)
+	var r := _wdef().circle_radius + 1.0
+	var a := Vector2i(((Vector2(c.x, c.z) - Vector2.ONE * r) / HM_RES).floor())
+	var n := int(ceilf(r * 2.0 / HM_RES))
+	for y in range(maxi(0, a.y), mini(no_grass.get_height(), a.y + n + 1)):
+		for x in range(maxi(0, a.x), mini(no_grass.get_width(), a.x + n + 1)):
+			if Vector2(float(x) * HM_RES - c.x, float(y) * HM_RES - c.z).length() < r:
+				no_grass.set_pixel(x, y, Color.WHITE)
+
+# каждый сидит на плоском камне
 func _circle_sit(n: Dictionary, p: Vector3) -> void:
+	_vox_begin()
+	_rl_as("plain")
+	_vox_box(p + Vector3(-0.5, -0.4, -0.5), p + Vector3(0.5, 0.2, 0.5), Color(0.6, 0.6, 0.58))
+	_vox_box(p + Vector3(-0.6, -0.4, -0.35), p + Vector3(0.6, 0.12, 0.35), Color(0.54, 0.54, 0.53))
+	_rl_as()
+	_vox_flush()
+	p.y += 0.2
 	n["pos"] = p
 	n["face"] = ((_cc(village_cell) - p) * Vector3(1, 0, 1)).normalized()
 	(n["node"] as Node3D).position = p

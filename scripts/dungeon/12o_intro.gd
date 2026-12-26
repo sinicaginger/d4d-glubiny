@@ -33,6 +33,7 @@ func _intro_after() -> void:
 	_rope_way = []
 	_rope_none = false
 	_box_fix()
+	_rope_old()
 	_box_show()
 	_people_sync(true)
 	if _intro_on():
@@ -185,8 +186,9 @@ func _story_tick(delta: float) -> void:
 		return
 	super(delta)
 	var s := _story_step()
-	var rope := s != null and s.kind == 13 and surface   # испытать верёвку: дорога до обрыва тихая
-	if rope and s.show_on_map:
+	var step := s != null and s.kind == 13 and surface
+	var rope := step or surface and _rope_asked() and story_i > 0   # испытать верёвку: дорога до обрыва тихая
+	if step and s.show_on_map:
 		_story_cell = _rope_place()
 	_story_box(s)
 	if rope == _rope_way.is_empty() and (not rope or not _rope_none):
@@ -713,6 +715,9 @@ func _interact() -> void:
 			_intro_talk()
 			return
 		var s := _story_step()
+		if (_rope_asked() or s != null and s.kind == 13) and _rope_count() == 0 and String(n["role"]) == _rope_giver() and not (s != null and s.kind == 0 and s.target == String(n["role"])):
+			_tell(n, [_story().rope_again] as Array[String], func() -> void: _rope_gift())
+			return
 		if _box_due() and _guide.is_empty() and _story().box_hush != "" and not _box_find().is_empty():
 			_tell(n, [_story().box_hush] as Array[String], func() -> void: pass)
 			return
@@ -767,6 +772,83 @@ func _story_check() -> void:
 	for i in range(was, mini(story_i, d.steps.size() if d != null else 0)):
 		if d.steps[i].gives_rope:
 			_rope_gift()
+			if not d.steps.any(func(s: StoryStepDef) -> bool: return s.kind == 13):   # а в истории такого шага нет
+				_rope_ask()
+
+# ─ побочное задание «испытать верёвку»: в герое (poi_done) хранится, что его дали и что оно сделано ─
+
+const ROPE_ASK := "rope_ask"
+const ROPE_OK := "rope_ok"
+
+func _rope_ask() -> void:
+	if _story().rope_side and not poi_done.has(ROPE_ASK):
+		poi_done.append(ROPE_ASK)
+		_quest_hud()
+
+func _rope_asked() -> bool:
+	var d := _story()
+	return d != null and d.enabled and d.rope_side and world_on and poi_done.has(ROPE_ASK) and not poi_done.has(ROPE_OK) \
+		and _rope_def().enabled and (not surface or _rope_place().x >= 0)
+
+# кто дал верёвки, тот даст и новые
+func _rope_giver() -> String:
+	for s: StoryStepDef in _story().steps:
+		if s.gives_rope:
+			return s.target
+	return ""
+
+func _rope_section() -> Dictionary:
+	if not _rope_asked():
+		return {}
+	var d := _story()
+	return {"title": d.rope_head, "lines": [{"text": _story_fmt(d.rope_title), "state": 3}, {"text": _story_fmt(d.rope_hint if _rope_count() > 0 else d.rope_lost), "state": 3}]}
+
+func _rope_row() -> Dictionary:
+	if not _rope_asked():
+		return {}
+	var d := _story()
+	var t := _story_fmt(d.rope_hint if _rope_count() > 0 else d.rope_lost)
+	return {"title": d.rope_head, "desc": "[color=#ffe08a]%s[/color]\n\n[i]%s[/i]" % [_story_fmt(d.rope_title), t.left(1).to_upper() + t.substr(1)],
+		"progress": -1.0, "progress_text": "", "reward": "Награда: %d опыта" % _xp_worth("story", d.rope_xp) if d.rope_xp > 0 else "", "story": true}
+
+func _rope_tried() -> void:
+	if not _rope_asked():
+		return
+	poi_done.append(ROPE_OK)
+	var t := _story_fmt(_story().rope_title)
+	_log("✔ %s" % t, Color(0.7, 1.0, 0.7))
+	Audio.play("quest_done")
+	if _story().rope_xp > 0:
+		_gain_xp(_story().rope_xp, "story", t, true)
+	_quest_hud()
+	_hero_save()
+
+# маленькое кольцо у обрыва, только на большой карте
+func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
+	super(origin, px, clip)
+	if big_map and surface and _rope_asked():
+		var p := origin + (Vector2(_rope_place()) + Vector2(0.5, 0.5)) * px
+		if clip.has_point(p):
+			overlay.draw_arc(p, 7.0, 0.0, TAU, 24, Color(0, 0, 0, 0.6), 3.5)
+			overlay.draw_arc(p, 7.0, 0.0, TAU, 24, Color(0.85, 0.8, 0.65), 1.6)
+
+# до убранных из истории шагов дошёл раньше: верёвка уже испытана (шагов тогда было на три больше, четвёртый — верёвка)
+var _rope_step0 := -1
+func _story_load(h: Dictionary) -> void:
+	super(h)
+	_rope_step0 = -1
+	var me: Array = (h.get("stories", {}) as Dictionary).get(_story_id(), [])
+	if String(h.get("story_id", "")) == _story_id():
+		me = [int(h.get("story", 0)), 0, int(h.get("story_v", 0))]
+	if me.size() > 2 and int(me[2]) == 4 and _story_added() < 4:
+		_rope_step0 = int(me[0])
+
+func _rope_old() -> void:
+	if _rope_step0 == 3:
+		_rope_ask()   # задание уже висело — осталось, но теперь побочным
+	elif _rope_step0 > 3 and not poi_done.has(ROPE_OK):
+		poi_done.append(ROPE_OK)
+	_rope_step0 = -1
 
 func _rope_gift() -> void:
 	var n := _rope_def().start_count
@@ -825,3 +907,4 @@ func _rope_tick(delta: float) -> void:
 	elif absf(player.global_position.y - _rope_y0) > 2.0:
 		_rope_y0 = player.global_position.y
 		_story_event(13)
+		_rope_tried()

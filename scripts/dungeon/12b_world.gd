@@ -1288,6 +1288,9 @@ func _quest_hud() -> void:
 		(by[head] as Array).append({"text": ("Сдать задание: %s" % _quest_giver_name(q)) if dn else rest, "state": 4 if dn else 3})
 	for h: String in order:
 		secs.append({"title": h, "lines": by[h]})
+	var rs: Dictionary = call("_rope_section")   # побочное: испытать верёвку (12o)
+	if not rs.is_empty():
+		secs.append(rs)
 	var gs: Dictionary = call("_goals_section")   # «Заметки» (12f)
 	if not gs.is_empty():
 		secs.append(gs)
@@ -1892,6 +1895,9 @@ func _refresh_quests(keep := false) -> void:
 			if not st.is_empty():
 				rows.append({"head": "Сюжет"})
 				rows.append(st)
+				var rp: Dictionary = call("_rope_row")
+				if not rp.is_empty():
+					rows.append(rp)
 				if not quests.is_empty():
 					rows.append({"head": "Просьбы жителей"})
 			for qi in quests.size():
