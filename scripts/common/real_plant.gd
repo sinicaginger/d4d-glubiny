@@ -32,8 +32,16 @@ static func build(md: MaterialDef, r: RandomNumberGenerator, k: RealMesh, grass 
 		1:
 			p._flowers(S)
 		2:
-			out = k.bush(S, md.plant_color2, r.randi())
-			p._berries(S)
+			match md.bush_form:
+				0:
+					var form := PlantGen.bush_twigs(S, r)
+					out = k.shrub(S, form[1], md.plant_color2, r.randi())
+					p._shrub(S, form)
+				1:
+					p._cactus(S)
+				_:
+					out = k.bush(S, md.plant_color2, r.randi())
+					p._berries(S)
 		3:
 			p._mushrooms(S)
 		4:
@@ -196,6 +204,63 @@ func _berries(S: float) -> void:
 		var y := rng.randf_range(-0.1, 0.95)
 		var d := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
 		_ball(Vector3(0, S * 0.45, 0) + d * Vector3(S * 0.56, S * 0.46, S * 0.56), S * rng.randf_range(0.025, 0.04), m.plant_color, 0.2, Vector2(0.35, 0))
+
+# веточки и ягоды куста; листва — картинками (RealMesh.shrub)
+func _shrub(S: float, form: Array) -> void:
+	var wood := Color(0.36, 0.26, 0.17)
+	for t: Array in form[0]:
+		var pts := PackedVector3Array()
+		for i in 6:
+			var k := float(i) / 5.0
+			pts.append((t[0] as Vector3).lerp(t[1], k).lerp((t[1] as Vector3).lerp(t[2], k), k))
+		_stem(pts, S * 0.014, wood, 0.15)
+	for t: Array in form[1]:
+		var mid: Vector3 = t[0]
+		var r: Vector3 = t[1]
+		for g in 3:   # ягоды висят кистями по 2–4 у края пучка
+			if rng.randf() > m.plant_dots * 1.6:
+				continue
+			var at := mid + _dir(rng.randf() * TAU) * r.x * 0.95 - Vector3.UP * r.y * rng.randf_range(-0.3, 0.6)
+			for i in rng.randi_range(2, 4):
+				var sz := S * rng.randf_range(0.02, 0.03)
+				_ball(at + Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 0.6), rng.randf_range(-1, 1)) * S * 0.035, sz, m.plant_color, 0.2, Vector2(0.35, 0))
+
+# опунция: плоские лепёшки одна на другой, по верхнему краю — плоды
+func _cactus(S: float) -> void:
+	var green := m.plant_color2
+	for p: Array in PlantGen.cactus_pads(S, rng):
+		var mid: Vector3 = p[0]
+		var up: Vector3 = p[1]
+		var nn: Vector3 = p[2]
+		var h: float = p[3]
+		var side := up.cross(nn)
+		var from := v.size()
+		var rows := []
+		for i in 9:
+			var a := PI * float(i) / 8.0
+			rows.append(Vector2(sin(a) * h, -cos(a) * h * 0.17))
+		_lathe(mid, nn, rows, [green.darkened(0.08), green, green.lightened(0.06)], 18, 0.0)
+		for i in range(from, v.size()):   # книзу лепёшка уже
+			var o := v[i] - mid
+			var k := o.dot(up) / h
+			v[i] -= side * o.dot(side) * (0.25 - 0.12 * k)
+			_dim(i, 0.75 + 0.25 * clampf(k * 0.5 + 0.7, 0.0, 1.0))
+		for i in 14:   # колючки пучками
+			var a := rng.randf() * TAU
+			var q := sqrt(rng.randf()) * 0.85
+			var f := 1.0 if i % 2 == 0 else -1.0
+			var o := mid + (up * sin(a) + side * cos(a) * 0.72) * h * q + nn * f * h * 0.17 * sqrt(1.0 - q * q)
+			_lathe(o, (nn * f + up * 0.3).normalized(), [Vector2(h * 0.012, 0), Vector2(0.0, h * 0.12)], [Color(0.95, 0.9, 0.75)], 3, 0.0)
+		for k: float in [-0.7, -0.25, 0.25, 0.7]:
+			if rng.randf() < m.plant_dots * 1.2:
+				var d := (up * cos(k) + side * sin(k) * 0.75).normalized()
+				var o := mid + (up * cos(k) + side * sin(k) * 0.78) * h * 0.96
+				var w := S * 0.03
+				_lathe(o, d, [Vector2(w * 0.5, 0), Vector2(w, w * 0.9), Vector2(w * 0.95, w * 1.9), Vector2(w * 0.6, w * 2.5), Vector2(0.0, w * 2.3)],
+					[m.plant_color.darkened(0.25), m.plant_color, m.plant_color, m.plant_color.lightened(0.15)], 9, 0.0, Vector2(0.2, 0.1))
+
+func _dim(i: int, k: float) -> void:
+	c[i] = Color(c[i].r * k, c[i].g * k, c[i].b * k, c[i].a)
 
 func _mushrooms(S: float) -> void:
 	var leg := Color(0.93, 0.9, 0.82)

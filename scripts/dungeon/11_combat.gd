@@ -496,6 +496,7 @@ func _drop_relic(pos: Vector3, rid: String) -> void:
 	root.position = Vector3(p.x, p.y, p.z)
 	world_root.add_child(root)
 	var s := _sprite3d(_relic_tex(rid), 0.03, 0.6)
+	_item_look(s, _relic_tex(rid), _relic_icon(rid))
 	s.shaded = false
 	root.add_child(s)
 	var l := OmniLight3D.new()
@@ -516,7 +517,7 @@ func _drop_item(pos: Vector3, it: Dictionary, thrown := false) -> void:
 	world_root.add_child(root)
 	var col: Color = RARITY_COLORS[int(it.get("rarity", 0))]
 	var s := root.get_node("Sprite") as Sprite3D
-	s.texture = _item_tex(it)
+	_item_look(s, _item_tex(it), _item_icon(it))
 	if CFG.world_labels:
 		var lab := _label3d(_iname(it), col, 0.85, 24)
 		lab.pixel_size = 0.005
@@ -1004,8 +1005,8 @@ func _drop_arrows(pos: Vector3, n: int) -> void:
 	root.position = pos
 	world_root.add_child(root)
 	var s := root.get_node("Sprite") as Sprite3D
-	s.texture = _tex("arrows")
 	s.pixel_size *= 0.8
+	_item_look(s, _tex("arrows"), _item_icon({"slot": "ammo", "icon": "arrows"}))
 	s.position.y = 0.2
 	pickups.append({"node": root, "kind": "ammo", "amount": n, "t": 0.3, "spr": s, "sy": 0.2})
 
@@ -1029,6 +1030,7 @@ func _throw_bomb() -> void:
 	cs.shape = sh
 	b.add_child(cs)
 	var spr := _sprite3d(_tex("bomb"), 0.03, 0.0)
+	_item_look(spr, _tex("bomb"), _item_icon({"slot": "bomb", "icon": "bomb"}))
 	spr.shaded = false
 	b.add_child(spr)
 	var dir := _aim_dir()

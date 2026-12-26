@@ -1,8 +1,9 @@
 extends "res://scripts/dungeon/05_items.gd"
-# ГЛУБИНЫ · подземелье · ИКОНКИ ВЕЩЕЙ для окон и хотбара: какая модель у какой вещи
+# ГЛУБИНЫ · подземелье · ВЕЩИ ИЗ КУБИКОВ: какая модель у какой вещи — на иконке, в руках и на земле
 # Цепочка файлов: 01_data → … → 05_items → 05b_icons → 06_inventory → … → dungeon.gd (каждый расширяет предыдущий).
 #
-# Рисует scripts/common/icon_vox.gd, настройки — config/icons.tres. В мире и в руках по-прежнему _item_tex (плоская картинка).
+# Рисует scripts/common/icon_vox.gd, настройки — config/icons.tres. Фигуры для мира — scripts/common/icon_body.gd.
+# Вещь в мире — та же, что на иконке: картинке Sprite3D её даёт _item_look, рукам — _hand_fit, готовая фигура — VoxThing.make.
 # Новой вещи ничего писать не надо: есть models/icons/<имя>.vox — берётся модель, нет — объёмной становится её картинка PNG.
 # Имя: материал, еда — id; оружие, одежда, рецепт — имя файла в config; посылка — cargo_<имя файла без номера>; реликвия — relic_<id>.
 
@@ -84,6 +85,82 @@ func _icon_file(dir: String, title: String) -> String:
 		_icon_files[dir] = m
 	return String((_icon_files[dir] as Dictionary).get(title, ""))
 
+# ───── ВЕЩЬ В МИРЕ ─────
+
+## вещь на земле, на алтаре, в полёте: спрайту — иконка, а фигуру из кубиков по ней поставит _vs_update (13b_voxel_sprites.gd).
+## pic — прежняя пиксельная картинка: по ней размер, и она же видна, если иконки выключены
+func _item_look(s: Sprite3D, pic: Texture2D, icon: Texture2D) -> void:
+	if not s.has_meta("px"):
+		s.set_meta("px", s.pixel_size)
+	var px: float = s.get_meta("px")
+	if icon == null or not icon.has_meta("body") or pic == null:
+		s.texture = pic if pic != null else icon
+		s.pixel_size = px
+		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		return
+	if s.texture == icon:
+		return
+	s.texture = icon
+	var m := px * float(maxi(pic.get_width(), pic.get_height()))
+	s.set_meta("vox_m", m)
+	s.pixel_size = m / float(icon.get_width())
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+# где на прежней картинке оружие: середина вдоль диагонали, длина по ней и поперёк неё, в точках картинки. По ней модель ложится в тот же хват
+var _diag_memo := {}
+func _pic_diag(tex: Texture2D) -> Vector3:
+	var id := tex.get_rid().get_id()
+	if not _diag_memo.has(id):
+		var img := tex.get_image()
+		if img.is_compressed():
+			img = img.duplicate()
+			img.decompress()
+		var lo := INF
+		var hi := -INF
+		var lo2 := INF
+		var hi2 := -INF
+		for y in img.get_height():
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.5:
+					var t := (float(x) + 0.5 - img.get_width() * 0.5 + img.get_height() * 0.5 - float(y) - 0.5) * sqrt(0.5)
+					lo = minf(lo, t - 0.5)
+					hi = maxf(hi, t + 0.5)
+					var t2 := (float(x) - img.get_width() * 0.5 - img.get_height() * 0.5 + float(y) + 1.0) * sqrt(0.5)
+					lo2 = minf(lo2, t2 - 0.5)
+					hi2 = maxf(hi2, t2 + 0.5)
+		_diag_memo[id] = Vector3((lo + hi) * 0.5, hi - lo, hi2 - lo2) if hi > lo else Vector3(0, img.get_width(), img.get_width())
+	return _diag_memo[id]
+
+## как поставить фигуру на место прежней сетки из картинки (в её точках): оружие — по диагонали, остальное — прямо
+func _hand_fit(body: IconBody, pic: Texture2D, weapon: bool, mirror := false, bow := false) -> Transform3D:
+	var s := body.size
+	if s == Vector3.ZERO:
+		return Transform3D.IDENTITY
+	if not weapon:
+		return Transform3D(Basis.from_scale(Vector3.ONE * float(maxi(pic.get_width(), pic.get_height())) / maxf(s.x, maxf(s.y, s.z))), Vector3.ZERO)
+	var d := _pic_diag(pic)
+	var at := Vector3(-1.0 if mirror else 1.0, 1.0, 0.0) * sqrt(0.5) * d.x
+	if bow:   # лук: дугой вперёд, плечи — поперёк
+		return Transform3D(Basis(Vector3.BACK, PI * (-0.25 if mirror else -0.75)).scaled(Vector3.ONE * d.z / maxf(s.x, s.y)), at)
+	var b := Basis(Vector3.BACK, PI * (0.25 if mirror else -0.25))
+	if mirror:
+		b = b * Basis(Vector3.UP, PI)
+	b = b.scaled(Vector3.ONE * d.y / maxf(s.x, s.y))
+	return Transform3D(b, at - (b * body.haft if body.lay else Vector3.ZERO))
+
+# вещи на земле — под новые настройки (иконки выключили, появилась своя модель или картинка)
+func _items_relook() -> void:
+	for pk: Dictionary in pickups:
+		if not is_instance_valid(pk["node"]) or not is_instance_valid(pk.get("spr")):
+			continue
+		match String(pk["kind"]):
+			"item": _item_look(pk["spr"], _item_tex(pk["item"]), _item_icon(pk["item"]))
+			"relic": _item_look(pk["spr"], _relic_tex(String(pk["id"])), _relic_icon(String(pk["id"])))
+			"ammo": _item_look(pk["spr"], _tex("arrows"), _item_icon({"slot": "ammo", "icon": "arrows"}))
+	for it: Dictionary in interacts:
+		if it.has("relic") and is_instance_valid(it.get("spr")):
+			_item_look(it["spr"], _relic_tex(String(it["relic"])), _relic_icon(String(it["relic"])))
+
 # правка config/icons.tres или моделей на ходу (зовёт _hot_live из 07f_surface.gd)
 func _icons_hot(conf: bool) -> void:
 	if conf:
@@ -91,5 +168,6 @@ func _icons_hot(conf: bool) -> void:
 	elif not IconVox.watch():
 		return
 	_icons_reset()
+	_items_relook()
 	if inv_root.visible:
 		call("_refresh_inv")
