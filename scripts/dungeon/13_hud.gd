@@ -589,7 +589,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_map_dim.show_behind_parent = true
 		_map_dim.draw.connect(func() -> void:
-			if _map_cv_on and big_map and CFG.map_dim > 0.0:
+			if _map_cv_on and big_map and CFG.map_new_look and CFG.map_dim > 0.0:
 				_map_dim.draw_rect(Rect2(Vector2.ZERO, overlay.size), Color(0, 0, 0, CFG.map_dim)))
 		overlay.add_child(_map_dim)
 		_map_cv = Control.new()
@@ -624,7 +624,7 @@ func _draw_map(s: Vector2) -> void:
 		_map_mat.set_shader_parameter("coast_px", CFG.map_coast_width if _map_coast_on() else 0.0)
 		_map_mat.set_shader_parameter("coast_col", CFG.map_coast_color)
 		_map_mat.set_shader_parameter("coast_range", COAST_CELLS)
-		var far := big_map and _map_view >= float(maxi(MAP_W, MAP_H))
+		var far := CFG.map_new_look and big_map and _map_view >= float(maxi(MAP_W, MAP_H))
 		_map_mat.set_shader_parameter("calm", CFG.map_calm if far else 0.0)
 		_map_mat.set_shader_parameter("water_col", CFG.map_water if far else Color(0, 0, 0, 0))
 		_map_mat.set_shader_parameter("ragged", CFG.map_ragged)
@@ -809,8 +809,8 @@ func _map_look() -> Dictionary:
 		return {"tex": _map_tex, "mat": null}
 	var m := _map_mat.duplicate() as ShaderMaterial
 	m.set_shader_parameter("round", 0.0)
-	m.set_shader_parameter("calm", CFG.map_calm)
-	m.set_shader_parameter("water_col", CFG.map_water)
+	m.set_shader_parameter("calm", CFG.map_calm if CFG.map_new_look else 0.0)
+	m.set_shader_parameter("water_col", CFG.map_water if CFG.map_new_look else Color(0, 0, 0, 0))
 	return {"tex": _map_tex, "mat": m}
 
 # ───── ЗНАЧКИ КАРТЫ ─────
