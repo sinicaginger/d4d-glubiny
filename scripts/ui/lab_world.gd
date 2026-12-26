@@ -88,7 +88,7 @@ const TABS := [
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/finds/", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
-	["Существа", ["Существа", "Кого из врагов можно приручить"], ["res://config/creatures.tres", "res://config/creatures/"]],
+	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/progress.tres", "res://config/rope.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
@@ -98,7 +98,7 @@ const TABS := [
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток", "Погода"], ["★ Небо и туман биомов", DAY, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
-	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "Мир: Карта (M): что открыто"]],
+	["Экран и звук", ["Экран", "Карта", "Звук"], [SOUND, "res://config/news.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"
@@ -114,13 +114,15 @@ const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://c
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
 const RESTART_FILES := ["res://config/locations/", "res://config/biomes/"]
 const NEW_WORLD := ["size_cells", "world_seed"]
+# уже начатое идёт по-старому, новое — по-новому
+const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
 const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
 # подписи полей, у которых в скрипте нет комментария
 const PLAIN := {"enabled": "Есть в игре", "title": "Название", "color": "Цвет", "damage": "Урон", "gold": "Золото", "xp": "Опыт", "count": "Сколько", "level": "Уровень", "biome": "Биом", "sound": "Звук",
 	"night": "Ночь", "dawn_phase": "Рассвет", "day": "День", "dusk_phase": "Закат"}
-const WHEN := {"live": "сразу", "build": "после постройки мира", "world": "только в новом мире", "hero": "у нового героя", "restart": "после перезапуска игры", "cave": "в следующей пещере"}
+const WHEN := {"live": "сразу", "build": "после постройки мира", "world": "только в новом мире", "hero": "у нового героя", "restart": "после перезапуска игры", "cave": "в следующей пещере", "next": "в следующий раз"}
 
 var g: Node = null
 var ui: Control = null          # lab_panel.gd: его ползунки и кнопки
@@ -156,7 +158,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"]]
+	_topics = [["★ Что включено", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabFriends.PAGE, "", "walk"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -336,6 +338,9 @@ func fill() -> void:
 		_head.text = "Справа — когда подействует. Числа — в списке сверху."
 		if _tab_topics(_tab).has(1):
 			_rows.add_child(ui._button("Биомы: включить, посмотреть, добавить →", func() -> void: _open(1, "")))
+		var walk := _topics.find_custom(func(x: Array) -> bool: return x[2] == "walk")
+		if _tab_topics(_tab).has(walk):
+			_rows.add_child(ui._button("Кто идёт со мной: отметить любых, без ловли →", func() -> void: _open(walk, "")))
 		for s: Array in _tab_switches(_tab):
 			if s.size() == 1:
 				_rows.add_child(ui._label(s[0], 17))
@@ -360,6 +365,8 @@ func fill() -> void:
 		_fill_tex()
 	elif t[2] == "sky":
 		_fill_sky()
+	elif t[2] == "walk":
+		LabFriends.fill(self, _rows)
 	elif dir:
 		if t[1] == BIOMES:
 			_rows.add_child(ui._button("← ко всем биомам", func() -> void: _open(1, "")))
@@ -680,6 +687,14 @@ func _sky_take(path: String, pre: String, bio: SurfaceBiomeDef) -> void:
 func _is_sky(path: String, nm: String) -> bool:
 	return (path.begins_with(BIOMES) or nm.begins_with("biome/")) and SurfaceBiomeDef.sky_field(nm.get_file())
 
+# вид воды, огня, облаков, погоды и суток: видно сразу, пока крутишь
+func _is_look(path: String, nm: String) -> bool:
+	if path == DAY:
+		return not nm.begins_with("hold_")   # часами ведает _clock
+	if path == W:
+		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
+	return path in ["res://config/water.tres", "res://config/fire.tres"] or path.begins_with("res://config/weather/")
+
 # ───── текстуры: размер и расположение ─────
 
 # все картинки поверхностей: [название, файл, начало имён полей, поле картинки]
@@ -851,6 +866,10 @@ func _fill_file(path: String, group: String) -> void:
 		list = subs["list"]
 	if path == SOUND and (subs.is_empty() or subs["cur"] in ["Что играет и каждый звук", ALL]):
 		LabSound.fill(self, _rows)
+	if path == DAY and subs.get("cur", "") == "Радуга":
+		_rows.add_child(ui._button("Повернуться к радуге", func() -> void:
+			var no: String = g._lab_to_rainbow()
+			_msg.text = no if no != "" else "Радуга перед тобой. Крути: видно сразу."))
 	var grp: String = subs.get("cur", "")
 	for p: Dictionary in list:
 		var gt: String = p["group"]
@@ -980,23 +999,15 @@ func put(path: String, nm: String, v: Variant) -> void:
 		g._lab_tex(path, nm, v)   # видно сразу, ещё до записи
 	elif _is_sky(path, nm):
 		g._lab_sky(path, nm, v)
+	elif _is_look(path, nm):
+		g._lab_look(path, nm, v)
 	elif path == SOUND:
 		Audio.try_out(nm, v)   # слышно сразу
-	elif path == DAY and (nm.begins_with("rays_") or nm.begins_with("rainbow")):
-		_day_try(nm, v)
 	if path == DAY and nm == "hold_time" and v == true:
 		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
 	if path == DAY and is_instance_valid(_hour):
 		(_hour.get_meta("tell") as Callable).call()
 	count()
-
-# лучи солнца и радуга: видно сразу, ещё до записи
-func _day_try(nm: String, v: Variant) -> void:
-	g._cycle().set(nm, v)
-	if nm.begins_with("rainbow"):
-		g._rainbow_try()
-	elif g.surface:
-		g._sky_now()
 
 # забыть незаписанное; картинки и небо, которые уже показаны по-новому, вернуть
 func _forget() -> void:
@@ -1008,10 +1019,10 @@ func _forget() -> void:
 				g._lab_tex(path, nm, _file_val(path, nm))
 			elif _is_sky(path, nm):
 				g._lab_sky(path, nm, _file_val(path, nm))
+			elif _is_look(path, nm):
+				g._lab_look(path, nm, _file_val(path, nm))
 			elif path == SOUND:
 				Audio.try_out(nm, _file_val(path, nm))
-			elif path == DAY and (nm.begins_with("rays_") or nm.begins_with("rainbow")):
-				_day_try(nm, _file_val(path, nm))
 
 func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):
@@ -1093,6 +1104,9 @@ func when(path: String, p: Dictionary) -> String:
 	for f: String in RESTART_FILES:
 		if path.begins_with(f):
 			return "restart"
+	for f: String in NEXT_FILES:
+		if path.begins_with(f) and nm != "enabled":
+			return "next"
 	if BUILD_PROPS.has(path):
 		return "build" if BUILD_PROPS[path].has(nm) else "live"
 	for f: String in BUILD_FILES:
@@ -1445,6 +1459,7 @@ func write(build: bool) -> void:
 # файлы на диске новые: пусть игра их возьмёт
 func _apply(paths: Array, build: bool) -> void:
 	if not g.surface:
+		g._lab_wrote(paths)
 		return
 	if build:
 		_msg.text = "Строю мир: %s. Окно замрёт, это нормально." % g._hot_eta()
@@ -1463,6 +1478,7 @@ func _apply(paths: Array, build: bool) -> void:
 		g._rl_tick(2.0)
 	if paths.has(DAY):
 		g._sky_now()   # игра на паузе, а небо уже новое
+	g._lab_wrote(paths)
 
 func _store(path: String, text: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())

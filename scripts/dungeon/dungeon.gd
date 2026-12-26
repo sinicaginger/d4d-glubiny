@@ -786,7 +786,7 @@ func _process(_d: float) -> void:
 	_lock_outline_tick()
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
-	if scr == "play" or scr == "pause":
+	if scr == "play" or scr == "pause" or scr == "lab":
 		_layout_hud()
 		_update_hud_ui()
 	_menu_sync()
@@ -803,6 +803,7 @@ func _process(_d: float) -> void:
 		_map_cv.visible = false   # _draw_map включит, если карта в этом кадре рисуется
 	overlay.queue_redraw()
 	_relic_cv.queue_redraw()
+	_map_still_tick(_d)
 	if scr == "pause":
 		_pause_begin()
 

@@ -864,6 +864,7 @@ func _rope_mark() -> void:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.no_depth_test = true
+		m.render_priority = WorldText.TEXT
 		_rope_ring.material_override = m
 		_rope_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world_root.add_child(_rope_ring)

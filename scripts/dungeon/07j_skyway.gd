@@ -654,7 +654,11 @@ func _sw_index(si: int) -> void:
 # Где полотно ниже двух метров, земля поднимается к нему насыпью, а бугры выше — срезаны. Дороги эти места обходят
 func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 	const EASE := 9.0
-	var want := {}   # точка карты высот → [расстояние за краем, высота]
+	var want := {}   # точка карты высот → номер в списках ниже
+	var w_key := PackedFloat64Array()
+	var w_y := PackedFloat64Array()
+	var w_out := PackedFloat64Array()   # расстояние за краем
+	var w_tip := PackedFloat64Array()
 	var all := sw_strips.duplicate()
 	for g: Dictionary in _sw_gaps:   # между плитами можно проехать: полоса земли без ям и бугров
 		var line := PackedVector3Array()
@@ -697,6 +701,7 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 						if ag.is_in_boundsv(g):
 							ag.set_point_weight_scale(g, 60.0)
 			var r := hw + EASE
+			var t := Vector2(pts[mini(pts.size() - 1, i + 1)].x - pts[maxi(0, i - 1)].x, pts[mini(pts.size() - 1, i + 1)].z - pts[maxi(0, i - 1)].z).normalized()
 			for jj in range(maxi(0, int((p.z - r) / HM_RES)), mini(surf_hn - 1, int((p.z + r) / HM_RES) + 1) + 1):
 				for ii in range(maxi(0, int((p.x - r) / HM_RES)), mini(surf_hn - 1, int((p.x + r) / HM_RES) + 1) + 1):
 					var o := Vector2(float(ii) * HM_RES - p.x, float(jj) * HM_RES - p.z)
@@ -706,20 +711,28 @@ func _sw_land(ag: AStarGrid2D, d: SkywayDef) -> void:
 						continue
 					var out := maxf(0.0, dist - hw)
 					# из всех точек полотна над этим местом решает ближайшая
-					var was: Array = want.get(q, [INF])
-					var t := Vector2(pts[mini(pts.size() - 1, i + 1)].x - pts[maxi(0, i - 1)].x, pts[mini(pts.size() - 1, i + 1)].z - pts[maxi(0, i - 1)].z).normalized()
 					var key := absf(o.dot(t)) + out * 4.0
-					if key < float(was[0]):
-						want[q] = [key, p.y, out, tip]
+					var at: int = want.get(q, -1)
+					if at < 0:
+						want[q] = w_key.size()
+						w_key.append(key)
+						w_y.append(p.y)
+						w_out.append(out)
+						w_tip.append(tip)
+					elif key < w_key[at]:
+						w_key[at] = key
+						w_y[at] = p.y
+						w_out[at] = out
+						w_tip[at] = tip
 	var cells := {}
 	for q: int in want:
 		Loading.tick()
 		if surf_rmask[q] == 1:
 			continue   # старое шоссе не трогаем
-		var w: Array = want[q]
-		var y: float = w[1]
-		var out: float = w[2]
-		var tip: float = w[3]
+		var w: int = want[q]
+		var y := w_y[w]
+		var out := w_out[w]
+		var tip := w_tip[w]
 		if tip < 0.0:
 			surf_hm[q] = lerpf(y - 0.12, surf_hm[q], smoothstep(0.0, 1.0, out / EASE))
 		else:
@@ -1158,4 +1171,5 @@ func _sw_sign(m: Dictionary, d: SkywayDef, mats: Array) -> void:
 	lab.pixel_size = minf(0.0135, w * 0.9 / (float(most) * 56.0))
 	lab.modulate = Color(0.95, 0.95, 0.9)
 	lab.position = Vector3(0, 0, 0.125)
+	WorldText.on_top(lab)
 	root.add_child(lab)
