@@ -63,30 +63,33 @@ func _surf_roads() -> void:
 	wn.seed = _road_seed
 	wn.frequency = 0.05
 	wn.fractal_octaves = 2
+	var solid := PackedByteArray()   # занятые клетки: для потоков всё заранее (см. _par)
+	solid.resize(MAP_W * MAP_H)
+	for i in solid.size():
+		solid[i] = 1 if grid[i] != FLOOR or pool_map[i] == 1 else 0
+	for q: Vector2i in surf_props:
+		if q.x >= 0 and q.y >= 0 and q.x < MAP_W and q.y < MAP_H:
+			solid[q.y * MAP_W + q.x] = 1
+	var wander := wd.road_wander * 5.0
 	# вес каждой точки: −1 — нельзя; считается во всех потоках, в сетку заносится здесь
 	var wparts := _par(GH, func(y0: int, y1: int) -> Array:
 		var o := PackedFloat32Array()
 		var steep: Array[Vector2i] = []
 		for gy in range(y0, y1):
 			for gx in GW:
-				var c := Vector2i(gx, gy) * 2
-				var nb := 0
-				for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-					var cq := c + q
-					if not _walk(cq) or pool_map[_idx(cq.x, cq.y)] == 1 or surf_props.has(cq):
-						nb += 1
-				if nb >= 2:
+				var i := gy * 2 * MAP_W + gx * 2
+				if solid[i] + solid[i + 1] + solid[i + MAP_W] + solid[i + MAP_W + 1] >= 2:
 					o.append(-1.0)
 					continue
-				var h := _fh(c)
+				var h := floor_h[i]
 				var st := 0.0
-				if c.x + 2 < MAP_W: st = maxf(st, absf(_fh(c + Vector2i(2, 0)) - h))
-				if c.y + 2 < MAP_H: st = maxf(st, absf(_fh(c + Vector2i(0, 2)) - h))
-				if c.x >= 2: st = maxf(st, absf(_fh(c - Vector2i(2, 0)) - h))
-				if c.y >= 2: st = maxf(st, absf(_fh(c - Vector2i(0, 2)) - h))
+				if gx * 2 + 2 < MAP_W: st = maxf(st, absf(floor_h[i + 2] - h))
+				if gy * 2 + 2 < MAP_H: st = maxf(st, absf(floor_h[i + MAP_W * 2] - h))
+				if gx >= 1: st = maxf(st, absf(floor_h[i - 2] - h))
+				if gy >= 1: st = maxf(st, absf(floor_h[i - MAP_W * 2] - h))
 				st *= 0.5
 				# road_wander: где-то «почва хуже», и дорога делает крюк
-				var ww := wd.road_wander * 5.0 * clampf(0.5 + wn.get_noise_2d(gx, gy) * 1.4, 0.0, 1.0)
+				var ww := wander * clampf(0.5 + wn.get_noise_2d(gx, gy) * 1.4, 0.0, 1.0)
 				o.append(1.0 + ww + st * 4.0 + (30.0 if st > lim else 0.0))
 				if st > lim:
 					steep.append(Vector2i(gx, gy))
@@ -496,7 +499,7 @@ func _home_seen(far: float) -> Dictionary:
 	var home := (Vector2(village_cell) + Vector2(0.5, 0.5)) * CELL
 	var out := {}
 	var rays := int(far * TAU / 5.0)
-	for part: Dictionary in _par(eyes.size(), func(y0: int, y1: int) -> Dictionary:
+	for part: Dictionary in _par(eyes.size(), func(y0: int, y1: int) -> Dictionary:   # каждый взгляд — своя задача
 		var o := {}
 		for e in range(y0, y1):
 			var at := home + eyes[e]
@@ -511,14 +514,14 @@ func _home_seen(far: float) -> Dictionary:
 				while d < far:
 					var q := at + dir * d
 					var c := Vector2i((q / CELL).floor())
-					if not _inb(c.x, c.y):
+					if c.x < 0 or c.y < 0 or c.x >= MAP_W or c.y >= MAP_H:
 						break
-					var h := _fh(c)
+					var h := floor_h[c.y * MAP_W + c.x]
 					if (h + 3.0 - y) / d > top:   # 3 м — насыпь и указатель на ней
 						o[Vector2i((q / (CELL * 2.0)).floor())] = true
 					top = maxf(top, (h - y) / d)
 					d += 3.0
-		return o):
+		return o, 1):
 		out.merge(part)
 	return out
 
@@ -588,7 +591,7 @@ func _highway_dist(c: Vector2i) -> float:
 			var o := PackedFloat32Array()
 			var n := _hw_dots.size()
 			for i in range(y0 * w, y1 * w):
-				var p := (Vector2(i % w, i / w) * 4.0 + Vector2(2, 2)) * CELL
+				var p := (Vector2(posmod(i, w), int(float(i) / float(w))) * 4.0 + Vector2(2, 2)) * CELL
 				var d := INF
 				var r := INF
 				var k := 0
@@ -1244,48 +1247,80 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 			bank[i] = absf(hs[i] - was[i]) * 1.1
 	var edge0 := wd.highway_edge if high else wd.road_edge
 	var flat := wd.road_flatten
+	# сама укладка — во всех потоках, полосами карты: каждая полоса берёт точки дороги по порядку и пишет только свои строки.
+	# Что нужно в цикле — заранее (см. _par в 07f_surface.gd)
+	var len_ := _of(defs, "line_len")
+	var wide_ := PackedByteArray()
+	for d: RoadDef in defs:
+		wide_.append(1 if d.highway else 0)
+	var side_v := PackedVector2Array()
+	var dash := PackedByteArray()
+	var low := MAP_H
+	var top := -1
 	for i in n:
-		Loading.tick()
-		var edge := edge0 + bank[i]
-		var side := maxf(ROAD_SIDE, edge)
-		var h := hs[i]
-		var r := hw[i]
-		var p := pts[i]
-		var side_v := (pts[mini(n - 1, i + 2)] - pts[maxi(0, i - 2)]).normalized().orthogonal()
-		var dash := clampi(int(128.0 + 127.0 * cos(TAU * float(i) * HM_RES / defs[ka[i]].line_len)), 0, 255)
-		var rs := r + side
-		var x0 := maxi(0, int(ceil((p.x - rs) / HM_RES)))
-		var x1 := mini(surf_hn - 1, int((p.x + rs) / HM_RES))
-		var y0 := maxi(0, int(ceil((p.y - rs) / HM_RES)))
-		var y1 := mini(surf_hn - 1, int((p.y + rs) / HM_RES))
-		for jj in range(y0, y1 + 1):
-			var dy := float(jj) * HM_RES - p.y
-			for ii in range(x0, x1 + 1):
-				var dx := float(ii) * HM_RES - p.x
-				var d := sqrt(dx * dx + dy * dy)
-				if d > rs:
-					continue
-				var q := jj * surf_hn + ii
-				if d <= r and surf_rmask[q] == 0:
-					surf_rmask[q] = 1
-					surf_road[mini(int(float(jj) * HM_RES / CELL), MAP_H - 1) * MAP_W + mini(int(float(ii) * HM_RES / CELL), MAP_W - 1)] = 1
-				var sd := clampi(int(128.0 + (r - d) * 32.0), 1, 255)
-				# на перекрёстке пиксель достаётся той дороге, к чьей середине ближе
-				if d < _road_md[q] and (sd >= 128 or sd > surf_rside[q]) and (high or surf_rside[q] < 128 or not defs[surf_rkind[q]].highway):
-					_road_md[q] = d
-					surf_rmid[q] = clampi(int(128.0 + 32.0 * (d if dx * side_v.x + dy * side_v.y >= 0.0 else -d)), 1, 255)
-					surf_rdash[q] = dash
-					surf_rkind[q] = kb[i] if kt[i] > 0.0 and kt[i] > float(absi(hash(Vector2i(ii >> 1, jj >> 1))) % 1000) / 1000.0 else ka[i]
-				if sd > surf_rside[q]:
-					surf_rside[q] = sd
-				if flat and d <= r + edge:
-					var w := 1.0 if d <= r else 1.0 - (d - r) / maxf(0.01, edge)
-					w += maxf(0.0, 1.0 - d / maxf(r, 0.5)) * 0.5   # внутри — чья середина ближе
-					if high and d <= r:
-						w += 2.0   # съезды полотно шоссе не ломают
-					if w > _road_w[q]:
-						_road_w[q] = w
-						surf_hm[q] = lerpf(_road_h0[q], h, minf(w, 1.0))
+		side_v.append((pts[mini(n - 1, i + 2)] - pts[maxi(0, i - 2)]).normalized().orthogonal())
+		dash.append(clampi(int(128.0 + 127.0 * cos(TAU * float(i) * HM_RES / len_[ka[i]])), 0, 255))
+		var rs := hw[i] + maxf(ROAD_SIDE, edge0 + bank[i])
+		low = mini(low, maxi(0, int((pts[i].y - rs) / CELL) - 1))
+		top = maxi(top, mini(MAP_H - 1, int((pts[i].y + rs) / CELL) + 1))
+	if top < low:
+		return
+	# у массива не должно быть второго хозяина: иначе первая запись из потока начала бы копировать его
+	surf_rmask[0] = surf_rmask[0]
+	surf_road[0] = surf_road[0]
+	surf_rside[0] = surf_rside[0]
+	_road_md[0] = _road_md[0]
+	surf_rmid[0] = surf_rmid[0]
+	surf_rdash[0] = surf_rdash[0]
+	surf_rkind[0] = surf_rkind[0]
+	_road_w[0] = _road_w[0]
+	surf_hm[0] = surf_hm[0]
+	var k := int(round(CELL / HM_RES))
+	_par(top - low + 1, func(c0: int, c1: int) -> void:
+		var row0 := (low + c0) * k
+		var row1 := mini(surf_hn, (low + c1) * k) - 1
+		for i in n:
+			var edge := edge0 + bank[i]
+			var r := hw[i]
+			var p := pts[i]
+			var rs := r + maxf(ROAD_SIDE, edge)
+			var y0 := maxi(row0, int(ceil((p.y - rs) / HM_RES)))
+			var y1 := mini(row1, int((p.y + rs) / HM_RES))
+			if y0 > y1:
+				continue
+			var h := hs[i]
+			var sv := side_v[i]
+			var x0 := maxi(0, int(ceil((p.x - rs) / HM_RES)))
+			var x1 := mini(surf_hn - 1, int((p.x + rs) / HM_RES))
+			for jj in range(y0, y1 + 1):
+				var dy := float(jj) * HM_RES - p.y
+				for ii in range(x0, x1 + 1):
+					var dx := float(ii) * HM_RES - p.x
+					var d := sqrt(dx * dx + dy * dy)
+					if d > rs:
+						continue
+					var q := jj * surf_hn + ii
+					if d <= r and surf_rmask[q] == 0:
+						surf_rmask[q] = 1
+						surf_road[mini(int(float(jj) * HM_RES / CELL), MAP_H - 1) * MAP_W + mini(int(float(ii) * HM_RES / CELL), MAP_W - 1)] = 1
+					var sd := clampi(int(128.0 + (r - d) * 32.0), 1, 255)
+					var was := surf_rside[q]
+					# на перекрёстке пиксель достаётся той дороге, к чьей середине ближе
+					if d < _road_md[q] and (sd >= 128 or sd > was) and (high or was < 128 or wide_[surf_rkind[q]] == 0):
+						_road_md[q] = d
+						surf_rmid[q] = clampi(int(128.0 + 32.0 * (d if dx * sv.x + dy * sv.y >= 0.0 else -d)), 1, 255)
+						surf_rdash[q] = dash[i]
+						surf_rkind[q] = kb[i] if kt[i] > 0.0 and kt[i] > float(posmod(absi(hash(Vector2i(ii >> 1, jj >> 1))), 1000)) / 1000.0 else ka[i]
+					if sd > was:
+						surf_rside[q] = sd
+					if flat and d <= r + edge:
+						var w := 1.0 if d <= r else 1.0 - (d - r) / maxf(0.01, edge)
+						w += maxf(0.0, 1.0 - d / maxf(r, 0.5)) * 0.5   # внутри — чья середина ближе
+						if high and d <= r:
+							w += 2.0   # съезды полотно шоссе не ломают
+						if w > _road_w[q]:
+							_road_w[q] = w
+							surf_hm[q] = lerpf(_road_h0[q], h, minf(w, 1.0)))
 
 # ───── ВИД ─────
 
