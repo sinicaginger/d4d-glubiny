@@ -68,7 +68,26 @@ func _rainbow_tick(delta: float) -> void:
 	var grey := float((get("_atmo") as Dictionary).get("grey", 0.0))
 	var ex := _surf_env.tonemap_exposure if _surf_env != null else 1.0
 	_rb_mat.set_shader_parameter("power", dc.rainbow_power * 0.6 * smoothstep(0.0, 1.0, _rb_k) * (1.0 - grey) / maxf(0.05, ex))
+	_rb_mat.set_shader_parameter("cover", dc.rainbow_power * 0.7 * smoothstep(0.0, 1.0, _rb_k) * (1.0 - grey))
+	_rb_mat.set_shader_parameter("light", 0.9 / maxf(0.05, ex))
 	_rb_mat.set_shader_parameter("second", dc.rainbow_second)
+	_rb_mat.set_shader_parameter("edge", dc.rainbow_edge)
+	_rb_mat.set_shader_parameter("saturation", dc.rainbow_saturation)
+	_rb_mat.set_shader_parameter("own", dc.rainbow_own)
+	if dc.rainbow_own:
+		_rb_mat.set_shader_parameter("stripes", dc.rainbow_stripes)
+		_rb_mat.set_shader_parameter("sharp", dc.rainbow_sharp)
+		var cols := PackedVector3Array()
+		for c: Color in [dc.rainbow_color_1, dc.rainbow_color_2, dc.rainbow_color_3, dc.rainbow_color_4, dc.rainbow_color_5, dc.rainbow_color_6, dc.rainbow_color_7]:
+			var l := c.srgb_to_linear()
+			cols.append(Vector3(l.r, l.g, l.b))
+		_rb_mat.set_shader_parameter("cols", cols)
+
+# правка в пульте: показать дугу сразу, даже если сейчас радуги нет; потом она растает сама
+func _rainbow_try() -> void:
+	if surface:
+		_rb_k = 1.0
+		_rainbow_tick(0.0)
 
 # есть ли вода ближе 60 м
 func _rainbow_near_water() -> bool:
