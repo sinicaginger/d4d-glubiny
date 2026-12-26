@@ -954,6 +954,7 @@ func _surf_gather() -> void:
 	var home := Vector2(village_cell)
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	for md: MaterialDef in _materials().values():
+		Loading.tick()
 		var placed := 0
 		# большая карта: сколько написано — вокруг дома, как в мире поменьше, и ещё столько же раз — по остальной земле
 		var count := int(round(float(md.gather_count) * _big_k()))

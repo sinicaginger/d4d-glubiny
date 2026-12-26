@@ -54,11 +54,13 @@ func _surf_captured() -> void:
 	if push > 0.0:
 		var first := INF
 		for d: CapturedDef in _cap_defs():
+			Loading.tick()
 			if not d.heart:
 				first = minf(first, d.home_from)
 		push = maxf(0.0, push - first)
 	if not _cap_by_path(rng):   # порядок и расстояния задаёт config/tower_path.tres (12e3_tower_path.gd); выключен — как написано в самих местах
 		for d: CapturedDef in _cap_defs():
+			Loading.tick()
 			if d.heart:
 				continue
 			for k in int(round(float(d.count) * _big_k())):

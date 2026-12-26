@@ -19,6 +19,7 @@ cliff_free_radius = 44.0
 open_land = 0.45
 rock_passes = 5.0
 mountain_roads = 6
+water_level = -1.25
 ocean = true
 beach_biome = ExtResource("8_beach")
 level_calm = 30
