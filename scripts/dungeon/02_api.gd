@@ -399,6 +399,9 @@ func _fire_add(_p: Vector3, _light: OmniLight3D = null, _tip := true, _smokes :=
 	pass
 
 # выше какого уровня звери здесь не бывают: → 12e3_tower_path.gd
+func _wild_off(_at: Vector3) -> bool:
+	return false  # → 12e3_tower_path.gd
+
 func _wild_cap(_at: Vector3) -> int:
 	return 9999
 
