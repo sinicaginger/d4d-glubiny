@@ -562,6 +562,7 @@ func _cr_mark(c: Dictionary, dist: float) -> void:
 		l.font_size = 64
 		l.outline_size = 16
 		l.pixel_size = 0.0065
+		WorldText.on_top(l)
 		(c["node"] as Node3D).add_child(l)
 		c["mark"] = l
 	l.visible = on

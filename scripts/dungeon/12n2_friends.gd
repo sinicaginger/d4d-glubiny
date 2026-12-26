@@ -10,6 +10,7 @@ var _fr: Array = []             # {id, def, node, rare, cd, foe, fight_t, walked
 var _fr_root: Node3D
 var _fr_yaw := 0.0             # куда идёт герой, плавно: по нему места рядом. Не взгляд: иначе от каждого движения мыши они бегали бы вокруг
 var _fr_stam := -1.0
+var _fr_dt := 0.0              # время кадра: машину рисуют плавно между тактами, и то, что внутри неё, шевелится по кадрам, а не по тактам
 var _fr_last := Vector3.ZERO
 var _fr_walk := 0.0
 var _fr_save := 0.0
@@ -186,6 +187,7 @@ func _car_frame(delta: float) -> void:
 	super(delta)
 	if Game.menu_bg or player == null or not is_instance_valid(world_root) or not world_on or scr == "create":
 		return
+	_fr_dt = delta
 	_fr_tick(_cr_dt)
 
 func _fr_tick(delta: float) -> void:

@@ -786,7 +786,7 @@ func _process(_d: float) -> void:
 	_lock_outline_tick()
 	_q = _pf("модели мобов (анимация)", _q)
 	_audio_ctx(_d)
-	if scr == "play" or scr == "pause":
+	if scr == "play" or scr == "pause" or scr == "lab":
 		_layout_hud()
 		_update_hud_ui()
 	_menu_sync()
@@ -1626,7 +1626,7 @@ func _orbit_camera(delta: float) -> void:
 	var lk := smoothstep(0.0, 1.0, lock_cam_k)
 	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k + _fr_up * _crd().ride_cam * 0.8
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
-	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk) + Vector3.UP * CFG.lock_cam_height * lk
+	var off := b.z * want + b.x * (lerpf(CFG.tp_side, CFG.sit_cam_side, sk) + CFG.lock_cam_side * lk + _fr_aside * _crd().ride_cam) + Vector3.UP * CFG.lock_cam_height * lk
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
 	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
 	q.collision_mask = SEE_MASK

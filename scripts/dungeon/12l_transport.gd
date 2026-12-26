@@ -259,6 +259,7 @@ func _tr_shed_make(c: Vector2i) -> void:
 		l.shaded = true
 		l.position = _tr_at(-3.98, 6.4, 2.78)
 		l.rotation.y = yaw
+		WorldText.on_top(l)
 		world_root.add_child(l)
 	for q: Array in [[Vector3(0, 1.25, -2.93), Vector3(6.0, 2.6, 0.2)], [Vector3(-2.93, 1.25, -0.8), Vector3(0.2, 2.6, 4.3)], [Vector3(2.93, 1.25, -0.8), Vector3(0.2, 2.6, 4.3)],
 			[Vector3(0, 2.8, -0.9), Vector3(6.6, 0.3, 4.8)], [Vector3(-1.7, 0.45, -2.4), Vector3(2.2, 0.9, 0.8)], [Vector3(4.0, 0.9, 2.6), Vector3(0.8, 1.9, 0.7)], [Vector3(-3.98, 3.4, 2.62), Vector3(0.3, 7.6, 0.3)]]:
