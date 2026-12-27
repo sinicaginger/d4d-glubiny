@@ -1,5 +1,7 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
 
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="td"]
+[ext_resource type="Resource" path="res://config/trees/07_birch.tres" id="nt0"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 
 [resource]
@@ -11,3 +13,4 @@ grass_color = Color(0.13998714, 0.41989857, 0.27605563, 1)
 base_height = 11.0
 hill_height = 9.0
 flowers = 0.0
+trees = Array[ExtResource("td")]([ExtResource("nt0")])

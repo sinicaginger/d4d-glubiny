@@ -71,6 +71,10 @@ func _join_b(parts: Array) -> PackedByteArray:
 		o.append_array(p)
 	return o
 
+# строится только природа: фон меню
+func _nature() -> bool:
+	return Game.nature_only()
+
 func _wdef() -> WorldDef:
 	return Game.world if Game.world != null else WorldDef.new()
 
@@ -106,6 +110,15 @@ func _sb_plan() -> SurfaceBiomeDef:
 			_sb_lands.append(try_biome)
 		return try_biome
 	var home := _wdef().village_biome
+	if _bsn_on():   # большие места за возвышенностями: дома — биом деревни, в остальных местах — биомы из списка мира (07f6c_basins.gd)
+		home = home if home != null else (zs[0].biome if not zs.is_empty() else SurfaceBiomeDef.new())
+		for z: ZoneDef in zs:
+			_sb_lands.append(home)
+		for pth: String in Game._list_res("res://config/surface_biomes"):
+			var b := load(pth) as SurfaceBiomeDef
+			if b != null and b != home and b != _wdef().beach_biome and _wdef().basin_biomes.has(b.id):
+				_sb_patch.append(b)
+		return home
 	var known: Array[SurfaceBiomeDef] = []
 	for pth: String in Game._list_res("res://config/surface_biomes"):
 		var r := load(pth)
@@ -160,6 +173,9 @@ func _sb_plan() -> SurfaceBiomeDef:
 	home.air = 0.0
 	return home
 
+func _bsn_on() -> bool:
+	return false       # → 07f6c_basins.gd
+
 # биом земли в клетке c (в пятне — той земли, что под ним)
 func _land_biome(c: Vector2i) -> SurfaceBiomeDef:
 	var bs := _surf_biomes()
@@ -202,7 +218,7 @@ func _surf_h(p: Vector3) -> float:
 const STAGE_VARS := {
 	"land": ["surf_hm", "surf_hn", "_zone_cache", "_land_noise", "_jmap", "grid", "ceil_h", "cave_map", "corr_map", "pool_map", "feats", "floor_h",
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
-		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way", "valley", "valley_home"],
+		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way", "valley", "valley_home", "bsn_sites"],
 	"reach": ["surf_reach"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "_hw_map", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
@@ -625,6 +641,10 @@ func _build_surface() -> void:
 # Высоты. Клетки: биом земли (или пятно поверх неё), высота = большие формы + холмы биома (+ террасы), деревня ровная,
 # перепад соседей не больше max_step. Потом — карта высот 0.5 м: плавное увеличение + рябь.
 func _gen_surface_map() -> void:
+	_gen_surface_hm(_gen_surface_cells())
+
+# первая половина: биомы и высоты по клеткам. Только её считает превью мира (scripts/ui/world_preview_gen.gd). Возвращает карту скал
+func _gen_surface_cells() -> PackedFloat32Array:
 	var wd := _wdef()
 	var bs := _surf_biomes()
 	var n := MAP_W * MAP_H
@@ -742,6 +762,8 @@ func _gen_surface_map() -> void:
 	Loading.step("heights")
 	var b_base := _of(bs, "base_height")
 	var b_hill := _of(bs, "hill_height")
+	for bi in b_hill.size():
+		b_hill[bi] *= wd.biome_hills
 	var b_terr := _of(bs, "terrace")
 	var b_dune := _of(bs, "dune_height")
 	var land_h := wd.land_height
@@ -878,7 +900,13 @@ func _gen_surface_map() -> void:
 		floor_h = fhl
 	rock = _fable_shape(rock)   # поляны, высокие горы, крупные холмы (07f6_fable.gd)
 	_coast_lower()   # берег и дно океана
-	# карта высот 0.5 м: плавное увеличение (кубическое) + рябь
+	return rock
+
+# вторая половина: карта высот 0.5 м — плавное увеличение (кубическое) + рябь
+func _gen_surface_hm(rock: PackedFloat32Array) -> void:
+	var wd := _wdef()
+	var n := MAP_W * MAP_H
+	var vr := float(wd.village_radius)
 	Loading.step("dunes")
 	var k := int(round(CELL / HM_RES))
 	surf_hn = MAP_W * k
@@ -1146,7 +1174,7 @@ func _hill_prep() -> void:
 	hill_r = 0.0
 	hill_path = PackedVector2Array()
 	_hill_k = -1.0
-	if not wd.hill_village or Game.nature_only():
+	if not wd.hill_village or _nature():
 		return
 	var r := _hill_top() + float(wd.hill_slope)
 	if (r + 4.0) * 2.0 >= float(mini(MAP_W, MAP_H)) * 0.8:

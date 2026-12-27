@@ -38,6 +38,13 @@ func _cloth_defs() -> Array[ClothDef]:
 # Свой сид: остальной мир (gen_rng) с пятнами и без них бросает те же кости.
 func _climate_paint() -> void:
 	surf_bedge = PackedByteArray()
+	if _bsn_on():
+		_bsn_paint()
+		var all := PackedByteArray()
+		all.resize(MAP_W * MAP_H)
+		all.fill(1)
+		_climate_edges(all)
+		return
 	var defs := _climate_defs()
 	if defs.is_empty():
 		return
@@ -91,11 +98,14 @@ func _climate_paint() -> void:
 			for i in patch:
 				surf_bmap[i] = bi
 				own[i] = 1
-	# клетки у границ: там земля двух биомов перемешана
-	var r := int(ceil(wd.climate_blend / CELL))
+	_climate_edges(own)
+
+# клетки у границ: там земля двух биомов перемешана. own: 1 — клетка пятна
+func _climate_edges(own: PackedByteArray) -> void:
+	var r := int(ceil(_wdef().climate_blend / CELL))
 	if r <= 0:
 		return
-	surf_bedge.resize(n)
+	surf_bedge.resize(MAP_W * MAP_H)
 	for y in range(1, MAP_H):
 		Loading.tick()
 		for x in range(1, MAP_W):

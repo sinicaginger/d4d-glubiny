@@ -1,5 +1,7 @@
 [gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
 
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="td"]
+[ext_resource type="Resource" path="res://config/trees/03_willow.tres" id="nt0"]
 [ext_resource type="Resource" path="res://config/cliffs/16_paint_columns.tres" id="cl"]
 [ext_resource type="Script" uid="uid://bx5d1p1hisi58" path="res://scripts/config/surface_biome_def.gd" id="1"]
 
@@ -8,18 +10,19 @@ script = ExtResource("1")
 enabled = false
 id = "mire"
 title = "Топи забытых снов"
-grass_color = Color(0.34833437, 0.5782466, 0.23222584, 1)
+grass_color = Color(0.24, 0.33, 0.2, 1)
 cliff_color = Color(0.55, 0.4, 0.24, 1)
-base_height = 1.0
-hill_height = 11.0
+base_height = 0.0
+hill_height = 4.0
 terrace = 1.5
 boulder_chance = 0.003
 flowers = 0.035
 grass_tufts = 0.08
-tree_chance = 0.0
+tree_chance = 0.03
 fog_tint = Color(0.75, 0.9, 0.7, 1)
 fog_density_mul = 2.2
 sky_tint = Color(0.8, 0.88, 0.78, 1)
 light_tint = Color(0.9, 1, 0.88, 1)
 light_mul = 0.8
 cliff_look = ExtResource("cl")
+trees = Array[ExtResource("td")]([ExtResource("nt0")])

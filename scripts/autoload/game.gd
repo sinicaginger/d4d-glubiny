@@ -331,7 +331,7 @@ func new_world(name: String, opts: Dictionary) -> String:
 	if not opts.has("land"):
 		opts["land"] = _start_land()
 	if not opts.has("biome_start"):
-		opts["biome_start"] = _biome_start()
+		opts["biome_start"] = _biome_start((load("res://config/world.tres") as WorldDef).biomes_far)
 	sv["world"] = {"name": name.strip_edges() if name.strip_edges() != "" else slot, "seed": int(opts["seed"]), "opts": opts}
 	world_slot = slot
 	save_game()
@@ -347,11 +347,13 @@ const TRIAL_HERO := "proba"
 func trial() -> bool:
 	return world_slot != "" and ((sv.get("world", {}) as Dictionary).get("opts", {}) as Dictionary).has("trial")
 
-func trial_start() -> void:
+func trial_start(land := {}) -> void:
 	var w: Dictionary = sv.get("world", {})
 	var o: Dictionary = w.get("opts", {})
 	var from: Array = o["trial"] if trial() else [world_slot, hero_id]
 	var opts := {"seed": int(w.get("seed", 1)), "size": int(o.get("size", 320)), "trial": from}
+	if not land.is_empty():
+		opts.merge(land, true)
 	for it: Dictionary in list_worlds():
 		if (it["opts"] as Dictionary).has("trial"):
 			delete_world(it["slot"])
@@ -368,10 +370,9 @@ func trial_end() -> void:
 	enter_world(String(from[0]), String(from[1]))
 
 # какие биомы держать подальше от начала игры: id → м (from_start биома). Записывается в мир навсегда
-func _biome_start() -> Dictionary:
+func _biome_start(far := true) -> Dictionary:
 	var out := {}
-	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
-	if wd != null and not wd.biomes_far:
+	if not far:
 		return out
 	for p: String in _list_res("res://config/surface_biomes"):
 		var b := load(p) as SurfaceBiomeDef
@@ -384,12 +385,22 @@ func _biome_start() -> Dictionary:
 const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "peak_height": 115.0, "big_hills": 11.0, "home_hills": 9.0,
 	"open_land": 0.45, "cliff_amount": 0.31, "cliff_height": 3.0, "mountain_amount": 0.22, "cliff_free_radius": 44.0, "rock_passes": 5.0,
 	"climate_freq": 0.006}
+# Появились позже: в мирах, где этого не записано, их нет
+const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
+	"basin_biomes": [], "biome_hills": 1.0}
+# Тоже записываются; в мирах, где не записано, — как в world.tres
+const LAND_MORE: Array[String] = ["height_freq", "land_height", "land_freq", "detail_height", "detail_freq", "max_step", "cliff_freq", "mountain_height", "mountain_freq",
+	"mountain_ledge", "mountain_solid", "open_land_freq", "rock_passes_every", "glade_roll", "glade_trees", "peak_size", "peak_ledge", "peak_home", "peak_snow",
+	"big_hills_size", "water_level", "ocean", "ocean_width", "beach_width", "mountain_roads"]
+
+func land_fields() -> Array:
+	return LAND.keys() + LAND_NEW.keys() + LAND_MORE
 
 func _start_land() -> Dictionary:
 	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 	var out := {}
 	if wd != null:
-		for k: String in LAND:
+		for k: String in land_fields():
 			out[k] = wd.get(k)
 	return out
 
@@ -682,23 +693,21 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 	if base == null or world_slot == "":
 		return base
 	var w: Dictionary = sv.get("world", {})
-	var o: Dictionary = w.get("opts", {})
 	var wd := base.duplicate() as WorldDef
+	opts_apply(wd, w.get("opts", {}))
 	wd.world_seed = int(w.get("seed", 1))
+	return wd
+
+## настройки мира (opts из Game.new_world) поверх world.tres. Ими же пользуется превью (scripts/ui/world_maker.gd)
+func opts_apply(wd: WorldDef, o: Dictionary) -> void:
+	wd.world_seed = int(o.get("seed", 1))
 	# мир без записанного размера создан, когда размер был один — 320; иначе новый размер в world.tres переделал бы его
 	wd.size_cells = int(o.get("size", 320))
 	wd.start_field_r = float(o.get("field", 0.0))   # миры, созданные до этой настройки, остаются как были
 	wd.crater_now = bool(o.get("crater", false))
 	wd.mill_now = bool(o.get("mill", false))
 	wd.biome_start = o.get("biome_start", {})       # и пустыня в них лежит там же, где лежала
-	var land: Dictionary = o.get("land", {})
-	for k: String in LAND:
-		wd.set(k, land.get(k, LAND[k]))
-	if not wd.fable:
-		wd.peaks = 0
-		wd.peak_snow = 0.0
-		wd.big_hills = 0.0
-	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
+	land_apply(wd, o.get("land", {}))
 	if o.has("mob_density"):
 		wd.mob_density = float(o["mob_density"])
 	if o.has("mountains"):
@@ -707,7 +716,21 @@ func apply_world_opts(base: WorldDef) -> WorldDef:
 		wd.cliffs = bool(o["cliffs"])
 	if o.has("sky_islands"):
 		wd.sky_islands = int(o["sky_islands"])
-	return wd
+
+# раскладка земли этого мира (opts "land") поверх world.tres
+func land_apply(wd: WorldDef, land: Dictionary) -> void:
+	for k: String in LAND:
+		wd.set(k, land.get(k, LAND[k]))
+	for k: String in LAND_NEW:
+		wd.set(k, land.get(k, LAND_NEW[k]))
+	for k: String in LAND_MORE:
+		if land.has(k):
+			wd.set(k, land[k])
+	if not wd.fable:
+		wd.peaks = 0
+		wd.peak_snow = 0.0
+		wd.big_hills = 0.0
+	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
 
 func reset_progress() -> void:
 	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "gfx": sv.get("gfx", {})}
