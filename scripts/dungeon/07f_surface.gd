@@ -222,7 +222,7 @@ const STAGE_VARS := {
 	"reach": ["surf_reach"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "_hw_map", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
-		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h", "_sw_from"],
+		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h", "_sw_from", "link_way"],
 }
 const STAGE_NAMES := {"land": "рельеф", "reach": "куда дойти пешком", "caves": "пещеры", "roads": "дороги"}
 var _stages := {}
@@ -529,6 +529,8 @@ func _build_surface() -> void:
 		await _breath()
 		_stage("roads", func() -> void:
 			_surf_roads()
+			if wd.wild_land:
+				_fable_relink()
 			_highway_dist(village_cell))   # и карту «сколько до шоссе»: она считается по первому вопросу
 		_stage_store()
 		_sw_under(true)
@@ -3434,13 +3436,34 @@ const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
 # у каждого мира свои (заданы в окне «Новый мир» и лежат в сохранении): правка world.tres меняет их и в текущем мире
 const HOT_OPTS := ["mob_density", "mountains", "cliffs", "sky_islands"]
+# то же для полей, записанных в мир вместе с рельефом (Game.LAND). Остальной рельеф правкой меняется только в пробном мире: свой мир не сдвинется
+const HOT_LAND := ["roads", "highway"]
 var _hot_t := 0.0
 var _hot_mt := {}
 var _hot_was_dirs := {}
 var _hot_keep: Array = []  # файлы, какими их знает игра: без ссылки Godot забыл бы их, и новое сравнивалось бы с новым
 var _hot_seen := []        # правка, что ждёт постройки (F9): второй раз о ней не говорить
 var hot_waits := false     # есть записанные правки, которых в мире ещё не видно
+var hot_kept := 0          # сколько правок рельефа этот мир не взял: он уже создан, они для новых миров
 var hot_secs := 0.0        # сколько секунд заняла последняя постройка мира
+
+# правки рельефа из world.tres — в запись этого мира. Возвращает, сколько правок он не взял
+func _hot_land(nw: WorldDef, was: Dictionary) -> int:
+	var opts: Dictionary = (Game.sv.get("world", {}) as Dictionary).get("opts", {})
+	var land: Dictionary = (opts.get("land", {}) as Dictionary).duplicate()
+	var took := false
+	var kept := 0
+	for nm: String in Game.land_fields():
+		if nw.get(nm) == was[nm] or not land.has(nm) and Game.LAND_MORE.has(nm):   # не записано — мир и так берёт из файла
+			continue
+		if Game.trial() or HOT_LAND.has(nm):
+			land[nm] = nw.get(nm)
+			took = true
+		else:
+			kept += 1
+	if took:
+		Game.set_world_opt("land", land)
+	return kept
 
 # отпечаток файла по содержимому: время изменения считается в секундах, две записи за секунду не различить
 func _hot_mtime(path: String) -> String:
@@ -3651,7 +3674,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	hot_waits = false
 	var old_sig := _hot_sig(wd)
 	var was_opts := {}
-	for nm: String in HOT_OPTS:
+	for nm: String in HOT_OPTS + Game.land_fields():
 		was_opts[nm] = load(wp).get(nm)
 	var nw := Game.reread(wp) as WorldDef
 	if nw == null:
@@ -3659,6 +3682,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	for nm: String in HOT_OPTS:
 		if nw.get(nm) != was_opts[nm]:
 			Game.set_world_opt(nm, nw.get(nm))
+	hot_kept = _hot_land(nw, was_opts)
 	nw = call("_try_world", Game.apply_world_opts(nw))   # настройки мира из меню (сид, размер…) поверх файла; проба биома — своя полянка
 	Game.world = nw
 	_sb_cache = []   # новый массив: старый ещё читают фоновые задачи

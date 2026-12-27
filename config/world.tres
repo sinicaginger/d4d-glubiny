@@ -20,6 +20,7 @@ open_land = 0.2
 rock_passes = 5.0
 mountain_roads = 6
 basins = true
+wild_land = true
 water_level = -1.25
 ocean = true
 beach_biome = ExtResource("8_beach")
