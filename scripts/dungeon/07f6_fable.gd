@@ -12,7 +12,7 @@ const FOOT := 0.22           # ширина обхода вокруг подно
 const HOME_RING := Vector2(140.0, 235.0)   # гряда холмов вокруг деревни, м
 
 func _fable_on() -> bool:
-	return _wdef().fable and not Game.nature_only() and try_biome == null and MAP_W >= 192
+	return _wdef().fable and not _nature() and try_biome == null and MAP_W >= 192
 
 # число мест на карте в 2 км → на этой карте
 func _fable_n(n: int) -> int:
@@ -46,7 +46,7 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var sea0 := wd.beach_width * _coast_k
 	var sea1 := wd.beach_blend * _coast_k
 	var big := wd.big_hills
-	var ring := wd.home_hills
+	var ring := wd.home_hills if not _bsn_on() else 0.0
 	var wave := wd.glade_roll
 	var led := wd.peak_ledge
 	var tall := _peak_h
@@ -123,6 +123,10 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	floor_h = out_h
 	return _valley_shape(out_r)
 
+# поляна посреди каждого большого места → 07f6c_basins.gd
+func _bsn_glades(_look: Callable) -> void:
+	pass
+
 func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	return rock       # → 07f6b_valley.gd
 
@@ -194,9 +198,11 @@ func _fable_pick(rock: PackedFloat32Array) -> void:
 	_peak_h = PackedFloat32Array()
 	var clear := (float(wd.village_radius) + 14.0)
 	_valley_pick(look)
-	if valley.z <= 0.0 and wd.start_field_r > 0.0 and hill_r <= 0.0:
+	if _bsn_on():
+		_bsn_glades(look)
+	elif valley.z <= 0.0 and wd.start_field_r > 0.0 and hill_r <= 0.0:
 		_start_field(look, fits)
-	var want := _fable_n(wd.glades)
+	var want := _fable_n(wd.glades) if not _bsn_on() else 0
 	for n in want:
 		var home := n < mini(3, want)   # первые — недалеко от деревни: просторно с самого начала
 		var best := Vector3.ZERO
@@ -302,8 +308,8 @@ func _fable_link() -> void:
 	link_way = {}
 	if not _fable_on():
 		return
-	# новая насыпь может перебить соседнюю, поэтому проверяем ещё раз
-	for t in 3:
+	# новая насыпь может перебить соседнюю, поэтому проверяем ещё раз. Среди высоких гряд кусков больше — и проходов больше
+	for t in 24 if _bsn_on() else 3:
 		var made := _link_pass()
 		if made == 0:
 			break

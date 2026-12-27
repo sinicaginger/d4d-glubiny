@@ -50,15 +50,7 @@ const PAGES := [
 # галочка на странице «★ Что включено»: [подпись, файл, поле]
 # (вместо файла папка — по галочке на каждый файл в ней)
 const SWITCHES := [
-	["Как лежит земля"], ["Большие поляны: сколько", W, "glades"], ["Радиус поляны, м", W, "glade_size"],
-	["Большое поле у старта: в скольких новых мирах (0 — нет, 1 — в каждом)", W, "start_field"],
-	["Луга без скал и гор: доля земли (меньше — теснее, дальше не видно)", W, "open_land"],
-	["Скалы: сколько", W, "cliff_amount"], ["Скалы: высота уступа, м", W, "cliff_height"], ["Горы: сколько", W, "mountain_amount"],
-	["Проходы сквозь скалы, ширина в клетках", W, "rock_passes"], ["Гряда холмов вокруг деревни, высота, м", W, "home_hills"],
-	["Отдельные высокие горы и пологие холмы (без галочки — обычные холмы и скалы)", W, "fable"],
-	["Старт на дне кратера", W, "start_crater"], ["Горы на горизонте", W, "horizon"],
-	["Биомы: где и какие"], ["Пятна пустыни и снегов (меньше число — крупнее пятна)", W, "climate_freq"],
-	["Пустыня и снега далеко от деревни (без галочки — где угодно)", W, "biomes_far"],
+	["Биомы в уже созданных мирах (для нового мира — в мастерской)"],
 	["", BIOMES, "enabled"],
 	["Как далеко друг от друга"], ["Первый приют от старта, м", "res://config/delivery.tres", "shelter_first"], ["Между приютами, м", "res://config/delivery.tres", "shelter_gap"],
 	["Между полянами монстров, м", "res://config/glades.tres", "gap"], ["Между стаями в полях, м", W, "pack_gap"], ["Между замками, м", "res://config/castles.tres", "gap"],
@@ -70,7 +62,7 @@ const SWITCHES := [
 	["Находки, привалы с костром и загадки: сколько каждых"], ["", "res://config/finds/", "count"],
 	["Время суток"], ["", DAY, "hold_hour"], ["Остановить время", DAY, "hold_time"], ["День сменяет ночь", W, "day_night"],
 	["Погода"], ["Погода меняется", W, "weather_on"],
-	["Небо вдали"], ["Серое небо и дым завода в стороне Сердца (видно, куда идти)", SMOG, "enabled"], ["Под дымом видно очертание завода", SMOG, "factory"],
+	["Небо вдали"], ["Горы на горизонте", W, "horizon"], ["Серое небо и дым завода в стороне Сердца (видно, куда идти)", SMOG, "enabled"], ["Под дымом видно очертание завода", SMOG, "factory"],
 	["Деревни и люди"], ["Деревни, кроме родной", W, "far_villages"], ["Жители", W, "village_npcs"], ["Жилые дома", W, "on_houses"], ["Жители сидят кругом у кристалла (пока нет домов)", W, "village_circle"],
 	["Таверна в родной деревне (без неё хозяин стоит на площади)", W, "on_inn"], ["Таверны в других деревнях (доля)", W, "village_inns"], ["Доска заданий у таверны", W, "village_board"], ["Колодец", W, "on_well"], ["Мельница в деревне", W, "windmill"], ["Мельница у начала пути, в новых мирах", "res://config/mill.tres", "enabled"], ["Поле ржи у этой мельницы", "res://config/mill.tres", "rye"], ["Овечки у этой мельницы", "res://config/mill.tres", "sheep"],
 	["Кристалл над колодцем", W, "village_crystal"], ["Деревня на горе", W, "hill_village"],
@@ -114,7 +106,7 @@ const SWITCHES := [
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Главное", ["Как лежит земля", "Биомы: где и какие", "Как далеко друг от друга", "Сколько всего вокруг", "Находки, привалы с костром и загадки: сколько каждых"], []],
+	["Главное", ["Как далеко друг от друга", "Сколько всего вокруг", "Находки, привалы с костром и загадки: сколько каждых", "Биомы в уже созданных мирах (для нового мира — в мастерской)"], []],
 	["Деревня", ["Деревни и люди"], [NAMES_PAGE, "res://config/villagers/", "res://config/mill.tres", "Мир: Родная деревня", "Мир: Жители деревни", "Мир: Как далеко от деревни"]],
 	["Дела", ["Дела"], ["res://config/quests/", "Мир: Задания", "Мир: Заметки героя: что вокруг", "res://config/story_dream_fields.tres", GIRL, ANGEL, PROLOGUE, "res://config/tower_path.tres", "res://config/captured/",
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
@@ -443,24 +435,53 @@ func fill() -> void:
 		_fill_file(t[1], t[2])
 	count()
 
-# «Главное»: построить мир по нынешним ползункам и сразу в нём оказаться
+# «Главное»: мастерская мира с превью. Оттуда — пробный мир или новый
 func _fill_trial() -> void:
-	_rows.add_child(ui._note("Земля меняется только в новых мирах, твои миры не сдвинутся. Расстановка и количество меняются и в этом мире: «Записать и построить». Увидеть всё вместе — пробный мир."))
+	_rows.add_child(ui._button("Мастерская мира: превью и все настройки земли →", _maker))
+	_rows.add_child(ui._note("Рельеф, горы, биомы и вода решаются, когда мир создаётся: крути их в мастерской, там сразу видно, что выйдет. Твои миры не сдвинутся. Расстояния и количество ниже меняются и в этом мире: «Записать и построить»."))
 	if Game.trial():
 		_rows.add_child(ui._button("← Вернуться в свой мир", func() -> void:
 			g._hero_save()
 			Game.trial_end()))
-	_rows.add_child(ui._button("Построить пробный мир с этими настройками", func() -> void:
-		var no: String = "Сначала вернись с пробы биома." if g.try_biome != null else g._try_no()
+
+func _maker() -> void:
+	var m := WorldMaker.new()
+	var vp := get_tree().root
+	var was := vp.disable_3d
+	vp.disable_3d = true         # игра под окном не рисуется, всё достаётся превью
+	m.tree_exited.connect(func() -> void: vp.disable_3d = was)
+	m.closed.connect(m.queue_free)
+	m.trial = func(o: Dictionary) -> void:
+		var no: String = await _leave(m)
 		if no != "":
 			_msg.text = no
 			return
-		_msg.text = "Строю пробный мир, около минуты."
-		await _paint()
-		for path: String in await write(false, false):
-			Game.reread(path)
-		g._hero_save()
-		Game.trial_start()))
+		Game.trial_start(o)
+	m.create = func(nm: String, o: Dictionary) -> void:
+		var no: String = await _leave(m)
+		if no != "":
+			_msg.text = no
+			return
+		var hid := Game.hero_id
+		if Game.trial():         # с пробы в новый мир идёт настоящий герой, а не его копия
+			hid = String(Game.sv["world"]["opts"]["trial"][1])
+		Game.enter_world(Game.new_world(nm, o), hid)
+	g.hud_layer.add_child(m)
+
+# закрыть мастерскую и уйти из этого мира: незаписанные правки пульта — в файлы, герой сохранён
+func _leave(m: Control) -> String:
+	m.queue_free()
+	if g.try_biome != null:
+		return "Сначала вернись с пробы биома."
+	var no: String = g._try_no()
+	if no != "":
+		return no
+	_msg.text = "Строю мир, около минуты."
+	await _paint()
+	for path: String in await write(false, false):
+		Game.reread(path)
+	g._hero_save()
+	return ""
 
 # ползунок «который час»: небо меняется сразу. Время остановлено — час ещё и ждёт записи в day_cycle.tres (hold_hour)
 func _clock() -> Control:
@@ -1209,7 +1230,7 @@ func when(path: String, p: Dictionary) -> String:
 			if String(p["top"]).begins_with(c):
 				return "cave"
 		return "live"
-	if path == W and (NEW_WORLD.has(nm) or Game.LAND.has(nm)):
+	if path == W and (NEW_WORLD.has(nm) or Game.land_fields().has(nm)):
 		return "world"
 	if path == PROLOGUE or path == ANGEL and p["top"] != "Статуя в поле" and nm != "voxel":
 		return "world"
