@@ -92,7 +92,7 @@ func _sw_free(x: float, z: float, r: float) -> bool:   # летающий ост
 func _sw_make(ag: AStarGrid2D, ends: Dictionary, from: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var d := _sw_def()
-	if not d.enabled:
+	if not d.enabled or not _wdef().skyway_now:
 		return out
 	_sw_rng.seed = hash("skyway") + int(surf_loc.get("seed", 1))
 	_sw_line = _sw_route(d)

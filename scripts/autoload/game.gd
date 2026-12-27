@@ -387,11 +387,11 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 	"climate_freq": 0.006}
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
-	"basin_biomes": [], "biome_hills": 1.0}
+	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false}
 # Тоже записываются; в мирах, где не записано, — как в world.tres
 const LAND_MORE: Array[String] = ["height_freq", "land_height", "land_freq", "detail_height", "detail_freq", "max_step", "cliff_freq", "mountain_height", "mountain_freq",
 	"mountain_ledge", "mountain_solid", "open_land_freq", "rock_passes_every", "glade_roll", "glade_trees", "peak_size", "peak_ledge", "peak_home", "peak_snow",
-	"big_hills_size", "water_level", "ocean", "ocean_width", "beach_width", "mountain_roads"]
+	"big_hills_size", "water_level", "ocean", "ocean_width", "beach_width", "mountain_roads", "roads", "highway"]
 
 func land_fields() -> Array:
 	return LAND.keys() + LAND_NEW.keys() + LAND_MORE
@@ -705,6 +705,7 @@ func opts_apply(wd: WorldDef, o: Dictionary) -> void:
 	wd.size_cells = int(o.get("size", 320))
 	wd.start_field_r = float(o.get("field", 0.0))   # миры, созданные до этой настройки, остаются как были
 	wd.crater_now = bool(o.get("crater", false))
+	wd.skyway_now = bool(o.get("skyway", true))
 	wd.mill_now = bool(o.get("mill", false))
 	wd.biome_start = o.get("biome_start", {})       # и пустыня в них лежит там же, где лежала
 	land_apply(wd, o.get("land", {}))
@@ -730,6 +731,10 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 		wd.peaks = 0
 		wd.peak_snow = 0.0
 		wd.big_hills = 0.0
+	if wd.wild_land:
+		wd.mountain_roads = 0
+		wd.highway = false
+		wd.skyway_now = false
 	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
 
 func reset_progress() -> void:

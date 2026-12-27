@@ -984,7 +984,7 @@ func _road_add(line: PackedVector2Array, curves: float, mount: bool, high := -1,
 
 # ── сказочная земля: вокруг родной деревни — только тропы (RoadDef → foot). Транспорта в начале игры нет ──
 func _foot_kinds(pts: PackedVector2Array, ka: PackedByteArray, kb: PackedByteArray, kt: PackedFloat32Array) -> void:
-	var far := _tale_far()
+	var far := INF if _wdef().wild_land else _tale_far()   # в дикой земле тропы везде
 	var defs := _road_defs()
 	var trail := -1
 	for i in defs.size():

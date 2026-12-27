@@ -12,6 +12,9 @@ const W := "res://config/world.tres"
 const SIZES := [[192, "Маленький, 384 м"], [256, "Средний, 512 м"], [320, "Большой, 640 м"], [512, "Очень большой, 1 км"], [768, "Огромный, 1,5 км"], [1024, "Гигантский, 2 км"]]
 # [заголовок] или [поле WorldDef, подпись, поле-галочка, без которой это не действует]. Поля с «·» — свои, см. _own
 const ROWS := [
+	["Дороги (на превью не видны)"],
+	["wild_land", "Дикая земля: без дорог для машин, только пешие тропы"], ["mountain_roads", "Дороги, вырубленные в горах: на сколько вершин", "!wild_land"],
+	["highway", "Шоссе через весь мир", "!wild_land"], ["·skyway", "Хайвей захватчиков на столбах", "!wild_land"], ["roads", "Грунтовки и тропы между местами"],
 	["Большие места за возвышенностями"],
 	["basins", "Мир поделен на места, между ними возвышенности"],
 	["basin_size", "Размер места, м", "basins"], ["basin_ridge", "Высота возвышенностей, м", "basins"],
@@ -21,7 +24,7 @@ const ROWS := [
 	["basin_biomes", "Какие бывают", "basins"], ["·far", "Пустыня и снега далеко от начала"], ["climate_freq", "Пятна биомов (меньше — крупнее)", "!basins"],
 	["Горы поверх всего"],
 	["mountains", "Горы"], ["mountain_amount", "Сколько", "mountains"], ["mountain_height", "Высота, м", "mountains"], ["mountain_ledge", "Высота уступов, во сколько раз больше скал", "mountains"],
-	["mountain_solid", "Сплошные хребты (больше — меньше проходов)", "mountains"], ["mountain_freq", "Частота (меньше — крупнее массивы)", "mountains"], ["mountain_roads", "Дорог на вершины (на превью не видны)", "mountains"],
+	["mountain_solid", "Сплошные хребты (больше — меньше проходов)", "mountains"], ["mountain_freq", "Частота (меньше — крупнее массивы)", "mountains"],
 	["Отдельные высокие вершины"],
 	["fable", "Высокие вершины и крупные пологие холмы"], ["peaks", "Сколько вершин", "fable"], ["peak_height", "Высота, м", "fable"], ["peak_size", "Радиус подножия, м", "fable"],
 	["peak_ledge", "Высота уступа, м", "fable"], ["peak_home", "Не ближе к деревне, м", "fable"], ["peak_snow", "Снег с высоты, м (0 — нет)", "fable"],
@@ -42,7 +45,7 @@ const ROWS := [
 	["mob_density", "Врагов, множитель"], ["sky_islands", "Летающих островов"],
 ]
 # в превью не видны — пересчитывать его незачем
-const BLIND := ["mob_density", "sky_islands", "·mill", "mountain_roads", "detail_height", "detail_freq"]
+const BLIND := ["mob_density", "sky_islands", "·mill", "mountain_roads", "wild_land", "highway", "·skyway", "roads", "detail_height", "detail_freq"]
 
 var trial := Callable()          ## задано (из P) — есть кнопка «Пробный мир»: сюда уходят opts
 var create := Callable()         ## задано (из P) — кто создаёт мир: (название, opts). Иначе создаём сами и говорим made
@@ -66,7 +69,7 @@ var _empty: Texture2D
 
 static func defaults() -> Dictionary:
 	var wd := load(W) as WorldDef
-	var d := {"size": wd.size_cells, "·far": wd.biomes_far, "·field": wd.start_field > 0.0, "·mill": Game._start_mill()}
+	var d := {"size": wd.size_cells, "·far": wd.biomes_far, "·field": wd.start_field > 0.0, "·mill": Game._start_mill(), "·skyway": (load("res://config/skyway.tres") as SkywayDef).enabled}
 	for r: Array in ROWS:
 		if r.size() > 1 and not String(r[0]).begins_with("·"):
 			var x: Variant = wd.get(r[0])
@@ -86,6 +89,19 @@ static func saved() -> Dictionary:
 					d[k] = String(j[k])
 	return d
 
+## эти поля поменяли в файле: прежнее запомненное значение больше не важнее его
+static func forget(keys: Array) -> void:
+	if not FileAccess.file_exists(SAVE):
+		return
+	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if not (j is Dictionary):
+		return
+	for k: String in keys:
+		(j as Dictionary).erase(k)
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(j, "\t"))
+
 ## настройки → opts для Game.new_world
 static func opts_of(d: Dictionary, sd: int) -> Dictionary:
 	var land := Game._start_land()
@@ -93,7 +109,7 @@ static func opts_of(d: Dictionary, sd: int) -> Dictionary:
 		if d.has(k):
 			land[k] = PackedStringArray(d[k]) if k == "basin_biomes" else d[k]
 	return {"seed": sd, "size": int(d["size"]), "mob_density": float(d["mob_density"]), "sky_islands": int(d["sky_islands"]), "mountains": bool(d["mountains"]),
-		"cliffs": bool(d["cliffs"]), "field": float(d["start_field_size"]) if d["·field"] else 0.0, "crater": bool(d["start_crater"]), "mill": bool(d["·mill"]),
+		"cliffs": bool(d["cliffs"]), "field": float(d["start_field_size"]) if d["·field"] else 0.0, "crater": bool(d["start_crater"]), "mill": bool(d["·mill"]), "skyway": bool(d["·skyway"]),
 		"biome_start": Game._biome_start(bool(d["·far"])), "land": land}
 
 func _ready() -> void:

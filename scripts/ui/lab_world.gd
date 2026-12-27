@@ -452,36 +452,27 @@ func _maker() -> void:
 	m.tree_exited.connect(func() -> void: vp.disable_3d = was)
 	m.closed.connect(m.queue_free)
 	m.trial = func(o: Dictionary) -> void:
-		var no: String = await _leave(m)
-		if no != "":
-			_msg.text = no
-			return
+		await _leave(m)
 		Game.trial_start(o)
 	m.create = func(nm: String, o: Dictionary) -> void:
-		var no: String = await _leave(m)
-		if no != "":
-			_msg.text = no
-			return
+		await _leave(m)
 		var hid := Game.hero_id
 		if Game.trial():         # с пробы в новый мир идёт настоящий герой, а не его копия
 			hid = String(Game.sv["world"]["opts"]["trial"][1])
 		Game.enter_world(Game.new_world(nm, o), hid)
 	g.hud_layer.add_child(m)
 
-# закрыть мастерскую и уйти из этого мира: незаписанные правки пульта — в файлы, герой сохранён
-func _leave(m: Control) -> String:
+# закрыть мастерскую и уйти из этого мира: незаписанные правки пульта — в файлы, герой сохранён.
+# Уйти можно откуда угодно, как через паузу: из-за руля, из пещеры, с пробы биома
+func _leave(m: Control) -> void:
 	m.queue_free()
-	if g.try_biome != null:
-		return "Сначала вернись с пробы биома."
-	var no: String = g._try_no()
-	if no != "":
-		return no
 	_msg.text = "Строю мир, около минуты."
 	await _paint()
 	for path: String in await write(false, false):
 		Game.reread(path)
+	if g.try_biome != null:
+		Game.sv["gold"] = g._try_was["gold"]   # на пробе биома ничего не нажито
 	g._hero_save()
-	return ""
 
 # ползунок «который час»: небо меняется сразу. Время остановлено — час ещё и ждёт записи в day_cycle.tres (hold_hour)
 func _clock() -> Control:
@@ -1575,6 +1566,8 @@ func write(build: bool, apply := true) -> Array:
 	var before := {}
 	var bad: Array[String] = []
 	var n := 0
+	var took: Array = pend.get(W, {}).keys()
+	var sky: bool = pend.get(SKYWAY, {}).has("enabled")
 	for path: String in pend.keys():
 		var text := FileAccess.get_file_as_string(path)
 		var t := text
@@ -1587,16 +1580,23 @@ func write(build: bool, apply := true) -> Array:
 		n += (pend[path] as Dictionary).size()
 		pend.erase(path)
 	_undo_push(before)
+	if before.has(W):
+		WorldMaker.forget(took)       # в мастерской теперь тоже то, что записано
+	if sky:
+		Game.set_world_opt("skyway", true)   # хайвей этого мира снова слушается своей галочки
 	if not apply:
 		return before.keys()
 	await _apply(before.keys(), build)
 	fill()
 	if not bad.is_empty():
 		_msg.text = "Не записалось: %s. Файл занят или защищён." % ", ".join(bad)
+	elif g.hot_kept > 0:
+		_msg.text = "Записано: %d, из них рельефа: %d. Этот мир уже создан и не сдвинется, рельеф будет в новом: «Главное» → «Мастерская мира»." % [n, g.hot_kept]
 	elif n > 0 and not g.hot_waits:
 		_msg.text = "Записано: %d. Не забудь закоммитить." % n
 	elif build:
 		_msg.text = "Мир построен за %d с." % ceili(g.hot_secs)
+	g.hot_kept = 0
 	return before.keys()
 
 # файлы на диске новые: пусть игра их возьмёт

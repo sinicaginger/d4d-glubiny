@@ -314,6 +314,104 @@ func _fable_link() -> void:
 		if made == 0:
 			break
 
+# «Дикая земля»: шоссе, которое прорезало гряды, нет, а площади деревень и тропы могли перебить насыпь — проверить ещё раз, после дорог
+func _fable_relink() -> void:
+	if not _fable_on():
+		return
+	var was := link_way
+	link_way = {}
+	for t in 8:
+		if _link_pass() == 0:
+			break
+	var r := int(ceilf(LINK_WIDE / CELL))
+	var seen := {}
+	for c: Vector2i in link_way:
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var q := c + Vector2i(x, y)
+				if not seen.has(q) and _inb(q.x, q.y):
+					seen[q] = true
+					var m := _cc(q)
+					floor_h[_idx(q.x, q.y)] = _surf_raw(m.x, m.z)
+	link_way.merge(was)
+	_neck_mark()
+
+# Деревья и камни не должны закрыть единственный пеший выход: просторные куски суши (до стены, обрыва или воды больше NECK клеток)
+# соединяются через узкие места тропинками в три клетки, где ничего не растёт
+const NECK := 3
+func _neck_mark() -> void:
+	var wl := _wdef().water_level
+	var free := _join_b(_par(MAP_H, func(y0: int, y1: int) -> PackedByteArray:
+		var o := PackedByteArray()
+		o.resize((y1 - y0) * MAP_W)
+		for y in range(maxi(1, y0), mini(MAP_H - 1, y1)):
+			for x in range(1, MAP_W - 1):
+				var i := y * MAP_W + x
+				var h := floor_h[i]
+				if h > wl + 0.1 and h - minf(minf(floor_h[i - 1], floor_h[i + 1]), minf(floor_h[i - MAP_W], floor_h[i + MAP_W])) < LINK_STEP:
+					o[(y - y0) * MAP_W + x] = 1
+		return o))
+	var wide := free
+	for t in NECK:   # каждый раз край отступает на клетку
+		var w := wide
+		wide = _join_b(_par(MAP_H, func(y0: int, y1: int) -> PackedByteArray:
+			var o := PackedByteArray()
+			o.resize((y1 - y0) * MAP_W)
+			for y in range(maxi(1, y0), mini(MAP_H - 1, y1)):
+				for x in range(1, MAP_W - 1):
+					var i := y * MAP_W + x
+					if w[i] + w[i - 1] + w[i + 1] + w[i - MAP_W] + w[i + MAP_W] == 5:
+						o[(y - y0) * MAP_W + x] = 1
+			return o))
+	Loading.tick()
+	# просторные куски
+	var label := PackedInt32Array()
+	label.resize(wide.size())
+	var best := PackedInt32Array()
+	var id := 0
+	for i0 in wide.size():
+		if wide[i0] == 0 or label[i0] != 0:
+			continue
+		id += 1
+		label[i0] = id
+		var st := PackedInt32Array([i0])
+		var head := 0
+		while head < st.size():
+			var i := st[head]
+			head += 1
+			for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
+				if wide[nb] == 1 and label[nb] == 0:
+					label[nb] = id
+					st.append(nb)
+		if st.size() > best.size():
+			best = st
+	Loading.tick()
+	# от самого большого — по всей проходимой земле; впервые попали в другой кусок — дорожка назад остаётся свободной
+	var from := PackedInt32Array()
+	from.resize(wide.size())
+	from.fill(-1)
+	var met := {0: true}
+	for i in best:
+		from[i] = i
+		met[label[i]] = true
+	var line := best
+	var at := 0
+	while at < line.size():
+		var i := line[at]
+		at += 1
+		if not met.has(label[i]):
+			met[label[i]] = true
+			var z := i
+			while from[z] != z:
+				if wide[z] == 0:
+					for s in 9:
+						link_way[Vector2i(z % MAP_W + s % 3 - 1, z / MAP_W + s / 3 - 1)] = true
+				z = from[z]
+		for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
+			if free[nb] == 1 and from[nb] < 0:
+				from[nb] = i
+				line.append(nb)
+
 # один проход; сколько кусков суши присоединил
 func _link_pass() -> int:
 	var n := MAP_W * MAP_H
