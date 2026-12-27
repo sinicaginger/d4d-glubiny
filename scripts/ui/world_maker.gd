@@ -248,7 +248,9 @@ func _row(k: String, t: String) -> Control:
 	var hs := String(_hint[k]["hint_string"]).split(",")
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", -2)
-	vb.add_child(_label(t, 14))
+	var cap := _label(t, 14)
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(cap)
 	var h := HBoxContainer.new()
 	vb.add_child(h)
 	var s := HSlider.new()

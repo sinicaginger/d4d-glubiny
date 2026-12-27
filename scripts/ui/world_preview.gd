@@ -198,6 +198,8 @@ func _mark(c: Vector2, t: String, col: Color, lift: float) -> void:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	var p := (c + Vector2(0.5, 0.5) - Vector2.ONE * float(_data["w"]) * 0.5) * CELL
 	l.position = Vector3(p.x, (height(p) + lift) * UP, p.y)
+	if lift < 20.0 and col.g < 0.8:
+		l.offset.y = -34.0       # «Деревня» — строкой ниже «Здесь начало»: они рядом
 	_marks.add_child(l)
 
 ## высота земли, м; p — м от середины карты
