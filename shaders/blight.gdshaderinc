@@ -38,14 +38,27 @@ global uniform vec4 dread_calm_a; // спокойные места: x, z, рад
 global uniform vec4 dread_calm_b;
 global uniform vec4 dread_calm_c;
 global uniform vec4 dread_calm_d;
+global uniform vec4 dread_wave;   // волна перехода (12z1_dread_wave.gd): x, z — середина, z — где сейчас край, м (меньше 0 — волны нет), w — как всё замерло
+global uniform vec4 dread_glow;   // цвет её края, a — сила
 global uniform sampler2D dread_tex : filter_linear_mipmap, repeat_enable;   // r — где земля умрёт раньше, g — корни, b — пятна
 
 float dread_calm(vec4 c, vec2 p) {
 	return c.z > 0.0 ? smoothstep(c.z * 0.7, c.z, distance(c.xy, p)) : 1.0;
 }
+float dread_open(vec2 p) {
+	return dread_calm(dread_calm_a, p) * dread_calm(dread_calm_b, p) * dread_calm(dread_calm_c, p) * dread_calm(dread_calm_d, p);
+}
+// сколько метров от края волны, рваного по кубикам: больше 0 — ночь уже здесь
+float dread_past(vec2 p) {
+	vec2 c = floor(p * 2.5);
+	vec3 q = fract(vec3(c.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return distance((c + 0.5) * 0.4, dread_wave.xy) + (fract((q.x + q.y) * q.z) - 0.5) * min(5.0, dread_wave.z * 0.2) - dread_wave.z;
+}
 // насколько страшно в этой точке
 float dread_k(vec2 p) {
-	return dread.x * dread_calm(dread_calm_a, p) * dread_calm(dread_calm_b, p) * dread_calm(dread_calm_c, p) * dread_calm(dread_calm_d, p);
+	float k = dread.x * dread_open(p);
+	return dread_wave.z >= 0.0 && k > 0.0 ? k * step(0.0, dread_past(p)) : k;
 }
 // мёртвая земля, корень, пятно, насколько страшно
 vec4 dread_at(vec2 p) {
@@ -67,8 +80,16 @@ vec3 dread_paint(vec3 c, vec4 d) {
 	c = mix(c, mix(dread_dead.rgb, dread_stain.rgb, d.z) * (0.45 + 2.2 * min(g, 0.5)), d.x * 0.92);
 	return mix(c, dread_vine.rgb * (0.7 + 1.2 * min(g, 0.5)), d.y * 0.94);
 }
+// край волны тлеет
+vec3 dread_edge(vec2 p) {
+	if (dread_wave.z < 0.0 || dread_glow.a <= 0.0) {
+		return vec3(0.0);
+	}
+	float d = dread_past(p);
+	return dread_glow.rgb * dread_glow.a * step(0.0, d) * exp(-d / (0.6 + dread_wave.z * 0.02)) * dread_open(p) * dread.x;
+}
 vec3 dreaded(vec3 c, vec2 p) {
-	return dread.x > 0.0 ? dread_paint(c, dread_at(p)) : c;
+	return dread.x > 0.0 ? dread_paint(c, dread_at(p)) + dread_edge(p) : c;
 }
 
 float blight_one(vec4 b, vec2 p) {

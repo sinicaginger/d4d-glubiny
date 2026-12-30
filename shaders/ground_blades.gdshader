@@ -169,7 +169,7 @@ void vertex() {
 		// порывы бегут по полю волнами
 		float tm = TIME * wind_speed;
 		float gust = textureLod(noise_t, p / wind_wave - wind_dir * tm * 0.04, 0.0).r;
-		vec2 sway = wind_dir * (gust * 1.5 - 0.35 + wind_shiver * sin(tm * 2.3 + r2 * 6.28 + p.x)) * wind;
+		vec2 sway = wind_dir * (gust * 1.5 - 0.35 + wind_shiver * sin(tm * 2.3 + r2 * 6.28 + p.x)) * wind * (1.0 - dread_wave.w);
 		vec2 away = p - hero.xz;
 		float pd = length(away);
 		float near_hero = push > 0.0 ? (1.0 - smoothstep(push * 0.35, push, pd)) * step(abs(hero.y - y), 1.5) : 0.0;

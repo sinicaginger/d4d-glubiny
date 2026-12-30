@@ -117,6 +117,14 @@ dread_size={
 "type": "vec4",
 "value": Vector4(60, 9, 12, 0)
 }
+dread_wave={
+"type": "vec4",
+"value": Vector4(0, 0, -1, 0)
+}
+dread_glow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 dread_water={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
