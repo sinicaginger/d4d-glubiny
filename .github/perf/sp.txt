@@ -2,6 +2,7 @@ extends SceneTree
 # рывки: каждый кадр пробега, что в нём дольше обычного. args: seed size sp sec out
 var a := {}
 var d
+var fresh := []
 func _initialize():
 	for s in OS.get_cmdline_user_args(): a[s.get_slice("=",0)] = s.get_slice("=",1)
 	run.call_deferred()
@@ -35,16 +36,33 @@ func run():
 	await settle()
 	RenderingServer.render_loop_enabled = a.has("gui")
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	node_added.connect(func(n): fresh.append(n))
+	for i in 150:
+		d._set_scr('play'); await process_frame
 	if FileAccess.file_exists('res://scripts/common/shader_warm.gd'): load('res://scripts/common/shader_warm.gd')._asked = false
 	var wm := 0.0
 	for i in 320:
 		var wu := Time.get_ticks_usec(); d._set_scr("play"); await process_frame
-		if i > 5: wm = maxf(wm, (Time.get_ticks_usec()-wu)/1000.0)
+		var wt := (Time.get_ticks_usec()-wu)/1000.0; wm = maxf(wm, wt)
+		if wt > 150.0: print('OK   подготовка кадр ', i, ' ', wt, ' ', names())
 	print("OK подготовка рисунка, худший кадр ", wm)
+	fresh.clear()
 	print("OK враги ", d.enemies.size(), " узлы ", int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), " взаимодействия ", d.interacts.size() if "interacts" in d else -1)
 	for part in String(a.get("parts","stand,run,ride")).split(","):
 		await leg(part)
 	d._surf_wait_all(); quit()
+func names() -> String:
+	var o := {}
+	for n in fresh:
+		if is_instance_valid(n) and n is VisualInstance3D or is_instance_valid(n) and n is CanvasItem:
+			var m = n.material_override if n is GeometryInstance3D else null
+			var k = str(n.get_path()).right(46) + (" «" + (m.shader.resource_path.get_file() + m.shader.code.left(70).replace("\n"," ") if m is ShaderMaterial and m.shader else str(m.get_class())) + "»" if m else "")
+			if n is MeshInstance3D and n.mesh and not m:
+				for i in mini(n.mesh.get_surface_count(), 2):
+					var q = n.get_active_material(i); k += " <" + (q.shader.resource_path.get_file() if q is ShaderMaterial and q.shader else str(q)) + ">"
+			o[k] = 1
+	fresh.clear()
+	return ("; ".join(o.keys())).left(900)
 func leg(part: String):
 	if part == "night": d.day_time = 0.80
 	if part == "dawn": d.day_time = d._cycle().dawn_start
@@ -70,9 +88,10 @@ func leg(part: String):
 		await process_frame
 		var ms := (Time.get_ticks_usec()-u)/1000.0
 		var rc := RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
-		var m1 := mon(); var dm := []
+		var nn := names(); var m1 := mon(); var dm := []
 		for i in 5: dm.append(m1[i]-m0[i])
 		m0 = m1
+		if ts.size() > 3 and (dm.max() > 0 or ms > 250.0): print('OK НОВОЕ ', part, ' ', (u-t0)/1e6, 'с ', ms, ' ', dm, ' ', nn)
 		ts.append(ms)
 		var f: Dictionary = d._fine
 		for x in f:

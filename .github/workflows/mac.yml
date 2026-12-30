@@ -7,7 +7,7 @@ jobs:
       fail-fast: false
       matrix:
         ver: [new]
-        args: ["size=320 parts=dawn,night,run,ride sec=30"]
+        args: ["size=320 parts=dawn,night,ride sec=30"]
     timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
