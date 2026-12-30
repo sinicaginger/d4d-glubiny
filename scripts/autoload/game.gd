@@ -396,6 +396,12 @@ func world_remake(opts: Dictionary) -> void:
 	sv["world"]["opts"] = o
 	for k: String in ["castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways"]:
 		sv.erase(k)
+	# где стояли герой, машина и птица — место на прежней земле: теперь там может быть озеро или скала. Все встают в начало
+	if sv.get("heroes") is Dictionary:
+		for h: Variant in (sv["heroes"] as Dictionary).values():
+			if h is Dictionary:
+				for k: String in ["at", "at_size", "veh_at", "bird_at"]:
+					h.erase(k)
 	save_game()
 	WorldCache.forget(world_slot)
 	enter_world(world_slot, hero_id)
