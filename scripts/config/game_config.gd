@@ -569,7 +569,7 @@ extends Resource
 @export var place_weather := true                 ## писать погоду (название — title в config/weather; world.tres weather_on выключен — всегда «Ясно»)
 @export var place_biome := true                   ## писать биом (название — title в config/surface_biomes)
 @export var place_where := true                   ## писать место; рядом ничего нет — название земли, если оно не такое же, как у биома
-@export_range(1, 60, 1) var place_minutes := 10   ## часы идут шагами по столько минут (1 — каждую минуту)
+@export_range(1, 60, 1) var place_minutes := 1   ## часы идут шагами по столько минут (1 — каждую минуту)
 @export_enum("По центру", "Слева от мини-карты") var place_side := 0
 @export_range(12, 48, 1) var place_size := 24     ## размер букв, px
 @export var place_color := Color(1.0, 0.97, 0.88)
