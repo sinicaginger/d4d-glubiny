@@ -8,7 +8,7 @@ extends Control
 @export var xp_ticks := false
 @export_range(2, 40, 1) var xp_segments := 20
 
-## белая рамка поверх полосок здоровья, сил и маны — как у опыта (рамка берётся из темы: ProgressBar → background)
+## белая рамка поверх полосок HP, ST и MP — как у опыта (рамка берётся из темы: ProgressBar → background)
 @export var bar_outline := true
 
 # Стекло портрета размывает то, что под ним. Без этого узла движок каждый кадр копирует и размывает ради него весь экран,
