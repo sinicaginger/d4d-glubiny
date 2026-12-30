@@ -200,34 +200,14 @@ color = 1
 [sub_resource type="Resource" id="p18"]
 script = ExtResource("2")
 title = "глаз"
-kind = 1
+kind = 0
 role = 1
-pos = Vector3(0.15, 0.57, 0.33)
-size = Vector3(0.25, 0.29, 0.16)
+pos = Vector3(0.1346, 0.5577, 0.36)
+size = Vector3(0.1154, 0.1154, 0.1)
 color = 3
 mirror = true
 
 [sub_resource type="Resource" id="p19"]
-script = ExtResource("2")
-title = "зрачок"
-kind = 1
-role = 1
-pos = Vector3(0.13, 0.565, 0.41)
-size = Vector3(0.14, 0.17, 0.09)
-color = 0
-own_color = Color(0.08, 0.06, 0.08, 1)
-
-[sub_resource type="Resource" id="p20"]
-script = ExtResource("2")
-title = "зрачок"
-kind = 1
-role = 1
-pos = Vector3(-0.13, 0.565, 0.41)
-size = Vector3(0.14, 0.17, 0.09)
-color = 0
-own_color = Color(0.08, 0.06, 0.08, 1)
-
-[sub_resource type="Resource" id="p21"]
 script = ExtResource("2")
 title = "румянец"
 kind = 1
@@ -238,7 +218,7 @@ color = 0
 own_color = Color(0.98, 0.56, 0.5, 1)
 mirror = true
 
-[sub_resource type="Resource" id="p22"]
+[sub_resource type="Resource" id="p20"]
 script = ExtResource("2")
 title = "огонёк"
 kind = 2
@@ -249,7 +229,7 @@ thick = 0.22
 thick_end = 0.05
 color = 1
 
-[sub_resource type="Resource" id="p23"]
+[sub_resource type="Resource" id="p21"]
 script = ExtResource("2")
 title = "огонёк"
 kind = 2
@@ -260,7 +240,7 @@ thick = 0.13
 thick_end = 0.04
 color = 1
 
-[sub_resource type="Resource" id="p24"]
+[sub_resource type="Resource" id="p22"]
 script = ExtResource("2")
 title = "огонёк"
 kind = 2
@@ -271,7 +251,7 @@ thick = 0.12
 thick_end = 0.04
 color = 1
 
-[sub_resource type="Resource" id="p25"]
+[sub_resource type="Resource" id="p23"]
 script = ExtResource("2")
 title = "серединка огня"
 kind = 2
@@ -282,7 +262,7 @@ thick = 0.12
 thick_end = 0.05
 color = 2
 
-[sub_resource type="Resource" id="p26"]
+[sub_resource type="Resource" id="p24"]
 script = ExtResource("2")
 title = "ножка"
 kind = 2
@@ -294,7 +274,7 @@ thick_end = 0.09
 color = 0
 mirror = true
 
-[sub_resource type="Resource" id="p27"]
+[sub_resource type="Resource" id="p25"]
 script = ExtResource("2")
 title = "ручка"
 kind = 2
@@ -336,4 +316,4 @@ eyes_glow = 0.0
 light_color = Color(1, 0.5, 0.15, 1)
 model3d = 9
 model_auto_colors = false
-model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18"), SubResource("p19"), SubResource("p20"), SubResource("p21"), SubResource("p22"), SubResource("p23"), SubResource("p24"), SubResource("p25"), SubResource("p26"), SubResource("p27")])
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18"), SubResource("p19"), SubResource("p20"), SubResource("p21"), SubResource("p22"), SubResource("p23"), SubResource("p24"), SubResource("p25")])
