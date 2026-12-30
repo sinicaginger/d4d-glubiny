@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 4
+times = 3
+gap = 10.0
+text = "Силы возвращаются, если посидеть или поспать."

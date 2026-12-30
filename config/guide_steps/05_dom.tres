@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="GuideStepDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_step_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 2
+text = "Можно построить свой дом: там безопасно ночью, а вещи в сундуке не пропадают."
+note = "Нужны поленья. Всё для дома лежит в меню на Tab: «Крафт», потом «Дом»"

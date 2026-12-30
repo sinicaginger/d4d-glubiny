@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="GuideStepDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_step_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+recipe = "27_bita_iz_polen"
+any_weapon = true
+text = "Без оружия далеко не уйти. Проще всего сделать биту."
+note = "Поленья падают с ходячих пеньков, их можно и кулаками.\n{need}"
+ready_text = "Дерева хватает на биту."
+ready_note = "Мастерят в меню на Tab, вкладка «Крафт»"

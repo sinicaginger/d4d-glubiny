@@ -401,6 +401,51 @@ func set_quest_list(sections: Array) -> void:
 				t = "✓ " + t
 			_qbox.add_child(_ql(t, quest_done_color if st == 4 else QUEST_COLS[clampi(st, 0, 4)], "small", st))
 
+## Подсказки справа под картой (config/guide.tres, 13e_guide.gd): тихая строка «чем заняться», мелкая под ней и всплывающая.
+## top — где кончается карта; есть список заданий — встают под ним
+var _gbox: VBoxContainer = null
+var _gfade := 0.0
+func set_guide(d: GuideDef, text: String, note: String, tip: String, tip_a: float, top: float) -> void:
+	if _gbox == null:
+		if text == "" and tip == "":
+			return
+		_gbox = VBoxContainer.new()
+		_gbox.name = "Guide"
+		_gbox.anchor_left = 1.0
+		_gbox.anchor_right = 1.0
+		_gbox.offset_right = -20.0
+		_gbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_gbox.add_theme_constant_override("separation", 2)
+		for i in 3:
+			var l := _ql("", Color.WHITE, "small", 1)
+			l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))   # читается и на листве, и на облаках
+			l.add_theme_constant_override("outline_size", 5)
+			_gbox.add_child(l)
+		add_child(_gbox)
+	_gbox.visible = text != "" or tip != ""
+	if not _gbox.visible:
+		return
+	_gbox.offset_left = -20.0 - d.width
+	_gbox.offset_top = maxf(top, _qbox.position.y + _qbox.get_combined_minimum_size().y + 10.0 if _qbox != null and _qbox.visible else 0.0)
+	var words := [text, note, tip]
+	var cols := [d.color, d.note_color, d.tip_color]
+	for i in 3:
+		var l := _gbox.get_child(i) as Label
+		if i == 0 and l.text != words[0]:
+			_gfade = 0.0   # новое дело проступает, а не выскакивает
+		if l.text != words[i]:
+			l.text = words[i]
+		l.visible = l.text != ""
+		var px := d.size if i != 1 else int(round(d.size * 0.9))
+		if l.get_theme_font_size("font_size") != px:
+			l.add_theme_font_size_override("font_size", px)
+		if l.get_theme_color("font_color") != cols[i]:
+			l.add_theme_color_override("font_color", cols[i])
+	_gfade = minf(1.0, _gfade + get_process_delta_time() / 1.2)
+	(_gbox.get_child(0) as Label).modulate.a = _gfade
+	(_gbox.get_child(1) as Label).modulate.a = _gfade
+	(_gbox.get_child(2) as Label).modulate.a = tip_a
+
 func _ql(text: String, col: Color, kind: String, st: int) -> Label:
 	var l := Label.new()
 	l.text = text
