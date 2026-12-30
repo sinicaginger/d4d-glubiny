@@ -28,6 +28,7 @@ static func look(d: NightTurnDef) -> void:
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://shaders/night_beast.gdshader")
 	_mat.set_shader_parameter("glow", d.beast_glow)
+	_mat.set_shader_parameter("tint", d.beast_color)
 
 # готовый набор; {} — ещё нет (спросить в следующем кадре). Не больше двух сборок сразу: потоки нужны и миру
 static func _get_kit(key: String, make: Callable) -> Dictionary:
