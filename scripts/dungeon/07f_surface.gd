@@ -6454,6 +6454,9 @@ func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> 
 				break
 	var fm: Array[String] = _surf_biome_at(c0).field_mobs
 	var pool: Array[String] = fm if not fm.is_empty() else (z if z != null else _land_at(c0)).mobs   # у биома свои враги на полях
+	pool = pool.filter(func(k: String) -> bool: return not Game.enemy_defs.has(k) or (Game.enemy_defs[k] as EnemyDef).enabled)   # выключенных на полях нет
+	if pool.is_empty():
+		return false
 	var kind: String = pool[rng.randi() % pool.size()]
 	if not Game.enemy_defs.has(kind):
 		return false

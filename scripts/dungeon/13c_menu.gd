@@ -73,7 +73,11 @@ func _menu_sync() -> void:
 		top.add_child(menu_ui)
 		menu_ui.connect("picked", _menu_go)
 	_menu_last = at
-	menu_ui.call("put", _menu_ids(), CFG.menu_tabs, at, CFG.key_menu_prev, CFG.key_menu_next,
+	var names := CFG.menu_tabs
+	if _craft().menu_on and names.has("craft"):
+		names = names.duplicate()
+		names["craft"] = _craft().menu_title
+	menu_ui.call("put", _menu_ids(), names, at, CFG.key_menu_prev, CFG.key_menu_next,
 		menu_new.keys() if _newsd().enabled and _newsd().dots else [], _newsd().dot_color)
 	menu_ui.show()
 	hud_ui.offset_top = _menu_top() - 10.0   # полоски и строка с местом — под вкладками

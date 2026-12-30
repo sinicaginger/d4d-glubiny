@@ -2470,12 +2470,15 @@ func _light_node(kind: String, p: Vector3, smokes := true, own := false) -> void
 func _dusk_text() -> String:
 	return "Темнеет. [%s] палатка · [%s] костёр · [%s] факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches]
 
+const FIRE_KIT := "campfire"   # сложенный костёр в рюкзаке: config/materials/campfire.tres, делают в «Крафте»
+
 # факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
 func _place_light(kind: String) -> void:
 	var wd := _wdef()
-	var cost := 1 if kind == "torch" else wd.campfire_cost
+	var kit := kind == "fire" and _mat_count(FIRE_KIT) > 0   # готовый костёр из «Крафта» — вперёд факелов
+	var cost := 0 if kit else (1 if kind == "torch" else wd.campfire_cost)
 	if torches < cost:
-		_say("Нет факелов" if kind == "torch" else "Для костра нужно факелов: %d" % cost, 1.5)
+		_say(call("_light_none", kind, cost), 2.5)
 		return
 	var fw := -player.global_transform.basis.z
 	fw.y = 0.0
@@ -2489,13 +2492,18 @@ func _place_light(kind: String) -> void:
 	var p: Vector3 = hit["position"]
 	torches -= cost
 	_light_node(kind, p, true, true)
+	if kit:
+		_mat_take(FIRE_KIT, 1)
+		_own_lights[-1]["kit"] = true
 	if _surf_on:
-		placed_lights.append([kind, p.x, p.y, p.z])
-	_log("Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
+		placed_lights.append([kind, p.x, p.y, p.z] + (["kit"] if kit else []))
+	_log("Костров осталось: %d" % _mat_count(FIRE_KIT) if kit else "Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
 
 func _respawn_lights() -> void:
 	for pl: Array in placed_lights:
 		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])), true, true)
+		if pl.size() > 4:
+			_own_lights[-1]["kit"] = true
 
 # ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
 var _needs_t := 0.0
