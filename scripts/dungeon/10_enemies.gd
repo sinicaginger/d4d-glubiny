@@ -1397,7 +1397,7 @@ func _update_enemies(delta: float) -> void:
 		var dist := to_p.length()
 		if e.has("hop"):
 			_hop_tick(e, delta, dist)
-		if float(e.get("hop_y", 0.0)) <= 0.0 and (dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("stroll"))):
+		if float(e.get("hop_y", 0.0)) <= 0.0 and (dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("stroll") and not e.has("nt_go"))):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)
@@ -1686,6 +1686,11 @@ func _pack_apart(e: Dictionary) -> void:
 const HOP_DIP := 0.14   # столько секунд приседает перед прыжком
 
 func _hop_tick(e: Dictionary, delta: float, dist: float) -> void:
+	if e.has("nt"):   # ночная тварь на его месте не прыгает: у неё свой ход
+		e["hop_v"] = 1.0
+		e["hop_y"] = 0.0
+		e["hop_s"] = 0.0
+		return
 	var tm: Vector2 = e["hop_t"]
 	var t := float(e.get("hop_ph", -float(e["ph"]) / 6.0 * tm.y))   # меньше нуля — сидит, дальше летит
 	if t < 0.0:

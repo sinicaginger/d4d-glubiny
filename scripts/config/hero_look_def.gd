@@ -16,6 +16,8 @@ extends Resource
 	set(v):
 		figure = v
 		notify_property_list_changed()
+## ЛИЦО у аниме-фигур: рисунки — config/hero_faces, их можно править
+@export_enum("Кубики", "Бусинки", "Ясные", "Большие", "Сонные", "Довольные") var face := 0
 @export_range(0.01, 0.2, 0.005) var voxel := 0.025        ## размер кубика, м (меньше — подробнее и виднее грани формы)
 @export_range(0.0, 0.3, 0.01) var shade := 0.08           ## разброс яркости кубиков (0 — ровный цвет)
 
@@ -40,7 +42,7 @@ func _validate_property(p: Dictionary) -> void:
 		p["hint"] = PROPERTY_HINT_ENUM_SUGGESTION
 		p["hint_string"] = ",".join(HeroParts.list(nm.trim_prefix("own_")))
 	# у аниме-фигур эти числа ни на что не влияют
-	if figure > 0 and (nm in HeroAnime.FIELDS or nm == "minimal" or nm.ends_with("_sides") or nm.ends_with("_bevel")):
+	if figure > 0 and (nm in HeroAnime.FIELDS or nm in HeroAnime.OLD_FACE or nm == "minimal" or nm.ends_with("_sides") or nm.ends_with("_bevel")):
 		p["usage"] = int(p["usage"]) & ~PROPERTY_USAGE_EDITOR
 
 ## Форма частей — всё из кубиков. «Сторон» — сколько сторон у части, если смотреть сверху:

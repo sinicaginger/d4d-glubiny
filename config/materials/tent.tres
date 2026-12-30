@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tent"
+title = "Палатка"
+description = "Сложена в чехол. Внутри ночью никто не тронет."
+icon_name = "orb"
+tint = Color(0.35, 0.6, 0.62, 1)
+stack = 3
+value = 20
+quests = false
+where_text = "делают в меню на вкладке «Крафт»"

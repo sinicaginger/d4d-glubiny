@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z_dread.gd"
+extends "res://scripts/dungeon/12z_night_turn.gd"
 # ДНЕВНЫЕ СЛИЗНИ (config/day_slimes.tres, DaySlimesDef): днём по одному, по двое не спеша припрыгивают к герою слева и справа.
 # Это обычные враги (enemies) с пометкой e["stroll"]: пока не заметили героя, просто идут к нему, дальше дерутся как все.
 # Прыжок — EnemyDef → hop (10_enemies.gd). В мир не сохраняются, больше max_alive их не бывает.
@@ -34,7 +34,7 @@ func _ds_tick(delta: float) -> void:
 		_ds_reread()
 	var pp := player.global_position
 	for e: Dictionary in enemies:   # не заметил — идёт к герою; в безопасном месте героя не ищут
-		if e.has("stroll") and not bool(e["aggro"]) and is_instance_valid(e["node"]):
+		if e.has("stroll") and not e.has("nt") and not bool(e["aggro"]) and is_instance_valid(e["node"]):
 			var ahead := Vector3(player.velocity.x, 0, player.velocity.z) * minf(3.0, (e["node"] as Node3D).global_position.distance_to(pp) / 6.0)
 			e["wander"] = pp + ahead if not _ds_rest else e["home"]   # наперерез, а не вслед
 			e["wander_t"] = 1.0
@@ -93,6 +93,15 @@ func _ds_sweep(pp: Vector3, calm: bool) -> int:
 		var en: Node3D = e["node"]
 		var p := en.global_position
 		var far := Vector2(p.x - pp.x, p.z - pp.z).length()
+		if e.has("nt"):   # ночью он уже тварь (12z_night_turn.gd): живёт по её правилам, пока не отстанет
+			if far > _dsd().forget and not (cam != null and cam.is_position_in_frustum(p + Vector3(0, 0.5, 0))):
+				if is_same(lock_e, e):
+					_lock_clear()
+				en.queue_free()
+				enemies.remove_at(i)
+				continue
+			n += 1
+			continue
 		if calm:
 			e["aggro"] = bool(e["aggro"]) and far < 8.0 and not _indoors(pp) and not _ds_safe(pp, 8.0)
 			if not _ds_rest:
