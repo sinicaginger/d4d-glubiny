@@ -1273,23 +1273,27 @@ func _quest_progress(q: Dictionary) -> void:
 
 func _quest_on_kill(kind: String) -> void:
 	_story_event(1, kind)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "hunt" and String(q.get("mob", "")) == kind and not bool(q.get("done", false)):
 			q["have"] = int(q["have"]) + 1
 			_quest_progress(q)
 
 func _quest_on_floor() -> void:
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "delve" and String(q.get("loc", "")) == String(loc.get("id", "")):
 			q["have"] = maxi(int(q["have"]), run_floor)
 			_quest_progress(q)
 
 func _quest_on_clear(id: String) -> void:
 	_story_event(6, id)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q.get("loc", "")) == id and String(q["kind"]) != "hunt":
 			q["have"] = int(q.get("need", 1))
 			_quest_progress(q)
+
+# есть ли в игре задания вообще: от этого вкладка «Квесты», клавиша J и список справа
+func _quests_on() -> bool:
+	return world_on and (_wdef().quests_on or _wdef().village_npcs or _story() != null and _story().enabled)
 
 func _quest_hud() -> void:
 	for q: Dictionary in quests:   # «принести» готово, когда в сумке хватает
@@ -1308,7 +1312,7 @@ func _quest_hud() -> void:
 	var by := {}
 	var order: Array[String] = []
 	var twin := _story_twin()
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if q == twin:
 			continue   # уже стоит в истории одной строкой
 		var nm := _quest_name0(q)

@@ -4427,7 +4427,7 @@ func _surf_village() -> void:
 	# доска заданий у таверны (с жителями — только если village_board)
 	var bp := door + Vector3(2.6, 0, 1.2)
 	bp.y = _surf_h(bp)
-	if not npcs_on and _wdef().square_old or npcs_on and _wdef().village_board:
+	if not npcs_on and _wdef().square_old and _wdef().quests_on or npcs_on and _wdef().village_board:
 		_surf_board(bp)
 	# торговец на площади
 	merchant_cell = Vector2i(-1, -1)
