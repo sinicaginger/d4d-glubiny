@@ -79,7 +79,7 @@ func _dread_count() -> void:
 		return
 	_dread_told = true
 	if _dreadd().warn_title != "":
-		_title(_dreadd().warn_title, 5.0)
+		_title(_dreadd().warn_title, 8.0)
 	if _dreadd().warn_text != "":
 		_say(_dreadd().warn_text, 7.0, Color(1.0, 0.6, 0.5))
 
