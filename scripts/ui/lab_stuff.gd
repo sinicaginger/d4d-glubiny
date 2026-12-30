@@ -73,8 +73,8 @@ const LIST := [
 	["· Потерянный ящик", "res://config/delivery.tres", "lost_parcel", "Чужая посылка лежит в поле, её можно отнести"],
 	["· Первые четыре посылки", "res://config/first_parcels.tres", "enabled", "Приключения по порядку: друг, мотоцикл, скала, погоня"],
 	["· Места оживают", "res://config/growth.tres", "enabled", "После доставок у места появляются свет, сад и новые жители"],
-	["Существа"],
-	["Мирные существа", "res://config/creatures.tres", "enabled", "Живут в мире, с ними можно подружиться"],
+	["Существа и друзья"],
+	["Существа-компаньоны", "res://config/creatures.tres", "enabled", "Мирные, живут в мире. С ними дружат, и они идут рядом. Ниже — каждый вид отдельно"],
 	["·", "res://config/creatures/", "enabled", ""],
 	["Приручать врагов", "res://config/creatures.tres", "tame", "Ослабевшего врага можно угостить и взять с собой"],
 	["Гороступ", "res://config/snow_giant.tres", "enabled", "Мирный великан с ёлками на спине, бродит по снегам"],
@@ -187,70 +187,122 @@ static func _own(it: Array) -> bool:
 static func _on(w: Control, all: Array, it: Array) -> bool:
 	return bool(w.val(it[1], it[2])) and (int(it[4]) < 0 or not _own(all[it[4]]) or bool(w.val(all[it[4]][1], all[it[4]][2])))
 
-static func put_all(w: Control, on: bool) -> void:
+static var sec := ""          # открытый раздел списка, "" — все сразу
+const ALL := "Все разделы"
+
+## как называется строка списка с этой галочкой; "" — такой нет
+static func name_of(w: Control, path: String, nm: String) -> String:
 	for it: Array in items():
-		if _own(it):
-			w.put(it[1], it[2], on)
+		if it.size() > 1 and it[1] == path and it[2] == nm:
+			return it[0] if it[0] != "" else w._title(path)
+	return ""
+
+## включить из другой страницы. После «Выключить всё» сняты и все виды: одной общей галочки мало, никто бы не появился
+static func turn_on(w: Control, path: String, nm: String) -> void:
+	w.put(path, nm, true)
+	var all := items()
+	for i in all.size():
+		if all[i].size() > 1 and all[i][1] == path and all[i][2] == nm and _mute(w, all, i):
+			for x: Array in all:
+				if x.size() > 1 and int(x[4]) == i and x[0] == "":
+					w.put(x[1], x[2], true)
+
+## строки списка, где есть это слово: номера в items()
+static func search(w: Control, what: String) -> Array:
+	var all := items()
+	return range(all.size()).filter(func(i: int) -> bool:
+		var it: Array = all[i]
+		return it.size() > 1 and it[1] != "" and _own(it) and (String(it[0] if it[0] != "" else w._title(it[1])) + " " + _about(w, it)).to_lower().contains(what))
+
+static func _about(w: Control, it: Array) -> String:
+	if it[0] != "":
+		return it[3]
+	var txt: String = TELL.get(String(it[1]).trim_prefix("res://config/").get_basename(), "")
+	for nm: String in ["does", "about"]:
+		if txt == "" and w.val(it[1], nm) is String:
+			txt = String(w.val(it[1], nm)).trim_suffix(".")
+	return txt
 
 static func fill(w: Control, rows: Control) -> void:
 	var ui: Control = w.ui
 	var all := items()
-	var own := all.filter(_own)
-	rows.add_child(ui._note("Всё, чем наполнен мир. Сними, что не нужно, или выключи всё и добавляй по одному. Потом «Записать и построить мир». Числа и подробности остались на своих вкладках."))
+	var names: Array = [ALL]
+	var show := []                # что на странице: весь список или один раздел
+	var cur := ""
+	for i in all.size():
+		if all[i].size() == 1:
+			cur = all[i][0]
+			names.append(cur)
+		if sec == "" or sec == cur:
+			show.append(i)
+	var own := show.map(func(i: int) -> Array: return all[i]).filter(_own)
+	rows.add_child(ui._note("Сними, что не нужно, или выключи всё и добавляй по одному. Потом «Записать»."))
+	var o: OptionButton = w._options()
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for i in names.size():
+		o.add_item(names[i])
+		if names[i] == sec:
+			o.selected = i
+	o.item_selected.connect(func(i: int) -> void:
+		sec = "" if i == 0 else names[i]
+		w.fill()
+		(rows.get_parent() as ScrollContainer).scroll_vertical = 0)
+	rows.add_child(o)
 	var n: Label = ui._label("", 17)
 	var tell := func() -> void:
-		n.text = "Включено %d из %d" % [own.filter(func(it: Array) -> bool: return _on(w, all, it)).size(), own.size()]
+		n.text = "%s %d из %d" % ["Включено" if sec == "" else "Включено в этом разделе", own.filter(func(it: Array) -> bool: return _on(w, all, it)).size(), own.size()]
 	rows.add_child(n)
 	var h := HBoxContainer.new()
 	rows.add_child(h)
 	for on: bool in [false, true]:
-		var b: Button = ui._button("Включить всё" if on else "Выключить всё", func() -> void:
-			put_all(w, on)
+		var b: Button = ui._button(("Включить" if on else "Выключить") + (" всё" if sec == "" else " весь раздел"), func() -> void:
+			for it: Array in own:
+				w.put(it[1], it[2], on)
 			w.fill())
 		b.tooltip_text = "Галочки станут такими сразу, а файлы — когда нажмёшь «Записать». Вернуть назад: «Отменить последнюю запись»"
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
-	for i in all.size():
-		var it: Array = all[i]
-		if it.size() == 1:
-			rows.add_child(ui._label(it[0], 17))
-			continue
-		if it[1] == "":
-			rows.add_child(ui._note("%s. %s" % [it[0], it[3]]))
-			continue
-		var p: Dictionary = w._prop(it[1], it[2])
-		if p.is_empty():
-			continue
-		p = p.duplicate()
-		var ttl: String = it[0] if it[0] != "" else w._title(it[1])
-		var txt: String = it[3]
-		if it[0] == "":
-			var key := String(it[1]).trim_prefix("res://config/").get_basename()
-			txt = TELL.get(key, "")
-			for nm: String in ["does", "about"]:
-				if txt == "" and w.val(it[1], nm) is String:
-					txt = String(w.val(it[1], nm)).trim_suffix(".")
-			if w.val(it[1], "count") is int and w.val(it[1], "count") == 0:
-				txt += ". Сейчас 0 штук: число на вкладке «Сколько и где»"
-		if int(it[4]) < 0 and i + 1 < all.size() and _mute(w, all, i):
-			txt += (". " if txt != "" else "") + "Ниже никто не отмечен"
-		p["desc"] = ttl + (". " + txt if txt != "" else "")
-		var row: Control = w._row(it[1], p)
-		var c := row.find_children("*", "CheckBox", true, false)[0] as CheckBox
-		var top: Array = all[it[4]] if int(it[4]) >= 0 else []
-		c.toggled.connect(func(on: bool) -> void:
-			if on and _own(top) and not w.val(top[1], top[2]):   # часть без целого не появится: отметить и его
-				w.put(top[1], top[2], true)
-				w.fill.call_deferred()
-			tell.call())
-		if int(it[4]) >= 0:
-			var m := MarginContainer.new()
-			m.add_theme_constant_override("margin_left", 28)
-			m.modulate.a = 0.5 if _own(top) and not w.val(top[1], top[2]) else 1.0
-			m.add_child(row)
-			row = m
-		rows.add_child(row)
+	for i: int in show:
+		if all[i].size() == 1:
+			if sec == "":
+				rows.add_child(ui._label(all[i][0], 17))
+		else:
+			var r := row(w, all, i, tell)
+			if r != null:
+				rows.add_child(r)
 	tell.call()
+
+## одна строка списка: и здесь, и в поиске пульта
+static func row(w: Control, all: Array, i: int, tell := Callable()) -> Control:
+	var it: Array = all[i]
+	if it[1] == "":
+		return w.ui._note("%s. %s" % [it[0], it[3]])
+	var p: Dictionary = w._prop(it[1], it[2])
+	if p.is_empty():
+		return null
+	p = p.duplicate()
+	var txt := _about(w, it)
+	if it[0] == "" and w.val(it[1], "count") is int and w.val(it[1], "count") == 0:
+		txt += ". Сейчас 0 штук: число на вкладке «Сколько и где»"
+	if int(it[4]) < 0 and i + 1 < all.size() and _mute(w, all, i):
+		txt += (". " if txt != "" else "") + "Ниже никто не отмечен"
+	p["desc"] = (it[0] if it[0] != "" else w._title(it[1])) + (". " + txt if txt != "" else "")
+	var r: Control = w._row(it[1], p)
+	var c := r.find_children("*", "CheckBox", true, false)[0] as CheckBox
+	var top: Array = all[it[4]] if int(it[4]) >= 0 else []
+	c.toggled.connect(func(on: bool) -> void:
+		if on and _own(top) and not w.val(top[1], top[2]):   # часть без целого не появится: отметить и его
+			w.put(top[1], top[2], true)
+			w.fill.call_deferred()
+		if tell.is_valid():
+			tell.call())
+	if int(it[4]) >= 0:
+		var m := MarginContainer.new()
+		m.add_theme_constant_override("margin_left", 28)
+		m.modulate.a = 0.5 if _own(top) and not w.val(top[1], top[2]) else 1.0
+		m.add_child(r)
+		return m
+	return r
 
 # включено, а все, из кого оно состоит (файлы папки), сняты
 static func _mute(w: Control, all: Array, i: int) -> bool:

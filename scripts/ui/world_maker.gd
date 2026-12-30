@@ -73,7 +73,6 @@ var _thread: Thread
 var _shows := ""                 # что сейчас на превью
 var _wait := -1.0                # через сколько секунд пересчитать (−1 — не нужно)
 var _live: Array = []            # [строка, поле-галочка]: что приглушить
-var _empty: Texture2D
 
 static func defaults() -> Dictionary:
 	var wd := load(W) as WorldDef
@@ -136,10 +135,6 @@ static func opts_of(d: Dictionary, sd: int) -> Dictionary:
 		"field": float(d["start_field_size"]) if d["·field"] else 0.0, "crater": bool(d["start_crater"]), "biome_start": Game._biome_start(bool(d["·far"])), "land": land}
 
 func _ready() -> void:
-	var box := Image.create(18, 18, false, Image.FORMAT_RGBA8)   # пустая галочка: в теме её рамки на тёмном не видно
-	box.fill(Color(1, 1, 1, 0.55))
-	box.fill_rect(Rect2i(2, 2, 14, 14), Color(0.05, 0.06, 0.1, 0.9))
-	_empty = ImageTexture.create_from_image(box)
 	for p: Dictionary in (load(W) as WorldDef).get_property_list():
 		_hint[p["name"]] = p
 	_def = defaults()
@@ -323,7 +318,6 @@ func _row(k: String, t: String) -> Control:
 		c.text = t
 		c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c.focus_mode = Control.FOCUS_NONE
-		c.add_theme_icon_override("unchecked", _empty)
 		c.button_pressed = v[k]
 		c.toggled.connect(func(on: bool) -> void: _put(k, on))
 		return c
@@ -368,7 +362,6 @@ func _biomes() -> Control:
 		c.focus_mode = Control.FOCUS_NONE
 		c.add_theme_color_override("font_color", b.grass_color.lerp(Color.WHITE, 0.45))
 		c.add_theme_color_override("font_pressed_color", b.grass_color.lerp(Color.WHITE, 0.45))
-		c.add_theme_icon_override("unchecked", _empty)
 		c.button_pressed = b.id in (v["·biomes"] as Array)
 		c.toggled.connect(func(on: bool) -> void:
 			var a: Array = (v["·biomes"] as Array).duplicate()

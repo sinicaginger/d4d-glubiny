@@ -415,7 +415,13 @@ func fill() -> void:
 		var walk := _topics.find_custom(func(x: Array) -> bool: return x[2] == "walk")
 		if _tab_topics(_tab).has(walk):
 			_rows.add_child(ui._button("Кто идёт со мной: отметить любых, без ловли →", func() -> void: _open(walk, "")))
+		var told := []            # про что уже сказано, что выключено
 		for s: Array in _tab_switches(_tab):
+			if s.size() > 1:
+				var off := _gates(s[1] if not String(s[1]).ends_with("/") else String(s[1]) + "x", "", s[2]).filter(func(x: Array) -> bool:
+					return not told.has(x) and LabStuff.has(x[0], x[1]))
+				told.append_array(off)
+				_off_boxes(off, "часть настроек ниже сейчас не действует")
 			if s.size() == 1:
 				_rows.add_child(ui._label(s[0], 17))
 			elif s[2] == "hold_hour":
@@ -457,6 +463,7 @@ func fill() -> void:
 		_fill_file(_file, "")
 	else:
 		if t[1] == "res://config/craft.tres":
+			_off_boxes(_gates(t[1], "", "junk_weapons"), "хлама в мире нет")
 			_rows.add_child(ui._button("Дать хлам для пробы: банки, доски, гвозди, трубы, кола", func() -> void: _msg.text = g._junk_trial()))
 		_fill_file(t[1], t[2])
 	count()
@@ -509,8 +516,26 @@ func _dialogs() -> void:
 	_ask_new.confirmed.connect(func() -> void: _new(_new_name.text, _new_seed.text))
 	add_child(_ask_new)
 
-func _to_land() -> void:
+func _to_land(nm := "") -> void:
 	_open(_find_page("land"), "")
+	if nm != "":
+		await _show_row(_maker, W + "|" + nm)
+
+# прокрутить до строки и моргнуть ею
+func _show_row(root: Control, field: String) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for r: Control in root.find_children("*", "Control", true, false):
+		if r.get_meta("field", "") == field:
+			var sc := r.get_parent()
+			while sc != null and not sc is ScrollContainer:
+				sc = sc.get_parent()
+			if sc != null:
+				(sc as ScrollContainer).scroll_vertical += int(r.global_position.y - (sc as Control).global_position.y) - 90
+			var tw := r.create_tween().set_loops(3)
+			tw.tween_property(r, "modulate:a", 0.25, 0.25)
+			tw.tween_property(r, "modulate:a", 1.0, 0.25)
+			return
 
 # уйти из этого мира: незаписанные правки — в файлы, герой сохранён.
 # Уйти можно откуда угодно, как через паузу: из-за руля, из пещеры, с пробы биома
@@ -614,7 +639,7 @@ func _biome_list() -> Array:
 
 func _fill_biomes() -> void:
 	_head.text = "Настроить биом и походить по нему. Проба — отдельная маленькая полянка: на ней только сам биом, без гор и вершин твоего мира."
-	_rows.add_child(ui._button("Какие биомы есть в мире → Земля", _to_land))
+	_rows.add_child(ui._button("Какие биомы есть в мире → Земля", _to_land.bind("·biomes")))
 	var list := _biome_list()
 	var whole := maxf(1.0, float(g.surf_bmap.size()))
 	var bs: Array = g._surf_biomes()
@@ -712,7 +737,7 @@ func _biome_row(it: Array, part: float) -> Control:
 	elif b.climate < 0.0:
 		facts.append("холодно")
 	if b == g._wdef().beach_biome:
-		facts.append("берег" if g._wdef().ocean else "океан выключен")
+		facts.append("берег" if g._wdef().ocean else "нужен океан: он ниже, в разделе про воду")
 	info.text = ", ".join(facts)
 	return vb
 
@@ -946,14 +971,24 @@ func _fill_tex() -> void:
 	elif path == GROUND and pre == "grass":
 		_rows.add_child(_row(path, _prop(path, "grass_mix"), "Подмешать ту же картинку крупнее и под углом: 0 — ровно как нарисована"))
 
+# эти две галочки живут в окне «Настройки» (Esc) и действуют сразу
+func _gfx_box(key: String, nm: String) -> void:
+	_rows.add_child(_box("Сейчас этой картинки не видно: в окне «Настройки» выключено «%s»." % nm, nm, false, func(v: bool) -> void:
+		Gfx.put(key, v)
+		get_tree().create_timer(0.5).timeout.connect(fill)))
+
 # почему правки может быть не видно
 func _tex_note(path: String, pre: String) -> String:
 	if path == REAL:
-		return "" if g._rl_on else "Сейчас не видно: в окне «Настройки» выключен реалистичный вид."
+		if not g._rl_on:
+			_gfx_box("real", "Реалистичный вид")
+		return ""
 	if path == SKYWAY:
-		return "" if val(SKYWAY, "enabled") else "Сейчас не видно: хайвей на столбах выключен."
+		_off_boxes(_gates(SKYWAY), "сейчас этой картинки не видно")
+		return ""
 	if not g.sg_on:
-		return "Сейчас не видно: в окне «Настройки» выключена гладкая земля, а у кубиков картинок нет."
+		_gfx_box("ground", "Гладкая земля и трава")
+		return ""
 	if path == GROUND and pre == "rock":
 		var own: Array[String] = []
 		for it: Array in _biome_list():
@@ -1064,6 +1099,8 @@ const NEEDS := [
 	["res://config/litter/", "res://config/litter.tres", "enabled"], ["res://config/vending/", "res://config/roadside.tres", "machines"], ["res://config/birds/", "res://config/bird_fields.tres", "enabled"],
 	["res://config/villagers/", W, "village_npcs"], ["res://config/weather/", W, "weather_on"], ["Мир: Погода", W, "weather_on"], ["Мир: Усталость, холод и жара", W, "needs_enabled"],
 	["Мир: Ездовая птица", W, "mount"], ["Мир: Жители деревни", W, "village_npcs"], ["Мир: Заметки героя: что вокруг", W, "goals_on"], ["Мир: Пещеры", W, "on_caves"], [GIRL, "res://config/story_dream_fields.tres", "enabled"],
+	["res://config/enemies/", "res://config/creatures.tres", "tame"], [W + "|mount_fly", W, "mount"], [W + "|finds_density", W, "on_finds"], [W + "|finds_gap", W, "on_finds"], [W + "|village_inns", W, "far_villages"],
+	[W + "|mob_density", W, "on_packs"], [W + "|pack_gap", W, "on_packs"], ["res://config/craft.tres|junk_weapons", "res://config/craft.tres", "junk_on"], [W + "|village_circle", W, "village_npcs"],
 ]
 static var _maker_fields: Array = []
 
@@ -1103,16 +1140,19 @@ func _own_only(path: String, list: Array) -> Array:
 	var out := list.filter(func(p: Dictionary) -> bool:
 		var o := owner_of(path, p["name"])
 		if o != "":
-			away[o] = int(away.get(o, 0)) + 1
+			away[o] = away.get(o, p["name"])
 		return o == "")
 	for o: String in away:
-		_rows.add_child(_way_to(o, path))
+		var b := _way_to(o, path, away[o])
+		if b is Button:
+			(b as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # длинная подпись не раздвигает пульт
+		_rows.add_child(b)
 	return out
 
-func _way_to(o: String, path := "") -> Control:
+func _way_to(o: String, path := "", nm := "") -> Control:
 	match o:
-		"maker": return ui._button("Поляны, горы, биомы, вода, дороги → Земля", _to_land)
-		"stuff": return ui._button("Есть ли это в игре → Что есть в игре", func() -> void: _open(_find_page("stuff"), ""))
+		"maker": return ui._button("Поляны, горы, биомы, вода, дороги → Земля", _to_land.bind("·biomes" if path.begins_with(BIOMES) else nm))
+		"stuff": return ui._button("Галочка «есть в игре» → Что есть в игре", show_stuff.bind(path, nm))
 		"names": return ui._button("Название → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
 		"tex": return ui._button("Картинки: размер, поворот, порода → Текстуры", func() -> void: _open(_find_page("tex"), ""))
@@ -1127,29 +1167,109 @@ func open_head(tab: String) -> void:
 	_tab = tab
 	_open(0, "")
 
-# страница есть, а то, что она настраивает, выключено: сказать сразу
-func _off_note(path: String, group: String) -> void:
-	var off: bool = val(path, "enabled") is bool and not val(path, "enabled")
-	var why := "Сейчас это выключено, числа ниже ни на что не влияют."
+# галочки, без которых этот файл, раздел world.tres или поле ни на что не влияет и которые сейчас сняты: [[файл, поле], …], главная — первой
+func _gates(path: String, group := "", nm := "") -> Array:
+	var out := []
+	var add := func(p: String, f: String) -> void:
+		if [p, f] != [path, nm] and not out.has([p, f]) and _file_val(p, f) is bool and not (val(p, f) and _file_val(p, f)):
+			out.append([p, f])
 	for n: Array in NEEDS:
-		if (n[0] == path or n[0] == path.get_base_dir() + "/" or group != "" and n[0] == "Мир: " + group) and not val(n[1], n[2]):
-			off = true
+		if n[0] == path or n[0] == path.get_base_dir() + "/" or group != "" and n[0] == "Мир: " + group or nm != "" and n[0] == path + "|" + nm:
+			if n[1] != path:
+				for x: Array in _gates(n[1]):   # и то, от чего зависит сама эта галочка
+					add.call(x[0], x[1])
+			add.call(n[1], n[2])
+	if FileAccess.file_exists(path):
+		add.call(path, "enabled")
+	return out
+
+# «это выключено» и тут же сама галочка. Она та же, что в списке «Что есть в игре»: меняется здесь — меняется и там
+func _off_boxes(gates: Array, what := "настройки ниже ни на что не влияют") -> void:
+	for gt: Array in gates:
+		var nm := LabStuff.name_of(self, gt[0], gt[1])
+		var listed := nm != ""
+		if not listed:
+			nm = String(_prop(gt[0], gt[1]).get("desc", "")).get_slice(". ", 0)
+			nm = _title(gt[0]) if nm == "" else nm.left(1).to_upper() + nm.substr(1)
+		var on: bool = val(gt[0], gt[1])
+		_rows.add_child(_box("«%s»: отмечено. Заработает, когда нажмёшь «Записать»%s." % [nm, " и мир построится" if when(gt[0], _prop(gt[0], gt[1])) == "build" else ""] if on
+			else "Выключено: «%s». Поэтому %s." % [nm, what], nm, on, func(v: bool) -> void:
+				if v and listed:
+					LabStuff.turn_on(self, gt[0], gt[1])
+				else:
+					put(gt[0], gt[1], v)
+				fill.call_deferred(), show_stuff.bind(gt[0], gt[1]) if listed else Callable()))
+
+func _box(why: String, nm: String, on: bool, set_v: Callable, go := Callable()) -> Control:
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1.0, 0.85, 0.45, 0.1)
+	sb.border_color = Color(1.0, 0.85, 0.45, 0.6)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(7)
+	sb.set_content_margin_all(8)
+	pc.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	pc.add_child(vb)
+	vb.add_child(ui._note(why))
+	var h := HBoxContainer.new()
+	vb.add_child(h)
+	var c: CheckBox = ui._check(nm, on, set_v)
+	c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(c)
+	if go.is_valid():
+		h.add_child(ui._button("Показать в списке →", go))
+	return pc
+
+# открыть «Что есть в игре» прямо на этой галочке
+func show_stuff(path: String, nm: String) -> void:
+	LabStuff.sec = ""
+	_open(_find_page("stuff"), "")
+	await _show_row(_rows, path + "|" + nm)
+
+# страница есть, а то, что она настраивает, выключено: сказать сразу и дать включить
+func _off_note(path: String, group: String) -> void:
+	if path.begins_with(BIOMES):
+		if not _file_val(path, "enabled"):
+			_rows.add_child(ui._note("Этого биома сейчас нет в новых мирах."))
+			_rows.add_child(ui._button("Включить его на «Земле» →", _to_land.bind("·biomes")))
+		return
+	_off_boxes(_gates(path, group))
 	if path == W and group == "Дороги" and val(W, "wild_land"):
-		off = true
-		why = "В мирах с «Дикой землёй» (вкладка «Земля») шоссе, хайвея и горных дорог нет: числа про них действуют только без неё."
+		_rows.add_child(ui._note("В новых мирах включена «Дикая земля»: шоссе, хайвея и горных дорог в них нет, числа про них действуют только без неё."))
+		_rows.add_child(ui._button("Показать галочку «Дикая земля» →", _to_land.bind("wild_land")))
 	elif path == W and group.begins_with("День и ночь") and val(DAY, "hold_time"):
-		off = true
-		why = "Время остановлено («Небо» → «Остановить время»): день и ночь сейчас не сменяются."
-	if off:
-		var l: Label = ui._note(why)
-		l.modulate = Color(1.0, 0.85, 0.45)
-		_rows.add_child(l)
+		_rows.add_child(_box("Время остановлено: день и ночь сейчас не сменяются.", "Остановить время", true, func(v: bool) -> void:
+			put(DAY, "hold_time", v)
+			fill.call_deferred()))
 
 func _fill_find() -> void:
 	var n := 0
 	var sky := false
 	var maker := false
 	_head.text = "Ищу «%s» во всех настройках" % _find
+	var had := {}
+	var all := LabStuff.items()
+	var hits := LabStuff.search(self, _find)
+	if not hits.is_empty():
+		_rows.add_child(ui._label("Есть ли это в игре", 17))
+	for i: int in hits:
+		had[all[i][1] + "|" + all[i][2]] = true
+		var r := LabStuff.row(self, all, i)
+		if r != null:
+			_rows.add_child(r)
+			n += 1
+	for s: Array in WorldMaker.ROWS:
+		if s.size() > 1 and String(s[1]).to_lower().contains(_find):
+			var b: Button = ui._button("%s → Земля" % s[1], _to_land.bind(s[0]))
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_rows.add_child(b)
+			n += 1
+	var names := {}               # подписи с первых страниц вкладок: ищем и по ним
+	for s: Array in SWITCHES:
+		if s.size() > 1 and s[0] != "":
+			names[s[1] + "|" + s[2]] = s[0]
 	var paths: Array[String] = [W, GC]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/"):
@@ -1159,7 +1279,8 @@ func _fill_find() -> void:
 	for path: String in paths:
 		var head := false
 		for p: Dictionary in _all(path):
-			if not (String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"])).to_lower().contains(_find):
+			var cap: String = names.get(path + "|" + String(p["name"]), "")
+			if had.has(path + "|" + String(p["name"])) or not (cap + " " + String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"])).to_lower().contains(_find):
 				continue
 			if _is_sky(path, p["name"]) and SurfaceBiomeDef.sky_phase(String(p["name"]).get_file()) != "":
 				if not sky:   # их больше полусотни у каждого биома: одна кнопка вместо всех
@@ -1178,7 +1299,7 @@ func _fill_find() -> void:
 			if not head:
 				head = true
 				_rows.add_child(ui._label(_title(path) + "  ·  " + path.trim_prefix("res://config/"), 17))
-			_rows.add_child(_row(path, p))
+			_rows.add_child(_row(path, p, cap))
 			n += 1
 			if n >= 60:
 				_rows.add_child(ui._note("Показаны первые 60. Уточни слово."))

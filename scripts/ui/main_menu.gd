@@ -239,7 +239,7 @@ func _exit_tree() -> void:
 		Game.world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 
 # «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
-# Каким будет новый мир, решает автор игры в пульте (P → «Мир» → «Записать»), здесь только название и сид.
+# Каким будет новый мир, решает автор игры в пульте (P → «Мир» → «Записать»), здесь — прежнее окно: название, сид, размер, враги, острова, горы.
 # Герои отдельно от миров: создал мир → выбрал (или создал) героя; любой герой входит в любой мир.
 func _world_buttons() -> void:
 	_new_world = (load("res://scenes/ui/new_world_panel.tscn") as PackedScene).instantiate()

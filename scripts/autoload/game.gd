@@ -35,6 +35,18 @@ func _ready() -> void:
 	get_tree().node_added.connect(_glass_node)
 	get_tree().node_added.connect(_light_node)
 	_apply_ui_font()
+	_plain_checks()
+
+# пустая галочка движка тёмная, на тёмном стекле окон её не видно: рамка посветлее, одна на все окна
+func _plain_checks() -> void:
+	var th := ThemeDB.get_project_theme()
+	if th == null:
+		return
+	for it: Array in [["unchecked", 0.8], ["unchecked_disabled", 0.35]]:
+		var box := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+		box.fill(Color(1, 1, 1, it[1]))
+		box.fill_rect(Rect2i(2, 2, 14, 14), Color(0.05, 0.06, 0.1, 0.9))
+		th.set_icon(it[0], "CheckBox", ImageTexture.create_from_image(box))
 
 # game_config «Интерфейс» → ui_font = 1: вернуть прежний шрифт и размеры (тема правится только в памяти, файл не меняется)
 func _apply_ui_font() -> void:

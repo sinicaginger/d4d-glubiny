@@ -9,8 +9,7 @@ static func fill(w: Control, rows: Control) -> void:
 	var g: Node = w.g
 	var ui: Control = w.ui
 	var on: Array = g._fr_ids()
-	if not g._crd().enabled:
-		rows.add_child(ui._note("Существа сейчас выключены: отметь «Мирные существа» на вкладке «Что есть в игре» и нажми «Записать»."))
+	w._off_boxes(w._gates("res://config/creatures.tres"), "никто не придёт")
 	rows.add_child(ui._note("Появляются и уходят сразу, записывать не нужно. Сразу идут не больше %d. Дружба и твои друзья от этого не меняются, после перезапуска игры с тобой снова будут только они. Враги, которых победят пробные друзья, засчитаются как обычно." % g.FR_TRIAL_MAX))
 	var n: Label = ui._label("", 15)
 	rows.add_child(n)
