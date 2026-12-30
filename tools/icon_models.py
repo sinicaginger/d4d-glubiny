@@ -1792,28 +1792,25 @@ def _():
             m.ell(dx, -1.6, z, r * .66, r * .66, .6, "#ffd34d" if z > 6 else "#fff2b0")
     return m
 @item("do_tent")
-def _():   # купол из лепестков, как в scripts/common/tent_look.gd
+def _():   # прямые скаты, белый перёд и светящийся вход, как в scripts/common/tent_straight.gd
     m = M()
-    for z in range(0, 12):
-        r = 9.4 * (1 - (z / 12.2) ** 1.7) ** .62
-        for x in range(-10, 11):
-            for y in range(-10, 11):
-                a = math.degrees(math.atan2(x, -y)) % 360
-                off = abs((a + 22.5) % 45 - 22.5)
-                d = math.hypot(x, y) * math.cos(math.radians(off))
-                if d > r or d < r - 2.2:
-                    continue
-                door = y < 0 and abs(x) <= 2 and z < 8
-                rib = off > 22.5 - 34 / max(d, 4)
-                c = "#2b303d" if rib or z == 0 else "#ffb352" if z == 2 else "#2b7296" if round(a / 45) % 2 == 0 else "#dcdeD6"
-                m.put(x, y, z, None if door else c.lower())
-    for z in range(0, 9):
-        for x in (-3, 3):
-            m.put(x, -9, z, "#ffb352")
-    m.box(-3, -11, 8, 3, -8, 8, "#dcded6").box(-3, -9, 9, 3, -8, 9, "#2b303d")
-    m.box(-3, -11, 0, -3, -11, 7, "#808a9e").box(3, -11, 0, 3, -11, 7, "#808a9e")
-    m.box(-6, -5, 0, 6, 6, 0, "#565a63").box(-4, 3, 1, 4, 5, 2, "#cc732e")
-    return m.box(-1, -1, 12, 1, 1, 12, "#ffb352").put(0, 0, 13, "#2b303d")
+    for z in range(0, 13):
+        w = round((13 - z) * .72)
+        for y in range(-8, 8):
+            for x in (-w, w):
+                c = "#2b303d" if y in (-8, 7) or z == 0 else "#ffb352" if z == 2 else "#2b7296"
+                m.put(x, y, z, c).put(x - (1 if x > 0 else -1 if x < 0 else 0), y, z, c)
+        for x in range(-w + 2, w - 1):
+            m.put(x, 6, z, "#dcded6")
+            if abs(x) > min(3, (10 - z) * .7):
+                m.put(x, -7, z, "#dcded6")
+            elif abs(x) > min(3, (10 - z) * .7) - 1:
+                m.put(x, -7, z, "#ffb352")
+    for y in (-8, 7):
+        for x in (-1, 1):
+            m.put(x, y, 13, "#2b303d").put(x * 2, y, 14, "#2b303d")
+    m.box(0, -8, 13, 0, 7, 13, "#2b303d")
+    return m.box(-7, -6, 0, 7, 5, 0, "#565a63").box(-4, 2, 1, 4, 4, 2, "#cc732e")
 @item("do_sit")
 def _():
     m = M().lathe([(0, 6.6, "#6b4226"), (1, 6, "#7a4c2a"), (2, 5.6, "#8c5a34"), (3, 5.6, "#7a4c2a"), (4, 5.6, "#8c5a34"), (5, 5.7, "#7a4c2a")])
