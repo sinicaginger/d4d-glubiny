@@ -2,7 +2,7 @@ extends "res://scripts/dungeon/13d_wheel.gd"
 # ГЛУБИНЫ · подземелье · МЫСЛИ ГЕРОЯ: чем стоит заняться, без советов
 # Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → dungeon.gd (каждый расширяет предыдущий).
 #
-# Справа под картой, где раньше были задачи, едва заметно. Два вида на выбор (config/guide.tres → look):
+# Справа под картой, где раньше были задачи, едва заметно. Две части, у каждой своя галочка (config/guide.tres):
 # мысль героя — пара слов при входе и при перемене, через несколько секунд тает; значок — маленькая картинка без слов, пока дело не сделано.
 # Дела по порядку — config/guide_steps, мысли к случаю — config/guide_tips. Из чего и где взять, здесь не пишем: это есть в меню на Tab.
 # Подумать своё:  _tip_say("Гроза близко")
@@ -129,7 +129,7 @@ func _gd_lair() -> Dictionary:
 
 ## подумать что-то своё. true — герой подумает; false — мысли выключены, скажи иначе
 func _tip_say(text: String, secs := 0.0) -> bool:
-	if not _guided().enabled or _guided().look != 0 or not hud_ui.has_method("set_guide"):
+	if not _guided().enabled or not _guided().thoughts or not hud_ui.has_method("set_guide"):
 		return false
 	_gd_line.append([text, secs if secs > 0.0 else _guided().show_time])
 	return true
@@ -231,8 +231,8 @@ func _guide_tick(delta: float) -> void:
 		_gd_line.pop_front()
 		_gd_tip_t = 0.0
 	var a := clampf(minf(_gd_tip_t / 0.8, (_gd_tip_len - _gd_tip_t) / 1.6), 0.0, 1.0) if _gd_tip != "" else 0.0
-	var pic: Texture2D = _wheel_icon(_gd_goal.icon) if d.look == 1 and _gd_goal != null and _gd_goal.icon != "" else null
-	hud_ui.set_guide(d, _gd_tip if d.look == 0 else "", a, pic, 18.0 + CFG.minimap_size + 12.0)
+	var pic: Texture2D = _wheel_icon(_gd_goal.icon) if d.icon and _gd_goal != null and _gd_goal.icon != "" else null
+	hud_ui.set_guide(d, _gd_tip if d.thoughts else "", a, pic, 18.0 + CFG.minimap_size + 12.0)
 
 func _gd_look(d: GuideDef) -> void:
 	if not _gd_read:
@@ -246,5 +246,5 @@ func _gd_look(d: GuideDef) -> void:
 			if _gd_open(s):
 				_gd_goal = s
 				break
-	if d.look == 0 and _gd_tip == "" and _gd_line.is_empty() and _gd_calm <= 0.0 and not (d.quiet_in_fight and _gd_fight()):
+	if d.thoughts and _gd_tip == "" and _gd_line.is_empty() and _gd_calm <= 0.0 and not (d.quiet_in_fight and _gd_fight()):
 		_gd_pick(d)

@@ -551,13 +551,15 @@ func set_quest_list(sections: Array) -> void:
 
 ## Мысль героя или значок справа под картой (config/guide.tres, 13e_guide.gd): text тает по a, pic — картинка без слов.
 ## top — где кончается карта; есть список заданий — встают под ним
-var _gbox: VBoxContainer = null
+var _gbox: HBoxContainer = null
 func set_guide(d: GuideDef, text: String, a: float, pic: Texture2D, top: float) -> void:
 	if _gbox == null:
 		if text == "" and pic == null:
 			return
-		_gbox = VBoxContainer.new()
+		_gbox = HBoxContainer.new()
 		_gbox.name = "Guide"
+		_gbox.alignment = BoxContainer.ALIGNMENT_END
+		_gbox.add_theme_constant_override("separation", 10)
 		_gbox.anchor_left = 1.0
 		_gbox.anchor_right = 1.0
 		_gbox.offset_right = -20.0
@@ -565,6 +567,8 @@ func set_guide(d: GuideDef, text: String, a: float, pic: Texture2D, top: float) 
 		var l := _ql("", Color.WHITE, "small", 1)
 		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))   # читается и на листве, и на облаках
 		l.add_theme_constant_override("outline_size", 4)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_gbox.add_child(l)
 		var t := TextureRect.new()
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
