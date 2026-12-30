@@ -43,10 +43,14 @@ func _dread_look() -> DreadLookDef:
 			_dread_l.append(DreadLookDef.new())
 	return _dread_l[clampi(_dreadd().look, 0, _dread_l.size() - 1)]
 
+# одна галочка на всё ночное превращение: мир, твари, друзья спрашивают её здесь
+func _dread_on() -> bool:
+	return _dreadd().enabled
+
 # насколько страшно должно быть сейчас
 func _dread_want() -> float:
 	var d := _dreadd()
-	if not d.enabled or not world_on or not surface or not _surf_on or Game.nature_only() or get_tree().root.disable_3d:
+	if not _dread_on() or not world_on or not surface or not _surf_on or Game.nature_only() or get_tree().root.disable_3d:
 		return 0.0
 	if sky_show != null:
 		return 0.0   # пульт показывает чистое небо биома
