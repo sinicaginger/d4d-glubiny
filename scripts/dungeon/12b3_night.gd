@@ -316,15 +316,14 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	return e
 
 var _eye_mats := {}
+const EYES_SHADER := "shader_type spatial;\nrender_mode unshaded, fog_disabled, shadows_disabled;\nuniform vec3 col : source_color;\nuniform float k = 1.0;\nvoid fragment() { ALBEDO = col * k; }\n"
 
 func _beast_eyes(e: Dictionary, ed: EnemyDef) -> void:
 	var H := ed.model_height if ed.model_height > 0.0 else float(e["h"])
 	var key := "%s|%.2f" % [ed.model_eyes.to_html(), ed.eyes_glow]
 	if not _eye_mats.has(key):
-		var sh := Shader.new()
-		sh.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled, shadows_disabled;\nuniform vec3 col : source_color;\nuniform float k = 1.0;\nvoid fragment() { ALBEDO = col * k; }\n"
 		var m := ShaderMaterial.new()
-		m.shader = sh
+		m.shader = ShaderWarm.shader("eyes", EYES_SHADER)
 		m.set_shader_parameter("col", ed.model_eyes)
 		m.set_shader_parameter("k", ed.eyes_glow)
 		_eye_mats[key] = m

@@ -2043,9 +2043,7 @@ func _stars_follow() -> void:
 		var r := maxf(50.0, cam.far * 0.92)
 		_stars_mi.scale = Vector3(r, r, r)
 
-func _stars_build() -> void:
-	var sh := Shader.new()
-	sh.code = """
+const STARS_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_front, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float amount = 1.0;
@@ -2115,8 +2113,10 @@ void fragment() {
 	ALBEDO = c * amount * up;
 }
 """
+
+func _stars_build() -> void:
 	_stars_mat = ShaderMaterial.new()
-	_stars_mat.shader = sh
+	_stars_mat.shader = ShaderWarm.shader("stars", STARS_SHADER)
 	_stars_mat.render_priority = -100
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
