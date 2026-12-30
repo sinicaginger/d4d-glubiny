@@ -30,6 +30,7 @@ static var _kits := {}      # облик и цвета → {кусок: [сет�
 
 var def: CreatureDef
 var rare := false
+var own_kit := {}           # готовые куски вместо собранных по form: ночная версия (NightFriend)
 var parts := {}
 var look_yaw := 0.0         # куда повернуть голову, рад от туловища
 var eat := 0.0              # 1 — ест
@@ -85,7 +86,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		_inner.add_child(fig)
 		top = float(fig.get_meta("h", 1.0)) * d.size + d.hover
 		return
-	var kit := kit_of(d, rare_one)
+	var kit := own_kit if not own_kit.is_empty() else kit_of(d, rare_one)
 	top = 0.0
 	for p: String in kit:
 		var mi := MeshInstance3D.new()
