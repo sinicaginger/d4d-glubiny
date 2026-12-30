@@ -56,9 +56,9 @@ func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool)
 		%List.get_v_scroll_bar().set_deferred("value", at)
 
 ## true — кнопок «сделать» нет: рецепты открыты из меню, а не у костра
-func look_only(on: bool) -> void:
+func look_only(on: bool, menu := false) -> void:
 	_look = on
-	%Close.text = "Закрыть (Esc)" if on else "Закрыть (E)"
+	%Close.text = "Закрыть (Esc)" if menu else "Закрыть (E)"
 
 func note(t: String) -> void:
 	%Note.text = t

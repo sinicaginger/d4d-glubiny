@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+menu_on = true
 cook_on = false
 craft_on = false
 smith_on = false
