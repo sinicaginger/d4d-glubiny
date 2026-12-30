@@ -884,6 +884,16 @@ func start_world(cls: int) -> void:
 func world_enabled() -> bool:
 	return world != null and world.enabled
 
+# из мира сразу в другой мир (перестройка, пробный, новый): сначала прежний уходит целиком, и видеокарта его дорисовывает.
+# Иначе она ещё читает память старого мира, а туда уже кладётся новый: на Mac от этого возможны рваные мигающие куски
+func _old_world_out() -> void:
+	var tree := get_tree()
+	tree.unload_current_scene()
+	for i in 4:
+		await tree.process_frame
+	if DisplayServer.get_name() != "headless":
+		tree.root.get_texture().get_image()   # ждёт все начатые кадры
+
 func go(scene: String) -> void:
 	Gfx.release()
 	Engine.time_scale = 1.0
@@ -892,6 +902,8 @@ func go(scene: String) -> void:
 	if scene == SCENE_DUNGEON:
 		Loading.begin("world %d" % (world.size_cells if world != null else 0))   # чёрный экран — сразу по нажатию
 		Loading.step("scene")
+		if get_tree().current_scene != null and get_tree().current_scene.get("surface") == true:
+			await _old_world_out()
 		var ps := Loading.fetch(scene) as PackedScene
 		if ps != null:
 			get_tree().change_scene_to_packed(ps)

@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        args: ["size=1024 seed=10 times=3 edit=1", "size=1024 seed=77 off=1", "size=1024 seed=5 preset=1", "size=512 seed=10 times=3 hurry=1 edit=1"]
+        args: ["size=1024 seed=10 times=3 edit=1 nofix=1 half=1", "size=1024 seed=77 times=2 edit=1 nofix=1 steady=1 half=1", "size=1024 seed=10 times=3 edit=1 half=1"]
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -15,6 +15,7 @@ jobs:
           curl -sSL -o g.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
           unzip -q g.zip -d /tmp/g; G=/tmp/g/Godot.app/Contents/MacOS/Godot; rm g.zip
           cp .github/tr6.txt t_tr6.gd; cp .github/rb.txt rb.gd
+          case "${{ matrix.args }}" in *nofix*) sed -i '' 's/await _old_world_out()/pass/' scripts/autoload/game.gd;; esac
           $G --headless --import > /tmp/imp.log 2>&1 || true
           ($G --resolution 1440x900 --script res://rb.gd -- out=/tmp/rb_ ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 660); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true
           grep -av "^JPG\|GDScript backtrace\|^ *\[" /tmp/run.log | head -c 14000

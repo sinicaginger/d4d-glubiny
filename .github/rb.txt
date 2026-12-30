@@ -29,6 +29,8 @@ func run() -> void:
 	var d = await ready_(); await wait(60)
 	RenderingServer.render_loop_enabled = true
 	if A.has("preset"): root.get_node("Gfx").use_preset(int(A.preset)); await wait(30)
+	if A.has("half"): G.cfg.render_scale_3d = 0.5; root.get_node("Gfx").apply()
+	if A.has("steady"): root.get_node("Gfx").put("steady", true); root.get_node("Gfx").steady_k = 0.7; root.get_node("Gfx").apply("msaa")
 	state(d, "before"); await snap("before")
 	if A.has("go"):
 		var gp = d.peaks if not d.peaks.is_empty() else []
