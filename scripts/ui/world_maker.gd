@@ -6,7 +6,7 @@ extends VBoxContainer
 # Уже созданные миры помнят свою землю и от записи не меняются: для них «Перестроить этот мир».
 # Кнопки записи, пробы и постройки — общие на весь «Мир», внизу пульта (lab_world.gd).
 
-signal changed                   ## что-то повернули: пульту пора пересчитать незаписанное
+signal changed                   ## что-то повернули: пульту пора пересчитать несохранённое
 
 const W := "res://config/world.tres"
 const SIZES := [[192, "Маленький, 384 м"], [256, "Средний, 512 м"], [320, "Большой, 640 м"], [512, "Очень большой, 1 км"], [768, "Огромный, 1,5 км"], [1024, "Гигантский, 2 км"]]
@@ -57,13 +57,11 @@ const TOPS := {"hills_on": "холмы", "big_hills_on": "крупные пол�
 var v := {}                      # поле → значение
 var _def := {}                   # то же из файлов
 var _hint := {}                  # поле → описание из WorldDef
-var _mine := true                # на превью земля этого мира (его сид и размер), иначе — нового
-var _seed := 0                   # сид нового мира на превью
+var _seed := 0                   # сид мира на превью: сначала — того, где ты сейчас
 var _size: OptionButton
 var _sets: HFlowContainer
 var _rows: VBoxContainer
 var _pane: Control               # всё, что слева от пульта
-var _which: OptionButton
 var _other: Button
 var _pv: WorldPreview
 var _tell: Label
@@ -143,8 +141,7 @@ func _ready() -> void:
 		_hint[p["name"]] = p
 	_def = defaults()
 	v = _def.duplicate(true)
-	_seed = randi() % 999999 + 1
-	_mine = not Game.sv.get("world", {}).is_empty()
+	_seed = int((Game.sv.get("world", {}) as Dictionary).get("seed", randi() % 999999 + 1))
 	add_theme_constant_override("separation", 6)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_left()
@@ -165,13 +162,13 @@ func _left() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	pad.add_child(box)
-	var why := _label("По этим настройкам создаётся мир у любого игрока: «Записать» кладёт их в саму игру.", 14)
+	var why := _label("Это правила, по которым создаются все новые миры, у тебя и у игроков. На превью — один из таких миров.", 14)
 	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	why.modulate.a = 0.7
 	box.add_child(why)
 	var b := HBoxContainer.new()
 	box.add_child(b)
-	for it: Array in [["Только поляны", _bare, "Снять всё, что «поверх»: холмы, скалы, горы, вершины. Числа не забудутся"], ["Перемешать", _shake, "Случайные числа у того, что включено. Галочки не трогает"], ["Как записано", reset, "Вернуть то, что в файлах игры"]]:
+	for it: Array in [["Только поляны", _bare, "Снять всё, что «поверх»: холмы, скалы, горы, вершины. Числа не забудутся"], ["Перемешать", _shake, "Случайные числа у того, что включено. Галочки не трогает"], ["Как сохранено", reset, "Вернуть то, что в файлах игры"]]:
 		var x := _button(it[0], it[1])
 		x.tooltip_text = it[2]
 		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -210,19 +207,10 @@ func _right() -> void:
 	m.add_child(vb)
 	var top := HBoxContainer.new()
 	vb.add_child(top)
-	_which = OptionButton.new()
-	_which.focus_mode = Control.FOCUS_NONE
-	_which.add_item("Превью: этот мир")
-	_which.add_item("Превью: новый мир")
-	_which.selected = 0 if _mine else 1
-	_which.tooltip_text = "Этот мир — каким он станет, если его перестроить. Новый — какой получит игрок, сид каждый раз другой"
-	_which.item_selected.connect(func(i: int) -> void:
-		_mine = i == 0
-		_touch(0.0))
-	top.add_child(_which)
-	_other = _button("Другой сид", func() -> void:
+	_other = _button("Другой такой мир", func() -> void:
 		_seed = randi() % 999999 + 1
 		_touch(0.0))
+	_other.tooltip_text = "Правила те же, а мир другой: так видно, что они дают каждый раз"
 	top.add_child(_other)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -259,7 +247,7 @@ func _shown() -> void:
 
 ## взять из файлов то, что здесь не трогали
 func sync() -> void:
-	var nw := defaults()                     # файлы могли поменять в другом месте: своё незаписанное остаётся
+	var nw := defaults()                     # файлы могли поменять в другом месте: своё несохранённое остаётся
 	for k: String in nw:
 		if v[k] == _def[k]:
 			v[k] = nw[k]
@@ -270,6 +258,18 @@ func sync() -> void:
 ## сколько здесь изменено и не записано
 func edits() -> int:
 	return v.keys().filter(func(k: String) -> bool: return v[k] != _def[k]).size()
+
+## будет ли биом в новых мирах
+func has_biome(path: String) -> bool:
+	return (v["·biomes"] as Array).has((load(path) as SurfaceBiomeDef).id)
+
+## что изменено: поле → значение
+func edited() -> Dictionary:
+	var out := {}
+	for k: String in v:
+		if v[k] != _def[k]:
+			out[k] = v[k]
+	return out
 
 ## записать в файлы игры; вернуть прежние тексты
 func flush() -> Dictionary:
@@ -286,15 +286,9 @@ func reset() -> void:
 	_touch(0.0)
 	changed.emit()
 
-## по чему строить: земля отсюда, сид и размер — того мира, что на превью
+## мир с превью: opts для Game.new_world
 func opts() -> Dictionary:
-	var o := opts_of(v, seed_now())
-	if _mine:
-		o["size"] = int(((Game.sv["world"] as Dictionary).get("opts", {}) as Dictionary).get("size", 320))
-	return o
-
-func seed_now() -> int:
-	return int((Game.sv["world"] as Dictionary).get("seed", 1)) if _mine else _seed
+	return opts_of(v, _seed)
 
 ## сид: число — как есть; слово — его хеш (как в Minecraft); пусто — случайный
 static func seed_of(t: String) -> int:
@@ -431,7 +425,7 @@ func _fill_sets() -> void:
 	_sets.add_child(_label("Готовые земли:", 14))
 	for nm: String in land_names():
 		var b := _button(nm, land_use.bind(nm))
-		b.tooltip_text = "Поставить эту землю на страницу и на превью. В игру она попадёт после «Записать». Нынешняя сохранится рядом"
+		b.tooltip_text = "Поставить эту землю на страницу и на превью. В игру она попадёт после «Сохранить». Нынешняя сохранится рядом"
 		_sets.add_child(b)
 	var keep := _button("+ Запомнить эту", func() -> void: land_keep(v, "Моя земля"))
 	keep.tooltip_text = "Сохранить то, что сейчас на странице. Файлы лежат в config/lab_sets/land, их можно переименовать или удалить"
@@ -501,7 +495,6 @@ func land_use(nm: String) -> void:
 
 func _touch(after: float) -> void:
 	_wait = after
-	_other.visible = not _mine
 	_say()
 
 func _say() -> void:
@@ -512,7 +505,7 @@ func _say() -> void:
 		_tell.text = "Так видно с земли. Тяни — оглядеться, колесо — идти вперёд и назад."
 	else:
 		var on: Array = TOPS.keys().filter(func(k: String) -> bool: return v[k]).map(func(k: String) -> String: return TOPS[k])
-		_tell.text = ("" if _mine else "Сид %d. " % _seed) + "Самая высокая точка %d м. %s Тяни — крутить, колесо — ближе, щелчок по земле — встать туда. Сверху высоты вытянуты в 1,6 раза." % [int(_pv._data.get("top", 0.0)),
+		_tell.text = "Самая высокая точка %d м. %s Тяни — крутить, колесо — ближе, щелчок по земле — встать туда. Сверху высоты вытянуты в 1,6 раза." % [int(_pv._data.get("top", 0.0)),
 			("Сейчас одни поляны, поверх ничего." if on.is_empty() else "Высоту дают: %s." % ", ".join(on)) + (" Ещё в игре у пещер будут свои скалы." if (load("res://config/world.tres") as WorldDef).on_caves else "")]
 
 func _process(dt: float) -> void:
