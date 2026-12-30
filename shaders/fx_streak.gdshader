@@ -1,23 +1,15 @@
 shader_type spatial;
-// ПРЯМОЙ СЛЕД: укол копья, хвост стрелы и магии. Узел смотрит осью −Z вперёд, полоса сама повёрнута к камере. UV.x — от хвоста (0) к носу (1).
-render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+// ПРЯМОЙ СЛЕД: укол, хвост стрелы и магии. Луч света с мягким ореолом. Узел смотрит осью −Z вперёд, полоса сама повёрнута к камере. UV.x — от хвоста (0) к носу (1).
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never, blend_premul_alpha;
 
-uniform vec4 tint : source_color = vec4(0.55, 0.85, 1.0, 1.0);
-uniform vec4 rim : source_color = vec4(0.1, 0.25, 0.6, 1.0);
-uniform float glow = 1.4;
+uniform vec4 tint : source_color = vec4(0.72, 0.86, 1.0, 1.0);
+uniform float glow = 1.0;
 uniform float len = 2.0;
-uniform float width = 0.3;
+uniform float width = 0.5;
 uniform float melt = 0.0;
 uniform float seed = 0.0;
-uniform float pixel = 0.0;
-uniform float nose = 0.12;    // длина острия, доля полосы
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
+uniform float veil = 0.5;
+uniform float threads = 0.6;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
@@ -31,20 +23,24 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 uv = UV;
-	if (pixel > 0.0) {
-		vec2 n = max(vec2(1.0), floor(vec2(len, width) / pixel));
-		uv = (floor(uv * n) + 0.5) / n;
+	float y = (UV.y - 0.5) * 2.0;
+	float x = UV.x;
+	float along = pow(x, 1.6) * (1.0 - smoothstep(0.93, 1.0, x)) * smoothstep(melt * 1.1 - 0.3, melt * 1.1 + 0.25, x + 0.1);
+	float px = fwidth(y) + 1e-5;
+	float w = max(0.035, px * 0.7);
+	float line = exp(-pow(y / w, 2.0)) * min(1.0, 0.035 / w * 1.6);
+	float halo = exp(-abs(y) / 0.16) * 0.42 * (1.0 - smoothstep(0.7, 1.0, abs(y)));
+	// две нити обвивают луч
+	float amp = 0.30 * (1.0 - x) + 0.16 + melt * 0.25;
+	float th = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float c = sin(x * 7.0 + seed * 6.28 + float(i) * 3.14) * amp;
+		th += exp(-pow((y - c) / max(0.028, px * 0.7), 2.0)) * 0.55;
 	}
-	float d = abs(uv.y - 0.5) * 2.0;
-	float fine = noise(vec2(uv.x * 4.0 + seed, uv.y * 13.0 + seed * 3.0));
-	float w = pow(uv.x, 0.7) * smoothstep(0.0, nose, 1.0 - uv.x) * (1.0 - melt * 0.6);
-	float e = d / max(0.001, w) + (fine - 0.5) * 0.4;
-	float eat = melt * 1.3 - uv.x * 0.25;
-	float keep = pixel > 0.0 ? step(eat, fine) : smoothstep(eat - 0.06, eat + 0.06, fine);
-	float aa = pixel > 0.0 ? 0.001 : max(0.02, fwidth(e));
-	vec3 col = mix(vec3(1.0) * glow, tint.rgb * mix(1.0, glow, 0.5), smoothstep(0.40 - aa, 0.40 + aa, e));
-	col = mix(col, rim.rgb, smoothstep(0.80 - aa, 0.80 + aa, e));
-	ALBEDO = col;
-	ALPHA = clamp((1.0 - smoothstep(1.0 - aa, 1.0 + aa, e)) * keep, 0.0, 1.0) * tint.a;
+	float fade = 1.0 - melt;
+	float white = line * 1.2 * fade + th * threads * fade * fade * smoothstep(0.1, 0.5, x) * (1.0 - smoothstep(0.8, 0.95, x));
+	float soft = halo * (0.55 + veil * 0.8) * fade;
+	vec3 col = vec3(1.0) * white + mix(vec3(1.0), tint.rgb, 0.7) * soft;
+	ALBEDO = col * glow * along * tint.a;
+	ALPHA = clamp(white * 0.8 + soft * 0.62, 0.0, 1.0) * along * tint.a;
 }

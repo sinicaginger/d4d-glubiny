@@ -65,12 +65,13 @@ func _sfx_last() -> bool:
 func _sfx_charge() -> float:
 	return float(get("_chg_now")) if get("_chg_now") != null else 0.0
 
-func _sfx_col(w: Dictionary) -> Array:
-	var d := _sfxd()
+func _sfx_col(w: Dictionary) -> Color:
 	var el := String(w.get("ench", ""))
-	if d.slash_element and ELEM.has(el):
-		return [ELEM[el], StrikeFx.dark(ELEM[el])]
-	return [d.slash_color, d.slash_rim]
+	return _sfx_soft(ELEM[el]) if _sfxd().slash_element and ELEM.has(el) else _sfxd().tint
+
+# цвет стихии — только оттенок, свет остаётся белым
+func _sfx_soft(c: Color) -> Color:
+	return c.lerp(Color.WHITE, 0.25)
 
 func _sfx_swing() -> void:
 	var sw := swing_t
@@ -131,7 +132,8 @@ func _sfx_start() -> void:
 	var col := _sfx_col(w)
 	_sfx_at = player.global_position
 	if kind == "stab":
-		_sfx_cut = _sfx.stab(at + fwd * 0.3 + right * 0.15, fwd, reach * 1.05, (1.15 if last else 0.85) * (d.slash_thick / 0.55), col[0], col[1])
+		_sfx_cut = _sfx.stab(at + fwd * 0.3 + right * 0.15, fwd, reach * 1.1, 0.8 if last else 0.6, col)
+		_sfx.motes(Transform3D(Basis.IDENTITY, at + fwd * reach), 1, 0.6, 0.6, 0.7, col)
 		return
 	var rig := _sfx_rig()
 	var sd := rig.strike.side if rig != null and rig.strike != null and rig.strike.active() else _sfx_side
@@ -157,9 +159,10 @@ func _sfx_start() -> void:
 		a1 = PI
 		to = -right
 	var xf := Transform3D(Basis(to, to.cross(fwd) * (-1.0 if to.cross(fwd).y < 0.0 else 1.0), fwd), at)
-	_sfx_cut = _sfx.slash(xf, reach, a0, a1, d.slash_thick * (1.15 if last else 1.0), col[0], col[1])
+	_sfx_cut = _sfx.slash(xf, reach, a0, a1, col)
+	_sfx.motes(xf, 0, reach, 1.0 if last else 0.7, 1.1 if last else 0.9, col, 0.07, a0, a1)
 	if last and not spin:   # завершающий: второй след внутри первого
-		_sfx_cut2 = _sfx.slash(xf, reach * 0.68, a0 + 0.25, a1 - 0.2, d.slash_thick * 0.5, col[0], col[1])
+		_sfx_cut2 = _sfx.slash(xf, reach * 0.74, a0 + 0.2, a1 - 0.15, col)
 
 # ───── ПОПАДАНИЯ ─────
 
@@ -179,14 +182,12 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	if at == Vector3.INF or lost <= 0.0 or not d.hit or _sfx_hits >= 5 or not _sfx_on():
 		return
 	_sfx_hits += 1
-	var col := d.hit_color
-	var rim := d.hit_rim
-	if ELEM.has(elem):
-		col = ELEM[elem]
-		rim = StrikeFx.dark(col)
+	var col := _sfx_soft(ELEM[elem]) if ELEM.has(elem) else d.tint
 	var strong := stun >= 0.4 or push >= 9.0
-	var s := d.hit_size * (1.45 if strong else 1.0) * clampf(0.75 + float(e.get("h", 1.0)) * 0.2, 0.8, 1.5)
-	_sfx.star(at, s, d.hit_time * (1.25 if strong else 1.0), col, rim, 0.6, 11.0 if strong else 8.0)
+	var s := d.hit_size * (1.35 if strong else 1.0) * clampf(0.75 + float(e.get("h", 1.0)) * 0.2, 0.8, 1.5)
+	# игла лежит вдоль удара: дуга слева — в одну сторону, справа — в другую
+	_sfx.flash(at, s, d.hit_time * (1.25 if strong else 1.0), col, 0.55 * _sfx_side + randf_range(-0.2, 0.2), 0.6 if strong else 0.3)
+	_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, s * 1.1, 0.8 if strong else 0.5, 0.8, col)
 
 func _do_melee_hit() -> void:
 	var w := _weapon()
@@ -197,23 +198,12 @@ func _do_melee_hit() -> void:
 		var r := float(w["reach"]) * CFG.hero_reach
 		_sfx_wave(_ground(player.global_position + _look_flat() * r * 0.62), (2.5 if heavy else 1.5) * (1.2 if heavy and _sfx_last() else 1.0), heavy)
 
-func _sfx_wave(at: Vector3, r: float, dust: bool) -> void:
+func _sfx_wave(at: Vector3, r: float, heavy: bool) -> void:
 	var d := _sfxd()
 	r *= d.wave_size
-	_sfx.wave(at, r, 0.3 + r * 0.3, 0.38, d.wave_color, StrikeFx.dark(d.wave_color))
-	if dust:
-		_sfx_dust(at + Vector3(0, 0.25, 0), 5, r * 1.9, 0.34 * r, Color(0.93, 0.88, 0.78))
-
-func _sfx_dust(at: Vector3, n: int, spd: float, size: float, col: Color) -> void:
-	var a := randf() * TAU
-	for i in n:
-		var v := Vector3(cos(a + TAU * i / n), randf_range(0.15, 0.5), sin(a + TAU * i / n)) * spd * randf_range(0.7, 1.1)
-		_sfx.puff(at + v * 0.05, v, size * randf_range(0.7, 1.1), randf_range(0.4, 0.6), col, col.darkened(0.28))
-
-# удар о землю после заряда (бой 11a3_charge.gd, если он есть)
-func _sfx_slam(at: Vector3, r: float, col: Color) -> void:
-	if _sfxd().wave and _sfx_on():
-		_sfx.wave(_ground(at), r, 0.4 + r * 0.25, 0.45, col, StrikeFx.dark(col))
+	_sfx.wave(at, r, 0.35 + r * 0.22, 0.7 if heavy else 0.55, d.tint)
+	if heavy:
+		_sfx.motes(Transform3D(Basis.IDENTITY, at + Vector3(0, 0.2, 0)), 2, r, 1.0, 1.1, d.tint)
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
 	var hp := player_hp
@@ -222,8 +212,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		return
 	var to := from_pos - player.global_position
 	to.y = 0.0
-	_sfx.star(player.global_position + to.normalized() * 0.35 + Vector3(0, 0.15, 0), _sfxd().hit_size * 0.75, _sfxd().hit_time,
-			_sfxd().hurt_color, StrikeFx.dark(_sfxd().hurt_color), 0.5, 7.0)
+	_sfx.flash(player.global_position + to.normalized() * 0.35 + Vector3(0, 0.15, 0), _sfxd().hit_size * 0.8, _sfxd().hit_time, _sfxd().hurt_color, randf_range(-0.8, 0.8), 0.3)
 
 func _kick() -> void:
 	var was := kick_cd
@@ -232,12 +221,14 @@ func _kick() -> void:
 		return
 	var fwd := _look_flat()
 	var at := player.global_position + fwd * 1.1 - Vector3(0, 0.35, 0)
-	_sfx_dust(at, 4, 1.6, 0.32, Color(0.95, 0.96, 1.0))
+	_sfx.flash(at, 0.8, 0.35, _sfxd().tint, 0.0, 1.0, 0.0)
 
 func _parry_ring() -> void:
 	super()
 	if _sfxd().hit and _sfx_on():
-		_sfx.star(player.global_position + _look_flat() * 0.9 + Vector3(0, 0.6, 0), _sfxd().hit_size * 1.2, 0.32, Color(0.75, 0.93, 1.0), Color(0.12, 0.35, 0.8), 0.5, 13.0)
+		var at := player.global_position + _look_flat() * 0.9 + Vector3(0, 0.6, 0)
+		_sfx.flash(at, _sfxd().hit_size * 1.5, 0.5, _sfxd().tint, 0.0, 1.0)
+		_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, 1.6, 1.0, 1.0, _sfxd().tint)
 
 # ───── ЛЕТЯЩЕЕ И ВЗРЫВЫ ─────
 
@@ -249,16 +240,14 @@ func _spawn_proj(pos: Vector3, dir: Vector3, spd: float, fp: bool, dmg: float, c
 	if not is_instance_valid(n):
 		return
 	var arrow := String(ex.get("elem", "")) == "arrow"
-	var c := _sfxd().slash_color if arrow and fp else col
-	_sfx.trail(n, (0.16 if arrow else 0.42) * clampf(big, 0.6, 2.0), _sfxd().trail_length * (1.0 if arrow else 0.7), c, StrikeFx.dark(c))
+	_sfx.trail(n, (0.30 if arrow else 0.65) * clampf(big, 0.6, 2.0), _sfxd().trail_length * (1.0 if arrow else 0.7), _sfxd().tint if arrow and fp else _sfx_soft(col))
 
 func _throw_weapon() -> void:
 	var was := _flying.size()
 	var it: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
 	super()
 	if _flying.size() > was and _sfxd().trail and _sfx_on():
-		var c := _sfx_col(it)
-		_sfx.trail(_flying[-1]["node"], 0.7, _sfxd().trail_length, c[0], c[1])
+		_sfx.trail(_flying[-1]["node"], 0.8, _sfxd().trail_length, _sfx_col(it))
 
 func _explode(pos: Vector3, who := "взрыв") -> void:
 	_sfx_boom(pos + Vector3(0, 0.5, 0), 3.2, Color(1.0, 0.72, 0.2))
@@ -271,10 +260,8 @@ func _blast(pos: Vector3, dmg: float, rad: float, col: Color) -> void:
 func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 	if not _sfxd().boom or not _sfx_on():
 		return
-	# дым серым кругом снизу, огненные клубы поднимаются из середины
-	_sfx_dust(at, 6, r * 2.2, r * 0.5, col.lerp(Color(0.96, 0.92, 0.86), 0.75))
-	for i in 5:
-		var v := Vector3(randf_range(-0.6, 0.6), randf_range(0.9, 1.7), randf_range(-0.6, 0.6)) * r
-		_sfx.puff(at + v * 0.12, v, r * randf_range(0.5, 0.75), randf_range(0.45, 0.65), col.lightened(0.25), StrikeFx.dark(col).lerp(col, 0.45))
-	_sfx.star(at + Vector3(0, r * 0.2, 0), r * 1.2, 0.34, col, StrikeFx.dark(col), 1.2, 13.0)
-	_sfx.wave(_ground(at), r * 1.1, 0.4 + r * 0.3, 0.45, col.lerp(Color.WHITE, 0.35), StrikeFx.dark(col))
+	var c := _sfx_soft(col)
+	_sfx.flash(at + Vector3(0, r * 0.15, 0), r * 1.6, 0.6, c, 0.0, 0.8, 0.7)
+	_sfx.flash(at, r * 0.9, 0.9, c, 0.0, 0.0, 0.0)
+	_sfx.wave(_ground(at), r * 1.2, 0.5 + r * 0.3, 0.8, c)
+	_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, r * 1.3, 3.0, 1.3, c, 0.10)
