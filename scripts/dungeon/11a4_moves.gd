@@ -10,7 +10,7 @@ const LEAP_TIME := 0.55
 var _mv_all: Array[MoveDef] = []
 var _mv_scan := 0.0
 var _mv_zones: Array[Dictionary] = []   # пятна: {e, m, s, t, big, node, i}
-var _mv_buffs: Array[Dictionary] = []   # {e, kind, t, …}
+var _mv_buffs: Array[Dictionary] = []   # панцири: {e, t, node}
 
 func _moves() -> Array[MoveDef]:
 	if _mv_all.is_empty():
@@ -62,7 +62,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 					_mv_start(e, can.pick_random(), dir)
 					return
 		e["mv_cd"] = cd
-	super(e, en, pos, dir, dist, delta)
+	super(e, en, pos, dir, dist, delta * (1.4 if float(e.get("rage", 0.0)) > _t else 1.0))   # после воя всё делает быстрее
 
 # у крупных и пятно крупнее
 func _mv_big(e: Dictionary) -> float:
@@ -310,13 +310,10 @@ func _mv_special(e: Dictionary, m: MoveDef, c: Vector3) -> void:
 	match m.special:
 		1:
 			for o: Dictionary in enemies:
-				if is_instance_valid(o["node"]) and (o["node"] as Node3D).global_position.distance_to(c) < m.size + 4.0 and not o.has("rage") and not o.has("lab_dummy"):
-					o["rage"] = o["speed"]
-					o["speed"] = float(o["speed"]) * 1.35
-					o["aggr"] = float(o["aggr"]) * 1.5
+				if is_instance_valid(o["node"]) and (o["node"] as Node3D).global_position.distance_to(c) < m.size + 4.0 and not o.has("lab_dummy"):
+					o["rage"] = _t + m.special_time
 					if not bool(o["aggro"]) and not bool(o.get("dormant", false)):
 						_alert(o)
-					_mv_buffs.append({"e": o, "kind": "rage", "t": _t + m.special_time})
 					_burst((o["node"] as Node3D).global_position + Vector3(0, float(o["h"]) + 0.3, 0), m.color, 8, 3.0)
 		2:
 			if not e.has("shell"):
@@ -336,7 +333,7 @@ func _mv_special(e: Dictionary, m: MoveDef, c: Vector3) -> void:
 				sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				(e["node"] as Node3D).add_child(sm)
 				sm.position.y = ball.height * 0.45
-				_mv_buffs.append({"e": e, "kind": "shell", "t": _t + m.special_time, "node": sm})
+				_mv_buffs.append({"e": e, "t": _t + m.special_time, "node": sm})
 		3:
 			var had := enemies.size()
 			var fl := floor_level
@@ -357,11 +354,7 @@ func _mv_buffs_tick() -> void:
 
 func _mv_buff_off(b: Dictionary) -> void:
 	var e: Dictionary = b["e"]
-	if String(b["kind"]) == "rage" and e.has("rage"):
-		e["speed"] = e["rage"]
-		e["aggr"] = float(e["aggr"]) / 1.5
-		e.erase("rage")
-	elif String(b["kind"]) == "shell" and e.has("shell"):
+	if e.has("shell"):
 		e["arm"] = e["shell"]
 		e.erase("shell")
 		if is_instance_valid(b["node"]):
@@ -372,7 +365,7 @@ func _shell_break(e: Dictionary) -> void:
 	if not e.has("shell"):
 		return
 	for i in range(_mv_buffs.size() - 1, -1, -1):
-		if is_same(_mv_buffs[i]["e"], e) and String(_mv_buffs[i]["kind"]) == "shell":
+		if is_same(_mv_buffs[i]["e"], e):
 			_mv_buff_off(_mv_buffs[i])
 			_mv_buffs.remove_at(i)
 	e["chg_rest"] = 0.0
