@@ -785,6 +785,8 @@ func _process(_d: float) -> void:
 	if _need_create and surface and scr == "play":
 		_open_create()
 	var _q := Time.get_ticks_usec()
+	if world_on and _live():
+		_mount_tick(_d)
 	_car_frame(_d)
 	_ro_tick()
 	_rope_frame()
@@ -1717,7 +1719,7 @@ func _orbit_camera(delta: float) -> void:
 	_sit_camera(delta)
 	var sk := smoothstep(0.0, 1.0, sit_cam_k)
 	var want := lerpf(CFG.tp_distance, CFG.sit_cam_distance, sk)
-	var hp := head.global_position + _rope_shift() + Vector3(0, CFG.tp_height, 0)
+	var hp := head.global_position + _rope_shift() + _ride_shift() + Vector3(0, CFG.tp_height, 0)
 	hp.y = lerpf(hp.y, player.global_position.y - 0.9 + CFG.sit_cam_height, sk) + _car_def().cam_up * _car_cam_k + _fr_up * _crd().ride_cam
 	hp.y -= CFG.sneak_cam * sneak_k + 1.5 * _lie_cam   # лежит в траве: он выше окна разговора и крупнее
 	hp -= _look_flat() * 1.3 * _lie_cam
@@ -1732,7 +1734,7 @@ func _orbit_camera(delta: float) -> void:
 	want *= 1.0 - 0.3 * _lie_cam
 	var ak := smoothstep(0.0, 1.0, aim_k) * (1.0 - lk)   # прицел из-за плеча; при захвате цели камера прежняя
 	want = lerpf(want, _phys().aim_dist, ak)
-	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k + _fr_up * _crd().ride_cam * 0.8
+	want += CFG.lock_cam_back * lk + _car_def().cam_back * _car_cam_k + _ride_cam() + _fr_up * _crd().ride_cam * 0.8
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(lerpf(CFG.tp_side, CFG.sit_cam_side, sk), _phys().aim_side, ak) + CFG.lock_cam_side * lk + _fr_aside * _crd().ride_cam) + Vector3.UP * (CFG.lock_cam_height * lk + _phys().aim_height * ak)
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
@@ -1770,14 +1772,14 @@ func _tp_update(delta: float) -> void:
 	if tp_root == null or not is_instance_valid(tp_root) or tp_root.get_parent() != world_root:
 		_tp_build()
 	tp_root.visible = true
-	var feet := player.global_position + _rope_shift() - Vector3(0, 0.9, 0)
+	var feet := player.global_position + _rope_shift() + _ride_shift() - Vector3(0, 0.9, 0)
 	tp_root.global_position = feet
-	tp_root.rotation = Vector3(0, player.rotation.y + PI, 0)
+	tp_root.rotation = Vector3(0, _ride_yaw() + PI, 0)
 	if driving:
 		tp_root.global_transform = _car_seat_xf()
 	elif tp_root.scale != Vector3.ONE:
 		tp_root.scale = Vector3.ONE
-	tp_root.set_meta("fixed_yaw", player.rotation.y + PI)   # воксельный герой смотрит туда же, куда ты
+	tp_root.set_meta("fixed_yaw", _ride_yaw() + PI)   # воксельный герой смотрит туда же, куда ты
 	if scr == "dead":
 		# смерть: герой падает навзничь (по кадрам anim_fps), дальше лежит
 		call("_death_tick", delta)
@@ -1884,7 +1886,7 @@ func _tp_update(delta: float) -> void:
 		dist = maxf(0.3, hp.distance_to(hit["position"]) - 0.25)
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
 	var k := tp_dist / maxf(0.01, want)
-	cam.position = head.global_transform.basis.inverse() * ((back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side) * k)
+	cam.position = head.global_transform.basis.inverse() * ((back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side) * k + _ride_shift())
 	# камера совсем близко — героя не рисуем, иначе он закроет экран
 	tp_root.visible = tp_dist > 0.9
 
@@ -2207,7 +2209,7 @@ func _tp_umbrella(delta: float) -> void:
 	var bow := 0.0
 	u.position = UMB_HAND
 	if riding and is_instance_valid(mount_node):
-		var mx := Transform3D(Basis(Vector3.UP, player.rotation.y), mount_node.global_position)
+		var mx := Transform3D(Basis(Vector3.UP, mount_node.rotation.y), mount_node.global_position)
 		var seat := _mount_rider()
 		if not seat.is_empty():      # сидя рука ближе к плечу, чем у стоящего
 			u.global_position = (seat["hips"] as Vector3) + mx.basis * Vector3(0.26, 0.66, -0.26)

@@ -385,6 +385,8 @@ func _mount_toggle() -> void:
 			it["used"] = riding
 	if mount_node is BirdLook:
 		(mount_node as BirdLook).saddle(true)
+		if riding and not driving:
+			head.position.y = 0.7 + _wdef().mount_eye + maxf(0.0, (mount_node as BirdLook).seat() - 1.3)
 
 func _bird_take(it: Dictionary) -> void:
 	# прежняя остаётся ждать там, где стоит
@@ -473,10 +475,69 @@ func _surf_mount_spawn() -> void:
 	_mount_it = {"kind": "mount", "pos": lk.global_position + Vector3(0, 1.2, 0), "node": lk}
 	interacts.append(_mount_it)
 
-func _mount_tick(delta: float) -> void:
+# ───── ЕЗДА БЕЗ РЫВКОВ ─────
+# Физика идёт своими тактами, кадры — своими. Птица, седок и камера рисуются между двумя последними тактами, все с одним и тем же сдвигом.
+# По высоте ход ещё и сглажен: мелкие ступеньки земли гасят ноги.
+var _rd_a := Vector3.INF
+var _rd_b := Vector3.INF
+var _rd_yaw := Vector2.ZERO
+var _rd_y := 0.0
+var _rd_vy := 0.0
+var _rd_air := 0.0
+var _rd_cam := 0.0
+var _rd_k := 1.0   # где этот кадр между тактами; под окнами игра стоит, и он не меняется
+
+func _rope_look(delta: float) -> void:   # сразу после движения героя, каждый такт
 	super(delta)
+	if not riding or driving or not is_instance_valid(mount_node):
+		_rd_b = Vector3.INF
+		return
+	var p := player.global_position
+	var yaw := player.rotation.y
+	_rd_air = 0.0 if player.is_on_floor() else _rd_air + delta
+	if _rd_b == Vector3.INF or Vector2(p.x - _rd_b.x, p.z - _rd_b.z).length() > 2.0 or absf(p.y - _rd_y) > 2.0:   # сели или перенесло
+		_rd_y = p.y
+		_rd_vy = 0.0
+		_rd_a = p
+		_rd_b = p
+		_rd_yaw = Vector2(yaw, yaw)
+		return
+	var k := 0.25 if _rd_air < 0.1 else 0.6
+	var was := _rd_y
+	_rd_y += _rd_vy * delta
+	var off := p.y - _rd_y
+	_rd_y = clampf(_rd_y + off * k, p.y - 0.3, p.y + 0.3)
+	_rd_vy += off * k * k / (2.0 - k) / delta
+	if absf(p.y - was) < 0.0005 and absf(_rd_y - p.y) < 0.002:
+		_rd_y = p.y
+		_rd_vy = 0.0
+	_rd_a = _rd_b
+	_rd_b = Vector3(p.x, _rd_y, p.z)
+	_rd_yaw = Vector2(_rd_yaw.y, yaw)
+
+func _ride_on() -> bool:
+	return _rd_b != Vector3.INF and riding and not driving
+
+func _ride_shift() -> Vector3:
+	return _rd_a.lerp(_rd_b, _rd_k) - player.global_position if _ride_on() and tp_on else Vector3.ZERO
+
+func _ride_yaw() -> float:
+	return lerp_angle(_rd_yaw.x, _rd_yaw.y, _rd_k) if _ride_on() and tp_on else player.rotation.y
+
+func _ride_cam() -> float:
+	return _wdef().mount_cam * smoothstep(0.0, 1.0, _rd_cam)
+
+func _mount_tick(delta: float) -> void:
+	_rd_k = clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+	super(delta)
+	_rd_cam = move_toward(_rd_cam, 1.0 if riding and not driving else 0.0, delta * 1.5)
 	if riding and not driving and mount_node is BirdLook:
-		(mount_node as BirdLook).step(delta, Vector2(player.velocity.x, player.velocity.z).length(), not player.is_on_floor())
+		var lk := mount_node as BirdLook
+		var f := -lk.global_basis.z * 0.8
+		var p := lk.global_position
+		lk.slope = (_surf_raw(p.x + f.x, p.z + f.z) - _surf_raw(p.x - f.x, p.z - f.z)) / 1.6 if surface and _rd_air < 0.1 and absf(_surf_raw(p.x, p.z) - p.y) < 0.6 else 0.0
+		# на кочках ноги на миг теряют землю: это ещё не полёт
+		lk.step(delta, Vector2(player.velocity.x, player.velocity.z).length(), not player.is_on_floor() and (_rd_air > 0.15 or player.velocity.y > 2.0))
 
 func _mount_rider() -> Dictionary:
 	return (mount_node as BirdLook).rider() if riding and not driving and is_instance_valid(mount_node) and mount_node is BirdLook else {}
@@ -507,7 +568,7 @@ func _bird_hot() -> void:
 		_bird_dirty = true
 		if mount_node is BirdLook:
 			BirdLook.forget()
-			(mount_node as BirdLook).build(my_bird["def"])
+			(mount_node as BirdLook).build((mount_node as BirdLook).def)
 			(mount_node as BirdLook).saddle(true)
 		_log("Поляны топотунов: новые настройки" + (" — увидишь, когда слезешь" if riding else ""), Color(1.0, 0.85, 0.6))
 	_bird_md = md
