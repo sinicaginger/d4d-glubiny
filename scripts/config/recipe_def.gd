@@ -10,6 +10,7 @@ extends Resource
 @export_enum("Костёр: котелок", "Костёр: поделки", "Кузнец", "Нигде: такое только находят") var where := 0   ## где делают
 @export var known := true                                   ## известен сразу. Выкл — его расскажут, или герой догадается сам (config/craft.tres → guess)
 @export var hint := ""                                      ## намёк, пока рецепт закрыт
+@export var basic := false                                  ## главная поделка: видна в «Крафте» из меню, даже когда остальные поделки выключены
 @export var junk := false                                   ## из хлама: есть, только пока в config/craft.tres включено junk_on
 
 @export_group("Из чего")

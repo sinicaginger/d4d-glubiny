@@ -8,10 +8,17 @@ func _fire_key() -> void:
 	if f.is_empty():
 		_place_light("fire")
 		return
-	var back := roundi(_wdef().campfire_cost * _camp().fire_back)
+	var kit := f.has("kit")
+	var back := 0 if kit else roundi(_wdef().campfire_cost * _camp().fire_back)
 	_light_take(f, back)
 	sitting = false   # сидела у огня — встаёт; друзья на привале встанут сами (12n2c_friends_camp.gd)
 	_burst((f["pos"] as Vector3) + Vector3(0, 0.3, 0), Color(0.5, 0.47, 0.44), 12, 1.6)
+	if kit:   # сделан в «Крафте» — так целым и возвращается; рюкзак полон — остаётся лежать
+		var it := _mat_item(FIRE_KIT)
+		if not _add_to_inv(it):
+			_drop_item(f["pos"], it)
+	if _surf_on:
+		_hero_save()
 	_log("Костёр сложен" + (", факелов: %d (+%d)" % [torches, back] if back > 0 else ""), Color(1.0, 0.8, 0.5))
 
 # свой костёр, который сейчас сложится; пусто — рядом такого нет

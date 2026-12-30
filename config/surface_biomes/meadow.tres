@@ -18,4 +18,4 @@ grass_tufts = 0.08
 camp_kinds = Array[String](["slime"])
 tree_chance = 0.0
 cliff_look = ExtResource("cl")
-field_mobs = Array[String](["slime"])
+field_mobs = Array[String](["slime", "stump", "stump", "ember"])

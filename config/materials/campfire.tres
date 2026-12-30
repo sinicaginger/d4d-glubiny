@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "campfire"
+title = "Костёр"
+description = "Дрова и угли в одной связке: осталось поставить на землю."
+icon_name = "orb"
+tint = Color(1, 0.5, 0.15, 1)
+stack = 10
+value = 10
+quests = false
+where_text = "делают в меню на вкладке «Крафт»"

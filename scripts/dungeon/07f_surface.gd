@@ -5238,7 +5238,7 @@ func _hm_at(hm: PackedFloat32Array, x: float, z: float) -> float:
 
 # Кто живёт в лагерях и руинах: свой список биома, а если он пуст — те же, что на его полях
 func _camp_mobs(b: SurfaceBiomeDef) -> Array[String]:
-	return b.camp_kinds if not b.camp_kinds.is_empty() else b.field_mobs
+	return b.camp_kinds if not b.camp_kinds.is_empty() else _mobs_of(b)
 
 # ───── ЕЗДОВАЯ ПТИЦА ─────
 # Стоит у деревни (или там, где её оставили). E — сесть, E ещё раз (когда рядом нечего делать) — слезть.
@@ -6431,7 +6431,7 @@ func _surf_mobs() -> void:
 		Loading.tick()
 		var b: SurfaceBiomeDef = _surf_biomes()[bi]
 		var cs: PackedInt32Array = own["cells"][bi]
-		if cs.is_empty() or b.field_mobs.is_empty():
+		if cs.is_empty() or _mobs_of(b).is_empty():
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([_wdef().world_seed, "biome_packs", b.id])
@@ -6454,7 +6454,11 @@ func _pack_skip(rng: RandomNumberGenerator) -> void:
 # Кто водится в этом месте: список биома (config/surface_biomes → field_mobs) и ничего кроме него.
 # Отсюда берут врагов стаи, засады на посылку, события, ночные тени и лагеря
 func _mobs_at(c: Vector2i) -> Array[String]:
-	return _surf_biome_at(c).field_mobs
+	return _mobs_of(_surf_biome_at(c))
+
+# список биома без тех, кто выключен в «Что есть в игре» (EnemyDef → enabled)
+func _mobs_of(b: SurfaceBiomeDef) -> Array[String]:
+	return b.field_mobs.filter(func(k: String) -> bool: return Game.enemy_defs.has(k) and (Game.enemy_defs[k] as EnemyDef).enabled)
 
 # кого можно встретить на полях земли zi (кольца вокруг старта): списки всех биомов, что лежат в ней
 func _land_mobs(zi: int) -> Array[String]:
@@ -6471,7 +6475,7 @@ func _land_mobs(zi: int) -> Array[String]:
 				_ring_bios[i][_surf_biome_at(c)] = true
 	for b: SurfaceBiomeDef in _ring_bios.get(zi, {}):
 		if b.packs != 0:
-			out.append_array(b.field_mobs)
+			out.append_array(_mobs_of(b))
 	return out
 
 var _ring_bios := {}   # земля → какие биомы в ней лежат. Считается заново в каждом мире (_packs_clear)
@@ -6494,8 +6498,6 @@ func _pack_put(cs: PackedInt32Array, rng: RandomNumberGenerator) -> bool:
 	if pool.is_empty():
 		return false
 	var kind: String = pool[rng.randi() % pool.size()]
-	if not Game.enemy_defs.has(kind):
-		return false
 	var elite := rng.randf() < _wdef().elite_chance
 	var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
 	var most := (Game.enemy_defs[kind] as EnemyDef).field_max   # у слизня стаи меньше: каждый ещё и делится
@@ -6556,9 +6558,10 @@ func _packs_own(cells: Array[PackedInt32Array]) -> Dictionary:
 
 func _cells_with_field_mobs(cs: PackedInt32Array) -> PackedInt32Array:
 	var bs := _surf_biomes()
+	var has := bs.map(func(b: SurfaceBiomeDef) -> bool: return not _mobs_of(b).is_empty())
 	var out := PackedInt32Array()
 	for ci in cs:
-		if not (bs[mini(surf_bmap[ci], bs.size() - 1)] as SurfaceBiomeDef).field_mobs.is_empty():
+		if has[mini(surf_bmap[ci], bs.size() - 1)]:
 			out.append(ci)
 	return out
 

@@ -3,6 +3,7 @@ class_name EnemyDef
 extends Resource
 ## Враг. Цифры — на первом этаже; дальше они растут (см. difficulty в game_config).
 
+@export var enabled := true                      ## бродит в полях, если стоит в списке биома. Выкл — на полях его нет
 @export var id := "rat"                          ## id, на который ссылаются биомы и уровни
 @export var title := "Пещерная крыса"            ## имя врага
 ## как воюет:

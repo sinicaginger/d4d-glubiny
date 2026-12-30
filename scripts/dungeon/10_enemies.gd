@@ -391,7 +391,8 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	match kind:
 		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
 		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
-		"fire_el", "imp": bc = Color(1.0, 0.5, 0.15)
+		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
+		"stump": bc = Color(0.62, 0.45, 0.27)
 	e["base_color"] = bc
 	enemies.append(e)
 	if e.has("brain"):

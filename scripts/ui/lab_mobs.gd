@@ -113,6 +113,8 @@ static func _biome(w: Control, rows: Control, path: String) -> void:
 		for id: String in own:
 			if not had.has(id) and Game.enemy_defs.has(id):
 				had.append(id)
+				if not w.val(Game.enemy_defs[id].resource_path, "enabled"):
+					w._off_boxes([[Game.enemy_defs[id].resource_path, "enabled"]], "«%s» в списке, но на полях не ходит" % Game.enemy_defs[id].title)
 				flow.add_child(ui._button(String(Game.enemy_defs[id].title) + ": настройки →", func() -> void: ui.open_enemy(id)))
 		rows.add_child(flow)
 		rows.add_child(w._row(path, w._prop(path, "packs"), "Сколько стай (−1 — как обычно на таком расстоянии от старта)"))

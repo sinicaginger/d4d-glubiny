@@ -79,6 +79,10 @@ func _recipe_needs(r: RecipeDef) -> Dictionary:
 			out[id] = int(out.get(id, 0)) + maxi(1, roundi(float(n) * _craft().cost))
 	return out
 
+# мастерят ли это сейчас где-нибудь: вкладка включена, а поделка — главная или включены и остальные
+func _recipe_on(r: RecipeDef) -> bool:
+	return _craft_tab_on(r.where) and (r.where != 1 or _craft().craft_on or r.basic and _craft().menu_on)
+
 func _recipe_can(r: RecipeDef) -> bool:
 	if int(sv.get("gold", 0)) < r.gold:
 		return false
@@ -393,11 +397,13 @@ func _item_desc(it: Dictionary) -> String:
 				return super(it)
 			var uses: Array[String] = []
 			for r: RecipeDef in _recipes():
-				if _recipe_open(r) and _recipe_needs(r).has(md.id) and _craft_tab_on(r.where):
+				if _recipe_open(r) and _recipe_needs(r).has(md.id) and _recipe_on(r):
 					uses.append(r.title.to_lower())
 			var out := "%s ×%d. %s" % [_iname(it), int(it["count"]), md.description]
 			if not uses.is_empty():
 				out += "\nИдёт в дело: %s." % ", ".join(uses)
+			if md.id == FIRE_KIT:
+				out += "\nПоставить перед собой — [%s]. Там же и сложить обратно." % CFG.key_fire
 			if md.quests:
 				out += "\nЭто просят принести в заданиях."
 			return out
@@ -446,19 +452,24 @@ func _climate_heat_tick(dt: float) -> void:
 	if _food_is("cool"):
 		need_cool = maxf(was, need_cool)
 
+# нечем зажечь: что нужно и где это взять
+func _light_none(kind: String, cost: int) -> String:
+	var t := "Нет факелов" if kind == "torch" else "Для костра нужно факелов: %d" % cost
+	return t + (". Их делают в меню: Tab, вкладка «%s»" % _craft().menu_title if kind == "torch" else ". Или сделай костёр в меню: Tab, вкладка «%s»" % _craft().menu_title) if _craft().menu_on and CFG.menu_on else t
+
 # ───── ОКНО ─────
 
 func _craft_tab_on(where: int) -> bool:
 	var d := _craft()
-	return where < 3 and bool([d.cook_on, d.craft_on, d.smith_on][where])
+	return where < 3 and bool([d.cook_on, d.craft_on or d.menu_on, d.smith_on][where])
 
 func _fire_tabs() -> Array:
-	return [0, 1].filter(func(t: int) -> bool: return _craft_tab_on(t))
+	return [0, 1].filter(func(t: int) -> bool: return _craft_tab_on(t) and not (t == 1 and _craft().menu_on))   # поделки — в меню
 
 func _campfire_text() -> String:
 	if not sitting or _fire_tabs().is_empty():
 		return super()
-	return "[E] %s  ·  [%s] Встать" % [_craft().fire_text, CFG.key_sit]
+	return "[E] %s  ·  [%s] Встать" % [_craft().tab_cook if _craft().menu_on else _craft().fire_text, CFG.key_sit]
 
 func _campfire_rest() -> void:
 	if not sitting or _fire_tabs().is_empty():
@@ -472,7 +483,11 @@ func _forge_rows(rows: Array) -> void:
 		rows.append({"text": "Выковать новое из твоей руды", "button": "Показать", "enabled": true})
 		_tavern_actions.append(["forge", {}])
 
-var _craft_view := false   # открыто вкладкой меню: рецепты только посмотреть
+var _craft_view := false   # открыто вкладкой меню
+
+# в меню мастерят только поделки и только с галочкой menu_on; еда и ковка там — посмотреть
+func _craft_look() -> bool:
+	return _craft_view and not (_craft_tab == 1 and _craft().menu_on)
 
 func _craft_open(forge: bool, view := false) -> void:
 	if craft_ui == null:
@@ -490,9 +505,11 @@ func _craft_open(forge: bool, view := false) -> void:
 	var tabs := _craft_tabs()
 	if not tabs.has(_craft_tab):
 		_craft_tab = tabs[0]
-	if _craft().guess and not view:
+	if _craft().menu_on and view and not craft_ui.visible and tabs.has(1):
+		_craft_tab = 1   # меню открывается там, где можно мастерить
+	if _craft().guess and (not view or _craft().menu_on):
 		for r: RecipeDef in _recipes():
-			if not _recipe_open(r) and r.where in tabs and _recipe_can(r):
+			if not _recipe_open(r) and r.where in tabs and (not view or r.where == 1) and _recipe_on(r) and _recipe_can(r):
 				_recipe_learn(_recipe_id(r))
 	_set_scr("craft")
 	_craft_note("")
@@ -521,15 +538,15 @@ func _craft_show(keep: bool) -> void:
 	if _craft_tab == 0 and _camp().brew_on:
 		_craft_rows.append(BREW_ID)
 		rows.append(_brew_row())
-	var list := _recipes(_craft_tab)
+	var list := _recipes(_craft_tab).filter(_recipe_on)
 	for pass_i in 2:   # закрытые — в конце
 		for r: RecipeDef in list:
 			if _recipe_open(r) == (pass_i == 0):
 				_craft_rows.append(_recipe_id(r))
 				rows.append(_craft_row(r))
-	craft_ui.look_only(_craft_view)
+	craft_ui.look_only(_craft_look(), _craft_view)
 	craft_ui.show_rows(tabs.map(func(t: int) -> String: return [d.tab_cook, d.tab_craft, d.tab_smith][t]), tabs.find(_craft_tab), rows,
-		"Готовят и мастерят у костра, куют у кузнеца" if _craft_view else "Золото %d  ·  факелов %d" % [int(sv.get("gold", 0)), torches], keep)
+		("Готовят у костра, куют у кузнеца" if _craft().menu_on else "Готовят и мастерят у костра, куют у кузнеца") if _craft_look() else "Золото %d  ·  факелов %d  ·  костров %d" % [int(sv.get("gold", 0)), torches, _mat_count(FIRE_KIT)], keep)
 
 func _need_row(id: String, n: int) -> Dictionary:
 	var it := _mat_item(id)
@@ -547,6 +564,8 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 			row["effect"] = _food_text(r)
 		5:
 			row["effect"] = "Сейчас факелов: %d. Два факела — это костёр" % torches if _wdef().campfire_cost == 2 else "Сейчас факелов: %d" % torches
+		10 when r.item == FIRE_KIT:
+			row["effect"] = "Сейчас костров: %d. Поставить перед собой — [%s]" % [_mat_count(FIRE_KIT), CFG.key_fire]
 		7:
 			var w := _weapon()
 			var wd := _weapon_by_file(r.item)
@@ -599,7 +618,7 @@ func _brew_row() -> Dictionary:
 		"needs": [{"icon": null, "name": "Что найдётся в сумке", "have": have, "need": cd.brew_need, "where": ", ".join(names)}], "do": "Заварить"}
 
 func _craft_make(i: int, now: bool) -> void:
-	if i < 0 or i >= _craft_rows.size():
+	if _craft_look() or i < 0 or i >= _craft_rows.size():
 		return
 	var id := String(_craft_rows[i])
 	if id == BREW_ID:
