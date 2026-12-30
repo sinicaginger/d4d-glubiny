@@ -281,6 +281,7 @@ var biomes_on := PackedStringArray()   # какие биомы были отме
 ## Решается, когда мир создаётся
 @export var biomes_far := true
 var skyway_now := true     # бывает ли в этом мире хайвей на столбах (config/skyway.tres): из сохранения и wild_land
+var realms_now := false    # поделён ли этот мир на зоны (config/realms.tres): из сохранения
 var mill_now := false      # стоит ли в этом мире мельница у старта (config/mill.tres): из сохранения
 var crater_now := false    # что записано в этом мире: из сохранения, ставит Game.apply_world_opts
 var biome_start := {}      # id биома → не ближе к деревне, м (from_start биома, когда мир создавали): из сохранения, ставит Game.apply_world_opts

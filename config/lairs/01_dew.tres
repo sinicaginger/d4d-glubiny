@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лунная роса"
+often = 1.2
+to_level = 6
+mobs = Array[String](["slime", "beetle", "slime"])
+groups = Vector2i(2, 3)
+group_size = Vector2i(1, 2)
+boss = "slime"
+boss_title = "Лумелла, Хозяйка Росы"
+boss_scale = 2.8
+boss_hp = 6.0
+boss_dmg = 1.2
