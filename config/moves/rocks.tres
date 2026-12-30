@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Камнепад"
+about = "Сверху падают четыре камня подряд"
+mobs = Array[String]([])
+hosts = Array[String](["golem", "ogre", "sand_guard"])
+shape = 1
+size = 1.6
+count = 4
+gap = 0.4
+spread = 0.8
+range_m = Vector2(3.0, 16.0)
+warn = 1.0
+damage = 1.0
+push = 5.0
+color = Color(0.95, 0.7, 0.45, 1)
+look = 1
+cooldown = 11.0

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Корни из земли"
+about = "Пенёк пускает корни полосой вперёд, они держат ноги"
+mobs = Array[String](["stump"])
+hosts = Array[String](["shroom"])
+shape = 2
+size = 7.0
+width = 1.5
+range_m = Vector2(0.0, 7.0)
+warn = 1.0
+damage = 1.1
+effect = 3
+push = 3.0
+color = Color(0.75, 0.55, 0.25, 1)
+look = 5
+cooldown = 9.0

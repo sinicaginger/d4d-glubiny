@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Прыжок с дубиной"
+about = "Огр прыгает издалека с дубиной, волну можно перепрыгнуть"
+mobs = Array[String](["ogre"])
+hosts = Array[String]([])
+shape = 1
+size = 2.8
+range_m = Vector2(0.0, 10.0)
+warn = 1.2
+damage = 1.5
+push = 11.0
+how = 1
+jump_over = true
+color = Color(1.0, 0.5, 0.3, 1)
+cooldown = 11.0
+rest = 1.5

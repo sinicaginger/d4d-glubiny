@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponStyleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_style_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кинжал и кулаки"
+a_look = 1
+a_time = 0.75
+a_damage = 0.8
+b_look = 0
+b_time = 0.7
+b_damage = 0.8
+c_look = 1
+c_time = 0.8
+c_damage = 0.95
+c_push = 0.4
+charge = 2
+charge_reach = 2.8
+charge_damage = 1.1
+charge_push = 1.5
+charge_stun = 0.8
+charge_color = Color(1.0, 0.6, 0.75, 1)

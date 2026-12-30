@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сосульки сверху"
+about = "Сосульки падают сверху четыре раза"
+mobs = Array[String](["icewarden", "winterking"])
+hosts = Array[String](["frosthorn", "icebell", "glassling"])
+shape = 1
+size = 1.4
+count = 4
+gap = 0.35
+spread = 1.6
+range_m = Vector2(3.0, 16.0)
+warn = 1.0
+damage = 0.9
+effect = 3
+push = 2.0
+color = Color(0.65, 0.92, 1.0, 1)
+look = 4
+cooldown = 11.0
