@@ -24,7 +24,7 @@ extends Resource
 @export_range(2.0, 5.9, 0.05) var wave_dawn := 5.2           ## и под утро, когда всё возвращается
 @export_range(0.0, 8.0, 0.1) var wave_hush := 2.2            ## сколько перед волной тишины, секунд
 @export_range(2.0, 40.0, 0.5) var wave_secs := 10.0          ## сколько волна идёт до героя, секунд
-@export_range(40.0, 600.0, 10.0) var wave_far := 300.0       ## откуда она приходит, м
+@export_range(40.0, 600.0, 10.0) var wave_far := 220.0       ## откуда она приходит, м
 @export_range(0.0, 1.0, 0.05) var wave_cubes := 0.7          ## сколько кубиков (0 — только сама волна)
 @export_range(0.3, 3.0, 0.05) var wave_size := 1.0           ## их размер
 @export_range(1.0, 15.0, 0.5) var wave_life := 6.0           ## сколько секунд летят, пока не погаснут

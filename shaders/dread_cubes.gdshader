@@ -47,7 +47,7 @@ void vertex() {
 	bool on = true;
 	if (crown) {
 		p = INSTANCE_CUSTOM.xz + centre;
-		s = 0.3;
+		s = 0.24;
 		r1 = INSTANCE_CUSTOM.w;
 		r2 = hash(vec2(float(INSTANCE_ID), 7.7));
 	} else {
@@ -55,12 +55,12 @@ void vertex() {
 		int i = INSTANCE_ID;
 		int n = 96;
 		float cell = 0.55;
-		s = 0.17;
+		s = 0.13;
 		float skip = 0.0;
 		if (i >= 13312) {
 			i -= 13312; n = 48; cell = 8.0; s = 1.25; skip = 64.0;
 		} else if (i >= 9216) {
-			i -= 9216; n = 64; cell = 2.0; s = 0.48; skip = 26.4;
+			i -= 9216; n = 64; cell = 2.0; s = 0.38; skip = 26.4;
 		}
 		vec2 id = floor(eye.xz / cell) + vec2(float(i % n), float(i / n)) - float(n / 2);
 		r1 = hash(id + cell * 13.0);
@@ -110,8 +110,9 @@ void vertex() {
 			vec4 bb = textureLod(biome_b, p / map_m, 0.0);
 			float rut;
 			float road = road_bare(p, road_kind(p), 0.0, 0.0, rut);
-			c = mix(meadow(p, bm.rgb) * (0.85 + 0.9 * r2), bb.rgb * (0.7 + 0.5 * r2), max(1.0 - smoothstep(rock_cos - 0.02, rock_cos + 0.08, gn.y), road));
+			c = mix(meadow(p, bm.rgb) * (0.7 + 0.7 * r2), bb.rgb * (0.7 + 0.5 * r2), max(1.0 - smoothstep(rock_cos - 0.02, rock_cos + 0.08, gn.y), road));
 			float petal = step(1.0 - bb.a * 0.3, fract(r2 * 17.3)) * step(road, 0.3);
+			c = mix(c, vec3(0.16, 0.1, 0.06) * (0.7 + r1), step(r3, 0.16));   // комочки земли
 			c = mix(c, r3 > 0.5 ? flower_1 : flower_2, petal);
 			big *= step(textureLod(no_grass, (p + 0.25) / road_px.x, 0.0).r, 0.02) * step(sand_y - 3.0, at.y);
 		}
@@ -122,23 +123,26 @@ void vertex() {
 		at.xz += vec2(sin(now * 31.0 + r1 * 40.0), cos(now * 27.0 + r2 * 40.0)) * 0.025 * step(u, 0.0);
 		vec3 ax = normalize(vec3(r1 - 0.5, r2 - 0.5, r3 - 0.5) + vec3(0.001, 0.0, 0.0));
 		float w = u * (4.0 + 7.0 * r2);
-		vec3 q = corner * s * size * (0.55 + 0.9 * r1) * big;
+		vec3 q = corner * s * size * (0.55 + 0.9 * r1) * big * smoothstep(1.2, 4.0, distance(at, eye));   // у самой камеры не заслоняют
 		q = q * cos(w) + cross(ax, q) * sin(w) + ax * dot(ax, q) * (1.0 - cos(w));
 		VERTEX = (VIEW_MATRIX * vec4(at + q, 1.0)).xyz;
 		tone = c;
 		if (dir > 0.0) {
 			// свой цвет держится, пока внизу уже ночь; перед концом тлеет и гаснет
-			shine = mix(c * 1.6, dread_glow.rgb * 0.9, smoothstep(0.45, 0.85, u)) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.75, 1.0, u)) * glow * light;
+			shine = mix(mix(vec3(dot(c, vec3(0.33))), c, 0.85) * 0.75, dread_glow.rgb * 0.9, smoothstep(0.45, 0.85, u)) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.75, 1.0, u)) * glow * light;
 		} else {
-			shine = mix(c, dawn_color, smoothstep(0.0, 0.25, u)) * glow * light;
+			shine = mix(c * 0.6, dawn_color * 0.85, smoothstep(0.0, 0.25, u)) * glow * light;
 		}
 	}
 }
 
 void fragment() {
-	NORMAL = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+	vec3 n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
+	NORMAL = n;
 	ALBEDO = tone;
-	EMISSION = shine;
+	// грани светятся по-разному, иначе кубик кажется плоским
+	vec3 wn = abs((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	EMISSION = shine * (0.45 + 0.6 * wn.y + 0.2 * wn.x);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

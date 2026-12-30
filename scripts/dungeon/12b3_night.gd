@@ -535,7 +535,7 @@ func _fx_list() -> Array:
 	for alpha: bool in [false, true]:
 		for lit: bool in [true, false]:
 			out.append([_mob_mat(lit, alpha), null])
-	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "dread_cubes", "night_beast"]:
+	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast"]:
 		out.append(["res://shaders/%s.gdshader" % f, null])
 	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark"]:
 		out.append(["res://shaders/%s.gdshader" % f, quad])

@@ -163,7 +163,11 @@ func _wv_ready() -> void:
 		m.set_shader_parameter("glow", d.wave_glow)
 		m.set_shader_parameter("dawn_color", d.wave_edge_dawn)
 
-func _wv_make(nm: String, count: int, crown: bool) -> MultiMeshInstance3D:
+# шейдер кубиков готовится на экране загрузки, с той же сеткой
+func _fx_list() -> Array:
+	return super() + [["res://shaders/dread_cubes.gdshader", _wv_box()]]
+
+func _wv_box() -> ArrayMesh:
 	# восемь углов: грани шейдер различает сам
 	var vv := PackedVector3Array()
 	for i in 8:
@@ -174,11 +178,14 @@ func _wv_make(nm: String, count: int, crown: bool) -> MultiMeshInstance3D:
 	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 3, 0, 3, 2, 5, 4, 6, 5, 6, 7, 4, 0, 2, 4, 2, 6, 1, 5, 7, 1, 7, 3, 2, 3, 7, 2, 7, 6, 4, 5, 1, 4, 1, 0])
 	var box := ArrayMesh.new()
 	box.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return box
+
+func _wv_make(nm: String, count: int, crown: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = crown
 	mm.use_custom_data = crown
-	mm.mesh = box
+	mm.mesh = _wv_box()
 	mm.instance_count = count
 	var n := MultiMeshInstance3D.new()
 	n.name = nm
