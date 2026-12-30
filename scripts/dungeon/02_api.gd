@@ -585,6 +585,15 @@ func _field_boss_down(_e: Dictionary) -> void:
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
 
+func _dread_on() -> bool:
+	return false  # → 12z_dread.gd
+
+func _night_dread() -> float:
+	return 0.0  # → 12b_world.gd
+
+func _dread_sky(v: Dictionary) -> Dictionary:
+	return v  # → 12z_dread.gd
+
 func _shards_need() -> int:
 	return 0  # → 12b_world.gd
 

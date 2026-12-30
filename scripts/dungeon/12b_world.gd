@@ -2123,6 +2123,16 @@ func _is_night() -> bool:
 	var dc := _cycle()
 	return day_time < dc.dawn or day_time > dc.dusk
 
+# насколько ночь уже страшная: 0 — день, с заката (dusk) растёт, полная с night_start до dawn_start, к рассвету (dawn) снова 0
+func _night_dread() -> float:
+	var dc := _cycle()
+	var t := day_time
+	if t > dc.dusk:
+		return clampf((t - dc.dusk) / maxf(0.001, dc.night_start - dc.dusk), 0.0, 1.0)
+	if t < dc.dawn:
+		return clampf((dc.dawn - t) / maxf(0.001, dc.dawn - dc.dawn_start), 0.0, 1.0)
+	return 0.0
+
 # фаза в виде словаря значений; use_scene — из surface_env и солнца сцены
 func _phase_vals(ph: DayPhaseDef) -> Dictionary:
 	var out := _phase_vals0(ph)
@@ -2359,7 +2369,7 @@ func _day_tick(delta: float) -> void:
 		_dn_written.clear()
 	var flow := 1.0 if _atmo.is_empty() else minf(1.0, delta * 0.6)
 	_sky_flow(flow)
-	var v := _day_vals()
+	var v := _dread_sky(_day_vals())   # страшная ночь (12z_dread.gd): красит небо, туман и свет поверх обычных
 	var tgt := _atmo_target()
 	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, flow)
 	var a := _atmo
