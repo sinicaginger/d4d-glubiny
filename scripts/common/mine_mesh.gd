@@ -1,6 +1,6 @@
 class_name MineMesh
 extends RefCounted
-## Угольная шахта из кубиков: холм с входом, рельсы, вагонетка, куски угля. Начало координат — порог входа, вход смотрит в +z.
+## Угольная шахта из кубиков: холм с входом, рельсы, вагонетка, кучи угля. Начало координат — порог входа, вход смотрит в +z.
 ## Ставит её scripts/dungeon/12z_coal_mine.gd, настройки — config/coal_mine.tres (CoalMineDef).
 
 const VOX := 0.2
@@ -12,10 +12,10 @@ const LUMPS := [
 	[Vector3(0, 0.6, -3.4), Vector3(4.4, 4.6, 3.9)], [Vector3(-3.3, 0.2, -2.6), Vector3(2.7, 2.7, 2.6)],
 	[Vector3(3.2, 0.2, -3.2), Vector3(2.7, 3.5, 2.7)], [Vector3(1.3, 0.5, -5.6), Vector3(3.4, 3.2, 2.6)],
 ]
-enum { NO, ROCK, SEAM, GLINT, BEAM, DARK, IRON, DIRT }
+enum { NO, ROCK, SEAM, MOSS, BEAM, DARK, IRON, DIRT }
 
-static func colors(d: CoalMineDef) -> Array:
-	return [Color.BLACK, d.stone, d.coal, d.coal.lightened(0.16), d.wood, d.wood.darkened(0.3), Color(0.33, 0.33, 0.36), d.stone.darkened(0.45).lerp(d.coal, 0.4)]
+static func colors(d: CoalMineDef, grass: Color) -> Array:
+	return [Color.BLACK, d.stone, d.coal, grass, d.wood, d.wood.darkened(0.3), Color(0.33, 0.33, 0.36), d.stone.darkened(0.45).lerp(d.coal, 0.4)]
 
 ## холм с входом и крепью
 static func hill(k: int) -> VoxGrid:
@@ -50,8 +50,10 @@ static func hill(k: int) -> VoxGrid:
 					continue
 				var v: int = ROCK
 				var band := y + p.x * 0.22 * flip + no.get_noise_3d(p.x, y, p.z) * 0.9
-				if fposmod(band, 2.3) < 0.3 and no.get_noise_3d(p.x * 1.6 + 90.0, y * 1.6, p.z * 1.6) > 0.08:   # прожилки обрывками, не сплошными полосами
+				if fposmod(band, 1.7) < 0.42:
 					v = SEAM
+				if y > top - VOX * 1.5 and y > 1.2 and no.get_noise_2d(p.x * 2.0 + 40.0, p.z * 2.0) > -0.12:
+					v = MOSS
 				if hole and y <= 0.0:
 					v = DIRT
 				vg.vset(ix, iy, iz, v)
@@ -108,29 +110,14 @@ static func cart() -> VoxGrid:
 	for i in 6:   # кузов расширяется кверху
 		var e := 0.1 * (i / 2)
 		_line(vg, Vector3(-0.6 - e, 0.4 + i * 0.1, -0.7 - e), Vector3(0.6 + e, 0.5 + i * 0.1, 0.7 + e), IRON if i in [0, 5] else BEAM)
-	_line(vg, Vector3(-0.7, 0.8, -0.8), Vector3(0.7, 0.95, 0.8), SEAM)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in 16:   # уголь горкой из отдельных кусков
-		var at := Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.6, 0.6))
-		at.y = 1.2 - at.length() * 0.35
-		vg.blob(at, Vector3(rng.randf_range(0.14, 0.24), rng.randf_range(0.13, 0.2), rng.randf_range(0.14, 0.24)), GLINT if i % 3 == 0 else SEAM)
+	vg.blob(Vector3(0, 0.95, 0), Vector3(0.7, 0.36, 0.8), SEAM)
 	return vg
 
-## кусок угля, лежит на земле: угловатый, со сколами
-static func lump(k: int) -> VoxGrid:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31 + k
+## куча угля
+static func heap(k: int) -> VoxGrid:
 	var vg := VoxGrid.new()
-	vg.setup(0.5, 0.6, 0.2, 0.07)
-	var r := Vector3(rng.randf_range(0.22, 0.3), rng.randf_range(0.17, 0.24), rng.randf_range(0.19, 0.27))
-	var cuts: Array[Plane] = []
-	for i in 7:
-		cuts.append(Plane(Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 1), rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.68, 0.85)))
-	for iy in vg.h:
-		for iz in vg.w:
-			for ix in vg.w:
-				var q := (vg.pos(ix, iy, iz) - Vector3(0, r.y * 0.6, 0)) / r
-				if q.length() < 1.0 and cuts.all(func(c: Plane) -> bool: return c.distance_to(q) < 0.0):
-					vg.vset(ix, iy, iz, GLINT if cuts[0].distance_to(q) > -0.3 or rng.randf() < 0.06 else SEAM)
+	var r := 1.1 + 0.25 * k
+	vg.setup(r + 0.6, r, 0.8, 0.14)
+	vg.blob(Vector3.ZERO, Vector3(r, r * 0.62, r * 0.85), SEAM)
+	vg.blob(Vector3(r * 0.5, 0, r * 0.3), Vector3(r, r, r) * 0.45, SEAM)
 	return vg
