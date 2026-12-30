@@ -11,7 +11,11 @@ const FILES := ["", "1_legkoe.tres", "2_anime.tres", "3_kak_druzya.tres"]
 # что берётся из файла фигуры; остальное (цвета, причёска, одежда) — у самого героя
 const FIELDS := ["voxel", "shade", "head_size", "torso_width", "torso_depth", "hips_width", "arm_thick", "leg_thick", "hand_size", "foot_size",
 	"leg_length", "arm_length", "torso_length", "neck_length", "shoulder_width", "hip_width",
-	"waist", "neck_thick", "shoulder_slope", "eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush", "hair_thick"]
+	"waist", "neck_thick", "shoulder_slope", "hair_thick"]
+# у аниме-фигур не действуют: лицо рисуется картинкой из config/hero_faces
+const OLD_FACE := ["eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush"]
+const FACE_DIR := "res://config/hero_faces/"
+const FACES := ["1_genshin.tres", "2_zelda.tres", "3_druzya.tres", "4_prostoe.tres", "5_seryoznoe.tres", "6_vesyoloe.tres"]
 
 # краски HeroVox и добавочные: светлее и темнее тех же цветов
 enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH, PACK, ROLL,
@@ -49,6 +53,9 @@ static func key(d: HeroLookDef, mat: Material) -> int:
 	var a := [mat.get_instance_id() if mat != null else 0]
 	for k in _props:
 		a.append(d.get(k))
+	var f := _face_def(d)
+	if f != null:   # рисунок поправили — голову собрать заново
+		a.append_array([f.picture, f.lift])
 	return hash(a)
 
 ## сетки всех костей этой внешности (d — уже после resolve)
@@ -69,6 +76,8 @@ static func _make(sk: Skeleton3D, d: HeroLookDef, mat: Material) -> Dictionary:
 		var g := part(sk, bn, d)
 		if g != null and not g.fill.is_empty():
 			out[bn] = g.mesh(cols, mat, d.shade, false, false, true)
+			if bn == "head":
+				_face(out[bn], g, d, cols, mat)
 	return out
 
 static func _keep(h: int, m: Dictionary) -> void:
@@ -173,10 +182,6 @@ static func lock(g: VoxGrid, a: Vector3, m: Vector3, b: Vector3, r: float, flat 
 				if g.vget(c.x, c.y, c.z) == HAIR:
 					g.vset(c.x, c.y, c.z, HAIR_D)
 
-# кубик лица: первый спереди в столбце col на высоте y (рисуется до волос, поэтому пряди потом лягут поверх)
-static func _paint(g: VoxGrid, col: int, y: float, v: int) -> void:
-	_front(g, col, y, v)
-
 # ───── части ─────
 
 static func part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGrid:
@@ -242,10 +247,11 @@ static func part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGr
 			var l := absf(_y(sk, bn) - _y(sk, "shin" + side))
 			var g := _grid(d, d.leg_thick + 0.05, 0.12, l + 0.08)
 			var r := d.leg_thick * 0.5
-# бедро полное сверху и снаружи, к колену уже и чуть внутрь; колено выступает вперёд
+			var cloth := SKIN if d.skirt else PANTS   # под юбкой голые ноги и гольфы, а не штаны
+			# бедро полное сверху и снаружи, к колену уже и чуть внутрь; колено выступает вперёд
 			var o := r * 0.12 * sx
-			lathe(g, 0.0, [[0.05, r * 0.6, r * 0.85, 0.0, PANTS, 0.0], [-0.01, r * 0.9, r * 1.05, 0.0, PANTS, 0.0], [-l * 0.2, r * 1.04, r * 1.2, r * 0.06, PANTS, o], [-l * 0.62, r * 0.84, r * 0.98, r * 0.1, PANTS, o * 0.3], [-l * 0.88, r * 0.66, r * 0.8, r * 0.12, PANTS, -o * 0.4], [-l - 0.02, r * 0.68, r * 0.84, r * 0.14, PANTS, -o * 0.4]], 2.3)
-			for q: Array in [[0.24, 1.0, 0.1], [0.9, -1.0, -0.12]]:   # складки у бедра и над коленом
+			lathe(g, 0.0, [[0.05, r * 0.6, r * 0.85, 0.0, cloth, 0.0], [-0.01, r * 0.9, r * 1.05, 0.0, cloth, 0.0], [-l * 0.2, r * 1.04, r * 1.2, r * 0.06, cloth, o], [-l * 0.62, r * 0.84, r * 0.98, r * 0.1, cloth, o * 0.3], [-l * 0.88, r * 0.66, r * 0.8, r * 0.12, cloth, -o * 0.4], [-l - 0.02, r * 0.68, r * 0.84, r * 0.14, cloth, -o * 0.4]], 2.3)
+			for q: Array in ([] if d.skirt else [[0.24, 1.0, 0.1], [0.9, -1.0, -0.12]]):   # складки у бедра и над коленом
 				_crease(g, -l * float(q[0]), float(q[1]) * sx, float(q[2]), PANTS, PANTS_D)
 			return g
 		"shin":
@@ -290,15 +296,15 @@ static func _front(g: VoxGrid, col: int, y: float, v: int) -> void:
 static func _hips(d: HeroLookDef, v: float, what: int, waist: float) -> VoxGrid:
 	var w := d.hips_width * 0.5
 	var z := d.torso_depth * 0.5
-	var low := maxf(d.skirt_length if d.skirt else 0.12, d.cape_length if d.cape and what & 2 else 0.0)
+	var low := maxf(maxf(d.skirt_length, 0.24) if d.skirt else 0.12, d.cape_length if d.cape and what & 2 else 0.0)
 	var g := _grid(d, maxf(w * 1.9, z * 2.0 + 0.12), 0.2, low + 0.12)
 	if what & 1:
 		lathe(g, 0.0, [[-0.1, w * 0.84, z * 0.86, 0.0, PANTS], [-0.04, w * 0.98, z * 0.98, 0.0, PANTS], [0.03, w * 0.9, z * 0.9, 0.0, PANTS], [waist, w * 0.62, z * 0.7, 0.0, PANTS]], 2.6)
 		if d.skirt:
-			_flare(g, d, v, waist - v * 1.1, waist - maxf(d.skirt_length, 0.05), 1.75, TRIM, TRIM_D, true)
+			_flare(g, d, v, waist - v * 1.1, waist - maxf(d.skirt_length, 0.24), 1.42, TRIM, TRIM_D, true)
 		else:
 			# низ рубахи поверх штанов: чуть расклёшен, по краю темнее
-			_flare(g, d, v, waist - v * 1.1 if d.belt else waist, -0.08, 1.2, SHIRT, SHIRT_D, false)
+			_flare(g, d, v, waist - v * 1.1 if d.belt else waist, -0.06, 1.04, SHIRT, SHIRT_D, false)
 	if d.cape and what & 2:
 		# плащ: от спины вниз и наружу, складками; изнутри темнее
 		var top := 0.1
@@ -458,54 +464,76 @@ static func _head(d: HeroLookDef, v: float, what: int) -> VoxGrid:
 		for r: Array in JAW:
 			rows.append([hs.y * float(r[0]), w * float(r[1]), z * float(r[2]), z * (0.1 * (1.0 - minf(1.0, float(r[0]) * 2.0))), SKIN])
 		lathe(g, 0.0, rows, 2.7)
+		# лицо плоское, без ступенек посередине: иначе выступ с обводкой смотрится как квадратный нос
+		var flat := g.cell(Vector3(0, 0, z * 0.84)).z
+		var left := PackedInt32Array()
+		for q in g.fill:
+			if (q / g.w) % g.w > flat:
+				g.g[q] = 0
+			else:
+				left.append(q)
+		g.fill = left
 		for sx: float in [-1.0, 1.0]:   # уши
 			g.blob(Vector3(sx * w, hs.y * 0.4, -z * 0.05), Vector3(v * 1.1, hs.y * 0.085, v * 1.4), SKIN)
-		_face(g, d, v)
 	if what & 2:
 		_hair(g, d, v, t)
 	return g
 
-# глаза как у друзей: высокие, тёмные сверху, цвет снизу, два блика; ресница шире глаза, бровь, румянец
-static func _face(g: VoxGrid, d: HeroLookDef, v: float) -> void:
-	if d.eyes.is_equal_approx(d.skin):   # безликий (толпа в прологе)
+static func _face_def(d: HeroLookDef) -> HeroFaceDef:
+	var path: String = FACE_DIR + FACES[clampi(d.face, 0, FACES.size() - 1)]
+	return load(path) as HeroFaceDef if ResourceLoader.exists(path) else null
+
+# рисунок лица: пиксели вдвое мельче кубика лежат на передних гранях. Где лоб закрыт прядью, там пикселя нет
+static func _face(m: ArrayMesh, g: VoxGrid, d: HeroLookDef, cols: Array, mat: Material) -> void:
+	if m == null or d.eyes.is_equal_approx(d.skin):   # безликий (толпа в прологе)
 		return
-	var hs := d.head_size
-	var ew := maxi(1, d.eye_w)
-	var eh := maxi(2, d.eye_h)
-	var c0 := maxi(1, roundi(d.eye_gap / v))         # от середины до внутреннего края, кубиков
-	var y0 := (floorf(hs.y * (0.12 + 0.6 * d.eye_height) / v) - floorf(float(eh) * 0.5) + 0.5) * v
-	for sx: int in [-1, 1]:
-		for i in ew:
-			var c := c0 + i if sx > 0 else -c0 - i - 1
-			for j in eh:
-				var k := float(j) / float(maxi(1, eh - 1))
-				var col := LASH if k > (0.7 if ew > 2 else 0.4) or (ew > 2 and i == ew / 2 and k > 0.3) else EYES
-				if k < 0.3 and col == EYES:
-					col = IRIS_L
-				_paint(g, c, y0 + float(j) * v, col)
-			if ew > 1 or eh > 3:
-				_paint(g, c, y0 + float(eh) * v, LASH)
-		# блики: оба глаза светятся с одной стороны, как будто свет один
-		var hi := (c0 if sx > 0 else -c0 - ew) + (ew - 1 if ew > 1 else 0)
-		_paint(g, hi, y0 + float(eh - 2) * v, WHITE)
-		if eh > 4:
-			_paint(g, hi, y0 + float(eh - 3) * v, WHITE)
-		if ew > 2:
-			_paint(g, hi - ew + 1, y0 + v, WHITE)
-		var o := c0 + ew
-		if ew > 1:   # хвостик ресницы наружу
-			_paint(g, o if sx > 0 else -o - 1, y0 + float(eh - (0 if ew > 2 else 1)) * v, LASH)
-		if d.eye_white and ew > 1:
-			for j in range(1, eh - 1):
-				_paint(g, o if sx > 0 else -o - 1, y0 + float(j) * v, WHITE)
-		if d.blush:
-			for i in 2:
-				var c := c0 + ew - 1 + i
-				_paint(g, c if sx > 0 else -c - 1, y0 - v * (1.0 if v > 0.03 else 2.0), BLUSH)
-	if d.mouth:
-		var mw := maxi(1, d.mouth_w / 2)
-		for c in range(-mw, mw):
-			_paint(g, c, (floorf(hs.y * 0.13 / v) + 0.5) * v, MOUTH)
+	var f := _face_def(d)
+	if f == null:
+		return
+	var rows := f.picture.strip_edges().split("\n")
+	var px := g.s * 0.5
+	var low := int(d.head_size.y * 0.1 / g.s) * 2 + f.lift   # сколько пикселей от подбородка до нижней строки
+	var skin: Color = cols[SKIN]
+	var pal := {"k": cols[LASH], "e": (cols[EYES] as Color).darkened(0.45), "E": cols[EYES], "i": cols[IRIS_L], "w": Color(0.97, 0.96, 0.95), "h": Color.WHITE,
+		"b": (cols[HAIR] as Color).darkened(0.35), "n": skin.lerp(cols[SKIN_D], 0.8), "m": (cols[SKIN_D] as Color).darkened(0.35), "r": Color(0.86, 0.42, 0.42), "p": skin.lerp(Color(0.95, 0.45, 0.45), 0.35)}
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var idx := PackedInt32Array()
+	for j in rows.size():
+		var y := float(low + rows.size() - 1 - j) * px
+		for i in rows[j].length():
+			var ch := rows[j][i]
+			if not pal.has(ch):
+				continue
+			for sx: float in [-1.0, 1.0]:
+				var x := (float(i) + 0.5) * px * sx
+				var q := g.cell(Vector3(x, y + px * 0.5, 0))
+				for iz in range(g.w - 1, -1, -1):
+					var on := g.vget(q.x, q.y, iz)
+					if on == 0:
+						continue
+					if on == SKIN:
+						var z := g.pos(0, 0, iz).z + g.s * 0.5 + 0.0012
+						var b := v.size()
+						for e: Vector2 in [Vector2(-0.5, 0), Vector2(-0.5, 1), Vector2(0.5, 1), Vector2(0.5, 0)]:
+							v.append(Vector3(x + e.x * px, y + e.y * px, z))
+							c.append(pal[ch])
+						idx.append_array([b, b + 1, b + 2, b, b + 2, b + 3])
+					break
+	if v.is_empty():
+		return
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.BACK)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = idx
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if mat != null:
+		m.surface_set_material(m.get_surface_count() - 1, mat)
 
 # ───── причёска ─────
 
@@ -540,13 +568,13 @@ static func _hair(g: VoxGrid, d: HeroLookDef, v: float, t: float) -> void:
 	var ft := z + t * 0.55       # перед лбом
 	var top := H + t * 0.4
 	if d.bangs:
-		# чёлка: пряди от макушки, концы между глаз и над ними, у висков длиннее
-		for q: Array in [[-0.86, 0.46, 0.25], [-0.46, 0.66, 0.27], [-0.05, 0.52, 0.24], [0.36, 0.68, 0.27], [0.8, 0.5, 0.25]]:
+		# чёлка: пряди от макушки, концы над глазами, у висков длиннее
+		for q: Array in [[-0.9, 0.52, 0.24], [-0.46, 0.72, 0.27], [-0.05, 0.64, 0.22], [0.36, 0.74, 0.27], [0.86, 0.54, 0.24]]:
 			var x := w * float(q[0])
 			lock(g, Vector3(x * 0.55, top - t * 0.5, z * 0.55), Vector3(x * 1.02, H * 0.9, ft + t * 0.8), Vector3(x * 1.02 + w * 0.12, H * float(q[1]), ft + t * 0.35 - absf(x) * 0.22), w * float(q[2]), 0.7)
 	else:
 		# пробор: открытый лоб, волосы уходят в обе стороны
-		for q: Array in [[-0.35, -1.12, 0.5], [-0.35, -0.68, 0.66], [-0.3, 0.3, 0.7], [-0.25, 0.74, 0.58], [-0.2, 1.12, 0.46]]:
+		for q: Array in [[-0.35, -1.12, 0.5], [-0.35, -0.68, 0.66], [-0.3, 0.3, 0.7], [-0.25, 0.74, 0.64], [-0.2, 1.12, 0.46]]:
 			lock(g, Vector3(w * float(q[0]), top, z * 0.5), Vector3(w * lerpf(float(q[0]), float(q[1]), 0.62), H * 1.04, ft + t * 0.9), Vector3(w * float(q[1]), H * float(q[2]), ft + t * 0.3 - absf(float(q[1])) * z * 0.3), w * 0.27, 0.75)
 	# пряди вдоль щёк
 	var cheek := H * (0.26 if crop else 0.02)

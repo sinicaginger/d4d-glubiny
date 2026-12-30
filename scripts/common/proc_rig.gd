@@ -624,7 +624,7 @@ func _pose() -> void:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0
 		var ag := _gp(arm)
-		var out := (run_arm_out if _running else arm_out + 0.07 * _easy) * signf(skel.get_bone_global_rest(arm).origin.x)
+		var out := (run_arm_out if _running else arm_out + 0.03 * _easy) * signf(skel.get_bone_global_rest(arm).origin.x)
 		ag.basis = Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, ang) * ag.basis
 		_set_g(arm, ag)
 		var fa: int = _b["forearm_" + side]
