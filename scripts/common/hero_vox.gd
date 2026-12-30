@@ -102,6 +102,10 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		return
 	model.set_meta("look", d)
 	d = HeroAnime.resolve(d)   # фигура (HeroLookDef.figure) приносит свои пропорции
+	# надетые вещи (WornVox): что закрыто ими целиком, того у тела нет
+	var worn: Array = model.get_meta("worn", []) if d != null and d.enabled and not sprites else []
+	if not worn.is_empty():
+		d = WornVox.under(d, worn)
 	skeleton(sk, d)
 	model.add_to_group(CharInk.PEOPLE)
 	for ba in sk.get_children():
@@ -118,8 +122,9 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	var done := {}
 	# свои части из MagicaVoxel (HeroParts, поля own_*): герой с ними всегда из кубиков, картинки их не покажут
 	var mine := HeroParts.gather(sk, d)
+	var gear := WornVox.build(sk, d, mat, worn, mine) if not worn.is_empty() else {}
 	if not (mine["slots"] as Dictionary).is_empty():
-		_apply_own(sk, d, mat, cols, mine)
+		_apply_own(sk, d, mat, cols, mine, gear)
 		return
 	var ready := HeroAnime.meshes(sk, d, mat) if d.figure > 0 and not sprites else {}
 	for ba in sk.get_children():
@@ -129,10 +134,13 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		if done.has(bn):
 			continue
 		done[bn] = true
+		if _wear(sk, ba, bn, gear):
+			continue
 		if d.figure > 0 and not sprites:
 			if ready.get(bn) != null:
 				var mi := MeshInstance3D.new()
 				mi.name = "HeroVox"
+				mi.set_meta("hero_vox", true)
 				mi.mesh = ready[bn]
 				ba.add_child(mi)
 			continue
@@ -145,6 +153,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				continue
 			var ps := PartSprite.new()
 			ps.name = "HeroVox"
+			ps.set_meta("hero_vox", true)
 			ps.pixel_size = pixel if pixel > 0.0 else g.s
 			ps.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			ps.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -193,6 +202,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			continue
 		var mi := MeshInstance3D.new()
 		mi.name = "HeroVox"
+		mi.set_meta("hero_vox", true)
 		if g != null:
 			mi.mesh = g.mesh(cols, mat, 0.0 if d.minimal else d.shade, false, false, true)
 		if mi.mesh == null:
@@ -201,7 +211,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		ba.add_child(mi)
 
 # герой, у которого есть свои части: на каждой кости — своя часть или встроенная, поверх — убор и вещи за спиной
-static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Array, mine: Dictionary) -> void:
+static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Array, mine: Dictionary, gear := {}) -> void:
 	var own: Dictionary = mine["own"]
 	var over: Dictionary = mine["over"]
 	var look := HeroParts.fitted(d)
@@ -219,11 +229,14 @@ static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Arra
 		done[bn] = true
 		var p := HeroParts.norm(bn)
 		var ms: Array[ArrayMesh] = []
+		var bare := _wear(sk, ba, bn, gear)   # часть тела уже поставлена (или спрятана) вместе с вещью
 		var what := 3   # что рисовать встроенное: 1 — сама часть, 2 — волосы, рюкзак и плащ
-		if own.has(p):
+		if bare:
+			what = 0
+		if own.has(p) and not bare:
 			ms.append(HeroParts.mesh(own[p], cols, mat, d.own_shade))
 			what &= ~1
-		if p == "head" and own.has("hair"):
+		if p == "head" and own.has("hair") and not bare:
 			ms.append(HeroParts.mesh(own["hair"], cols, mat, d.own_shade))
 			what &= ~2
 		for q: Array in over.get(p, []):
@@ -242,6 +255,30 @@ static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Arra
 			mi.set_meta("hero_vox", true)
 			mi.mesh = m
 			ba.add_child(mi)
+
+# надетое на этой кости (WornVox.build). true — и сама часть тела уже поставлена: примята шапкой или спрятана в обувь
+static func _wear(sk: Skeleton3D, ba: Node, bn: String, gear: Dictionary) -> bool:
+	if gear.is_empty():
+		return false
+	var ms: Array = gear["add"].get(bn, [])
+	var swap: bool = gear["swap"].has(bn)
+	if swap:
+		ms = (gear["swap"][bn] as Array) + ms
+	for m: ArrayMesh in ms:
+		var mi := MeshInstance3D.new()
+		mi.name = "HeroVox"
+		mi.set_meta("hero_vox", true)
+		mi.mesh = m
+		ba.add_child(mi)
+	if bn == "hips":
+		for q: Array in gear["flaps"]:
+			var f := WornFlap.new()
+			f.name = "HeroVox"
+			f.set_meta("hero_vox", true)
+			f.setup(sk, q[0], q[1], q[3])
+			f.position.y = q[2]
+			ba.add_child(f)
+	return swap
 
 ## пропорции скелета (HeroLookDef «Скелет»): длины костей от исходных (запоминаются в meta, чтобы не копилось)
 ## кто ближе по умолчанию (без hero.aseprite): живот → бёдра → грудь → голова → руки

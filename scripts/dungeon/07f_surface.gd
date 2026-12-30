@@ -3640,7 +3640,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/worn.tres", "res://config/worn/", "res://config/hero_figures/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3660,6 +3660,8 @@ func _hot_live() -> void:
 				_fire_look()
 			elif pth == "res://config/icons.tres":
 				call("_icons_hot", true)
+			elif pth.begins_with("res://config/worn"):
+				call("_worn_hot")
 			elif pth.contains("/hero_figures/"):
 				call("_figure_show")
 			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:

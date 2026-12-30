@@ -2941,6 +2941,7 @@ func _open_create() -> void:
 			cl.append({"name": String(c["name"]), "desc": String(c.get("desc", ""))})
 		create_ui.call("set_classes", cl, cls)
 	_set_scr("create")
+	_worn_check()
 
 func _close_create(d: Dictionary, nm: String) -> void:
 	hero_look_d = d
@@ -2975,6 +2976,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 	tp_on = _create_tp
 	player.rotation.y = _create_yaw
 	_set_scr("play")
+	_worn_check()
 	_orbit_reset()
 	_hero_save()
 
@@ -3007,6 +3009,7 @@ func _hero_relook() -> void:
 	var model := tp_root.get_node_or_null("Model")
 	var look := _hero_look()
 	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
+		_worn_put(model)   # что надето (05c_worn.gd)
 		HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
 
 # камера спереди: герой в левой части экрана, справа — окно
