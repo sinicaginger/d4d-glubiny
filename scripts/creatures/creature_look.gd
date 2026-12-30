@@ -12,6 +12,7 @@ const GLOW_KEY := Color8(90, 230, 220)
 const EYE := 7
 const SHINE := 8
 const GLOW := 9
+const FLAME := 11            # облик «Огонёк»: горит (shaders/flame_friend.gdshader), языки пляшут
 
 static var _kits := {}      # облик и цвета → {кусок: [сетка, сустав, светящаяся сетка]}
 
@@ -34,6 +35,8 @@ var peek := Vector3.ZERO    # высунулось: сдвиг тела в св�
 var gaze := INF             # засмотрелось: куда, рад от туловища (INF — смотрит как обычно). Главнее look_yaw
 var top := 0.6              # высота, м
 var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
+var lamp: OmniLight3D       # его собственный свет (CreatureDef.light)
+var lamp_k := 1.0           # насколько он сейчас нужен: ночью 1, днём меньше (12n_creatures.gd)
 var _inner: Node3D
 var _t := 0.0
 var _ph := 0.0
@@ -51,7 +54,8 @@ static func forget() -> void:
 	_shut.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
-	add_to_group(CharInk.BEASTS)
+	if d.form != FLAME:      # у пламени чёрной обводки нет
+		add_to_group(CharInk.BEASTS)
 	def = d
 	rare = rare_one
 	_t = phase
@@ -89,7 +93,43 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 			g.visibility_range_end = 160.0
 			mi.add_child(g)
 			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * _size())
+	if d.form == FLAME:
+		var m := _flame_mat(d)
+		for p: String in parts:
+			(parts[p] as MeshInstance3D).material_override = m
+			(parts[p] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if d.light > 0.0:
+		lamp = OmniLight3D.new()
+		lamp.light_color = d.glow.lerp(Color.WHITE, 0.25)
+		lamp.position.y = top * 0.7
+		lamp.omni_range = 5.0 + 6.0 * d.light
+		lamp.light_energy = 0.0
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 70.0
+		lamp.distance_fade_length = 20.0
+		add_child(lamp)
 	top += d.hover
+
+static func _flame_mat(d: CreatureDef) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/flame_friend.gdshader")
+	m.set_shader_parameter("power", d.glow_power)
+	return m
+
+# пламя: языки тянутся вверх и клонятся, каждый в своём ритме; свет дрожит вместе с ними
+func _flames() -> void:
+	if lamp != null:
+		lamp.light_energy = 3.2 * def.light * lamp_k * (0.9 + 0.07 * sin(_t * 9.0) * sin(_t * 5.3) + 0.03 * sin(_t * 23.0))
+	if def.form != FLAME or fig != null:
+		return
+	var calm_k := 1.0 - 0.6 * doze
+	for q: Array in [["tail", 6.1, 0.0], ["wing_l", 7.7, 2.1], ["wing_r", 7.1, 4.4]]:
+		if not parts.has(q[0]):
+			continue
+		var n: Node3D = parts[q[0]]
+		var w := sin(_t * float(q[1]) + float(q[2])) * 0.6 + sin(_t * float(q[1]) * 1.9 + float(q[2])) * 0.4
+		n.rotation = Vector3(0.10 * sin(_t * 3.1 + float(q[2])) - 0.35 * thrill, 0.0, 0.16 * sin(_t * 2.6 + float(q[2]))) * calm_k
+		n.scale = Vector3(1.0 - 0.06 * w, 1.0 + 0.2 * w + (0.3 if cheer > 0.0 else 0.0) - 0.35 * doze, 1.0 - 0.06 * w)
 
 static func _glow_mat(d: CreatureDef) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -147,6 +187,7 @@ func step(delta: float, v: float) -> void:
 	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * _size()
 	_turn("head", Vector3(-_low * (0.5 + 0.13 * sin(_t * 11.0)) + 0.12 * _up + sin(_t * 1.4) * 0.03, _head * (1.0 - _low), sin(_t * 0.8) * 0.06 * (1.0 - _up)))
 	_turn("tail", Vector3(sin(_t * 1.7) * 0.06 + 0.2 * _up, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * (0.16 + (0.3 if cheer > 0.0 else 0.0)), 0))
+	_flames()
 
 # приручённый враг двигается, как двигался врагом; от радости подпрыгивает
 func _step_fig(delta: float, v: float) -> void:
@@ -286,6 +327,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 		_turn("wing_r", Vector3(0, 0, w))
 		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9 - 0.32 * doze - _low * (0.4 + 0.12 * sin(_t * 11.0)) + thrill * (0.16 + 0.025 * sin(_t * 23.0)) - 0.15 * chill, _head, sin(_t * 0.8) * 0.06 + 0.16 * doze * _side))
 		_turn("tail", Vector3(0.25 * k + 0.35 * thrill, sin(_wag) * 0.2 * (1.0 - doze), 0))
+	_flames()
 
 ## спокойно: снять всё настроение разом
 func calm() -> void:
@@ -745,6 +787,30 @@ static func simple(form: int) -> Dictionary:
 					var a := float(i) / 6.0
 					_b(t, sx * (0.8 + a * 4.8), 3.4 + a * 1.6, 11.5 + a * 5.0, 1.8, 0.8, 1.6, 1 if i < 5 else 4)
 			jt = {"head": Vector3i(0, 9, -3), "tail": Vector3i(0, 4, 11), "wing_l": Vector3i(-5, 5, -1)}
+		FLAME:   # огонёк: капля пламени на угольных башмачках, три языка сверху
+			_b(h, 0, 9, 0, 8.2, 7.4, 7.6, 1)
+			for i in 9:      # кверху сужается
+				var a := float(i) / 8.0
+				_b(h, 0, 13.0 + a * 6.0, a * 1.2, 6.6 - a * 3.6, 1.8, 6.2 - a * 3.4, 1 if i < 6 else 4)
+			for c: Vector3i in h.keys():      # снизу жарче, к краям краснее
+				if c.y < 5:
+					h[c] = 2
+			_face(h, 0, 9.0, 6.4, 5.6, 2)
+			_face(h, 0, 8.4, 5.2, 4.6, 3)
+			_eyes(h, 2, 8, 3, 5)
+			_face(h, 0, 7.0, 1.3, 0.8, 5)
+			_face(h, 5.0, 6.6, 1.1, 0.8, 4, true)
+			for i in 12:     # средний язык: высокий, кончик загнут
+				var a := float(i) / 11.0
+				_b(t, sin(a * 2.6) * 1.6, 17.0 + a * 11.0, 1.0 + a * a * 2.0, 3.7 * pow(1.0 - a, 0.75) + 0.6, 1.3, 3.5 * pow(1.0 - a, 0.75) + 0.6, 2 if i < 3 else (1 if i < 7 else 4))
+			for i in 9:      # боковой язычок
+				var a := float(i) / 8.0
+				_b(w, -5.6 - sin(a * 2.2) * 1.8, 12.0 + a * 7.6, 1.0 + a, 2.6 * pow(1.0 - a, 0.8) + 0.5, 1.2, 2.6 * pow(1.0 - a, 0.8) + 0.5, 1 if i < 5 else 4)
+			_b(l, -3.6, 1.5, -1.2, 2.7, 1.9, 3.5, 6)
+			for c: Vector3i in l.keys():      # тлеющие трещинки
+				if absi(hash([c.x, c.z / 2, c.y])) % 9 == 0:
+					l[c] = 4
+			jt = {"head": Vector3i(0, 2, 0), "tail": Vector3i(0, 17, 1), "wing_l": Vector3i(-5, 12, 1), "leg_l": Vector3i(-4, 2, 1)}
 		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
 			_b(b, 0, 9, 2, 8, 8, 8, 1)
 			_b(b, 0, 7.4, -1.6, 5.8, 6, 5.6, 3)
