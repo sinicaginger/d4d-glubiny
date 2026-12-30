@@ -79,7 +79,7 @@ static func fill(w: Control, rows: Control) -> void:
 		for x: Array in list:
 			if x[0] != kd:
 				continue
-			o.add_item("%s: %s%s" % [KINDS[kd], w._title(x[1][0]), "" if w.val(x[1][0], x[1][1]) else "   (нет в новых мирах)"])
+			o.add_item("%s: %s%s" % [KINDS[kd], w._title(x[1][0]), "" if (w._maker.has_biome(x[1][0]) if x[1][1] == "enabled" else w.val(x[1][0], x[1][1])) else "   (нет в новых мирах)"])
 			o.set_item_metadata(o.item_count - 1, x[1][0])
 			if x[1][0] == path:
 				o.selected = o.item_count - 1
