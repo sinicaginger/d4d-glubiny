@@ -22,6 +22,7 @@ const LIST := [
 	["· Пеньки", "res://config/enemies/stump.tres", "enabled", "Ходячие пеньки на Полях грёз и в Лугах. С них падают поленья для факелов и костра"],
 	["· Угольки", "res://config/enemies/ember.tres", "enabled", "Прыгучие угольки на Полях грёз и в Лугах. С них падает горячий уголь"],
 	["· Угольные шахты", "res://config/coal_mine.tres", "enabled", "Старые входы в холме с вагонеткой и углём. Угольков там большая компания, остальные бродят по полям"],
+	["Дневные слизни", "res://config/day_slimes.tres", "enabled", "Днём в биомах, где живут слизни, они по одному, по двое не спеша припрыгивают с обеих сторон. У деревни, приюта, дома, палатки и костра спокойно"],
 	["Лагеря врагов", W, "on_camps", "Палатки, костёр, охрана и сундук"],
 	["Поляны с монстрами", "res://config/glades.tres", "enabled", "Просторные поляны, где живёт одна компания врагов"],
 	["·", "res://config/glades/", "enabled", ""],
@@ -33,7 +34,7 @@ const LIST := [
 	["· Сундуки на островах", W, "island_chests", "Награда тому, кто долетел"],
 	["Серое небо завода", "res://config/smog.tres", "enabled", "Дым на горизонте в той стороне, где главный завод"],
 	["· Очертание завода", "res://config/smog.tres", "factory", "Под дымом видны трубы"],
-	["Страшная ночь", "res://config/dread.tres", "enabled", "С заката мир превращается: мёртвая земля, чёрные корни, красное небо, пепел. Мобы и не пойманные друзья становятся страшными, спасают дом и палатка. К рассвету всё возвращается. Снята — всё как раньше: и ночь, и мобы, и друзья, и палатка без крафта. Виды — на вкладке «Небо»"],
+	["Страшная ночь", "res://config/dread.tres", "enabled", "Примерно каждая третья ночь (как часто — первая строка настроек на вкладке «Небо»), днём перед ней предупреждение. Мир превращается: мёртвая земля, чёрные корни, красное небо, пепел. Мобы и не пойманные друзья становятся страшными, спасают дом и палатка. К рассвету всё возвращается. Снята — всё как раньше: и ночь, и мобы, и друзья, и палатка без крафта. Виды — на вкладке «Небо»"],
 	["· Ночные твари вместо мобов", "res://config/night_turn.tres", "mobs", "Дневные враги в полях ночью исчезают, приходят твари с щупальцами"],
 	["· · Плеть", "res://config/night_turn.tres", "lash", "Куст щупалец с пастью-цветком"],
 	["· · Долгорук", "res://config/night_turn.tres", "longarm", "Высокий, в бледной маске, руки до земли"],
@@ -244,9 +245,9 @@ static func turn_on(w: Control, path: String, nm: String) -> void:
 
 ## строки списка, где есть это слово: номера в items()
 # у чего есть «сколько»: ползунок на другой вкладке → как назвать переход к нему
-const MANY := {"res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
+const MANY := {"res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
 	"res://config/world.tres|mob_density": "Сколько стай", "res://config/world.tres|finds_density": "Сколько находок"}
-const MANY_AT := {"res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
+const MANY_AT := {"res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
 	"res://config/castles.tres|enabled": "res://config/castles.tres|many", "res://config/world.tres|on_packs": "res://config/world.tres|mob_density", "res://config/world.tres|on_finds": "res://config/world.tres|finds_density"}
 
 static func search(w: Control, what: String) -> Array:
