@@ -129,7 +129,7 @@ func _beast_pages() -> Array:
 func _beast_home(d: EnemyDef) -> String:
 	var out: Array[String] = []
 	for b: SurfaceBiomeDef in _surf_biomes():
-		if b != null and b.enabled and b.field_mobs.has(d.id) and not out.has(b.title):
+		if b != null and _bio_on(b) and b.field_mobs.has(d.id) and not out.has(b.title):
 			out.append(b.title)
 	for bk: String in Game.biomes:
 		var bm: Dictionary = Game.biomes[bk]

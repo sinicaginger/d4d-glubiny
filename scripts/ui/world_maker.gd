@@ -2,7 +2,8 @@ class_name WorldMaker
 extends Control
 # «Мастерская мира»: слева все настройки, по которым создаётся мир, справа объёмное превью (world_preview.gd).
 # Открывается из меню («Новый мир») и из P → «Мир» → «Главное». Повернул ползунок — мир пересчитался, ничего строить не нужно.
-# Настройки уходят только в новый мир (Game.new_world → opts) и запоминаются в SAVE; начальные значения — из config/world.tres.
+# Настройки действуют в новом мире: уходят в Game.new_world (opts) и пишутся в config/world.tres и файлы биомов (store),
+# поэтому здесь всегда то, что в файлах. В SAVE — только сид (а если файл не записать, в собранной игре, — и остальное).
 
 signal closed
 signal made(slot: String)        ## мир создан — дальше выбор героя
@@ -10,45 +11,53 @@ signal made(slot: String)        ## мир создан — дальше выб�
 const SAVE := "user://world_maker.json"
 const W := "res://config/world.tres"
 const SIZES := [[192, "Маленький, 384 м"], [256, "Средний, 512 м"], [320, "Большой, 640 м"], [512, "Очень большой, 1 км"], [768, "Огромный, 1,5 км"], [1024, "Гигантский, 2 км"]]
-# [заголовок] или [поле WorldDef, подпись, поле-галочка, без которой это не действует]. Поля с «·» — свои, см. _own
+# [заголовок] или [поле WorldDef, подпись, галочки, без которых это не действует]: «!x» — когда x снята, «x|y» — хватит одной,
+# несколько через запятую — нужны все. Поля с «·» — свои, см. defaults и store.
+# Сначала основа (поляны), дальше то, что ложится поверх: у каждого слоя своя галочка, снята — слоя нет совсем.
+# Этих полей нет больше нигде: в пульте (P) вместо них кнопка сюда (см. owned)
 const ROWS := [
-	["Дороги (на превью не видны)"],
-	["wild_land", "Дикая земля: без дорог для машин, только пешие тропы"], ["mountain_roads", "Дороги, вырубленные в горах: на сколько вершин", "!wild_land"],
-	["highway", "Шоссе через весь мир", "!wild_land"], ["·skyway", "Хайвей захватчиков на столбах", "!wild_land"], ["roads", "Грунтовки и тропы между местами"],
-	["Большие места за возвышенностями"],
+	["Основа: поляны"],
+	["land_height", "Плавные перепады земли, м (0 — ровная как стол)"], ["land_freq", "Как часто они (меньше — шире)"],
+	["glades", "Просторных полян без деревьев и озёр, на 2 км"], ["glade_size", "Радиус такой поляны, м", "glades"], ["glade_roll", "Поляны волнистые, м", "glades"], ["glade_trees", "Деревья на полянах", "glades"],
+	["·field", "Начало на большом поле"], ["start_field_size", "Радиус этого поля, м", "·field"],
+	["detail_height", "Мелкие бугорки, м (на превью не видны)"], ["detail_freq", "Частота бугорков (на превью не видны)", "detail_height"], ["max_step", "Перепад между соседними клетками, до м"],
+	["Основа: биомы"],
+	["·biomes", "Какие есть в мире"], ["·far", "Пустыня и снега далеко от начала"], ["climate_freq", "Пятна биомов (меньше — крупнее)", "!basins"],
+	["Основа: вода и край мира"],
+	["water_level", "Уровень воды, м (выше — больше озёр)"], ["ocean", "Пляж и океан по краям"], ["beach_width", "Ширина пляжа, м", "ocean"], ["ocean_width", "Вода до стены мира, м", "ocean"],
+	["Поверх: холмы"],
+	["hills_on", "Холмы"], ["biome_hills", "Во сколько раз выше, чем задано у биома", "hills_on"], ["height_freq", "Частота (меньше — шире)", "hills_on"], ["home_hills", "Гряда вокруг деревни, м", "hills_on,!basins"],
+	["Поверх: крупные пологие холмы"],
+	["big_hills_on", "Крупные пологие холмы"], ["big_hills", "Высота, м", "big_hills_on"], ["big_hills_size", "Размер, м", "big_hills_on"],
+	["Поверх: скалы"],
+	["cliffs", "Скалы: склоны становятся обрывами (на ровной поляне их почти нет)"], ["cliff_amount", "Сколько", "cliffs"], ["cliff_height", "Высота уступа, м", "cliffs|mountains"], ["cliff_freq", "Частота (меньше — крупнее)", "cliffs"],
+	["Поверх: горы"],
+	["mountains", "Горы"], ["mountain_amount", "Сколько", "mountains"], ["mountain_height", "Высота, м", "mountains"], ["mountain_ledge", "Высота уступов, во сколько раз больше скал", "mountains"],
+	["mountain_solid", "Сплошные хребты (больше — меньше проходов)", "mountains"], ["mountain_freq", "Частота (меньше — крупнее массивы)", "mountains"],
+	["Где скал и гор нет"],
+	["cliff_free_radius", "У деревни, клеток по 2 м", "cliffs|mountains"], ["open_land", "Доля земли без них", "cliffs|mountains"], ["open_land_freq", "Размер таких мест (меньше — крупнее)", "cliffs|mountains"],
+	["rock_passes", "Ширина проходов сквозь них, клеток", "cliffs|mountains"], ["rock_passes_every", "Проходы через столько клеток", "cliffs|mountains"],
+	["Поверх: отдельные высокие вершины"],
+	["peaks_on", "Высокие вершины"], ["peaks", "Сколько, на 2 км", "peaks_on"], ["peak_height", "Высота, м", "peaks_on"], ["peak_size", "Радиус подножия, м", "peaks_on"],
+	["peak_ledge", "Высота уступа, м", "peaks_on"], ["peak_home", "Не ближе к деревне, м", "peaks_on"], ["peak_snow", "Снег с высоты, м (0 — нет)", "peaks_on"],
+	["Поверх: возвышенности между биомами"],
 	["basins", "Мир поделен на места, между ними возвышенности"],
 	["basin_size", "Размер места, м", "basins"], ["basin_ridge", "Высота возвышенностей, м", "basins"],
 	["basin_wide", "Ширина склона, м (меньше — круче)", "basins"], ["basin_vary", "Вершины и перевалы (0 — ровный вал)", "basins"],
-	["basin_rocks", "Сколько на них скал", "basins"], ["basin_levels", "Места на разной высоте, м", "basins"],
-	["Биомы"],
-	["basin_biomes", "Какие бывают", "basins"], ["·far", "Пустыня и снега далеко от начала"], ["climate_freq", "Пятна биомов (меньше — крупнее)", "!basins"],
-	["Горы поверх всего"],
-	["mountains", "Горы"], ["mountain_amount", "Сколько", "mountains"], ["mountain_height", "Высота, м", "mountains"], ["mountain_ledge", "Высота уступов, во сколько раз больше скал", "mountains"],
-	["mountain_solid", "Сплошные хребты (больше — меньше проходов)", "mountains"], ["mountain_freq", "Частота (меньше — крупнее массивы)", "mountains"],
-	["Отдельные высокие вершины"],
-	["fable", "Высокие вершины и крупные пологие холмы"], ["peaks", "Сколько вершин", "fable"], ["peak_height", "Высота, м", "fable"], ["peak_size", "Радиус подножия, м", "fable"],
-	["peak_ledge", "Высота уступа, м", "fable"], ["peak_home", "Не ближе к деревне, м", "fable"], ["peak_snow", "Снег с высоты, м (0 — нет)", "fable"],
-	["big_hills", "Пологие холмы, высота, м", "fable"], ["big_hills_size", "Пологие холмы, размер, м", "fable"],
-	["Скалы"],
-	["cliffs", "Скалы на холмах"], ["cliff_amount", "Сколько", "cliffs"], ["cliff_height", "Высота уступа, м", "cliffs"], ["cliff_freq", "Частота (меньше — крупнее)", "cliffs"],
-	["cliff_free_radius", "Нет у деревни, клеток по 2 м"], ["open_land", "Доля земли без скал и гор"], ["open_land_freq", "Размер таких лугов (меньше — крупнее)"],
-	["rock_passes", "Ширина проходов в скалах, клеток"], ["rock_passes_every", "Проходы через столько клеток"],
-	["Холмы"],
-	["biome_hills", "Холмы биомов, во сколько раз выше"], ["height_freq", "Частота холмов (меньше — шире)"], ["land_height", "Долины и возвышенности, м"], ["land_freq", "Их частота (меньше — шире)"],
-	["home_hills", "Гряда вокруг деревни, м", "!basins"], ["detail_height", "Мелкие бугорки, м (на превью не видны)"], ["detail_freq", "Частота бугорков (на превью не видны)"], ["max_step", "Перепад между соседними клетками, до м"],
-	["Поляны и начало"],
-	["glades", "Больших полян на 2 км (в больших местах — не больше одной на место)"], ["glade_size", "Радиус поляны, м"], ["glade_roll", "Поляны волнистые, м"], ["glade_trees", "Деревья на полянах"],
-	["·field", "Начало на большом поле"], ["start_field_size", "Радиус этого поля, м", "·field"], ["start_crater", "Начало на дне огромного кратера"], ["·mill", "Мельница с овечками у начала"],
-	["Вода и край мира"],
-	["water_level", "Уровень воды, м (выше — больше озёр)"], ["ocean", "Пляж и океан по краям"], ["beach_width", "Ширина пляжа, м", "ocean"], ["ocean_width", "Вода до стены мира, м", "ocean"],
-	["Кто и что в мире (на превью не видно)"],
-	["mob_density", "Врагов, множитель"], ["sky_islands", "Летающих островов"],
+	["basin_rocks", "Сколько на них скал", "basins,cliffs"], ["basin_levels", "Места на разной высоте, м", "basins"],
+	["Поверх: кратер у начала"],
+	["start_crater", "Начало на дне огромного кратера"],
+	["Дороги (на превью не видны)"],
+	["roads", "Грунтовки и тропы между местами"], ["road_bank", "Откос у дорог: сколько метров в сторону на метр перепада (0 — обрыв у кромки)", "roads"], ["wild_land", "Дикая земля: без дорог для машин, только пешие тропы"], ["mountain_roads", "Дороги, вырубленные в горах: на сколько вершин", "!wild_land,mountains"],
 ]
 # в превью не видны — пересчитывать его незачем
-const BLIND := ["mob_density", "sky_islands", "·mill", "mountain_roads", "wild_land", "highway", "·skyway", "roads", "detail_height", "detail_freq"]
+const BLIND := ["mountain_roads", "wild_land", "roads", "road_bank", "detail_height", "detail_freq"]
+# всё, что ложится поверх полян, и как это назвать
+const TOPS := {"hills_on": "холмы", "big_hills_on": "крупные пологие холмы", "cliffs": "скалы", "mountains": "горы", "peaks_on": "высокие вершины", "basins": "возвышенности между биомами", "start_crater": "кратер у начала"}
 
-var trial := Callable()          ## задано (из P) — есть кнопка «Пробный мир»: сюда уходят opts
-var create := Callable()         ## задано (из P) — кто создаёт мир: (название, opts). Иначе создаём сами и говорим made
+var trial := Callable()          ## задано (из P) — есть кнопка «Пробный мир»: сюда уходят opts и keep (записать настройки в файлы)
+var create := Callable()         ## задано (из P) — кто создаёт мир: (название, opts, keep). Иначе создаём сами и говорим made
+var remake := Callable()         ## задано (из P, в своём мире) — кнопка «Перестроить этот мир»: (opts, keep)
 var v := {}                      # поле → значение
 var _def := {}                   # то же из файлов
 var _hint := {}                  # поле → описание из WorldDef
@@ -69,14 +78,20 @@ var _empty: Texture2D
 
 static func defaults() -> Dictionary:
 	var wd := load(W) as WorldDef
-	var d := {"size": wd.size_cells, "·far": wd.biomes_far, "·field": wd.start_field > 0.0, "·mill": Game._start_mill(), "·skyway": (load("res://config/skyway.tres") as SkywayDef).enabled}
+	var d := {"size": wd.size_cells, "·far": wd.biomes_far, "·field": wd.start_field > 0.0, "·biomes": Array(Game.biomes_marked())}
 	for r: Array in ROWS:
 		if r.size() > 1 and not String(r[0]).begins_with("·"):
-			var x: Variant = wd.get(r[0])
-			d[r[0]] = Array(x) if x is PackedStringArray else x
+			d[r[0]] = wd.get(r[0])
 	return d
 
-# запомненное с прошлого раза: только то, что отличалось от файлов
+## поля world.tres, которые крутят здесь: в пульте их нет
+static func owned() -> Array:
+	var out: Array = ["size_cells", "world_seed", "start_field", "biomes_far"]
+	for r: Array in ROWS:
+		if r.size() > 1 and not String(r[0]).begins_with("·"):
+			out.append(r[0])
+	return out
+
 static func saved() -> Dictionary:
 	var d := defaults()
 	if FileAccess.file_exists(SAVE):
@@ -89,28 +104,54 @@ static func saved() -> Dictionary:
 					d[k] = String(j[k])
 	return d
 
-## эти поля поменяли в файле: прежнее запомненное значение больше не важнее его
-static func forget(keys: Array) -> void:
-	if not FileAccess.file_exists(SAVE):
-		return
-	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if not (j is Dictionary):
-		return
-	for k: String in keys:
-		(j as Dictionary).erase(k)
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(j, "\t"))
+## записать выбранное в файлы. Возвращает прежние тексты {путь: текст} — для «Отменить последнюю запись»
+static func store(d: Dictionary, sd: String) -> Dictionary:
+	var wd := load(W) as WorldDef
+	var lab := load("res://scripts/ui/lab_world.gd") as GDScript   # правка одного поля в тексте файла — там
+	var to := {W: {"size_cells": int(d["size"]), "biomes_far": bool(d["·far"]), "start_field": (wd.start_field if wd.start_field > 0.0 else 1.0) if d["·field"] else 0.0}}
+	for k: String in d:
+		if not k.begins_with("·") and k != "size" and k != "seed":
+			to[W][k] = d[k]
+	for p: String in Game._list_res("res://config/surface_biomes"):
+		var b := load(p) as SurfaceBiomeDef
+		if b != null:
+			to[p] = {"enabled": (d["·biomes"] as Array).has(b.id)}
+	Game.freeze_worlds()
+	var before := {}
+	var left := {"seed": sd}
+	for p: String in to:
+		var r := load(p)
+		var text := FileAccess.get_file_as_string(p)
+		var t := text
+		for k: String in to[p]:
+			if not lab._same(r.get(k), to[p][k]):
+				t = lab.patch(t, r, k, to[p][k])
+		if t == text:
+			continue
+		var f := FileAccess.open(p, FileAccess.WRITE) if t != "" and OS.has_feature("editor") else null
+		if f == null:
+			left.merge(d)
+			continue
+		f.store_string(t)
+		f.close()
+		before[p] = text
+		Game.reread(p)
+	var j := FileAccess.open(SAVE, FileAccess.WRITE)
+	if j:
+		j.store_string(JSON.stringify(left, "\t"))
+	return before
 
 ## настройки → opts для Game.new_world
 static func opts_of(d: Dictionary, sd: int) -> Dictionary:
 	var land := Game._start_land()
 	for k: String in land:
 		if d.has(k):
-			land[k] = PackedStringArray(d[k]) if k == "basin_biomes" else d[k]
-	return {"seed": sd, "size": int(d["size"]), "mob_density": float(d["mob_density"]), "sky_islands": int(d["sky_islands"]), "mountains": bool(d["mountains"]),
-		"cliffs": bool(d["cliffs"]), "field": float(d["start_field_size"]) if d["·field"] else 0.0, "crater": bool(d["start_crater"]), "mill": bool(d["·mill"]), "skyway": bool(d["·skyway"]),
-		"biome_start": Game._biome_start(bool(d["·far"])), "land": land}
+			land[k] = d[k]
+	land["biomes_on"] = PackedStringArray(d["·biomes"])
+	if not d["cliffs"]:
+		land["basin_rocks"] = 0.0   # скалы сняты — их нет и на возвышенностях
+	return {"seed": sd, "size": int(d["size"]), "mountains": bool(d["mountains"]), "cliffs": bool(d["cliffs"]),
+		"field": float(d["start_field_size"]) if d["·field"] else 0.0, "crater": bool(d["start_crater"]), "biome_start": Game._biome_start(bool(d["·far"])), "land": land}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -130,6 +171,10 @@ func _ready() -> void:
 		_hint[p["name"]] = p
 	_def = defaults()
 	v = saved()
+	if remake.is_valid():        # превью сразу показывает этот мир: каким он станет
+		var w: Dictionary = Game.sv["world"]
+		v["seed"] = str(int(w.get("seed", 1)))
+		v["size"] = int((w.get("opts", {}) as Dictionary).get("size", 320))
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for s in ["left", "right", "top", "bottom"]:
@@ -181,7 +226,7 @@ func _left(h: HBoxContainer) -> void:
 	pad.add_child(_rows)
 	var b := HBoxContainer.new()
 	vb.add_child(b)
-	for it: Array in [["Перемешать", _shake, "Случайные высоты, горы, скалы и биомы. Сид тоже другой"], ["Всё как в файлах", _reset, "Вернуть значения из config/world.tres"]]:
+	for it: Array in [["Только поляны", _bare, "Снять всё, что «поверх»: холмы, скалы, горы, вершины. Числа не забудутся"], ["Перемешать", _shake, "Случайные числа у того, что включено, и другой сид. Галочки не трогает"], ["Вернуть", _reset, "Как записано в config/world.tres"]]:
 		var x := _button(it[0], it[1])
 		x.tooltip_text = it[2]
 		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -191,11 +236,22 @@ func _left(h: HBoxContainer) -> void:
 	b2.add_child(_button("Назад", func() -> void: closed.emit()))
 	if trial.is_valid():
 		var t := _button("Пробный мир", func() -> void:
-			_store()
-			trial.call(opts_of(v, _seed_num())))
+			trial.call(opts_of(v, _seed_num()), store.bind(v.duplicate(true), _seed.text)))
 		t.tooltip_text = "Построить и сразу погулять копией героя. Твой мир и герой целы"
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b2.add_child(t)
+	if remake.is_valid():
+		var ask := ConfirmationDialog.new()
+		ask.dialog_autowrap = true
+		ask.min_size = Vector2i(520, 0)
+		ask.dialog_text = "Земля этого мира станет такой, как на превью. Герой и вещи останутся, а деревня, дороги и места могут встать иначе. Рядом появится копия «до перестройки»: если не понравится, она есть в списке миров."
+		ask.ok_button_text = "Перестроить"
+		ask.cancel_button_text = "Нет"
+		ask.confirmed.connect(func() -> void: remake.call(opts_of(v, _seed_num()), store.bind(v.duplicate(true), _seed.text)))
+		add_child(ask)
+		var r := _button("Перестроить этот мир", func() -> void: ask.popup_centered())
+		r.tooltip_text = "Свой мир помнит рельеф, с которым создан, и сам не меняется. Эта кнопка меняет его. Сид и размер останутся прежние"
+		vb.add_child(r)
 	var c := _button("Создать мир", _create)
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b2.add_child(c)
@@ -251,7 +307,7 @@ func _fill() -> void:
 	_dim()
 
 func _row(k: String, t: String) -> Control:
-	if k == "basin_biomes":
+	if k == "·biomes":
 		return _biomes()
 	if v[k] is bool:
 		var c := CheckBox.new()
@@ -303,13 +359,13 @@ func _biomes() -> Control:
 		c.add_theme_color_override("font_color", b.grass_color.lerp(Color.WHITE, 0.45))
 		c.add_theme_color_override("font_pressed_color", b.grass_color.lerp(Color.WHITE, 0.45))
 		c.add_theme_icon_override("unchecked", _empty)
-		c.button_pressed = b.id in (v["basin_biomes"] as Array)
+		c.button_pressed = b.id in (v["·biomes"] as Array)
 		c.toggled.connect(func(on: bool) -> void:
-			var a: Array = (v["basin_biomes"] as Array).duplicate()
+			var a: Array = (v["·biomes"] as Array).duplicate()
 			a.erase(b.id)
 			if on:
 				a.append(b.id)
-			_put("basin_biomes", a))
+			_put("·biomes", a))
 		f.add_child(c)
 	return f
 
@@ -321,8 +377,8 @@ func _put(k: String, x: Variant) -> void:
 
 func _dim() -> void:
 	for l: Array in _live:
-		var k: String = l[1]
-		var on: bool = bool(v[k.trim_prefix("!")]) != k.begins_with("!")
+		var on := Array(String(l[1]).split(",")).all(func(all: String) -> bool:
+			return Array(all.split("|")).any(func(k: String) -> bool: return bool(v[k.trim_prefix("!")]) != k.begins_with("!")))
 		(l[0] as Control).modulate.a = 1.0 if on else 0.35
 
 func _shake() -> void:
@@ -334,12 +390,12 @@ func _shake() -> void:
 			["mountain_amount", 0.05, 0.35], ["mountain_height", 15.0, 45.0], ["cliff_amount", 0.1, 0.45], ["cliff_height", 2.0, 6.0], ["peaks", 3.0, 18.0], ["peak_height", 60.0, 140.0],
 			["big_hills", 4.0, 20.0], ["biome_hills", 0.7, 1.8], ["open_land", 0.0, 0.5], ["water_level", -3.0, 0.0]]:
 		set_r.callv(q)
-	v["basins"] = true
-	v["fable"] = randf() < 0.5
-	v["mountains"] = randf() < 0.85
-	var a: Array = (_def["basin_biomes"] as Array).duplicate()
-	a.shuffle()
-	v["basin_biomes"] = a.slice(0, randi_range(4, a.size()))
+	_fill()
+	_touch(0.0)
+
+func _bare() -> void:
+	for k: String in TOPS:
+		v[k] = false
 	_fill()
 	_touch(0.0)
 
@@ -355,22 +411,15 @@ func _seed_num() -> int:
 		return absi(t.to_int()) % 2147483647 if t.to_int() != 0 else 1
 	return absi(hash(t)) % 2147483647 + 1
 
-func _store() -> void:
-	var d := {"seed": _seed.text}
-	for k: String in v:
-		if _def.has(k) and v[k] != _def[k]:
-			d[k] = v[k]
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d, "\t"))
-
 func _create() -> void:
-	_store()
 	var o := opts_of(v, _seed_num())
+	var keep := store.bind(v.duplicate(true), _seed.text)
 	_seed.text = str(randi() % 999999 + 1)   # следующий мир — другой
 	if create.is_valid():
-		create.call(_name.text, o)
+		create.call(_name.text, o, keep)
 	else:
+		keep.call()
+		_def = defaults()
 		made.emit(Game.new_world(_name.text, o))
 
 # ───── пересчёт превью ─────
@@ -386,7 +435,9 @@ func _say() -> void:
 	elif _pv.standing():
 		_tell.text = "Так видно с земли. Тяни — оглядеться, колесо — идти вперёд и назад."
 	else:
-		_tell.text = "Тяни — крутить, колесо — ближе. Щёлкни по земле, чтобы встать туда. Самая высокая точка %d м. Сверху высоты вытянуты в 1,6 раза, с земли — настоящие." % int(_pv._data.get("top", 0.0))
+		var on: Array = TOPS.keys().filter(func(k: String) -> bool: return v[k]).map(func(k: String) -> String: return TOPS[k])
+		_tell.text = "Самая высокая точка %d м. %s Тяни — крутить, колесо — ближе, щелчок по земле — встать туда. Сверху высоты вытянуты в 1,6 раза." % [int(_pv._data.get("top", 0.0)),
+			("Сейчас одни поляны, поверх ничего." if on.is_empty() else "Высоту дают: %s." % ", ".join(on)) + (" Ещё в игре у пещер будут свои скалы." if (load("res://config/world.tres") as WorldDef).on_caves else "")]
 
 func _process(dt: float) -> void:
 	if _thread != null:

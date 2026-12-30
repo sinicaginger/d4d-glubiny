@@ -998,6 +998,8 @@ func _surf_gather() -> void:
 	_gather_put(false)
 
 func _gather_put(newer: bool) -> void:
+	if not _wdef().on_gather:
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("gather_newer" if newer else "gather") + int(surf_loc.get("seed", 1))
 	var home := Vector2(village_cell)
