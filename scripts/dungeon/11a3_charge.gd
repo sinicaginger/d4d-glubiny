@@ -65,9 +65,9 @@ func _fight_hot(delta: float) -> void:
 	if _fight_t < 1.0:
 		return
 	_fight_t = 0.0
-	if not OS.has_feature("editor") or not FileAccess.file_exists(FIGHT_FILE):
+	if not OS.has_feature("editor"):
 		return
-	var md := FileAccess.get_md5(FIGHT_FILE)
+	var md := FileWatch.md5(FIGHT_FILE)
 	if _fight_md != "" and md != _fight_md:
 		Game.reread(FIGHT_FILE)
 	_fight_md = md
@@ -520,6 +520,15 @@ func _aim_grip(mi: MeshInstance3D, hand: Node3D, fit: Transform3D, size: float, 
 		var q := (mi.global_transform * fit.affine_inverse()).basis.orthonormalized().get_rotation_quaternion().slerp(b.orthonormalized().get_rotation_quaternion(), k)
 		mi.global_transform = Transform3D(Basis(q).scaled(Vector3.ONE * size), hand.global_position) * fit
 
+func _glow_mat() -> StandardMaterial3D:
+	if _glow_m == null:
+		_glow_m = StandardMaterial3D.new()
+		_glow_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_glow_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glow_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_glow_m.grow = true
+	return _glow_m
+
 # оружие светится, пока заряжаешь
 func _glow_frame() -> void:
 	var sk: Skeleton3D = null
@@ -537,16 +546,11 @@ func _glow_frame() -> void:
 		if mi.material_overlay == _glow_m and _glow_m != null:
 			mi.material_overlay = null
 		return
-	if _glow_m == null:
-		_glow_m = StandardMaterial3D.new()
-		_glow_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_glow_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_glow_m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_glow_mat()
 	var s := _style(super._weapon())
 	var col := s.charge_color if s != null and String(super._weapon().get("type", "melee")) == "melee" else Color(0.55, 0.85, 1.0)
 	_glow_m.albedo_color = Color(col, k * (0.75 + 0.25 * sin(_t * 22.0) if chg_k >= 0.99 else 0.8))
 	# чуть толще самого оружия, иначе у длинного древка свет прячется под его же гранями
-	_glow_m.grow = true
 	_glow_m.grow_amount = mi.get_aabb().get_longest_axis_size() * 0.008
 	mi.material_overlay = _glow_m
 	if chg_on and randf() < 0.35 + 0.5 * chg_k:

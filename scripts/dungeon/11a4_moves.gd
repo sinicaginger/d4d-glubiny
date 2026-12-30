@@ -9,7 +9,6 @@ const LEAP_TIME := 0.55
 
 var _mv_all: Array[MoveDef] = []
 var _mv_scan := 0.0
-var _mv_warm := false
 var _mv_zones: Array[Dictionary] = []   # пятна: {e, m, s, t, big, node, i}
 var _mv_buffs: Array[Dictionary] = []   # панцири: {e, t, node}
 
@@ -171,17 +170,10 @@ func _mv_calm(e: Dictionary) -> void:
 
 func _update_enemies(delta: float) -> void:
 	super(delta)
-	if not _mv_warm:   # шейдер пятна готовится сразу при входе, а не в миг первого приёма
-		_mv_warm = true
-		var at := player.global_position - Vector3(0, 0.9, 0)
-		var m := GroundMark.build({"k": 0, "c": at, "d": Vector3.FORWARD, "r": 2.0, "w": 1.0, "a": 0.5}, func(p: Vector3) -> float: return p.y, Color.WHITE)
-		GroundMark.fill(m, 0.0, 0.0)
-		world_root.add_child(m)
-		get_tree().create_timer(1.0).timeout.connect(m.queue_free)
 	_mv_scan += delta
 	if _mv_scan > 1.5 and OS.has_feature("editor"):   # положили в папку новый приём
 		_mv_scan = 0.0
-		if Game._list_res(MOVES).size() != _mv_all.size():
+		if FileWatch.res(MOVES).size() != _mv_all.size():
 			_mv_all.clear()
 	var i := _mv_zones.size()
 	while i > 0:
