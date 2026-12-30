@@ -515,3 +515,22 @@ func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
 			e["hush"] = true
 		return e
 	return {}
+
+# ───── РИСУНОК ЗАРАНЕЕ (scripts/common/shader_warm.gd) ─────
+# всё, что появляется в мире не сразу: [материал или файл шейдера, сетка (пусто — как у кубических моделей)]
+func _fx_list() -> Array:
+	var quad := QuadMesh.new()
+	var ball := SphereMesh.new()
+	var out := []
+	for it: Array in [["cue", CUE_SHADER, quad], ["eyes", EYES_SHADER, ball], ["stars", STARS_SHADER, ball]]:
+		var m := ShaderMaterial.new()
+		m.shader = ShaderWarm.shader(it[0], it[1])
+		out.append([m, it[2]])
+	for alpha: bool in [false, true]:
+		for lit: bool in [true, false]:
+			out.append([_mob_mat(lit, alpha), null])
+	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life"]:
+		out.append(["res://shaders/%s.gdshader" % f, null])
+	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye"]:
+		out.append(["res://shaders/%s.gdshader" % f, quad])
+	return out
