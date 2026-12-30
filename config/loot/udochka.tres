@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Старая удочка"
+description = "Рыбы на крючке нет, зато достаёт далеко."
+icon = "lt_udochka"
+kind = 0
+places = Array[String](["beach", "flooded", "home"])
+mobs = Array[String](["drowned"])
+base = "knut"
+trick = 6

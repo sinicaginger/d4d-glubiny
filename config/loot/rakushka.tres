@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ракушка"
+description = "Внутри шумит море, а иногда кто-то поёт."
+icon = "lt_rakushka"
+kind = 6
+places = Array[String](["beach", "flooded"])
+mobs = Array[String](["keep_mire", "drowned"])
+mana = 10
+swim = 0.3

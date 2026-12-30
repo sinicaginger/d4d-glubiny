@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Шоколадка"
+kind = 7
+places = Array[String](["trakt", "wastes", "home", "beach", "meadow", "wilds"])
+weight = 0.8
+stack = "shokoladka"
+count = Vector2i(1, 2)

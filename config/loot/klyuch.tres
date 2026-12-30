@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ключ ни от чего"
+description = "Замок к нему ещё не придумали."
+icon = "lt_klyuch"
+kind = 6
+places = Array[String](["keep", "crypt", "trakt", "home"])
+mobs = Array[String](["mimic", "keep_knight"])
+mob_chance = 0.25
+gold = 0.3

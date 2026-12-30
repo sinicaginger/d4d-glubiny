@@ -11,3 +11,6 @@ does = "Машина и мотоцикл прыгают: коротко нажм
 rumor = "{side}, {far}, у заправки валяются рессоры. Старик клялся, что они с луномобиля. Врал, наверное."
 place = 2
 color = Color(1, 0.8, 0.45, 1)
+in_chests = Array[String](["trakt", "wastes"])
+mobs = Array[String](["iron_dog"])
+mob_chance = 0.03

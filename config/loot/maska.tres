@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Маска призрака"
+description = "Внутри холодно, и кажется, что ты не один."
+icon = "lt_maska"
+kind = 2
+rarity = 2
+places = Array[String](["crypt", "abyss", "keep"])
+mobs = Array[String](["ghost", "frostbride"])
+armor = 1
+steal = 0.03
+mana = 20

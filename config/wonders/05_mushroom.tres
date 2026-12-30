@@ -11,3 +11,6 @@ does = "Бросишь, и он прирастёт. Подбросит геро�
 rumor = "{side}, {far}, есть пещера, где грибы светятся. На самом дне растёт такой, от которого отскакивают камни."
 place = 8
 color = Color(1, 0.62, 0.75, 1)
+in_chests = Array[String](["shroom", "mire", "forest"])
+mobs = Array[String](["shroom"])
+mob_chance = 0.02

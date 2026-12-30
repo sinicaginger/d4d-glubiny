@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Липкий кистень"
+description = "На цепи слизень. Он не против."
+icon = "lt_slizkisten"
+kind = 0
+places = Array[String](["home", "meadow", "mire"])
+mobs = Array[String](["slime"])
+mob_chance = 0.05
+base = "kisten"
+trick = 8

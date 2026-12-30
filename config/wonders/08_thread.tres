@@ -11,3 +11,6 @@ does = "Брошенное оружие возвращается в руку."
 rumor = "{side}, {far}, на поляне живёт зверь с красной ниткой на лапе. Что к ней привяжешь, то не потеряешь."
 place = 6
 color = Color(1, 0.4, 0.42, 1)
+in_chests = Array[String](["crypt", "abyss"])
+mobs = Array[String](["spider", "wraith"])
+mob_chance = 0.03

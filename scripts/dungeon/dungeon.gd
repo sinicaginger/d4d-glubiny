@@ -564,9 +564,9 @@ func _physics_process(delta: float) -> void:
 	if water_run:
 		swimming = false
 	if swimming:
-		spd *= CFG.swim_speed
+		spd *= CFG.swim_speed * (1.0 + _lt_fx("swim"))
 	elif in_pool and not water_run and (pn == "вода" or pn == "чернила"):
-		spd *= 0.6
+		spd *= minf(1.0, 0.6 * (1.0 + _lt_fx("swim")))
 	if webs.has(pc):
 		spd *= 0.4
 	if timed.has("slowed"):
@@ -1084,7 +1084,7 @@ func _swim_out(hv: Vector3, delta: float) -> bool:
 # на сколько метров поднимает прыжок: пешком или верхом (у каждой птицы свой)
 func _jump_rise(mounted: bool) -> float:
 	var v := CFG.jump_velocity * (_wdef().mount_jump * _mount_k(1) if mounted else 1.0)
-	return v * v / (2.0 * maxf(1.0, CFG.gravity))
+	return v * v / (2.0 * maxf(1.0, CFG.gravity)) * (1.0 if mounted else 1.0 + _lt_fx("jump"))
 
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if driving:
@@ -1154,7 +1154,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		if jump_buf > 0.0 and coyote > 0.0 and (stamina >= CFG.jump_cost or not CFG.jump_needs_stamina):
 			jump_buf = 0.0
 			coyote = 0.0
-			vel_y = CFG.jump_velocity * (_board_def().jump if board_on else 0.75 if water else 1.0) * (_wdef().mount_jump * _mount_k(1) if riding else 1.0)
+			vel_y = CFG.jump_velocity * (_board_def().jump if board_on else 0.75 if water else 1.0) * (_wdef().mount_jump * _mount_k(1) if riding else sqrt(1.0 + _lt_fx("jump")))
 			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
@@ -1218,7 +1218,7 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 		var pc2 := _cell_of(player.global_position)
 		var safe := maxf(CFG.fall_safe_height, _jump_rise(false) + 0.4) + (_jump_rise(true) if riding else 0.0)   # свой прыжок не ранит никогда
 		if drop > safe and not (CFG.water_breaks_fall and _in_water(pc2)) and not (CFG.test_on and CFG.god_no_fall):
-			var dmg := (drop - safe) * CFG.fall_damage_per_m
+			var dmg := (drop - safe) * CFG.fall_damage_per_m * (1.0 - minf(1.0, _lt_fx("fall")))
 			shake = maxf(shake, 0.5)
 			last_hit_by = "падение с высоты %d м" % int(round(drop))
 			_burst(player.global_position + Vector3(0, -0.8, 0), Color(0.5, 0.45, 0.4), 10, 3.0)

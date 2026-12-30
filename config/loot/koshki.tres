@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ботинки с шипами"
+description = "Скалы их побаиваются."
+icon = "lt_koshki"
+kind = 4
+rarity = 1
+places = Array[String](["snow", "wastes", "trakt", "keep"])
+mobs = Array[String](["hound"])
+mob_chance = 0.04
+armor = 2
+climb = 0.35

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лук-арфа"
+description = "После выстрела ещё немного звучит."
+icon = "lt_arfa"
+kind = 0
+rarity = 2
+places = Array[String](["keep", "wilds", "sand_city", "tower"])
+mobs = Array[String](["ghost"])
+mob_chance = 0.05
+base = "dlinnyy_luk"
+trick = 10

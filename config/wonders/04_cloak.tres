@@ -11,3 +11,6 @@ does = "Ещё один прыжок, прямо от воздуха."
 rumor = "{side}, {far}, стоит гора. На самой макушке что-то белеет, и это не снег."
 place = 1
 color = Color(0.92, 0.96, 1, 1)
+in_chests = Array[String](["wilds", "tower", "snow"])
+mobs = Array[String](["ghost"])
+mob_chance = 0.03

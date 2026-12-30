@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Галоши с лягушкой"
+description = "Лягушка нарисована. Наверное."
+icon = "lt_galoshi"
+kind = 4
+places = Array[String](["mire", "home", "beach"])
+mobs = Array[String](["slime"])
+mob_chance = 0.03
+armor = 1
+jump = 0.1
+swim = 0.3

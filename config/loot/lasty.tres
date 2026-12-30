@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ласты"
+description = "По суше лучше не бегать. Но можно."
+icon = "lt_lasty"
+kind = 4
+rarity = 1
+places = Array[String](["beach", "flooded"])
+mobs = Array[String](["drowned"])
+mob_chance = 0.06
+armor = 0.5
+speed = -0.04
+swim = 0.6

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Доспех из панцирей"
+description = "Поскрипывает на ходу."
+icon = "lt_pancir"
+kind = 3
+rarity = 1
+places = Array[String](["desert", "wastes"])
+mobs = Array[String](["beetle"])
+mob_chance = 0.05
+armor = 6
+speed = -0.03
+thorns = 2

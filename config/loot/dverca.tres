@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Дверца от буфета"
+description = "Закрыта. Можно постучать."
+icon = "lt_dverca"
+kind = 1
+places = Array[String](["home", "trakt", "keep"])
+mobs = Array[String](["mimic"])
+mob_chance = 0.5
+block = 0.78
+angle = 95
+armor = 1

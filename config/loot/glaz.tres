@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Стеклянный глаз"
+description = "Видит чуть больше, чем показывает."
+icon = "lt_glaz"
+kind = 6
+rarity = 1
+places = Array[String](["crypt", "abyss", "keep", "desert"])
+mobs = Array[String](["spider", "glassling"])
+mob_chance = 0.05
+crit = 0.08

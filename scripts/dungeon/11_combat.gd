@@ -538,7 +538,7 @@ func _drop_item(pos: Vector3, it: Dictionary, thrown := false) -> void:
 		lab.pixel_size = 0.005
 		lab.visibility_range_end = 6.0
 		root.add_child(lab)
-	if int(it.get("rarity", 0)) >= 2:
+	if int(it.get("rarity", 0)) >= 2 and bool(call("_lt_shine")):
 		var l := OmniLight3D.new()
 		l.light_color = col
 		l.light_energy = 0.7
@@ -601,7 +601,7 @@ func _update_pickups(delta: float) -> void:
 					pk["full_warned"] = true
 					_say("Инвентарь полон!", 1.5)
 			continue
-		var mrad := 9.0 if bool(S.get("magnet", false)) else 2.5
+		var mrad := 9.0 if bool(S.get("magnet", false)) or _lt_fx("magnet") > 0.0 else 2.5
 		if kind == "gold" and d.length() < mrad:
 			n.global_position += d.normalized() * minf(d.length(), (14.0 if mrad > 3.0 else 6.0) * delta)
 			n.global_position.y = _fh(_cell_of(n.global_position))
@@ -817,14 +817,15 @@ func _interact() -> void:
 			var drop_at := pos + toward.normalized() * 0.9
 			var luck := float(S.get("luck", 0.0))
 			_drop_gold(drop_at, int(randi_range(8, 18) * (1.0 + float(floor_level) * 0.5) * (1.0 + float(q) * 0.6)))
+			var listed := bool(call("_lt_chest", it, drop_at, q))   # вещи этих мест: config/loot (12s3_loot.gd)
 			if it.has("weapon"):
 				# оружейный сундук: на каждом этаже гарантированно другое оружие, чем в руках
 				_drop_item(drop_at, _make_weapon_unlike(_weapon(), _roll_rarity(1)))
-			elif q >= 1 or randf() < 0.55 + luck:
+			elif not listed and (q >= 1 or randf() < 0.55 + luck):
 				_drop_item(drop_at, _make_item(_random_slot(), q + 1))
-			if randf() < 0.4 + 0.2 * float(q) + luck:
+			if not listed and randf() < 0.4 + 0.2 * float(q) + luck:
 				_drop_item(drop_at, _make_potion())
-			if randf() < CFG.chest_heal_drop:
+			if not listed and randf() < CFG.chest_heal_drop:
 				_drop_item(drop_at, _make_heal())
 			if randf() < 0.06 + 0.12 * float(q) + luck * 0.5:
 				_drop_relic(drop_at, _roll_relic())

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Руда"
+kind = 7
+places = Array[String](["crypt", "forge", "abyss", "keep", "wastes"])
+weight = 1.0
+stack = "ore"
+count = Vector2i(2, 4)

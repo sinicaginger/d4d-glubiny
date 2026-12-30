@@ -75,6 +75,9 @@ static func list(g: Node) -> Array:
 			add.call("Броня", func(_k: int) -> Dictionary: return g._at_hero_level(g._make_gear.bind(slot, row, _rar)))
 	for d: ClothDef in g._cloth_defs():
 		add.call("Броня", func(_k: int) -> Dictionary: return g._at_hero_level(g._make_cloth.bind(d)))
+	for d: LootThingDef in g._lt_things():   # config/loot: у каждой своя редкость, выбор сверху на них не действует
+		if d.kind != 7:
+			add.call("Оружие" if d.kind == 0 else "Броня", func(_k: int) -> Dictionary: return g._at_hero_level(g._lt_make.bind(d)))
 	_gear(g, add)
 	add.call("Зелья", g._make_heal)
 	for pc: int in g.POTION_COLORS.size():

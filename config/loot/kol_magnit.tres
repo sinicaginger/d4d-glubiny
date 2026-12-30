@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кольцо-магнит"
+description = "Монеты сами находят дорогу."
+icon = "lt_kol_magnit"
+rarity = 1
+places = Array[String](["trakt", "forge", "wastes"])
+mobs = Array[String](["watcher"])
+mob_chance = 0.06
+gold = 0.1
+magnet = true

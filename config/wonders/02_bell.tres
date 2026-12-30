@@ -11,3 +11,6 @@ does = "Позвони в него, и прибегут все, с кем ты �
 rumor = "{side}, {far}, стоят камни, которые поют. Кто споёт с ними вместе, тому они что-то отдадут."
 place = 5
 color = Color(0.7, 0.8, 1, 1)
+in_chests = Array[String](["keep", "crypt", "home"])
+mobs = Array[String](["skeleton"])
+mob_chance = 0.02
