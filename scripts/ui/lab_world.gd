@@ -37,6 +37,7 @@ const PAGES := [
 	["Замки и башни: сколько, вид камня, окна", "res://config/castles.tres"], ["Замки и башни: какие бывают", "res://config/castles/"], ["Замок с подземельем: огонёк, кто внизу, крюк", "res://config/keep.tres"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Вещи: сундуки, шансы, вид", "res://config/loot.tres"], ["Вещи: какие бывают, где и с кого", "res://config/loot/"], ["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Дневные слизни: как часто, откуда, сила", "res://config/day_slimes.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Страшная ночь: твари и злые друзья", LabDread.N], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
+	["Бой: заряд, выносливость, приёмы, счётчик", "res://config/fight.tres"], ["Как дерётся каждый тип оружия", "res://config/weapon_styles/"], ["Приёмы врагов", "res://config/moves/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Рубка деревьев: сколько ударов, дерево с них", "res://config/axe.tres"], ["Добыча киркой: порода, завалы, карта", "res://config/mining.tres"], ["Добыча киркой: какие бывают жилы", "res://config/veins/"],
 	["Свой дом: сколько, цвета, свет", "res://config/home.tres"], ["Свой дом: что строят и из чего", "res://config/home_parts/"],
@@ -77,6 +78,8 @@ const SWITCHES := [
 	["Выживание"],
 	["Биты и трубы рядом с мечами: 0 — только сделать, 1 — наравне", "res://config/craft.tres", "junk_weapons"],
 	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Окошко с крутящейся моделью при наведении на вещь", "res://config/icons.tres", "card_on"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
+	["Бой"], ["Новый бой: снять — всё точно как раньше, все пять новинок разом", "res://config/fight.tres", "on"],
+	["Заряженный удар: попадания наполняют синюю полоску, держи левую кнопку и отпусти", "res://config/fight.tres", "charge_on"], ["Удары почти не тратят выносливость", "res://config/fight.tres", "light_on"], ["Каждое оружие дерётся по-своему", "res://config/fight.tres", "styles_on"], ["Счётчик попаданий: без промахов бьёшь больнее", "res://config/fight.tres", "streak_on"],
 	["Герой"], ["Фигура героя и всех людей", LOOK, "figure"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"],
@@ -105,10 +108,10 @@ const TABS := [
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/first_parcels.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", [], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/snow_crown.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/coal_mine.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
-	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", "res://config/day_slimes.tres", NIGHT]],
+	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", "res://config/moves/", "res://config/day_slimes.tres", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
-	["Герой", ["Герой", "Как двигаться"], [FIGURES, "res://config/worn.tres", "res://config/worn/", "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
+	["Герой", ["Бой", "Герой", "Как двигаться"], ["res://config/fight.tres", "res://config/weapon_styles/", FIGURES, "res://config/worn.tres", "res://config/worn/", "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/mining.tres", "res://config/veins/", "res://config/home.tres", "res://config/home_parts/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
@@ -163,8 +166,8 @@ const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
 const LabMobs := preload("res://scripts/ui/lab_mobs.gd")
 # что значит пустой список: как у _res_list
-const MOB_EMPTY := {"field_mobs": ["", "врага", "никого: врагов на полях нет", true], "camp_kinds": ["", "врага", "те же, что на полях этого биома", true], "night_kinds": ["", "врага", "те же, что водятся в этом биоме", true]}
-const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
+const MOB_EMPTY := {"field_mobs": ["", "врага", "никого: врагов на полях нет", true], "camp_kinds": ["", "врага", "те же, что на полях этого биома", true], "night_kinds": ["", "врага", "те же, что водятся в этом биоме", true], "hosts": ["", "хозяина", "никто из хозяев", false]}
+const MOB_LISTS := ["mobs", "hosts", "field_mobs", "camp_kinds", "night_kinds"]
 # списки файлов: класс → [папка, что добавить, что значит пустой список, имеет ли смысл «доля» (повтор = чаще)]
 const FILE_LISTS := {"SurfaceBiomeDef": [BIOMES, "биом", "в любых биомах", false], "TreeDef": ["res://config/trees/", "дерево", "деревьев нет", true], "RockDef": ["res://config/rocks/", "камень", "только простые валуны", true]}
 const PLACE_LISTS := ["places", "in_chests"]   # где бывают сундуки: вещи и чудеса
@@ -1141,6 +1144,7 @@ func _story_note(path: String) -> String:
 
 # чего ждут числа страницы: [папка, файл или «Мир: раздел», файл галочки, поле]. Галочка снята — страница об этом говорит
 const NEEDS := [
+	["res://config/moves/", "res://config/fight.tres", "on"], ["res://config/weapon_styles/", "res://config/fight.tres", "on"], ["res://config/moves/", "res://config/fight.tres", "moves_on"], ["res://config/weapon_styles/", "res://config/fight.tres", "styles_on"], ["res://config/fight.tres|charge_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|light_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|moves_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|styles_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|streak_on", "res://config/fight.tres", "on"],
 	["res://config/lairs/", "res://config/realms.tres", "lairs"],
 	["res://config/glades/", "res://config/glades.tres", "enabled"], ["res://config/castles/", "res://config/castles.tres", "enabled"], ["res://config/keep.tres", "res://config/castles.tres", "enabled"],
 	["res://config/wonders/", "res://config/wonders.tres", "enabled"], ["res://config/creatures/", "res://config/creatures.tres", "enabled"], ["res://config/finds/", W, "on_finds"],
@@ -2056,6 +2060,7 @@ func _store(path: String, text: String) -> bool:
 		return false
 	f.store_string(text)
 	f.close()
+	FileWatch.forget()
 	return true
 
 func _undo_push(before: Dictionary) -> void:

@@ -74,6 +74,9 @@ func _nt_swap(k: float, most: int) -> void:
 		if not is_instance_valid(en) or float(e["hp"]) <= 0.0:
 			continue
 		if not e.has("nt"):
+			if e.has("nt_x") and (k <= 0.0 or not _nt_can(e)):   # твари из темноты днём ни к чему
+				_nt_drop(i)
+				continue
 			if k <= 0.0 or made >= most or not (d.mobs or e.has("nt_x")) or (en as Node3D).global_position.distance_squared_to(pp) > 8100.0 or k < _nt_turn_at(e) or not _nt_can(e):
 				continue
 			if not e.has("nt_x") and not _nt_stays(e):
@@ -174,7 +177,7 @@ func _nt_more(n: int, dist: Vector2) -> void:
 		var p := _nt_spot(dist)
 		if p == Vector3.INF:
 			return
-		var own := _mobs_at(_cell_of(p)).filter(func(m: String) -> bool: return m != "mimic")   # сила и добыча — как у местного врага
+		var own := _mobs_at(_cell_of(p)).filter(func(m: String) -> bool: return m != "mimic" and (Game.enemy_defs[m] as EnemyDef).brain == null)   # сила и добыча — как у местного врага; у кого свои повадки (зарывается), не зовём
 		var kind: String = own.pick_random() if not own.is_empty() else "slime"
 		if not Game.enemy_defs.has(kind):
 			return
@@ -648,7 +651,7 @@ func _car_frame(delta: float) -> void:
 	if _nt_hot_t < 0.9:
 		return
 	_nt_hot_t = 0.0
-	var md := FileAccess.get_md5(NT_FILE)
+	var md := FileWatch.md5(NT_FILE)
 	if _nt_md != "" and md != _nt_md:
 		Game.reread(NT_FILE)
 		_nt_again()

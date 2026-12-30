@@ -170,6 +170,10 @@ func _fr_form(id: String) -> CreatureDef:
 func _fr_el(_f: Dictionary, _e: Dictionary) -> float:
 	return 1.0
 
+# удар молнией из точки from: деревянное может загореться (12n4e_friend_spark.gd)
+func _fr_shock(_from: Vector3, _e: Dictionary) -> void:
+	pass
+
 # друг ударил
 func _fr_struck(f: Dictionary) -> void:
 	_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
@@ -587,6 +591,7 @@ func _fr_fight(f: Dictionary, delta: float) -> bool:
 	_hit_enemy(e, dmg * _fr_el(f, e), v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
 	if d.element == 4:
 		_burst(ep + Vector3(0, 1.0, 0), ELEM["bolt"], 10, 4.0)
+		_fr_shock(lk.position + Vector3(0, 0.6, 0), e)
 	_fh_draw(f, e)
 	_fr_struck(f)
 	return true
@@ -610,6 +615,8 @@ func _fr_zap(f: Dictionary, e: Dictionary, dmg: float) -> void:
 		var dir := np - from
 		dir.y = 0.0
 		_hit_enemy(now, dmg * pow(0.7, float(i)) * _fr_el(f, now), dir.normalized() if dir.length() > 0.05 else _look_flat(), 1.2, d.stun, elem)
+		if d.element == 4:
+			_fr_shock(from, now)
 		var next := {}
 		var bd := 6.0      # докуда перескакивает, м
 		for o: Dictionary in enemies:

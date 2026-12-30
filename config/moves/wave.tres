@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Волна"
+about = "Утопленник гонит волну веером, отбрасывает и замедляет"
+mobs = Array[String](["drowned"])
+hosts = Array[String]([])
+shape = 3
+size = 6.0
+fan = 60.0
+range_m = Vector2(0.0, 6.0)
+warn = 1.0
+damage = 1.0
+effect = 3
+push = 11.0
+color = Color(0.35, 0.75, 1.0, 1)
+look = 6
+cooldown = 10.0

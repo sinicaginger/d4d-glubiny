@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="WeaponStyleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_style_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Клинок"
+c_look = 3
+c_wide = 0.2
+charge = 0
+charge_reach = 3.4
+charge_push = 9.0

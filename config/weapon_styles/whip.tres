@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponStyleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_style_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кнут"
+a_look = 3
+a_wide = 0.3
+a_push = 0.6
+b_look = 3
+b_wide = 0.3
+b_push = 0.6
+c_look = 2
+c_reach = 1.25
+c_wide = -0.2
+c_stun = 0.4
+c_push = 0.3
+charge = 5
+charge_reach = 7.0
+charge_damage = 0.7
+charge_stun = 1.1
+charge_push = 0.0
+charge_color = Color(0.85, 0.65, 1.0, 1)

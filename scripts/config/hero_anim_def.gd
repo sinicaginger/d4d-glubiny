@@ -138,7 +138,7 @@ static func current() -> HeroAnimDef:
 		_cur = load(PATH) as HeroAnimDef if ResourceLoader.exists(PATH) else HeroAnimDef.new()
 		_mt = FileAccess.get_modified_time(PATH) if FileAccess.file_exists(PATH) else 0
 	elif OS.has_feature("editor") and FileAccess.file_exists(PATH):
-		var m := FileAccess.get_modified_time(PATH)
+		var m := FileWatch.time(PATH)
 		if m != _mt:
 			_mt = m
 			var n := ResourceLoader.load(PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as HeroAnimDef
@@ -153,4 +153,5 @@ func store() -> Error:
 	if e == OK and uid != ResourceUID.INVALID_ID:
 		ResourceSaver.set_uid(PATH, uid)
 	_mt = FileAccess.get_modified_time(PATH)
+	FileWatch.forget()
 	return e

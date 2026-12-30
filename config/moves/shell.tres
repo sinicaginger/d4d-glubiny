@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Панцирь"
+about = "Жук закрывается: почти не пробить, расколет заряженный удар"
+mobs = Array[String](["beetle", "sand_guard", "glassling"])
+hosts = Array[String](["golem"])
+shape = 0
+size = 1.6
+range_m = Vector2(0.0, 9.0)
+warn = 0.7
+damage = 0.8
+push = 8.0
+special = 2
+special_time = 4.5
+color = Color(0.45, 0.8, 1.0, 1)
+cooldown = 14.0
+rest = 0.3

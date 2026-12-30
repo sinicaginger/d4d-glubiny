@@ -81,6 +81,7 @@ extends Resource
 @export_group("Стихия")
 ## Кто из друзей против него сильнее — config/creatures.tres → «Стихии»
 @export_enum("обычный", "огонь", "лёд", "вода", "растение", "камень", "железо") var nature := 0   ## из чего он
+@export var wooden := false                      ## деревянный: от молнии друга может загореться (creatures.tres → «Стихии»)
 
 @export_group("Приручить")
 ## Ослабел в бою — подойди и угости. Общие правила — config/creatures.tres → «Приручить врага»

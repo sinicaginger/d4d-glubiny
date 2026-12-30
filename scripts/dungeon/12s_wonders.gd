@@ -765,12 +765,12 @@ func _wd_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var fs := [WD_FILE]
-	for fn: String in DirAccess.get_files_at(WD_DIR):
+	for fn: String in FileWatch.files(WD_DIR):
 		if fn.ends_with(".tres"):
 			fs.append(WD_DIR + fn)
 	var again: bool = not _wd_md.is_empty() and fs.size() != _wd_md.size()
 	for f: String in fs:
-		var md := FileAccess.get_md5(f)
+		var md := FileWatch.md5(f)
 		if _wd_md.has(f) and _wd_md[f] != md:
 			Game.reread(f)
 			again = true

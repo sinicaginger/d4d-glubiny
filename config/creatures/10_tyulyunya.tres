@@ -43,3 +43,5 @@ rare_stripe = Color(0.24, 0.28, 0.46, 1)
 rare_accent = Color(0.75, 0.95, 1, 1)
 way = 2
 way_need = 6
+gift = 10
+gift_every = 8.0

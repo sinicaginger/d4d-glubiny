@@ -293,6 +293,6 @@ func _sand_hot() -> void:
 	super()
 	if not surface or try_biome != null or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(GIANT_FILE):
 		return
-	if _giant_md != FileAccess.get_md5(GIANT_FILE):
+	if _giant_md != FileWatch.md5(GIANT_FILE):
 		_giant_d = Game.reread(GIANT_FILE) as SnowGiantDef
 		_giant_build()

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Дождь из стрел"
+about = "Лучник стреляет в небо, стрелы падают туда, где ты стоишь"
+mobs = Array[String](["archer", "watcher"])
+hosts = Array[String]([])
+spare = 3
+shape = 1
+size = 2.3
+range_m = Vector2(4.0, 18.0)
+warn = 1.2
+damage = 1.2
+push = 2.0
+color = Color(1.0, 0.85, 0.4, 1)
+look = 2
+cooldown = 11.0

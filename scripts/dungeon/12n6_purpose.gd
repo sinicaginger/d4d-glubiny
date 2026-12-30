@@ -326,7 +326,7 @@ func _purpose_hot(delta: float) -> void:
 	if _pur_hot_t < 1.0:
 		return
 	_pur_hot_t = 0.0
-	var md := FileAccess.get_md5(PUR_FILE)
+	var md := FileWatch.md5(PUR_FILE)
 	if _pur_md != "" and md != _pur_md:
 		var was := _purpose_on() and _purpose().glade_free
 		Game.reread(PUR_FILE)

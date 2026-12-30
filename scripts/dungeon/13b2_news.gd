@@ -152,7 +152,7 @@ func _news_hot(delta: float) -> void:
 		return
 	_news_hot_t = 1.0
 	for f: String in [NEWS_FILE, XP_FILE]:
-		var md := FileAccess.get_modified_time(f)
+		var md := FileWatch.time(f)
 		if _news_md.has(f) and md != _news_md[f]:
 			Game.reread(f)
 		_news_md[f] = md

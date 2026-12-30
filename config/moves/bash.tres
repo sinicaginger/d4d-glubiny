@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Удар щитом"
+about = "Бьёт щитом веером и далеко отбрасывает"
+mobs = Array[String](["guard"])
+hosts = Array[String]([])
+spare = 6
+shape = 3
+size = 3.2
+fan = 80.0
+range_m = Vector2(0.0, 3.5)
+warn = 0.9
+damage = 1.1
+push = 13.0
+color = Color(1.0, 0.75, 0.4, 1)
+cooldown = 9.0

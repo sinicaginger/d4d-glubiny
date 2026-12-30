@@ -119,10 +119,8 @@ func _cue_put(i: int, at: Vector3, k: float) -> void:
 	if not is_instance_valid(_cues[i]):
 		var q := QuadMesh.new()
 		q.size = Vector2(2, 2)
-		var sh := Shader.new()
-		sh.code = CUE_SHADER
 		var m := ShaderMaterial.new()
-		m.shader = sh
+		m.shader = ShaderWarm.shader("cue", CUE_SHADER)
 		m.render_priority = 9
 		var mi := MeshInstance3D.new()
 		mi.mesh = q

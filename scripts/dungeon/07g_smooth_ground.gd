@@ -49,7 +49,7 @@ func _sg_reload() -> void:
 			sg_def.set(p["name"], f.get(p["name"]))
 
 func _sg_changed() -> bool:
-	var mt := int(FileAccess.get_modified_time(SG_CONFIG))
+	var mt := int(FileWatch.time(SG_CONFIG))
 	if mt == _sg_mtime:
 		return false
 	_sg_mtime = mt
