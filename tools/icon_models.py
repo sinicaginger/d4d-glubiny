@@ -187,7 +187,7 @@ def _():
     a = ["....WW.", "..BBBWW", "bBBBBBW", "bbBBBBW", "bbBBBBW", "bbBBBBW", "bBBBBBW", "..BBBWW", "....WW."]
     m.art(a, AXE, 2, 11).art([r[::-1] for r in a], AXE, -7, 11)
     return m.box(0, 0, 22, 1, 1, 24, "W").box(-1, -1, 15, 2, 2, 16, "G").box(0, -1, 0, 1, 2, 1, "G")
-@item("kirka")
+@item("kirka", "kirka_med", "kirka_zhelezo")
 def _():
     m = haft(M(), 0, 18)
     for x in range(-8, 10):
@@ -523,6 +523,18 @@ def _():
                     m.put(x, y, z, "W" if z == -4 or (abs(x) <= 1 and y < 0) else "B")
     m.ell(0, 0, 13, 4.6, 4.2, 1.8, "W").ell(0, 0, 14.4, 2.4, 2.2, 1.4, "#1b1520")
     return m.put(1, -4, 3, "#4a2f1e").put(1, -4, 8, "#4a2f1e").put(1, -4, 11, "#4a2f1e")
+
+@item("nakidka")
+def _():   # из клоков тёплой шерсти: пушистая, до бёдер, большой белый воротник
+    wool = lambda x, y, z: "B-" if (x * 5 + z * 3 + y * 7) % 11 == 0 else "B+" if (x * 3 - z * 5 + y) % 7 == 0 else "B"
+    m = torso(M(W="#f2f7ff", B="#9eadd1"), lambda x, y, z: "W" if z < 1 else wool(x, y, z), lambda x, y, z: "W" if x == 8 else wool(x, y, z), 0)
+    for z in range(-2, 0):
+        for x in range(-7, 8):
+            for y in range(-4, 5):
+                if (x / 7.5) ** 2 + (y / 4.5) ** 2 <= 1.05:
+                    m.put(x, y, z, "W" if z == -2 else wool(x, y, z))
+    m.ell(0, 0, 12.6, 5.6, 4.8, 2.4, "W").ell(0, 0, 14.4, 2.4, 2.2, 1.6, "#1b1520")
+    return m.put(0, -5, 11, "#d6a63c").put(0, -5, 10, "#d6a63c")
 
 def pair(b, dx=8):
     m = M()
@@ -1091,6 +1103,16 @@ def _():
     for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
         m.ell(x, y, z, 1.4, 1.4, 1.3, "#d08a58").put(x, y, z + 1, "#f2b98c")
     return m
+def _ore(rock, dark, spot, shine):
+    m = M().ell(0, 0, 0, 6.6, 5.4, 4.8, lambda x, y, z: (rock if z > 1.5 else dark) if (round(x) * 3 + round(y) * 5 + round(z) * 7) % 5 else dark)
+    m.ell(4, -2, 3, 3.4, 3, 3, rock)
+    for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
+        m.ell(x, y, z, 1.7, 1.7, 1.6, spot).put(x, y, z + 1, shine)
+    return m
+@item("copper")
+def _(): return _ore("#8b8683", "#6f6a69", "#e8793a", "#ffc08a")
+@item("star")
+def _(): return _ore("#4a4d7c", "#373a62", "#7fd8ff", "#eafaff")
 @item("wood")
 def _():
     m = M()

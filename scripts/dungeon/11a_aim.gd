@@ -46,7 +46,7 @@ func _phys_hot(delta: float) -> void:
 	_phys_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(PHYS_FILE):
 		return
-	var md := FileAccess.get_md5(PHYS_FILE)
+	var md := FileWatch.md5(PHYS_FILE)
 	if _phys_md != "" and md != _phys_md:
 		var nd := Game.reread(PHYS_FILE) as PhysicalDef
 		if nd != null:

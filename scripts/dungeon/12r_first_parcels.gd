@@ -878,7 +878,7 @@ func _fp_leave() -> void:
 func _fp_hot() -> void:
 	if not OS.has_feature("editor") or not FileAccess.file_exists(FP_FILE):
 		return
-	var md := FileAccess.get_md5(FP_FILE)
+	var md := FileWatch.md5(FP_FILE)
 	if _fp_md != "" and md != _fp_md:
 		Game.reread(FP_FILE)
 		_fp_d = null

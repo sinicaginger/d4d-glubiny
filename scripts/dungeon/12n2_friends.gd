@@ -106,7 +106,7 @@ func _fr_help(kind: int) -> float:
 	var s := 0.0
 	for f: Dictionary in _fr:
 		var d: CreatureDef = f["def"]
-		if d.help == kind:
+		if d.help == kind and not _fr_out(f):
 			s += d.help_power * _cr_k(f["id"])
 	return s
 
@@ -117,7 +117,7 @@ func _fr_stove() -> Dictionary:
 	var best := {}
 	if _crd().help and _crd().enabled:
 		for f: Dictionary in _fr:
-			if (f["def"] as CreatureDef).help == 7 and (best.is_empty() or _fr_heat(f) > _fr_heat(best)):
+			if (f["def"] as CreatureDef).help == 7 and not _fr_out(f) and (best.is_empty() or _fr_heat(f) > _fr_heat(best)):
 				best = f
 	return best
 
@@ -385,6 +385,14 @@ func _fr_ride(_delta: float) -> void:
 func _fr_leave(_f: Dictionary, _i: int, _delta: float) -> bool:
 	return false
 
+# → 12n2e_friends_hp.gd: друг устал — ни помощи, ни драки
+func _fr_out(_f: Dictionary) -> bool:
+	return false
+
+# друг ударил врага: тот может на него разозлиться
+func _fh_draw(_f: Dictionary, _e: Dictionary) -> void:
+	pass
+
 # помощь, которая не зависит от того, где кто стоит
 func _fr_body(delta: float) -> void:
 	# силы: возвращаем часть того, что ушло за кадр. Рывки (удар, прыжок) не в счёт
@@ -434,9 +442,10 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	_fr_always(f, delta)
 	lk.eat = 0.0
 	var pv := _fr_pace()
-	if _crd().fight and d.fight > 0.0 and pv.length() < 12.0 and _fr_fight(f, delta):
+	var able := not _fr_out(f)
+	if able and _crd().fight and d.fight > 0.0 and pv.length() < 12.0 and _fr_fight(f, delta):
 		return
-	if d.help == 5 and _crd().help and pv.length() < 12.0 and _fr_seek(f, delta):
+	if able and d.help == 5 and _crd().help and pv.length() < 12.0 and _fr_seek(f, delta):
 		return
 	# просто рядом: бежит с той же скоростью, что и герой, и понемногу подтягивается к своему месту
 	var goal := _fr_spot(i)
@@ -578,6 +587,7 @@ func _fr_fight(f: Dictionary, delta: float) -> bool:
 	_hit_enemy(e, dmg * _fr_el(f, e), v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
 	if d.element == 4:
 		_burst(ep + Vector3(0, 1.0, 0), ELEM["bolt"], 10, 4.0)
+	_fh_draw(f, e)
 	_fr_struck(f)
 	return true
 

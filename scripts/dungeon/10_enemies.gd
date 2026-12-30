@@ -258,6 +258,57 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	if kind == "boss":
 		e["flying"] = true
 		e["poise"] = 1.0
+	var pic := _mob_pic(e, kind, edef)
+	var root: Node3D = pic[0]
+	var spr: Sprite3D = pic[1]
+	var hpx: float = pic[2]
+	var px: float = pic[3]
+	var by: float = pic[4]
+	e["spr"] = spr
+	e["spr_y"] = spr.position.y
+	var look_id := String(biome.get("boss_look", "")) if kind == "boss" else ""   # у босса может быть облик врага из config/enemies
+	if Game.enemy_defs.has(look_id):
+		_mob3d_attach(e, root, spr, Game.enemy_defs[look_id], look_id, hpx * px, by)
+	else:
+		_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
+	e["shadow"] = root.get_node_or_null("Shadow")
+	e["base_mod"] = spr.modulate
+	e["h"] = hpx * px
+	e["y"] = by
+	var g := _fh(_cell_of(pos))
+	e["gy"] = g
+	e["home"] = Vector3(pos.x, g, pos.z)
+	e["wander"] = e["home"]
+	root.position = Vector3(pos.x, g + by, pos.z)
+	world_root.add_child(root)
+	e["node"] = root
+	e["lvl"] = fl
+	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
+		var dl := mini(_land_level(_cell_of(pos)), _wild_cap(pos))   # поле: уровень по месту (дальше от дома — сильнее)
+		if dl > fl:
+			e["lvl"] = dl
+			var k := _ehp_k(dl) / _ehp_k(fl)
+			var kd := _edmg_k(dl) / _edmg_k(fl)
+			e["hp"] = float(e["hp"]) * k
+			e["max_hp"] = float(e["max_hp"]) * k
+			e["dmg"] = float(e["dmg"]) * kd
+	_plate_make(e)
+	var bc := Color(0.7, 0.15, 0.15)
+	match kind:
+		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
+		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
+		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
+		"stump": bc = Color(0.62, 0.45, 0.27)
+	if edef != null and edef.model_one_color and e.has("m3d"):
+		bc = edef.model_body   # брызги — цвета самого врага
+	e["base_color"] = bc
+	enemies.append(e)
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
+	return e
+
+# сцена врага с картинкой, ещё не в мире: [сцена, картинка, высота картинки в точках, метров в точке, на сколько висит над землёй]
+func _mob_pic(e: Dictionary, kind: String, edef: EnemyDef) -> Array:
 	var tex: Texture2D
 	var px := 0.07
 	var hpx := 16.0
@@ -358,67 +409,118 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 		fl2.omni_range = 4.0
 		fl2.position.y = 0.6
 		root.add_child(fl2)
-	e["spr"] = spr
-	e["spr_y"] = spr.position.y
-	var look_id := String(biome.get("boss_look", "")) if kind == "boss" else ""   # у босса может быть облик врага из config/enemies
-	if Game.enemy_defs.has(look_id):
-		_mob3d_attach(e, root, spr, Game.enemy_defs[look_id], look_id, hpx * px, by)
-	else:
-		_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
-	e["shadow"] = root.get_node_or_null("Shadow")
-	e["base_mod"] = spr.modulate
-	e["h"] = hpx * px
-	e["y"] = by
-	var g := _fh(_cell_of(pos))
-	e["gy"] = g
-	e["home"] = Vector3(pos.x, g, pos.z)
-	e["wander"] = e["home"]
-	root.position = Vector3(pos.x, g + by, pos.z)
-	world_root.add_child(root)
-	e["node"] = root
-	e["lvl"] = fl
-	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
-		var dl := mini(_land_level(_cell_of(pos)), _wild_cap(pos))   # поле: уровень по месту (дальше от дома — сильнее)
-		if dl > fl:
-			e["lvl"] = dl
-			var k := _ehp_k(dl) / _ehp_k(fl)
-			var kd := _edmg_k(dl) / _edmg_k(fl)
-			e["hp"] = float(e["hp"]) * k
-			e["max_hp"] = float(e["max_hp"]) * k
-			e["dmg"] = float(e["dmg"]) * kd
-	_plate_make(e)
-	var bc := Color(0.7, 0.15, 0.15)
-	match kind:
-		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
-		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
-		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
-		"stump": bc = Color(0.62, 0.45, 0.27)
-	if edef != null and edef.model_one_color and e.has("m3d"):
-		bc = edef.model_body   # брызги — цвета самого врага
-	e["base_color"] = bc
-	enemies.append(e)
-	if e.has("brain"):
-		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
-	return e
+	return [root, spr, hpx, px, by]
 
 # ───── 3D-модели врагов из кубиков (scripts/common/mob_model.gd, EnemyDef → «3D-модель») ─────
 var _mob3d_cache := {}   # "id|рост" → готовая модель (копируется для каждого врага)
 
-func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
+# какая модель нужна: [ключ в _mob3d_cache, форма, сборка]. Пусто — враг остаётся картинкой
+func _mob3d_plan(spr: Sprite3D, edef: EnemyDef, kind: String, h: float) -> Array:
 	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
 	if edef == null or edef.model3d == 0 or (edef.model3d == 1 and not CFG.mob_models):
-		return
+		return []
 	var shape: String = MobModel.auto_shape(kind) if edef.model3d == 1 else MobModel.SHAPES[edef.model3d]
 	if shape == "":
-		return
+		return []
 	var H := edef.model_height if edef.model_height > 0.0 else h
 	if shape in ["blob", "shroom", "bug", "beast"]:
 		H = H * 0.85   # картинка приземистых — с пустотой сверху
 	var key := "%s|%.2f|%d" % [kind, H, spr.texture.get_rid().get_id() if spr.texture != null else 0]
+	if _mob3d_cache.has(key):
+		return [key, shape]
+	var c4: Array = edef.model_colors(spr.texture)
+	var mat := _mob_mat(spr.shaded, false)
+	var simple := CFG.mob_minimal
+	return [key, shape, func() -> Node3D: return MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], mat, simple)]
+
+func _mob3d_put(key: String, m: Node3D) -> void:
+	_mob3d_cache[key] = m
+	m.set_meta("body", _model_body(m))
+
+# ───── МОДЕЛИ ЗАРАНЕЕ, В ФОНЕ ─────
+# Первый враг каждого вида собирается из кубиков: от 5 до 280 мс, прямо посреди бега. Поэтому, когда мир открылся, модели всех
+# видов собираются по одной в фоновом потоке, а стая, чья модель ещё не готова, просыпается чуть позже (07f_surface.gd, _pack_wake)
+
+var _mob3d_todo: Array = []        # виды, чьи модели ещё не собраны
+var _mob3d_job := {}               # что собирается сейчас: {task, key, kind, out}
+var _mob3d_asked := false
+
+# true — вид готов (или собирать нечего), враг этого вида появится без рывка
+func _mob3d_ready(kind: String) -> bool:
+	if not _mob3d_asked:
+		return true
+	if String(_mob3d_job.get("kind", "")) == kind:
+		return false
+	var i := _mob3d_todo.find(kind)
+	if i < 0:
+		return true
+	if i > 0:   # уже нужен — вперёд остальных
+		_mob3d_todo.remove_at(i)
+		_mob3d_todo.push_front(kind)
+	return false
+
+func _mob3d_warm() -> void:
+	if not _mob3d_job.is_empty():
+		_mob3d_take(_mob3d_job["key"], false)
+		return
+	if not _mob3d_asked:
+		_mob3d_asked = true
+		_mob3d_todo = Game.enemy_defs.keys()
+	if _mob3d_todo.is_empty():
+		return
+	var kind: String = _mob3d_todo.pop_front()
+	var edef: EnemyDef = Game.enemy_defs.get(kind)
+	if edef == null or kind == "boss":
+		return
+	var e := {"ghostly": false, "light": Color(0, 0, 0, 0)}
+	e.merge(edef.to_stats(), true)
+	var pic := _mob_pic(e, kind, edef)
+	var plan := _mob3d_plan(pic[1], edef, kind, float(pic[2]) * float(pic[3]))
+	(pic[0] as Node).free()
+	if plan.size() < 3:
+		return
+	var job := {"key": plan[0], "kind": kind, "out": null}
+	var build: Callable = plan[2]
+	job["task"] = WorkerThreadPool.add_task(func() -> void: job["out"] = build.call(), false, "модель врага")
+	_mob3d_job = job
+
+# забрать готовую модель у фонового потока. wait — она нужна сейчас же
+func _mob3d_take(key: String, wait: bool) -> void:
+	if _mob3d_job.is_empty() or _mob3d_job["key"] != key or not (wait or WorkerThreadPool.is_task_completed(_mob3d_job["task"])):
+		return
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+	if _mob3d_cache.has(key):
+		(_mob3d_job["out"] as Node).free()
+	else:
+		_mob3d_put(key, _mob3d_job["out"])
+	_mob3d_job = {}
+
+# дождаться фона и выбросить, что он собрал
+func _mob3d_stop() -> void:
+	if _mob3d_job.is_empty():
+		return
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+	(_mob3d_job["out"] as Node).free()
+	_mob3d_todo.push_front(_mob3d_job["kind"])
+	_mob3d_job = {}
+
+# врагов поменяли в пульте: собрать заново
+func _mob3d_forget() -> void:
+	_mob3d_stop()
+	_mob3d_cache.clear()
+	_mob3d_asked = false
+
+func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
+	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
+	var plan := _mob3d_plan(spr, edef, kind, h)
+	if plan.is_empty():
+		return
+	var key: String = plan[0]
+	var shape: String = plan[1]
 	if not _mob3d_cache.has(key):
-		var c4: Array = edef.model_colors(spr.texture)
-		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false), CFG.mob_minimal)
-		(_mob3d_cache[key] as Node3D).set_meta("body", _model_body(_mob3d_cache[key]))
+		_mob3d_take(key, true)   # эту модель как раз собирает фон — дождаться
+	if not _mob3d_cache.has(key):
+		_mob3d_put(key, plan[2].call())
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	m.set_meta("shape", shape)
 	var holder := Node3D.new()
@@ -561,6 +663,8 @@ func _mob3d_update(delta: float) -> void:
 		var dir := (pp - p) if face_hero or spd <= 0.3 else v
 		if e.has("watch") and not bool(e["aggro"]):   # наблюдатель смотрит туда же, куда его луч
 			dir = Vector3(sin(float((e["watch"] as Dictionary)["yaw"])), 0, cos(float((e["watch"] as Dictionary)["yaw"])))
+		if e.has("hop") and spd <= 0.3 and not bool(e.get("aggro", false)):
+			dir = Vector3.ZERO   # присел между прыжками: смотрит туда же
 		dir.y = 0.0
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)
@@ -583,7 +687,7 @@ func _mob3d_update(delta: float) -> void:
 		if bool(e.get("m3d_lod", false)):
 			pass   # кусок целиком: только поворот и масштаб (ниже)
 		else:
-			MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
+			MobModel.animate(m, float(e["m3d_ph"]), spd if not e.has("hop") else 0.0, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
 			if e.has("sunk"):   # врыт в землю (EnemyHandle.sink)
 				m.position.y -= float(e["sunk"])
 		var spr: Sprite3D = e["spr"]
@@ -626,6 +730,8 @@ func _alert(e: Dictionary) -> void:
 	var en: Node3D = e["node"]
 	Audio.play_of("enemy_alert", String(e["kind"]), en.global_position)
 	_popup(en.global_position + Vector3(0, float(e["h"]) + 0.3, 0), "!", Color(1.0, 0.4, 0.2))
+	if e.has("stroll"):
+		return   # дневной слизень (12z2_day_slimes.gd) сам по себе, стаю рядом не поднимает
 	for o: Dictionary in enemies:
 		if not bool(o["aggro"]) and not o.has("calm"):
 			var on: Node3D = o["node"]
@@ -1031,7 +1137,7 @@ func _gain_xp(amount: int, kind := "", name_ := "", told := false) -> void:
 		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
 		mana = max_mana
 		var why := _xp_why(kind, name_)
-		_say("%s\n+5 к здоровью, +3 к мане, +0.5 к урону" % (_xpd().level_up.format({"level": level, "why": why}) if why != "" else "Новый уровень: %d" % level), 3.0)
+		_say("%s\n+5 HP, +3 MP, +0.5 к урону" % (_xpd().level_up.format({"level": level, "why": why}) if why != "" else "Новый уровень: %d" % level), 3.0)
 		Audio.play("level_up")
 		relic_flash = 0.6
 		need = _xp_need()
@@ -1105,7 +1211,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		var who := String(src.get("name", last_hit_by)) if not src.is_empty() else last_hit_by
 		if who == "":
 			who = "что-то"
-		_log_sum("hurt:" + who, dmg, who.left(1).to_upper() + who.substr(1) + ": −%d здоровья", Color(1.0, 0.55, 0.5))
+		_log_sum("hurt:" + who, dmg, who.left(1).to_upper() + who.substr(1) + ": −%d HP", Color(1.0, 0.55, 0.5))
 	iframes = CFG.hurt_iframes
 	hurt_flash = 0.6
 	shake = maxf(shake, 0.3)
@@ -1130,7 +1236,7 @@ func _e_climb(e: Dictionary) -> float:
 
 # сдвиг врага с учётом стен, высот и лестниц
 func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
-	if e.has("night"):
+	if e.has("night") or e.has("stroll"):
 		mv = _night_step(e, pos, mv)   # ночные твари не входят в круг огня и в деревни
 	if bool(e.get("under", false)):
 		# под землёй камни и уступы не мешают, мешает только вода
@@ -1391,7 +1497,9 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("nt_go")):
+		if e.has("hop"):
+			_hop_tick(e, delta, dist)
+		if float(e.get("hop_y", 0.0)) <= 0.0 and (dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("stroll") and not e.has("nt_go"))):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)
@@ -1498,7 +1606,7 @@ func _update_enemies(delta: float) -> void:
 			var wd := wt - pos
 			wd.y = 0.0
 			if wd.length() > 0.3:
-				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * float(e.get("pace", 0.35 if lead == null else 0.5)) * delta)
+				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * float(e.get("pace", 0.35 if lead == null else 0.5)) * float(e.get("hop_v", 1.0)) * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
 			var leash := float(e.get("leash", CFG.aggro_leash))
@@ -1538,7 +1646,11 @@ func _update_enemies(delta: float) -> void:
 			pos = _emove(e, pos, dp.normalized() * (rad + 0.35 - dp.length()))
 		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		_ground_enemy(e, en, en.global_position, delta)
-		if kind == "slime":
+		if e.has("hop"):
+			var hs := float(e["hop_s"])   # вытянут в полёте, сплющен на земле
+			spr.scale = Vector3(1.0 - hs * 0.5, 1.0 + hs, 1.0 - hs * 0.5) * (spr.scale.y if String(e["state"]) == "windup" else 1.0)
+			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
+		elif kind == "slime":
 			var sq := absf(sin(_ts * 4.0 + float(e["ph"])))
 			spr.scale = Vector3(1.0 + (1.0 - sq) * 0.15, 0.85 + sq * 0.15, 1.0)
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
@@ -1671,6 +1783,53 @@ func _pack_apart(e: Dictionary) -> void:
 			e["wander"] = e["home"]
 			return
 
+# ПРЫЖКАМИ (EnemyDef → hop): сдвигается только в воздухе, на земле сидит. hop_v — во сколько раз быстрее обычного сейчас (средняя
+# скорость прежняя), hop_y — высота над землёй, hop_s — вытянут (+) или сплющен (−)
+const HOP_DIP := 0.14   # столько секунд приседает перед прыжком
+
+func _hop_tick(e: Dictionary, delta: float, dist: float) -> void:
+	if e.has("nt"):   # ночная тварь на его месте не прыгает: у неё свой ход
+		e["hop_v"] = 1.0
+		e["hop_y"] = 0.0
+		e["hop_s"] = 0.0
+		return
+	var tm: Vector2 = e["hop_t"]
+	var t := float(e.get("hop_ph", -float(e["ph"]) / 6.0 * tm.y))   # меньше нуля — сидит, дальше летит
+	if t < 0.0:
+		var free := float(e["stun"]) <= 0.0 and not bool(e.get("dormant", false))
+		if free and (e["vel"] as Vector3).length_squared() > 9.0:
+			t = 0.0       # рывок к герою или отброс удара — тоже прыжок
+		elif free and String(e["state"]) != "windup" and _hop_wants(e, dist):
+			t = maxf(t, -HOP_DIP) if bool(e.get("hop_sit", false)) else t
+			e["hop_sit"] = false
+		elif t + delta >= -HOP_DIP:
+			e["hop_sit"] = true   # некуда или замахивается: сидит дальше
+			t = -HOP_DIP - delta
+	t += delta
+	if t >= tm.x:   # приземлился
+		t = -maxf(tm.y * randf_range(0.8, 1.2), HOP_DIP)
+		e["hop_land"] = 1.0
+	e["hop_ph"] = t
+	var land := maxf(0.0, float(e.get("hop_land", 0.0)) - delta / 0.18)   # шлёпнулся
+	e["hop_land"] = land
+	if t < 0.0:
+		e["hop_v"] = 0.0
+		e["hop_y"] = 0.0
+		var dip := 0.0 if bool(e.get("hop_sit", false)) else clampf(1.0 + t / HOP_DIP, 0.0, 1.0)   # присел перед прыжком
+		e["hop_s"] = -0.26 * land - 0.18 * dip + sin(_ts * 2.4 + float(e["ph"])) * 0.03
+		return
+	var k := t / tm.x
+	e["hop_v"] = (tm.x + tm.y) / tm.x
+	e["hop_y"] = float(e["hop"]) * 4.0 * k * (1.0 - k)
+	e["hop_s"] = 0.2 * absf(1.0 - 2.0 * k)
+
+func _hop_wants(e: Dictionary, dist: float) -> bool:
+	if bool(e["aggro"]) or dist > 45.0:
+		return dist <= 45.0
+	var w: Vector3 = e["wander"]
+	var p := (e["node"] as Node3D).global_position
+	return Vector2(w.x - p.x, w.z - p.z).length() > 0.3
+
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
 	var c := _cell_of(pos)
@@ -1711,7 +1870,7 @@ func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> voi
 	var y: float = e["y"]
 	if kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or (kind == "boss" and String(e.get("bk", "")) == "sorrow"):
 		y += sin(_t * (5.0 if kind == "bat" else 2.0) + float(e["ph"])) * 0.3
-	en.global_position = Vector3(pos.x, gy + y, pos.z)
+	en.global_position = Vector3(pos.x, gy + y + float(e.get("hop_y", 0.0)), pos.z)
 	_enemy_visual_fix(e, en, pos, gy)
 	var shn: Node3D = e.get("shadow")
 	if shn != null and is_instance_valid(shn):
@@ -1773,7 +1932,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 	var kind: String = e["kind"]
 	var ai: String = e["ai"]
 	var st: String = e["state"]
-	var spd: float = e["speed"]
+	var spd: float = float(e["speed"]) * float(e.get("hop_v", 1.0))
 	var reach: float = e["reach"]
 	var pp := player.global_position
 	var pfeet := pp.y - 0.9
@@ -1862,7 +2021,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float, see: bool, dy: float) -> void:
 	var kind: String = e["kind"]
 	var ai: String = e["ai"]
-	var spd: float = e["speed"]
+	var spd: float = float(e["speed"]) * float(e.get("hop_v", 1.0))
 	var reach: float = e["reach"]
 	var pp := player.global_position
 	var has_token := bool(e.get("token", false))

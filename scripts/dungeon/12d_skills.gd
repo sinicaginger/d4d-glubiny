@@ -464,7 +464,7 @@ func _skills_hot(delta: float) -> void:
 	for path: String in [PROGRESS_PATH, t.resource_path if t != null else ""]:
 		if path == "":
 			continue
-		var mt := FileAccess.get_modified_time(path)
+		var mt := FileWatch.time(path)
 		var was := int(_skill_mt.get(path, mt))
 		_skill_mt[path] = mt
 		if mt == was:

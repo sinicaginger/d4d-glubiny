@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/05b_icons.gd"
+extends "res://scripts/dungeon/05c_worn.gd"
 # ГЛУБИНЫ · подземелье · инвентарь как в Minecraft, торговец
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -122,8 +122,8 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 func _inv_rows() -> Array:
 	var w := _weapon()
 	var rows: Array = [
-		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
-		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
+		["HP", "%d / %d" % [int(player_hp), int(max_hp)]],
+		["MP", "%d / %d" % [int(mana), int(max_mana)]],
 		["Оружие", _iname(w)],
 		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
 		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
@@ -155,7 +155,7 @@ func _inv_live_tick(delta: float) -> void:
 		return
 	for i in rows.size():
 		var v := ls[i * 2 + 1] as Label
-		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "Здоровье" and player_hp < max_hp * 0.3
+		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "HP" and player_hp < max_hp * 0.3
 		v.text = String(rows[i][1])
 		v.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if low else Color(0.95, 0.95, 0.95))
 

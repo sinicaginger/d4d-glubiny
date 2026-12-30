@@ -2028,59 +2028,91 @@ func _night_load(h: Dictionary) -> void:
 
 # ── друг на лежанке ──
 
-func _dom_nest_text(e: Dictionary) -> String:
-	var id := String(e.get("fr", ""))
-	if id != "" and _cr_friend(id):
-		return "[E] Позвать с собой: %s" % _cr_name(id) if not cr_team.has(id) else "[E] Отпустить домой: %s" % _cr_name(id)
-	id = _dom_nest_next()
-	return "[E] Поселить здесь: %s" % _cr_name(id) if id != "" else "Лежанка ждёт друга: подружись с кем-нибудь"
+# В записи лежанки: fr — кто живёт, try — взят на пробу из пульта (дружбы с ним ещё нет), big — на пробу взрослым.
 
-# кого поселить: сначала того, кто идёт рядом, потом остальных друзей без своего места
+# живёт ли здесь кто-то: свой друг или пробный
+func _dom_lives(e: Dictionary) -> bool:
+	var id := String(e.get("fr", ""))
+	return id != "" and _cr_def(id) != null and (_cr_friend(id) or bool(e.get("try", false)))
+
+func _dom_nest_form(e: Dictionary) -> CreatureDef:
+	var id := String(e["fr"])
+	return _gr_form(_cr_def(id)) if bool(e.get("big", false)) and not _cr_friend(id) else _fr_form(id)
+
+func _dom_nest_name(e: Dictionary) -> String:
+	var id := String(e["fr"])
+	return _dom_nest_form(e).title if not _cr_friend(id) and bool(e.get("big", false)) else _cr_name(id)
+
+func _dom_nest_text(e: Dictionary) -> String:
+	if _dom_lives(e):
+		return ("[E] Отпустить домой: %s" if _fr_ids().has(String(e["fr"])) else "[E] Позвать с собой: %s") % _dom_nest_name(e)
+	var id := _dom_nest_next()
+	if id != "":
+		return "[E] Поселить здесь: %s" % _cr_name(id)
+	return "Лежанка свободна: у всех, кто с тобой, уже есть своя" if not _fr_ids().is_empty() else "Лежанка ждёт друга: подружись с кем-нибудь"
+
+# кого поселить: сначала того, кто идёт рядом (и пробного тоже), потом остальных друзей без своего места
 func _dom_nest_next() -> String:
 	var busy := {}
 	for h: Dictionary in _dom_saved():
 		for it: Dictionary in h["items"]:
-			busy[String(it.get("fr", ""))] = true
-	for id: String in cr_team + cr_book.keys():
-		if _cr_friend(id) and not busy.has(id) and _cr_def(id) != null:
+			if _dom_lives(it):
+				busy[String(it["fr"])] = true
+	for id: String in _fr_ids() + cr_book.keys().filter(_cr_friend):
+		if not busy.has(id) and _cr_def(id) != null:
 			return id
 	return ""
 
-func _dom_nest_use(e: Dictionary) -> void:
-	var id := String(e.get("fr", ""))
-	if id != "" and _cr_friend(id):
+# идти с героем или остаться дома. Проба из пульта от этого не кончается. false — рядом нет места
+func _dom_nest_go(id: String, on: bool) -> bool:
+	if _cr_friend(id) and cr_team.has(id) != on:
+		var was: Variant = cr_trial
 		_cr_take(id)
-		_log("%s %s" % [_cr_name(id), "идёт с тобой" if cr_team.has(id) else "остаётся дома"], Color(1.0, 0.85, 0.6))
+		cr_trial = was
+	return _fr_ids().has(id) == on or _fr_trial_set(id, on)
+
+func _dom_nest_use(e: Dictionary) -> void:
+	if _dom_lives(e):
+		var on := not _fr_ids().has(String(e["fr"]))
+		if not on:
+			e["big"] = _fr_form(e["fr"]) != _cr_def(e["fr"])
+		if not _dom_nest_go(e["fr"], on):
+			_say("С тобой уже идёт слишком много друзей", 1.6)
+			return
+		_log("%s %s" % [_dom_nest_name(e), "идёт с тобой" if on else "остаётся дома"], Color(1.0, 0.85, 0.6))
 	else:
-		id = _dom_nest_next()
+		var id := _dom_nest_next()
 		if id == "":
 			return
 		e["fr"] = id
-		if cr_team.has(id):
-			_cr_take(id)
-		_log("%s живёт у тебя дома" % _cr_name(id), Color(1.0, 0.85, 0.6))
+		e["try"] = not _cr_friend(id)
+		e["big"] = _fr_form(id) != _cr_def(id)
+		_dom_nest_go(id, false)
+		_log("%s живёт у тебя дома" % _dom_nest_name(e), Color(1.0, 0.85, 0.6))
 	_dom_store()
 
 func _dom_nests_tick(b: Dictionary, delta: float) -> void:
 	var near := player.global_position.distance_to(_dom_o(b)) < 45.0
 	for e: Dictionary in b["nests"]:
 		var id := String((e["it"] as Dictionary).get("fr", ""))
-		var want := near and id != "" and _crd().enabled and _cr_friend(id) and not cr_team.has(id) and _cr_def(id) != null
+		var want := near and _crd().enabled and _dom_lives(e["it"]) and not _fr_ids().has(id)
+		var form := _dom_nest_form(e["it"]) if want else null
 		var lk: Variant = e.get("look")
-		if lk != null and (not want or not is_instance_valid(lk) or String(e["look_id"]) != id):
+		if lk != null and (not want or not is_instance_valid(lk) or e["look_def"] != form):
 			if is_instance_valid(lk):
 				(lk as Node).queue_free()
 			e.erase("look")
 			lk = null
 		if want and lk == null:
 			var n := CreatureLook.new()
-			_cr_dress(n, _cr_def(id))
+			_cr_dress(n, form)
 			(b["root"] as Node3D).add_child(n)
-			n.build(_cr_def(id), bool((cr_book[id] as Dictionary).get("shiny", false)), randf() * 6.0)
+			var bk: Dictionary = cr_book.get(id, {})
+			n.build(form, bool(bk.get("rare", false)) and bool(bk.get("shiny", false)), randf() * 6.0)
 			n.position = (e["node"] as Node3D).position + Vector3(0, 0.17, 0)
 			n.rotation.y = (e["node"] as Node3D).rotation.y + PI
 			e["look"] = n
-			e["look_id"] = id
+			e["look_def"] = form
 			lk = n
 		if lk != null:
 			var c := lk as CreatureLook
@@ -2212,12 +2244,12 @@ func _dom_hot(delta: float) -> void:
 	_dom_hot_t = 0.0
 	var md := ""
 	if OS.has_feature("editor"):
-		md = FileAccess.get_md5(HM_FILE)
-		for f: String in Array(ResourceLoader.list_directory(HM_DIR)):
-			md += FileAccess.get_md5(HM_DIR + f)
+		md = FileWatch.md5(HM_FILE)
+		for f: String in Array(FileWatch.files(HM_DIR)):
+			md += FileWatch.md5(HM_DIR + f)
 		if _dom_md != "" and md != _dom_md:
 			Game.reread(HM_FILE)
-			for f: String in Array(ResourceLoader.list_directory(HM_DIR)):
+			for f: String in Array(FileWatch.files(HM_DIR)):
 				Game.reread(HM_DIR + f)
 			_dom_d = null
 			_dom_parts_a = []

@@ -261,7 +261,7 @@ func _arena_hero() -> void:
 	_arena.add_child(h5)
 	_arena.add_child(_check("Все враги замерли", g.lab_still, func(on: bool) -> void: g.lab_still = on))
 	for p: Array in [["god_immortal", "Бессмертие (блок, парирование и уворот работают)"], ["god_stamina", "Бесконечная выносливость"],
-			["god_mana", "Бесконечная мана"], ["god_one_hit", "Враги умирают с одного удара"], ["god_unseen", "Враги меня не замечают"]]:
+			["god_mana", "Бесконечное MP"], ["god_one_hit", "Враги умирают с одного удара"], ["god_unseen", "Враги меня не замечают"]]:
 		_arena.add_child(_check(p[1], Game.cfg.test_on and Game.cfg.get(p[0]), func(on: bool) -> void:
 			if on and not Game.cfg.test_on:
 				# тестовый режим включается только ради этой галочки: остальные «боги» из файла не просыпаются

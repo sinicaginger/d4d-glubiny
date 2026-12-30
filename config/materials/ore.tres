@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "ore"
 title = "Железная руда"
-description = "Кузнецу всегда нужна."
+description = "Серая, с холодным блеском на сколе."
 icon_name = "gem"
 tint = Color(0.65, 0.6, 0.58, 1)
 value = 6
@@ -23,3 +23,4 @@ gather_count = 50
 gather_from = 0.18
 gather_cluster = Vector2i(1, 2)
 for_craft = true
+where_text = "железные жилы подальше от дома, нужна медная кирка"

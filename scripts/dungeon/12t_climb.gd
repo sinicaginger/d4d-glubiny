@@ -561,7 +561,7 @@ func _clb_hot(delta: float) -> void:
 	if _clb_t < 1.0 or not OS.has_feature("editor") or not FileAccess.file_exists(CLB_FILE):
 		return
 	_clb_t = 0.0
-	var md := FileAccess.get_md5(CLB_FILE)
+	var md := FileWatch.md5(CLB_FILE)
 	if _clb_md != "" and md != _clb_md:
 		_clb_d = Game.reread(CLB_FILE) as ClimbDef
 		if not _clb_d.enabled:

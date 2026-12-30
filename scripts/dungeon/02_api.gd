@@ -331,6 +331,9 @@ func _world_begin() -> void:
 func _make_chunk_surf(_key: Vector2i, _step := 0) -> void:
 	pass  # → 07f_surface.gd
 
+func _mob3d_stop() -> void:
+	pass  # → 10_enemies.gd
+
 func _surf_wait_all() -> void:
 	pass  # → 07f_surface.gd
 
@@ -581,6 +584,9 @@ func _field_boss_down(_e: Dictionary) -> void:
 
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
+
+func _dread_line() -> String:
+	return ""  # → 12z_dread.gd
 
 func _dread_on() -> bool:
 	return false  # → 12z_dread.gd

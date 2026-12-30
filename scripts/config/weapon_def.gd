@@ -30,6 +30,8 @@ extends Resource
 @export_range(0.0, 5.0, 0.1) var push := 1.0      ## отбрасывание (1 — обычное; больше 2 — враги влетают в стены)
 @export_range(0.0, 5.0, 0.1) var dig := 1.0       ## как хорошо ломает стены
 @export_range(0.0, 5.0, 0.1) var chop := 0.0      ## рубит деревья: 0 — нет, 1 — обычный топор, 2 — вдвое быстрее (config/axe.tres)
+@export_range(0, 3) var mine := 0                 ## кирка: 0 — нет, 1 — берёт мягкую породу, 2 — и железную, 3 — любую (config/mining.tres)
+@export var metal := Color(0, 0, 0, 0)            ## свой цвет металла у кирки (прозрачный — по редкости)
 
 @export_group("Лук и магия")
 @export_range(2.0, 80.0, 1.0) var shot_speed := 26.0   ## скорость снаряда, м/с

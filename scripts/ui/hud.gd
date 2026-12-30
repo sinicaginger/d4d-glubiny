@@ -8,7 +8,7 @@ extends Control
 @export var xp_ticks := false
 @export_range(2, 40, 1) var xp_segments := 20
 
-## белая рамка поверх полосок здоровья, сил и маны — как у опыта (рамка берётся из темы: ProgressBar → background)
+## белая рамка поверх полосок HP, ST и MP — как у опыта (рамка берётся из темы: ProgressBar → background)
 @export var bar_outline := true
 
 # Стекло портрета размывает то, что под ним. Без этого узла движок каждый кадр копирует и размывает ради него весь экран,
@@ -26,6 +26,7 @@ func _glass_copy() -> void:
 
 func _ready() -> void:
 	_glass_copy()
+	%HealthText.add_theme_font_override("font", _bar_font())
 	if bar_outline:
 		for bar: ProgressBar in [%Health, %Stamina, %Mana, %Xp]:
 			var bg := bar.get_theme_stylebox("background") as StyleBoxFlat
@@ -56,17 +57,164 @@ func _ready() -> void:
 	ticks.resized.connect(ticks.queue_redraw)
 	%Xp.add_child(ticks)
 
-func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool) -> void:
+func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool, xp_text := "") -> void:
 	_hp_lost(hp, max_hp)
 	%Health.max_value = max_hp
 	%Health.value = hp
-	%HealthText.text = "Здоровье %d / %d" % [int(ceil(hp)), int(max_hp)]
+	%HealthText.text = "HP  %d / %d" % [int(ceil(hp)), int(max_hp)]
 	%Stamina.max_value = max_stamina
 	%Stamina.value = stamina
 	%Stamina.modulate = Color(0.6, 0.55, 0.5) if tired else Color.WHITE
 	%Mana.max_value = max_mana
 	%Mana.value = mana
 	%Xp.value = xp_ratio * 100.0
+	_bar_note(%Stamina, "ST", "%d / %d" % [int(ceil(stamina)), int(max_stamina)])
+	_bar_note(%Mana, "MP", "%d / %d" % [int(mana), int(max_mana)])
+	_bar_note(%Xp, "XP", xp_text)
+
+## Подписи и цифры на полосках сил, маны и опыта (HP подписан всегда). Выключены — полоски тонкие, как в hud.tscn
+var bar_text := true
+@export_range(10, 30, 1) var note_height := 17   ## высота подписанной полоски
+@export_range(8, 24, 1) var note_font := 15
+var _bar_h := {}
+func _bar_note(bar: ProgressBar, name_: String, nums: String) -> void:
+	var l := bar.get_node_or_null("Note") as Label
+	if l == null:
+		if not bar_text:
+			return
+		_bar_h[bar] = bar.custom_minimum_size.y
+		l = _bar_label(note_font)
+		l.name = "Note"
+		bar.add_child(l)
+	if l.visible != bar_text or bar.custom_minimum_size.y != (float(note_height) if bar_text else float(_bar_h[bar])):
+		l.visible = bar_text
+		bar.custom_minimum_size.y = float(note_height) if bar_text else float(_bar_h[bar])
+	var t := "%s  %s" % [name_, nums]
+	if l.text != t:
+		l.text = t
+
+# цифры на полосках — ровные, во весь рост: у шрифта игры они обычно «пляшут» и мелкие
+var _num_font: FontVariation = null
+func _bar_font() -> Font:
+	if _num_font == null:
+		_num_font = FontVariation.new()
+		_num_font.base_font = load("res://scenes/ui/fonts/CormorantGaramond-Bold.ttf")
+		_num_font.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}
+	return _num_font
+
+func _bar_label(px: int) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = &"SmallLabel"
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.offset_left = 8.0
+	l.offset_right = -6.0
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", _bar_font())
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	return l
+
+## HP ДРУЗЕЙ — мордочка и имя, под ними полоска поменьше, чем у героя: [{id, name, hp, max, face, out}]. Уставший — серый
+@export var friend_bar := Vector2(190, 15)
+@export_range(16, 64, 1) var friend_face := 42       ## мордочка, px
+@export_range(8, 24, 1) var friend_name_font := 18
+@export_range(8, 20, 1) var friend_font := 13        ## цифры на полоске
+@export_range(1, 12, 1) var friend_rows := 6         ## больше стольких — вторым столбцом
+@export var friend_fill := Color(0.75, 0.2, 0.27)
+@export var friend_tired := Color(0.42, 0.44, 0.52)
+var _frs: GridContainer = null
+func set_friends(list: Array) -> void:
+	if _frs == null:
+		if list.is_empty():
+			return
+		_frs = GridContainer.new()
+		_frs.name = "Friends"
+		_frs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_frs.add_theme_constant_override("v_separation", 4)
+		_frs.add_theme_constant_override("h_separation", 14)
+		%Bars.add_child(_frs)
+		%Bars.move_child(_frs, %Effects.get_index())
+	_frs.visible = not list.is_empty()
+	_frs.columns = 1 if list.size() <= friend_rows else 2
+	while _frs.get_child_count() < list.size():
+		_frs.add_child(_friend_row())
+	for i in _frs.get_child_count():
+		var row := _frs.get_child(i) as Control
+		row.visible = i < list.size()
+		if not row.visible:
+			continue
+		var f: Dictionary = list[i]
+		var r := clampf(float(f["hp"]) / maxf(1.0, float(f["max"])), 0.0, 1.0)
+		var out := bool(f["out"])
+		var bar := row.get_node("Bar") as Control
+		var was: Array = row.get_meta("st")      # [id, доля, докуда светится потерянный кусок, устал]
+		var g := r if was[0] != f["id"] or not hp_flash else maxf(r, float(was[2]) - get_process_delta_time() * 0.5)
+		var st: Array = [f["id"], r, g, out]
+		if st != was:
+			row.set_meta("st", st)
+			bar.queue_redraw()
+		var face := row.get_node("Face") as TextureRect
+		if face.texture != f["face"]:
+			face.texture = f["face"]
+		face.modulate = Color(0.6, 0.62, 0.72) if out else Color.WHITE
+		_put_text(row.get_node("Name"), String(f["name"]))
+		_put_text(bar.get_node("Num"), "устал  %d / %d" % [int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
+
+func _put_text(l: Label, t: String) -> void:
+	if l.text != t:
+		l.text = t
+
+func _friend_row() -> Control:
+	var row := Control.new()
+	var bar_y := friend_face - 8.0     # мордочка выглядывает из-за полоски
+	row.custom_minimum_size = Vector2(friend_bar.x, bar_y + friend_bar.y)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_meta("st", ["", 1.0, 1.0, false])
+	var face := TextureRect.new()
+	face.name = "Face"
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.position = Vector2(4, 0)
+	face.size = Vector2(friend_face, friend_face)
+	row.add_child(face)
+	var a := _bar_label(friend_name_font)
+	a.name = "Name"
+	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	a.position = Vector2(friend_face + 10.0, 2)
+	a.size = Vector2(friend_bar.x - friend_face - 10.0, bar_y - 3.0)
+	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	a.clip_text = true
+	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(a)
+	var bar := Control.new()
+	bar.name = "Bar"
+	bar.position = Vector2(0, bar_y)
+	bar.size = friend_bar
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.draw.connect(func() -> void:
+		var st: Array = row.get_meta("st")
+		var s := bar.size
+		var r := float(st[1])
+		bar.draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.05, 0.07, 0.8))
+		if float(st[2]) > r:
+			bar.draw_rect(Rect2(s.x * r, 0, s.x * (float(st[2]) - r), s.y), Color(1.0, 0.82, 0.6, 0.9))
+		bar.draw_rect(Rect2(0, 0, s.x * r, s.y), friend_tired if bool(st[3]) else friend_fill)
+		if bar_outline:
+			bar.draw_rect(Rect2(Vector2(0.5, 0.5), s - Vector2.ONE), Color(1, 1, 1, 0.8), false, 1.0))
+	row.add_child(bar)
+	var b := _bar_label(friend_font)
+	b.name = "Num"
+	bar.add_child(b)
+	return row
+
+## где кончается всё, что под полосками героя
+func bars_end() -> float:
+	return %Bars.position.y + %Bars.get_combined_minimum_size().y if %Bars.visible else 0.0
 
 ## Потеря здоровья видна сразу: полоска вспыхивает, а потерянный кусок светится и стекает (hp_flash — включить)
 var hp_flash := true
@@ -576,6 +724,7 @@ func set_effects(lines: Array) -> void:
 	for l in lines:
 		t += String(l) + "\n"
 	%Effects.text = t
+	%Effects.visible = t != ""
 
 func set_play_visible(on: bool) -> void:
 	%Bars.visible = on

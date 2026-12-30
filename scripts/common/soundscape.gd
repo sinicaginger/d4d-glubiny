@@ -69,7 +69,7 @@ func _slot(bus: String, e: AudioEffect) -> int:
 func _place(ad: AudioDef, pp: Vector3, open: bool) -> void:
 	var boss := false
 	for e: Dictionary in g.enemies:
-		if not bool(e.get("aggro", false)) or float(e.get("hp", 0.0)) <= 0.0 or not is_instance_valid(e["node"]):
+		if not bool(e.get("aggro", false)) or e.has("stroll") or float(e.get("hp", 0.0)) <= 0.0 or not is_instance_valid(e["node"]):
 			continue
 		var d := (e["node"] as Node3D).global_position.distance_to(pp)
 		if d < ad.combat_range * 1.5 and (e.has("fboss") or e.has("gboss") or String(e.get("kind", "")) == "boss"):

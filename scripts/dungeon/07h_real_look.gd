@@ -39,7 +39,7 @@ func _rl_begin() -> void:
 	_rl_builds.clear()
 
 func _rl_time() -> int:
-	return int(FileAccess.get_modified_time(RL_CONFIG)) if OS.has_feature("editor") else 0
+	return int(FileWatch.time(RL_CONFIG)) if OS.has_feature("editor") else 0
 
 func _rl_changed() -> bool:
 	var mt := _rl_time()

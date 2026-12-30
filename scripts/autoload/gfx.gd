@@ -71,6 +71,7 @@ func _look_put(key: String, on: bool) -> void:
 	if f != null:
 		f.set(field, on)
 		ResourceSaver.save(f, LOOKS[key][0])
+		FileWatch.forget()
 	g.set(field, on)
 	apply(key)
 

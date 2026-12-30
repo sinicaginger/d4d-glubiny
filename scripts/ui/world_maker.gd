@@ -120,6 +120,7 @@ static func store(d: Dictionary) -> Dictionary:
 			continue
 		f.store_string(t)
 		f.close()
+		FileWatch.forget()
 		before[p] = text
 		Game.reread(p)
 	return before

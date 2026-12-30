@@ -27,7 +27,7 @@ func _fr_path_text(k: CreatureDef) -> String:
 func _path_friend(kind: int, far: float) -> Dictionary:
 	var best := {}
 	for f: Dictionary in _fr:
-		if (f["def"] as CreatureDef).help != kind or f.has("sit") or f.has("roll") or not is_instance_valid(f["node"]):
+		if (f["def"] as CreatureDef).help != kind or _fr_out(f) or f.has("sit") or f.has("roll") or not is_instance_valid(f["node"]):
 			continue
 		var m := (f["node"] as Node3D).global_position.distance_to(player.global_position)
 		if m < far:

@@ -153,7 +153,7 @@ func _gd_fits(t: GuideTipDef) -> bool:
 			var dc := _cycle()
 			return surface and _wdef().day_night and not _time_held() and day_time > dc.dusk_start - 0.05 and day_time < dc.dusk and not _gd_home() and not _gd_made("30_palatka") and not _gd_made("29_koster")
 		1:
-			return surface and _dread_on() and _night_dread() > 0.3 and not _tent_inside() and _dom_near(1.0).is_empty() and _light_near_any(18.0) == false
+			return surface and _dread_tonight() and _night_dread() > 0.3 and not _tent_inside() and _dom_near(1.0).is_empty() and _light_near_any(18.0) == false
 		2:
 			return need_warm < 50.0
 		3:

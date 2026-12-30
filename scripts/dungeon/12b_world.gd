@@ -377,7 +377,7 @@ func _explore_tick(delta: float) -> void:
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
 func _world_shrine(it: Dictionary) -> void:
-	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 к здоровью"],
+	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 HP"],
 		["crit", 0.06, "Благословение удачи: +6% крита"], ["spd", 0.07, "Благословение ветра: +7% скорости"],
 		["armor", 1.5, "Благословение камня: +1.5 брони"]]
 	var o: Array = opts[randi() % opts.size()]
@@ -1764,7 +1764,7 @@ func _refresh_tavern(tab := "") -> void:
 			rows.append(sr)
 			_tavern_actions.append(["smith", {}])
 			call("_forge_rows", rows)
-	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
+	var info := "Уровень %d · золото %d · HP %d/%d · взято заданий %d из %d" % [
 		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	if tab != "board":
 		# путь между спасёнными деревнями (и домой)
@@ -1772,7 +1772,7 @@ func _refresh_tavern(tab := "") -> void:
 			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
-	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
+	var rest := "" if tab == "board" else ("Отдохнуть: HP и MP полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
 	var kp := host if not host.is_empty() else _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
@@ -1876,7 +1876,7 @@ func _tavern_rest() -> void:
 	timed.clear()
 	_needs_full()
 	_recalc()
-	_log("Отдых: здоровье, мана, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
+	_log("Отдых: HP, MP, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
 	_hero_save()
 	if tavern_ui != null and tavern_ui.visible:
 		_refresh_tavern()
@@ -2951,6 +2951,7 @@ func _open_create() -> void:
 			cl.append({"name": String(c["name"]), "desc": String(c.get("desc", ""))})
 		create_ui.call("set_classes", cl, cls)
 	_set_scr("create")
+	_worn_check()
 
 func _close_create(d: Dictionary, nm: String) -> void:
 	hero_look_d = d
@@ -2985,6 +2986,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 	tp_on = _create_tp
 	player.rotation.y = _create_yaw
 	_set_scr("play")
+	_worn_check()
 	_orbit_reset()
 	_hero_save()
 
@@ -3010,6 +3012,7 @@ func _figure_show() -> void:
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
 	_hp_dirty = true
+	set("_ink_t", 0.0)   # обводка (13b3_ink.gd) — сразу, не ждать обхода
 	if not _hh_mt.is_empty():
 		_hh_mt["o"] = HeroParts.stamp(_hero_look())   # часть выбрали в окне — это не правка файла
 	if tp_root == null or not is_instance_valid(tp_root):
@@ -3017,6 +3020,7 @@ func _hero_relook() -> void:
 	var model := tp_root.get_node_or_null("Model")
 	var look := _hero_look()
 	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
+		_worn_put(model)   # что надето (05c_worn.gd)
 		HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
 
 # камера спереди: герой в левой части экрана, справа — окно
@@ -3839,7 +3843,7 @@ func _hero_anim_tick(delta: float) -> void:
 	_ase_check -= delta
 	if _ase_check <= 0.0 and CFG.hero_sprites_pixel_art and CFG.hero_sprites_aseprite != "":
 		_ase_check = 1.0
-		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
+		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileWatch.time(CFG.hero_sprites_aseprite) != _ase_mtime:
 			_hero_relook()
 			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
 
@@ -3849,8 +3853,8 @@ var _hh_t := 0.0
 func _hero_hot_cfg() -> void:
 	var lp := "res://config/hero_look.tres"
 	var gp := "res://config/game_config.tres"
-	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
-	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	var ml := FileWatch.time(lp) if FileAccess.file_exists(lp) else 0
+	var mg := FileWatch.time(gp) if FileAccess.file_exists(gp) else 0
 	var mo := HeroParts.stamp(_hero_look())   # свои части: файл .vox пересохранили — сразу в игре
 	if _hh_mt.is_empty():
 		_hh_mt = {"l": ml, "g": mg, "o": mo}
@@ -3885,4 +3889,3 @@ func _hero_hot_cfg() -> void:
 		_ase_cache = {}
 		_hero_relook()
 		_log("Герой обновлён из настроек", Color(0.8, 0.9, 1.0))
-

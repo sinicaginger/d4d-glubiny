@@ -69,7 +69,9 @@ func _update_hud_ui() -> void:
 		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
 		return
-	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
+	hud_ui.bar_text = CFG.bar_text
+	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0, "%d / %d" % [xp, _xp_need()])
+	hud_ui.set_friends(call("_fr_bars"))
 	if surface:
 		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
 	else:
@@ -121,13 +123,14 @@ func _place_tick() -> void:
 			var m := int(day_time * 1440.0 + 0.01) % 1440
 			m -= m % maxi(1, CFG.place_minutes)
 			parts.append("%02d:%02d" % [m / 60, m % 60])
+		parts.append(_dread_line())
 		if CFG.place_weather:
 			parts.append(_wx_title())
 		if CFG.place_biome:
 			parts.append(_place_biome)
 		if CFG.place_where and _place_name != _place_biome:
 			parts.append(_place_name)
-	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color)
+	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color if _dread_line() == "" else Color(1.0, 0.55, 0.45))   # днём перед страшной ночью строка краснеет
 
 func _place_look() -> void:
 	if not surface:
@@ -334,7 +337,7 @@ func _draw_hud(s: Vector2) -> void:
 			_txt(Vector2(c.x - 260.0, 236.0), RELICS[rid][0], 22, Color(1.0, 0.85, 0.4), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
 			_txt(Vector2(c.x - 260.0, 264.0), RELICS[rid][1], 16, Color(0.9, 0.88, 0.8), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
 	# что изменилось в характеристиках
-	var ny := 170.0
+	var ny := maxf(170.0, float(hud_ui.bars_end()) + 6.0)   # под полосками героя и друзей
 	if _lab_lbl != null and _lab_lbl.visible:
 		ny = _lab_lbl.position.y + _lab_lbl.size.y + 24.0   # под замерами пульта
 	for n: Dictionary in stat_notes:
@@ -980,7 +983,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1140,7 +1143,9 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r * 0.7, 0), p + Vector2(0, r * 1.1), p + Vector2(-r * 0.7, 0)])
 		"stairs":   # стрелка вниз
 			poly = PackedVector2Array([p + Vector2(-r, -r * 0.6), p + Vector2(r, -r * 0.6), p + Vector2(0, r)])
-		"cave", "coal_mine":   # тёмный вход-арка
+		"vein":   # самородок
+			poly = PackedVector2Array([p + Vector2(-r * 0.5, -r), p + Vector2(r * 0.6, -r * 0.9), p + Vector2(r * 1.1, 0), p + Vector2(r * 0.4, r), p + Vector2(-r * 0.7, r * 0.8), p + Vector2(-r * 1.1, -r * 0.1)])
+		"cave", "coal_mine", "grot":   # тёмный вход-арка
 			overlay.draw_circle(p, r * 1.15, ol)
 			overlay.draw_circle(p, r * 0.95, col)
 			overlay.draw_rect(Rect2(p + Vector2(-r * 0.45, -r * 0.2), Vector2(r * 0.9, r * 0.8)), Color(0.08, 0.04, 0.1))
@@ -1243,6 +1248,10 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return (call("_gt_def") as GreatTreeDef).title
 		"coal_mine":
 			return (call("_mined") as CoalMineDef).title
+		"vein":
+			return (mk["vein"] as VeinDef).title
+		"grot":
+			return (call("_mng") as MiningDef).grot_title
 		"mill":
 			return _mill_def().title
 		"moto_shed":

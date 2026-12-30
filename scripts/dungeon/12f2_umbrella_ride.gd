@@ -339,7 +339,7 @@ func _ur_hot_tick(delta: float) -> void:
 	_ur_hot = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(UMB_RIDE_FILE):
 		return
-	var md := FileAccess.get_md5(UMB_RIDE_FILE)
+	var md := FileWatch.md5(UMB_RIDE_FILE)
 	if _ur_md != "" and md != _ur_md:
 		var nd := Game.reread(UMB_RIDE_FILE) as UmbrellaRideDef
 		if nd != null:
