@@ -487,10 +487,63 @@ func _lt_tucked(c: Vector2i) -> bool:
 func _kill_enemy(i: int) -> void:
 	var e: Dictionary = enemies[i]
 	var at := (e["node"] as Node3D).global_position
+	var n := pickups.size()
 	super(i)
-	if not _lt_on() or e.has("lab") or e.has("small") or bool(e.get("fell", false)):
-		return
-	_lt_from_mob(e, _ground(at))
+	if _lt_on() and not e.has("lab") and not e.has("small") and not bool(e.get("fell", false)):
+		_lt_from_mob(e, _ground(at))
+	_lt_hop(n, at, float(e.get("y", 0.0)) + float(e["h"]) * 0.6)
+
+# всё, что выпало с врага (pickups с номера n), выпрыгивает из него и падает рядом. at — где стоял, up — на какой высоте середина тела
+func _lt_hop(n: int, at: Vector3, up: float) -> void:
+	var c := _ltc()
+	var turn := randf() * TAU
+	var k := 0
+	for j in range(n, pickups.size()):
+		var pk: Dictionary = pickups[j]
+		var nd := pk["node"] as Node3D
+		if pk.has("hop") or not is_instance_valid(nd) or Vector2(nd.position.x - at.x, nd.position.z - at.z).length() > 4.0:
+			continue   # уже летит с другого врага или это награда в другом месте
+		pk["hop"] = true
+		nd.scale = Vector3.ONE * c.mob_size
+		if not c.mob_hop:
+			continue
+		var to := _lt_land(at, nd.position, turn + float(k) * 2.4)   # 2.4 — золотой угол: вещи не ложатся в кучу
+		nd.position = to
+		for it: Dictionary in interacts:
+			if it.has("pickup") and is_same(it["pickup"], pk):
+				it["pos"] = to + Vector3(0, 0.5, 0)
+				break
+		var from := at + Vector3(0, up, 0)
+		var wait := 0.07 * float(k)
+		pk["t"] = wait + c.mob_hop_time + 0.2 + c.mob_lie
+		k += 1
+		var shade := nd.get_node_or_null("Shadow") as Node3D   # тень живёт на земле: в полёте её не видно
+		if shade != null:
+			shade.hide()
+		nd.position = from
+		nd.hide()
+		var tw := nd.create_tween()
+		tw.tween_interval(wait)
+		tw.tween_callback(nd.show)
+		tw.tween_method(func(q: float) -> void:
+			nd.position = from.lerp(to, q) + Vector3(0, sin(q * PI) * c.mob_hop_height, 0)
+			nd.scale = Vector3.ONE * c.mob_size * minf(1.0, 0.4 + q * 2.0), 0.0, 1.0, c.mob_hop_time)
+		tw.tween_callback(func() -> void:
+			if shade != null:
+				shade.show()
+			_burst(to + Vector3(0, 0.1, 0), Color(0.86, 0.82, 0.72), 4, 1.3))
+		tw.tween_method(func(q: float) -> void: nd.position = to + Vector3(0, sin(q * PI) * 0.18, 0), 0.0, 1.0, 0.2)
+
+# куда упасть: в метре от тела и не под ноги герою. Нет места — туда, куда легло бы и так
+func _lt_land(at: Vector3, was: Vector3, turn: float) -> Vector3:
+	if Vector2(was.x - at.x, was.z - at.z).length() > 1.2:
+		return was   # разбросано нарочно (хозяева полян)
+	var h := _fh(_cell_of(at))
+	for j in 8:
+		var p := at + Vector3(randf_range(0.9, 1.4), 0, 0).rotated(Vector3.UP, turn + float(j) * TAU / 8.0)
+		if Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() > 1.2 and _free_at(p, 0.2) and absf(_fh(_cell_of(p)) - h) < 0.6:
+			return _ground(p)
+	return was
 
 func _lt_from_mob(e: Dictionary, at: Vector3) -> void:
 	var c := _ltc()
