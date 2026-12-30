@@ -529,6 +529,9 @@ func _glow_frame() -> void:
 	var s := _style(super._weapon())
 	var col := s.charge_color if s != null and String(super._weapon().get("type", "melee")) == "melee" else Color(0.55, 0.85, 1.0)
 	_glow_m.albedo_color = Color(col, k * (0.75 + 0.25 * sin(_t * 22.0) if chg_k >= 0.99 else 0.8))
+	# чуть толще самого оружия, иначе у длинного древка свет прячется под его же гранями
+	_glow_m.grow = true
+	_glow_m.grow_amount = mi.get_aabb().get_longest_axis_size() * 0.008
 	mi.material_overlay = _glow_m
 	if chg_on and randf() < 0.35 + 0.5 * chg_k:
 		_burst(mi.global_transform * mi.get_aabb().get_center(), col, 1, 1.2)
