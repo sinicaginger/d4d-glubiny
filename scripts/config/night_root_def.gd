@@ -42,17 +42,17 @@ extends Resource
 @export var map_title := "Корень кошмара"
 @export var map_bloom_title := "Расцветшая земля"
 
-@export_group("Слова")
-@export var wake_title := "Проснулся корень кошмара"         ## крупно, когда он проснулся
-@export var wake_text := "Его свет видно издалека. Усыпи его до рассвета, и утром эта земля расцветёт"
-@export var day_text := "Корень кошмара спит. Он проснётся в страшную ночь"
+@export_group("Слова")   # пусто — ничего не пишется
+@export var wake_title := ""                                 ## крупно, когда он проснулся
+@export var wake_text := "Вдалеке что-то светится"           ## мысль героя в этот миг
+@export var day_text := "Корень кошмара спит"                ## рядом с ним днём
 @export var start_text := "Усыпить корень"                   ## после [E]
-@export var hold_text := "Корень засыпает: %d %%. Оставайся в круге"
-@export var out_text := "Вернись в круг: %d %%"
+@export var hold_text := "Корень засыпает"                   ## пока стоишь в круге. С %d %% — ещё и проценты
+@export var out_text := "Корень просыпается"                 ## вышел из круга
 @export var done_title := "Корень уснул"
-@export var done_text := "Утром здесь всё расцветёт"
+@export var done_text := ""
 @export var bloom_title := "Земля расцвела"                  ## утром
-@export var bloom_friend := "Там, где спал корень, поселился редкий зверь"
-@export var bloom_vein := "Там, где спал корень, открылась жила"
+@export var bloom_friend := "Там кто-то поселился"           ## мысль героя, если подарок — друг
+@export var bloom_vein := "Там что-то блестит"               ## и если жила
 @export var all_title := "Все корни уснули"                  ## утром после последнего, когда их больше одного
-@export var hint := "Ночью проснётся корень кошмара. Усыпи его, и земля расцветёт"   ## строка «что стоит сделать»
+@export var hint := "Ночью что-то проснётся"                 ## мысль днём перед такой ночью

@@ -510,8 +510,7 @@ func _nr_tick_slow() -> void:
 			_nr_show(was)
 		if not next.is_empty():
 			_nr_show(next)
-			_title(_nrd().wake_title, 5.0)
-			_say(_nrd().wake_text, 8.0, _nrd().glow_color.lightened(0.3))
+			_nr_word(_nrd().wake_title, _nrd().wake_text, _nrd().glow_color.lightened(0.3))
 			Audio.play("enemy_alert", null, -4.0, 0.4)
 	var pp := player.global_position
 	for r: Dictionary in night_roots:
@@ -526,11 +525,17 @@ func _nr_tick_slow() -> void:
 	if _nr_put.get("bloom_b", Vector4.ZERO) != Vector4.ZERO:   # расцветших больше одной: ближние меняются
 		_nr_bloom_put()
 
+# крупная строка и мысль героя; пустое не пишем
+func _nr_word(title: String, thought: String, col: Color) -> void:
+	if title != "":
+		_title(title, 4.0)
+	if thought != "" and not call("_tip_say", thought):
+		_say(thought, 6.0, col)
+
 func _nr_say_bloom(r: Dictionary) -> void:
 	var d := _nrd()
-	_title(d.all_title if night_roots.size() > 1 and _nr_next().is_empty() else d.bloom_title, 5.0)
 	var g := _nr_gift(r)
-	_say(d.bloom_friend if g.x > 0 else (d.bloom_vein if g.y > 0 else ""), 7.0, d.petal_1.lightened(0.3))
+	_nr_word(d.all_title if night_roots.size() > 1 and _nr_next().is_empty() else d.bloom_title, d.bloom_friend if g.x > 0 else (d.bloom_vein if g.y > 0 else ""), d.petal_1.lightened(0.3))
 	Audio.play("quest_turn_in")
 
 func _nr_start(r: Dictionary) -> void:
@@ -639,8 +644,7 @@ func _nr_done(r: Dictionary) -> void:
 	for f: Dictionary in _fr:
 		if is_instance_valid(f["node"]):
 			(f["node"] as CreatureLook).cheer = 2.5
-	_title(d.done_title, 4.0)
-	_say(d.done_text, 6.0, d.petal_1.lightened(0.3))
+	_nr_word(d.done_title, d.done_text, d.petal_1.lightened(0.3))
 	Audio.play("quest_done", o)
 	_dread_calm_t = 0.0
 	if has_method("_grow_find"):   # находка для роста героя, когда она в игре есть
@@ -673,7 +677,8 @@ func _interact_text(it: Dictionary) -> String:
 		return super(it)
 	var d := _nrd()
 	if not nr_lull.is_empty():
-		return (d.out_text if bool(nr_lull["out"]) else d.hold_text) % int(clampf(float(nr_lull["k"]), 0.0, 1.0) * 100.0)
+		var line := d.out_text if bool(nr_lull["out"]) else d.hold_text
+		return line % int(clampf(float(nr_lull["k"]), 0.0, 1.0) * 100.0) if line.contains("%d") else line
 	return "[E] " + d.start_text if is_same(_nr_woke, it["r"]) else d.day_text
 
 func _interact() -> void:
