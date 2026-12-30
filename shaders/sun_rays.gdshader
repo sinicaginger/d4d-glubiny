@@ -62,45 +62,47 @@ void vertex() {
 		vec2 inv = 1.0 / (abs(dir) + 1e-5) * mix(vec2(-1.0), vec2(1.0), step(vec2(0.0), dir));
 		vec2 t0 = (-box - s) * inv;
 		vec2 t1 = (box - s) * inv;
+		vec2 t2 = ((box + 0.1) * sign(inv) - s) * inv;   // дальний край с запасом: иначе срезаны углы и рвётся кромка экрана
 		float from = max(max(min(t0.x, t1.x), min(t0.y, t1.y)), 0.0);
-		float to = min(min(max(t0.x, t1.x), max(t0.y, t1.y)) + 0.08, reach);   // с запасом: иначе углы экрана срезаны
-		if (to > from) {
-			float r = mix(from, to, UV.y * UV.y * 0.6 + UV.y * 0.4);
-			// сколько света дошло: доля открытого неба вдоль луча, ближе к солнцу она важнее
-			float da = span / spokes * 0.55 + wide * 0.5;
-			float len = min(to - from, spread * 1.6);
-			float sum = 0.0;
-			float all = 0.0;
-			for (int j = 0; j < STEPS; j++) {
-				float k = (float(j) + 0.5) / float(STEPS);
-				float t = from + len * k;
-				float w = exp(-k * k * 3.0) * smoothstep(0.0, 0.08, r - t + 0.04);
-				if (j == 0) { w = max(w, 0.05); }
-				float b = a + (float((j * 2) % 5) - 2.0) * da;   // соседние направления по очереди: край луча мягче
-				vec2 q = s + vec2(cos(b), sin(b)) * t;
-				vec2 uv = clamp(q / box * 0.5 + 0.5, vec2(0.002), vec2(0.998));
-				sum += w * (textureLod(depth_tex, uv, 0.0).r <= 0.0 ? 1.0 : 0.0);
-				all += w;
-			}
-			float open = sum / all;
-			if (wide > 0.0) {
-				open = smoothstep(0.0, 1.0, open);
-			}
-			if (halo > 0.0) {
-				// насколько открыто само солнце: точки вокруг него
-				float seen_sun = 0.0;
-				for (int j = 0; j < 24; j++) {
-					vec2 q = s + vec2(cos(float(j) * 2.4), sin(float(j) * 2.4)) * sqrt(float(j) + 0.5) * 0.05;
-					vec2 uv = clamp(q / box * 0.5 + 0.5, vec2(0.002), vec2(0.998));
-					seen_sun += textureLod(depth_tex, uv, 0.0).r <= 0.0 ? 1.0 : 0.0;
-				}
-				open = mix(open, seen_sun / 24.0, halo);
-			}
-			float fall = pow(max(1.0 - r / reach, 0.0), fade);
-			float line = mix(1.0, wide > 0.0 ? 1.6 * ring(a, 17.0, 3.0) + 0.1 : 0.35 + 1.3 * ring(a, 37.0, 1.0) * ring(a, 23.0, 7.0) * 1.6, streaks);
-			glow = open * fall * mix(1.0, line, smoothstep(0.02, 0.2, r));
-			POSITION = vec4((s + dir * r) / box, 0.5, 1.0);
+		float to = min(min(t2.x, t2.y), reach);
+		// луч прошёл мимо экрана или экран дальше его длины: сжимаем его в точку на месте. Выбрасывать такие вершины нельзя —
+		// треугольник до соседнего луча растягивался через весь экран косой полосой
+		to = max(to, from);
+		float r = mix(max(from - 0.08, 0.0), to, UV.y * UV.y * 0.6 + UV.y * 0.4);
+		// сколько света дошло: доля открытого неба вдоль луча, ближе к солнцу она важнее
+		float da = span / spokes * 0.55 + wide * 0.5;
+		float len = min(to - from, spread * 1.6);
+		float sum = 0.0;
+		float all = 0.0;
+		for (int j = 0; j < STEPS; j++) {
+			float k = (float(j) + 0.5) / float(STEPS);
+			float t = from + len * k;
+			float w = exp(-k * k * 3.0) * smoothstep(0.0, 0.08, r - t + 0.04);
+			if (j == 0) { w = max(w, 0.05); }
+			float b = a + (float((j * 2) % 5) - 2.0) * da;   // соседние направления по очереди: край луча мягче
+			vec2 q = s + vec2(cos(b), sin(b)) * t;
+			vec2 uv = clamp(q / box * 0.5 + 0.5, vec2(0.002), vec2(0.998));
+			sum += w * (textureLod(depth_tex, uv, 0.0).r <= 0.0 ? 1.0 : 0.0);
+			all += w;
 		}
+		float open = sum / all;
+		if (wide > 0.0) {
+			open = smoothstep(0.0, 1.0, open);
+		}
+		if (halo > 0.0) {
+			// насколько открыто само солнце: точки вокруг него
+			float seen_sun = 0.0;
+			for (int j = 0; j < 24; j++) {
+				vec2 q = s + vec2(cos(float(j) * 2.4), sin(float(j) * 2.4)) * sqrt(float(j) + 0.5) * 0.05;
+				vec2 uv = clamp(q / box * 0.5 + 0.5, vec2(0.002), vec2(0.998));
+				seen_sun += textureLod(depth_tex, uv, 0.0).r <= 0.0 ? 1.0 : 0.0;
+			}
+			open = mix(open, seen_sun / 24.0, halo);
+		}
+		float fall = pow(max(1.0 - r / reach, 0.0), fade);
+		float line = mix(1.0, wide > 0.0 ? 1.6 * ring(a, 17.0, 3.0) + 0.1 : 0.35 + 1.3 * ring(a, 37.0, 1.0) * ring(a, 23.0, 7.0) * 1.6, streaks);
+		glow = open * fall * mix(1.0, line, smoothstep(0.02, 0.2, r));
+		POSITION = vec4((s + dir * r) / box, 0.5, 1.0);
 	}
 }
 

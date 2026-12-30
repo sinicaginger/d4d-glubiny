@@ -11,7 +11,7 @@ const FILES := ["", "1_legkoe.tres", "2_anime.tres", "3_kak_druzya.tres"]
 # что берётся из файла фигуры; остальное (цвета, причёска, одежда) — у самого героя
 const FIELDS := ["voxel", "shade", "head_size", "torso_width", "torso_depth", "hips_width", "arm_thick", "leg_thick", "hand_size", "foot_size",
 	"leg_length", "arm_length", "torso_length", "neck_length", "shoulder_width", "hip_width",
-	"eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush", "hair_thick"]
+	"waist", "neck_thick", "shoulder_slope", "eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush", "hair_thick"]
 
 # краски HeroVox и добавочные: светлее и темнее тех же цветов
 enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH, PACK, ROLL,
@@ -191,10 +191,12 @@ static func part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGr
 			var g := _grid(d, d.torso_width * 0.7, h + 0.08, 0.08)
 			var w := d.torso_width * 0.5
 			var z := d.torso_depth * 0.5
-			lathe(g, 0.0, [[-0.03, w * 0.8, z * 0.9, 0.0, SHIRT], [h * 0.45, w * 0.74, z * 0.86, 0.0, SHIRT], [h + 0.03, w * 0.86, z * 0.96, 0.0, SHIRT]], 3.0)
+			var k := d.waist                    # талия: самое узкое место, к груди и к тазу шире
+			var kz := lerpf(k, 1.0, 0.35)
+			lathe(g, 0.0, [[-0.03, w * lerpf(k, 1.0, 0.18), z * kz, 0.0, SHIRT], [h * 0.22, w * k, z * kz * 0.98, 0.0, SHIRT], [h * 0.6, w * lerpf(k, 1.0, 0.35), z * lerpf(kz, 1.0, 0.4), z * 0.03, SHIRT], [h + 0.03, w * lerpf(k, 1.0, 0.78), z * 0.98, z * 0.06, SHIRT]], 2.5)
 			if d.belt:
 				var by := -0.01   # выше подола: одинаковые грани не мерцают
-				lathe(g, 0.0, [[by - v, w * 0.8 + v, z * 0.9 + v, 0.0, BELT], [by + v, w * 0.8 + v, z * 0.9 + v, 0.0, BELT]], 3.0)
+				lathe(g, 0.0, [[by - v, w * lerpf(k, 1.0, 0.18) + v, z * kz + v, 0.0, BELT], [by + v, w * lerpf(k, 1.0, 0.18) + v, z * kz + v, 0.0, BELT]], 2.5)
 				for c in [-1, 0]:   # пряжка
 					for j in [-1, 0]:
 						_front(g, c, by + (float(j) + 0.5) * v, TRIM)
@@ -208,10 +210,10 @@ static func part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGr
 			var g := _grid(d, d.arm_thick + 0.05, d.arm_thick, l + 0.08)
 			var r := d.arm_thick * 0.5
 			var c := SHIRT if d.sleeves == 1 else SKIN
-			lathe(g, 0.0, [[r * 0.7, r * 0.55, r * 0.6, 0.0, c], [r * 0.2, r, r * 1.05, 0.0, c], [-l * 0.5, r * 0.94, r * 0.96, 0.0, c], [-l - 0.02, r * 0.88, r * 0.9, 0.0, c]], 2.6)
+			lathe(g, 0.0, [[r * 0.5, r * 0.4, r * 0.5, 0.0, c], [r * 0.1, r * 0.82, r * 0.9, 0.0, c], [-r * 0.7, r, r * 1.06, 0.0, c], [-l * 0.5, r * 0.86, r * 0.92, 0.0, c], [-l - 0.02, r * 0.74, r * 0.78, 0.0, c]], 2.3)
 			if d.sleeves == 0:   # короткий рукав: расклёшен, с кантом, ниже — рука
-				lathe(g, 0.0, [[r * 0.85, r * 0.6, r * 0.65, 0.0, SHIRT], [r * 0.3, r * 1.08, r * 1.12, 0.0, SHIRT], [-l * 0.6, r * 1.35, r * 1.35, 0.0, SHIRT]], 2.6)
-				lathe(g, 0.0, [[-l * 0.6 + v, r * 1.38, r * 1.38, 0.0, TRIM], [-l * 0.6, r * 1.38, r * 1.38, 0.0, TRIM]], 2.6)
+				lathe(g, 0.0, [[r * 0.6, r * 0.45, r * 0.55, 0.0, SHIRT], [r * 0.15, r * 0.88, r * 0.98, 0.0, SHIRT], [-r * 0.7, r * 1.1, r * 1.18, 0.0, SHIRT], [-l * 0.52, r * 1.22, r * 1.26, 0.0, SHIRT]], 2.3)
+				lathe(g, 0.0, [[-l * 0.52 + v, r * 1.26, r * 1.3, 0.0, TRIM], [-l * 0.52, r * 1.26, r * 1.3, 0.0, TRIM]], 2.3)
 			return g
 		"forearm":
 			var l := absf(_y(sk, bn) - _y(sk, "hand" + side))
@@ -219,26 +221,26 @@ static func part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGr
 			var r := d.arm_thick * 0.5
 			var c := SHIRT if d.sleeves == 1 else SKIN
 			if d.sleeves == 1:   # рукав к кисти шире
-				lathe(g, 0.0, [[0.03, r * 0.88, r * 0.9, 0.0, c], [-l * 0.4, r * 0.95, r * 0.95, 0.0, c], [-l * 0.92, r * 1.25, r * 1.25, 0.0, c]], 2.6)
-				lathe(g, 0.0, [[-l * 0.92 + v, r * 1.3, r * 1.3, 0.0, TRIM], [-l * 0.92 - v * 0.5, r * 1.3, r * 1.3, 0.0, TRIM]], 2.6)
+				lathe(g, 0.0, [[0.03, r * 0.76, r * 0.8, 0.0, c], [-l * 0.4, r * 0.86, r * 0.88, 0.0, c], [-l * 0.9, r * 1.12, r * 1.15, 0.0, c]], 2.3)
+				lathe(g, 0.0, [[-l * 0.9 + v, r * 1.18, r * 1.2, 0.0, TRIM], [-l * 0.9 - v * 0.5, r * 1.18, r * 1.2, 0.0, TRIM]], 2.3)
 			else:
-				lathe(g, 0.0, [[0.03, r * 0.84, r * 0.84, 0.0, c], [-l * 0.35, r * 0.9, r * 0.9, 0.0, c], [-l, r * 0.74, r * 0.74, 0.0, c]], 2.4)
+				lathe(g, 0.0, [[0.03, r * 0.74, r * 0.76, 0.0, c], [-l * 0.3, r * 0.82, r * 0.84, 0.0, c], [-l, r * 0.56, r * 0.6, 0.0, c]], 2.2)
 				if d.gloves:   # перчатка с отворотом
-					lathe(g, 0.0, [[-l * 0.55, r * 1.2, r * 1.2, 0.0, GLOVE], [-l * 0.72, r * 0.98, r * 0.98, 0.0, GLOVE], [-l, r * 0.9, r * 0.9, 0.0, GLOVE]], 2.6)
+					lathe(g, 0.0, [[-l * 0.45, r * 1.08, r * 1.1, 0.0, GLOVE], [-l * 0.62, r * 0.88, r * 0.92, 0.0, GLOVE], [-l, r * 0.7, r * 0.74, 0.0, GLOVE]], 2.3)
 			return g
 		"hand":
 			var hs := d.hand_size
 			var g := _grid(d, hs, 0.06, hs * 1.3 + 0.05)
 			var c := GLOVE if d.gloves else SKIN
 			var r := hs * 0.5
-			lathe(g, 0.0, [[0.02, r * 0.68, r * 0.7, 0.0, c], [-hs * 0.4, r * 0.95, r * 1.05, 0.0, c], [-hs * 0.85, r * 0.9, r * 0.95, 0.0, c], [-hs * 1.1, r * 0.6, r * 0.7, 0.0, c]], 2.6)
+			lathe(g, 0.0, [[0.02, r * 0.6, r * 0.7, 0.0, c], [-hs * 0.4, r * 0.76, r * 1.0, 0.0, c], [-hs * 0.85, r * 0.7, r * 0.92, 0.0, c], [-hs * 1.25, r * 0.45, r * 0.6, 0.0, c]], 2.5)
 			g.blob(Vector3(0, -hs * 0.45, r * 1.05), Vector3(maxf(r * 0.4, v * 0.6), r * 0.55, maxf(r * 0.4, v * 0.6)), c)   # большой палец
 			return g
 		"thigh":
 			var l := absf(_y(sk, bn) - _y(sk, "shin" + side))
 			var g := _grid(d, d.leg_thick + 0.05, 0.12, l + 0.08)
 			var r := d.leg_thick * 0.5
-			lathe(g, 0.0, [[0.05, r * 0.95, r * 1.05, 0.0, PANTS], [-l * 0.3, r * 1.02, r * 1.1, 0.0, PANTS], [-l - 0.02, r * 0.86, r * 0.92, 0.0, PANTS]], 2.6)
+			lathe(g, 0.0, [[0.05, r * 0.92, r * 1.05, 0.0, PANTS], [-l * 0.18, r, r * 1.14, 0.0, PANTS], [-l * 0.6, r * 0.8, r * 0.96, r * 0.04, PANTS], [-l - 0.02, r * 0.64, r * 0.76, r * 0.04, PANTS]], 2.4)
 			return g
 		"shin":
 			return _shin(sk, d, v, bn, side)
@@ -271,12 +273,12 @@ static func _hips(d: HeroLookDef, v: float, what: int, waist: float) -> VoxGrid:
 	var low := maxf(d.skirt_length if d.skirt else 0.12, d.cape_length if d.cape and what & 2 else 0.0)
 	var g := _grid(d, maxf(w * 1.9, z * 2.0 + 0.12), 0.2, low + 0.12)
 	if what & 1:
-		lathe(g, 0.0, [[-0.1, w * 0.84, z * 0.86, 0.0, PANTS], [-0.04, w * 0.98, z * 0.98, 0.0, PANTS], [0.03, w * 0.9, z * 0.9, 0.0, PANTS], [waist, w * 0.62, z * 0.7, 0.0, PANTS]], 3.0)
+		lathe(g, 0.0, [[-0.1, w * 0.84, z * 0.86, 0.0, PANTS], [-0.04, w * 0.98, z * 0.98, 0.0, PANTS], [0.03, w * 0.9, z * 0.9, 0.0, PANTS], [waist, w * 0.62, z * 0.7, 0.0, PANTS]], 2.6)
 		if d.skirt:
 			_flare(g, d, v, waist - v * 1.1, waist - maxf(d.skirt_length, 0.05), 1.75, TRIM, TRIM_D, true)
 		else:
 			# низ рубахи поверх штанов: чуть расклёшен, по краю темнее
-			_flare(g, d, v, waist - v * 1.1 if d.belt else waist, -0.05, 1.16, SHIRT, SHIRT_D, false)
+			_flare(g, d, v, waist - v * 1.1 if d.belt else waist, -0.08, 1.2, SHIRT, SHIRT_D, false)
 	if d.cape and what & 2:
 		# плащ: от спины вниз и наружу, складками; изнутри темнее
 		var top := 0.1
@@ -302,7 +304,8 @@ static func _flare(g: VoxGrid, d: HeroLookDef, v: float, top: float, low: float,
 	var b := g.cell(Vector3(0, top, 0)).y
 	for iy in range(a, b + 1):
 		var t := clampf(1.0 - float(iy - a) / float(maxi(1, b - a)), 0.0, 1.0)
-		var hx := lerpf(w * 0.92, w * k, t) + v * 0.6
+		var ww := minf(w * 0.92, d.torso_width * 0.5 * lerpf(d.waist, 1.0, 0.18))   # сверху — по талии
+		var hx := lerpf(ww, w * k, pow(t, 0.75)) + v * 0.6
 		var hz := lerpf(z * 0.94, z * (1.0 + (k - 1.0) * 1.25), t) + v * 0.6
 		var ca := g.cell(Vector3(-hx, 0, -hz))
 		var cb := g.cell(Vector3(hx, 0, hz))
@@ -322,29 +325,32 @@ static func _shin(sk: Skeleton3D, d: HeroLookDef, v: float, bn: String, side: St
 	var l := absf(_y(sk, bn) - _y(sk, "foot" + side))
 	var g := _grid(d, d.leg_thick + 0.08, 0.08, l + 0.1)
 	var r := d.leg_thick * 0.5
-	lathe(g, 0.0, [[0.03, r * 0.86, r * 0.92, 0.0, PANTS], [-l * 0.3, r * 0.9, r * 0.98, -r * 0.08, PANTS], [-l - 0.02, r * 0.72, r * 0.78, 0.0, PANTS]], 2.6)
+	lathe(g, 0.0, [[0.03, r * 0.64, r * 0.76, r * 0.04, PANTS], [-l * 0.3, r * 0.7, r * 0.88, -r * 0.14, PANTS], [-l * 0.75, r * 0.5, r * 0.6, -r * 0.06, PANTS], [-l - 0.02, r * 0.44, r * 0.52, 0.0, PANTS]], 2.3)
 	if d.boot_height > 0.0:   # сапог: расширяется кверху, с отворотом
 		var bh := minf(d.boot_height, l * 0.95)
-		var w := maxf(r * 0.95, d.foot_size.x * 0.4)
-		lathe(g, 0.0, [[-l - 0.03, w * 0.95, w, 0.0, BOOTS], [-l + bh * 0.4, w, w * 1.02, 0.0, BOOTS], [-l + bh, w * 1.16, w * 1.2, 0.0, BOOTS]], 2.7)
-		lathe(g, 0.0, [[-l + bh - v * 1.6, w * 1.28, w * 1.32, 0.0, BOOTS_L], [-l + bh, w * 1.3, w * 1.34, 0.0, BOOTS_L]], 2.7)
+		var w := maxf(r * 0.68, d.foot_size.x * 0.4)
+		lathe(g, 0.0, [[-l - 0.03, w * 0.95, w, 0.0, BOOTS], [-l + bh * 0.4, w, w * 1.06, -r * 0.05, BOOTS], [-l + bh, maxf(w * 1.12, r * 0.86), maxf(w * 1.2, r * 0.98), -r * 0.1, BOOTS]], 2.4)
+		lathe(g, 0.0, [[-l + bh - v * 1.6, maxf(w * 1.2, r * 0.94), maxf(w * 1.3, r * 1.08), -r * 0.1, BOOTS_L], [-l + bh, maxf(w * 1.22, r * 0.96), maxf(w * 1.32, r * 1.1), -r * 0.1, BOOTS_L]], 2.4)
 	else:   # ботинок: край выше щиколотки
-		var w := maxf(r * 0.9, d.foot_size.x * 0.4)
-		lathe(g, 0.0, [[-l - 0.03, w, w * 1.05, 0.0, BOOTS], [-l + 0.03, w, w * 1.05, 0.0, BOOTS]], 2.7)
-		lathe(g, 0.0, [[-l + 0.03, w * 1.1, w * 1.15, 0.0, BOOTS_L], [-l + 0.03 + v, w * 1.1, w * 1.15, 0.0, BOOTS_L]], 2.7)
+		var w := maxf(r * 0.62, d.foot_size.x * 0.4)
+		lathe(g, 0.0, [[-l - 0.03, w, w * 1.08, 0.0, BOOTS], [-l + 0.05, w, w * 1.08, 0.0, BOOTS]], 2.4)
+		lathe(g, 0.0, [[-l + 0.05, w * 1.12, w * 1.2, 0.0, BOOTS_L], [-l + 0.05 + v, w * 1.12, w * 1.2, 0.0, BOOTS_L]], 2.4)
 	return g
 
 static func _chest(sk: Skeleton3D, d: HeroLookDef, v: float, what: int) -> VoxGrid:
 	var h := _y(sk, "head") - _y(sk, "chest")
-	var sh := h * 0.86   # плечи: чуть выше того места, откуда растут руки
+	var arm := _y(sk, "upper_arm.L") - _y(sk, "chest")
+	var sh := minf(arm + d.arm_thick * (0.4 + 0.75 * d.shoulder_slope), h - v)   # верх плеч: от него до головы — шея
 	var w := d.torso_width * 0.5
 	var z := d.torso_depth * 0.5
 	var ps := d.backpack_size
 	var g := _grid(d, maxf(w + 0.1, z + (ps.z + 0.14 if d.backpack else 0.12)), h + (0.4 if d.backpack else 0.16), 0.12 + (ps.y * 0.5 if d.backpack else 0.0))
 	if what & 1:
-		lathe(g, 0.0, [[-0.02, w * 0.86, z * 0.96, 0.0, SHIRT], [sh * 0.5, w * 0.98, z * 1.04, 0.0, SHIRT], [sh * 0.82, w, z * 0.98, 0.0, SHIRT], [sh, w * 0.66, z * 0.74, 0.0, SHIRT]], 2.9)
-		var nk := maxf(d.head_size.x * 0.17, v * 1.1)
-		lathe(g, 0.0, [[sh - v, nk, nk, 0.0, SKIN], [h + d.head_size.y * 0.12, nk, nk, 0.0, SKIN]], 2.3)
+		var nk := maxf(d.neck_thick * 0.5, v * 1.1)
+		var dn := d.shoulder_slope * d.arm_thick   # покатость: на столько край плеча ниже шеи
+		lathe(g, 0.0, [[-0.02, w * lerpf(d.waist, 1.0, 0.74), z * 0.97, z * 0.05, SHIRT], [arm * 0.45, w * 0.96, z * 1.05, z * 0.08, SHIRT], [sh - dn - v, w, z * 0.96, 0.0, SHIRT],
+			[sh - dn * 0.42, w * 0.66, z * 0.82, -z * 0.05, SHIRT], [sh, nk * 1.45, maxf(z * 0.62, nk * 1.25), -z * 0.08, SHIRT]], 2.5)
+		lathe(g, 0.0, [[sh - v, nk * 1.12, nk * 1.12, -z * 0.08, SKIN], [sh + v * 1.5, nk, nk, -z * 0.08, SKIN], [h + d.head_size.y * 0.14, nk * 0.96, nk, -z * 0.02, SKIN]], 2.2)
 		# вырез уголком и застёжка
 		var rows := maxi(2, int(sh * 0.3 / v))
 		for i in rows:
@@ -358,13 +364,13 @@ static func _chest(sk: Skeleton3D, d: HeroLookDef, v: float, what: int) -> VoxGr
 			_front(g, 0, sh - (float(i) + 0.5) * v, SHIRT_D)
 			_front(g, -1, sh - (float(i) + 0.5) * v, SHIRT_D)
 		if d.collar:   # стоячий воротник, спереди раскрыт
-			for iy in range(g.cell(Vector3(0, sh - v, 0)).y, g.cell(Vector3(0, h + v * 2.0, 0)).y + 1):
+			for iy in range(g.cell(Vector3(0, sh - v, 0)).y, g.cell(Vector3(0, lerpf(sh, h, 0.75), 0)).y + 1):
 				for iz in g.w:
 					for ix in g.w:
 						var p := g.pos(ix, iy, iz)
-						var up := (p.y - sh) / maxf(h + v * 2.0 - sh, 0.01)
-						var r := Vector2(p.x / (w * (0.6 + 0.12 * up)), p.z / (z * (0.85 + 0.2 * up))).length()
-						if r <= 1.0 and r > 0.7 and not (p.z > 0.0 and absf(p.x) < w * (0.16 + 0.3 * up)):
+						var up := (p.y - sh) / maxf(lerpf(sh, h, 0.75) - sh, 0.01)
+						var r := Vector2(p.x / (nk * 1.75 + v * up), (p.z + z * 0.08) / (nk * 1.75 + v * up)).length()
+						if r <= 1.0 and r > 0.6 and not (p.z > 0.0 and absf(p.x) < nk * (0.5 + 0.7 * up)):
 							g.vset(ix, iy, iz, TRIM)
 		if d.backpack:   # лямки
 			for sx: int in [-1, 1]:
@@ -508,9 +514,9 @@ static func _hair(g: VoxGrid, d: HeroLookDef, v: float, t: float) -> void:
 		1:   # короткие: концы на затылке в стороны и хохолок
 			for q: Array in [[-0.95, 0.24], [-0.5, 0.1], [0.0, 0.03], [0.5, 0.1], [0.95, 0.24]]:
 				var x := w * float(q[0])
-				lock(g, Vector3(x, H * 0.62, -z * 0.8), Vector3(x * 1.12, H * 0.36, -z - t * 1.4), Vector3(x * 1.35, H * float(q[1]), -z - t * 1.6), w * 0.29)
+				lock(g, Vector3(x, H * 0.62, -z * 0.8), Vector3(x * 1.02, H * 0.36, -z - t * 1.1), Vector3(x * 0.98, H * float(q[1]), -z - t * 0.9), w * 0.29)
 			for q: Array in [[-0.95, 0.8, -0.1, 0.52], [0.95, 0.82, -0.1, 0.54], [-0.75, 0.85, -0.7, 0.5], [0.75, 0.85, -0.7, 0.5]]:   # бока топорщатся
-				lock(g, Vector3(w * float(q[0]) * 0.9, H * float(q[1]), z * float(q[2])), Vector3(w * float(q[0]) * 1.35, H * 0.72, z * float(q[2]) * 1.2), Vector3(w * float(q[0]) * 1.5, H * float(q[3]), z * float(q[2]) * 1.5), w * 0.26)
+				lock(g, Vector3(w * float(q[0]) * 0.9, H * float(q[1]), z * float(q[2])), Vector3(w * float(q[0]) * 1.2, H * 0.68, z * float(q[2]) * 1.2), Vector3(w * float(q[0]) * 1.26, H * float(q[3]), z * float(q[2]) * 1.5), w * 0.26)
 			lock(g, Vector3(-w * 0.1, H, -z * 0.2), Vector3(0, H + t * 2.2, 0), Vector3(w * 0.42, H + t * 2.4, z * 0.1), w * 0.16)
 		2:   # каре: ровный низ до подбородка, концы внутрь
 			_curtain(g, w, z, t, H * 0.75, -H * 0.12, 0.06, v)
