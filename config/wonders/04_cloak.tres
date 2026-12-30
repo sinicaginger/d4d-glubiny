@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Облачный плащ"
 icon = "wonder_cloak"
 story = "Зацепился за вершину и ждал, пока кто-нибудь поднимется."

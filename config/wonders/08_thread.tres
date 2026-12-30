@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Красная нить"
 icon = "wonder_thread"
 story = "Хозяин поляны носил её на лапе. Другой конец ни к чему не привязан."

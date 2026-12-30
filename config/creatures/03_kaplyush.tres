@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 id = "kaplyush"
 title = "Каплюш"
 about = "Живёт у самой воды и боится высохнуть. Поплывёшь с ним рядом — вода сама подталкивает."

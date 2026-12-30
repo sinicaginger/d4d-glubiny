@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Поляна Синих Спор"
 mobs = Array[String](["shroom", "bloater", "spider"])
 boss = "shroom"

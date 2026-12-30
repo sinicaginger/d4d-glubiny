@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://jvwarw133b0e"]
 
-[ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_th"]
-[ext_resource type="Script" path="res://scripts/ui/new_world_panel.gd" id="2_sc"]
+[ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_th"]
+[ext_resource type="Script" uid="uid://c70axbjji3oyq" path="res://scripts/ui/new_world_panel.gd" id="2_sc"]
 
-[node name="NewWorldPanel" type="Control"]
+[node name="NewWorldPanel" type="Control" unique_id=369214233]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -13,81 +13,83 @@ grow_vertical = 2
 theme = ExtResource("1_th")
 script = ExtResource("2_sc")
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Center" type="CenterContainer" parent="." unique_id=1487323075]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Panel" type="PanelContainer" parent="Center"]
+[node name="Panel" type="PanelContainer" parent="Center" unique_id=1482793724]
 custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
 
-[node name="VBox" type="VBoxContainer" parent="Center/Panel"]
+[node name="VBox" type="VBoxContainer" parent="Center/Panel" unique_id=470670899]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Header" type="Label" parent="Center/Panel/VBox"]
+[node name="Header" type="Label" parent="Center/Panel/VBox" unique_id=1653449484]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
 text = "НОВЫЙ МИР"
 horizontal_alignment = 1
 
-[node name="NameRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="NameRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=1375612231]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/NameRow"]
+[node name="Label" type="Label" parent="Center/Panel/VBox/NameRow" unique_id=781699493]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 text = "Название"
 
-[node name="Name" type="LineEdit" parent="Center/Panel/VBox/NameRow"]
+[node name="Name" type="LineEdit" parent="Center/Panel/VBox/NameRow" unique_id=374773770]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "Новый мир"
 
-[node name="SeedRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="SeedRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=1924921115]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/SeedRow"]
+[node name="Label" type="Label" parent="Center/Panel/VBox/SeedRow" unique_id=2045931360]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 text = "Сид"
 
-[node name="Seed" type="LineEdit" parent="Center/Panel/VBox/SeedRow"]
+[node name="Seed" type="LineEdit" parent="Center/Panel/VBox/SeedRow" unique_id=1861357910]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 placeholder_text = "пусто — случайный; число или любое слово"
 
-[node name="RandomSeed" type="Button" parent="Center/Panel/VBox/SeedRow"]
+[node name="RandomSeed" type="Button" parent="Center/Panel/VBox/SeedRow" unique_id=602043246]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Случайный"
 
-[node name="SizeRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="SizeRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=161153710]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/SizeRow"]
+[node name="Label" type="Label" parent="Center/Panel/VBox/SizeRow" unique_id=1269430635]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 text = "Размер мира"
 
-[node name="Size" type="OptionButton" parent="Center/Panel/VBox/SizeRow"]
+[node name="Size" type="OptionButton" parent="Center/Panel/VBox/SizeRow" unique_id=1576457348]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="MobsRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="MobsRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=2012046401]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/MobsRow"]
+[node name="Label" type="Label" parent="Center/Panel/VBox/MobsRow" unique_id=2049453588]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 text = "Сколько врагов"
 
-[node name="Mobs" type="HSlider" parent="Center/Panel/VBox/MobsRow"]
+[node name="Mobs" type="HSlider" parent="Center/Panel/VBox/MobsRow" unique_id=2050558914]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -97,50 +99,50 @@ max_value = 3.0
 step = 0.1
 value = 1.0
 
-[node name="MobsValue" type="Label" parent="Center/Panel/VBox/MobsRow"]
+[node name="MobsValue" type="Label" parent="Center/Panel/VBox/MobsRow" unique_id=1152649077]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
 text = "×1.0"
 
-[node name="IslandsRow" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="IslandsRow" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=1085180733]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="Center/Panel/VBox/IslandsRow"]
+[node name="Label" type="Label" parent="Center/Panel/VBox/IslandsRow" unique_id=1044166725]
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 text = "Летающие острова"
 
-[node name="Islands" type="SpinBox" parent="Center/Panel/VBox/IslandsRow"]
+[node name="Islands" type="SpinBox" parent="Center/Panel/VBox/IslandsRow" unique_id=2140956797]
 unique_name_in_owner = true
 layout_mode = 2
 max_value = 40.0
 value = 8.0
 
-[node name="Mountains" type="CheckBox" parent="Center/Panel/VBox"]
+[node name="Mountains" type="CheckBox" parent="Center/Panel/VBox" unique_id=1622989491]
 unique_name_in_owner = true
 layout_mode = 2
 button_pressed = true
 text = "Горы"
 
-[node name="Cliffs" type="CheckBox" parent="Center/Panel/VBox"]
+[node name="Cliffs" type="CheckBox" parent="Center/Panel/VBox" unique_id=1738190707]
 unique_name_in_owner = true
 layout_mode = 2
 button_pressed = true
 text = "Скалы на холмах"
 
-[node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox"]
+[node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=1247122886]
 layout_mode = 2
-alignment = 1
 theme_override_constants/separation = 16
+alignment = 1
 
-[node name="Back" type="Button" parent="Center/Panel/VBox/Buttons"]
+[node name="Back" type="Button" parent="Center/Panel/VBox/Buttons" unique_id=59886784]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 text = "Назад"
 
-[node name="Create" type="Button" parent="Center/Panel/VBox/Buttons"]
+[node name="Create" type="Button" parent="Center/Panel/VBox/Buttons" unique_id=1116895037]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(240, 0)
 layout_mode = 2

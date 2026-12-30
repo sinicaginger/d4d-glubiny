@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Взрыхлённая земля"
 kind = 6
 life = 120.0

@@ -10,7 +10,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "desert"
 title = "Пески миражей"
 patches = true

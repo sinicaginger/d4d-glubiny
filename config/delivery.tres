@@ -47,6 +47,11 @@ light = 0.35
 
 [resource]
 script = ExtResource("1")
+enabled = false
+guards = false
+rich = false
+lost_parcel = false
 gifts = Array[ExtResource("2")]([SubResource("g_lyamki"), SubResource("g_zontik"), SubResource("g_soloma"), SubResource("g_chehol"), SubResource("g_voylok"), SubResource("g_rama")])
+shelters = false
 post_fairy = false
 home_name = "Солейна"
