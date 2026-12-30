@@ -222,7 +222,7 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_TAB or k == KEY_I:
 		_open_inv(false)
 		get_viewport().set_input_as_handled()
-	elif k == KEY_J and world_on:
+	elif k == KEY_J and _quests_on():
 		_open_quests(1, false)   # журнал: взятые задания
 		get_viewport().set_input_as_handled()
 	elif k == KEY_Y and hud_ui.has_method("toggle_log_full"):

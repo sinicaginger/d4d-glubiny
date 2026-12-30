@@ -40,7 +40,7 @@ func _menu_has(id: String) -> bool:
 		"cargo":
 			return world_on and _dlv_on()
 		"quests":
-			return world_on and quest_ui != null
+			return quest_ui != null and _quests_on()
 		"prog":
 			return _pd().enabled
 		"album":

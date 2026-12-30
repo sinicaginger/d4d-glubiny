@@ -185,7 +185,7 @@ func _refresh_inv() -> void:
 	eq_gold.text = "золото: %d" % int(sv["gold"])
 	var qb := inv_root.get_node_or_null("eqwin/QuestsBtn") as Button
 	if qb != null:
-		qb.visible = world_on and surface and not shop and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
+		qb.visible = world_on and surface and not shop and bool(call("_quests_on")) and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
 		var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
 		qb.text = "Задания  (J)" + ("  · %d" % quests.size() if quests.size() > 0 else "") + ("  ✔%d" % ready if ready > 0 else "")
 	for s: String in EQ_SLOTS:
