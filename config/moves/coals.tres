@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Горячие угли"
+about = "Угольки летят сверху три раза и поджигают"
+mobs = Array[String](["ember", "imp"])
+hosts = Array[String](["fire_el"])
+shape = 1
+size = 1.2
+count = 3
+gap = 0.3
+spread = 1.8
+range_m = Vector2(0.0, 12.0)
+warn = 1.0
+damage = 0.8
+effect = 1
+push = 3.0
+color = Color(1.0, 0.5, 0.15, 1)
+look = 3
+cooldown = 9.0

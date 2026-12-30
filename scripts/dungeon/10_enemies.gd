@@ -525,7 +525,7 @@ func _mob3d_update(delta: float) -> void:
 		# смотрит, куда идёт; стоит — на героя
 		# замах, отскок после удара, отступление стаи — лицом к герою (пятится, а не отворачивается)
 		var stf := String(e.get("state", ""))
-		var face_hero := stf == "windup" or stf == "recover" or float(e.get("retreat_t", 0.0)) > 0.0 \
+		var face_hero := stf == "windup" or stf == "recover" or stf == "move" or float(e.get("retreat_t", 0.0)) > 0.0 \
 				or (bool(e.get("aggro", false)) and p.distance_squared_to(pp) < 36.0 and stf != "charge" and stf != "leap")
 		var dir := (pp - p) if face_hero or spd <= 0.3 else v
 		if e.has("watch") and not bool(e["aggro"]):   # наблюдатель смотрит туда же, куда его луч
@@ -545,7 +545,7 @@ func _mob3d_update(delta: float) -> void:
 					(ch as Node3D).visible = (ch == wh) == lod
 		var st: String = e.get("state", "")
 		var att := 0.0
-		if st == "windup":
+		if st == "windup" or st == "move":
 			att = 0.6
 		elif st == "recover":
 			att = 1.0

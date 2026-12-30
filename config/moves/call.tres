@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Подмога"
+about = "Хозяин зовёт двоих своих"
+mobs = Array[String]([])
+hosts = Array[String](["slime", "hound", "shroom", "skeleton"])
+shape = 0
+size = 2.0
+range_m = Vector2(0.0, 16.0)
+warn = 1.2
+damage = 0.6
+push = 6.0
+special = 3
+color = Color(0.8, 1.0, 0.6, 1)
+cooldown = 22.0

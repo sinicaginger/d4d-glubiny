@@ -413,10 +413,10 @@ func _item_desc(it: Dictionary) -> String:
 		if typ == "magic":
 			tname = "магия: %s, мана %d" % [ELEM_DESC[it["elem"]], int(it["mana"])]
 		elif typ == "bow":
-			tname = "стрельба, выносливость %d" % int(it["stam"])
+			tname = "стрельба, выносливость %d" % roundi(float(it["stam"]) * float(call("_tire_k")))
 		lines.append("Урон %.1f | Перезарядка %.2f с | %s" % [float(it["dmg"]), float(it["cd"]), tname])
 		if it.has("reach"):
-			lines.append("Дальность %.1f м | Выносливость за удар %d" % [float(it["reach"]), int(it["stam"])])
+			lines.append("Дальность %.1f м | Выносливость за удар %d" % [float(it["reach"]), roundi(float(it["stam"]) * float(call("_tire_k")))])
 		if it.has("stun"):
 			lines.append("Оглушает врагов")
 		if it.has("pierce"):

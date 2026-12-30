@@ -69,7 +69,7 @@ func _update_hud_ui() -> void:
 		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
 		return
-	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
+	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, _mana_shown(), max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
 	if surface:
 		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
 	else:

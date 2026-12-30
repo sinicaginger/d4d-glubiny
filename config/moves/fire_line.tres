@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Огненная дорожка"
+about = "Полоса огня вперёд, поджигает"
+mobs = Array[String](["fire_el"])
+hosts = Array[String]([])
+shape = 2
+size = 9.0
+width = 1.5
+range_m = Vector2(0.0, 10.0)
+warn = 1.0
+damage = 1.2
+effect = 1
+push = 4.0
+color = Color(1.0, 0.45, 0.1, 1)
+look = 3
+cooldown = 9.0

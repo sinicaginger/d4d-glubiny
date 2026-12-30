@@ -14,6 +14,10 @@ func _weary() -> void:
 	_weary_t = _t + 0.6
 	_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
 
+# во сколько раз меньше сил берёт удар → 11a3_charge.gd
+func _tire_k() -> float:
+	return 1.0
+
 func _attack() -> void:
 	if driving or get("rope_on") == true:
 		return
@@ -65,7 +69,7 @@ func _attack() -> void:
 			_noise_at(player.global_position, 6.0)
 			Audio.play("shoot", player.global_position)
 		"bow":
-			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina
+			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina * _tire_k()
 			if stamina < sc:
 				_weary()
 				return
@@ -85,7 +89,7 @@ func _attack() -> void:
 			_fire(from, dir, float(w["speed"]), dmg, Color(0.85, 0.88, 0.95) if knives else Color(0.95, 0.9, 0.7), 0.6, "arrow",
 				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)), extra)
 		_:
-			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina
+			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina * _tire_k()
 			if stamina < cost * 0.4:
 				_weary()
 				return

@@ -607,6 +607,7 @@ func _physics_process(delta: float) -> void:
 		spd *= float(sh["slow"])
 	if aim_on:
 		spd *= _phys().aim_walk
+	spd *= _chg_walk()   # заряжает удар (11a3_charge.gd)
 	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
 	if world_on and (need_rest < 25.0 or need_warm < 25.0 or need_cool < 25.0) and _wdef().needs_enabled:
 		regen *= 1.0 - _wdef().needs_stamina
@@ -618,9 +619,9 @@ func _physics_process(delta: float) -> void:
 		stamina = maxf(0.0, stamina - CFG.swim_cost * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
 		if stamina <= 0.0:
 			_swim_drown()
-	elif not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
+	elif not sprinting and (attack_cd <= 0.0 or _tire_free()) and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
 		stamina = minf(MAX_STAMINA, stamina + regen * delta)
-	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
+	var mr := (MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0) * _mana_own() + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
 	var bfov := float(sv.get("fov", 78.0))
 	if tp_on and CFG.tp_fov > 0.0:
@@ -683,7 +684,7 @@ func _physics_process(delta: float) -> void:
 	if swing_pending and swing_t <= 1.0 - CFG.hero_hit_moment:
 		swing_pending = false
 		_do_melee_hit()
-	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _hero_k())
+	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _swing_k() * _hero_k())
 
 	_q = Time.get_ticks_usec()
 	_update_flow(delta)
@@ -1425,7 +1426,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.mesh = body.mesh if body != null else _tp_weapon_mesh(tex, mir)
 		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
-	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or aim_k > 0.0 or not is_wpn
+	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out())) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
@@ -1474,6 +1475,7 @@ func _tp_strike(model: Node) -> void:
 		st.kind = 0   # выпить, бросить — старый взмах рукой
 	else:
 		st.kind = HeroStrike.SLASH if String(_weapon().get("type", "melee")) == "melee" else HeroStrike.SHOT
+	_fight_pose(st)   # вид взмаха и заряд (11a3_charge.gd)
 
 # щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «Герой: модель и вещи на нём» → «Щит»
 func _tp_shield3d(model: Node) -> void:
@@ -1784,7 +1786,7 @@ func _tp_update(delta: float) -> void:
 	tp_root.visible = true
 	var feet := player.global_position + _rope_shift() + _ride_shift() - Vector3(0, 0.9, 0)
 	tp_root.global_position = feet
-	tp_root.rotation = Vector3(0, _ride_yaw() + PI, 0)
+	tp_root.rotation = Vector3(0, _ride_yaw() + PI + _spin_yaw(), 0)
 	if driving:
 		tp_root.global_transform = _car_seat_xf()
 	elif tp_root.scale != Vector3.ONE:
