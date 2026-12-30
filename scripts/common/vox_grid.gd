@@ -15,8 +15,8 @@ var root := 0.0     # глубина корня, м (grow_root)
 var lip := 0.2      # край, который висит над землёй не выше, — тоже подошва (foot), м
 var boxy := false   # blob и line рисуют коробки вместо шаров (простые плоские грани)
 
-func setup(half_width: float, height: float, below_m: float, voxel: float) -> void:
-	s = maxf(voxel, 0.02)
+func setup(half_width: float, height: float, below_m: float, voxel: float, finest := 0.02) -> void:
+	s = maxf(voxel, finest)
 	below = below_m
 	w = maxi(1, int(ceil(half_width * 2.0 / s)) + 2)
 	h = maxi(1, int(ceil((height + below_m) / s)) + 2)

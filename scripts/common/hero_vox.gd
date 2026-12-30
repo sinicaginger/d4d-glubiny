@@ -69,10 +69,10 @@ static func _grid(d: HeroLookDef, half: float, up: float, down: float) -> VoxGri
 	var g := VoxGrid.new()
 	if _lattice:
 		# рядом со своими частями кубики стоят в одной решётке с ними: чётная ширина, сустав — на углу кубика
-		var s := maxf(d.voxel, 0.02)
+		var s := maxf(d.voxel, 0.01)
 		half = (ceilf(half / s) - 0.01) * s
 		down = ceilf(down / s) * s
-	g.setup(half, up, down, d.voxel)
+	g.setup(half, up, down, d.voxel, 0.01 if _lattice else 0.02)
 	return g
 
 static var _lattice := false

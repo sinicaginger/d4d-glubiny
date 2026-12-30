@@ -18,8 +18,8 @@ extends Node3D
 		_dirty = true
 
 @export_group("Свои части (MagicaVoxel)")
-## размер кубика новых шаблонов, м (0.02 — как пиксель нарисованного героя, 0.04 — вдвое крупнее)
-@export_range(0.02, 0.1, 0.005) var template_voxel := 0.02
+## размер кубика новых шаблонов, м (0.02 — как пиксель нарисованного героя, 0.01 — вдвое мельче, для подробного лица)
+@export_range(0.01, 0.1, 0.005) var template_voxel := 0.02
 ## сделать шаблоны .vox в models/hero/_templates. Пропорции — из config/hero_template.tres, «Скелет» — из look.
 ## Шаблоны с тем же размером кубика заменятся, твои файлы в других папках не трогаются
 @export_tool_button("Сделать шаблоны заново") var _b_make: Callable = _make_templates
