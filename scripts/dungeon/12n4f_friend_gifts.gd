@@ -12,7 +12,7 @@ const GF_MANY := 5               # больше стольких врагов с
 
 var _gf: Array = []              # {k, t, node, …}
 var _gf_shots: Array = []        # {node, e, from, t, time, up, hit}
-var _gf_shell := {}              # пузырь на герое: {node, t}
+var _gf_shell := {}              # пузырь на герое: {node, mat, drops, t — сколько ещё может держаться, calm — сколько уже спокойно, show}
 var _gf_mats := {}
 var _gf_box: BoxMesh
 
@@ -112,7 +112,7 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	f["gcd"] = float(f.get("gcd", randf_range(0.6, 2.5))) - delta
 	if float(f["gcd"]) > 0.0 or (e["node"] as Node3D).global_position.distance_to(lk.position) > GF_FAR:
 		return
-	if d.gift == GF_BUBBLE and not _gf_shell.is_empty():
+	if d.gift == GF_BUBBLE and (not _gf_shell.is_empty() or not _gf_threat()):
 		return
 	f["gcd"] = d.gift_every * randf_range(0.9, 1.15)
 	_gf_cast(f, e)
@@ -147,7 +147,8 @@ func _gf_cast(f: Dictionary, e: Dictionary) -> void:
 		GF_SLEEP:
 			_gf_keep(GF_SLEEP, _gf_foes(ep, 6.0), 4.5 * pw, d)
 		GF_BUBBLE:
-			_gf_shell = {"node": _gf_bubble(d), "t": 20.0 * pw}
+			_gf_shell = _gf_bubble(d)
+			_gf_shell["t"] = GF_SHELL_T * pw
 		GF_FLIES:
 			for i in 6:
 				_gf_shot(f, GF_FLIES, 0.12 * i, dmg * 0.45)
@@ -467,24 +468,72 @@ func _gf_fly(s: Dictionary, delta: float) -> bool:
 
 # ───── ПУЗЫРЬ ─────
 
-func _gf_bubble(d: CreatureDef) -> Node3D:
+const GF_SHELL_R := 1.25         # радиус плёнки, м
+const GF_SHELL_T := 5.0          # дольше не держится, с
+const GF_SHELL_CALM := 0.8       # столько никто не замахивается — гаснет, с
+
+# на героя прямо сейчас замахнулись, летят или прыгают
+func _gf_threat() -> bool:
+	for e: Dictionary in _gf_foes(player.global_position, 10.0):
+		if float(e["stun"]) <= 0.0 and String(e["state"]) in ["windup", "charge", "leap", "move"]:
+			return true
+	return false
+
+# тонкая водяная плёнка и несколько капель, которые по ней стекают
+func _gf_bubble(d: CreatureDef) -> Dictionary:
 	var root := _gf_node(player.global_position)
-	var n := 110
-	for i in n:       # оболочка из полупрозрачных кубиков
-		var y := 1.0 - 2.0 * (float(i) + 0.5) / float(n)
-		var r := sqrt(1.0 - y * y)
-		var a := float(i) * 2.39996
-		var c := _gf_cube(root, Vector3(cos(a) * r, y, sin(a) * r) * 1.25, Vector3.ONE * 0.17, Color(d.coat.lightened(0.35), 0.5) if i % 5 > 0 else Color(1, 1, 1, 0.75))
-		c.basis = Basis.looking_at(c.position, Vector3.UP if absf(y) < 0.98 else Vector3.RIGHT) * Basis.from_scale(Vector3(0.21, 0.21, 0.06))
-	_burst(root.global_position, d.coat, 14, 3.0)
-	return root
+	var ball := SphereMesh.new()
+	ball.radius = GF_SHELL_R
+	ball.height = GF_SHELL_R * 2.0
+	ball.radial_segments = 40
+	ball.rings = 20
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/water_shell.gdshader")
+	m.set_shader_parameter("water", d.coat.lightened(0.25))
+	m.set_shader_parameter("show", 0.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = ball
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	var drops := []
+	for i in 7:
+		var s := randf_range(0.05, 0.085)
+		drops.append({"node": _gf_cube(root, Vector3.ZERO, Vector3(s, s * 1.5, s), Color(d.coat.lightened(0.45), 0.8)), "a": i * TAU / 7.0 + randf() * 0.5, "k": randf(), "v": randf_range(0.35, 0.6)})
+	return {"node": root, "mat": m, "drops": drops, "calm": 0.0, "show": 0.0}
+
+func _gf_shell_tick(delta: float) -> void:
+	var n: Variant = _gf_shell["node"]
+	if not is_instance_valid(n):
+		_gf_shell = {}
+		return
+	_gf_shell["t"] = float(_gf_shell["t"]) - delta
+	_gf_shell["calm"] = 0.0 if _gf_threat() else float(_gf_shell["calm"]) + delta
+	var stay := float(_gf_shell["t"]) > 0.0 and float(_gf_shell["calm"]) < GF_SHELL_CALM
+	var show := move_toward(float(_gf_shell["show"]), 1.0 if stay else 0.0, delta * (7.0 if stay else 3.5))
+	_gf_shell["show"] = show
+	if not stay and show <= 0.0:
+		_gf_free(n)
+		_gf_shell = {}
+		return
+	var b: Node3D = n
+	b.global_position = player.global_position + Vector3(0, 0.05, 0)
+	b.scale = Vector3.ONE * (0.8 + 0.2 * show)
+	(_gf_shell["mat"] as ShaderMaterial).set_shader_parameter("show", show)
+	for q: Dictionary in _gf_shell["drops"]:
+		q["k"] = fposmod(float(q["k"]) + delta * float(q["v"]), 1.0)
+		var k := float(q["k"])
+		var up := lerpf(0.5, 2.3, k * k)      # угол от макушки: сперва ползёт, потом бежит
+		var c: Node3D = q["node"]
+		c.position = Vector3(cos(q["a"]) * sin(up), cos(up), sin(q["a"]) * sin(up)) * GF_SHELL_R * 1.01
+		c.visible = show > 0.5 and k > 0.04
 
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
 	if _gf_shell.is_empty() or src.is_empty() or not _live() or dodge_t > 0.0 or iframes > 0.0 or blockable and parry_age < CFG.parry_window:
 		super(amount, from_pos, src, blockable)
 		return
 	var p := player.global_position
-	_burst(p, Color(0.65, 0.9, 1.0), 34, 5.0)
+	_burst(p, Color(0.65, 0.9, 1.0), 16, 4.0)
 	_popup(p + Vector3(0, 1.1, 0), "пузырь лопнул", Color(0.7, 0.93, 1.0))
 	Audio.play("friend_zap", p, -6.0, 1.6)
 	_gf_free(_gf_shell["node"])
@@ -511,16 +560,7 @@ func _fr_tick(delta: float) -> void:
 			_gf_free(s["node"])
 			_gf_shots.remove_at(i)
 	if not _gf_shell.is_empty():
-		_gf_shell["t"] = float(_gf_shell["t"]) - delta
-		var n: Variant = _gf_shell["node"]
-		if not is_instance_valid(n) or float(_gf_shell["t"]) <= 0.0:
-			_gf_free(n)
-			_gf_shell = {}
-		else:
-			var b: Node3D = n
-			b.global_position = player.global_position + Vector3(0, 0.05 + sin(_t * 2.0) * 0.04, 0)
-			b.rotation.y += delta * 0.5
-			b.scale = Vector3.ONE * (1.0 + sin(_t * 3.1) * 0.025) * minf(1.0, float(_gf_shell["t"]) * 2.0)
+		_gf_shell_tick(delta)
 
 func _fr_clear() -> void:
 	super()
