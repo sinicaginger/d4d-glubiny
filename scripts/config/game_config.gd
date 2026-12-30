@@ -399,6 +399,12 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var heavy_chance := 0.25
 @export_range(1.0, 3.0, 0.05) var heavy_damage := 1.8 ## сильный удар: во сколько раз больнее обычного
 
+## побеждённый враг съёживается и лопается облачком. Без галочки — просто пропадает, как раньше
+@export var death_puff := true
+@export_range(0.3, 3.0, 0.1) var death_puff_size := 1.0         ## размер облачка (само по себе оно по росту врага)
+@export var death_puff_color := Color(0.97, 0.95, 0.9)           ## цвет облачка
+@export_range(0.0, 1.0, 0.05) var death_puff_tint := 0.25       ## сколько в нём цвета самого врага
+
 @export_group("Сложность")
 @export_range(0.1, 5.0, 0.05) var enemy_hp_mult := 2.2 ## здоровье всех врагов умножается на это
 @export_range(0.1, 5.0, 0.05) var enemy_damage_mult := 1.5 ## урон всех врагов умножается на это
