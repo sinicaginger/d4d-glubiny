@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12y_axe.gd"
+extends "res://scripts/dungeon/12z_coal_mine.gd"
 # СТРАШНАЯ НОЧЬ: с заката до рассвета мир превращается. Часы общие с тварями — _night_dread (12b_world.gd).
 # Настройки — config/dread.tres (DreadDef), виды — config/dread/*.tres (DreadLookDef).
 # Землю, траву, деревья, камни и воду красит видеокарта: параметры dread_* в shaders/blight.gdshaderinc, рисунок — sprites/ground/dread.png.

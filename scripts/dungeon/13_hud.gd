@@ -980,7 +980,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1140,7 +1140,7 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			poly = PackedVector2Array([p + Vector2(0, -r * 1.1), p + Vector2(r * 0.7, 0), p + Vector2(0, r * 1.1), p + Vector2(-r * 0.7, 0)])
 		"stairs":   # стрелка вниз
 			poly = PackedVector2Array([p + Vector2(-r, -r * 0.6), p + Vector2(r, -r * 0.6), p + Vector2(0, r)])
-		"cave":   # тёмный вход-арка
+		"cave", "coal_mine":   # тёмный вход-арка
 			overlay.draw_circle(p, r * 1.15, ol)
 			overlay.draw_circle(p, r * 0.95, col)
 			overlay.draw_rect(Rect2(p + Vector2(-r * 0.45, -r * 0.2), Vector2(r * 0.9, r * 0.8)), Color(0.08, 0.04, 0.1))
@@ -1241,6 +1241,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return Angel.def().title
 		"great_tree":
 			return (call("_gt_def") as GreatTreeDef).title
+		"coal_mine":
+			return (call("_mined") as CoalMineDef).title
 		"mill":
 			return _mill_def().title
 		"moto_shed":

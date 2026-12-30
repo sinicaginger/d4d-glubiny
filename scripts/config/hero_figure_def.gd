@@ -23,6 +23,9 @@ extends Resource
 
 @export_group("Тело")
 @export_range(0.2, 0.6, 0.01) var torso_width := 0.32     ## плечи и грудь, м (талия уже сама)
+@export_range(0.45, 1.0, 0.01) var waist := 0.68          ## талия: доля от ширины груди (1 — прямое тело)
+@export_range(0.05, 0.2, 0.002) var neck_thick := 0.085   ## толщина шеи, м
+@export_range(0.0, 1.2, 0.05) var shoulder_slope := 0.6   ## покатость плеч (0 — прямые, как вешалка)
 @export_range(0.1, 0.4, 0.01) var torso_depth := 0.2      ## толщина туловища, м
 @export_range(0.15, 0.5, 0.01) var hips_width := 0.29     ## таз, м
 @export_range(0.05, 0.2, 0.005) var arm_thick := 0.105    ## толщина рук, м

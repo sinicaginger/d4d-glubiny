@@ -1011,7 +1011,7 @@ func _gather_put(newer: bool) -> void:
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
 	var all: Array = _materials().values()
-	var off_road: Array = []   # кому выпало место на дороге: [материал, точка, вариант, поворот]
+	var off_road: Array = []   # кому выпало место на дороге или у обрыва: [материал, точка, вариант, поворот]
 	# newer — добавленное позже: его зовут отдельно, когда всё уже стоит, и прежнее не сдвигается
 	all = all.filter(func(m: MaterialDef) -> bool: return m.newer == newer)
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
@@ -1054,18 +1054,18 @@ func _gather_put(newer: bool) -> void:
 					p += Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
 					p.y = _surf_h(p)
 					var turn := float(rng.randi() % 4) * PI * 0.5
-					if _on_road(p, md.plant_size * 0.6):
+					if _on_road(p, md.plant_size * 0.6) or _edge_near(p, 0.3):
 						off_road.append([md, p, placed % 4, turn])
 					else:
 						_plant_spawn(md, p, turn, placed % 4)
-				elif _on_road(p, 0.3):
+				elif _on_road(p, 0.3) or _edge_near(p, 0.3):
 					off_road.append([md, p, 0, 0.0])
 				else:
 					p.y = _surf_h(p) + 0.3
 					_drop_item(p, _mat_item(md.id))
 				surf_props[cc] = "mat"
 				placed += 1
-	# с дороги — на ближайшую обочину. В самом конце и без rng: всё остальное лежит там же, где и раньше
+	# с дороги — на ближайшую обочину, от обрыва — подальше. В самом конце и без rng: всё остальное лежит там же, где и раньше
 	for o: Array in off_road:
 		var md: MaterialDef = o[0]
 		var p := _road_aside(o[1], md.plant_size * 0.6 if md.plant > 0 else 0.3)
@@ -1104,7 +1104,7 @@ func _road_aside(p: Vector3, r: float) -> Vector3:
 			var c := _cell_of(q)
 			if c.x < 4 or c.y < 4 or c.x >= MAP_W - 4 or c.y >= MAP_H - 4 or (c != c0 and surf_props.has(c)):
 				continue
-			if not _walk(c) or _fh(c) < _wdef().water_level + 0.3 or absf(_fh(c) - _fh(c0)) > 1.5 or _on_road(q, r):
+			if not _walk(c) or _fh(c) < _wdef().water_level + 0.3 or absf(_fh(c) - _fh(c0)) > 1.5 or _on_road(q, r) or _edge_near(q, 0.3):
 				continue
 			q.y = _surf_h(q)
 			return q

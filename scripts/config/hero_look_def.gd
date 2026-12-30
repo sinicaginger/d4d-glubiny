@@ -71,6 +71,9 @@ func _validate_property(p: Dictionary) -> void:
 @export_range(0.5, 2.0, 0.01) var leg_length := 1.0       ## ноги (бедро и голень)
 @export_range(0.5, 2.0, 0.01) var arm_length := 1.0       ## руки (плечо и предплечье)
 @export_range(0.5, 2.0, 0.01) var torso_length := 1.0     ## туловище (от таза до плеч)
+@export_storage var waist := 0.68          # эти три — только у аниме-фигур, правятся в config/hero_figures
+@export_storage var neck_thick := 0.085
+@export_storage var shoulder_slope := 0.6
 @export_range(0.3, 2.5, 0.01) var neck_length := 1.0      ## шея (от груди до головы)
 @export_range(0.5, 2.0, 0.01) var shoulder_width := 1.0   ## ширина плеч (где крепятся руки)
 @export_range(0.3, 2.5, 0.01) var hip_width := 1.0        ## ширина бёдер (где крепятся ноги)

@@ -168,6 +168,7 @@ func _tent_show() -> void:
 	root.name = "Tent"
 	world_root.add_child(root)
 	tent_node = root
+	TentLook.warm_up(cd)   # отсюда известна форма
 	root.global_transform = _tent_lay(p, float(tent_at[3]), TentLook.R * s)
 	_tent_inv = (root.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)).affine_inverse()
 	var solids: Array[PackedVector3Array] = []
@@ -175,7 +176,7 @@ func _tent_show() -> void:
 		var own := cd.tent_scene.instantiate() as Node3D
 		own.scale = Vector3.ONE * s
 		root.add_child(own)
-		solids = [PackedVector3Array([Vector3(-TentLook.R, 0, -TentLook.R), Vector3(TentLook.R, 0, -TentLook.R), Vector3(-TentLook.R, 0, TentLook.R), Vector3(TentLook.R, 0, TentLook.R), Vector3(0, TentLook.H, 0)])]
+		solids = [PackedVector3Array([Vector3(-TentLook.R, 0, -TentLook.R), Vector3(TentLook.R, 0, -TentLook.R), Vector3(-TentLook.R, 0, TentLook.R), Vector3(TentLook.R, 0, TentLook.R), Vector3(0, TentLook.high(), 0)])]
 	else:
 		tent_look = TentLook.new()
 		tent_look.build(cd)
@@ -194,7 +195,7 @@ func _tent_show() -> void:
 		_tent_lamp = OmniLight3D.new()
 		_tent_lamp.light_color = cd.lamp_color
 		_tent_lamp.omni_range = 5.5 * s
-		_tent_lamp.position = Vector3(0.0, TentLook.H - 0.95, 0.0) * s
+		_tent_lamp.position = Vector3(0.0, TentLook.high() - 0.95, 0.0) * s
 		_tent_lamp.light_energy = 0.0
 		root.add_child(_tent_lamp)
 	interacts.append({"kind": "tent", "pos": root.global_position + Vector3(0, 0.6, 0) if cd.tent_scene == null else root.global_transform * Vector3(0, 0.6, TentLook.R * s + 0.6)})
@@ -235,7 +236,7 @@ func _tent_lay(p: Vector3, yaw: float, r: float) -> Transform3D:
 	var lift := -INF
 	for k in 25:
 		var a := TAU * float(k % 12) / 12.0
-		var q := p + (Vector3(sin(a), 0, cos(a)) * (r * (0.5 if k < 12 else 1.0)) if k < 24 else Vector3.ZERO)
+		var q := p + (Vector3(sin(a), 0, cos(a)) * (r * (0.5 if k < 12 else (1.0 if TentLook.shape == TentLook.DOME else 1.15))) if k < 24 else Vector3.ZERO)
 		var plane := p.y - (up.x * (q.x - p.x) + up.z * (q.z - p.z)) / up.y
 		lift = maxf(lift, _surf_raw(q.x, q.z) - plane)
 	return Transform3D(Basis(sd, up, sd.cross(up)), p + Vector3(0, lift, 0))
@@ -308,7 +309,7 @@ func _lit_grass() -> void:
 
 func _tent_view() -> Array:
 	var cd := _camp()
-	return [cd.tent_on, cd.tent_scene, cd.tent_size, cd.tent_color, cd.tent_color2, cd.tent_glow_color, cd.tent_glow, cd.bed_color, cd.lamp_color, cd.lamp > 0.0]
+	return [cd.tent_on, cd.tent_scene, cd.tent_shape, cd.tent_size, cd.tent_color, cd.tent_color2, cd.tent_glow_color, cd.tent_glow, cd.bed_color, cd.lamp_color, cd.lamp > 0.0]
 
 func _night_tick(delta: float) -> void:
 	super(delta)
@@ -331,8 +332,10 @@ func _night_tick(delta: float) -> void:
 		tent_look.light(on * 0.8)
 
 func _tent_inside() -> bool:
-	return tent_look != null and surface and player != null and _tent_in(player.global_position, -0.1) \
-			and player.global_position.y < _tent_pos().y + TentLook.H * _camp().tent_size
+	if tent_look == null or not surface or player == null or not _tent_in(player.global_position, -0.1):
+		return false
+	var l := _tent_inv * player.global_position
+	return l.y < TentLook.roof(l) + 0.1   # выше — стоит на скате, а не под ним
 
 func _house_through() -> Array[RID]:
 	var out := super()
@@ -340,15 +343,14 @@ func _house_through() -> Array[RID]:
 		out.append((tent_node as StaticBody3D).get_rid())
 	return out
 
-# герой внутри: лепестки между ним и камерой не рисуются, тень от них остаётся
+# герой внутри: стенки между ним и камерой не рисуются, тень от них остаётся
 func _crown_tick(delta: float) -> void:
 	super(delta)
 	if tent_look == null or not is_instance_valid(tent_look):
 		return
 	var on := _camp().tent_open and tp_on and _tent_inside()
 	var eye := _tent_inv * cam.global_position
-	var out := on and (TentLook.apothem(eye) > TentLook.R * 0.75 or eye.y > TentLook.H * 0.8)
+	var out := on and (TentLook.apothem(eye) > TentLook.R * 0.75 or eye.y > TentLook.high() * 0.8)
 	for i in tent_look.petals.size():
-		var a := TAU * float(i) / float(TentLook.SIDES)
-		_dom_veil(tent_look.petals[i], 1 if out and eye.x * sin(a) + eye.z * cos(a) > -0.35 * TentLook.R else 0)
+		_dom_veil(tent_look.petals[i], 1 if out and eye.dot(TentLook.side(i, tent_look.petals.size())) > -0.35 * TentLook.R else 0)
 	_dom_veil(tent_look.head, 1 if out and eye.y > 1.6 else 0)
