@@ -1792,26 +1792,28 @@ def _():
             m.ell(dx, -1.6, z, r * .66, r * .66, .6, "#ffd34d" if z > 6 else "#fff2b0")
     return m
 @item("do_tent")
-def _():
+def _():   # купол из лепестков, как в scripts/common/tent_look.gd
     m = M()
-    for y in range(-6, 7):
-        for z in range(0, 12):
-            w = round((11 - z) * .72)
-            for x in (-w, w):
-                m.put(x, y, z, "#d98a3f" if (y + 6) % 4 else "#f0c27a")
-                m.put(x - (1 if x > 0 else -1), y, z, "#b86f2e")
-    for z in range(0, 11):
-        w = round((11 - z) * .72)
-        for x in range(-w + 1, w):
-            m.put(x, 6, z, "#b86f2e")
-            if abs(x) > (8 - z) * .45:
-                m.put(x, -5, z, "#e9a55a")
-            elif z < 1:
-                m.put(x, -4, z, "#6b4630")
-            else:
-                m.put(x, 1, z, "#5a3a2a")
-    m.box(0, -8, 11, 0, 7, 11, "H").box(0, -7, 0, 0, -7, 11, "H")
-    return m
+    for z in range(0, 12):
+        r = 9.4 * (1 - (z / 12.2) ** 1.7) ** .62
+        for x in range(-10, 11):
+            for y in range(-10, 11):
+                a = math.degrees(math.atan2(x, -y)) % 360
+                off = abs((a + 22.5) % 45 - 22.5)
+                d = math.hypot(x, y) * math.cos(math.radians(off))
+                if d > r or d < r - 2.2:
+                    continue
+                door = y < 0 and abs(x) <= 2 and z < 8
+                rib = off > 22.5 - 34 / max(d, 4)
+                c = "#2b303d" if rib or z == 0 else "#ffb352" if z == 2 else "#2b7296" if round(a / 45) % 2 == 0 else "#dcdeD6"
+                m.put(x, y, z, None if door else c.lower())
+    for z in range(0, 9):
+        for x in (-3, 3):
+            m.put(x, -9, z, "#ffb352")
+    m.box(-3, -11, 8, 3, -8, 8, "#dcded6").box(-3, -9, 9, 3, -8, 9, "#2b303d")
+    m.box(-3, -11, 0, -3, -11, 7, "#808a9e").box(3, -11, 0, 3, -11, 7, "#808a9e")
+    m.box(-6, -5, 0, 6, 6, 0, "#565a63").box(-4, 3, 1, 4, 5, 2, "#cc732e")
+    return m.box(-1, -1, 12, 1, 1, 12, "#ffb352").put(0, 0, 13, "#2b303d")
 @item("do_sit")
 def _():
     m = M().lathe([(0, 6.6, "#6b4226"), (1, 6, "#7a4c2a"), (2, 5.6, "#8c5a34"), (3, 5.6, "#7a4c2a"), (4, 5.6, "#8c5a34"), (5, 5.7, "#7a4c2a")])

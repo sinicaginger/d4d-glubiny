@@ -1106,7 +1106,7 @@ func _dom_try(c: Vector2i, s: int) -> Dictionary:
 			why = "Перед дверью нет места"
 	return {"ok": why == "", "why": why, "h": h, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
 
-const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь"}
+const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка"}
 
 # почему на этой земле не построить комнату с углом в клетке c. own — дом, к которому пристраивают
 func _dom_land_bad(c: Vector2i, own: Dictionary, n := HM_N) -> String:
@@ -1884,7 +1884,7 @@ func _interact_text(it: Dictionary) -> String:
 			var e: Dictionary = it["it"]
 			match int(e["k"]):
 				2:
-					return "[E] Спать до утра" if _is_night() or _camp().tent_day else "Кровать. Спать ещё рано"
+					return "[E] Спать до утра" if _sleep_ok() else "Кровать. Спать ещё рано"
 				3:
 					var n := (e.get("inv", []) as Array).filter(func(x: Dictionary) -> bool: return not x.is_empty()).size()
 					return "[E] Открыть сундук%s" % ("  ·  вещей: %d" % n if n > 0 else "")
@@ -1941,7 +1941,7 @@ func _interact() -> void:
 # ── кровать ──
 
 func _dom_sleep(it: Dictionary) -> void:
-	if not _is_night() and not _camp().tent_day:
+	if not _sleep_ok():
 		_say("Ещё светло. Кровать дождётся ночи", 2.0)
 		return
 	for e: Dictionary in enemies:

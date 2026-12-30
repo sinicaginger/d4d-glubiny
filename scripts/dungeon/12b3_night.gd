@@ -15,7 +15,6 @@ var _dark_t := 0.0            # сколько секунд темно
 var _beast_t := {}            # файл ночного монстра → через сколько секунд может прийти следующий
 var _fires: Array = []        # огни рядом: [точка, радиус круга]
 var _fires_t := 0.0
-var _tent_lamp: OmniLight3D
 
 func _camp() -> CampDef:
 	if _camp_d == null:
@@ -40,173 +39,44 @@ func _night_load(h: Dictionary) -> void:
 	brew_t = float(h.get("brew", 0.0))
 	_ambushed = false
 
-# мир построен заново: палатка стоит, где стояла
+# мир построен заново
 func _respawn_lights() -> void:
 	super()
 	_fires_t = 0.0
-	tent_node = null
-	if not tent_at.is_empty():
-		_tent_show()
+	tent_node = null   # ставит её 12x2_tent.gd, когда мир построен до конца
 
 # ───── ПАЛАТКА ─────
 
 func _tent_pos() -> Vector3:
 	return Vector3(float(tent_at[0]), float(tent_at[1]), float(tent_at[2]))
 
-# клавиша key_tent: рядом со своей палаткой — свернуть, иначе — поставить перед собой
-func _tent_key() -> void:
-	var cd := _camp()
-	if not cd.tent_on:
-		return
-	if not surface:
-		_say("Под землёй палатку не поставить", 1.5)
-		return
-	if riding or climbing or wall_on or swimming or not player.is_on_floor():
-		return
-	var near := not tent_at.is_empty() and _tent_pos().distance_to(player.global_position) < 5.0
-	if near:
-		_tent_remove()
-		_log("Палатка свёрнута", Color(1.0, 0.85, 0.6))
-		_hero_save()
-		return
-	if not tent_at.is_empty() and not cd.tent_anywhere:
-		_say("Палатка осталась на прошлой стоянке, она отмечена на карте", 2.5)
-		return
-	var fw := _look_flat()
-	var p := player.global_position + fw * (2.6 * cd.tent_size)
-	p.y = _surf_h(p)
-	var bad := _tent_bad(p, fw)
-	if bad != "":
-		_say(bad, 1.8)
-		return
-	_tent_remove()
-	# вход — к герою
-	tent_at = [p.x, p.y, p.z, atan2(-fw.x, -fw.z), false]
-	_tent_show()
-	_burst(p + Vector3(0, 0.3, 0), Color(0.7, 0.62, 0.45), 10, 2.0)
-	Audio.play("tent", p)
-	_log("Палатка поставлена", Color(1.0, 0.85, 0.6))
-	_hero_save()
+# лечь можно ночью, а днём — если разрешено или время остановлено: ждать ночи тогда бесполезно
+func _sleep_ok() -> bool:
+	return _is_night() or _camp().tent_day or _time_held()
 
-# почему здесь не поставить; "" — можно
-func _tent_bad(p: Vector3, fw: Vector3) -> String:
-	var cd := _camp()
-	var c := _cell_of(p)
-	if not _inb(c.x, c.y) or not _walk(c) or _in_water(c) or pool_map[_idx(c.x, c.y)] == 1:
-		return "Здесь палатку не поставить"
-	if _indoors(p) or _indoors(player.global_position):
-		return "Под крышей палатка ни к чему"
-	var rt := fw.cross(Vector3.UP)
-	var lo := INF
-	var hi := -INF
-	for q: Vector2 in [Vector2(-1.2, -1.2), Vector2(1.2, -1.2), Vector2(-1.2, 1.2), Vector2(1.2, 1.2), Vector2.ZERO]:
-		var w := p + (rt * q.x + fw * q.y) * cd.tent_size
-		var y := _surf_h(w)
-		lo = minf(lo, y)
-		hi = maxf(hi, y)
-		if surf_props.has(_cell_of(w)):
-			return "Тут тесно, что-то мешает"
-	if absf(p.y - (player.global_position.y - 0.9)) > 1.6:
-		return "Здесь палатку не поставить"
-	if hi - lo > cd.tent_slope * cd.tent_size:
-		return "Слишком круто, нужно место поровнее"
-	return ""
-
-func _tent_remove() -> void:
-	interacts = interacts.filter(func(it: Dictionary) -> bool: return String(it["kind"]) != "tent")
-	if is_instance_valid(tent_node):
-		tent_node.queue_free()
-	tent_node = null
-	_tent_lamp = null
-	tent_at = []
-
-func _tent_show() -> void:
-	var cd := _camp()
-	var p := _tent_pos()
-	var s := cd.tent_size
-	var root := StaticBody3D.new()
-	root.name = "Tent"
-	world_root.add_child(root)
-	tent_node = root
-	# по склону: пол ложится на землю
-	var f := Vector3(sin(float(tent_at[3])), 0, cos(float(tent_at[3])))
-	var r := Vector3.UP.cross(f)
-	var a := p + f * s
-	var b := p - f * s
-	var c := p + r * s
-	var d := p - r * s
-	var up := (Vector3(a.x, _surf_h(a), a.z) - Vector3(b.x, _surf_h(b), b.z)).cross(Vector3(c.x, _surf_h(c), c.z) - Vector3(d.x, _surf_h(d), d.z)).normalized()
-	if up.y < 0.0:
-		up = -up
-	r = up.cross(f).normalized()
-	root.global_transform = Transform3D(Basis(r, up, r.cross(up)), p)
-	if cd.tent_scene != null:
-		var own := cd.tent_scene.instantiate() as Node3D
-		own.scale = Vector3.ONE * s
-		root.add_child(own)
-	else:
-		root.add_child(_tent_model(cd))
-	var cs := CollisionShape3D.new()
-	var sh := ConvexPolygonShape3D.new()
-	sh.points = PackedVector3Array([Vector3(-1.2, 0, -1.3) * s, Vector3(1.2, 0, -1.3) * s, Vector3(-1.2, 0, 1.0) * s, Vector3(1.2, 0, 1.0) * s, Vector3(0, 1.55, -1.3) * s, Vector3(0, 1.55, 1.0) * s])
-	cs.shape = sh
-	root.add_child(cs)
-	if cd.lamp > 0.0:
-		_tent_lamp = OmniLight3D.new()
-		_tent_lamp.light_color = cd.lamp_color
-		_tent_lamp.omni_range = 5.0 * s
-		_tent_lamp.position = Vector3(0.0, 0.9, 0.55) * s
-		_tent_lamp.light_energy = 0.0
-		root.add_child(_tent_lamp)
-	interacts.append({"kind": "tent", "pos": root.global_position + root.global_basis.z * (1.5 * s) + Vector3(0, 0.6, 0)})
-
-func _tent_model(cd: CampDef) -> Node3D:
-	if _rl_buildings_real():
-		var n := RealBuild.build([["camptent", Vector3.ZERO, cd.tent_color, cd.bed_color]], rl_kit)
-		n.scale = Vector3.ONE * cd.tent_size
-		return n
-	# кубиками: два ската ступеньками, задняя стенка, спальник
-	var n2 := Node3D.new()
-	n2.scale = Vector3.ONE * cd.tent_size
-	_vox_begin()
-	var k := 8
-	for i in k:
-		var t := float(i) / float(k)
-		var x := lerpf(1.25, 0.06, t)
-		var y := t * 1.6
-		var col := cd.tent_color.darkened(0.08 * float(i % 2))
-		for sd: float in [-1.0, 1.0]:
-			_vox_box(Vector3(sd * x - 0.09, y - 0.1, -1.25), Vector3(sd * x + 0.09, y + 0.2, 1.25), col)
-		_vox_box(Vector3(-x, y - 0.1, -1.25), Vector3(x, y + 0.2, -1.15), col.darkened(0.25))
-	for z: float in [-1.3, 1.25]:
-		_vox_box(Vector3(-0.05, 0, z), Vector3(0.05, 1.85, z + 0.1), Color(0.4, 0.28, 0.17))
-	_vox_box(Vector3(-0.4, 0.02, -1.0), Vector3(0.4, 0.2, 0.9), cd.bed_color)
-	_vox_box(Vector3(-0.3, 0.2, -1.0), Vector3(0.3, 0.32, -0.65), cd.bed_color.lightened(0.5))
-	_rl_parts = []   # не постройка мира: при смене вида палатку не пересобираем
-	_vox_flush(n2)
-	return n2
+func _time_held() -> bool:
+	return _cycle().hold_time or time_frozen
 
 func _rl_buildings_real() -> bool:
 	return rl_kit != null and _rl_buildings_on()
 
 func _tent_text() -> String:
 	var cd := _camp()
-	if _is_night() or cd.tent_day:
+	if _time_held():
+		return "[E] Отдохнуть  ·  [%s] Свернуть" % CFG.key_tent
+	if _sleep_ok():
 		return "[E] Спать до утра" + ("" if _fire_by(_tent_pos(), cd.ambush_fire) or cd.ambush <= 0.0 else "  ·  огня рядом нет")
 	return "Спать ещё рано  ·  [%s] Свернуть" % CFG.key_tent
 
 func _tent_use() -> void:
 	var cd := _camp()
-	if not _is_night() and not cd.tent_day:
+	if not _sleep_ok():
 		_say("Ещё светло. Палатка дождётся ночи", 2.0)
 		return
 	for e: Dictionary in enemies:
 		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0 and (e["node"] as Node3D).global_position.distance_to(player.global_position) < cd.tent_enemy_dist:
 			_say("Рядом кто-то есть, не до сна", 2.0)
 			return
-	if _cycle().hold_time or time_frozen:
-		_say("Время остановлено (day_cycle → hold_time или F8), утро не наступит", 4.0)
-		return
 	sitting = false
 	player.velocity = Vector3.ZERO
 	Audio.play("tent", player.global_position)
@@ -228,9 +98,10 @@ func _sleep_pass() -> void:
 	var cd := _camp()
 	var dc := _cycle()
 	_woke = {}
-	var left := fposmod(dc.day_start - day_time, 1.0)
+	var held := _time_held()   # время стоит: силы вернутся, а час останется прежним
+	var left := 0.0 if held else fposmod(dc.day_start - day_time, 1.0)
 	var full := 1.0
-	if _is_night() and not _ambushed and not _fire_by(_tent_pos(), cd.ambush_fire) and randf() < cd.ambush:
+	if not held and _is_night() and not _ambushed and not _fire_by(_tent_pos(), cd.ambush_fire) and randf() < cd.ambush:
 		var to_dawn := fposmod(dc.dawn - day_time, 1.0)
 		var nd := _beast_pick(_cell_of(_tent_pos()), true)
 		if nd != null and to_dawn > 0.03:
@@ -260,7 +131,7 @@ func _sleep_end() -> void:
 		return
 	_set_scr("play")
 	if _woke.is_empty():
-		_title("Утро", 2.5)
+		_title("Отдых" if _time_held() else "Утро", 2.5)
 	else:
 		_title(_camp().ambush_text, 3.0)
 		shake = maxf(shake, 0.2)
@@ -270,11 +141,14 @@ func _sleep_end() -> void:
 func _tent_wake() -> bool:
 	if not _camp().tent_respawn or tent_at.size() < 5 or not bool(tent_at[4]) or not is_instance_valid(tent_node):
 		return false
-	var p := tent_node.global_position + tent_node.global_basis.z * (2.2 * _camp().tent_size)
-	p.y = _surf_h(p) + 1.0
+	var p := _tent_wake_at()
 	player.global_position = p
 	player.velocity = Vector3.ZERO
 	return true
+
+# где герой просыпается → 12x2_tent.gd
+func _tent_wake_at() -> Vector3:
+	return _tent_pos() + Vector3(0, 1.0, 0)
 
 # ───── КОСТЁР: ОТДЫХ И ОТВАР ─────
 
@@ -486,8 +360,6 @@ func _night_tick(delta: float) -> void:
 	if sitting and _in_firelight(player.global_position):
 		player_hp = minf(max_hp, player_hp + max_hp * _camp().fire_heal * delta)
 	var night := surface and _is_night()
-	if _tent_lamp != null and is_instance_valid(_tent_lamp):
-		_tent_lamp.light_energy = _camp().lamp * (1.5 + 0.1 * sin(_t * 7.0)) if night else 0.0
 	super(delta)
 	if not night:
 		_dark_t = 0.0

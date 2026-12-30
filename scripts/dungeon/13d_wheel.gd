@@ -174,7 +174,7 @@ func _wheel_camp() -> Array[Dictionary]:
 	elif world_on and torches >= cost:
 		out.append(_wheel_do("camp", 2, "Костёр", "Уйдёт факелов: %d из %d" % [cost, torches], _wheel_pic("do_fire"), _fire_key))
 	if world_on and surface and _camp().tent_on:
-		var near := not tent_at.is_empty() and _tent_pos().distance_to(player.global_position) < 5.0
+		var near := _tent_near()
 		if near or tent_at.is_empty() or _camp().tent_anywhere:
 			out.append(_wheel_do("camp", 3, "Свернуть палатку" if near else "Палатка", "" if near else "Поставить перед собой, на ровном месте", _wheel_pic("do_tent"), _tent_key))
 	if _dom_on() and surface:

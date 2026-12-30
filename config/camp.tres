@@ -4,5 +4,4 @@
 
 [resource]
 script = ExtResource("1")
-tent_on = false
 brew_on = false
