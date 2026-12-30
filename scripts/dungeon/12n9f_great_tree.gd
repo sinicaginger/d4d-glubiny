@@ -138,6 +138,7 @@ func _gt_form(d: GreatTreeDef, k: int) -> Dictionary:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/great_tree.gdshader")
 	mat.set_shader_parameter("far_seen", d.far_seen)
+	mat.set_shader_parameter("through", 0.6)
 	var t := d.tree
 	Loading.tick()
 	var near := tg.mesh(t.bark, t.leaf, t.leaf2, mat)

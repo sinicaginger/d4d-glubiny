@@ -1,10 +1,13 @@
 shader_type spatial;
-// Великое дерево (scripts/dungeon/12n9f_great_tree.gd): цвет кубиков из вершин. Вдали — та же дымка, что у замков (castle.gdshader):
+// Великое дерево (scripts/dungeon/12n9f_great_tree.gd) и вышка захватчиков издалека (12e2_captured.gd): цвет кубиков из вершин. Вдали — та же дымка, что у замков (castle.gdshader):
 // силуэт проступает сквозь неё, а за её концом вершины подтянуты ближе, чтобы дерево не закрыл горизонт.
 render_mode skip_vertex_transform;
 #include "res://shaders/blight.gdshaderinc"
 #include "res://shaders/far_haze.gdshaderinc"
 uniform float far_seen = 0.8;
+uniform float through = 0.0;    // сколько солнца просвечивает на теневую сторону
+uniform vec3 tint : source_color = vec3(1.0);
+uniform float glow = 0.0;       // светится сама: огонь на вышке
 varying vec3 wp;
 varying float up_m;
 
@@ -18,7 +21,9 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = blighted(pow(COLOR.rgb, vec3(2.2)), wp.xz);
+	ALBEDO = blighted(pow(COLOR.rgb, vec3(2.2)) * tint, wp.xz);
+	BACKLIGHT = ALBEDO * through;
+	EMISSION = tint * glow;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float far = distance(wp, CAMERA_POSITION_WORLD);
