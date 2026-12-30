@@ -106,14 +106,8 @@ func _nt_turn(e: Dictionary, k: float) -> bool:
 		var kit := NightLook.kit_mob(key, m, ed, _ntd())
 		if kit.is_empty():
 			return false   # набор ещё собирается
-		var bodies: Array[Node3D] = [m]
-		var heads: Array[Node3D] = []
-		for ch in m.get_children():
-			if String(ch.name).begins_with("Head"):
-				heads = [m, ch as Node3D]
-				break
 		_nt_strong(e)
-		_nt_dress(e, e["m3d_h"], kit, bodies, heads)
+		_nt_dress(e, e["m3d_h"], kit, m)
 	else:   # картинка вместо модели: темнеет и растёт
 		_nt_strong(e)
 		(e["node"] as Node3D).scale *= _ntd().size
@@ -145,21 +139,21 @@ func _nt_strong(e: Dictionary) -> void:
 	e["base_mod"] = Color(bm.r * d.tint.r, bm.g * d.tint.g, bm.b * d.tint.b, bm.a)
 	spr.modulate = e["base_mod"]
 
-# держатель модели — в коробку, которая его увеличивает и поднимает на лапы
-func _nt_dress(e: Dictionary, hold: Node3D, kit: Dictionary, bodies: Array[Node3D], heads: Array[Node3D]) -> void:
+# держатель модели — в коробку, которая его увеличивает
+func _nt_dress(e: Dictionary, hold: Node3D, kit: Dictionary, was: Node3D) -> void:
 	var d := _ntd()
 	var root: Node3D = e["node"]
-	var tall := float(kit["top"]) + float(kit["lift"])
+	var tall := NightLook.tall(kit)
 	var s := clampf(maxf(d.size, d.min_height / maxf(0.05, tall)), 0.5, 4.5) / maxf(0.2, root.scale.x if e.has("small") else 1.0)
 	var box := Node3D.new()
 	box.name = "Night"
 	root.add_child(box)
 	hold.reparent(box, false)
 	# держатель у парящих опущен на землю: растёт от земли, а не от середины
-	var y := -hold.position.y * (s - 1.0) + float(kit["lift"]) * s
+	var y := -hold.position.y * (s - 1.0)
 	var rig := NightLook.new()
 	hold.add_child(rig)
-	rig.wear(kit, bodies, heads)
+	rig.wear(kit, was)
 	e["nt"]["box"] = box
 	e["nt"]["rig"] = rig
 	e["nt"]["hold"] = hold
@@ -247,34 +241,10 @@ func _nt_take(c: Dictionary, k: float) -> bool:
 	lk.remove_from_group(CharInk.BEASTS)
 	hold.add_child(lk)
 	lk.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
-	var bodies: Array[Node3D] = [lk, inner]
-	var heads: Array[Node3D] = []
-	if lk.parts.has("body"):
-		bodies = [lk, inner, lk.parts["body"]]
-	if lk.parts.has("head"):
-		heads = [lk, inner, lk.parts["head"]]
 	_nt_strong(e)
-	e["nt"]["mats"] = _nt_paint(e, lk)
-	_nt_dress(e, hold, kit, bodies, heads)
+	_nt_dress(e, hold, kit, lk)
 	_nt_show(e, k)
 	return true
-
-# тело существа — своим тёмным материалом, светящееся — цветом глаз. Возвращает, что вернуть на рассвете
-func _nt_paint(e: Dictionary, lk: CreatureLook) -> Array:
-	var was: Array = []
-	var mat: ShaderMaterial = _mob_mat(true, false).duplicate()
-	mat.set_shader_parameter("mod", e["base_mod"])
-	e["nt"]["mat"] = mat
-	for n: Node in lk.find_children("*", "MeshInstance3D", true, false):
-		var mi := n as MeshInstance3D
-		if mi.is_in_group(CharInk.ALL):
-			continue
-		was.append([mi, mi.material_override])
-		mi.material_override = mat
-	if lk.lamp != null:
-		was.append([lk.lamp, lk.lamp.light_color])
-		lk.lamp.light_color = _ntd().eyes
-	return was
 
 # ───── ОБРАТНО ─────
 
@@ -301,6 +271,7 @@ func _nt_back(i: int, beaten := false) -> void:
 		(e["node"] as Node3D).scale /= float(was["scale"])
 	if is_instance_valid(was.get("box")):
 		var hold: Node3D = was["hold"]
+		(was["rig"] as NightLook).off()
 		(was["rig"] as Node).queue_free()
 		hold.reparent(e["node"], false)
 		(was["box"] as Node).queue_free()
@@ -318,13 +289,7 @@ func _nt_awake(e: Dictionary, beaten: bool) -> void:
 	if is_same(focus_enemy, e):
 		focus_enemy = {}
 	if _crd().enabled and is_instance_valid(lk):
-		for q: Array in e["nt"]["mats"]:
-			if not is_instance_valid(q[0]):
-				continue
-			if q[0] is MeshInstance3D:
-				(q[0] as MeshInstance3D).material_override = q[1]
-			else:
-				(q[0] as OmniLight3D).light_color = q[1]
+		(e["nt"]["rig"] as NightLook).off()
 		var yaw := (e["nt"]["hold"] as Node3D).rotation.y - PI
 		lk.get_parent().remove_child(lk)
 		_cr_root_make()
@@ -478,17 +443,13 @@ func _mob3d_update(delta: float) -> void:
 		nt["v"] = spd
 		var st := String(e["state"])
 		if e.has("nt_c"):
-			var lk: CreatureLook = e["nt_c"]["node"]
 			var hold: Node3D = nt["hold"]
 			var dir := pp - p if bool(e["aggro"]) and st != "charge" and st != "leap" or spd < 0.3 and not _nt_safe else v
 			if Vector2(dir.x, dir.z).length() > 0.05:
 				hold.rotation.y = lerp_angle(hold.rotation.y, atan2(dir.x, dir.z), minf(1.0, delta * 9.0))
 			hold.scale = (e["spr"] as Sprite3D).scale
-			lk.step(delta, spd * 0.5)
-			var md := (e["spr"] as Sprite3D).modulate
-			if md != nt.get("mod"):
-				nt["mod"] = md
-				(nt["mat"] as ShaderMaterial).set_shader_parameter("mod", md)
+		var md := (e["spr"] as Sprite3D).modulate
+		(nt["rig"] as NightLook).flash(clampf((md.get_luminance() - (e["base_mod"] as Color).get_luminance()) * 1.3, 0.0, 1.0))
 		(nt["rig"] as NightLook).step(delta, spd, 1.0 if st == "windup" or st == "leap" or st == "charge" else (0.35 if bool(e["aggro"]) else 0.0))
 
 # ───── СЛОВА ─────

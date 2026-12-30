@@ -27,10 +27,14 @@ extends Resource
 @export_group("Вид")
 @export_range(1.0, 3.0, 0.05) var size := 1.35               ## во сколько раз крупнее
 @export_range(0.5, 3.0, 0.1) var min_height := 1.5           ## но не ниже, м: маленькие вырастают сильнее
-@export var tint := Color(0.5, 0.25, 0.28)                   ## во что темнеет тело: белый — цвет не меняется
-@export var flesh := Color(0.55, 0.05, 0.07)                 ## голое мясо
-@export var eyes := Color(1.0, 0.12, 0.05)                   ## глаза
-@export_range(0.0, 8.0, 0.1) var eyes_glow := 3.0            ## как ярко горят
+@export var flesh := Color(0.55, 0.05, 0.07)                 ## мобы: цвет мяса
+@export var eyes := Color(1.0, 0.12, 0.05)                   ## мобы: глаза
+@export_range(0.0, 8.0, 0.1) var eyes_glow := 3.0            ## мобы: как ярко горят глаза
+@export var shade := Color(0.29, 0.17, 0.44)                 ## друзья: цвет тени
+@export_range(0.0, 3.0, 0.1) var shade_glow := 1.0           ## друзья: как ярко светится край тени
+@export var shade_eyes := Color(1.0, 0.16, 0.22)             ## друзья: глаза. У каждого вида свой оттенок рядом с этим
+@export_range(0.0, 6.0, 0.1) var shade_eyes_glow := 1.4      ## друзья: как ярко горят глаза
+@export var tint := Color(0.5, 0.25, 0.28)                   ## во что темнеют мобы-картинки, у которых нет модели
 
 @export_group("Слова")
 @export var name_text := "Кошмар: %s"                        ## имя над головой
