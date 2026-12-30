@@ -124,6 +124,7 @@ static func _kinds(w: Control, path: String, pre: String, b: SurfaceBiomeDef) ->
 		o.add_item(t)
 	o.selected = 1 if b.sandy > 0.5 else 2 if b.snowy > 0.5 else 0 if b.sandy < 0.0 and b.snowy < 0.0 else 3
 	o.item_selected.connect(func(i: int) -> void:
+		w._look_kind = ""         # выбрано словом: не возвращать, как было
 		w.put(path, pre + "sandy", [-1.0, 1.0, 0.0, 0.0][i])
 		w.put(path, pre + "snowy", [-1.0, 0.0, 1.0, 0.0][i])
 		w.put(path, pre + "blades", [-1.0, 0.0, 0.0, -1.0][i])   # на песке и снегу травинки не растут
@@ -138,9 +139,7 @@ static func show(w: Control) -> void:
 	var pre := _pre(it)
 	# песок покрасили так, что по цвету его уже не узнать, — он остаётся песком
 	if w._look_kind in ["sand", "snow"] and kind(w.g, b) != w._look_kind and b.sandy < 0.0 and b.snowy < 0.0:
-		b.blades = 0.0
-		b.set("sandy" if w._look_kind == "sand" else "snowy", 1.0)
+		w.put(it[0], pre + ("sandy" if w._look_kind == "sand" else "snowy"), 1.0)   # сначала это: put снова зовёт show
 		w.put(it[0], pre + "blades", 0.0)
-		w.put(it[0], pre + ("sandy" if w._look_kind == "sand" else "snowy"), 1.0)
 		return   # put уже показал
 	w._look_view.show_bio(b, it[2])
