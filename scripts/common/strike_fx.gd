@@ -171,7 +171,7 @@ func _beam(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("threads", look()["threads"])
 
 ## вспышка света; turn — наклон длинной иглы на экране, ring — яркость кольца
-func flash(at: Vector3, size: float, life: float, col: Color, turn := 0.0, ring := 0.5, needle := 1.0) -> void:
+func flash(at: Vector3, size: float, life: float, col: Color, turn := 0.0, ring := 0.5, needle := 1.0, haze := 1.0) -> void:
 	var f := _take("flash", life, col)
 	(f["n"] as Node3D).global_position = at
 	var m: ShaderMaterial = f["m"]
@@ -180,6 +180,7 @@ func flash(at: Vector3, size: float, life: float, col: Color, turn := 0.0, ring 
 	m.set_shader_parameter("turn", turn)
 	m.set_shader_parameter("ring", ring)
 	m.set_shader_parameter("needle", needle)
+	m.set_shader_parameter("haze", haze)
 	m.set_shader_parameter("age", 0.0)
 
 ## искры. mode: 0 — с дуги (a0, a1), 1 — из точки, 2 — с круга на земле; k — сколько, доля сетки

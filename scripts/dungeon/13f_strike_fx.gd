@@ -240,7 +240,7 @@ func _spawn_proj(pos: Vector3, dir: Vector3, spd: float, fp: bool, dmg: float, c
 	if not is_instance_valid(n):
 		return
 	var arrow := String(ex.get("elem", "")) == "arrow"
-	_sfx.trail(n, (0.30 if arrow else 0.65) * clampf(big, 0.6, 2.0), _sfxd().trail_length * (1.0 if arrow else 0.7), _sfxd().tint if arrow and fp else _sfx_soft(col))
+	_sfx.trail(n, (0.45 if arrow else 0.75) * clampf(big, 0.6, 2.0), _sfxd().trail_length * (1.0 if arrow else 0.7), _sfxd().tint if arrow and fp else _sfx_soft(col))
 
 func _throw_weapon() -> void:
 	var was := _flying.size()
@@ -261,8 +261,9 @@ func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 	if not _sfxd().boom or not _sfx_on():
 		return
 	var c := _sfx_soft(col)
-	_sfx.flash(at + Vector3(0, r * 0.15, 0), r * 1.6, 0.6, c, 0.0, 0.8, 0.7)
-	_sfx.flash(at, r * 0.9, 0.9, c, 0.0, 0.0, 0.0)
+	var up := at + Vector3(0, r * 0.25, 0)
+	_sfx.flash(up, r * 1.5, 1.0, col.lerp(Color.WHITE, 0.1), 0.0, 0.0, 0.0, 3.2)   # тёплое облако света
+	_sfx.flash(up, r * 1.7, 0.6, c, 0.0, 1.0, 1.0, 1.6)
 	_sfx.wave(_ground(at), r * 1.2, 0.5 + r * 0.3, 0.8, c)
 	_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, r * 1.3, 3.0, 1.3, c, 0.10)
 
