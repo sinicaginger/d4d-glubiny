@@ -15,7 +15,7 @@ const FIELDS := ["voxel", "shade", "head_size", "torso_width", "torso_depth", "h
 # у аниме-фигур не действуют: лицо рисуется картинкой из config/hero_faces
 const OLD_FACE := ["eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush"]
 const FACE_DIR := "res://config/hero_faces/"
-const FACES := ["1_genshin.tres", "2_zelda.tres", "3_druzya.tres", "4_prostoe.tres", "5_seryoznoe.tres", "6_vesyoloe.tres"]
+const FACES := ["1_miloe.tres", "2_nezhnoe.tres", "3_ozornoe.tres", "4_spokoynoe.tres", "5_glazki.tres", "6_raduetsya.tres"]
 
 # краски HeroVox и добавочные: светлее и темнее тех же цветов
 enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH, PACK, ROLL,
@@ -450,7 +450,7 @@ static func _chest(sk: Skeleton3D, d: HeroLookDef, v: float, what: int) -> VoxGr
 # ───── голова ─────
 
 # полуширина головы по высоте (доля): узкий подбородок, щёки, круглый верх
-const JAW := [[0.0, 0.5, 0.62], [0.07, 0.68, 0.76], [0.18, 0.86, 0.88], [0.32, 0.97, 0.96], [0.5, 1.0, 1.0], [0.7, 0.97, 0.98], [0.86, 0.8, 0.83], [0.95, 0.58, 0.6], [1.0, 0.38, 0.4]]
+const JAW := [[0.0, 0.42, 0.6], [0.07, 0.66, 0.76], [0.18, 0.9, 0.9], [0.32, 1.0, 0.98], [0.5, 1.0, 1.0], [0.7, 0.97, 0.98], [0.86, 0.8, 0.83], [0.95, 0.58, 0.6], [1.0, 0.38, 0.4]]
 
 static func _head(d: HeroLookDef, v: float, what: int) -> VoxGrid:
 	var hs := d.head_size
@@ -483,7 +483,7 @@ static func _face_def(d: HeroLookDef) -> HeroFaceDef:
 	var path: String = FACE_DIR + FACES[clampi(d.face, 0, FACES.size() - 1)]
 	return load(path) as HeroFaceDef if ResourceLoader.exists(path) else null
 
-# рисунок лица: пиксели вдвое мельче кубика лежат на передних гранях. Где лоб закрыт прядью, там пикселя нет
+# рисунок лица: пиксели втрое мельче кубика лежат на передних гранях. Где лоб закрыт прядью, там пикселя нет
 static func _face(m: ArrayMesh, g: VoxGrid, d: HeroLookDef, cols: Array, mat: Material) -> void:
 	if m == null or d.eyes.is_equal_approx(d.skin):   # безликий (толпа в прологе)
 		return
@@ -491,10 +491,10 @@ static func _face(m: ArrayMesh, g: VoxGrid, d: HeroLookDef, cols: Array, mat: Ma
 	if f == null:
 		return
 	var rows := f.picture.strip_edges().split("\n")
-	var px := g.s * 0.5
-	var low := int(d.head_size.y * 0.1 / g.s) * 2 + f.lift   # сколько пикселей от подбородка до нижней строки
+	var px := g.s / 3.0
+	var low := roundi(d.head_size.y * 0.075 / px) + f.lift   # сколько пикселей от подбородка до нижней строки
 	var skin: Color = cols[SKIN]
-	var pal := {"k": cols[LASH], "e": (cols[EYES] as Color).darkened(0.45), "E": cols[EYES], "i": cols[IRIS_L], "w": Color(0.97, 0.96, 0.95), "h": Color.WHITE,
+	var pal := {"k": (cols[LASH] as Color).lerp(cols[HAIR], 0.18), "e": (cols[EYES] as Color).darkened(0.42), "c": skin.lerp((cols[SKIN_D] as Color).darkened(0.2), 0.75), "E": cols[EYES], "i": cols[IRIS_L], "w": Color(0.97, 0.96, 0.95), "h": Color.WHITE,
 		"b": (cols[HAIR] as Color).darkened(0.35), "n": skin.lerp(cols[SKIN_D], 0.8), "m": (cols[SKIN_D] as Color).darkened(0.35), "r": Color(0.86, 0.42, 0.42), "p": skin.lerp(Color(0.95, 0.45, 0.45), 0.35)}
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
@@ -569,12 +569,12 @@ static func _hair(g: VoxGrid, d: HeroLookDef, v: float, t: float) -> void:
 	var top := H + t * 0.4
 	if d.bangs:
 		# чёлка: пряди от макушки, концы над глазами, у висков длиннее
-		for q: Array in [[-0.9, 0.52, 0.24], [-0.46, 0.72, 0.27], [-0.05, 0.64, 0.22], [0.36, 0.74, 0.27], [0.86, 0.54, 0.24]]:
+		for q: Array in [[-0.92, 0.42, 0.23], [-0.48, 0.64, 0.27], [-0.05, 0.54, 0.22], [0.38, 0.66, 0.27], [0.88, 0.44, 0.23]]:
 			var x := w * float(q[0])
 			lock(g, Vector3(x * 0.55, top - t * 0.5, z * 0.55), Vector3(x * 1.02, H * 0.9, ft + t * 0.8), Vector3(x * 1.02 + w * 0.12, H * float(q[1]), ft + t * 0.35 - absf(x) * 0.22), w * float(q[2]), 0.7)
 	else:
 		# пробор: открытый лоб, волосы уходят в обе стороны
-		for q: Array in [[-0.35, -1.12, 0.5], [-0.35, -0.68, 0.66], [-0.3, 0.3, 0.7], [-0.25, 0.74, 0.64], [-0.2, 1.12, 0.46]]:
+		for q: Array in [[-0.35, -1.12, 0.5], [-0.35, -0.72, 0.6], [-0.3, 0.3, 0.68], [-0.25, 0.8, 0.58], [-0.2, 1.12, 0.46]]:
 			lock(g, Vector3(w * float(q[0]), top, z * 0.5), Vector3(w * lerpf(float(q[0]), float(q[1]), 0.62), H * 1.04, ft + t * 0.9), Vector3(w * float(q[1]), H * float(q[2]), ft + t * 0.3 - absf(float(q[1])) * z * 0.3), w * 0.27, 0.75)
 	# пряди вдоль щёк
 	var cheek := H * (0.26 if crop else 0.02)
