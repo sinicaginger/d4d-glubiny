@@ -121,6 +121,7 @@ func _place_tick() -> void:
 			var m := int(day_time * 1440.0 + 0.01) % 1440
 			m -= m % maxi(1, CFG.place_minutes)
 			parts.append("%02d:%02d" % [m / 60, m % 60])
+		parts.append(_dread_line())
 		if CFG.place_weather:
 			parts.append(_wx_title())
 		if CFG.place_biome:
