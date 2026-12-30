@@ -481,8 +481,7 @@ func _wev_foes(d: WayEventDef, at: Vector3, r: float) -> Array:
 	var c := _cell_of(at)
 	var ids: Array = d.foe_ids.filter(func(i: String) -> bool: return Game.enemy_defs.has(i))
 	if ids.is_empty():
-		var own: Array[String] = _surf_biome_at(c).field_mobs
-		ids = (own if not own.is_empty() else _land_at(c).mobs).filter(func(i: String) -> bool: return Game.enemy_defs.has(i))
+		ids = _mobs_at(c).filter(func(i: String) -> bool: return Game.enemy_defs.has(i))
 	var out := []
 	if ids.is_empty():
 		return out
@@ -994,7 +993,7 @@ func _run_tick(ev: Dictionary, delta: float) -> void:
 		if _inb(c.x, c.y) and String(surf_props.get(c, "")) in ["tree", "rock"]:   # огибает
 			p += orth * delta * 5.0
 		var gone := (p - mid).dot(dir)
-		p.y = _surf_raw(p.x, p.z) + 0.18 * absf(sin(_t * 9.0 + float(b["ph"])))
+		p.y = _surf_raw(p.x, p.z)
 		n.position = p
 		n.step(delta, float(b["v"]))
 		if gone < RUN_HALF + 2.0:

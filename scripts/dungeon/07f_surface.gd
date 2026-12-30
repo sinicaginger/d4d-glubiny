@@ -458,7 +458,7 @@ func _build_surface() -> void:
 			"light": Color(1.0, 0.85, 0.6), "fog": Color(0.6, 0.75, 1.0), "glow": Color(1.0, 0.9, 0.5),
 			"pit": base.get("pit", Color(0.1, 0.1, 0.2)), "pn": "вода"})
 	biome = base
-	biome["mobs"] = _camp_mobs(_surf_biomes()[0], _lands()[0] if not _lands().is_empty() else null).duplicate()
+	biome["mobs"] = _camp_mobs(_surf_biomes()[0]).duplicate()
 	theme = surf_themes[0]
 	zone_themes.clear()
 	zone_biomes.clear()
@@ -3445,7 +3445,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_crater", "start_view_fields", "start_view_grass", "start_view_colors"]
+	"mount_speed", "mount_jump", "mount_cam", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_crater", "start_view_fields", "start_view_grass", "start_view_colors"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -5236,9 +5236,9 @@ func _hm_at(hm: PackedFloat32Array, x: float, z: float) -> float:
 	var tx := fx - floorf(fx)
 	return lerpf(lerpf(hm[i], hm[i + 1], tx), lerpf(hm[i + surf_hn], hm[i + surf_hn + 1], tx), fz - floorf(fz))
 
-# Кто живёт в лагерях и руинах: свой список биома, а если он пуст — те же, что на полях этой земли
-func _camp_mobs(b: SurfaceBiomeDef, z: ZoneDef) -> Array[String]:
-	return b.camp_kinds if not b.camp_kinds.is_empty() or z == null else z.mobs
+# Кто живёт в лагерях и руинах: свой список биома, а если он пуст — те же, что на его полях
+func _camp_mobs(b: SurfaceBiomeDef) -> Array[String]:
+	return b.camp_kinds if not b.camp_kinds.is_empty() else _mobs_of(b)
 
 # ───── ЕЗДОВАЯ ПТИЦА ─────
 # Стоит у деревни (или там, где её оставили). E — сесть, E ещё раз (когда рядом нечего делать) — слезть.
@@ -5269,40 +5269,25 @@ func _surf_mount_spawn() -> void:
 		mount_node = sc
 		world_root.add_child(mount_node)
 	else:
-		mount_node = Node3D.new()
-		world_root.add_child(mount_node)
-		_mount_build(mount_node)
+		mount_node = _mount_look()
 	var p := _cc(c)
 	mount_node.global_position = Vector3(p.x, _surf_h(p), p.z)
 	mount_node.rotation.y = randf() * TAU
 	_mount_it = {"kind": "mount", "pos": mount_node.global_position + Vector3(0, 1.2, 0), "node": mount_node}
 	interacts.append(_mount_it)
 
-# птица из кубиков: длинные ноги, круглое тело, шея вперёд, хохолок. Своя — не копия известных ездовых птиц
-func _mount_build(n: Node3D) -> void:
+# птица у деревни — топотун (scripts/birds/bird_look.gd) в цветах mount_color и mount_belly
+func _mount_look() -> Node3D:
 	var wd := _wdef()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 17
-	var fe := wd.mount_color
-	var be := wd.mount_belly
-	var leg := Color(0.3, 0.25, 0.22)
-	_vox_begin()
-	_rl_as("-")   # птица остаётся из кубиков
-	for s2: float in [-1.0, 1.0]:
-		_vox_box(Vector3(s2 * 0.22 - 0.06, 0.0, -0.1), Vector3(s2 * 0.22 + 0.06, 1.0, 0.02), leg)
-		_vox_box(Vector3(s2 * 0.22 - 0.1, 0.0, -0.28), Vector3(s2 * 0.22 + 0.1, 0.08, 0.06), leg.darkened(0.2))   # лапа
-	_vox_blob(Vector3(0, 1.3, 0.05), Vector3(0.55, 0.42, 0.72), fe, rng)
-	_vox_blob(Vector3(0, 1.18, -0.35), Vector3(0.38, 0.3, 0.3), be, rng)        # грудка
-	_vox_blob(Vector3(0, 1.45, 0.72), Vector3(0.22, 0.2, 0.2), be.darkened(0.05), rng)   # хвост
-	_vox_box(Vector3(-0.12, 1.45, -0.85), Vector3(0.12, 1.85, -0.6), fe.darkened(0.08))  # шея
-	_vox_blob(Vector3(0, 1.92, -0.92), Vector3(0.22, 0.2, 0.24), fe, rng)       # голова
-	_vox_box(Vector3(-0.06, 1.86, -1.3), Vector3(0.06, 1.95, -1.1), Color(0.95, 0.75, 0.3))   # клюв
-	_vox_box(Vector3(-0.17, 1.95, -1.02), Vector3(0.17, 2.0, -0.98), Color(0.05, 0.05, 0.05))   # глаза полосой
-	_vox_box(Vector3(-0.04, 2.08, -0.95), Vector3(0.04, 2.35, -0.8), be)        # хохолок
-	_vox_box(Vector3(-0.3, 1.68, -0.15), Vector3(0.3, 1.78, 0.35), Color(0.45, 0.28, 0.15))   # седло
-	var mi := _vox_flush(n)
-	if mi != null:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var d := RideBirdDef.new()
+	d.feather = wd.mount_color
+	d.stripe = wd.mount_color.darkened(0.4)
+	d.belly = wd.mount_belly
+	var lk := BirdLook.new()
+	world_root.add_child(lk)
+	lk.build(d)
+	lk.saddle(true)
+	return lk
 
 func _mount_toggle() -> void:
 	if not is_instance_valid(mount_node):
@@ -5329,16 +5314,19 @@ func _mount_toggle() -> void:
 		Audio.play("mount", player.global_position)
 		_log("В седле: быстрее, прыжок выше. E — слезть", Color(0.8, 0.9, 1.0))
 
+# каждый кадр, раньше героя и друзей (dungeon.gd, _process): они держатся за птицу там, где она нарисована сейчас
 func _mount_tick(delta: float) -> void:
 	if not riding or driving or not is_instance_valid(mount_node):
 		return
 	var pp := player.global_position
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
-	_mount_ph += delta * v * 1.6
-	if anim_tick:
-		_mount_bob = absf(sin(_mount_ph)) * 0.08 * clampf(v / 4.0, 0.0, 1.0)
-	mount_node.global_position = Vector3(pp.x, pp.y - 0.9 + _mount_bob, pp.z)
-	mount_node.rotation.y = player.rotation.y
+	if mount_node is BirdLook:
+		_mount_bob = 0.0   # качается сама, в такт шагам
+	elif anim_tick:
+		_mount_ph += delta * v * 0.7
+		_mount_bob = (1.0 - cos(_mount_ph * 2.0)) * 0.03 * clampf(v / 4.0, 0.0, 1.0)
+	mount_node.global_position = pp + _ride_shift() + Vector3(0, _mount_bob - 0.9, 0)
+	mount_node.rotation.y = _ride_yaw()
 	mount_cell = _cell_of(pp)
 
 # ───── НАХОДКИ: сундуки на холмах и лагеря врагов ─────
@@ -5484,7 +5472,7 @@ func _surf_pois() -> void:
 		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0 or not _home_ok(c, away):
 			continue
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
-		if _camp_mobs(b, _land_at(c)).is_empty():
+		if _camp_mobs(b).is_empty():
 			continue
 		var ok := true
 		for dy in range(-1, 2):
@@ -5522,7 +5510,7 @@ func _surf_start_pois(placed: Array[Vector2i]) -> void:
 			continue
 		away.append(c)
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
-		var mobs: Array = z0.mobs if not z0.mobs.is_empty() else b.camp_kinds
+		var mobs: Array = _camp_mobs(b)
 		if mobs.is_empty():
 			continue
 		_surf_camp(c, b, mobs, z0.level)
@@ -5576,7 +5564,7 @@ func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) ->
 		surf_props.erase(cc)
 		_poi_chest(cc, mini(2, _poi_quality(c) + 1))
 	floor_level = _land_level(c) + 1 if lvl < 0 else lvl
-	var pool: Array = mobs if not mobs.is_empty() else _camp_mobs(b, _land_at(c))
+	var pool: Array = mobs if not mobs.is_empty() else _camp_mobs(b)
 	for k in wd.camp_mobs:
 		var kind: String = pool[rng.randi() % pool.size()]
 		if not Game.enemy_defs.has(kind):
@@ -5887,7 +5875,7 @@ func _surf_ruin(c: Vector2i, b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> 
 	_poi_chest(c, mini(2, _poi_quality(c) + 1))
 	surf_marks.append({"cell": c, "kind": "ruin", "poi": _poi_key(c)})
 	# страж — заметно сильнее обычных, и пара врагов вокруг
-	var pool := _camp_mobs(b, _land_at(c))
+	var pool := _camp_mobs(b)
 	if pool.is_empty() or poi_done.has(_poi_key(c)):
 		return
 	floor_level = _land_level(c) + 3
@@ -6364,7 +6352,7 @@ func _surf_wizard_tower() -> void:
 	interacts.append({"kind": "wtower", "pos": m + fw * 0.8 + Vector3(0, 1.0, 0), "node": lab, "loc": _final_loc().to_dict(), "cell": c, "front": tower_gate})
 	surf_marks.append({"cell": c, "kind": "wtower"})
 
-# Стаи врагов на полях: кто — из земли (config/zones) или field_mobs биома, уровень — по расстоянию от дома
+# Стаи врагов на полях: кто — из списка биома (field_mobs), уровень — по расстоянию от дома
 # Врагов тысячи, поэтому стаи — сначала только записи (где, кто, какого уровня). Живыми они становятся, когда герой ближе
 # PACK_IN, и снова прячутся в запись дальше PACK_OUT. Убитые не возвращаются до следующей постройки мира, раненые помнят здоровье
 const PACK_IN := 125.0     # м; видно врагов только до FAR_SKIP (70 м)
@@ -6413,33 +6401,75 @@ func _surf_mobs() -> void:
 	for zi in zs.size():
 		var z: ZoneDef = zs[zi]
 		var cs: PackedInt32Array = cells[zi]
-		var rng := gen_rng
-		if z.mobs.is_empty():   # у земли врагов нет — стаи только там, где они есть у биома (field_mobs)
-			cs = _cells_with_field_mobs(cs)
-			rng = RandomNumberGenerator.new()   # свой счёт: остальной мир от этих стай не меняется
-			rng.seed = hash([_wdef().world_seed, "field_mobs", zi])
 		if cs.is_empty():
 			continue
-		for k in _ak(int(round(float(z.packs) * _wdef().mob_density * float((own["left"] as Array)[zi])))):
+		var many := float(z.packs) * _wdef().mob_density * float((own["left"] as Array)[zi])
+		if z.from > 0.0:   # раньше эти стаи считались общим счётом мира: проматываем его, чтобы всё после них осталось на своих местах
+			for k in _ak(int(round(many))):
+				_pack_skip(gen_rng)
+		var here := _cells_with_field_mobs(cs)   # стаи только там, где у биома есть свои враги; густота от этого не растёт
+		if here.is_empty():
+			continue
+		var rng := RandomNumberGenerator.new()   # свой счёт: остальной мир от этих стай не меняется
+		rng.seed = hash([_wdef().world_seed, "field_mobs", zi])
+		for k in _ak(int(round(many * float(here.size()) / float(cs.size())))):
 			Loading.tick()
-			n += int(_pack_put(cs, z, rng))
+			n += int(_pack_put(here, rng))
 	for bi: int in own["cells"]:
 		Loading.tick()
 		var b: SurfaceBiomeDef = _surf_biomes()[bi]
 		var cs: PackedInt32Array = own["cells"][bi]
-		if b.field_mobs.is_empty():   # врагов даёт земля — там, где у неё они есть
-			cs = _cells_with_land_mobs(cs)
-		if cs.is_empty():
+		if cs.is_empty() or _mobs_of(b).is_empty():
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([_wdef().world_seed, "biome_packs", b.id])
 		for k in _ak(int(round(float(b.packs) * _wdef().mob_density))):
 			Loading.tick()
-			n += int(_pack_put(cs, null, rng))
+			n += int(_pack_put(cs, rng))
 	print("Стаи врагов: ", n)
 
-# одна стая на случайной клетке из cs; z — чья земля (null — посмотреть по клетке)
-func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> bool:
+# столько же бросков, сколько у одной стаи в _pack_put
+func _pack_skip(rng: RandomNumberGenerator) -> void:
+	rng.randi()
+	rng.randi()
+	rng.randf()
+	for m in rng.randi_range(_wdef().pack_min, maxi(_wdef().pack_min, _wdef().pack_max)):
+		rng.randi_range(-1, 1)
+		rng.randi_range(-1, 1)
+		rng.randf_range(-0.4, 0.4)
+		rng.randf_range(-0.4, 0.4)
+
+# Кто водится в этом месте: список биома (config/surface_biomes → field_mobs) и ничего кроме него.
+# Отсюда берут врагов стаи, засады на посылку, события, ночные тени и лагеря
+func _mobs_at(c: Vector2i) -> Array[String]:
+	return _mobs_of(_surf_biome_at(c))
+
+# список биома без тех, кто выключен в «Что есть в игре» (EnemyDef → enabled)
+func _mobs_of(b: SurfaceBiomeDef) -> Array[String]:
+	return b.field_mobs.filter(func(k: String) -> bool: return Game.enemy_defs.has(k) and (Game.enemy_defs[k] as EnemyDef).enabled)
+
+# кого можно встретить на полях земли zi (кольца вокруг старта): списки всех биомов, что лежат в ней
+func _land_mobs(zi: int) -> Array[String]:
+	var out: Array[String] = []
+	if not _wdef().on_packs:
+		return out
+	if _ring_bios.is_empty():
+		for y in range(4, MAP_H, 8):
+			for x in range(4, MAP_W, 8):
+				var c := Vector2i(x, y)
+				var i := _land_index(c)
+				if not _ring_bios.has(i):
+					_ring_bios[i] = {}
+				_ring_bios[i][_surf_biome_at(c)] = true
+	for b: SurfaceBiomeDef in _ring_bios.get(zi, {}):
+		if b.packs != 0:
+			out.append_array(_mobs_of(b))
+	return out
+
+var _ring_bios := {}   # земля → какие биомы в ней лежат. Считается заново в каждом мире (_packs_clear)
+
+# одна стая на случайной клетке из cs
+func _pack_put(cs: PackedInt32Array, rng: RandomNumberGenerator) -> bool:
 	var ci := cs[rng.randi() % cs.size()]
 	var c0 := Vector2i(ci % MAP_W, ci / MAP_W)
 	# стаи не стоят вплотную (world.tres pack_gap): занято — пробуем другие клетки. Счёт свой, остальной мир от этого не меняется
@@ -6452,11 +6482,10 @@ func _pack_put(cs: PackedInt32Array, z: ZoneDef, rng: RandomNumberGenerator) -> 
 			if not _packs_near(_cc(Vector2i(ci % MAP_W, ci / MAP_W)), gap):
 				c0 = Vector2i(ci % MAP_W, ci / MAP_W)
 				break
-	var fm: Array[String] = _surf_biome_at(c0).field_mobs
-	var pool: Array[String] = fm if not fm.is_empty() else (z if z != null else _land_at(c0)).mobs   # у биома свои враги на полях
-	var kind: String = pool[rng.randi() % pool.size()]
-	if not Game.enemy_defs.has(kind):
+	var pool := _mobs_at(c0)
+	if pool.is_empty():
 		return false
+	var kind: String = pool[rng.randi() % pool.size()]
 	var elite := rng.randf() < _wdef().elite_chance
 	var rec := {"at": _cc(c0), "lvl": _land_level(c0), "m": [], "live": []}
 	var most := (Game.enemy_defs[kind] as EnemyDef).field_max   # у слизня стаи меньше: каждый ещё и делится
@@ -6515,23 +6544,17 @@ func _packs_own(cells: Array[PackedInt32Array]) -> Dictionary:
 		out[bi] = PackedInt32Array(out[bi])
 	return {"cells": out, "left": left}
 
-func _cells_with_land_mobs(cs: PackedInt32Array) -> PackedInt32Array:
-	var zs := _lands()
-	var out := PackedInt32Array()
-	for ci in cs:
-		if not (zs[_land_index(Vector2i(ci % MAP_W, ci / MAP_W))] as ZoneDef).mobs.is_empty():
-			out.append(ci)
-	return out
-
 func _cells_with_field_mobs(cs: PackedInt32Array) -> PackedInt32Array:
 	var bs := _surf_biomes()
+	var has := bs.map(func(b: SurfaceBiomeDef) -> bool: return not _mobs_of(b).is_empty())
 	var out := PackedInt32Array()
 	for ci in cs:
-		if not (bs[mini(surf_bmap[ci], bs.size() - 1)] as SurfaceBiomeDef).field_mobs.is_empty():
+		if has[mini(surf_bmap[ci], bs.size() - 1)]:
 			out.append(ci)
 	return out
 
 func _packs_clear() -> void:
+	_ring_bios = {}
 	_packs = {}
 	_packs_live = []
 	_packs_q = []
@@ -6648,7 +6671,7 @@ func _surf_field_bosses() -> void:
 		if z.boss == "" or poi_done.has("boss%d" % zi):
 			continue
 		if not Game.enemy_defs.has(z.boss):
-			push_warning("Босс земли «%s» не появится: врага с id «%s» нет в config/enemies" % [z.title, z.boss])
+			push_warning("Босс земли «%s» не появится: врага с id «%s» нет в config/enemies" % [z.resource_path.get_file(), z.boss])
 			continue
 		var t1 := (zs[zi + 1] as ZoneDef).from if zi + 1 < zs.size() else 1.0
 		var busy := _busy_cells()
@@ -6658,7 +6681,7 @@ func _surf_field_bosses() -> void:
 		if c.x < 0:
 			c = _land_spot(lerpf(z.from, t1, 0.5), 6.0, 1)   # не нашлось ровного — попроще
 		if c.x < 0:
-			push_warning("Босс «%s» не появится: в земле «%s» не нашлось места" % [z.boss_title, z.title])
+			push_warning("Босс «%s» не появится: в земле «%s» не нашлось места" % [z.boss_title, z.resource_path.get_file()])
 			continue
 		floor_level = maxi(z.level + z.level_span, _land_level(c)) + 1   # чуть сильнее всех вокруг
 		var e := _spawn_enemy(_cc(c), z.boss)

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Пульт → «Мир» → «Враги» → «★ Враги по биомам»: кто бродит в каждом биоме, одним списком, и откуда взялся.
-## Свой список биома — field_mobs. Пуст — ходят враги «по удалённости от старта» (config/zones → mobs), они внизу этой же страницы.
-## Сколько стай: packs биома, −1 — по удалённости. Эти поля больше нигде не показываются (lab_world.gd → owner_of).
+## Список биома — field_mobs, других списков нет: кого в нём нет, тот в этом биоме на полях не появится.
+## Сколько стай: packs биома, −1 — как обычно на таком расстоянии (config/zones → packs, внизу этой же страницы). Эти поля больше нигде не показываются (lab_world.gd → owner_of).
 
 const PAGE := "★ Враги по биомам"
 const BIOMES := "res://config/surface_biomes/"
@@ -9,7 +9,7 @@ const ZONES := "res://config/zones/"
 const W := "res://config/world.tres"
 
 static func has(path: String, nm: String) -> bool:
-	return path.begins_with(BIOMES) and nm in ["field_mobs", "camp_kinds", "packs"] or path.begins_with(ZONES) and nm in ["mobs", "packs", "from"]
+	return path.begins_with(BIOMES) and nm in ["field_mobs", "camp_kinds", "packs"] or path.begins_with(ZONES) and nm in ["packs", "from"]
 
 ## есть ли биом в мире, где сейчас герой, и будет ли в новых. Словами
 static func status(w: Control, b: SurfaceBiomeDef, path: String) -> String:
@@ -37,6 +37,24 @@ static func here(w: Control, b: SurfaceBiomeDef) -> String:
 		return "В этом мире его нет. "
 	return "В этом мире он есть: %d%% земли%s. " % [maxi(1, roundi(p * 100.0)), ", здесь начало" if g._surf_biomes()[0] == b else ""]
 
+# в каких биомах враг ходит по полям (для вкладки «Враг»)
+static func homes(id: String) -> Array:
+	var out := []
+	for p: String in Game._list_res(BIOMES.trim_suffix("/")):
+		if (load(p).field_mobs as Array).has(id):
+			out.append(load(p).title)
+	return out
+
+# сколько стай сейчас расставлено в биоме
+static func packs_here(w: Control, b: SurfaceBiomeDef) -> int:
+	var g: Node = w.g
+	var n := 0
+	for q: Vector2i in g._packs:
+		for rec: Dictionary in g._packs[q]:
+			if not rec.has("glade") and not rec.has("guard") and g._surf_biome_at(g._cell_of(rec["at"])) == b:
+				n += 1
+	return n
+
 static func fill(w: Control, rows: Control) -> void:
 	var ui: Control = w.ui
 	var g: Node = w.g
@@ -52,12 +70,11 @@ static func fill(w: Control, rows: Control) -> void:
 	for r in 3:
 		for path: String in all:
 			if rank.call(path) == r:
-				_biome(w, rows, path, zs)
-	rows.add_child(ui._label("Враги по удалённости от старта", 17))
-	rows.add_child(ui._note("Ходят в тех биомах, у которых своего списка нет: чем дальше от старта, тем ниже список."))
+				_biome(w, rows, path)
+	rows.add_child(ui._label("Сколько стай на каком расстоянии от старта", 17))
+	rows.add_child(ui._note("Только густота, для биомов, у которых стоит −1. Кто именно ходит, решает список биома."))
 	for z: String in zs:
 		rows.add_child(w._row(z, w._prop(z, "from"), "Начиная с какой доли пути до края мира (0 — от самого старта)"))
-		rows.add_child(w._row(z, w._prop(z, "mobs"), "Кто ходит"))
 		rows.add_child(w._row(z, w._prop(z, "packs"), "Сколько стай"))
 		rows.add_child(HSeparator.new())
 	rows.add_child(ui._label("Другие враги", 17))
@@ -72,34 +89,35 @@ static func _zones(w: Control) -> Array:
 	zs.sort_custom(func(a: String, b: String) -> bool: return w.val(a, "from") < w.val(b, "from"))
 	return zs
 
-static func _names(ids: Array) -> String:
-	var out: Array[String] = []
-	for id: String in ids:
-		var t := String(Game.enemy_defs[id].title) if Game.enemy_defs.has(id) else id
-		if not out.has(t):
-			out.append(t)
-	return ", ".join(out)
-
-static func _biome(w: Control, rows: Control, path: String, zs: Array) -> void:
+static func _biome(w: Control, rows: Control, path: String) -> void:
 	var ui: Control = w.ui
+	var g: Node = w.g
 	var b := load(path) as SurfaceBiomeDef
 	rows.add_child(ui._label(w._title(path), 17))
 	rows.add_child(ui._note(status(w, b, path)))
 	var own: Array = w.val(path, "field_mobs")
 	var none: bool = int(w.val(path, "packs")) == 0
 	if none:
-		rows.add_child(ui._note("Стай здесь нет. Прийти могут только засада на посылку и логово зоны."))
+		rows.add_child(ui._note("Стай здесь нет. Прийти могут только враги из логова зоны или с поляны с монстрами, ночью ещё и ночные."))
 		rows.add_child(ui._button("Вернуть врагов", func() -> void:
 			w.put(path, "packs", -1)
 			w.fill.call_deferred()))
 	else:
 		if own.is_empty():
-			var ids: Array = []
-			for z: String in zs:
-				ids.append_array(w.val(z, "mobs"))
-			rows.add_child(ui._note("Своего списка нет, поэтому ходят враги по удалённости от старта (внизу страницы): %s." % _names(ids)))
-		rows.add_child(w._row(path, w._prop(path, "field_mobs"), "Кто ходит: свой список биома"))
-		rows.add_child(w._row(path, w._prop(path, "packs"), "Сколько стай (−1 — как по удалённости)"))
+			rows.add_child(ui._note("Список пуст: врагов на полях этого биома нет."))
+		elif part(w, b) > 0.0 and g.try_biome == null:
+			rows.add_child(ui._note("Сейчас в этом мире стай здесь: %d." % packs_here(w, b)))
+		rows.add_child(w._row(path, w._prop(path, "field_mobs"), "Кто ходит. Больше никто здесь не появится"))
+		var flow := HFlowContainer.new()
+		var had := []
+		for id: String in own:
+			if not had.has(id) and Game.enemy_defs.has(id):
+				had.append(id)
+				if not w.val(Game.enemy_defs[id].resource_path, "enabled"):
+					w._off_boxes([[Game.enemy_defs[id].resource_path, "enabled"]], "«%s» в списке, но на полях не ходит" % Game.enemy_defs[id].title)
+				flow.add_child(ui._button(String(Game.enemy_defs[id].title) + ": настройки →", func() -> void: ui.open_enemy(id)))
+		rows.add_child(flow)
+		rows.add_child(w._row(path, w._prop(path, "packs"), "Сколько стай (−1 — как обычно на таком расстоянии от старта)"))
 		rows.add_child(ui._button("Никого здесь", func() -> void:
 			w.put(path, "packs", 0)
 			w.fill.call_deferred()))
@@ -113,7 +131,9 @@ static func _near(w: Control, rows: Control) -> void:
 	var ui: Control = w.ui
 	var at: Vector3 = g.player.global_position
 	var b: SurfaceBiomeDef = g._surf_biome_at(g._cell_of(at))
-	rows.add_child(ui._label("Здесь и сейчас: %s" % b.title, 17))
+	var hd: Label = ui._label("Здесь и сейчас: биом «%s»%s" % [b.title, ", зона «%s»" % g._rm_name_at(g._cell_of(at)) if g._rm_on() and g._rm_name_at(g._cell_of(at)) != b.title else ""], 17)
+	hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(hd)
 	var by := {}                  # откуда → имена
 	var seen := []
 	var add := func(why: String, e: Dictionary) -> void:
@@ -132,7 +152,7 @@ static func _near(w: Control, rows: Control) -> void:
 			why = "засада на пути посылки"
 		else:
 			var there: SurfaceBiomeDef = g._surf_biome_at(g._cell_of(rec["at"]))
-			why = "враги по удалённости от старта" if there.field_mobs.is_empty() else "список биома «%s»" % there.title
+			why = "список биома «%s»" % there.title
 		for e: Dictionary in rec["live"]:
 			add.call(why, e)
 	for e: Dictionary in g.enemies:

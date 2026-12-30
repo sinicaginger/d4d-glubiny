@@ -331,13 +331,12 @@ func _explore_tick(delta: float) -> void:
 		floor_level = _land_level(pc)
 		var zi := _land_index(pc)
 		if zi != _cur_land and not _rm_on():   # в мире с зонами о новой земле говорит 12w_realms.gd
-			var z: ZoneDef = _lands()[zi]
 			if _cur_land >= 0:
 				var lv := _land_levels(zi)
-				_title("%s\nуровень %d–%d%s" % [z.title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
+				_title("%s\nуровень врагов %d–%d%s" % [_surf_biome_at(pc).title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
-					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", z.title)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", _surf_biome_at(pc).title)
 			_cur_land = zi
 	if not surf_found.has("skyway") and _sw_on(player.global_position):
 		surf_found.append("skyway")
@@ -844,11 +843,11 @@ func _new_quest(only: Array = []) -> Dictionary:
 						continue
 					if lv.y < level - 3 and zi < _quest_tier_of(level):
 						continue   # земли, где враги для тебя уже «зелёные»/серые — не предлагаем
-					for m: String in (zs[zi] as ZoneDef).mobs:
+					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2, lv.x])
 			else:
 				for zi in _lands().size():
-					for m: String in (_lands()[zi] as ZoneDef).mobs:
+					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2])
 			for l: LocationDef in open_locs:
 				if by_lv and _cave_level(l) < level - 5:
@@ -904,8 +903,9 @@ func _mat_level(md: MaterialDef) -> int:
 		lv = _land_level_at_t(md.gather_from)
 	if not md.drop_from.is_empty():
 		for zi in _lands().size():
+			var there := _land_mobs(zi)
 			for m: String in md.drop_from:
-				if (_lands()[zi] as ZoneDef).mobs.has(m):
+				if there.has(m):
 					lv = mini(lv, _land_levels(zi).x)
 	return lv if lv < 999 else 1
 
@@ -2034,7 +2034,6 @@ func _world_tick(delta: float) -> void:
 	_npc_tick(delta)
 	_needs_tick(delta)
 	_night_tick(delta)
-	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	call("_finds_tick", delta)
@@ -2470,12 +2469,15 @@ func _light_node(kind: String, p: Vector3, smokes := true, own := false) -> void
 func _dusk_text() -> String:
 	return "Темнеет. [%s] палатка · [%s] костёр · [%s] факел (%d)" % [CFG.key_tent, CFG.key_fire, CFG.key_torch, torches]
 
+const FIRE_KIT := "campfire"   # сложенный костёр в рюкзаке: config/materials/campfire.tres, делают в «Крафте»
+
 # факел и костёр (клавиши key_torch, key_fire): ставятся перед героем на землю; на надмире остаются навсегда (у героя)
 func _place_light(kind: String) -> void:
 	var wd := _wdef()
-	var cost := 1 if kind == "torch" else wd.campfire_cost
+	var kit := kind == "fire" and _mat_count(FIRE_KIT) > 0   # готовый костёр из «Крафта» — вперёд факелов
+	var cost := 0 if kit else (1 if kind == "torch" else wd.campfire_cost)
 	if torches < cost:
-		_say("Нет факелов" if kind == "torch" else "Для костра нужно факелов: %d" % cost, 1.5)
+		_say(call("_light_none", kind, cost), 2.5)
 		return
 	var fw := -player.global_transform.basis.z
 	fw.y = 0.0
@@ -2489,13 +2491,18 @@ func _place_light(kind: String) -> void:
 	var p: Vector3 = hit["position"]
 	torches -= cost
 	_light_node(kind, p, true, true)
+	if kit:
+		_mat_take(FIRE_KIT, 1)
+		_own_lights[-1]["kit"] = true
 	if _surf_on:
-		placed_lights.append([kind, p.x, p.y, p.z])
-	_log("Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
+		placed_lights.append([kind, p.x, p.y, p.z] + (["kit"] if kit else []))
+	_log("Костров осталось: %d" % _mat_count(FIRE_KIT) if kit else "Факелов осталось: %d" % torches, Color(1.0, 0.8, 0.5))
 
 func _respawn_lights() -> void:
 	for pl: Array in placed_lights:
 		_light_node(String(pl[0]), Vector3(float(pl[1]), float(pl[2]), float(pl[3])), true, true)
+		if pl.size() > 4:
+			_own_lights[-1]["kit"] = true
 
 # ───── УСТАЛОСТЬ И ХОЛОД: мягко, слева внизу тихая надпись ─────
 var _needs_t := 0.0
@@ -2553,8 +2560,7 @@ func _night_tick(delta: float) -> void:
 			continue
 		var pool: Array = wd.night_kinds
 		if pool.is_empty():
-			var z := _land_at(c)
-			pool = z.mobs if z != null and not z.mobs.is_empty() else _surf_biome_at(c).camp_kinds
+			pool = _mobs_at(c)
 		pool = pool.filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
 		if pool.is_empty():
 			return

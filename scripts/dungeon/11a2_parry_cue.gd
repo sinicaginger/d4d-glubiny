@@ -51,7 +51,7 @@ func _cue_eta(e: Dictionary) -> float:
 			if bool(e.get("heavy", false)) or bool(e.get("pending_charge", false)) or bool(e.get("pending_leap", false)) or ai == "ranged" or ai == "caster" or ai == "exploder":
 				return INF
 			var dy := player.global_position.y - 0.9 - float(e["gy"])
-			return float(e["tt"]) if dist - CFG.enemy_lunge < float(e["reach"]) + 0.5 and absf(dy) < 1.4 else INF
+			return float(e["tt"]) if dist - _lunge_of(e) < float(e["reach"]) + float(e["hit_extra"]) and absf(dy) < 1.4 else INF
 		"charge":
 			if bool(e.get("hit", false)) or (e["cdir"] as Vector3).dot(to.normalized()) < 0.8:
 				return INF

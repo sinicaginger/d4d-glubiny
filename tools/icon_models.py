@@ -1091,6 +1091,38 @@ def _():
     for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
         m.ell(x, y, z, 1.4, 1.4, 1.3, "#d08a58").put(x, y, z + 1, "#f2b98c")
     return m
+@item("wood")
+def _():
+    m = M()
+    for x in range(-9, 10):
+        for y in range(-4, 5):
+            for z in range(-4, 5):
+                r = math.hypot(y, z)
+                if r <= 4.3:
+                    end = abs(x) == 9
+                    c = ("#e0b277" if round(r) % 2 else "#c08e55") if end and r < 3.6 else "#7a5232" if (y * 2 + z * 3 + x // 4) % 5 else "#5f3e26"
+                    m.put(x, y, z, c)
+    m.line((2, -3, 3), (4, -5, 8), "#7a5232", 1).ell(5, -5, 9, 2.4, 1, 1.4, "#7fb04a")
+    return m.ell(-4, -1, 4, 3.4, 2.4, 1.2, "#6d9a3c")
+@item("coal")
+def _():
+    def c(x, y, z):
+        k = (round(x) * 5 + round(y) * 3 + round(z) * 7)
+        return "#ff8a2a" if abs((x + z * .6) % 6 - 3) < .55 else "#d9481c" if abs((x - y + z) % 7 - 3) < .5 else "#2b282e" if k % 4 else "#3b373f"
+    m = M().ell(0, 0, 0, 6.4, 5.2, 5, c).ell(5, -2, -2, 3.6, 3.4, 3, c).ell(-4, -3, -3, 3.4, 3, 2.4, c)
+    return m.ell(-1, -1, 5, 2, 1.6, .8, "#8b868d").put(1, 0, 8, "#ffb545").put(-3, 0, 9, "#ff8a2a").put(4, -1, 7, "#ff8a2a")
+@item("campfire")
+def _():
+    m = M()
+    for i in range(10):
+        a = i / 10 * math.tau
+        m.ell(math.cos(a) * 6.6, math.sin(a) * 6.6, .6, 1.7, 1.7, 1.4, "#8d919e" if i % 2 else "#a5a9b6")
+    m.ell(0, 0, .8, 4.6, 4.6, 1.2, lambda x, y, z: "#ff7a1f" if (round(x) * 3 + round(y) * 5) % 4 == 0 else "#2f2b31")
+    for i in range(5):
+        a = i / 5 * math.tau + .3
+        x, y = math.cos(a) * 5, math.sin(a) * 5
+        m.line((x, y, 1), (-x * .12, -y * .12, 11), "#7a5232" if i % 2 else "#93653f", 1.1).ell(-x * .12, -y * .12, 11.6, 1.1, 1.1, .7, "#e0b277")
+    return m
 @item("bone")
 def _():
     m = M().line((0, 0, -6), (0, 0, 6), "#e8e0cc", 1.7)

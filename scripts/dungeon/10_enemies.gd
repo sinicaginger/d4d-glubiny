@@ -231,7 +231,9 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 		"ai": "auto", "flying": false, "climb": 0.65, "poise": 0.0, "aggr": 1.0, "gy": pos.y, "vy": 0.0,
 		"slot": randf_range(-PI, PI), "dodge_cd": randf_range(1.0, 3.0),
 		"sight": 13.0, "dodge": 0.35, "flee_below": 0.0, "erratic": false, "opens_doors": true, "smashes_doors": false,
-		"keep_d": 8.0, "shot": {}, "skill": "none", "on_death": "none", "ghostly": false, "light": Color(0, 0, 0, 0)}
+		"keep_d": 8.0, "shot": {}, "skill": "none", "on_death": "none", "ghostly": false, "light": Color(0, 0, 0, 0),
+		"hit_extra": 0.5, "lunge": -1.0, "rest": -1.0, "heavy_k": -1.0, "leap_d": Vector2(2.5, 7.5), "charge_d": Vector2(4.0, 11.0),
+		"charge_v": 11.0, "boom_d": 2.3, "shoot_d": 15.0}
 	var st := {}
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if kind == "boss":
@@ -389,7 +391,8 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	match kind:
 		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
 		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
-		"fire_el", "imp": bc = Color(1.0, 0.5, 0.15)
+		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
+		"stump": bc = Color(0.62, 0.45, 0.27)
 	e["base_color"] = bc
 	enemies.append(e)
 	if e.has("brain"):
@@ -1691,7 +1694,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 			if ai == "swarm":
 				pos = _emove(e, pos, -dir * 0.6 * delta)
 			# взрывник: отойди подальше — и он передумает (как крипер)
-			if ai == "exploder" and dist > 4.6:
+			if ai == "exploder" and dist > float(e["boom_d"]) * 2.0:
 				e["state"] = "chase"
 				spr.modulate = bm
 				spr.scale = Vector3.ONE
@@ -1702,7 +1705,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 				_enemy_strike(e, en, pos, dir, dist)
 				if String(e["state"]) == "windup":
 					e["state"] = "recover"
-					e["tt"] = (0.7 if ai != "swarm" else 0.45) * CFG.enemy_recover_mult
+					e["tt"] = (float(e["rest"]) if float(e["rest"]) >= 0.0 else 0.7 if ai != "swarm" else 0.45) * CFG.enemy_recover_mult
 					e["token"] = false
 		"recover":
 			# «ударил — отскочил»: после удара враг отходит и заходит снова
@@ -1716,7 +1719,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 		"charge":
 			e["tt"] = float(e["tt"]) - delta
 			var cdir: Vector3 = e["cdir"]
-			var np := _emove(e, pos, cdir * 11.0 * delta)
+			var np := _emove(e, pos, cdir * float(e["charge_v"]) * delta)
 			if np.distance_to(pos) < 0.05:
 				e["tt"] = 0.0
 				e["stun"] = 0.9   # врезался в стену — оглушён, бей!
@@ -1772,7 +1775,7 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	var side := dir.rotated(Vector3.UP, PI * 0.5) * (1.0 if float(e["slot"]) > 0.0 else -1.0)
 	var reachable := absf(dy) < 1.2 or bool(e["flying"])
 	var fleeing := float(e["flee_below"]) > 0.0 and float(e["hp"]) < float(e["max_hp"]) * float(e["flee_below"])
-	if see and dist < 16.0:
+	if see and dist < maxf(16.0, float(e["shoot_d"]) + 1.0 if ranged else 0.0):
 		if ranged:
 			# держат дистанцию, стрейфят, отступают, если подошёл
 			var want_d: float = e["keep_d"]
@@ -1849,10 +1852,11 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 	var can_atk := float(e["cd"]) <= 0.0 and see and not fleeing
 	if not can_atk:
 		return
-	if ranged and dist < 15.0 and not _los_shot(pos + Vector3(0, 1.1, 0), pp + Vector3(0, -0.2, 0)):
+	var shoot_d: float = e["shoot_d"]
+	if ranged and dist < shoot_d and not _los_shot(pos + Vector3(0, 1.1, 0), pp + Vector3(0, -0.2, 0)):
 		e["cd"] = randf_range(0.3, 0.6)   # стену видно насквозь только по карте клеток — стрелять не через что
 		return
-	if ranged and dist < 15.0:
+	if ranged and dist < shoot_d:
 		# стреляют по очереди: не больше max_shooters одновременно, остальные держат дистанцию
 		if shooters_now >= CFG.max_shooters:
 			e["cd"] = randf_range(0.4, 0.9)
@@ -1860,16 +1864,16 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		shooters_now += 1
 		e["state"] = "windup"
 		e["tt"] = float(e["windup"]) * CFG.enemy_windup_mult
-	elif ai == "exploder" and dist < 2.3 and reachable:
+	elif ai == "exploder" and dist < float(e["boom_d"]) and reachable:
 		e["state"] = "windup"
 		e["tt"] = 1.1
 		e["windup"] = 1.1
 		_noise_at(pos, 6.0)
-	elif ai == "leaper" and dist > 2.5 and dist < 7.5 and dy < 2.6:
+	elif ai == "leaper" and dist > (e["leap_d"] as Vector2).x and dist < (e["leap_d"] as Vector2).y and dy < 2.6:
 		e["state"] = "windup"
 		e["tt"] = 0.5
 		e["pending_leap"] = true
-	elif ai == "charger" and dist > 4.0 and dist < 11.0 and reachable:
+	elif ai == "charger" and dist > (e["charge_d"] as Vector2).x and dist < (e["charge_d"] as Vector2).y and reachable:
 		e["state"] = "windup"
 		e["tt"] = 0.9
 		e["pending_charge"] = true
@@ -1877,10 +1881,14 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		e["state"] = "windup"
 		e["tt"] = float(e["windup"]) * CFG.enemy_windup_mult
 		# тяжёлый удар: долгий красный замах, щитом не отбить — уворачивайся
-		e["heavy"] = ai != "swarm" and randf() < CFG.heavy_chance
+		e["heavy"] = ai != "swarm" and randf() < (float(e["heavy_k"]) if float(e["heavy_k"]) >= 0.0 else CFG.heavy_chance)
 		if bool(e["heavy"]):
 			e["tt"] = float(e["windup"]) * 1.7 * CFG.enemy_windup_mult
 			Audio.play("enemy_windup", (e["node"] as Node3D).global_position)
+
+# рывок в конце замаха: свой у врага (EnemyDef → lunge) или общий
+func _lunge_of(e: Dictionary) -> float:
+	return float(e["lunge"]) if float(e["lunge"]) >= 0.0 else CFG.enemy_lunge
 
 func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
 	var kind: String = e["kind"]
@@ -1928,11 +1936,12 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		shake = maxf(shake, 0.2)
 	# рывок в конце замаха: враг подскакивает к герою (шаг назад больше не спасает — надо увернуться или закрыться)
 	var lunge := 0.0
-	if CFG.enemy_lunge > 0.0 and not bool(e["flying"]) and float(e["stun"]) <= 0.0:
-		lunge = clampf(dist - float(e["reach"]) * 0.6, 0.0, CFG.enemy_lunge * (1.3 if heavy else 1.0))
+	var lg := _lunge_of(e)
+	if lg > 0.0 and not bool(e["flying"]) and float(e["stun"]) <= 0.0:
+		lunge = clampf(dist - float(e["reach"]) * 0.6, 0.0, lg * (1.3 if heavy else 1.0))
 		if lunge > 0.15:
 			e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * sqrt(2.0 * 18.0 * lunge)
-	if dist - lunge < float(e["reach"]) + (0.9 if heavy else 0.5) and face.dot(dir) > (0.2 if heavy else 0.4) and absf(dy) < 1.4:
+	if dist - lunge < float(e["reach"]) + float(e["hit_extra"]) + (0.4 if heavy else 0.0) and face.dot(dir) > (0.2 if heavy else 0.4) and absf(dy) < 1.4:
 		last_hit_by = String(e["name"])
 		_hurt_player(float(e["dmg"]) * (CFG.heavy_damage if heavy else 1.0), pos, e, not heavy)
 		if ai == "guard" or heavy:

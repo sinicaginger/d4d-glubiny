@@ -5,9 +5,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Поля грёз"
 biome = ExtResource("2")
 level_span = 2
-mobs = Array[String]([])
 boss = "monster_1"
 boss_title = "Биг мома"
