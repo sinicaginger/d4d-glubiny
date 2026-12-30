@@ -8,7 +8,7 @@ extends Resource
 @export var title := "Медная жила"                           ## название на карте
 @export var material := "copper"                             ## что в ней: id из config/materials
 @export_range(1, 3) var need := 1                            ## крепость породы: 1 — простая кирка, 2 — медная, 3 — железная
-@export_range(1, 12) var hits := 3                           ## ударов до конца
+@export_range(1, 30) var hits := 7                           ## ударов до конца киркой, которая как раз. Кирка получше быстрее (better в config/mining.tres)
 @export var amount := Vector2i(5, 7)                         ## сколько всего даёт: от и до
 
 @export_group("Где стоит")
