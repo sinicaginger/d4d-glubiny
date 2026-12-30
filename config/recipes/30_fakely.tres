@@ -4,11 +4,10 @@
 
 [resource]
 script = ExtResource("1")
-title = "Факелы"
-description = "Слизь горит долго и почти не воняет."
+title = "Факел"
+description = "Уголь тлеет на конце полена и не гаснет на ветру."
 where = 1
-need_1 = "goo"
-need_2 = "herb"
-count_2 = 2
+basic = true
+need_1 = "wood"
+need_2 = "coal"
 gives = 5
-amount = 4
