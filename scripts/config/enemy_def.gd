@@ -33,6 +33,8 @@ extends Resource
 
 @export_group("Движение")
 @export var speed := 3.4                         ## скорость ходьбы, м/с
+@export_range(0.0, 2.0, 0.05) var hop := 0.0     ## передвигается прыжками такой высоты, м (0 — идёт). Средняя скорость та же, что в «скорость ходьбы»
+@export var hop_time := Vector2(0.45, 0.4)       ## сколько летит и сколько потом сидит на земле, с (только прыжками)
 @export var flying := false                      ## летает: не боится пропастей и высот
 @export_range(0.0, 10.0, 0.1) var climb := 0.65  ## на какую высоту запрыгивает, м. Пауки — 2.5
 @export var erratic := false                         ## мечется зигзагом (летучие мыши)
@@ -133,6 +135,9 @@ func to_stats() -> Dictionary:
 	st["ai"] = ai
 	st["flying"] = flying
 	st["climb"] = climb
+	if hop > 0.0 and hop_time.x > 0.05:
+		st["hop"] = hop
+		st["hop_t"] = hop_time
 	st["poise"] = poise
 	st["aggr"] = aggression
 	st["threat"] = threat
