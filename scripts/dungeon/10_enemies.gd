@@ -1360,7 +1360,7 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort")):
+		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("nt_go")):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)
