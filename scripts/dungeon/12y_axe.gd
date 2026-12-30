@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12x_home.gd"
+extends "res://scripts/dungeon/12x2_tent.gd"
 # РУБКА ДЕРЕВЬЕВ: удар оружием с chop (config/weapons) по стволу, несколько ударов — и дерево валится от героя.
 # Настройки — config/axe.tres (AxeDef). Какое дерево в какой клетке — tree_at (07f_surface.gd, _surf_trees).
 # Деревья нарисованы кучками (MultiMesh): срубленное сжимается в точку во всех наборах, столкновения выключаются, клетки свободны.

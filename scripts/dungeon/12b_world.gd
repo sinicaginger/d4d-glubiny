@@ -2409,11 +2409,10 @@ func _day_tick(delta: float) -> void:
 		cim.set_shader_parameter("alpha", _wdef().cirrus_alpha * float(v["ca"]))
 	if sn != null:
 		# солнце идёт по небу с востока на запад; высоту задают фазы (ночью это луна)
-		var br: Vector3 = _dn_base["sun_r"]
 		_sun_elev_t = float(v["elev"])
 		if _sun_elev < -900.0:
 			_sun_elev = _sun_elev_t
-		sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z)
+			_sun_place(10.0)
 		_dn_put(sn, "light_energy", "sun_e", float(v["sun"]) * lm)
 		_dn_put(sn, "light_color", "sun_c", (v["sunc"] as Color) * (a["light"] as Color))
 	var night := _is_night()
@@ -2435,7 +2434,77 @@ func _sun_place(delta: float) -> void:
 		return
 	var br: Vector3 = _dn_base["sun_r"]
 	_sun_elev = lerpf(_sun_elev, _sun_elev_t, minf(1.0, delta * 2.0))
-	sn.rotation = Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z)
+	var want := Basis.from_euler(Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z))
+	var step := _shadow_grid(sn)
+	sn.basis = _sun_still(sn.basis.orthonormalized(), want, step) if step > 0.0 else want
+
+# Тени солнца — картинка из клеток (вдали до 12 см), и движок считает клетки от начала координат. Солнце чуть повернулось —
+# за километр от начала сетка сдвигается на полклетки каждый кадр, и края теней дрожат. Поэтому солнце идёт так, чтобы сетка
+# у камеры сдвигалась только на целые клетки: тени ползут плавно, а солнце отстаёт от своего места меньше чем на 0.3°
+const SUN_OFF := 0.005   # рад
+func _sun_still(was: Basis, want: Basis, step: float) -> Basis:
+	if was.z.angle_to(want.z) > 0.02:
+		return want   # часы перевели или мир только открылся
+	var c := cam.global_position
+	var ex := (want.x - was.x).dot(c)
+	var ey := (want.y - was.y).dot(c)
+	ex -= roundf(ex / step) * step
+	ey -= roundf(ey / step) * step
+	# самый маленький поворот, который убирает остаток ex, ey: p — камера глазами солнца
+	var p := c * want
+	var a := p.z * p.z + p.y * p.y
+	var b := -p.x * p.y
+	var d := p.z * p.z + p.x * p.x
+	var det := a * d - b * b
+	if det < 1.0:
+		return want   # у самого начала координат сетка и так почти стоит
+	var u := (d * ex - b * ey) / det
+	var v := (a * ey - b * ex) / det
+	var w := Vector3(-p.z * v, p.z * u, p.x * v - p.y * u)
+	if w.length() > SUN_OFF:
+		return want   # солнце ровно сбоку от камеры: подправить нечем, это ненадолго
+	return (want * Basis(w.normalized(), w.length())).orthonormalized() if w.length() > 1e-9 else want
+
+# Размер клетки теней зависит от угла обзора, а на бегу он меняется — сетка перестраивалась бы каждый кадр. Здесь части тени
+# (ближняя, дальняя) подгоняются так, чтобы клетка не менялась и чтобы в дальней помещалось целое число ближних.
+# Возвращает шаг сетки в метрах, 0 — теней нет
+func _shadow_grid(sn: DirectionalLight3D) -> float:
+	if not sn.shadow_enabled or not is_instance_valid(cam):
+		return 0.0
+	var n := 1 if sn.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL else (2 if sn.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS else 4)
+	var far: float = Gfx.sun_far(sn)
+	var size := get_viewport().get_visible_rect().size
+	var wide := sqrt(1.0 + pow(size.x / maxf(1.0, size.y), 2.0))
+	var k0 := tan(deg_to_rad(CFG.tp_fov if tp_on and CFG.tp_fov > 0.0 else float(sv.get("fov", 78.0))) * 0.5) * wide   # обычный обзор
+	var k := tan(deg_to_rad(cam.fov) * 0.5) * wide
+	var full := _slice_r(cam.near + (far - cam.near) * float([0.0, 0.0, 0.1, 0.1, 0.5][n]), far, k0)
+	var from := cam.near
+	for i in n - 1:
+		var to: float = cam.near + (far - cam.near) * float([0.1, 0.2, 0.5][i])
+		var near_r := full / maxf(1.0, roundf(full / _slice_r(from, to, k0)))
+		from = _slice_end(from, near_r, k)
+		_shade_cut[i] = from
+	var end := minf(far, _slice_end(from, full, k))
+	if absf(sn.directional_shadow_max_distance - end) > 0.0001:
+		sn.directional_shadow_max_distance = end
+	for i in n - 1:
+		var part: float = (_shade_cut[i] - cam.near) / (end - cam.near)
+		var key: StringName = [&"directional_shadow_split_1", &"directional_shadow_split_2", &"directional_shadow_split_3"][i]
+		if absf(float(sn.get(key)) - part) > 0.000001:
+			sn.set(key, part)
+	var px := float(Gfx.sun_size) / (2.0 if n == 4 else 1.0)
+	return _slice_r(from, end, k) * px / (px - 2.0) * 4.0 / px
+
+var _shade_cut: Array[float] = [0.0, 0.0, 0.0]
+
+# шар вокруг куска обзора от a до b метров: по нему движок выбирает размер части тени (k — тангенс до угла экрана)
+func _slice_r(a: float, b: float, k: float) -> float:
+	return sqrt((b - a) * (b - a) * 0.25 + k * k * b * b)
+
+# и обратно: где кончается кусок с таким шаром
+func _slice_end(a: float, r: float, k: float) -> float:
+	var q := 0.25 + k * k
+	return (0.5 * a + sqrt(maxf(0.0, 0.25 * a * a - 4.0 * q * (0.25 * a * a - r * r)))) / (2.0 * q)
 
 # own — поставил герой: можно забрать
 func _light_node(kind: String, p: Vector3, smokes := true, own := false) -> void:
@@ -2821,10 +2890,14 @@ func _land_advice(lv0: int, lv1: int) -> String:
 # Открывается само у нового героя (game_config «Создание героя» → char_create). Внешность хранится у героя
 # изменениями поверх config/hero_look.tres: поменяла файл — у всех героев меняется то, что они не трогали.
 
+const LOOK_FILE := "res://config/hero_look.tres"
+var _look_base: HeroLookDef   # держим: пока он в памяти, пульт и жители видят тот же самый объект
 func _hero_look() -> HeroLookDef:
 	var base: HeroLookDef = CFG.hero_look
-	if base == null and ResourceLoader.exists("res://config/hero_look.tres"):
-		base = load("res://config/hero_look.tres") as HeroLookDef
+	if base == null and ResourceLoader.exists(LOOK_FILE):
+		if _look_base == null:
+			_look_base = load(LOOK_FILE) as HeroLookDef
+		base = _look_base
 	if base == null or hero_look_d.is_empty():
 		return base
 	var d := base.duplicate() as HeroLookDef
@@ -2904,6 +2977,25 @@ func _close_create(d: Dictionary, nm: String) -> void:
 	_set_scr("play")
 	_orbit_reset()
 	_hero_save()
+
+# в пульте (P → «Мир» → «Герой») выбрали другую фигуру или правят её пропорции: герой и все люди рядом переодеваются сразу.
+# Своё значение, выбранное при создании героя, при этом уступает пульту
+func _figure_show() -> void:
+	hero_look_d.erase("figure")
+	_hero_relook()
+	var base := CFG.hero_look if CFG.hero_look != null else _look_base
+	if base == null:
+		return
+	for h: Dictionary in people:
+		if h["look"] != null and not (h["look"] as Resource).resource_path.begins_with("res://"):
+			(h["look"] as HeroLookDef).figure = base.figure
+	for m: Node in get_tree().get_nodes_in_group(CharInk.PEOPLE):
+		var lk := m.get_meta("look", null) as HeroLookDef if m.has_meta("look") else null
+		if lk == null or tp_root != null and is_instance_valid(tp_root) and tp_root.is_ancestor_of(m) or not is_ancestor_of(m):
+			continue
+		if not lk.resource_path.begins_with("res://"):   # своя внешность из файла — как задана
+			lk.figure = base.figure
+		HeroVox.apply(m, lk, _vs_material(true))
 
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
@@ -3763,6 +3855,7 @@ func _hero_hot_cfg() -> void:
 				if p.usage & PROPERTY_USAGE_STORAGE and p.name != "script" and p.name != "resource_path":
 					base.set(p.name, nl.get(p.name))
 		redo = true
+		_figure_show()
 	if mg != int(_hh_mt["g"]):
 		var nc := ResourceLoader.load(gp, "", ResourceLoader.CACHE_MODE_IGNORE) as GameConfig
 		if nc != null:
