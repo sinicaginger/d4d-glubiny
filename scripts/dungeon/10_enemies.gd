@@ -561,6 +561,8 @@ func _mob3d_update(delta: float) -> void:
 		var dir := (pp - p) if face_hero or spd <= 0.3 else v
 		if e.has("watch") and not bool(e["aggro"]):   # наблюдатель смотрит туда же, куда его луч
 			dir = Vector3(sin(float((e["watch"] as Dictionary)["yaw"])), 0, cos(float((e["watch"] as Dictionary)["yaw"])))
+		if e.has("hop") and spd <= 0.3 and not bool(e.get("aggro", false)):
+			dir = Vector3.ZERO   # присел между прыжками: смотрит туда же
 		dir.y = 0.0
 		if dir.length() > 0.05:
 			var yaw := atan2(dir.x, dir.z)
@@ -583,7 +585,7 @@ func _mob3d_update(delta: float) -> void:
 		if bool(e.get("m3d_lod", false)):
 			pass   # кусок целиком: только поворот и масштаб (ниже)
 		else:
-			MobModel.animate(m, float(e["m3d_ph"]), spd, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
+			MobModel.animate(m, float(e["m3d_ph"]), spd if not e.has("hop") else 0.0, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
 			if e.has("sunk"):   # врыт в землю (EnemyHandle.sink)
 				m.position.y -= float(e["sunk"])
 		var spr: Sprite3D = e["spr"]
@@ -626,6 +628,8 @@ func _alert(e: Dictionary) -> void:
 	var en: Node3D = e["node"]
 	Audio.play_of("enemy_alert", String(e["kind"]), en.global_position)
 	_popup(en.global_position + Vector3(0, float(e["h"]) + 0.3, 0), "!", Color(1.0, 0.4, 0.2))
+	if e.has("stroll"):
+		return   # дневной слизень (12z2_day_slimes.gd) сам по себе, стаю рядом не поднимает
 	for o: Dictionary in enemies:
 		if not bool(o["aggro"]) and not o.has("calm"):
 			var on: Node3D = o["node"]
@@ -1130,7 +1134,7 @@ func _e_climb(e: Dictionary) -> float:
 
 # сдвиг врага с учётом стен, высот и лестниц
 func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
-	if e.has("night"):
+	if e.has("night") or e.has("stroll"):
 		mv = _night_step(e, pos, mv)   # ночные твари не входят в круг огня и в деревни
 	if bool(e.get("under", false)):
 		# под землёй камни и уступы не мешают, мешает только вода
@@ -1391,7 +1395,9 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("nt_go")):
+		if e.has("hop"):
+			_hop_tick(e, delta, dist)
+		if float(e.get("hop_y", 0.0)) <= 0.0 and (dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("stroll") and not e.has("nt_go"))):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)
@@ -1498,7 +1504,7 @@ func _update_enemies(delta: float) -> void:
 			var wd := wt - pos
 			wd.y = 0.0
 			if wd.length() > 0.3:
-				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * float(e.get("pace", 0.35 if lead == null else 0.5)) * delta)
+				pos = _emove(e, pos, wd.normalized() * float(e["speed"]) * float(e.get("pace", 0.35 if lead == null else 0.5)) * float(e.get("hop_v", 1.0)) * delta)
 			en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		else:
 			var leash := float(e.get("leash", CFG.aggro_leash))
@@ -1538,7 +1544,11 @@ func _update_enemies(delta: float) -> void:
 			pos = _emove(e, pos, dp.normalized() * (rad + 0.35 - dp.length()))
 		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		_ground_enemy(e, en, en.global_position, delta)
-		if kind == "slime":
+		if e.has("hop"):
+			var hs := float(e["hop_s"])   # вытянут в полёте, сплющен на земле
+			spr.scale = Vector3(1.0 - hs * 0.5, 1.0 + hs, 1.0 - hs * 0.5) * (spr.scale.y if String(e["state"]) == "windup" else 1.0)
+			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
+		elif kind == "slime":
 			var sq := absf(sin(_ts * 4.0 + float(e["ph"])))
 			spr.scale = Vector3(1.0 + (1.0 - sq) * 0.15, 0.85 + sq * 0.15, 1.0)
 			spr.position.y = float(e["spr_y"]) + float(e.get("lift", 0.0))
@@ -1671,6 +1681,53 @@ func _pack_apart(e: Dictionary) -> void:
 			e["wander"] = e["home"]
 			return
 
+# ПРЫЖКАМИ (EnemyDef → hop): сдвигается только в воздухе, на земле сидит. hop_v — во сколько раз быстрее обычного сейчас (средняя
+# скорость прежняя), hop_y — высота над землёй, hop_s — вытянут (+) или сплющен (−)
+const HOP_DIP := 0.14   # столько секунд приседает перед прыжком
+
+func _hop_tick(e: Dictionary, delta: float, dist: float) -> void:
+	if e.has("nt"):   # ночная тварь на его месте не прыгает: у неё свой ход
+		e["hop_v"] = 1.0
+		e["hop_y"] = 0.0
+		e["hop_s"] = 0.0
+		return
+	var tm: Vector2 = e["hop_t"]
+	var t := float(e.get("hop_ph", -float(e["ph"]) / 6.0 * tm.y))   # меньше нуля — сидит, дальше летит
+	if t < 0.0:
+		var free := float(e["stun"]) <= 0.0 and not bool(e.get("dormant", false))
+		if free and (e["vel"] as Vector3).length_squared() > 9.0:
+			t = 0.0       # рывок к герою или отброс удара — тоже прыжок
+		elif free and String(e["state"]) != "windup" and _hop_wants(e, dist):
+			t = maxf(t, -HOP_DIP) if bool(e.get("hop_sit", false)) else t
+			e["hop_sit"] = false
+		elif t + delta >= -HOP_DIP:
+			e["hop_sit"] = true   # некуда или замахивается: сидит дальше
+			t = -HOP_DIP - delta
+	t += delta
+	if t >= tm.x:   # приземлился
+		t = -maxf(tm.y * randf_range(0.8, 1.2), HOP_DIP)
+		e["hop_land"] = 1.0
+	e["hop_ph"] = t
+	var land := maxf(0.0, float(e.get("hop_land", 0.0)) - delta / 0.18)   # шлёпнулся
+	e["hop_land"] = land
+	if t < 0.0:
+		e["hop_v"] = 0.0
+		e["hop_y"] = 0.0
+		var dip := 0.0 if bool(e.get("hop_sit", false)) else clampf(1.0 + t / HOP_DIP, 0.0, 1.0)   # присел перед прыжком
+		e["hop_s"] = -0.26 * land - 0.18 * dip + sin(_ts * 2.4 + float(e["ph"])) * 0.03
+		return
+	var k := t / tm.x
+	e["hop_v"] = (tm.x + tm.y) / tm.x
+	e["hop_y"] = float(e["hop"]) * 4.0 * k * (1.0 - k)
+	e["hop_s"] = 0.2 * absf(1.0 - 2.0 * k)
+
+func _hop_wants(e: Dictionary, dist: float) -> bool:
+	if bool(e["aggro"]) or dist > 45.0:
+		return dist <= 45.0
+	var w: Vector3 = e["wander"]
+	var p := (e["node"] as Node3D).global_position
+	return Vector2(w.x - p.x, w.z - p.z).length() > 0.3
+
 # высота врага: шагает по уступам, падает с обрывов (больно), летуны парят
 func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> void:
 	var c := _cell_of(pos)
@@ -1711,7 +1768,7 @@ func _ground_enemy(e: Dictionary, en: Node3D, pos: Vector3, delta: float) -> voi
 	var y: float = e["y"]
 	if kind == "bat" or kind == "ghost" or kind == "wraith" or kind == "fire_el" or (kind == "boss" and String(e.get("bk", "")) == "sorrow"):
 		y += sin(_t * (5.0 if kind == "bat" else 2.0) + float(e["ph"])) * 0.3
-	en.global_position = Vector3(pos.x, gy + y, pos.z)
+	en.global_position = Vector3(pos.x, gy + y + float(e.get("hop_y", 0.0)), pos.z)
 	_enemy_visual_fix(e, en, pos, gy)
 	var shn: Node3D = e.get("shadow")
 	if shn != null and is_instance_valid(shn):
@@ -1773,7 +1830,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 	var kind: String = e["kind"]
 	var ai: String = e["ai"]
 	var st: String = e["state"]
-	var spd: float = e["speed"]
+	var spd: float = float(e["speed"]) * float(e.get("hop_v", 1.0))
 	var reach: float = e["reach"]
 	var pp := player.global_position
 	var pfeet := pp.y - 0.9
@@ -1862,7 +1919,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float, see: bool, dy: float) -> void:
 	var kind: String = e["kind"]
 	var ai: String = e["ai"]
-	var spd: float = e["speed"]
+	var spd: float = float(e["speed"]) * float(e.get("hop_v", 1.0))
 	var reach: float = e["reach"]
 	var pp := player.global_position
 	var has_token := bool(e.get("token", false))
