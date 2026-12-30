@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ледяное кольцо"
+about = "Лёд вокруг врага, замедляет"
+mobs = Array[String](["icebell"])
+hosts = Array[String](["frosthorn", "icewarden", "winterking"])
+shape = 0
+size = 3.6
+range_m = Vector2(0.0, 6.0)
+warn = 1.1
+damage = 1.1
+effect = 3
+push = 5.0
+color = Color(0.55, 0.9, 1.0, 1)
+look = 6
+cooldown = 10.0

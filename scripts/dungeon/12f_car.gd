@@ -896,7 +896,7 @@ func _car_hot(delta: float) -> void:
 		return
 	if not OS.has_feature("editor") or not FileAccess.file_exists(file):
 		return
-	var md := FileAccess.get_md5(file)
+	var md := FileWatch.md5(file)
 	if _car_md == "":
 		_car_md = md
 	elif md != _car_md:

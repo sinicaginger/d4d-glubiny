@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "copper"
+title = "Медная руда"
+description = "Тяжёлая, рыжая, пахнет дождём."
+icon_name = "gem"
+tint = Color(0.95, 0.5, 0.25, 1)
+value = 4
+quests = false
+where_text = "медные жилы в полях, нужна кирка"

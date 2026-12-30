@@ -433,9 +433,9 @@ func _side_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [SIDE_FILE] + Game._list_res(SIDE_VEND.trim_suffix("/")):
+	for f: String in [SIDE_FILE] + FileWatch.res(SIDE_VEND.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_md5(f)
+			md[f] = FileWatch.md5(f)
 	if not _side_md.is_empty() and md != _side_md:
 		for f: String in md:
 			if md[f] != _side_md.get(f, ""):

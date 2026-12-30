@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Оружие из железа"
+description = "Тяжёлое, холодное, надёжное."
+where = 1
+basic = true
+need_1 = "ore"
+count_1 = 6
+need_2 = "wood"
+gives = 7
+rarity = 2
+plain = true
+metal_word = "Железный"
+metal = Color(0.78, 0.82, 0.9, 1)

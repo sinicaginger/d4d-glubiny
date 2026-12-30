@@ -44,9 +44,9 @@ static func has_model(nm: String) -> bool:
 
 static func _scan() -> Dictionary:
 	var out := {}
-	for f: String in DirAccess.get_files_at(DIR):
+	for f: String in FileWatch.files(DIR):
 		if f.get_extension() == "vox" and not f.begins_with("_"):
-			out[f.get_basename()] = FileAccess.get_modified_time(DIR + f)
+			out[f.get_basename()] = FileWatch.time(DIR + f)
 	return out
 
 ## иконка по первому имени из names, для которого есть модель; нет ни одного — кубики из картинки pic.

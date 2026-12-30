@@ -22,6 +22,9 @@ const LIST := [
 	["· Пеньки", "res://config/enemies/stump.tres", "enabled", "Ходячие пеньки на Полях грёз и в Лугах. С них падают поленья для факелов и костра"],
 	["· Угольки", "res://config/enemies/ember.tres", "enabled", "Прыгучие угольки на Полях грёз и в Лугах. С них падает горячий уголь"],
 	["· Угольные шахты", "res://config/coal_mine.tres", "enabled", "Старые входы в холме с вагонеткой и углём. Угольков там большая компания, остальные бродят по полям"],
+	["Дневные слизни", "res://config/day_slimes.tres", "enabled", "Днём в биомах, где живут слизни, они по одному, по двое не спеша припрыгивают с обеих сторон. У деревни, приюта, дома, палатки и костра спокойно"],
+	["Приёмы врагов", "res://config/fight.tres", "moves_on", "У каждого вида свой особый удар, у хозяев по два-три. На земле видно, куда он придётся. Числа — «Герой» → «Бой»"],
+	["·", "res://config/moves/", "enabled", ""],
 	["Лагеря врагов", W, "on_camps", "Палатки, костёр, охрана и сундук"],
 	["Поляны с монстрами", "res://config/glades.tres", "enabled", "Просторные поляны, где живёт одна компания врагов"],
 	["·", "res://config/glades/", "enabled", ""],
@@ -99,6 +102,7 @@ const LIST := [
 	["· Друг открывает путь", "res://config/creatures.tres", "paths", "Каплюш перевозит через воду, Громушек поднимает на скалы. Сам вид тоже должен быть включён выше"],
 	["· Стихии", "res://config/creatures.tres", "elements", "Огонь силён в снегах и против льда, молния бьёт тех, кто в воде"],
 	["Приручать врагов", "res://config/creatures.tres", "tame", "Ослабевшего врага можно угостить и взять с собой"],
+	["HP у друзей", "res://config/creatures.tres", "hp_on", "Враги могут ранить друга. Кончилось HP — он устаёт и не помогает, пока не отдохнёт"],
 	["Гороступ", "res://config/snow_giant.tres", "enabled", "Мирный великан с ёлками на спине, бродит по снегам"],
 	["Ездовая птица у деревни", W, "mount", "На неё можно сесть"],
 	["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled", "Луга с гнёздами, где пасутся топотуны"],
@@ -107,6 +111,7 @@ const LIST := [
 	["Другие деревни", W, "far_villages", "Деревни, кроме родной. Какие — в файлах земель"],
 	["Жители", W, "village_npcs", "Люди в деревнях: разговоры, просьбы, торговля"],
 	["Торговец и доска без жителей", W, "square_old", "Пока жителей нет, на площади всё равно стоят торговец и доска заданий"],
+	["Квесты", W, "quests_on", "Доска заданий, вкладка «Квесты» в меню и список справа. Жители и История показывают их и без этой галочки"],
 	["Жилые дома", W, "on_houses", "В деревнях, можно зайти"],
 	["Таверна", W, "on_inn", "В родной деревне. Без неё хозяин стоит на площади"],
 	["Колодец", W, "on_well", "Посреди площади"],
@@ -159,6 +164,9 @@ const LIST := [
 	["После смерти ни с чем", "res://config/death.tres", "enabled", "Пропадает всё, что было с собой: рюкзак, нижний ряд, надетое, золото. Друзья, уровень, дом и сундук в нём остаются. Выключено — теряешь только рюкзак и часть золота"],
 	["Усталость, холод и жара", W, "needs_enabled", "Герой устаёт, мёрзнет и перегревается"],
 	["Палатка", "res://config/camp.tres", "tent_on", "Ставится где угодно, в ней спят до утра"],
+	["Добыча киркой", "res://config/mining.tres", "enabled", "В мире редко стоят жилы руды, их разбивают киркой. Кирка получше берёт породу покрепче. Землю кирка не роет"],
+	["·", "res://config/veins/", "enabled", ""],
+	["· Заваленные пещерки", "res://config/mining.tres", "grots", "Скалы с заваленным входом, внутри сундук. Нужна кирка по цвету породы"],
 	["Рубка деревьев", "res://config/axe.tres", "enabled", "Топором можно свалить дерево и расчистить место. Полено с него падает редко, дерево добывают с пеньков"],
 	["Свой дом", "res://config/home.tres", "enabled", "Вкладка «Дом» в крафте: свой дом и мебель из полен. Выключено — дома не видно, но мир их помнит"],
 	["· Дом из частей", "res://config/home.tres", "by_parts", "Включено — складываешь сам: пол, стены, окна, двери, крыша. Выключено — готовый домик и комнаты. Построенное остаётся"],
@@ -173,9 +181,10 @@ const LIST := [
 	["Погода меняется", W, "weather_on", "Дождь, гроза, туман. Выключено — всегда ясно"],
 ]
 const TELL := {
+	"veins/01_med": "Рыжие самородки в сером камне, берёт простая кирка", "veins/02_zhelezo": "Белый металл в рыжем камне, нужна медная кирка", "veins/03_zvezda": "Светится в синем камне у логов, нужна железная кирка", "veins/04_ugol": "Чёрный камень у угольных шахт",
 	"finds/01_ogonek": "Огонёк, который манит за собой", "finds/02_kamni": "Круг камней, который гудит", "finds/03_valun": "Огромный валун, который оживает",
 	"finds/04_strannik": "Костёр, у которого кто-то греется", "finds/05_zvezda": "Ночью падает рядом, до рассвета виден столб света", "finds/06_obzor": "Куча камней на высоте: открывает карту вокруг",
-	"finds/07_istochnik": "Тёплая вода возвращает здоровье и силы", "finds/08_pesnya": "Загадка: повтори песню на камнях", "finds/09_bliznecy": "Загадка: верни камень в узор",
+	"finds/07_istochnik": "Тёплая вода возвращает HP и силы", "finds/08_pesnya": "Загадка: повтори песню на камнях", "finds/09_bliznecy": "Загадка: верни камень в узор",
 	"finds/10_zveri": "Загадка: поверни всех мордой к середине", "finds/11_golova": "Загадывает загадки словами",
 	"way_events/01_meshochnik": "Мешок на ножках, полный монет, убегает", "way_events/02_putnik": "На путника напали враги", "way_events/03_svetlyachki": "Рой огоньков в темноте",
 	"way_events/04_zvezdopad": "Ночью падают звёзды, осколки можно подобрать", "way_events/05_kit": "Над головой проплывает кит", "way_events/06_torgovec": "Отдыхает у дороги и торгует редким",
@@ -241,9 +250,9 @@ static func turn_on(w: Control, path: String, nm: String) -> void:
 
 ## строки списка, где есть это слово: номера в items()
 # у чего есть «сколько»: ползунок на другой вкладке → как назвать переход к нему
-const MANY := {"res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
+const MANY := {"res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
 	"res://config/world.tres|mob_density": "Сколько стай", "res://config/world.tres|finds_density": "Сколько находок"}
-const MANY_AT := {"res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
+const MANY_AT := {"res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
 	"res://config/castles.tres|enabled": "res://config/castles.tres|many", "res://config/world.tres|on_packs": "res://config/world.tres|mob_density", "res://config/world.tres|on_finds": "res://config/world.tres|finds_density"}
 
 static func search(w: Control, what: String) -> Array:

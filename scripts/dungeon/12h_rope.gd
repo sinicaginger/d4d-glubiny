@@ -881,7 +881,7 @@ func _rope_hot(delta: float) -> void:
 	_rope_hot_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(ROPE_FILE):
 		return
-	var md := FileAccess.get_md5(ROPE_FILE)
+	var md := FileWatch.md5(ROPE_FILE)
 	if _rope_md != "" and md != _rope_md:
 		var nd := Game.reread(ROPE_FILE) as RopeDef
 		if nd != null:

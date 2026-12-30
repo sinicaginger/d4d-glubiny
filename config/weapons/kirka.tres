@@ -11,3 +11,6 @@ tint = Color(0.6, 0.6, 0.62, 1)
 cooldown = 0.9
 reach = 2.4
 dig = 2.4
+style = 4
+mine = 1
+metal = Color(0.5, 0.48, 0.47, 1)

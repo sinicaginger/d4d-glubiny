@@ -377,7 +377,7 @@ func _explore_tick(delta: float) -> void:
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
 func _world_shrine(it: Dictionary) -> void:
-	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 к здоровью"],
+	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 HP"],
 		["crit", 0.06, "Благословение удачи: +6% крита"], ["spd", 0.07, "Благословение ветра: +7% скорости"],
 		["armor", 1.5, "Благословение камня: +1.5 брони"]]
 	var o: Array = opts[randi() % opts.size()]
@@ -1273,23 +1273,27 @@ func _quest_progress(q: Dictionary) -> void:
 
 func _quest_on_kill(kind: String) -> void:
 	_story_event(1, kind)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "hunt" and String(q.get("mob", "")) == kind and not bool(q.get("done", false)):
 			q["have"] = int(q["have"]) + 1
 			_quest_progress(q)
 
 func _quest_on_floor() -> void:
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "delve" and String(q.get("loc", "")) == String(loc.get("id", "")):
 			q["have"] = maxi(int(q["have"]), run_floor)
 			_quest_progress(q)
 
 func _quest_on_clear(id: String) -> void:
 	_story_event(6, id)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q.get("loc", "")) == id and String(q["kind"]) != "hunt":
 			q["have"] = int(q.get("need", 1))
 			_quest_progress(q)
+
+# есть ли в игре задания вообще: от этого вкладка «Квесты», клавиша J и список справа
+func _quests_on() -> bool:
+	return world_on and (_wdef().quests_on or _wdef().village_npcs or _story() != null and _story().enabled)
 
 func _quest_hud() -> void:
 	for q: Dictionary in quests:   # «принести» готово, когда в сумке хватает
@@ -1308,7 +1312,7 @@ func _quest_hud() -> void:
 	var by := {}
 	var order: Array[String] = []
 	var twin := _story_twin()
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if q == twin:
 			continue   # уже стоит в истории одной строкой
 		var nm := _quest_name0(q)
@@ -1760,7 +1764,7 @@ func _refresh_tavern(tab := "") -> void:
 			rows.append(sr)
 			_tavern_actions.append(["smith", {}])
 			call("_forge_rows", rows)
-	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
+	var info := "Уровень %d · золото %d · HP %d/%d · взято заданий %d из %d" % [
 		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	if tab != "board":
 		# путь между спасёнными деревнями (и домой)
@@ -1768,7 +1772,7 @@ func _refresh_tavern(tab := "") -> void:
 			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
-	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
+	var rest := "" if tab == "board" else ("Отдохнуть: HP и MP полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
 	var kp := host if not host.is_empty() else _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
@@ -1872,7 +1876,7 @@ func _tavern_rest() -> void:
 	timed.clear()
 	_needs_full()
 	_recalc()
-	_log("Отдых: здоровье, мана, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
+	_log("Отдых: HP, MP, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
 	_hero_save()
 	if tavern_ui != null and tavern_ui.visible:
 		_refresh_tavern()
@@ -3839,7 +3843,7 @@ func _hero_anim_tick(delta: float) -> void:
 	_ase_check -= delta
 	if _ase_check <= 0.0 and CFG.hero_sprites_pixel_art and CFG.hero_sprites_aseprite != "":
 		_ase_check = 1.0
-		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
+		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileWatch.time(CFG.hero_sprites_aseprite) != _ase_mtime:
 			_hero_relook()
 			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
 
@@ -3849,8 +3853,8 @@ var _hh_t := 0.0
 func _hero_hot_cfg() -> void:
 	var lp := "res://config/hero_look.tres"
 	var gp := "res://config/game_config.tres"
-	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
-	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	var ml := FileWatch.time(lp) if FileAccess.file_exists(lp) else 0
+	var mg := FileWatch.time(gp) if FileAccess.file_exists(gp) else 0
 	var mo := HeroParts.stamp(_hero_look())   # свои части: файл .vox пересохранили — сразу в игре
 	if _hh_mt.is_empty():
 		_hh_mt = {"l": ml, "g": mg, "o": mo}
@@ -3885,4 +3889,3 @@ func _hero_hot_cfg() -> void:
 		_ase_cache = {}
 		_hero_relook()
 		_log("Герой обновлён из настроек", Color(0.8, 0.9, 1.0))
-

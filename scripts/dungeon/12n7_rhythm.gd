@@ -79,7 +79,7 @@ func _car_frame(delta: float) -> void:
 func _rhy_hot() -> void:
 	if not surface or not OS.has_feature("editor") or not FileAccess.file_exists(RHY_FILE):
 		return
-	var md := FileAccess.get_md5(RHY_FILE)
+	var md := FileWatch.md5(RHY_FILE)
 	if _rhy_md != "" and md != _rhy_md:
 		Game.reread(RHY_FILE)
 		_rhy_d = null

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Тёмная печать"
+about = "Под ногами вспыхивает тёмная печать, дважды"
+mobs = Array[String](["cultist"])
+hosts = Array[String](["wraith", "necro"])
+spare = 8
+shape = 1
+size = 1.9
+count = 2
+gap = 0.7
+range_m = Vector2(1.5, 15.0)
+warn = 1.1
+damage = 1.2
+push = 3.0
+color = Color(0.75, 0.35, 1.0, 1)
+look = 7
+cooldown = 10.0

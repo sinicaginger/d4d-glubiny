@@ -554,12 +554,12 @@ func _bird_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [BIRD_FILE] + Game._list_res(BIRD_DIR.trim_suffix("/")):
+	for f: String in [BIRD_FILE] + FileWatch.res(BIRD_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_md5(f)
+			md[f] = FileWatch.md5(f)
 			if f != BIRD_FILE and load(f) is RideBirdDef and FileAccess.file_exists((load(f) as RideBirdDef).own_vox):
 				var v := (load(f) as RideBirdDef).own_vox
-				md[v] = FileAccess.get_modified_time(v)
+				md[v] = FileWatch.time(v)
 	if not _bird_md.is_empty() and md != _bird_md:
 		for f: String in md:
 			if f.ends_with(".tres") and md[f] != _bird_md.get(f, ""):

@@ -411,9 +411,9 @@ func _car_frame(delta: float) -> void:
 	if _dread_md_t < 1.0:
 		return
 	_dread_md_t = 0.0
-	var md := FileAccess.get_md5(DREAD_FILE)
-	for pth: String in Game._list_res(DREAD_LOOKS.trim_suffix("/")):
-		md += FileAccess.get_md5(pth)
+	var md := FileWatch.md5(DREAD_FILE)
+	for pth: String in FileWatch.res(DREAD_LOOKS.trim_suffix("/")):
+		md += FileWatch.md5(pth)
 	if _dread_md != "" and md != _dread_md:
 		Game.reread(DREAD_FILE)
 		for pth: String in Game._list_res(DREAD_LOOKS.trim_suffix("/")):

@@ -187,7 +187,7 @@ def _():
     a = ["....WW.", "..BBBWW", "bBBBBBW", "bbBBBBW", "bbBBBBW", "bbBBBBW", "bBBBBBW", "..BBBWW", "....WW."]
     m.art(a, AXE, 2, 11).art([r[::-1] for r in a], AXE, -7, 11)
     return m.box(0, 0, 22, 1, 1, 24, "W").box(-1, -1, 15, 2, 2, 16, "G").box(0, -1, 0, 1, 2, 1, "G")
-@item("kirka")
+@item("kirka", "kirka_med", "kirka_zhelezo")
 def _():
     m = haft(M(), 0, 18)
     for x in range(-8, 10):
@@ -1103,6 +1103,16 @@ def _():
     for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
         m.ell(x, y, z, 1.4, 1.4, 1.3, "#d08a58").put(x, y, z + 1, "#f2b98c")
     return m
+def _ore(rock, dark, spot, shine):
+    m = M().ell(0, 0, 0, 6.6, 5.4, 4.8, lambda x, y, z: (rock if z > 1.5 else dark) if (round(x) * 3 + round(y) * 5 + round(z) * 7) % 5 else dark)
+    m.ell(4, -2, 3, 3.4, 3, 3, rock)
+    for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
+        m.ell(x, y, z, 1.7, 1.7, 1.6, spot).put(x, y, z + 1, shine)
+    return m
+@item("copper")
+def _(): return _ore("#8b8683", "#6f6a69", "#e8793a", "#ffc08a")
+@item("star")
+def _(): return _ore("#4a4d7c", "#373a62", "#7fd8ff", "#eafaff")
 @item("wood")
 def _():
     m = M()

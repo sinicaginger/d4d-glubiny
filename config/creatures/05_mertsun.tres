@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "mertsun"
 title = "Мерцун"
 about = "Просыпается, когда гаснет закат. Летит туда, где темнее всего, чтобы там стало светлее."

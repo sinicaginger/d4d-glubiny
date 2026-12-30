@@ -260,7 +260,7 @@ func _wheel_about(it: Dictionary) -> String:
 		"hook": return "Зажми левую кнопку, прицелься в камень, отпусти"
 		"rope": return "У обрыва или скалы, левая кнопка"
 		"glow", "bomb": return "Левая кнопка бросает"
-		"heal": return "Выпить: здоровье +%d%%" % roundi(CFG.heal_potion * 100.0)
+		"heal": return "Выпить: HP +%d%%" % roundi(CFG.heal_potion * 100.0)
 		"potion": return "Выпить"
 		"food":
 			var r := _recipe(String(it.get("id", "")))
@@ -302,7 +302,7 @@ func _wheel_hot(delta: float) -> void:
 	_wheel_hot_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(WHEEL_FILE):
 		return
-	var md := FileAccess.get_md5(WHEEL_FILE)
+	var md := FileWatch.md5(WHEEL_FILE)
 	if _wheel_md != "" and md != _wheel_md:
 		var nd := Game.reread(WHEEL_FILE) as WheelDef
 		if nd != null:

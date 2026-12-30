@@ -502,7 +502,7 @@ func _sand_look() -> void:
 func _sand_hot() -> void:
 	if not surface or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(SAND_FILE):
 		return
-	var md := FileAccess.get_md5(SAND_FILE)
+	var md := FileWatch.md5(SAND_FILE)
 	if _sand_md == md:
 		return
 	Game.reread(SAND_FILE)

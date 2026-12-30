@@ -53,7 +53,7 @@ func mips(t: Texture2D, none: Color) -> Texture2D:
 ## перерисован ли какой-то из PNG, которые сейчас в деле
 func painted() -> bool:
 	for path: String in _img:
-		if int(_img[path][0]) > 0 and FileAccess.file_exists(path) and int(FileAccess.get_modified_time(path)) != int(_img[path][0]):
+		if int(_img[path][0]) > 0 and FileAccess.file_exists(path) and int(FileWatch.time(path)) != int(_img[path][0]):
 			return true
 	return false
 

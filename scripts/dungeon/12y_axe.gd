@@ -173,7 +173,7 @@ func _axe_hit(c: Vector2i, power: float) -> void:
 	var l: Dictionary = _axe_live[c]
 	l["left"] = float(l["left"]) - power
 	l["t"] = AXE_FORGET
-	stamina = minf(MAX_STAMINA, stamina + float(_weapon().get("stam", 0.0)) * CFG.hero_attack_stamina * (1.0 - _axed().tired))
+	stamina = minf(MAX_STAMINA, stamina + float(_weapon().get("stam", 0.0)) * CFG.hero_attack_stamina * _tire_k() * (1.0 - _axed().tired))
 	var nd: Node3D = l["node"]
 	var away := nd.position - player.global_position
 	away.y = 0.0
@@ -270,7 +270,7 @@ func _car_frame(delta: float) -> void:
 	if _axe_t < 0.9:
 		return
 	_axe_t = 0.0
-	var md := FileAccess.get_md5(AXE_FILE)
+	var md := FileWatch.md5(AXE_FILE)
 	if _axe_md != "" and md != _axe_md:
 		Game.reread(AXE_FILE)
 		_axe_d = null

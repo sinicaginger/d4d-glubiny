@@ -256,7 +256,7 @@ func _layers() -> void:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
 		_aim_pose(aim * aim * (3.0 - 2.0 * aim))
-	if _swing > 0.0 and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
+	if (_swing > 0.0 or strike.charge > 0.0) and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
 		strike.apply()
 
 # едет стоя на доске: ступни по краям доски, руки в стороны. Длина — от середины до ступни, м, направление — нос доски (в осях модели)
@@ -615,7 +615,7 @@ func _pose() -> void:
 				if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
 					var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
 					ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
-		if side == "r" and _swing > 0.0 and strike.active():
+		if side == "r" and (_swing > 0.0 or strike.charge > 0.0) and strike.active():
 			pass   # руку поведёт HeroStrike — после походки и клипов
 		elif side == "r" and _swing > 0.0 and swing_style > 0:
 			_pose_slash(arm, _b["forearm_r"])

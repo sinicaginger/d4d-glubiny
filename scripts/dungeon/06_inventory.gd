@@ -122,8 +122,8 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 func _inv_rows() -> Array:
 	var w := _weapon()
 	var rows: Array = [
-		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
-		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
+		["HP", "%d / %d" % [int(player_hp), int(max_hp)]],
+		["MP", "%d / %d" % [int(mana), int(max_mana)]],
 		["Оружие", _iname(w)],
 		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
 		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
@@ -155,7 +155,7 @@ func _inv_live_tick(delta: float) -> void:
 		return
 	for i in rows.size():
 		var v := ls[i * 2 + 1] as Label
-		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "Здоровье" and player_hp < max_hp * 0.3
+		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "HP" and player_hp < max_hp * 0.3
 		v.text = String(rows[i][1])
 		v.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if low else Color(0.95, 0.95, 0.95))
 
@@ -185,7 +185,7 @@ func _refresh_inv() -> void:
 	eq_gold.text = "золото: %d" % int(sv["gold"])
 	var qb := inv_root.get_node_or_null("eqwin/QuestsBtn") as Button
 	if qb != null:
-		qb.visible = world_on and surface and not shop and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
+		qb.visible = world_on and surface and not shop and bool(call("_quests_on")) and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
 		var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
 		qb.text = "Задания  (J)" + ("  · %d" % quests.size() if quests.size() > 0 else "") + ("  ✔%d" % ready if ready > 0 else "")
 	for s: String in EQ_SLOTS:

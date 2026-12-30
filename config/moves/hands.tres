@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Руки из-под земли"
+about = "Некромант поднимает руки из земли, они хватают"
+mobs = Array[String](["necro"])
+hosts = Array[String](["skeleton"])
+shape = 1
+size = 1.4
+count = 3
+gap = 0.5
+range_m = Vector2(1.5, 15.0)
+warn = 1.0
+damage = 0.9
+effect = 3
+push = 0.0
+color = Color(0.5, 1.0, 0.6, 1)
+look = 5
+cooldown = 10.0

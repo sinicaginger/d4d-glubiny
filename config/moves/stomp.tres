@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Топот"
+about = "Топает вокруг себя, можно перепрыгнуть"
+mobs = Array[String](["mimic", "monster_2"])
+hosts = Array[String]([])
+spare = 1
+shape = 0
+size = 2.3
+range_m = Vector2(0.0, 3.2)
+warn = 1.0
+damage = 1.3
+push = 8.0
+jump_over = true
+color = Color(1.0, 0.6, 0.3, 1)
+cooldown = 9.0

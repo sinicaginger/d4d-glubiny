@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Таран"
+about = "Таран по полосе, можно закрыться щитом"
+mobs = Array[String](["frosthorn"])
+hosts = Array[String](["beetle", "sand_guard"])
+spare = 7
+shape = 2
+size = 8.0
+width = 1.7
+range_m = Vector2(0.0, 9.0)
+warn = 1.1
+damage = 1.4
+push = 12.0
+how = 2
+block = true
+color = Color(1.0, 0.55, 0.35, 1)
+cooldown = 10.0
+rest = 1.5

@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1")
 biomes = Array[ExtResource("2")]([ExtResource("3")])
-enabled = false
 id = "parusenok"
 title = "Парусёнок"
 about = "Ловит ветер спиной и бежит, почти не касаясь песка. Рядом с ним и ноги легче."
