@@ -4,6 +4,7 @@ extends "res://scripts/dungeon/12n_creatures.gd"
 # Хранится в самом герое (переходит с ним между мирами), "friends": {book, team}.
 
 const FR_HELP := ["", "бежать легче", "плыть легче", "лезть легче", "несёт часть груза", "находит растения и тайники", "светит в темноте", "греет в мороз", "освежает в жару", "понемногу лечит"]
+const SPARK := preload("res://scripts/creatures/spark_arc.gd")
 const FR_FIND := ["plant", "chest", "find", "cargo", "parcel"]
 
 var _fr: Array = []             # {id, def, node, rare, cd, foe, fight_t, walked, find_t, find, light, pet_t}
@@ -82,7 +83,8 @@ func _cr_help_text(k: CreatureDef, st: int) -> String:
 			t += " на %d%%" % int(round(100.0 * minf(0.9, k.help_power * q)))
 		out.append(t)
 	if k.fight > 0.0:
-		out.append("в бою бьёт на %d%% твоего удара%s" % [int(round(k.fight * q * 100.0)), ["", ", поджигает", ", морозит", ", травит", ", бьёт молнией"][k.element] + (" и оглушает" if k.stun > 0.0 else "")])
+		var t := "в бою бьёт %sна %d%% твоего удара%s" % ["током издали " if k.zap > 0.0 else "",int(round(k.fight * q * 100.0)), ["", ", поджигает", ", морозит", ", травит", "" if k.zap > 0.0 else ", бьёт молнией"][k.element] + (" и оглушает" if k.stun > 0.0 else "")]
+		out.append(t + (", ток перескакивает ещё на %d" % k.chain if k.zap > 0.0 and k.chain > 0 else ""))
 	return "; ".join(out)
 
 func _cr_purge() -> void:
@@ -167,6 +169,9 @@ func _fr_add(id: String, at: Vector3, yaw := 0.0) -> void:
 	lk.rotation.y = yaw
 	var f := {"id": id, "def": d, "node": lk, "cd": 1.0, "foe": {}, "find_t": 3.0, "find": {}, "pet_t": 0.0, "light": null, "stuck": 0.0, "idle": 0.0, "cry": randf_range(10.0, 25.0)}
 	if d.help == 6:
+		if lk.lamp != null:      # второй лампы не надо: та, что ниже, сильнее
+			lk.lamp.queue_free()
+			lk.lamp = null
 		var l := OmniLight3D.new()
 		l.light_color = d.glow.lerp(Color.WHITE, 0.4)
 		l.position.y = lk.top
@@ -401,7 +406,7 @@ func _fr_always(f: Dictionary, delta: float) -> void:
 	_cr_glow(lk, d, delta)
 	if f["light"] != null:
 		var l: OmniLight3D = f["light"]
-		l.light_energy = (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
+		l.light_energy = (1.0 + 0.8 * lk.flash) * (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
 		l.omni_range = 9.0 + 6.0 * d.help_power * _cr_k(f["id"])
 
 func _fr_live(f: Dictionary, i: int, delta: float) -> void:
@@ -531,24 +536,66 @@ func _fr_fight(f: Dictionary, delta: float) -> bool:
 	var ep := (e["node"] as Node3D).global_position
 	var v := Vector3(ep.x - lk.position.x, 0, ep.z - lk.position.z)
 	var near := 1.1 + float(e.get("rad", 0.4))
+	var zap := d.zap > 0.0
+	if zap:
+		near = d.zap
 	if float(f["cd"]) > 0.0:
 		# кружит рядом и ждёт
-		var side := ep + (-v.normalized() if v.length() > 0.1 else Vector3.RIGHT).rotated(Vector3.UP, 0.5) * 2.8
+		var side := ep + (-v.normalized() if v.length() > 0.1 else Vector3.RIGHT).rotated(Vector3.UP, 0.5) * (d.zap * 0.6 if zap else 2.8)
 		_fr_go(f, side, d.run * 0.6, delta)
 		lk.rotation.y = lerp_angle(lk.rotation.y, atan2(-v.x, -v.z), minf(1.0, delta * 14.0))
 		return true
-	if v.length() > near:
+	if v.length() > near or zap and v.length() > 1.5 and not _los(lk.position + Vector3(0, 0.6, 0), ep + Vector3(0, float(e["h"]) * 0.5, 0)):
 		_fr_go(f, ep, d.run * 1.4, delta)
 		return true
 	f["cd"] = d.fight_every * randf_range(0.85, 1.2)
 	lk.lunge = 1.0
 	var dmg := _fr_power() * d.fight * _cr_k(f["id"])
 	_cr_cry(d, lk.position, -6.0, 1.2)
+	if zap:
+		lk.lunge = 0.0
+		_fr_zap(f, e, dmg)
+		_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
+		return true
 	_hit_enemy(e, dmg, v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
 	if d.element == 4:
 		_burst(ep + Vector3(0, 1.0, 0), ELEM["bolt"], 10, 4.0)
 	_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
 	return true
+
+# разряд: бьёт издали и перескакивает на соседних. Тех, кто героя не заметил, не трогает: лишней драки не затеет
+func _fr_zap(f: Dictionary, e: Dictionary, dmg: float) -> void:
+	var lk: CreatureLook = f["node"]
+	var d: CreatureDef = f["def"]
+	lk.flash = 1.0
+	lk.rotation.y = atan2(-((e["node"] as Node3D).global_position.x - lk.position.x), -((e["node"] as Node3D).global_position.z - lk.position.z))
+	Audio.play("friend_zap", lk.position)
+	var elem: String = ["", "fire", "ice", "poison", "bolt"][d.element]
+	var from := lk.global_position + Vector3(0, lk.top * 0.6, 0)
+	var hit: Array = []
+	var now := e
+	for i in d.chain + 1:
+		hit.append(now)
+		var np := (now["node"] as Node3D).global_position + Vector3(0, float(now["h"]) * 0.5, 0)
+		SPARK.shoot(_fr_root, from, np, d.glow)
+		_burst(np, d.glow, 6, 3.5)
+		var dir := np - from
+		dir.y = 0.0
+		_hit_enemy(now, dmg * pow(0.7, float(i)), dir.normalized() if dir.length() > 0.05 else _look_flat(), 1.2, d.stun, elem)
+		var next := {}
+		var bd := 6.0      # докуда перескакивает, м
+		for o: Dictionary in enemies:
+			if not bool(o["aggro"]) or bool(o.get("under", false)) or bool(o.get("dormant", false)) or float(o["hp"]) <= 0.0 or not is_instance_valid(o["node"]) \
+					or float(o.get("weak_t", 0.0)) > _t or hit.any(func(h: Dictionary) -> bool: return is_same(h, o)):
+				continue
+			var far := (o["node"] as Node3D).global_position.distance_to(np)
+			if far < bd:
+				bd = far
+				next = o
+		if next.is_empty():
+			return
+		from = np
+		now = next
 
 # твой удар: по лучшему оружию в рюкзаке, что бы ни было сейчас в руке
 func _fr_power() -> float:
