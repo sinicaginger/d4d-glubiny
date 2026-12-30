@@ -1,6 +1,6 @@
 class_name WorldPreview
 extends SubViewportContainer
-# Объёмное превью мира для «Мастерской мира» (world_maker.gd). Данные считает world_preview_gen.gd.
+# Объёмное превью мира для страницы «Земля» (world_maker.gd). Данные считает world_preview_gen.gd.
 # Сверху: тянешь — крутится, колесо — ближе и дальше, щелчок по земле — встать туда. С земли: тянешь — оглядываешься, колесо — идёшь.
 
 signal stood(on: bool)      ## встали на землю или вернулись наверх

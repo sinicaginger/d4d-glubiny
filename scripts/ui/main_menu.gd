@@ -238,10 +238,11 @@ func _exit_tree() -> void:
 	if _menu_world != null and Game.world == _menu_world:
 		Game.world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 
-# «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. «Новый мир» — scripts/ui/world_maker.gd с превью, остальные окна — сцены worlds_panel / heroes_panel.
+# «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
+# Каким будет новый мир, решает автор игры в пульте (P → «Мир» → «Записать»), здесь — прежнее окно: название, сид, размер, враги, острова, горы.
 # Герои отдельно от миров: создал мир → выбрал (или создал) героя; любой герой входит в любой мир.
 func _world_buttons() -> void:
-	_new_world = (load("res://scripts/ui/world_maker.gd") as GDScript).new()
+	_new_world = (load("res://scenes/ui/new_world_panel.tscn") as PackedScene).instantiate()
 	_worlds = (load("res://scenes/ui/worlds_panel.tscn") as PackedScene).instantiate()
 	_heroes = (load("res://scenes/ui/heroes_panel.tscn") as PackedScene).instantiate()
 	for p: Control in [_new_world, _worlds, _heroes]:

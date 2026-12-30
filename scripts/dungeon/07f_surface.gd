@@ -3462,7 +3462,7 @@ func _hot_land(nw: WorldDef, was: Dictionary) -> int:
 	var took := false
 	var kept := 0
 	for nm: String in Game.land_fields():
-		if nw.get(nm) == was[nm] or not land.has(nm) and Game.LAND_MORE.has(nm):   # не записано — мир и так берёт из файла
+		if nw.get(nm) == was[nm]:
 			continue
 		if Game.trial() or HOT_LAND.has(nm):
 			land[nm] = nw.get(nm)
@@ -3655,14 +3655,8 @@ func _surf_hot(delta: float, force := false) -> void:
 					fulls[pth] = _hot_sig(load(pth), true)
 			else:
 				look_only = false
-		var had := Game.biomes_marked()
 		for pth: String in _hot_dir_files():
 			Game.reread(pth)
-		var land: Dictionary = ((Game.sv.get("world", {}) as Dictionary).get("opts", {}) as Dictionary).get("land", {})
-		if Game.biomes_marked() != had and land.has("biomes_on"):   # галочки биомов поменяли — они и для этого мира
-			land = land.duplicate()
-			land["biomes_on"] = Game.biomes_marked()
-			Game.set_world_opt("land", land)
 		for pth: String in sigs:
 			if _hot_sig(load(pth)) != String(sigs[pth]):
 				look_only = false
