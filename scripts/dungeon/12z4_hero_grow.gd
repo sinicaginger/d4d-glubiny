@@ -128,7 +128,17 @@ func _grow_find(key: String, at: Vector3, wait := 0.0) -> bool:
 	if body != null:
 		var th := VoxThing.make(body, Vector3.ONE * d.size, false, _vs_material(true))
 		th.name = "Thing"
+		th.set_instance_shader_parameter("glow", 1.1)
+		th.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(th)
+	var h := Sprite3D.new()
+	h.texture = _glow_halo_tex()
+	h.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	h.shaded = false
+	h.modulate = Color(d.color.lerp(Color.WHITE, 0.45), 0.9)
+	h.pixel_size = d.size * 4.5 / 64.0
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(h)
 	var l := OmniLight3D.new()
 	l.light_color = d.color
 	l.light_energy = 2.2
@@ -178,7 +188,6 @@ func _hg_tick(delta: float) -> void:
 
 func _hg_got() -> void:
 	var d := _hgd()
-	var was := _grow_sum()
 	# в _grow_sum эта находка уже есть: вычитаем, чтобы назвать, сколько прибавила именно она
 	var one := (Vector2(d.hp, d.stamina) * (_hg_k(grown.size() - _hg_fly.size()) - _hg_k(maxi(0, grown.size() - _hg_fly.size() - 1)))).round()
 	_recalc()
@@ -189,8 +198,6 @@ func _hg_got() -> void:
 	var words := d.line.replace("{hp}", str(int(one.x))).replace("{st}", str(int(one.y)))
 	_rm_say = []      # «Логово пусто» уже показано
 	_title(d.title + "\n" + words, 3.5)
-	if was.x > 0.0 or was.y > 0.0:
-		_log("%s: %s" % [d.title, words], Color(1.0, 0.92, 0.7))
 
 # ───── ОТКУДА ─────
 

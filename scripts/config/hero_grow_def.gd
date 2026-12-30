@@ -28,6 +28,6 @@ extends Resource
 @export_group("Вид и слова")
 @export var icon := "dream_seed"                             ## модель: models/icons/<имя>.vox
 @export var color := Color(1.0, 0.86, 0.55)                  ## свет вокруг находки
-@export_range(0.2, 2.0, 0.05) var size := 0.7                ## величина, м
+@export_range(0.2, 2.0, 0.05) var size := 0.95               ## величина, м
 @export var title := "Семя грёз"
 @export var line := "+{hp} HP   +{st} ST"                    ## вторая строка надписи
