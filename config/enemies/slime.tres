@@ -1,10 +1,138 @@
 [gd_resource type="Resource" script_class="EnemyDef" format=3 uid="uid://bdk23wsfvxjt3"]
 
-[ext_resource type="Script" uid="uid://dn3d030cd821h" path="res://scripts/config/enemy_def.gd" id="1_5d464"]
-[ext_resource type="Script" uid="uid://bgk0hs8ti4eg5" path="res://scripts/config/mob_part_def.gd" id="1_iaxds"]
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/mob_part_def.gd" id="2"]
+
+[sub_resource type="Resource" id="p0"]
+script = ExtResource("2")
+title = "капля"
+kind = 1
+role = 0
+pos = Vector3(0, 0.37, 0)
+size = Vector3(1, 0.84, 0.96)
+color = 0
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+title = "бока"
+kind = 1
+role = 1
+pos = Vector3(0, 0.27, 0)
+size = Vector3(1.08, 0.6, 1.04)
+color = 0
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+title = "хвостик капли"
+kind = 2
+role = 1
+pos = Vector3(0, 0.76, -0.02)
+to = Vector3(0.02, 0.87, -0.03)
+thick = 0.26
+thick_end = 0.17
+color = 0
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+title = "кончик"
+kind = 2
+role = 1
+pos = Vector3(0.02, 0.87, -0.03)
+to = Vector3(0.07, 0.96, -0.04)
+thick = 0.14
+thick_end = 0.09
+color = 0
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+title = "светлый низ"
+kind = 1
+role = 1
+pos = Vector3(0, -0.06, 0.05)
+size = Vector3(1.25, 0.44, 1.2)
+color = 1
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+title = "блик"
+kind = 1
+role = 1
+pos = Vector3(-0.215, 0.74, 0.2)
+size = Vector3(0.16, 0.1, 0.12)
+color = 0
+own_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+title = "блик"
+kind = 1
+role = 1
+pos = Vector3(-0.33, 0.64, 0.25)
+size = Vector3(0.05, 0.05, 0.08)
+color = 0
+own_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+title = "глаз"
+kind = 1
+role = 1
+pos = Vector3(0.214, 0.521, 0.45)
+size = Vector3(0.1, 0.21, 0.12)
+color = 3
+mirror = true
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+title = "искорка"
+kind = 1
+role = 1
+pos = Vector3(0.238, 0.545, 0.5)
+size = Vector3(0.045, 0.045, 0.05)
+color = 0
+own_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+title = "искорка"
+kind = 1
+role = 1
+pos = Vector3(-0.19, 0.545, 0.5)
+size = Vector3(0.045, 0.045, 0.05)
+color = 0
+own_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+title = "румянец"
+kind = 1
+role = 1
+pos = Vector3(0.31, 0.402, 0.4)
+size = Vector3(0.12, 0.08, 0.12)
+color = 2
+mirror = true
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+title = "ротик"
+kind = 1
+role = 1
+pos = Vector3(0, 0.402, 0.5)
+size = Vector3(0.04, 0.04, 0.05)
+color = 3
+
+[sub_resource type="Resource" id="p12"]
+script = ExtResource("2")
+title = "уголок рта"
+kind = 1
+role = 1
+pos = Vector3(0.048, 0.45, 0.49)
+size = Vector3(0.04, 0.04, 0.05)
+color = 3
+mirror = true
 
 [resource]
-script = ExtResource("1_5d464")
+script = ExtResource("1")
 id = "slime"
 title = "Слизень"
 hp = 18.0
@@ -19,13 +147,19 @@ ai = "melee"
 opens_doors = false
 on_death = "split"
 field_max = 2
-model_height = 1.5
-model_bulk = 0.75
-model_head = 0.95
-model_legs_len = 0.3
-height_m = 1.25
 tame_help = 2
 tame_power = 0.3
 tame_fight = 0.25
 tame_element = 3
+model_body = Color(1, 0.6, 0.66, 1)
+model_one_color = true
+model_eyes = Color(0.16, 0.09, 0.12, 1)
+model_height = 1.35
+model_voxels = 21
+model_hop = true
+model_flat_face = true
+height_m = 1.25
+model3d = 9
+model_auto_colors = false
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12")])
 nature = 3

@@ -153,7 +153,7 @@ func _build() -> void:
 		var shape: String = MobModel.auto_shape(d.id) if d.model3d == 1 else (MobModel.SHAPES[d.model3d] if d.model3d > 1 else "")
 		if shape != "":
 			var MH := H * (0.85 if shape in ["blob", "shroom", "bug", "beast"] else 1.0)
-			var c4: Array = MobModel.colors_from(tex) if d.model_auto_colors and tex != null else [d.model_body, d.model_belly, d.model_accent, d.model_eyes]
+			var c4: Array = d.model_colors(tex)
 			var m := MobModel.build(shape, MH, d, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], mat, _minimal())
 			m.position = Vector3(cx + (0.7 if side_by_side else 0.0), y0 if shape == "flyer" or shape == "ghost" else 0.0, cz)
 			holder.add_child(m)

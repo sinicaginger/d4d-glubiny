@@ -103,14 +103,15 @@ extends Resource
 @export var scene: PackedScene
 
 @export_group("Вид")
+@export var model_body := Color(0.5, 0.45, 0.4)       ## цвет тела: щёлкни по квадратику и выбери любой (работает, когда «взять с картинки» выключено)
 ## объёмная модель из кубиков вместо картинки (если в game_config включено mob_models).
 ## «Авто» — форма по id врага; «Нет» — картинка, как раньше; «Своя (из частей)» — монстр из model_parts ниже
 ## (собирать удобно в scenes/mob_preview.tscn: там же кнопка заготовки, с которой начать)
 @export_enum("Нет (картинка)", "Авто", "Капля", "Зверь", "Человечек", "Паук/жук", "Летун", "Призрак", "Гриб", "Своя (из частей)") var model3d := 1
 ## части своего монстра: коробки, шары и палки; у каждой роль (нога шагает, крыло машет…). Только для «Своя (из частей)»
 @export var model_parts: Array[MobPartDef] = []
-@export var model_auto_colors := true                 ## цвета взять с картинки врага (выкл — цвета ниже)
-@export var model_body := Color(0.5, 0.45, 0.4)       ## тело
+@export var model_one_color := false                  ## остальные оттенки (светлый низ, румянец) игра подберёт сама от цвета тела. Выкл — задай их ниже
+@export var model_auto_colors := true                 ## цвета взять с картинки врага (выкл — цвета отсюда)
 @export var model_belly := Color(0.7, 0.65, 0.6)      ## брюхо, ноги, светлые места
 @export var model_accent := Color(0.3, 0.25, 0.2)     ## рога, когти, пояс, пятна
 @export var model_eyes := Color(1.0, 0.85, 0.3)       ## глаза
@@ -120,6 +121,9 @@ extends Resource
 @export_range(0.3, 2.5, 0.05) var model_legs_len := 1.0   ## длина ног
 @export_range(0, 12) var model_legs := 0              ## сколько лап (0 — как у формы: зверь 4, паук 8)
 @export_enum("Нет", "Уши", "Рога") var model_horns := 0 ## уши или рога
+@export var model_flat_face := false                  ## глаза, румянец и блики — краской прямо по кубикам, без выступов; светлый низ — ступеньками цвета
+@export var model_smooth := false                     ## гладкий, как желе: кубики сглажены в круглую форму. Выкл — видны кубики, как у всех
+@export var model_hop := false                        ## прыгает, как капля: сплющивается и вытягивается (для «Своя (из частей)»)
 @export var model_tail := false                       ## хвост
 @export_range(0.0, 8.0, 0.1) var eyes_glow := 0.0       ## глаза светятся в темноте (части цвета «Глаза» у «Своя (из частей)»; 0 — нет)
 @export_range(6, 40) var model_voxels := 14           ## кубиков на рост (больше — мельче кубики, подробнее)
@@ -131,6 +135,17 @@ extends Resource
 @export_range(0.0, 3.0, 0.05) var hover_m := 0.0    ## висит над полом (летающие)
 @export var ghostly := false                         ## полупрозрачный, светится сам
 @export var light_color := Color(0, 0, 0, 0)         ## свой свет вокруг (прозрачный цвет — без света)
+
+## краски модели: [тело, брюхо, акцент, глаза]. tex — картинка врага для «взять с картинки»
+func model_colors(tex: Texture2D = null) -> Array:
+	if model_auto_colors and tex != null:
+		return MobModel.colors_from(tex)
+	if not model_one_color:
+		return [model_body, model_belly, model_accent, model_eyes]
+	var b := model_body
+	# румянец розовый на любом цвете, но с его оттенком
+	var blush := Color.from_hsv(b.h, b.s, b.v * 0.9).lerp(Color(0.97, 0.33, 0.4), 0.72)
+	return [b, b.lerp(Color.WHITE, 0.38), blush, model_eyes]
 
 func to_stats() -> Dictionary:
 	var st := {"hp": hp, "dmg": damage, "speed": speed, "reach": reach, "windup": windup, "xp": xp, "gold": gold, "name": title}
