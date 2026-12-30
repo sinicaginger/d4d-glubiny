@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Клевер в стекле"
+description = "Листьев четыре. Пересчитано."
+icon = "lt_klever"
+kind = 6
+rarity = 2
+places = Array[String](["meadow", "home", "wilds"])
+mobs = Array[String](["thief"])
+mob_chance = 0.03
+luck = 0.3

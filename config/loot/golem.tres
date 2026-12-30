@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сердце голема"
+description = "Стучит раз в час."
+icon = "lt_golem"
+kind = 6
+rarity = 2
+places = Array[String](["forge", "crypt", "keep"])
+mobs = Array[String](["golem"])
+mob_chance = 0.25
+armor = 1
+hp = 12

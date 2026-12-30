@@ -755,3 +755,16 @@ func _thread_turn(_f: Dictionary) -> bool:
 
 func _thread_back(_f: Dictionary, _delta: float) -> bool:
 	return true
+
+# вещи из config/loot (12s3_loot.gd): сколько даёт надетое, что лежит в сундуке, светится ли находка
+func _lt_fx(_k: String) -> float:
+	return 0.0
+
+func _lt_chest(_it: Dictionary, _at: Vector3, _q: int) -> bool:
+	return false
+
+func _lt_shine() -> bool:
+	return true
+
+func _lt_on() -> bool:
+	return false

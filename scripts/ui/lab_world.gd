@@ -34,7 +34,7 @@ const PAGES := [
 	["Город в песках: мираж в небе и вход", "res://config/sand_city.tres"], ["Песчаная доска", "res://config/board.tres"], ["Мельница, рожь и овечки у начала пути", "res://config/mill.tres"], ["Ледяная корона: кристаллы, сияние, залы", "res://config/snow_crown.tres"], ["Тёплый фонарь и льдины", "res://config/warm_lantern.tres"], ["Гороступ: великан с ёлками на спине", "res://config/snow_giant.tres"], ["Чудеса: луч, слухи, обычная добыча", "res://config/wonders.tres"], ["Чудеса: что умеют и где лежат", "res://config/wonders/"],
 	["Замки и башни: сколько, вид камня, окна", "res://config/castles.tres"], ["Замки и башни: какие бывают", "res://config/castles/"], ["Замок с подземельем: огонёк, кто внизу, крюк", "res://config/keep.tres"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
-	["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
+	["Вещи: сундуки, шансы, вид", "res://config/loot.tres"], ["Вещи: какие бывают, где и с кого", "res://config/loot/"], ["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
@@ -91,7 +91,8 @@ const SWITCHES := [
 	["Ездовая птица", W, "mount"], ["Птица летает", W, "mount_fly"], ["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"], ["Зонтик спускает машину и мотоцикл с обрыва", "res://config/umbrella_ride.tres", "glide"], ["Зонтик — мотор на воде", "res://config/umbrella_ride.tres", "boat"],
 	["Как двигаться"], ["Сам карабкается на камни и уступы, не выходит — срывается", "res://config/climb.tres", "enabled"], ["Верёвка", "res://config/rope.tres", "enabled"], ["Песчаная доска", "res://config/board.tres", "enabled"], ["Тёплый фонарь: греет и топит лёд", "res://config/warm_lantern.tres", "enabled"], ["Тёплый фонарь сразу (попробовать)", "res://config/warm_lantern.tres", "at_start"], ["Светящиеся палочки", "res://config/glow.tres", "enabled"], ["Прежнее лазание по скалам (когда карабканье выключено)", GC, "wall_climb"], ["Зонтик", GC, "umbrella"],
 	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Катание на щите", GC, "shield_surf"], ["Кувырок", GC, "dodge_enabled"], ["Спутник", GC, "pet_on"],
-	["Чудеса"], ["Девять особых вещей, спрятанных в мире", "res://config/wonders.tres", "enabled"], ["", "res://config/wonders/", "enabled"], ["Все чудеса сразу (попробовать)", "res://config/wonders.tres", "start_all"], ["Луч света над чудом", "res://config/wonders.tres", "beam"], ["Жители рассказывают, где искать", "res://config/wonders.tres", "rumors"], ["Вместо колец и сапог «+5» чаще полезное, доля", "res://config/wonders.tres", "fewer_plain"],
+	["Вещи и сундуки"], ["Много разных вещей в сундуках и с врагов (без галочки — добыча прежняя, случайная)", "res://config/loot.tres", "enabled"], ["Сундук — модель с крышкой (без галочки — картинка)", "res://config/loot.tres", "chest_model"], ["Ещё сундуки по миру, на квадратный километр", "res://config/loot.tres", "more_chests"], ["Шансы выпасть с врага: множитель", "res://config/loot.tres", "mob_k"], ["С хозяев полян и пещер всегда что-нибудь падает", "res://config/loot.tres", "boss_sure"], ["Случайные «+5» вместо вещи из списка, доля", "res://config/loot.tres", "random_share"], ["Редкие вещи на земле светятся", "res://config/loot.tres", "shine"], ["", "res://config/loot/", "enabled"],
+	["Чудеса"], ["Девять особых вещей, которые дают новое умение", "res://config/wonders.tres", "enabled"], ["", "res://config/wonders/", "enabled"], ["Все чудеса сразу (попробовать)", "res://config/wonders.tres", "start_all"], ["Где находятся", "res://config/wonders.tres", "way"], ["Луч света над чудом", "res://config/wonders.tres", "beam"], ["Жители рассказывают, где искать", "res://config/wonders.tres", "rumors"], ["Вместо колец и сапог «+5» чаще полезное, доля", "res://config/wonders.tres", "fewer_plain"],
 	["Земля"], ["Пляжи и океан по краям мира", W, "ocean"],
 	["Сказка вокруг деревни, м", W, "tale_home"],
 	["Скалы", W, "cliffs"], ["Горы", W, "mountains"], ["Скалы и горы из кубиков (верх с травой — гладкий)", GROUND, "rock_voxels"], ["Рельеф скал (0 — стены ровные)", GROUND, "rock_relief"],
@@ -114,7 +115,7 @@ const TABS := [
 	["В пути", ["Неожиданное в дороге", "Места и сундуки"], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/snow_crown.tres", "res://config/snow_giant.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча", "Кто выходит ночью"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
-	["Чудеса", ["Чудеса"], ["res://config/wonders.tres", "res://config/wonders/"]],
+	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
@@ -152,7 +153,7 @@ const ALL := "Всё"
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
-	"res://config/keep.tres": [], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [],
+	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [],
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
@@ -167,6 +168,7 @@ const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://
 const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
 const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
+const PLACE_LISTS := ["places", "in_chests"]   # где бывают сундуки: вещи и чудеса
 # подписи полей, у которых в скрипте нет комментария
 const PLAIN := {"enabled": "Есть в игре", "title": "Название", "color": "Цвет", "damage": "Урон", "gold": "Золото", "xp": "Опыт", "count": "Сколько", "level": "Уровень", "biome": "Биом", "sound": "Звук",
 	"night": "Ночь", "dawn_phase": "Рассвет", "day": "День", "dusk_phase": "Закат"}
@@ -1393,6 +1395,8 @@ func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
 			if (v as Array).get_typed_builtin() == TYPE_STRING:
 				if MOB_LISTS.has(nm):
 					return _mob_list(v, set_v)
+				if PLACE_LISTS.has(nm):
+					return _mob_list(v, set_v, g._lt_place_names())
 				var c: Control = _text("\n".join(v), func(t: String) -> void:
 					var a: Array[String] = []
 					a.assign(Array(t.split("\n", false)))
@@ -1487,12 +1491,12 @@ func _mobs() -> Dictionary:
 	return out
 
 # мобы земли: кто и насколько часто (в файле повтор id = чаще)
-func _mob_list(v: Array, f: Callable) -> Control:
+func _mob_list(v: Array, f: Callable, places := {}) -> Control:
 	var box := VBoxContainer.new()
 	var n := {}
 	for id: String in v:
 		n[id] = int(n.get(id, 0)) + 1
-	var names := _mobs()
+	var names := _mobs() if places.is_empty() else places
 	var send := func() -> void:
 		var a: Array[String] = []
 		for id: String in n:
@@ -1504,13 +1508,14 @@ func _mob_list(v: Array, f: Callable) -> Control:
 		ui._wipe(box)
 		for id: String in n:
 			var h := HBoxContainer.new()
-			var l: Label = ui._label(String(names.get(id, id + " — такого врага нет")), 14)
+			var l: Label = ui._label(String(names.get(id, id + (" — такого врага нет" if places.is_empty() else " — такого места нет"))), 14)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(l)
-			h.add_child(ui._label("доля", 13))
-			h.add_child(ui._spin(1, 20, 1, n[id], func(x: float) -> void:
-				n[id] = int(x)
-				send.call()))
+			if places.is_empty():
+				h.add_child(ui._label("доля", 13))
+				h.add_child(ui._spin(1, 20, 1, n[id], func(x: float) -> void:
+					n[id] = int(x)
+					send.call()))
 			h.add_child(ui._button("убрать", func() -> void:
 				n.erase(id)
 				send.call()
@@ -1518,7 +1523,10 @@ func _mob_list(v: Array, f: Callable) -> Control:
 			box.add_child(h)
 		var o := _options()
 		o.focus_mode = Control.FOCUS_NONE
-		o.add_item("+ добавить врага…" if not n.is_empty() else "никого. + добавить врага…")
+		if places.is_empty():
+			o.add_item("+ добавить врага…" if not n.is_empty() else "никого. + добавить врага…")
+		else:
+			o.add_item("+ добавить место…" if not n.is_empty() else "любые места. + выбрать…")
 		for id: String in names:
 			if not n.has(id):
 				o.add_item(names[id])

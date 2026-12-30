@@ -97,6 +97,8 @@ func _sg_drop() -> void:
 
 # ───── КАРТЫ ДЛЯ ВИДЕОКАРТЫ ─────
 
+var _sg_bare: Image
+
 func _sg_prepare() -> void:
 	if not sg_on:
 		_sg_caves()
@@ -132,6 +134,7 @@ func _sg_prepare() -> void:
 	_circle_bare(ci)
 	_valley_fields()   # лоскуты полей в кратере у старта (07f6b_valley.gd)
 	_sg_blade_mat.set_shader_parameter("no_grass", ImageTexture.create_from_image(ci))
+	_sg_bare = ci   # под сундуками вытопчут позже, когда они встанут (12s3_loot.gd)
 	_sg_both("roads", ImageTexture.create_from_image(ri))
 	_sg_both("road_px", Vector2(float(n) * HM_RES, 0.0))
 	_sg_both("map_m", float(MAP_W) * CELL)

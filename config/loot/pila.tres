@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Пила на палке"
+description = "Лесопилка закрылась, а она нет."
+icon = "lt_pila"
+kind = 0
+rarity = 1
+places = Array[String](["trakt", "wastes", "forest"])
+mobs = Array[String](["iron_dog"])
+base = "topor"
+trick = 9

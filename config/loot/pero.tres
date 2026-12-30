@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Перо на нитке"
+description = "Чьё, неизвестно. Птица была большая."
+icon = "lt_pero"
+kind = 6
+places = Array[String](["wilds", "meadow", "trakt", "tower"])
+mobs = Array[String](["bat"])
+mob_chance = 0.03
+jump = 0.1
+fall = 0.35

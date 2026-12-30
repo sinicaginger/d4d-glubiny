@@ -25,7 +25,7 @@ func _icons_reset() -> void:
 func _item_icon(it: Dictionary) -> Texture2D:
 	if it.is_empty():
 		return null
-	var k := [it.get("slot"), it.get("name"), it.get("id"), it.get("icon"), it.get("tex"), it.get("ov"), it.get("n")].hash()
+	var k := [it.get("slot"), it.get("name"), it.get("id"), it.get("icon"), it.get("tex"), it.get("ov"), it.get("n"), it.get("look")].hash()
 	if not _icon_memo.has(k):
 		if _icon_memo.size() > 500:
 			_icon_memo.clear()
@@ -34,8 +34,8 @@ func _item_icon(it: Dictionary) -> Texture2D:
 		else:
 			var pic := _item_tex(it)
 			# sprites/chest.png — это сундук, а не нагрудник: у доспеха такая картинка модель не заменяет
-			var own := String(it.get("icon", "")) != "chest" and IconVox.redrawn(pic)
-			_icon_memo[k] = IconVox.icon(_icon_names(it), it.get("ov", {}), pic, own)
+			var own := not it.has("look") and String(it.get("icon", "")) != "chest" and IconVox.redrawn(pic)
+			_icon_memo[k] = IconVox.icon(_icon_names(it), {} if it.has("look") else it.get("ov", {}), pic, own)
 	return _icon_memo[k]
 
 func _relic_icon(id: String) -> Texture2D:
@@ -50,6 +50,8 @@ func _cargo_icon(cd: Resource) -> Texture2D:
 
 func _icon_names(it: Dictionary) -> Array:
 	var out: Array = []
+	if it.has("look"):   # вещь из config/loot: у каждой своя модель
+		out.append(String(it["look"]))
 	match String(it.get("slot", "")):
 		"weapon":
 			if String(it.get("type", "")) == "builder":

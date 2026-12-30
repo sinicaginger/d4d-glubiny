@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кольцо-снежинка"
+description = "Одна снежинка, и та не тает."
+icon = "lt_kol_led"
+rarity = 1
+places = Array[String](["snow", "snow_crown", "desert"])
+mobs = Array[String](["icebell"])
+crit = 0.03
+cool = 0.6

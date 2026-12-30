@@ -11,3 +11,6 @@ does = "На бегу держит вода. Остановишься — про
 rumor = "{side}, {far}, есть озеро, а посреди него камень. На камне сапоги. Сухие! Как их туда занесло?"
 place = 0
 color = Color(0.6, 1, 0.9, 1)
+in_chests = Array[String](["beach", "flooded", "mire"])
+mobs = Array[String](["drowned"])
+mob_chance = 0.03

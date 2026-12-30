@@ -11,3 +11,6 @@ does = "Травы, ягоды и мусор сами летят к тебе, д
 rumor = "{side}, {far}, вышка держит чужое место. На ней висит катушка: к той ложки со стола улетали."
 place = 7
 color = Color(1, 0.7, 0.5, 1)
+in_chests = Array[String](["trakt", "wastes", "forge"])
+mobs = Array[String](["watcher"])
+mob_chance = 0.05

@@ -291,6 +291,7 @@ func _climate_heat_tick(dt: float) -> void:
 		k = 0.0
 	elif _parasol_on() or _umbrella_open():
 		k *= 1.0 - wd.umbrella_shade
+	k *= 1.0 - minf(1.0, _lt_fx("cool"))
 	_clim_cover = k <= 0.01
 	if _clim_cover:
 		need_cool = minf(100.0, need_cool + wd.cool_rate * dt)

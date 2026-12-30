@@ -27,6 +27,7 @@ class M:
         return s
 
     def box(s, x0, y0, z0, x1, y1, z1, c):
+        x0, y0, z0, x1, y1, z1 = map(round, (x0, y0, z0, x1, y1, z1))
         for x in range(x0, x1 + 1):
             for y in range(y0, y1 + 1):
                 for z in range(z0, z1 + 1):

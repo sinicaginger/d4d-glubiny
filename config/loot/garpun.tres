@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Гарпун с маяка"
+description = "Верёвка оборвана: кто-то большой не согласился."
+icon = "lt_garpun"
+kind = 0
+rarity = 1
+places = Array[String](["beach", "flooded"])
+mobs = Array[String](["drowned", "keep_mire"])
+base = "kopyo"
+power = 1.15

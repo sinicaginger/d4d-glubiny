@@ -195,14 +195,14 @@ const WEAPON_MODS := {
 	"pierce": ["Пронзающий", "пробивает врагов насквозь"],
 }
 
-func _weapon_mod(it: Dictionary, g: String) -> void:
+func _weapon_mod(it: Dictionary, g: String, want := "") -> void:
 	var typ: String = it.get("type", "melee")
 	var pool: Array = ["heavy", "quick", "vamp", "boom", "chain", "cursed", "long", "sharp"]
 	if typ == "melee":
 		pool += ["push", "push", "digger"]
 	else:
 		pool += ["multi", "pierce"]
-	var mid: String = pool[randi() % pool.size()]
+	var mid: String = want if want != "" else pool[randi() % pool.size()]
 	it["mod"] = mid
 	match mid:
 		"heavy":

@@ -188,9 +188,12 @@ static func _ready(key: String, n: int, img: Image, id: Array) -> void:
 	else:
 		tex.set_image(img)
 
+## модели оружия из config/loot: держатся и лежат, как мечи и топоры (заполняет 12s3_loot.gd)
+static var lie := {}
+
 ## длинная вещь — по диагонали ячейки: всё оружие и то, что само вытянуто в палку (см. draw)
 static func lies(nm: String) -> bool:
-	return nm == "builder" or (not STAND.has(nm) and ResourceLoader.exists("res://config/weapons/%s.tres" % nm))
+	return nm == "builder" or lie.has(nm) or (not STAND.has(nm) and ResourceLoader.exists("res://config/weapons/%s.tres" % nm))
 
 static func _stub(img: Image, px: int) -> Image:
 	var out := Image.create(px, px, false, Image.FORMAT_RGBA8)

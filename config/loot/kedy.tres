@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Красные кеды"
+description = "В них хочется перепрыгнуть."
+icon = "lt_kedy"
+kind = 4
+places = Array[String](["home", "trakt", "meadow"])
+mobs = Array[String](["thief"])
+armor = 0.5
+jump = 0.2

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Горячая кочерга"
+description = "Из какой печки, она не говорит. Не остывает."
+icon = "lt_kocherga"
+kind = 0
+rarity = 1
+places = Array[String](["forge", "trakt"])
+mobs = Array[String](["fire_el", "imp"])
+base = "truba"
+element = 1

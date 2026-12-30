@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Каска с фонарём"
+description = "Батарейка вечная. Проверено."
+icon = "lt_kaska"
+kind = 2
+rarity = 1
+places = Array[String](["forge", "crypt", "flooded", "abyss"])
+mobs = Array[String](["golem"])
+mob_chance = 0.1
+armor = 2
+light = 0.7

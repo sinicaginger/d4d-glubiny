@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Крышка от люка"
+description = "Город, куда она вела, не нашли."
+icon = "lt_lyuk"
+kind = 1
+places = Array[String](["trakt", "wastes"])
+mobs = Array[String](["iron_dog"])
+block = 0.92
+angle = 85
+armor = 2
+speed = -0.03

@@ -11,3 +11,6 @@ does = "Посмотри, и окажешься дома. Посмотри ещ�
 rumor = "{side}, {far}, стоит брошенный замок. Во дворе осталось зеркальце: смотришь в него, а там твоя дверь."
 place = 3
 color = Color(1, 0.75, 0.8, 1)
+in_chests = Array[String](["keep", "abyss", "sand_city"])
+mobs = Array[String](["mimic"])
+mob_chance = 0.1

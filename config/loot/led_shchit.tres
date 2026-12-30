@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Щит из вечного льда"
+description = "Сквозь него всё голубое."
+icon = "lt_led_shchit"
+kind = 1
+rarity = 2
+places = Array[String](["snow", "snow_crown"])
+mobs = Array[String](["icewarden"])
+mob_chance = 0.2
+block = 0.9
+angle = 90
+armor = 2
+cool = 0.4

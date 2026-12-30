@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мантия звездочёта"
+description = "Созвездия на ней сегодняшние."
+icon = "lt_mantiya"
+kind = 3
+rarity = 2
+places = Array[String](["tower", "wizard", "abyss", "wilds"])
+mobs = Array[String](["cultist", "necro"])
+mob_chance = 0.06
+armor = 2
+mana = 40

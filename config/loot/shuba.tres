@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Шуба сугробника"
+description = "Сугробник линяет каждую весну."
+icon = "lt_shuba"
+kind = 3
+rarity = 1
+places = Array[String](["snow", "snow_crown"])
+mobs = Array[String](["snowmaw"])
+mob_chance = 0.15
+armor = 3.5
+warm = 0.6

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Серп жнеца"
+description = "Косил не траву."
+icon = "lt_serp"
+kind = 0
+rarity = 2
+places = Array[String](["abyss", "crypt"])
+mobs = Array[String](["wraith"])
+mob_chance = 0.12
+base = "kosa"
+trick = 3

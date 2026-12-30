@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Соломенная шляпа"
+description = "Своя тень всегда с собой."
+icon = "lt_solomennaya"
+kind = 2
+places = Array[String](["home", "beach", "meadow", "desert"])
+armor = 0.5
+cool = 0.6

@@ -57,6 +57,10 @@ func _wd_pow(power: String) -> WonderDef:
 			out = d
 	return out
 
+# лежат ли чудеса на своих местах; иначе они попадаются в сундуках и у врагов (12s3_loot.gd)
+func _wd_placed() -> bool:
+	return _wdc().enabled and (_wdc().way != 1 or not _lt_on())
+
 func _wd_mine() -> Array:
 	return _wd_defs().filter(func(e: Array) -> bool: return (e[1] as WonderDef).enabled and _wd_has(e[0])) if _wdc().enabled else []
 
@@ -83,7 +87,7 @@ func _surf_stations_build() -> void:
 	super()
 	_wd_spots = {}
 	_wd_put = {}
-	if not Game.nature_only() and try_biome == null and _wdc().enabled:
+	if not Game.nature_only() and try_biome == null and _wd_placed():
 		_wd_places()
 		_wd_late = true
 
@@ -334,7 +338,7 @@ func _wd_goal(id: String) -> Vector3:
 
 # дело сделано: чудо появляется здесь
 func _wd_event(place: int, at: Vector3) -> void:
-	if not _wdc().enabled:
+	if not _wd_placed():
 		return
 	for e: Array in _wd_defs():
 		var d: WonderDef = e[1]
@@ -366,7 +370,7 @@ func _cap_free(p: Dictionary) -> void:
 # в пещере: лежит у портала. Не взято — останется внизу, хозяин отдаст снова
 func _on_boss_dead(pos: Vector3) -> void:
 	super(pos)
-	if surface or not _wdc().enabled or String(loc.get("id", "")) != _wd_cave():
+	if surface or not _wd_placed() or String(loc.get("id", "")) != _wd_cave():
 		return
 	for e: Array in _wd_defs():
 		var d: WonderDef = e[1]
@@ -485,7 +489,7 @@ func _wd_hide(id: String) -> void:
 func _wd_sync() -> void:
 	if not surface or try_biome != null or Game.nature_only() or not world_on:
 		return
-	var on := _wdc().enabled
+	var on := _wd_placed()
 	if on and _wd_late:
 		_wd_nowhere()
 	for id: String in _wd_put.keys():
@@ -656,7 +660,7 @@ func _wd_told(id: String) -> bool:
 
 # что расскажет этот житель ("" — ничего нового)
 func _wd_rumor(npc: String) -> String:
-	if not _wdc().enabled or not _wdc().rumors or npc == "" or _story_waits(npc):
+	if not _wd_placed() or not _wdc().rumors or npc == "" or _story_waits(npc):
 		return ""
 	var told := 0
 	var best := ""
@@ -735,7 +739,13 @@ func _make_item(slot: String, bonus := 0) -> Dictionary:
 		it["plain"] = true
 	return it
 
+func _add_to_inv_check(it: Dictionary) -> bool:
+	return String(it.get("slot", "")) == "wonder" or super(it)
+
 func _add_to_inv(it: Dictionary) -> bool:
+	if String(it.get("slot", "")) == "wonder":   # не занимает места в рюкзаке
+		_wd_give(String(it["id"]))
+		return true
 	it.erase("plain")
 	return super(it)
 
@@ -771,7 +781,7 @@ func _wd_hot() -> void:
 	_wd_list = []
 	for id: String in _wd_put.keys():
 		_wd_hide(id)
-	if surface and _wdc().enabled and try_biome == null:
-		_wd_spots = {}
+	_wd_spots = {}
+	if surface and _wd_placed() and try_biome == null:
 		_wd_places()
 		_wd_late = true

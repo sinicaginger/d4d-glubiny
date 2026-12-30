@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кольцо с шипами"
+description = "Руку лучше не жать."
+icon = "lt_kol_ship"
+places = Array[String](["desert", "crypt", "wastes"])
+mobs = Array[String](["spider"])
+mob_chance = 0.05
+armor = 1
+thorns = 4
