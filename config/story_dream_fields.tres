@@ -189,6 +189,7 @@ reward_xp = 500
 
 [resource]
 script = ExtResource("1")
+enabled = false
 steps = Array[ExtResource("2")]([SubResource("a01"), SubResource("a02"), SubResource("s02"), SubResource("s03"), SubResource("s04"), SubResource("s07"), SubResource("s10"), SubResource("s11"), SubResource("s12"), SubResource("s13"), SubResource("s14"), SubResource("s16"), SubResource("s17"), SubResource("s18")])
 done_text = "Сердце больше не работает. Люди вернулись домой. А посылки всё равно надо кому-то носить."
 intro_wake = Array[String](["Хей! Живой там кто? ...Хей. Слышишь меня?", "Дышишь. Фух. Иду себе полем, а из травы сапоги торчат. И давно ты тут лежишь?"])

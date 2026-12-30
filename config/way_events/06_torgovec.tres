@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Бродячий торговец"
 kind = 5
 often = 0.8

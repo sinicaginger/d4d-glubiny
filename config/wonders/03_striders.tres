@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Сапоги водомерки"
 icon = "wonder_striders"
 story = "Кто-то добежал в них до камня посреди воды и дальше пошёл босиком."

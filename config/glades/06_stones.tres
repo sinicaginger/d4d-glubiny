@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Поляна Дышащих Камней"
 often = 0.8
 from_level = 10

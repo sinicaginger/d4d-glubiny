@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Мешочник"
 life = 40.0
 color = Color(0.72, 0.56, 0.36, 1)

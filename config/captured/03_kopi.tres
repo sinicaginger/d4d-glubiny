@@ -26,6 +26,7 @@ hp = 30.0
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Копи Плачущих Кристаллов"
 home_from = 250.0
 home_to = 330.0
