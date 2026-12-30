@@ -185,6 +185,8 @@ func _lab_can() -> bool:
 # ───── значения ─────
 
 # простые поля ресурса с подписями: подпись — комментарий ## из скрипта
+const ENEMIES := "res://config/enemies/"
+
 func _lab_list(path: String) -> Array:
 	if lab_props.has(path):
 		return lab_props[path]
@@ -205,7 +207,7 @@ func _lab_list(path: String) -> Array:
 			continue
 		if not (int(p["usage"]) & PROPERTY_USAGE_STORAGE) or not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
 			continue
-		if not int(p["type"]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_COLOR, TYPE_VECTOR2, TYPE_VECTOR3]:
+		if not int(p["type"]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_COLOR, TYPE_VECTOR2, TYPE_VECTOR3] and not (path.begins_with(ENEMIES) and int(p["type"]) in [TYPE_VECTOR2I, TYPE_ARRAY] and String(p["name"]) != "model_parts"):
 			continue
 		out.append({"name": String(p["name"]), "group": grp, "desc": String(desc.get(String(p["name"]), "")), "type": int(p["type"]),
 			"hint": int(p["hint"]), "hint_string": String(p["hint_string"])})

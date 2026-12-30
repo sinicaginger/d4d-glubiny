@@ -135,7 +135,7 @@ func _place_look() -> void:
 		_place_name = String(loc.get("name", ""))
 		return
 	var pc := _cell_of(player.global_position)
-	_place_biome = _surf_biome_at(pc).title if not _rm_on() else _rm_name_at(pc)   # в мире с зонами — имя зоны
+	_place_biome = _surf_biome_at(pc).title   # всегда биом под ногами, тем же именем, что в пульте
 	_place_name = _place_near(pc)
 	if _place_name != "" or try_biome != null:
 		return
@@ -144,8 +144,7 @@ func _place_look() -> void:
 	elif not surf_highway.is_empty() and _road_high_at(player.global_position.x, player.global_position.z):
 		_place_name = _wdef().highway_title
 	else:
-		var z := _land_at(pc)
-		_place_name = z.title if z != null and not _rm_on() else ""
+		_place_name = _rm_name_at(pc) if _rm_on() and not _biome_named(_rm_name_at(pc)) else ""   # имя зоны (config/realms.tres)
 
 # ближайшее место с именем, внутри которого стоит герой ("" — вокруг просто поле)
 func _place_near(pc: Vector2i) -> String:

@@ -481,8 +481,7 @@ func _wev_foes(d: WayEventDef, at: Vector3, r: float) -> Array:
 	var c := _cell_of(at)
 	var ids: Array = d.foe_ids.filter(func(i: String) -> bool: return Game.enemy_defs.has(i))
 	if ids.is_empty():
-		var own: Array[String] = _surf_biome_at(c).field_mobs
-		ids = (own if not own.is_empty() else _land_at(c).mobs).filter(func(i: String) -> bool: return Game.enemy_defs.has(i))
+		ids = _mobs_at(c).filter(func(i: String) -> bool: return Game.enemy_defs.has(i))
 	var out := []
 	if ids.is_empty():
 		return out

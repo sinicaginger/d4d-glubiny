@@ -331,13 +331,12 @@ func _explore_tick(delta: float) -> void:
 		floor_level = _land_level(pc)
 		var zi := _land_index(pc)
 		if zi != _cur_land and not _rm_on():   # в мире с зонами о новой земле говорит 12w_realms.gd
-			var z: ZoneDef = _lands()[zi]
 			if _cur_land >= 0:
 				var lv := _land_levels(zi)
-				_title("%s\nуровень %d–%d%s" % [z.title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
+				_title("%s\nуровень врагов %d–%d%s" % [_surf_biome_at(pc).title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
-					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", z.title)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", _surf_biome_at(pc).title)
 			_cur_land = zi
 	if not surf_found.has("skyway") and _sw_on(player.global_position):
 		surf_found.append("skyway")
@@ -844,11 +843,11 @@ func _new_quest(only: Array = []) -> Dictionary:
 						continue
 					if lv.y < level - 3 and zi < _quest_tier_of(level):
 						continue   # земли, где враги для тебя уже «зелёные»/серые — не предлагаем
-					for m: String in (zs[zi] as ZoneDef).mobs:
+					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2, lv.x])
 			else:
 				for zi in _lands().size():
-					for m: String in (_lands()[zi] as ZoneDef).mobs:
+					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2])
 			for l: LocationDef in open_locs:
 				if by_lv and _cave_level(l) < level - 5:
@@ -904,8 +903,9 @@ func _mat_level(md: MaterialDef) -> int:
 		lv = _land_level_at_t(md.gather_from)
 	if not md.drop_from.is_empty():
 		for zi in _lands().size():
+			var there := _land_mobs(zi)
 			for m: String in md.drop_from:
-				if (_lands()[zi] as ZoneDef).mobs.has(m):
+				if there.has(m):
 					lv = mini(lv, _land_levels(zi).x)
 	return lv if lv < 999 else 1
 
@@ -2553,8 +2553,7 @@ func _night_tick(delta: float) -> void:
 			continue
 		var pool: Array = wd.night_kinds
 		if pool.is_empty():
-			var z := _land_at(c)
-			pool = z.mobs if z != null and not z.mobs.is_empty() else _surf_biome_at(c).camp_kinds
+			pool = _mobs_at(c)
 		pool = pool.filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
 		if pool.is_empty():
 			return

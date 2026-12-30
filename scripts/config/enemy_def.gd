@@ -5,67 +5,76 @@ extends Resource
 
 @export var id := "rat"                          ## id, на который ссылаются биомы и уровни
 @export var title := "Пещерная крыса"            ## имя врага
-@export var hp := 6.0                            ## здоровье на первом уровне
-@export var damage := 3.0                        ## урон за удар на первом уровне
-@export var speed := 3.4                         ## скорость ходьбы, м/с
-@export var reach := 1.3                         ## дальность атаки (больше 5 — стреляет)
-@export var windup := 0.4                        ## замах перед ударом, с
-@export_range(0.0, 0.9, 0.05) var armor := 0.0   ## доля поглощённого урона
-@export var xp := 3                              ## опыт за победу
-@export var gold := 1                            ## золото за победу
-
-@export_group("Где встречается")
-## в каких биомах появляется сам, без правки биомов: crypt, shroom, flooded, forge, abyss, forest.
-## (Ещё враг попадает в биом, если его id есть в списке mobs у биома подземелья — config/biomes/*.tres;
-## на поверхности — в mobs земли, config/zones, или в группе «Враги» биома, config/surface_biomes.)
-@export var appears_in: Array[String] = []
-@export_range(1, 10) var appear_weight := 1     ## насколько часто среди врагов биома (2 — вдвое чаще)
-
-@export_group("Поведение")
-## как враг воюет:
-## melee — подходит и бьёт; swarm — стайный, окружает и кусает с флангов; ranged — держит дистанцию, стрейфит;
+## как воюет:
+## auto — сам по id; melee — подходит и бьёт; swarm — стайный, окружает и кусает с флангов; ranged — держит дистанцию, стрейфит;
 ## leaper — прыгает издалека; exploder — подкрадывается и взрывается; guard — щит спереди, бить сбоку/пинком;
 ## charger — разбег; caster — колдует и призывает; ambusher — прячется (мимик, лежит в засаде)
 @export_enum("auto", "melee", "swarm", "ranged", "leaper", "exploder", "guard", "charger", "caster", "ambusher") var ai := "auto"
-@export var flying := false                      ## летает: не боится пропастей и высот
-@export_range(0.0, 10.0, 0.1) var climb := 0.65  ## на какую высоту запрыгивает (м). Пауки — 2.5
-@export_range(0.0, 1.0, 0.05) var poise := 0.0   ## устойчивость: 1 — удары не сбивают замах
-@export_range(0.5, 2.0, 0.05) var aggression := 1.0   ## как часто атакует (кулдаун делится на это)
 
-@export_range(1.0, 40.0, 0.5) var sight := 13.0      ## замечает героя на таком расстоянии (если видит его)
-@export_range(0.0, 1.0, 0.05) var dodge := 0.35      ## шанс отскочить от замаха героя (melee, swarm, leaper)
-@export_range(0.0, 0.9, 0.05) var flee_below := 0.0  ## при здоровье ниже этой доли убегает (0 — бьётся до конца)
+@export_group("Сила")
+@export var hp := 6.0                            ## здоровье на первом уровне
+@export var damage := 3.0                        ## урон за удар на первом уровне
+@export_range(0.0, 0.9, 0.05) var armor := 0.0   ## броня: доля поглощённого урона
+@export_range(0.0, 1.0, 0.05) var poise := 0.0   ## устойчивость: 1 — удары не сбивают замах
+@export var xp := 3                              ## опыт за победу
+@export var gold := 1                            ## золото за победу
+
+@export_group("Удар")
+@export_range(0.3, 8.0, 0.05) var reach := 1.3   ## радиус атаки, м: с такого расстояния начинает бить. У стрелков и колдунов вместо него «стреляет с такого расстояния» (вкладка «Выстрел»)
+@export_range(0.0, 3.0, 0.05) var hit_extra := 0.5   ## запас радиуса, м: на столько дальше достаёт сам удар, если герой отступил во время замаха (у тяжёлого красного удара ещё +0.4)
+@export_range(-1.0, 5.0, 0.05) var lunge := -1.0     ## рывок к герою в конце замаха, м (−1 — как у всех: «Бой и герой»; 0 — бьёт с места)
+@export var windup := 0.4                        ## замах перед ударом, с: больше — легче увернуться
+@export_range(-1.0, 5.0, 0.05) var rest := -1.0      ## передышка после удара, с (−1 — обычная: 0.7, у стайных 0.45)
+@export_range(0.5, 2.0, 0.05) var aggression := 1.0  ## как часто атакует: больше — чаще
+@export_range(-1.0, 1.0, 0.05) var heavy := -1.0     ## шанс тяжёлого красного удара (−1 — как у всех: «Бой и герой»; стайные не умеют)
+@export var leap_from := Vector2(2.5, 7.5)       ## прыгает на героя с расстояния от и до, м (только leaper)
+@export var charge_from := Vector2(4.0, 11.0)    ## разбегается с расстояния от и до, м (только charger)
+@export_range(3.0, 25.0, 0.5) var charge_speed := 11.0   ## скорость разбега, м/с (только charger)
+@export_range(0.5, 8.0, 0.1) var explode_at := 2.3   ## поджигает себя с такого расстояния, м (только exploder)
+
+@export_group("Движение")
+@export var speed := 3.4                         ## скорость ходьбы, м/с
+@export var flying := false                      ## летает: не боится пропастей и высот
+@export_range(0.0, 10.0, 0.1) var climb := 0.65  ## на какую высоту запрыгивает, м. Пауки — 2.5
 @export var erratic := false                         ## мечется зигзагом (летучие мыши)
 @export var opens_doors := true                      ## открывает двери, когда гонится
 @export var smashes_doors := false                   ## выбивает двери с размаху (огр, голем)
 
+@export_group("Характер")
+@export_range(1.0, 40.0, 0.5) var sight := 13.0      ## радиус зрения, м: замечает героя на таком расстоянии (общий множитель — «Бой и герой»)
+@export_range(0.0, 1.0, 0.05) var dodge := 0.35      ## шанс отскочить от замаха героя (melee, swarm, leaper)
+@export_range(0.0, 0.9, 0.05) var flee_below := 0.0  ## при здоровье ниже этой доли убегает (0 — бьётся до конца)
+
 @export_group("Выстрел")
 ## для ai = ranged и caster: держат дистанцию и стреляют
-@export_range(2.0, 20.0, 0.5) var keep_distance := 8.0
+@export_range(2.0, 40.0, 0.5) var shoot_from := 15.0 ## радиус атаки стрелка, м: стреляет с такого расстояния (только ranged и caster)
+@export_range(2.0, 20.0, 0.5) var keep_distance := 8.0   ## старается стоять от героя на таком расстоянии, м (только ranged и caster)
 @export_range(1.0, 30.0, 0.5) var shot_speed := 10.0 ## скорость снаряда, м/с
 @export_range(1, 9) var shots := 1                   ## снарядов за выстрел (веером)
 @export_range(0.2, 3.0, 0.05) var shot_size := 0.8 ## размер снаряда
 @export var shot_color := Color(0.9, 0.8, 0.5)   ## цвет снаряда
-## arrow — стрела (её можно подобрать), burn — поджигает, poison — травит, slow — замедляет, homing — летит за героем
+## что делает снаряд: arrow — стрела (её можно подобрать), burn — поджигает, poison — травит, slow — замедляет, homing — летит за героем
 @export_enum("none", "arrow", "burn", "poison", "slow", "homing") var shot_effect := "none"
 
-@export_group("Умение")
-## blink — телепорт к герою; summon — призыв; ring — кольцо снарядов вокруг; spray — веер снарядов в героя
+@export_group("Умение и смерть")
+## особое умение: blink — телепорт к герою; summon — призыв; ring — кольцо снарядов вокруг; spray — веер снарядов в героя
 @export_enum("none", "blink", "summon", "ring", "spray") var skill := "none"
-@export var skill_cooldown := Vector2(3.0, 5.0)      ## от и до, секунд
-@export var summon_id := "skeleton"                  ## кого призывает (id врага)
+@export var skill_cooldown := Vector2(3.0, 5.0)      ## умение раз в столько секунд: от и до
+@export var summon_id := "skeleton"                  ## кого призывает (только summon)
 @export_range(1, 6) var summon_count := 2        ## сколько призывает за раз
-
-@export_group("Смерть")
-## explode — взрыв; spores — облако спор; split — делится на двух маленьких
+## что бывает, когда умирает: explode — взрыв; spores — облако спор; split — делится на двух маленьких
 @export_enum("none", "explode", "spores", "split") var on_death := "none"
 
-@export_group("Встречи")
-## «цена» врага в бюджете комнаты: крыса 1, скелет 2, лучник 3, огр 6. Чем больше, тем меньше врагов рядом с ним
+@export_group("Где и сколько")
+## в каких пещерах появляется, кроме тех, где уже есть в списке самой пещеры.
+## (На поверхности — в списке биома: P → «Мир» → «Враги» → «★ Враги по биомам».)
+@export var appears_in: Array[String] = []
+@export_range(1, 10) var appear_weight := 1     ## насколько часто среди врагов пещеры (2 — вдвое чаще)
+## «цена» врага в комнате пещеры: крыса 1, скелет 2, лучник 3, огр 6. Чем больше, тем меньше врагов рядом с ним
 @export_range(1, 12) var threat := 2
-## стая: сколько особей приходит вместе (1–1 — одиночка). Стая стоит threat × число особей
+## стая в пещере: сколько особей приходит вместе (1–1 — одиночка). Стая стоит «цена» × число особей
 @export var pack_size := Vector2i(1, 1)
-## на полях и полянах в одной стае не больше стольких (0 — сколько задано в world.tres и у поляны). Видно, когда мир построится заново
+## на полях и полянах в одной стае не больше стольких (0 — как у всех). Видно, когда мир построится заново
 @export_range(0, 12) var field_max := 0
 
 @export_group("Приручить")
@@ -88,7 +97,7 @@ extends Resource
 ## и (необязательно) Shadow. Пусто — общая сцена scenes/entities/enemy.tscn.
 @export var scene: PackedScene
 
-@export_group("3D-модель (кубики)")
+@export_group("Вид")
 ## объёмная модель из кубиков вместо картинки (если в game_config включено mob_models).
 ## «Авто» — форма по id врага; «Нет» — картинка, как раньше; «Своя (из частей)» — монстр из model_parts ниже
 ## (собирать удобно в scenes/mob_preview.tscn: там же кнопка заготовки, с которой начать)
@@ -141,6 +150,15 @@ func to_stats() -> Dictionary:
 	st["summon_id"] = summon_id
 	st["summon_n"] = summon_count
 	st["on_death"] = on_death
+	st["hit_extra"] = hit_extra
+	st["lunge"] = lunge
+	st["rest"] = rest
+	st["heavy_k"] = heavy
+	st["leap_d"] = leap_from
+	st["charge_d"] = charge_from
+	st["charge_v"] = charge_speed
+	st["boom_d"] = explode_at
+	st["shoot_d"] = shoot_from
 	st["ghostly"] = ghostly
 	st["light"] = light_color
 	return st

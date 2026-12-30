@@ -2,8 +2,21 @@ extends PanelContainer
 # «Пульт экспериментов» (P в игре). Логика — scripts/dungeon/12d_lab.gd (g — сцена подземелья).
 # Ползунки строятся сами: новое поле в game_config / WeaponDef / EnemyDef появится здесь с подписью из комментария ##.
 
+# «★ Главное»: что крутят чаще всего, одним списком. Эти поля показаны только здесь, в своих группах вместо них кнопка сюда
+const LabMobs := preload("res://scripts/ui/lab_mobs.gd")
+const MAIN := "★ Главное"
+const MAIN_ROWS := [
+	["Насколько трудно", "enemy_hp_mult", "enemy_damage_mult", "enemy_speed_mult", "max_attackers", "max_shooters"],
+	["Как бьют враги (у каждого своё — вкладка «Враг»)", "enemy_aggression", "enemy_windup_mult", "enemy_recover_mult", "enemy_lunge", "heavy_chance", "heavy_damage"],
+	["Когда враги замечают и отстают", "enemy_sight_mult", "alert_radius", "aggro_leash"],
+	["Герой", "base_hp", "move_speed", "sprint_mult", "max_stamina", "sprint_cost", "stamina_regen", "jump_velocity", "fall_safe_height", "fall_damage_per_m"],
+	["Уворот и парирование", "dodge_enabled", "dodge_cost", "dodge_iframes", "perfect_window", "parry_window"],
+	["Лечение, добыча, опыт", "heal_potion", "enemy_heal_drop", "enemy_gear_drop", "gold_mult", "xp_base", "xp_step", "level_cap"],
+]
+
 # вкладки «Боя и героя»: группы game_config. Группа, которой здесь нет, соберётся на вкладке «Остальное»
 const CFG_TABS := [
+	[MAIN, [MAIN]],
 	["Бой", ["Бой: удар героя, щит, пинок", "Парирование", "Бой: уворот, серия, ошеломление", "Захват цели (Z)", "Бой: попадания и приёмы врагов", "Сложность", "Темп и враги", "Лечение", "Добыча с врагов", "Смерть"]],
 	["Герой", ["Герой", "Движение и падения", "Красться", "Плавание", "Зонтик", "Сидя: отдых и камера", "Умения и хотбар", "Спутник"]],
 	["Облик", ["Герой: модель и вещи на нём", "Создание героя", "Воксельный вид", "Герой плоскими картинками (опыт)"]],
@@ -34,6 +47,8 @@ var _group: String = CFG_TABS[0][1][0]
 var _find := ""
 var _enemy := ""
 var _weapon := ""
+var _en_pick: OptionButton
+var _en_reach: Label
 var _set_list: OptionButton
 var _set_name: LineEdit
 var _status: Label
@@ -93,7 +108,10 @@ func _ready() -> void:
 	_tabs.move_child(world, 0)
 	world.call("setup")
 	_tabs.current_tab = 0
-	_tabs.tab_changed.connect(func(_i: int) -> void: refresh())
+	_tabs.tab_changed.connect(func(_i: int) -> void:
+		_find = ""
+		_cfg_find.text = ""
+		refresh())
 	_status = _label("", 14)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_status)
@@ -120,14 +138,13 @@ func refresh() -> void:
 	_bottom.visible = not on_world and _tabs.get_current_tab_control() != _items   # у «Мира» свои кнопки записи, вещи в файлы не пишутся
 	_status.visible = not on_world
 	(world.get("_find_box") as Control).visible = on_world
-	_cfg_find.visible = _tabs.current_tab == 2
+	_cfg_find.visible = _tabs.current_tab in [2, 3, 4]
 	_ttl.visible = not on_world and not _cfg_find.visible
 	match _tabs.current_tab:
 		0: world.call("fill")
 		1: _build_arena()
 		2: _fill_cfg()
-		3: _fill(_en_rows, _enemy_path(), "", "")
-		4: _fill(_we_rows, _weapon_path(), "", "")
+		3, 4: _fill_found()
 		5: _fill_sets("")
 		6: (_items.get_meta("show") as Callable).call()
 	_count()
@@ -266,7 +283,7 @@ func _build_cfg_tab() -> void:
 		names.append(REST)
 	_cfg_strip = _pick_tabs(names, _cfg_go, func(n: String) -> bool:
 		var gs := _cfg_groups(n)
-		return g._lab_list(g.LAB_GC).any(func(p: Dictionary) -> bool: return gs.has(p["group"]) and g._lab_is_changed(g.LAB_GC, p["name"])))
+		return g._lab_list(g.LAB_GC).any(func(p: Dictionary) -> bool: return (in_main(p["name"]) if n == MAIN else gs.has(p["group"]) and not in_main(p["name"])) and g._lab_is_changed(g.LAB_GC, p["name"])))
 	var h := HBoxContainer.new()
 	page.add_child(h)
 	h.add_child(_cfg_strip)
@@ -282,12 +299,12 @@ func _build_cfg_tab() -> void:
 	_cfg_pick = o
 	h.add_child(o)
 	var f := LineEdit.new()
-	f.placeholder_text = "поиск: уворот, щит…"
+	f.placeholder_text = "поиск: радиус, урон…"
 	f.clear_button_enabled = true
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.text_changed.connect(func(t: String) -> void:
 		_find = t.strip_edges().to_lower()
-		_fill_cfg())
+		_fill_found())
 	top.add_child(f)
 	top.move_child(f, 0)
 	_cfg_find = f
@@ -295,6 +312,8 @@ func _build_cfg_tab() -> void:
 
 # группы вкладки, какие есть в game_config
 func _cfg_groups(tab: String) -> Array:
+	if tab == MAIN:
+		return [MAIN]
 	var have: Array = []
 	for p: Dictionary in g._lab_list(g.LAB_GC):
 		if world.owner_of(g.LAB_GC, p["name"]) != "":
@@ -315,6 +334,47 @@ func _cfg_go(tab: String) -> void:
 	_fill_cfg()
 	_to_top(_cfg_rows)
 
+func _fill_found() -> void:
+	match _tabs.current_tab:
+		2: _fill_cfg()
+		3: _fill_enemy()
+		4: _fill(_we_rows, _weapon_path(), "", _find)
+
+# вкладка «Враг»: сверху — на сколько он достаёт на самом деле и где водится, ниже настройки
+func _fill_enemy() -> void:
+	_fill(_en_rows, _enemy_path(), "", _find)
+	_en_reach.text = _reach_text()
+
+func _reach_text() -> String:
+	var d := Game.enemy_defs[_enemy] as EnemyDef
+	var ai: String = g._auto_ai(_enemy) if d.ai == "auto" else d.ai
+	var t := ""
+	if ai == "ranged" or ai == "caster":
+		t = "Стреляет с %.1f м." % d.shoot_from
+	elif ai == "exploder":
+		t = "Взрывается, подойдя на %.1f м." % d.explode_at
+	else:
+		var l: float = 0.0 if d.flying else d.lunge if d.lunge >= 0.0 else Game.cfg.enemy_lunge
+		t = "Бьёт с %.1f м, достаёт до %.1f м: радиус %.1f + запас %.1f + рывок %.1f." % [d.reach, d.reach + d.hit_extra + l, d.reach, d.hit_extra, l]
+		if ai == "leaper":
+			t += " Ещё прыгает с %.1f–%.1f м." % [d.leap_from.x, d.leap_from.y]
+		elif ai == "charger":
+			t += " Ещё разбегается с %.1f–%.1f м." % [d.charge_from.x, d.charge_from.y]
+	var where: Array = LabMobs.homes(_enemy)
+	return t + "\nНа полях: %s." % (", ".join(where) if not where.is_empty() else "ни в одном биоме")
+
+## открыть вкладку «Враг» на этом враге (и найти в ней слово)
+func open_enemy(id: String, find := "") -> void:
+	_enemy = id
+	for k in _en_pick.item_count:
+		if _en_pick.get_item_metadata(k) == id:
+			_en_pick.selected = k
+	_tabs.current_tab = 3
+	_cfg_find.text = find
+	_find = find.to_lower()
+	refresh()
+	_to_top(_en_rows)
+
 func _fill_cfg() -> void:
 	_cfg_pick.clear()
 	for t: String in _cfg_groups(_cfg_tab):
@@ -322,7 +382,30 @@ func _fill_cfg() -> void:
 		if t == _group:
 			_cfg_pick.selected = _cfg_pick.item_count - 1
 	_pick_mark(_cfg_strip, _cfg_tab)
-	_fill(_cfg_rows, g.LAB_GC, _group, _find)
+	if _group == MAIN and _find == "":
+		_fill_main()
+	else:
+		_fill(_cfg_rows, g.LAB_GC, _group, _find)
+
+static func in_main(nm: String) -> bool:
+	return MAIN_ROWS.any(func(r: Array) -> bool: return r.find(nm) > 0)
+
+func _fill_main() -> void:
+	_wipe(_cfg_rows)
+	var by := {}
+	for p: Dictionary in g._lab_list(g.LAB_GC):
+		by[p["name"]] = p
+	for r: Array in MAIN_ROWS:
+		_cfg_rows.add_child(_label(r[0], 17))
+		for nm: String in r.slice(1):
+			_cfg_rows.add_child(_prop_row(g.LAB_GC, by[nm]))
+	_cfg_rows.add_child(_label("Рядом по смыслу", 17))
+	for x: Array in [["Сколько стай и кто где водится →", func() -> void: world.call("_open", world.call("_find_page", "mobs"), "")],
+			["Уровни врагов по расстоянию →", func() -> void: world.call("_open", world.call("_find_page", "Мир: Враги: уровни и сколько их"), "")],
+			["Что вообще есть в игре: галочки →", func() -> void: world.call("_open", world.call("_find_page", "stuff"), "")]]:
+		_cfg_rows.add_child(_button(x[0], func() -> void:
+			_tabs.current_tab = 0
+			(x[1] as Callable).call()))
 
 func _build_pick_tab(title: String, enemy: bool) -> void:
 	var page := _plain_page(title)
@@ -339,10 +422,13 @@ func _build_pick_tab(title: String, enemy: bool) -> void:
 			o.add_item(Game.enemy_defs[ids[k]].title)
 			if ids[k] == _enemy:
 				o.selected = k
+			o.set_item_metadata(k, ids[k])
 		o.item_selected.connect(func(k: int) -> void:
 			_enemy = ids[k]
 			refresh())
-		page.add_child(_note("Меняется сразу у всех таких врагов. Внешность (модель) — у новых: нажми %s." % Game.cfg.lab_repeat_key))
+		_en_pick = o
+		_en_reach = _note("")
+		page.add_child(_en_reach)
 		_en_rows = _scroll(page)
 	else:
 		var defs: Array = g._weapon_defs()
@@ -413,6 +499,11 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 		if o != "" and (group == "" or p["group"] == group):
 			away[o] = true
 		return o == "")
+	if path == g.LAB_GC and find == "":   # самое нужное — на «★ Главное», здесь остальное
+		var was := list.size()
+		list = list.filter(func(p: Dictionary) -> bool: return p["group"] != group or not in_main(p["name"]))
+		if list.size() < was:
+			box.add_child(_button("Ещё %d из этой темы — на «%s» →" % [was - list.size(), MAIN], _cfg_go.bind(MAIN)))
 	for o: String in away:
 		if find == "":
 			var b: Control = world._way_to(o, path)
@@ -438,7 +529,7 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 		if g._lab_temp(p["name"]) or String(p["name"]) == "id":
 			continue
 		if find != "":
-			if not (String(p["desc"]) + " " + String(p["name"])).to_lower().contains(find):
+			if not world.found(String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"]), find):
 				continue
 		elif group != "" and p["group"] != group:
 			continue
@@ -476,6 +567,8 @@ func _prop_row(path: String, p: Dictionary) -> Control:
 		g._lab_put([[path, nm, v]])
 		mark.call()
 		_count()
+		if path.begins_with(g.ENEMIES) and _en_reach != null:
+			_en_reach.text = _reach_text()
 	var v0: Variant = g._lab_res(path).get(nm)
 	var w: Control = null
 	match int(p["type"]):
@@ -505,10 +598,30 @@ func _prop_row(path: String, p: Dictionary) -> Control:
 				o.selected = opts.find(String(v0))
 				o.item_selected.connect(func(k: int) -> void: put.call(opts[k]))
 				w = o
+			elif nm == "summon_id":
+				var o := OptionButton.new()
+				for id: String in Game.enemy_defs:
+					o.add_item(Game.enemy_defs[id].title)
+					o.set_item_metadata(o.item_count - 1, id)
+					if id == String(v0):
+						o.selected = o.item_count - 1
+				o.item_selected.connect(func(k: int) -> void: put.call(o.get_item_metadata(k)))
+				w = o
 			else:
-				var l := _label(String(v0) + "   (меняется в инспекторе)", 14)
-				l.modulate.a = 0.6
+				var l := LineEdit.new()
+				l.text = v0
+				l.text_changed.connect(put)
 				w = l
+		TYPE_VECTOR2I:
+			var ih := HBoxContainer.new()
+			for ax in 2:
+				ih.add_child(_spin(1, 12, 1, v0[ax], func(x: float) -> void:
+					var cur: Vector2i = g._lab_res(path).get(nm)
+					cur[ax] = int(x)
+					put.call(cur)))
+			w = ih
+		TYPE_ARRAY:
+			w = _ids_menu(nm, v0, put)
 		TYPE_COLOR:
 			var cb := ColorPickerButton.new()
 			cb.color = v0
@@ -536,6 +649,41 @@ func _prop_row(path: String, p: Dictionary) -> Control:
 		_count())
 	mark.call()
 	return vb
+
+# список id галочками: пещеры врага, любимые угощения
+func _ids_menu(nm: String, v0: Array, put: Callable) -> Control:
+	var all := {}
+	if nm == "appears_in":
+		for id: String in Game.biomes:
+			all[id] = String(Game.biomes[id].get("name", id))
+	else:
+		for md: Resource in g._materials().values():
+			all[String(md.get("id"))] = String(md.get("title"))
+	var now: Array[String] = []
+	now.assign(v0)
+	var b := MenuButton.new()
+	b.flat = false
+	b.clip_text = true
+	var say := func() -> void:
+		b.text = ", ".join(now.map(func(id: String) -> String: return all.get(id, id))) if not now.is_empty() else "никакие"
+	var m := b.get_popup()
+	m.hide_on_checkable_item_selection = false
+	for id: String in all:
+		m.add_check_item(all[id])
+		m.set_item_checked(m.item_count - 1, now.has(id))
+	m.index_pressed.connect(func(i: int) -> void:
+		var id: String = all.keys()[i]
+		var next: Array[String] = now.duplicate()
+		if next.has(id):
+			next.erase(id)
+		else:
+			next.append(id)
+		now = next
+		m.set_item_checked(i, next.has(id))
+		put.call(next)
+		say.call())
+	say.call()
+	return b
 
 func _slider(p: Dictionary, v: float, put: Callable) -> Control:
 	var isint := int(p["type"]) == TYPE_INT
