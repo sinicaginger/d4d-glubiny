@@ -135,7 +135,6 @@ const NAMES := [
 	["Замки и башни"], ["res://config/castles/", "title", "Первый такой"], ["res://config/castles/", "more_titles", "Следующие такие же, по одному в строке"],
 	["Город в песках"], ["res://config/sand_city.tres", "title", "Город под миражом"],
 	["Снега"], ["res://config/snow_crown.tres", "title", "Ледяная корона"], ["res://config/snow_giant.tres", "title", "Великан с ёлками на спине"], ["res://config/warm_lantern.tres", "title", "Фонарь из короны"],
-	["Корень кошмара"], ["res://config/night_root.tres", "map_title", "Корень"], ["res://config/night_root.tres", "map_bloom_title", "Земля после него"],
 	["Угольные шахты"], ["res://config/coal_mine.tres", "title", "Угольная шахта"],
 	["Захваченные места"], ["res://config/captured/", "title", "Пока захвачено"], ["res://config/captured/", "free_title", "Когда свободно"],
 	["Поляны монстров"], ["res://config/glades/", "title", "Поляна"],
