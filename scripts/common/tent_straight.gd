@@ -1,15 +1,13 @@
 class_name TentStraight
 extends RefCounted
 ## Прямые палатки: стенки и скаты — ровные полотнища, каркас — бруски. Собирает сетки и столкновения для TentLook.
-## Пол квадратный, сторона 2 × HALF; у пятистенной — пятиугольник. Стенки: 0 — вход (+Z), дальше по кругу через +X.
+## Пол квадратный, сторона 2 × HALF. Стенки: 0 — вход (+Z), 1 — справа (+X), 2 — задняя, 3 — слева.
 
-enum {HOUSE, WEDGE, BOX, PYRAMID, PENTA = 5}   # 4 — купол
+enum {HOUSE, WEDGE, BOX, PYRAMID}
 const HALF := 2.1
-const HALF5 := 2.9         # пятистенная: от середины до стенки
 const DOOR := TentLook.DOOR
 const WALL := 1.5          # стенка домика
 const LOW := 0.95          # стенка пирамиды
-const LOW5 := 1.6          # стенка пятистенной
 const THICK := 0.05
 const POLE := 0.07
 
@@ -20,32 +18,30 @@ var _n := PackedVector3Array()
 var _c := PackedColorArray()
 
 static func high(kind: int) -> float:
-	return [2.85, 3.0, 2.5, 3.1, 0.0, 3.9][kind]
+	return [2.85, 3.0, 2.5, 3.1][kind]
 
 static func roof(kind: int, p: Vector3) -> float:
 	match kind:
 		HOUSE: return lerpf(high(kind), WALL, absf(p.x) / HALF)
 		WEDGE: return lerpf(high(kind), 0.0, absf(p.x) / HALF)
 		BOX: return _box_y(p.z)
-		PENTA: return lerpf(high(kind), LOW5, minf(1.0, TentLook.apothem(p) / HALF5))
 	return lerpf(high(kind), LOW, maxf(absf(p.x), absf(p.z)) / HALF)
 
 func make(kind: int, colors: Array[Color], bed: Mesh) -> Dictionary:
 	cols = colors
 	var ms: Array[Mesh] = []
-	for i in (5 if kind == PENTA else 4):
+	for i in 4:
 		match kind:
 			HOUSE, WEDGE: _gabled(i, kind == WEDGE)
 			BOX: _box(i)
-			PENTA: _pyramid(i, 5, HALF5, LOW5, high(kind), 2.25)
-			_: _pyramid(i, 4, HALF, LOW, high(kind), 2.05)
+			_: _pyramid(i)
 		ms.append(_take())
 	_lamp(high(kind))
 	if kind == BOX:
 		_box_roof()
 	var hub := _take()
-	_floor(5 if kind == PENTA else 4, HALF5 if kind == PENTA else HALF)
-	return {"petals": ms, "hub": hub, "floor": _take(), "bed": bed, "bed_at": Vector3(0, 0, -0.3) if kind == PENTA else Vector3.ZERO, "solids": solids}
+	_floor()
+	return {"petals": ms, "hub": hub, "floor": _take(), "bed": bed, "solids": solids}
 
 # ───── ФОРМЫ ─────
 
@@ -149,46 +145,42 @@ func _box_roof() -> void:
 	for x: float in [-1.0, 1.0]:
 		_post(Vector3(x * (w - 0.06), pts[2].y, z1 - 0.06))
 
-# пирамида и пятистенная: n стенок, столько же скатов в одну вершину, вход под прямым козырьком.
-# half — от середины до стенки, wall — её высота, top — вершина, dt — верх входа
-func _pyramid(i: int, n5: int, half: float, wall: float, top: float, dt: float) -> void:
-	var out := TentLook.side(i, n5)
-	var wide := half * tan(PI / float(n5))   # полширины стенки
-	var many := n5 > 4
+# пирамида: низкие стенки, четыре ската в одну вершину, вход под прямым козырьком
+func _pyramid(i: int) -> void:
+	var out := TentLook.side(i, 4)
 	var sd := Vector3(out.z, 0, -out.x)
-	var a := out * half - sd * wide
-	var b := out * half + sd * wide
+	var wall := LOW
+	var top := high(PYRAMID)
+	var a := out * HALF - sd * HALF
+	var b := out * HALF + sd * HALF
 	var h := Vector3(0, wall, 0)
 	var tip := Vector3(0, top, 0)
-	var n := (out * (top - wall) + Vector3.UP * half).normalized()
+	var n := (out * (top - wall) + Vector3.UP * HALF).normalized()
 	_bar(a + Vector3(0, -0.6, 0), a + h, POLE, TentLook.FRAME)
 	_bar(a + h, tip, POLE, TentLook.FRAME)
 	if i > 0:
-		_plate([a, b, b + h, a + h], out, TentLook.FABRIC2 if many or i == 2 else TentLook.FABRIC)
-		_plate([a + h, b + h, tip], n, TentLook.FABRIC2 if not many and i == 2 else TentLook.FABRIC)
+		_plate([a, b, b + h, a + h], out, TentLook.FABRIC2 if i == 2 else TentLook.FABRIC)
+		_plate([a + h, b + h, tip], n, TentLook.FABRIC2 if i == 2 else TentLook.FABRIC)
 		_bar(a + h, b + h, POLE, TentLook.FRAME)
-		_skirt(i, n5, half)
-		_strip(out * half + Vector3(0, 0.34, 0), out, wide - 0.35)
-		if many:
-			_window(out * half + Vector3(0, 1.02, 0), out, Vector3.UP, 0.75, 0.32)
-			_seam((out * half + h).lerp(tip, 0.5), n, wide * 0.5)
-		elif i != 2:
-			_window((out * half + h).lerp(tip, 0.32), n, (tip - out * half - h).normalized(), 0.55, 0.26)
+		_skirt(i)
+		_strip(out * HALF + Vector3(0, 0.34, 0), out, HALF - 0.35)
+		if i != 2:
+			_window((out * HALF + h).lerp(tip, 0.32), n, (tip - out * HALF - h).normalized(), 0.55, 0.26)
 		return
-	var slope := func(x: float, z: float) -> Vector3: return Vector3(x, lerpf(top, wall, z / half), z)
-	var zr := DOOR / tan(PI / float(n5))   # где край входа встречается с ребром
-	var zt := half * (top - dt) / (top - wall)   # где скат выше входа
+	var dt := 2.05
+	var slope := func(x: float, z: float) -> Vector3: return Vector3(x, lerpf(top, wall, z / HALF), z)
+	var zt := HALF * (top - dt) / (top - wall)   # где скат выше входа
 	for x: float in [-1.0, 1.0]:
 		var e := x * DOOR
-		_plate([Vector3(x * wide, 0, half), Vector3(e, 0, half), Vector3(e, wall, half), Vector3(x * wide, wall, half)], out, TentLook.FABRIC2)
-		_plate([Vector3(x * wide, wall, half), Vector3(e, wall, half), slope.call(e, zr)], n, TentLook.FABRIC if many else TentLook.FABRIC2)
-		_plate([Vector3(e, wall, half), Vector3(e, dt, half), Vector3(e, dt, zt)], Vector3(x, 0, 0), TentLook.FABRIC)   # щёки входа
-		_bar(Vector3(x * wide, wall, half), Vector3(e, wall, half), POLE, TentLook.FRAME)
-		_bar(Vector3(e, -0.4, half), Vector3(x * wide, -0.4, half), 0.8, TentLook.FRAME, 0.07)
-		_door_side(x, dt, half)
-	_plate([Vector3(-DOOR, dt, zt), Vector3(DOOR, dt, zt), slope.call(DOOR, zr), tip, slope.call(-DOOR, zr)], n, TentLook.FABRIC if many else TentLook.FABRIC2)
-	_bar(Vector3(-DOOR, dt, half), Vector3(DOOR, dt, half), 0.07, TentLook.LAMP)
-	_awning(dt + 0.08, half, half - zt)
+		_plate([Vector3(x * HALF, 0, HALF), Vector3(e, 0, HALF), Vector3(e, wall, HALF), Vector3(x * HALF, wall, HALF)], out, TentLook.FABRIC2)
+		_plate([Vector3(x * HALF, wall, HALF), Vector3(e, wall, HALF), slope.call(e, DOOR)], n, TentLook.FABRIC2)
+		_plate([Vector3(e, wall, HALF), Vector3(e, dt, HALF), Vector3(e, dt, zt)], Vector3(x, 0, 0), TentLook.FABRIC)   # щёки входа
+		_bar(Vector3(x * HALF, wall, HALF), Vector3(e, wall, HALF), POLE, TentLook.FRAME)
+		_bar(Vector3(e, -0.4, HALF), Vector3(x * HALF, -0.4, HALF), 0.8, TentLook.FRAME, 0.07)
+		_door_side(x, dt, HALF)
+	_plate([Vector3(-DOOR, dt, zt), Vector3(DOOR, dt, zt), slope.call(DOOR, DOOR), tip, slope.call(-DOOR, DOOR)], n, TentLook.FABRIC2)
+	_bar(Vector3(-DOOR, dt, HALF), Vector3(DOOR, dt, HALF), 0.07, TentLook.LAMP)
+	_awning(dt + 0.08, HALF, HALF - zt)
 
 # ───── ДЕТАЛИ ─────
 
@@ -219,10 +211,10 @@ func _post(top: Vector3) -> void:
 	_bar(Vector3(top.x, -0.05, top.z), Vector3(top.x, 0.08, top.z), 0.17, TentLook.FRAME)
 
 # тёмный низ стенки: уходит в землю
-func _skirt(i: int, n := 4, half := HALF) -> void:
-	var out := TentLook.side(i, n)
-	var sd := Vector3(out.z, 0, -out.x) * half * tan(PI / float(n))
-	_bar(out * half - sd + Vector3(0, -0.3, 0), out * half + sd + Vector3(0, -0.3, 0), 0.8, TentLook.FRAME, 0.07)
+func _skirt(i: int) -> void:
+	var out := TentLook.side(i, 4)
+	var sd := Vector3(out.z, 0, -out.x) * HALF
+	_bar(out * HALF - sd + Vector3(0, -0.3, 0), out * HALF + sd + Vector3(0, -0.3, 0), 0.8, TentLook.FRAME, 0.07)
 
 func _strip(at: Vector3, n: Vector3, half: float) -> void:
 	var sd := Vector3.UP.cross(n).normalized() * half
@@ -251,30 +243,20 @@ func _lamp(top: float) -> void:
 	_bar(Vector3(0, top - 0.98, 0), Vector3(0, top - 0.72, 0), 0.18, TentLook.WINDOW)
 	_bar(Vector3(0, top - 1.03, 0), Vector3(0, top - 0.98, 0), 0.24, TentLook.FRAME)
 
-func _floor(n: int, half: float) -> void:
+func _floor() -> void:
 	var y := TentLook.FLOOR
-	var ring := func(r: float) -> PackedVector2Array:   # углы пола
-		var out := PackedVector2Array()
-		for i in n:
-			var a := (float(i) + 0.5) * TAU / float(n)
-			out.append(Vector2(sin(a), cos(a)) * r / cos(PI / float(n)))
-		return out
-	var all: PackedVector2Array = ring.call(half)
-	var w := half * 1.3
-	for k in 24:   # половицы
-		var x0 := lerpf(-w, w, float(k) / 24.0)
-		var x1 := lerpf(-w, w, float(k + 1) / 24.0)
-		for q: PackedVector2Array in Geometry2D.intersect_polygons(all, PackedVector2Array([Vector2(x0, -9), Vector2(x1, -9), Vector2(x1, 9), Vector2(x0, 9)])):
-			for i in range(1, q.size() - 1):
-				_tri(Vector3(q[0].x, y, q[0].y), Vector3(q[i].x, y, q[i].y), Vector3(q[i + 1].x, y, q[i + 1].y), Vector3.UP, cols[TentLook.MAT if k % 2 == 0 else TentLook.MAT2])
-	_bar(Vector3(-DOOR, y - 0.31, half + 0.03), Vector3(DOOR, y - 0.31, half + 0.03), 0.6, TentLook.FRAME, 0.14)   # порог
-	_bar(Vector3(-DOOR, y - 0.37, half + 0.22), Vector3(DOOR, y - 0.37, half + 0.22), 0.6, TentLook.FRAME, 0.26)
+	var n := 12
+	for k in n:
+		var x0 := lerpf(-HALF, HALF, float(k) / float(n))
+		var x1 := lerpf(-HALF, HALF, float(k + 1) / float(n))
+		_quad4(Vector3(x0, y, HALF), Vector3(x1, y, HALF), Vector3(x1, y, -HALF), Vector3(x0, y, -HALF), Vector3.UP, cols[TentLook.MAT if k % 2 == 0 else TentLook.MAT2])
+	_bar(Vector3(-DOOR, y - 0.31, HALF + 0.03), Vector3(DOOR, y - 0.31, HALF + 0.03), 0.6, TentLook.FRAME, 0.14)   # порог
+	_bar(Vector3(-DOOR, y - 0.37, HALF + 0.22), Vector3(DOOR, y - 0.37, HALF + 0.22), 0.6, TentLook.FRAME, 0.26)
 	var pts := PackedVector3Array()
-	for q: Vector2 in ring.call(half + 0.1):
-		pts.append(Vector3(q.x, y, q.y))
-	for q: Vector2 in ring.call(half + 0.75):
-		pts.append(Vector3(q.x, y - 0.3, q.y))
-		pts.append(Vector3(q.x, -TentLook.DEEP, q.y))
+	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		pts.append(Vector3(s.x * (HALF + 0.1), y, s.y * (HALF + 0.1)))
+		pts.append(Vector3(s.x * (HALF + 0.75), y - 0.3, s.y * (HALF + 0.75)))
+		pts.append(Vector3(s.x * (HALF + 0.75), -TentLook.DEEP, s.y * (HALF + 0.75)))
 	solids.append(pts)
 
 # ───── ГЕОМЕТРИЯ ─────

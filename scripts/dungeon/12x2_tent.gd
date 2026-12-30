@@ -11,13 +11,13 @@ var _tent_plants: Array[Dictionary] = []   # цветы под полом: сп�
 var _tent_inv := Transform3D.IDENTITY   # из мира в метры палатки
 
 func _tent_near() -> bool:
-	return not tent_at.is_empty() and _camp().tent_on and _tent_pos().distance_to(player.global_position) < TentLook.reach() * _camp().tent_size + 3.2
+	return not tent_at.is_empty() and _camp().tent_on and _tent_pos().distance_to(player.global_position) < TentLook.R * _camp().tent_size + 3.2
 
 # точка p внутри (по полу). grow — с запасом наружу
 func _tent_in(p: Vector3, grow := 0.0) -> bool:
-	if tent_at.is_empty() or not is_instance_valid(tent_node) or absf(p.x - float(tent_at[0])) > 9.0 or absf(p.z - float(tent_at[2])) > 9.0:
+	if tent_at.is_empty() or not is_instance_valid(tent_node) or absf(p.x - float(tent_at[0])) > 6.0 or absf(p.z - float(tent_at[2])) > 6.0:
 		return false
-	return TentLook.apothem(_tent_inv * p) < TentLook.reach() + grow
+	return TentLook.apothem(_tent_inv * p) < TentLook.R + grow
 
 # ───── ПОСТАВИТЬ И СВЕРНУТЬ ─────
 
@@ -63,8 +63,7 @@ func _tent_key() -> void:
 # место перед героем, а если рядом есть заметно ровнее — там: {p, why}
 func _tent_place(fw: Vector3) -> Dictionary:
 	var s := _camp().tent_size
-	TentLook.warm_up(_camp())   # от формы зависит, сколько нужно места
-	var from := player.global_position + fw * ((TentLook.reach() + TentLook.FLAP) * s + 1.1)
+	var from := player.global_position + fw * ((TentLook.R + TentLook.FLAP) * s + 1.1)
 	var first := ""
 	var best := Vector3.INF
 	var bs := INF
@@ -85,7 +84,7 @@ var _tent_drop := 0.0   # перепад земли на месте, что пр
 # почему здесь не поставить; "" — можно
 func _tent_bad(p: Vector3) -> String:
 	var cd := _camp()
-	var r := TentLook.reach() * cd.tent_size
+	var r := TentLook.R * cd.tent_size
 	var me := player.global_position
 	if Vector2(p.x - me.x, p.z - me.z).length() < r + 0.9:
 		return "Тут тесно, отойди немного"
@@ -113,7 +112,7 @@ func _tent_bad(p: Vector3) -> String:
 			lo = minf(lo, y)
 			hi = maxf(hi, y)
 	_tent_drop = hi - lo
-	if hi - lo > cd.tent_slope * cd.tent_size * TentLook.reach() / TentLook.R:
+	if hi - lo > cd.tent_slope * cd.tent_size:
 		return "Слишком круто, нужно место поровнее"
 	for it: Dictionary in interacts:
 		var ip: Vector3 = it["pos"]
@@ -170,14 +169,14 @@ func _tent_show() -> void:
 	world_root.add_child(root)
 	tent_node = root
 	TentLook.warm_up(cd)   # отсюда известна форма
-	root.global_transform = _tent_lay(p, float(tent_at[3]), TentLook.reach() * s)
+	root.global_transform = _tent_lay(p, float(tent_at[3]), TentLook.R * s)
 	_tent_inv = (root.global_transform * Transform3D(Basis.from_scale(Vector3.ONE * s), Vector3.ZERO)).affine_inverse()
 	var solids: Array[PackedVector3Array] = []
 	if cd.tent_scene != null:
 		var own := cd.tent_scene.instantiate() as Node3D
 		own.scale = Vector3.ONE * s
 		root.add_child(own)
-		solids = [PackedVector3Array([Vector3(-TentLook.reach(), 0, -TentLook.reach()), Vector3(TentLook.reach(), 0, -TentLook.reach()), Vector3(-TentLook.reach(), 0, TentLook.reach()), Vector3(TentLook.reach(), 0, TentLook.reach()), Vector3(0, TentLook.high(), 0)])]
+		solids = [PackedVector3Array([Vector3(-TentLook.R, 0, -TentLook.R), Vector3(TentLook.R, 0, -TentLook.R), Vector3(-TentLook.R, 0, TentLook.R), Vector3(TentLook.R, 0, TentLook.R), Vector3(0, TentLook.high(), 0)])]
 	else:
 		tent_look = TentLook.new()
 		tent_look.build(cd)
@@ -199,10 +198,10 @@ func _tent_show() -> void:
 		_tent_lamp.position = Vector3(0.0, TentLook.high() - 0.95, 0.0) * s
 		_tent_lamp.light_energy = 0.0
 		root.add_child(_tent_lamp)
-	interacts.append({"kind": "tent", "pos": root.global_position + Vector3(0, 0.6, 0) if cd.tent_scene == null else root.global_transform * Vector3(0, 0.6, TentLook.reach() * s + 0.6)})
+	interacts.append({"kind": "tent", "pos": root.global_position + Vector3(0, 0.6, 0) if cd.tent_scene == null else root.global_transform * Vector3(0, 0.6, TentLook.R * s + 0.6)})
 	# под полом ничего не растёт, враги внутрь не ходят
 	_surf_wait_all()
-	var n := ceili((TentLook.reach() * s) / CELL) + 1
+	var n := ceili((TentLook.R * s) / CELL) + 1
 	var mc := _cell_of(p)
 	for y in range(-n, n + 1):
 		for x in range(-n, n + 1):
@@ -237,7 +236,7 @@ func _tent_lay(p: Vector3, yaw: float, r: float) -> Transform3D:
 	var lift := -INF
 	for k in 25:
 		var a := TAU * float(k % 12) / 12.0
-		var q := p + (Vector3(sin(a), 0, cos(a)) * (r * (0.5 if k < 12 else (1.0 if TentLook.shape == TentLook.DOME else 1.2))) if k < 24 else Vector3.ZERO)
+		var q := p + (Vector3(sin(a), 0, cos(a)) * (r * (0.5 if k < 12 else (1.0 if TentLook.shape == TentLook.DOME else 1.15))) if k < 24 else Vector3.ZERO)
 		var plane := p.y - (up.x * (q.x - p.x) + up.z * (q.z - p.z)) / up.y
 		lift = maxf(lift, _surf_raw(q.x, q.z) - plane)
 	return Transform3D(Basis(sd, up, sd.cross(up)), p + Vector3(0, lift, 0))
@@ -247,12 +246,12 @@ func _tent_out(p: Vector3) -> Vector3:
 	var c := _tent_pos()
 	var v := Vector3(p.x - c.x, 0, p.z - c.z)
 	v = v.normalized() if v.length() > 0.1 else Vector3.BACK
-	var q := c + v * (TentLook.reach() * _camp().tent_size + 1.5)
+	var q := c + v * (TentLook.R * _camp().tent_size + 1.5)
 	return Vector3(q.x, _surf_raw(q.x, q.z), q.z)
 
 func _tent_wake_at() -> Vector3:
 	if tent_look == null:
-		return tent_node.global_transform * Vector3(0, 1.0, TentLook.reach() * _camp().tent_size + 1.0)
+		return tent_node.global_transform * Vector3(0, 1.0, TentLook.R * _camp().tent_size + 1.0)
 	return tent_node.global_transform * (Vector3(0, TentLook.FLOOR, 0.3) * _camp().tent_size) + Vector3(0, 1.0, 0)
 
 # ───── МИР ВОКРУГ ─────
@@ -283,7 +282,7 @@ func _fr_can(p: Vector3) -> bool:
 	if tent_node == null or not _tent_in(p, 0.35):
 		return true
 	var l := _tent_inv * p
-	return tent_look != null and (TentLook.apothem(l) < TentLook.reach() - 0.35 or (absf(l.x) < TentLook.DOOR - 0.15 and l.z > 0.0))
+	return tent_look != null and (TentLook.apothem(l) < TentLook.R - 0.35 or (absf(l.x) < TentLook.DOOR - 0.15 and l.z > 0.0))
 
 func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	return super(_tent_out(pos) if _tent_in(pos, 0.3) else pos, kind, lvl)
@@ -295,7 +294,7 @@ func _lit_grass() -> void:
 		return
 	var was := _lit_grass0
 	_lit_grass0 = was.duplicate() as Image
-	var r := (TentLook.reach() + 0.1) * _camp().tent_size
+	var r := (TentLook.R + 0.1) * _camp().tent_size
 	var c := _tent_pos()
 	var door := c + tent_node.global_basis.z * (r + 0.6)
 	for y in range(int((c.z - r * 1.1) / HM_RES), int((c.z + r * 1.1) / HM_RES) + 2):
@@ -351,7 +350,7 @@ func _crown_tick(delta: float) -> void:
 		return
 	var on := _camp().tent_open and tp_on and _tent_inside()
 	var eye := _tent_inv * cam.global_position
-	var out := on and (TentLook.apothem(eye) > TentLook.reach() * 0.75 or eye.y > TentLook.high() * 0.8)
+	var out := on and (TentLook.apothem(eye) > TentLook.R * 0.75 or eye.y > TentLook.high() * 0.8)
 	for i in tent_look.petals.size():
-		_dom_veil(tent_look.petals[i], 1 if out and eye.dot(TentLook.side(i, tent_look.petals.size())) > -0.35 * TentLook.reach() else 0)
+		_dom_veil(tent_look.petals[i], 1 if out and eye.dot(TentLook.side(i, tent_look.petals.size())) > -0.35 * TentLook.R else 0)
 	_dom_veil(tent_look.head, 1 if out and eye.y > 1.6 else 0)
