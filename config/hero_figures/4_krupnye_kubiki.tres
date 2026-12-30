@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="HeroFigureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hero_figure_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Кубики как у друзей"
+shade = 0.0
+voxel = 0.0443
+head_size = Vector3(0.354, 0.354, 0.31)
+torso_width = 0.3
+waist = 0.8
+neck_thick = 0.09
+shoulder_slope = 1.0
+torso_depth = 0.2
+hips_width = 0.3
+arm_thick = 0.09
+leg_thick = 0.14
+hand_size = 0.09
+foot_size = Vector3(0.15, 0.13, 0.27)
+leg_length = 0.84
+arm_length = 0.76
+torso_length = 0.72
+neck_length = 1.15
+shoulder_width = 0.85
+hip_width = 0.95
+hair_thick = 1
