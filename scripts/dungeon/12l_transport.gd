@@ -2,7 +2,7 @@ extends "res://scripts/dungeon/12l_litter.gd"
 # КАК ДОСТАЁТСЯ ТРАНСПОРТ: сарай с ржавым мотоциклом, детали, механик, машина во дворе вышки. Настройки — config/transport.tres (TransportDef).
 # Места каждый раз выходят теми же из номера мира и не хранятся. В герое (poi_done): "veh:moto", "veh:car" — получено,
 # "veh:seen" — сарай замечен, "veh:ask" — механик рассказал о деталях, "veh:p0…" — деталь поднята, "veh:g0…" — отдана.
-# Нужное место в мире не нашлось — транспорт всё равно достаётся: нет сарая — мотоцикл сам появится рядом, нет вышек — машина в поле.
+# Нужное место в мире не нашлось — транспорт всё равно достаётся: нет сарая (или он выключен галочкой shed) — мотоцикл сам появится рядом, нет вышек — машина в поле.
 
 const TR_FILE := "res://config/transport.tres"
 const TR_KEYS: Array[String] = ["veh:car", "veh:moto"]   # по номеру: VEH_FILES
@@ -79,7 +79,7 @@ func _surf_captured() -> void:
 	var side := rng.randf() * TAU
 	if not ps.is_empty():
 		side = Vector2(((ps[0] as Dictionary)["cell"] as Vector2i) - village_cell).angle()
-	var c := _tr_spot(rng, village_cell, from, from + d.shed_band, TR_R + 1, true, side)
+	var c := _tr_spot(rng, village_cell, from, from + d.shed_band, TR_R + 1, true, side) if d.shed else Vector2i(-1, -1)
 	if c.x >= 0:
 		_tr_shed_make(c)
 		var a0 := rng.randf() * TAU
@@ -378,7 +378,7 @@ func _tr_sync() -> void:
 		_tr_drop(_tr_man)
 		_tr_man = null
 	if moto_on and tr_shed.is_empty() and not _veh_have(1) and _tr_freed(maxi(1, d.moto_after)):
-		_tr_give(1, _car_place_near(_cell_of(player.global_position)))   # сараю не нашлось места
+		_tr_give(1, _car_place_near(_cell_of(player.global_position)))   # сарай выключен или ему не нашлось места
 	# детали: лежат с самого начала, но светятся и видны на карте, когда о них рассказали
 	for p: Dictionary in tr_parts:
 		want = moto_on and not _veh_have(1) and not poi_done.has(p["key"])
