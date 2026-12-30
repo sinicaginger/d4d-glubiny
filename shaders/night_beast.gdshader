@@ -1,5 +1,5 @@
 shader_type spatial;
-// Ночные твари (scripts/common/night_beast.gd): краски из вершин, щупальца извиваются сами. Альфа краски меньше 1 — это место светится.
+// Ночные твари (scripts/common/night_beast.gd) и злые друзья (sway = 0): краски из вершин, щупальца извиваются сами. Альфа краски меньше 1 — это место светится.
 uniform float glow = 2.4;
 instance uniform float sway = 1.0;      // насколько сильно извиваются
 instance uniform float phase = 0.0;
@@ -21,5 +21,5 @@ void fragment() {
 	float lit = step(COLOR.a, 0.75);
 	ALBEDO = mix(c, vec3(1.0), flash * 0.6);
 	ROUGHNESS = 0.85;
-	EMISSION = c * lit * glow + c * 0.10 + vec3(flash * 0.35);
+	EMISSION = c * lit * glow + c * (0.16 + 0.3 * smoothstep(0.35, 0.7, min(c.r, min(c.g, c.b)))) + vec3(flash * 0.35);
 }

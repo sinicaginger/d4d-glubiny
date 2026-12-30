@@ -7,7 +7,6 @@ extends Node3D
 static var _kits := {}       # вид → набор
 static var _jobs := {}       # вид → [номер задачи, {куда положить}]: кадр сборку не ждёт
 static var _mat: ShaderMaterial
-static var _white: StandardMaterial3D
 
 var kit := {}
 var _body: MeshInstance3D    # тварь
@@ -28,10 +27,6 @@ static func look(d: NightTurnDef) -> void:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://shaders/night_beast.gdshader")
-		_white = StandardMaterial3D.new()
-		_white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_white.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_white.albedo_color = Color(1, 1, 1, 0.55)
 	_mat.set_shader_parameter("glow", d.beast_glow)
 
 # готовый набор; {} — ещё нет (спросить в следующем кадре). Не больше двух сборок сразу: потоки нужны и миру
@@ -83,6 +78,10 @@ func wear(k: Dictionary, was: Node3D) -> void:
 	_pal.build(k["def"], false, randf() * 9.0)
 	_pal.remove_from_group(CharInk.BEASTS)      # обводит его владелец — враг
 	_pal.rotation.y = PI
+	for p: String in _pal.parts:       # зубы и шерсть чуть видны и в темноте
+		var mi: MeshInstance3D = _pal.parts[p]
+		mi.material_override = _mat
+		mi.set_instance_shader_parameter("sway", 0.0)
 
 ## снова прежняя фигурка
 func off() -> void:
@@ -104,13 +103,12 @@ static func tall(k: Dictionary) -> float:
 func flash(k: float) -> void:
 	if absf(k - _flash) < 0.02:
 		return
-	var was := _flash > 0.3
 	_flash = k
 	if _body != null:
 		_body.set_instance_shader_parameter("flash", k)
-	elif was != (k > 0.3):
+	else:
 		for p: String in _pal.parts:
-			(_pal.parts[p] as MeshInstance3D).material_overlay = _white if k > 0.3 else null
+			(_pal.parts[p] as MeshInstance3D).set_instance_shader_parameter("flash", k)
 
 ## v — скорость, м/с; bite — замах
 func step(delta: float, v: float, bite: float) -> void:
