@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z_night_turn.gd"
+extends "res://scripts/dungeon/12z3_death.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
