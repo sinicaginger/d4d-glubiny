@@ -19,3 +19,4 @@ tame_help = 9
 tame_power = 0.4
 tame_fight = 0.2
 tame_element = 3
+nature = 4
