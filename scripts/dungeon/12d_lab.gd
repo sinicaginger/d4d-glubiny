@@ -29,7 +29,7 @@ const LAB_CAR := "res://config/car_big.tres"
 const INK_LAB := "res://config/ink.tres"   # обводку перекрасит _ink_tick (13b3_ink.gd)
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
-	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/snow_crown.tres", "res://config/warm_lantern.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/coal_mine.tres", "res://config/wonders.tres", "res://config/wonders/", "res://config/loot.tres", "res://config/loot/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
+	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/snow_crown.tres", "res://config/warm_lantern.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/coal_mine.tres", "res://config/mining.tres", "res://config/veins/", "res://config/wonders.tres", "res://config/wonders/", "res://config/loot.tres", "res://config/loot/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
 
 # картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
 func _lab_tex(path: String, nm: String, v: Variant) -> void:
@@ -75,6 +75,9 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	r.set(nm.get_file(), v)
 	if path == LOOK_FILE or path.begins_with(HeroAnime.DIR):
 		_figure_show()
+		return
+	if path.begins_with("res://config/worn"):
+		_hero_relook()
 		return
 	if not surface or path == INK_LAB:
 		return
@@ -737,7 +740,7 @@ func _lab_text() -> String:
 	s += "Твои удары: %d · урон %d" % [int(lab_m["hits"]), int(round(float(lab_m["dmg"])))]
 	if tf > 0.5:
 		s += " · %.1f в секунду" % (float(lab_m["dmg"]) / tf)
-	s += "\nПо тебе: %d · урон %d (%d%% здоровья)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
+	s += "\nПо тебе: %d · урон %d (%d%% HP)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
 	s += "\nПарирований %d · идеальных уворотов %d" % [int(lab_m["parry"]), int(lab_m["dodge"])]
 	return s
 

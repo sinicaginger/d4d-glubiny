@@ -296,11 +296,11 @@ static func _front(g: VoxGrid, col: int, y: float, v: int) -> void:
 static func _hips(d: HeroLookDef, v: float, what: int, waist: float) -> VoxGrid:
 	var w := d.hips_width * 0.5
 	var z := d.torso_depth * 0.5
-	var low := maxf(maxf(d.skirt_length, 0.24) if d.skirt else 0.12, d.cape_length if d.cape and what & 2 else 0.0)
+	var low := maxf(maxf(d.skirt_length, 0.24) if d.skirt and d.skirt_length > 0.0 else 0.12, d.cape_length if d.cape and what & 2 else 0.0)
 	var g := _grid(d, maxf(w * 1.9, z * 2.0 + 0.12), 0.2, low + 0.12)
 	if what & 1:
 		lathe(g, 0.0, [[-0.1, w * 0.84, z * 0.86, 0.0, PANTS], [-0.04, w * 0.98, z * 0.98, 0.0, PANTS], [0.03, w * 0.9, z * 0.9, 0.0, PANTS], [waist, w * 0.62, z * 0.7, 0.0, PANTS]], 2.6)
-		if d.skirt:
+		if d.skirt and d.skirt_length > 0.0:   # 0 — юбка спрятана под пальто (WornVox)
 			_flare(g, d, v, waist - v * 1.1, waist - maxf(d.skirt_length, 0.24), 1.42, TRIM, TRIM_D, true)
 		else:
 			# низ рубахи поверх штанов: чуть расклёшен, по краю темнее

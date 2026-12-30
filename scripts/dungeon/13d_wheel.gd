@@ -260,7 +260,7 @@ func _wheel_about(it: Dictionary) -> String:
 		"hook": return "Зажми левую кнопку, прицелься в камень, отпусти"
 		"rope": return "У обрыва или скалы, левая кнопка"
 		"glow", "bomb": return "Левая кнопка бросает"
-		"heal": return "Выпить: здоровье +%d%%" % roundi(CFG.heal_potion * 100.0)
+		"heal": return "Выпить: HP +%d%%" % roundi(CFG.heal_potion * 100.0)
 		"potion": return "Выпить"
 		"food":
 			var r := _recipe(String(it.get("id", "")))

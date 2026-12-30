@@ -102,7 +102,7 @@ func _wev_free(pp: Vector3) -> bool:
 			return false
 	if d.calm:
 		for e: Dictionary in enemies:
-			if bool(e["aggro"]) and is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(pp) < 35.0:
+			if bool(e["aggro"]) and not e.has("stroll") and is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(pp) < 35.0:
 				return false
 	return true
 

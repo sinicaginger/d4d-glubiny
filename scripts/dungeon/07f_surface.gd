@@ -3654,7 +3654,7 @@ var _hot_live_mt := {}
 
 func _hot_live() -> void:
 	var fs: Array = []
-	for pth: String in HOT_LIVE_FILES:
+	for pth: String in HOT_LIVE_FILES + ["res://config/worn.tres", "res://config/worn/"]:
 		if pth.ends_with("/"):
 			fs.append_array(FileWatch.res(pth.trim_suffix("/")))
 		elif FileAccess.file_exists(pth):
@@ -3663,7 +3663,9 @@ func _hot_live() -> void:
 		var m := _hot_mtime(pth)
 		if _hot_live_mt.has(pth) and _hot_live_mt[pth] != m:
 			Game.reread(pth)
-			if pth == "res://config/water.tres":
+			if pth.begins_with("res://config/worn"):   # посадка надетых вещей
+				call("_worn_hot")
+			elif pth == "res://config/water.tres":
 				_water_look()
 			elif pth == "res://config/fire.tres":
 				_fire_look()

@@ -244,6 +244,7 @@ func _in_firelight(p: Vector3, add := 0.0) -> bool:
 			return true
 	return false
 
+# (так же ходят дневные слизни, 12z2_day_slimes.gd)
 # шаг ночной твари: в круг огня и в деревню не заходит — обходит по краю; копатель не выходит со своей земли
 func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	var len := Vector2(mv.x, mv.z).length()

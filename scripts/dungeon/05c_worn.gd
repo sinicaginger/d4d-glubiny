@@ -1,0 +1,52 @@
+extends "res://scripts/dungeon/05b_icons.gd"
+# ГЛУБИНЫ · подземелье · НАДЕТОЕ ВИДНО НА ГЕРОЕ: какие вещи показать и когда переодеть
+# Цепочка файлов: 01_data → … → 05b_icons → 05c_worn → 06_inventory → … → dungeon.gd (каждый расширяет предыдущий).
+#
+# Шьёт вещи по фигуре scripts/common/worn_vox.gd, настройки — config/worn.tres и config/worn/<модель>.tres.
+# Новой вещи ничего писать не надо: какая модель у неё на иконке, та и на герое. Как рисовать — ВЕЩИ_НА_ГЕРОЕ.md.
+
+const WORN_SLOTS := ["head", "body", "feet", "amulet"]
+var _worn_sig := 0
+var _worn_wait := false
+
+## что сейчас видно на герое: [{"slot", "model", "ov"}] — для HeroVox.apply (мета "worn" у модели)
+func _worn_list() -> Array:
+	var out := []
+	var c := WornVox.all()
+	if c == null or not c.enabled or scr == "create":   # при создании выбирают внешность: её вещи не прячут
+		return out
+	for s: String in WORN_SLOTS:
+		var it: Dictionary = equip.get(s, {})
+		if it.is_empty() or not c.get(s):
+			continue
+		var nm := ""
+		for q: String in _icon_names(it):
+			if q != "" and IconVox.has_model(q):
+				nm = q
+				break
+		if nm == "":
+			nm = WornVox.PLAIN[s]
+		if WornVox.def_of(nm).show:
+			out.append({"slot": s, "model": nm, "ov": {} if it.has("look") else it.get("ov", {})})
+	return out
+
+# перед HeroVox.apply: сказать модели, что надето
+func _worn_put(model: Node) -> void:
+	var l := _worn_list()
+	_worn_sig = hash(l)
+	model.set_meta("worn", l)
+
+# надели, сняли, нашли: переодеть, если видимое поменялось (зовёт _recalc; за кадр — один раз)
+func _worn_check() -> void:
+	if _worn_wait:
+		return
+	_worn_wait = true
+	(func() -> void:
+		_worn_wait = false
+		if hash(_worn_list()) != _worn_sig:
+			call("_hero_relook")).call_deferred()
+
+# поправили посадку или модель вещи
+func _worn_hot() -> void:
+	WornVox.reset()
+	call("_hero_relook")
