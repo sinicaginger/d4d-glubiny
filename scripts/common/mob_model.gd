@@ -61,7 +61,7 @@ static func colors_from(tex: Texture2D) -> Array:
 static func _part(vg: VoxGrid, cols: Array, mat: Material, name: String, at: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
-	mi.mesh = _jelly(vg, cols, mat, _paint, _paint_h) if smooth else vg.mesh(cols, mat, 0.0 if minimal else 0.1, false, false, true)
+	mi.mesh = _jelly(vg, cols, mat, _paint, _paint_h) if smooth else vg.mesh(cols, mat, 0.0 if minimal else (0.03 if flat else 0.1), false, false, true)
 	mi.position = at
 	return mi
 
@@ -74,6 +74,7 @@ static func _grid(half: float, height: float, below: float, v: float) -> VoxGrid
 ## собрать модель высотой H (м). d — EnemyDef (размеры, число лап, рога…), cols — [_, тело, брюхо, акцент, глаза]
 ## minimal — простой вид: части-коробки вместо шаров, без глаз, ровный цвет (game_config → mob_minimal)
 static var minimal := false
+static var flat := false        # EnemyDef.model_flat_face — на время сборки
 static var _paint_h := 1.0      # рост модели, м
 static var _paint: Array = []  # гладкому: [часть, зеркало?] — глаза, румянец и блики ложатся на готовую форму
 static var smooth := false      # EnemyDef.model_smooth — на время сборки
@@ -81,6 +82,7 @@ static var smooth := false      # EnemyDef.model_smooth — на время сб
 static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Material, simple := false) -> Node3D:
 	minimal = simple
 	_paint_h = H
+	flat = not simple and d != null and d.model_flat_face
 	smooth = not simple and d != null and d.model_smooth
 	if simple:
 		cols = cols.duplicate()
@@ -302,13 +304,67 @@ static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, 
 			nleg += 1
 		mi.set_meta("prole", [[0, 0, 5, 1, 2, 4, 3][p.role], odd, side * p.swing])   # на узле: копии модели берут свои узлы
 		parts.append(mi)
-	if smooth:
+	if smooth or flat:
 		_paint = body.filter(func(it: Array) -> bool: return _is_paint(it[0]))
 		body = body.filter(func(it: Array) -> bool: return not _is_paint(it[0]))
 	if not body.is_empty():
 		var gb := _part_grid_many(body, H, v, cols)
+		if flat and not smooth:
+			_paint_cubes(gb, _paint, H, cols)
 		root.add_child(_part(gb, cols, mat, "Body", Vector3.ZERO))
 	_paint = []
+
+# мордочка краской по кубикам: пятна ложатся на переднюю сторону, форма не меняется
+static func _paint_cubes(g: VoxGrid, paint: Array, H: float, cols: Array) -> void:
+	var skin: Array[Vector3i] = []         # кубики, которые видно
+	for q in g.fill:
+		var c := Vector3i(q % g.w, q / (g.w * g.w), (q / g.w) % g.w)
+		for o: Vector3i in [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+			if g.vget(c.x + o.x, c.y + o.y, c.z + o.z) == 0:
+				skin.append(c)
+				break
+	var mid := -1
+	for it: Array in paint:
+		var p: MobPartDef = it[0]
+		var m := Vector3(-1.0 if it[1] else 1.0, 1, 1) * H
+		var ci := p.color + 1
+		if p.own_color.a > 0.0:
+			ci = cols.find(p.own_color)
+			if ci < 0:
+				ci = cols.size()
+				cols.append(p.own_color)
+		elif p.color == 1 and p.kind != 2:      # светлый низ: между ним и телом — полоса среднего цвета
+			if mid < 0:
+				mid = cols.size()
+				cols.append((cols[1] as Color).lerp(cols[2], 0.5))
+			for c in skin:
+				var r := ((g.pos(c.x, c.y, c.z) - p.pos * m) / (p.size * H * 0.5)).length()
+				if r < 1.25:
+					g.vset(c.x, c.y, c.z, 2 if r < 1.0 else mid)
+			continue
+		var dots: Array = [[p.pos * m, Vector2(p.size.x, p.size.y) * H * 0.5]]
+		if p.kind == 2:
+			dots.clear()
+			for k in 7:
+				dots.append([p.pos.lerp(p.to, float(k) / 6.0) * m, Vector2.ONE * lerpf(p.thick, p.thick_end, float(k) / 6.0) * H * 0.5])
+		for dot: Array in dots:
+			var at: Vector3 = dot[0]
+			var r: Vector2 = dot[1]
+			var one := Vector3i(-1, -1, -1)      # мельче кубика — красим один, ближайший
+			var near := INF
+			for c in skin:
+				var q := g.pos(c.x, c.y, c.z)
+				if q.z * at.z <= 0.0:
+					continue
+				var d := Vector2(q.x - at.x, q.y - at.y)
+				if (d / r).length_squared() <= 1.0 and minf(r.x, r.y) > g.s * 0.75:
+					g.vset(c.x, c.y, c.z, ci)
+				var far := d.length() + absf(q.z - at.z) * 0.1
+				if far < near:
+					near = far
+					one = c
+			if one.x >= 0 and minf(r.x, r.y) <= g.s * 0.75:
+				g.vset(one.x, one.y, one.z, ci)
 
 static func _is_paint(p: MobPartDef) -> bool:
 	return p.role == 1 and (p.color != 0 or p.own_color.a > 0.0)

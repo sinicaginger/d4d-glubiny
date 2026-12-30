@@ -115,6 +115,7 @@ extends Resource
 @export_range(0.3, 2.5, 0.05) var model_legs_len := 1.0   ## длина ног
 @export_range(0, 12) var model_legs := 0              ## сколько лап (0 — как у формы: зверь 4, паук 8)
 @export_enum("Нет", "Уши", "Рога") var model_horns := 0 ## уши или рога
+@export var model_flat_face := false                  ## глаза, румянец и блики — краской прямо по кубикам, без выступов; светлый низ — ступеньками цвета
 @export var model_smooth := false                     ## гладкий, как желе: кубики сглажены в круглую форму. Выкл — видны кубики, как у всех
 @export var model_hop := false                        ## прыгает, как капля: сплющивается и вытягивается (для «Своя (из частей)»)
 @export var model_tail := false                       ## хвост
