@@ -117,6 +117,8 @@ func _card(d: CreatureDef) -> Control:
 		_hearts(vb, d.id)
 		_level(vb, d.id)
 		info = d.about
+		if String(g._gf_text(d)) != "":
+			info += "\n" + String(g._gf_text(d))
 		if String(g._el_text(d)) != "":
 			info += "\n" + String(g._el_text(d))
 		if g._crd().rare and not bool(b.get("rare", false)):
