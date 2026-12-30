@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z2_mining.gd"
+extends "res://scripts/dungeon/12z2b_night_root.gd"
 # СМЕРТЬ НИ С ЧЕМ: погиб — рюкзак, нижний ряд, надетое, золото и факелы пропадают. Настройки — config/death.tres (DeathDef).
 # Где герой просыпается — 12b_world.gd (_world_end_run), 12i_shelters.gd, 12p_angel.gd, 12x_home.gd; кто оживает вместе с ним — 12p_wake.gd.
 # Простые вещи, с которыми встают на ноги, — рецепты с галочкой simple (config/recipes), показывает их 12m2_craft.gd.
