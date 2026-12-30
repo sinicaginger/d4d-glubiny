@@ -50,7 +50,7 @@ extends Resource
 @export_range(0, 5) var wake_clean := 1                   ## и сколько — когда отмыта треть озера
 
 @export_group("Награда")
-@export_range(0.0, 0.5, 0.01) var heal := 0.06            ## чистая вода лечит: доля здоровья в секунду
+@export_range(0.0, 0.5, 0.01) var heal := 0.06            ## чистая вода лечит: доля HP в секунду
 @export var chest := true                                 ## сундук на старых камнях посреди озера
 @export_range(0, 4) var chest_quality := 3                ## насколько он хорош
 @export var reward_xp := 100                              ## × уровень места

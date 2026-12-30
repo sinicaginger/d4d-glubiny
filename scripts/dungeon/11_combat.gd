@@ -55,7 +55,7 @@ func _attack() -> void:
 		"magic":
 			var mc: float = float(w["mana"]) * (0.6 if bool(S.get("grimoire", false)) else 1.0)
 			if mana < mc:
-				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет маны", Color(0.5, 0.7, 1.0))
+				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет MP", Color(0.5, 0.7, 1.0))
 				attack_cd = 0.4
 				return
 			mana -= mc
@@ -419,6 +419,8 @@ func _update_projectiles(delta: float) -> void:
 					if bool(p.get("slow", false)):
 						timed["slowed"] = 2.0
 				dead = true
+			elif bool(call("_fr_shot", p, pos)):
+				dead = true
 		if dead:
 			if fp and (bool(p.get("bomb", false)) or elem == "fire") and not p.has("boomed"):
 				_proj_effect(p, pos, {})
@@ -749,7 +751,7 @@ func _interact_text(it: Dictionary) -> String:
 			return "[E] Подобрать: %s" % _iname(item)
 		"devil":
 			var drid: String = it["relic"]
-			return "[E] Отдать 8 здоровья навсегда за: %s — %s" % [RELICS[drid][0], RELICS[drid][1]]
+			return "[E] Отдать 8 HP навсегда за: %s — %s" % [RELICS[drid][0], RELICS[drid][1]]
 		"fountain": return "[E] Испить из фонтана"
 		"wheel": return "[E] Крутануть колесо фортуны (%d зол.)" % _wheel_cost()
 		"shrine": return "[E] Помолиться в святилище"
@@ -766,7 +768,7 @@ func _interact_text(it: Dictionary) -> String:
 			if not kn.is_empty() and (it.has("inn") or String(kn["at"]) == ""):
 				return "[E] Поговорить: %s" % _npc_name(kn)
 			return "[E] %s: задания, отдых" % _wdef().inn_name
-		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
+		"bed": return "[E] Лечь спать (HP и MP полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
 		"plant":
 			var md: Variant = call("_materials").get(String(it["mat"]))
@@ -928,7 +930,7 @@ func _interact() -> void:
 					S["hp"] = float(S["hp"]) + 8.0
 					_recalc()
 					player_hp += 8.0
-					_say("Благословение жизни: +8 к здоровью", 3.0)
+					_say("Благословение жизни: +8 HP", 3.0)
 				2:
 					S["crit"] = float(S["crit"]) + 0.06
 					_say("Благословение удачи: +6% крита", 3.0)

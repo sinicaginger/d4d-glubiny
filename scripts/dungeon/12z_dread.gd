@@ -24,6 +24,9 @@ var _dread_storm_t := 8.0          # до следующей вспышки, с
 var _dread_flash := 0.0            # сколько вспышке осталось, с
 var _dread_md := ""
 var _dread_md_t := 0.0
+var _dread_left := 0               # сколько обычных ночей до страшной: 0 — ближайшая (или идущая сейчас) страшная
+var _dread_prev := -1.0            # который час был в прошлом кадре
+var _dread_told := false           # об этой ночи уже предупредили
 
 func _dreadd() -> DreadDef:
 	if _dread_d == null:
@@ -47,10 +50,73 @@ func _dread_look() -> DreadLookDef:
 func _dread_on() -> bool:
 	return _dreadd().enabled
 
+# ───── КАКАЯ НОЧЬ СТРАШНАЯ ─────
+
+# ближайшая ночь (или та, что идёт сейчас) — страшная? Мир, твари и друзья превращаются только тогда
+func _dread_tonight() -> bool:
+	return _dread_on() and (_dreadd().every <= 1 or _dread_left <= 0)
+
+# ночь прошла
+func _dread_passed() -> void:
+	var n := _dreadd().every
+	if not _dread_on():
+		return
+	if _dread_left <= 0:
+		_dread_left = maxi(0, n - 1 + (randi_range(-1, 1) if n >= 3 else 0))
+	else:
+		_dread_left -= 1
+	_dread_told = false
+
+func _dread_count() -> void:
+	if not world_on or _surf_env == null:
+		return
+	var dc := _cycle()
+	if _dread_prev >= 0.0 and (_dread_prev < dc.dawn or _dread_prev > dc.dusk) and not _is_night():
+		_dread_passed()
+	_dread_prev = day_time
+	_dread_left = mini(_dread_left, _dreadd().every)      # в пульте сделали чаще
+	if _dread_told or not surface or scr != "play" or _is_night() or _dreadd().every <= 1 or not _dread_tonight() or Game.nature_only():
+		return
+	_dread_told = true
+	if _dreadd().warn_title != "":
+		_title(_dreadd().warn_title, 8.0)
+	if _dreadd().warn_text != "":
+		_say(_dreadd().warn_text, 7.0, Color(1.0, 0.6, 0.5))
+
+# заснул засветло, проснулся утром: ночь проспал целиком
+func _sleep_pass() -> void:
+	var was := day_time
+	var light := not _is_night()
+	super()
+	if light and not _is_night() and day_time < was:
+		_dread_passed()
+
+func _dread_line() -> String:
+	if not surface or not world_on or _is_night() or _dreadd().every <= 1 or not _dread_tonight():
+		return ""
+	return _dreadd().warn_line
+
+func _night_save(h: Dictionary) -> void:
+	super(h)
+	h["dread_in"] = _dread_left
+
+func _night_load(h: Dictionary) -> void:
+	super(h)
+	_dread_left = int(h.get("dread_in", _dreadd().every - 1))
+	_dread_prev = -1.0
+	_dread_told = false
+
+# кнопки «Показать»: пусть эта ночь будет страшной, какая бы она ни была по счёту
+func _dread_force(hour: float) -> void:
+	_dread_left = 0
+	_dread_told = true
+	_clock_set(hour)
+	_dread_prev = day_time
+
 # насколько страшно должно быть сейчас
 func _dread_want() -> float:
 	var d := _dreadd()
-	if not _dread_on() or not world_on or not surface or not _surf_on or Game.nature_only() or get_tree().root.disable_3d:
+	if not _dread_tonight() or not world_on or not surface or not _surf_on or Game.nature_only() or get_tree().root.disable_3d:
 		return 0.0
 	if sky_show != null:
 		return 0.0   # пульт показывает чистое небо биома
@@ -337,6 +403,7 @@ func _dread_tick(delta: float) -> void:
 
 func _car_frame(delta: float) -> void:
 	super(delta)
+	_dread_count()
 	_dread_tick(delta)
 	if not OS.has_feature("editor"):
 		return
@@ -372,7 +439,7 @@ func _dread_show() -> String:
 		return "Страшная ночь бывает только под открытым небом."
 	if not _dreadd().enabled:
 		return "Страшная ночь выключена галочкой."
-	_clock_set(0.0)
+	_dread_force(0.0)
 	return "Полночь. Крути: видно сразу."
 
 func _dread_day() -> String:

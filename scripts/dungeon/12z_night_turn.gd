@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/12z_dread.gd"
 # НОЧЬЮ МОБЫ И НЕ ПОЙМАННЫЕ ДРУЗЬЯ СТАНОВЯТСЯ СТРАШНЫМИ. За день нужно построить дом или сделать палатку.
-# Включает всё «Страшная ночь»: _dread_on() (12z_dread.gd). Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
+# Включает всё «Страшная ночь»: _dread_on(), а страшная ли эта ночь — _dread_tonight() (12z_dread.gd). Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
 # Враг остаётся собой: меняются числа (прежние лежат в e["nt"]) и вид. Дикое существо на ночь уходит из cr_wild и становится врагом
 # (e["nt_c"] — его запись), на рассвете или побеждённое возвращается, каким было.
 # В дом и в палатку не заходят: их клетки уже закрыты (nomob_cells), а героя под крышей не видят и бродят вокруг.
@@ -26,7 +26,7 @@ func _ntd() -> NightTurnDef:
 	return _nt_d
 
 func _nt_on() -> bool:
-	return world_on and surface and _dread_on() and not Game.nature_only()
+	return world_on and surface and _dread_tonight() and not Game.nature_only()
 
 # насколько сейчас ночь для них: 0…1
 func _nt_k() -> float:
@@ -399,6 +399,8 @@ func _nt_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	if _ntd().fire_holds:
 		for f: Array in _fires:
 			mv = _keep_out(e, pos, mv, len, f[0], float(f[1]))
+	if not tent_at.is_empty() and is_instance_valid(tent_node):   # клетки по 2 м, а палатка круглая: без этого задевали бы стенку
+		mv = _keep_out(e, pos, mv, len, tent_node.global_position, TentLook.R * _tent_inv.basis.inverse().get_scale().x * 1.08 + 0.8)
 	var vr := float(_wdef().village_radius) * 2.0 * CELL + 6.0
 	mv = _keep_out(e, pos, mv, len, _cc(village_cell), vr)
 	for vz: Dictionary in surf_villages:
@@ -465,14 +467,14 @@ func _nt_ready() -> bool:
 func _nt_words() -> void:
 	var was := _nt_was
 	_nt_was = day_time
-	if not _nt_on() or not (_ntd().mobs or _ntd().creatures):
-		return
 	var dc := _cycle()
-	if was < dc.dusk_start and day_time >= dc.dusk_start and day_time < dc.dusk and was > 0.0 and day_time - was < 0.1:
-		_say(_ntd().soon_ready_text if _nt_ready() else _ntd().soon_text, 6.0, Color(1.0, 0.75, 0.55))
-	for c: Dictionary in cr_wild:   # наступил день: этой ночью снова может превратиться
+	for c: Dictionary in cr_wild:   # наступил день: следующей страшной ночью снова может превратиться
 		if c.has("nt_free") and day_time > dc.dawn and day_time < dc.dusk:
 			c.erase("nt_free")
+	if not _nt_on() or not (_ntd().mobs or _ntd().creatures):
+		return
+	if was < dc.dusk_start and day_time >= dc.dusk_start and day_time < dc.dusk and was > 0.0 and day_time - was < 0.1:
+		_say(_ntd().soon_ready_text if _nt_ready() else _ntd().soon_text, 6.0, Color(1.0, 0.75, 0.55))
 
 func _dusk_text() -> String:
 	return _ntd().dusk_text if _nt_on() and (_ntd().mobs or _ntd().creatures) else super()
@@ -511,7 +513,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 		return row
 	if r.item == NT_TENT:
 		row["effect"] = "Стоит на карте: поставлена" if not tent_at.is_empty() else "Сейчас палаток: %d. Поставить перед собой — [%s]" % [_mat_count(NT_TENT), CFG.key_tent]
-	elif r.item == FIRE_KIT and _nt_on() and not _ntd().fire_holds:
+	elif r.item == FIRE_KIT and _dread_on() and not _ntd().fire_holds:
 		row["effect"] = String(row["effect"]) + ". Кошмаров огонь не остановит"
 	return row
 
@@ -541,9 +543,9 @@ func _nt_again() -> void:
 
 # кнопка в пульте: показать ночь прямо сейчас
 func _nt_try() -> String:
-	if not _nt_on():
+	if not _dread_on() or not surface:
 		return "Сейчас выключено, или герой под землёй"
 	if _time_held():
 		return "Время остановлено. Сними галочку в «Небо» → «Сутки и небо»"
-	day_time = _cycle().dusk - 0.004
+	_dread_force((_cycle().dusk - 0.004) * 24.0)
 	return "Закат. Закрой пульт и смотри вокруг"

@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 width = 0.028

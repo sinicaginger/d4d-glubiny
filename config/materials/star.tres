@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "star"
+title = "Звёздная руда"
+description = "Упала с неба и не остыла. Светится в темноте."
+icon_name = "gem"
+tint = Color(0.5, 0.85, 1, 1)
+value = 20
+quests = false
+drop_from = Array[String](["golem", "ogre", "frosthorn", "icewarden", "sand_guard"])
+drop_chance = 0.12
+where_text = "жилы у логов, хозяева зон и каменные великаны"
