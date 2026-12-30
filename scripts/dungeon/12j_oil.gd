@@ -1426,7 +1426,7 @@ func _oil_hot(delta: float) -> void:
 	if _cleaner_hot_t < 1.0 or not FileAccess.file_exists(CLEANER_FILE):
 		return
 	_cleaner_hot_t = 0.0
-	var md := FileAccess.get_md5(CLEANER_FILE)
+	var md := FileWatch.md5(CLEANER_FILE)
 	if _cleaner_md != "" and md != _cleaner_md:
 		var nd := Game.reread(CLEANER_FILE) as CleanerDef
 		if nd != null:

@@ -828,7 +828,7 @@ func _dlv_hot() -> void:
 	super()
 	if not OS.has_feature("editor"):
 		return
-	var md := FileAccess.get_md5(GROW_FILE)
+	var md := FileWatch.md5(GROW_FILE)
 	if _grow_md != "" and md != _grow_md:
 		var nd := Game.reread(GROW_FILE) as GrowthDef
 		if nd != null:

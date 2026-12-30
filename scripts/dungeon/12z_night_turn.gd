@@ -527,7 +527,7 @@ func _car_frame(delta: float) -> void:
 	if _nt_hot_t < 0.9:
 		return
 	_nt_hot_t = 0.0
-	var md := FileAccess.get_md5(NT_FILE)
+	var md := FileWatch.md5(NT_FILE)
 	if _nt_md != "" and md != _nt_md:
 		Game.reread(NT_FILE)
 		_nt_again()

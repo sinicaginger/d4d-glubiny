@@ -329,7 +329,7 @@ func _sand_hot() -> void:
 	super()
 	if not surface or try_biome != null or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(MINE_FILE):
 		return
-	if _mine_md != FileAccess.get_md5(MINE_FILE):
+	if _mine_md != FileWatch.md5(MINE_FILE):
 		_mine_d = Game.reread(MINE_FILE) as CoalMineDef
 		_mine_forms.clear()
 		_mine_build()

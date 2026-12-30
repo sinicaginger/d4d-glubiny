@@ -205,7 +205,7 @@ func _gt_sum() -> String:
 	var out := ""
 	for f: String in [GT_FILE, _gt_def().tree.resource_path if _gt_def().tree != null else ""]:
 		if f != "" and FileAccess.file_exists(f):
-			out += FileAccess.get_md5(f)
+			out += FileWatch.md5(f)
 	return out
 
 func _sand_hot() -> void:

@@ -19,6 +19,8 @@ var twist := 0.7       # рад
 var hit := 0.22        # доля взмаха, когда удар попадает
 var power := 1.0       # завершающий удар серии — больше 1
 var hold := false      # F10: замереть, чтобы поправить хват оружия
+var form := -1         # вид взмаха: −1 — как в game_config, 0 наискось, 1 укол, 2 сверху вниз, 3 вбок, 4 вбок с оборотом
+var charge := 0.0      # держит набранный замах (заряженный удар), 0…1
 # сам удар
 var side := 1.0        # 1 — справа налево, −1 — обратный, слева направо
 var _from := 1.0       # с какого значения начался взмах
@@ -52,7 +54,7 @@ func drive(dt: float, swing: float, was: float) -> void:
 	if swing <= was + 0.01 or hold:
 		return
 	_from = swing
-	side = -side if alternate and kind == SLASH and _age < 1.3 else 1.0
+	side = -side if alternate and kind == SLASH and _age < 1.3 and form != 1 and form != 2 else 1.0
 	_age = 0.0
 	_snap.clear()
 	if _live:
@@ -63,9 +65,13 @@ func drive(dt: float, swing: float, was: float) -> void:
 func apply() -> void:
 	_live = false
 	var swing := rig._swing
-	if swing <= 0.0 or not active():
+	if (swing <= 0.0 and charge <= 0.0) or not active():
 		return
 	_live = true
+	if swing <= 0.0:   # заряжает: стоит в набранном замахе
+		side = 1.0
+		_pose(charge, -1.15, 0.0, 0.0)
+		return
 	var h := clampf(hit, 0.08, 0.6)
 	var p := clampf(1.0 - swing / maxf(0.01, _from), 0.0, 1.0)
 	if hold:   # F10: 0.9 — замах, 0.5 — попадание, 0.15 — конец взмаха
@@ -166,14 +172,16 @@ func _arms(k: float, go: float, sd: float, tw: float, ln: float, sgn: float, rig
 			# рука идёт по дуге в наклонной плоскости: сверху-справа вниз-влево или обратно
 			var sweep := lerpf(-1.25, 0.8, go) if sd > 0.0 else lerpf(1.15, -1.0, go)
 			var up := 1.5
-			match rig.swing_style:
+			match (rig.swing_style if form < 0 else [1, 1, 0, 2, 2][form]):
 				0:   # сверху вниз
 					sweep *= 0.25
 					up = lerpf(2.75, 0.75, go)
 				1:
 					ar = Basis(Vector3.BACK, -rig.swing_tilt * sgn * sd)
 			ar = ar * Basis(Vector3.UP, sweep) * Basis(Vector3.RIGHT, -up * sgn)
-			bend = lerpf(1.25, 0.12, smoothstep(0.0, 0.55, go))   # локоть согнут в замахе и распрямляется к попаданию
+			if form == 1:   # укол: кулак у бедра, потом рука прямо вперёд
+				ar = Basis(Vector3.UP, -tw * 0.8) * Basis(Vector3.RIGHT, -lerpf(-0.75, 1.45, smoothstep(0.0, 0.5, go)) * sgn)
+			bend = lerpf(1.25 if form != 1 else 1.9, 0.12, smoothstep(0.0, 0.55, go))   # локоть согнут в замахе и распрямляется к попаданию
 		_blend(arm, body * ar * sk.get_bone_global_rest(arm).basis, k)
 		if fa >= 0:
 			_blend(fa, body * ar * Basis(Vector3.RIGHT, -bend * sgn) * sk.get_bone_global_rest(fa).basis, k)

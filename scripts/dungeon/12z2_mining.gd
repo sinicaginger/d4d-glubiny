@@ -30,9 +30,9 @@ func _mng_kinds() -> Array:
 	return _dir_res(VEIN_DIR).filter(func(r: Resource) -> bool: return r is VeinDef and (r as VeinDef).enabled and _materials().has((r as VeinDef).material))
 
 func _mng_print() -> String:
-	var s := FileAccess.get_md5(MNG_FILE) if FileAccess.file_exists(MNG_FILE) else ""
-	for p: String in Game._list_res(VEIN_DIR.trim_suffix("/")):
-		s += FileAccess.get_md5(p)
+	var s := FileWatch.md5(MNG_FILE) if FileAccess.file_exists(MNG_FILE) else ""
+	for p: String in FileWatch.res(VEIN_DIR.trim_suffix("/")):
+		s += FileWatch.md5(p)
 	return s
 
 func _surf_car_spawn() -> void:   # после шахт и логов: жилы встают рядом с ними

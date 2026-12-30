@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Из-за спины"
+about = "Призрак исчезает и бьёт из-за спины"
+mobs = Array[String](["ghost", "wraith"])
+hosts = Array[String]([])
+shape = 0
+size = 1.9
+range_m = Vector2(0.0, 12.0)
+warn = 0.9
+damage = 1.2
+push = 4.0
+how = 3
+color = Color(0.7, 0.9, 1.0, 1)
+look = 7
+cooldown = 9.0

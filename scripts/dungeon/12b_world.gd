@@ -1273,23 +1273,27 @@ func _quest_progress(q: Dictionary) -> void:
 
 func _quest_on_kill(kind: String) -> void:
 	_story_event(1, kind)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "hunt" and String(q.get("mob", "")) == kind and not bool(q.get("done", false)):
 			q["have"] = int(q["have"]) + 1
 			_quest_progress(q)
 
 func _quest_on_floor() -> void:
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "delve" and String(q.get("loc", "")) == String(loc.get("id", "")):
 			q["have"] = maxi(int(q["have"]), run_floor)
 			_quest_progress(q)
 
 func _quest_on_clear(id: String) -> void:
 	_story_event(6, id)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q.get("loc", "")) == id and String(q["kind"]) != "hunt":
 			q["have"] = int(q.get("need", 1))
 			_quest_progress(q)
+
+# есть ли в игре задания вообще: от этого вкладка «Квесты», клавиша J и список справа
+func _quests_on() -> bool:
+	return world_on and (_wdef().quests_on or _wdef().village_npcs or _story() != null and _story().enabled)
 
 func _quest_hud() -> void:
 	for q: Dictionary in quests:   # «принести» готово, когда в сумке хватает
@@ -1308,7 +1312,7 @@ func _quest_hud() -> void:
 	var by := {}
 	var order: Array[String] = []
 	var twin := _story_twin()
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if q == twin:
 			continue   # уже стоит в истории одной строкой
 		var nm := _quest_name0(q)
@@ -3839,7 +3843,7 @@ func _hero_anim_tick(delta: float) -> void:
 	_ase_check -= delta
 	if _ase_check <= 0.0 and CFG.hero_sprites_pixel_art and CFG.hero_sprites_aseprite != "":
 		_ase_check = 1.0
-		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
+		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileWatch.time(CFG.hero_sprites_aseprite) != _ase_mtime:
 			_hero_relook()
 			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
 
@@ -3849,8 +3853,8 @@ var _hh_t := 0.0
 func _hero_hot_cfg() -> void:
 	var lp := "res://config/hero_look.tres"
 	var gp := "res://config/game_config.tres"
-	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
-	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	var ml := FileWatch.time(lp) if FileAccess.file_exists(lp) else 0
+	var mg := FileWatch.time(gp) if FileAccess.file_exists(gp) else 0
 	var mo := HeroParts.stamp(_hero_look())   # свои части: файл .vox пересохранили — сразу в игре
 	if _hh_mt.is_empty():
 		_hh_mt = {"l": ml, "g": mg, "o": mo}
@@ -3885,4 +3889,3 @@ func _hero_hot_cfg() -> void:
 		_ase_cache = {}
 		_hero_relook()
 		_log("Герой обновлён из настроек", Color(0.8, 0.9, 1.0))
-

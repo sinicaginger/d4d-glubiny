@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponStyleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_style_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Двуручное, топор, коса"
+a_look = 3
+a_wide = 0.4
+a_time = 1.05
+b_look = 3
+b_wide = 0.4
+b_time = 1.05
+c_look = 4
+c_wide = 1.0
+c_damage = 0.9
+c_push = 1.3
+c_time = 1.2
+charge = 4
+charge_reach = 7.5
+charge_width = 2.4
+charge_damage = 1.0
+charge_push = 8.0
+charge_color = Color(0.65, 1.0, 0.75, 1)

@@ -463,7 +463,7 @@ func _sand_hot() -> void:
 	super()
 	if not surface or try_biome != null or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(LAMP_FILE):
 		return
-	if _lamp_md != FileAccess.get_md5(LAMP_FILE):
+	if _lamp_md != FileWatch.md5(LAMP_FILE):
 		_lamp_d = Game.reread(LAMP_FILE) as WarmLanternDef
 		if _lamp_d.enabled and _lamp_d.at_start and _lamp_item().is_empty() and not inv.is_empty():
 			_add_to_inv(_make_lamp())
