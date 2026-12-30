@@ -27,7 +27,7 @@ static func build(list: Array, seed_: int, shade: Color, own: Color, mat: Materi
 	f.ball(c, Vector3(rx, ry, rz), body)
 	f.ball(c - Vector3(0, ry * 0.38, 0), Vector3(rx * 1.05, ry * 0.66, rz * 1.05), body, H * 0.05)
 	# прежний силуэт: всё, что торчит из туловища
-	var cs := H / 19.0
+	var cs := H / 22.0
 	var cells := {}
 	for pts: PackedVector3Array in list:
 		for i in range(0, pts.size() - 2, 3):
@@ -44,7 +44,7 @@ static func build(list: Array, seed_: int, shade: Color, own: Color, mat: Materi
 							cells[Vector3i((p / cs).round())] = true
 	for q: Vector3i in cells:
 		var p := Vector3(q) * cs
-		f.ball(p, Vector3.ONE * cs * 0.80, tip if p.y > c.y + ry * 1.15 or absf(p.x) > rx * 1.2 else body, cs * 1.1)
+		f.ball(p, Vector3.ONE * cs * 0.66, tip if p.y > c.y + ry * 1.15 or absf(p.x) > rx * 1.2 else body, cs * 0.95)
 	# острые вихры на спине
 	for i in 6:
 		var t := float(i % 3) - 1.0
@@ -92,11 +92,13 @@ static func _mask(f: FleshMesh, c: Vector3, rx: float, ry: float, mat: Material)
 	var nr := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var ix := PackedInt32Array()
+	var gone: Array[bool] = []
 	for j in NY + 1:
 		for i in NX + 1:
 			var u := Vector2(lerpf(-0.97, 0.97, float(i) / NX), lerpf(-0.88, 0.80, float(j) / NY))
 			var z := f.front(c.x + u.x * rx, c.y + u.y * ry)
-			v.append(Vector3(c.x + u.x * rx, c.y + u.y * ry, z))
+			gone.append(z < -90.0)
+			v.append(Vector3(c.x + u.x * rx, c.y + u.y * ry, maxf(z, c.z)))   # пустые точки держать рядом: по размеру сетки считается дальность
 			uv.append(u)
 	for j in NY + 1:
 		for i in NX + 1:
@@ -108,7 +110,7 @@ static func _mask(f: FleshMesh, c: Vector3, rx: float, ry: float, mat: Material)
 	for j in NY:
 		for i in NX:
 			var p := j * (NX + 1) + i
-			if minf(minf(v[p].z, v[p + 1].z), minf(v[p + NX + 1].z, v[p + NX + 2].z)) < -90.0:
+			if gone[p] or gone[p + 1] or gone[p + NX + 1] or gone[p + NX + 2]:
 				continue
 			ix.append_array([p, p + NX + 1, p + 1, p + 1, p + NX + 1, p + NX + 2])
 	var arr := []
