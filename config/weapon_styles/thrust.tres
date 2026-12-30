@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WeaponStyleDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_style_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Копьё и рапира"
+a_look = 1
+a_reach = 1.15
+a_wide = -0.15
+b_look = 1
+b_reach = 1.15
+b_wide = -0.15
+b_damage = 1.0
+b_time = 0.85
+c_look = 3
+c_reach = 0.95
+c_wide = 0.45
+c_damage = 0.85
+c_push = 1.5
+c_time = 1.1
+charge = 1
+charge_reach = 6.0
+charge_width = 1.6
+charge_damage = 1.0
+charge_push = 4.0
+charge_color = Color(1.0, 0.88, 0.5, 1)

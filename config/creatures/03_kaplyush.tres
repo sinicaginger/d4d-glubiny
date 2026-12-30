@@ -41,3 +41,5 @@ way_need = 8
 grown_title = "Приливень"
 grown_form = 23
 grown_size = 1.35
+gift = 3
+gift_every = 14.0

@@ -14,6 +14,7 @@ uniform float solid = 0.65;
 uniform float embers = 1.0;
 uniform float bare = 0.9;
 uniform vec2 wind = vec2(0.0);
+uniform float own_seed = -1.0;   // огонь, который движется (на горящем враге): случайность не от места, а своя
 
 varying flat vec4 cell;   // углы двух соседних кадров
 varying flat vec3 info;   // что рисуем, доля второго кадра, яркость
@@ -25,7 +26,7 @@ float rnd(float n) {
 
 void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
-	float seed = fract(org.x * 0.37 + org.z * 0.73);
+	float seed = own_seed < 0.0 ? fract(org.x * 0.37 + org.z * 0.73) : own_seed;
 	float kind = INSTANCE_CUSTOM.x;
 	vec3 side = INV_VIEW_MATRIX[0].xyz;
 	vec3 up = INV_VIEW_MATRIX[1].xyz;

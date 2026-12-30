@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Бросок"
+about = "Бросок по полосе, можно отбить"
+mobs = Array[String]([])
+hosts = Array[String](["hound"])
+spare = 2
+shape = 2
+size = 5.5
+width = 1.3
+range_m = Vector2(0.0, 6.5)
+warn = 0.8
+damage = 1.2
+push = 5.0
+how = 2
+block = true
+color = Color(1.0, 0.6, 0.4, 1)
+cooldown = 8.0
+rest = 0.9
