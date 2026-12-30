@@ -13,6 +13,7 @@ const EYE := 7
 const SHINE := 8
 const GLOW := 9
 const FLAME := 11            # облик «Огонёк»: горит (shaders/flame_friend.gdshader), языки пляшут
+const BOLT := 12             # облик «Молния»: светится, по телу бегут разряды (shaders/spark_friend.gdshader), вокруг трещат дуги
 
 static var _kits := {}      # облик и цвета → {кусок: [сетка, сустав, светящаяся сетка]}
 
@@ -54,7 +55,7 @@ static func forget() -> void:
 	_shut.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
-	if d.form != FLAME:      # у пламени чёрной обводки нет
+	if d.form != FLAME and d.form != BOLT:      # у пламени и молнии чёрной обводки нет
 		add_to_group(CharInk.BEASTS)
 	def = d
 	rare = rare_one
@@ -93,11 +94,14 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 			g.visibility_range_end = 160.0
 			mi.add_child(g)
 			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * _size())
-	if d.form == FLAME:
+	_arcs = []
+	if d.form == FLAME or d.form == BOLT:
 		var m := _flame_mat(d)
 		for p: String in parts:
 			(parts[p] as MeshInstance3D).material_override = m
 			(parts[p] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if d.form == BOLT:
+		_arcs_make(d)
 	if d.light > 0.0:
 		lamp = OmniLight3D.new()
 		lamp.light_color = d.glow.lerp(Color.WHITE, 0.25)
@@ -112,7 +116,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 
 static func _flame_mat(d: CreatureDef) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/flame_friend.gdshader")
+	m.shader = load("res://shaders/spark_friend.gdshader" if d.form == BOLT else "res://shaders/flame_friend.gdshader")
 	m.set_shader_parameter("power", d.glow_power)
 	return m
 
@@ -120,6 +124,8 @@ static func _flame_mat(d: CreatureDef) -> ShaderMaterial:
 func _flames() -> void:
 	if lamp != null:
 		lamp.light_energy = 3.2 * def.light * lamp_k * (0.9 + 0.07 * sin(_t * 9.0) * sin(_t * 5.3) + 0.03 * sin(_t * 23.0))
+	if def.form == BOLT and fig == null:
+		_sparks()
 	if def.form != FLAME or fig != null:
 		return
 	var calm_k := 1.0 - 0.6 * doze
@@ -130,6 +136,69 @@ func _flames() -> void:
 		var w := sin(_t * float(q[1]) + float(q[2])) * 0.6 + sin(_t * float(q[1]) * 1.9 + float(q[2])) * 0.4
 		n.rotation = Vector3(0.10 * sin(_t * 3.1 + float(q[2])) - 0.35 * thrill, 0.0, 0.16 * sin(_t * 2.6 + float(q[2]))) * calm_k
 		n.scale = Vector3(1.0 - 0.06 * w, 1.0 + 0.2 * w + (0.3 if cheer > 0.0 else 0.0) - 0.35 * doze, 1.0 - 0.06 * w)
+
+# ───── МОЛНИЯ ─────
+# Вокруг тела то тут, то там на миг вспыхивает зубчатая дуга. Дуги собраны один раз на всех, показывается одна из них
+
+const ARCS := 6
+static var _arc_kit: Array = []
+var _arcs: Array = []        # [узел, до какого времени горит, когда следующая]
+var flash := 0.0             # только что ударило током: светится ярче, 1 → 0
+
+func _arcs_make(d: CreatureDef) -> void:
+	if _arc_kit.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 12
+		for i in ARCS:
+			var cells := {}
+			var a := rng.randf() * TAU
+			var y := rng.randf_range(2.0, 18.0)
+			var pts: Array[Vector3] = []
+			for n in 6:
+				var r := 8.0 + 4.5 * sin(PI * float(n) / 5.0) + (1.6 if n % 2 == 0 else -1.2)
+				pts.append(Vector3(cos(a) * r, y + (1.5 if n % 2 == 0 else -1.5), sin(a) * r))
+				a += 0.27
+				y += rng.randf_range(-0.6, 2.2)
+			for n in 5:
+				for q in 9:
+					cells[Vector3i(pts[n].lerp(pts[n + 1], float(q) / 9.0).round())] = 1
+			_arc_kit.append(BirdLook._mesh(cells, Vector3i.ZERO, [Color.BLACK, Color.WHITE], VOXEL))
+	var m := _glow_mat(d)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = d.glow.lerp(Color.WHITE, 0.35) * 1.6
+	for i in 2:
+		var n := MeshInstance3D.new()
+		n.name = "tail_arc%d" % i       # имя на tail: в размер сидящего не входит
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visibility_range_end = 60.0
+		n.visible = false
+		_inner.add_child(n)
+		_arcs.append([n, 0.0, _t + randf()])
+
+func _sparks() -> void:
+	if lamp != null:
+		lamp.light_energy *= 1.0 + 0.8 * flash
+	for q: Array in _arcs:
+		var n: MeshInstance3D = q[0]
+		if n.visible and _t > float(q[1]):
+			n.visible = false
+			q[2] = _t + randf_range(0.1, 0.7) * (0.4 if cheer > 0.0 or flash > 0.0 else 1.0) + 2.5 * doze
+		elif not n.visible and _t > float(q[2]):
+			n.visible = true
+			n.mesh = _arc_kit[randi() % ARCS]
+			n.rotation.y = randf() * TAU
+			n.position.y = _body_box().position.y / _size()
+			q[1] = _t + randf_range(0.06, 0.16)
+	# ручки-разряды подрагивают, хохолок пружинит
+	var k := 1.0 - 0.8 * doze
+	_turn("wing_l", Vector3(0, 0, (-0.18 - 0.16 * sin(_t * 5.1) - 0.5 * thrill - (0.7 if cheer > 0.0 else 0.0)) * k))
+	_turn("wing_r", Vector3(0, 0, (0.18 + 0.16 * sin(_t * 5.1 + 0.8) + 0.5 * thrill + (0.7 if cheer > 0.0 else 0.0)) * k))
+	_turn("tail", Vector3(0.05 * sin(_t * 3.3) + 0.2 * thrill, 0, 0.07 * sin(_t * 4.3) * k))
+	# лицо и тело у него одно: оборачивается весь, а не одной головой
+	if parts.has("head"):
+		(parts["head"] as Node3D).rotation = Vector3.ZERO
+	_inner.rotation.y += _head * 0.85
 
 static func _glow_mat(d: CreatureDef) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -149,6 +218,7 @@ func step(delta: float, v: float) -> void:
 	_t += delta
 	cheer = maxf(0.0, cheer - delta)
 	lunge = maxf(0.0, lunge - delta * 3.5)
+	flash = maxf(0.0, flash - delta * 4.0)
 	_go = lerpf(_go, minf(1.0, v), minf(1.0, delta * 9.0))
 	_head = lerp_angle(_head, clampf(look_yaw if gaze == INF else gaze, -1.1, 1.1), minf(1.0, delta * 5.0))
 	_eyes_tick(delta)
@@ -182,7 +252,8 @@ func step(delta: float, v: float) -> void:
 		leap = maxf(0.0, leap - delta / 0.75)
 		y += sin(leap * PI) * leap_h
 		s += 0.12 * sin(leap * PI)
-	_inner.position = Vector3(_shiver(), y, -sin(lunge * PI) * 0.35)
+	var zig := asin(sin(_t * 9.0)) * 0.14 * _go if def.form == BOLT else 0.0      # летит зигзагом
+	_inner.position = Vector3(_shiver() + zig, y, -sin(lunge * PI) * 0.35)
 	_inner.rotation = Vector3(pitch - sin(lunge * PI) * 0.35, sin(cheer * 9.0) * 0.35 if cheer > 0.0 else 0.0, 0)
 	_inner.scale = Vector3(1.0 / sqrt(maxf(0.2, s)), s, 1.0 / sqrt(maxf(0.2, s))) * _size()
 	_turn("head", Vector3(-_low * (0.5 + 0.13 * sin(_t * 11.0)) + 0.12 * _up + sin(_t * 1.4) * 0.03, _head * (1.0 - _low), sin(_t * 0.8) * 0.06 * (1.0 - _up)))
@@ -299,6 +370,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 	_t += delta
 	cheer = maxf(0.0, cheer - delta)
 	lunge = 0.0
+	flash = 0.0
 	leap = 0.0
 	_go = 0.0
 	_head = lerp_angle(_head, clampf(look_yaw if gaze == INF else gaze, -1.1, 1.1) * (1.0 - doze), minf(1.0, delta * 4.0))
@@ -538,6 +610,31 @@ static func _fluff(d: Dictionary, k: float, v: int, seed_: int) -> void:
 				out.append(c + o)
 	for c in out:
 		d[c] = v
+
+# зигзаг: ломаная, которая к концу тоньше
+static func _zig(d: Dictionary, pts: Array, r0: float, r1: float, v: int) -> void:
+	var n := (pts.size() - 1) * 6
+	for i in n + 1:
+		var at := float(i) / 6.0
+		var a := mini(int(at), pts.size() - 2)
+		var p: Vector3 = (pts[a] as Vector3).lerp(pts[a + 1], at - float(a))
+		var r := lerpf(r0, r1, float(i) / float(n))
+		_b(d, p.x, p.y, p.z, r, maxf(0.9, r * 0.8), maxf(0.9, r * 0.8), v)
+
+# знак молнии, пухлый: у края тоньше и темнее, в середине толще. Выше cut — отдельный кусок
+const BOLT_EDGE: PackedVector2Array = [Vector2(-3, 30), Vector2(9, 30), Vector2(5.5, 19), Vector2(12, 19), Vector2(-3.5, -10), Vector2(-1, 5), Vector2(-10.5, 5)]
+static func _bolt_shape(low: Dictionary, high: Dictionary, cut: int) -> void:
+	for y in range(-10, 31):
+		for x in range(-12, 13):
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5)
+			if not Geometry2D.is_point_in_polygon(p, BOLT_EDGE):
+				continue
+			var far := INF
+			for i in BOLT_EDGE.size():
+				far = minf(far, p.distance_to(Geometry2D.get_closest_point_to_segment(p, BOLT_EDGE[i], BOLT_EDGE[(i + 1) % BOLT_EDGE.size()])))
+			var deep := int(round(minf(5.0, 1.2 + far * 1.1)))
+			for z in range(-deep, deep):
+				(high if y >= cut else low)[Vector3i(x, y, z)] = 4 if far < 1.1 else (2 if far < 2.6 else 1)
 
 static func simple(form: int) -> Dictionary:
 	var pal: Array = [Color.BLACK]
@@ -811,6 +908,17 @@ static func simple(form: int) -> Dictionary:
 				if absi(hash([c.x, c.z / 2, c.y])) % 9 == 0:
 					l[c] = 4
 			jt = {"head": Vector3i(0, 2, 0), "tail": Vector3i(0, 17, 1), "wing_l": Vector3i(-5, 12, 1), "leg_l": Vector3i(-4, 2, 1)}
+		BOLT:   # молнёнок: сам и есть пухлый зубец молнии с мордочкой, верхушка качается отдельно, вместо рук короткие разряды
+			_bolt_shape(h, t, 20)
+			for y in range(4, 18):       # мордочка: светлое пятно, глаза, рот, щёки
+				for x in range(-7, 7):
+					if pow((float(x) + 0.5) / 6.6, 2.0) + pow((float(y) - 10.5) / 5.8, 2.0) <= 1.0:
+						_face(h, float(x) + 0.5, y + 0.5, 0.6, 0.6, 3)
+			_eyes(h, 2, 10, 3, 5)
+			_face(h, 0, 8.0, 1.6, 0.9, 5)
+			_face(h, 5.0, 8.2, 1.1, 0.8, 4, true)
+			_zig(w, [Vector3(-7.6, 9, 0), Vector3(-11, 11.4, 0), Vector3(-10.6, 7.6, 0), Vector3(-14.6, 9.8, 0)], 1.5, 0.6, 2)
+			jt = {"head": Vector3i(0, 2, 0), "tail": Vector3i(3, 20, 0), "wing_l": Vector3i(-7, 9, 0)}
 		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
 			_b(b, 0, 9, 2, 8, 8, 8, 1)
 			_b(b, 0, 7.4, -1.6, 5.8, 6, 5.6, 3)

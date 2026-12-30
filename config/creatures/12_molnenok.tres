@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "molnenok"
+title = "Молнёнок"
+about = "Кусочек молнии, который не захотел гаснуть. Летает зигзагом, трещит от радости и заступается за друзей."
+often = 3.0
+seldom = 0.16
+group = Vector2i(1, 1)
+place = 1
+time = 0
+temper = 1
+shy = 9.0
+nerve = 1.8
+walk = 1.6
+run = 9.0
+hover = 0.4
+likes = Array[String](["ore"])
+no_food = true
+hits = 3
+ring_time = 1.05
+ring_band = 0.16
+help = 6
+help_power = 0.5
+light = 0.8
+fight = 0.4
+fight_every = 2.6
+element = 4
+stun = 0.4
+zap = 7.0
+chain = 2
+form = 12
+size = 0.65
+coat = Color(0.4, 0.82, 1, 1)
+stripe = Color(0.7, 0.94, 1, 1)
+belly = Color(0.88, 0.97, 1, 1)
+accent = Color(0.36, 0.34, 1, 1)
+nose = Color(0.13, 0.12, 0.32, 1)
+paws = Color(0.13, 0.12, 0.32, 1)
+glow = Color(0.5, 0.8, 1, 1)
+glow_power = 1.3
+rare_coat = Color(1, 0.76, 0.16, 1)
+rare_stripe = Color(1, 0.9, 0.45, 1)
+rare_accent = Color(1, 0.45, 0.55, 1)
