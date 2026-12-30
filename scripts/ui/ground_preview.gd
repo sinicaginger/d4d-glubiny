@@ -9,7 +9,7 @@ const SIDE := 128.0
 const STEP := 0.5
 const LEVEL := 8.0            # на столько выше воды лежит клочок, м
 const EDGE := 18.0            # к краю он выравнивается, м
-const FAR := 700.0            # дальше края — ровная земля до горизонта
+const FAR := 6000.0           # дальше края — ровная земля до горизонта
 const OWN := ["biome_a", "biome_b", "beach", "layer_map", "roads", "road_px", "map_m", "fields", "heights", "no_grass", "blade_map", "eye", "hero", "critter_n"]
 const HOURS := [["Утро", 7.5], ["День", 14.5], ["Закат", 17.7], ["Ночь", 0.0]]
 const NEAR_FAR := {"Вблизи": [5.0, 0.42], "Издали": [48.0, 0.3]}
@@ -95,7 +95,7 @@ func setup(dungeon: Node, panel: Control) -> void:
 	_vp.add_child(_sun)
 	_cam = Camera3D.new()
 	_cam.near = 0.05
-	_cam.far = 1500.0
+	_cam.far = 9000.0
 	_cam.fov = 60.0
 	_vp.add_child(_cam)
 	_land = MeshInstance3D.new()
@@ -254,10 +254,8 @@ func _redraw() -> void:
 		_sun.directional_shadow_max_distance = 60.0
 		_sun.global_basis = s.global_basis
 	var mid := Vector2(SIDE, SIDE) * 0.5
-	if _hero == null and is_instance_valid(g.tp_root):
-		_hero = g.tp_root.duplicate(0) as Node3D
-		_vp.add_child(_hero)
-		_hero.visible = true
+	if _hero == null:
+		_hero = _figure()
 	if _hero != null:
 		_hero.global_position = Vector3(mid.x, _h(mid), mid.y)
 	var at := Vector3(mid.x, _h(mid) + 0.6, mid.y)
@@ -265,6 +263,18 @@ func _redraw() -> void:
 	eye.y = maxf(eye.y, _h(Vector2(eye.x, eye.z)) + 0.4)
 	_cam.look_at_from_position(eye, at)
 	_grass(eye)
+
+# герой стоит ровно, для масштаба: своя модель, а не копия живой, та замирает на бегу
+func _figure() -> Node3D:
+	var m := (load("res://models/hero_rig.tscn") as PackedScene).instantiate() as Node3D
+	m.process_mode = Node.PROCESS_MODE_DISABLED
+	_vp.add_child(m)
+	m.scale = Vector3.ONE * g.CFG.hero_model_scale
+	m.rotation.y = 0.6
+	var look_def: HeroLookDef = g._hero_look()
+	if look_def != null:
+		HeroVox.apply(m, look_def, g._vs_material(true))
+	return m
 
 # травинки: те же плитки, что в игре
 func _grass(eye: Vector3) -> void:

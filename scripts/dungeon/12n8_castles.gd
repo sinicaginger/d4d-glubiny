@@ -451,7 +451,7 @@ func _castle_hot() -> void:
 	if _castle_sig() != _cst_sig:
 		if _hot_must_wait():
 			if not hot_waits:
-				_log("Правка записана. Построить мир заново — F9 (%s)" % _hot_eta(), Color(1.0, 0.9, 0.6))
+				_log("Правка сохранена. Увидеть её в этом мире — F9 (%s)" % _hot_eta(), Color(1.0, 0.9, 0.6))
 			hot_waits = true
 		else:
 			_surf_hot(0.0, true)

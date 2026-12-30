@@ -600,8 +600,8 @@ void fragment() {
 			h = fract((h.xxy + h.yzz) * h.zyx);
 			float dot_k = 1.0 - smoothstep(0.25, 0.5, length(fract(q) - 0.5));
 			float spark = dot_k * step(1.0 - 0.05 * min(sh.x, 1.0), h.z) * du * (1.0 - smoothstep(0.12, 0.5, grain));
-			nn = normalize(nn + vec3(h.x - 0.5, 0.0, h.y - 0.5) * 1.6 * spark);
-			col *= 1.0 + 0.35 * spark;   // повёрнутая от солнца песчинка не чернеет
+			nn = normalize(nn + vec3(h.x - 0.5, 0.0, h.y - 0.5) * (k == 0 ? 1.6 : 0.4) * spark);
+			col *= 1.0 + (k == 0 ? 0.35 : 0.8) * spark;   // повёрнутая от солнца песчинка не чернеет, а на белом снегу тёмных искр нет совсем
 			rough = mix(rough, 0.2, spark);
 			shine = mix(shine, min(0.7 * max(sh.x, 1.0), 1.0), spark);
 		}

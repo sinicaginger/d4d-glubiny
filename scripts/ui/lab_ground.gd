@@ -60,6 +60,7 @@ static func current(w: Control) -> Array:
 static func fill(w: Control, rows: Control) -> void:
 	var g: Node = w.g
 	var ui: Control = w.ui
+	w._head.hide()
 	if not g.surface:
 		rows.add_child(ui._note("Ты в пещере: превью появится, когда выйдешь на землю."))
 	elif not g.sg_on:

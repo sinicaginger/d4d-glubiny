@@ -173,7 +173,7 @@ extends Resource
 @export_range(3.0, 100.0, 1.0) var snow_spots_size := 18.0       ## ширина пятен, м
 @export_range(0.0, 1.0, 0.05) var snow_grain := 0.1              ## комочки и зернистость вблизи
 @export_range(0.0, 1.0, 0.05) var snow_pic := 0.3                ## сколько видно картинку земли под снегом (0 — ровный снег)
-@export_range(0.0, 2.0, 0.05) var snow_glitter := 0.6            ## снежинки искрятся на солнце (0 — нет)
+@export_range(0.0, 2.0, 0.05) var snow_glitter := 0.4            ## снежинки искрятся на солнце (0 — нет)
 @export_range(0.005, 0.1, 0.005) var snow_glitter_size := 0.015  ## размер искры, м
 @export_range(0.0, 1.0, 0.05) var snow_sheen := 0.25             ## против солнца снег блестит, как наст (0 — матовый)
 @export_range(0.0, 1.0, 0.05) var snow_rim := 0.2                ## края сугробов светлеют, если смотреть вскользь

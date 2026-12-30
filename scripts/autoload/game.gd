@@ -359,7 +359,7 @@ const TRIAL_HERO := "proba"
 func trial() -> bool:
 	return world_slot != "" and ((sv.get("world", {}) as Dictionary).get("opts", {}) as Dictionary).has("trial")
 
-func trial_start(land := {}) -> void:
+func trial_start(land := {}, edits := {}) -> void:
 	var w: Dictionary = sv.get("world", {})
 	var o: Dictionary = w.get("opts", {})
 	var from: Array = o["trial"] if trial() else [world_slot, hero_id]
@@ -372,9 +372,10 @@ func trial_start(land := {}) -> void:
 	var h := hero_get(String(from[1])).duplicate(true)
 	h["name"] = "Проба"
 	hero_put(TRIAL_HERO, h)
+	_lend_next = edits           # уходя из прежнего мира, игра возвращает одолженное, поэтому новое — уже на входе
 	enter_world(new_world("Проба", opts), TRIAL_HERO)
 
-## перестроить текущий мир по другому рельефу: только по просьбе человека. Рядом остаётся копия мира «до перестройки».
+## перестроить текущий мир по другому рельефу: только по просьбе человека. Рядом остаётся копия мира «прежний».
 ## Сид и размер прежние; места, которые мир запомнил на старой земле, ищутся заново
 func world_remake(opts: Dictionary) -> void:
 	if world_slot == "" or trial():
@@ -384,7 +385,7 @@ func world_remake(opts: Dictionary) -> void:
 	var n := 1
 	while FileAccess.file_exists(_world_path("%s_old%d" % [world_slot, n])):
 		n += 1
-	old["world"]["name"] = "%s (до перестройки)" % String(old["world"].get("name", world_slot))
+	old["world"]["name"] = "%s (прежний)" % String(old["world"].get("name", world_slot))
 	var f := FileAccess.open(_world_path("%s_old%d" % [world_slot, n]), FileAccess.WRITE)
 	if f == null:
 		return   # без копии чужую землю не трогаем
@@ -405,6 +406,44 @@ func world_remake(opts: Dictionary) -> void:
 	save_game()
 	WorldCache.forget(world_slot)
 	enter_world(world_slot, hero_id)
+
+# «Попробовать» в пульте: несохранённые правки действуют в пробном мире, а в файлы не попадают
+var _lend_next := {}
+var _lent_res: Array[Resource] = []
+var lent := {}                   # файл → {поле: каким было}
+var lab_tried := ""              # с какими правками построен пробный мир
+var lab_keep := {}               # несохранённое в пульте: переживает переход из мира в мир (lab_world.gd)
+
+func lend(edits: Dictionary) -> void:
+	take_back()
+	for path: String in edits:
+		var r := load(path) as Resource
+		if r == null:
+			continue
+		lent[path] = {}
+		_lent_res.append(r)      # пока на файл никто не смотрит, Godot забыл бы его вместе с правкой
+		for nm: String in edits[path]:
+			var at: Resource = r.get(nm.get_slice("/", 0)) if nm.contains("/") else r     # «night/sky» — поле вложенного ресурса
+			if at == null:
+				continue
+			var key := nm.get_slice("/", 1) if nm.contains("/") else nm
+			var old: Variant = at.get(key)
+			lent[path][nm] = old
+			var x: Variant = edits[path][nm]
+			if old is Array and x is Array:      # список с типом принимает только такой же
+				var a: Array = (old as Array).duplicate()
+				a.assign(x)
+				x = a
+			at.set(key, x)
+
+func take_back() -> void:
+	for path: String in lent:
+		var r := load(path) as Resource
+		for nm: String in lent[path]:
+			var at: Resource = r.get(nm.get_slice("/", 0)) if nm.contains("/") else r
+			at.set(nm.get_slice("/", 1) if nm.contains("/") else nm, lent[path][nm])
+	lent = {}
+	_lent_res.clear()
 
 func trial_end() -> void:
 	var from: Array = sv["world"]["opts"]["trial"]
@@ -541,6 +580,9 @@ func enter_world(slot: String, hid := "?") -> void:
 		w["hero"] = hid
 	sv["world"] = w
 	var cls := class_index(String(hero_get(hid).get("cls", ""))) if hid != "" else maxi(0, pending_cls)
+	take_back()
+	lend(_lend_next)
+	_lend_next = {}
 	world = apply_world_opts(load("res://config/world.tres") as WorldDef)
 	save_game()
 	# новый герой и задан сид фона (game_config char_create_seed): сначала окно создания в мире-фоне,
@@ -556,6 +598,7 @@ func enter_world(slot: String, hid := "?") -> void:
 func leave_world() -> void:
 	if world_slot == "":
 		return
+	take_back()
 	save_game()
 	world_slot = ""
 	world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null

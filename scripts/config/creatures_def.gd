@@ -7,7 +7,7 @@ extends Resource
 @export var enabled := true                                 ## существа есть в игре
 
 @export_group("Где и сколько")
-@export_range(0.0, 1.0, 0.05) var density := 0.4            ## на какой доле участков 40×40 м кто-то живёт
+@export_range(0.0, 1.0, 0.05) var density := 0.4            ## густота друзей: на какой доле участков 40×40 м живёт существо-компаньон
 @export_range(0.0, 300.0, 5.0) var from_village := 25.0     ## ближе этого к деревне их нет, м
 @export var fear_towers := true                             ## у работающих вышек никого нет: радость оттуда ушла. Погасишь вышку, и они вернутся
 @export_range(5, 500) var rare_one_in := 40                 ## редкий окрас: один из стольких

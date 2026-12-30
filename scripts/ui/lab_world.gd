@@ -55,7 +55,7 @@ const SWITCHES := [
 	["Между находками, клеток (клетка 2 м)", W, "finds_gap"], ["Вышки и дороги не ближе к деревне, м", W, "clear_home"], ["Сказка вокруг деревни, м", W, "tale_home"],
 	["Тихий кусок дороги, м", "res://config/rhythm.tres", "quiet_len"], ["Событие в дороге: через сколько метров, от и до", "res://config/way_events.tres", "every"],
 	["Сколько всего вокруг"], ["Приюты", "res://config/delivery.tres", "shelter_count"], ["Поляны монстров", "res://config/glades.tres", "count"],
-	["Стаи в полях: множитель", W, "mob_density"], ["Существа: на какой доле земли", "res://config/creatures.tres", "density"],
+	["Стаи в полях: множитель", W, "mob_density"], ["Густота друзей (существа-компаньоны): на какой доле земли кто-то живёт", "res://config/creatures.tres", "density"],
 	["Замки и башни: множитель", "res://config/castles.tres", "many"], ["Находки: множитель всех", W, "finds_density"], ["Летающие острова", W, "sky_islands"],
 	["Находки, привалы с костром и загадки: сколько каждых"], ["", "res://config/finds/", "count"],
 	["Время суток"], ["", DAY, "hold_hour"], ["Остановить время", DAY, "hold_time"], ["День сменяет ночь", W, "day_night"],
@@ -99,7 +99,7 @@ const TABS := [
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/first_parcels.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", [], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/snow_crown.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
 	["Враги", ["Опасности и добыча"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
-	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
+	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/materials/"]],
@@ -152,11 +152,13 @@ const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://
 const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
 const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
+# списки файлов: класс → [папка, что добавить, что значит пустой список, имеет ли смысл «доля» (повтор = чаще)]
+const FILE_LISTS := {"SurfaceBiomeDef": [BIOMES, "биом", "в любых биомах", false], "TreeDef": ["res://config/trees/", "дерево", "деревьев нет", true], "RockDef": ["res://config/rocks/", "камень", "только простые валуны", true]}
 const PLACE_LISTS := ["places", "in_chests"]   # где бывают сундуки: вещи и чудеса
 # подписи полей, у которых в скрипте нет комментария
 const PLAIN := {"enabled": "Есть в игре", "title": "Название", "color": "Цвет", "damage": "Урон", "gold": "Золото", "xp": "Опыт", "count": "Сколько", "level": "Уровень", "biome": "Биом", "sound": "Звук",
 	"night": "Ночь", "dawn_phase": "Рассвет", "day": "День", "dusk_phase": "Закат"}
-const WHEN := {"live": "сразу", "build": "после постройки мира", "world": "только в новом мире", "hero": "у нового героя", "restart": "после перезапуска игры", "cave": "в следующей пещере", "next": "в следующий раз"}
+const WHEN := {"live": "сразу", "build": "на прогулке и в новых мирах", "world": "только в новом мире", "hero": "у нового героя", "restart": "после перезапуска игры", "cave": "в следующей пещере", "next": "в следующий раз"}
 
 var g: Node = null
 var ui: Control = null          # lab_panel.gd: его ползунки и кнопки
@@ -186,22 +188,18 @@ var _copy: Button
 var _head: Label
 var _rows: VBoxContainer
 var _b_write: Button
-var _b_build: Button
-var _b_more: MenuButton         # MORE: пробный мир, новый мир, забыть, отменить
+var _b_try: Button
+var _b_more: MenuButton         # MORE: то, что нужно редко
 var _msg: Label
 var _maker: WorldMaker          # страница «Земля» с превью
-var _b_trial: Button
 var _b_back: Button
 var _ask: ConfirmationDialog
-var _ask_new: ConfirmationDialog
-var _new_name: LineEdit
-var _new_seed: LineEdit
 
 func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFriends.PAGE, "", "walk"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
+	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -260,47 +258,56 @@ func setup() -> void:
 	_dialogs()
 	_msg = ui._note("")
 	add_child(_msg)
-	# всё, что жмут редко, — в «Ещё»: каждая строка кнопок внизу отнимала бы место у настроек
+	# Здесь настраивают правила, по которым создаются миры, а не какой-то один мир. Поэтому кнопок две и называются они всегда одинаково
 	var b := HBoxContainer.new()
 	add_child(b)
-	_b_write = ui._button("", func() -> void: await write(false))
-	_b_build = ui._button("", func() -> void:
-		if _relief():
-			_ask.popup_centered()
-		else:
-			await write(true))
-	_b_trial = ui._button("Пробный мир", _trial)
-	_b_trial.tooltip_text = "Построить мир с превью и сразу погулять копией героя. Твой мир и герой целы"
-	_b_back = ui._button("← В свой мир", func() -> void:
-		g._hero_save()
+	_b_back = ui._button("Вернуться", func() -> void:
+		await _leave()
 		Game.trial_end())
+	_b_back.tooltip_text = "Закончить прогулку: в свой мир и к своему герою"
+	_b_try = ui._button("Погулять", _try)
+	_b_try.tooltip_text = "Погулять по миру с тем, что сейчас накручено. Гуляет копия героя: твой мир, герой и файлы игры не меняются"
+	_b_write = ui._button("Сохранить", save)
+	_b_write.tooltip_text = "По этим правилам будут создаваться все новые миры, у тебя и у игроков"
 	_b_more = MenuButton.new()
 	_b_more.text = "Ещё"
 	_b_more.flat = false
 	_b_more.focus_mode = Control.FOCUS_NONE
-	for x: Button in [_b_write, _b_build, _b_trial, _b_back, _b_more]:
-		x.add_theme_font_size_override("font_size", Game.ui_px(13))    # все в одну строку
+	for x: Button in [_b_back, _b_try, _b_write, _b_more]:
+		x.add_theme_font_size_override("font_size", Game.ui_px(15))
 		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_child(x)
 	var m := _b_more.get_popup()
 	for it: Array in MORE:
 		m.add_item(it[0])
 		m.set_item_tooltip(m.item_count - 1, it[1])
-	m.index_pressed.connect(func(i: int) -> void: [_trial, _ask_world, _drop, undo][i].call())
+	m.index_pressed.connect(func(i: int) -> void: [_drop, undo, _ask_this][i].call())
+	_recall.call_deferred()
 
-const MORE := [["Пробный мир", "Построить мир с превью и сразу погулять копией героя. Твой мир и герой целы"], ["Новый мир", "Такой же мир, какой получит игрок"],
-	["Забыть незаписанное", "Все правки, которые ещё не записаны в файлы"], ["Отменить последнюю запись", "Файлы станут такими, как до последней записи отсюда. Можно нажимать несколько раз подряд"]]
+const MORE := [["Забыть несохранённое", "Все правки, которые ещё не сохранены"], ["Отменить последнее сохранение", "Файлы станут такими, как до него. Можно нажимать несколько раз подряд"],
+	["Переделать мой мир по этим правилам", "Нужно редко: мир, в котором ты уже играешь, сам не меняется. Прежний останется рядом"]]
 
-func _ask_world() -> void:
-	_new_name.text = "Мир %d" % (Game.list_worlds().size() + 1)
-	_new_seed.text = "" if _maker._mine else str(_maker._seed)
-	_ask_new.popup_centered()
+# несохранённое переживает переход в другой мир: попробовал, вернулся — всё на месте
+func _exit_tree() -> void:
+	var e := _maker.edited()
+	Game.lab_keep = {} if pend.is_empty() and e.is_empty() else {"pend": pend, "land": e}
+
+func _recall() -> void:
+	if Game.lab_keep.is_empty():
+		return
+	pend = Game.lab_keep["pend"]
+	_maker.v.merge(Game.lab_keep["land"], true)
+	Game.lab_keep = {}
+	for path: String in pend:
+		for nm: String in pend[path]:
+			_show_now(path, nm, pend[path][nm])
+	fill()
 
 func _drop() -> void:
 	if pend.has(DAY) and g._cycle().hold_time:
 		g._clock_set(_file_val(DAY, "hold_hour"))
 	_forget()
-	_msg.text = "Незаписанные правки забыты."
+	_msg.text = "Несохранённые правки забыты."
 	fill()
 
 # ───── вкладки ─────
@@ -355,7 +362,7 @@ func _go_tab(tab: String) -> void:
 	_tab = tab
 	_open(_tab_topics(tab)[0], "")
 
-# на вкладке есть незаписанная правка
+# на вкладке есть несохранённая правка
 func _tab_hot(tab: String) -> bool:
 	if tab == TABS[0][0] and _maker.edits() > 0:
 		return true
@@ -437,6 +444,9 @@ func fill() -> void:
 				_off_boxes(off, "часть настроек ниже сейчас не действует")
 			if s.size() == 1:
 				_rows.add_child(ui._label(s[0], 17))
+				if s[0] == "Существа":
+					_rows.add_child(how_many("res://config/creatures.tres|density"))
+					_rows.add_child(_way_to("where"))
 			elif s[2] == "hold_hour":
 				_rows.add_child(_clock())
 			elif String(s[1]).ends_with("/"):      # папка: галочка на каждый файл
@@ -460,6 +470,8 @@ func fill() -> void:
 		LabGround.fill(self, _rows)
 	elif t[2] == "walk":
 		LabFriends.fill(self, _rows)
+	elif t[2] == "where":
+		LabFriends.fill_where(self, _rows)
 	elif t[2] == "names":
 		_fill_names()
 	elif t[2] == "land":
@@ -486,50 +498,47 @@ func fill() -> void:
 # ───── построить: этот мир, пробный, новый ─────
 
 func _remake() -> void:
-	var o := _maker.opts()
-	if not _maker._mine:     # на превью был новый мир, а строим этот: своё у него только сид и размер, их world_remake не трогает
-		o["seed"] = int(Game.sv["world"]["seed"])
 	await _leave()
-	Game.world_remake(o)
+	Game.world_remake(_maker.opts())     # сид и размер у мира остаются свои
 
-func _trial() -> void:
-	var o := _maker.opts()
+# погулять, ничего не сохраняя
+func _try() -> void:
 	await _leave()
-	Game.trial_start(o)
+	var e := pend.duplicate(true)
+	for path: String in _maker.v["·files"]:
+		e[path] = (e.get(path, {}) as Dictionary).merged(_maker.v["·files"][path], true)
+	Game.lab_tried = str([pend, _maker.edited()])
+	Game.trial_start(_maker.opts(), e)
 
-func _new(nm: String, sd: String) -> void:
-	var o := WorldMaker.opts_of(_maker.v, WorldMaker.seed_of(sd))
-	await _leave()
-	var hid := Game.hero_id
-	if Game.trial():         # с пробы в новый мир идёт настоящий герой, а не его копия
-		hid = String(Game.sv["world"]["opts"]["trial"][1])
-	Game.enter_world(Game.new_world(nm, o), hid)
+# в файлы игры. Свой мир остаётся как есть: правила — для новых
+func save() -> void:
+	var seen: bool = Game.trial() and Game.lab_tried == str([pend, _maker.edited()])
+	await write()
+	if _count() > 0:
+		return                   # что-то не сохранилось, об этом уже сказано
+	if seen:
+		g.hot_waits = false      # мир для прогулки уже с этими правками
+	_msg.text = "Сохранено. По этим правилам создаются все новые миры, у тебя и у игроков.%s" % (" Здесь видно не всё: остальное появится, когда зайдёшь в этот мир снова." if g.hot_waits else "")
+
+func _ask_this() -> void:
+	_ask.dialog_text = "Мир «%s», где ты сейчас, станет таким, как настроено. Герой и вещи останутся, начнёшь у старта. Деревня, дороги и места могут встать иначе. Прежний мир останется рядом, в списке миров." % Game.sv["world"].get("name", "")
+	_ask.popup_centered()
+
+# правок, которых в файлах ещё нет, и нужна ли им постройка мира
+func _count() -> int:
+	var n := _maker.edits()
+	for path: String in pend:
+		n += (pend[path] as Dictionary).size()
+	return n
 
 func _dialogs() -> void:
 	_ask = ConfirmationDialog.new()
 	_ask.dialog_autowrap = true
 	_ask.min_size = Vector2i(520, 0)
-	_ask.dialog_text = "Земля этого мира станет такой, как настроено (это видно на превью). Герой и вещи останутся, начнёшь у старта, а деревня, дороги и места могут встать иначе. Рядом появится копия «до перестройки»: если не понравится, она есть в списке миров."
-	_ask.ok_button_text = "Перестроить"
-	_ask.cancel_button_text = "Нет"
+	_ask.ok_button_text = "Переделать"
+	_ask.cancel_button_text = "Оставить как есть"
 	_ask.confirmed.connect(_remake)
 	add_child(_ask)
-	_ask_new = ConfirmationDialog.new()
-	_ask_new.title = "Новый мир"
-	_ask_new.min_size = Vector2i(460, 0)
-	_ask_new.ok_button_text = "Создать"
-	_ask_new.cancel_button_text = "Нет"
-	var vb := VBoxContainer.new()
-	_ask_new.add_child(vb)
-	_new_name = LineEdit.new()
-	vb.add_child(ui._label("Название", 15))
-	vb.add_child(_new_name)
-	_new_seed = LineEdit.new()
-	_new_seed.placeholder_text = "число или слово, пусто — случайный"
-	vb.add_child(ui._label("Сид", 15))
-	vb.add_child(_new_seed)
-	_ask_new.confirmed.connect(func() -> void: _new(_new_name.text, _new_seed.text))
-	add_child(_ask_new)
 
 func _to_land(nm := "") -> void:
 	_open(_find_page("land"), "")
@@ -552,13 +561,11 @@ func _show_row(root: Control, field: String) -> void:
 			tw.tween_property(r, "modulate:a", 1.0, 0.25)
 			return
 
-# уйти из этого мира: незаписанные правки — в файлы, герой сохранён.
+# уйти из этого мира: несохранённые правки — в файлы, герой сохранён.
 # Уйти можно откуда угодно, как через паузу: из-за руля, из пещеры, с пробы биома
 func _leave() -> void:
 	_msg.text = "Строю мир, около минуты."
 	await _paint()
-	for path: String in await write(false, false):
-		Game.reread(path)
 	if g.try_biome != null:
 		Game.sv["gold"] = g._try_was["gold"]   # на пробе биома ничего не нажито
 	g._hero_save()
@@ -582,9 +589,9 @@ func _clock() -> Control:
 		lbl.text = "Который час: %02d:%02d, %s" % [m / 60, m % 60, g._phase_name()]
 		lbl.modulate = Color(1.0, 0.85, 0.45) if pend.has(DAY) and (pend[DAY] as Dictionary).has("hold_hour") else Color.WHITE
 		if stands.call():
-			info.text = "Видно сразу. Время остановлено: чтобы этот час остался и потом, нажми «Записать»."
+			info.text = "Видно сразу. Время остановлено: чтобы этот час остался и потом, нажми «Сохранить»."
 		elif not g._wdef().day_night and not g._cycle().hold_time:
-			info.text = "День не сменяет ночь, всегда полдень. Чтобы выбрать час, отметь «Остановить время» и нажми «Записать»."
+			info.text = "День не сменяет ночь, всегда полдень. Чтобы выбрать час, отметь «Остановить время» и нажми «Сохранить»."
 		else:
 			info.text = "Видно сразу. Дальше время идёт само."
 	var go := func(h: float) -> void:
@@ -769,7 +776,7 @@ func _sky_hour(ph: String) -> float:
 	return {"dawn": dc.dawn * 24.0, "day": 12.0, "dusk": dc.dusk * 24.0, "night": 0.0}[ph]
 
 func _fill_sky() -> void:
-	_head.text = "Выбери биом и время суток: небо вокруг сразу станет таким. Крути и смотри, потом «Записать»."
+	_head.text = "Выбери биом и время суток: небо вокруг сразу станет таким. Крути и смотри, потом «Сохранить»."
 	if not g.surface:
 		_rows.add_child(ui._note("Ты в пещере: небо будет видно, когда выйдешь."))
 	var list := _biome_list()
@@ -913,7 +920,7 @@ func _is_tex(path: String, nm: String) -> bool:
 	return pre.get_file() in ["cliff", "ground"] or (pre == "road" and (path == SKYWAY or path.contains("/roads/")))
 
 func _fill_tex() -> void:
-	_head.text = "Крути и смотри на мир слева: видно сразу. Понравилось — «Записать»."
+	_head.text = "Крути и смотри на мир слева: видно сразу. Понравилось — «Сохранить»."
 	var o := _options()
 	o.focus_mode = Control.FOCUS_NONE
 	_rows.add_child(o)
@@ -1140,6 +1147,8 @@ func owner_of(path: String, nm: String) -> String:
 		return "look"
 	if _is_tex(path, nm) and not path.begins_with(CLIFFS):
 		return "tex"
+	if path.begins_with("res://config/creatures/") and nm in ["biomes", "often"]:
+		return "where"
 	var head := ""
 	for s: Array in SWITCHES:
 		if s.size() == 1:
@@ -1170,6 +1179,7 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 	match o:
 		"maker": return ui._button("Поляны, горы, биомы, вода, дороги → Земля", _to_land.bind("·biomes" if path.begins_with(BIOMES) else nm))
 		"stuff": return ui._button("Галочка «есть в игре» → Что есть в игре", show_stuff.bind(path, nm))
+		"where": return ui._button("В каком биоме какие друзья →", func() -> void: _open(_find_page("where"), ""))
 		"names": return ui._button("Название → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
 		"tex": return ui._button("Картинки: размер, поворот, порода → Текстуры", func() -> void: _open(_find_page("tex"), ""))
@@ -1214,7 +1224,7 @@ func _off_boxes(gates: Array, what := "настройки ниже ни на ч�
 			nm = String(_prop(gt[0], gt[1]).get("desc", "")).get_slice(". ", 0)
 			nm = _title(gt[0]) if nm == "" else nm.left(1).to_upper() + nm.substr(1)
 		var on: bool = val(gt[0], gt[1])
-		_rows.add_child(_box("«%s»: отмечено. Заработает, когда нажмёшь «Записать»%s." % [nm, " и мир построится" if when(gt[0], _prop(gt[0], gt[1])) == "build" else ""] if on
+		_rows.add_child(_box("«%s»: отмечено. Заработает, когда нажмёшь «Сохранить»%s." % [nm, " и мир построится" if when(gt[0], _prop(gt[0], gt[1])) == "build" else ""] if on
 			else "Выключено: «%s». Поэтому %s." % [nm, what], nm, on, func(v: bool) -> void:
 				if v and listed:
 					LabStuff.turn_on(self, gt[0], gt[1])
@@ -1245,6 +1255,22 @@ func _box(why: String, nm: String, on: bool, set_v: Callable, go := Callable()) 
 	return pc
 
 # открыть «Что есть в игре» прямо на этой галочке
+# к ползунку на первой странице вкладки: сам он только там, отсюда — переход
+func how_many(key: String) -> Button:
+	var t := ""
+	for s: Array in SWITCHES:
+		if s.size() == 1:
+			t = s[0]
+		elif s[1] + "|" + s[2] == key:
+			break
+	var b: Button = ui._button(LabStuff.MANY[key] + " →", func() -> void:
+		for x: Array in TABS:
+			if (x[1] as Array).has(t):
+				open_head(x[0])
+		await _show_row(_rows, key))
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return b
+
 func show_stuff(path: String, nm: String) -> void:
 	LabStuff.sec = ""
 	_open(_find_page("stuff"), "")
@@ -1258,6 +1284,8 @@ func _off_note(path: String, group: String) -> void:
 			_rows.add_child(ui._button("Включить его на «Земле» →", _to_land.bind("·biomes")))
 		return
 	_off_boxes(_gates(path, group))
+	if path == "res://config/creatures.tres" or path.begins_with("res://config/creatures/"):
+		_rows.add_child(how_many("res://config/creatures.tres|density"))
 	if path == W and group == "Дороги" and val(W, "wild_land"):
 		_rows.add_child(ui._note("В новых мирах включена «Дикая земля»: шоссе, хайвея и горных дорог в них нет, числа про них действуют только без неё."))
 		_rows.add_child(ui._button("Показать галочку «Дикая земля» →", _to_land.bind("wild_land")))
@@ -1266,14 +1294,35 @@ func _off_note(path: String, group: String) -> void:
 			put(DAY, "hold_time", v)
 			fill.call_deferred()))
 
+# есть ли в тексте все слова запроса; у длинных слов окончание не важно: «друзей» и «друзья», «компаньоны» и «компаньон»
+static func found(text: String, what: String) -> bool:
+	text = text.to_lower()
+	for word: String in what.split(" ", false):
+		if not text.contains(word.left(-2) if word.length() >= 6 else word):
+			return false
+	return true
+
 func _fill_find() -> void:
 	var n := 0
 	var sky := false
 	var maker := false
+	var where := false
 	_head.text = "Ищу «%s» во всех настройках" % _find
 	var had := {}
 	var all := LabStuff.items()
 	var hits := LabStuff.search(self, _find)
+	for s: Array in SWITCHES:    # числа с понятной подписью — первыми: «густота друзей» ищут чаще, чем поле файла
+		if s.size() > 1 and s[0] != "" and not s[1].ends_with("/") and found(s[0], _find) and owner_of(s[1], s[2]).begins_with("head:"):
+			var p := _prop(s[1], s[2])
+			if p.is_empty() or int(p["type"]) == TYPE_BOOL:
+				continue
+			had[s[1] + "|" + s[2]] = true
+			_rows.add_child(_row(s[1], p, s[0]))
+			n += 1
+	if found(LabFriends.WHERE + " существа компаньоны друг", _find):
+		where = true
+		_rows.add_child(_way_to("where"))
+		n += 1
 	if not hits.is_empty():
 		_rows.add_child(ui._label("Есть ли это в игре", 17))
 	for i: int in hits:
@@ -1283,7 +1332,7 @@ func _fill_find() -> void:
 			_rows.add_child(r)
 			n += 1
 	for s: Array in WorldMaker.ROWS:
-		if s.size() > 1 and String(s[1]).to_lower().contains(_find):
+		if s.size() > 1 and found(s[1], _find):
 			var b: Button = ui._button("%s → Земля" % s[1], _to_land.bind(s[0]))
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_rows.add_child(b)
@@ -1302,7 +1351,7 @@ func _fill_find() -> void:
 		var head := false
 		for p: Dictionary in _all(path):
 			var cap: String = names.get(path + "|" + String(p["name"]), "")
-			if had.has(path + "|" + String(p["name"])) or not (cap + " " + String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"])).to_lower().contains(_find):
+			if had.has(path + "|" + String(p["name"])) or not found(cap + " " + String(p["desc"]) + " " + String(p["name"]) + " " + String(p["group"]), _find):
 				continue
 			if _is_sky(path, p["name"]) and SurfaceBiomeDef.sky_phase(String(p["name"]).get_file()) != "":
 				if not sky:   # их больше полусотни у каждого биома: одна кнопка вместо всех
@@ -1312,6 +1361,12 @@ func _fill_find() -> void:
 						_open_sky(_sky_file)))
 				continue
 			var own := owner_of(path, p["name"])
+			if own == "where":
+				if not where:
+					where = true
+					n += 1
+					_rows.add_child(_way_to(own))
+				continue
 			if own == "maker" or own == "settings":
 				if not maker or own == "settings":
 					maker = maker or own == "maker"
@@ -1345,41 +1400,23 @@ func count() -> void:
 	ui._pick_mark(_strip)
 	if _sub != null:
 		ui._strip_mark(_sub)
-	var n := 0
-	var need := false
-	for path: String in pend:
-		for nm: String in pend[path]:
-			n += 1
-			var p := _prop(path, nm)
-			need = need or (not p.is_empty() and when(path, p) == "build")
-	n += _maker.edits()
-	_b_write.text = "Записать (%d)" % n
-	_b_write.disabled = n == 0
+	var n := _count()
 	var wait: bool = g.hot_waits
-	var land := _relief()
-	_b_build.text = "Перестроить этот мир" if land else "Записать и построить" if n > 0 else "Построить мир заново"
-	_b_build.tooltip_text = "Свой мир помнит землю, с которой создан. Эта кнопка меняет её, рядом останется копия" if land else ""
-	_b_build.disabled = not (land or need or wait) or not g.surface
+	_b_write.disabled = n == 0
+	_b_try.disabled = g.try_biome != null
 	_b_back.visible = Game.trial()
-	var on_land: bool = _maker.edits() > 0 or _topics[_topic][2] == "land"
-	_b_trial.visible = on_land and g.try_biome == null
-	_b_build.visible = not (Game.trial() and _b_trial.visible)    # в пробном мире землю строит «Пробный мир»
 	var m := _b_more.get_popup()
-	m.set_item_disabled(0, g.try_biome != null)
-	m.set_item_disabled(2, n == 0)
-	m.set_item_disabled(3, _undo.is_empty())
-	if _maker.edits() > 0:
-		_msg.text = "Изменено: %d. «Записать» — такими будут все новые миры, и у игрока тоже. %s" % [n, "Этот мир останется прежним, пока его не перестроить." if land else "Посмотреть: «Пробный мир»."]
-	elif land and n == 0 and not wait:
-		_msg.text = ""
-	elif n > 0:
-		_msg.text = "Изменено: %d, ещё не записано. %s" % [n, "Чтобы увидеть всё, мир построится заново (%s)." % g._hot_eta() if need else "Постройка мира не нужна."]
+	m.set_item_disabled(0, n == 0)
+	m.set_item_disabled(1, _undo.is_empty())
+	m.set_item_disabled(2, Game.trial() or g.try_biome != null or n > 0)     # сначала сохранить
+	if n > 0:
+		_msg.text = "Изменено: %d. «Погулять» — пройтись по такому миру, ничего не сохраняя. «Сохранить» — так будет во всех новых мирах." % n
+	elif Game.trial():
+		_msg.text = "Ты на прогулке: твой мир и герой целы. «Вернуться» — обратно к ним."
 	elif wait:
-		_msg.text = "Записано, но мир ещё прежний: построй его здесь или клавишей F9 (%s)." % g._hot_eta()
-
-# кнопка постройки перестраивает землю: открыта её страница или земля изменена. В пробном мире для этого «Пробный мир»
-func _relief() -> bool:
-	return not Game.trial() and g.try_biome == null and (_maker.edits() > 0 or _topics[_topic][2] == "land")
+		_msg.text = "Сохранено, но здесь видно не всё: остальное появится, когда зайдёшь в этот мир снова."
+	else:
+		_msg.text = ""
 
 # ───── значения ─────
 
@@ -1389,7 +1426,7 @@ func res(path: String) -> Resource:
 		_cur[path] = [m, ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)]
 	return _cur[path][1]
 
-# значение поля: своя незаписанная правка или то, что в файле. "night/sky" — поле вложенного ресурса
+# значение поля: своя несохранённая правка или то, что в файле. "night/sky" — поле вложенного ресурса
 func val(path: String, nm: String) -> Variant:
 	if pend.has(path) and (pend[path] as Dictionary).has(nm):
 		return pend[path][nm]
@@ -1428,22 +1465,27 @@ func put(path: String, nm: String, v: Variant) -> void:
 		(_hour.get_meta("tell") as Callable).call()
 	count()
 
-# забыть незаписанное; картинки и небо, которые уже показаны по-новому, вернуть
+# забыть несохранённое; картинки и небо, которые уже показаны по-новому, вернуть
 func _forget() -> void:
 	if _maker.edits() > 0:
 		_maker.reset()
+	Game.take_back()
 	var was := pend
 	pend = {}
 	for path: String in was:
 		for nm: String in was[path]:
-			if _is_tex(path, nm):
-				g._lab_tex(path, nm, _file_val(path, nm))
-			elif _is_sky(path, nm):
-				g._lab_sky(path, nm, _file_val(path, nm))
-			elif _is_look(path, nm):
-				g._lab_look(path, nm, _file_val(path, nm))
-			elif path == SOUND:
-				Audio.try_out(nm, _file_val(path, nm))
+			_show_now(path, nm, _file_val(path, nm))
+
+# что видно сразу, без файла: картинки, небо, облик, звук
+func _show_now(path: String, nm: String, x: Variant) -> void:
+	if _is_tex(path, nm):
+		g._lab_tex(path, nm, x)
+	elif _is_sky(path, nm):
+		g._lab_sky(path, nm, x)
+	elif _is_look(path, nm):
+		g._lab_look(path, nm, x)
+	elif path == SOUND:
+		Audio.try_out(nm, x)
 
 static func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):
@@ -1593,7 +1635,7 @@ func _row(path: String, p: Dictionary, caption := "") -> Control:
 		var is_def: bool = _same(val(path, nm), p["def"]) or p["def"] == null
 		back.disabled = not ch and is_def
 		back.modulate.a = 0.25 if back.disabled else 1.0
-		back.tooltip_text = "Вернуть, как записано в файле" if ch else "Поставить исходное значение: %s" % _short(p["def"])
+		back.tooltip_text = "Вернуть, как сохранено" if ch else "Поставить исходное значение: %s" % _short(p["def"])
 		info.text = w_def if one else "действует " + w_def + ("" if is_def or not int(p["type"]) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT] else "  ·  исходно: " + _short(p["def"]))
 		(vb if one else d).modulate = Color(1.0, 0.85, 0.45) if ch else Color.WHITE
 	var set_v := func(v: Variant) -> void:
@@ -1694,6 +1736,9 @@ func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
 		TYPE_PACKED_STRING_ARRAY:
 			return _text("\n".join(v), func(t: String) -> void: set_v.call(PackedStringArray(Array(t.split("\n", false)))))
 		TYPE_ARRAY:
+			var kind: Script = (v as Array).get_typed_script()
+			if kind != null and FILE_LISTS.has(String(kind.get_global_name())):
+				return _res_list(v, set_v, FILE_LISTS[String(kind.get_global_name())])
 			if (v as Array).get_typed_builtin() == TYPE_STRING:
 				if MOB_LISTS.has(nm):
 					return _mob_list(v, set_v)
@@ -1793,7 +1838,26 @@ func _mobs() -> Dictionary:
 	return out
 
 # мобы земли: кто и насколько часто (в файле повтор id = чаще)
-func _mob_list(v: Array, f: Callable, places := {}) -> Control:
+# список файлов (деревья биома, биомы растения): выбирают по названию, как врагов
+func _res_list(v: Array, f: Callable, how: Array) -> Control:
+	var names := {}
+	for pth: String in Game._list_res(String(how[0]).trim_suffix("/")):
+		names[pth] = _title(pth)
+	for r: Resource in v:
+		if r != null and not names.has(r.resource_path):
+			names[r.resource_path] = "своё, внутри файла"
+	var mine := {}
+	for r: Resource in v:
+		if r != null:
+			mine[r.resource_path] = r
+	return _mob_list(v.filter(func(r: Resource) -> bool: return r != null).map(func(r: Resource) -> String: return r.resource_path), func(a: Array[String]) -> void:
+		var out := v.duplicate()     # тип списка остаётся
+		out.clear()
+		for pth: String in a:
+			out.append(mine[pth] if mine.has(pth) else load(pth))
+		f.call(out), names, how)
+
+func _mob_list(v: Array, f: Callable, places := {}, how := []) -> Control:
 	var box := VBoxContainer.new()
 	var n := {}
 	for id: String in v:
@@ -1813,7 +1877,7 @@ func _mob_list(v: Array, f: Callable, places := {}) -> Control:
 			var l: Label = ui._label(String(names.get(id, id + (" — такого врага нет" if places.is_empty() else " — такого места нет"))), 14)
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(l)
-			if places.is_empty():
+			if places.is_empty() if how.is_empty() else how[3]:
 				h.add_child(ui._label("доля", 13))
 				h.add_child(ui._spin(1, 20, 1, n[id], func(x: float) -> void:
 					n[id] = int(x)
@@ -1825,7 +1889,9 @@ func _mob_list(v: Array, f: Callable, places := {}) -> Control:
 			box.add_child(h)
 		var o := _options()
 		o.focus_mode = Control.FOCUS_NONE
-		if places.is_empty():
+		if not how.is_empty():
+			o.add_item(("+ добавить %s…" if not n.is_empty() else String(how[2]) + ". + добавить %s…") % how[1])
+		elif places.is_empty():
 			o.add_item("+ добавить врага…" if not n.is_empty() else "никого. + добавить врага…")
 		else:
 			o.add_item("+ добавить место…" if not n.is_empty() else "любые места. + выбрать…")
@@ -1871,8 +1937,8 @@ func _cliff_pick(v: Variant, f: Callable) -> Control:
 
 # ───── запись ─────
 
-# вернуть записанные файлы; apply = false — игра их пока не берёт (сейчас откроется другой мир)
-func write(build: bool, apply := true) -> Array:
+func write() -> void:
+	Game.take_back()             # в пробном мире правки уже действуют: сравнивать и писать — от того, что в файлах
 	var before := {}
 	var bad: Array[String] = []
 	var n := 0
@@ -1898,34 +1964,22 @@ func write(build: bool, apply := true) -> Array:
 	_undo_push(before)
 	if sky:
 		Game.set_world_opt("skyway", true)   # хайвей этого мира снова слушается своей галочки
-	if not apply:
-		return before.keys()
-	await _apply(before.keys(), build)
+	await _apply(before.keys())
 	fill()
 	if not bad.is_empty():
-		_msg.text = "Не записалось: %s. Файл занят или защищён." % ", ".join(bad)
-	elif land > 0 and not Game.trial():
-		_msg.text = "Записано: %d. Новые миры будут такими у всех. Этот мир прежний, пока не нажмёшь «Перестроить этот мир». Не забудь закоммитить." % n
+		_msg.text = "Не сохранилось: %s. Файл занят или защищён." % ", ".join(bad)
+	elif land > 0:
+		_msg.text = "Сохранено. Новые миры будут такими, и у игрока тоже."
 	elif n > 0 and not g.hot_waits:
-		_msg.text = "Записано: %d. Не забудь закоммитить." % n
-	elif build:
-		_msg.text = "Мир построен за %d с." % ceili(g.hot_secs)
+		_msg.text = "Сохранено. Не забудь закоммитить."
 	g.hot_kept = 0
-	return before.keys()
 
 # файлы на диске новые: пусть игра их возьмёт
-func _apply(paths: Array, build: bool) -> void:
+func _apply(paths: Array) -> void:
 	if not g.surface:
 		g._lab_wrote(paths)
 		return
-	if build:
-		_msg.text = "Строю мир: %s. Окно замрёт, это нормально." % g._hot_eta()
-		await get_tree().process_frame
-		await get_tree().process_frame
-		for path: String in paths:
-			if path != W and path != GC and ResourceLoader.has_cached(path):
-				Game.reread(path)
-	g._surf_hot(2.0, build)
+	g._surf_hot(2.0)
 	# у этих файлов свои сторожа, а пока игра на паузе, они ждут: позвать сразу
 	if paths.has(GROUND):
 		g._sg_mtime = 0
@@ -1965,10 +2019,10 @@ func undo() -> void:
 			DirAccess.remove_absolute(path)   # файл появился здесь же («ещё один такой»)
 		else:
 			_store(path, d[path])
-	await _apply(d.keys(), false)
+	await _apply(d.keys())
 	fill()
 	if not g.hot_waits:
-		_msg.text = "Вернулось, как было до последней записи: файлов %d." % d.size()
+		_msg.text = "Вернулось, как было до последнего сохранения: файлов %d." % d.size()
 
 # поменять одно поле в тексте .tres, остальное не трогая. "" — не вышло
 static func patch(text: String, r: Resource, nm: String, v: Variant) -> String:
@@ -1993,6 +2047,20 @@ static func patch(text: String, r: Resource, nm: String, v: Variant) -> String:
 			at0 = at0 if at0 >= 0 else text.find("\n[")
 			text = text.insert(at0 + 1, "[ext_resource type=\"Resource\" path=\"%s\" id=\"%s\"]\n" % [(v as Resource).resource_path, id])
 		v = "ExtResource(\"%s\")" % id
+	elif v is Array and (v as Array).get_typed_script() != null:     # список файлов: объявить каждый и сам класс
+		var parts: Array[String] = []
+		for x: Resource in [v.get_typed_script()] + v:
+			if x.resource_path.contains("::"):       # своё, внутри этого же файла
+				parts.append("SubResource(\"%s\")" % x.resource_path.get_slice("::", 1))
+				continue
+			var re := RegEx.create_from_string("(?m)^\\[ext_resource [^\\n]*path=\"%s\"[^\\n]* id=\"([^\"]+)\"" % x.resource_path.replace(".", "\\.")).search(text)
+			var id := re.get_string(1) if re != null else "lab_" + x.resource_path.get_file().get_basename()
+			if re == null:
+				var at0 := text.find("\n[ext_resource")
+				at0 = at0 if at0 >= 0 else text.find("\n[")
+				text = text.insert(at0 + 1, "[ext_resource type=\"%s\" path=\"%s\" id=\"%s\"]\n" % ["Script" if x is Script else "Resource", x.resource_path, id])
+			parts.append("ExtResource(\"%s\")" % id)
+		v = "" if (v as Array).is_empty() else "Array[%s]([%s])" % [parts[0], ", ".join(parts.slice(1))]
 	else:
 		v = "" if _same(v, (r.get_script() as Script).get_property_default_value(nm)) else var_to_str(v)
 	var a := text.find("\n" + head)
@@ -2064,7 +2132,7 @@ func _duplicate(named := "") -> void:
 	if _file == "":
 		return
 	if pend.has(_file):
-		_msg.text = "Сначала запиши или забудь правки этого файла."
+		_msg.text = "Сначала сохрани или забудь правки этого файла."
 		return
 	var dir := _file.get_base_dir() + "/"
 	var base := RegEx.create_from_string("^[0-9]+_|_[0-9]+$").sub(_file.get_file().get_basename(), "", true)
@@ -2091,9 +2159,9 @@ func _duplicate(named := "") -> void:
 		return
 	_undo_push({to: null})
 	_file = to
-	await _apply([to], false)
+	await _apply([to])
 	fill()
-	_msg.text = "Новый файл: %s. Меняй его поля и записывай." % to.trim_prefix("res://")
+	_msg.text = "Новый файл: %s. Меняй его поля и сохраняй." % to.trim_prefix("res://")
 
 # ───── наборы: все файлы целиком ─────
 
@@ -2132,7 +2200,7 @@ func _fill_sets() -> void:
 				_msg.text = "Вернулось файлов: %d." % n))
 		_rows.add_child(h)
 	_rows.add_child(HSeparator.new())
-	_rows.add_child(ui._note("Отменить можно последних записей: %d. Наборы лежат в config/lab_sets/world, лишний просто удали." % _undo.size()))
+	_rows.add_child(ui._note("Отменить можно последних сохранений: %d. Наборы лежат в config/lab_sets/world, лишний просто удали." % _undo.size()))
 
 func set_save(nm: String) -> bool:
 	nm = nm.strip_edges().validate_filename()
@@ -2158,5 +2226,5 @@ func set_load(nm: String) -> int:
 			before[path] = now
 	_forget()
 	_undo_push(before)
-	await _apply(before.keys(), false)
+	await _apply(before.keys())
 	return before.size()

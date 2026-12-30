@@ -3638,7 +3638,7 @@ func _surf_hot(delta: float, force := false) -> void:
 			for nm: String in HOT_LIVE:
 				if fw != null:
 					wd.set(nm, fw.get(nm))
-			_log("Правка записана. Построить мир заново — F9 (%s)" % _hot_eta(), Color(1.0, 0.9, 0.6))
+			_log("Правка сохранена. Увидеть её в этом мире — F9 (%s)" % _hot_eta(), Color(1.0, 0.9, 0.6))
 			return
 	_hot_seen = []
 	if _hot_mt.has("zt") and mz != (_hot_mt["zt"] as Dictionary):

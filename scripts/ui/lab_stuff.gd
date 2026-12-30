@@ -208,11 +208,17 @@ static func turn_on(w: Control, path: String, nm: String) -> void:
 					w.put(x[1], x[2], true)
 
 ## строки списка, где есть это слово: номера в items()
+# у чего есть «сколько»: ползунок на другой вкладке → как назвать переход к нему
+const MANY := {"res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков",
+	"res://config/world.tres|mob_density": "Сколько стай", "res://config/world.tres|finds_density": "Сколько находок"}
+const MANY_AT := {"res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
+	"res://config/castles.tres|enabled": "res://config/castles.tres|many", "res://config/world.tres|on_packs": "res://config/world.tres|mob_density", "res://config/world.tres|on_finds": "res://config/world.tres|finds_density"}
+
 static func search(w: Control, what: String) -> Array:
 	var all := items()
 	return range(all.size()).filter(func(i: int) -> bool:
 		var it: Array = all[i]
-		return it.size() > 1 and it[1] != "" and _own(it) and (String(it[0] if it[0] != "" else w._title(it[1])) + " " + _about(w, it)).to_lower().contains(what))
+		return it.size() > 1 and it[1] != "" and _own(it) and w.found(String(it[0] if it[0] != "" else w._title(it[1])) + " " + _about(w, it), what))
 
 static func _about(w: Control, it: Array) -> String:
 	if it[0] != "":
@@ -236,7 +242,7 @@ static func fill(w: Control, rows: Control) -> void:
 		if sec == "" or sec == cur:
 			show.append(i)
 	var own := show.map(func(i: int) -> Array: return all[i]).filter(_own)
-	rows.add_child(ui._note("Сними, что не нужно, или выключи всё и добавляй по одному. Потом «Записать»."))
+	rows.add_child(ui._note("Сними, что не нужно, или выключи всё и добавляй по одному. Потом «Сохранить»."))
 	var o: OptionButton = w._options()
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for i in names.size():
@@ -259,7 +265,7 @@ static func fill(w: Control, rows: Control) -> void:
 			for it: Array in own:
 				w.put(it[1], it[2], on)
 			w.fill())
-		b.tooltip_text = "Галочки станут такими сразу, а файлы — когда нажмёшь «Записать». Вернуть назад: «Отменить последнюю запись»"
+		b.tooltip_text = "Галочки станут такими сразу, а файлы — когда нажмёшь «Сохранить». Вернуть назад: «Ещё» → «Отменить последнее сохранение»"
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
 	for i: int in show:
@@ -296,6 +302,8 @@ static func row(w: Control, all: Array, i: int, tell := Callable()) -> Control:
 			w.fill.call_deferred()
 		if tell.is_valid():
 			tell.call())
+	if MANY_AT.has(it[1] + "|" + it[2]):
+		r.add_child(w.how_many(MANY_AT[it[1] + "|" + it[2]]))
 	if int(it[4]) >= 0:
 		var m := MarginContainer.new()
 		m.add_theme_constant_override("margin_left", 28)
