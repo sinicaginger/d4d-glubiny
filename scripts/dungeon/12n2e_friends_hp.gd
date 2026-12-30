@@ -85,7 +85,7 @@ func _fr_shot(p: Dictionary, pos: Vector3) -> bool:
 
 # ───── ВРАГ РАЗВОРАЧИВАЕТСЯ К ДРУГУ ─────
 
-func _fr_struck(f: Dictionary, e: Dictionary) -> void:
+func _fh_draw(f: Dictionary, e: Dictionary) -> void:
 	if _fh_on() and not String(e["ai"]) in ["ranged", "caster", "exploder"] and not e.has("brain") and randf() < _crd().hp_draw:
 		e["fr_by"] = f["id"]
 		e["fr_t"] = _t + _crd().hp_draw_time

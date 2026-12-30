@@ -581,7 +581,7 @@ func _physics_process(delta: float) -> void:
 	if water_run:
 		swimming = false
 	if swimming:
-		spd *= CFG.swim_speed * (1.0 + _lt_fx("swim"))
+		spd *= CFG.swim_speed * (1.0 + _lt_fx("swim")) * _ferry_k()   # друг перевозит (12n4d_friend_paths.gd)
 	elif in_pool and not water_run and (pn == "вода" or pn == "чернила"):
 		spd *= minf(1.0, 0.6 * (1.0 + _lt_fx("swim")))
 	if webs.has(pc):
@@ -609,7 +609,7 @@ func _physics_process(delta: float) -> void:
 			spd *= _water_run_k()
 			stamina = maxf(0.0, stamina - _water_run_cost() * delta)
 		elif not bool(S.get("feather", false)) and not riding and grounded:
-			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost if swimming else SPRINT_COST) * delta)
+			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost * _ferry_cost() if swimming else SPRINT_COST) * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
 	if aim_on:
@@ -622,7 +622,7 @@ func _physics_process(delta: float) -> void:
 	_flap_t = maxf(0.0, _flap_t - delta)
 	if swimming:
 		# плывёшь — силы тратятся (стоишь на месте — меньше), не восстанавливаются
-		stamina = maxf(0.0, stamina - CFG.swim_cost * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
+		stamina = maxf(0.0, stamina - CFG.swim_cost * _ferry_cost() * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
 		if stamina <= 0.0:
 			_swim_drown()
 	elif not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
@@ -1108,6 +1108,8 @@ func _jump_rise(mounted: bool) -> float:
 func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if driving:
 		_car_drive(delta)
+		return
+	if _fr_lift_move(delta):   # друг поднимает на скалу (12n4d_friend_paths.gd)
 		return
 	if _rope_move(move_in, delta):   # держится за верёвку (12h_rope.gd)
 		return
@@ -1790,7 +1792,7 @@ func _tp_update(delta: float) -> void:
 		_tp_build()
 	tp_root.visible = true
 	var feet := player.global_position + _rope_shift() + _ride_shift() - Vector3(0, 0.9, 0)
-	tp_root.global_position = feet
+	tp_root.global_position = feet + Vector3(0, _ferry_up(), 0)
 	tp_root.rotation = Vector3(0, _ride_yaw() + PI, 0)
 	if driving:
 		tp_root.global_transform = _car_seat_xf()
@@ -1822,7 +1824,7 @@ func _tp_update(delta: float) -> void:
 		_tp_strike(model)
 		model.set("on_rope", rope_on)
 		var rider := _mount_rider()
-		model.set("sitting", sitting or driving or not rider.is_empty())
+		model.set("sitting", sitting or driving or not rider.is_empty() or _ferry_up() > 0.0)
 		model.set("ride", car_look.call("rider") if driving and car_look.has_method("rider") else rider)
 		model.set("sneak", maxf(sneak_k, _board_def().crouch if board_on else guard_low_k))
 		model.set("guard", guard_k)

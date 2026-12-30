@@ -74,12 +74,18 @@ func _cr_hearts(id: String, n: int) -> void:
 			if f["id"] == id and is_instance_valid(f["node"]):
 				(f["node"] as CreatureLook).cheer = 1.5
 
+# «перевозит», «поднимает»: другие слова о помощи (12n4d_friend_paths.gd)
+func _fr_path_text(_k: CreatureDef) -> String:
+	return ""
+
 func _cr_help_text(k: CreatureDef, st: int) -> String:
 	var out: Array[String] = []
 	var q := 1.0 + _crd().bond_help * float(st)
 	if k.help > 0:
-		var t: String = FR_HELP[k.help]
-		if k.help in [1, 2, 3, 4]:
+		var t := _fr_path_text(k)
+		if t == "":
+			t = FR_HELP[k.help]
+		if t == FR_HELP[k.help] and k.help in [1, 2, 3, 4]:
 			t += " на %d%%" % int(round(100.0 * minf(0.9, k.help_power * q)))
 		out.append(t)
 	if k.fight > 0.0:
@@ -156,8 +162,20 @@ func _fr_clear() -> void:
 			(f["node"] as Node3D).queue_free()
 	_fr = []
 
+# каким он идёт рядом: подрос — другой облик (12n4c_friend_grow.gd)
+func _fr_form(id: String) -> CreatureDef:
+	return _cr_def(id)
+
+# насколько его стихия подходит против этого врага (12n4c_friend_grow.gd)
+func _fr_el(_f: Dictionary, _e: Dictionary) -> float:
+	return 1.0
+
+# друг ударил
+func _fr_struck(f: Dictionary) -> void:
+	_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
+
 func _fr_add(id: String, at: Vector3, yaw := 0.0) -> void:
-	var d := _cr_def(id)
+	var d := _fr_form(id)
 	if d == null:
 		return
 	var lk := CreatureLook.new()
@@ -372,7 +390,7 @@ func _fr_out(_f: Dictionary) -> bool:
 	return false
 
 # друг ударил врага: тот может на него разозлиться
-func _fr_struck(_f: Dictionary, _e: Dictionary) -> void:
+func _fh_draw(_f: Dictionary, _e: Dictionary) -> void:
 	pass
 
 # помощь, которая не зависит от того, где кто стоит
@@ -564,13 +582,13 @@ func _fr_fight(f: Dictionary, delta: float) -> bool:
 	if zap:
 		lk.lunge = 0.0
 		_fr_zap(f, e, dmg)
-		_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
+		_fr_struck(f)
 		return true
-	_hit_enemy(e, dmg, v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
+	_hit_enemy(e, dmg * _fr_el(f, e), v.normalized() if v.length() > 0.05 else _look_flat(), 2.5, d.stun, ["", "fire", "ice", "poison", "bolt"][d.element])
 	if d.element == 4:
 		_burst(ep + Vector3(0, 1.0, 0), ELEM["bolt"], 10, 4.0)
-	_fr_struck(f, e)
-	_cr_hearts(f["id"], 1 if randf() < 0.34 else 0)
+	_fh_draw(f, e)
+	_fr_struck(f)
 	return true
 
 # разряд: бьёт издали и перескакивает на соседних. Тех, кто героя не заметил, не трогает: лишней драки не затеет
@@ -591,7 +609,7 @@ func _fr_zap(f: Dictionary, e: Dictionary, dmg: float) -> void:
 		_burst(np, d.glow, 6, 3.5)
 		var dir := np - from
 		dir.y = 0.0
-		_hit_enemy(now, dmg * pow(0.7, float(i)), dir.normalized() if dir.length() > 0.05 else _look_flat(), 1.2, d.stun, elem)
+		_hit_enemy(now, dmg * pow(0.7, float(i)) * _fr_el(f, now), dir.normalized() if dir.length() > 0.05 else _look_flat(), 1.2, d.stun, elem)
 		var next := {}
 		var bd := 6.0      # докуда перескакивает, м
 		for o: Dictionary in enemies:
