@@ -101,6 +101,13 @@ func _surf_biomes() -> Array[SurfaceBiomeDef]:
 var _sb_lands: Array[SurfaceBiomeDef] = []
 var _sb_patch: Array[SurfaceBiomeDef] = []
 
+# есть ли биом в этом мире: по списку, с которым мир создан, а без него — по галочке в файле
+func _bio_on(b: SurfaceBiomeDef) -> bool:
+	var wd := _wdef()
+	if not wd.biomes_on.is_empty() and b.id != "" and not b.resource_path.contains("::"):
+		return wd.biomes_on.has(b.id)
+	return wd.basin_biomes.has(b.id) if _bsn_on() and not wd.basin_biomes.is_empty() else b.enabled
+
 func _sb_plan() -> SurfaceBiomeDef:
 	var zs := _lands()
 	_sb_lands = []
@@ -116,7 +123,7 @@ func _sb_plan() -> SurfaceBiomeDef:
 			_sb_lands.append(home)
 		for pth: String in Game._list_res("res://config/surface_biomes"):
 			var b := load(pth) as SurfaceBiomeDef
-			if b != null and b != home and b != _wdef().beach_biome and _wdef().basin_biomes.has(b.id):
+			if b != null and b != home and b != _wdef().beach_biome and _bio_on(b):
 				_sb_patch.append(b)
 		return home
 	var known: Array[SurfaceBiomeDef] = []
@@ -132,7 +139,7 @@ func _sb_plan() -> SurfaceBiomeDef:
 		if b != null and not known.has(b):
 			known.append(b)   # биом, сделанный прямо внутри земли
 	var shore := _wdef().beach_biome   # пляж лежит только у океана, земли и пятна ему не достаются
-	var on := known.filter(func(b: SurfaceBiomeDef) -> bool: return b.enabled and (b != shore or b == home or placed.has(b)))
+	var on := known.filter(func(b: SurfaceBiomeDef) -> bool: return _bio_on(b) and (b != shore or b == home or placed.has(b)))
 	if on.is_empty():   # совсем без биомов мира не бывает
 		on = [home if home != null else (placed[0] if not placed.is_empty() else SurfaceBiomeDef.new())]
 	var base := on.filter(func(b: SurfaceBiomeDef) -> bool: return not b.patches or placed.has(b) or b == home)
@@ -259,7 +266,7 @@ func _stage_slot() -> String:
 # отпечаток всего, из чего считается этап: сам мир, функции постройки (scripts/common/build_print.gd) и настройки, которые они читают.
 # Правка, которая до формы мира не доходит, готовый мир не сбрасывает; поменялись одни дороги — рельеф и пещеры остаются с диска
 func _stage_print(id: String) -> String:
-	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + BuildPrint.code(id) + _stage_sig(_wdef(), id)
+	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + BuildPrint.code(id) + _stage_sig(_wdef(), id) + str(_wdef().biomes_on)
 	for dir: String in ["res://config/surface_biomes", "res://config/zones"] + (["res://config/roads"] if id == "roads" else []):
 		for pth: String in Game._list_res(dir):
 			out += pth + _stage_sig(load(pth), id)
@@ -2615,7 +2622,7 @@ func _crystal_tick(delta: float) -> void:
 # Рисуются только видимые грани. Встать можно на верх (плоский цилиндр-коллизия).
 func _surf_sky_islands() -> void:
 	var wd := _wdef()
-	if wd.sky_islands <= 0:
+	if wd.sky_islands <= 0 or not wd.on_islands:
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = gen_rng.randi()
@@ -3435,7 +3442,8 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
 # у каждого мира свои (заданы в окне «Новый мир» и лежат в сохранении): правка world.tres меняет их и в текущем мире
-const HOT_OPTS := ["mob_density", "mountains", "cliffs", "sky_islands"]
+const HOT_OPTS := ["mob_density", "sky_islands"]
+const HOT_BASE := ["mountains", "cliffs"]   # тоже свои у каждого мира, но это рельеф: он не меняется, когда мир уже создан
 # то же для полей, записанных в мир вместе с рельефом (Game.LAND). Остальной рельеф правкой меняется только в пробном мире: свой мир не сдвинется
 const HOT_LAND := ["roads", "highway"]
 var _hot_t := 0.0
@@ -3463,6 +3471,13 @@ func _hot_land(nw: WorldDef, was: Dictionary) -> int:
 			kept += 1
 	if took:
 		Game.set_world_opt("land", land)
+	for nm: String in HOT_BASE:
+		if nw.get(nm) == was[nm] or not opts.has(nm):
+			continue
+		if Game.trial():
+			Game.set_world_opt(nm, nw.get(nm))
+		else:
+			kept += 1
 	return kept
 
 # отпечаток файла по содержимому: время изменения считается в секундах, две записи за секунду не различить
@@ -3640,8 +3655,14 @@ func _surf_hot(delta: float, force := false) -> void:
 					fulls[pth] = _hot_sig(load(pth), true)
 			else:
 				look_only = false
+		var had := Game.biomes_marked()
 		for pth: String in _hot_dir_files():
 			Game.reread(pth)
+		var land: Dictionary = ((Game.sv.get("world", {}) as Dictionary).get("opts", {}) as Dictionary).get("land", {})
+		if Game.biomes_marked() != had and land.has("biomes_on"):   # галочки биомов поменяли — они и для этого мира
+			land = land.duplicate()
+			land["biomes_on"] = Game.biomes_marked()
+			Game.set_world_opt("land", land)
 		for pth: String in sigs:
 			if _hot_sig(load(pth)) != String(sigs[pth]):
 				look_only = false
@@ -3674,7 +3695,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	hot_waits = false
 	var old_sig := _hot_sig(wd)
 	var was_opts := {}
-	for nm: String in HOT_OPTS + Game.land_fields():
+	for nm: String in HOT_OPTS + HOT_BASE + Game.land_fields():
 		was_opts[nm] = load(wp).get(nm)
 	var nw := Game.reread(wp) as WorldDef
 	if nw == null:
@@ -4337,11 +4358,11 @@ func _surf_village() -> void:
 	# доска заданий у таверны (с жителями — только если village_board)
 	var bp := door + Vector3(2.6, 0, 1.2)
 	bp.y = _surf_h(bp)
-	if not npcs_on or _wdef().village_board:
+	if not npcs_on and _wdef().square_old or npcs_on and _wdef().village_board:
 		_surf_board(bp)
 	# торговец на площади
 	merchant_cell = Vector2i(-1, -1)
-	if not npcs_on or _villager("merchant") != null:
+	if not npcs_on and _wdef().square_old or npcs_on and _villager("merchant") != null:
 		merchant_cell = v + Vector2i(3, 2)
 		_spawn_merchant(merchant_cell)
 		surf_props[merchant_cell] = "merchant"
@@ -4754,7 +4775,7 @@ func _surf_cave_entrances() -> void:
 	var wd := _wdef()
 	var locs: Array[LocationDef] = []
 	for l: LocationDef in Game.locations():
-		if l != null and l != _final_loc():
+		if l != null and l != _final_loc() and wd.on_caves:
 			locs.append(l)
 	locs.sort_custom(func(a: LocationDef, b: LocationDef) -> bool: return a.tier < b.tier)
 	# кандидаты: ровная площадка, за которой земля поднимается (подножие скалы, горы, холма). [клетка, куда смотрит вход, подъём]
@@ -6355,6 +6376,8 @@ var _packs_q: Array = []          # ждут появления: по одной
 var _packs_t := 0.0
 
 func _surf_mobs() -> void:
+	if not _wdef().on_packs and try_biome == null:
+		return
 	var zs := _lands()
 	var cells: Array[PackedInt32Array] = []
 	var from_home := float(_wdef().packs_from_home)

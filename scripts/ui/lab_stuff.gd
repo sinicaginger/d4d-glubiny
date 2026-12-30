@@ -1,0 +1,256 @@
+class_name LabStuff
+extends RefCounted
+## Пульт → «Мир» → «Что есть в игре»: всё, чем наполнен мир, одним списком, по галочке на каждую вещь, и «Выключить всё».
+## Это те же поля в config/, второй копии у них нет: на других страницах пульта вместо такого поля — кнопка сюда (lab_world.gd → owner_of).
+## ПРАВИЛО: добавили в игру новое место, существо, событие, босса — добавить строку сюда. Без строки здесь оно спрятано от автора игры.
+
+const PAGE := "★ Что есть в игре"
+const W := "res://config/world.tres"
+const GC := "res://config/game_config.tres"
+# [раздел] или [название, файл или папка, поле, что это]. «·» в начале — часть того, что строкой выше без точки.
+# Папка — строка на каждый файл, что это — TELL или поле does/about в самом файле
+const LIST := [
+	["Боссы"],
+	["Боссы земель", W, "on_field_bosses", "По одному огромному врагу на землю. Стоят в поле, их видно издалека"],
+	["Хозяева полян", "res://config/glades.tres", "bosses", "Боссы на полянах с монстрами. Поляны — ниже, во «Врагах»"],
+	["Башня колдуна", W, "wizard_tower", "Башня у дальнего края мира с последним боссом внутри"],
+	["Враги"],
+	["Стаи в полях", W, "on_packs", "Обычные враги, которые бродят по лугам"],
+	["Лагеря врагов", W, "on_camps", "Палатки, костёр, охрана и сундук"],
+	["Поляны с монстрами", "res://config/glades.tres", "enabled", "Просторные поляны, где живёт одна компания врагов"],
+	["·", "res://config/glades/", "enabled", ""],
+	["Ночные тени", W, "night_shadows", "Тёмные фигуры, которые ночью выходят рядом с героем"],
+	["Ночные чудища", "", "", "Выходят ночью, каждый в своих биомах"],
+	["·", "res://config/night_mobs/", "enabled", ""],
+	["Небо"],
+	["Перевёрнутый город в небе", "res://config/sand_city.tres", "enabled", "Над пустыней вверх ногами висит город-мираж, под ним в песке настоящий город с подземельем"],
+	["Летающие острова", W, "on_islands", "Куски земли в небе. Сколько их — на вкладке «Главное»"],
+	["· Сундуки на островах", W, "island_chests", "Награда тому, кто долетел"],
+	["Серое небо завода", "res://config/smog.tres", "enabled", "Дым на горизонте в той стороне, где главный завод"],
+	["· Очертание завода", "res://config/smog.tres", "factory", "Под дымом видны трубы"],
+	["Горы на горизонте", W, "horizon", "Нарисованные горы и холмы дальше обычной видимости"],
+	["Радуга", "res://config/day_cycle.tres", "rainbow", "Встаёт напротив солнца, чаще у воды"],
+	["Замки, крепости, подземелья"],
+	["Замки и башни", "res://config/castles.tres", "enabled", "Из серого кирпича, стоят на холмах, вечером светятся окна"],
+	["·", "res://config/castles/", "enabled", ""],
+	["Замок с подземельем", "res://config/keep.tres", "enabled", "Большой замок у деревни: огонёк в башне, три яруса подземелья, крюк в награду. Нужны замки"],
+	["Пещеры", W, "on_caves", "Входы в подземелья по всему миру. Над каждым входом стоит своя скала, до 10 м: на полянах она заметна издалека"],
+	["Руины", W, "on_ruins", "Развалины со стражем и сундуком"],
+	["Святилища", W, "on_shrines", "Алтари, которые дают силу на время"],
+	["Смотровые вышки", W, "on_towers", "Деревянные вышки: залез и открыл карту вокруг"],
+	["Ледяная корона", "res://config/snow_crown.tres", "enabled", "Огромные кристаллы посреди снегов, внутри залы"],
+	["· Сияние над ней", "res://config/snow_crown.tres", "aurora", "Полярное сияние ночью"],
+	["Льдины со спящими", "res://config/warm_lantern.tres", "ice", "В снегах стоят глыбы льда, в них кто-то вмёрз"],
+	["Захватчики и завод"],
+	["Захваченные места", W, "on_captured", "Дворы за забором с вышкой и наблюдателями"],
+	["·", "res://config/captured/", "enabled", ""],
+	["Путь вышек", "res://config/tower_path.tres", "enabled", "Вышки по порядку, с подарками, в конце главный завод. Выключен — захваченные места сами по себе"],
+	["Мазутные озёра", W, "on_oil_lakes", "Чёрные озёра с насосом, их можно отмыть"],
+	["Очиститель", "res://config/cleaner.tres", "enabled", "Вещь, которой отмывают мазут"],
+	["Находки, загадки, сундуки"],
+	["Находки на полянах", W, "on_finds", "Мелочи, к которым хочется свернуть. Сколько каждых — на вкладке «Главное»"],
+	["· Загадки", W, "on_riddles", "Четыре последние находки из списка ниже, за каждую сундук"],
+	["·", "res://config/finds/", "enabled", ""],
+	["Много разных вещей", "res://config/loot.tres", "enabled", "Вещи из списка в сундуках и с врагов. Сам список, шансы и сколько ещё сундуков — на вкладке «Добыча»"],
+	["Чудеса", "res://config/wonders.tres", "enabled", "Особые вещи, спрятанные в мире: меняют то, как играешь"],
+	["·", "res://config/wonders/", "enabled", ""],
+	["Сундуки на холмах", W, "on_hill_chests", "На макушках холмов"],
+	["Сундуки на вершинах", W, "on_peak_chests", "Там, куда не дойти пешком"],
+	["Лагерь и сундуки у старта", W, "on_start_pois", "Первое, чем заняться рядом с деревней"],
+	["Травы, ягоды, руда", W, "on_gather", "Всё, что растёт и лежит на земле и собирается на E"],
+	["· То, что нужно для рецептов", "res://config/craft.tres", "wild_food", "Ягоды, грибы, травы и руда для готовки и поделок"],
+	["Неожиданное в дороге"],
+	["События в пути", "res://config/way_events.tres", "enabled", "Пройдено достаточно, и впереди что-то случается"],
+	["·", "res://config/way_events/", "enabled", ""],
+	["Дорога с передышками", "res://config/rhythm.tres", "enabled", "На пути с посылкой тихие куски чередуются с опасными"],
+	["Доставка"],
+	["Доставка и грузы", "res://config/delivery.tres", "enabled", "Почта, посылки, путь на карте"],
+	["· Приюты", "res://config/delivery.tres", "shelters", "Домики в пути: туда несут посылки, там отдыхают"],
+	["· Отряды на коротком пути", "res://config/delivery.tres", "guards", "Короткую дорогу к месту сторожат враги"],
+	["· Дорогие посылки", "res://config/delivery.tres", "rich", "Изредка груз, за которым охотятся, и плата больше"],
+	["· Потерянный ящик", "res://config/delivery.tres", "lost_parcel", "Чужая посылка лежит в поле, её можно отнести"],
+	["· Первые четыре посылки", "res://config/first_parcels.tres", "enabled", "Приключения по порядку: друг, мотоцикл, скала, погоня"],
+	["· Места оживают", "res://config/growth.tres", "enabled", "После доставок у места появляются свет, сад и новые жители"],
+	["Существа"],
+	["Мирные существа", "res://config/creatures.tres", "enabled", "Живут в мире, с ними можно подружиться"],
+	["·", "res://config/creatures/", "enabled", ""],
+	["Приручать врагов", "res://config/creatures.tres", "tame", "Ослабевшего врага можно угостить и взять с собой"],
+	["Гороступ", "res://config/snow_giant.tres", "enabled", "Мирный великан с ёлками на спине, бродит по снегам"],
+	["Ездовая птица у деревни", W, "mount", "На неё можно сесть"],
+	["Поляны с ездовыми птицами", "res://config/bird_fields.tres", "enabled", "Луга с гнёздами, где пасутся топотуны"],
+	["Шарик-спутник", GC, "pet_on", "Светящийся шарик, который летает за героем"],
+	["Деревня и люди"],
+	["Другие деревни", W, "far_villages", "Деревни, кроме родной. Какие — в файлах земель"],
+	["Жители", W, "village_npcs", "Люди в деревнях: разговоры, просьбы, торговля"],
+	["Торговец и доска без жителей", W, "square_old", "Пока жителей нет, на площади всё равно стоят торговец и доска заданий"],
+	["Жилые дома", W, "on_houses", "В деревнях, можно зайти"],
+	["Таверна", W, "on_inn", "В родной деревне. Без неё хозяин стоит на площади"],
+	["Колодец", W, "on_well", "Посреди площади"],
+	["Доска у таверны", W, "village_board", "Доска заданий рядом с жителями"],
+	["Мельница в деревне", W, "windmill", "Обычная, для вида"],
+	["Кристалл над площадью", W, "village_crystal", "Парит в воздухе и светится"],
+	["Мельница у начала пути", "res://config/mill.tres", "enabled", "Стоит рядом с местом, где просыпается герой. Решается, когда мир создаётся"],
+	["· Поле ржи", "res://config/mill.tres", "rye", "Рожь можно собирать и молоть"],
+	["· Овечки", "res://config/mill.tres", "sheep", "Стадо из семи овечек"],
+	["История и начало"],
+	["История", "res://config/story_dream_fields.tres", "enabled", "«Поля Грёз»: шаги истории и слова жителей про неё"],
+	["· Встреча в начале", "res://config/story_dream_fields.tres", "intro", "Рассказывают, кто ты, и ведут в деревню"],
+	["· Пастушка", "res://config/story_girl.tres", "enabled", "Героя находит одна пастушка, остальные приходят потом. Для нового героя"],
+	["· Костёр на высоте", "res://config/story_girl.tres", "journey", "Пастушка сразу просит зажечь сигнальный костёр. Для нового героя"],
+	["Сон с ангелом", "res://config/angel.tres", "dream", "Сцена перед началом у нового героя"],
+	["Ролик про завод", "res://config/prologue.tres", "enabled", "Сцена перед сном у нового героя"],
+	["Статуя ангела", "res://config/angel.tres", "statue", "Стоит там, где просыпается герой"],
+	["· Надгробия рядом", "res://config/angel.tres", "graves", "Кресты и камни вокруг статуи"],
+	["Заметки «что вокруг»", W, "goals_on", "Строчки справа: что герой видит рядом"],
+	["Ежедневные и недельные дела", "res://config/progress.tres", "weekly", "Список дел с наградой"],
+	["Дороги и обочины"],
+	["Шоссе", W, "highway", "Старое шоссе через весь мир. В мире с «Дикой землёй» его нет"],
+	["Хайвей на столбах", "res://config/skyway.tres", "enabled", "Широкая эстакада над миром. В мире с «Дикой землёй» его нет"],
+	["· Захватчики на хайвее", "res://config/skyway.tres", "guarded", "Заслоны и дозоры на эстакаде"],
+	["Мостки на тропах", W, "foot_bridges", "Доски там, где тропа ныряет в ложбину"],
+	["Обочина", "res://config/roadside.tres", "enabled", "То, что стоит у дорог"],
+	["· Конусы", "res://config/roadside.tres", "cones", "Оранжевые, разлетаются от удара"],
+	["· Старые автоматы", "res://config/roadside.tres", "machines", "С газировкой и орешками"],
+	["Мусор и баки", "res://config/litter.tres", "enabled", "Кучи мусора, которые можно собрать и сдать"],
+	["Транспорт"],
+	["Машина", "res://config/car.tres", "enabled", "Какая — в «Транспорте»"],
+	["Мотоцикл", "res://config/moto.tres", "enabled", ""],
+	["Бензин и заправки", "res://config/fuel.tres", "enabled", "Бак кончается, у дорог стоят заправки. Выключено — ездишь без бензина"],
+	["Зонтик-парашют для машины", "res://config/umbrella_ride.tres", "glide", "Машина и мотоцикл плавно спускаются с обрыва"],
+	["Зонтик-мотор на воде", "res://config/umbrella_ride.tres", "boat", "Машина и мотоцикл плывут"],
+	["Вещи и умения героя"],
+	["Верёвка", "res://config/rope.tres", "enabled", "Спуститься с обрыва или закинуть наверх"],
+	["Карабкаться на камни", "res://config/climb.tres", "enabled", "Герой сам лезет на уступ, если в него упереться"],
+	["Зонтик", GC, "umbrella", "Планировать с высоты и прятаться от солнца"],
+	["Катание на щите", GC, "shield_surf", "В прыжке со щитом съезжаешь с горки"],
+	["Песчаная доска", "res://config/board.tres", "enabled", "Склон сам несёт. Лежит в городе под миражом"],
+	["Тёплый фонарь", "res://config/warm_lantern.tres", "enabled", "Греет и топит лёд. Лежит в ледяной короне"],
+	["Светящиеся палочки", "res://config/glow.tres", "enabled", "Бросаешь в темноту, и там светло"],
+	["Скиллы", "res://config/progress.tres", "skills_on", "Умения на клавишах и дерево. Изученное не пропадёт"],
+	["Классы героя", GC, "classes_on", "Выбор при создании. Выключены — все начинают с мечом и луком"],
+	["Лагерь, готовка, выживание"],
+	["Усталость, холод и жара", W, "needs_enabled", "Герой устаёт, мёрзнет и перегревается"],
+	["Палатка", "res://config/camp.tres", "tent_on", "Ставится где угодно, в ней спят до утра"],
+	["Отвар на костре", "res://config/camp.tres", "brew_on", ""],
+	["Готовка у костра", "res://config/craft.tres", "cook_on", ""],
+	["Поделки у костра", "res://config/craft.tres", "craft_on", ""],
+	["Ковка у кузнеца", "res://config/craft.tres", "smith_on", "Из своей руды"],
+	["Хлам: биты, трубы, кола", "res://config/craft.tres", "junk_on", "Оружие и поделки из мусора"],
+	["Погода меняется", W, "weather_on", "Дождь, гроза, туман. Выключено — всегда ясно"],
+]
+const TELL := {
+	"finds/01_ogonek": "Огонёк, который манит за собой", "finds/02_kamni": "Круг камней, который гудит", "finds/03_valun": "Огромный валун, который оживает",
+	"finds/04_strannik": "Костёр, у которого кто-то греется", "finds/05_zvezda": "Ночью падает рядом, до рассвета виден столб света", "finds/06_obzor": "Куча камней на высоте: открывает карту вокруг",
+	"finds/07_istochnik": "Тёплая вода возвращает здоровье и силы", "finds/08_pesnya": "Загадка: повтори песню на камнях", "finds/09_bliznecy": "Загадка: верни камень в узор",
+	"finds/10_zveri": "Загадка: поверни всех мордой к середине", "finds/11_golova": "Загадывает загадки словами",
+	"way_events/01_meshochnik": "Мешок на ножках, полный монет, убегает", "way_events/02_putnik": "На путника напали враги", "way_events/03_svetlyachki": "Рой огоньков в темноте",
+	"way_events/04_zvezdopad": "Ночью падают звёзды, осколки можно подобрать", "way_events/05_kit": "Над головой проплывает кит", "way_events/06_torgovec": "Отдыхает у дороги и торгует редким",
+	"way_events/07_klad": "Лопата и рыхлая земля: здесь что-то спрятано", "way_events/08_stayka": "Поперёк пути несётся стая зверьков",
+	"castles/01_big": "Большой замок со стенами и двором", "castles/02_small": "Маленький замок", "castles/03_tower": "Одинокая башня", "castles/04_broken": "Полуразрушенный замок",
+	"night_mobs/01_tall": "Очень высокая тень, идёт следом", "night_mobs/02_listener": "Слепой, приходит на звук", "night_mobs/03_burrower": "Ползёт под песком. Пустыня", "night_mobs/04_frostbride": "Снега",
+	"captured/01_ferma": "Первое, самое лёгкое", "captured/02_zastava": "Второе", "captured/03_kopi": "Третье", "captured/04_serdce": "Главный завод, конец пути",
+}
+
+## все галочки списка: [название, файл, поле, что это, номер той, чья это часть (−1 — ничья)]
+static func items() -> Array:
+	var out: Array = []
+	var top := -1
+	for s: Array in LIST:
+		if s.size() == 1:
+			out.append(s)
+			continue
+		var part := String(s[0]).begins_with("·")
+		if not part:
+			top = out.size()
+		if s[1] == "":            # галочки у самой строки нет, только у частей
+			out.append([s[0], "", "", s[3], -1])
+		elif String(s[1]).ends_with("/"):
+			for p: String in Game._list_res(String(s[1]).trim_suffix("/")):
+				out.append(["", p, s[2], "", top])
+		else:
+			out.append([String(s[0]).trim_prefix("·").strip_edges(), s[1], s[2], s[3], top if part else -1])
+	return out
+
+## есть ли поле в этом списке
+static func has(path: String, nm: String) -> bool:
+	for s: Array in LIST:
+		if s.size() > 1 and s[2] == nm and (s[1] == path or String(s[1]).ends_with("/") and path.get_base_dir() + "/" == s[1]):
+			return true
+	return false
+
+static func _own(it: Array) -> bool:
+	return it.size() > 1 and it[1] != "" and FileAccess.file_exists(it[1])
+
+# включено на самом деле: и сама галочка, и та, чья это часть
+static func _on(w: Control, all: Array, it: Array) -> bool:
+	return bool(w.val(it[1], it[2])) and (int(it[4]) < 0 or not _own(all[it[4]]) or bool(w.val(all[it[4]][1], all[it[4]][2])))
+
+static func put_all(w: Control, on: bool) -> void:
+	for it: Array in items():
+		if _own(it):
+			w.put(it[1], it[2], on)
+
+static func fill(w: Control, rows: Control) -> void:
+	var ui: Control = w.ui
+	var all := items()
+	var own := all.filter(_own)
+	rows.add_child(ui._note("Всё, чем наполнен мир. Сними, что не нужно, или выключи всё и добавляй по одному. Потом «Записать и построить мир». Числа и подробности остались на своих вкладках."))
+	var n: Label = ui._label("", 17)
+	var tell := func() -> void:
+		n.text = "Включено %d из %d" % [own.filter(func(it: Array) -> bool: return _on(w, all, it)).size(), own.size()]
+	rows.add_child(n)
+	var h := HBoxContainer.new()
+	rows.add_child(h)
+	for on: bool in [false, true]:
+		var b: Button = ui._button("Включить всё" if on else "Выключить всё", func() -> void:
+			put_all(w, on)
+			w.fill())
+		b.tooltip_text = "Галочки станут такими сразу, а файлы — когда нажмёшь «Записать». Вернуть назад: «Отменить последнюю запись»"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	for i in all.size():
+		var it: Array = all[i]
+		if it.size() == 1:
+			rows.add_child(ui._label(it[0], 17))
+			continue
+		if it[1] == "":
+			rows.add_child(ui._note("%s. %s" % [it[0], it[3]]))
+			continue
+		var p: Dictionary = w._prop(it[1], it[2])
+		if p.is_empty():
+			continue
+		p = p.duplicate()
+		var ttl: String = it[0] if it[0] != "" else w._title(it[1])
+		var txt: String = it[3]
+		if it[0] == "":
+			var key := String(it[1]).trim_prefix("res://config/").get_basename()
+			txt = TELL.get(key, "")
+			for nm: String in ["does", "about"]:
+				if txt == "" and w.val(it[1], nm) is String:
+					txt = String(w.val(it[1], nm)).trim_suffix(".")
+			if w.val(it[1], "count") is int and w.val(it[1], "count") == 0:
+				txt += ". Сейчас 0 штук: число на вкладке «Главное»"
+		if int(it[4]) < 0 and i + 1 < all.size() and _mute(w, all, i):
+			txt += (". " if txt != "" else "") + "Ниже никто не отмечен"
+		p["desc"] = ttl + (". " + txt if txt != "" else "")
+		var row: Control = w._row(it[1], p)
+		var c := row.find_children("*", "CheckBox", true, false)[0] as CheckBox
+		var top: Array = all[it[4]] if int(it[4]) >= 0 else []
+		c.toggled.connect(func(on: bool) -> void:
+			if on and _own(top) and not w.val(top[1], top[2]):   # часть без целого не появится: отметить и его
+				w.put(top[1], top[2], true)
+				w.fill.call_deferred()
+			tell.call())
+		if int(it[4]) >= 0:
+			var m := MarginContainer.new()
+			m.add_theme_constant_override("margin_left", 28)
+			m.modulate.a = 0.5 if _own(top) and not w.val(top[1], top[2]) else 1.0
+			m.add_child(row)
+			row = m
+		rows.add_child(row)
+	tell.call()
+
+# включено, а все, из кого оно состоит (файлы папки), сняты
+static func _mute(w: Control, all: Array, i: int) -> bool:
+	var kids := all.filter(func(x: Array) -> bool: return x.size() > 1 and int(x[4]) == i and x[0] == "")
+	return not kids.is_empty() and bool(w.val(all[i][1], all[i][2])) and not kids.any(func(x: Array) -> bool: return bool(w.val(x[1], x[2])))

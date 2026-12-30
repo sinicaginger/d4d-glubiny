@@ -362,6 +362,32 @@ func trial_start(land := {}) -> void:
 	hero_put(TRIAL_HERO, h)
 	enter_world(new_world("Проба", opts), TRIAL_HERO)
 
+## перестроить текущий мир по другому рельефу: только по просьбе человека. Рядом остаётся копия мира «до перестройки».
+## Сид и размер прежние; места, которые мир запомнил на старой земле, ищутся заново
+func world_remake(opts: Dictionary) -> void:
+	if world_slot == "" or trial():
+		return
+	save_game()
+	var old := _read(_world_path(world_slot))
+	var n := 1
+	while FileAccess.file_exists(_world_path("%s_old%d" % [world_slot, n])):
+		n += 1
+	old["world"]["name"] = "%s (до перестройки)" % String(old["world"].get("name", world_slot))
+	var f := FileAccess.open(_world_path("%s_old%d" % [world_slot, n]), FileAccess.WRITE)
+	if f == null:
+		return   # без копии чужую землю не трогаем
+	f.store_var(old)
+	f.close()
+	var o: Dictionary = sv["world"].get("opts", {})
+	for k: String in ["mountains", "cliffs", "field", "crater", "biome_start", "land"]:
+		o[k] = opts[k]
+	sv["world"]["opts"] = o
+	for k: String in ["castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways"]:
+		sv.erase(k)
+	save_game()
+	WorldCache.forget(world_slot)
+	enter_world(world_slot, hero_id)
+
 func trial_end() -> void:
 	var from: Array = sv["world"]["opts"]["trial"]
 	if not FileAccess.file_exists(_world_path(String(from[0]))):
@@ -387,7 +413,7 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 	"climate_freq": 0.006}
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
-	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false}
+	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": []}
 # Тоже записываются; в мирах, где не записано, — как в world.tres
 const LAND_MORE: Array[String] = ["height_freq", "land_height", "land_freq", "detail_height", "detail_freq", "max_step", "cliff_freq", "mountain_height", "mountain_freq",
 	"mountain_ledge", "mountain_solid", "open_land_freq", "rock_passes_every", "glade_roll", "glade_trees", "peak_size", "peak_ledge", "peak_home", "peak_snow",
@@ -402,7 +428,51 @@ func _start_land() -> Dictionary:
 	if wd != null:
 		for k: String in land_fields():
 			out[k] = wd.get(k)
+		out["biomes_on"] = biomes_marked()
+		if not wd.cliffs:
+			out["basin_rocks"] = 0.0
 	return out
+
+## id биомов, отмеченных в файлах (config/surface_biomes → enabled)
+func biomes_marked() -> PackedStringArray:
+	var out := PackedStringArray()
+	for p: String in _list_res("res://config/surface_biomes"):
+		var b := load(p) as SurfaceBiomeDef
+		if b != null and b.enabled:
+			out.append(b.id)
+	return out
+
+## Мастерская пишет рельеф в файлы. Уже созданные миры не должны от этого сдвинуться: чего в их записи нет, то записывается
+## сейчас, пока файлы прежние
+func freeze_worlds() -> void:
+	var wd := load("res://config/world.tres") as WorldDef
+	var fill := func(d: Dictionary) -> bool:
+		var w: Dictionary = d.get("world", {})
+		if w.is_empty():
+			return false
+		var o: Dictionary = w.get("opts", {})
+		var land: Dictionary = o.get("land", {})
+		var n := o.size() + land.size()
+		for k: String in ["mountains", "cliffs"]:
+			if not o.has(k):
+				o[k] = wd.get(k)
+		for k: String in LAND_MORE:
+			if not land.has(k):
+				land[k] = wd.get(k)
+		if not land.has("biomes_on"):
+			land["biomes_on"] = biomes_marked()
+		o["land"] = land
+		w["opts"] = o
+		return o.size() + land.size() != n
+	for f in DirAccess.get_files_at(WORLDS_DIR):
+		if f.ends_with(".save"):
+			var d := _read(WORLDS_DIR.path_join(f))
+			if fill.call(d):
+				var out := FileAccess.open(WORLDS_DIR.path_join(f), FileAccess.WRITE)
+				if out:
+					out.store_var(d)
+	if world_slot != "":
+		fill.call(sv)
 
 # долина или возвышение вокруг места старта (0 — обычная земля). Записывается в мир навсегда
 func _start_crater() -> bool:
@@ -727,10 +797,14 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 	for k: String in LAND_MORE:
 		if land.has(k):
 			wd.set(k, land[k])
-	if not wd.fable:
+	if not wd.fable or not wd.peaks_on:
 		wd.peaks = 0
 		wd.peak_snow = 0.0
+	if not wd.fable or not wd.big_hills_on:
 		wd.big_hills = 0.0
+	if not wd.hills_on:
+		wd.biome_hills = 0.0
+		wd.home_hills = 0.0
 	if wd.wild_land:
 		wd.mountain_roads = 0
 		wd.highway = false
