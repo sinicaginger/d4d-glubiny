@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12n9e_snow_giant.gd"
+extends "res://scripts/dungeon/12n9f_great_tree.gd"
 # НЕОЖИДАННОЕ В ДОРОГЕ: пройдено достаточно метров — впереди по ходу что-то случается. Правила — config/way_events.tres (WayEventsDef),
 # что бывает — config/way_events/*.tres (WayEventDef). Одновременно живёт одно событие (way_ev), в сохранение ничего не пишется.
 # Новый вид: строка в WayEventDef.kind, ветка в _wev_start и в _wev_live; закончить — _wev_end(получилось ли).

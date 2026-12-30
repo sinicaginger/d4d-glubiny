@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
+mirage = false
+enabled = true

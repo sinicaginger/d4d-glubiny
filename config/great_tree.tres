@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="GreatTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/great_tree_def.gd" id="1"]
+[ext_resource type="Resource" path="res://config/trees/10_great.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+tree = ExtResource("2")

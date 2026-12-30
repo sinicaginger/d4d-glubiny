@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="TreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Великое Древо"
+height = Vector2(62, 72)
+space = 6
+trunk_thickness = 0.055
+trunk_radius_limits = Vector2(3, 4.2)
+trunk_flare = 1.5
+fork_height = Vector2(0.4, 0.46)
+twist = 0.7
+roots = Vector2i(7, 9)
+root_length = 1.5
+root_height = 1.5
+limbs = Vector2i(5, 6)
+limb_angle = Vector2(18, 48)
+limb_length = Vector2(0.4, 0.5)
+limb_thickness = 0.55
+leaf_size = Vector2(9, 12.5)
+leaf_flatness = Vector2(0.5, 0.68)
+leaf_gaps = 0.12
+mid_pads = 0.8
+leaf_shade = 0.14
+top_cap_size = Vector2(11, 13)
+bark = Color(0.5, 0.39, 0.29, 1)
+leaf = Color(0.42, 0.7, 0.27, 1)
+leaf2 = Color(0.58, 0.82, 0.34, 1)

@@ -347,14 +347,9 @@ func _cap_strut(a: Vector3, b: Vector3, t: float, col: Color) -> void:
 		_vox_box(q - Vector3.ONE * t * 0.5, q + Vector3.ONE * t * 0.5, col)
 	_rl_as("metal")
 
-func _cap_tower(p: Dictionary) -> void:
-	var d: CapturedDef = p["def"]
-	var m := _cap_at(p, 0, 0, -CELL)
+# решётка вышки; k — во сколько раз толще прутья
+func _cap_lattice(m: Vector3, d: CapturedDef, k: float) -> void:
 	var H := d.tower_height
-	_vox_begin()
-	_rl_as("stone")
-	_vox_box(m + Vector3(-2.8, -0.6, -2.8), m + Vector3(2.8, 0.45, 2.8), Color(0.42, 0.42, 0.43))
-	_rl_as("metal")
 	var w0 := 2.2
 	var w1 := 0.75
 	var sec := 3.5
@@ -367,10 +362,57 @@ func _cap_tower(p: Dictionary) -> void:
 		for i in 4:
 			var u: Vector2 = cs[i]
 			var v: Vector2 = cs[(i + 1) % 4]
-			_cap_strut(m + Vector3(u.x * a, y, u.y * a), m + Vector3(u.x * b, y2, u.y * b), 0.28, d.metal)
-			_cap_strut(m + Vector3(u.x * a, y, u.y * a), m + Vector3(v.x * b, y2, v.y * b), 0.16, d.metal.lightened(0.08))
-			_cap_strut(m + Vector3(u.x * b, y2, u.y * b), m + Vector3(v.x * b, y2, v.y * b), 0.2, d.paint if int(y / sec) % 2 == 0 else d.metal)
+			_cap_strut(m + Vector3(u.x * a, y, u.y * a), m + Vector3(u.x * b, y2, u.y * b), 0.28 * k, d.metal)
+			_cap_strut(m + Vector3(u.x * a, y, u.y * a), m + Vector3(v.x * b, y2, v.y * b), 0.16 * k, d.metal.lightened(0.08))
+			_cap_strut(m + Vector3(u.x * b, y2, u.y * b), m + Vector3(v.x * b, y2, v.y * b), 0.2 * k, d.paint if int(y / sec) % 2 == 0 else d.metal)
 		y = y2
+
+const CAP_FAR := 180.0   # дальше этого — вышка для дали, м
+
+# вышка для дали: прутья толще и голова крупнее, видна сквозь дымку, наверху горит огонь (погасла — не горит)
+func _cap_tower_far(p: Dictionary, m: Vector3) -> void:
+	var d: CapturedDef = p["def"]
+	var H := d.tower_height
+	_vox_begin()
+	_cap_lattice(Vector3.ZERO, d, 2.6)
+	_vox_box(Vector3(-2.2, H, -2.2), Vector3(2.2, H + 3.4, 2.2), d.metal.darkened(0.2))
+	var tw := _vox_flush()
+	var fire := BoxMesh.new()
+	fire.size = Vector3.ONE * 2.4
+	var fm := MeshInstance3D.new()
+	fm.mesh = fire
+	world_root.add_child(fm)
+	fm.position = m + Vector3(0, H + 5.2, 0)
+	fm.material_override = _mat_far_fire(d.glow)
+	p["far_fire"] = fm
+	var all: Array[MeshInstance3D] = [fm]
+	if tw != null:
+		tw.position = m
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/great_tree.gdshader")
+		tw.material_override = mat
+		all.append(tw)
+	for mi in all:
+		mi.visibility_range_begin = CAP_FAR
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _mat_far_fire(col: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/great_tree.gdshader")
+	mat.set_shader_parameter("tint", col)
+	mat.set_shader_parameter("glow", 2.5)
+	mat.set_shader_parameter("far_seen", 1.6)
+	return mat
+
+func _cap_tower(p: Dictionary) -> void:
+	var d: CapturedDef = p["def"]
+	var m := _cap_at(p, 0, 0, -CELL)
+	var H := d.tower_height
+	_vox_begin()
+	_rl_as("stone")
+	_vox_box(m + Vector3(-2.8, -0.6, -2.8), m + Vector3(2.8, 0.45, 2.8), Color(0.42, 0.42, 0.43))
+	_rl_as("metal")
+	_cap_lattice(m, d, 1.0)
 	# площадка наверху
 	_vox_box(m + Vector3(-1.7, H, -1.7), m + Vector3(1.7, H + 0.25, 1.7), d.metal.darkened(0.2))
 	for s: Vector2 in [Vector2(-1.6, -1.6), Vector2(1.6, -1.6), Vector2(-1.6, 1.6), Vector2(1.6, 1.6)]:
@@ -385,6 +427,7 @@ func _cap_tower(p: Dictionary) -> void:
 	for x in range(-1, 2):
 		for z in range(-2, 1):
 			_cap_block(p, Vector2i(x, z))
+	_cap_tower_far(p, m)
 	# голова: крутится, один большой глаз и тарелки
 	var head := Node3D.new()
 	head.position = m + Vector3(0, H + 1.6, 0)
@@ -480,6 +523,8 @@ func _cap_tower_state(p: Dictionary) -> void:
 	var l: OmniLight3D = p["lamp"]
 	l.light_color = d.joy if bool(p["done"]) else col
 	l.visible = not bool(p["done"])
+	if is_instance_valid(p.get("far_fire")):
+		(p["far_fire"] as Node3D).visible = not bool(p["done"])
 
 # ───── ЖИВЫЕ: наблюдатели, стражи, люди (после врагов мира) ─────
 
