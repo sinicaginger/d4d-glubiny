@@ -367,6 +367,10 @@ func _crown_through() -> Array[RID]:
 		out.append(tree_crowns.get_rid())
 	return out
 
+# свой дом, в котором стоит герой (12x_home.gd): камера смотрит сквозь него
+func _house_through() -> Array[RID]:
+	return []
+
 func _crown_mats() -> Array:
 	var ms: Array = [_lk_mat_tree]
 	if rl_kit != null:
@@ -459,7 +463,7 @@ func _ro_camera(delta: float) -> void:
 	var near := _ro_near0
 	if CFG.ro_cut and surface:
 		var q := PhysicsRayQueryParameters3D.create(orb_pos, cp)
-		q.exclude = [player.get_rid()] + cam_exclude
+		q.exclude = [player.get_rid()] + cam_exclude + _house_through()
 		var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 		# сама земля не режется (под ней пустота): от склонов камера уходит вверх
 		if not hit.is_empty() and not ["Trees", "TreeCrowns", "Rocks"].has(String((hit["collider"] as Node).name)) \

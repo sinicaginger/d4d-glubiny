@@ -1748,7 +1748,7 @@ func _orbit_camera(delta: float) -> void:
 	var b := Basis(Vector3.UP, orb_yaw) * Basis(Vector3.RIGHT, orb_pitch)
 	var off := b.z * want + b.x * (lerpf(lerpf(CFG.tp_side, CFG.sit_cam_side, sk), _phys().aim_side, ak) + CFG.lock_cam_side * lk + _fr_aside * _crd().ride_cam) + Vector3.UP * (CFG.lock_cam_height * lk + _phys().aim_height * ak)
 	var q := PhysicsRayQueryParameters3D.create(orb_pos, orb_pos + off)
-	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
+	q.exclude = [player.get_rid()] + cam_exclude + _crown_through() + _house_through()
 	q.collision_mask = SEE_MASK
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want
@@ -1888,7 +1888,7 @@ func _tp_update(delta: float) -> void:
 	var side := head.global_transform.basis.x
 	var target := hp + back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side
 	var q := PhysicsRayQueryParameters3D.create(hp, target)
-	q.exclude = [player.get_rid()] + cam_exclude + _crown_through()
+	q.exclude = [player.get_rid()] + cam_exclude + _crown_through() + _house_through()
 	q.collision_mask = SEE_MASK
 	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
 	var dist := want
