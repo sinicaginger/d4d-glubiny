@@ -22,7 +22,7 @@ extends Resource
 @export var boss := ""                                    ## id врага из config/enemies (пусто — без босса)
 @export var boss_title := ""                              ## имя над головой
 @export_range(1.0, 5.0, 0.1) var boss_scale := 2.6        ## во сколько раз крупнее обычного
-@export_range(1.0, 40.0, 0.5) var boss_hp := 7.0          ## множитель здоровья
+@export_range(1.0, 40.0, 0.5) var boss_hp := 7.0          ## множитель HP
 @export_range(0.5, 5.0, 0.1) var boss_dmg := 1.4          ## множитель урона
 @export_range(1.0, 50.0, 0.5) var boss_xp := 8.0          ## опыта больше, чем за обычного такого врага, во столько раз
 @export_range(1.0, 50.0, 0.5) var boss_gold := 8.0        ## и золота
