@@ -488,6 +488,7 @@ func _build_surface() -> void:
 	Loading.step("reach")
 	await _breath()
 	_stage("reach", _surf_reach_fill)
+	_rm_prep()   # зоны: у каждой своя сила (12w_realms.gd)
 	explored = PackedByteArray()
 	explored.resize(n)
 	# карта: открыта там, где герой уже был (surf_seen хранится в герое); туман выкл — вся сразу
@@ -5024,7 +5025,7 @@ func _surf_cave(c: Vector2i, d: Vector2i, l: LocationDef, rise := 0.0) -> void:
 			if pool_map[_idx(x, y)] == 0:
 				floor_h[_idx(x, y)] = _surf_raw(q.x, q.z)
 	var fl := l.levels.size() if not l.levels.is_empty() else l.floors
-	var rec := _cave_level(l)
+	var rec := _cave_sign_level(l, c)
 	var cleared := Game.is_cleared(l.id)
 	var lab := _label3d("%s%s\nэтажей %d · уровень %d+" % ["✓ " if cleared else "", l.title, fl, rec],
 		Color(0.7, 1.0, 0.7) if cleared else Color(1.0, 0.85, 0.6), 0.0, 44)

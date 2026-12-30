@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Круг синих спор"
+to_level = 9
+mobs = Array[String](["shroom", "spider", "shroom"])
+groups = Vector2i(3, 4)
+boss = "shroom"
+boss_title = "Мицелион, Старец Спор"
+boss_scale = 3.2
+boss_hp = 12.0
+boss_dmg = 1.0

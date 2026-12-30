@@ -340,6 +340,8 @@ func new_world(name: String, opts: Dictionary) -> String:
 		opts["crater"] = _start_crater()
 	if not opts.has("mill"):
 		opts["mill"] = _start_mill()
+	if not opts.has("realms"):
+		opts["realms"] = _start_realms()
 	if not opts.has("land"):
 		opts["land"] = _start_land()
 	if not opts.has("biome_start"):
@@ -393,8 +395,9 @@ func world_remake(opts: Dictionary) -> void:
 	var o: Dictionary = sv["world"].get("opts", {})
 	for k: String in ["mountains", "cliffs", "field", "crater", "biome_start", "land"]:
 		o[k] = opts[k]
+	o["realms"] = _start_realms()
 	sv["world"]["opts"] = o
-	for k: String in ["castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways"]:
+	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways"]:
 		sv.erase(k)
 	# где стояли герой, машина и птица — место на прежней земле: теперь там может быть озеро или скала. Все встают в начало
 	if sv.get("heroes") is Dictionary:
@@ -503,6 +506,11 @@ func _start_crater() -> bool:
 # мельница с рожью и овечками у места старта. Записывается в мир навсегда
 func _start_mill() -> bool:
 	var d := load("res://config/mill.tres") as MillDef if ResourceLoader.exists("res://config/mill.tres") else null
+	return d != null and d.enabled
+
+# зоны со своей силой врагов и местом, которое можно зачистить (config/realms.tres). Записывается в мир навсегда
+func _start_realms() -> bool:
+	var d := load("res://config/realms.tres") as RealmsDef if ResourceLoader.exists("res://config/realms.tres") else null
 	return d != null and d.enabled
 
 # большое поле у старта: выпало ли оно миру с этим сидом, радиус в метрах (0 — нет). Записывается в мир навсегда
@@ -798,6 +806,7 @@ func opts_apply(wd: WorldDef, o: Dictionary) -> void:
 	wd.crater_now = bool(o.get("crater", false))
 	wd.skyway_now = bool(o.get("skyway", true))
 	wd.mill_now = bool(o.get("mill", false))
+	wd.realms_now = bool(o.get("realms", false))
 	wd.biome_start = o.get("biome_start", {})       # и пустыня в них лежит там же, где лежала
 	land_apply(wd, o.get("land", {}))
 	if o.has("mob_density"):

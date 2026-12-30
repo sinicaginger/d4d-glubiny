@@ -330,7 +330,7 @@ func _explore_tick(delta: float) -> void:
 	if not _lands().is_empty() and pc.x >= 0 and pc.y >= 0 and pc.x < MAP_W and pc.y < MAP_H:
 		floor_level = _land_level(pc)
 		var zi := _land_index(pc)
-		if zi != _cur_land:
+		if zi != _cur_land and not _rm_on():   # в мире с зонами о новой земле говорит 12w_realms.gd
 			var z: ZoneDef = _lands()[zi]
 			if _cur_land >= 0:
 				var lv := _land_levels(zi)
@@ -356,7 +356,8 @@ func _explore_tick(delta: float) -> void:
 		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(pc.x, pc.y)], bs.size() - 1)]
 		if try_biome == null and (_sb_patch.has(b) or b == _coast_biome()) and not surf_found.has(b.id):
 			surf_found.append(b.id)
-			_title("Новые земли: %s" % b.title, 3.0)
+			if not _rm_on():
+				_title("Новые земли: %s" % b.title, 3.0)
 			if wd.discover_xp > 0:
 				_gain_xp(wd.discover_xp, "biome", b.title)
 	_coast_tick()
