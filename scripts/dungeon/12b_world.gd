@@ -2886,10 +2886,14 @@ func _land_advice(lv0: int, lv1: int) -> String:
 # Открывается само у нового героя (game_config «Создание героя» → char_create). Внешность хранится у героя
 # изменениями поверх config/hero_look.tres: поменяла файл — у всех героев меняется то, что они не трогали.
 
+const LOOK_FILE := "res://config/hero_look.tres"
+var _look_base: HeroLookDef   # держим: пока он в памяти, пульт и жители видят тот же самый объект
 func _hero_look() -> HeroLookDef:
 	var base: HeroLookDef = CFG.hero_look
-	if base == null and ResourceLoader.exists("res://config/hero_look.tres"):
-		base = load("res://config/hero_look.tres") as HeroLookDef
+	if base == null and ResourceLoader.exists(LOOK_FILE):
+		if _look_base == null:
+			_look_base = load(LOOK_FILE) as HeroLookDef
+		base = _look_base
 	if base == null or hero_look_d.is_empty():
 		return base
 	var d := base.duplicate() as HeroLookDef
@@ -2969,6 +2973,25 @@ func _close_create(d: Dictionary, nm: String) -> void:
 	_set_scr("play")
 	_orbit_reset()
 	_hero_save()
+
+# в пульте (P → «Мир» → «Герой») выбрали другую фигуру или правят её пропорции: герой и все люди рядом переодеваются сразу.
+# Своё значение, выбранное при создании героя, при этом уступает пульту
+func _figure_show() -> void:
+	hero_look_d.erase("figure")
+	_hero_relook()
+	var base := CFG.hero_look if CFG.hero_look != null else _look_base
+	if base == null:
+		return
+	for h: Dictionary in people:
+		if h["look"] != null and not (h["look"] as Resource).resource_path.begins_with("res://"):
+			(h["look"] as HeroLookDef).figure = base.figure
+	for m: Node in get_tree().get_nodes_in_group(CharInk.PEOPLE):
+		var lk := m.get_meta("look", null) as HeroLookDef if m.has_meta("look") else null
+		if lk == null or tp_root != null and is_instance_valid(tp_root) and tp_root.is_ancestor_of(m) or not is_ancestor_of(m):
+			continue
+		if not lk.resource_path.begins_with("res://"):   # своя внешность из файла — как задана
+			lk.figure = base.figure
+		HeroVox.apply(m, lk, _vs_material(true))
 
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
@@ -3828,6 +3851,7 @@ func _hero_hot_cfg() -> void:
 				if p.usage & PROPERTY_USAGE_STORAGE and p.name != "script" and p.name != "resource_path":
 					base.set(p.name, nl.get(p.name))
 		redo = true
+		_figure_show()
 	if mg != int(_hh_mt["g"]):
 		var nc := ResourceLoader.load(gp, "", ResourceLoader.CACHE_MODE_IGNORE) as GameConfig
 		if nc != null:
