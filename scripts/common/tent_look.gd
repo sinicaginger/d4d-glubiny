@@ -1,7 +1,7 @@
 class_name TentLook
 extends Node3D
 ## Палатка в духе зонтика: ткань двух цветов, тёмный каркас, светящиеся полосы. Форма — config/camp.tres → tent_shape:
-## прямые (домик, треугольная, куб, пирамида) собраны из ровных полотнищ — TentStraight, купол из восьми лепестков — здесь, из кубиков.
+## прямые (пятистенная, домик, треугольная, куб, пирамида) собраны из ровных полотнищ — TentStraight, купол из восьми лепестков — здесь, из кубиков.
 ## Начало координат — середина пола, вход смотрит вдоль +Z. Раскрытие: pose(0…1). Настройки — config/camp.tres → «Палатка: вид».
 
 const SIDES := 8
@@ -78,6 +78,10 @@ static func side(i: int, n: int) -> Vector3:
 	var a := TAU * float(i) / float(n)
 	return Vector3(sin(a), 0, cos(a))
 
+## от середины до стены
+static func reach() -> float:
+	return TentStraight.HALF5 if shape == TentStraight.PENTA else R
+
 static func high() -> float:
 	return H if shape == DOME else TentStraight.high(shape)
 
@@ -119,7 +123,7 @@ func build(cd: CampDef) -> void:
 	add_child(inside)
 	_show(inside, ms["floor"], Vector3.ZERO)
 	if ms.has("bed"):
-		_show(inside, ms["bed"], Vector3.ZERO)
+		_show(inside, ms["bed"], ms["bed_at"])
 
 func _show(to: Node3D, mesh: Mesh, at: Vector3) -> void:
 	var mi := MeshInstance3D.new()
@@ -348,11 +352,11 @@ static func _floor(boards := true) -> VoxGrid:
 				vg.vset(ix, top + k, iz, v)
 	return vg
 
-## расстояние от середины с поправкой на форму пола: у стены ровно R
+## расстояние от середины с поправкой на форму пола: у стены ровно reach()
 static func apothem(p: Vector3) -> float:
-	if shape != DOME:
+	if shape != DOME and shape != TentStraight.PENTA:
 		return maxf(absf(p.x), absf(p.z)) * R / TentStraight.HALF
-	var turn := TAU / float(SIDES)
+	var turn := TAU / float(SIDES if shape == DOME else 5)
 	var ang := atan2(p.x, p.z)
 	return Vector2(p.x, p.z).length() * cos(ang - round(ang / turn) * turn)
 
