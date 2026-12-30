@@ -610,7 +610,19 @@ void fragment() {
 	float snow = smoothstep(far_lift.w - 3.0, far_lift.w + 5.0, wp.y + nz * 6.0) * smoothstep(0.55, 0.8, n.y + nz * 0.2);
 	col = mix(col, vec3(0.84, 0.9, 1.0), snow);
 	nn = normalize(mix(nn, n, snow * 0.7));
-	ALBEDO = blighted(bedded(col, wp), wp.xz);
+	ALBEDO = blighted_only(bedded(col, wp), wp.xz);
+	if (dread.x > 0.0) {
+		vec4 dr = dread_at(wp.xz);
+		ALBEDO = dread_paint(ALBEDO, dr);
+		float near = 1.0 - smoothstep(25.0, 60.0, distance(wp, CAMERA_POSITION_WORLD));
+		if (near > 0.0 && dread.z > 0.0) {   // корни выпуклые, сама земля остаётся как была
+			float e = 0.09;
+			vec2 up = vec2(dread_at(wp.xz + vec2(e, 0.0)).y - dr.y, dread_at(wp.xz + vec2(0.0, e)).y - dr.y) * 0.1;
+			nn = normalize(nn - vec3(up.x, 0.0, up.y) / e * 0.8 * near);
+		}
+		rough = mix(rough, 1.0, max(dr.x, dr.y));   // сухо, ничего не блестит
+		shine = mix(shine, 0.0, max(dr.x, dr.y));
+	}
 	FOG = far_haze(wp, CAMERA_POSITION_WORLD);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = mix(rough, 0.3, oil_at(wp.xz));   // мазут блестит

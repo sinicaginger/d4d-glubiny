@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z_coal_mine.gd"
+extends "res://scripts/dungeon/12z_dread.gd"
 # ДНЕВНЫЕ СЛИЗНИ (config/day_slimes.tres, DaySlimesDef): днём по одному, по двое не спеша припрыгивают к герою слева и справа.
 # Это обычные враги (enemies) с пометкой e["stroll"]: пока не заметили героя, просто идут к нему, дальше дерутся как все.
 # Прыжок — EnemyDef → hop (10_enemies.gd). В мир не сохраняются, больше max_alive их не бывает.
