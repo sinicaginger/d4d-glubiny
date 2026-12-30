@@ -139,6 +139,7 @@ func apply(key := "") -> void:
 		var size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 		if int(value("shadows")) == 1:
 			size = mini(size, def.light_shadow_size)
+		sun_size = size
 		RenderingServer.directional_shadow_atlas_set_size(size, bool(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/16_bits")))
 		for l: DirectionalLight3D in get_tree().get_nodes_in_group(SUNS):
 			sun(l)
@@ -182,7 +183,14 @@ func sun(l: DirectionalLight3D) -> void:
 	var lvl := int(value("shadows"))
 	l.shadow_enabled = bool(o[0]) and lvl > 0
 	l.directional_shadow_mode = o[1] if lvl != 1 else DirectionalLight3D.SHADOW_ORTHOGONAL
-	l.directional_shadow_max_distance = (float(o[2]) if lvl != 1 else minf(float(o[2]), def.light_shadow_distance)) * steady_near
+	l.directional_shadow_max_distance = sun_far(l)
+
+var sun_size := 4096   # карта теней солнца, точек
+
+## докуда от камеры видны тени солнца, м
+func sun_far(l: DirectionalLight3D) -> float:
+	var full := float(l.get_meta("gfx0")[2]) if l.has_meta("gfx0") else l.directional_shadow_max_distance
+	return (full if int(value("shadows")) != 1 else minf(full, def.light_shadow_distance)) * steady_near
 
 ## свечение окружения и размытие камеры; включено — как настроено в сцене
 func environment(e: Environment, c: CameraAttributes) -> void:
