@@ -6,5 +6,5 @@
 script = ExtResource("1")
 moment = 4
 times = 3
-gap = 10.0
-text = "Силы возвращаются, если посидеть или поспать."
+gap = 20.0
+text = "Глаза слипаются"

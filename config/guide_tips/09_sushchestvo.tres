@@ -6,5 +6,5 @@
 script = ExtResource("1")
 moment = 7
 times = 3
-gap = 8.0
-text = "Рядом {name}. Если не спугнуть, с ним можно подружиться."
+gap = 20.0
+text = "Кто-то шуршит в траве"

@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 kind = 3
-text = "В месте «{name}» есть логово, а в нём вещи получше."
-note = "{side}, около {far} м. Враги там {lvl} уровня, у тебя {me}"
+text = "Что-то есть {side}"
+icon = "mech"

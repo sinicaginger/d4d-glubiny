@@ -6,7 +6,5 @@
 script = ExtResource("1")
 recipe = "27_bita_iz_polen"
 any_weapon = true
-text = "Без оружия далеко не уйти. Проще всего сделать биту."
-note = "Поленья падают с ходячих пеньков, их можно и кулаками.\n{need}"
-ready_text = "Дерева хватает на биту."
-ready_note = "Мастерят в меню на Tab, вкладка «Крафт»"
+text = "Руки пусты"
+icon = "bita"
