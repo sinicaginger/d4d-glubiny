@@ -3002,6 +3002,7 @@ func _figure_show() -> void:
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
 	_hp_dirty = true
+	set("_ink_t", 0.0)   # обводка (13b3_ink.gd) — сразу, не ждать обхода
 	if not _hh_mt.is_empty():
 		_hh_mt["o"] = HeroParts.stamp(_hero_look())   # часть выбрали в окне — это не правка файла
 	if tp_root == null or not is_instance_valid(tp_root):
