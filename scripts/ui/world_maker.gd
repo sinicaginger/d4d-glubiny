@@ -469,6 +469,7 @@ func _bare() -> void:
 # Земля, которой ещё нет среди готовых, перед этим сама сохраняется как «Моя земля», поэтому вернуться к ней можно всегда.
 
 const LANDS := "res://config/lab_sets/land/"
+const GONE := "removed/"         # сюда уходит удалённое крестиком: папка внутри LANDS, вернуть можно и через год
 
 func _fill_sets() -> void:
 	for c in _sets.get_children():
@@ -477,14 +478,51 @@ func _fill_sets() -> void:
 	for nm: String in land_names():
 		var b := _button(nm, land_use.bind(nm))
 		b.tooltip_text = "Поставить эту землю на страницу и на превью. В игру она попадёт после «Сохранить». Нынешняя сохранится рядом"
-		_sets.add_child(b)
-	var keep := _button("+ Запомнить эту", func() -> void: land_keep(v, "Моя земля"))
-	keep.tooltip_text = "Сохранить то, что сейчас на странице. Файлы лежат в config/lab_sets/land, их можно переименовать или удалить"
+		var pair := HBoxContainer.new()
+		pair.add_theme_constant_override("separation", 0)
+		pair.add_child(b)
+		var x := _button("×", land_drop.bind(nm))
+		x.tooltip_text = "Убрать «%s» из готовых. Вернуть можно кнопкой «Удалённые». Страница и миры не меняются" % nm
+		pair.add_child(x)
+		_sets.add_child(pair)
+	var keep := _button("+ Запомнить эту", func() -> void: land_keep(v, "Моя земля", true))
+	keep.tooltip_text = "Сохранить то, что сейчас на странице. Файлы лежат в config/lab_sets/land, их можно переименовать"
 	_sets.add_child(keep)
+	var gone := land_names(GONE)
+	if not gone.is_empty():
+		var m := MenuButton.new()
+		m.text = "Удалённые: %d" % gone.size()
+		m.flat = false
+		m.tooltip_text = "Выбери землю, чтобы вернуть её в готовые"
+		m.add_theme_font_size_override("font_size", keep.get_theme_font_size("font_size"))
+		for nm: String in gone:
+			m.get_popup().add_item("Вернуть «%s»" % nm)
+		m.get_popup().index_pressed.connect(func(i: int) -> void: land_back(gone[i]))
+		_sets.add_child(m)
 
-static func land_names() -> Array:
+func land_drop(nm: String) -> void:
+	_land_move(nm, "", GONE)
+
+func land_back(nm: String) -> void:
+	_land_move(nm, GONE, "")
+
+func _land_move(nm: String, from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(LANDS + to)
+	DirAccess.rename_absolute(LANDS + from + nm + ".json", LANDS + to + _free_name(nm, to) + ".json")
+	_fill_sets()
+
+# название, которого в папке ещё нет
+static func _free_name(nm: String, dir := "") -> String:
+	var to := nm
+	var n := 2
+	while FileAccess.file_exists(LANDS + dir + to + ".json"):
+		to = "%s %d" % [nm, n]
+		n += 1
+	return to
+
+static func land_names(dir := "") -> Array:
 	var out := []
-	for f in DirAccess.get_files_at(LANDS) if DirAccess.dir_exists_absolute(LANDS) else PackedStringArray():
+	for f in DirAccess.get_files_at(LANDS + dir) if DirAccess.dir_exists_absolute(LANDS + dir) else PackedStringArray():
 		if f.ends_with(".json"):
 			out.append(f.trim_suffix(".json"))
 	return out
@@ -509,16 +547,12 @@ static func _same_land(a: Dictionary, b: Dictionary) -> bool:
 			return x == y
 		return is_equal_approx(a[k], b[k]) if a[k] is float else a[k] == b[k])
 
-## сохранить землю d, если такой ещё нет среди готовых
-func land_keep(d: Dictionary, nm: String) -> void:
-	for o: String in land_names():
+## сохранить землю d, если такой ещё нет среди готовых. asked — нажали «Запомнить»; сама собой удалённая земля не возвращается
+func land_keep(d: Dictionary, nm: String, asked := false) -> void:
+	for o: String in land_names() + ([] if asked else land_names(GONE).map(func(t: String) -> String: return GONE + t)):
 		if _same_land(d, land_read(o, d)):
 			return
-	var to := nm
-	var n := 2
-	while FileAccess.file_exists(LANDS + to + ".json"):
-		to = "%s %d" % [nm, n]
-		n += 1
+	var to := _free_name(nm)
 	DirAccess.make_dir_recursive_absolute(LANDS)
 	var f := FileAccess.open(LANDS + to + ".json", FileAccess.WRITE)
 	if f != null:
