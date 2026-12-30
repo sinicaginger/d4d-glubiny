@@ -1585,11 +1585,11 @@ func _grips_tick(delta: float) -> void:
 	var m := "-"
 	const DIR := "res://config/weapon_grips/"
 	if DirAccess.dir_exists_absolute(DIR):
-		var fs := Array(DirAccess.get_files_at(DIR))
+		var fs := Array(FileWatch.files(DIR))
 		fs.sort()
 		for f: String in fs:
 			if f.ends_with(".tres"):
-				m += FileAccess.get_md5(DIR + f)
+				m += FileWatch.md5(DIR + f)
 	if m != _grips_md5:
 		_grips_load()
 		if tp_root != null and is_instance_valid(tp_root):

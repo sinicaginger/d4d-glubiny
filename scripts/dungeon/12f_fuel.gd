@@ -387,7 +387,7 @@ func _car_frame(delta: float) -> void:
 			l.visible = night and _fuel().light > 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(FUEL_FILE):
 		return
-	var md := FileAccess.get_md5(FUEL_FILE)
+	var md := FileWatch.md5(FUEL_FILE)
 	if _fuel_md != "" and md != _fuel_md:
 		var nd := Game.reread(FUEL_FILE) as FuelDef
 		if nd != null:

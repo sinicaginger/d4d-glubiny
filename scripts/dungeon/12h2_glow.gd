@@ -324,7 +324,7 @@ func _glow_hot(delta: float) -> void:
 	_glow_hot_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(GLOW_FILE):
 		return
-	var md := FileAccess.get_md5(GLOW_FILE)
+	var md := FileWatch.md5(GLOW_FILE)
 	if _glow_md != "" and md != _glow_md:
 		var nd := Game.reread(GLOW_FILE) as GlowDef
 		if nd != null:

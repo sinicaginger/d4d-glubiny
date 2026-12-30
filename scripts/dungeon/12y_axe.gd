@@ -270,7 +270,7 @@ func _car_frame(delta: float) -> void:
 	if _axe_t < 0.9:
 		return
 	_axe_t = 0.0
-	var md := FileAccess.get_md5(AXE_FILE)
+	var md := FileWatch.md5(AXE_FILE)
 	if _axe_md != "" and md != _axe_md:
 		Game.reread(AXE_FILE)
 		_axe_d = null

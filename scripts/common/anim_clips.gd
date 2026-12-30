@@ -42,9 +42,9 @@ static func hot() -> void:
 	if Engine.is_editor_hint() or not OS.has_feature("editor") or now < _next:
 		return
 	_next = now + 700
-	if _lib != null and FileAccess.file_exists(LIB) and FileAccess.get_modified_time(LIB) != _lib_mt:
+	if _lib != null and FileAccess.file_exists(LIB) and FileWatch.time(LIB) != _lib_mt:
 		var n := ResourceLoader.load(LIB, "", ResourceLoader.CACHE_MODE_IGNORE) as AnimationLibrary
-		_lib_mt = FileAccess.get_modified_time(LIB)
+		_lib_mt = FileWatch.time(LIB)
 		if n != null:
 			_lib = n
 			_info.clear()
@@ -528,5 +528,6 @@ static func store(nm: String, a: Animation, over := false) -> String:
 	if uid != ResourceUID.INVALID_ID:
 		ResourceSaver.set_uid(LIB, uid)   # сцена с клипами ссылается на этот номер
 	_lib_mt = FileAccess.get_modified_time(LIB)
+	FileWatch.forget()
 	_info.clear()
 	return free

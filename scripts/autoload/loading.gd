@@ -152,7 +152,7 @@ func _process(delta: float) -> void:
 		_shown = move_toward(_shown, 1.0, delta * 2.0)
 		_paint()
 		# первые кадры — самые долгие (видеокарта готовит материалы), а земля рядом ещё грубая: всё это — за чёрным экраном
-		if _shown < 1.0 or _frames < 8 or (waited < SETTLE_MS and _busy()):
+		if _shown < 1.0 or _frames < 8 or (not _kind.begins_with("menu") and ShaderWarm.busy(_vp)) or (waited < SETTLE_MS and _busy()):
 			return
 		get_tree().root.gui_disable_input = false
 	_alpha = move_toward(_alpha, 0.0, delta / maxf(0.01, Game.cfg.load_fade))

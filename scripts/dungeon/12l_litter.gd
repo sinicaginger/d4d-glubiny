@@ -633,12 +633,12 @@ func _lit_hot(delta: float) -> void:
 	_lit_hot_t = 0.0
 	var fs: Array = [LIT_FILE]
 	if DirAccess.dir_exists_absolute(LIT_DIR):
-		for f in DirAccess.get_files_at(LIT_DIR):
+		for f in FileWatch.files(LIT_DIR):
 			if f.ends_with(".tres"):
 				fs.append(LIT_DIR + f)
 	var md := ""
 	for f: String in fs:
-		md += FileAccess.get_md5(f)
+		md += FileWatch.md5(f)
 	if _lit_md != "" and md != _lit_md:
 		for f: String in fs:
 			Game.reread(f)
