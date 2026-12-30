@@ -53,6 +53,8 @@ func run() -> void:
 		L._remake(); await wait(20); d = await ready_()
 		print("OK rebuilt ", rep); state(d, "r%d" % rep)
 		await wait(100); await snap("r%d" % rep)
+		print("OK queue ", d._surf_queue.size(), " ", d._surf_jobs.size(), " ", d._big_queue.size(), " ", d._big_jobs.size(), " busy ", d._surf_busy())
+		await wait(300); await snap("s%d" % rep); print("OK queue2 ", d._surf_queue.size(), " ", d._big_queue.size(), " busy ", d._surf_busy())
 	for k in 4:
 		d.orb_yaw += PI / 2; d.player.rotation.y += PI / 2; await wait(50); await snap("yaw%d" % k)
 	d.orb_pitch = 0.9; await wait(40); await snap("down"); d.orb_pitch = -0.3; await wait(40); await snap("up"); d.orb_pitch = 0.2

@@ -86,9 +86,9 @@ func begin(kind: String, vp: Viewport = null) -> void:
 		_vp.disable_3d = true
 	_draw_now()
 
-## начался этап: имя любое, лишь бы у той же загрузки оно было тем же
+## начался этап: имя любое, лишь бы у той же загрузки оно было тем же. Из фоновых потоков (превью мира) ничего не делает
 func step(stage: String) -> void:
-	if not _on or _live:
+	if not _on or _live or OS.get_thread_caller_id() != _main:
 		return
 	_close_stage()
 	_stage = stage
