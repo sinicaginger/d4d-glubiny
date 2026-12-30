@@ -3578,7 +3578,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3598,6 +3598,8 @@ func _hot_live() -> void:
 				_fire_look()
 			elif pth == "res://config/icons.tres":
 				call("_icons_hot", true)
+			elif pth.contains("/hero_figures/"):
+				call("_figure_show")
 			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
 				_sg_textures()
 			_log("Обновлено: %s" % pth.get_file(), Color(0.7, 0.9, 1.0))
@@ -4163,6 +4165,9 @@ func _people_near(delta: float) -> void:
 			nd = dist
 			next = h
 	if not next.is_empty():
+		if next["look"] != null and not HeroAnime.ahead(next["look"], call("_vs_material", true)):   # собирается в фоне
+			_person_t = 0.03
+			return
 		_person_build(next)
 		_person_t = 0.05
 
