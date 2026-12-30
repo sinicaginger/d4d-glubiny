@@ -18,20 +18,19 @@ static func build(page: Control, ui: Control) -> void:
 	var find := LineEdit.new()
 	var box: VBoxContainer = ui._scroll(page)
 	var show := func() -> void: _fill(box, ui)
-	var strip: HFlowContainer = ui._strip(["Чудеса", "Оружие", "Броня", "Снаряжение", "Зелья", "Еда", "Материалы", "Мусор", ALL], func(n: String) -> void:
+	var strip: OptionButton = ui._pick_tabs(["Чудеса", "Оружие", "Броня", "Снаряжение", "Зелья", "Еда", "Материалы", "Мусор", ALL], func(n: String) -> void:
 		_tab = n
 		_find = ""
 		find.text = ""
-		ui._strip_mark(page.get_child(0), n)
 		show.call()
 		ui._to_top(box))
-	ui._strip_mark(strip, _tab)
-	page.add_child(strip)
+	strip.fit_to_longest_item = false
+	ui._pick_mark(strip, _tab)
 
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	page.add_child(h)
-	h.add_child(ui._label("Сразу", 15))
+	h.add_child(strip)
 	var n_pick := OptionButton.new()
 	n_pick.tooltip_text = "Сколько штук давать за одно нажатие. Оружие, броня и украшения — всегда по одной"
 	for c: int in COUNTS:
@@ -55,7 +54,6 @@ static func build(page: Control, ui: Control) -> void:
 	find.text = _find
 	find.text_changed.connect(func(t: String) -> void:
 		_find = t.strip_edges().to_lower()
-		ui._strip_mark(strip, _tab if _find == "" else "")
 		show.call())
 	h.add_child(find)
 	page.move_child(box.get_parent(), -1)   # список — под полоской и поиском

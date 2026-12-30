@@ -166,7 +166,7 @@ var _props := {}                # скрипт → список полей
 var _topics: Array = []         # [название, путь, группа world.tres]
 var _topic := 0
 var _tab: String = TABS[0][0]    # открытая вкладка из TABS
-var _strip: HFlowContainer      # сами вкладки
+var _strip: OptionButton        # разделы из TABS
 var _sub: HFlowContainer        # вкладки внутри длинной страницы
 var _file := ""
 var _find := ""
@@ -184,8 +184,7 @@ var _head: Label
 var _rows: VBoxContainer
 var _b_write: Button
 var _b_build: Button
-var _b_drop: Button
-var _b_undo: Button
+var _b_more: MenuButton         # MORE: пробный мир, новый мир, забыть, отменить
 var _msg: Label
 var _maker: WorldMaker          # страница «Земля» с превью
 var _b_trial: Button
@@ -208,10 +207,11 @@ func setup() -> void:
 		if not seen.has(p["top"]) and owner_of(W, p["name"]) != "maker":   # раздел, который весь в странице «Земля», отдельной страницей не нужен
 			seen[p["top"]] = true
 			_topics.append(["Мир: " + String(p["top"]), W, p["top"]])
-	_strip = ui._strip(_tab_names(), _go_tab, _tab_hot)
-	add_child(_strip)
+	add_theme_constant_override("separation", 5)
+	_strip = ui._pick_tabs(_tab_names(), _go_tab, _tab_hot)
 	var h := HBoxContainer.new()
 	add_child(h)
+	h.add_child(_strip)
 	var o := OptionButton.new()
 	_pages = o
 	o.focus_mode = Control.FOCUS_NONE
@@ -221,12 +221,13 @@ func setup() -> void:
 	h.add_child(o)
 	var f := LineEdit.new()
 	f.placeholder_text = "поиск по всему"
-	f.custom_minimum_size.x = 170
 	f.clear_button_enabled = true
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.text_changed.connect(func(t: String) -> void:
 		_find = t.strip_edges().to_lower()
 		fill())
-	h.add_child(f)
+	ui.top.add_child(f)
+	ui.top.move_child(f, 0)
 	_find_box = f
 	o.item_selected.connect(func(i: int) -> void: _open(o.get_item_id(i), ""))
 	_topic = _tab_topics(_tab)[0]
@@ -244,8 +245,6 @@ func setup() -> void:
 	_copy = ui._button("+ ещё один такой", func() -> void: _duplicate())
 	_copy.tooltip_text = "Новый файл — копия этого. Дальше меняй его как хочешь"
 	h2.add_child(_copy)
-	_head = ui._note("")
-	add_child(_head)
 	_rows = ui._scroll(self)
 	_maker = WorldMaker.new()
 	_maker.hide()
@@ -254,47 +253,48 @@ func setup() -> void:
 	_dialogs()
 	_msg = ui._note("")
 	add_child(_msg)
+	# всё, что жмут редко, — в «Ещё»: каждая строка кнопок внизу отнимала бы место у настроек
 	var b := HBoxContainer.new()
 	add_child(b)
 	_b_write = ui._button("", func() -> void: await write(false))
-	_b_write.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_child(_b_write)
 	_b_build = ui._button("", func() -> void:
 		if _relief():
 			_ask.popup_centered()
 		else:
 			await write(true))
-	_b_build.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_child(_b_build)
-	var b1 := HBoxContainer.new()
-	add_child(b1)
+	_b_trial = ui._button("Пробный мир", _trial)
+	_b_trial.tooltip_text = "Построить мир с превью и сразу погулять копией героя. Твой мир и герой целы"
 	_b_back = ui._button("← В свой мир", func() -> void:
 		g._hero_save()
 		Game.trial_end())
-	_b_trial = ui._button("Пробный мир", _trial)
-	_b_trial.tooltip_text = "Построить мир с превью и сразу погулять копией героя. Твой мир и герой целы"
-	var nw: Button = ui._button("Новый мир", func() -> void:
-		_new_name.text = "Мир %d" % (Game.list_worlds().size() + 1)
-		_new_seed.text = "" if _maker._mine else str(_maker._seed)
-		_ask_new.popup_centered())
-	nw.tooltip_text = "Такой же мир, какой получит игрок"
-	for x: Button in [_b_back, _b_trial, nw]:
+	_b_more = MenuButton.new()
+	_b_more.text = "Ещё"
+	_b_more.flat = false
+	_b_more.focus_mode = Control.FOCUS_NONE
+	for x: Button in [_b_write, _b_build, _b_trial, _b_back, _b_more]:
+		x.add_theme_font_size_override("font_size", Game.ui_px(13))    # все в одну строку
 		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b1.add_child(x)
-	var b2 := HBoxContainer.new()
-	add_child(b2)
-	_b_drop = ui._button("Забыть незаписанное", func() -> void:
-		if pend.has(DAY) and g._cycle().hold_time:
-			g._clock_set(_file_val(DAY, "hold_hour"))
-		_forget()
-		_msg.text = "Незаписанные правки забыты."
-		fill())
-	_b_drop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b2.add_child(_b_drop)
-	_b_undo = ui._button("Отменить последнюю запись", func() -> void: undo())
-	_b_undo.tooltip_text = "Файлы станут такими, как до последней записи отсюда. Можно нажимать несколько раз подряд"
-	_b_undo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b2.add_child(_b_undo)
+		b.add_child(x)
+	var m := _b_more.get_popup()
+	for it: Array in MORE:
+		m.add_item(it[0])
+		m.set_item_tooltip(m.item_count - 1, it[1])
+	m.index_pressed.connect(func(i: int) -> void: [_trial, _ask_world, _drop, undo][i].call())
+
+const MORE := [["Пробный мир", "Построить мир с превью и сразу погулять копией героя. Твой мир и герой целы"], ["Новый мир", "Такой же мир, какой получит игрок"],
+	["Забыть незаписанное", "Все правки, которые ещё не записаны в файлы"], ["Отменить последнюю запись", "Файлы станут такими, как до последней записи отсюда. Можно нажимать несколько раз подряд"]]
+
+func _ask_world() -> void:
+	_new_name.text = "Мир %d" % (Game.list_worlds().size() + 1)
+	_new_seed.text = "" if _maker._mine else str(_maker._seed)
+	_ask_new.popup_centered()
+
+func _drop() -> void:
+	if pend.has(DAY) and g._cycle().hold_time:
+		g._clock_set(_file_val(DAY, "hold_hour"))
+	_forget()
+	_msg.text = "Незаписанные правки забыты."
+	fill()
 
 # ───── вкладки ─────
 
@@ -383,8 +383,9 @@ func _list_pages() -> void:
 	for i: int in mine:
 		_pages.add_item(_topics[i][0], i)
 	_pages.selected = _pages.get_item_index(_topic)
-	_pages.disabled = mine.size() < 2
-	ui._strip_mark(_strip, _tab if _find == "" else "")
+	_pages.visible = mine.size() > 1
+	_strip.size_flags_horizontal = Control.SIZE_FILL if _pages.visible else Control.SIZE_EXPAND_FILL
+	ui._pick_mark(_strip, _tab)
 
 # ───── страница ─────
 
@@ -401,7 +402,8 @@ func fill() -> void:
 	if on_land and _maker.visible:
 		_maker.sync()            # файлы могли смениться: отмена записи, набор
 	_maker.visible = on_land
-	_head.text = ""
+	_head = ui._note("")         # листается вместе со строками
+	_rows.add_child(_head)
 	if g.try_biome != null:
 		_rows.add_child(_try_bar())
 	if g.sky_show != null and (_find != "" or t[2] != "sky"):
@@ -409,7 +411,7 @@ func fill() -> void:
 	if _find != "":
 		_fill_find()
 	elif _topic == 0:
-		_head.text = "Справа — когда подействует. Остальное — в списке сверху."
+		_head.text = "Справа — когда подействует. Остальное — во втором списке сверху."
 		if _tab_topics(_tab).has(1):
 			_rows.add_child(ui._button("Биомы: включить, посмотреть, добавить →", func() -> void: _open(1, "")))
 		var walk := _topics.find_custom(func(x: Array) -> bool: return x[2] == "walk")
@@ -448,7 +450,7 @@ func fill() -> void:
 	elif t[2] == "names":
 		_fill_names()
 	elif t[2] == "land":
-		_head.text = "По этим настройкам создаётся мир у любого игрока: «Записать» кладёт их в саму игру."
+		pass    # всё в world_maker.gd
 	elif t[2] == "stuff":
 		LabStuff.fill(self, _rows)
 	elif dir:
@@ -602,6 +604,8 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(_hour) and _hour.is_visible_in_tree() and absf(_hour.value - g.day_time * 24.0) > 0.25:
 		_hour.set_value_no_signal(g.day_time * 24.0)
 		(_hour.get_meta("tell") as Callable).call()
+	if _msg.visible != (_msg.text != ""):      # пустая строка места не занимает
+		_msg.visible = _msg.text != ""
 
 func _open(topic: int, file: String) -> void:
 	_topic = topic
@@ -1160,7 +1164,9 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 	var head := o.trim_prefix("head:")
 	for t: Array in TABS:
 		if (t[1] as Array).has(head):
-			return ui._button("Ещё отсюда: «%s» → вкладка «%s»" % [head, t[0]], func() -> void: open_head(t[0]))
+			var b: Button = ui._button("Ещё отсюда: «%s» → вкладка «%s»" % [head, t[0]], func() -> void: open_head(t[0]))
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			return b
 	return ui._note("Ещё отсюда: «%s»" % head)
 
 func open_head(tab: String) -> void:
@@ -1318,7 +1324,7 @@ func _title(path: String) -> String:
 	return {W: "Мир", GC: "Герой, бой, интерфейс"}.get(path, path.get_file().get_basename())
 
 func count() -> void:
-	ui._strip_mark(_strip)
+	ui._pick_mark(_strip)
 	if _sub != null:
 		ui._strip_mark(_sub)
 	var n := 0
@@ -1333,13 +1339,17 @@ func count() -> void:
 	_b_write.disabled = n == 0
 	var wait: bool = g.hot_waits
 	var land := _relief()
-	_b_build.text = "Перестроить этот мир" if land else "Записать и построить мир" if n > 0 else "Построить мир заново"
+	_b_build.text = "Перестроить этот мир" if land else "Записать и построить" if n > 0 else "Построить мир заново"
 	_b_build.tooltip_text = "Свой мир помнит землю, с которой создан. Эта кнопка меняет её, рядом останется копия" if land else ""
 	_b_build.disabled = not (land or need or wait) or not g.surface
 	_b_back.visible = Game.trial()
-	_b_trial.disabled = g.try_biome != null
-	_b_drop.disabled = n == 0
-	_b_undo.disabled = _undo.is_empty()
+	var on_land: bool = _maker.edits() > 0 or _topics[_topic][2] == "land"
+	_b_trial.visible = on_land and g.try_biome == null
+	_b_build.visible = not (Game.trial() and _b_trial.visible)    # в пробном мире землю строит «Пробный мир»
+	var m := _b_more.get_popup()
+	m.set_item_disabled(0, g.try_biome != null)
+	m.set_item_disabled(2, n == 0)
+	m.set_item_disabled(3, _undo.is_empty())
 	if _maker.edits() > 0:
 		_msg.text = "Изменено: %d. «Записать» — такими будут все новые миры, и у игрока тоже. %s" % [n, "Этот мир останется прежним, пока его не перестроить." if land else "Посмотреть: «Пробный мир»."]
 	elif land and n == 0 and not wait:

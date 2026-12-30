@@ -153,23 +153,7 @@ func _ready() -> void:
 	_shown()
 
 func _left() -> void:
-	var b := HBoxContainer.new()
-	add_child(b)
-	for it: Array in [["Только поляны", _bare, "Снять всё, что «поверх»: холмы, скалы, горы, вершины. Числа не забудутся"], ["Перемешать", _shake, "Случайные числа у того, что включено. Галочки не трогает"], ["Как записано", reset, "Вернуть то, что в файлах игры"]]:
-		var x := _button(it[0], it[1])
-		x.tooltip_text = it[2]
-		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_child(x)
-	_sets = HFlowContainer.new()
-	add_child(_sets)
-	_fill_sets()
-	_size = OptionButton.new()
-	_size.focus_mode = Control.FOCUS_NONE
-	for s: Array in SIZES:
-		_size.add_item(s[1], s[0])
-	_size.item_selected.connect(func(_i: int) -> void: _put("size", _size.get_selected_id()))
-	_size.set_meta("field", W + "|size_cells")
-	add_child(_line("Размер новых миров", _size))
+	# листается всё, вместе с кнопками сверху: на экране ноутбука каждая неподвижная строка отнимает место у настроек
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -178,9 +162,33 @@ func _left() -> void:
 	pad.add_theme_constant_override("margin_right", 12)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(pad)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	pad.add_child(box)
+	var why := _label("По этим настройкам создаётся мир у любого игрока: «Записать» кладёт их в саму игру.", 14)
+	why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	why.modulate.a = 0.7
+	box.add_child(why)
+	var b := HBoxContainer.new()
+	box.add_child(b)
+	for it: Array in [["Только поляны", _bare, "Снять всё, что «поверх»: холмы, скалы, горы, вершины. Числа не забудутся"], ["Перемешать", _shake, "Случайные числа у того, что включено. Галочки не трогает"], ["Как записано", reset, "Вернуть то, что в файлах игры"]]:
+		var x := _button(it[0], it[1])
+		x.tooltip_text = it[2]
+		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_child(x)
+	_sets = HFlowContainer.new()
+	box.add_child(_sets)
+	_fill_sets()
+	_size = OptionButton.new()
+	_size.focus_mode = Control.FOCUS_NONE
+	for s: Array in SIZES:
+		_size.add_item(s[1], s[0])
+	_size.item_selected.connect(func(_i: int) -> void: _put("size", _size.get_selected_id()))
+	_size.set_meta("field", W + "|size_cells")
+	box.add_child(_line("Размер новых миров", _size))
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 5)
-	pad.add_child(_rows)
+	box.add_child(_rows)
 
 # превью: слева от пульта, во всю высоту. top_level — чтобы колонка его не раскладывала; прячется вместе со страницей
 func _right() -> void:

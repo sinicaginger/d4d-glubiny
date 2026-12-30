@@ -18,7 +18,9 @@ const LONG_PAGE := 20   # страница длиннее делится на в
 var g: Node = null
 var sub_open := {}         # какая вкладка открыта внутри длинной страницы: страница → название
 var _cfg_tab: String = CFG_TABS[0][0]
-var _cfg_strip: HFlowContainer
+var _cfg_strip: OptionButton
+var top: HBoxContainer      # верхняя строка: сюда же вкладки кладут свой поиск, чтобы он не занимал отдельную
+var _ttl: Label
 var _cfg_pick: OptionButton
 var _cfg_find: LineEdit
 var _arena_tab := "Враги"
@@ -49,16 +51,16 @@ func _ready() -> void:
 	offset_bottom = -12
 	var m := MarginContainer.new()
 	for s in ["left", "right", "top", "bottom"]:
-		m.add_theme_constant_override("margin_" + s, 14)
+		m.add_theme_constant_override("margin_" + s, 10)
 	add_child(m)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 5)
 	m.add_child(vb)
-	var top := HBoxContainer.new()
+	top = HBoxContainer.new()
 	vb.add_child(top)
-	var ttl := _label("Пульт экспериментов", 22)
-	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(ttl)
+	_ttl = _label("Пульт экспериментов", 18)
+	_ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_ttl)
 	var run := CheckBox.new()
 	run.text = "игра идёт"
 	run.tooltip_text = "Выкл — пока пульт открыт, всё стоит на паузе. Вкл — враги дерутся, и видно, что меняет ползунок"
@@ -117,6 +119,9 @@ func refresh() -> void:
 	var on_world := _tabs.current_tab == 0
 	_bottom.visible = not on_world and _tabs.get_current_tab_control() != _items   # у «Мира» свои кнопки записи, вещи в файлы не пишутся
 	_status.visible = not on_world
+	(world.get("_find_box") as Control).visible = on_world
+	_cfg_find.visible = _tabs.current_tab == 2
+	_ttl.visible = not on_world and not _cfg_find.visible
 	match _tabs.current_tab:
 		0: world.call("fill")
 		1: _build_arena()
@@ -131,9 +136,9 @@ func refresh() -> void:
 
 func _count() -> void:
 	var n: int = g._lab_changes().size()
-	for st: HFlowContainer in [_cfg_strip, _pick_sub]:
-		if is_instance_valid(st):
-			_strip_mark(st)
+	_pick_mark(_cfg_strip)
+	if is_instance_valid(_pick_sub):
+		_strip_mark(_pick_sub)
 	_save_btn.text = "Записать в файлы (%d)" % n
 	_save_btn.disabled = n == 0
 	_back_btn.disabled = n == 0
@@ -259,12 +264,12 @@ func _build_cfg_tab() -> void:
 	var names: Array = CFG_TABS.map(func(t: Array) -> String: return t[0])
 	if not _cfg_groups(REST).is_empty():
 		names.append(REST)
-	_cfg_strip = _strip(names, _cfg_go, func(n: String) -> bool:
+	_cfg_strip = _pick_tabs(names, _cfg_go, func(n: String) -> bool:
 		var gs := _cfg_groups(n)
 		return g._lab_list(g.LAB_GC).any(func(p: Dictionary) -> bool: return gs.has(p["group"]) and g._lab_is_changed(g.LAB_GC, p["name"])))
-	page.add_child(_cfg_strip)
 	var h := HBoxContainer.new()
 	page.add_child(h)
+	h.add_child(_cfg_strip)
 	var o := OptionButton.new()
 	o.focus_mode = Control.FOCUS_NONE
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -278,12 +283,13 @@ func _build_cfg_tab() -> void:
 	h.add_child(o)
 	var f := LineEdit.new()
 	f.placeholder_text = "поиск: уворот, щит…"
-	f.custom_minimum_size.x = 170
 	f.clear_button_enabled = true
+	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.text_changed.connect(func(t: String) -> void:
 		_find = t.strip_edges().to_lower()
 		_fill_cfg())
-	h.add_child(f)
+	top.add_child(f)
+	top.move_child(f, 0)
 	_cfg_find = f
 	_cfg_rows = _scroll(page)
 
@@ -315,7 +321,7 @@ func _fill_cfg() -> void:
 		_cfg_pick.add_item(t)
 		if t == _group:
 			_cfg_pick.selected = _cfg_pick.item_count - 1
-	_strip_mark(_cfg_strip, _cfg_tab if _find == "" else "")
+	_pick_mark(_cfg_strip, _cfg_tab)
 	_fill(_cfg_rows, g.LAB_GC, _group, _find)
 
 func _build_pick_tab(title: String, enemy: bool) -> void:
@@ -609,6 +615,37 @@ func _strip_mark(f: HFlowContainer, cur: Variant = null) -> void:
 	for b: Button in f.get_children():
 		b.set_pressed_no_signal(b.text == f.get_meta("cur", ""))
 		b.modulate = Color(1.0, 0.85, 0.45) if hot.is_valid() and hot.call(b.text) else Color.WHITE
+
+# то же одной строкой: выпадающий список разделов. Много вкладок в несколько строк съедали место у самих настроек
+func _pick_tabs(names: Array, press: Callable, hot := Callable()) -> OptionButton:
+	var o := OptionButton.new()
+	o.focus_mode = Control.FOCUS_NONE
+	o.allow_reselect = true      # из поиска возвращаются тем же разделом
+	o.tooltip_text = "Раздел. Жёлтая точка — внутри есть незаписанная правка"
+	for n: String in names:
+		o.add_item(n)
+	o.set_meta("names", names)
+	o.set_meta("hot", hot)
+	o.item_selected.connect(func(i: int) -> void: press.call(names[i]))
+	return o
+
+func _pick_mark(o: OptionButton, cur: Variant = null) -> void:
+	var names: Array = o.get_meta("names")
+	var hot: Callable = o.get_meta("hot")
+	if cur != null:
+		o.selected = names.find(cur)
+	for i in names.size():
+		o.set_item_icon(i, _dot() if hot.is_valid() and hot.call(names[i]) else null)
+
+static var _dot_img: Texture2D
+static func _dot() -> Texture2D:
+	if _dot_img == null:
+		var im := Image.create_empty(12, 12, false, Image.FORMAT_RGBA8)
+		for y in 12:
+			for x in 12:
+				im.set_pixel(x, y, Color(1.0, 0.8, 0.35, clampf(5.0 - Vector2(x - 5.5, y - 5.5).length(), 0.0, 1.0)))
+		_dot_img = ImageTexture.create_from_image(im)
+	return _dot_img
 
 # делит поля длинной страницы на вкладки по группам. Пусто — страница короткая, делить незачем.
 # first — пара главных галочек, видны на любой вкладке; list — поля открытой вкладки
