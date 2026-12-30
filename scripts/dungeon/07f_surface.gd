@@ -104,6 +104,8 @@ var _sb_patch: Array[SurfaceBiomeDef] = []
 # есть ли биом в этом мире: по списку, с которым мир создан, а без него — по галочке в файле
 func _bio_on(b: SurfaceBiomeDef) -> bool:
 	var wd := _wdef()
+	if wd.start_biome != "" and b.id == wd.start_biome:
+		return true              # с него мир начинается
 	if not wd.biomes_on.is_empty() and b.id != "" and not b.resource_path.contains("::"):
 		return wd.biomes_on.has(b.id)
 	return wd.basin_biomes.has(b.id) if _bsn_on() and not wd.basin_biomes.is_empty() else b.enabled
@@ -117,13 +119,18 @@ func _sb_plan() -> SurfaceBiomeDef:
 			_sb_lands.append(try_biome)
 		return try_biome
 	var home := _wdef().village_biome
+	if _wdef().start_biome != "":
+		for pth: String in Game._list_res("res://config/surface_biomes"):
+			var sb := load(pth) as SurfaceBiomeDef
+			if sb != null and sb.id == _wdef().start_biome:
+				home = sb
 	if _bsn_on():   # большие места за возвышенностями: дома — биом деревни, в остальных местах — биомы из списка мира (07f6c_basins.gd)
 		home = home if home != null else (zs[0].biome if not zs.is_empty() else SurfaceBiomeDef.new())
 		for z: ZoneDef in zs:
 			_sb_lands.append(home)
 		for pth: String in Game._list_res("res://config/surface_biomes"):
 			var b := load(pth) as SurfaceBiomeDef
-			if b != null and b != home and b != _wdef().beach_biome and _bio_on(b):
+			if b != null and (b != home or _wdef().start_biome != "" and _wdef().biomes_on.has(b.id)) and b != _wdef().beach_biome and _bio_on(b):   # биом начала бывает и дальше, если отмечен
 				_sb_patch.append(b)
 		return home
 	var known: Array[SurfaceBiomeDef] = []
@@ -266,7 +273,7 @@ func _stage_slot() -> String:
 # отпечаток всего, из чего считается этап: сам мир, функции постройки (scripts/common/build_print.gd) и настройки, которые они читают.
 # Правка, которая до формы мира не доходит, готовый мир не сбрасывает; поменялись одни дороги — рельеф и пещеры остаются с диска
 func _stage_print(id: String) -> String:
-	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + BuildPrint.code(id) + _stage_sig(_wdef(), id) + str(_wdef().biomes_on)
+	var out: String = str(_stage_skey()) + Engine.get_version_info()["string"] + BuildPrint.code(id) + _stage_sig(_wdef(), id) + str(_wdef().biomes_on) + _wdef().start_biome
 	for dir: String in ["res://config/surface_biomes", "res://config/zones"] + (["res://config/roads"] if id == "roads" else []):
 		for pth: String in Game._list_res(dir):
 			out += pth + _stage_sig(load(pth), id)

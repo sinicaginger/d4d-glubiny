@@ -99,7 +99,7 @@ const TABS := [
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/first_parcels.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", [], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/snow_crown.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
-	["Враги", ["Опасности и добыча"], ["res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
+	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
@@ -153,6 +153,9 @@ const NEW_WORLD := ["biomes_far", "size_cells", "world_seed", "start_field", "st
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
+const LabMobs := preload("res://scripts/ui/lab_mobs.gd")
+# что значит пустой список: как у _res_list
+const MOB_EMPTY := {"field_mobs": ["", "врага", "своего списка нет", true], "camp_kinds": ["", "врага", "те, кто ходит по удалённости от старта", true], "night_kinds": ["", "врага", "те же, что водятся рядом", true]}
 const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
 # списки файлов: класс → [папка, что добавить, что значит пустой список, имеет ли смысл «доля» (повтор = чаще)]
 const FILE_LISTS := {"SurfaceBiomeDef": [BIOMES, "биом", "в любых биомах", false], "TreeDef": ["res://config/trees/", "дерево", "деревьев нет", true], "RockDef": ["res://config/rocks/", "камень", "только простые валуны", true]}
@@ -201,7 +204,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
+	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
 	for pg: Array in PAGES:
 		if String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1]):
 			_topics.append([pg[0], pg[1], ""])
@@ -380,7 +383,7 @@ func _tab_hot(tab: String) -> bool:
 					return true
 			for i: int in pages:
 				var t: Array = _topics[i]
-				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm):
+				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm):
 					return true
 				if i > 0 and has.call(t[1], path) and (path != W or _prop(path, nm).get("top", "") == t[2]):
 					return true
@@ -474,6 +477,8 @@ func fill() -> void:
 		LabFriends.fill(self, _rows)
 	elif t[2] == "where":
 		LabFriends.fill_where(self, _rows)
+	elif t[2] == "mobs":
+		LabMobs.fill(self, _rows)
 	elif t[2] == "names":
 		_fill_names()
 	elif t[2] == "land":
@@ -714,7 +719,7 @@ func _biome_row(it: Array, part: float) -> Control:
 	if own:      # есть ли биом в мире, решает страница «Земля»
 		var l: Label = ui._label(_title(path), 15)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.modulate.a = 1.0 if val(path, it[1]) else 0.5
+		l.modulate.a = 1.0 if part > 0.0 or _maker.has_biome(path) else 0.5
 		h.add_child(l)
 	else:        # биом, сделанный внутри земли: в странице «Земля» его нет
 		var c: CheckBox = ui._check(_title(path), val(path, it[1]), func(on: bool) -> void: put(path, it[1], on))
@@ -756,7 +761,9 @@ func _biome_row(it: Array, part: float) -> Control:
 	var facts: Array[String] = []
 	if g.try_biome == null:
 		facts.append("нет в этом мире" if part <= 0.0 else "%d%% мира" % maxi(1, roundi(part * 100.0)))
-	if own and not val(path, it[1]):
+		if part > 0.0 and g._surf_biomes()[0] == b:
+			facts.append("здесь начало")
+	if own and not _maker.has_biome(path):
 		facts.append("в новых мирах не будет")
 	if b.climate > 0.0:
 		facts.append("жарко")
@@ -1041,8 +1048,8 @@ func _fill_files(dir: String) -> void:
 		_file = fs[0] if not fs.is_empty() else ""
 	_files.clear()
 	for pth: String in fs:
-		var off: bool = val(pth, "enabled") == false
-		_files.add_item(_title(pth) + ("   (выключено)" if off else ""))
+		var off: bool = val(pth, "enabled") == false if not pth.begins_with(BIOMES) else not _maker.has_biome(pth)
+		_files.add_item(_title(pth) + (("   (выключено)" if not pth.begins_with(BIOMES) else "   (нет в новых мирах)") if off else ""))
 		_files.set_item_metadata(_files.item_count - 1, pth)
 		if pth == _file:
 			_files.selected = _files.item_count - 1
@@ -1152,6 +1159,8 @@ func owner_of(path: String, nm: String) -> String:
 		return "tex"
 	if path.begins_with("res://config/creatures/") and nm in ["biomes", "often"]:
 		return "where"
+	if LabMobs.has(path, nm):
+		return "mobs"
 	var head := ""
 	for s: Array in SWITCHES:
 		if s.size() == 1:
@@ -1182,6 +1191,7 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 	match o:
 		"maker": return ui._button("Поляны, горы, биомы, вода, дороги → Земля", _to_land.bind("·biomes" if path.begins_with(BIOMES) else nm))
 		"stuff": return ui._button("Галочка «есть в игре» → Что есть в игре", show_stuff.bind(path, nm))
+		"mobs": return ui._button("Кто из врагов где водится →", func() -> void: _open(_find_page("mobs"), ""))
 		"where": return ui._button("В каком биоме какие друзья →", func() -> void: _open(_find_page("where"), ""))
 		"names": return ui._button("Название → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
@@ -1282,9 +1292,8 @@ func show_stuff(path: String, nm: String) -> void:
 # страница есть, а то, что она настраивает, выключено: сказать сразу и дать включить
 func _off_note(path: String, group: String) -> void:
 	if path.begins_with(BIOMES):
-		if not _file_val(path, "enabled"):
-			_rows.add_child(ui._note("Этого биома сейчас нет в новых мирах."))
-			_rows.add_child(ui._button("Включить его на «Земле» →", _to_land.bind("·biomes")))
+		_rows.add_child(ui._note(LabMobs.status(self, load(path), path)))
+		_rows.add_child(ui._button("Какие биомы есть в новых мирах → Земля", _to_land.bind("·biomes")))
 		return
 	_off_boxes(_gates(path, group))
 	if path == "res://config/creatures.tres" or path.begins_with("res://config/creatures/"):
@@ -1310,6 +1319,7 @@ func _fill_find() -> void:
 	var sky := false
 	var maker := false
 	var where := false
+	var mobs := false
 	_head.text = "Ищу «%s» во всех настройках" % _find
 	var had := {}
 	var all := LabStuff.items()
@@ -1322,6 +1332,10 @@ func _fill_find() -> void:
 			had[s[1] + "|" + s[2]] = true
 			_rows.add_child(_row(s[1], p, s[0]))
 			n += 1
+	if found(LabMobs.PAGE + " мобы монстры стаи", _find):
+		mobs = true
+		_rows.add_child(_way_to("mobs"))
+		n += 1
 	if found(LabFriends.WHERE + " существа компаньоны друг", _find):
 		where = true
 		_rows.add_child(_way_to("where"))
@@ -1364,6 +1378,12 @@ func _fill_find() -> void:
 						_open_sky(_sky_file)))
 				continue
 			var own := owner_of(path, p["name"])
+			if own == "mobs":
+				if not mobs:
+					mobs = true
+					n += 1
+					_rows.add_child(_way_to(own))
+				continue
 			if own == "where":
 				if not where:
 					where = true
@@ -1744,7 +1764,7 @@ func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
 				return _res_list(v, set_v, FILE_LISTS[String(kind.get_global_name())])
 			if (v as Array).get_typed_builtin() == TYPE_STRING:
 				if MOB_LISTS.has(nm):
-					return _mob_list(v, set_v)
+					return _mob_list(v, set_v, {}, MOB_EMPTY.get(nm, []))
 				if PLACE_LISTS.has(nm):
 					return _mob_list(v, set_v, g._lt_place_names())
 				var c: Control = _text("\n".join(v), func(t: String) -> void:

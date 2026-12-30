@@ -21,7 +21,7 @@ const ROWS := [
 	["·field", "Начало на большом поле"], ["start_field_size", "Радиус этого поля, м", "·field"],
 	["detail_height", "Мелкие бугорки, м (на превью не видны)"], ["detail_freq", "Частота бугорков (на превью не видны)", "detail_height"], ["max_step", "Перепад между соседними клетками, до м"],
 	["Основа: биомы"],
-	["·biomes", "Какие есть в мире"], ["·far", "Пустыня и снега далеко от начала"], ["climate_freq", "Пятна биомов (меньше — крупнее)", "!basins"],
+	["start_biome", "С какого биома начинается мир"], ["·biomes", "Какие есть в мире"], ["·far", "Пустыня и снега далеко от начала"], ["climate_freq", "Пятна биомов (меньше — крупнее)", "!basins"],
 	["Основа: вода и край мира"],
 	["water_level", "Уровень воды, м (выше — больше озёр)"], ["ocean", "Пляж и океан по краям"], ["beach_width", "Ширина пляжа, м", "ocean"], ["ocean_width", "Вода до стены мира, м", "ocean"],
 	["Поверх: холмы"],
@@ -261,7 +261,10 @@ func edits() -> int:
 
 ## будет ли биом в новых мирах
 func has_biome(path: String) -> bool:
-	return (v["·biomes"] as Array).has((load(path) as SurfaceBiomeDef).id)
+	var b := load(path) as SurfaceBiomeDef
+	if b == start_biome() and (v["basins"] or v["start_biome"] != ""):
+		return true              # на нём мир начинается, галочка тут не спрашивается
+	return (v["·biomes"] as Array).has(b.id) and (b.id != "beach" or v["ocean"])
 
 ## что изменено: поле → значение
 func edited() -> Dictionary:
@@ -322,6 +325,8 @@ func _fill() -> void:
 func _row(k: String, t: String) -> Control:
 	if k == "·biomes":
 		return _biomes()
+	if k == "start_biome":
+		return _start(t)
 	if v[k] is bool:
 		var c := CheckBox.new()
 		c.text = t
@@ -360,11 +365,52 @@ func _row(k: String, t: String) -> Control:
 	b.value_changed.connect(go)
 	return vb
 
+# с какого биома начинается мир. Выбран тот, что и так был бы первым, — в файле пусто
+func _start(t: String) -> Control:
+	var h := HBoxContainer.new()
+	var l := _label(t, 14)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	h.add_child(l)
+	var o := OptionButton.new()
+	o.focus_mode = Control.FOCUS_NONE
+	for p: String in Game._list_res("res://config/surface_biomes"):
+		var b := load(p) as SurfaceBiomeDef
+		if b == null or b.id == "beach":
+			continue
+		o.add_item(b.title)
+		o.set_item_metadata(o.item_count - 1, b)
+		if b == start_biome():
+			o.selected = o.item_count - 1
+	o.item_selected.connect(func(i: int) -> void:
+		var b := o.get_item_metadata(i) as SurfaceBiomeDef
+		_put("start_biome", "" if b == _first_biome() else b.id)
+		_fill.call_deferred())
+	h.add_child(o)
+	return h
+
+static func _first_biome() -> SurfaceBiomeDef:
+	var wd := load(W) as WorldDef
+	if wd.village_biome != null:
+		return wd.village_biome
+	var first: ZoneDef = null
+	for p: String in Game._list_res("res://config/zones"):
+		var z := load(p) as ZoneDef
+		if z != null and z.enabled and (first == null or z.from < first.from):
+			first = z
+	return first.biome if first != null else null
+
+func start_biome() -> SurfaceBiomeDef:
+	for p: String in Game._list_res("res://config/surface_biomes"):
+		if v["start_biome"] != "" and (load(p) as SurfaceBiomeDef).id == v["start_biome"]:
+			return load(p)
+	return _first_biome()
+
 func _biomes() -> Control:
 	var f := HFlowContainer.new()
 	for p: String in Game._list_res("res://config/surface_biomes"):
 		var b := load(p) as SurfaceBiomeDef
-		if b == null or b.id in ["home", "beach"]:
+		if b == null or b.id == "beach":
 			continue
 		var c := CheckBox.new()
 		c.text = b.title
@@ -372,6 +418,11 @@ func _biomes() -> Control:
 		c.add_theme_color_override("font_color", b.grass_color.lerp(Color.WHITE, 0.45))
 		c.add_theme_color_override("font_pressed_color", b.grass_color.lerp(Color.WHITE, 0.45))
 		c.button_pressed = b.id in (v["·biomes"] as Array)
+		if b == start_biome() and has_biome(p):      # у старта он есть и без галочки
+			c.text += " (у старта всегда%s)" % (", с галочкой и дальше" if v["start_biome"] != "" else "")
+			if v["start_biome"] == "" and v["basins"]:
+				c.button_pressed = true
+				c.disabled = true
 		c.toggled.connect(func(on: bool) -> void:
 			var a: Array = (v["·biomes"] as Array).duplicate()
 			a.erase(b.id)
