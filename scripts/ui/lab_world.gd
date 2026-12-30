@@ -111,14 +111,14 @@ const TABS := [
 	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
-	["Герой", ["Герой", "Эффекты ударов", "Как двигаться"], [FIGURES, HITFX, "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
+	["Герой", ["Герой", "Как двигаться"], [FIGURES, "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/home.tres", "res://config/home_parts/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток"], ["★ Небо и туман биомов", DAY, DREAD, DREADS, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
-	["Экран и звук", ["Экран", "Обводка персонажей", "Карта", "Звук"], [WHEEL, INK, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
+	["Экран и звук", ["Экран", "Обводка персонажей", "Эффекты ударов", "Карта", "Звук"], [WHEEL, INK, HITFX, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"
