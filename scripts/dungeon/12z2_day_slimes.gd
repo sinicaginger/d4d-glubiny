@@ -206,7 +206,7 @@ func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 func _ds_reread() -> void:
 	if not OS.has_feature("editor") or not FileAccess.file_exists(DS_FILE):
 		return
-	var md := FileAccess.get_md5(DS_FILE)
+	var md := FileWatch.md5(DS_FILE)
 	if _ds_md != "" and md != _ds_md:
 		_ds_d = Game.reread(DS_FILE) as DaySlimesDef
 		_ds_t = minf(_ds_t, 2.0)
