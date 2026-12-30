@@ -15,7 +15,7 @@ func _coast_on() -> bool:
 # биом берега; null — океана нет или биом выключен, тогда к воде выходит обычная земля
 func _coast_biome() -> SurfaceBiomeDef:
 	var b := _wdef().beach_biome
-	return b if b != null and b.enabled and _coast_on() else null
+	return b if b != null and _bio_on(b) and _coast_on() else null
 
 # океан и пляж вместе, м
 func _coast_band() -> float:
