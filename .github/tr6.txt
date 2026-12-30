@@ -1,0 +1,58 @@
+extends SceneTree
+var G: Node
+func _initialize() -> void: run.call_deferred()
+func wait(n: int) -> void:
+	for i in n: await physics_frame
+func ready_() -> Node:
+	await wait(5)
+	while current_scene == null or current_scene.get_script() == null or current_scene.get("scr") != "play": await wait(5)
+	await wait(120)
+	return current_scene
+func ok(c: bool, t: String) -> void: print("OK " if c else "OK FAIL ", t)
+func run() -> void:
+	G = root.get_node("Game"); RenderingServer.render_loop_enabled = false
+	G.cfg.test_on = false
+	G.hero_put("h1", {"name":"T","cls":"warrior","level":7})
+	var slot: String = G.new_world("my", {"seed": 10, "size": 192, "land": G._start_land(), "trial": ["x", "h1"]})   # trial — чтобы без сна и встречи
+	G.sv = G._read(G._world_path(slot)); G.sv.world.opts.erase("trial")
+	var f := FileAccess.open(G._world_path(slot), FileAccess.WRITE); f.store_var(G.sv); f.close(); G.load_game()
+	G.cfg.test_on = true
+	G.enter_world(slot, "h1")
+	var d = await ready_()
+	var h0 := hash(d.floor_h)
+	var hs := []
+	var W := "res://config/world.tres"
+	ok(d.surf_highway.is_empty() and d.sw_strips.is_empty() and d.mount_roads.is_empty(), "свой мир дикий, троп %d" % d.surf_road_pts.size())
+	d._lab_open(); await wait(5)
+	var L = d.lab_ui.world
+	L.put(W, "basin_ridge", 81.0); await L.write(true); print("OK свой мир: ", L._msg.text)
+	ok(hash(d.floor_h) == h0 and not L._msg.text.begins_with("Мир построен"), "свой мир не сдвинулся от правки рельефа")
+	d.riding = true
+	L._maker(); await wait(5)
+	var m = d.hud_layer.get_child(d.hud_layer.get_child_count() - 1)
+	ok(is_equal_approx(m.v["basin_ridge"], 81.0), "мастерская взяла 81")
+	m.v["size"] = 192; m._seed.text = "5"
+	for c in m.find_children("*", "Button", true, false):
+		if c.text == "Пробный мир": c.pressed.emit()
+	await wait(20); d = await ready_()
+	ok(G.trial(), "пробный мир верхом"); var h1 := hash(d.floor_h)
+	d._lab_open(); await wait(5); L = d.lab_ui.world
+	L.put(W, "basin_ridge", 30.0); await L.write(true); print("OK проба: ", L._msg.text)
+	ok(hash(d.floor_h) != h1 and is_equal_approx(d._wdef().basin_ridge, 30.0), "правка в пульте меняет пробный мир на месте")
+	var h2 := hash(d.floor_h)
+	await L.undo(); L.fill(); await L.write(true); 
+	print("OK после отмены ", d._wdef().basin_ridge, " ", hash(d.floor_h) == h1)
+	L.put(W, "wild_land", false); await L.write(true)
+	ok(d._wdef().mountain_roads == 6 and not (d.surf_highway.is_empty() and d.sw_strips.is_empty()), "без дикой земли дороги вернулись: в горах %d, шоссе %d, хайвей %d" % [d.mount_roads.size(), d.surf_highway.size(), d.sw_strips.size()])
+	L.put(W, "highway", false); L.put(W, "mountain_roads", 0); await L.write(true)
+	ok(d.surf_highway.is_empty() and d.mount_roads.is_empty(), "по одной тоже выключаются")
+	d.driving = true
+	L._maker(); await wait(5); m = d.hud_layer.get_child(d.hud_layer.get_child_count() - 1)
+	ok(is_equal_approx(m.v["mountain_roads"], 0) and m.v["wild_land"] == false, "мастерская помнит")
+	for c in m.find_children("*", "Button", true, false):
+		if c.text == "Пробный мир": c.pressed.emit()
+	await wait(20); d = await ready_()
+	ok(true, "второй пробный из-за руля")
+	G.trial_end(); await wait(20); d = await ready_()
+	ok(hash(d.floor_h) == h0, "свой мир прежний")
+	d._surf_wait_all(); quit()

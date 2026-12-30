@@ -1,0 +1,47 @@
+extends "res://t_tr6.gd"
+var OUT := "/tmp/t/rb_"
+func snap(n) -> void:
+	if DisplayServer.get_name() == "headless": return
+	for i in 4: await process_frame
+	var im: Image = root.get_texture().get_image(); im.save_png(OUT + "%s.png" % n)
+	var s: Image = im.duplicate(); s.convert(Image.FORMAT_RGB8); s.resize(480, 300, Image.INTERPOLATE_LANCZOS)
+	if OS.get_name() == "macOS": print("JPG ", n, " ", Marshalls.raw_to_base64(s.save_jpg_to_buffer(0.6)))
+	print("OK pic ", n)
+func state(d, n) -> void:
+	var cam = root.get_camera_3d(); var p = d.player.global_position
+	var bad := 0
+	for x in d.floor_h: if not is_finite(x): bad += 1
+	var b2 := 0
+	for x in d.surf_hm: if not is_finite(x): b2 += 1
+	print("OK state ", n, " 3d_off=", root.disable_3d, " frozen=", root.get_node("Gfx")._frozen, " pos=", p, " raw=", d._surf_raw(p.x, p.z), " cam=", cam.global_position if cam else null, " basis=", cam.global_basis if cam else null, " env=", cam.get_world_3d().environment if cam else null, " nan=", bad, "/", b2, " paused=", paused, " scr=", d.scr)
+func run() -> void:
+	G = root.get_node("Game")
+	var A := {}
+	for a in OS.get_cmdline_user_args(): A[a.get_slice("=", 0)] = a.get_slice("=", 1)
+	if A.has("out"): OUT = A.out
+	RenderingServer.render_loop_enabled = false
+	G.cfg.test_on = true; G.cfg.test_save = true
+	G.hero_put("h1", {"name":"T","cls":"warrior","level":7})
+	load("res://config/angel.tres").dream = false
+	var WM = load("res://scripts/ui/world_maker.gd")
+	var old = {"size": int(A.get("size", "1024")), "hills_on": false, "big_hills_on": false, "peaks_on": false, "height_freq": 0.03, "biome_hills": 1.0, "glade_soft": 0.28, "hill_soft": 0.0, "road_bank": 0.0}
+	G.enter_world(G.new_world("my", WM.opts_of(WM.defaults().merged(old, true), int(A.get("seed", "10")))), "h1")
+	var d = await ready_(); await wait(60)
+	RenderingServer.render_loop_enabled = true
+	state(d, "before"); await snap("before")
+	if A.has("go"):
+		var gp = d.peaks if not d.peaks.is_empty() else []
+		d.player.global_position = Vector3(float(A.go.get_slice(",", 0)), 40, float(A.go.get_slice(",", 1))); await wait(200)
+	d._lab_open(); await wait(5)
+	var L = d.lab_ui.world; var M = L._maker
+	if A.has("off"):
+		var S = load("res://scripts/ui/lab_stuff.gd")
+		for it in S.items(): if S._own(it): L.put(it[1], it[2], false)
+	L._go_tab("Земля")
+	while M._wait >= 0.0 or M._thread != null: await process_frame
+	await wait(5); await snap("lab")
+	L._remake(); await wait(20); d = await ready_()
+	state(d, "after0"); await snap("after0")
+	await wait(120); state(d, "after1"); await snap("after1")
+	await wait(200); state(d, "after2"); await snap("after2"); await snap("after3")
+	print("OK END"); quit()

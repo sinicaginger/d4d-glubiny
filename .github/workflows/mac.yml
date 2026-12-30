@@ -1,0 +1,21 @@
+name: mac
+on: {push: {branches: [claude/project-thread-5syb88]}}
+jobs:
+  mac:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        args: ["size=1024 seed=10", "size=1024 seed=77 off=1", "size=320 seed=10"]
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          curl -sSL -o g.zip https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_macos.arm64.zip
+          unzip -q g.zip -d /tmp/g; G=/tmp/g/Godot.app/Contents/MacOS/Godot; rm g.zip
+          cp .github/tr6.txt t_tr6.gd; cp .github/rb.txt rb.gd
+          $G --headless --import > /tmp/imp.log 2>&1 || true
+          ($G --resolution 1440x900 --script res://rb.gd -- out=/tmp/rb_ ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 660); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true
+          grep -av "^JPG" /tmp/run.log | sort | uniq -c | sort -rn | head -c 9000
+          echo; echo =====; grep -a "^JPG" /tmp/run.log | fold -w 4000
