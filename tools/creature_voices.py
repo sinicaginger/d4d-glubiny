@@ -53,6 +53,11 @@ def crackle(sec, seed):   # треск: редкие короткие щелчк
     return x
 fire = join(note(540, 830, .13, .02, 11, (1, .3, .1), .15), .05, note(720, 690, .1, .02, 11, (1, .3, .1), .15), .03, note(760, 1120, .2, .03, 12, (1, .3, .1), .12))
 save("cr_ogonyok", fire + crackle(len(fire) / SR + .001, 5)[:len(fire)])
+# молнёнок: звонкое «тц-цик!» с треском; и разряд, которым он бьёт
+spark = join(note(980, 1500, .05, .05, 60, (1, .5, .35), .25), .03, note(1250, 1900, .06, .05, 60, (1, .5, .35), .25), .03, note(1500, 2300, .15, .06, 48, (1, .4, .3), .2))
+save("cr_molnenok", spark + .8 * crackle(len(spark) / SR + .001, 8)[:len(spark)])
+zap = note(1700, 190, .3, .3, 95, (1, .7, .5, .4), 1.2, .5, .003)
+save("friend_zap", zap + 1.6 * crackle(.301, 9)[:len(zap)] * np.linspace(1, 0, len(zap)))
 def baa(a, f):   # «бе-е»: голос дрожит
     x = note(f, f * .9, a, .07, 7.5, (1, .75, .5, .35, .2), .12)
     return x * (0.65 + 0.35 * np.sign(np.sin(np.linspace(0, a * 15 * np.pi, len(x)))) * np.linspace(0, 1, len(x)))
