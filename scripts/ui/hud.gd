@@ -68,9 +68,55 @@ func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana
 	%Mana.max_value = max_mana
 	%Mana.value = mana
 	%Xp.value = xp_ratio * 100.0
+	%Xp.visible = xp_on
+	_grow_tick(%HealthBox if has_node("%HealthBox") else %Health.get_parent(), %Health, grow.x, 0)
+	_grow_tick(%Stamina, %Stamina, grow.y, 1)
 	_bar_note(%Stamina, "ST", "%d / %d" % [int(ceil(stamina)), int(max_stamina)])
 	_bar_note(%Mana, "MP", "%d / %d" % [int(mana), int(max_mana)])
 	_bar_note(%Xp, "XP", xp_text)
+
+## Без уровней (config/hero_grow.tres): полоски опыта нет, а полоски HP и ST удлиняются от находок.
+## grow — сколько HP и выносливости прибавили находки; grow_px — на сколько пикселей длиннее за единицу, не больше grow_max
+var xp_on := true
+var grow := Vector2.ZERO
+@export_range(0.0, 4.0, 0.1) var grow_px := 1.2
+@export_range(0.0, 600.0, 10.0) var grow_max := 260.0
+var _grow_w := [-1.0, -1.0]     # какой длины сейчас
+var _grow_hot := [0.0, 0.0]     # только что выросла: светится
+var _grow_was := [0.0, 0.0]
+var _grow_cv := [null, null]
+func _grow_tick(box: Control, bar: Control, up: float, i: int) -> void:
+	if not box.has_meta("w0"):
+		box.set_meta("w0", box.custom_minimum_size.x)
+	var want := float(box.get_meta("w0")) + minf(up * grow_px, grow_max)
+	if _grow_w[i] < 0.0:
+		_grow_w[i] = want
+	elif up > _grow_was[i] + 0.1:
+		_grow_hot[i] = 1.0
+	_grow_was[i] = up
+	var dt := get_process_delta_time()
+	_grow_w[i] = move_toward(_grow_w[i], want, maxf(40.0, absf(want - _grow_w[i]) * 3.0) * dt)
+	if not is_equal_approx(box.custom_minimum_size.x, _grow_w[i]):
+		box.custom_minimum_size.x = _grow_w[i]
+		if box != bar:
+			bar.custom_minimum_size.x = 0.0   # тянется за своей коробкой
+	box.size_flags_horizontal = Control.SIZE_FILL if up <= 0.0 else Control.SIZE_SHRINK_BEGIN
+	if _grow_hot[i] <= 0.0:
+		return
+	var cv: Control = _grow_cv[i]
+	if cv == null:
+		cv = Control.new()
+		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.draw.connect(func() -> void:
+			var k: float = _grow_hot[i]
+			if k > 0.0:
+				cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color(1.0, 0.97, 0.85, 0.55 * k))
+				cv.draw_rect(Rect2(Vector2.ZERO, cv.size).grow(2.0), Color(1.0, 0.95, 0.75, k), false, 2.0))
+		bar.add_child(cv)
+		_grow_cv[i] = cv
+	_grow_hot[i] = maxf(0.0, _grow_hot[i] - dt * 0.5)
+	cv.queue_redraw()
 
 ## Подписи и цифры на полосках сил, маны и опыта (HP подписан всегда). Выключены — полоски тонкие, как в hud.tscn
 var bar_text := true

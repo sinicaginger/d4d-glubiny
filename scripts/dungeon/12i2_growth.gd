@@ -193,7 +193,7 @@ func _ask_talk(vi: int) -> void:
 		_ask_say(vi, d.ask_wait.replace("{what}", _ask_what(ask)).replace("{have}", str(_mat_count(String(ask["mat"])))))
 		return
 	var all := d.ask_mats.filter(func(id: String) -> bool: return _materials().has(id))
-	var fit := all.filter(func(id: String) -> bool: return _mat_level(_materials()[id]) <= level + 3)
+	var fit := all.filter(func(id: String) -> bool: return _mat_level(_materials()[id]) <= _might() + 3)
 	if fit.is_empty():
 		fit = all
 	if fit.is_empty():
@@ -213,11 +213,11 @@ func _ask_done(vi: int) -> void:
 	_mat_take(String(ask["mat"]), int(ask["n"]))
 	g.erase("ask")
 	g["ask_t"] = grow_min + d.ask_minutes
-	var k := 1.0 + d.ask_level * float(level - 1)
+	var k := 1.0 + d.ask_level * float(_might() - 1)
 	var gold := int(round(float(d.ask_gold) * k))
 	var xp := _xp_worth("ask", int(round(float(d.ask_xp) * k)))
 	sv["gold"] = int(sv.get("gold", 0)) + gold
-	_log_reward("ask", _mat_title(String(ask["mat"])), "%d зол., %d опыта" % [gold, xp])
+	_log_reward("ask", _mat_title(String(ask["mat"])), "%d зол.%s" % [gold, _xp_txt(xp)])
 	Audio.play("quest_turn_in")
 	_grow_add(vi, g, 1)
 	_ask_say(vi, d.ask_thanks)

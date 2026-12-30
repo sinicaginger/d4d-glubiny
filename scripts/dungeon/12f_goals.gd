@@ -54,7 +54,7 @@ func _goal_note(m: Dictionary) -> String:
 	var side: String = GOAL_SIDES[posmod(int(round(Vector2(v).angle() / (PI * 0.25))), 8)]
 	var far := "совсем рядом" if d < 50.0 else ("неподалёку" if d < 150.0 else "вдалеке")
 	var t := pool[absi(hash(c)) % pool.size()].replace("{side}", side).replace("{far}", far).replace("{name}", nm)
-	if wd.note_danger != "" and _goal_level(m) >= level + 2:
+	if wd.note_danger != "" and _goal_level(m) >= _might() + 2:
 		t += " " + wd.note_danger
 	return t.substr(0, 1).to_upper() + t.substr(1)
 
@@ -70,14 +70,14 @@ func _goals_pick() -> Array:
 	for m: Dictionary in surf_marks:
 		var c: Vector2i = m["cell"]
 		var lv := _goal_level(m)
-		if lv > level + wd.goals_level_ahead:
+		if lv > _might() + wd.goals_level_ahead:
 			continue
 		var t := _goal_note(m)
 		if t != "":
 			all.append({"text": t, "kind": String(m["kind"]), "cell": c, "lvl": lv, "d": Vector2(c - pc).length()})
 	var by_d := func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"])
 	all.sort_custom(by_d)
-	var near := all.filter(func(g: Dictionary) -> bool: return int(g["lvl"]) >= level - wd.goals_level_behind)
+	var near := all.filter(func(g: Dictionary) -> bool: return int(g["lvl"]) >= _might() - wd.goals_level_behind)
 	var reach := (float((all[0] as Dictionary)["d"]) + 60.0) if not all.is_empty() else 0.0
 	var out: Array = []
 	for g: Dictionary in all:   # прежние заметки остаются, пока место не осталось далеко позади
@@ -100,7 +100,7 @@ func _goals_section() -> Dictionary:
 	var lines: Array = []
 	for g: Dictionary in _goals_pick():
 		lines.append({"text": g["text"], "state": 3})
-	if _pd().enabled:
+	if _pd().enabled and _lv_on():
 		var pts := stat_pts + (skill_pts if _skills_on() else 0)
 		if wd.goals_points and pts > 0:
 			lines.append({"text": "Есть очки развития: %d — нажми K" % pts, "state": 4})

@@ -557,7 +557,7 @@ func _item_desc(it: Dictionary) -> String:
 
 func _rm_how(r: Dictionary) -> String:
 	var d := _rmd()
-	var up := int(r["lvl"]) - level
+	var up := int(r["lvl"]) - _might()
 	return d.how_free if _rm_clear_done(r) else d.how_easy if up <= -4 else d.how_even if up <= 1 else d.how_hard if up <= 4 else d.how_deadly
 
 func _car_frame(delta: float) -> void:

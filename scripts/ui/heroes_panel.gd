@@ -46,7 +46,7 @@ func _sync() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var nm := String(h["name"]) if String(h["name"]) != "" else "Безымянный"
 		var cn := "   ·   " + Game.class_name_of(String(h["cls"])) if Game.classes_on() else ""
-		b.text = "%s%s   ·   ур. %d" % [nm, cn, int(h["level"])]
+		b.text = "%s%s%s" % [nm, cn, "   ·   ур. %d" % int(h["level"]) if Game.levels_on() else ""]
 		var hid := String(h["id"])
 		if slot != "":
 			b.pressed.connect(func() -> void: Game.enter_world(slot, hid))

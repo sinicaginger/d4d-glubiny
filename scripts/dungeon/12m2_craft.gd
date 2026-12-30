@@ -201,7 +201,7 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 # сила вещей считается от floor_level: в деревне это 1, а куём под героя
 func _at_hero_level(f: Callable) -> Dictionary:
 	var was := floor_level
-	floor_level = maxi(1, level)
+	floor_level = maxi(1, _body_lvl())
 	var it: Dictionary = f.call()
 	floor_level = was
 	return it
@@ -597,7 +597,7 @@ func _weapon_text(d: WeaponDef, rar: int) -> String:
 		w.append("оглушает")
 	if d.crit > 0.0:
 		w.append("чаще бьёт в больное место")
-	return "%s: %s. Сила — под твой уровень" % [String(it["name"]), ", ".join(w)]
+	return "%s: %s. Сила — под %s" % [String(it["name"]), ", ".join(w), "твой уровень" if _lv_on() else "твои силы"]
 
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид
 func _recipe_icon(r: RecipeDef) -> Texture2D:

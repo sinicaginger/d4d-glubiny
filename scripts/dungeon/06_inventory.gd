@@ -126,7 +126,7 @@ func _inv_rows() -> Array:
 		["MP", "%d / %d" % [int(mana), int(max_mana)]],
 		["Оружие", _iname(w)],
 		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
-		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
+		["Броня", "%.1f  (−%d%% урона от врагов %s)" % [armor, int(100.0 * armor / (_armor_k_at(_near_lvl()) + armor)), "твоего уровня" if _lv_on() else "здесь"]],
 		["Крит", "%d%%" % int(round(crit * 100.0))],
 		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
 		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
@@ -203,7 +203,7 @@ func _refresh_inv() -> void:
 			_fill_slot(shop_slots[i], o)
 			(shop_slots[i]["price"] as Label).text = ("%d з." % int(o["value"])) if not o.is_empty() else ""
 	var w := _weapon()
-	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [_hero_title(), level, xp, _xp_need()]
+	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [_hero_title(), level, xp, _xp_need()] if _lv_on() else _hero_title()
 	var rows := _inv_rows()
 	for c in stats_grid.get_children():
 		c.queue_free()

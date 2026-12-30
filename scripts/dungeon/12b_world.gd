@@ -785,7 +785,7 @@ func _quest_progress_of(q: Dictionary) -> Array:   # [доля, текст]
 	return [1.0 if bool(q.get("done", false)) else 0.0, "готово" if bool(q.get("done", false)) else "не пройдено"]
 
 func _quest_reward_text(q: Dictionary) -> String:
-	return "%d зол., %d опыта" % [int(q["gold"]), int(q["xp"])]
+	return "%d зол.%s" % [int(q["gold"]), _xp_txt(int(q["xp"]))]
 
 func _new_quest(only: Array = []) -> Dictionary:
 	var wd := _wdef()
@@ -800,10 +800,10 @@ func _new_quest(only: Array = []) -> Dictionary:
 	var kind: String = kinds[randi() % kinds.size()]
 	# по уровню героя: «ступень» сложности — четверть пути по землям; пещеры и материалы не дальше, чем по силам
 	var by_lv := wd.quests_by_level and not _lands().is_empty()
-	var lv_max := level + wd.quest_level_ahead
+	var lv_max := _might() + wd.quest_level_ahead
 	var open_locs: Array[LocationDef] = []
 	for l: LocationDef in Game.locations():
-		if l != null and Game.is_open(l) and (not by_lv or (_cave_level(l) <= lv_max and _cave_level(l) >= level - 5)):
+		if l != null and Game.is_open(l) and (not by_lv or (_cave_level(l) <= lv_max and _cave_level(l) >= _might() - 5)):
 			open_locs.append(l)
 	if by_lv and open_locs.is_empty():   # хотя бы самая лёгкая открытая пещера
 		for l: LocationDef in Game.locations():
@@ -814,7 +814,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 		if md.quests and (not by_lv or _mat_level(md) <= lv_max):
 			mats.append(md)
 	if by_lv:   # то, что для тебя уже слишком просто, — только если больше нечего
-		var fresh := mats.filter(func(md: MaterialDef) -> bool: return _mat_level(md) >= level - 5)
+		var fresh := mats.filter(func(md: MaterialDef) -> bool: return _mat_level(md) >= _might() - 5)
 		if not fresh.is_empty():
 			mats = fresh
 	if (kind == "clear" or kind == "delve") and open_locs.is_empty():
@@ -837,7 +837,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 					var lv := _land_levels(zi)
 					if zi > 0 and lv.x > lv_max:
 						continue
-					if lv.y < level - 3 and zi < _quest_tier_of(level):
+					if lv.y < _might() - 3 and zi < _quest_tier_of(_might()):
 						continue   # земли, где враги для тебя уже «зелёные»/серые — не предлагаем
 					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2, lv.x])
@@ -846,7 +846,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2])
 			for l: LocationDef in open_locs:
-				if by_lv and _cave_level(l) < level - 5:
+				if by_lv and _cave_level(l) < _might() - 5:
 					continue
 				for m: String in Game.biome(l.biome).get("mobs", []):
 					pool.append([m, l.tier * 2, _cave_level(l)] if by_lv else [m, l.tier * 2])
@@ -1183,7 +1183,7 @@ func _own_quest_id(d: QuestDef) -> String:
 # можно ли сейчас предложить: уровень, очередь (after), не взято и не сделано
 func _own_quest_ok(d: QuestDef) -> bool:
 	var id := _own_quest_id(d)
-	if level < d.level_from or (d.level_to > 0 and level > d.level_to):
+	if _might() < d.level_from or (d.level_to > 0 and _might() > d.level_to):
 		return false
 	if d.after != "" and not poi_done.has("q:" + d.after.trim_suffix(".tres")):
 		return false
@@ -1685,7 +1685,7 @@ func _quest_card(q: Dictionary) -> Dictionary:
 		task += "\nСложность: ур. %d" % int(q["lvl"])
 	task += "\n" + _quest_where_turn(q)
 	return {"title": _quest_name0(q), "giver": _quest_giver_text(q), "ask": "«%s»" % _quest_desc(q).replace("\n", " "),
-		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), _xp_worth("quest", int(q["xp"]))]}
+		"task": task, "bring": bring, "reward": "%d золота%s" % [int(q["gold"]), _xp_txt(_xp_worth("quest", int(q["xp"])), " · ")]}
 
 var _smith_npc := {}
 func _open_smith(n: Dictionary) -> void:
@@ -1764,8 +1764,8 @@ func _refresh_tavern(tab := "") -> void:
 			rows.append(sr)
 			_tavern_actions.append(["smith", {}])
 			call("_forge_rows", rows)
-	var info := "Уровень %d · золото %d · HP %d/%d · взято заданий %d из %d" % [
-		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
+	var info := ("Уровень %d · " % level if _lv_on() else "") + "золото %d · HP %d/%d · взято заданий %d из %d" % [
+		int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	if tab != "board":
 		# путь между спасёнными деревнями (и домой)
 		for vz: Dictionary in _travel_spots():
@@ -2887,13 +2887,13 @@ func _wizard_door(it: Dictionary) -> void:
 
 # совет при входе в землю: по силам ли она герою (уровень героя против уровня врагов)
 func _land_advice(lv0: int, lv1: int) -> String:
-	if level >= lv1 + 3:
-		return "\nтебе здесь уже легко — опыта мало, иди дальше"
-	if level >= lv0:
+	if _might() >= lv1 + 3:
+		return "\nтебе здесь уже легко — %s" % ("опыта мало, иди дальше" if _lv_on() else "иди дальше")
+	if _might() >= lv0:
 		return ""
-	if level >= lv0 - 2:
+	if _might() >= lv0 - 2:
 		return "\nвраги чуть сильнее тебя — осторожно"
-	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - level)
+	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - _might())
 
 
 # ───── СОЗДАНИЕ ГЕРОЯ: окно scenes/ui/hero_create_panel.tscn на фоне домашней зоны ─────
@@ -3178,7 +3178,7 @@ func _story_have(s: StoryStepDef) -> int:
 	match s.kind:
 		12: return int(call("_cap_freed_of", s.target)) if s.target != "" else int(call("_cap_freed"))
 		2: return _mat_count(s.target)
-		8: return level
+		8: return level if _lv_on() else 9999   # без уровней такой шаг уже пройден
 		11:
 			if s.count_all:
 				return maxi(story_n, int(get("dlv_n")))
@@ -3254,8 +3254,8 @@ func _story_check() -> void:
 	Audio.play("quest_done")
 	if s.reward_gold > 0:
 		sv["gold"] = int(sv.get("gold", 0)) + s.reward_gold
-	if s.reward_gold > 0 or s.reward_xp > 0:
-		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % _xp_worth("story", s.reward_xp))] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
+	if s.reward_gold > 0 or s.reward_xp > 0 and _lv_on():
+		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % _xp_worth("story", s.reward_xp))] if s.reward_xp > 0 and _lv_on() else []))), Color(1.0, 0.85, 0.3))
 	if s.reward_xp > 0:
 		_gain_xp(s.reward_xp, "story", _story_fmt(s.title), true)
 	story_i += 1
@@ -3423,7 +3423,7 @@ func _story_row() -> Dictionary:
 	var gift: Array[String] = []
 	if s.reward_gold > 0:
 		gift.append("%d зол." % s.reward_gold)
-	if s.reward_xp > 0:
+	if s.reward_xp > 0 and _lv_on():
 		gift.append("%d опыта" % _xp_worth("story", s.reward_xp))
 	return {"title": sec["title"], "desc": t, "progress": float(have) / need if need > 1 else -1.0, "progress_text": "%d из %d" % [have, need] if need > 1 else "",
 		"reward": "Награда: " + ", ".join(gift) if not gift.is_empty() else "", "story": true}
