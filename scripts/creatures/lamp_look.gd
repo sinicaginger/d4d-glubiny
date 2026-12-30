@@ -1,12 +1,13 @@
 class_name LampLook
 extends RefCounted
-## ФОНАРЬ НА ПАЛКЕ: облики и прыжок на одной ноге. Кубики собирает shape(), движение считает step() для CreatureLook.
-## Прыгает как на пружинящей палке: приземлился, присел, качнулся через опору вперёд и оттолкнулся. Опора в это время стоит на месте, а не скользит.
-## Голова с огнём качается сама по себе, маятником: у «С крючком» свободно висит, у остальных только кивает.
+## ФОНАРЬ НА ПАЛКЕ: облики и прыжок на одной ноге. Кубики собирает shape(), стекло и огонь — fit(), движение считает step() для CreatureLook.
+## Лица нет, живой он только в движении. Прыгает как на пружинящей палке: приземлился, присел, качнулся через опору вперёд и оттолкнулся.
+## Опора в это время стоит на месте, а не скользит. Голова качается сама по себе, маятником: у «С крючком» свободно висит, у уличного только кивает.
+## Огонёк за стеклом настоящий: тянется вверх, как ни наклони фонарь, и отстаёт от рывков.
 
-const STREET := 13      # уличный: чугунный столбик, гранёное стекло
-const HOOK := 14        # с крючком: кривая ветка, фонарик висит и качается
-const GLOBE := 15       # шар в цилиндре, с бабочкой и пружиной
+const STREET := 13      # уличный: чугунный столбик, гранёное стекло кверху шире
+const HOOK := 14        # с крючком: посох с кованым крюком, фонарик висит и качается
+const FINE := 0.0175    # кубик вдвое мельче, чем у существ: тонкая ковка
 const CROUCH := 0.3     # какую часть прыжка стоит на земле
 
 ## сложенная палка: доля своей длины. Висячему фонарику нужно место до земли
@@ -14,7 +15,7 @@ static func folded(f: int) -> float:
 	return 0.6 if f == HOOK else 0.34
 
 static func has(f: int) -> bool:
-	return f >= STREET and f <= GLOBE
+	return f == STREET or f == HOOK
 
 # состояние прыжка
 var ph := 0.0               # 0…1: сначала на земле, потом в воздухе
@@ -28,174 +29,290 @@ var last_v := 0.0
 var foot := 0.0
 
 # ───── КУБИКИ ─────
+# краски: 1 — дерево, 2 — латунь, 5 — чугун, 6 — тёмное дерево
 
-# столбик в два кубика, симметричный
-static func _pole(d: Dictionary, y0: int, y1: int, r: int, v: int) -> void:
-	for y in range(y0, y1):
-		for z in range(-r, r):
-			for x in range(-r, r):
-				if r < 2 or not (x in [-r, r - 1] and z in [-r, r - 1]):
-					d[Vector3i(x, y, z)] = v
-
-static func _ring(d: Dictionary, y: int, r: float, v: int) -> void:
-	for z in range(-12, 12):
-		for x in range(-12, 12):
+static func _ring(d: Dictionary, y: int, r: float, v: int, at := Vector2.ZERO) -> void:
+	var n := int(ceil(r)) + 1
+	for z in range(-n, n):
+		for x in range(-n, n):
 			if Vector2(x + 0.5, z + 0.5).length() <= r:
-				d[Vector3i(x, y, z)] = v
+				d[Vector3i(x + int(at.x), y, z + int(at.y))] = v
 
-# вежливое лицо на стекле: глаза, румянец и маленькая улыбка. y — низ глаз, z находит само
-static func _smile(h: Dictionary, x: int, y: int, tall: int, cheek: int) -> void:
-	CreatureLook._eyes(h, x, y, 2, tall)
-	for sx: int in [-1, 1]:
-		_paint(h, sx * cheek if sx > 0 else -cheek - 1, y - 1, 4)
-		_paint(h, sx * (cheek + 1) if sx > 0 else -cheek - 2, y - 1, 4)
-		_paint(h, 1 if sx > 0 else -2, y - 1, CreatureLook.EYE)
-	for x1: int in [-1, 0]:
-		_paint(h, x1, y - 2, CreatureLook.EYE)
+# квадратная плита с полустороной r
+static func _slab(d: Dictionary, y: int, r: int, v: int, z0 := 0) -> void:
+	for z in range(-r, r):
+		for x in range(-r, r):
+			d[Vector3i(x, y, z + z0)] = v
 
-static func _paint(h: Dictionary, x: int, y: int, v: int) -> void:
-	for z in range(-14, 0):
-		if h.has(Vector3i(x, y, z)):
-			h[Vector3i(x, y, z)] = v
-			return
+# рамка: только край плиты
+static func _rim(d: Dictionary, y: int, r: int, v: int, z0 := 0) -> void:
+	for i in range(-r, r):
+		for q: Vector2i in [Vector2i(i, -r), Vector2i(i, r - 1), Vector2i(-r, i), Vector2i(r - 1, i)]:
+			d[Vector3i(q.x, y, q.y + z0)] = v
+
+static func _posts(d: Dictionary, y: int, r: int, v: int, z0 := 0) -> void:
+	for x: int in [-r, r - 1]:
+		for z: int in [-r, r - 1]:
+			d[Vector3i(x, y, z + z0)] = v
+
+# свеча под огоньком
+static func _candle(h: Dictionary, y: int, tall: int, z0 := 0) -> void:
+	_ring(h, y, 2.3, 2, Vector2(0, z0))
+	for i in tall:
+		_ring(h, y + 1 + i, 1.5, 8, Vector2(0, z0))
+
+# стекло: низ, верх (y), полустороны внизу и вверху, где середина по z. Огонёк — где фитиль
+static func _panes(form: int) -> Dictionary:
+	if form == STREET:
+		return {"y0": 71.0, "y1": 92.0, "r0": 5.5, "r1": 9.5, "z": 0.0, "fire": 76.0, "k": 1.25}
+	return {"y0": 47.0, "y1": 64.0, "r0": 6.5, "r1": 6.5, "z": -12.0, "fire": 51.5, "k": 1.0}
 
 # b — палка, h — голова с огнём; вернёт, где голова крепится
 static func shape(form: int, b: Dictionary, h: Dictionary) -> Vector3i:
-	var glow := CreatureLook.GLOW
-	match form:
-		STREET:
-			# башмак: круглая чугунная опора с носком вперёд
-			_ring(b, 0, 4.2, 5)
-			_ring(b, 1, 4.2, 5)
-			CreatureLook._b(b, 0, 1.2, -3.4, 2.8, 1.6, 2.8, 5)
-			_ring(b, 2, 3.2, 5)
-			_ring(b, 3, 2.3, 2)
-			_pole(b, 3, 27, 1, 5)
-			_pole(b, 4, 8, 2, 5)
-			_ring(b, 8, 2.6, 2)
-			_ring(b, 17, 2.3, 2)
-			_pole(b, 24, 27, 2, 5)
-			# перекладина для лесенки фонарщика — ручки
-			for x in range(-7, 7):
-				b[Vector3i(x, 22, 0)] = 5
-				b[Vector3i(x, 22, -1)] = 5
-			for sx: int in [-8, 6]:
-				BirdLook._brick(b, Vector3i(sx, 21, -1), Vector3i(sx + 2, 24, 1), 2)
-			# стекло: кверху шире, по углам чугунные рёбра
-			for y in range(27, 41):
-				var r := 4 + int((y - 27) * 0.28)
-				for z in range(-r, r):
-					for x in range(-r, r):
-						var edge := (x == -r or x == r - 1) and (z == -r or z == r - 1)
-						h[Vector3i(x, y, z)] = 5 if edge or y == 27 else glow
-			for y in 2:
-				BirdLook._brick(h, Vector3i(-9, 41 + y, -9), Vector3i(9, 42 + y, 9), 5 if y == 0 else 2)
-			for i in 5:
-				var r := 8 - i - i / 2
-				BirdLook._brick(h, Vector3i(-r, 43 + i, -r), Vector3i(r, 44 + i, r), 5)
-			_ring(h, 48, 2.3, 2)
-			_ring(h, 49, 1.5, 2)
-			_ring(h, 50, 1.5, 2)
-			for sx: int in [-9, 8]:      # завитки по углам крыши
-				for sz: int in [-9, 8]:
-					h[Vector3i(sx, 43, sz)] = 2
-					h[Vector3i(sx, 44, sz)] = 2
-			_smile(h, 2, 34, 4, 4)
-			return Vector3i(0, 27, 0)
-		HOOK:
-			# корешок вместо башмака
-			_ring(b, 0, 2.6, 6)
-			_ring(b, 1, 2.2, 6)
-			for a: float in [-1.57, 0.6, 2.5]:
-				for i in 4:
-					CreatureLook._b(b, cos(a) * (1.6 + i), 1.0 - i * 0.15, sin(a) * (1.6 + i), 1.2, 1.0, 1.2, 6)
-			# ветка: чуть кривая, наверху загибается вперёд крючком
-			var was := Vector3.ZERO
-			for i in 81:
-				var t := i / 80.0
-				var y := minf(t / 0.68, 1.0) * 41.0
-				var p := Vector3(sin(y * 0.16) * 0.9, y, cos(y * 0.13) * 0.8 + 3.2 * smoothstep(8.0, 40.0, y))
-				if t > 0.68:
-					var a := (t - 0.68) / 0.32 * 3.5
-					p = was + Vector3(0, sin(a) * 6.0, -6.0 + cos(a) * 6.0)
-				else:
-					was = p
-				var r := lerpf(1.7, 1.1, t)
-				CreatureLook._b(b, p.x, p.y, p.z, r, r, r, 1)
-			for c: Vector3i in b.keys():
-				if b[c] == 1 and posmod(c.y + c.x * 2, 7) == 0:
-					b[c] = 2
-			# сучок с двумя листиками и ленточка
-			for i in 4:
-				CreatureLook._b(b, 1.2 + i, 24 + i * 0.7, 2.6, 0.8, 0.8, 0.8, 1)
-			for q: Array in [[6.6, 28.4, 2.2], [5.6, 25.4, 3.4]]:
-				CreatureLook._b(b, q[0], q[1], q[2], 2.2, 1.0, 1.4, 3)
-			_ring_at(b, Vector3(0.4, 33, 4.6), 2.4, 4)
-			_ring_at(b, Vector3(0.4, 34, 4.6), 2.4, 4)
-			BirdLook._brick(b, Vector3i(-2, 28, 6), Vector3i(0, 33, 7), 4)
-			# фонарик на кольце: круглые бока, крышка-колпачок
-			var z := -8
-			var y0 := 20
-			for y in range(y0 + 14, y0 + 18):      # дужка
-				for x: int in [-3, 2]:
-					h[Vector3i(x, y, z)] = 5
+	if form == STREET:
+		# литая опора: ступенями сужается, с желобками
+		for y in range(0, 3):
+			_ring(b, y, 7.4 - y * 0.5, 5)
+		for y in range(3, 15):
+			_ring(b, y, 2.6 + 3.2 * pow(1.0 - (y - 3) / 12.0, 1.6), 5)
+		for y in range(15, 64):
+			_ring(b, y, 1.5, 5)
+		for q: Array in [[3, 5.9, 2], [15, 3.3, 5], [16, 3.3, 2], [17, 2.4, 5], [36, 2.4, 5], [37, 2.9, 2], [38, 2.4, 5], [58, 2.4, 5], [59, 3.0, 2], [60, 2.4, 5]]:
+			_ring(b, q[0], q[1], q[2])
+		# перекладина для лесенки фонарщика
+		for x in range(-9, 9):
+			b[Vector3i(x, 55, 0)] = 5
+			b[Vector3i(x, 55, -1)] = 5
+		for sx: int in [-11, 9]:
+			BirdLook._brick(b, Vector3i(sx, 54, -1), Vector3i(sx + 2, 57, 1), 2)
+		# чаша и четыре кованые лапки держат фонарь
+		for y in range(64, 67):
+			_ring(h, y, 1.6 + (y - 64) * 0.8, 5)
+		for i in 5:
+			for x: int in [-2 - i, 1 + i]:
+				for z: int in [-2 - i, 1 + i]:
+					h[Vector3i(x, 64 + i, z)] = 5
+					h[Vector3i(x, 65 + i, z)] = 5
+		_slab(h, 69, 7, 5)
+		_slab(h, 70, 6, 2)
+		var p := _panes(form)
+		for y in range(71, 92):
+			_posts(h, y, int(round(lerpf(6.0, 10.0, (y - 71) / 21.0))), 5)
+		_rim(h, 86, 9, 5)      # перекладинка на стекле
+		_candle(h, 71, 3)
+		_rim(h, 92, 10, 5)
+		_rim(h, 92, 11, 5)
+		_rim(h, 93, 12, 2)
+		# крыша вогнутая, наверху дымник с прорезями и шишечка
+		for i in 9:
+			var r := int(round(3.0 + 8.0 * pow(1.0 - i / 8.0, 1.5)))
+			_slab(h, 93 + i, r, 5)
+		_rim(h, 93, 12, 2)
+		for sx: int in [-12, 11]:
+			for sz: int in [-12, 11]:
+				h[Vector3i(sx, 94, sz)] = 2
+		for y in range(102, 105):
+			_posts(h, y, 3, 5)
+			_ring(h, y, 1.5, 5)
+		_slab(h, 105, 4, 5)
+		_slab(h, 106, 3, 5)
+		_ring(h, 107, 1.0, 2)
+		_ring(h, 108, 1.6, 2)
+		_ring(h, 109, 1.0, 2)
+		return Vector3i(0, 64, 0)
+	# ПОСОХ: чуть кривой, снизу железный наконечник, наверху дерево кончается и продолжается кованым крюком
+	for i in 90:
+		var y := float(i) * 0.8
+		var at := _staff(y)
+		CreatureLook._b(b, at.x, y, at.z, lerpf(1.9, 1.5, y / 72.0), 1.2, lerpf(1.9, 1.5, y / 72.0), 1)
+	for c: Vector3i in b.keys():      # волокна и сучки
+		if posmod(hash(Vector2i(c.x, c.z)) + c.y / 9, 5) == 0:
+			b[c] = 6
+	for y in range(0, 8):
+		_ring(b, y, 2.6 - 0.1 * absf(y - 5.0) if y > 2 else 3.4 - y * 0.3, 5)
+	for y: int in [40, 41, 68, 69, 70, 71, 72]:
+		var at := _staff(y)
+		_ring(b, y, 2.7, 2 if y in [40, 41, 70] else 5, Vector2(round(at.x), round(at.z)))
+	var t0 := _staff(72)
+	var top := Vector3(round(t0.x), 78, round(t0.z))
+	for y in range(72, 79):
+		_dot(b, Vector3(top.x, y, top.z))
+	var z1 := -12.0      # над чем висит
+	var r := (top.z - z1) * 0.5
+	for i in 61:
+		var a := i / 60.0 * PI
+		_dot(b, Vector3(top.x, top.y + sin(a) * r, top.z - r + cos(a) * r))
+	for i in 25:      # кончик крюка завёрнут, на нём кольцо
+		var a := i / 24.0 * PI * 0.85
+		_dot(b, Vector3(top.x, 78.0 - sin(a) * 2.4, z1 - 2.4 + cos(a) * 2.4))
+	for i in 49:      # завиток под крюком
+		var a := i / 48.0 * TAU * 1.1
+		var q := lerpf(3.8, 1.2, i / 48.0)
+		_dot(b, Vector3(top.x, 77.0 + sin(a + 0.4) * q, top.z - 4.6 + cos(a + 0.4) * q), 1)
+	# ФОНАРИК: как тёплый, что плывёт у плеча, только ковка тоньше
+	var z := int(z1)
+	for i in 20:      # кольцо
+		var a := i / 20.0 * TAU
+		h[Vector3i(int(floor(cos(a) * 2.6)), int(floor(75.5 + sin(a) * 2.6)), z)] = 2
+	_ring(h, 72, 1.5, 5, Vector2(0, z))
+	_slab(h, 71, 2, 5, z)
+	for y in range(68, 71):      # дымник с прорезями
+		_slab(h, y, 3, 5, z)
+		if y == 69:
+			for x: int in [-1, 0]:
+				h.erase(Vector3i(x, y, z - 3))
+				h.erase(Vector3i(x, y, z + 2))
+				h.erase(Vector3i(-3, y, z + x))
+				h.erase(Vector3i(2, y, z + x))
+	_slab(h, 67, 5, 5, z)
+	_slab(h, 66, 7, 5, z)
+	_slab(h, 65, 8, 5, z)
+	_rim(h, 65, 8, 2, z)
+	for y in range(47, 65):
+		_posts(h, y, 7, 5, z)
+	_rim(h, 64, 7, 5, z)
+	_rim(h, 60, 7, 5, z)
+	_slab(h, 46, 7, 5, z)
+	_slab(h, 45, 8, 5, z)
+	_rim(h, 45, 8, 2, z)
+	_slab(h, 44, 6, 5, z)
+	for x: int in [-6, 4]:      # ножки
+		for zz: int in [-6, 4]:
+			BirdLook._brick(h, Vector3i(x, 43, z + zz), Vector3i(x + 2, 44, z + zz + 2), 2)
+	_candle(h, 47, 2, z)
+	return Vector3i(0, 77, z)
+
+static func _staff(y: float) -> Vector3:
+	return Vector3(sin(y * 0.075) * 0.9, y, cos(y * 0.06) * 0.7 - 0.7 + 7.0 * smoothstep(12.0, 74.0, y))
+
+# прут толщиной в два кубика
+static func _dot(d: Dictionary, c: Vector3, n := 2) -> void:
+	for x in range(-1, n - 1):
+		for y in n:
+			for z in n:
+				d[Vector3i(int(round(c.x)) + x, int(round(c.y)) + y, int(round(c.z)) + z)] = 5
+
+# ───── СТЕКЛО И ОГОНЬ ─────
+
+static var _made := {}      # облик → [стекло, огонёк]
+static var _glow_tex: GradientTexture2D
+var glass: StandardMaterial3D
+var fire: StandardMaterial3D
+var halo: StandardMaterial3D
+var tongue: Node3D
+var lean := Vector2.ZERO     # куда клонится огонёк
+var lv := Vector2.ZERO
+
+# языки из кубиков: снизу светлый, к кончику и краям рыжий
+static func _flame_mesh() -> Mesh:
+	var c := {}
+	for y in 13:
+		var r := 2.7 * sin(clampf((y + 2.0) / 9.0, 0.0, 1.0) * PI * 0.62) if y < 6 else 2.6 * pow(1.0 - (y - 6) / 7.5, 0.8)
+		for z in range(-3, 3):
 			for x in range(-3, 3):
-				h[Vector3i(x, y0 + 18, z)] = 5
-			for i in 3:
-				h[Vector3i(-1, y0 + 19 + i, z)] = 5
-				h[Vector3i(0, y0 + 19 + i, z)] = 5
-			for y in range(y0, y0 + 15):
-				var k := y - y0
-				var r := 6.4 if k in [0, 11] else (5.2 if k == 1 else (6.2 - maxf(0.0, k - 11.0) * 1.2 if k > 11 else 4.8 + 1.4 * sin((k - 1) / 10.0 * PI)))
-				for zz in range(-8, 8):
-					for x in range(-8, 8):
-						if Vector2(x + 0.5, zz + 0.5).length() <= r:
-							h[Vector3i(x, y, z + zz)] = 5 if k < 2 or k > 10 else glow
-			for q: Vector2i in [Vector2i(-6, -4), Vector2i(5, -4), Vector2i(-6, 3), Vector2i(5, 3)]:      # прутья
-				BirdLook._brick(h, Vector3i(q.x, y0, z + q.y), Vector3i(q.x + 1, y0 + 12, z + q.y + 1), 5)
-			_smile_at(h, z, y0 + 5)
-			return Vector3i(0, y0 + 21, z)
-		_:
-			# пружина
-			_ring(b, 0, 3.8, 5)
-			_ring(b, 1, 3.4, 5)
-			for i in 100:
-				var a := i / 100.0 * TAU * 3.5
-				CreatureLook._b(b, cos(a) * 2.6, 2.4 + i * 0.085, sin(a) * 2.6, 0.9, 0.7, 0.9, 2)
-			_ring(b, 11, 3.4, 5)
-			_ring(b, 12, 2.6, 5)
-			_pole(b, 12, 29, 1, 5)
-			_ring(b, 27, 2.6, 2)
-			# бабочка
-			for sx: int in [-1, 1]:
-				for i in 4:
-					BirdLook._brick(b, Vector3i(1 + i if sx > 0 else -2 - i, 24 - i / 2, -3), Vector3i(2 + i if sx > 0 else -1 - i, 26 + (i + 1) / 2, -1), 4)
-			BirdLook._brick(b, Vector3i(-1, 24, -4), Vector3i(1, 26, -1), 3)
-			# шар из молочного стекла
-			_ring(h, 29, 4.2, 2)
-			CreatureLook._b(h, 0, 36.5, 0, 7.6, 7.2, 7.6, glow)
-			_ring(h, 30, 4.4, 5)
-			# цилиндр
-			_ring(h, 43, 7.8, 5)
-			for y in range(44, 51):
-				_ring(h, y, 4.8, 4 if y < 46 else 5)
-			_ring(h, 51, 5.2, 5)
-			_smile(h, 2, 35, 4, 4)
-			return Vector3i(0, 29, 0)
+				var l := Vector2(x + 0.5, z + 0.5).length()
+				if l <= maxf(r, 0.75):
+					var edge := maxf(minf(absf(x + 0.5), absf(z + 0.5)) * 0.35, (y - 3.0) / 9.0) + 0.12 * (posmod(hash(Vector3i(x, y, z)), 3) - 1)
+					c[Vector3i(x, y, z)] = 1 if edge < 0.3 else (2 if edge < 0.62 else 3)
+	return BirdLook._mesh(c, Vector3i.ZERO, [Color.BLACK, Color(1, 0.93, 0.62), Color(1, 0.7, 0.24), Color(1, 0.42, 0.09)], FINE)
 
-static func _ring_at(d: Dictionary, c: Vector3, r: float, v: int) -> void:
-	for z in range(-4, 5):
-		for x in range(-4, 5):
-			if Vector2(x + 0.5, z + 0.5).length() <= r:
-				d[Vector3i(int(floor(c.x)) + x, int(c.y), int(floor(c.z)) + z)] = v
+# четыре стекла: в середине прозрачнее, у рамок гуще
+static func _glass_mesh(p: Dictionary, at: Vector3) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		var n := Vector3.FORWARD.rotated(Vector3.UP, i * PI * 0.5)
+		var u := n.cross(Vector3.UP)
+		var q: Array[Vector3] = []
+		for e: Array in [[-1, "y0", "r0"], [1, "y0", "r0"], [1, "y1", "r1"], [-1, "y1", "r1"]]:
+			var r: float = p[e[2]]
+			q.append((n * r + u * r * float(e[0]) + Vector3(0, p[e[1]], p["z"]) - at) * FINE)
+		var mid := (q[0] + q[1] + q[2] + q[3]) * 0.25
+		for k in 4:
+			for v: Array in [[mid, 0.35], [q[k], 1.0], [q[(k + 1) % 4], 1.0]]:
+				st.set_normal(n)
+				st.set_color(Color(1, 1, 1, v[1]))
+				st.add_vertex(v[0])
+	return st.commit()
 
-static func _smile_at(h: Dictionary, z: int, y: int) -> void:
-	var tmp := {}
-	for c: Vector3i in h:
-		tmp[c - Vector3i(0, 0, z)] = h[c]
-	_smile(tmp, 2, y, 4, 4)
-	for c: Vector3i in tmp:
-		h[c + Vector3i(0, 0, z)] = tmp[c]
+## повесить в голову стекло, огонёк и сияние вокруг него
+func fit(lk: CreatureLook) -> void:
+	var f := lk.def.form
+	var h: MeshInstance3D = lk.parts["head"]
+	var at := h.position / FINE
+	var p := _panes(f)
+	if not _made.has(f):
+		_made[f] = [_glass_mesh(p, at), _flame_mesh()]
+	glass = StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.vertex_color_use_as_albedo = true
+	glass.roughness = 0.12
+	glass.emission_enabled = true
+	glass.emission = lk.def.glow
+	_hang(h, _made[f][0], glass)
+	tongue = Node3D.new()
+	tongue.position = (Vector3(0, p["fire"], p["z"]) - at) * FINE
+	h.add_child(tongue)
+	fire = StandardMaterial3D.new()
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.vertex_color_use_as_albedo = true
+	fire.vertex_color_is_srgb = true
+	_hang(tongue, _made[f][1], fire).scale = Vector3.ONE * float(p["k"])
+	if _glow_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color.WHITE)
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.3))
+		_glow_tex = GradientTexture2D.new()
+		_glow_tex.gradient = g
+		_glow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_glow_tex.fill_from = Vector2(0.5, 0.5)
+		_glow_tex.fill_to = Vector2(1.0, 0.5)
+	halo = StandardMaterial3D.new()
+	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	halo.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	halo.albedo_texture = _glow_tex
+	halo.disable_fog = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 44.0 * FINE
+	var ho := _hang(tongue, q, halo)
+	ho.position.y = 6.0 * FINE
+	ho.name = "Shadow"      # без обводки
+
+func _hang(to: Node3D, m: Mesh, mt: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	mi.material_override = mt
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 120.0
+	to.add_child(mi)
+	return mi
+
+## огонь живёт: дрожит, тянется вверх, отстаёт от рывков. night — насколько он сейчас нужен, 0…1
+func burn(lk: CreatureLook, delta: float, tilt: float, night: float) -> void:
+	if tongue == null:
+		return
+	var t := lk._t
+	var left := minf(delta, 0.1)
+	var to := Vector2(-tilt - sw.x, -sw.y) - sv * 0.13
+	while left > 0.0:
+		var dt := minf(left, 0.016)
+		left -= dt
+		lv += ((to - lean) * 120.0 - lv * 11.0) * dt
+		lean += lv * dt
+	lean = lean.limit_length(0.75)
+	var w := sin(t * 11.0) * 0.5 + sin(t * 17.3 + 1.0) * 0.3 + sin(t * 5.1) * 0.4
+	tongue.rotation = Vector3(lean.x + 0.05 * sin(t * 7.3), t * 0.6, lean.y + 0.05 * sin(t * 6.1 + 2.0))
+	tongue.rotation_order = EULER_ORDER_XZY
+	tongue.scale = Vector3(1.0 - 0.06 * w, (1.0 + 0.13 * w) * (1.25 if lk.cheer > 0.0 else 1.0) * (1.0 - 0.35 * lk.doze), 1.0 - 0.06 * w)
+	var g := lk.def.glow
+	fire.albedo_color = Color.WHITE * (1.0 + 0.7 * night + 0.06 * w)
+	glass.albedo_color = Color(g.lerp(Color.WHITE, 0.15), 0.2)
+	glass.emission_energy_multiplier = lk.def.glow_power * (0.12 + 0.75 * night) * (1.0 + 0.08 * w)
+	halo.albedo_color = Color(g.r, g.g, g.b, 1.0) * (0.1 + 0.36 * night) * (1.0 + 0.08 * w)
 
 # ───── ДВИЖЕНИЕ ─────
 
@@ -253,6 +370,9 @@ func swing(lk: CreatureLook, delta: float, tilt: float, v: float) -> void:
 		left -= dt
 		sv += ((to - sw) * k - sv * (1.5 if free else 7.0) + Vector2(push * 0.5 + sin(lk._t * 1.3) * 1.1, cos(lk._t * 0.9) * 1.3) * amp) * dt
 		sw += sv * dt
+	if free and sw.x < -0.33:      # стукнулся о посох и отскочил
+		sw.x = -0.33
+		sv.x = absf(sv.x) * 0.45
 	if sw.length() > 1.0:
 		sw = sw.limit_length(1.0)
 		sv *= 0.5

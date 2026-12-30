@@ -49,7 +49,6 @@ var gaze := INF             # засмотрелось: куда, рад от т
 var top := 0.6              # высота, м
 var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
 var lamp: OmniLight3D       # его собственный свет (CreatureDef.light)
-var _glass: StandardMaterial3D      # стекло фонаря: ночью горит ярче
 var _post_l: OmniLight3D            # огонь в его голове
 var post: LampLook           # фонарь на палке: его прыжок и качание (lamp_look.gd)
 var lamp_k := 1.0           # насколько он сейчас нужен: ночью 1, днём меньше (12n_creatures.gd)
@@ -70,7 +69,7 @@ static func forget() -> void:
 	_shut.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
-	if not is_flame(d.form):      # у пламени чёрной обводки нет
+	if not is_flame(d.form) and not LampLook.has(d.form):      # у пламени и тонкой ковки чёрной обводки нет
 		add_to_group(CharInk.BEASTS)
 	def = d
 	rare = rare_one
@@ -107,13 +106,13 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 			var g := MeshInstance3D.new()
 			g.mesh = kit[p][2]
 			g.material_override = _glow_mat(d)
-			if post != null:
-				_glass = g.material_override
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.visibility_range_end = 160.0
 			mi.add_child(g)
 			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * _size())
 	_arcs = []
+	if post != null:
+		post.fit(self)
 	if is_flame(d.form):
 		var m := _flame_mat(d)
 		for p: String in parts:
@@ -141,7 +140,7 @@ func hold_light(l: OmniLight3D, y := -1.0) -> void:
 		add_child(l)
 		return
 	var h: MeshInstance3D = parts["head"]
-	l.position = h.mesh.get_aabb().get_center()
+	l.position = post.tongue.position + Vector3(0, 0.1, 0)
 	h.add_child(l)
 	_post_l = l
 
@@ -297,15 +296,14 @@ func _step_post(delta: float, v: float) -> void:
 	_inner.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s)) * _size()
 	_post_pose()
 	_flames()
-	if _glass != null and _post_l != null:
-		_glass.emission_energy_multiplier = def.glow_power * (1.0 + 1.6 * clampf(_post_l.light_energy / 5.0, 0.0, 1.3))
+	post.burn(self, delta, _inner.rotation.x, clampf(_post_l.light_energy / 5.0, 0.0, 1.2) if _post_l != null else 0.0)
 
 func _post_pose() -> void:
 	var h: Node3D = parts["head"]
 	var k := lerpf(1.0, LampLook.folded(def.form), post.fold)
 	h.position.y = float(post_y()) * k
 	(parts["body"] as Node3D).scale.y = k
-	_turn("head", Vector3(post.sw.x - 0.35 * doze, _head * (0.5 if def.form == LampLook.HOOK else 1.0), post.sw.y))
+	_turn("head", Vector3(post.sw.x - 0.35 * doze, _head * 0.5, post.sw.y))
 
 func post_y() -> float:
 	if not has_meta("post_y"):
@@ -497,6 +495,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 			post.hop = false
 			post.ran = 0.0
 			post.swing(self, delta, _inner.rotation.x, 0.0)
+			post.burn(self, delta, _inner.rotation.x, clampf(_post_l.light_energy / 5.0, 0.0, 1.2) if _post_l != null else 0.0)
 			_post_pose()
 	_flames()
 
@@ -1134,7 +1133,7 @@ static func simple(form: int) -> Dictionary:
 				_b(l, -5.4, 4.2, z, 3.2, 1.8, 3.4, 3)      # облачко у щиколотки
 				_b(l, -5.4, 1.2, z - 0.5, 2.6, 1.6, 3.0, 6)
 			jt = {"head": Vector3i(0, 18, -7), "tail": Vector3i(0, 16, 16), "leg_l": Vector3i(-5, 11, 3)}
-		LampLook.STREET, LampLook.HOOK, LampLook.GLOBE:   # фонарь на палке
+		LampLook.STREET, LampLook.HOOK:   # фонарь на палке
 			jt = {"head": LampLook.shape(form, b, h)}
 		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
 			_b(b, 0, 9, 2, 8, 8, 8, 1)
@@ -1171,7 +1170,7 @@ static func simple(form: int) -> Dictionary:
 		if (pc[p] as Dictionary).is_empty():
 			pc.erase(p)
 	jt["body"] = Vector3i.ZERO
-	return {"pieces": pc, "joints": jt, "palette": pal, "s": VOXEL}
+	return {"pieces": pc, "joints": jt, "palette": pal, "s": LampLook.FINE if LampLook.has(form) else VOXEL}
 
 ## записать простую фигурку файлом MagicaVoxel: заготовка, поверх которой рисуется своя
 static func template(path: String, form: int) -> int:
