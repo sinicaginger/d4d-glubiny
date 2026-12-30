@@ -43,6 +43,7 @@ var _streak_lost := 0.0
 var _streak_cv: Control
 var _glow_m: StandardMaterial3D
 var _fight_d: FightDef
+var _fight_off: FightDef
 var _fight_md := ""
 var _fight_t := 0.0
 var _sty_by := {}           # название оружия → тип
@@ -50,7 +51,13 @@ var _sty_by := {}           # название оружия → тип
 func _fd() -> FightDef:
 	if _fight_d == null:
 		_fight_d = load(FIGHT_FILE) as FightDef if ResourceLoader.exists(FIGHT_FILE) else FightDef.new()
-	return _fight_d
+	if _fight_d.on:
+		return _fight_d
+	if _fight_off == null:   # общая галочка снята: прежний бой
+		_fight_off = FightDef.new()
+		for k: String in ["charge_on", "light_on", "moves_on", "styles_on", "streak_on"]:
+			_fight_off.set(k, false)
+	return _fight_off
 
 # fight.tres поменяли в редакторе при запущенной игре (из P он меняется сразу)
 func _fight_hot(delta: float) -> void:
@@ -101,6 +108,15 @@ func _chg_what() -> String:
 	var t := String(it.get("type", "melee"))
 	return t if t == "melee" or (t == "bow" and _phys().enabled) else ""
 
+# перед героем дерево или жила, а врагов рядом нет
+func _chg_work(w: Dictionary) -> bool:   # кнопку держат, чтобы работать подряд, — заряд не мешает
+	if not w.has("reach") or not surface or not world_on or not lock_e.is_empty() or _foe_near(8.0):
+		return false
+	var reach := float(w["reach"])
+	if not (call("_mng_aim", reach * CFG.hero_reach + float(call("_mng").reach)) as Dictionary).is_empty():
+		return true
+	return bool(call("_axe_on")) and float(call("_axe_power", w)) > 0.0 and (call("_axe_find", reach * CFG.hero_reach + float(call("_axed").reach)) as Vector2i).x >= 0
+
 # ───── ПОЛОСКА И ВЫНОСЛИВОСТЬ (зовёт dungeon.gd) ─────
 
 # сама синяя полоска растёт, только когда она нужна посоху или умениям; иначе её наполняют попадания
@@ -145,7 +161,7 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 	if _streak_t <= 0.0:
 		streak = 0
 	if lmb and not _chg_was:
-		_chg_latch = what == "melee" and part >= fd.charge_from and _throw_t < 0.0
+		_chg_latch = what == "melee" and part >= fd.charge_from and _throw_t < 0.0 and not _chg_work(super._weapon())
 		_chg_lock = _chg_latch and Engine.get_physics_frames() - _chg_at <= 1   # удар уже начался по самому нажатию
 	_chg_was = lmb
 	if not lmb and not chg_on:

@@ -80,7 +80,8 @@ const SWITCHES := [
 	["Выживание"],
 	["Биты и трубы рядом с мечами: 0 — только сделать, 1 — наравне", "res://config/craft.tres", "junk_weapons"],
 	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Окошко с крутящейся моделью при наведении на вещь", "res://config/icons.tres", "card_on"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
-	["Бой"], ["Заряженный удар: попадания наполняют синюю полоску, держи левую кнопку и отпусти", "res://config/fight.tres", "charge_on"], ["Удары почти не тратят выносливость", "res://config/fight.tres", "light_on"], ["Каждое оружие дерётся по-своему", "res://config/fight.tres", "styles_on"], ["Счётчик попаданий: без промахов бьёшь больнее", "res://config/fight.tres", "streak_on"],
+	["Бой"], ["Новый бой: снять — всё точно как раньше, все пять новинок разом", "res://config/fight.tres", "on"],
+	["Заряженный удар: попадания наполняют синюю полоску, держи левую кнопку и отпусти", "res://config/fight.tres", "charge_on"], ["Удары почти не тратят выносливость", "res://config/fight.tres", "light_on"], ["Каждое оружие дерётся по-своему", "res://config/fight.tres", "styles_on"], ["Счётчик попаданий: без промахов бьёшь больнее", "res://config/fight.tres", "streak_on"],
 	["Герой"], ["Фигура героя и всех людей", LOOK, "figure"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"],
@@ -1152,6 +1153,7 @@ func _story_note(path: String) -> String:
 
 # чего ждут числа страницы: [папка, файл или «Мир: раздел», файл галочки, поле]. Галочка снята — страница об этом говорит
 const NEEDS := [
+	["res://config/moves/", "res://config/fight.tres", "on"], ["res://config/weapon_styles/", "res://config/fight.tres", "on"], ["res://config/moves/", "res://config/fight.tres", "moves_on"], ["res://config/weapon_styles/", "res://config/fight.tres", "styles_on"], ["res://config/fight.tres|charge_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|light_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|moves_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|styles_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|streak_on", "res://config/fight.tres", "on"],
 	["res://config/lairs/", "res://config/realms.tres", "lairs"],
 	["res://config/glades/", "res://config/glades.tres", "enabled"], ["res://config/castles/", "res://config/castles.tres", "enabled"], ["res://config/keep.tres", "res://config/castles.tres", "enabled"],
 	["res://config/wonders/", "res://config/wonders.tres", "enabled"], ["res://config/creatures/", "res://config/creatures.tres", "enabled"], ["res://config/finds/", W, "on_finds"],

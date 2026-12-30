@@ -12,5 +12,6 @@ damage = 9.0
 cooldown = 0.85
 reach = 2.4
 dig = 2.7
+style = 4
 mine = 2
 metal = Color(0.95, 0.52, 0.28, 1)
