@@ -11,4 +11,5 @@ icon_name = "horn"
 tint = Color(0.6, 0.42, 0.25, 1)
 value = 3
 drop_from = Array[String](["stump"])
-drop_chance = 0.7
+drop_chance = 0.9
+drop_count = Vector2i(1, 2)

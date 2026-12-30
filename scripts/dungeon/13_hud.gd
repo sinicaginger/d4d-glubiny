@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12x_home.gd"
+extends "res://scripts/dungeon/12y_axe.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 

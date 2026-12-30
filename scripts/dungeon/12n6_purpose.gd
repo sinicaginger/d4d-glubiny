@@ -262,9 +262,9 @@ func _mat_drop(kind: String, pos: Vector3) -> void:
 			continue
 		var short := _mat_short(md.id)
 		if short > 0:
-			_drop_item(pos, _mat_item(md.id, ceili(float(short) / float(_purpose().drop_kills))))
+			_drop_item(pos, _mat_item(md.id, maxi(_mat_drop_n(md), ceili(float(short) / float(_purpose().drop_kills)))))
 		elif randf() < md.drop_chance:
-			_drop_item(pos, _mat_item(md.id))
+			_drop_item(pos, _mat_item(md.id, _mat_drop_n(md)))
 
 func _new_quest(only: Array = []) -> Dictionary:
 	var q := super(only)
