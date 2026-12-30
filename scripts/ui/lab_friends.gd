@@ -90,6 +90,15 @@ static func fill(w: Control, rows: Control) -> void:
 		n.text = "Идут с тобой: %d из %d" % [ids.size(), g.FR_TRIAL_MAX] if g.cr_trial != null else "Идут твои друзья: %d" % ids.size()
 		mine.disabled = g.cr_trial == null
 	tell.call()
+	var big: CheckBox = ui._check("Показать взрослыми", g.cr_trial_grown, func(v: bool) -> void:
+		g.cr_trial_grown = v
+		var ids: Array = g._fr_ids().duplicate()
+		g._fr_trial(ids)
+		for id: String in ids:
+			g._fr_again(id)
+		w.fill.call_deferred())
+	big.tooltip_text = "Какими они станут, когда вырастут. Только для пробы"
+	rows.add_child(big)
 	for part: Array in [["Существа", _creatures()], ["Враги, которых можно приручить", _beasts()]]:
 		rows.add_child(ui._label(part[0], 17))
 		for id: String in part[1]:
