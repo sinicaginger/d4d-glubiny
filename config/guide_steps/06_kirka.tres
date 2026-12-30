@@ -6,7 +6,7 @@
 script = ExtResource("1")
 recipe = "28a_kirka"
 also = Array[String](["28b_kirka_mednaya", "28c_kirka_zheleznaya"])
-text = "Киркой открываются жилы руды и заваленные пещерки."
-note = "На неё нужно.\n{need}"
+text = "Киркой открываются жилы и заваленные пещерки."
+note = "Поленья падают с пеньков, горячий уголь с угольков.\n{need}"
 ready_text = "На кирку всё собрано."
 ready_note = "Мастерят в меню на Tab, вкладка «Крафт»"

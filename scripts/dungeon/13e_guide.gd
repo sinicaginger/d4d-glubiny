@@ -208,7 +208,7 @@ func _guide_tick(delta: float) -> void:
 	var d := _guided()
 	if scr == "lab":
 		_gd_read = false   # в пульте могли поправить строки
-	if not world_on or scr != "play" and scr != "inv" or big_map or player == null or Game.menu_bg or try_biome != null:
+	if not world_on or scr != "play" or big_map or player == null or Game.menu_bg or try_biome != null:
 		hud_ui.set_guide(d, "", "", "", 0.0, 0.0)
 		return
 	if scr == "play":

@@ -569,6 +569,9 @@ func set_guide(d: GuideDef, text: String, note: String, tip: String, tip_a: floa
 			l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))   # читается и на листве, и на облаках
 			l.add_theme_constant_override("outline_size", 5)
 			_gbox.add_child(l)
+		var gap := StyleBoxEmpty.new()   # подсказка к случаю чуть отступает от строки о делах
+		gap.content_margin_top = 12.0
+		_gbox.get_child(2).add_theme_stylebox_override("normal", gap)
 		add_child(_gbox)
 	_gbox.visible = text != "" or tip != ""
 	if not _gbox.visible:

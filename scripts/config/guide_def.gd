@@ -16,7 +16,7 @@ extends Resource
 
 @export_group("Вид")
 @export_range(10, 32) var size := 18                      ## размер букв, пикс.
-@export_range(160.0, 600.0, 10.0) var width := 340.0      ## ширина строки, пикс.
+@export_range(160.0, 600.0, 10.0) var width := 390.0      ## ширина строки, пикс.
 @export var color := Color(1.0, 0.97, 0.9, 1.0)           ## чем заняться
 @export var note_color := Color(0.93, 0.91, 0.86, 0.95)    ## вторая строка: из чего и где
 @export var tip_color := Color(1.0, 0.88, 0.58, 1.0)      ## всплывающая подсказка
