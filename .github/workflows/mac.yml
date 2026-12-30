@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        args: ["size=512 seed=10 times=3 hurry=1 edit=1 half=1", "size=1024 seed=77 times=2 hurry=1 edit=1 steady=1 half=1"]
+        args: ["size=1024 seed=10 half=1 nofix=1", "size=512 seed=5 flat=1 half=1 nofix=1", "size=1024 seed=77 flat=1 half=1 ro=1 nofix=1", "size=512 seed=10 times=2 edit=1 hurry=1 half=1"]
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4

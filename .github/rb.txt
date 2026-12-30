@@ -24,7 +24,8 @@ func run() -> void:
 	G.hero_put("h1", {"name":"T","cls":"warrior","level":7})
 	load("res://config/angel.tres").dream = false
 	var WM = load("res://scripts/ui/world_maker.gd")
-	var old = {"size": int(A.get("size", "1024")), "hills_on": false, "big_hills_on": false, "peaks_on": false, "height_freq": 0.03, "biome_hills": 1.0, "glade_soft": 0.28, "hill_soft": 0.0, "road_bank": 0.0}
+	var old = {"size": int(A.get("size", "1024")), "biome_hills": 0.5, "land_height": 8.0, "cliff_amount": 0.31, "cliff_height": 3.0, "mountain_amount": 0.22, "mountain_height": 24.0, "open_land": 0.2, "basins": false, "glade_roll": 2.2, "peaks_on": true, "peaks": 4, "peak_height": 85.0, "big_hills": 22.0, "big_hills_size": 260.0, "water_level": -1.25}
+	if A.has("flat"): old.merge({"hills_on": false, "big_hills_on": false, "peaks_on": false, "height_freq": 0.03, "glade_soft": 0.28, "hill_soft": 0.0, "road_bank": 0.0}, true)
 	G.enter_world(G.new_world("my", WM.opts_of(WM.defaults().merged(old, true), int(A.get("seed", "10")))), "h1")
 	var d = await ready_(); await wait(60)
 	RenderingServer.render_loop_enabled = true
@@ -51,6 +52,8 @@ func run() -> void:
 			if not A.has("hurry"):
 				while M._wait >= 0.0 or M._thread != null: await process_frame
 		L._remake(); await wait(20); d = await ready_()
+		if A.has("ro"): d._ro_set(true); await wait(30)
+		print("OK water ", d.swimming, " ", d._in_water(d._cell_of(d.player.global_position)))
 		print("OK rebuilt ", rep); state(d, "r%d" % rep)
 		await wait(100); await snap("r%d" % rep)
 		print("OK queue ", d._surf_queue.size(), " ", d._surf_jobs.size(), " ", d._big_queue.size(), " ", d._big_jobs.size(), " busy ", d._surf_busy())
