@@ -131,7 +131,7 @@ func _sfx_start() -> void:
 	var col := _sfx_col(w)
 	_sfx_at = player.global_position
 	if kind == "stab":
-		_sfx_cut = _sfx.stab(at + fwd * 0.3 + right * 0.15, fwd, reach * 1.05, (0.75 if last else 0.5) * (d.slash_thick / 0.55), col[0], col[1])
+		_sfx_cut = _sfx.stab(at + fwd * 0.3 + right * 0.15, fwd, reach * 1.05, (1.15 if last else 0.85) * (d.slash_thick / 0.55), col[0], col[1])
 		return
 	var rig := _sfx_rig()
 	var sd := rig.strike.side if rig != null and rig.strike != null and rig.strike.active() else _sfx_side
@@ -271,6 +271,10 @@ func _blast(pos: Vector3, dmg: float, rad: float, col: Color) -> void:
 func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 	if not _sfxd().boom or not _sfx_on():
 		return
-	_sfx_dust(at, 7, r * 2.4, r * 0.42, col.lerp(Color(0.96, 0.92, 0.86), 0.7))
-	_sfx.star(at, r, 0.32, col, StrikeFx.dark(col), 0.8, 13.0)
-	_sfx.wave(_ground(at), r * 1.1, 0.3 + r * 0.22, 0.45, col.lerp(Color.WHITE, 0.35), StrikeFx.dark(col))
+	# дым серым кругом снизу, огненные клубы поднимаются из середины
+	_sfx_dust(at, 6, r * 2.2, r * 0.5, col.lerp(Color(0.96, 0.92, 0.86), 0.75))
+	for i in 5:
+		var v := Vector3(randf_range(-0.6, 0.6), randf_range(0.9, 1.7), randf_range(-0.6, 0.6)) * r
+		_sfx.puff(at + v * 0.12, v, r * randf_range(0.5, 0.75), randf_range(0.45, 0.65), col.lightened(0.25), StrikeFx.dark(col).lerp(col, 0.45))
+	_sfx.star(at + Vector3(0, r * 0.2, 0), r * 1.2, 0.34, col, StrikeFx.dark(col), 1.2, 13.0)
+	_sfx.wave(_ground(at), r * 1.1, 0.4 + r * 0.3, 0.45, col.lerp(Color.WHITE, 0.35), StrikeFx.dark(col))
