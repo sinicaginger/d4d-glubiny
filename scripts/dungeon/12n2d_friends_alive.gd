@@ -51,6 +51,8 @@ func _fa_cold(f: Dictionary) -> bool:
 		return false       # тому, кто сам греет, мороз нипочём
 	if _fc_on() and bool(_fc["fire"]) and f.has("fc") and float(f["fc"]["k"]) > 0.5:
 		return false       # отогрелся у огня
+	if not _fr_stove().is_empty():
+		return false       # все греются у того, кто греет
 	return _clim < -0.2 or _is_night() and _wdef().needs_enabled and need_warm < 45.0
 
 # ───── НА ЧТО СМОТРЯТ ─────

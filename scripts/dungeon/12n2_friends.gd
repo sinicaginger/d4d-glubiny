@@ -102,6 +102,36 @@ func _fr_help(kind: int) -> float:
 			s += d.help_power * _cr_k(f["id"])
 	return s
 
+# ───── ДРУГ, КОТОРЫЙ ГРЕЕТ ─────
+
+# кто рядом греет лучше всех. Пусто — никто
+func _fr_stove() -> Dictionary:
+	var best := {}
+	if _crd().help and _crd().enabled:
+		for f: Dictionary in _fr:
+			if (f["def"] as CreatureDef).help == 7 and (best.is_empty() or _fr_heat(f) > _fr_heat(best)):
+				best = f
+	return best
+
+func _fr_heat(f: Dictionary) -> float:
+	return (f["def"] as CreatureDef).help_power * _cr_k(f["id"])
+
+# вошёл в мороз не один
+func _climate_enter(b: SurfaceBiomeDef) -> String:
+	var f := _fr_stove()
+	if b.climate < 0.0 and not f.is_empty() and _fr_help(7) * 4.0 >= _wdef().frost_rate:
+		return "Мороз, но с тобой %s. Рядом тепло." % _cr_name(f["id"])
+	return super(b)
+
+func _climate_items(items: Array) -> void:
+	super(items)
+	var f := _fr_stove()
+	if _clim < -0.01 and need_warm < 97.0 and not f.is_empty():
+		for i in range(items.size() - 1, -1, -1):
+			if String(items[i]["text"]) in ["Холодно", "Прохладно", "Мороз", "Греешься"]:
+				items.remove_at(i)
+		items.append({"text": "%s греет" % _cr_name(f["id"]), "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+
 # ───── СОХРАНЕНИЕ ─────
 
 func _prog_save(h: Dictionary) -> void:
@@ -368,6 +398,7 @@ func _fr_always(f: Dictionary, delta: float) -> void:
 	if float(f["cry"]) < 0.0:
 		f["cry"] = randf_range(18.0, 40.0)
 		_cr_cry(d, lk.global_position, -12.0)
+	_cr_glow(lk, d, delta)
 	if f["light"] != null:
 		var l: OmniLight3D = f["light"]
 		l.light_energy = (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0

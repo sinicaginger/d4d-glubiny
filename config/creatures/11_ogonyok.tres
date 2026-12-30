@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="2"]
+[ext_resource type="Resource" path="res://config/surface_biomes/snow.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+biomes = Array[ExtResource("2")]([ExtResource("3")])
+id = "ogonyok"
+title = "Огонёк"
+about = "Живёт в снегах и сам бежит к тем, кто замёрз. Пока он рядом, мороз не страшен ни тебе, ни остальным друзьям."
+often = 3.0
+seldom = 0.3
+group = Vector2i(1, 1)
+place = 0
+time = 0
+temper = 1
+shy = 7.0
+nerve = 3.0
+walk = 1.2
+run = 8.0
+likes = Array[String](["coal", "wood"])
+no_food = true
+hits = 2
+ring_time = 1.4
+ring_band = 0.18
+help = 7
+help_power = 0.7
+light = 1.0
+fight = 0.3
+fight_every = 2.4
+element = 1
+form = 11
+size = 0.8
+coat = Color(1, 0.42, 0.07, 1)
+stripe = Color(1, 0.64, 0.14, 1)
+belly = Color(1, 0.86, 0.42, 1)
+accent = Color(0.95, 0.2, 0.06, 1)
+nose = Color(0.42, 0.1, 0.06, 1)
+paws = Color(0.16, 0.13, 0.14, 1)
+glow = Color(1, 0.6, 0.22, 1)
+glow_power = 1.4
+rare_coat = Color(0.2, 0.5, 1, 1)
+rare_stripe = Color(0.35, 0.75, 1, 1)
+rare_accent = Color(0.45, 0.25, 0.95, 1)

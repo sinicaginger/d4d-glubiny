@@ -45,6 +45,14 @@ save("cr_mertsun", join(note(1250, 1260, .16, .012, 14, (1, 0, .3)), note(1680, 
 save("cr_gromushek", join(note(520, 300, .12, .12, 42, (1, .6, .4), .4), .03, note(900, 1500, .08, .05, 50, (1, .5, .4), .3), note(1500, 480, .2, .1, 45, (1, .5, .4), .3)))
 save("cr_peschen", join(note(700, 640, .05, breath=.7), .04, note(720, 660, .05, breath=.7), .04, note(690, 980, .16, .03, 18, breath=.4)))
 save("cr_snezhen", join(note(300, 390, .22, .02, 6, (1, .4, .15), .12), .03, note(390, 280, .36, .03, 6, (1, .4, .15), .12)))
+def crackle(sec, seed):   # треск: редкие короткие щелчки
+    r = np.random.default_rng(seed)
+    x = np.zeros(int(SR * sec))
+    for a in r.integers(0, len(x) - 400, int(sec * 45)):
+        x[a:a + 300] += r.normal(size=300) * np.exp(-np.linspace(0, 7, 300)) * r.uniform(.2, .7)
+    return x
+fire = join(note(540, 830, .13, .02, 11, (1, .3, .1), .15), .05, note(720, 690, .1, .02, 11, (1, .3, .1), .15), .03, note(760, 1120, .2, .03, 12, (1, .3, .1), .12))
+save("cr_ogonyok", fire + crackle(len(fire) / SR + .001, 5)[:len(fire)])
 def baa(a, f):   # «бе-е»: голос дрожит
     x = note(f, f * .9, a, .07, 7.5, (1, .75, .5, .35, .2), .12)
     return x * (0.65 + 0.35 * np.sign(np.sin(np.linspace(0, a * 15 * np.pi, len(x)))) * np.linspace(0, 1, len(x)))

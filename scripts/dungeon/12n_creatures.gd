@@ -153,6 +153,8 @@ func _cr_settle(land: Vector2i, w: String) -> void:
 			var c := land * CR_LAND + Vector2i(rng.randi_range(0, CR_LAND - 1), rng.randi_range(0, CR_LAND - 1))
 			if not _cr_cell_ok(c) or not _cr_place_ok(who, c):
 				continue
+			if who.seldom < 1.0 and rng.randf() >= who.seldom:
+				return
 			for i in rng.randi_range(mini(who.group.x, who.group.y), maxi(who.group.x, who.group.y)):
 				var p := _cc(c) + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)) * (0.0 if i == 0 else 1.0)
 				if _cr_cell_ok(_cell_of(p)):
@@ -370,7 +372,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 	# насторожённость: быстрее и ближе идёшь, скорее заметит. Крадёшься или стоишь — не боится; пока ест — боится меньше
 	if act != 3 and act != 7 and act != 8:
 		var noise := clampf(speed / maxf(0.5, MOVE_SPEED), 0.0, 2.5)
-		if sneaking or speed < 0.4:
+		if sneaking or speed < 0.4 or _cr_pity(k):
 			noise = 0.0
 		var up := 0.0
 		if dist < k.shy and not _cr_blind():
@@ -388,6 +390,9 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 			else:
 				_cr_flee(c, to)
 			act = int(c["do"])
+	if k.help == 7 and dist < 5.0:      # у того, кто греет, согреешься и до знакомства
+		need_warm = minf(100.0, need_warm + 4.0 * k.help_power * delta)
+	_cr_glow(lk, k, delta)
 	_cr_mark(c, dist)
 	lk.scared = 1.0 if (float(c["alert"]) > 0.35 and act < 3) or act == 7 and float(c["t"]) > 0.0 else 0.0
 	lk.eat = 1.0 if act == 5 or act == 0 and float(c["alert"]) < 0.2 and k.hover <= 0.0 else 0.0
@@ -432,10 +437,11 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 				lk.cheer = 0.8
 			return
 		6:
-			if speed > 0.4 and not sneaking or dist > 16.0:
+			var pity := _cr_pity(k)
+			if speed > 0.4 and not sneaking and not pity or dist > (34.0 if pity else 16.0):
 				c["do"] = 2
 				c["t"] = 1.0
-			elif _cr_go(c, pp, k.walk * 1.2, delta, 1.9):
+			elif _cr_go(c, pp, k.run if pity else k.walk * 1.2, delta, 1.9):
 				c["do"] = 2
 				c["t"] = 6.0
 				lk.cheer = 0.9
@@ -462,7 +468,7 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 			c["goal"] = b["pos"]
 			c["t"] = 12.0
 			return
-	if k.temper == 1 and _cr_still > 1.5 and dist < 14.0 and dist > 3.0 and not driving:
+	if k.temper == 1 and (_cr_still > 1.5 and dist < 14.0 or _cr_pity(k) and dist < 30.0) and dist > 3.0 and not driving:
 		c["do"] = 6
 		return
 	if float(c["t"]) < 0.0:
@@ -477,6 +483,18 @@ func _cr_live(c: Dictionary, pp: Vector3, speed: float, delta: float) -> void:
 			if _find_free(_cell_of(q)):
 				c["goal"] = q
 				c["t"] = p.distance_to(q) / maxf(0.2, k.walk) + 2.0
+
+# тот, кто греет, спешит к замёрзшему сам и не боится его шагов
+func _cr_pity(k: CreatureDef) -> bool:
+	return k.help == 7 and k.temper == 1 and _clim < -0.01 and need_warm < 60.0 and not driving and not riding
+
+# собственный свет и искры. Днём светит слабее; на морозе разгорается
+func _cr_glow(lk: CreatureLook, k: CreatureDef, delta: float) -> void:
+	if k.light > 0.0:
+		lk.lamp_k = move_toward(lk.lamp_k, (1.0 if not surface or _is_night() else 0.35) * (1.25 if _clim < -0.01 else 1.0), delta * 0.5)
+	if k.form == CreatureLook.FLAME and randf() < delta * (2.2 - 1.8 * lk.doze):
+		var a := randf() * TAU
+		_burst(lk.global_position + Vector3(cos(a) * 0.2, lk.top * randf_range(0.5, 0.95), sin(a) * 0.2), k.glow.lerp(k.belly, randf()), 1, 0.8)
 
 func _cr_blind() -> bool:
 	return CFG.test_on and CFG.god_unseen
@@ -612,6 +630,11 @@ func _cr_food(k: CreatureDef) -> String:
 			return md.id
 	return ""
 
+# что отдать при знакомстве: кому угощение не обязательно, у того не тратим что попало, только любимое
+func _cr_gift(k: CreatureDef) -> String:
+	var food := _cr_food(k)
+	return "" if k.no_food and not _cr_loves(k, food) else food
+
 func _cr_likes(k: CreatureDef) -> String:
 	var out: Array[String] = []
 	for id: String in k.likes:
@@ -692,7 +715,9 @@ func _interact_text(it: Dictionary) -> String:
 	var k: CreatureDef = (it["c"] as Dictionary)["def"]
 	if not cr_meet.is_empty():
 		return ""      # подсказка — под самим кольцом (_cr_ring_draw)
-	var food := _cr_food(k)
+	var food := _cr_gift(k)
+	if food == "" and k.no_food:
+		return "[E] Протянуть руки: %s" % k.title
 	if food == "":
 		return "%s. %s" % [k.title, _crd().no_food_text % _cr_likes(k)]
 	return "[E] Угостить: %s (%s%s)" % [k.title, _mat_title(food).to_lower(), ", любимое" if _cr_loves(k, food) else ""]
@@ -709,13 +734,14 @@ func _interact() -> void:
 	if not _cr_alive(c):
 		return
 	var k: CreatureDef = c["def"]
-	var food := _cr_food(k)
-	if food == "":
+	var food := _cr_gift(k)
+	if food == "" and not k.no_food:
 		_say(_crd().no_food_text % _cr_likes(k), 2.0)
 		return
-	_mat_take(food, 1)
-	_recalc()
-	_popup((c["node"] as Node3D).position + Vector3(0, 1.0, 0), "− %s" % _mat_title(food), Color(0.85, 1.0, 0.8))
+	if food != "":
+		_mat_take(food, 1)
+		_recalc()
+		_popup((c["node"] as Node3D).position + Vector3(0, 1.0, 0), "− %s" % _mat_title(food), Color(0.85, 1.0, 0.8))
 	var band := k.ring_band * (_crd().favourite if _cr_loves(k, food) or bool(c["fav"]) else 1.0) * (_crd().quiet if sneaking or sitting else 1.0)
 	cr_meet = {"c": c, "need": k.hits, "got": 0, "miss": 0, "k": 1.0, "band": band, "loops": 0, "flash": 0.0}
 	c["do"] = 8

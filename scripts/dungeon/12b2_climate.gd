@@ -251,9 +251,14 @@ func _climate_look() -> void:
 	var day := 0.0 if _is_night() else (0.5 if day_time < dc.dawn + 0.04 or day_time > dc.dusk - 0.04 else 1.0)
 	_clim = lerpf(b.climate_night, b.climate, day)
 	if b.id != _clim_b:
-		if _clim_b != "" and b.enter_text != "":
-			_say(b.enter_text, 4.5)
+		var say := _climate_enter(b)
+		if _clim_b != "" and say != "":
+			_say(say, 4.5)
 		_clim_b = b.id
+
+# что сказать на входе в биом → 12n2_friends.gd: с другом, который греет, — другое
+func _climate_enter(b: SurfaceBiomeDef) -> String:
+	return b.enter_text
 
 # герой в тени: под крышей, под кроной или солнце закрыто скалой, домом, стволом
 func _in_shade() -> bool:
