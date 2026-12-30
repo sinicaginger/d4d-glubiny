@@ -488,6 +488,13 @@ func _recipes(mats: Array, wild: bool) -> void:
 	for v: Resource in _load_dir("res://config/vending/"):
 		if String(v.get("food")) != "" and not src.has(String(v.get("food"))):
 			_e("%s: food «%s» — такого файла нет в config/recipes" % [v.resource_path.get_file(), v.get("food")])
+	for r: Resource in _load_dir("res://config/home_parts/"):   # свой дом
+		for i in range(1, 4):
+			var id := String(r.get("need_%d" % i))
+			if id != "" and int(r.get("count_%d" % i)) > 0 and not src.has(id):
+				_e("%s: «%s» нет ни в config/materials, ни в config/litter, ни среди еды" % [r.resource_path.get_file(), id])
+			elif id != "" and int(r.get("count_%d" % i)) > 0 and not src[id]:
+				_w("%s: «%s» негде взять (не растёт и не падает с врагов)" % [r.resource_path.get_file(), id])
 	for r: Resource in _load_dir("res://config/recipes/"):
 		if int(r.get("where")) == 3:
 			continue

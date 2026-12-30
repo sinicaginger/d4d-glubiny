@@ -1958,6 +1958,74 @@ def _():
     return m.put(-2, 0, 15, "#e6fbff").put(1, 0, 13, "#e6fbff")
 
 
+# ───── СВОЙ ДОМ (config/home_parts, scripts/dungeon/12x_home.gd) ─────
+def _hut(roof="#a94f3d"):
+    m = M()
+    m.box(-7, -6, 0, 7, 6, 0, "#8f8d90").box(-6, -5, 1, 6, 5, 8, "#e0c9a3")
+    for x in (-6, 6):
+        for y in (-5, 5):
+            m.box(x, y, 1, x, y, 8, "#6b452b")
+    m.box(-6, -5, 8, 6, 5, 8, "#6b452b")
+    for k in range(7):
+        m.box(-8 + k, -7 + k, 9 + k, 8 - k, 7 - k, 9 + k, roof if k % 2 else "#c0604c")
+    m.box(-1, -6, 1, 1, -5, 5, "#548580").put(1, -6, 3, "#e6b859")
+    for x in (-4, 4):
+        m.box(x - 1, -6, 4, x + 1, -6, 6, "#6b452b").put(x, -6, 5, "#ffe9a8")
+    return m
+@item("do_home", "home_0")
+def _():
+    return _hut()
+@item("home_1")
+def _():
+    m = _hut("#8d8a86")
+    m.box(-1, -9, 11, 1, -9, 17, "#7ddf8a").box(-3, -9, 13, 3, -9, 15, "#7ddf8a")
+    return m
+@item("home_2")
+def _():
+    m = M()
+    m.box(-5, 8, 0, 5, 9, 9, "#6b452b").box(-5, -9, 0, 5, -8, 5, "#6b452b").box(-5, -8, 1, 5, 8, 2, "#99703f")
+    m.box(-4, -8, 3, 4, 8, 4, "#f0e6d1").box(-3, 4, 5, 3, 7, 6, "#fffaf0").box(-5, -8, 3, 5, 2, 5, "#6fa39e").box(-5, 1, 3, 5, 3, 5, "#f5e6c7")
+    return m
+@item("home_3")
+def _():
+    m = M()
+    m.box(-7, -4, 0, 7, 4, 6, "#99703f").box(-7, -4, 7, 7, 4, 7, "#5a3a24").box(-7, -4, 8, 7, 4, 9, "#ab8150").box(-6, -3, 10, 6, 3, 10, "#b78d5b")
+    for x in (-5, 5):
+        m.box(x, -5, 0, x, 4, 10, "#6b452b")
+    return m.box(-1, -5, 5, 1, -5, 8, "G")
+@item("home_4")
+def _():
+    m = M(R="#c94848")
+    m.box(-5, -5, 0, 5, 5, 1, "#6b452b").box(-3, -3, 2, 3, 3, 8, "#99703f").box(-5, -5, 9, 5, 5, 10, "#6b452b").box(-4, -4, 11, 4, 4, 11, "R")
+    return m.lathe([(12, 2, "G-"), (13, 1, "G"), (14, 2, "G"), (15, 3, "G"), (16, 3, "G+"), (17, 3, "G")])
+@item("home_5")
+def _():
+    m = M()
+    for i in range(48):
+        a = i / 48 * math.tau
+        for z in range(0, 4 + i % 2):
+            for r in (7, 8):
+                m.put(math.cos(a) * r, math.sin(a) * r, z, "#a97c4c" if (i // 4 + z) % 2 else "#8a6238")
+    m.lathe([(0, 6, "#b8ae5e"), (1, 6, "#c9bf6e"), (2, 5, "#eda899")])
+    return m
+@item("home_move")
+def _():
+    m = M()
+    for a in range(4):
+        dx, dy = ((1, 0), (0, 1), (-1, 0), (0, -1))[a]
+        for k in range(1, 9):
+            m.box(dx * k - abs(dy), dy * k - abs(dx), 0, dx * k + abs(dy), dy * k + abs(dx), 2, "#f0c27a")
+        for w in range(4):
+            q = 9 + w
+            m.box(dx * q - abs(dy) * (3 - w), dy * q - abs(dx) * (3 - w), 0, dx * q + abs(dy) * (3 - w), dy * q + abs(dx) * (3 - w), 2, "#ffd98f")
+    return m
+@item("home_undo")
+def _():
+    m = M()
+    m.line((-6, 0, 0), (4, 0, 12), "H", .9).box(1, -2, 10, 9, 2, 14, "B")
+    return m.box(0, -1, 11, 0, 1, 13, "B-").box(-8, -3, 0, 8, 3, 0, "C")
+
+
 if __name__ == "__main__":
     force = "--force" in sys.argv
     want = [a for a in sys.argv[1:] if not a.startswith("--")]

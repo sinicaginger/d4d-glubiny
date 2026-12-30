@@ -29,7 +29,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "hchest"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -55,8 +55,10 @@ func _set_scr(s: String) -> void:
 		cargo_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
+	if s != "hchest" and hchest_ui != null:
+		hchest_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "hchest"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -136,6 +138,9 @@ func _input(event: InputEvent) -> void:
 	if _wheel_input(event):
 		get_viewport().set_input_as_handled()   # колесо действий (13d_wheel.gd)
 		return
+	if _dom_input(event):
+		get_viewport().set_input_as_handled()   # ставят дом или мебель (12x_home.gd)
+		return
 	# окна без паузы (inv_live): камера стоит. С галочкой inv_mouse_look мышь крутит её и над окнами, кроме перетаскивания окна
 	if event is InputEventMouseMotion and scr == "inv" and CFG.inv_live and CFG.inv_mouse_look and _win_drag_off.x < 0.0:
 		_mouse_look((event as InputEventMouseMotion).relative)
@@ -146,6 +151,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if scr == "cargo":
+		return
+	if scr == "hchest":   # сундук в своём доме (12x_home.gd)
+		if k == KEY_ESCAPE or k == KEY_E:
+			_dom_chest_close()
+			get_viewport().set_input_as_handled()
 		return
 	if scr == "quests":
 		if k == KEY_ESCAPE or k == KEY_J or k == KEY_E:

@@ -530,6 +530,9 @@ func _craft_note(t: String) -> void:
 	if craft_ui != null:
 		craft_ui.note(t)
 
+func _craft_tab_name(t: int) -> String:   # «Дом» добавляет 12x_home.gd
+	return [_craft().tab_cook, _craft().tab_craft, _craft().tab_smith][t]
+
 func _craft_show(keep: bool) -> void:
 	var d := _craft()
 	var tabs := _craft_tabs()
@@ -545,7 +548,7 @@ func _craft_show(keep: bool) -> void:
 				_craft_rows.append(_recipe_id(r))
 				rows.append(_craft_row(r))
 	craft_ui.look_only(_craft_look(), _craft_view)
-	craft_ui.show_rows(tabs.map(func(t: int) -> String: return [d.tab_cook, d.tab_craft, d.tab_smith][t]), tabs.find(_craft_tab), rows,
+	craft_ui.show_rows(tabs.map(_craft_tab_name), tabs.find(_craft_tab), rows,
 		("Готовят у костра, куют у кузнеца" if _craft().menu_on else "Готовят и мастерят у костра, куют у кузнеца") if _craft_look() else "Золото %d  ·  факелов %d  ·  костров %d" % [int(sv.get("gold", 0)), torches, _mat_count(FIRE_KIT)], keep)
 
 func _need_row(id: String, n: int) -> Dictionary:

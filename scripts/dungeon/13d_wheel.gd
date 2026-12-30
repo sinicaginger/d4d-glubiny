@@ -177,6 +177,8 @@ func _wheel_camp() -> Array[Dictionary]:
 		var near := not tent_at.is_empty() and _tent_pos().distance_to(player.global_position) < 5.0
 		if near or tent_at.is_empty() or _camp().tent_anywhere:
 			out.append(_wheel_do("camp", 3, "Свернуть палатку" if near else "Палатка", "" if near else "Поставить перед собой, на ровном месте", _wheel_pic("do_tent"), _tent_key))
+	if _dom_on() and surface:
+		out.append(_wheel_do("camp", 4, _domd().title, "Построить, пристроить, обставить", _wheel_pic("do_home"), _dom_open))
 	return out
 
 func _wheel_friends() -> Array[Dictionary]:

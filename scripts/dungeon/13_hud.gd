@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12w_realms.gd"
+extends "res://scripts/dungeon/12x_home.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -971,7 +971,7 @@ func _map_look() -> Dictionary:
 const MAP_ICONS := {
 	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
-	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
+	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "home": ["Твой дом", Color(1.0, 0.72, 0.42)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)], "glade": ["Поляна монстров", Color(1.0, 0.5, 0.35)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
@@ -1202,6 +1202,8 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_circle(p, r * 1.4, col)
 			overlay.draw_circle(p, r * 0.6, Color(0.1, 0.0, 0.15))
 			return
+		"home":   # домик
+			poly = PackedVector2Array([p + Vector2(0, -r * 1.3), p + Vector2(r * 1.2, -r * 0.2), p + Vector2(r * 0.8, -r * 0.2), p + Vector2(r * 0.8, r), p + Vector2(-r * 0.8, r), p + Vector2(-r * 0.8, -r * 0.2), p + Vector2(-r * 1.2, -r * 0.2)])
 		"ruin":   # обломок: квадрат с выщербиной
 			poly = PackedVector2Array([p + Vector2(-r, -r * 0.4), p + Vector2(-r * 0.2, -r), p + Vector2(r, -r * 0.6), p + Vector2(r, r), p + Vector2(-r, r)])
 		_:
@@ -1233,6 +1235,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return _dlv_village(int(mk["vi"]))
 		"castle", "keep":
 			return String(call("_castle_name", mk["castle"]))
+		"home":
+			return "Твой дом"
 		"angel":
 			return Angel.def().title
 		"great_tree":
