@@ -2212,12 +2212,12 @@ func _dom_hot(delta: float) -> void:
 	_dom_hot_t = 0.0
 	var md := ""
 	if OS.has_feature("editor"):
-		md = FileAccess.get_md5(HM_FILE)
-		for f: String in Array(ResourceLoader.list_directory(HM_DIR)):
-			md += FileAccess.get_md5(HM_DIR + f)
+		md = FileWatch.md5(HM_FILE)
+		for f: String in Array(FileWatch.files(HM_DIR)):
+			md += FileWatch.md5(HM_DIR + f)
 		if _dom_md != "" and md != _dom_md:
 			Game.reread(HM_FILE)
-			for f: String in Array(ResourceLoader.list_directory(HM_DIR)):
+			for f: String in Array(FileWatch.files(HM_DIR)):
 				Game.reread(HM_DIR + f)
 			_dom_d = null
 			_dom_parts_a = []

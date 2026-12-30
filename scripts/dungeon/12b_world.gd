@@ -3829,7 +3829,7 @@ func _hero_anim_tick(delta: float) -> void:
 	_ase_check -= delta
 	if _ase_check <= 0.0 and CFG.hero_sprites_pixel_art and CFG.hero_sprites_aseprite != "":
 		_ase_check = 1.0
-		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
+		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileWatch.time(CFG.hero_sprites_aseprite) != _ase_mtime:
 			_hero_relook()
 			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
 
@@ -3839,8 +3839,8 @@ var _hh_t := 0.0
 func _hero_hot_cfg() -> void:
 	var lp := "res://config/hero_look.tres"
 	var gp := "res://config/game_config.tres"
-	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
-	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	var ml := FileWatch.time(lp) if FileAccess.file_exists(lp) else 0
+	var mg := FileWatch.time(gp) if FileAccess.file_exists(gp) else 0
 	var mo := HeroParts.stamp(_hero_look())   # свои части: файл .vox пересохранили — сразу в игре
 	if _hh_mt.is_empty():
 		_hh_mt = {"l": ml, "g": mg, "o": mo}

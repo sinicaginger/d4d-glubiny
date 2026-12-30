@@ -1014,9 +1014,9 @@ func _wev_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [WAY_FILE] + Game._list_res(WAY_DIR.trim_suffix("/")):
+	for f: String in [WAY_FILE] + FileWatch.res(WAY_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_modified_time(f)
+			md[f] = FileWatch.time(f)
 	if not _wev_md.is_empty() and md != _wev_md:
 		for f: String in md:
 			if md[f] != _wev_md.get(f, 0):

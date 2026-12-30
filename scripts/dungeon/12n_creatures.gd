@@ -908,12 +908,12 @@ func _cr_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [CR_FILE] + Game._list_res(CR_DIR.trim_suffix("/")):
+	for f: String in [CR_FILE] + FileWatch.res(CR_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_md5(f)
+			md[f] = FileWatch.md5(f)
 			var v := (load(f) as CreatureDef).own_vox if load(f) is CreatureDef else ""
 			if v != "" and FileAccess.file_exists(v):
-				md[v] = FileAccess.get_modified_time(v)
+				md[v] = FileWatch.time(v)
 	if not _cr_md.is_empty() and md != _cr_md:
 		for f: String in md:
 			if f.ends_with(".tres") and md[f] != _cr_md.get(f, ""):

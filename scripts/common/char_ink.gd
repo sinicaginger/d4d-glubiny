@@ -20,7 +20,7 @@ var _mat: ShaderMaterial
 
 ## запомнить, из чего собрана сетка: спрашивать её потом у видеокарты — рывок кадра
 static func keep(m: ArrayMesh, arr: Array) -> void:
-	m.set_meta("ink_from", [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX]])
+	m.set_meta("ink_from", [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], arr[Mesh.ARRAY_COLOR]])
 	m.remove_meta("ink")
 	m.remove_meta("ink_wait")
 

@@ -317,7 +317,7 @@ func _lab_put(vals: Array) -> void:
 			if float(now.get("arm", 0.0)) != float(was.get("arm", 0.0)):
 				e["arm"] = float(now.get("arm", 0.0))
 	if not kinds.is_empty():
-		_mob3d_cache.clear()   # форма и цвета модели — у новых врагов сразу
+		_mob3d_forget()   # форма и цвета модели — у новых врагов сразу
 	# то, что игра держит в своих переменных
 	MOVE_SPEED = CFG.move_speed
 	SPRINT_MULT = CFG.sprint_mult
@@ -410,17 +410,18 @@ func _lab_patch(path: String, props: Array) -> bool:
 		return false
 	f.store_string(text.substr(0, at) + "\n".join(lines))
 	f.close()
+	FileWatch.forget()
 	return true
 
 # ───── правка в инспекторе (config/game_config, enemies, weapons) — сразу в игру ─────
 
 func _lab_watch() -> void:
 	for path: String in lab_mt:
-		var mt := FileAccess.get_modified_time(path)
+		var mt := FileWatch.time(path)
 		var fresh := Time.get_unix_time_from_system() - mt < 3.0
-		if mt != int(lab_mt[path]) or (fresh and FileAccess.get_md5(path) != _lab_md.get(path, "")):
+		if mt != int(lab_mt[path]) or (fresh and FileWatch.md5(path) != _lab_md.get(path, "")):
 			lab_mt[path] = mt
-			_lab_md[path] = FileAccess.get_md5(path)
+			_lab_md[path] = FileWatch.md5(path)
 			_lab_wait[path] = 2   # чуть позже: сначала свои поля заберёт «внешность героя» (12b_world.gd)
 	for path: String in _lab_wait.keys():
 		_lab_wait[path] = int(_lab_wait[path]) - 1
@@ -815,7 +816,7 @@ func _try_end() -> void:
 		set(k, _try_was[k])
 	sv["gold"] = _try_was["gold"]
 	_recalc()
-	if _try_was["files"] == [_hot_mtime("res://config/world.tres"), _hot_dir_mtimes()]:
+	if _try_was["files"] == [_hot_mtime("res://config/world.tres", true), _hot_dir_mtimes(true)]:
 		# настройки те же — рельеф и дороги своего мира уже посчитаны
 		Game.world = Game.apply_world_opts(load("res://config/world.tres") as WorldDef)
 		_sb_cache = []

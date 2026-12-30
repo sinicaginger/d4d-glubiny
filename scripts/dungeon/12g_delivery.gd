@@ -1389,9 +1389,9 @@ func _goals_tick(delta: float) -> void:
 func _dlv_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
-	var md := FileAccess.get_md5(DLV_FILE)
-	for f: String in DirAccess.get_files_at(CARGO_DIR):
-		md += FileAccess.get_md5(CARGO_DIR + f)
+	var md := FileWatch.md5(DLV_FILE)
+	for f: String in FileWatch.files(CARGO_DIR):
+		md += FileWatch.md5(CARGO_DIR + f)
 	if _dlv_md != "" and md != _dlv_md:
 		var nd := Game.reread(DLV_FILE) as DeliveryDef
 		if nd != null:

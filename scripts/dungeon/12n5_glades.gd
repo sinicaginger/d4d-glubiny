@@ -406,9 +406,9 @@ func _glade_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [GLADE_FILE] + Game._list_res(GLADE_DIR.trim_suffix("/")):
+	for f: String in [GLADE_FILE] + FileWatch.res(GLADE_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_md5(f)
+			md[f] = FileWatch.md5(f)
 	if not _glade_md.is_empty() and md != _glade_md and try_biome == null:
 		for f: String in md:
 			if md[f] != _glade_md.get(f, ""):

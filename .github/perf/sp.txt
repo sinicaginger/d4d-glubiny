@@ -1,0 +1,94 @@
+extends SceneTree
+# рывки: каждый кадр пробега, что в нём дольше обычного. args: seed size sp sec out
+var a := {}
+var d
+func _initialize():
+	for s in OS.get_cmdline_user_args(): a[s.get_slice("=",0)] = s.get_slice("=",1)
+	run.call_deferred()
+func mon() -> Array:
+	var o := []
+	for m in [Performance.PIPELINE_COMPILATIONS_CANVAS,Performance.PIPELINE_COMPILATIONS_MESH,Performance.PIPELINE_COMPILATIONS_SURFACE,Performance.PIPELINE_COMPILATIONS_DRAW,Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]: o.append(int(Performance.get_monitor(m)))
+	return o
+func settle():
+	for i in 6000:
+		await process_frame
+		if i > 40 and d._surf_queue.is_empty() and d._surf_jobs.is_empty() and d._surf_redo.is_empty(): return
+func run():
+	var G = root.get_node("Game")
+	Engine.max_fps = 0
+	G.cfg.test_on = true; G.cfg.god_immortal = true
+	RenderingServer.render_loop_enabled = false
+	G.hero_put("bench", {"name":"Замер","cls":"warrior","level":10})
+	var t := Time.get_ticks_msec()
+	var o := {"seed": int(a.get("seed","10"))}
+	if a.has("size"): o["size"] = int(a["size"])
+	G.enter_world(G.new_world("bench", o), "bench")
+	var lim0 := Time.get_ticks_msec() + 150000
+	while current_scene == null or not ("surf_lod" in current_scene) or not current_scene.is_node_ready():
+		await process_frame
+		if Time.get_ticks_msec() > lim0: print("OK FAIL load"); quit(1); return
+	d = current_scene
+	for i in 5: await process_frame
+	d._set_scr("play")
+	print("OK мир ", d.MAP_W, " загрузка ", (Time.get_ticks_msec()-t)/1000.0, " время ", d.day_time, " юнит ", d.MOVE_SPEED)
+	await settle()
+	RenderingServer.render_loop_enabled = a.has("gui")
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	for i in 60:
+		d._set_scr("play"); await process_frame
+	print("OK враги ", d.enemies.size(), " узлы ", int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), " взаимодействия ", d.interacts.size() if "interacts" in d else -1)
+	for part in String(a.get("parts","stand,run,ride")).split(","):
+		await leg(part)
+	d._surf_wait_all(); quit()
+func leg(part: String):
+	if part == "night": d.day_time = 0.80
+	if part == "dawn": d.day_time = d._cycle().dawn_start
+	var sp: float = {"stand":0.0,"run":9.0,"ride":18.0,"car":28.0,"night":9.0,"dawn":9.0}[part]
+	var p = d.player
+	var ts := PackedFloat64Array(); var sum := {}; var cnt := {}; var mx := {}
+	var ang := float(a.get("ang","0.4")); var dir := Vector3(cos(ang),0,sin(ang))
+	var u := Time.get_ticks_usec(); var t0 := u; var m0 := mon(); var spikes := []
+	var big := {}
+	while Time.get_ticks_usec()-t0 < int(a.get("sec","25"))*1000000:
+		if d.scr != "play": d._set_scr("play")
+		d._fine.clear(); d._fst.clear()
+		if sp > 0.0:
+			var k := minf(0.05, (Time.get_ticks_usec()-u)/1e6)
+			var q: Vector3 = p.global_position + dir*sp*k
+			var lim: float = d.MAP_W*2.0-60.0
+			if q.x < 60 or q.x > lim: dir.x = -dir.x
+			if q.z < 60 or q.z > lim: dir.z = -dir.z
+			q.y = maxf(d._surf_raw(q.x,q.z)+1.0, 0.0); p.global_position = q; p.velocity = Vector3.ZERO
+			d.orb_yaw = atan2(-dir.x,-dir.z)
+		u = Time.get_ticks_usec()
+		var n0 := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		await process_frame
+		var ms := (Time.get_ticks_usec()-u)/1000.0
+		var rc := RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu()
+		var m1 := mon(); var dm := []
+		for i in 5: dm.append(m1[i]-m0[i])
+		m0 = m1
+		ts.append(ms)
+		var f: Dictionary = d._fine
+		for x in f:
+			sum[x] = sum.get(x,0)+f[x]; mx[x] = maxi(mx.get(x,0),f[x])
+			if f[x] > 4000: big[x] = big.get(x,0)+1
+		if ts.size() > 3:
+			var ks := f.keys(); ks.sort_custom(func(x,y): return f[x]>f[y])
+			var tx := ""; var all := 0
+			for x in f: all += f[x]
+			for x in ks.slice(0,4): tx += "%s %.1f; " % [x, f[x]/1000.0]
+			spikes.append([ms, "%.1fс %.1f мс код %.1f подготовка %.1f [%s] узлов %+d конвейеры %s" % [(u-t0)/1e6, ms, all/1000.0, rc, tx, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))-n0, dm]])
+	var s := ts.duplicate(); s.sort(); var n := s.size()
+	var lim := maxf(float(a.get("lim","12")), s[n/2]*1.5+4.0)
+	spikes = spikes.filter(func(x): return x[0] > lim)
+	print("OK == %s кадров %d медиана %.2f 95%% %.2f 99%% %.2f худший %.1f рывков %d день %.3f место %s" % [part,n,s[n/2],s[int(n*.95)],s[int(n*.99)],s[-1],spikes.size(),d.day_time,p.global_position])
+	var ks := sum.keys(); ks.sort_custom(func(x,y): return sum[x]>sum[y])
+	var tx := ""
+	for x in ks.slice(0,14): tx += "%s %.2f; " % [x, sum[x]/1000.0/n]
+	print("OK среднее: ", tx)
+	ks.sort_custom(func(x,y): return mx[x]>mx[y]); tx = ""
+	for x in ks.slice(0,14): tx += "%s %.1f(%d); " % [x, mx[x]/1000.0, big.get(x,0)]
+	print("OK худшее (раз дольше 4 мс): ", tx)
+	spikes.sort_custom(func(x,y): return x[0]>y[0])
+	for x in spikes.slice(0,14): print("OK   ", x[1])

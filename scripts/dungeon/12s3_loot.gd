@@ -638,14 +638,14 @@ func _lt_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var fs: Array[String] = [LT_FILE, _ltc().chest_plain, _ltc().chest_iron, _ltc().chest_gold]
-	for fn: String in DirAccess.get_files_at(LT_DIR):
+	for fn: String in FileWatch.files(LT_DIR):
 		if fn.ends_with(".tres"):
 			fs.append(LT_DIR + fn)
 	var first := _lt_md.is_empty()
 	var again := not first and fs.size() != _lt_md.size()
 	var look := false
 	for f in fs:
-		var md := str(FileAccess.get_modified_time(f)) if f != "" else ""   # файлов много: время правки дешевле содержимого
+		var md := str(FileWatch.time(f)) if f != "" else ""   # файлов много: время правки дешевле содержимого
 		if not first and _lt_md.get(f, "") != md:
 			if f.ends_with(".vox"):
 				look = true

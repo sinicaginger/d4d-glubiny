@@ -24,7 +24,7 @@ static func colors_from(tex: Texture2D) -> Array:
 	var out := [Color(0.5, 0.5, 0.5), Color(0.7, 0.7, 0.7), Color(0.3, 0.3, 0.3), Color(1.0, 0.9, 0.3)]
 	if tex == null:
 		return out
-	var img := tex.get_image()
+	var img: Image = tex.get_meta("img") if tex.has_meta("img") else tex.get_image()
 	if img == null:
 		return out
 	if img.is_compressed():
@@ -247,14 +247,27 @@ static func _add_whole(root: Node3D, mat: Material) -> void:
 			mis.append(ch)
 	if mis.size() < 2:
 		return
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# из чего собраны части, помнят они сами (CharInk.keep): спрашивать сетку у видеокарты — рывок кадра
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var ix := PackedInt32Array()
 	for mi: MeshInstance3D in mis:
-		for si in mi.mesh.get_surface_count():
-			st.append_from(mi.mesh, si, mi.transform)
+		var from: Array = mi.mesh.get_meta("ink_from")
+		var at := v.size()
+		v.append_array(mi.transform * (from[0] as PackedVector3Array))   # части не повёрнуты, только сдвинуты: направления те же
+		n.append_array(from[1])
+		c.append_array(from[3])
+		for i: int in from[2]:
+			ix.append(at + i)
 	var w := MeshInstance3D.new()
 	w.name = "Whole"
-	var arr := st.commit_to_arrays()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = ix
 	var one := ArrayMesh.new()
 	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	CharInk.keep(one, arr)

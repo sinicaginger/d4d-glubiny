@@ -300,7 +300,7 @@ func _wheel_hot(delta: float) -> void:
 	_wheel_hot_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(WHEEL_FILE):
 		return
-	var md := FileAccess.get_md5(WHEEL_FILE)
+	var md := FileWatch.md5(WHEEL_FILE)
 	if _wheel_md != "" and md != _wheel_md:
 		var nd := Game.reread(WHEEL_FILE) as WheelDef
 		if nd != null:
