@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1")
 biomes = Array[ExtResource("2")]([ExtResource("3")])
-enabled = false
 id = "peschen"
 title = "Песчень"
 about = "Днём лежит в тени собственных ушей. Машет ими так, что рядом прохладно даже в полдень."
