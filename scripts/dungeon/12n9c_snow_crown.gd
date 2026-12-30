@@ -306,6 +306,6 @@ func _sand_hot() -> void:
 	super()
 	if not surface or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(CROWN_FILE):
 		return
-	if _crown_md != FileAccess.get_md5(CROWN_FILE):
+	if _crown_md != FileWatch.md5(CROWN_FILE):
 		_crown_d = Game.reread(CROWN_FILE) as SnowCrownDef
 		_crown_build()

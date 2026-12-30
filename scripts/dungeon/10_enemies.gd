@@ -258,6 +258,57 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	if kind == "boss":
 		e["flying"] = true
 		e["poise"] = 1.0
+	var pic := _mob_pic(e, kind, edef)
+	var root: Node3D = pic[0]
+	var spr: Sprite3D = pic[1]
+	var hpx: float = pic[2]
+	var px: float = pic[3]
+	var by: float = pic[4]
+	e["spr"] = spr
+	e["spr_y"] = spr.position.y
+	var look_id := String(biome.get("boss_look", "")) if kind == "boss" else ""   # у босса может быть облик врага из config/enemies
+	if Game.enemy_defs.has(look_id):
+		_mob3d_attach(e, root, spr, Game.enemy_defs[look_id], look_id, hpx * px, by)
+	else:
+		_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
+	e["shadow"] = root.get_node_or_null("Shadow")
+	e["base_mod"] = spr.modulate
+	e["h"] = hpx * px
+	e["y"] = by
+	var g := _fh(_cell_of(pos))
+	e["gy"] = g
+	e["home"] = Vector3(pos.x, g, pos.z)
+	e["wander"] = e["home"]
+	root.position = Vector3(pos.x, g + by, pos.z)
+	world_root.add_child(root)
+	e["node"] = root
+	e["lvl"] = fl
+	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
+		var dl := mini(_land_level(_cell_of(pos)), _wild_cap(pos))   # поле: уровень по месту (дальше от дома — сильнее)
+		if dl > fl:
+			e["lvl"] = dl
+			var k := _ehp_k(dl) / _ehp_k(fl)
+			var kd := _edmg_k(dl) / _edmg_k(fl)
+			e["hp"] = float(e["hp"]) * k
+			e["max_hp"] = float(e["max_hp"]) * k
+			e["dmg"] = float(e["dmg"]) * kd
+	_plate_make(e)
+	var bc := Color(0.7, 0.15, 0.15)
+	match kind:
+		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
+		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
+		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
+		"stump": bc = Color(0.62, 0.45, 0.27)
+	if edef != null and edef.model_one_color and e.has("m3d"):
+		bc = edef.model_body   # брызги — цвета самого врага
+	e["base_color"] = bc
+	enemies.append(e)
+	if e.has("brain"):
+		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
+	return e
+
+# сцена врага с картинкой, ещё не в мире: [сцена, картинка, высота картинки в точках, метров в точке, на сколько висит над землёй]
+func _mob_pic(e: Dictionary, kind: String, edef: EnemyDef) -> Array:
 	var tex: Texture2D
 	var px := 0.07
 	var hpx := 16.0
@@ -358,67 +409,118 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 		fl2.omni_range = 4.0
 		fl2.position.y = 0.6
 		root.add_child(fl2)
-	e["spr"] = spr
-	e["spr_y"] = spr.position.y
-	var look_id := String(biome.get("boss_look", "")) if kind == "boss" else ""   # у босса может быть облик врага из config/enemies
-	if Game.enemy_defs.has(look_id):
-		_mob3d_attach(e, root, spr, Game.enemy_defs[look_id], look_id, hpx * px, by)
-	else:
-		_mob3d_attach(e, root, spr, edef, kind, hpx * px, by)
-	e["shadow"] = root.get_node_or_null("Shadow")
-	e["base_mod"] = spr.modulate
-	e["h"] = hpx * px
-	e["y"] = by
-	var g := _fh(_cell_of(pos))
-	e["gy"] = g
-	e["home"] = Vector3(pos.x, g, pos.z)
-	e["wander"] = e["home"]
-	root.position = Vector3(pos.x, g + by, pos.z)
-	world_root.add_child(root)
-	e["node"] = root
-	e["lvl"] = fl
-	if lvl <= 0 and world_on and surface and _wdef().level_by_distance:
-		var dl := mini(_land_level(_cell_of(pos)), _wild_cap(pos))   # поле: уровень по месту (дальше от дома — сильнее)
-		if dl > fl:
-			e["lvl"] = dl
-			var k := _ehp_k(dl) / _ehp_k(fl)
-			var kd := _edmg_k(dl) / _edmg_k(fl)
-			e["hp"] = float(e["hp"]) * k
-			e["max_hp"] = float(e["max_hp"]) * k
-			e["dmg"] = float(e["dmg"]) * kd
-	_plate_make(e)
-	var bc := Color(0.7, 0.15, 0.15)
-	match kind:
-		"skeleton", "ghost", "wraith", "necro", "drowned", "golem": bc = Color(0.85, 0.85, 0.8)
-		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
-		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
-		"stump": bc = Color(0.62, 0.45, 0.27)
-	if edef != null and edef.model_one_color and e.has("m3d"):
-		bc = edef.model_body   # брызги — цвета самого врага
-	e["base_color"] = bc
-	enemies.append(e)
-	if e.has("brain"):
-		(e["brain"] as EnemyBrain).on_spawn(EnemyHandle.new(self, e))
-	return e
+	return [root, spr, hpx, px, by]
 
 # ───── 3D-модели врагов из кубиков (scripts/common/mob_model.gd, EnemyDef → «3D-модель») ─────
 var _mob3d_cache := {}   # "id|рост" → готовая модель (копируется для каждого врага)
 
-func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
+# какая модель нужна: [ключ в _mob3d_cache, форма, сборка]. Пусто — враг остаётся картинкой
+func _mob3d_plan(spr: Sprite3D, edef: EnemyDef, kind: String, h: float) -> Array:
 	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
 	if edef == null or edef.model3d == 0 or (edef.model3d == 1 and not CFG.mob_models):
-		return
+		return []
 	var shape: String = MobModel.auto_shape(kind) if edef.model3d == 1 else MobModel.SHAPES[edef.model3d]
 	if shape == "":
-		return
+		return []
 	var H := edef.model_height if edef.model_height > 0.0 else h
 	if shape in ["blob", "shroom", "bug", "beast"]:
 		H = H * 0.85   # картинка приземистых — с пустотой сверху
 	var key := "%s|%.2f|%d" % [kind, H, spr.texture.get_rid().get_id() if spr.texture != null else 0]
+	if _mob3d_cache.has(key):
+		return [key, shape]
+	var c4: Array = edef.model_colors(spr.texture)
+	var mat := _mob_mat(spr.shaded, false)
+	var simple := CFG.mob_minimal
+	return [key, shape, func() -> Node3D: return MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], mat, simple)]
+
+func _mob3d_put(key: String, m: Node3D) -> void:
+	_mob3d_cache[key] = m
+	m.set_meta("body", _model_body(m))
+
+# ───── МОДЕЛИ ЗАРАНЕЕ, В ФОНЕ ─────
+# Первый враг каждого вида собирается из кубиков: от 5 до 280 мс, прямо посреди бега. Поэтому, когда мир открылся, модели всех
+# видов собираются по одной в фоновом потоке, а стая, чья модель ещё не готова, просыпается чуть позже (07f_surface.gd, _pack_wake)
+
+var _mob3d_todo: Array = []        # виды, чьи модели ещё не собраны
+var _mob3d_job := {}               # что собирается сейчас: {task, key, kind, out}
+var _mob3d_asked := false
+
+# true — вид готов (или собирать нечего), враг этого вида появится без рывка
+func _mob3d_ready(kind: String) -> bool:
+	if not _mob3d_asked:
+		return true
+	if String(_mob3d_job.get("kind", "")) == kind:
+		return false
+	var i := _mob3d_todo.find(kind)
+	if i < 0:
+		return true
+	if i > 0:   # уже нужен — вперёд остальных
+		_mob3d_todo.remove_at(i)
+		_mob3d_todo.push_front(kind)
+	return false
+
+func _mob3d_warm() -> void:
+	if not _mob3d_job.is_empty():
+		_mob3d_take(_mob3d_job["key"], false)
+		return
+	if not _mob3d_asked:
+		_mob3d_asked = true
+		_mob3d_todo = Game.enemy_defs.keys()
+	if _mob3d_todo.is_empty():
+		return
+	var kind: String = _mob3d_todo.pop_front()
+	var edef: EnemyDef = Game.enemy_defs.get(kind)
+	if edef == null or kind == "boss":
+		return
+	var e := {"ghostly": false, "light": Color(0, 0, 0, 0)}
+	e.merge(edef.to_stats(), true)
+	var pic := _mob_pic(e, kind, edef)
+	var plan := _mob3d_plan(pic[1], edef, kind, float(pic[2]) * float(pic[3]))
+	(pic[0] as Node).free()
+	if plan.size() < 3:
+		return
+	var job := {"key": plan[0], "kind": kind, "out": null}
+	var build: Callable = plan[2]
+	job["task"] = WorkerThreadPool.add_task(func() -> void: job["out"] = build.call(), false, "модель врага")
+	_mob3d_job = job
+
+# забрать готовую модель у фонового потока. wait — она нужна сейчас же
+func _mob3d_take(key: String, wait: bool) -> void:
+	if _mob3d_job.is_empty() or _mob3d_job["key"] != key or not (wait or WorkerThreadPool.is_task_completed(_mob3d_job["task"])):
+		return
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+	if _mob3d_cache.has(key):
+		(_mob3d_job["out"] as Node).free()
+	else:
+		_mob3d_put(key, _mob3d_job["out"])
+	_mob3d_job = {}
+
+# дождаться фона и выбросить, что он собрал
+func _mob3d_stop() -> void:
+	if _mob3d_job.is_empty():
+		return
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+	(_mob3d_job["out"] as Node).free()
+	_mob3d_todo.push_front(_mob3d_job["kind"])
+	_mob3d_job = {}
+
+# врагов поменяли в пульте: собрать заново
+func _mob3d_forget() -> void:
+	_mob3d_stop()
+	_mob3d_cache.clear()
+	_mob3d_asked = false
+
+func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
+	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
+	var plan := _mob3d_plan(spr, edef, kind, h)
+	if plan.is_empty():
+		return
+	var key: String = plan[0]
+	var shape: String = plan[1]
 	if not _mob3d_cache.has(key):
-		var c4: Array = edef.model_colors(spr.texture)
-		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false), CFG.mob_minimal)
-		(_mob3d_cache[key] as Node3D).set_meta("body", _model_body(_mob3d_cache[key]))
+		_mob3d_take(key, true)   # эту модель как раз собирает фон — дождаться
+	if not _mob3d_cache.has(key):
+		_mob3d_put(key, plan[2].call())
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	m.set_meta("shape", shape)
 	var holder := Node3D.new()

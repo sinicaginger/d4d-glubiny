@@ -972,7 +972,7 @@ func _kp_hot(delta: float) -> void:
 	_kp_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(KP_FILE):
 		return
-	var md := FileAccess.get_md5(KP_FILE)
+	var md := FileWatch.md5(KP_FILE)
 	if _kp_md != "" and md != _kp_md:
 		var on := _keep().enabled
 		var nd := Game.reread(KP_FILE) as KeepDef

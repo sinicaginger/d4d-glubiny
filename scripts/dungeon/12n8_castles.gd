@@ -433,9 +433,9 @@ func _castle_fresh() -> Array:
 	if not OS.has_feature("editor"):
 		return out
 	var fs: Array = [CST_FILE] if FileAccess.file_exists(CST_FILE) else []
-	fs.append_array(Game._list_res(CST_DIR.trim_suffix("/")))
+	fs.append_array(FileWatch.res(CST_DIR.trim_suffix("/")))
 	for f: String in fs:
-		var md := FileAccess.get_md5(f)
+		var md := FileWatch.md5(f)
 		if _cst_md.has(f) and _cst_md[f] != md:
 			Game.reread(f)
 			out.append(f)

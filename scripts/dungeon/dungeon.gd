@@ -222,7 +222,7 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_TAB or k == KEY_I:
 		_open_inv(false)
 		get_viewport().set_input_as_handled()
-	elif k == KEY_J and world_on:
+	elif k == KEY_J and _quests_on():
 		_open_quests(1, false)   # журнал: взятые задания
 		get_viewport().set_input_as_handled()
 	elif k == KEY_Y and hud_ui.has_method("toggle_log_full"):
@@ -1587,11 +1587,11 @@ func _grips_tick(delta: float) -> void:
 	var m := "-"
 	const DIR := "res://config/weapon_grips/"
 	if DirAccess.dir_exists_absolute(DIR):
-		var fs := Array(DirAccess.get_files_at(DIR))
+		var fs := Array(FileWatch.files(DIR))
 		fs.sort()
 		for f: String in fs:
 			if f.ends_with(".tres"):
-				m += FileAccess.get_md5(DIR + f)
+				m += FileWatch.md5(DIR + f)
 	if m != _grips_md5:
 		_grips_load()
 		if tp_root != null and is_instance_valid(tp_root):

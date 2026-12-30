@@ -2066,6 +2066,7 @@ func _store(path: String, text: String) -> bool:
 		return false
 	f.store_string(text)
 	f.close()
+	FileWatch.forget()
 	return true
 
 func _undo_push(before: Dictionary) -> void:

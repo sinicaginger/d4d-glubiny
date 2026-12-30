@@ -557,7 +557,7 @@ func _world_tick(delta: float) -> void:
 func _mill_hot() -> void:
 	if not OS.has_feature("editor") or not FileAccess.file_exists(MILL_FILE):
 		return
-	var md := FileAccess.get_md5(MILL_FILE)
+	var md := FileWatch.md5(MILL_FILE)
 	if _mill_md != "" and md != _mill_md:
 		_mill_d = Game.reread(MILL_FILE) as MillDef
 		_mill_again()

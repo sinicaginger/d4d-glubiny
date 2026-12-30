@@ -101,11 +101,11 @@ func _bus_vol(b: String, v: float) -> void:
 
 # в редакторе: audio.tres поменяли или в папку положили файл — игра подхватит на ходу
 func _stamp() -> String:
-	var s := str(FileAccess.get_modified_time(DEF_PATH))
+	var s := str(FileWatch.time(DEF_PATH))
 	for f: String in ["music", "ambient", "sfx"]:
 		var dir := "res://sounds/%s/" % f
 		if DirAccess.dir_exists_absolute(dir):
-			for n in DirAccess.get_files_at(dir):
+			for n in FileWatch.files(dir):
 				if n.ends_with(".import"):   # появляется, когда редактор файл уже принял
 					s += n
 	return s
