@@ -495,6 +495,8 @@ func _cr_glow(lk: CreatureLook, k: CreatureDef, delta: float) -> void:
 	if k.form == CreatureLook.FLAME and randf() < delta * (2.2 - 1.8 * lk.doze):
 		var a := randf() * TAU
 		_burst(lk.global_position + Vector3(cos(a) * 0.2, lk.top * randf_range(0.5, 0.95), sin(a) * 0.2), k.glow.lerp(k.belly, randf()), 1, 0.8)
+	elif k.form == CreatureLook.BOLT and randf() < delta * (1.2 - lk.doze):
+		_burst(lk.global_position + Vector3(0, lk.top * randf_range(0.3, 0.8), 0), k.glow, 1, 2.2)
 
 func _cr_blind() -> bool:
 	return CFG.test_on and CFG.god_unseen
