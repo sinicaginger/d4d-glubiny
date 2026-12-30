@@ -321,6 +321,13 @@ func _lab_put(vals: Array) -> void:
 				e["arm"] = float(now.get("arm", 0.0))
 	if not kinds.is_empty():
 		_mob3d_cache.clear()   # форма и цвета модели — у новых врагов сразу
+		for v: Array in vals:
+			var md := _lab_res(v[0])
+			if md is EnemyDef and String(v[1]).begins_with("model_"):
+				_lab_redo[(md as EnemyDef).id] = true
+		if not _lab_redo.is_empty():      # у живых — как только ползунок или палитра остановятся
+			_lab_redo_n += 1
+			get_tree().create_timer(0.15, true, false, true).timeout.connect(_lab_redo_mobs.bind(_lab_redo_n))
 	# то, что игра держит в своих переменных
 	MOVE_SPEED = CFG.move_speed
 	SPRINT_MULT = CFG.sprint_mult
@@ -335,6 +342,17 @@ func _lab_put(vals: Array) -> void:
 	stamina = minf(stamina, MAX_STAMINA)
 	_weapon_sync_all()
 	_recalc()
+
+var _lab_redo := {}      # виды врагов, которым пора пересобрать модель
+var _lab_redo_n := 0
+
+func _lab_redo_mobs(n: int) -> void:
+	if n != _lab_redo_n:
+		return
+	for e: Dictionary in enemies:
+		if _lab_redo.has(e["kind"]):
+			_mob3d_redo(e)
+	_lab_redo.clear()
 
 func _lab_ekey(e: Dictionary) -> int:
 	return (e["node"] as Node).get_instance_id() if is_instance_valid(e["node"]) else 0

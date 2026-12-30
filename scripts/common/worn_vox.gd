@@ -199,7 +199,10 @@ static func under(d: HeroLookDef, worn: Array) -> HeroLookDef:
 			"body":
 				o.belt = false
 				o.collar = false
-				o.skirt = false
+				if o.skirt and o.figure > 0:
+					o.skirt_length = 0.0   # юбки под пальто не видно, а ноги те же: голые и в гольфах (HeroAnime)
+				else:
+					o.skirt = false
 				if _arms(w, wd) == 3:   # под длинным рукавом рубахи не видно, а в щёлочке на сгибе — тот же цвет
 					o.sleeves = 2
 				if o.sleeves != 1:
@@ -460,7 +463,10 @@ static func _dress_head(out: Dictionary, sk: Skeleton3D, d: HeroLookDef, mat: Ma
 		var ms := []
 		for q: Dictionary in parts:
 			if not (q["g"] as VoxGrid).fill.is_empty():
-				ms.append((q["g"] as VoxGrid).mesh(q["cols"], mat, q["shade"], false, false, true))
+				var hm := (q["g"] as VoxGrid).mesh(q["cols"], mat, q["shade"], false, false, true)
+				if d.figure > 0 and (mine["slots"] as Dictionary).is_empty():   # лицо нарисовано отдельной картинкой
+					HeroAnime._face(hm, q["g"], d, q["cols"], mat)
+				ms.append(hm)
 		out["swap"]["head"] = ms
 
 # сколько кубиков модели занимает голова внутри: поля и рога не в счёт — берётся самый частый размах по рядам

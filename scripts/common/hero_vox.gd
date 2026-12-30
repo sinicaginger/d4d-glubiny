@@ -134,7 +134,12 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		if done.has(bn):
 			continue
 		done[bn] = true
+		var worn_n := ba.get_child_count()
 		if _wear(sk, ba, bn, gear):
+			if d.figure > 0 and not sprites and HeroParts.norm(bn) == "head" and ba.get_child_count() > worn_n:
+				for i in range(worn_n, ba.get_child_count()):   # примятые волосы и шапка — как голова: тень даёт только шар
+					(ba.get_child(i) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_head_shadow(ba.get_child(worn_n), d)
 			continue
 		if d.figure > 0 and not sprites:
 			if ready.get(bn) != null:
@@ -143,6 +148,8 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				mi.set_meta("hero_vox", true)
 				mi.mesh = ready[bn]
 				ba.add_child(mi)
+				if HeroParts.norm(bn) == "head":
+					_head_shadow(mi, d)
 			continue
 		var g := _part(sk, bn, d)
 		if sprites:
@@ -209,6 +216,22 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			mi.free()
 			continue
 		ba.add_child(mi)
+
+# чёлка не пачкает лицо тенью: сама голова тени не даёт, вместо неё на землю падает тень простого шара, спрятанного внутри
+static func _head_shadow(mi: MeshInstance3D, d: HeroLookDef) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hs := d.head_size
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 12
+	ball.rings = 6
+	var sh := MeshInstance3D.new()
+	sh.mesh = ball
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	sh.scale = Vector3(hs.x * 1.1, hs.y * 1.05, hs.z * 0.8)
+	sh.position = Vector3(0, hs.y * 0.55, -hs.z * 0.12)
+	mi.add_child(sh)
 
 # герой, у которого есть свои части: на каждой кости — своя часть или встроенная, поверх — убор и вещи за спиной
 static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Array, mine: Dictionary, gear := {}) -> void:

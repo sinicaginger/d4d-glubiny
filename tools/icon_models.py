@@ -1803,7 +1803,7 @@ def _():
         if z < 11:
             m.ell(dx, -1.6, z, r * .66, r * .66, .6, "#ffd34d" if z > 6 else "#fff2b0")
     return m
-@item("do_tent")
+@item("do_tent", "tent")   # та же палатка: кнопка колеса и готовая вещь
 def _():   # прямые скаты, белый перёд и светящийся вход, как в scripts/common/tent_straight.gd
     m = M()
     for z in range(0, 13):

@@ -605,15 +605,7 @@ func _world_end_run(won: bool) -> bool:
 	_death_close()
 	if call("_try_death"):   # проба биома: ничего не теряется
 		return true
-	var wd := _wdef()
-	var lost := int(float(int(sv.get("gold", 0))) * wd.death_gold_loss)
-	sv["gold"] = int(sv.get("gold", 0)) - lost
-	var bag := 0
-	if wd.death_lose_backpack:
-		for i in range(HOTBAR, inv.size()):
-			if not (inv[i] as Dictionary).is_empty():
-				bag += 1
-			inv[i] = {}
+	var lost := _death_loss()   # что пропадает: config/death.tres, 12z3_death.gd
 	timed.clear()
 	_recalc()
 	player_hp = max_hp
@@ -624,8 +616,8 @@ func _world_end_run(won: bool) -> bool:
 	_wake_up()
 	var at_tent := _tent_wake()
 	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else _wake_said()) % who, 3.0, Color(1.0, 0.6, 0.55))
-	if lost > 0 or bag > 0:
-		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
+	if lost != "":
+		_log(lost, Color(1.0, 0.6, 0.55))
 	return true
 
 func _wake_said() -> String:
@@ -680,6 +672,10 @@ func _death_open() -> void:
 		(hb.get_node("Respawn") as Button).pressed.connect(func() -> void: _world_end_run(false))
 		(hb.get_node("Exit") as Button).pressed.connect(func() -> void:
 			_death_close()
+			if try_biome == null:   # проба биома ничего не отнимает
+				_death_loss()
+				timed.clear()
+				_recalc()
 			player_hp = max_hp * 0.5   # сохраняется живым — очнётся там, где был сохранён
 			_hero_save()
 			Game.go(Game.SCENE_MENU))
@@ -2121,6 +2117,16 @@ func _is_night() -> bool:
 	var dc := _cycle()
 	return day_time < dc.dawn or day_time > dc.dusk
 
+# насколько ночь уже страшная: 0 — день, с заката (dusk) растёт, полная с night_start до dawn_start, к рассвету (dawn) снова 0
+func _night_dread() -> float:
+	var dc := _cycle()
+	var t := day_time
+	if t > dc.dusk:
+		return clampf((t - dc.dusk) / maxf(0.001, dc.night_start - dc.dusk), 0.0, 1.0)
+	if t < dc.dawn:
+		return clampf((dc.dawn - t) / maxf(0.001, dc.dawn - dc.dawn_start), 0.0, 1.0)
+	return 0.0
+
 # фаза в виде словаря значений; use_scene — из surface_env и солнца сцены
 func _phase_vals(ph: DayPhaseDef) -> Dictionary:
 	var out := _phase_vals0(ph)
@@ -2357,7 +2363,7 @@ func _day_tick(delta: float) -> void:
 		_dn_written.clear()
 	var flow := 1.0 if _atmo.is_empty() else minf(1.0, delta * 0.6)
 	_sky_flow(flow)
-	var v := _day_vals()
+	var v := _dread_sky(_day_vals())   # страшная ночь (12z_dread.gd): красит небо, туман и свет поверх обычных
 	var tgt := _atmo_target()
 	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, flow)
 	var a := _atmo

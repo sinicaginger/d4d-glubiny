@@ -582,6 +582,15 @@ func _field_boss_down(_e: Dictionary) -> void:
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
 
+func _dread_on() -> bool:
+	return false  # → 12z_dread.gd
+
+func _night_dread() -> float:
+	return 0.0  # → 12b_world.gd
+
+func _dread_sky(v: Dictionary) -> Dictionary:
+	return v  # → 12z_dread.gd
+
 func _shards_need() -> int:
 	return 0  # → 12b_world.gd
 
@@ -683,6 +692,10 @@ func _tent_text() -> String:
 
 func _tent_use() -> void:
 	pass
+
+# герой погиб: отнять вещи и вернуть строку для журнала → 12z3_death.gd
+func _death_loss() -> String:
+	return ""
 
 func _tent_wake() -> bool:
 	return false
@@ -787,4 +800,17 @@ func _lt_shine() -> bool:
 	return true
 
 func _lt_on() -> bool:
+	return false
+
+# друг перевозит и поднимает → 12n4d_friend_paths.gd
+func _ferry_k() -> float:
+	return 1.0
+
+func _ferry_cost() -> float:
+	return 1.0
+
+func _ferry_up() -> float:
+	return 0.0
+
+func _fr_lift_move(_delta: float) -> bool:
 	return false

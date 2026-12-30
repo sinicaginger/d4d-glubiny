@@ -251,7 +251,7 @@ func _ice_show(b: Dictionary) -> void:
 				m.vertex_color_use_as_albedo = true
 				m.vertex_color_is_srgb = true
 				m.roughness = 0.9
-				inner = MobModel.build(MobModel.SHAPES[ed.model3d], ed.model_height, ed, [Color.BLACK, ed.model_body, ed.model_belly, ed.model_accent, ed.model_eyes], m, false)
+				inner = MobModel.build(MobModel.SHAPES[ed.model3d], ed.model_height, ed, [Color.BLACK] + ed.model_colors(), m, false)
 				nd.add_child(inner)
 		_:
 			b["item"] = b.get("item", _make_item("weapon", 1))
