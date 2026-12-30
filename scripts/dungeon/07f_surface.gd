@@ -635,6 +635,7 @@ func _build_surface() -> void:
 		call("_surf_car_spawn")   # внедорожник (12f_car.gd, config/car.tres)
 	Loading.step("end")
 	await _breath()
+	_edge_free()
 	_finish_floor()
 	var sp := _cc(start_cell)
 	player.position = Vector3(sp.x, _surf_raw(sp.x, sp.z) + 1.0, sp.z)
@@ -1731,6 +1732,56 @@ func _prop_blocked(c: Vector2i) -> bool:
 		return true
 	return false
 
+# обрыв рядом с подошвой радиуса r: ближе edge_gap м от её края земля уходит вниз стеной (world.tres → «У обрывов»).
+# Считаем только обрыв вниз: под скалой стоять можно
+const EDGE_STEEP := 1.3   # падение на метре пути, с которого склон — уже стена (около 52°)
+var _edge_ghosts: Array[Vector2i] = []   # клетки, где у обрыва ничего не выросло
+
+func _edge_near(p: Vector3, r: float) -> bool:
+	var wd := _wdef()
+	if wd.edge_gap <= 0.0:
+		return false
+	var h := _surf_raw(p.x, p.z)
+	for k in 16:
+		var v := Vector2.from_angle(TAU * float(k) / 16.0)
+		var t := 0.0
+		while t <= r + wd.edge_gap:
+			var h0 := _surf_raw(p.x + v.x * t, p.z + v.y * t)
+			var h1 := _surf_raw(p.x + v.x * (t + 1.0), p.z + v.y * (t + 1.0))
+			if h0 - h1 > EDGE_STEEP and h - minf(h1, _surf_raw(p.x + v.x * (t + 2.0), p.z + v.y * (t + 2.0))) > wd.edge_drop:
+				return true
+			t += 0.5
+	return false
+
+# у обрыва не ставим, но место держим занятым до конца постройки: иначе всё остальное в мире переехало бы
+func _edge_skip(c: Vector2i, sp: int, mid: String, around: String) -> void:
+	for dy in range(-sp, sp + 1):
+		for dx in range(-sp, sp + 1):
+			if not surf_props.has(c + Vector2i(dx, dy)):
+				_edge_ghosts.append(c + Vector2i(dx, dy))
+	_prop_spread(c, sp, mid, around)
+
+func _edge_free() -> void:
+	for c in _edge_ghosts:
+		if String(surf_props.get(c, "")) in ["tree", "under_tree", "rock", "near_rock"]:
+			surf_props.erase(c)
+	_edge_ghosts.clear()
+
+# ближайшая к c клетка не у обрыва (сама c, если всё хорошо; (-1, -1) — рядом такой нет)
+func _edge_aside(c: Vector2i, r: float) -> Vector2i:
+	if not _edge_near(_cc(c), r):
+		return c
+	var best := Vector2i(-1, -1)
+	var bd := INF
+	for dy in range(-10, 11):
+		for dx in range(-10, 11):
+			var q := c + Vector2i(dx, dy)
+			var dist := Vector2(dx, dy).length() + absf(_fh(q) - _fh(c)) if _inb(q.x, q.y) else INF   # метр вниз — как клетка вбок: вершина остаётся вершиной
+			if dist < bd and _surf_free3(q, 1.0) and _reach(q) == _reach(c) and not _edge_near(_cc(q), r):
+				bd = dist
+				best = q
+	return best
+
 func _surf_props() -> void:
 	_prop_meshes.clear()
 	var rng := RandomNumberGenerator.new()
@@ -1769,6 +1820,10 @@ func _surf_props() -> void:
 					var pv := _prop_variant(bi, k, b)
 					return [pv[0], null, pv[3]], "Простой валун")
 			var p := _cc(c)
+			if _edge_near(p, (v[1] as Vector3).x * 0.5):
+				rng.randi()
+				_edge_skip(c, 0, "rock", "rock")
+				continue
 			p.y = _stone_y(p, _disc_foot((v[1] as Vector3).x * 0.85), PROP_ROOT)
 			var key := "b%d_%d|%d,%d" % [bi, k, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(key):
@@ -5363,17 +5418,21 @@ func _poi_quality(c: Vector2i) -> int:
 	return clampi(int(d * 3.0), 0, 2)
 
 func _poi_chest(c: Vector2i, q: int) -> void:
-	if poi_done.has(_poi_key(c)):
+	var key := _poi_key(c)   # помним место, выбранное сначала: в старых мирах открытый сундук не появится снова
+	var at := _edge_aside(c, 0.6)
+	if at != c and at.x >= 0:
+		surf_props[at] = "chest"   # и у открытого тоже: находки должны встать туда же
+	if poi_done.has(key) or at.x < 0:
 		return
 	var n := interacts.size()
-	_spawn_chest(c, q)
+	_spawn_chest(at, q)
 	if interacts.size() > n:
 		var it: Dictionary = interacts[interacts.size() - 1]
 		var nd: Node3D = it["node"]
-		var y := _surf_h(_cc(c))
+		var y := _surf_h(_cc(at))
 		nd.position.y = y
 		it["pos"] = Vector3((it["pos"] as Vector3).x, y + 0.5, (it["pos"] as Vector3).z)
-		it["poi"] = _poi_key(c)
+		it["poi"] = key
 		surf_props[c] = "chest"
 
 # сундук открыт: запомнить, чтобы после пещеры он не появился снова
@@ -6865,10 +6924,17 @@ func _surf_rocks() -> void:
 			var p := _cc(c) + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4))
 			if not feet.has(skey):
 				var fg := _rock_grid(rd, skey, _pv())
-				feet[skey] = [_rock_foot(fg), fg.root]
+				var fr := 0.0
+				var ft := _rock_foot(fg)
+				for f in ft:
+					fr = maxf(fr, f.length())
+				feet[skey] = [ft, fg.root, fr]
 			var turn := float(rng.randi() % 4) * PI * 0.5
 			if castle_zone.has(c):
 				_prop_spread(c, sp, "rock", "near_rock")
+				continue
+			if _edge_near(p, feet[skey][2]):
+				_edge_skip(c, sp, "rock", "near_rock")
 				continue
 			p.y = _stone_y(p, feet[skey][0], feet[skey][1], turn)
 			var rot := Basis(Vector3.UP, turn)
@@ -6969,6 +7035,7 @@ func _surf_trees() -> void:
 	tree_foot.clear()
 	tree_tops.clear()
 	tree_at.clear()
+	_edge_ghosts.clear()
 	tree_top_r = 0.0
 	var wd := _wdef()
 	if _lk_mat == null:
@@ -7050,6 +7117,10 @@ func _surf_trees() -> void:
 			if castle_zone.has(c):
 				_tree_mark(tree_foot, fc, foot)
 				_prop_spread(c, sp, "tree", "under_tree")
+				continue
+			if _edge_near(p, maxf(tg.r0, tg.root_r)):
+				_tree_mark(tree_foot, fc, foot)
+				_edge_skip(c, sp, "tree", "under_tree")
 				continue
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):

@@ -902,11 +902,80 @@ func _kill_enemy(i: int) -> void:
 		tw.tween_property(spr, "rotation:z", (1.4 if randf() < 0.5 else -1.4), 0.3)
 		tw.tween_property(spr, "position:y", float(e["h"]) * 0.2, 0.3)
 		tw.tween_property(spr, "modulate:a", 0.0, 0.6).set_delay(0.3)
+	if CFG.death_puff and not fell:
+		_death_pop(e)
 	tw.chain().tween_callback(en.queue_free)
 	if kind != "rat" and kind != "bat" and kind != "spider":
 		_hitstop(0.035)
 	if kind == "boss":
 		_on_boss_dead(pos)
+
+# побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
+const PUFF_AT := 0.2
+var _puff_mesh: SphereMesh
+func _death_pop(e: Dictionary) -> void:
+	var en: Node3D = e["node"]
+	var body: Node3D = e["m3d_h"] if is_instance_valid(e.get("m3d_h")) else e["spr"]
+	var full := body.scale
+	var h := float(e["h"]) * en.scale.y
+	var up := float(e.get("y", 0.0)) + h * 0.5
+	var col: Color = CFG.death_puff_color.lerp(e["base_color"], CFG.death_puff_tint)
+	var tw := en.create_tween()
+	tw.tween_property(body, "scale", full * 1.15, PUFF_AT * 0.4).set_ease(Tween.EASE_OUT)
+	tw.tween_property(body, "scale", full * 0.45, PUFF_AT * 0.6).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(func() -> void:
+		en.hide()
+		_puff(en.global_position + Vector3(0, up, 0), h, col))
+
+# облачко из круглых клубов: разлетаются, набухают и тают. h — рост того, кто лопнул
+func _puff(at: Vector3, h: float, col: Color) -> void:
+	if at.distance_squared_to(player.global_position) > 80.0 * 80.0:
+		return
+	if _puff_mesh == null:
+		_puff_mesh = SphereMesh.new()
+		_puff_mesh.radius = 0.5
+		_puff_mesh.height = 1.0
+		_puff_mesh.radial_segments = 10
+		_puff_mesh.rings = 5
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.roughness = 1.0
+		mat.emission_enabled = true   # своя подсветка: снизу и ночью облачко не чернеет
+		mat.emission = Color(0.42, 0.41, 0.4)
+		_puff_mesh.material = mat
+	var k := clampf(h, 0.5, 5.0) * CFG.death_puff_size
+	var p := CPUParticles3D.new()
+	p.mesh = _puff_mesh
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = clampi(int(18.0 + h * 5.0), 18, 38)
+	p.lifetime = 0.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = k * 0.22
+	p.direction = Vector3.UP
+	p.spread = 110.0
+	p.initial_velocity_min = k * 1.0
+	p.initial_velocity_max = k * 2.4
+	p.damping_min = k * 2.5
+	p.damping_max = k * 4.0
+	p.gravity = Vector3(0, 0.9, 0)
+	p.scale_amount_min = k * 0.14
+	p.scale_amount_max = k * 0.32
+	var cv := Curve.new()
+	cv.add_point(Vector2(0.0, 0.5))
+	cv.add_point(Vector2(0.2, 1.0))
+	cv.add_point(Vector2(1.0, 0.0))
+	p.scale_amount_curve = cv
+	var gr := Gradient.new()
+	gr.set_color(0, col)
+	gr.set_color(1, col.darkened(0.14))
+	p.color_initial_ramp = gr
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at
+	world_root.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.emitting = true
 
 func _on_boss_dead(pos: Vector3) -> void:
 	boss_alive = false

@@ -1,6 +1,7 @@
 class_name TentLook
 extends Node3D
-## Палатка из кубиков в духе зонтика: купол из восьми жёстких лепестков, тёмные рёбра, светящиеся полосы, поднятый полог на стойках.
+## Палатка в духе зонтика: ткань двух цветов, тёмный каркас, светящиеся полосы. Форма — config/camp.tres → tent_shape:
+## прямые (домик, треугольная, куб, пирамида) собраны из ровных полотнищ — TentStraight, купол из восьми лепестков — здесь, из кубиков.
 ## Начало координат — середина пола, вход смотрит вдоль +Z. Раскрытие: pose(0…1). Настройки — config/camp.tres → «Палатка: вид».
 
 const SIDES := 8
@@ -25,19 +26,22 @@ var _mat: ShaderMaterial
 
 static var _shader: Shader
 static var _kept := {}     # собранные сетки: второй раз палатка встаёт сразу
+static var shape := 0       # какая форма собрана (CampDef.tent_shape)
 static var _kept_key := [] # для каких цветов
 static var _task := -1
 
 ## собрать кубики заранее, в другом потоке: тогда палатка встаёт без рывка
 static func warm_up(cd: CampDef) -> void:
-	var key := [cd.tent_color, cd.tent_color2, cd.tent_glow_color, cd.bed_color, cd.lamp_color]
+	var key := [cd.tent_color, cd.tent_color2, cd.tent_glow_color, cd.bed_color, cd.lamp_color, cd.tent_shape]
 	if key == _kept_key:
 		return
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 	_kept_key = key
+	shape = cd.tent_shape
 	var cc: CampDef = cd.duplicate()
-	_task = WorkerThreadPool.add_task(func() -> void: _kept = _meshes(cc))
+	var st := TentStraight.new()   # скрипт загружается здесь: из потока, которого ждут, он бы завис
+	_task = WorkerThreadPool.add_task(func() -> void: _kept = _meshes(cc, st))
 
 # Прозрачность цвета вершины — что это: 1 — краска, 0.75 — ткань (ночью просвечивает), 0.5 — светящаяся полоса, 0.25 — окно
 static func _material(glow: float, warm: Color) -> ShaderMaterial:
@@ -67,6 +71,20 @@ void fragment() {
 	m.set_shader_parameter("warm", warm)
 	return m
 
+const DOME := 4            # номер купола в tent_shape, остальные — прямые
+
+## куда смотрит стенка i из n: 0 — к входу
+static func side(i: int, n: int) -> Vector3:
+	var a := TAU * float(i) / float(n)
+	return Vector3(sin(a), 0, cos(a))
+
+static func high() -> float:
+	return H if shape == DOME else TentStraight.high(shape)
+
+## высота крыши над точкой пола
+static func roof(p: Vector3) -> float:
+	return rise(minf(1.0, apothem(p) / R)) if shape == DOME else TentStraight.roof(shape, p)
+
 # высота купола на доле ro от середины до стены
 static func rise(ro: float) -> float:
 	return H * pow(maxf(0.0, 1.0 - pow(ro, 2.6)), 0.62)
@@ -82,23 +100,26 @@ func build(cd: CampDef) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 	var ms := _kept
-	for i in SIDES:
+	var n := (ms["petals"] as Array).size()
+	for i in n:
 		var hinge := Node3D.new()
 		hinge.name = "Petal%d" % i
-		var a := TAU * float(i) / float(SIDES)
-		hinge.position = Vector3(sin(a) * HUB, H, cos(a) * HUB)
+		if shape == DOME:
+			hinge.position = side(i, n) * HUB + Vector3(0, H, 0)
 		add_child(hinge)
 		_show(hinge, ms["petals"][i], -hinge.position)
 		petals.append(hinge)
 	head = Node3D.new()
 	head.name = "Head"
-	head.position.y = H
+	head.position.y = high()
 	add_child(head)
-	_show(head, ms["hub"], Vector3(0, -H, 0))
+	_show(head, ms["hub"], Vector3(0, -high(), 0))
 	inside = Node3D.new()
 	inside.name = "Inside"
 	add_child(inside)
 	_show(inside, ms["floor"], Vector3.ZERO)
+	if ms.has("bed"):
+		_show(inside, ms["bed"], Vector3.ZERO)
 
 func _show(to: Node3D, mesh: Mesh, at: Vector3) -> void:
 	var mi := MeshInstance3D.new()
@@ -115,7 +136,11 @@ func light(k: float) -> void:
 func pose(k: float) -> void:
 	var up := lerpf(0.35, 1.0, smoothstep(0.0, 0.6, k))
 	var fan := smoothstep(0.2, 1.0, k)
-	head.position.y = H * up
+	head.position.y = high() * up
+	if shape != DOME:   # прямая поднимается во весь рост и растягивается в стороны
+		for q: Node3D in petals:
+			q.scale = Vector3(lerpf(0.7, 1.0, fan), up, lerpf(0.7, 1.0, fan))
+		return
 	for i in petals.size():
 		var a := TAU * float(i) / float(SIDES)
 		var turn := Basis(Vector3.UP, a)
@@ -124,13 +149,15 @@ func pose(k: float) -> void:
 
 # ───── КУБИКИ ─────
 
-static func _meshes(cd: CampDef) -> Dictionary:
+static func _meshes(cd: CampDef, st: TentStraight) -> Dictionary:
 	var f := Color(cd.tent_color, 0.75)
 	var f2 := Color(cd.tent_color2, 0.75)
 	var frame := Color(0.17, 0.19, 0.24)
 	var cols: Array[Color] = [Color.BLACK, f, f2, Color(cd.tent_color.darkened(0.3), 0.75), frame, Color(0.50, 0.54, 0.62), Color(cd.tent_glow_color, 0.5),
 		Color(cd.tent_color2.darkened(0.12), 0.75), Color(cd.tent_color2.lerp(cd.lamp_color, 0.35), 0.25),
 		Color(0.34, 0.35, 0.38), Color(0.40, 0.41, 0.44), cd.bed_color, cd.bed_color.lerp(Color.WHITE, 0.6), cd.bed_color.darkened(0.22)]
+	if shape != DOME:
+		return st.make(shape, cols, _mesh(_floor(false), cols))
 	var grids: Array[VoxGrid] = []
 	for i in SIDES:
 		grids.append(_grid(H + 0.3))
@@ -286,10 +313,10 @@ static func _hub() -> VoxGrid:
 	return vg
 
 # пол с порогом, спальник у задней стены
-static func _floor() -> VoxGrid:
+static func _floor(boards := true) -> VoxGrid:
 	var vg := _grid(0.6)
 	var top := vg.cell(Vector3(0, FLOOR - CUBE * 0.5, 0)).y
-	for iz in vg.w:
+	for iz in (vg.w if boards else 0):
 		for ix in vg.w:
 			var p := vg.pos(ix, 0, iz)
 			var ro := apothem(p) / R
@@ -321,8 +348,10 @@ static func _floor() -> VoxGrid:
 				vg.vset(ix, top + k, iz, v)
 	return vg
 
-## расстояние от середины с поправкой на восьмиугольник: у стены ровно R
+## расстояние от середины с поправкой на форму пола: у стены ровно R
 static func apothem(p: Vector3) -> float:
+	if shape != DOME:
+		return maxf(absf(p.x), absf(p.z)) * R / TentStraight.HALF
 	var turn := TAU / float(SIDES)
 	var ang := atan2(p.x, p.z)
 	return Vector2(p.x, p.z).length() * cos(ang - round(ang / turn) * turn)
@@ -330,6 +359,10 @@ static func apothem(p: Vector3) -> float:
 ## из чего сделаны столкновения: пол со скосом по краю, стены и крыша, вход свободен
 static func solids() -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
+	if shape != DOME:
+		for pts: PackedVector3Array in _kept["solids"]:
+			out.append(pts.duplicate())
+		return out
 	var turn := TAU / float(SIDES)
 	var k := 1.0 / cos(turn * 0.5)
 	var at := func(i: int, r: float, y: float) -> Vector3:
