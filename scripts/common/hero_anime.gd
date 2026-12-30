@@ -15,7 +15,7 @@ const FIELDS := ["voxel", "shade", "head_size", "torso_width", "torso_depth", "h
 # у аниме-фигур не действуют: лицо рисуется картинкой из config/hero_faces
 const OLD_FACE := ["eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush"]
 const FACE_DIR := "res://config/hero_faces/"
-const FACES := ["1_miloe.tres", "2_nezhnoe.tres", "3_ozornoe.tres", "4_spokoynoe.tres", "5_glazki.tres", "6_raduetsya.tres"]
+const FACES := ["1_kubiki.tres", "2_businki.tres", "3_yasnye.tres", "4_bolshie.tres", "5_sonnye.tres", "6_dovolnye.tres"]
 
 # краски HeroVox и добавочные: светлее и темнее тех же цветов
 enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH, PACK, ROLL,
@@ -55,7 +55,7 @@ static func key(d: HeroLookDef, mat: Material) -> int:
 		a.append(d.get(k))
 	var f := _face_def(d)
 	if f != null:   # рисунок поправили — голову собрать заново
-		a.append_array([f.picture, f.lift])
+		a.append_array([f.picture, f.lift, f.parts])
 	return hash(a)
 
 ## сетки всех костей этой внешности (d — уже после resolve)
@@ -483,7 +483,7 @@ static func _face_def(d: HeroLookDef) -> HeroFaceDef:
 	var path: String = FACE_DIR + FACES[clampi(d.face, 0, FACES.size() - 1)]
 	return load(path) as HeroFaceDef if ResourceLoader.exists(path) else null
 
-# рисунок лица: пиксели втрое мельче кубика лежат на передних гранях. Где лоб закрыт прядью, там пикселя нет
+# рисунок лица: клетки в кубик или в полкубика (parts) лежат на передних гранях. Где лоб закрыт прядью, там пикселя нет
 static func _face(m: ArrayMesh, g: VoxGrid, d: HeroLookDef, cols: Array, mat: Material) -> void:
 	if m == null or d.eyes.is_equal_approx(d.skin):   # безликий (толпа в прологе)
 		return
@@ -491,8 +491,8 @@ static func _face(m: ArrayMesh, g: VoxGrid, d: HeroLookDef, cols: Array, mat: Ma
 	if f == null:
 		return
 	var rows := f.picture.strip_edges().split("\n")
-	var px := g.s / 3.0
-	var low := roundi(d.head_size.y * 0.075 / px) + f.lift   # сколько пикселей от подбородка до нижней строки
+	var px := g.s / float(clampi(f.parts, 1, 4))
+	var low := roundi(d.head_size.y * 0.075 / g.s) * clampi(f.parts, 1, 4) + f.lift   # сколько пикселей от подбородка до нижней строки
 	var skin: Color = cols[SKIN]
 	var pal := {"k": (cols[LASH] as Color).lerp(cols[HAIR], 0.18), "e": (cols[EYES] as Color).darkened(0.42), "c": skin.lerp((cols[SKIN_D] as Color).darkened(0.2), 0.75), "E": cols[EYES], "i": cols[IRIS_L], "w": Color(0.97, 0.96, 0.95), "h": Color.WHITE,
 		"b": (cols[HAIR] as Color).darkened(0.35), "n": skin.lerp(cols[SKIN_D], 0.8), "m": (cols[SKIN_D] as Color).darkened(0.35), "r": Color(0.86, 0.42, 0.42), "p": skin.lerp(Color(0.95, 0.45, 0.45), 0.35)}
