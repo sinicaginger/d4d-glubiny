@@ -2008,6 +2008,32 @@ def _():
                 m.put(math.cos(a) * r, math.sin(a) * r, z, "#a97c4c" if (i // 4 + z) % 2 else "#8a6238")
     m.lathe([(0, 6, "#b8ae5e"), (1, 6, "#c9bf6e"), (2, 5, "#eda899")])
     return m
+@item("home_6")
+def _():
+    m = M()
+    for k in range(4):
+        m.box(-8 + k * 4, -8, 2, -5 + k * 4, 7, 3, "#a97c4c" if k % 2 else "#99703f")
+    return m.box(-8, -8, 0, 7, 7, 1, "#8f8d90")
+def _wall():
+    m = M()
+    m.box(-7, -1, 1, 7, 1, 15, "#e0c9a3").box(-8, -2, 0, 8, 2, 1, "#6b452b").box(-8, -2, 15, 8, 2, 16, "#6b452b")
+    return m.box(-8, -2, 0, -7, 2, 16, "#6b452b").box(7, -2, 0, 8, 2, 16, "#6b452b")
+@item("home_7")
+def _():
+    return _wall()
+@item("home_8")
+def _():
+    m = _wall().box(-3, -2, 5, 3, 1, 11, "#6b452b").box(-2, -2, 6, 2, 1, 10, "#ffe9a8").box(0, -2, 6, 0, -2, 10, "#6b452b")
+    return m.box(-6, -2, 5, -4, -2, 11, "#548580").box(4, -2, 5, 6, -2, 11, "#548580")
+@item("home_9")
+def _():
+    return _wall().box(-4, -2, 1, 4, 1, 13, "#6b452b").box(-3, -3, 1, 3, 1, 12, "#548580").put(2, -4, 6, "#e6b859")
+@item("home_10")
+def _():
+    m = M()
+    for k in range(7):
+        m.box(-9 + k, -8 + k, k, 9 - k, 8 - k, k, "#a94f3d" if k % 2 else "#c0604c")
+    return m
 @item("home_move")
 def _():
     m = M()

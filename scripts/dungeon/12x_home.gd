@@ -4,6 +4,9 @@ extends "res://scripts/dungeon/12w_realms.gd"
 # Дом — это комнаты 3×3 клетки, стоящие по сетке мира. Земля под ним не меняется: перепад закрывает каменный фундамент.
 # Хранится в мире, sv["homes"]: [{cell: [x, y], door: [комната, сторона], rooms: [[x, y]…], items: [{k, x, z, q, inv | it | fr}]}],
 # x и z — метры от угла первой комнаты, q — четверть оборота. Высота пола не хранится: она выходит из земли.
+# Дом ИЗ ЧАСТЕЙ (галочка by_parts) хранится там же, но вместо door и rooms у него: tiles: [[x, y]…] — плиты пола по клетке,
+# walls: [[x, y, 0 — северный край плиты | 1 — западный, вид: 7 стена, 8 с окном, 9 с дверью]…], roof: [[x, y]…].
+# Оба вида живут в мире рядом. Начатые заготовки (из полена выходит несколько частей) — sv["home_left"].
 
 const HM_FILE := "res://config/home.tres"
 const HM_DIR := "res://config/home_parts/"
@@ -14,12 +17,13 @@ const HM_T := 0.15                # полтолщины стены
 const HM_DOOR := 0.75             # полширины двери
 const HM_ARCH := 1.5              # полширины прохода между комнатами
 const HM_UP := 0.15               # пол выше самой высокой точки земли под домом
+const HM_PIECES := [6, 7, 8, 9, 10]   # из чего складывают дом из частей: пол, стена, с окном, с дверью, крыша
 const HM_SIDES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const HM_SIZE := {2: Vector2(1.15, 2.15), 3: Vector2(1.0, 0.65), 4: Vector2(0.75, 0.75), 5: Vector2(1.2, 1.2)}   # мебель: ширина и глубина
 
 var _dom_d: HomeDef = null
 var _dom_parts_a: Array = []
-var _dom_all: Array[Dictionary] = []   # построенные: {h — запись в мире, root, o — угол на высоте пола, rects, lamps, door, its, nests}
+var _dom_all: Array[Dictionary] = []   # построенные: {h — запись в мире, root, o — угол на высоте пола, rects, lamps, doors, its, nests, R — сторона комнаты или плиты, lines, top}
 var _dom_mode := ""                # "" · place · move · undo
 var _dom_part: HomePartDef = null
 var _dom_from: Dictionary = {}     # что переставляют: {b, i}
@@ -46,7 +50,8 @@ func _domd() -> HomeDef:
 func _dom_parts() -> Array:
 	if _dom_parts_a.is_empty():
 		_dom_parts_a = _dir_res(HM_DIR).filter(func(r: Resource) -> bool: return r is HomePartDef)
-	return _dom_parts_a.filter(func(p: HomePartDef) -> bool: return p.enabled)
+	var skip := [0, 1] if _domd().by_parts else HM_PIECES
+	return _dom_parts_a.filter(func(p: HomePartDef) -> bool: return p.enabled and not skip.has(p.kind))
 
 func _dom_on() -> bool:
 	return world_on and _domd().enabled and try_biome == null and not Game.nature_only()
@@ -67,14 +72,21 @@ func _dom_def(kind: int) -> HomePartDef:
 func _dom_o(b: Dictionary) -> Vector3:
 	return b["o"]
 
-func _dom_rect(o: Vector3, r: Vector2i) -> Rect2:
-	return Rect2(o.x + float(r.x) * HM_R, o.z + float(r.y) * HM_R, HM_R, HM_R)
+func _dom_rect(o: Vector3, r: Vector2i, R := HM_R) -> Rect2:
+	return Rect2(o.x + float(r.x) * R, o.z + float(r.y) * R, R, R)
 
+# комнаты готового дома или плиты пола дома из частей
 func _dom_rooms(h: Dictionary) -> Array[Vector2i]:
+	return _dom_cells(h["tiles"] if h.has("tiles") else h["rooms"])
+
+func _dom_cells(a: Array) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for r: Array in h["rooms"]:
+	for r: Array in a:
 		out.append(Vector2i(int(r[0]), int(r[1])))
 	return out
+
+func _dom_unit(h: Dictionary) -> float:
+	return CELL if h.has("tiles") else HM_R
 
 # дом, в котором точка p. {} — не в доме
 func _dom_at(p: Vector3) -> Dictionary:
@@ -85,25 +97,26 @@ func _dom_at(p: Vector3) -> Dictionary:
 	return {}
 
 func _dom_room_at(b: Dictionary, p: Vector3) -> Vector2i:
-	return Vector2i(floori((p.x - _dom_o(b).x) / HM_R), floori((p.z - _dom_o(b).z) / HM_R))
+	return Vector2i(floori((p.x - _dom_o(b).x) / float(b["R"])), floori((p.z - _dom_o(b).z) / float(b["R"])))
 
 func _dom_ground(r: Rect2) -> Vector2:   # самая низкая и самая высокая земля
 	var lo := INF
 	var hi := -INF
-	for j in 13:
-		for i in 13:
-			var y := _surf_raw(r.position.x + r.size.x * float(i) / 12.0, r.position.y + r.size.y * float(j) / 12.0)
+	var n := 12 if r.size.x > CELL else 4
+	for j in n + 1:
+		for i in n + 1:
+			var y := _surf_raw(r.position.x + r.size.x * float(i) / float(n), r.position.y + r.size.y * float(j) / float(n))
 			lo = minf(lo, y)
 			hi = maxf(hi, y)
 	return Vector2(lo, hi)
 
-func _dom_mid(o: Vector3, r: Vector2i) -> Vector3:
-	return o + Vector3((float(r.x) + 0.5) * HM_R, 0.0, (float(r.y) + 0.5) * HM_R)
+func _dom_mid(o: Vector3, r: Vector2i, R := HM_R) -> Vector3:
+	return o + Vector3((float(r.x) + 0.5) * R, 0.0, (float(r.y) + 0.5) * R)
 
 # точка двери снаружи
-func _dom_porch(o: Vector3, door: Array, far: float) -> Vector3:
+func _dom_porch(o: Vector3, door: Array, far: float, R := HM_R) -> Vector3:
 	var d: Vector2i = HM_SIDES[int(door[2])]
-	return _dom_mid(o, Vector2i(int(door[0]), int(door[1]))) + Vector3(float(d.x), 0.0, float(d.y)) * (HM_R * 0.5 + far)
+	return _dom_mid(o, Vector2i(int(door[0]), int(door[1])), R) + Vector3(float(d.x), 0.0, float(d.y)) * (R * 0.5 + far)
 
 func _dom_look() -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.UP, _face_yaw()) if _orbit_on() else _look_flat()
@@ -198,7 +211,10 @@ func _lit_grass() -> void:
 	for b: Dictionary in _dom_all:
 		for r: Rect2 in b["rects"]:
 			_lit_grass0.fill_rect(Rect2i(Vector2i((r.position / HM_RES).floor()), Vector2i((r.size / HM_RES).ceil()) + Vector2i.ONE), Color.WHITE)
-		_lit_press(_lit_grass0, Vector2(_dom_porch(b["o"], b["h"]["door"], 0.8).x, _dom_porch(b["o"], b["h"]["door"], 0.8).z), 0.9)
+		for dr: Array in b["doors"]:
+			if bool(dr[3]):
+				var p := _dom_porch(b["o"], dr, 0.8, b["R"])
+				_lit_press(_lit_grass0, Vector2(p.x, p.z), 0.9)
 	super()
 	_lit_grass0 = was
 
@@ -207,27 +223,29 @@ func _dom_raise(h: Dictionary) -> Dictionary:
 	var c := Vector2i(int(h["cell"][0]), int(h["cell"][1]))
 	var o := Vector3(float(c.x) * CELL, 0.0, float(c.y) * CELL)
 	var rooms := _dom_rooms(h)
-	var rects: Array[Rect2] = []
+	var R := _dom_unit(h)
+	var nn := roundi(R / CELL)
 	var lo := INF
 	var hi := -INF
-	var box := Rect2(float(rooms[0].x) * HM_R, float(rooms[0].y) * HM_R, HM_R, HM_R)
+	var box := Rect2(Vector2(rooms[0]) * R, Vector2.ONE * R)
 	for r: Vector2i in rooms:
-		var q := _dom_rect(o, r)
-		rects.append(q)
-		var g := _dom_ground(q)
+		var g := _dom_ground(_dom_rect(o, r, R))
 		lo = minf(lo, g.x)
 		hi = maxf(hi, g.y)
-		box = box.merge(Rect2(float(r.x) * HM_R, float(r.y) * HM_R, HM_R, HM_R))
-		for y in HM_N:
-			for x in HM_N:
-				var n := c + r * HM_N + Vector2i(x, y)
+		box = box.merge(Rect2(Vector2(r) * R, Vector2.ONE * R))
+		for y in nn:
+			for x in nn:
+				var n := c + r * nn + Vector2i(x, y)
 				if pool_map.size() > 0 and pool_map[_idx(n.x, n.y)] == 1:
 					hi = maxf(hi, float(liquid_lvl.get(n, hi)))   # землю пересоздали, и тут теперь вода
 				surf_props[n] = "home"
 				nomob_cells[n] = true
+	var rects := _dom_rects(o, rooms, R)
+	var mc := _cell_of(_dom_mid(o, rooms[0], R))
 	o.y = hi + HM_UP
-	var b := {"h": h, "o": o, "rects": rects, "box": box, "deep": o.y - lo + 0.4, "lamps": [], "its": [], "nests": [], "swing": 0.0}
+	var b := {"h": h, "o": o, "R": R, "rects": rects, "box": box, "lo": lo, "hi": hi, "deep": o.y - lo + 0.4, "lamps": [], "its": [], "nests": [], "mark": mc}
 	b["walls"] = _dom_walls(h)
+	b["doors"] = _dom_doors(b["walls"], rooms)
 	var root := StaticBody3D.new()
 	root.name = "Home"
 	root.position = o
@@ -238,19 +256,33 @@ func _dom_raise(h: Dictionary) -> Dictionary:
 		_dom_item_show(b, h["items"][i])
 	for r: Rect2 in rects:
 		_surf_cut.append(r)
-	surf_marks.append({"cell": _cell_of(_dom_mid(o, rooms[0])), "kind": "home"})
+	surf_marks.append({"cell": mc, "kind": "home"})
 	return b
+
+# площадь дома прямоугольниками: плиты одного ряда — одним куском
+func _dom_rects(o: Vector3, rooms: Array[Vector2i], R: float) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for r: Vector2i in rooms:
+		if R < HM_R and rooms.has(r + Vector2i.LEFT):
+			continue
+		var q := _dom_rect(o, r, R)
+		var n := 1
+		while R < HM_R and rooms.has(r + Vector2i(n, 0)):
+			n += 1
+		q.size.x = R * float(n)
+		out.append(q)
+	return out
 
 func _dom_drop(b: Dictionary) -> void:
 	_surf_wait_all()   # потоки читают _surf_cut
 	_surf_cut = _surf_cut.filter(func(r: Rect2) -> bool: return not (b["rects"] as Array).has(r))
 	for r: Rect2 in b["rects"]:
 		var c := Vector2i(floori(r.position.x / CELL + 0.01), floori(r.position.y / CELL + 0.01))
-		for y in HM_N:
-			for x in HM_N:
+		for y in roundi(r.size.y / CELL):
+			for x in roundi(r.size.x / CELL):
 				surf_props.erase(c + Vector2i(x, y))
 				nomob_cells.erase(c + Vector2i(x, y))
-	var mc := _cell_of(_dom_mid(b["o"], _dom_rooms(b["h"])[0]))
+	var mc: Vector2i = b["mark"]
 	surf_marks = surf_marks.filter(func(m: Dictionary) -> bool: return String(m["kind"]) != "home" or m["cell"] != mc)
 	interacts = interacts.filter(func(it: Dictionary) -> bool: return not it.has("hm") or not is_same(it["hm"], b))
 	cur_interact = {}
@@ -259,7 +291,8 @@ func _dom_drop(b: Dictionary) -> void:
 	_dom_all.erase(b)
 
 # дом поменялся: собрать заново и перерисовать землю под ним
-func _dom_redo(h: Dictionary, also: Array[Rect2] = []) -> Dictionary:
+# land = false — пол прежний, землю не трогать
+func _dom_redo(h: Dictionary, also: Array[Rect2] = [], land := true) -> Dictionary:
 	_surf_wait_all()
 	for b: Dictionary in _dom_all.duplicate():
 		if is_same(b["h"], h):
@@ -271,7 +304,10 @@ func _dom_redo(h: Dictionary, also: Array[Rect2] = []) -> Dictionary:
 		_dom_all.append(b)
 		also.append_array(b["rects"])
 		_dom_purge()
-	_dom_land(also)
+	if land:
+		_dom_land(also)
+	else:
+		_near_n = -1
 	return b
 
 func _dom_land(rects: Array[Rect2]) -> void:
@@ -292,8 +328,11 @@ func _dom_store() -> void:
 
 # ───── ВИД ДОМА ─────
 
-# стены: [прямоугольник от угла дома, сторона, что: 0 — глухая с окнами, 1 — с дверью, 2 — проход в другую комнату (по кускам)]
+# стены: [прямоугольник от угла дома, сторона, что: 0 — глухая, 1 — с дверью, 2 — проход в другую комнату (по кускам),
+# комната, от и до вдоль стены, окна: середина и полуширина]
 func _dom_walls(h: Dictionary) -> Array:
+	if h.has("tiles"):
+		return _dom_part_walls(h)
 	var rooms := _dom_rooms(h)
 	var out: Array = []
 	var dr: Array = h["door"]
@@ -308,19 +347,44 @@ func _dom_walls(h: Dictionary) -> Array:
 				kind = 1
 			var hole := [0.0, HM_DOOR, HM_ARCH][kind] as float
 			if hole > 0.0:
-				out.append([_dom_span(r, s, 0.0, HM_R * 0.5 - hole), s, kind, r, 0.0, HM_R * 0.5 - hole])
-				out.append([_dom_span(r, s, HM_R * 0.5 + hole, HM_R), s, kind, r, HM_R * 0.5 + hole, HM_R])
+				out.append([_dom_span(r, s, 0.0, HM_R * 0.5 - hole), s, kind, r, 0.0, HM_R * 0.5 - hole, [Vector2((HM_R * 0.5 - hole) * 0.5, 0.42)] if kind == 1 else []])
+				out.append([_dom_span(r, s, HM_R * 0.5 + hole, HM_R), s, kind, r, HM_R * 0.5 + hole, HM_R, [Vector2((HM_R * 1.5 + hole) * 0.5, 0.42)] if kind == 1 else []])
 			else:
-				out.append([_dom_span(r, s, 0.0, HM_R), s, 0, r, 0.0, HM_R])
+				out.append([_dom_span(r, s, 0.0, HM_R), s, 0, r, 0.0, HM_R, [Vector2(1.7, 0.5), Vector2(4.3, 0.5)]])
 	return out
 
-func _dom_span(r: Vector2i, s: int, a: float, b: float, t := HM_T) -> Rect2:
-	var x := float(r.x) * HM_R
-	var z := float(r.y) * HM_R
+func _dom_part_walls(h: Dictionary) -> Array:
+	var tiles := _dom_rooms(h)
+	var out: Array = []
+	for w: Array in h["walls"]:
+		var r := Vector2i(int(w[0]), int(w[1]))
+		var s := 0 if int(w[2]) == 0 else 3
+		if not tiles.has(r):   # пол с другой стороны: наружу смотрит эта
+			r += HM_SIDES[s]
+			s = (s + 2) % 4
+		var m := CELL * 0.5
+		if int(w[3]) == 9:
+			out.append([_dom_span(r, s, 0.0, m - HM_DOOR, HM_T, CELL), s, 1, r, 0.0, m - HM_DOOR, []])
+			out.append([_dom_span(r, s, m + HM_DOOR, CELL, HM_T, CELL), s, 1, r, m + HM_DOOR, CELL, []])
+		else:
+			out.append([_dom_span(r, s, 0.0, CELL, HM_T, CELL), s, 0, r, 0.0, CELL, [Vector2(m, 0.5)] if int(w[3]) == 8 else []])
+	return out
+
+# двери: [комната x, y, сторона, наружу ли]
+func _dom_doors(walls: Array, rooms: Array[Vector2i]) -> Array:
+	var out: Array = []
+	for w: Array in walls:
+		if int(w[2]) == 1 and float(w[4]) == 0.0:
+			out.append([w[3].x, w[3].y, w[1], not rooms.has((w[3] as Vector2i) + HM_SIDES[int(w[1])])])
+	return out
+
+func _dom_span(r: Vector2i, s: int, a: float, b: float, t := HM_T, R := HM_R) -> Rect2:
+	var x := float(r.x) * R
+	var z := float(r.y) * R
 	match s:
 		0: return Rect2(x + a, z - t, b - a, t * 2.0)
-		2: return Rect2(x + a, z + HM_R - t, b - a, t * 2.0)
-		1: return Rect2(x + HM_R - t, z + a, t * 2.0, b - a)
+		2: return Rect2(x + a, z + R - t, b - a, t * 2.0)
+		1: return Rect2(x + R - t, z + a, t * 2.0, b - a)
 	return Rect2(x - t, z + a, t * 2.0, b - a)
 
 func _dom_bx(q: Rect2, y0: float, y1: float, col: Color, out := 0.0, below := false) -> void:   # below — видно и снизу
@@ -346,140 +410,219 @@ func _dom_flush(root: Node3D, ghost := false) -> void:
 		mi.visible = false
 		root.add_child(RealBuild.build(parts, rl_kit))
 
+# Дом собран слоями, чтобы камера видела комнату: низ, стены по линиям и верх — отдельными узлами (_dom_see)
 func _dom_shell(root: Node3D, b: Dictionary, ghost: bool) -> void:
-	var d := _domd()
 	var h: Dictionary = b["h"]
 	var rooms := _dom_rooms(h)
-	var o: Vector3 = b["o"]
-	var wh := d.wall_height
-	var deep: float = b["deep"]
+	var R := _dom_unit(h)
 	_vox_begin()
-	for r: Vector2i in rooms:
-		var q := Rect2(float(r.x) * HM_R, float(r.y) * HM_R, HM_R, HM_R)
-		_rl_as("stone")
-		_dom_bx(q, -deep, -0.08, d.stone_color, 0.22)
-		_rl_as("wood")
-		for k in 12:
-			_vox_box(Vector3(q.position.x, -0.08, q.position.y + float(k) * 0.5), Vector3(q.end.x, 0.0, q.position.y + float(k + 1) * 0.5), d.floor_color.darkened(0.07 * float((k + r.x + r.y) & 1)))
-		if not ghost:
-			_dom_solid(root, Vector3(q.position.x - 0.2, -deep, q.position.y - 0.2), Vector3(q.end.x + 0.2, 0.0, q.end.y + 0.2))
-	# стены
-	for w: Array in b["walls"]:
-		var s: int = w[1]
-		var r: Vector2i = w[3]
-		var a: float = w[4]
-		var e: float = w[5]
-		if not ghost:
-			var q: Rect2 = w[0]
-			_dom_solid(root, Vector3(q.position.x, 0.0, q.position.y), Vector3(q.end.x, wh, q.end.y))
-		var wins: Array[Vector2] = []   # середина и полуширина окна вдоль стены
-		if int(w[2]) == 0:
-			wins = [Vector2(1.7, 0.5), Vector2(4.3, 0.5)]
-		elif int(w[2]) == 1:
-			wins = [Vector2((a + e) * 0.5, 0.42)]
-		# края проёмов спрятаны в рамах и косяках: вровень с ними они рябили бы
-		var end := e
-		var at := a
-		if int(w[2]) > 0:
-			end -= 0.05 if a == 0.0 else 0.0
-			at += 0.05 if a > 0.0 else 0.0
-		_rl_as("plaster")
-		for n: Vector2 in wins:
-			var u0 := n.x - n.y - 0.04
-			var u1 := n.x + n.y + 0.04
-			_dom_bx(_dom_span(r, s, at, u0), 0.0, wh, d.wall_color)
-			_dom_bx(_dom_span(r, s, u0, u1), 0.0, 0.98, d.wall_color)
-			_dom_bx(_dom_span(r, s, u0, u1), 2.12, wh, d.wall_color)
-			at = u1
-		_dom_bx(_dom_span(r, s, at, end), 0.0, wh, d.wall_color)
-		_rl_as("wood")
-		_dom_bx(_dom_span(r, s, a, e, HM_T + 0.04), 0.0, 0.25, d.beam_color)
-		for n: Vector2 in wins:
-			_dom_window(r, s, n, d)
-	# перемычки над дверью и проходами, косяки
-	for w: Array in b["walls"]:
-		if int(w[2]) == 0 or float(w[4]) > 0.0:
-			continue
-		var s: int = w[1]
-		var r: Vector2i = w[3]
-		var g := HM_DOOR if int(w[2]) == 1 else HM_ARCH
-		var top := 2.3 if int(w[2]) == 1 else 2.5
-		var m := HM_R * 0.5
-		_rl_as("plaster")
-		_dom_bx(_dom_span(r, s, m - g - 0.06, m + g + 0.06), top + 0.05, wh, d.wall_color)
-		_rl_as("wood")
-		_dom_bx(_dom_span(r, s, m - g - 0.14, m + g + 0.14, HM_T + 0.07), top, top + 0.18, d.beam_color, 0.0, true)
-		_dom_bx(_dom_span(r, s, m - g - 0.14, m - g, HM_T + 0.07), 0.0, top, d.beam_color)
-		_dom_bx(_dom_span(r, s, m + g, m + g + 0.14, HM_T + 0.07), 0.0, top, d.beam_color)
-		if not ghost:
-			var q := _dom_span(r, s, m - g, m + g)
-			_dom_solid(root, Vector3(q.position.x, top, q.position.y), Vector3(q.end.x, wh, q.end.y))
-	# столбы по углам, верхний венец
-	_rl_as("wood")
-	var posts := {}
-	for r: Vector2i in rooms:
-		for v: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
-			posts[r + v] = true
-		for s in 4:
-			if not rooms.has(r + HM_SIDES[s]):
-				_dom_bx(_dom_span(r, s, 0.0, HM_R, HM_T + 0.05), wh - 0.22, wh, d.beam_color)
-	for v: Vector2i in posts:
-		_vox_box(Vector3(float(v.x) * HM_R - 0.22, 0.0, float(v.y) * HM_R - 0.22), Vector3(float(v.x) * HM_R + 0.22, wh, float(v.y) * HM_R + 0.22), d.beam_color)
-	_dom_roof(rooms, wh, d)
-	# потолок с балками: у ящиков нет нижних граней
-	_rl_as("-")
-	var cc := d.floor_color.lightened(0.12)
-	for r: Vector2i in rooms:
-		_rl_as("-")
-		var q := Rect2(float(r.x) * HM_R, float(r.y) * HM_R, HM_R, HM_R).grow(0.5)
-		_lk_quad(Vector3(q.position.x, wh, q.position.y), Vector3(q.end.x, wh, q.position.y), Vector3(q.end.x, wh, q.end.y), Vector3(q.position.x, wh, q.end.y), Vector3.DOWN, cc, cc, cc, cc)
-		_rl_as("wood")
-		_rl_part(["box", Vector3(q.position.x, wh - 0.05, q.position.y), Vector3(q.end.x, wh, q.end.y), cc, "wood"])
-		for x: float in [1.5, 3.0, 4.5]:
-			_dom_beam(Vector3(float(r.x) * HM_R + x - 0.1, wh - 0.18, float(r.y) * HM_R), Vector3(float(r.x) * HM_R + x + 0.1, wh, float(r.y + 1) * HM_R), d.beam_color)
-	_dom_steps(root, o, h["door"], deep, ghost)
+	_dom_sh_floor(null if ghost else root, rooms, R, b["deep"])
+	_dom_sh_posts(b["walls"], rooms, R)
+	for dr: Array in _dom_doors(b["walls"], rooms):
+		if bool(dr[3]):
+			_dom_steps(root, b["o"], dr, b["deep"], ghost, R)
 	_dom_flush(root, ghost)
-	_dom_door(root, b)
+	b["lines"] = []
+	b["hs"] = []
+	_dom_sh_walls(root, b, R, ghost)
+	var roofed := _dom_cells(h["roof"]) if h.has("roof") else rooms
+	if roofed.is_empty():
+		return
+	var top := Node3D.new()
+	root.add_child(top)
+	b["top"] = top
+	_dom_sh_top(top, null if ghost else root, roofed, R)
+	_dom_flush(top, ghost)
 	if ghost:
 		return
-	for r: Vector2i in rooms:
-		var p := Vector3((float(r.x) + 0.5) * HM_R, wh - 0.55, (float(r.y) + 0.5) * HM_R)
-		_mesh_box(root, p + Vector3(0, 0.3, 0), Vector3(0.05, 0.5, 0.05), d.beam_color)
-		_mesh_box(root, p, Vector3(0.26, 0.3, 0.26), d.lamp_color, 1.6)
-		_mesh_box(root, p + Vector3(0, 0.19, 0), Vector3(0.34, 0.07, 0.34), d.beam_color)
+	var d := _domd()
+	for at: Vector2 in _dom_lamp_spots(roofed, R):
+		var p := Vector3(at.x, d.wall_height - 0.55, at.y)
+		_mesh_box(top, p + Vector3(0, 0.3, 0), Vector3(0.05, 0.5, 0.05), d.beam_color)
+		_mesh_box(top, p, Vector3(0.26, 0.3, 0.26), d.lamp_color, 1.6)
+		_mesh_box(top, p + Vector3(0, 0.19, 0), Vector3(0.34, 0.07, 0.34), d.beam_color)
 		var l := _find_lamp(root, p.y - 0.35, d.lamp_color, d.lamp_day, 7.5)
 		l.position.x = p.x
 		l.position.z = p.z
 		(b["lamps"] as Array).append(l)
 
+# фонари: в каждой комнате; под крышей из частей — по одному на кусок примерно 3 на 3 плиты
+func _dom_lamp_spots(roofed: Array[Vector2i], R: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var left := roofed.duplicate()
+	while not left.is_empty():
+		if R == HM_R:
+			out.append((Vector2(left.pop_back()) + Vector2.ONE * 0.5) * R)
+			continue
+		var best: Array = []
+		for r: Vector2i in roofed:
+			var near := left.filter(func(q: Vector2i) -> bool: return maxi(absi(q.x - r.x), absi(q.y - r.y)) <= 1)
+			if near.size() > best.size():
+				best = near
+		var sum := Vector2.ZERO
+		for q: Vector2i in best:
+			sum += Vector2(q) + Vector2.ONE * 0.5
+			left.erase(q)
+		out.append(sum / float(best.size()) * R)
+	return out
+
+func _dom_sh_floor(solid: Node3D, rooms: Array[Vector2i], R: float, deep: float) -> void:
+	var d := _domd()
+	for r: Vector2i in rooms:
+		var q := Rect2(Vector2(r) * R, Vector2.ONE * R)
+		_rl_as("stone")
+		_dom_bx(q, -deep, -0.08, d.stone_color, 0.22)
+		_rl_as("wood")
+		for k in roundi(R * 2.0):
+			_vox_box(Vector3(q.position.x, -0.08, q.position.y + float(k) * 0.5), Vector3(q.end.x, 0.0, q.position.y + float(k + 1) * 0.5), d.floor_color.darkened(0.07 * float((k + r.x + r.y) & 1)))
+		if solid != null:
+			_dom_solid(solid, Vector3(q.position.x - 0.2, -deep, q.position.y - 0.2), Vector3(q.end.x + 0.2, 0.0, q.end.y + 0.2))
+
+# столбы: у готового дома по углам комнат, у дома из частей — где стены сходятся углом или кончаются
+func _dom_sh_posts(walls: Array, rooms: Array[Vector2i], R: float) -> void:
+	var ends := {}
+	if R == HM_R:
+		for r: Vector2i in rooms:
+			for v: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				ends[r + v] = []
+	else:
+		for w: Array in walls:
+			if float(w[4]) > 0.0:
+				continue
+			var s := int(w[1])
+			var v := (w[3] as Vector2i) + (Vector2i(1, 0) if s == 1 else (Vector2i(0, 1) if s == 2 else Vector2i.ZERO))
+			var along := Vector2i(0, 1) if s % 2 == 1 else Vector2i(1, 0)
+			for k: Array in [[v, along], [v + along, -along]]:
+				ends[k[0]] = ends.get(k[0], []) + [k[1]]
+	_rl_as("wood")
+	var wh := _domd().wall_height
+	for v: Vector2i in ends:
+		var a: Array = ends[v]
+		if a.size() == 2 and (a[0] as Vector2i) == -(a[1] as Vector2i):
+			continue   # стена идёт прямо
+		_vox_box(Vector3(float(v.x) * R - 0.22, 0.0, float(v.y) * R - 0.22), Vector3(float(v.x) * R + 0.22, wh, float(v.y) * R + 0.22), _domd().beam_color)
+
+# стены по линиям: линию между камерой и героем можно убрать, порог внизу остаётся
+func _dom_sh_walls(root: Node3D, b: Dictionary, R: float, ghost: bool) -> void:
+	var d := _domd()
+	var wh := d.wall_height
+	var lines := {}
+	for w: Array in b["walls"]:
+		var s: int = w[1]
+		var r: Vector2i = w[3]
+		var k := Vector2i(s % 2, (r.x if s % 2 == 1 else r.y) + (1 if s == 1 or s == 2 else 0))   # поперёк чего и какая по счёту
+		lines[k] = lines.get(k, []) + [w]
+	_vox_begin()
+	_rl_as("wood")
+	for w: Array in b["walls"]:
+		_dom_bx(_dom_span(w[3], w[1], w[4], w[5], HM_T + 0.04, R), 0.0, 0.25, d.beam_color)
+	_dom_flush(root, ghost)
+	for k: Vector2i in lines:
+		var nd := Node3D.new()
+		root.add_child(nd)
+		(b["lines"] as Array).append({"n": nd, "ax": k.x, "at": float(k.y) * R})
+		_vox_begin()
+		for w: Array in lines[k]:
+			_dom_sh_wall(null if ghost else root, w, R)
+		_dom_flush(nd, ghost)
+		for w: Array in lines[k]:
+			if int(w[2]) == 1 and float(w[4]) == 0.0:
+				_dom_door(nd, b, [w[3].x, w[3].y, w[1]], R)
+
+func _dom_sh_wall(solid: Node3D, w: Array, R: float) -> void:
+	var d := _domd()
+	var wh := d.wall_height
+	var s: int = w[1]
+	var r: Vector2i = w[3]
+	var a: float = w[4]
+	var e: float = w[5]
+	if solid != null:
+		var q: Rect2 = w[0]
+		_dom_solid(solid, Vector3(q.position.x, 0.0, q.position.y), Vector3(q.end.x, wh, q.end.y))
+	# края проёмов спрятаны в рамах и косяках: вровень с ними они рябили бы
+	var end := e
+	var at := a
+	if int(w[2]) > 0:
+		end -= 0.05 if a == 0.0 else 0.0
+		at += 0.05 if a > 0.0 else 0.0
+	_rl_as("plaster")
+	for n: Vector2 in w[6]:
+		var u0 := n.x - n.y - 0.04
+		var u1 := n.x + n.y + 0.04
+		_dom_bx(_dom_span(r, s, at, u0, HM_T, R), 0.0, wh - 0.06, d.wall_color)
+		_dom_bx(_dom_span(r, s, u0, u1, HM_T, R), 0.0, 0.98, d.wall_color)
+		_dom_bx(_dom_span(r, s, u0, u1, HM_T, R), 2.12, wh - 0.06, d.wall_color)
+		at = u1
+	_dom_bx(_dom_span(r, s, at, end, HM_T, R), 0.0, wh - 0.06, d.wall_color)
+	for n: Vector2 in w[6]:
+		_dom_window(r, s, n, d, R)
+	if a > 0.0:
+		return
+	_rl_as("wood")
+	_dom_bx(_dom_span(r, s, 0.0, R, HM_T + 0.05, R), wh - 0.22, wh - 0.02, d.beam_color)   # верх чуть ниже крыши: вровень с ней он рябил бы, когда крыши не видно
+	if int(w[2]) == 0:
+		return
+	# перемычка над дверью или проходом, косяки
+	var g := HM_DOOR if int(w[2]) == 1 else HM_ARCH
+	var top := 2.3 if int(w[2]) == 1 else 2.5
+	var m := R * 0.5
+	_rl_as("plaster")
+	_dom_bx(_dom_span(r, s, m - g - 0.06, m + g + 0.06, HM_T, R), top + 0.05, wh - 0.06, d.wall_color)
+	_rl_as("wood")
+	_dom_bx(_dom_span(r, s, m - g - 0.14, m + g + 0.14, HM_T + 0.07, R), top, top + 0.18, d.beam_color, 0.0, true)
+	_dom_bx(_dom_span(r, s, m - g - 0.14, m - g, HM_T + 0.07, R), 0.0, top, d.beam_color)
+	_dom_bx(_dom_span(r, s, m + g, m + g + 0.14, HM_T + 0.07, R), 0.0, top, d.beam_color)
+	if solid != null:
+		var q := _dom_span(r, s, m - g, m + g, HM_T, R)
+		_dom_solid(solid, Vector3(q.position.x, top, q.position.y), Vector3(q.end.x, wh, q.end.y))
+
+# крыша и потолок с балками
+func _dom_sh_top(_top: Node3D, solid: Node3D, roofed: Array[Vector2i], R: float) -> void:
+	var d := _domd()
+	var wh := d.wall_height
+	_vox_begin()
+	_dom_roof(roofed, wh, d, R, solid)
+	var cc := d.floor_color.lightened(0.12)
+	for r: Vector2i in roofed:
+		_rl_as("-")   # у ящиков нет нижних граней
+		var q := Rect2(Vector2(r) * R, Vector2.ONE * R).grow(0.5)
+		_lk_quad(Vector3(q.position.x, wh, q.position.y), Vector3(q.end.x, wh, q.position.y), Vector3(q.end.x, wh, q.end.y), Vector3(q.position.x, wh, q.end.y), Vector3.DOWN, cc, cc, cc, cc)
+		_rl_as("wood")
+		_rl_part(["box", Vector3(q.position.x, wh - 0.05, q.position.y), Vector3(q.end.x, wh, q.end.y), cc, "wood"])
+		var x := 1.5 if R == HM_R else 1.0
+		while x < R:
+			_dom_beam(Vector3(float(r.x) * R + x - 0.1, wh - 0.18, float(r.y) * R), Vector3(float(r.x) * R + x + 0.1, wh, float(r.y + 1) * R), d.beam_color)
+			x += 1.5
+
 func _dom_beam(mn: Vector3, mx: Vector3, col: Color) -> void:
 	_vox_box(mn, mx, col)
 	_lk_quad(Vector3(mn.x, mn.y, mn.z), Vector3(mx.x, mn.y, mn.z), Vector3(mx.x, mn.y, mx.z), Vector3(mn.x, mn.y, mx.z), Vector3.DOWN, col, col, col, col)
 
-func _dom_window(r: Vector2i, s: int, n: Vector2, d: HomeDef) -> void:
+func _dom_window(r: Vector2i, s: int, n: Vector2, d: HomeDef, R := HM_R) -> void:
+	_rl_as("wood")
 	var a := n.x - n.y
 	var e := n.x + n.y
-	_dom_bx(_dom_span(r, s, a - 0.1, e + 0.1, HM_T + 0.06), 0.92, 1.02, d.beam_color)
-	_dom_bx(_dom_span(r, s, a - 0.1, e + 0.1, HM_T + 0.06), 2.08, 2.2, d.beam_color, 0.0, true)
-	_dom_bx(_dom_span(r, s, a - 0.08, a, HM_T + 0.04), 1.02, 2.08, d.beam_color)
-	_dom_bx(_dom_span(r, s, e, e + 0.08, HM_T + 0.04), 1.02, 2.08, d.beam_color)
-	_dom_bx(_dom_span(r, s, n.x - 0.03, n.x + 0.03, 0.03), 1.02, 2.08, d.beam_color)
-	_dom_bx(_dom_span(r, s, a, e, 0.03), 1.52, 1.58, d.beam_color)
+	_dom_bx(_dom_span(r, s, a - 0.1, e + 0.1, HM_T + 0.06, R), 0.92, 1.02, d.beam_color)
+	_dom_bx(_dom_span(r, s, a - 0.1, e + 0.1, HM_T + 0.06, R), 2.08, 2.2, d.beam_color, 0.0, true)
+	_dom_bx(_dom_span(r, s, a - 0.08, a, HM_T + 0.04, R), 1.02, 2.08, d.beam_color)
+	_dom_bx(_dom_span(r, s, e, e + 0.08, HM_T + 0.04, R), 1.02, 2.08, d.beam_color)
+	_dom_bx(_dom_span(r, s, n.x - 0.03, n.x + 0.03, 0.03, R), 1.02, 2.08, d.beam_color)
+	_dom_bx(_dom_span(r, s, a, e, 0.03, R), 1.52, 1.58, d.beam_color)
 	# снаружи: ставни и ящик с цветами
 	var dv := Vector2(HM_SIDES[s])
 	for u: float in [a - 0.08 - n.y * 0.7, e + 0.08]:
-		var q := _dom_span(r, s, u, u + n.y * 0.7, 0.04)
+		var q := _dom_span(r, s, u, u + n.y * 0.7, 0.04, R)
 		q.position += dv * (HM_T + 0.04)
 		_dom_bx(q, 1.0, 2.1, d.shutter_color)
 	if d.flowers:
-		var q := _dom_span(r, s, a - 0.05, e + 0.05, 0.11)
+		var q := _dom_span(r, s, a - 0.05, e + 0.05, 0.11, R)
 		q.position += dv * (HM_T + 0.15)
 		_dom_bx(q, 0.7, 0.9, d.beam_color.lightened(0.15))
 		var cols := [Color(0.95, 0.55, 0.62), Color(1.0, 0.86, 0.45), Color(0.98, 0.96, 0.92), Color(0.72, 0.6, 0.95)]
 		var k := 0
 		var u := a
 		while u < e - 0.05:
-			var f := _dom_span(r, s, u, u + 0.12, 0.07)
+			var f := _dom_span(r, s, u, u + 0.12, 0.07, R)
 			f.position += dv * (HM_T + 0.15)
 			_dom_bx(f, 0.9, 0.98 + 0.05 * float(k % 2), Color(0.42, 0.62, 0.32))
 			_dom_bx(f, 0.98 + 0.05 * float(k % 2), 1.08 + 0.05 * float(k % 2), cols[(k + r.x * 3 + r.y + s) % 4 if (k + r.x * 3 + r.y + s) >= 0 else 0])
@@ -487,12 +630,13 @@ func _dom_window(r: Vector2i, s: int, n: Vector2, d: HomeDef) -> void:
 			k += 1
 
 # крыша ступеньками: чем дальше от края, тем выше. Годится для комнат, стоящих как угодно
-func _dom_roof(rooms: Array[Vector2i], wh: float, d: HomeDef) -> void:
+func _dom_roof(rooms: Array[Vector2i], wh: float, d: HomeDef, R := HM_R, solid: Node3D = null) -> void:
 	var on := {}
+	var m := roundi(R * 2.0)
 	for r: Vector2i in rooms:
-		for z in range(-1, 13):
-			for x in range(-1, 13):
-				on[Vector2i(r.x * 12 + x, r.y * 12 + z)] = true
+		for z in range(-1, m + 1):
+			for x in range(-1, m + 1):
+				on[Vector2i(r.x * m + x, r.y * m + z)] = true
 	var k := 0
 	_rl_as("tiles")
 	while not on.is_empty() and k < 40:
@@ -516,7 +660,11 @@ func _dom_roof(rooms: Array[Vector2i], wh: float, d: HomeDef) -> void:
 			for z in n:
 				for x in w:
 					left.erase(c + Vector2i(x, z))
-			_vox_box(Vector3(float(c.x) * 0.5, y0, float(c.y) * 0.5), Vector3(float(c.x + w) * 0.5, y0 + d.roof_step, float(c.y + n) * 0.5), d.roof_color.darkened(0.07 * float(k % 2)))
+			var mn := Vector3(float(c.x) * 0.5, y0, float(c.y) * 0.5)
+			var mx := Vector3(float(c.x + w) * 0.5, y0 + d.roof_step, float(c.y + n) * 0.5)
+			_vox_box(mn, mx, d.roof_color.darkened(0.07 * float(k % 2)))
+			if solid != null:
+				_dom_solid(solid, mn, mx)
 		var next := {}
 		for c: Vector2i in on:
 			var all := true
@@ -529,11 +677,11 @@ func _dom_roof(rooms: Array[Vector2i], wh: float, d: HomeDef) -> void:
 		k += 1
 
 # крыльцо: ступеньки до земли, под ногами — ровный скат
-func _dom_steps(root: Node3D, o: Vector3, door: Array, deep: float, ghost: bool) -> void:
+func _dom_steps(root: Node3D, o: Vector3, door: Array, deep: float, ghost: bool, R := HM_R) -> void:
 	var d: Vector2i = HM_SIDES[int(door[2])]
 	var dv := Vector3(float(d.x), 0.0, float(d.y))
 	var sd := Vector3(-dv.z, 0.0, dv.x)
-	var st := _dom_porch(Vector3.ZERO, door, 0.15)
+	var st := _dom_porch(Vector3.ZERO, door, 0.15, R)
 	_rl_as("stone")
 	var n := 0
 	while n < 16:
@@ -561,13 +709,12 @@ func _dom_steps(root: Node3D, o: Vector3, door: Array, deep: float, ghost: bool)
 	root.add_child(cs)
 
 # дверь на петле: сама открывается тому, кто подошёл
-func _dom_door(root: Node3D, b: Dictionary) -> void:
-	var dr: Array = b["h"]["door"]
+func _dom_door(root: Node3D, b: Dictionary, dr: Array, R: float) -> void:
 	var d := _domd()
 	var hinge := Node3D.new()
 	var s := int(dr[2])
 	var dv := Vector3(float(HM_SIDES[s].x), 0.0, float(HM_SIDES[s].y))
-	var m := _dom_porch(Vector3.ZERO, dr, 0.0)
+	var m := _dom_porch(Vector3.ZERO, dr, 0.0, R)
 	hinge.position = m - dv.cross(Vector3.UP) * HM_DOOR
 	hinge.rotation.y = atan2(dv.x, dv.z)
 	root.add_child(hinge)
@@ -578,9 +725,7 @@ func _dom_door(root: Node3D, b: Dictionary) -> void:
 	for y: float in [0.45, 1.85]:
 		_mesh_box(hinge, Vector3(sx * w * 0.5, y, 0.0), Vector3(w * 0.94, 0.14, 0.13), d.beam_color)
 	_mesh_box(hinge, Vector3(sx * (w - 0.16), 1.1, 0.0), Vector3(0.08, 0.08, 0.2), Color(0.9, 0.72, 0.35))
-	b["hinge"] = hinge
-	b["yaw"] = hinge.rotation.y
-	b["turn"] = sx * 1.75
+	(b["hs"] as Array).append({"n": hinge, "at": m, "yaw": hinge.rotation.y, "turn": sx * 1.75, "swing": 0.0})
 
 # ───── МЕБЕЛЬ ─────
 
@@ -695,7 +840,45 @@ func _dom_needs(p: HomePartDef) -> Dictionary:
 			out[id] = int(out.get(id, 0)) + maxi(1, roundi(float(n) * _domd().cost))
 	return out
 
+# начатые заготовки: из одной порции материалов выходит p.gives частей
+func _dom_left(p: HomePartDef) -> int:
+	return int((sv.get("home_left", {}) as Dictionary).get(str(p.kind), 0))
+
+func _dom_left_set(p: HomePartDef, n: int) -> void:
+	if not sv.get("home_left") is Dictionary:
+		sv["home_left"] = {}
+	sv["home_left"][str(p.kind)] = n
+
+func _dom_pay(p: HomePartDef) -> void:
+	if _dom_left(p) > 0:
+		_dom_left_set(p, _dom_left(p) - 1)
+		return
+	var n := _dom_needs(p)
+	for id: String in n:
+		_mat_take(id, int(n[id]))
+	if p.gives > 1:
+		_dom_left_set(p, p.gives - 1)
+
+# вернуть за одну часть: заготовкой, а набралась целая порция — материалами
+func _dom_refund(p: HomePartDef) -> void:
+	if p == null:
+		return
+	if p.gives > 1:
+		_dom_left_set(p, _dom_left(p) + 1)
+		if _dom_left(p) < p.gives:
+			return
+		_dom_left_set(p, _dom_left(p) - p.gives)
+	var n := _dom_needs(p)
+	for id: String in n:
+		if _need_litter(id) != null:
+			lit_bag[id] = int(lit_bag.get(id, 0)) + int(n[id])
+			continue
+		for i in int(n[id]):
+			_dom_give(_mat_item(id))
+
 func _dom_can(p: HomePartDef) -> bool:
+	if _dom_left(p) > 0:
+		return true
 	var n := _dom_needs(p)
 	return n.keys().all(func(id: String) -> bool: return _mat_count(id) >= int(n[id]))
 
@@ -710,9 +893,14 @@ func _dom_stop_word(p: HomePartDef) -> String:
 		1:
 			if _dom_saved().is_empty():
 				return "Сначала нужен домик"
+		6:
+			pass
+		7, 8, 9, 10:
+			if not _dom_saved().any(func(h: Dictionary) -> bool: return h.has("tiles")):
+				return "Сначала положи пол"
 		_:
 			if _dom_saved().is_empty():
-				return "Сначала нужен домик: это ставят внутри"
+				return "Сначала нужен дом: это ставят внутри"
 	return ""
 
 func _craft_show(keep: bool) -> void:
@@ -727,16 +915,23 @@ func _craft_show(keep: bool) -> void:
 		var needs := _dom_needs(p)
 		_craft_rows.append(p)
 		rows.append({"title": p.title, "desc": p.description, "can": bad == "" and _dom_can(p), "now": false, "gold": 0, "icon": _wheel_icon("home_%d" % p.kind),
-			"effect": bad if bad != "" else ["Займёт место 6 на 6 м", "Подойди к дому и встань лицом к стене", "Ставят внутри дома", "Ставят внутри дома. Ячеек: %d" % _domd().chest_slots, "Ставят внутри дома", "Ставят внутри дома"][p.kind],
-			"needs": needs.keys().map(func(id: String) -> Dictionary: return _need_row(id, int(needs[id]))), "do": "Построить" if p.kind < 2 else "Поставить"})
+			"effect": bad if bad != "" else ["Займёт место 6 на 6 м", "Подойди к дому и встань лицом к стене", "Ставят внутри дома", "Ставят внутри дома. Ячеек: %d" % _domd().chest_slots, "Ставят внутри дома", "Ставят внутри дома",
+				"Плита 2 на 2 м", "Встаёт на край пола", "Встаёт на край пола или вместо глухой стены", "Встаёт на край пола или вместо глухой стены", "Кладут над полом, держится на стенах"][p.kind] + _dom_gives_text(p),
+			"needs": needs.keys().map(func(id: String) -> Dictionary: return _need_row(id, int(needs[id]))), "do": "Построить" if p.kind < 2 else ("Ставить" if p.kind > 5 else "Поставить")})
 	if not _dom_saved().is_empty():
 		var near := surface and not _dom_near(14.0).is_empty()
-		for m: Array in [["move", "Переставить мебель", "Взять кровать, сундук или другое и поставить иначе. Вещи внутри останутся."], ["undo", "Разобрать", "Убрать мебель, комнату или весь дом. Все материалы вернутся."]]:
+		var piece := _dom_saved().any(func(h: Dictionary) -> bool: return h.has("tiles"))
+		for m: Array in [["move", "Переставить мебель", "Взять кровать, сундук или другое и поставить иначе. Вещи внутри останутся."], ["undo", "Разобрать", "Убирать по одной части или мебель. Все материалы вернутся." if piece else "Убрать мебель, комнату или весь дом. Все материалы вернутся."]]:
 			_craft_rows.append(m[0])
 			rows.append({"title": m[1], "desc": m[2], "can": near, "now": false, "gold": 0, "icon": _wheel_icon("home_" + String(m[0])), "effect": "" if near else "Подойди к своему дому", "needs": [], "do": "Выбрать"})
 	craft_ui.look_only(false, _craft_view)
 	craft_ui.show_rows(tabs.map(_craft_tab_name), tabs.find(HM_TAB), rows,
 		"Домов: %d  ·  %s" % [_dom_saved().size(), ", ".join(_dom_stock())], keep)
+
+func _dom_gives_text(p: HomePartDef) -> String:
+	if p.gives < 2:
+		return ""
+	return ". Из этого выйдет %d шт." % p.gives + ("  ·  Уже готово: %d" % _dom_left(p) if _dom_left(p) > 0 else "")
 
 # что уже лежит в сумке из нужного для стройки
 func _dom_stock() -> Array:
@@ -773,10 +968,13 @@ func _craft_open(forge: bool, view := false) -> void:
 
 # ───── СТАВИМ ─────
 
-func _dom_near(r: float) -> Dictionary:
+# kind: "" — любой дом, "room" — готовый, "part" — из частей
+func _dom_near(r: float, kind := "") -> Dictionary:
 	var best := {}
 	var bd := r
 	for b: Dictionary in _dom_all:
+		if kind != "" and (kind == "part") != (b["h"] as Dictionary).has("tiles"):
+			continue
 		var bx: Rect2 = b["box"]
 		var p := Vector2(player.global_position.x - _dom_o(b).x, player.global_position.z - _dom_o(b).z)
 		var d := p.distance_to(p.clamp(bx.position, bx.end))
@@ -843,9 +1041,15 @@ func _dom_think() -> void:
 					_dom_plan = _dom_plan_home()
 				1:
 					_dom_plan = _dom_plan_room()
+				6:
+					_dom_plan = _dom_plan_floor()
+				7, 8, 9:
+					_dom_plan = _dom_plan_wall(_dom_part.kind)
+				10:
+					_dom_plan = _dom_plan_roof()
 				_:
 					_dom_plan = _dom_plan_furn(_dom_part.kind)
-			key = str([_dom_plan.get("h"), _dom_plan.get("y"), _dom_plan.get("it"), _dom_plan.get("room")])
+			key = str([_dom_plan.get("h"), _dom_plan.get("y"), _dom_plan.get("it"), _dom_plan.get("room"), _dom_plan.get("tile"), _dom_plan.get("edge"), _dom_plan.get("roof")])
 			if key != _dom_ghost_key:
 				_dom_ghost_key = key
 				_dom_ghost_make()
@@ -905,15 +1109,15 @@ func _dom_try(c: Vector2i, s: int) -> Dictionary:
 const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь"}
 
 # почему на этой земле не построить комнату с углом в клетке c. own — дом, к которому пристраивают
-func _dom_land_bad(c: Vector2i, own: Dictionary) -> String:
-	for y in range(-1, HM_N + 1):
-		for x in range(-1, HM_N + 1):
+func _dom_land_bad(c: Vector2i, own: Dictionary, n := HM_N) -> String:
+	for y in range(-1, n + 1):
+		for x in range(-1, n + 1):
 			var q := c + Vector2i(x, y)
 			if q.x < 4 or q.y < 4 or q.x > MAP_W - 5 or q.y > MAP_H - 5 or not _walk(q):
 				return "Здесь дом не поставить"
 			if pool_map[_idx(q.x, q.y)] == 1:
 				return "Слишком близко к воде"
-			var edge := x < 0 or y < 0 or x == HM_N or y == HM_N
+			var edge := x < 0 or y < 0 or x == n or y == n
 			var what := String(surf_props.get(q, ""))
 			if surf_road.size() > 0 and surf_road[_idx(q.x, q.y)] == 1:
 				return "Мешает дорога"
@@ -924,23 +1128,23 @@ func _dom_land_bad(c: Vector2i, own: Dictionary) -> String:
 					return "Здесь уже комната"
 			elif what != "" and what != "mat" and not (edge and what in ["under_tree", "near_rock", "path"]):
 				return "Мешает %s" % HM_WHAT.get(what, "то, что здесь стоит")
-	var r := Rect2(Vector2(c) * CELL, Vector2.ONE * HM_R)
+	var r := Rect2(Vector2(c) * CELL, Vector2.ONE * CELL * float(n))
 	for it: Dictionary in interacts:
 		if it.has("hm") or it.has("pickup") or String(it["kind"]) == "plant" or bool(it.get("used", false)):
 			continue
 		if r.grow(0.6).has_point(Vector2((it["pos"] as Vector3).x, (it["pos"] as Vector3).z)):
 			return "Место занято: сначала убери то, что здесь стоит"
 	for m: Dictionary in surf_marks:
-		if String(m["kind"]) != "home" and Vector2(m["cell"]).distance_to(Vector2(c) + Vector2.ONE * 1.5) < 4.0:
+		if String(m["kind"]) != "home" and Vector2(m["cell"]).distance_to(Vector2(c) + Vector2.ONE * float(n) * 0.5) < 2.5 + float(n) * 0.5:
 			return "Слишком близко к другому месту"
-	if r.grow(0.7).has_point(Vector2(player.global_position.x, player.global_position.z)):
+	if n > 1 and r.grow(0.7).has_point(Vector2(player.global_position.x, player.global_position.z)):
 		return "Отойди: ты стоишь на этом месте"
 	return ""
 
 func _dom_plan_room() -> Dictionary:
-	var b := _dom_near(9.0)
+	var b := _dom_near(9.0, "room")
 	if b.is_empty():
-		return {"ok": false, "why": "Подойди к своему дому"}
+		return {"ok": false, "why": "Подойди к готовому домику"}
 	var rooms := _dom_rooms(b["h"])
 	var o := _dom_o(b)
 	# изнутри — за стену, на которую смотрят; снаружи — куда смотрят
@@ -988,25 +1192,28 @@ func _dom_plan_furn(kind: int) -> Dictionary:
 	var o := _dom_o(b)
 	var rooms := _dom_rooms(b["h"])
 	var at := player.global_position + fw * (0.75 + absf(fw.x) * s.x + absf(fw.z) * s.y)
-	var r := _dom_room_at(b, at)
-	if not rooms.has(r):
-		r = _dom_room_at(b, player.global_position)
-	var in0 := Vector2(r) * HM_R + Vector2.ONE * (HM_T + 0.08) + s
-	var in1 := Vector2(r + Vector2i.ONE) * HM_R - Vector2.ONE * (HM_T + 0.08) - s
-	var l := Vector2(snappedf(at.x - o.x, 0.25), snappedf(at.z - o.z, 0.25)).clamp(in0, in1)
-	var me := Rect2(l - s, s * 2.0)
+	var l := Vector2(snappedf(at.x - o.x, 0.25), snappedf(at.z - o.z, 0.25))
 	var why := ""
-	for it: Dictionary in b["h"]["items"]:
-		if _dom_from.has("it") and is_same(it, _dom_from["it"]):
-			continue
-		var t := _dom_half(int(it["k"]), int(it["q"]))
-		if Rect2(Vector2(float(it["x"]), float(it["z"])) - t, t * 2.0).grow(0.04).intersects(me):
-			why = "Здесь уже стоит мебель"
-	for w: Array in b["walls"]:
-		if int(w[2]) > 0 and float(w[4]) == 0.0:
-			var g := HM_DOOR if int(w[2]) == 1 else HM_ARCH * 0.7
-			if _dom_span(w[3], w[1], HM_R * 0.5 - g, HM_R * 0.5 + g, 1.1).intersects(me):
-				why = "Так не пройти: здесь дверь" if int(w[2]) == 1 else "Так не пройти в соседнюю комнату"
+	if (b["h"] as Dictionary).has("tiles"):
+		# плиты мельче кровати: ближайшее место, где она вся на полу и не в стене
+		var best := Vector2.INF
+		for y in range(-5, 6):
+			for x in range(-5, 6):
+				var t := l + Vector2(x, y) * 0.25
+				if t.distance_to(l) < best.distance_to(l) and _dom_furn_bad(b, Rect2(t - s, s * 2.0)) == "":
+					best = t
+		if best != Vector2.INF:
+			l = best
+		why = _dom_furn_bad(b, Rect2(l - s, s * 2.0))
+	else:
+		var r := _dom_room_at(b, at)
+		if not rooms.has(r):
+			r = _dom_room_at(b, player.global_position)
+		var in0 := Vector2(r) * HM_R + Vector2.ONE * (HM_T + 0.08) + s
+		var in1 := Vector2(r + Vector2i.ONE) * HM_R - Vector2.ONE * (HM_T + 0.08) - s
+		l = l.clamp(in0, in1)
+		why = _dom_furn_bad(b, Rect2(l - s, s * 2.0))
+	var me := Rect2(l - s, s * 2.0)
 	# герой на пути — сам отступит назад, если есть куда
 	var pp := Vector2(player.global_position.x - o.x, player.global_position.z - o.z)
 	var step := pp
@@ -1015,9 +1222,33 @@ func _dom_plan_furn(kind: int) -> Dictionary:
 		while k < 2.4 and me.grow(0.38).has_point(step):
 			k += 0.1
 			step = pp - Vector2(fw.x, fw.z) * k
-		if me.grow(0.38).has_point(step) or step != pp and (not rooms.has(Vector2i((step / HM_R).floor())) or _dom_in_wall(o + Vector3(step.x, 0.0, step.y)) or _dom_busy(b, step)):
+		if me.grow(0.38).has_point(step) or step != pp and (not rooms.has(Vector2i((step / float(b["R"])).floor())) or _dom_in_wall(o + Vector3(step.x, 0.0, step.y)) or _dom_busy(b, step)):
 			why = "Отойди на шаг"
 	return {"ok": why == "", "why": why, "b": b, "o": o, "step": step - pp, "it": {"k": kind, "x": l.x, "z": l.y, "q": q}}
+
+# почему мебель сюда не встанет
+func _dom_furn_bad(b: Dictionary, me: Rect2) -> String:
+	var R: float = b["R"]
+	for it: Dictionary in b["h"]["items"]:
+		if _dom_from.has("it") and is_same(it, _dom_from["it"]):
+			continue
+		var t := _dom_half(int(it["k"]), int(it["q"]))
+		if Rect2(Vector2(float(it["x"]), float(it["z"])) - t, t * 2.0).grow(0.04).intersects(me):
+			return "Здесь уже стоит мебель"
+	if R < HM_R:
+		var rooms := _dom_rooms(b["h"])
+		for y in range(floori(me.position.y / R), floori(me.end.y / R) + 1):
+			for x in range(floori(me.position.x / R), floori(me.end.x / R) + 1):
+				if not rooms.has(Vector2i(x, y)):
+					return "Здесь не хватает пола"
+	for w: Array in b["walls"]:
+		if R < HM_R and (w[0] as Rect2).grow(0.06).intersects(me):
+			return "Мешает стена"
+		if int(w[2]) > 0 and float(w[4]) == 0.0:
+			var g := HM_DOOR if int(w[2]) == 1 else HM_ARCH * 0.7
+			if _dom_span(w[3], w[1], R * 0.5 - g, R * 0.5 + g, 1.1 if R == HM_R else 0.8, R).intersects(me):
+				return "Так не пройти: здесь дверь" if int(w[2]) == 1 else "Так не пройти в соседнюю комнату"
+	return ""
 
 # стоит ли в этой точке мебель
 func _dom_busy(b: Dictionary, p: Vector2) -> bool:
@@ -1050,6 +1281,8 @@ func _dom_pick() -> Dictionary:
 		return {"ok": why == "", "why": why, "b": b, "e": best}
 	if _dom_mode == "move":
 		return {"ok": false, "why": "Посмотри на мебель вблизи", "b": b}
+	if (b["h"] as Dictionary).has("tiles"):
+		return _dom_pick_piece(b)
 	var rooms := _dom_rooms(b["h"])
 	if rooms.size() == 1:
 		var bad := "Сначала разбери мебель внутри" if not (b["h"]["items"] as Array).is_empty() else ""
@@ -1093,7 +1326,9 @@ func _dom_ghost_make() -> void:
 	g.position = _dom_plan["o"]
 	world_root.add_child(g)
 	_dom_ghost = g
-	if _dom_plan.has("it"):
+	if _dom_plan.has("tile") or _dom_plan.has("edge") or _dom_plan.has("roof"):
+		_dom_ghost_piece(g)
+	elif _dom_plan.has("it"):
 		var it: Dictionary = _dom_plan["it"]
 		g.position += Vector3(float(it["x"]), 0.02, float(it["z"]))
 		g.rotation.y = float(it["q"]) * PI * 0.5
@@ -1139,12 +1374,16 @@ func _dom_frame() -> void:
 		_dom_mark.material_override = m
 		_dom_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		world_root.add_child(_dom_mark)
-	_dom_mark.visible = _dom_plan.has("e") or _dom_plan.has("room")
+	_dom_mark.visible = _dom_plan.has("e") or _dom_plan.has("room") or _dom_plan.has("aabb")
 	if not _dom_mark.visible:
 		return
 	(_dom_mark.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.85, 0.45, 0.3) if bool(_dom_plan["ok"]) else Color(1.0, 0.4, 0.3, 0.25)
 	var b: Dictionary = _dom_plan["b"]
-	if _dom_plan.has("e"):
+	if _dom_plan.has("aabb"):
+		var bb: AABB = _dom_plan["aabb"]
+		(_dom_mark.mesh as BoxMesh).size = bb.size
+		_dom_mark.global_position = _dom_o(b) + bb.get_center()
+	elif _dom_plan.has("e"):
 		var it: Dictionary = _dom_plan["e"]["it"]
 		var s := _dom_half(int(it["k"]), int(it["q"]))
 		(_dom_mark.mesh as BoxMesh).size = Vector3(s.x * 2.0 + 0.12, 1.1, s.y * 2.0 + 0.12)
@@ -1163,16 +1402,28 @@ func _dom_prompt() -> String:
 		return String(_dom_plan.get("why", "")) + tail
 	match _dom_mode:
 		"place":
-			return "[E] Поставить: %s" % _dom_part.title + tail
+			var left := ""
+			if _dom_part.kind > 5:
+				var n := _dom_left(_dom_part)
+				var need := _dom_needs(_dom_part)
+				if not need.is_empty():
+					n += _dom_part.gives * int(need.keys().map(func(id: String) -> int: return _mat_count(id) / int(need[id])).min())
+				left = "  ·  хватит ещё на %d" % n
+			return "[E] Поставить: %s" % _dom_part.title + left + tail
 		"move":
 			return "[E] Взять: %s" % _dom_item_title(_dom_plan["e"]["it"]) + tail
 	if _dom_plan.has("e"):
 		return "[E] Разобрать: %s. Вернётся %s" % [_dom_item_title(_dom_plan["e"]["it"]), _dom_back_text(_dom_def(int(_dom_plan["e"]["it"]["k"])))] + tail
+	if _dom_plan.has("piece"):
+		return "[E] Разобрать: %s" % _dom_def_title(int(_dom_plan["piece"])) + tail
 	return "[E] Разобрать %s. Вернётся %s" % ["дом" if _dom_plan.has("all") else "эту комнату", _dom_back_text(_dom_def(0 if _dom_plan.has("all") else 1))] + tail
 
 func _dom_item_title(it: Dictionary) -> String:
-	var p := _dom_def(int(it["k"]))
-	return p.title if p != null else "мебель"
+	return _dom_def_title(int(it["k"]))
+
+func _dom_def_title(kind: int) -> String:
+	var p := _dom_def(kind)
+	return p.title if p != null else "часть дома"
 
 # поставить, взять или разобрать то, что показано
 func _dom_act() -> void:
@@ -1203,9 +1454,10 @@ func _dom_put() -> void:
 		if not _dom_can(p):
 			_say("Не хватает материалов", 1.6)
 			return
-		var n := _dom_needs(p)
-		for id: String in n:
-			_mat_take(id, int(n[id]))
+		_dom_pay(p)
+	if HM_PIECES.has(p.kind):
+		_dom_put_piece(p, plan)
+		return
 	var h: Dictionary
 	var at: Vector3
 	match p.kind:
@@ -1257,7 +1509,10 @@ func _dom_undo() -> void:
 	var p: HomePartDef
 	var rects: Array[Rect2] = []
 	rects.append_array(b["rects"])
-	if _dom_plan.has("e"):
+	if _dom_plan.has("piece"):
+		p = _dom_def(int(_dom_plan["piece"]))
+		_dom_cut_piece(h, _dom_plan)
+	elif _dom_plan.has("e"):
 		var it: Dictionary = _dom_plan["e"]["it"]
 		p = _dom_def(int(it["k"]))
 		if not (it.get("it", {}) as Dictionary).is_empty():
@@ -1274,23 +1529,350 @@ func _dom_undo() -> void:
 		var r: Vector2i = _dom_plan["room"]
 		h["rooms"] = (h["rooms"] as Array).filter(func(x: Array) -> bool: return Vector2i(int(x[0]), int(x[1])) != r)
 	var at := player.global_position
-	_dom_redo(h, rects)
+	_dom_redo(h, rects, not _dom_plan.has("piece") or int(_dom_plan["piece"]) == 6)
 	# материалы возвращаются по стопкам: сколько потратили по нынешним ценам
-	var n := _dom_needs(p) if p != null else {}
-	for id: String in n:
-		if _need_litter(id) != null:
-			lit_bag[id] = int(lit_bag.get(id, 0)) + int(n[id])
-			continue
-		for i in int(n[id]):
-			_dom_give(_mat_item(id))
+	_dom_refund(p)
 	_burst(at + _dom_look(), Color(0.75, 0.62, 0.45), 14, 2.6)
 	Audio.play("tent", at)
-	if p != null:
+	if p != null and not _dom_plan.has("piece"):
 		_log("Разобрано: %s" % p.title, Color(1.0, 0.85, 0.6))
 	if _dom_saved().is_empty():
 		_dom_stop()
 	_recalc()
 	_dom_store()
+
+# ───── ДОМ ИЗ ЧАСТЕЙ ─────
+
+# плита пола: у своего дома — к ближайшему краю, иначе начало нового дома
+func _dom_plan_floor() -> Dictionary:
+	var at := player.global_position + _dom_look() * 2.4
+	var b := _dom_near(5.0, "part")
+	if not b.is_empty():
+		var tiles := _dom_rooms(b["h"])
+		var best := Vector2i.ZERO
+		var bd := INF
+		for r: Vector2i in tiles:
+			for d: Vector2i in HM_SIDES:
+				var m := _dom_mid(_dom_o(b), r + d, CELL)
+				var far := Vector2(m.x - at.x, m.z - at.z).length()
+				if far < bd and not tiles.has(r + d):
+					bd = far
+					best = r + d
+		if bd < 3.0:
+			var c0 := Vector2i(int(b["h"]["cell"][0]), int(b["h"]["cell"][1]))
+			var g := _dom_ground(_dom_rect(_dom_o(b), best, CELL))
+			var lo := minf(g.x, float(b["lo"]))
+			var hi := maxf(g.y, float(b["hi"]))
+			var why := _dom_land_bad(c0 + best, b, 1)
+			if tiles.size() >= _domd().max_tiles:
+				why = "В доме уже %d плит пола, больше нельзя" % tiles.size()
+			elif why == "" and hi - lo > _domd().slope + 1.2:
+				why = "Слишком круто, нужно место поровнее"
+			var o := Vector3(_dom_o(b).x, hi + HM_UP, _dom_o(b).z)
+			return {"ok": why == "", "why": why, "b": b, "tile": best, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
+	var c := _cell_of(at)
+	var key := [c, _dom_all.size(), "floor"]
+	if key == _dom_seek_key and _dom_plan.has("tile"):
+		return _dom_plan
+	_dom_seek_key = key
+	var why := ""
+	for d: Vector2i in [Vector2i.ZERO] + HM_SIDES + [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		var bad := _dom_land_bad(c + d, {}, 1)
+		if d == Vector2i.ZERO:
+			why = bad
+		if bad == "":
+			c += d
+			why = ""
+			break
+	if _dom_saved().size() >= _domd().max_homes:
+		why = "Домов уже %d, больше нельзя. Лишний можно разобрать" % _dom_saved().size()
+	var o := Vector3(float(c.x) * CELL, 0.0, float(c.y) * CELL)
+	var g := _dom_ground(_dom_rect(o, Vector2i.ZERO, CELL))
+	o.y = g.y + HM_UP
+	return {"ok": why == "", "why": why, "h": {"cell": [c.x, c.y], "tiles": [[0, 0]], "walls": [], "roof": [], "items": []}, "tile": Vector2i.ZERO, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
+
+# края плит: ключ — [плита, 0 — северный край | 1 — западный]
+func _dom_edges(r: Vector2i) -> Array[Vector3i]:
+	return [Vector3i(r.x, r.y, 0), Vector3i(r.x + 1, r.y, 1), Vector3i(r.x, r.y + 1, 0), Vector3i(r.x, r.y, 1)]
+
+func _dom_edge_mid(e: Vector3i) -> Vector2:
+	return Vector2(float(e.x) + (0.5 if e.z == 0 else 0.0), float(e.y) + (0.0 if e.z == 0 else 0.5)) * CELL
+
+func _dom_edge_rect(e: Vector3i) -> Rect2:
+	return _dom_span(Vector2i(e.x, e.y), 0 if e.z == 0 else 3, 0.0, CELL, HM_T, CELL)
+
+func _dom_edge_map(h: Dictionary) -> Dictionary:   # край → вид стены на нём
+	var out := {}
+	for w: Array in h["walls"]:
+		out[Vector3i(int(w[0]), int(w[1]), int(w[2]))] = int(w[3])
+	return out
+
+func _dom_here(b: Dictionary) -> Vector2:   # герой от угла дома
+	return Vector2(player.global_position.x - _dom_o(b).x, player.global_position.z - _dom_o(b).z)
+
+func _dom_plan_wall(kind: int) -> Dictionary:
+	var b := _dom_near(4.0, "part")
+	if b.is_empty():
+		return {"ok": false, "why": "Подойди к полу своего дома"}
+	var fw := Vector2(_dom_look().x, _dom_look().z)
+	var pp := _dom_here(b)
+	var on := _dom_edge_map(b["h"])
+	var best := Vector3i.ZERO
+	var bd := INF
+	for r: Vector2i in _dom_rooms(b["h"]):
+		for e: Vector3i in _dom_edges(r):
+			var m := _dom_edge_mid(e)
+			var far := m.distance_to(pp + fw * 1.4)
+			if far < bd and int(on.get(e, 0)) != kind and (m - pp).dot(fw) > -0.1:
+				bd = far
+				best = e
+	if bd > 2.6:
+		return {"ok": false, "why": "Встань лицом к краю пола", "b": b}
+	var why := ""
+	var q := _dom_edge_rect(best)
+	for it: Dictionary in b["h"]["items"]:
+		var t := _dom_half(int(it["k"]), int(it["q"]))
+		if Rect2(Vector2(float(it["x"]), float(it["z"])) - t, t * 2.0).intersects(q.grow(0.6 if kind == 9 else 0.0)):
+			why = "Мешает мебель"
+	# герой на этом краю — отступит назад
+	var step := pp
+	var k := 0.0
+	while k < 1.6 and q.grow(0.4).has_point(step):
+		k += 0.1
+		step = pp - fw * k
+	if q.grow(0.4).has_point(step) or step != pp and _dom_in_wall(_dom_o(b) + Vector3(step.x, 0.0, step.y)):
+		why = "Отойди на шаг"
+	return {"ok": why == "", "why": why, "b": b, "edge": best, "o": _dom_o(b), "y": _dom_o(b).y, "step": step - pp}
+
+func _dom_roof_held(r: Vector2i, roof: Array[Vector2i], on: Dictionary) -> bool:
+	return _dom_edges(r).any(func(e: Vector3i) -> bool: return on.has(e)) or HM_SIDES.any(func(d: Vector2i) -> bool: return roof.has(r + d))
+
+func _dom_plan_roof() -> Dictionary:
+	var b := _dom_near(6.0, "part")
+	if b.is_empty():
+		return {"ok": false, "why": "Подойди к своему дому"}
+	var fw := Vector2(_dom_look().x, _dom_look().z)
+	var at := _dom_here(b) + fw * 1.4
+	var roof := _dom_cells(b["h"]["roof"])
+	var on := _dom_edge_map(b["h"])
+	var best := Vector2i.ZERO
+	var bd := INF
+	var free := false
+	for r: Vector2i in _dom_rooms(b["h"]):
+		if roof.has(r):
+			continue
+		free = true
+		var far := ((Vector2(r) + Vector2.ONE * 0.5) * CELL).distance_to(at)
+		if far < bd and _dom_roof_held(r, roof, on):
+			bd = far
+			best = r
+	if bd > 7.0:
+		return {"ok": false, "why": "Крыша уже над всем полом" if not free else ("Сначала поставь стены: крыша держится на них" if bd == INF else "Подойди ближе"), "b": b}
+	return {"ok": true, "why": "", "b": b, "roof": best, "o": _dom_o(b), "y": _dom_o(b).y}
+
+func _dom_ghost_piece(g: Node3D) -> void:
+	_vox_begin()
+	if _dom_plan.has("tile"):
+		_dom_sh_floor(null, [_dom_plan["tile"]] as Array[Vector2i], CELL, _dom_plan["deep"])
+	elif _dom_plan.has("roof"):
+		_dom_sh_top(g, null, [_dom_plan["roof"]] as Array[Vector2i], CELL)
+	else:
+		var e: Vector3i = _dom_plan["edge"]
+		var tiles: Array = _dom_plan["b"]["h"]["tiles"]
+		for w: Array in _dom_part_walls({"tiles": tiles, "walls": [[e.x, e.y, e.z, _dom_part.kind]]}):
+			_dom_sh_wall(null, w, CELL)
+			g.scale = Vector3.ONE * 1.002   # поверх стены, которую заменят
+	_dom_flush(g, true)
+
+func _dom_put_piece(p: HomePartDef, plan: Dictionary) -> void:
+	var h: Dictionary = plan["h"] if plan.has("h") else plan["b"]["h"]
+	var at: Vector3 = plan["o"]
+	if plan.has("h"):
+		_dom_saved().append(h)
+		at += Vector3(1, 0, 1)
+	elif plan.has("tile"):
+		(h["tiles"] as Array).append([plan["tile"].x, plan["tile"].y])
+		at = _dom_mid(at, plan["tile"], CELL)
+	elif plan.has("roof"):
+		(h["roof"] as Array).append([plan["roof"].x, plan["roof"].y])
+		at = _dom_mid(at, plan["roof"], CELL) + Vector3(0, _domd().wall_height, 0)
+	else:
+		var e: Vector3i = plan["edge"]
+		var was := int(_dom_edge_map(h).get(e, 0))
+		if was > 0:   # другая стена на том же месте: прежняя возвращается
+			_dom_wall_del(h, e)
+			_dom_refund(_dom_def(was))
+		(h["walls"] as Array).append([e.x, e.y, e.z, p.kind])
+		at += Vector3(_dom_edge_mid(e).x, 1.0, _dom_edge_mid(e).y)
+		player.global_position += Vector3(plan["step"].x, 0.0, plan["step"].y)
+	var b := _dom_redo(h, [], plan.has("tile"))
+	_dom_lift(b)
+	_burst(at + Vector3(0, 0.3, 0), Color(0.75, 0.62, 0.45), 8, 2.0)
+	Audio.play("tent", at)
+	_recalc()
+	_dom_store()
+	# части ставят подряд, пока есть из чего
+	_dom_ghost_key = ""
+	_dom_seek_key = []
+	_dom_plan = {}
+	if not _dom_can(p):
+		_dom_stop()
+		_say("Материалы кончились", 1.6)
+	else:
+		_dom_think()
+
+# пол лёг под ногами или поднялся: герой — на нём
+func _dom_lift(b: Dictionary) -> void:
+	if b.is_empty():
+		return
+	var pp := player.global_position
+	for r: Rect2 in b["rects"]:
+		if r.grow(0.5).has_point(Vector2(pp.x, pp.z)) and pp.y < _dom_o(b).y + 0.95 and pp.y > float(b["lo"]) - 1.0:
+			player.global_position.y = _dom_o(b).y + 0.95
+			return
+
+func _dom_wall_del(h: Dictionary, e: Vector3i) -> void:
+	h["walls"] = (h["walls"] as Array).filter(func(w: Array) -> bool: return Vector3i(int(w[0]), int(w[1]), int(w[2])) != e)
+
+# вся ли крыша держится: от каждой её части по крыше можно дойти до стены
+func _dom_roof_ok(roof: Array[Vector2i], on: Dictionary) -> bool:
+	var q := roof.filter(func(r: Vector2i) -> bool: return _dom_edges(r).any(func(e: Vector3i) -> bool: return on.has(e)))
+	var seen := {}
+	for r: Vector2i in q:
+		seen[r] = true
+	while not q.is_empty():
+		var c: Vector2i = q.pop_back()
+		for d: Vector2i in HM_SIDES:
+			if roof.has(c + d) and not seen.has(c + d):
+				seen[c + d] = true
+				q.append(c + d)
+	return seen.size() == roof.size()
+
+# что разобрать: стена вплотную перед героем, потом крыша над ним, потом пол
+func _dom_pick_piece(b: Dictionary) -> Dictionary:
+	var h: Dictionary = b["h"]
+	var fw := Vector2(_dom_look().x, _dom_look().z)
+	var pp := _dom_here(b)
+	var on := _dom_edge_map(h)
+	var roof := _dom_cells(h["roof"])
+	var tiles := _dom_rooms(h)
+	var wh := _domd().wall_height
+	var out := {"ok": false, "why": "Посмотри на часть дома вблизи", "b": b}
+	var bd := 1.7
+	for e: Vector3i in on:
+		var far := _dom_edge_mid(e).distance_to(pp + fw * 1.1)
+		if far < bd and (_dom_edge_mid(e) - pp).dot(fw) > 0.0:
+			bd = far
+			var less := on.duplicate()
+			less.erase(e)
+			var ok := _dom_roof_ok(roof, less)
+			var q := _dom_edge_rect(e).grow(0.1)
+			out = {"ok": ok, "why": "" if ok else "На этой стене держится крыша: сначала разбери её", "b": b, "piece": on[e], "edge": e, "aabb": AABB(Vector3(q.position.x, 0.0, q.position.y), Vector3(q.size.x, wh, q.size.y))}
+	if bool(out["ok"]):
+		return out
+	var near := func(a: Array[Vector2i], reach: float) -> Vector2i:
+		var best := Vector2i.MAX
+		var d := reach
+		for r: Vector2i in a:
+			var far := ((Vector2(r) + Vector2.ONE * 0.5) * CELL).distance_to(pp + fw * 1.2)
+			if far < d:
+				d = far
+				best = r
+		return best
+	# крыша: с ближней части, без которой остальная не повиснет
+	var may: Array[Vector2i] = []
+	for r: Vector2i in roof:
+		var less := roof.duplicate()
+		less.erase(r)
+		if _dom_roof_ok(less, on):
+			may.append(r)
+	var t: Vector2i = near.call(may, 5.0)
+	if t != Vector2i.MAX:
+		return {"ok": true, "why": "", "b": b, "piece": 10, "roof": t, "aabb": AABB(Vector3(float(t.x) * CELL, wh, float(t.y) * CELL), Vector3(CELL, 0.7, CELL))}
+	if out.has("piece"):
+		return out
+	t = near.call(tiles, 2.6)
+	if t == Vector2i.MAX:
+		return out
+	var why := ""
+	var rc := Rect2(Vector2(t) * CELL, Vector2.ONE * CELL)
+	for it: Dictionary in h["items"]:
+		var s := _dom_half(int(it["k"]), int(it["q"]))
+		if Rect2(Vector2(float(it["x"]), float(it["z"])) - s, s * 2.0).intersects(rc):
+			why = "Сначала разбери мебель"
+	for i in 4:
+		if on.has(_dom_edges(t)[i]) and not tiles.has(t + HM_SIDES[i]):
+			why = "Сначала разбери стену на этой плите"
+	if roof.has(t):
+		why = "Сначала разбери крышу"
+	if why == "" and tiles.size() > 1 and not _dom_whole(tiles, t):
+		why = "Без этой плиты дом распадётся на части"
+	return {"ok": why == "", "why": why, "b": b, "piece": 6, "tile": t, "aabb": AABB(Vector3(rc.position.x, -0.05, rc.position.y), Vector3(CELL, 0.12, CELL))}
+
+func _dom_cut_piece(h: Dictionary, plan: Dictionary) -> void:
+	if plan.has("edge"):
+		_dom_wall_del(h, plan["edge"])
+		return
+	var key := "tiles" if plan.has("tile") else "roof"
+	var r: Vector2i = plan["tile"] if plan.has("tile") else plan["roof"]
+	h[key] = (h[key] as Array).filter(func(x: Array) -> bool: return Vector2i(int(x[0]), int(x[1])) != r)
+	if (h["tiles"] as Array).is_empty():
+		var all := _dom_saved()
+		for i in range(all.size() - 1, -1, -1):
+			if is_same(all[i], h):
+				all.remove_at(i)
+
+# ───── КАМЕРА ВНУТРИ ─────
+# Герой в доме — камера стоит где обычно, даже за стеной, а крыша и стены между ней и героем не рисуются (галочка open_inside).
+# Тень от них остаётся, поэтому внутри по-прежнему свет фонаря, а не полдень.
+
+func _dom_inside() -> Dictionary:
+	if _dom_all.is_empty() or not surface or player == null:
+		return {}
+	var b := _dom_at(player.global_position)
+	if b.is_empty():
+		return {}
+	var y := player.global_position.y - _dom_o(b).y
+	return b if y > 0.3 and y < _domd().wall_height else {}
+
+func _house_through() -> Array[RID]:
+	var b := _dom_inside() if _domd().open_inside else {}
+	var out := super()
+	if not b.is_empty() and is_instance_valid(b["root"]):
+		out.append((b["root"] as StaticBody3D).get_rid())
+	return out
+
+# после камеры, каждый кадр
+func _crown_tick(delta: float) -> void:
+	super(delta)
+	if _dom_all.is_empty() or not is_instance_valid(world_root):
+		return
+	var me := _dom_inside() if _domd().open_inside and tp_on else {}
+	for b: Dictionary in _dom_all:
+		if not is_instance_valid(b["root"]):
+			continue
+		var on := not me.is_empty() and is_same(b, me)
+		if b.has("top"):
+			# крышу кладут — она видна насквозь, иначе не понять, где уже есть
+			_dom_veil(b["top"], 0 if not on else (2 if _dom_mode == "place" and _dom_part.kind == 10 else 1))
+		var eye := cam.global_position - _dom_o(b)
+		var pp := player.global_position - _dom_o(b)
+		for l: Dictionary in b["lines"]:
+			var p := (pp.x if int(l["ax"]) == 1 else pp.z) - float(l["at"])
+			var c := (eye.x if int(l["ax"]) == 1 else eye.z) - float(l["at"])
+			_dom_veil(l["n"], 1 if on and c * signf(p) < 0.3 else 0)
+
+# 0 — видно, 1 — не видно, но тень есть, 2 — полупрозрачно
+func _dom_veil(n: Node3D, how: int) -> void:
+	if int(n.get_meta("veil", 0)) == how:
+		return
+	n.set_meta("veil", how)
+	for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		var gi := g as GeometryInstance3D
+		if not gi.has_meta("shade"):
+			gi.set_meta("shade", gi.cast_shadow)
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if how == 1 else gi.get_meta("shade")
+		gi.transparency = 0.6 if how == 2 else 0.0
 
 # ───── ЖИЗНЬ В ДОМЕ ─────
 
@@ -1398,9 +1980,23 @@ func _dom_bed_at() -> Vector3:
 		if int(b["h"]["cell"][0]) == int(_dom_bed[0]) and int(b["h"]["cell"][1]) == int(_dom_bed[1]):
 			for it: Dictionary in b["h"]["items"]:
 				if int(it["k"]) == 2 and absf(float(it["x"]) - float(_dom_bed[2])) < 0.1 and absf(float(it["z"]) - float(_dom_bed[3])) < 0.1:
-					var r := Vector2i(floori(float(it["x"]) / HM_R), floori(float(it["z"]) / HM_R))
-					return _dom_mid(_dom_o(b), r)
+					return _dom_by_bed(b, it)
 	return Vector3.INF
+
+# где встать у кровати: середина комнаты, а в доме из частей — ближайшая свободная плита
+func _dom_by_bed(b: Dictionary, it: Dictionary) -> Vector3:
+	var at := Vector2(float(it["x"]), float(it["z"]))
+	var R: float = b["R"]
+	if R == HM_R:
+		return _dom_mid(_dom_o(b), Vector2i((at / R).floor()))
+	var best := _dom_item_pos(b, it) + Vector3(0, 0.8, 0)
+	var bd := INF
+	for r: Vector2i in _dom_rooms(b["h"]):
+		var q := (Vector2(r) + Vector2.ONE * 0.5) * R
+		if q.distance_to(at) < bd and not _dom_busy(b, q):
+			bd = q.distance_to(at)
+			best = _dom_o(b) + Vector3(q.x, 0.0, q.y)
+	return best
 
 var _dom_woke := false
 
@@ -1589,15 +2185,16 @@ func _car_frame(delta: float) -> void:
 		for l: OmniLight3D in b["lamps"]:
 			l.light_energy = move_toward(l.light_energy, lit, delta)
 		_dom_nests_tick(b, delta)
-		var m := _dom_porch(_dom_o(b), b["h"]["door"], 0.0)
 		var pp := player.global_position
-		var open := Vector2(pp.x - m.x, pp.z - m.z).length() < 1.9 and absf(pp.y - m.y) < 3.0
-		if not open:
-			for f: Dictionary in _fr:
-				if is_instance_valid(f.get("node")) and Vector2((f["node"] as Node3D).position.x - m.x, (f["node"] as Node3D).position.z - m.z).length() < 1.3:
-					open = true
-		b["swing"] = move_toward(float(b["swing"]), 1.0 if open else 0.0, delta * 3.2)
-		(b["hinge"] as Node3D).rotation.y = float(b["yaw"]) + float(b["turn"]) * smoothstep(0.0, 1.0, float(b["swing"]))
+		for hg: Dictionary in b["hs"]:
+			var m: Vector3 = _dom_o(b) + (hg["at"] as Vector3)
+			var open := Vector2(pp.x - m.x, pp.z - m.z).length() < 1.9 and absf(pp.y - m.y) < 3.0
+			if not open:
+				for f: Dictionary in _fr:
+					if is_instance_valid(f.get("node")) and Vector2((f["node"] as Node3D).position.x - m.x, (f["node"] as Node3D).position.z - m.z).length() < 1.3:
+						open = true
+			hg["swing"] = move_toward(float(hg["swing"]), 1.0 if open else 0.0, delta * 3.2)
+			(hg["n"] as Node3D).rotation.y = float(hg["yaw"]) + float(hg["turn"]) * smoothstep(0.0, 1.0, float(hg["swing"]))
 
 # взятую и не поставленную мебель — на место
 func _dom_stop_show() -> void:
@@ -1652,8 +2249,9 @@ func _dom_trial() -> String:
 	var sum := {}
 	for p: HomePartDef in _dom_parts():
 		var n := _dom_needs(p)
+		var k := ceili(float({6: 9, 7: 8, 8: 4, 9: 2, 10: 9}.get(p.kind, 1)) / float(maxi(1, p.gives)))   # дом из частей: 3 на 3 плиты
 		for id: String in n:
-			sum[id] = int(sum.get(id, 0)) + int(n[id])
+			sum[id] = int(sum.get(id, 0)) + int(n[id]) * k
 	for id: String in sum:
 		for i in int(sum[id]):
 			if _need_litter(id) != null:
