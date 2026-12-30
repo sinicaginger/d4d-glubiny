@@ -1000,7 +1000,7 @@ func _gain_xp(amount: int, kind := "", name_ := "", told := false) -> void:
 		player_hp = minf(max_hp, player_hp + max_hp * CFG.level_up_heal)
 		mana = max_mana
 		var why := _xp_why(kind, name_)
-		_say("%s\n+5 к здоровью, +3 к мане, +0.5 к урону" % (_xpd().level_up.format({"level": level, "why": why}) if why != "" else "Новый уровень: %d" % level), 3.0)
+		_say("%s\n+5 HP, +3 MP, +0.5 к урону" % (_xpd().level_up.format({"level": level, "why": why}) if why != "" else "Новый уровень: %d" % level), 3.0)
 		Audio.play("level_up")
 		relic_flash = 0.6
 		need = _xp_need()
@@ -1074,7 +1074,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 		var who := String(src.get("name", last_hit_by)) if not src.is_empty() else last_hit_by
 		if who == "":
 			who = "что-то"
-		_log_sum("hurt:" + who, dmg, who.left(1).to_upper() + who.substr(1) + ": −%d здоровья", Color(1.0, 0.55, 0.5))
+		_log_sum("hurt:" + who, dmg, who.left(1).to_upper() + who.substr(1) + ": −%d HP", Color(1.0, 0.55, 0.5))
 	iframes = CFG.hurt_iframes
 	hurt_flash = 0.6
 	shake = maxf(shake, 0.3)

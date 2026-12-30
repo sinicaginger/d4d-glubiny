@@ -305,11 +305,11 @@ func _stat_text(s: StatDef) -> String:
 		return s.desc
 	var parts: Array = []
 	if s.dmg != 0.0: parts.append(_pm(s.dmg * 100.0) + "% урона")
-	if s.hp != 0.0: parts.append(_pm(s.hp) + " здоровья")
+	if s.hp != 0.0: parts.append(_pm(s.hp) + " HP")
 	if s.crit != 0.0: parts.append(_pm(s.crit * 100.0) + "% крита")
 	if s.speed != 0.0: parts.append(_pm(s.speed * 100.0) + "% скорости")
 	if s.stamina_regen != 0.0: parts.append(_pm(s.stamina_regen * 100.0) + "% восстановления сил")
-	if s.mana != 0.0: parts.append(_pm(s.mana) + " маны")
+	if s.mana != 0.0: parts.append(_pm(s.mana) + " MP")
 	if s.armor != 0.0: parts.append(_pm(s.armor) + " брони")
 	return ", ".join(parts) + " за очко"
 
@@ -318,12 +318,12 @@ func _skill_gains(s: SkillDef) -> Array:
 	var p: Array = []
 	if s.p_dmg != 0.0: p.append(_pm(s.p_dmg * 100.0) + "% урона")
 	if s.p_armor != 0.0: p.append(_pm(s.p_armor) + " брони")
-	if s.p_hp != 0.0: p.append(_pm(s.p_hp) + " здоровья")
+	if s.p_hp != 0.0: p.append(_pm(s.p_hp) + " HP")
 	if s.p_crit != 0.0: p.append(_pm(s.p_crit * 100.0) + "% крита")
 	if s.p_speed != 0.0: p.append(_pm(s.p_speed * 100.0) + "% скорости")
 	if s.p_stamina != 0.0: p.append(_pm(s.p_stamina * 100.0) + "% восстановления сил")
-	if s.p_mana != 0.0: p.append(_pm(s.p_mana) + " маны")
-	if s.p_mana_regen != 0.0: p.append(_pm(s.p_mana_regen) + " маны в секунду")
+	if s.p_mana != 0.0: p.append(_pm(s.p_mana) + " MP")
+	if s.p_mana_regen != 0.0: p.append(_pm(s.p_mana_regen) + " MP в секунду")
 	if s.p_xp != 0.0: p.append(_pm(s.p_xp * 100.0) + "% опыта и золота")
 	if s.p_night != 0.0: p.append(_pm(s.p_night * 100.0) + "% урона по ночным теням")
 	if s.boosts != "":
@@ -338,7 +338,7 @@ func _skill_gains(s: SkillDef) -> Array:
 		if s.b_count != 0: p.append(_pm(s.b_count) + " снаряд.")
 		if s.b_pierce != 0: p.append("пробивает ещё %d врага" % s.b_pierce if s.b_pierce == 1 else "пробивает ещё %d врагов" % s.b_pierce)
 		if s.b_repeat != 0: p.append("срабатывает ещё %d раз" % s.b_repeat)
-		if s.b_heal != 0.0: p.append("лечит %s%% здоровья" % _num(s.b_heal * 100.0))
+		if s.b_heal != 0.0: p.append("лечит %s%% HP" % _num(s.b_heal * 100.0))
 		if s.b_elem != "": p.append("стихия: " + String(ELEM_NAMES.get(s.b_elem, s.b_elem)))
 	return p
 
@@ -379,7 +379,7 @@ func _skill_nums(s: SkillDef, r: int) -> Array:
 	if float(f["stamina"]) > 0.0:
 		o.append(["Выносливость", _num(f["stamina"])])
 	if float(f["mana"]) > 0.0:
-		o.append(["Мана", _num(f["mana"])])
+		o.append(["MP", _num(f["mana"])])
 	o.append(["Перезарядка", _num(f["cd"]) + " с"])
 	return o
 

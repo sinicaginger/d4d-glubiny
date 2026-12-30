@@ -718,7 +718,7 @@ func _lab_text() -> String:
 	s += "Твои удары: %d · урон %d" % [int(lab_m["hits"]), int(round(float(lab_m["dmg"])))]
 	if tf > 0.5:
 		s += " · %.1f в секунду" % (float(lab_m["dmg"]) / tf)
-	s += "\nПо тебе: %d · урон %d (%d%% здоровья)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
+	s += "\nПо тебе: %d · урон %d (%d%% HP)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
 	s += "\nПарирований %d · идеальных уворотов %d" % [int(lab_m["parry"]), int(lab_m["dodge"])]
 	return s
 

@@ -29,7 +29,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "hchest"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "hchest", "frname"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -55,10 +55,12 @@ func _set_scr(s: String) -> void:
 		cargo_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
+	if s != "frname" and _fh_name_ui != null:
+		_fh_name_ui.hide()
 	if s != "hchest" and hchest_ui != null:
 		hchest_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "hchest"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "hchest" or s == "frname"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -147,6 +149,11 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
+	if scr == "frname":   # имя новому другу (12n2e_friends_hp.gd): буквы — полю ввода
+		if k == KEY_ESCAPE:
+			_fh_named("")
+			get_viewport().set_input_as_handled()
+		return
 	if _menu_key(k):
 		get_viewport().set_input_as_handled()
 		return

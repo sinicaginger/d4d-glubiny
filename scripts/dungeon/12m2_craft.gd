@@ -301,7 +301,7 @@ func _food_text(r: RecipeDef) -> String:
 	var k := _craft().power
 	var now: Array[String] = []
 	if r.heal > 0.0:
-		now.append("здоровье +%d%%" % roundi(minf(1.0, r.heal * k) * 100.0))
+		now.append("HP +%d%%" % roundi(minf(1.0, r.heal * k) * 100.0))
 	if r.rest > 0.0 and _wdef().needs_enabled:
 		now.append("бодрость")
 	if r.cure:
@@ -588,7 +588,7 @@ func _weapon_text(d: WeaponDef, rar: int) -> String:
 	var it := _at_hero_level(_make_weapon.bind(rar, d.title, true))
 	var w: Array[String] = ["урон %s" % str(it["dmg"]).trim_suffix(".0")]
 	if d.kind == "magic":
-		w.append("%s, мана %d" % [ELEM_DESC[it["elem"]], int(d.mana)])
+		w.append("%s, MP %d" % [ELEM_DESC[it["elem"]], int(d.mana)])
 	if d.push >= 2.0:
 		w.append("враги улетают")
 	if d.stun >= 0.3:
