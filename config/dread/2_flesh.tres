@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DreadLookDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/dread_look_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мясо"
+skin = 0.92
+skin_color = Color(0.74, 0.44, 0.4, 1)
+wet = 1.0
+grass_low = 1.0
+vein = 0.6
+vein_glow = 3.0
+ash = 0.0
+storm = Vector2(0, 0)
+stalks = 0.7
+stalk_tall = 1.5
+stalk_thick = 0.2

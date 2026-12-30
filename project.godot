@@ -97,3 +97,47 @@ oil_tint={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+dread={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_skin={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_deep={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_vein={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_wave={
+"type": "vec4",
+"value": Vector4(0.5, 40, 5, 9)
+}
+dread_water={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_d={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_tex={
+"type": "sampler2D",
+"value": "res://sprites/ground/dread.png"
+}
