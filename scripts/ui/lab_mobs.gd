@@ -131,7 +131,9 @@ static func _near(w: Control, rows: Control) -> void:
 	var ui: Control = w.ui
 	var at: Vector3 = g.player.global_position
 	var b: SurfaceBiomeDef = g._surf_biome_at(g._cell_of(at))
-	rows.add_child(ui._label("Здесь и сейчас: биом «%s»%s" % [b.title, ", зона «%s»" % g._rm_name_at(g._cell_of(at)) if g._rm_on() and g._rm_name_at(g._cell_of(at)) != b.title else ""], 17))
+	var hd: Label = ui._label("Здесь и сейчас: биом «%s»%s" % [b.title, ", зона «%s»" % g._rm_name_at(g._cell_of(at)) if g._rm_on() and g._rm_name_at(g._cell_of(at)) != b.title else ""], 17)
+	hd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rows.add_child(hd)
 	var by := {}                  # откуда → имена
 	var seen := []
 	var add := func(why: String, e: Dictionary) -> void:

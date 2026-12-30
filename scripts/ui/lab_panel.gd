@@ -3,6 +3,11 @@ extends PanelContainer
 # Ползунки строятся сами: новое поле в game_config / WeaponDef / EnemyDef появится здесь с подписью из комментария ##.
 
 # «★ Главное»: что крутят чаще всего, одним списком. Эти поля показаны только здесь, в своих группах вместо них кнопка сюда
+# русские подписи к словам, которые в файлах врагов хранятся латиницей
+const WORDS := {"auto": "сам, по виду врага", "melee": "подходит и бьёт", "swarm": "стайный: окружает и кусает с боков", "ranged": "стрелок: держится поодаль", "leaper": "прыгун: прыгает издалека",
+	"exploder": "взрывник: подкрадывается и взрывается", "guard": "щитоносец: бить сбоку или пинком", "charger": "бьёт с разбега", "caster": "колдун: колдует и зовёт подмогу", "ambusher": "прячется и ждёт",
+	"none": "нет", "arrow": "стрела, её можно подобрать", "burn": "поджигает", "poison": "травит", "slow": "замедляет", "homing": "летит за героем",
+	"blink": "телепорт к герою", "summon": "призыв", "ring": "кольцо снарядов вокруг", "spray": "веер снарядов в героя", "explode": "взрыв", "spores": "облако спор", "split": "делится на двух маленьких"}
 const LabMobs := preload("res://scripts/ui/lab_mobs.gd")
 const MAIN := "★ Главное"
 const MAIN_ROWS := [
@@ -504,12 +509,15 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 		list = list.filter(func(p: Dictionary) -> bool: return p["group"] != group or not in_main(p["name"]))
 		if list.size() < was:
 			box.add_child(_button("Ещё %d из этой темы — на «%s» →" % [was - list.size(), MAIN], _cfg_go.bind(MAIN)))
+	var last := []   # у врага сначала настройки, кнопки в другие места — в конце
 	for o: String in away:
 		if find == "":
 			var b: Control = world._way_to(o, path)
 			if b is Button:
 				b.pressed.connect(func() -> void: _tabs.current_tab = world.get_parent().get_index())
 			box.add_child(b)
+			if path.begins_with(g.ENEMIES):
+				last.append(b)
 	if group == "" and find == "":
 		list = list.filter(func(p: Dictionary) -> bool: return not g._lab_temp(p["name"]) and String(p["name"]) != "id")
 		var subs := _sub_tabs(path.get_base_dir(), list)
@@ -540,6 +548,8 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 		n += 1
 		if n >= 90:
 			break
+	for b: Control in last:
+		box.move_child(b, -1)
 	if n == 0:
 		box.add_child(_note("Ничего не нашлось"))
 
@@ -594,7 +604,7 @@ func _prop_row(path: String, p: Dictionary) -> Control:
 				var o := OptionButton.new()
 				var opts := String(p["hint_string"]).split(",")
 				for s in opts:
-					o.add_item(s)
+					o.add_item(WORDS.get(s, s) if path.begins_with(g.ENEMIES) else s)
 				o.selected = opts.find(String(v0))
 				o.item_selected.connect(func(k: int) -> void: put.call(opts[k]))
 				w = o
@@ -812,6 +822,13 @@ func _sub_tabs(key: String, list: Array, extra: Array = []) -> Dictionary:
 			tabs[n] = []
 		tabs[n].append(p)
 	var first: Array = []
+	if key.begins_with("res://config/enemies"):   # самое искомое — первым, имя и галочка — своей вкладкой
+		var ord := {}
+		for t: String in ["Удар", "Сила", "Основное"] + tabs.keys():
+			if tabs.has(t):
+				ord["Имя и повадки" if t == "Основное" else t] = tabs[t]
+		ord.erase("Основное")
+		tabs = ord
 	if tabs.has("Основное") and (tabs["Основное"] as Array).size() <= 3:
 		first = tabs["Основное"]
 		tabs.erase("Основное")

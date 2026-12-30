@@ -1355,7 +1355,7 @@ func _fill_find() -> void:
 			_rows.add_child(b)
 			n += 1
 	if not ui._enemy.is_empty():    # настройки врага — свои у каждого, правятся на вкладке «Враг»
-		var hit: Array = g._lab_list(ui._enemy_path()).filter(func(p: Dictionary) -> bool: return String(p["name"]) != "id" and found(String(p["desc"]) + " " + String(p["name"]) + " враг моб " + String(p["group"]), _find))
+		var hit: Array = g._lab_list(ui._enemy_path()).filter(func(p: Dictionary) -> bool: return String(p["name"]) != "id" and found(String(p["desc"]) + " " + String(p["name"]) + " врага врагов моба мобов монстра " + String(p["group"]), _find))
 		if not hit.is_empty() and hit.size() < 20:
 			_rows.add_child(ui._label("У каждого врага своё (вкладка «Враг»)", 17))
 			for p: Dictionary in hit:

@@ -6,11 +6,9 @@ extends Resource
 @export var enabled := true                      ## бродит в полях, если стоит в списке биома. Выкл — на полях его нет
 @export var id := "rat"                          ## id, на который ссылаются биомы и уровни
 @export var title := "Пещерная крыса"            ## имя врага
-## как воюет:
-## auto — сам по id; melee — подходит и бьёт; swarm — стайный, окружает и кусает с флангов; ranged — держит дистанцию, стрейфит;
-## leaper — прыгает издалека; exploder — подкрадывается и взрывается; guard — щит спереди, бить сбоку/пинком;
-## charger — разбег; caster — колдует и призывает; ambusher — прячется (мимик, лежит в засаде)
-@export_enum("auto", "melee", "swarm", "ranged", "leaper", "exploder", "guard", "charger", "caster", "ambusher") var ai := "auto"
+## как воюет. (auto — сам по id; melee — подходит и бьёт; swarm — стайный; ranged — стреляет; leaper — прыгает; exploder — взрывается;
+## guard — щит спереди; charger — разбег; caster — колдует и призывает; ambusher — прячется. Русские подписи — lab_panel.gd → WORDS)
+@export_enum("auto", "melee", "swarm", "ranged", "leaper", "exploder", "guard", "charger", "caster", "ambusher") var ai := "auto"   ## как воюет
 
 @export_group("Сила")
 @export var hp := 6.0                            ## здоровье на первом уровне
@@ -28,10 +26,10 @@ extends Resource
 @export_range(-1.0, 5.0, 0.05) var rest := -1.0      ## передышка после удара, с (−1 — обычная: 0.7, у стайных 0.45)
 @export_range(0.5, 2.0, 0.05) var aggression := 1.0  ## как часто атакует: больше — чаще
 @export_range(-1.0, 1.0, 0.05) var heavy := -1.0     ## шанс тяжёлого красного удара (−1 — как у всех: «Бой и герой»; стайные не умеют)
-@export var leap_from := Vector2(2.5, 7.5)       ## прыгает на героя с расстояния от и до, м (только leaper)
-@export var charge_from := Vector2(4.0, 11.0)    ## разбегается с расстояния от и до, м (только charger)
-@export_range(3.0, 25.0, 0.5) var charge_speed := 11.0   ## скорость разбега, м/с (только charger)
-@export_range(0.5, 8.0, 0.1) var explode_at := 2.3   ## поджигает себя с такого расстояния, м (только exploder)
+@export var leap_from := Vector2(2.5, 7.5)       ## прыгает на героя с расстояния от и до, м (только прыгуны)
+@export var charge_from := Vector2(4.0, 11.0)    ## разбегается с расстояния от и до, м (только с разбегом)
+@export_range(3.0, 25.0, 0.5) var charge_speed := 11.0   ## скорость разбега, м/с (только с разбегом)
+@export_range(0.5, 8.0, 0.1) var explode_at := 2.3   ## поджигает себя с такого расстояния, м (только взрывники)
 
 @export_group("Движение")
 @export var speed := 3.4                         ## скорость ходьбы, м/с
@@ -43,28 +41,28 @@ extends Resource
 
 @export_group("Характер")
 @export_range(1.0, 40.0, 0.5) var sight := 13.0      ## радиус зрения, м: замечает героя на таком расстоянии (общий множитель — «Бой и герой»)
-@export_range(0.0, 1.0, 0.05) var dodge := 0.35      ## шанс отскочить от замаха героя (melee, swarm, leaper)
+@export_range(0.0, 1.0, 0.05) var dodge := 0.35      ## шанс отскочить от замаха героя (не умеют стрелки, колдуны и щитоносцы)
 @export_range(0.0, 0.9, 0.05) var flee_below := 0.0  ## при здоровье ниже этой доли убегает (0 — бьётся до конца)
 
 @export_group("Выстрел")
 ## для ai = ranged и caster: держат дистанцию и стреляют
-@export_range(2.0, 40.0, 0.5) var shoot_from := 15.0 ## радиус атаки стрелка, м: стреляет с такого расстояния (только ranged и caster)
-@export_range(2.0, 20.0, 0.5) var keep_distance := 8.0   ## старается стоять от героя на таком расстоянии, м (только ranged и caster)
+@export_range(2.0, 40.0, 0.5) var shoot_from := 15.0 ## радиус атаки стрелка, м: стреляет с такого расстояния (только стрелки и колдуны)
+@export_range(2.0, 20.0, 0.5) var keep_distance := 8.0   ## старается стоять от героя на таком расстоянии, м (только стрелки и колдуны)
 @export_range(1.0, 30.0, 0.5) var shot_speed := 10.0 ## скорость снаряда, м/с
 @export_range(1, 9) var shots := 1                   ## снарядов за выстрел (веером)
 @export_range(0.2, 3.0, 0.05) var shot_size := 0.8 ## размер снаряда
 @export var shot_color := Color(0.9, 0.8, 0.5)   ## цвет снаряда
 ## что делает снаряд: arrow — стрела (её можно подобрать), burn — поджигает, poison — травит, slow — замедляет, homing — летит за героем
-@export_enum("none", "arrow", "burn", "poison", "slow", "homing") var shot_effect := "none"
+@export_enum("none", "arrow", "burn", "poison", "slow", "homing") var shot_effect := "none"   ## что делает снаряд
 
 @export_group("Умение и смерть")
 ## особое умение: blink — телепорт к герою; summon — призыв; ring — кольцо снарядов вокруг; spray — веер снарядов в героя
-@export_enum("none", "blink", "summon", "ring", "spray") var skill := "none"
+@export_enum("none", "blink", "summon", "ring", "spray") var skill := "none"   ## особое умение
 @export var skill_cooldown := Vector2(3.0, 5.0)      ## умение раз в столько секунд: от и до
-@export var summon_id := "skeleton"                  ## кого призывает (только summon)
+@export var summon_id := "skeleton"                  ## кого призывает (только у кого умение «призыв»)
 @export_range(1, 6) var summon_count := 2        ## сколько призывает за раз
 ## что бывает, когда умирает: explode — взрыв; spores — облако спор; split — делится на двух маленьких
-@export_enum("none", "explode", "spores", "split") var on_death := "none"
+@export_enum("none", "explode", "spores", "split") var on_death := "none"   ## что бывает, когда умирает
 
 @export_group("Где и сколько")
 ## в каких пещерах появляется, кроме тех, где уже есть в списке самой пещеры.
