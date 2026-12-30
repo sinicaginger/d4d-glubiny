@@ -6,6 +6,6 @@
 script = ExtResource("1_y2cn3")
 id = "hp2"
 title = "Стальное сердце"
-description = "ещё +15 к здоровью"
+description = "ещё +15 HP"
 price = 220
 hp_bonus = 15.0

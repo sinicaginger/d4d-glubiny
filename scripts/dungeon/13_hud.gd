@@ -69,7 +69,9 @@ func _update_hud_ui() -> void:
 		(hud_ui.get_node("%Crosshair") as Control).hide()   # целимся курсором
 	if not play:
 		return
-	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0)
+	hud_ui.bar_text = CFG.bar_text
+	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, mana, max_mana, float(xp) / float(_xp_need()), guard_break > 0.0, "%d / %d" % [xp, _xp_need()])
+	hud_ui.set_friends(call("_fr_bars"))
 	if surface:
 		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
 	else:
@@ -335,7 +337,7 @@ func _draw_hud(s: Vector2) -> void:
 			_txt(Vector2(c.x - 260.0, 236.0), RELICS[rid][0], 22, Color(1.0, 0.85, 0.4), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
 			_txt(Vector2(c.x - 260.0, 264.0), RELICS[rid][1], 16, Color(0.9, 0.88, 0.8), 520.0, HORIZONTAL_ALIGNMENT_CENTER)
 	# что изменилось в характеристиках
-	var ny := 170.0
+	var ny := maxf(170.0, float(hud_ui.bars_end()) + 6.0)   # под полосками героя и друзей
 	if _lab_lbl != null and _lab_lbl.visible:
 		ny = _lab_lbl.position.y + _lab_lbl.size.y + 24.0   # под замерами пульта
 	for n: Dictionary in stat_notes:

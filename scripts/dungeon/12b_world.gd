@@ -377,7 +377,7 @@ func _explore_tick(delta: float) -> void:
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
 func _world_shrine(it: Dictionary) -> void:
-	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 к здоровью"],
+	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 HP"],
 		["crit", 0.06, "Благословение удачи: +6% крита"], ["spd", 0.07, "Благословение ветра: +7% скорости"],
 		["armor", 1.5, "Благословение камня: +1.5 брони"]]
 	var o: Array = opts[randi() % opts.size()]
@@ -1760,7 +1760,7 @@ func _refresh_tavern(tab := "") -> void:
 			rows.append(sr)
 			_tavern_actions.append(["smith", {}])
 			call("_forge_rows", rows)
-	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
+	var info := "Уровень %d · золото %d · HP %d/%d · взято заданий %d из %d" % [
 		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	if tab != "board":
 		# путь между спасёнными деревнями (и домой)
@@ -1768,7 +1768,7 @@ func _refresh_tavern(tab := "") -> void:
 			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
-	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
+	var rest := "" if tab == "board" else ("Отдохнуть: HP и MP полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
 	var kp := host if not host.is_empty() else _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
@@ -1872,7 +1872,7 @@ func _tavern_rest() -> void:
 	timed.clear()
 	_needs_full()
 	_recalc()
-	_log("Отдых: здоровье, мана, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
+	_log("Отдых: HP, MP, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
 	_hero_save()
 	if tavern_ui != null and tavern_ui.visible:
 		_refresh_tavern()
