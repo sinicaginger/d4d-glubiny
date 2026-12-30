@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z3_death.gd"
+extends "res://scripts/dungeon/12z5_gear.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -983,7 +983,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "night_root": ["Корень кошмара", Color(0.8, 0.66, 1.0)], "bloom_land": ["Расцветшая земля", Color(1.0, 0.62, 0.76)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1018,6 +1018,19 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 			overlay.draw_rect(Rect2(p - Vector2(r * 1.05, r * 0.85), Vector2(r * 2.1, r * 1.7)), ol)
 			overlay.draw_rect(Rect2(p - Vector2(r * 0.8, r * 0.6), Vector2(r * 1.6, r * 1.2)), col)
 			overlay.draw_line(p + Vector2(-r * 0.8, -r * 0.1), p + Vector2(r * 0.8, -r * 0.1), ol, maxf(1.0, r * 0.25))
+			return
+		"bloom_land":   # цветок: пять лепестков
+			for w: float in [1.0, 0.0]:
+				for i in 5:
+					overlay.draw_circle(p + Vector2.from_angle(TAU * i / 5.0 - PI / 2.0) * r * 0.72, r * 0.52 + maxf(1.5, r * 0.25) * w, ol if w > 0.0 else col, true, -1.0, true)
+			overlay.draw_circle(p, r * 0.42, Color(1.0, 0.86, 0.4), true, -1.0, true)
+			return
+		"night_root":   # сердце в когтях-корнях
+			for w: float in [1.0, 0.0]:
+				var g := maxf(1.5, r * 0.28) * w
+				for s: float in [-1.0, 1.0]:
+					overlay.draw_polyline(PackedVector2Array([p + Vector2(s * r * 0.35, r * 1.1), p + Vector2(s * r * 1.05, r * 0.45), p + Vector2(s * r * 0.95, -r * 0.45), p + Vector2(s * r * 0.3, -r * 1.2)]), ol if w > 0.0 else col, r * 0.36 + g * 2.0, true)
+				overlay.draw_circle(p, r * 0.42 + g, ol if w > 0.0 else col.lightened(0.5), true, -1.0, true)
 			return
 		"castle", "keep":   # зубчатая стена между двух башен; одинокая башня — без стены
 			for w: float in [1.0, 0.0]:
@@ -1246,6 +1259,10 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return Angel.def().title
 		"great_tree":
 			return (call("_gt_def") as GreatTreeDef).title
+		"night_root":
+			return (call("_nrd") as NightRootDef).map_title
+		"bloom_land":
+			return (call("_nrd") as NightRootDef).map_bloom_title
 		"coal_mine":
 			return (call("_mined") as CoalMineDef).title
 		"vein":

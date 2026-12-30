@@ -7,13 +7,14 @@ extends RefCounted
 ## Включается фигурой (HeroLookDef.figure); пропорции фигур — config/hero_figures/*.tres, их можно править.
 
 const DIR := "res://config/hero_figures/"
-const FILES := ["", "1_legkoe.tres", "2_anime.tres", "3_kak_druzya.tres"]
+const FILES := ["", "1_legkoe.tres", "2_anime.tres", "3_kak_druzya.tres", "4_krupnye_kubiki.tres"]
 # что берётся из файла фигуры; остальное (цвета, причёска, одежда) — у самого героя
 const FIELDS := ["voxel", "shade", "head_size", "torso_width", "torso_depth", "hips_width", "arm_thick", "leg_thick", "hand_size", "foot_size",
 	"leg_length", "arm_length", "torso_length", "neck_length", "shoulder_width", "hip_width",
 	"waist", "neck_thick", "shoulder_slope", "hair_thick"]
 # у аниме-фигур не действуют: лицо рисуется картинкой из config/hero_faces
 const OLD_FACE := ["eye_gap", "eye_height", "eye_w", "eye_h", "eye_white", "mouth", "mouth_w", "blush"]
+const BIG_CUBE := 0.034      # кубик крупнее, м: лицо берётся из HeroFaceDef.cubes
 const FACE_DIR := "res://config/hero_faces/"
 const FACES := ["1_kubiki.tres", "2_businki.tres", "3_yasnye.tres", "4_bolshie.tres", "5_sonnye.tres", "6_dovolnye.tres"]
 
@@ -55,7 +56,7 @@ static func key(d: HeroLookDef, mat: Material) -> int:
 		a.append(d.get(k))
 	var f := _face_def(d)
 	if f != null:   # рисунок поправили — голову собрать заново
-		a.append_array([f.picture, f.lift, f.parts])
+		a.append_array([f.picture, f.lift, f.parts, f.cubes])
 	return hash(a)
 
 ## сетки всех костей этой внешности (d — уже после resolve)
@@ -203,10 +204,16 @@ static func part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGr
 			lathe(g, 0.0, [[-0.03, w * lerpf(k, 1.0, 0.18), z * kz, 0.0, SHIRT], [h * 0.22, w * k, z * kz * 0.98, 0.0, SHIRT], [h * 0.6, w * lerpf(k, 1.0, 0.35), z * lerpf(kz, 1.0, 0.4), z * 0.03, SHIRT], [h + 0.03, w * lerpf(k, 1.0, 0.78), z * 0.98, z * 0.06, SHIRT]], 2.5)
 			if d.belt:
 				var by := -0.01   # выше подола: одинаковые грани не мерцают
-				lathe(g, 0.0, [[by - v, w * lerpf(k, 1.0, 0.18) + v, z * kz + v, 0.0, BELT], [by + v, w * lerpf(k, 1.0, 0.18) + v, z * kz + v, 0.0, BELT]], 2.5)
+				var big := v > BIG_CUBE   # крупный кубик: пояс в один ряд
+				var bw := w * lerpf(k, 1.0, 0.18) + v if not big else maxf(w, d.hips_width * 0.5) + v * 1.1   # и поверх подола
+				var bz := z * kz + v if not big else z + v * 1.3
+				if big:
+					by = (floorf(by / v) + 0.5) * v   # ровно в свой ряд
+				var bh := v * (0.3 if big else 1.0)
+				lathe(g, 0.0, [[by - bh, bw, bz, 0.0, BELT], [by + bh, bw, bz, 0.0, BELT]], 2.5)
 				for c in [-1, 0]:   # пряжка
-					for j in [-1, 0]:
-						_front(g, c, by + (float(j) + 0.5) * v, TRIM)
+					for j in ([-1] if big else [-1, 0]):
+						_front(g, c, by if big else by + (float(j) + 0.5) * v, TRIM)
 			return g
 		"chest":
 			return _chest(sk, d, v, what)
@@ -341,7 +348,7 @@ static func _flare(g: VoxGrid, d: HeroLookDef, v: float, top: float, low: float,
 				var an := atan2(p.x / hx, p.z / hz)
 				var fold := sin(an * 14.0)
 				var r := pow(absf(p.x) / hx, 2.6) + pow(absf(p.z) / hz, 2.6)
-				if r > (1.0 - (0.16 * t if pleat and fold < 0.0 else 0.0)):
+				if r > (1.0 - (0.16 * t if pleat and fold < 0.0 and v < BIG_CUBE else 0.0)):
 					continue
 				if t > 0.55 and r < 0.42:   # внутри пусто: видно ноги
 					continue
@@ -401,7 +408,7 @@ static func _chest(sk: Skeleton3D, d: HeroLookDef, v: float, what: int) -> VoxGr
 			g.blob(Vector3(sx * (ax - ar * 0.1), arm - ar * 0.35, 0), Vector3(ar * 1.22, ar * 1.3, ar * 1.3), SKIN if d.sleeves == 2 else SHIRT)
 		lathe(g, 0.0, [[sh - v, nk * 1.12, nk * 1.12, -z * 0.08, SKIN], [sh + v * 1.5, nk, nk, -z * 0.08, SKIN], [h + d.head_size.y * 0.14, nk * 0.96, nk, -z * 0.02, SKIN]], 2.2)
 		# вырез уголком и застёжка
-		var rows := maxi(2, int(sh * 0.3 / v))
+		var rows := maxi(1 if v > BIG_CUBE else 2, int(sh * 0.3 / v))
 		for i in rows:
 			var y := sh - (float(i) + 0.5) * v
 			var half := maxi(0, roundi(float(rows - i) * 0.5))
@@ -490,9 +497,11 @@ static func _face(m: ArrayMesh, g: VoxGrid, d: HeroLookDef, cols: Array, mat: Ma
 	var f := _face_def(d)
 	if f == null:
 		return
-	var rows := f.picture.strip_edges().split("\n")
-	var px := g.s / float(clampi(f.parts, 1, 4))
-	var low := roundi(d.head_size.y * 0.075 / g.s) * clampi(f.parts, 1, 4) + f.lift   # сколько пикселей от подбородка до нижней строки
+	var big := g.s > BIG_CUBE and f.cubes != ""   # крупный кубик: своё лицо, клетка — целый кубик, как глаза у друзей
+	var parts := 1 if big else clampi(f.parts, 1, 4)
+	var rows := (f.cubes if big else f.picture).strip_edges().split("\n")
+	var px := g.s / float(parts)
+	var low := 0 if big else roundi(d.head_size.y * 0.075 / g.s) * parts + f.lift   # сколько пикселей от подбородка до нижней строки
 	var skin: Color = cols[SKIN]
 	var pal := {"k": (cols[LASH] as Color).lerp(cols[HAIR], 0.18), "e": (cols[EYES] as Color).darkened(0.42), "c": skin.lerp((cols[SKIN_D] as Color).darkened(0.2), 0.75), "E": cols[EYES], "i": cols[IRIS_L], "w": Color(0.97, 0.96, 0.95), "h": Color.WHITE,
 		"b": (cols[HAIR] as Color).darkened(0.35), "n": skin.lerp(cols[SKIN_D], 0.8), "m": (cols[SKIN_D] as Color).darkened(0.35), "r": Color(0.86, 0.42, 0.42), "p": skin.lerp(Color(0.95, 0.45, 0.45), 0.35)}
