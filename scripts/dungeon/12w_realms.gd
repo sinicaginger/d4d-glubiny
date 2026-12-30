@@ -149,28 +149,33 @@ func _rm_levels() -> void:
 func _rm_names() -> void:
 	var d := _rmd()
 	var used := {}
-	for r: Dictionary in realms:
-		var b := _surf_biome_at(Vector2i(r["mid"]))
-		var i := int(r["i"])
-		if i == 0:
-			r["name"] = d.home_name if d.home_name != "" else b.title
-			continue
-		var pool := d.names_hot if b.climate > 0.3 else d.names_cold if b.climate < -0.3 else d.names
-		var k := "hot" if b.climate > 0.3 else "cold" if b.climate < -0.3 else ""
-		if bool(r["tiny"]):
-			r["name"] = b.title
-			continue
-		if not used.has(k):   # свой порядок в каждом мире
+	var pull := func(k: String) -> String:   # свой порядок в каждом мире
+		if not used.has(k):
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash("realm names" + k) + int(surf_loc.get("seed", 1))
-			var l := Array(pool)
+			var l := Array(d.names_hot if k == "hot" else d.names_cold if k == "cold" else d.names)
 			for q in range(l.size() - 1, 0, -1):
 				var w := rng.randi() % (q + 1)
 				var t: String = l[q]
 				l[q] = l[w]
 				l[w] = t
 			used[k] = l
-		r["name"] = (used[k] as Array).pop_front() if not (used[k] as Array).is_empty() else b.title
+		return "" if (used[k] as Array).is_empty() else String((used[k] as Array).pop_front())
+	for r: Dictionary in realms:
+		var b := _surf_biome_at(Vector2i(r["mid"]))
+		if int(r["i"]) == 0:
+			continue
+		var t: String = "" if bool(r["tiny"]) else pull.call("hot" if b.climate > 0.3 else "cold" if b.climate < -0.3 else "")
+		r["name"] = t if t != "" else b.title
+	# первая зона — после всех, чтобы у остальных имена не поменялись. Имя биома ей нельзя: зона шире его,
+	# и в «Лугах» наверху было написано «Поля грёз»
+	if not realms.is_empty():
+		var t: String = d.home_name if d.home_name != "" and not _biome_named(d.home_name) else pull.call("")
+		realms[0]["name"] = t if t != "" else _surf_biome_at(Vector2i(realms[0]["mid"])).title
+
+# так зовут какой-то биом
+func _biome_named(t: String) -> bool:
+	return Game._list_res("res://config/surface_biomes").any(func(p: String) -> bool: return String(load(p).title) == t)
 
 func _rm_name_at(c: Vector2i) -> String:
 	return String(realms[_rm_id(c)]["name"])

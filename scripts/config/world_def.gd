@@ -183,7 +183,7 @@ var biomes_on := PackedStringArray()   # какие биомы были отме
 @export_range(0, 10) var night_lvl := 2                       ## на сколько уровней выше земли
 @export var night_color := Color(0.16, 0.1, 0.3, 0.92)       ## цвет теней (альфа меньше 1 — полупрозрачные)
 @export var night_eyes := Color(1.0, 0.25, 0.2, 1.0)        ## горящие глаза (альфа 0 — без глаз)
-@export var night_kinds: Array[String] = []                   ## каких мобов; пусто — тех же, что водятся в этой земле
+@export var night_kinds: Array[String] = []                   ## каких мобов; пусто — тех же, что водятся в этом биоме
 
 @export_group("Родная деревня")
 ## где на карте родная деревня — в долях карты (0..1). Земли (config/zones) — кольцами вокруг неё во все стороны

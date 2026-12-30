@@ -26,3 +26,4 @@ light_tint = Color(0.9, 1, 0.88, 1)
 light_mul = 0.8
 cliff_look = ExtResource("cl")
 trees = Array[ExtResource("td")]([ExtResource("nt0")])
+field_mobs = Array[String](["drowned", "bloater", "ghost", "necro"])

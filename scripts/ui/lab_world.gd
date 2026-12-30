@@ -27,7 +27,7 @@ const UNDO_MAX := 20
 
 # раздел → файл или папка. Группы world.tres добавляются сами
 const PAGES := [
-	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Земли: уровни, мобы, деревни, боссы", "res://config/zones/"],
+	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Кольца вокруг старта: уровни, деревни, боссы", "res://config/zones/"],
 	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
 	["Дорога с передышками: где тихо, где враги", "res://config/rhythm.tres"], ["Неожиданное в дороге: как часто", "res://config/way_events.tres"], ["Неожиданное в дороге: что бывает", WAY],
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Первые посылки: друг, мотоцикл, скала, погоня", "res://config/first_parcels.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
@@ -119,7 +119,6 @@ const NAMES_PAGE := "★ Названия мест"
 const NAMES := [
 	["Деревни"], ["res://config/delivery.tres", "home_name", "Родная деревня"], ["res://config/zones/", "village", "Первая деревня земли"], ["res://config/zones/", "more_villages", "Ещё деревни этой земли, по одной в строке"],
 	[W, "village_names", "Запасные: для больших карт, берутся по порядку"],
-	["Земли"], ["res://config/zones/", "title", "Земля"],
 	["Зоны"], ["res://config/realms.tres", "home_name", "Первая зона, где начинается игра"], ["res://config/realms.tres", "names", "Зелёные, по одному в строке"], ["res://config/realms.tres", "names_hot", "Жаркие"], ["res://config/realms.tres", "names_cold", "Снежные"], ["res://config/lairs/", "title", "Логово"],
 	["Биомы"], [BIOMES, "title", "Биом"],
 	["Приюты"], ["res://config/shelters/", "title", "Приют"], ["res://config/shelters/", "keeper", "Кто там живёт"],
@@ -156,7 +155,7 @@ const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
 const LabMobs := preload("res://scripts/ui/lab_mobs.gd")
 # что значит пустой список: как у _res_list
-const MOB_EMPTY := {"field_mobs": ["", "врага", "своего списка нет", true], "camp_kinds": ["", "врага", "те, кто ходит по удалённости от старта", true], "night_kinds": ["", "врага", "те же, что водятся рядом", true]}
+const MOB_EMPTY := {"field_mobs": ["", "врага", "никого: врагов на полях нет", true], "camp_kinds": ["", "врага", "те же, что на полях этого биома", true], "night_kinds": ["", "врага", "те же, что водятся в этом биоме", true]}
 const MOB_LISTS := ["mobs", "field_mobs", "camp_kinds", "night_kinds"]
 # списки файлов: класс → [папка, что добавить, что значит пустой список, имеет ли смысл «доля» (повтор = чаще)]
 const FILE_LISTS := {"SurfaceBiomeDef": [BIOMES, "биом", "в любых биомах", false], "TreeDef": ["res://config/trees/", "дерево", "деревьев нет", true], "RockDef": ["res://config/rocks/", "камень", "только простые валуны", true]}
@@ -1355,6 +1354,16 @@ func _fill_find() -> void:
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_rows.add_child(b)
 			n += 1
+	if not ui._enemy.is_empty():    # настройки врага — свои у каждого, правятся на вкладке «Враг»
+		var hit: Array = g._lab_list(ui._enemy_path()).filter(func(p: Dictionary) -> bool: return String(p["name"]) != "id" and found(String(p["desc"]) + " " + String(p["name"]) + " врага врагов моба мобов монстра " + String(p["group"]), _find))
+		if not hit.is_empty() and hit.size() < 20:
+			_rows.add_child(ui._label("У каждого врага своё (вкладка «Враг»)", 17))
+			for p: Dictionary in hit:
+				var cap2 := String(p["desc"]).get_slice(":", 0).get_slice(" (", 0)
+				var b2: Button = ui._button(cap2.left(1).to_upper() + cap2.substr(1) + " → Враг", func() -> void: ui.open_enemy(ui._enemy, _find))
+				b2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				_rows.add_child(b2)
+				n += 1
 	var names := {}               # подписи с первых страниц вкладок: ищем и по ним
 	for s: Array in SWITCHES:
 		if s.size() > 1 and s[0] != "":
@@ -1409,6 +1418,9 @@ func _fill_find() -> void:
 		_rows.add_child(ui._note("Ничего не нашлось"))
 
 func _title(path: String) -> String:
+	if path.begins_with("res://config/zones/"):   # кольцо — не место: на экране его имени нет, зовётся по расстоянию
+		var from := float(val(path, "from"))
+		return "Кольцо от самого старта" if from <= 0.0 else "Кольцо с %d %% пути до края мира" % roundi(from * 100.0)
 	for nm in ["title", "title_f", "enemy", "id"]:
 		var v: Variant = val(path, nm)
 		if v is String and v != "":

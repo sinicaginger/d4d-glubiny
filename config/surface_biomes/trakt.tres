@@ -14,3 +14,4 @@ base_height = 11.0
 hill_height = 9.0
 flowers = 0.0
 trees = Array[ExtResource("td")]([ExtResource("nt0")])
+field_mobs = Array[String](["hound", "hound", "spider", "archer"])

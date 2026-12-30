@@ -310,15 +310,7 @@ func _guards_on(spots: Array) -> void:
 		if not here.is_empty():
 			here[0]["guard"] = s
 			continue
-		var pool: Array[String] = _surf_biome_at(c).field_mobs
-		if pool.is_empty():
-			pool = (_lands()[_land_index(c)] as ZoneDef).mobs
-		if pool.is_empty():   # на спокойной земле своих врагов нет — приходят из соседней
-			for z: ZoneDef in _lands():
-				if not z.mobs.is_empty():
-					pool = z.mobs
-					break
-		pool = pool.filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
+		var pool: Array[String] = _mobs_at(c).filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
 		if pool.is_empty():
 			continue
 		var rng := RandomNumberGenerator.new()

@@ -783,8 +783,7 @@ func _test_jump() -> void:
 	_test_write(lines)
 
 func _land_name_at(c: Vector2i) -> String:
-	var z := _land_at(c)
-	return z.title if z != null else "?"
+	return _surf_biome_at(c).title
 
 # клетка, где уровень земли = want: ищем по кольцам от дома, ровная сухая, куда можно дойти
 func _test_cell(want: int) -> Vector2i:
