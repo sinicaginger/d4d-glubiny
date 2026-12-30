@@ -38,6 +38,7 @@ const PAGES := [
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Вещи: сундуки, шансы, вид", "res://config/loot.tres"], ["Вещи: какие бывают, где и с кого", "res://config/loot/"], ["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
+	["Рубка деревьев: сколько ударов, дерево с них", "res://config/axe.tres"],
 	["Свой дом: сколько, цвета, свет", "res://config/home.tres"], ["Свой дом: что строят и из чего", "res://config/home_parts/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
@@ -106,7 +107,7 @@ const TABS := [
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Герой", "Как двигаться"], [FIGURES, "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
-	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/home.tres", "res://config/home_parts/", "res://config/materials/"]],
+	["Выживание", ["Выживание"], ["Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/home.tres", "res://config/home_parts/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
@@ -504,6 +505,9 @@ func fill() -> void:
 			_rows.add_child(ui._button("Дать хлам для пробы: банки, доски, гвозди, трубы, кола", func() -> void: _msg.text = g._junk_trial()))
 		if t[1] == "res://config/home.tres":
 			_rows.add_child(ui._button("Дать материалы для пробы: на один дом со всем, что внутри", func() -> void: _msg.text = g._dom_trial()))
+		if t[1] == "res://config/axe.tres":
+			_rows.add_child(ui._button("Дать топор для пробы", func() -> void: _msg.text = g._axe_trial()))
+			_rows.add_child(ui._button("Вернуть срубленные деревья в этом мире", func() -> void: _msg.text = g._axe_regrow()))
 		_fill_file(t[1], t[2])
 	count()
 

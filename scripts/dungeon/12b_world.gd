@@ -991,7 +991,11 @@ func _mat_take(id: String, n: int) -> void:
 func _mat_drop(kind: String, pos: Vector3) -> void:
 	for md: MaterialDef in _materials().values():
 		if md.drop_from.has(kind) and randf() < md.drop_chance:
-			_drop_item(pos, _mat_item(md.id))
+			_drop_item(pos, _mat_item(md.id, _mat_drop_n(md)))
+
+# сколько штук падает за раз
+func _mat_drop_n(md: MaterialDef) -> int:
+	return maxi(1, randi_range(mini(md.drop_count.x, md.drop_count.y), maxi(md.drop_count.x, md.drop_count.y)))
 
 # материалы на земле надмира: лежат как предметы, подбираются как обычно
 func _surf_gather() -> void:

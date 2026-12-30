@@ -2981,13 +2981,16 @@ const FAR_JOIN := 240.0       # м до середины большой; бли�
 var _far_sets := {}           # "меш|большая кучка" → {item, mesh, xs, kids}
 
 # bkey — "меш|x,y" кучки; item — ключ в _rl_items; mesh — каким он виден издалека; kids — её узлы (у дерева два: подробный и огрублённый)
-func _far_add(bkey: String, item: String, mesh: Mesh, xs: Array, kids: Array[GeometryInstance3D]) -> void:
+# отдаёт большую кучку и номер первой из этих копий в ней
+func _far_add(bkey: String, item: String, mesh: Mesh, xs: Array, kids: Array[GeometryInstance3D]) -> Array:
 	var at := bkey.get_slice("|", bkey.get_slice_count("|") - 1).split(",")
 	var k := "%s#%d,%d" % [item, int(at[0]) / FAR_CELLS, int(at[1]) / FAR_CELLS]
 	if not _far_sets.has(k):
 		_far_sets[k] = {"item": item, "mesh": mesh, "xs": [], "kids": []}
+	var first := (_far_sets[k]["xs"] as Array).size()
 	(_far_sets[k]["xs"] as Array).append_array(xs)
 	(_far_sets[k]["kids"] as Array).append_array(kids)
+	return [_far_sets[k], first]
 
 # Тень кучки деревьев или камней — отдельным узлом с упрощённым двойником меша (VoxGrid.shade_twin): тень та же, граней в разы меньше
 func _shade_add(src: MultiMeshInstance3D, xs: Array, item: String, kids: Array[GeometryInstance3D]) -> void:
@@ -3032,6 +3035,7 @@ func _far_build(shadow := false) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = f["mesh"]
 		(_rl_items[f["item"]]["sets"][2] as Array).append(mm)
+		f["mm"] = mm
 		mm.instance_count = xs.size()
 		for i in xs.size():
 			mm.set_instance_transform(i, xs[i])
@@ -3044,6 +3048,9 @@ func _far_build(shadow := false) -> void:
 		world_root.add_child(mmi)
 		for c: GeometryInstance3D in kids:
 			c.visibility_parent = c.get_path_to(mmi)
+	for f: Dictionary in _far_sets.values():   # деревья помнят свою кучку (tree_at), а списки ей больше не нужны
+		f.erase("xs")
+		f.erase("kids")
 	_far_sets.clear()
 
 # дымку отодвинули (view_far, вид с горы) — деревья и камни видны дальше
@@ -6896,6 +6903,8 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
 var tree_tops := {}   # та же сетка → [[середина кроны xz, радиус кроны, радиус корней, земля, низ кроны, верх]] — для камеры
 var tree_top_r := 0.0  # самая широкая крона в мире
+# клетка → дерево, которое в ней стоит (рубка — 12y_axe.gd): [кучка {xs, mm, far, cols}, номер в ней, space, столкновения, радиус ствола, до каких пор не подойти, верх, радиус кроны, её середина]
+var tree_at := {}
 
 func _tree_crowded(grid: Dictionary, p: Vector2, r: float) -> bool:
 	var k := Vector2i(floori(p.x / 8.0), floori(p.y / 8.0))
@@ -6935,6 +6944,7 @@ func _surf_trees() -> void:
 	big_tree_cells.clear()
 	tree_foot.clear()
 	tree_tops.clear()
+	tree_at.clear()
 	tree_top_r = 0.0
 	var wd := _wdef()
 	if _lk_mat == null:
@@ -7019,14 +7029,17 @@ func _surf_trees() -> void:
 				continue
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
-				buckets[bkey] = [meshes[mkey], [], mkey]
+				var bx: Array = []
+				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b)}]
 			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
+			var solid: Array[CollisionShape3D] = []
 			if td.collision:
 				var lean: Vector3 = rot * tg.lean
 				var cs := CollisionShape3D.new()
 				cs.shape = cyls[skey]
 				cs.position = p + Vector3(lean.x * 0.5, tg.h0 * 0.5, lean.z * 0.5)
 				body.add_child(cs)
+				solid.append(cs)
 			if td.collision_crown and tg.crown_r > 0.6 and tg.crown_y1 > tg.crown_y0:
 				if not cyls.has(skey + "#crown"):
 					var cy2 := CylinderShape3D.new()
@@ -7037,6 +7050,7 @@ func _surf_trees() -> void:
 				cs2.shape = cyls[skey + "#crown"]
 				cs2.position = p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z) + Vector3(0, (tg.crown_y0 + tg.crown_y1) * 0.5, 0)
 				soft.add_child(cs2)
+				solid.append(cs2)
 			if td.collision_roots and tg.root_r > tg.r0 * 1.3:
 				if not cyls.has(skey + "#roots"):
 					var cy3 := CylinderShape3D.new()
@@ -7047,6 +7061,7 @@ func _surf_trees() -> void:
 				cs3.shape = cyls[skey + "#roots"]
 				cs3.position = p + Vector3(0, tg.root_h * 0.5 - 0.1, 0)
 				soft.add_child(cs3)
+				solid.append(cs3)
 			_tree_mark(tree_foot, fc, foot)
 			var top := p + rot * Vector3(tg.crown_c.x, 0, tg.crown_c.z)
 			var tk := Vector2i(floori(top.x / 8.0), floori(top.z / 8.0))
@@ -7055,6 +7070,8 @@ func _surf_trees() -> void:
 			(tree_tops[tk] as Array).append([Vector2(top.x, top.z), tg.crown_r, tg.root_r, p.y, p.y + tg.crown_y0, p.y + tg.crown_y1])
 			tree_top_r = maxf(tree_top_r, maxf(tg.crown_r, tg.root_r))
 			big_tree_cells.append(c)
+			tree_at[c] = [buckets[bkey][3], (buckets[bkey][1] as Array).size() - 1, sp, solid, tg.r0,
+				maxf(tg.r0, tg.root_r * td.collision_roots_size if td.collision_roots else 0.0), tg.crown_y1, tg.crown_r, tg.crown_c]
 			per_type[td.title] = int(per_type.get(td.title, 0)) + 1
 			# вокруг — свободно от других деревьев и камней (под кроной)
 			for dy in range(-sp, sp + 1):
@@ -7106,7 +7123,9 @@ func _surf_trees() -> void:
 			if i == 0:
 				_shade_add(mmi, xs, buckets[bkey][2], made)
 			last = m
-		_far_add(bkey, buckets[bkey][2], pair[2] if pair[2] != null and lod_m > 0.0 else last, xs, made)
+		buckets[bkey][3]["far"] = _far_add(bkey, buckets[bkey][2], pair[2] if pair[2] != null and lod_m > 0.0 else last, xs, made)
+		for g: GeometryInstance3D in made:
+			(buckets[bkey][3]["mm"] as Array).append((g as MultiMeshInstance3D).multimesh)
 	_far_build(wd.get("tree_far_shadow") == true or lod_m <= 0.0)
 	world_root.add_child(body)   # со всеми столкновениями сразу (см. _surf_props)
 	world_root.add_child(soft)

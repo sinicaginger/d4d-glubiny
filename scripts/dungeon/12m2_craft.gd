@@ -186,7 +186,7 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 		6:
 			var p := "res://config/clothes/%s.tres" % r.item
 			return _at_hero_level(func() -> Dictionary: return _make_cloth(load(p))) if ResourceLoader.exists(p) else {}
-		7: return _at_hero_level(_forge_weapon.bind(r.rarity, _weapon_title(r.item)))
+		7: return _at_hero_level(_forge_weapon.bind(r.rarity, _weapon_title(r.item), r.plain))
 		8:
 			var it := _at_hero_level(_forge_armor.bind(r.item, r.rarity))
 			if r.item_name != "":
@@ -205,8 +205,8 @@ func _at_hero_level(f: Callable) -> Dictionary:
 	return it
 
 # kind — какое; пусто — того же вида, что в руке, а с пустыми руками — какое выйдет
-func _forge_weapon(rar: int, kind := "") -> Dictionary:
-	return _make_weapon(rar, kind if kind != "" else String(_weapon().get("n", "")))
+func _forge_weapon(rar: int, kind := "", clean := false) -> Dictionary:
+	return _make_weapon(rar, kind if kind != "" else String(_weapon().get("n", "")), clean)
 
 func _weapon_title(file: String) -> String:
 	var w := _weapon_by_file(file)

@@ -16,6 +16,7 @@ extends Resource
 @export_group("С врагов")
 @export var drop_from: Array[String] = []                  ## id врагов из config/enemies
 @export_range(0.0, 1.0, 0.01) var drop_chance := 0.4       ## шанс выпасть с одного врага
+@export var drop_count := Vector2i(1, 1)                   ## сколько штук за раз: от и до
 
 @export_group("На земле (надмир)")
 @export_range(0, 400) var gather_count := 0                ## сколько лежит по миру (0 — не лежит)
