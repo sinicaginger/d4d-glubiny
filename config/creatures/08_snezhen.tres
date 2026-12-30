@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1")
 biomes = Array[ExtResource("2")]([ExtResource("3")])
-enabled = false
 id = "snezhen"
 title = "Снежень"
 about = "Большой, белый и очень тёплый. Ложится с подветренной стороны и ждёт, пока ты согреешься."
