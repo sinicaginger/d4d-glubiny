@@ -47,6 +47,7 @@ on_camps = false
 camps = 6
 camp_mobs = 2
 towers = 4
+on_field_bosses = false
 on_shrines = false
 shrines = 5
 on_ruins = false

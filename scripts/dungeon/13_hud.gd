@@ -979,7 +979,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1033,6 +1033,14 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 				for i in 8:
 					star.append(p + Vector2.from_angle(float(i) * PI * 0.25) * r * w * (1.35 if i % 2 == 0 else 0.5))
 				overlay.draw_colored_polygon(star, ol if w > 1.2 else col)
+			return
+		"great_tree":   # ствол и круглая крона
+			for w: float in [1.0, 0.0]:
+				var g := maxf(1.5, r * 0.28) * w
+				var tc := ol if w > 0.0 else col
+				overlay.draw_rect(Rect2(p + Vector2(-r * 0.22 - g, -g), Vector2(r * 0.44 + g * 2.0, r * 1.3 + g * 2.0)), tc)
+				for q: Vector2 in [Vector2(-0.6, -0.4), Vector2(0.6, -0.4), Vector2(0.0, -1.0)]:
+					overlay.draw_circle(p + q * r, r * 0.72 + g, tc)
 			return
 		"glade":   # морда с рогами
 			for w: float in [1.25, 1.0]:
@@ -1226,6 +1234,8 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return String(call("_castle_name", mk["castle"]))
 		"angel":
 			return Angel.def().title
+		"great_tree":
+			return (call("_gt_def") as GreatTreeDef).title
 		"mill":
 			return _mill_def().title
 		"moto_shed":

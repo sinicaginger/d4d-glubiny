@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Источник Лунного Тепла"
 kind = 6
 count = 2

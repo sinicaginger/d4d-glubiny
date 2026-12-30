@@ -121,11 +121,18 @@ func _cr_cell_ok(c: Vector2i) -> bool:
 func _cr_home_near(c: Vector2i) -> bool:
 	return village_cell.x >= 0 and Vector2(c - village_cell).length() * CELL < _crd().from_village + 24.0
 
+# сколько их на этом участке и как часто редкие: у великих деревьев иначе (12n9f_great_tree.gd)
+func _cr_land_density(_land: Vector2i) -> float:
+	return _crd().density
+
+func _cr_land_rare(_land: Vector2i) -> int:
+	return _crd().rare_one_in
+
 func _cr_settle(land: Vector2i, w: String) -> void:
 	var d := _crd()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([land, w, _cr_day, "creatures", int(surf_loc.get("seed", 1))])
-	if rng.randf() >= d.density:
+	if rng.randf() >= _cr_land_density(land):
 		return
 	var kinds := _cr_all().filter(func(k: CreatureDef) -> bool: return k.often > 0.0 and _cr_time_ok(k, w))
 	if kinds.is_empty():
@@ -149,7 +156,7 @@ func _cr_settle(land: Vector2i, w: String) -> void:
 			for i in rng.randi_range(mini(who.group.x, who.group.y), maxi(who.group.x, who.group.y)):
 				var p := _cc(c) + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)) * (0.0 if i == 0 else 1.0)
 				if _cr_cell_ok(_cell_of(p)):
-					_cr_births.append([who, p, rng.randi() % maxi(1, d.rare_one_in) == 0, land])
+					_cr_births.append([who, p, rng.randi() % maxi(1, _cr_land_rare(land)) == 0, land])
 			return
 		kinds.erase(who)
 
