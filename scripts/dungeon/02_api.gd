@@ -308,6 +308,16 @@ func _world_end_run(_won: bool) -> bool:
 func _mount_k(_what: int) -> float:
 	return 1.0
 
+# верхом: сдвиг рисунка между тактами физики, поворот и камера → 12m_birds.gd
+func _ride_shift() -> Vector3:
+	return Vector3.ZERO
+
+func _ride_yaw() -> float:
+	return 0.0
+
+func _ride_cam() -> float:
+	return 0.0
+
 # за что держится седок на птице с поляны (пусто — обычная поза) → 12m_birds.gd
 func _mount_rider() -> Dictionary:
 	return {}

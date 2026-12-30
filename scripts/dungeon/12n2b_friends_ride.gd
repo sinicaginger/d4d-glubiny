@@ -69,7 +69,7 @@ func _fr_room() -> Dictionary:
 		return out
 	if not is_instance_valid(mount_node):
 		return {}
-	var mx := Transform3D(Basis(Vector3.UP, player.rotation.y), mount_node.global_position)
+	var mx := Transform3D(Basis(Vector3.UP, mount_node.rotation.y), mount_node.global_position)
 	var r := _mount_rider()
 	var hips := mx.affine_inverse() * (r["hips"] as Vector3) if not r.is_empty() else Vector3(0, 1.2, 0.05)
 	return {"xf": mx, "v": player.velocity, "hero": [hips, hips + Vector3(0, 0.75, 0)], "back": hips.y}

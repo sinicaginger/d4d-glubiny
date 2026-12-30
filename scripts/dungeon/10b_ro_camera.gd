@@ -434,7 +434,7 @@ func _crown_near(a: Vector3, b: Vector3, r: float) -> bool:
 
 func _ro_camera(delta: float) -> void:
 	var rdt := delta / maxf(0.05, Engine.time_scale)   # замедление от ударов камеру не тормозит
-	var hp := player.global_position + Vector3(0, CFG.ro_height - 0.9, 0)
+	var hp := player.global_position + _ride_shift() + Vector3(0, CFG.ro_height - 0.9, 0)
 	if CFG.ro_follow > 0.0 and orb_pos != Vector3.ZERO and orb_pos.distance_to(hp) < 8.0:
 		orb_pos = orb_pos.lerp(hp, 1.0 - exp(-rdt * CFG.ro_follow))
 	else:

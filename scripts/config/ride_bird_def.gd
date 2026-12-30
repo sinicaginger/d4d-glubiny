@@ -7,7 +7,7 @@ extends Resource
 @export var enabled := true                                 ## такие птицы встречаются
 @export var title := "Топотун"                              ## имя вида
 @export_range(0.0, 10.0, 0.5) var often := 3.0              ## как часто встречается рядом с другими
-@export_range(0.5, 2.0, 0.05) var size := 1.0               ## рост: 1 — спина на высоте 1.3 м
+@export_range(0.5, 2.0, 0.05) var size := 1.0               ## рост: 1 — спина на высоте 1.8 м, макушка — 3 м
 @export_range(0.5, 2.0, 0.05) var speed := 1.0              ## скорость под седлом × mount_speed из world.tres
 @export_range(0.5, 2.0, 0.05) var jump := 1.0               ## прыжок × mount_jump из world.tres
 

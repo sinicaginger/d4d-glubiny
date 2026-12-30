@@ -2034,7 +2034,6 @@ func _world_tick(delta: float) -> void:
 	_npc_tick(delta)
 	_needs_tick(delta)
 	_night_tick(delta)
-	_mount_tick(delta)
 	_cave_tunnel_tick(delta)
 	_explore_tick(delta)
 	call("_finds_tick", delta)

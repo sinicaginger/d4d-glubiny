@@ -723,7 +723,7 @@ func _pose_ride() -> void:
 	var spine: int = _b["spine"]
 	if spine >= 0:
 		var sg := _gp(spine)
-		sg.basis = Basis(Vector3.RIGHT, 0.28 * sgn) * sg.basis
+		sg.basis = Basis(Vector3.RIGHT, float(ride.get("lean", 0.28)) * sgn) * sg.basis
 		_set_g(spine, sg)
 	for leg: Dictionary in _legs:
 		var rx := skel.get_bone_global_rest(int(leg["foot"])).origin.x

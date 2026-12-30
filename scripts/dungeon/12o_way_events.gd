@@ -993,7 +993,7 @@ func _run_tick(ev: Dictionary, delta: float) -> void:
 		if _inb(c.x, c.y) and String(surf_props.get(c, "")) in ["tree", "rock"]:   # огибает
 			p += orth * delta * 5.0
 		var gone := (p - mid).dot(dir)
-		p.y = _surf_raw(p.x, p.z) + 0.18 * absf(sin(_t * 9.0 + float(b["ph"])))
+		p.y = _surf_raw(p.x, p.z)
 		n.position = p
 		n.step(delta, float(b["v"]))
 		if gone < RUN_HALF + 2.0:
