@@ -45,6 +45,20 @@ const FACES := {
 		"...###", ".##oo#", ".#opo#", "..###.", "......", "TmTmT.", "mTmTmT", "TmTmT."]},
 }
 
+## набор для NightLook (в стороннем потоке): {def, pieces}. pieces — как у CreatureLook.kit_of
+static func kit(d: CreatureDef, cols: Array) -> Dictionary:
+	var src := source(d, cols)
+	var out := {}
+	for p: String in src["pieces"]:
+		out[p] = CreatureLook._piece(src, p, src["palette"], src["lit"])
+	var nd := d.duplicate() as CreatureDef
+	nd.glow = src["palette"][LIT]
+	nd.glow_power = 1.6
+	nd.light = 0.0
+	if nd.form == CreatureLook.FLAME:
+		nd.form = 0          # пламя ночью холодное: свои краски вместо горящего шейдера
+	return {"def": nd, "pieces": out}
+
 ## куски, как CreatureLook.simple: {pieces, joints, palette, s} + lit — какие краски светятся
 static func source(d: CreatureDef, cols: Array) -> Dictionary:
 	var src := {}

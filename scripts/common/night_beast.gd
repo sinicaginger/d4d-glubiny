@@ -15,8 +15,26 @@ const PUPIL := 9
 const CAP := 10
 const WHITE := 11
 const PAL := [Color.BLACK, Color(0.17, 0.14, 0.27), Color(0.09, 0.07, 0.15), Color(0.42, 0.38, 0.56), Color(0.9, 0.87, 0.8), Color(0.03, 0.02, 0.05),
-	Color(0.93, 0.9, 0.8), Color(1.0, 0.2, 0.16), Color(0.5, 0.33, 0.58), Color(0.03, 0.02, 0.05), Color(0.3, 0.12, 0.3), Color(0.86, 0.86, 0.9)]
+	Color(0.93, 0.9, 0.8), Color(1.0, 0.2, 0.16, 0.5), Color(0.5, 0.33, 0.58), Color(0.03, 0.02, 0.05), Color(0.3, 0.12, 0.3), Color(0.86, 0.86, 0.9)]
 const S := 0.05
+# вид → [галочка в NightTurnDef, рост в игре, м, середина тела в кубиках, где не гнётся, в кубиках, имя]
+const KINDS := [["lash", 2.3, 24, 9, "Плеть"], ["longarm", 2.9, 38, 10, "Долгорук"], ["gazer", 2.2, 34, 10, "Гляделка"], ["spore", 2.0, 24, 15, "Споровик"], ["masked", 1.7, 16, 10, "Масочник"], ["gulp", 2.1, 26, 12, "Глот"]]
+const FAR := [2, 3, 0]      # кто приходит вместо тех, кто бьёт издалека
+
+## кого поставить вместо моба: из разрешённых галочками. -1 — некого
+static func pick(ai: String, d: NightTurnDef) -> int:
+	var all: Array = range(KINDS.size()).filter(func(i: int) -> bool: return d.get(KINDS[i][0]))
+	var far := all.filter(func(i: int) -> bool: return i in FAR)
+	if ai in ["ranged", "caster"] and not far.is_empty():
+		all = far
+	return -1 if all.is_empty() else all.pick_random()
+
+## набор для NightLook (в стороннем потоке)
+static func kit(kind: int) -> Dictionary:
+	var d := make(kind)
+	var m := BirdLook._mesh(d, Vector3i.ZERO, PAL, S)
+	var top := m.get_aabb().end.y
+	return {"mesh": m, "tall": KINDS[kind][1], "scale": float(KINDS[kind][1]) / top, "mid": float(KINDS[kind][2]) * S, "core": float(KINDS[kind][3]) * S}
 
 static func _b(d: Dictionary, p: Vector3, r: Vector3, v: int) -> void:
 	BirdLook._ball(d, p, r, v)

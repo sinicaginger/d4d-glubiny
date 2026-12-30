@@ -14,6 +14,8 @@ const DAY := "res://config/day_cycle.tres"
 const FOG_ROWS := ["fog_color", "fog_amount", "fog_near", "fog_far", "fog_curve", "fog_energy", "fog_sky_affect", "fog_low", "fog_low_top"]
 const SMOG := "res://config/smog.tres"
 const INK := "res://config/ink.tres"
+const DREAD := "res://config/dread.tres"
+const DREADS := "res://config/dread/"
 const LOOK := "res://config/hero_look.tres"
 const FIGURES := "res://config/hero_figures/"
 const NIGHT := "res://config/night_mobs/"
@@ -40,7 +42,7 @@ const PAGES := [
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Рубка деревьев: сколько ударов, дерево с них", "res://config/axe.tres"],
 	["Свой дом: сколько, цвета, свет", "res://config/home.tres"], ["Свой дом: что строят и из чего", "res://config/home_parts/"],
-	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
+	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Страшная ночь: какой вид, где спокойно", DREAD], ["Страшная ночь: виды", DREADS], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Фигуры людей: пропорции и лицо", FIGURES], ["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"], ["Колесо действий: клавиша, что в нём, вид", WHEEL],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
@@ -111,7 +113,7 @@ const TABS := [
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
-	["Небо", ["Время суток"], ["★ Небо и туман биомов", DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
+	["Небо", ["Время суток"], ["★ Небо и туман биомов", DAY, DREAD, DREADS, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
 	["Экран и звук", ["Экран", "Обводка персонажей", "Карта", "Звук"], [WHEEL, INK, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
@@ -901,7 +903,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK] or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, DREAD] or path.begins_with(DREADS) or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 
@@ -1100,6 +1102,15 @@ func _fill_file(path: String, group: String) -> void:
 		_rows.add_child(ui._button("Повернуться к радуге", func() -> void:
 			var no: String = g._lab_to_rainbow()
 			_msg.text = no if no != "" else "Радуга перед тобой. Крути: видно сразу."))
+	if path == DREAD or path.begins_with(DREADS):
+		if path != DREAD:   # крутят вид, который сейчас не выбран, — на экране ничего бы не менялось
+			var at := Game._list_res(DREADS.trim_suffix("/")).find(path)
+			if at >= 0 and int(val(DREAD, "look")) != at:
+				_rows.add_child(ui._button("Сейчас выбран другой вид. Выбрать этот", func() -> void:
+					put(DREAD, "look", at)
+					fill()))
+		_rows.add_child(ui._button("Показать: полночь", func() -> void: _msg.text = g._dread_show()))
+		_rows.add_child(ui._button("Вернуть полдень", func() -> void: _msg.text = g._dread_day()))
 	if path == SMOG:
 		_rows.add_child(ui._button("Повернуться к серому небу", func() -> void:
 			var no: String = g._lab_to_smog()

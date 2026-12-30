@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/12z_coal_mine.gd"
+extends "res://scripts/dungeon/12z_dread.gd"
 # НОЧЬЮ МОБЫ И НЕ ПОЙМАННЫЕ ДРУЗЬЯ СТАНОВЯТСЯ СТРАШНЫМИ. За день нужно построить дом или сделать палатку.
-# Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
+# Включает всё «Страшная ночь»: _dread_on() (12z_dread.gd). Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
 # Враг остаётся собой: меняются числа (прежние лежат в e["nt"]) и вид. Дикое существо на ночь уходит из cr_wild и становится врагом
 # (e["nt_c"] — его запись), на рассвете или побеждённое возвращается, каким было.
 # В дом и в палатку не заходят: их клетки уже закрыты (nomob_cells), а героя под крышей не видят и бродят вокруг.
@@ -26,7 +26,7 @@ func _ntd() -> NightTurnDef:
 	return _nt_d
 
 func _nt_on() -> bool:
-	return world_on and surface and _ntd().enabled and not Game.nature_only()
+	return world_on and surface and _dread_on() and not Game.nature_only()
 
 # насколько сейчас ночь для них: 0…1
 func _nt_k() -> float:
@@ -100,14 +100,17 @@ func _nt_can(e: Dictionary) -> bool:
 
 func _nt_turn(e: Dictionary, k: float) -> bool:
 	if e.has("m3d"):
-		var m: Node3D = e["m3d"]
-		var ed: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
-		var key := "m|%s|%.2f" % [e["kind"], float(e["h"])]
-		var kit := NightLook.kit_mob(key, m, ed, _ntd())
+		if not e.has("nt_b"):   # кто придёт вместо него этой ночью
+			e["nt_b"] = NightBeast.pick(String(e["ai"]), _ntd())
+		if int(e["nt_b"]) < 0:
+			return false
+		var kit := NightLook.kit_beast(int(e["nt_b"]))
 		if kit.is_empty():
 			return false   # набор ещё собирается
 		_nt_strong(e)
-		_nt_dress(e, e["m3d_h"], kit, m)
+		var nm := String(e["nt"]["name"])
+		e["name"] = nm.substr(0, nm.rfind(": ") + 2 if ": " in nm else 0) + String(NightBeast.KINDS[int(e["nt_b"])][4])
+		_nt_dress(e, e["m3d_h"], kit, e["m3d"])
 	else:   # картинка вместо модели: темнеет и растёт
 		_nt_strong(e)
 		(e["node"] as Node3D).scale *= _ntd().size
@@ -144,7 +147,8 @@ func _nt_dress(e: Dictionary, hold: Node3D, kit: Dictionary, was: Node3D) -> voi
 	var d := _ntd()
 	var root: Node3D = e["node"]
 	var tall := NightLook.tall(kit)
-	var s := clampf(maxf(d.size, d.min_height / maxf(0.05, tall)), 0.5, 4.5) / maxf(0.2, root.scale.x if e.has("small") else 1.0)
+	var beast := kit.has("mesh")   # твари своего роста, друзья вырастают
+	var s := (1.0 if beast else clampf(maxf(d.size, d.min_height / maxf(0.05, tall)), 0.5, 4.5)) / maxf(0.2, root.scale.x if e.has("small") else 1.0)
 	var box := Node3D.new()
 	box.name = "Night"
 	root.add_child(box)
@@ -162,7 +166,7 @@ func _nt_dress(e: Dictionary, hold: Node3D, kit: Dictionary, was: Node3D) -> voi
 	e["reach"] = float(e["reach"]) + (0.0 if String(e["ai"]) in ["ranged", "caster"] else 0.25 * (s - 1.0))
 	if (root.global_position - player.global_position).length_squared() < 4900.0 and _nt_k() < 1.0:
 		var tw := box.create_tween().set_parallel(true).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(box, "scale", Vector3.ONE * s, 0.7).from(Vector3.ONE)
+		tw.tween_property(box, "scale", Vector3.ONE * s, 0.7).from(Vector3(s, 0.05, s) if beast else Vector3.ONE)   # твари вырастают из земли
 		tw.tween_property(box, "position:y", y, 0.7).from(0.0)
 	else:
 		box.scale = Vector3.ONE * s
@@ -172,7 +176,7 @@ func _nt_show(e: Dictionary, k: float) -> void:
 	var p := (e["node"] as Node3D).global_position
 	if k >= 1.0 or p.distance_squared_to(player.global_position) > 3600.0:
 		return
-	_burst(p + Vector3(0, float(e["h"]) * 0.4, 0), _ntd().flesh, 16, 3.0)
+	_burst(p + Vector3(0, float(e["h"]) * 0.4, 0), _ntd().puff.lightened(0.15), 16, 3.0)
 	Audio.play_of("enemy_alert", String(e["kind"]), p, -3.0, 0.55)
 
 # ── дикое существо ──
@@ -181,7 +185,7 @@ func _nt_take(c: Dictionary, k: float) -> bool:
 	var d := _ntd()
 	var cd: CreatureDef = c["def"]
 	var lk: CreatureLook = c["node"]
-	var kit := NightLook.kit_wild(cd, lk, _ntd())
+	var kit := NightLook.kit_wild(cd, lk)
 	if kit.is_empty():
 		return false   # набор ещё собирается
 	var at := lk.position
@@ -212,7 +216,7 @@ func _nt_take(c: Dictionary, k: float) -> bool:
 	c["mark"] = null
 	e["nt_c"] = c
 	e["nt_at"] = _nt_turn_at(c)
-	e["base_color"] = d.flesh
+	e["base_color"] = d.puff
 	var root: Node3D = e["node"]
 	var spr: Sprite3D = e["spr"]
 	spr.material_override = _mob3d_hide_mat()
@@ -263,6 +267,7 @@ func _nt_back(i: int, beaten := false) -> void:
 			e.erase(k)
 	e["hp"] = float(e["max_hp"]) * part
 	e.erase("nt")
+	e.erase("nt_b")
 	e.erase("nt_go")
 	var spr: Sprite3D = e["spr"]
 	spr.modulate = e["base_mod"]
@@ -475,7 +480,7 @@ func _dusk_text() -> String:
 # ───── ПАЛАТКУ СНАЧАЛА МАСТЕРЯТ ─────
 
 func _nt_tent_craft() -> bool:
-	return _ntd().enabled and _ntd().tent_craft and _camp().tent_on
+	return _dread_on() and _ntd().tent_craft and _camp().tent_on
 
 func _recipe_on(r: RecipeDef) -> bool:
 	return super(r) and (r.item != NT_TENT or r.gives != 10 or _nt_tent_craft())

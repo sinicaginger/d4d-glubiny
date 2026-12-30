@@ -2367,7 +2367,7 @@ func _day_tick(delta: float) -> void:
 		_dn_written.clear()
 	var flow := 1.0 if _atmo.is_empty() else minf(1.0, delta * 0.6)
 	_sky_flow(flow)
-	var v := _day_vals()
+	var v := _dread_sky(_day_vals())   # страшная ночь (12z_dread.gd): красит небо, туман и свет поверх обычных
 	var tgt := _atmo_target()
 	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, flow)
 	var a := _atmo

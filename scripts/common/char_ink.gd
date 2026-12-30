@@ -10,7 +10,7 @@ const BEASTS := &"ink_beasts"    # существа и друзья (CreatureLoo
 const BIRDS := &"ink_birds"      # ездовые птицы (BirdLook)
 const ALL := &"char_ink"         # сами узлы обводки
 const NODE := "Ink"
-const SKIP := ["Shadow", "Umbrella", "Plate", "NightFace"]
+const SKIP := ["Shadow", "Umbrella", "Plate", "NightBeast"]
 const SHADER := preload("res://shaders/char_ink.gdshader")
 
 var far := 50.0
