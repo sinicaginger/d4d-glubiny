@@ -503,6 +503,7 @@ func _recalc() -> void:
 	max_mana = BASE_MANA + float(level - 1) * 3.0 + mana_b
 	mana = minf(mana, max_mana)
 	_note_stats()
+	call("_worn_check")   # надетое видно на герое (05c_worn.gd)
 
 # Что изменилось после пересчёта: каждая характеристика — строкой слева («+25% урона», «−5 брони»)
 func _stat_snapshot() -> Dictionary:

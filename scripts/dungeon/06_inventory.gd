@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/05b_icons.gd"
+extends "res://scripts/dungeon/05c_worn.gd"
 # ГЛУБИНЫ · подземелье · инвентарь как в Minecraft, торговец
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
