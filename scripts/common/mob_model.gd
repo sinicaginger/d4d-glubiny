@@ -266,6 +266,7 @@ static func _add_whole(root: Node3D, mat: Material) -> void:
 
 ## свой монстр из частей MobPartDef. Тело и неподвижные — одна сетка; остальные — свои узлы с точкой поворота
 static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, mat: Material) -> void:
+	cols = cols.duplicate()   # сюда добавятся свои цвета частей (own_color)
 	var list: Array = []   # [часть, зеркало?]
 	if d != null:
 		for p: MobPartDef in d.model_parts:
@@ -284,7 +285,7 @@ static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, 
 			body.append(it)
 			continue
 		var j := _joint(p) * Vector3(mx, 1, 1) * H
-		var g := _part_grid(p, mx, H, v, j)
+		var g := _part_grid(p, mx, H, v, j, cols)
 		var nm := "%s%d" % [["", "", "Head", "Leg", "Arm", "Wing", "Tail"][p.role], parts.size()]
 		var mi := _part(g, cols, mat, nm, j)
 		root.add_child(mi)
@@ -295,7 +296,7 @@ static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, 
 		mi.set_meta("prole", [[0, 0, 5, 1, 2, 4, 3][p.role], odd, side * p.swing])   # на узле: копии модели берут свои узлы
 		parts.append(mi)
 	if not body.is_empty():
-		var gb := _part_grid_many(body, H, v)
+		var gb := _part_grid_many(body, H, v, cols)
 		root.add_child(_part(gb, cols, mat, "Body", Vector3.ZERO))
 
 ## точка поворота части (в долях роста), как описано в MobPartDef.own_joint
@@ -323,9 +324,14 @@ static func _ext(p: MobPartDef, mx: float, H: float, o: Vector3) -> AABB:
 	var s := p.size * H
 	return AABB(c - s * 0.5, s)
 
-static func _draw(g: VoxGrid, p: MobPartDef, mx: float, H: float, o: Vector3) -> void:
+static func _draw(g: VoxGrid, p: MobPartDef, mx: float, H: float, o: Vector3, cols: Array) -> void:
 	var m := Vector3(mx, 1, 1)
 	var ci := p.color + 1
+	if p.own_color.a > 0.0:
+		ci = cols.find(p.own_color)
+		if ci < 0:
+			ci = cols.size()
+			cols.append(p.own_color)
 	match p.kind:
 		0:
 			var c := p.pos * m * H - o
@@ -345,19 +351,19 @@ static func _grid_for(bb: AABB, v: float) -> VoxGrid:
 	var half := maxf(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))) + v * 2.0
 	return _grid(half, maxf(bb.end.y, 0.0) + v * 2.0, maxf(-bb.position.y, 0.0) + v * 2.0, v)
 
-static func _part_grid(p: MobPartDef, mx: float, H: float, v: float, o: Vector3) -> VoxGrid:
+static func _part_grid(p: MobPartDef, mx: float, H: float, v: float, o: Vector3, cols: Array) -> VoxGrid:
 	var g := _grid_for(_ext(p, mx, H, o), v)
-	_draw(g, p, mx, H, o)
+	_draw(g, p, mx, H, o, cols)
 	return g
 
-static func _part_grid_many(list: Array, H: float, v: float) -> VoxGrid:
+static func _part_grid_many(list: Array, H: float, v: float, cols: Array) -> VoxGrid:
 	var bb := AABB()
 	for it: Array in list:
 		var e := _ext(it[0], -1.0 if bool(it[1]) else 1.0, H, Vector3.ZERO)
 		bb = e if bb.size == Vector3.ZERO else bb.merge(e)
 	var g := _grid_for(bb, v)
 	for it: Array in list:   # по порядку списка: следующая часть закрашивает предыдущую
-		_draw(g, it[0], -1.0 if bool(it[1]) else 1.0, H, Vector3.ZERO)
+		_draw(g, it[0], -1.0 if bool(it[1]) else 1.0, H, Vector3.ZERO, cols)
 	return g
 
 ## заготовки своего монстра — с них удобно начинать (mob_preview → template)
