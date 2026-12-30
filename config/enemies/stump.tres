@@ -8,8 +8,8 @@ script = ExtResource("2")
 title = "ствол"
 kind = 2
 role = 0
-pos = Vector3(0, 0.3, 0)
-to = Vector3(0, 0.62, 0)
+pos = Vector3(0, 0.27, 0)
+to = Vector3(0, 0.56, 0)
 thick = 0.5
 thick_end = 0.5
 color = 0
@@ -19,10 +19,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(0, 0.24, 0.1875)
-to = Vector3(0, 0.64, 0.165)
+pos = Vector3(0, 0.25, 0.2)
+to = Vector3(0, 0.56, 0.16)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p2"]
@@ -30,10 +30,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(0.132583, 0.24, 0.132583)
-to = Vector3(0.116673, 0.69, 0.116673)
+pos = Vector3(0.155563, 0.25, 0.141421)
+to = Vector3(0.120208, 0.56, 0.113137)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p3"]
@@ -41,10 +41,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(0.1875, 0.24, 1.14811e-17)
-to = Vector3(0.165, 0.64, 1.01033e-17)
+pos = Vector3(0.22, 0.25, 1.22465e-17)
+to = Vector3(0.17, 0.56, 9.79717e-18)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p4"]
@@ -52,10 +52,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(0.132583, 0.24, -0.132583)
-to = Vector3(0.116673, 0.69, -0.116673)
+pos = Vector3(0.155563, 0.25, -0.141421)
+to = Vector3(0.120208, 0.56, -0.113137)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p5"]
@@ -63,10 +63,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(2.29621e-17, 0.24, -0.1875)
-to = Vector3(2.02067e-17, 0.64, -0.165)
+pos = Vector3(2.69422e-17, 0.25, -0.2)
+to = Vector3(2.0819e-17, 0.56, -0.16)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p6"]
@@ -74,10 +74,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(-0.132583, 0.24, -0.132583)
-to = Vector3(-0.116673, 0.69, -0.116673)
+pos = Vector3(-0.155563, 0.25, -0.141421)
+to = Vector3(-0.120208, 0.56, -0.113137)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p7"]
@@ -85,10 +85,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(-0.1875, 0.24, -3.44432e-17)
-to = Vector3(-0.165, 0.64, -3.031e-17)
+pos = Vector3(-0.22, 0.25, -3.67394e-17)
+to = Vector3(-0.17, 0.56, -2.93915e-17)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p8"]
@@ -96,10 +96,10 @@ script = ExtResource("2")
 title = "кора"
 kind = 2
 role = 1
-pos = Vector3(-0.132583, 0.24, 0.132583)
-to = Vector3(-0.116673, 0.69, 0.116673)
+pos = Vector3(-0.155563, 0.25, 0.141421)
+to = Vector3(-0.120208, 0.56, 0.113137)
 thick = 0.5
-thick_end = 0.46
+thick_end = 0.5
 color = 0
 
 [sub_resource type="Resource" id="p9"]
@@ -107,8 +107,8 @@ script = ExtResource("2")
 title = "срез"
 kind = 1
 role = 1
-pos = Vector3(0, 0.88, 0)
-size = Vector3(0.66, 0.13, 0.66)
+pos = Vector3(0, 0.8, 0)
+size = Vector3(0.74, 0.12, 0.72)
 color = 1
 
 [sub_resource type="Resource" id="p10"]
@@ -116,8 +116,8 @@ script = ExtResource("2")
 title = "кольцо"
 kind = 1
 role = 1
-pos = Vector3(0, 0.92, 0)
-size = Vector3(0.46, 0.1, 0.46)
+pos = Vector3(0, 0.835, 0)
+size = Vector3(0.5, 0.1, 0.48)
 color = 0
 
 [sub_resource type="Resource" id="p11"]
@@ -125,151 +125,143 @@ script = ExtResource("2")
 title = "кольцо"
 kind = 1
 role = 1
-pos = Vector3(0, 0.935, 0)
-size = Vector3(0.34, 0.1, 0.34)
+pos = Vector3(0, 0.85, 0)
+size = Vector3(0.36, 0.1, 0.34)
 color = 1
 
 [sub_resource type="Resource" id="p12"]
 script = ExtResource("2")
-title = "сердцевина"
-kind = 1
+title = "росток"
+kind = 2
 role = 1
-pos = Vector3(0, 0.95, 0)
-size = Vector3(0.14, 0.1, 0.14)
-color = 0
+pos = Vector3(0, 0.84, 0)
+to = Vector3(0.02, 1.04, 0)
+thick = 0.07
+thick_end = 0.06
+color = 2
 
 [sub_resource type="Resource" id="p13"]
 script = ExtResource("2")
-title = "щепка"
-kind = 2
+title = "листок"
+kind = 1
 role = 1
-pos = Vector3(-0.2, 0.8, -0.26)
-to = Vector3(-0.24, 1.08, -0.3)
-thick = 0.16
-thick_end = 0.05
-color = 0
+pos = Vector3(0.15, 1.09, 0)
+size = Vector3(0.28, 0.1, 0.17)
+color = 2
 
 [sub_resource type="Resource" id="p14"]
 script = ExtResource("2")
-title = "щепка"
-kind = 2
+title = "листок"
+kind = 1
 role = 1
-pos = Vector3(-0.06, 0.8, -0.32)
-to = Vector3(-0.07, 0.99, -0.35)
-thick = 0.14
-thick_end = 0.05
-color = 0
+pos = Vector3(-0.12, 1.12, 0)
+size = Vector3(0.26, 0.1, 0.17)
+color = 2
 
 [sub_resource type="Resource" id="p15"]
 script = ExtResource("2")
 title = "мох"
 kind = 1
 role = 1
-pos = Vector3(0.2, 0.84, -0.2)
-size = Vector3(0.34, 0.14, 0.3)
+pos = Vector3(0.26, 0.79, -0.2)
+size = Vector3(0.34, 0.14, 0.32)
 color = 2
 
 [sub_resource type="Resource" id="p16"]
 script = ExtResource("2")
-title = "мох"
-kind = 1
-role = 1
-pos = Vector3(-0.36, 0.34, 0.1)
-size = Vector3(0.16, 0.22, 0.3)
-color = 2
-
-[sub_resource type="Resource" id="p17"]
-script = ExtResource("2")
-title = "веточка"
-kind = 2
-role = 1
-pos = Vector3(0.34, 0.62, 0)
-to = Vector3(0.54, 0.86, -0.04)
-thick = 0.08
-thick_end = 0.06
-color = 0
-
-[sub_resource type="Resource" id="p18"]
-script = ExtResource("2")
-title = "листок"
-kind = 1
-role = 1
-pos = Vector3(0.62, 0.94, -0.04)
-size = Vector3(0.24, 0.1, 0.16)
-color = 2
-
-[sub_resource type="Resource" id="p19"]
-script = ExtResource("2")
-title = "листок"
-kind = 1
-role = 1
-pos = Vector3(0.5, 1, -0.02)
-size = Vector3(0.14, 0.1, 0.2)
-color = 2
-
-[sub_resource type="Resource" id="p20"]
-script = ExtResource("2")
 title = "глаз"
-kind = 0
+kind = 1
 role = 1
-pos = Vector3(0.13, 0.6, 0.36)
-size = Vector3(0.11, 0.15, 0.1)
+pos = Vector3(0.19, 0.49, 0.4)
+size = Vector3(0.16, 0.2, 0.12)
 color = 3
 mirror = true
 
-[sub_resource type="Resource" id="p21"]
+[sub_resource type="Resource" id="p17"]
 script = ExtResource("2")
-title = "сучок-нос"
+title = "блик"
+kind = 0
+role = 1
+pos = Vector3(0.215, 0.535, 0.45)
+size = Vector3(0.06, 0.06, 0.05)
+color = 0
+own_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Resource" id="p18"]
+script = ExtResource("2")
+title = "блик"
+kind = 0
+role = 1
+pos = Vector3(-0.165, 0.535, 0.45)
+size = Vector3(0.06, 0.06, 0.05)
+color = 0
+own_color = Color(1, 1, 1, 1)
+
+[sub_resource type="Resource" id="p19"]
+script = ExtResource("2")
+title = "румянец"
 kind = 1
 role = 1
-pos = Vector3(0, 0.47, 0.4)
-size = Vector3(0.15, 0.13, 0.18)
-color = 1
+pos = Vector3(0.33, 0.375, 0.35)
+size = Vector3(0.14, 0.085, 0.12)
+color = 0
+own_color = Color(0.98, 0.56, 0.5, 1)
+mirror = true
+
+[sub_resource type="Resource" id="p20"]
+script = ExtResource("2")
+title = "улыбка"
+kind = 0
+role = 1
+pos = Vector3(0, 0.365, 0.45)
+size = Vector3(0.11, 0.036, 0.06)
+color = 3
+
+[sub_resource type="Resource" id="p21"]
+script = ExtResource("2")
+title = "улыбка"
+kind = 0
+role = 1
+pos = Vector3(0.071, 0.401, 0.445)
+size = Vector3(0.036, 0.036, 0.06)
+color = 3
+mirror = true
 
 [sub_resource type="Resource" id="p22"]
 script = ExtResource("2")
-title = "рот"
-kind = 0
-role = 1
-pos = Vector3(0, 0.34, 0.4)
-size = Vector3(0.2, 0.05, 0.1)
-color = 1
-
-[sub_resource type="Resource" id="p23"]
-script = ExtResource("2")
-title = "корень-нога"
+title = "ножка"
 kind = 2
 role = 3
-pos = Vector3(0.192, 0.26, 0.192)
-to = Vector3(0.36, 0.02, 0.36)
+pos = Vector3(0.2, 0.16, 0.2)
+to = Vector3(0.23, 0.05, 0.23)
 thick = 0.2
-thick_end = 0.12
+thick_end = 0.2
 color = 0
 mirror = true
 phase = 0
 
-[sub_resource type="Resource" id="p24"]
+[sub_resource type="Resource" id="p23"]
 script = ExtResource("2")
-title = "корень-нога"
+title = "ножка"
 kind = 2
 role = 3
-pos = Vector3(0.208, 0.26, -0.176)
-to = Vector3(0.39, 0.02, -0.33)
+pos = Vector3(0.2, 0.16, -0.18)
+to = Vector3(0.23, 0.05, -0.207)
 thick = 0.2
-thick_end = 0.12
+thick_end = 0.2
 color = 0
 mirror = true
 phase = 0.5
 
-[sub_resource type="Resource" id="p25"]
+[sub_resource type="Resource" id="p24"]
 script = ExtResource("2")
-title = "корень-рука"
+title = "ручка"
 kind = 2
 role = 4
-pos = Vector3(0.38, 0.46, 0.04)
-to = Vector3(0.56, 0.26, 0.18)
+pos = Vector3(0.42, 0.4, 0.06)
+to = Vector3(0.55, 0.3, 0.16)
 thick = 0.12
-thick_end = 0.07
+thick_end = 0.12
 color = 0
 mirror = true
 
@@ -293,13 +285,13 @@ threat = 2
 tame_likes = Array[String](["mushroom", "herb"])
 tame_help = 5
 tame_power = 0.3
-model_body = Color(0.58, 0.4, 0.25, 1)
-model_belly = Color(0.96, 0.78, 0.5, 1)
-model_accent = Color(0.5, 0.74, 0.28, 1)
-model_eyes = Color(1, 0.86, 0.42, 1)
-model_height = 1.15
-model_voxels = 24
-eyes_glow = 1.5
+model_body = Color(0.7, 0.48, 0.31, 1)
+model_belly = Color(1, 0.86, 0.62, 1)
+model_accent = Color(0.52, 0.8, 0.32, 1)
+model_eyes = Color(0.13, 0.08, 0.08, 1)
+model_height = 1.05
+model_voxels = 28
+eyes_glow = 0.0
 model3d = 9
 model_auto_colors = false
-model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18"), SubResource("p19"), SubResource("p20"), SubResource("p21"), SubResource("p22"), SubResource("p23"), SubResource("p24"), SubResource("p25")])
+model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18"), SubResource("p19"), SubResource("p20"), SubResource("p21"), SubResource("p22"), SubResource("p23"), SubResource("p24")])

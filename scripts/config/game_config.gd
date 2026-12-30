@@ -521,7 +521,7 @@ extends Resource
 @export var menu_on := true
 ## вкладки по порядку: слева слово для игры (не менять), справа название — любое. Лишнюю строку можно удалить.
 ## inv — вещи, cargo — посылки, quests — задания, prog — умения и характеристики, album — бестиарий, craft — рецепты, map — карта
-@export var menu_tabs: Dictionary[String, String] = {"inv": "Инвентарь", "cargo": "Посылки", "quests": "Квесты", "prog": "Навыки", "album": "Бестиарий", "craft": "Рецепты", "map": "Карта"}
+@export var menu_tabs: Dictionary[String, String] = {"inv": "Инвентарь", "craft": "Рецепты", "cargo": "Посылки", "quests": "Квесты", "prog": "Навыки", "album": "Бестиарий", "map": "Карта"}
 @export var menu_remember := false                ## Tab открывает вкладку, на которой меню закрыли (выкл — всегда инвентарь)
 @export var key_menu_prev := "Q"                  ## пока меню открыто: вкладка левее
 @export var key_menu_next := "E"                  ## и правее
