@@ -71,6 +71,7 @@ func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana
 	%Xp.visible = xp_on
 	_grow_tick(%HealthBox if has_node("%HealthBox") else %Health.get_parent(), %Health, grow.x, 0)
 	_grow_tick(%Stamina, %Stamina, grow.y, 1)
+	%Mana.size_flags_horizontal = Control.SIZE_FILL if grow == Vector2.ZERO else Control.SIZE_SHRINK_BEGIN   # маны не прибавилось: за чужой длиной не тянется
 	_bar_note(%Stamina, "ST", "%d / %d" % [int(ceil(stamina)), int(max_stamina)])
 	_bar_note(%Mana, "MP", "%d / %d" % [int(mana), int(max_mana)])
 	_bar_note(%Xp, "XP", xp_text)
