@@ -221,7 +221,7 @@ const STAGE_VARS := {
 		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way", "valley", "valley_home", "bsn_sites"],
 	"reach": ["surf_reach"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "_hw_map", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
-		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h",
+		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h", "pool_map", "liquid_lvl",
 		"sw_strips", "sw_cells", "_sw_near", "_sw_grid", "_sw_ends", "_sw_gaps", "_sw_marks", "_sw_line", "_sw_h", "_sw_from", "link_way"],
 }
 const STAGE_NAMES := {"land": "рельеф", "reach": "куда дойти пешком", "caves": "пещеры", "roads": "дороги"}
