@@ -426,6 +426,8 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
 	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "glade_soft": 0.28, "hill_soft": 0.0, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": [], "road_bank": 0.0}
+# Какие биомы в мире, где это не записано: такие были отмечены до 30 декабря, когда включили пустыню, снега и Сияющее безбрежье
+const BIOMES_OLD: PackedStringArray = ["beach", "meadow"]
 # Тоже записываются. Здесь — как было в world.tres до 30 декабря: на этом стоят миры, где не записано
 const LAND_MORE := {"height_freq": 0.03, "land_height": 8.0, "land_freq": 0.008, "detail_height": 0.5, "detail_freq": 0.05, "max_step": 1.0, "cliff_freq": 0.025, "mountain_height": 24.0,
 	"mountain_freq": 0.01, "mountain_ledge": 2.0, "mountain_solid": 0.15, "open_land_freq": 0.007, "rock_passes_every": 45.0, "glade_roll": 1.6, "glade_trees": 0.15, "peak_size": 120.0,
@@ -473,7 +475,7 @@ func freeze_worlds() -> void:
 			if not land.has(k):
 				land[k] = LAND_MORE[k]
 		if not land.has("biomes_on"):
-			land["biomes_on"] = biomes_marked()
+			land["biomes_on"] = _biomes_of(land)
 		o["land"] = land
 		w["opts"] = o
 		return o.size() + land.size() != n
@@ -801,6 +803,12 @@ func opts_apply(wd: WorldDef, o: Dictionary) -> void:
 	if o.has("sky_islands"):
 		wd.sky_islands = int(o["sky_islands"])
 
+# биомы мира по его записи. У миров 27–30 декабря с местами за возвышенностями свой список, basin_biomes: его читает _bio_on
+func _biomes_of(land: Dictionary) -> PackedStringArray:
+	if land.has("biomes_on"):
+		return PackedStringArray(land["biomes_on"])
+	return PackedStringArray() if land.get("basins", false) and not (land.get("basin_biomes", []) as Array).is_empty() else BIOMES_OLD
+
 # раскладка земли этого мира (opts "land") поверх world.tres
 func land_apply(wd: WorldDef, land: Dictionary) -> void:
 	for k: String in LAND:
@@ -809,6 +817,7 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 		wd.set(k, land.get(k, LAND_NEW[k]))
 	for k: String in LAND_MORE:
 		wd.set(k, land.get(k, LAND_MORE[k]))
+	wd.biomes_on = _biomes_of(land)
 	if not wd.fable or not wd.peaks_on:
 		wd.peaks = 0
 		wd.peak_snow = 0.0

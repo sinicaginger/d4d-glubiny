@@ -142,10 +142,10 @@ func _sb_plan() -> SurfaceBiomeDef:
 	var on := known.filter(func(b: SurfaceBiomeDef) -> bool: return _bio_on(b) and (b != shore or b == home or placed.has(b)))
 	if on.is_empty():   # совсем без биомов мира не бывает
 		on = [home if home != null else (placed[0] if not placed.is_empty() else SurfaceBiomeDef.new())]
-	var base := on.filter(func(b: SurfaceBiomeDef) -> bool: return not b.patches or placed.has(b) or b == home)
+	var base := on.filter(func(b: SurfaceBiomeDef) -> bool: return not b.patches or b == home)
 	for b: SurfaceBiomeDef in on:
 		if b.patches and b.share > 0.0 and not base.has(b):
-			_sb_patch.append(b)
+			_sb_patch.append(b)   # даже если у него есть своя земля: patches важнее
 	if base.is_empty():   # включены одни «пятна» — делят земли между собой
 		base = on
 		_sb_patch = []
