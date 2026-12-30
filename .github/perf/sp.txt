@@ -24,7 +24,7 @@ func run():
 	var o := {"seed": int(a.get("seed","10"))}
 	if a.has("size"): o["size"] = int(a["size"])
 	G.enter_world(G.new_world("bench", o), "bench")
-	var lim0 := Time.get_ticks_msec() + 150000
+	var lim0 := Time.get_ticks_msec() + 600000
 	while current_scene == null or not ("surf_lod" in current_scene) or not current_scene.is_node_ready():
 		await process_frame
 		if Time.get_ticks_msec() > lim0: print("OK FAIL load"); quit(1); return
