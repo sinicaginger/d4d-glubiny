@@ -3496,7 +3496,7 @@ const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn",
 # то, что игра читает на ходу: правка действует сразу, мир не перестраивается
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
-	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed", "death_gold_loss", "death_lose_backpack",
+	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed",
 	"highway_title", "highway_text", "name_tower", "name_shrine", "name_ruin", "name_birds", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
 	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
 	"needs_enabled", "cold_rate", "cold_rate_dusk", "cloth_warm", "warm_day", "warm_fire", "warm_radius", "tired_minutes", "rest_sit", "needs_slow", "needs_stamina",
