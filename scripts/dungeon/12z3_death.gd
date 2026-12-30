@@ -7,7 +7,6 @@ const DEATH_FILE := "res://config/death.tres"
 const DEATH_KEEP := ["pet"]        # из надетого остаётся: спутник — друг, а не вещь
 
 var _dth_md := ""
-var _dth_t := 0.0
 var _dth_bare := false             # этой смертью что-то отняло
 
 func _death() -> DeathDef:
@@ -15,7 +14,21 @@ func _death() -> DeathDef:
 
 # ───── ЧТО ПРОПАДАЕТ ─────
 
+# файл правили при открытой игре: перечитать. Смотрим только в миг смерти — чтение по часам даёт рывки
+func _death_fresh() -> void:
+	if not OS.has_feature("editor") or not FileAccess.file_exists(DEATH_FILE):
+		return
+	var md := FileAccess.get_md5(DEATH_FILE)
+	if md != _dth_md and _dth_md != "":
+		Game.reread(DEATH_FILE)
+	_dth_md = md
+
+func _world_begin() -> void:
+	_death_fresh()
+	super()
+
 func _death_loss() -> String:
+	_death_fresh()
 	var d := _death()
 	var gold := roundi(float(int(sv.get("gold", 0))) * (d.lose_gold if d.enabled else d.soft_gold))
 	sv["gold"] = int(sv.get("gold", 0)) - gold
@@ -89,18 +102,3 @@ func _weapon() -> Dictionary:
 	if not w.has("n") and level > 1 and w["name"] == "Кулаки" and _death().fists_grow:
 		w["dmg"] = float(w["dmg"]) * (1.0 + 0.16 * float(level - 1))   # как у оружия: _power в 05_items.gd
 	return w
-
-# ───── ПРАВКИ НА ХОДУ ─────
-
-func _car_frame(delta: float) -> void:
-	super(delta)
-	if not OS.has_feature("editor"):
-		return
-	_dth_t += delta
-	if _dth_t < 0.9:
-		return
-	_dth_t = 0.0
-	var md := FileAccess.get_md5(DEATH_FILE)
-	if _dth_md != "" and md != _dth_md:
-		Game.reread(DEATH_FILE)
-	_dth_md = md
