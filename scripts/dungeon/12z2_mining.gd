@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z_dread.gd"
+extends "res://scripts/dungeon/12z_night_turn.gd"
 # ДОБЫЧА КИРКОЙ (config/mining.tres — MiningDef, config/veins — VeinDef): жилы руды и заваленные пещерки.
 # Кирка — оружие с mine больше нуля (config/weapons). Порода крепче кирки не поддаётся: это и есть ступени.
 # Всё встаёт последним на готовый мир, места помнит sv["veins"]: {key, at: {файл жилы → [[x, y]…]}, grots: [[x, y, крепость]…],
