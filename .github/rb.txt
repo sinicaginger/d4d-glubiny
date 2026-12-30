@@ -4,7 +4,7 @@ func snap(n) -> void:
 	if DisplayServer.get_name() == "headless": return
 	for i in 4: await process_frame
 	var im: Image = root.get_texture().get_image(); im.save_png(OUT + "%s.png" % n)
-	var s: Image = im.duplicate(); s.convert(Image.FORMAT_RGB8); s.resize(480, 300, Image.INTERPOLATE_LANCZOS)
+	var s: Image = im.duplicate(); s.convert(Image.FORMAT_RGB8); s.resize(360, 225, Image.INTERPOLATE_LANCZOS)
 	if OS.get_name() == "macOS": print("JPG ", n, " ", Marshalls.raw_to_base64(s.save_jpg_to_buffer(0.6)))
 	print("OK pic ", n)
 func state(d, n) -> void:
@@ -28,6 +28,7 @@ func run() -> void:
 	G.enter_world(G.new_world("my", WM.opts_of(WM.defaults().merged(old, true), int(A.get("seed", "10")))), "h1")
 	var d = await ready_(); await wait(60)
 	RenderingServer.render_loop_enabled = true
+	if A.has("preset"): root.get_node("Gfx").use_preset(int(A.preset)); await wait(30)
 	state(d, "before"); await snap("before")
 	if A.has("go"):
 		var gp = d.peaks if not d.peaks.is_empty() else []
@@ -40,8 +41,21 @@ func run() -> void:
 	L._go_tab("Земля")
 	while M._wait >= 0.0 or M._thread != null: await process_frame
 	await wait(5); await snap("lab")
-	L._remake(); await wait(20); d = await ready_()
-	state(d, "after0"); await snap("after0")
-	await wait(120); state(d, "after1"); await snap("after1")
-	await wait(200); state(d, "after2"); await snap("after2"); await snap("after3")
+	if A.has("ride") and d.has_method("_car_enter"): d.call("_car_enter")
+	for rep in int(A.get("times", "1")):
+		if rep > 0:
+			d._lab_open(); await wait(5); L = d.lab_ui.world; M = L._maker; L._go_tab("Земля")
+			if A.has("edit"): M._put("big_hills", 30.0 + rep)
+			if not A.has("hurry"):
+				while M._wait >= 0.0 or M._thread != null: await process_frame
+		L._remake(); await wait(20); d = await ready_()
+		print("OK rebuilt ", rep); state(d, "r%d" % rep)
+		await wait(100); await snap("r%d" % rep)
+	for k in 4:
+		d.orb_yaw += PI / 2; d.player.rotation.y += PI / 2; await wait(50); await snap("yaw%d" % k)
+	d.orb_pitch = 0.9; await wait(40); await snap("down"); d.orb_pitch = -0.3; await wait(40); await snap("up"); d.orb_pitch = 0.2
+	var p0 = d.player.global_position
+	for k in d.peaks.slice(0, 2):
+		for off in [k.z + 10, k.z * 0.4]:
+			d.player.global_position = Vector3((k.x + off) * 2, d._fh(Vector2i(int(k.x + off), int(k.y))) + 2, k.y * 2); await wait(200); state(d, "peak"); await snap("peak%d_%d" % [k.x, off])
 	print("OK END"); quit()

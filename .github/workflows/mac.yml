@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        args: ["size=1024 seed=10", "size=1024 seed=77 off=1", "size=320 seed=10"]
+        args: ["size=1024 seed=10 times=3 edit=1", "size=1024 seed=77 off=1", "size=1024 seed=5 preset=1", "size=512 seed=10 times=3 hurry=1 edit=1"]
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -17,5 +17,5 @@ jobs:
           cp .github/tr6.txt t_tr6.gd; cp .github/rb.txt rb.gd
           $G --headless --import > /tmp/imp.log 2>&1 || true
           ($G --resolution 1440x900 --script res://rb.gd -- out=/tmp/rb_ ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 660); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true
-          grep -av "^JPG" /tmp/run.log | sort | uniq -c | sort -rn | head -c 9000
+          grep -av "^JPG\|GDScript backtrace\|^ *\[" /tmp/run.log | head -c 14000
           echo; echo =====; grep -a "^JPG" /tmp/run.log | fold -w 4000
