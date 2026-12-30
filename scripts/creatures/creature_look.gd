@@ -49,6 +49,9 @@ var gaze := INF             # засмотрелось: куда, рад от т
 var top := 0.6              # высота, м
 var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
 var lamp: OmniLight3D       # его собственный свет (CreatureDef.light)
+var _glass: StandardMaterial3D      # стекло фонаря: ночью горит ярче
+var _post_l: OmniLight3D            # огонь в его голове
+var post: LampLook           # фонарь на палке: его прыжок и качание (lamp_look.gd)
 var lamp_k := 1.0           # насколько он сейчас нужен: ночью 1, днём меньше (12n_creatures.gd)
 var _inner: Node3D
 var _t := 0.0
@@ -76,6 +79,8 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		c.free()
 	parts = {}
 	_open = null
+	_box = AABB()
+	post = LampLook.new() if LampLook.has(d.form) and d.own_vox == "" and fig == null and own_kit.is_empty() else null
 	_side = -1.0 if fmod(phase, 2.0) < 1.0 else 1.0
 	_blink = 1.0 + fmod(phase, 4.0)
 	_inner = Node3D.new()
@@ -102,6 +107,8 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 			var g := MeshInstance3D.new()
 			g.mesh = kit[p][2]
 			g.material_override = _glow_mat(d)
+			if post != null:
+				_glass = g.material_override
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			g.visibility_range_end = 160.0
 			mi.add_child(g)
@@ -123,8 +130,20 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 70.0
 		lamp.distance_fade_length = 20.0
-		add_child(lamp)
+		hold_light(lamp)
 	top += d.hover
+
+## повесить свет: у фонаря — внутрь стекла, чтобы качался вместе с ним, у остальных — на высоту y
+func hold_light(l: OmniLight3D, y := -1.0) -> void:
+	if post == null:
+		if y >= 0.0:
+			l.position.y = y
+		add_child(l)
+		return
+	var h: MeshInstance3D = parts["head"]
+	l.position = h.mesh.get_aabb().get_center()
+	h.add_child(l)
+	_post_l = l
 
 static func _flame_mat(d: CreatureDef) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -230,6 +249,9 @@ func step(delta: float, v: float) -> void:
 	if fig != null:
 		_step_fig(delta, v)
 		return
+	if post != null:
+		_step_post(delta, v)
+		return
 	var s := 1.0 + sin(_t * 2.6) * 0.018        # дышит
 	var y := 0.0
 	var pitch := 0.0
@@ -262,6 +284,34 @@ func step(delta: float, v: float) -> void:
 	_turn("tail", Vector3(sin(_t * 1.7) * 0.06 + 0.2 * _up, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * (0.16 + (0.3 if cheer > 0.0 else 0.0)), 0))
 	_flames()
 
+# фонарь на палке: скачет на одной ноге, голова с огнём качается
+func _step_post(delta: float, v: float) -> void:
+	var q := post.step(self, delta, v)
+	var y: float = q["y"]
+	var s: float = q["s"] * (1.0 + 0.05 * _up - 0.05 * chill)
+	if leap > 0.0:
+		leap = maxf(0.0, leap - delta / 0.75)
+		y += sin(leap * PI) * leap_h
+	_inner.position = Vector3(_shiver(), y, -float(q["off"]))
+	_inner.rotation = Vector3(float(q["tilt"]) - sin(lunge * PI) * 0.35, sin(cheer * 7.0) * 0.5 if cheer > 0.0 else 0.0, sin(_t * 0.8) * 0.02)
+	_inner.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s)) * _size()
+	_post_pose()
+	_flames()
+	if _glass != null and _post_l != null:
+		_glass.emission_energy_multiplier = def.glow_power * (1.0 + 1.6 * clampf(_post_l.light_energy / 5.0, 0.0, 1.3))
+
+func _post_pose() -> void:
+	var h: Node3D = parts["head"]
+	var k := lerpf(1.0, LampLook.folded(def.form), post.fold)
+	h.position.y = float(post_y()) * k
+	(parts["body"] as Node3D).scale.y = k
+	_turn("head", Vector3(post.sw.x - 0.35 * doze, _head * (0.5 if def.form == LampLook.HOOK else 1.0), post.sw.y))
+
+func post_y() -> float:
+	if not has_meta("post_y"):
+		set_meta("post_y", (parts["head"] as Node3D).position.y)
+	return get_meta("post_y")
+
 ## высота спины, м: на неё садятся в воде и на неё опирается герой, когда друг поднимает его на скалу
 func back_y() -> float:
 	if fig != null or not parts.has("body"):
@@ -281,6 +331,9 @@ func swim(delta: float, v: float) -> void:
 	_ph += delta * (2.5 + 5.0 * _go)
 	if fig != null:
 		_inner.position = Vector3(0, h, 0)
+		return
+	if post != null:      # плывёт стоя, как поплавок
+		_step_post(delta, 0.0)
 		return
 	_inner.position = Vector3.ZERO
 	_inner.rotation = Vector3(0.05 * _go + sin(_t * 1.8) * 0.02, 0, sin(_t * 1.3) * 0.03)
@@ -323,6 +376,12 @@ func _body_box() -> AABB:
 			var h := float(fig.get_meta("h", 1.0))
 			_box = AABB(Vector3(-h * 0.3, 0, -h * 0.3), Vector3(h * 0.6, h, h * 0.6))
 		_box = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * def.size), Vector3.ZERO) * _box
+		return _box
+	if post != null:      # места занимает столько, сколько со сложенной палкой
+		var g := (parts["head"] as MeshInstance3D).mesh.get_aabb()
+		g = g.merge(((parts["head"] as Node3D).get_child(0) as MeshInstance3D).mesh.get_aabb())
+		var w := maxf(g.size.x, g.size.z) * 0.5
+		_box = AABB(Vector3(-w, 0, -w) * _size(), Vector3(w * 2.0, maxf(post_y() + g.end.y / LampLook.folded(def.form), (parts["body"] as MeshInstance3D).mesh.get_aabb().end.y) * LampLook.folded(def.form), w * 2.0) * _size())
 		return _box
 	for p: String in parts:
 		var mi: MeshInstance3D = parts[p]
@@ -433,6 +492,12 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 		_turn("wing_r", Vector3(0, 0, w))
 		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9 - 0.32 * doze - _low * (0.4 + 0.12 * sin(_t * 11.0)) + thrill * (0.16 + 0.025 * sin(_t * 23.0)) - 0.15 * chill, _head, sin(_t * 0.8) * 0.06 + 0.16 * doze * _side))
 		_turn("tail", Vector3(0.25 * k + 0.35 * thrill, sin(_wag) * 0.2 * (1.0 - doze), 0))
+		if post != null:
+			post.fold = k
+			post.hop = false
+			post.ran = 0.0
+			post.swing(self, delta, _inner.rotation.x, 0.0)
+			_post_pose()
 	_flames()
 
 ## спокойно: снять всё настроение разом
@@ -1069,6 +1134,8 @@ static func simple(form: int) -> Dictionary:
 				_b(l, -5.4, 4.2, z, 3.2, 1.8, 3.4, 3)      # облачко у щиколотки
 				_b(l, -5.4, 1.2, z - 0.5, 2.6, 1.6, 3.0, 6)
 			jt = {"head": Vector3i(0, 18, -7), "tail": Vector3i(0, 16, 16), "leg_l": Vector3i(-5, 11, 3)}
+		LampLook.STREET, LampLook.HOOK, LampLook.GLOBE:   # фонарь на палке
+			jt = {"head": LampLook.shape(form, b, h)}
 		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
 			_b(b, 0, 9, 2, 8, 8, 8, 1)
 			_b(b, 0, 7.4, -1.6, 5.8, 6, 5.6, 3)
