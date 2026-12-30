@@ -368,6 +368,8 @@ func _vs_update() -> void:
 		var fit := Transform3D.IDENTITY
 		if body != null:
 			fit = body.pose(IconVox.def().lean * (-1.0 if s.flip_h else 1.0))
+			if body.size == Vector3.ZERO:
+				fit = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO)   # сетка ещё собирается: наполнится уже после этого кадра и не мелькнёт огромной
 			sc = float(s.get_meta("vox_m", 0.45))
 		var gb := s.global_basis
 		var pos := s.global_position + gb * Vector3(s.offset.x, s.offset.y, 0.0) * sc
