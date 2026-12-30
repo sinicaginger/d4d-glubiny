@@ -92,6 +92,7 @@ prototypes/              старые прототипы (roguelike, runner, suc
 | `04_init_art.gd` | запуск сцены, текстуры, игрок, камера, свет, инвентарь |
 | `05_items.gd` | оружие (числа — в `config/weapons/*.tres`), броня, реликвии, зелья |
 | `05b_icons.gd` | какая иконка у какой вещи; рисует их `scripts/common/icon_vox.gd` из `models/icons/*.vox`, настройки — `config/icons.tres`. Та же модель в руках и в мире — `scripts/common/icon_body.gd` |
+| `05c_worn.gd` | какие надетые вещи видны на герое; шьёт их по фигуре `scripts/common/worn_vox.gd`, настройки — `config/worn.tres`. Как добавить свою — [ВЕЩИ_НА_ГЕРОЕ.md](ВЕЩИ_НА_ГЕРОЕ.md) |
 | `06_inventory.gd` | инвентарь в стиле Minecraft, торговец |
 | `06b_item_card.gd` | окошко вещи под мышью: крутящаяся модель, название, описание; само окошко — `scenes/ui/item_card.tscn`, настройки — `config/icons.tres` |
 | `07_map_gen.gd` | генерация карты, стены и пол (с текстурами биома), бочки, сундуки, факелы, частицы |
