@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Изумрудный Выгон"
 often = 1.2
 from_level = 7

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Луг Белых Теней"
 often = 0.9
 from_level = 12

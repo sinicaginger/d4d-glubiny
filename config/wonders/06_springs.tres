@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Лунные рессоры"
 icon = "wonder_springs"
 story = "С машины, которая ездила там, где всё в шесть раз легче."

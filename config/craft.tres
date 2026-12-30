@@ -4,3 +4,8 @@
 
 [resource]
 script = ExtResource("1")
+cook_on = false
+craft_on = false
+smith_on = false
+wild_food = false
+junk_on = false

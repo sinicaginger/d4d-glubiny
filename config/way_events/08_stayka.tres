@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Бегущая стайка"
 kind = 7
 when = 1

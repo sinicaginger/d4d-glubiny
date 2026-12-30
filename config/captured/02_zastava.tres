@@ -28,6 +28,7 @@ drive = 0.1
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Застава Немых Звёзд"
 home_from = 170.0
 home_to = 250.0

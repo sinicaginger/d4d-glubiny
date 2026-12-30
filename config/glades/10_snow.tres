@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Поляна Вечного Инея"
 biomes = Array[String](["snow"])
 mobs = Array[String](["hound", "archer", "wraith", "ghost"])

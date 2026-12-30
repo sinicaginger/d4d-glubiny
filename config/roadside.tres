@@ -4,5 +4,6 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 cones = false
 machines = false

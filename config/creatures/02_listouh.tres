@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 id = "listouh"
 title = "Листоух"
 about = "Уши у него как молодые листья. Слышит, как растёт трава, поэтому всегда знает, где что спрятано."

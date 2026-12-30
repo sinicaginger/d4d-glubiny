@@ -4,4 +4,5 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 tame = true

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 title = "Путник в беде"
 kind = 1
 from = 120.0
