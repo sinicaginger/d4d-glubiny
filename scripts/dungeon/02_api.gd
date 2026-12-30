@@ -788,3 +788,16 @@ func _lt_shine() -> bool:
 
 func _lt_on() -> bool:
 	return false
+
+# друг перевозит и поднимает → 12n4d_friend_paths.gd
+func _ferry_k() -> float:
+	return 1.0
+
+func _ferry_cost() -> float:
+	return 1.0
+
+func _ferry_up() -> float:
+	return 0.0
+
+func _fr_lift_move(_delta: float) -> bool:
+	return false
