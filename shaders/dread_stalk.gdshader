@@ -1,5 +1,5 @@
 shader_type spatial;
-// ОТРОСТКИ страшной ночи (scripts/dungeon/12z_dread.gd): щупальца лезут из земли там, где мясо и жилы, и шевелятся. Один меш вокруг камеры:
+// ОТРОСТКИ страшной ночи (scripts/dungeon/12z_dread.gd): сухие плети лезут из земли там, где она умерла, и шевелятся. Один меш вокруг камеры:
 // VERTEX — место клетки в сетке (x, z) и доля длины (y), UV.x — угол вокруг стебля. Где растут, решает видеокарта, как у травы.
 render_mode skip_vertex_transform, cull_disabled;
 #include "res://shaders/blight.gdshaderinc"
@@ -17,7 +17,6 @@ uniform float cell = 5.0;
 uniform float far_m = 45.0;
 uniform vec3 hero;
 varying vec3 tone;
-varying float beat;
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -32,7 +31,7 @@ float ground(vec2 p) {
 	return mix(mix(texelFetch(heights, clamp(i, ivec2(0), m), 0).r, texelFetch(heights, clamp(i + ivec2(1, 0), ivec2(0), m), 0).r, f.x),
 		mix(texelFetch(heights, clamp(i + ivec2(0, 1), ivec2(0), m), 0).r, texelFetch(heights, clamp(i + ivec2(1, 1), ivec2(0), m), 0).r, f.x), f.y);
 }
-// ось щупальца на доле t, от корня
+// ось плети на доле t, от корня
 vec3 spine(float t, float h, float r1, float r2, vec2 lean) {
 	float w = TIME * move * (0.5 + 0.5 * r2);
 	float c = t * t;
@@ -56,7 +55,6 @@ void vertex() {
 	VERTEX = vec3(0.0);
 	NORMAL = vec3(0.0, 1.0, 0.0);
 	tone = vec3(0.0);
-	beat = 0.0;
 	if (grow > 0.02) {
 		float t = COLOR.r;
 		float h = tall * (0.45 + 0.8 * r3) * grow;
@@ -69,20 +67,16 @@ void vertex() {
 		vec3 sx = normalize(cross(up, vec3(0.31, 0.12, 0.94)));
 		vec3 sz = cross(sx, up);
 		vec3 n = sx * cos(UV.x) + sz * sin(UV.x);
-		float b = dread_beat(p);
-		float w = thick * (0.7 + 0.6 * r2) * (1.0 - 0.88 * pow(t, 0.8)) * (1.0 + 1.6 * exp(-t * 14.0)) * (1.0 + 0.14 * sin(t * 34.0) + 0.12 * b) * sqrt(grow);
+		float w = thick * (0.7 + 0.6 * r2) * (1.0 - 0.88 * pow(t, 0.8)) * (1.0 + 0.8 * exp(-t * 9.0)) * sqrt(grow);
 		vec3 at = vec3(p.x, y - 0.08, p.y) + a + n * w;
 		VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-		tone = mix(mix(dread_deep.rgb, dread_skin.rgb, 0.55 + 0.3 * sin(t * 34.0)), dread_vein.rgb * 1.4, smoothstep(0.35, 0.05, d.x));
-		tone = mix(tone, dread_skin.rgb * 1.5, smoothstep(0.75, 1.0, t) * 0.7);
-		beat = b * dread_vein.a * 0.15 * t;
+		tone = dread_vine.rgb * (0.8 + 0.9 * t);
 	}
 }
 
 void fragment() {
 	ALBEDO = tone;
-	EMISSION = tone * beat;
-	ROUGHNESS = 1.0 - 0.6 * dread_skin.a;
-	SPECULAR = 0.45 * dread_skin.a;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.1;
 }

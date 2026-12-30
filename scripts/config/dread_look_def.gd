@@ -5,27 +5,23 @@ extends Resource
 
 @export var title := ""                                     ## название
 
-@export_group("Мясо на земле")
-@export_range(0.0, 1.0, 0.02) var skin := 0.6               ## какую долю земли, травы, деревьев и камней оно закрывает
-@export var skin_color := Color(0.6, 0.33, 0.31)            ## цвет на буграх
-@export var skin_deep := Color(0.27, 0.09, 0.12)             ## цвет в складках
-@export_range(0.0, 1.0, 0.05) var wet := 0.8                ## мокрый блеск
-@export_range(10.0, 150.0, 1.0) var spot_size := 60.0       ## размер пятен, м
-@export_range(1.0, 20.0, 0.5) var fold_size := 6.0          ## размер складок, м
-@export_range(0.0, 1.0, 0.05) var grass_low := 0.95         ## насколько ниже там трава
+@export_group("Мёртвая земля")
+@export_range(0.0, 1.0, 0.02) var dead := 0.75              ## какая доля земли, травы, деревьев и камней сохнет и сереет
+@export var dead_color := Color(0.4, 0.4, 0.43)             ## цвет
+@export_range(10.0, 150.0, 1.0) var dead_size := 60.0       ## размер участков, м
+@export_range(0.0, 1.0, 0.05) var grass_low := 0.6          ## насколько ниже там трава
+@export_range(0.0, 1.0, 0.05) var stain := 0.4              ## сколько на ней пятен
+@export var stain_color := Color(0.2, 0.19, 0.21)           ## цвет пятен
+@export_range(1.0, 40.0, 0.5) var stain_size := 9.0         ## размер пятен, м
 
-@export_group("Жилы и лианы")
-@export_range(0.0, 1.0, 0.02) var vein := 0.7               ## толщина (0 — их нет)
-@export var vein_color := Color(0.12, 0.03, 0.12)            ## цвет
-@export_range(2.0, 40.0, 0.5) var vein_size := 14.0         ## размер сети, м: меньше — чаще
-@export_range(0.0, 10.0, 0.1) var vein_glow := 2.0          ## как светятся, когда бьётся сердце
-@export_range(0.0, 2.0, 0.05) var beat := 0.55              ## ударов сердца в секунду
-
-@export_group("Отростки из земли")
-@export_range(0.0, 1.0, 0.02) var stalks := 0.5             ## сколько их там, где мясо и жилы (0 — нет)
-@export_range(0.2, 8.0, 0.1) var stalk_tall := 2.0          ## высота, м
-@export_range(0.02, 0.5, 0.01) var stalk_thick := 0.15      ## толщина у земли, м
-@export_range(0.0, 4.0, 0.1) var stalk_move := 1.0          ## как быстро шевелятся
+@export_group("Корни и лианы")
+@export_range(0.0, 1.0, 0.02) var vine := 0.45              ## толщина тех, что ползут по земле, деревьям и камням (0 — их нет)
+@export var vine_color := Color(0.1, 0.09, 0.11)            ## цвет
+@export_range(2.0, 40.0, 0.5) var vine_size := 14.0         ## размер сети, м: меньше — чаще
+@export_range(0.0, 1.0, 0.02) var stalks := 0.4             ## сколько торчит из земли (0 — нет)
+@export_range(0.2, 8.0, 0.1) var stalk_tall := 2.5          ## их высота, м
+@export_range(0.02, 0.5, 0.01) var stalk_thick := 0.09      ## и толщина у земли, м
+@export_range(0.0, 4.0, 0.1) var stalk_move := 0.6          ## как быстро шевелятся
 
 @export_group("Остальной мир")
 @export_range(0.0, 1.0, 0.05) var fade := 0.6               ## насколько тускнеет то, что осталось собой
@@ -48,9 +44,9 @@ extends Resource
 @export_range(0.0, 3.0, 0.05) var fog_energy := 1.4         ## яркость
 
 @export_group("Свет")
-@export var moon_color := Color(1.0, 0.8, 0.74)             ## цвет луны
-@export_range(0.0, 8.0, 0.1) var moon := 2.4                ## сила луны
-@export var ambient_color := Color(0.8, 0.6, 0.75)          ## цвет в тени
+@export var moon_color := Color(0.88, 0.88, 0.95)            ## цвет луны
+@export_range(0.0, 8.0, 0.1) var moon := 3.0                ## сила луны
+@export var ambient_color := Color(0.7, 0.68, 0.8)           ## цвет в тени
 @export_range(0.0, 2.0, 0.01) var ambient := 0.25           ## сила света в тени
 @export_range(0.05, 2.0, 0.01) var exposure := 0.3          ## общая яркость кадра
 

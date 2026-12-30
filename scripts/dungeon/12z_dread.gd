@@ -80,13 +80,13 @@ func _dread_col(c: Color, a: float) -> Vector4:
 
 func _dread_paint() -> void:
 	var l := _dread_look()
-	_dread_put("dread", Vector4(_dread_now, l.skin, l.vein, l.fade))
+	_dread_put("dread", Vector4(_dread_now, l.dead, l.vine, l.fade))
 	if _dread_now <= 0.0:
 		return
-	_dread_put("dread_skin", _dread_col(l.skin_color, l.wet))
-	_dread_put("dread_deep", _dread_col(l.skin_deep, l.grass_low))
-	_dread_put("dread_vein", _dread_col(l.vein_color, l.vein_glow))
-	_dread_put("dread_wave", Vector4(l.beat, l.spot_size, l.fold_size, l.vein_size))
+	_dread_put("dread_dead", _dread_col(l.dead_color, l.grass_low))
+	_dread_put("dread_stain", _dread_col(l.stain_color, l.stain))
+	_dread_put("dread_vine", _dread_col(l.vine_color, 1.0))
+	_dread_put("dread_size", Vector4(l.dead_size, l.stain_size, l.vine_size, 0.0))
 	_dread_put("dread_water", _dread_col(l.water_color, l.water))
 
 # дом, палатка, огни, деревни: четыре ближних. Новое место отвоёвывает землю постепенно

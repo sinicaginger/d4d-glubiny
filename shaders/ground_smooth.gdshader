@@ -614,20 +614,14 @@ void fragment() {
 	if (dread.x > 0.0) {
 		vec4 dr = dread_at(wp.xz);
 		ALBEDO = dread_paint(ALBEDO, dr);
-		float raw = max(dr.x, dr.y);
 		float near = 1.0 - smoothstep(25.0, 60.0, distance(wp, CAMERA_POSITION_WORLD));
-		if (near > 0.0) {
-			// складки и жилы выпуклые
+		if (near > 0.0 && dread.z > 0.0) {   // корни выпуклые, сама земля остаётся как была
 			float e = 0.09;
 			vec2 up = vec2(dread_at(wp.xz + vec2(e, 0.0)).y - dr.y, dread_at(wp.xz + vec2(0.0, e)).y - dr.y) * 0.1;
-			vec2 q = wp.zx / dread_wave.z;
-			float s = e / dread_wave.z;
-			up += vec2(texture(dread_tex, q + vec2(0.0, s)).b - texture(dread_tex, q - vec2(0.0, s)).b, texture(dread_tex, q + vec2(s, 0.0)).b - texture(dread_tex, q - vec2(s, 0.0)).b) * 0.14 * dr.x;
-			nn = normalize(nn - vec3(up.x, 0.0, up.y) / e * 1.6 * near);
+			nn = normalize(nn - vec3(up.x, 0.0, up.y) / e * 0.8 * near);
 		}
-		rough = mix(rough, 1.0 - 0.6 * dread_skin.a, raw);
-		shine = mix(shine, 0.45, raw * dread_skin.a);
-		EMISSION = dread_vein.rgb * dr.y * dread_vein.a * (0.25 + dread_beat(wp.xz));
+		rough = mix(rough, 1.0, max(dr.x, dr.y));   // сухо, ничего не блестит
+		shine = mix(shine, 0.0, max(dr.x, dr.y));
 	}
 	FOG = far_haze(wp, CAMERA_POSITION_WORLD);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);

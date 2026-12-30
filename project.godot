@@ -101,21 +101,21 @@ dread={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-dread_skin={
+dread_dead={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-dread_deep={
+dread_stain={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-dread_vein={
+dread_vine={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-dread_wave={
+dread_size={
 "type": "vec4",
-"value": Vector4(0.5, 40, 5, 9)
+"value": Vector4(60, 9, 12, 0)
 }
 dread_water={
 "type": "vec4",

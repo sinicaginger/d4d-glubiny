@@ -1,4 +1,4 @@
-"""Картинка страшной ночи: sprites/ground/dread.png (бесшовная). r — где мясо вырастет раньше, g — жилы, b — складки.
+"""Картинка страшной ночи: sprites/ground/dread.png (бесшовная). r — где земля умрёт раньше, g — корни, b — пятна.
 Запуск: python3 tools/dread_tex.py . Можно нарисовать и свою, главное — чтобы края сходились."""
 import numpy as np
 from PIL import Image
@@ -22,7 +22,7 @@ def fbm(cells, n, dx=0.0, dy=0.0):
 	return sum(noise(cells * 2 ** k, dx, dy) * 0.5 ** k for k in range(n)) / sum(0.5 ** k for k in range(n))
 
 def even(a):
-	"""каждой яркости поровну: доля земли под мясом выходит ровно как на ползунке"""
+	"""каждой яркости поровну: доля мёртвой земли выходит ровно как на ползунке"""
 	r = np.empty(N * N); r[np.argsort(a.ravel())] = np.linspace(0, 1, N * N)
 	return r.reshape(N, N)
 
@@ -39,14 +39,12 @@ def cells(count, dx, dy):
 
 wx, wy = (fbm(5, 4) - 0.5) * 0.16, (fbm(5, 4) - 0.5) * 0.16
 r = even(fbm(4, 5, wx, wy))
-# жилы: границы искривлённых клеток, толстые и тонкие
+# корни: границы искривлённых клеток, толстые и тонкие
 g = np.zeros((N, N))
 for count, w, top in ((13, 0.05, 1.0), (60, 0.026, 0.9), (200, 0.012, 0.78)):
 	d1, d2 = cells(count, wx * 0.9, wy * 0.9)
 	thick = 0.45 + 0.9 * fbm(6, 2)
 	g = np.maximum(g, np.clip(1 - (d2 - d1) / (w * thick), 0, 1) * top)
-# складки: бугры, вытянутые и смятые
-d1, d2 = cells(70, wx * 1.3, wy * 1.3)
-b = np.clip((d2 - d1) * 14, 0, 1) ** 0.6 * 0.75 + fbm(16, 3) * 0.25
-b = (b - b.min()) / (b.max() - b.min())
+# пятна: рваные, с мелкой крошкой
+b = even(fbm(8, 6, wx * 0.6, wy * 0.6))
 Image.fromarray((np.stack([r, g, b], -1) * 255 + 0.5).astype(np.uint8)).save("sprites/ground/dread.png")
