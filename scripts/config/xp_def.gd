@@ -30,4 +30,5 @@ extends Resource
 @export var place := "Новое место: {name}"                     ## впервые в деревне, приюте, пещере… (config/purpose.tres)
 @export var friend := "Новый друг: {name}"
 @export var glade := "Поляна свободна: {name}"
+@export var realm := "Зона зачищена: {name}"                  ## хозяин логова побеждён (config/realms.tres)
 @export var potion := "Глоток чужой памяти"                   ## зелье опыта

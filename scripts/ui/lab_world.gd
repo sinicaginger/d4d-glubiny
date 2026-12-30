@@ -40,6 +40,7 @@ const PAGES := [
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"], ["Колесо действий: клавиша, что в нём, вид", WHEEL],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
+	["Зоны: сила, логова, награда, имена", "res://config/realms.tres"], ["Зоны: кто живёт в логовах", "res://config/lairs/"],
 	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
@@ -98,7 +99,7 @@ const TABS := [
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/first_parcels.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", [], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/snow_crown.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
-	["Враги", ["Опасности и добыча"], ["res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
+	["Враги", ["Опасности и добыча"], ["res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Герой", "Как двигаться"], ["res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
@@ -119,6 +120,7 @@ const NAMES := [
 	["Деревни"], ["res://config/delivery.tres", "home_name", "Родная деревня"], ["res://config/zones/", "village", "Первая деревня земли"], ["res://config/zones/", "more_villages", "Ещё деревни этой земли, по одной в строке"],
 	[W, "village_names", "Запасные: для больших карт, берутся по порядку"],
 	["Земли"], ["res://config/zones/", "title", "Земля"],
+	["Зоны"], ["res://config/realms.tres", "home_name", "Первая зона, где начинается игра"], ["res://config/realms.tres", "names", "Зелёные, по одному в строке"], ["res://config/realms.tres", "names_hot", "Жаркие"], ["res://config/realms.tres", "names_cold", "Снежные"], ["res://config/lairs/", "title", "Логово"],
 	["Биомы"], [BIOMES, "title", "Биом"],
 	["Приюты"], ["res://config/shelters/", "title", "Приют"], ["res://config/shelters/", "keeper", "Кто там живёт"],
 	["Замки и башни"], ["res://config/castles/", "title", "Первый такой"], ["res://config/castles/", "more_titles", "Следующие такие же, по одному в строке"],
@@ -126,7 +128,7 @@ const NAMES := [
 	["Снега"], ["res://config/snow_crown.tres", "title", "Ледяная корона"], ["res://config/snow_giant.tres", "title", "Великан с ёлками на спине"], ["res://config/warm_lantern.tres", "title", "Фонарь из короны"],
 	["Захваченные места"], ["res://config/captured/", "title", "Пока захвачено"], ["res://config/captured/", "free_title", "Когда свободно"],
 	["Поляны монстров"], ["res://config/glades/", "title", "Поляна"],
-	["Боссы"], ["res://config/zones/", "boss_title", "Хозяин земли"], ["res://config/glades/", "boss_title", "Хозяин поляны"], ["res://config/biomes/", "boss_title", "Хозяин пещеры"],
+	["Боссы"], ["res://config/lairs/", "boss_title", "Хозяин зоны"], ["res://config/zones/", "boss_title", "Хозяин земли"], ["res://config/glades/", "boss_title", "Хозяин поляны"], ["res://config/biomes/", "boss_title", "Хозяин пещеры"],
 	["Озёра"], ["res://config/oil_lakes/", "title", "Пока грязное"], ["res://config/oil_lakes/", "clean_title", "Когда отмыто"],
 	["Дороги"], [W, "highway_title", "Шоссе"], [SKYWAY, "title", "Хайвей на столбах"],
 	["Пещеры и башни"], ["res://config/locations/", "title", "Пещера или башня"],
@@ -137,7 +139,7 @@ const ALL := "Всё"
 # в этих файлах постройка мира нужна только этим полям, остальное действует сразу
 const BUILD_PROPS := {
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
-	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [],
+	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/realms.tres": [], "res://config/lairs/": [],
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
@@ -1113,6 +1115,7 @@ func _story_note(path: String) -> String:
 
 # чего ждут числа страницы: [папка, файл или «Мир: раздел», файл галочки, поле]. Галочка снята — страница об этом говорит
 const NEEDS := [
+	["res://config/lairs/", "res://config/realms.tres", "lairs"],
 	["res://config/glades/", "res://config/glades.tres", "enabled"], ["res://config/castles/", "res://config/castles.tres", "enabled"], ["res://config/keep.tres", "res://config/castles.tres", "enabled"],
 	["res://config/wonders/", "res://config/wonders.tres", "enabled"], ["res://config/creatures/", "res://config/creatures.tres", "enabled"], ["res://config/finds/", W, "on_finds"],
 	["res://config/captured/", W, "on_captured"], ["res://config/tower_path.tres", W, "on_captured"], ["res://config/oil_lakes/", W, "on_oil_lakes"], ["res://config/shelters/", "res://config/delivery.tres", "shelters"],

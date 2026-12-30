@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12v_ridge.gd"
+extends "res://scripts/dungeon/12w_realms.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -135,7 +135,7 @@ func _place_look() -> void:
 		_place_name = String(loc.get("name", ""))
 		return
 	var pc := _cell_of(player.global_position)
-	_place_biome = _surf_biome_at(pc).title
+	_place_biome = _surf_biome_at(pc).title if not _rm_on() else _rm_name_at(pc)   # в мире с зонами — имя зоны
 	_place_name = _place_near(pc)
 	if _place_name != "" or try_biome != null:
 		return
@@ -145,7 +145,7 @@ func _place_look() -> void:
 		_place_name = _wdef().highway_title
 	else:
 		var z := _land_at(pc)
-		_place_name = z.title if z != null else ""
+		_place_name = z.title if z != null and not _rm_on() else ""
 
 # ближайшее место с именем, внутри которого стоит герой ("" — вокруг просто поле)
 func _place_near(pc: Vector2i) -> String:
@@ -177,7 +177,7 @@ func _place_near(pc: Vector2i) -> String:
 
 func _place_title(mk: Dictionary) -> String:
 	match String(mk["kind"]):
-		"cave", "glade":
+		"cave", "glade", "lair":
 			return _map_mark_name(mk).get_slice(" · ", 0)
 		"captured":
 			var cp: Dictionary = mk["captured"]
@@ -911,6 +911,8 @@ func _draw_map(s: Vector2) -> void:
 			if big_map and (not afar or mkk in ["village", "wtower"]):
 				if nm != "":
 					_txt(p3 + Vector2(r3 * 1.3, -r3 - CFG.map_label_size * 0.6), nm, CFG.map_label_size, Color(1, 1, 1, 0.95))
+		if big_map:
+			_rm_map(origin, cell_px, clip)   # имена зон
 		_map_tops(tops, clip)
 	if big_map and CFG.map_legend:
 		_map_legend(s)
@@ -992,7 +994,7 @@ const MAP_ICONS := {
 	"f_song": ["Песня камней", Color(0.65, 0.8, 1.0)], "f_twins": ["Каменные близнецы", Color(0.75, 0.95, 0.6)],
 	"f_beasts": ["Каменные звери", Color(1.0, 0.75, 0.5)], "f_head": ["Каменная голова", Color(0.85, 0.7, 1.0)],
 }
-const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item"}
+const MAP_ALIAS := {"bed": "tavern", "board": "tavern", "exit": "stairs", "relic": "altar", "wshrine": "shrine", "eggs": "mount", "gold": "chest", "ammo": "item", "lair": "boss"}
 const MAP_AFAR := ["car", "mount", "tent", "stairs", "exit"]   # вещи, которые видно и на отдалённой карте (мотоцикл — тоже car)
 var _icons_seen := {}
 var _map_view := 0.0   # большая карта: сколько клеток видно поперёк (колесо мыши)
@@ -1252,10 +1254,10 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return _final_loc().title if _final_loc() != null else ""
 		"birds":
 			return _wdef().name_birds
-		"glade":
+		"glade", "lair":
 			var gd: Dictionary = mk["glade"]
 			var note := String(call("_glade_note", gd))
-			return (gd["def"] as GladeDef).title + (note if note != "" else " · ур. %d" % int(gd["lvl"]))
+			return _lair_name(gd) + (note if note != "" else " · ур. %d" % int(gd["lvl"]))
 		"oil":
 			var ol: Dictionary = mk["oil"]
 			return (ol["def"] as OilLakeDef).clean_title if bool(ol["done"]) else (ol["def"] as OilLakeDef).title

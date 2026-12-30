@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GladeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/glade_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Луг белых теней"
+often = 0.9
+from_level = 10
+mobs = Array[String](["ghost", "wraith", "cultist"])
+groups = Vector2i(3, 4)
+boss = "necro"
+boss_title = "Элегиар, Пастух Теней"
+boss_scale = 2.4
+boss_hp = 10.0
