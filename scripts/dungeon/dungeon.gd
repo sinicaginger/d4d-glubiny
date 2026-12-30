@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13e_strike_fx.gd"
+extends "res://scripts/dungeon/13f_strike_fx.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_strike_fx → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -846,6 +846,7 @@ func _process(_d: float) -> void:
 		_inv_live_tick(_d)
 	_menu_sync()
 	_news_tick(_d)
+	_guide_tick(_d)
 	_ui_hide_tick()
 	_q = _pf("интерфейс", _q)
 	_perf_tick(_d)

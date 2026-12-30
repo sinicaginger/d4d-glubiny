@@ -48,3 +48,5 @@ way = 1
 grown_title = "Костровик"
 grown_form = 21
 grown_size = 1.35
+gift = 12
+gift_every = 12.0

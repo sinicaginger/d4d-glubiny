@@ -83,6 +83,9 @@ extends Resource
 @export_range(0.0, 40.0, 0.5) var lift_grown := 6.0         ## и ещё на столько, когда вырос, м
 @export var ferry_text := "%s подхватил тебя. Силы в воде не тратятся"
 
+@export_group("Своя способность у каждого")
+@export var gifts := true                                   ## в бою каждый друг сам делает своё: мячик, пузырь, вихрь, сонное облако… (поле gift у вида)
+
 @export_group("Стихии")
 ## Стихия друга — поле element у вида, стихия врага — поле nature в config/enemies
 @export var elements := true                                ## важно, кого взять с собой: огонь силён против льда, молния — против воды
@@ -97,6 +100,10 @@ extends Resource
 @export var poison_weak: Array[String] = ["камень", "железо"]
 @export var bolt_strong: Array[String] = ["вода", "железо"]
 @export var bolt_weak: Array[String] = ["камень", "растение"]
+@export var spark_fire := true                              ## молния друга может поджечь деревянное: пенька и дерево рядом с ним. Дома и палатка не горят
+@export_range(0.0, 1.0, 0.05) var spark_chance := 0.35      ## с каким шансом загорается от одного удара
+@export_range(1.0, 30.0, 0.5) var spark_time := 5.0         ## сколько секунд горит враг. Горение отнимает здоровье
+@export_range(1.0, 60.0, 0.5) var spark_tree := 8.0         ## сколько секунд горит дерево. Потом гаснет и стоит, как стояло
 
 @export_group("Как идут за тобой")
 @export_range(0.0, 4.0, 0.1) var walk_gap := 0.7            ## просвет между друзьями, м. Размер каждого учтён сам

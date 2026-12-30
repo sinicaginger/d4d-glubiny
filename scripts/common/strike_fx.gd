@@ -1,8 +1,8 @@
 class_name StrikeFx
 extends Node3D
-## ЭФФЕКТЫ УДАРОВ: рисует (когда и где — scripts/dungeon/13e_strike_fx.gd, числа — config/strike_fx.tres).
-## Все вещи созданы заранее и берутся по кругу: в бою ничего не создаётся. Первые кадры они стоят крошечными за спиной камеры —
-## видеокарта готовит шейдеры до первого удара, а не во время него.
+## ЭФФЕКТЫ УДАРОВ: рисует (когда и где — scripts/dungeon/13f_strike_fx.gd, числа — config/strike_fx.tres).
+## Все вещи созданы заранее и берутся по кругу: в бою ничего не создаётся.
+## Шейдеры видеокарта готовит под экраном загрузки (warm_list → _fx_list в 13f → ShaderWarm), а не во время первого удара.
 
 const COUNT := {"slash": 8, "streak": 28, "flash": 14, "wave": 6, "motes": 12}
 const MOTES := 56   # огоньков в одной сетке
@@ -12,18 +12,16 @@ const LOOKS := [
 	{"edge": 1.35, "veil": 0.25, "threads": 0.0, "wide": 0.16, "motes": 0.2},
 	{"edge": 0.8, "veil": 0.55, "threads": 0.4, "wide": 0.3, "motes": 1.5},
 ]
-const WARM := 40   # кадров
 
 var def: StrikeFxDef
 var _pool := {}      # вид → [узлы]
 var _next := {}      # вид → чья очередь
 var _live: Array[Dictionary] = []   # {n, m, kind, t, life, …}
-var _warm := WARM
 
 func _init(d: StrikeFxDef) -> void:
 	def = d
 	for k: String in COUNT:
-		var mesh := _dots() if k == "motes" else _strip(48 if k == "slash" or k == "wave" else (12 if k == "streak" else 1))
+		var mesh := _mesh(k)
 		var sh: Shader = load("res://shaders/fx_%s.gdshader" % k)
 		var list := []
 		for i in int(COUNT[k]):
@@ -41,6 +39,13 @@ func _init(d: StrikeFxDef) -> void:
 			list.append(n)
 		_pool[k] = list
 		_next[k] = 0
+
+static func _mesh(k: String) -> ArrayMesh:
+	return _dots() if k == "motes" else _strip(48 if k == "slash" or k == "wave" else (12 if k == "streak" else 1))
+
+## всё, что надо подготовить до первого удара: [шейдер, сетка]
+static func warm_list() -> Array:
+	return COUNT.keys().map(func(k: String) -> Array: return ["res://shaders/fx_%s.gdshader" % k, _mesh(k)])
 
 # полоска из n кусков, вся форма — в шейдере
 static func _strip(n: int) -> ArrayMesh:
@@ -215,9 +220,7 @@ static func _aim(n: Node3D, at: Vector3, dir: Vector3) -> void:
 
 # ───── КАЖДЫЙ КАДР ─────
 
-func tick(delta: float, cam: Camera3D) -> void:
-	if _warm > 0:
-		_warm_up(cam)
+func tick(delta: float) -> void:
 	for i in range(_live.size() - 1, -1, -1):
 		var f := _live[i]
 		var n: MeshInstance3D = f["n"]
@@ -251,19 +254,6 @@ func tick(delta: float, cam: Camera3D) -> void:
 				m.set_shader_parameter("t", f["t"])
 			"wave", "flash":
 				m.set_shader_parameter("age", k)
-
-func _warm_up(cam: Camera3D) -> void:
-	_warm -= 1
-	for k: String in _pool:
-		var n: MeshInstance3D = (_pool[k] as Array)[0]
-		if _live.any(func(x: Dictionary) -> bool: return x["n"] == n):
-			continue
-		n.visible = _warm > 0
-		if cam != null:
-			n.global_position = cam.global_position + cam.global_basis.z * 5.0
-		var m := n.material_override as ShaderMaterial
-		for p: String in ["radius", "size", "len", "width", "tall"]:
-			m.set_shader_parameter(p, 0.001)
 
 func clear() -> void:
 	for f in _live:

@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13d_wheel.gd"
+extends "res://scripts/dungeon/13e_guide.gd"
 # ГЛУБИНЫ · подземелье · ЭФФЕКТЫ УДАРОВ (config/strike_fx.tres, StrikeFxDef): когда и где вспыхивает. Рисует scripts/common/strike_fx.gd.
-# Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_strike_fx → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
 # Здесь только вид: каждая функция сначала зовёт настоящую (super), потом рисует. Новый удар со своим эффектом — так же.
 # Тип оружия и вид взмаха берём из боя, если они там есть (_style_id, _fg_form, _chg_now), иначе взмах один на всех — из game_config.
@@ -42,7 +42,7 @@ func _update_fx(delta: float) -> void:
 		if is_instance_valid(_sfx):
 			_sfx.clear()
 		return
-	_sfx.tick(delta, cam)
+	_sfx.tick(delta)
 	_sfx_swing()
 
 # ───── СЛЕД КЛИНКА ─────
@@ -265,3 +265,7 @@ func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 	_sfx.flash(at, r * 0.9, 0.9, c, 0.0, 0.0, 0.0)
 	_sfx.wave(_ground(at), r * 1.2, 0.5 + r * 0.3, 0.8, c)
 	_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, r * 1.3, 3.0, 1.3, c, 0.10)
+
+# шейдеры эффектов — под экраном загрузки, вместе со всеми
+func _fx_list() -> Array:
+	return super() + StrikeFx.warm_list()

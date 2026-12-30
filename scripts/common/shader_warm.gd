@@ -2,7 +2,8 @@ class_name ShaderWarm
 extends RefCounted
 ## РИСУНОК ВЕЩЕЙ — ЗАРАНЕЕ. Видеокарта готовит каждый шейдер, когда вещь с ним впервые появилась в мире, и кадр её ждёт: замирание
 ## (звёзды на закате, блик парирования в первой драке, первый огонёк, замок). Поэтому при первом входе в мир, пока ещё висит
-## экран загрузки (loading.gd), все такие вещи на пару кадров ставятся крошечными за спиной камеры. Один раз за запуск игры.
+## экран загрузки (loading.gd), все такие вещи на пару кадров ставятся крошечными прямо перед камерой
+## (за чёрным экраном их не видно; за спиной нельзя: часть работы видеокарта делает, только когда вещь рисуется), и рядом лампа с тенью. Один раз за запуск игры.
 ## Шейдеры держим навсегда: движок забывает готовое, как только исчезла последняя вещь с этим шейдером.
 ## Новый эффект со своим шейдером: код — через ShaderWarm.shader(), а сам эффект — строкой в _fx_list() (12b3_night.gd).
 
@@ -36,6 +37,12 @@ static func busy(vp: Viewport) -> bool:
 				_asked = true
 				_todo = n.call("_fx_list")
 				_left = STAY
+				var lamp := OmniLight3D.new()   # первый огонь с тенью — тоже отдельная подготовка
+				lamp.shadow_enabled = true
+				lamp.omni_range = 12.0
+				lamp.position = Vector3(0, 0, -2)
+				cam.add_child(lamp)
+				_out.append(lamp)
 	if _todo.is_empty():
 		_left -= 1
 		if _left > 0:
@@ -62,7 +69,8 @@ static func _put(cam: Camera3D, it: Array) -> void:
 	mi.mesh = it[1] if it[1] != null else _cube()
 	mi.material_override = m
 	mi.scale = Vector3.ONE * 0.001
-	mi.position = Vector3(0, 0, 3)   # за спиной
+	mi.position = Vector3(0, 0, -1)
+	mi.ignore_occlusion_culling = true
 	cam.add_child(mi)
 	_out.append(mi)
 
