@@ -333,7 +333,7 @@ func _throw_weapon() -> void:
 	stamina = maxf(0.0, stamina - pd.throw_cost)
 	var it: Dictionary = inv[hot_sel]
 	var dir := _aim_dir()
-	var dmg := (float(it["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage * pd.throw_damage * (1.0 + float(S.get("melee", 0.0)))
+	var dmg := (float(it["dmg"]) + _dmg_up(it)) * CFG.hero_damage * pd.throw_damage * (1.0 + float(S.get("melee", 0.0)))
 	inv[hot_sel] = {}
 	attack_cd = maxf(attack_cd, 0.4)
 	swing_t = 0.6

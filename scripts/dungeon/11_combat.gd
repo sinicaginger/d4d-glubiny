@@ -47,7 +47,7 @@ func _attack() -> void:
 	var typ: String = w.get("type", "melee")
 	if typ == "builder":
 		return   # строительный жезл работает в 11b_builder.gd (держать кнопки)
-	var dmg: float = (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage
+	var dmg: float = (float(w["dmg"]) + _dmg_up(w)) * CFG.hero_damage
 	var rate: float = maxf(0.3, float(S.get("rate", 1.0))) * CFG.hero_attack_speed
 	var dir := _aim_dir()
 	var from := _eye() + dir * 0.6 + Vector3(0, -0.15, 0)
@@ -152,7 +152,7 @@ func _do_melee_hit() -> void:
 		return
 	var reach: float = float(w["reach"]) * CFG.hero_reach
 	var arc: float = float(w.get("arc", 0.45)) - CFG.hero_arc_wide
-	var dmg: float = (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage
+	var dmg: float = (float(w["dmg"]) + _dmg_up(w)) * CFG.hero_damage
 	var stun: float = w.get("stun", 0.0)
 	dmg *= 1.0 + float(S.get("melee", 0.0))
 	var ench: String = w.get("ench", "")
