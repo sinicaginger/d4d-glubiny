@@ -49,8 +49,10 @@ void fragment() {
 	float full = smoothstep(k + 0.02, k - 0.02, u);
 	float edge = smoothstep(0.07, 0.0, abs(u - k)) * step(0.02, k) * step(k, 0.995);
 	float al = max(max(0.22 + 0.4 * full, rim * 0.95), edge * 0.8);
-	vec3 c = mix(col.rgb, vec3(1.0, 0.98, 0.9), max(hit * 0.55, rim * 0.25));
-	al = mix(al, 0.9, hit);
+	vec3 c = mix(col.rgb, vec3(1.0, 0.98, 0.9), max(hit * 0.4, rim * 0.3));
+	// удар: ярче к краю, в середине видно траву
+	float ring = kind == 1 ? smoothstep(0.55 * w, 0.0, e) : smoothstep(0.35, 1.0, u);
+	al = mix(al, max(0.16 + 0.55 * ring, rim * 0.9), hit);
 	ALBEDO = c;
 	ALPHA = clamp(al * in_it * a * col.a, 0.0, 1.0);
 }
