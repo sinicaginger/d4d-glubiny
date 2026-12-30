@@ -50,18 +50,15 @@ uniform float blade_far = 56.0;
 uniform float far_grass = 0.0;      // трава вдалеке, где травинок уже нет (world.tres → start_view_grass)
 uniform float wind_speed = 1.3;     // ветер — тот же, что у травинок
 uniform vec2 wind_dir = vec2(0.82, 0.57);
-// песок: рябь, искры, отлив (ground.tres → «Песок: рябь и блеск»)
-uniform float ripples = 1.0;
-uniform float ripple_size = 0.32;
-uniform float ripple_waves = 0.7;
-uniform float ripple_waves_size = 2.2;
-uniform vec2 ripple_dir = vec2(0.7, 0.7);
-uniform float ripple_curve = 0.7;
+// рыхлая земля: [0] — песок, [1] — снег. Настройки одинаковые (ground.tres → «Песок: …» и «Снег: …»), кладёт их _sg_loose в 07g_smooth_ground.gd
+uniform vec4 loose_wave[2];    // рябь: глубина, шаг, м; волны под ней: глубина, ширина, м
+uniform vec4 loose_way[2];     // куда дул ветер, изгиб линий, насколько рябь лежит пятнами
+uniform vec4 loose_shine[2];   // искры, размер искры, м; отлив, светлый край
+uniform vec4 loose_look[2];    // впадинки темнее, где у волны гребешок (0.5 — посередине), зернистость, сколько видно картинку
+uniform vec4 loose_spot[2];    // большие пятна, их ширина, м
+uniform vec4 loose_shade[2];   // цвет впадин и крутых склонов, a — сколько его
+uniform vec4 loose_top[2];     // цвет гребешков, a — сколько его
 uniform float ripple_shore = 0.4;
-uniform float glitter = 0.7;
-uniform float glitter_size = 0.02;
-uniform float sand_sheen = 0.35;
-uniform float sand_rim = 0.4;
 varying vec3 wp;
 varying vec3 wn;
 varying vec3 flat_p;       // место до того, как рельеф его сдвинул: по нему лежат картинки скал
@@ -157,34 +154,38 @@ vec3 tint(vec3 px, vec3 mean, vec3 col, float own) {
 
 // один ряд волн песка: высота (−0.5..0.5) и наклон поперёк. Пологая сторона длинная, крутая — короткая.
 // px — сколько волн в пикселе: дальние волны тают, а не рябят
-vec2 ripple_row(float ph, float px) {
+vec2 ripple_row(float ph, float px, float top) {
 	float t = fract(ph);
-	float up = smoothstep(0.0, 0.68, t);
-	float down = 1.0 - smoothstep(0.68, 1.0, t);
-	float s = t < 0.68 ? t / 0.68 : (1.0 - t) / 0.32;
-	float slope = 6.0 * s * (1.0 - s) * (t < 0.68 ? 1.0 / 0.68 : -1.0 / 0.32);
+	float up = smoothstep(0.0, top, t);
+	float down = 1.0 - smoothstep(top, 1.0, t);
+	float s = t < top ? t / top : (1.0 - t) / (1.0 - top);
+	float slope = 6.0 * s * (1.0 - s) * (t < top ? 1.0 / top : -1.0 / (1.0 - top));
 	return vec2(up * down - 0.5, slope) * (1.0 - smoothstep(0.18, 0.55, px));
 }
 
 // рябь: xy — наклон земли по x и z, z — высота: впадинки темнее, гребешки светлее
-vec3 sand_waves(vec2 p, vec2 dx, vec2 dy) {
+vec3 sand_waves(int k, vec2 p, vec2 dx, vec2 dy) {
+	vec4 wave = loose_wave[k];
+	vec2 ripple_dir = loose_way[k].xy;
+	float top = loose_look[k].y;
+	float spotty = loose_way[k].w;
 	float along = dot(p, vec2(-ripple_dir.y, ripple_dir.x));
 	float across = dot(p, ripple_dir);
 	float du = max(abs(dot(dx, ripple_dir)), abs(dot(dy, ripple_dir)));
 	vec3 r = vec3(0.0);
 	// линии изгибает шум: вдоль ряби он растянут, поэтому гребешки длинные, но то сходятся, то рвутся
 	float bend = (texture(noise_t, vec2(along, across * 1.6) / 34.0).r - 0.5) * 4.5 + (texture(noise_t, vec2(along, across * 2.0) / 7.5 + 0.37).r - 0.5) * 0.35;
-	bend *= ripple_curve;
-	if (ripple_waves > 0.0 && du < ripple_waves_size) {
-		vec2 w = ripple_row((across + bend * 1.2) / ripple_waves_size, du / ripple_waves_size) * ripple_waves;
+	bend *= loose_way[k].z;
+	if (wave.z > 0.0 && du < wave.w) {
+		vec2 w = ripple_row((across + bend * 1.2) / wave.w, du / wave.w, top) * wave.z;
 		float patchy = smoothstep(0.35, 0.65, texture(noise_t, p / 47.0).r);
-		w *= 0.35 + 0.65 * patchy;
+		w *= 1.0 - spotty * (1.0 - patchy);
 		r += vec3(ripple_dir * w.y * 0.09, w.x * 0.6);
 	}
-	if (ripples > 0.0 && du < ripple_size) {
-		vec2 w = ripple_row((across + bend * 0.55) / ripple_size, du / ripple_size) * ripples;
+	if (wave.x > 0.0 && du < wave.y) {
+		vec2 w = ripple_row((across + bend * 0.55) / wave.y, du / wave.y, top) * wave.x;
 		float patchy = smoothstep(0.3, 0.6, texture(noise_t, p.yx / 23.0 + 0.6).r);
-		w *= 0.4 + 0.6 * patchy;
+		w *= 1.0 - spotty * 0.923 * (1.0 - patchy);
 		r += vec3(ripple_dir * w.y * 0.12, w.x);
 	}
 	return r;
@@ -343,7 +344,7 @@ void fragment() {
 	vec3 col = vec3(0.0);
 	float rough = 1.0 - gloss;
 	vec3 nn = n;
-	float dust = 0.0;       // сколько здесь песка
+	float dust[2] = {0.0, 0.0};   // сколько здесь песка и снега
 	ivec2 cells = textureSize(layer_map, 0);
 	bool cubes = walled > 1.5;
 	if (cubes) {
@@ -353,7 +354,7 @@ void fragment() {
 	}
 	if (rock < 0.995 && !cubes) {
 		float sand = sand_at(wp.y, p);
-		dust = mix(shore.a, ripple_shore, sand) * (1.0 - rock);
+		dust[0] = mix(shore.a, ripple_shore, sand) * (1.0 - rock);
 		vec3 g = vec3(0.0);
 		vec3 bump = vec3(0.0, 0.0, 1.0);
 		if (sand < 0.99) {
@@ -362,9 +363,12 @@ void fragment() {
 			ivec2 b = ivec2(floor(q));
 			vec2 f = smoothstep(0.1, 0.9, fract(q));
 			int id[4];
+			float snowy = 0.0;
 			float w[4] = {(1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y};
 			for (int k = 0; k < 4; k++) {
-				id[k] = int(texelFetch(layer_map, clamp(b + ivec2(k & 1, k >> 1), ivec2(0), cells - 1), 0).r * 255.0 + 0.5);
+				vec4 lm = texelFetch(layer_map, clamp(b + ivec2(k & 1, k >> 1), ivec2(0), cells - 1), 0);
+				id[k] = int(lm.r * 255.0 + 0.5);
+				snowy += lm.b * w[k];
 			}
 			if (id[0] == id[1] && id[0] == id[2] && id[0] == id[3]) {
 				g = ground_layer(id[0], p, dx, dy, ba.rgb, nz, bump);
@@ -378,6 +382,9 @@ void fragment() {
 					}
 				}
 			}
+			dust[1] = snowy * (1.0 - sand) * (1.0 - rock);
+			// картинка под песком и снегом: видна не вся, а сколько выбрано
+			g = mix(g, ba.rgb, shore.a * (1.0 - loose_look[0].w) + snowy * (1.0 - loose_look[1].w));
 			float under = ground_dark * smoothstep(0.1, 0.6, ba.a);
 			g *= 1.0 - under * (1.0 - smoothstep(0.0, blade_far, distance(CAMERA_POSITION_WORLD.xz, p)));
 			if (far_grass > 0.0) {
@@ -430,16 +437,36 @@ void fragment() {
 				r = mix(r, road_line2[rk].rgb, brim * keep * 0.8);
 			}
 			g = mix(g, r, road);
-			dust *= 1.0 - road;
+			dust[0] *= 1.0 - road;
+			dust[1] *= 1.0 - road;
 			bump = mix(bump, rb, road);
 		}
 		col = g;
 		nn = normalize(n + vec3(bump.x, 0.0, -bump.y) * ground_bumps * (1.0 - rock));
-		if (dust > 0.01) {
+		for (int k = 0; k < 2; k++) {
+			if (dust[k] < 0.01) {
+				continue;
+			}
+			vec4 look = loose_look[k];
 			// на крутом осыпающемся склоне ряби нет
-			vec3 w = sand_waves(p, dx, dy) * dust * smoothstep(0.8, 0.9, n.y);
+			vec3 w = sand_waves(k, p, dx, dy) * dust[k] * smoothstep(0.8, 0.9, n.y);
 			nn = normalize(nn - vec3(w.x, 0.0, w.y));
-			col *= 1.0 + w.z * 0.24;
+			col *= 1.0 + w.z * look.x;
+			vec4 spot = loose_spot[k];
+			if (spot.x > 0.0) {
+				col *= 1.0 + spot.x * dust[k] * 1.6 * (texture(noise_t, p / (spot.y * 4.0)).r - 0.5);
+			}
+			if (look.z > 0.0) {   // комочки: вдали их сглаживают мипы
+				col *= 1.0 + look.z * dust[k] * 1.8 * (texture(noise_t, p / 0.6).r - 0.5);
+			}
+			vec4 c = loose_shade[k];
+			if (c.a > 0.0) {
+				col = mix(col, c.rgb, c.a * dust[k] * clamp(max(-w.z * 1.4, smoothstep(0.01, 0.16, 1.0 - n.y) * 0.8), 0.0, 1.0));
+			}
+			c = loose_top[k];
+			if (c.a > 0.0) {
+				col = mix(col, c.rgb, c.a * clamp(w.z * 1.4, 0.0, 1.0));
+			}
 		}
 	}
 	if (rock > 0.005 && !cubes) {
@@ -550,28 +577,33 @@ void fragment() {
 		nn = rn;
 	}
 	float shine = 0.25;
-	if (dust > 0.01) {
-		dust *= 1.0 - blight_at(p);
+	for (int k = 0; k < 2; k++) {
+		float du = dust[k];
+		if (du < 0.01) {
+			continue;
+		}
+		du *= 1.0 - blight_at(p);
+		vec4 sh = loose_shine[k];
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - wp);
 		float rim = 1.0 - clamp(dot(nn, eye), 0.0, 1.0);
 		rim *= rim;
-		col *= 1.0 + sand_rim * rim * rim * dust;
-		rough = mix(rough, 0.55, sand_sheen * dust);
-		shine = mix(shine, 0.6, sand_sheen * dust);
+		col *= 1.0 + sh.w * rim * rim * du;
+		rough = mix(rough, 0.55, sh.z * du);
+		shine = mix(shine, 0.6, sh.z * du);
 		// искры: отдельные песчинки повёрнуты как попало и ловят солнце. Зерно не мельче пикселя, дальше тает
 		float px = max(length(dx), length(dy));
-		float grain = glitter_size * exp2(max(ceil(log2(px * 1.6 / glitter_size)), 0.0));
-		if (glitter > 0.0 && grain < 0.5) {
+		float grain = sh.y * exp2(max(ceil(log2(px * 1.6 / sh.y)), 0.0));
+		if (sh.x > 0.0 && grain < 0.5) {
 			vec2 q = p / grain;
 			vec3 h = fract(vec3(dot(floor(q), vec2(0.1031, 0.1713)), dot(floor(q), vec2(0.2217, 0.0973)), dot(floor(q), vec2(0.0719, 0.2939))));
 			h += dot(h, h.yzx + 33.33);
 			h = fract((h.xxy + h.yzz) * h.zyx);
 			float dot_k = 1.0 - smoothstep(0.25, 0.5, length(fract(q) - 0.5));
-			float spark = dot_k * step(1.0 - 0.05 * min(glitter, 1.0), h.z) * dust * (1.0 - smoothstep(0.12, 0.5, grain));
-			nn = normalize(nn + vec3(h.x - 0.5, 0.0, h.y - 0.5) * 1.6 * spark);
-			col *= 1.0 + 0.35 * spark;   // повёрнутая от солнца песчинка не чернеет
+			float spark = dot_k * step(1.0 - 0.05 * min(sh.x, 1.0), h.z) * du * (1.0 - smoothstep(0.12, 0.5, grain));
+			nn = normalize(nn + vec3(h.x - 0.5, 0.0, h.y - 0.5) * (k == 0 ? 1.6 : 0.4) * spark);
+			col *= 1.0 + (k == 0 ? 0.35 : 0.8) * spark;   // повёрнутая от солнца песчинка не чернеет, а на белом снегу тёмных искр нет совсем
 			rough = mix(rough, 0.2, spark);
-			shine = mix(shine, min(0.7 * max(glitter, 1.0), 1.0), spark);
+			shine = mix(shine, min(0.7 * max(sh.x, 1.0), 1.0), spark);
 		}
 	}
 	// снег на вершинах высоких гор: на уступах лежит, на отвесных стенах — нет

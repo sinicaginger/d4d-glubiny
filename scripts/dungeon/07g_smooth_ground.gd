@@ -208,6 +208,13 @@ static func _sg_sandy(b: SurfaceBiomeDef) -> float:
 	var c := b.grass_color
 	return 1.0 if c.r >= c.g and c.g > c.b and c.b < c.r * 0.85 and _sg_blades(b) <= 0.005 else 0.0
 
+# снег ли земля биома (0..1): заструги, блеск, голубые тени. Само — по цвету: почти белая голая земля
+static func _sg_snowy(b: SurfaceBiomeDef) -> float:
+	if b.snowy >= 0.0:
+		return b.snowy
+	var c := b.grass_color
+	return 1.0 if minf(c.r, minf(c.g, c.b)) > 0.7 and _sg_sandy(b) <= 0.0 and _sg_blades(b) <= 0.005 else 0.0
+
 # сколько травинок в биоме (0..1)
 static func _sg_blades(b: SurfaceBiomeDef) -> float:
 	if b.blades >= 0.0:
@@ -229,7 +236,11 @@ func _sg_cells(per_biome: PackedInt32Array) -> ImageTexture:
 # одноимённые настройки ground.tres → параметры шейдеров
 const SG_BOTH := ["dry_color", "dry_amount", "dry_size", "spots", "spots_size", "grass_tint", "sand_edge_rough"]
 const SG_LAND := ["sand_own_color", "sand_tint", "grass_mix", "rock_edge_soft", "ground_bumps", "wet", "gloss"]
-const SG_SAND := ["ripples", "ripple_size", "ripple_waves", "ripple_waves_size", "ripple_curve", "ripple_shore", "glitter", "glitter_size", "sand_sheen", "sand_rim"]
+const SG_SAND := ["ripples", "ripple_size", "ripple_waves", "ripple_waves_size", "ripple_turn", "ripple_curve", "ripple_sharp", "ripple_patchy", "ripple_dark", "sand_shade", "sand_top",
+	"sand_spots", "sand_spots_size", "sand_grain", "sand_pic", "glitter", "glitter_size", "sand_sheen", "sand_rim"]
+# то же у снега, в том же порядке: настройки одинаковые
+const SG_SNOW := ["snow_ripples", "snow_ripple_size", "snow_waves", "snow_waves_size", "snow_ripple_turn", "snow_ripple_curve", "snow_ripple_sharp", "snow_ripple_patchy", "snow_ripple_dark", "snow_shade", "snow_top",
+	"snow_spots", "snow_spots_size", "snow_grain", "snow_pic", "snow_glitter", "snow_glitter_size", "snow_sheen", "snow_rim"]
 const SG_BLADE := ["full_distance", "thinning", "height", "height_random", "height_patch", "width", "width_random", "sharp", "fluff", "tufts", "tuft_size",
 	"bend", "light_soft", "tip_color", "tip_light", "root_dark", "color_random", "dry_blades", "wind", "wind_speed", "wind_wave", "wind_shiver",
 	"push", "push_power", "blade_gloss", "flower_amount", "flower_size", "flower_height", "flower_clumps", "flower_second", "flower_center",
@@ -285,15 +296,49 @@ func _sg_params() -> void:
 	if d.flower_tex != null:
 		g.set_shader_parameter("flower_tex_ratio", float(d.flower_tex.get_width()) / maxf(1.0, float(d.flower_tex.get_height())))
 
+# песок и снег: рябь, тени, блеск → шейдер. Имена полей — SG_SAND и SG_SNOW, порядок в них важен
+func _sg_loose() -> void:
+	var o := {}
+	for nm in ["wave", "way", "shine", "look", "spot", "shade", "top"]:
+		o[nm] = PackedVector4Array()
+	for names: Array in [SG_SAND, SG_SNOW]:
+		var v: Array = names.map(func(nm: String) -> Variant: return sg_def.get(nm))
+		var dir := Vector2.from_angle(deg_to_rad(v[4]))
+		var shade: Color = (v[9] as Color).srgb_to_linear()
+		var top: Color = (v[10] as Color).srgb_to_linear()
+		o["wave"].append(Vector4(v[0], maxf(v[1], 0.02), v[2], maxf(v[3], 0.1)))
+		o["way"].append(Vector4(dir.x, dir.y, v[5], v[7]))
+		o["look"].append(Vector4(v[8], 0.5 + 0.36 * clampf(v[6], 0.0, 1.0), v[13], v[14]))
+		o["shade"].append(Vector4(shade.r, shade.g, shade.b, shade.a))
+		o["top"].append(Vector4(top.r, top.g, top.b, top.a))
+		o["spot"].append(Vector4(v[11], maxf(v[12], 1.0), 0.0, 0.0))
+		o["shine"].append(Vector4(v[15], maxf(v[16], 0.002), v[17], v[18]))
+	for nm: String in o:
+		sg_mat.set_shader_parameter("loose_" + nm, o[nm])
+	sg_mat.set_shader_parameter("ripple_shore", sg_def.ripple_shore)
+
 var _sg_cl := PackedInt32Array()   # биом → его слои текстур: что сейчас в layer_map
+
+# страница «★ Вид земли» показывает этот биом: у него тоже должен быть свой слой картинок, даже если в этом мире его нет
+var sg_show: SurfaceBiomeDef = null
+var _sg_show_l := Vector2i(1, 0)   # его слои: земля, скалы
+
+func _sg_show(b: SurfaceBiomeDef) -> void:
+	if b == sg_show:
+		return
+	sg_show = b
+	if b != null and surface and sg_on and sg_mat != null:
+		_sg_textures()
 
 # картинки и то, как они лежат: размер, вытянутость, поворот, сдвиг. Лёгкая часть _sg_params: зовётся на каждое движение ползунка
 func _sg_textures() -> void:
 	var d := sg_def
 	var m := sg_mat
-	for key: String in SG_LAND + SG_SAND:
+	for key: String in SG_LAND:
 		m.set_shader_parameter(key, d.get(key))
-	m.set_shader_parameter("ripple_dir", Vector2.from_angle(deg_to_rad(d.ripple_turn)))
+	for key: String in SG_BOTH:
+		_sg_both(key, d.get(key))
+	_sg_loose()
 	# слои текстур биомов. Слой 0 — луг, 1 — голая земля; дальше — свои у биомов
 	var cl := PackedInt32Array()
 	var gt: Array[Texture2D] = [d.grass_tex, d.sand_tex]
@@ -303,7 +348,11 @@ func _sg_textures() -> void:
 	var rk := _SgRocks.new()
 	_sg_rock(rk, d.rock_look, null)
 	var steep := PackedByteArray()
-	for x: SurfaceBiomeDef in _surf_biomes():
+	var bios := _surf_biomes().duplicate()
+	var guest := sg_show != null and not bios.has(sg_show)   # на карте этого биома нет
+	if guest:
+		bios.append(sg_show)
+	for x: SurfaceBiomeDef in bios:
 		var meadow := _sg_green(x) * clampf(x.grass_tufts / 0.02, 0.0, 1.0) > 0.4
 		var gl := 0 if meadow else 1
 		if (x.ground_tex != null or x.ground_normal != null or x.ground_size > 0.0 or x.ground_own_color >= 0.0
@@ -314,14 +363,19 @@ func _sg_textures() -> void:
 			gp.append(Vector4(size, x.ground_own_color if x.ground_own_color >= 0.0 else gp[gl].y, gp[gl].z, gp[gl].w * x.ground_stretch))
 			gw.append(PicTex.lay((d.grass_turn if meadow else d.sand_turn) + x.ground_turn, (d.grass_shift if meadow else d.sand_shift) + x.ground_shift, size, true))
 			gl = gt.size() - 1
+		if guest and x == sg_show:
+			_sg_show_l = Vector2i(gl, 0)
+			break
 		var rl := 0
 		var look := x.cliff_look if x.cliff_look != null else (d.rock_look if x.cliff_tex == null else null)
 		if (x.cliff_look != null or x.cliff_tex != null or x.cliff_normal != null or x.cliff_size > 0.0 or x.cliff_own_color >= 0.0
 				or x.cliff_scale != 1.0 or x.cliff_stretch != 1.0 or x.cliff_turn != 0.0 or x.cliff_shift != Vector2.ZERO) and rk.tex.size() < SG_LAYERS:
 			_sg_rock(rk, look, x)
 			rl = rk.tex.size() - 1
+		if x == sg_show:
+			_sg_show_l = Vector2i(gl, rl)
 		steep.append(int(rk.par[rl].w > 0.0 or rk.par3[rl].w > 0.0))
-		cl.append(Color8(gl, rl, 0, 255).to_abgr32())
+		cl.append(Color8(gl, rl, roundi(_sg_snowy(x) * 255.0), 255).to_abgr32())
 	if cl != _sg_cl:
 		_sg_cl = cl
 		m.set_shader_parameter("layer_map", _sg_cells(cl))
