@@ -3640,12 +3640,12 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
 	var fs: Array = []
-	for pth: String in HOT_LIVE_FILES:
+	for pth: String in HOT_LIVE_FILES + ["res://config/worn.tres", "res://config/worn/"]:
 		if pth.ends_with("/"):
 			fs.append_array(Game._list_res(pth.trim_suffix("/")))
 		elif FileAccess.file_exists(pth):
@@ -3654,13 +3654,15 @@ func _hot_live() -> void:
 		var m := _hot_mtime(pth)
 		if _hot_live_mt.has(pth) and _hot_live_mt[pth] != m:
 			Game.reread(pth)
-			if pth == "res://config/water.tres":
+			if pth.begins_with("res://config/worn"):   # посадка надетых вещей
+				call("_worn_hot")
+			elif pth == "res://config/water.tres":
 				_water_look()
 			elif pth == "res://config/fire.tres":
 				_fire_look()
 			elif pth == "res://config/icons.tres":
 				call("_icons_hot", true)
-			elif pth.contains("/hero_figures/"):
+			elif pth.contains("/hero_figures/") or pth.contains("/hero_faces/"):
 				call("_figure_show")
 			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
 				_sg_textures()
@@ -4505,6 +4507,7 @@ func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLo
 	d.backpack = false
 	d.bedroll = false
 	d.gloves = false
+	d.face = absi(hash([d.skin, d.hair, d.hair_style, d.shirt])) % HeroAnime.FACES.size()   # лица у всех разные; без rng, чтобы мир не сдвинулся
 	return d
 
 # at — в какой деревне (пусто — в родной)

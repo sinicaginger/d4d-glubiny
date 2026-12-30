@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/05_items.gd"
 # ГЛУБИНЫ · подземелье · ВЕЩИ ИЗ КУБИКОВ: какая модель у какой вещи — на иконке, в руках и на земле
-# Цепочка файлов: 01_data → … → 05_items → 05b_icons → 06_inventory → … → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 05_items → 05b_icons → 05c_worn → 06_inventory → … → dungeon.gd (каждый расширяет предыдущий).
 #
 # Рисует scripts/common/icon_vox.gd, настройки — config/icons.tres. Фигуры для мира — scripts/common/icon_body.gd.
 # Вещь в мире — та же, что на иконке: картинке Sprite3D её даёт _item_look, рукам — _hand_fit, готовая фигура — VoxThing.make.
@@ -171,5 +171,6 @@ func _icons_hot(conf: bool) -> void:
 		return
 	_icons_reset()
 	_items_relook()
+	call("_worn_hot")   # та же модель надета на героя
 	if inv_root.visible:
 		call("_refresh_inv")

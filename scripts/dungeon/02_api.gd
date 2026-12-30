@@ -582,6 +582,9 @@ func _field_boss_down(_e: Dictionary) -> void:
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
 
+func _dread_line() -> String:
+	return ""  # → 12z_dread.gd
+
 func _dread_on() -> bool:
 	return false  # → 12z_dread.gd
 

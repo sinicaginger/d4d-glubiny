@@ -121,13 +121,14 @@ func _place_tick() -> void:
 			var m := int(day_time * 1440.0 + 0.01) % 1440
 			m -= m % maxi(1, CFG.place_minutes)
 			parts.append("%02d:%02d" % [m / 60, m % 60])
+		parts.append(_dread_line())
 		if CFG.place_weather:
 			parts.append(_wx_title())
 		if CFG.place_biome:
 			parts.append(_place_biome)
 		if CFG.place_where and _place_name != _place_biome:
 			parts.append(_place_name)
-	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color)
+	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color if _dread_line() == "" else Color(1.0, 0.55, 0.45))   # днём перед страшной ночью строка краснеет
 
 func _place_look() -> void:
 	if not surface:
