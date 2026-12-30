@@ -37,3 +37,5 @@ rare_coat = Color(0.561, 0.525, 0.722, 1)
 rare_stripe = Color(0.353, 0.373, 0.549, 1)
 rare_accent = Color(0.941, 0.655, 0.878, 1)
 way = 6
+gift = 4
+gift_every = 11.0
