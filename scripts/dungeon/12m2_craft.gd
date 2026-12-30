@@ -350,7 +350,7 @@ func _eat(r: RecipeDef) -> void:
 ## кнопка в пульте (P → «Мир» → «Готовка и крафт»): всего понемногу, чтобы попробовать поделки сразу
 func _junk_trial() -> String:
 	if not _craft().junk_on:
-		return "Хлам с дороги выключен: сначала поставь галочку и запиши"
+		return "Хлам с дороги выключен: сначала поставь галочку и сохрани"
 	for k: LitterKindDef in _lit_kinds():
 		if k.food == "":
 			lit_bag[_lit_id(k)] = maxi(10, int(lit_bag.get(_lit_id(k), 0)))

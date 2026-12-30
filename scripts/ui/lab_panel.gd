@@ -104,10 +104,10 @@ func _ready() -> void:
 		var want: int = g._lab_changes().size()
 		var n: int = g._lab_write()
 		refresh()
-		_status.text = "Записано в файлы: %d. Не забудь запушить." % n if n == want else "Записано %d из %d: файл занят или защищён" % [n, want])
+		_status.text = "Сохранено: %d. Не забудь запушить." % n if n == want else "Сохранено %d из %d: файл занят или защищён" % [n, want])
 	_save_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bot.add_child(_save_btn)
-	_back_btn = _button("Вернуть всё как в файлах", func() -> void:
+	_back_btn = _button("Забыть несохранённое", func() -> void:
 		g._lab_reset_all()
 		refresh())
 	_back_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -139,10 +139,10 @@ func _count() -> void:
 	_pick_mark(_cfg_strip)
 	if is_instance_valid(_pick_sub):
 		_strip_mark(_pick_sub)
-	_save_btn.text = "Записать в файлы (%d)" % n
+	_save_btn.text = "Сохранить"
 	_save_btn.disabled = n == 0
 	_back_btn.disabled = n == 0
-	_status.text = "Изменено: %d. Действует сразу, но пропадёт после выхода, если не записать." % n if n > 0 else "Всё как в файлах."
+	_status.text = "Изменено: %d. Действует сразу, но пропадёт после выхода, если не сохранить." % n if n > 0 else "Всё как в файлах."
 
 func _build_arena() -> void:
 	_wipe(_arena)
@@ -368,7 +368,7 @@ func _weapon_path() -> String:
 
 func _build_sets_tab() -> void:
 	var page := _plain_page("Наборы")
-	page.add_child(_note("Набор запоминает все ползунки боя, героя и сложности, чтобы сравнить два варианта: сохрани «А», покрути, сохрани «Б» и переключайся. Враги и оружие входят, если изменены. Файлы игры набор не трогает, пока не нажмёшь «Записать»."))
+	page.add_child(_note("Набор запоминает все ползунки боя, героя и сложности, чтобы сравнить два варианта: сохрани «А», покрути, сохрани «Б» и переключайся. Враги и оружие входят, если изменены. Файлы игры набор не трогает, пока не нажмёшь «Сохранить»."))
 	_set_name = LineEdit.new()
 	_set_name.placeholder_text = "название, например «быстрый бой»"
 	page.add_child(_set_name)
@@ -586,7 +586,7 @@ func _slider(p: Dictionary, v: float, put: Callable) -> Control:
 
 # ───── полоски вкладок ─────
 
-# вкладки в несколько строк. press(название) — нажали, hot(название) — внутри есть незаписанная правка: вкладка желтеет
+# вкладки в несколько строк. press(название) — нажали, hot(название) — внутри есть несохранённая правка: вкладка желтеет
 func _strip(names: Array, press: Callable, hot := Callable()) -> HFlowContainer:
 	var f := HFlowContainer.new()
 	f.add_theme_constant_override("h_separation", 4)
@@ -607,7 +607,7 @@ func _strip(names: Array, press: Callable, hot := Callable()) -> HFlowContainer:
 	f.set_meta("hot", hot)
 	return f
 
-# отметить открытую вкладку (без cur — оставить как есть) и вкладки с незаписанным
+# отметить открытую вкладку (без cur — оставить как есть) и вкладки с несохранённым
 func _strip_mark(f: HFlowContainer, cur: Variant = null) -> void:
 	if cur != null:
 		f.set_meta("cur", cur)
@@ -621,7 +621,7 @@ func _pick_tabs(names: Array, press: Callable, hot := Callable()) -> OptionButto
 	var o := OptionButton.new()
 	o.focus_mode = Control.FOCUS_NONE
 	o.allow_reselect = true      # из поиска возвращаются тем же разделом
-	o.tooltip_text = "Раздел. Жёлтая точка — внутри есть незаписанная правка"
+	o.tooltip_text = "Раздел. Жёлтая точка — внутри есть несохранённая правка"
 	for n: String in names:
 		o.add_item(n)
 	o.set_meta("names", names)

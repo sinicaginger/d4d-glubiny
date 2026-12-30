@@ -324,7 +324,7 @@ func _rm_big_lair(r: Dictionary) -> Dictionary:
 			if s > top:
 				top = s
 				cave = {"kind": "cave", "cell": (cv["it"] as Dictionary)["cell"], "title": String(((cv["it"] as Dictionary)["loc"] as Dictionary).get("name", ""))}
-	if d.castles and top < 5000.0:
+	if d.castles and top < 5000.0 and (load(RM_CASTLE) as GladeDef).enabled:
 		for p: Dictionary in castles:
 			if _rm_id(p["cell"]) == i and float(p["half"]) >= 14.0:
 				return {"kind": "castle", "cell": p["cell"], "half": float(p["half"]) * 0.9, "title": _castle_name(p)}
