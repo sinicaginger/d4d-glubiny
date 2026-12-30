@@ -15,7 +15,7 @@ const MAIN_ROWS := [
 	["Как бьют враги (у каждого своё — вкладка «Враг»)", "enemy_aggression", "enemy_windup_mult", "enemy_recover_mult", "enemy_lunge", "heavy_chance", "heavy_damage"],
 	["Когда враги замечают и отстают", "enemy_sight_mult", "alert_radius", "aggro_leash"],
 	["Герой", "base_hp", "move_speed", "sprint_mult", "max_stamina", "sprint_cost", "stamina_regen", "jump_velocity", "fall_safe_height", "fall_damage_per_m"],
-	["Уворот и парирование", "dodge_enabled", "dodge_cost", "dodge_iframes", "perfect_window", "parry_window"],
+	["Уворот и парирование", "dodge_cost", "dodge_iframes", "perfect_window", "parry_window"],
 	["Лечение, добыча, опыт", "heal_potion", "enemy_heal_drop", "enemy_gear_drop", "gold_mult", "xp_base", "xp_step", "level_cap"],
 ]
 
