@@ -655,7 +655,7 @@ func _nr_near() -> Dictionary:
 	var pp := player.global_position
 	for r: Dictionary in night_roots:
 		var v := (r["o"] as Vector3) - pp
-		if _nr_state(r) == 0 and Vector2(v.x, v.z).length() < 4.6 and absf(v.y) < 4.0:
+		if _nr_state(r) == 0 and Vector2(v.x, v.z).length() < 6.0 and absf(v.y) < 5.0:
 			return r
 	return {}
 

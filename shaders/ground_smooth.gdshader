@@ -393,8 +393,9 @@ void fragment() {
 			float bl = bloom_at(p);   // расцветшая земля: вблизи цветут сами цветы, издали видно их ковёр
 			if (bl > 0.0) {
 				float far_k = smoothstep(18.0, 75.0, distance(CAMERA_POSITION_WORLD.xz, p));
-				float speck = smoothstep(0.42, 0.62, texture(noise_t, p / 2.3).r * 0.5 + texture(noise_t, p / 17.0).r * 0.5);
-				g = mix(g, mix(bloom_1.rgb, bloom_2.rgb, texture(noise_t, p.yx / 5.0).r) * 0.8, bl * speck * mix(0.12, 0.75, far_k));
+				// пятнами в несколько метров: мелкая россыпь издали слилась бы с зеленью в бурое
+				float speck = smoothstep(0.5, 0.57, texture(noise_t, p / 31.0).r * 0.7 + texture(noise_t, p.yx / 7.0).r * 0.3);
+				g = mix(g, mix(bloom_1.rgb, bloom_2.rgb, 0.15 + 0.5 * texture(noise_t, p.yx / 5.0).r), bl * speck * mix(0.0, 0.85, far_k));
 			}
 		}
 		if (sand > 0.01) {
