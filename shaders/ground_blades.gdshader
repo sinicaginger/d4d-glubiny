@@ -152,6 +152,11 @@ void vertex() {
 		float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
 		float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
 		fl *= 1.0 - dead;
+		if (dread.x > 0.0) {
+			vec4 dr = dread_at(p);
+			tall *= 1.0 - dread_dead.a * max(dr.x, dr.y) * (r2 > 0.9 ? 0.4 : 1.0);   // кое-где торчат сухие былинки
+			fl *= 1.0 - dr.w;   // цветы на ночь прячутся
+		}
 		// на самой дороге трава низкая: её топчут
 		tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
 		for (int i = 0; i < critter_n; i++) {
