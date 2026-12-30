@@ -390,6 +390,12 @@ void fragment() {
 			if (far_grass > 0.0) {
 				g = mix(g, far_meadow(g, p, n, CAMERA_POSITION_WORLD), smoothstep(0.15, 0.5, ba.a) * (1.0 - shore.a));
 			}
+			float bl = bloom_at(p);   // расцветшая земля: вблизи цветут сами цветы, издали видно их ковёр
+			if (bl > 0.0) {
+				float far_k = smoothstep(18.0, 75.0, distance(CAMERA_POSITION_WORLD.xz, p));
+				float speck = smoothstep(0.42, 0.62, texture(noise_t, p / 2.3).r * 0.5 + texture(noise_t, p / 17.0).r * 0.5);
+				g = mix(g, mix(bloom_1.rgb, bloom_2.rgb, texture(noise_t, p.yx / 5.0).r) * 0.8, bl * speck * mix(0.12, 0.75, far_k));
+			}
 		}
 		if (sand > 0.01) {
 			vec2 sp = lay_at(p, sand_lay, sand_stretch) / sand_size;
