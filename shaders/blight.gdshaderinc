@@ -71,6 +71,18 @@ vec3 dreaded(vec3 c, vec2 p) {
 	return dread.x > 0.0 ? dread_paint(c, dread_at(p)) : c;
 }
 
+// РАСЦВЕТШАЯ ЗЕМЛЯ, где уснул корень кошмара (scripts/dungeon/12z2b_night_root.gd): две ближние. x, z — середина, z — радиус, w — сколько цветов
+global uniform vec4 bloom_a;
+global uniform vec4 bloom_b;
+global uniform vec4 bloom_1;      // цвета лепестков
+global uniform vec4 bloom_2;
+float bloom_one(vec4 b, vec2 p) {
+	return b.z > 0.0 ? b.w * (1.0 - smoothstep(b.z * 0.55, b.z, distance(b.xy, p))) : 0.0;
+}
+float bloom_at(vec2 p) {
+	return max(bloom_one(bloom_a, p), bloom_one(bloom_b, p));
+}
+
 float blight_one(vec4 b, vec2 p) {
 	if (b.z <= 0.0) {
 		return 0.0;
