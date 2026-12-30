@@ -24,6 +24,8 @@ extends Resource
 @export_range(0, 40) var grot_count := 6                     ## сколько, не больше. Крепость завалов чередуется: простой, медный, железный
 @export_range(40.0, 900.0, 10.0) var grot_gap := 130.0       ## между ними не меньше, м
 @export_range(30.0, 900.0, 10.0) var grot_from_home := 70.0  ## не ближе к месту старта, м
+@export var grot_rock := Color(0.72, 0.7, 0.66)              ## камень самой скалы (цвет завала — по кирке, выше)
+@export var grot_moss := false                               ## мох сверху и тёмные прослойки
 @export_range(1, 12) var grot_hits := 4                      ## ударов на завал
 @export var grot_wonder := true                              ## за медным и железным завалом, кроме вещей, лежит чудо, которого у героя ещё нет
 

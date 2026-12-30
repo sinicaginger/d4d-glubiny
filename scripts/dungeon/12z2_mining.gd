@@ -416,8 +416,9 @@ func _grot_put(c: Vector2i, need: int) -> void:
 	world_root.add_child(nd)
 	var rock := _mng().rock(need)
 	var k := posmod(hash(c), 2)
-	var cols := VeinMesh.rock_cols(_mng().rock_1.darkened(0.35), _mng().rock_1.darkened(0.5), _surf_biome_at(c).grass_color)
-	_mng_mesh(nd, _mng_form("grot%d %d %s" % [k, need, cols[5]], func() -> Mesh: return VeinMesh.grot(k).mesh(cols, _own_mat(), 0.14, false)), true)
+	var cols := VeinMesh.rock_cols(_mng().grot_rock, _mng().grot_rock, _surf_biome_at(c).grass_color)
+	var moss := _mng().grot_moss
+	_mng_mesh(nd, _mng_form("grot%d %s %s %s" % [k, moss, cols[1], cols[5]], func() -> Mesh: return VeinMesh.grot(k, moss).mesh(cols, _own_mat(), 0.14, false)), true)
 	# к порогу ведёт невидимый пандус: ступенька в траве не должна останавливать
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(1.8, 0.2, 2.4)
@@ -448,7 +449,7 @@ func _grot_put(c: Vector2i, need: int) -> void:
 	if (_mng_sv()["open"] as Array).has(key):
 		_grot_chest(rec)
 		return
-	var pl := _mng_mesh(nd, _mng_form("plug%d %d" % [k, need], func() -> Mesh: return VeinMesh.plug(k).mesh(VeinMesh.rock_cols(rock.lightened(0.12) if need == 1 else rock, rock), _own_mat(), 0.16, false)), true)
+	var pl := _mng_mesh(nd, _mng_form("plug%d %d" % [k, need], func() -> Mesh: return VeinMesh.plug(k).mesh(VeinMesh.rock_cols(rock.darkened(0.3) if need == 1 else rock, rock), _own_mat(), 0.16, false)), true)
 	pl.position = Vector3(0, 0, -0.35)
 	rec["plug"] = pl
 

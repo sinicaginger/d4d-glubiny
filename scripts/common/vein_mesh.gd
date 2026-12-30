@@ -80,7 +80,7 @@ static func rock_cols(rock: Color, ore: Color, grass := Color.GREEN) -> Array:
 	return [Color.BLACK, rock, rock.darkened(0.28), rock.lightened(0.2), ore, grass, rock.darkened(0.5)]
 
 ## скала с нишей. Порог в начале координат, вход смотрит в +z
-static func grot(k: int) -> VoxGrid:
+static func grot(k: int, moss := false) -> VoxGrid:
 	var no := FastNoiseLite.new()
 	no.seed = 171 + k
 	no.frequency = 0.3
@@ -113,9 +113,9 @@ static func grot(k: int) -> VoxGrid:
 				if hole and y > 0.0 and y < G_DOOR.y - (0.4 if absf(p.x) > G_DOOR.x - 0.3 else 0.0):
 					continue
 				var v: int = ROCK
-				if fposmod(y + no.get_noise_3d(p.x, y, p.z) * 0.8, 1.3) < 0.3:
+				if moss and fposmod(y + no.get_noise_3d(p.x, y, p.z) * 0.8, 1.3) < 0.3:
 					v = DARK
-				if y > top - G_VOX * 1.5 and y > 0.8 and no.get_noise_2d(p.x * 2.0 + 40.0, p.z * 2.0) > -0.15:
+				if moss and y > top - G_VOX * 1.5 and y > 0.8 and no.get_noise_2d(p.x * 2.0 + 40.0, p.z * 2.0) > -0.15:
 					v = MOSS
 				if hole and y <= 0.0:
 					v = DIRT
