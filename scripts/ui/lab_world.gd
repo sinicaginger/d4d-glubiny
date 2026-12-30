@@ -14,6 +14,7 @@ const DAY := "res://config/day_cycle.tres"
 const FOG_ROWS := ["fog_color", "fog_amount", "fog_near", "fog_far", "fog_curve", "fog_energy", "fog_sky_affect", "fog_low", "fog_low_top"]
 const SMOG := "res://config/smog.tres"
 const INK := "res://config/ink.tres"
+const HITFX := "res://config/strike_fx.tres"
 const DREAD := "res://config/dread.tres"
 const DREADS := "res://config/dread/"
 const LOOK := "res://config/hero_look.tres"
@@ -44,7 +45,7 @@ const PAGES := [
 	["Свой дом: сколько, цвета, свет", "res://config/home.tres"], ["Свой дом: что строят и из чего", "res://config/home_parts/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Страшная ночь: какой вид, где спокойно", DREAD], ["Страшная ночь: виды", DREADS], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
-	["Фигуры людей: пропорции и лицо", FIGURES], ["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"], ["Колесо действий: клавиша, что в нём, вид", WHEEL],
+	["Фигуры людей: пропорции и лицо", FIGURES], ["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Эффекты ударов: след меча, вспышки, волны, хвосты стрел", HITFX], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"], ["Колесо действий: клавиша, что в нём, вид", WHEEL],
 	["Смерть: что пропадает, когда просыпаешься", "res://config/death.tres"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Зоны: сила, логова, награда, имена", "res://config/realms.tres"], ["Зоны: кто живёт в логовах", "res://config/lairs/"],
@@ -91,6 +92,7 @@ const SWITCHES := [
 	["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"],
 	["Экран"], ["Кнопка «Сохранить» на паузе", GC, "save_button"], ["«Продолжить» возвращает на то же место (без галочки — в деревню)", GC, "save_place"], ["Главное меню: «Редактор уровней»", GC, "menu_editor"], ["Главное меню: «Как играть»", GC, "menu_help"], ["Главное меню: «Кредитс»", GC, "menu_credits"], ["Колесо действий: держать C", WHEEL, "enabled"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Полоска здоровья вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, погода, биом и место наверху", GC, "place_on"], ["Погода в строке наверху", GC, "place_weather"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
 	["Обводка персонажей"], ["Чёрная обводка у героя, жителей, врагов, существ и друзей", INK, "enabled"], ["Толщина обводки, м (0.012 — как у машины)", INK, "width"],
+	["Эффекты ударов"], ["Из квадратиков: сторона квадратика, м (0 — гладкие, 0.06 — пиксельные)", HITFX, "pixel"],
 	["Карта"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
 ]
@@ -109,7 +111,7 @@ const TABS := [
 	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/glades.tres", "res://config/glades/", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
-	["Герой", ["Герой", "Как двигаться"], [FIGURES, "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
+	["Герой", ["Герой", "Эффекты ударов", "Как двигаться"], [FIGURES, HITFX, "res://config/hero_start.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
 	["Выживание", ["Выживание"], ["res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/home.tres", "res://config/home_parts/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
@@ -902,7 +904,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, DREAD] or path.begins_with(DREADS) or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, HITFX, DREAD] or path.begins_with(DREADS) or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 
