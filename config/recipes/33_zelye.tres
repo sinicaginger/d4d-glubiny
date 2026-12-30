@@ -7,6 +7,7 @@ script = ExtResource("1")
 title = "Зелье лечения"
 description = "Фиалка затягивает раны, ромашка перебивает вкус."
 where = 1
+simple = true
 need_1 = "violet"
 count_1 = 3
 need_2 = "daisy"

@@ -684,6 +684,10 @@ func _tent_text() -> String:
 func _tent_use() -> void:
 	pass
 
+# герой погиб: отнять вещи и вернуть строку для журнала → 12z3_death.gd
+func _death_loss() -> String:
+	return ""
+
 func _tent_wake() -> bool:
 	return false
 
