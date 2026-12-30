@@ -81,7 +81,7 @@ func _recipe_needs(r: RecipeDef) -> Dictionary:
 
 # мастерят ли это сейчас где-нибудь: вкладка включена, а поделка — главная или включены и остальные
 func _recipe_on(r: RecipeDef) -> bool:
-	return _craft_tab_on(r.where) and (r.where != 1 or _craft().craft_on or r.basic and _craft().menu_on)
+	return _craft_tab_on(r.where) and (r.where != 1 or _craft().craft_on or _craft().menu_on and (r.basic or r.simple and _craft().simple_on))
 
 func _recipe_can(r: RecipeDef) -> bool:
 	if int(sv.get("gold", 0)) < r.gold:
@@ -188,6 +188,8 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 			return _at_hero_level(func() -> Dictionary: return _make_cloth(load(p))) if ResourceLoader.exists(p) else {}
 		7: return _at_hero_level(_forge_weapon.bind(r.rarity, _weapon_title(r.item), r.plain))
 		8:
+			if r.plain and r.item == "shield":
+				return _plain_shield(r.rarity)
 			var it := _at_hero_level(_forge_armor.bind(r.item, r.rarity))
 			if r.item_name != "":
 				it["name"] = r.item_name

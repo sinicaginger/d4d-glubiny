@@ -48,6 +48,7 @@ water_level = -1.5
 ocean = true
 beach_biome = ExtResource("8_beach")
 level_calm = 30
+respawn_minutes = 15.0
 mob_density = 0.5
 night_shadows = false
 village_radius = 2

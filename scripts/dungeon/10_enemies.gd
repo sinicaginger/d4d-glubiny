@@ -393,6 +393,8 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 		"slime", "shroom", "beetle": bc = Color(0.4, 0.8, 0.3)
 		"fire_el", "imp", "ember": bc = Color(1.0, 0.5, 0.15)
 		"stump": bc = Color(0.62, 0.45, 0.27)
+	if edef != null and edef.model_one_color and e.has("m3d"):
+		bc = edef.model_body   # брызги — цвета самого врага
 	e["base_color"] = bc
 	enemies.append(e)
 	if e.has("brain"):
@@ -414,7 +416,7 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 		H = H * 0.85   # картинка приземистых — с пустотой сверху
 	var key := "%s|%.2f|%d" % [kind, H, spr.texture.get_rid().get_id() if spr.texture != null else 0]
 	if not _mob3d_cache.has(key):
-		var c4: Array = MobModel.colors_from(spr.texture) if edef.model_auto_colors else [edef.model_body, edef.model_belly, edef.model_accent, edef.model_eyes]
+		var c4: Array = edef.model_colors(spr.texture)
 		_mob3d_cache[key] = MobModel.build(shape, H, edef, [Color.BLACK, c4[0], c4[1], c4[2], c4[3]], _mob_mat(spr.shaded, false), CFG.mob_minimal)
 		(_mob3d_cache[key] as Node3D).set_meta("body", _model_body(_mob3d_cache[key]))
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
@@ -436,6 +438,35 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	e["m3d_h"] = holder
 	e["m3d_ph"] = randf() * TAU
 	e["m3d_prev"] = root.global_position if root.is_inside_tree() else Vector3.INF
+
+# пересобрать модель живому врагу (пульт поменял цвет или форму): стоит там же и так же повёрнут
+func _mob3d_redo(e: Dictionary) -> void:
+	var edef: EnemyDef = Game.enemy_defs.get(e["kind"])
+	if edef == null or not e.has("m3d") or not is_instance_valid(e["node"]) or String(e["kind"]) == "boss":
+		return
+	var old: Node3D = e["m3d_h"]
+	for ch in old.get_children():
+		if ch.has_meta("eye"):
+			return   # светящиеся глаза висят отдельно — такому только при новом появлении
+	var spr: Sprite3D = e["spr"]
+	if edef.model3d == 0 or (edef.model3d == 1 and not CFG.mob_models):
+		return
+	var root: Node3D = e["node"]
+	var lod := bool(e.get("m3d_lod", false))
+	_mob3d_attach(e, root, spr, edef, e["kind"], float(e["h"]), 0.0)
+	var now: Node3D = e["m3d_h"]
+	if now == old:
+		return
+	now.transform = old.transform
+	old.name = "Mob3DOld"
+	now.name = "Mob3DHolder"
+	if edef.model_one_color:
+		e["base_color"] = edef.model_body
+	e.erase("m3d_mod")
+	e.erase("body")
+	if lod:
+		e["m3d_lod"] = false
+	old.queue_free()
 
 var _mob3d_hide: ShaderMaterial
 var _mob_mats := {}
@@ -1360,7 +1391,7 @@ func _update_enemies(delta: float) -> void:
 		var to_p := pp - pos
 		to_p.y = 0.0
 		var dist := to_p.length()
-		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort")):
+		if dist > 45.0 or (dist > 28.0 and not bool(e["aggro"]) and not e.has("watch") and not e.has("beast") and not e.has("escort") and not e.has("nt_go")):
 			# далёкие спокойные стоят на месте; без горения/яда — проверяем их раз в несколько кадров
 			if not bool(e["aggro"]) and float(e["burn_t"]) <= 0.0 and float(e["poison_t"]) <= 0.0:
 				e["zz"] = 2 + (i % 3)

@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "gromushek"
 title = "Громушек"
 about = "Приходит с дождём. Говорят, если его погладить, целый день пахнет грозой."

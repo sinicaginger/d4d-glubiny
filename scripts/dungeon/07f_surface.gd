@@ -3496,7 +3496,7 @@ const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn",
 # то, что игра читает на ходу: правка действует сразу, мир не перестраивается
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
-	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed", "death_gold_loss", "death_lose_backpack",
+	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed",
 	"highway_title", "highway_text", "name_tower", "name_shrine", "name_ruin", "name_birds", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
 	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
 	"needs_enabled", "cold_rate", "cold_rate_dusk", "cloth_warm", "warm_day", "warm_fire", "warm_radius", "tired_minutes", "rest_sit", "needs_slow", "needs_stamina",
@@ -3640,7 +3640,7 @@ func _hot_dir_mtimes() -> Dictionary:
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
@@ -3660,7 +3660,7 @@ func _hot_live() -> void:
 				_fire_look()
 			elif pth == "res://config/icons.tres":
 				call("_icons_hot", true)
-			elif pth.contains("/hero_figures/"):
+			elif pth.contains("/hero_figures/") or pth.contains("/hero_faces/"):
 				call("_figure_show")
 			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
 				_sg_textures()
@@ -4505,6 +4505,7 @@ func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLo
 	d.backpack = false
 	d.bedroll = false
 	d.gloves = false
+	d.face = absi(hash([d.skin, d.hair, d.hair_style, d.shirt])) % HeroAnime.FACES.size()   # лица у всех разные; без rng, чтобы мир не сдвинулся
 	return d
 
 # at — в какой деревне (пусто — в родной)
