@@ -77,16 +77,16 @@ func _ready() -> void:
 		_tabs.add_theme_stylebox_override(st, sb)
 	vb.add_child(_tabs)
 	_arena = _page("Арена")
+	world = (load("res://scripts/ui/lab_world.gd") as GDScript).new()
+	world.name = "Мир"
+	world.set("g", g)
+	world.set("ui", self)
 	_build_cfg_tab()
 	_build_pick_tab("Враг", true)
 	_build_pick_tab("Оружие", false)
 	_build_sets_tab()
 	_items = _plain_page("Вещи")
 	LabItems.build(_items, self)
-	world = (load("res://scripts/ui/lab_world.gd") as GDScript).new()
-	world.name = "Мир"
-	world.set("g", g)
-	world.set("ui", self)
 	_tabs.add_child(world)
 	_tabs.move_child(world, 0)
 	world.call("setup")
@@ -291,6 +291,8 @@ func _build_cfg_tab() -> void:
 func _cfg_groups(tab: String) -> Array:
 	var have: Array = []
 	for p: Dictionary in g._lab_list(g.LAB_GC):
+		if world.owner_of(g.LAB_GC, p["name"]) != "":
+			continue
 		if not have.has(p["group"]) and p["group"] != "Пульт экспериментов":
 			have.append(p["group"])
 	for t: Array in CFG_TABS:
@@ -399,7 +401,18 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 	_wipe(box)
 	var grp := ""
 	var n := 0
-	var list: Array = g._lab_list(path)
+	var away := {}
+	var list: Array = g._lab_list(path).filter(func(p: Dictionary) -> bool:   # одна настройка — одно место: остальное на вкладке «Мир»
+		var o: String = world.owner_of(path, p["name"])
+		if o != "" and (group == "" or p["group"] == group):
+			away[o] = true
+		return o == "")
+	for o: String in away:
+		if find == "":
+			var b: Control = world._way_to(o, path)
+			if b is Button:
+				b.pressed.connect(func() -> void: _tabs.current_tab = world.get_parent().get_index())
+			box.add_child(b)
 	if group == "" and find == "":
 		list = list.filter(func(p: Dictionary) -> bool: return not g._lab_temp(p["name"]) and String(p["name"]) != "id")
 		var subs := _sub_tabs(path.get_base_dir(), list)
@@ -436,6 +449,7 @@ func _fill(box: VBoxContainer, path: String, group: String, find: String) -> voi
 func _prop_row(path: String, p: Dictionary) -> Control:
 	var nm: String = p["name"]
 	var vb := VBoxContainer.new()
+	vb.set_meta("field", path + "|" + String(p["name"]))
 	vb.add_theme_constant_override("separation", 0)
 	var txt := String(p["desc"]) if String(p["desc"]) != "" else nm
 	var d := _label(txt.left(1).to_upper() + txt.substr(1), 15)

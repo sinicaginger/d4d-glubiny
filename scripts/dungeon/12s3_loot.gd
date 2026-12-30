@@ -432,7 +432,7 @@ func _lt_bare() -> void:
 func _lt_place_chests() -> void:
 	var t0 := Time.get_ticks_msec()
 	var c := _ltc()
-	var want := int(round(float(c.more_chests) * float(MAP_W * MAP_H) * CELL * CELL / 1e6))
+	var want := int(round(float(c.more_chests) * float(MAP_W * MAP_H) * CELL * CELL / 1e6)) if c.enabled else 0   # выключили в «Что есть в игре» — и сундуков этих нет
 	var was: Dictionary = sv.get("loot", {})
 	if int(was.get("w", 0)) != MAP_W or not is_equal_approx(float(was.get("gap", 0.0)), c.chest_gap):
 		was = {"w": MAP_W, "gap": c.chest_gap, "at": []}
