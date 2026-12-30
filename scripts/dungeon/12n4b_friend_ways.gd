@@ -17,7 +17,7 @@ func _way_of(k: CreatureDef) -> int:
 
 # превращаются ли существа ночью (12z_night_turn.gd)
 func _way_nights() -> bool:
-	return has_method("_nt_on") and bool(call("_nt_on")) and bool((call("_ntd") as Resource).get("creatures"))
+	return has_method("_ntd") and _dread_on() and bool((call("_ntd") as Resource).get("creatures"))
 
 func _way_storm() -> bool:
 	var w := _cr_when()
@@ -44,7 +44,7 @@ func _cr_way_say(c: Dictionary) -> String:
 	match _way_of(k):
 		WAY_SIT: return "%s ещё не доверяет. Постой или посиди рядом" % k.title
 		WAY_TAG: return "%s хочет играть. Догони: %d из %d" % [k.title, int(c.get("way", 0.0)), k.way_need]
-		WAY_NIGHT: return "%s уважает смелых. Победи его ночью, когда он страшный" % k.title
+		WAY_NIGHT: return "%s уважает смелых. Победи его в страшную ночь" % k.title
 		WAY_STORM: return "%s ждёт грозу. Постой рядом" % k.title if _way_storm() else "%s подпустит только %s" % [k.title, "в дождь" if _wdef().weather_on else "на рассвете и закате"]
 		WAY_BUTT: return "%s упрямый. Дай ему разбежаться и увернись или закройся щитом" % k.title
 	return ""
@@ -55,7 +55,7 @@ func _way_text(k: CreatureDef) -> String:
 		WAY_FEED: return "Подружиться: накормить любимым"
 		WAY_SIT: return "Подружиться: посидеть рядом %d с" % k.way_need
 		WAY_TAG: return "Подружиться: догнать %d раза" % k.way_need if k.way_need in [2, 3, 4] else "Подружиться: догнать %d раз" % k.way_need
-		WAY_NIGHT: return "Подружиться: победить ночью"
+		WAY_NIGHT: return "Подружиться: победить в страшную ночь"
 		WAY_STORM: return "Подружиться: дождаться %s и постоять рядом" % ("дождя" if _wdef().weather_on else "зари")
 		WAY_BUTT: return "Подружиться: выдержать его лоб"
 	return ""
