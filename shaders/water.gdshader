@@ -2,6 +2,7 @@ shader_type spatial;
 // ВОДА НАДМИРА: озёра и океан — одна плоскость. Вид воды — water_common.gdshaderinc, настройки — config/water.tres.
 render_mode blend_mix, depth_draw_opaque, cull_back;
 #include "res://shaders/water_common.gdshaderinc"
+#include "res://shaders/blight.gdshaderinc"
 uniform sampler2D ground : filter_linear, repeat_disable;     // высота земли
 uniform sampler2D sea_map : filter_linear, repeat_disable;    // океан (1) или озеро (0)
 uniform bool has_sea = false;     // за краем карты — океан, иначе озёрная вода
@@ -33,8 +34,9 @@ void fragment() {
 	float steep = length(vec2(texture(ground, gp + vec2(2.0 / map_m, 0.0)).r, texture(ground, gp + vec2(0.0, 2.0 / map_m)).r) - g) * 0.5;
 	float sea = has_sea ? max(texture(sea_map, uv).r, step(0.0001, out_m)) : 0.0;
 	Water w = water_at(wp, depth, steep, sea, mix(lake_shallow, sea_shallow, sea), mix(lake_deep, sea_deep, sea), CAMERA_POSITION_WORLD);
-	ALBEDO = w.color;
-	ALPHA = w.alpha;
+	float dk = dread.x > 0.0 ? dread_k(wp.xz) * dread_water.a : 0.0;
+	ALBEDO = mix(w.color, dread_water.rgb * (0.6 + 0.8 * dot(w.color, vec3(0.333))), dk);
+	ALPHA = mix(w.alpha, max(w.alpha, 0.9 * step(0.02, w.alpha)), dk);
 	NORMAL = normalize((VIEW_MATRIX * vec4(w.normal, 0.0)).xyz);
 	ROUGHNESS = w.rough;
 	SPECULAR = w.spec;
