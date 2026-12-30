@@ -38,7 +38,21 @@ func _add_to_inv(it: Dictionary) -> bool:
 			return true
 	var slot: String = it["slot"]
 	var order: Array[int] = []
-	if slot == "weapon" or slot == "heal" or slot == "potion" or slot == "food":
+	if CFG.hotbar_first and slot != "weapon":
+		# пустую руку вещь занимает последней в хотбаре: выбранная ячейка не меняется без спроса
+		for i in HOTBAR:
+			if i != hot_sel:
+				order.append(i)
+		# оружие брошено и ещё летит — его место не занимаем
+		var thrown: Array = get("_flying") if get("_flying") is Array else []
+		if not thrown.any(func(f: Dictionary) -> bool: return int(f.get("slot", -1)) == hot_sel):
+			order.append(hot_sel)
+		for i in INV_SIZE:
+			if not order.has(i) and i >= HOTBAR:
+				order.append(i)
+		if not order.has(hot_sel):
+			order.append(hot_sel)   # больше некуда
+	elif slot == "weapon" or slot == "heal" or slot == "potion" or slot == "food":
 		for i in INV_SIZE:
 			order.append(i)
 	else:

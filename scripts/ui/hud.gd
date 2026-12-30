@@ -595,6 +595,58 @@ func set_quest_list(sections: Array) -> void:
 				t = "✓ " + t
 			_qbox.add_child(_ql(t, quest_done_color if st == 4 else QUEST_COLS[clampi(st, 0, 4)], "small", st))
 
+## Мысль героя или значок справа под картой (config/guide.tres, 13e_guide.gd): text тает по a, pic — картинка без слов.
+## top — где кончается карта; есть список заданий — встают под ним
+var _gbox: HBoxContainer = null
+func set_guide(d: GuideDef, text: String, a: float, pic: Texture2D, top: float) -> void:
+	if _gbox == null:
+		if text == "" and pic == null:
+			return
+		_gbox = HBoxContainer.new()
+		_gbox.name = "Guide"
+		_gbox.alignment = BoxContainer.ALIGNMENT_END
+		_gbox.add_theme_constant_override("separation", 10)
+		_gbox.anchor_left = 1.0
+		_gbox.anchor_right = 1.0
+		_gbox.offset_right = -20.0
+		_gbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := _ql("", Color.WHITE, "small", 1)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))   # читается и на листве, и на облаках
+		l.add_theme_constant_override("outline_size", 4)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_gbox.add_child(l)
+		var t := TextureRect.new()
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.size_flags_horizontal = Control.SIZE_SHRINK_END
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.modulate.a = 0.0
+		_gbox.add_child(t)
+		add_child(_gbox)
+	var word := _gbox.get_child(0) as Label
+	var img := _gbox.get_child(1) as TextureRect
+	# старый значок сперва гаснет, потом проступает новый
+	img.modulate.a = move_toward(img.modulate.a, d.icon_alpha if pic != null and img.texture == pic else 0.0, get_process_delta_time() * 0.6)
+	if img.texture != pic and (img.modulate.a <= 0.0 or img.texture == null):
+		img.texture = pic
+		if pic != null:
+			img.texture_filter = IconVox.filter(pic)
+	_gbox.visible = top > 0.0 and (text != "" or img.texture != null)
+	if not _gbox.visible:
+		return
+	_gbox.offset_left = -20.0 - d.width
+	_gbox.offset_top = maxf(top, _qbox.position.y + _qbox.get_combined_minimum_size().y + 10.0 if _qbox != null and _qbox.visible else 0.0)
+	img.visible = img.texture != null
+	img.custom_minimum_size = Vector2.ONE * d.icon_size
+	word.visible = text != ""
+	word.text = text
+	word.modulate.a = a
+	if word.get_theme_font_size("font_size") != d.size:
+		word.add_theme_font_size_override("font_size", d.size)
+	if word.get_theme_color("font_color") != d.color:
+		word.add_theme_color_override("font_color", d.color)
+
 func _ql(text: String, col: Color, kind: String, st: int) -> Label:
 	var l := Label.new()
 	l.text = text
