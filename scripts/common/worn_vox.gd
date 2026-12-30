@@ -635,7 +635,7 @@ static func _dress_body(out: Dictionary, sk: Skeleton3D, d: HeroLookDef, mat: Ma
 					return [s[1] if side else (s[0] if p.z > (zf + zb) * 0.5 else s[2]), int(s[3])]
 				var arm := _body(sk, d, mine, q[0])
 				var up := _slim(arm).top() if String(q[0]).begins_with("upper") else 0.0
-				_put(out, q[0], _shell(arm, float(q[2]) - by + 0.002, up, t, paint, mat))
+				_put(out, q[0], _shell(arm, float(q[2]) - by + 0.002, up, t, paint, mat, true))
 	# полы: от пояса вниз
 	var bottom := ys - (c.belt - float(c.low) + 0.5) * unit
 	_flaps(out, hips, spine, c, wd, mat, ys - yh, minf(bottom - yh, -0.1), row, yh, t, d.cape)
@@ -654,7 +654,7 @@ static func _shoulder(s: Slim) -> float:
 	return s.top()
 
 # ткань поверх куска тела между высотами y0 и y1 (от кости), толщиной t кубиков. paint(точка, полуширина, перёд, зад) → [цвет, лишняя толщина]
-static func _shell(parts: Array, y0: float, y1: float, t: int, paint: Callable, mat: Material) -> ArrayMesh:
+static func _shell(parts: Array, y0: float, y1: float, t: int, paint: Callable, mat: Material, aside := false) -> ArrayMesh:
 	if parts.is_empty():
 		return null
 	var sl := _slim(parts)
@@ -706,6 +706,8 @@ static func _shell(parts: Array, y0: float, y1: float, t: int, paint: Callable, 
 					if dx * dx + dz * dz <= n * n + (1 if n > 1 else 0) and not full.has(e):
 						# выступ (нашивка, пряжка) — только вперёд от своего места, соседей не закрывает
 						if maxi(absi(dx), absi(dz)) > t and dx != 0 and dz != 0:
+							continue
+						if absi(dx) > t and not aside:   # вбок торчит только рукав
 							continue
 						if not out.has(e) or maxi(absi(dx), absi(dz)) < int(out[e][1]):
 							out[e] = [q[0], maxi(absi(dx), absi(dz))]
@@ -777,7 +779,8 @@ static func _dress_feet(out: Dictionary, sk: Skeleton3D, d: HeroLookDef, mat: Ma
 	var pair := _pair(cells, m["lo"], m["hi"])
 	for sd: String in [".L", ".R"]:
 		var shoe: Dictionary = pair[1] if sd == ".L" else pair[0]
-		var foot := _slim(_body(sk, d, mine, "foot" + sd))
+		var bare := _body(sk, d, mine, "foot" + sd)
+		var foot := _slim(bare)
 		var shin := _slim(_body(sk, d, mine, "shin" + sd))
 		if foot.rows.is_empty() or shoe.is_empty():
 			continue
@@ -821,7 +824,8 @@ static func _dress_feet(out: Dictionary, sk: Skeleton3D, d: HeroLookDef, mat: Ma
 		var ky := long * 1.05 / 12.0 * wd.size
 		var tall := float(hi.y - lo.y + 1) * ky + foot.y0
 		var calf := shin.most(-gap.y, minf(-gap.y + maxf(tall, 0.03), -gap.y * 0.15))
-		var kx := maxf(f.x * 2.0 * 1.06, calf.x * 2.0 + shin.s * 1.4) / wide * wd.size
+		var toe := _toes(bare)   # носок смотрит наружу: ширина — поперёк самой ступни, обувь поворачивается так же
+		var kx := maxf(minf(f.x * 2.0, toe.y) * 1.06, calf.x * 2.0 + shin.s * 1.4) / wide * wd.size
 		var leg_d := maxf(1.0, leg_hi.y - leg_lo.y + 1.0)
 		var kz := clampf((calf.y - calf.z + shin.s * 1.4) / leg_d, long * 1.05 / 12.0, long * 1.4 / 12.0) * wd.size
 		var cx := float(core_lo + core_hi + 1) * 0.5
@@ -833,12 +837,46 @@ static func _dress_feet(out: Dictionary, sk: Skeleton3D, d: HeroLookDef, mat: Ma
 			if org.y + (float(c.y) + 0.5) * ky > 0.03 and float(c.z) > leg_lo.y - 2.5:
 				high[c] = shoe[c]
 			else:
-				low[c] = shoe[c]
+				var turn := roundi((org.z + (float(c.z) + 0.5) * kz) * toe.x / kx)
+				low[Vector3i(c.x + turn, c.y, c.z)] = shoe[c]
 		var k := Vector3(kx, ky, kz)
 		_put(out, "foot" + sd, mesh_of(low, org, k, mat))
 		_put(out, "shin" + sd, mesh_of(high, org - Vector3(0, gap.y, 0), k, mat))
 		if ank >= 0:
 			out["swap"]["foot" + sd] = []
+
+# куда смотрит носок: [сдвиг вбок на метр вперёд, ширина ступни поперёк, м]
+static func _toes(parts: Array) -> Vector2:
+	var row := {}   # ряд вперёд → [левый край, правый край], м
+	var s := 0.02
+	for q: Dictionary in parts:
+		var g: VoxGrid = q["g"]
+		s = g.s
+		for i: int in g.fill:
+			if g.g[i] == 0:
+				continue
+			var p := g.pos(i % g.w, i / (g.w * g.w), (i / g.w) % g.w)
+			var z := roundi(p.z / g.s * 2.0)
+			var e: Vector2 = row.get(z, Vector2(9, -9))
+			row[z] = Vector2(minf(e.x, p.x), maxf(e.y, p.x))
+	if row.size() < 4:
+		return Vector2(0, 9)
+	var wide := 0.0
+	var mz := 0.0
+	var mx := 0.0
+	for z: int in row:
+		var e: Vector2 = row[z]
+		wide = maxf(wide, e.y - e.x + s)
+		mz += float(z) * s * 0.5 / row.size()
+		mx += (e.x + e.y) * 0.5 / row.size()
+	var a := 0.0
+	var b := 0.0
+	for z: int in row:
+		var dz := float(z) * s * 0.5 - mz
+		a += dz * ((row[z].x + row[z].y) * 0.5 - mx)
+		b += dz * dz
+	var k := a / maxf(b, 0.0001)
+	return Vector2(k if absf(k) > 0.06 else 0.0, wide)
 
 # пара из модели: [слева на картинке, справа]. Граница — пустой столбец, нет его — посередине. Одна обувка — вторая зеркалом
 static func _pair(cells: Dictionary, lo: Vector3i, hi: Vector3i) -> Array:
