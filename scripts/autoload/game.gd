@@ -413,7 +413,7 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 	"climate_freq": 0.006}
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
-	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "glade_soft": 0.28, "hill_soft": 0.0, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": []}
+	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "glade_soft": 0.28, "hill_soft": 0.0, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": [], "road_bank": 0.0}
 # Тоже записываются. Здесь — как было в world.tres до 30 декабря: на этом стоят миры, где не записано
 const LAND_MORE := {"height_freq": 0.03, "land_height": 8.0, "land_freq": 0.008, "detail_height": 0.5, "detail_freq": 0.05, "max_step": 1.0, "cliff_freq": 0.025, "mountain_height": 24.0,
 	"mountain_freq": 0.01, "mountain_ledge": 2.0, "mountain_solid": 0.15, "open_land_freq": 0.007, "rock_passes_every": 45.0, "glade_roll": 1.6, "glade_trees": 0.15, "peak_size": 120.0,

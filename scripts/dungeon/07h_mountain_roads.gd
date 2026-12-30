@@ -134,6 +134,21 @@ func _mr_flat(x: int, y: int, base: PackedFloat32Array, rock: PackedFloat32Array
 				return false
 	return true
 
+# road_bank: подъём спокойный — ни разворотов серпантина, ни полки в крутом боку горы. Не выходит — дороги на эту гору нет
+func _mr_calm(pts: PackedVector2Array) -> bool:
+	var n := pts.size()
+	var steep := 0
+	for i in range(2, n - 2):
+		var turn := 0.0
+		for k in range(i, mini(i + 40, n - 6), 5):   # на сколько повернула за 40 м
+			turn += (pts[k] - pts[maxi(0, k - 5)]).angle_to(pts[k + 5] - pts[k])
+		if absf(turn) > 1.9:
+			return false
+		var s := (pts[i + 2] - pts[i - 2]).normalized().orthogonal() * 5.0
+		if absf(_surf_raw(pts[i].x + s.x, pts[i].y + s.y) - _surf_raw(pts[i].x - s.x, pts[i].y - s.y)) > 5.0:
+			steep += 1
+	return steep * 10 < n
+
 func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 	var wd := _wdef()
 	var line := PackedVector2Array()
@@ -157,6 +172,8 @@ func _mr_carve(cells: Array[Vector2i], smax: float) -> bool:
 		for i in range(1, pts.size() - 1):
 			np[i] = pts[i] * 0.5 + (pts[i - 1] + pts[i + 1]) * 0.25
 		pts = np
+	if wd.road_bank > 0.0 and not _mr_calm(pts):
+		return false
 	# bend: 0 — прямо, 1 — крутой поворот; там дорога шире и положе
 	var bend := PackedFloat32Array()
 	bend.resize(pts.size())

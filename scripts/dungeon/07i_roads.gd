@@ -19,6 +19,8 @@ var _road_exits: Array = []            # съезды с шоссе: {at, dir, n
 var _hw_dots := PackedVector2Array()   # редкие точки шоссе: быстро узнать, далеко ли до него
 var _hw_calm: Array[int] = []         # середины прямых кусков шоссе: здесь полотно ещё и ровное
 var _hw_map := PackedFloat32Array()
+var _road_hs: Array = []               # высоты полотна каждой дороги, по точкам surf_road_pts
+var _road_brim := PackedFloat32Array() # клетка поиска → 1 у самого обрыва, 0 — далеко от него (пусто — road_bank = 0)
 var _road_w := PackedFloat32Array()    # чья высота главнее: ближе к середине — больше
 
 func _road_defs() -> Array[RoadDef]:
@@ -94,9 +96,12 @@ func _surf_roads() -> void:
 				if st > lim:
 					steep.append(Vector2i(gx, gy))
 		return [o, steep])
+	_road_brim_make(GW, GH)
 	var gi := 0
 	for part: Array in wparts:
 		for v: float in part[0]:
+			if v >= 0.0 and not _road_brim.is_empty():
+				v += _road_brim[gi] * BRIM_COST
 			if v < 0.0:
 				ag.set_point_solid(Vector2i(gi % GW, gi / GW), true)
 			else:
@@ -298,7 +303,7 @@ func _highway_make(ag: AStarGrid2D, from: Vector2i) -> Array[Vector2i]:
 				var st := 0.0
 				for q: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
 					st = maxf(st, absf(_fh(c + q) - h))
-				o.append(1.0 + st * 3.0 + (40.0 if _road_bad.has(g) else 0.0))
+				o.append(1.0 + st * 3.0 + (40.0 if _road_bad.has(g) else 0.0) + (0.0 if _road_brim.is_empty() else _road_brim[gy * GW + gx] * BRIM_COST))
 		return o))
 	for i in wt.size():
 		if wt[i] < 0.0:
@@ -804,6 +809,8 @@ func _road_open() -> void:
 	_road_md = PackedFloat32Array()
 	_road_md.resize(n)
 	_road_md.fill(INF)
+	_road_hs = []
+	_road_brim = PackedFloat32Array()
 	surf_highway = PackedVector2Array()
 	surf_highway_hw = PackedFloat32Array()
 	_road_exits = []
@@ -821,9 +828,12 @@ func _road_open() -> void:
 		_road_rn = src.duplicate() as FastNoiseLite
 
 func _road_close() -> void:
+	_road_banks()
 	_road_h0 = PackedFloat32Array()
 	_road_w = PackedFloat32Array()
 	_road_md = PackedFloat32Array()
+	_road_hs = []
+	_road_brim = PackedFloat32Array()
 	_road_own = {}
 	_road_bad = {}
 
@@ -879,6 +889,10 @@ func _road_blocked(p: Vector2, hw: float, near := Vector2.INF) -> bool:
 			return true
 	elif _road_bad.has(Vector2i((p / (CELL * 2.0)).floor())):
 		return true
+	if not _road_brim.is_empty():   # и к обрыву её не подвигаем
+		var g := Vector2i((p / (CELL * 2.0)).floor())
+		if g.x < 0 or g.y < 0 or g.x >= MAP_W / 2 or g.y >= MAP_H / 2 or _road_brim[g.y * (MAP_W / 2) + g.x] > 0.4:
+			return true
 	for o: Vector2 in [Vector2.ZERO, Vector2(hw, 0), Vector2(-hw, 0), Vector2(0, hw), Vector2(0, -hw)]:
 		var c := Vector2i(((p + o) / CELL).floor())
 		if c.x < 4 or c.y < 4 or c.x > MAP_W - 5 or c.y > MAP_H - 5 or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or surf_props.has(c):
@@ -1021,6 +1035,11 @@ func _road_bend(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByteA
 		var amp := curves * lerpf(defs[ka[i]].curvy, defs[kb[i]].curvy, kt[i])
 		# у концов сходит на нет: деревня и перекрёсток остаются на месте
 		amp *= smoothstep(0.0, 1.0, minf(1.0, float(mini(i, n - 1 - i)) * HM_RES / maxf(8.0, wave * 0.4)))
+		if not _road_brim.is_empty():   # на склоне не петляет
+			var e := dir.normalized() * 5.0
+			var gx := absf(_surf_raw(mid[i].x + e.x, mid[i].y + e.y) - _surf_raw(mid[i].x - e.x, mid[i].y - e.y))
+			var gz := absf(_surf_raw(mid[i].x - e.y, mid[i].y + e.x) - _surf_raw(mid[i].x + e.y, mid[i].y - e.x))
+			amp *= 1.0 - smoothstep(0.08, 0.25, maxf(gx, gz) * 0.1)
 		var v := ns.get_noise_2d(s * 1.4 / wave, 0.0) * 1.5
 		if not high:
 			v += ns.get_noise_2d(s * 3.5 / wave, 20.0) * 0.35
@@ -1225,6 +1244,8 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 			Loading.tick()
 			var w := mini(10, mini(i, n - 1 - i))
 			hs[i] = (run[i + w + 1] - run[i - w]) / float(2 * w + 1)
+	elif wd.road_bank > 0.0:
+		hs = _road_even(pts, hs)
 	var bank := PackedFloat32Array()   # на сколько метров насыпь шире обычной обочины
 	bank.resize(n)
 	if rise and n > 8:   # к подножию горы и к плите хайвея — плавный въезд насыпью, а не стенка в последние метры
@@ -1250,6 +1271,7 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 			var w := mini(6, mini(i, n - 1 - i))
 			hs[i] = (add[i + w + 1] - add[i - w]) / float(2 * w + 1)
 			bank[i] = absf(hs[i] - was[i]) * 1.1
+	_road_hs.append(hs)
 	var edge0 := wd.highway_edge if high else wd.road_edge
 	var flat := wd.road_flatten
 	# сама укладка — во всех потоках, полосами карты: каждая полоса берёт точки дороги по порядку и пишет только свои строки.
@@ -1326,6 +1348,174 @@ func _road_paint(pts: PackedVector2Array, hw: PackedFloat32Array, ka: PackedByte
 						if w > _road_w[q]:
 							_road_w[q] = w
 							surf_hm[q] = lerpf(_road_h0[q], h, minf(w, 1.0)))
+
+# ───── ОТКОСЫ (world.tres → «Дороги» → «Высота» → road_bank) ─────
+# Дорога лежит на земле, а не на выступе: от кромки земля сходит полого, чем больше перепад, тем шире склон.
+# И держится подальше от обрывов: у самого края её вести дорого.
+
+const BRIM_COST := 16.0    # во сколько обходится клетка у самого обрыва
+const BRIM_FAR := 5        # за сколько клеток поиска (по 4 м) обрыв уже мешает
+const BANK_MAX := 30.0     # шире откос не бывает, м
+const ROAD_STEEP := 0.36   # просёлки и тропы: м вверх на метр пути (20°)
+const BANK_STEP := 4       # откос считается по каждой такой точке дороги (по 0.5 м)
+
+# просёлок и тропа не лезут на уступ в лоб: не круче ROAD_STEEP, лишнее срезано и подсыпано поровну. Концы остаются на своей высоте
+func _road_even(pts: PackedVector2Array, hs: PackedFloat32Array) -> PackedFloat32Array:
+	var n := pts.size()
+	var run := PackedFloat32Array()
+	run.resize(n)
+	for i in range(1, n):
+		run[i] = run[i - 1] + pts[i].distance_to(pts[i - 1])
+	var k := maxf(ROAD_STEEP, absf(hs[n - 1] - hs[0]) / maxf(run[n - 1], 0.5) * 1.05)
+	var lo := hs.duplicate()
+	for i in n:
+		var far := (run[n - 1] - run[i]) * k
+		lo[i] = clampf(clampf(hs[i], hs[0] - run[i] * k, hs[0] + run[i] * k), hs[n - 1] - far, hs[n - 1] + far)
+	var hi := lo.duplicate()
+	for i in range(1, n):
+		var d := (run[i] - run[i - 1]) * k
+		lo[i] = minf(lo[i], lo[i - 1] + d)
+		hi[i] = maxf(hi[i], hi[i - 1] - d)
+	for i in range(n - 2, -1, -1):
+		var d := (run[i + 1] - run[i]) * k
+		lo[i] = minf(lo[i], lo[i + 1] + d)
+		hi[i] = maxf(hi[i], hi[i + 1] - d)
+	for i in n:
+		Loading.tick()
+		lo[i] = (lo[i] + hi[i]) * 0.5
+	return lo
+
+func _road_brim_make(GW: int, GH: int) -> void:
+	if _wdef().road_bank <= 0.0:
+		return
+	var steep := _join_f(_par(GH, func(y0: int, y1: int) -> PackedFloat32Array:
+		var o := PackedFloat32Array()
+		for gy in range(y0, y1):
+			for gx in GW:
+				var x := mini(gx * 2, MAP_W - 3)
+				var y := mini(gy * 2, MAP_H - 3)
+				var s := 0.0   # самый большой перепад между соседними клетками, м на 2 м
+				for i: int in [y * MAP_W + x, y * MAP_W + x + 1, (y + 1) * MAP_W + x, (y + 1) * MAP_W + x + 1]:
+					s = maxf(s, maxf(absf(floor_h[i + 1] - floor_h[i]), absf(floor_h[i + MAP_W] - floor_h[i])))
+				var wet := pool_map[y * MAP_W + x] == 1 or pool_map[(y + 1) * MAP_W + x + 1] == 1   # лучше не по самой кромке воды
+				o.append(maxf(smoothstep(0.9, 1.7, s), 0.6 if wet else 0.0))
+		return o))
+	# ближе к обрыву — дороже: спад по строкам, потом по столбцам
+	var fall := func(src: PackedFloat32Array, step: int) -> PackedFloat32Array:
+		return _join_f(_par(GH, func(y0: int, y1: int) -> PackedFloat32Array:
+			var o := PackedFloat32Array()
+			for gy in range(y0, y1):
+				for gx in GW:
+					var at := gx if step == 1 else gy
+					var most := GW if step == 1 else GH
+					var v := 0.0
+					for k in range(maxi(-BRIM_FAR + 1, -at), mini(BRIM_FAR, most - at)):
+						v = maxf(v, src[gy * GW + gx + k * step] - float(absi(k)) / float(BRIM_FAR))
+					o.append(v)
+			return o))
+	_road_brim = fall.call(fall.call(steep, 1), GW)
+
+func _road_banks() -> void:
+	var slope := _wdef().road_bank
+	if slope <= 0.0 or not _wdef().road_flatten or _road_h0.is_empty():
+		return
+	var best := {}   # точка карты высот → (вес, сумма высот, сумма весов)
+	for ri in _road_hs.size():
+		var pts: PackedVector2Array = surf_road_pts[ri]
+		var hw: PackedFloat32Array = surf_road_hw[ri]
+		var hs: PackedFloat32Array = _road_hs[ri]
+		var n := pts.size()
+		var m := (n + BANK_STEP - 1) / BANK_STEP
+		var wide: Array = [_bank_wide(pts, hw, hs, -1.0, slope), _bank_wide(pts, hw, hs, 1.0, slope)]
+		for a in m:
+			Loading.tick()
+			var i := a * BANK_STEP
+			var p := pts[i]
+			var side := (pts[mini(n - 1, i + 3)] - pts[maxi(0, i - 3)]).normalized().orthogonal()
+			var wl: float = wide[0][a]
+			var wr: float = wide[1][a]
+			var r := hw[i]
+			var rs := r + maxf(wl, wr)
+			for jj in range(maxi(0, int(ceil((p.y - rs) / HM_RES))), mini(surf_hn - 1, int((p.y + rs) / HM_RES)) + 1):
+				var dy := float(jj) * HM_RES - p.y
+				for ii in range(maxi(0, int(ceil((p.x - rs) / HM_RES))), mini(surf_hn - 1, int((p.x + rs) / HM_RES)) + 1):
+					var q := jj * surf_hn + ii
+					if surf_rmask[q] == 1:
+						continue
+					var dx := float(ii) * HM_RES - p.x
+					var d := maxf(0.0, sqrt(dx * dx + dy * dy) - r)
+					# сбоку — ширина своей стороны, впереди и сзади — между ними
+					var t := clampf((dx * side.x + dy * side.y) / maxf(d + r, 0.1) * 0.5 + 0.5, 0.0, 1.0)
+					var w := lerpf(wl, wr, t)
+					if d >= w:
+						continue
+					var k := 1.0 / pow(d + 0.4, 4.0)   # у кромки главнее ближайшая точка, дальше они сливаются
+					var o: Vector3 = best.get(q, Vector3.ZERO)
+					best[q] = Vector3(maxf(o.x, 1.0 - smoothstep(0.0, w, d)), o.y + hs[i] * k, o.z + k)
+	var wet := _wdef().water_level + 0.15
+	var cells := {}
+	for q: int in best:
+		var c := Vector2i(mini(int(float(q % surf_hn) * HM_RES / CELL), MAP_W - 1), mini(int(float(q / surf_hn) * HM_RES / CELL), MAP_H - 1))
+		if not _bank_free(c):
+			continue
+		var o: Vector3 = best[q]
+		var h := lerpf(_road_h0[q], o.y / o.z, o.x)
+		if _road_h0[q] > wet:
+			h = maxf(h, wet)   # новых луж откос не роет
+		surf_hm[q] = h
+		cells[c] = true
+	for c: Vector2i in cells:   # высота клеток — по новой земле
+		var fc := _cc(c)
+		var i := _idx(c.x, c.y)
+		floor_h[i] = _surf_raw(fc.x, fc.z)
+		if pool_map[i] == 1 and floor_h[i] >= _wdef().water_level - 0.1:   # откос вышел из воды: здесь теперь берег
+			pool_map[i] = 0
+			liquid_lvl.erase(c)
+
+# у домов, входов и прочих мест откос землю не трогает
+func _bank_free(c: Vector2i) -> bool:
+	if not _inb(c.x, c.y) or grid[_idx(c.x, c.y)] != FLOOR or String(surf_props.get(c, "path")) != "path":
+		return false
+	var p := (Vector2(c) + Vector2(0.5, 0.5)) * CELL
+	for r: Rect2 in _surf_cut:
+		if r.grow(1.5).has_point(p):
+			return false
+	return true
+
+# ширина откоса с одной стороны: до места, где склон в 1 м на slope метров встречает землю
+func _bank_wide(pts: PackedVector2Array, hw: PackedFloat32Array, hs: PackedFloat32Array, sg: float, slope: float) -> PackedFloat32Array:
+	var n := pts.size()
+	var edge := maxf(_wdef().road_edge, 1.0)
+	var want := PackedFloat32Array()
+	var most := PackedFloat32Array()   # дальше — дом или другое место
+	for i in range(0, n, BANK_STEP):
+		Loading.tick()
+		var side := (pts[mini(n - 1, i + 3)] - pts[maxi(0, i - 3)]).normalized().orthogonal() * sg
+		var w := edge
+		var stop := BANK_MAX
+		var o := 0.5
+		while o <= BANK_MAX:
+			var p := pts[i] + side * (hw[i] + o)
+			if not _bank_free(Vector2i((p / CELL).floor())):
+				stop = maxf(edge, o - 0.5)
+				break
+			var q := clampi(int(p.y / HM_RES + 0.5), 0, surf_hn - 1) * surf_hn + clampi(int(p.x / HM_RES + 0.5), 0, surf_hn - 1)
+			if absf(_road_h0[q] - hs[i]) * slope > o:
+				w = o + 1.0
+			o += 1.0
+		want.append(w)
+		most.append(stop)
+	# вдоль дороги ширина меняется плавно
+	var m := want.size()
+	var out := PackedFloat32Array()
+	for a in m:
+		var v := 0.0
+		var lim := INF
+		for k in range(maxi(0, a - 6), mini(m, a + 7)):
+			v = maxf(v, want[k] - float(absi(k - a)) * 1.5)
+			lim = minf(lim, most[k] + float(absi(k - a)) * 1.5)
+		out.append(clampf(v, edge, maxf(edge, lim)))
+	return out
 
 # ───── ВИД ─────
 
