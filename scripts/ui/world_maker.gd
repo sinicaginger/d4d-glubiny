@@ -60,6 +60,7 @@ var _hint := {}                  # поле → описание из WorldDef
 var _mine := true                # на превью земля этого мира (его сид и размер), иначе — нового
 var _seed := 0                   # сид нового мира на превью
 var _size: OptionButton
+var _sets: HFlowContainer
 var _rows: VBoxContainer
 var _pane: Control               # всё, что слева от пульта
 var _which: OptionButton
@@ -76,7 +77,7 @@ var _live: Array = []            # [строка, поле-галочка]: чт
 
 static func defaults() -> Dictionary:
 	var wd := load(W) as WorldDef
-	var d := {"size": wd.size_cells, "·far": wd.biomes_far, "·field": wd.start_field > 0.0, "·biomes": Array(Game.biomes_marked())}
+	var d := {"size": wd.size_cells, "·far": wd.biomes_far, "·field": wd.start_field > 0.0, "·biomes": Array(Game.biomes_marked()), "·files": {}}
 	for r: Array in ROWS:
 		if r.size() > 1 and not String(r[0]).begins_with("·"):
 			d[r[0]] = wd.get(r[0])
@@ -102,6 +103,9 @@ static func store(d: Dictionary) -> Dictionary:
 		var b := load(p) as SurfaceBiomeDef
 		if b != null:
 			to[p] = {"enabled": (d["·biomes"] as Array).has(b.id)}
+	for p: String in d["·files"]:       # готовая земля меняет и вид биомов: файл → {поле: значение}
+		if FileAccess.file_exists(p):
+			to[p] = (to.get(p, {}) as Dictionary).merged(d["·files"][p])
 	Game.freeze_worlds()
 	var before := {}
 	for p: String in to:
@@ -156,6 +160,9 @@ func _left() -> void:
 		x.tooltip_text = it[2]
 		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_child(x)
+	_sets = HFlowContainer.new()
+	add_child(_sets)
+	_fill_sets()
 	_size = OptionButton.new()
 	_size.focus_mode = Control.FOCUS_NONE
 	for s: Array in SIZES:
@@ -400,6 +407,84 @@ func _shake() -> void:
 func _bare() -> void:
 	for k: String in TOPS:
 		v[k] = false
+	_fill()
+	_touch(0.0)
+	changed.emit()
+
+# ───── готовые земли: всё, что на этой странице, одним нажатием ─────
+# Файл = одна земля: config/lab_sets/land/<название>.json, поле → значение. Нажатие меняет только страницу и превью, в игру кладёт «Записать».
+# Земля, которой ещё нет среди готовых, перед этим сама сохраняется как «Моя земля», поэтому вернуться к ней можно всегда.
+
+const LANDS := "res://config/lab_sets/land/"
+
+func _fill_sets() -> void:
+	for c in _sets.get_children():
+		c.queue_free()
+	_sets.add_child(_label("Готовые земли:", 14))
+	for nm: String in land_names():
+		var b := _button(nm, land_use.bind(nm))
+		b.tooltip_text = "Поставить эту землю на страницу и на превью. В игру она попадёт после «Записать». Нынешняя сохранится рядом"
+		_sets.add_child(b)
+	var keep := _button("+ Запомнить эту", func() -> void: land_keep(v, "Моя земля"))
+	keep.tooltip_text = "Сохранить то, что сейчас на странице. Файлы лежат в config/lab_sets/land, их можно переименовать или удалить"
+	_sets.add_child(keep)
+
+static func land_names() -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(LANDS) if DirAccess.dir_exists_absolute(LANDS) else PackedStringArray():
+		if f.ends_with(".json"):
+			out.append(f.trim_suffix(".json"))
+	return out
+
+# земля из файла поверх base: чего в файле нет, то как в base
+static func land_read(nm: String, base: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(LANDS + nm + ".json"))
+	if d is Dictionary:
+		for k: String in d:
+			if base.has(k):
+				out[k] = d[k] if d[k] is Array or d[k] is Dictionary else type_convert(d[k], typeof(base[k]))
+	return out
+
+static func _same_land(a: Dictionary, b: Dictionary) -> bool:
+	return a.keys().all(func(k: String) -> bool:
+		if a[k] is Array:
+			var x: Array = a[k].duplicate()
+			var y: Array = b[k].duplicate()
+			x.sort()
+			y.sort()
+			return x == y
+		return is_equal_approx(a[k], b[k]) if a[k] is float else a[k] == b[k])
+
+## сохранить землю d, если такой ещё нет среди готовых
+func land_keep(d: Dictionary, nm: String) -> void:
+	for o: String in land_names():
+		if _same_land(d, land_read(o, d)):
+			return
+	var to := nm
+	var n := 2
+	while FileAccess.file_exists(LANDS + to + ".json"):
+		to = "%s %d" % [nm, n]
+		n += 1
+	DirAccess.make_dir_recursive_absolute(LANDS)
+	var f := FileAccess.open(LANDS + to + ".json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(d, "\t"))
+		f.close()
+	_fill_sets()
+
+func land_use(nm: String) -> void:
+	var to := land_read(nm, _def)
+	var now := {}                    # как сейчас то, что эта земля меняет в файлах биомов
+	for p: String in to["·files"]:
+		if FileAccess.file_exists(p):
+			now[p] = {}
+			for k: String in to["·files"][p]:
+				now[p][k] = load(p).get(k)
+	land_keep(_def.merged({"·files": now}, true), "Моя земля")
+	if edits() > 0 and v["·files"].is_empty():
+		land_keep(v.merged({"·files": now}, true), "Моя земля")
+	v = to
 	_fill()
 	_touch(0.0)
 	changed.emit()
