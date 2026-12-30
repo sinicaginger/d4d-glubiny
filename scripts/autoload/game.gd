@@ -413,7 +413,7 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 	"climate_freq": 0.006}
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
-	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": []}
+	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": [], "road_bank": 0.0}
 # Тоже записываются; в мирах, где не записано, — как в world.tres
 const LAND_MORE: Array[String] = ["height_freq", "land_height", "land_freq", "detail_height", "detail_freq", "max_step", "cliff_freq", "mountain_height", "mountain_freq",
 	"mountain_ledge", "mountain_solid", "open_land_freq", "rock_passes_every", "glade_roll", "glade_trees", "peak_size", "peak_ledge", "peak_home", "peak_snow",
