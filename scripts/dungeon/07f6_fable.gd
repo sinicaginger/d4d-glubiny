@@ -7,7 +7,6 @@ extends "res://scripts/dungeon/07f5_dunes.gd"
 
 const PEAK_ROCK := 5.0       # метка в карте скал: здесь уступы высотой peak_ledge, а не как у обычных гор
 const FABLE_GRID := 8        # клеток в шаге грубой карты, по которой выбираются места
-const GLADE_EDGE := 0.72     # с какой доли радиуса поляна начинает переходить в обычную землю
 const FOOT := 0.22           # ширина обхода вокруг подножия горы, в долях её радиуса
 const HOME_RING := Vector2(140.0, 235.0)   # гряда холмов вокруг деревни, м
 
@@ -48,8 +47,10 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var big := wd.big_hills
 	var ring := wd.home_hills if not _bsn_on() else 0.0
 	var wave := wd.glade_roll
+	var flat := 1.0 - wd.glade_soft      # с какой доли радиуса поляна переходит в обычную землю
 	var led := wd.peak_ledge
 	var tall := _peak_h
+	var soft := _hill_soft(swell, big, ring) if wd.hill_soft > 0.0 and maxf(big, ring) > 0.0 else PackedFloat32Array()
 	var out_h := PackedFloat32Array()
 	var out_r := PackedFloat32Array()
 	for part: Array in _par(MAP_H, func(y0: int, y1: int) -> Array:
@@ -76,13 +77,10 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 				var dv := p.distance_to(vc)
 				# холмы — только на суше: у воды сходят на нет, и озёра остаются как были
 				var dry := smoothstep(0.6, 4.0, y - wl) * land * smoothstep(calm, calm + 60.0, dv)
-				if dry > 0.0:
-					var up := big * smoothstep(-0.05, 0.55, swell.get_noise_2d(p.x, p.y))
-					if dv < HOME_RING.y and dv > HOME_RING.x and ring > 0.0:
-						var t := (dv - HOME_RING.x) / (HOME_RING.y - HOME_RING.x)
-						var hump := sin(t * PI)
-						# в гряде остаются широкие проходы
-						up = maxf(up, ring * hump * hump * smoothstep(-0.3, 0.1, swell.get_noise_2d(p.x * 1.6 + 900.0, p.y * 1.6)))
+				if not soft.is_empty():
+					y += _hill_soft_at(soft, c) * land * smoothstep(-0.5, 1.5, y - wl) * smoothstep(calm, calm + 60.0, dv)
+				elif dry > 0.0:
+					var up := _hill_up(swell, p, dv, big, ring)
 					y += up * dry
 				var wob := edge.get_noise_2d(p.x, p.y)
 				for j: int in gs:
@@ -90,7 +88,7 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 					var d := c.distance_to(Vector2(gd.x, gd.y)) / gd.z + wob * 0.3
 					if d >= 1.0:
 						continue
-					var k := 1.0 - smoothstep(GLADE_EDGE, 1.0, d)
+					var k := 1.0 - smoothstep(flat, 1.0, d)
 					k *= land * smoothstep(calm, calm + 24.0, dv)
 					y = lerpf(y, lv[j] + wave * roll.get_noise_2d(p.x, p.y) * 1.6, k)
 					r[i] = 0.0 if k > 0.3 else r[i] * (1.0 - k)
@@ -122,6 +120,53 @@ func _fable_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 		glade_k.append_array(part[2])
 	floor_h = out_h
 	return _valley_shape(out_r)
+
+# насколько холм поднимает землю в точке p (м), dv — до деревни, м
+func _hill_up(swell: FastNoiseLite, p: Vector2, dv: float, big: float, ring: float) -> float:
+	var up := big * smoothstep(-0.05, 0.55, swell.get_noise_2d(p.x, p.y))
+	if dv < HOME_RING.y and dv > HOME_RING.x and ring > 0.0:
+		var t := (dv - HOME_RING.x) / (HOME_RING.y - HOME_RING.x)
+		var hump := sin(t * PI)
+		# в гряде остаются широкие проходы
+		up = maxf(up, ring * hump * hump * smoothstep(-0.3, 0.1, swell.get_noise_2d(p.x * 1.6 + 900.0, p.y * 1.6)))
+	return up
+
+# те же холмы грубой сеткой (шаг SOFT_STEP клеток), размытой на hill_soft метров: у воды и моря они сходят на нет полого, а не обрывом
+const SOFT_STEP := 4
+func _hill_soft(swell: FastNoiseLite, big: float, ring: float) -> PackedFloat32Array:
+	var wd := _wdef()
+	var n := MAP_W / SOFT_STEP + 1
+	var vc := Vector2(village_cell) * CELL
+	var a := PackedFloat32Array()
+	a.resize(n * n)
+	for y in n:
+		for x in n:
+			var i := mini(y * SOFT_STEP, MAP_H - 1) * MAP_W + mini(x * SOFT_STEP, MAP_W - 1)
+			var p := Vector2(x, y) * SOFT_STEP * CELL
+			a[y * n + x] = _hill_up(swell, p, p.distance_to(vc), big, ring) * smoothstep(0.6, 4.0, floor_h[i] - wd.water_level)
+	var r := maxi(1, roundi(wd.hill_soft / (SOFT_STEP * CELL)))
+	for turn in 4:            # дважды по строкам и дважды по столбцам
+		var b := PackedFloat32Array()
+		b.resize(n * n)
+		var step := 1 if turn % 2 == 0 else n
+		var line := n if turn % 2 == 0 else 1
+		for l in n:
+			var sum := 0.0
+			for k in range(-r, r + 1):
+				sum += a[l * line + clampi(k, 0, n - 1) * step]
+			for k in n:
+				b[l * line + k * step] = sum / (2 * r + 1)
+				sum += a[l * line + mini(k + r + 1, n - 1) * step] - a[l * line + maxi(k - r, 0) * step]
+		a = b
+	return a
+
+func _hill_soft_at(a: PackedFloat32Array, c: Vector2) -> float:
+	var n := MAP_W / SOFT_STEP + 1
+	var q := c / SOFT_STEP
+	var x := int(q.x)
+	var y := int(q.y)
+	var i := y * n + x
+	return lerpf(lerpf(a[i], a[i + 1], q.x - x), lerpf(a[i + n], a[i + n + 1], q.x - x), q.y - y)
 
 # поляна посреди каждого большого места → 07f6c_basins.gd
 func _bsn_glades(_look: Callable) -> void:

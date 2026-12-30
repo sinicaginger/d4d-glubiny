@@ -339,7 +339,7 @@ func new_world(name: String, opts: Dictionary) -> String:
 	load_game()
 	return slot
 
-# ───── ПРОБНЫЙ МИР (P → «Мир» → «Главное») ─────
+# ───── ПРОБНЫЙ МИР (P → «Мир» → «Земля») ─────
 # Настоящий мир с тем же сидом и размером, но по нынешним настройкам. Гуляет в нём копия героя, поэтому свой мир и свой герой целы.
 # Пробный мир всегда один: следующий заменяет прошлый.
 const TRIAL_HERO := "proba"
@@ -413,14 +413,15 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 	"climate_freq": 0.006}
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
-	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": []}
-# Тоже записываются; в мирах, где не записано, — как в world.tres
-const LAND_MORE: Array[String] = ["height_freq", "land_height", "land_freq", "detail_height", "detail_freq", "max_step", "cliff_freq", "mountain_height", "mountain_freq",
-	"mountain_ledge", "mountain_solid", "open_land_freq", "rock_passes_every", "glade_roll", "glade_trees", "peak_size", "peak_ledge", "peak_home", "peak_snow",
-	"big_hills_size", "water_level", "ocean", "ocean_width", "beach_width", "mountain_roads", "roads", "highway"]
+	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "glade_soft": 0.28, "hill_soft": 0.0, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": []}
+# Тоже записываются. Здесь — как было в world.tres до 30 декабря: на этом стоят миры, где не записано
+const LAND_MORE := {"height_freq": 0.03, "land_height": 8.0, "land_freq": 0.008, "detail_height": 0.5, "detail_freq": 0.05, "max_step": 1.0, "cliff_freq": 0.025, "mountain_height": 24.0,
+	"mountain_freq": 0.01, "mountain_ledge": 2.0, "mountain_solid": 0.15, "open_land_freq": 0.007, "rock_passes_every": 45.0, "glade_roll": 1.6, "glade_trees": 0.15, "peak_size": 120.0,
+	"peak_ledge": 10.0, "peak_home": 260.0, "peak_snow": 72.0, "big_hills_size": 170.0, "water_level": -1.25, "ocean": true, "ocean_width": 60.0, "beach_width": 40.0,
+	"mountain_roads": 6, "roads": true, "highway": true}
 
 func land_fields() -> Array:
-	return LAND.keys() + LAND_NEW.keys() + LAND_MORE
+	return LAND.keys() + LAND_NEW.keys() + LAND_MORE.keys()
 
 func _start_land() -> Dictionary:
 	var wd := load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
@@ -442,7 +443,7 @@ func biomes_marked() -> PackedStringArray:
 			out.append(b.id)
 	return out
 
-## Мастерская пишет рельеф в файлы. Уже созданные миры не должны от этого сдвинуться: чего в их записи нет, то записывается
+## Страница «Земля» пишет рельеф в файлы. Уже созданные миры не должны от этого сдвинуться: чего в их записи нет, то записывается
 ## сейчас, пока файлы прежние
 func freeze_worlds() -> void:
 	var wd := load("res://config/world.tres") as WorldDef
@@ -458,7 +459,7 @@ func freeze_worlds() -> void:
 				o[k] = wd.get(k)
 		for k: String in LAND_MORE:
 			if not land.has(k):
-				land[k] = wd.get(k)
+				land[k] = LAND_MORE[k]
 		if not land.has("biomes_on"):
 			land["biomes_on"] = biomes_marked()
 		o["land"] = land
@@ -795,8 +796,7 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 	for k: String in LAND_NEW:
 		wd.set(k, land.get(k, LAND_NEW[k]))
 	for k: String in LAND_MORE:
-		if land.has(k):
-			wd.set(k, land[k])
+		wd.set(k, land.get(k, LAND_MORE[k]))
 	if not wd.fable or not wd.peaks_on:
 		wd.peaks = 0
 		wd.peak_snow = 0.0
