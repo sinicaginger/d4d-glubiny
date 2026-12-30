@@ -196,8 +196,9 @@ func _fr_add(id: String, at: Vector3, yaw := 0.0) -> void:
 			lk.lamp = null
 		var l := OmniLight3D.new()
 		l.light_color = d.glow.lerp(Color.WHITE, 0.4)
+		l.position.y = lk.top
 		l.light_energy = 0.0
-		lk.hold_light(l, lk.top)
+		lk.add_child(l)
 		f["light"] = l
 	_fr.append(f)
 
@@ -251,13 +252,8 @@ func _fr_lay() -> void:
 	var y := [d.walk_back, d.walk_back]                    # где начинается ряд
 	var deep := [0.0, 0.0]
 	var n := [0, 0]
-	var by := 0      # кто идёт сбоку (beside): по очереди справа и слева, в крыльях мест не занимает
 	for i in _fr.size():
-		if (_fr[i]["def"] as CreatureDef).beside:
-			_fr_slots.append(Vector2((lane + 0.75 + _fr_wide(_fr[i])) * (1.0 if by % 2 == 0 else -1.0), -0.25 + 1.4 * float(by / 2)))
-			by += 1
-			continue
-		var w := (i - by) % 2
+		var w := i % 2
 		var r := _fr_wide(_fr[i])
 		if int(n[w]) >= d.walk_row:      # следующий ряд
 			n[w] = 0
