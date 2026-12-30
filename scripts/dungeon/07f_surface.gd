@@ -3445,7 +3445,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"note_cave", "note_tower", "note_village", "note_danger", "goals_points", "goals_next_skill", "npc_offers", "npc_look_at",
 	"npc_type_speed", "npc_ask", "npc_ask_one", "npc_none", "npc_busy", "npc_thanks", "npc_bye", "npc_done", "story_show_future",
 	"npc_portrait", "npc_portrait_size", "npc_portrait_zoom", "npc_portrait_turn", "npc_portrait_pictures", "npc_portrait_pixel", "npc_pic_any",
-	"mount_speed", "mount_jump", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_crater", "start_view_fields", "start_view_grass", "start_view_colors"]
+	"mount_speed", "mount_jump", "mount_cam", "mount_fly", "mount_fly_lift", "mount_fly_cost", "mount_glide", "mount_fly_max", "ocean_text", "horizon_clear", "horizon_fade", "horizon_mist", "horizon_mist_soft", "start_field", "start_field_size", "start_crater", "start_view_fields", "start_view_grass", "start_view_colors"]
 # слова и дела жителя берутся из файла при разговоре, постройка мира им не нужна
 const HOT_VILLAGER := ["hello", "more_words", "kinds", "picture_m", "picture_f"]
 const HOT_REPAINT := ["res://config/surface_biomes/", "res://config/roads/", "res://config/zones/", "res://config/skyway.tres"]   # здесь есть цвета: перекрасить без постройки
@@ -5269,40 +5269,25 @@ func _surf_mount_spawn() -> void:
 		mount_node = sc
 		world_root.add_child(mount_node)
 	else:
-		mount_node = Node3D.new()
-		world_root.add_child(mount_node)
-		_mount_build(mount_node)
+		mount_node = _mount_look()
 	var p := _cc(c)
 	mount_node.global_position = Vector3(p.x, _surf_h(p), p.z)
 	mount_node.rotation.y = randf() * TAU
 	_mount_it = {"kind": "mount", "pos": mount_node.global_position + Vector3(0, 1.2, 0), "node": mount_node}
 	interacts.append(_mount_it)
 
-# птица из кубиков: длинные ноги, круглое тело, шея вперёд, хохолок. Своя — не копия известных ездовых птиц
-func _mount_build(n: Node3D) -> void:
+# птица у деревни — топотун (scripts/birds/bird_look.gd) в цветах mount_color и mount_belly
+func _mount_look() -> Node3D:
 	var wd := _wdef()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 17
-	var fe := wd.mount_color
-	var be := wd.mount_belly
-	var leg := Color(0.3, 0.25, 0.22)
-	_vox_begin()
-	_rl_as("-")   # птица остаётся из кубиков
-	for s2: float in [-1.0, 1.0]:
-		_vox_box(Vector3(s2 * 0.22 - 0.06, 0.0, -0.1), Vector3(s2 * 0.22 + 0.06, 1.0, 0.02), leg)
-		_vox_box(Vector3(s2 * 0.22 - 0.1, 0.0, -0.28), Vector3(s2 * 0.22 + 0.1, 0.08, 0.06), leg.darkened(0.2))   # лапа
-	_vox_blob(Vector3(0, 1.3, 0.05), Vector3(0.55, 0.42, 0.72), fe, rng)
-	_vox_blob(Vector3(0, 1.18, -0.35), Vector3(0.38, 0.3, 0.3), be, rng)        # грудка
-	_vox_blob(Vector3(0, 1.45, 0.72), Vector3(0.22, 0.2, 0.2), be.darkened(0.05), rng)   # хвост
-	_vox_box(Vector3(-0.12, 1.45, -0.85), Vector3(0.12, 1.85, -0.6), fe.darkened(0.08))  # шея
-	_vox_blob(Vector3(0, 1.92, -0.92), Vector3(0.22, 0.2, 0.24), fe, rng)       # голова
-	_vox_box(Vector3(-0.06, 1.86, -1.3), Vector3(0.06, 1.95, -1.1), Color(0.95, 0.75, 0.3))   # клюв
-	_vox_box(Vector3(-0.17, 1.95, -1.02), Vector3(0.17, 2.0, -0.98), Color(0.05, 0.05, 0.05))   # глаза полосой
-	_vox_box(Vector3(-0.04, 2.08, -0.95), Vector3(0.04, 2.35, -0.8), be)        # хохолок
-	_vox_box(Vector3(-0.3, 1.68, -0.15), Vector3(0.3, 1.78, 0.35), Color(0.45, 0.28, 0.15))   # седло
-	var mi := _vox_flush(n)
-	if mi != null:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var d := RideBirdDef.new()
+	d.feather = wd.mount_color
+	d.stripe = wd.mount_color.darkened(0.4)
+	d.belly = wd.mount_belly
+	var lk := BirdLook.new()
+	world_root.add_child(lk)
+	lk.build(d)
+	lk.saddle(true)
+	return lk
 
 func _mount_toggle() -> void:
 	if not is_instance_valid(mount_node):
@@ -5329,16 +5314,19 @@ func _mount_toggle() -> void:
 		Audio.play("mount", player.global_position)
 		_log("В седле: быстрее, прыжок выше. E — слезть", Color(0.8, 0.9, 1.0))
 
+# каждый кадр, раньше героя и друзей (dungeon.gd, _process): они держатся за птицу там, где она нарисована сейчас
 func _mount_tick(delta: float) -> void:
 	if not riding or driving or not is_instance_valid(mount_node):
 		return
 	var pp := player.global_position
 	var v := Vector2(player.velocity.x, player.velocity.z).length()
-	_mount_ph += delta * v * 1.6
-	if anim_tick:
-		_mount_bob = absf(sin(_mount_ph)) * 0.08 * clampf(v / 4.0, 0.0, 1.0)
-	mount_node.global_position = Vector3(pp.x, pp.y - 0.9 + _mount_bob, pp.z)
-	mount_node.rotation.y = player.rotation.y
+	if mount_node is BirdLook:
+		_mount_bob = 0.0   # качается сама, в такт шагам
+	elif anim_tick:
+		_mount_ph += delta * v * 0.7
+		_mount_bob = (1.0 - cos(_mount_ph * 2.0)) * 0.03 * clampf(v / 4.0, 0.0, 1.0)
+	mount_node.global_position = pp + _ride_shift() + Vector3(0, _mount_bob - 0.9, 0)
+	mount_node.rotation.y = _ride_yaw()
 	mount_cell = _cell_of(pp)
 
 # ───── НАХОДКИ: сундуки на холмах и лагеря врагов ─────
