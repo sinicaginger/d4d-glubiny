@@ -4,5 +4,4 @@
 
 [resource]
 script = ExtResource("1")
-from_start = false
 after_death = true

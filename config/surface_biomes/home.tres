@@ -11,6 +11,7 @@
 
 [resource]
 script = ExtResource("1")
+enabled = false
 id = "home"
 title = "Поля грёз"
 beach_color = Color(1, 0.7126534, 0.2117647, 1)

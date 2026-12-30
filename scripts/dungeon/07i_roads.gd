@@ -452,7 +452,7 @@ func _highway_trace(hg: AStarGrid2D, way: Array[Vector2]) -> PackedVector2Array:
 			hg.set_point_weight_scale(q, hg.get_point_weight_scale(q) + 25.0)   # назад по себе не идём
 		last = g
 	return line
-
+ 
 # где шоссе подходит к деревне ближе всего: ровное и невидимое из деревни место у круга near, примерно с той стороны, откуда оно идёт
 func _highway_pass(hg: AStarGrid2D, home: Vector2, ang: float, near: float) -> Vector2:
 	var best := home + Vector2.from_angle(ang) * near * 1.1

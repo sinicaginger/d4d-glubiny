@@ -6,7 +6,7 @@
 script = ExtResource("1")
 title = "Спящий валун"
 kind = 2
-count = 3
+count = 0
 from = 0.12
 color = Color(0.72, 0.7, 0.66, 1)
 size = 1.3

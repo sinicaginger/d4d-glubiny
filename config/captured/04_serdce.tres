@@ -15,7 +15,6 @@ points = 3
 [resource]
 script = ExtResource("1")
 title = "Сердце гула"
-heart = true
 cold = 0.8
 tower_height = 62.0
 mirror = true
