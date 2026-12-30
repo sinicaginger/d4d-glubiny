@@ -524,6 +524,18 @@ def _():
     m.ell(0, 0, 13, 4.6, 4.2, 1.8, "W").ell(0, 0, 14.4, 2.4, 2.2, 1.4, "#1b1520")
     return m.put(1, -4, 3, "#4a2f1e").put(1, -4, 8, "#4a2f1e").put(1, -4, 11, "#4a2f1e")
 
+@item("nakidka")
+def _():   # из клоков тёплой шерсти: пушистая, до бёдер, большой белый воротник
+    wool = lambda x, y, z: "B-" if (x * 5 + z * 3 + y * 7) % 11 == 0 else "B+" if (x * 3 - z * 5 + y) % 7 == 0 else "B"
+    m = torso(M(W="#f2f7ff", B="#9eadd1"), lambda x, y, z: "W" if z < 1 else wool(x, y, z), lambda x, y, z: "W" if x == 8 else wool(x, y, z), 0)
+    for z in range(-2, 0):
+        for x in range(-7, 8):
+            for y in range(-4, 5):
+                if (x / 7.5) ** 2 + (y / 4.5) ** 2 <= 1.05:
+                    m.put(x, y, z, "W" if z == -2 else wool(x, y, z))
+    m.ell(0, 0, 12.6, 5.6, 4.8, 2.4, "W").ell(0, 0, 14.4, 2.4, 2.2, 1.6, "#1b1520")
+    return m.put(0, -5, 11, "#d6a63c").put(0, -5, 10, "#d6a63c")
+
 def pair(b, dx=8):
     m = M()
     m.pal = b.pal
