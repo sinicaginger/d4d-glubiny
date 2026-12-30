@@ -109,6 +109,7 @@ rain_drops = 2200
 rain_area = 26.0
 rain_drop = Vector3(0.03, 0.55, 0.03)
 metal_weapons = PackedStringArray("dagger", "sword", "axe", "mace", "hammer", "spear")
+quests_on = false
 quests_offered = 3
 quests_active = 2
 story = ExtResource("7_story")

@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "kamnelob"
 title = "Камнелоб"
 about = "Уважает только тех, кто выдержал его лоб. Зато потом понесёт часть твоей ноши и не пожалуется."
