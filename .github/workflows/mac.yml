@@ -8,7 +8,7 @@ jobs:
       matrix:
         ver: [new]
         args: ["size=1024 parts=run,ride,car sec=40", "size=320 parts=dawn,stand,night,run sec=30"]
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - name: run
@@ -18,5 +18,5 @@ jobs:
           if [ "${{ matrix.ver }}" = old ]; then git fetch -q origin claude/project-thread-7vvo1d; git checkout -q FETCH_HEAD -- scripts; rm -f scripts/common/file_watch.gd; fi
           python3 .github/perf/instr.py .; cp .github/perf/sp.txt t_sp.gd
           $G --headless --import > /tmp/imp.log 2>&1 || true
-          ($G --disable-vsync --resolution 1280x720 --script res://t_sp.gd -- gui=1 seed=10 ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 700); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true
+          ($G --disable-vsync --resolution 1280x720 --script res://t_sp.gd -- gui=1 seed=10 ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 1100); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true
           grep -a "^OK\|SCRIPT ERR\|Parse Err\|Metal\|SHADER" /tmp/run.log | awk '!s[$0]++' | head -c 30000
