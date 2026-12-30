@@ -338,7 +338,7 @@ func _vein_put(v: VeinDef, c: Vector2i) -> void:
 	nd.rotation.y = float(posmod(hash(c), 628)) * 0.01
 	world_root.add_child(nd)
 	var key := _poi_key(c)
-	var rec := {"def": v, "cell": c, "o": o, "node": nd, "key": key, "r": 1.15 * v.size, "left": v.hits, "given": 0, "full": 0, "t": 0.0}
+	var rec := {"def": v, "cell": c, "o": o, "node": nd, "key": key, "r": 1.15 * v.size, "left": v.hits, "given": 0, "full": 0}
 	rec["mark"] = _mng_mark(c, "vein", key)
 	(rec["mark"] as Dictionary)["vein"] = v
 	veins.append(rec)
@@ -442,7 +442,7 @@ func _grot_put(c: Vector2i, need: int) -> void:
 				surf_props[q] = "rock"
 				nomob_cells[q] = true
 				props.append(q)
-	var rec := {"cell": c, "o": o, "fw": fw, "need": need, "left": _mng().grot_hits, "node": nd, "plug": null, "key": key, "props": props, "t": 0.0}
+	var rec := {"cell": c, "o": o, "fw": fw, "need": need, "left": _mng().grot_hits, "node": nd, "plug": null, "key": key, "props": props}
 	rec["mark"] = _mng_mark(c, "grot", key)
 	grots.append(rec)
 	_mine_purge(rec)
@@ -523,7 +523,7 @@ func _mng_aim(reach: float) -> Dictionary:
 	var best := {}
 	var bd := reach
 	for t: Dictionary in veins + grots:
-		if int(t["left"]) <= 0 or t.has("need") and t["plug"] == null:
+		if float(t["left"]) <= 0.01 or t.has("need") and t["plug"] == null:
 			continue
 		var at: Vector3 = t["o"]
 		var to := Vector3(at.x - pp.x, 0.0, at.z - pp.z)
@@ -554,18 +554,25 @@ func _mng_hit(t: Dictionary) -> void:
 		_mng_say(d.no_pick if k == 0 else d.too_hard.replace("{pick}", _mng_pick_name(need)))
 		return
 	stamina = minf(MAX_STAMINA, stamina + float(_weapon().get("stam", 0.0)) * CFG.hero_attack_stamina * (1.0 - d.tired))
-	t["left"] = int(t["left"]) - 1
-	t["t"] = 40.0
+	# кирка крепче породы колет быстрее
+	var all := float(d.grot_hits if t.has("need") else (t["def"] as VeinDef).hits)
+	t["left"] = float(t["left"]) - (1.0 + d.better * float(k - need))
+	var last := float(t["left"]) <= 0.01
+	var part := clampf(1.0 - float(t["left"]) / all, 0.0, 1.0)   # сколько уже выбито
 	var rock := d.rock(need)
-	_burst(chip, rock.lightened(0.2), 9, 3.0)
-	Audio.play("block", chip, -2.0, 0.8)
-	shake = maxf(shake, 0.09)
-	var last := int(t["left"]) <= 0
+	# чем ближе к концу, тем больше крошек, глубже трещины и громче камень
+	_burst(chip, rock.lightened(0.2), 6 + roundi(12.0 * part), 2.6 + 1.2 * part)
+	Audio.play("block", chip, -5.0 + 5.0 * part, 0.72 + 0.3 * part + randf_range(-0.03, 0.03))
+	if part > 0.45 and not last:
+		Audio.play("land_hard", chip, -14.0 + 9.0 * part, 1.5 - 0.4 * part)
+	shake = maxf(shake, 0.06 + 0.08 * part)
+	if d.cracks and not last:
+		_mng_crack(t, body, chip, part)
 	if t.has("def"):
 		var v: VeinDef = t["def"]
 		_burst(chip, v.color, 7, 3.2)
 		# руда сыплется с каждым ударом, остаток — с последним
-		var due := int(t["full"]) if last else int(t["full"]) * (v.hits - int(t["left"])) / v.hits
+		var due := int(t["full"]) if last else int(float(t["full"]) * part + 0.001)
 		var n := due - int(t["given"])
 		t["given"] = due
 		if n > 0:
@@ -579,7 +586,7 @@ func _mng_hit(t: Dictionary) -> void:
 		tw.tween_property(body, "position", rest + away.rotated(Vector3.UP, -(t["node"] as Node3D).rotation.y if t.has("need") else 0.0) * 0.06, 0.05)
 		tw.tween_property(body, "position", rest, 0.12)
 		if t.has("def"):
-			body.scale = Vector3.ONE * (1.0 - 0.1 * float((t["def"] as VeinDef).hits - int(t["left"])) / float((t["def"] as VeinDef).hits))
+			body.scale = Vector3.ONE * (1.0 - 0.1 * part)
 		return
 	Audio.play("land_hard", chip, 0.0, 0.85)
 	shake = maxf(shake, 0.2)
@@ -599,6 +606,24 @@ func _mng_hit(t: Dictionary) -> void:
 	_near_n = -1
 	_hero_save()
 
+# трещины расходятся от места первого удара и растут; брошенный камень так и стоит треснутым
+func _mng_crack(t: Dictionary, body: Node3D, chip: Vector3, part: float) -> void:
+	var m: ShaderMaterial = t.get("crack")
+	if m == null or not is_instance_valid(t.get("cracked")):
+		m = ShaderMaterial.new()
+		m.shader = load("res://shaders/vein_crack.gdshader")
+		var parts: Array = [body] if body is MeshInstance3D else body.get_children()
+		for mi: Node in parts:
+			if mi is MeshInstance3D:
+				(mi as MeshInstance3D).material_overlay = m
+				t["cracked"] = mi
+		m.set_shader_parameter("at", (t["cracked"] as Node3D).to_local(chip + Vector3(0, 0.1, 0)))
+		t["crack"] = m
+		t["part"] = 0.0
+	var tw := body.create_tween()
+	tw.tween_method(func(x: float) -> void: m.set_shader_parameter("part", x), float(t.get("part", 0.0)), part, 0.09)
+	t["part"] = part
+
 # с хозяина зоны падает редкая руда
 func _rm_win(r: Dictionary, pos: Vector3, xp_too: bool) -> void:
 	var fresh := not _rm_clear_done(r)
@@ -616,7 +641,6 @@ func _car_frame(delta: float) -> void:
 	_mng_t += delta
 	if _mng_t < 0.5 or not surface or not is_instance_valid(player):
 		return
-	var dt := _mng_t
 	_mng_t = 0.0
 	var night := _is_night()
 	if _mng_night and not night:
@@ -628,10 +652,6 @@ func _car_frame(delta: float) -> void:
 		if bool(m.get("hide", false)) and (t["o"] as Vector3).distance_to(pp) < _mng().see:
 			m["hide"] = false
 			(_mng_sv()["seen"] as Array).append(t["key"])
-		if float(t["t"]) > 0.0 and t.has("def") and int(t["left"]) > 0:
-			t["t"] = float(t["t"]) - dt
-			if float(t["t"]) <= 0.0:   # бросили: что уже выбито, второй раз не даёт
-				(t["node"] as Node3D).scale = Vector3.ONE
 
 func _mng_dawn() -> void:
 	var out: Dictionary = _mng_sv()["out"]
@@ -669,6 +689,6 @@ func _mng_refill() -> String:
 	var n := out.size()
 	out.clear()
 	for v: Dictionary in veins:
-		if int(v["left"]) <= 0 and not surf_props.has(v["cell"]):
+		if float(v["left"]) <= 0.01 and not surf_props.has(v["cell"]):
 			_vein_show(v)
 	return "Снова полны: %d" % n if n > 0 else "Пустых жил нет"
