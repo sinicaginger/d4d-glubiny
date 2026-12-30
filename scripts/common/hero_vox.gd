@@ -2,13 +2,14 @@
 class_name HeroVox
 extends RefCounted
 ## Собирает героя из кубиков по HeroLookDef прямо на костях модели со скелетом (hero_rig.tscn):
+## Формы: прежние — здесь, аниме — hero_anime.gd (что строить, решает HeroLookDef.figure).
 ## на каждую кость (BoneAttachment3D) — своя сетка, старые ящики прячутся. Длины частей — по костям скелета.
 
 enum { SKIN = 1, HAIR, EYES, SHIRT, TRIM, PANTS, BOOTS, GLOVE, BELT, WHITE, BLUSH, MOUTH, PACK, ROLL }
 
 static func _cols(d: HeroLookDef) -> Array:
 	return [Color.BLACK, d.skin, d.hair, d.eyes, d.shirt, d.trim, d.pants, d.boots, d.glove_color, d.belt_color,
-		Color(0.97, 0.96, 0.94), d.skin.lerp(Color(1.0, 0.45, 0.5), 0.45), d.skin.darkened(0.45), d.backpack_color, d.bedroll_color]
+		Color(0.97, 0.96, 0.94), d.skin.lerp(Color(1.0, 0.45, 0.5), 0.45), d.skin.darkened(0.45), d.backpack_color, d.bedroll_color] + HeroAnime.more_cols(d)
 
 ## тело из кубиков с центром c и размером sz (м), цвет v. В плане — многоугольник из sides сторон
 ## (4 — коробка, 6 — шестигранник, 8 — восьмигранник, 12+ — почти круг); bevel — пояса скосов сверху и снизу
@@ -99,6 +100,8 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	var sk := _find_skel(model)
 	if sk == null:
 		return
+	model.set_meta("look", d)
+	d = HeroAnime.resolve(d)   # фигура (HeroLookDef.figure) приносит свои пропорции
 	skeleton(sk, d)
 	model.add_to_group(CharInk.PEOPLE)
 	for ba in sk.get_children():
@@ -118,6 +121,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	if not (mine["slots"] as Dictionary).is_empty():
 		_apply_own(sk, d, mat, cols, mine)
 		return
+	var ready := HeroAnime.meshes(sk, d, mat) if d.figure > 0 and not sprites else {}
 	for ba in sk.get_children():
 		if not (ba is BoneAttachment3D):
 			continue
@@ -125,6 +129,13 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		if done.has(bn):
 			continue
 		done[bn] = true
+		if d.figure > 0 and not sprites:
+			if ready.get(bn) != null:
+				var mi := MeshInstance3D.new()
+				mi.name = "HeroVox"
+				mi.mesh = ready[bn]
+				ba.add_child(mi)
+			continue
 		var g := _part(sk, bn, d)
 		if sprites:
 			if g == null:
@@ -290,6 +301,8 @@ static func _find_skel(n: Node) -> Skeleton3D:
 
 # what: 1 — сама часть, 2 — то, что на ней (волосы, рюкзак, плащ), 3 — всё
 static func _part(sk: Skeleton3D, bn: String, d: HeroLookDef, what := 3) -> VoxGrid:
+	if d.figure > 0:
+		return HeroAnime.part(sk, bn, d, what)
 	var v := d.voxel
 	var mn := d.minimal
 	var bs := 4 if mn else d.body_sides

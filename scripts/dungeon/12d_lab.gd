@@ -66,11 +66,16 @@ func _lab_sky(path: String, nm: String, v: Variant) -> void:
 func _lab_look(path: String, nm: String, v: Variant) -> void:
 	var clouds := path == LAB_WORLD
 	var r: Resource = _wdef() if clouds else load(path)
+	if path == LOOK_FILE and CFG.hero_look != null:
+		r = CFG.hero_look
 	for part in nm.split("/").slice(0, -1):
 		r = r.get(part) if r != null else null
 	if r == null:
 		return
 	r.set(nm.get_file(), v)
+	if path == LOOK_FILE or path.begins_with(HeroAnime.DIR):
+		_figure_show()
+		return
 	if not surface or path == INK_LAB:
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
