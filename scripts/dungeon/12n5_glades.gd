@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12n4_tame.gd"
+extends "res://scripts/dungeon/12n4d_friend_paths.gd"
 # НАСЕЛЁННЫЕ ПОЛЯНЫ: просторные места с разными стаями и хозяином-боссом, большей частью прямо на дорогах между деревнями и приютами.
 # Настройки — config/glades.tres (GladesDef), кто живёт — config/glades/*.tres (GladeDef).
 # Стаи лежат там же, где все остальные (_packs, 07f_surface.gd), с полем "glade": голубая дорога такие не обходит (12f_way.gd).

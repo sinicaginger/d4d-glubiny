@@ -526,6 +526,10 @@ func _fx_list() -> Array:
 		var m := ShaderMaterial.new()
 		m.shader = ShaderWarm.shader(it[0], it[1])
 		out.append([m, it[2]])
+	var glow := StandardMaterial3D.new()   # светящиеся части существ и факелов
+	glow.emission_enabled = true
+	glow.emission = Color.WHITE
+	out.append([glow, ball])
 	for alpha: bool in [false, true]:
 		for lit: bool in [true, false]:
 			out.append([_mob_mat(lit, alpha), null])

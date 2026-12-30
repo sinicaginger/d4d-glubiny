@@ -18,8 +18,7 @@ func run():
 	var G = root.get_node("Game")
 	Engine.max_fps = 0
 	G.cfg.test_on = true; G.cfg.god_immortal = true
-	RenderingServer.render_loop_enabled = false
-	if ClassDB.class_exists('ShaderWarm') or FileAccess.file_exists('res://scripts/common/shader_warm.gd'): load('res://scripts/common/shader_warm.gd')._asked = true
+	RenderingServer.render_loop_enabled = a.has('gui')
 	G.hero_put("bench", {"name":"Замер","cls":"warrior","level":10})
 	var t := Time.get_ticks_msec()
 	var o := {"seed": int(a.get("seed","10"))}
@@ -33,13 +32,16 @@ func run():
 	for i in 5: await process_frame
 	d._set_scr("play")
 	print("OK мир ", d.MAP_W, " загрузка ", (Time.get_ticks_msec()-t)/1000.0, " время ", d.day_time, " юнит ", d.MOVE_SPEED)
+	var wl := Time.get_ticks_msec(); var lw := 0.0
+	while root.get_node('Loading').is_open():
+		var lu := Time.get_ticks_usec(); await process_frame; lw = maxf(lw, (Time.get_ticks_usec()-lu)/1000.0)
+	print('OK под экраном загрузки после сборки ', Time.get_ticks_msec()-wl, ' мс, самый долгий кадр ', lw)
 	await settle()
 	RenderingServer.render_loop_enabled = a.has("gui")
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	node_added.connect(func(n): fresh.append(n))
 	for i in 150:
 		d._set_scr('play'); await process_frame
-	if FileAccess.file_exists('res://scripts/common/shader_warm.gd'): load('res://scripts/common/shader_warm.gd')._asked = false
 	var wm := 0.0
 	for i in 320:
 		var wu := Time.get_ticks_usec(); d._set_scr("play"); await process_frame

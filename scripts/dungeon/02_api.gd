@@ -696,6 +696,10 @@ func _tent_text() -> String:
 func _tent_use() -> void:
 	pass
 
+# герой погиб: отнять вещи и вернуть строку для журнала → 12z3_death.gd
+func _death_loss() -> String:
+	return ""
+
 func _tent_wake() -> bool:
 	return false
 
@@ -799,4 +803,17 @@ func _lt_shine() -> bool:
 	return true
 
 func _lt_on() -> bool:
+	return false
+
+# друг перевозит и поднимает → 12n4d_friend_paths.gd
+func _ferry_k() -> float:
+	return 1.0
+
+func _ferry_cost() -> float:
+	return 1.0
+
+func _ferry_up() -> float:
+	return 0.0
+
+func _fr_lift_move(_delta: float) -> bool:
 	return false

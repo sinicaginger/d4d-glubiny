@@ -1,20 +1,20 @@
 class_name ShaderWarm
 extends RefCounted
-## РИСУНОК ВЕЩЕЙ — ЗАРАНЕЕ. Видеокарта готовит каждый шейдер, когда вещь с ним впервые попала в кадр, и кадр её ждёт: рывок
-## (звёзды на закате, блик парирования в первой драке, первый огонёк, ледяной замок). Здесь вещи по одной, вскоре после входа
-## в мир, ненадолго ставятся крошечными за спиной камеры: в кадр они не попадают, и всё готовится в фоне.
+## РИСУНОК ВЕЩЕЙ — ЗАРАНЕЕ. Видеокарта готовит каждый шейдер, когда вещь с ним впервые появилась в мире, и кадр её ждёт: замирание
+## (звёзды на закате, блик парирования в первой драке, первый огонёк, замок). Поэтому при первом входе в мир, пока ещё висит
+## экран загрузки (loading.gd), все такие вещи на пару кадров ставятся крошечными за спиной камеры. Один раз за запуск игры.
 ## Шейдеры держим навсегда: движок забывает готовое, как только исчезла последняя вещь с этим шейдером.
 ## Новый эффект со своим шейдером: код — через ShaderWarm.shader(), а сам эффект — строкой в _fx_list() (12b3_night.gd).
 
-const EVERY := 4      # кадров между вещами
-const STAY := 40      # кадров вещь стоит за камерой
+const BATCH := 6      # вещей за кадр: видеокарта готовит их сразу в несколько потоков
+const STAY := 3       # кадров после последней вещи
 
 static var _by_name := {}   # имя → общий шейдер
 static var _keep := []      # готовые материалы: пусть живут
 static var _todo := []      # [материал или путь к .gdshader, сетка или null]
 static var _asked := false
-static var _out := []       # [узел, кадров осталось]
-static var _n := 0
+static var _out: Array[Node] = []
+static var _left := 0
 static var _box: ArrayMesh
 
 ## один шейдер на всех, кто просит это имя
@@ -25,23 +25,31 @@ static func shader(name: String, code: String) -> Shader:
 		_by_name[name] = sh
 	return _by_name[name]
 
-## раз в кадр, пока есть что готовить. list — откуда взять список (спросим один раз за запуск игры)
-static func tick(cam: Camera3D, list: Callable) -> void:
+## зовёт экран загрузки раз в кадр, когда мир уже собран: true — ещё готовим, подожди
+static func busy(vp: Viewport) -> bool:
+	var cam := vp.get_camera_3d() if is_instance_valid(vp) else null
+	if cam == null:
+		return false
 	if not _asked:
-		_asked = true
-		_todo = list.call()
-	if _todo.is_empty() and _out.is_empty():
-		return
-	for i in range(_out.size() - 1, -1, -1):
-		_out[i][1] -= 1
-		if _out[i][1] <= 0:
-			if is_instance_valid(_out[i][0]):
-				(_out[i][0] as Node).queue_free()
-			_out.remove_at(i)
-	_n += 1
-	if _todo.is_empty() or _n % EVERY != 0:
-		return
-	var it: Array = _todo.pop_front()
+		for n: Node in vp.get_children():
+			if n.has_method("_fx_list"):
+				_asked = true
+				_todo = n.call("_fx_list")
+				_left = STAY
+	if _todo.is_empty():
+		_left -= 1
+		if _left > 0:
+			return true
+		for n in _out:
+			if is_instance_valid(n):
+				n.queue_free()
+		_out.clear()
+		return false
+	for i in mini(BATCH, _todo.size()):
+		_put(cam, _todo.pop_front())
+	return true
+
+static func _put(cam: Camera3D, it: Array) -> void:
 	var m: Material = null
 	if it[0] is String:
 		var sm := ShaderMaterial.new()
@@ -56,7 +64,7 @@ static func tick(cam: Camera3D, list: Callable) -> void:
 	mi.scale = Vector3.ONE * 0.001
 	mi.position = Vector3(0, 0, 3)   # за спиной
 	cam.add_child(mi)
-	_out.append([mi, STAY])
+	_out.append(mi)
 
 # треугольник с тем же набором данных, что у кубических моделей: место, нормаль, цвет
 static func _cube() -> ArrayMesh:

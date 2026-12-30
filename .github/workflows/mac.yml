@@ -19,4 +19,5 @@ jobs:
           python3 .github/perf/instr.py .; cp .github/perf/sp.txt t_sp.gd
           $G --headless --import > /tmp/imp.log 2>&1 || true
           ($G --disable-vsync --resolution 1280x720 --script res://t_sp.gd -- gui=1 seed=10 ${{ matrix.args }} > /tmp/run.log 2>&1 & P=$!; for i in $(seq 1100); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true
+          for k in 1; do cp /tmp/run.log /tmp/run1.log; ($G --disable-vsync --resolution 1280x720 --script res://t_sp.gd -- gui=1 seed=10 size=320 parts=stand sec=2 > /tmp/run2.log 2>&1 & P=$!; for i in $(seq 300); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null) || true; echo ВТОРОЙ ЗАПУСК; grep -a 'OK под экр' /tmp/run2.log; done
           grep -a "^OK\|SCRIPT ERR\|Parse Err\|Metal\|SHADER" /tmp/run.log | awk '!s[$0]++' | head -c 30000

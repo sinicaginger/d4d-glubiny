@@ -61,7 +61,7 @@ static func colors_from(tex: Texture2D) -> Array:
 static func _part(vg: VoxGrid, cols: Array, mat: Material, name: String, at: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
-	mi.mesh = vg.mesh(cols, mat, 0.0 if minimal else 0.1, false, false, true)
+	mi.mesh = _jelly(vg, cols, mat, _paint, _paint_h) if smooth else vg.mesh(cols, mat, 0.0 if minimal else (0.03 if flat else 0.1), false, false, true)
 	mi.position = at
 	return mi
 
@@ -74,9 +74,16 @@ static func _grid(half: float, height: float, below: float, v: float) -> VoxGrid
 ## собрать модель высотой H (м). d — EnemyDef (размеры, число лап, рога…), cols — [_, тело, брюхо, акцент, глаза]
 ## minimal — простой вид: части-коробки вместо шаров, без глаз, ровный цвет (game_config → mob_minimal)
 static var minimal := false
+static var flat := false        # EnemyDef.model_flat_face — на время сборки
+static var _paint_h := 1.0      # рост модели, м
+static var _paint: Array = []  # гладкому: [часть, зеркало?] — глаза, румянец и блики ложатся на готовую форму
+static var smooth := false      # EnemyDef.model_smooth — на время сборки
 
 static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Material, simple := false) -> Node3D:
 	minimal = simple
+	_paint_h = H
+	flat = not simple and d != null and d.model_flat_face
+	smooth = not simple and d != null and d.model_smooth
 	if simple:
 		cols = cols.duplicate()
 		cols[4] = cols[1]   # глаза — цветом тела (их не видно)
@@ -90,6 +97,8 @@ static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Materi
 	var tail := d.model_tail if d != null else false
 	var legs_n := d.model_legs if d != null else 0
 	root.set_meta("shape", shape)
+	if d != null and d.model_hop and shape == "custom":
+		root.set_meta("hop", true)
 	match shape:
 		"custom":
 			_custom(root, H, v, d, cols, mat)
@@ -308,9 +317,70 @@ static func _custom(root: Node3D, H: float, v: float, d: EnemyDef, cols: Array, 
 			nleg += 1
 		mi.set_meta("prole", [[0, 0, 5, 1, 2, 4, 3][p.role], odd, side * p.swing])   # на узле: копии модели берут свои узлы
 		parts.append(mi)
+	if smooth or flat:
+		_paint = body.filter(func(it: Array) -> bool: return _is_paint(it[0]))
+		body = body.filter(func(it: Array) -> bool: return not _is_paint(it[0]))
 	if not body.is_empty():
 		var gb := _part_grid_many(body, H, v, cols)
+		if flat and not smooth:
+			_paint_cubes(gb, _paint, H, cols)
 		root.add_child(_part(gb, cols, mat, "Body", Vector3.ZERO))
+	_paint = []
+
+# мордочка краской по кубикам: пятна ложатся на переднюю сторону, форма не меняется
+static func _paint_cubes(g: VoxGrid, paint: Array, H: float, cols: Array) -> void:
+	var skin: Array[Vector3i] = []         # кубики, которые видно
+	for q in g.fill:
+		var c := Vector3i(q % g.w, q / (g.w * g.w), (q / g.w) % g.w)
+		for o: Vector3i in [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+			if g.vget(c.x + o.x, c.y + o.y, c.z + o.z) == 0:
+				skin.append(c)
+				break
+	var mid := -1
+	for it: Array in paint:
+		var p: MobPartDef = it[0]
+		var m := Vector3(-1.0 if it[1] else 1.0, 1, 1) * H
+		var ci := p.color + 1
+		if p.own_color.a > 0.0:
+			ci = cols.find(p.own_color)
+			if ci < 0:
+				ci = cols.size()
+				cols.append(p.own_color)
+		elif p.color == 1 and p.kind != 2:      # светлый низ: между ним и телом — полоса среднего цвета
+			if mid < 0:
+				mid = cols.size()
+				cols.append((cols[1] as Color).lerp(cols[2], 0.5))
+			for c in skin:
+				var r := ((g.pos(c.x, c.y, c.z) - p.pos * m) / (p.size * H * 0.5)).length()
+				if r < 1.25:
+					g.vset(c.x, c.y, c.z, 2 if r < 1.0 else mid)
+			continue
+		var dots: Array = [[p.pos * m, Vector2(p.size.x, p.size.y) * H * 0.5]]
+		if p.kind == 2:
+			dots.clear()
+			for k in 7:
+				dots.append([p.pos.lerp(p.to, float(k) / 6.0) * m, Vector2.ONE * lerpf(p.thick, p.thick_end, float(k) / 6.0) * H * 0.5])
+		for dot: Array in dots:
+			var at: Vector3 = dot[0]
+			var r: Vector2 = dot[1]
+			var one := Vector3i(-1, -1, -1)      # мельче кубика — красим один, ближайший
+			var near := INF
+			for c in skin:
+				var q := g.pos(c.x, c.y, c.z)
+				if q.z * at.z <= 0.0:
+					continue
+				var d := Vector2(q.x - at.x, q.y - at.y)
+				if (d / r).length_squared() <= 1.0 and minf(r.x, r.y) > g.s * 0.75:
+					g.vset(c.x, c.y, c.z, ci)
+				var far := d.length() + absf(q.z - at.z) * 0.1
+				if far < near:
+					near = far
+					one = c
+			if one.x >= 0 and minf(r.x, r.y) <= g.s * 0.75:
+				g.vset(one.x, one.y, one.z, ci)
+
+static func _is_paint(p: MobPartDef) -> bool:
+	return p.role == 1 and (p.color != 0 or p.own_color.a > 0.0)
 
 ## точка поворота части (в долях роста), как описано в MobPartDef.own_joint
 static func _joint(p: MobPartDef) -> Vector3:
@@ -430,6 +500,9 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 	var shape := String(m.get_meta("shape", ""))
 	var mv := clampf(spd / 3.0, 0.0, 1.0)
 	var sw := sin(ph) * 0.7 * mv
+	if m.has_meta("hop"):
+		_hop(m, ph, mv, att, t)
+		return
 	match shape:
 		"blob", "shroom":
 			var sq := absf(sin(ph)) * 0.25 * mv + sin(t * 2.0) * 0.03 + att * 0.15
@@ -494,3 +567,178 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 						c.rotation.x = att * 0.4
 			m.position.y = absf(sin(ph)) * 0.05 * mv
 			m.rotation.x = -att * 0.25
+
+## прыжки капли: на земле расплющилась, в воздухе вытянулась. Объём тот же: ниже — значит шире.
+## Стоит — дышит и чуть покачивается; замах — приседает
+static func _hop(m: Node3D, ph: float, mv: float, att: float, t: float) -> void:
+	var up := absf(sin(ph))
+	var s := 1.0 + (up - 0.55) * 0.36 * mv + sin(t * 2.6) * 0.035 * (1.0 - mv) - att * 0.2
+	m.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s))
+	m.position.y = up * 0.32 * mv
+	m.rotation.x = cos(ph) * signf(sin(ph)) * -0.12 * mv
+	m.rotation.z = sin(t * 1.7) * 0.03 * (1.0 - mv)
+
+## гладкая сетка из тех же кубиков: наружные грани с общими углами, углы несколько раз подтянуты к соседям
+## (части других цветов — не кубики, а ровные пятнышки поверх, «Брюхо» — мягкий переход цвета)
+static func _jelly(vg: VoxGrid, cols: Array, mat: Material, paint: Array, H: float) -> ArrayMesh:
+	var w := vg.w
+	var ids := {}                          # угол сетки → номер вершины
+	var at := PackedVector3Array()
+	var near: Array[PackedInt32Array] = []
+	var quads: Array[PackedInt32Array] = []
+	var tint := PackedColorArray()
+	for q in vg.fill:
+		var c := Vector3i(q % w, q / (w * w), (q / w) % w)
+		for f: Array in FACES:
+			var o: Vector3i = f[0]
+			if vg.vget(c.x + o.x, c.y + o.y, c.z + o.z) != 0:
+				continue
+			var quad := PackedInt32Array()
+			for k in 4:
+				var p: Vector3i = c + f[k + 1]
+				if not ids.has(p):
+					ids[p] = at.size()
+					at.append(vg.pos(p.x, p.y, p.z) - Vector3.ONE * vg.s * 0.5)
+					near.append(PackedInt32Array())
+				quad.append(ids[p])
+			for k in 4:
+				near[quad[k]].append(quad[(k + 1) % 4])
+				near[quad[k]].append(quad[(k + 3) % 4])
+			quads.append(quad)
+			tint.append(cols[mini(vg.vget(c.x, c.y, c.z), cols.size() - 1)])
+	var low := INF
+	for p in at:
+		low = minf(low, p.y)
+	for step in 8:
+		var was := at.duplicate()
+		for i in at.size():
+			var sum := Vector3.ZERO
+			for j in near[i]:
+				sum += was[j]
+			at[i] = was[i].lerp(sum / float(near[i].size()), 0.6)
+	var low2 := INF
+	for p in at:
+		low2 = minf(low2, p.y)
+	for i in at.size():
+		at[i].y += low - low2              # сглаживание чуть поджало низ — ставим обратно на землю
+	var nrm := PackedVector3Array()
+	nrm.resize(at.size())
+	for quad in quads:
+		var n := (at[quad[2]] - at[quad[0]]).cross(at[quad[1]] - at[quad[3]])
+		for k in 4:
+			nrm[quad[k]] += n
+	for i in nrm.size():
+		nrm[i] = nrm[i].normalized()
+	var v := PackedVector3Array()
+	var vn := PackedVector3Array()
+	var vc := PackedColorArray()
+	var idx := PackedInt32Array()
+	var soft := paint.filter(func(it: Array) -> bool: return it[0].color == 1 and it[0].own_color.a == 0.0 and it[0].kind != 2)
+	for i in quads.size():
+		var b := v.size()
+		for k in 4:
+			v.append(at[quads[i][k]])
+			vn.append(nrm[quads[i][k]])
+			var col := tint[i]
+			for it: Array in soft:
+				var pd: MobPartDef = it[0]
+				var r := (at[quads[i][k]] / H - pd.pos * Vector3(-1.0 if it[1] else 1.0, 1, 1)) / (pd.size * 0.5)
+				col = col.lerp(cols[2], 1.0 - smoothstep(0.55, 1.45, r.length()))
+			vc.append(col)
+		idx.append_array([b, b + 1, b + 2, b, b + 2, b + 3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = vn
+	arr[Mesh.ARRAY_COLOR] = vc
+	arr[Mesh.ARRAY_INDEX] = idx
+	var all := [v.duplicate(), vn.duplicate(), vc.duplicate(), idx.duplicate()]
+	var lift := 0.0
+	for it: Array in paint:
+		if it in soft:
+			continue
+		lift += 0.0015                  # следующее пятно поверх предыдущего (искорка на глазу)
+		var p: MobPartDef = it[0]
+		var mir := Vector3(-1.0 if it[1] else 1.0, 1, 1) * H
+		var col: Color = p.own_color if p.own_color.a > 0.0 else cols[p.color + 1]
+		if p.kind == 2:
+			for k in 7:
+				var r := lerpf(p.thick, p.thick_end, float(k) / 6.0) * H * 0.5
+				_spot(p.pos.lerp(p.to, float(k) / 6.0) * mir, Vector2(r, r), col, lift, at, nrm, all)
+		else:
+			_spot(p.pos * mir, Vector2(p.size.x, p.size.y) * H * 0.5, col, lift, at, nrm, all)
+	var full := arr.duplicate()
+	full[Mesh.ARRAY_VERTEX] = all[0]
+	full[Mesh.ARRAY_NORMAL] = all[1]
+	full[Mesh.ARRAY_COLOR] = all[2]
+	full[Mesh.ARRAY_INDEX] = all[3]
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, full)
+	out.surface_set_material(0, mat)
+	CharInk.keep(out, arr)                  # обводка — только по телу, без глаз и пятнышек
+	return out
+
+# пятнышко на гладком теле: сплющенный шарик в ближайшей точке, повёрнутый по поверхности
+static func _spot(want: Vector3, r: Vector2, col: Color, lift: float, at: PackedVector3Array, nrm: PackedVector3Array, out: Array) -> void:
+	var best := [INF, INF, INF]            # три ближайшие вершины: место между ними, иначе пятна прыгали бы по сетке
+	var who := [0, 0, 0]
+	for i in at.size():
+		var d := at[i].distance_squared_to(want)
+		for k in 3:
+			if d < best[k]:
+				best.insert(k, d)
+				who.insert(k, i)
+				best.pop_back()
+				who.pop_back()
+				break
+	var n := Vector3.ZERO
+	var c := Vector3.ZERO
+	var sum := 0.0
+	for k in 3:
+		var f := 1.0 / (sqrt(best[k]) + 0.001)
+		n += nrm[who[k]] * f
+		c += at[who[k]] * f
+		sum += f
+	n = n.normalized()
+	c /= sum
+	c = want - n * (want - c).dot(n)       # сама точка, но на поверхности
+	var x := Vector3.UP.cross(n).normalized() if absf(n.y) < 0.98 else Vector3.RIGHT
+	var y := n.cross(x)
+	var deep := 0.007
+	var v: PackedVector3Array = out[0]
+	var vn: PackedVector3Array = out[1]
+	var vc: PackedColorArray = out[2]
+	var idx: PackedInt32Array = out[3]
+	const SIDES := 16
+	var b0 := v.size()
+	v.append(c + n * (deep + lift))
+	vn.append(n)
+	vc.append(col)
+	for ring in 3:
+		var a := float(ring + 1) / 3.0 * PI * 0.5
+		for k in SIDES:
+			var t := TAU * float(k) / float(SIDES)
+			var dir := x * cos(t) * r.x + y * sin(t) * r.y
+			v.append(c + dir * sin(a) + n * (deep * cos(a) + lift * (1.0 if ring < 2 else -1.0)))
+			vn.append((n + dir.normalized() * sin(a) * 0.35).normalized())
+			vc.append(col)
+			var i0 := b0 + 1 + ring * SIDES + k
+			var i1 := b0 + 1 + ring * SIDES + (k + 1) % SIDES
+			if ring == 0:
+				idx.append_array([b0, i1, i0])
+			else:
+				idx.append_array([i0 - SIDES, i1 - SIDES, i1, i0 - SIDES, i1, i0])
+
+# грань кубика: куда смотрит и её углы по часовой стрелке, если смотреть снаружи
+static var FACES: Array = _faces()
+static func _faces() -> Array:
+	var out: Array = []
+	for o: Vector3i in [Vector3i.UP, Vector3i.DOWN, Vector3i.LEFT, Vector3i.RIGHT, Vector3i.FORWARD, Vector3i.BACK]:
+		var n := Vector3(o)
+		var a := Vector3(absf(n.y), absf(n.z), absf(n.x))
+		var b := n.cross(a)
+		var row: Array = [o]
+		for q: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]:
+			row.append(Vector3i(((n + a * q.x + b * q.y + Vector3.ONE) * 0.5).round()))
+		out.append(row)
+	return out

@@ -605,15 +605,7 @@ func _world_end_run(won: bool) -> bool:
 	_death_close()
 	if call("_try_death"):   # проба биома: ничего не теряется
 		return true
-	var wd := _wdef()
-	var lost := int(float(int(sv.get("gold", 0))) * wd.death_gold_loss)
-	sv["gold"] = int(sv.get("gold", 0)) - lost
-	var bag := 0
-	if wd.death_lose_backpack:
-		for i in range(HOTBAR, inv.size()):
-			if not (inv[i] as Dictionary).is_empty():
-				bag += 1
-			inv[i] = {}
+	var lost := _death_loss()   # что пропадает: config/death.tres, 12z3_death.gd
 	timed.clear()
 	_recalc()
 	player_hp = max_hp
@@ -624,8 +616,8 @@ func _world_end_run(won: bool) -> bool:
 	_wake_up()
 	var at_tent := _tent_wake()
 	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else _wake_said()) % who, 3.0, Color(1.0, 0.6, 0.55))
-	if lost > 0 or bag > 0:
-		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
+	if lost != "":
+		_log(lost, Color(1.0, 0.6, 0.55))
 	return true
 
 func _wake_said() -> String:
@@ -680,6 +672,10 @@ func _death_open() -> void:
 		(hb.get_node("Respawn") as Button).pressed.connect(func() -> void: _world_end_run(false))
 		(hb.get_node("Exit") as Button).pressed.connect(func() -> void:
 			_death_close()
+			if try_biome == null:   # проба биома ничего не отнимает
+				_death_loss()
+				timed.clear()
+				_recalc()
 			player_hp = max_hp * 0.5   # сохраняется живым — очнётся там, где был сохранён
 			_hero_save()
 			Game.go(Game.SCENE_MENU))
@@ -2033,8 +2029,6 @@ func _world_tick(delta: float) -> void:
 	if not world_on or not _live():
 		return
 	_surf_stream(delta)
-	if surface and cam != null:
-		ShaderWarm.tick(cam, Callable(self, "_fx_list"))   # список — в 12b3_night.gd
 	_packs_tick(delta)
 	_story_tick(delta)
 	_npc_tick(delta)
