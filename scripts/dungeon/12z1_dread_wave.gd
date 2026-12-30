@@ -1,11 +1,11 @@
 extends "res://scripts/dungeon/12z_dread.gd"
 # ПЕРЕХОД В СТРАШНУЮ НОЧЬ. Пара секунд тишины: ветер и звуки замирают. Потом от горизонта к герою катится волна: дневной цвет земли и крон
-# отрывается кубиками, они медленно улетают и гаснут, а под ними остаётся ночь. Под утро наоборот: волна идёт от героя к горизонту,
-# сверху опускаются кубики света, и там, где они легли, снова день.
-# Настройки — config/dread.tres → «Переход в страшную ночь». Край волны рисует shaders/blight.gdshaderinc (dread_wave), кубики — shaders/dread_cubes.gdshader.
+# отслаивается крошками и пылью, их уносит ветер, а под ними остаётся ночь. Под утро наоборот: волна идёт от героя к горизонту,
+# сверху опускаются пылинки света, и там, где они легли, снова день.
+# Настройки — config/dread.tres → «Переход в страшную ночь». Край волны рисует shaders/blight.gdshaderinc (dread_wave), крошки и пыль — shaders/dread_bits.gdshaderinc.
 # Без галочки wave_on, при загрузке и когда часы перескочили, волны нет.
 
-const WV_GROUND := 9216 + 4096 + 2304   # кубики с земли: рядом, дальше и у горизонта (сетки 96, 64 и 48 — в шейдере)
+const WV_GROUND := 20736 + 7744 + 2304   # крошки с земли: рядом, дальше и у горизонта (сетки 144, 88 и 48 — в шейдере)
 const WV_CROWN := 2400                  # с крон
 const WV_TREES := 66.0                  # деревья не дальше, м
 
@@ -16,8 +16,9 @@ var _wv_c := Vector2.ZERO    # куда она катится (утром — о
 var _wv_day := -1.0          # который час был в прошлый раз
 var _wv_hush := 0.0
 var _wv_g: MultiMeshInstance3D = null
+var _wv_p: MultiMeshInstance3D = null   # пылинки и дымка с той же земли
 var _wv_k: MultiMeshInstance3D = null
-var _wv_todo: Array = []     # деревья, с которых кубики ещё не посчитаны
+var _wv_todo: Array = []     # деревья, с которых крошки ещё не посчитаны
 var _wv_buf := PackedFloat32Array()
 var _wv_n := 0
 
@@ -77,7 +78,7 @@ func _wv_stop() -> void:
 	_wv_dir = 0
 	_wv_hush = 0.0
 	Audio.hush(0.0)
-	for n: MultiMeshInstance3D in [_wv_g, _wv_k]:
+	for n: MultiMeshInstance3D in [_wv_g, _wv_p, _wv_k]:
 		if is_instance_valid(n):
 			n.visible = false
 	_dread_put("dread_wave", Vector4(0.0, 0.0, -1.0, 0.0))
@@ -132,8 +133,8 @@ func _wv_draw() -> void:
 	if not is_instance_valid(_wv_g) or not sg_on:
 		return
 	_wv_fill()
-	for n: MultiMeshInstance3D in [_wv_g, _wv_k]:
-		n.visible = d.wave_cubes > 0.0 and not get_tree().root.disable_3d and (n == _wv_g or _wv_todo.is_empty() and _wv_n > 0)
+	for n: MultiMeshInstance3D in [_wv_g, _wv_p, _wv_k]:
+		n.visible = d.wave_cubes > 0.0 and not get_tree().root.disable_3d and (n == _wv_p or n == _wv_g and _wv_dir > 0 or n == _wv_k and _wv_todo.is_empty() and _wv_n > 0)
 		if not n.visible:
 			continue
 		var m := n.material_override as ShaderMaterial
@@ -141,17 +142,23 @@ func _wv_draw() -> void:
 		m.set_shader_parameter("eye", cam.global_position)
 		m.set_shader_parameter("light", 0.4 / maxf(0.05, _surf_env.tonemap_exposure))
 	_wv_g.global_position = player.global_position
+	_wv_p.global_position = player.global_position
 
 func _wv_ready() -> void:
 	if not is_instance_valid(_wv_g):
 		_wv_g = _wv_make("DreadCubes", WV_GROUND, false)
+		_wv_p = _wv_make("DreadMotes", WV_GROUND, false)
+		(_wv_p.material_override as ShaderMaterial).shader = load("res://shaders/dread_motes.gdshader")
 		_wv_k = _wv_make("DreadCrowns", WV_CROWN, true)
 	var d := _dreadd()
-	for n: MultiMeshInstance3D in [_wv_g, _wv_k]:
+	(_wv_k.material_override as ShaderMaterial).shader = load("res://shaders/dread_%s.gdshader" % ("cubes" if _wv_dir > 0 and d.wave_look == 0 else "motes"))
+	for n: MultiMeshInstance3D in [_wv_g, _wv_p, _wv_k]:
 		var m := n.material_override as ShaderMaterial
 		for nm: String in ["heights", "no_grass", "blade_map", "biome_b", "roads", "road_px", "sand_y", "map_m", "noise_t", "rock_cos", "grass_tint", "dry_color", "dry_amount", "dry_size",
 				"spots", "spots_size", "fields", "field_map", "flower_1", "flower_2"]:
 			m.set_shader_parameter(nm, _sg_blade_mat.get_shader_parameter(nm))
+		m.set_shader_parameter("mist", d.wave_mist)
+		m.set_shader_parameter("dust", d.wave_look == 1)
 		m.set_shader_parameter("dir", float(_wv_dir))
 		m.set_shader_parameter("secs", d.wave_secs)
 		m.set_shader_parameter("reach", d.wave_far)
@@ -163,9 +170,9 @@ func _wv_ready() -> void:
 		m.set_shader_parameter("glow", d.wave_glow)
 		m.set_shader_parameter("dawn_color", d.wave_edge_dawn)
 
-# шейдер кубиков готовится на экране загрузки, с той же сеткой
+# шейдеры крошек и пыли готовятся на экране загрузки, с той же сеткой
 func _fx_list() -> Array:
-	return super() + [["res://shaders/dread_cubes.gdshader", _wv_box()]]
+	return super() + [["res://shaders/dread_cubes.gdshader", _wv_box()], ["res://shaders/dread_motes.gdshader", _wv_box()]]
 
 func _wv_box() -> ArrayMesh:
 	# восемь углов: грани шейдер различает сам
@@ -200,7 +207,7 @@ func _wv_make(nm: String, count: int, crown: bool) -> MultiMeshInstance3D:
 	world_root.add_child(n)
 	return n
 
-# деревья вокруг: кубики с их крон готовим по нескольку деревьев за кадр, пока стоит тишина
+# деревья вокруг: крошки с их крон готовим по нескольку деревьев за кадр, пока стоит тишина
 func _wv_find() -> void:
 	var r := int(WV_TREES / CELL)
 	var at := _cell_of(player.global_position)
