@@ -48,6 +48,16 @@ extends Resource
 @export var eye_moon := Color(0.62, 0.07, 0.05)              ## камень красной луны
 @export var eye_star := Color(0.72, 0.82, 1.0)               ## искры глаза из звёзд
 
+@export_group("Спящие в небе")
+@export var sleepers := true                                 ## вкл — страшной ночью в небе висят на проводах спящие люди, свернувшиеся калачиком
+@export_range(10, 500, 10) var sleepers_count := 240         ## сколько их вокруг: каждый восьмой низко, остальные высоко в дымке
+@export_range(8.0, 60.0, 1.0) var sleepers_low := 13.0       ## самые низкие, м над героем
+@export_range(40.0, 200.0, 5.0) var sleepers_high := 95.0    ## самые высокие, м
+@export_range(0.5, 4.0, 0.1) var sleepers_size := 2.2        ## во сколько раз крупнее человека
+@export_range(0.0, 3.0, 0.1) var sleepers_sway := 1.0        ## как качаются
+@export var sleepers_color := Color(0.62, 0.68, 0.88)         ## их цвет в темноте
+@export var sleepers_light := Color(1.0, 0.62, 0.34)         ## свет, который уходит по проводам
+
 @export_group("Где земля остаётся спокойной")
 @export_range(0.0, 60.0, 1.0) var calm_home := 14.0         ## вокруг своего дома, м от стен (0 — подступает вплотную)
 @export_range(0.0, 60.0, 1.0) var calm_tent := 11.0         ## вокруг палатки, м
