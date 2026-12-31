@@ -79,6 +79,9 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path.begins_with("res://config/worn"):
 		_hero_relook()
 		return
+	if path == AnimeBody.CONF:
+		_anime_show(nm)
+		return
 	if not surface or path == INK_LAB or path == "res://config/strike_fx.tres":
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
@@ -98,6 +101,23 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if nm.begins_with("rainbow"):
 		_rainbow_try()   # правят радугу — показать её, даже если сейчас её нет
 	_lab_rainbow()
+
+# гладкий аниме-вид (config/anime.tres) переключили: всем, кто уже стоит в мире, — сразу
+func _anime_show(nm: String) -> void:
+	AnimeBody.forget()
+	if nm in ["mouth", "line", "rim", "soft", "hero"]:
+		_figure_show()
+	if nm in ["mobs", "rim", "soft"]:
+		_mob_mats.clear()
+		_mob3d_forget()
+		for e: Dictionary in enemies:
+			_mob3d_redo(e)
+	if nm in ["friends", "rim", "soft"]:
+		BirdLook._toon = null
+		CreatureLook.forget()
+		for n: Node in get_tree().root.find_children("*", "Node3D", true, false):
+			if n is CreatureLook:
+				(n as CreatureLook).remesh()
 
 # радугу держат в небе (rainbow_show) — без долгого проступания
 func _lab_rainbow() -> void:

@@ -61,7 +61,11 @@ static func colors_from(tex: Texture2D) -> Array:
 static func _part(vg: VoxGrid, cols: Array, mat: Material, name: String, at: Vector3) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
-	mi.mesh = _jelly(vg, cols, mat, _paint, _paint_h) if smooth else vg.mesh(cols, mat, 0.0 if minimal else (0.03 if flat else 0.1), false, false, true)
+	if not minimal and (AnimeMob.record != null or AnimeBody.conf().mobs):
+		var half := float(vg.w) * -0.5 * vg.s
+		mi.mesh = AnimeMob.mesh(vg.g, vg.w, vg.h, vg.s, Vector3(half, -vg.below, half), cols, mat)
+	if mi.mesh == null:
+		mi.mesh = _jelly(vg, cols, mat, _paint, _paint_h) if smooth else vg.mesh(cols, mat, 0.0 if minimal else (0.03 if flat else 0.1), false, false, true)
 	mi.position = at
 	return mi
 

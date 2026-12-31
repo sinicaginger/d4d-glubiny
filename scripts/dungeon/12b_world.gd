@@ -624,6 +624,7 @@ func _wake_said() -> String:
 
 # ───── ЭКРАН СМЕРТИ ─────
 var death_t := 0.0
+var _death_fall_ready := false     # куда падать, уже выбрано (12z3_death.gd)
 var _death_ui: Control = null
 var _death_rect: ColorRect = null
 func _death_open() -> void:
@@ -684,6 +685,7 @@ func _death_open() -> void:
 	(box.get_node("Who") as Label).text = CFG.death_killer % (last_hit_by if last_hit_by != "" else "что-то")
 	(box.get_node("Buttons/Respawn") as Button).text = CFG.death_respawn_text
 	(box.get_node("Buttons/Exit") as Button).text = CFG.death_exit_text
+	_death_fall_ready = false
 	_death_ui.show()
 	_death_tick(0.0)
 
@@ -691,12 +693,12 @@ func _death_close() -> void:
 	if _death_ui != null:
 		_death_ui.hide()
 
-# затемнение с размытием за death_fade секунд; кнопки появляются в конце
+# сначала видно падение (death_wait), потом затемнение с размытием за death_fade секунд; кнопки появляются в конце
 func _death_tick(delta: float) -> void:
 	if scr != "dead" or _death_ui == null:
 		return
 	death_t += delta
-	var k := clampf(death_t / maxf(0.05, CFG.death_fade), 0.0, 1.0)
+	var k := clampf((death_t - (CFG.death_wait if CFG.death_fall else 0.0)) / maxf(0.05, CFG.death_fade), 0.0, 1.0)
 	var e := k * k * (3.0 - 2.0 * k)
 	# стекло: непрозрачно уже при альфе 1/8, а темнота = альфа; размытие растёт с нуля — переход плавный
 	_death_rect.color = Color(0, 0, 0, maxf(CFG.death_dim, 0.13) * e)
