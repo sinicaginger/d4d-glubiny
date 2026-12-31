@@ -30,6 +30,8 @@ func make(w: WorldDef) -> Dictionary:
 	var led_c := w.cliff_height
 	var snow := w.peak_snow
 	var led_m := w.mountain_ledge
+	var plat := _plat_e
+	var ph := w.plateau_height
 	var col := PackedColorArray()
 	var cliff := PackedColorArray()
 	for b: SurfaceBiomeDef in bs:
@@ -48,11 +50,14 @@ func make(w: WorldDef) -> Dictionary:
 			var q := y0 * MAP_W + i
 			var r := rock[q]
 			var c := col[bm[q]]
-			if r > 0.0:
+			if not plat.is_empty() and plat[q] > -PLAT_EDGE:
+				var p := _plat_at((i % MAP_W + 0.5) * CELL, (q / MAP_W + 0.5) * CELL)
+				h[i] += ph * ((p.w if plat[q] > p.y else 0.0) + (1.0 - p.w if plat[q] > p.z else 0.0))
+			if r > 0.0 and r < 7.0:
 				var tier := led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
 				if h[i] > wl + 0.5 + tier:
 					h[i] = lerpf(h[i], floorf(h[i] / tier) * tier, minf(r, 1.0))
-			if snow > 0.0 and r > 3.0 and h[i] > snow:
+			if snow > 0.0 and r > 3.0 and r < 7.0 and h[i] > snow:
 				c = Color(0.93, 0.95, 1.0)
 			if h[i] < wl:
 				px[i * 4 + 3] = 0
@@ -96,7 +101,17 @@ func make(w: WorldDef) -> Dictionary:
 		top = maxf(top, v)
 	var places: Array = []       # [где, название] — подписи над большими местами
 	for s: Array in bsn_sites if _bsn_on() else []:
-		places.append([s[0], bs[s[1]].title])
+		if s.size() < 5:
+			places.append([s[0], bs[s[1]].title])
+	if _bsn_on() and not bsn_sites.is_empty() and bsn_sites[0].size() > 4:   # большие земли: одна подпись на землю, ближе к её середине
+		var mid := {}
+		for s: Array in bsn_sites:
+			var m: Array = mid.get_or_add(s[3], [Vector2.ZERO, 0, ""])
+			m[0] += s[0] as Vector2
+			m[1] += 1
+			m[2] = tr(bs[s[1]].title) + (" " + tr("(плато)") if s[4] == 1 else "")
+		for k: int in mid:
+			places.append([mid[k][0] / float(mid[k][1]), mid[k][2]])
 	var himg := Image.create_from_data(MAP_W, MAP_W, false, Image.FORMAT_RGF, tt.to_byte_array())
 	himg.convert(Image.FORMAT_RGH)
 	return {"w": MAP_W, "h": hh, "img_h": himg, "img_c": Image.create_from_data(MAP_W, MAP_W, false, Image.FORMAT_RGBA8, pp), "biomes": bio,

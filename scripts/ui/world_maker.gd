@@ -44,6 +44,13 @@ const ROWS := [
 	["basin_size", "Размер места, м", "basins"], ["basin_ridge", "Высота возвышенностей, м", "basins"],
 	["basin_wide", "Ширина склона, м (меньше — круче)", "basins"], ["basin_vary", "Вершины и перевалы (0 — ровный вал)", "basins"],
 	["basin_rocks", "Сколько на них скал", "basins,cliffs"], ["basin_levels", "Места на разной высоте, м", "basins"],
+	["Поверх: большие земли и плато"],
+	["big_lands", "Каждый биом — одна большая земля (снято — биомы кусочками, у каждого места свой)", "basins"],
+	["land_inner", "Холмы внутри земли, доля высоты гряд между землями", "basins,big_lands"],
+	["plateaus", "Высокие плато: подняться можно только по верёвке", "basins,big_lands"],
+	["plateau_biomes", "Какие биомы лежат наверху", "basins,big_lands,plateaus"],
+	["plateau_height", "Насколько плато выше земли вокруг, м", "basins,big_lands,plateaus"],
+	["plateau_shelf", "Сколько стены с широкими площадками на полпути (остальное отвесно)", "basins,big_lands,plateaus"],
 	["Поверх: кратер у начала"],
 	["start_crater", "Начало на дне огромного кратера"],
 	["Дороги (на превью не видны)"],
@@ -52,7 +59,7 @@ const ROWS := [
 # в превью не видны — пересчитывать его незачем
 const BLIND := ["mountain_roads", "wild_land", "roads", "road_bank", "detail_height", "detail_freq"]
 # всё, что ложится поверх полян, и как это назвать
-const TOPS := {"hills_on": "холмы", "big_hills_on": "крупные пологие холмы", "cliffs": "скалы", "mountains": "горы", "peaks_on": "высокие вершины", "basins": "возвышенности между биомами", "start_crater": "кратер у начала"}
+const TOPS := {"hills_on": "холмы", "big_hills_on": "крупные пологие холмы", "cliffs": "скалы", "mountains": "горы", "peaks_on": "высокие вершины", "basins": "возвышенности между биомами", "plateaus": "плато", "start_crater": "кратер у начала"}
 
 var v := {}                      # поле → значение
 var _def := {}                   # то же из файлов
@@ -79,6 +86,7 @@ static func defaults() -> Dictionary:
 	for r: Array in ROWS:
 		if r.size() > 1 and not String(r[0]).begins_with("·"):
 			d[r[0]] = wd.get(r[0])
+	d["plateau_biomes"] = Array(wd.plateau_biomes)
 	return d
 
 ## поля world.tres, которые крутят здесь: в пульте их нет
@@ -96,7 +104,7 @@ static func store(d: Dictionary) -> Dictionary:
 	var to := {W: {"size_cells": int(d["size"]), "biomes_far": bool(d["·far"]), "start_field": (wd.start_field if wd.start_field > 0.0 else 1.0) if d["·field"] else 0.0}}
 	for k: String in d:
 		if not k.begins_with("·") and k != "size":
-			to[W][k] = d[k]
+			to[W][k] = PackedStringArray(d[k]) if k == "plateau_biomes" else d[k]
 	for p: String in Game._list_res("res://config/surface_biomes"):
 		var b := load(p) as SurfaceBiomeDef
 		if b != null:
@@ -132,6 +140,7 @@ static func opts_of(d: Dictionary, sd: int) -> Dictionary:
 		if d.has(k):
 			land[k] = d[k]
 	land["biomes_on"] = PackedStringArray(d["·biomes"])
+	land["plateau_biomes"] = PackedStringArray(d["plateau_biomes"])
 	if not d["cliffs"]:
 		land["basin_rocks"] = 0.0   # скалы сняты — их нет и на возвышенностях
 	return {"seed": sd, "size": int(d["size"]), "mountains": bool(d["mountains"]), "cliffs": bool(d["cliffs"]),
@@ -328,6 +337,8 @@ func _row(k: String, t: String) -> Control:
 		return _biomes()
 	if k == "start_biome":
 		return _start(t)
+	if k == "plateau_biomes":
+		return _high(t)
 	if v[k] is bool:
 		var c := CheckBox.new()
 		c.text = t
@@ -429,7 +440,29 @@ func _biomes() -> Control:
 			a.erase(b.id)
 			if on:
 				a.append(b.id)
-			_put("·biomes", a))
+			_put("·biomes", a)
+			_fill.call_deferred())
+		f.add_child(c)
+	return f
+
+# какие биомы лежат на плато: только те, что есть в мире, отметка остальных помнится
+func _high(t: String) -> Control:
+	var f := HFlowContainer.new()
+	f.add_child(_label(t + ":", 14))
+	for p: String in Game._list_res("res://config/surface_biomes"):
+		var b := load(p) as SurfaceBiomeDef
+		if b == null or b.id == "beach" or b == start_biome() or not b.id in (v["·biomes"] as Array):
+			continue
+		var c := CheckBox.new()
+		c.text = b.title
+		c.focus_mode = Control.FOCUS_NONE
+		c.button_pressed = b.id in (v["plateau_biomes"] as Array)
+		c.toggled.connect(func(on: bool) -> void:
+			var a: Array = (v["plateau_biomes"] as Array).duplicate()
+			a.erase(b.id)
+			if on:
+				a.append(b.id)
+			_put("plateau_biomes", a))
 		f.add_child(c)
 	return f
 
