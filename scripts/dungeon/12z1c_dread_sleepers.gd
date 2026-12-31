@@ -85,9 +85,9 @@ func _sl_make() -> void:
 	rng.seed = 77
 	var mid := lerpf(d.sleepers_low, d.sleepers_high, 0.22)
 	var near := ceili(d.sleepers_count * 0.12)
-	for k in 6:
+	for k in 10:
 		var far := k % 2 == 1
-		var n := (d.sleepers_count - near if far else near + 2) / 3
+		var n := (d.sleepers_count - near if far else near + 4) / 5
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true

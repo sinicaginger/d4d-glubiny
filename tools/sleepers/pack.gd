@@ -2,7 +2,7 @@ extends SceneTree
 # *.bin из people.py → models/sleepers/*.res
 func _initialize() -> void:
 	var from := OS.get_cmdline_user_args()[0]
-	for nm: String in ["s00", "s01", "s10", "s11", "s20", "s21"]:
+	for nm: String in ["s00", "s01", "s10", "s11", "s20", "s21", "s30", "s31", "s40", "s41"]:
 		var f := FileAccess.open("%s/%s.bin" % [from, nm], FileAccess.READ)
 		var nv := f.get_32(); var nt := f.get_32()
 		var a := []; a.resize(Mesh.ARRAY_MAX)

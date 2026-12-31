@@ -1,7 +1,7 @@
 shader_type spatial;
 // СПЯЩИЕ В НЕБЕ страшной ночи (scripts/dungeon/12z1c_dread_sleepers.gd). Одна сетка — человек и провод (COLOR.a = 0), копий много.
 // Место каждого считается здесь: узор висит в мире и повторяется через tile метров вокруг камеры, поэтому кадру они ничего не стоят.
-// COLOR: rgb — цвет с тенью в складках, a — 0 провод, 1 тело. Точка 0 сетки — где провод входит в спину.
+// COLOR: rgb — тень в складках, a — 0 провод, 1 тело. Точка 0 сетки — где провод входит в спину.
 render_mode unshaded, blend_mix, depth_draw_always, fog_disabled, shadows_disabled, cull_disabled, skip_vertex_transform;
 uniform vec3 eye_at;                 // камера
 uniform float ground = 0.0;          // от какой высоты считать
@@ -90,7 +90,7 @@ void fragment() {
 	float facing = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
 	vec3 c;
 	float a = thin;
-	float seen = 1.0 - 0.62 * haze;
+	float seen = 1.0 - 0.52 * haze;
 	float heart = 0.5 + 0.5 * sin(TIME * 0.7 + rnd.x * 50.0);
 	if (COLOR.a < 0.5) {
 		c = color * 0.55;
@@ -103,14 +103,11 @@ void fragment() {
 		a *= max(mix(1.0, 0.0, smoothstep(cable * 0.15, cable * 0.95, up)), k * 0.7) * (1.0 - smoothstep(0.0, 0.8, let_go));
 		a *= seen + 0.4 * k;
 	} else {
-		vec3 own = COLOR.rgb;
-		own = mix(vec3(dot(own, vec3(0.3, 0.55, 0.15))), own, 0.5);       // цвета одежды почти съедены ночью
-		own = (0.05 + own * 0.9) * mix(0.7, 1.1, h1(rnd.w));
-		float sky = 0.45 + 0.30 * n.y + 0.35 * n.x;
-		c = color * own * 1.6 * (0.25 + 0.75 * clamp(sky, 0.0, 1.0));
-		float edge = pow(1.0 - facing, 2.2);
-		c += rim * watch * (0.10 * clamp(dot(n, watch_dir), 0.0, 1.0) + 0.42 * edge * smoothstep(-0.4, 0.7, dot(n, watch_dir)));
-		c += pulse * exp(-length(at) * 7.0) * (0.25 + 0.55 * heart) * watch * (1.0 - let_go);      // место, где входит провод
+		// силуэт: ни лица, ни одежды, только форма и тонкий край света — холодный от неба, тёплый со стороны глаза
+		float edge = smoothstep(0.55, 0.97, 1.0 - facing) * mix(0.4, 1.0, COLOR.g);
+		float warmth = watch * smoothstep(-0.2, 0.8, dot(n, watch_dir));
+		c = color * (0.15 + 0.04 * n.y) + mix(color * (0.55 + 0.30 * n.y), rim * 0.40, warmth * 0.7) * edge;
+		c += pulse * 0.7 * exp(-length(at) * 17.0) * (0.25 + 0.55 * heart) * watch * (1.0 - let_go);      // место, где входит провод
 		// отпущенный становится прозрачным: светится только край и огонёк в груди, потом гаснут и они
 		float warm = smoothstep(0.0, 0.35, let_go);
 		float line = pow(1.0 - facing, 1.6);

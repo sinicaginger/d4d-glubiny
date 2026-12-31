@@ -1,7 +1,8 @@
-"""Спящие в небе страшной ночи: человек висит на проводе за спину, руки, ноги и голова свободно свисают, глаза закрыты.
-Тела — AvatarSample_A, B, C (VRoid Project, npm @v-idol/vidol-agent-sample-{a,b,c}, права — models/vroid/ПРОЧТИ.md): поставлены в позу, упрощены, цвет перенесён в вершины.
+"""Спящие в небе страшной ночи: силуэты незнакомых людей, сложены как наши герои. Висят на проводе за спину, руки, ноги, голова и волосы свободно свисают.
+Тела — AvatarSample_A, B, C, от которых пошли и герои (VRoid Project, npm @v-idol/vidol-agent-sample-{a,b,c}, права — models/vroid/ПРОЧТИ.md):
+поставлены в позу и упрощены, от цвета осталась только тень в складках.
 python3 tools/sleepers/people.py ПАПКА_С_sa_sb_sc /tmp/sl   → *.bin, потом godot --headless --script tools/sleepers/pack.gd -- /tmp/sl → models/sleepers
-Точка 0 — место, куда входит провод. Цвет вершины: rgb — цвет с тенью в складках, a — 0 провод, 1 тело."""
+Точка 0 — место, куда входит провод. Цвет вершины: rgb — тень в складках, a — 0 провод, 1 тело."""
 import io, json, struct, sys
 import numpy as np
 from PIL import Image
@@ -28,13 +29,15 @@ class Vrm:
         s.j = json.loads(b[20:20 + n]); s.d = b[28 + n:]; s.v = s.j["extensions"]["VRM"]
         s.bone = {h["bone"]: h["node"] for h in s.v["humanoid"]["humanBones"]}
         s.nodes = s.j["nodes"]; s.par = {c: i for i, q in enumerate(s.nodes) for c in q.get("children", [])}
-        s.pos = {}
+        s.pos, s.rest = {}, {}
         for i in range(len(s.nodes)): s.where(i)
         s.tex = {}
     def where(s, i):
         if i not in s.pos:
-            t = np.array(s.nodes[i].get("translation", [0, 0, 0]), float)
-            s.pos[i] = t + (s.where(s.par[i]) if i in s.par else 0)
+            t = np.array(s.nodes[i].get("translation", [0, 0, 0]), float); x, y, z, w = s.nodes[i].get("rotation", [0, 0, 0, 1])
+            q = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+            if i in s.par: s.where(s.par[i]); t = s.pos[s.par[i]] + s.rest[s.par[i]] @ t; q = s.rest[s.par[i]] @ q
+            s.pos[i], s.rest[i] = t, q
         return s.pos[i]
     def acc(s, i):
         a = s.j["accessors"][i]; bv = s.j["bufferViews"][a["bufferView"]]; t = TY[a["componentType"]]; c = NC[a["type"]]
@@ -67,28 +70,19 @@ class Vrm:
 
 def body(m, rots):
     R, P = m.pose(rots); V, N, C, F, HAIR, SKIN = [], [], [], [], [], []; k = 0
-    shut = {}
-    for g in m.v["blendShapeMaster"]["blendShapeGroups"]:
-        if g.get("presetName") == "blink":
-            for b in g["binds"]: shut.setdefault(b["mesh"], []).append((b["index"], b["weight"] / 100))
     for nd in m.nodes:
         if "mesh" not in nd: continue
         sk = m.j["skins"][nd["skin"]]; J = sk["joints"]
         M = np.stack([R[q] for q in J]); T = np.stack([P[q] - R[q] @ m.pos[q] for q in J])
         for pr in m.j["meshes"][nd["mesh"]]["primitives"]:
             a = pr["attributes"]; name = m.j["materials"][pr["material"]]["name"]
-            if any(w in name for w in ("EyeHighlight", "EyeIris", "EyeWhite", "FaceMouth", "Eyeline_00_FACE_x")): continue
+            if any(w in name for w in ("EyeHighlight", "EyeIris", "EyeWhite", "FaceMouth", "Eyelash", "Eyeline", "FaceBrow", "EyeExtra")): continue
             v = m.acc(a["POSITION"]).astype(float); n = m.acc(a["NORMAL"]).astype(float)
-            for ix, w in shut.get(nd["mesh"], []):
-                v = v + m.acc(pr["targets"][ix]["POSITION"]) * w
             j = m.acc(a["JOINTS_0"]).astype(int); w = m.acc(a["WEIGHTS_0"]).astype(float); w /= w.sum(1, keepdims=True)
             v2 = sum(w[:, q, None] * (np.einsum("nij,nj->ni", M[j[:, q]], v) + T[j[:, q]]) for q in range(4))
             n2 = sum(w[:, q, None] * np.einsum("nij,nj->ni", M[j[:, q]], n) for q in range(4))
             c = m.colour(pr["material"], m.acc(a["TEXCOORD_0"]).astype(float)); f = m.acc(pr["indices"]).reshape(-1, 3).astype(int)
             f = f[c[f, 3].mean(1) > .5]
-            if "Body" in name and "SKIN" in name.upper():     # ноги и живот одеты в тёмное, что бы ни было на модели
-                main = np.array(J)[j[np.arange(len(j)), w.argmax(1)]]; low = [m.bone[b] for b in m.bone if any(q in b for q in ("Leg", "Foot", "Toes", "hips", "spine", "chest", "upperChest"))]
-                c = c.copy(); c[np.isin(main, low), :3] = (.06, .06, .085)
             V.append(v2); N.append(n2); C.append(c[:, :3]); F.append(f + k); SKIN.append(np.full(len(v2), "Body" in name and "SKIN" in name.upper())); HAIR.append(np.full(len(v2), "HAIR" in name.upper())); k += len(v2)
     return R, P, np.concatenate(V), np.concatenate(N), np.concatenate(C), np.concatenate(F), np.concatenate(HAIR), np.concatenate(SKIN)
 
@@ -136,6 +130,8 @@ MEN = {
     "a": dict(lay=56, at=.35, bend=(10, 16), head=(46, 8, 10), arm=((8, 6), (-4, 10)), fore=(14, 22), thigh=((26, 5), (12, 4)), shin=(-22, -34), foot=48),
     "b": dict(lay=44, at=.75, bend=(8, 12), head=(44, -14, -8), arm=((14, 12), (4, 7)), fore=(30, 16), thigh=((10, 4), (24, 7)), shin=(-18, -42), foot=52),
     "c": dict(lay=66, at=.10, bend=(12, 20), head=(34, 12, 6), arm=((-2, 9), (10, 6)), fore=(18, 10), thigh=((30, 7), (18, 5)), shin=(-40, -24), foot=44),
+    "a2": dict(lay=60, at=.40, bend=(12, 14), head=(40, -10, 8), arm=((2, 14), (16, 8)), fore=(12, 26), thigh=((16, 8), (34, 4)), shin=(-30, -48), foot=50),
+    "c2": dict(lay=50, at=.55, bend=(10, 18), head=(46, 6, -10), arm=((10, 8), (0, 12)), fore=(24, 12), thigh=((20, 4), (6, 7)), shin=(-46, -20), foot=46),
 }
 
 def person(path, q):
@@ -159,8 +155,8 @@ def person(path, q):
             put(s + "UpperLeg", rot("z", sg * to) @ X(-tf)); put(s + "LowerLeg", rot("z", sg * to * .3) @ X(-tf - q["shin"][i])); put(s + "Foot", X(-tf - q["shin"][i] + q["foot"])); put(s + "Toes", X(-tf - q["shin"][i] + q["foot"] + 12))
         for i, nd in enumerate(m.nodes):        # волосы и подол тянет вниз
             nm = nd.get("name", "")
-            if "Hair" in nm and i not in r: r[i] = lambda p: between(p, turn, .34)
-            elif "Skirt" in nm and i not in r: r[i] = lambda p: between(p, turn, .30)
+            k = next((k for w, k in (("Hair", .34), ("Braid", .5), ("Scarf", .5), ("Skirt", .30), ("Tail", .25)) if w in nm), 0)
+            if k and i not in r: r[i] = lambda p, k=k: between(p, turn, k)
         return r
     def hold(P, R, v, n):      # точка на спине между chest и шеей
         a, b = P[B["spine"]], P[B["neck"]]; c = a + (b - a) * (.38 + .22 * q["at"]); back = R[B["chest"]] @ turn.T @ np.array([0, 0, -1.0]); d = v - c
@@ -173,10 +169,10 @@ def person(path, q):
 if __name__ == "__main__":
     src, out = sys.argv[1:3]
     for i, (nm, q) in enumerate(MEN.items()):
-        v, n, c, f, sk = person(f"{src}/s{nm}/package/model.vrm", q)
+        v, n, c, f, sk = person(f"{src}/s{nm[0]}/package/model.vrm", q)
         sky, seen = light(v, n, f); f = f[seen[f].max(1) >= np.where(sk[f[:, 0]], 14, 2)]     # тело под одеждой убрать
-        col = c * (0.35 + 0.65 * np.clip(sky * 1.5, 0, 1))[:, None]
-        for far, goal, cab in ((0, 5200, (6, 24)), (1, 700, (3, 6))):
+        col = np.repeat(np.clip(sky * 1.5, 0, 1)[:, None], 3, 1)
+        for far, goal, cab in ((0, 3400, (6, 24)), (1, 520, (3, 6))):
             o, k, nn, t = thin_out(v, col, f, n, goal); cv, cn, ct = cable(*cab)
             t = np.concatenate([t, ct + len(o)]); O = np.concatenate([o, cv]); nn = np.concatenate([nn, cn])
             k = np.concatenate([np.c_[k, np.ones(len(k))], np.tile([.5, .5, .5, 0], (len(cv), 1))])
