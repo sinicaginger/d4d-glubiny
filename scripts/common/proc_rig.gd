@@ -135,6 +135,7 @@ func _ready() -> void:
 	_ready_ok = true
 	layers = AnimLayers.new(self)
 	strike = HeroStrike.new(self)
+	motion = HeroMotion.new(self)
 	fall = HeroFall.new(self)
 
 ## ожил: ступни встанут заново
@@ -180,6 +181,8 @@ func drive(delta: float, vel: Vector3, on_ground: bool, swing := 0.0, climb := f
 	_vel = vel
 	_ground = on_ground
 	if strike != null:
+		if swing > _swing + 0.01:
+			motion.swing_begin()
 		strike.drive(delta, swing, _swing)
 	_swing = swing
 	_drive_frame = Engine.get_process_frames()
@@ -254,10 +257,13 @@ func _tick(delta: float) -> void:
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
 var layers: AnimLayers = null
 var strike: HeroStrike = null   # удар всем телом (hero_strike.gd)
+var motion: HeroMotion = null   # записанные движения вместо походки (hero_motion.gd, config/hero_motion.tres)
 var fall: HeroFall = null       # гибель: колени подломились, дальше тело падает по физике (hero_fall.gd)
 var _ldt := 0.0   # время с прошлой позы (при anim_fps поза обновляется реже)
 func _layers() -> void:
-	if layers.active(Engine.get_process_frames() - _drive_frame > 2):
+	if motion.apply(_ldt):
+		layers.clip_steps = true      # шаги считает запись
+	elif layers.active(Engine.get_process_frames() - _drive_frame > 2):
 		layers.apply(_ldt)
 	else:
 		layers.clip_steps = false
@@ -272,7 +278,7 @@ func _layers() -> void:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
 		_aim_pose(aim * aim * (3.0 - 2.0 * aim))
-	if (_swing > 0.0 or strike.charge > 0.0) and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
+	if (_swing > 0.0 or strike.charge > 0.0) and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3) and not motion.own_swing:
 		strike.apply()
 
 # едет стоя на доске: ступни по краям доски, руки в стороны. Длина — от середины до ступни, м, направление — нос доски (в осях модели)

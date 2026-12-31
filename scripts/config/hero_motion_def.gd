@@ -1,0 +1,53 @@
+@tool
+class_name HeroMotionDef
+extends Resource
+## ЗАПИСАННЫЕ ДВИЖЕНИЯ ГЕРОЯ. Файл — config/hero_motion.tres. Снята галочка on — процедурная анимация, как раньше.
+## Работает у героя из файла (P → «Мир» → «Герой» → «Герой из файла VRoid»). Урон, темп и дальность ударов не меняет.
+## Свои клипы из config/hero_anim.tres (my_walk, my_idle и другие) главнее: включены они — играют они.
+
+const PATH := "res://config/hero_motion.tres"
+const LIB := "res://animations/hero_motion.res"
+
+@export var on := true                                      ## записанные движения вместо процедурных
+@export var any_figure := false                             ## и у обычной фигуры героя, не только у героя из файла
+@export_range(0.0, 2.0, 0.05) var lean := 1.0               ## наклон при разгоне, торможении и повороте
+@export_range(0.0, 2.0, 0.05) var land := 1.0               ## насколько пружинит коленями, приземляясь
+@export_range(0.0, 1.0, 0.05) var lock := 1.0               ## ступни стоят на месте, не скользят
+@export_range(0.1, 0.5, 0.01) var step_time := 0.24         ## остановился — сколько длится шаг, которым подставляет ногу, с
+@export_group("Удары мечом")
+## удар: клип, с какой секунды замах, когда попадает, где кончается, как быстро доигрывает после попадания, сторона (1 справа налево, −1 обратно)
+@export var cuts := {
+	"a": ["cut_a", 0.12, 0.235, 1.35, 1.0, 1.0],
+	"b": ["cut_b", 0.14, 0.255, 1.4, 1.0, -1.0],
+	"c": ["cut_c", 0.47, 0.64, 1.9, 1.0, 1.0],
+	"down": ["cut_down", 0.24, 0.39, 1.4, 1.0, 1.0]}
+@export_range(0.0, 1.0, 0.05) var look := 0.6                ## в ударе голова смотрит вперёд, на врага (0 — как в записи)
+@export_range(0.0, 6.0, 0.1) var hold := 1.5                ## сколько держит оружие в руке после удара, прежде чем убрать за спину, с
+@export_group("Прыжок")
+@export var jump_from := 0.1       ## с какой секунды клипа толчок
+@export var jump_top := 0.8        ## и где верх прыжка
+@export var land_from := 0.03       ## с какой секунды приземление
+@export_group("Ступни")
+@export var contact := 0.6         ## ниже скольких высот щиколотки ступня считается стоящей
+
+## какой удар играть: form — вид взмаха (hero_strike.gd: −1 обычный, 0 наискось, 1 укол, 2 сверху, 3 вбок, 4 с оборотом), side — чья очередь
+func cut(form: int, side: float) -> Dictionary:
+	if form == 1:
+		return {}
+	var c: Array = cuts.get("down" if form == 2 else "c" if form in [3, 4] else ("a" if side > 0.0 else "b"), [])
+	if c.size() < 6:
+		return {}
+	return {"clip": c[0], "from": c[1], "hit": c[2], "end": c[3], "rate": c[4], "side": c[5]}
+
+static var _cur: HeroMotionDef = null
+static var _lib: MotionLib = null
+
+static func current() -> HeroMotionDef:
+	if _cur == null:
+		_cur = load(PATH) as HeroMotionDef if ResourceLoader.exists(PATH) else HeroMotionDef.new()
+	return _cur
+
+static func library() -> MotionLib:
+	if _lib == null and ResourceLoader.exists(LIB):
+		_lib = load(LIB) as MotionLib
+	return _lib

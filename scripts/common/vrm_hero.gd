@@ -207,6 +207,7 @@ var _help: Array = []               # кости вещей: [кость, за �
 var _fist := {}                     # кость пальца → поворот: кулак и свободная рука
 var _open := {}
 var _held := false
+var _more := {}                     # кости, которых у героя нет или они грубее: кость модели → [номер в HeroMotion, поворот покоя]
 var _hold := {}                     # рука → [вещь, её место от ладони]
 var _hands := {}                    # рука → кость кисти модели
 var _wide := ARM_WIDE              # насколько отведены опущенные руки
@@ -269,6 +270,12 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 		elif b.contains("Leg"):
 			d = Basis(Vector3.BACK, LEG_OUT if (spot[MAP[b]] as Vector3).x > 0.0 else -LEG_OUT)
 		_pairs.append([i, j, d * turn * _my.get_bone_global_rest(i).basis.orthonormalized()])
+	for b: String in HeroMotion.EXTRA:
+		var i: int = at.call(b)
+		if i >= 0:
+			_more[i] = [HeroMotion.EXTRA[b], turn * _my.get_bone_global_rest(i).basis.orthonormalized()]
+			if b != "chest":
+				_pairs.append([i, -1, Basis.IDENTITY])
 	_pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	_help = AnimeGear.dress(_my, bones, turn, worn, "%s|%d" % [file, src["stamp"]])     # броня и одежда поверх (05c_worn.gd)
 	_wide = ARM_WIDE + AnimeGear.wide(worn)
@@ -383,11 +390,24 @@ func _follow() -> void:
 	var inv := _my.transform.basis.orthonormalized().inverse()
 	var hp := _sk.find_bone("hips")
 	var out := _arms()
+	var rec: HeroMotion = _sk.get_meta("motion") if _sk.has_meta("motion") else null
+	if rec != null and not rec.on:
+		rec = null
 	for p: Array in _pairs:
 		var i: int = p[0]
-		var g := inv * (out.get(p[1], Basis.IDENTITY) as Basis) * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
 		var up := _my.get_bone_parent(i)
-		if i == _head and _neck >= 0:      # шея — на полпути от груди к голове
+		if p[1] < 0 and rec == null:      # плечи, шею и носки ведёт только запись
+			if i != _neck:
+				_my.set_bone_pose_rotation(i, _my.get_bone_rest(i).basis.get_rotation_quaternion())
+			continue
+		var g := Basis.IDENTITY
+		if p[1] >= 0:
+			g = inv * (out.get(p[1], Basis.IDENTITY) as Basis) * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
+		if rec != null and _more.has(i):
+			var m: Array = _more[i]
+			var q := inv * rec.glob[m[0]] * (m[1] as Basis)
+			g = (_my.get_bone_global_pose(up).basis.orthonormalized() * _my.get_bone_rest(i).basis.orthonormalized() if p[1] < 0 else g).slerp(q, rec.k)
+		if i == _head and _neck >= 0 and rec == null:      # шея — на полпути от груди к голове
 			var nb := _my.get_bone_global_pose(_my.get_bone_parent(_neck)).basis.orthonormalized() * _my.get_bone_rest(_neck).basis.orthonormalized()
 			var hb := g * _my.get_bone_rest(_head).basis.orthonormalized().inverse()
 			var mid := nb.slerp(hb, 0.5)
