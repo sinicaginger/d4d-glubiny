@@ -54,7 +54,7 @@ func tick(delta: float) -> void:
 	var on := not open and ad.cave_echo > 0.0
 	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("SFX"), _slot("SFX", _echo), on)
 	_echo.wet = ad.cave_echo * 0.6
-	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, 900.0 if inside else 20500.0, 0.5)
+	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, 900.0 if inside and g._rain_roof(pp) else 20500.0, 0.5)
 	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Ambient"), _slot("Ambient", _muffle), _muffle.cutoff_hz < 19000.0)
 
 func _slot(bus: String, e: AudioEffect) -> int:
@@ -201,7 +201,8 @@ func _weather(ad: AudioDef, pp: Vector3, inside: bool) -> void:
 	wind += smoothstep(22.0, 70.0, pp.y) * 0.5
 	wind += smoothstep(9.0, 30.0, _speed) * 0.6
 	var k := ad.weather_volume * (0.35 if inside else 1.0)
-	Audio.hold("rain", sqrt(rain) * k if rain > 0.02 else 0.0)
+	var rk := ad.weather_volume * (0.35 if inside and g._rain_roof(pp) else 1.0)
+	Audio.hold("rain", sqrt(rain) * rk if rain > 0.02 else 0.0)
 	Audio.hold("wind", clampf(wind, 0.0, 1.0) * k)
 
 # ───── ШАГ ─────
