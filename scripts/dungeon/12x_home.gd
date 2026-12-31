@@ -258,6 +258,7 @@ func _dom_raise(h: Dictionary) -> Dictionary:
 	world_root.add_child(root)
 	b["root"] = root
 	_dom_shell(root, b, false)
+	_dom_rain(b)
 	for i in (h["items"] as Array).size():
 		_dom_item_show(b, h["items"][i])
 	for r: Rect2 in rects:
@@ -1897,6 +1898,29 @@ func _dom_inside() -> Dictionary:
 		return {}
 	var y := player.global_position.y - _dom_o(b).y
 	return b if y > 0.3 and y < _domd().wall_height else {}
+
+# ── дождь ──
+
+# где над плитами крыша: у готового дома — над всеми комнатами
+func _dom_roofed(h: Dictionary) -> Array[Vector2i]:
+	return _dom_cells(h["roof"]) if h.has("roof") else _dom_rooms(h)
+
+func _rain_off(p: Vector3) -> bool:
+	return super(p) and _dom_at(p).is_empty()
+
+func _rain_roof(p: Vector3) -> bool:
+	var b := _dom_at(p)
+	return super(p) if b.is_empty() else _dom_roofed(b["h"]).has(_dom_room_at(b, p))
+
+# под каждой крышей — невидимая коробка, капли в ней исчезают. Нет крыши — льёт на пол, стены ни при чём
+func _dom_rain(b: Dictionary) -> void:
+	var h: Dictionary = b["h"]
+	var top := _domd().wall_height + 0.3
+	for r: Rect2 in _dom_rects(Vector3.ZERO, _dom_roofed(h), b["R"]):
+		var c := GPUParticlesCollisionBox3D.new()
+		c.size = Vector3(r.size.x + 0.8, top + 0.5, r.size.y + 0.8)
+		c.position = Vector3(r.get_center().x, (top - 0.5) * 0.5, r.get_center().y)
+		(b["root"] as Node3D).add_child(c)
 
 func _house_through() -> Array[RID]:
 	var b := _dom_inside() if _domd().open_inside else {}

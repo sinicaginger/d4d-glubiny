@@ -3626,9 +3626,17 @@ func _weather_tick(delta: float) -> void:
 		_wx_flash.color.a = _wx_flash_a
 		_wx_flash.visible = _wx_flash_a > 0.01
 
+# здесь дождя не видно совсем. Свой дом не в счёт: над ним дождь идёт, а под крышу не попадает → 12x_home.gd
+func _rain_off(p: Vector3) -> bool:
+	return _indoors(p)
+
+# над головой крыша: дождь слышно глуше
+func _rain_roof(p: Vector3) -> bool:
+	return _indoors(p)
+
 func _wx_rain_tick(wd: WorldDef) -> void:
 	var rain := _wx_f("rain", 0.0)
-	var inside := _indoors(player.global_position)
+	var inside := _rain_off(player.global_position)
 	if rain < 0.02:
 		if _wx_rain != null:
 			_wx_rain.emitting = false
@@ -3642,6 +3650,7 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 		pm.gravity = Vector3.ZERO
 		pm.spread = 0.0
 		pm.particle_flag_align_y = true
+		pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT   # крыши: _dom_rain (12x_home.gd)
 		_wx_rain.process_material = pm
 		var bx := BoxMesh.new()
 		bx.size = wd.rain_drop
