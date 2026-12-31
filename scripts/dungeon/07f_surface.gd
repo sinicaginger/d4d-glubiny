@@ -5317,7 +5317,7 @@ func _hm_at(hm: PackedFloat32Array, x: float, z: float) -> float:
 	var tx := fx - floorf(fx)
 	return lerpf(lerpf(hm[i], hm[i + 1], tx), lerpf(hm[i + surf_hn], hm[i + surf_hn + 1], tx), fz - floorf(fz))
 
-# Кто живёт в лагерях и руинах: свой список биома, а если он пуст — те же, что на его полях
+# Кто живёт в руинах: свой список биома, а если он пуст — те же, что на его полях
 func _camp_mobs(b: SurfaceBiomeDef) -> Array[String]:
 	return b.camp_kinds if not b.camp_kinds.is_empty() else _mobs_of(b)
 
@@ -5410,7 +5410,7 @@ func _mount_tick(delta: float) -> void:
 	mount_node.rotation.y = _ride_yaw()
 	mount_cell = _cell_of(pp)
 
-# ───── НАХОДКИ: сундуки на холмах и лагеря врагов ─────
+# ───── НАХОДКИ: сундуки на холмах ─────
 # Награда за то, чтобы свернуть с дороги. Чем дальше от деревни, тем лучше сундук.
 
 func _poi_key(c: Vector2i) -> String:
@@ -5544,120 +5544,28 @@ func _surf_pois() -> void:
 			_poi_chest(c, 2)
 		if pk > 0:
 			print("Сундуки на вершинах: ", pk)
-	# лагеря: ровное место 3×3 вдали от деревни, в биоме с врагами
-	var bs := _surf_biomes()
-	var camps := 0
-	var tries := 0
+	# лагеря, которые стерегут сундуки, — 12z9f_mob_camps.gd: встают последними
 	var keep_fl := floor_level
-	var away := _home_far(wd.places_home)
-	while wd.on_camps and camps < _ak(wd.camps) and tries < int(4000.0 * _big_k() * _big_k()):
-		Loading.tick()
-		tries += 1
-		var c := Vector2i(gen_rng.randi_range(4, MAP_W - 5), gen_rng.randi_range(4, MAP_H - 5))
-		if Vector2(c).distance_to(Vector2(village_cell)) < vr + 10.0 or not _home_ok(c, away):
-			continue
-		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
-		if _camp_mobs(b).is_empty():
-			continue
-		var ok := true
-		for dy in range(-1, 2):
-			for dx in range(-1, 2):
-				var n := c + Vector2i(dx, dy)
-				if not free.call(n) or absf(_fh(n) - _fh(c)) > 0.6:
-					ok = false
-		for p: Vector2i in placed:
-			if Vector2(c).distance_to(Vector2(p)) < 12.0:
-				ok = false
-		if not ok:
-			continue
-		placed.append(c)
-		camps += 1
-		_surf_camp(c, b)
 	_surf_start_pois(placed)
 	floor_level = keep_fl
 
-# первая земля: маленький лагерь и пара простых сундуков, чтобы до похода дальше было что найти
+# первая земля: пара простых сундуков, чтобы до похода дальше было что найти
 func _surf_start_pois(placed: Array[Vector2i]) -> void:
 	var wd := _wdef()
 	var zs := _lands()
 	if zs.is_empty() or not wd.on_start_pois:
 		return
-	var z0: ZoneDef = zs[0]
 	var t1: float = (zs[1] as ZoneDef).from if zs.size() > 1 else 0.3
 	var away: Array = placed.duplicate()
 	away.append(village_cell)
 	for vz: Dictionary in surf_villages:
 		away.append(vz["cell"])
-	var bs := _surf_biomes()
-	for k in wd.start_camps:
-		var c := _land_spot(t1 * 0.6, 0.6, 1, away, 10.0)
-		if c.x < 0 or _land_index(c) != 0 or not _home_ok(c, _home_far(wd.places_home)):
-			continue
-		away.append(c)
-		var b: SurfaceBiomeDef = bs[mini(surf_bmap[_idx(c.x, c.y)], bs.size() - 1)]
-		var mobs: Array = _camp_mobs(b)
-		if mobs.is_empty():
-			continue
-		_surf_camp(c, b, mobs, z0.level)
 	for k in wd.start_chests:
 		var c := _land_spot(t1 * 0.75, 0.8, 0, away, 8.0)
 		if c.x < 0 or _land_index(c) != 0:
 			continue
 		away.append(c)
 		_poi_chest(c, 0)
-
-func _surf_camp(c: Vector2i, b: SurfaceBiomeDef, mobs: Array = [], lvl := -1) -> void:
-	var wd := _wdef()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(c)
-	var p := _cc(c)
-	p.y = _surf_h(p)
-	_vox_begin()
-	# костёр: брёвна крестом, огонь — ниже (_fire_add)
-	var log_c := Color(0.35, 0.22, 0.12)
-	_rl_part(["fire", p])
-	_rl_as("-")
-	_vox_box(p + Vector3(-0.6, 0, -0.12), p + Vector3(0.6, 0.2, 0.12), log_c)
-	_vox_box(p + Vector3(-0.12, 0.05, -0.6), p + Vector3(0.12, 0.25, 0.6), log_c.darkened(0.1))
-	# две палатки по сторонам: треугольник уступами
-	var tent := Color(0.55, 0.45, 0.3) if rng.randf() < 0.5 else Color(0.5, 0.25, 0.22)
-	for s: float in [-1.0, 1.0]:
-		var tp := p + Vector3(s * 2.6, 0, rng.randf_range(-0.6, 0.6))
-		tp.y = _surf_h(tp) - 0.1
-		_rl_part(["tent", tp, tent])
-		var hw := 1.1
-		var yy := tp.y
-		while hw > 0.1:
-			_vox_box(Vector3(tp.x - hw, yy, tp.z - 1.2), Vector3(tp.x + hw, yy + 0.3, tp.z + 1.2), tent.darkened(0.08 * float(int(hw * 4.0) % 2)))
-			hw -= 0.3
-			yy += 0.3
-		_static_box(tp + Vector3(0, 0.6, 0), Vector3(2.0, 1.2, 2.4))
-	_vox_flush()
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.6, 0.25)
-	l.light_energy = 1.6
-	l.omni_range = 7.0
-	l.position = p + Vector3(0, 0.9, 0)
-	world_root.add_child(l)
-	_fire_add(p, l)
-	for dy in range(-1, 2):
-		for dx in range(-1, 2):
-			surf_props[c + Vector2i(dx, dy)] = "camp"
-	# сундук за костром и стая чуть сильнее обычной
-	var cc := c + Vector2i(0, -2)
-	if _walk(cc) and pool_map[_idx(cc.x, cc.y)] == 0:
-		surf_props.erase(cc)
-		_poi_chest(cc, mini(2, _poi_quality(c) + 1))
-	floor_level = _land_level(c) + 1 if lvl < 0 else lvl
-	var pool: Array = mobs if not mobs.is_empty() else _camp_mobs(b)
-	for k in wd.camp_mobs:
-		var kind: String = pool[rng.randi() % pool.size()]
-		if not Game.enemy_defs.has(kind):
-			continue
-		var a := float(k) / float(wd.camp_mobs) * TAU
-		var mp := p + Vector3(cos(a) * 2.0, 0, sin(a) * 2.0 + 1.5)
-		mp.y = _surf_h(mp)
-		_spawn_enemy(mp, kind)
 
 # ───── МЕШ ПОВЕРХНОСТИ ─────
 # Свой быстрый построитель вместо столбиков 07d: верх клетки — четыре плитки по 1 м, бока — там, где сосед ниже.

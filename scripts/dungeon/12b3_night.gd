@@ -52,7 +52,46 @@ func _tent_pos() -> Vector3:
 
 # лечь можно ночью, а днём — если разрешено или время остановлено: ждать ночи тогда бесполезно
 func _sleep_ok() -> bool:
-	return _is_night() or _camp().tent_day or _time_held()
+	return _is_night() or _camp().tent_day or _time_held() or _rain_nap()
+
+# днём в дождь ложатся, только чтобы его переждать
+func _rain_nap() -> bool:
+	return _camp().sleep_rain and not _is_night() and not _camp().tent_day and not _time_held() and _rain_now()
+
+func _rain_now() -> bool:
+	return _wx_active() and _wx_cur != null and _wx_cur.rain > 0.0
+
+func _sleep_word() -> String:
+	return "Переждать дождь" if _rain_nap() else "Спать до утра"
+
+# сколько секунд обычной игры в этой доле суток (day_time от a вперёд на left)
+func _day_secs(a: float, left: float) -> float:
+	var dc := _cycle()
+	var light := clampf(dc.dusk - dc.dawn, 0.05, 0.95)
+	var out := 0.0
+	for i in 200:
+		var t := fmod(a + left * (float(i) + 0.5) / 200.0, 1.0)
+		out += left / 200.0 * (dc.night_minutes * 60.0 / (1.0 - light) if t < dc.dawn or t > dc.dusk else dc.day_minutes * 60.0 / light)
+	return out
+
+# пока спали, погода шла своим чередом. dry — проснуться уже без дождя
+func _sleep_weather(secs: float, dry: bool) -> void:
+	if not _wx_active() or _wx_cur == null:
+		return
+	if not dry and secs < _wx_t:
+		_wx_t -= secs
+		return
+	var defs := _wx_defs().filter(func(w: WeatherDef) -> bool: return w != _wx_cur and w.weight > 0.0 and (not dry or w.rain <= 0.0))
+	if defs.is_empty():
+		return
+	var r: float = randf() * defs.reduce(func(s: float, w: WeatherDef) -> float: return s + w.weight, 0.0)
+	var next: WeatherDef = defs[-1]
+	for w: WeatherDef in defs:
+		r -= w.weight
+		if r <= 0.0:
+			next = w
+			break
+	_wx_set(next, true)
 
 func _time_held() -> bool:
 	return _cycle().hold_time or time_frozen
@@ -65,13 +104,13 @@ func _tent_text() -> String:
 	if _time_held():
 		return "[E] Отдохнуть  ·  [%s] Свернуть" % CFG.key_tent
 	if _sleep_ok():
-		return "[E] Спать до утра" + ("" if _fire_by(_tent_pos(), cd.ambush_fire) or cd.ambush <= 0.0 else "  ·  огня рядом нет")
+		return "[E] " + _sleep_word() + ("" if _rain_nap() or _fire_by(_tent_pos(), cd.ambush_fire) or cd.ambush <= 0.0 else "  ·  огня рядом нет")
 	return "Спать ещё рано  ·  [%s] Свернуть" % CFG.key_tent
 
 func _tent_use() -> void:
 	var cd := _camp()
 	if not _sleep_ok():
-		_say("Ещё светло. Палатка дождётся ночи", 2.0)
+		_say("Ещё светло. Палатка дождётся ночи%s" % (" или дождя" if cd.sleep_rain and _wx_active() else ""), 2.0)
 		return
 	for e: Dictionary in enemies:
 		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0 and (e["node"] as Node3D).global_position.distance_to(player.global_position) < cd.tent_enemy_dist:
@@ -92,6 +131,7 @@ func _tent_use() -> void:
 	tw.tween_interval(0.7)
 	tw.tween_callback(_sleep_end)
 
+var _napped := false   # днём пережидали дождь, а не спали до утра
 var _woke := {}   # чем кончился сон: {} — утро, иначе ночной монстр, который разбудил
 
 func _sleep_pass() -> void:
@@ -99,7 +139,10 @@ func _sleep_pass() -> void:
 	var dc := _cycle()
 	_woke = {}
 	var held := _time_held()   # время стоит: силы вернутся, а час останется прежним
+	_napped = _rain_nap()
 	var left := 0.0 if held else fposmod(dc.day_start - day_time, 1.0)
+	if _napped:   # ровно столько, сколько ему ещё идти
+		left = minf(_wx_t / maxf(1.0, _day_secs(day_time, 0.01) / 0.01), maxf(0.0, dc.dusk - day_time))
 	var full := 1.0
 	if not held and _is_night() and not _ambushed and not _fire_by(_tent_pos(), cd.ambush_fire) and randf() < cd.ambush:
 		var to_dawn := fposmod(dc.dawn - day_time, 1.0)
@@ -112,6 +155,7 @@ func _sleep_pass() -> void:
 				var k := randf_range(0.25, 0.6)
 				full = to_dawn * k / maxf(0.01, left)
 				left = to_dawn * k
+	_sleep_weather(_day_secs(day_time, left), _napped)
 	day_time = fmod(day_time + left, 1.0)
 	_dn_t = 0.0
 	brew_t = 0.0 if _woke.is_empty() else brew_t
@@ -131,7 +175,7 @@ func _sleep_end() -> void:
 		return
 	_set_scr("play")
 	if _woke.is_empty():
-		_title("Отдых" if _time_held() else "Утро", 2.5)
+		_title("Дождь прошёл" if _napped else ("Отдых" if _time_held() else "Утро"), 2.5)
 	else:
 		_title(_camp().ambush_text, 3.0)
 		shake = maxf(shake, 0.2)

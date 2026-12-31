@@ -50,7 +50,6 @@ func _part(p: Array) -> void:
 		"well": _well(p[1])
 		"fire": _fire(p[1])
 		"torch": _flame(p[1], p[2])
-		"tent": _tent(p[1], p[2])
 		"stone": _menhir(p[1], p[2], p[3], p[4], p[5])
 		"island": _island(p[1], p[2], p[3], p[4], p[5])
 		"tree": _tree(p[1], p[2], p[3])
@@ -449,27 +448,6 @@ func _flame(p: Vector3, s: float) -> void:
 		var o := p + Vector3(cos(a), 0, sin(a)) * (0.0 if k == 0 else 0.13 * s)
 		var ax := (Vector3.UP + Vector3(cos(a), 0, sin(a)) * (0.0 if k == 0 else 0.25)).normalized()
 		_lathe("glow", o, [Vector2(0, 0), Vector2(0.13 * s, h * 0.22), Vector2(0.09 * s, h * 0.55), Vector2(0, h)], 7, [Color(1.0, 0.8, 0.3), Color(1.0, 0.62, 0.16), Color(1.0, 0.42, 0.08), Color(0.95, 0.25, 0.05)], ax)
-
-func _tent(p: Vector3, col: Color) -> void:
-	var h := 1.55
-	var w := 1.25
-	var l := 1.25
-	for s: float in [-1.0, 1.0]:
-		var a := p + Vector3(s * w, 0, -l)
-		var b := p + Vector3(s * w, 0, l)
-		var m0 := p + Vector3(s * w * 0.42, h * 0.48, -l * 0.98)
-		var m1 := p + Vector3(s * w * 0.42, h * 0.48, l * 0.98)
-		var n := Vector3(s * h, w, 0).normalized()
-		# полотно провисает
-		_poly("cloth", [a, b, m1, m0], [(n + Vector3(s * 0.0, 0.25, 0)).normalized(), (n + Vector3(0, 0.25, 0)).normalized(), n, n], Vector3.BACK, Vector3.DOWN, col)
-		_poly("cloth", [m0, m1, p + Vector3(0, h, l), p + Vector3(0, h, -l)], [n, n, (n + Vector3(s * 0.25, 0, 0)).normalized(), (n + Vector3(s * 0.25, 0, 0)).normalized()], Vector3.BACK, Vector3.DOWN, col)
-		var e := p + Vector3(0, 0, s * l * 0.97)
-		var dk := col.darkened(0.3)
-		for q: float in [-1.0, 1.0]:   # полог
-			_poly("cloth", [e + Vector3(q * w * 0.95, 0, 0), e + Vector3(q * 0.12, 0, 0.0), e + Vector3(0, h * 0.97, 0), e + Vector3(q * w * 0.42, h * 0.46, 0)], [Vector3(0, 0, s)], Vector3.RIGHT, Vector3.DOWN, dk)
-		_poly("plain", [e + Vector3(-0.12, 0, 0), e + Vector3(0.12, 0, 0), e + Vector3(0, h * 0.97, 0)], [Vector3(0, 0, s)], Vector3.RIGHT, Vector3.DOWN, Color(0.05, 0.04, 0.03))
-		_log(p + Vector3(0, -0.1, s * (l + 0.03)), p + Vector3(0, h + 0.16, s * (l + 0.03)), 0.04, Color(0.4, 0.28, 0.17))
-	_log(p + Vector3(0, h, -l - 0.1), p + Vector3(0, h, l + 0.1), 0.035, Color(0.4, 0.28, 0.17))
 
 # ───── КАМЕНЬ ─────
 
