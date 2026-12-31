@@ -109,6 +109,8 @@ func _nx_find(d: GuideDef) -> void:
 	if lack != "":
 		_nx_for = lack
 		spots = _nx_spots(lack)
+		if spots.is_empty() and _gd_goal.land != "" and _surf_biome_at(_cell_of(player.global_position)).id != _gd_goal.land:   # ничего такого поблизости: оно в той земле
+			spots.append(_cc(_gd_land(_gd_goal.land)))
 	elif _gd_goal.kind == 1:
 		_nx_for = _gd_goal.icon
 		for c: Dictionary in cr_wild:
@@ -117,6 +119,9 @@ func _nx_find(d: GuideDef) -> void:
 	elif _gd_goal.kind == 3 and not _gd_lair().is_empty():
 		_nx_for = _gd_goal.icon
 		spots.append(_cc(_gd_lair()["lair"]["cell"]))
+	elif _gd_goal.kind == 5:
+		_nx_for = _gd_goal.icon
+		spots.append(_cc(_gd_land(_gd_goal.land)))
 	var pp := player.global_position
 	var bd := INF
 	for p: Vector3 in spots:
