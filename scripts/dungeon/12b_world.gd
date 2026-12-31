@@ -2994,7 +2994,8 @@ func _close_create(d: Dictionary, nm: String) -> void:
 		Game.hero_put(hid, {"name": hero_name, "cls": cid, "look": d.duplicate(), "level": 1})
 		Game.pending_cls = ci
 		if Game.hero_only:
-			# создавали из меню — герой готов, назад в меню (в мир его добавят из «Миры»)
+			# создавали из меню — герой готов, дальше окно «Миры»: новый мир или готовый
+			Game.fresh_hero = hid
 			Game.create_to_menu(self)
 			return
 		if Game.create_backdrop or ci != cls:

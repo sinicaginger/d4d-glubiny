@@ -54,7 +54,14 @@ horizontal_alignment = 1
 
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/VBox" unique_id=2093432603]
 layout_mode = 2
+theme_override_constants/separation = 16
 alignment = 1
+
+[node name="New" type="Button" parent="Center/Panel/VBox/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "Новый мир"
 
 [node name="Back" type="Button" parent="Center/Panel/VBox/Buttons" unique_id=1408483645]
 unique_name_in_owner = true
