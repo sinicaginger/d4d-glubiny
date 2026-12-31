@@ -1,0 +1,139 @@
+@tool
+class_name AnimeBeast
+extends RefCounted
+## РАСПИСАННЫЕ МОБЫ И ДРУЗЬЯ (config/anime.tres: mobs, friends). Фигура вылеплена и раскрашена заранее: tools/beasts, готовое —
+## models/anime/beasts/<имя>.glb (части) и картинки <имя>_c (краска), _n (рельеф), _m (маска), _shut (закрытые глаза).
+## Имя — id врага или существа. Нет такого файла — фигура остаётся прежней. Цвет тела меняется настройкой, как и у кубиков.
+
+const DIR := "res://models/anime/beasts/"
+# цвет тела, каким он нарисован: выбранный другой — краска сдвигается во столько же раз
+const DRAWN := {"slime": Color(1, 0.6, 0.66), "stump": Color(0.7, 0.48, 0.31), "ember": Color(0.17, 0.14, 0.17), "molnenok": Color(0.561, 0.525, 0.863)}
+const ANIME := ["molnenok"]   # расписан по-аниме, остальные — гладкие виниловые игрушки (shaders/beast.gdshaderinc: toy)
+static var _kits := {}        # имя → {часть: [сетка, где стоит]}
+static var _whole := {}       # имя → одна сетка на всё, для дальних
+static var _lock := Mutex.new()
+
+static func forget() -> void:
+	_lock.lock()
+	_kits.clear()
+	_whole.clear()
+	_lock.unlock()
+
+static func has(id: String) -> bool:
+	return DRAWN.has(id) and ResourceLoader.exists(DIR + id + ".glb")
+
+static func mob_on(d: EnemyDef) -> bool:
+	return d != null and AnimeBody.conf().mobs and AnimeMob.record == null and has(d.id)
+
+static func friend_on(d: CreatureDef) -> bool:
+	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and d.form < CreatureLook.FLAME_BIG and has(d.id)
+
+static func _kit(id: String) -> Dictionary:
+	_lock.lock()
+	if not _kits.has(id):
+		var k := {}
+		var n := (load(DIR + id + ".glb") as PackedScene).instantiate()
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			k[String(mi.name)] = [mi.mesh, mi.position]
+		n.free()
+		_kits[id] = k
+	var out: Dictionary = _kits[id]
+	_lock.unlock()
+	return out
+
+static func material(id: String, body: Color, fade := false, tex := "_c") -> ShaderMaterial:
+	var c := AnimeBody.conf()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/beast_fade.gdshader" if fade else "res://shaders/beast.gdshader")
+	m.set_shader_parameter("tex", load(DIR + id + tex + ".png"))
+	m.set_shader_parameter("bump", load(DIR + id + "_n.png"))
+	m.set_shader_parameter("mask", load(DIR + id + "_m.png"))
+	var a := (DRAWN[id] as Color).srgb_to_linear()
+	var b := body.srgb_to_linear()
+	m.set_shader_parameter("dye", Vector3(b.r / a.r, b.g / a.g, b.b / a.b).clamp(Vector3.ZERO, Vector3.ONE * 6.0))
+	m.set_shader_parameter("toy", 0.0 if id in ANIME else 1.0)
+	m.set_shader_parameter("rim", c.rim)
+	m.set_shader_parameter("soft", c.soft)
+	return m
+
+# ───── ВРАГ ─────
+
+## те же имена частей и роли, что у MobModel: шагает и машет прежним кодом. H — рост, м
+static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Mob3D"
+	root.set_meta("shape", "custom")
+	root.set_meta("beast", [d.id, cols[1]])
+	if d.model_hop:
+		root.set_meta("hop", true)
+	var mat := material(d.id, cols[1])
+	var kit := _kit(d.id)
+	for p: String in kit:
+		var mi := MeshInstance3D.new()
+		mi.name = p
+		mi.mesh = kit[p][0]
+		mi.set_surface_override_material(0, mat)
+		mi.position = (kit[p][1] as Vector3) * H
+		mi.scale = Vector3.ONE * H
+		var side := signf(mi.position.x)
+		if p.begins_with("Leg"):
+			mi.set_meta("prole", [1, (side < 0.0) != (mi.position.z < 0.0), side])
+		elif p.begins_with("Arm"):
+			mi.set_meta("prole", [2, false, side])
+		root.add_child(mi)
+	if kit.size() > 1:
+		var w := MeshInstance3D.new()
+		w.name = "Whole"
+		w.mesh = _one(d.id, kit)
+		w.set_surface_override_material(0, mat)
+		w.scale = Vector3.ONE * H
+		w.visible = false
+		root.add_child(w)
+	return root
+
+# все части одной сеткой, со своими упрощениями вдали
+static func _one(id: String, kit: Dictionary) -> Mesh:
+	_lock.lock()
+	if not _whole.has(id):
+		var st := SurfaceTool.new()
+		for p: String in kit:
+			st.append_from(kit[p][0], 0, Transform3D(Basis.IDENTITY, kit[p][1]))
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+		im.generate_lods(25.0, 60.0, [])
+		_whole[id] = im.get_mesh()
+	var m: Mesh = _whole[id]
+	_lock.unlock()
+	return m
+
+## свой материал одному врагу: вспышка от удара, таяние
+static func tinted(m: Node3D, fade: bool) -> ShaderMaterial:
+	var q: Array = m.get_meta("beast")
+	return material(q[0], q[1], fade)
+
+# ───── СУЩЕСТВО ─────
+
+## {кусок: [сетка, сустав, светящаяся сетка]} — как у CreatureLook.kit_of. cols — шкурка, полосы, живот…
+static func friend(d: CreatureDef, cols: Array) -> Dictionary:
+	var mat := material(d.id, cols[0])
+	mat.set_shader_parameter("glow", d.glow)
+	mat.set_shader_parameter("glow_power", d.glow_power * 0.65)
+	var kit := _kit(d.id)
+	var out := {}
+	for p: String in kit:
+		out[p] = [_painted(kit[p][0], mat), kit[p][1], null]
+	return out
+
+static func _painted(mesh: Mesh, mat: Material) -> Mesh:
+	var m := mesh.duplicate() as Mesh
+	m.surface_set_material(0, mat)
+	return m
+
+static var _shut := {}
+static func shut_head(d: CreatureDef, cols: Array) -> Mesh:
+	var k := "%s%d" % [d.id, (cols[0] as Color).to_rgba32()]
+	if not _shut.has(k):
+		if not ResourceLoader.exists(DIR + d.id + "_shut.png"):
+			return null
+		_shut[k] = _painted(_kit(d.id)["head"][0], material(d.id, cols[0], false, "_shut"))
+	return _shut[k]

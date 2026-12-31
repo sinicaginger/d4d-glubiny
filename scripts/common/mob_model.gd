@@ -84,6 +84,8 @@ static var _paint: Array = []  # гладкому: [часть, зеркало?]
 static var smooth := false      # EnemyDef.model_smooth — на время сборки
 
 static func build(shape: String, H: float, d: EnemyDef, cols: Array, mat: Material, simple := false) -> Node3D:
+	if not simple and AnimeBeast.mob_on(d):
+		return AnimeBeast.mob(d, H, cols)       # расписанная фигура вместо кубиков
 	minimal = simple
 	_paint_h = H
 	flat = not simple and d != null and d.model_flat_face

@@ -47,7 +47,15 @@ func _worn_check() -> void:
 		if hash(_worn_list()) != _worn_sig:
 			call("_hero_relook")).call_deferred()
 
+# имя аниме-модели вещи (models/anime_gear), «» — нет
+func _anime_name(it: Dictionary) -> String:
+	for q: String in _icon_names(it):
+		if AnimeGear.has(q):
+			return q
+	return ""
+
 # поправили посадку или модель вещи
 func _worn_hot() -> void:
 	WornVox.reset()
+	AnimeGear.reset()
 	call("_hero_relook")

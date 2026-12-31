@@ -56,12 +56,18 @@ func _dom_parts() -> Array:
 func _dom_on() -> bool:
 	return world_on and _domd().enabled and try_biome == null and not Game.nature_only()
 
+# есть ли что строить: дом или хотя бы двор (12z9e_yard.gd)
+func _dom_tab_on() -> bool:
+	return _dom_on()
+
 func _dom_saved() -> Array:
 	if not sv.get("homes") is Array:
 		sv["homes"] = []
 	return sv["homes"]
 
 func _dom_def(kind: int) -> HomePartDef:
+	if _dom_parts_a.is_empty():
+		_dom_parts()
 	for p: HomePartDef in _dom_parts_a:
 		if p.kind == kind:
 			return p
@@ -822,11 +828,11 @@ func _dom_open() -> void:
 	_craft_show(false)
 
 func _craft_tab_on(where: int) -> bool:
-	return _dom_on() if where == HM_TAB else super(where)
+	return _dom_tab_on() if where == HM_TAB else super(where)
 
 func _craft_tabs() -> Array:
 	var t := super()
-	return t + [HM_TAB] if _craft_view and _dom_on() else t
+	return t + [HM_TAB] if _craft_view and _dom_tab_on() else t
 
 func _craft_tab_name(t: int) -> String:
 	return _domd().title if t == HM_TAB else super(t)
@@ -915,15 +921,19 @@ func _craft_show(keep: bool) -> void:
 		var needs := _dom_needs(p)
 		_craft_rows.append(p)
 		rows.append({"title": p.title, "desc": p.description, "can": bad == "" and _dom_can(p), "now": false, "gold": 0, "icon": _wheel_icon("home_%d" % p.kind),
-			"effect": bad if bad != "" else ["Займёт место 6 на 6 м", "Подойди к дому и встань лицом к стене", "Ставят внутри дома", "Ставят внутри дома. Ячеек: %d" % _domd().chest_slots, "Ставят внутри дома", "Ставят внутри дома",
+			"effect": bad if bad != "" else _yd_where(p) if p.kind > 10 else ["Займёт место 6 на 6 м", "Подойди к дому и встань лицом к стене", "Ставят внутри дома", "Ставят внутри дома. Ячеек: %d" % _domd().chest_slots, "Ставят внутри дома", "Ставят внутри дома",
 				"Плита 2 на 2 м", "Встаёт на край пола", "Встаёт на край пола или вместо глухой стены", "Встаёт на край пола или вместо глухой стены", "Кладут над полом, держится на стенах"][p.kind] + _dom_gives_text(p),
 			"needs": needs.keys().map(func(id: String) -> Dictionary: return _need_row(id, int(needs[id]))), "do": "Построить" if p.kind < 2 else ("Ставить" if p.kind > 5 else "Поставить")})
-	if not _dom_saved().is_empty():
+	if not _dom_saved().is_empty() or _yd_any():
 		var near := surface and not _dom_near(14.0).is_empty()
 		var piece := _dom_saved().any(func(h: Dictionary) -> bool: return h.has("tiles"))
 		for m: Array in [["move", "Переставить мебель", "Взять кровать, сундук или другое и поставить иначе. Вещи внутри останутся."], ["undo", "Разобрать", "Убирать по одной части или мебель. Все материалы вернутся." if piece else "Убрать мебель, комнату или весь дом. Все материалы вернутся."]]:
+			if m[0] == "undo":
+				near = near or _yd_near(14.0)
+			elif _dom_saved().is_empty():
+				continue
 			_craft_rows.append(m[0])
-			rows.append({"title": m[1], "desc": m[2], "can": near, "now": false, "gold": 0, "icon": _wheel_icon("home_" + String(m[0])), "effect": "" if near else "Подойди к своему дому", "needs": [], "do": "Выбрать"})
+			rows.append({"title": m[1], "desc": m[2], "can": near, "now": false, "gold": 0, "icon": _wheel_icon("home_" + String(m[0])), "effect": "" if near else "Подойди к тому, что построено", "needs": [], "do": "Выбрать"})
 	craft_ui.look_only(false, _craft_view)
 	craft_ui.show_rows(tabs.map(_craft_tab_name), tabs.find(HM_TAB), rows,
 		"Домов: %d  ·  %s" % [_dom_saved().size(), ", ".join(_dom_stock())], keep)
@@ -956,7 +966,7 @@ func _craft_make(i: int, now: bool) -> void:
 			return
 		_craft_close()
 		_dom_begin("place", r)
-	elif surface and not _dom_near(14.0).is_empty():
+	elif surface and (not _dom_near(14.0).is_empty() or String(r) == "undo" and _yd_near(14.0)):
 		_craft_close()
 		_dom_begin(String(r), null)
 
@@ -1106,7 +1116,7 @@ func _dom_try(c: Vector2i, s: int) -> Dictionary:
 			why = "Перед дверью нет места"
 	return {"ok": why == "", "why": why, "h": h, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
 
-const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка", "bed": "грядка"}
+const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "yard": "то, что ты здесь построил", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка", "bed": "грядка"}
 
 # почему на этой земле не построить комнату с углом в клетке c. own — дом, к которому пристраивают
 func _dom_land_bad(c: Vector2i, own: Dictionary, n := HM_N) -> String:
@@ -2203,7 +2213,7 @@ func _car_frame(delta: float) -> void:
 	if _dom_mute and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_dom_mute = false
 	if _dom_mode != "":
-		if scr != "play" or not surface or driving or riding or swimming or player_hp <= 0.0 or not _dom_on():
+		if scr != "play" or not surface or driving or riding or swimming or player_hp <= 0.0 or not _dom_tab_on():
 			_dom_stop_show()
 		else:
 			_dom_think()

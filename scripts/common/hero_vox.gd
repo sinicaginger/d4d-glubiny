@@ -123,7 +123,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		return
 	VrmHero.remove(sk)
 	var doll := VrmHero.want(model)      # модель из файла .vrm
-	if doll != "" and not sprites and VrmHero.dress(sk, doll):
+	if doll != "" and not sprites and VrmHero.dress(sk, doll, worn):
 		return
 	if d.figure >= AnimeBody.FIGURE and not sprites:
 		AnimeBody.dress(sk, d)

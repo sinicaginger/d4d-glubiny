@@ -103,12 +103,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		if mi.mesh != null:
 			top = maxf(top, (mi.position.y + mi.mesh.get_aabb().end.y) * _size())
 		if kit[p][2] != null:
-			var g := MeshInstance3D.new()
-			g.mesh = kit[p][2]
-			g.material_override = _glow_mat(d)
-			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			g.visibility_range_end = 160.0
-			mi.add_child(g)
+			var g := _glow_part(mi, kit[p][2])
 			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * _size())
 	_arcs = []
 	if post != null:
@@ -143,10 +138,24 @@ func remesh() -> void:
 			continue
 		var mi: MeshInstance3D = parts[p]
 		mi.mesh = kit[p][0]
-		for g: Node in mi.get_children():
-			if kit[p][2] != null and g is MeshInstance3D and (g as MeshInstance3D).material_override is StandardMaterial3D:
-				(g as MeshInstance3D).mesh = kit[p][2]
+		var g: MeshInstance3D = null
+		for ch: Node in mi.get_children():
+			if ch is MeshInstance3D and (ch as MeshInstance3D).material_override is StandardMaterial3D:
+				g = ch
 				break
+		if g != null:
+			g.mesh = kit[p][2]   # у расписанной фигуры отдельного свечения нет
+		elif kit[p][2] != null:
+			_glow_part(mi, kit[p][2])
+
+func _glow_part(mi: MeshInstance3D, mesh: Mesh) -> MeshInstance3D:
+	var g := MeshInstance3D.new()
+	g.mesh = mesh
+	g.material_override = _glow_mat(def)
+	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.visibility_range_end = 160.0
+	mi.add_child(g)
+	return g
 
 ## повесить свет: у фонаря — внутрь стекла, чтобы качался вместе с ним, у остальных — на высоту y
 func hold_light(l: OmniLight3D, y := -1.0) -> void:
@@ -561,6 +570,8 @@ func _eyes_tick(delta: float) -> void:
 static func _shut_head(d: CreatureDef, rare_one: bool) -> Mesh:
 	var k0 := _key(d, rare_one)
 	var h: int = k0[0]
+	if AnimeBeast.friend_on(d):
+		return AnimeBeast.shut_head(d, k0[1])
 	if not _shut.has(h):
 		var w := {"mesh": null}
 		w["task"] = WorkerThreadPool.add_task(func() -> void: w["mesh"] = _shut_make(d, k0))
@@ -639,6 +650,9 @@ static func warm(d: CreatureDef, rare_one: bool) -> bool:
 	var k0 := _key(d, rare_one)
 	var h: int = k0[0]
 	if _kits.has(h):
+		return true
+	if AnimeBeast.friend_on(d):
+		_kits[h] = AnimeBeast.friend(d, k0[1])       # расписанная фигура вместо кубиков
 		return true
 	if not _half.has(h):
 		_half[h] = _begin(d, k0[1], k0[2])

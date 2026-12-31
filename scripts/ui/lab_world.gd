@@ -529,7 +529,7 @@ func fill() -> void:
 			_rows.add_child(ui._button("Дать все три кирки для пробы", func() -> void: _msg.text = g._mng_trial()))
 			_rows.add_child(ui._button("Наполнить жилы в этом мире снова", func() -> void: _msg.text = g._mng_refill()))
 		if t[1] == "res://config/garden.tres":
-			_rows.add_child(ui._button("Дать грядки, семена и плоды для пробы", func() -> void: _msg.text = g._gar_trial()))
+			_rows.add_child(ui._button("Дать всё для двора: материалы, лейку, семена, плоды", func() -> void: _msg.text = g._gar_trial()))
 			_rows.add_child(ui._button("Пусть всё созреет сейчас", func() -> void: _msg.text = g._gar_all_ripe()))
 		if t[1] == "res://config/fishing.tres":
 			_rows.add_child(ui._button("Дать удочку для пробы", func() -> void: _msg.text = g._fish_trial()))

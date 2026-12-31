@@ -2146,6 +2146,76 @@ def _():
     for k in range(7):
         m.box(-9 + k, -8 + k, k, 9 - k, 8 - k, k, "#a94f3d" if k % 2 else "#c0604c")
     return m
+def _picket(m, x, h, c):
+    m.box(x - 1, -1, 1, x, 0, h, c).box(x - 1, -1, h + 1, x - 1, 0, h + 1, c)
+@item("home_11")
+def _():
+    m = M()
+    m.box(-8, 0, 4, 8, 1, 5, "#8a6238").box(-8, 0, 9, 8, 1, 10, "#8a6238")
+    for k, x in enumerate((-4, -1, 2, 5)):
+        _picket(m, x, 11 + k % 2, "#d2a877" if k % 2 else "#c39763")
+    for x in (-8, 7):
+        m.box(x, -1, 0, x + 1, 1, 13, "#99703f")
+    return m
+@item("home_12")
+def _():
+    m = M()
+    for x in (-9, 8):
+        m.box(x, -1, 0, x + 1, 1, 15, "#8a6238").box(x - (x < 0), -2, 16, x + 1 + (x > 0), 2, 16, "#d2a877")
+    m.box(-7, 0, 4, 7, 1, 5, "#8a6238").box(-7, 0, 9, 7, 1, 10, "#8a6238")
+    for k, x in enumerate((-6, -3, 0, 3, 6)):
+        _picket(m, x + 1, 12 - abs(k - 2), "#d2a877" if k % 2 else "#c39763")
+    return m.box(5, -3, 7, 6, -2, 8, "#e6b859")
+@item("home_13")
+def _():
+    m = M()
+    for cx, cy, r in ((-4, -4, 4), (4, -3, 3), (3, 5, 4), (-5, 5, 3)):
+        for x in range(-r, r + 1):
+            for y in range(-r, r + 1):
+                d = math.hypot(x, y)
+                if d <= r + .3:
+                    m.box(cx + x, cy + y, 0, cx + x, cy + y, 1, "#7a5232" if d > r - .8 else "#b98a55" if 1 < d < 2.2 else "#d2a877")
+    return m
+@item("home_14")
+def _():
+    m = M()
+    m.box(-2, -2, 0, 2, 2, 1, "#6b452b").box(0, 0, 2, 1, 1, 17, "#8a6238").box(1, 0, 15, 7, 1, 16, "#8a6238")
+    m.box(4, -2, 7, 8, 2, 7, "#3c383c").box(4, -2, 13, 8, 2, 13, "#3c383c").box(5, -1, 8, 7, 1, 12, "#ffd98f")
+    for x in (4, 8):
+        for y in (-2, 2):
+            m.box(x, y, 8, x, y, 12, "#3c383c")
+    return m
+@item("home_15")
+def _():
+    m = M()
+    for x in (-7, 6):
+        m.box(x, -3, 0, x + 1, 3, 4, "#8a6238").box(x, 3, 5, x + 1, 3, 12, "#8a6238")
+    m.box(-9, -4, 5, 9, -2, 5, "#d2a877").box(-9, -1, 5, 9, 1, 5, "#c39763").box(-9, 2, 5, 9, 3, 5, "#d2a877")
+    return m.box(-9, 2, 7, 9, 2, 9, "#c39763").box(-9, 2, 11, 9, 2, 13, "#d2a877")
+@item("home_16")
+def _():
+    m = M()
+    m.box(0, 0, 0, 0, 0, 14, "#8a6238").box(-8, 0, 10, 8, 0, 10, "#8a6238").box(-3, -1, 5, 3, 1, 11, "#5c80b8").box(1, -2, 7, 2, -2, 8, "#db6e5c")
+    for s in (-1, 1):
+        m.box(min(s * 4, s * 6), -1, 9, max(s * 4, s * 6), 1, 11, "#4f70a4").box(min(s * 7, s * 9), 0, 9, max(s * 7, s * 9), 0, 11, "#edc76b")
+    m.box(-2, -1, 3, 2, 1, 4, "#edc76b").box(-2, -2, 12, 2, 2, 16, "#f2dba3").put(-1, -3, 14, "#29211f").put(1, -3, 14, "#29211f")
+    return m.box(-5, -5, 17, 5, 5, 17, "#edc76b").box(-3, -3, 18, 3, 3, 18, "#cc5c52").box(-3, -3, 19, 3, 3, 21, "#edc76b")
+@item("home_17")
+def _():
+    m = M()
+    m.box(-8, -5, 0, 8, 5, 3, "#99703f").box(-7, -4, 3, 7, 4, 3, "#6a4a36")
+    for x in (-4, 0, 4):
+        m.box(x, 0, 4, x, 0, 6, "#5da05a").box(x - 1, 0, 7, x + 1, 0, 7, "#7cc474").put(x, -1, 7, "#7cc474").put(x, 1, 7, "#7cc474")
+    return m
+@item("leika")
+def _():
+    m = M()
+    m.lathe([(z, 5, "#7fb3c4" if z in (0, 9) else "#5f97ab") for z in range(0, 10)]).lathe([(9, 4, "#8fd3f0")])
+    m.line((4, 0, 3), (11, 0, 11), "#5f97ab", 1.1).box(11, -2, 11, 12, 2, 13, "#7fb3c4")
+    for k in range(13):
+        a = k / 12 * math.pi
+        m.box(-5 - math.sin(a) * 4, 0, 5 + math.cos(a) * 5, -5 - math.sin(a) * 4, 1, 5 + math.cos(a) * 5, "#c39763")
+    return m
 @item("home_move")
 def _():
     m = M()

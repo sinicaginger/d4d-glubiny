@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "leika"
+title = "Лейка"
+description = "Подойди к грядке и нажми E, или держи в руке и нажми левую кнопку. Вода в ней не кончается."
+quests = false
+icon_name = "clover"
+stack = 1
+value = 6
+where_text = "делают в меню на вкладке «Крафт»"
