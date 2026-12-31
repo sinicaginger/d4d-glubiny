@@ -147,7 +147,7 @@ def greaves():
     W = curve((-.082, .012), (-.074, .026), (-.05, .034), (0, .036), (.05, .040), (.085, .039), (.112, .030), (.132, .017), (.146, .003)); Hh = curve((-.082, .040), (-.074, .062), (-.05, .090), (-.01, .100), (.02, .092), (.05, .072), (.08, .056), (.11, .042), (.132, .027), (.146, .012)); cx = lambda z: .041 + .004 * st(.03, .14, z)
     def sect(z, off=0.0, y0=.010): f = np.linspace(-pi / 2, pi / 2, 21); w, h = W(z)[0] + off, Hh(z)[0] + off; return np.stack([cx(z) + w * np.sign(np.sin(f)) * np.abs(np.sin(f)) ** .8, y0 + (h - y0) * np.cos(f) ** .75 * (1 + .05 * np.exp(-(f / .22) ** 2)), np.full(21, z)], 1)
     k.tile("shoe", .20, .13, steel(None, 4)); k.tile("toe", .18, .05, steel(None, 3)); mid = (.042, .02, .02)
-    k.shell("foot.L", np.array([sect(-.082) * (.1, .5, 1) + (.037, .012, -.002)] + [sect(z) for z in np.linspace(-.082, .036, 10)]), "shoe", mid, .003, False, 0, "", inner=None, trim="lining")
+    k.shell("foot.L", np.array([sect(-.082) * (0, .75, 1) + (.041, .003, -.003)] + [sect(z) for z in np.linspace(-.082, .036, 10)]), "shoe", mid, .003, False, 0, "", inner=None, trim="lining")
     zs = [.028, .052, .076, .100, .146]
     for i in range(4):
         a, b = zs[i], zs[i + 1] + (.008 if i < 3 else 0); k.shell("foot.L", np.array([sect(a + (b - a) * v, .0042 - .0035 * v if i else .0036 - .003 * v) for v in np.linspace(0, 1, 6 if i < 3 else 10)]), "toe", mid, .003, False, 0, "", inner=None, trim="lining"); k.tube("foot.L", sect(a, .0045 if i else .0038), .0023, "gold")

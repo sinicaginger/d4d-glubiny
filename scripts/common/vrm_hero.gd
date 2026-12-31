@@ -15,6 +15,7 @@ const MAP := {"hips": "hips", "spine": "spine", "chest": "chest", "head": "head"
 const TALL := 1.70          # рост до макушки, м (дальше — общий размер героя)
 const LEG_OUT := 0.045      # ноги чуть шире: сапоги не задевают друг друга
 const ARM_OUT := 0.13       # руки чуть в стороны, рад: одежда шире кубиков
+const ARM_WIDE := 0.2      # и ещё, когда рука опущена: кисть не в сумке и не в юбке; широкие вещи добавляют своё (AnimeGear.WIDE)
 
 static var _made := {}      # файл → {node, stamp, …}: разбирать модель каждый раз долго
 
@@ -193,6 +194,7 @@ var _open := {}
 var _held := false
 var _hold := {}                     # рука → [вещь, её место от ладони]
 var _hands := {}                    # рука → кость кисти модели
+var _wide := ARM_WIDE              # насколько отведены опущенные руки
 var _head := -1
 var _neck := -1
 var _chest := -1
@@ -251,6 +253,7 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 		_pairs.append([i, j, d * turn * _my.get_bone_global_rest(i).basis.orthonormalized()])
 	_pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	_help = AnimeGear.dress(_my, bones, turn, worn, "%s|%d" % [file, src["stamp"]])     # броня и одежда поверх (05c_worn.gd)
+	_wide = ARM_WIDE + AnimeGear.wide(worn)
 	_head = at.call("head")
 	_neck = at.call("neck")
 	_chest = at.call("upperChest")
@@ -335,15 +338,36 @@ func _shake(list: Array) -> void:
 		s.bone = c[0]
 		s.position_offset = c[1]
 
+# опущенная рука отводится от бока; поднятая (удар, бег, щит) остаётся где была. {кость героя: добавочный поворот}
+func _arms() -> Dictionary:
+	var o := {}
+	var chest := _sk.get_bone_global_pose(_sk.find_bone("chest")).basis.orthonormalized()
+	for s: String in [".L", ".R"]:
+		var u := _sk.find_bone("upper_arm" + s)
+		var f := _sk.find_bone("forearm" + s)
+		if u < 0 or f < 0:
+			continue
+		var side := 1.0 if s == ".L" else -1.0
+		var a := chest.inverse() * -_sk.get_bone_global_pose(u).basis.orthonormalized().y     # куда смотрит плечо и предплечье
+		var b := chest.inverse() * -_sk.get_bone_global_pose(f).basis.orthonormalized().y
+		var w := smoothstep(0.45, 0.9, -a.y) * lerpf(0.35, 1.0, smoothstep(0.2, 0.75, -b.y))
+		var now := atan2(side * a.x, -a.y)      # уже отведена сама — не добавлять
+		w *= _wide * (1.0 - smoothstep(0.1, 0.5, now))
+		o[u] = Basis(chest.z.normalized(), side * w)
+		o[f] = Basis(chest.z.normalized(), side * w * 0.65)
+		o[_sk.find_bone("hand" + s)] = Basis(chest.z.normalized(), side * w * 0.5)
+	return o
+
 # после каждого шага скелета героя — та же поза у модели
 func _follow() -> void:
 	if not is_inside_tree() and get_parent() == null:
 		return
 	var inv := _my.transform.basis.orthonormalized().inverse()
 	var hp := _sk.find_bone("hips")
+	var out := _arms()
 	for p: Array in _pairs:
 		var i: int = p[0]
-		var g := inv * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
+		var g := inv * (out.get(p[1], Basis.IDENTITY) as Basis) * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
 		var up := _my.get_bone_parent(i)
 		if i == _head and _neck >= 0:      # шея — на полпути от груди к голове
 			var nb := _my.get_bone_global_pose(_my.get_bone_parent(_neck)).basis.orthonormalized() * _my.get_bone_rest(_neck).basis.orthonormalized()
