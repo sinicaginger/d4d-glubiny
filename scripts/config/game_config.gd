@@ -487,7 +487,7 @@ extends Resource
 @export_range(0.0, 10.0, 0.5) var death_blur := 4.0          ## сила размытия в конце
 @export var death_fall := true                               ## подламываются колени, дальше тело падает по физике
 @export_range(0.1, 2.0, 0.05) var death_fall_time := 0.45    ## за сколько подламываются колени, прежде чем тело рухнет, с
-@export_enum("На бок", "На живот", "Как придётся") var death_side := 0   ## куда валится
+@export_enum("На бок", "На живот", "Как придётся") var death_side := 2   ## куда валится
 @export_range(0.0, 5.0, 0.1) var death_push := 2.4          ## с какой силой его валит (больше — дальше отлетает)
 @export var death_cam := true                                ## камера подъезжает к упавшему, трава под ним приминается
 @export var death_title := "Ты пала"
