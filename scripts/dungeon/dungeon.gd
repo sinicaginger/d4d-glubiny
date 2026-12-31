@@ -1499,13 +1499,16 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 # бьёт записанным движением (hero_motion.gd) или только что ударил — оружие ещё в руке
 func _motion_armed(model: Node) -> bool:
 	var rig := model as ProcRig
-	return rig != null and rig.motion != null and rig.motion.on and (rig.motion.own_swing or rig.motion.armed > 0.0)
+	return rig != null and rig.motion != null and rig.motion.on and (rig.motion.own_swing or rig.motion.armed > 0.0 and swing_t <= 0.0 and not _weapon_out())
 
 # удар всем телом (hero_strike.gd): что в руке и насколько глубокий выпад
 func _tp_strike(model: Node) -> void:
 	var rig := model as ProcRig
 	if rig == null or rig.strike == null:
 		return
+	if rig.motion != null:      # уворот: перекатывается, пока длится рывок (hero_motion.gd)
+		rig.motion.dash = 1.0 - clampf(dodge_t / maxf(0.01, CFG.dodge_time), 0.0, 1.0) if dodge_t > 0.0 else -1.0
+		rig.motion.dash_back = _wish_dir().length() < 0.1
 	var st := rig.strike
 	st.take(CFG)
 	st.hold = pose_hold >= 0.0

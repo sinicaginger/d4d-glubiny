@@ -16,6 +16,7 @@ const LIST := [
 	["UAL2", "Sword_Regular_B+Sword_Regular_B_Rec", "cut_b", false],
 	["UAL2", "Sword_Regular_C", "cut_c", false],
 	["UAL1", "Sword_Attack", "cut_down", false],
+	["UAL1", "Roll", "roll", false],
 ]
 # наша кость → имена в файлах
 const NAMES := {
@@ -97,7 +98,7 @@ func _bake(src: Dictionary, e: Array) -> Dictionary:
 			c["hip"] = (c["hip"] as PackedVector3Array) + (q["hip"] as PackedVector3Array).slice(1)
 			c["down"] = (c["down"] as PackedByteArray) + (q["down"] as PackedByteArray).slice(1)
 			c["n"] = int(c["n"]) + int(q["n"]) - 1
-	if String(e[2]).begins_with("cut"):
+	if String(e[2]).begins_with("cut") or e[2] == "roll":
 		_stay(c)
 	return c
 

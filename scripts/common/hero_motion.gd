@@ -27,6 +27,8 @@ var k := 0.0                 # насколько наша (плавно уст�
 var glob: Array[Basis] = []  # поворот каждой нашей кости от позы «руки в стороны», в осях модели
 var own_swing := false       # этот удар играет клип, старый выпад не нужен
 
+var dash := -1.0             # уворот: сколько прошло, 0…1; −1 — нет (ставит dungeon.gd)
+var dash_back := false       # уворот без направления: спиной вперёд
 var armed := 0.0             # сколько ещё держать оружие в руке после удара, с
 
 var _ready := false
@@ -66,6 +68,8 @@ var _low := 0.0
 var _look := 0.0
 var _dt := 0.016
 var _half_step := -1
+var _dash_was := -1.0
+var _roll_back := false
 
 func _init(r: ProcRig) -> void:
 	rig = r
@@ -154,7 +158,7 @@ func _move() -> void:
 	var spd := flat.length()
 	_t += _dt
 	_v = lerpf(_v, spd, 1.0 - exp(-_dt * 14.0))
-	if spd > 0.3:
+	if spd > 0.3 and not (_spin and not _sw.is_empty()):
 		var lv := inv * flat
 		_dir = lerp_angle(_dir, atan2(lv.x, lv.z), 1.0 - exp(-_dt * 12.0))
 	# наклон: тело клонится туда, куда разгоняется, и откидывается, когда тормозит
@@ -174,6 +178,32 @@ func _move() -> void:
 	own_swing = not _sw.is_empty()
 	armed = conf().hold if own_swing else maxf(0.0, armed - _dt)
 	var free := _sw.is_empty() or _v > 0.6      # на бегу ноги бегут, бьёт верх
+	# кувырок: пока длится рывок — перекатывается, потом встаёт; побежал или ударил — встаёт на ходу
+	var c0 := c.roll and dash >= 0.0 and _dash_was < 0.0 and rig._ground
+	_dash_was = dash
+	if c0 and lib.has("roll"):
+		_sw = {}
+		own_swing = false
+		_roll_back = dash_back
+		_roll_t = 0.0 if _roll_back else c.roll_from
+		_enter("roll", 0.045)
+	if _state == "roll":
+		_air = 0.0 if rig._ground else _air + _dt
+		if spd > 1.0:
+			var rv := inv * flat
+			_dir = atan2(rv.x, rv.z)
+		if dash >= 0.0:
+			var u := clampf(dash, 0.0, 1.0)
+			_roll_t = u if _roll_back else lerpf(c.roll_from, c.roll_to, u)
+		else:
+			_roll_t += _dt * c.roll_rate * (5.0 if _roll_back else 1.0)
+		var up := _roll_t >= 1.0 if _roll_back else _roll_t >= c.roll_up
+		if not up and _air < 0.2 and _sw.is_empty():
+			return
+		if spd > 0.4:
+			_ph = 0.3
+		_dir = wrapf(_dir, -PI, PI)
+		_enter("run" if spd > 0.4 else ("land" if _roll_back else "idle"), 0.09)
 	# прыжок
 	if not rig._ground:
 		_air += _dt
@@ -201,6 +231,7 @@ func _move() -> void:
 	if not free:
 		pass
 
+var _roll_t := 0.0
 var _began := false
 ## новый взмах (зовёт ProcRig вместе с HeroStrike.drive)
 func swing_begin() -> void:
@@ -258,6 +289,15 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 		return Vector3(a.lerp(b, w).x, 0.0, a.lerp(b, w).z)
 	if _state == "land":
 		return lib.sample("land", _t + conf().land_from, q)
+	if _state == "roll" and _roll_back:      # без направления — отскок назад на полусогнутых
+		var bh := lib.sample("land", conf().land_from, q)
+		return Vector3(bh.x, bh.y * 0.6 + sin(clampf(_roll_t, 0.0, 1.0) * PI) * 0.22, bh.z)
+	if _state == "roll":
+		var rh := lib.sample("roll", _roll_t, q)
+		var ry := Quaternion(Vector3.UP, _dir)
+		q[0] = ry * q[0]
+		rh.y = minf(rh.y, 0.0)      # ныряет низко, а не летит рыбкой
+		return ry * rh
 	if _state != "run":
 		return lib.sample("idle", _t, q)
 	# шаг, бег, быстрый бег — в одной фазе; скорость шага такая, чтобы ступня не ехала
@@ -275,7 +315,7 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 	var ratio := _v / maxf(0.05, lerpf(sp[i], sp[i + 1], w))
 	_reach = clampf(pow(ratio, 0.5), 0.6, 1.25)
 	var back := absf(_dir) > deg_to_rad(100.0)
-	_ph = fposmod(_ph + _v / maxf(0.1, L * _reach) * _dt * (-1.0 if back else 1.0), 1.0)
+	_ph = fposmod(_ph + minf(_v, sp[2] * 1.3) / maxf(0.1, L * _reach) * _dt * (-1.0 if back else 1.0), 1.0)
 	var a := lib.sample(g[i], (_ph + float(lib.clips[g[i]]["foot"])) * lib.length(g[i]), q)
 	var b := lib.sample(g[i + 1], (_ph + float(lib.clips[g[i + 1]]["foot"])) * lib.length(g[i + 1]), _qc)
 	_mix(q, _qc, w)
@@ -295,6 +335,8 @@ func _loco(q: Array[Quaternion]) -> Vector3:
 	return a.lerp(b, w)
 
 var _reach := 1.0
+var _yaw := 0.0
+var _spin := false
 
 func _mix(a: Array[Quaternion], b: Array[Quaternion], w: float) -> void:
 	for i in N:
@@ -306,7 +348,9 @@ func _pose() -> void:
 	if rig.strike.charge > 0.0 and _sw.is_empty() and rig.strike.kind == HeroStrike.SLASH:
 		var row := conf().cut(rig.strike.form, 1.0)
 		if not row.is_empty() and lib.has(row["clip"]):
-			hip = _over(hip, row["clip"], float(row["from"]), rig.strike.charge)
+			# держит замах: в записи тут прыжок — ноги остаются на земле
+			var stand := lib.planted(row["clip"], float(row["from"]), 0) and lib.planted(row["clip"], float(row["from"]), 1)
+			hip = _over(hip, row["clip"], float(row["from"]), rig.strike.charge, 1.0 if stand else 0.0)
 			own_swing = true
 	elif not _sw.is_empty():
 		hip = _over(hip, _sw["clip"], _sw_t, 1.0)
@@ -350,9 +394,9 @@ func _vec(q: Quaternion) -> Vector3:
 	return q.get_axis() * a if a > 0.0001 else Vector3.ZERO
 
 # удар поверх: стоя — всем телом, на бегу — от поясницы и выше
-func _over(hip: Vector3, clip: String, t: float, w: float) -> Vector3:
+func _over(hip: Vector3, clip: String, t: float, w: float, stand := 1.0) -> Vector3:
 	var h := lib.sample(clip, t, _qb)
-	var legs := w * (1.0 - smoothstep(0.4, 1.6, _v)) * (1.0 if rig._ground else 0.0)
+	var legs := w * stand * (1.0 - smoothstep(0.4, 1.6, _v)) * (1.0 if rig._ground else 0.0)
 	var up := _q[0] * _q[1]
 	var up2 := _qb[0] * _qb[1]
 	for i in [0, 14, 15, 16, 17, 18, 19, 20, 21]:
@@ -455,6 +499,9 @@ func _plant(tg: Array, sc: float) -> float:
 	var drop := 0.0
 	var c := conf()
 	var run: bool = _state == "run" and _sw_legs() < 0.5
+	var yaw := gt.basis.get_euler().y
+	_spin = absf(angle_difference(_yaw, yaw)) / _dt > 7.0      # удар с оборотом: ступни крутятся вместе с героем
+	_yaw = yaw
 	if _state == "idle" and _sw.is_empty() and not (_feet[0] as Dictionary).is_empty() and not (_feet[1] as Dictionary).is_empty():
 		var nn: Vector3 = gt.basis.orthonormalized().inverse() * ((_feet[0]["n"] as Vector3) + (_feet[1]["n"] as Vector3)) * 0.5
 		var g := Vector3(nn.x, 0, nn.z)      # на склоне стоит уже: одна нога не задирается выше другой
@@ -470,7 +517,7 @@ func _plant(tg: Array, sc: float) -> float:
 		var w := gt * Vector3((tg[s] as Vector3).x, 0, (tg[s] as Vector3).z)
 		if f.is_empty():
 			f.merge({"lock": false, "at": w, "off": Vector3.ZERO, "step": -1.0, "gy": 0.0, "last": w, "n": Vector3.UP})
-		if not rig._ground or _state == "air":
+		if not rig._ground or _state in ["air", "roll"] or _spin and not _sw.is_empty():
 			f["lock"] = false
 			f["off"] = Vector3.ZERO
 			f["step"] = -1.0

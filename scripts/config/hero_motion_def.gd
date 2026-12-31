@@ -27,6 +27,12 @@ const LIB := "res://animations/hero_motion.res"
 @export var jump_from := 0.1       ## с какой секунды клипа толчок
 @export var jump_top := 0.8        ## и где верх прыжка
 @export var land_from := 0.03       ## с какой секунды приземление
+@export_group("Кувырок")
+@export var roll := true                                     ## уворот — кувырок в сторону рывка, а без направления — отскок назад (без галочки — быстрый бег, как раньше). Скорость и неуязвимость не меняются
+@export var roll_from := 0.3       ## с какой секунды записи нырок
+@export var roll_to := 0.8         ## докуда успевает за время рывка
+@export var roll_up := 1.0         ## когда уже на ногах
+@export_range(0.5, 4.0, 0.1) var roll_rate := 1.6             ## как быстро встаёт после рывка
 @export_group("Ступни")
 @export var contact := 0.6         ## ниже скольких высот щиколотки ступня считается стоящей
 
