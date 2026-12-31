@@ -308,6 +308,50 @@ func _mng_form(nm: String, make: Callable) -> Variant:
 		_mng_forms[nm] = make.call()
 	return _mng_forms[nm]
 
+# камень рудника: рисованный (anime_rock.gd) или из кубиков. n — на сколько глыб делить, nub — разброс яркости кубиков
+func _mng_rock(vg: VoxGrid, cols: Array, n: int, nub: float, inner := true, moss := 0.0, group := Callable()) -> Mesh:
+	if AnimeRock.on():
+		var c := cols.duplicate()
+		c[3] = cols[5]      # цвет мха; светлые кубики породы тут не нужны
+		return AnimeRock.build(vg, c, n, AnimeRock.mat(), moss, group)
+	return vg.mesh(cols, _own_mat(), nub, inner)
+
+# камни переключили на ходу (config/anime.tres → rocks)
+func _mng_restyle() -> void:
+	_mng_forms.clear()
+	for rec: Dictionary in veins:
+		if is_instance_valid(rec["node"]):
+			var was := [rec["left"], rec["given"], rec["full"]]
+			_vein_show(rec)
+			if int(was[0]) > 0:
+				rec["left"] = was[0]
+				rec["given"] = was[1]
+				rec["full"] = was[2]
+	for rec: Dictionary in grots:
+		if is_instance_valid(rec["node"]):
+			_grot_dress(rec)
+
+func _grot_dress(rec: Dictionary) -> void:
+	var c: Vector2i = rec["cell"]
+	var need: int = rec["need"]
+	var rock := _mng().rock(need)
+	var k := posmod(hash(c), 2)
+	var cols := VeinMesh.rock_cols(_mng().grot_rock, _mng().grot_rock, _surf_biome_at(c).grass_color)
+	var moss := _mng().grot_moss
+	for what: String in ["hill", "plug"]:
+		if is_instance_valid(rec.get(what)):
+			(rec[what] as Node3D).get_parent().remove_child(rec[what])
+			(rec[what] as Node3D).queue_free()
+	rec["hill"] = _mng_mesh(rec["node"], _mng_form("grot%d %s %s %s" % [k, moss, cols[1], cols[5]], func() -> Mesh:
+		return _mng_rock(VeinMesh.grot(k, moss), cols, 26, 0.14, false, 0.45 if moss else 0.0, VeinMesh.grot_part)), true)
+	rec["plug"] = null
+	if (_mng_sv()["open"] as Array).has(rec["key"]):
+		return
+	var pl := _mng_mesh(rec["node"], _mng_form("plug%d %d" % [k, need], func() -> Mesh:
+		return _mng_rock(VeinMesh.plug(k), VeinMesh.rock_cols(rock.darkened(0.3) if need == 1 else rock, rock), 9, 0.16, false)), true)
+	pl.position = Vector3(0, 0, -0.35)
+	rec["plug"] = pl
+
 func _mng_mesh(nd: Node3D, m: Mesh, hard := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
@@ -364,11 +408,13 @@ func _vein_show(rec: Dictionary) -> void:
 	if spent:
 		if String(surf_props.get(rec["cell"], "")) == "vein":
 			surf_props.erase(rec["cell"])
-		_mng_mesh(nd, _mng_form("rub%d %s" % [k, id], func() -> Mesh: return VeinMesh.rubble(k, v.size).mesh(cols, _own_mat(), 0.14)))
+		_mng_mesh(nd, _mng_form("rub%d %s" % [k, id], func() -> Mesh: return _mng_rock(VeinMesh.rubble(k, v.size), cols, 7, 0.14)))
 		return
 	surf_props[rec["cell"]] = "vein"
 	var f: Array = _mng_form("vein%d %s" % [k, id], func() -> Array:
 		var two := VeinMesh.vein(k, v.size)
+		if AnimeRock.on():
+			return [_mng_rock(two[0], cols, 6, 0.14), AnimeRock.build(two[1], [Color.BLACK, v.color, v.color, v.color, v.color], 26, AnimeRock.mat(true, v.glow * 0.25), 0.0, Callable(), 8)]
 		return [(two[0] as VoxGrid).mesh(cols, _own_mat(), 0.14), (two[1] as VoxGrid).mesh([Color.BLACK, v.color, v.color, v.color.lightened(0.35), v.color], _vein_mat(v), 0.22)])
 	_mng_mesh(nd, f[0], true)
 	_mng_mesh(nd, f[1])
@@ -414,11 +460,6 @@ func _grot_put(c: Vector2i, need: int) -> void:
 	nd.position = o
 	nd.rotation.y = ang
 	world_root.add_child(nd)
-	var rock := _mng().rock(need)
-	var k := posmod(hash(c), 2)
-	var cols := VeinMesh.rock_cols(_mng().grot_rock, _mng().grot_rock, _surf_biome_at(c).grass_color)
-	var moss := _mng().grot_moss
-	_mng_mesh(nd, _mng_form("grot%d %s %s %s" % [k, moss, cols[1], cols[5]], func() -> Mesh: return VeinMesh.grot(k, moss).mesh(cols, _own_mat(), 0.14, false)), true)
 	# к порогу ведёт невидимый пандус: ступенька в траве не должна останавливать
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(1.8, 0.2, 2.4)
@@ -445,13 +486,10 @@ func _grot_put(c: Vector2i, need: int) -> void:
 	var rec := {"cell": c, "o": o, "fw": fw, "need": need, "left": _mng().grot_hits, "node": nd, "plug": null, "key": key, "props": props}
 	rec["mark"] = _mng_mark(c, "grot", key)
 	grots.append(rec)
+	_grot_dress(rec)
 	_mine_purge(rec)
 	if (_mng_sv()["open"] as Array).has(key):
 		_grot_chest(rec)
-		return
-	var pl := _mng_mesh(nd, _mng_form("plug%d %d" % [k, need], func() -> Mesh: return VeinMesh.plug(k).mesh(VeinMesh.rock_cols(rock.darkened(0.3) if need == 1 else rock, rock), _own_mat(), 0.16, false)), true)
-	pl.position = Vector3(0, 0, -0.35)
-	rec["plug"] = pl
 
 func _grot_chest(rec: Dictionary) -> void:
 	(rec["mark"] as Dictionary)["done"] = true
