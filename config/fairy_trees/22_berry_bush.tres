@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ягодный куст"
+plant = 1
+tall = 1.9
+vary = 0.25
+crown_form = 0
+crown_wide = 1.25
+puffs = 6
+leaf_form = 1
+leaf_light = Color(0.749, 0.878, 0.424, 1)
+leaf_mid = Color(0.341, 0.647, 0.345, 1)
+leaf_dark = Color(0.141, 0.345, 0.416, 1)
+decor = 2
+decor_many = 18
+decor_color = Color(0.353, 0.424, 1.000, 1)
+decor_big = 1.1
+lands = PackedStringArray("home", "meadow", "trakt")
+often = 1.5

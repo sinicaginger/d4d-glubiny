@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Яблонька"
+tall = 5.0
+trunk = 4
+trunk_bend = 0.7
+trunk_thick = 1.2
+crown_form = 0
+crown_wide = 1.0
+crown_tall = 0.68
+puffs = 9
+leaf_form = 0
+leaf_light = Color(0.804, 0.918, 0.439, 1)
+leaf_mid = Color(0.384, 0.702, 0.306, 1)
+leaf_dark = Color(0.122, 0.420, 0.369, 1)
+bark_a = Color(0.647, 0.475, 0.361, 1)
+bark_b = Color(0.357, 0.231, 0.259, 1)
+decor = 3
+decor_many = 22
+decor_color = Color(1.000, 0.302, 0.302, 1)
+lands = PackedStringArray("home", "meadow")
+often = 0.9

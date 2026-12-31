@@ -167,6 +167,7 @@ func _lab_look_tick(delta: float) -> void:
 
 # «Записать» нажали: у систем свои сторожа файлов, они смотрят раз в секунду, а на паузе и вовсе спят. Позвать всех сразу
 func _lab_wrote(paths: Array) -> void:
+	_fairy_wrote(paths)
 	if surface:
 		# эти сравнивают время файла в секундах: две записи подряд они бы не различили
 		for path: String in paths:

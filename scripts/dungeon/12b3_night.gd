@@ -542,4 +542,6 @@ func _fx_list() -> Array:
 			out.append(["res://shaders/%s.gdshader" % f, quad])
 	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell"]:
 		out.append(["res://shaders/%s.gdshader" % f, quad])
+	for m: ShaderMaterial in _fairy_mats():   # сказочные деревья: у их сеток свой набор данных
+		out.append([m, FairyMesh.scrap(m.shader.resource_path.contains("wood"))])
 	return out

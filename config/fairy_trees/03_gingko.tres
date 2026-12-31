@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Золотое гинкго"
+tall = 10.0
+vary = 0.25
+trunk = 0
+trunk_thick = 0.9
+crown_form = 0
+crown_wide = 0.62
+crown_tall = 0.74
+puffs = 12
+ragged = 0.35
+leaf_form = 3
+leaf_light = Color(1.000, 0.949, 0.627, 1)
+leaf_mid = Color(1.000, 0.788, 0.239, 1)
+leaf_dark = Color(0.816, 0.478, 0.173, 1)
+leaf_two = Color(0.788, 0.851, 0.353, 1)
+leaf_two_part = 0.15
+bark_a = Color(0.647, 0.541, 0.455, 1)
+bark_b = Color(0.369, 0.290, 0.306, 1)
+lands = PackedStringArray("trakt", "meadow")
+often = 0.35

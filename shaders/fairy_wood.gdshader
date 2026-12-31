@@ -1,0 +1,59 @@
+shader_type spatial;
+// Стволы сказочных деревьев и грибы (scripts/common/fairy_mesh.gd): цвет в вершинах, нарисованные полосы коры, мох сверху, свет в два тона.
+// COLOR.a — сколько полос; UV: x — вокруг ствола, y — метры вдоль
+#include "res://shaders/blight.gdshaderinc"
+uniform float moss = 0.0;
+uniform vec3 moss_color : source_color = vec3(0.4, 0.6, 0.2);
+uniform float soft = 0.12;
+uniform float wind = 0.6;
+varying vec3 wpos;
+varying vec3 shade;
+
+float h21(vec2 p) {
+	vec3 q = fract(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+float cloudy(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+void vertex() {
+	vec3 org = MODEL_MATRIX[3].xyz;
+	float ph = org.x * 0.13 + org.z * 0.17;
+	float up = max(VERTEX.y, 0.0) * 0.1;
+	vec3 o = vec3(sin(TIME * 0.9 + ph), 0.0, cos(TIME * 0.7 + ph * 1.3)) * 0.16 * wind * (1.0 - dread_wave.w) * min(up * sqrt(up), 2.5);
+	VERTEX += (inverse(MODEL_MATRIX) * vec4(o, 0.0)).xyz;
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 b = pow(COLOR.rgb, vec3(2.2));
+	float round_ = abs(fract(UV.x) * 2.0 - 1.0);      // без шва там, где картинка смыкается
+	float s = cloudy(vec2(round_ * 9.0 + sin(UV.y * 0.9) * 0.7, UV.y * 0.8));
+	float s2 = cloudy(vec2(round_ * 21.0 + 7.0, UV.y * 1.9));
+	float near = 1.0 - smoothstep(25.0, 60.0, -VERTEX.z);
+	float line = smoothstep(0.62, 0.74, s * 0.65 + s2 * 0.45) - 0.75 * smoothstep(0.36, 0.26, s * 0.7 + s2 * 0.4);
+	b *= 1.0 - line * 0.30 * COLOR.a * near;
+	float ny = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	float m = COLOR.a * moss * step(0.001, moss);
+	float patch_ = cloudy(wpos.xz * 1.6 + wpos.y * 0.7) * 0.6 + cloudy(wpos.xz * 5.0 - wpos.y * 3.0) * 0.25;
+	b = mix(b, moss_color * (0.75 + 0.5 * s2), smoothstep(0.0, 0.08, m * 1.15 - patch_ + ny * 0.35 * m));
+	ALBEDO = max(blighted(b, wpos.xz), vec3(0.004));
+	shade = ALBEDO * vec3(0.50, 0.44, 0.62);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	AO = mix(0.8, 0.5, COLOR.a);                     // под кроной неба почти не видно
+}
+
+void light() {
+	float n = dot(NORMAL, LIGHT);
+	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.1, 0.7, ATTENUATION) : ATTENUATION;
+	float k = smoothstep(-soft, soft, n - 0.08) * a;
+	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? shade : vec3(0.0), ALBEDO, k);
+	c *= 1.0 + 0.16 * smoothstep(-soft, soft, n - 0.6) * a;
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * c / ALBEDO * 0.8;
+}

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лунное дерево"
+tall = 9.0
+vary = 0.1
+trunk = 1
+trunk_bend = 0.8
+crown_form = 7
+crown_wide = 0.8
+crown_tall = 0.74
+puffs = 17
+ragged = 0.1
+leaf_form = 1
+leaf_light = Color(0.957, 0.984, 1.000, 1)
+leaf_mid = Color(0.624, 0.831, 0.961, 1)
+leaf_dark = Color(0.353, 0.408, 0.769, 1)
+leaf_glow = 0.12
+bark_a = Color(0.545, 0.533, 0.690, 1)
+bark_b = Color(0.263, 0.251, 0.431, 1)
+moss = 0.0
+decor = 5
+decor_many = 9
+decor_color = Color(1.000, 0.898, 0.541, 1)
+decor_glow = 0.5
+lands = PackedStringArray("wastes", "snow")
+often = 1.0

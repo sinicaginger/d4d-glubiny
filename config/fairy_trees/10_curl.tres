@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Завиток"
+tall = 8.0
+trunk = 2
+trunk_bend = 0.8
+crown_form = 8
+crown_wide = 0.72
+crown_tall = 0.8
+puffs = 16
+ragged = 0.15
+leaf_form = 0
+leaf_light = Color(0.788, 1.000, 0.816, 1)
+leaf_mid = Color(0.310, 0.816, 0.643, 1)
+leaf_dark = Color(0.165, 0.435, 0.627, 1)
+leaf_two = Color(0.722, 0.941, 0.416, 1)
+leaf_two_part = 0.45
+leaf_two_how = 1
+bark_a = Color(0.627, 0.498, 0.627, 1)
+bark_b = Color(0.341, 0.247, 0.420, 1)
+lands = PackedStringArray("wastes", "desert")
+often = 0.8

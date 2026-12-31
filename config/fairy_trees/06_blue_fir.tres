@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лунная ель"
+tall = 12.0
+vary = 0.3
+trunk = 0
+trunk_thick = 0.8
+crown_form = 2
+crown_wide = 0.5
+crown_tall = 0.88
+puffs = 8
+ragged = 0.3
+leaf_form = 6
+leaf_light = Color(0.769, 0.949, 0.894, 1)
+leaf_mid = Color(0.310, 0.682, 0.624, 1)
+leaf_dark = Color(0.125, 0.333, 0.498, 1)
+bark_a = Color(0.541, 0.416, 0.369, 1)
+bark_b = Color(0.290, 0.204, 0.251, 1)
+moss = 0.2
+lands = PackedStringArray("snow")
+often = 14.0
