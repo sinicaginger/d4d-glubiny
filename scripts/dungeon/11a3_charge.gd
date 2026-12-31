@@ -189,7 +189,7 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 		if was < top and chg_k >= top:
 			_full_draw()
 			Audio.play("spark", player.global_position, -8.0, 1.3)
-		if what == "melee":
+		if what == "melee" and not _own_way():
 			face_t = maxf(face_t, 0.12)
 	elif chg_on and what == "melee" and free and not lmb and _chg_latch:
 		chg_on = false
@@ -282,9 +282,13 @@ func _chg_strike(k: float) -> void:
 	var w := super._weapon()
 	var s := _style(w)
 	mana = maxf(0.0, mana - k * max_mana)
-	if _orbit_on() and CFG.tp_face_on_attack:
-		player.rotation.y = _face_yaw()
-	face_t = 0.6
+	face_own = NAN
+	if _own_way():
+		_turn_to_hit(maxf(float(w.get("reach", 2.0)) * CFG.hero_reach, s.charge_reach if s != null else 3.0))
+	else:
+		if _orbit_on() and CFG.tp_face_on_attack:
+			player.rotation.y = _face_yaw()
+		face_t = 0.6
 	_chg_now = k
 	_chg_dir = _look_flat()
 	_chg_from = player.global_position

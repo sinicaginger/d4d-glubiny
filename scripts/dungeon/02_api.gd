@@ -772,6 +772,12 @@ func _ro_aim(_exact := false) -> Vector3:
 func _face_yaw() -> float:
 	return 0.0  # → 10b_ro_camera.gd
 
+func _own_way() -> bool:
+	return false  # → 10b_ro_camera.gd
+
+func _turn_to_hit(_far: float) -> void:
+	pass  # → 10b_ro_camera.gd
+
 func _seen_k() -> float:
 	return 1.0  # → 10_enemies.gd
 
