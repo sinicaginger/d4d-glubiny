@@ -105,9 +105,12 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	# надетые вещи (WornVox): что закрыто ими целиком, того у тела нет
 	var worn: Array = model.get_meta("worn", []) if d != null and d.enabled and not sprites else []
 	if not worn.is_empty():
-		d = WornVox.under(d, worn)
+		d = WornVox.under(d, worn) if d.figure < AnimeBody.FIGURE else AnimeBody.worn(d, worn)
 	skeleton(sk, d)
 	model.add_to_group(CharInk.PEOPLE)
+	for ch in sk.get_children():
+		if ch is MeshInstance3D and ch.has_meta("hero_vox"):   # гладкое тело (AnimeBody)
+			ch.free()
 	for ba in sk.get_children():
 		if not (ba is BoneAttachment3D):
 			continue
@@ -117,6 +120,13 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			elif ch is MeshInstance3D:
 				(ch as MeshInstance3D).visible = d == null or not d.enabled
 	if d == null or not d.enabled:
+		return
+	VrmHero.remove(sk)
+	var doll := VrmHero.want(model)      # модель из файла .vrm
+	if doll != "" and not sprites and VrmHero.dress(sk, doll):
+		return
+	if d.figure >= AnimeBody.FIGURE and not sprites:
+		AnimeBody.dress(sk, d)
 		return
 	var cols := _cols(d)
 	var done := {}

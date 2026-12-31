@@ -736,6 +736,9 @@ func _tent_use() -> void:
 	pass
 
 # герой погиб: отнять вещи и вернуть строку для журнала → 12z3_death.gd
+func _death_fall(_delta: float) -> void:
+	pass  # → 12z3_death.gd
+
 func _death_loss() -> String:
 	return ""
 

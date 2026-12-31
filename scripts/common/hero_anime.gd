@@ -7,7 +7,7 @@ extends RefCounted
 ## Включается фигурой (HeroLookDef.figure); пропорции фигур — config/hero_figures/*.tres, их можно править.
 
 const DIR := "res://config/hero_figures/"
-const FILES := ["", "1_legkoe.tres", "2_anime.tres", "3_kak_druzya.tres", "4_krupnye_kubiki.tres"]
+const FILES := ["", "1_legkoe.tres", "2_anime.tres", "3_kak_druzya.tres", "4_krupnye_kubiki.tres", "5_gladkoe.tres", "6_miloe.tres"]
 # что берётся из файла фигуры; остальное (цвета, причёска, одежда) — у самого героя
 const FIELDS := ["voxel", "shade", "head_size", "torso_width", "torso_depth", "hips_width", "arm_thick", "leg_thick", "hand_size", "foot_size",
 	"leg_length", "arm_length", "torso_length", "neck_length", "shoulder_width", "hip_width",
@@ -109,7 +109,11 @@ static func ahead(look: HeroLookDef, mat: Material) -> bool:
 	HeroVox.skeleton(sk, d)
 	var w := {"out": {}}
 	w["task"] = WorkerThreadPool.add_task(func() -> void:
-		w["out"] = _make(sk, d, mat)
+		if d.figure >= AnimeBody.FIGURE:      # гладкие собирает AnimeBody, здесь — только отметка «готово»
+			AnimeBody.warm(sk, d)
+			w["out"] = {"smooth": true}
+		else:
+			w["out"] = _make(sk, d, mat)
 		rig.free.call_deferred())
 	_wait[h] = w
 	return false
