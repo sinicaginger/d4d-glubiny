@@ -193,8 +193,8 @@ func _end_run(won: bool) -> void:
 		sv["best"] = floor_level
 	if won:
 		sv["wins"] = int(sv.get("wins", 0)) + 1
-	end_stats = "%s · %s, этаж %d/%d\nУровень %d · убито врагов %d · золото +%d · реликвий %d" % [
-		("Класс: " if Game.classes_on() else "") + _hero_title(), loc["name"], run_floor, last_floor, level, kills, maxi(0, run_gold), relics.size()]
+	end_stats = "%s · %s, этаж %d/%d\n%sубито врагов %d · золото +%d · реликвий %d" % [
+		("Класс: " if Game.classes_on() else "") + _hero_title(), loc["name"], run_floor, last_floor, "Уровень %d · " % level if _lv_on() else "", kills, maxi(0, run_gold), relics.size()]
 	_save()
 	_clear_world()
 	_set_scr("end")

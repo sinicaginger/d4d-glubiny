@@ -44,3 +44,5 @@ glow_power = 0.7
 rare_coat = Color(0.82, 0.8, 0.86, 1)
 rare_stripe = Color(0.66, 0.64, 0.78, 1)
 rare_accent = Color(0.36, 0.5, 0.9, 1)
+perk = 2
+perk_power = 14.0

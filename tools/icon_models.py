@@ -2072,6 +2072,31 @@ def _():
     m.line((-6, 0, 0), (4, 0, 12), "H", .9).box(1, -2, 10, 9, 2, 14, "B")
     return m.box(0, -1, 11, 0, 1, 13, "B-").box(-8, -3, 0, 8, 3, 0, "C")
 
+@item("dream_seed")
+def _():
+    """семя грёз: тёплое зерно в скорлупке с двумя ростками, вокруг три искры"""
+    m = M()
+    def grain(x, y, z):
+        if x * x + y * y + (z - 1) ** 2 < 5:
+            return "#fffbe6"
+        return "#fff0bd" if z > 2.5 else "#ffd982" if z > -1 else "#f2b45c"
+    m.ell(0, 0, 6, 4.2, 4.2, 5.4, grain)
+    for x in range(-6, 7):            # чашечка: пять лепестков скорлупы, снизу целая
+        for y in range(-6, 7):
+            for z in range(0, 7):
+                r = math.hypot(x, y) / 5.4
+                q = ((z - 6) / 6.6)
+                if .80 < r * r + q * q <= 1.12 and z <= 3 + 2.4 * math.cos(math.atan2(y, x) * 5):
+                    m.put(x, y, z, "#6f5a9e" if z < 2 else "#8d78c4" if z < 4 else "#b3a2e6")
+    m.line((0, 0, 11), (0, 0, 13), "#8fd6a8")
+    for sx in (-1, 1):                # два листика
+        for k in range(1, 6):
+            h = 13 + [0, 1, 2, 2, 1, 0][k]
+            w = [0, 0, 1, 1, 1, 0][k]
+            for y in range(-w, w + 1):
+                m.put(sx * k, y, h, "#c6f5d2" if y == 0 else "#8fe0b4")
+    return m
+
 
 if __name__ == "__main__":
     force = "--force" in sys.argv

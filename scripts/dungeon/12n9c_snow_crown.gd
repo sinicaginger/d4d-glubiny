@@ -258,7 +258,7 @@ func _crown_halls() -> void:
 func _land_level(c: Vector2i) -> int:
 	var lv := super(c)
 	if snow_crown.has("door") and c == snow_crown["door"]["cell"] and _crown_def().over_hero >= 0:
-		return mini(lv, level + _crown_def().over_hero)
+		return mini(lv, _might() + _crown_def().over_hero)
 	return lv
 
 func _setup_zone_biomes() -> void:

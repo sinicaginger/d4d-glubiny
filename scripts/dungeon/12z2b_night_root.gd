@@ -604,7 +604,7 @@ func _nr_wave(o: Vector3) -> void:
 			if not _find_free(_cell_of(p)):
 				continue
 			p.y = _surf_h(p)
-			var e := _spawn_enemy(p, kinds.pick_random(), mini(mini(_land_level(_cell_of(o)), _wild_cap(o)), level + _nrd().wave_over))
+			var e := _spawn_enemy(p, kinds.pick_random(), mini(mini(_land_level(_cell_of(o)), _wild_cap(o)), _might() + _nrd().wave_over))
 			e["nr"] = true
 			e["nt_at"] = 0.0
 			e["leash"] = 60.0

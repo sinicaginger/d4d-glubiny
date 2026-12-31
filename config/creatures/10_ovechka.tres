@@ -36,3 +36,5 @@ rare_stripe = Color(0.2, 0.19, 0.25, 1)
 rare_accent = Color(1, 0.85, 0.4, 1)
 gift = 11
 gift_every = 14.0
+perk = 1
+perk_power = 14.0

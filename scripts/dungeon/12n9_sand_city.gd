@@ -396,7 +396,7 @@ func _sand_lamp(c: Vector2i, teal: bool) -> void:
 func _land_level(c: Vector2i) -> int:
 	var lv := super(c)
 	if not sand_city.is_empty() and sand_city.has("door") and c == sand_city["door"]["cell"] and _sand_def().over_hero >= 0:
-		return mini(lv, level + _sand_def().over_hero)
+		return mini(lv, _might() + _sand_def().over_hero)
 	return lv
 
 # в городе все ярусы свои, без чужих пещер

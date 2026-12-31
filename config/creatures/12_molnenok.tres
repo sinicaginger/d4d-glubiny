@@ -51,3 +51,5 @@ way_need = 3
 grown_title = "Грозорог"
 grown_form = 22
 grown_size = 1.25
+perk = 6
+perk_power = 0.06

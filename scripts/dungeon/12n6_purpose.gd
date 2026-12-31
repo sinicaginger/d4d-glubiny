@@ -51,7 +51,7 @@ func _xp_foe_k(e: Dictionary) -> float:
 	return _purpose().boss_k if e.has("fboss") or e.has("gboss") or String(e["kind"]) == "boss" else _purpose().kill_k
 
 func _quest_reward_text(q: Dictionary) -> String:
-	return "%d зол., %d опыта" % [int(q["gold"]), _xp_worth("quest", int(q["xp"]))]
+	return "%d зол.%s" % [int(q["gold"]), _xp_txt(_xp_worth("quest", int(q["xp"])))]
 
 # новый друг — большое событие, а не «победа над врагом»
 func _cr_befriend(c: Dictionary) -> void:

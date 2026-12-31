@@ -609,7 +609,7 @@ func _cargo_fear(cd: CargoDef) -> Array[String]:
 
 # кого можно встретить: top — самый высокий уровень земли по дороге
 func _card_foes(top: int) -> String:
-	return "\n" + ("Места там опасные." if top > level + 5 else ("Встретить могут всякое." if top >= level - 5 else "Дорога тихая."))
+	return "\n" + ("Места там опасные." if top > _might() + 5 else ("Встретить могут всякое." if top >= _might() - 5 else "Дорога тихая."))
 
 # карточка груза: куда, через какие земли, чего боится, сколько заплатят
 func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
@@ -639,7 +639,7 @@ func _cargo_card(c: Dictionary, from: Vector2i, who: String) -> Dictionary:
 	var pay := _cargo_pay(c, 100.0)
 	return {"map": _card_map(from, to, String(c["name"]), plan), "map_open": _dlv().card_map_open, "title": cd.title + (" · " + _dlv().rich_word if bool(c.get("rich", false)) else ""), "giver": who, "ask": "«%s»" % _dlv_fmt(cd.ask if cd.ask != "" else cd.note, c, from), "task": way,
 		"bring": "%s кг%s%s" % [String.num(cd.kg, 1).trim_suffix(".0"), _dlv().card_strong.replace("{kg}", str(int(round(_cargo_felt(cd.kg * _dlv().weight * _gift("light")))))) if _strong_kg() >= 1.0 and _dlv().weight > 0.0 else "", ("  ·  боится: " + ", ".join(fear)) if not fear.is_empty() else "  ·  выдержит многое"],
-		"reward": "%d золота · %d опыта, если донести целым" % [pay.x, pay.y]}
+		"reward": "%d золота%s, если донести целым" % [pay.x, _xp_txt(pay.y, " · ")]}
 
 # карта в карточке: тот же рисунок, что на большой карте, откуда и куда нести и пешая дорога
 func _card_map(from: Vector2i, to: Vector2i, title: String, plan := {}) -> Dictionary:
@@ -690,7 +690,7 @@ func _card_guards(plan: Dictionary) -> String:
 func _guard_word(lv: int) -> String:
 	var d := _dlv()
 	# отряд опаснее одиночки своего уровня, поэтому «по силам» — это уровень не выше твоего
-	return d.guard_weak if lv < level - 4 else (d.guard_even if lv <= level else (d.guard_strong if lv <= level + 4 else d.guard_deadly))
+	return d.guard_weak if lv < _might() - 4 else (d.guard_even if lv <= _might() else (d.guard_strong if lv <= _might() + 4 else d.guard_deadly))
 
 # что встретится у прямой дороги: ночлег, заправки, захваченные земли
 func _card_more(from: Vector2i, to: Vector2i) -> String:
@@ -1010,7 +1010,7 @@ func _cargo_deliver() -> void:
 	route_pts.clear()
 	dlv_n += 1
 	sv["gold"] = int(sv.get("gold", 0)) + pay.x
-	_log_reward("cargo", cd.title, "%d зол., %d опыта" % [pay.x, pay.y])
+	_log_reward("cargo", cd.title, "%d зол.%s" % [pay.x, _xp_txt(pay.y)])
 	Audio.play("quest_turn_in")
 	if int(c["vi"]) != -2:
 		_poi_opened("dlv%d" % int(c["vi"]))   # сюда уже приносили: этим может пользоваться сюжет
@@ -1110,7 +1110,7 @@ func _cargo_kg() -> float:
 
 # с уровнем герой крепче: часть веса он уже не замечает. Совсем невесомым груз не станет
 func _strong_kg() -> float:
-	return _dlv().strong_kg * float(level - 1)
+	return _dlv().strong_kg * float(_body_lvl() - 1)
 
 func _cargo_felt(kg: float) -> float:
 	return maxf(kg * 0.2, kg - _strong_kg())

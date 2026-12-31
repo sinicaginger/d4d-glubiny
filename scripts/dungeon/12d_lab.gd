@@ -617,7 +617,7 @@ func _lab_fight() -> void:
 	lab_m = {}
 	var lv := int(lab_cfg["lvl"])
 	if lv <= 0:
-		lv = level
+		lv = _might()
 	var n := 0
 	var mid := Vector3.ZERO
 	for row: Array in lab_cfg["rows"]:
@@ -669,7 +669,7 @@ func _lab_weapon() -> void:
 	if keep.has("lab_prev"):
 		keep = keep["lab_prev"]
 	var fl := floor_level
-	floor_level = maxi(1, level)
+	floor_level = maxi(1, _might())
 	var it := _make_weapon(clampi(int(lab_cfg["rar"]), 0, 3), String(lab_cfg["weapon"]), true)
 	floor_level = fl
 	it["keep"] = true
@@ -764,7 +764,7 @@ func _lab_meter() -> void:
 # «Попробовать» — вместо мира строится маленькая полянка, где есть только этот биом: рельеф, деревья, климат, враги.
 # Правки биома видны на ней за пару секунд. Герой не сохраняется, при возврате он такой же и там же, где был.
 
-const TRY_KEEP: Array[String] = ["level", "xp", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
+const TRY_KEEP: Array[String] = ["level", "xp", "grown", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
 	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_more", "guard_won", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs", "cr_book", "cr_team", "beast_met", "beast_kills", "wonders", "wd_sleep", "wd_back"]
 var _try_was := {}
 var _try_lbl: Label = null

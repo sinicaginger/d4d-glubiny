@@ -229,7 +229,7 @@ func _input(event: InputEvent) -> void:
 		# весь лог: мышь отпускается, чтобы листать колесом над сообщениями; Y ещё раз — закрыть
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud_ui.toggle_log_full() else _mouse_play_mode()
 		get_viewport().set_input_as_handled()
-	elif k == KEY_K and call("_pd").enabled:
+	elif k == KEY_K and call("_pd").enabled and (_lv_on() or _skills_on()):
 		_open_prog()
 		get_viewport().set_input_as_handled()
 	elif _skill_key(k) != "" and _skill_use(_skill_key(k)):

@@ -638,11 +638,11 @@ func _fr_zap(f: Dictionary, e: Dictionary, dmg: float) -> void:
 
 # твой удар: по лучшему оружию в рюкзаке, что бы ни было сейчас в руке
 func _fr_power() -> float:
-	var w := float(_weapon().get("dmg", 3.0))
+	var w := _weapon()
 	for it: Dictionary in inv:
-		if not it.is_empty() and String(it["slot"]) == "weapon":
-			w = maxf(w, float(it.get("dmg", 0.0)))
-	return (w + float(level - 1) * 0.5) * CFG.hero_damage
+		if not it.is_empty() and String(it["slot"]) == "weapon" and float(it.get("dmg", 0.0)) > float(w.get("dmg", 3.0)):
+			w = it
+	return (float(w.get("dmg", 3.0)) + _dmg_up(w)) * CFG.hero_damage
 
 # ───── НАХОДКИ ─────
 

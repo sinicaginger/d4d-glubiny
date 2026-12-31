@@ -589,7 +589,7 @@ func _kick() -> void:
 		to_e.y = 0.0
 		if to_e.length() < 1.9 + float(e["rad"]) and look.dot(to_e.normalized()) > 0.5:
 			var heavy := String(e["kind"]) == "boss" or String(e["kind"]) == "golem" or String(e["kind"]) == "ogre"
-			_hit_enemy(e, 2.0 + float(level) * 0.3, look, 0.0, CFG.kick_stun)
+			_hit_enemy(e, 2.0 + float(_body_lvl()) * 0.3, look, 0.0, CFG.kick_stun)
 			e["vel"] = look * CFG.kick_push * (0.27 if heavy else 1.0)
 			e["kicked"] = 0.6
 			hit = true

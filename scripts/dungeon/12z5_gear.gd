@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z3_death.gd"
+extends "res://scripts/dungeon/12z4_hero_grow.gd"
 # ВЕЩИ ОЩУТИМЫ. Настройки — config/gear.tres (GearDef). Галочка снята — все числа прежние.
 # Ступень вещи (редкость: простое, медь, железо, звёздное) умножает её урон и броню. Враги дальних земель крепче настолько же:
 # со своей ступенью бой такой же, как был, с прежней — дольше и больнее.
@@ -284,8 +284,11 @@ func _gear_line(it: Dictionary) -> String:
 		var worn: Dictionary = equip.get(String(it["slot"]), {})
 		if is_same(it, worn):
 			return "%s: держишь %s" % [d.title, _gear_vs(_gear_hold(armor, max_hp), 0)]
-		return "%s: держишь %s" % [d.title, _gear_vs(_gear_hold(armor + _gear_armor(it) - _gear_armor(worn), max_hp + float(it.get("hp", 0.0)) - float(worn.get("hp", 0.0))), _gear_hold(armor, max_hp))]
+		return "%s: держишь %s" % [d.title, _gear_vs(_gear_hold(armor + _gear_armor(it) - _gear_armor(worn), max_hp + _worn_hp(it) - _worn_hp(worn)), _gear_hold(armor, max_hp))]
 	return ""
+
+func _worn_hp(it: Dictionary) -> float:
+	return float(it.get("hp", 0.0))
 
 # для чего вещь — двумя словами: то, чем она отличается от соседних
 func _gear_role(it: Dictionary) -> String:

@@ -206,7 +206,9 @@ func _ehp_k(lv: int) -> float:
 
 # враг старше героя (game_config level_gap_*): по нему урон меньше (to_enemy), он бьёт больнее
 func _gap_k(elv: int, per: float, to_enemy: bool) -> float:
-	var d := clampi(elv - level, 0, CFG.level_gap_max)
+	if not _lv_on():
+		return 1.0   # без уровней враг силён сам по себе, без поправки на героя
+	var d := clampi(elv - _own_lvl(), 0, CFG.level_gap_max)
 	if d <= CFG.level_gap_free:
 		return 1.0
 	var n := float(d - CFG.level_gap_free)
@@ -1355,9 +1357,9 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 		lab.modulate = Color(1.0, 0.75, 0.3) if elite else Color(1.0, 0.92, 0.8)
 		if world_on and _wdef().plate_level_colors:
 			lab.modulate = _lvl_color(int(e.get("lvl", level)))
-		e["plate_hl"] = level
-	elif near and world_on and int(e.get("plate_hl", -1)) != level and _wdef().plate_level_colors:
-		e["plate_hl"] = level   # герой вырос — цвет врага пересчитать
+		e["plate_hl"] = _might()
+	elif near and world_on and int(e.get("plate_hl", -1)) != _might() and _wdef().plate_level_colors:
+		e["plate_hl"] = _might()   # герой вырос — цвет врага пересчитать
 		lab.modulate = _lvl_color(int(e.get("lvl", level)))
 	var hurt := float(e["hp"]) < float(e["max_hp"]) - 0.01
 	bar.visible = near and (CFG.plate_hp_always or t > 0.0 or hurt)
@@ -2730,14 +2732,14 @@ func _xp_mul(elvl: int) -> float:
 	if not world_on:
 		return 1.0
 	var wd := _wdef()
-	var diff := elvl - level
+	var diff := elvl - _might()
 	if diff <= -wd.xp_gray_gap:
 		return 0.1
 	return clampf(1.0 + float(diff) * wd.xp_level_step, 0.1, 2.0)
 
 # цвет уровня врага: серый (почти без опыта), зелёный (легко), жёлтый (ровня), оранжевый, красный (опасно)
 func _lvl_color(elvl: int) -> Color:
-	var diff := elvl - level
+	var diff := elvl - _might()
 	if diff <= -_wdef().xp_gray_gap:
 		return Color(0.62, 0.62, 0.62)
 	if diff <= -3:

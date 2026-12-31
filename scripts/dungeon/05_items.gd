@@ -498,9 +498,9 @@ func _recalc() -> void:
 	stam_regen_bonus += float(pb.get("sregen", 0.0))
 	mana_b += float(pb.get("mana", 0.0))
 	armor += float(pb.get("armor", 0.0))
-	max_hp = (BASE_HP + float(level - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
+	max_hp = (BASE_HP + float(_own_lvl() - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
 	player_hp = minf(player_hp, max_hp)
-	max_mana = BASE_MANA + float(level - 1) * 3.0 + mana_b
+	max_mana = BASE_MANA + float(_own_lvl() - 1) * 3.0 + mana_b
 	mana = minf(mana, max_mana)
 	_note_stats()
 	call("_worn_check")   # надетое видно на герое (05c_worn.gd)
@@ -694,7 +694,7 @@ func _potion_effect(eff: String) -> void:
 				e["aggro"] = false
 		"confuse": timed["confuse"] = 10.0
 		"blind": timed["blind"] = 12.0
-		"xp": _gain_xp(_xp_need() - xp, "potion")
+		"xp": _xp_potion()
 		"gold":
 			for k in range(8):
 				_drop_gold(pp + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), randi_range(2, 6) * floor_level)

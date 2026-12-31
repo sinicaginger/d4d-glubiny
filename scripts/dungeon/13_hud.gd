@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z5_gear.gd"
+extends "res://scripts/dungeon/12z6_build.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -70,12 +70,14 @@ func _update_hud_ui() -> void:
 	if not play:
 		return
 	hud_ui.bar_text = CFG.bar_text
+	hud_ui.xp_on = _lv_on()
+	hud_ui.grow = _bar_grow()
 	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, _mana_shown(), max_mana, float(xp) / float(_xp_need()), guard_break > 0.0, "%d / %d" % [xp, _xp_need()])
 	hud_ui.set_friends(call("_fr_bars"))
 	if surface:
-		hud_ui.set_info("Ур. %d   Золото %d" % [level, int(sv["gold"])])   # открытый мир — этажей нет
+		hud_ui.set_info("%sЗолото %d" % [_lvl_word(), int(sv["gold"])])   # открытый мир — этажей нет
 	else:
-		hud_ui.set_info("Ур. %d   Золото %d   Этаж %d/%d" % [level, int(sv["gold"]), run_floor, last_floor])
+		hud_ui.set_info("%sЗолото %d   Этаж %d/%d" % [_lvl_word(), int(sv["gold"]), run_floor, last_floor])
 	var eff: Array = []
 	for key: String in timed.keys():
 		var tn: Array = TIMED_NAMES.get(key, [key, Color.WHITE])

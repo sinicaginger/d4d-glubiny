@@ -99,6 +99,6 @@ func _world_end_run(won: bool) -> bool:
 
 func _weapon() -> Dictionary:
 	var w := super()
-	if not w.has("n") and level > 1 and w["name"] == "Кулаки" and _death().fists_grow:
-		w["dmg"] = float(w["dmg"]) * (1.0 + 0.16 * float(level - 1))   # как у оружия: _power в 05_items.gd
+	if not w.has("n") and _body_lvl() > 1 and w["name"] == "Кулаки" and _death().fists_grow:
+		w["dmg"] = float(w["dmg"]) * (1.0 + 0.16 * float(_body_lvl() - 1))   # как у оружия: _power в 05_items.gd
 	return w
