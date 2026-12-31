@@ -160,6 +160,8 @@ func _gr_form(d: CreatureDef) -> CreatureDef:
 			g.own_vox = ""
 		if d.grown_title != "":
 			g.title = d.grown_title
+		if not d.id.begins_with("m:"):
+			g.set_meta("grown", true)       # расписанной фигуре: брать взрослую
 		_gr_forms[d.id] = g
 	return _gr_forms[d.id]
 

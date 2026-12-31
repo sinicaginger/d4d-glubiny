@@ -5,6 +5,7 @@ uniform sampler2D bump : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D mask : filter_linear_mipmap, hint_default_black;
 uniform vec4 mod = vec4(1.0);          // вспышка от удара, таяние
 uniform vec3 dye = vec3(1.0);          // во сколько раз выбранный цвет отличается от нарисованного
+uniform float swap = 0.0;               // 1 — красное и синее меняются местами: синее пламя
 uniform float soft = 0.06;
 uniform float rim = 0.35;
 uniform float jelly = 0.0;             // студень: свет проходит насквозь
@@ -43,6 +44,7 @@ varying float shine;
 void fragment() {
 	vec3 t = texture(tex, UV).rgb;
 	vec3 k = texture(mask, UV).rgb;
+	t = mix(t, t.bgr, swap * k.r);
 	t *= mix(vec3(1.0), dye, k.r);
 	t = pow(min(t, vec3(1.0)), vec3(0.86));     // цвета в игре гуще, чем на рисунке
 	NORMAL_MAP = texture(bump, UV).xyz;

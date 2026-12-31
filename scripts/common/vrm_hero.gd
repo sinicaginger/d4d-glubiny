@@ -3,7 +3,7 @@ class_name VrmHero
 extends Node3D
 ## ГЕРОЙ ИЗ ФАЙЛА .vrm (программа VRoid Studio и другие): models/vroid/<имя>.vrm. Какой файл — config/anime.tres → hero («» — обычная фигура).
 ## Модель читается прямо из файла, без импорта: положили файл в папку — он появился в списке. Свой скелет модели повторяет движения
-## скелета героя (hero_rig), волосы и ленты качаются сами. Предметы в руках висят на костях героя, как у всех фигур.
+## скелета героя (hero_rig), волосы и ленты качает HairSwing. Предметы в руках висят на костях героя, как у всех фигур.
 
 const DIR := "res://models/vroid/"
 # кость модели (имя из стандарта VRM) ← кость героя
@@ -30,6 +30,7 @@ static func relight() -> void:
 		m.set_shader_parameter("soft", c.soft)
 		m.set_shader_parameter("look", c.look)
 	AnimeGear.relight()
+	HairSwing.retune(Engine.get_main_loop() as SceneTree)
 
 static func list() -> PackedStringArray:
 	var o := PackedStringArray()
@@ -196,7 +197,7 @@ static func _blink(st: GLTFState, v: Dictionary, o: Dictionary) -> void:
 	for b: Dictionary in binds:
 		o["blink"].append([st.get_meshes()[int(b["mesh"])].mesh.resource_name if b.has("mesh") else _bone(st, int(b["node"])), int(b["index"])])
 
-# качающиеся цепочки: корень, конец, упругость, вес, сопротивление, толщина
+# качающиеся цепочки: корень и конец. Упругость у всех своя, по длине пряди (HairSwing): в файлах она под другую программу
 static func _springs(st: GLTFState, ext: Dictionary, v: Dictionary, o: Dictionary) -> void:
 	var nodes: Array = st.json["nodes"]
 	for g: Dictionary in (v.get("secondaryAnimation", {}) as Dictionary).get("boneGroups", []):
@@ -206,13 +207,12 @@ static func _springs(st: GLTFState, ext: Dictionary, v: Dictionary, o: Dictionar
 			var e := int(r)
 			while not (nodes[e].get("children", []) as Array).is_empty():
 				e = int(nodes[e]["children"][0])
-			o["springs"].append([_bone(st, int(r)), _bone(st, e), float(g.get("stiffiness", 1.0)), float(g.get("gravityPower", 0.0)), float(g.get("dragForce", 0.4)), float(g.get("hitRadius", 0.01))])
+			o["springs"].append([_bone(st, int(r)), _bone(st, e)])
 	for g: Dictionary in (ext.get("VRMC_springBone", {}) as Dictionary).get("springs", []):
 		var js: Array = g.get("joints", [])
 		if js.size() < 2:
 			continue
-		var a: Dictionary = js[0]
-		o["springs"].append([_bone(st, int(a["node"])), _bone(st, int(js[-1]["node"])), float(a.get("stiffness", 1.0)), float(a.get("gravityPower", 0.0)), float(a.get("dragForce", 0.5)), float(a.get("hitRadius", 0.01))])
+		o["springs"].append([_bone(st, int(js[0]["node"])), _bone(st, int(js[-1]["node"]))])
 
 # ───── сборка на герое ─────
 
@@ -229,7 +229,8 @@ var _hands := {}                    # рука → кость кисти мод�
 var _wide := ARM_WIDE              # насколько отведены опущенные руки
 var _head := -1
 var _neck := -1
-var _chest := -1
+var _chains: Array = []             # пряди: [корень, конец]
+var _body := {}                     # кости, сквозь которые волосы не проходят
 var _faces: Array[MeshInstance3D] = []
 var _lids: Array = []               # [сетка, номер формы]
 var _t := 0.0
@@ -297,7 +298,6 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	_wide = ARM_WIDE + AnimeGear.wide(worn)
 	_head = at.call("head")
 	_neck = at.call("neck")
-	_chest = at.call("upperChest")
 	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
 		if String(mi.name).begins_with("Gear_"):
 			continue
@@ -316,7 +316,10 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 		if at.call(q + "Hand") >= 0:
 			_hands[q] = at.call(q + "Hand")
 	_fingers(bones, turn)
-	_shake(src["springs"])
+	for q: Array in src["springs"]:
+		if not String(q[0]).contains("Skirt"):      # полы одежды держатся ног, им качаться нельзя
+			_chains.append(q)
+	_body = {"head": _head, "neck": _neck, "chest": at.call("chest"), "hips": at.call("hips"), "arm_l": at.call("leftUpperArm"), "arm_r": at.call("rightUpperArm")}
 	sk.add_child(self)
 	if not sk.skeleton_updated.is_connected(_follow):
 		sk.skeleton_updated.connect(_follow)
@@ -355,29 +358,11 @@ func _bend(bones: Dictionary, turn: Basis, sides: Array, fist: bool) -> Dictiona
 				n += 1
 	return o
 
-func _shake(list: Array) -> void:
-	if list.is_empty():
+# волосы, шарф, косы, хвост (HairSwing). Только когда модель уже в дереве
+func _ready() -> void:
+	if _chains.is_empty() or _my.has_node("Hair"):
 		return
-	var sp := SpringBoneSimulator3D.new()
-	sp.name = "Spring"
-	_my.add_child(sp)
-	sp.setting_count = list.size()
-	for i in list.size():
-		var q: Array = list[i]
-		sp.set_root_bone_name(i, q[0])
-		sp.set_end_bone_name(i, q[1])
-		sp.set_stiffness(i, q[2] * 1.6)
-		sp.set_gravity(i, q[3])
-		sp.set_drag(i, q[4])
-		sp.set_radius(i, q[5])
-	for c: Array in [[_head, Vector3(0, 0.075, 0), 0.085], [_neck, Vector3(0, 0.02, 0), 0.045], [_chest, Vector3(0, 0.03, 0), 0.085]]:
-		if c[0] < 0:
-			continue
-		var s := SpringBoneCollisionSphere3D.new()
-		s.radius = c[2]
-		sp.add_child(s)
-		s.bone = c[0]
-		s.position_offset = c[1]
+	HairSwing.hang(_my, _chains, _body)
 
 # опущенная рука отводится от бока; поднятая (удар, бег, щит) остаётся где была. {кость героя: добавочный поворот}
 func _arms() -> Dictionary:

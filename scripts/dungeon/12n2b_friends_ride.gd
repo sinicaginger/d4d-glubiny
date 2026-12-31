@@ -86,7 +86,8 @@ func _ur_near() -> Array:
 # тело друга в башне: шар радиуса r. p — где середина, turn — как повёрнут, lean, sway — наклон и как быстро, flat, bob — сплющило и пружинит
 func _fr_ball(f: Dictionary) -> Dictionary:
 	var lk: CreatureLook = f["node"]
-	var k := lk.ride_scale(_crd().ride_size, _crd().ride_big)
+	var tall := minf(_crd().ride_big, _crd().ride_grown) if AnimeBeast.friend_on(lk.def) and AnimeBeast.is_grown(lk.def) else _crd().ride_big      # взрослые звери длинные и рогатые: в полный рост не помещаются
+	var k := lk.ride_scale(_crd().ride_size, tall)
 	var h := absi(hash(f["id"]))
 	return {"k": k, "r": lk.ball() * k, "mid": lk.ball_mid() * k, "low": lk.seated()["low"] * k, "front": lk.seated()["front"] * k, "back": lk.seated()["back"] * k, "wide": lk.seated()["wide"] * k, "p": Vector3.ZERO, "turn": Quaternion.IDENTITY, "lean": Vector3.ZERO, "lean0": Vector3.ZERO, "sway": Vector3.ZERO, "flat": 0.0, "flat0": 0.0, "bob": 0.0, "hop": 0.0, "hop0": 0.0, "vy": 0.0,
 		"yaw": lerpf(-1.3, 1.3, float(h % 97) / 96.0), "to": TAU * float(h / 9973 % 83) / 83.0}
