@@ -1182,6 +1182,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 			stamina = maxf(0.0, stamina - (0.0 if riding else CFG.jump_cost))
 			on_floor = false
 			Audio.play("jump", player.global_position)
+			if not riding:   # верхом прыгает птица
+				Audio.voice("jump", player.global_position)
 		elif jump_buf > 0.0 and not on_floor and not riding and not water and _cloak_jump():
 			on_floor = false
 		elif riding and not on_floor and not water and _wdef().mount_fly:

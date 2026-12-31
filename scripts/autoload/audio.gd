@@ -71,6 +71,14 @@ func _ready() -> void:
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Step")
 	AudioServer.set_bus_send(AudioServer.bus_count - 1, "SFX")
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Voice")
+	AudioServer.set_bus_send(AudioServer.bus_count - 1, "SFX")
+	_mouth = AudioStreamPlayer3D.new()
+	_mouth.bus = "Voice"
+	_mouth.max_distance = 60.0
+	_mouth.unit_size = 10.0   # как шаги: камера в 5–10 м от героя голос не глушит
+	add_child(_mouth)
 	reload()
 	_watch = _stamp()
 	get_tree().node_added.connect(_on_node_added)
@@ -91,6 +99,7 @@ func apply_volumes() -> void:
 	_bus_vol("Music", def.music_volume)
 	_bus_vol("SFX", def.sfx_volume)
 	_bus_vol("Step", def.step_volume)
+	_bus_vol("Voice", def.voice_volume)
 	_bus_vol("Ambient", def.ambient_volume)
 	_bus_vol("UI", def.ui_volume)
 
@@ -107,7 +116,7 @@ func _bus_vol(b: String, v: float) -> void:
 # в редакторе: audio.tres поменяли или в папку положили файл — игра подхватит на ходу
 func _stamp() -> String:
 	var s := str(FileWatch.time(DEF_PATH))
-	for f: String in ["music", "ambient", "sfx"]:
+	for f: String in ["music", "ambient", "sfx", "voice"]:
 		var dir := "res://sounds/%s/" % f
 		if DirAccess.dir_exists_absolute(dir):
 			for n in FileWatch.files(dir):
@@ -290,6 +299,61 @@ func _any(arr: Array) -> AudioStream:
 	if _late.size() > 12:
 		_late.pop_front()
 	return st
+
+# ───── ГОЛОС ГЕРОЯ ─────
+
+var _mouth: AudioStreamPlayer3D   # рот один: новый вскрик обрывает прежний
+var _voice_at := {}               # что крикнул → когда
+
+## вскрик героя: attack, jump, hurt, heal. sure — обязательно (сильный удар), иначе с частотой из audio.tres → «Голос героя»
+func voice(kind: String, pos: Vector3, sure := false) -> void:
+	if def == null or def.voice <= 0:
+		return
+	var now := Time.get_ticks_msec()
+	var often := float(def.get("voice_" + kind))
+	if often <= 0.0 or not sure and randf() >= often:
+		return
+	var rest := def.voice_pause * (2.0 if kind == "hurt" else 1.0)   # в огне больно каждые полсекунды — не визжать без остановки
+	if not sure and now - int(_voice_at.get(kind, -100000)) < int(rest * 1000.0):
+		return
+	if _mouth.playing and kind != "hurt":   # перебить может только боль
+		return
+	var arr := voices(kind, def.voice)
+	if arr.is_empty():
+		return
+	_voice_at[kind] = now
+	_say_it(_any(arr), pos)
+
+func _say_it(st: AudioStream, pos: Vector3) -> void:
+	_mouth.stream = st
+	_mouth.pitch_scale = def.voice_pitch * randf_range(0.97, 1.03)
+	_mouth.global_position = pos
+	_mouth.play()
+
+## записи вскрика: сначала твои (sounds/voice/attack.wav), потом готовый голос who
+func voices(kind: String, who: int) -> Array:
+	var own := streams(kind, "voice")
+	return own if not own.is_empty() else streams(kind, "voice/%d" % who)
+
+## пульт: послушать голос who — по одному вскрику каждого вида
+var _voice_n := 0
+
+func voice_try(who: int) -> void:
+	_voice_n += 1
+	var me := _voice_n
+	for kind: String in ["attack", "attack", "jump", "hurt", "heal"]:
+		var arr := voices(kind, who)
+		if arr.is_empty():
+			continue
+		var p := _pool2[0]
+		p.bus = "Voice"
+		p.stream = _any(arr)
+		p.volume_linear = 1.0
+		p.pitch_scale = def.voice_pitch
+		p.play()
+		await get_tree().create_timer(0.8, true, false, true).timeout
+		if me != _voice_n:   # нажали другую кнопку
+			return
 
 ## звук вида: enemy_alert_rat, а если такого нет — общий enemy_alert. Твой общий звук важнее готового частного
 func play_of(id: String, kind: String, pos: Variant = null, vol := 0.0, pitch := 1.0) -> void:
