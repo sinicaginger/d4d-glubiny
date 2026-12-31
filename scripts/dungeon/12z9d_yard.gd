@@ -96,7 +96,7 @@ func _yd_plan(kind: int) -> Dictionary:
 	var h := {"k": kind}
 	var why := ""
 	if kind == YD_FENCE or kind == YD_GATE:
-		var at := Vector2(pp.x + fw.x * 1.7, pp.z + fw.z * 1.7)
+		var at := Vector2(pp.x + fw.x * 2.1, pp.z + fw.z * 2.1)
 		var c := _cell_of(Vector3(at.x, 0, at.y))
 		var best := Vector3i.ZERO
 		var bs := INF
@@ -927,6 +927,8 @@ func _yd_thirsty(b: Dictionary) -> bool:
 
 func _find_interact() -> Dictionary:
 	var best := super()
+	if sitting and String(best.get("kind", "")) == "ybench":
+		return {}
 	if best.is_empty() and not driving and not riding and not swimming and _cr_still >= 0.6:
 		for f: Dictionary in _yd_res:
 			if is_instance_valid(f["node"]) and float(f["pet_t"]) <= 0.0 and (f["node"] as Node3D).position.distance_to(player.global_position - Vector3(0, 0.9, 0)) < 2.7:
