@@ -259,6 +259,36 @@ func _face_yaw() -> float:
 	var d := _aim_dir()
 	return atan2(-d.x, -d.z) if Vector2(d.x, d.z).length() > 0.01 else player.rotation.y
 
+# ───── удар туда, куда стоит герой (game_config hit_own_way) ─────
+
+# только свободная камера без захвата цели: в остальных видах герой и так смотрит туда, куда бьёт
+func _own_way() -> bool:
+	return CFG.hit_own_way and _orbit_on() and not _ro_on() and not _lock_valid()
+
+# перед ударом: сначала туда, куда жмут WASD, потом чуть довернуться к врагу, если он рядом. far — докуда достаёт удар
+func _turn_to_hit(far: float) -> void:
+	var dir: Vector3 = call("_wish_dir")
+	if dir == Vector3.ZERO:
+		dir = _look_flat()
+	var pp := player.global_position
+	var best := deg_to_rad(CFG.hit_help)
+	var to := dir
+	for e: Dictionary in enemies:
+		var en: Variant = e["node"]
+		if not is_instance_valid(en) or not (en as Node3D).visible or float(e["hp"]) <= 0.0 or bool(e.get("under", false)):
+			continue
+		var at := (en as Node3D).global_position
+		var d := Vector3(at.x - pp.x, 0.0, at.z - pp.z)
+		if d.length() < 0.1 or d.length() > far + float(e["rad"]) + 0.6 or absf(at.y - float(e["y"]) - (pp.y - 0.9)) > 2.0:
+			continue
+		var a := dir.angle_to(d)
+		if a < best and _los(pp, at + Vector3(0, float(e["h"]) * 0.5, 0)):
+			best = a
+			to = d
+	face_own = atan2(-to.x, -to.z)
+	face_t = 0.0
+	player.rotation.y = face_own
+
 # ───── камера ─────
 
 var _ro_holed := {}             # обычный шейдер → его вариант для этой камеры

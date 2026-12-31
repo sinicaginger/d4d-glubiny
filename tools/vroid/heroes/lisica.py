@@ -1,8 +1,8 @@
 # «Лисица» — девушка (AvatarSample_B): снежно-сиреневые волосы, лисьи уши и хвост, две косы, корсет с золотыми застёжками, шорты, белые чулки.
 from parts import *
-start(sys.argv[1], sys.argv[2], sys.argv[3], head=1.13, keep=("Body",), eyes=1.12, smile=.35)
+start(sys.argv[1], sys.argv[2], sys.argv[3], head=1.07, keep=("Body",), eyes=1.12, smile=.35)
 SKIN = rgb("ffe3d4"); J = s.J; CO, COD, COL = rgb("7d3558"), rgb("36142c"), rgb("c0708c"); BK, BKD, BKL = rgb("2f2b45"), rgb("141122"), rgb("625c88"); WH, WHD = rgb("f6f4fa"), rgb("a9a9c6"); GOLD = P.GOLD
-s.foot = 1.12; s.toe = .012; common(); tile("sling", .95, .040, P.strap); tile("bracer", .24, .16, P.bracer)
+s.foot = .98; s.toe = .004; common(); tile("sling", .95, .040, P.strap); tile("bracer", .24, .16, P.bracer)
 AZ = J["R_UpperArm"].z; HZ = J["C_Hips"].z; LZ = J["R_UpperLeg"].z; KZ = J["R_LowerLeg"].z; BUST = AZ - .075; WAIST = J["C_Spine"].z + .045
 # ── кожа и чулки ──
 bp = B(); skin_base(bp, "Body_00.png", col=SKIN)
@@ -72,7 +72,7 @@ for sg, nm in ((-1, "L"), (1, "R")):
     d = (el - ua).normalized(); lathe("choker", s.leg[sg], a0 - d * .004, a0 + d * .012, [(q, o + .006) for q, o in band(.016, .003)], one(nm + "_UpperArm"), n=32, up=Z, far=.10)
 bracers(k0=.52, k1=.99, plate=tile("plate", .05, .10, P.plate), flare=.010, straps=(.30, .72))
 # ── ботильоны ──
-tile("boot", .36, .20, P.boot); tile("cuff", .42, .075, P.cuff); boots(.36, straps=((.38, .016), (.66, .016)), cuff_h=1.7, fat=.002)
+tile("boot", .36, .30, P.boot); tile("cuff", .42, .075, P.cuff); boots(.66, straps=((.30, .016), (.62, .016)), cuff_h=1.05)
 # ── волосы ──
 R = np.random.RandomState(11); scalp(line=lambda a: float(np.interp(min(a, 360 - a), (0, 30, 60, 85, 100, 130), (38, 34, 22, 0, -35, -42))), off=.006); n = 0
 def L_(*a, w, th=.34, var=None, wf=None, **k):
@@ -98,7 +98,7 @@ for sg in (-1, 1):
 # ── уши ──
 E_ = [(v.co.copy()) for v in s.body.data.vertices]
 def ear(sg):
-    b0 = skull(sph(sg * 38, 52), .004); up = Vector((sg * .30, -.06, 1)).normalized(); fw = Vector((sg * .28, 1, .06)); fw = (fw - up * fw.dot(up)).normalized(); sd = up.cross(fw).normalized() * (1 if up.cross(fw).x > 0 else -1); H, W, D = .122, .096, .030; w = one("C_Head"); fr, bk = [], []
+    b0 = skull(sph(sg * 38, 52), .004); up = Vector((sg * .30, -.06, 1)).normalized(); fw = Vector((sg * .28, 1, .06)); fw = (fw - up * fw.dot(up)).normalized(); sd = up.cross(fw).normalized() * (1 if up.cross(fw).x > 0 else -1); H, W, D = .112, .088, .028; w = one("C_Head"); fr, bk = [], []
     def edge(t): return (1 - t ** 1.5) * (1 + .22 * math.sin(t * 3.0)) * (1 - .02) + .02
     lean = lambda t: up * (H * t) + sd * (sg * .016 * t ** 2) - fw * (.010 * t ** 2)
     out, inn = [], []

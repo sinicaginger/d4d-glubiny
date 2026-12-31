@@ -123,6 +123,9 @@ void vertex() {
 		// и на дороге цветы не растут, даже где она заросла травой (0.5 — край, 0.47 — чуть за ним)
 		seen = seen && textureLod(roads, (p + 0.25) / road_px.x, 0.0).r < 0.47;
 	}
+	// страшной ночью, когда смотришь в небо снизу, травинки у самой камеры расступаются: иначе не видно спящих на проводах
+	float look_up = smoothstep(0.12, 0.40, -INV_VIEW_MATRIX[2].y) * dread.x;
+	seen = seen && r1 >= look_up * smoothstep(4.6, 3.0, flat_d);
 	if (seen) {
 		vec2 g = p * 2.0;
 		ivec2 gi = ivec2(floor(g));

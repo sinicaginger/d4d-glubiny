@@ -2488,8 +2488,12 @@ func _parry_press() -> void:
 	swing_pending = false
 	swing_t = maxf(swing_t, 0.75)
 	attack_cd = maxf(attack_cd, 0.25)
-	face_t = 0.4
-	if _orbit_on():
+	face_own = NAN
+	if _own_way():
+		_turn_to_hit(3.0)
+	else:
+		face_t = 0.4
+	if _orbit_on() and is_nan(face_own):
 		player.rotation.y = _face_yaw()
 	Audio.play("swing", player.global_position)
 
@@ -2498,6 +2502,8 @@ func _parry(src: Dictionary, from_pos: Vector3) -> void:
 	to.y = 0.0
 	if _orbit_on() and to.length() > 0.1:
 		player.rotation.y = atan2(-to.x, -to.z)   # развернулся к тому, кого отбил
+		if not is_nan(face_own):
+			face_own = player.rotation.y
 	_lab_note("parry", src)
 	var boss := String(src["kind"]) == "boss"
 	var t := CFG.parry_stun * (0.6 if boss else 1.0)
