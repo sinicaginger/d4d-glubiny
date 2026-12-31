@@ -477,6 +477,9 @@ func _mob3d_warm() -> void:
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if edef == null or kind == "boss":
 		return
+	if AnimeBeast.mob_on(edef) and not AnimeBeast.fetch(edef.id):
+		_mob3d_todo.push_front(kind)       # фигура ещё читается с диска: спросить в следующий раз
+		return
 	var e := {"ghostly": false, "light": Color(0, 0, 0, 0)}
 	e.merge(edef.to_stats(), true)
 	var pic := _mob_pic(e, kind, edef)
@@ -486,6 +489,8 @@ func _mob3d_warm() -> void:
 		return
 	var job := {"key": plan[0], "kind": kind, "out": null}
 	var build: Callable = plan[2]
+	# ПРАВИЛО: в фоне ничего не спрашивать у видеокарты (surface_get_arrays, SurfaceTool.append_from, get_image, mesh.duplicate) и не
+	# загружать шейдеры впервые: ответ даёт главный поток, а он может стоять в _mob3d_take и ждать нас — игра зависнет навсегда. Нужное брать до add_task
 	job["task"] = WorkerThreadPool.add_task(func() -> void: job["out"] = build.call(), false, "модель врага")
 	_mob3d_job = job
 
