@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Грядка"
+description = "На ней растут ягоды, мята и любимая еда друзей. Семена бывают в диких кустах и у врагов."
+where = 1
+basic = true
+need_1 = "wood"
+count_1 = 1
+gives = 10
+item = "gryadka"

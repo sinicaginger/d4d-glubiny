@@ -1210,6 +1210,51 @@ def _():
     for x in (-3, 0, 3):
         m.line((0, 0, 1), (x * 1.3, 0, 5), GRN).ell(x * 1.4, 0, 6, 1.6, 1.1, 1.8, GRN3 if x else GRN)
     return m
+@item("mint")
+def _():
+    m = M().line((0, 0, -11), (0, 0, 8), "#4c8f5c")
+    for i, z in enumerate((-7, -2, 3)):
+        r = 5.2 - i * .8
+        for sx in (-1, 1):
+            m.ell(sx * (r * .9), -.6 * sx, z + 1, r * .75, 1, 2.3, lambda a, b, c, z=z: "#bff0cf" if round(c) == z + 1 else "#4fb27a" if (round(a) + z) % 3 else "#6cc890")
+    return m.ell(0, 0, 9, 2, 1.8, 2.6, lambda a, b, c: "#dcd0ff" if (round(a) + round(c)) % 2 else "#b6a0f0")
+@item("pumpkin")
+def _():
+    m = M()
+    for i in range(8):
+        a = i / 8 * math.tau
+        m.ell(math.cos(a) * 4.6, math.sin(a) * 4.6, 0, 3.7, 3.7, 5.6, "#f0952e" if i % 2 else "#e0761e")
+    m.ell(-3, -7, 2, 1.4, 1, 1.8, "#ffc763").line((0, 0, 4), (1, 0, 9), "#5d8a3a", 1)
+    return m.line((1, 0, 7), (6, -2, 7), GRN2).ell(6, -2, 7, 2.8, 2.2, 1, GRN).put(-4, -2, 7, GRN3)
+def seedbag(cloth, dark, fruit, fruit2):   # мешочек с завязкой, на боку вышит плод, рядом зёрна
+    m = M().ell(0, 0, -3, 6.2, 5, 6, lambda x, y, z: "" if z < -8 else dark if (round(x) * 3 + round(z)) % 9 == 0 else cloth)
+    m.add(M().lathe([(3, 3.2, cloth), (4, 2.6, "#8a5a34"), (5, 2.6, "#8a5a34"), (6, 3.4, cloth), (7, 4.2, cloth)]), 0, 0, 0)
+    m.ell(0, -4.8, -3, 2.6, 1.2, 2.6, fruit).put(-1, -6, -2, fruit2).put(0, -5, 0, GRN).put(1, -5, 1, GRN3)
+    for x, y in ((-6, -5), (6, -4), (4, -7)):
+        m.ell(x, y, -8, 1.2, .8, .8, fruit2)
+    return m
+@item("seed_bilberry")
+def _(): return seedbag("#d9cba8", "#bfae86", "#3e4fae", "#7d8fe6")
+@item("seed_mint")
+def _(): return seedbag("#cfe0cc", "#aac4a8", "#4fb27a", "#bff0cf")
+@item("seed_cactus")
+def _(): return seedbag("#e2c08a", "#c49c62", "#5aa84c", "#e0407a")
+@item("seed_snowberry")
+def _(): return seedbag("#b9cbe2", "#93aacb", "#ffffff", "#e6f0ff")
+@item("seed_pumpkin")
+def _(): return seedbag("#d8b48a", "#b98e60", "#f0952e", "#ffe0a0")
+@item("gryadka")
+def _():
+    m = M().box(-10, -6, -4, 10, 6, 0, "#7a5232").box(-9, -5, -1, 9, 5, 0, "#4a3022")
+    for x in range(-10, 11):
+        for y in (-6, 6):
+            m.put(x, y, -2, "#5f3e26")
+    for x in (-10, 10):
+        for y in (-6, 6):
+            m.line((x, y, -4), (x, y, 2), "#5f3e26")
+    for x in (-6, 0, 6):
+        m.line((x, 0, 1), (x, 0, 4), GRN2).ell(x - 2, 0, 5, 2, 1.2, 1, GRN).ell(x + 2, 0, 5, 2, 1.2, 1, GRN3)
+    return m
 @item("hide")
 def _():
     a = [".BB.....BB.", ".BBB...BBB.", "..BBBBBBB..", "..BBWWWBB..", "..BWWWWWB..", "..BWWWWWB..", "..BWWWWWB..", "..BBWWWBB..", ".BBBWWWBBB.", "BBBBBBBBBBB", "BB..BBB..BB", ".....B....."]

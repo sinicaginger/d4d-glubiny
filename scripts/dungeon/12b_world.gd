@@ -997,20 +997,21 @@ func _surf_gather() -> void:
 	_plant_meshes.clear()
 	_gather_put(false)
 
-func _gather_put(newer: bool) -> void:
+# only — расставить только эти материалы, своим броском кубика (дикие ягоды, 12z9_garden.gd)
+func _gather_put(newer: bool, only: Array = []) -> void:
 	if not _wdef().on_gather:
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("gather_newer" if newer else "gather") + int(surf_loc.get("seed", 1))
+	rng.seed = hash("gather_only" if not only.is_empty() else ("gather_newer" if newer else "gather")) + int(surf_loc.get("seed", 1))
 	var home := Vector2(village_cell)
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
 	var all: Array = _materials().values()
 	var off_road: Array = []   # кому выпало место на дороге или у обрыва: [материал, точка, вариант, поворот]
 	# newer — добавленное позже: его зовут отдельно, когда всё уже стоит, и прежнее не сдвигается
-	all = all.filter(func(m: MaterialDef) -> bool: return m.newer == newer)
+	all = all.filter(func(m: MaterialDef) -> bool: return m.newer == newer) if only.is_empty() else only
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
-		if md.for_craft and not bool(call("_wild_food")):
+		if only.is_empty() and md.for_craft and not bool(call("_wild_food")):
 			continue
 		Loading.tick()
 		var placed := 0
