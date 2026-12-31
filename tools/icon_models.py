@@ -1084,6 +1084,12 @@ def _(): return flower("#ffffff", "#e9eef6", "#ffc933", 8)
 def _():
     m = flower("#a56cf0", "#8647d8", "#ffd84a", 5)
     return m.put(0, -2, 1, "#4a2390").put(-1, -2, 1, "#4a2390").put(1, -2, 1, "#4a2390")
+@item("moonflower")
+def _():
+    m = flower("#a8dcff", "#7fbcf5", "#f4fbff", 6)
+    for x, z in [(-6, 8), (6, 9), (7, -1), (-7, 0)]:
+        m.put(x, -1, z, "#d6f1ff")
+    return m
 @item("bluebell")
 def _():
     m = M()
@@ -1129,6 +1135,20 @@ def _ore(rock, dark, spot, shine):
     for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
         m.ell(x, y, z, 1.7, 1.7, 1.6, spot).put(x, y, z + 1, shine)
     return m
+@item("tower_part")
+def _():   # шестерня, болт и моток медной проволоки
+    m = M()
+    for x in range(-9, 10):
+        for z in range(-9, 10):
+            r, a = math.hypot(x, z), math.atan2(z, x)
+            if 2.4 <= r <= (8.6 if math.cos(a * 8) > .1 else 6.7):
+                rust = (x * 3 + z * 5) % 11 in (0, 4) or (x * x + z * 3) % 13 == 0
+                m.box(x, -1, z, x, 1, z, "#9a5a34" if rust else "#aab0b4" if r > 6 else "#858d92" if r > 4 else "#c3c9cc")
+    for i in range(40):
+        a = i / 40 * math.tau
+        for k in range(4):
+            m.ell(4.5 + math.cos(a) * 3.2, -5 + math.sin(a) * 2.6, -7 + k * 1.5, .8, .8, .8, "#e08a3e" if k % 2 else "#b8622a")
+    return m.line((-7, -5, -7), (-3, -5, 0), "#d9d2c2", 1).ell(-7.4, -5, -7.6, 2.2, 1.8, 1.4, "#7d8489")
 @item("copper")
 def _(): return _ore("#8b8683", "#6f6a69", "#e8793a", "#ffc08a")
 @item("star")
@@ -1353,6 +1373,12 @@ def _():
     for a in range(6):
         m.put(-1 + math.cos(a * math.tau / 6) * 1.6, -1 + math.sin(a * math.tau / 6) * 1.6, 7, "#ffffff")
     return steam(m.put(-1, -1, 7, "#ffc933"), 10)
+@item("33b_lunnyy_chay")
+def _():
+    m = cup("#9fd8ff", "#3f4f86", "#cfe6ff")
+    for a in range(6):
+        m.put(-1 + math.cos(a * math.tau / 6) * 1.6, -1 + math.sin(a * math.tau / 6) * 1.6, 7, "#eef9ff")
+    return steam(m.put(-1, -1, 7, "#7fbcf5"), 10)
 @item("chay_tishiny")
 def _():
     m = cup("#6a4ac0", "#3a3f5c", "#c4b4ff")

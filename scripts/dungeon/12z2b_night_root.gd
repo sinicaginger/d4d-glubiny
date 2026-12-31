@@ -18,6 +18,7 @@ var _nr_woke := {}                 # кто бодрствует этой ноч
 var _nr_forms := {}
 var _nr_put := {}
 var _nr_dirty := 0.0
+var _nr_own_only := false          # искать только в землях, где корней ещё нет
 
 func _nrd() -> NightRootDef:
 	if _nr_d == null:
@@ -78,6 +79,8 @@ func _nr_find(at: Array) -> void:
 		if not realms.is_empty():
 			lands[_rm_id(used[-1])] = true
 	for own_land: bool in [true, false]:   # сначала — где корней ещё нет
+		if not own_land and _nr_own_only:
+			return
 		for p: Array in pool:
 			if at.size() >= d.count:
 				return
@@ -228,11 +231,16 @@ func _nr_show(r: Dictionary) -> void:
 				r["beam"] = b
 			r["up"] = 0.0
 		"bloom":
-			_nr_add(nd, _nr_form("bloom", func() -> Mesh: return NightRootMesh.bloom().mesh(NightRootMesh.cols(d.wood_color, d.petal_1, d.petal_2), _own_mat(), 0.1)), true)
+			if _nr_tree():
+				_nr_add(nd, _nr_form("bloom", func() -> Mesh: return NightRootMesh.bloom().mesh(NightRootMesh.cols(d.wood_color, d.petal_1, d.petal_2), _own_mat(), 0.1)), true)
 			r["light"] = _nr_lamp(nd, d.petal_1.lerp(Color(1.0, 0.85, 0.6), 0.5), 0.0, 16.0)
 			_nr_garden(r)
 			if d.petals_fall:
 				_nr_petals(nd)
+
+# на месте корня вырастает дерево
+func _nr_tree() -> bool:
+	return true
 
 func _nr_lamp(nd: Node3D, col: Color, power: float, far: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -266,10 +274,10 @@ func _nr_garden(r: Dictionary) -> void:
 		var at: Array[Transform3D] = []
 		for i in roundi(130.0 * d.flowers):
 			var a := rng.randf() * TAU
-			var far := lerpf(3.0, minf(d.bloom * 0.5, 26.0), pow(rng.randf(), 1.4))
+			var far := lerpf(3.0 if _nr_tree() else 0.5, minf(d.bloom * 0.5, 26.0), pow(rng.randf(), 1.4))
 			var w: Vector3 = (r["o"] as Vector3) + Vector3(cos(a), 0, sin(a)) * far
 			var c := _cell_of(w)
-			if not _find_free(c) or _edge_near(w, 0.3):
+			if not (_find_free(c) or (not _nr_tree() and maxi(absi(c.x - (r["cell"] as Vector2i).x), absi(c.y - (r["cell"] as Vector2i).y)) < 2)) or _edge_near(w, 0.3):
 				continue
 			w.y = _surf_raw(w.x, w.z)
 			at.append(nd.transform.affine_inverse() * Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.25)), w))
@@ -667,9 +675,12 @@ func _find_interact() -> Dictionary:
 	if not nr_lull.is_empty() and surface:
 		return {"kind": "night_root", "r": nr_lull["r"], "pos": (nr_lull["r"] as Dictionary)["o"]}
 	var best := super()
-	if night_roots.is_empty() or not String(best.get("kind", "")) in ["", "rope_plan", "plant", "litter"]:
+	var kind := String(best.get("kind", ""))
+	if night_roots.is_empty() or not kind in ["", "rope_plan", "plant", "litter", "friend"]:
 		return best
 	var r := _nr_near()
+	if kind == "friend" and not is_same(r, _nr_woke):   # днём друга гладят, ночью он не заслоняет дело
+		return best
 	return {"kind": "night_root", "r": r, "pos": r["o"]} if not r.is_empty() else best
 
 func _interact_text(it: Dictionary) -> String:
