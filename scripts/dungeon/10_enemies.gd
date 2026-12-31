@@ -756,6 +756,10 @@ func _noise_at(p: Vector3, radius: float) -> void:
 		if not bool(e["aggro"]) and en.global_position.distance_to(p) < radius and _los(en.global_position + Vector3(0, 0.6, 0), p):
 			_alert(e)
 
+# обычные удары подряд (11a4_moves.gd): замах не сбивают, ошеломление набирают медленнее
+var _ans_soft := false
+var _ans_hold := false   # только что вздрагивал: второй раз подряд не вздрогнет
+
 func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
 	if bool(e.get("under", false)):
 		return   # под землёй не достать
@@ -797,15 +801,15 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 		shake = maxf(shake, 0.25)
 	e["hp"] = float(e["hp"]) - dmg
 	_lab_note("hit", e, dmg)
-	_stagger_add(e, dmg, (1.6 if stun > 0.3 else 1.0) * (1.5 if _flurry_on() else 1.0))
+	_stagger_add(e, dmg, (1.6 if stun > 0.3 else 1.0) * (1.5 if _flurry_on() else 1.0) * _ans_stagger())
 	e["plate_t"] = CFG.plate_hp_time
 	if e.has("brain"):
 		(e["brain"] as EnemyBrain).on_hurt(EnemyHandle.new(self, e), dmg)
 	var heavy := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss"
 	# лёгкий удар не сбивает замах: замахнувшегося врага останавливают только тяжёлое оружие, пинок или оглушение
-	var winding := String(e["state"]) == "windup" and stun <= 0.0 and push < 9.0
+	var winding := (String(e["state"]) == "windup" or _ans_soft and String(e["state"]) in ["move", "leap", "charge"]) and stun <= 0.0 and (push < 9.0 or _ans_soft)
 	# тяжёлое оружие, завершающий удар серии и удар в замедлении сбивают замах
-	var breaker := CFG.heavy_breaks_windup and not heavy and (push >= 8.0 or _flurry_on() or float(_weapon().get("dmg", 0.0)) >= 10.0)
+	var breaker := CFG.heavy_breaks_windup and not heavy and (_flurry_on() if _ans_soft else push >= 8.0 or _flurry_on() or float(_weapon().get("dmg", 0.0)) >= 10.0)
 	if winding and breaker:
 		winding = false
 		stun = maxf(stun, 0.35)
@@ -816,7 +820,7 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	if stun > 0.0 and not heavy:
 		e["stun"] = maxf(float(e["stun"]), stun)
 		e["state"] = "chase"
-	elif not winding and not heavy and CFG.hit_flinch > 0.0:
+	elif not winding and not heavy and not _ans_hold and CFG.hit_flinch > 0.0:
 		e["stun"] = maxf(float(e["stun"]), CFG.hit_flinch)   # вздрогнул
 	e["squash_t"] = 1.0
 	if bool(S.get("burn", false)) or elem == "fire":
@@ -839,6 +843,12 @@ func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0
 	_burst(en.global_position + Vector3(0, float(e["h"]) * 0.5, 0), e["base_color"], 5)
 	focus_enemy = e
 	focus_t = 4.0
+
+func _ans_stagger() -> float:
+	return 1.0   # → 11a4_moves.gd
+
+func _ans_cone() -> float:
+	return 0.4   # → 11a4_moves.gd
 
 func _kill_enemy(i: int) -> void:
 	var e: Dictionary = enemies[i]
@@ -2202,11 +2212,13 @@ func _enemy_strike(e: Dictionary, _en: Node3D, pos: Vector3, dir: Vector3, dist:
 		lunge = clampf(dist - float(e["reach"]) * 0.6, 0.0, lg * (1.3 if heavy else 1.0))
 		if lunge > 0.15:
 			e["vel"] = Vector3(dir.x, 0, dir.z).normalized() * sqrt(2.0 * 18.0 * lunge)
-	if dist - lunge < float(e["reach"]) + float(e["hit_extra"]) + (0.4 if heavy else 0.0) and face.dot(dir) > (0.2 if heavy else 0.4) and absf(dy) < 1.4:
+	if dist - lunge < float(e["reach"]) + float(e["hit_extra"]) + (0.4 if heavy else 0.0) and face.dot(dir) > (0.2 if heavy else _ans_cone()) and absf(dy) < 1.4:
 		last_hit_by = String(e["name"])
 		_hurt_player(float(e["dmg"]) * (CFG.heavy_damage if heavy else 1.0), pos, e, not heavy)
 		if ai == "guard" or heavy:
 			knock += dir * (8.0 if heavy else 6.0)
+	else:
+		e["missed"] = true
 	if ai == "swarm" and CFG.swarm_hit_run > 0.0:
 		e["retreat_t"] = CFG.swarm_hit_run * randf_range(0.7, 1.2)
 	e["cd"] = randf_range(0.6, 1.3) / float(e["aggr"])
