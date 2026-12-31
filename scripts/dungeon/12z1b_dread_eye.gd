@@ -7,6 +7,7 @@ var _eye_mi: MeshInstance3D = null
 var _eye_open := 0.0
 var _eye_az := 0.0            # в какой он стороне, рад
 var _eye_up := 0.4            # и на какой высоте
+var _eye_hill := 0.0          # какой высоты под ним горы, рад
 var _eye_here := false        # сторона этой ночи уже выбрана
 var _eye_away := 0.0          # сколько секунд на него не смотрят
 var _eye_gaze := Vector2.ZERO
@@ -70,6 +71,7 @@ func _eye_tick(delta: float) -> void:
 			_eye_blink = 0.45
 			_eye_blink_t = randf_range(1.5, 2.5) if randf() < 0.15 else randf_range(7.0, 19.0)
 	# где герой, если смотреть на него от глаза
+	_eye_up = clampf(maxf(d.eye_high, _eye_hill + d.eye_size * 0.25), 0.1, 1.2)   # ползунки высоты и размера видно сразу
 	var to := _eye_dir()
 	var b := Basis.looking_at(to, Vector3.UP)
 	var h := ((_eye_at if _eye_at.is_finite() else player.global_position + Vector3.UP) - cam.global_position).normalized() * b
@@ -125,7 +127,7 @@ func _eye_place(la: float) -> void:
 		if bad < best:
 			best = bad
 			_eye_az = az
-			_eye_up = clampf(maxf(d.eye_high, hill + d.eye_size * 0.25), 0.1, 1.2)
+			_eye_hill = hill
 
 func _eye_make() -> void:
 	_eye_mi = MeshInstance3D.new()
