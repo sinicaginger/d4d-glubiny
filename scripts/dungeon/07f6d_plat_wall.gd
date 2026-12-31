@@ -34,7 +34,7 @@ func _plat_blocks() -> void:
 		for a: Vector2 in [Vector2(0.5, 0.5), Vector2(1.5, 0.5), Vector2(0.5, 1.5), Vector2(1.5, 1.5)]:
 			var p := Vector2(i % MAP_W, i / MAP_W) * CELL + a
 			# стена там, где земля на полуметре взлетает
-			if Vector2(_surf_raw(p.x + 0.5, p.y) - _surf_raw(p.x - 0.5, p.y), _surf_raw(p.x, p.y + 0.5) - _surf_raw(p.x, p.y - 0.5)).length() >= 6.0:
+			if Vector2(_surf_raw(p.x + 0.5, p.y) - _surf_raw(p.x - 0.5, p.y), _surf_raw(p.x, p.y + 0.5) - _surf_raw(p.x, p.y - 0.5)).length() >= 3.2:
 				spots.append(p)
 	# сначала столбы: тонкие вперемешку с широкими. Потом утопленные глыбы между ними — дно вырезов
 	for back: bool in [false, true]:
