@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paint as P
 
 SRC, TEX, OUT = sys.argv[1:4]
+CHIBI = len(sys.argv) > 4 and sys.argv[4] == "chibi"      # пропорции поменьше: крупная голова, короткие ноги
 TMP = os.path.join(os.path.dirname(OUT), "work"); os.makedirs(TMP, exist_ok=True)
 HEAD = 1.13           # голова крупнее, чем у основы
 AT = 2048             # сторона общей картинки вещей
@@ -20,6 +21,14 @@ arm = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]
 body, face, hair = bpy.data.objects["Body"], bpy.data.objects["Face"], bpy.data.objects["Hair001"]
 J = {b.name: b.head_local.copy() for b in arm.data.bones}
 
+# ── причёска пышнее: объём и разлёт крупными прядями к концам ──
+hz = J["J_Bip_C_Head"].z
+for v in hair.data.vertices:
+    q = v.co - Vector((0, 0, hz + 0.09)); az = math.atan2(q.x, q.y); lo = min(max((hz + 0.085 - v.co.z) / 0.12, 0), 1); front = max(0, math.cos(az)) ** 2
+    rad = Vector((q.x, q.y, 0)); n_ = rad.normalized(); side = 1 - front
+    cl = math.sin(az * 7 + 0.7) * 0.6 + math.sin(az * 13 + 2.0) * 0.4
+    v.co += q * 0.035 * (0.35 + 0.65 * side) + n_ * (lo ** 1.6 * (0.016 + 0.009 * cl) * side) + Vector((0, 0, 1)) * (lo * 0.012 * cl * side)
+hair.data.update()
 # ── лёгкая улыбка ──
 kb = face.data.shape_keys.key_blocks; sm = kb[1 + 30] if len(kb) > 31 else None      # 30 — «рот: веселье» у всех моделей VRoid этой версии
 if sm:
@@ -27,6 +36,18 @@ if sm:
     for k in kb:
         for q, e in zip(k.data, dl): q.co = q.co + e
     for v, e in zip(face.data.vertices, dl): v.co = v.co + e
+# ── глаза крупнее: кожа вокруг подтягивается плавно ──
+ir = {v for p in face.data.polygons if "EyeIris" in face.data.materials[p.material_index].name for v in p.vertices}; EYE = 1.20 if CHIBI else 1.13
+for s in (-1, 1):
+    ps = [face.data.vertices[i].co for i in ir if face.data.vertices[i].co.x * s > 0]; ec = sum(ps, Vector()) / len(ps)
+    def big(p):
+        dx, dz = p.x - ec.x, p.z - ec.z; r = math.hypot(dx, dz * 1.15)
+        if p.y < ec.y - 0.035 if ec.y > 0 else p.y > ec.y + 0.035: return p.copy()
+        t = min(max((r - 0.017) / 0.021, 0), 1); f = (EYE - 1) * (1 - t * t * (3 - 2 * t)); return Vector((p.x + dx * f, p.y, p.z + dz * f))
+    print("EYE", s, tuple(round(q, 4) for q in ec), len(ps))
+    for k in face.data.shape_keys.key_blocks:
+        for q in k.data: q.co = big(q.co)
+    for v in face.data.vertices: v.co = big(v.co)
 # ── голова ──
 hj = J["J_Bip_C_Head"].copy()
 def grow(v, k=1.0): return hj + (v - hj) * (1 + (HEAD - 1) * k)
@@ -244,7 +265,7 @@ def pouch(th, w, h, dep, tl, drop=0.0, off=0.0):
     grid(pts, tile("flap", 0.10, 0.09, P.flap), hip, flip=True)
     k = c + d * (dep * 0.56 + 0.008) - Z * (h * 0.06)
     box(GOLD, k, tx, d, Z, 0.013, 0.006, 0.016, hip, 0.3, n=6)
-    for s in (-1, 1): tube(tile("cord", 0.1, 0.02, P.leather_dark), [c + tx * (s * w * 0.28) - d * dep * 0.2 + Z * (h * 0.5 + 0.036), c + tx * (s * w * 0.28) + d * dep * 0.1 + Z * (h * 0.5 + 0.03), c + tx * (s * w * 0.28) + d * dep * 0.12 + Z * (h * 0.4)], 0.005, hip, n=6, flat=0.5)
+    for s in (-1, 1): tube(tile("cord", 0.1, 0.02, P.leather_dark), [c + tx * (s * w * 0.28) - d * dep * 0.2 + Z * (h * 0.5 + 0.020), c + tx * (s * w * 0.28) + d * dep * 0.1 + Z * (h * 0.5 + 0.019), c + tx * (s * w * 0.28) + d * dep * 0.12 + Z * (h * 0.4)], 0.005, hip, n=6, flat=0.5)
 pouch(1.45, 0.085, 0.088, 0.046, tile("pouch", 0.26, 0.10, P.pouch))
 pouch(2.35, 0.062, 0.066, 0.038, "pouch")
 # склянка на другом боку
@@ -381,7 +402,7 @@ ring(GOLD, c, X, Z, 0.030, 0.030, 0.0034, wn, 2);
 grid([[c + X * (math.cos(2 * math.pi * j / 14) * r) + Z * (math.sin(2 * math.pi * j / 14) * r) + Y * y for j in range(14)] for r, y in [(0.0135, 0.0), (0.0125, 0.003), (0.009, 0.0062), (0.004, 0.0078), (0.0, 0.008)]], tile("gem", 0.05, 0.03, P.gem), wn, closed=True)
 
 # ── перо в волосах ──
-wh = one("J_Bip_C_Head"); fc = grow(Vector((-0.0835, -0.004, 1.497)))
+wh = one("J_Bip_C_Head"); fc = grow(Vector((-0.0955, 0.004, 1.497)))
 for ang, L, k in ((0.55, 0.115, 0), (0.95, 0.090, 1)):
     dr = Vector((-0.10, -math.cos(ang) * 0.9, -math.sin(ang) * 0.75)).normalized(); up_ = Vector((0, -dr.z, dr.y)).normalized(); no = dr.cross(up_); rows = []
     for i in range(13):
@@ -389,6 +410,80 @@ for ang, L, k in ((0.55, 0.115, 0), (0.95, 0.090, 1)):
         rows.append([fc + dr * (L * v) + up_ * (u * w - 0.018 * v * v * L * 8 * 0.3) + no * (0.004 * (1 - u * u) + 0.002 * k) + X * (-0.004 * math.sin(v * 2.4)) for u in np.linspace(-1, 1, 7)])
     grid(rows, tile("feather", 0.032, 0.115, P.feather), wh)
 c = fc + X * -0.003; ring(GOLD, c, Y, Z, 0.016, 0.016, 0.0026, wh, 2); ball("gem", c + X * -0.002, 0.0058, wh)
+
+# ── вихор и коса ──
+wh = one("J_Bip_C_Head"); HC = grow(Vector((0, -0.004, 1.452)))
+def lock(path, outs, wd, th, wfn=None, tip=0.10, n=9):
+    # прядь: выпуклая, с ребром посередине, к концу острая
+    rows = []; m = len(path)
+    for i, (p, o) in enumerate(zip(path, outs)):
+        k = i / (m - 1); d = (path[min(i + 1, m - 1)] - path[max(i - 1, 0)]).normalized(); s = d.cross(o).normalized(); q = s.cross(d).normalized()
+        w = wd * (0.55 + 0.45 * math.sin(min(k * 2.4, 1.57))) * (1 - max(0, (k - 0.45) / 0.55) ** 1.7 * (1 - tip * 0.3)) + 0.0006; t = th * min(1, w / wd * 1.3) * min(1, k * 6 + 0.25); row = []
+        for j in range(n * 2 - 2):
+            u = (j / (n - 1) * 2 - 1) if j < n else (1 - (j - n + 1) / (n - 1) * 2); top = j < n
+            c = math.cos(u * 1.5708) ** 0.75 if abs(u) < 1 else 0; rib = 0.16 * math.cos(u * 9.4) * (1 - u * u)
+            row.append(p + s * (u * w / 2) + q * ((c + rib) * t if top else -0.25 * c * t))
+        rows.append(row)
+    grid(rows, tile("lock", 0.075, 0.24, P.lock), wfn, closed=True, uvs=lambda v, u: ((u * 2) if u <= 0.5 else (2 - u * 2), v))
+ah = []
+for i in range(15):
+    k = i / 14; t = -0.5 + k * 2.75; ah.append(HC + Vector((0.004 - 0.018 * k, -0.012 + 0.030 * (1 - math.cos(t * 0.9)) + 0.012 * k, 0.108 + 0.036 * math.sin(min(k * 1.35, 1) * 1.57) - 0.016 * k ** 3)))
+lock(ah, [Vector((0.5, 0.0, 0.85)).normalized()] * 15, 0.010, 0.004, wh, n=5)
+# ── коса через плечо ──
+def chain(names, pts, parent):
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT'); par = arm.data.edit_bones[parent]
+    for n in range(len(names)):
+        b = arm.data.edit_bones.new(names[n]); b.head = pts[n]; b.tail = pts[n + 1]; b.parent = par; par = b
+    b = arm.data.edit_bones.new(names[0][:-1] + "_end"); b.head = pts[-1]; b.tail = pts[-1] - Z * 0.02; b.parent = par; bpy.ops.object.mode_set(mode='OBJECT')
+def along(names, pts, parent):
+    cum = np.r_[0, np.cumsum([(pts[i + 1] - pts[i]).length for i in range(len(pts) - 1)])]
+    def f(co):
+        best = min(range(len(pts) - 1), key=lambda i: (co - (pts[i] + (pts[i + 1] - pts[i]) * max(0, min(1, (co - pts[i]).dot(pts[i + 1] - pts[i]) / (pts[i + 1] - pts[i]).length_squared)))).length)
+        q = max(0, min(1, (co - pts[best]).dot(pts[best + 1] - pts[best]) / (pts[best + 1] - pts[best]).length_squared)); up = names[best - 1] if best else parent
+        a = min(1, 0.5 + q); return {names[best]: a, up: 1 - a} if a < 1 else {names[best]: 1.0}
+    return f
+ctrl = [grow(Vector(q)) if i < 2 else Vector(q) for i, q in enumerate(((0.048, -0.018, 1.405), (0.064, 0.006, 1.350), (0.102, 0.070, 1.292), (0.092, 0.124, 1.225), (0.082, 0.137, 1.140), (0.076, 0.134, 1.060)))]
+def cr(t):
+    t = t * (len(ctrl) - 1); i = min(int(t), len(ctrl) - 2); f = t - i; P0, P1, P2, P3 = ctrl[max(i - 1, 0)], ctrl[i], ctrl[i + 1], ctrl[min(i + 2, len(ctrl) - 1)]
+    return (P1 * 2 + (P2 - P0) * f + (P0 * 2 - P1 * 5 + P2 * 4 - P3) * f * f + (P1 * 3 - P0 - P2 * 3 + P3) * f ** 3) * 0.5
+bn = [f"Braid{i}" for i in range(1, 5)]; bp_ = [cr(q) for q in (0.18, 0.40, 0.62, 0.82, 1.0)]; chain(bn, bp_, "J_Bip_C_Head"); wbr = along(bn, bp_, "J_Bip_C_Head"); M = 84
+for s in range(3):
+    path, rad = [], []
+    for i in range(M):
+        k = i / (M - 1); c = cr(k); d = (cr(min(k + .01, 1)) - cr(max(k - .01, 0))).normalized(); e2 = Vector((0.45, 0.9, 0.1)); e2 = (e2 - d * e2.dot(d)).normalized(); e1 = d.cross(e2)
+        a = k * 2 * math.pi * 4.6 + s * 2 * math.pi / 3; sz = (0.55 + 0.45 * min(1, k * 5)) * (1 - 0.30 * k); path.append(c + e1 * (math.sin(a) * 0.0135 * sz) + e2 * (math.sin(2 * a) * 0.0065 * sz)); rad.append(0.0108 * sz)
+    tube(tile("braid", 0.05, 0.30, P.braid), path, rad, wbr, n=10, up=Vector((0.3, 0.9, 0.2)), flat=0.8)
+e = cr(1.0); lb = one(bn[3])
+lathe_ = [[e + X * (math.cos(2 * math.pi * j / 14) * r) + Y * (math.sin(2 * math.pi * j / 14) * r) + Z * z for j in range(14)] for z, r in ((0.012, 0.009), (0.012, 0.0125), (0.007, 0.0135), (-0.004, 0.0135), (-0.009, 0.0125), (-0.009, 0.009))]
+grid(lathe_, GOLD, lb, closed=True)
+for a in range(5):
+    t = 2 * math.pi * a / 5; o = Vector((math.cos(t), math.sin(t), 0)); lock([e + o * r - Z * z for r, z in ((0.003, 0.004), (0.009, 0.016), (0.012, 0.032), (0.010, 0.048), (0.006, 0.062))], [o] * 5, 0.017, 0.006, lb, n=5)
+
+# ── наплечник: три кожаные пластины с золотым краем ──
+wp = {"J_Bip_L_UpperArm": 0.62, "J_Bip_L_Shoulder": 0.38}
+for q, (x0, x1, off, span) in enumerate(((0.074, 0.122, 0.020, 1.55), (0.106, 0.158, 0.015, 1.45), (0.142, 0.196, 0.010, 1.35))):
+    rows = []; edge = []
+    for i in range(9):
+        v = i / 8; row = []
+        for j in range(17):
+            u = j / 16 * 2 - 1; a = u * span; x = x0 + (x1 - x0) * v + 0.012 * (1 - abs(u) ** 2) * v; d = Vector((0, math.sin(a), math.cos(a))); c = Vector((-x, -0.004, 1.243))
+            r = ray(cloth, c, d, 0.16) or 0.05; r = min(max(r, 0.040), 0.062); row.append(c + d * (r + off + 0.007 * v ** 3 + 0.004 * math.sin(v * 3.1)))
+        rows.append(row)
+    A = np.array([[tuple(p) for p in r] for r in rows])
+    for _ in range(3): A[:, 1:-1] = (A[:, :-2] + A[:, 1:-1] * 2 + A[:, 2:]) / 4; A[1:-1] = (A[:-2] + A[1:-1] * 2 + A[2:]) / 4
+    rows = [[Vector(p) for p in r] for r in A]; grid(rows, tile("pauld", 0.17, 0.062, P.pauldron), lambda co: wp); grid([[p - (p - Vector((p.x, -0.004, 1.243))).normalized() * 0.003 for p in r] for r in rows], "cord", lambda co: wp)
+    rim = [r[0] for r in rows] + rows[-1] + [r[-1] for r in rows[::-1]]; tube(GOLD, rim, 0.0026, lambda co: wp, n=6)
+    for u in (3, 13): c = rows[2][u]; ball(GOLD, c + (c - Vector((c.x, -0.004, 1.243))).normalized() * 0.001, 0.0036, lambda co: wp)
+# ── полы из плотной ткани на бёдрах сзади ──
+for sd, nm in ((-1, "L"), (1, "R")):
+    names = [f"Panel{nm}{i}" for i in range(1, 4)]; a_mid = sd * math.radians(128); H = 0.335; z0 = 0.952
+    def pp(u, v, a_mid=a_mid):
+        a = a_mid + u * (0.52 + 0.10 * v); d = Vector((math.sin(a), math.cos(a), 0)); r0 = (ray(cl2, Vector((0, 0.012, 0.93)), d) or 0.13) + 0.006
+        z = z0 - H * v - 0.030 * v * (1 - u * u) ; r1 = (ray(cl2, Vector((0, 0.012, max(z, 0.785))), d) or 0) + 0.010; r = max(r1 if z > 0.74 else 0, r0 + 0.060 * v ** 0.9 + (0.010 * math.sin(u * 7.5 + sd) + 0.004 * math.sin(u * 15)) * v); return Vector((d.x * r, 0.012 + d.y * r, z)), d
+    pts = [pp(0, v)[0] for v in (0.0, 0.33, 0.66, 1.0)]; chain(names, pts, "J_Bip_C_Hips"); wf = along(names, pts, "J_Bip_C_Hips"); rows = []
+    for i in range(17):
+        v = i / 16; f = [pp(j / 12 * 2 - 1, v) for j in range(13)]; rows.append([p + d * 0.0016 for p, d in f] + [p - d * 0.0016 for p, d in f[::-1]])
+    grid(rows, tile("panel", 0.20, 0.34, P.panel), wf, closed=True, uvs=lambda v, u: ((u * 2) if u <= 0.5 else (2 - u * 2), v), flip=True)
 
 # ── плитки на общей картинке ──
 order = sorted(tiles, key=lambda n: -tiles[n][1]); x = y = rowh = 0; place = {}; PAD = 6
@@ -464,24 +559,55 @@ for m in list(body.data.materials) + list(hair.data.materials) + list(face.data.
 from PIL import Image
 for key, ob in (("Outfit", of), ("Tops", body), ("Bottoms", body), ("Body_00_SKIN", body), ("Shoes", body)):
     c, m = pics[key]; s = c.shape[0]; a = bake(ob, key, s); from scipy.ndimage import gaussian_filter
-    a = gaussian_filter(a, s / 1400.0); pics[key] = (P.shade(c, a, 0.75 if key != "Body_00_SKIN" else 0.6, key == "Body_00_SKIN"), m)
+    a = gaussian_filter(a, s / 1400.0); pics[key] = (P.shade(c, a, 0.75 if key != "Body_00_SKIN" else 0.6, key == "Body_00_SKIN", m[..., 2], 0.55 if key == "Tops" else 1.0), m)
 
-def put(mat, c, m, name):
-    f = os.path.join(TMP, name + ".png"); Image.fromarray((np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(f)
+def put(mat, c, m, name, bump=0.0):
+    solid = c[..., 3].min() > 0.99; f = os.path.join(TMP, name + (".jpg" if solid else ".png")); im_ = Image.fromarray((np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
+    im_.convert("RGB").save(f, quality=94) if solid else im_.save(f)
     nt = mat.node_tree; nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); b = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(b.outputs[0], o.inputs[0])
     t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f); nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
+    if bump:
+        f3 = os.path.join(TMP, name + "_nml.jpg"); Image.fromarray(P.normal(c, bump), "RGB").save(f3, quality=90); t3 = nt.nodes.new('ShaderNodeTexImage'); t3.image = bpy.data.images.load(f3); t3.image.colorspace_settings.name = 'Non-Color'
+        nm = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t3.outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
     if m is not None:
         f2 = os.path.join(TMP, name + "_mask.png"); Image.fromarray((np.clip(m, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").save(f2)
         t2 = nt.nodes.new('ShaderNodeTexImage'); t2.image = bpy.data.images.load(f2); t2.image.colorspace_settings.name = 'Non-Color'
         sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t2.outputs[0], sp.inputs[0]); nt.links.new(sp.outputs[1], b.inputs['Roughness']); nt.links.new(sp.outputs[2], b.inputs['Metallic'])
-put(mo, *pics["Outfit"], "outfit")
+put(mo, *pics["Outfit"], "outfit", 2.2)
 for m in body.data.materials:
-    k = next(k for k in pics if k in m.name); put(m, *pics[k], k.lower())
+    k = next(k for k in pics if k in m.name); put(m, *pics[k], k.lower(), {"Tops": 2.0, "Bottoms": 2.0, "Shoes": 2.0}.get(k, 0.0))
 for ob in (hair, face):
     for m in ob.data.materials:
         q = P.other(m.name, TEX)
-        if q is not None: put(m, q, None, m.name)
+        if q is None: continue
+        if "Face_00_SKIN" in m.name:
+            a = gaussian_filter(bake(face, "Face_00_SKIN", q.shape[0]), 5); q = P.shade(q, a, 0.55, True)
+        put(m, q, None, m.name)
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
+if CHIBI:        # ── пропорции: крупная голова, короткие ноги, большие кисти и обувь ──
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, (x - a) / (b - a)))); KL, KA, KH, HP = 0.70, 0.80, 1.30, 0.86; dz = -HP * (1 - KL)
+    def warp(p, head=0.0):
+        x, y, z = p; s = 1 if x >= 0 else -1
+        if z < 0.90 and abs(x) < 0.30:           # ноги: короче и плотнее
+            k = ss(0.80, 0.55, z) * 0.14 + ss(0.42, 0.30, z) * 0.20; c = 0.040 + 0.02 * ss(0.3, 0.8, z); x = s * (c + (abs(x) - c) * (1 + k) + 0.012 * ss(0.8, 0.4, z)) if abs(x) < 0.16 else x; y = -0.008 + (y + 0.008) * (1 + k)
+        arm_ = ss(1.10, 1.16, z)
+        if abs(x) > 0.13 and arm_ > 0:
+            w = ss(0.34, 0.45, abs(x)) * 0.22 + ss(0.535, 0.565, abs(x)) * 0.16; a = abs(x); a2 = 0.13 + (min(a, 0.556) - 0.13) * KA + max(0, a - 0.556) * 1.22; x = s * (a + (a2 - a) * arm_); y += (y - 0.008) * w * arm_; z += (z - 1.238) * w * arm_
+        z = z * KL if z < HP else z + dz
+        q = Vector((x, y, z)); h = hj + Z * dz; return q + (q - h) * ((KH - 1) * head)
+    hs = {"J_Bip_C_Head"} | {b.name for b in kids(arm.data.bones["J_Bip_C_Head"])} - {"Braid2", "Braid3", "Braid4", "Braid_end"}
+    for o in (face, hair, body, of):
+        ids = {i.index for i in o.vertex_groups if i.name in hs}; hd = [min(1.0, sum(q.weight for q in v.groups if q.group in ids)) for v in o.data.vertices]
+        if o.data.shape_keys:
+            for kb in o.data.shape_keys.key_blocks:
+                for q, h in zip(kb.data, hd): q.co = warp(q.co, h)
+        for v, h in zip(o.data.vertices, hd): v.co = warp(v.co, h)
+        o.data.update()
+    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
+    for b in arm.data.edit_bones: b.use_connect = False
+    for b in arm.data.edit_bones:
+        h = 1.0 if b.name in hs else 0.0; a_, t_ = warp(b.head, h), warp(b.tail, h); b.head = a_; b.tail = t_ if (t_ - a_).length > 0.002 else a_ + Z * 0.01
+    bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(TMP, "hero.blend"))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_morph=True, export_morph_normal=False, export_tangents=False, export_skins=True, export_yup=True, export_all_influences=False, export_def_bones=False)
 print("DONE", os.path.getsize(OUT) // 1024, "KB")

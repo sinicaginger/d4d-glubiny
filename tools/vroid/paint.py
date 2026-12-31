@@ -106,12 +106,44 @@ def gem(w, h, p):
 def feather(w, h, p):
     t = T(w, h, p, CREAM); y = 1 - t.v / t.H; x = t.u / t.W * 2 - 1; t.c = mix(CREAM, rgb("4fa3a8"), st(.35, .8, y)); t.over(TEAL_D, st(.78, .98, y) * .8); b = np.sin((t.v * 1.0 + np.abs(x) * 16) * 1.9); t.mul(.93 + .10 * b); t.over(rgb("b98d55"), 1 - st(.05, .12, np.abs(x))); return t.out()
 
+def lock(w, h, p):
+    # прядь: низ картинки — корень. Волоски, тёмные края, полоса блика
+    t = T(w, h, p, HAIR[1]); y = 1 - t.v / t.H; x = t.u / t.W; g = mix(mix(HAIR[0], HAIR[1], st(.0, .26, y)), HAIR[2], st(.30, .78, y)); g = mix(g, HAIR[3], st(.80, 1, y) * .6)
+    f1 = gaussian_filter1d(gaussian_filter1d(R.rand(h, w), .9, axis=1), 70, axis=0); f1 = (f1 - f1.mean()) / f1.std(); f2 = gaussian_filter1d(gaussian_filter1d(R.rand(h, w), 4.5, axis=1), 120, axis=0); f2 = (f2 - f2.mean()) / f2.std()
+    g = g * (1 + .06 * f1 + .13 * f2)[..., None]; ln = np.clip(-f2 - .7, 0, 1); g = mix(g, HAIR[0] * .75, ln * .75); g = mix(g, rgb("f9e8c2"), np.clip(f2 + .3 * f1 - .9, 0, 1) * .6)
+    e = np.abs(x * 2 - 1); g = mix(g, HAIR[0] * .85, st(.72, 1.0, e) * .75); b = np.exp(-((y - .27 - .025 * f2 - .012 * f1) / .050) ** 2) * (1 - st(.55, .95, e)); g = mix(g, HAIR[4], np.clip(b * 1.1, 0, .92)); b2 = np.exp(-((y - .56 - .02 * f2) / .035) ** 2) * (1 - st(.4, .8, e)); g = mix(g, rgb("fbe3b4"), b2 * .45)
+    return np.clip(g, 0, 1), t.m
+def braid(w, h, p):
+    t = T(w, h, p, HAIR[1]); y = 1 - t.v / t.H; f = lambda q: (lambda a: (a - a.mean()) / a.std())(gaussian_filter1d(gaussian_filter1d(R.rand(h, w), q, axis=1, mode='wrap'), h * .8, axis=0)); f1, f2 = f(.9), f(4)
+    g = mix(mix(HAIR[1], HAIR[2], .45), HAIR[2], st(.1, .8, y)) * (1 + .06 * f1 + .07 * f2)[..., None]; g = mix(g, HAIR[1] * .8, np.clip(-f2 - .7, 0, 1) * .7); g = mix(g, rgb("fbe7bd"), np.clip(f2 - .7, 0, 1) * .6); return np.clip(g, 0, 1), t.m
+def pauldron(w, h, p):
+    t = T(w, h, p, rgb("7c4529")); t.leather(1.3, .5); a = 1 - t.v / t.H; t.mul(1.12 - .40 * (1 - a)); t.over(LEA_L, .5 * np.exp(-((a - .62) / .12) ** 2) * np.exp(-((t.u / t.W - .5) / .24) ** 2)); t.over(rgb("e9b478"), .5 * st(.86, .97, a)); t.seam(t.e, 7); t.stitch(t.e, t.u, 9.6, rgb("f0d9a8"))
+    x = np.abs(t.u - t.W / 2); y = t.v - t.H * .46; d = np.abs(np.hypot(x * .62, y) - 9 - 2.4 * np.cos(x * .32)); t.over(LEA_D * .7, (1 - st(.5, 1.3, d)) * .85); t.over(LEA_L, (1 - st(.4, 1.0, np.abs(d - 1.7))) * .5); d = np.abs(x * .8 + np.abs(y) - 4.6); t.over(GOLD, (1 - st(1.0, 1.7, d))); return t.out()
+def panel(w, h, p):
+    # пола: низ картинки — пояс; золотая кайма, вышитый стебель
+    t = T(w, h, p, WINE); y = 1 - t.v / t.H; f = np.sin(t.u * .105 + 1.2 * np.sin(y * 3)) + .3 * noise(h, w, 30, 6); t.c = mix(WINE_D * 1.1, WINE, st(-1.1, .35, f)); t.over(rgb("d4606a"), st(.6, 1.35, f) * .5); t.cloth(1.1); t.mul(1.0 - .25 * st(.75, 1, 1 - y)); L = y * t.H; B = t.H - L; e = np.minimum(np.minimum(t.u, t.W - t.u), B)
+    t.over(WINE_D * .8, (1 - st(17, 18, e)) * .85); g = GOLD * (1 + .22 * np.sin((t.u + t.v) * 1.5))[..., None]
+    for at, wd in ((3, 3.2), (18, 1.6)): k = 1 - st(wd / 2, wd / 2 + .6, np.abs(e - at)); t.c = mix(t.c, g, k); t.m[..., 1] = np.maximum(t.m[..., 1], k * .6); t.m[..., 0] = np.maximum(t.m[..., 0], k * .5)
+    s = np.where(B < np.minimum(t.u, t.W - t.u), t.u, t.v); q = (s % 15) - 7.5; z = e - 10.5; r = np.hypot(q, z)
+    for k in ((1 - st(.4, 1.0, np.abs(r - 4.6))), (1 - st(.4, 1.0, np.abs(np.abs(q) + np.abs(z) - 2.6))), (1 - st(.5, 1.1, np.abs(np.hypot(np.abs(q) - 7.5, z) - 1.6)))): t.c = mix(t.c, g, k * (e < 18) * (e > 4.6))
+    x = t.u - t.W / 2; sw = 11 * np.sin(L * .045); vine = np.abs(x - sw); m = (B > 26) * (L > 40); t.c = mix(t.c, g, (1 - st(.7, 1.5, vine)) * m)
+    for i, yy in enumerate(np.arange(60, t.H - 40, 24)):
+        s_ = 1 if i % 2 else -1; cx = 11 * np.sin(yy * .045) + s_ * 12; dx, dy = x - cx, L - yy; a = s_ * .6; u_, v_ = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a); l = np.hypot(u_ / 9.5, v_ / 4.2); t.c = mix(t.c, g, (1 - st(.86, 1.0, l)) * .95); t.over(WINE_D, (1 - st(.35, .9, np.abs(v_))) * (l < .8))
+    return t.out()
+def normal(c, k):       # рельеф из рисунка: тёмное — глубже
+    from scipy.ndimage import sobel
+    L = gaussian_filter(lum(c), .8); L = L - gaussian_filter(L, 12) * .85; gx, gy = sobel(L, 1) * k, sobel(L, 0) * k; n = np.dstack([-gx, gy, np.ones_like(L)]); n /= np.linalg.norm(n, axis=2, keepdims=True); return ((n * .5 + .5) * 255 + .5).astype(np.uint8)
+
 # ───── основа ─────
 def find(d, k): return sorted(glob.glob(os.path.join(d, "*" + k + ("" if k.endswith(".png") else "*.png"))))[0]
 def load(p): return np.asarray(Image.open(p).convert("RGBA")).astype(float) / 255
 lum = lambda c: c[..., :3] @ np.array([.3, .59, .11])
-def shade(c, ao, k, skin=False):
-    a = np.clip(ao, 0, 1)[..., None]; a = np.clip(a * 1.12, 0, 1); t = np.array([1.0, .62, .58]) if skin else np.array([.62, .46, .60]); q = 1 - (1 - a) * k; c = c.copy(); c[..., :3] *= q + (1 - q) * t * .55; return c
+def shade(c, ao, k, skin=False, metal=0.0, hatch=1.0):
+    a = np.clip(ao + (1 - ao) * np.asarray(metal) * .6, 0, 1)[..., None]; a = np.clip(a * 1.12, 0, 1); t = np.array([1.0, .62, .58]) if skin else np.array([.62, .46, .60]); q = 1 - (1 - a) * k; c = c.copy(); c[..., :3] *= q + (1 - q) * t * .55
+    if not skin:            # штриховка кистью в тени
+        h, w = ao.shape; yy, xx = np.mgrid[0:h, 0:w]; j = gaussian_filter(R.rand(h, w), 9); j = (j - j.mean()) / j.std(); s = np.sin((xx * .8 + yy) * .62 + j * 1.6); hk = st(.35, .8, s) * st(.92, .62, a[..., 0]) * .34 * hatch * (1 - np.asarray(metal)); c[..., :3] *= (1 - hk[..., None] * (1 - t))
+        c[..., :3] = (c[..., :3] - .5) * 1.06 + .5
+    return c
 def tops(p, pos):
     c = load(p); L = lum(c); h, w = L.shape; al = c[..., 3] > .5; sl = np.abs(pos[..., 0]) > 0.152; sl[np.isnan(pos[..., 0])] = np.arange(h)[:, None].repeat(w, 1)[np.isnan(pos[..., 0])] < 985
     blue = (c[..., 2] - c[..., 0] > .08); blue |= gaussian_filter(blue.astype(float), 5) > .10
@@ -159,6 +191,7 @@ def skin(p, pos):
     bd = np.hypot(xc, ((yy / s) % 46) - 23); bl = mix(bl, rgb("7d6a4a"), 1 - st(6.5, 8.5, bd)); bl = mix(bl, GOLD, 1 - st(5.0, 6.5, bd)); o = np.where(cami[..., None], bl, o)
     lace = (L < .3) & (yy < 480 * s) & (xx > 480 * s) & (xx < 1570 * s); o = np.where(lace[..., None], rgb("f4f4f6"), o)
     ti = (L < .62) & ~cami & ~hr & has & (z < .95) ; q = gaussian_filter(L, 1); o = np.where(ti[..., None], mix(rgb("2a1c24"), rgb("7a5a5c"), st(.05, .5, q)), o)
+    gv = has & (X_ > .548) & (X_ < .618) & (z > 1.1); xx_ = (X_ - .548) / .07; br = noise(h, w, 4, 4); g = mix(LEA_D * 1.25, LEA, st(-3.5, 1.2, br)) * (1.12 - .25 * xx_)[..., None]; g = mix(g, rgb("d9a468"), (1 - st(.02, .05, np.abs(xx_ - .95))) * .9); g = mix(g, LEA_D * .6, 1 - st(.01, .03, np.abs(xx_ - .87))); g = mix(g, rgb("e9cf9a"), (1 - st(.01, .025, np.abs(xx_ - .80))) * ((yy % 9) > 3)); o = np.where(gv[..., None], g, o)
     m = np.zeros((h, w, 3)); o = o * (1 + .008 * noise(h, w, 6, 6))[..., None]; return np.dstack([np.clip(o, 0, 1), c[..., 3]]), m
 HAIR = [rgb("62392c"), rgb("b07c4e"), rgb("e2b980"), rgb("e9a9a0"), rgb("fff6e2")]      # корни, основа, светлая, кончики, блик
 def hairpic(p):
@@ -169,18 +202,20 @@ def hairpic(p):
     f1 = gaussian_filter1d(R.rand(h, w), 1.1, axis=1, mode='wrap'); f1 = gaussian_filter1d(f1, 90, axis=0, mode='wrap'); f1 = (f1 - f1.mean()) / f1.std()
     f2 = gaussian_filter1d(R.rand(h, w), 5.5, axis=1, mode='wrap'); f2 = gaussian_filter1d(f2, 130, axis=0, mode='wrap'); f2 = (f2 - f2.mean()) / f2.std()
     g = g * (1 + .055 * f1 + .13 * f2)[..., None]; g = mix(g, HAIR[0] * .9, np.clip(f2 - .9, 0, 1) * .55 * (1 - hl)); g = mix(g, rgb("f6e3bd"), np.clip(f1 * .5 + f2 * .5 - 1.0, 0, 1) * .6)
-    g = mix(g, HAIR[4], hl * np.clip(.75 + .22 * f1, 0, 1)); return np.dstack([np.clip(g, 0, 1), c[..., 3]])
+    f3 = gaussian_filter1d(gaussian_filter1d(R.rand(h, w), 13, axis=1, mode='wrap'), 170, axis=0, mode='wrap'); f3 = (f3 - f3.mean()) / f3.std(); g = mix(g, g * np.array([.76, .66, .64]), st(.35, 1.1, f3) * .75 * (1 - hl)); g = mix(g, rgb('fbe7bd'), st(.5, 1.3, -f3) * .38)
+    g = mix(g, HAIR[4], hl * np.clip(.62 + .22 * f1 + .12 * f2, 0, .9)); return np.dstack([np.clip(g, 0, 1), c[..., 3]])
 def hue(c, col, k=1.0):
     L = lum(c)[..., None]; return np.clip(L / max(lum(col[None])[0], .05) * col, 0, 1) * k + c[..., :3] * (1 - k)
 def other(name, d):
     f = lambda k: find(d, k)
     if "HAIR" in name: return hairpic(f("Hair_00_" + name[-2:]))
     if "EyeIris" in name:
-        c = load(f("EyeIris")); L = lum(c); o = mix(mix(rgb("1d2038"), rgb("3a6f9c"), st(.05, .45, L)), rgb("a9e4ea"), st(.42, .85, L)); return np.dstack([o, c[..., 3]])
+        c = load(f("EyeIris")); L = lum(c); o = mix(mix(rgb("1a1c40"), rgb("2f7fd0"), st(.05, .42, L)), rgb("a6f0fa"), st(.40, .80, L)); return np.dstack([o, c[..., 3]])
     if "FaceBrow" in name: c = load(f("FaceBrow")); return np.dstack([hue(c, HAIR[1] * .8), c[..., 3]])
     if "Face_00_SKIN" in name:
         c = load(f("Face_00.png")); L = lum(c); h, w = L.shape; yy, xx = np.mgrid[0:h, 0:w] / h; dk = st(.62, .45, L) * ((yy < .68) | (np.abs(xx - .5) > .3)) * ~((np.abs(xx - .5) < .12) & (yy > .6)); o = mix(c[..., :3], mix(HAIR[0], HAIR[1], st(.05, .4, L)), dk)
         for s in (-1, 1):       # румянец мазками
             r = np.hypot((xx - .5 - s * .142) / .055, (yy - .655) / .034); b = np.exp(-r ** 2 * 1.1) * .42; hs = (np.sin((xx * s * 1.2 + yy) * 520) > .55) * (r < .75) * .22; o = mix(o, rgb("ff9a86"), np.clip(b + hs, 0, .6))
+        r = np.hypot((xx - .5) / .022, (yy - .662) / .014); o = mix(o, rgb("ff9f8c"), np.exp(-r ** 2) * .32); r = np.hypot((xx - .5) / .030, (yy - .765) / .010); o = mix(o, rgb("f08a80"), np.exp(-r ** 2) * .30)
         return np.dstack([o, c[..., 3]])
     return None
