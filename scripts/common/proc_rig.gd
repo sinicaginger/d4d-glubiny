@@ -254,7 +254,7 @@ func _tick(delta: float) -> void:
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
 var layers: AnimLayers = null
 var strike: HeroStrike = null   # удар всем телом (hero_strike.gd)
-var fall: HeroFall = null       # гибель: колени подогнулись, упал вперёд (hero_fall.gd)
+var fall: HeroFall = null       # гибель: колени подогнулись, завалился на бок (hero_fall.gd)
 var _ldt := 0.0   # время с прошлой позы (при anim_fps поза обновляется реже)
 func _layers() -> void:
 	if layers.active(Engine.get_process_frames() - _drive_frame > 2):

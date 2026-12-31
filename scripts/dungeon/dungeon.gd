@@ -1804,7 +1804,7 @@ func _tp_update(delta: float) -> void:
 		tp_root.scale = Vector3.ONE
 	tp_root.set_meta("fixed_yaw", _ride_yaw() + PI)   # воксельный герой смотрит туда же, куда ты
 	if scr == "dead":
-		# смерть: подгибаются колени, герой падает вперёд и лежит (12z3_death.gd)
+		# смерть: подгибаются колени, герой заваливается на бок и лежит (12z3_death.gd)
 		call("_death_tick", delta)
 		if CFG.death_fall:
 			_death_fall(delta)

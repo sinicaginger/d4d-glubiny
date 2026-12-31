@@ -481,12 +481,12 @@ extends Resource
 ## кнопки «Возродиться» (в таверне, как раньше) и «Выйти в меню». Выключено — сразу очнуться в таверне
 ## Что теряешь, умерев в пещере, — world.tres → «Пещеры» → «Смерть в пещере»
 @export var death_screen := true
-@export_range(0.0, 5.0, 0.1) var death_wait := 1.2          ## сколько видно падение, прежде чем начнёт темнеть, с
+@export_range(0.0, 5.0, 0.1) var death_wait := 1.5          ## сколько видно падение, прежде чем начнёт темнеть, с
 @export_range(0.2, 5.0, 0.1) var death_fade := 1.5          ## за сколько секунд темнеет, с
 @export_range(0.0, 1.0, 0.05) var death_dim := 0.55          ## насколько темно в конце (0 — только размытие)
 @export_range(0.0, 10.0, 0.5) var death_blur := 4.0          ## сила размытия в конце
-@export var death_fall := true                               ## подгибаются колени, герой падает вперёд на землю
-@export_range(0.4, 4.0, 0.05) var death_fall_time := 1.3     ## за сколько падает, с
+@export var death_fall := true                               ## подгибаются колени, герой оседает и заваливается на бок
+@export_range(0.4, 4.0, 0.05) var death_fall_time := 1.8     ## за сколько падает, с
 @export var death_cam := true                                ## камера подъезжает к упавшему, трава под ним приминается
 @export var death_title := "Ты пала"
 @export var death_killer := "Тебя убил: %s"

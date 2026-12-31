@@ -123,7 +123,7 @@ func _fall_ray(from: Vector3, to: Vector3) -> Dictionary:
 
 # земля под лежащим, если упасть в сторону yaw: {bad — насколько плохо, tilt, lift}
 func _fall_look(feet: Vector3, yaw: float, size: float) -> Dictionary:
-	var b := Basis(Vector3.UP, yaw)
+	var b := Basis(Vector3.UP, yaw - HeroFall.SIDE)   # вдоль лежащего тела
 	var bad := 0.0
 	for h: float in [0.45, 0.95]:
 		var a := feet + Vector3.UP * h
@@ -201,8 +201,8 @@ func _death_fall(delta: float) -> void:
 	if _fall_kind != 1:
 		tp_root.global_position.y -= minf(_fall_drop, 11.0 * death_t * death_t)
 		tp_root.rotate_y(_fall_turn * smoothstep(0.05, HeroFall.LAND, u))
-		tp_root.rotate_object_local(Vector3.RIGHT, _fall_tilt.x * lay)
-		tp_root.rotate_object_local(Vector3.BACK, _fall_tilt.y * lay)
+		tp_root.rotate_object_local(Basis(Vector3.UP, -HeroFall.SIDE) * Vector3.RIGHT, _fall_tilt.x * lay)
+		tp_root.rotate_object_local(Basis(Vector3.UP, -HeroFall.SIDE) * Vector3.BACK, _fall_tilt.y * lay)
 		tp_root.global_position.y += _fall_lift * lay
 	if CFG.death_cam:
 		_death_camera(size, lay)
@@ -218,14 +218,14 @@ func _death_fall(delta: float) -> void:
 
 # камера плавно подъезжает и смотрит сверху-сбоку: видно, как падает, и трава не закрывает
 func _death_camera(size: float, lay: float) -> void:
-	var at := tp_root.global_position + tp_root.global_basis.z.normalized() * 0.75 * size * lay
+	var at := tp_root.global_position + tp_root.global_basis.z.normalized().rotated(Vector3.UP, -HeroFall.SIDE * lay) * 0.4 * size * lay
 	_fall_press = Vector4(at.x, at.y, at.z, 1.5 * size * smoothstep(0.0, 0.6, lay) if _fall_kind == 0 else 0.0)
 	if not _orbit_on() or _ro_on() or _fall_kind == 1:
 		return
 	var eye := at + Vector3.UP * lerpf(0.9, 0.3, lay) * size
 	if _fall_dist <= 0.0:   # с какой стороны просторнее; при равных — поближе к тому, как камера стояла
 		var best := -1.0
-		for s: float in [0.95, -0.95, 0.4, -0.4, 1.5, -1.5]:
+		for s: float in [-1.25, -0.8, -1.7, 0.0, 0.8, 1.5]:   # слева: он ложится на правый бок, лицом туда
 			var q := PhysicsRayQueryParameters3D.create(eye, eye + _death_eye(s) * 3.6)
 			q.exclude = [player.get_rid()] + cam_exclude + _crown_through() + _house_through()
 			q.collision_mask = SEE_MASK
