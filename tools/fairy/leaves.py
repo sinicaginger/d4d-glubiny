@@ -116,25 +116,32 @@ def needles(name, seed):                                         # еловая 
             d.polygon(left + right[::-1], fill=tone(98 + 52 * q + rnd.uniform(-14, 16)))
     done(im, name)
 
-# ветка с мелкой листвой: десятки листьев от краёв к середине, край рваный, у каждого листа свой тон
-def spray(name, form, n, size, seed, wide=1.0, var=20):
+# веточка веером: растёт снизу вверх, листья кончиками наружу. Шейдер поворачивает её верхом от середины купола — край кроны выходит из острых листьев
+def sprig(name, form, size, seed, wide=1.0, var=11, pairs=8, side=5):
     rnd = random.Random(seed)
     im, d = fresh()
-    twigs = [(rnd.uniform(-.3, .3) + i * math.tau / 9, rnd.uniform(.78, 1.0)) for i in range(9)]
-    items = []
-    for i in range(n):
-        k = math.sqrt((i + .5) / n); a = i * 2.39996 + rnd.uniform(-.25, .25)
-        near = max(math.cos(a - t) * l for t, l in twigs)          # между веточками листва короче
-        items.append((k * (.62 + .38 * near ** 3), a))
-    items.sort(key=lambda t: -t[0])
-    for k, a in items:
-        r = k * .43 * S
-        x, y = S/2 + math.cos(a) * r, S/2 + math.sin(a) * r * .9
-        out = math.atan2(-math.cos(a), -math.sin(a) * .8 - .45) + rnd.uniform(-.55, .55)
-        sz = size * S * rnd.uniform(.75, 1.2)
-        bx, by = x + math.sin(out) * sz * .5, y + math.cos(out) * sz * .5
-        v = 122 + (S/2 - y) / S * 60 + (1 - k) * 8 + rnd.uniform(-var, var)
-        leaf(d, form, bx, by, sz, out, v, False, wide * rnd.uniform(.8, 1.1))
+    twigs = [((.5, .98), (.5, .13), 0.0)]
+    for i in range(side):
+        sd = -1 if i % 2 else 1
+        y0 = .90 - .44 * i / side
+        L = .47 - .20 * i / side
+        a = sd * rnd.uniform(.62, 1.0)
+        twigs.append(((.5, y0), (.5 + math.sin(a) * L, y0 - math.cos(a) * L), a))
+    leaves = []
+    for (x0, y0), (x1, y1), a in twigs:
+        n = pairs if a == 0 else max(3, pairs - 3)
+        bend = rnd.uniform(-.05, .05)
+        pts = [(x0 + (x1-x0)*k/10 + bend*math.sin(k/10*math.pi), y0 + (y1-y0)*k/10) for k in range(11)]
+        d.line([(px*S*K, py*S*K) for px, py in pts], fill=tone(78), width=int(S*.007*K))
+        for i in range(n):
+            k = .22 + .78 * i / (n - 1) if n > 1 else 1
+            q = pts[min(10, int(k * 10))]
+            for sd in ((-1, 1) if i < n - 1 else (0,)):
+                leaves.append((q[0], q[1], a + sd * rnd.uniform(.55, 1.05) * (1.15 - .4 * k), size * rnd.uniform(.8, 1.15) * (1.08 - .25 * k), k))
+    leaves.sort(key=lambda t: -t[1] + rnd.uniform(-.12, .12))
+    for x, y, a, sz, k in leaves:
+        v = 112 + (1 - y) * 30 + rnd.uniform(-var, var)
+        leaf(d, form, x*S, y*S, sz*S, -a, v, False, wide * rnd.uniform(.85, 1.1))
     done(im, name)
 
 def strand(name, form, seed, wide):                              # свисающая прядь, верхом к ветке
@@ -214,12 +221,12 @@ def stars(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    spray("round", "round", 95, .135, 1)
-    spray("sharp", "sharp", 115, .175, 2, .95)
-    spray("maple", "maple", 62, .18, 3)
-    spray("gingko", "gingko", 66, .16, 4)
-    spray("heart", "heart", 66, .155, 5)
-    spray("petal", "petal", 150, .10, 6, 1.0, 16)
+    sprig("round", "round", .130, 1, .9, 12, 9, 6)
+    sprig("sharp", "sharp", .175, 2, 1.0, 12, 9, 6)
+    sprig("maple", "maple", .20, 3, 1.0, 13, 7)
+    sprig("gingko", "gingko", .17, 4, 1.0, 13, 7)
+    sprig("heart", "heart", .16, 5, 1.0, 13, 7)
+    sprig("petal", "petal", .115, 6, 1.0, 11, 11, 7)
     needles("needle", 7)
     strand("strand", "sharp", 8, 1.0)
     strand("strand_petal", "petal", 9, 1.0)

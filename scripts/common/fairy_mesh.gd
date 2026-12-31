@@ -54,6 +54,8 @@ func _paint(m: ShaderMaterial, f: FairyTreeDef, kind: String) -> void:
 	if kind == "rope" and f.leaf_pic == null:
 		t = load(PIC % ("strand_petal" if f.leaf_form == 5 else "strand")) as Texture2D
 	m.set_shader_parameter("tex", pics.mips(t, Color.WHITE))
+	m.set_shader_parameter("clumps", f.clumps)
+	m.set_shader_parameter("fan", 1.0 if kind == "leaf" and f.crown_form != 2 and f.leaf_form != 6 else 0.0)
 	m.set_shader_parameter("c_light", f.leaf_light)
 	m.set_shader_parameter("c_mid", f.leaf_mid)
 	m.set_shader_parameter("c_dark", f.leaf_dark)
@@ -75,6 +77,7 @@ func trio(g: FairyGen) -> Array:
 	var near := one(g, 0)
 	var m := one(g, 1)
 	near.set_meta("shade", m)
+	near.set_meta("roots", g.roots)
 	return [near, m, one(g, 2)]
 
 static func tris(m: Mesh) -> int:
@@ -101,7 +104,7 @@ func one(g: FairyGen, lod: int) -> ArrayMesh:
 	_rn.seed = g.seed_k + lod
 	var out := ArrayMesh.new()
 	for t: Array in g.tubes:
-		if lod < 2 or int(t[2]) != 1:
+		if lod < 2 and int(t[2]) != 3 or lod == 0 or int(t[2]) in [0, 2]:
 			_tube(t, lod)
 	for c: Array in g.caps:
 		_cap(c, lod)
@@ -142,7 +145,7 @@ func _tube(t: Array, lod: int) -> void:
 	var pts: PackedVector3Array = t[0]
 	var rr: PackedFloat32Array = t[1]
 	var kind: int = t[2]
-	var sides: int = [12, 7, 4][lod] if kind != 1 else [7, 4, 3][lod]
+	var sides: int = [14, 7, 4][lod] if kind in [0, 2] else [7, 4, 3][lod] if kind == 1 else [4, 3, 3][lod]
 	var step: int = [1, 2, 4][lod]
 	var ids := PackedInt32Array()
 	for i in range(0, pts.size() - 1, step):
@@ -162,16 +165,18 @@ func _tube(t: Array, lod: int) -> void:
 			run += pts[i].distance_to(pts[ids[q - 1]])
 		var up := clampf(pts[i].y / maxf(_g.H * 0.55, 0.1), 0.0, 1.0)
 		var col := _f.bark_b.lerp(_f.bark_a, smoothstep(0.0, 0.45, up + 0.08))
-		if kind != 2 and pts[i].y > _g.crown_y0:            # под листвой темнее
+		if kind == 3:
+			col = _f.twig_color * (0.7 + 0.5 * float(q) / float(ids.size()))
+		elif kind != 2 and pts[i].y > _g.crown_y0:            # под листвой темнее
 			col = col.lerp(_f.bark_b, 0.5 * smoothstep(0.0, 0.3, (pts[i].y - _g.crown_y0) / maxf(_g.H, 0.1)))
 		for s in sides + 1:
 			var a := TAU * float(s) / float(sides)
 			var n := x * cos(a) + y * sin(a)
 			# ствол не круглый: пологие рёбра, у земли сильнее
-			var rib := 1.0 + (0.13 * sin(a * 3.0 + turn + run * 0.5) + 0.06 * sin(a * 5.0 - turn)) * (1.0 if kind == 0 else 0.0)
+			var rib := 1.0 + (0.13 * sin(a * 3.0 + turn + run * 0.7 / maxf(rr[i], 0.1) * 0.35) + 0.08 * sin(a * 5.0 - turn + run * 0.4)) * (1.0 if kind == 0 else 0.0)
 			_v.append(pts[i] + n * rr[i] * rib)
 			_n.append(n)
-			_c.append(Color(col, 1.0 if kind != 2 else 0.35))
+			_c.append(Color(col, 1.0 if kind < 2 else 0.35 if kind == 2 else 0.1))
 			_u.append(Vector2(float(s) / float(sides), run))
 	for q in ids.size() - 1:
 		for s in sides:
@@ -233,9 +238,19 @@ func _leaves(lod: int) -> void:
 		cut = minf(1.0, 14.0 / maxf(want, 1.0))
 	card *= pow(maxf(1.0, want * float(LOD[lod][0]) / maxf(want * cut, 1.0)), 0.35)
 	var fir := _f.crown_form == 2
+	var dome := _f.crown_form in [9, 10]
+	var fan := 0.22 if not fir and _f.leaf_form != 6 else 0.0      # веточка растёт от своей точки наружу
 	if fir:
 		cut *= 2.2
 		card *= 0.85
+	# волны, которые мнут комки: без них крона — стопка шаров; и дыры, сквозь которые видно небо
+	var one_ := 1.0 - _f.clumps
+	var shape := _f.plant == 0 and _f.crown_form in [6, 7, 8]      # сердце, месяц и завиток должны узнаваться: их не мнём
+	var ns := FastNoiseLite.new()
+	ns.seed = _g.seed_k & 0xffff
+	ns.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	ns.fractal_type = FastNoiseLite.FRACTAL_NONE
+	ns.frequency = 0.9 / maxf(_g.size.x * 0.5 + _g.size.y * 0.5, 0.1)
 	for bi in _g.balls.size():
 		var b: Array = _g.balls[bi]
 		var c: Vector3 = b[0]
@@ -248,11 +263,23 @@ func _leaves(lod: int) -> void:
 			var a := spin + float(i) * 2.39996
 			var w := sqrt(maxf(0.0, 1.0 - y * y))
 			var dir := Vector3(cos(a) * w, y, sin(a) * w)
+			if dome and y < 0.0:                              # низ у купола плоский
+				dir.y *= 0.22
 			var deep := 0.84 + _rn.randf_range(-0.16, 0.12) + _rn.randf_range(-0.1, 0.3) * _f.ragged * _f.ragged
 			var stray := not fir and _rn.randf() < 0.1 + 0.16 * _f.ragged      # выбившиеся веточки: край не гладкий
 			if stray:
-				deep += _rn.randf_range(0.08, 0.26)
+				deep += _rn.randf_range(0.04, 0.17)
+			if not fir and _rn.randf() < 0.45 * one_:            # часть листвы в глубине: сквозь просветы видна тёмная зелень
+				deep *= _rn.randf_range(0.55, 0.95)
 			var p := c + dir * r * deep
+			if not fir and one_ > 0.0:
+				var big := r.x * (0.12 if shape else 0.2 if dome else 0.55) * one_
+				p += Vector3(ns.get_noise_3dv(p), ns.get_noise_3dv(p + Vector3(91, 0, 0)) * 0.8, ns.get_noise_3dv(p + Vector3(0, 0, 57))) * big
+				var out := ((p - _g.mid) / _g.size).length()
+				if out > 1.08:                                   # одиночные пучки не висят в воздухе отдельно от кроны
+					p = _g.mid + (p - _g.mid) * 1.08 / out
+				if not shape and ns.get_noise_3dv(p * 2.1 + Vector3(0, 33, 0)) < -1.0 + _f.airy * 0.95 + (0.35 if stray else 0.0):
+					continue
 			if fir:                                           # ярус ёлки: юбка, край опущен
 				var k := pow(_rn.randf(), 0.42)
 				p = c + Vector3(cos(a) * r.x * k, r.y * (0.75 - 1.5 * k * k) + _rn.randf_range(-0.06, 0.06) * r.x, sin(a) * r.x * k)
@@ -260,14 +287,19 @@ func _leaves(lod: int) -> void:
 			if p.y < 0.06 or _hidden(p, bi):
 				continue
 			var from_mid := ((p - _g.mid) / _g.size).limit_length(1.0)
-			var nn := (dir * 0.8 + from_mid.normalized() * 0.4 + Vector3(0, 0.12, 0)).normalized()
+			var nn := (dir * lerpf(0.22, 0.8, _f.clumps) + from_mid.normalized() * lerpf(0.9, 0.4, _f.clumps) + Vector3(0, 0.12, 0)).normalized()
 			var h := clampf((p.y - _g.crown_y0) / maxf(_g.crown_y1 - _g.crown_y0, 0.1), 0.0, 1.0)
 			# низ комка и низ кроны темнее, глубина тоже
 			var tone := 0.5 + (h - 0.55) * 0.22 + dir.y * 0.3 - 0.05 - clampf(0.84 - deep, 0.0, 0.3) * 0.7 + _rn.randf_range(-0.05, 0.05)
+			if not fir:                                       # единая крона: свет сверху вниз по всему дереву, пятнами, а не на каждом комке
+				var all := 0.5 + (h - 0.5) * 0.34 + (from_mid.length() - 0.75) * 0.42 + ns.get_noise_3dv(p * 2.6) * 0.2 + _rn.randf_range(-0.11, 0.11)
+				tone = lerpf(all, tone, _f.clumps)
+				if dome:                                     # каждый купол светлый сверху и темнеет книзу, вся крона тоже; внутри спокойно
+					tone = 0.5 + (h - 0.45) * 0.42 + (dir.y - 0.35) * lerpf(0.12, 0.5, _f.clumps) - clampf(0.84 - deep, 0.0, 0.4) * 0.5 + ns.get_noise_3dv(p * 1.7) * 0.12 + _rn.randf_range(-0.035, 0.035)
 			if fir:
 				tone = 0.44 + (h - 0.5) * 0.2 + (Vector2(p.x - c.x, p.z - c.z).length() / r.x - 0.55) * 0.35 + _rn.randf_range(-0.05, 0.05)
-			var s := small * (_rn.randf_range(0.5, 0.8) if stray else _rn.randf_range(0.78, 1.2))
-			_quad(p, nn, s, s, _rn.randf_range(-0.5, 0.5), Color(clampf(tone, 0.0, 1.0), _two(p, b[2]), 1.0, 0.0))
+			var s := small * (_rn.randf_range(0.4, 0.62) if stray else _rn.randf_range(0.6, 1.12))
+			_quad(p, nn, s, s * (1.0 + fan * 0.6), _rn.randf_range(-0.5, 0.5), Color(clampf(tone, 0.0, 1.0), _two(p, b[2]), 1.0, 0.0), -fan)
 
 func _ropes(lod: int) -> void:
 	var step: int = [1, 2, 3][lod]

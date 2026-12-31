@@ -10,11 +10,11 @@ const L := "res://config/fairy_look.tres"
 const BLANK := "res://scripts/config/fairy_tree_def.gd"
 # раздел → поля. «дерево:», «гриб:» и так далее — только у них
 const PARTS := {
-	"Форма": ["plant", "tall", "vary", "дерево:Ствол", "дерево:trunk", "дерево:trunk_bend", "trunk_thick", "дерево:root_big", "гриб:trunk_bend",
-		"лист:Крона", "дерево:crown_form", "crown_wide", "не куст:crown_tall", "puffs", "лист:puff_big", "ragged", "дерево:hang"],
+	"Форма": ["plant", "tall", "vary", "дерево:Ствол", "дерево:trunk", "дерево:trunk_bend", "trunk_thick", "дерево:root_big", "дерево:boughs", "гриб:trunk_bend",
+		"лист:Крона", "дерево:crown_form", "crown_wide", "не куст:crown_tall", "puffs", "лист:puff_big", "лист:clumps", "лист:airy", "лист:twigs", "ragged", "дерево:hang"],
 	"Листья": ["лист:leaf_form", "лист:leaf_big", "лист:fluffy", "гриб:spots"],
 	"Цвета": ["leaf_light", "leaf_mid", "leaf_dark", "лист:leaf_glow", "лист:Второй цвет", "лист:leaf_two_part", "лист:leaf_two", "лист:leaf_two_how", "не куст:Ствол", "не куст:bark_a", "не куст:bark_b",
-		"дерево:moss", "дерево:moss_color", "гриб:spots_color"],
+		"дерево:moss", "дерево:moss_color", "лист:twig_color", "гриб:spots_color"],
 	"Украшения": ["decor", "есть:decor_many", "есть:decor_big", "есть:decor_color", "есть:decor_glow"],
 	"Где растёт": [],
 	"Общее": [],
@@ -291,11 +291,13 @@ static func roll(w: Control, path: String, form: bool, color: bool) -> void:
 
 static func _roll_form(v: Dictionary, pl: int) -> void:
 	var rf := func(a: float, b: float) -> float: return randf_range(a, b)
-	v["ragged"] = rf.call(0.1, 0.5)
+	v["ragged"] = rf.call(0.25, 0.6)
 	if pl == 2:
 		v.merge({"tall": rf.call(0.8, 6.0), "crown_wide": rf.call(0.6, 1.3), "crown_tall": rf.call(0.45, 1.0), "puffs": randi_range(1, 6), "trunk_bend": rf.call(0.3, 1.3), "trunk_thick": rf.call(0.7, 1.4), "spots": randf() < 0.75})
 		return
 	v["leaf_form"] = randi_range(0, 5)
+	v["clumps"] = [0.0, 0.15, 0.15, 0.3, 0.7].pick_random()
+	v["airy"] = rf.call(0.2, 0.55)
 	v["leaf_big"] = rf.call(0.75, 1.3)
 	v["fluffy"] = rf.call(0.8, 1.25)
 	v["puff_big"] = rf.call(0.85, 1.2)
@@ -305,18 +307,21 @@ static func _roll_form(v: Dictionary, pl: int) -> void:
 		v["decor_many"] = randi_range(8, 26)
 		v["decor_big"] = rf.call(0.8, 1.3)
 	if pl == 1:
-		v.merge({"tall": rf.call(0.9, 2.6), "crown_wide": rf.call(1.0, 1.8), "puffs": randi_range(4, 10)})
+		v.merge({"tall": rf.call(0.9, 2.6), "crown_wide": rf.call(1.0, 1.8), "puffs": randi_range(5, 10), "crown_form": [0, 4, 5, 9, 9, 10, 10].pick_random(), "twigs": rf.call(0.2, 0.9)})
 		return
-	var c := randi_range(0, 8)
+	var c: int = [0, 0, 1, 2, 3, 3, 4, 4, 5, 6, 7, 8, 9, 9, 9, 10, 10, 10].pick_random()
 	v["crown_form"] = c
 	v["trunk"] = randi_range(0, 5) if not c in [2, 6, 7, 8] else [0, 1, 2].pick_random()
-	v["tall"] = rf.call(5.0, 13.0)
-	v["trunk_bend"] = rf.call(0.3, 1.4)
-	v["trunk_thick"] = rf.call(0.8, 1.5)
-	v["root_big"] = rf.call(0.6, 1.8)
+	v["tall"] = rf.call(6.0, 15.0)
+	v["trunk_bend"] = rf.call(0.3, 2.8) if v["trunk"] == 1 else rf.call(0.3, 1.5)
+	v["boughs"] = [0, 0, 1, 2, 3].pick_random() if not c in [2, 6, 7, 8] else 0
+	v["twigs"] = rf.call(0.3, 1.0) if c == 10 or randf() < 0.4 else 0.0
+	v["trunk_thick"] = rf.call(0.8, 1.9)
+	v["root_big"] = rf.call(0.5, 2.8)
 	# у каждой формы свои удачные пропорции: [ширина от и до, доля кроны от и до, комков от и до]
-	var ok: Array = [[0.75, 1.2, 0.6, 0.78, 9, 14], [0.7, 1.0, 0.6, 0.8, 8, 14], [0.4, 0.65, 0.8, 0.9, 6, 10], [0.9, 1.3, 0.25, 0.4, 7, 11], [0.95, 1.25, 0.45, 0.6, 8, 12],
-		[0.95, 1.3, 0.55, 0.7, 5, 9], [0.85, 1.0, 0.62, 0.72, 15, 18], [0.7, 0.9, 0.7, 0.8, 16, 20], [0.65, 0.8, 0.75, 0.85, 15, 18]][c]
+	var ok: Array = [[0.8, 1.2, 0.6, 0.74, 14, 22], [0.7, 1.0, 0.6, 0.8, 8, 14], [0.4, 0.65, 0.8, 0.9, 6, 10], [0.9, 1.3, 0.25, 0.4, 7, 11], [0.95, 1.25, 0.45, 0.6, 13, 19],
+		[0.95, 1.3, 0.55, 0.7, 5, 9], [0.85, 1.0, 0.62, 0.72, 15, 18], [0.7, 0.9, 0.7, 0.8, 16, 20], [0.65, 0.8, 0.75, 0.85, 15, 18],
+		[0.7, 1.35, 0.5, 0.78, 6, 12], [0.9, 1.4, 0.45, 0.7, 5, 14]][c]
 	v["crown_wide"] = rf.call(ok[0], ok[1])
 	v["crown_tall"] = rf.call(ok[2], ok[3])
 	v["puffs"] = randi_range(ok[4], ok[5])
@@ -329,8 +334,8 @@ static func _roll_color(v: Dictionary, _pl: int) -> void:
 	var turn := randf_range(-0.03, 0.03)
 	var c := func(i: int) -> Color:
 		var x := Color(String(p[i]))
-		return Color.from_hsv(fposmod(x.h + turn, 1.0), x.s, x.v)
-	v.merge({"leaf_light": c.call(0), "leaf_mid": c.call(1), "leaf_dark": c.call(2), "leaf_two": c.call(3), "bark_a": c.call(4), "bark_b": c.call(5)})
+		return Color.from_hsv(fposmod(x.h + turn, 1.0), x.s * 0.85, x.v)
+	v.merge({"leaf_light": c.call(0), "leaf_mid": c.call(1), "leaf_dark": c.call(2), "leaf_two": c.call(3), "bark_a": c.call(4), "bark_b": c.call(5), "twig_color": (c.call(4) as Color).lerp(Color(0.72, 0.3, 0.26), 0.6)})
 	v["leaf_two_part"] = [0.0, 0.2, 0.35, 0.5].pick_random()
 	v["leaf_two_how"] = randi_range(0, 2)
 	v["leaf_glow"] = 0.15 if randf() < 0.12 else 0.0

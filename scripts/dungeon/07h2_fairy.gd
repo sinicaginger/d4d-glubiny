@@ -61,6 +61,22 @@ func _surf_trees() -> void:
 	_fy_ready()
 	super()
 
+# корни лежат на земле, и трава их не прячет. Зовёт 12s3_loot.gd, когда вытаптывает под сундуками
+func _fairy_bare(img: Image) -> void:
+	if fy_kit == null:
+		return
+	for c: Vector2i in tree_at:
+		var b: Dictionary = tree_at[c][0]
+		if not (b["mm"] as Array).is_empty():
+			_fairy_bare_one(img, (b["mm"][0] as MultiMesh).mesh, b["xs"][int(tree_at[c][1])])
+
+func _fairy_bare_one(img: Image, m: Mesh, xf: Transform3D) -> void:
+	if m == null or not m.has_meta("roots"):
+		return
+	for pts: PackedVector3Array in m.get_meta("roots"):
+		for i in range(4, pts.size() - 1):
+			call("_angel_bare", img, xf * pts[i], 0.42)      # 12p_angel.gd
+
 # где есть сказочное дерево, прежние не растут; один куст или гриб их не вытесняет
 func _tree_chance(b: SurfaceBiomeDef) -> float:
 	var e: Dictionary = _fy_lands.get(b.id, {})

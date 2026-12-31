@@ -10,6 +10,8 @@ uniform vec3 c_dark : source_color = vec3(0.1, 0.4, 0.35);
 uniform vec3 c_two : source_color = vec3(1.0, 0.8, 0.4);
 uniform float own = 0.0;
 uniform float glow = 0.0;
+uniform float clumps = 1.0;         // 0 — крона единая, 1 — каждое облачко со своим светом
+uniform float fan = 0.0;           // 1 — веточка верхом повёрнута от середины комка: к краю кроны торчат острые кончики
 uniform float deco = 0.0;          // 1 — украшение: R — свет, G — сколько цвета, B — сердцевина
 uniform float soft = 0.12;
 uniform float through = 0.35;
@@ -43,9 +45,15 @@ void vertex() {
 	} else {
 		float a = sin(TIME * 1.3 + r * 3.0) * 0.07 * still * COLOR.b;
 		q = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q;
+		if (fan > 0.5) {
+			vec2 d = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xy / s;
+			float r2 = sin(r * 57.0) * 3.1;
+			d = normalize(mix(vec2(sin(r2), cos(r2)) * 0.8 + vec2(0.0, 0.3), d, smoothstep(0.1, 0.6, length(d))) + vec2(1e-4));
+			q = vec2(q.x * d.y + q.y * d.x, q.y * d.y - q.x * d.x);
+		}
 	}
 	VERTEX = c + x * q.x + y * q.y;
-	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) + normalize(vec3(q, 1e-4)) * (COLOR.a > 0.5 ? 0.1 : 0.55);
+	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) + normalize(vec3(q, 1e-4)) * (COLOR.a > 0.5 ? 0.1 : mix(0.16, 0.55, clumps));
 	base_tone = COLOR.r;
 	two = COLOR.g;
 }
@@ -102,6 +110,6 @@ void light() {
 	// тёплое солнце не красит всё в жёлтый: половина его цвета уходит в белый
 	vec3 lc = mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.55, 0.15))), LIGHT_COLOR, LIGHT_IS_DIRECTIONAL ? 0.35 : 1.0);
 	// край комка светится против неба
-	c += mix(lit, top, 0.6) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * 0.45 * k * (1.0 - deco);
+	c += mix(lit, top, 0.6) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * 0.45 * k * (1.0 - deco) * mix(0.35, 1.0, clumps);
 	DIFFUSE_LIGHT += lc / PI * c / ALBEDO * (LIGHT_IS_DIRECTIONAL ? 0.62 : 0.8);
 }

@@ -7,6 +7,7 @@ extends TreeGen
 var f: FairyTreeDef
 var tubes: Array = []            # [точки, радиусы, 0 — ствол, 1 — ветка, 2 — ножка гриба]
 var balls: Array = []            # комки: [середина, полуоси, второй цвет 0..1]
+var roots: Array = []            # корни по точкам: под ними не растёт трава
 var ropes: Array = []            # пряди: [верх, длина, ширина, наружу]
 var mid := Vector3.ZERO          # середина кроны
 var size := Vector3.ONE          # её полуоси
@@ -76,7 +77,7 @@ func _tree() -> void:
 	size = Vector3(H * f.crown_wide * 0.5, tall * 0.5, H * f.crown_wide * 0.5)
 	var az := _r.randf() * TAU
 	var side := Vector3(cos(az), 0, sin(az))
-	var end_y := H - tall * (0.12 if f.crown_form == 2 else 0.9 if f.crown_form == 7 else 0.72 if f.crown_form in [6, 8] else 0.26 if f.trunk < 2 and f.crown_form in [0, 1, 4] else 0.45)
+	var end_y := H - tall * (0.12 if f.crown_form == 2 else 0.9 if f.crown_form == 7 else 0.72 if f.crown_form in [6, 8] else 0.26 if f.trunk < 2 and f.crown_form in [0, 1, 4, 9, 10] else 0.45)
 	var b := f.trunk_bend
 	var top := side * H * 0.10 * b * (0.0 if f.trunk == 0 else 1.0) + Vector3(0, end_y, 0)
 	var cross := side.cross(Vector3.UP)
@@ -132,14 +133,23 @@ func _tree() -> void:
 				var w := side * sin(t * PI * 1.55) * H * 0.075 * b + cross * sin(t * PI * 2.3 + 0.6) * H * 0.03 * b - cross * sin(0.6) * H * 0.03 * b * (1.0 - t) if f.trunk == 1 else side * sin(t * 5.0) * r0 * 0.15
 				spine.append(Vector3(0, lerpf(-0.5, end_y, t), 0) + w + side * H * 0.10 * b * t * t * (1.0 if f.trunk == 1 else 0.0))
 			top = spine[n]
-			_tube(spine, r0, r0 * (0.3 if f.crown_form in [0, 1, 4] else 0.42 if f.crown_form != 2 else 0.2), 0, fl)
+			_tube(spine, r0, r0 * (0.3 if f.crown_form in [0, 1, 4] else 0.5 if f.crown_form == 9 else 0.42 if f.crown_form != 2 else 0.2), 0, fl)
 			tips.append([top, r0 * 0.45])
 	lean = Vector3(top.x, 0, top.z) * 0.4
 	mid = Vector3(top.x, H - tall * 0.5, top.z)
 	if f.crown_form == 7:          # месяц стоит нижним рогом на стволе
 		mid.x += size.x * 0.05
-	_roots()
+	_roots(spine)
 	_crown()
+	for i in f.boughs:             # толстый сук из ствола под кроной: сначала вбок, потом вверх, в листву
+		var y := H * (1.0 - f.crown_tall) * _r.randf_range(0.72, 1.02)
+		var c := _along(spine, y)
+		var a := az + PI * 0.5 + TAU * float(i) / float(f.boughs) + _r.randf_range(-0.4, 0.4)
+		var o := Vector3(cos(a), 0, sin(a))
+		var L := size.x * _r.randf_range(0.42, 0.62)
+		var thick := r0 * (0.46 if i % 2 == 0 else 0.26)
+		_tube(_bez(c - Vector3(0, r0 * 0.3, 0), c + o * L * 0.55 + Vector3(0, L * 0.10, 0), c + o * L + Vector3(0, L * 0.62, 0), 9), thick, thick * 0.35, 1)
+	_twigs()
 	# ветви: к комкам, до которых ствол не достаёт сам
 	if not f.crown_form in [2, 6, 7, 8]:
 		var got := 0
@@ -170,21 +180,53 @@ func _tree() -> void:
 			var bend := from.lerp(e, 0.55) + Vector3(0, -from.distance_to(e) * 0.12, 0)
 			var pts := _bez(from, bend, e, 7)
 			var thick := r0 * clampf(0.3 + 0.32 * ra.x / maxf(size.x * 0.35, 0.01), 0.25, 0.6) * (1.0 if got <= 6 else 0.5)
-			_tube(pts, thick, r0 * 0.09, 1)
+			_tube(pts, minf(thick, _thick_at(from)) if got <= 6 else thick, r0 * 0.09, 1)
 			if got <= 6:
 				forks.append([pts[4], thick * 0.6])
 
-func _roots() -> void:
+# корень начинается ребром на стволе, стекает вниз и долго ползёт по земле, петляя и сужаясь; толстые раздваиваются
+func _roots(spine: PackedVector3Array) -> void:
 	if f.root_big <= 0.01:
 		return
-	var n := 4 + _r.randi() % 3
+	var n := 5 + _r.randi() % 2
 	var az := _r.randf() * TAU
+	var solid := f.trunk < 3 or f.trunk == 4
 	for i in n:
-		var a := az + TAU * float(i) / float(n) + _r.randf_range(-0.35, 0.35)
-		var o := Vector3(cos(a), 0, sin(a))
-		var o2 := o.rotated(Vector3.UP, _r.randf_range(-0.6, 0.6))
-		var far_ := r0 * (1.2 + f.root_big * _r.randf_range(1.2, 2.2))
-		_tube(_bez(o * r0 * 0.5 + Vector3(0, r0 * (0.8 + f.root_big * 0.35), 0), o * r0 * (1.15 + f.root_big * 0.45) + Vector3(0, r0 * 0.12, 0), (o + o2).normalized() * far_ + Vector3(0, -r0 * 0.45 - 0.1, 0), 7), r0 * 0.6, r0 * 0.12, 0)
+		var a := az + TAU * float(i) / float(n) + _r.randf_range(-0.3, 0.3)
+		var k := _r.randf_range(0.7, 1.15)
+		_root(spine, a, k, solid, 0.0)
+		if k > 0.85 and f.root_big > 0.6:
+			var sd := 1.0 if _r.randf() < 0.5 else -1.0
+			_root(spine, a + 0.34 * sd, k * 0.75, solid, 0.5 * sd)
+
+func _root(spine: PackedVector3Array, a: float, k: float, solid: bool, fork: float) -> void:
+	var o := Vector3(cos(a), 0, sin(a))
+	var turn := _r.randf_range(-0.35, 0.35) + fork
+	var far_ := r0 * (1.6 + f.root_big * 2.9 * k)
+	var up := minf(r0 * (0.9 + f.root_big * 0.8 * k) if solid else r0 * 0.8, H * (1.0 - f.crown_tall) * 0.7)
+	var fat := r0 * clampf(0.34 + f.root_big * 0.10, 0.3, 0.6) * (0.6 + 0.4 * k)
+	var ph := _r.randf() * TAU
+	var pts := PackedVector3Array()
+	var rr := PackedFloat32Array()
+	for q in 15:
+		var t := float(q) / 14.0
+		var r := fat * (lerpf(0.3, 1.0, smoothstep(0.0, 0.3, t)) if t < 0.3 else lerpf(1.0, 0.16, pow((t - 0.3) / 0.7, 0.95)))
+		var run := maxf(0.0, (t - 0.22) / 0.78)
+		var y := up * pow(1.0 - minf(t / 0.42, 1.0), 1.7) + r * 0.6 + r0 * 0.10 * sin(run * 8.0 + ph) * run * (1.0 - run) - (fat * 0.9 + 0.1) * smoothstep(0.88, 1.0, t)
+		var out := r0 * lerpf(0.3, 1.0, smoothstep(0.0, 0.34, t)) + (far_ - r0) * pow(run, 1.15)
+		var c := _along(spine, y) if solid else Vector3.ZERO
+		var w := 1.0 - smoothstep(0.2, 0.5, t)
+		pts.append(Vector3(c.x * w, y, c.z * w) + o.rotated(Vector3.UP, turn * run * run + 0.22 * sin(run * 6.0 + ph) * run) * out)
+		rr.append(r)
+	tubes.append([pts, rr, 0])
+	roots.append(pts)
+
+# точка ствола на этой высоте
+static func _along(spine: PackedVector3Array, y: float) -> Vector3:
+	for i in spine.size() - 1:
+		if spine[i + 1].y >= y and spine[i + 1].y > spine[i].y:
+			return spine[i].lerp(spine[i + 1], clampf((y - spine[i].y) / (spine[i + 1].y - spine[i].y), 0.0, 1.0))
+	return spine[-1] if not spine.is_empty() else Vector3.ZERO
 
 # ───── крона ─────
 
@@ -200,6 +242,26 @@ func _crown() -> void:
 	var sx := size.x
 	var sy := size.y
 	match f.crown_form:
+		9:      # большой купол с плоским низом, в нём несколько куполов поменьше
+			var y0_ := mid.y - sy
+			_ball(Vector3(mid.x, y0_ + sy * 0.95, mid.z), Vector3(sx * 0.62, sy * 1.05, sx * 0.62))
+			var low := maxi(3, roundi((n - 1) * 0.6))
+			var az := _r.randf() * TAU
+			for i in n - 1:
+				var ring := i < low
+				var a := az + TAU * (float(i) / float(low) if ring else float(i - low) / float(maxi(1, n - 1 - low)) + 0.13) + _r.randf_range(-0.3, 0.3)
+				var k := _r.randf_range(0.42, 0.54) if ring else _r.randf_range(0.36, 0.46)
+				var o := sx * (1.0 - k) * (1.0 if ring else 0.72) * _r.randf_range(0.9, 1.08)
+				var y := y0_ + sy * (_r.randf_range(0.0, 0.34) if ring else _r.randf_range(0.6, 0.95))
+				_ball(Vector3(mid.x + cos(a) * o, y, mid.z + sin(a) * o), Vector3(sx * k, sy * (k + 0.36), sx * k))
+		10:     # подушки листвы на концах ветвей, между ними пусто
+			var az := _r.randf() * TAU
+			for i in n:
+				var t := (float(i) + 0.5) / float(n)
+				var k := clampf(0.86 / pow(float(n), 0.34), 0.26, 0.6) * _r.randf_range(0.8, 1.2) * (1.0 - 0.15 * t)
+				var o := sqrt(maxf(0.0, 1.0 - pow(t, 1.6))) * (1.0 - k * 0.72)
+				var a := az + float(i) * 2.39996 + _r.randf_range(-0.3, 0.3)
+				_ball(mid + Vector3(cos(a) * sx * o, sy * (-0.86 + 1.5 * t) + _r.randf_range(-0.08, 0.08) * sy, sin(a) * sx * o), Vector3(sx * k, sx * k * _r.randf_range(0.5, 0.66), sx * k))
 		0, 4:
 			if n == 1:
 				_ball(mid, size)
@@ -283,6 +345,36 @@ func _hang(k: float) -> void:
 			continue
 		ropes.append([p, clampf((p.y - 0.4) * _r.randf_range(0.45, 0.95) * (0.5 + 0.5 * k), 0.4, H), 1.0, o])
 
+# толщина ствола в этом месте: ветвь не должна быть толще
+func _thick_at(p: Vector3) -> float:
+	var best := INF
+	var r := r0
+	for t: Array in tubes:
+		if int(t[2]) == 0:
+			var pts: PackedVector3Array = t[0]
+			for i in pts.size():
+				var dd := pts[i].distance_squared_to(p)
+				if dd < best:
+					best = dd
+					r = t[1][i]
+	return maxf(r * 0.68, r0 * 0.12)
+
+# тонкие веточки: расходятся веером из-под комка к его верху и видны между листьями
+func _twigs() -> void:
+	if f.twigs <= 0.0:
+		return
+	for b: Array in balls:
+		var c: Vector3 = b[0]
+		var r: Vector3 = b[1]
+		var low := c - Vector3(0, r.y * 0.3, 0)
+		var n := roundi((3.0 + 7.0 * f.twigs))
+		var az := _r.randf() * TAU
+		for i in n:
+			var a := az + TAU * float(i) / float(n) + _r.randf_range(-0.3, 0.3)
+			var up := _r.randf_range(0.05, 0.85)
+			var e := c + Vector3(cos(a) * cos(up) * r.x, sin(up) * r.y * 0.95, sin(a) * cos(up) * r.z) * _r.randf_range(0.85, 1.02)
+			_tube(_bez(low, low.lerp(e, 0.5) + Vector3(0, r.y * 0.25, 0), e, 5), clampf(r.x * 0.035, 0.012, 0.09), 0.008, 3)
+
 func _bush() -> void:
 	r0 = 0.05
 	size = Vector3(H * f.crown_wide * 0.5, H * 0.5, H * f.crown_wide * 0.5)
@@ -292,6 +384,11 @@ func _bush() -> void:
 		var low := (b[0] as Vector3).y - (b[1] as Vector3).y
 		if f.crown_form in [0, 1, 4] and low > 0.0 and (b[0] as Vector3).y < H * 0.45:
 			b[0] = (b[0] as Vector3) - Vector3(0, low, 0)
+	if f.crown_form == 10:   # подушки держатся на своих стебельках
+		_twigs()
+		for b: Array in balls:
+			var e := (b[0] as Vector3) - Vector3(0, (b[1] as Vector3).y * 0.25, 0)
+			_tube(_bez(Vector3(e.x * 0.1, -0.2, e.z * 0.1), Vector3(e.x * 0.75, e.y * 0.35, e.z * 0.75), e, 8), 0.045 * H * f.trunk_thick, 0.012 * H * f.trunk_thick, 3)
 
 func _mushroom() -> void:
 	r0 = 0.10 * H * f.trunk_thick

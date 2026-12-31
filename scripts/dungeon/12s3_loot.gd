@@ -424,10 +424,11 @@ func _lt_bare() -> void:
 	var img := _sg_bare
 	_sg_bare = null
 	var t := _sg_blade_mat.get_shader_parameter("no_grass") as ImageTexture if _sg_blade_mat != null else null
-	if img == null or t == null or not _ltc().chest_model:
+	if img == null or t == null:
 		return
+	_fairy_bare(img)
 	for it: Dictionary in interacts:
-		if String(it.get("kind", "")) == "chest" and not String(it.get("poi", "")).begins_with("sky"):
+		if _ltc().chest_model and String(it.get("kind", "")) == "chest" and not String(it.get("poi", "")).begins_with("sky"):
 			_angel_bare(img, it["pos"], maxf(0.5, _ltc().chest_size * 0.62))
 	t.update(img)
 

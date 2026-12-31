@@ -94,7 +94,7 @@ func _regrow() -> void:
 
 func _fit() -> void:
 	var wide := maxf(1.0, plant.tall * maxf(1.0, plant.crown_wide))
-	look(clampf(wide * 1.35 + 2.4, 3.2, 60.0) * (2.1 if _grove else 1.0), 0.13)
+	look(clampf(wide * 1.02 + 2.2, 3.0, 60.0) * (2.1 if _grove else 1.0), 0.13)
 
 func _mid() -> Vector2:
 	return Vector2(SIDE, SIDE) * 0.5
