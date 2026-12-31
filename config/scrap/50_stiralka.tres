@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ScrapKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/scrap_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Стиральная машина"
+shape = 4
+colors = PackedColorArray(0.76, 0.77, 0.74, 1, 0.62, 0.7, 0.74, 1)
+rusty = 0.3
+often = 0.7
+hits = 3
+drop_1 = "09_truba"
+count_1 = Vector2i(1, 1)
+chance_1 = 0.8
+drop_2 = "copper"
+count_2 = Vector2i(1, 2)
+chance_2 = 0.6
+drop_3 = "03_paket"
+count_3 = Vector2i(1, 2)
+chance_3 = 0.4
+drop_4 = "15_sapog"
+count_4 = Vector2i(1, 1)
+chance_4 = 0.4
+gold = Vector2i(1, 6)
+thing = 0.06
+part = 0.35

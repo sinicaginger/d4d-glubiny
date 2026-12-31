@@ -303,9 +303,7 @@ func _dt_fence(r: Dictionary) -> void:
 	var o: Vector3 = r["o"]
 	var yaw: float = r["yaw"]
 	var mats: Array = r["mats"]
-	var link := ShaderMaterial.new()
-	link.shader = load("res://shaders/chain_link.gdshader")
-	link.set_shader_parameter("wire", t.metal.lerp(t.rust, t.rusty * 0.6).lightened(0.15))
+	var link := _dt_link()
 	for i in 40:
 		if t.fence < DT_FENCE[i]:
 			continue
@@ -329,17 +327,28 @@ func _dt_fence(r: Dictionary) -> void:
 			2: lean = 0.05
 		if i == 20 or i == 32:   # этот лежит почти на земле
 			lean = 1.32
-		var nd := Node3D.new()
-		nd.transform = Transform3D(Basis(bx, Vector3.UP.rotated(flat, lean), flat.cross(Vector3.UP)), wa)
-		(r["yard"] as Node3D).add_child(nd)
-		_dt_add(nd, _dt_form("post", func() -> Mesh: return DeadTowerMesh.post(t.metal.darkened(0.1), t.rusty)), mats[0], 150.0)
-		var nt := _dt_add(nd, _dt_form("net", func() -> Mesh: return DeadTowerMesh.net()), link, 110.0)
-		nt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if t.moss > 0.0:
-			var v := i % 3
-			_dt_add(nd, _dt_form("fmoss%d" % v, func() -> Mesh: return DeadTowerMesh.fence_moss(v).mesh(DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), null, 0.2, false)), mats[1], 90.0)
-		if lean < 1.0:
-			_dt_solid(nd, Vector3(DeadTowerMesh.PANEL * 0.5, DeadTowerMesh.FENCE_H * 0.5, 0), Vector3(DeadTowerMesh.PANEL, DeadTowerMesh.FENCE_H + 0.8, 0.12), CAP_FENCE)
+		_dt_panel(r["yard"], Transform3D(Basis(bx, Vector3.UP.rotated(flat, lean), flat.cross(Vector3.UP)), wa), i % 3, lean < 1.0, mats, link)
+
+# один пролёт: столбы, сетка, чуть мха. Из таких же собран забор у старого хлама (12z9b_scrap.gd)
+func _dt_panel(to: Node3D, xf: Transform3D, v: int, hard: bool, mats: Array, link: Material) -> void:
+	var t := _dtd()
+	var nd := Node3D.new()
+	nd.transform = xf
+	to.add_child(nd)
+	_dt_add(nd, _dt_form("post", func() -> Mesh: return DeadTowerMesh.post(t.metal.darkened(0.1), t.rusty)), mats[0], 150.0)
+	var nt := _dt_add(nd, _dt_form("net", func() -> Mesh: return DeadTowerMesh.net()), link, 110.0)
+	nt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if t.moss > 0.0:
+		_dt_add(nd, _dt_form("fmoss%d" % v, func() -> Mesh: return DeadTowerMesh.fence_moss(v).mesh(DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), null, 0.2, false)), mats[1], 90.0)
+	if hard:
+		_dt_solid(nd, Vector3(DeadTowerMesh.PANEL * 0.5, DeadTowerMesh.FENCE_H * 0.5, 0), Vector3(DeadTowerMesh.PANEL, DeadTowerMesh.FENCE_H + 0.8, 0.12), CAP_FENCE)
+
+func _dt_link() -> ShaderMaterial:
+	var t := _dtd()
+	var link := ShaderMaterial.new()
+	link.shader = load("res://shaders/chain_link.gdshader")
+	link.set_shader_parameter("wire", t.metal.lerp(t.rust, t.rusty * 0.6).lightened(0.15))
+	return link
 
 func _dt_wires(r: Dictionary) -> void:
 	var o: Vector3 = r["o"]
