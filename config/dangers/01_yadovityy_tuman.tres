@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LandDangerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/land_danger_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "ядовитый туман"
+land = "mire"
+hurt = 0.025
+color = Color(0.4, 0.44, 0.33, 1)
+see = 20.0
+see_on = 60.0
+wisps = 0.5

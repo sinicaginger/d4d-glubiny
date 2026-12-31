@@ -44,7 +44,7 @@ func _sv_look() -> void:
 	var d := _svd()
 	var p := player.global_position
 	var b := _surf_biome_at(_cell_of(p))
-	if b.climate == 0.0 and not d.storm_biomes.has(b.id):
+	if b.climate == 0.0 and not _sv_wild(b.id):
 		return
 	var n := 0
 	for r: float in [0.5, 1.0]:
@@ -55,6 +55,9 @@ func _sv_look() -> void:
 				n += 1
 	_sv_deep = clampf((float(n) - 9.0) / 6.0, 0.0, 1.0)
 	_sv_sand = d.storm_biomes.has(b.id) and _sv_deep > 0.5
+
+func _sv_wild(id: String) -> bool:   # земля, где важна глубина
+	return _svd().storm_biomes.has(id)
 
 func _sv_hard() -> float:
 	return _svd().hurry * (1.0 + _svd().deep_k * _sv_deep)
@@ -123,16 +126,21 @@ func _sv_hidden() -> bool:
 
 func _sv_storm_hurt(dt: float) -> void:
 	var d := _svd()
-	if _sv_k < 0.6 or d.storm_hurt <= 0.0 or CFG.test_on and CFG.god_immortal or player_hp <= 0.0:
+	if _sv_k < 0.6 or d.storm_hurt <= 0.0:
 		return
 	var k := 1.0 - _sv_guard()
-	if k <= 0.01 or _sv_hidden():
+	if k > 0.01 and not _sv_hidden():
+		_sv_harm(d.storm_hurt * k * dt, "пыльная буря")
+
+# доля здоровья, и от чего
+func _sv_harm(part: float, by: String) -> void:
+	if part <= 0.0 or CFG.test_on and CFG.god_immortal or player_hp <= 0.0:
 		return
-	player_hp = maxf(0.0, player_hp - max_hp * d.storm_hurt * k * dt)
+	player_hp = maxf(0.0, player_hp - max_hp * part)
 	hurt_flash = maxf(hurt_flash, 0.14)
 	if player_hp > 0.0:
 		return
-	last_hit_by = "пыльная буря"
+	last_hit_by = by
 	if int(S.get("revive", 0)) > 0:
 		S["revive"] = int(S["revive"]) - 1
 		player_hp = max_hp * 0.5
@@ -194,9 +202,16 @@ func _sv_node(mesh: Mesh, m: ShaderMaterial) -> MeshInstance3D:
 	world_root.add_child(n)
 	return n
 
+# что висит в воздухе: сколько его, насколько от него защищён, сколько видно без защиты и с ней, густота струй
+func _sv_mist() -> Array:
+	return [_sv_k, _sv_eyes, _svd().storm_see, _svd().storm_see_on, 1.0]
+
+func _sv_color() -> Color:
+	return _svd().storm_color
+
 # цвет пыли при нынешнем свете: ночью она тёмная
 func _sv_tint() -> Color:
-	var c := _svd().storm_color
+	var c := _sv_color()
 	if _sv_env.is_empty():
 		return c
 	var l := clampf(((_sv_env["col"] as Color).get_luminance() * float(_sv_env["en"])) * 1.6, 0.12, 1.0)
@@ -204,6 +219,9 @@ func _sv_tint() -> Color:
 
 func _sv_draw(_delta: float) -> void:
 	var d := _svd()
+	var ms := _sv_mist()
+	var mk := float(ms[0])
+	var eyes := float(ms[1])
 	var way := clampf(_sv_go / maxf(0.1, d.storm_warn), 0.0, 1.0) if _sv_go >= 0.0 else -1.0
 	var show := way >= 0.0 and way < 1.0
 	if show and not is_instance_valid(_sv_wall):
@@ -216,7 +234,7 @@ func _sv_draw(_delta: float) -> void:
 			var wm := _sv_wall.material_override as ShaderMaterial
 			wm.set_shader_parameter("k", smoothstep(0.0, 0.15, way))
 			wm.set_shader_parameter("tint", _sv_tint())
-	if _sv_k > 0.0 and (_sv_gust.is_empty() or not is_instance_valid(_sv_gust[0])):
+	if mk > 0.0 and (_sv_gust.is_empty() or not is_instance_valid(_sv_gust[0])):
 		_sv_gust.clear()
 		for q: Array in [[3.2, 5.0, Vector2(4, 3), 0.9], [7.0, 10.0, Vector2(6, 3), 0.8], [14.0, 18.0, Vector2(9, 4), 0.6]]:
 			var c := CylinderMesh.new()
@@ -232,25 +250,25 @@ func _sv_draw(_delta: float) -> void:
 		var g := _sv_gust[i]
 		if not is_instance_valid(g):
 			continue
-		g.visible = _sv_k > 0.01
+		g.visible = mk > 0.01 and float(ms[4]) > 0.0
 		if g.visible:
 			g.global_position = cam.global_position
 			var gm := g.material_override as ShaderMaterial
-			gm.set_shader_parameter("k", _sv_k * lerpf([0.5, 0.65, 0.8][i], [0.12, 0.28, 0.5][i], _sv_eyes))
+			gm.set_shader_parameter("k", mk * float(ms[4]) * lerpf([0.5, 0.65, 0.8][i], [0.12, 0.28, 0.5][i], eyes))
 			gm.set_shader_parameter("tint", _sv_tint())
-	if _sv_k > 0.0 and not is_instance_valid(_sv_dome):   # облака туман не берёт, их закрывает купол
+	if mk > 0.0 and not is_instance_valid(_sv_dome):   # облака туман не берёт, их закрывает купол
 		var sm := SphereMesh.new()
 		sm.radius = 1.0
 		sm.height = 2.0
 		_sv_dome = _sv_node(sm, _sv_mat({"wall": 2.0, "grain": Vector2(8, 6), "speed": 0.25}))
 	if is_instance_valid(_sv_dome):
-		_sv_dome.visible = _sv_k > 0.01
+		_sv_dome.visible = mk > 0.01
 		if _sv_dome.visible:
-			var far := lerpf(d.storm_see, d.storm_see_on, _sv_eyes) * 1.3 + 4.0
+			var far := lerpf(ms[2], ms[3], eyes) * 1.3 + 4.0
 			_sv_dome.global_transform = Transform3D(Basis.from_scale(Vector3.ONE * far), cam.global_position)
 			_sv_dome.sorting_offset = -far
 			var dm := _sv_dome.material_override as ShaderMaterial
-			dm.set_shader_parameter("k", smoothstep(0.0, 1.0, _sv_k) * lerpf(1.0, 0.94, _sv_eyes))
+			dm.set_shader_parameter("k", smoothstep(0.0, 1.0, mk) * lerpf(1.0, 0.94, eyes))
 			dm.set_shader_parameter("tint", _sv_tint())
 	if is_instance_valid(_air):
 		_air.speed_scale = 1.0 + 1.6 * _sv_k
@@ -283,11 +301,11 @@ func _day_tick(delta: float) -> void:
 	if _sv_fresh:
 		_sv_fresh = false
 		_sv_env = {"a": e.fog_depth_begin, "b": e.fog_depth_end, "c": e.fog_depth_curve, "d": e.fog_density, "col": e.fog_light_color, "en": e.fog_light_energy, "sky": e.fog_sky_affect}
-	if _sv_k <= 0.0 or _sv_env.is_empty():
+	var ms := _sv_mist()
+	if float(ms[0]) <= 0.0 or _sv_env.is_empty():
 		return
-	var d := _svd()
-	var k := smoothstep(0.0, 1.0, _sv_k)
-	var see := lerpf(d.storm_see, d.storm_see_on, _sv_eyes)
+	var k := smoothstep(0.0, 1.0, float(ms[0]))
+	var see := lerpf(ms[2], ms[3], ms[1])
 	e.fog_enabled = true
 	e.fog_depth_begin = lerpf(float(_sv_env["a"]), 1.0, k)
 	e.fog_depth_end = lerpf(float(_sv_env["b"]), see, sqrt(k))
@@ -295,7 +313,7 @@ func _day_tick(delta: float) -> void:
 	e.fog_density = lerpf(float(_sv_env["d"]), 1.0, k)
 	e.fog_light_color = (_sv_env["col"] as Color).lerp(_sv_tint(), k)
 	e.fog_light_energy = lerpf(float(_sv_env["en"]), 1.0, k)
-	e.fog_sky_affect = lerpf(float(_sv_env["sky"]), lerpf(0.97, 0.8, _sv_eyes), k)
+	e.fog_sky_affect = lerpf(float(_sv_env["sky"]), lerpf(0.97, 0.8, ms[1]), k)
 	_horizon_fog(e)
 
 func _car_frame(delta: float) -> void:
@@ -371,13 +389,16 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	if _recipe_open(r):
 		if r.gives == SV_UMB:
 			row["effect"] = "Держит жару и в глубине песков" if int(r.item) > 1 else "Держит жару у края песков"
+		elif r.gives == SV_LOOT and _lt_def(r.item) != null and _lt_def(r.item).air > 0.0:
+			row["effect"] = "Дышать можно и в ядовитом тумане, и в пыльце"
 		elif r.gives == SV_LOOT and _lt_def(r.item) != null and _lt_def(r.item).dust > 0.0:
 			row["effect"] = "В пыльную бурю видно и не больно"
 	return row
 
 func _sv_trial() -> String:
 	var n := 0
-	for it: Dictionary in [_sv_umbrella(2), _at_hero_level(_lt_make.bind(_lt_def("ochki"))), _at_hero_level(_make_cloth.bind(load("res://config/clothes/tulup.tres"))),
+	for it: Dictionary in [_sv_umbrella(2), _at_hero_level(_lt_make.bind(_lt_def("ochki"))), _at_hero_level(_lt_make.bind(_lt_def("protivogaz"))), _at_hero_level(_make_cloth.bind(load("res://config/clothes/tulup.tres"))),
 			_at_hero_level(_make_cloth.bind(load("res://config/clothes/ushanka.tres"))), _at_hero_level(_make_cloth.bind(load("res://config/clothes/valenki.tres")))]:
 		n += 1 if _add_to_inv(it) else 0
-	return "В рюкзаке: %d из 5" % n
+	torches += 5
+	return "В рюкзаке: %d из 6" % n

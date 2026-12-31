@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LandDangerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/land_danger_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "темнота"
+land = "wastes"
+saves = 1
+hurt = 0.025
+color = Color(0.05, 0.05, 0.1, 1)
+see = 13.0
+see_on = 34.0
+wisps = 0.0

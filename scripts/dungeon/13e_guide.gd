@@ -135,7 +135,7 @@ func _gd_helped(what: String) -> bool:
 	match what:
 		"cool": return _fr_help(8) > 0.0
 		"warm": return _fr_help(7) > 0.0
-		"dust", "dark": return has_method("_fr_guard") and float(call("_fr_guard", what)) > 0.0
+		"dust", "dark", "air": return has_method("_fr_guard") and float(call("_fr_guard", what)) > 0.0
 	return false
 
 # ждёт ли это дело; нет — сделано или в игре такого нет

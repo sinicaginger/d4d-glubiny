@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LandDangerDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/land_danger_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "сонная пыльца"
+land = "wilds"
+hurt = 0.03
+tire = 3.0
+color = Color(0.93, 0.68, 0.86, 1)
+see = 45.0
+see_on = 130.0
+wisps = 0.3

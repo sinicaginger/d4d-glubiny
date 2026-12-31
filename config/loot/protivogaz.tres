@@ -14,3 +14,4 @@ mobs = Array[String](["bloater", "oilling"])
 armor = 2
 stamina = 3
 dust = 1.0
+air = 1.0

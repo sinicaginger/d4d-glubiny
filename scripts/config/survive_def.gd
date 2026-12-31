@@ -23,5 +23,7 @@ extends Resource
 @export_range(3.0, 80.0, 1.0) var storm_see := 13.0          ## сколько видно в бурю без очков, м
 @export_range(5.0, 200.0, 1.0) var storm_see_on := 48.0      ## и в очках
 @export var storm_color := Color(0.86, 0.66, 0.42)           ## цвет пыли
+@export_group("Опасный воздух")
+@export var dangers := true                                  ## ядовитый туман, сонная пыльца, темнота. Какие и где — config/dangers
 @export_group("Слова")
 @export var storm_text := "Идёт буря"
