@@ -356,7 +356,7 @@ func _draw_hud(s: Vector2) -> void:
 		var bsz := minf(s.y * 0.42, 300.0)
 		overlay.draw_texture_rect(_tex("boots"), Rect2(Vector2(c.x - bsz * 0.3, s.y - bsz * 0.35 * kp - 10.0), Vector2(bsz, bsz)), false)
 	# компас к выходу (появляется, если долго бродишь)
-	if compass_on:
+	if compass_on and not surface:   # в открытом мире выхода с этажа нет
 		var tgt := Vector3.INF
 		_near_things()
 		if not _near_exit.is_empty():

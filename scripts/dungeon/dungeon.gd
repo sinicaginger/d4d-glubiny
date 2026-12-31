@@ -12,10 +12,6 @@ func _connect_ui() -> void:
 		_set_scr("play"))
 	pause_ui.inventory_requested.connect(func() -> void: _open_inv(false))
 	pause_ui.leave_requested.connect(func() -> void:
-		if world_on:   # надмир: герой сохраняется, выход в меню
-			_hero_save()
-			_leave_to(Game.SCENE_MENU)
-			return
 		_pause_end()
 		scr = "play"
 		_end_run(false))
@@ -100,7 +96,7 @@ func _go_pause() -> void:
 	_set_scr("pause")
 	var lv := pause_ui.get_node_or_null("%Leave") as Button
 	if lv != null:
-		lv.text = "Сохранить героя и выйти в меню" if world_on else "Сдаться (вернуться в таверну)"
+		lv.visible = not world_on   # в мире уйти можно кнопкой «Главное меню»: она тоже сохраняет героя
 	# в пещере надмира — «Выйти наружу»: к входу, из которого спустилась (пройденной пещера не считается)
 	var vb := lv.get_parent() if lv != null else null
 	if vb != null:
@@ -119,7 +115,9 @@ func _go_pause() -> void:
 				call("_exit_flash"))
 		ob.visible = world_on and not surface
 	pause_ui.can_save(world_on and CFG.save_button)
-	pause_ui.open("%s · %s · этаж %d/%d" % [_hero_title(), loc["name"], run_floor, last_floor])
+	# этаж — только там, где их несколько: в открытом мире этажей нет
+	var fl := " · этаж %d/%d" % [run_floor, last_floor] if not surface and last_floor > 1 else ""
+	pause_ui.open("%s · %s%s" % [_hero_title(), loc["name"], fl])
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:
@@ -465,7 +463,7 @@ func _physics_process(delta: float) -> void:
 	kick_cd = maxf(0.0, kick_cd - delta)
 	kick_t = maxf(0.0, kick_t - delta)
 	floor_time += delta
-	if not compass_on and floor_time > CFG.compass_after_sec:
+	if not surface and not compass_on and floor_time > CFG.compass_after_sec:
 		compass_on = true
 		_say("Чутьё подсказывает дорогу: стрелка вверху показывает путь к выходу.", 3.5)
 	env.fog_density = base_fog * (4.0 if timed.has("blind") else 1.0) + (0.2 if timed.has("blind") else 0.0)
