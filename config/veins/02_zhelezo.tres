@@ -7,5 +7,6 @@ script = ExtResource("1")
 title = "Железная жила"
 material = "ore"
 need = 2
+land = "desert"
 from_level = 4
 color = Color(0.88, 0.9, 0.95, 1)

@@ -7,5 +7,6 @@ script = ExtResource("1")
 title = "Верёвка"
 description = "Сплести из луговой травы, крепко и терпеливо."
 where = 1
+basic = true
 count_1 = 6
 gives = 4

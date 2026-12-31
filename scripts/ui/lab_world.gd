@@ -35,7 +35,7 @@ const PAGES := [
 	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
 	["Дорога с передышками: где тихо, где враги", "res://config/rhythm.tres"], ["Неожиданное в дороге: как часто", "res://config/way_events.tres"], ["Неожиданное в дороге: что бывает", WAY],
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Первые посылки: друг, мотоцикл, скала, погоня", "res://config/first_parcels.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
-	["Город в песках: мираж в небе и вход", "res://config/sand_city.tres"], ["Песчаная доска", "res://config/board.tres"], ["Мельница, рожь и овечки у начала пути", "res://config/mill.tres"], ["Ледяная корона: кристаллы, сияние, залы", "res://config/snow_crown.tres"], ["Тёплый фонарь и льдины", "res://config/warm_lantern.tres"], ["Гороступ: великан с ёлками на спине", "res://config/snow_giant.tres"], ["Великие деревья: сколько, где, кто вокруг", "res://config/great_tree.tres"], ["Угольные шахты: сколько, где, сколько угольков", "res://config/coal_mine.tres"], ["Чудеса: луч, слухи, обычная добыча", "res://config/wonders.tres"], ["Чудеса: что умеют и где лежат", "res://config/wonders/"], ["Сердца логов: сколько с хозяина, слова", "res://config/hearts.tres"],
+	["Город в песках: мираж в небе и вход", "res://config/sand_city.tres"], ["Песчаная доска", "res://config/board.tres"], ["Мельница, рожь и овечки у начала пути", "res://config/mill.tres"], ["Ледяная корона: кристаллы, сияние, залы", "res://config/snow_crown.tres"], ["Тёплый фонарь и льдины", "res://config/warm_lantern.tres"], ["Гороступ: великан с ёлками на спине", "res://config/snow_giant.tres"], ["Великие деревья: сколько, где, кто вокруг", "res://config/great_tree.tres"], ["Угольные шахты: сколько, где, сколько угольков", "res://config/coal_mine.tres"], ["Чудеса: луч, слухи, обычная добыча", "res://config/wonders.tres"], ["Чудеса: что умеют и где лежат", "res://config/wonders/"], ["Сердца логов: сколько с хозяина, слова", "res://config/hearts.tres"], ["Опасные земли: жара, мороз, пыльные бури", "res://config/survive.tres"],
 	["Замки и башни: сколько, вид камня, окна", "res://config/castles.tres"], ["Замки и башни: какие бывают", "res://config/castles/"], ["Замок с подземельем: огонёк, кто внизу, крюк", "res://config/keep.tres"],
 	["Захваченные места", "res://config/captured/"], ["Путь вышек: трудность, ответ мира, Сердце", "res://config/tower_path.tres"], ["Вода: цвет, рябь, пена", "res://config/water.tres"], ["Мазутные озёра", "res://config/oil_lakes/"], ["Очиститель", "res://config/cleaner.tres"],
 	["Вещи: сундуки, шансы, вид", "res://config/loot.tres"], ["Вещи: какие бывают, где и с кого", "res://config/loot/"], ["Вещи: насколько сильнее медь, железо и звёздное", "res://config/gear.tres"], ["Четыре стихии: сила, защита, значки", "res://config/elements.tres"], ["Иконки вещей: кубики, поворот, свет", "res://config/icons.tres"], ["Дневные слизни: как часто, откуда, сила", "res://config/day_slimes.tres"], ["Лёгкое начало: кто слабее, пеньки, поленья", "res://config/easy_start.tres"], ["Обычная ночь: кто в темноте, цветы, костёр, сон дома", "res://config/calm_night.tres"], ["Ночные чудища", "res://config/night_mobs/"], ["Страшная ночь: твари и злые друзья", LabDread.N], ["Палатка и костёр", "res://config/camp.tres"], ["Костры: огонь и дым", "res://config/fire.tres"], ["Погода: какая бывает", "res://config/weather/"],
@@ -53,7 +53,7 @@ const PAGES := [
 	["Смерть: что пропадает, когда просыпаешься", "res://config/death.tres"],
 	["Мусор: где лежит, сбор, сдача", "res://config/litter.tres"], ["Мусор: какой бывает", "res://config/litter/"],
 	["Зоны: сила, логова, награда, имена", "res://config/realms.tres"], ["Зоны: кто живёт в логовах", "res://config/lairs/"],
-	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Лагеря: сколько, кто стережёт сундук", "res://config/mob_camps.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
+	["Зачем драться: опыт, еда для отвлечения, свободные поляны", "res://config/purpose.tres"], ["Лагеря: сколько, кто стережёт сундук", "res://config/mob_camps.tres"], ["Птицы на возвышениях: где, полёт, броски", "res://config/high_birds.tres"], ["Поляны монстров: где, сколько, боссы", "res://config/glades.tres"], ["Поляны монстров: кто живёт", "res://config/glades/"],
 	["Существа: сколько, знакомство, друзья", "res://config/creatures.tres"], ["Существа: какие бывают", "res://config/creatures/"], ["Друзья: большие умения и ветки", "res://config/friend_trees/"],
 	["Поляны топотунов", "res://config/bird_fields.tres"], ["Топотуны: какие бывают", "res://config/birds/"],
 	["Как достаётся транспорт", "res://config/transport.tres"], ["Машина с большими колёсами", "res://config/car_big.tres"], ["Машина: прежний внедорожник", "res://config/car.tres"], ["Мотоцикл", "res://config/moto.tres"], ["Зонтик на машине и мотоцикле", "res://config/umbrella_ride.tres"], ["Бензин и заправки", "res://config/fuel.tres"], ["Карабкаться на камни и уступы", "res://config/climb.tres"], ["Верёвка", "res://config/rope.tres"], ["Светящиеся палочки", "res://config/glow.tres"], ["Прицел, лук и броски", "res://config/physical.tres"],
@@ -64,10 +64,10 @@ const PAGES := [
 # (вместо файла папка — по галочке на каждый файл в ней)
 const SWITCHES := [
 	["Как далеко друг от друга"], ["Первый приют от старта, м", "res://config/delivery.tres", "shelter_first"], ["Между приютами, м", "res://config/delivery.tres", "shelter_gap"],
-	["Между лагерями, м", "res://config/mob_camps.tres", "gap"], ["Между полянами монстров, м", "res://config/glades.tres", "gap"], ["Между стаями в полях, м", W, "pack_gap"], ["Между замками, м", "res://config/castles.tres", "gap"],
+	["Между лагерями, м", "res://config/mob_camps.tres", "gap"], ["Между стаями птиц на возвышениях, м", "res://config/high_birds.tres", "gap"], ["Между полянами монстров, м", "res://config/glades.tres", "gap"], ["Между стаями в полях, м", W, "pack_gap"], ["Между замками, м", "res://config/castles.tres", "gap"],
 	["Между находками, клеток (клетка 2 м)", W, "finds_gap"], ["Вышки и дороги не ближе к деревне, м", W, "clear_home"], ["Сказка вокруг деревни, м", W, "tale_home"],
 	["Тихий кусок дороги, м", "res://config/rhythm.tres", "quiet_len"], ["Событие в дороге: через сколько метров, от и до", "res://config/way_events.tres", "every"],
-	["Сколько всего вокруг"], ["Приюты", "res://config/delivery.tres", "shelter_count"], ["Лагеря с сундуком, на квадратный километр", "res://config/mob_camps.tres", "per_km"], ["Поляны монстров", "res://config/glades.tres", "count"],
+	["Сколько всего вокруг"], ["Приюты", "res://config/delivery.tres", "shelter_count"], ["Лагеря с сундуком, на квадратный километр", "res://config/mob_camps.tres", "per_km"], ["Птицы на возвышениях, стай на квадратный километр", "res://config/high_birds.tres", "per_km"], ["Поляны монстров", "res://config/glades.tres", "count"],
 	["Стаи в полях: множитель", W, "mob_density"], ["Густота друзей (существа-компаньоны): на какой доле земли кто-то живёт", "res://config/creatures.tres", "density"],
 	["Замки и башни: множитель", "res://config/castles.tres", "many"], ["Угольные шахты", "res://config/coal_mine.tres", "count"], ["Находки: множитель всех", W, "finds_density"], ["Летающие острова", W, "sky_islands"],
 	["Находки, привалы с костром и загадки: сколько каждых"], ["", "res://config/finds/", "count"],
@@ -116,11 +116,11 @@ const TABS := [
 		"res://config/oil_lakes/", "res://config/cleaner.tres"]],
 	["Доставка", ["Доставка"], ["res://config/delivery.tres", "res://config/first_parcels.tres", "res://config/shelters/", "res://config/cargo/", "res://config/growth.tres", "res://config/place_perks/", "res://config/newcomers/"]],
 	["В пути", [], ["res://config/rhythm.tres", "res://config/finds/", "res://config/sand_city.tres", "res://config/snow_crown.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/coal_mine.tres", "res://config/castles.tres", "res://config/castles/", "res://config/keep.tres", "res://config/way_events.tres", WAY, "Мир: Места на карте"]],
-	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/mob_camps.tres", "res://config/glades.tres", "res://config/glades/", "res://config/moves/", "res://config/day_slimes.tres", "res://config/easy_start.tres", NIGHT]],
+	["Враги", ["Опасности и добыча"], [LabMobs.PAGE, "res://config/realms.tres", "res://config/lairs/", "res://config/purpose.tres", "res://config/zones/", "Мир: Враги: уровни и сколько их", "res://config/mob_camps.tres", "res://config/high_birds.tres", "res://config/glades.tres", "res://config/glades/", "res://config/moves/", "res://config/day_slimes.tres", "res://config/easy_start.tres", NIGHT]],
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/", "res://config/friend_trees/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/elements.tres", "res://config/gear.tres", "res://config/loot.tres", "res://config/loot/", "res://config/hearts.tres", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Бой", "Герой", "Как двигаться"], [LabStart.PAGE, "res://config/fight.tres", "res://config/weapon_styles/", FIGURES, ANIME, "res://config/hero_motion.tres", "res://config/worn.tres", "res://config/worn/", "res://config/hero_grow.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
-	["Выживание", ["Выживание"], ["res://config/calm_night.tres", "res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/logs.tres", "res://config/scrap.tres", "res://config/scrap/", "res://config/mining.tres", "res://config/veins/", "res://config/fishing.tres", "res://config/home.tres", "res://config/home_parts/", "res://config/garden.tres", "res://config/crops/", "res://config/materials/"]],
+	["Выживание", ["Выживание"], ["res://config/survive.tres", "res://config/calm_night.tres", "res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/logs.tres", "res://config/scrap.tres", "res://config/scrap/", "res://config/mining.tres", "res://config/veins/", "res://config/fishing.tres", "res://config/home.tres", "res://config/home_parts/", "res://config/garden.tres", "res://config/crops/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
@@ -541,6 +541,9 @@ func fill() -> void:
 			_rows.add_child(ui._button("Дать материалы для пробы: на один дом со всем, что внутри", func() -> void: _msg.text = g._dom_trial()))
 		if t[1] == "res://config/hearts.tres":
 			_rows.add_child(ui._button("Дать сердце для пробы", func() -> void: _msg.text = g._hrt_trial()))
+		if t[1] == "res://config/survive.tres":
+			_rows.add_child(ui._button("Дать всё для песков и снегов: зонтик, очки, тулуп, ушанку, валенки", func() -> void: _msg.text = g._sv_trial()))
+			_rows.add_child(ui._button("Пусть буря придёт сейчас", func() -> void: _msg.text = g._sv_storm_now()))
 		if t[1] == "res://config/mining.tres":
 			_rows.add_child(ui._button("Дать все три кирки для пробы", func() -> void: _msg.text = g._mng_trial()))
 			_rows.add_child(ui._button("Наполнить жилы в этом мире снова", func() -> void: _msg.text = g._mng_refill()))
@@ -554,6 +557,8 @@ func fill() -> void:
 			_rows.add_child(ui._button("Вернуть разбитое в этом мире", func() -> void: _msg.text = g._scr_again()))
 		if t[1] == "res://config/mob_camps.tres":
 			_rows.add_child(ui._button("Перенестись к ближайшему лагерю", func() -> void: _msg.text = g._camp_trial()))
+		if t[1] == "res://config/high_birds.tres":
+			_rows.add_child(ui._button("Перенестись к ближайшей стае", func() -> void: _msg.text = g._hb_trial()))
 		if t[1] == "res://config/axe.tres":
 			_rows.add_child(ui._button("Дать топор для пробы", func() -> void: _msg.text = g._axe_trial()))
 			_rows.add_child(ui._button("Вернуть срубленные деревья в этом мире", func() -> void: _msg.text = g._axe_regrow()))
@@ -1961,6 +1966,11 @@ func _ids(path: String, nm: String) -> Dictionary:
 		elif g0 == 12:
 			for f: String in Game._list_res("res://config/wonders"):
 				out[f.get_file().get_basename()] = val(f, "title")
+		elif g0 == 13:
+			for f: String in Game._list_res("res://config/loot"):
+				out[f.get_file().get_basename()] = val(f, "title")
+		elif g0 == 14:
+			out = {"1": "Зонтик", "2": "Зеркальный зонтик"}
 		elif g0 == 10:
 			for f: String in Game._list_res("res://config/materials"):
 				out[val(f, "id")] = val(f, "title")

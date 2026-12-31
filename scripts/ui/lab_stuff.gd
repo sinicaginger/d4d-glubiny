@@ -31,6 +31,7 @@ const LIST := [
 	["Лагеря врагов", "res://config/mob_camps.tres", "enabled", "Несколько обычных врагов вместе стерегут сундук. Построек нет. Сундук откроется, когда вся охрана побеждена. Без галочки сундуки лежат сами по себе"],
 	["· Без одиноких сундуков", "res://config/mob_camps.tres", "no_lone", "Сундуки, которые просто лежали в поле, убраны: теперь их стерегут"],
 	["· Сундуки на холмах тоже стерегут", "res://config/mob_camps.tres", "guard_hills", "И те два, что недалеко от старта. На вершинах, куда не дойти пешком, врагов нет"],
+	["Птицы на возвышениях", "res://config/high_birds.tres", "enabled", "Ветрокрылы кружат над холмами, гребнями и плато. Заберёшься к ним — бросаются сверху"],
 	["Поляны с монстрами", "res://config/glades.tres", "enabled", "Просторные поляны, где живёт одна компания врагов"],
 	["·", "res://config/glades/", "enabled", ""],
 	["Ночные тени", W, "night_shadows", "Тёмные фигуры, которые ночью выходят рядом с героем"],
@@ -85,6 +86,8 @@ const LIST := [
 	["Четыре стихии", "res://config/elements.tres", "enabled", "Огонь → Земля → Гроза → Вода → Огонь: враги, друзья и вещи, каждая сильнее следующей. Значки видно над врагами и на вещах"],
 	["· Дать стихию своему оружию", "res://config/elements.tres", "imbue", "Четыре поделки в «Крафте»: из угля, слизи, корней и меди"],
 	["Вещи и оружие ощутимы", "res://config/gear.tres", "enabled", "Медь, железо и звёздное заметно сильнее друг друга, враги дальних земель крепче, друзья помогают, но не дерутся за тебя. Выключено — прежние числа. Настройки на вкладке «Добыча»"],
+	["Земли, где без вещи или друга не выжить", "res://config/survive.tres", "enabled", "Жара и мороз опасны, в глубине песков пыльные бури. Зонтик, очки, тулуп, ушанка и валенки делаются в «Крафте»"],
+	["· Пыльные бури", "res://config/survive.tres", "storms", "В глубине песков приходит стена пыли. Спасают очки, камень или крыша"],
 	["Чудеса", "res://config/wonders.tres", "enabled", "Особые вещи, которые меняют то, как играешь. Сейчас их мастерят из сердец логов; где брать — вкладка «Добыча» → «Чудеса»"],
 	["· Сердца логов", "res://config/hearts.tres", "enabled", "Хозяин логова оставляет сердце. Из него, руды и добычи с мобов мастерят одно чудо на выбор. Без галочки чудеса при таком способе взять негде"],
 	["·", "res://config/wonders/", "enabled", ""],
@@ -298,9 +301,9 @@ static func turn_on(w: Control, path: String, nm: String) -> void:
 
 ## строки списка, где есть это слово: номера в items()
 # у чего есть «сколько»: ползунок на другой вкладке → как назвать переход к нему
-const MANY := {"res://config/mob_camps.tres|per_km": "Сколько лагерей", "res://config/scrap.tres|per_km": "Сколько мест с хламом", "res://config/night_root.tres|count": "Сколько корней", "res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
+const MANY := {"res://config/mob_camps.tres|per_km": "Сколько лагерей", "res://config/high_birds.tres|per_km": "Сколько стай птиц", "res://config/scrap.tres|per_km": "Сколько мест с хламом", "res://config/night_root.tres|count": "Сколько корней", "res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
 	"res://config/world.tres|mob_density": "Сколько стай", "res://config/world.tres|finds_density": "Сколько находок"}
-const MANY_AT := {"res://config/mob_camps.tres|enabled": "res://config/mob_camps.tres|per_km", "res://config/scrap.tres|enabled": "res://config/scrap.tres|per_km", "res://config/night_root.tres|enabled": "res://config/night_root.tres|count", "res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
+const MANY_AT := {"res://config/mob_camps.tres|enabled": "res://config/mob_camps.tres|per_km", "res://config/high_birds.tres|enabled": "res://config/high_birds.tres|per_km", "res://config/scrap.tres|enabled": "res://config/scrap.tres|per_km", "res://config/night_root.tres|enabled": "res://config/night_root.tres|count", "res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
 	"res://config/castles.tres|enabled": "res://config/castles.tres|many", "res://config/world.tres|on_packs": "res://config/world.tres|mob_density", "res://config/world.tres|on_finds": "res://config/world.tres|finds_density"}
 
 static func search(w: Control, what: String) -> Array:
