@@ -13,6 +13,8 @@ const DRAWN := {
 	"ghost": Color("dfeefc"), "bloater": Color("8f9a6e"), "fire_el": Color("ff9632"), "wraith": Color("6062b4"), "golem": Color("9a98ac"), "skeleton": Color("f4ead6"),
 	"puhl": Color("f6e2b8"), "listouh": Color("d8b98c"), "kaplyush": Color("6fc3ea"), "kamnelob": Color("b9aa96"), "mertsun": Color("6b62a8"), "gromushek": Color("56627e"),
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
+	"ogonyok": Color(1, 0.42, 0.07), "ogonyok_big": Color(1, 0.42, 0.07), "fonarych": Color(0.36, 0.25, 0.17), "fonarych_big": Color(0.36, 0.25, 0.17),
+	"archer": Color("7cb84e"), "archer_big": Color("7cb84e"), "thief": Color("7cb84e"), "thief_big": Color("7cb84e"), "guard": Color("f4ead6"), "guard_big": Color("f4ead6"),
 	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483"),
 	"puhl_big": Color("f6e2b8"), "kaplyush_big": Color("6fc3ea"), "mertsun_big": Color("6b62a8"), "gromushek_big": Color("56627e"), "peschen_big": Color("e8c27a"),
 	"snezhen_big": Color("f3f7fc"), "parusenok_big": Color("f6e0bd"), "ovechka_big": Color("faf4e6"), "tyulyunya_big": Color("e6edfa"),
@@ -40,7 +42,7 @@ static func mob_grows(d: EnemyDef) -> bool:
 	return mob_on(d) and has(d.id + "_big")
 
 static func friend_on(d: CreatureDef) -> bool:
-	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and (d.form < CreatureLook.FLAME_BIG or is_grown(d)) and has(of(d))
+	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and d.form != LampLook.STREET and (d.form < CreatureLook.FLAME_BIG or is_grown(d)) and has(of(d))
 
 ## вырос ли друг и вылеплен ли он взрослым: метку grown ставит 12n4c_friend_grow
 static func is_grown(d: CreatureDef) -> bool:
@@ -70,7 +72,11 @@ static func material(id: String, body: Color, fade := false, tex := "_c") -> Sha
 	if ResourceLoader.exists(DIR + id + "_n.png"):       # гладкой игрушке рельеф не нужен
 		m.set_shader_parameter("bump", load(DIR + id + "_n.png"))
 	m.set_shader_parameter("mask", load(DIR + id + "_m.png"))
-	var a := (DRAWN[id] as Color).srgb_to_linear()
+	var was: Color = DRAWN[id]
+	if id.begins_with("ogonyok") and body.b > body.r:       # редкий Огонёк горит синим: из рыжего умножением синего не сделать
+		was = Color(was.b, was.g, was.r)
+		m.set_shader_parameter("swap", 1.0)
+	var a := was.srgb_to_linear()
 	var b := body.srgb_to_linear()
 	m.set_shader_parameter("dye", Vector3(b.r / a.r, b.g / a.g, b.b / a.b).clamp(Vector3.ZERO, Vector3.ONE * 6.0))
 	m.set_shader_parameter("toy", 1.0)
