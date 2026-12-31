@@ -1449,7 +1449,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if not fine.is_empty():
 		fit = fit * AnimeGear.fit(_anime_name(w), fine["mesh"], body.size)
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
-	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out())) or aim_k > 0.0 or not is_wpn
+	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out() or _motion_armed(model))) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back
 	if VrmHero.on(sk):
 		(sk.get_node("VrmHero") as VrmHero).grip(in_hand)
@@ -1481,6 +1481,8 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if in_hand and roll != 0.0:
 		# доворот вокруг клинка (на картинке клинок идёт по диагонали вверх-вправо)
 		b = b * Basis(Vector3(-1.0 if mir else 1.0, 1, 0).normalized(), deg_to_rad(roll))
+	if in_hand and _motion_armed(model):      # записанный удар: меч лежит в кулаке, как у человека, а не продолжает руку
+		b = HeroMotion.GRIP * Basis(Vector3.BACK, PI * (-0.25 if mir else 0.25))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off) * fit
 	if in_hand:
 		_grip_own = false
@@ -1494,11 +1496,19 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 				_fish_tip += mi.global_position - was      # леска — от кончика удочки
 	return true
 
+# бьёт записанным движением (hero_motion.gd) или только что ударил — оружие ещё в руке
+func _motion_armed(model: Node) -> bool:
+	var rig := model as ProcRig
+	return rig != null and rig.motion != null and rig.motion.on and (rig.motion.own_swing or rig.motion.armed > 0.0 and swing_t <= 0.0 and not _weapon_out())
+
 # удар всем телом (hero_strike.gd): что в руке и насколько глубокий выпад
 func _tp_strike(model: Node) -> void:
 	var rig := model as ProcRig
 	if rig == null or rig.strike == null:
 		return
+	if rig.motion != null:      # уворот: перекатывается, пока длится рывок (hero_motion.gd)
+		rig.motion.dash = 1.0 - clampf(dodge_t / maxf(0.01, CFG.dodge_time), 0.0, 1.0) if dodge_t > 0.0 else -1.0
+		rig.motion.dash_back = _wish_dir().length() < 0.1
 	var st := rig.strike
 	st.take(CFG)
 	st.hold = pose_hold >= 0.0
