@@ -41,6 +41,91 @@ func _plain_shield(k: int) -> Dictionary:
 	_shield_look(sh)
 	return sh
 
+# рюкзак и надетое нового героя. Сколько чего — P → «Мир» → «Герой» → «★ Вещи в начале игры» (scripts/ui/lab_start.gd)
+func _start_items() -> void:
+	inv.clear()
+	for i in INV_SIZE:
+		inv.append({})
+	equip.clear()
+	# класс героя и купленные улучшения — из game_config (HeroClassDef, PerkDef)
+	var cdef := Game.hero_def(cls)   # классы выключены — общий герой, config/hero_start.tres
+	var perks := Game.owned_perks()
+	var slot := 0
+	var more: Array[Dictionary] = []   # третье оружие и дальше — в рюкзак
+	for wn: String in cdef.start_weapons:
+		var w := _make_weapon(0, wn, not Game.classes_on())   # без классов — простое, без случайных свойств: старт у всех один
+		if slot < 2:
+			inv[slot] = w
+			slot += 1
+		else:
+			more.append(w)
+	var sh_lvl := cdef.shield_level
+	var heals := cdef.heals
+	for p: PerkDef in perks:
+		heals += p.extra_heal_potions
+		if sh_lvl >= 0:
+			sh_lvl += p.shield_upgrade
+	if sh_lvl >= 0:
+		equip["shield"] = _plain_shield(sh_lvl)
+	if cdef.coat:
+		equip["body"] = {"slot": "body", "rarity": 0, "name": "Потёртая стёганка", "armor": 2.0, "value": 8, "icon": "chest", "ov": (ARMOR_TINT[0] as Dictionary).duplicate()}
+	if heals > 0:
+		inv[2] = _make_heal(heals)
+	# стрелы: сколько в настройке. С классами — полный колчан лучнику, остальным немного (вдруг найдёт лук)
+	var has_bow := false
+	for i in 2:
+		if not inv[i].is_empty() and String(inv[i].get("type", "")) == "bow" and not inv[i].has("noammo"):
+			has_bow = true
+	var arrows := CFG.start_arrows if has_bow or not Game.classes_on() else 8
+	if arrows > 0:
+		inv[3] = _make_arrows(arrows)
+	if cdef.bombs > 0:
+		inv[4] = _make_bombs(cdef.bombs)
+	# случайное запасное оружие — каждый забег начинается немного по-разному
+	var spare := _make_weapon(0) if cdef.spare_weapon else {}
+	if not spare.is_empty() and not spare.has("mod") and randf() < 0.6:
+		_weapon_mod(spare, String(spare.get("g", "m")))
+	if spare.is_empty():
+		pass
+	elif slot < 2:
+		inv[slot] = spare
+	elif not CFG.builder:
+		inv[5] = spare
+	else:
+		inv[HOTBAR] = spare   # в рюкзак: слот 6 хотбара — строительный жезл
+	if CFG.builder:
+		inv[5] = _make_builder()
+	if call("_rope_def").enabled and int(call("_rope_def").start_count) > 0:
+		inv[HOTBAR + 1] = _make_rope(int(call("_rope_def").start_count))
+	if CFG.umbrella and CFG.start_umbrella and inv[HOTBAR + 2].is_empty():
+		inv[HOTBAR + 2] = _make_umbrella()
+	for w: Dictionary in more:
+		var at := inv.find({}, HOTBAR)
+		if at >= 0:
+			inv[at] = w
+
+# пульт: тот же набор герою, который уже играет. Своё у него остаётся
+func _start_give() -> String:
+	var was_inv := inv.duplicate()
+	var was_eq := equip.duplicate()
+	_start_items()
+	var kit: Array = inv.filter(func(it: Dictionary) -> bool: return not it.is_empty())
+	for k: String in equip:
+		if (was_eq.get(k, {}) as Dictionary).is_empty():
+			was_eq[k] = equip[k]
+		else:
+			kit.append(equip[k])
+	inv.assign(was_inv)
+	equip.assign(was_eq)
+	var gl: Resource = call("_glow_def")
+	if gl.enabled and gl.start_count > 0:
+		kit.append(call("_make_glow", gl.start_count))
+	set("torches", int(get("torches")) + _wdef().torches_start)
+	var lost := kit.filter(func(it: Dictionary) -> bool: return not _add_to_inv(it)).size()
+	_recalc()
+	call("_hero_save")
+	return "Набор у тебя" if lost == 0 else "Рюкзак полон, не влезло вещей: %d" % lost
+
 func _new_run(c: int) -> void:
 	cls = clampi(c, 0, CLASSES.size() - 1)
 	loc = Game.run_loc.duplicate(true)
@@ -80,57 +165,12 @@ func _new_run(c: int) -> void:
 	potion_map.clear()
 	for i in POTION_COLORS.size():
 		potion_map[i] = effs[i]
-	inv.clear()
-	for i in INV_SIZE:
-		inv.append({})
-	equip.clear()
-	# класс героя и купленные улучшения — из game_config (HeroClassDef, PerkDef)
-	var cdef := Game.hero_def(cls)   # классы выключены — общий герой, config/hero_start.tres
+	_start_items()
+	var cdef := Game.hero_def(cls)
 	if hud_ui.has_method("set_portrait"):
 		hud_ui.set_portrait(ClassPortraits.texture(cdef.id, cdef.portrait))   # портрет в рамке слева вверху
 		# у класса нет своей картинки — портрет из модели героя, как у жителей (game_config hero_portrait_model)
 		set("_hp_want", cdef.portrait == null and CFG.hero_portrait_model)
-	var perks := Game.owned_perks()
-	var slot := 0
-	for wn: String in cdef.start_weapons:
-		if slot < 2:
-			inv[slot] = _make_weapon(0, wn, not Game.classes_on())   # без классов — простое, без случайных свойств: старт у всех один
-			slot += 1
-	var sh_lvl := cdef.shield_level
-	var heals := 1
-	for p: PerkDef in perks:
-		heals += p.extra_heal_potions
-		if sh_lvl >= 0:
-			sh_lvl += p.shield_upgrade
-	if sh_lvl >= 0:
-		equip["shield"] = _plain_shield(sh_lvl)
-	equip["body"] = {"slot": "body", "rarity": 0, "name": "Потёртая стёганка", "armor": 2.0, "value": 8, "icon": "chest", "ov": (ARMOR_TINT[0] as Dictionary).duplicate()}
-	inv[2] = _make_heal(heals)
-	# стрелы: лучнику — полный колчан, остальным немного (вдруг найдёт лук)
-	var has_bow := false
-	for i in 2:
-		if not inv[i].is_empty() and String(inv[i].get("type", "")) == "bow" and not inv[i].has("noammo"):
-			has_bow = true
-	inv[3] = _make_arrows(CFG.start_arrows if has_bow else 8)
-	inv[4] = _make_bombs(2)
-	# случайное запасное оружие — каждый забег начинается немного по-разному
-	var spare := _make_weapon(0) if cdef.spare_weapon else {}
-	if not spare.is_empty() and not spare.has("mod") and randf() < 0.6:
-		_weapon_mod(spare, String(spare.get("g", "m")))
-	if spare.is_empty():
-		pass
-	elif slot < 2:
-		inv[slot] = spare
-	elif not CFG.builder:
-		inv[5] = spare
-	else:
-		inv[HOTBAR] = spare   # в рюкзак: слот 6 хотбара — строительный жезл
-	if CFG.builder:
-		inv[5] = _make_builder()
-	if int(call("_rope_def").start_count) > 0:
-		inv[HOTBAR + 1] = _make_rope(int(call("_rope_def").start_count))
-	if CFG.umbrella and CFG.start_umbrella and inv[HOTBAR + 2].is_empty():
-		inv[HOTBAR + 2] = _make_umbrella()
 	_recalc()
 	player_hp = max_hp
 	mana = max_mana
@@ -151,7 +191,7 @@ func _new_run(c: int) -> void:
 		await _world_begin()   # надмир: 12b_world.gd
 		return
 	_build_floor()
-	if perks.any(func(p: PerkDef) -> bool: return p.start_relic):
+	if Game.owned_perks().any(func(p: PerkDef) -> bool: return p.start_relic):
 		_apply_relic(_roll_relic())
 	_title("%s · этаж 1/%d" % [loc["name"], last_floor], 3.5)
 	_say("Ищи люк вниз. Бей бочки — в них золото. Алтари хранят реликвии.")
