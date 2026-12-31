@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ScrapKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/scrap_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Брошенная машина"
+shape = 6
+colors = PackedColorArray(0.3, 0.46, 0.5, 1, 0.62, 0.36, 0.2, 1, 0.66, 0.6, 0.42, 1)
+rusty = 0.5
+often = 1.2
+main = true
+hits = 8
+drop_1 = "09_truba"
+count_1 = Vector2i(2, 3)
+chance_1 = 1.0
+drop_2 = "ore"
+count_2 = Vector2i(1, 3)
+chance_2 = 0.8
+drop_3 = "10_izolenta"
+count_3 = Vector2i(1, 3)
+chance_3 = 0.9
+drop_4 = "11_znak"
+count_4 = Vector2i(1, 1)
+chance_4 = 0.35
+gold = Vector2i(3, 12)
+thing = 0.2
+part = 0.35
