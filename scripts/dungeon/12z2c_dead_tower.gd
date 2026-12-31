@@ -635,6 +635,10 @@ func _lit_grass() -> void:   # под ногами вышки и контейн�
 
 # ───── ДЕНЬ, НОЧЬ, ЦВЕТЫ ─────
 
+# внутри вышки дерево не растёт: только цветы на ней и под ней
+func _nr_tree() -> bool:
+	return not _dtd().enabled
+
 func _nr_show(r: Dictionary) -> void:
 	super(r)
 	if r.has("yard"):

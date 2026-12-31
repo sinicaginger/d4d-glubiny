@@ -231,11 +231,16 @@ func _nr_show(r: Dictionary) -> void:
 				r["beam"] = b
 			r["up"] = 0.0
 		"bloom":
-			_nr_add(nd, _nr_form("bloom", func() -> Mesh: return NightRootMesh.bloom().mesh(NightRootMesh.cols(d.wood_color, d.petal_1, d.petal_2), _own_mat(), 0.1)), true)
+			if _nr_tree():
+				_nr_add(nd, _nr_form("bloom", func() -> Mesh: return NightRootMesh.bloom().mesh(NightRootMesh.cols(d.wood_color, d.petal_1, d.petal_2), _own_mat(), 0.1)), true)
 			r["light"] = _nr_lamp(nd, d.petal_1.lerp(Color(1.0, 0.85, 0.6), 0.5), 0.0, 16.0)
 			_nr_garden(r)
 			if d.petals_fall:
 				_nr_petals(nd)
+
+# на месте корня вырастает дерево
+func _nr_tree() -> bool:
+	return true
 
 func _nr_lamp(nd: Node3D, col: Color, power: float, far: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -269,10 +274,10 @@ func _nr_garden(r: Dictionary) -> void:
 		var at: Array[Transform3D] = []
 		for i in roundi(130.0 * d.flowers):
 			var a := rng.randf() * TAU
-			var far := lerpf(3.0, minf(d.bloom * 0.5, 26.0), pow(rng.randf(), 1.4))
+			var far := lerpf(3.0 if _nr_tree() else 0.5, minf(d.bloom * 0.5, 26.0), pow(rng.randf(), 1.4))
 			var w: Vector3 = (r["o"] as Vector3) + Vector3(cos(a), 0, sin(a)) * far
 			var c := _cell_of(w)
-			if not _find_free(c) or _edge_near(w, 0.3):
+			if not (_find_free(c) or (not _nr_tree() and maxi(absi(c.x - (r["cell"] as Vector2i).x), absi(c.y - (r["cell"] as Vector2i).y)) < 2)) or _edge_near(w, 0.3):
 				continue
 			w.y = _surf_raw(w.x, w.z)
 			at.append(nd.transform.affine_inverse() * Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.25)), w))
