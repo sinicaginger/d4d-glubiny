@@ -461,6 +461,7 @@ func _fish_top() -> Vector3:
 func _weapon_out() -> bool:
 	return fish_st > 0 or super()
 
+var _grip_own := false      # _aim_grip сам поставил вещь на место (удочка на рыбалке)
 # удочка в руке, пока рыбачит: рука впереди, прут туда, куда надо, а не как у меча
 func _aim_grip(mi: MeshInstance3D, hand: Node3D, fit: Transform3D, size: float, mirror: bool, bow: bool) -> void:
 	if fish_st == 0:
@@ -485,6 +486,10 @@ func _aim_grip(mi: MeshInstance3D, hand: Node3D, fit: Transform3D, size: float, 
 		# середина сетки — в середине удочки; в кулаке — её низ
 		var x := (right - f * right.dot(f)).normalized()
 		mi.global_transform = Transform3D(Basis(x, f, x.cross(f)).scaled(Vector3.ONE * k), h + f * ln * 0.38)
+		if mi.mesh != body.mesh:      # своя модель удочки у героя из файла: другой размер и середина
+			var bx := mi.mesh.get_aabb()
+			mi.global_transform *= Transform3D(Basis.from_scale(Vector3.ONE * body.size.y / bx.size.y), -bx.get_center() * body.size.y / bx.size.y)
+		_grip_own = true
 	_fish_tip = h + f * ln * 0.88
 	_fish_tip_f = Engine.get_process_frames()
 
