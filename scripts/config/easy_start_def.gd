@@ -10,8 +10,9 @@ extends Resource
 @export_group("Кто слабее")
 @export var who: Array[String] = ["slime", "stump", "ember"] ## id врагов из config/enemies. Хозяев полян и логов не касается
 @export var level_one := true                               ## они здесь всегда первого уровня, какой бы ни была земля
-@export_range(0.1, 2.0, 0.05) var hp_k := 0.4               ## здоровье, во сколько раз от обычного
-@export_range(0.1, 2.0, 0.05) var dmg_k := 0.6              ## урон, во сколько раз от обычного
+@export_range(0.1, 2.0, 0.05) var hp_k := 0.7               ## здоровье, во сколько раз от обычного
+@export_range(0.1, 2.0, 0.05) var dmg_k := 0.85             ## урон, во сколько раз от обычного
+@export_range(0.1, 5.0, 0.1) var day_dmg_k := 2.0           ## и ещё во столько раз урон дневных слизней: сами по себе они бьют совсем слабо
 @export var split := false                                  ## слизни делятся на двух маленьких
 
 @export_group("Дерево")

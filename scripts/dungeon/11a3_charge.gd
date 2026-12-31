@@ -55,7 +55,7 @@ func _fd() -> FightDef:
 		return _fight_d
 	if _fight_off == null:   # общая галочка снята: прежний бой
 		_fight_off = FightDef.new()
-		for k: String in ["charge_on", "light_on", "moves_on", "styles_on", "streak_on"]:
+		for k: String in ["charge_on", "light_on", "moves_on", "styles_on", "streak_on", "live_on"]:
 			_fight_off.set(k, false)
 		_fight_off.moves_small = true
 	return _fight_off

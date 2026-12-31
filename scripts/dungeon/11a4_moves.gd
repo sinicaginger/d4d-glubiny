@@ -48,6 +48,52 @@ func _mv_busy() -> int:
 		n += int(String(e["state"]) == "move")
 	return n
 
+# ───── ЖИВОЙ БОЙ (fight.tres → «Живой бой») ─────
+
+var _ans_click := false   # сейчас идёт обычный удар героя: не заряд, не пинок, не умение
+
+func _do_melee_hit() -> void:
+	_ans_click = _fd().live_on
+	super()
+	_ans_click = false
+
+func _ans_stagger() -> float:
+	return _fd().live_stagger if _ans_soft else 1.0
+
+func _ans_cone() -> float:
+	return _fd().live_aside if _fd().live_on else super()
+
+func _hit_enemy(e: Dictionary, base: float, dir: Vector3, push: float, stun := 0.0, elem := "") -> void:
+	var fd := _fd()
+	if float(e.get("miss_t", 0.0)) > _t and fd.live_on:
+		base *= fd.miss_damage
+	if not _ans_click or _fg_chg > 0.0:
+		super(e, base, dir, push, stun, elem)
+		return
+	var busy := String(e["state"]) in ["windup", "move", "leap", "charge"]
+	var hold := _t < float(e.get("ans_rest", 0.0))
+	if (busy or hold) and not _flurry_on():
+		stun = 0.0
+		push *= fd.live_push
+	_ans_soft = true
+	_ans_hold = hold
+	super(e, base, dir, push, stun, elem)
+	_ans_soft = false
+	_ans_hold = false
+	if not hold and float(e["stun"]) > 0.0:
+		e["ans_rest"] = _t + float(e["stun"]) + fd.live_rest
+
+# ударил мимо — пошатнулся: момент бить
+func _enemy_strike(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float) -> void:
+	e.erase("missed")
+	super(e, en, pos, dir, dist)
+	if not e.has("missed") or not _fd().live_on or _fd().miss_time <= 0.0 or float(e["hp"]) <= 0.0:
+		return
+	var big := float(e.get("poise", 0.0)) >= 0.75 or String(e["kind"]) == "boss" or _mv_host(e)
+	var t := _fd().miss_time * (0.5 if big else 1.0)
+	e["miss_t"] = _t + t
+	e["stun"] = maxf(float(e["stun"]), t)
+
 func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: float, delta: float) -> void:
 	var st := String(e["state"])
 	if st == "move":
