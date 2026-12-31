@@ -92,7 +92,7 @@ func _mng_metal(it: Dictionary, r: RecipeDef) -> Dictionary:
 	return it
 
 func _mng_alike() -> String:
-	var tool := func(it: Dictionary) -> bool: return _mng_power(it) > 0 or _axe_power(it) > 0.0
+	var tool := func(it: Dictionary) -> bool: return _mng_power(it) > 0 or _axe_power(it) > 0.0 or bool(call("_fish_rod", it))
 	if _weapon().has("n") and not tool.call(_weapon()):
 		return ""
 	var top := {}
