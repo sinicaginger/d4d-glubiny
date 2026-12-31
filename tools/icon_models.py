@@ -198,6 +198,26 @@ def _():
         if abs(t) < 0.5:
             m.box(x, 0, z, x, 1, z, "B-")
     return m.box(-1, -1, 15, 2, 2, 18, "P")
+@item("udochka")
+def _():
+    """прут с катушкой: ровный, кончик — середина верха (от него идёт леска, 12z8_fishing.gd)"""
+    m = M()
+    for z in range(0, 44):
+        c = "#5b3a22" if z < 8 else "H-" if z % 7 == 0 else "H" if z < 24 else "C+"
+        if z < 8:
+            m.box(-1, 0, z, 0, 1, z, c)
+        else:
+            m.put(0, 0, z, c)
+    m.box(-1, -2, 9, 0, -1, 10, "P").put(1, -1, 9, "S")
+    for z in (18, 27, 36):
+        m.put(0, -1, z, "B")
+    return m
+@item("poplavok")
+def _():
+    """поплавок: низ белый, верх красный, сверху усик"""
+    m = M()
+    m.ell(0, 0, 5, 3.3, 3.3, 4.2, lambda x, y, z: "#f4f1e6" if z < 0 else "#2b2530" if z < 1 else "#e2402f")
+    return m.box(0, 0, 9, 0, 0, 12, "#ffcf3f").box(0, 0, -1, 0, 0, 1, "P")
 @item("kosa")
 def _():
     m = haft(M(), 0, 22)

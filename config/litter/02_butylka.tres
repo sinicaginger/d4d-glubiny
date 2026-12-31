@@ -10,3 +10,4 @@ colors = PackedColorArray(0.55, 0.78, 0.82, 1, 0.42, 0.68, 0.45, 1, 0.62, 0.42, 
 color2 = Color(0.74, 0.16, 0.12, 1)
 often = 2.0
 gold = 1
+in_water = 3.0
