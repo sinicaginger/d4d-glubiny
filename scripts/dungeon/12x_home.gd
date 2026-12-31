@@ -481,11 +481,15 @@ func _dom_sh_floor(solid: Node3D, rooms: Array[Vector2i], R: float, deep: float)
 		_rl_as("wood")
 		for k in roundi(R * 2.0):
 			_vox_box(Vector3(q.position.x, -0.08, q.position.y + float(k) * 0.5), Vector3(q.end.x, 0.0, q.position.y + float(k + 1) * 0.5), d.floor_color.darkened(0.07 * float((k + r.x + r.y) & 1)))
-		if solid != null:
-			_dom_solid(solid, Vector3(q.position.x - 0.2, -deep, q.position.y - 0.2), Vector3(q.end.x + 0.2, 0.0, q.end.y + 0.2))
+	if solid != null:
+		_dom_sh_floor_solid(solid, rooms, R, deep)
+
+func _dom_sh_floor_solid(solid: Node3D, rooms: Array[Vector2i], R: float, deep: float) -> void:
+	for r: Vector2i in rooms:
+		_dom_solid(solid, Vector3(float(r.x) * R - 0.2, -deep, float(r.y) * R - 0.2), Vector3(float(r.x + 1) * R + 0.2, 0.0, float(r.y + 1) * R + 0.2))
 
 # столбы: у готового дома по углам комнат, у дома из частей — где стены сходятся углом или кончаются
-func _dom_sh_posts(walls: Array, rooms: Array[Vector2i], R: float) -> void:
+func _dom_post_spots(walls: Array, rooms: Array[Vector2i], R: float) -> Array[Vector2i]:
 	var ends := {}
 	if R == HM_R:
 		for r: Vector2i in rooms:
@@ -500,24 +504,32 @@ func _dom_sh_posts(walls: Array, rooms: Array[Vector2i], R: float) -> void:
 			var along := Vector2i(0, 1) if s % 2 == 1 else Vector2i(1, 0)
 			for k: Array in [[v, along], [v + along, -along]]:
 				ends[k[0]] = ends.get(k[0], []) + [k[1]]
-	_rl_as("wood")
-	var wh := _domd().wall_height
+	var out: Array[Vector2i] = []
 	for v: Vector2i in ends:
 		var a: Array = ends[v]
-		if a.size() == 2 and (a[0] as Vector2i) == -(a[1] as Vector2i):
-			continue   # стена идёт прямо
+		if a.size() != 2 or (a[0] as Vector2i) != -(a[1] as Vector2i):   # иначе стена идёт прямо
+			out.append(v)
+	return out
+
+func _dom_sh_posts(walls: Array, rooms: Array[Vector2i], R: float) -> void:
+	_rl_as("wood")
+	var wh := _domd().wall_height
+	for v: Vector2i in _dom_post_spots(walls, rooms, R):
 		_vox_box(Vector3(float(v.x) * R - 0.22, 0.0, float(v.y) * R - 0.22), Vector3(float(v.x) * R + 0.22, wh, float(v.y) * R + 0.22), _domd().beam_color)
 
-# стены по линиям: линию между камерой и героем можно убрать, порог внизу остаётся
-func _dom_sh_walls(root: Node3D, b: Dictionary, R: float, ghost: bool) -> void:
-	var d := _domd()
-	var wh := d.wall_height
+func _dom_wall_lines(walls: Array) -> Dictionary:
 	var lines := {}
-	for w: Array in b["walls"]:
+	for w: Array in walls:
 		var s: int = w[1]
 		var r: Vector2i = w[3]
 		var k := Vector2i(s % 2, (r.x if s % 2 == 1 else r.y) + (1 if s == 1 or s == 2 else 0))   # поперёк чего и какая по счёту
 		lines[k] = lines.get(k, []) + [w]
+	return lines
+
+# стены по линиям: линию между камерой и героем можно убрать, порог внизу остаётся
+func _dom_sh_walls(root: Node3D, b: Dictionary, R: float, ghost: bool) -> void:
+	var d := _domd()
+	var lines := _dom_wall_lines(b["walls"])
 	_vox_begin()
 	_rl_as("wood")
 	for w: Array in b["walls"]:
@@ -535,6 +547,17 @@ func _dom_sh_walls(root: Node3D, b: Dictionary, R: float, ghost: bool) -> void:
 			if int(w[2]) == 1 and float(w[4]) == 0.0:
 				_dom_door(nd, b, [w[3].x, w[3].y, w[1]], R)
 
+# во что упираются: стена и перемычка над проёмом
+func _dom_wall_solid(solid: Node3D, w: Array, R: float) -> void:
+	var wh := _domd().wall_height
+	var q: Rect2 = w[0]
+	_dom_solid(solid, Vector3(q.position.x, 0.0, q.position.y), Vector3(q.end.x, wh, q.end.y))
+	if int(w[2]) == 0 or float(w[4]) > 0.0:
+		return
+	var g := HM_DOOR if int(w[2]) == 1 else HM_ARCH
+	q = _dom_span(w[3], w[1], R * 0.5 - g, R * 0.5 + g, HM_T, R)
+	_dom_solid(solid, Vector3(q.position.x, 2.3 if int(w[2]) == 1 else 2.5, q.position.y), Vector3(q.end.x, wh, q.end.y))
+
 func _dom_sh_wall(solid: Node3D, w: Array, R: float) -> void:
 	var d := _domd()
 	var wh := d.wall_height
@@ -543,8 +566,7 @@ func _dom_sh_wall(solid: Node3D, w: Array, R: float) -> void:
 	var a: float = w[4]
 	var e: float = w[5]
 	if solid != null:
-		var q: Rect2 = w[0]
-		_dom_solid(solid, Vector3(q.position.x, 0.0, q.position.y), Vector3(q.end.x, wh, q.end.y))
+		_dom_wall_solid(solid, w, R)
 	# края проёмов спрятаны в рамах и косяках: вровень с ними они рябили бы
 	var end := e
 	var at := a
@@ -578,9 +600,6 @@ func _dom_sh_wall(solid: Node3D, w: Array, R: float) -> void:
 	_dom_bx(_dom_span(r, s, m - g - 0.14, m + g + 0.14, HM_T + 0.07, R), top, top + 0.18, d.beam_color, 0.0, true)
 	_dom_bx(_dom_span(r, s, m - g - 0.14, m - g, HM_T + 0.07, R), 0.0, top, d.beam_color)
 	_dom_bx(_dom_span(r, s, m + g, m + g + 0.14, HM_T + 0.07, R), 0.0, top, d.beam_color)
-	if solid != null:
-		var q := _dom_span(r, s, m - g, m + g, HM_T, R)
-		_dom_solid(solid, Vector3(q.position.x, top, q.position.y), Vector3(q.end.x, wh, q.end.y))
 
 # крыша и потолок с балками
 func _dom_sh_top(_top: Node3D, solid: Node3D, roofed: Array[Vector2i], R: float) -> void:
@@ -689,18 +708,31 @@ func _dom_steps(root: Node3D, o: Vector3, door: Array, deep: float, ghost: bool,
 	var sd := Vector3(-dv.z, 0.0, dv.x)
 	var st := _dom_porch(Vector3.ZERO, door, 0.15, R)
 	_rl_as("stone")
+	var n := _dom_step_count(o, door, R)
+	for i in n:
+		var p := st + dv * (0.36 * float(i) + 0.18)
+		var a := p - dv * 0.18 - sd * 1.1
+		var b := p + dv * 0.18 + sd * 1.1
+		_vox_box(Vector3(minf(a.x, b.x), -deep, minf(a.z, b.z)), Vector3(maxf(a.x, b.x), -0.18 * float(i + 1), maxf(a.z, b.z)), _domd().stone_color.lightened(0.06 * float((i + 1) % 2)))
+	if not ghost and n > 0:
+		_dom_steps_solid(root, door, deep, n, R)
+
+# сколько ступенек до земли
+func _dom_step_count(o: Vector3, door: Array, R: float) -> int:
+	var d: Vector2i = HM_SIDES[int(door[2])]
 	var n := 0
 	while n < 16:
-		var p := st + dv * (0.36 * float(n) + 0.18)
+		var p := _dom_porch(Vector3.ZERO, door, 0.15, R) + Vector3(float(d.x), 0.0, float(d.y)) * (0.36 * float(n) + 0.18)
 		if -0.18 * float(n) - 0.05 <= _surf_raw(o.x + p.x, o.z + p.z) - o.y:
 			break
 		n += 1
-		var y := -0.18 * float(n)
-		var a := p - dv * 0.18 - sd * 1.1
-		var b := p + dv * 0.18 + sd * 1.1
-		_vox_box(Vector3(minf(a.x, b.x), -deep, minf(a.z, b.z)), Vector3(maxf(a.x, b.x), y, maxf(a.z, b.z)), _domd().stone_color.lightened(0.06 * float(n % 2)))
-	if ghost or n == 0:
-		return
+	return n
+
+func _dom_steps_solid(root: Node3D, door: Array, deep: float, n: int, R: float) -> void:
+	var d: Vector2i = HM_SIDES[int(door[2])]
+	var dv := Vector3(float(d.x), 0.0, float(d.y))
+	var sd := Vector3(-dv.z, 0.0, dv.x)
+	var st := _dom_porch(Vector3.ZERO, door, 0.15, R)
 	var pts := PackedVector3Array()
 	for w: float in [-1.1, 1.1]:
 		pts.append(st - dv * 0.2 + sd * w)
@@ -717,6 +749,16 @@ func _dom_steps(root: Node3D, o: Vector3, door: Array, deep: float, ghost: bool,
 # дверь на петле: сама открывается тому, кто подошёл
 func _dom_door(root: Node3D, b: Dictionary, dr: Array, R: float) -> void:
 	var d := _domd()
+	var hinge := _dom_hinge(root, b, dr, R)
+	var sx := signf(float((b["hs"] as Array)[-1]["turn"]))
+	var w := HM_DOOR * 2.0
+	_mesh_box(hinge, Vector3(sx * w * 0.5, 1.14, 0.0), Vector3(w, 2.26, 0.09), d.shutter_color)
+	for y: float in [0.45, 1.85]:
+		_mesh_box(hinge, Vector3(sx * w * 0.5, y, 0.0), Vector3(w * 0.94, 0.14, 0.13), d.beam_color)
+	_mesh_box(hinge, Vector3(sx * (w - 0.16), 1.1, 0.0), Vector3(0.08, 0.08, 0.2), Color(0.9, 0.72, 0.35))
+
+# петля: её качает _dom_tick
+func _dom_hinge(root: Node3D, b: Dictionary, dr: Array, R: float) -> Node3D:
 	var hinge := Node3D.new()
 	var s := int(dr[2])
 	var dv := Vector3(float(HM_SIDES[s].x), 0.0, float(HM_SIDES[s].y))
@@ -724,14 +766,10 @@ func _dom_door(root: Node3D, b: Dictionary, dr: Array, R: float) -> void:
 	hinge.position = m - dv.cross(Vector3.UP) * HM_DOOR
 	hinge.rotation.y = atan2(dv.x, dv.z)
 	root.add_child(hinge)
-	var w := HM_DOOR * 2.0
 	# у hinge ось Z — наружу, X — вдоль стены
 	var sx := signf((m - hinge.position).dot(hinge.basis.x))
-	_mesh_box(hinge, Vector3(sx * w * 0.5, 1.14, 0.0), Vector3(w, 2.26, 0.09), d.shutter_color)
-	for y: float in [0.45, 1.85]:
-		_mesh_box(hinge, Vector3(sx * w * 0.5, y, 0.0), Vector3(w * 0.94, 0.14, 0.13), d.beam_color)
-	_mesh_box(hinge, Vector3(sx * (w - 0.16), 1.1, 0.0), Vector3(0.08, 0.08, 0.2), Color(0.9, 0.72, 0.35))
 	(b["hs"] as Array).append({"n": hinge, "at": m, "yaw": hinge.rotation.y, "turn": sx * 1.75, "swing": 0.0})
+	return hinge
 
 # ───── МЕБЕЛЬ ─────
 

@@ -19,6 +19,9 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var enemy_dist := 9.0         ## ближе этого враг — не уснуть, м
 
 @export_group("Вид")
+@export_enum("Кубики", "Аниме") var look := 1               ## как выглядят дом и мебель: из кубиков или как рисованный фахверк с черепицей. Уже построенное переодевается сразу
+@export var vines := true                                   ## плющ на стенах (только в аниме-виде)
+@export var chimney := true                                 ## каменная труба на крыше (только в аниме-виде)
 @export_range(2.4, 5.0, 0.1) var wall_height := 3.0         ## высота стен, м
 @export_range(0.1, 1.0, 0.05) var roof_step := 0.35         ## насколько поднимается каждая ступенька крыши, м
 @export var wall_color := Color(0.88, 0.79, 0.64)
