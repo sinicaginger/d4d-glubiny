@@ -77,6 +77,38 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 func _summon(pos: Vector3, kind: String, n: int) -> void:
 	pass  # → 10_enemies.gd
 
+# есть ли у героя уровни (config/hero_grow.tres → enabled выключает их)
+func _lv_on() -> bool:
+	return true  # → 12z4_hero_grow.gd
+
+# сколько в герое силы, если мерить уровнем врагов: для цвета имён, подсказок и выбора дел. С уровнями — сам уровень
+func _might() -> int:
+	return int(get("level"))  # → 12z4_hero_grow.gd
+
+# то же, но без оружия: кулаки, ноша, ковка
+func _body_lvl() -> int:
+	return int(get("level"))  # → 12z4_hero_grow.gd
+
+# прибавка к урону оружия: с уровнями — за уровень героя, без них — за силу самой вещи
+func _dmg_up(_w: Dictionary) -> float:
+	return float(int(get("level")) - 1) * 0.5  # → 12z4_hero_grow.gd
+
+func _near_lvl() -> int:
+	return int(get("level"))  # → 12z4_hero_grow.gd
+
+# «, 20 опыта» в словах о награде; без уровней — ничего
+func _xp_txt(n: int, sep := ", ") -> String:
+	return "%s%d опыта" % [sep, n] if _lv_on() else ""
+
+func _lvl_word() -> String:
+	return "Ур. %d   " % int(get("level")) if _lv_on() else ""
+
+func _xp_potion() -> void:
+	pass  # → 12z4_hero_grow.gd
+
+func _grow_sum() -> Vector2:
+	return Vector2.ZERO  # → 12z4_hero_grow.gd
+
 func _xp_need() -> int:
 	return 0  # → 10_enemies.gd
 
