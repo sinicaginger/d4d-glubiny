@@ -349,7 +349,8 @@ func _quick_heal() -> void:
 		if not it.is_empty() and String(it["slot"]) == "heal":
 			_drink(it)
 			return
-	_say("Нет зелий лечения", 1.0)
+	if not _berry_heal():
+		_say("Нет ни зелий, ни ягод" if _gar().berries else "Нет зелий лечения", 1.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Game.menu_bg:

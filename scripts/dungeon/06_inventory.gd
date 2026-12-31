@@ -320,7 +320,7 @@ func _slot_input(ev: InputEvent, kind: String, key: Variant) -> void:
 			else:
 				_set_slot(kind, key, {})
 			detail_label.text = "Продано за %d зол." % price
-		elif slot == "heal" or slot == "potion" or slot == "food":
+		elif slot == "heal" or slot == "potion" or slot == "food" or _mat_eats(cur):
 			_drink(cur)
 		elif kind == "eq":
 			if _add_to_inv(cur):

@@ -76,6 +76,26 @@ static func build(m: MaterialDef, rng: RandomNumberGenerator, voxel: float) -> V
 				vg.line(b, t, s * 0.4, s * 0.4, 1)
 				if rng.randf() < m.plant_dots:
 					vg.put(t + Vector3(0, s, 0), 2)
+		7:   # тыква: рёбристые плоды на земле, листья и усики
+			for i in 2:
+				var r := S * (0.34 if i == 0 else 0.22)
+				var c := Vector3(-S * 0.18, r * 0.72, 0) if i == 0 else Vector3(S * 0.36, r * 0.72, S * 0.2)
+				var lo := vg.cell(c - Vector3.ONE * r * 1.1)
+				var hi := vg.cell(c + Vector3.ONE * r * 1.1)
+				for iy in range(lo.y, hi.y + 1):
+					for iz in range(lo.z, hi.z + 1):
+						for ix in range(lo.x, hi.x + 1):
+							var p := vg.pos(ix, iy, iz) - c
+							var rib := absf(sin(atan2(p.z, p.x) * 4.0))      # восемь долек
+							if Vector3(p.x, p.y / 0.74, p.z).length() <= r * (0.88 + 0.12 * rib):
+								vg.vset(ix, iy, iz, 2 if rib > 0.35 else 3)
+				vg.line(c + Vector3(0, r * 0.6, 0), c + Vector3(s, r * 1.05, s), s * 0.5, s * 0.4, 4)
+			for i in 7:
+				var a := TAU * float(i) / 7.0 + rng.randf_range(-0.3, 0.3)
+				var d := Vector3(cos(a), 0, sin(a))
+				var tip := d * S * rng.randf_range(0.5, 0.75) + Vector3(0, S * rng.randf_range(0.12, 0.34), 0)
+				vg.line(d * S * 0.15, tip, s * 0.4, s * 0.4, 1, false)
+				vg.blob(tip, Vector3(S * 0.16, s * 0.8, S * 0.16), 5 if i % 2 == 0 else 1)
 		_:   # 6 — камень с вкраплениями руды
 			vg.blob(Vector3(0, S * 0.25, 0), Vector3(S * 0.55, S * 0.4, S * 0.45), 1)
 			vg.blob(Vector3(S * 0.3, S * 0.15, S * 0.2), Vector3(S * 0.3, S * 0.25, S * 0.3), 1)
