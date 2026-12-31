@@ -17,3 +17,12 @@
 
 Основы a, b, c — пакеты npm `@v-idol/vidol-agent-sample-{a,b,c}`, распакованные в `$SRC/sa`, `sb`, `sc`; картинки из них — в `$TEX/a`, `b`, `c`.
 Нужен ещё `pip install bpy`. Картинки внутри файлов — WebP, Godot их читает.
+
+## Свой герой из частей (`maker/`)
+Части для окна создания (`models/hero_maker`, читает `scripts/common/hero_maker.gd`). Основа — только модели CC0, список и права: `models/hero_maker/ПРОЧТИ.md`.
+`base.py` — тело и лицо, `hair.py` — причёски по частям, `tex.py` — роспись волос и глаз, `outfit.py` + `wear.py` — одежда, `dye.py` — какие места красит игра, `post.py` — сжатие и посадка на нашу основу.
+
+    ./build.sh                          # всё заново
+    ./wear.sh jacket boy M              # одна вещь: имя, пол, основа (F, M или D), до двух минут
+
+Новая вещь: код в `wear.py`, потом строка в таблицах TOPS, LOWS или FEET в `hero_maker.gd` и имя в `MK_NAMES` окна создания.

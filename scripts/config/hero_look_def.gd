@@ -21,6 +21,48 @@ extends Resource
 ## ГОЛОС: вскрики в бою и прыжке. «По виду» — девушка, если юбка или причёска длиннее короткой, иначе парень; у модели из файла VRoid — по самой модели.
 ## Какие записи — config/audio.tres → «Голос героя»
 @export_enum("По виду", "Девушка", "Парень", "Молчит") var voice := 0
+## АНИМЕ-ГЕРОЙ: «» — тот, что выбран в config/anime.tres → hero; «Кубики» — обычная фигура; «Свой герой» — собранный из частей ниже; иначе имя файла из models/vroid
+@export var doll := ""
+
+## СВОЙ ГЕРОЙ ИЗ ЧАСТЕЙ (scripts/common/hero_maker.gd, части — models/hero_maker). Выбирается в окне создания, здесь — с чего оно начинает
+@export_group("Свой герой", "mk_")
+@export_enum("Девушка", "Парень") var mk_sex := 0
+@export_range(0.9, 1.1, 0.005) var mk_height := 1.0       ## рост (1 — как у готовых героев)
+@export_range(-1.0, 1.0, 0.05) var mk_build := 0.0        ## телосложение: тоньше / крепче
+@export_range(0.9, 1.12, 0.01) var mk_head := 1.0         ## голова: меньше / больше
+@export_enum("Мягкая", "Вихры", "Ровная", "Набок", "Прямая", "Пышная") var mk_front := 0          ## чёлка
+@export_enum("Каре", "Круглая", "Мягкие", "Вихры", "Прямые", "Длинные") var mk_back := 0          ## волосы сзади
+@export_enum("Нет", "Два хвоста", "Хвост набок", "Два пучка") var mk_extra := 0                   ## хвосты и пучки
+@export_enum("Нет", "Кошачьи", "Лисьи", "Кроличьи") var mk_ears := 0                              ## ушки
+@export_enum("Нет", "Кошачий", "Лисий") var mk_tail := 0                                          ## хвост
+@export_enum("Круглые", "Миндальные", "Лисьи", "Добрые", "Сонные", "Большие") var mk_eye_shape := 0      ## форма глаз
+@export_range(0.85, 1.12, 0.01) var mk_eye_size := 1.0
+@export_enum("Ясные", "Глубокие", "Звёзды", "Кольцо", "Кошачьи") var mk_iris := 0                  ## рисунок радужки
+@export_enum("Обычные", "Тонкие", "Густые", "Грустные", "Строгие") var mk_brow := 0
+@export_range(-1.0, 1.0, 0.05) var mk_face := 0.0         ## овал лица: уже / круглее
+@export_range(-1.0, 1.0, 0.05) var mk_smile := 0.0        ## уголки губ: вниз / вверх
+@export_enum("Нет", "Корсет / рубаха с жилетом", "Жилет / куртка", "Платье / мантия") var mk_top := 1      ## верх: у девушки / у парня
+@export_enum("Нет", "Шорты / штаны", "Юбка / бриджи") var mk_bottom := 1
+@export_enum("Нет", "Сапоги", "Туфли", "Башмаки") var mk_shoes := 1
+@export_enum("Нет", "Чулки", "Гольфы") var mk_socks := 0
+@export_enum("Нет", "Шарф", "Ошейник с камнем") var mk_neck := 0
+@export var mk_belts := true                              ## ремни и сумка
+@export var mk_bracers := true                            ## наручи
+@export var mk_skin := Color(1.0, 0.86, 0.78)
+@export var mk_hair := Color(0.80, 0.52, 0.26)
+@export var mk_tips_on := false                           ## кончики другого цвета
+@export var mk_tips := Color(0.95, 0.62, 0.72)
+@export var mk_eyes := Color(0.20, 0.50, 0.85)
+@export var mk_odd_eyes := false                          ## глаза разного цвета
+@export var mk_eye2 := Color(0.45, 0.72, 0.25)
+@export var mk_cloth := Color(0.62, 0.14, 0.20)           ## одежда: главный цвет
+@export var mk_cloth2 := Color(0.96, 0.92, 0.84)          ## рубашка, рукава
+@export var mk_low := Color(0.36, 0.25, 0.18)             ## низ
+@export var mk_legs := Color(0.24, 0.17, 0.22)            ## чулки
+@export var mk_leather := Color(0.52, 0.31, 0.16)         ## кожа: ремни, сапоги, наручи
+@export var mk_scarf := Color(0.16, 0.38, 0.55)           ## шарф, бант
+
+@export_group("")
 @export_range(0.01, 0.2, 0.005) var voxel := 0.025        ## размер кубика, м (меньше — подробнее и виднее грани формы)
 @export_range(0.0, 0.3, 0.01) var shade := 0.08           ## разброс яркости кубиков (0 — ровный цвет)
 

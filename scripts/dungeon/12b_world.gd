@@ -55,6 +55,8 @@ var create_ui: Control = null
 var _create_orbit := 0.0   # сколько камера уже облетела героя в окне создания
 var _create_idle := 0.0    # пауза облёта после поворота мышью
 var _create_yaw := 0.0
+var _create_near := 0.0    # 1 — камера у лица (разделы «Лицо» и «Волосы»)
+var _create_full := 0.0    # 1 — герой крупно и целиком (раздел «Одежда»)
 var _create_tp := false
 var _create_lamp: OmniLight3D = null
 
@@ -2966,6 +2968,16 @@ func _open_create() -> void:
 	_set_scr("create")
 	_worn_check()
 
+# пульт: окно создания для героя, который уже играет. "" — открылось, иначе почему нельзя
+func _lab_to_create() -> String:
+	if Game.hero_id == "" or not surface:
+		return "Внешность меняется в мире, под открытым небом."
+	if get("driving") == true or get("riding") == true or not player.is_on_floor():
+		return "Сначала встань на землю."
+	_set_scr("play")
+	_open_create()
+	return ""
+
 func _close_create(d: Dictionary, nm: String) -> void:
 	hero_look_d = d
 	hero_name = nm
@@ -2997,6 +3009,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 	if _create_lamp != null and is_instance_valid(_create_lamp):
 		_create_lamp.queue_free()
 	tp_on = _create_tp
+	_create_gear(tp_root.get_node_or_null("Model"), true)
 	player.rotation.y = _create_yaw
 	_set_scr("play")
 	_worn_check()
@@ -3007,6 +3020,8 @@ func _close_create(d: Dictionary, nm: String) -> void:
 # Своё значение, выбранное при создании героя, при этом уступает пульту
 func _figure_show() -> void:
 	hero_look_d.erase("figure")
+	if AnimeBody.conf().hero != "":
+		hero_look_d.erase("doll")
 	_hero_relook()
 	var base := CFG.hero_look if CFG.hero_look != null else _look_base
 	if base == null:
@@ -3037,6 +3052,15 @@ func _hero_relook() -> void:
 		HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
 
 # камера спереди: герой в левой части экрана, справа — окно
+func _create_gear(model: Node, on: bool) -> void:
+	var sk := HeroVox._find_skel(model) if model != null else null
+	if sk == null:
+		return
+	for n: String in ["WeaponBack", "WeaponHand", "ShieldBack", "ShieldHand"]:
+		var b := sk.get_node_or_null(n) as Node3D
+		if b != null:
+			b.visible = on
+
 func _create_camera() -> void:
 	# куда смотрит лицо модели (у модели со скелетом front_z: лицо к +Z, иначе к −Z), без учёта поворота мышью;
 	# char_create_yaw — обойти героя камерой (0 — спереди)
@@ -3045,7 +3069,10 @@ func _create_camera() -> void:
 	if _create_idle > 0.0:
 		_create_idle -= dt
 	else:
-		_create_orbit += deg_to_rad(CFG.char_create_spin) * dt
+		if _create_near > 0.5:      # у лица камера возвращается вперёд и чуть покачивается
+			_create_orbit = lerp_angle(_create_orbit, -deg_to_rad(CFG.char_create_yaw) + sin(Time.get_ticks_msec() * 0.0006) * 0.5, 1.0 - exp(-3.0 * dt))
+		else:
+			_create_orbit += deg_to_rad(CFG.char_create_spin) * dt
 	var yaw := _create_yaw + PI + deg_to_rad(CFG.char_create_yaw) + _create_orbit
 	var fw := Basis(Vector3.UP, yaw) * Vector3(0, 0, 1)
 	var model := tp_root.get_node_or_null("Model") as Node3D
@@ -3058,12 +3085,29 @@ func _create_camera() -> void:
 	var feet := player.global_position - Vector3(0, 0.9, 0)
 	var c: Vector3 = CFG.char_create_cam
 	var sh := cam_right * c.x
-	var cp := feet + fw * c.z + Vector3.UP * c.y + sh
-	var look := feet + Vector3.UP * CFG.char_create_look_y + sh
+	# лицо и волосы (разделы окна) — ближе; кружить вокруг лица не нужно: видно было бы затылок
+	_create_near = move_toward(_create_near, float(create_ui.get("near")) if create_ui != null else 0.0, dt * 2.5)
+	var n := smoothstep(0.0, 1.0, _create_near)
+	var face := 1.8
+	var msk := HeroVox._find_skel(model) if n > 0.0 and model != null else null
+	if msk != null:
+		face = (msk.global_transform * msk.get_bone_global_pose(msk.find_bone("head"))).origin.y - feet.y + 0.12
+	var cp := feet + fw * lerpf(c.z, 1.75, n) + Vector3.UP * lerpf(c.y, face + 0.04, n) + sh * (1.0 - n)
+	var look := feet + Vector3.UP * lerpf(CFG.char_create_look_y, face, n) + sh * (1.0 - n)
 	cam.global_transform = Transform3D(Basis(), cp).looking_at(look, Vector3.UP)
 	tp_root.visible = true
 	if CFG.char_create_fov > 0.0:
 		cam.fov = CFG.char_create_fov
+	# свой герой: в «Одежде» камера приближает его целиком; щит и меч не заслоняют
+	var mine: bool = create_ui != null and create_ui.call("_doll") == HeroMaker.NAME
+	_create_gear(model, not mine)
+	_create_full = move_toward(_create_full, float(create_ui.get("full")) if mine else 0.0, dt * 2.5)
+	if _create_full > 0.0:
+		var u := smoothstep(0.0, 1.0, _create_full)
+		cam.fov = lerpf(cam.fov, 32.0, u)
+		cam.global_transform = Transform3D(Basis(), cp).looking_at(look.lerp(feet + Vector3.UP * 1.0, u), Vector3.UP)
+	if n > 0.0:
+		cam.fov = lerpf(CFG.char_create_fov if CFG.char_create_fov > 0.0 else cam.fov, 26.0, n)
 	if CFG.char_create_hour >= 0.0:
 		day_time = fposmod(CFG.char_create_hour / 24.0, 1.0)
 		_day_tick(0.0)

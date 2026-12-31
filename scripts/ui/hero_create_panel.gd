@@ -7,6 +7,10 @@ extends Control
 ## Добавить поле — впиши имя свойства из scripts/config/hero_look_def.gd в fields (и подпись в titles).
 ## Внешний вид окна и кнопок правится в сцене; узлы ищутся по %Имени.
 
+##
+## АНИМЕ-ГЕРОЙ: верхняя строка «Герой» — «Свой герой» (собрать из частей, поля mk_*, разделы SECT ниже), готовый герой из models/vroid
+## или «Кубики» (обычная фигура, строки fields). Новый герой начинает со своего. Собирает его scripts/common/hero_maker.gd
+
 signal changed(look: Dictionary)          ## что поменяно относительно config/hero_look.tres
 signal done(look: Dictionary, hero_name: String)
 signal turn(radians: float)               ## повернуть героя (тянут мышью по левой части экрана)
@@ -30,6 +34,35 @@ signal turn(radians: float)               ## повернуть героя (тя
 		Color(0.7, 0.2, 0.2), Color(0.55, 0.45, 0.85), Color(0.95, 0.6, 0.75)],
 	"eyes": [Color(0.08, 0.06, 0.08), Color(0.2, 0.35, 0.6), Color(0.25, 0.45, 0.25), Color(0.45, 0.28, 0.15)]}
 
+# разделы сборки своего героя: [поля слева, цвета справа, насколько близко камера]
+const SECT := {
+	"Тело": [["mk_sex", "mk_height", "mk_build", "mk_head", "mk_ears", "mk_tail", "voice"], ["mk_skin"], 0.0],
+	"Лицо": [["mk_eye_shape", "mk_eye_size", "mk_iris", "mk_brow", "mk_face", "mk_smile", "mk_odd_eyes"], ["mk_eyes", "mk_eye2", "mk_skin"], 1.0],
+	"Волосы": [["mk_front", "mk_back", "mk_extra", "mk_tips_on"], ["mk_hair", "mk_tips"], 0.8],
+	"Одежда": [["mk_top", "mk_bottom", "mk_shoes", "mk_socks", "mk_neck", "mk_belts", "mk_bracers"], ["mk_cloth", "mk_cloth2", "mk_low", "mk_legs", "mk_leather", "mk_scarf"], 0.0]}
+const MK_TITLES := {"mk_sex": "Кто", "mk_height": "Рост", "mk_build": "Телосложение", "mk_head": "Голова", "mk_ears": "Ушки", "mk_tail": "Хвост", "mk_eye_shape": "Форма глаз", "mk_eye_size": "Размер глаз",
+	"mk_iris": "Радужка", "mk_brow": "Брови", "mk_face": "Овал лица", "mk_smile": "Улыбка", "mk_odd_eyes": "Разные глаза", "mk_front": "Чёлка", "mk_back": "Сзади", "mk_extra": "Хвосты", "mk_tips_on": "Цветные кончики",
+	"mk_top": "Верх", "mk_bottom": "Низ", "mk_shoes": "Обувь", "mk_socks": "Чулки", "mk_neck": "На шее", "mk_belts": "Ремни и сумки", "mk_bracers": "Наручи", "mk_skin": "Кожа", "mk_eyes": "Глаза", "mk_eye2": "Второй глаз",
+	"mk_hair": "Волосы", "mk_tips": "Кончики", "mk_cloth": "Одежда", "mk_cloth2": "Рубашка", "mk_low": "Низ", "mk_legs": "Чулки", "mk_leather": "Сапоги и ремни", "mk_scarf": "Шарф"}
+# названия вещей: у девушки и у парня
+const MK_NAMES := {"mk_top": [["Нет", "Корсет", "Жилет", "Платье"], ["Нет", "Рубаха с жилетом", "Куртка", "Мантия"]],
+	"mk_bottom": [["Нет", "Шорты", "Юбка"], ["Нет", "Штаны", "Бриджи"]], "mk_shoes": [["Нет", "Сапоги", "Туфли", "Башмаки"], ["Нет", "Сапоги", "Ботинки"]]}
+const MK_COLORS := {
+	"mk_skin": ["ffe9df", "ffdbc7", "f6c9a8", "e3aa82", "bd7f58", "8a5638"],
+	"mk_hair": ["2a2630", "5a3a2a", "9a5f34", "cc8542", "f0cf8a", "f2eef6", "c23a34", "e8839f", "8f78cf", "4a68b0", "4aa39a"],
+	"mk_tips": ["f29eb8", "8fd0ff", "b79cff", "ffd27a", "ff7a5a", "ffffff", "4a3a6a"],
+	"mk_eyes": ["3380d9", "35a8a0", "4aa34a", "e0a020", "a0522d", "c8324a", "9a5fd6", "6a7080"],
+	"mk_cloth": ["9e2433", "b8562a", "c9962f", "3d6a44", "2f7f86", "2f4a8c", "6a3d86", "3a3644", "d98aa4"],
+	"mk_cloth2": ["f5ebd6", "ffffff", "d9cfe6", "c9dcea", "e6cfa8", "4a4450"],
+	"mk_low": ["5c4030", "3a3644", "2f3f66", "4a5a38", "7a2f3a", "8a7a66", "e6dccb"],
+	"mk_legs": ["3d2b38", "f4f0f6", "2a2a3a", "7a2f3a", "3f5a7a", "6b5546"],
+	"mk_leather": ["854f29", "5a3422", "3a2a2a", "a8743c", "7a2a26", "4a4f5a", "e6dccb"],
+	"mk_scarf": ["29618c", "b8452f", "4a7a48", "c9962f", "7a4a96", "f0e6d6", "3a3644"]}
+var _sect := "Тело"
+var full := 0.0                           # 1 — герой крупно и целиком (читает игра)
+var near := 0.0                           # куда смотрит камера: 0 — весь герой, 1 — лицо (читает игра)
+var _top: Control                         # строка «Герой» и кнопки разделов
+
 var _base: Resource                       # config/hero_look.tres — от него считаются изменения
 var _look := {}
 var _ctl := {}                            # поле → контрол
@@ -39,8 +72,11 @@ func _ready() -> void:
 	%Go.pressed.connect(func() -> void: done.emit(_look.duplicate(), String(%Name.text).strip_edges()))
 	%Random.pressed.connect(_random)
 	%Reset.pressed.connect(func() -> void:
+		var doll: String = _look.get("doll", "")
 		_look.clear()
-		_sync_controls()
+		if doll != "":
+			_look["doll"] = doll
+		_build()
 		changed.emit(_look.duplicate()))
 	%Turn.gui_input.connect(_turn_input)
 
@@ -48,6 +84,10 @@ func _ready() -> void:
 func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String) -> void:
 	_base = base
 	_look = look.duplicate()
+	if _look.is_empty() and HeroMaker.ready():      # новый герой: сразу собираем своего
+		_look["doll"] = HeroMaker.NAME
+		(func() -> void: changed.emit(_look.duplicate())).call_deferred()
+	_sect = "Тело"
 	%Name.text = hero_name
 	%Class.text = "Класс: " + cls_name if cls_name != "" else ""
 	%Class.visible = cls_name != ""
@@ -142,9 +182,17 @@ func _build() -> void:
 	for box: Node in [get_node_or_null("%Rows"), get_node_or_null("%Colors")]:
 		if box != null:
 			for c in box.get_children():
+				box.remove_child(c)      # сразу, иначе окно меряет высоту вместе со старыми строками
 				c.queue_free()
 	_ctl.clear()
-	for f: String in fields:
+	_head()
+	var doll := _doll()
+	if doll == HeroMaker.NAME:
+		_build_mine()
+		return
+	near = 0.0
+	full = 0.0
+	for f: String in fields if doll == "Кубики" else PackedStringArray(["voice"]):
 		var p := _prop(f)
 		if p.is_empty():
 			continue
@@ -201,6 +249,188 @@ func _build() -> void:
 	_sync_controls()
 	_fit.call_deferred()
 
+# ───── аниме-герой ─────
+
+func _doll() -> String:
+	var v := String(_val("doll")) if _val("doll") != null else ""
+	if v == "":
+		v = AnimeBody.conf().hero
+	return v if v != "" else "Кубики"
+
+# стрелки ‹ › вместо списка: каждое нажатие сразу видно на герое
+func _stepper(names: Array, now: int, put: Callable) -> Control:
+	var h := HBoxContainer.new()
+	var lab := Label.new()
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lab.clip_text = true
+	var at := [posmod(now, names.size())]
+	lab.text = names[at[0]]
+	for s: int in [-1, 1]:
+		var b := Button.new()
+		b.text = "‹" if s < 0 else "›"
+		b.custom_minimum_size = Vector2(38, 0)
+		b.pressed.connect(func() -> void:
+			at[0] = posmod(at[0] + s, names.size())
+			lab.text = names[at[0]]
+			put.call(at[0]))
+		h.add_child(b)
+	h.add_child(lab)
+	h.move_child(lab, 1)
+	return h
+
+func _line(title: String, c: Control, to: Node) -> void:
+	var row := HBoxContainer.new()
+	var lab := Label.new()
+	lab.text = title
+	lab.custom_minimum_size = Vector2(142, 0)
+	row.add_child(lab)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(c)
+	to.add_child(row)
+
+func _head() -> void:
+	if _top != null and is_instance_valid(_top):
+		_top.queue_free()
+	_top = VBoxContainer.new()
+	var scroll: Control = %Scroll
+	scroll.get_parent().add_child(_top)
+	scroll.get_parent().move_child(_top, scroll.get_index())
+	var all := Array(VrmHero.list())
+	if HeroMaker.ready():
+		all.push_front(HeroMaker.NAME)
+	all.append("Кубики")
+	_line("Герой", _stepper(all, all.find(_doll()), func(i: int) -> void:
+		_put("doll", all[i])
+		_build.call_deferred()), _top)
+	if _doll() != HeroMaker.NAME:
+		return
+	var tabs := HBoxContainer.new()
+	var g := ButtonGroup.new()
+	for s: String in SECT:
+		var b := Button.new()
+		b.text = s
+		b.toggle_mode = true
+		b.button_group = g
+		b.button_pressed = s == _sect
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			_sect = s
+			_build.call_deferred())
+		tabs.add_child(b)
+	_top.add_child(tabs)
+
+func _build_mine() -> void:
+	var boy := int(_val("mk_sex")) == 1
+	near = SECT[_sect][2]
+	full = 1.0 if _sect == "Одежда" else 0.0
+	for f: String in SECT[_sect][0]:
+		if f == "mk_bottom" and not boy and int(_val("mk_top")) == 3:      # платье само до колен
+			continue
+		var p := _prop(f)
+		var c: Control
+		if int(p["type"]) == TYPE_BOOL:
+			var cb := CheckBox.new()
+			cb.button_pressed = bool(_val(f))
+			cb.toggled.connect(func(on: bool) -> void:
+				_put(f, on)
+				if f in ["mk_tips_on", "mk_odd_eyes"]:
+					_build.call_deferred())
+			c = cb
+		elif int(p["type"]) == TYPE_INT:
+			c = _stepper(_names(f), int(_val(f)), func(i: int) -> void:
+				_put(f, i)
+				if f in ["mk_sex", "mk_top", "mk_socks", "mk_neck"]:
+					_build.call_deferred())
+		else:
+			var hs := String(p["hint_string"]).split(",")
+			var sl := HSlider.new()
+			sl.min_value = float(hs[0])
+			sl.max_value = float(hs[1])
+			sl.step = float(hs[2])
+			sl.value = float(_val(f))
+			sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sl.value_changed.connect(func(v: float) -> void: _put(f, v))
+			c = sl
+		_line(MK_TITLES.get(f, titles.get(f, f)), c, %Rows)
+	for f: String in SECT[_sect][1]:
+		if f == "mk_eye2" and not _val("mk_odd_eyes") or f == "mk_tips" and not _val("mk_tips_on") or f == "mk_legs" and int(_val("mk_socks")) == 0 or f == "mk_scarf" and int(_val("mk_neck")) != 1:
+			continue
+		%Colors.add_child(_paints(f))
+	_fit.call_deferred()
+
+func _names(f: String) -> Array:
+	if MK_NAMES.has(f):
+		return MK_NAMES[f][clampi(int(_val("mk_sex")), 0, 1)]
+	var o := []
+	for it: String in String(_prop(f)["hint_string"]).split(","):
+		o.append(it.get_slice(":", 0))
+	return o
+
+# цвет: готовые краски в ряд и своя
+func _paints(f: String) -> Control:
+	var v := VBoxContainer.new()
+	var lab := Label.new()
+	lab.text = MK_TITLES.get(f, f)
+	v.add_child(lab)
+	var fl := HFlowContainer.new()
+	var cp := ColorPickerButton.new()
+	for h: String in MK_COLORS["mk_eyes" if f == "mk_eye2" else f]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(28, 28)
+		for st: String in ["normal", "hover", "pressed", "focus"]:
+			var s := StyleBoxFlat.new()
+			s.bg_color = Color(h)
+			s.set_corner_radius_all(14)
+			s.set_border_width_all(2)
+			s.border_color = Color(1, 1, 1, 0.35 if st == "normal" else 0.9)
+			b.add_theme_stylebox_override(st, s)
+		b.pressed.connect(func() -> void:
+			cp.color = Color(h)
+			_put(f, Color(h)))
+		fl.add_child(b)
+	cp.edit_alpha = false
+	cp.custom_minimum_size = Vector2(56, 28)
+	cp.color = _val(f)
+	cp.color_changed.connect(func(c: Color) -> void: _put(f, c))
+	fl.add_child(cp)
+	v.add_child(fl)
+	return v
+
+func _random_mine() -> void:
+	var was := _look.duplicate()
+	_look = {"doll": HeroMaker.NAME}
+	for f: String in ["voice", "figure"]:
+		if was.has(f):
+			_look[f] = was[f]
+	_look["mk_sex"] = randi() % 2
+	for s: String in SECT:
+		for f: String in SECT[s][0]:
+			if f == "voice" or f == "mk_sex":
+				continue
+			var p := _prop(f)
+			var v: Variant
+			if int(p["type"]) == TYPE_BOOL:
+				v = randf() < (0.7 if f in ["mk_belts", "mk_bracers"] else 0.2)
+			elif int(p["type"]) == TYPE_INT:
+				var n := _names(f).size()
+				v = randi() % n
+				if f in ["mk_top", "mk_bottom", "mk_shoes"]:      # одетым
+					v = randi_range(1, n - 1)
+				elif f in ["mk_ears", "mk_tail", "mk_extra"] and randf() < 0.6:
+					v = 0
+			else:
+				var hs := String(p["hint_string"]).split(",")      # ближе к середине: крайности — руками
+				v = snappedf(clampf(randfn(float(_base.get(f)), (float(hs[1]) - float(hs[0])) * 0.16), float(hs[0]), float(hs[1])), float(hs[2]))
+			_look[f] = v
+		for f: String in SECT[s][1]:
+			var pal: Array = MK_COLORS["mk_eyes" if f == "mk_eye2" else f]
+			_look[f] = Color(String(pal[randi() % pal.size()]))
+	if _look["mk_ears"] > 0 and _look["mk_ears"] < 3 and _look["mk_tail"] == 0:      # к ушкам — свой хвост
+		_look["mk_tail"] = _look["mk_ears"]
+	_build()
+	changed.emit(_look.duplicate())
+
 # окна по высоте содержимого; левое не выше экрана (max_height_part) — дальше прокрутка
 @export_range(0.3, 1.0, 0.05) var max_height_part := 0.8
 func _fit() -> void:
@@ -213,6 +443,9 @@ func _fit() -> void:
 		if c != null:
 			c.size.y = 0.0
 			c.reset_size()
+	var cl := get_node_or_null("%Colors") as Control
+	if cl != null and get_node_or_null("%Box2") != null:
+		(get_node("%Box2") as Control).visible = cl.get_child_count() > 0
 
 # контролы показывают текущие значения (без сигналов — иначе каждое значение записалось бы в изменения)
 func _sync_controls() -> void:
@@ -237,6 +470,9 @@ func _sync_controls() -> void:
 			(c as HSlider).set_value_no_signal(float(v))
 
 func _random() -> void:
+	if _doll() == HeroMaker.NAME:
+		_random_mine()
+		return
 	# герой картинками (game_config hero_sprites): своя часть сменила бы весь вид на кубики — случайно её не надеваем
 	var cfg := load("res://config/game_config.tres") as GameConfig if ResourceLoader.exists("res://config/game_config.tres") else null
 	var flat := cfg != null and cfg.hero_spr()

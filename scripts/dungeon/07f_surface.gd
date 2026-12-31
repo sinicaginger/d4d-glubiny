@@ -7031,6 +7031,16 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 	return [tg.mesh(cl[0], cl[1], cl[2], _tree_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
 		tg.far().far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far and _wdef().far_rough else null]
 
+# как часто в клетке биома стоит дерево, какое и как повёрнуто (сказочные — 07h2_fairy.gd)
+func _tree_chance(b: SurfaceBiomeDef) -> float:
+	return maxf(0.0, b.tree_chance) if not b.trees.is_empty() else -1.0
+
+func _tree_pick(b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> TreeDef:
+	return b.trees[rng.randi() % b.trees.size()] as TreeDef
+
+func _tree_turn(_td: TreeDef, rng: RandomNumberGenerator) -> Basis:
+	return Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
+
 var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
 
 func _surf_trees() -> void:
@@ -7065,7 +7075,7 @@ func _surf_trees() -> void:
 	var bmap := surf_bmap
 	var chance := PackedFloat64Array()   # по номеру биома; −1 — деревьев нет, и кубик не бросаем
 	for b: SurfaceBiomeDef in sbs:
-		chance.append(maxf(0.0, b.tree_chance) if not b.trees.is_empty() else -1.0)
+		chance.append(_tree_chance(b))
 	for y in range(2, MAP_H - 2):
 		Loading.tick()
 		for x in range(2, MAP_W - 2):
@@ -7073,9 +7083,8 @@ func _surf_trees() -> void:
 			if chance[b_i] < 0.0 or rng.randf() >= chance[b_i]:
 				continue
 			var b := sbs[b_i]
-			var tl := b.trees
 			var c := Vector2i(x, y)
-			var td: TreeDef = (tl as Array)[rng.randi() % (tl as Array).size()] as TreeDef
+			var td := _tree_pick(b, rng)
 			if td == null:
 				continue
 			if Vector2(c).distance_to(Vector2(village_cell)) < float(vr) or _fh(c) < wl + 0.5 or surf_props.has(c) or _prop_blocked(c) or _fable_bare(c):
@@ -7116,7 +7125,7 @@ func _surf_trees() -> void:
 				meshes[mkey] = _rl_item(mkey, func() -> Array: return _tree_pair(_tree_shape(td, skey) if tg.fill.is_empty() else tg, b, lod_m > 0.0), td.title)
 			var p := _cc(c) + (Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)) if sp < 2 else Vector3.ZERO)
 			p.y = minf(_surf_h(p), h0f) if sp >= 2 else _surf_h(p)
-			var rot := Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
+			var rot := _tree_turn(td, rng)
 			if castle_zone.has(c):
 				_tree_mark(tree_foot, fc, foot)
 				_prop_spread(c, sp, "tree", "under_tree")

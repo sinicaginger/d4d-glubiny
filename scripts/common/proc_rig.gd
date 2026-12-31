@@ -449,9 +449,11 @@ func _feet(delta: float) -> void:
 			# в прыжке ноги поджаты под корпусом
 			leg["planted"] = rest + Vector3.UP * air_tuck
 			leg["stepping"] = false
+			leg["tuck"] = true
 			continue
-		if p == Vector3.INF or p.distance_to(rest) > 2.5:
+		if p == Vector3.INF or p.distance_to(rest) > 2.5 or bool(leg.get("tuck", false)):   # приземлился: поджатая нога сразу на землю
 			leg["planted"] = tgt
+			leg["tuck"] = false
 			continue
 		if bool(leg["stepping"]):
 			leg["t"] = float(leg["t"]) + delta / dur
