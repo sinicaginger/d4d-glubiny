@@ -173,6 +173,7 @@ static func measure(sk: Skeleton3D, bones: Dictionary, turn: Basis) -> Dictionar
 			var p: Vector3 = j[k]
 			o["j"][k] = [p.x, p.y, p.z]
 	var pts := {"torso": [], "arm": [], "leg": [], "foot": [], "head": []}      # точки кожи (нет кожи — одежды)
+	var ends := {"skin": [], "cloth": []}      # точки ноги с цветом: [высота, материал, точка на картинке]
 	var spare := {"torso": [], "arm": [], "leg": [], "foot": [], "head": []}
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
 		var rows := []
@@ -180,6 +181,7 @@ static func measure(sk: Skeleton3D, bones: Dictionary, turn: Basis) -> Dictionar
 			var nm := mi.mesh.surface_get_material(s).resource_name.to_upper()
 			var a := mi.mesh.surface_get_arrays(s)
 			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			var bi: PackedInt32Array = a[Mesh.ARRAY_BONES] if a[Mesh.ARRAY_BONES] != null else PackedInt32Array()
 			var bw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS] if a[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
 			var kind := "hair" if "HAIR" in nm else ("skin" if "SKIN" in nm else ("face" if "FACE" in nm or "EYE" in nm else ("top" if "TOPS" in nm or "ONEPIECE" in nm else "cloth" if "BOTTOMS" in nm or "SHOES" in nm else "extra")))
@@ -210,15 +212,63 @@ static func measure(sk: Skeleton3D, bones: Dictionary, turn: Basis) -> Dictionar
 					names[b] = pl.get(bn, "")
 				w[i] = names[b]
 				var at: String = w[i]
+				if ends.has(kind) and at == "leg" and p.x > 0.0:
+					ends[kind].append([p.y, mi.mesh.surface_get_material(s), uv[i], p])
 				if pts.has(at) and p.x > -0.001 and (kind in ["skin", "cloth", "top"]):
 					(pts if kind == "skin" else spare)[at].append(p)
 			rows.append({"kind": kind, "place": w, "g": g})
 		o["mesh"][String(mi.name)] = rows
+	# где кончается кожа ноги (9 — до голени не доходит, там одни штаны) и цвет над этим краем: [высота, материал, точка на картинке]
+	var knee: float = o["j"]["leftLowerLeg"][1]
+	var bare := []
+	for c: String in ["skin", "cloth"]:
+		var low := 9.0
+		for e: Array in ends[c]:
+			low = minf(low, e[0])
+		if low > knee:      # этой одежды на голени нет
+			continue
+		for e: Array in ends[c]:
+			if absf(e[0] - low - 0.08) < 0.03 and (bare.is_empty() or e[3].z > bare[3].z):      # спереди: сзади нарисована тень
+				bare = e.duplicate()
+		if bare.is_empty():
+			continue
+		bare[0] = low if c != "cloth" else 9.0
+		var mid := Vector3.ZERO      # середина и толщина ноги у края: продолжение начинается точно отсюда
+		var near: Array = ends[c].filter(func(e: Array) -> bool: return e[0] < low + 0.04).map(func(e: Array) -> Vector3: return e[3])
+		for p: Vector3 in near:
+			mid += p / near.size()
+		var wide := 0.0
+		for p: Vector3 in near:
+			wide += Vector2(p.x - mid.x, p.z - mid.z).length() / near.size()
+		bare[3] = mid
+		bare.append(wide)
+		break
 	for k: String in pts:
 		if pts[k].size() < 60:
 			pts[k] = spare[k]
 	o["m"] = _size(o["j"], pts)
+	_shins(o, bare[0] if not bare.is_empty() else 9.0)
+	o["bare"] = bare
 	return o
+
+# Обувь меряем по костям: у многих героев под своими сапогами нет ни стопы, ни голени, а сапог и штаны — не нога.
+# b["leg"] — во сколько раз голень длиннее, чем у мерки; где кожи нет, голень такая же по форме
+static func _shins(b: Dictionary, low: float) -> void:
+	var j: Dictionary = b["j"]
+	var rj: Dictionary = REF.get("j", j)
+	var k := _rate((_v(rj["leftLowerLeg"]) - _v(rj["leftFoot"])).length(), (_v(j["leftLowerLeg"]) - _v(j["leftFoot"])).length())
+	b["leg"] = k
+	if not REF.has("m"):
+		return
+	var a := _v(j["leftLowerLeg"])
+	var ax := _v(j["leftFoot"]) - a
+	var r: Array = b["m"]["shin"]
+	var same := k
+	for i in TT.size():
+		if a.y + ax.y * (TT[i] + 0.05) > low:
+			same = r[i] / REF["m"]["shin"][i]
+		else:
+			r[i] = REF["m"]["shin"][i] * same
 
 static func _v(a: Array) -> Vector3:
 	return Vector3(a[0], a[1], a[2])
@@ -307,7 +357,9 @@ static func _fit(p: Vector3, zone: String, b: Dictionary, half := 0.0) -> Vector
 		"sleeve":
 			q = _limb(q, "leftUpperArm", "leftLowerArm", "arm", rj, rm, j, m).lerp(_limb(q, "leftLowerArm", "leftHand", "fore", rj, rm, j, m), smoothstep(-0.04, 0.04, q.x - rj["leftLowerArm"][0]))
 		"boot":
-			q = _fit(q, "foot", b, 1.0).lerp(_limb(q, "leftLowerLeg", "leftFoot", "shin", rj, rm, j, m), smoothstep(0.07, 0.15, q.y))
+			var f := _fit(q, "foot", b, 1.0)
+			f.y = q.y * b["leg"]
+			q = f.lerp(_limb(q, "leftLowerLeg", "leftFoot", "shin", rj, rm, j, m), smoothstep(0.05, 0.19, q.y))
 		"pad":
 			var r := (_rate(rj["leftUpperArm"][0], j["leftUpperArm"][0]) + _rate(rm["arm"][0], m["arm"][0])) * 0.5
 			q = _v(j["leftUpperArm"]) + (q - _v(rj["leftUpperArm"])) * r
@@ -318,19 +370,18 @@ static func _fit(p: Vector3, zone: String, b: Dictionary, half := 0.0) -> Vector
 		"hand":
 			var r := _rate((_v(rj["leftMiddleProximal"]) - _v(rj["leftHand"])).length(), (_v(j.get("leftMiddleProximal", rj["leftMiddleProximal"])) - _v(j["leftHand"])).length()) if j.has("leftMiddleProximal") else 1.0
 			q = _v(j["leftHand"]) + (q - _v(rj["leftHand"])) * r
-		"foot", "head":
+		"foot":
+			q = Vector3(j["leftFoot"][0] + (q.x - rj["leftFoot"][0]) * b["leg"], q.y * _rate(rj["leftFoot"][1], j["leftFoot"][1]), j["leftFoot"][2] + (q.z - rj["leftFoot"][2]) * b["leg"])
+		"head":
 			var a: Array = rm[zone]
 			var c: Array = m[zone]
 			for i in 3:
 				var k := _rate(a[i + 3] - a[i], c[i + 3] - c[i])
-				if zone == "foot" and i == 1:
-					q.y = q.y * _rate(rj["leftFoot"][1], j["leftFoot"][1])      # от земли
-				elif zone == "head" and i == 1:
+				if i == 1:
 					q.y = c[4] + (q.y - a[4]) * _rate(a[4] - rj["head"][1], c[4] - j["head"][1])
 				else:
 					q[i] = (c[i] + c[i + 3]) * 0.5 + (q[i] - (a[i] + a[i + 3]) * 0.5) * k
-			if zone == "head":
-				q.x = p.x * side * _rate(a[3], c[3])
+			q.x = p.x * side * _rate(a[3], c[3])
 	return Vector3(q.x * side, q.y, q.z)
 
 static func _limb(p: Vector3, a: String, b: String, k: String, rj: Dictionary, rm: Dictionary, j: Dictionary, m: Dictionary) -> Vector3:
@@ -364,6 +415,8 @@ static func dress(sk: Skeleton3D, bones: Dictionary, turn: Basis, list: Array, f
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
 		if cut.has(String(mi.name)):
 			mi.mesh = cut[String(mi.name)]
+	if names.any(func(n: String) -> bool: return (COVER[n] as Array).any(func(z: Array) -> bool: return z[0] == "foot")):
+		_leg(sk, bones, turn, b, file)
 	# вспомогательные кости
 	var help := []
 	for h: String in HELP:
@@ -398,6 +451,72 @@ static func dress(sk: Skeleton3D, bones: Dictionary, turn: Basis, list: Array, f
 			sk.add_child(gl)
 			gl.skeleton = NodePath("..")
 	return help
+
+# голень там, где у героя её нет: у готовых героев под своими сапогами пусто, а новая обувь ниже. Цвет — как у кожи (или чулка) на её краю
+static func _leg(sk: Skeleton3D, bones: Dictionary, turn: Basis, b: Dictionary, file: String) -> void:
+	var c: Array = b["bare"]
+	var j: Dictionary = b["j"]
+	if c.is_empty() or c[0] < j["leftFoot"][1] + 0.01:
+		return
+	var key := file + "|leg"
+	if not _cut.has(key):
+		var a := _v(j["leftLowerLeg"])
+		var ax := _v(j["leftFoot"]) - a
+		var u0 := clampf((c[0] + 0.03 - a.y) / ax.y, 0.12, 0.95)      # чуть заходит под край кожи; одни штаны — от колена
+		var ub: float = (c[3].y - a.y) / ax.y
+		var off := (c[3] as Vector3) - a - ax * ub if c[0] < 9.0 else Vector3(0, 0, -0.008)
+		var thick: float = c[4] / _pick(b["m"]["shin"], TT, ub) * 0.92 if c[0] < 9.0 else 0.86
+		var inv := turn.inverse()
+		var o := []
+		o.resize(Mesh.ARRAY_MAX)
+		var V := PackedVector3Array()
+		var N := PackedVector3Array()
+		var T := PackedFloat32Array()
+		var U := PackedVector2Array()
+		var B := PackedInt32Array()
+		var W := PackedFloat32Array()
+		var I := PackedInt32Array()
+		for s: String in ["left", "right"]:
+			var side := 1.0 if s == "left" else -1.0
+			var shin := maxi(sk.find_bone(bones.get(s + "LowerLeg", "")), 0)
+			var foot := maxi(sk.find_bone(bones.get(s + "Foot", "")), 0)
+			var base := V.size()
+			for y in 13:
+				var u := lerpf(u0, 1.12, y / 12.0)
+				var r := _pick(b["m"]["shin"], TT, u) * thick
+				var mid := a + ax * u + Vector3(off.x, 0, off.z) * (1.0 - 0.5 * smoothstep(ub, 1.0, u))
+				for i in 17:
+					var d := Vector3(cos(TAU * i / 16.0), 0, sin(TAU * i / 16.0))
+					var p := mid + d * r
+					V.append(inv * Vector3(p.x * side, p.y, p.z))
+					N.append(inv * Vector3(d.x * side, d.y, d.z))
+					var t := inv * Vector3(-d.z * side, 0, d.x)
+					T.append_array([t.x, t.y, t.z, 1.0])
+					U.append(c[2])
+					var k := smoothstep(0.92, 1.08, u)
+					B.append_array([shin, foot, 0, 0])
+					W.append_array([1.0 - k, k, 0.0, 0.0])
+					if y > 0 and i > 0:
+						var q := base + y * 17 + i
+						I.append_array([q - 18, q - 17, q, q - 18, q, q - 1] if side < 0.0 else [q - 18, q, q - 17, q - 18, q - 1, q])
+		o[Mesh.ARRAY_VERTEX] = V
+		o[Mesh.ARRAY_NORMAL] = N
+		o[Mesh.ARRAY_TANGENT] = T
+		o[Mesh.ARRAY_TEX_UV] = U
+		o[Mesh.ARRAY_BONES] = B
+		o[Mesh.ARRAY_WEIGHTS] = W
+		o[Mesh.ARRAY_INDEX] = I
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o)
+		m.surface_set_material(0, c[1])
+		_cut[key] = {"mesh": m}
+	var mi := MeshInstance3D.new()
+	mi.name = "GearLeg"
+	mi.mesh = _cut[key]["mesh"]
+	mi.set_meta("hero_vox", true)
+	mi.extra_cull_margin = 0.3
+	sk.add_child(mi)
+	mi.skeleton = NodePath("..")
 
 # сетка вещи по фигуре, с весами костей
 static func _sew(sk: Skeleton3D, bones: Dictionary, turn: Basis, nm: String, b: Dictionary) -> ArrayMesh:
@@ -524,6 +643,7 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 	var eb := _v(j["leftLowerArm"])
 	var ec := _v(j["leftHand"])
 	var inv := turn.inverse()
+	var no_shin: bool = not names.has("greaves") and not (b["bare"] as Array).is_empty() and b["bare"][0] >= 9.0      # под штанами ноги нет
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", false, false):
 		var rows: Array = b["mesh"].get(String(mi.name), [])
 		if rows.is_empty() or mi.mesh.get_blend_shape_count() > 0:
@@ -552,7 +672,7 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 						if y < (1.0 if own != "dress" else 0.95):
 							hid[i] = 1 if coat and (own != "dress" or y > 0.80) else 0
 							continue
-					elif own != "" and kind == "cloth" and place[i] == "leg" and absf(_climb(g[i].y, j, rj) - 0.44) < 0.06:
+					elif kind == "cloth" and place[i] == "leg" and (no_shin and _climb(g[i].y, j, rj) < 0.5 or own != "" and absf(_climb(g[i].y, j, rj) - 0.44) < 0.06):
 						continue      # узкие штаны уходят в голенище: между ними не должно быть голой ноги
 					if kind == "extra" and neck and (place[i] == "" or place[i] == "torso" and g[i].y > high):
 						hid[i] = 1
