@@ -262,8 +262,8 @@ def raster(ob, mats, size):
     bad = np.isnan(out[..., 0]); d, ix = distance_transform_edt(bad, return_indices=True); return out[ix[0], ix[1]], d < 14
 _G = [gaussian_filter(np.random.RandomState(k).rand(40, 40, 40), .9, mode='wrap') for k in range(6)]; _G = [(g - g.mean()) / g.std() for g in _G]
 class B:        # картинка тела или оболочки
-    def __init__(b, size=2048, alpha=False):
-        pos, b.on = raster(s.body, {s.skin}, size); b.x, b.y, b.z = pos[..., 0], pos[..., 1], pos[..., 2]; b.size = size; b.c = np.zeros((size, size, 3)) + .5; b.a = np.zeros((size, size)) if alpha else np.ones((size, size)); b.m = np.zeros((size, size, 3)); b.ax = np.abs(b.x)
+    def __init__(b, size=2048, alpha=False, mats=None):
+        pos, b.on = raster(s.body, mats or {s.skin}, size); b.x, b.y, b.z = pos[..., 0], pos[..., 1], pos[..., 2]; b.size = size; b.c = np.zeros((size, size, 3)) + .5; b.a = np.zeros((size, size)) if alpha else np.ones((size, size)); b.m = np.zeros((size, size, 3)); b.ax = np.abs(b.x)
         J = s.J; b.ang = np.arctan2(b.x, b.y - .012); ua, wr, el = J["R_UpperArm"].x, J["R_Hand"].x, J["R_LowerArm"].x; b.arm = (b.ax > ua + .035) & (b.z > J["R_UpperArm"].z - .09); b.t = (b.ax - ua) / (wr - ua); b.aa = np.arctan2(b.y - (J["R_UpperArm"].y + (J["R_Hand"].y - J["R_UpperArm"].y) * np.clip(b.t, 0, 1)), b.z - J["R_UpperArm"].z)
         b.legz = b.z; b.lc = np.where(b.x > 0, 1, -1); hk = np.clip((b.z - J["R_LowerLeg"].z) / (J["R_UpperLeg"].z - J["R_LowerLeg"].z), 0, 1); lx = J["R_LowerLeg"].x + (J["R_UpperLeg"].x - J["R_LowerLeg"].x) * hk; b.la = np.arctan2((b.ax - lx), b.y); b.hand = b.ax > wr + .004
     def n(b, sx, sy, sz, k=0): q = np.stack([b.x / sx, b.y / sy, b.z / sz]) + 7.3 * k; return map_coordinates(_G[k % 6], q * 1.0, order=1, mode='grid-wrap')
@@ -365,7 +365,7 @@ def finish(face_fn, hair_pics, ao=None, back=None):
             for z, kf in s.__dict__.get("soft", {}).items(): x, y, w_, h_ = place[z]; a[y - q0:y + h_ + q0, x - q0:x + w_ + q0] = 1 - (1 - a[y - q0:y + h_ + q0, x - q0:x + w_ + q0]) * kf
         s.pics[k][0] = P.shade(c, a, .72 if k != bname else .62, k == bname)
     for k, (c, m) in getattr(s, "extra", {}).items():
-        n = c.shape[0]; a = bake(s.body, k, n); s.pics[k] = [P.shade(c, a, .75), m]
+        n = c.shape[0]; a = bake(s.body, k, n); a = gaussian_filter(a, n / 230); s.pics[k] = [P.shade(c, a, .75), m]
     for m in s.face.data.materials:
         q = face_fn(m.name)
         if q is not None: s.pics[m.name] = [q, None]
@@ -398,3 +398,25 @@ def face_pic(tex, tone, hair, blush=rgb("ff9a86"), bk=.42, by=.655, bx=.142, src
     n = np.clip(o / md * tone, 0, 1); n = mix(n, o, white); n = mix(n, hair, hr)
     for q in (-1, 1): r = np.hypot((xx - .5 - q * bx) / .055, (yy - by) / .034); b = np.exp(-r ** 2 * 1.1) * bk; hs = (np.sin((xx * q * 1.2 + yy) * 520) > .55) * (r < .75) * bk * .5; n = mix(n, blush, np.clip(b + hs, 0, .6))
     return np.dstack([n, c[..., 3]])
+
+def soft_hair(vol=.05, seed=4):      # родные волосы основы: своя картинка на каждую прядь, чуть больше объёма
+    h = s.hair.data; uv = h.uv_layers[0].data; par = list(range(len(h.vertices)))
+    def top(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    for p in h.polygons:
+        for v in p.vertices[1:]: par[top(v)] = top(p.vertices[0])
+    R = np.random.RandomState(seed); box_ = {}
+    for p in h.polygons:
+        r = top(p.vertices[0]); b = box_.setdefault(r, [9, -9, R.randint(4), R.rand(), R.rand()])
+        for l in p.loop_indices: u = uv[l].uv.x; b[0] = min(b[0], u); b[1] = max(b[1], u)
+    for p in h.polygons:
+        a, b, c, q, e = box_[top(p.vertices[0])]
+        for l in p.loop_indices: u, v = uv[l].uv; uv[l].uv = ((c + .03 + .94 * (u - a) / max(b - a, 1e-6)) / 4, min(max(v, .003), .997))
+    for v in h.vertices:
+        q, e = box_[top(v.index)][3:]; d = v.co - s.hc; up = float(st(-.05, .06, d.z)); v.co = v.co + d * vol * (.4 + .6 * up) * (.7 + .6 * q)
+    return len(box_)
+def folds(tex, key, line=11):      # складки ткани с картинки основы: без линий, молний и надписей; −1 … 1
+    from scipy.ndimage import grey_opening, grey_closing
+    c = P.load(P.find(tex, key)); L = P.lum(c); L = grey_opening(grey_closing(L, line), line); a = (c[..., 3] > .5).astype(float); L = gaussian_filter(L, 2.5); base = gaussian_filter(L * a, 60) / (gaussian_filter(a, 60) + 1e-4); q = (L / (base + .02) - 1) * a
+    return np.clip(q / (np.quantile(np.abs(q[a > .5]), .93) + 1e-6), -1, 1), c[..., 3]
