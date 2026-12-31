@@ -73,6 +73,7 @@ func _update_hud_ui() -> void:
 	hud_ui.xp_on = _lv_on()
 	hud_ui.grow = _bar_grow()
 	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, _mana_shown(), max_mana, float(xp) / float(_xp_need()), guard_break > 0.0, "%d / %d" % [xp, _xp_need()])
+	hud_ui.friend_key = String(call("_wheel").key)
 	if hud_ui.has_method("set_tired"):
 		hud_ui.set_tired(1.0 - _st_cap() / maxf(1.0, MAX_STAMINA))
 	hud_ui.set_friends(call("_fr_bars"))

@@ -19,6 +19,10 @@ var _wheel_sel := -1
 var _wheel_mute := false       # колесо закрыли кнопкой мыши: пока её не отпустят, это не удар и не щит
 var _wheel_md := ""
 var _wheel_hot_t := 0.0
+const WHEEL_TAP := 230         # отпустили раньше и ничего не выбрали — это короткое нажатие, мс
+const WHEEL_LATE := 130        # колесо появляется чуть позже, чтобы короткое нажатие им не мигало, мс
+var _wheel_ms := 0
+var _wheel_shown := false
 
 func _wheel() -> WheelDef:
 	if _wheel_d == null:
@@ -61,21 +65,37 @@ func _wheel_open() -> void:
 	_wheel_aim = Vector2.ZERO
 	_wheel_sel = -1
 	wheel_on = true
+	_wheel_ms = Time.get_ticks_msec()
+	_wheel_shown = false
+	if not _wheel_taps():
+		_wheel_show()
+
+func _wheel_show() -> void:
+	_wheel_shown = true
 	if wheel_ui == null:
 		wheel_ui = ActionWheel.new()
 		hud_ui.get_parent().add_child(wheel_ui)
+	wheel_ui.arcs = _wheel_arcs()
 	wheel_ui.open(_wheel(), _wheel_items, CFG.ui_glass)
 	Audio.play("ui_open", null, -8.0)
 	_wheel_time()
 
 func _wheel_close(take: bool) -> void:
 	wheel_on = false
-	wheel_ui.hide()
+	var tap := take and _wheel_sel < 0 and _wheel_taps() and Time.get_ticks_msec() - _wheel_ms < WHEEL_TAP
+	if _wheel_shown:
+		wheel_ui.hide()
 	_wheel_time()
 	if take and _wheel_sel >= 0 and scr == "play" and player_hp > 0.0:
 		(_wheel_items[_wheel_sel]["act"] as Callable).call()
 	_wheel_items = []
 	_wheel_sel = -1
+	if tap and scr == "play" and player_hp > 0.0:
+		_ask_again()
+
+# короткое нажатие зовёт друга, которого просили в прошлый раз (12n4h_friend_ask.gd)
+func _wheel_taps() -> bool:
+	return _wheel().hold and _crd().ask_tap and _wheel().parts.has("friends") and not driving and not _ask_list().is_empty()
 
 func _wheel_look() -> void:
 	var was := _wheel_sel
@@ -87,6 +107,8 @@ func _wheel_look() -> void:
 			if off < best and off < float(_wheel_items[i]["half"]) + deg_to_rad(8.0):
 				best = off
 				_wheel_sel = i
+	if _wheel_sel != was and not _wheel_shown:
+		_wheel_show()
 	if _wheel_sel != was:
 		wheel_ui.choose(_wheel_sel)
 		if _wheel_sel >= 0:
@@ -98,6 +120,8 @@ func _wheel_tick(delta: float) -> void:
 		_wheel_mute = false
 	if not wheel_on:
 		return
+	if not _wheel_shown and Time.get_ticks_msec() - _wheel_ms >= WHEEL_LATE:
+		_wheel_show()
 	# окно игры потеряло клавиатуру, открылся разговор, героя убили — колесо закрывается само
 	if scr != "play" or player_hp <= 0.0 or (_wheel().hold and not Input.is_physical_key_pressed(_key_code(_wheel().key) as Key)):
 		_wheel_close(false)
@@ -109,7 +133,7 @@ func _wheel_time() -> void:
 		Engine.time_scale = _time_base()
 
 func _time_base() -> float:
-	return _wheel().slow if wheel_on else super()
+	return _wheel().slow if wheel_on and _wheel_shown else super()
 
 func _hero_k() -> float:
 	return 1.0 if wheel_on else super()
@@ -135,8 +159,11 @@ func _wheel_list() -> Array[Dictionary]:
 		out.append_array(_wheel_friends())
 	if parts.has("cargo"):
 		out.append_array(_wheel_cargo())
-	for part: String in ActionWheel.PARTS:
-		var p: Array = ActionWheel.PARTS[part]
+	if parts.has("friends"):
+		out.append_array(_wheel_asks())
+	var arcs := _wheel_arcs()
+	for part: String in arcs:
+		var p: Array = arcs[part]
 		var mine := out.filter(func(e: Dictionary) -> bool: return e["part"] == part)
 		var free := int(p[2]) == 0
 		var n: int = maxi(1, mine.size()) if free else int(p[2])
@@ -192,6 +219,24 @@ func _wheel_friends() -> Array[Dictionary]:
 		out.append(_wheel_do("friends", 0, "Бестиарий", "Кого встретила и кто идёт с тобой", _wheel_pic("do_album"), _open_album))
 	if _wd_pow("bell") != null and surface:
 		out.append(_wheel_do("friends", 2, _wd_pow("bell").title, "Гости расходятся" if bell_t > 0.0 else "Позвать всех, с кем дружишь", _wheel_pic(_wd_pow("bell").icon), _bell_ring, 0, bell_t > 0.0))
+	return out
+
+func _wheel_arcs() -> Dictionary:
+	return ActionWheel.arcs_for(0 if driving or not _wheel().parts.has("friends") else _ask_list().size(), not cargo.is_empty() and _dlv_on())
+
+# большие умения друзей
+func _wheel_asks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if driving:
+		return out
+	for f: Dictionary in _ask_list():
+		var id: String = f["id"]
+		var t := _ask_def(id)
+		var no := _ask_no(f)
+		var e := _wheel_do("asks", -1, t.title, _cr_name(id) + (": " + no if no != "" else ""), _fh_face(f), _ask_do.bind(id))
+		e["rest"] = _ask_ready(id)
+		e["dim"] = no != ""
+		out.append(e)
 	return out
 
 func _wheel_cargo() -> Array[Dictionary]:

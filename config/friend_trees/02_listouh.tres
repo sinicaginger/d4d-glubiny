@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Цепкие корни"
+text = "Враги внизу связаны корнями"
+cost = 1
+gives = Dictionary[String, float]({"root": 3.0})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Шипы"
+text = "Росток бьёт вдвое больнее"
+cost = 1
+gives = Dictionary[String, float]({"power": 1.0})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Чаща"
+text = "Корни шире и держат дольше"
+cost = 2
+gives = Dictionary[String, float]({"wide": 0.5, "root": 2.5})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Выше"
+text = "Росток выше на 40%"
+cost = 1
+gives = Dictionary[String, float]({"high": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Крепкий стебель"
+text = "Стоит вдвое дольше"
+cost = 1
+gives = Dictionary[String, float]({"stay": 1.0})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Живой сок"
+text = "Подъём лечит тебя и друзей"
+cost = 2
+gives = Dictionary[String, float]({"heal": 0.25, "mend": 0.25})
+
+[resource]
+script = ExtResource("1")
+id = "listouh"
+title = "Росток до неба"
+text = "Сажает росток, он вырастает прямо под тобой и поднимает на широком листе."
+cry = "расти!"
+ask = 8
+every = 24.0
+power = 0.8
+wide = 4.5
+far = 8.0
+time = 20.0
+speed = 0.0
+stun = 0.4
+left_name = "Корни"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Лист"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])
