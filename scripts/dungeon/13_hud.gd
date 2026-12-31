@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9b_logs.gd"
+extends "res://scripts/dungeon/12z9c_dropped.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -610,7 +610,7 @@ func _map_lists(afar: bool, plain: bool) -> void:
 			_big_it.append(it)
 	_big_mk.clear()
 	for mk: Dictionary in surf_marks:
-		if afar and mk.has("find") or plain and CFG.map_places != 1 and not String(mk["kind"]) in CFG.map_main:
+		if afar and mk.has("find") or plain and CFG.map_places != 1 and not String(mk["kind"]) in CFG.map_main and String(mk["kind"]) != "my_things":
 			continue
 		_big_mk.append(mk)
 
@@ -823,7 +823,7 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
-		if ik == "door" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "bird" or ik == "way" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
+		if ik == "door" or ik == "my_things" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "bird" or ik == "way" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
 			continue
@@ -899,8 +899,8 @@ func _draw_map(s: Vector2) -> void:
 				done = true
 			var nm := _map_mark_name(mk) if big_map else ""
 			if plain:
-				if String(mk["kind"]) in CFG.map_main:
-					tops.append([p3, mkk, r3, done, nm if mkk in ["village", "wtower"] else ""])
+				if String(mk["kind"]) in CFG.map_main or mkk == "my_things":
+					tops.append([p3, mkk, r3, done, nm if mkk in ["village", "wtower", "my_things"] else ""])
 				elif CFG.map_places == 1:
 					_map_dot(p3, mkk, done)
 				else:
@@ -976,7 +976,7 @@ func _map_look() -> Dictionary:
 const MAP_ICONS := {
 	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
-	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "home": ["Твой дом", Color(1.0, 0.72, 0.42)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
+	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "my_things": ["Твои вещи", Color(1.0, 0.45, 0.4)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "home": ["Твой дом", Color(1.0, 0.72, 0.42)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)], "glade": ["Поляна монстров", Color(1.0, 0.5, 0.35)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
@@ -985,7 +985,7 @@ const MAP_ICONS := {
 	"shelter": ["Приют", Color(1.0, 0.62, 0.3)], "crop": ["Урожай", Color(0.6, 0.95, 0.45)], "gbed": ["Грядка", Color(0.6, 0.95, 0.45)],
 	"altar": ["Алтарь", Color(1.0, 0.45, 1.0)], "stairs": ["Спуск, выход", Color(0.3, 1.0, 0.5)],
 	"cave": ["Пещера", Color(0.85, 0.6, 1.0)], "tower": ["Вышка (открывает карту)", Color(1, 1, 1)],
-	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "night_root": ["Корень кошмара", Color(0.8, 0.66, 1.0)], "bloom_land": ["Расцветшая земля", Color(1.0, 0.62, 0.76)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
+	"castle": ["Замок", Color(0.78, 0.82, 0.92)], "keep": ["Башня", Color(0.78, 0.82, 0.92)], "great_tree": ["Великое дерево", Color(0.5, 0.9, 0.4)], "night_root": ["Корень кошмара", Color(0.8, 0.66, 1.0)], "dead_tower": ["Заброшенная вышка", Color(1.0, 0.55, 0.38)], "bloom_land": ["Расцветшая земля", Color(1.0, 0.62, 0.76)], "coal_mine": ["Угольная шахта", Color(1.0, 0.6, 0.3)], "vein": ["Жила руды", Color(0.95, 0.6, 0.35)], "grot": ["Заваленная пещерка", Color(0.8, 0.75, 0.7)],
 	"shrine": ["Святилище", Color(0.4, 0.95, 1.0)], "village": ["Деревня", Color(1.0, 0.85, 0.4)], "angel": ["Статуя ангела", Color(0.93, 0.94, 1.0)], "mill": ["Мельница", Color(1.0, 0.86, 0.5)], "ridge": ["Сигнальный костёр", Color(1.0, 0.55, 0.3)],
 	"boss": ["Полевой босс", Color(1.0, 0.25, 0.2)], "wonder": ["Чудо, о котором говорят", Color(1.0, 0.9, 0.55)], "wtower": ["Башня колдуна", Color(0.7, 0.4, 1.0)],
 	"ruin": ["Руины", Color(0.9, 0.6, 0.35)], "item": ["Вещь", Color(0.9, 0.9, 0.9)],
@@ -1026,6 +1026,22 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 				for i in 5:
 					overlay.draw_circle(p + Vector2.from_angle(TAU * i / 5.0 - PI / 2.0) * r * 0.72, r * 0.52 + maxf(1.5, r * 0.25) * w, ol if w > 0.0 else col, true, -1.0, true)
 			overlay.draw_circle(p, r * 0.42, Color(1.0, 0.86, 0.4), true, -1.0, true)
+			return
+		"my_things":   # завязанный мешок
+			for w: float in [1.0, 0.0]:
+				var g := maxf(1.5, r * 0.28) * w
+				overlay.draw_circle(p + Vector2(0, r * 0.3), r * 0.85 + g, ol if w > 0.0 else col, true, -1.0, true)
+				overlay.draw_line(p + Vector2(0, -r * 0.3), p + Vector2(0, -r * 0.95), ol if w > 0.0 else col, r * 0.7 + g * 2.0)
+			overlay.draw_line(p + Vector2(-r * 0.5, -r * 0.5), p + Vector2(r * 0.5, -r * 0.5), ol, maxf(1.0, r * 0.25))
+			return
+		"dead_tower":   # опора с двумя траверсами
+			for w: float in [1.0, 0.0]:
+				var g := (maxf(1.5, r * 0.28) * w) * 2.0 + r * 0.26
+				var cc := ol if w > 0.0 else col
+				for s: float in [-1.0, 1.0]:
+					overlay.draw_line(p + Vector2(s * r * 0.8, r * 1.2), p + Vector2(0, -r * 1.35), cc, g, true)
+				overlay.draw_line(p + Vector2(-r * 0.95, -r * 0.6), p + Vector2(r * 0.95, -r * 0.6), cc, g, true)
+				overlay.draw_line(p + Vector2(-r * 0.7, 0), p + Vector2(r * 0.7, 0), cc, g, true)
 			return
 		"night_root":   # сердце в когтях-корнях
 			for w: float in [1.0, 0.0]:
@@ -1243,6 +1259,8 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 
 func _map_mark_name(mk: Dictionary) -> String:
 	match String(mk["kind"]):
+		"my_things":
+			return "Твои вещи"
 		"village":
 			var vi := int(mk["village"])
 			return String((surf_villages[vi] as Dictionary).get("name", "")) if vi < surf_villages.size() else ""
@@ -1261,7 +1279,7 @@ func _map_mark_name(mk: Dictionary) -> String:
 			return Angel.def().title
 		"great_tree":
 			return (call("_gt_def") as GreatTreeDef).title
-		"night_root":
+		"night_root", "dead_tower":
 			return (call("_nrd") as NightRootDef).map_title
 		"bloom_land":
 			return (call("_nrd") as NightRootDef).map_bloom_title

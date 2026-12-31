@@ -45,7 +45,7 @@ const PAGES := [
 	["Рыбалка на хлам: заброс, поклёвка, вид", "res://config/fishing.tres"],
 	["Свой дом: сколько, цвета, свет", "res://config/home.tres"], ["Свой дом: что строят и из чего", "res://config/home_parts/"],
 	["Сад и ягоды: сколько растёт, чем кормить друзей", "res://config/garden.tres"], ["Сад: что растёт на грядках", "res://config/crops/"],
-	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Страшная ночь: как часто, где спокойно", LabDread.D], ["Страшная ночь: виды", LabDread.LOOKS], ["Корень кошмара", LabDread.R], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
+	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Страшная ночь: как часто, где спокойно", LabDread.D], ["Страшная ночь: виды", LabDread.LOOKS], ["Корень кошмара", LabDread.R], ["Заброшенная вышка", LabDread.T], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Фигуры людей: пропорции и лицо", FIGURES], ["Гладкий аниме-вид: рот, линия, свет", ANIME], ["Надетые вещи на герое: что видно", "res://config/worn.tres"], ["Надетые вещи на герое: как сидит каждая", "res://config/worn/"], ["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Эффекты ударов: свет за клинком, вспышки, искры, лучи стрел", HITFX], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"], ["Колесо действий: клавиша, что в нём, вид", WHEEL],
 	["Рост героя: семя грёз, что даёт надетое, прибавки друзей", "res://config/hero_grow.tres"],
@@ -156,7 +156,7 @@ const ALL := "Всё"
 const BUILD_PROPS := {
 	"res://config/worn.tres": [], "res://config/worn/": [],
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
-	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/coal_mine.tres": [], "res://config/mining.tres": [], "res://config/night_root.tres": [], "res://config/veins/": [], "res://config/realms.tres": [], "res://config/lairs/": [],
+	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/coal_mine.tres": [], "res://config/mining.tres": [], "res://config/night_root.tres": [], "res://config/dead_tower.tres": [], "res://config/veins/": [], "res://config/realms.tres": [], "res://config/lairs/": [],
 	"res://config/enemies/": ["enabled"],
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
@@ -926,7 +926,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, HITFX, ANIME] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, HITFX, ANIME] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 
@@ -1160,7 +1160,7 @@ func _story_note(path: String) -> String:
 # чего ждут числа страницы: [папка, файл или «Мир: раздел», файл галочки, поле]. Галочка снята — страница об этом говорит
 const NEEDS := [
 	["res://config/moves/", "res://config/fight.tres", "on"], ["res://config/weapon_styles/", "res://config/fight.tres", "on"], ["res://config/moves/", "res://config/fight.tres", "moves_on"], ["res://config/weapon_styles/", "res://config/fight.tres", "styles_on"], ["res://config/fight.tres|charge_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|light_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|moves_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|styles_on", "res://config/fight.tres", "on"], ["res://config/fight.tres|streak_on", "res://config/fight.tres", "on"],
-	["res://config/lairs/", "res://config/realms.tres", "lairs"], ["res://config/night_root.tres", LabDread.D, "enabled"],
+	["res://config/lairs/", "res://config/realms.tres", "lairs"], ["res://config/night_root.tres", LabDread.D, "enabled"], ["res://config/dead_tower.tres", LabDread.R, "enabled"],
 	["res://config/glades/", "res://config/glades.tres", "enabled"], ["res://config/castles/", "res://config/castles.tres", "enabled"], ["res://config/keep.tres", "res://config/castles.tres", "enabled"],
 	["res://config/wonders/", "res://config/wonders.tres", "enabled"], ["res://config/creatures/", "res://config/creatures.tres", "enabled"], ["res://config/finds/", W, "on_finds"],
 	["res://config/captured/", W, "on_captured"], ["res://config/tower_path.tres", W, "on_captured"], ["res://config/oil_lakes/", W, "on_oil_lakes"], ["res://config/shelters/", "res://config/delivery.tres", "shelters"],
