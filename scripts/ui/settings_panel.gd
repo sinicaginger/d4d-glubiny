@@ -17,6 +17,7 @@ const LISTS := {
 }
 const HINTS := {
 	"Sens": "Как быстро поворачивается камера от движения мыши.",
+	"Lang": "Язык всех надписей и разговоров. Меняется сразу. / Language of all texts, changes at once.",
 	"Fullscreen": "Игра на весь экран или в окне.",
 	"Hints": "Справа под картой видно, что делать дальше, а над нужным стоит значок.",
 	"Videos": "Здесь лежат записи экрана. Начать и остановить запись — F2 (клавиша key_rec в game_config).",
@@ -45,6 +46,11 @@ func _ready() -> void:
 	%Fullscreen.toggled.connect(func(on: bool) -> void:
 		Game.sv["full"] = on
 		Game.apply_settings())
+	%Lang.item_selected.connect(func(i: int) -> void:
+		Game.sv["lang"] = "en" if i == 1 else "ru"
+		Game.apply_settings()
+		Game.save_game()
+		_sync())
 	%Hints.toggled.connect(func(on: bool) -> void: Game.sv["hints"] = on)
 	%Videos.pressed.connect(Rec.open_folder)
 	%Credits.visible = Game.cfg.menu_credits
@@ -129,6 +135,7 @@ func _shown() -> void:
 	_focus.call_deferred(%Back)
 
 func _sync() -> void:
+	%Lang.select(1 if String(Game.sv.get("lang", "ru")) == "en" else 0)
 	%Sens.set_value_no_signal(float(Game.sv.get("sens", 1.0)))
 	%SensValue.text = "%.2f" % float(Game.sv.get("sens", 1.0))
 	%Fullscreen.set_pressed_no_signal(bool(Game.sv.get("full", false)))

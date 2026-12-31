@@ -31,6 +31,7 @@ var name_edit: LineEdit
 var path_edit: LineEdit
 
 func _ready() -> void:
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # окно автора: всегда по-русски
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	name_edit = LineEdit.new()

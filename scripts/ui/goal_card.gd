@@ -220,6 +220,7 @@ func _draw() -> void:
 	draw_texture_rect(_mark_pic, Rect2(_mark_at - Vector2(11.5, 11.5), Vector2(23, 23)), false, Color(1, 1, 1, a))
 	if _mark_text != "":
 		var f := get_theme_default_font()
+		var word := tr(_mark_text)
 		var at := _mark_at + Vector2(-40.0, -r - 5.0)
-		draw_string_outline(f, at, _mark_text, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 14, 5, Color(0, 0, 0, 0.6 * a))
-		draw_string(f, at, _mark_text, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 14, Color(INK, a))
+		draw_string_outline(f, at, word, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 14, 5, Color(0, 0, 0, 0.6 * a))
+		draw_string(f, at, word, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 14, Color(INK, a))
