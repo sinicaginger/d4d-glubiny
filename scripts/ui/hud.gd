@@ -279,7 +279,7 @@ func _friend_row() -> Control:
 	a.name = "Name"
 	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	a.position = Vector2(friend_face + 10.0, 2)
-	a.size = Vector2(friend_bar.x - friend_face - 10.0 - 66.0, bar_y - 3.0)
+	a.size = Vector2(friend_bar.x - friend_face - 10.0 - 48.0, bar_y - 3.0)
 	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	a.clip_text = true
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
