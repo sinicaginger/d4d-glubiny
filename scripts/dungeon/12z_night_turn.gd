@@ -687,7 +687,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path != NT_FILE:
 		return
 	NightLook.look(_ntd())
-	if _nt_n > 0 and not nm in ["share", "extra", "extra_every", "hunters", "fire_holds", "beast_glow", "beast_color", "puff", "tent_craft"] and (nm == "name_text" or not nm.ends_with("_text")):
+	if _nt_n > 0 and not nm.begins_with("tear") and not nm in ["share", "extra", "extra_every", "hunters", "fire_holds", "beast_glow", "beast_color", "puff", "tent_craft"] and (nm == "name_text" or not nm.ends_with("_text")):
 		_nt_dirty = 0.25
 
 func _lab_look_tick(delta: float) -> void:
