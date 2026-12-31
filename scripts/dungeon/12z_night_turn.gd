@@ -105,7 +105,7 @@ func _nt_swap(k: float, most: int) -> void:
 			_nt_lose(e)
 	if k > 0.0 and made < most and d.creatures and _crd().enabled:
 		for c: Dictionary in cr_wild:
-			if is_instance_valid(c["node"]) and _nt_at(c) >= _nt_turn_at(c) and not c.has("nt_free") and not is_same(cr_meet.get("c"), c) \
+			if is_instance_valid(c["node"]) and not (c["def"] as CreatureDef).no_night and _nt_at(c) >= _nt_turn_at(c) and not c.has("nt_free") and not is_same(cr_meet.get("c"), c) \
 					and (c["node"] as Node3D).position.distance_squared_to(pp) < 6400.0:
 				if _nt_take(c, k):   # список сменился: остальные — в следующий раз
 					_nt_n += 1
@@ -519,11 +519,21 @@ func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 		mv = _nt_step(e, pos, mv)
 	return super(e, pos, mv)
 
+# друг со светом рядом: твари в нём вязнут (night_slow у вида)
+func _nt_light(pos: Vector3) -> float:
+	var k := 1.0
+	for f: Dictionary in _fr:
+		var d: CreatureDef = f["def"]
+		if d.night_slow > 0.0 and not _fr_out(f) and (f["node"] as Node3D).global_position.distance_to(pos) < d.night_far:
+			k = minf(k, 1.0 - d.night_slow)
+	return k
+
 # в деревни и приюты не заходят
 func _nt_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	var len := Vector2(mv.x, mv.z).length()
 	if len < 0.00001:
 		return mv
+	mv *= _nt_light(pos)
 	if _ntd().fire_holds:
 		for f: Array in _fires:
 			mv = _keep_out(e, pos, mv, len, f[0], float(f[1]))
