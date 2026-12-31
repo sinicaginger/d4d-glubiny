@@ -52,6 +52,7 @@ static func material(id: String, body: Color, fade := false, tex := "_c") -> Sha
 	var b := body.srgb_to_linear()
 	m.set_shader_parameter("dye", Vector3(b.r / a.r, b.g / a.g, b.b / a.b).clamp(Vector3.ZERO, Vector3.ONE * 6.0))
 	m.set_shader_parameter("toy", 0.0 if id in ANIME else 1.0)
+	m.set_shader_parameter("look", c.look)
 	m.set_shader_parameter("rim", c.rim)
 	m.set_shader_parameter("soft", c.soft)
 	return m

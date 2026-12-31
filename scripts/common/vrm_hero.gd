@@ -20,6 +20,17 @@ const ARM_WIDE := 0.2      # и ещё, когда рука опущена: ки
 
 static var _made := {}      # файл → {node, stamp, …}: разбирать модель каждый раз долго
 
+static var _mats: Array[ShaderMaterial] = []
+
+## свет и край поменяли в пульте: модель уже разобрана, меняем её материалы
+static func relight() -> void:
+	var c := AnimeBody.conf()
+	for m in _mats:
+		m.set_shader_parameter("rim", c.rim)
+		m.set_shader_parameter("soft", c.soft)
+		m.set_shader_parameter("look", c.look)
+	AnimeGear.relight()
+
 static func list() -> PackedStringArray:
 	var o := PackedStringArray()
 	for f in DirAccess.get_files_at(DIR):
@@ -152,6 +163,9 @@ static func _material(st: GLTFState, i: int, p: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("is_face", 1.0 if face else 0.0)
 	m.set_shader_parameter("shade", Color(0.96, 0.74, 0.72) if flesh else (Color(0.95, 0.9, 0.95) if "EYE" in up else Color(0.74, 0.64, 0.76)))
 	m.set_shader_parameter("rim", c.rim)
+	m.set_shader_parameter("look", c.look)
+	_mats.append(m)
+	m.set_shader_parameter("is_hair", 1.0 if "HAIR" in up else 0.0)
 	m.set_shader_parameter("soft", c.soft)
 	m.render_priority = i if mode == "BLEND" else 0      # лицо: рот, белки, ресницы, брови, радужка — слоями по порядку в файле
 	return m

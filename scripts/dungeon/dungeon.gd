@@ -1443,9 +1443,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.material_override = fine["mat"] if not fine.is_empty() else _vs_material(true)
 		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	if not fine.is_empty():
-		var bx: AABB = fine["mesh"].get_aabb()
-		var k := maxf(body.size.x, body.size.y) / bx.size.y
-		fit = fit * Transform3D(Basis.from_scale(Vector3.ONE * k), -bx.get_center() * k)
+		fit = fit * AnimeGear.fit(_anime_name(w), fine["mesh"], body.size)
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out())) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back
@@ -1481,12 +1479,15 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		b = b * Basis(Vector3(-1.0 if mir else 1.0, 1, 0).normalized(), deg_to_rad(roll))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off) * fit
 	if in_hand:
+		_grip_own = false
 		_aim_grip(mi, hand, fit, px2, mir, String(w.get("icon", "")) == "bow")
-		if not fine.is_empty() and aim_k <= 0.0:      # рукоять — в ладони, а не середина клинка
-			var bx: AABB = fine["mesh"].get_aabb()
-			mi.position += AnimeGear.PALM - mi.transform * Vector3(0.0, bx.position.y + bx.size.y * AnimeGear.HOLD, 0.0)
-		if VrmHero.on(sk) and aim_k <= 0.0:
+		if not fine.is_empty() and not _grip_own:      # рукоять — в ладони, а не середина клинка
+			mi.position = AnimeGear.PALM
+		if VrmHero.on(sk) and (aim_k <= 0.0 or not fine.is_empty()):
+			var was := mi.global_position
 			(sk.get_node("VrmHero") as VrmHero).hold(mi)
+			if _grip_own:
+				_fish_tip += mi.global_position - was      # леска — от кончика удочки
 	return true
 
 # удар всем телом (hero_strike.gd): что в руке и насколько глубокий выпад
@@ -1541,11 +1542,15 @@ func _tp_shield3d(model: Node) -> void:
 	mi.visible = true
 	var body := IconVox.body(_item_icon(sh))
 	var fit := _hand_fit(body, tex, false) if body != null else Transform3D.IDENTITY
-	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.shield_depth] if body == null else "b%d" % body.mesh.get_rid().get_id()
+	var fine := AnimeGear.weapon(_anime_name(sh)) if body != null and body.size != Vector3.ZERO and VrmHero.on(sk) else {}
+	var key := "%d|%d" % [tex.get_rid().get_id(), CFG.shield_depth] if body == null else "b%d%s" % [body.mesh.get_rid().get_id(), "" if fine.is_empty() else "a"]
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
-		mi.mesh = body.mesh if body != null else _tp_weapon_mesh(tex, false, CFG.shield_depth)
+		mi.mesh = fine["mesh"] if not fine.is_empty() else body.mesh if body != null else _tp_weapon_mesh(tex, false, CFG.shield_depth)
+		mi.material_override = fine["mat"] if not fine.is_empty() else _vs_material(true)
 		mi.set_meta("pv_name", _vs_name(tex))
+	if not fine.is_empty():
+		fit = fit * AnimeGear.fit(_anime_name(sh), fine["mesh"], body.size)
 	var in_hand := blocking or CFG.shield_in_hand
 	var holder: Node3D = hand if in_hand else back
 	if surfing and not board_on:
