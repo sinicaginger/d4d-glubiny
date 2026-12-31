@@ -32,7 +32,8 @@ void vertex() {
 	vec3 v = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	// за концом дымки — так же, как горы на горизонте (horizon.gdshader): иначе те закрыли бы башню
 	float d = length(v);
-	VERTEX = v * (d > far_fog.y ? (far_fog.y + (d - far_fog.y) * 0.02) / d : 1.0);
+	// в проходе теней v считается от солнца, а не от камеры: там подтягивать нельзя, иначе тень далёкой постройки ложится рядом и едет за взглядом
+	VERTEX = v * (!IN_SHADOW_PASS && d > far_fog.y ? (far_fog.y + (d - far_fog.y) * 0.02) / d : 1.0);
 	NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 	TANGENT = normalize(MODELVIEW_NORMAL_MATRIX * TANGENT);
 	BINORMAL = normalize(MODELVIEW_NORMAL_MATRIX * BINORMAL);

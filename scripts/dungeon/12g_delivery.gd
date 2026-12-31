@@ -1698,7 +1698,7 @@ func _cargo_mesh(cd: CargoDef) -> Node3D:
 	if body != null:
 		var t := VoxThing.make(body, s, true, _vs_material(true))
 		if glow > 0.01:
-			t.set_instance_shader_parameter("glow", 1.5 * glow)
+			t.light(1.5 * glow)
 		root.add_child(t)
 		return root
 	_mesh_box(root, Vector3(0, s.y * 0.5, 0), s, cd.color)

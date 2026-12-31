@@ -109,6 +109,11 @@ func _anime_show(nm: String) -> void:
 	VrmHero.relight()
 	if nm in ["look", "rim", "soft"]:
 		IconVox.relight()
+	AnimeRock.relight()
+	if nm == "rocks":
+		_rl_swap(true)
+		call("_mng_restyle")
+		call("_mine_restyle")
 	if nm in ["mouth", "line", "rim", "soft", "look", "hero", "men"]:
 		_figure_show()
 	if nm in ["mobs", "look", "rim", "soft"]:
