@@ -135,6 +135,16 @@ func _ready() -> void:
 	_ready_ok = true
 	layers = AnimLayers.new(self)
 	strike = HeroStrike.new(self)
+	fall = HeroFall.new(self)
+
+## ожил: ступни встанут заново
+func fall_end() -> void:
+	fallen = -1.0
+	fall.end()
+	_sit_k = 0.0
+	for leg: Dictionary in _legs:
+		leg["planted"] = Vector3.INF
+		leg["stepping"] = false
 
 func _find_skel(n: Node) -> Skeleton3D:
 	if n is Skeleton3D:
@@ -158,6 +168,8 @@ var guard_pos := Vector3(-0.1, -0.12, 0.34)   # где кисть, от плеч
 var ride := {}         # едет на мотоцикле: {hips, feet: [л, п], hands: [л, п]} — точки в мире (moto_look.gd)
 var hold_at := Vector3.ZERO   # правая кисть держит вещь в этой точке мира (зонтик)
 var hold_k := 0.0             # 0 — рука свободна, 1 — кисть точно на вещи
+var fallen := -1.0            # сколько секунд назад погиб (ставит игра); меньше нуля — жив
+var fall_time := 1.3          # за сколько падает, с
 var _sit_k := 0.0      # 0 — стоит, 1 — сидит (плавно)
 var _cp := 0.0   # фаза перехватов на стене
 
@@ -192,6 +204,9 @@ func _tick(delta: float) -> void:
 		_prev_pos = global_position
 		return
 	_prev_pos = global_position
+	if fallen >= 0.0:   # погиб: вместо походки — падение
+		fall.apply(floorf(fallen * anim_fps) / anim_fps / fall_time if anim_fps > 0.0 and fallen < fall_time else fallen / fall_time)
+		return
 	_ldt += delta
 	_sit_k = move_toward(_sit_k, 1.0 if sitting else 0.0, delta * sit_speed)
 	if _sit_k > 0.001:
@@ -239,6 +254,7 @@ func _tick(delta: float) -> void:
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
 var layers: AnimLayers = null
 var strike: HeroStrike = null   # удар всем телом (hero_strike.gd)
+var fall: HeroFall = null       # гибель: колени подогнулись, упал вперёд (hero_fall.gd)
 var _ldt := 0.0   # время с прошлой позы (при anim_fps поза обновляется реже)
 func _layers() -> void:
 	if layers.active(Engine.get_process_frames() - _drive_frame > 2):

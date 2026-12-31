@@ -1804,14 +1804,10 @@ func _tp_update(delta: float) -> void:
 		tp_root.scale = Vector3.ONE
 	tp_root.set_meta("fixed_yaw", _ride_yaw() + PI)   # воксельный герой смотрит туда же, куда ты
 	if scr == "dead":
-		# смерть: герой падает навзничь (по кадрам anim_fps), дальше лежит
+		# смерть: подгибаются колени, герой падает вперёд и лежит (12z3_death.gd)
 		call("_death_tick", delta)
 		if CFG.death_fall:
-			var k := clampf(float(get("death_t")) / maxf(0.05, CFG.death_fall_time), 0.0, 1.0)
-			if CFG.anim_fps > 0:
-				k = floorf(k * CFG.death_fall_time * float(CFG.anim_fps)) / maxf(1.0, CFG.death_fall_time * float(CFG.anim_fps))
-			tp_root.rotate_object_local(Vector3.RIGHT, -PI * 0.5 * k)
-			tp_root.global_position += Vector3.UP * 0.15 * k
+			_death_fall(delta)
 		return
 	if _lie_pose() == 2:   # лежит на спине в траве (12o_intro.gd)
 		tp_root.rotate_object_local(Vector3.RIGHT, -PI * 0.5)
@@ -1823,6 +1819,8 @@ func _tp_update(delta: float) -> void:
 	var body := tp_root.get_node("Body") as Sprite3D
 	var model := tp_root.get_node_or_null("Model")
 	if model != null and model.has_method("drive"):
+		if float(model.get("fallen")) >= 0.0:
+			model.call("fall_end")   # ожил
 		model.set("anim_fps", float(CFG.anim_fps))
 		model.set("swing_style", CFG.attack_swing)
 		_tp_strike(model)
