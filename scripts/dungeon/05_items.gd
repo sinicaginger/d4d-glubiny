@@ -424,7 +424,7 @@ func _item_desc(it: Dictionary) -> String:
 		if it.has("fan"):
 			lines.append("Веер из %d снарядов" % int(it["fan"]))
 		if it.has("ench"):
-			lines.append("Зачарование: %s" % String(ENCH[it["ench"]]).to_lower())
+			lines.append({"fire": "Поджигает", "ice": "Замедляет", "poison": "Отравляет", "blood": "Удары лечат тебя", "bolt": "Искрит"}[it["ench"]])
 		if it.has("mod"):
 			lines.append("%s: %s" % [WEAPON_MODS[it["mod"]][0], WEAPON_MODS[it["mod"]][1]])
 		if typ == "bow" and not it.has("noammo"):

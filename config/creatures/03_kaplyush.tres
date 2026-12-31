@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 2
 id = "kaplyush"
 title = "Каплюш"
 about = "Живёт у самой воды и боится высохнуть. Поплывёшь с ним рядом — вода сама подталкивает."
@@ -24,7 +25,6 @@ help = 2
 help_power = 0.45
 fight = 0.2
 fight_every = 2.4
-element = 2
 form = 2
 size = 0.85
 coat = Color(0.435, 0.765, 0.918, 1)

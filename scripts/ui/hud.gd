@@ -76,6 +76,37 @@ func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana
 	_bar_note(%Mana, "MP", "%d / %d" % [int(mana), int(max_mana)])
 	_bar_note(%Xp, "XP", xp_text)
 
+## Усталость съела часть выносливости: конец полоски ST заштрихован. k — какая доля, 0..1
+var _tired_k := 0.0
+var _tired_cv: Control = null
+func set_tired(k: float) -> void:
+	k = snappedf(clampf(k, 0.0, 1.0), 0.01)
+	if k == _tired_k:
+		return
+	_tired_k = k
+	if _tired_cv == null:
+		_tired_cv = Control.new()
+		_tired_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_tired_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tired_cv.clip_contents = true
+		_tired_cv.draw.connect(func() -> void:
+			var s := _tired_cv.size
+			var x := s.x * (1.0 - _tired_k)
+			if _tired_k <= 0.0:
+				return
+			_tired_cv.draw_rect(Rect2(x, 0, s.x - x, s.y), Color(0.06, 0.06, 0.09, 0.6))
+			var i := x - s.y
+			while i < s.x:   # косая штриховка, срезанная по левому краю
+				var a := maxf(i, x)
+				if i + s.y > x:
+					_tired_cv.draw_line(Vector2(a, s.y - (a - i)), Vector2(i + s.y, 0), Color(1.0, 0.85, 0.55, 0.35), 1.0)
+				i += 6.0
+			_tired_cv.draw_line(Vector2(x, 0), Vector2(x, s.y), Color(1.0, 0.85, 0.55, 0.7), 1.0))
+		_tired_cv.resized.connect(_tired_cv.queue_redraw)
+		%Stamina.add_child(_tired_cv)
+		%Stamina.move_child(_tired_cv, 0)   # под цифрами
+	_tired_cv.queue_redraw()
+
 ## Без уровней (config/hero_grow.tres): полоски опыта нет, а полоски HP и ST удлиняются от находок.
 ## grow — сколько HP и выносливости прибавили находки; grow_px — на сколько пикселей длиннее за единицу, не больше grow_max
 var xp_on := true
@@ -209,6 +240,9 @@ func set_friends(list: Array) -> void:
 			face.texture = f["face"]
 		face.modulate = Color(0.6, 0.62, 0.72) if out else Color.WHITE
 		_put_text(row.get_node("Name"), String(f["name"]))
+		var el := row.get_node("El") as TextureRect      # стихия друга (12z9f_elements.gd)
+		if el.texture != f.get("el"):
+			el.texture = f.get("el")
 		_put_text(bar.get_node("Num"), "устал  %d / %d" % [int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
 
 func _put_text(l: Label, t: String) -> void:
@@ -233,11 +267,20 @@ func _friend_row() -> Control:
 	a.name = "Name"
 	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	a.position = Vector2(friend_face + 10.0, 2)
-	a.size = Vector2(friend_bar.x - friend_face - 10.0, bar_y - 3.0)
+	a.size = Vector2(friend_bar.x - friend_face - 32.0, bar_y - 3.0)
 	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	a.clip_text = true
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(a)
+	var el := TextureRect.new()
+	el.name = "El"
+	el.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	el.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	el.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	el.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	el.size = Vector2(18, 18)
+	el.position = Vector2(friend_bar.x - 18.0, bar_y - 20.0)
+	row.add_child(el)
 	var bar := Control.new()
 	bar.name = "Bar"
 	bar.position = Vector2(0, bar_y)

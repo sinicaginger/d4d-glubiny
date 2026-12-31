@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 biomes = Array[ExtResource("2")]([ExtResource("3")])
 id = "parusenok"
 title = "Парусёнок"

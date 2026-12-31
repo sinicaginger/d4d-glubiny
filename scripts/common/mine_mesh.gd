@@ -67,6 +67,23 @@ static func hill(k: int) -> VoxGrid:
 	vg.blob(Vector3(0, 0.0, -DEEP), Vector3(1.4, 1.5, 1.1), SEAM)
 	return vg
 
+## тот же холм в аниме-стиле (anime_rock.gd): гладкие глыбы, брусья крепи и уголь в глубине
+static func hill_smooth(k: int, cols: Array) -> ArrayMesh:
+	var vg := hill(k)
+	var rock := AnimeRock.build(AnimeRock.pick(vg, [ROCK, DIRT]), [cols[ROCK], cols[ROCK], (cols[ROCK] as Color).darkened(0.12), cols[ROCK]], 34, AnimeRock.mat(), 0.0, func(p: Vector3) -> int:
+		if p.y < 0.05 and absf(p.x) < DOOR.x:
+			return 0
+		if p.z < -DEEP:
+			return 3
+		return 4 if absf(p.x) < DOOR.x else 1 if p.x < 0.0 else 2)
+	var wood := AnimeRock.build(AnimeRock.pick(vg, [BEAM, DARK]), [cols[BEAM], cols[BEAM], cols[DARK], cols[BEAM]], 1, AnimeRock.mat(), 0.0, func(p: Vector3) -> int:
+		return (0 if p.z > -0.7 else 3) + (2 if p.y > DOOR.y - 0.1 else 0 if p.x < 0.0 else 1), 0)
+	var coal := AnimeRock.build(AnimeRock.pick(vg, [SEAM, GLINT]), [cols[SEAM], cols[GLINT], cols[SEAM], cols[SEAM]], 7, AnimeRock.mat(true))
+	return AnimeRock.join([rock, wood, coal])
+
+static func lump_smooth(k: int, cols: Array) -> ArrayMesh:
+	return AnimeRock.build(lump(k), [cols[SEAM], cols[GLINT], cols[SEAM], cols[SEAM]], 1, AnimeRock.mat(true), 0.0, Callable(), 11)
+
 static func _box(vg: VoxGrid, a: Vector3, b: Vector3, v: int, over := true) -> void:
 	var p := vg.cell(a + Vector3.ONE * VOX * 0.5)
 	var q := vg.cell(b - Vector3.ONE * VOX * 0.5)

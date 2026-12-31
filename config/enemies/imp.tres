@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_1vhn8")
+nature = 1
 id = "imp"
 title = "Бес"
 hp = 10.0
@@ -19,5 +20,3 @@ pack_size = Vector2i(2, 3)
 tame_help = 7
 tame_power = 0.25
 tame_fight = 0.35
-tame_element = 1
-nature = 1

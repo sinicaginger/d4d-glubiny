@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 title = "Мантия звездочёта"
 description = "Созвездия на ней сегодняшние."
 icon = "lt_mantiya"

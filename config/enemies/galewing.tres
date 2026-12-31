@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+nature = 4
 id = "galewing"
 title = "Ветрокрыл"
 ai = "swarm"

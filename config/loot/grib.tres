@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 3
 title = "Гриб-колотушка"
 description = "Крепкий, с дубовой ножкой."
 icon = "lt_grib"

@@ -176,6 +176,7 @@ color = 2
 
 [resource]
 script = ExtResource("1")
+nature = 1
 id = "burrower"
 title = "Подпесочник"
 hp = 24.0

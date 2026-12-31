@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_18v6p")
+nature = 4
 id = "ghost"
 title = "Призрак"
 hp = 12.0
@@ -24,4 +25,3 @@ ghostly = true
 tame_help = 6
 tame_power = 0.4
 tame_fight = 0.3
-tame_element = 2

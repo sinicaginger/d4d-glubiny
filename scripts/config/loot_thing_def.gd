@@ -12,6 +12,8 @@ extends Resource
 @export_enum("Оружие", "Щит", "На голову", "На тело", "На ноги", "Кольцо", "На шею", "Припасы") var kind := 5   ## что это
 @export_enum("Обычная", "Добротная", "Редкая", "Легендарная") var rarity := 0   ## редкие чаще лежат в хороших сундуках
 
+@export_enum("Никакая", "Огонь", "Вода", "Земля", "Гроза") var element := 0   ## стихия: оружие бьёт ею, одежда и щит держат удары той, что слабее (config/elements.tres)
+
 @export_group("Откуда")
 @export var places: Array[String] = []                       ## в сундуках каких мест. Никаких — в любых
 @export_range(0.0, 5.0, 0.1) var weight := 1.0               ## как часто среди вещей этих мест (0 — в сундуках не лежит, 2 — вдвое чаще)
@@ -27,7 +29,6 @@ extends Resource
 @export_range(0.3, 3.0, 0.05) var power := 1.0               ## урон, во сколько раз от того оружия
 @export_range(0.3, 3.0, 0.05) var pause := 1.0               ## время между ударами, во сколько раз (меньше — быстрее)
 @export_enum("Нет", "Тяжёлый и отбрасывает", "Быстрый но слабее", "Возвращает здоровье", "Каждый 4-й удар взрывается", "Молния перескакивает на соседей", "Длинный", "Острый", "Отшвыривает", "Рушит стены", "Два лишних снаряда", "Пробивает насквозь") var trick := 0   ## особенность
-@export_enum("Нет", "Огонь", "Лёд", "Яд", "Кровь", "Молния") var element := 0   ## стихия удара
 @export_range(0.0, 1.0, 0.01) var block := 0.0               ## щит: какую долю урона держит
 @export_range(30.0, 180.0, 5.0) var angle := 80.0            ## щит: насколько широко закрывает, градусов
 
@@ -57,7 +58,7 @@ extends Resource
 
 const SLOTS: Array[String] = ["weapon", "shield", "head", "body", "feet", "ring", "amulet", "stack"]
 const TRICKS: Array[String] = ["", "heavy", "quick", "vamp", "boom", "chain", "long", "sharp", "push", "digger", "multi", "pierce"]
-const ELEMS: Array[String] = ["", "fire", "ice", "poison", "blood", "bolt"]
+const ELEMS: Array[String] = ["", "fire", "ice", "poison", "bolt"]
 const FX: Array[String] = ["jump", "fall", "swim", "climb", "cool", "light", "regen", "thorns", "gold", "luck"]
 
 func slot() -> String:

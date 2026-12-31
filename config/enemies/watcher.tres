@@ -89,6 +89,7 @@ swing = 0.6
 
 [resource]
 script = ExtResource("2")
+nature = 4
 id = "watcher"
 title = "Наблюдатель"
 hp = 30.0
@@ -119,4 +120,3 @@ model3d = 9
 model_parts = Array[ExtResource("1")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
 model_auto_colors = false
 tameable = false
-nature = 6

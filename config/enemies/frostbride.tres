@@ -195,6 +195,7 @@ swing = 0.4
 
 [resource]
 script = ExtResource("1")
+nature = 2
 id = "frostbride"
 title = "Стужа"
 hp = 13.0
@@ -226,5 +227,3 @@ model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), Sub
 tame_help = 8
 tame_power = 0.5
 tame_fight = 0.45
-tame_element = 2
-nature = 2
