@@ -28,6 +28,7 @@ static func relight() -> void:
 		m.set_shader_parameter("rim", c.rim)
 		m.set_shader_parameter("soft", c.soft)
 		m.set_shader_parameter("look", c.look)
+	AnimeGear.relight()
 
 static func list() -> PackedStringArray:
 	var o := PackedStringArray()
