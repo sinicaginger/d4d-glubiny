@@ -109,10 +109,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 	if post != null:
 		post.fit(self)
 	if is_flame(d.form):
-		var m := _flame_mat(d)
-		for p: String in parts:
-			(parts[p] as MeshInstance3D).material_override = m
-			(parts[p] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_flame_dress()
 	if is_bolt(d.form):
 		_arcs_make(d)
 	if d.light > 0.0:
@@ -132,12 +129,18 @@ func remesh() -> void:
 	if fig != null or not own_kit.is_empty() or def == null:
 		return
 	_open = null
+	_box = AABB()
+	if has_meta("post_y"):
+		remove_meta("post_y")
 	var kit := kit_of(def, rare)
 	for p: String in kit:
 		if not parts.has(p):
 			continue
 		var mi: MeshInstance3D = parts[p]
 		mi.mesh = kit[p][0]
+		mi.position = kit[p][1]       # у взрослых суставы свои
+		if post != null:       # стекло и огонёк фонаря остаются как есть
+			continue
 		var g: MeshInstance3D = null
 		for ch: Node in mi.get_children():
 			if ch is MeshInstance3D and (ch as MeshInstance3D).material_override is StandardMaterial3D:
@@ -147,6 +150,15 @@ func remesh() -> void:
 			g.mesh = kit[p][2]   # у расписанной фигуры отдельного свечения нет
 		elif kit[p][2] != null:
 			_glow_part(mi, kit[p][2])
+	if is_flame(def.form):
+		_flame_dress()
+
+# у кубиков пламя рисует свой шейдер, у вылепленного огонь уже на картинке
+func _flame_dress() -> void:
+	var m: Material = _flame_mat(def) if not AnimeBeast.friend_on(def) else null
+	for p: String in parts:
+		(parts[p] as MeshInstance3D).material_override = m
+		(parts[p] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _glow_part(mi: MeshInstance3D, mesh: Mesh) -> MeshInstance3D:
 	var g := MeshInstance3D.new()
@@ -435,7 +447,7 @@ static var _seated := {}
 ## сидящий, от середины шара, м: low — сколько до низа (без лап, они по бокам), front — до груди, back — до спины, wide — полуширина.
 ## Меряется по самим кубикам: длинные сидят столбиком, и по их размеру этого не угадать
 func seated() -> Dictionary:
-	var key := hash([def.id, def.form, def.own_vox, def.size, big])
+	var key := hash([def.id, def.form, def.own_vox, def.size, big, AnimeBeast.of(def) if AnimeBeast.friend_on(def) else ""])
 	if _seated.has(key):
 		return _seated[key]
 	var mood := [doze, thrill, chill, peek]
@@ -641,6 +653,8 @@ static func _key(d: CreatureDef, rare_one: bool) -> Array:
 	var key := [d.form, d.own_vox if own else "", FileAccess.get_modified_time(d.own_vox) if own else 0, d.own_voxel]
 	for c: Color in cols:
 		key.append(c.to_rgba32())
+	if AnimeBeast.friend_on(d):
+		key.append(AnimeBeast.of(d))       # расписанная фигура своя у каждого имени и возраста
 	return [hash(key), cols, own]
 
 static var _half := {}      # недособранные облики: ключ → {src, pal, lit, left: какие куски остались, kit}
