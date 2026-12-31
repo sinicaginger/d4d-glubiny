@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Цветочный куст"
+plant = 1
+tall = 1.6
+vary = 0.25
+crown_wide = 1.5
+leaf_form = 1
+leaf_light = Color(0.651, 0.863, 0.471, 1)
+leaf_mid = Color(0.290, 0.647, 0.404, 1)
+leaf_dark = Color(0.125, 0.373, 0.424, 1)
+decor = 1
+decor_many = 26
+decor_color = Color(1.000, 0.624, 0.776, 1)
+decor_big = 1.2
+lands = PackedStringArray("home", "meadow")
+often = 2.0
+ragged = 0.45
+crown_form = 10
+puffs = 8
+clumps = 0.6
+twigs = 0.5
+airy = 0.15

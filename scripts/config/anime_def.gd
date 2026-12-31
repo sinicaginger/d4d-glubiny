@@ -20,4 +20,4 @@ extends Resource
 func _validate_property(p: Dictionary) -> void:
 	if String(p["name"]) == "hero":
 		p["hint"] = PROPERTY_HINT_ENUM
-		p["hint_string"] = "," + ",".join(VrmHero.list())
+		p["hint_string"] = ",%s," % HeroMaker.NAME + ",".join(VrmHero.list())

@@ -106,7 +106,7 @@ const SWITCHES := [
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Земля", [], [LAND, LabGround.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
+	["Земля", [], [LAND, LabGround.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
 		"Мир: Сказочный рельеф", "Мир: Вода", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
 	["Что есть в игре", [], [LabStuff.PAGE]],
 	["Страшная ночь", [], [LabDread.PAGE]],
@@ -158,7 +158,7 @@ const BUILD_PROPS := {
 	"res://config/hero_motion.tres": [], "res://config/worn.tres": [], "res://config/worn/": [],
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
 	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/coal_mine.tres": [], "res://config/mining.tres": [], "res://config/night_root.tres": [], "res://config/dead_tower.tres": [], "res://config/scrap.tres": [], "res://config/scrap/": [], "res://config/veins/": [], "res://config/realms.tres": [], "res://config/lairs/": [],
-	"res://config/enemies/": ["enabled"],
+	"res://config/enemies/": ["enabled"], "res://config/fairy_trees/": ["lands", "often", "plant", "tall", "vary", "crown_wide"], "res://config/fairy_look.tres": ["enabled", "many"],
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed", "shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
@@ -201,6 +201,9 @@ var _tex := GROUND + "|rock"      # какую картинку крутим: ф
 var _look_file := ""             # чью землю крутим на странице «★ Вид земли»
 var _look_kind := ""             # песок это, снег или луг
 var _look_view: GroundPreview    # её превью
+var _fairy_file := ""            # какое растение открыто на странице «★ Деревья и кусты»
+var _fairy_kind := ""
+var _fairy_view: FairyView       # его превью
 var _sky_file := ""              # чьё небо крутим на странице «★ Небо и туман биомов»
 var _sky_ph := "day"            # и в какое время суток
 var _hour: HSlider             # «который час» на странице «★ Главные настройки»
@@ -223,7 +226,7 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
+	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabFairy.PAGE, "", LabFairy.KEY], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
 	_topics.append([LabDread.PAGE, "", LabDread.KEY])
 	_topics.append([LabStart.PAGE, "", LabStart.KEY])
 	for pg: Array in PAGES:
@@ -281,6 +284,10 @@ func setup() -> void:
 	_look_view.hide()
 	add_child(_look_view)
 	_look_view.setup(g, ui)
+	_fairy_view = FairyView.new()
+	_fairy_view.hide()
+	add_child(_fairy_view)
+	_fairy_view.setup(g, ui)
 	_dialogs()
 	_msg = ui._note("")
 	add_child(_msg)
@@ -404,7 +411,7 @@ func _tab_hot(tab: String) -> bool:
 					return true
 			for i: int in pages:
 				var t: Array = _topics[i]
-				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm) or t[2] == LabDread.KEY and LabDread.has(path, nm) or t[2] == LabStart.KEY and LabStart.has(path, nm):
+				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == LabFairy.KEY and LabFairy.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm) or t[2] == LabDread.KEY and LabDread.has(path, nm) or t[2] == LabStart.KEY and LabStart.has(path, nm):
 					return true
 				if i > 0 and has.call(t[1], path) and (path != W or _prop(path, nm).get("top", "") == t[2]):
 					return true
@@ -440,17 +447,21 @@ func fill() -> void:
 	var on_land: bool = t[2] == "land" and _find == "" and g.try_biome == null
 	(_rows.get_parent() as Control).visible = not on_land
 	var on_look: bool = t[2] == "look" and _find == "" and g.surface and g.sg_on
+	var on_fairy: bool = t[2] == LabFairy.KEY and _find == "" and g.surface and g.sg_on
+	if not on_fairy:
+		_fairy_view.hide()
 	if not on_look:
 		_look_view.hide()        # раньше «Земли»: кто показан последним, тот и прячет игру
 	if on_land and _maker.visible:
 		_maker.sync()            # файлы могли смениться: отмена записи, набор
 	_maker.visible = on_land
 	_look_view.visible = on_look
+	_fairy_view.visible = on_fairy and LabFairy.current(self) != ""
 	_head = ui._note("")         # листается вместе со строками
 	_rows.add_child(_head)
 	if g.try_biome != null:
 		_rows.add_child(_try_bar())
-	if g.sky_show != null and (_find != "" or t[2] != "sky" and t[2] != "look"):
+	if g.sky_show != null and (_find != "" or not t[2] in ["sky", "look", LabFairy.KEY]):
 		g._sky_preview(null)   # ушли со страницы неба — вернуть настоящее
 	if _find != "":
 		_fill_find()
@@ -494,6 +505,8 @@ func fill() -> void:
 		_fill_sky()
 	elif t[2] == "look":
 		LabGround.fill(self, _rows)
+	elif t[2] == LabFairy.KEY:
+		LabFairy.fill(self, _rows)
 	elif t[2] == "walk":
 		LabFriends.fill(self, _rows)
 	elif t[2] == "where":
@@ -1129,6 +1142,11 @@ func _fill_file(path: String, group: String) -> void:
 		_rows.add_child(ui._button("Повернуться к радуге", func() -> void:
 			var no: String = g._lab_to_rainbow()
 			_msg.text = no if no != "" else "Радуга перед тобой. Крути: видно сразу."))
+	if path == ANIME:
+		_rows.add_child(ui._button("Изменить внешность героя", func() -> void:
+			var no: String = g._lab_to_create()
+			if no != "":
+				_msg.text = no))
 	if path == SMOG:
 		_rows.add_child(ui._button("Повернуться к серому небу", func() -> void:
 			var no: String = g._lab_to_smog()
@@ -1198,6 +1216,8 @@ func owner_of(path: String, nm: String) -> String:
 		return "sky"
 	if LabGround.has(path, nm):
 		return "look"
+	if LabFairy.has(path, nm):
+		return LabFairy.KEY
 	if _is_tex(path, nm) and not path.begins_with(CLIFFS):
 		return "tex"
 	if path.begins_with("res://config/creatures/") and nm in ["biomes", "often"]:
@@ -1245,6 +1265,7 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 		"names": return ui._button("Название → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
 		"tex": return ui._button("Картинки: размер, поворот, порода → Текстуры", func() -> void: _open(_find_page("tex"), ""))
+		LabFairy.KEY: return ui._button("Собрать дерево, куст или гриб → Деревья и кусты", func() -> void: _open(_find_page(LabFairy.KEY), ""))
 		"look": return ui._button("Песок, снег, цвет земли, пятна, дюны и сугробы → Вид земли", func() -> void:
 			_look_file = path if path.begins_with(BIOMES) else _look_file
 			_open(_find_page("look"), ""))
@@ -1385,6 +1406,9 @@ func _fill_find() -> void:
 		mobs = true
 		_rows.add_child(_way_to("mobs"))
 		n += 1
+	if found(LabFairy.PAGE + " дерево куст гриб листва сакура лес цветы ягоды аниме genshin растение", _find):
+		_rows.add_child(_way_to(LabFairy.KEY))
+		n += 1
 	if found(LabStart.PAGE + " старт стартовые предметы снаряжение герой", _find):
 		_rows.add_child(_way_to(LabStart.KEY))
 		n += 1
@@ -1488,6 +1512,8 @@ func _title(path: String) -> String:
 func count() -> void:
 	if _look_view != null and _look_view.visible:
 		LabGround.show(self)
+	if _fairy_view != null and _fairy_view.visible:
+		LabFairy.show(self)
 	ui._pick_mark(_strip)
 	if _sub != null:
 		ui._strip_mark(_sub)
@@ -1554,6 +1580,20 @@ func put(path: String, nm: String, v: Variant) -> void:
 		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
 	if path == DAY and is_instance_valid(_hour):
 		(_hour.get_meta("tell") as Callable).call()
+	count()
+
+# сразу много полей одного файла: пересчитать и показать один раз
+func put_all(path: String, v: Dictionary) -> void:
+	var p: Dictionary = pend.get(path, {})
+	for nm: String in v:
+		if _same(v[nm], _file_val(path, nm)):
+			p.erase(nm)
+		else:
+			p[nm] = v[nm]
+	if p.is_empty():
+		pend.erase(path)
+	else:
+		pend[path] = p
 	count()
 
 # забыть несохранённое; картинки и небо, которые уже показаны по-новому, вернуть

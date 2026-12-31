@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/13e_guide.gd"
 # ГЛУБИНЫ · подземелье · ЧТО ДАЛЬШЕ: следующий шаг подсказывают сами вещи, а не слова
-# Цепочка файлов: 01_data → … → 13e_guide → 13e2_next_step → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 13e_guide → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
 # Дело всегда одно — то же, о котором думает герой (_gd_goal, config/guide_steps). Отсюда:
 #   поднял вещь впервые — плашка картинками: вот что из неё выходит;  хватает на дело — плашка с ним, Tab открывает его в «Крафте»;
@@ -44,7 +44,7 @@ func _nx_look_bag(d: GuideDef) -> void:
 			continue
 		var made: Array = _nx_list().filter(func(r: RecipeDef) -> bool: return r.need_1 == id)
 		nx_held[id] = true
-		if made.is_empty() or not d.next_cards:
+		if made.is_empty() or not d.next_cards or d.next_goal:
 			continue
 		var way: Array = _gd_steps.filter(func(s: GuideStepDef) -> bool: return s.enabled and s.kind == 0).map(func(s: GuideStepDef) -> String: return s.recipe)
 		var k := func(r: RecipeDef) -> float:   # сперва то, что пригодится по дороге, и чего ещё нет
@@ -74,7 +74,7 @@ func _nx_lacks(needs: Dictionary) -> String:
 	return ""
 
 func _nx_ready(d: GuideDef) -> void:
-	if not d.next_cards or _gd_goal == null:
+	if not d.next_cards or d.next_goal or _gd_goal == null:
 		return
 	var key := _gd_goal.resource_path
 	var r := _nx_recipe()

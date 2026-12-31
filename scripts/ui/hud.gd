@@ -718,6 +718,7 @@ func set_needs(items: Array) -> void:
 ## side: 0 — по центру, 1 — слева от мини-карты шириной map_w. Полоска босса при строке по центру съезжает ниже
 var _pl: Label = null
 var _boss_top := -1.0
+var goal_h := 0.0   # сколько под строкой занимает большая цель (13e3_goal.gd): полоска босса — ниже
 func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Color) -> void:
 	if _boss_top < 0.0:
 		_boss_top = %Boss.offset_top
@@ -749,7 +750,7 @@ func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Colo
 		_pl.add_theme_color_override("font_color", col)
 	_pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 	_pl.offset_right = 0.0 if side == 0 else -map_w - 34.0
-	var down := place_height()
+	var down := place_height() + goal_h
 	%Boss.offset_bottom += _boss_top + down - %Boss.offset_top
 	%Boss.offset_top = _boss_top + down
 

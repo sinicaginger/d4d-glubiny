@@ -1,0 +1,308 @@
+extends "res://scripts/dungeon/13e2_next_step.gd"
+# ГЛУБИНЫ · подземелье · БОЛЬШАЯ ЦЕЛЬ: одна, всегда на одном месте вверху по центру
+# Цепочка файлов: 01_data → … → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
+#
+# Дело — то же, что у мысли героя (_gd_goal, config/guide_steps): набрать → сделать → поставить → следующее.
+# Подобранное летит в цель, счётчик растёт. Всё есть — E делает сразу (если рядом нет ничего, что тоже ждёт E).
+# Вид — scripts/ui/goal_card.gd. Галочки — config/guide.tres → «Что дальше»: next_goal, next_mark.
+
+const GOAL_CARD := preload("res://scripts/ui/goal_card.gd")
+
+var _bgl_ui: Control = null
+var _bgl := {}                  # что сейчас на карточке, см. _bgl_look
+var _bgl_have := {}             # материал → сколько было в прошлый раз
+var _bgl_from := Vector3.INF    # где подняли последнее
+var _gl_from_t := 0.0
+var _bgl_t := 0.0
+var _bgl_put := {}              # что герой уже хоть раз ставил: "campfire", "tent"
+var _bgl_house := false         # дом строят по цели: части меняются сами
+
+func _bgl_on() -> bool:
+	return _guided().enabled and _guided().next_goal
+
+func _prog_save(h: Dictionary) -> void:
+	super(h)
+	h["goal_put"] = _bgl_put.keys()
+
+func _prog_load(h: Dictionary) -> void:
+	super(h)
+	_bgl_put = {}
+	for id: String in h.get("goal_put", []):
+		_bgl_put[id] = true
+	_bgl_have = {}
+
+func _death_loss() -> String:
+	_bgl_put = {}
+	return super()
+
+# ───── ДОМ ПО ЧАСТЯМ: пол 2 на 2 плиты → стены → дверь → крыша ─────
+
+# какой части не хватает: [вид, сколько стоит, сколько надо]; пусто — дом готов
+func _gl_house_need() -> Array:
+	var h := {}
+	for x: Dictionary in _dom_saved():
+		if x.has("tiles") and ((x["roof"] as Array).size() < (x["tiles"] as Array).size() or h.is_empty()):
+			h = x
+	var tiles := _dom_cells(h.get("tiles", []))
+	if tiles.size() < 4 and (h.get("roof", []) as Array).is_empty() and (h.get("walls", []) as Array).is_empty():
+		return [6, tiles.size(), 4]
+	var on := _dom_edge_map(h)
+	var rim := 0
+	var open := 0
+	for r: Vector2i in tiles:
+		for s in 4:
+			if not tiles.has(r + HM_SIDES[s]):
+				rim += 1
+				if not on.has(_dom_edges(r)[s]):
+					open += 1
+	if not on.values().has(9):
+		if open > 1:
+			return [7, rim - open, rim - 1]
+		return [9, 0, 1]
+	if open > 0:
+		return [7, rim - 1 - open, rim - 1]
+	var roof := (h.get("roof", []) as Array).size()
+	return [10, roof, tiles.size()] if roof < tiles.size() else []
+
+func _nx_part() -> HomePartDef:
+	if not _bgl_on() or not _dom_parts().any(func(p: HomePartDef) -> bool: return p.kind == 6):
+		return super()
+	var n := _gl_house_need()
+	for p: HomePartDef in _dom_parts():
+		if not n.is_empty() and p.kind == int(n[0]):
+			return p
+	return null
+
+# дом с одной плитой крыши уже дом, но начатую по цели крышу докладываем
+func _gd_open(s: GuideStepDef) -> bool:
+	return super(s) or _bgl_house and s.enabled and s.kind == 2 and _dom_on() and not _gl_house_need().is_empty()
+
+func _bgl_build() -> void:
+	if not _bgl_house or _dom_mode != "place" or _dom_part == null or not _dom_from.is_empty():
+		return
+	var p := _nx_part() if _gd_goal != null and _gd_goal.kind == 2 else null
+	if p == null:
+		_bgl_house = false
+		_dom_stop()
+	elif p.kind != _dom_part.kind:
+		if _dom_can(p):
+			_dom_begin("place", p)
+		else:
+			_dom_stop()
+
+# ───── ЧТО НА КАРТОЧКЕ ─────
+
+# сделано, но ещё ни разу не поставлено
+func _bgl_kit() -> String:
+	for id: String in [FIRE_KIT, "tent"]:
+		var stands := not tent_at.is_empty() if id == "tent" else placed_lights.any(func(l: Array) -> bool: return String(l[0]) == "fire")
+		if stands:
+			_bgl_put[id] = true
+		elif surface and not _bgl_put.has(id) and _mat_count(id) > 0:
+			return id
+	return ""
+
+func _bgl_needs(needs: Dictionary) -> Array:
+	var out: Array = []
+	for id: String in needs:
+		out.append({"id": id, "pic": _item_icon(_mat_item(id)), "have": _mat_count(id), "n": int(needs[id])})
+	return out
+
+func _bgl_look() -> Dictionary:
+	var kit := _bgl_kit() if _gd_goal != null else ""
+	if kit != "":
+		return {"key": "put_" + kit, "title": _mat_title(kit), "pic": _item_icon(_mat_item(kit)), "needs": [], "act": "put", "id": kit, "word": "Поставить"}
+	if _gd_goal == null:
+		return {}
+	var g := {"key": _gd_goal.resource_path, "needs": [], "act": "", "word": "", "title": "", "pic": null}
+	match _gd_goal.kind:
+		0:
+			var r := _nx_recipe()
+			g["title"] = r.title
+			g["pic"] = _recipe_icon(r)
+			g["needs"] = _bgl_needs(_recipe_needs(r))
+			g["act"] = "make"
+			g["word"] = "Сделать"
+		1:
+			g["title"] = "Подружиться"
+			g["pic"] = _wheel_icon(_gd_goal.icon)
+		2:
+			var p := _nx_part()
+			if p == null:
+				return {}
+			g["key"] += str(p.kind)
+			g["title"] = p.title
+			g["pic"] = _wheel_icon("home_%d" % p.kind)
+			if p.kind > 5:
+				var n := _gl_house_need()
+				g["title"] = "%s  %d / %d" % [p.title, n[1], n[2]] if int(n[2]) > 1 else p.title
+			g["needs"] = [] if _dom_left(p) > 0 or _dom_mode != "" else _bgl_needs(_dom_needs(p))
+			g["act"] = "" if _dom_mode != "" else "build"
+			g["word"] = "" if _dom_mode != "" else "Построить"
+		3:
+			g["title"] = String(_gd_lair().get("name", ""))
+			g["pic"] = _wheel_icon(_gd_goal.icon)
+	return g
+
+func _bgl_can() -> bool:
+	return not _bgl.is_empty() and String(_bgl["act"]) != "" and (_bgl["needs"] as Array).all(func(n: Dictionary) -> bool: return _mat_count(n["id"]) >= int(n["n"]))
+
+func _bgl_free() -> bool:   # E ничем не занята
+	return cur_interact.is_empty() and not driving and not riding and not swimming and not climbing and not sitting
+
+# собрано всё — E сначала делает, а сорвать цветок или взяться за свой костёр можно и потом
+const BGL_LATER := ["campfire", "torch", "plant", "litter", "tent", "friend", "rope_plan", "ybench"]
+
+func _find_interact() -> Dictionary:
+	var it := super()
+	return {} if BGL_LATER.has(String(it.get("kind", ""))) and scr == "play" and not sitting and _bgl_on() and _bgl_can() else it
+
+# у жителя или сундука E занята: тогда Tab, «Крафт» откроется сам, цель в нём первая
+func _news_goto() -> String:
+	return "craft" if _bgl_on() and _bgl_can() and String(_bgl["act"]) == "make" else super()
+
+func _interact() -> void:
+	if _bgl_on() and _bgl_free() and scr == "play" and not big_map and _bgl_can():
+		_bgl_do()
+		return
+	super()
+
+func _bgl_do() -> void:
+	match String(_bgl["act"]):
+		"make":
+			var r := _nx_recipe()
+			var pic: Texture2D = _bgl["pic"]
+			var was := inv.duplicate()
+			if r == null or not _recipe_do(r):
+				_say(_craft().no_room, 1.6)
+				return
+			for i in inv.size():
+				if not inv[i].is_empty() and not is_same(inv[i], was[i]) and String(inv[i].get("slot", "")) == ("weapon" if r.gives == 7 else String(inv[i].get("slot", ""))):
+					if r.gives == 7 and i < HOTBAR:   # новое оружие и топор — сразу в руку
+						hot_sel = i
+						_recalc()
+					_bgl_ui.fly_out((hot_slots[i]["p"] as Control).get_global_rect().get_center() if i < hot_slots.size() else _bgl_ui.size * 0.5, pic)
+					break
+		"put":
+			if String(_bgl["id"]) == "tent":
+				var seek := _camp().tent_seek
+				_camp().tent_seek = maxf(seek, 6.0)   # первую палатку ставим хоть чуть в стороне, лишь бы встала
+				_tent_key()
+				_camp().tent_seek = seek
+			else:
+				_place_light("fire")
+				_hero_save()
+		"build":
+			_bgl_house = true
+			_dom_begin("place", _nx_part())
+	_bgl_t = 0.0
+	_gd_look(_guided())
+
+# ───── ПОДОБРАЛ ─────
+
+func _take_item(pk: Dictionary) -> bool:
+	var at := (pk["node"] as Node3D).global_position if is_instance_valid(pk["node"]) else Vector3.INF
+	var ok := super(pk)
+	if ok:
+		_bgl_from = at
+		_gl_from_t = 0.3
+	return ok
+
+# нужное для цели выпадает всегда: иначе побил пенёк, а он просто исчез
+func _mat_drop(kind: String, pos: Vector3) -> void:
+	var was := pickups.size()
+	super(kind, pos)
+	if not _bgl_on() or _bgl.is_empty():
+		return
+	for n: Dictionary in _bgl["needs"]:
+		var md: MaterialDef = _materials().get(n["id"])
+		if md != null and md.drop_from.has(kind) and _mat_count(md.id) < int(n["n"]) and not pickups.slice(was).any(func(p: Dictionary) -> bool: return p["kind"] == "item" and String((p["item"] as Dictionary).get("id", "")) == md.id):
+			_drop_item(pos, _mat_item(md.id, _mat_drop_n(md)))
+
+# в высокой траве полено не видно: нужное для цели само тянется к герою
+func _update_pickups(delta: float) -> void:
+	if _bgl_on() and not _bgl.is_empty() and not driving and not riding:
+		var feet := player.global_position - Vector3(0, 0.6, 0)
+		for pk: Dictionary in pickups:
+			if pk["kind"] != "item" or float(pk["t"]) > 0.0 or bool(pk.get("thrown", false)) or pk.has("full_warned") or not is_instance_valid(pk["node"]):
+				continue
+			var n: Node3D = pk["node"]
+			if n.global_position.distance_squared_to(feet) < 36.0 and (_bgl["needs"] as Array).any(func(w: Dictionary) -> bool: return w["id"] == String((pk["item"] as Dictionary).get("id", ""))):
+				n.global_position = n.global_position.move_toward(feet, 8.0 * delta)
+	super(delta)
+
+func _bgl_screen(p: Vector3) -> Vector2:
+	return cam.unproject_position(p) / get_viewport().get_visible_rect().size * _bgl_ui.size
+
+func _bgl_count() -> void:
+	for n: Dictionary in _bgl["needs"]:
+		var id: String = n["id"]
+		var have := _mat_count(id)
+		n["have"] = have
+		var more := have - int(_bgl_have.get(id, have))
+		_bgl_have[id] = have
+		var from := _bgl_from if _gl_from_t > 0.0 and _bgl_from.is_finite() else player.global_position
+		for i in mini(more, 3):
+			var at := _bgl_screen(from) if not cam.is_position_behind(from) else _bgl_ui.size * 0.5
+			_bgl_ui.fly_in(id, at + Vector2(26.0 * i, -12.0 * i), n["pic"])
+
+# ───── ГДЕ ВЗЯТЬ ─────
+
+func _nx_find(d: GuideDef) -> void:
+	super(d)
+	if d.next_goal and (_bgl_can() or _dom_mode != ""):   # идти никуда не надо
+		_nx_at = Vector3.INF
+		_nx_for = ""
+
+func _bgl_mark() -> void:
+	var none := not _guided().next_mark or not _nx_at.is_finite() or _nx_pic == null or _bgl.is_empty()
+	var far := 0.0 if none else Vector2(_nx_at.x - player.global_position.x, _nx_at.z - player.global_position.z).length()
+	if none or far < 3.0:
+		_bgl_ui.set_mark(Vector2.INF, Vector2.ZERO, null, "")
+		return
+	var p := Vector3(_nx_at.x, maxf(_nx_at.y, _surf_h(_nx_at)) + 1.9, _nx_at.z)
+	var s: Vector2 = _bgl_ui.size
+	var room := Rect2(70.0, 170.0, maxf(10.0, s.x - 140.0), maxf(10.0, s.y - 330.0))
+	var at := _bgl_screen(p)
+	var dir := Vector2.ZERO
+	if cam.is_position_behind(p) or not room.has_point(at):
+		var v := cam.global_transform.affine_inverse() * p
+		dir = Vector2(v.x, -v.y if v.z < 0.0 else absf(v.z) * 0.3).normalized()
+		var c := room.get_center()
+		var k := minf(room.size.x * 0.5 / maxf(absf(dir.x), 0.001), room.size.y * 0.5 / maxf(absf(dir.y), 0.001))
+		at = c + dir * k
+	_bgl_ui.set_mark(at, dir, _nx_pic, "%d м" % roundi(far))
+
+# ───── КАЖДЫЙ КАДР ─────
+
+func _guide_tick(delta: float) -> void:
+	super(delta)
+	var on := _bgl_on() and world_on and scr == "play" and not big_map and player != null and not Game.menu_bg and try_biome == null
+	if _bgl_ui == null:
+		if not on:
+			return
+		_bgl_ui = GOAL_CARD.new()
+		_bgl_ui.name = "Goal"
+		hud_ui.add_child(_bgl_ui)
+	_bgl_ui.visible = on
+	hud_ui.goal_h = 92.0 if on and not _bgl.is_empty() else 0.0
+	if not on:
+		return
+	_gl_from_t = maxf(0.0, _gl_from_t - delta)
+	_bgl_t -= delta
+	if _bgl_t <= 0.0:
+		_bgl_t = 0.15
+		_bgl_build()
+		_bgl = _bgl_look()
+		_bgl["cap"] = "E" if _bgl_free() else "Tab" if String(_bgl.get("act", "")) == "make" else ""
+	if _bgl.has("key"):
+		_bgl_count()
+	else:
+		_bgl = {}
+	_bgl_ui.top = hud_ui.place_height() + 14.0
+	_bgl_ui.show_goal(_bgl)
+	var ban := hud_ui.get_node("%Banner") as Control   # крупные надписи — под целью
+	var y := maxf(110.0, _bgl_ui.top + 92.0 if not _bgl.is_empty() else 0.0)
+	ban.offset_bottom += y - ban.offset_top
+	ban.offset_top = y
+	_bgl_mark()

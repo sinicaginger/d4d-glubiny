@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Мерцающие грибы"
+plant = 2
+tall = 2.0
+vary = 0.35
+crown_form = 0
+puffs = 6
+crown_wide = 0.8
+crown_tall = 0.95
+trunk_bend = 1.0
+trunk_thick = 0.8
+ragged = 0.2
+leaf_light = Color(0.722, 1.000, 0.957, 1)
+leaf_mid = Color(0.345, 0.784, 0.910, 1)
+leaf_dark = Color(0.353, 0.373, 0.816, 1)
+bark_a = Color(0.933, 0.965, 1.000, 1)
+bark_b = Color(0.604, 0.651, 0.847, 1)
+spots_color = Color(0.918, 1.000, 1.000, 1)
+lands = PackedStringArray("mire", "wastes", "home")
+often = 0.4

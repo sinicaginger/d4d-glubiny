@@ -40,8 +40,19 @@ static func list() -> PackedStringArray:
 
 ## какая модель у этого человека («» — никакой). Пока — только у самого героя (мета hero_self, 05c_worn.gd)
 static func want(model: Node) -> String:
-	var nm := AnimeBody.conf().hero
-	return nm if nm != "" and model.has_meta("hero_self") and FileAccess.file_exists(DIR + nm + ".vrm") else ""
+	if not model.has_meta("hero_self"):
+		return ""
+	var look: Variant = model.get_meta("look") if model.has_meta("look") else null
+	var nm := pick(look as HeroLookDef)
+	if nm == HeroMaker.NAME:
+		return nm if HeroMaker.ready() else ""
+	return nm if nm != "" and FileAccess.file_exists(DIR + nm + ".vrm") else ""
+
+## имя модели по внешности: своё у героя (doll) важнее общего из config/anime.tres
+static func pick(look: HeroLookDef) -> String:
+	if look != null and look.doll != "":
+		return "" if look.doll == "Кубики" else look.doll
+	return AnimeBody.conf().hero
 
 ## на этом скелете сейчас герой из файла?
 static func on(sk: Skeleton3D) -> bool:
@@ -54,8 +65,8 @@ static func remove(sk: Skeleton3D) -> void:
 			ch.queue_free()
 
 ## надеть модель на скелет героя. false — файл не читается
-static func dress(sk: Skeleton3D, nm: String, worn := []) -> bool:
-	var src := _load(DIR + nm + ".vrm")
+static func dress(sk: Skeleton3D, nm: String, worn := [], look: HeroLookDef = null) -> bool:
+	var src := HeroMaker.src(look) if nm == HeroMaker.NAME else _load(DIR + nm + ".vrm")
 	if src.is_empty():
 		return false
 	var me := VrmHero.new()
@@ -122,11 +133,16 @@ static func _bone(st: GLTFState, i: int) -> String:
 
 static func _pic(st: GLTFState, i: int) -> Texture2D:
 	var im: Texture2D = st.get_images()[st.get_textures()[i].src_image]
+	if im.has_meta("mips"):     # get_image() читает картинку с видеокарты — это долго, спрашиваем один раз
+		return im
 	if im is ImageTexture and not (im as ImageTexture).get_image().has_mipmaps():
 		var p := (im as ImageTexture).get_image()
 		p.generate_mipmaps()
 		im = ImageTexture.create_from_image(p)
-		st.get_images()[st.get_textures()[i].src_image] = im
+		var l := st.get_images()
+		l[st.get_textures()[i].src_image] = im
+		st.set_images(l)
+	im.set_meta("mips", true)
 	return im
 
 static func _material(st: GLTFState, i: int, p: Dictionary) -> ShaderMaterial:
@@ -230,7 +246,7 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	var hb: int = at.call("head")      # рост — по макушке: уши и высокая причёска торчат сверх него и тело не ужимают
 	if hb >= 0:
 		top = minf(top, _my.get_bone_global_rest(hb).origin.y * CROWN)
-	var k := TALL / maxf(top, 0.1)
+	var k: float = src.get("tall", TALL) / maxf(top, 0.1)
 	var turn := Basis(Vector3.UP, PI if src["old"] else 0.0)
 	_my.transform = Transform3D(turn.scaled(Vector3.ONE * k), Vector3.ZERO)
 	add_child(_my)

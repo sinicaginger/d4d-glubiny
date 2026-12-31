@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+trunk = 1
+lands = PackedStringArray("home", "meadow")
+leaf_big = 1.0
+leaf_form = 1
+leaf_two = Color(0.663, 0.761, 0.290, 1)
+ragged = 0.35
+root_big = 1.8
+trunk_thick = 1.3
+trunk_bend = 0.9
+leaf_two_part = 0.0
+moss = 0.25
+crown_tall = 0.7
+bark_a = Color(0.5, 0.45, 0.36, 1)
+bark_b = Color(0.27, 0.23, 0.22, 1)
+title = "Кудрявый куст"
+plant = 1
+crown_form = 10
+puffs = 7
+twigs = 0.8
+crown_wide = 1.5
+tall = 1.8
+vary = 0.3
+boughs = 0
+often = 2.0
+clumps = 0.6
+airy = 0.2
+leaf_light = Color(0.62, 0.86, 0.3, 1)
+leaf_mid = Color(0.36, 0.7, 0.24, 1)
+leaf_dark = Color(0.1, 0.38, 0.24, 1)
