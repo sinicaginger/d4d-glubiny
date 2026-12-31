@@ -560,7 +560,8 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	if not _mob3d_cache.has(key):
 		_mob3d_put(key, plan[2].call())
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
-	m.set_meta("shape", shape)
+	if String(m.get_meta("shape", "")) != "raptor":   # у хищной птицы взмахи свои
+		m.set_meta("shape", shape)
 	var holder := Node3D.new()
 	holder.name = "Mob3DHolder"
 	holder.position.y = -by if shape != "flyer" and shape != "ghost" else 0.0

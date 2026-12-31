@@ -13,7 +13,7 @@ static func auto_shape(id: String) -> String:
 		"slime", "bloater", "fire_el": return "blob"
 		"rat", "hound": return "beast"
 		"spider", "beetle": return "bug"
-		"bat": return "flyer"
+		"bat", "galewing": return "flyer"
 		"ghost", "wraith": return "ghost"
 		"shroom": return "shroom"
 		"mimic": return ""
@@ -510,6 +510,8 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 		_hop(m, ph, mv, att, t)
 		return
 	match shape:
+		"raptor":
+			_raptor(m, t)
 		"blob", "shroom":
 			var sq := absf(sin(ph)) * 0.25 * mv + sin(t * 2.0) * 0.03 + att * 0.15
 			m.scale = Vector3(1.0 + sq * 0.6, 1.0 - sq, 1.0 + sq * 0.6)
@@ -573,6 +575,44 @@ static func animate(m: Node3D, ph: float, spd: float, att: float, t: float, flyi
 						c.rotation.x = att * 0.4
 			m.position.y = absf(sin(ph)) * 0.05 * mv
 			m.rotation.x = -att * 0.25
+
+## хищная птица: крыло гнётся в плече и в кисти. Метка fly = [взмах 0…1, сложены 0…1, нос вниз, крен, когти вперёд 0…1, сидит 0…1]
+## (в бою её ставит 12z9h_high_birds.gd), без метки — просто машет на месте
+static func _raptor(m: Node3D, t: float) -> void:
+	var f: Array = m.get_meta("fly", [0.8, 0.0, -0.25, 0.0, 0.5, 0.0])
+	if not m.has_meta("rest"):
+		var r := {}
+		for ch: Node3D in m.get_children():
+			r[String(ch.name)] = ch.position
+		m.set_meta("rest", r)
+	var rest: Dictionary = m.get_meta("rest")
+	if not rest.has("WingL") or not rest.has("TipL"):
+		return
+	var flap := float(f[0])
+	var fold := float(f[1])
+	var sit := float(f[5])
+	var up := sin(t * 9.0) * 0.8 * flap + (1.0 - flap) * (0.10 + sin(t * 1.3) * 0.04) - sit * 0.15
+	var tip := sin(t * 9.0 - 1.0) * 0.6 * flap - (1.0 - flap) * 0.05 - sit * 0.25
+	for s: float in [-1.0, 1.0]:
+		var q := "R" if s > 0.0 else "L"
+		var a := Quaternion(Vector3.UP, s * fold * 0.75) * Quaternion(Vector3.BACK, s * up)
+		var w := m.get_node_or_null("Wing" + q) as Node3D
+		var h := m.get_node_or_null("Tip" + q) as Node3D
+		if w == null or h == null:
+			continue
+		w.quaternion = a
+		h.position = (rest["Wing" + q] as Vector3) + a * ((rest["Tip" + q] as Vector3) - (rest["Wing" + q] as Vector3))
+		h.quaternion = a * Quaternion(Vector3.UP, s * fold * 0.65) * Quaternion(Vector3.BACK, s * tip)
+		var l := m.get_node_or_null("Leg" + q) as Node3D
+		if l != null:
+			l.rotation.x = -float(f[4]) * 1.75
+	var tail := m.get_node_or_null("Tail") as Node3D
+	if tail != null:
+		tail.rotation.x = sin(t * 9.0 + 2.0) * 0.08 * flap + sin(t * 2.1) * 0.04
+	# наклоняется вокруг середины туловища, а не вокруг лап
+	var mid := Vector3(0, (rest["WingL"] as Vector3).y, 0)
+	m.quaternion = Quaternion(Vector3.RIGHT, float(f[2])) * Quaternion(Vector3.BACK, float(f[3]))
+	m.position = mid - m.quaternion * mid - Vector3(0, float(f[0]) * sin(t * 9.0 - 1.5) * 0.06, 0)
 
 ## прыжки капли: на земле расплющилась, в воздухе вытянулась. Объём тот же: ниже — значит шире.
 ## Стоит — дышит и чуть покачивается; замах — приседает
