@@ -896,7 +896,7 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
 
 func reset_progress() -> void:
-	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "gfx": sv.get("gfx", {})}
+	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "hints": sv.get("hints", true), "gfx": sv.get("gfx", {})}
 	sv = default_save()
 	sv.merge(keep, true)
 	save_game()

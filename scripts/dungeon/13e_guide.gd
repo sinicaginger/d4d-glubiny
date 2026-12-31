@@ -35,6 +35,14 @@ func _guided() -> GuideDef:
 		_gd_def = load(GD_FILE) as GuideDef if ResourceLoader.exists(GD_FILE) else GuideDef.new()
 	return _gd_def
 
+## «Подсказки» в настройках игры: выключены — ни цели, ни значков, ни мыслей
+func _hints() -> bool:
+	return bool(Game.sv.get("hints", true))
+
+func _gd_top() -> float:   # где под картой свободно
+	var row := floori((CFG.minimap_size - 22.0) / 26.0) + 1   # реликвий в ряду, см. 13_hud.gd
+	return 18.0 + CFG.minimap_size + 12.0 + 26.0 * ceilf(relics.size() / float(row))
+
 func _world_begin() -> void:
 	super()
 	_gd_read = false
@@ -131,7 +139,7 @@ func _gd_lair() -> Dictionary:
 
 ## подумать что-то своё. true — герой подумает; false — мысли выключены, скажи иначе
 func _tip_say(text: String, secs := 0.0) -> bool:
-	if not _guided().enabled or not _guided().thoughts or not hud_ui.has_method("set_guide"):
+	if not _guided().enabled or not _guided().thoughts or not _hints() or not hud_ui.has_method("set_guide"):
 		return false
 	_gd_line.append([text, secs if secs > 0.0 else _guided().show_time])
 	return true
@@ -233,8 +241,8 @@ func _guide_tick(delta: float) -> void:
 		_gd_line.pop_front()
 		_gd_tip_t = 0.0
 	var a := clampf(minf(_gd_tip_t / 0.8, (_gd_tip_len - _gd_tip_t) / 1.6), 0.0, 1.0) if _gd_tip != "" else 0.0
-	var pic: Texture2D = _wheel_icon(_gd_goal.icon) if d.icon and _gd_goal != null and _gd_goal.icon != "" else null
-	hud_ui.set_guide(d, _gd_tip if d.thoughts else "", a, pic, 18.0 + CFG.minimap_size + 12.0)
+	var pic: Texture2D = _wheel_icon(_gd_goal.icon) if d.icon and _hints() and _gd_goal != null and _gd_goal.icon != "" else null
+	hud_ui.set_guide(d, _gd_tip if d.thoughts and _hints() else "", a, pic, _gd_top())
 
 func _gd_look(d: GuideDef) -> void:
 	if not _gd_read:
@@ -248,5 +256,5 @@ func _gd_look(d: GuideDef) -> void:
 			if _gd_open(s):
 				_gd_goal = s
 				break
-	if d.thoughts and _gd_tip == "" and _gd_line.is_empty() and _gd_calm <= 0.0 and not (d.quiet_in_fight and _gd_fight()):
+	if d.thoughts and _hints() and _gd_tip == "" and _gd_line.is_empty() and _gd_calm <= 0.0 and not (d.quiet_in_fight and _gd_fight()):
 		_gd_pick(d)

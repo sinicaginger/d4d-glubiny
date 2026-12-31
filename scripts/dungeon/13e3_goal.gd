@@ -1,10 +1,11 @@
 extends "res://scripts/dungeon/13e2_next_step.gd"
-# ГЛУБИНЫ · подземелье · БОЛЬШАЯ ЦЕЛЬ: одна, всегда на одном месте вверху по центру
+# ГЛУБИНЫ · подземелье · ЦЕЛЬ: одна, всегда на одном месте справа под картой
 # Цепочка файлов: 01_data → … → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
 # Дело — то же, что у мысли героя (_gd_goal, config/guide_steps): набрать → сделать → поставить → следующее.
 # Подобранное летит в цель, счётчик растёт. Всё есть — E делает сразу (если рядом нет ничего, что тоже ждёт E).
 # Вид — scripts/ui/goal_card.gd. Галочки — config/guide.tres → «Что дальше»: next_goal, next_mark.
+# Игрок выключил «Подсказки» в настройках — карточки, значков и «E делает» нет; нужное всё равно выпадает и тянется к герою.
 
 const GOAL_CARD := preload("res://scripts/ui/goal_card.gd")
 
@@ -19,6 +20,9 @@ var _bgl_house := false         # дом строят по цели: части 
 
 func _bgl_on() -> bool:
 	return _guided().enabled and _guided().next_goal
+
+func _bgl_seen() -> bool:   # и видна игроку
+	return _bgl_on() and _hints()
 
 func _prog_save(h: Dictionary) -> void:
 	super(h)
@@ -155,14 +159,14 @@ const BGL_LATER := ["campfire", "torch", "plant", "litter", "tent", "friend", "r
 
 func _find_interact() -> Dictionary:
 	var it := super()
-	return {} if BGL_LATER.has(String(it.get("kind", ""))) and scr == "play" and not sitting and _bgl_on() and _bgl_can() else it
+	return {} if BGL_LATER.has(String(it.get("kind", ""))) and scr == "play" and not sitting and _bgl_seen() and _bgl_can() else it
 
 # у жителя или сундука E занята: тогда Tab, «Крафт» откроется сам, цель в нём первая
 func _news_goto() -> String:
-	return "craft" if _bgl_on() and _bgl_can() and String(_bgl["act"]) == "make" else super()
+	return "craft" if _bgl_seen() and _bgl_can() and String(_bgl["act"]) == "make" else super()
 
 func _interact() -> void:
-	if _bgl_on() and _bgl_free() and scr == "play" and not big_map and _bgl_can():
+	if _bgl_seen() and _bgl_free() and scr == "play" and not big_map and _bgl_can():
 		_bgl_do()
 		return
 	super()
@@ -284,8 +288,7 @@ func _guide_tick(delta: float) -> void:
 		_bgl_ui = GOAL_CARD.new()
 		_bgl_ui.name = "Goal"
 		hud_ui.add_child(_bgl_ui)
-	_bgl_ui.visible = on
-	hud_ui.goal_h = 92.0 if on and not _bgl.is_empty() else 0.0
+	_bgl_ui.visible = on and _hints()
 	if not on:
 		return
 	_gl_from_t = maxf(0.0, _gl_from_t - delta)
@@ -299,10 +302,11 @@ func _guide_tick(delta: float) -> void:
 		_bgl_count()
 	else:
 		_bgl = {}
-	_bgl_ui.top = hud_ui.place_height() + 14.0
+	_bgl_ui.map_w = CFG.minimap_size
+	_bgl_ui.top = super._gd_top()
 	_bgl_ui.show_goal(_bgl)
-	var ban := hud_ui.get_node("%Banner") as Control   # крупные надписи — под целью
-	var y := maxf(110.0, _bgl_ui.top + 92.0 if not _bgl.is_empty() else 0.0)
-	ban.offset_bottom += y - ban.offset_top
-	ban.offset_top = y
 	_bgl_mark()
+
+# мысль героя встаёт под карточкой
+func _gd_top() -> float:
+	return super() + (_bgl_ui.height() if _bgl_ui != null and _bgl_ui.visible else 0.0)

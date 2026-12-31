@@ -18,6 +18,7 @@ const LISTS := {
 const HINTS := {
 	"Sens": "Как быстро поворачивается камера от движения мыши.",
 	"Fullscreen": "Игра на весь экран или в окне.",
+	"Hints": "Справа под картой видно, что делать дальше, а над нужным стоит значок.",
 	"Videos": "Здесь лежат записи экрана. Начать и остановить запись — F2 (клавиша key_rec в game_config).",
 	"Preset": "«Как задумано» — полная картинка. Остальные легче для компьютера.",
 	"Sharpness": "Разрешение 3D. Ниже — мягче картинка и заметно меньше работы видеокарте. Интерфейс остаётся чётким.",
@@ -44,6 +45,7 @@ func _ready() -> void:
 	%Fullscreen.toggled.connect(func(on: bool) -> void:
 		Game.sv["full"] = on
 		Game.apply_settings())
+	%Hints.toggled.connect(func(on: bool) -> void: Game.sv["hints"] = on)
 	%Videos.pressed.connect(Rec.open_folder)
 	%Reset.visible = allow_reset
 	%Line2.visible = allow_reset
@@ -113,6 +115,7 @@ func _sync() -> void:
 	%Sens.set_value_no_signal(float(Game.sv.get("sens", 1.0)))
 	%SensValue.text = "%.2f" % float(Game.sv.get("sens", 1.0))
 	%Fullscreen.set_pressed_no_signal(bool(Game.sv.get("full", false)))
+	%Hints.set_pressed_no_signal(bool(Game.sv.get("hints", true)))
 	var p := Gfx.current_preset()
 	%Preset.select(p if p >= 0 else %Preset.item_count - 1)
 	for key: String in LISTS:
