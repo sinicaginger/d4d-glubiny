@@ -28,6 +28,12 @@ var _cn_f_t := 0.0
 var _cn_xp := 0.0                   # сколько друзья уже набрали этой ночью у костра
 var _cn_xp_t := 0.0
 var _cn_was := false
+var _cn_nights := 0                 # сколько обычных ночей герой уже видел
+var _cn_brave_t := 0.0
+var _cn_bold := false               # глухая ночь, а герой только у огня: стоят вокруг, смелые заходят
+var _cn_bold_told := false
+var _cn_glow_m: ShaderMaterial = null
+var _cn_glow := 0.0                 # как сейчас светятся: к рассвету гаснут
 var cn_fresh := 0.0                 # сколько секунд ещё бодрость после сна дома
 
 func _cnd() -> CalmNightDef:
@@ -59,6 +65,8 @@ func _night_tick(delta: float) -> void:
 	var now := _cn_now()
 	if now and not _cn_was:
 		_cn_told = false
+		_cn_bold_told = false
+		_cn_nights += 1
 		_cn_got.clear()
 		_cn_xp = 0.0
 	_cn_was = now
@@ -75,21 +83,45 @@ func _update_enemies(delta: float) -> void:
 
 # здесь его не тронут: огонь, дом, палатка, приют, деревня, крыша
 func _cn_safe(p: Vector3) -> bool:
-	return _in_firelight(p) or _indoors(p) or _ds_safe(p, _cnd().home_safe) or _village_near(_cell_of(p), _cn_village())
+	return _in_firelight(p) or _cn_roof(p)
+
+# и без огня: дом, палатка, приют, деревня. Держат всю ночь
+func _cn_roof(p: Vector3) -> bool:
+	return _indoors(p) or _ds_safe(p, _cnd().home_safe) or _village_near(_cell_of(p), _cn_village())
 
 # у деревни тихо, если в ней кто-то живёт. Дома и жители выключены — это просто поле
 func _cn_village() -> float:
 	return 12.0 if _wdef().on_houses or _wdef().village_npcs else 0.0
 
+# насколько глухая ночь: 0 — вечер и утро, 1 — самая темнота. Час нарастает, час спадает
+func _cn_deep() -> float:
+	var d := _cnd()
+	if not d.tide or not _cn_now():
+		return 0.0
+	var len := fposmod(d.tide_hours.y - d.tide_hours.x, 24.0)
+	var h := fposmod(day_time * 24.0 - d.tide_hours.x, 24.0)
+	return clampf(minf(h, len - h) + 0.001, 0.0, 1.0) if h < len else 0.0
+
+# сколько их сейчас может быть рядом
+func _cn_most() -> int:
+	var d := _cnd()
+	var top := maxi(d.max_alive, d.tide_alive)
+	if d.tide_first > 0:
+		top = clampi(d.tide_first + maxi(0, _cn_nights - 1), d.max_alive, top)
+	return roundi(lerpf(d.max_alive, top, _cn_deep()))
+
 func _cn_rest(pp: Vector3) -> bool:
 	return not _cn_now() or not _cnd().prowl or driving or riding or swimming or timed.has("invis") or lab_still \
-		or (CFG.test_on and CFG.god_unseen) or _cn_safe(pp)
+		or (CFG.test_on and CFG.god_unseen) or _cn_safe(pp) and not _cn_bold
 
 func _cn_prowl_tick(delta: float) -> void:
 	var pp := player.global_position
 	for e: Dictionary in enemies:   # не заметил — идёт к герою. Герой у огня — бродит вокруг, в круг света не входит
 		if e.has("prowl") and not bool(e["aggro"]) and is_instance_valid(e["node"]):
+			var ep := (e["node"] as Node3D).global_position
 			e["wander"] = e["home"] if _cn_quiet else pp
+			if _cn_bold and _in_firelight(ep, -0.5):   # костёр зажгли прямо рядом с ним: отходит из света
+				e["wander"] = ep + Vector3(ep.x - pp.x, 0, ep.z - pp.z).normalized() * 8.0
 			e["wander_t"] = 1.0
 	_cn_t -= delta
 	_cn_think -= delta
@@ -97,8 +129,12 @@ func _cn_prowl_tick(delta: float) -> void:
 		return
 	_cn_think = 0.5
 	var d := _cnd()
+	var deep := _cn_deep()
+	_cn_bold = d.brave and deep > 0.5 and _in_firelight(pp) and not _cn_roof(pp)
 	var rest := _cn_rest(pp)
 	var n := _cn_sweep(pp, rest)
+	_cn_shine()
+	_cn_brave_tick(pp, rest)
 	_cn_hush(pp)
 	if rest:
 		_cn_quiet = true
@@ -106,11 +142,24 @@ func _cn_prowl_tick(delta: float) -> void:
 	if _cn_quiet:
 		_cn_quiet = false
 		_cn_t = d.first if n == 0 else minf(d.first, d.every.x)
-	if _cn_t > 0.0 or n >= d.max_alive or _ds_fight(pp) or climbing or wall_on or rope_on or _glade_busy(pp):   # не _wev_free: та закрывает всё начало пути, а дом строят там
+	if deep > 0.5:
+		_cn_t = minf(_cn_t, d.tide_every.y)
+	if _cn_t > 0.0 or n >= _cn_most() or deep < 0.5 and _ds_fight(pp) or climbing or wall_on or rope_on or _glade_busy(pp):   # не _wev_free: та закрывает всё начало пути, а дом строят там
 		return
-	_cn_t = randf_range(d.every.x, maxf(d.every.x, d.every.y))
+	var gap := d.every.lerp(d.tide_every, deep)
+	_cn_t = randf_range(gap.x, maxf(gap.x, gap.y))
 	var nd := _cn_pick(_cell_of(pp))
-	if nd == null or _beast_spawn(nd, pp, d.dist).is_empty():
+	var came := {} if nd == null else _beast_spawn(nd, pp, d.dist)
+	if not came.is_empty() and deep > 0.5 and n + 1 < _cn_most():   # второй — с другой стороны
+		var at := (came["node"] as Node3D).global_position
+		for i in 4:
+			var two := _beast_spawn(_cn_pick(_cell_of(pp)), pp, d.dist)
+			if two.is_empty():
+				break
+			if (at - pp).dot((two["node"] as Node3D).global_position - pp) < 0.0 or i == 3:
+				break
+			_cn_drop_enemy(two)
+	if came.is_empty():
 		_cn_t = 4.0   # встать негде: попробуем чуть позже
 	elif not _cn_told:
 		_cn_told = true
@@ -128,10 +177,13 @@ func _cn_sweep(pp: Vector3, rest: bool) -> int:
 		var p := en.global_position
 		var far := Vector2(p.x - pp.x, p.z - pp.z).length()
 		var seen := cam != null and cam.is_position_in_frustum(p + Vector3(0, 0.6, 0))
+		if _cn_bold and not e.has("brave"):
+			e["aggro"] = false   # в свет не идёт: стоит у края
 		if rest:
+			e.erase("brave")
 			if bool(e["aggro"]) and (_cn_safe(pp) or far > 14.0):
 				e["aggro"] = false
-			if not _cn_quiet:   # только что стало спокойно: отходит в темноту
+			if not _cn_quiet or _cn_roof(p):   # только что стало спокойно или рядом поставили палатку: отходит в темноту
 				var away := Vector3(p.x - pp.x, 0, p.z - pp.z).normalized()
 				e["home"] = p + away * 12.0
 		e["pw_t"] = float(e.get("pw_t", 0.0)) + 0.5
@@ -147,6 +199,70 @@ func _cn_sweep(pp: Vector3, rest: bool) -> int:
 			continue
 		n += 1
 	return n
+
+func _cn_drop_enemy(e: Dictionary) -> void:
+	(e["node"] as Node3D).queue_free()
+	for i in range(enemies.size() - 1, -1, -1):
+		if is_same(enemies[i], e):
+			enemies.remove_at(i)
+
+# герой в глухую ночь сидит у огня: раз в brave_every секунд ближний решается зайти. Больше одного сразу не бывает
+func _cn_brave_tick(pp: Vector3, rest: bool) -> void:
+	var d := _cnd()
+	if rest or not _cn_bold:
+		_cn_brave_t = d.brave_every * 0.5
+		return
+	_cn_brave_t -= 0.5
+	if _cn_brave_t > 0.0:
+		return
+	var best := {}
+	var bd := 26.0
+	for e: Dictionary in enemies:
+		if not e.has("prowl") or not is_instance_valid(e["node"]) or float(e["hp"]) <= 0.0:
+			continue
+		if e.has("brave"):
+			return
+		var r := (e["node"] as Node3D).global_position.distance_to(pp)
+		if r < bd:
+			bd = r
+			best = e
+	if best.is_empty():
+		return
+	_cn_brave_t = d.brave_every
+	best["brave"] = true
+	best["aggro"] = true
+	if not _cn_bold_told:
+		_cn_bold_told = true
+		if d.brave_thought != "" and has_method("_tip_say"):
+			call("_tip_say", d.brave_thought)
+
+# лунный свет по краям: накладка на модель. Обводка цели (target_outline.gd) на время занимает её место
+func _cn_shine() -> void:
+	var d := _cnd()
+	_cn_glow = move_toward(_cn_glow, d.moonlit_power if d.moonlit and _cn_now() else 0.0, 0.25)
+	if _cn_glow_m == null:
+		_cn_glow_m = ShaderMaterial.new()
+		_cn_glow_m.shader = load("res://shaders/moonlit.gdshader")
+	_cn_glow_m.set_shader_parameter("col", d.moonlit_color)
+	_cn_glow_m.set_shader_parameter("k", _cn_glow)
+	for e: Dictionary in enemies:
+		if not e.has("prowl") or not e.has("m3d_h") or not is_instance_valid(e["m3d_h"]):
+			continue
+		for mi: MeshInstance3D in (e["m3d_h"] as Node3D).find_children("*", "MeshInstance3D", true, false):
+			if _cn_glow <= 0.0:
+				if mi.material_overlay == _cn_glow_m:
+					mi.material_overlay = null
+			elif mi.material_overlay == null and mi.name != CharInk.NODE:
+				mi.material_overlay = _cn_glow_m
+
+# ночью есть за чем выходить: вещи вдвое чаще и лунник
+func _lt_from_mob(e: Dictionary, at: Vector3) -> void:
+	super(e, at)
+	if not e.has("prowl") or not _cnd().tide:
+		return
+	super(e, at)
+	if randf() < _cnd().petal and _materials().has(_cnd().flower):
+		_drop_item(at + Vector3(0.3, 0, 0.2), _mat_item(_cnd().flower, 1))
 
 # кто из здешних выйдет. null — здесь никто не водится
 func _cn_pick(c: Vector2i) -> NightMobDef:
@@ -169,10 +285,7 @@ func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
 		e.erase(k)
 	var d := _cnd()
 	if _ds_safe((e["node"] as Node3D).global_position, d.home_safe) and dist == d.dist:
-		(e["node"] as Node3D).queue_free()
-		for i in range(enemies.size() - 1, -1, -1):
-			if is_same(enemies[i], e):
-				enemies.remove_at(i)
+		_cn_drop_enemy(e)
 		return {}
 	e["prowl"] = true
 	e["dmg"] = float(e["dmg"]) * d.dmg_k
@@ -232,7 +345,13 @@ func _cn_hush(pp: Vector3) -> void:
 
 # к дому, приюту и палатке не подходят. Огонь и деревни — в 12b3_night.gd
 func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
-	mv = super(e, pos, mv)
+	if e.has("brave"):   # огня уже не боится, остального — да
+		var was := _fires
+		_fires = []
+		mv = super(e, pos, mv)
+		_fires = was
+	else:
+		mv = super(e, pos, mv)
 	var len := Vector2(mv.x, mv.z).length()
 	if not e.has("prowl") or len < 0.00001:
 		return mv
@@ -244,7 +363,7 @@ func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 
 func _night_seen_k(e: Dictionary) -> float:
 	if e.has("prowl"):
-		return 0.0 if _cn_quiet else 1.0 - minf(0.95, _food_k("quiet"))   # темнота ему не мешает
+		return 0.0 if _cn_quiet or _cn_bold and not e.has("brave") else 1.0 - minf(0.95, _food_k("quiet"))   # темнота ему не мешает
 	if _cn_still and _cn_plain(e):
 		return 0.0
 	var k := super(e)
@@ -298,6 +417,7 @@ func _cn_material() -> ShaderMaterial:
 func _fx_list() -> Array:
 	var out := super()
 	out.append([_cn_material(), null])
+	out.append(["res://shaders/moonlit.gdshader", null])
 	return out
 
 func _cn_grow(land: Vector2i, md: MaterialDef, pp: Vector3) -> void:
@@ -440,11 +560,13 @@ func _climate_items(items: Array) -> void:
 func _night_save(h: Dictionary) -> void:
 	super(h)
 	h["fresh"] = cn_fresh
+	h["cn_nights"] = _cn_nights
 	h["moon_got"] = [_cr_day, _cn_got.keys().map(func(v: Vector2i) -> Array: return [v.x, v.y]), _cn_xp] if _cn_was else []
 
 func _night_load(h: Dictionary) -> void:
 	super(h)
 	cn_fresh = float(h.get("fresh", 0.0))
+	_cn_nights = int(h.get("cn_nights", 0))
 	_cn_got.clear()
 	_cn_xp = 0.0
 	_cn_was = false

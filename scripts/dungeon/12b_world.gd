@@ -2738,7 +2738,8 @@ func _needs_tick(delta: float) -> void:
 	# бодрость
 	var tire := 100.0 / maxf(1.0, wd.tired_minutes * 60.0)
 	if sitting:
-		need_rest = minf(100.0, need_rest + wd.rest_sit * (3.0 if warm_src else 1.0) * dt)
+		if need_rest < wd.rest_sit_to:   # дальше — только сон
+			need_rest = minf(wd.rest_sit_to, need_rest + wd.rest_sit * (3.0 if warm_src else 1.0) * dt)
 	else:
 		var run := Vector2(player.velocity.x, player.velocity.z).length() > MOVE_SPEED * 0.8
 		need_rest = maxf(0.0, need_rest - tire * (1.5 if run else 1.0) * dt)
