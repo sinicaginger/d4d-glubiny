@@ -14,13 +14,14 @@ const DRAWN := {
 	"puhl": Color("f6e2b8"), "listouh": Color("d8b98c"), "kaplyush": Color("6fc3ea"), "kamnelob": Color("b9aa96"), "mertsun": Color("6b62a8"), "gromushek": Color("56627e"),
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
 	"ogonyok": Color(1, 0.42, 0.07), "ogonyok_big": Color(1, 0.42, 0.07), "fonarych": Color(0.36, 0.25, 0.17), "fonarych_big": Color(0.36, 0.25, 0.17),
+	"galewing": Color("f4e6cc"), "galewing_big": Color("f6ecd8"),
 	"archer": Color("7cb84e"), "archer_big": Color("7cb84e"), "thief": Color("7cb84e"), "thief_big": Color("7cb84e"), "guard": Color("f4ead6"), "guard_big": Color("f4ead6"),
 	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483"),
 	"puhl_big": Color("f6e2b8"), "kaplyush_big": Color("6fc3ea"), "mertsun_big": Color("6b62a8"), "gromushek_big": Color("56627e"), "peschen_big": Color("e8c27a"),
 	"snezhen_big": Color("f3f7fc"), "parusenok_big": Color("f6e0bd"), "ovechka_big": Color("faf4e6"), "tyulyunya_big": Color("e6edfa"),
 	"shroom_big": Color("b56bea"), "beetle_big": Color("43a985"), "spider_big": Color("5a4a96"), "rat_big": Color("9a937f"), "bat_big": Color("5f5fa8"), "ghost_big": Color("dfeefc"), "bloater_big": Color("8f9a6e"), "fire_el_big": Color("ff9632"), "wraith_big": Color("6062b4"), "golem_big": Color("9a98ac"), "skeleton_big": Color("f4ead6"), "slime_big": Color(1, 0.6, 0.66), "ember_big": Color(0.17, 0.14, 0.17)}       # взрослые
 # у кого движение своё (MobModel.animate): лапки жука, крылья, парение, сплющивание. Остальные шагают
-const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob"}
+const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob", "galewing": "raptor"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
 static var _whole := {}       # имя → одна сетка на всё, для дальних
 static var _lock := Mutex.new()
@@ -51,18 +52,25 @@ static func is_grown(d: CreatureDef) -> bool:
 static func of(d: CreatureDef) -> String:
 	return d.id + "_big" if is_grown(d) else d.id
 
-static func _kit(id: String) -> Dictionary:
+# Замок — только на словарь. Грузить и строить под ним нельзя: фону для этого нужен главный поток, а тот может ждать этот же замок
+static func _kept(box: Dictionary, id: String, made: Variant = null) -> Variant:
 	_lock.lock()
-	if not _kits.has(id):
-		var k := {}
-		var n := (load(DIR + id + ".glb") as PackedScene).instantiate()
-		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-			k[String(mi.name)] = [mi.mesh, mi.position]
-		n.free()
-		_kits[id] = k
-	var out: Dictionary = _kits[id]
+	if made != null and not box.has(id):
+		box[id] = made
+	var out: Variant = box.get(id)
 	_lock.unlock()
 	return out
+
+static func _kit(id: String) -> Dictionary:
+	var had: Variant = _kept(_kits, id)
+	if had != null:
+		return had
+	var k := {}
+	var n := (load(DIR + id + ".glb") as PackedScene).instantiate()
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		k[String(mi.name)] = [mi.mesh, mi.position]
+	n.free()
+	return _kept(_kits, id, k)
 
 static func material(id: String, body: Color, fade := false, tex := "_c") -> ShaderMaterial:
 	var c := AnimeBody.conf()
@@ -125,18 +133,16 @@ static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
 
 # все части одной сеткой, со своими упрощениями вдали
 static func _one(id: String, kit: Dictionary) -> Mesh:
-	_lock.lock()
-	if not _whole.has(id):
-		var st := SurfaceTool.new()
-		for p: String in kit:
-			st.append_from(kit[p][0], 0, Transform3D(Basis.IDENTITY, kit[p][1]))
-		var im := ImporterMesh.new()
-		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-		im.generate_lods(25.0, 60.0, [])
-		_whole[id] = im.get_mesh()
-	var m: Mesh = _whole[id]
-	_lock.unlock()
-	return m
+	var had: Variant = _kept(_whole, id)
+	if had != null:
+		return had
+	var st := SurfaceTool.new()
+	for p: String in kit:
+		st.append_from(kit[p][0], 0, Transform3D(Basis.IDENTITY, kit[p][1]))
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	im.generate_lods(25.0, 60.0, [])
+	return _kept(_whole, id, im.get_mesh())
 
 ## свой материал одному врагу: вспышка от удара, таяние
 static func tinted(m: Node3D, fade: bool) -> ShaderMaterial:

@@ -9,6 +9,7 @@ const PixelArt = preload("res://scripts/common/pixel_art.gd")
 
 const TABLE := {
 	"bat": ["ghost", {"W": Color(0.4, 0.35, 0.5)}, 0.06, 16.0, 1.3],
+	"galewing": ["ghost", {"W": Color(0.95, 0.9, 0.8)}, 0.075, 16.0, 1.1],
 	"slime": ["ghost", {"W": Color(0.3, 0.9, 0.4)}, 0.07, 16.0, 0.0],
 	"rat": ["rat", {}, 0.06, 16.0, 0.0],
 	"spider": ["spider", {}, 0.065, 16.0, 0.0],

@@ -493,18 +493,30 @@ func _mob3d_warm() -> void:
 func _mob3d_take(key: String, wait: bool) -> void:
 	if _mob3d_job.is_empty() or _mob3d_job["key"] != key or not (wait or WorkerThreadPool.is_task_completed(_mob3d_job["task"])):
 		return
-	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+	_mob3d_wait()
 	if _mob3d_cache.has(key):
 		(_mob3d_job["out"] as Node).free()
 	else:
 		_mob3d_put(key, _mob3d_job["out"])
 	_mob3d_job = {}
 
+# фон читает картинки и сетки, а их принимает главный поток: просто ждать нельзя — оба встанут навсегда. Ждём и принимаем
+func _mob3d_wait() -> void:
+	while not WorkerThreadPool.is_task_completed(_mob3d_job["task"]):
+		RenderingServer.force_sync()
+		OS.delay_usec(200)
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+
+# дождаться модели, которую сейчас собирает фон
+func _mob3d_ready_now() -> void:
+	if not _mob3d_job.is_empty():
+		_mob3d_take(_mob3d_job["key"], true)
+
 # дождаться фона и выбросить, что он собрал
 func _mob3d_stop() -> void:
 	if _mob3d_job.is_empty():
 		return
-	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
+	_mob3d_wait()
 	(_mob3d_job["out"] as Node).free()
 	_mob3d_todo.push_front(_mob3d_job["kind"])
 	_mob3d_job = {}
@@ -555,7 +567,8 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	if not _mob3d_cache.has(key):
 		_mob3d_put(key, plan[2].call())
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
-	m.set_meta("shape", shape)
+	if String(m.get_meta("shape", "")) != "raptor":   # у хищной птицы взмахи свои
+		m.set_meta("shape", shape)
 	var holder := Node3D.new()
 	holder.name = "Mob3DHolder"
 	holder.position.y = -by if shape != "flyer" and shape != "ghost" else 0.0
