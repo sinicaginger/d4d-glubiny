@@ -14,3 +14,4 @@ mobs = Array[String](["bat"])
 mob_chance = 0.04
 armor = 1.5
 speed = 0.05
+dust = 1.0

@@ -7,6 +7,7 @@ script = ExtResource("1")
 title = "Валенки"
 description = "Скрипят по снегу громче, чем сам снег."
 where = 1
+basic = true
 need_1 = "hide"
 count_1 = 3
 gives = 6

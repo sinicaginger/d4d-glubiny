@@ -13,3 +13,4 @@ places = Array[String](["mire", "abyss", "wastes"])
 mobs = Array[String](["bloater", "oilling"])
 armor = 2
 stamina = 3
+dust = 1.0
