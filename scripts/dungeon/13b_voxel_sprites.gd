@@ -359,14 +359,28 @@ func _vs_update() -> void:
 		var sid := s.get_instance_id()
 		var body := IconVox.body(tex)   # вещь с иконкой из кубиков: та же модель
 		var key := "%s|%d" % [tex.get_rid().get_id() if tex != null else 0, int(s.flip_h)]
+		var fine := body != null and not CFG.pixel_view and IconFine.on(body.path)   # настоящая модель вместо кубиков (icon_fine.gd)
+		if fine:
+			key += "f"
+			if String(_vs_tex.get(sid, "")) != key and not IconFine.loaded(body.path):
+				mi.mesh = null
+				IconFine.clear(mi)
+				continue
 		if not _vs_tex.has(sid) or _vs_tex[sid] != key:
 			_vs_tex[sid] = key
-			mi.mesh = body.mesh if body != null else _vs_mesh(tex, mode, s.flip_h, hand) if tex != null else null
+			if fine:
+				mi.set_meta("fine", IconFine.fill(mi, body.path, body.ov, 0.25))
+			else:
+				IconFine.clear(mi)
+			mi.mesh = null if fine else body.mesh if body != null else _vs_mesh(tex, mode, s.flip_h, hand) if tex != null else null
 			mi.material_override = _vs_material(s.shaded)
 		mi.set_instance_shader_parameter("mod", s.modulate)
 		var sc := s.pixel_size
 		var fit := Transform3D.IDENTITY
-		if body != null:
+		if fine:
+			fit = IconBody.stand(mi.get_meta("fine"), IconFine.lies(body.path, mi.get_meta("fine")), IconVox.def().lean * (-1.0 if s.flip_h else 1.0))
+			sc = float(s.get_meta("vox_m", 0.45))
+		elif body != null:
 			fit = body.pose(IconVox.def().lean * (-1.0 if s.flip_h else 1.0))
 			if body.size == Vector3.ZERO:
 				fit = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO)   # сетка ещё собирается: наполнится уже после этого кадра и не мелькнёт огромной

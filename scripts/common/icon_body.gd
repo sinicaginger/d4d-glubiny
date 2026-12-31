@@ -17,6 +17,9 @@ var _n := 0
 
 ## фигура ростом с иконку: самая длинная сторона — 1. lean — наклон длинной вещи, градусы
 func pose(lean: float) -> Transform3D:
+	return stand(size, lay, lean)
+
+static func stand(size: Vector3, lay: bool, lean: float) -> Transform3D:
 	if size == Vector3.ZERO:
 		return Transform3D.IDENTITY
 	var k := 1.0 / maxf(size.x, maxf(size.y, size.z))

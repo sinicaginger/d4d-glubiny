@@ -3,6 +3,7 @@ extends RefCounted
 ## ИКОНКИ ВЕЩЕЙ ИЗ КУБИКОВ: модель models/icons/<имя>.vox или пиксельная картинка → картинка в 3/4. Настройки — config/icons.tres.
 ## Каждая иконка рисуется один раз, в фоновом потоке, и дальше это обычная картинка: кадров она не стоит.
 ## Та же модель фигурой в руках и в мире — icon_body.gd.
+## Есть у вещи настоящая модель и стоит галочка fine — вместо кубиков снимается она (icon_fine.gd).
 ## Пока она рисуется (первые кадры), в той же картинке видна прежняя пиксельная.
 ##
 ## Перекраска (редкость, стихия): первые 16 цветов палитры — «краски» с буквами SLOTS, следующие 16 — они же темнее,
@@ -137,6 +138,12 @@ static func redraw() -> void:
 		_order(key)
 		_rebody(key)
 
+## поменяли свет аниме-вещей (config/anime.tres) — переснять те, что с настоящей моделью
+static func relight() -> void:
+	for key: String in _made:
+		if IconFine.on(_made[key]["path"]):
+			_order(key)
+
 static func _rebody(key: String) -> void:
 	var b: IconBody = (_made[key]["tex"] as Texture2D).get_meta("body")
 	if b._n > 0:
@@ -174,6 +181,15 @@ static func _order(key: String) -> void:
 	var pic: Image = m["pic"]
 	var ov: Dictionary = m["ov"]
 	var lay := lies(path)
+	if IconFine.on(path):
+		var fresh := func() -> bool: return _made.has(key) and int(_made[key]["n"]) == n
+		IconFine.shoot(path, ov, d, fresh, func(shot: Image) -> void:
+			if not fresh.call():
+				return
+			id[0] = WorkerThreadPool.add_task(func() -> void:
+				var img := IconFine.finish(shot, d) if shot != null else draw(cells_of(path, pic, ov), d, lay)
+				_ready.call_deferred(key, n, img, id), false, "иконка"))
+		return
 	id[0] = WorkerThreadPool.add_task(func() -> void:
 		var img := draw(cells_of(path, pic, ov), d, lay)
 		_ready.call_deferred(key, n, img, id), false, "иконка")
@@ -278,8 +294,7 @@ static func draw(cells: Dictionary, d: IconsDef, lay := false) -> Image:
 		hi = hi.max(p)
 	var size := hi - lo + Vector3i.ONE
 	lay = lay or size.z > int(2.3 * maxi(size.x, size.y))
-	var lean := d.lean if lay else 0.0
-	var b := Basis(Vector3.RIGHT, deg_to_rad(d.above)) * Basis(Vector3.UP, deg_to_rad(d.turn * (0.6 if lay else 1.0))) * Basis(Vector3.BACK, -deg_to_rad(lean))
+	var b := view(d, lay)
 	# оси модели (вправо, вглубь, вверх) на экране: x — вправо, y — вверх, z — к зрителю
 	var ax: Array[Vector3] = [b * Vector3.RIGHT, b * Vector3.FORWARD, b * Vector3.UP]
 	var half := Vector2(absf(ax[0].x) + absf(ax[1].x) + absf(ax[2].x), absf(ax[0].y) + absf(ax[1].y) + absf(ax[2].y)) * 0.5
@@ -341,6 +356,17 @@ static func draw(cells: Dictionary, d: IconsDef, lay := false) -> Image:
 			var c := Color(minf(base.r * tone.r * sh, 1.0), minf(base.g * tone.g * sh, 1.0), minf(base.b * tone.b * sh, 1.0))
 			for r: Rect2i in f["rows"]:
 				img.fill_rect(Rect2i(r.position + at, r.size), c)
+	return outlined(img, d)
+
+## поворот вещи на иконке; lay — длинная, лежит по диагонали
+static func view(d: IconsDef, lay: bool) -> Basis:
+	return Basis(Vector3.RIGHT, deg_to_rad(d.above)) * Basis(Vector3.UP, deg_to_rad(d.turn * (0.6 if lay else 1.0))) * Basis(Vector3.BACK, -deg_to_rad(d.lean if lay else 0.0))
+
+## обводка и уменьшение вдвое: img — картинка 2×pixels
+static func outlined(img: Image, d: IconsDef) -> Image:
+	var px := d.pixels
+	var big := px * 2
+	var rim := d.outline * 2.0
 	if rim > 0.0:
 		var ink := Image.create(big, big, false, Image.FORMAT_RGBA8)
 		ink.fill(d.outline_color)

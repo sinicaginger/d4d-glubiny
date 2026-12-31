@@ -7,6 +7,9 @@ const DIST := 4.0        # от камеры до вещи
 const FIT := 0.98        # какую часть картинки занимает вещь: ближний край из-за перспективы крупнее
 
 var _body: IconBody
+var _fine := ""          # чья настоящая модель стоит вместо кубиков («» — кубики)
+var _size := Vector3.ZERO
+var _lay := false
 var _fit := []           # под что подогнана модель сейчас
 var _turn := 0.0
 var _last := 0
@@ -21,7 +24,7 @@ func show_item(texture: Texture2D, title: String, color: Color, kind: String, te
 		_turn = IconVox.def().turn   # сначала стоит, как на иконке
 	_body = b
 	if b != null:
-		%Model.mesh = b.mesh
+		_dress()
 		%Pic.texture = %View.get_texture()
 		%Pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	else:   # иконки выключены или картинка плоская
@@ -34,6 +37,23 @@ func show_item(texture: Texture2D, title: String, color: Color, kind: String, te
 	_last = Time.get_ticks_usec()
 	show()
 	_draw_model()
+
+# что стоит в окошке: настоящая модель (icon_fine.gd), пока она читается или её нет — кубики
+func _dress() -> void:
+	var nm := _body.path if IconFine.on(_body.path) else ""
+	var key := "%s|%d" % [nm, _body.get_instance_id()]
+	if nm == "" or not IconFine.loaded(nm):
+		if _fine != "":
+			IconFine.clear(%Model)
+			_fine = ""
+		%Model.mesh = _body.mesh if nm == "" else null
+		_size = _body.size if nm == "" else Vector3.ZERO
+		_lay = _body.lay
+	elif _fine != key:
+		_fine = key
+		%Model.mesh = null
+		_size = IconFine.fill(%Model, nm, _body.ov)
+		_lay = IconFine.lies(nm, _size)
 
 func _process(_delta: float) -> void:
 	if not visible:
@@ -59,7 +79,8 @@ func _draw_model() -> void:
 	if %View.size != px:
 		%View.size = px
 	%View.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var fit := [_body, _body.size, inner, d.card_above, d.card_lean]
+	_dress()
+	var fit := [_body, _size, inner, d.card_above, d.card_lean]
 	if fit != _fit:
 		_fit = fit
 		_fit_model(inner.x / inner.y, deg_to_rad(d.card_above), d.card_lean)
@@ -69,16 +90,16 @@ func _draw_model() -> void:
 func _fit_model(aspect: float, above: float, lean: float) -> void:
 	var half := DIST * tan(deg_to_rad(%Cam.fov * 0.5))
 	%Cam.look_at_from_position(Vector3(0.0, sin(above), cos(above)) * DIST, Vector3.ZERO)
-	%Model.visible = _body.size != Vector3.ZERO   # сетка ещё собирается
+	%Model.visible = _size != Vector3.ZERO   # сетка ещё собирается
 	if not %Model.visible:
 		return
-	var b := Basis(Vector3.BACK, -deg_to_rad(lean)) if _body.lay else Basis.IDENTITY
+	var b := Basis(Vector3.BACK, -deg_to_rad(lean)) if _lay else Basis.IDENTITY
 	var side := 0.0
 	var up := 0.0
 	for x: float in [-0.5, 0.5]:
 		for y: float in [-0.5, 0.5]:
 			for z: float in [-0.5, 0.5]:
-				var p := b * (_body.size * Vector3(x, y, z))
+				var p := b * (_size * Vector3(x, y, z))
 				var r := Vector2(p.x, p.z).length()
 				side = maxf(side, r)
 				up = maxf(up, absf(p.y) * cos(above) + r * sin(above))

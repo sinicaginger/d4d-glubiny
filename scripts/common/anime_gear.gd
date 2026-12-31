@@ -71,6 +71,13 @@ static func reset() -> void:
 	_cut.clear()
 	_mats.clear()
 
+## выбросить из памяти: надетому это не мешает, понадобится — прочитается снова
+static func forget(nm: String) -> void:
+	_files.erase(nm)
+	for k: String in _mats.keys():
+		if k.begins_with(nm + "|"):
+			_mats.erase(k)
+
 static func _file(nm: String) -> Dictionary:
 	if _files.has(nm):
 		return _files[nm]
