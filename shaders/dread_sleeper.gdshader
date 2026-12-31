@@ -105,11 +105,12 @@ void fragment() {
 		float edge = pow(1.0 - facing, 2.2);
 		c += rim * watch * (0.22 * clamp(dot(n, watch_dir), 0.0, 1.0) + 1.1 * edge * smoothstep(-0.4, 0.7, dot(n, watch_dir))) * COLOR.g;
 		c += pulse * exp(-length(at) * 7.0) * (0.25 + 0.55 * heart) * watch * (1.0 - let_go);      // место, где входит провод
-		// отпущенный наливается тёплым светом изнутри, становится прозрачным и тает от краёв к сердцу
-		float warm = smoothstep(0.0, 0.45, let_go);
-		c = mix(c, vec3(1.0, 0.80, 0.52) * (0.30 + 0.45 * facing * COLOR.g + 0.9 * exp(-length(at - vec3(0.0, -0.35, 0.0)) * 3.2)), warm);
-		float dust = 0.5 + 0.5 * sin(at.x * 61.0 + 3.0 * sin(at.y * 47.0)) * sin(at.y * 53.0 + 2.0 * sin(at.z * 59.0));
-		a *= seen * mix(1.0, smoothstep(0.0, 0.5, facing + 0.55 - let_go * 0.9), warm) * (1.0 - smoothstep(0.45 + 0.3 * dust, 0.7 + 0.3 * dust, let_go));
+		// отпущенный становится прозрачным: светится только край и огонёк в груди, потом гаснут и они
+		float warm = smoothstep(0.0, 0.35, let_go);
+		float line = pow(1.0 - facing, 1.6);
+		float ember = exp(-length(at - vec3(0.0, -0.32, 0.12)) * 6.0);
+		c = mix(c, vec3(1.0, 0.72, 0.42) * (0.10 + 1.1 * line + 1.6 * ember), warm);
+		a *= seen * mix(1.0, clamp(0.14 + 0.9 * line + 0.8 * ember, 0.0, 1.0), warm) * (1.0 - smoothstep(0.35, 1.0, let_go));
 	}
 	ALBEDO = mix(c, mist, haze * 0.45) * light;
 	ALPHA = a;
