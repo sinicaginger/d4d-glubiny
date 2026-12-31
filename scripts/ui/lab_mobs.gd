@@ -121,8 +121,8 @@ static func _biome(w: Control, rows: Control, path: String) -> void:
 		rows.add_child(ui._button("Никого здесь", func() -> void:
 			w.put(path, "packs", 0)
 			w.fill.call_deferred()))
-	if w.val(W, "on_camps"):
-		rows.add_child(w._row(path, w._prop(path, "camp_kinds"), "Кто в лагерях и руинах"))
+	if w.val("res://config/mob_camps.tres", "enabled") or w.val(W, "on_ruins"):
+		rows.add_child(w._row(path, w._prop(path, "camp_kinds"), "Кто ещё в лагерях, кроме этих, и кто в руинах"))
 	rows.add_child(HSeparator.new())
 
 # кто живой рядом с героем и из какого списка

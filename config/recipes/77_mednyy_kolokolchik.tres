@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Медный колокольчик"
+description = "Его слышат только те, кто тебя любит."
+where = 1
+basic = true
+need_1 = "heart"
+count_1 = 2
+need_2 = "copper"
+count_2 = 8
+need_3 = "star"
+count_3 = 2
+gives = 12
+item = "02_bell"

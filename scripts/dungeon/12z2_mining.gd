@@ -523,7 +523,7 @@ func _grot_chest(rec: Dictionary) -> void:
 # за крепким завалом — чудо, которого ещё нет
 func _lt_chest(it: Dictionary, at: Vector3, q: int) -> bool:
 	var ok := super(it, at, q)
-	if int(it.get("grot", 0)) >= 2 and _mng().grot_wonder and _wdc().enabled:
+	if int(it.get("grot", 0)) >= 2 and _mng().grot_wonder and _wdc().enabled and _wdc().way != 3:
 		var pool := _wd_defs().filter(func(e: Array) -> bool: return (e[1] as WonderDef).enabled and not _wd_has(e[0]) and not _lt_lies(e[0]))
 		if not pool.is_empty():
 			_drop_item(at, _make_wonder(pool.pick_random()[0]))
