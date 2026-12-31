@@ -866,3 +866,13 @@ func _mat_eats(_it: Dictionary) -> bool:
 
 func _gar_wild_ids() -> Array:
 	return []
+
+# свой двор (12z9d_yard.gd)
+func _yd_where(_p: HomePartDef) -> String:
+	return ""
+
+func _yd_any() -> bool:
+	return false
+
+func _yd_near(_r: float) -> bool:
+	return false

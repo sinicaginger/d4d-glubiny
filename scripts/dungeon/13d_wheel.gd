@@ -179,7 +179,7 @@ func _wheel_camp() -> Array[Dictionary]:
 			var need := tent_at.is_empty() and _nt_tent_craft()   # палатку мастерят (config/night_turn.tres)
 			var have := _mat_count(NT_TENT) if need else 0
 			out.append(_wheel_do("camp", 3, "Свернуть палатку" if near else "Палатка", "" if near else ("Сначала сделай её на вкладке «Крафт»" if need and have == 0 else "Поставить перед собой, на ровном месте"), _wheel_pic("do_tent"), _tent_key, have))
-	if _dom_on() and surface:
+	if _dom_tab_on() and surface:
 		out.append(_wheel_do("camp", 4, _domd().title, "Построить, пристроить, обставить", _wheel_pic("do_home"), _dom_open))
 	return out
 
