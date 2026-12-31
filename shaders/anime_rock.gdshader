@@ -70,11 +70,11 @@ void fragment() {
 	edge = smoothstep(0.52, 0.66, UV2.y + (b - 0.5) * 0.4 + (a - 0.58) * 0.9) * (1.0 - smoothstep(60.0, 140.0, far) * 0.6);
 	c = mix(c, c * 1.35 + vec3(0.055, 0.05, 0.045), edge * (gem > 0.5 ? 1.0 : 0.85));
 	// мох: ровное пятно на верхних гранях, край рваный, под ним тёмная черта
-	float mo = COLOR.a > 0.01 ? up - mix(1.02, 0.42, COLOR.a) + (n3(q * 0.8 + 5.0) - 0.5) * 0.9 + (b - 0.5) * 0.16 : -1.0;
+	float mo = COLOR.a > 0.01 ? up - mix(1.02, 0.42, COLOR.a) + (n3(q * 0.8 + 5.0) - 0.5) * (pic_on > 0.0 ? 0.35 : 0.9) + (b - 0.5) * 0.16 : -1.0;
 	float rimline = smoothstep(-0.09, -0.03, mo);
 	c *= mix(1.0, 0.66, rimline);
 	float ms = smoothstep(0.0, 0.03, mo);
-	vec3 mc = pow(vec3(UV, UV2.x), vec3(2.2)) * (0.86 + 0.34 * smoothstep(0.45, 0.55, b));
+	vec3 mc = pow(vec3(UV, UV2.x), vec3(2.2)) * (pic_on > 0.0 ? 0.96 + 0.12 * b : 0.86 + 0.34 * smoothstep(0.45, 0.55, b));
 	c = mix(c, mc, ms);
 	edge *= 1.0 - ms;
 	float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));

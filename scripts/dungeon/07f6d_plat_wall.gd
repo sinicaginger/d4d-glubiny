@@ -9,6 +9,7 @@ const PW_W := 4.6           # средняя глыба: ширина, высо�
 const PW_H := 10.0
 const PW_D := 4.2
 
+var _pw_near := {}          # клетки рядом с вещами и стаями: глыбы там почти не выступают
 var _pw_made := {}          # глыба и цвет налёта → [сетка, точки для столкновений]
 
 func _plat_blocks() -> void:
@@ -16,6 +17,7 @@ func _plat_blocks() -> void:
 	if plat_b.is_empty() or _plat_n.is_empty():
 		return
 	var t0 := Time.get_ticks_msec()
+	_pw_things()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("plateau wall") + int(surf_loc.get("seed", 1))
 	var body := StaticBody3D.new()
@@ -45,7 +47,7 @@ func _plat_blocks() -> void:
 			for y in range(-2, 3):
 				for x in range(-2, 3):
 					for t: Vector3 in taken.get(key + Vector2i(x, y), []):
-						near = near or Vector2(t.x, t.y).distance_to(p) < (minf(t.z * 0.6, 2.6) if back else t.z)
+						near = near or Vector2(t.x, t.y).distance_to(p) < (minf(t.z * 0.5, 1.9) if back else t.z)
 			if near:
 				continue
 			var wide := rng.randf_range(0.7, 0.95) if back else rng.randf_range(0.75, 1.15) if rng.randf() < 0.6 else rng.randf_range(1.15, 1.75)
@@ -70,6 +72,28 @@ func _plat_blocks() -> void:
 	world_root.add_child(body)
 	print("Стена плато: столбов %d, глыб %d, %d мс" % [taken.size(), n, Time.get_ticks_msec() - t0])
 
+# что уже стоит у стены: сундуки, травы, люди, стаи, входы в логова
+func _pw_things() -> void:
+	_pw_near.clear()
+	var at: Array[Vector2i] = []
+	for it: Dictionary in interacts:
+		if it.has("pos"):
+			at.append(_cell_of(it["pos"]))
+	for v: Variant in _packs.values():
+		for rec: Dictionary in (v as Array):
+			if rec.has("cell"):
+				at.append(rec["cell"])
+			elif rec.get("at") is Vector3:
+				at.append(_cell_of(rec["at"]))
+	for cv: Dictionary in surf_caves:
+		at.append(cv["cell"])
+		if cv.has("front"):
+			at.append(cv["front"])
+	for c in at:
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				_pw_near[c + Vector2i(x, y)] = true
+
 # куда смотрит стена: от верха к низу, по земле в нескольких метрах вокруг
 func _pw_out(p: Vector2) -> Vector2:
 	var v := Vector2.ZERO
@@ -92,7 +116,9 @@ func _pw_column(p: Vector2, wide: float, back: bool, rng: RandomNumberGenerator,
 	var c := Vector2i((hi / CELL).floor())
 	var under := _surf_biome_at(Vector2i((lo / CELL).floor()))
 	var over := _surf_biome_at(c)
-	var stick := rng.randf_range(0.0, 0.5) if back else rng.randf_range(0.5, 2.4) + wide * 0.7      # насколько столб выходит из стены: отсюда выступы и вырезы
+	var stick := rng.randf_range(0.35, 0.8) if back else rng.randf_range(0.5, 2.4) + wide * 0.7      # насколько столб выходит из стены: отсюда выступы и вырезы
+	if _pw_near.has(Vector2i(((p + out * 2.0) / CELL).floor())):
+		stick = minf(stick, 0.45)
 	var y := y0 - 1.6
 	var made := 0
 	var turn := atan2(out.x, out.y) + rng.randf_range(-0.3, 0.3)

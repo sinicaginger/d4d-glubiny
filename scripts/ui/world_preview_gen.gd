@@ -109,7 +109,7 @@ func make(w: WorldDef) -> Dictionary:
 			var m: Array = mid.get_or_add(s[3], [Vector2.ZERO, 0, ""])
 			m[0] += s[0] as Vector2
 			m[1] += 1
-			m[2] = bs[s[1]].title + (" (плато)" if s[4] == 1 else "")
+			m[2] = tr(bs[s[1]].title) + (" " + tr("(плато)") if s[4] == 1 else "")
 		for k: int in mid:
 			places.append([mid[k][0] / float(mid[k][1]), mid[k][2]])
 	var himg := Image.create_from_data(MAP_W, MAP_W, false, Image.FORMAT_RGF, tt.to_byte_array())

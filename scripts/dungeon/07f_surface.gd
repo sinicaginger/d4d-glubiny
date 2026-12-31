@@ -564,7 +564,6 @@ func _build_surface() -> void:
 	Loading.step("rocks")
 	await _breath()
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
-	_plat_blocks()   # каменные глыбы на стенах плато (07f6d_plat_wall.gd)
 	Loading.step("props")
 	await _breath()
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
@@ -624,6 +623,7 @@ func _build_surface() -> void:
 	Loading.step("gather")
 	await _breath()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
+	_plat_blocks()   # каменные глыбы на стенах плато — после всех вещей: у сундуков и трав прижимаются к стене (07f6d_plat_wall.gd)
 	if not mb:
 		_respawn_lights()
 		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
