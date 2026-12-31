@@ -12,6 +12,8 @@ const AK_MANY := 14              # больше стольких врагов с
 
 var ask_last := ""               # кого просили в прошлый раз: его зовёт короткое C
 var _ask_cd := {}                # id → сколько ещё отдыхает
+var _ask_wait := {}              # попросили, пока друг занят делом на секунду: {id, t} — сделает, как освободится
+var _ask_deny := {}              # id → сколько раз отказал: портрет слева вздрагивает (hud.gd)
 var _ask_n := {}                 # id → сколько раз ещё можно, пока не отдыхает
 var _ask_ride := {}              # везёт героя: {k, f, t, time, dir, …}
 var _ask_up := 0.0               # насколько герой поднят на спине, м
@@ -57,27 +59,45 @@ func _ask_no(f: Dictionary) -> String:
 		return "устал"
 	if _ask_left(id) <= 0:
 		return "ещё %d с" % ceili(float(_ask_cd.get(id, 0.0)))
-	if driving or riding or f.has("sit") or f.has("roll") or not _lift.is_empty() or not _ask_ride.is_empty() or f.has("ask") or f.has("gf"):
-		return "не сейчас"
+	if driving or riding:
+		return "не на ходу"
+	if f.has("sit"):
+		return "присел отдохнуть"
+	if not _lift.is_empty() or not _ask_ride.is_empty() or f.has("ask"):
+		return "ещё не закончили"
 	if (climbing or rope_on or bool(get("wall_on"))) and _ask_def(id).ask in AK_LAND:
-		return "не сейчас"
+		return "не на скале"
 	if not surface and _ask_def(id).ask in AK_LAND:
 		return "нужно небо"
 	if swimming and _ask_def(id).ask in [AK_SPROUT, AK_SLED, AK_CLOUD]:
 		return "нужна земля"
 	return ""
 
-func _ask_again() -> void:
-	var list := _ask_list()
+# кто отзовётся на короткое C: кого просили в прошлый раз, а если он не может — первый, кто готов
+func _ask_who(list: Array) -> String:
 	if list.is_empty():
-		return
+		return ""
+	var last: Dictionary = list[0]
 	for f: Dictionary in list:
 		if f["id"] == ask_last:
-			_ask_do(ask_last)
-			return
-	_ask_do(list[0]["id"])
+			last = f
+	if _crd().ask_next and _ask_no(last) != "":
+		for f: Dictionary in list:
+			if _ask_no(f) == "":
+				return f["id"]
+	return last["id"]
+
+func _ask_again() -> void:
+	var id := _ask_who(_ask_list())
+	if id == "":
+		return
+	var love := ask_last      # любимца выбирают в колесе: замена на раз его не сбивает
+	_ask_do(id)
+	if love != "" and _ask_def(love) != null and _fr_ids().has(love):
+		ask_last = love
 
 func _ask_do(id: String) -> void:
+	_ask_wait = {}
 	for f: Dictionary in _ask_list():
 		if f["id"] != id or not _live():
 			continue
@@ -86,8 +106,13 @@ func _ask_do(id: String) -> void:
 		if no != "":
 			_popup(player.global_position + Vector3(0, 1.3, 0), "%s: %s" % [_cr_name(id), no], Color(0.85, 0.88, 1.0))
 			Audio.play("ui_click", null, -14.0)
+			_ask_deny[id] = int(_ask_deny.get(id, 0)) + 1
+			return
+		if f.has("gf") or f.has("roll"):      # сам бьёт или катится: это на секунду, просьба не теряется
+			_ask_wait = {"id": id, "t": 2.0}
 			return
 		if not _ask_go(f):
+			_ask_deny[id] = int(_ask_deny.get(id, 0)) + 1
 			return
 		_ask_n[id] = _ask_left(id) - 1
 		if float(_ask_cd.get(id, 0.0)) <= 0.0:
@@ -948,6 +973,17 @@ func _fr_tick(delta: float) -> void:
 		if float(_ask_cd[id]) <= 0.0:
 			_ask_cd.erase(id)
 			_ask_n.erase(id)
+	if not _ask_wait.is_empty():
+		_ask_wait["t"] = float(_ask_wait["t"]) - delta
+		var who := String(_ask_wait["id"])
+		for f: Dictionary in _fr:
+			if f["id"] == who and not f.has("gf") and not f.has("roll"):
+				var love := ask_last
+				_ask_do(who)
+				ask_last = love
+				break
+		if not _ask_wait.is_empty() and float(_ask_wait["t"]) <= 0.0:
+			_ask_wait = {}
 	_ask_run_t = maxf(0.0, _ask_run_t - delta)
 	for i in range(_ask_soon.size() - 1, -1, -1):
 		_ask_soon[i][0] = float(_ask_soon[i][0]) - delta
@@ -1071,6 +1107,7 @@ func _fr_clear() -> void:
 	_ask_soon.clear()
 	_ask_cd.clear()
 	_ask_n.clear()
+	_ask_wait = {}
 	_ask_ice_t = 0.0
 	_ask_run_t = 0.0
 	_ask_glide = 0.0
@@ -1078,12 +1115,15 @@ func _fr_clear() -> void:
 
 func _fr_bars() -> Array:
 	var out := super()
-	var last := ask_last
 	var list := _ask_list()
-	if not list.is_empty() and not list.any(func(f: Dictionary) -> bool: return f["id"] == last):
-		last = list[0]["id"]
+	var last := _ask_who(list)
 	for f: Dictionary in out:
-		if list.any(func(q: Dictionary) -> bool: return q["id"] == f["id"]):
+		for q: Dictionary in list:
+			if q["id"] != f["id"]:
+				continue
 			f["ask"] = _ask_ready(f["id"])
+			f["can"] = _ask_no(q) == ""
+			f["rest"] = ceili(float(_ask_cd.get(f["id"], 0.0))) if _ask_left(f["id"]) <= 0 else 0
+			f["deny"] = int(_ask_deny.get(f["id"], 0))
 			f["tap"] = _crd().ask_tap and f["id"] == last
 	return out

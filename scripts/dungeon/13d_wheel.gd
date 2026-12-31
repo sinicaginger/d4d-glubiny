@@ -19,10 +19,10 @@ var _wheel_sel := -1
 var _wheel_mute := false       # колесо закрыли кнопкой мыши: пока её не отпустят, это не удар и не щит
 var _wheel_md := ""
 var _wheel_hot_t := 0.0
-const WHEEL_TAP := 230         # отпустили раньше и ничего не выбрали — это короткое нажатие, мс
 const WHEEL_LATE := 130        # колесо появляется чуть позже, чтобы короткое нажатие им не мигало, мс
 var _wheel_ms := 0
 var _wheel_shown := false
+var _wheel_was := false        # что-то уже выбирали: отпустить у середины — передумать, а не позвать друга
 
 func _wheel() -> WheelDef:
 	if _wheel_d == null:
@@ -41,6 +41,9 @@ func _wheel_input(ev: InputEvent) -> bool:
 		_wheel_open()
 		return true
 	if ev is InputEventMouseMotion:
+		# колеса ещё не видно: палец на тачпаде дрогнул или крутит камеру — это не выбор
+		if not _wheel_shown:
+			return false
 		_wheel_aim = (_wheel_aim + (ev as InputEventMouseMotion).relative * _wheel().mouse).limit_length(WHEEL_REACH)
 		_wheel_look()
 		return true
@@ -67,6 +70,7 @@ func _wheel_open() -> void:
 	wheel_on = true
 	_wheel_ms = Time.get_ticks_msec()
 	_wheel_shown = false
+	_wheel_was = false
 	if not _wheel_taps():
 		_wheel_show()
 
@@ -82,7 +86,7 @@ func _wheel_show() -> void:
 
 func _wheel_close(take: bool) -> void:
 	wheel_on = false
-	var tap := take and _wheel_sel < 0 and _wheel_taps() and Time.get_ticks_msec() - _wheel_ms < WHEEL_TAP
+	var tap := take and _wheel_sel < 0 and not _wheel_was and _wheel_taps() and Time.get_ticks_msec() - _wheel_ms < _wheel().tap * 1000.0
 	if _wheel_shown:
 		wheel_ui.hide()
 	_wheel_time()
@@ -107,8 +111,7 @@ func _wheel_look() -> void:
 			if off < best and off < float(_wheel_items[i]["half"]) + deg_to_rad(8.0):
 				best = off
 				_wheel_sel = i
-	if _wheel_sel != was and not _wheel_shown:
-		_wheel_show()
+	_wheel_was = _wheel_was or _wheel_sel >= 0
 	if _wheel_sel != was:
 		wheel_ui.choose(_wheel_sel)
 		if _wheel_sel >= 0:
