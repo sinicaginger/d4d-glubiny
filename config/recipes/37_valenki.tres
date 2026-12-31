@@ -9,6 +9,6 @@ description = "Скрипят по снегу громче, чем сам сне
 where = 1
 basic = true
 need_1 = "hide"
-count_1 = 3
+count_1 = 2
 gives = 6
 item = "valenki"
