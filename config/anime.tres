@@ -4,3 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+mobs = true
+friends = true
+hair_soft = 1.9000000000000001
+hair_wind = 2.3

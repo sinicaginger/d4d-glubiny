@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_def")
+enabled = false
 gears = PackedFloat32Array(8.2, 4.4, 2.5, 1.6, 1.1, 0.85)
 mass = 740.0
 paint = Color(0.8997913, 0, 0.17349434, 1)
