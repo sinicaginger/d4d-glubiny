@@ -704,8 +704,8 @@ extends Resource
 
 @export_group("Главное меню: кнопки")
 @export var menu_editor := false                  ## «Редактор уровней» (сам редактор на месте: scenes/editor)
-@export var menu_help := false                    ## «Как играть» (на паузе это окно есть всегда)
-@export var menu_credits := true                  ## «Кредитс»: кто делал игру и лицензии, тексты — config/credits.tres
+@export var menu_help := false                    ## «Как играть» в главном меню
+@export var menu_credits := true                  ## «Создатели» внизу окна «Настройки»: кто делал игру и лицензии, тексты — config/credits.tres
 
 @export_group("Главное меню: фон")
 @export var menu_backdrop := true                 ## фон главного меню — настоящий мир у стартовой точки (выкл — тёмный фон)

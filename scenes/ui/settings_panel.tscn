@@ -2,6 +2,7 @@
 
 [ext_resource type="Theme" path="res://scenes/ui/game_theme.tres" id="1_th"]
 [ext_resource type="Script" path="res://scripts/ui/settings_panel.gd" id="2_sc"]
+[ext_resource type="PackedScene" path="res://scenes/ui/credits_panel.tscn" id="3_cred"]
 
 [node name="SettingsPanel" type="Control" unique_id=163648491]
 layout_mode = 3
@@ -15,6 +16,7 @@ theme = ExtResource("1_th")
 script = ExtResource("2_sc")
 
 [node name="Margin" type="MarginContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -306,6 +308,12 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Размытие под окнами"
 
+[node name="Credits" type="Button" parent="Margin/Panel/VBox/Scroll/Pad/List"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "Создатели"
+
 [node name="Line2" type="HSeparator" parent="Margin/Panel/VBox/Scroll/Pad/List"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -335,3 +343,11 @@ title = "Сброс"
 ok_button_text = "Да, удалить"
 dialog_text = "Удалить весь прогресс: золото, улучшения, пройденные локации?"
 cancel_button_text = "Нет"
+
+[node name="CreditsPanel" parent="." instance=ExtResource("3_cred")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+grow_horizontal = 2
+grow_vertical = 2

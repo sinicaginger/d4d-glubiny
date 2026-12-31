@@ -53,6 +53,14 @@ func _ready() -> void:
 		_sync())
 	%Hints.toggled.connect(func(on: bool) -> void: Game.sv["hints"] = on)
 	%Videos.pressed.connect(Rec.open_folder)
+	%Credits.visible = Game.cfg.menu_credits
+	%Credits.text = %CreditsPanel.button_text()
+	%Credits.pressed.connect(func() -> void:
+		%Margin.hide()
+		%CreditsPanel.show())
+	%CreditsPanel.closed.connect(func() -> void:
+		%Margin.show()
+		_focus.call_deferred(%Credits))
 	%Reset.visible = allow_reset
 	%Line2.visible = allow_reset
 	%Reset.pressed.connect(func() -> void: %ResetConfirm.popup_centered())
@@ -90,6 +98,13 @@ func _ready() -> void:
 	visibility_changed.connect(_shown)
 	_shown()
 
+## Esc: из «Создателей» — назад в настройки. false — закрывать нечего
+func back() -> bool:
+	if not %CreditsPanel.visible:
+		return false
+	%CreditsPanel.back()
+	return true
+
 func _node(n: String) -> Control:
 	return get_node("%" + n) as Control
 
@@ -106,6 +121,8 @@ func _shown() -> void:
 	if on == _open:
 		return
 	_open = on
+	%CreditsPanel.hide()
+	%Margin.show()
 	Gfx.measure(on)
 	if not on:
 		Game.save_game()   # закрыли как угодно (кнопка, Esc) — выбор сохранён
