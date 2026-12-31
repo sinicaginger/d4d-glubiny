@@ -1135,6 +1135,20 @@ def _ore(rock, dark, spot, shine):
     for x, y, z in [(-3, -4, 1), (1, -5, -1), (4, -4, 4), (-1, -2, 4), (6, -2, 1), (-5, -1, -1), (2, 0, 5), (-2, -5, -2)]:
         m.ell(x, y, z, 1.7, 1.7, 1.6, spot).put(x, y, z + 1, shine)
     return m
+@item("tower_part")
+def _():   # шестерня, болт и моток медной проволоки
+    m = M()
+    for x in range(-9, 10):
+        for z in range(-9, 10):
+            r, a = math.hypot(x, z), math.atan2(z, x)
+            if 2.4 <= r <= (8.6 if math.cos(a * 8) > .1 else 6.7):
+                rust = (x * 3 + z * 5) % 11 in (0, 4) or (x * x + z * 3) % 13 == 0
+                m.box(x, -1, z, x, 1, z, "#9a5a34" if rust else "#aab0b4" if r > 6 else "#858d92" if r > 4 else "#c3c9cc")
+    for i in range(40):
+        a = i / 40 * math.tau
+        for k in range(4):
+            m.ell(4.5 + math.cos(a) * 3.2, -5 + math.sin(a) * 2.6, -7 + k * 1.5, .8, .8, .8, "#e08a3e" if k % 2 else "#b8622a")
+    return m.line((-7, -5, -7), (-3, -5, 0), "#d9d2c2", 1).ell(-7.4, -5, -7.6, 2.2, 1.8, 1.4, "#7d8489")
 @item("copper")
 def _(): return _ore("#8b8683", "#6f6a69", "#e8793a", "#ffc08a")
 @item("star")
