@@ -45,6 +45,13 @@ extends Resource
 @export var eye_rim := Color(0.62, 0.03, 0.04)                ## и по краю радужки
 @export var eye_white := Color(0.66, 0.62, 0.66)             ## белок
 
+@export_group("Рука на горизонте")
+@export var hand := true                                     ## вкл — страшной ночью из-за гор поднимается огромная рука из чёрных корней
+@export_range(0.1, 1.0, 0.02) var hand_size := 0.5           ## какой высоты над горами, рад
+@export var hand_color := Color(0.27, 0.29, 0.42)            ## цвет коры
+@export var hand_mist := Color(0.17, 0.19, 0.34)              ## цвет дымки, в которой она стоит
+@export var hand_rim := Color(1.0, 0.25, 0.16)               ## и отсвет неба по краю
+
 @export_group("Где земля остаётся спокойной")
 @export_range(0.0, 60.0, 1.0) var calm_home := 14.0         ## вокруг своего дома, м от стен (0 — подступает вплотную)
 @export_range(0.0, 60.0, 1.0) var calm_tent := 11.0         ## вокруг палатки, м

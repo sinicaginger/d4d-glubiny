@@ -15,6 +15,10 @@ var _eye_dart_t := 0.0
 var _eye_blink_t := 6.0       # до следующего моргания, с
 var _eye_blink := 0.0         # сколько ему осталось
 var _eye_wide := 0.4
+# для других частей ночи (вышки, корень): закрыть, повести взгляд, развернуть
+var _eye_hold := 1.0          # насколько ему можно открыться: 0 — закрыт, 0.4 — прищурен, 1 — как обычно
+var _eye_at := Vector3.INF    # на какую точку мира смотрит; INF — на героя
+var _eye_side := INF          # в какой стороне неба стоит, рад (atan2(x, z)); INF — выбирает сам
 
 func _fx_list() -> Array:
 	var qm := QuadMesh.new()
@@ -36,17 +40,24 @@ func _eye_tick(delta: float) -> void:
 		_eye_make()
 	var look := -cam.global_transform.basis.z
 	var la := atan2(look.x, look.z)
+	if is_finite(_eye_side) and _eye_here and absf(angle_difference(_eye_az, _eye_side)) > 0.03:   # закроется, откроется уже там
+		_eye_open = move_toward(_eye_open, 0.0, delta / 0.6)
+		if _eye_open <= 0.0:
+			_eye_place(la)
+		_eye_away = 0.0
 	if not _eye_here:
 		_eye_here = true
 		_eye_place(la)
 		_eye_away = 0.0
 	# отвернулись надолго: пока никто не видит, он уже с другой стороны
 	_eye_away = _eye_away + delta if absf(angle_difference(la, _eye_az)) > 1.25 else 0.0
-	if d.eye_follow > 0.0 and _eye_away > d.eye_follow:
+	if d.eye_follow > 0.0 and not is_finite(_eye_side) and _eye_away > d.eye_follow:
 		_eye_place(la)
 		_eye_away = 0.0
 		_eye_open = 0.0
-	var want := smoothstep(0.6, 0.95, _dread_air / maxf(0.01, d.strength))
+	var want := smoothstep(0.6, 0.95, _dread_air / maxf(0.01, d.strength)) * clampf(_eye_hold, 0.0, 1.0)
+	if has_method("_towers_off") and call("_towers_off"):   # он видел через вышки: все отключены — закрылся (12z2c)
+		want = 0.0
 	_eye_open = move_toward(_eye_open, want, delta / 2.8)
 	# моргает
 	var shut := 0.0
@@ -61,7 +72,7 @@ func _eye_tick(delta: float) -> void:
 	# где герой, если смотреть на него от глаза
 	var to := _eye_dir()
 	var b := Basis.looking_at(to, Vector3.UP)
-	var h := (player.global_position + Vector3.UP - cam.global_position).normalized() * b
+	var h := ((_eye_at if _eye_at.is_finite() else player.global_position + Vector3.UP) - cam.global_position).normalized() * b
 	var g := Vector2(h.x, h.y)
 	if h.z > 0.0:
 		g = g.normalized()
@@ -102,7 +113,7 @@ func _eye_place(la: float) -> void:
 	var best := INF
 	var from := cam.global_position
 	for i in 7:
-		var az := la + (i - 3) * 0.16
+		var az := la + (i - 3) * 0.16 if not is_finite(_eye_side) else _eye_side
 		var hill := 0.0
 		for side: float in [-0.5, 0.0, 0.5]:
 			var a := az + side * d.eye_size * 0.6

@@ -17,6 +17,7 @@ const PARTS := {
 	"Переход": [[D, "wave_on", "wave_look"], ["Когда и как долго"], [D, "wave_hour", "wave_dawn", "wave_hush", "wave_secs", "wave_far"],
 		["Крошки и пыль"], [D, "wave_cubes", "wave_size", "wave_life", "wave_lift", "wave_glow", "wave_mist", "wave_edge", "wave_edge_dawn"]],
 	"Глаз в небе": [[D, "eye", "eye_size", "eye_high", "eye_follow", "eye_glow", "eye_color", "eye_rim", "eye_white"]],
+	"Рука на горизонте": [[D, "hand", "hand_size", "hand_color", "hand_mist", "hand_rim"]],
 	"Твари": [["Сколько"], [N, "mobs", "share", "extra", "extra_every"], ["Кто приходит"], [N, "lash", "longarm", "gazer", "spore", "masked", "gulp"],
 		["Насколько опасны"], [N, "hp", "damage", "speed", "sight", "hunt", "hunters", "reward", "fire_holds"], ["Вид"], [N, "beast_color", "beast_glow", "puff", "tint"]],
 	"Злые друзья": [[N, "creatures", "wild_hp", "wild_damage", "size", "min_height", "name_text", "awake_text"]],
