@@ -15,6 +15,7 @@ const MAP := {"hips": "hips", "spine": "spine", "chest": "chest", "head": "head"
 const TALL := 1.70          # рост до макушки, м (дальше — общий размер героя)
 const LEG_OUT := 0.045      # ноги чуть шире: сапоги не задевают друг друга
 const ARM_OUT := 0.13       # руки чуть в стороны, рад: одежда шире кубиков
+const ARM_WIDE := 0.2      # и ещё, когда рука опущена: кисть не в сумке и не в юбке; широкие вещи добавляют своё (AnimeGear.WIDE)
 
 static var _made := {}      # файл → {node, stamp, …}: разбирать модель каждый раз долго
 
@@ -30,6 +31,10 @@ static func want(model: Node) -> String:
 	var nm := AnimeBody.conf().hero
 	return nm if nm != "" and model.has_meta("hero_self") and FileAccess.file_exists(DIR + nm + ".vrm") else ""
 
+## на этом скелете сейчас герой из файла?
+static func on(sk: Skeleton3D) -> bool:
+	return sk.has_node("VrmHero")
+
 static func remove(sk: Skeleton3D) -> void:
 	for ch in sk.get_children():
 		if ch is VrmHero:
@@ -37,14 +42,14 @@ static func remove(sk: Skeleton3D) -> void:
 			ch.queue_free()
 
 ## надеть модель на скелет героя. false — файл не читается
-static func dress(sk: Skeleton3D, nm: String) -> bool:
+static func dress(sk: Skeleton3D, nm: String, worn := []) -> bool:
 	var src := _load(DIR + nm + ".vrm")
 	if src.is_empty():
 		return false
 	var me := VrmHero.new()
 	me.name = "VrmHero"
 	me.set_meta("hero_vox", true)
-	me._build(sk, src)
+	me._build(sk, src, worn, nm)
 	return true
 
 # ───── чтение файла ─────
@@ -183,6 +188,13 @@ static func _springs(st: GLTFState, ext: Dictionary, v: Dictionary, o: Dictionar
 var _sk: Skeleton3D                 # скелет героя
 var _my: Skeleton3D                 # скелет модели
 var _pairs: Array = []              # [кость модели, кость героя, поворот покоя, родитель]
+var _help: Array = []               # кости вещей: [кость, за чьим поворотом, доля] — AnimeGear
+var _fist := {}                     # кость пальца → поворот: кулак и свободная рука
+var _open := {}
+var _held := false
+var _hold := {}                     # рука → [вещь, её место от ладони]
+var _hands := {}                    # рука → кость кисти модели
+var _wide := ARM_WIDE              # насколько отведены опущенные руки
 var _head := -1
 var _neck := -1
 var _chest := -1
@@ -190,7 +202,7 @@ var _faces: Array[MeshInstance3D] = []
 var _lids: Array = []               # [сетка, номер формы]
 var _t := 0.0
 
-func _build(sk: Skeleton3D, src: Dictionary) -> void:
+func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	_sk = sk
 	_my = (src["sk"] as Skeleton3D).duplicate()
 	var bones: Dictionary = src["bones"]
@@ -240,10 +252,14 @@ func _build(sk: Skeleton3D, src: Dictionary) -> void:
 			d = Basis(Vector3.BACK, LEG_OUT if (spot[MAP[b]] as Vector3).x > 0.0 else -LEG_OUT)
 		_pairs.append([i, j, d * turn * _my.get_bone_global_rest(i).basis.orthonormalized()])
 	_pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	_help = AnimeGear.dress(_my, bones, turn, worn, "%s|%d" % [file, src["stamp"]])     # броня и одежда поверх (05c_worn.gd)
+	_wide = ARM_WIDE + AnimeGear.wide(worn)
 	_head = at.call("head")
 	_neck = at.call("neck")
 	_chest = at.call("upperChest")
 	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
+		if String(mi.name).begins_with("Gear_"):
+			continue
 		_faces.append(mi)
 		mi.set_meta("hero_vox", true)
 		var hair := false
@@ -255,6 +271,9 @@ func _build(sk: Skeleton3D, src: Dictionary) -> void:
 		for b: Array in src["blink"]:
 			if (b[0] == mi.mesh.resource_name or b[0] == String(mi.name)) and int(b[1]) < mi.mesh.get_blend_shape_count():
 				_lids.append([mi, int(b[1])])
+	for q: String in ["left", "right"]:
+		if at.call(q + "Hand") >= 0:
+			_hands[q] = at.call(q + "Hand")
 	_fingers(bones, turn)
 	_shake(src["springs"])
 	sk.add_child(self)
@@ -264,7 +283,22 @@ func _build(sk: Skeleton3D, src: Dictionary) -> void:
 
 # пальцы чуть согнуты: прямые выглядят куклой
 func _fingers(bones: Dictionary, turn: Basis) -> void:
-	for s in ["left", "right"]:
+	_fist = _bend(bones, turn, ["right"], true)
+	_open = _bend(bones, turn, ["left", "right"], false)
+	for i: int in _open:
+		_my.set_bone_pose_rotation(i, _open[i])
+
+## рукоять в правой руке: кулак сжат
+func grip(on_: bool) -> void:
+	if on_ == _held:
+		return
+	_held = on_
+	for i: int in _fist:
+		_my.set_bone_pose_rotation(i, _fist[i] if on_ else _open[i])
+
+func _bend(bones: Dictionary, turn: Basis, sides: Array, fist: bool) -> Dictionary:
+	var o := {}
+	for s: String in sides:
 		var z := 1.0 if s == "left" else -1.0
 		for f in ["Index", "Middle", "Ring", "Little"]:
 			var n := 0
@@ -274,8 +308,11 @@ func _fingers(bones: Dictionary, turn: Basis) -> void:
 					var g := _my.get_bone_global_rest(i).basis.orthonormalized()
 					var ax := (turn * g).inverse() * Vector3.BACK
 					var bend: float = [0.25, 0.45, 0.3][n] + {"Index": -0.08, "Middle": 0.0, "Ring": 0.06, "Little": 0.12}[f]
-					_my.set_bone_pose_rotation(i, _my.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(ax.normalized(), -z * bend))
+					if fist:
+						bend = [1.15, 1.45, 0.9][n]
+					o[i] = _my.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(ax.normalized(), -z * bend)
 				n += 1
+	return o
 
 func _shake(list: Array) -> void:
 	if list.is_empty():
@@ -301,15 +338,36 @@ func _shake(list: Array) -> void:
 		s.bone = c[0]
 		s.position_offset = c[1]
 
+# опущенная рука отводится от бока; поднятая (удар, бег, щит) остаётся где была. {кость героя: добавочный поворот}
+func _arms() -> Dictionary:
+	var o := {}
+	var chest := _sk.get_bone_global_pose(_sk.find_bone("chest")).basis.orthonormalized()
+	for s: String in [".L", ".R"]:
+		var u := _sk.find_bone("upper_arm" + s)
+		var f := _sk.find_bone("forearm" + s)
+		if u < 0 or f < 0:
+			continue
+		var side := 1.0 if s == ".L" else -1.0
+		var a := chest.inverse() * -_sk.get_bone_global_pose(u).basis.orthonormalized().y     # куда смотрит плечо и предплечье
+		var b := chest.inverse() * -_sk.get_bone_global_pose(f).basis.orthonormalized().y
+		var w := smoothstep(0.45, 0.9, -a.y) * lerpf(0.35, 1.0, smoothstep(0.2, 0.75, -b.y))
+		var now := atan2(side * a.x, -a.y)      # уже отведена сама — не добавлять
+		w *= _wide * (1.0 - smoothstep(0.1, 0.5, now))
+		o[u] = Basis(chest.z.normalized(), side * w)
+		o[f] = Basis(chest.z.normalized(), side * w * 0.65)
+		o[_sk.find_bone("hand" + s)] = Basis(chest.z.normalized(), side * w * 0.5)
+	return o
+
 # после каждого шага скелета героя — та же поза у модели
 func _follow() -> void:
 	if not is_inside_tree() and get_parent() == null:
 		return
 	var inv := _my.transform.basis.orthonormalized().inverse()
 	var hp := _sk.find_bone("hips")
+	var out := _arms()
 	for p: Array in _pairs:
 		var i: int = p[0]
-		var g := inv * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
+		var g := inv * (out.get(p[1], Basis.IDENTITY) as Basis) * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
 		var up := _my.get_bone_parent(i)
 		if i == _head and _neck >= 0:      # шея — на полпути от груди к голове
 			var nb := _my.get_bone_global_pose(_my.get_bone_parent(_neck)).basis.orthonormalized() * _my.get_bone_rest(_neck).basis.orthonormalized()
@@ -321,6 +379,27 @@ func _follow() -> void:
 		if p[1] == hp:
 			var w := _my.transform.affine_inverse() * _sk.get_bone_global_pose(hp).origin
 			_my.set_bone_pose_position(i, _my.get_bone_global_pose(up).affine_inverse() * w if up >= 0 else w)
+
+	for h: Array in _help:
+		_my.set_bone_pose_rotation(h[0], _my.get_bone_rest(h[1]).basis.get_rotation_quaternion().slerp(_my.get_bone_pose_rotation(h[1]), h[2]))
+
+	for k: String in _hold:
+		_put(k)
+
+## вещь в руке (узел на кости героя): ладонь модели чуть в стороне от кости, вещь едет за ладонью. right — правая рука
+func hold(n: Node3D, right := true) -> void:
+	var k := "right" if right else "left"
+	_hold[k] = [n, n.position]
+	_put(k)
+
+func _put(k: String) -> void:
+	var n: Variant = _hold[k][0]
+	if not is_instance_valid(n) or not (n as Node3D).get_parent() is BoneAttachment3D:
+		return
+	var b := _sk.find_bone("hand.R" if k == "right" else "hand.L")
+	if ((n as Node3D).get_parent() as BoneAttachment3D).bone_name != _sk.get_bone_name(b) or not _hands.has(k):
+		return
+	(n as Node3D).position = _hold[k][1] + _sk.get_bone_global_pose(b).affine_inverse() * (_my.transform * _my.get_bone_global_pose(_hands[k]).origin)
 
 func _process(dt: float) -> void:
 	if _head < 0 or not is_visible_in_tree():
