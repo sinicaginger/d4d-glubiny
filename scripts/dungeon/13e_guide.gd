@@ -184,7 +184,7 @@ func _light_near_any(r: float) -> bool:
 	return placed_lights.any(func(l: Array) -> bool: return String(l[0]) == "fire" and Vector3(l[1], l[2], l[3]).distance_to(player.global_position) < r)
 
 func _gd_pick(d: GuideDef) -> void:
-	if _gd_goal != null:
+	if _gd_goal != null and not d.next_goal:   # большая цель и так на виду (13e3_goal.gd)
 		var g := _gd_goal.resource_path
 		if g != _gd_told or d.again > 0.0 and _gd_again <= 0.0:
 			_gd_told = g
