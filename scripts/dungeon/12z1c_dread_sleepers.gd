@@ -1,5 +1,5 @@
 extends "res://scripts/dungeon/12z1b_dread_eye.gd"
-# СПЯЩИЕ В НЕБЕ: страшной ночью из темноты спускаются люди, свернувшиеся во сне, каждый висит на проводе от спины. По проводам вверх уходит свет: глаз пьёт их сны.
+# СПЯЩИЕ В НЕБЕ: страшной ночью из темноты спускаются спящие люди, каждый подвешен на проводе за спину, руки и ноги свисают. По проводам вверх уходит свет: глаз пьёт их сны.
 # Над головой их мало, выше в дымке много. На рассвете их уводит обратно вверх. Отключил вышку — над её землёй спящих отпускает, и они тают светом.
 # Настройки — config/dread.tres → «Спящие в небе», рисунок и движение — shaders/dread_sleeper.gdshader, фигуры — tools/sleepers.
 
@@ -85,9 +85,9 @@ func _sl_make() -> void:
 	rng.seed = 77
 	var mid := lerpf(d.sleepers_low, d.sleepers_high, 0.22)
 	var near := ceili(d.sleepers_count * 0.12)
-	for k in 4:
+	for k in 6:
 		var far := k % 2 == 1
-		var n := (d.sleepers_count - near if far else near) / 2 + (1 if k < 2 else 0)
+		var n := (d.sleepers_count - near if far else near + 2) / 3
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -111,7 +111,7 @@ func _sl_make() -> void:
 		m.render_priority = -92   # поверх неба, глаза и облаков; за горами их закрывает глубина
 		m.set_shader_parameter("tile", 320.0 if far else 120.0)
 		m.set_shader_parameter("high", Vector2(mid, d.sleepers_high) if far else Vector2(d.sleepers_low, mid))
-		m.set_shader_parameter("size", Vector2(1.5, 3.4) * d.sleepers_size if far else Vector2(1.25, 1.5) * d.sleepers_size)
+		m.set_shader_parameter("size", Vector2(1.4, 3.1) * d.sleepers_size if far else Vector2(1.1, 1.4) * d.sleepers_size)
 		m.set_shader_parameter("cable", 90.0 if far else 60.0)
 		mi.material_override = m
 		_sl.add_child(mi)

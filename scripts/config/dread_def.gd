@@ -49,7 +49,7 @@ extends Resource
 @export var eye_star := Color(0.72, 0.82, 1.0)               ## искры глаза из звёзд
 
 @export_group("Спящие в небе")
-@export var sleepers := true                                 ## вкл — страшной ночью в небе висят на проводах спящие люди, свернувшиеся калачиком
+@export var sleepers := true                                 ## вкл — страшной ночью в небе висят на проводах спящие люди, подвешенные за спину
 @export_range(10, 500, 10) var sleepers_count := 240         ## сколько их вокруг: каждый восьмой низко, остальные высоко в дымке
 @export_range(8.0, 60.0, 1.0) var sleepers_low := 13.0       ## самые низкие, м над героем
 @export_range(40.0, 200.0, 5.0) var sleepers_high := 95.0    ## самые высокие, м
