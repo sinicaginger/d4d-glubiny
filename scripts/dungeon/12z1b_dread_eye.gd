@@ -1,7 +1,7 @@
 extends "res://scripts/dungeon/12z1_dread_wave.gd"
 # ГЛАЗ В НЕБЕ: страшной ночью тучи расходятся, и на героя смотрит огромный глаз. Зрачок ведёт за героем с опозданием, иногда моргает.
 # Долго не смотришь в его сторону — закрывается и открывается уже перед тобой. На рассвете закрывается, и тучи тают.
-# Настройки — config/dread.tres → «Глаз в небе», рисунок — shaders/dread_eye.gdshader.
+# Настройки — config/dread.tres → «Глаз в небе», рисунок — shaders/dread_eye.gdshader, какой он — eye_look.
 
 var _eye_mi: MeshInstance3D = null
 var _eye_open := 0.0
@@ -100,6 +100,12 @@ func _eye_tick(delta: float) -> void:
 	m.set_shader_parameter("color", d.eye_color)
 	m.set_shader_parameter("rim_color", d.eye_rim)
 	m.set_shader_parameter("white_color", d.eye_white)
+	m.set_shader_parameter("moon_color", d.eye_moon)
+	m.set_shader_parameter("star_color", d.eye_star)
+	m.set_shader_parameter("look", d.eye_look)
+	# луна и затмение остаются на небе и с закрытым глазом; разлом зарастает. Переезжают на новое место — тают
+	var moves := is_finite(_eye_side) and absf(angle_difference(_eye_az, _eye_side)) > 0.03
+	m.set_shader_parameter("body", smoothstep(0.0, 0.3, _eye_open) if moves or d.eye_look == 3 else 1.0)
 	m.set_shader_parameter("cloud_color", _dread_look().cloud_low)
 
 func _eye_dir() -> Vector3:
