@@ -12,11 +12,22 @@ const CARD := Vector2(262, 0)
 
 var g: Node
 var tab := 0       # 0 — существа, 1 — враги
+var page := ""     # открыта страница умений этого друга
 
 func fill() -> void:
 	for ch: Node in get_children():
 		remove_child(ch)
 		ch.queue_free()
+	custom_minimum_size = Vector2.ZERO
+	if page != "" and g._cr_friend(page) and g._ftree(page) != null:
+		add_child(FriendPage.make(self, g, page))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		reset_size()
+		position = (get_viewport().get_visible_rect().size - size) * 0.5
+		position.y = maxf(position.y, float(g.call("_menu_top")))
+		return
+	page = ""
 	var m := MarginContainer.new()
 	for s: String in ["left", "right", "top", "bottom"]:
 		m.add_theme_constant_override("margin_" + s, 18)
@@ -144,6 +155,14 @@ func _card(d: CreatureDef) -> Control:
 				g._cr_shiny(d.id, not bool(b.get("shiny", false)))
 				fill()))
 		_grown_btn(row, d.id)
+		if g._ask_def(d.id) != null:
+			var free: int = g._ftree_free(d.id)
+			var ab := _btn("Умения" + (" ✦%d" % free if free > 0 else ""), func() -> void:
+				page = d.id
+				fill())
+			if free > 0:
+				ab.add_theme_color_override("font_color", Color(1.0, 0.88, 0.5))
+			row.add_child(ab)
 	return bx
 
 # имя друга можно поменять
@@ -171,13 +190,10 @@ func _hearts(vb: Control, id: String) -> void:
 
 # уровень друга: растёт от дороги и боёв вместе (12n4c_friend_grow.gd)
 func _level(vb: Control, id: String) -> void:
-	var t: String = g._gr_text(id)
-	if t == "":
+	var v: Dictionary = g._gr_view(id)
+	if v.is_empty():
 		return
-	var l := _label(t, 14)
-	l.modulate = Color(0.85, 1.0, 0.7)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vb.add_child(l)
+	vb.add_child(FriendPage.level_bar(self, v, CARD.x - 16.0, 17))
 
 # вырос, но больше нравится маленьким
 func _grown_btn(row: Control, id: String) -> void:

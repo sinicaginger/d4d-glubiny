@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Высокое напряжение"
+text = "Бьёт на 50% больнее"
+cost = 1
+gives = Dictionary[String, float]({"power": 0.5})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Онемели"
+text = "Оглушает надолго"
+cost = 1
+gives = Dictionary[String, float]({"stun": 1.2})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Раскат"
+text = "Там, где появишься, бьёт ещё раз, по кругу"
+cost = 2
+gives = Dictionary[String, float]({"echo": 1.0, "wide": 0.4})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Дальше"
+text = "Прыжок длиннее на 40%"
+cost = 1
+gives = Dictionary[String, float]({"far": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Заряжена"
+text = "После прыжка бежишь быстрее"
+cost = 1
+gives = Dictionary[String, float]({"speed": 5.0})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Двойная молния"
+text = "Можно прыгнуть два раза подряд"
+cost = 2
+gives = Dictionary[String, float]({"twice": 1.0})
+
+[resource]
+script = ExtResource("1")
+id = "molnenok"
+title = "Прыжок молнией"
+text = "Превращает тебя в молнию: миг, и ты уже впереди, а всех на пути ударило током."
+cry = "вжух!"
+ask = 13
+every = 12.0
+power = 1.5
+wide = 1.8
+far = 13.0
+time = 0.0
+speed = 0.0
+stun = 0.6
+left_name = "Разряд"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Скорость"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])

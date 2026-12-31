@@ -107,8 +107,12 @@ func _fr_help(kind: int) -> float:
 	for f: Dictionary in _fr:
 		var d: CreatureDef = f["def"]
 		if d.help == kind and not _fr_out(f):
-			s += d.help_power * _cr_k(f["id"])
+			s += d.help_power * _cr_k(f["id"]) * _ftree_help(f["id"])
 	return s
+
+# умение на ветке усиливает помощь в дороге (12n4g_friend_tree.gd)
+func _ftree_help(_id: String) -> float:
+	return 1.0
 
 # ───── ДРУГ, КОТОРЫЙ ГРЕЕТ ─────
 
@@ -122,7 +126,7 @@ func _fr_stove() -> Dictionary:
 	return best
 
 func _fr_heat(f: Dictionary) -> float:
-	return (f["def"] as CreatureDef).help_power * _cr_k(f["id"])
+	return (f["def"] as CreatureDef).help_power * _cr_k(f["id"]) * _ftree_help(f["id"])
 
 # вошёл в мороз не один
 func _climate_enter(b: SurfaceBiomeDef) -> String:
@@ -440,8 +444,8 @@ func _fr_always(f: Dictionary, delta: float) -> void:
 	_cr_glow(lk, d, delta)
 	if f["light"] != null:
 		var l: OmniLight3D = f["light"]
-		l.light_energy = (1.0 + 0.8 * lk.flash) * (3.0 + 4.0 * d.help_power * _cr_k(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
-		l.omni_range = 9.0 + 6.0 * d.help_power * _cr_k(f["id"])
+		l.light_energy = (1.0 + 0.8 * lk.flash) * (3.0 + 4.0 * d.help_power * _cr_k(f["id"]) * _ftree_help(f["id"])) * (1.0 if not surface or _is_night() else 0.12) if _crd().help else 0.0
+		l.omni_range = 9.0 + 6.0 * d.help_power * _cr_k(f["id"]) * _ftree_help(f["id"])
 
 func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	var lk: CreatureLook = f["node"]
@@ -749,6 +753,7 @@ func _open_album() -> void:
 func _close_album() -> void:
 	if album_ui != null:
 		album_ui.hide()
+		album_ui.set("page", "")
 	_set_scr("play")
 	_hero_save()
 

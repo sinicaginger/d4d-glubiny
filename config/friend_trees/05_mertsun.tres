@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Звёздный след"
+text = "С полёта на врагов падают звёзды"
+cost = 1
+gives = Dictionary[String, float]({"rain": 1.0})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Горячие звёзды"
+text = "Звёзды поджигают"
+cost = 1
+gives = Dictionary[String, float]({"burn": 4.0})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Звёздный ливень"
+text = "Звёзды вдвое сильнее и достают дальше"
+cost = 2
+gives = Dictionary[String, float]({"rain": 1.0, "wide": 0.5})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Дальше"
+text = "Летите на 40% дольше"
+cost = 1
+gives = Dictionary[String, float]({"long": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Наперегонки с ветром"
+text = "Летите на 35% быстрее"
+cost = 1
+gives = Dictionary[String, float]({"fast": 0.35})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Второе дыхание"
+text = "Можно взлететь два раза подряд"
+cost = 2
+gives = Dictionary[String, float]({"twice": 1.0})
+
+[resource]
+script = ExtResource("1")
+id = "mertsun"
+title = "Ночной полёт"
+text = "Подхватывает тебя и несёт по воздуху, куда смотришь. Пробел — отпустить."
+cry = "летим!"
+ask = 4
+every = 26.0
+power = 0.9
+wide = 2.4
+far = 0.0
+time = 4.0
+speed = 10.0
+stun = 0.0
+left_name = "Звездопад"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Крылья"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])

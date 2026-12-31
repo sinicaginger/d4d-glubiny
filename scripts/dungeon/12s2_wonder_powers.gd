@@ -141,11 +141,12 @@ var water_run := false
 var _wr_t := 0.0
 
 func _water_run(pc: Vector2i, _pool: bool, pn: String, lvl: float, wish: Vector3) -> bool:
-	if not Input.is_physical_key_pressed(KEY_SHIFT) or wish.length() < 0.1 or stamina <= 1.0:
+	var ice := _ask_ice_on()      # Снежень проложил ледяную дорогу (12n4h_friend_ask.gd): и стоять можно, и сапоги не нужны
+	if not ice and (not Input.is_physical_key_pressed(KEY_SHIFT) or wish.length() < 0.1 or stamina <= 1.0):
 		return false
 	if not _inb(pc.x, pc.y) or pool_map.is_empty() or pool_map[_idx(pc.x, pc.y)] != 1 or not (pn == "вода" or pn == "чернила"):
 		return false
-	if riding or driving or climbing or get("wall_on") or rope_on or board_on or blocking or _wd_pow("striders") == null:
+	if riding or driving or climbing or get("wall_on") or rope_on or board_on or not ice and (blocking or _wd_pow("striders") == null):
 		return false
 	var feet := player.global_position.y - 0.9
 	if feet > lvl + 0.25 or feet < lvl - 2.5 or vel_y > 1.0 and feet > lvl - 0.1:
@@ -154,10 +155,10 @@ func _water_run(pc: Vector2i, _pool: bool, pn: String, lvl: float, wish: Vector3
 	return (_surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(pc)) < lvl - 0.15
 
 func _water_run_k() -> float:
-	return (_wd_pow("striders") as WonderStriders).speed
+	return 1.0 if _ask_ice_on() else (_wd_pow("striders") as WonderStriders).speed
 
 func _water_run_cost() -> float:
-	return (_wd_pow("striders") as WonderStriders).cost
+	return 0.0 if _ask_ice_on() else (_wd_pow("striders") as WonderStriders).cost
 
 # вместо обычного шага; false — оттолкнулся и прыгнул, дальше считает обычный код
 func _water_run_move(hv: Vector3, pc: Vector2i) -> bool:
@@ -165,7 +166,7 @@ func _water_run_move(hv: Vector3, pc: Vector2i) -> bool:
 	var y := player.global_position.y
 	_cloak_n = 0
 	fall_peak = y
-	if jump_buf > 0.0 and (_wd_pow("striders") as WonderStriders).jump and y > ty - 0.3:
+	if jump_buf > 0.0 and (_ask_ice_on() or (_wd_pow("striders") as WonderStriders).jump) and y > ty - 0.3:
 		jump_buf = 0.0
 		coyote = 0.0
 		vel_y = CFG.jump_velocity
@@ -179,7 +180,7 @@ func _water_run_move(hv: Vector3, pc: Vector2i) -> bool:
 	set("_was_water", true)
 	was_floor = true
 	_wr_t -= get_physics_process_delta_time()
-	if _wr_t <= 0.0:
+	if _wr_t <= 0.0 and not _ask_ice_on():
 		_wr_t = 0.16
 		_burst(Vector3(player.global_position.x, ty - 0.9, player.global_position.z), Color(0.8, 0.95, 1.0), 5, 1.8)
 		if int(_t * 6.0) % 2 == 0:

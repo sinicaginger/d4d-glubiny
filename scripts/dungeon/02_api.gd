@@ -866,6 +866,16 @@ func _ferry_up() -> float:
 func _fr_lift_move(_delta: float) -> bool:
 	return false
 
+func _ask_run() -> float:
+	return 1.0
+
+func _ask_ice_on() -> bool:
+	return false
+
+# друг везёт, а герой стоит, не сидит (12n4h_friend_ask.gd)
+func _ask_stand() -> bool:
+	return false
+
 # сад и ягоды (12z9_garden.gd)
 func _mat_eats(_it: Dictionary) -> bool:
 	return false
