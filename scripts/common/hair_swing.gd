@@ -110,14 +110,15 @@ func _solid(body: Dictionary, dots: PackedVector3Array) -> void:
 			r = minf(r, p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b)) - 0.008 - GAP)
 		if r < 0.025:
 			continue
+		var k := _sk.global_basis.get_scale().x      # размеры шаров — в метрах мира, а кости уже с размером героя
 		var s: SpringBoneCollision3D
 		if c.size() > 3:
 			s = SpringBoneCollisionCapsule3D.new()
-			s.set("radius", r)
-			s.set("height", a.distance_to(b) + r * 2.0)
+			s.set("radius", r * k)
+			s.set("height", (a.distance_to(b) + r * 2.0) * k)
 		else:
 			s = SpringBoneCollisionSphere3D.new()
-			s.set("radius", r)
+			s.set("radius", r * k)
 		_sp.add_child(s)
 		s.bone = body[c[0]]
 		var inv := _sk.get_bone_global_rest(body[c[0]]).affine_inverse()
