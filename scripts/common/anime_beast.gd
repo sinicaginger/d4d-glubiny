@@ -13,7 +13,7 @@ const DRAWN := {
 	"ghost": Color("dfeefc"), "bloater": Color("8f9a6e"), "fire_el": Color("ff9632"), "wraith": Color("6062b4"), "golem": Color("9a98ac"), "skeleton": Color("f4ead6"),
 	"puhl": Color("f6e2b8"), "listouh": Color("d8b98c"), "kaplyush": Color("6fc3ea"), "kamnelob": Color("b9aa96"), "mertsun": Color("6b62a8"), "gromushek": Color("56627e"),
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
-	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31)}       # взрослые
+	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483")}       # взрослые
 # у кого движение своё (MobModel.animate): лапки жука, крылья, парение, сплющивание. Остальные шагают
 const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
