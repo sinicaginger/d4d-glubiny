@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13e_guide.gd"
+extends "res://scripts/dungeon/13e2_next_step.gd"
 # ГЛУБИНЫ · подземелье · ЭФФЕКТЫ УДАРОВ (config/strike_fx.tres, StrikeFxDef): когда и где вспыхивает. Рисует scripts/common/strike_fx.gd.
-# Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → 13e2_next_step → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
 # Здесь только вид: каждая функция сначала зовёт настоящую (super), потом рисует. Новый удар со своим эффектом — так же.
 # Тип оружия и вид взмаха берём из боя, если они там есть (_style_id, _fg_form, _chg_now), иначе взмах один на всех — из game_config.
