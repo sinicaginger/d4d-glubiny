@@ -7,8 +7,8 @@ extends RefCounted
 
 const DIR := "res://models/anime/beasts/"
 # цвет тела, каким он нарисован: выбранный другой — краска сдвигается во столько же раз
-const DRAWN := {"slime": Color(1, 0.6, 0.66), "stump": Color(0.7, 0.48, 0.31), "molnenok": Color(0.561, 0.525, 0.863)}
-const JELLY := {"slime": 1.0}
+const DRAWN := {"slime": Color(1, 0.6, 0.66), "stump": Color(0.7, 0.48, 0.31), "ember": Color(0.17, 0.14, 0.17), "molnenok": Color(0.561, 0.525, 0.863)}
+const ANIME := ["molnenok"]   # расписан по-аниме, остальные — гладкие виниловые игрушки (shaders/beast.gdshaderinc: toy)
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
 static var _whole := {}       # имя → одна сетка на всё, для дальних
 static var _lock := Mutex.new()
@@ -51,7 +51,7 @@ static func material(id: String, body: Color, fade := false, tex := "_c") -> Sha
 	var a := (DRAWN[id] as Color).srgb_to_linear()
 	var b := body.srgb_to_linear()
 	m.set_shader_parameter("dye", Vector3(b.r / a.r, b.g / a.g, b.b / a.b).clamp(Vector3.ZERO, Vector3.ONE * 6.0))
-	m.set_shader_parameter("jelly", float(JELLY.get(id, 0.0)))
+	m.set_shader_parameter("toy", 0.0 if id in ANIME else 1.0)
 	m.set_shader_parameter("rim", c.rim)
 	m.set_shader_parameter("soft", c.soft)
 	return m

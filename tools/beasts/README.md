@@ -1,8 +1,9 @@
 # Расписанные мобы и друзья
 
-Фигуры в стиле «Странницы»: лепка и роспись целиком наши, чужих моделей и картинок нет.
+Мобы — гладкие виниловые игрушки: крупные мягкие формы, глаза-бусины, овальный румянец, сатиновый блеск (`bead`, `cheek`, `smile` в sculpt.py, `BUMP = 0`).
+Молнёнок пока в прежней аниме-росписи (список `ANIME` в anime_beast.gd). Лепка и роспись целиком наши, чужих моделей и картинок нет.
 
-    python3 tools/beasts/sculpt.py slime models/anime/beasts size=1536     # около минуты
+    python3 tools/beasts/sculpt.py slime models/anime/beasts size=1024     # меньше минуты
     godot --headless --import
 
 Нужны numpy, scipy, pillow, scikit-image, fast-simplification, xatlas, trimesh.
