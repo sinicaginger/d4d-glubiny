@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "seed_pumpkin"
+title = "Семена медовой тыквы"
+description = "Крупные, золотистые. Друзья уже принюхиваются."
+quests = false
+icon_name = "coin"
+drop_from = Array[String](["stump", "beetle", "frosthorn"])
+drop_chance = 0.12

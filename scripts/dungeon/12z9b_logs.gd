@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z7_easy_start.gd"
+extends "res://scripts/dungeon/12z9_garden.gd"
 # БРЁВНА НА ТРАВЕ (config/logs.tres, LogsDef): большие упавшие стволы, топор раскалывает их на поленья. Вид — scripts/common/log_mesh.gd.
 # Встают последними на готовый мир, места помнит sv["logs"]: {key, at: [[x, y]…], out: {"x,y" → рассветов прошло}}.
 

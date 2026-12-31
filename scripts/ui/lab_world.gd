@@ -41,7 +41,9 @@ const PAGES := [
 	["Бой: заряд, выносливость, приёмы, счётчик", "res://config/fight.tres"], ["Как дерётся каждый тип оружия", "res://config/weapon_styles/"], ["Приёмы врагов", "res://config/moves/"],
 	["Готовка и крафт: правила", "res://config/craft.tres"], ["Рецепты: еда, поделки, ковка", "res://config/recipes/"], ["Материалы: где растут, с кого падают", "res://config/materials/"],
 	["Рубка деревьев: сколько ударов, дерево с них", "res://config/axe.tres"], ["Брёвна на траве: сколько, где, поленья", "res://config/logs.tres"], ["Добыча киркой: порода, завалы, карта", "res://config/mining.tres"], ["Добыча киркой: какие бывают жилы", "res://config/veins/"],
+	["Рыбалка на хлам: заброс, поклёвка, вид", "res://config/fishing.tres"],
 	["Свой дом: сколько, цвета, свет", "res://config/home.tres"], ["Свой дом: что строят и из чего", "res://config/home_parts/"],
+	["Сад и ягоды: сколько растёт, чем кормить друзей", "res://config/garden.tres"], ["Сад: что растёт на грядках", "res://config/crops/"],
 	["Сутки и небо", "res://config/day_cycle.tres"], ["Серое небо завода вдали", SMOG], ["Страшная ночь: как часто, где спокойно", LabDread.D], ["Страшная ночь: виды", LabDread.LOOKS], ["Корень кошмара", LabDread.R], ["Виды дорог", "res://config/roads/"], ["Хайвей на столбах", "res://config/skyway.tres"],
 	["Конусы и автоматы у дорог", "res://config/roadside.tres"], ["Автоматы: какие бывают", "res://config/vending/"],
 	["Фигуры людей: пропорции и лицо", FIGURES], ["Надетые вещи на герое: что видно", "res://config/worn.tres"], ["Надетые вещи на герое: как сидит каждая", "res://config/worn/"], ["Звук и музыка", SOUND], ["Обводка персонажей: толщина, цвет, кого", INK], ["Эффекты ударов: свет за клинком, вспышки, искры, лучи стрел", HITFX], ["Оповещения о новом: тексты, время, место", "res://config/news.tres"], ["За что опыт: слова в журнале", "res://config/xp.tres"], ["Кредитс: кто делал игру", "res://config/credits.tres"], ["Колесо действий: клавиша, что в нём, вид", WHEEL],
@@ -116,7 +118,7 @@ const TABS := [
 	["Существа", ["Существа", "Кого из врагов можно приручить"], [LabFriends.WHERE, LabFriends.PAGE, "res://config/creatures.tres", "res://config/creatures/"]],
 	["Добыча", ["Вещи и сундуки", "Чудеса"], ["res://config/gear.tres", "res://config/loot.tres", "res://config/loot/", "res://config/wonders.tres", "res://config/wonders/"]],
 	["Герой", ["Бой", "Герой", "Как двигаться"], [LabStart.PAGE, "res://config/fight.tres", "res://config/weapon_styles/", FIGURES, "res://config/worn.tres", "res://config/worn/", "res://config/hero_grow.tres", "res://config/progress.tres", "res://config/physical.tres", "res://config/climb.tres", "res://config/rope.tres", "res://config/board.tres", "res://config/warm_lantern.tres", "res://config/glow.tres", "Мир: Начало игры"]],
-	["Выживание", ["Выживание"], ["res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/logs.tres", "res://config/mining.tres", "res://config/veins/", "res://config/home.tres", "res://config/home_parts/", "res://config/materials/"]],
+	["Выживание", ["Выживание"], ["res://config/death.tres", "Мир: Усталость, холод и жара", "res://config/camp.tres", "res://config/fire.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/axe.tres", "res://config/logs.tres", "res://config/mining.tres", "res://config/veins/", "res://config/fishing.tres", "res://config/home.tres", "res://config/home_parts/", "res://config/garden.tres", "res://config/crops/", "res://config/materials/"]],
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
@@ -158,7 +160,7 @@ const BUILD_PROPS := {
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed", "shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
-	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_dry", "way_round", "way_off", "post_fairy", "post_owl", "post_lights", "post_wood", "post_roof", "post_cloth", "own_model"], "res://config/craft.tres": ["wild_food"], "res://config/game_config.tres": []}
+	"res://config/delivery.tres": ["shelters", "shelter_count", "shelter_gap", "shelter_first", "shelter_near", "way_far", "way_hard", "way_dry", "way_round", "way_off", "post_fairy", "post_owl", "post_lights", "post_wood", "post_roof", "post_cloth", "own_model"], "res://config/craft.tres": ["wild_food"], "res://config/garden.tres": ["berries", "near_start", "start_far"], "res://config/crops/": ["wild"], "res://config/game_config.tres": []}
 # этим папкам и файлам постройка нужна всегда
 const BUILD_FILES := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
 	"res://config/oil_lakes/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres"]
@@ -525,6 +527,11 @@ func fill() -> void:
 		if t[1] == "res://config/mining.tres":
 			_rows.add_child(ui._button("Дать все три кирки для пробы", func() -> void: _msg.text = g._mng_trial()))
 			_rows.add_child(ui._button("Наполнить жилы в этом мире снова", func() -> void: _msg.text = g._mng_refill()))
+		if t[1] == "res://config/garden.tres":
+			_rows.add_child(ui._button("Дать грядки, семена и плоды для пробы", func() -> void: _msg.text = g._gar_trial()))
+			_rows.add_child(ui._button("Пусть всё созреет сейчас", func() -> void: _msg.text = g._gar_all_ripe()))
+		if t[1] == "res://config/fishing.tres":
+			_rows.add_child(ui._button("Дать удочку для пробы", func() -> void: _msg.text = g._fish_trial()))
 		if t[1] == "res://config/axe.tres":
 			_rows.add_child(ui._button("Дать топор для пробы", func() -> void: _msg.text = g._axe_trial()))
 			_rows.add_child(ui._button("Вернуть срубленные деревья в этом мире", func() -> void: _msg.text = g._axe_regrow()))
@@ -1158,7 +1165,7 @@ const NEEDS := [
 	["res://config/captured/", W, "on_captured"], ["res://config/tower_path.tres", W, "on_captured"], ["res://config/oil_lakes/", W, "on_oil_lakes"], ["res://config/shelters/", "res://config/delivery.tres", "shelters"],
 	["res://config/cargo/", "res://config/delivery.tres", "enabled"], ["res://config/first_parcels.tres", "res://config/delivery.tres", "enabled"], ["res://config/growth.tres", "res://config/delivery.tres", "enabled"],
 	["res://config/place_perks/", "res://config/growth.tres", "enabled"], ["res://config/newcomers/", "res://config/growth.tres", "enabled"], [WAY, "res://config/way_events.tres", "enabled"],
-	["res://config/litter/", "res://config/litter.tres", "enabled"], ["res://config/home_parts/", "res://config/home.tres", "enabled"], ["res://config/vending/", "res://config/roadside.tres", "machines"], ["res://config/birds/", "res://config/bird_fields.tres", "enabled"],
+	["res://config/litter/", "res://config/litter.tres", "enabled"], ["res://config/home_parts/", "res://config/home.tres", "enabled"], ["res://config/crops/", "res://config/garden.tres", "enabled"], ["res://config/vending/", "res://config/roadside.tres", "machines"], ["res://config/birds/", "res://config/bird_fields.tres", "enabled"],
 	["res://config/guide_steps/", "res://config/guide.tres", "enabled"], ["res://config/guide_tips/", "res://config/guide.tres", "tips"],
 	["res://config/villagers/", W, "village_npcs"], ["res://config/weather/", W, "weather_on"], ["Мир: Погода", W, "weather_on"], ["Мир: Усталость, холод и жара", W, "needs_enabled"],
 	["Мир: Ездовая птица", W, "mount"], ["Мир: Жители деревни", W, "village_npcs"], ["Мир: Заметки героя: что вокруг", W, "goals_on"], ["Мир: Пещеры", W, "on_caves"], [GIRL, "res://config/story_dream_fields.tres", "enabled"],
@@ -1461,6 +1468,9 @@ func _title(path: String) -> String:
 	if path.begins_with("res://config/zones/"):   # кольцо — не место: на экране его имени нет, зовётся по расстоянию
 		var from := float(val(path, "from"))
 		return "Кольцо от самого старта" if from <= 0.0 else "Кольцо с %d %% пути до края мира" % roundi(from * 100.0)
+	if path.begins_with("res://config/crops/"):    # растение на грядке зовут как его плод
+		var md: MaterialDef = g._materials().get(String(val(path, "crop")))
+		return md.title if md != null else path.get_file().get_basename()
 	for nm in ["title", "title_f", "enemy", "id"]:
 		var v: Variant = val(path, nm)
 		if v is String and v != "":

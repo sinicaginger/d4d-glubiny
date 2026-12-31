@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Удочка"
+gender = "f"
+icon = "rod"
+weight = 0
+damage = 2.0
+cooldown = 0.7
+stamina = 6.0
+reach = 2.6
+arc = 0.6
+style = 6
+fish = true

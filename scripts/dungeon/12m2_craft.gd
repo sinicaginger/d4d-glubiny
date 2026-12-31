@@ -154,7 +154,7 @@ func _mat_where(md: MaterialDef) -> String:
 	if md.where_text != "":
 		return md.where_text
 	var w: Array[String] = []
-	if md.gather_count > 0 and (not md.for_craft or _wild_food()):
+	if md.gather_count > 0 and (not md.for_craft or _wild_food() or _gar_wild_ids().has(md.id)):
 		if not md.gather_biomes.is_empty():
 			w.append(", ".join(md.gather_biomes.filter(func(b: SurfaceBiomeDef) -> bool: return b != null).map(func(b: SurfaceBiomeDef) -> String: return b.title.to_lower())))
 		else:

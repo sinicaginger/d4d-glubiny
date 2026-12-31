@@ -1,6 +1,6 @@
 class_name LogMesh
 extends RefCounted
-## Большое бревно из кубиков, лежит вдоль x. Ставит его scripts/dungeon/12z8_logs.gd, настройки — config/logs.tres.
+## Большое бревно из кубиков, лежит вдоль x. Ставит его scripts/dungeon/12z9b_logs.gd, настройки — config/logs.tres.
 
 const VOX := 0.12
 const LONG := 4.8      # длина, м

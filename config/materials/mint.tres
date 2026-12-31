@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mint"
+title = "Бодрая мята"
+description = "Пожуёшь листик, и усталости как не было."
+quests = false
+icon_name = "clover"
+value = 4
+plant = 2
+plant_voxel = 0.25
+plant_color = Color(0.86, 0.78, 1.0, 1)
+plant_color2 = Color(0.3, 0.66, 0.46, 1)
+plant_size = 0.6
+plant_dots = 0.3
+eat_rest = 35.0
+where_text = "растёт на грядке"

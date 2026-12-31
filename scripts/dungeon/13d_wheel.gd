@@ -212,7 +212,7 @@ func _wheel_things() -> Array[Dictionary]:
 		if it.is_empty():
 			continue
 		var slot := String(it["slot"])
-		var row: Array = by.get("food" if slot == "heal" or slot == "potion" else slot, [])
+		var row: Array = by.get("food" if slot == "heal" or slot == "potion" or _mat_eats(it) else slot, [])
 		if not by.values().any(func(r: Array) -> bool: return is_same(r, row)):
 			continue
 		# две стопки одного и того же — один пункт
@@ -265,6 +265,8 @@ func _wheel_about(it: Dictionary) -> String:
 		"food":
 			var r := _recipe(String(it.get("id", "")))
 			return _food_text(r) if r != null else ""
+		"mat":
+			return _food_text(_recipe("raw:" + String(it.get("id", "")))) if _mat_eats(it) else ""
 	return ""
 
 func _wheel_eat(it: Dictionary) -> void:

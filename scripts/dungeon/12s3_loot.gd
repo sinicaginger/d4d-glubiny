@@ -366,6 +366,8 @@ func _spawn_chest(c: Vector2i, quality: int, face := Vector2i.ZERO) -> void:
 
 # на склоне сундук лежит вдоль земли
 func _poi_chest(c: Vector2i, q: int) -> void:
+	if wild_cell.x >= 0 and Vector2(c - wild_cell).length() * CELL < _wdef().start_empty:
+		return   # в начале чисто (world.tres start_empty)
 	var n := interacts.size()
 	super(c, q)
 	if interacts.size() == n:
