@@ -74,8 +74,12 @@ func _cr_when() -> String:
 		w = "dusk"
 	return w + ("+rain" if _wx_active() and _wx_f("rain", 0.0) > 0.25 else "")
 
+# когда выходит: поле time у вида. Свои правила ночи — 12z9d_calm_night.gd
+func _cr_time_of(d: CreatureDef) -> int:
+	return d.time
+
 func _cr_time_ok(d: CreatureDef, w: String) -> bool:
-	match d.time:
+	match _cr_time_of(d):
 		1: return w.begins_with("day")
 		2: return w.begins_with("night")
 		3: return w.begins_with("dusk")

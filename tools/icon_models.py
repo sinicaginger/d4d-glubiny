@@ -1084,6 +1084,12 @@ def _(): return flower("#ffffff", "#e9eef6", "#ffc933", 8)
 def _():
     m = flower("#a56cf0", "#8647d8", "#ffd84a", 5)
     return m.put(0, -2, 1, "#4a2390").put(-1, -2, 1, "#4a2390").put(1, -2, 1, "#4a2390")
+@item("moonflower")
+def _():
+    m = flower("#a8dcff", "#7fbcf5", "#f4fbff", 6)
+    for x, z in [(-6, 8), (6, 9), (7, -1), (-7, 0)]:
+        m.put(x, -1, z, "#d6f1ff")
+    return m
 @item("bluebell")
 def _():
     m = M()
@@ -1353,6 +1359,12 @@ def _():
     for a in range(6):
         m.put(-1 + math.cos(a * math.tau / 6) * 1.6, -1 + math.sin(a * math.tau / 6) * 1.6, 7, "#ffffff")
     return steam(m.put(-1, -1, 7, "#ffc933"), 10)
+@item("33b_lunnyy_chay")
+def _():
+    m = cup("#9fd8ff", "#3f4f86", "#cfe6ff")
+    for a in range(6):
+        m.put(-1 + math.cos(a * math.tau / 6) * 1.6, -1 + math.sin(a * math.tau / 6) * 1.6, 7, "#eef9ff")
+    return steam(m.put(-1, -1, 7, "#7fbcf5"), 10)
 @item("chay_tishiny")
 def _():
     m = cup("#6a4ac0", "#3a3f5c", "#c4b4ff")
