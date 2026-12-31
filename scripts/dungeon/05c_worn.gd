@@ -35,6 +35,7 @@ func _worn_put(model: Node) -> void:
 	var l := _worn_list()
 	_worn_sig = hash(l)
 	model.set_meta("worn", l)
+	model.set_meta("hero_self", true)   # это сам герой: ему можно модель из файла (VrmHero)
 
 # надели, сняли, нашли: переодеть, если видимое поменялось (зовёт _recalc; за кадр — один раз)
 func _worn_check() -> void:
