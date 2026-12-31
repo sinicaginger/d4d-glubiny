@@ -2,9 +2,11 @@ extends "res://scripts/dungeon/12z2b_night_root.gd"
 # ЗАБРОШЕННАЯ ВЫШКА (config/dead_tower.tres — DeadTowerDef) стоит над корнем кошмара: место, круг, твари, утро и цветы — его (12z2b_night_root.gd).
 # Здесь — сама вышка, контейнеры, забор, столбы с проводами и глаз-прожектор. Мох днём и всё стрёмное ночью показывает shaders/old_yard.gdshader,
 # поэтому волна перехода, рассвет и погашенная вышка меняют их сами. Формы — scripts/common/dead_tower_mesh.gd.
+# Вышек столько, сколько корней (night_root.tres → count), от слабых земель к сильным. Каждая следующая труднее (_dt_hard), и деталей ей нужно больше (_dt_need).
 # ДЛЯ БОЛЬШОГО ГЛАЗА В НЕБЕ: _towers_off() — погасли все вышки, он закрывается.
 
 const DT_FILE := "res://config/dead_tower.tres"
+const DT_PART := "tower_part"  # config/materials/tower_part.tres
 const DT_FAR := 170.0          # дальше — вышка для дали
 const DT_BOXES := [[Vector2(-10.0, -8.5), 0.5], [Vector2(10.5, -5.5), -0.3], [Vector2(8.5, 10.5), 1.25]]   # четвёртый лежит на втором
 const DT_YARD := 15.0          # забор: половина стороны, м
@@ -48,21 +50,114 @@ func _towers_off() -> bool:
 
 # двору нужно место поровнее, в зелёной земле. Нет такого — покруче, потом любое, где встал бы корень
 func _nr_find(at: Array) -> void:
-	if _dtd().enabled:
+	if not _dtd().enabled:
+		super(at)
+		return
+	var n := at.size()
+	var t := _dtd()
+	var all := _nrd().count
+	if n == 0:   # первая — на зелёной земле, остальные от неё
+		_nrd().count = 1
+		_nr_own_only = true
+		for h: float in [2.8, 5.0]:
+			if at.is_empty():
+				_dt_even = h
+				super(at)
+		_nr_own_only = false
+		_nrd().count = all
+	if t.shore_one and all > 3 and n < all and not at.any(func(a: Array) -> bool: return _dt_beach(Vector2i(int(a[0]), int(a[1])))):
+		_dt_shore_find(at)
+	if t.snow_one and all > 2 and at.size() < all and not at.any(func(a: Array) -> bool: return _dt_cold(Vector2i(int(a[0]), int(a[1])))):
+		_nrd().count = at.size() + 1
+		_dt_snow = true
+		_dt_from = _land_level(Vector2i(int(at[0][0]), int(at[0][1]))) if not at.is_empty() else 0
+		_nr_own_only = true
 		for h: float in [2.8, 5.0]:
 			if at.size() < _nrd().count:
 				_dt_even = h
 				super(at)
-		_dt_even = 0.0
-	if at.size() < _nrd().count:
-		super(at)
+		_dt_snow = false
+		_nrd().count = all
+	for q: Array in [[2.8, 0.3, true], [5.0, 0.3, true], [5.0, 9.0, true], [2.8, 0.3, false], [5.0, 0.3, false], [0.0, 9.0, false]]:   # сперва каждой — своя земля
+		if at.size() < _nrd().count:
+			_dt_even = q[0]
+			_dt_climate = q[1]
+			_nr_own_only = q[2]
+			super(at)
+	_dt_even = 0.0
+	_nr_own_only = false
+	# от слабых земель к сильным. Те, что уже стояли, остаются первыми
+	var add := at.slice(n)
+	var start := wild_cell if wild_cell.x >= 0 else village_cell
+	var hard := func(a: Array) -> float: return _land_level(Vector2i(int(a[0]), int(a[1]))) * 10000.0 + Vector2(int(a[0]) - start.x, int(a[1]) - start.y).length()
+	add.sort_custom(func(a: Array, b: Array) -> bool: return hard.call(a) < hard.call(b))
+	if n == 0:   # первая — самая простая: не во льду и не у моря
+		for i in add.size():
+			var c := Vector2i(int(add[i][0]), int(add[i][1]))
+			if not _dt_cold(c) and not _dt_beach(c):
+				add.push_front(add.pop_at(i))
+				break
+	at.resize(n)
+	at.append_array(add)
+
+var _dt_climate := 0.3
+var _dt_snow := false      # ищем место в снегах
+var _dt_from := 0          # и не слабее земли первой вышки
+
+func _dt_cold(c: Vector2i) -> bool:
+	return _surf_biome_at(c).climate <= -0.3
+
+func _dt_beach(c: Vector2i) -> bool:
+	return not coast_s.is_empty() and coast_s[_idx(c.x, c.y)] < _wdef().beach_width * _coast_k
+
+func _dt_dry(c: Vector2i) -> bool:
+	return c.x > 5 and c.y > 5 and c.x < MAP_W - 6 and c.y < MAP_H - 6 and _walk(c) and not _in_water(c) and not surf_props.has(c)
+
+# место поровнее на пляже, море рядом
+func _dt_shore_find(at: Array) -> void:
+	var start := wild_cell if wild_cell.x >= 0 else village_cell
+	var used: Array[Vector2i] = []
+	for a: Array in at:
+		used.append(Vector2i(int(a[0]), int(a[1])))
+	var best := Vector2i(-1, -1)
+	var bd := INF
+	for y in range(12, MAP_H - 12, 2):
+		Loading.tick()
+		for x in range(12, MAP_W - 12, 2):
+			var c := Vector2i(x, y)
+			var far := Vector2(c - start).length()
+			if far >= bd or not _dt_beach(c) or not _dt_dry(c) or not _surf_far(c, used, _nrd().gap / CELL):
+				continue
+			var h := _fh(c)
+			var ok := true
+			var sea := false
+			for k in 12:
+				var v := Vector2.from_angle(TAU * k / 12.0)
+				for q: float in [1.5, 3.5, 6.0]:
+					var s := c + Vector2i((v * q).round())
+					ok = ok and _dt_dry(s) and absf(_fh(s) - h) < 1.6
+				var w := c + Vector2i((v * 11.0).round())
+				sea = sea or _inb(w.x, w.y) and _in_water(w)
+			if ok and sea and not _edge_near(_cc(c), 2.5):
+				bd = far
+				best = c
+	if best.x >= 0:
+		at.append([best.x, best.y])
+
+# спокойный пляж (world.tres → beach_calm) закрыт для мобов и мест. Вокруг вышки — открыт, иначе твари её не защитят
+func _dt_shore_open(c: Vector2i) -> void:
+	for y in range(-10, 11):
+		for x in range(-10, 11):
+			var q := c + Vector2i(x, y)
+			if _inb(q.x, q.y) and _walk(q) and not _in_water(q):
+				surf_reach[_idx(q.x, q.y)] = 1
 
 var _dt_even := 0.0    # на сколько метров земля двора может быть выше или ниже середины (0 — не смотрим)
 
 func _mng_ok(c: Vector2i, free: int, drop: float, edge := true) -> bool:
 	if _dt_even <= 0.0:
 		return super(c, free, drop, edge)
-	if absf(_surf_biome_at(c).climate) >= 0.3:
+	if (not _dt_cold(c) or _land_level(c) < _dt_from) if _dt_snow else absf(_surf_biome_at(c).climate) >= _dt_climate:
 		return false
 	var o := _cc(c)
 	var h := _surf_raw(o.x, o.z)
@@ -88,6 +183,8 @@ func _nr_build() -> void:
 
 func _nr_make(c: Vector2i, i: int) -> void:
 	var n := night_roots.size()
+	if _dtd().enabled and _dt_beach(c):
+		_dt_shore_open(c)
 	super(c, i)
 	if _dtd().enabled and night_roots.size() > n:
 		_dt_make(night_roots[-1])
@@ -232,7 +329,17 @@ func _dt_make(r: Dictionary) -> void:
 	if t.wires:
 		_dt_wires(r)
 	if t.eye:
-		_dt_eye_make(r)
+		_dt_eye_make(r, r)
+		if t.two_eyes > 0 and int(r["i"]) + 1 >= t.two_eyes:   # второй глаз — такой же, только на другой стороне
+			var back := Node3D.new()
+			back.rotation.y = PI
+			tw.add_child(back)
+			r["eye2"] = {"tw": back, "o": o, "i": r["i"], "gaze": 0.0, "rest": 0.0}
+			_dt_eye_make(r["eye2"], r)
+	if t.snow_one and _dt_cold(c):
+		_dt_ice_make(r)
+	if t.blink:
+		_dt_blink_make(r)
 	for q: Array in DT_YARD_LAMPS:   # железо освещено изнутри
 		var l := OmniLight3D.new()
 		l.position = q[0]
@@ -248,6 +355,82 @@ func _dt_make(r: Dictionary) -> void:
 	_dt_show(r)
 
 const DT_YARD_LAMPS := [[Vector3(0, 19.0, 0), 15.0, 5.0], [Vector3(0, 27.0, 0), 13.0, 5.0], [Vector3(-3.0, 4.0, -9.0), 9.0, 1.6]]
+
+# лёд на ногах вышки и вокруг корня
+func _dt_ice_make(r: Dictionary) -> void:
+	r["ice"] = 1.0 if _nr_state(r) == 0 else 0.0
+	var m: Mesh = _dt_form("ice", func() -> Mesh:
+		var ice := IceMesh.new()
+		ice.rng.seed = 7
+		for i in 4:
+			for k in 5:
+				var y := 0.4 + k * 1.5
+				var a := DeadTowerMesh.corner(i, y)
+				var out := Vector3(a.x, 0, a.z).normalized().rotated(Vector3.UP, ice.rng.randf_range(-0.9, 0.9))
+				ice.crystal(a - out * 0.3 + Vector3(0, -0.9, 0), a + out * ice.rng.randf_range(0.7, 1.6) + Vector3(0, ice.rng.randf_range(1.4, 2.8), 0), ice.rng.randf_range(0.45, 0.85) * (1.2 - k * 0.12))
+		for i in 11:
+			var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 11.0 + ice.rng.randf_range(-0.2, 0.2))
+			var far := ice.rng.randf_range(1.6, 2.7)
+			ice.crystal(d * far + Vector3(0, -0.8, 0), d * (far + ice.rng.randf_range(0.2, 0.9)) + Vector3(0, ice.rng.randf_range(1.4, 3.6), 0), ice.rng.randf_range(0.4, 0.8))
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = ice.v
+		arr[Mesh.ARRAY_NORMAL] = ice.n
+		arr[Mesh.ARRAY_COLOR] = ice.c
+		var out_m := ArrayMesh.new()
+		out_m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		return out_m)
+	r["ice_mi"] = _dt_add(r["tw"], m, _ice_mat(0.25), 220.0)
+	_dt_ice_show(r)
+
+func _dt_ice_show(r: Dictionary) -> void:
+	var mi: MeshInstance3D = r["ice_mi"]
+	var k: float = r["ice"]
+	mi.visible = k > 0.01
+	mi.scale = Vector3(lerpf(0.86, 1.0, k), maxf(0.05, k), lerpf(0.86, 1.0, k))
+
+# огонёк на верхушке для обычных ночей
+func _dt_blink_make(r: Dictionary) -> void:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.disable_fog = true
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.12, 0.35, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0)])
+	var tx := GradientTexture2D.new()
+	tx.gradient = g
+	tx.fill = GradientTexture2D.FILL_RADIAL
+	tx.fill_from = Vector2(0.5, 0.5)
+	tx.fill_to = Vector2(1.0, 0.5)
+	m.albedo_texture = tx
+	var q := QuadMesh.new()
+	var mi := _dt_add(r["tw"], q, m, 0.0)
+	mi.position.y = DeadTowerMesh.TOP + 0.6
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	r["blink"] = mi
+
+# обычная ночь: изредка вздрагивает огонёк той, что проснётся следующей. 0…1
+func _dt_blink_k(r: Dictionary) -> float:
+	var t := _dtd()
+	if _dread_tonight() or _night_dread() < 0.6 or not is_same(r, _nr_next()):
+		return 0.0
+	var s := fmod(_t, t.blink_every)
+	if s > 2.6:
+		return 0.0
+	return [0.0, 1.0, 0.25, 0.0, 0.9, 0.5, 1.0, 1.0, 0.7, 0.15, 0.6, 0.1, 0.0][int(s * 5.0)]
+
+func _dt_blink_tick(r: Dictionary, far: float) -> void:
+	var k := _dt_blink_k(r)
+	var mi: MeshInstance3D = r["blink"]
+	mi.visible = k > 0.0
+	if k > 0.0:
+		mi.scale = Vector3.ONE * clampf(far * 0.05, 3.0, 22.0)   # издалека тоже видно
+		(mi.material_override as StandardMaterial3D).albedo_color = Color(_dtd().glow_color.lightened(0.2) * (k * 1.4 / maxf(0.05, _surf_env.tonemap_exposure)), 1.0)
 
 func _dt_boxes(r: Dictionary) -> void:
 	var t := _dtd()
@@ -379,14 +562,15 @@ func _dt_wires(r: Dictionary) -> void:
 	var mi := _dt_add(tw, m.done(), mats[3], 200.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _dt_eye_make(r: Dictionary) -> void:
+# e — сам глаз (у первого это и есть вышка), r — вышка
+func _dt_eye_make(e: Dictionary, r: Dictionary) -> void:
 	var t := _dtd()
 	var mats: Array = r["mats"]
 	var head := Node3D.new()
 	head.position = DeadTowerMesh.EYE
 	head.rotation = Vector3(-0.75, 0.25, 0)
 	head.scale = Vector3.ONE * 1.3
-	(r["tw"] as Node3D).add_child(head)
+	(e["tw"] as Node3D).add_child(head)
 	_dt_add(head, _dt_form("lamp", func() -> Mesh: return DeadTowerMesh.lamp(t.metal.darkened(0.12), t.rusty)), mats[0], DT_FAR)
 	var ball := _dt_add(head, _dt_form("ball", func() -> Mesh:
 		return _dt_lit(DeadTowerMesh.eyeball().mesh([Color.BLACK, Color(0.6, 0.55, 0.56), Color(0.45, 0.06, 0.05), t.glow_color, Color(0.01, 0.01, 0.01)], null, 0.1, false), t.glow_color)), mats[2], DT_FAR)
@@ -416,14 +600,14 @@ func _dt_eye_make(r: Dictionary) -> void:
 	ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ray.rotation.x = -PI * 0.5
 	ray.position.z = -1.4 - t.eye_far * 0.5
-	r["head"] = head
-	r["spot"] = sp
-	r["ray"] = bm
-	r["ray_mi"] = ray
+	e["head"] = head
+	e["spot"] = sp
+	e["ray"] = bm
+	e["ray_mi"] = ray
 	(r["night"] as Array).append_array([ball, sp, ray])
-	r["aim"] = Vector3(0, 0, -12)      # куда смотрит, от середины вышки
-	r["to"] = r["aim"]
-	r["wait"] = 0.0
+	e["aim"] = Vector3(0, 0, -12)      # куда смотрит, от середины вышки
+	e["to"] = e["aim"]
+	e["wait"] = 0.0
 
 # радужке — собственный свет
 func _dt_lit(m: ArrayMesh, col: Color) -> ArrayMesh:
@@ -473,7 +657,103 @@ func _dt_show(r: Dictionary) -> void:
 		var cols := DeadTowerMesh.moss_cols(t.moss_color, d.petal_1, d.petal_2) if look == "bloom" else DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color.lightened(0.05))
 		return (_dt_form("tmoss", func() -> VoxGrid: return DeadTowerMesh.pylon_moss()) as VoxGrid).mesh(cols, null, 0.2, false))
 
+# во сколько раз труднее вышка номер i
+func _dt_mul(i: int, k := 1.0) -> float:
+	return 1.0 + _dtd().harder * k * i
+
+func _dt_hard(r: Dictionary) -> void:
+	_nrd()
+	if _dt_root == null or r.is_empty():
+		return
+	var i := int(r["i"])
+	_dt_root.lull_time = _nr_d.lull_time * _dt_mul(i, 0.6) * (1.0 if _dt_pal(r, 4).is_empty() else 1.0 - _dtd().zap_help)
+	_dt_root.wave_size = mini(6, roundi(_nr_d.wave_size * _dt_mul(i, 1.5)))
+
+func _nr_lull_tick(delta: float) -> void:
+	if nr_lull.is_empty() or not _dtd().enabled:
+		super(delta)
+		return
+	var r: Dictionary = nr_lull["r"]
+	_dt_hard(r)
+	var ice := float(r.get("ice", 0.0))
+	var was := maxf(0.04, float(nr_lull["k"]))
+	super(delta)
+	if nr_lull.is_empty() or bool(nr_lull["out"]):
+		return
+	var pal := _dt_pal(r, 1) if ice > 0.0 else _dt_pal(r, 4)
+	if ice > 0.0:   # сперва тает лёд, вышка ещё не гаснет. Твари уже идут
+		nr_lull["k"] = was
+		r["ice"] = maxf(0.0, ice - delta * (1.0 if pal.is_empty() else 4.0) / _dtd().ice_time)
+		if float(r["ice"]) <= 0.0:
+			Audio.play("crate", r["o"], -2.0, 1.6)
+	_dt_pal_t -= delta
+	if not pal.is_empty() and _dt_pal_t <= 0.0:
+		_dt_pal_t = 1.1
+		_dt_pal_show(r, pal, ice > 0.0)
+
+# ───── ДРУЗЬЯ ─────
+
+var _dt_pal_t := 0.0
+
+# кто из друзей в круге умеет это: 1 — огонь, 4 — молния (CreatureDef.element)
+func _dt_pal(r: Dictionary, element: int) -> Dictionary:
+	if _dtd().friends:
+		for f: Dictionary in _fr:
+			if is_instance_valid(f["node"]) and not _fr_out(f) and (f["def"] as CreatureDef).element == element and (f["node"] as Node3D).global_position.distance_to(r["o"]) < _nrd().ring + 3.0:
+				return f
+	return {}
+
+func _dt_pal_show(r: Dictionary, f: Dictionary, fire: bool) -> void:
+	var lk: CreatureLook = f["node"]
+	var d: CreatureDef = f["def"]
+	var tw: Node3D = r["tw"]
+	lk.cheer = 1.0
+	var to := tw.global_transform * (DeadTowerMesh.corner(randi() % 4, randf_range(2.0, 6.0)))
+	if fire:
+		_burst(to, d.glow, 12, 2.5)
+		_burst(to + Vector3(0, 0.6, 0), Color(0.85, 0.95, 1.0), 10, 1.5)
+		return
+	lk.flash = 1.0
+	SPARK.shoot(_fr_root, lk.global_position + Vector3(0, lk.top * 0.6, 0), to, d.glow)
+	_burst(to, d.glow, 10, 3.5)
+	Audio.play("friend_zap", lk.position, -6.0)
+
+# ───── ДЕТАЛИ ─────
+
+# сколько деталей нужно вышке. Хлама в мире нет — ни одной: _junk_parts() отвечает, стоит ли он здесь
+func _dt_need(r: Dictionary) -> int:
+	var t := _dtd()
+	if not t.enabled or not t.need_parts or not _materials().has(DT_PART) or not has_method("_junk_parts") or not bool(call("_junk_parts")):
+		return 0
+	return t.parts + t.parts_more * int(r["i"])
+
+func _interact_text(it: Dictionary) -> String:
+	if String(it["kind"]) == "night_root" and nr_lull.is_empty() and _nr_state(it["r"]) == 0:
+		var need := _dt_need(it["r"])
+		var have := _mat_count(DT_PART) if need > 0 else 0
+		if have < need and _dtd().parts_text != "":
+			var line := _dtd().parts_text
+			return line % [have, need] if line.count("%d") == 2 else line
+	if String(it["kind"]) == "night_root" and not nr_lull.is_empty() and not bool(nr_lull["out"]) and float((nr_lull["r"] as Dictionary).get("ice", 0.0)) > 0.0:
+		return _dtd().ice_text
+	return super(it)
+
+func _nr_start(r: Dictionary) -> void:
+	if _mat_count(DT_PART) < _dt_need(r):
+		return
+	_dt_hard(r)
+	super(r)
+
+func _dt_parts_trial() -> String:
+	if _nr_next().is_empty() or not _dtd().enabled:
+		return "Сейчас нет вышки, которой нужны детали."
+	var need := _dt_need(_nr_next())
+	if need == 0:
+		return "Детали сейчас не нужны: снята их галочка или в мире нет хлама."
+	return "Детали в сумке: %d." % need if _add_to_inv(_mat_item(DT_PART, need)) else "В сумке нет места."
+
 func _nr_done(r: Dictionary) -> void:
+	_mat_take(DT_PART, _dt_need(r))   # детали остаются в вышке
 	super(r)
 	if not r.has("tw"):
 		return
@@ -520,8 +800,18 @@ func _dt_tick(r: Dictionary, delta: float) -> void:
 		dr.rotation.y = lerp_angle(dr.rotation.y, float(q[1]) * smoothstep(0.5, 1.0, here) * (1.0 + 0.05 * sin(_t * 0.8)), 1.0 - exp(-delta * 1.2))
 	if p > 0.02 and far < 130.0 and t.hum > 0.0:
 		Audio.hold("tower_hum", t.hum * minf(p, 1.0), o + Vector3(0, 8, 0))
+	if r.has("blink"):
+		_dt_blink_tick(r, far)
+	if r.has("ice_mi"):
+		if not live and float(r["ice"]) > 0.0 and _nr_state(r) == 0:   # не дотаял — к следующей ночи снова намёрз
+			r["ice"] = 1.0
+		elif _nr_state(r) > 0:
+			r["ice"] = 0.0
+		_dt_ice_show(r)
 	if r.has("head"):
 		_dt_eye(r, delta, p, ex, far)
+	if r.has("eye2"):
+		_dt_eye(r["eye2"], delta, p, ex, far)
 
 # ───── ГЛАЗ ─────
 
@@ -541,7 +831,7 @@ func _dt_eye(r: Dictionary, delta: float, p: float, ex: float, far: float) -> vo
 	var pp := player.global_position + Vector3(0, 1.0, 0)
 	var me := tw.global_transform.affine_inverse() * pp
 	var seen := _dt_sees(r, pp)
-	r["gaze"] = clampf(gaze + (delta / t.catch_time if seen else -delta / 1.6), 0.0, 1.0)
+	r["gaze"] = clampf(gaze + (delta / t.catch_time * _dt_mul(int(r["i"])) if seen else -delta / 1.6), 0.0, 1.0)
 	r["rest"] = maxf(0.0, float(r["rest"]) - delta)
 	var aim: Vector3 = r["aim"]
 	var lulled := not nr_lull.is_empty()
@@ -557,7 +847,7 @@ func _dt_eye(r: Dictionary, delta: float, p: float, ex: float, far: float) -> vo
 			var far_a := randf_range(7.0, t.eye_far * 0.75)
 			r["to"] = Vector3(-sin(a), 0, -cos(a)) * far_a
 			r["wait"] = randf_range(0.6, 2.2)
-	var spd := (5.0 + 9.0 * float(r["gaze"])) * t.eye_speed
+	var spd := (5.0 + 9.0 * float(r["gaze"])) * t.eye_speed * _dt_mul(int(r["i"]))
 	var to: Vector3 = r["to"]
 	var g := tw.global_transform * to
 	to.y = _surf_raw(g.x, g.z) - tw.global_position.y
@@ -596,7 +886,7 @@ func _dt_caught(r: Dictionary) -> void:
 # ───── ПУЛЬТ ─────
 
 func _dt_words(line: String) -> String:   # кнопки корня говорят про вышку
-	return line.replace("Корень проснулся", "Вышка ожила").replace("Земля расцвела", "Вышка погасла, земля расцвела").replace("Корни снова ждут", "Вышка снова ждёт") if _dtd().enabled else line
+	return line.replace("Корень проснулся", "Вышка ожила").replace("Земля расцвела", "Вышка погасла, земля расцвела").replace("Корни снова ждут", "Вышки снова ждут") if _dtd().enabled else line
 
 func _nr_trial() -> String:
 	return _dt_words(super())

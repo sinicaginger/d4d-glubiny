@@ -26,9 +26,9 @@ const PARTS := {
 	"Корень кошмара": [["Сколько и где"], [R, "count", "from_home", "gap"], ["Как усыпить"], [R, "lull_time", "ring", "friend_help", "slip", "waves", "wave_size", "wave_over"],
 		["Что меняется утром"], [R, "bloom", "flowers", "gift", "calm"], ["Вид"], [R, "root_color", "glow_color", "beam", "beam_height", "wood_color", "petal_1", "petal_2", "petals_fall"], ["Карта"], [R, "on_map", "map_title", "map_bloom_title"],
 		["Слова"], [R, "wake_title", "wake_text", "day_text", "start_text", "hold_text", "out_text", "done_title", "done_text", "bloom_title", "bloom_friend", "bloom_vein", "all_title", "hint"]],
-	"Заброшенная вышка": [["Что вокруг"], [T, "containers", "fence", "wires"], ["Глаз на вышке"], [T, "eye", "eye_speed", "eye_far", "catch_time", "catch_rest", "close_eye"],
+	"Заброшенная вышка": [["Каждая следующая труднее"], [T, "harder", "two_eyes", "shore_one"], ["Детали из дневного хлама"], [T, "need_parts", "parts", "parts_more"], ["Подходящий друг помогает"], [T, "friends", "zap_help", "snow_one", "ice_time"], ["Обычная ночь"], [T, "blink", "blink_every"], ["Что вокруг"], [T, "containers", "fence", "wires"], ["Глаз на вышке"], [T, "eye", "eye_speed", "eye_far", "catch_time", "catch_rest", "close_eye"],
 		["Вид"], [T, "metal", "rust", "rusty", "moss", "moss_color", "glow_color", "box_1", "box_2", "box_3", "hum"],
-		["Слова"], [T, "map_title", "wake_text", "day_text", "start_text", "hold_text", "out_text", "done_title", "all_title"]],
+		["Слова"], [T, "map_title", "wake_text", "day_text", "parts_text", "start_text", "ice_text", "hold_text", "out_text", "done_title", "all_title"]],
 	"Небо, туман, свет": [["Небо"], [V, "sky_top", "sky_low", "sky_energy", "cloud_top", "cloud_low", "stars"], ["Туман"], [V, "fog_color", "fog_near", "fog_far", "fog_curve", "fog_energy"],
 		["Свет"], [V, "exposure", "moon_color", "moon", "ambient_color", "ambient"]],
 	"Земля и лианы": [["Мёртвая земля"], [V, "dead", "dead_color", "dead_size", "grass_low", "stain", "stain_color", "stain_size"],
@@ -125,8 +125,9 @@ static func fill(w: Control, rows: Control) -> void:
 		elif n == "Заброшенная вышка":
 			if not w.val(T, "enabled"):
 				w._off_boxes([[T, "enabled"]], "вышек в мире нет")
-			rows.add_child(ui._note("Она стоит над корнем кошмара. Сколько их, как далеко, сколько держаться в круге и что будет утром — раздел «Корень кошмара»."))
+			rows.add_child(ui._note("Она стоит над корнем кошмара: вышек столько же, сколько корней. Сколько их, как далеко, сколько держаться в круге и что будет утром — раздел «Корень кошмара»."))
 			rows.add_child(ui._button("Показать: ночь с вышкой", func() -> void: w._msg.text = g._nr_trial()))
+			rows.add_child(ui._button("Дать детали для этой вышки", func() -> void: w._msg.text = g._dt_parts_trial()))
 			rows.add_child(ui._button("Показать: утро, вышка погасла", func() -> void: w._msg.text = g._nr_bloom_now()))
 			rows.add_child(ui._button("Начать сначала: вышка снова ждёт ночи", func() -> void: w._msg.text = g._nr_again()))
 		elif n == "Злые друзья":

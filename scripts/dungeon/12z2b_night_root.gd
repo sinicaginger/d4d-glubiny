@@ -18,6 +18,7 @@ var _nr_woke := {}                 # кто бодрствует этой ноч
 var _nr_forms := {}
 var _nr_put := {}
 var _nr_dirty := 0.0
+var _nr_own_only := false          # искать только в землях, где корней ещё нет
 
 func _nrd() -> NightRootDef:
 	if _nr_d == null:
@@ -78,6 +79,8 @@ func _nr_find(at: Array) -> void:
 		if not realms.is_empty():
 			lands[_rm_id(used[-1])] = true
 	for own_land: bool in [true, false]:   # сначала — где корней ещё нет
+		if not own_land and _nr_own_only:
+			return
 		for p: Array in pool:
 			if at.size() >= d.count:
 				return
@@ -667,9 +670,12 @@ func _find_interact() -> Dictionary:
 	if not nr_lull.is_empty() and surface:
 		return {"kind": "night_root", "r": nr_lull["r"], "pos": (nr_lull["r"] as Dictionary)["o"]}
 	var best := super()
-	if night_roots.is_empty() or not String(best.get("kind", "")) in ["", "rope_plan", "plant", "litter"]:
+	var kind := String(best.get("kind", ""))
+	if night_roots.is_empty() or not kind in ["", "rope_plan", "plant", "litter", "friend"]:
 		return best
 	var r := _nr_near()
+	if kind == "friend" and not is_same(r, _nr_woke):   # днём друга гладят, ночью он не заслоняет дело
+		return best
 	return {"kind": "night_root", "r": r, "pos": r["o"]} if not r.is_empty() else best
 
 func _interact_text(it: Dictionary) -> String:
