@@ -44,7 +44,7 @@ func _nx_look_bag(d: GuideDef) -> void:
 			continue
 		var made: Array = _nx_list().filter(func(r: RecipeDef) -> bool: return r.need_1 == id)
 		nx_held[id] = true
-		if made.is_empty() or not d.next_cards or d.next_goal:
+		if made.is_empty() or not _hints() or not d.next_cards or d.next_goal:
 			continue
 		var way: Array = _gd_steps.filter(func(s: GuideStepDef) -> bool: return s.enabled and s.kind == 0).map(func(s: GuideStepDef) -> String: return s.recipe)
 		var k := func(r: RecipeDef) -> float:   # сперва то, что пригодится по дороге, и чего ещё нет
@@ -74,7 +74,7 @@ func _nx_lacks(needs: Dictionary) -> String:
 	return ""
 
 func _nx_ready(d: GuideDef) -> void:
-	if not d.next_cards or d.next_goal or _gd_goal == null:
+	if not _hints() or not d.next_cards or d.next_goal or _gd_goal == null:
 		return
 	var key := _gd_goal.resource_path
 	var r := _nx_recipe()
@@ -180,7 +180,7 @@ func _guide_tick(delta: float) -> void:
 # картинка на мини-карте: далеко — у самого края, в ту сторону и идти
 func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 	super(origin, px, clip)
-	if not _nx_at.is_finite() or _nx_pic == null or not surface or not _guided().next_map:
+	if not _nx_at.is_finite() or _nx_pic == null or not surface or not _guided().next_map or not _hints():
 		return
 	var p := origin + Vector2(_nx_at.x, _nx_at.z) / CELL * px
 	var s := _guided().next_size
