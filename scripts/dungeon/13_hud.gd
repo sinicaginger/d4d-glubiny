@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9g_hearts.gd"
+extends "res://scripts/dungeon/12z9h_needs_feel.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -73,6 +73,8 @@ func _update_hud_ui() -> void:
 	hud_ui.xp_on = _lv_on()
 	hud_ui.grow = _bar_grow()
 	hud_ui.set_bars(player_hp, max_hp, stamina, MAX_STAMINA, _mana_shown(), max_mana, float(xp) / float(_xp_need()), guard_break > 0.0, "%d / %d" % [xp, _xp_need()])
+	if hud_ui.has_method("set_tired"):
+		hud_ui.set_tired(1.0 - _st_cap() / maxf(1.0, MAX_STAMINA))
 	hud_ui.set_friends(call("_fr_bars"))
 	if surface:
 		hud_ui.set_info("%sЗолото %d" % [_lvl_word(), int(sv["gold"])])   # открытый мир — этажей нет

@@ -618,6 +618,9 @@ func _world_shrine(_it: Dictionary) -> void:
 func _field_boss_down(_e: Dictionary) -> void:
 	pass  # → 12b_world.gd
 
+func _st_cap() -> float:
+	return MAX_STAMINA  # → 12z9h_needs_feel.gd
+
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
 
