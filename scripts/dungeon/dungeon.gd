@@ -619,6 +619,7 @@ func _physics_process(delta: float) -> void:
 		spd *= float(sh["slow"])
 	if aim_on:
 		spd *= _phys().aim_walk
+	spd *= _ask_run()   # друг подгоняет (12n4h_friend_ask.gd)
 	spd *= _chg_walk()   # заряжает удар (11a3_charge.gd)
 	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
 	if world_on and (need_rest < 25.0 or need_warm < 25.0 or need_cool < 25.0) and _wdef().needs_enabled:
@@ -1871,7 +1872,7 @@ func _tp_update(delta: float) -> void:
 		_tp_strike(model)
 		model.set("on_rope", rope_on)
 		var rider := _mount_rider()
-		model.set("sitting", sitting or driving or not rider.is_empty() or _ferry_up() > 0.0)
+		model.set("sitting", sitting or driving or not rider.is_empty() or _ferry_up() > 0.0 and not _ask_stand())
 		model.set("ride", car_look.call("rider") if driving and car_look.has_method("rider") else rider)
 		model.set("sneak", maxf(sneak_k, _board_def().crouch if board_on else guard_low_k))
 		model.set("guard", guard_k)

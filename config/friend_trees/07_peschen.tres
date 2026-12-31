@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Раскалённый песок"
+text = "Вихрь поджигает врагов"
+cost = 1
+gives = Dictionary[String, float]({"burn": 5.0})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Песок в глаза"
+text = "Враги рядом надолго оглушены"
+cost = 1
+gives = Dictionary[String, float]({"stun": 1.6})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Песчаная буря"
+text = "Вихрь шире и сильнее"
+cost = 2
+gives = Dictionary[String, float]({"wide": 0.6, "power": 0.6})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Выше"
+text = "Подкидывает на 40% выше"
+cost = 1
+gives = Dictionary[String, float]({"high": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Парить"
+text = "Потом плавно спускаешься"
+cost = 1
+gives = Dictionary[String, float]({"glide": 6.0})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Ещё раз"
+text = "Можно два раза подряд, даже в воздухе"
+cost = 2
+gives = Dictionary[String, float]({"twice": 1.0})
+
+[resource]
+script = ExtResource("1")
+id = "peschen"
+title = "Восходящий вихрь"
+text = "Закручивает горячий воздух и подкидывает тебя высоко вверх. Враги рядом разлетаются."
+cry = "вверх!"
+ask = 2
+every = 16.0
+power = 1.2
+wide = 4.0
+far = 9.0
+time = 0.0
+speed = 0.0
+stun = 0.4
+left_name = "Жар"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Небо"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])

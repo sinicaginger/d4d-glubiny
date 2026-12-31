@@ -105,6 +105,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 # гладкий аниме-вид (config/anime.tres) переключили: всем, кто уже стоит в мире, — сразу
 func _anime_show(nm: String) -> void:
 	AnimeBody.forget()
+	_mob3d_stop()       # фон дособирает по старому набору
 	AnimeBeast.forget()
 	VrmHero.relight()
 	if nm in ["look", "rim", "soft"]:

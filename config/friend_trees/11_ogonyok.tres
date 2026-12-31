@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Большой взрыв"
+text = "Взрыв шире на 40%"
+cost = 1
+gives = Dictionary[String, float]({"wide": 0.4})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Долгий огонь"
+text = "Враги горят долго"
+cost = 1
+gives = Dictionary[String, float]({"burn": 6.0})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Две кометы"
+text = "Отскакивает и падает ещё раз"
+cost = 2
+gives = Dictionary[String, float]({"echo": 0.8})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Жарче печки"
+text = "Греет намного сильнее"
+cost = 1
+gives = Dictionary[String, float]({"help": 0.5})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Тепло в груди"
+text = "Комета лечит тебя"
+cost = 1
+gives = Dictionary[String, float]({"heal": 0.15})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Не догорает"
+text = "Отдыхает намного меньше"
+cost = 2
+gives = Dictionary[String, float]({"quick": 0.4})
+
+[resource]
+script = ExtResource("1")
+id = "ogonyok"
+title = "Комета"
+text = "Взлетает в небо и падает на врагов огненной кометой."
+cry = "бабах!"
+ask = 1
+every = 20.0
+power = 2.4
+wide = 4.0
+far = 16.0
+time = 0.0
+speed = 0.0
+stun = 0.4
+left_name = "Пламя"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Очаг"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])

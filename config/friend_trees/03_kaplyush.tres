@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Широкая волна"
+text = "Волна шире на 40%"
+cost = 1
+gives = Dictionary[String, float]({"wide": 0.4})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Мокрые насквозь"
+text = "Смытые враги долго еле ходят"
+cost = 1
+gives = Dictionary[String, float]({"slow": 6.0})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Вторая волна"
+text = "Следом идёт ещё одна"
+cost = 2
+gives = Dictionary[String, float]({"echo": 0.8})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Дальше"
+text = "Несёт в полтора раза дальше"
+cost = 1
+gives = Dictionary[String, float]({"long": 0.5})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Живая вода"
+text = "Волна лечит тебя"
+cost = 1
+gives = Dictionary[String, float]({"heal": 0.15})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Прилив"
+text = "Отдыхает намного меньше"
+cost = 2
+gives = Dictionary[String, float]({"quick": 0.4})
+
+[resource]
+script = ExtResource("1")
+id = "kaplyush"
+title = "Большая волна"
+text = "Поднимает волну и везёт тебя на гребне, по земле и по воде. Всех на пути смывает."
+cry = "поехали!"
+ask = 5
+every = 20.0
+power = 1.3
+wide = 3.0
+far = 0.0
+time = 1.6
+speed = 14.0
+stun = 0.5
+left_name = "Прибой"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Течение"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])
