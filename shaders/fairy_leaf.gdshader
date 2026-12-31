@@ -67,12 +67,12 @@ void fragment() {
 		EMISSION = b * glow * smoothstep(0.35, 0.8, k.r);
 	} else {
 		float t = pow(dot(c.rgb, vec3(0.3333)), 1.0 / 2.2) - 0.5;   // рисунок листьев
-		tone = (base_tone - 0.5) * 1.7 + t * 2.3;
+		tone = (base_tone - 0.5) * 1.7 + t * 1.9;
 		vec3 m = mix(c_mid, c_two, two);
 		vec3 pic = c.rgb;
 		lit = mix(m, pic, own);
 		top = mix(mix(c_light, min(c_two * 1.25 + 0.06, vec3(1.0)), two), min(pic * 1.3, vec3(1.0)), own);
-		shade = mix(mix(c_dark, c_two * vec3(0.5, 0.36, 0.55), two), pic * vec3(0.45, 0.5, 0.65), own);
+		shade = mix(mix(c_dark, c_dark * 0.55 + c_two * vec3(0.26, 0.24, 0.32), two), pic * vec3(0.45, 0.5, 0.65), own);
 		lit *= 1.0 + t * 0.9;
 		top *= 1.0 + t * 0.7;
 		shade *= 1.0 + t * 1.1;
@@ -95,11 +95,13 @@ void light() {
 	float n = dot(NORMAL, LIGHT) * 0.8 + tone;
 	float a = LIGHT_IS_DIRECTIONAL ? mix(0.25, 1.0, ATTENUATION) : ATTENUATION;
 	float k = smoothstep(-soft, soft, n + 0.02) * a;
-	float h = smoothstep(-soft, soft, n - 0.78) * a;
+	float h = smoothstep(-soft * 1.4, soft * 1.4, n - 0.74) * a;
 	vec3 c = mix(mix(LIGHT_IS_DIRECTIONAL ? shade : vec3(0.0), lit, k), top, h);
 	float back = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0) * through * a;
 	c += top * back * (0.6 + tone);
 	// тёплое солнце не красит всё в жёлтый: половина его цвета уходит в белый
 	vec3 lc = mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.55, 0.15))), LIGHT_COLOR, LIGHT_IS_DIRECTIONAL ? 0.35 : 1.0);
+	// край комка светится против неба
+	c += mix(lit, top, 0.6) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * 0.45 * k * (1.0 - deco);
 	DIFFUSE_LIGHT += lc / PI * c / ALBEDO * (LIGHT_IS_DIRECTIONAL ? 0.62 : 0.8);
 }

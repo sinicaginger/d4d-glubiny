@@ -153,3 +153,29 @@ func _fairy_mats() -> Array:
 				if fy_kit.mats[k].has(kind):
 					out.append(fy_kit.mats[k][kind])
 	return out
+
+## поставить одно перед героем: посмотреть в самом мире, ничего не сажая. Прежнее пробное исчезает
+var _fy_try: MeshInstance3D
+var _fy_try_kit: FairyMesh
+
+func _fairy_trial(v: Dictionary) -> String:
+	if not surface:
+		return "Ты в пещере: выйди на землю."
+	var f := FairyTreeDef.new()
+	for nm: String in v:
+		f.set(nm, v[nm])
+	if is_instance_valid(_fy_try):
+		_fy_try.queue_free()
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	var g := FairyGen.new()
+	g.build(f, r)
+	_fy_try_kit = FairyMesh.new(_fy_conf())
+	_fy_try = MeshInstance3D.new()
+	_fy_try.mesh = _fy_try_kit.one(g, 0)
+	var way: Vector3 = -cam.global_basis.z
+	way = Vector3(way.x, 0.0, way.z).normalized()
+	var p: Vector3 = player.global_position + way * (g.crown_r + 4.0)
+	_fy_try.position = Vector3(p.x, _surf_h(p), p.z)
+	world_root.add_child(_fy_try)
+	return "Стоит прямо перед тобой. Это проба: пропадёт, когда выйдешь из мира."

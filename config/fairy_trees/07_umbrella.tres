@@ -5,14 +5,12 @@
 [resource]
 script = ExtResource("1")
 title = "Зонтик ветров"
-tall = 11.0
 trunk = 1
 trunk_bend = 1.1
 trunk_thick = 0.8
 crown_form = 3
 crown_wide = 1.05
 crown_tall = 0.3
-puffs = 8
 leaf_form = 1
 leaf_light = Color(0.824, 0.961, 0.549, 1)
 leaf_mid = Color(0.345, 0.753, 0.478, 1)
@@ -21,3 +19,5 @@ bark_a = Color(0.725, 0.553, 0.424, 1)
 bark_b = Color(0.416, 0.267, 0.282, 1)
 lands = PackedStringArray("desert")
 often = 1.5
+puffs = 12
+tall = 14.0

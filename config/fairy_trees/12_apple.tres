@@ -5,14 +5,12 @@
 [resource]
 script = ExtResource("1")
 title = "Яблонька"
-tall = 5.0
 trunk = 4
 trunk_bend = 0.7
 trunk_thick = 1.2
 crown_form = 0
 crown_wide = 1.0
 crown_tall = 0.68
-puffs = 9
 leaf_form = 0
 leaf_light = Color(0.804, 0.918, 0.439, 1)
 leaf_mid = Color(0.384, 0.702, 0.306, 1)
@@ -24,3 +22,6 @@ decor_many = 22
 decor_color = Color(1.000, 0.302, 0.302, 1)
 lands = PackedStringArray("home", "meadow")
 often = 0.9
+puffs = 14
+tall = 6.0
+ragged = 0.5

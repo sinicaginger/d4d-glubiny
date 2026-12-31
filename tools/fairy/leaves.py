@@ -116,6 +116,27 @@ def needles(name, seed):                                         # еловая 
             d.polygon(left + right[::-1], fill=tone(98 + 52 * q + rnd.uniform(-14, 16)))
     done(im, name)
 
+# ветка с мелкой листвой: десятки листьев от краёв к середине, край рваный, у каждого листа свой тон
+def spray(name, form, n, size, seed, wide=1.0, var=20):
+    rnd = random.Random(seed)
+    im, d = fresh()
+    twigs = [(rnd.uniform(-.3, .3) + i * math.tau / 9, rnd.uniform(.78, 1.0)) for i in range(9)]
+    items = []
+    for i in range(n):
+        k = math.sqrt((i + .5) / n); a = i * 2.39996 + rnd.uniform(-.25, .25)
+        near = max(math.cos(a - t) * l for t, l in twigs)          # между веточками листва короче
+        items.append((k * (.62 + .38 * near ** 3), a))
+    items.sort(key=lambda t: -t[0])
+    for k, a in items:
+        r = k * .43 * S
+        x, y = S/2 + math.cos(a) * r, S/2 + math.sin(a) * r * .9
+        out = math.atan2(-math.cos(a), -math.sin(a) * .8 - .45) + rnd.uniform(-.55, .55)
+        sz = size * S * rnd.uniform(.75, 1.2)
+        bx, by = x + math.sin(out) * sz * .5, y + math.cos(out) * sz * .5
+        v = 122 + (S/2 - y) / S * 60 + (1 - k) * 8 + rnd.uniform(-var, var)
+        leaf(d, form, bx, by, sz, out, v, False, wide * rnd.uniform(.8, 1.1))
+    done(im, name)
+
 def strand(name, form, seed, wide):                              # свисающая прядь, верхом к ветке
     rnd = random.Random(seed)
     im, d = fresh()
@@ -193,12 +214,12 @@ def stars(name):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    tuft("round", "round", 26, .27, 1)
-    tuft("sharp", "sharp", 34, .31, 2, 1.0)
-    tuft("maple", "maple", 19, .33, 3, 1.0)
-    tuft("gingko", "gingko", 21, .29, 4, 1.0)
-    tuft("heart", "heart", 20, .29, 5, 1.0)
-    tuft("petal", "petal", 44, .19, 6, 1.0, .39, False)
+    spray("round", "round", 95, .135, 1)
+    spray("sharp", "sharp", 115, .175, 2, .95)
+    spray("maple", "maple", 62, .18, 3)
+    spray("gingko", "gingko", 66, .16, 4)
+    spray("heart", "heart", 66, .155, 5)
+    spray("petal", "petal", 150, .10, 6, 1.0, 16)
     needles("needle", 7)
     strand("strand", "sharp", 8, 1.0)
     strand("strand_petal", "petal", 9, 1.0)

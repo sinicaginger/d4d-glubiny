@@ -9,7 +9,7 @@ const LEAVES := ["round", "sharp", "maple", "gingko", "heart", "petal", "needle"
 const DECOR := ["", "d_flower", "d_berry", "d_apple", "d_lantern", "d_star"]
 # сколько листьев и во сколько раз крупнее: вблизи, подальше, вдали
 const LOD := [[1.0, 1.0], [0.34, 1.6], [0.11, 2.6]]
-const MOST := 1100              # карточек листвы вблизи, не больше
+const MOST := 1700              # карточек листвы вблизи, не больше
 
 var look: FairyLookDef
 var pics := PicTex.new()
@@ -183,7 +183,7 @@ func _tube(t: Array, lod: int) -> void:
 
 func _card() -> float:
 	var r := pow(maxf(_g.size.x * _g.size.y, 0.01), 0.35)
-	return clampf((0.62 if _f.plant == 0 else 0.5) * r, 0.1, 2.6) * _f.leaf_big
+	return clampf((0.5 if _f.plant == 0 else 0.44) * r, 0.1, 2.6) * _f.leaf_big
 
 func _quad(p: Vector3, n: Vector3, w: float, h: float, ang: float, col: Color, down := 0.0) -> void:
 	var b := _v.size()
@@ -244,11 +244,14 @@ func _leaves(lod: int) -> void:
 		var small := minf(card, maxf(r.x, r.y) * 1.5)
 		var spin := _rn.randf() * TAU
 		for i in n:
-			var y := 1.0 - 1.86 * (float(i) + 0.5) / float(n)
+			var y := 1.0 - 1.62 * (float(i) + 0.5) / float(n)      # снизу листьев мало: комок сверху круглый, снизу рваный
 			var a := spin + float(i) * 2.39996
 			var w := sqrt(maxf(0.0, 1.0 - y * y))
 			var dir := Vector3(cos(a) * w, y, sin(a) * w)
 			var deep := 0.84 + _rn.randf_range(-0.16, 0.12) + _rn.randf_range(-0.1, 0.3) * _f.ragged * _f.ragged
+			var stray := not fir and _rn.randf() < 0.1 + 0.16 * _f.ragged      # выбившиеся веточки: край не гладкий
+			if stray:
+				deep += _rn.randf_range(0.08, 0.26)
 			var p := c + dir * r * deep
 			if fir:                                           # ярус ёлки: юбка, край опущен
 				var k := pow(_rn.randf(), 0.42)
@@ -260,10 +263,10 @@ func _leaves(lod: int) -> void:
 			var nn := (dir * 0.8 + from_mid.normalized() * 0.4 + Vector3(0, 0.12, 0)).normalized()
 			var h := clampf((p.y - _g.crown_y0) / maxf(_g.crown_y1 - _g.crown_y0, 0.1), 0.0, 1.0)
 			# низ комка и низ кроны темнее, глубина тоже
-			var tone := 0.5 + (h - 0.55) * 0.22 + dir.y * 0.27 - 0.03 - clampf(0.84 - deep, 0.0, 0.3) * 0.7 + _rn.randf_range(-0.05, 0.05)
+			var tone := 0.5 + (h - 0.55) * 0.22 + dir.y * 0.3 - 0.05 - clampf(0.84 - deep, 0.0, 0.3) * 0.7 + _rn.randf_range(-0.05, 0.05)
 			if fir:
 				tone = 0.44 + (h - 0.5) * 0.2 + (Vector2(p.x - c.x, p.z - c.z).length() / r.x - 0.55) * 0.35 + _rn.randf_range(-0.05, 0.05)
-			var s := small * _rn.randf_range(0.78, 1.2)
+			var s := small * (_rn.randf_range(0.5, 0.8) if stray else _rn.randf_range(0.78, 1.2))
 			_quad(p, nn, s, s, _rn.randf_range(-0.5, 0.5), Color(clampf(tone, 0.0, 1.0), _two(p, b[2]), 1.0, 0.0))
 
 func _ropes(lod: int) -> void:

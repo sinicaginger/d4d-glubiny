@@ -5,7 +5,6 @@
 [resource]
 script = ExtResource("1")
 title = "Лунная ель"
-tall = 12.0
 vary = 0.3
 trunk = 0
 trunk_thick = 0.8
@@ -23,3 +22,4 @@ bark_b = Color(0.290, 0.204, 0.251, 1)
 moss = 0.2
 lands = PackedStringArray("snow")
 often = 14.0
+tall = 15.0

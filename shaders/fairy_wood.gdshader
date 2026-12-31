@@ -33,15 +33,28 @@ void vertex() {
 void fragment() {
 	vec3 b = pow(COLOR.rgb, vec3(2.2));
 	float round_ = abs(fract(UV.x) * 2.0 - 1.0);      // без шва там, где картинка смыкается
-	float s = cloudy(vec2(round_ * 9.0 + sin(UV.y * 0.9) * 0.7, UV.y * 0.8));
-	float s2 = cloudy(vec2(round_ * 21.0 + 7.0, UV.y * 1.9));
-	float near = 1.0 - smoothstep(25.0, 60.0, -VERTEX.z);
-	float line = smoothstep(0.62, 0.74, s * 0.65 + s2 * 0.45) - 0.75 * smoothstep(0.36, 0.26, s * 0.7 + s2 * 0.4);
-	b *= 1.0 - line * 0.30 * COLOR.a * near;
 	float ny = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	// кора: длинные пластины с тёмными щелями, на рёбрах светлее; бугры ловят свет
+	float bark = COLOR.a;
+	vec2 q = vec2(round_ * 5.0 + sin(UV.y * 1.3) * 0.35 + cloudy(vec2(round_ * 3.0, UV.y * 0.7)) * 1.3, UV.y * 0.55);
+	float s = cloudy(q * vec2(1.6, 1.0));
+	float s2 = cloudy(vec2(round_ * 16.0 + 7.0, UV.y * 2.6));
+	float plate = 1.0 - abs(cloudy(q * vec2(2.1, 1.3) + 3.7) * 2.0 - 1.0);
+	float hgt = smoothstep(0.35, 0.95, plate * 0.75 + s2 * 0.35);
+	float near = 1.0 - smoothstep(30.0, 80.0, -VERTEX.z);
+	b *= mix(1.0, mix(1.16, 0.52, hgt), bark * near);
+	b = mix(b, b * vec3(1.12, 1.0, 0.86), s * bark * 0.7);
+	b *= 1.0 + 0.16 * (s2 - 0.5) * bark * near;
+	vec3 px = dFdx(VERTEX);
+	vec3 py = dFdy(VERTEX);
+	vec3 r1 = cross(py, NORMAL);
+	vec3 r2 = cross(NORMAL, px);
+	float det = dot(px, r1);
+	vec3 gr = sign(det) * (dFdx(-hgt) * r1 + dFdy(-hgt) * r2);
+	NORMAL = normalize(abs(det) * NORMAL - gr * 0.09 * bark * near + NORMAL * 1e-9);
 	float m = COLOR.a * moss * step(0.001, moss);
 	float patch_ = cloudy(wpos.xz * 1.6 + wpos.y * 0.7) * 0.6 + cloudy(wpos.xz * 5.0 - wpos.y * 3.0) * 0.25;
-	b = mix(b, moss_color * (0.75 + 0.5 * s2), smoothstep(0.0, 0.08, m * 1.15 - patch_ + ny * 0.35 * m));
+	b = mix(b, moss_color * (0.75 + 0.5 * s2), smoothstep(0.0, 0.16, m * 1.15 - patch_ + ny * 0.35 * m));
 	ALBEDO = max(blighted(b, wpos.xz), vec3(0.004));
 	shade = ALBEDO * vec3(0.50, 0.44, 0.62);
 	ROUGHNESS = 1.0;
