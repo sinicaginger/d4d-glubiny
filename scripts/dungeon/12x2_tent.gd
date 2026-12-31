@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12x_home.gd"
+extends "res://scripts/dungeon/12x1_home_anime.gd"
 # ПАЛАТКА В МИРЕ: где встаёт, из чего собрана, что под ней и вокруг, камера внутри.
 # Вид — scripts/common/tent_look.gd (TentLook), настройки — config/camp.tres. Сон, засада и сохранение — 12b3_night.gd.
 
