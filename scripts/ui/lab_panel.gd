@@ -367,6 +367,8 @@ func _reach_text() -> String:
 		elif ai == "charger":
 			t += " Ещё разбегается с %.1f–%.1f м." % [d.charge_from.x, d.charge_from.y]
 	var where: Array = LabMobs.homes(_enemy)
+	if _enemy == "galewing":
+		return "Бросается сверху. Где живёт, как летает и нападает — P → «Мир» → «Враги» → «Птицы на возвышениях»."
 	return t + "\nНа полях: %s." % (", ".join(where) if not where.is_empty() else "ни в одном биоме")
 
 ## открыть вкладку «Враг» на этом враге (и найти в ней слово)
