@@ -363,9 +363,9 @@ def finish(face_fn, hair_pics, ao=None, back=None):
         if k == "Outfit_CLOTH":      # s.soft: плитка → сколько тени оставить
             a = a.copy()
             for z, kf in s.__dict__.get("soft", {}).items(): x, y, w_, h_ = place[z]; a[y - q0:y + h_ + q0, x - q0:x + w_ + q0] = 1 - (1 - a[y - q0:y + h_ + q0, x - q0:x + w_ + q0]) * kf
-        s.pics[k][0] = P.shade(c, a, .72 if k != bname else .62, k == bname)
+        s.pics[k][0] = P.shade(c, a, .72 if k != bname else s.__dict__.get("skin_ao", .62), k == bname)
     for k, (c, m) in getattr(s, "extra", {}).items():
-        n = c.shape[0]; a = bake(s.body, k, n); a = gaussian_filter(a, n / 230); s.pics[k] = [P.shade(c, a, .75), m]
+        n = c.shape[0]; a = bake(s.body, k, n); a = gaussian_filter(a, n / 230); a = a if a.shape == c.shape[:2] else np.asarray(Image.fromarray(a.astype(np.float32)).resize((c.shape[1], c.shape[0]), Image.BICUBIC)); s.pics[k] = [P.shade(c, a, .75), m]
     for m in s.face.data.materials:
         q = face_fn(m.name)
         if q is not None: s.pics[m.name] = [q, None]
@@ -416,6 +416,30 @@ def soft_hair(vol=.05, seed=4):      # родные волосы основы: �
     for v in h.vertices:
         q, e = box_[top(v.index)][3:]; d = v.co - s.hc; up = float(st(-.05, .06, d.z)); v.co = v.co + d * vol * (.4 + .6 * up) * (.7 + .6 * q)
     return len(box_)
+def rehair(tex, key, cols, line=.5, tip=.80, seed=5, blur=0):      # родная картинка волос с вырезанными кончиками — в свои цвета: корни, тень, основа, светлая, кончик, блик
+    c = P.load(P.find(tex, key)); h, w = c.shape[:2]; c = np.asarray(Image.fromarray((c * 255).astype(np.uint8)).resize((w * 2, h * 2), Image.BICUBIC)).astype(float) / 255; h, w = h * 2, w * 2; L = P.lum(c); on = c[..., 3] > .5; L = gaussian_filter(L, (blur, blur * .15)) if blur else L; a, b = np.quantile(L[on], [.03, .93]); q = np.clip((L - a) / (b - a), 0, 1.25); y = (np.arange(h) / h)[:, None].repeat(w, 1); root, dark, base, light, tipc, shine = cols
+    n = noise(h, w, 90, 2.2); m = noise(h, w, 130, 7); q = q * .75 + .16 * st(.1, .7, y) + .05 * m; g = mix(mix(dark, base, st(.0, .34, q)), light, st(.45, .95, q)); g = mix(root, g, st(.0, .16, y) * .7 + .3); g = mix(g, tipc, st(tip - .22, 1., y + .03 * m) * .9); g = g * (1 + .035 * n)[..., None]; g = mix(g, dark * .9, np.clip(-n - 1.0, 0, 1) * line); g = mix(g, light, np.clip(n - 1.2, 0, 1) * line * .7); g = mix(g, shine, st(1.02, 1.2, L / b) * (0 if blur else .75)); return np.dstack([np.clip(g, 0, 1), c[..., 3]])
+def graft_back(src, z_low=.95, seed=2):      # длинные пряди с затылка другой основы (AvatarSample_B): точки, грани, развёртка по прядям; место — как у хозяйки, от основания головы
+    old = set(bpy.data.objects); g = os.path.join(s.tmp, "src2.glb"); shutil.copy(src, g); bpy.ops.import_scene.gltf(filepath=g); new = [o for o in bpy.data.objects if o not in old]; h = next(o for o in new if o.type == 'MESH' and o.name.startswith("Hair")).data; ar = next(o for o in new if o.type == 'ARMATURE'); hb = ar.data.bones["J_Bip_C_Head"].head_local.copy(); par = list(range(len(h.vertices))); uv = h.uv_layers[0].data
+    def top(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    for p in h.polygons:
+        for v in p.vertices[1:]: par[top(v)] = top(p.vertices[0])
+    isl = {}; R = np.random.RandomState(seed); V, F, U = [], [], []
+    for p in h.polygons: isl.setdefault(top(p.vertices[0]), []).append(p)
+    for ps in isl.values():
+        if min(h.vertices[v].co.z for p in ps for v in p.vertices) > z_low: continue
+        us = [uv[l].uv.x for p in ps for l in p.loop_indices]; a, b = min(us), max(us); c = R.randint(4); ids = {}
+        for p in ps:
+            for v in p.vertices:
+                if v not in ids: ids[v] = len(V); V.append(h.vertices[v].co - hb)
+            F.append([ids[v] for v in p.vertices]); U.append([((c + .03 + .94 * (uv[l].uv.x - a) / max(b - a, 1e-6)) / 4, min(max(uv[l].uv.y, .003), .997)) for l in p.loop_indices])
+    for o in new: bpy.data.objects.remove(o)
+    return V, F, U
+def drop(ob, keys):      # убрать части с такими материалами
+    bm = bmesh.new(); bm.from_mesh(ob.data); bad = {i for i, m in enumerate(ob.data.materials) if any(k in m.name for k in keys)}; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in bad], context='FACES'); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS'); bm.to_mesh(ob.data); bm.free()
+def up2(a, k=2): return np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32)).resize((a.shape[1] * k, a.shape[0] * k), Image.BICUBIC)) for i in range(a.shape[2])]) if a.ndim == 3 else np.asarray(Image.fromarray(a.astype(np.float32)).resize((a.shape[1] * k, a.shape[0] * k), Image.BICUBIC))
 def folds(tex, key, line=11):      # складки ткани с картинки основы: без линий, молний и надписей; −1 … 1
     from scipy.ndimage import grey_opening, grey_closing
     c = P.load(P.find(tex, key)); L = P.lum(c); L = grey_opening(grey_closing(L, line), line); a = (c[..., 3] > .5).astype(float); L = gaussian_filter(L, 2.5); base = gaussian_filter(L * a, 60) / (gaussian_filter(a, 60) + 1e-4); q = (L / (base + .02) - 1) * a
