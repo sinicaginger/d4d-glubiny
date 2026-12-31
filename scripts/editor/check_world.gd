@@ -489,6 +489,8 @@ func _recipes(mats: Array, wild: bool) -> void:
 			src[String(c.get("crop"))] = true
 	for k: Resource in _load_dir("res://config/litter/"):   # мусор и еда тоже идут в дело
 		src[k.resource_path.get_file().get_basename()] = bool(k.get("enabled")) and float(k.get("often")) > 0.0
+		if float(k.get("in_water")) > 0.0 and bool(k.get("enabled")):   # ловится удочкой
+			src[k.resource_path.get_file().get_basename()] = true
 		if String(k.get("food")) != "" and not ResourceLoader.exists("res://config/recipes/%s.tres" % k.get("food")):
 			_e("%s: food «%s» — такого файла нет в config/recipes" % [k.resource_path.get_file(), k.get("food")])
 	for r: Resource in _load_dir("res://config/recipes/"):

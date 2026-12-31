@@ -857,7 +857,7 @@ func _ferry_up() -> float:
 func _fr_lift_move(_delta: float) -> bool:
 	return false
 
-# сад и ягоды (12z8_garden.gd)
+# сад и ягоды (12z9_garden.gd)
 func _mat_eats(_it: Dictionary) -> bool:
 	return false
 

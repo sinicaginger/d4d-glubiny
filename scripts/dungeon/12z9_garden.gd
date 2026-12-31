@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z7_easy_start.gd"
+extends "res://scripts/dungeon/12z8_fishing.gd"
 # САД И ЯГОДЫ. Настройки — config/garden.tres (GardenDef), растения — config/crops (CropDef).
 # Ягоды едят сырыми: что они дают, написано у материала («Съесть сырым»). Для еды материал притворяется рецептом «raw:<id>» (_recipe).
 # Грядки помнит мир: sv["garden"] = [{x, z, yaw, crop — имя файла или "", left — сколько минут ещё расти}].

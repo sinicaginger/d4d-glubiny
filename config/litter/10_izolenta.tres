@@ -11,3 +11,4 @@ color2 = Color(0.72, 0.6, 0.42, 1)
 often = 0.7
 gold = 0
 keep = true
+in_water = 1.5

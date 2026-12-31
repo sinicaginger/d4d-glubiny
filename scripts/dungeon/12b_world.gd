@@ -997,7 +997,7 @@ func _surf_gather() -> void:
 	_plant_meshes.clear()
 	_gather_put(false)
 
-# only — расставить только эти материалы, своим броском кубика (дикие ягоды, 12z8_garden.gd)
+# only — расставить только эти материалы, своим броском кубика (дикие ягоды, 12z9_garden.gd)
 func _gather_put(newer: bool, only: Array = []) -> void:
 	if not _wdef().on_gather:
 		return
