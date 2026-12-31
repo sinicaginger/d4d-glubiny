@@ -2777,6 +2777,10 @@ func _indoors(p: Vector3) -> bool:
 			return true
 	return false
 
+# тут уже стоит постройка, хоть и без крыши: ни палатку, ни грядку не поставить
+func _on_build(p: Vector3) -> bool:
+	return _indoors(p)
+
 func _needs_full() -> void:
 	need_warm = 100.0
 	need_cool = 100.0

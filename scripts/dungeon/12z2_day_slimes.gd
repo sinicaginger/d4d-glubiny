@@ -86,7 +86,8 @@ func _ds_havens() -> Array[Vector3]:
 	for s: Dictionary in shelters:
 		out.append(_cc(s["cell"]))
 	for b: Dictionary in _dom_all:
-		out.append(b["o"])
+		if _dom_shelter(b):
+			out.append(b["o"])
 	if not tent_at.is_empty():
 		out.append(_tent_pos())
 	return out

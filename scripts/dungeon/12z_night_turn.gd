@@ -206,7 +206,7 @@ func _nt_spot(dist: Vector2) -> Vector3:
 	for t in 30:
 		var p := pp + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(dist.x, dist.y)
 		var c := _cell_of(p)
-		if not _inb(c.x, c.y) or not _reach(c) or surf_props.has(c) or pool_map[_idx(c.x, c.y)] == 1 or _village_near(c, 12.0) or _indoors(p):
+		if not _inb(c.x, c.y) or not _reach(c) or surf_props.has(c) or pool_map[_idx(c.x, c.y)] == 1 or _village_near(c, 12.0) or _on_build(p):
 			continue
 		var near := func(o: Vector3, r: float) -> bool: return Vector2(o.x - p.x, o.z - p.z).length() < r
 		if shelters.any(func(s: Dictionary) -> bool: return near.call(s["pos"], 14.0)) or _dom_all.any(func(b: Dictionary) -> bool: return near.call(b["o"], 14.0)) \

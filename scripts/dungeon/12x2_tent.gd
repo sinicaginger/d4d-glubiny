@@ -39,7 +39,7 @@ func _tent_key() -> void:
 	if not tent_at.is_empty() and not cd.tent_anywhere:
 		_say("Палатка осталась на прошлой стоянке, она отмечена на карте", 2.5)
 		return
-	if _indoors(player.global_position):
+	if _on_build(player.global_position):
 		_say("Под крышей палатка ни к чему", 1.8)
 		return
 	var fw := _dom_look()
@@ -102,7 +102,7 @@ func _tent_bad(p: Vector3) -> String:
 			return "Здесь палатку не поставить"
 		if surf_road.size() > 0 and surf_road[_idx(c.x, c.y)] == 1:
 			return "Мешает дорога"
-		if _indoors(w) and not _tent_in(w):
+		if _on_build(w) and not _tent_in(w):
 			return "Мешает постройка"
 		var what := String(surf_props.get(c, ""))
 		if what != "" and what != "mat" and what != "tent" and not (what in ["under_tree", "near_rock", "path"]):
