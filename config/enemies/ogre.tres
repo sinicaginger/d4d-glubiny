@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_85x2l")
+nature = 3
 id = "ogre"
 title = "Огр"
 hp = 75.0

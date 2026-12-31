@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 3
 title = "Жало подпесочника"
 description = "Ещё капает."
 icon = "lt_zhalo"
@@ -13,4 +14,3 @@ places = Array[String](["desert", "sand_city"])
 mobs = Array[String](["burrower"])
 mob_chance = 0.2
 base = "rapira"
-element = 3

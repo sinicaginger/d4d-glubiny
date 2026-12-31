@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 2
 title = "Гарпун с маяка"
 description = "Верёвка оборвана: кто-то большой не согласился."
 icon = "lt_garpun"

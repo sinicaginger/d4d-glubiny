@@ -102,6 +102,7 @@ mirror = true
 
 [resource]
 script = ExtResource("1")
+nature = 1
 id = "sand_guard"
 title = "Песчаный страж"
 hp = 26.0
@@ -135,4 +136,3 @@ tame_power = 0.4
 model3d = 9
 model_auto_colors = false
 model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9")])
-nature = 5

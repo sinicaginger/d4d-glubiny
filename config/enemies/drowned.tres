@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_ug6y7")
+nature = 2
 id = "drowned"
 title = "Утопленник"
 hp = 26.0
@@ -18,5 +19,3 @@ threat = 3
 tame_help = 2
 tame_power = 0.4
 tame_fight = 0.35
-tame_element = 2
-nature = 3

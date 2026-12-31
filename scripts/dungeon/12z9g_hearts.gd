@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9f_mob_camps.gd"
+extends "res://scripts/dungeon/12z9f_elements.gd"
 # СЕРДЦА ЛОГОВ (config/hearts.tres, HeartsDef): победил хозяина — в рюкзаке сердце, из него мастерят одно чудо на выбор (рецепты gives = 12).
 # Отданные сердца помнит герой: poi_done "hr:<x,y зоны>". Нет места в рюкзаке — сердце ждёт. За логова, зачищенные раньше, отдаётся тоже.
 

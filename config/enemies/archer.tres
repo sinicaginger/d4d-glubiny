@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_uh0ia")
+nature = 4
 id = "archer"
 title = "Гоблин-лучник"
 hp = 11.0

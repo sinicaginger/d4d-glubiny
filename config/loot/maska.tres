@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 title = "Маска призрака"
 description = "Внутри холодно, и кажется, что ты не один."
 icon = "lt_maska"

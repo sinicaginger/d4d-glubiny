@@ -240,6 +240,9 @@ func set_friends(list: Array) -> void:
 			face.texture = f["face"]
 		face.modulate = Color(0.6, 0.62, 0.72) if out else Color.WHITE
 		_put_text(row.get_node("Name"), String(f["name"]))
+		var el := row.get_node("El") as TextureRect      # стихия друга (12z9f_elements.gd)
+		if el.texture != f.get("el"):
+			el.texture = f.get("el")
 		_put_text(bar.get_node("Num"), "устал  %d / %d" % [int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
 
 func _put_text(l: Label, t: String) -> void:
@@ -264,11 +267,20 @@ func _friend_row() -> Control:
 	a.name = "Name"
 	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	a.position = Vector2(friend_face + 10.0, 2)
-	a.size = Vector2(friend_bar.x - friend_face - 10.0, bar_y - 3.0)
+	a.size = Vector2(friend_bar.x - friend_face - 32.0, bar_y - 3.0)
 	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	a.clip_text = true
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(a)
+	var el := TextureRect.new()
+	el.name = "El"
+	el.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	el.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	el.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	el.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	el.size = Vector2(18, 18)
+	el.position = Vector2(friend_bar.x - 18.0, bar_y - 20.0)
+	row.add_child(el)
 	var bar := Control.new()
 	bar.name = "Bar"
 	bar.position = Vector2(0, bar_y)
