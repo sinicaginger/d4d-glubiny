@@ -16,7 +16,8 @@ def rot(ax, a):
     return np.array([[c + x*x*C, x*y*C - z*s, x*z*C + y*s], [y*x*C + z*s, c + y*y*C, y*z*C - x*s], [z*x*C - y*s, z*y*C + x*s, c + z*z*C]])
 
 class Kit:
-    def __init__(s, name, ppm=1500, size=2048):
+    def __init__(s, name, ppm=1500, size=2048, jpg=False):
+        s.jpg = jpg
         s.name, s.ppm, s.size = name, ppm, size; s.parts, s.tiles, s.info = [], {}, {}
     def tile(s, n, w, h, fn):
         if n not in s.tiles: s.tiles[n] = (w, h, fn)
@@ -68,7 +69,7 @@ class Kit:
         e2 = np.cross(d, e1); a = np.linspace(0, 2 * np.pi, n, endpoint=False); R = np.broadcast_to(np.asarray(r, float), (len(p),))[:, None, None]
         O = np.cos(a)[None, :, None] * e1[:, None] + np.sin(a)[None, :, None] * e2[:, None] * flat; A = p[:, None] + O * R
         if closed: A = np.concatenate([A, A[:1]]); O = np.concatenate([O, O[:1]])
-        O = nz(O); L = max(np.linalg.norm(np.diff(p, axis=0), axis=1).sum(), 1e-6); w = s.tiles[tile][0]
+        O = nz(O); L = max(np.linalg.norm(np.diff(p, axis=0), axis=1).sum(), 1e-6); w = s.tiles.get(tile, (.1,))[0]
         v = np.linspace(0, 1, len(A)) * 1.0; uv = np.stack(np.meshgrid(np.linspace(0, 1, n + 1), (v * L / w) % 1.0 if False else np.abs(((v * L / w) % 2) - 1)), -1)[..., ::-1]
         s.grid(node, A, tile, closed=True, N=np.concatenate([O, O[:, :1]], 1), uv=uv)
     def blob(s, node, c, r, tile, ax=((1, 0, 0), (0, 1, 0), (0, 0, 1)), n=8, m=12, p=1.0):      # r — три радиуса, ax — оси
@@ -112,15 +113,16 @@ class Kit:
             col[sl] = pd(c); msk[sl + (np.s_[1:],)] = pd(m); msk[sl + (0,)] = pd(r)
         nodes = {}
         for nd, q, n, uv, t, F, a in s.parts:
-            x, y, w, h = pl[t]; u = np.stack([(x + 0.5 + uv[:, 0] * (w - 1)) / S, (y + 0.5 + uv[:, 1] * (h - 1)) / S], 1); nodes.setdefault(nd, []).append((q, n, u, a, F))
+            x, y, w, h = pl[t]; u = np.stack([(x + 0.5 + uv[:, 0] * (w - 1)) / S, (y + 0.5 + uv[:, 1] * (h - 1)) / S], 1); nodes.setdefault(nd, []).append((q, n, u, a, F, np.full(len(q), 0.0 if t.startswith("glow") else 1.0)))
         buf = b""; views = []; acc = []; meshes = []; nn = []
         def put(d, target=None):
             nonlocal buf
             buf += b"\0" * (-len(buf) % 4); v = {"buffer": 0, "byteOffset": len(buf), "byteLength": len(d)}
             if target: v["target"] = target
             views.append(v); buf += d; return len(views) - 1
-        def arr(a, ty, ct, tg, mm=False):
+        def arr(a, ty, ct, tg, mm=False, n=False):
             o = {"bufferView": put(a.tobytes(), tg), "componentType": ct, "count": len(a), "type": ty}
+            if n: o["normalized"] = True
             if mm: o["min"] = a.min(0).tolist(); o["max"] = a.max(0).tolist()
             acc.append(o); return len(acc) - 1
         tris = 0
@@ -128,11 +130,14 @@ class Kit:
             o = 0; F = []
             for g in L: F.append(g[4] + o); o += len(g[0])
             c = lambda i: np.concatenate([g[i] for g in L]).astype("<f4"); F = np.concatenate(F).astype("<u4").ravel(); a = c(3); tris += len(F) // 3
-            C = np.stack([a, a, a, np.ones_like(a)], 1).astype("<f4")
-            meshes.append({"name": nd, "primitives": [{"attributes": {"POSITION": arr(c(0), "VEC3", 5126, 34962, True), "NORMAL": arr(nz(c(1)).astype("<f4"), "VEC3", 5126, 34962), "TEXCOORD_0": arr(c(2), "VEC2", 5126, 34962), "COLOR_0": arr(C, "VEC4", 5126, 34962)}, "indices": arr(F, "SCALAR", 5125, 34963), "material": 0}]}); nn.append({"name": nd.replace(".", "_"), "mesh": len(meshes) - 1})
+            C = np.stack([a, a, a, c(5)], 1).astype("<f4")      # прозрачность цвета 0 — светится (плитки glow…)
+            meshes.append({"name": nd, "primitives": [{"attributes": {"POSITION": arr(c(0), "VEC3", 5126, 34962, True), "NORMAL": arr(nz(c(1)).astype("<f4"), "VEC3", 5126, 34962), "TEXCOORD_0": arr((np.clip(c(2), 0, 1) * 65535 + .5).astype("<u2"), "VEC2", 5123, 34962, n=True), "COLOR_0": arr((np.clip(C, 0, 1) * 255 + .5).astype("u1"), "VEC4", 5121, 34962, n=True)}, "indices": arr(F, "SCALAR", 5125, 34963) if o > 65535 else arr(F.astype("<u2"), "SCALAR", 5123, 34963), "material": 0}]}); nn.append({"name": nd.replace(".", "_"), "mesh": len(meshes) - 1})
         im = []
         for a in (col, msk):
-            f = io.BytesIO(); Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(f, "PNG", optimize=True); im.append({"bufferView": put(f.getvalue()), "mimeType": "image/png", "name": s.name + ("_mask" if im else "_color")})
+            f = io.BytesIO(); A8 = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
+            if s.jpg:      # картинки рядом с моделью, а не внутри: в папке нет двойных
+                fn = s.name + ("_mask.jpg" if im else "_color.jpg"); (A8.resize((S // 2, S // 2), Image.BOX) if im else A8).save(os.path.join(os.path.dirname(path), fn), quality=90, subsampling=0); im.append({"uri": fn}); continue
+            A8.save(f, "PNG", optimize=True); im.append({"bufferView": put(f.getvalue()), "mimeType": "image/png", "name": s.name + ("_mask" if im else "_color")})
         buf += b"\0" * (-len(buf) % 4)
         j = {"asset": {"version": "2.0", "generator": "tools/anime_gear"}, "scene": 0, "scenes": [{"nodes": list(range(len(nn)))}], "nodes": nn, "meshes": meshes, "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(buf)}], "images": im, "samplers": [{}], "textures": [{"source": 0, "sampler": 0}, {"source": 1, "sampler": 0}],
             "materials": [{"name": s.name, "doubleSided": True, "pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicRoughnessTexture": {"index": 1}}}]}

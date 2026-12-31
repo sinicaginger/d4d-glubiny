@@ -12,16 +12,42 @@ const DIR := "res://models/anime_gear/"
 const BONE := {"chest": "upperChest", "spine": "spine", "hips": "hips", "head": "head", "forearm": "LowerArm", "hand": "Hand", "shin": "LowerLeg", "foot": "Foot"}
 # вспомогательная кость: чей сустав и какая доля его поворота
 const HELP := {"pad": ["UpperArm", 0.5], "elbow": ["LowerArm", 0.5], "knee": ["LowerLeg", 0.5], "tas": ["UpperLeg", 0.75]}
+# мягкие узлы: гнутся по телу сразу за несколькими костями. coat — туловище и полы, cape — накидка, sleeve_L — рукав, boot_L — сапог
+const SOFT := {"coat": true, "cape": true, "sleeve": true, "boot": true}
 # что прячется: место тела, от, до (место по мерке: туловище, ноги, голова — высота; рука — 0…1 плечо, 1…2 предплечье), что: all — всё, body — всё, кроме ремней и шарфа, cloth — одежда и вещи, extra — рубаха и вещи. Нога и рука уходят ВНУТРЬ вещи: прятать их ниже её края
+const COAT := [["torso", 0.80, 1.255, "all"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.74, 0.95, "all"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 1.8, "all"], ["arm", 1.7, 2.0, "cloth"], ["arm", 1.7, 2.0, "extra"], ["hand", 0.0, 1.0, "extra"]]
+# короткая куртка: штаны из-под неё видны
+const JACKET := [["torso", 0.97, 1.255, "all"], ["torso", 0.6, 1.0, "top"], ["torso", 0.6, 1.2, "extra"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 1.0, "cloth"], ["leg", 0.815, 0.95, "cloth"], ["leg", 0.6, 0.95, "top"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 1.8, "all"], ["arm", 1.7, 2.0, "cloth"], ["arm", 1.7, 2.0, "extra"], ["hand", 0.0, 1.0, "extra"]]
+# совсем короткая: виден и пояс штанов
+const CROP := [["torso", 0.97, 1.255, "all"], ["torso", 0.6, 1.0, "top"], ["torso", 0.6, 1.2, "extra"], ["torso", 1.25, 1.5, "top"], ["torso", 0.93, 1.0, "cloth"], ["leg", 0.6, 0.95, "top"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 1.8, "all"], ["arm", 1.7, 2.0, "cloth"], ["arm", 1.7, 2.0, "extra"], ["hand", 0.0, 1.0, "extra"]]
+const LOW := [["leg", -1.0, 0.10, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]]
+const HAT := [["head", 1.44, 3.0, "extra"]]
 const COVER := {
 	"armor": [["torso", 0.925, 1.215, "all"], ["torso", 1.2, 1.265, "body"], ["torso", 1.26, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 0.42, "all"], ["arm", 1.38, 2.0, "all"], ["hand", 0.0, 1.0, "all"]],
 	"greaves": [["leg", -1.0, 0.33, "all"], ["leg", 0.3, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
-	"helmet": [["head", 1.44, 3.0, "extra"]]}
-const HELM := {"helmet": true}     # волосы приминаются под купол
+	"helmet": [["head", 1.44, 3.0, "extra"]],
+	# одежда с рукавами: низ куртки — по длине вещи
+	"padded": JACKET, "tulup": COAT, "lt_dozhdevik": COAT, "lt_mantiya": COAT, "lt_mundir": JACKET, "lt_pancir": JACKET, "lt_shuba": COAT, "lt_kurtka": CROP,
+	"mail": [["torso", 0.80, 1.255, "all"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 0.9, "all"]],
+	"nakidka": [["torso", 1.02, 1.5, "extra"], ["torso", 0.6, 0.945, "extra"], ["leg", 0.8, 1.0, "extra"], ["torso", 1.13, 1.5, "top"], ["torso", 1.12, 1.29, "body"], ["arm", -1.0, 0.42, "all"]],
+	# обувь: своя прячется вся, нога уходит внутрь (прятать кожу ниже края вещи)
+	"boots": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"swift_boots": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"valenki": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"lt_galoshi": [["leg", -1.0, 0.20, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"lt_koshki": [["leg", -1.0, 0.24, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"lt_kedy": LOW, "lt_lasty": LOW, "lt_tapki": LOW,
+	# шапки: прячется заколка и прочее в волосах
+	"hood": HAT, "kettle_hat": HAT, "ushanka": HAT, "lt_kaska": HAT, "lt_kastryulya": HAT, "lt_ochki": HAT, "lt_protivogaz": HAT, "lt_roga": HAT, "lt_solomennaya": HAT, "lt_venok": [], "lt_maska": []}
+const NECK := {"tulup": true, "nakidka": true, "lt_dozhdevik": true, "lt_mantiya": true, "lt_mundir": true, "lt_shuba": true}      # свой воротник: шарф героя убирается
+# волосы приминаются под купол: край шапки спереди, сбоку, сзади (высота по мерке)
+const HELM := {"helmet": [], "hood": [1.545, 1.28, 1.26], "kettle_hat": [1.515, 1.515, 1.515], "ushanka": [1.507, 1.46, 1.46], "lt_kaska": [1.51, 1.51, 1.51], "lt_kastryulya": [1.514, 1.514, 1.514],
+	"lt_ochki": [1.515, 1.37, 1.41], "lt_roga": [1.515, 1.445, 1.435], "lt_solomennaya": [1.518, 1.518, 1.518]}
 const GLOVE := {"armor": true}     # на кистях перчатки: своя сетка по руке героя
-const WIDE := {"armor": 0.16}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
+const WIDE := {"armor": 0.16, "mail": 0.08, "padded": 0.05, "tulup": 0.16, "lt_dozhdevik": 0.14, "lt_mantiya": 0.16, "lt_mundir": 0.14, "lt_pancir": 0.12, "lt_shuba": 0.2, "lt_kurtka": 0.03, "nakidka": 0.05}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
 
-const HOLD := 0.115                       # где на мече держат: доля длины от навершия
+# мелкое оружие: из кубиков оно было великовато
+const SMALL := {"metatelnye_nozhi": 0.42, "prascha": 0.6, "lt_rogatka": 0.5, "knut": 0.75, "kinzhal": 0.8, "lt_led_klyk": 0.8, "kisten": 0.8, "lt_slizkisten": 0.8}
 const PALM := Vector3(0.018, -0.075, 0.0)  # ладонь правой руки от запястья
 
 static var _files := {}      # имя → {stamp, nodes, tex, mask}
@@ -77,12 +103,18 @@ static func material(nm: String, ov := {}) -> ShaderMaterial:
 		_mats[key] = m
 	return _mats[key]
 
-## оружие в руке: сетка и материал; пусто — такой аниме-модели нет
+## оружие или щит в руке: сетка и материал; пусто — такой аниме-модели нет. Начало координат сетки — ладонь
 static func weapon(nm: String) -> Dictionary:
 	if nm == "" or not has(nm):
 		return {}
 	var f := _file(nm)
 	return {"mesh": f["nodes"].values()[0], "mat": material(nm)}
+
+## сетка вещи → место и размер прежней модели из кубиков (size — её размер)
+static func fit(nm: String, mesh: Mesh, size: Vector3) -> Transform3D:
+	var b := mesh.get_aabb()
+	var k := maxf(size.x, size.y) / maxf(maxf(b.size.x, b.size.y), 0.001) * float(SMALL.get(nm, 1.0))
+	return Transform3D(Basis.from_scale(Vector3.ONE * k), -b.get_center() * k)
 
 # ───── мерка ─────
 # Всё ниже — в месте модели, лицом к +z, без общего размера.
@@ -246,12 +278,12 @@ static func _rate(a: float, b: float) -> float:
 	return clampf(b / maxf(a, 0.001), 0.6, 1.8)
 
 ## точка вещи (по мерке) → точка на герое; b — его мерка
-static func _fit(p: Vector3, zone: String, b: Dictionary) -> Vector3:
+static func _fit(p: Vector3, zone: String, b: Dictionary, half := 0.0) -> Vector3:
 	var rj: Dictionary = REF["j"]
 	var rm: Dictionary = REF["m"]
 	var j: Dictionary = b["j"]
 	var m: Dictionary = b["m"]
-	var side := -1.0 if p.x < 0.0 else 1.0
+	var side := half if half != 0.0 else (-1.0 if p.x < 0.0 else 1.0)      # толстый сапог заходит за середину: чей он, говорит имя узла
 	var q := Vector3(p.x * side, p.y, p.z)
 	match zone:
 		"chest", "spine", "hips", "tas", "skirt":
@@ -261,6 +293,12 @@ static func _fit(p: Vector3, zone: String, b: Dictionary) -> Vector3:
 			var h0 := _pick(rm["torso"], TY, p.y, 1) - c0
 			var h1 := _pick(m["torso"], TY, p.y, 1) - c1
 			q = Vector3(q.x * _rate(_pick(rm["torso"], TY, p.y, 0), _pick(m["torso"], TY, p.y, 0)), y, c1 + (q.z - c0) * _rate(h0, h1))
+		"coat", "cape":
+			return _fit(p, "chest", b)
+		"sleeve":
+			q = _limb(q, "leftUpperArm", "leftLowerArm", "arm", rj, rm, j, m).lerp(_limb(q, "leftLowerArm", "leftHand", "fore", rj, rm, j, m), smoothstep(-0.04, 0.04, q.x - rj["leftLowerArm"][0]))
+		"boot":
+			q = _fit(q, "foot", b, 1.0).lerp(_limb(q, "leftLowerLeg", "leftFoot", "shin", rj, rm, j, m), smoothstep(0.07, 0.15, q.y))
 		"pad":
 			var r := (_rate(rj["leftUpperArm"][0], j["leftUpperArm"][0]) + _rate(rm["arm"][0], m["arm"][0])) * 0.5
 			q = _v(j["leftUpperArm"]) + (q - _v(rj["leftUpperArm"])) * r
@@ -365,11 +403,23 @@ static func _sew(sk: Skeleton3D, bones: Dictionary, turn: Basis, nm: String, b: 
 	var W := PackedFloat32Array()
 	var I := PackedInt32Array()
 	var nodes: Dictionary = _file(nm)["nodes"]
+	var soft := {}
+	for k: String in ["hips", "spine", "chest", "upperChest"]:
+		soft[k] = sk.find_bone(bones.get(k, ""))
+	for k: String in ["spine", "chest", "upperChest"]:      # какой-то кости может не быть
+		if soft[k] < 0:
+			soft[k] = soft[{"spine": "hips", "chest": "spine", "upperChest": "chest"}[k]]
+	for s: String in ["left", "right"]:
+		for k: String in ["UpperArm", "LowerArm", "LowerLeg", "Foot"]:
+			soft[s + k] = maxi(sk.find_bone(bones.get(s + k, "")), 0)
+		for k: String in ["tas", "pad"]:
+			soft[s + k] = maxi(sk.find_bone("gear_%s_%s" % [k, "L" if s == "left" else "R"]), 0)
 	for node: String in nodes:
 		var zone := node.get_slice("_", 0)
-		if not (BONE.has(zone) or HELP.has(zone) or zone == "skirt"):
+		if not (BONE.has(zone) or HELP.has(zone) or zone == "skirt" or SOFT.has(zone)):
 			continue
 		var s := "left" if node.ends_with("_L") else "right"
+		var half := 1.0 if node.ends_with("_L") else (-1.0 if node.ends_with("_R") else 0.0)
 		var bone := 0
 		if BONE.has(zone):
 			var h: String = BONE[zone]
@@ -387,13 +437,15 @@ static func _sew(sk: Skeleton3D, bones: Dictionary, turn: Basis, nm: String, b: 
 		var base := V.size()
 		for i in v.size():
 			var p := v[i]
-			V.append(inv * _fit(p, zone, b))
+			V.append(inv * _fit(p, zone, b, half))
 			N.append((inv * n[i]).normalized())
 			if zone == "skirt":
 				var k := smoothstep(0.93, 0.80, p.y)
 				var l := smoothstep(-0.07, 0.07, p.x)
 				B.append_array([hips, tl, tr, 0])
 				W.append_array([1.0 - k, k * l, k * (1.0 - l), 0.0])
+			elif SOFT.has(zone):
+				_soft(zone, p, s, soft, B, W)
 			else:
 				B.append_array([maxi(bone, 0), 0, 0, 0])
 				W.append_array([1.0, 0.0, 0.0, 0.0])
@@ -412,6 +464,36 @@ static func _sew(sk: Skeleton3D, bones: Dictionary, turn: Basis, nm: String, b: 
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o)
 	return m
 
+# мягкая вещь гнётся вместе с телом: вес костей по месту точки (по мерке)
+static func _soft(zone: String, p: Vector3, s: String, o: Dictionary, B: PackedInt32Array, W: PackedFloat32Array) -> void:
+	if zone == "cape":
+		s = "left" if p.x >= 0.0 else "right"
+	match zone:
+		"sleeve":
+			var k := smoothstep(-0.045, 0.045, absf(p.x) - REF["j"]["leftLowerArm"][0])
+			B.append_array([o[s + "UpperArm"], o[s + "LowerArm"], 0, 0])
+			W.append_array([1.0 - k, k, 0.0, 0.0])
+		"boot":
+			var k := smoothstep(0.075, 0.14, p.y)
+			B.append_array([o[s + "Foot"], o[s + "LowerLeg"], 0, 0])
+			W.append_array([1.0 - k, k, 0.0, 0.0])
+		_:
+			var arm := smoothstep(0.07, 0.17, absf(p.x)) * smoothstep(1.02, 1.16, p.y) if zone == "cape" else 0.0
+			if arm > 0.0:
+				B.append_array([o["upperChest"], o[s + "pad"], 0, 0])
+				W.append_array([1.0 - arm, arm, 0.0, 0.0])
+			elif p.y < 0.9:
+				var k := smoothstep(0.9, 0.76, p.y)
+				var l := smoothstep(-0.07, 0.07, p.x)
+				B.append_array([o["hips"], o["lefttas"], o["righttas"], 0])
+				W.append_array([1.0 - k, k * l, k * (1.0 - l), 0.0])
+			else:
+				var q := clampf((p.y - 0.9) / 0.1, 0.0, 2.999)
+				var i := int(q)
+				var c := ["hips", "spine", "chest", "upperChest"]
+				B.append_array([o[c[i]], o[c[i + 1]], 0, 0])
+				W.append_array([1.0 - q + i, q - i, 0.0, 0.0])
+
 # что закрыто: {имя сетки: сетка без закрытых граней}, перчатки
 static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -> Dictionary:
 	var out := {}
@@ -421,7 +503,11 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 	for nm: String in names:
 		for z: Array in COVER[nm]:
 			zones.get_or_add(z[0], []).append([z[1], z[2], z[3]])
-	var helm := names.any(func(n: String) -> bool: return HELM.has(n))
+	var helm: Variant = null
+	for n: String in names:
+		helm = HELM.get(n, helm)
+	var neck := names.any(func(n: String) -> bool: return NECK.has(n))
+	var high := _climb(1.19, rj, j)
 	var gloved := names.any(func(n: String) -> bool: return GLOVE.has(n))
 	var ea := _v(j["leftUpperArm"])
 	var eb := _v(j["leftLowerArm"])
@@ -442,13 +528,15 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 			var place: PackedStringArray = row["place"]
 			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 			if kind == "hair":
-				if helm:
-					a[Mesh.ARRAY_VERTEX] = _press(g, b, inv)
+				if helm != null:
+					a[Mesh.ARRAY_VERTEX] = _press(g, b, inv, helm)
 					changed = true
 			elif kind != "face":
 				var hid := PackedByteArray()
 				hid.resize(g.size())
 				for i in g.size():
+					if kind == "extra" and neck and (place[i] == "" or place[i] == "torso" and g[i].y > high):
+						hid[i] = 1
 					if not zones.has(place[i]):
 						continue
 					var x := 0.5
@@ -562,7 +650,7 @@ static func _gloves(a: Array, place: PackedStringArray, idx: PackedInt32Array, m
 	out["glove_skin"] = mi.skin
 
 # волосы под куполом шлема: что выше края и торчит — вжать (форма — как в make.py → helmet)
-static func _press(g: PackedVector3Array, b: Dictionary, inv: Basis) -> PackedVector3Array:
+static func _press(g: PackedVector3Array, b: Dictionary, inv: Basis, hat: Array) -> PackedVector3Array:
 	var o := PackedVector3Array()
 	o.resize(g.size())
 	var a: Array = REF["m"]["head"]
@@ -576,6 +664,8 @@ static func _press(g: PackedVector3Array, b: Dictionary, inv: Basis) -> PackedVe
 		var z := q.z + 0.006
 		var an := absf(atan2(q.x, z))
 		var rim := 1.508 - 0.026 * exp(-pow(an / 0.16, 2)) - 0.108 * smoothstep(0.95, 1.45, an) + 0.026 * smoothstep(1.9, 2.6, an)
+		if not hat.is_empty():
+			rim = lerpf(lerpf(hat[0], hat[1], smoothstep(0.7, 1.4, an)), hat[2], smoothstep(1.8, 2.6, an))
 		var w := smoothstep(rim - 0.035, rim + 0.004, q.y)
 		if w > 0.0:
 			q.y = minf(q.y, lerpf(q.y, 1.597, w))
