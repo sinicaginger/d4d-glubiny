@@ -125,8 +125,10 @@ func _cn_prowl_tick(delta: float) -> void:
 					e["home"] = ep + Vector3(ep.x - pp.x, 0, ep.z - pp.z).normalized() * 8.0
 					e["wander"] = e["home"]
 					e["wander_t"] = 1.0
-				elif randf() < delta * 0.12:   # не топчется на месте: иногда уходит дальше
-					e["home"] = ep + Vector3(randf_range(4.0, 9.0), 0, 0).rotated(Vector3.UP, randf() * TAU)
+				elif randf() < delta * 0.25:   # не топчется на месте: понемногу подбирается к герою, а когда тот дома — просто бродит
+					var to := atan2(-(pp.z - ep.z), pp.x - ep.x) + randf_range(-1.1, 1.1) if not _cn_quiet else randf() * TAU
+					e["home"] = ep + Vector3(randf_range(5.0, 10.0), 0, 0).rotated(Vector3.UP, to)
+					e["wander_t"] = 0.0
 				continue
 			e["wander"] = e["home"] if _cn_quiet else pp
 			if _cn_bold and _in_firelight(ep, -0.5):   # костёр зажгли прямо рядом с ним: отходит из света
@@ -180,7 +182,7 @@ func _cn_prowl_tick(delta: float) -> void:
 func _cn_roam_most() -> int:
 	var d := _cnd()
 	var n := roundi(lerpf(d.roam_alive.x, maxi(d.roam_alive.x, d.roam_alive.y), _cn_deep()))
-	return mini(n, d.tide_first + maxi(0, _cn_nights - 1)) if d.tide_first > 0 else n
+	return mini(n, maxi(1, d.tide_first - 1) + maxi(0, _cn_nights - 1)) if d.tide_first > 0 else n   # в первую ночь двое
 
 # ночные враги вокруг: появляются, где бы герой ни был, и когда он сидит дома тоже — их видно из окна
 func _cn_roam_tick(pp: Vector3) -> void:
@@ -215,6 +217,13 @@ func _cn_sweep(pp: Vector3, rest: bool) -> int:
 		var seen := cam != null and cam.is_position_in_frustum(p + Vector3(0, 0.6, 0))
 		if _cn_bold and not e.has("brave"):
 			e["aggro"] = false   # в свет не идёт: стоит у края
+		if rest and _cn_roof(p):   # палатку поставили прямо рядом: уходит быстрым шагом
+			if not e.has("pace"):
+				e["pace"] = 0.9
+				e["pw_pace"] = true
+		elif e.has("pw_pace"):
+			e.erase("pace")
+			e.erase("pw_pace")
 		if rest:
 			e.erase("brave")
 			if bool(e["aggro"]) and (_cn_safe(pp) or far > 14.0):
@@ -305,10 +314,12 @@ func _lt_from_mob(e: Dictionary, at: Vector3) -> void:
 # кто выйдет: ночной или здешний. null — здесь никто не водится
 func _cn_pick(c: Vector2i) -> NightMobDef:
 	var pool := _mobs_at(c)
+	var own_now := false
 	if _cnd().roam:
 		var own := _cnd().night_kinds.filter(func(k: String) -> bool: return Game.enemy_defs.has(k) and (Game.enemy_defs[k] as EnemyDef).enabled)
 		if not own.is_empty() and (pool.is_empty() or randf() < _cnd().night_share):
 			pool = own
+			own_now = true
 	if pool.is_empty():
 		return null
 	if _cn_nd == null:
@@ -316,6 +327,7 @@ func _cn_pick(c: Vector2i) -> NightMobDef:
 		_cn_nd.level_add = 0
 		_cn_nd.show_name = true
 	_cn_nd.from_village = int(_cn_village())
+	_cn_nd.anywhere = own_now   # на узком пляже встать больше негде
 	_cn_nd.enemy = pool[randi() % pool.size()]
 	return _cn_nd
 
