@@ -1,7 +1,7 @@
 class_name LabDread
 extends RefCounted
 ## Пульт → «Мир» → «Страшная ночь»: всё про неё на одной странице, по разделам. Поля — config/dread.tres, выбранный вид из config/dread
-## config/night_turn.tres и config/night_root.tres, больше они нигде не показываются (lab_world.gd → owner_of). Общая галочка — в «Что есть в игре».
+## config/night_turn.tres, config/night_root.tres и config/dead_tower.tres, больше они нигде не показываются (lab_world.gd → owner_of). Общая галочка — в «Что есть в игре».
 ## Новое поле в этих файлах: допиши его в PARTS, иначе оно встанет в конец раздела «Ещё».
 
 const PAGE := "★ Страшная ночь: всё в одном месте"
@@ -9,6 +9,7 @@ const D := "res://config/dread.tres"
 const LOOKS := "res://config/dread/"
 const N := "res://config/night_turn.tres"
 const R := "res://config/night_root.tres"
+const T := "res://config/dead_tower.tres"
 const V := "вид"                 # вместо пути: файл выбранного вида
 const KEY := "dread"
 # раздел → [заголовок] или [файл, поля…]
@@ -22,6 +23,9 @@ const PARTS := {
 	"Корень кошмара": [["Сколько и где"], [R, "count", "from_home", "gap"], ["Как усыпить"], [R, "lull_time", "ring", "friend_help", "slip", "waves", "wave_size", "wave_over"],
 		["Что меняется утром"], [R, "bloom", "flowers", "gift", "calm"], ["Вид"], [R, "root_color", "glow_color", "beam", "beam_height", "wood_color", "petal_1", "petal_2", "petals_fall"], ["Карта"], [R, "on_map", "map_title", "map_bloom_title"],
 		["Слова"], [R, "wake_title", "wake_text", "day_text", "start_text", "hold_text", "out_text", "done_title", "done_text", "bloom_title", "bloom_friend", "bloom_vein", "all_title", "hint"]],
+	"Заброшенная вышка": [["Что вокруг"], [T, "containers", "fence", "wires"], ["Глаз на вышке"], [T, "eye", "eye_speed", "eye_far", "catch_time", "catch_rest", "close_eye"],
+		["Вид"], [T, "metal", "rust", "rusty", "moss", "moss_color", "glow_color", "box_1", "box_2", "box_3", "hum"],
+		["Слова"], [T, "map_title", "wake_text", "day_text", "start_text", "hold_text", "out_text", "done_title", "all_title"]],
 	"Небо, туман, свет": [["Небо"], [V, "sky_top", "sky_low", "sky_energy", "cloud_top", "cloud_low", "stars"], ["Туман"], [V, "fog_color", "fog_near", "fog_far", "fog_curve", "fog_energy"],
 		["Свет"], [V, "exposure", "moon_color", "moon", "ambient_color", "ambient"]],
 	"Земля и лианы": [["Мёртвая земля"], [V, "dead", "dead_color", "dead_size", "grass_low", "stain", "stain_color", "stain_size"],
@@ -35,11 +39,11 @@ const ALL := "Всё"
 const CAPS := {"exposure": "Общая яркость кадра: вся картинка темнее или светлее", "title": "Как называется выбранный вид в списке сверху"}
 
 static func has(path: String, nm: String) -> bool:
-	return path in [D, R] and nm != "enabled" or path == N or path.begins_with(LOOKS)
+	return path in [D, R, T] and nm != "enabled" or path == N or path.begins_with(LOOKS)
 
 ## этим страницам отдельное место в списке не нужно: они все здесь
 static func mine(path: String) -> bool:
-	return path in [D, LOOKS, N, R]
+	return path in [D, LOOKS, N, R, T]
 
 static func look_file(w: Control) -> String:
 	var all: Array = Game._list_res(LOOKS.trim_suffix("/"))
@@ -53,8 +57,8 @@ static func rest(w: Control) -> Array:
 			for i in range(1, s.size()):
 				had[s[0] + "|" + s[i]] = true
 	var out := []
-	for f: String in [D, V, N, R]:
-		var nms: Array = w.props(look_file(w) if f == V else f).map(func(p: Dictionary) -> String: return p["name"]).filter(func(nm: String) -> bool: return not had.has(f + "|" + nm) and (not f in [D, R] or nm != "enabled"))
+	for f: String in [D, V, N, R, T]:
+		var nms: Array = w.props(look_file(w) if f == V else f).map(func(p: Dictionary) -> String: return p["name"]).filter(func(nm: String) -> bool: return not had.has(f + "|" + nm) and (not f in [D, R, T] or nm != "enabled"))
 		if not nms.is_empty():
 			out.append([f] + nms)
 	return out
@@ -113,6 +117,13 @@ static func fill(w: Control, rows: Control) -> void:
 			rows.add_child(ui._button("Показать: ночь с корнем", func() -> void: w._msg.text = g._nr_trial()))
 			rows.add_child(ui._button("Показать: утро, земля расцвела", func() -> void: w._msg.text = g._nr_bloom_now()))
 			rows.add_child(ui._button("Начать сначала: корень снова ждёт ночи", func() -> void: w._msg.text = g._nr_again()))
+		elif n == "Заброшенная вышка":
+			if not w.val(T, "enabled"):
+				w._off_boxes([[T, "enabled"]], "вышек в мире нет")
+			rows.add_child(ui._note("Она стоит над корнем кошмара. Сколько их, как далеко, сколько держаться в круге и что будет утром — раздел «Корень кошмара»."))
+			rows.add_child(ui._button("Показать: ночь с вышкой", func() -> void: w._msg.text = g._nr_trial()))
+			rows.add_child(ui._button("Показать: утро, вышка погасла", func() -> void: w._msg.text = g._nr_bloom_now()))
+			rows.add_child(ui._button("Начать сначала: вышка снова ждёт ночи", func() -> void: w._msg.text = g._nr_again()))
 		elif n == "Злые друзья":
 			rows.add_child(ui._note("Здоровье, урон и скорость отсюда ещё умножаются на «Насколько опасны» из раздела «Твари»."))
 		for s: Array in parts[n]:
