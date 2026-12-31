@@ -632,7 +632,7 @@ func _physics_process(delta: float) -> void:
 		if stamina <= 0.0:
 			_swim_drown()
 	elif not sprinting and (attack_cd <= 0.0 or _tire_free()) and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
-		stamina = minf(MAX_STAMINA, stamina + regen * delta)
+		stamina = minf(_st_cap(), stamina + regen * delta)
 	var mr := (MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0) * _mana_own() + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
 	var bfov := float(sv.get("fov", 78.0))

@@ -539,7 +539,7 @@ func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
 		var c := _cell_of(sp)
 		if not _inb(c.x, c.y) or not _walk(c) or pool_map[_idx(c.x, c.y)] == 1 or not _reach(c) or surf_props.has(c):
 			continue
-		if _surf_biome_at(c) != here or _in_firelight(sp, 2.0) or _village_near(c, float(nd.from_village)):
+		if _surf_biome_at(c) != here and not nd.anywhere or _in_firelight(sp, 2.0) or _village_near(c, float(nd.from_village)):
 			continue
 		# не на глазах: в кадре появляется, только если другого места нет
 		if tr < 16 and cam != null and cam.is_position_in_frustum(sp + Vector3(0, 1.0, 0)):
