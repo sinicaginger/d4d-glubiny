@@ -15,6 +15,7 @@ const MAP := {"hips": "hips", "spine": "spine", "chest": "chest", "head": "head"
 const TALL := 1.70          # рост до макушки, м (дальше — общий размер героя)
 const LEG_OUT := 0.045      # ноги чуть шире: сапоги не задевают друг друга
 const ARM_OUT := 0.13       # руки чуть в стороны, рад: одежда шире кубиков
+const CROWN := 1.175           # макушка не выше стольких высот основания головы
 const ARM_WIDE := 0.2      # и ещё, когда рука опущена: кисть не в сумке и не в юбке; широкие вещи добавляют своё (AnimeGear.WIDE)
 
 static var _made := {}      # файл → {node, stamp, …}: разбирать модель каждый раз долго
@@ -28,6 +29,7 @@ static func relight() -> void:
 		m.set_shader_parameter("rim", c.rim)
 		m.set_shader_parameter("soft", c.soft)
 		m.set_shader_parameter("look", c.look)
+	AnimeGear.relight()
 
 static func list() -> PackedStringArray:
 	var o := PackedStringArray()
@@ -224,6 +226,9 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	var top := 0.0
 	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
 		top = maxf(top, mi.mesh.get_aabb().end.y)
+	var hb: int = at.call("head")      # рост — по макушке: уши и высокая причёска торчат сверх него и тело не ужимают
+	if hb >= 0:
+		top = minf(top, _my.get_bone_global_rest(hb).origin.y * CROWN)
 	var k := TALL / maxf(top, 0.1)
 	var turn := Basis(Vector3.UP, PI if src["old"] else 0.0)
 	_my.transform = Transform3D(turn.scaled(Vector3.ONE * k), Vector3.ZERO)

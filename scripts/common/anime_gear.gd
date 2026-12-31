@@ -97,11 +97,20 @@ static func material(nm: String, ov := {}) -> ShaderMaterial:
 		var c := AnimeBody.conf()
 		m.set_shader_parameter("rim", c.rim)
 		m.set_shader_parameter("soft", c.soft)
+		m.set_shader_parameter("look", c.look)
 		if ov.has("W"):      # редкость: сталь чуть окрашена
 			var w: Color = ov["W"]
 			m.set_shader_parameter("steel", Color.WHITE.lerp(w / maxf(w.v, 0.01), 0.4))
 		_mats[key] = m
 	return _mats[key]
+
+## свет и край поменяли в пульте (зовёт VrmHero.relight)
+static func relight() -> void:
+	var c := AnimeBody.conf()
+	for m: ShaderMaterial in _mats.values():
+		m.set_shader_parameter("rim", c.rim)
+		m.set_shader_parameter("soft", c.soft)
+		m.set_shader_parameter("look", c.look)
 
 ## оружие или щит в руке: сетка и материал; пусто — такой аниме-модели нет. Начало координат сетки — ладонь
 static func weapon(nm: String) -> Dictionary:
