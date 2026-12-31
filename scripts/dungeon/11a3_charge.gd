@@ -57,6 +57,7 @@ func _fd() -> FightDef:
 		_fight_off = FightDef.new()
 		for k: String in ["charge_on", "light_on", "moves_on", "styles_on", "streak_on"]:
 			_fight_off.set(k, false)
+		_fight_off.moves_small = true
 	return _fight_off
 
 # fight.tres поменяли в редакторе при запущенной игре (из P он меняется сразу)

@@ -666,7 +666,8 @@ func _ql(text: String, col: Color, kind: String, st: int) -> Label:
 			l.add_theme_font_override("font", f)
 	return l
 
-## Усталость и холод — тихая строка слева внизу над логом: [{text, hint, frac 0..1, col}]; пусто — плавно исчезает
+## Усталость и холод — тихая строка слева внизу над логом: [{text, hint, frac 0..1, col, mid — frac от середины −1..1, line — рисовать ли полоску}]; пусто — плавно исчезает
+const NeedLine := preload("res://scripts/ui/need_line.gd")
 var _nbox: VBoxContainer = null
 var _ntw: Tween = null
 func set_needs(items: Array) -> void:
@@ -706,15 +707,10 @@ func set_needs(items: Array) -> void:
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(l)
-		var bar := Control.new()   # тонкая полоска: сколько осталось тепла / сил
-		bar.custom_minimum_size = Vector2(120, 2)
-		bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var fr := clampf(float(it.get("frac", 1.0)), 0.0, 1.0)
-		bar.draw.connect(func() -> void:
-			bar.draw_rect(Rect2(0, 0, 120, 2), Color(1, 1, 1, 0.18))
-			bar.draw_rect(Rect2(0, 0, 120.0 * fr, 2), Color(col, 0.85)))
-		row.add_child(bar)
+		if bool(it.get("line", true)):
+			var bar := NeedLine.new()
+			bar.put(float(it.get("frac", 1.0)), bool(it.get("mid", false)))
+			row.add_child(bar)
 		_nbox.add_child(row)
 	_ntw.tween_property(_nbox, "modulate:a", 1.0, 0.8)
 
