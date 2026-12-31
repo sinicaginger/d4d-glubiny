@@ -35,6 +35,16 @@ extends Resource
 @export var wave_edge := Color(1.0, 0.25, 0.12)              ## цвет края волны вечером
 @export var wave_edge_dawn := Color(1.0, 0.8, 0.45)          ## и утром, им же светятся пылинки рассвета
 
+@export_group("Глаз в небе")
+@export var eye := true                                      ## вкл — страшной ночью тучи расходятся, и за героем следит огромный глаз
+@export_range(0.2, 1.4, 0.05) var eye_size := 0.95           ## какой он в ширину, рад: 1.4 — почти во весь экран
+@export_range(0.1, 1.2, 0.02) var eye_high := 0.36           ## как высоко над горизонтом, рад
+@export_range(0.0, 60.0, 1.0) var eye_follow := 12.0         ## столько секунд не смотришь на него — откроется перед тобой (0 — всю ночь на одном месте)
+@export_range(0.0, 3.0, 0.05) var eye_glow := 1.0            ## как светится
+@export var eye_color := Color(1.0, 0.5, 0.22)               ## цвет у зрачка
+@export var eye_rim := Color(0.62, 0.03, 0.04)                ## и по краю радужки
+@export var eye_white := Color(0.66, 0.62, 0.66)             ## белок
+
 @export_group("Где земля остаётся спокойной")
 @export_range(0.0, 60.0, 1.0) var calm_home := 14.0         ## вокруг своего дома, м от стен (0 — подступает вплотную)
 @export_range(0.0, 60.0, 1.0) var calm_tent := 11.0         ## вокруг палатки, м
