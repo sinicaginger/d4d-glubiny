@@ -1,5 +1,6 @@
 extends "res://scripts/dungeon/12n4g_friend_tree.gd"
 # ПОПРОСИТЬ ДРУГА: у каждого одно большое умение. Просят колесом на C или коротким нажатием C (13d_wheel.gd).
+# В колесе друга выбирают (creatures.tres, ask_pick), короткое C просит выбранного.
 # Кто что умеет — config/friend_trees/*.tres (FriendTreeDef.ask), ветки — 12n4g_friend_tree.gd, вид — scripts/common/ask_fx.gd и StrikeFx.
 # Урон считается от лучшего оружия героя и как его собственный: потолок помощи друзей (12z5_gear.gd) сюда не относится.
 # Умения, которые везут героя (волна, санки, шар, полёт, прыжок), ведёт _fr_lift_move — тот же вход, что у подъёма на скалу.
@@ -10,7 +11,7 @@ const AK_RIDES := [AK_FLY, AK_WAVE, AK_SLED, AK_BALL, AK_LEAP]
 const AK_LAND := [AK_UP, AK_FLY, AK_WAVE, AK_SLED, AK_SPROUT, AK_CLOUD, AK_BALL, AK_BLINK, AK_LEAP]     # только под небом
 const AK_MANY := 14              # больше стольких врагов сразу не трогает
 
-var ask_last := ""               # кого просили в прошлый раз: его зовёт короткое C
+var ask_last := ""               # выбранный друг: его зовёт короткое C
 var _ask_cd := {}                # id → сколько ещё отдыхает
 var _ask_wait := {}              # попросили, пока друг занят делом на секунду: {id, t} — сделает, как освободится
 var _ask_deny := {}              # id → сколько раз отказал: портрет слева вздрагивает (hud.gd)
@@ -73,28 +74,36 @@ func _ask_no(f: Dictionary) -> String:
 		return "нужна земля"
 	return ""
 
-# кто отзовётся на короткое C: кого просили в прошлый раз, а если он не может — первый, кто готов
+# в колесе только выбирают, делает короткое C
+func _ask_picks() -> bool:
+	return _crd().ask_pick and bool(call("_wheel_taps"))
+
+# выбранный друг: он отзовётся на короткое C. Никого не выбирали — первый в команде
 func _ask_who(list: Array) -> String:
-	if list.is_empty():
-		return ""
-	var last: Dictionary = list[0]
 	for f: Dictionary in list:
 		if f["id"] == ask_last:
-			last = f
-	if _crd().ask_next and _ask_no(last) != "":
-		for f: Dictionary in list:
-			if _ask_no(f) == "":
-				return f["id"]
-	return last["id"]
+			return ask_last
+	return list[0]["id"] if not list.is_empty() else ""
+
+func _ask_pick(id: String) -> void:
+	ask_last = id
+	for f: Dictionary in _ask_list():
+		if f["id"] == id:
+			(f["node"] as CreatureLook).cheer = 0.6      # обрадовался, что выбрали
+	Audio.play("ui_click", null, -8.0, 1.2)
 
 func _ask_again() -> void:
 	var id := _ask_who(_ask_list())
-	if id == "":
-		return
-	var love := ask_last      # любимца выбирают в колесе: замена на раз его не сбивает
-	_ask_do(id)
-	if love != "" and _ask_def(love) != null and _fr_ids().has(love):
-		ask_last = love
+	if id != "":
+		_ask_do(id)
+
+func _prog_save(h: Dictionary) -> void:
+	super(h)
+	(h["friends"] as Dictionary)["ask"] = ask_last
+
+func _prog_load(h: Dictionary) -> void:
+	super(h)
+	ask_last = String((h["friends"] as Dictionary).get("ask", "")) if h.get("friends") is Dictionary else ""
 
 func _ask_do(id: String) -> void:
 	_ask_wait = {}
@@ -978,9 +987,7 @@ func _fr_tick(delta: float) -> void:
 		var who := String(_ask_wait["id"])
 		for f: Dictionary in _fr:
 			if f["id"] == who and not f.has("gf") and not f.has("roll"):
-				var love := ask_last
 				_ask_do(who)
-				ask_last = love
 				break
 		if not _ask_wait.is_empty() and float(_ask_wait["t"]) <= 0.0:
 			_ask_wait = {}
@@ -1123,7 +1130,6 @@ func _fr_bars() -> Array:
 				continue
 			f["ask"] = _ask_ready(f["id"])
 			f["can"] = _ask_no(q) == ""
-			f["rest"] = ceili(float(_ask_cd.get(f["id"], 0.0))) if _ask_left(f["id"]) <= 0 else 0
 			f["deny"] = int(_ask_deny.get(f["id"], 0))
 			f["tap"] = _crd().ask_tap and f["id"] == last
 	return out

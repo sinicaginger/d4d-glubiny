@@ -97,7 +97,7 @@ func _wheel_close(take: bool) -> void:
 	if tap and scr == "play" and player_hp > 0.0:
 		_ask_again()
 
-# короткое нажатие зовёт друга, которого просили в прошлый раз (12n4h_friend_ask.gd)
+# короткое нажатие зовёт выбранного друга (12n4h_friend_ask.gd)
 func _wheel_taps() -> bool:
 	return _wheel().hold and _crd().ask_tap and _wheel().parts.has("friends") and not driving and not _ask_list().is_empty()
 
@@ -232,13 +232,15 @@ func _wheel_asks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if driving:
 		return out
+	var pick := _ask_picks()
+	var who := _ask_who(_ask_list())
 	for f: Dictionary in _ask_list():
 		var id: String = f["id"]
 		var t := _ask_def(id)
 		var no := _ask_no(f)
-		var e := _wheel_do("asks", -1, t.title, _cr_name(id) + (": " + no if no != "" else ""), _fh_face(f), _ask_do.bind(id))
+		var e := _wheel_do("asks", -1, t.title, _cr_name(id) + (": " + no if no != "" else ""), _fh_face(f), (_ask_pick if pick else _ask_do).bind(id), 0, pick and id == who)
 		e["rest"] = _ask_ready(id)
-		e["dim"] = no != ""
+		e["dim"] = no != "" and not pick
 		out.append(e)
 	return out
 
