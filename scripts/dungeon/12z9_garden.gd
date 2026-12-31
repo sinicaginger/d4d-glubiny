@@ -660,8 +660,9 @@ func _gar_pass(minutes: float) -> void:
 		_gar_show(b)
 
 func _sleep_pass() -> void:
+	var was := day_time
 	super()
-	_gar_pass(_gar().sleep_minutes)
+	_gar_pass(_day_secs(was, fposmod(day_time - was, 1.0)) / 60.0 if _napped else _gar().sleep_minutes)
 
 func _car_frame(delta: float) -> void:
 	super(delta)

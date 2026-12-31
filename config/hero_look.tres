@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-figure = 2
 minimal = false
+figure = 2
 voxel = 0.045
 shade = 0.3
 head_sides = 4

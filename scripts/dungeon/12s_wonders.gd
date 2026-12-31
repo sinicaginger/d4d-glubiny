@@ -59,7 +59,7 @@ func _wd_pow(power: String) -> WonderDef:
 
 # лежат ли чудеса на своих местах; иначе они попадаются в сундуках и у врагов (12s3_loot.gd)
 func _wd_placed() -> bool:
-	return _wdc().enabled and (_wdc().way != 1 or not _lt_on())
+	return _wdc().enabled and _wdc().way != 3 and (_wdc().way != 1 or not _lt_on())
 
 func _wd_mine() -> Array:
 	return _wd_defs().filter(func(e: Array) -> bool: return (e[1] as WonderDef).enabled and _wd_has(e[0])) if _wdc().enabled else []
@@ -752,7 +752,7 @@ func _add_to_inv(it: Dictionary) -> bool:
 func _drop_item(pos: Vector3, it: Dictionary, thrown := false) -> void:
 	if it.has("plain"):
 		it.erase("plain")
-		if not thrown and _wdc().enabled and randf() < _wdc().fewer_plain:
+		if not thrown and _wdc().enabled and _wdc().way != 3 and randf() < _wdc().fewer_plain:
 			var pool := [_make_arrows(randi_range(5, 10)), _make_heal(1), _make_bombs(randi_range(1, 2))]
 			if _glow_def().enabled:
 				pool.append(_make_glow(randi_range(2, 4)))

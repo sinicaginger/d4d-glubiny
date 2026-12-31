@@ -373,8 +373,14 @@ func _prog_load(h: Dictionary) -> void:
 	mirror_t = 0.0
 	bell_t = 0.0
 
+# куда ведёт зеркальце; своя кровать — в 12z9g_hearts.gd
+func _mirror_door() -> Vector3:
+	return Vector3.INF
+
 func _mirror_home() -> bool:
-	return surface and _cc(village_cell).distance_to(Vector3(player.global_position.x, _cc(village_cell).y, player.global_position.z)) < 45.0
+	var door := _mirror_door()
+	var at := door if door != Vector3.INF else _cc(village_cell)
+	return surface and at.distance_to(Vector3(player.global_position.x, at.y, player.global_position.z)) < 45.0
 
 func _mirror_text() -> String:
 	var d := _wd_pow("mirror") as WonderMirror
@@ -430,6 +436,8 @@ func _mirror_go() -> void:
 		wd_back = player.global_position
 		var g := _cc(_travel_spots()[0]["gate"])
 		to = Vector3(g.x, _surf_raw(g.x, g.z) + 1.0, g.z)
+		if _mirror_door() != Vector3.INF:
+			to = _mirror_door()
 	player.global_position = to + Vector3(0, 0.1, 0)
 	player.velocity = Vector3.ZERO
 	vel_y = 0.0

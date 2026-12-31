@@ -4,4 +4,13 @@
 
 [resource]
 script = ExtResource("1")
-look = 1
+look = 2
+eye_look = 1
+eye_size = 0.25
+eye_high = 0.52
+sleepers_count = 400
+sleepers_low = 27.0
+sleepers_high = 145.0
+sleepers_size = 2.5
+sleepers_sway = 2.4
+calm_village = false
