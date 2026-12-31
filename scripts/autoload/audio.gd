@@ -304,10 +304,14 @@ func _any(arr: Array) -> AudioStream:
 
 var _mouth: AudioStreamPlayer3D   # рот один: новый вскрик обрывает прежний
 var _voice_at := {}               # что крикнул → когда
+var voice_who := 2                # кто герой: 0 — молчит, 1 — девушка, 2 — парень (ставит 05c_worn.gd)
+
+func voice_set() -> int:
+	return def.voice_girl if voice_who == 1 else def.voice_boy
 
 ## вскрик героя: attack, jump, hurt, heal. sure — обязательно (сильный удар), иначе с частотой из audio.tres → «Голос героя»
 func voice(kind: String, pos: Vector3, sure := false) -> void:
-	if def == null or def.voice <= 0:
+	if def == null or not def.voice or voice_who == 0:
 		return
 	var now := Time.get_ticks_msec()
 	var often := float(def.get("voice_" + kind))
@@ -318,7 +322,7 @@ func voice(kind: String, pos: Vector3, sure := false) -> void:
 		return
 	if _mouth.playing and kind != "hurt":   # перебить может только боль
 		return
-	var arr := voices(kind, def.voice)
+	var arr := voices(kind, voice_set())
 	if arr.is_empty():
 		return
 	_voice_at[kind] = now

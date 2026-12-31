@@ -6,6 +6,7 @@ extends Resource
 
 ## ГЕРОЙ ИЗ ФАЙЛА: имя модели из папки models/vroid (программа VRoid Studio, файл .vrm). Пусто — обычная фигура
 @export var hero := ""
+@export var men := PackedStringArray(["Следопыт", "Звездочёт"])   ## модели-парни: у них мужской голос, у остальных девичий
 @export var mobs := false                                 ## враги гладкие, а не из кубиков
 @export var friends := false                              ## друзья и дикие существа гладкие, а не из кубиков
 @export var mouth := true                                 ## маленький рот на лицах людей

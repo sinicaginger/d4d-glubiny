@@ -12,9 +12,9 @@ signal done(look: Dictionary, hero_name: String)
 signal turn(radians: float)               ## повернуть героя (тянут мышью по левой части экрана)
 
 @export var fields := PackedStringArray(["figure", "face", "hair_style", "own_head", "own_hat", "own_body", "own_arms", "own_legs", "own_back", "bangs", "hair_length", "hair", "skin", "eyes", "shirt", "trim",
-	"pants", "boots", "sleeves", "skirt", "collar", "cape", "backpack", "gloves", "belt", "boot_height"])
+	"pants", "boots", "sleeves", "skirt", "collar", "cape", "backpack", "gloves", "belt", "boot_height", "voice"])
 @export var titles := {
-	"figure": "Фигура", "face": "Лицо", "hair_style": "Причёска", "bangs": "Чёлка", "hair_length": "Длина волос", "hair": "Волосы", "skin": "Кожа",
+	"voice": "Голос", "figure": "Фигура", "face": "Лицо", "hair_style": "Причёска", "bangs": "Чёлка", "hair_length": "Длина волос", "hair": "Волосы", "skin": "Кожа",
 	"eyes": "Глаза", "shirt": "Рубаха", "trim": "Отделка", "pants": "Штаны", "boots": "Сапоги", "sleeves": "Рукава",
 	"skirt": "Юбка", "collar": "Воротник", "cape": "Плащ", "backpack": "Рюкзак", "gloves": "Перчатки", "belt": "Пояс",
 	"boot_height": "Высота сапог", "glove_color": "Цвет перчаток", "belt_color": "Цвет пояса", "backpack_color": "Цвет рюкзака",
@@ -241,6 +241,8 @@ func _random() -> void:
 	var cfg := load("res://config/game_config.tres") as GameConfig if ResourceLoader.exists("res://config/game_config.tres") else null
 	var flat := cfg != null and cfg.hero_spr()
 	for f: String in _ctl.keys():
+		if f == "voice":   # голос случайно не меняем: он идёт за видом
+			continue
 		var c: Control = _ctl[f]
 		var v: Variant
 		if c is OptionButton and (c as OptionButton).get_item_metadata(0) is Dictionary:
