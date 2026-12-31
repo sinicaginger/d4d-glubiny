@@ -1,58 +1,44 @@
-"""Пенёк: толстые гладкие валики коры, срез с кольцами, моховая шапка каплями, росток, корни-лапы. Гладкая виниловая игрушка. Рост 1, смотрит на +Z"""
-from sculpt import *
-UNIT, STEP, SCALE, BACK, TRIS, BUMP = 1.0, .010, 1.0, False, 12000, 0.0
-NB = 11
-def flute(th): a = th * NB / 2 + np.pi / 2 + .35 * np.sin(th * 2 + 1); return np.abs(np.sin(a))         # 1 — вершина валика, 0 — щель
-def rad(y): return .355 + .065 * st(.42, .06, y) + .022 * st(.55, .80, y)
-def face_k(th, y): return np.exp(-(th / .82) ** 4) * st(.20, .30, y) * st(.70, .60, y)
+"""Пенёк: старый лесной дух. Настоящая кора пластами, корни вместо ног, руки-ветки, глаза в тени дупла, мох и росток"""
+from wild import *
+SCALE, BACK, SHUT, TRIS = .0425, False, "", 14000
+def rad(y): return 5.5 + 1.5 * st(8.5, 3.0, y) ** 1.5 + .5 * st(13, 17, y)
+def bark(p, th, y):          # продольные пласты коры с трещинами
+    u = th * 2.55 + .55 * np.sin(y * .33 + th) + .30 * noise(p, .12, 2); k = np.abs(np.mod(u, 1) - .5) * 2; v = np.mod(y * .085 + .37 * np.floor(u) * 1.7 + .10 * np.sin(u * 6), 1); return np.minimum(st(1.0, .62, k), .45 + .55 * st(.0, .05, np.minimum(v, 1 - v)))
 def trunk(p):
-    m = Mix(p); th = np.arctan2(p[:, 0], p[:, 2]); y = p[:, 1]; r = np.hypot(p[:, 0], p[:, 2]); f = flute(th); fk = face_k(th, y)
-    R = rad(y) + .050 * (np.sqrt(f + .02) - .80) * (1 - fk) + .012 * fk
-    top = .775 + .030 * np.sqrt(f + .02); d = smax(smax(r - R, y - top, .07), .10 - y, .10) * .8; d = smax(d, -np.maximum(r - (rad(y) - .075), .742 - y), .035); m.add("bark", d)
-    rr = r + .012 * np.sin(th * 3); m.add("wood", smax(np.maximum(r - (rad(y) - .070), .60 - y), y - .752 - .010 * np.cos(rr * 58), .02) * .8 if True else 0); m.d = np.maximum(m.d, .09 - y)
-    for s in (-1, 1): m.add("bark", ell(p, (s * .235, .345, .30), (.085, .065, .07)), .09); m.add("lid", tube(p, ((s * .095, .640, .372), (s * .165, .660, .362), (s * .225, .640, .335)), (.018, .026, .018), 8), .02)
-    m.add("bark", tube(p, ((-.30, .50, -.12), (-.45, .57, -.16)), (.085, .070), 3), .05); m.add("cut", ell(p, (-.468, .578, -.165), (.03, .052, .052)), .012)
-    # моховая шапка: толстые капли через край
-    for a, l, w in ((.50, .13, .062), (.82, .23, .075), (1.18, .15, .066), (1.52, .27, .078), (1.90, .17, .066), (2.25, .11, .055)):
-        s, c = np.sin(a), np.cos(a); m.add("moss", tube(p, ((s * .27, .800, c * .27), (s * .375, .800, c * .375), (s * .415, .80 - l * .5, c * .415), (s * .408, .80 - l, c * .408)), (w * .85, w, w * .80, w * .92), 9), .05)
-    # грибочки
-    for a, yy, q, h in ((-.98, .60, .088, .355), (-.72, .50, .056, .360)):
-        o = V(np.sin(a), 0, np.cos(a)); c = o * h + V(0, yy, 0); m.add("stem", tube(p, (c - o * .03, c + o * .06, c + o * .075 + V(0, .05, 0)), (q * .42, q * .40, q * .38), 6), .012); cc = c + o * .075 + V(0, .055, 0); m.add("cap", smax(ell(p, cc, (q, q * .82, q)), cc[1] - .002 - y, .03), .006)
-    # росток с толстыми листьями
-    m.add("sprout", tube(p, ((-.03, .74, .02), (-.04, .86, .02), (-.025, .93, .02)), (.034, .024, .024), 7), .03)
-    leaf(m, p, V(-.03, .925, .02), V(.86, .42, .16), .235, "leafa"); leaf(m, p, V(-.03, .925, .02), V(-.84, .50, .12), .185, "leafb"); return m
-def leaf(m, p, o, d, L, nm):
-    d = d / np.linalg.norm(d); s = np.cross(d, V(0, 1, 0)); s /= np.linalg.norm(s); u = np.cross(s, d); q = p - o; t = q @ d; h = q @ u + .9 * t * t; v = q @ s; T = np.stack([t, h, v], -1); m.add(nm, smax(ell(T, (L * .52, 0, 0), (L * .54, L * .15, L * .33)), -(np.hypot(v, h - L * .15) - L * .045), .02) * .8, .012)
+    m = Mix(p); r = np.hypot(p[:, 0], p[:, 2]); th = np.arctan2(p[:, 0], p[:, 2]); y = p[:, 1]; f = bark(p, th, y); face = np.exp(-(th / .80) ** 4) * st(7, 9, y) * st(16, 14, y)
+    top = 16.6 + 1.1 * noise(p, .28, 1) * st(3, 6, r) + 1.3 * st(.2, 1, np.cos(th - 2.4)) * st(3.5, 6, r)
+    d = smax(r - rad(y) - .48 * (f - .6) * (1 - .75 * face) - .22 * noise(p, .30, 4), y - top, .5) * .75; d = smax(d, 3.0 - y, .8); d = smax(d, -np.maximum(r - rad(y) + 1.15, 16.6 - y), .3); m.add("bark", d); m.add("wood", np.maximum(np.maximum(r - rad(y) + 1.0, y - 17.0 - .12 * np.cos(r * 3.2)), 14 - y) * .8, .05)
+    for s in (-1, 1):
+        m.d = smax(m.d, -ell(p, (s * 2.15, 12.3, 5.9), (1.45, 1.25, 1.5)), .35); m.add("eye", ell(p, (s * 2.10, 12.2, 4.5), (1.25, 1.10, .85)))
+        m.add("brow", tube(p, ((s * .8, 13.75, 6.0), (s * 2.1, 13.95, 5.95), (s * 3.8, 12.9, 5.1)), (.40, .66, .42), 9), .4)
+    m.add("bark", tube(p, ((0, 12.2, 5.4), (0, 10.8, 6.5), (0, 9.9, 6.3)), (.55, .85, .70), 7), .8)            # нос-сучок
+    m.d = smax(m.d, -tube(p, ((-1.9, 8.4, 6.3), (0, 7.9, 6.9), (1.9, 8.5, 6.3)), (.18, .34, .18), 9), .25)
+    m.add("bark", tube(p, ((-4.4, 14.2, -2.4), (-7.0, 16.0, -3.4), (-7.6, 18.2, -3.2)), (1.35, .95, .60), 7), .8); m.add("bark", tube(p, ((-7.0, 16.0, -3.4), (-8.8, 16.6, -4.0)), (.6, .3), 4), .3)
+    for i, a in enumerate((.95, 1.3, 1.7, 2.1, 2.55, -2.9)):            # мох на плече прядями
+        c, s = np.cos(a), np.sin(a); l = (3.4, 5.6, 4.2, 6.2, 3.8, 3.0)[i]; tufts(m, p, "moss", [((s * 5.7, 16.9, c * 5.7), (s * 6.7, 16.6 - l, c * 6.7), 1.6, (s * 1.5, 1.4, c * 1.5))], .6)
+    for a, yy, w, h in ((-1.25, 8.6, 2.0, 6.3), (-1.05, 10.6, 1.45, 6.0), (-1.42, 12.3, 1.1, 5.8)): c = V(np.sin(a) * h, yy, np.cos(a) * h); m.add("shelf", smax(ell(p, c, (w, w * .52, w)), c[1] - .15 - y, .15), .1)
+    m.add("sprout", tube(p, ((.8, 16.0, -.8), (1.2, 19.4, -.6), (.8, 21.0, -.2)), (.38, .28, .22), 7), .3)
+    for e, w in (((4.6, 23.2, .8), 1.05), ((-2.6, 23.4, .4), .95), ((1.4, 23.8, -2.4), .8)): m.add("leaf", leaf(p, (.8, 20.9, -.2), e, w, .24, (.1, 1, .5), bend=.5, groove=.5), .1)
+    return m
 def leg(sx, sz):
-    ct = V(sx * .215, 0, sz * .20); a = np.arctan2(ct[0], ct[2])
     def f(p):
-        m = Mix(p); m.add("bark", tube(p, (ct * .92 + V(0, .20, 0), ct + V(0, .10, 0), ct * 1.10 + V(0, .070, 0)), (.095, .092, .095), 6))
-        for t in (-.55, .1, .75) if sx > 0 else (-.75, -.1, .55): o = V(np.sin(a * .7 + t), 0, np.cos(a * .7 + t)) if sz > 0 else V(np.sin(a + t), 0, np.cos(a + t)); m.add("bark", tube(p, (ct * 1.08 + V(0, .06, 0), ct * 1.08 + o * .105 + V(0, .045, 0)), (.055, .042), 3), .035)
-        m.d = smax(m.d, .003 - p[:, 1], .01); return m
+        m = Mix(p); c = V(sx * 3.9, 0, sz * 3.6); a = np.arctan2(sx, sz); m.add("bark", tube(p, (c * .8 + V(0, 5.4, 0), c + V(0, 3.0, 0), c * 1.22 + V(0, 1.1, 0)), (2.0, 1.55, 1.15), 8))
+        for t, l in ((-.75, 2.6), (0, 3.6), (.8, 2.8)): o = V(np.sin(a + t), 0, np.cos(a + t)); m.add("bark", tube(p, (c * 1.12 + V(0, 1.4, 0), c * 1.15 + o * l * .55 + V(0, .95, 0), c * 1.15 + o * l + V(0, .25, 0)), (1.0, .68, .25), 7), .4)
+        m.d = smax(m.d + .16 * noise(p, .5, 4), .06 - p[:, 1], .15); return m
     return f
-def arm(s):
-    def f(p):
-        m = Mix(p); m.add("bark", tube(p, ((s * .37, .43, .06), (s * .47, .42, .09), (s * .545, .345, .14), (s * .575, .285, .19)), (.072, .060, .054, .056), 9))
-        for q in ((.635, .245, .195), (.605, .235, .262), (.545, .225, .235)): m.add("bark", tube(p, ((s * .575, .285, .19), (s * q[0], q[1], q[2])), (.038, .026), 3), .02)
-        return m
-    return f
-PARTS = {"Body": (trunk, (-.60, .06, -.56), (.60, 1.14, .60), (0, 0, 0), .74)}
-for i, (sx, sz) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1))): PARTS[f"Leg{i}"] = (leg(sx, sz), (sx * .215 - .26, 0, sz * .20 - .26), (sx * .215 + .26, .32, sz * .20 + .26), (sx * .2, .17, sz * .19), .04)
-for i, s in enumerate((1, -1)): PARTS[f"Arm{i + 4}"] = (arm(s), (min(s * .28, s * .70), .17, -.05), (max(s * .28, s * .70), .54, .33), (s * .39, .42, .07), .05)
+def arm(p, s):
+    m = Mix(p); m.add("bark", tube(p, ((s * 5.0, 11.4, .6), (s * 8.0, 11.0, 1.2), (s * 9.4, 7.8, 2.8), (s * 9.8, 5.6, 4.2)), (1.35, .95, .85, .95), 12))
+    for q in ((11.2, 3.6, 4.0), (10.2, 2.9, 5.4), (8.8, 3.3, 5.6), (8.2, 4.8, 5.4)): e = V(s * q[0], q[1], q[2]); o = V(s * 9.8, 5.4, 4.3); m.add("bark", tube(p, (o, (o + e) / 2 + V(s * .3, .3, .3), e), (.60, .42, .14), 6), .3)
+    m.add("bark", tube(p, ((s * 8.2, 10.6, 1.4), (s * 9.8, 12.4, .8)), (.55, .22), 4), .3); m.d = m.d + .12 * noise(p, .5, 4); return m
+PARTS = {"Body": (trunk, (-10.2, 2.4, -9.2), (9.4, 25.4, 9.4), (0, 0, 0), .70)}
+for i, (sx, sz) in enumerate(((1, 1), (-1, 1), (1, -1), (-1, -1))): PARTS[f"Leg{i}"] = (leg(sx, sz), (min(sx * .6, sx * 10), 0, min(sz * .4, sz * 9.4)), (max(sx * .6, sx * 10), 8, max(sz * .4, sz * 9.4)), (sx * 3.6, 4.2, sz * 3.3), .05)
+for i, s in enumerate((1, -1)): PARTS[f"Arm{i + 4}"] = ((lambda p, s=s: arm(p, s)), (min(s * 3.2, s * 12), 2, -1.4), (max(s * 3.2, s * 12), 13.6, 7), (s * 5.4, 11.2, .7), .05)
 def paint(nm, b):
-    x, y, z = b.p.T; th = np.arctan2(x, z); body = nm == "Body"; fr = st(.05, .2, b.n[:, 2]) * (z > .1) * body; o = b.on("bark", "lid"); r = np.hypot(x, z); one = np.ones_like(b.c)
-    b.c[:] = rgb("b98058"); b.over(rgb("d9a878"), .7 * st(.35, .75, y)); b.over(rgb("925b41"), .6 * st(.26, .0, y)); b.g[:] = .28
-    if body: k = st(.42, .05, flute(th)) * (1 - face_k(th, y)); b.over(rgb("6f3f30"), .85 * k * o); b.over(rgb("dcae80"), .45 * face_k(th, y) * (z > 0)); b.over(rgb("e6bd90"), .5 * st(.70, .80, y) * o)
-    b.over(rgb("8a5238"), 1.0 * b.on("lid")); b.over(rgb("70402f"), .65 * st(.95, .45, b.ao))
-    rr = r + .012 * np.sin(th * 3); w = b.on("wood"); c = mix(mix(one * rgb("fbe0ae"), rgb("dba466"), st(.1, -.7, np.cos(rr * 58))), rgb("b87d4c"), .6 * st(.9, .5, b.ao)); b.c[w] = c[w]; w = b.on("cut"); b.c[w] = mix(one * rgb("fbe0ae"), rgb("dba466"), st(.2, -.4, np.cos(np.linalg.norm(b.p - V(-.468, .578, -.165), axis=1) * 190)))[w]
-    w = b.on("moss"); b.c[w] = mix(mix(one * rgb("86bf4a"), rgb("b9e066"), st(.0, .9, b.n[:, 1])), rgb("4f8d3f"), .75 * st(.9, .4, b.ao))[w]; b.g[w] = .55
-    w = b.on("leafa", "leafb", "sprout"); b.c[w] = mix(mix(one * rgb("7cc64c"), rgb("b4e763"), st(-.1, .9, b.n[:, 1])), rgb("549a44"), .7 * st(.85, .4, b.ao))[w]; b.g[w] = .6
-    w = b.on("stem"); b.c[w] = mix(one * rgb("fff0d8"), rgb("dfc09c"), st(.9, .4, b.ao))[w]; w = b.on("cap"); c = mix(one * rgb("ee5a48"), rgb("ff8a63"), st(.2, .95, b.n[:, 1]))
-    for a, yy, q, h in ((-.98, .60, .088, .355), (-.72, .50, .056, .360)):
-        u = V(np.sin(a), 0, np.cos(a)); cc = u * (h + .075) + V(0, yy + .055, 0); t = V(u[2], 0, -u[0])
-        for e, f_, sz in ((0, .62, .22), (.62, .42, .17), (-.62, .40, .19)): d = u * .75 + t * e + V(0, f_, 0); d = d / np.linalg.norm(d) * V(q, q * .82, q)[:] ; c = mix(c, rgb("fff4e2"), 1 - st(.9, 1.05, np.linalg.norm(b.p - cc - d, axis=1) / (q * sz * 1.3)))
-    b.c[w] = mix(c, rgb("f7d9bd"), st(-.3, -.6, b.n[:, 1]))[w]; b.g[w] = .7; b.body = o * 1.0
-    if body:
-        fr = fr * o
-        for s in (-1, 1): bead(b, s * .155, .500, .043, .058, fr); cheek(b, s * .245, .385, .052, .031, fr, rgb("ee6a5c"), tilt=-s * 8)
-        smile(b, .042, .425, .030, .0085, fr)
+    x, y, z = b.p.T; n = b.n; r = np.hypot(x, z); th = np.arctan2(x, z); pelt(b, "8a6a50", "5e4437", "b08f6c", (34, 5, 34), .6); shade(b, .9); b.over(rgb("35252a"), .8 * st(.80, .35, b.ao)); b.over(rgb("c9a67e"), .65 * st(.10, .35, b.cv)); g3 = noise(b.p / 20, 9, 5); b.over(rgb("7c8f50"), .6 * st(.45, .85, g3 * .7 + .5 * st(6.5, 1, y)) * b.on("bark") * (1 - np.exp(-(th / 1.0) ** 4) * st(6, 8, y) * (z > 3)))
+    if nm != "Body": return
+    one = np.ones_like(b.c); k = np.cos((r + .25 * np.sin(th * 3)) * 5.2); w = b.on("wood"); c = mix(mix(one * rgb("dcbb86"), rgb("a67c50"), st(.2, -.6, k)), rgb("6e4c38"), .7 * st(.95, .5, b.ao)); b.c[w] = c[w]; b.body[w] = 0
+    w = b.on("moss"); area(b, w, "6f8f42", dark="46652f", stroke=.7); b.over(rgb("a9c25f"), .7 * w * st(.10, .35, b.cv)); b.over(rgb("34502c"), .6 * w * st(.9, .45, b.ao)); w = b.on("leaf", "sprout"); area(b, w, "78a846", dark="4f8136", stroke=.4); b.over(rgb("bddb78"), .7 * w * st(.15, .5, b.cv))
+    w = b.on("shelf"); q = st(.1, -.3, n[:, 1]); area(b, w, "b8683c", dark="7f4028", stroke=.5); b.over(rgb("e9cfa0"), w * q); b.over(rgb("f0dcb4"), .8 * w * st(.12, .3, b.cv))
+    area(b, b.on("eye"), "1a1218", g=.5, stroke=0); b.over(rgb("241820"), .8 * st(1.5, 1.15, np.hypot((np.abs(x) - 2.1) / 1.2, (y - 12.2) / 1.05)) * (z > 3) * (1 - b.on("brow", "eye")))
+    for s in (-1, 1):
+        d = np.hypot((x - s * 2.0) / .82, (y - 12.1) / .82); i = b.on("eye") * (1 - st(.92, 1.06, d)); b.over(rgb("f0a93a"), i); b.over(rgb("ffe08a"), i * st(.0, -.8, (y - 12.1) / .82)); b.over(rgb("1a1218"), i * (1 - st(.40, .52, d))); b.over(np.ones(3), b.on("eye") * (1 - st(.16, .25, np.hypot(x - s * 2.0 + .3, y - 12.45)))); b.lit = np.maximum(b.lit, .30 * i)
