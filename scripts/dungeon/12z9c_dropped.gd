@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9b_logs.gd"
+extends "res://scripts/dungeon/12z9b_scrap.gd"
 # ВЕЩИ НА МЕСТЕ ГИБЕЛИ: всё, что отняла смерть (12z3_death.gd), лежит там, где герой погиб, и ждёт. Настройки — config/death.tres → leave.
 # Живут в мире: sv["dropped"] = [{hero, at: [x, y, z], things: [{w: "inv"/"eq", k: ячейка, it}], gold, torches, litter, wonders, relics, spots}].
 # Вторая смерть первую кучу не стирает. Погиб в воде — на последнем берегу, в пещере — у входа в неё: этажи каждый раз новые.
