@@ -106,14 +106,15 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 func _anime_show(nm: String) -> void:
 	AnimeBody.forget()
 	AnimeBeast.forget()
-	if nm in ["mouth", "line", "rim", "soft", "hero", "men"]:
+	VrmHero.relight()
+	if nm in ["mouth", "line", "rim", "soft", "look", "hero", "men"]:
 		_figure_show()
-	if nm in ["mobs", "rim", "soft"]:
+	if nm in ["mobs", "look", "rim", "soft"]:
 		_mob_mats.clear()
 		_mob3d_forget()
 		for e: Dictionary in enemies:
 			_mob3d_redo(e)
-	if nm in ["friends", "rim", "soft"]:
+	if nm in ["friends", "look", "rim", "soft"]:
 		BirdLook._toon = null
 		CreatureLook.forget()
 		for n: Node in get_tree().root.find_children("*", "Node3D", true, false):
