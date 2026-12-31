@@ -51,6 +51,9 @@ func _ds_tick(delta: float) -> void:
 	if _ds_rest:
 		_ds_rest = false
 		_ds_t = _dsd().first
+	if _dsd().wait_fight and _ds_fight(pp):
+		_ds_t = maxf(_ds_t, _dsd().after_fight)
+		return
 	if _ds_t > 0.0 or n >= _dsd().max_alive or not _wev_free(pp):
 		return
 	var d := _dsd()
@@ -59,6 +62,11 @@ func _ds_tick(delta: float) -> void:
 		_ds_t = minf(_ds_t, 3.0)   # встать негде: попробуем чуть позже
 	elif n + 1 < d.max_alive and randf() < d.pair:
 		_ds_come(pp)
+
+# дерётся ли герой: рядом враг, который его заметил
+func _ds_fight(pp: Vector3) -> bool:
+	return enemies.any(func(e: Dictionary) -> bool:
+		return bool(e["aggro"]) and float(e["hp"]) > 0.0 and is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(pp) < 20.0)
 
 # днём к герою никто не идёт: ночь, дом, костёр, транспорт, другой биом
 func _ds_calm(pp: Vector3) -> bool:
