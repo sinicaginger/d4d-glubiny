@@ -159,6 +159,8 @@ const BGL_LATER := ["campfire", "torch", "plant", "litter", "tent", "friend", "r
 
 func _find_interact() -> Dictionary:
 	var it := super()
+	if String(it.get("kind", "")) == "tent" and (_sleep_ok() or _tent_inside()):   # спать важнее цели
+		return it
 	return {} if BGL_LATER.has(String(it.get("kind", ""))) and scr == "play" and not sitting and _bgl_seen() and _bgl_can() else it
 
 # у жителя или сундука E занята: тогда Tab, «Крафт» откроется сам, цель в нём первая
