@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z1b_dread_eye.gd"
+extends "res://scripts/dungeon/12z1c_dread_sleepers.gd"
 # НОЧЬЮ МОБЫ И НЕ ПОЙМАННЫЕ ДРУЗЬЯ СТАНОВЯТСЯ СТРАШНЫМИ. За день нужно построить дом или сделать палатку.
 # Включает всё «Страшная ночь»: _dread_on(), а страшная ли эта ночь — _dread_tonight() (12z_dread.gd). Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
 # Враг остаётся собой: меняются числа (прежние лежат в e["nt"]) и вид. Дикое существо на ночь уходит из cr_wild и становится врагом

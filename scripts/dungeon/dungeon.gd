@@ -562,7 +562,11 @@ func _physics_process(delta: float) -> void:
 	if orbit:
 		head.rotation.x = 0.0
 		face_t = maxf(0.0, face_t - delta)
-		if face_t > 0.0 or swing_t > 0.0 or (_ro_on() and (blocking or air_aim)):
+		if swing_t <= 0.0 and not swing_pending or aim_on or not _own_way():
+			face_own = NAN
+		if not is_nan(face_own):
+			player.rotation.y = face_own   # бьёт туда, куда стоит (game_config hit_own_way)
+		elif face_t > 0.0 or swing_t > 0.0 or (_ro_on() and (blocking or air_aim)):
 			player.rotation.y = _face_yaw()   # бьёт/стреляет — смотрит туда же, куда камера (идёт боком/спиной)
 		elif wish.length() > 0.1:
 			player.rotation.y = lerp_angle(player.rotation.y, atan2(-wish.x, -wish.z), minf(1.0, delta * CFG.tp_turn_speed))
