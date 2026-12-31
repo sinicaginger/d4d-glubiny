@@ -160,7 +160,7 @@ func _move() -> void:
 	_v = lerpf(_v, spd, 1.0 - exp(-_dt * 14.0))
 	if spd > 0.3 and not (_spin and not _sw.is_empty()):
 		var lv := inv * flat
-		_dir = lerp_angle(_dir, atan2(lv.x, lv.z), 1.0 - exp(-_dt * 12.0))
+		_dir = wrapf(lerp_angle(_dir, atan2(lv.x, lv.z), 1.0 - exp(-_dt * 12.0)), -PI, PI)      # без wrapf угол наматывался до целого оборота, и герой бежал боком
 	# наклон: тело клонится туда, куда разгоняется, и откидывается, когда тормозит
 	var acc := inv * ((flat - _was_v) / _dt)
 	_was_v = flat
