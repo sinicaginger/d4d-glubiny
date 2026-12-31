@@ -16,7 +16,8 @@ void vertex() {
 	up_m = wp.y - MODEL_MATRIX[3].y;
 	vec3 v = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	float d = length(v);
-	VERTEX = v * (d > far_fog.y ? (far_fog.y + (d - far_fog.y) * 0.02) / d : 1.0);
+	// в проходе теней v считается от солнца, а не от камеры: там подтягивать нельзя, иначе тень далёкой постройки ложится рядом и едет за взглядом
+	VERTEX = v * (!IN_SHADOW_PASS && d > far_fog.y ? (far_fog.y + (d - far_fog.y) * 0.02) / d : 1.0);
 	NORMAL = normalize(MODELVIEW_NORMAL_MATRIX * NORMAL);
 }
 
