@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 2
 title = "Ледяной клык"
 description = "В руке не тает."
 icon = "lt_led_klyk"
@@ -14,4 +15,3 @@ mobs = Array[String](["snowmaw", "frosthorn"])
 mob_chance = 0.12
 base = "kinzhal"
 power = 1.1
-element = 2

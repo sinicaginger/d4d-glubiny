@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_5bwly")
+nature = 4
 id = "guard"
 title = "Щитоносец"
 hp = 22.0

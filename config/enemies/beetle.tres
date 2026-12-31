@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_dx648")
+nature = 1
 id = "beetle"
 title = "Панцирный жук"
 hp = 22.0

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_5bwly")
+nature = 3
 id = "bloater"
 title = "Гнилушка"
 hp = 10.0
@@ -19,5 +20,3 @@ threat = 3
 tame_help = 0
 tame_power = 0.25
 tame_fight = 0.45
-tame_element = 3
-nature = 4

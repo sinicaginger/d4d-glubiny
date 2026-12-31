@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 title = "Лук-арфа"
 description = "После выстрела ещё немного звучит."
 icon = "lt_arfa"

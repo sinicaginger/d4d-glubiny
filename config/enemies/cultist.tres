@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_csfsg")
+nature = 1
 id = "cultist"
 title = "Культист"
 hp = 15.0
