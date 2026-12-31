@@ -1,10 +1,11 @@
 extends "res://scripts/dungeon/12y_axe.gd"
-# УГОЛЬНЫЕ ШАХТЫ (config/coal_mine.tres, CoalMineDef): вход в холме, рельсы, вагонетка, кучи угля и большая компания угольков вокруг.
+# УГОЛЬНЫЕ ШАХТЫ (config/coal_mine.tres, CoalMineDef): вход в холме, рельсы, вагонетка, россыпь угля и большая компания угольков вокруг.
 # Встают самыми последними на готовый мир: деревья, находки и стаи от них не сдвигаются. Места помнит sv["coal_mines"].
 # Угольки у шахты — обычная стая (_packs), только больше: появляются, прячутся и возвращаются так же. Вид — scripts/common/mine_mesh.gd.
 
 const MINE_FILE := "res://config/coal_mine.tres"
 const MINE_FREE := 5             # столько клеток вокруг должно быть пусто и ровно
+const MINE_COAL := [Vector2(-3.0, 2.0), Vector2(2.9, 2.6), Vector2(-2.5, 4.9)]   # где уголь лежит гуще, м от порога (вбок, вперёд)
 const MINE_SEE := 230.0          # дальше шахту не рисуем, м
 
 var coal_mines: Array[Dictionary] = []   # {cell, o, fw, sd, node, props, rec}
@@ -179,10 +180,10 @@ func _mine_put(d: CoalMineDef, c: Vector2i, i: int) -> void:
 	nd.position = o
 	nd.rotation.y = ang
 	world_root.add_child(nd)
-	var cols := MineMesh.colors(d, _surf_biome_at(c).grass_color)
+	var cols := MineMesh.colors(d)
 	var mat := _own_mat()
 	var hk := i % 2
-	_mine_show(nd, _mine_form("hill%d %s" % [hk, cols[3]], func() -> ArrayMesh: return MineMesh.hill(hk).mesh(cols, mat, 0.14, false)), Transform3D.IDENTITY, true)
+	_mine_show(nd, _mine_form("hill%d" % hk, func() -> ArrayMesh: return MineMesh.hill(hk).mesh(cols, mat, 0.14, false)), Transform3D.IDENTITY, true)
 	# всё, что лежит перед входом, ложится по земле
 	var on_land := func(x: float, z: float, tilt := false) -> Transform3D:
 		var y := func(zz: float) -> float:
@@ -199,12 +200,34 @@ func _mine_put(d: CoalMineDef, c: Vector2i, i: int) -> void:
 	var cart: Transform3D = on_land.call(0.0, 4.3, true)
 	cart.origin.y += 0.1
 	_mine_show(nd, _mine_form("cart", func() -> ArrayMesh: return MineMesh.cart().mesh(cols, mat, 0.1, false)), cart, true)
-	var heaps := [Vector2(-3.0, 2.0), Vector2(2.9, 2.6), Vector2(-2.5, 4.9)]
-	for k in heaps.size():
-		var hp: Vector2 = heaps[k]
+	# россыпь угля: вокруг трёх мест, крупные ближе к середине
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([c, "coal"])
+	var lie: Array = [[], [], [], []]
+	for k in d.lumps:
+		var hp: Vector2 = MINE_COAL[k % MINE_COAL.size()]
+		var far := 2.3 * sqrt(rng.randf())
+		hp += Vector2.from_angle(rng.randf() * TAU) * far
+		if absf(hp.x) < 0.9:
+			hp.x = 0.9 if hp.x >= 0.0 else -0.9   # не на рельсах
+		if hp.y < 0.7:
+			hp.y = 1.4 - hp.y
 		var xf: Transform3D = on_land.call(hp.x, hp.y)
-		xf.basis = Basis(Vector3.UP, float(k) * 2.1)
-		_mine_show(nd, _mine_form("heap%d" % (k % 2), func() -> ArrayMesh: return MineMesh.heap(k % 2).mesh(cols, mat, 0.2, false)), xf, true)
+		xf.basis = Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * lerpf(1.35, 0.7, far / 2.3) * rng.randf_range(0.75, 1.25))
+		(lie[k % lie.size()] as Array).append(xf)
+	for k in lie.size():
+		if (lie[k] as Array).is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _mine_form("lump%d" % k, func() -> ArrayMesh: return MineMesh.lump(k).mesh(cols, mat, 0.2, false))
+		mm.instance_count = (lie[k] as Array).size()
+		for j in mm.instance_count:
+			mm.set_instance_transform(j, lie[k][j])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.visibility_range_end = MINE_SEE * 0.5
+		nd.add_child(mi)
 	_mine_fire(d, nd)
 	# занятые клетки: сюда не встанут дом и палатка, а мобы не зайдут внутрь холма
 	var props: Array[Vector2i] = []
@@ -272,7 +295,7 @@ func _mine_purge(m: Dictionary) -> void:
 			(it["node"] as Node).queue_free()
 		return false)
 
-# трава под рельсами, кучами и вагонеткой
+# трава под рельсами, углём и вагонеткой
 func _lit_grass() -> void:
 	if _lit_grass0 == null or coal_mines.is_empty():
 		super()
@@ -286,7 +309,7 @@ func _lit_grass() -> void:
 			_lit_press(_lit_grass0, Vector2(w.x, w.z), r)
 		for k in 9:
 			press.call(0.0, -2.5 + k * 1.2, 1.5)
-		for q: Vector2 in [Vector2(-3.0, 2.0), Vector2(2.9, 2.6), Vector2(-2.5, 4.9)]:
+		for q: Vector2 in MINE_COAL:
 			press.call(q.x, q.y, 1.6)
 	super()
 	_lit_grass0 = was
