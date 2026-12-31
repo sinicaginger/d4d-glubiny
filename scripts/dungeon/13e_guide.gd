@@ -27,6 +27,7 @@ var _gd_after := {}                # имя подсказки → скольк�
 var _gd_seen := {}                 # имя подсказки → сколько раз показана (хранится у героя)
 var _gd_died := false
 var _gd_who := ""
+var _gd_hearts := 0                # сколько сердец было, когда герой уже смотрел, что из них выходит
 
 var _gd_def: GuideDef = null       # держим, иначе файл читался бы каждый кадр
 
@@ -85,6 +86,8 @@ func _gd_made(id: String) -> bool:
 		7:
 			var n := _weapon_title(r.item)
 			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and String(it.get("n", "")) == n)
+		12:
+			return _wd_has(r.item)
 		10:
 			if r.item == "tent" and not tent_at.is_empty():
 				return true
@@ -107,6 +110,9 @@ func _gd_open(s: GuideStepDef) -> bool:
 			return _dom_on() and not _gd_home()
 		3:
 			return not _gd_lair().is_empty()
+		4:
+			_gd_hearts = mini(_gd_hearts, _mat_count(HRT_MAT))   # потратил — следующее снова новость
+			return _hrt().on_goal and _hrt_can() and _mat_count(HRT_MAT) > _gd_hearts
 	return false
 
 func _gd_words(s: GuideStepDef) -> String:

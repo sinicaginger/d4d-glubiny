@@ -421,7 +421,7 @@ func _cn_fire_tick(delta: float) -> void:
 func _sleep_pass() -> void:
 	var home := _dom_sleeping and _cn_on() and _cnd().home
 	super()
-	if not home or _is_night():
+	if not home or _is_night() or _napped:   # днём переждали дождь — это не ночь дома
 		return
 	cn_fresh = _cnd().home_minutes * 60.0
 	_gr_all(_cnd().home_xp)

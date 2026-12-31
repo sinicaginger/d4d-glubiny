@@ -1075,9 +1075,24 @@ func _aim_free() -> bool:
 	return super() and _dom_mode == "" and not _dom_mute
 
 func _find_interact() -> Dictionary:
-	if _dom_mode != "" and not driving:
-		return {"kind": "hm_build", "pos": player.global_position}
-	return super()
+	if _dom_mode == "" or driving:
+		return super()
+	# стройка не мешает спать: в палатке, а если здесь всё равно не поставить — и в кровати
+	var build := {"kind": "hm_build", "pos": player.global_position}
+	if not _sleep_ok() and not _tent_inside():
+		return build
+	var it := super()
+	var bed := String(it.get("kind", "")) == "hm_item" and int(it["it"]["k"]) == 2 and not bool(_dom_plan.get("ok", false))
+	return it if String(it.get("kind", "")) == "tent" and (_tent_inside() or not bool(_dom_plan.get("ok", false))) or bed else build
+
+func _tent_inside() -> bool:
+	return false   # → 12x2_tent.gd
+
+# лёг спать — стройка закончена
+func _tent_use() -> void:
+	super()
+	if scr == "sleep" and _dom_mode != "":
+		_dom_stop_show()
 
 # куда встанет и можно ли. Зовётся каждый кадр, пока ставят: дорогая проверка — только когда место сменилось
 func _dom_think() -> void:
@@ -1932,7 +1947,7 @@ func _interact_text(it: Dictionary) -> String:
 			var e: Dictionary = it["it"]
 			match int(e["k"]):
 				2:
-					return "[E] Спать до утра" if _sleep_ok() else "Кровать. Спать ещё рано"
+					return "[E] " + _sleep_word() if _sleep_ok() else "Кровать. Спать ещё рано"
 				3:
 					var n := (e.get("inv", []) as Array).filter(func(x: Dictionary) -> bool: return not x.is_empty()).size()
 					return "[E] Открыть сундук%s" % ("  ·  вещей: %d" % n if n > 0 else "")
@@ -1990,7 +2005,7 @@ func _interact() -> void:
 
 func _dom_sleep(it: Dictionary) -> void:
 	if not _sleep_ok():
-		_say("Ещё светло. Кровать дождётся ночи", 2.0)
+		_say("Ещё светло. Кровать дождётся ночи%s" % (" или дождя" if _camp().sleep_rain and _wx_active() else ""), 2.0)
 		return
 	for e: Dictionary in enemies:
 		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0 and bool(e["aggro"]) and (e["node"] as Node3D).global_position.distance_to(player.global_position) < _domd().enemy_dist:
