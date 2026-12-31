@@ -7,7 +7,7 @@ extends Resource
 
 @export var enabled := true                               ## выкл — плашек и точек нет, о новом пишет журнал слева внизу, как раньше
 @export var dots := true                                  ## точка на вкладке меню, пока её не открыли
-@export var tab_opens := true                             ## пока плашка видна (и ещё open_time секунд), Tab открывает меню сразу на её вкладке
+@export var tab_opens := false                            ## выкл — Tab всегда открывает инвентарь. Вкл — пока плашка видна (и ещё open_time секунд), Tab открывает её вкладку, а когда на цель всё собрано — «Крафт»
 @export_range(0.0, 60.0, 1.0) var open_time := 6.0
 
 @export_group("Тексты: бестиарий")
