@@ -211,6 +211,8 @@ static func _assemble(d: HeroLookDef, sex: String) -> Dictionary:
 				l = _above(l, _top_y(file(sex + "_skirt")) + 0.006)
 			if not l.is_empty():
 				_put(sk, "%s_%s" % [q[1], nm.validate_node_name()], l, f["rest"], fit, mats, q[1], {})
+				if q[1] == "Tops" or q[1] == "Bottoms" and low in ["pants", "breeches"]:
+					sk.get_child(-1).set_meta("top", top if q[1] == "Tops" else low)      # как прятать под курткой и бронёй — AnimeGear
 		_sway(o, f)
 	sk.reset_bone_poses()
 	return o
