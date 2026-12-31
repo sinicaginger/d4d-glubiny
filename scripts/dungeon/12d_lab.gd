@@ -107,6 +107,8 @@ func _anime_show(nm: String) -> void:
 	AnimeBody.forget()
 	AnimeBeast.forget()
 	VrmHero.relight()
+	if nm in ["look", "rim", "soft"]:
+		IconVox.relight()
 	if nm in ["mouth", "line", "rim", "soft", "look", "hero", "men"]:
 		_figure_show()
 	if nm in ["mobs", "look", "rim", "soft"]:
