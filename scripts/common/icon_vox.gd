@@ -48,6 +48,10 @@ static func _scan() -> Dictionary:
 	for f: String in FileWatch.files(DIR):
 		if f.get_extension() == "vox" and not f.begins_with("_"):
 			out[f.get_basename()] = FileWatch.time(DIR + f)
+	for f: String in FileWatch.files(AnimeGear.DIR):      # есть только настоящая модель, без кубиков
+		var nm := f.trim_suffix(".import").get_basename()
+		if f.contains(".glb") and not out.has(nm):
+			out[nm] = 0
 	return out
 
 ## иконка по первому имени из names, для которого есть модель; нет ни одного — кубики из картинки pic.
@@ -99,7 +103,9 @@ static func body(tex: Texture2D) -> IconBody:
 	return b
 
 static func cells_of(path: String, pic: Image, ov: Dictionary) -> Dictionary:
-	return _model(DIR + path + ".vox", ov) if path != "" else _from_pic(pic)
+	if path != "" and (pic == null or ResourceLoader.exists(DIR + path + ".vox") or FileAccess.file_exists(DIR + path + ".vox")):
+		return _model(DIR + path + ".vox", ov)
+	return _from_pic(pic) if pic != null else {}
 
 ## картинку PNG перерисовали (или положили новую) взамен нашей заготовки, для которой есть модель: тогда она важнее модели
 static func redrawn(pic: Texture2D) -> bool:

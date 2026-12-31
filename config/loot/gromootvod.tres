@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 title = "Громоотвод"
 description = "Гроза его помнит."
 icon = "lt_gromootvod"
@@ -13,4 +14,3 @@ places = Array[String](["wastes", "trakt", "tower"])
 mobs = Array[String](["watcher"])
 mob_chance = 0.12
 base = "kopyo"
-element = 5

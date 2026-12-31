@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 1
 title = "Тяжёлый подсвечник"
 description = "Свечи не гаснут, даже если махать."
 icon = "lt_podsvechnik"
@@ -12,4 +13,3 @@ rarity = 1
 places = Array[String](["keep", "crypt"])
 mobs = Array[String](["keep_candle", "cultist"])
 base = "bulava"
-element = 1

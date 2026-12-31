@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 id = "molnenok"
 title = "Молнёнок"
 about = "Говорят, молния однажды ударила в луг и осталась там жить. Рожки трещат от радости, а за друзей он заступается издалека."
@@ -27,7 +28,6 @@ help_power = 0.5
 light = 0.8
 fight = 0.4
 fight_every = 2.6
-element = 4
 stun = 0.4
 zap = 7.0
 chain = 2

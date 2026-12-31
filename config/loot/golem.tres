@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 1
 title = "Сердце голема"
 description = "Стучит раз в час."
 icon = "lt_golem"

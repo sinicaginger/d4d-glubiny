@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_5bwly")
+nature = 3
 id = "spider"
 title = "Паук"
 hp = 7.0
@@ -18,4 +19,3 @@ opens_doors = false
 tame_help = 3
 tame_power = 0.3
 tame_fight = 0.3
-tame_element = 3

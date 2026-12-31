@@ -1,5 +1,5 @@
 extends "res://scripts/dungeon/12n4b_friend_ways.gd"
-# ДРУГ РАСТЁТ С ТОБОЙ и СТИХИИ. Настройки — config/creatures.tres («Друг растёт с тобой», «Стихии»), каким станет — у вида («Когда вырастет»).
+# ДРУГ РАСТЁТ С ТОБОЙ и СТИХИИ. Настройки — config/creatures.tres («Друг растёт с тобой») и config/elements.tres (круг стихий), каким станет — у вида («Когда вырастет»).
 # Опыт хранится в книге героя: cr_book[id] → xp, grown (уже вырос), young (в бестиарии выбрали прежний облик).
 # Сердечки (дружба) остались сами по себе: они за ласку и дорогу пешком, уровень — за любую дорогу и бои.
 # Для других файлов: _fr_lvl(id) — уровень, _fr_big(id) — вырос ли, _el_k(стихия друга, враг) — множитель удара.
@@ -9,10 +9,7 @@ var _gr_forms := {}              # id → облик взрослого (Creatur
 var _gr_last := Vector3.INF
 var _gr_m := 0.0                 # метры, ещё не записанные
 var _el_told := 0.0
-const EL := ["", "огонь", "лёд", "яд", "молния"]
-const EL_OF := ["обычный", "огонь", "лёд", "вода", "растение", "камень", "железо"]     # как в EnemyDef.nature
-const EL_KEY := ["", "fire", "ice", "poison", "bolt"]
-
+var _el_d: ElementsDef = null
 # ───── УРОВЕНЬ ─────
 
 func _gr_need(lv: int) -> float:
@@ -190,50 +187,46 @@ func _gr_text(id: String) -> String:
 
 # ───── СТИХИИ ─────
 
-func _el_nature(e: Dictionary) -> String:
+const EL_FILE := "res://config/elements.tres"
+
+func _elm() -> ElementsDef:
+	if _el_d == null:
+		_el_d = load(EL_FILE) as ElementsDef if ResourceLoader.exists(EL_FILE) else ElementsDef.new()
+	return _el_d
+
+# стихия врага: 0 — никакая, 1 огонь, 2 вода, 3 земля, 4 гроза
+func _el_foe(e: Dictionary) -> int:
 	var d: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
-	return EL_OF[d.nature] if d != null else EL_OF[0]
+	return d.nature if d != null and _elm().enabled else 0
 
 func _el_wet(e: Dictionary) -> bool:
 	var p := (e["node"] as Node3D).global_position
 	var c := _cell_of(p)
 	return surface and _inb(c.x, c.y) and pool_map.size() > 0 and pool_map[_idx(c.x, c.y)] == 1 and p.y < float(liquid_lvl.get(c, -99.0)) + 0.1
 
-# во сколько раз удар стихии element (CreatureDef.element) сильнее или слабее по этому врагу
+# во сколько раз удар стихии element сильнее или слабее по этому врагу
 func _el_k(element: int, e: Dictionary) -> float:
-	var d := _crd()
-	if not d.elements or element <= 0:
-		return 1.0
-	var n := _el_nature(e)
-	var k := 1.0
-	if (d.get(EL_KEY[element] + "_strong") as Array).has(n):
-		k = d.el_strong
-	elif (d.get(EL_KEY[element] + "_weak") as Array).has(n):
-		k = d.el_weak
-	if element == 1 and _clim < -0.01 or element == 2 and _clim > 0.01 or element == 4 and _el_wet(e):
-		k *= d.el_place
-	return k
+	var k := _elm().k(element, _el_foe(e))
+	return 1.0 if k < 1.0 and element == 1 and _elm().fire_in_snow and _clim < -0.01 else k
+
+# «сильно!» или «слабо» над врагом
+func _el_say(k: float, e: Dictionary) -> void:
+	if absf(k - 1.0) > 0.05 and _t > _el_told:
+		_el_told = _t + 1.2
+		_popup((e["node"] as Node3D).global_position + Vector3(0, float(e["h"]) + 0.6, 0), _elm().strong_text if k > 1.0 else _elm().weak_text, Color(1.0, 0.85, 0.35) if k > 1.0 else Color(0.7, 0.75, 0.85))
 
 func _fr_el(f: Dictionary, e: Dictionary) -> float:
 	var k := _el_k((f["def"] as CreatureDef).element, e)
-	if absf(k - 1.0) > 0.05 and _t > _el_told:
-		_el_told = _t + 1.2
-		_popup((e["node"] as Node3D).global_position + Vector3(0, float(e["h"]) + 0.6, 0), "сильно!" if k > 1.0 else "слабо", Color(1.0, 0.85, 0.35) if k > 1.0 else Color(0.7, 0.75, 0.85))
+	_el_say(k, e)
 	return k
 
-# «огонь: силён против льда…» — о друге
+# о друге и о враге — для их страниц
 func _el_text(k: CreatureDef) -> String:
-	if not _crd().elements or k.element <= 0:
+	if not _elm().enabled or k.element <= 0:
 		return ""
-	var t := "Стихия: %s. Сильнее против: %s" % [EL[k.element], ", ".join(_crd().get(EL_KEY[k.element] + "_strong"))]
-	return t + [""," и на морозе", " и в жару", "", " и по тем, кто в воде"][k.element]
+	return "%s. Сильнее против %s, слабее против %s" % [_elm().title(k.element), _elm().against[ElementsDef.beats(k.element) - 1], _elm().against[ElementsDef.beaten_by(k.element) - 1]]
 
-# чего боится враг — для его страницы
 func _el_foe_text(d: EnemyDef) -> String:
-	if not _crd().elements or d.nature <= 0:
+	if not _elm().enabled or d.nature <= 0:
 		return ""
-	var bad: Array[String] = []
-	for i in range(1, 5):
-		if (_crd().get(EL_KEY[i] + "_strong") as Array).has(EL_OF[d.nature]):
-			bad.append(EL[i])
-	return "Стихия: %s%s" % [EL_OF[d.nature], ". Боится: " + ", ".join(bad) if not bad.is_empty() else ""]
+	return "%s. Боится %s" % [_elm().title(d.nature), _elm().against[ElementsDef.beaten_by(d.nature) - 1]]

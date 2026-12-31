@@ -183,6 +183,7 @@ color = 2
 
 [resource]
 script = ExtResource("1")
+nature = 2
 id = "snowmaw"
 title = "Сугробник"
 hp = 20.0
@@ -208,9 +209,7 @@ eyes_glow = 2.5
 tame_likes = Array[String](["snowberry", "meat"])
 tame_help = 4
 tame_power = 0.35
-tame_element = 2
 brain = SubResource("brain")
 model3d = 9
 model_auto_colors = false
 model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15")])
-nature = 2
