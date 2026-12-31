@@ -641,6 +641,13 @@ func _ask_mount(f: Dictionary, dir: Vector3) -> void:
 			_ask_blast(f, p, _ask_wide(f), 1.0, 13.0)
 			Audio.play("flap", p, 3.0, 0.6)
 		AK_BALL:
+			if AnimeBeast.friend_on(f["def"]) and AnimeBeast.is_grown(f["def"]):
+				var root := _ask_node(p)
+				var m := AskFx.mat("shell", {"tint": _ask_col(f).lerp(Color.WHITE, 0.5), "core": 0.16, "glow": 0.35, "show": 0.0})
+				AskFx.put(root, AskFx.ball(), m)
+				AskFx.show(root, m, 1.0, 0.3)
+				_ask_ride["root"] = root
+				_ask_ride["mat"] = m
 			_ask_ring(p, 2.0, 0.5, 0.5, _ask_col(f))
 			Audio.play("jump", p, 0.0, 0.7)
 		AK_SLED:
@@ -823,12 +830,27 @@ func _ask_carry(g: Dictionary, lk: CreatureLook, dir: Vector3, real: float, delt
 			var s := lerpf(1.0, big / r, smoothstep(0.0, 0.3, float(g["t"])))
 			up = r * s * 1.72
 			g["roll"] = float(g.get("roll", 0.0)) - real / (r * s)
-			var bs := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, float(g["roll"]))
-			lk.global_transform = Transform3D(bs.scaled(Vector3.ONE * s), feet + Vector3(0, r * s, 0) - bs * Vector3(0, r * s, 0))
+			if g.has("root"):      # взрослый зверь не круглый: бежит внутри шара, а не кувыркается
+				var hop := absf(sin(float(g["roll"]) * 0.8)) * 0.12 * big
+				(g["root"] as Node3D).global_position = feet + Vector3(0, big * 0.94, 0)
+				(g["root"] as Node3D).scale = Vector3.ONE * maxf(0.05, big)
+				lk.global_transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * s * 0.66), feet + Vector3(0, big * 0.22 + hop, 0))
+				up = big * 1.76
+				lk.thrill = 1.0
+				lk.step(delta, 6.0)
+			else:
+				var bs := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, float(g["roll"]))
+				lk.global_transform = Transform3D(bs.scaled(Vector3.ONE * s), feet + Vector3(0, r * s, 0) - bs * Vector3(0, r * s, 0))
 			g["next"] = float(g["next"]) - delta
 			if float(g["next"]) <= 0.0:
 				g["next"] = 0.16
 				_ask_motes(feet - dir * 0.4 + Vector3(0, 0.1, 0), 0.9, 0.6, Color(1.0, 0.98, 0.9), 1, 0.25)
+		AK_LEAP when AnimeBeast.friend_on(g["f"]["def"]) and AnimeBeast.is_grown(g["f"]["def"]):      # взрослый зверь несёт на спине, а не над головой
+			up = lk.back_y() * 0.95
+			lk.global_position = feet
+			lk.rotation = Vector3(clampf(player.velocity.y * 0.04, -0.4, 0.4), yaw, 0)
+			lk.thrill = 1.0
+			lk.step(delta, 6.0)
 		AK_FLY, AK_LEAP:
 			lk.global_position = feet + Vector3(0, 2.0, 0) - dir * 0.15
 			lk.rotation = Vector3(0.1, yaw, 0)
