@@ -20,6 +20,8 @@ const PARTS := {
 	"Глаз в небе": [[D, "eye", "eye_look", "eye_size", "eye_high", "eye_follow", "eye_glow"], ["Цвета"], [D, "eye_color", "eye_rim", "eye_white", "eye_moon", "eye_star"]],
 	"Твари": [["Сколько"], [N, "mobs", "share", "extra", "extra_every"], ["Кто приходит"], [N, "lash", "longarm", "gazer", "spore", "masked", "gulp"],
 		["Насколько опасны"], [N, "hp", "damage", "speed", "sight", "hunt", "hunters", "reward", "fire_holds"], ["Вид"], [N, "beast_color", "beast_glow", "puff", "tint"]],
+	"Летающие глаза": [[N, "tears", "tear_count", "tear_every"], ["Как просыпаются"], [N, "tear_hear", "tear_open", "tear_gather"], ["Насколько опасны"], [N, "tear_hp", "tear_damage", "tear_speed", "tear_ring"],
+		["Вид"], [N, "tear_size", "tear_height", "tear_lid", "tear_glow", "tear_name"]],
 	"Злые друзья": [[N, "creatures", "wild_hp", "wild_damage", "size", "min_height", "name_text", "awake_text"]],
 	"Корень кошмара": [["Сколько и где"], [R, "count", "from_home", "gap"], ["Как усыпить"], [R, "lull_time", "ring", "friend_help", "slip", "waves", "wave_size", "wave_over"],
 		["Что меняется утром"], [R, "bloom", "flowers", "gift", "calm"], ["Вид"], [R, "root_color", "glow_color", "beam", "beam_height", "wood_color", "petal_1", "petal_2", "petals_fall"], ["Карта"], [R, "on_map", "map_title", "map_bloom_title"],
@@ -112,6 +114,8 @@ static func fill(w: Control, rows: Control) -> void:
 				hw.add_child(b)
 		elif n == "Твари":
 			rows.add_child(ui._note("Чтобы их стало больше, крути «Ещё твари вокруг тебя». Дневных врагов в биомах настраивает вкладка «Враги»."))
+		elif n == "Летающие глаза":
+			rows.add_child(ui._note("Плывут закрытыми и слушают: крадёшься или стоишь — не слышат. Белок и радужка у них как у большого глаза в небе."))
 		elif n == "Корень кошмара":
 			if not w.val(R, "enabled"):
 				w._off_boxes([[R, "enabled"]], "корней в мире нет")
