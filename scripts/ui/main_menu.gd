@@ -23,11 +23,6 @@ func _ready() -> void:
 	_world_buttons()
 	%Editor.visible = Game.cfg.menu_editor
 	%Help.visible = Game.cfg.menu_help
-	%Credits.visible = Game.cfg.menu_credits
-	%Credits.text = %CreditsPanel.button_text()
-	%Credits.pressed.connect(func() -> void:
-		_panel(%CreditsPanel)
-		%Title.hide())
 	%Editor.pressed.connect(func() -> void: Game.go(Game.SCENE_EDITOR))
 	%Help.pressed.connect(func() -> void: _panel(%HelpPanel))
 	%Settings.pressed.connect(func() -> void:
@@ -36,7 +31,6 @@ func _ready() -> void:
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
-	%CreditsPanel.closed.connect(_back)
 	_back()
 
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
@@ -309,7 +303,6 @@ func _panel(p: Control) -> void:
 func _back() -> void:
 	%HelpPanel.hide()
 	%SettingsPanel.hide()
-	%CreditsPanel.hide()
 	%Title.show()
 	if _new_world != null:
 		_new_world.hide()
