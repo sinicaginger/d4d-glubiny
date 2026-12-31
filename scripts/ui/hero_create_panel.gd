@@ -86,7 +86,7 @@ func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String)
 	_look = look.duplicate()
 	if _look.is_empty() and HeroMaker.ready():      # новый герой: сразу собираем своего
 		_look["doll"] = HeroMaker.NAME
-		changed.emit.call_deferred(_look.duplicate())
+		(func() -> void: changed.emit(_look.duplicate())).call_deferred()
 	_sect = "Тело"
 	%Name.text = hero_name
 	%Class.text = "Класс: " + cls_name if cls_name != "" else ""
