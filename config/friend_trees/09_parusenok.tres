@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Крепкий ветер"
+text = "Порыв бьёт на 60% больнее"
+cost = 1
+gives = Dictionary[String, float]({"power": 0.6})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "С ног долой"
+text = "Враги дольше не встают"
+cost = 1
+gives = Dictionary[String, float]({"stun": 1.4})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Ураган"
+text = "Порыв намного шире и бьёт там, где приземлишься"
+cost = 2
+gives = Dictionary[String, float]({"wide": 0.5, "echo": 1.0})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Дальше"
+text = "Прыжок длиннее на 35%, и пыль он сдувает лучше"
+cost = 1
+gives = Dictionary[String, float]({"far": 0.35, "help": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Парить"
+text = "В конце плавно спускаешься"
+cost = 1
+gives = Dictionary[String, float]({"glide": 5.0})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Попутный ветер"
+text = "Можно прыгнуть два раза подряд"
+cost = 2
+gives = Dictionary[String, float]({"twice": 1.0})
+
+[resource]
+script = ExtResource("1")
+id = "parusenok"
+title = "Рывок ветра"
+text = "Ловит парусом ветер и несёт тебя длинным прыжком вперёд, через овраги и реки."
+cry = "ветер!"
+ask = 14
+every = 16.0
+power = 1.0
+wide = 4.0
+far = 22.0
+time = 0.0
+speed = 0.0
+stun = 0.4
+guards = Dictionary[String, float]({"dust": 0.6})
+left_name = "Шквал"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Парус"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])

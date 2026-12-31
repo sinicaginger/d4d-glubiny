@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Больнее"
+text = "Каждая молния сильнее на 50%"
+cost = 1
+gives = Dictionary[String, float]({"power": 0.5})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Искры"
+text = "От молний враги загораются"
+cost = 1
+gives = Dictionary[String, float]({"burn": 4.0})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Долгая гроза"
+text = "Молний вдвое больше"
+cost = 2
+gives = Dictionary[String, float]({"long": 1.0})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Лёгкие руки"
+text = "Лазать с ним ещё легче"
+cost = 1
+gives = Dictionary[String, float]({"help": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Тёплый дождь"
+text = "Гроза лечит тебя и друзей"
+cost = 1
+gives = Dictionary[String, float]({"heal": 0.12, "mend": 0.2})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Снова собирается"
+text = "Отдыхает намного меньше"
+cost = 2
+gives = Dictionary[String, float]({"quick": 0.4})
+
+[resource]
+script = ExtResource("1")
+id = "gromushek"
+title = "Гроза"
+text = "Затягивает небо и бьёт молниями по всем врагам впереди."
+cry = "гром!"
+ask = 12
+every = 22.0
+power = 0.8
+wide = 7.0
+far = 14.0
+time = 2.4
+speed = 0.0
+stun = 0.4
+left_name = "Молнии"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Туча"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])

@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="FriendTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/friend_tree_def.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/config/friend_node_def.gd" id="2"]
+
+[sub_resource type="Resource" id="left1"]
+script = ExtResource("2")
+title = "Разгон"
+text = "Сбивает на 50% больнее"
+cost = 1
+gives = Dictionary[String, float]({"power": 0.5})
+
+[sub_resource type="Resource" id="left2"]
+script = ExtResource("2")
+title = "Голова кругом"
+text = "Сбитые дольше не встают"
+cost = 1
+gives = Dictionary[String, float]({"stun": 1.2})
+
+[sub_resource type="Resource" id="left3"]
+script = ExtResource("2")
+title = "Шире дорогу"
+text = "Шар больше и достаёт дальше"
+cost = 2
+gives = Dictionary[String, float]({"wide": 0.45, "power": 0.3})
+
+[sub_resource type="Resource" id="right1"]
+script = ExtResource("2")
+title = "Ещё круг"
+text = "Катишься на 40% дольше"
+cost = 1
+gives = Dictionary[String, float]({"long": 0.4})
+
+[sub_resource type="Resource" id="right2"]
+script = ExtResource("2")
+title = "Быстрее!"
+text = "Катишься на 30% быстрее"
+cost = 1
+gives = Dictionary[String, float]({"fast": 0.3})
+
+[sub_resource type="Resource" id="right3"]
+script = ExtResource("2")
+title = "Отдышались"
+text = "После шара силы полные, а отдых короче"
+cost = 2
+gives = Dictionary[String, float]({"stam": 1.0, "quick": 0.25})
+
+[resource]
+script = ExtResource("1")
+id = "puhl"
+title = "Большой шар"
+text = "Раздувается, а ты катишься на нём верхом и сбиваешь врагов, как кегли. Пробел — высокий прыжок."
+cry = "держись!"
+ask = 11
+every = 24.0
+power = 1.2
+wide = 1.7
+far = 0.0
+time = 8.0
+speed = 11.5
+stun = 0.5
+left_name = "Кегли"
+left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
+right_name = "Колобок"
+right = Array[ExtResource("2")]([SubResource("right1"), SubResource("right2"), SubResource("right3")])
