@@ -539,6 +539,12 @@ func _recipes(mats: Array, wild: bool) -> void:
 			12:
 				if not ResourceLoader.exists("res://config/wonders/%s.tres" % item):
 					_e("%s: item «%s» — такого чуда нет в config/wonders" % [rn, item])
+			13:
+				if not ResourceLoader.exists("res://config/loot/%s.tres" % item):
+					_e("%s: item «%s» — такой вещи нет в config/loot" % [rn, item])
+			14:
+				if not item in ["1", "2"]:
+					_e("%s: item «%s» — нужно 1 или 2" % [rn, item])
 			10:
 				if not src.has(item):
 					_e("%s: item «%s» — такого материала нет" % [rn, item])
