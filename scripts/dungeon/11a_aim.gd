@@ -357,6 +357,7 @@ func _throw_weapon() -> void:
 		spin.add_child(_sprite3d(_item_tex(it), 0.03, 0.0))
 	_flying.append({"node": n, "spin": spin, "vel": dir * pd.throw_speed, "item": it, "dmg": dmg, "way": 0.0, "hit": [], "safe": player.global_position, "slot": hot_sel})
 	Audio.play("swing", player.global_position)
+	Audio.voice("attack", player.global_position)
 	_recalc()
 
 func _fly_tick(delta: float) -> void:

@@ -49,7 +49,7 @@ static var _props: Array[String] = []
 static func key(d: HeroLookDef, mat: Material) -> int:
 	if _props.is_empty():
 		for p: Dictionary in d.get_property_list():
-			if int(p["usage"]) & PROPERTY_USAGE_STORAGE and int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			if int(p["usage"]) & PROPERTY_USAGE_STORAGE and int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and p["name"] != "voice":   # голос на фигуру не влияет
 				_props.append(String(p["name"]))
 	var a := [mat.get_instance_id() if mat != null else 0]
 	for k in _props:

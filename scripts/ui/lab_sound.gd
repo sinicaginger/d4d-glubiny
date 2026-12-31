@@ -30,6 +30,14 @@ static func fill(w: Control, rows: Control) -> void:
 	t.timeout.connect(func() -> void: now.text = Audio.now_text())
 	now.add_child(t)
 	rows.add_child(w.ui._note("Музыка меняется сама. Положи трек в sounds/music с одним из имён выше — и он заиграет, перезапускать игру не нужно."))
+	rows.add_child(w.ui._label("Голос героя: послушать и сравнить", 17))
+	var hv := HBoxContainer.new()
+	for k in 3:
+		var bv: Button = w.ui._button(["▶ нежный", "▶ спокойный", "▶ взрослый"][k], func() -> void: Audio.voice_try(k + 1))
+		bv.set_meta("no_click", true)
+		hv.add_child(bv)
+	rows.add_child(hv)
+	rows.add_child(w.ui._note("Удар, удар, прыжок, боль, лечение. Какой звучит в игре и как часто, выбирается в группе «Голос героя»."))
 	rows.add_child(w.ui._label("Шаги: послушать и сравнить", 17))
 	rows.add_child(w.ui._note("Герой пройдёт шагом, пробежит и прокрадётся. Какие звучат в игре, выбирается выше, в группе «Шаги»."))
 	for land in LANDS:
