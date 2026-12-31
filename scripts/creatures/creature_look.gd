@@ -641,6 +641,8 @@ static func _key(d: CreatureDef, rare_one: bool) -> Array:
 	var key := [d.form, d.own_vox if own else "", FileAccess.get_modified_time(d.own_vox) if own else 0, d.own_voxel]
 	for c: Color in cols:
 		key.append(c.to_rgba32())
+	if AnimeBeast.friend_on(d):
+		key.append(AnimeBeast.of(d))       # расписанная фигура своя у каждого имени и возраста
 	return [hash(key), cols, own]
 
 static var _half := {}      # недособранные облики: ключ → {src, pal, lit, left: какие куски остались, kit}

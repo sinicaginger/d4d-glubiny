@@ -39,7 +39,9 @@ def dye(b, w, col, hi=None, lo=None, y0=0, y1=20, g=.55, lit=0.0, body=False, k=
     c = mix(c, c * V(.74, .60, .70), .7 * st(.92, .42, b.ao)); b.c = mix(b.c, c, w); b.g = b.g * (1 - w) + g * w; b.lit = np.maximum(b.lit * (1 - w), lit * w)
     if not body: b.body *= 1 - w
 def face(b, fr, ex, ey, r, cx, cy, cr, col="f4788a", mouth=None, line="3a2028", ry=1.32, ring=None):
-    for s in (-1, 1): bead(b, s * ex, ey, r, r * ry, fr, ring=ring); cheek(b, s * cx, cy, cr, cr * .60, fr, rgb(col), tilt=-s * 8)
+    import eyes          # глаз-точка: ложится по форме головы в том месте, где раньше была бусина
+    q = np.hypot(b.p[:, 0] - ex, b.p[:, 1] - ey) + 9 * (fr < .3) - .05 * b.p[:, 2]; k = q < q.min() + .5 * r; c = b.p[k].mean(0); n = b.n[k].mean(0) + V(0, 0, .5); n[1] *= .4
+    eyes.look(b, c, n / np.linalg.norm(n), r * .98, min(ry, 1.34)); eyes.blush(b, cx, cy, cr * 1.05, fr, col)
     if mouth: w, y, dip, th = mouth; smile(b, w, y, dip, th, fr, rgb(line))
 def front(b, *nm, z=2.0): return st(.02, .18, b.n[:, 2]) * (b.p[:, 2] > z) * b.on(*nm)
 def round_(b, c, r, soft=.12): q = (b.p - V(*c)) / V(*r); return 1 - st(1 - soft, 1 + soft, np.linalg.norm(q, axis=1))

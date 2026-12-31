@@ -13,7 +13,9 @@ const DRAWN := {
 	"ghost": Color("dfeefc"), "bloater": Color("8f9a6e"), "fire_el": Color("ff9632"), "wraith": Color("6062b4"), "golem": Color("9a98ac"), "skeleton": Color("f4ead6"),
 	"puhl": Color("f6e2b8"), "listouh": Color("d8b98c"), "kaplyush": Color("6fc3ea"), "kamnelob": Color("b9aa96"), "mertsun": Color("6b62a8"), "gromushek": Color("56627e"),
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
-	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483")}       # взрослые
+	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483"),
+	"puhl_big": Color("f6e2b8"), "kaplyush_big": Color("6fc3ea"), "mertsun_big": Color("6b62a8"), "gromushek_big": Color("56627e"), "peschen_big": Color("e8c27a"),
+	"snezhen_big": Color("f3f7fc"), "parusenok_big": Color("f6e0bd"), "ovechka_big": Color("faf4e6"), "tyulyunya_big": Color("e6edfa")}       # взрослые
 # у кого движение своё (MobModel.animate): лапки жука, крылья, парение, сплющивание. Остальные шагают
 const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
@@ -33,7 +35,14 @@ static func mob_on(d: EnemyDef) -> bool:
 	return d != null and AnimeBody.conf().mobs and AnimeMob.record == null and has(d.id)
 
 static func friend_on(d: CreatureDef) -> bool:
-	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and d.form < CreatureLook.FLAME_BIG and has(d.id)
+	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and (d.form < CreatureLook.FLAME_BIG or is_grown(d)) and has(of(d))
+
+## вырос ли друг и вылеплен ли он взрослым: метку grown ставит 12n4c_friend_grow
+static func is_grown(d: CreatureDef) -> bool:
+	return d.has_meta("grown") and has(d.id + "_big")
+
+static func of(d: CreatureDef) -> String:
+	return d.id + "_big" if is_grown(d) else d.id
 
 static func _kit(id: String) -> Dictionary:
 	_lock.lock()
@@ -127,10 +136,10 @@ static func tinted(m: Node3D, fade: bool) -> ShaderMaterial:
 
 ## {кусок: [сетка, сустав, светящаяся сетка]} — как у CreatureLook.kit_of. cols — шкурка, полосы, живот…
 static func friend(d: CreatureDef, cols: Array) -> Dictionary:
-	var mat := material(d.id, cols[0])
+	var mat := material(of(d), cols[0])
 	mat.set_shader_parameter("glow", d.glow)
 	mat.set_shader_parameter("glow_power", d.glow_power * 0.65)
-	var kit := _kit(d.id)
+	var kit := _kit(of(d))
 	var out := {}
 	for p: String in kit:
 		out[p] = [_painted(kit[p][0], mat), kit[p][1], null]
@@ -143,9 +152,10 @@ static func _painted(mesh: Mesh, mat: Material) -> Mesh:
 
 static var _shut := {}
 static func shut_head(d: CreatureDef, cols: Array) -> Mesh:
-	var k := "%s%d" % [d.id, (cols[0] as Color).to_rgba32()]
+	var id := of(d)
+	var k := "%s%d" % [id, (cols[0] as Color).to_rgba32()]
 	if not _shut.has(k):
-		if not ResourceLoader.exists(DIR + d.id + "_shut.png"):
+		if not ResourceLoader.exists(DIR + id + "_shut.png"):
 			return null
-		_shut[k] = _painted(_kit(d.id)["head"][0], material(d.id, cols[0], false, "_shut"))
+		_shut[k] = _painted(_kit(id)["head"][0], material(id, cols[0], false, "_shut"))
 	return _shut[k]

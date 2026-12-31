@@ -43,3 +43,7 @@ def zeye(b, c, n, rx, ry, iris, side=1, tilt=8.0, lid=.45, line="17110f", glow=0
     if rim: b.over(rgb(rim), shp(1.75) * fr * .85)
     o = shp(1.26) * fr; b.over(ln, o); i = shp(1.0) * fr; I = rgb(iris); g = mix(np.ones_like(b.c) * I * .55, I, st(.6, -.3, W)); g = mix(g, I + (1 - I) * .45, st(-.2, -.9, W) * .8); b.c = mix(b.c, g, i)
     b.over(ln, i * (1 - st(1 - 2 * w, 1 + 2 * w, np.hypot((U + .04) / pupil[0], (W - .02) / pupil[1])))); b.over(ln, i * st(lid, lid + .12, W)); b.over(np.ones(3), .95 * i * (1 - st(.75, 1.15, np.hypot((U + .30 * side) / .24, (W - .24) / .24)))); b.body *= 1 - o; b.g = b.g * (1 - o) + .35 * o; b.lit = np.maximum(b.lit * (1 - o), glow * i)
+def nose(m, p, y, z, r=.8, x=0.0): m.add("nose", ell(p, (x, y, z), (r, r * .68, r * .6)), .2)
+def mouthline(b, y, z0, k=.08, col="2a211f", w=.15): b.over(rgb(col), (1 - st(w * .4, w, np.abs(b.p[:, 1] - y - k * (b.p[:, 2] - z0)))) * (b.p[:, 2] > z0) * (np.abs(b.n[:, 0]) > .2))
+def inner(b, col, k=.15): area(b, b.on("ear") * st(.03, -.05, b.cv) * (b.n[:, 2] > 0), col, k)
+def icy(b, y0, y1, nm="ice"): w = b.on(nm); t = st(y0, y1, b.p[:, 1]); c = mix(np.ones_like(b.c) * rgb("5ea4e0"), rgb("a8e6fb"), st(0, .55, t)); c = mix(c, rgb("effcff"), np.maximum(st(.6, 1, t), .7 * st(.15, .4, b.cv))); b.c[w] = c[w]; b.g[w] = .7; b.lit[w] = .14; b.body[w] = 0
