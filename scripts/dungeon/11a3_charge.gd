@@ -381,7 +381,7 @@ func _chg_land(w: Dictionary, s: WeaponStyleDef, k: float) -> void:
 			sh = {"k": 1, "c": pp, "d": look, "r": reach, "w": s.charge_width, "a": 0.0}
 		PULL:
 			sh = {"k": 2, "c": pp, "d": look, "r": reach, "w": 0.0, "a": 0.75}
-	var dmg := (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage * (1.0 + float(S.get("melee", 0.0)))
+	var dmg := (float(w["dmg"]) + _dmg_up(w)) * CFG.hero_damage * (1.0 + float(S.get("melee", 0.0)))
 	for e: Dictionary in enemies.duplicate():
 		if not is_instance_valid(e["node"]) or _fg_seen.has((e["node"] as Node3D).get_instance_id()) or bool(e.get("under", false)):
 			continue

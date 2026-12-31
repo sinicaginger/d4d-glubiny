@@ -1,23 +1,26 @@
 extends "res://scripts/dungeon/12n4e_friend_spark.gd"
 # СВОЯ СПОСОБНОСТЬ У КАЖДОГО ДРУГА: делает сам, когда на героя напали, раз в gift_every секунд. Кнопок нет.
-# Какая — поле gift у вида (config/creatures/*.tres), галочка — creatures.tres → gifts. Молнёнок бьёт цепным разрядом (zap, chain), ему gift не нужен.
+# Какая — поле gift у вида (config/creatures/*.tres), галочка — creatures.tres → gifts. У Молнёнка сверх цепного разряда (zap, chain) — грозовой шар, его галочка отдельная: storm_ball.
 # Всё собрано из кубиков. Что идёт сейчас — в списке _gf, движение самого друга (мячик, прыжок, бег по кругу) — в f["gf"].
 
-enum {GF_NO, GF_BALL, GF_ROOTS, GF_BUBBLE, GF_SLAM, GF_FLIES, GF_CLOUD, GF_WHIRL, GF_ICE, GF_GUST, GF_SNOW, GF_SLEEP, GF_RING}
-const GF_NAME := ["", "катится мячиком и сбивает врагов с ног", "растит корни, они держат врагов на месте", "надувает пузырь, он примет удар за тебя", "прыгает и бьёт оземь: все рядом оглушены", "выпускает светлячков, они летят во врагов", "зовёт тучу, из неё бьют молнии", "поднимает вихрь и стягивает врагов в кучу", "вмораживает врагов в лёд", "порывом ветра отбрасывает врагов и подгоняет тебя", "кидается снежками, от них враги медленнее", "усыпляет врагов, пока их не тронут", "рисует вокруг врагов огненное кольцо"]
-const GF_CRY := ["", "мячик!", "корни!", "пузырь!", "бух!", "светлячки!", "туча!", "вихрь!", "замри!", "порыв!", "снежки!", "баю-бай…", "кольцо!"]
+enum {GF_NO, GF_BALL, GF_ROOTS, GF_BUBBLE, GF_SLAM, GF_FLIES, GF_CLOUD, GF_WHIRL, GF_ICE, GF_GUST, GF_SNOW, GF_SLEEP, GF_RING, GF_STORM}
+const GF_NAME := ["", "катится мячиком и сбивает врагов с ног", "растит корни, они держат врагов на месте", "надувает пузырь, он примет удар за тебя", "прыгает и бьёт оземь: все рядом оглушены", "выпускает светлячков, они летят во врагов", "зовёт тучу, из неё бьют молнии", "поднимает вихрь и стягивает врагов в кучу", "вмораживает врагов в лёд", "порывом ветра отбрасывает врагов и подгоняет тебя", "кидается снежками, от них враги медленнее", "усыпляет врагов, пока их не тронут", "рисует вокруг врагов огненное кольцо", "окружает тебя грозовым шаром: бьёт током тех, кто рядом, и притягивает вещи"]
+const GF_CRY := ["", "мячик!", "корни!", "пузырь!", "бух!", "светлячки!", "туча!", "вихрь!", "замри!", "порыв!", "снежки!", "баю-бай…", "кольцо!", "гроза!"]
 const GF_FAR := 9.0              # ближе этого враг должен быть к другу, м
 const GF_CLOUD_UP := 3.3         # туча висит над врагом, м
 const GF_MANY := 5               # больше стольких врагов сразу не держит
 
 var _gf: Array = []              # {k, t, node, …}
 var _gf_shots: Array = []        # {node, e, from, t, time, up, hit}
-var _gf_shell := {}              # пузырь на герое: {node, mat, drops, t — сколько ещё может держаться, calm — сколько уже спокойно, show}
+var _gf_shell := {}              # шар на герое, один за раз — пузырь или грозовой: {k, node, mat, drops, t — сколько ещё может держаться, calm — сколько уже спокойно, show}
 var _gf_mats := {}
 var _gf_box: BoxMesh
 
 func _gf_text(k: CreatureDef) -> String:
-	return "Умеет: " + GF_NAME[k.gift] if _crd().gifts and k.gift > 0 else ""
+	return "Умеет: " + GF_NAME[k.gift] if _crd().gifts and _gf_can(k) else ""
+
+func _gf_can(k: CreatureDef) -> bool:
+	return k.gift > 0 and (k.gift != GF_STORM or _crd().storm_ball)
 
 # какой он на вид: x — половина ширины, y — рост. Поле h у врага бывает больше самой модели
 func _gf_body(e: Dictionary) -> Vector2:
@@ -102,7 +105,7 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 		return
 	super(f, i, delta)
 	var d: CreatureDef = f["def"]
-	if d.gift <= 0 or _fr_out(f) or not _crd().gifts or not _crd().fight or driving or riding or swimming or not _ferry.is_empty() or not _lift.is_empty():
+	if not _gf_can(d) or _fr_out(f) or not _crd().gifts or not _crd().fight or driving or riding or swimming or not _ferry.is_empty() or not _lift.is_empty():
 		return
 	var lk: CreatureLook = f["node"]
 	var e := _fr_foe(lk.position)
@@ -113,6 +116,8 @@ func _fr_live(f: Dictionary, i: int, delta: float) -> void:
 	if float(f["gcd"]) > 0.0 or (e["node"] as Node3D).global_position.distance_to(lk.position) > GF_FAR:
 		return
 	if d.gift == GF_BUBBLE and (not _gf_shell.is_empty() or not _gf_threat()):
+		return
+	if d.gift == GF_STORM and (not _gf_shell.is_empty() or _gf_foes(player.global_position, GF_STORM_NEAR).is_empty()):
 		return
 	f["gcd"] = d.gift_every * randf_range(0.9, 1.15)
 	_gf_cast(f, e)
@@ -149,6 +154,9 @@ func _gf_cast(f: Dictionary, e: Dictionary) -> void:
 		GF_BUBBLE:
 			_gf_shell = _gf_bubble(d)
 			_gf_shell["t"] = GF_SHELL_T * pw
+		GF_STORM:
+			_gf_shell = _gf_storm(d)
+			_gf_shell.merge({"t": GF_STORM_T * pw, "f": f, "dmg": dmg * 0.6})
 		GF_FLIES:
 			for i in 6:
 				_gf_shot(f, GF_FLIES, 0.12 * i, dmg * 0.45)
@@ -481,26 +489,30 @@ func _gf_threat() -> bool:
 
 # тонкая водяная плёнка и несколько капель, которые по ней стекают
 func _gf_bubble(d: CreatureDef) -> Dictionary:
+	var s := _gf_film(GF_BUBBLE, "water_shell", GF_SHELL_R)
+	(s["mat"] as ShaderMaterial).set_shader_parameter("water", d.coat.lightened(0.25))
+	for i in 7:
+		var w := randf_range(0.05, 0.085)
+		s["drops"].append({"node": _gf_cube(s["node"], Vector3.ZERO, Vector3(w, w * 1.5, w), Color(d.coat.lightened(0.45), 0.8)), "a": i * TAU / 7.0 + randf() * 0.5, "k": randf(), "v": randf_range(0.35, 0.6)})
+	return s
+
+# прозрачная сфера со своим шейдером
+func _gf_film(k: int, look: String, r: float) -> Dictionary:
 	var root := _gf_node(player.global_position)
 	var ball := SphereMesh.new()
-	ball.radius = GF_SHELL_R
-	ball.height = GF_SHELL_R * 2.0
+	ball.radius = r
+	ball.height = r * 2.0
 	ball.radial_segments = 40
 	ball.rings = 20
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/water_shell.gdshader")
-	m.set_shader_parameter("water", d.coat.lightened(0.25))
+	m.shader = load("res://shaders/%s.gdshader" % look)
 	m.set_shader_parameter("show", 0.0)
 	var mi := MeshInstance3D.new()
 	mi.mesh = ball
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
-	var drops := []
-	for i in 7:
-		var s := randf_range(0.05, 0.085)
-		drops.append({"node": _gf_cube(root, Vector3.ZERO, Vector3(s, s * 1.5, s), Color(d.coat.lightened(0.45), 0.8)), "a": i * TAU / 7.0 + randf() * 0.5, "k": randf(), "v": randf_range(0.35, 0.6)})
-	return {"node": root, "mat": m, "drops": drops, "calm": 0.0, "show": 0.0}
+	return {"k": k, "node": root, "mat": m, "drops": [], "calm": 0.0, "show": 0.0}
 
 func _gf_shell_tick(delta: float) -> void:
 	var n: Variant = _gf_shell["node"]
@@ -508,8 +520,10 @@ func _gf_shell_tick(delta: float) -> void:
 		_gf_shell = {}
 		return
 	_gf_shell["t"] = float(_gf_shell["t"]) - delta
-	_gf_shell["calm"] = 0.0 if _gf_threat() else float(_gf_shell["calm"]) + delta
-	var stay := float(_gf_shell["t"]) > 0.0 and float(_gf_shell["calm"]) < GF_SHELL_CALM
+	var storm := int(_gf_shell["k"]) == GF_STORM
+	var need := not _gf_foes(player.global_position, GF_STORM_NEAR + 1.0).is_empty() if storm else _gf_threat()
+	_gf_shell["calm"] = 0.0 if need else float(_gf_shell["calm"]) + delta
+	var stay := float(_gf_shell["t"]) > 0.0 and float(_gf_shell["calm"]) < (GF_STORM_CALM if storm else GF_SHELL_CALM)
 	var show := move_toward(float(_gf_shell["show"]), 1.0 if stay else 0.0, delta * (7.0 if stay else 3.5))
 	_gf_shell["show"] = show
 	if not stay and show <= 0.0:
@@ -520,6 +534,8 @@ func _gf_shell_tick(delta: float) -> void:
 	b.global_position = player.global_position + Vector3(0, 0.05, 0)
 	b.scale = Vector3.ONE * (0.8 + 0.2 * show)
 	(_gf_shell["mat"] as ShaderMaterial).set_shader_parameter("show", show)
+	if storm and stay:
+		_gf_storm_work(delta)
 	for q: Dictionary in _gf_shell["drops"]:
 		q["k"] = fposmod(float(q["k"]) + delta * float(q["v"]), 1.0)
 		var k := float(q["k"])
@@ -528,8 +544,55 @@ func _gf_shell_tick(delta: float) -> void:
 		c.position = Vector3(cos(q["a"]) * sin(up), cos(up), sin(q["a"]) * sin(up)) * GF_SHELL_R * 1.01
 		c.visible = show > 0.5 and k > 0.04
 
+# ───── ГРОЗОВОЙ ШАР ─────
+
+const GF_STORM_R := 1.4          # радиус шара, м
+const GF_STORM_T := 6.0          # дольше не держится, с
+const GF_STORM_NEAR := 4.0       # враг подошёл ближе — пора, м
+const GF_STORM_CALM := 1.2       # врагов рядом нет столько секунд — гаснет (успевает подтянуть, что с них выпало)
+const GF_STORM_HIT := 2.4        # бьёт током ближе этого, м
+const GF_STORM_PULL := 6.0       # вещи летят отсюда, м
+
+func _gf_storm(d: CreatureDef) -> Dictionary:
+	var s := _gf_film(GF_STORM, "storm_shell", GF_STORM_R)
+	(s["mat"] as ShaderMaterial).set_shader_parameter("air", d.coat)
+	(s["mat"] as ShaderMaterial).set_shader_parameter("bolt", d.glow)
+	s["next"] = 0.25
+	Audio.play("friend_zap", player.global_position, -5.0, 0.7)
+	return s
+
+func _gf_storm_work(delta: float) -> void:
+	var p := player.global_position
+	_gf_shell["next"] = float(_gf_shell["next"]) - delta
+	if float(_gf_shell["next"]) <= 0.0:
+		_gf_shell["next"] = 0.15
+		for e: Dictionary in _gf_foes(p, GF_STORM_HIT + 1.5):
+			var en: Node3D = e["node"]
+			var v := Vector3(en.global_position.x - p.x, 0, en.global_position.z - p.z)
+			if v.length() - _gf_body(e).x * 0.5 > GF_STORM_HIT:
+				continue
+			_gf_shell["next"] = 0.8        # по одному, самому близкому
+			var at := en.global_position + Vector3(0, _gf_body(e).y * 0.5, 0)
+			var from := p + (at - p).normalized() * minf(GF_STORM_R, (at - p).length() * 0.6)
+			var d: CreatureDef = _gf_shell["f"]["def"]
+			SPARK.shoot(_fr_root, from, at, d.glow)
+			Audio.play("friend_zap", at, -7.0, 1.25)
+			_burst(at, d.glow, 5, 3.0)
+			_hit_enemy(e, float(_gf_shell["dmg"]) * _el_k(4, e), v.normalized() if v.length() > 0.05 else _look_flat(), 3.0, 0.3, "bolt")
+			_fr_shock(from, e)
+			break
+	for pk: Dictionary in pickups:         # выброшенное тобой не трогает, и вещи в полную сумку не тянет
+		var n: Variant = pk["node"]
+		if not is_instance_valid(n) or float(pk["t"]) > 0.0 or bool(pk.get("thrown", false)) or not String(pk["kind"]) in ["gold", "item", "ammo"]:
+			continue
+		var pn: Node3D = n
+		var v := Vector3(p.x - pn.global_position.x, 0, p.z - pn.global_position.z)
+		if v.length() > GF_STORM_PULL or v.length() < 0.6 or absf(p.y - pn.global_position.y) > 3.0 or String(pk["kind"]) == "item" and not _add_to_inv_check(pk["item"]):
+			continue
+		pn.global_position = _fr_floor(pn.global_position + v.normalized() * minf(v.length() - 0.5, 9.0 * delta))
+
 func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blockable := true) -> void:
-	if _gf_shell.is_empty() or src.is_empty() or not _live() or dodge_t > 0.0 or iframes > 0.0 or blockable and parry_age < CFG.parry_window:
+	if _gf_shell.is_empty() or int(_gf_shell["k"]) != GF_BUBBLE or src.is_empty() or not _live() or dodge_t > 0.0 or iframes > 0.0 or blockable and parry_age < CFG.parry_window:
 		super(amount, from_pos, src, blockable)
 		return
 	var p := player.global_position

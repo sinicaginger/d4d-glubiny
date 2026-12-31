@@ -14,6 +14,10 @@ extends Resource
 @export_range(2.0, 30.0, 0.5) var light_range := 13.0        ## как далеко светит, м
 @export_range(0.0, 6.0, 0.1) var light := 1.8                ## яркость
 @export var color := Color(1.0, 0.72, 0.4)                   ## цвет огня
+@export_group("Как качается")
+@export_range(0.0, 70.0, 1.0) var swing := 26.0              ## размах, градусов: на столько отклоняется, пока ты стоишь и он качается сам (0 — висит ровно)
+@export_range(0.3, 3.0, 0.1) var swing_speed := 1.0         ## как быстро качается
+@export_range(0.0, 3.0, 0.1) var swing_push := 1.0          ## как сильно его раскачивают твой бег, прыжки и повороты
 @export_group("Льдины")
 @export var ice := true                                      ## в снегах стоят льдины
 @export_range(0, 120, 1) var count := 34                     ## сколько их на весь мир (новое число — после F9)

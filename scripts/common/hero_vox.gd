@@ -216,6 +216,19 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			mi.free()
 			continue
 		ba.add_child(mi)
+	_tuck(sk, d)
+
+# крупный кубик: соседние части ложатся грань в грань и мерцают, поэтому внутренняя из пары на волос тоньше
+const TUCK := {"spine": 0.98, "thigh": 0.97, "forearm": 0.98}
+static func _tuck(sk: Skeleton3D, d: HeroLookDef) -> void:
+	if d.figure <= 0 or d.voxel <= HeroAnime.BIG_CUBE:
+		return
+	for ba in sk.get_children():
+		if ba is BoneAttachment3D:
+			var k: float = TUCK.get(String((ba as BoneAttachment3D).bone_name).trim_suffix(".L").trim_suffix(".R"), 1.0)
+			for ch in ba.get_children():
+				if k != 1.0 and ch is MeshInstance3D and ch.has_meta("hero_vox"):
+					(ch as MeshInstance3D).scale = Vector3(k, 1.0, k)
 
 # чёлка не пачкает лицо тенью: сама голова тени не даёт, вместо неё на землю падает тень простого шара, спрятанного внутри
 static func _head_shadow(mi: MeshInstance3D, d: HeroLookDef) -> void:

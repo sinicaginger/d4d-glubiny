@@ -37,6 +37,7 @@ const LIST := [
 	["Серое небо завода", "res://config/smog.tres", "enabled", "Дым на горизонте в той стороне, где главный завод"],
 	["· Очертание завода", "res://config/smog.tres", "factory", "Под дымом видны трубы"],
 	["Страшная ночь", "res://config/dread.tres", "enabled", "Примерно каждая третья ночь (как часто — на вкладке «Страшная ночь»), днём перед ней предупреждение. Мир превращается: мёртвая земля, чёрные корни, красное небо, пепел. Мобы и не пойманные друзья становятся страшными, спасают дом и палатка. К рассвету всё возвращается. Снята — всё как раньше: и ночь, и мобы, и друзья, и палатка без крафта. Виды — на вкладке «Небо»"],
+	["· Корень кошмара", "res://config/night_root.tres", "enabled", "Ночное дело, пока один на пробу. В страшную ночь в соседней земле просыпается корень, его свет видно издалека. Дойди и продержись рядом, пока он не уснёт: утром эта земля расцветёт, там поселится редкий друг или откроется жила, и страшных ночей в ней больше не будет. Не пойдёшь — ничего не потеряешь. Настройки и кнопка «Показать» — на вкладке «Страшная ночь»"],
 	["Горы на горизонте", W, "horizon", "Нарисованные горы и холмы дальше обычной видимости"],
 	["Радуга", "res://config/day_cycle.tres", "rainbow", "Встаёт напротив солнца, чаще у воды"],
 	["Замки, крепости, подземелья"],
@@ -64,6 +65,7 @@ const LIST := [
 	["· Загадки", W, "on_riddles", "Четыре последние находки из списка ниже, за каждую сундук"],
 	["·", "res://config/finds/", "enabled", ""],
 	["Много разных вещей", "res://config/loot.tres", "enabled", "Вещи из списка в сундуках и с врагов. Сам список, шансы и сколько ещё сундуков — на вкладке «Добыча»"],
+	["Вещи и оружие ощутимы", "res://config/gear.tres", "enabled", "Медь, железо и звёздное заметно сильнее друг друга, враги дальних земель крепче, друзья помогают, но не дерутся за тебя. Выключено — прежние числа. Настройки на вкладке «Добыча»"],
 	["Чудеса", "res://config/wonders.tres", "enabled", "Особые вещи, спрятанные в мире: меняют то, как играешь"],
 	["·", "res://config/wonders/", "enabled", ""],
 	["Сундуки на холмах", W, "on_hill_chests", "На макушках холмов"],
@@ -93,6 +95,7 @@ const LIST := [
 	["· Друг открывает путь", "res://config/creatures.tres", "paths", "Каплюш перевозит через воду, Громушек поднимает на скалы. Сам вид тоже должен быть включён выше"],
 	["· Стихии", "res://config/creatures.tres", "elements", "Огонь силён в снегах и против льда, молния бьёт тех, кто в воде"],
 	["· Своя способность у каждого", "res://config/creatures.tres", "gifts", "В бою друг сам делает своё: мячик, пузырь, вихрь, сонное облако. Какую — в файле вида"],
+	["· Грозовой шар Молнёнка", "res://config/creatures.tres", "storm_ball", "В бою вокруг тебя шар с молниями: бьёт током тех, кто подошёл вплотную, и притягивает вещи"],
 	["· Молния поджигает деревянное", "res://config/creatures.tres", "spark_fire", "Пенёк от удара Молнёнка с шансом загорается, дерево рядом тоже. Дома и палатка не горят"],
 	["Приручать врагов", "res://config/creatures.tres", "tame", "Ослабевшего врага можно угостить и взять с собой"],
 	["HP у друзей", "res://config/creatures.tres", "hp_on", "Враги могут ранить друга. Кончилось HP — он устаёт и не помогает, пока не отдохнёт"],
@@ -247,9 +250,9 @@ static func turn_on(w: Control, path: String, nm: String) -> void:
 
 ## строки списка, где есть это слово: номера в items()
 # у чего есть «сколько»: ползунок на другой вкладке → как назвать переход к нему
-const MANY := {"res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
+const MANY := {"res://config/night_root.tres|count": "Сколько корней", "res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
 	"res://config/world.tres|mob_density": "Сколько стай", "res://config/world.tres|finds_density": "Сколько находок"}
-const MANY_AT := {"res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
+const MANY_AT := {"res://config/night_root.tres|enabled": "res://config/night_root.tres|count", "res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
 	"res://config/castles.tres|enabled": "res://config/castles.tres|many", "res://config/world.tres|on_packs": "res://config/world.tres|mob_density", "res://config/world.tres|on_finds": "res://config/world.tres|finds_density"}
 
 static func search(w: Control, what: String) -> Array:
