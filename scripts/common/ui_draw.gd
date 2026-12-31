@@ -3,6 +3,7 @@
 
 static func txt(ci: CanvasItem, p: Vector2, s: String, sz: int = 18, col: Color = Color.WHITE, w: float = -1.0, al: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var f := ThemeDB.fallback_font
+	s = TranslationServer.translate(s)
 	ci.draw_multiline_string(f, p + Vector2(1.5, float(sz) + 1.5), s, al, w, sz, -1, Color(0, 0, 0, 0.85))
 	ci.draw_multiline_string(f, p + Vector2(0, float(sz)), s, al, w, sz, -1, col)
 

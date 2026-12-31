@@ -1,5 +1,5 @@
 extends Control
-## Окно «Кредитс» (scenes/ui/credits_panel.tscn). Тексты — config/credits.tres, вид — в сцене.
+## Окно «Создатели» (scenes/ui/credits_panel.tscn). Тексты — config/credits.tres, вид — в сцене.
 ## Полные лицензии открываются второй кнопкой: они длинные и собираются только по нажатию.
 
 signal closed
@@ -30,7 +30,7 @@ func back() -> void:
 	closed.emit()
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if visible and _full and ev.is_action_pressed("ui_cancel"):
+	if is_visible_in_tree() and ev.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		back()
 

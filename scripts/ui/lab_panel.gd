@@ -64,6 +64,7 @@ var _bottom: HBoxContainer
 var world: VBoxContainer   # вкладка «Мир» (lab_world.gd)
 
 func _ready() -> void:
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # окно автора: всегда по-русски
 	set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	offset_left = -600
 	offset_right = -12

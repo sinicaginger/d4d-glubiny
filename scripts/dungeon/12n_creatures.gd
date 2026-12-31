@@ -922,7 +922,7 @@ func _cr_ring_draw() -> void:
 		_cr_ring.draw_circle(q, 5.0 * u, gold if i < int(cr_meet["got"]) else Color(1, 1, 1, 0.3))
 	var font := _cr_ring.get_theme_default_font()
 	var px := Game.ui_px(18)
-	var tx := "[E] когда кольцо ляжет на золотое"
+	var tx := tr("[E] когда кольцо ляжет на золотое")
 	var at2 := p + Vector2(-font.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x * 0.5, 150.0 * u)
 	_cr_ring.draw_string_outline(font, at2, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 6, Color(0, 0, 0, 0.6))
 	_cr_ring.draw_string(font, at2, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color.WHITE)

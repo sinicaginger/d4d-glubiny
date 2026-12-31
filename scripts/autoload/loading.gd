@@ -264,8 +264,9 @@ func _paint() -> void:
 		right -= 14.0
 	if cfg.load_status and _text != "":
 		# подпись — от левого края полоски; длинная не налезает на проценты, а выступает влево
-		var long := _font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfg.load_status_size).x
-		_write(_text, minf(p.x, right - long), cfg.load_status_size, Color(c, c.a * 0.7))
+		var word := tr(_text)
+		var long := _font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, cfg.load_status_size).x
+		_write(word, minf(p.x, right - long), cfg.load_status_size, Color(c, c.a * 0.7))
 
 # строка над полоской, x — левый край
 func _write(text: String, x: float, px: int, c: Color) -> void:

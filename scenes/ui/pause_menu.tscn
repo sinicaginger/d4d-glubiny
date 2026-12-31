@@ -3,7 +3,6 @@
 [ext_resource type="Theme" uid="uid://07tby1q6eh3" path="res://scenes/ui/game_theme.tres" id="1_4inpj"]
 [ext_resource type="Script" uid="uid://cboe2u0eqktip" path="res://scripts/ui/pause_menu.gd" id="2_8fwbo"]
 [ext_resource type="PackedScene" path="res://scenes/ui/settings_panel.tscn" id="3_2rlsb"]
-[ext_resource type="PackedScene" path="res://scenes/ui/help_panel.tscn" id="5_2jkta"]
 
 [node name="PauseMenu" type="Control" unique_id=1144759417]
 process_mode = 3
@@ -73,12 +72,6 @@ custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 text = "Инвентарь"
 
-[node name="Help" type="Button" parent="Center/Box/VBox" unique_id=588436023]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
-layout_mode = 2
-text = "Как играть"
-
 [node name="Settings" type="Button" parent="Center/Box/VBox" unique_id=1580053033]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
@@ -105,14 +98,6 @@ anchors_preset = 15
 grow_horizontal = 2
 grow_vertical = 2
 allow_reset = false
-
-[node name="HelpPanel" parent="." unique_id=1877896373 instance=ExtResource("5_2jkta")]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-anchors_preset = 15
-grow_horizontal = 2
-grow_vertical = 2
 
 [node name="Title" type="Label" parent="." unique_id=1585671083]
 unique_name_in_owner = true
