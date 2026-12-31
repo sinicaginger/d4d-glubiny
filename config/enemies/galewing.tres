@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nature = 4
+id = "galewing"
+title = "Ветрокрыл"
+ai = "swarm"
+hp = 9.0
+damage = 4.0
+xp = 6
+gold = 0
+reach = 1.2
+windup = 0.6
+speed = 5.0
+flying = true
+opens_doors = false
+sight = 24.0
+dodge = 0.0
+threat = 2
+model_body = Color(0.957, 0.902, 0.8, 1)
+model_belly = Color(1, 0.98, 0.94, 1)
+model_accent = Color(0.12, 0.33, 0.39, 1)
+model_height = 1.15
+hover_m = 1.1
+tame_help = 3
+tame_power = 0.3
+tame_fight = 0.35

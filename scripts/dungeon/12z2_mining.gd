@@ -207,11 +207,18 @@ func _mng_find(d: MiningDef) -> Dictionary:
 	for v: VeinDef in _mng_kinds():
 		var own: Array[Vector2i] = []
 		var id := v.resource_path.get_file().get_basename()
-		if v.where == 0:
-			var want := maxi(v.least, roundi(v.per_km * float(MAP_W * MAP_H) * CELL * CELL * 1e-6))
+		var there: Array[Vector2i] = []   # своя земля
+		if v.land != "":
+			there.assign(spots.filter(func(c: Vector2i) -> bool: return _surf_biome_at(c).id == v.land))
+		var in_land := there.size() >= 12
+		if v.where == 0 or in_land:
+			var km := float(MAP_W * MAP_H) * CELL * CELL * 1e-6
+			var want := maxi(v.least, roundi(v.per_km * km * (minf(1.0, 2.5 * float(there.size()) / float(spots.size())) if in_land else 1.0)))
 			var pool := spots.filter(func(c: Vector2i) -> bool: return far.call(c, v.from_home))
 			var fit := pool.filter(func(c: Vector2i) -> bool: return _mng_fits(v, c))
-			if fit.size() < want * 4:   # маленький мир: крепкая руда — там, где всего опаснее
+			if in_land:
+				fit = there
+			elif fit.size() < want * 4:   # маленький мир: крепкая руда — там, где всего опаснее
 				pool.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _land_level(a) > _land_level(b))
 				fit = pool.slice(0, maxi(want * 4, pool.size() / 5))
 			if v.need == 1 and not fit.is_empty():   # первая — ближе всех к старту: с неё всё начинается
@@ -288,7 +295,7 @@ func _mng_build() -> void:
 		_lit_grass()
 		return
 	var key := str([MAP_W, d.grot_count, d.grot_gap, d.grot_from_home, realms.size(), coal_mines.map(func(m: Dictionary) -> Vector2i: return m["cell"])] + _mng_kinds().map(func(v: VeinDef) -> Array:
-		return [v.resource_path.get_file(), v.where, v.least, v.per_km, v.gap, v.from_home, v.from_level, v.to_level]))
+		return [v.resource_path.get_file(), v.where, v.least, v.per_km, v.gap, v.from_home, v.from_level, v.to_level, v.land]))
 	var s := _mng_sv()
 	if String(s.get("key", "")) != key:
 		s.merge(_mng_find(d), true)

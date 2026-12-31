@@ -11,5 +11,5 @@ description = "Тёплая и пахнет зверем."
 icon = ExtResource("p")
 value = 5
 quests = false
-drop_from = Array[String](["hound", "rat", "ogre"])
+drop_from = Array[String](["hound", "rat", "ogre", "sandray"])
 drop_chance = 0.4

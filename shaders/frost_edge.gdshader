@@ -1,7 +1,6 @@
 shader_type canvas_item;
-// Иней по краям экрана и слипающиеся глаза. Включает 12z9h_needs_feel.gd
+// Иней по краям экрана. Включает 12z9h_needs_feel.gd
 uniform float frost = 0.0;    // 0 — нет, 1 — совсем замёрз
-uniform float lids = 0.0;     // 0 — глаза открыты, 1 — почти закрыты
 uniform float aspect = 1.78;
 
 vec2 h2(vec2 p) {
@@ -37,7 +36,5 @@ void fragment() {
 		float a = grow * (0.2 + 0.5 * clamp(veins, 0.0, 1.0)) + m * 0.28;
 		c = vec4(mix(vec3(0.62, 0.8, 1.0), vec3(0.95, 0.98, 1.0), clamp(veins * grow, 0.0, 1.0)), clamp(a, 0.0, 0.72) * smoothstep(0.0, 0.25, frost));
 	}
-	float y = abs(UV.y * 2.0 - 1.0) + 0.16 * (UV.x * 2.0 - 1.0) * (UV.x * 2.0 - 1.0);
-	float l = smoothstep(1.25 - lids * 1.0, 1.75 - lids * 1.15, y) * step(0.001, lids);
-	COLOR = vec4(mix(c.rgb, vec3(0.01, 0.01, 0.02), l), max(c.a, l * 0.92));
+	COLOR = c;
 }

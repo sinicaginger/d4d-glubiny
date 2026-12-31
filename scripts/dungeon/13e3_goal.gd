@@ -146,6 +146,9 @@ func _bgl_look() -> Dictionary:
 		3:
 			g["title"] = String(_gd_lair().get("name", ""))
 			g["pic"] = _wheel_icon("heart" if _hrt_on() and _hrt().on_goal else _gd_goal.icon)
+		5:
+			g["title"] = _surf_biome_at(_gd_land(_gd_goal.land)).title
+			g["pic"] = _wheel_icon(_gd_goal.icon)
 		4:
 			g["title"] = _hrt().goal_title
 			g["pic"] = _wheel_icon(_gd_goal.icon)
@@ -191,6 +194,11 @@ func _bgl_do() -> void:
 				if not inv[i].is_empty() and not is_same(inv[i], was[i]) and String(inv[i].get("slot", "")) == ("weapon" if r.gives == 7 else String(inv[i].get("slot", ""))):
 					if r.gives == 7 and i < HOTBAR:   # новое оружие и топор — сразу в руку
 						hot_sel = i
+						_recalc()
+					var sl := String(inv[i].get("slot", ""))
+					if r.gives in [6, 13] and (equip.get(sl, {}) as Dictionary).is_empty():   # одежда и очки — сразу на себя, если место свободно
+						equip[sl] = inv[i]
+						inv[i] = {}
 						_recalc()
 					_bgl_ui.fly_out((hot_slots[i]["p"] as Control).get_global_rect().get_center() if i < hot_slots.size() else _bgl_ui.size * 0.5, pic)
 					break
