@@ -14,6 +14,16 @@ uniform float lift = 0.06;
 uniform float skin = 0.0;           // кожа: граница тени тёплая
 uniform float is_face = 0.0;        // лицо: свет ровный, без пятен от носа
 uniform float is_hair = 0.0;        // волосы: блестящее кольцо
+// герой из частей (HeroMaker): картинка хранит не цвет, а доли. 1 — волосы и радужка: R тень, G светлое, B блик; 2 — ткань: к картинке прибавляются места dye_a, dye_b, dye_c (R, G, B); 3 — кожа тела (dye_d) с чулками dye_a и гольфами dye_b (a — надеты)
+uniform int dye = 0;
+uniform sampler2D zones : filter_linear_mipmap_anisotropic, hint_default_black;
+uniform vec4 dye_a : source_color = vec4(1.0);      // основной цвет
+uniform vec4 dye_b : source_color = vec4(0.5, 0.5, 0.5, 1.0);      // тень / второй цвет
+uniform vec4 dye_c : source_color = vec4(1.0);      // светлое / третий цвет
+uniform vec4 dye_d : source_color = vec4(1.0);      // блик
+uniform vec4 tip : source_color = vec4(1.0, 1.0, 1.0, 0.0);        // кончики волос (a — сколько) или второй глаз (a = 1)
+uniform vec4 tip_b : source_color = vec4(0.5, 0.5, 0.5, 1.0);
+uniform vec4 tip_c : source_color = vec4(1.0);
 uniform int look = 0;               // шейдер персонажей: 0 как было, 1 аниме, 2 рисованный свет, 3 студийный глянец
 instance uniform vec4 mod = vec4(1.0);
 instance uniform float glow = 0.0;
@@ -25,25 +35,47 @@ varying vec3 obj;
 varying float ring;                 // кольцо на волосах
 varying float up;
 
+vec4 paint(vec2 uv, float lod) {
+	if (dye == 1) {
+		vec4 z = lod < 0.0 ? texture(zones, uv) : textureLod(zones, uv, lod);
+		float w = max(1.0 - z.r - z.g - z.b, 0.0);
+		vec3 a = dye_a.rgb * w + dye_b.rgb * z.r + dye_c.rgb * z.g;
+		vec3 b = tip.rgb * w + tip_b.rgb * z.r + tip_c.rgb * z.g;
+		float k = is_hair > 0.5 ? smoothstep(0.42, 0.95, uv.y) * tip.a : step(0.5, uv.x) * tip.a;
+		return vec4(mix(a, b, k) + dye_d.rgb * z.b, z.a);
+	}
+	vec4 t = lod < 0.0 ? texture(tex, uv) : textureLod(tex, uv, lod);
+	if (dye == 2) {
+		vec3 z = pow((lod < 0.0 ? texture(zones, uv) : textureLod(zones, uv, lod)).rgb, vec3(2.2)) * 3.1;      // запас яркости: tools/vroid/maker/dye.py (GAIN)
+		t.rgb += dye_a.rgb * z.r + dye_b.rgb * z.g + dye_c.rgb * z.b;
+	} else if (dye == 3) {
+		vec3 z = (lod < 0.0 ? texture(zones, uv) : textureLod(zones, uv, lod)).rgb;
+		t.rgb *= dye_d.rgb;
+		t.rgb = mix(t.rgb, dye_a.rgb * z.r * 1.25, smoothstep(0.2, 0.3, z.r) * dye_a.a);
+		t.rgb = mix(t.rgb, dye_b.rgb * z.g * 1.25, smoothstep(0.2, 0.3, z.g) * dye_b.a);
+	}
+	return t;
+}
+
 void vertex() {
 	obj = VERTEX;
 }
 
 void fragment() {
-	vec4 t = texture(tex, UV) * color;
+	vec4 t = paint(UV, -1.0) * color;
 #ifdef BLEND
 	if (t.a < 0.01) discard;
 #else
 	if (t.a < cut) discard;
 #endif
-	dark = texture(shade_tex, UV).rgb * color.rgb * shade.rgb;
+	dark = (dye > 0 ? t.rgb : texture(shade_tex, UV).rgb * color.rgb) * shade.rgb;
 	gloss = texture(mask, UV).gb;
 	NORMAL_MAP = texture(bump, UV).xyz;
 	NORMAL_MAP_DEPTH = bump_k;
 	ring = 0.0;
 	up = (INV_VIEW_MATRIX * vec4(normalize(NORMAL), 0.0)).y;
 	if (look > 0) {
-		vec3 blur = textureLod(tex, UV, 4.5).rgb * color.rgb;
+		vec3 blur = paint(UV, 4.5).rgb * color.rgb;
 		if (look == 2) {
 			t.rgb = clamp(t.rgb + (t.rgb - blur) * 0.55 * (1.0 - is_face) * (1.0 - skin * 0.6), 0.0, 1.0);        // роспись виднее: складки, швы, пряди
 			t.rgb *= mix(vec3(0.80, 0.74, 0.92), vec3(1.04, 1.02, 0.97), smoothstep(-0.2, 0.9, up * 0.35 + obj.y * 0.55));   // низ прохладнее, верх теплее

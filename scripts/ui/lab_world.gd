@@ -1129,6 +1129,11 @@ func _fill_file(path: String, group: String) -> void:
 		_rows.add_child(ui._button("Повернуться к радуге", func() -> void:
 			var no: String = g._lab_to_rainbow()
 			_msg.text = no if no != "" else "Радуга перед тобой. Крути: видно сразу."))
+	if path == ANIME:
+		_rows.add_child(ui._button("Изменить внешность героя", func() -> void:
+			var no: String = g._lab_to_create()
+			if no != "":
+				_msg.text = no))
 	if path == SMOG:
 		_rows.add_child(ui._button("Повернуться к серому небу", func() -> void:
 			var no: String = g._lab_to_smog()
