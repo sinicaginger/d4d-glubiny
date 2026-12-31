@@ -109,7 +109,7 @@ func _card(d: CreatureDef) -> Control:
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(nm)
 	var where: String = ", ".join(d.biomes.map(func(x: SurfaceBiomeDef) -> String: return "«%s»" % x.title)) + ": " if not d.biomes.is_empty() else ""
-	var when: String = TIMES[d.time]
+	var when: String = TIMES[g._cr_time_of(d)]
 	if d.time == 4 and not g._wdef().weather_on:
 		when = TIMES[3]
 	var info := "Искать: %s%s, %s" % [where, PLACES[d.place], when]

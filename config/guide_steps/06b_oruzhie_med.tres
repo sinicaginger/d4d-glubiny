@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GuideStepDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_step_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+recipe = "55a_oruzhie_med"
+also = Array[String](["55b_oruzhie_zhelezo", "55c_oruzhie_zvezda"])
+text = "Рыжая жила блестит"
+icon = "copper"

@@ -867,7 +867,7 @@ func _mat_eats(_it: Dictionary) -> bool:
 func _gar_wild_ids() -> Array:
 	return []
 
-# свой двор (12z9d_yard.gd)
+# свой двор (12z9e_yard.gd)
 func _yd_where(_p: HomePartDef) -> String:
 	return ""
 

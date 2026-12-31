@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9c_dropped.gd"
+extends "res://scripts/dungeon/12z9d_calm_night.gd"
 # СВОЙ ДВОР: забор, калитка, дорожка, фонарик, скамейка, пугало и грядки. Их ставят по одной штуке, как стены дома, на вкладке «Дом» (12x_home.gd):
 # это те же HomePartDef (config/home_parts), только с видом больше 10. Общие настройки — config/garden.tres → «Полив», «Свой двор».
 # Мир помнит: sv["yard"] = [{k — вид, x, z — середина, q — поворот по 90°}]. Грядки — в sv["garden"] (12z9_garden.gd).

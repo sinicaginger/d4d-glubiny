@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tower_part"
+title = "Деталь"
+description = "Шестерня и моток медной проволоки. Подойдёт к старой вышке."
+icon_name = "gem"
+tint = Color(0.62, 0.55, 0.5, 1)
+value = 4
+quests = false
+where_text = "в старом хламе, днём"

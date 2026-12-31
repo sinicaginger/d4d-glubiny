@@ -56,7 +56,7 @@ func _dom_parts() -> Array:
 func _dom_on() -> bool:
 	return world_on and _domd().enabled and try_biome == null and not Game.nature_only()
 
-# есть ли что строить: дом или хотя бы двор (12z9d_yard.gd)
+# есть ли что строить: дом или хотя бы двор (12z9e_yard.gd)
 func _dom_tab_on() -> bool:
 	return _dom_on()
 

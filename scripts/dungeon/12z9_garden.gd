@@ -522,7 +522,7 @@ func _cr_food(k: CreatureDef) -> String:
 func _cr_k(id: String) -> float:
 	return super(id) * (1.0 + (_gar().feed_power if _gar_fed(id) else 0.0))
 
-# кого можно угостить: кто идёт рядом (и кто живёт во дворе, 12z9d_yard.gd)
+# кого можно угостить: кто идёт рядом (и кто живёт во дворе, 12z9e_yard.gd)
 func _gar_eaters() -> Array:
 	return _fr
 

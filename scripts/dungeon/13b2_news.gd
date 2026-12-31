@@ -65,6 +65,36 @@ func _news(kind: String, tab: String, name_ := "", key := "", sub := -1, text :=
 	_news_list.append({"kind": kind, "tab": tab, "text": text, "names": [name_] if name_ != "" else [], "t": 0.0, "node": null})
 	return true
 
+# плашка картинками: первая → остальные; одна картинка — просто перед словом
+func _news_pics(tab: String, pics: Array, text := "", key := "", sub := -1) -> void:
+	if not _newsd().enabled:
+		return
+	_news_mark(tab, key, sub)
+	_news_list.append({"kind": "pics", "tab": tab, "text": text, "names": [], "pics": pics, "t": 0.0, "node": null})
+
+func _news_row(n: Dictionary) -> void:
+	var row := (n["node"] as Node).get_node("Row")
+	var all: Array = n["pics"]
+	for i in all.size():
+		var t := TextureRect.new()
+		IconVox.put(t, all[i])
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = Vector2(40, 40)
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(t)
+		row.move_child(t, i if i == 0 else i + 1)
+		if i == 0 and all.size() > 1:
+			var a := Label.new()
+			a.text = "→"
+			a.add_theme_font_size_override("font_size", 28)
+			row.add_child(a)
+			row.move_child(a, 1)
+	var l := row.get_node("%Text") as Label
+	l.visible = String(n["text"]) != ""
+	l.custom_minimum_size.x = 0.0
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+
 func _news_text(n: Dictionary) -> void:
 	if n["node"] == null:
 		return
@@ -101,6 +131,8 @@ func _news_tick(delta: float) -> void:
 			n["node"] = (load(NEWS_CARD) as PackedScene).instantiate()
 			_news_box.add_child(n["node"])
 			_news_text(n)
+			if n.has("pics"):
+				_news_row(n)
 			if d.sound != "" and NEWS_QUIET.has(n["kind"]):
 				Audio.play(d.sound, null, d.sound_volume)
 		n["t"] = float(n["t"]) + delta
