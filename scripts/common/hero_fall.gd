@@ -1,41 +1,95 @@
 class_name HeroFall
 extends RefCounted
-## ГИБЕЛЬ ГЕРОЯ: вздрогнул от удара, подогнулись колени, осел на пятки, завалился на бок и затих.
-## Позу ставит ProcRig вместо походки, пока fallen >= 0. Длительность — game_config «Смерть», death_fall_time.
-## Землю под телом, стены и склоны учитывает игра: scripts/dungeon/12z3_death.gd (_death_fall).
+## ГИБЕЛЬ ГЕРОЯ: вздрогнул от удара, подломились колени — и дальше тело падает само, по физике.
+## Начало (до BUCKLE с) ставит поза, потом тело — одиннадцать твёрдых частей на суставах (движок физики игры): вес, инерция, земля, камни, склон.
+## Позу берёт ProcRig вместо походки, пока fallen >= 0. Зовёт игра: scripts/dungeon/12z3_death.gd (_death_fall).
 
-# доли всего падения
-const HIT := 0.13        # откинулся от удара
-const KNEEL := 0.36      # колени на земле
-const SAG := 0.58        # осел на пятки, упёрся рукой
-const LAND := 0.86       # плечо на земле
-const SIDE := 0.92       # куда ложится головой: на сколько вправо от «вперёд», рад
-const LONG := 0.95       # сколько места в ту сторону занимает лежащий, м в росте модели
+const HIT := 0.13        # доля позы: откинулся от удара
+const KNEEL := 0.36      # доля позы: колени были бы на земле
+const DROP := 0.27       # на этой доле тело отпускают: ещё летит вниз
+
+# части тела: кость, следующий сустав (докуда тянется), толщина, вес в кг
+const PARTS := [
+	["hips", "", 0.10, 13.0], ["spine", "head", 0.105, 22.0], ["head", "", 0.10, 5.0],
+	["arm_l", "forearm_l", 0.042, 2.4], ["forearm_l", "", 0.038, 1.8], ["arm_r", "forearm_r", 0.042, 2.4], ["forearm_r", "", 0.038, 1.8],
+	["thigh_l", "shin_l", 0.062, 8.0], ["shin_l", "foot_l", 0.05, 4.5], ["thigh_r", "shin_r", 0.062, 8.0], ["shin_r", "foot_r", 0.05, 4.5]]
+# суставы: часть, к чему крепится, вид, середина сгиба вперёд, на сколько вокруг неё, скручивание, градусы
+const JOINTS := [
+	["spine", "hips", "cone", 14.0, 26.0, 18.0], ["head", "spine", "cone", 6.0, 38.0, 45.0],
+	["arm_l", "spine", "cone", 40.0, 80.0, 40.0], ["arm_r", "spine", "cone", 40.0, 80.0, 40.0],
+	["forearm_l", "arm_l", "hinge", 68.0, 66.0, 0.0], ["forearm_r", "arm_r", "hinge", 68.0, 66.0, 0.0],
+	["thigh_l", "hips", "cone", 20.0, 36.0, 16.0], ["thigh_r", "hips", "cone", 20.0, 36.0, 16.0],
+	["shin_l", "thigh_l", "hinge", -66.0, 64.0, 0.0], ["shin_r", "thigh_r", "hinge", -66.0, 64.0, 0.0]]
 
 var rig: ProcRig
 var limp := false        # за рулём или верхом: ноги на месте, тело валится на руль
+var side := 1.0          # куда валится: 1 — на правый бок, −1 — на левый, 0 — на живот
+var push := 1.0          # сила толчка
+var carry := Vector3.ZERO   # с какой скоростью герой двигался, м/с
+var wet := false         # в воде: тело медленно тонет
+var skip: Array[RID] = []   # обо что тело не бьётся (капсула героя)
+var body := {}           # роль → RigidBody3D, когда тело уже отпущено
+var _joints: Array[RID] = []
+var _box: Node3D
 var _snap: Array[Transform3D] = []   # поза, в которой застала гибель
+var _was := {}           # где были кости кадр назад: из этого скорость при передаче физике
+var _was_t := 0.0
 
 func _init(r: ProcRig) -> void:
 	rig = r
 
 func begin() -> void:
+	_free()
+	_was.clear()
+	_was_t = 0.0
 	_snap.clear()
 	for i in rig.skel.get_bone_count():
 		_snap.append(rig.skel.get_bone_pose(i))
 
 func end() -> void:
+	_free()
 	_snap.clear()
 
-## u — доля падения, 0…1
-func apply(u: float) -> void:
+func _free() -> void:
+	for j in _joints:
+		PhysicsServer3D.free_rid(j)
+	_joints.clear()
+	body.clear()
+	if is_instance_valid(_box):
+		_box.queue_free()
+	_box = null
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for j in _joints:
+			PhysicsServer3D.free_rid(j)
+
+## t — секунд с гибели, buckle — за сколько подламываются колени
+func apply(t: float, buckle: float) -> void:
 	if _snap.is_empty():
 		begin()
 	if limp:
-		_slump(u)
-	else:
-		_pose(u)
-		_from_snap(smoothstep(0.0, HIT * 1.2, u))
+		_slump(clampf(t / 1.3, 0.0, 1.0))
+		return
+	if not body.is_empty():
+		_follow()
+		return
+	var u := clampf(t / maxf(0.05, buckle), 0.0, 1.0) * DROP
+	_pose(u)
+	_from_snap(smoothstep(0.0, HIT * 1.2, u))
+	if t >= buckle:
+		_release(t - _was_t)
+		return
+	_was_t = t
+	for r: Array in PARTS:
+		_was[r[0]] = _world(int(rig._b[r[0]]))
+
+## где сейчас грудь (в мире) — туда смотрит камера
+func chest() -> Vector3:
+	return (body["spine"] as Node3D).global_position if body.has("spine") else _world(int(rig._b["spine"])).origin
+
+func _world(i: int) -> Transform3D:
+	return (rig.skel.global_transform * rig.skel.get_bone_global_pose(i)).orthonormalized() if i >= 0 else Transform3D()
 
 func _from_snap(k: float) -> void:
 	if k >= 1.0:
@@ -44,15 +98,6 @@ func _from_snap(k: float) -> void:
 	for i in mini(_snap.size(), sk.get_bone_count()):
 		sk.set_bone_pose_rotation(i, _snap[i].basis.orthonormalized().get_rotation_quaternion().slerp(sk.get_bone_pose_rotation(i), k))
 		sk.set_bone_pose_position(i, _snap[i].origin.lerp(sk.get_bone_pose_position(i), k))
-
-# значение по ключам [[доля, значение], …], между ними — плавно
-func _key(keys: Array, u: float) -> Variant:
-	if u <= float(keys[0][0]):
-		return keys[0][1]
-	for i in range(1, keys.size()):
-		if u <= float(keys[i][0]):
-			return lerp(keys[i - 1][1], keys[i][1], smoothstep(float(keys[i - 1][0]), float(keys[i][0]), u))
-	return keys[-1][1]
 
 func _pose(u: float) -> void:
 	var sk := rig.skel
@@ -69,94 +114,166 @@ func _pose(u: float) -> void:
 	var l2 := sk.get_bone_rest(int(leg0["foot"])).origin.length()
 	var hip0 := sk.get_bone_global_rest(hips).origin
 	var ank := sk.get_bone_global_rest(int(leg0["foot"])).origin.y
-
-	# колени подогнулись — сел на пятки — завалился на правый бок — затих
 	var kneel := clampf(inverse_lerp(HIT * 0.7, KNEEL, u), 0.0, 1.0)
 	kneel = kneel * kneel * (1.6 - 0.6 * kneel)                        # падает с разгоном
-	var sag := smoothstep(KNEEL - 0.04, SAG, u)
-	var tip := clampf(inverse_lerp(SAG - 0.06, LAND, u), 0.0, 1.0)
-	tip = lerpf(tip * tip, smoothstep(0.0, 1.0, tip), 0.55)
-	var late := smoothstep(SAG + 0.02, LAND + 0.07, u)                 # голова и руки доходят позже тела
-	var thud := sin(clampf(inverse_lerp(KNEEL, KNEEL + 0.12, u), 0.0, 1.0) * PI)
 	var hit := sin(clampf(u / (HIT * 2.0), 0.0, 1.0) * PI)
-
-	# куда лёг: AXIS — от таза к голове, front — куда смотрит грудь (вбок и чуть в землю)
-	var sd := Vector3(signf(sk.get_bone_global_rest(int(b["arm_r"])).origin.x) if int(b["arm_r"]) >= 0 else -1.0, 0, 0)
-	var axis := (sd * sin(SIDE) + fwd * cos(SIDE)).normalized()
-	var front := (fwd * sin(SIDE) - sd * cos(SIDE)).normalized()
-
 	var knee := fwd * l2 * 0.93 + Vector3.UP * 0.075
 	var at := knee + (-fwd * sin(0.42) + Vector3.UP * cos(0.42)) * l1
-	var low := fwd * l2 * 0.14 + sd * 0.05 + Vector3.UP * (0.17 + l1 * 0.36)     # сидит на пятках
-	var lie := fwd * l2 * 0.45 + sd * 0.24 + Vector3.UP * 0.135
-	var hp := (hip0 - fwd * 0.05 * hit).lerp(at, kneel).lerp(low, sag).lerp(lie, tip)
-	hp.y -= 0.02 * thud
-	var q_hip := _q(Basis(right, -0.10 * hit + 0.12 * kneel)).slerp(_q(Basis(right, 0.22) * Basis(fwd, _lean(sd, fwd, 0.16))), sag).slerp(_q(_axes(axis + Vector3.UP * 0.05, front - Vector3.UP * 0.10)), tip)
-	var q_ch := _q(Basis(right, -0.24 * hit + 0.42 * kneel + 0.08 * thud)).slerp(_q(Basis(right, 0.72) * Basis(fwd, _lean(sd, fwd, 0.30))), sag).slerp(_q(_axes(axis * 0.92 + front * 0.30 + Vector3.UP * 0.12, front - axis * 0.25 - Vector3.UP * 0.32)), tip)
-	_put(hips, Basis(q_hip), hp)
-	_put(b["spine"], Basis(q_ch))
-	# голова: мотнулась назад, упала на грудь, легла виском на землю
-	var hd: int = b["head"]
-	if hd >= 0:
-		var q_hd := _q(Basis(right, -0.42 * hit + 0.85 * kneel)).slerp(_q(Basis(right, 1.15) * Basis(fwd, _lean(sd, fwd, 0.25))), sag).slerp(_q(_axes(axis * 0.80 + front * 0.52 - Vector3.UP * 0.16, front - axis * 0.45 - Vector3.UP * 0.26)), late)
-		_put(hd, Basis(q_hd))
-
-	# руки обвисают; правая упирается в землю и подламывается, левая сползает вперёд
-	for k: String in ["l", "r"]:
+	var sd := Vector3(-fwd.z * side, 0, 0)     # правая сторона героя
+	var tilt := Basis()
+	if side != 0.0:   # одна нога подломилась раньше: таз и плечи пошли вбок
+		tilt = Basis(Vector3.UP.cross(sd).normalized(), 0.20 * kneel)
+	_put(hips, tilt * Basis(right, -0.10 * hit + 0.12 * kneel), (hip0 - fwd * 0.05 * hit).lerp(at, kneel) + sd * 0.07 * kneel)
+	_put(b["spine"], tilt * tilt * Basis(right, -0.24 * hit + (0.42 if side != 0.0 else 0.55) * kneel))
+	if int(b["head"]) >= 0:
+		_put(b["head"], tilt * tilt * Basis(right, -0.42 * hit + 0.85 * kneel))
+	for k: String in ["l", "r"]:   # руки обвисают
 		var arm: int = b["arm_" + k]
 		if arm < 0:
 			continue
 		var out := Vector3(signf(sk.get_bone_global_rest(arm).origin.x), 0, 0)
 		var dn := -Vector3.UP
-		var up: Vector3
-		var fo: Vector3
-		if k == "r":
-			up = _key([[0.0, out * 0.15 + dn], [HIT, out * 0.6 + dn * 0.8 + fwd * 0.1], [KNEEL, out * 0.20 + dn + fwd * 0.05],
-				[SAG - 0.03, out * 0.50 + dn + fwd * 0.12], [LAND, (axis * 0.55 + front * 0.8 + dn * 0.06)], [1.0, axis * 0.55 + front * 0.8 + dn * 0.05]], u)
-			fo = _key([[0.0, dn + fwd * 0.2], [HIT, out * 0.4 + dn * 0.6 + fwd * 0.5], [KNEEL, dn + fwd * 0.18],
-				[SAG - 0.03, out * 0.25 + dn + fwd * 0.15], [SAG + 0.12, out * 0.8 + dn * 0.35 + fwd * 0.6], [LAND, axis + front * 0.25 + dn * 0.03], [1.0, axis + front * 0.12 + dn * 0.03]], u)
-		else:
-			up = _key([[0.0, out * 0.15 + dn], [HIT, out * 0.55 + dn * 0.8 + fwd * 0.35], [KNEEL, out * 0.16 + dn + fwd * 0.10],
-				[SAG, out * 0.05 + dn + fwd * 0.10], [LAND, front * 0.7 + dn * 0.45 - axis * 0.25], [1.0, front * 0.75 + dn * 0.62 - axis * 0.12]], u)
-			fo = _key([[0.0, dn + fwd * 0.2], [HIT, out * 0.2 + dn * 0.5 + fwd * 0.8], [KNEEL, dn + fwd * 0.22],
-				[SAG, dn + fwd * 0.30 - out * 0.1], [LAND, front * 0.6 + dn * 0.55 + axis * 0.2], [1.0, front * 0.75 + dn * 0.33 + axis * 0.6]], u)
+		var l := k == "l"
 		var fa: int = b["forearm_" + k]
-		_point(arm, fa, up)
-		_point(fa, sk.find_bone((rig.bone_forearm_l if k == "l" else rig.bone_forearm_r).replace("forearm", "hand")), fo)
-
-	# ноги: ступни стоят, потом на носках; лежит с подогнутыми коленями, верхняя нога чуть впереди
+		_point(arm, fa, _key([[0.0, out * 0.15 + dn], [HIT, out * 0.57 + dn * 0.8 + fwd * (0.35 if l else 0.1)], [KNEEL, out * 0.18 + dn + fwd * 0.08]], u))
+		_point(fa, sk.find_bone((rig.bone_forearm_l if l else rig.bone_forearm_r).replace("forearm", "hand")),
+			_key([[0.0, dn + fwd * 0.2], [HIT, out * 0.3 + dn * 0.55 + fwd * (0.8 if l else 0.5)], [KNEEL, dn + fwd * 0.2]], u))
 	for leg: Dictionary in rig._legs:
 		var fr := sk.get_bone_global_rest(int(leg["foot"])).origin
 		var out := Vector3(signf(fr.x), 0, 0)
-		var over := out.x != sd.x
-		var to := Vector3(fr.x, lerpf(ank, 0.085, kneel), fr.z) + out * 0.03 * kneel
-		var hip_at := rig._gp(int(leg["thigh"])).origin
-		var bend := 0.95 if over else 0.60
-		var end := hip_at + (front * bend - axis * 0.70).normalized() * l1 + (-front * (0.75 if over else 0.45) - axis * 0.80).normalized() * l2
-		end.y = 0.10 if over else 0.06
-		to = to.lerp(end, tip)
-		var pole := (fwd + out * 0.18 * kneel).lerp(front - axis * 0.2 - Vector3.UP * (0.12 if over else 0.0), tip)
-		rig._two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), to, pole.normalized())
-		# ступня: на носке, лёжа — продолжает голень
-		var shin := rig._gp(int(leg["shin"])).origin
-		var foot := rig._gp(int(leg["foot"])).origin
-		var toe := (foot - shin).normalized()
-		var q_ft := _q(Basis(right, 1.15 * kneel + 0.35 * sag)).slerp(_q(_axes(-toe + front * 0.6, front + toe * 0.9)), tip)
-		rig._set_g(int(leg["foot"]), Transform3D(Basis(q_ft), foot))
+		rig._two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), Vector3(fr.x, lerpf(ank, 0.085, kneel), fr.z) + out * 0.03 * kneel, (fwd + out * 0.18 * kneel).normalized())
+		rig._set_g(int(leg["foot"]), Transform3D(Basis(right, 1.15 * kneel), rig._gp(int(leg["foot"])).origin))
 
-# наклон в сторону sd как поворот вокруг fwd
-func _lean(sd: Vector3, fwd: Vector3, a: float) -> float:
-	return a * signf(fwd.cross(Vector3.UP).dot(sd))
+# ───── ТЕЛО ПО ФИЗИКЕ ─────
 
-func _q(m: Basis) -> Quaternion:
-	return m.orthonormalized().get_rotation_quaternion()
+# отпустить: каждая часть получает свой вес и ту скорость, с какой двигалась
+func _release(dt: float) -> void:
+	var sk := rig.skel
+	var sc := maxf(sk.global_transform.basis.get_scale().y, 0.001)
+	var fz := 1.0 if rig.front_z else -1.0
+	var space := rig.global_transform.basis.orthonormalized()
+	var fwd := space * Vector3(0, 0, fz)
+	var to := (space * Vector3(-fz * side, 0, 0) * 1.0 + fwd * 0.35).normalized() if side != 0.0 else fwd
+	to = to.rotated(Vector3.UP, randf_range(-0.3, 0.3))   # каждый раз немного иначе
+	var twist := randf_range(0.8, 1.8) * (1.0 if randf() < 0.5 else -1.0)
+	_box = Node3D.new()
+	_box.name = "HeroBody"
+	_box.top_level = true
+	rig.get_parent().get_parent().add_child(_box)
+	_box.global_transform = Transform3D()
+	for r: Array in PARTS:
+		var i: int = rig._b[r[0]]
+		if i < 0:
+			continue
+		var rb := RigidBody3D.new()
+		rb.collision_layer = 0
+		rb.collision_mask = 1
+		rb.mass = float(r[3])
+		rb.continuous_cd = true
+		rb.linear_damp = 0.05 if not wet else 4.0
+		rb.angular_damp = 1.6 if not wet else 4.0
+		rb.gravity_scale = 1.15 if not wet else 0.12
+		var pm := PhysicsMaterial.new()
+		pm.friction = 0.9
+		pm.bounce = 0.04
+		rb.physics_material_override = pm
+		var c := CollisionShape3D.new()
+		var rad := float(r[2]) * sc
+		var g0 := sk.get_bone_global_rest(i).origin
+		if String(r[0]) == "hips":   # таз и грудь — лежачие капсулы: на боку не катаются
+			c.shape = _pill(rad, 0.30 * sc)
+			c.rotation.z = PI * 0.5
+		elif String(r[0]) == "spine":
+			var hh := sk.get_bone_global_rest(int(rig._b["head"])).origin.y - g0.y if int(rig._b["head"]) >= 0 else 0.44
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(0.30, hh * 0.86, 0.17) * sc
+			c.shape = bx
+			c.position.y = hh * 0.46 * sc
+		elif String(r[0]) == "head":
+			c.shape = SphereShape3D.new()
+			(c.shape as SphereShape3D).radius = rad * 1.05
+			c.position.y = 0.11 * sc
+		else:
+			var end := Vector3(0, -0.27, 0)
+			var nx: int = rig._b[r[1]] if r[1] != "" else -1
+			if nx >= 0:
+				end = sk.get_bone_global_rest(nx).origin - g0
+			c.shape = _pill(rad, end.length() * sc + rad)
+			c.position = end * 0.5 * sc
+		rb.add_child(c)
+		_box.add_child(rb)
+		var now := _world(i)
+		rb.global_transform = now
+		for x in skip:
+			PhysicsServer3D.body_add_collision_exception(rb.get_rid(), x)
+		var v := carry
+		if _was.has(r[0]) and dt > 0.001:
+			var old: Transform3D = _was[r[0]]
+			v += (now.origin - old.origin) / dt
+			var dq := (now.basis * old.basis.inverse()).get_rotation_quaternion()
+			rb.angular_velocity = dq.get_axis() * dq.get_angle() / dt if dq.get_angle() > 0.0001 else Vector3.ZERO
+		# толчок: верх тела идёт быстрее ног — валится, а не оседает
+		v += to * push * clampf((now.origin.y - rig.global_position.y) / (0.6 * sc), 0.0, 1.0)
+		rb.linear_velocity = v.limit_length(9.0)
+		if side == 0.0 and (r[0] == "spine" or r[0] == "hips"):   # на живот — вполоборота, а не доской
+			rb.angular_velocity += Vector3.UP * twist + fwd * twist * 0.8
+		body[r[0]] = rb
+	for r: Array in JOINTS:
+		if body.has(r[0]) and body.has(r[1]):
+			_join(r, sc, fz)
 
-# оси модели: up — к голове, front — куда смотрит
-func _axes(up: Vector3, front: Vector3) -> Basis:
-	var y := up.normalized()
-	var z := front * (1.0 if rig.front_z else -1.0)
-	z = (z - y * z.dot(y)).normalized()
-	return Basis(y.cross(z), y, z)
+func _pill(r: float, h: float) -> CapsuleShape3D:
+	var c := CapsuleShape3D.new()
+	c.radius = r
+	c.height = maxf(h, r * 2.05)
+	return c
+
+# сустав. Углы отсчитываются от прямой стойки, середина сгиба сдвинута: колено не гнётся вперёд, локоть — назад
+func _join(r: Array, sc: float, fz: float) -> void:
+	var sk := rig.skel
+	var a := body[r[1]] as RigidBody3D
+	var b := body[r[0]] as RigidBody3D
+	var at := (sk.get_bone_global_rest(int(rig._b[r[0]])).origin - sk.get_bone_global_rest(int(rig._b[r[1]])).origin) * sc
+	var up: bool = r[0] == "spine" or r[0] == "head"
+	var mid := Basis(Vector3.RIGHT, deg_to_rad(float(r[3])) * fz * (1.0 if up else -1.0))
+	var j := PhysicsServer3D.joint_create()
+	if r[2] == "hinge":   # ось шарнира — Z сустава: поперёк тела
+		var f := Basis(Vector3.UP, Vector3(0, 0, 1), Vector3.RIGHT)
+		PhysicsServer3D.joint_make_hinge(j, a.get_rid(), Transform3D(mid * f, at), b.get_rid(), Transform3D(f, Vector3.ZERO))
+		PhysicsServer3D.hinge_joint_set_flag(j, PhysicsServer3D.HINGE_JOINT_FLAG_USE_LIMIT, true)
+		PhysicsServer3D.hinge_joint_set_param(j, PhysicsServer3D.HINGE_JOINT_LIMIT_LOWER, -deg_to_rad(float(r[4])))
+		PhysicsServer3D.hinge_joint_set_param(j, PhysicsServer3D.HINGE_JOINT_LIMIT_UPPER, deg_to_rad(float(r[4])))
+	else:                 # ось скручивания — X сустава: вдоль кости
+		var x := Vector3.UP if up else Vector3.DOWN
+		var f := Basis(x, x.cross(Vector3.RIGHT) * -1.0, Vector3.RIGHT)
+		f.y = f.z.cross(f.x)
+		PhysicsServer3D.joint_make_cone_twist(j, a.get_rid(), Transform3D(mid * f, at), b.get_rid(), Transform3D(f, Vector3.ZERO))
+		PhysicsServer3D.cone_twist_joint_set_param(j, PhysicsServer3D.CONE_TWIST_JOINT_SWING_SPAN, deg_to_rad(float(r[4])))
+		PhysicsServer3D.cone_twist_joint_set_param(j, PhysicsServer3D.CONE_TWIST_JOINT_TWIST_SPAN, deg_to_rad(float(r[5])))
+	PhysicsServer3D.joint_disable_collisions_between_bodies(j, true)
+	_joints.append(j)
+
+# кости — по телам
+func _follow() -> void:
+	var sk := rig.skel
+	var inv := sk.global_transform.affine_inverse()
+	rig._g.clear()
+	for r: Array in PARTS:
+		if not body.has(r[0]):
+			continue
+		var i: int = rig._b[r[0]]
+		var xf := inv * (body[r[0]] as Node3D).global_transform
+		rig._set_g(i, Transform3D(xf.basis.orthonormalized(), xf.origin if r[0] == "hips" else rig._gp(i).origin))
+		_fresh(i)
+
+# значение по ключам [[доля, значение], …], между ними — плавно
+func _key(keys: Array, u: float) -> Variant:
+	if u <= float(keys[0][0]):
+		return keys[0][1]
+	for i in range(1, keys.size()):
+		if u <= float(keys[i][0]):
+			return lerp(keys[i - 1][1], keys[i][1], smoothstep(float(keys[i - 1][0]), float(keys[i][0]), u))
+	return keys[-1][1]
 
 # за рулём или верхом: обмяк и лёг вперёд, ноги где были
 func _slump(u: float) -> void:
