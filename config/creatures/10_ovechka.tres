@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 3
 id = "ovechka"
 title = "Овечка"
 about = "Живёт на лугу у мельницы. Мягкая, никуда не спешит. Угости её рожью, и она пойдёт с тобой."

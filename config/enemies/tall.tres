@@ -205,6 +205,7 @@ swing = 0.6
 
 [resource]
 script = ExtResource("1")
+nature = 3
 id = "tall"
 title = "Долговязый"
 hp = 26.0

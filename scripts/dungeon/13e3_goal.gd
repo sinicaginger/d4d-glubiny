@@ -168,9 +168,9 @@ func _find_interact() -> Dictionary:
 		return it
 	return {} if BGL_LATER.has(String(it.get("kind", ""))) and scr == "play" and not sitting and _bgl_seen() and _bgl_can() else it
 
-# у жителя или сундука E занята: тогда Tab, «Крафт» откроется сам, цель в нём первая
+# у жителя или сундука E занята: тогда Tab откроет сразу «Крафт», цель в нём первая. Только с галочкой tab_opens (config/news.tres)
 func _news_goto() -> String:
-	return "craft" if _bgl_seen() and _bgl_can() and String(_bgl["act"]) in ["make", "choose"] else super()
+	return "craft" if _newsd().tab_opens and _bgl_seen() and _bgl_can() and String(_bgl["act"]) in ["make", "choose"] else super()
 
 func _interact() -> void:
 	if _bgl_seen() and _bgl_free() and scr == "play" and not big_map and _bgl_can():
@@ -306,7 +306,7 @@ func _guide_tick(delta: float) -> void:
 		_bgl_t = 0.15
 		_bgl_build()
 		_bgl = _bgl_look()
-		_bgl["cap"] = "E" if _bgl_free() else "Tab" if String(_bgl.get("act", "")) in ["make", "choose"] else ""
+		_bgl["cap"] = "E" if _bgl_free() else "Tab" if _newsd().tab_opens and String(_bgl.get("act", "")) in ["make", "choose"] else ""
 	if _bgl.has("key"):
 		_bgl_count()
 	else:

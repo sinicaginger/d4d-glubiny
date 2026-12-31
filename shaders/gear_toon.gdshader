@@ -6,6 +6,7 @@ render_mode cull_disabled, specular_disabled;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform sampler2D mask : filter_linear_mipmap_anisotropic, hint_default_black;
 uniform vec4 steel : source_color = vec4(1.0);      // оттенок стали (редкость вещи)
+uniform vec4 dye : source_color = vec4(0.0);         // краска вещи (зелье, светящаяся палочка); прозрачность 0 — своя
 uniform float soft = 0.06;
 uniform float rim = 0.35;
 uniform float lift = 0.06;
@@ -22,6 +23,11 @@ void fragment() {
 	vec3 t = texture(tex, UV).rgb;
 	vec3 k = texture(mask, UV).rgb;
 	gloss = k.gb;
+	if (dye.a > 0.5 && k.r > 0.8) {      // светлота остаётся с картинки: блики белые, тени темнее краски
+		float br = max(t.r, max(t.g, t.b));
+		float lo = min(t.r, min(t.g, t.b));
+		t = mix(dye.rgb * clamp(br * 1.15, 0.0, 1.2), vec3(1.0), smoothstep(0.80, 0.97, lo) * 0.8);
+	}
 	float sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
 	float iron = k.b * (1.0 - smoothstep(0.16, 0.34, sat));
 	t *= mix(vec3(1.0), steel.rgb, iron);

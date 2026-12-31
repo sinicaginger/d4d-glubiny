@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+nature = 1
 id = "oilling"
 title = "Мазутник"
 hp = 26.0

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_4n6nx")
+nature = 4
 id = "wraith"
 title = "Призрачный жнец"
 hp = 18.0
@@ -21,4 +22,3 @@ ghostly = true
 tame_help = 6
 tame_power = 0.4
 tame_fight = 0.4
-tame_element = 2

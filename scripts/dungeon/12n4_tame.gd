@@ -38,7 +38,7 @@ func _cr_def(id: String) -> CreatureDef:
 	k.help_power = d.tame_power
 	k.fight = d.tame_fight
 	k.fight_every = 2.2
-	k.element = d.tame_element
+	k.element = d.nature
 	k.size = d.tame_size
 	k.accent = d.model_accent
 	k.coat = d.model_body

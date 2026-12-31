@@ -232,6 +232,7 @@ phase = 0.5
 
 [resource]
 script = ExtResource("1")
+nature = 3
 id = "listener"
 title = "Слухач"
 hp = 20.0

@@ -87,20 +87,7 @@ extends Resource
 @export var gifts := true                                   ## в бою каждый друг сам делает своё: мячик, пузырь, вихрь, сонное облако… (поле gift у вида)
 @export var storm_ball := true                              ## грозовой шар Молнёнка: бьёт током тех, кто подошёл вплотную, и притягивает вещи. Цепная молния остаётся и без него
 
-@export_group("Стихии")
-## Стихия друга — поле element у вида, стихия врага — поле nature в config/enemies
-@export var elements := true                                ## важно, кого взять с собой: огонь силён против льда, молния — против воды
-@export_range(1.0, 4.0, 0.05) var el_strong := 1.6          ## удар сильнее, если стихия подходит
-@export_range(0.1, 1.0, 0.05) var el_weak := 0.6            ## и слабее, если нет
-@export_range(1.0, 4.0, 0.05) var el_place := 1.35          ## своё место: огонь в мороз, лёд в жару, молния по тому, кто стоит в воде
-@export var fire_strong: Array[String] = ["лёд", "растение"]        ## огонь силён против
-@export var fire_weak: Array[String] = ["огонь", "вода", "камень"]  ## огонь слаб против
-@export var ice_strong: Array[String] = ["огонь", "вода"]
-@export var ice_weak: Array[String] = ["лёд", "железо"]
-@export var poison_strong: Array[String] = ["растение", "вода"]
-@export var poison_weak: Array[String] = ["камень", "железо"]
-@export var bolt_strong: Array[String] = ["вода", "железо"]
-@export var bolt_weak: Array[String] = ["камень", "растение"]
+@export_group("Молния поджигает")
 @export var spark_fire := true                              ## молния друга может поджечь деревянное: пенька и дерево рядом с ним. Дома и палатка не горят
 @export_range(0.0, 1.0, 0.05) var spark_chance := 0.35      ## с каким шансом загорается от одного удара
 @export_range(1.0, 30.0, 0.5) var spark_time := 5.0         ## сколько секунд горит враг. Горение отнимает здоровье

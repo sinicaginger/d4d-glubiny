@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 title = "Красные кеды"
 description = "В них хочется перепрыгнуть."
 icon = "lt_kedy"

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 1
 title = "Горячая кочерга"
 description = "Из какой печки, она не говорит. Не остывает."
 icon = "lt_kocherga"
@@ -12,4 +13,3 @@ rarity = 1
 places = Array[String](["forge", "trakt"])
 mobs = Array[String](["fire_el", "imp"])
 base = "truba"
-element = 1

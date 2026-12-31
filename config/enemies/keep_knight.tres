@@ -68,6 +68,7 @@ color = 1
 
 [resource]
 script = ExtResource("1")
+nature = 3
 id = "keep_knight"
 title = "Каменный Рыцарь"
 hp = 34.0
@@ -95,4 +96,3 @@ brain = SubResource("brain")
 model3d = 9
 model_auto_colors = false
 model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
-nature = 5

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_iro5k")
+nature = 3
 id = "golem"
 title = "Каменный голем"
 hp = 90.0
@@ -21,4 +22,3 @@ threat = 7
 tame_help = 4
 tame_power = 0.4
 tame_fight = 0.6
-nature = 5
