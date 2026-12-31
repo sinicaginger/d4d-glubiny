@@ -21,9 +21,9 @@ def tail(p): m = Mix(p); m.add("fur", ell(p, (0, 10.6, -12.4), (2.1, 2.0, 2.4)))
 PARTS = {"body": (body, (-9.8, 2.4, -12.4), (9.8, 22, 8.8), (0, 0, 0), .36), "head": (head, (-15.4, 7.4, .4), (15.4, 23.6, 16), (0, 11, 5), .44), "tail": (tail, (-2.4, 8.2, -15.2), (2.4, 13, -9.4), (0, 10, -11), .02)}
 legs(PARTS, 4.9, (3.6, -7.2), 7.0, 2.75, (5, 7, -3), .09, foot=1.15, h=1.9)
 def paint(nm, b):
-    x, y, z = b.p.T; coat(b, "b9aa96", "d6c9b4", "9f8a7c", "6b5258", 1, 20, g=.08); fold(b); up = st(-.1, .9, b.n[:, 1])
+    x, y, z = b.p.T; coat(b, "b9aa96", "d6c9b4", "9f8a7c", "6b5258", 1, 20, g=.4); fold(b); up = st(-.1, .9, b.n[:, 1])
     if nm == "body": dye(b, st(7.4, 5.4, y) * st(.1, -.6, b.n[:, 1]), "e9dfcf")
-    dye(b, b.on("muz"), "f3e9d8", g=.08, y0=8, y1=14, lo="dcc7b4"); w = b.on("rock"); dye(b, w, "a7a6b8", "d2d1de", "807f98", 15, 21, g=.15); b.over(rgb("c9c8d8"), .6 * w * up); w = b.on("moss"); dye(b, w, "86bf4a", "b9e066", "5f9c42", 9, 18, g=.1)
+    dye(b, b.on("muz"), "f3e9d8", g=.5, y0=8, y1=14, lo="dcc7b4"); w = b.on("rock"); dye(b, w, "a7a6b8", "d2d1de", "807f98", 15, 21, g=.5); b.over(rgb("c9c8d8"), .6 * w * up); w = b.on("moss"); dye(b, w, "86bf4a", "b9e066", "5f9c42", 9, 18, g=.5)
     if nm == "head": c = ((x + 2.6) / 2.6) ** 2 + ((z - 9) / 2.2) ** 2; dye(b, b.on("rock") * (1 - st(.9, 1.06, c)) * (y > 19), "9ccc55", "b9e066", g=.5); dye(b, b.on("rock") * (1 - st(.9, 1.06, ((x - 2.9) / 1.5) ** 2 + ((z - 6) / 1.4) ** 2)) * (y > 19), "9ccc55", "b9e066", g=.5)
-    r = np.sin((np.abs(x) * .8 + y * .9) * 1.9); w = b.on("horn"); dye(b, w, "6f6884", "8f88a4", "544d6a", 12, 21, g=.2); b.over(rgb("9d96b2"), .45 * w * st(.55, .95, r)); dye(b, b.on("hoof"), "7e7484", "948a98", "625869", 0, 4, g=.12); dye(b, b.on("nose"), "4a3840", g=.8)
+    r = np.sin((np.abs(x) * .8 + y * .9) * 1.9); w = b.on("horn"); dye(b, w, "6f6884", "8f88a4", "544d6a", 12, 21, g=.65); b.over(rgb("9d96b2"), .45 * w * st(.55, .95, r)); dye(b, b.on("hoof"), "7e7484", "948a98", "625869", 0, 4, g=.55); dye(b, b.on("nose"), "4a3840", g=.8)
     if nm == "head": fr = front(b, "fur", "muz", z=6); eyes.look(b, **EYE); eyes.blush(b, 5.7, 11.4, 1.4, fr); smile(b, .8, 10.6, .36, .12, fr, rgb("5a3630"))

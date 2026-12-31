@@ -15,7 +15,7 @@ def tail(p): m = Mix(p); m.add("fur", tube(p, ((0, 11.4, -10.4), (0, 14.4, -13.4
 PARTS = {"Body": (body, (-8.8, 4, -12), (8.8, 26, 16.4), (0, 0, 0), .76), "Tail": (tail, (-2.6, 9, -16), (2.6, 21.6, -8.2), (0, 11.4, -10.6), .05)}
 quad(PARTS, 3.7, 3.0, -7.6, 7.6, 2.2)
 def paint(nm, b):
-    x, y, z = b.p.T; coat(b, "8d7483", "b095a2", "6f5868", "47344a", 2, 22, g=.08); fold(b)
+    x, y, z = b.p.T; coat(b, "8d7483", "b095a2", "6f5868", "47344a", 2, 22, g=.45); fold(b)
     if nm == "Body": dye(b, st(7.6, 6.0, y) * st(.1, -.5, b.n[:, 1]) * b.on("fur"), "e6d3cf")
-    dye(b, b.on("mane"), "4d3d5c", "6a5680", "382b48", 9, 20, g=.08); dye(b, b.on("muz"), "ecdad2", lo="cfb4b4", y0=9, y1=15); dye(b, b.on("nose"), "2b2030", g=.9); dye(b, b.on("tooth"), "fffaf0", g=.8); dye(b, b.on("lid"), "4d3d5c"); dye(b, b.on("hoof"), "4d3d5c", "5e4c6e")
+    dye(b, b.on("mane"), "4d3d5c", "6a5680", "382b48", 9, 20, g=.4); dye(b, b.on("muz"), "ecdad2", lo="cfb4b4", y0=9, y1=15); dye(b, b.on("nose"), "2b2030", g=.9); dye(b, b.on("tooth"), "fffaf0", g=.8); dye(b, b.on("lid"), "4d3d5c"); dye(b, b.on("hoof"), "4d3d5c", "5e4c6e")
     if nm == "Body": dye(b, b.on("ear") * st(.03, -.03, b.cv) * (b.n[:, 2] > .1), "f09aa6"); fr = front(b, "fur", z=8); eyes.look(b, **EYE); smile(b, 1.5, 11.5, -.35, .16, front(b, "muz", z=12), rgb("3a2030"))

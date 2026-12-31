@@ -2,6 +2,7 @@
 Мера и суставы те же, что в toy.py. Без румянца, бусин и пластикового блеска"""
 from toy import *
 TRIS = 13000
+SHINE = .42          # анимешные блики на шерсти
 def limb(m, p, nm, s, pts, rad, k=0.0, n=16): return m.add(nm, tube(p, [(s * a, b, c) for a, b, c in pts], rad, n), k)
 def tufts(m, p, nm, L, k=.5, n=9):          # пряди: (откуда, куда, толщина, прогиб)
     for a, b, w, h in L: a, b = V(*a), V(*b); m.add(nm, lock(p, (a, (a + b) / 2 + V(*h), b), w, n), k)
@@ -27,10 +28,10 @@ def four(P, front, back, foot, r, share=.05):       # каждая лапа от
 def pelt(b, col, dark, light, f=(26, 7, 11), k=.5, y0=4, y1=20):
     """шерсть: сверху темнее, к животу светлее, крупные мягкие мазки вдоль ворса"""
     P = b.p / 20; y = b.p[:, 1]; b.sh = rgb(dark) * V(.62, .55, .70); b.c[:] = rgb(col); b.over(rgb(dark), .55 * st(.15, .95, b.n[:, 1])); b.over(rgb(light), .55 * st(.1, -.8, b.n[:, 1])); b.n1 = noise(P, f, 1); b.n2 = noise(P, tuple(2 * a for a in f), 2); b.n3 = noise(P, 5, 3)
-    b.over(rgb(dark), 1.3 * k * st(.15, .75, b.n1 + .5 * b.n2)); b.over(rgb(light), 1.2 * k * st(.25, .9, -b.n1 + .5 * b.n2)); b.g[:] = 0; b.body[:] = 1
-def area(b, w, col, soft=0.0, body=False, g=0.0, lit=0.0, stroke=.35, dark=None):
+    b.over(rgb(dark), 1.3 * k * st(.15, .75, b.n1 + .5 * b.n2)); b.over(rgb(light), 1.2 * k * st(.25, .9, -b.n1 + .5 * b.n2)); b.g[:] = SHINE; b.body[:] = 1
+def area(b, w, col, soft=0.0, body=False, g=None, lit=0.0, stroke=.35, dark=None):
     """участок другого цвета с рваным шерстяным краем: w — 0…1, soft — насколько рвать"""
-    w = np.clip(w, 0, 1); w = st(.35, .65, w + soft * (b.n1 * .6 + b.n2 * .4)) if soft else w; c = np.ones_like(b.c) * rgb(col); d = rgb(dark) if dark else rgb(col) * V(.72, .62, .70); c = mix(c, d, stroke * st(.2, 1.0, b.n1 + .4 * b.n2)); b.c = mix(b.c, c, w); b.g = b.g * (1 - w) + g * w; b.lit = np.maximum(b.lit * (1 - w), lit * w)
+    g = SHINE if g is None else g; w = np.clip(w, 0, 1); w = st(.35, .65, w + soft * (b.n1 * .6 + b.n2 * .4)) if soft else w; c = np.ones_like(b.c) * rgb(col); d = rgb(dark) if dark else rgb(col) * V(.72, .62, .70); c = mix(c, d, stroke * st(.2, 1.0, b.n1 + .4 * b.n2)); b.c = mix(b.c, c, w); b.g = b.g * (1 - w) + g * w; b.lit = np.maximum(b.lit * (1 - w), lit * w)
     if not body: b.body *= 1 - w
 def shade(b, k=.8): b.over(b.sh, k * st(.96, .38, b.ao)); b.over(np.ones(3), .10 * st(.10, .35, b.cv))
 def horn(b, w, base, tip, y0, y1, rings=None, g=.18): t = st(y0, y1, b.p[:, 1]); c = mix(np.ones_like(b.c) * rgb(base), rgb(tip), t); c = mix(c, rgb(base) * .55, .55 * st(.35, .95, np.sin(rings)) * (1 - .6 * t)) if rings is not None else c; c = mix(c, rgb(base) * .5, .6 * st(.95, .5, b.ao)); w = np.asarray(w, float); b.c = mix(b.c, c, w); b.g = b.g * (1 - w) + g * w; b.body *= 1 - w
