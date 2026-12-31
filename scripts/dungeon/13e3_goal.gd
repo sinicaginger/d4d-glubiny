@@ -145,7 +145,12 @@ func _bgl_look() -> Dictionary:
 			g["word"] = "" if _dom_mode != "" else "Построить"
 		3:
 			g["title"] = String(_gd_lair().get("name", ""))
+			g["pic"] = _wheel_icon("heart" if _hrt_on() and _hrt().on_goal else _gd_goal.icon)
+		4:
+			g["title"] = _hrt().goal_title
 			g["pic"] = _wheel_icon(_gd_goal.icon)
+			g["act"] = "choose"
+			g["word"] = _hrt().goal_word
 	return g
 
 func _bgl_can() -> bool:
@@ -165,7 +170,7 @@ func _find_interact() -> Dictionary:
 
 # у жителя или сундука E занята: тогда Tab, «Крафт» откроется сам, цель в нём первая
 func _news_goto() -> String:
-	return "craft" if _bgl_seen() and _bgl_can() and String(_bgl["act"]) == "make" else super()
+	return "craft" if _bgl_seen() and _bgl_can() and String(_bgl["act"]) in ["make", "choose"] else super()
 
 func _interact() -> void:
 	if _bgl_seen() and _bgl_free() and scr == "play" and not big_map and _bgl_can():
@@ -198,6 +203,8 @@ func _bgl_do() -> void:
 			else:
 				_place_light("fire")
 				_hero_save()
+		"choose":
+			_menu_go("craft")
 		"build":
 			_bgl_house = true
 			_dom_begin("place", _nx_part())
@@ -299,7 +306,7 @@ func _guide_tick(delta: float) -> void:
 		_bgl_t = 0.15
 		_bgl_build()
 		_bgl = _bgl_look()
-		_bgl["cap"] = "E" if _bgl_free() else "Tab" if String(_bgl.get("act", "")) == "make" else ""
+		_bgl["cap"] = "E" if _bgl_free() else "Tab" if String(_bgl.get("act", "")) in ["make", "choose"] else ""
 	if _bgl.has("key"):
 		_bgl_count()
 	else:

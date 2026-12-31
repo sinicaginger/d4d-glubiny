@@ -200,6 +200,8 @@ func _nx_rank(r: RecipeDef) -> float:
 	var goal := _nx_recipe()
 	if goal != null and is_same(goal, r):
 		return -1.0
+	if r.gives == HRT_GIVES and _mat_count(HRT_MAT) > 0:   # есть сердце — чудеса сверху, рядом, чтобы выбирать
+		return -0.5 if _recipe_can(r) else -0.4
 	var needs := _recipe_needs(r)
 	var all := 0
 	var have := 0
@@ -225,6 +227,8 @@ func _craft_order(list: Array, was: Array) -> Array:
 
 func _craft_open(forge: bool, view := false) -> void:
 	super(forge, view)
+	if view and not forge:
+		_gd_hearts = _mat_count(HRT_MAT)
 	if _nx_home and view and not forge:
 		if _news_at_home():
 			_craft_tab = HM_TAB

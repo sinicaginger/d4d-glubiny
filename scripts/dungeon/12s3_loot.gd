@@ -207,7 +207,7 @@ func _lt_chest(it: Dictionary, at: Vector3, q: int) -> bool:
 
 # чудо, которого у героя ещё нет
 func _lt_wonder(at: Vector3, here: Array[String]) -> void:
-	if not _wdc().enabled or _wdc().way == 0:
+	if not _wdc().enabled or _wdc().way in [0, 3]:
 		return
 	var pool := _wd_defs().filter(func(e: Array) -> bool:
 		return (e[1] as WonderDef).enabled and not _wd_has(e[0]) and _lt_fits((e[1] as WonderDef).in_chests, here) and not _lt_lies(e[0]))
@@ -565,7 +565,7 @@ func _lt_from_mob(e: Dictionary, at: Vector3) -> void:
 		var d := _lt_pick(_lt_place(at), 2, false, [])
 		if d != null:
 			_drop_item(at, _lt_make(d))
-	if _wdc().enabled and _wdc().way != 0:
+	if _wdc().enabled and not _wdc().way in [0, 3]:
 		for w: Array in _wd_defs():
 			var wd: WonderDef = w[1]
 			if wd.enabled and wd.mobs.has(kind) and not _wd_has(w[0]) and randf() < wd.mob_chance * k and not _lt_lies(w[0]):
