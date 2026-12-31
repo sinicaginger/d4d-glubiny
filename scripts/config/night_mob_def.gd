@@ -26,3 +26,5 @@ extends Resource
 @export var sound := ""
 @export var sound_every := Vector2(6.0, 14.0)                ## раз в сколько секунд, от и до
 @export_range(-30.0, 12.0, 1.0) var sound_volume := 0.0
+
+var anywhere := false   # выходит и на соседнюю землю: ставит обычная ночь (12z9d_calm_night.gd) своим ночным врагам
