@@ -13,7 +13,8 @@ const DREAD_RING := 9              # и столько клеток в кажд�
 
 var _dread_d: DreadDef = null
 var _dread_l: Array[DreadLookDef] = []
-var _dread_now := 0.0              # насколько мир сейчас страшный, 0..1
+var _dread_now := 0.0              # насколько страшная сейчас земля, 0..1
+var _dread_air := 0.0              # и небо со светом: при переходе волной (12z1_dread_wave.gd) они меняются не разом
 var _dread_sent := {}              # что уже у видеокарты
 var _dread_calm := {}              # спокойные места: ключ → [x, z, радиус сейчас, нужный]
 var _dread_calm_t := 0.0
@@ -113,15 +114,34 @@ func _dread_force(hour: float) -> void:
 	_clock_set(hour)
 	_dread_prev = day_time
 
-# насколько страшно должно быть сейчас
-func _dread_want() -> float:
-	var d := _dreadd()
-	if not _dread_tonight() or not world_on or not surface or not _surf_on or Game.nature_only() or get_tree().root.disable_3d:
-		return 0.0
-	if sky_show != null:
-		return 0.0   # пульт показывает чистое небо биома
+# может ли здесь и сегодня быть страшно
+func _dread_gate() -> bool:
+	return _dread_tonight() and world_on and surface and _surf_on and not Game.nature_only()
+
+# насколько страшно сейчас: небо и свет
+func _dread_k() -> float:
 	var k := _night_dread()
-	return k * k * (3.0 - 2.0 * k) * d.strength
+	return k * k * (3.0 - 2.0 * k)
+
+# и земля
+func _dread_k_land() -> float:
+	return _dread_k()
+
+func _dread_shown() -> float:
+	if not _dread_gate() or get_tree().root.disable_3d or sky_show != null:   # пульт показывает чистое небо биома
+		return 0.0
+	return _dreadd().strength
+
+func _dread_want() -> float:
+	return _dread_k() * _dread_shown()
+
+# превратилось ли уже это место, 0..1: по нему превращаются твари (12z_night_turn.gd)
+func _dread_here(_p: Vector3) -> float:
+	return _night_dread() if _dread_tonight() else 0.0
+
+# а хоть какое-нибудь
+func _dread_any() -> float:
+	return _dread_here(Vector3.ZERO)
 
 # ───── НЕБО, ТУМАН, СВЕТ ─────
 
@@ -185,6 +205,7 @@ func _dread_calm_find() -> void:
 		for c: Vector2i in at:
 			var p := _cc(c)
 			want["v%d,%d" % [c.x, c.y]] = [p.x, p.z, vr * 1.2]
+	var first := _dread_calm.is_empty() or _dread_now < 0.05
 	for key: String in _dread_calm:
 		_dread_calm[key][3] = 0.0
 	for key: String in want:
@@ -192,7 +213,7 @@ func _dread_calm_find() -> void:
 		if _dread_calm.has(key):
 			_dread_calm[key][3] = w[2]
 		else:   # вечером, пока не началось, круги готовы сразу
-			_dread_calm[key] = [w[0], w[1], w[2] if _dread_now < 0.05 else 0.0, w[2]]
+			_dread_calm[key] = [w[0], w[1], w[2] if first else 0.0, w[2]]
 
 func _dread_calm_put(delta: float) -> void:
 	var near: Array = []
@@ -213,7 +234,7 @@ func _dread_calm_put(delta: float) -> void:
 
 func _dread_ash_tick() -> void:
 	var l := _dread_look()
-	var on := _dread_now > 0.02 and l.ash > 0.0 and not _indoors(player.global_position)
+	var on := _dread_air > 0.02 and l.ash > 0.0 and not _indoors(player.global_position)
 	if not on:
 		if is_instance_valid(_dread_ash):
 			_dread_ash.visible = false
@@ -232,7 +253,7 @@ func _dread_ash_tick() -> void:
 	_dread_ash.visible = true
 	_dread_ash.global_position = cam.global_position
 	var mat := _dread_ash.material_override as ShaderMaterial
-	mat.set_shader_parameter("amount", l.ash * _dread_now)
+	mat.set_shader_parameter("amount", l.ash * _dread_air)
 	mat.set_shader_parameter("size", l.ash_size)
 	mat.set_shader_parameter("fall", l.ash_fall)
 	mat.set_shader_parameter("drift", l.ash_drift)
@@ -333,7 +354,7 @@ func _dread_storm_tick(delta: float) -> void:
 	if _dread_flash <= 0.0:
 		if is_instance_valid(_dread_storm):
 			_dread_storm.visible = false
-		if _dread_now < 0.6 or l.storm.y <= 0.0:
+		if _dread_air < 0.6 or l.storm.y <= 0.0:
 			return
 		_dread_storm_t -= delta
 		if _dread_storm_t <= 0.0:
@@ -377,7 +398,8 @@ func _dread_strike() -> void:
 # ───── КАЖДЫЙ КАДР ─────
 
 func _dread_tick(delta: float) -> void:
-	_dread_now = _dread_want()
+	_dread_now = _dread_k_land() * _dread_shown()
+	_dread_air = _dread_want()
 	if _dread_now <= 0.0 and float((_dread_sent.get("dread", Vector4.ONE) as Vector4).x) <= 0.0:
 		if is_instance_valid(_dread_ash) and _dread_ash.visible:
 			_dread_ash.visible = false

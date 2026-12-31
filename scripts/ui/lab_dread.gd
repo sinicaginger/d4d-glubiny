@@ -14,6 +14,8 @@ const KEY := "dread"
 # раздел → [заголовок] или [файл, поля…]
 const PARTS := {
 	"Главное": [[D, "every", "strength"], ["Предупреждение днём"], [D, "warn_title", "warn_text", "warn_line"], ["Список видов"], [V, "title"]],
+	"Переход": [[D, "wave_on", "wave_look"], ["Когда и как долго"], [D, "wave_hour", "wave_dawn", "wave_hush", "wave_secs", "wave_far"],
+		["Крошки и пыль"], [D, "wave_cubes", "wave_size", "wave_life", "wave_lift", "wave_glow", "wave_mist", "wave_edge", "wave_edge_dawn"]],
 	"Твари": [["Сколько"], [N, "mobs", "share", "extra", "extra_every"], ["Кто приходит"], [N, "lash", "longarm", "gazer", "spore", "masked", "gulp"],
 		["Насколько опасны"], [N, "hp", "damage", "speed", "sight", "hunt", "hunters", "reward", "fire_holds"], ["Вид"], [N, "beast_color", "beast_glow", "puff", "tint"]],
 	"Злые друзья": [[N, "creatures", "wild_hp", "wild_damage", "size", "min_height", "name_text", "awake_text"]],
@@ -97,6 +99,12 @@ static func fill(w: Control, rows: Control) -> void:
 			continue
 		if n == "Главное":
 			rows.add_child(ui._button("Включить или выключить совсем → Что есть в игре", w.show_stuff.bind(D, "enabled")))
+		elif n == "Переход":
+			var hw := HBoxContainer.new()
+			rows.add_child(hw)
+			for b: Button in [ui._button("Показать переход", func() -> void: w._msg.text = g._dread_wave_show()), ui._button("Показать рассвет", func() -> void: w._msg.text = g._dread_wave_back())]:
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				hw.add_child(b)
 		elif n == "Твари":
 			rows.add_child(ui._note("Чтобы их стало больше, крути «Ещё твари вокруг тебя». Дневных врагов в биомах настраивает вкладка «Враги»."))
 		elif n == "Корень кошмара":

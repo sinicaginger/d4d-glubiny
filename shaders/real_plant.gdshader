@@ -12,7 +12,7 @@ void vertex() {
 	vec3 org = MODEL_MATRIX[3].xyz;
 	float t = TIME * wind_speed;
 	float ph = org.x * 0.7 + org.z * 0.9 + VERTEX.x * 2.0;
-	vec3 o = vec3(sin(t * 1.7 + ph) + 0.5 * sin(t * 3.1 + ph * 2.0), 0.0, cos(t * 1.4 + ph * 1.3)) * 0.06 * wind * COLOR.a;
+	vec3 o = vec3(sin(t * 1.7 + ph) + 0.5 * sin(t * 3.1 + ph * 2.0), 0.0, cos(t * 1.4 + ph * 1.3)) * 0.06 * wind * (1.0 - dread_wave.w) * COLOR.a;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(o, 0.0)).xyz;
 }
 
