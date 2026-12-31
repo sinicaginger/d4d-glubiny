@@ -2777,6 +2777,10 @@ func _indoors(p: Vector3) -> bool:
 			return true
 	return false
 
+# тут уже стоит постройка, хоть и без крыши: ни палатку, ни грядку не поставить
+func _on_build(p: Vector3) -> bool:
+	return _indoors(p)
+
 func _needs_full() -> void:
 	need_warm = 100.0
 	need_cool = 100.0
@@ -3626,9 +3630,17 @@ func _weather_tick(delta: float) -> void:
 		_wx_flash.color.a = _wx_flash_a
 		_wx_flash.visible = _wx_flash_a > 0.01
 
+# здесь дождя не видно совсем. Свой дом не в счёт: над ним дождь идёт, а под крышу не попадает → 12x_home.gd
+func _rain_off(p: Vector3) -> bool:
+	return _indoors(p)
+
+# над головой крыша: дождь слышно глуше
+func _rain_roof(p: Vector3) -> bool:
+	return _indoors(p)
+
 func _wx_rain_tick(wd: WorldDef) -> void:
 	var rain := _wx_f("rain", 0.0)
-	var inside := _indoors(player.global_position)
+	var inside := _rain_off(player.global_position)
 	if rain < 0.02:
 		if _wx_rain != null:
 			_wx_rain.emitting = false
@@ -3642,6 +3654,7 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 		pm.gravity = Vector3.ZERO
 		pm.spread = 0.0
 		pm.particle_flag_align_y = true
+		pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT   # крыши: _dom_rain (12x_home.gd)
 		_wx_rain.process_material = pm
 		var bx := BoxMesh.new()
 		bx.size = wd.rain_drop
@@ -3651,6 +3664,9 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 		m.vertex_color_use_as_albedo = true
 		m.disable_receive_shadows = true
 		m.no_depth_test = false
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # капля у самой камеры не встаёт толстой палкой
+		m.distance_fade_min_distance = 0.6
+		m.distance_fade_max_distance = 3.5
 		bx.material = m
 		_wx_rain.draw_pass_1 = bx
 		_wx_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

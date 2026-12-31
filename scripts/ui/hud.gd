@@ -243,10 +243,18 @@ func set_friends(list: Array) -> void:
 		var face := row.get_node("Face") as TextureRect
 		if face.texture != f["face"]:
 			face.texture = f["face"]
-		var ask: Array = [snappedf(float(f.get("ask", -1.0)), 0.01) if not out else -1.0, bool(f.get("tap", false)), bool(f.get("points", false)), friend_key]
-		if row.get_meta("ask") != ask:
+		var ask: Array = [snappedf(float(f.get("ask", -1.0)), 0.01) if not out else -1.0, bool(f.get("tap", false)), bool(f.get("points", false)), friend_key,
+			bool(f.get("can", true)), int(f.get("deny", 0))]
+		var had: Array = row.get_meta("ask")
+		if had != ask:
 			row.set_meta("ask", ask)
 			(row.get_node("Ring") as Control).queue_redraw()
+			(row.get_node("Rest") as Control).queue_redraw()
+			if was[0] == f["id"]:
+				if float(had[0]) >= 0.0 and float(had[0]) < 1.0 and float(ask[0]) >= 1.0:
+					_friend_ready(row)
+				if int(ask[5]) > int(had[5]):
+					_friend_deny(row)
 		_put_text(row.get_node("Lvl"), "ур. %d" % int(f["lvl"]) if f.has("lvl") else "")
 		face.modulate = Color(0.6, 0.62, 0.72) if out else Color.WHITE
 		_put_text(row.get_node("Name"), String(f["name"]))
@@ -265,7 +273,7 @@ func _friend_row() -> Control:
 	row.custom_minimum_size = Vector2(friend_bar.x, bar_y + friend_bar.y + (friend_xp_tall + 1.0 if friend_xp_tall > 0 else 0.0))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_meta("st", ["", 1.0, 1.0, false, -1.0])
-	row.set_meta("ask", [-1.0, false, false, ""])
+	row.set_meta("ask", [-1.0, false, false, "", true, 0])
 	row.add_child(_friend_ring(row))
 	var face := TextureRect.new()
 	face.name = "Face"
@@ -275,6 +283,7 @@ func _friend_row() -> Control:
 	face.position = Vector2(4, 0)
 	face.size = Vector2(friend_face, friend_face)
 	row.add_child(face)
+	row.add_child(_friend_rest(row))
 	var a := _bar_label(friend_name_font)
 	a.name = "Name"
 	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -333,12 +342,23 @@ func _friend_ring(row: Control) -> Control:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.position = Vector2(4, 0)
 	c.size = Vector2(friend_face, friend_face)
+	var pick := StyleBoxFlat.new()
+	pick.bg_color = Color(friend_ask, 0.16)
+	pick.border_color = Color(friend_ask, 0.85)
+	pick.set_border_width_all(1)
+	pick.set_corner_radius_all(7)
+	pick.anti_aliasing = true
 	c.draw.connect(func() -> void:
 		var a: Array = row.get_meta("ask")
 		var mid := c.size * 0.5
 		var r := friend_face * 0.5 + 1.0
+		if bool(a[1]):      # выбранный друг: рамка вокруг всей строки
+			c.draw_style_box(pick, Rect2(Vector2(-10, -4), Vector2(friend_bar.x + 12.0, row.custom_minimum_size.y + 7.0)))
 		if float(a[0]) >= 0.0:
-			var full := float(a[0]) >= 1.0
+			var full := float(a[0]) >= 1.0 and bool(a[4])
+			if full:      # готов: мягкий свет вокруг портрета
+				for i in 3:
+					c.draw_arc(mid, r + 1.5 + i * 1.6, 0.0, TAU, 40, Color(friend_ask, 0.3 - i * 0.09), 2.2, true)
 			c.draw_circle(mid, r, Color(0.05, 0.05, 0.07, 0.35))
 			c.draw_arc(mid, r, 0.0, TAU, 40, Color(1, 1, 1, 0.16), 2.0, true)
 			c.draw_arc(mid, r, -PI * 0.5, -PI * 0.5 + TAU * float(a[0]), 40, friend_ask if full else Color(friend_ask, 0.6), 2.5 if full else 2.0, true)
@@ -355,6 +375,48 @@ func _friend_ring(row: Control) -> Control:
 				pts.append(Vector2(friend_face - 5.0, 7.0) + Vector2.from_angle(i * TAU / 8.0) * (7.0 if i % 2 == 0 else 2.4))
 			c.draw_colored_polygon(pts, friend_xp.lightened(0.3)))
 	return c
+
+# тень поверх мордочки, пока друг отдыхает: уходит по кругу
+func _friend_rest(row: Control) -> Control:
+	var c := Control.new()
+	c.name = "Rest"
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.position = Vector2(4, 0)
+	c.size = Vector2(friend_face, friend_face)
+	c.draw.connect(func() -> void:
+		var a: Array = row.get_meta("ask")
+		var k := float(a[0])
+		if k < 0.0 or k >= 1.0:
+			return
+		var mid := c.size * 0.5
+		var r := friend_face * 0.5
+		var pts := PackedVector2Array([mid])
+		var n := maxi(2, ceili(40.0 * (1.0 - k)))
+		for i in n + 1:
+			pts.append(mid + Vector2.from_angle(-PI * 0.5 + TAU * lerpf(k, 1.0, float(i) / n)) * r)
+		if 1.0 - k > 0.004:
+			c.draw_colored_polygon(pts, Color(0.04, 0.05, 0.09, 0.66)))
+	return c
+
+# отдохнул: от портрета расходится светлое кольцо
+func _friend_ready(row: Control) -> void:
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.position = Vector2(4, 0) + Vector2.ONE * friend_face * 0.5
+	c.draw.connect(func() -> void: c.draw_arc(Vector2.ZERO, friend_face * 0.5 + 2.0, 0.0, TAU, 40, friend_ask, 2.5, true))
+	row.add_child(c)
+	var tw := c.create_tween().set_parallel()
+	tw.tween_property(c, "scale", Vector2.ONE * 1.7, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(c, "modulate:a", 0.0, 0.6)
+	tw.chain().tween_callback(c.queue_free)
+
+# позвали, а он не может: портрет качает головой
+func _friend_deny(row: Control) -> void:
+	for nm: String in ["Face", "Rest"]:
+		var c := row.get_node(nm) as Control
+		var tw := c.create_tween()
+		for x: float in [5.0, -5.0, 3.0, 0.0]:
+			tw.tween_property(c, "position:x", 4.0 + x, 0.05)
 
 ## где кончается всё, что под полосками героя
 func bars_end() -> float:

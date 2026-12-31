@@ -1,5 +1,6 @@
 extends "res://scripts/dungeon/12n4g_friend_tree.gd"
 # ПОПРОСИТЬ ДРУГА: у каждого одно большое умение. Просят колесом на C или коротким нажатием C (13d_wheel.gd).
+# В колесе друга выбирают (creatures.tres, ask_pick), короткое C просит выбранного.
 # Кто что умеет — config/friend_trees/*.tres (FriendTreeDef.ask), ветки — 12n4g_friend_tree.gd, вид — scripts/common/ask_fx.gd и StrikeFx.
 # Урон считается от лучшего оружия героя и как его собственный: потолок помощи друзей (12z5_gear.gd) сюда не относится.
 # Умения, которые везут героя (волна, санки, шар, полёт, прыжок), ведёт _fr_lift_move — тот же вход, что у подъёма на скалу.
@@ -10,8 +11,10 @@ const AK_RIDES := [AK_FLY, AK_WAVE, AK_SLED, AK_BALL, AK_LEAP]
 const AK_LAND := [AK_UP, AK_FLY, AK_WAVE, AK_SLED, AK_SPROUT, AK_CLOUD, AK_BALL, AK_BLINK, AK_LEAP]     # только под небом
 const AK_MANY := 14              # больше стольких врагов сразу не трогает
 
-var ask_last := ""               # кого просили в прошлый раз: его зовёт короткое C
+var ask_last := ""               # выбранный друг: его зовёт короткое C
 var _ask_cd := {}                # id → сколько ещё отдыхает
+var _ask_wait := {}              # попросили, пока друг занят делом на секунду: {id, t} — сделает, как освободится
+var _ask_deny := {}              # id → сколько раз отказал: портрет слева вздрагивает (hud.gd)
 var _ask_n := {}                 # id → сколько раз ещё можно, пока не отдыхает
 var _ask_ride := {}              # везёт героя: {k, f, t, time, dir, …}
 var _ask_up := 0.0               # насколько герой поднят на спине, м
@@ -57,27 +60,53 @@ func _ask_no(f: Dictionary) -> String:
 		return "устал"
 	if _ask_left(id) <= 0:
 		return "ещё %d с" % ceili(float(_ask_cd.get(id, 0.0)))
-	if driving or riding or f.has("sit") or f.has("roll") or not _lift.is_empty() or not _ask_ride.is_empty() or f.has("ask") or f.has("gf"):
-		return "не сейчас"
+	if driving or riding:
+		return "не на ходу"
+	if f.has("sit"):
+		return "присел отдохнуть"
+	if not _lift.is_empty() or not _ask_ride.is_empty() or f.has("ask"):
+		return "ещё не закончили"
 	if (climbing or rope_on or bool(get("wall_on"))) and _ask_def(id).ask in AK_LAND:
-		return "не сейчас"
+		return "не на скале"
 	if not surface and _ask_def(id).ask in AK_LAND:
 		return "нужно небо"
 	if swimming and _ask_def(id).ask in [AK_SPROUT, AK_SLED, AK_CLOUD]:
 		return "нужна земля"
 	return ""
 
-func _ask_again() -> void:
-	var list := _ask_list()
-	if list.is_empty():
-		return
+# в колесе только выбирают, делает короткое C
+func _ask_picks() -> bool:
+	return _crd().ask_pick and bool(call("_wheel_taps"))
+
+# выбранный друг: он отзовётся на короткое C. Никого не выбирали — первый в команде
+func _ask_who(list: Array) -> String:
 	for f: Dictionary in list:
 		if f["id"] == ask_last:
-			_ask_do(ask_last)
-			return
-	_ask_do(list[0]["id"])
+			return ask_last
+	return list[0]["id"] if not list.is_empty() else ""
+
+func _ask_pick(id: String) -> void:
+	ask_last = id
+	for f: Dictionary in _ask_list():
+		if f["id"] == id:
+			(f["node"] as CreatureLook).cheer = 0.6      # обрадовался, что выбрали
+	Audio.play("ui_click", null, -8.0, 1.2)
+
+func _ask_again() -> void:
+	var id := _ask_who(_ask_list())
+	if id != "":
+		_ask_do(id)
+
+func _prog_save(h: Dictionary) -> void:
+	super(h)
+	(h["friends"] as Dictionary)["ask"] = ask_last
+
+func _prog_load(h: Dictionary) -> void:
+	super(h)
+	ask_last = String((h["friends"] as Dictionary).get("ask", "")) if h.get("friends") is Dictionary else ""
 
 func _ask_do(id: String) -> void:
+	_ask_wait = {}
 	for f: Dictionary in _ask_list():
 		if f["id"] != id or not _live():
 			continue
@@ -86,8 +115,13 @@ func _ask_do(id: String) -> void:
 		if no != "":
 			_popup(player.global_position + Vector3(0, 1.3, 0), "%s: %s" % [_cr_name(id), no], Color(0.85, 0.88, 1.0))
 			Audio.play("ui_click", null, -14.0)
+			_ask_deny[id] = int(_ask_deny.get(id, 0)) + 1
+			return
+		if f.has("gf") or f.has("roll"):      # сам бьёт или катится: это на секунду, просьба не теряется
+			_ask_wait = {"id": id, "t": 2.0}
 			return
 		if not _ask_go(f):
+			_ask_deny[id] = int(_ask_deny.get(id, 0)) + 1
 			return
 		_ask_n[id] = _ask_left(id) - 1
 		if float(_ask_cd.get(id, 0.0)) <= 0.0:
@@ -948,6 +982,15 @@ func _fr_tick(delta: float) -> void:
 		if float(_ask_cd[id]) <= 0.0:
 			_ask_cd.erase(id)
 			_ask_n.erase(id)
+	if not _ask_wait.is_empty():
+		_ask_wait["t"] = float(_ask_wait["t"]) - delta
+		var who := String(_ask_wait["id"])
+		for f: Dictionary in _fr:
+			if f["id"] == who and not f.has("gf") and not f.has("roll"):
+				_ask_do(who)
+				break
+		if not _ask_wait.is_empty() and float(_ask_wait["t"]) <= 0.0:
+			_ask_wait = {}
 	_ask_run_t = maxf(0.0, _ask_run_t - delta)
 	for i in range(_ask_soon.size() - 1, -1, -1):
 		_ask_soon[i][0] = float(_ask_soon[i][0]) - delta
@@ -1071,6 +1114,7 @@ func _fr_clear() -> void:
 	_ask_soon.clear()
 	_ask_cd.clear()
 	_ask_n.clear()
+	_ask_wait = {}
 	_ask_ice_t = 0.0
 	_ask_run_t = 0.0
 	_ask_glide = 0.0
@@ -1078,12 +1122,14 @@ func _fr_clear() -> void:
 
 func _fr_bars() -> Array:
 	var out := super()
-	var last := ask_last
 	var list := _ask_list()
-	if not list.is_empty() and not list.any(func(f: Dictionary) -> bool: return f["id"] == last):
-		last = list[0]["id"]
+	var last := _ask_who(list)
 	for f: Dictionary in out:
-		if list.any(func(q: Dictionary) -> bool: return q["id"] == f["id"]):
+		for q: Dictionary in list:
+			if q["id"] != f["id"]:
+				continue
 			f["ask"] = _ask_ready(f["id"])
+			f["can"] = _ask_no(q) == ""
+			f["deny"] = int(_ask_deny.get(f["id"], 0))
 			f["tap"] = _crd().ask_tap and f["id"] == last
 	return out
