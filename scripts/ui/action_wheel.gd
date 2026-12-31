@@ -138,7 +138,7 @@ func _draw_top() -> void:
 			_top.draw_arc(c, q, float(e["a"]) - float(e["half"]), float(e["a"]) + float(e["half"]), 24, Color(_d.line, k), 3.0, true)
 	# названия частей — снаружи, на своих местах
 	for part: String in shown:
-		var name_ := String(_d.parts.get(part, FULL.get(part, "")))
+		var name_ := tr(String(_d.parts.get(part, FULL.get(part, ""))))
 		var a := deg_to_rad(float(arcs[part][0]))
 		var font := get_theme_font(&"font", &"Label")
 		var half := font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Game.ui_px(_d.text_size)).x * 0.5
@@ -164,7 +164,7 @@ func _para(t: String, kind: StringName, px: int, w: float) -> TextParagraph:
 	p.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.width = w
 	p.max_lines_visible = 4
-	p.add_string(t, get_theme_font(&"font", kind), Game.ui_px(px))
+	p.add_string(tr(t), get_theme_font(&"font", kind), Game.ui_px(px))
 	return p
 
 func _put(p: TextParagraph, at: Vector2, col: Color) -> void:

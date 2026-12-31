@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9h_needs_feel.gd"
+extends "res://scripts/dungeon/12z9h_high_birds.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -356,7 +356,7 @@ func _draw_hud(s: Vector2) -> void:
 		var bsz := minf(s.y * 0.42, 300.0)
 		overlay.draw_texture_rect(_tex("boots"), Rect2(Vector2(c.x - bsz * 0.3, s.y - bsz * 0.35 * kp - 10.0), Vector2(bsz, bsz)), false)
 	# компас к выходу (появляется, если долго бродишь)
-	if compass_on:
+	if compass_on and not surface:   # в открытом мире выхода с этажа нет
 		var tgt := Vector3.INF
 		_near_things()
 		if not _near_exit.is_empty():
@@ -960,7 +960,7 @@ func _draw_map(s: Vector2) -> void:
 	if big_map:
 		_map_hover()
 	if big_map and not _map_sil:
-		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), "Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+		overlay.draw_string(ThemeDB.fallback_font, origin + Vector2(0, -14), tr("Карта (M — закрыть). Жёлтое — сундуки, розовое — алтари, зелёное — спуск, синее — торговец, чёрное — пропасть, коричневое — двери и мосты"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
 
 # чем нарисована карта: её картинка и краски, чтобы показать кусок в другом окне. Пусто — карты ещё нет
 func _map_look() -> Dictionary:
@@ -1343,6 +1343,7 @@ func _map_tops(tops: Array[Array], clip: Rect2) -> void:
 
 # где встанет подпись места: справа от значка, а у правого края — слева
 func _map_word(p: Vector2, r: float, t: String, clip: Rect2) -> Rect2:
+	t = tr(t)
 	var sz := ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, CFG.map_label_size)
 	var x := p.x + r * 1.6
 	if x + sz.x > clip.end.x:
@@ -1383,6 +1384,7 @@ func _map_hover() -> void:
 		t += "  ·  " + kn
 	if t == "":
 		return
+	t = tr(t)
 	var px := CFG.map_label_size + 2
 	var sz := ThemeDB.fallback_font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 	var o := Vector2(clampf((it[0] as Vector2).x - sz.x * 0.5, 12.0, overlay.size.x - sz.x - 12.0), (it[0] as Vector2).y - sz.y - 16.0)
@@ -1421,5 +1423,6 @@ func _set_menu(labels: Array, ids: Array) -> void:
 
 func _txt(p: Vector2, s: String, sz: int = 18, col: Color = Color.WHITE, w: float = -1.0, al: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var f := ThemeDB.fallback_font
+	s = tr(s)
 	overlay.draw_multiline_string(f, p + Vector2(1.5, float(sz) + 1.5), s, al, w, sz, -1, Color(0, 0, 0, 0.85))
 	overlay.draw_multiline_string(f, p + Vector2(0, float(sz)), s, al, w, sz, -1, col)

@@ -14,13 +14,11 @@ func _ready() -> void:
 	%Resume.pressed.connect(func() -> void: resumed.emit())
 	%Save.pressed.connect(func() -> void: save_requested.emit())
 	%Inventory.pressed.connect(func() -> void: inventory_requested.emit())
-	%Help.pressed.connect(func() -> void: _sub(%HelpPanel))
 	%Settings.pressed.connect(func() -> void:
 		_sub(%SettingsPanel)
 		_backdrop(false))   # игра видна сбоку: сразу понятно, что меняется
 	%Leave.pressed.connect(func() -> void: leave_requested.emit())
 	%MainMenu.pressed.connect(func() -> void: menu_requested.emit())
-	%HelpPanel.closed.connect(_main)
 	%SettingsPanel.closed.connect(_main)
 	visibility_changed.connect(func() -> void:
 		if visible:
@@ -47,11 +45,12 @@ func can_save(on: bool) -> void:
 	%Save.visible = on
 
 func is_sub_open() -> bool:
-	return %HelpPanel.visible or %SettingsPanel.visible
+	return %SettingsPanel.visible
 
 func back() -> void:
 	if is_sub_open():
-		_main()
+		if not %SettingsPanel.back():   # открыты «Создатели» — сначала назад в настройки
+			_main()
 	else:
 		resumed.emit()
 
@@ -68,7 +67,6 @@ func _backdrop(on: bool) -> void:
 
 func _main() -> void:
 	_backdrop(true)
-	%HelpPanel.hide()
 	%SettingsPanel.hide()
 	%Box.show()
 	%Inventory.visible = show_inventory
