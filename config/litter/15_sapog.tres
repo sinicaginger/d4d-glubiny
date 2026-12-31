@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LitterKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/litter_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Старый сапог"
+shape = 14
+colors = PackedColorArray(0.42, 0.29, 0.19, 1, 0.27, 0.31, 0.25, 1, 0.3, 0.27, 0.3, 1)
+color2 = Color(0.16, 0.13, 0.13, 1)
+often = 0.0
+in_water = 2.5
+gold = 1
+keep = true

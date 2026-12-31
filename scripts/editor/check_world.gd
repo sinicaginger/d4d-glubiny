@@ -480,6 +480,8 @@ func _recipes(mats: Array, wild: bool) -> void:
 		src[String(m.get("id"))] = not (m.get("drop_from") as Array).is_empty() or (int(m.get("gather_count")) > 0 and (wild or not bool(m.get("for_craft"))))
 	for k: Resource in _load_dir("res://config/litter/"):   # мусор и еда тоже идут в дело
 		src[k.resource_path.get_file().get_basename()] = bool(k.get("enabled")) and float(k.get("often")) > 0.0
+		if float(k.get("in_water")) > 0.0 and bool(k.get("enabled")):   # ловится удочкой
+			src[k.resource_path.get_file().get_basename()] = true
 		if String(k.get("food")) != "" and not ResourceLoader.exists("res://config/recipes/%s.tres" % k.get("food")):
 			_e("%s: food «%s» — такого файла нет в config/recipes" % [k.resource_path.get_file(), k.get("food")])
 	for r: Resource in _load_dir("res://config/recipes/"):
