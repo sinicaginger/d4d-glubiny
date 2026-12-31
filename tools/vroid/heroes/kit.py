@@ -108,7 +108,7 @@ def grid(pts, t, wfn, closed=False, flip=False, uvs=None):
             q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]; ids = [base + a * nu + (b % nu) for a, b in q]; uv = [(b / m, lv[a]) for a, b in q]
             if uvs: uv = [uvs(a / (nv - 1), b / m) for a, b in q]
             if flip: ids.reverse(); uv.reverse()
-            s.F.append(ids); s.UV.append(uv); s.FT.append(t)
+            s.F.append(ids); s.UV.append(uv); s.FT.append(t); s.__dict__.setdefault("FG", []).append(s.__dict__.get("group", "Outfit"))
 def smooth_ring(r, n=2):
     r = np.array(r)
     for _ in range(n): r = (np.roll(r, 1) + r * 2 + np.roll(r, -1)) / 4
@@ -315,7 +315,7 @@ def finish(face_fn, hair_pics, ao=None, back=None):
         o.modifiers.new("Armature", 'ARMATURE').object = s.arm; mt = bpy.data.materials.new(name); mt.use_nodes = True; m.materials.append(mt); return o
     U2 = []
     for uv, t in zip(s.UV, s.FT): x, y, w, h = place[t]; U2.append([((x + .5 + u * (w - 1)) / AT, 1 - (y + .5 + (1 - v) * (h - 1)) / AT) for u, v in uv])
-    obs = {}; of = make("Outfit_CLOTH", s.V, s.F, U2, s.WG); obs["Outfit_CLOTH"] = of; bm = bmesh.new(); bm.from_mesh(of.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(of.data); bm.free()
+    obs = {}; of = make("Outfit_CLOTH", s.V, s.F, U2, s.WG); obs["Outfit_CLOTH"] = of; gn_ = sorted(set(s.FG)); of.data.attributes.new("grp", 'INT', 'FACE').data.foreach_set("value", [gn_.index(g) for g in s.FG]); s.gnames = gn_; s.outfit = of; bm = bmesh.new(); bm.from_mesh(of.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(of.data); bm.free()
     s.pics["Outfit_CLOTH"] = [np.dstack([col, np.ones((AT, AT))]), msk]
     bd = s.body.data; uvl = bd.uv_layers[0].data; wall = {v.index: [(s.body.vertex_groups[g.group].name, g.weight) for g in v.groups] for v in bd.vertices}
     for name, sel, off, pic, warp, relax in s.shells:
@@ -355,7 +355,7 @@ def finish(face_fn, hair_pics, ao=None, back=None):
         # оболочка с вырезом не затеняет кожу там, где её нет: печём тело без оболочек, тень от края рисуем сами
         hid = [q for kk, q in obs.items() if q is not o and kk[:-6] in [z[0] for z in s.shells]] if k == bname else []
         for q in hid: q.hide_render = True
-        if k == "Hair_HAIR": continue
+        if k == "Hair_HAIR" or k == bname and s.__dict__.get("noskin"): continue
         a = bake(o, k, 1024); a = np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC)) / 255.0
         for q in hid: q.hide_render = False
         if k == bname:
@@ -378,6 +378,7 @@ def finish(face_fn, hair_pics, ao=None, back=None):
         if m.name not in s.pics: continue
         c, k = s.pics[m.name]; f = os.path.join(s.tmp, m.name + ".png"); save(c, f); nt = m.node_tree; nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); b = nt.nodes.new('ShaderNodeBsdfPrincipled'); nt.links.new(b.outputs[0], o.inputs[0]); t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(f); nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
         if k is not None: k = k[::2, ::2]; f2 = f[:-4] + "_mask.png"; save(k, f2); t2 = nt.nodes.new('ShaderNodeTexImage'); t2.image = bpy.data.images.load(f2); t2.image.colorspace_settings.name = 'Non-Color'; sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t2.outputs[0], sp.inputs[0]); nt.links.new(sp.outputs[1], b.inputs['Roughness']); nt.links.new(sp.outputs[2], b.inputs['Metallic'])
+    if hasattr(s, "pre_export"): s.pre_export()
     for a in list(bpy.data.actions): bpy.data.actions.remove(a)
     import json; json.dump(dict(springs=s.springs, cut=[z[0] + "_CLOTH" for z in s.shells]), open(s.out + ".json", "w"))
     bpy.ops.export_scene.gltf(filepath=s.out, export_format='GLB', export_animations=False, export_morph=True, export_morph_normal=False, export_tangents=False, export_skins=True, export_yup=True, export_all_influences=False, export_def_bones=False); print("DONE", os.path.getsize(s.out) // 1024, "KB")

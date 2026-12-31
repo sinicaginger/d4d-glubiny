@@ -407,6 +407,7 @@ func _crown_mats() -> Array:
 		for key: String in rl_kit._mats:
 			if key.begins_with("leaf") or key.begins_with("bark"):
 				ms.append(rl_kit._mats[key][0])
+	ms.append_array(_fairy_mats())
 	return ms.filter(func(m: ShaderMaterial) -> bool: return m != null and m.shader != null)
 
 func _crown_off() -> void:

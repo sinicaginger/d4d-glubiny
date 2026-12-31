@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сиреневое облачко"
+plant = 1
+tall = 1.7
+vary = 0.3
+crown_form = 0
+crown_wide = 1.6
+leaf_form = 5
+leaf_light = Color(0.941, 0.894, 1.000, 1)
+leaf_mid = Color(0.663, 0.612, 0.961, 1)
+leaf_dark = Color(0.337, 0.376, 0.706, 1)
+leaf_two = Color(1.000, 0.690, 0.863, 1)
+leaf_two_part = 0.35
+lands = PackedStringArray("wilds")
+often = 5.0
+puffs = 10
+ragged = 0.45

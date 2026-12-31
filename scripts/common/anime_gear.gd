@@ -517,6 +517,8 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 		helm = HELM.get(n, helm)
 	var neck := names.any(func(n: String) -> bool: return NECK.has(n))
 	var high := _climb(1.19, rj, j)
+	# куртка или броня закрывает грудь: длинный верх «Своего героя» под ней прячется до подола, а у платья юбка остаётся видна
+	var coat := names.any(func(n: String) -> bool: return (COVER[n] as Array).any(func(z: Array) -> bool: return z[0] == "torso" and z[3] == "all" and z[1] < 1.1 and z[2] > 1.1))
 	var gloved := names.any(func(n: String) -> bool: return GLOVE.has(n))
 	var ea := _v(j["leftUpperArm"])
 	var eb := _v(j["leftLowerArm"])
@@ -526,6 +528,7 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 		var rows: Array = b["mesh"].get(String(mi.name), [])
 		if rows.is_empty() or mi.mesh.get_blend_shape_count() > 0:
 			continue
+		var own := String(mi.get_meta("top", ""))
 		var am := ArrayMesh.new()
 		am.resource_name = mi.mesh.resource_name
 		var changed := false
@@ -544,6 +547,13 @@ static func _cutting(sk: Skeleton3D, b: Dictionary, names: Array, turn: Basis) -
 				var hid := PackedByteArray()
 				hid.resize(g.size())
 				for i in g.size():
+					if own != "" and kind == "top" and place[i] not in ["arm", "hand"]:
+						var y := _climb(g[i].y, j, rj)
+						if y < (1.0 if own != "dress" else 0.95):
+							hid[i] = 1 if coat and (own != "dress" or y > 0.80) else 0
+							continue
+					elif own != "" and kind == "cloth" and place[i] == "leg" and absf(_climb(g[i].y, j, rj) - 0.44) < 0.06:
+						continue      # узкие штаны уходят в голенище: между ними не должно быть голой ноги
 					if kind == "extra" and neck and (place[i] == "" or place[i] == "torso" and g[i].y > high):
 						hid[i] = 1
 					if not zones.has(place[i]):

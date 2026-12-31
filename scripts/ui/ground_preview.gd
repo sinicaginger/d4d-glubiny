@@ -37,6 +37,7 @@ var _hour := 14.5
 var _yaw := 0.6
 var _pitch := 0.42
 var _dist := 5.0
+var far_max := 60.0          # дальше не отъехать, м
 var _drag := false
 var _dirty := false
 var _relief := -1.0           # через сколько секунд пересобрать рельеф (−1 — не нужно)
@@ -62,8 +63,7 @@ func setup(dungeon: Node, panel: Control) -> void:
 	m.add_child(vb)
 	var h := HBoxContainer.new()
 	vb.add_child(h)
-	for nm: String in NEAR_FAR:
-		h.add_child(ui._button(nm, func() -> void: look(NEAR_FAR[nm][0], NEAR_FAR[nm][1])))
+	_views(h)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(gap)
@@ -103,6 +103,19 @@ func setup(dungeon: Node, panel: Control) -> void:
 	_vp.add_child(_land)
 	visibility_changed.connect(_shown)
 	get_viewport().size_changed.connect(_place)
+
+# кнопки слева сверху: откуда смотреть
+func _views(h: HBoxContainer) -> void:
+	for nm: String in NEAR_FAR:
+		h.add_child(ui._button(nm, func() -> void: look(NEAR_FAR[nm][0], NEAR_FAR[nm][1])))
+
+# где стоит герой и куда смотрит камера
+func _hero_at() -> Vector2:
+	return Vector2(SIDE, SIDE) * 0.5
+
+func _look_at() -> Vector3:
+	var m := _hero_at()
+	return Vector3(m.x, _h(m) + 0.6, m.y)
 
 func _mark() -> void:
 	for i in _hours.size():
@@ -253,12 +266,12 @@ func _redraw() -> void:
 			_sun.set(nm, s.get(nm))
 		_sun.directional_shadow_max_distance = 60.0
 		_sun.global_basis = s.global_basis
-	var mid := Vector2(SIDE, SIDE) * 0.5
+	var mid := _hero_at()
 	if _hero == null:
 		_hero = _figure()
 	if _hero != null:
 		_hero.global_position = Vector3(mid.x, _h(mid), mid.y)
-	var at := Vector3(mid.x, _h(mid) + 0.6, mid.y)
+	var at := _look_at()
 	var eye := at + Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _dist
 	eye.y = maxf(eye.y, _h(Vector2(eye.x, eye.z)) + 0.4)
 	_cam.look_at_from_position(eye, at)
@@ -287,7 +300,7 @@ func _grass(eye: Vector3) -> void:
 	_blade.set_shader_parameter("blade_map", _dot(Color(g._sg_over(g._sg_over(_bio.grass_color, g.sg_def.blade_color), _bio.blade_color), clampf(_bio.blade_height / 4.0, 0.0, 1.0))))
 	_blade.set_shader_parameter("no_grass", _dot(Color.BLACK))
 	_blade.set_shader_parameter("eye", eye)
-	_blade.set_shader_parameter("hero", Vector3(SIDE, 0.0, SIDE) * 0.5 + Vector3.UP * _h(Vector2(SIDE, SIDE) * 0.5))
+	_blade.set_shader_parameter("hero", Vector3(_hero_at().x, _h(_hero_at()), _hero_at().y))
 	_blade.set_shader_parameter("critter_n", 0)
 	var side: float = g.SG_TILE
 	var n := int(SIDE / side)
@@ -328,7 +341,7 @@ func _on_input(ev: InputEvent) -> void:
 		_pitch = clampf(_pitch + r.y * 0.005, 0.03, 1.5)
 		_dirty = true
 	if zoom != 0.0:
-		_dist = clampf(_dist * (1.0 + clampf(zoom, -3.0, 3.0) * 0.08), 1.2, 60.0)
+		_dist = clampf(_dist * (1.0 + clampf(zoom, -3.0, 3.0) * 0.08), 1.2, far_max)
 		_dirty = true
 	if zoom != 0.0 or _drag:
 		_box.accept_event()
