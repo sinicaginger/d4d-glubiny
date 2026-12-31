@@ -159,7 +159,8 @@ static func _assemble(d: HeroLookDef, sex: String) -> Dictionary:
 		wear.append([sex + "_ears" + str(d.mk_ears), "Ears", PackedStringArray()])
 	# подошва стоит на земле
 	var y := 9.0
-	for q: Array in (file(sex + "_" + foot)["mesh"] as Dictionary).values() if foot != "" else [base["mesh"]["Body.baked"]]:
+	var shod: Dictionary = file(sex + "_" + foot).get("mesh", {}) if foot != "" else {}
+	for q: Array in (base["mesh"] if shod.is_empty() else shod).values():
 		for s: Dictionary in q:
 			for p: Vector3 in s["a"][Mesh.ARRAY_VERTEX]:
 				y = minf(y, p.y)
@@ -431,7 +432,7 @@ static func _face(list: Array, d: HeroLookDef) -> Array:
 		n["a"] = (q["a"] as Array).duplicate()
 		n["b"] = [(q["b"][0] as Array).duplicate()]
 		for t: Array in [n["a"], n["b"][0]]:
-			var v: PackedVector3Array = t[Mesh.ARRAY_VERTEX]
+			var v := (t[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()      # своя копия: иначе правка ложится в запомненный файл и копится с каждой сменой
 			for i in v.size():
 				v[i] = f.call(v[i])
 			t[Mesh.ARRAY_VERTEX] = v
