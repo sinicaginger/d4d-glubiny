@@ -96,9 +96,10 @@ func _card(d: CreatureDef) -> Control:
 	vb.add_theme_constant_override("separation", 3)
 	bx.add_child(vb)
 	var lk := CreatureLook.new()
-	lk.build(d, bool(b.get("rare", false)) and bool(b.get("shiny", false)))
+	var form: CreatureDef = g._fr_form(d.id) if mine else d      # вырос — и на портрете взрослый
+	lk.build(form, bool(b.get("rare", false)) and bool(b.get("shiny", false)))
 	lk.rotation.y = 0.5
-	vb.add_child(_portrait(lk, maxf(0.7, lk.top + 0.1), (maxf(0.7, lk.top + 0.1) + d.hover) * 0.5, seen))
+	vb.add_child(_portrait(lk, maxf(0.7, lk.top + 0.1), (maxf(0.7, lk.top + 0.1) + form.hover) * 0.5, seen))
 	lk.step(0.01, 0.0)
 	_fresh(vb, [d.id])
 	if mine:
@@ -114,12 +115,22 @@ func _card(d: CreatureDef) -> Control:
 	var info := "Искать: %s%s, %s" % [where, PLACES[d.place], when]
 	if mine:
 		_hearts(vb, d.id)
+		_level(vb, d.id)
 		info = d.about
+		if String(g._gf_text(d)) != "":
+			info += "\n" + String(g._gf_text(d))
+		if String(g._el_text(d)) != "":
+			info += "\n" + String(g._el_text(d))
+		if g._crd().rare and not bool(b.get("rare", false)):
+			info += "\nРедкий окрас: ещё не встречен"
 		var hp := _label(_up(g._cr_help_text(d, g._cr_step(d.id))), 14, true)
 		hp.modulate = Color(0.8, 1.0, 0.8)
 		vb.add_child(hp)
 	elif seen:
 		info += "\nНрав: %s\nЛюбит: %s" % [TEMPERS[d.temper], g._cr_likes(d)]
+		for t: String in [g._way_text(d), g._el_text(d)]:
+			if t != "":
+				info += "\n" + t
 	var l := _label(info, 14, true)
 	l.modulate.a = 0.75
 	vb.add_child(l)
@@ -132,6 +143,7 @@ func _card(d: CreatureDef) -> Control:
 			row.add_child(_btn("Обычный" if bool(b.get("shiny", false)) else "Редкий", func() -> void:
 				g._cr_shiny(d.id, not bool(b.get("shiny", false)))
 				fill()))
+		_grown_btn(row, d.id)
 	return bx
 
 # имя друга можно поменять
@@ -156,6 +168,25 @@ func _hearts(vb: Control, id: String) -> void:
 	h.modulate = Color(1.0, 0.7, 0.76)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(h)
+
+# уровень друга: растёт от дороги и боёв вместе (12n4c_friend_grow.gd)
+func _level(vb: Control, id: String) -> void:
+	var t: String = g._gr_text(id)
+	if t == "":
+		return
+	var l := _label(t, 14)
+	l.modulate = Color(0.85, 1.0, 0.7)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(l)
+
+# вырос, но больше нравится маленьким
+func _grown_btn(row: Control, id: String) -> void:
+	if not g._fr_big(id):
+		return
+	var small := bool((g.cr_book[id] as Dictionary).get("young", false))
+	row.add_child(_btn("Взрослый" if small else "Маленький", func() -> void:
+		g._fr_young(id, not small)
+		fill()))
 
 func _team_row(vb: Control, id: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -230,6 +261,8 @@ func _foe(f: Dictionary) -> Control:
 				lines.append(_up(g._beast_habit(d)))
 			if String(g._beast_drops(d)) != "":
 				lines.append("Добыча: " + String(g._beast_drops(d)))
+			if String(g._el_foe_text(d)) != "":
+				lines.append(g._el_foe_text(d))
 		if not mine and not lord and g._crd().tame:
 			lines.append("Можно приручить: ослабь и угости" if d.tameable else "Приручить нельзя")
 	var l := _label("\n".join(lines), 14, true)
@@ -237,10 +270,11 @@ func _foe(f: Dictionary) -> Control:
 	vb.add_child(l)
 	if mine:
 		_hearts(vb, pal)
+		_level(vb, pal)
 		var hp := _label("Приручён. " + _up(g._cr_help_text(g._cr_def(pal), g._cr_step(pal))), 14, true)
 		hp.modulate = Color(0.8, 1.0, 0.8)
 		vb.add_child(hp)
-		_team_row(vb, pal)
+		_grown_btn(_team_row(vb, pal), pal)
 	return bx
 
 # «новое»: страница изменилась с тех пор, как сюда заглядывали (13b2_news.gd)

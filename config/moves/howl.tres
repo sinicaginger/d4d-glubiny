@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Вой"
+about = "Гончая воет, и вся стая быстрее и злее"
+mobs = Array[String](["hound", "iron_dog"])
+hosts = Array[String]([])
+shape = 0
+size = 7.0
+range_m = Vector2(3.0, 14.0)
+warn = 1.0
+damage = 0.0
+push = 0.0
+special = 1
+special_time = 6.0
+color = Color(0.75, 0.6, 1.0, 1)
+cooldown = 16.0
+rest = 0.5

@@ -657,7 +657,7 @@ func _car_frame(delta: float) -> void:
 		return
 	_tr_t = 0.0
 	if OS.has_feature("editor") and FileAccess.file_exists(TR_FILE):
-		var md := FileAccess.get_md5(TR_FILE)
+		var md := FileWatch.md5(TR_FILE)
 		if _tr_md != "" and md != _tr_md:
 			Game.reread(TR_FILE)
 			_log("Транспорт: новые настройки", Color(0.7, 0.9, 1.0))

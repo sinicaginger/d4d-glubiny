@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "mertsun"
 title = "Мерцун"
 about = "Просыпается, когда гаснет закат. Летит туда, где темнее всего, чтобы там стало светлее."
@@ -39,3 +38,8 @@ glow_power = 2.2
 rare_coat = Color(0.949, 0.941, 0.980, 1)
 rare_stripe = Color(1.000, 0.886, 0.627, 1)
 rare_accent = Color(1.000, 0.702, 0.369, 1)
+way = 4
+gift = 5
+gift_every = 9.0
+perk = 6
+perk_power = 0.05

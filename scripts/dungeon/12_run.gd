@@ -4,6 +4,43 @@ extends "res://scripts/dungeon/11b_builder.gd"
 
 # ───────────────────────── ЗАБЕГ ─────────────────────────
 
+# то, что герой умеет сам, без вещей: класс и купленные улучшения. Реликвии и благословения прибавляются сверху
+func _s_base() -> void:
+	S = {"dmg": 0.0, "rate": 1.0, "spd": 0.0, "pierce": 0, "bounce": 0, "homing": 0.0, "burn": false, "chill": false,
+		"bomb": false, "pel": 0, "crit": 0.0, "steal": 0.0, "orbs": 0, "mana": 0.0, "mregen": 0.0, "rage": false, "luck": 0.0,
+		"feather": false, "grimoire": false, "revive": 0, "whisper": false, "goldm": 1.0, "hp": 0.0, "big": 1.0, "sregen": 0.0,
+		"map": false, "armor": 0.0, "hpmul": 1.0, "melee": 0.0, "trophy": 0, "shop": 1.0}
+	var cdef := Game.hero_def(cls)
+	S["hp"] = cdef.hp_bonus
+	S["armor"] = cdef.armor_bonus
+	S["mana"] = cdef.mana_bonus
+	S["mregen"] = cdef.mana_regen_bonus
+	S["spd"] = cdef.speed_bonus
+	S["sregen"] = cdef.stamina_regen_bonus
+	S["crit"] = cdef.crit_bonus
+	S["goldm"] = (1.0 + cdef.gold_bonus) * CFG.gold_mult
+	for p: PerkDef in Game.owned_perks():
+		S["hp"] = float(S["hp"]) + p.hp_bonus
+		S["mana"] = float(S["mana"]) + p.mana_bonus
+		S["armor"] = float(S["armor"]) + p.armor_bonus
+		S["dmg"] = float(S["dmg"]) + p.damage_bonus
+		S["spd"] = float(S["spd"]) + p.speed_bonus
+		S["goldm"] = float(S["goldm"]) + p.gold_bonus
+		S["sregen"] = float(S["sregen"]) + STAMINA_REGEN * p.stamina_regen_bonus
+		S["luck"] = float(S["luck"]) + p.luck_bonus
+		S["shop"] = float(S["shop"]) * (1.0 - p.shop_discount)
+		if p.reveal_map:
+			S["map"] = true
+
+# простой щит без случайных свойств: 0 — деревянный, 1 — железный, 2 — стальной
+func _plain_shield(k: int) -> Dictionary:
+	var shs: Array = [{"slot": "shield", "rarity": 0, "name": "Деревянный щит", "block": 0.75, "angle": 80.0, "smult": 1.25, "slow": 0.65, "armor": 1.0, "value": 10},
+		{"slot": "shield", "rarity": 1, "name": "Железный щит", "block": 0.88, "angle": 85.0, "smult": 1.0, "slow": 0.6, "armor": 2.0, "value": 30},
+		{"slot": "shield", "rarity": 2, "name": "Стальной щит", "block": 0.94, "angle": 95.0, "smult": 0.85, "slow": 0.62, "armor": 3.0, "value": 60}]
+	var sh: Dictionary = shs[clampi(k, 0, 2)]
+	_shield_look(sh)
+	return sh
+
 func _new_run(c: int) -> void:
 	cls = clampi(c, 0, CLASSES.size() - 1)
 	loc = Game.run_loc.duplicate(true)
@@ -36,10 +73,7 @@ func _new_run(c: int) -> void:
 	spirit_t = 0.0
 	identified.clear()
 	held = {}
-	S = {"dmg": 0.0, "rate": 1.0, "spd": 0.0, "pierce": 0, "bounce": 0, "homing": 0.0, "burn": false, "chill": false,
-		"bomb": false, "pel": 0, "crit": 0.0, "steal": 0.0, "orbs": 0, "mana": 0.0, "mregen": 0.0, "rage": false, "luck": 0.0,
-		"feather": false, "grimoire": false, "revive": 0, "whisper": false, "goldm": 1.0, "hp": 0.0, "big": 1.0, "sregen": 0.0,
-		"map": false, "armor": 0.0, "hpmul": 1.0, "melee": 0.0, "trophy": 0, "shop": 1.0}
+	_s_base()
 	# каждый забег 15 цветов зелий получают 15 случайных эффектов из 20
 	var effs: Array = POTION_FX.keys()
 	effs.shuffle()
@@ -63,37 +97,13 @@ func _new_run(c: int) -> void:
 			inv[slot] = _make_weapon(0, wn, not Game.classes_on())   # без классов — простое, без случайных свойств: старт у всех один
 			slot += 1
 	var sh_lvl := cdef.shield_level
-	S["hp"] = cdef.hp_bonus
-	S["armor"] = cdef.armor_bonus
-	S["mana"] = cdef.mana_bonus
-	S["mregen"] = cdef.mana_regen_bonus
-	S["spd"] = cdef.speed_bonus
-	S["sregen"] = cdef.stamina_regen_bonus
-	S["crit"] = cdef.crit_bonus
-	S["goldm"] = (1.0 + cdef.gold_bonus) * CFG.gold_mult
 	var heals := 1
 	for p: PerkDef in perks:
-		S["hp"] = float(S["hp"]) + p.hp_bonus
-		S["mana"] = float(S["mana"]) + p.mana_bonus
-		S["armor"] = float(S["armor"]) + p.armor_bonus
-		S["dmg"] = float(S["dmg"]) + p.damage_bonus
-		S["spd"] = float(S["spd"]) + p.speed_bonus
-		S["goldm"] = float(S["goldm"]) + p.gold_bonus
-		S["sregen"] = float(S["sregen"]) + STAMINA_REGEN * p.stamina_regen_bonus
-		S["luck"] = float(S["luck"]) + p.luck_bonus
-		S["shop"] = float(S["shop"]) * (1.0 - p.shop_discount)
 		heals += p.extra_heal_potions
-		if p.reveal_map:
-			S["map"] = true
 		if sh_lvl >= 0:
 			sh_lvl += p.shield_upgrade
 	if sh_lvl >= 0:
-		var shs := [{"slot": "shield", "rarity": 0, "name": "Деревянный щит", "block": 0.75, "angle": 80.0, "smult": 1.25, "slow": 0.65, "armor": 1.0, "value": 10},
-			{"slot": "shield", "rarity": 1, "name": "Железный щит", "block": 0.88, "angle": 85.0, "smult": 1.0, "slow": 0.6, "armor": 2.0, "value": 30},
-			{"slot": "shield", "rarity": 2, "name": "Стальной щит", "block": 0.94, "angle": 95.0, "smult": 0.85, "slow": 0.62, "armor": 3.0, "value": 60}]
-		var sh: Dictionary = shs[mini(sh_lvl, 2)]
-		_shield_look(sh)
-		equip["shield"] = sh
+		equip["shield"] = _plain_shield(sh_lvl)
 	equip["body"] = {"slot": "body", "rarity": 0, "name": "Потёртая стёганка", "armor": 2.0, "value": 8, "icon": "chest", "ov": (ARMOR_TINT[0] as Dictionary).duplicate()}
 	inv[2] = _make_heal(heals)
 	# стрелы: лучнику — полный колчан, остальным немного (вдруг найдёт лук)
@@ -183,8 +193,8 @@ func _end_run(won: bool) -> void:
 		sv["best"] = floor_level
 	if won:
 		sv["wins"] = int(sv.get("wins", 0)) + 1
-	end_stats = "%s · %s, этаж %d/%d\nУровень %d · убито врагов %d · золото +%d · реликвий %d" % [
-		("Класс: " if Game.classes_on() else "") + _hero_title(), loc["name"], run_floor, last_floor, level, kills, maxi(0, run_gold), relics.size()]
+	end_stats = "%s · %s, этаж %d/%d\n%sубито врагов %d · золото +%d · реликвий %d" % [
+		("Класс: " if Game.classes_on() else "") + _hero_title(), loc["name"], run_floor, last_floor, "Уровень %d · " % level if _lv_on() else "", kills, maxi(0, run_gold), relics.size()]
 	_save()
 	_clear_world()
 	_set_scr("end")

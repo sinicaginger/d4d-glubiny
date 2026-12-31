@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1")
 biomes = Array[ExtResource("2")]([ExtResource("3")])
-enabled = false
 id = "parusenok"
 title = "Парусёнок"
 about = "Ловит ветер спиной и бежит, почти не касаясь песка. Рядом с ним и ноги легче."
@@ -39,3 +38,9 @@ paws = Color(0.62, 0.42, 0.28, 1)
 rare_coat = Color(0.36, 0.34, 0.52, 1)
 rare_stripe = Color(0.22, 0.2, 0.36, 1)
 rare_accent = Color(1, 0.72, 0.36, 1)
+way = 3
+way_need = 4
+gift = 9
+gift_every = 10.0
+perk = 5
+perk_power = 0.06

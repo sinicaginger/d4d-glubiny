@@ -20,7 +20,7 @@ void vertex() {
 	float t = TIME * wind_speed;
 	float ph = org.x * 0.13 + org.z * 0.17;
 	float up = max(VERTEX.y, 0.0) * 0.1;
-	vec3 o = vec3(sin(t * 0.9 + ph), 0.0, cos(t * 0.7 + ph * 1.3)) * 0.16 * wind * up * sqrt(up);
+	vec3 o = vec3(sin(t * 0.9 + ph), 0.0, cos(t * 0.7 + ph * 1.3)) * 0.16 * wind * (1.0 - dread_wave.w) * up * sqrt(up);
 	float r = UV2.y * 6.2832;
 	o += vec3(sin(t * 2.1 + r), sin(t * 2.7 + r * 1.7) * 0.7, cos(t * 2.4 + r * 2.3)) * 0.07 * flutter * UV2.x;
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(o, 0.0)).xyz;

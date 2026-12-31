@@ -396,7 +396,7 @@ func _sand_lamp(c: Vector2i, teal: bool) -> void:
 func _land_level(c: Vector2i) -> int:
 	var lv := super(c)
 	if not sand_city.is_empty() and sand_city.has("door") and c == sand_city["door"]["cell"] and _sand_def().over_hero >= 0:
-		return mini(lv, level + _sand_def().over_hero)
+		return mini(lv, _might() + _sand_def().over_hero)
 	return lv
 
 # в городе все ярусы свои, без чужих пещер
@@ -502,7 +502,7 @@ func _sand_look() -> void:
 func _sand_hot() -> void:
 	if not surface or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(SAND_FILE):
 		return
-	var md := FileAccess.get_md5(SAND_FILE)
+	var md := FileWatch.md5(SAND_FILE)
 	if _sand_md == md:
 		return
 	Game.reread(SAND_FILE)

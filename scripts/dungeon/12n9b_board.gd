@@ -190,7 +190,7 @@ func _board_mesh(length: float) -> ArrayMesh:
 func _board_hot() -> void:
 	if not OS.has_feature("editor") or not FileAccess.file_exists(BOARD_FILE):
 		return
-	var md := FileAccess.get_md5(BOARD_FILE)
+	var md := FileWatch.md5(BOARD_FILE)
 	if _board_md != "" and md != _board_md:
 		_board_d = Game.reread(BOARD_FILE) as BoardDef
 		if _board_d.enabled and _board_d.at_start and not _board_has() and not inv.is_empty():

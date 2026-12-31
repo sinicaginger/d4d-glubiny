@@ -10,7 +10,7 @@ const BEASTS := &"ink_beasts"    # существа и друзья (CreatureLoo
 const BIRDS := &"ink_birds"      # ездовые птицы (BirdLook)
 const ALL := &"char_ink"         # сами узлы обводки
 const NODE := "Ink"
-const SKIP := ["Shadow", "Umbrella", "Plate"]
+const SKIP := ["Shadow", "Umbrella", "Plate", "NightBeast"]
 const SHADER := preload("res://shaders/char_ink.gdshader")
 
 var far := 50.0
@@ -20,7 +20,7 @@ var _mat: ShaderMaterial
 
 ## запомнить, из чего собрана сетка: спрашивать её потом у видеокарты — рывок кадра
 static func keep(m: ArrayMesh, arr: Array) -> void:
-	m.set_meta("ink_from", [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX]])
+	m.set_meta("ink_from", [arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_INDEX], arr[Mesh.ARRAY_COLOR]])
 	m.remove_meta("ink")
 	m.remove_meta("ink_wait")
 

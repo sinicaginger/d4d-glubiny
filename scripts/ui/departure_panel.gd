@@ -77,7 +77,7 @@ func _refresh() -> void:
 		var d: HeroClassDef = Game.classes[cls]["def"] if cls < Game.classes.size() else null
 		var h: Dictionary = hs.get(d.id, {}) if d != null else {}
 		t += ("Надмир: деревня с таверной, вокруг — входы в пещеры.\n" +
-			("Герой этого класса: уровень %d. Продолжить." % int(h.get("level", 1)) if not h.is_empty() else "Новый герой."))
+			(("Герой этого класса: уровень %d. Продолжить." % int(h.get("level", 1)) if Game.levels_on() else "Герой этого класса уже есть. Продолжить.") if not h.is_empty() else "Новый герой."))
 		%Info.text = t
 		%Go.disabled = false
 		return

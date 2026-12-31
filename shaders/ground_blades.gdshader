@@ -118,6 +118,7 @@ void vertex() {
 	} else if (seen) {
 		// цветок не вырастет — не считаем и его: таких большинство
 		float most = textureLod(biome_b, p / map_m, 0.0).a * flower_amount * mix(0.5, smoothstep(0.35, 0.65, textureLod(noise_t, p / 17.0, 0.0).r), flower_clumps);
+		most = max(most, bloom_at(p));
 		seen = rank <= clamp(most, 0.0, 1.0) * amount;
 		// и на дороге цветы не растут, даже где она заросла травой (0.5 — край, 0.47 — чуть за ним)
 		seen = seen && textureLod(roads, (p + 0.25) / road_px.x, 0.0).r < 0.47;
@@ -152,6 +153,11 @@ void vertex() {
 		float dead = max(blight_at(p), oil_at(p));   // мёртвая земля: трава пожухла
 		float tall = height * bm.a * 4.0 * (1.0 - 0.72 * dead);
 		fl *= 1.0 - dead;
+		if (dread.x > 0.0) {
+			vec4 dr = dread_at(p);
+			tall *= 1.0 - dread_dead.a * max(dr.x, dr.y) * (r2 > 0.9 ? 0.4 : 1.0);   // кое-где торчат сухие былинки
+			fl *= 1.0 - dr.w;   // цветы на ночь прячутся
+		}
 		// на самой дороге трава низкая: её топчут
 		tall *= mix(1.0, 0.4, smoothstep(0.5, 0.52, textureLod(roads, (p + 0.25) / road_px.x, 0.0).r));
 		for (int i = 0; i < critter_n; i++) {
@@ -164,7 +170,7 @@ void vertex() {
 		// порывы бегут по полю волнами
 		float tm = TIME * wind_speed;
 		float gust = textureLod(noise_t, p / wind_wave - wind_dir * tm * 0.04, 0.0).r;
-		vec2 sway = wind_dir * (gust * 1.5 - 0.35 + wind_shiver * sin(tm * 2.3 + r2 * 6.28 + p.x)) * wind;
+		vec2 sway = wind_dir * (gust * 1.5 - 0.35 + wind_shiver * sin(tm * 2.3 + r2 * 6.28 + p.x)) * wind * (1.0 - dread_wave.w);
 		vec2 away = p - hero.xz;
 		float pd = length(away);
 		float near_hero = push > 0.0 ? (1.0 - smoothstep(push * 0.35, push, pd)) * step(abs(hero.y - y), 1.5) : 0.0;
@@ -199,14 +205,16 @@ void vertex() {
 			tone = base * mix(mix(1.0 - root_dark, 1.0 + tip_light, t), 1.0, fade);
 			tone = mix(tone, tip_color.rgb, tip_color.a * c);
 		} else {
-			float want = clamp(fl * flower_amount * mix(0.5, smoothstep(0.35, 0.65, clump), flower_clumps), 0.0, 1.0) * amount;
+			float own = fl * flower_amount * mix(0.5, smoothstep(0.35, 0.65, clump), flower_clumps);
+			float bl = bloom_at(p) * (1.0 - (dread.x > 0.0 ? dread_k(p) : 0.0));   // расцветшая земля
+			float want = clamp(max(own, bl * mix(0.45, 1.0, smoothstep(0.3, 0.6, clump))), 0.0, 1.0) * amount;
 			float k = ok * step(rank, want) * edge * step(0.01, ba.a);
 			// все точки одного цветка должны получить одни и те же случайные числа: они от очереди и плитки
 			float s1 = hash(vec2(rank * 977.0, org.x + org.y * 3.0));
 			float hgt = tall * flower_height * (0.75 + 0.5 * s1) * k;
 			vec2 lean = sway * 0.8 + shove;
 			pos = vec3(p.x, y, p.y);
-			float big = flower_size * (0.8 + 0.5 * s1) * k * (1.0 + d / 30.0);
+			float big = flower_size * (0.8 + 0.5 * s1) * k * (1.0 + d / 30.0) * (1.0 + 0.35 * step(0.02, bl));
 			vec2 off = UV;
 			if (UV2.y < 1.5) {
 				pos.xz += off * 0.006 * step(0.01, k) + lean * hgt * t * t;
@@ -215,7 +223,7 @@ void vertex() {
 			} else if (UV2.y < 3.5) {
 				pos.xz += lean * hgt + off * big;
 				pos.y += hgt + dot(off, off) * big * 0.35 - dot(off, lean) * big * 0.5;
-				tone = UV2.y > 2.5 ? flower_center : (s1 > 1.0 - flower_second ? flower_2 : flower_1) * (0.75 + 0.25 * dot(off, off));
+				tone = UV2.y > 2.5 ? flower_center : mix(s1 > 1.0 - flower_second ? flower_2 : flower_1, fract(s1 * 7.0) > 0.6 ? bloom_2.rgb : bloom_1.rgb, step(0.02, bl) * step(own, bl)) * (0.75 + 0.25 * dot(off, off));
 			} else {
 				// картинка цветка: две плоскости крест-накрест; UV — направление плоскости и бок
 				pic = 2;

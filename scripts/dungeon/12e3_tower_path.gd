@@ -340,7 +340,7 @@ func _wild_off(at: Vector3) -> bool:
 
 # на сколько уровней охрана старше героя
 func _cap_gap(p: Dictionary) -> int:
-	return int(p["lvl"]) - level
+	return int(p["lvl"]) - _might()
 
 func _cap_strong(p: Dictionary) -> bool:
 	return _path_on() and not bool(p["done"]) and _cap_gap(p) > _path().ask_ahead

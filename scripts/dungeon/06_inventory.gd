@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/05b_icons.gd"
+extends "res://scripts/dungeon/05c_worn.gd"
 # ГЛУБИНЫ · подземелье · инвентарь как в Minecraft, торговец
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -38,7 +38,21 @@ func _add_to_inv(it: Dictionary) -> bool:
 			return true
 	var slot: String = it["slot"]
 	var order: Array[int] = []
-	if slot == "weapon" or slot == "heal" or slot == "potion" or slot == "food":
+	if CFG.hotbar_first and slot != "weapon":
+		# пустую руку вещь занимает последней в хотбаре: выбранная ячейка не меняется без спроса
+		for i in HOTBAR:
+			if i != hot_sel:
+				order.append(i)
+		# оружие брошено и ещё летит — его место не занимаем
+		var thrown: Array = get("_flying") if get("_flying") is Array else []
+		if not thrown.any(func(f: Dictionary) -> bool: return int(f.get("slot", -1)) == hot_sel):
+			order.append(hot_sel)
+		for i in INV_SIZE:
+			if not order.has(i) and i >= HOTBAR:
+				order.append(i)
+		if not order.has(hot_sel):
+			order.append(hot_sel)   # больше некуда
+	elif slot == "weapon" or slot == "heal" or slot == "potion" or slot == "food":
 		for i in INV_SIZE:
 			order.append(i)
 	else:
@@ -122,11 +136,11 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 func _inv_rows() -> Array:
 	var w := _weapon()
 	var rows: Array = [
-		["Здоровье", "%d / %d" % [int(player_hp), int(max_hp)]],
-		["Мана", "%d / %d" % [int(mana), int(max_mana)]],
+		["HP", "%d / %d" % [int(player_hp), int(max_hp)]],
+		["MP", "%d / %d" % [int(mana), int(max_mana)]],
 		["Оружие", _iname(w)],
 		["Урон", "%.1f  (+%d%%)" % [float(w["dmg"]), int(dmg_bonus * 100.0)]],
-		["Броня", "%.1f  (−%d%% урона от врагов твоего уровня)" % [armor, int(100.0 * armor / (_armor_k_at(level) + armor))]],
+		["Броня", "%.1f  (−%d%% урона от врагов %s)" % [armor, int(100.0 * armor / (_armor_k_at(_near_lvl()) + armor)), "твоего уровня" if _lv_on() else "здесь"]],
 		["Крит", "%d%%" % int(round(crit * 100.0))],
 		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
 		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
@@ -155,7 +169,7 @@ func _inv_live_tick(delta: float) -> void:
 		return
 	for i in rows.size():
 		var v := ls[i * 2 + 1] as Label
-		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "Здоровье" and player_hp < max_hp * 0.3
+		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "HP" and player_hp < max_hp * 0.3
 		v.text = String(rows[i][1])
 		v.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if low else Color(0.95, 0.95, 0.95))
 
@@ -185,7 +199,7 @@ func _refresh_inv() -> void:
 	eq_gold.text = "золото: %d" % int(sv["gold"])
 	var qb := inv_root.get_node_or_null("eqwin/QuestsBtn") as Button
 	if qb != null:
-		qb.visible = world_on and surface and not shop and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
+		qb.visible = world_on and surface and not shop and bool(call("_quests_on")) and not bool(call("_menu_has", "quests"))   # есть вкладка — кнопка не нужна
 		var ready := quests.filter(func(q: Dictionary) -> bool: return bool(q.get("done", false))).size()
 		qb.text = "Задания  (J)" + ("  · %d" % quests.size() if quests.size() > 0 else "") + ("  ✔%d" % ready if ready > 0 else "")
 	for s: String in EQ_SLOTS:
@@ -203,7 +217,7 @@ func _refresh_inv() -> void:
 			_fill_slot(shop_slots[i], o)
 			(shop_slots[i]["price"] as Label).text = ("%d з." % int(o["value"])) if not o.is_empty() else ""
 	var w := _weapon()
-	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [_hero_title(), level, xp, _xp_need()]
+	lvl_label.text = "%s\nУровень %d\nОпыт %d / %d" % [_hero_title(), level, xp, _xp_need()] if _lv_on() else _hero_title()
 	var rows := _inv_rows()
 	for c in stats_grid.get_children():
 		c.queue_free()

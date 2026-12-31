@@ -97,3 +97,71 @@ oil_tint={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+dread={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_dead={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_stain={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_vine={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_size={
+"type": "vec4",
+"value": Vector4(60, 9, 12, 0)
+}
+dread_wave={
+"type": "vec4",
+"value": Vector4(0, 0, -1, 0)
+}
+dread_glow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_water={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_c={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_calm_d={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bloom_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bloom_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bloom_1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+bloom_2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+dread_tex={
+"type": "sampler2D",
+"value": "res://sprites/ground/dread.png"
+}

@@ -29,7 +29,7 @@ const LAB_CAR := "res://config/car_big.tres"
 const INK_LAB := "res://config/ink.tres"   # обводку перекрасит _ink_tick (13b3_ink.gd)
 # эти файлы игра перечитывает сама, вместе с постройкой мира, или берёт только при запуске
 const LAB_LATER := ["res://config/world.tres", "res://config/zones/", "res://config/surface_biomes/", "res://config/roads/", "res://config/finds/", "res://config/shelters/", "res://config/captured/",
-	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/snow_crown.tres", "res://config/warm_lantern.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/coal_mine.tres", "res://config/wonders.tres", "res://config/wonders/", "res://config/loot.tres", "res://config/loot/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
+	"res://config/oil_lakes/", "res://config/castles.tres", "res://config/castles/", "res://config/sand_city.tres", "res://config/board.tres", "res://config/snow_crown.tres", "res://config/warm_lantern.tres", "res://config/snow_giant.tres", "res://config/great_tree.tres", "res://config/coal_mine.tres", "res://config/mining.tres", "res://config/veins/", "res://config/wonders.tres", "res://config/wonders/", "res://config/loot.tres", "res://config/loot/", "res://config/villagers/", "res://config/materials/", "res://config/skyway.tres", "res://config/locations/", "res://config/biomes/", "res://config/ground.tres", "res://config/real_look.tres"]
 
 # картинку поверхности кладут иначе (вкладка «Мир» → «Текстуры»): показать сразу, файл пока прежний
 func _lab_tex(path: String, nm: String, v: Variant) -> void:
@@ -76,7 +76,10 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path == LOOK_FILE or path.begins_with(HeroAnime.DIR):
 		_figure_show()
 		return
-	if not surface or path == INK_LAB:
+	if path.begins_with("res://config/worn"):
+		_hero_relook()
+		return
+	if not surface or path == INK_LAB or path == "res://config/strike_fx.tres":
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
 		call("_veh_each", func() -> void:
@@ -317,7 +320,14 @@ func _lab_put(vals: Array) -> void:
 			if float(now.get("arm", 0.0)) != float(was.get("arm", 0.0)):
 				e["arm"] = float(now.get("arm", 0.0))
 	if not kinds.is_empty():
-		_mob3d_cache.clear()   # форма и цвета модели — у новых врагов сразу
+		_mob3d_forget()   # форма и цвета модели — у новых врагов сразу
+		for v: Array in vals:
+			var md := _lab_res(v[0])
+			if md is EnemyDef and String(v[1]).begins_with("model_"):
+				_lab_redo[(md as EnemyDef).id] = true
+		if not _lab_redo.is_empty():      # у живых — как только ползунок или палитра остановятся
+			_lab_redo_n += 1
+			get_tree().create_timer(0.15, true, false, true).timeout.connect(_lab_redo_mobs.bind(_lab_redo_n))
 	# то, что игра держит в своих переменных
 	MOVE_SPEED = CFG.move_speed
 	SPRINT_MULT = CFG.sprint_mult
@@ -332,6 +342,17 @@ func _lab_put(vals: Array) -> void:
 	stamina = minf(stamina, MAX_STAMINA)
 	_weapon_sync_all()
 	_recalc()
+
+var _lab_redo := {}      # виды врагов, которым пора пересобрать модель
+var _lab_redo_n := 0
+
+func _lab_redo_mobs(n: int) -> void:
+	if n != _lab_redo_n:
+		return
+	for e: Dictionary in enemies:
+		if _lab_redo.has(e["kind"]):
+			_mob3d_redo(e)
+	_lab_redo.clear()
 
 func _lab_ekey(e: Dictionary) -> int:
 	return (e["node"] as Node).get_instance_id() if is_instance_valid(e["node"]) else 0
@@ -410,17 +431,18 @@ func _lab_patch(path: String, props: Array) -> bool:
 		return false
 	f.store_string(text.substr(0, at) + "\n".join(lines))
 	f.close()
+	FileWatch.forget()
 	return true
 
 # ───── правка в инспекторе (config/game_config, enemies, weapons) — сразу в игру ─────
 
 func _lab_watch() -> void:
 	for path: String in lab_mt:
-		var mt := FileAccess.get_modified_time(path)
+		var mt := FileWatch.time(path)
 		var fresh := Time.get_unix_time_from_system() - mt < 3.0
-		if mt != int(lab_mt[path]) or (fresh and FileAccess.get_md5(path) != _lab_md.get(path, "")):
+		if mt != int(lab_mt[path]) or (fresh and FileWatch.md5(path) != _lab_md.get(path, "")):
 			lab_mt[path] = mt
-			_lab_md[path] = FileAccess.get_md5(path)
+			_lab_md[path] = FileWatch.md5(path)
 			_lab_wait[path] = 2   # чуть позже: сначала свои поля заберёт «внешность героя» (12b_world.gd)
 	for path: String in _lab_wait.keys():
 		_lab_wait[path] = int(_lab_wait[path]) - 1
@@ -595,7 +617,7 @@ func _lab_fight() -> void:
 	lab_m = {}
 	var lv := int(lab_cfg["lvl"])
 	if lv <= 0:
-		lv = level
+		lv = _might()
 	var n := 0
 	var mid := Vector3.ZERO
 	for row: Array in lab_cfg["rows"]:
@@ -647,7 +669,7 @@ func _lab_weapon() -> void:
 	if keep.has("lab_prev"):
 		keep = keep["lab_prev"]
 	var fl := floor_level
-	floor_level = maxi(1, level)
+	floor_level = maxi(1, _might())
 	var it := _make_weapon(clampi(int(lab_cfg["rar"]), 0, 3), String(lab_cfg["weapon"]), true)
 	floor_level = fl
 	it["keep"] = true
@@ -718,7 +740,7 @@ func _lab_text() -> String:
 	s += "Твои удары: %d · урон %d" % [int(lab_m["hits"]), int(round(float(lab_m["dmg"])))]
 	if tf > 0.5:
 		s += " · %.1f в секунду" % (float(lab_m["dmg"]) / tf)
-	s += "\nПо тебе: %d · урон %d (%d%% здоровья)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
+	s += "\nПо тебе: %d · урон %d (%d%% HP)" % [int(lab_m["taken_n"]), int(round(float(lab_m["taken"]))), int(round(float(lab_m["taken"]) / max_hp * 100.0))]
 	s += "\nПарирований %d · идеальных уворотов %d" % [int(lab_m["parry"]), int(lab_m["dodge"])]
 	return s
 
@@ -742,7 +764,7 @@ func _lab_meter() -> void:
 # «Попробовать» — вместо мира строится маленькая полянка, где есть только этот биом: рельеф, деревья, климат, враги.
 # Правки биома видны на ней за пару секунд. Герой не сохраняется, при возврате он такой же и там же, где был.
 
-const TRY_KEEP: Array[String] = ["level", "xp", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
+const TRY_KEEP: Array[String] = ["level", "xp", "grown", "stat_pts", "skill_pts", "stats", "skills", "inv", "equip", "relics", "player_hp", "need_warm", "need_cool", "need_rest",
 	"kills", "torches", "placed_lights", "placed_ropes", "poi_done", "surf_found", "surf_seen", "quests", "story_i", "story_n", "cargo", "cargo_more", "guard_won", "cargo_ground", "route_pts", "cave_from", "mount_cell", "hot_secs", "cr_book", "cr_team", "beast_met", "beast_kills", "wonders", "wd_sleep", "wd_back"]
 var _try_was := {}
 var _try_lbl: Label = null
@@ -815,7 +837,7 @@ func _try_end() -> void:
 		set(k, _try_was[k])
 	sv["gold"] = _try_was["gold"]
 	_recalc()
-	if _try_was["files"] == [_hot_mtime("res://config/world.tres"), _hot_dir_mtimes()]:
+	if _try_was["files"] == [_hot_mtime("res://config/world.tres", true), _hot_dir_mtimes(true)]:
 		# настройки те же — рельеф и дороги своего мира уже посчитаны
 		Game.world = Game.apply_world_opts(load("res://config/world.tres") as WorldDef)
 		_sb_cache = []

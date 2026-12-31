@@ -244,6 +244,7 @@ func _in_firelight(p: Vector3, add := 0.0) -> bool:
 			return true
 	return false
 
+# (так же ходят дневные слизни, 12z2_day_slimes.gd)
 # шаг ночной твари: в круг огня и в деревню не заходит — обходит по краю; копатель не выходит со своей земли
 func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	var len := Vector2(mv.x, mv.z).length()
@@ -316,15 +317,14 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	return e
 
 var _eye_mats := {}
+const EYES_SHADER := "shader_type spatial;\nrender_mode unshaded, fog_disabled, shadows_disabled;\nuniform vec3 col : source_color;\nuniform float k = 1.0;\nvoid fragment() { ALBEDO = col * k; }\n"
 
 func _beast_eyes(e: Dictionary, ed: EnemyDef) -> void:
 	var H := ed.model_height if ed.model_height > 0.0 else float(e["h"])
 	var key := "%s|%.2f" % [ed.model_eyes.to_html(), ed.eyes_glow]
 	if not _eye_mats.has(key):
-		var sh := Shader.new()
-		sh.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled, shadows_disabled;\nuniform vec3 col : source_color;\nuniform float k = 1.0;\nvoid fragment() { ALBEDO = col * k; }\n"
 		var m := ShaderMaterial.new()
-		m.shader = sh
+		m.shader = ShaderWarm.shader("eyes", EYES_SHADER)
 		m.set_shader_parameter("col", ed.model_eyes)
 		m.set_shader_parameter("k", ed.eyes_glow)
 		_eye_mats[key] = m
@@ -516,3 +516,27 @@ func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
 			e["hush"] = true
 		return e
 	return {}
+
+# ───── РИСУНОК ЗАРАНЕЕ (scripts/common/shader_warm.gd) ─────
+# всё, что появляется в мире не сразу: [материал или файл шейдера, сетка (пусто — как у кубических моделей)]
+func _fx_list() -> Array:
+	var quad := QuadMesh.new()
+	var ball := SphereMesh.new()
+	var out := []
+	for it: Array in [["cue", CUE_SHADER, quad], ["eyes", EYES_SHADER, ball], ["stars", STARS_SHADER, ball]]:
+		var m := ShaderMaterial.new()
+		m.shader = ShaderWarm.shader(it[0], it[1])
+		out.append([m, it[2]])
+	var glow := StandardMaterial3D.new()   # светящиеся части существ и факелов
+	glow.emission_enabled = true
+	glow.emission = Color.WHITE
+	out.append([glow, ball])
+	out.append([_glow_mat(), null])   # свет заряженного оружия
+	for alpha: bool in [false, true]:
+		for lit: bool in [true, false]:
+			out.append([_mob_mat(lit, alpha), null])
+	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "vein_crack"]:
+		out.append(["res://shaders/%s.gdshader" % f, null])
+	for f: String in ["campfire", "campfire_smoke", "oil_fire", "oil_lake", "aurora", "keep_beam", "night_root", "keep_spark", "mirage", "smog", "rainbow", "sun_beams", "angel", "rye", "dread_ash", "dread_storm", "ground_mark", "water_shell", "storm_shell"]:
+		out.append(["res://shaders/%s.gdshader" % f, quad])
+	return out

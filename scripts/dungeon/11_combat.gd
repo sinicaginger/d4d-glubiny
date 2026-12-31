@@ -14,6 +14,10 @@ func _weary() -> void:
 	_weary_t = _t + 0.6
 	_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
 
+# во сколько раз меньше сил берёт удар → 11a3_charge.gd
+func _tire_k() -> float:
+	return 1.0
+
 func _attack() -> void:
 	if driving or get("rope_on") == true:
 		return
@@ -43,7 +47,7 @@ func _attack() -> void:
 	var typ: String = w.get("type", "melee")
 	if typ == "builder":
 		return   # строительный жезл работает в 11b_builder.gd (держать кнопки)
-	var dmg: float = (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage
+	var dmg: float = (float(w["dmg"]) + _dmg_up(w)) * CFG.hero_damage
 	var rate: float = maxf(0.3, float(S.get("rate", 1.0))) * CFG.hero_attack_speed
 	var dir := _aim_dir()
 	var from := _eye() + dir * 0.6 + Vector3(0, -0.15, 0)
@@ -51,7 +55,7 @@ func _attack() -> void:
 		"magic":
 			var mc: float = float(w["mana"]) * (0.6 if bool(S.get("grimoire", false)) else 1.0)
 			if mana < mc:
-				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет маны", Color(0.5, 0.7, 1.0))
+				_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет MP", Color(0.5, 0.7, 1.0))
 				attack_cd = 0.4
 				return
 			mana -= mc
@@ -65,7 +69,7 @@ func _attack() -> void:
 			_noise_at(player.global_position, 6.0)
 			Audio.play("shoot", player.global_position)
 		"bow":
-			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina
+			var sc: float = float(w["stam"]) * CFG.hero_attack_stamina * _tire_k()
 			if stamina < sc:
 				_weary()
 				return
@@ -85,7 +89,7 @@ func _attack() -> void:
 			_fire(from, dir, float(w["speed"]), dmg, Color(0.85, 0.88, 0.95) if knives else Color(0.95, 0.9, 0.7), 0.6, "arrow",
 				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)), extra)
 		_:
-			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina
+			var cost: float = float(w["stam"]) * CFG.hero_attack_stamina * _tire_k()
 			if stamina < cost * 0.4:
 				_weary()
 				return
@@ -148,7 +152,7 @@ func _do_melee_hit() -> void:
 		return
 	var reach: float = float(w["reach"]) * CFG.hero_reach
 	var arc: float = float(w.get("arc", 0.45)) - CFG.hero_arc_wide
-	var dmg: float = (float(w["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage
+	var dmg: float = (float(w["dmg"]) + _dmg_up(w)) * CFG.hero_damage
 	var stun: float = w.get("stun", 0.0)
 	dmg *= 1.0 + float(S.get("melee", 0.0))
 	var ench: String = w.get("ench", "")
@@ -414,6 +418,8 @@ func _update_projectiles(delta: float) -> void:
 						timed["burn"] = 3.0
 					if bool(p.get("slow", false)):
 						timed["slowed"] = 2.0
+				dead = true
+			elif bool(call("_fr_shot", p, pos)):
 				dead = true
 		if dead:
 			if fp and (bool(p.get("bomb", false)) or elem == "fire") and not p.has("boomed"):
@@ -745,7 +751,7 @@ func _interact_text(it: Dictionary) -> String:
 			return "[E] Подобрать: %s" % _iname(item)
 		"devil":
 			var drid: String = it["relic"]
-			return "[E] Отдать 8 здоровья навсегда за: %s — %s" % [RELICS[drid][0], RELICS[drid][1]]
+			return "[E] Отдать 8 HP навсегда за: %s — %s" % [RELICS[drid][0], RELICS[drid][1]]
 		"fountain": return "[E] Испить из фонтана"
 		"wheel": return "[E] Крутануть колесо фортуны (%d зол.)" % _wheel_cost()
 		"shrine": return "[E] Помолиться в святилище"
@@ -762,7 +768,7 @@ func _interact_text(it: Dictionary) -> String:
 			if not kn.is_empty() and (it.has("inn") or String(kn["at"]) == ""):
 				return "[E] Поговорить: %s" % _npc_name(kn)
 			return "[E] %s: задания, отдых" % _wdef().inn_name
-		"bed": return "[E] Лечь спать (здоровье и мана полностью, %d зол.)" % _wdef().rest_cost
+		"bed": return "[E] Лечь спать (HP и MP полностью, %d зол.)" % _wdef().rest_cost
 		"board": return "[E] Посмотреть задания"
 		"plant":
 			var md: Variant = call("_materials").get(String(it["mat"]))
@@ -924,7 +930,7 @@ func _interact() -> void:
 					S["hp"] = float(S["hp"]) + 8.0
 					_recalc()
 					player_hp += 8.0
-					_say("Благословение жизни: +8 к здоровью", 3.0)
+					_say("Благословение жизни: +8 HP", 3.0)
 				2:
 					S["crit"] = float(S["crit"]) + 0.06
 					_say("Благословение удачи: +6% крита", 3.0)

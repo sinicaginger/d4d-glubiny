@@ -81,7 +81,7 @@ func _recipe_needs(r: RecipeDef) -> Dictionary:
 
 # мастерят ли это сейчас где-нибудь: вкладка включена, а поделка — главная или включены и остальные
 func _recipe_on(r: RecipeDef) -> bool:
-	return _craft_tab_on(r.where) and (r.where != 1 or _craft().craft_on or r.basic and _craft().menu_on)
+	return _craft_tab_on(r.where) and (r.where != 1 or _craft().craft_on or _craft().menu_on and (r.basic or r.simple and _craft().simple_on))
 
 func _recipe_can(r: RecipeDef) -> bool:
 	if int(sv.get("gold", 0)) < r.gold:
@@ -188,6 +188,8 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 			return _at_hero_level(func() -> Dictionary: return _make_cloth(load(p))) if ResourceLoader.exists(p) else {}
 		7: return _at_hero_level(_forge_weapon.bind(r.rarity, _weapon_title(r.item), r.plain))
 		8:
+			if r.plain and r.item == "shield":
+				return _plain_shield(r.rarity)
 			var it := _at_hero_level(_forge_armor.bind(r.item, r.rarity))
 			if r.item_name != "":
 				it["name"] = r.item_name
@@ -197,9 +199,13 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 	return {}
 
 # сила вещей считается от floor_level: в деревне это 1, а куём под героя
+# какой силы выходит вещь, сделанная своими руками
+func _craft_lvl() -> int:
+	return _body_lvl()
+
 func _at_hero_level(f: Callable) -> Dictionary:
 	var was := floor_level
-	floor_level = maxi(1, level)
+	floor_level = maxi(1, _craft_lvl())
 	var it: Dictionary = f.call()
 	floor_level = was
 	return it
@@ -301,7 +307,7 @@ func _food_text(r: RecipeDef) -> String:
 	var k := _craft().power
 	var now: Array[String] = []
 	if r.heal > 0.0:
-		now.append("здоровье +%d%%" % roundi(minf(1.0, r.heal * k) * 100.0))
+		now.append("HP +%d%%" % roundi(minf(1.0, r.heal * k) * 100.0))
 	if r.rest > 0.0 and _wdef().needs_enabled:
 		now.append("бодрость")
 	if r.cure:
@@ -588,14 +594,14 @@ func _weapon_text(d: WeaponDef, rar: int) -> String:
 	var it := _at_hero_level(_make_weapon.bind(rar, d.title, true))
 	var w: Array[String] = ["урон %s" % str(it["dmg"]).trim_suffix(".0")]
 	if d.kind == "magic":
-		w.append("%s, мана %d" % [ELEM_DESC[it["elem"]], int(d.mana)])
+		w.append("%s, MP %d" % [ELEM_DESC[it["elem"]], int(d.mana)])
 	if d.push >= 2.0:
 		w.append("враги улетают")
 	if d.stun >= 0.3:
 		w.append("оглушает")
 	if d.crit > 0.0:
 		w.append("чаще бьёт в больное место")
-	return "%s: %s. Сила — под твой уровень" % [String(it["name"]), ", ".join(w)]
+	return "%s: %s. Сила — под %s" % [String(it["name"]), ", ".join(w), "твой уровень" if _lv_on() else "твои силы"]
 
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид
 func _recipe_icon(r: RecipeDef) -> Texture2D:

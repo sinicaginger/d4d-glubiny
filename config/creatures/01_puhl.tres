@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
 id = "puhl"
 title = "Пухль"
 about = "Катается по лугу за бабочками. Рядом с ним бежится легче: он всё время зовёт вперёд."
@@ -36,3 +35,9 @@ paws = Color(0.788, 0.541, 0.322, 1)
 rare_coat = Color(0.663, 0.784, 1.000, 1)
 rare_stripe = Color(0.427, 0.514, 0.878, 1)
 rare_accent = Color(1.000, 0.851, 0.369, 1)
+way = 3
+way_need = 2
+gift = 1
+gift_every = 9.0
+perk = 1
+perk_power = 10.0

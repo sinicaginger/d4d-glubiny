@@ -176,7 +176,9 @@ func _wheel_camp() -> Array[Dictionary]:
 	if world_on and surface and _camp().tent_on:
 		var near := _tent_near()
 		if near or tent_at.is_empty() or _camp().tent_anywhere:
-			out.append(_wheel_do("camp", 3, "Свернуть палатку" if near else "Палатка", "" if near else "Поставить перед собой, на ровном месте", _wheel_pic("do_tent"), _tent_key))
+			var need := tent_at.is_empty() and _nt_tent_craft()   # палатку мастерят (config/night_turn.tres)
+			var have := _mat_count(NT_TENT) if need else 0
+			out.append(_wheel_do("camp", 3, "Свернуть палатку" if near else "Палатка", "" if near else ("Сначала сделай её на вкладке «Крафт»" if need and have == 0 else "Поставить перед собой, на ровном месте"), _wheel_pic("do_tent"), _tent_key, have))
 	if _dom_on() and surface:
 		out.append(_wheel_do("camp", 4, _domd().title, "Построить, пристроить, обставить", _wheel_pic("do_home"), _dom_open))
 	return out
@@ -258,7 +260,7 @@ func _wheel_about(it: Dictionary) -> String:
 		"hook": return "Зажми левую кнопку, прицелься в камень, отпусти"
 		"rope": return "У обрыва или скалы, левая кнопка"
 		"glow", "bomb": return "Левая кнопка бросает"
-		"heal": return "Выпить: здоровье +%d%%" % roundi(CFG.heal_potion * 100.0)
+		"heal": return "Выпить: HP +%d%%" % roundi(CFG.heal_potion * 100.0)
 		"potion": return "Выпить"
 		"food":
 			var r := _recipe(String(it.get("id", "")))
@@ -270,7 +272,7 @@ func _wheel_eat(it: Dictionary) -> void:
 		_drink(it)
 
 func _dusk_text() -> String:
-	return "Темнеет. Держи %s: там палатка, костёр и факел (%d)" % [_wheel().key, torches] if _wheel().enabled else super()
+	return "Темнеет. Держи %s: там палатка, костёр и факел (%d)" % [_wheel().key, torches] if _wheel().enabled and not _nt_on() else super()
 
 # взять в руку. Из рюкзака вещь переходит в нижний ряд: на свободное место или вместо той, что в руке (та ложится в рюкзак)
 func _wheel_hand(it: Dictionary) -> void:
@@ -300,7 +302,7 @@ func _wheel_hot(delta: float) -> void:
 	_wheel_hot_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(WHEEL_FILE):
 		return
-	var md := FileAccess.get_md5(WHEEL_FILE)
+	var md := FileWatch.md5(WHEEL_FILE)
 	if _wheel_md != "" and md != _wheel_md:
 		var nd := Game.reread(WHEEL_FILE) as WheelDef
 		if nd != null:

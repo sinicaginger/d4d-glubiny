@@ -398,7 +398,7 @@ func world_remake(opts: Dictionary) -> void:
 		o[k] = opts[k]
 	o["realms"] = _start_realms()
 	sv["world"]["opts"] = o
-	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways", "felled"]:
+	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways", "felled", "coal_mines", "veins"]:
 		sv.erase(k)
 	# где стояли герой, машина и птица — место на прежней земле: теперь там может быть озеро или скала. Все встают в начало
 	if sv.get("heroes") is Dictionary:
@@ -617,7 +617,7 @@ func leave_world() -> void:
 # У мира про каждого героя: задания, открытые места, карта, костры, время суток, сюжет (sv.heroes[id]).
 const HEROES := "user://heroes.save"
 const HERO_KEYS := ["name", "cls", "look", "level", "xp", "hp", "inv", "equip", "relics", "potions", "known", "umb", "ropes_given", "glow_given", "bow_given", "parry_told", "parry_n",
-	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met", "wonders"]
+	"warm", "rest", "stats", "skills", "spts", "kpts", "kills", "recipes", "food", "friends", "met", "wonders", "grown"]
 var hero_id := ""           # кем сейчас играем ("" — новый герой, ещё не создан)
 var hero_only := false      # окно создания героя из меню («Герои» → «Новый герой»): мир-фон, потом обратно в меню
 var pending_cls := 0
@@ -659,6 +659,11 @@ func class_index(cid: String) -> int:
 		if String((classes[i]["def"] as HeroClassDef).id) == cid:
 			return i
 	return 0
+
+## у героя есть уровни и опыт; нет — вместо них находки (config/hero_grow.tres, код — 12z4_hero_grow.gd)
+func levels_on() -> bool:
+	var d := load("res://config/hero_grow.tres") as HeroGrowDef if ResourceLoader.exists("res://config/hero_grow.tres") else null
+	return d == null or not d.enabled
 
 ## классы героя в игре (game_config classes_on); выключены — все начинают одинаково, config/hero_start.tres
 func classes_on() -> bool:

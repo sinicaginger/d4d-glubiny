@@ -2098,9 +2098,7 @@ func _stars_follow() -> void:
 		var r := maxf(50.0, cam.far * 0.92)
 		_stars_mi.scale = Vector3(r, r, r)
 
-func _stars_build() -> void:
-	var sh := Shader.new()
-	sh.code = """
+const STARS_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_front, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
 uniform float amount = 1.0;
@@ -2170,8 +2168,10 @@ void fragment() {
 	ALBEDO = c * amount * up;
 }
 """
+
+func _stars_build() -> void:
 	_stars_mat = ShaderMaterial.new()
-	_stars_mat.shader = sh
+	_stars_mat.shader = ShaderWarm.shader("stars", STARS_SHADER)
 	_stars_mat.render_priority = -100
 	var sp := SphereMesh.new()
 	sp.radius = 1.0
@@ -3163,6 +3163,7 @@ func _surf_wait_all() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE or what == NOTIFICATION_EXIT_TREE:
 		_surf_wait_all()
+		_mob3d_stop()
 
 # каждые 0.3 с при смене куска: какие куски не той подробности — в очередь (ближние первыми)
 # земля ещё достраивается (для стоп-кадра: Gfx.hold)
@@ -3496,7 +3497,7 @@ const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn",
 # то, что игра читает на ходу: правка действует сразу, мир не перестраивается
 const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
-	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed", "death_gold_loss", "death_lose_backpack",
+	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed",
 	"highway_title", "highway_text", "name_tower", "name_shrine", "name_ruin", "name_birds", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
 	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
 	"needs_enabled", "cold_rate", "cold_rate_dusk", "cloth_warm", "warm_day", "warm_fire", "warm_radius", "tired_minutes", "rest_sit", "needs_slow", "needs_stamina",
@@ -3551,8 +3552,10 @@ func _hot_land(nw: WorldDef, was: Dictionary) -> int:
 	return kept
 
 # отпечаток файла по содержимому: время изменения считается в секундах, две записи за секунду не различить
-func _hot_mtime(path: String) -> String:
-	return FileAccess.get_md5(ProjectSettings.globalize_path(path))
+# live — прямо с диска; проверка раз в секунду берёт отпечатки, снятые в фоне (scripts/common/file_watch.gd)
+func _hot_mtime(path: String, live := false) -> String:
+	var p := ProjectSettings.globalize_path(path)
+	return FileAccess.get_md5(p) if live else FileWatch.md5(p)
 
 # всё, кроме «косметики», в одну строку — чтобы понять, нужен ли рельеф заново
 # full — вместе с «косметикой», без одного неба: так видно, что мир не нужно даже перекрашивать
@@ -3575,10 +3578,14 @@ func _hot_sig(r: Resource, full := false) -> String:
 			out += nm + "=" + str(v) + ";"
 	return out
 
+var _hot_deps := {}   # отпечаток сцены вида → её файлы
+
 # сцена вида + её .tres (surface_env.tres и т. п.): правка любого из них — пересобрать вид
 func _hot_look_md5(lp: String) -> String:
 	var out := _hot_mtime(lp)
-	for d: String in ResourceLoader.get_dependencies(lp):
+	if not _hot_deps.has(out):   # из чего состоит сцена, спрашиваем, только когда она поменялась: для этого её надо читать целиком
+		_hot_deps = {out: ResourceLoader.get_dependencies(lp)}
+	for d: String in _hot_deps[out]:
 		var pth := d.get_slice("::", d.get_slice_count("::") - 1)
 		if pth.begins_with("uid://"):
 			pth = ResourceUID.uid_to_path(pth)
@@ -3591,14 +3598,14 @@ func _hot_dir_files() -> Array:
 	for dir: String in ["res://config/trees/", "res://config/rocks/", "res://config/materials/", "res://config/surface_biomes/", "res://config/clothes/", "res://config/zones/", "res://config/roads/", "res://config/villagers/"]:   # породы раньше биомов и земель
 		if not DirAccess.dir_exists_absolute(dir):
 			continue
-		var fs := Array(DirAccess.get_files_at(dir))
+		var fs := Array(FileWatch.files(dir))
 		fs.sort()
 		for f: String in fs:
 			if f.ends_with(".tres"):
 				out.append(dir + f)
 	for dir: String in ["res://config/finds/", "res://config/shelters/", "res://config/captured/", "res://config/oil_lakes/"]:   # находки, приюты, захваченные места, мазутные озёра
 		if DirAccess.dir_exists_absolute(dir):
-			for f: String in DirAccess.get_files_at(dir):
+			for f: String in FileWatch.files(dir):
 				if f.ends_with(".tres"):
 					out.append(dir + f)
 	return out
@@ -3633,34 +3640,38 @@ func _hot_needs_build(mw: String, mz: Dictionary) -> bool:
 	return nw != null and _hot_sig(nw) != _hot_sig(was_w)
 
 # путь → отпечаток
-func _hot_dir_mtimes() -> Dictionary:
+func _hot_dir_mtimes(live := false) -> Dictionary:
+	if live:
+		FileWatch.forget()
 	var out := {}
 	for pth: String in _hot_dir_files():
-		out[pth] = _hot_mtime(pth)
+		out[pth] = _hot_mtime(pth, live)
 	return out
 
 # файлы, что действуют на ходу целиком: палатка и костёр, погода, ночные чудища, истории, вид воды и костров
-const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/cliffs/"]
+const HOT_LIVE_FILES := ["res://config/ink.tres", "res://config/hero_figures/", "res://config/hero_faces/", "res://config/icons.tres", "res://config/craft.tres", "res://config/recipes/", "res://config/camp.tres", "res://config/story.tres", "res://config/story_dream_fields.tres", "res://config/tower_path.tres", "res://config/night_mobs/", "res://config/weather/", "res://config/water.tres", "res://config/fire.tres", "res://config/strike_fx.tres", "res://config/cliffs/"]
 var _hot_live_mt := {}
 
 func _hot_live() -> void:
 	var fs: Array = []
-	for pth: String in HOT_LIVE_FILES:
+	for pth: String in HOT_LIVE_FILES + ["res://config/worn.tres", "res://config/worn/"]:
 		if pth.ends_with("/"):
-			fs.append_array(Game._list_res(pth.trim_suffix("/")))
+			fs.append_array(FileWatch.res(pth.trim_suffix("/")))
 		elif FileAccess.file_exists(pth):
 			fs.append(pth)
 	for pth: String in fs:
 		var m := _hot_mtime(pth)
 		if _hot_live_mt.has(pth) and _hot_live_mt[pth] != m:
 			Game.reread(pth)
-			if pth == "res://config/water.tres":
+			if pth.begins_with("res://config/worn"):   # посадка надетых вещей
+				call("_worn_hot")
+			elif pth == "res://config/water.tres":
 				_water_look()
 			elif pth == "res://config/fire.tres":
 				_fire_look()
 			elif pth == "res://config/icons.tres":
 				call("_icons_hot", true)
-			elif pth.contains("/hero_figures/"):
+			elif pth.contains("/hero_figures/") or pth.contains("/hero_faces/"):
 				call("_figure_show")
 			elif pth.contains("/cliffs/") and sg_on and sg_mat != null:
 				_sg_textures()
@@ -3677,6 +3688,8 @@ func _surf_hot(delta: float, force := false) -> void:
 	if _hot_t < 1.0 and not force:
 		return
 	_hot_t = 0.0
+	if force:
+		FileWatch.forget()   # просят сейчас же: читаем с диска
 	_hot_live()
 	var wp := "res://config/world.tres"
 	var wd := _wdef()
@@ -4427,7 +4440,7 @@ func _surf_village() -> void:
 	# доска заданий у таверны (с жителями — только если village_board)
 	var bp := door + Vector3(2.6, 0, 1.2)
 	bp.y = _surf_h(bp)
-	if not npcs_on and _wdef().square_old or npcs_on and _wdef().village_board:
+	if not npcs_on and _wdef().square_old and _wdef().quests_on or npcs_on and _wdef().village_board:
 		_surf_board(bp)
 	# торговец на площади
 	merchant_cell = Vector2i(-1, -1)
@@ -4505,6 +4518,7 @@ func _npc_look(rng: RandomNumberGenerator, female: bool, shirt: Color) -> HeroLo
 	d.backpack = false
 	d.bedroll = false
 	d.gloves = false
+	d.face = absi(hash([d.skin, d.hair, d.hair_style, d.shirt])) % HeroAnime.FACES.size()   # лица у всех разные; без rng, чтобы мир не сдвинулся
 	return d
 
 # at — в какой деревне (пусто — в родной)
@@ -6639,6 +6653,8 @@ func _packs_tick(delta: float, now := false) -> void:
 	if not surface or _packs.is_empty():
 		return
 	var pp := player.global_position
+	if not now:
+		call("_mob3d_warm")
 	_packs_t -= delta
 	if _packs_t <= 0.0 or now:
 		_packs_t = 0.4
@@ -6666,6 +6682,11 @@ func _packs_tick(delta: float, now := false) -> void:
 	# по одному врагу, пока укладываемся в ~2 мс кадра: целая стая разом — заметный рывок на бегу
 	var t0 := Time.get_ticks_usec()
 	while not _packs_q.is_empty():
+		if not now and not _pack_ready(_packs_q[0]):
+			if _packs_q.size() < 2:
+				break
+			_packs_q.append(_packs_q.pop_front())   # модель ещё собирается в фоне: пока другая стая
+			break
 		if _pack_wake(_packs_q[0]):
 			_packs_q.pop_front()
 		if not now and Time.get_ticks_usec() - t0 > 2000:
@@ -6679,6 +6700,12 @@ func _pack_back(rec: Dictionary, pp: Vector3) -> void:
 		return
 	rec["m"] = (rec["m0"] as Array).duplicate(true)
 	rec.erase("dead_t")
+
+# модель следующего врага стаи уже собрана? (10_enemies.gd)
+func _pack_ready(rec: Dictionary) -> bool:
+	var ms: Array = rec["m"]
+	var i := int(rec.get("next", 0))
+	return i >= ms.size() or bool(call("_mob3d_ready", ms[i][1]))
 
 # ставит следующего врага стаи; true — стая вся на месте
 func _pack_wake(rec: Dictionary) -> bool:

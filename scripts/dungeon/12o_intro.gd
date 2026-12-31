@@ -236,7 +236,7 @@ func _weak_text() -> String:
 	if s == null or s.kind != 12 or _story().weak_hint == "":
 		return ""
 	var p: Dictionary = _heart_place() if s.target != "" else (_cap_live()[0] if not _cap_live().is_empty() else {})
-	return _story().weak_hint.format({"guard": int(p["lvl"]), "level": level}) if not p.is_empty() and _cap_gap(p) > 0 else ""
+	return _story().weak_hint.format({"guard": int(p["lvl"]), "level": _might()}) if not p.is_empty() and _cap_gap(p) > 0 else ""
 
 func _cap_free(p: Dictionary) -> void:
 	if bool(p["done"]):
@@ -878,7 +878,7 @@ func _rope_row() -> Dictionary:
 	var d := _story()
 	var t := _story_fmt(d.rope_hint if _rope_count() > 0 else d.rope_lost)
 	return {"title": d.rope_head, "desc": "[color=#ffe08a]%s[/color]\n\n[i]%s[/i]" % [_story_fmt(d.rope_title), t.left(1).to_upper() + t.substr(1)],
-		"progress": -1.0, "progress_text": "", "reward": "Награда: %d опыта" % _xp_worth("story", d.rope_xp) if d.rope_xp > 0 else "", "story": true}
+		"progress": -1.0, "progress_text": "", "reward": "Награда: %d опыта" % _xp_worth("story", d.rope_xp) if d.rope_xp > 0 and _lv_on() else "", "story": true}
 
 func _rope_tried() -> void:
 	if not _rope_asked():

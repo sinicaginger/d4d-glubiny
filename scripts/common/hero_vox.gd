@@ -102,6 +102,10 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		return
 	model.set_meta("look", d)
 	d = HeroAnime.resolve(d)   # фигура (HeroLookDef.figure) приносит свои пропорции
+	# надетые вещи (WornVox): что закрыто ими целиком, того у тела нет
+	var worn: Array = model.get_meta("worn", []) if d != null and d.enabled and not sprites else []
+	if not worn.is_empty():
+		d = WornVox.under(d, worn)
 	skeleton(sk, d)
 	model.add_to_group(CharInk.PEOPLE)
 	for ba in sk.get_children():
@@ -118,8 +122,9 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	var done := {}
 	# свои части из MagicaVoxel (HeroParts, поля own_*): герой с ними всегда из кубиков, картинки их не покажут
 	var mine := HeroParts.gather(sk, d)
+	var gear := WornVox.build(sk, d, mat, worn, mine) if not worn.is_empty() else {}
 	if not (mine["slots"] as Dictionary).is_empty():
-		_apply_own(sk, d, mat, cols, mine)
+		_apply_own(sk, d, mat, cols, mine, gear)
 		return
 	var ready := HeroAnime.meshes(sk, d, mat) if d.figure > 0 and not sprites else {}
 	for ba in sk.get_children():
@@ -129,12 +134,22 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 		if done.has(bn):
 			continue
 		done[bn] = true
+		var worn_n := ba.get_child_count()
+		if _wear(sk, ba, bn, gear):
+			if d.figure > 0 and not sprites and HeroParts.norm(bn) == "head" and ba.get_child_count() > worn_n:
+				for i in range(worn_n, ba.get_child_count()):   # примятые волосы и шапка — как голова: тень даёт только шар
+					(ba.get_child(i) as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_head_shadow(ba.get_child(worn_n), d)
+			continue
 		if d.figure > 0 and not sprites:
 			if ready.get(bn) != null:
 				var mi := MeshInstance3D.new()
 				mi.name = "HeroVox"
+				mi.set_meta("hero_vox", true)
 				mi.mesh = ready[bn]
 				ba.add_child(mi)
+				if HeroParts.norm(bn) == "head":
+					_head_shadow(mi, d)
 			continue
 		var g := _part(sk, bn, d)
 		if sprites:
@@ -145,6 +160,7 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				continue
 			var ps := PartSprite.new()
 			ps.name = "HeroVox"
+			ps.set_meta("hero_vox", true)
 			ps.pixel_size = pixel if pixel > 0.0 else g.s
 			ps.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			ps.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
@@ -193,15 +209,45 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 			continue
 		var mi := MeshInstance3D.new()
 		mi.name = "HeroVox"
+		mi.set_meta("hero_vox", true)
 		if g != null:
 			mi.mesh = g.mesh(cols, mat, 0.0 if d.minimal else d.shade, false, false, true)
 		if mi.mesh == null:
 			mi.free()
 			continue
 		ba.add_child(mi)
+	_tuck(sk, d)
+
+# крупный кубик: соседние части ложатся грань в грань и мерцают, поэтому внутренняя из пары на волос тоньше
+const TUCK := {"spine": 0.98, "thigh": 0.97, "forearm": 0.98}
+static func _tuck(sk: Skeleton3D, d: HeroLookDef) -> void:
+	if d.figure <= 0 or d.voxel <= HeroAnime.BIG_CUBE:
+		return
+	for ba in sk.get_children():
+		if ba is BoneAttachment3D:
+			var k: float = TUCK.get(String((ba as BoneAttachment3D).bone_name).trim_suffix(".L").trim_suffix(".R"), 1.0)
+			for ch in ba.get_children():
+				if k != 1.0 and ch is MeshInstance3D and ch.has_meta("hero_vox"):
+					(ch as MeshInstance3D).scale = Vector3(k, 1.0, k)
+
+# чёлка не пачкает лицо тенью: сама голова тени не даёт, вместо неё на землю падает тень простого шара, спрятанного внутри
+static func _head_shadow(mi: MeshInstance3D, d: HeroLookDef) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hs := d.head_size
+	var ball := SphereMesh.new()
+	ball.radius = 0.5
+	ball.height = 1.0
+	ball.radial_segments = 12
+	ball.rings = 6
+	var sh := MeshInstance3D.new()
+	sh.mesh = ball
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	sh.scale = Vector3(hs.x * 1.1, hs.y * 1.05, hs.z * 0.8)
+	sh.position = Vector3(0, hs.y * 0.55, -hs.z * 0.12)
+	mi.add_child(sh)
 
 # герой, у которого есть свои части: на каждой кости — своя часть или встроенная, поверх — убор и вещи за спиной
-static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Array, mine: Dictionary) -> void:
+static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Array, mine: Dictionary, gear := {}) -> void:
 	var own: Dictionary = mine["own"]
 	var over: Dictionary = mine["over"]
 	var look := HeroParts.fitted(d)
@@ -219,11 +265,14 @@ static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Arra
 		done[bn] = true
 		var p := HeroParts.norm(bn)
 		var ms: Array[ArrayMesh] = []
+		var bare := _wear(sk, ba, bn, gear)   # часть тела уже поставлена (или спрятана) вместе с вещью
 		var what := 3   # что рисовать встроенное: 1 — сама часть, 2 — волосы, рюкзак и плащ
-		if own.has(p):
+		if bare:
+			what = 0
+		if own.has(p) and not bare:
 			ms.append(HeroParts.mesh(own[p], cols, mat, d.own_shade))
 			what &= ~1
-		if p == "head" and own.has("hair"):
+		if p == "head" and own.has("hair") and not bare:
 			ms.append(HeroParts.mesh(own["hair"], cols, mat, d.own_shade))
 			what &= ~2
 		for q: Array in over.get(p, []):
@@ -242,6 +291,30 @@ static func _apply_own(sk: Skeleton3D, d: HeroLookDef, mat: Material, cols: Arra
 			mi.set_meta("hero_vox", true)
 			mi.mesh = m
 			ba.add_child(mi)
+
+# надетое на этой кости (WornVox.build). true — и сама часть тела уже поставлена: примята шапкой или спрятана в обувь
+static func _wear(sk: Skeleton3D, ba: Node, bn: String, gear: Dictionary) -> bool:
+	if gear.is_empty():
+		return false
+	var ms: Array = gear["add"].get(bn, [])
+	var swap: bool = gear["swap"].has(bn)
+	if swap:
+		ms = (gear["swap"][bn] as Array) + ms
+	for m: ArrayMesh in ms:
+		var mi := MeshInstance3D.new()
+		mi.name = "HeroVox"
+		mi.set_meta("hero_vox", true)
+		mi.mesh = m
+		ba.add_child(mi)
+	if bn == "hips":
+		for q: Array in gear["flaps"]:
+			var f := WornFlap.new()
+			f.name = "HeroVox"
+			f.set_meta("hero_vox", true)
+			f.setup(sk, q[0], q[1], q[3])
+			f.position.y = q[2]
+			ba.add_child(f)
+	return swap
 
 ## пропорции скелета (HeroLookDef «Скелет»): длины костей от исходных (запоминаются в meta, чтобы не копилось)
 ## кто ближе по умолчанию (без hero.aseprite): живот → бёдра → грудь → голова → руки

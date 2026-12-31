@@ -95,7 +95,7 @@ func _rg_find() -> Vector2i:
 		var s := float(e[0]) - absf(_dry_len(way) - d.top_way) / d.top_way - _fp_hard(way) * 2.0
 		if _fp_boss_near(c):
 			s -= 2.0
-		s -= float(maxi(0, _land_level(c) - level - 5)) * 0.1
+		s -= float(maxi(0, _land_level(c) - _might() - 5)) * 0.1
 		if surf_marks.any(func(m: Dictionary) -> bool: return Vector2((m["cell"] as Vector2i) - c).length() < 32.0):   # чужая вышка рядом заслоняет вид
 			s -= 1.2
 		if s > bs:

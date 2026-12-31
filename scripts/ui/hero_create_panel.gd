@@ -11,10 +11,10 @@ signal changed(look: Dictionary)          ## что поменяно относ�
 signal done(look: Dictionary, hero_name: String)
 signal turn(radians: float)               ## повернуть героя (тянут мышью по левой части экрана)
 
-@export var fields := PackedStringArray(["figure", "hair_style", "own_head", "own_hat", "own_body", "own_arms", "own_legs", "own_back", "bangs", "hair_length", "hair", "skin", "eyes", "shirt", "trim",
+@export var fields := PackedStringArray(["figure", "face", "hair_style", "own_head", "own_hat", "own_body", "own_arms", "own_legs", "own_back", "bangs", "hair_length", "hair", "skin", "eyes", "shirt", "trim",
 	"pants", "boots", "sleeves", "skirt", "collar", "cape", "backpack", "gloves", "belt", "boot_height"])
 @export var titles := {
-	"figure": "Фигура", 	"hair_style": "Причёска", "bangs": "Чёлка", "hair_length": "Длина волос", "hair": "Волосы", "skin": "Кожа",
+	"figure": "Фигура", "face": "Лицо", "hair_style": "Причёска", "bangs": "Чёлка", "hair_length": "Длина волос", "hair": "Волосы", "skin": "Кожа",
 	"eyes": "Глаза", "shirt": "Рубаха", "trim": "Отделка", "pants": "Штаны", "boots": "Сапоги", "sleeves": "Рукава",
 	"skirt": "Юбка", "collar": "Воротник", "cape": "Плащ", "backpack": "Рюкзак", "gloves": "Перчатки", "belt": "Пояс",
 	"boot_height": "Высота сапог", "glove_color": "Цвет перчаток", "belt_color": "Цвет пояса", "backpack_color": "Цвет рюкзака",

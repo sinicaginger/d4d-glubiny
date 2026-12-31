@@ -287,8 +287,7 @@ func _world_begin() -> void:
 	elif back:
 		pass   # герой уже знает, где он
 	elif wild_now and wild_cell.x >= 0:
-		_say("Иди куда хочешь, в любую сторону", 5.0)
-		_say("На карте (M): «?» — что-то интересное" if wd0.on_finds and wd0.finds_on_map == 1 else "Деревня отмечена на карте (M)", 5.0)
+		pass   # в поле без наставлений: дальше мысли героя (13e_guide.gd)
 	else:
 		_say(("Деревня. Задания дают жители, вокруг — входы в пещеры." if _circle_on() else "Деревня. Задания дают жители, в таверне отдыхают, вокруг — входы в пещеры.") if not village_npcs.is_empty() else "Деревня. В таверне берут задания и отдыхают, вокруг — входы в пещеры.")
 	wild_now = false
@@ -377,7 +376,7 @@ func _explore_tick(delta: float) -> void:
 
 # святилище надмира: одно благословение навсегда (у героя), потом камень гаснет
 func _world_shrine(it: Dictionary) -> void:
-	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 к здоровью"],
+	var opts := [["dmg", 0.1, "Благословение силы: +10% урона"], ["hp", 8.0, "Благословение жизни: +8 HP"],
 		["crit", 0.06, "Благословение удачи: +6% крита"], ["spd", 0.07, "Благословение ветра: +7% скорости"],
 		["armor", 1.5, "Благословение камня: +1.5 брони"]]
 	var o: Array = opts[randi() % opts.size()]
@@ -605,15 +604,7 @@ func _world_end_run(won: bool) -> bool:
 	_death_close()
 	if call("_try_death"):   # проба биома: ничего не теряется
 		return true
-	var wd := _wdef()
-	var lost := int(float(int(sv.get("gold", 0))) * wd.death_gold_loss)
-	sv["gold"] = int(sv.get("gold", 0)) - lost
-	var bag := 0
-	if wd.death_lose_backpack:
-		for i in range(HOTBAR, inv.size()):
-			if not (inv[i] as Dictionary).is_empty():
-				bag += 1
-			inv[i] = {}
+	var lost := _death_loss()   # что пропадает: config/death.tres, 12z3_death.gd
 	timed.clear()
 	_recalc()
 	player_hp = max_hp
@@ -624,8 +615,8 @@ func _world_end_run(won: bool) -> bool:
 	_wake_up()
 	var at_tent := _tent_wake()
 	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else _wake_said()) % who, 3.0, Color(1.0, 0.6, 0.55))
-	if lost > 0 or bag > 0:
-		_log("Потеряно: %d золота%s" % [lost, ", вещей из рюкзака: %d" % bag if bag > 0 else ""], Color(1.0, 0.6, 0.55))
+	if lost != "":
+		_log(lost, Color(1.0, 0.6, 0.55))
 	return true
 
 func _wake_said() -> String:
@@ -680,6 +671,10 @@ func _death_open() -> void:
 		(hb.get_node("Respawn") as Button).pressed.connect(func() -> void: _world_end_run(false))
 		(hb.get_node("Exit") as Button).pressed.connect(func() -> void:
 			_death_close()
+			if try_biome == null:   # проба биома ничего не отнимает
+				_death_loss()
+				timed.clear()
+				_recalc()
 			player_hp = max_hp * 0.5   # сохраняется живым — очнётся там, где был сохранён
 			_hero_save()
 			Game.go(Game.SCENE_MENU))
@@ -789,7 +784,7 @@ func _quest_progress_of(q: Dictionary) -> Array:   # [доля, текст]
 	return [1.0 if bool(q.get("done", false)) else 0.0, "готово" if bool(q.get("done", false)) else "не пройдено"]
 
 func _quest_reward_text(q: Dictionary) -> String:
-	return "%d зол., %d опыта" % [int(q["gold"]), int(q["xp"])]
+	return "%d зол.%s" % [int(q["gold"]), _xp_txt(int(q["xp"]))]
 
 func _new_quest(only: Array = []) -> Dictionary:
 	var wd := _wdef()
@@ -804,10 +799,10 @@ func _new_quest(only: Array = []) -> Dictionary:
 	var kind: String = kinds[randi() % kinds.size()]
 	# по уровню героя: «ступень» сложности — четверть пути по землям; пещеры и материалы не дальше, чем по силам
 	var by_lv := wd.quests_by_level and not _lands().is_empty()
-	var lv_max := level + wd.quest_level_ahead
+	var lv_max := _might() + wd.quest_level_ahead
 	var open_locs: Array[LocationDef] = []
 	for l: LocationDef in Game.locations():
-		if l != null and Game.is_open(l) and (not by_lv or (_cave_level(l) <= lv_max and _cave_level(l) >= level - 5)):
+		if l != null and Game.is_open(l) and (not by_lv or (_cave_level(l) <= lv_max and _cave_level(l) >= _might() - 5)):
 			open_locs.append(l)
 	if by_lv and open_locs.is_empty():   # хотя бы самая лёгкая открытая пещера
 		for l: LocationDef in Game.locations():
@@ -818,7 +813,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 		if md.quests and (not by_lv or _mat_level(md) <= lv_max):
 			mats.append(md)
 	if by_lv:   # то, что для тебя уже слишком просто, — только если больше нечего
-		var fresh := mats.filter(func(md: MaterialDef) -> bool: return _mat_level(md) >= level - 5)
+		var fresh := mats.filter(func(md: MaterialDef) -> bool: return _mat_level(md) >= _might() - 5)
 		if not fresh.is_empty():
 			mats = fresh
 	if (kind == "clear" or kind == "delve") and open_locs.is_empty():
@@ -841,7 +836,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 					var lv := _land_levels(zi)
 					if zi > 0 and lv.x > lv_max:
 						continue
-					if lv.y < level - 3 and zi < _quest_tier_of(level):
+					if lv.y < _might() - 3 and zi < _quest_tier_of(_might()):
 						continue   # земли, где враги для тебя уже «зелёные»/серые — не предлагаем
 					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2, lv.x])
@@ -850,7 +845,7 @@ func _new_quest(only: Array = []) -> Dictionary:
 					for m: String in _land_mobs(zi):
 						pool.append([m, zi * 2])
 			for l: LocationDef in open_locs:
-				if by_lv and _cave_level(l) < level - 5:
+				if by_lv and _cave_level(l) < _might() - 5:
 					continue
 				for m: String in Game.biome(l.biome).get("mobs", []):
 					pool.append([m, l.tier * 2, _cave_level(l)] if by_lv else [m, l.tier * 2])
@@ -1187,7 +1182,7 @@ func _own_quest_id(d: QuestDef) -> String:
 # можно ли сейчас предложить: уровень, очередь (after), не взято и не сделано
 func _own_quest_ok(d: QuestDef) -> bool:
 	var id := _own_quest_id(d)
-	if level < d.level_from or (d.level_to > 0 and level > d.level_to):
+	if _might() < d.level_from or (d.level_to > 0 and _might() > d.level_to):
 		return false
 	if d.after != "" and not poi_done.has("q:" + d.after.trim_suffix(".tres")):
 		return false
@@ -1277,23 +1272,27 @@ func _quest_progress(q: Dictionary) -> void:
 
 func _quest_on_kill(kind: String) -> void:
 	_story_event(1, kind)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "hunt" and String(q.get("mob", "")) == kind and not bool(q.get("done", false)):
 			q["have"] = int(q["have"]) + 1
 			_quest_progress(q)
 
 func _quest_on_floor() -> void:
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q["kind"]) == "delve" and String(q.get("loc", "")) == String(loc.get("id", "")):
 			q["have"] = maxi(int(q["have"]), run_floor)
 			_quest_progress(q)
 
 func _quest_on_clear(id: String) -> void:
 	_story_event(6, id)
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if String(q.get("loc", "")) == id and String(q["kind"]) != "hunt":
 			q["have"] = int(q.get("need", 1))
 			_quest_progress(q)
+
+# есть ли в игре задания вообще: от этого вкладка «Квесты», клавиша J и список справа
+func _quests_on() -> bool:
+	return world_on and (_wdef().quests_on or _wdef().village_npcs or _story() != null and _story().enabled)
 
 func _quest_hud() -> void:
 	for q: Dictionary in quests:   # «принести» готово, когда в сумке хватает
@@ -1312,7 +1311,7 @@ func _quest_hud() -> void:
 	var by := {}
 	var order: Array[String] = []
 	var twin := _story_twin()
-	for q: Dictionary in quests:
+	for q: Dictionary in quests if _quests_on() else []:
 		if q == twin:
 			continue   # уже стоит в истории одной строкой
 		var nm := _quest_name0(q)
@@ -1685,7 +1684,7 @@ func _quest_card(q: Dictionary) -> Dictionary:
 		task += "\nСложность: ур. %d" % int(q["lvl"])
 	task += "\n" + _quest_where_turn(q)
 	return {"title": _quest_name0(q), "giver": _quest_giver_text(q), "ask": "«%s»" % _quest_desc(q).replace("\n", " "),
-		"task": task, "bring": bring, "reward": "%d золота · %d опыта" % [int(q["gold"]), _xp_worth("quest", int(q["xp"]))]}
+		"task": task, "bring": bring, "reward": "%d золота%s" % [int(q["gold"]), _xp_txt(_xp_worth("quest", int(q["xp"])), " · ")]}
 
 var _smith_npc := {}
 func _open_smith(n: Dictionary) -> void:
@@ -1764,15 +1763,15 @@ func _refresh_tavern(tab := "") -> void:
 			rows.append(sr)
 			_tavern_actions.append(["smith", {}])
 			call("_forge_rows", rows)
-	var info := "Уровень %d · золото %d · здоровье %d/%d · взято заданий %d из %d" % [
-		level, int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
+	var info := ("Уровень %d · " % level if _lv_on() else "") + "золото %d · HP %d/%d · взято заданий %d из %d" % [
+		int(sv.get("gold", 0)), int(player_hp), int(max_hp), quests.size(), wd.quests_active]
 	if tab != "board":
 		# путь между спасёнными деревнями (и домой)
 		for vz: Dictionary in _travel_spots():
 			if Vector2(_cell_of(player.global_position) - (vz["cell"] as Vector2i)).length() > 12.0:
 				rows.append({"text": "Путь: %s" % vz["name"], "button": "Идти", "enabled": true})
 				_tavern_actions.append(["travel", vz])
-	var rest := "" if tab == "board" else ("Отдохнуть: здоровье и мана полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
+	var rest := "" if tab == "board" else ("Отдохнуть: HP и MP полностью (%d зол.)" % wd.rest_cost if not _circle_on() else wd.circle_rest)
 	var kp := host if not host.is_empty() else _npc_of_role("keeper") if npcs else {}
 	if not kp.is_empty() and tab != "board":
 		info = "«%s»  ·  %s" % [_npc_hello(kp), info]
@@ -1876,7 +1875,7 @@ func _tavern_rest() -> void:
 	timed.clear()
 	_needs_full()
 	_recalc()
-	_log("Отдых: здоровье, мана, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
+	_log("Отдых: HP, MP, тепло и бодрость полные", Color(0.7, 1.0, 0.7))
 	_hero_save()
 	if tavern_ui != null and tavern_ui.visible:
 		_refresh_tavern()
@@ -2121,6 +2120,16 @@ func _is_night() -> bool:
 	var dc := _cycle()
 	return day_time < dc.dawn or day_time > dc.dusk
 
+# насколько ночь уже страшная: 0 — день, с заката (dusk) растёт, полная с night_start до dawn_start, к рассвету (dawn) снова 0
+func _night_dread() -> float:
+	var dc := _cycle()
+	var t := day_time
+	if t > dc.dusk:
+		return clampf((t - dc.dusk) / maxf(0.001, dc.night_start - dc.dusk), 0.0, 1.0)
+	if t < dc.dawn:
+		return clampf((dc.dawn - t) / maxf(0.001, dc.dawn - dc.dawn_start), 0.0, 1.0)
+	return 0.0
+
 # фаза в виде словаря значений; use_scene — из surface_env и солнца сцены
 func _phase_vals(ph: DayPhaseDef) -> Dictionary:
 	var out := _phase_vals0(ph)
@@ -2357,7 +2366,7 @@ func _day_tick(delta: float) -> void:
 		_dn_written.clear()
 	var flow := 1.0 if _atmo.is_empty() else minf(1.0, delta * 0.6)
 	_sky_flow(flow)
-	var v := _day_vals()
+	var v := _dread_sky(_day_vals())   # страшная ночь (12z_dread.gd): красит небо, туман и свет поверх обычных
 	var tgt := _atmo_target()
 	_atmo = tgt if _atmo.is_empty() else _mix_vals(_atmo, tgt, flow)
 	var a := _atmo
@@ -2877,13 +2886,13 @@ func _wizard_door(it: Dictionary) -> void:
 
 # совет при входе в землю: по силам ли она герою (уровень героя против уровня врагов)
 func _land_advice(lv0: int, lv1: int) -> String:
-	if level >= lv1 + 3:
-		return "\nтебе здесь уже легко — опыта мало, иди дальше"
-	if level >= lv0:
+	if _might() >= lv1 + 3:
+		return "\nтебе здесь уже легко — %s" % ("опыта мало, иди дальше" if _lv_on() else "иди дальше")
+	if _might() >= lv0:
 		return ""
-	if level >= lv0 - 2:
+	if _might() >= lv0 - 2:
 		return "\nвраги чуть сильнее тебя — осторожно"
-	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - level)
+	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - _might())
 
 
 # ───── СОЗДАНИЕ ГЕРОЯ: окно scenes/ui/hero_create_panel.tscn на фоне домашней зоны ─────
@@ -2941,6 +2950,7 @@ func _open_create() -> void:
 			cl.append({"name": String(c["name"]), "desc": String(c.get("desc", ""))})
 		create_ui.call("set_classes", cl, cls)
 	_set_scr("create")
+	_worn_check()
 
 func _close_create(d: Dictionary, nm: String) -> void:
 	hero_look_d = d
@@ -2975,6 +2985,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 	tp_on = _create_tp
 	player.rotation.y = _create_yaw
 	_set_scr("play")
+	_worn_check()
 	_orbit_reset()
 	_hero_save()
 
@@ -3000,6 +3011,7 @@ func _figure_show() -> void:
 # пересобрать кубики героя с новой внешностью
 func _hero_relook() -> void:
 	_hp_dirty = true
+	set("_ink_t", 0.0)   # обводка (13b3_ink.gd) — сразу, не ждать обхода
 	if not _hh_mt.is_empty():
 		_hh_mt["o"] = HeroParts.stamp(_hero_look())   # часть выбрали в окне — это не правка файла
 	if tp_root == null or not is_instance_valid(tp_root):
@@ -3007,6 +3019,7 @@ func _hero_relook() -> void:
 	var model := tp_root.get_node_or_null("Model")
 	var look := _hero_look()
 	if model != null and model.has_method("drive") and look != null and CFG.hero_model == null:
+		_worn_put(model)   # что надето (05c_worn.gd)
 		HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
 
 # камера спереди: герой в левой части экрана, справа — окно
@@ -3164,7 +3177,7 @@ func _story_have(s: StoryStepDef) -> int:
 	match s.kind:
 		12: return int(call("_cap_freed_of", s.target)) if s.target != "" else int(call("_cap_freed"))
 		2: return _mat_count(s.target)
-		8: return level
+		8: return level if _lv_on() else 9999   # без уровней такой шаг уже пройден
 		11:
 			if s.count_all:
 				return maxi(story_n, int(get("dlv_n")))
@@ -3240,8 +3253,8 @@ func _story_check() -> void:
 	Audio.play("quest_done")
 	if s.reward_gold > 0:
 		sv["gold"] = int(sv.get("gold", 0)) + s.reward_gold
-	if s.reward_gold > 0 or s.reward_xp > 0:
-		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % _xp_worth("story", s.reward_xp))] if s.reward_xp > 0 else []))), Color(1.0, 0.85, 0.3))
+	if s.reward_gold > 0 or s.reward_xp > 0 and _lv_on():
+		_log("Награда: %s" % ", ".join(PackedStringArray(([("%d зол." % s.reward_gold)] if s.reward_gold > 0 else []) + ([("%d опыта" % _xp_worth("story", s.reward_xp))] if s.reward_xp > 0 and _lv_on() else []))), Color(1.0, 0.85, 0.3))
 	if s.reward_xp > 0:
 		_gain_xp(s.reward_xp, "story", _story_fmt(s.title), true)
 	story_i += 1
@@ -3409,7 +3422,7 @@ func _story_row() -> Dictionary:
 	var gift: Array[String] = []
 	if s.reward_gold > 0:
 		gift.append("%d зол." % s.reward_gold)
-	if s.reward_xp > 0:
+	if s.reward_xp > 0 and _lv_on():
 		gift.append("%d опыта" % _xp_worth("story", s.reward_xp))
 	return {"title": sec["title"], "desc": t, "progress": float(have) / need if need > 1 else -1.0, "progress_text": "%d из %d" % [have, need] if need > 1 else "",
 		"reward": "Награда: " + ", ".join(gift) if not gift.is_empty() else "", "story": true}
@@ -3829,7 +3842,7 @@ func _hero_anim_tick(delta: float) -> void:
 	_ase_check -= delta
 	if _ase_check <= 0.0 and CFG.hero_sprites_pixel_art and CFG.hero_sprites_aseprite != "":
 		_ase_check = 1.0
-		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileAccess.get_modified_time(CFG.hero_sprites_aseprite) != _ase_mtime:
+		if FileAccess.file_exists(CFG.hero_sprites_aseprite) and FileWatch.time(CFG.hero_sprites_aseprite) != _ase_mtime:
 			_hero_relook()
 			_log("Картинки героя обновлены из Aseprite", Color(0.8, 0.9, 1.0))
 
@@ -3839,8 +3852,8 @@ var _hh_t := 0.0
 func _hero_hot_cfg() -> void:
 	var lp := "res://config/hero_look.tres"
 	var gp := "res://config/game_config.tres"
-	var ml := FileAccess.get_modified_time(lp) if FileAccess.file_exists(lp) else 0
-	var mg := FileAccess.get_modified_time(gp) if FileAccess.file_exists(gp) else 0
+	var ml := FileWatch.time(lp) if FileAccess.file_exists(lp) else 0
+	var mg := FileWatch.time(gp) if FileAccess.file_exists(gp) else 0
 	var mo := HeroParts.stamp(_hero_look())   # свои части: файл .vox пересохранили — сразу в игре
 	if _hh_mt.is_empty():
 		_hh_mt = {"l": ml, "g": mg, "o": mo}
@@ -3875,4 +3888,3 @@ func _hero_hot_cfg() -> void:
 		_ase_cache = {}
 		_hero_relook()
 		_log("Герой обновлён из настроек", Color(0.8, 0.9, 1.0))
-

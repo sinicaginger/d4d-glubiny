@@ -94,6 +94,11 @@ func apply_volumes() -> void:
 	_bus_vol("Ambient", def.ambient_volume)
 	_bus_vol("UI", def.ui_volume)
 
+# мир затих: музыка и звуки вокруг тише, шаги и удары слышны (переход в страшную ночь, 12z1_dread_wave.gd)
+func hush(k: float) -> void:
+	_bus_vol("Music", def.music_volume * (1.0 - k))
+	_bus_vol("Ambient", def.ambient_volume * (1.0 - k))
+
 func _bus_vol(b: String, v: float) -> void:
 	var i := AudioServer.get_bus_index(b)
 	if i >= 0:
@@ -101,11 +106,11 @@ func _bus_vol(b: String, v: float) -> void:
 
 # в редакторе: audio.tres поменяли или в папку положили файл — игра подхватит на ходу
 func _stamp() -> String:
-	var s := str(FileAccess.get_modified_time(DEF_PATH))
+	var s := str(FileWatch.time(DEF_PATH))
 	for f: String in ["music", "ambient", "sfx"]:
 		var dir := "res://sounds/%s/" % f
 		if DirAccess.dir_exists_absolute(dir):
-			for n in DirAccess.get_files_at(dir):
+			for n in FileWatch.files(dir):
 				if n.ends_with(".import"):   # появляется, когда редактор файл уже принял
 					s += n
 	return s

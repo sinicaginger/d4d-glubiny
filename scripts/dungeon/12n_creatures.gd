@@ -128,6 +128,10 @@ func _cr_land_density(_land: Vector2i) -> float:
 func _cr_land_rare(_land: Vector2i) -> int:
 	return _crd().rare_one_in
 
+# выпал ли редкий окрас. roll — бросок, one_in — один из стольких → 12n4b_friend_ways.gd
+func _cr_is_rare(_k: CreatureDef, roll: int, one_in: int) -> bool:
+	return roll % maxi(1, one_in) == 0
+
 func _cr_settle(land: Vector2i, w: String) -> void:
 	var d := _crd()
 	var rng := RandomNumberGenerator.new()
@@ -158,7 +162,7 @@ func _cr_settle(land: Vector2i, w: String) -> void:
 			for i in rng.randi_range(mini(who.group.x, who.group.y), maxi(who.group.x, who.group.y)):
 				var p := _cc(c) + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)) * (0.0 if i == 0 else 1.0)
 				if _cr_cell_ok(_cell_of(p)):
-					_cr_births.append([who, p, rng.randi() % maxi(1, _cr_land_rare(land)) == 0, land])
+					_cr_births.append([who, p, _cr_is_rare(who, rng.randi(), _cr_land_rare(land)), land])
 			return
 		kinds.erase(who)
 
@@ -492,9 +496,11 @@ func _cr_pity(k: CreatureDef) -> bool:
 func _cr_glow(lk: CreatureLook, k: CreatureDef, delta: float) -> void:
 	if k.light > 0.0:
 		lk.lamp_k = move_toward(lk.lamp_k, (1.0 if not surface or _is_night() else 0.35) * (1.25 if _clim < -0.01 else 1.0), delta * 0.5)
-	if k.form == CreatureLook.FLAME and randf() < delta * (2.2 - 1.8 * lk.doze):
+	if CreatureLook.is_flame(k.form) and randf() < delta * (2.2 - 1.8 * lk.doze):
 		var a := randf() * TAU
 		_burst(lk.global_position + Vector3(cos(a) * 0.2, lk.top * randf_range(0.5, 0.95), sin(a) * 0.2), k.glow.lerp(k.belly, randf()), 1, 0.8)
+	elif CreatureLook.is_bolt(k.form) and randf() < delta * (1.2 - lk.doze):
+		_burst(lk.global_position + Vector3(0, lk.top * randf_range(0.3, 0.8), 0), k.glow, 1, 2.2)
 
 func _cr_blind() -> bool:
 	return CFG.test_on and CFG.god_unseen
@@ -633,7 +639,15 @@ func _cr_food(k: CreatureDef) -> String:
 # что отдать при знакомстве: кому угощение не обязательно, у того не тратим что попало, только любимое
 func _cr_gift(k: CreatureDef) -> String:
 	var food := _cr_food(k)
-	return "" if k.no_food and not _cr_loves(k, food) else food
+	return "" if _cr_nofood(k) and not _cr_loves(k, food) else food
+
+# → 12n4b_friend_ways.gd: у каждого свой способ подружиться
+func _cr_nofood(k: CreatureDef) -> bool:
+	return k.no_food
+
+# чего он ещё ждёт. Пусто — можно знакомиться
+func _cr_way_say(_c: Dictionary) -> String:
+	return ""
 
 func _cr_likes(k: CreatureDef) -> String:
 	var out: Array[String] = []
@@ -715,8 +729,11 @@ func _interact_text(it: Dictionary) -> String:
 	var k: CreatureDef = (it["c"] as Dictionary)["def"]
 	if not cr_meet.is_empty():
 		return ""      # подсказка — под самим кольцом (_cr_ring_draw)
+	var wait := _cr_way_say(it["c"])
+	if wait != "":
+		return wait
 	var food := _cr_gift(k)
-	if food == "" and k.no_food:
+	if food == "" and _cr_nofood(k):
 		return "[E] Протянуть руки: %s" % k.title
 	if food == "":
 		return "%s. %s" % [k.title, _crd().no_food_text % _cr_likes(k)]
@@ -734,8 +751,12 @@ func _interact() -> void:
 	if not _cr_alive(c):
 		return
 	var k: CreatureDef = c["def"]
+	var wait := _cr_way_say(c)
+	if wait != "":
+		_say(wait, 2.5)
+		return
 	var food := _cr_gift(k)
-	if food == "" and not k.no_food:
+	if food == "" and not _cr_nofood(k):
 		_say(_crd().no_food_text % _cr_likes(k), 2.0)
 		return
 	if food != "":
@@ -908,12 +929,12 @@ func _cr_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [CR_FILE] + Game._list_res(CR_DIR.trim_suffix("/")):
+	for f: String in [CR_FILE] + FileWatch.res(CR_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_md5(f)
+			md[f] = FileWatch.md5(f)
 			var v := (load(f) as CreatureDef).own_vox if load(f) is CreatureDef else ""
 			if v != "" and FileAccess.file_exists(v):
-				md[v] = FileAccess.get_modified_time(v)
+				md[v] = FileWatch.time(v)
 	if not _cr_md.is_empty() and md != _cr_md:
 		for f: String in md:
 			if f.ends_with(".tres") and md[f] != _cr_md.get(f, ""):

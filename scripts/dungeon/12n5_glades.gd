@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12n4_tame.gd"
+extends "res://scripts/dungeon/12n4f_friend_gifts.gd"
 # НАСЕЛЁННЫЕ ПОЛЯНЫ: просторные места с разными стаями и хозяином-боссом, большей частью прямо на дорогах между деревнями и приютами.
 # Настройки — config/glades.tres (GladesDef), кто живёт — config/glades/*.tres (GladeDef).
 # Стаи лежат там же, где все остальные (_packs, 07f_surface.gd), с полем "glade": голубая дорога такие не обходит (12f_way.gd).
@@ -406,9 +406,9 @@ func _glade_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [GLADE_FILE] + Game._list_res(GLADE_DIR.trim_suffix("/")):
+	for f: String in [GLADE_FILE] + FileWatch.res(GLADE_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_md5(f)
+			md[f] = FileWatch.md5(f)
 	if not _glade_md.is_empty() and md != _glade_md and try_biome == null:
 		for f: String in md:
 			if md[f] != _glade_md.get(f, ""):

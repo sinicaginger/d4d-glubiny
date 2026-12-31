@@ -102,7 +102,7 @@ func _wev_free(pp: Vector3) -> bool:
 			return false
 	if d.calm:
 		for e: Dictionary in enemies:
-			if bool(e["aggro"]) and is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(pp) < 35.0:
+			if bool(e["aggro"]) and not e.has("stroll") and is_instance_valid(e["node"]) and (e["node"] as Node3D).global_position.distance_to(pp) < 35.0:
 				return false
 	return true
 
@@ -1014,9 +1014,9 @@ func _wev_hot() -> void:
 	if not OS.has_feature("editor"):
 		return
 	var md := {}
-	for f: String in [WAY_FILE] + Game._list_res(WAY_DIR.trim_suffix("/")):
+	for f: String in [WAY_FILE] + FileWatch.res(WAY_DIR.trim_suffix("/")):
 		if FileAccess.file_exists(f):
-			md[f] = FileAccess.get_modified_time(f)
+			md[f] = FileWatch.time(f)
 	if not _wev_md.is_empty() and md != _wev_md:
 		for f: String in md:
 			if md[f] != _wev_md.get(f, 0):

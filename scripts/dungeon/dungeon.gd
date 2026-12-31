@@ -1,6 +1,6 @@
-extends "res://scripts/dungeon/13d_wheel.gd"
+extends "res://scripts/dungeon/13f_strike_fx.gd"
 # ГЛУБИНЫ · подземелье · главный скрипт сцены: ввод и игровой цикл
-# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → 02_api → … → 13_hud → 13b_voxel_sprites → 13b2_news → 13c_menu → 13d_wheel → 13e_guide → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 
 # ───────────────────────── ЭКРАНЫ И МЕНЮ ─────────────────────────
 
@@ -29,7 +29,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "hchest"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "hchest", "frname"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -55,10 +55,12 @@ func _set_scr(s: String) -> void:
 		cargo_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
+	if s != "frname" and _fh_name_ui != null:
+		_fh_name_ui.hide()
 	if s != "hchest" and hchest_ui != null:
 		hchest_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "hchest"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "hchest" or s == "frname"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -147,6 +149,11 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
 	var k: Key = (event as InputEventKey).physical_keycode
+	if scr == "frname":   # имя новому другу (12n2e_friends_hp.gd): буквы — полю ввода
+		if k == KEY_ESCAPE:
+			_fh_named("")
+			get_viewport().set_input_as_handled()
+		return
 	if _menu_key(k):
 		get_viewport().set_input_as_handled()
 		return
@@ -215,14 +222,14 @@ func _input(event: InputEvent) -> void:
 	if k == KEY_TAB or k == KEY_I:
 		_open_inv(false)
 		get_viewport().set_input_as_handled()
-	elif k == KEY_J and world_on:
+	elif k == KEY_J and _quests_on():
 		_open_quests(1, false)   # журнал: взятые задания
 		get_viewport().set_input_as_handled()
 	elif k == KEY_Y and hud_ui.has_method("toggle_log_full"):
 		# весь лог: мышь отпускается, чтобы листать колесом над сообщениями; Y ещё раз — закрыть
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if hud_ui.toggle_log_full() else _mouse_play_mode()
 		get_viewport().set_input_as_handled()
-	elif k == KEY_K and call("_pd").enabled:
+	elif k == KEY_K and call("_pd").enabled and (_lv_on() or _skills_on()):
 		_open_prog()
 		get_viewport().set_input_as_handled()
 	elif _skill_key(k) != "" and _skill_use(_skill_key(k)):
@@ -574,7 +581,7 @@ func _physics_process(delta: float) -> void:
 	if water_run:
 		swimming = false
 	if swimming:
-		spd *= CFG.swim_speed * (1.0 + _lt_fx("swim"))
+		spd *= CFG.swim_speed * (1.0 + _lt_fx("swim")) * _ferry_k()   # друг перевозит (12n4d_friend_paths.gd)
 	elif in_pool and not water_run and (pn == "вода" or pn == "чернила"):
 		spd *= minf(1.0, 0.6 * (1.0 + _lt_fx("swim")))
 	if webs.has(pc):
@@ -602,11 +609,12 @@ func _physics_process(delta: float) -> void:
 			spd *= _water_run_k()
 			stamina = maxf(0.0, stamina - _water_run_cost() * delta)
 		elif not bool(S.get("feather", false)) and not riding and grounded:
-			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost if swimming else SPRINT_COST) * delta)
+			stamina = maxf(0.0, stamina - (CFG.swim_sprint_cost * _ferry_cost() if swimming else SPRINT_COST) * delta)
 	elif blocking:
 		spd *= float(sh["slow"])
 	if aim_on:
 		spd *= _phys().aim_walk
+	spd *= _chg_walk()   # заряжает удар (11a3_charge.gd)
 	var regen := (STAMINA_REGEN + stam_regen_bonus) * (2.0 if sitting else 1.0)
 	if world_on and (need_rest < 25.0 or need_warm < 25.0 or need_cool < 25.0) and _wdef().needs_enabled:
 		regen *= 1.0 - _wdef().needs_stamina
@@ -615,12 +623,12 @@ func _physics_process(delta: float) -> void:
 	_flap_t = maxf(0.0, _flap_t - delta)
 	if swimming:
 		# плывёшь — силы тратятся (стоишь на месте — меньше), не восстанавливаются
-		stamina = maxf(0.0, stamina - CFG.swim_cost * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
+		stamina = maxf(0.0, stamina - CFG.swim_cost * _ferry_cost() * delta * (1.0 if wish.length() > 0.1 else CFG.swim_idle))
 		if stamina <= 0.0:
 			_swim_drown()
-	elif not sprinting and attack_cd <= 0.0 and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
+	elif not sprinting and (attack_cd <= 0.0 or _tire_free()) and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
 		stamina = minf(MAX_STAMINA, stamina + regen * delta)
-	var mr := MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0 + (8.0 if timed.has("mana") else 0.0)
+	var mr := (MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0) * _mana_own() + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
 	var bfov := float(sv.get("fov", 78.0))
 	if tp_on and CFG.tp_fov > 0.0:
@@ -683,7 +691,7 @@ func _physics_process(delta: float) -> void:
 	if swing_pending and swing_t <= 1.0 - CFG.hero_hit_moment:
 		swing_pending = false
 		_do_melee_hit()
-	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _hero_k())
+	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _swing_k() * _hero_k())
 
 	_q = Time.get_ticks_usec()
 	_update_flow(delta)
@@ -838,6 +846,7 @@ func _process(_d: float) -> void:
 		_inv_live_tick(_d)
 	_menu_sync()
 	_news_tick(_d)
+	_guide_tick(_d)
 	_ui_hide_tick()
 	_q = _pf("интерфейс", _q)
 	_perf_tick(_d)
@@ -1102,6 +1111,8 @@ func _move_player(hv: Vector3, move_in: Vector2, delta: float) -> void:
 	if driving:
 		_car_drive(delta)
 		return
+	if _fr_lift_move(delta):   # друг поднимает на скалу (12n4d_friend_paths.gd)
+		return
 	if _rope_move(move_in, delta):   # держится за верёвку (12h_rope.gd)
 		return
 	if _swim_out(hv, delta):
@@ -1354,6 +1365,7 @@ func _tp_build() -> void:
 		var lift := CFG.hero_model_offset_y
 		var look := _hero_look()   # config/hero_look.tres + то, что выбрано при создании героя
 		if model.has_method("drive") and look != null and CFG.hero_model == null:
+			_worn_put(model)
 			HeroVox.apply(model, look, _vs_material(true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))   # внешность из кубиков (config/hero_look.tres) или картинками частей
 		if model.has_method("drive"):   # модель со скелетом (ProcRig): ноги сами на земле, корень — на уровне ступней
 			model.set("ignore", [player.get_rid()] as Array[RID])
@@ -1425,7 +1437,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.mesh = body.mesh if body != null else _tp_weapon_mesh(tex, mir)
 		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
-	var in_hand := (CFG.weapon_hand_attack and swing_t > 0.0) or aim_k > 0.0 or not is_wpn
+	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out())) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
@@ -1474,6 +1486,7 @@ func _tp_strike(model: Node) -> void:
 		st.kind = 0   # выпить, бросить — старый взмах рукой
 	else:
 		st.kind = HeroStrike.SLASH if String(_weapon().get("type", "melee")) == "melee" else HeroStrike.SHOT
+	_fight_pose(st)   # вид взмаха и заряд (11a3_charge.gd)
 
 # щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «Герой: модель и вещи на нём» → «Щит»
 func _tp_shield3d(model: Node) -> void:
@@ -1575,11 +1588,11 @@ func _grips_tick(delta: float) -> void:
 	var m := "-"
 	const DIR := "res://config/weapon_grips/"
 	if DirAccess.dir_exists_absolute(DIR):
-		var fs := Array(DirAccess.get_files_at(DIR))
+		var fs := Array(FileWatch.files(DIR))
 		fs.sort()
 		for f: String in fs:
 			if f.ends_with(".tres"):
-				m += FileAccess.get_md5(DIR + f)
+				m += FileWatch.md5(DIR + f)
 	if m != _grips_md5:
 		_grips_load()
 		if tp_root != null and is_instance_valid(tp_root):
@@ -1783,8 +1796,8 @@ func _tp_update(delta: float) -> void:
 		_tp_build()
 	tp_root.visible = true
 	var feet := player.global_position + _rope_shift() + _ride_shift() - Vector3(0, 0.9, 0)
-	tp_root.global_position = feet
-	tp_root.rotation = Vector3(0, _ride_yaw() + PI, 0)
+	tp_root.global_position = feet + Vector3(0, _ferry_up(), 0)
+	tp_root.rotation = Vector3(0, _ride_yaw() + PI + _spin_yaw(), 0)
 	if driving:
 		tp_root.global_transform = _car_seat_xf()
 	elif tp_root.scale != Vector3.ONE:
@@ -1815,7 +1828,7 @@ func _tp_update(delta: float) -> void:
 		_tp_strike(model)
 		model.set("on_rope", rope_on)
 		var rider := _mount_rider()
-		model.set("sitting", sitting or driving or not rider.is_empty())
+		model.set("sitting", sitting or driving or not rider.is_empty() or _ferry_up() > 0.0)
 		model.set("ride", car_look.call("rider") if driving and car_look.has_method("rider") else rider)
 		model.set("sneak", maxf(sneak_k, _board_def().crouch if board_on else guard_low_k))
 		model.set("guard", guard_k)

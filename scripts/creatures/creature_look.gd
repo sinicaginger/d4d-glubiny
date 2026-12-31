@@ -13,11 +13,24 @@ const EYE := 7
 const SHINE := 8
 const GLOW := 9
 const FLAME := 11            # облик «Огонёк»: горит (shaders/flame_friend.gdshader), языки пляшут
+const BOLT := 12             # облик «Молния»: рожки и хвост светятся, вокруг трещат дуги
+# облики подросших друзей (CreatureDef.grown_form)
+const FLAME_BIG := 21        # костровик
+const BOLT_BIG := 22         # грозорог
+const TIDE := 23             # приливень: на широкой спине едут по воде
+const CLOUD_BIG := 24        # облачень
+
+static func is_flame(f: int) -> bool:
+	return f == FLAME or f == FLAME_BIG
+
+static func is_bolt(f: int) -> bool:
+	return f == BOLT or f == BOLT_BIG
 
 static var _kits := {}      # облик и цвета → {кусок: [сетка, сустав, светящаяся сетка]}
 
 var def: CreatureDef
 var rare := false
+var own_kit := {}           # готовые куски вместо собранных по form: ночная версия (NightFriend)
 var parts := {}
 var look_yaw := 0.0         # куда повернуть голову, рад от туловища
 var eat := 0.0              # 1 — ест
@@ -36,6 +49,8 @@ var gaze := INF             # засмотрелось: куда, рад от т
 var top := 0.6              # высота, м
 var fig: Node3D            # модель врага вместо существа (12n4_tame.gd), лицом к +Z. В meta: h — рост, m3d — что двигать
 var lamp: OmniLight3D       # его собственный свет (CreatureDef.light)
+var _post_l: OmniLight3D            # огонь в его голове
+var post: LampLook           # фонарь на палке: его прыжок и качание (lamp_look.gd)
 var lamp_k := 1.0           # насколько он сейчас нужен: ночью 1, днём меньше (12n_creatures.gd)
 var _inner: Node3D
 var _t := 0.0
@@ -54,7 +69,7 @@ static func forget() -> void:
 	_shut.clear()
 
 func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
-	if d.form != FLAME:      # у пламени чёрной обводки нет
+	if not is_flame(d.form) and not LampLook.has(d.form):      # у пламени и тонкой ковки чёрной обводки нет
 		add_to_group(CharInk.BEASTS)
 	def = d
 	rare = rare_one
@@ -63,6 +78,8 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		c.free()
 	parts = {}
 	_open = null
+	_box = AABB()
+	post = LampLook.new() if LampLook.has(d.form) and d.own_vox == "" and fig == null and own_kit.is_empty() else null
 	_side = -1.0 if fmod(phase, 2.0) < 1.0 else 1.0
 	_blink = 1.0 + fmod(phase, 4.0)
 	_inner = Node3D.new()
@@ -73,7 +90,7 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		_inner.add_child(fig)
 		top = float(fig.get_meta("h", 1.0)) * d.size + d.hover
 		return
-	var kit := kit_of(d, rare_one)
+	var kit := own_kit if not own_kit.is_empty() else kit_of(d, rare_one)
 	top = 0.0
 	for p: String in kit:
 		var mi := MeshInstance3D.new()
@@ -93,11 +110,16 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 			g.visibility_range_end = 160.0
 			mi.add_child(g)
 			top = maxf(top, (mi.position.y + g.mesh.get_aabb().end.y) * _size())
-	if d.form == FLAME:
+	_arcs = []
+	if post != null:
+		post.fit(self)
+	if is_flame(d.form):
 		var m := _flame_mat(d)
 		for p: String in parts:
 			(parts[p] as MeshInstance3D).material_override = m
 			(parts[p] as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if is_bolt(d.form):
+		_arcs_make(d)
 	if d.light > 0.0:
 		lamp = OmniLight3D.new()
 		lamp.light_color = d.glow.lerp(Color.WHITE, 0.25)
@@ -107,8 +129,20 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = 70.0
 		lamp.distance_fade_length = 20.0
-		add_child(lamp)
+		hold_light(lamp)
 	top += d.hover
+
+## повесить свет: у фонаря — внутрь стекла, чтобы качался вместе с ним, у остальных — на высоту y
+func hold_light(l: OmniLight3D, y := -1.0) -> void:
+	if post == null:
+		if y >= 0.0:
+			l.position.y = y
+		add_child(l)
+		return
+	var h: MeshInstance3D = parts["head"]
+	l.position = post.tongue.position + Vector3(0, 0.1, 0)
+	h.add_child(l)
+	_post_l = l
 
 static func _flame_mat(d: CreatureDef) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -120,7 +154,9 @@ static func _flame_mat(d: CreatureDef) -> ShaderMaterial:
 func _flames() -> void:
 	if lamp != null:
 		lamp.light_energy = 3.2 * def.light * lamp_k * (0.9 + 0.07 * sin(_t * 9.0) * sin(_t * 5.3) + 0.03 * sin(_t * 23.0))
-	if def.form != FLAME or fig != null:
+	if is_bolt(def.form) and fig == null:
+		_sparks()
+	if not is_flame(def.form) or fig != null:
 		return
 	var calm_k := 1.0 - 0.6 * doze
 	for q: Array in [["tail", 6.1, 0.0], ["wing_l", 7.7, 2.1], ["wing_r", 7.1, 4.4]]:
@@ -130,6 +166,60 @@ func _flames() -> void:
 		var w := sin(_t * float(q[1]) + float(q[2])) * 0.6 + sin(_t * float(q[1]) * 1.9 + float(q[2])) * 0.4
 		n.rotation = Vector3(0.10 * sin(_t * 3.1 + float(q[2])) - 0.35 * thrill, 0.0, 0.16 * sin(_t * 2.6 + float(q[2]))) * calm_k
 		n.scale = Vector3(1.0 - 0.06 * w, 1.0 + 0.2 * w + (0.3 if cheer > 0.0 else 0.0) - 0.35 * doze, 1.0 - 0.06 * w)
+
+# ───── МОЛНИЯ ─────
+# Вокруг тела то тут, то там на миг вспыхивает зубчатая дуга. Дуги собраны один раз на всех, показывается одна из них
+
+const ARCS := 6
+static var _arc_kit: Array = []
+var _arcs: Array = []        # [узел, до какого времени горит, когда следующая]
+var flash := 0.0             # только что ударило током: светится ярче, 1 → 0
+
+func _arcs_make(d: CreatureDef) -> void:
+	if _arc_kit.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 12
+		for i in ARCS:
+			var cells := {}
+			var a := rng.randf() * TAU
+			var y := rng.randf_range(2.0, 18.0)
+			var pts: Array[Vector3] = []
+			for n in 6:
+				var r := 8.0 + 4.5 * sin(PI * float(n) / 5.0) + (1.6 if n % 2 == 0 else -1.2)
+				pts.append(Vector3(cos(a) * r, y + (1.5 if n % 2 == 0 else -1.5), sin(a) * r))
+				a += 0.27
+				y += rng.randf_range(-0.6, 2.2)
+			for n in 5:
+				for q in 9:
+					cells[Vector3i(pts[n].lerp(pts[n + 1], float(q) / 9.0).round())] = 1
+			_arc_kit.append(BirdLook._mesh(cells, Vector3i.ZERO, [Color.BLACK, Color.WHITE], VOXEL))
+	var m := _glow_mat(d)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = d.glow.lerp(Color.WHITE, 0.35) * 1.6
+	for i in 2:
+		var n := MeshInstance3D.new()
+		n.name = "tail_arc%d" % i       # имя на tail: в размер сидящего не входит
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.visibility_range_end = 60.0
+		n.visible = false
+		_inner.add_child(n)
+		_arcs.append([n, 0.0, _t + randf()])
+
+func _sparks() -> void:
+	if lamp != null:
+		lamp.light_energy *= 1.0 + 0.8 * flash
+	for q: Array in _arcs:
+		var n: MeshInstance3D = q[0]
+		if n.visible and _t > float(q[1]):
+			n.visible = false
+			q[2] = _t + randf_range(0.1, 0.7) * (0.4 if cheer > 0.0 or flash > 0.0 else 1.0) + 2.5 * doze
+		elif not n.visible and _t > float(q[2]):
+			n.visible = true
+			n.mesh = _arc_kit[randi() % ARCS]
+			n.rotation.y = randf() * TAU
+			n.position.y = _body_box().position.y / _size()
+			q[1] = _t + randf_range(0.06, 0.16)
 
 static func _glow_mat(d: CreatureDef) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -149,6 +239,7 @@ func step(delta: float, v: float) -> void:
 	_t += delta
 	cheer = maxf(0.0, cheer - delta)
 	lunge = maxf(0.0, lunge - delta * 3.5)
+	flash = maxf(0.0, flash - delta * 4.0)
 	_go = lerpf(_go, minf(1.0, v), minf(1.0, delta * 9.0))
 	_head = lerp_angle(_head, clampf(look_yaw if gaze == INF else gaze, -1.1, 1.1), minf(1.0, delta * 5.0))
 	_eyes_tick(delta)
@@ -156,6 +247,9 @@ func step(delta: float, v: float) -> void:
 	_up = move_toward(_up, scared, delta * 6.0)
 	if fig != null:
 		_step_fig(delta, v)
+		return
+	if post != null:
+		_step_post(delta, v)
 		return
 	var s := 1.0 + sin(_t * 2.6) * 0.018        # дышит
 	var y := 0.0
@@ -189,6 +283,68 @@ func step(delta: float, v: float) -> void:
 	_turn("tail", Vector3(sin(_t * 1.7) * 0.06 + 0.2 * _up, sin(_t * (2.0 + (9.0 if cheer > 0.0 else 0.0))) * (0.16 + (0.3 if cheer > 0.0 else 0.0)), 0))
 	_flames()
 
+# фонарь на палке: скачет на одной ноге, голова с огнём качается
+func _step_post(delta: float, v: float) -> void:
+	var q := post.step(self, delta, v)
+	var y: float = q["y"]
+	var s: float = q["s"] * (1.0 + 0.05 * _up - 0.05 * chill)
+	if leap > 0.0:
+		leap = maxf(0.0, leap - delta / 0.75)
+		y += sin(leap * PI) * leap_h
+	_inner.position = Vector3(_shiver(), y, -float(q["off"]))
+	_inner.rotation = Vector3(float(q["tilt"]) - sin(lunge * PI) * 0.35, sin(cheer * 7.0) * 0.5 if cheer > 0.0 else 0.0, sin(_t * 0.8) * 0.02)
+	_inner.scale = Vector3(1.0 / sqrt(s), s, 1.0 / sqrt(s)) * _size()
+	_post_pose()
+	_flames()
+	post.burn(self, delta, _inner.rotation.x, clampf(_post_l.light_energy / 5.0, 0.0, 1.2) if _post_l != null else 0.0)
+
+func _post_pose() -> void:
+	var h: Node3D = parts["head"]
+	var k := lerpf(1.0, LampLook.folded(def.form), post.fold)
+	h.position.y = float(post_y()) * k
+	(parts["body"] as Node3D).scale.y = k
+	_turn("head", Vector3(post.sw.x - 0.35 * doze, _head * 0.5, post.sw.y))
+
+func post_y() -> float:
+	if not has_meta("post_y"):
+		set_meta("post_y", (parts["head"] as Node3D).position.y)
+	return get_meta("post_y")
+
+## высота спины, м: на неё садятся в воде и на неё опирается герой, когда друг поднимает его на скалу
+func back_y() -> float:
+	if fig != null or not parts.has("body"):
+		return _body_box().end.y * 0.85
+	var b: MeshInstance3D = parts["body"]
+	return (b.position.y + b.mesh.get_aabb().end.y) * _size()
+
+## плывёт: ровно держится у воды, загребает ластами и хвостом
+func swim(delta: float, v: float) -> void:
+	if _inner == null:
+		return
+	var h := def.hover
+	_t += delta
+	cheer = maxf(0.0, cheer - delta)
+	_go = lerpf(_go, minf(1.0, v), minf(1.0, delta * 4.0))
+	_eyes_tick(delta)
+	_ph += delta * (2.5 + 5.0 * _go)
+	if fig != null:
+		_inner.position = Vector3(0, h, 0)
+		return
+	if post != null:      # плывёт стоя, как поплавок
+		_step_post(delta, 0.0)
+		return
+	_inner.position = Vector3.ZERO
+	_inner.rotation = Vector3(0.05 * _go + sin(_t * 1.8) * 0.02, 0, sin(_t * 1.3) * 0.03)
+	_inner.scale = Vector3.ONE * _size()
+	var w := sin(_ph) * (0.15 + 0.3 * _go)
+	_turn("wing_l", Vector3(0, 0.2 * w, w))
+	_turn("wing_r", Vector3(0, -0.2 * w, -w))
+	_turn("leg_l", Vector3(0.6, 0, 0))
+	_turn("leg_r", Vector3(0.6, 0, 0))
+	_turn("head", Vector3(0.12 + sin(_t * 1.4) * 0.03, 0, 0))
+	_turn("tail", Vector3(sin(_ph * 0.8) * 0.2 * _go, sin(_ph * 0.5) * 0.25, 0))
+	_flames()
+
 # приручённый враг двигается, как двигался врагом; от радости подпрыгивает
 func _step_fig(delta: float, v: float) -> void:
 	_ph += delta * minf(3.0 + v * 2.6, 20.0)
@@ -218,6 +374,12 @@ func _body_box() -> AABB:
 			var h := float(fig.get_meta("h", 1.0))
 			_box = AABB(Vector3(-h * 0.3, 0, -h * 0.3), Vector3(h * 0.6, h, h * 0.6))
 		_box = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * def.size), Vector3.ZERO) * _box
+		return _box
+	if post != null:      # места занимает столько, сколько со сложенной палкой
+		var g := (parts["head"] as MeshInstance3D).mesh.get_aabb()
+		g = g.merge(((parts["head"] as Node3D).get_child(0) as MeshInstance3D).mesh.get_aabb())
+		var w := maxf(g.size.x, g.size.z) * 0.5
+		_box = AABB(Vector3(-w, 0, -w) * _size(), Vector3(w * 2.0, maxf(post_y() + g.end.y / LampLook.folded(def.form), (parts["body"] as MeshInstance3D).mesh.get_aabb().end.y) * LampLook.folded(def.form), w * 2.0) * _size())
 		return _box
 	for p: String in parts:
 		var mi: MeshInstance3D = parts[p]
@@ -299,6 +461,7 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 	_t += delta
 	cheer = maxf(0.0, cheer - delta)
 	lunge = 0.0
+	flash = 0.0
 	leap = 0.0
 	_go = 0.0
 	_head = lerp_angle(_head, clampf(look_yaw if gaze == INF else gaze, -1.1, 1.1) * (1.0 - doze), minf(1.0, delta * 4.0))
@@ -327,6 +490,13 @@ func sit(delta: float, k: float, astride: bool, push: Vector3, flat := 0.0) -> v
 		_turn("wing_r", Vector3(0, 0, w))
 		_turn("head", Vector3(sin(_t * 1.4) * 0.03 - up * 0.9 - 0.32 * doze - _low * (0.4 + 0.12 * sin(_t * 11.0)) + thrill * (0.16 + 0.025 * sin(_t * 23.0)) - 0.15 * chill, _head, sin(_t * 0.8) * 0.06 + 0.16 * doze * _side))
 		_turn("tail", Vector3(0.25 * k + 0.35 * thrill, sin(_wag) * 0.2 * (1.0 - doze), 0))
+		if post != null:
+			post.fold = k
+			post.hop = false
+			post.ran = 0.0
+			post.swing(self, delta, _inner.rotation.x, 0.0)
+			post.burn(self, delta, _inner.rotation.x, clampf(_post_l.light_energy / 5.0, 0.0, 1.2) if _post_l != null else 0.0)
+			_post_pose()
 	_flames()
 
 ## спокойно: снять всё настроение разом
@@ -538,6 +708,16 @@ static func _fluff(d: Dictionary, k: float, v: int, seed_: int) -> void:
 				out.append(c + o)
 	for c in out:
 		d[c] = v
+
+# зигзаг: ломаная, которая к концу тоньше
+static func _zig(d: Dictionary, pts: Array, r0: float, r1: float, v: int) -> void:
+	var n := (pts.size() - 1) * 6
+	for i in n + 1:
+		var at := float(i) / 6.0
+		var a := mini(int(at), pts.size() - 2)
+		var p: Vector3 = (pts[a] as Vector3).lerp(pts[a + 1], at - float(a))
+		var r := lerpf(r0, r1, float(i) / float(n))
+		_b(d, p.x, p.y, p.z, r, maxf(0.9, r * 0.8), maxf(0.9, r * 0.8), v)
 
 static func simple(form: int) -> Dictionary:
 	var pal: Array = [Color.BLACK]
@@ -811,6 +991,150 @@ static func simple(form: int) -> Dictionary:
 				if absi(hash([c.x, c.z / 2, c.y])) % 9 == 0:
 					l[c] = 4
 			jt = {"head": Vector3i(0, 2, 0), "tail": Vector3i(0, 17, 1), "wing_l": Vector3i(-5, 12, 1), "leg_l": Vector3i(-4, 2, 1)}
+		BOLT:   # молнёнок: зверёк с ветвистыми рожками-молниями, рожки и кончик хвоста светятся
+			_b(b, 0, 7.5, 3.5, 5.0, 4.8, 6.6, 1)
+			_b(b, 0, 8.4, -2.4, 4.4, 4.4, 3.2, 3)
+			_fluff(b, 0.16, 1, 3)
+			_b(h, 0, 15.5, -4, 6.4, 5.6, 5.6, 1)
+			_b(h, 0, 13.4, -7.6, 3.6, 2.6, 2.8, 3)
+			_eyes(h, 3, 14, 3, 5)
+			_face(h, 0, 14.6, 1.0, 0.7, 5)
+			_face(h, 5.0, 12.8, 1.1, 0.8, 4, true)
+			for sx: int in [-1, 1]:
+				_zig(h, [Vector3(sx * 5.0, 18, -2), Vector3(sx * 8.4, 19, -1.4), Vector3(sx * 11.6, 17.6, -0.6)], 2.0, 0.9, 1)      # ушки в стороны
+				_zig(h, [Vector3(sx * 5.4, 18, -3.4), Vector3(sx * 8.4, 18.8, -2.8), Vector3(sx * 10.6, 17.8, -2)], 1.1, 0.6, 4)
+				_zig(h, [Vector3(sx * 2.2, 20, -3), Vector3(sx * 3.4, 24, -2.6), Vector3(sx * 2.6, 26, -2.4), Vector3(sx * 5.8, 31, -1.6)], 1.2, 0.6, GLOW)
+				_zig(h, [Vector3(sx * 3.2, 24, -2.6), Vector3(sx * 6.0, 25, -2.6), Vector3(sx * 7.6, 28, -2.6)], 0.9, 0.5, GLOW)
+			_b(t, 0, 10.4, 11, 2.8, 3.4, 2.8, 3)
+			_zig(t, [Vector3(0, 12, 11.5), Vector3(0, 14.5, 13.5), Vector3(0, 15, 11.8), Vector3(0, 19, 14)], 1.2, 0.5, GLOW)
+			for q: Array in [[-2.8, -2.6], [-3.2, 7.0]]:
+				_b(l, q[0], 2.6, q[1], 1.7, 3.0, 1.8, 1)
+				_b(l, q[0], 0.8, float(q[1]) - 0.4, 1.8, 1.1, 2.1, 6)
+			jt = {"head": Vector3i(0, 11, -2), "tail": Vector3i(0, 9, 9), "leg_l": Vector3i(-3, 4, 2)}
+		FLAME_BIG:   # костровик: огненный зверь на угольных лапах, грива и хвост — пламя
+			_b(b, 0, 11, 4, 6.0, 5.6, 9.0, 1)
+			_b(b, 0, 9.4, -2, 5.0, 5.0, 5.0, 2)
+			for i in 6:      # огненный хребет
+				_b(b, 0, 16 + sin(i * 1.9) * 1.2, -1 + i * 2.4, 1.3, 2.6 - i * 0.2, 1.4, 4 if i % 2 == 0 else 1)
+			_b(h, 0, 19, -8, 7.2, 6.4, 6.2, 1)
+			_b(h, 0, 16.6, -12.4, 4.2, 3.2, 3.4, 3)
+			_face(h, 0, 18.2, 6.0, 4.6, 2)
+			_face(h, 0, 17.0, 4.6, 3.6, 3)
+			_eyes(h, 3, 17, 3, 5)
+			_face(h, 0, 17.6, 1.3, 0.8, 5)
+			_face(h, 5.4, 15.8, 1.2, 0.9, 4, true)
+			for sx: int in [-1, 1]:      # уши-язычки
+				for i in 7:
+					var a := i / 6.0
+					_b(h, sx * (4.6 + a * 2.4), 23.5 + a * 6.0, -6.5 + a * 1.5, 2.4 * (1.0 - a) + 0.5, 1.2, 1.8 * (1.0 - a) + 0.5, 1 if i < 4 else 4)
+			for i in 9:                  # чуб
+				var a := i / 8.0
+				_b(h, sin(a * 3.0) * 1.2, 24 + a * 7.0, -8.0 + a * 3.5, 2.8 * pow(1.0 - a, 0.8) + 0.5, 1.2, 2.6 * pow(1.0 - a, 0.8) + 0.5, 2 if i < 3 else (1 if i < 6 else 4))
+			for q: Array in [[-6.4, 21, 0.9, 6.5], [-7.4, 16.5, 1.1, 7.0], [-5.8, 12, 1.0, 5.5]]:      # грива: три языка с каждой стороны
+				for i in 8:
+					var a := i / 7.0
+					_b(w, float(q[0]) - a * float(q[3]) * 0.62, float(q[1]) + a * float(q[3]) * 0.5 * float(q[2]), -5.0 + a * 5.0, 2.7 * pow(1.0 - a, 0.8) + 0.5, 2.2 * pow(1.0 - a, 0.8) + 0.5, 2.6 * pow(1.0 - a, 0.8) + 0.5, 2 if i < 2 else (1 if i < 5 else 4))
+			for i in 15:                 # хвост: большой язык пламени
+				var a := i / 14.0
+				_b(t, sin(a * 3.4) * 1.6, 12 + a * 16.0, 12.5 + sin(a * 2.6) * 5.0, 0.9 + sin(pow(a, 0.8) * PI) * 3.4, 1.5, 0.9 + sin(pow(a, 0.8) * PI) * 3.0, 3 if i < 3 else (2 if i < 6 else (1 if i < 11 else 4)))
+			for z: float in [-2.6, 9.0]:
+				_b(l, -3.8, 5.0, z, 2.2, 4.4, 2.3, 1)
+				_b(l, -3.8, 1.7, z - 0.6, 2.7, 2.0, 3.2, 6)
+			for c: Vector3i in l.keys():
+				if l[c] == 6 and absi(hash([c.x, c.z / 2, c.y])) % 9 == 0:
+					l[c] = 4
+			jt = {"head": Vector3i(0, 14, -5), "tail": Vector3i(0, 12, 12), "wing_l": Vector3i(-5, 16, -5), "leg_l": Vector3i(-4, 8, 3)}
+		BOLT_BIG:   # грозорог: стройный зверь на высоких ногах, над головой ветвится молния
+			_b(b, 0, 16, 5, 5.0, 4.8, 8.4, 1)
+			_b(b, 0, 13.6, 4, 3.8, 3.2, 7.0, 3)
+			for i in 8:                  # шея
+				var a := i / 7.0
+				_b(b, 0, 17 + a * 8.0, -2.0 - a * 4.0, 3.6 - a * 0.6, 2.4, 3.4 - a * 0.6, 1)
+			_b(b, 0, 18.5, -4.6, 4.2, 4.6, 3.4, 3)
+			_b(b, 0, 14.6, -4.4, 2.6, 3.0, 2.4, 3)
+			_fluff(b, 0.12, 1, 3)
+			for q: Array in [[-3, 20, 3], [2.4, 20.2, 7], [-1.6, 19.8, 10], [3.4, 18.6, 1]]:      # крапинки на спине
+				_b(b, q[0], q[1], q[2], 1.2, 1.0, 1.2, 4)
+			_b(h, 0, 29.5, -8.4, 6.0, 5.2, 5.4, 1)
+			_b(h, 0, 27.2, -12.4, 3.4, 2.6, 3.4, 3)
+			_eyes(h, 3, 28, 3, 5)
+			_face(h, 0, 28.4, 1.2, 0.8, 5)
+			_face(h, 4.8, 26.6, 1.1, 0.8, 4, true)
+			for sx: int in [-1, 1]:
+				_zig(h, [Vector3(sx * 4.6, 31.5, -6), Vector3(sx * 8.6, 32.5, -5.4), Vector3(sx * 12.0, 30.8, -4.4)], 2.0, 0.8, 1)
+				_zig(h, [Vector3(sx * 5.2, 31.5, -7.4), Vector3(sx * 8.6, 32.2, -6.8), Vector3(sx * 11.0, 31.0, -5.8)], 1.1, 0.6, 4)
+				_zig(h, [Vector3(sx * 2.4, 34, -7.5), Vector3(sx * 5.0, 39, -6.5), Vector3(sx * 4.0, 42, -6), Vector3(sx * 9.0, 48, -4.6), Vector3(sx * 8.0, 51, -4.2), Vector3(sx * 10.5, 56, -3.4)], 1.5, 0.6, GLOW)
+				_zig(h, [Vector3(sx * 5.0, 39, -6.5), Vector3(sx * 10.0, 40.5, -6.5), Vector3(sx * 13.5, 46, -6.2)], 1.1, 0.5, GLOW)
+				_zig(h, [Vector3(sx * 4.4, 42, -6), Vector3(sx * 2.2, 46, -5.4), Vector3(sx * 3.4, 50, -5)], 0.9, 0.5, GLOW)
+				_zig(h, [Vector3(sx * 9.0, 48, -4.6), Vector3(sx * 13.0, 50, -4.2), Vector3(sx * 15.0, 54, -3.8)], 0.9, 0.5, GLOW)
+			_b(t, 0, 18.5, 13.6, 3.0, 3.4, 3.0, 3)
+			_zig(t, [Vector3(0, 20, 14), Vector3(0, 23.5, 17), Vector3(0, 24, 14.8), Vector3(0, 30, 18.5)], 1.5, 0.5, GLOW)
+			for z: float in [-1.6, 10.5]:
+				_b(l, -3.2, 10.5, z, 2.0, 4.0, 2.4, 1)
+				_b(l, -3.2, 5.0, z, 1.3, 5.0, 1.4, 1)
+				_b(l, -3.2, 1.0, z - 0.4, 1.8, 1.4, 2.1, 6)
+				for c: Vector3i in l.keys():
+					if c.y in [4, 5]:
+						l[c] = GLOW
+			jt = {"head": Vector3i(0, 25, -6), "tail": Vector3i(0, 17, 12), "leg_l": Vector3i(-3, 13, 4)}
+		TIDE:   # приливень: широкий мягкий зверь с плавниками-крыльями, на спине удобно сидеть
+			_b(b, 0, 6.4, 5, 11.0, 5.8, 14.0, 1)
+			_b(b, 0, 4.2, 3, 9.4, 4.4, 13.0, 3)
+			for c: Vector3i in b.keys():
+				if b[c] == 1 and c.y > 6 and (posmod(c.z, 6) < 2 and absi(c.x) > 4 and absi(c.x) < 9):
+					b[c] = 2
+			for sx: int in [-1, 1]:      # огоньки вдоль боков
+				for i in 5:
+					_b(b, sx * (9.8 - absf(i - 1.6) * 0.9), 7.6, -4 + i * 4.6, 1.2, 1.1, 1.2, GLOW)
+			_b(h, 0, 12, -11, 9.4, 8.2, 8.2, 1)
+			_b(h, 0, 9.0, -14.4, 6.8, 5.0, 5.8, 3)
+			_face(h, 0, 9.6, 6.6, 4.6, 3)
+			_eyes(h, 4, 11, 3, 5)
+			_face(h, 0, 10.4, 2.2, 0.7, 5)
+			_face(h, 7.4, 9.0, 1.4, 1.1, 4, true)
+			for i in 15:                 # гребень-волна: капля на макушке закручена назад
+				var a := i / 14.0
+				_b(h, 0, 19 + sin(a * 2.3) * 7.5, -11.0 + a * a * 12.0, 4.6 * pow(1.0 - a, 0.8) + 0.8, 1.7, 4.2 * pow(1.0 - a, 0.8) + 0.8, 1 if i < 6 else (2 if i < 10 else 4))
+			for sx: int in [-1, 1]:      # плавнички-ушки
+				for i in 7:
+					var a := i / 6.0
+					_b(h, sx * (8.4 + a * 5.0), 14.5 + a * 3.0, -9.5 + a * 3.0, 1.2, 2.8 - a * 1.6, 1.6, 2 if i < 4 else 4)
+			for i in 14:                 # широкий плавник
+				var a := i / 13.0
+				_b(w, -9.5 - a * 11.0, 5.4 - a * 1.8, -1.0 + a * 6.0, 1.6, 1.3 - a * 0.3, 5.4 - a * 3.6, 1 if i < 6 else (2 if i < 10 else 4))
+			_b(t, 0, 5.0, 19, 4.4, 2.8, 4.0, 1)
+			for sx: int in [-1, 1]:
+				for i in 11:
+					var a := i / 10.0
+					_b(t, sx * (1.0 + a * 9.0), 5.0 + a * 3.4, 22.0 + a * 5.6, 2.2, 1.1, 2.6 - a * 1.2, 1 if i < 4 else (2 if i < 7 else 4))
+			_b(l, -6, 0.9, -3, 3.4, 1.4, 3.6, 6)
+			_b(l, -6, 0.9, 11, 3.0, 1.4, 3.2, 6)
+			jt = {"head": Vector3i(0, 8, -6), "tail": Vector3i(0, 5, 17), "wing_l": Vector3i(-8, 6, 1), "leg_l": Vector3i(-6, 2, 3)}
+		CLOUD_BIG:   # облачень: огромное облако на ногах, рога закручены разрядами
+			for q: Array in [[0, 17, 4, 10, 7.5, 11], [-7, 16, -2, 5.6, 5.4, 5.6], [7, 16, -2, 5.6, 5.4, 5.6], [-7.6, 16.5, 8, 5.4, 5.2, 5.4], [7.6, 16.5, 8, 5.4, 5.2, 5.4], [-4, 22, -1, 5.6, 4.6, 5.4], [4.6, 21.6, 2, 5.4, 4.6, 5.4], [-3.4, 21.8, 8.6, 5.4, 4.4, 5.2], [3.4, 21, 12, 5, 4.4, 4.6], [0, 15, 14, 6, 5.4, 4.6], [0, 16, -5.4, 7.4, 6.2, 4.6]]:
+				_b(b, q[0], q[1], q[2], q[3], q[4], q[5], 3)
+			for c: Vector3i in b.keys():      # снизу облако темнее
+				if c.y < 13 or c.y < 15 and absi(hash([c.x / 2, c.z / 2])) % 3 == 0:
+					b[c] = 2
+			_b(h, 0, 21, -12, 7.0, 6.2, 5.8, 1)
+			_b(h, 0, 18.6, -15.8, 3.8, 2.9, 2.9, 4)
+			for q: Array in [[0, 27, -10.5, 4.6, 3.0, 4.0], [-4, 25.8, -9.6, 3.4, 2.8, 3.4], [4, 25.8, -9.6, 3.4, 2.8, 3.4]]:      # облачный чуб
+				_b(h, q[0], q[1], q[2], q[3], q[4], q[5], 3)
+			_eyes(h, 3, 20, 3, 5)
+			_face(h, 0, 19.4, 1.2, 0.8, 5)
+			_face(h, 5.4, 18.6, 1.1, 0.8, 4, true)
+			for sx: int in [-1, 1]:
+				_b(h, sx * 7.6, 20.5, -9.5, 3.4, 1.9, 1.6, 1)
+				_zig(h, [Vector3(sx * 5.4, 26, -11), Vector3(sx * 10.0, 28.5, -10), Vector3(sx * 13.0, 26, -9), Vector3(sx * 13.6, 21.5, -10.5), Vector3(sx * 11.0, 19.4, -13), Vector3(sx * 9.6, 22, -14.6)], 1.9, 0.7, GLOW)
+			for q: Array in [[0, 17, 19, 4.4, 4.2, 4.2], [1.6, 20.5, 22.4, 4.2, 4.0, 4.0], [-1.4, 23, 24.6, 3.2, 3.0, 3.0]]:
+				_b(t, q[0], q[1], q[2], q[3], q[4], q[5], 3)
+			for z: float in [-3.4, 10.5]:
+				_b(l, -5.4, 6.4, z, 2.4, 5.6, 2.6, 1)
+				_b(l, -5.4, 4.2, z, 3.2, 1.8, 3.4, 3)      # облачко у щиколотки
+				_b(l, -5.4, 1.2, z - 0.5, 2.6, 1.6, 3.0, 6)
+			jt = {"head": Vector3i(0, 18, -7), "tail": Vector3i(0, 16, 16), "leg_l": Vector3i(-5, 11, 3)}
+		LampLook.STREET, LampLook.HOOK:   # фонарь на палке
+			jt = {"head": LampLook.shape(form, b, h)}
 		_:   # снежный: увалень с шарфом-гривой и льдинками на спине
 			_b(b, 0, 9, 2, 8, 8, 8, 1)
 			_b(b, 0, 7.4, -1.6, 5.8, 6, 5.6, 3)
@@ -846,7 +1170,7 @@ static func simple(form: int) -> Dictionary:
 		if (pc[p] as Dictionary).is_empty():
 			pc.erase(p)
 	jt["body"] = Vector3i.ZERO
-	return {"pieces": pc, "joints": jt, "palette": pal, "s": VOXEL}
+	return {"pieces": pc, "joints": jt, "palette": pal, "s": LampLook.FINE if LampLook.has(form) else VOXEL}
 
 ## записать простую фигурку файлом MagicaVoxel: заготовка, поверх которой рисуется своя
 static func template(path: String, form: int) -> int:

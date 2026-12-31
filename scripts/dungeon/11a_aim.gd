@@ -46,7 +46,7 @@ func _phys_hot(delta: float) -> void:
 	_phys_t = 0.0
 	if not OS.has_feature("editor") or not FileAccess.file_exists(PHYS_FILE):
 		return
-	var md := FileAccess.get_md5(PHYS_FILE)
+	var md := FileWatch.md5(PHYS_FILE)
 	if _phys_md != "" and md != _phys_md:
 		var nd := Game.reread(PHYS_FILE) as PhysicalDef
 		if nd != null:
@@ -198,7 +198,7 @@ func _bow_ready() -> bool:
 	if not w.has("noammo") and int(call("_arrow_count")) <= 0:
 		_say("Нет стрел! Подбери выпущенные — они лежат там, куда попали.", 1.6)
 		return false
-	if stamina < float(w["stam"]) * CFG.hero_attack_stamina:
+	if stamina < float(w["stam"]) * CFG.hero_attack_stamina * _tire_k():
 		_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
 		return false
 	return true
@@ -333,7 +333,7 @@ func _throw_weapon() -> void:
 	stamina = maxf(0.0, stamina - pd.throw_cost)
 	var it: Dictionary = inv[hot_sel]
 	var dir := _aim_dir()
-	var dmg := (float(it["dmg"]) + float(level - 1) * 0.5) * CFG.hero_damage * pd.throw_damage * (1.0 + float(S.get("melee", 0.0)))
+	var dmg := (float(it["dmg"]) + _dmg_up(it)) * CFG.hero_damage * pd.throw_damage * (1.0 + float(S.get("melee", 0.0)))
 	inv[hot_sel] = {}
 	attack_cd = maxf(attack_cd, 0.4)
 	swing_t = 0.6

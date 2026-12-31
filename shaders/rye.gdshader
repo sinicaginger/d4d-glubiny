@@ -3,6 +3,7 @@ shader_type spatial;
 // по маленькой карте поля. Ветер, шум и герой — те же, что у травы (ground_blades.gdshader): волны бегут по лугу и по ржи вместе.
 // Настройки — config/mill.tres → «Рожь».
 render_mode cull_disabled, skip_vertex_transform;
+#include "res://shaders/blight.gdshaderinc"
 uniform sampler2D field : filter_linear, repeat_disable;   // r — высота земли, g — сколько здесь ржи 0..1; шаг 0.5 м
 uniform vec2 field_at;        // угол карты поля в мире, м
 uniform vec2 field_m;         // и её размер, м
@@ -71,6 +72,7 @@ void vertex() {
 		tone = mix(stalk, ear_color, UV.y) * (0.86 + 0.28 * r2);
 		tone *= 0.93 + 0.22 * wave;                            // волна ветра светлее: видно, как она бежит
 		tone *= mix(0.6, 1.0, smoothstep(0.0, 0.6, t));       // внизу в гуще темнее
+		tone = dreaded(tone, p);
 		VERTEX = (VIEW_MATRIX * vec4(pos, 1.0)).xyz;
 		NORMAL = normalize((VIEW_MATRIX * vec4(lean.x * 0.5 + side.x * 0.2, 1.0, lean.y * 0.5 + side.y * 0.2, 0.0)).xyz);
 	}

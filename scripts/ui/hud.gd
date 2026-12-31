@@ -8,7 +8,7 @@ extends Control
 @export var xp_ticks := false
 @export_range(2, 40, 1) var xp_segments := 20
 
-## белая рамка поверх полосок здоровья, сил и маны — как у опыта (рамка берётся из темы: ProgressBar → background)
+## белая рамка поверх полосок HP, ST и MP — как у опыта (рамка берётся из темы: ProgressBar → background)
 @export var bar_outline := true
 
 # Стекло портрета размывает то, что под ним. Без этого узла движок каждый кадр копирует и размывает ради него весь экран,
@@ -26,6 +26,7 @@ func _glass_copy() -> void:
 
 func _ready() -> void:
 	_glass_copy()
+	%HealthText.add_theme_font_override("font", _bar_font())
 	if bar_outline:
 		for bar: ProgressBar in [%Health, %Stamina, %Mana, %Xp]:
 			var bg := bar.get_theme_stylebox("background") as StyleBoxFlat
@@ -56,17 +57,211 @@ func _ready() -> void:
 	ticks.resized.connect(ticks.queue_redraw)
 	%Xp.add_child(ticks)
 
-func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool) -> void:
+func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana: float, max_mana: float, xp_ratio: float, tired: bool, xp_text := "") -> void:
 	_hp_lost(hp, max_hp)
 	%Health.max_value = max_hp
 	%Health.value = hp
-	%HealthText.text = "Здоровье %d / %d" % [int(ceil(hp)), int(max_hp)]
+	%HealthText.text = "HP  %d / %d" % [int(ceil(hp)), int(max_hp)]
 	%Stamina.max_value = max_stamina
 	%Stamina.value = stamina
 	%Stamina.modulate = Color(0.6, 0.55, 0.5) if tired else Color.WHITE
 	%Mana.max_value = max_mana
 	%Mana.value = mana
 	%Xp.value = xp_ratio * 100.0
+	%Xp.visible = xp_on
+	_grow_tick(%HealthBox if has_node("%HealthBox") else %Health.get_parent(), %Health, grow.x, 0)
+	_grow_tick(%Stamina, %Stamina, grow.y, 1)
+	%Mana.size_flags_horizontal = Control.SIZE_FILL if grow == Vector2.ZERO else Control.SIZE_SHRINK_BEGIN   # маны не прибавилось: за чужой длиной не тянется
+	_bar_note(%Stamina, "ST", "%d / %d" % [int(ceil(stamina)), int(max_stamina)])
+	_bar_note(%Mana, "MP", "%d / %d" % [int(mana), int(max_mana)])
+	_bar_note(%Xp, "XP", xp_text)
+
+## Без уровней (config/hero_grow.tres): полоски опыта нет, а полоски HP и ST удлиняются от находок.
+## grow — сколько HP и выносливости прибавили находки; grow_px — на сколько пикселей длиннее за единицу, не больше grow_max
+var xp_on := true
+var grow := Vector2.ZERO
+@export_range(0.0, 4.0, 0.1) var grow_px := 1.2
+@export_range(0.0, 600.0, 10.0) var grow_max := 260.0
+var _grow_w := [-1.0, -1.0]     # какой длины сейчас
+var _grow_hot := [0.0, 0.0]     # только что выросла: светится
+var _grow_was := [0.0, 0.0]
+var _grow_cv := [null, null]
+func _grow_tick(box: Control, bar: Control, up: float, i: int) -> void:
+	if not box.has_meta("w0"):
+		box.set_meta("w0", box.custom_minimum_size.x)
+	var want := float(box.get_meta("w0")) + minf(up * grow_px, grow_max)
+	if _grow_w[i] < 0.0:
+		_grow_w[i] = want
+	elif up > _grow_was[i] + 0.1:
+		_grow_hot[i] = 1.0
+	_grow_was[i] = up
+	var dt := get_process_delta_time()
+	_grow_w[i] = move_toward(_grow_w[i], want, maxf(40.0, absf(want - _grow_w[i]) * 3.0) * dt)
+	if not is_equal_approx(box.custom_minimum_size.x, _grow_w[i]):
+		box.custom_minimum_size.x = _grow_w[i]
+		if box != bar:
+			bar.custom_minimum_size.x = 0.0   # тянется за своей коробкой
+	box.size_flags_horizontal = Control.SIZE_FILL if up <= 0.0 else Control.SIZE_SHRINK_BEGIN
+	if _grow_hot[i] <= 0.0:
+		return
+	var cv: Control = _grow_cv[i]
+	if cv == null:
+		cv = Control.new()
+		cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.draw.connect(func() -> void:
+			var k: float = _grow_hot[i]
+			if k > 0.0:
+				cv.draw_rect(Rect2(Vector2.ZERO, cv.size), Color(1.0, 0.97, 0.85, 0.55 * k))
+				cv.draw_rect(Rect2(Vector2.ZERO, cv.size).grow(2.0), Color(1.0, 0.95, 0.75, k), false, 2.0))
+		bar.add_child(cv)
+		_grow_cv[i] = cv
+	_grow_hot[i] = maxf(0.0, _grow_hot[i] - dt * 0.5)
+	cv.queue_redraw()
+
+## Подписи и цифры на полосках сил, маны и опыта (HP подписан всегда). Выключены — полоски тонкие, как в hud.tscn
+var bar_text := true
+@export_range(10, 30, 1) var note_height := 17   ## высота подписанной полоски
+@export_range(8, 24, 1) var note_font := 15
+var _bar_h := {}
+func _bar_note(bar: ProgressBar, name_: String, nums: String) -> void:
+	var l := bar.get_node_or_null("Note") as Label
+	if l == null:
+		if not bar_text:
+			return
+		_bar_h[bar] = bar.custom_minimum_size.y
+		l = _bar_label(note_font)
+		l.name = "Note"
+		bar.add_child(l)
+	if l.visible != bar_text or bar.custom_minimum_size.y != (float(note_height) if bar_text else float(_bar_h[bar])):
+		l.visible = bar_text
+		bar.custom_minimum_size.y = float(note_height) if bar_text else float(_bar_h[bar])
+	var t := "%s  %s" % [name_, nums]
+	if l.text != t:
+		l.text = t
+
+# цифры на полосках — ровные, во весь рост: у шрифта игры они обычно «пляшут» и мелкие
+var _num_font: FontVariation = null
+func _bar_font() -> Font:
+	if _num_font == null:
+		_num_font = FontVariation.new()
+		_num_font.base_font = load("res://scenes/ui/fonts/CormorantGaramond-Bold.ttf")
+		_num_font.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}
+	return _num_font
+
+func _bar_label(px: int) -> Label:
+	var l := Label.new()
+	l.theme_type_variation = &"SmallLabel"
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.offset_left = 8.0
+	l.offset_right = -6.0
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", _bar_font())
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	return l
+
+## HP ДРУЗЕЙ — мордочка и имя, под ними полоска поменьше, чем у героя: [{id, name, hp, max, face, out}]. Уставший — серый
+@export var friend_bar := Vector2(190, 15)
+@export_range(16, 64, 1) var friend_face := 42       ## мордочка, px
+@export_range(8, 24, 1) var friend_name_font := 18
+@export_range(8, 20, 1) var friend_font := 13        ## цифры на полоске
+@export_range(1, 12, 1) var friend_rows := 6         ## больше стольких — вторым столбцом
+@export var friend_fill := Color(0.75, 0.2, 0.27)
+@export var friend_tired := Color(0.42, 0.44, 0.52)
+var _frs: GridContainer = null
+func set_friends(list: Array) -> void:
+	if _frs == null:
+		if list.is_empty():
+			return
+		_frs = GridContainer.new()
+		_frs.name = "Friends"
+		_frs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_frs.add_theme_constant_override("v_separation", 4)
+		_frs.add_theme_constant_override("h_separation", 14)
+		%Bars.add_child(_frs)
+		%Bars.move_child(_frs, %Effects.get_index())
+	_frs.visible = not list.is_empty()
+	_frs.columns = 1 if list.size() <= friend_rows else 2
+	while _frs.get_child_count() < list.size():
+		_frs.add_child(_friend_row())
+	for i in _frs.get_child_count():
+		var row := _frs.get_child(i) as Control
+		row.visible = i < list.size()
+		if not row.visible:
+			continue
+		var f: Dictionary = list[i]
+		var r := clampf(float(f["hp"]) / maxf(1.0, float(f["max"])), 0.0, 1.0)
+		var out := bool(f["out"])
+		var bar := row.get_node("Bar") as Control
+		var was: Array = row.get_meta("st")      # [id, доля, докуда светится потерянный кусок, устал]
+		var g := r if was[0] != f["id"] or not hp_flash else maxf(r, float(was[2]) - get_process_delta_time() * 0.5)
+		var st: Array = [f["id"], r, g, out]
+		if st != was:
+			row.set_meta("st", st)
+			bar.queue_redraw()
+		var face := row.get_node("Face") as TextureRect
+		if face.texture != f["face"]:
+			face.texture = f["face"]
+		face.modulate = Color(0.6, 0.62, 0.72) if out else Color.WHITE
+		_put_text(row.get_node("Name"), String(f["name"]))
+		_put_text(bar.get_node("Num"), "устал  %d / %d" % [int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
+
+func _put_text(l: Label, t: String) -> void:
+	if l.text != t:
+		l.text = t
+
+func _friend_row() -> Control:
+	var row := Control.new()
+	var bar_y := friend_face - 8.0     # мордочка выглядывает из-за полоски
+	row.custom_minimum_size = Vector2(friend_bar.x, bar_y + friend_bar.y)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_meta("st", ["", 1.0, 1.0, false])
+	var face := TextureRect.new()
+	face.name = "Face"
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.position = Vector2(4, 0)
+	face.size = Vector2(friend_face, friend_face)
+	row.add_child(face)
+	var a := _bar_label(friend_name_font)
+	a.name = "Name"
+	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	a.position = Vector2(friend_face + 10.0, 2)
+	a.size = Vector2(friend_bar.x - friend_face - 10.0, bar_y - 3.0)
+	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	a.clip_text = true
+	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(a)
+	var bar := Control.new()
+	bar.name = "Bar"
+	bar.position = Vector2(0, bar_y)
+	bar.size = friend_bar
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.draw.connect(func() -> void:
+		var st: Array = row.get_meta("st")
+		var s := bar.size
+		var r := float(st[1])
+		bar.draw_rect(Rect2(Vector2.ZERO, s), Color(0.05, 0.05, 0.07, 0.8))
+		if float(st[2]) > r:
+			bar.draw_rect(Rect2(s.x * r, 0, s.x * (float(st[2]) - r), s.y), Color(1.0, 0.82, 0.6, 0.9))
+		bar.draw_rect(Rect2(0, 0, s.x * r, s.y), friend_tired if bool(st[3]) else friend_fill)
+		if bar_outline:
+			bar.draw_rect(Rect2(Vector2(0.5, 0.5), s - Vector2.ONE), Color(1, 1, 1, 0.8), false, 1.0))
+	row.add_child(bar)
+	var b := _bar_label(friend_font)
+	b.name = "Num"
+	bar.add_child(b)
+	return row
+
+## где кончается всё, что под полосками героя
+func bars_end() -> float:
+	return %Bars.position.y + %Bars.get_combined_minimum_size().y if %Bars.visible else 0.0
 
 ## Потеря здоровья видна сразу: полоска вспыхивает, а потерянный кусок светится и стекает (hp_flash — включить)
 var hp_flash := true
@@ -401,6 +596,58 @@ func set_quest_list(sections: Array) -> void:
 				t = "✓ " + t
 			_qbox.add_child(_ql(t, quest_done_color if st == 4 else QUEST_COLS[clampi(st, 0, 4)], "small", st))
 
+## Мысль героя или значок справа под картой (config/guide.tres, 13e_guide.gd): text тает по a, pic — картинка без слов.
+## top — где кончается карта; есть список заданий — встают под ним
+var _gbox: HBoxContainer = null
+func set_guide(d: GuideDef, text: String, a: float, pic: Texture2D, top: float) -> void:
+	if _gbox == null:
+		if text == "" and pic == null:
+			return
+		_gbox = HBoxContainer.new()
+		_gbox.name = "Guide"
+		_gbox.alignment = BoxContainer.ALIGNMENT_END
+		_gbox.add_theme_constant_override("separation", 10)
+		_gbox.anchor_left = 1.0
+		_gbox.anchor_right = 1.0
+		_gbox.offset_right = -20.0
+		_gbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var l := _ql("", Color.WHITE, "small", 1)
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.45))   # читается и на листве, и на облаках
+		l.add_theme_constant_override("outline_size", 4)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_gbox.add_child(l)
+		var t := TextureRect.new()
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.size_flags_horizontal = Control.SIZE_SHRINK_END
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.modulate.a = 0.0
+		_gbox.add_child(t)
+		add_child(_gbox)
+	var word := _gbox.get_child(0) as Label
+	var img := _gbox.get_child(1) as TextureRect
+	# старый значок сперва гаснет, потом проступает новый
+	img.modulate.a = move_toward(img.modulate.a, d.icon_alpha if pic != null and img.texture == pic else 0.0, get_process_delta_time() * 0.6)
+	if img.texture != pic and (img.modulate.a <= 0.0 or img.texture == null):
+		img.texture = pic
+		if pic != null:
+			img.texture_filter = IconVox.filter(pic)
+	_gbox.visible = top > 0.0 and (text != "" or img.texture != null)
+	if not _gbox.visible:
+		return
+	_gbox.offset_left = -20.0 - d.width
+	_gbox.offset_top = maxf(top, _qbox.position.y + _qbox.get_combined_minimum_size().y + 10.0 if _qbox != null and _qbox.visible else 0.0)
+	img.visible = img.texture != null
+	img.custom_minimum_size = Vector2.ONE * d.icon_size
+	word.visible = text != ""
+	word.text = text
+	word.modulate.a = a
+	if word.get_theme_font_size("font_size") != d.size:
+		word.add_theme_font_size_override("font_size", d.size)
+	if word.get_theme_color("font_color") != d.color:
+		word.add_theme_color_override("font_color", d.color)
+
 func _ql(text: String, col: Color, kind: String, st: int) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -531,6 +778,7 @@ func set_effects(lines: Array) -> void:
 	for l in lines:
 		t += String(l) + "\n"
 	%Effects.text = t
+	%Effects.visible = t != ""
 
 func set_play_visible(on: bool) -> void:
 	%Bars.visible = on

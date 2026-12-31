@@ -90,7 +90,7 @@ func _fp_dest(from: Vector2i, vi: int, want: float) -> Dictionary:
 	for o: Dictionary in all:
 		o["dist"] = Vector2((o["cell"] as Vector2i) - from).length() * CELL
 	all = all.filter(func(o: Dictionary) -> bool: return float(o["dist"]) > 40.0 and _dry_ok(o["cell"]))
-	var ok := all.filter(func(o: Dictionary) -> bool: return _land_level(o["cell"]) <= level + _fp().rock_land)
+	var ok := all.filter(func(o: Dictionary) -> bool: return _land_level(o["cell"]) <= _might() + _fp().rock_land)
 	if not ok.is_empty():   # пусть ближе, зато земля по силам
 		all = ok
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return absf(float(a["dist"]) - want * 0.75) < absf(float(b["dist"]) - want * 0.75))
@@ -111,7 +111,7 @@ func _fp_dest(from: Vector2i, vi: int, want: float) -> Dictionary:
 
 # насколько земля по дороге сильнее героя
 func _fp_hard(way: Array[Vector2i]) -> float:
-	return float(maxi(0, _fp_top(way) - level - 4)) * 0.1
+	return float(maxi(0, _fp_top(way) - _might() - 4)) * 0.1
 
 # самая сильная земля на пути, уровень
 func _fp_top(way: Array[Vector2i]) -> int:
@@ -195,7 +195,7 @@ func _fp_rock_find(from: Vector2i) -> Dictionary:
 			var far := Vector2(foot - from).length() * CELL
 			if far < 60.0:
 				continue
-			var s := absf(far - d.way_3 * 0.75) / d.way_3 + float(maxi(0, _land_level(foot) - level - 3)) * 0.1
+			var s := absf(far - d.way_3 * 0.75) / d.way_3 + float(maxi(0, _land_level(foot) - _might() - 3)) * 0.1
 			if keep.x >= 0 and _fp_sees(edge["top"], keep):
 				s -= 0.5
 			edge["s"] = s
@@ -207,7 +207,7 @@ func _fp_rock_find(from: Vector2i) -> Dictionary:
 		var way := _dry_way(from, e["foot"])
 		if way.is_empty() or _dry_len(way) > d.way_3 * 2.5 or _dry_raid(way):
 			continue
-		if _fp_top(way) > level + d.rock_land:   # пешком через такую землю не пройти
+		if _fp_top(way) > _might() + d.rock_land:   # пешком через такую землю не пройти
 			continue
 		var s := float(e["s"]) + absf(_dry_len(way) - d.way_3) / d.way_3 + _fp_hard(way)
 		if s < bs and _fp_climbs(e):
@@ -482,7 +482,7 @@ func _fp_near(c: Dictionary, key: String, r: float) -> bool:
 	return Vector2(p.x - player.global_position.x, p.z - player.global_position.z).length() < r
 
 func _fp_foe(kind: String, p: Vector3, add: int) -> Dictionary:
-	var e := _spawn_enemy(p, kind, maxi(1, level + add))
+	var e := _spawn_enemy(p, kind, maxi(1, _might() + add))
 	if e.is_empty():
 		return e
 	var en: Node3D = e["node"]
@@ -878,7 +878,7 @@ func _fp_leave() -> void:
 func _fp_hot() -> void:
 	if not OS.has_feature("editor") or not FileAccess.file_exists(FP_FILE):
 		return
-	var md := FileAccess.get_md5(FP_FILE)
+	var md := FileWatch.md5(FP_FILE)
 	if _fp_md != "" and md != _fp_md:
 		Game.reread(FP_FILE)
 		_fp_d = null

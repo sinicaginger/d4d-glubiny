@@ -557,7 +557,7 @@ func _item_desc(it: Dictionary) -> String:
 
 func _rm_how(r: Dictionary) -> String:
 	var d := _rmd()
-	var up := int(r["lvl"]) - level
+	var up := int(r["lvl"]) - _might()
 	return d.how_free if _rm_clear_done(r) else d.how_easy if up <= -4 else d.how_even if up <= 1 else d.how_hard if up <= 4 else d.how_deadly
 
 func _car_frame(delta: float) -> void:
@@ -600,10 +600,10 @@ func _rm_hot(delta: float) -> void:
 	if _rm_hot_t < 1.0:
 		return
 	_rm_hot_t = 0.0
-	var md := FileAccess.get_md5(RM_FILE)
-	var defs: Array = Array(ResourceLoader.list_directory(RM_DIR))
+	var md := FileWatch.md5(RM_FILE)
+	var defs: Array = Array(FileWatch.files(RM_DIR))
 	for f: String in defs:
-		md += FileAccess.get_md5(RM_DIR + f)
+		md += FileWatch.md5(RM_DIR + f)
 	if _rm_md != "" and md != _rm_md:
 		Game.reread(RM_FILE)
 		for f: String in defs:

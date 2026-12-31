@@ -11,6 +11,11 @@ var _lamp_d: WarmLanternDef = null
 var _lamp_md := ""
 var _lamp_nd: Node3D
 var _lamp_l: OmniLight3D
+var _lamp_hang: Node3D           # качается вокруг ручки
+var _lamp_sw := Vector2.ZERO     # куда отклонён, рад: вперёд-назад и вбок
+var _lamp_sv := Vector2.ZERO
+var _lamp_v := Vector3.ZERO
+const LAMP_TOP := 0.26           # где ручка, м над серединой
 var _lamp_t := 0.0
 var _ice_t := 0.0
 var _ice_all: Array[Dictionary] = []   # i, p, what, id, node, inner, melt, rad
@@ -103,17 +108,47 @@ func _lamp_tick(delta: float) -> void:
 	var to := player.global_position + b * Vector3(-0.62, 0.42, 0.12 if tp_on else -0.75) + Vector3.UP * sin(_t * 1.7) * 0.05
 	var far := _lamp_nd.global_position.distance_to(to)
 	_lamp_nd.global_position = to if far > 6.0 else _lamp_nd.global_position.lerp(to, minf(1.0, delta * (5.0 + far * 6.0)))
-	_lamp_nd.rotation = Vector3(sin(_t * 1.3) * 0.08, player.rotation.y, cos(_t * 1.1) * 0.08)
+	_lamp_nd.rotation.y = lerp_angle(_lamp_nd.rotation.y, player.rotation.y, minf(1.0, delta * 6.0))
+	_lamp_swing(d, delta)
 	_lamp_nd.visible = not driving
 	_lamp_l.light_energy = d.light * (0.93 + 0.07 * sin(_t * 9.0) * sin(_t * 5.3))
 	_lamp_l.omni_range = d.light_range
 	_lamp_l.light_color = d.color
+
+# маятник: сам качается на swing градусов, а разгон, остановка, прыжок и поворот добавляют
+func _lamp_swing(d: WarmLanternDef, delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var a := deg_to_rad(d.swing)
+	var t := _t * d.swing_speed
+	var to := Vector2(sin(t * 1.9) * (0.75 + 0.25 * sin(t * 0.43)), sin(t * 1.37 + 0.8) * 0.6) * a
+	var acc := (player.velocity - _lamp_v) / maxf(delta, 0.008)
+	_lamp_v = player.velocity
+	acc = (_lamp_nd.basis.inverse() * acc).limit_length(40.0)
+	var k := 26.0 * d.swing_speed * d.swing_speed
+	var push := Vector2(acc.z, -acc.x) * 0.42 * d.swing_push + Vector2(0.0, acc.y * 0.12 * d.swing_push * signf(_lamp_sw.y + 0.001))
+	var left := minf(delta, 0.1)
+	while left > 0.0:
+		var dt := minf(left, 0.016)
+		left -= dt
+		_lamp_sv += ((to - _lamp_sw) * k - _lamp_sv * 2.4 + push) * dt
+		_lamp_sw += _lamp_sv * dt
+	if _lamp_sw.length() > 1.25:
+		_lamp_sw = _lamp_sw.limit_length(1.25)
+		_lamp_sv *= 0.5
+	_lamp_hang.rotation = Vector3(_lamp_sw.x, 0, _lamp_sw.y)
 
 func _lamp_make() -> void:
 	_lamp_nd = Node3D.new()
 	_lamp_nd.name = "WarmLantern"
 	world_root.add_child(_lamp_nd)
 	_lamp_nd.global_position = player.global_position
+	_lamp_hang = Node3D.new()
+	_lamp_hang.position.y = LAMP_TOP
+	_lamp_nd.add_child(_lamp_hang)
+	_lamp_sw = Vector2.ZERO
+	_lamp_sv = Vector2.ZERO
+	_lamp_v = player.velocity
 	var brass := StandardMaterial3D.new()
 	brass.albedo_color = Color(0.42, 0.3, 0.2)
 	brass.roughness = 0.6
@@ -127,10 +162,10 @@ func _lamp_make() -> void:
 		var bm := BoxMesh.new()
 		bm.size = size
 		mi.mesh = bm
-		mi.position = at
+		mi.position = at - Vector3(0, LAMP_TOP, 0)
 		mi.material_override = mt
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_lamp_nd.add_child(mi)
+		_lamp_hang.add_child(mi)
 	box.call(Vector3(0, 0, 0), Vector3(0.12, 0.17, 0.12), fire)
 	box.call(Vector3(0, -0.11, 0), Vector3(0.18, 0.04, 0.18), brass)
 	box.call(Vector3(0, 0.11, 0), Vector3(0.18, 0.04, 0.18), brass)
@@ -143,7 +178,8 @@ func _lamp_make() -> void:
 	box.call(Vector3(0, 0.25, 0), Vector3(0.12, 0.02, 0.02), brass)
 	_lamp_l = OmniLight3D.new()
 	_lamp_l.shadow_enabled = false
-	_lamp_nd.add_child(_lamp_l)
+	_lamp_l.position.y = -LAMP_TOP
+	_lamp_hang.add_child(_lamp_l)
 
 # ───── ЛЬДИНЫ: ГДЕ СТОЯТ ─────
 
@@ -251,7 +287,7 @@ func _ice_show(b: Dictionary) -> void:
 				m.vertex_color_use_as_albedo = true
 				m.vertex_color_is_srgb = true
 				m.roughness = 0.9
-				inner = MobModel.build(MobModel.SHAPES[ed.model3d], ed.model_height, ed, [Color.BLACK, ed.model_body, ed.model_belly, ed.model_accent, ed.model_eyes], m, false)
+				inner = MobModel.build(MobModel.SHAPES[ed.model3d], ed.model_height, ed, [Color.BLACK] + ed.model_colors(), m, false)
 				nd.add_child(inner)
 		_:
 			b["item"] = b.get("item", _make_item("weapon", 1))
@@ -463,7 +499,7 @@ func _sand_hot() -> void:
 	super()
 	if not surface or try_biome != null or Game.nature_only() or not OS.has_feature("editor") or not FileAccess.file_exists(LAMP_FILE):
 		return
-	if _lamp_md != FileAccess.get_md5(LAMP_FILE):
+	if _lamp_md != FileWatch.md5(LAMP_FILE):
 		_lamp_d = Game.reread(LAMP_FILE) as WarmLanternDef
 		if _lamp_d.enabled and _lamp_d.at_start and _lamp_item().is_empty() and not inv.is_empty():
 			_add_to_inv(_make_lamp())

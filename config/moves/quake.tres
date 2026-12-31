@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/move_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Дрожь земли"
+about = "Голем бьёт по земле, волну можно перепрыгнуть"
+mobs = Array[String](["golem", "keep_giant"])
+hosts = Array[String](["slime", "beetle", "ogre", "icewarden"])
+shape = 0
+size = 4.2
+range_m = Vector2(0.0, 5.5)
+warn = 1.2
+damage = 1.4
+push = 10.0
+jump_over = true
+color = Color(1.0, 0.6, 0.3, 1)
+cooldown = 10.0
+rest = 1.4

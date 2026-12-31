@@ -77,6 +77,42 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 func _summon(pos: Vector3, kind: String, n: int) -> void:
 	pass  # → 10_enemies.gd
 
+# есть ли у героя уровни (config/hero_grow.tres → enabled выключает их)
+func _lv_on() -> bool:
+	return true  # → 12z4_hero_grow.gd
+
+# сколько в герое силы, если мерить уровнем врагов: для цвета имён, подсказок и выбора дел. С уровнями — сам уровень
+func _might() -> int:
+	return int(get("level"))  # → 12z4_hero_grow.gd
+
+# то же, но без оружия: кулаки, ноша, ковка
+# уровень героя для прибавок: без уровней он ничего не даёт
+func _own_lvl() -> int:
+	return int(get("level")) if _lv_on() else 1
+
+func _body_lvl() -> int:
+	return int(get("level"))  # → 12z4_hero_grow.gd
+
+# прибавка к урону оружия: с уровнями — за уровень героя, без них — за силу самой вещи
+func _dmg_up(_w: Dictionary) -> float:
+	return float(int(get("level")) - 1) * 0.5  # → 12z4_hero_grow.gd
+
+func _near_lvl() -> int:
+	return int(get("level"))  # → 12z4_hero_grow.gd
+
+# «, 20 опыта» в словах о награде; без уровней — ничего
+func _xp_txt(n: int, sep := ", ") -> String:
+	return "%s%d опыта" % [sep, n] if _lv_on() else ""
+
+func _lvl_word() -> String:
+	return "Ур. %d   " % int(get("level")) if _lv_on() else ""
+
+func _xp_potion() -> void:
+	pass  # → 12z4_hero_grow.gd
+
+func _grow_sum() -> Vector2:
+	return Vector2.ZERO  # → 12z4_hero_grow.gd
+
 func _xp_need() -> int:
 	return 0  # → 10_enemies.gd
 
@@ -331,6 +367,9 @@ func _world_begin() -> void:
 func _make_chunk_surf(_key: Vector2i, _step := 0) -> void:
 	pass  # → 07f_surface.gd
 
+func _mob3d_stop() -> void:
+	pass  # → 10_enemies.gd
+
 func _surf_wait_all() -> void:
 	pass  # → 07f_surface.gd
 
@@ -582,6 +621,18 @@ func _field_boss_down(_e: Dictionary) -> void:
 func _is_night() -> bool:
 	return false  # → 12b_world.gd
 
+func _dread_line() -> String:
+	return ""  # → 12z_dread.gd
+
+func _dread_on() -> bool:
+	return false  # → 12z_dread.gd
+
+func _night_dread() -> float:
+	return 0.0  # → 12b_world.gd
+
+func _dread_sky(v: Dictionary) -> Dictionary:
+	return v  # → 12z_dread.gd
+
 func _shards_need() -> int:
 	return 0  # → 12b_world.gd
 
@@ -683,6 +734,10 @@ func _tent_text() -> String:
 
 func _tent_use() -> void:
 	pass
+
+# герой погиб: отнять вещи и вернуть строку для журнала → 12z3_death.gd
+func _death_loss() -> String:
+	return ""
 
 func _tent_wake() -> bool:
 	return false
@@ -787,4 +842,17 @@ func _lt_shine() -> bool:
 	return true
 
 func _lt_on() -> bool:
+	return false
+
+# друг перевозит и поднимает → 12n4d_friend_paths.gd
+func _ferry_k() -> float:
+	return 1.0
+
+func _ferry_cost() -> float:
+	return 1.0
+
+func _ferry_up() -> float:
+	return 0.0
+
+func _fr_lift_move(_delta: float) -> bool:
 	return false

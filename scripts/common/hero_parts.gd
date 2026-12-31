@@ -76,7 +76,7 @@ static func stamp(d: HeroLookDef) -> int:
 			var nm := String(d.get(key(s)))
 			if nm != "":
 				var p := path_of(s, nm)
-				a.append([p, FileAccess.get_modified_time(p) if FileAccess.file_exists(p) else 0])
+				a.append([p, FileWatch.time(p) if FileAccess.file_exists(p) else 0])
 	return hash(a)
 
 static func _warn(path: String, what: String) -> void:

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Простые стрелы"
+description = "Из одного полена выходит целая горсть."
+where = 1
+simple = true
+need_1 = "wood"
+gives = 2
+amount = 8

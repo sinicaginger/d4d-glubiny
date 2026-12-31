@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="CreatureDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/creature_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fonarych"
+title = "Фонарыч"
+about = "Старый уличный фонарь. Улица давно кончилась, а он всё светит, кому по пути. Всегда кланяется первым."
+often = 3.0
+seldom = 0.7
+group = Vector2i(1, 1)
+place = 1
+time = 0
+temper = 1
+shy = 7.0
+nerve = 6.0
+walk = 1.3
+run = 7.0
+likes = Array[String](["coal"])
+no_food = true
+hits = 1
+ring_time = 1.8
+ring_band = 0.26
+help = 6
+help_power = 0.9
+light = 1.0
+beside = true
+no_night = true
+night_slow = 0.4
+night_far = 9.0
+fight = 0.0
+form = 14
+size = 0.8
+grown_size = 1.0
+coat = Color(0.36, 0.25, 0.17, 1)
+stripe = Color(0.58, 0.42, 0.24, 1)
+belly = Color(0.5, 0.68, 0.34, 1)
+accent = Color(0.86, 0.36, 0.3, 1)
+nose = Color(0.2, 0.17, 0.15, 1)
+paws = Color(0.29, 0.2, 0.14, 1)
+glow = Color(1, 0.7, 0.3, 1)
+glow_power = 0.7
+rare_coat = Color(0.82, 0.8, 0.86, 1)
+rare_stripe = Color(0.66, 0.64, 0.78, 1)
+rare_accent = Color(0.36, 0.5, 0.9, 1)
+perk = 2
+perk_power = 14.0

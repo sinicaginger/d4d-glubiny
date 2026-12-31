@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="HeroFaceDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/hero_face_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Большие"
+picture = "...bbbb...
+..........
+..........
+...kkkk...
+..kkkkkkk.
+...ehhew.k
+...ehhew..
+...eeeew..
+...EEEEw..
+...EiiEw..
+..........
+......ppp.
+..........
+.........."
+parts = 2
+lift = 1
+cubes = ".kk.
+.kh.
+.ee.
+.EE.
+....
+...."

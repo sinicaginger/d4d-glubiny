@@ -40,9 +40,9 @@ func _menu_has(id: String) -> bool:
 		"cargo":
 			return world_on and _dlv_on()
 		"quests":
-			return world_on and quest_ui != null
+			return quest_ui != null and _quests_on()
 		"prog":
-			return _pd().enabled
+			return _pd().enabled and (_lv_on() or _skills_on())   # без уровней очков нет, показывать нечего
 		"album":
 			return (world_on and _crd().enabled) or _pd().bestiary
 		"craft":
@@ -254,7 +254,7 @@ func _cargo_page(c: Dictionary) -> Dictionary:
 	rows.append(["Состояние", "%s, %d%%" % [d.state_good if hp > 85.0 else (d.state_mid if hp > 40.0 else d.state_bad), int(ceilf(hp))]])
 	var pay := _cargo_pay(c, hp)
 	var full := _cargo_pay(c, 100.0)
-	rows.append(["Награда", "%d золота и %d опыта" % [pay.x, pay.y] + (", за целую было бы %d и %d" % [full.x, full.y] if pay != full else "")])
+	rows.append(["Награда", "%d золота%s" % [pay.x, _xp_txt(pay.y, " и ")] + (", за целую было бы %d%s" % [full.x, " и %d" % full.y if _lv_on() else ""] if pay != full else "")])
 	var lead := is_same(c, cargo)
 	return {"icon": _cargo_icon(cd), "title": cd.title + (" · " + d.rich_word if bool(c.get("rich", false)) else ""), "rows": rows, "map": map,
 		"can_lead": not lead and not lies, "note": "Карта и столб света ведут сюда" if lead and _dlv_calls(c) else ("Подойди и подними её" if lies else "")}

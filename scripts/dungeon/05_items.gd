@@ -186,7 +186,7 @@ const WEAPON_MODS := {
 	"vamp": ["Вампирский", "вампиризм 6%"],
 	"boom": ["Взрывной", "каждый 4-й удар взрывается"],
 	"chain": ["Грозовой", "молния перескакивает на соседей"],
-	"cursed": ["Проклятый", "урон ×1.6, но −10 здоровья"],
+	"cursed": ["Проклятый", "урон ×1.6, но −10 HP"],
 	"long": ["Длинный", "дальше бьёт и летит"],
 	"sharp": ["Острый", "+10% крита"],
 	"push": ["Таранный", "отшвыривает врагов в стены и пропасти"],
@@ -399,7 +399,7 @@ func _item_desc(it: Dictionary) -> String:
 	if slot == "bomb":
 		return "Бомба ×%d — G или левая кнопка с бомбой в руке: бросить. Через 1.6 с взрывается, ранит всех рядом (и тебя!) и рушит стены." % int(it["count"])
 	if slot == "heal":
-		return "Зелье лечения ×%d — восстанавливает %d%% здоровья. Пить: H или левая кнопка с зельем в руке." % [int(it["count"]), int(round(CFG.heal_potion * 100.0))]
+		return "Зелье лечения ×%d — восстанавливает %d%% HP. Пить: H или левая кнопка с зельем в руке." % [int(it["count"]), int(round(CFG.heal_potion * 100.0))]
 	if slot == "potion":
 		var pc: int = it["pc"]
 		if identified.has(pc):
@@ -411,12 +411,12 @@ func _item_desc(it: Dictionary) -> String:
 		var typ: String = it.get("type", "melee")
 		var tname := "ближний бой"
 		if typ == "magic":
-			tname = "магия: %s, мана %d" % [ELEM_DESC[it["elem"]], int(it["mana"])]
+			tname = "магия: %s, MP %d" % [ELEM_DESC[it["elem"]], int(it["mana"])]
 		elif typ == "bow":
-			tname = "стрельба, выносливость %d" % int(it["stam"])
+			tname = "стрельба, выносливость %d" % roundi(float(it["stam"]) * float(call("_tire_k")))
 		lines.append("Урон %.1f | Перезарядка %.2f с | %s" % [float(it["dmg"]), float(it["cd"]), tname])
 		if it.has("reach"):
-			lines.append("Дальность %.1f м | Выносливость за удар %d" % [float(it["reach"]), int(it["stam"])])
+			lines.append("Дальность %.1f м | Выносливость за удар %d" % [float(it["reach"]), roundi(float(it["stam"]) * float(call("_tire_k")))])
 		if it.has("stun"):
 			lines.append("Оглушает врагов")
 		if it.has("pierce"):
@@ -438,7 +438,7 @@ func _item_desc(it: Dictionary) -> String:
 	if it.has("desc"):
 		lines.append(String(it["desc"]))
 	if it.has("hp"):
-		lines.append("Здоровье +%d" % int(it["hp"]))
+		lines.append("HP +%d" % int(it["hp"]))
 	if it.has("dmgp"):
 		lines.append("Урон +%d%%" % int(float(it["dmgp"]) * 100.0))
 	if it.has("crit"):
@@ -446,7 +446,7 @@ func _item_desc(it: Dictionary) -> String:
 	if it.has("speed_b"):
 		lines.append("Скорость %+d%%" % int(round(float(it["speed_b"]) * 100.0)))
 	if it.has("mana_b"):
-		lines.append("Мана +%d" % int(it["mana_b"]))
+		lines.append("MP +%d" % int(it["mana_b"]))
 	if it.has("sregen"):
 		lines.append("Восст. выносливости +%d/с" % int(it["sregen"]))
 	if it.has("steal"):
@@ -498,16 +498,17 @@ func _recalc() -> void:
 	stam_regen_bonus += float(pb.get("sregen", 0.0))
 	mana_b += float(pb.get("mana", 0.0))
 	armor += float(pb.get("armor", 0.0))
-	max_hp = (BASE_HP + float(level - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
+	max_hp = (BASE_HP + float(_own_lvl() - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
 	player_hp = minf(player_hp, max_hp)
-	max_mana = BASE_MANA + float(level - 1) * 3.0 + mana_b
+	max_mana = BASE_MANA + float(_own_lvl() - 1) * 3.0 + mana_b
 	mana = minf(mana, max_mana)
 	_note_stats()
+	call("_worn_check")   # надетое видно на герое (05c_worn.gd)
 
 # Что изменилось после пересчёта: каждая характеристика — строкой слева («+25% урона», «−5 брони»)
 func _stat_snapshot() -> Dictionary:
 	return {"урона": [dmg_bonus * 100.0, "%"], "к скорости": [speed_bonus * 100.0, "%"], "брони": [armor, ""],
-		"к здоровью": [max_hp, ""], "крит": [crit * 100.0, "%"], "вампиризм": [lifesteal * 100.0, "%"],
+		"HP": [max_hp, ""], "крит": [crit * 100.0, "%"], "вампиризм": [lifesteal * 100.0, "%"],
 		"к скорости атаки": [(float(S.get("rate", 1.0)) - 1.0) * 100.0, "%"]}
 
 func _note_stats() -> void:
@@ -634,7 +635,7 @@ func _apply_relic(id: String) -> void:
 					2:
 						var h := randf_range(-8.0, 16.0)
 						S["hp"] = float(S["hp"]) + h
-						txt.append("здоровье %+d" % int(h))
+						txt.append("HP %+d" % int(h))
 					3:
 						S["crit"] = float(S["crit"]) + 0.1
 						txt.append("крит +10%")
@@ -657,7 +658,7 @@ func _drink(it: Dictionary) -> void:
 	var slot: String = it["slot"]
 	if slot == "heal":
 		if player_hp >= max_hp:
-			_say("Здоровье и так полное", 1.0)
+			_say("HP и так полное", 1.0)
 			return
 		player_hp = minf(max_hp, player_hp + max_hp * CFG.heal_potion)
 		_burst(player.global_position + _look_flat(), Color(1.0, 0.3, 0.4), 10, 2.0)
@@ -693,7 +694,7 @@ func _potion_effect(eff: String) -> void:
 				e["aggro"] = false
 		"confuse": timed["confuse"] = 10.0
 		"blind": timed["blind"] = 12.0
-		"xp": _gain_xp(_xp_need() - xp, "potion")
+		"xp": _xp_potion()
 		"gold":
 			for k in range(8):
 				_drop_gold(pp + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), randi_range(2, 6) * floor_level)

@@ -390,6 +390,13 @@ void fragment() {
 			if (far_grass > 0.0) {
 				g = mix(g, far_meadow(g, p, n, CAMERA_POSITION_WORLD), smoothstep(0.15, 0.5, ba.a) * (1.0 - shore.a));
 			}
+			float bl = bloom_at(p);   // расцветшая земля: вблизи цветут сами цветы, издали видно их ковёр
+			if (bl > 0.0) {
+				float far_k = smoothstep(18.0, 75.0, distance(CAMERA_POSITION_WORLD.xz, p));
+				// пятнами в несколько метров: мелкая россыпь издали слилась бы с зеленью в бурое
+				float speck = smoothstep(0.5, 0.57, texture(noise_t, p / 31.0).r * 0.7 + texture(noise_t, p.yx / 7.0).r * 0.3);
+				g = mix(g, mix(bloom_1.rgb, bloom_2.rgb, 0.15 + 0.5 * texture(noise_t, p.yx / 5.0).r), bl * speck * mix(0.0, 0.85, far_k));
+			}
 		}
 		if (sand > 0.01) {
 			vec2 sp = lay_at(p, sand_lay, sand_stretch) / sand_size;
@@ -610,7 +617,20 @@ void fragment() {
 	float snow = smoothstep(far_lift.w - 3.0, far_lift.w + 5.0, wp.y + nz * 6.0) * smoothstep(0.55, 0.8, n.y + nz * 0.2);
 	col = mix(col, vec3(0.84, 0.9, 1.0), snow);
 	nn = normalize(mix(nn, n, snow * 0.7));
-	ALBEDO = blighted(bedded(col, wp), wp.xz);
+	ALBEDO = blighted_only(bedded(col, wp), wp.xz);
+	if (dread.x > 0.0) {
+		vec4 dr = dread_at(wp.xz);
+		ALBEDO = dread_paint(ALBEDO, dr);
+		EMISSION = dread_edge(wp.xz);
+		float near = 1.0 - smoothstep(25.0, 60.0, distance(wp, CAMERA_POSITION_WORLD));
+		if (near > 0.0 && dread.z > 0.0) {   // корни выпуклые, сама земля остаётся как была
+			float e = 0.09;
+			vec2 up = vec2(dread_at(wp.xz + vec2(e, 0.0)).y - dr.y, dread_at(wp.xz + vec2(0.0, e)).y - dr.y) * 0.1;
+			nn = normalize(nn - vec3(up.x, 0.0, up.y) / e * 0.8 * near);
+		}
+		rough = mix(rough, 1.0, max(dr.x, dr.y));   // сухо, ничего не блестит
+		shine = mix(shine, 0.0, max(dr.x, dr.y));
+	}
 	FOG = far_haze(wp, CAMERA_POSITION_WORLD);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	ROUGHNESS = mix(rough, 0.3, oil_at(wp.xz));   // мазут блестит

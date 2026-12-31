@@ -209,7 +209,7 @@ func _arena_mobs(c: Dictionary) -> void:
 		h.add_child(_label("сколько", 14))
 		h.add_child(_spin(1, 12, 1, float(row[1]), func(v: float) -> void: row[1] = int(v)))
 		_arena.add_child(h)
-	_arena.add_child(_line("Уровень врагов (0 — как у тебя, сейчас %d)" % g.level, _spin(0, 100, 1, float(c["lvl"]), func(v: float) -> void: c["lvl"] = int(v))))
+	_arena.add_child(_line("Уровень врагов (0 — как у тебя, сейчас %d)" % g._might(), _spin(0, 100, 1, float(c["lvl"]), func(v: float) -> void: c["lvl"] = int(v))))
 	_arena.add_child(_line("Расстояние, м", _spin(2, 20, 0.5, float(c["dist"]), func(v: float) -> void: c["dist"] = v)))
 	_arena.add_child(_check("Манекены: стоят, не бьют и не умирают", c["still"], func(on: bool) -> void: c["still"] = on))
 	_arena.add_child(_check("Убирать чужих врагов рядом", c["clear"], func(on: bool) -> void: c["clear"] = on))
@@ -261,7 +261,7 @@ func _arena_hero() -> void:
 	_arena.add_child(h5)
 	_arena.add_child(_check("Все враги замерли", g.lab_still, func(on: bool) -> void: g.lab_still = on))
 	for p: Array in [["god_immortal", "Бессмертие (блок, парирование и уворот работают)"], ["god_stamina", "Бесконечная выносливость"],
-			["god_mana", "Бесконечная мана"], ["god_one_hit", "Враги умирают с одного удара"], ["god_unseen", "Враги меня не замечают"]]:
+			["god_mana", "Бесконечное MP"], ["god_one_hit", "Враги умирают с одного удара"], ["god_unseen", "Враги меня не замечают"]]:
 		_arena.add_child(_check(p[1], Game.cfg.test_on and Game.cfg.get(p[0]), func(on: bool) -> void:
 			if on and not Game.cfg.test_on:
 				# тестовый режим включается только ради этой галочки: остальные «боги» из файла не просыпаются
@@ -277,6 +277,7 @@ func _arena_hero() -> void:
 	h6.add_child(_button("Стать", func() -> void:
 		g._lab_level(int(lv.value))
 		_build_arena()))
+	h6.visible = g._lv_on()   # без уровней (config/hero_grow.tres) становиться некем
 	_arena.add_child(h6)
 	_arena.add_child(_note("Тестовый режим включён: герой сейчас не сохраняется, прогресс не испортится." if Game.cfg.test_on and not Game.cfg.test_save
 		else "Галочки бога и «Стать» включают тестовый режим: до перезапуска игры герой не сохраняется."))

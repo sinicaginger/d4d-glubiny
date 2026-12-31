@@ -39,6 +39,7 @@ extends Node3D
 @export_range(0.0, 0.3, 0.005) var knee_bend := 0.07    ## на ходу корпус чуть ниже — колени согнуты, ноги не прямые, м
 @export_range(0.0, 0.8, 0.01) var max_crouch := 0.45    ## насколько корпус может опуститься к ноге, что стоит ниже, м
 @export_range(0.0, 1.0, 0.01) var foot_lift := 0.0      ## высота щиколотки над подошвой (0 — взять из скелета)
+@export_range(0.0, 2.0, 0.05) var stance := 1.0           ## стоит вольно: вес на одной ноге, вторая чуть согнута и отставлена (0 — по стойке смирно)
 @export_group("Бег")
 @export_range(0.0, 20.0, 0.1) var run_speed := 3.8      ## с какой скорости герой бежит (ноги по циклу, с подпрыгиванием), м/с
 @export_range(0.0, 0.3, 0.005) var run_bob := 0.1       ## подскок корпуса на бегу, м
@@ -107,6 +108,7 @@ var _ground := true
 var _swing := 0.0
 var _phase := 0.0
 var _crouch := 0.0
+var _easy := 0.0              # насколько сейчас стоит вольно (0…stance)
 var _air := 0.0
 var _running := false
 var _rp := 0.0   # фаза бегового цикла
@@ -254,7 +256,7 @@ func _layers() -> void:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
 		_aim_pose(aim * aim * (3.0 - 2.0 * aim))
-	if _swing > 0.0 and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
+	if (_swing > 0.0 or strike.charge > 0.0) and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3):
 		strike.apply()
 
 # едет стоя на доске: ступни по краям доски, руки в стороны. Длина — от середины до ступни, м, направление — нос доски (в осях модели)
@@ -553,6 +555,9 @@ func _pose() -> void:
 			st = maxf(st, sin(clampf(float(leg.get("stance", -1.0)), 0.0, 1.0) * PI) if float(leg.get("stance", -1.0)) >= 0.0 else 0.0)
 		bob_y = -st * run_bob
 	bob_y += _hop_y
+	# вольная стойка: таз над опорной ногой и чуть набок, плечи в обратную сторону; пошёл или бьёт — выпрямляется
+	_easy = lerpf(_easy, stance if _ground and spd < 0.15 and _swing <= 0.0 and low < 0.12 else 0.0, 0.12)
+	var es := 1.0 if get_instance_id() % 4 < 2 else -1.0   # у каждого своя опорная нога
 	var hips: int = _b["hips"]
 	if hips >= 0:
 		var hg := _gp(hips)
@@ -561,6 +566,9 @@ func _pose() -> void:
 		hg.basis = Basis(Vector3.UP, sin(_phase) * hip_turn * clampf(spd / 3.0, 0.0, 1.0)) * hg.basis
 		if _running and run_sway > 0.0:
 			hg.basis = Basis(fwd, sin(_rp) * run_sway) * hg.basis
+		if _easy > 0.01:
+			hg.origin += Vector3(es * 0.022, -0.012, 0) * _easy
+			hg.basis = Basis(Vector3.BACK, es * 0.05 * _easy) * hg.basis
 		_set_g(hips, hg)
 	# наклон по ходу движения (в осях скелета)
 	var spine: int = _b["spine"]
@@ -572,6 +580,9 @@ func _pose() -> void:
 			var axis := Vector3.UP.cross(vl.normalized())
 			sg.basis = Basis(axis.normalized(), lean * clampf(spd / 5.0, 0.0, 1.6) + (run_lean if _running else 0.0)) * sg.basis
 			_set_g(spine, sg)
+		elif _easy > 0.01:
+			sg.basis = Basis(Vector3.BACK, -es * 0.085 * _easy) * sg.basis
+			_set_g(spine, sg)
 	# ноги: IK на два сустава к точке, где стоит ступня
 	for leg: Dictionary in _legs:
 		var p: Vector3 = leg["planted"]
@@ -581,7 +592,10 @@ func _pose() -> void:
 		if _running:
 			hop = 0.0 if float(leg.get("stance", -1.0)) >= 0.0 else _hop_y   # на бегу опорная стоит на земле
 		var tgt := inv * (p + Vector3.UP * (_ankle(leg) + hop))
-		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, fwd)
+		var out_leg := signf(skel.get_bone_global_rest(int(leg["thigh"])).origin.x)
+		if _easy > 0.01 and out_leg != es:   # свободная нога: в сторону и вперёд, колено наружу
+			tgt += (Vector3(out_leg * 0.045, 0, 0) + fwd * 0.055) * _easy
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, (fwd + Vector3(out_leg * 0.25 * _easy, 0, 0)).normalized())
 	# руки: мах противоходом ногам, правая — замах оружием
 	var amp := arm_swing * clampf(spd / 4.0, 0.0, 1.2) if _ground else 0.4
 	for side in ["l", "r"]:
@@ -601,7 +615,7 @@ func _pose() -> void:
 				if String(leg["side"]) != side and leg["planted"] != Vector3.INF:
 					var off: Vector3 = (leg["planted"] as Vector3) - _rest_foot_world(leg)
 					ang = -clampf(off.dot(fw) / 0.35, -1.0, 1.0) * amp   # минус: вращение вокруг X уводит руку назад
-		if side == "r" and _swing > 0.0 and strike.active():
+		if side == "r" and (_swing > 0.0 or strike.charge > 0.0) and strike.active():
 			pass   # руку поведёт HeroStrike — после походки и клипов
 		elif side == "r" and _swing > 0.0 and swing_style > 0:
 			_pose_slash(arm, _b["forearm_r"])
@@ -610,7 +624,7 @@ func _pose() -> void:
 			ang = -lerpf(0.0, 2.2, clampf(_swing * 1.5, 0.0, 1.0))
 		ang *= 1.0 if front_z else -1.0
 		var ag := _gp(arm)
-		var out := (run_arm_out if _running else arm_out) * signf(skel.get_bone_global_rest(arm).origin.x)
+		var out := (run_arm_out if _running else arm_out + 0.03 * _easy) * signf(skel.get_bone_global_rest(arm).origin.x)
 		ag.basis = Basis(Vector3.BACK, out) * Basis(Vector3.RIGHT, ang) * ag.basis
 		_set_g(arm, ag)
 		var fa: int = _b["forearm_" + side]

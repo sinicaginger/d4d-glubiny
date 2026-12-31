@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("1")
 biomes = Array[ExtResource("2")]([ExtResource("3")])
-enabled = false
 id = "snezhen"
 title = "Снежень"
 about = "Большой, белый и очень тёплый. Ложится с подветренной стороны и ждёт, пока ты согреешься."
@@ -42,3 +41,8 @@ glow_power = 0.9
 rare_coat = Color(1.000, 0.875, 0.910, 1)
 rare_stripe = Color(0.949, 0.706, 0.784, 1)
 rare_accent = Color(0.878, 0.478, 0.612, 1)
+way = 1
+gift = 8
+gift_every = 12.0
+perk = 4
+perk_power = 3.0
