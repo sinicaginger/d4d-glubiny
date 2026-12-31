@@ -3173,7 +3173,6 @@ func _surf_busy() -> bool:
 
 # герой перенёсся далеко: подробная земля вокруг него — сразу, остальное дойдёт на ходу
 func _surf_near_now(pc: Vector2i) -> void:
-	call("_mob3d_ready_now")   # иначе зависнет: фон ждёт главный поток, а главный — кусков земли
 	_surf_wait_all()
 	var pk := Vector2i(pc.x / 8, pc.y / 8)
 	var r := Gfx.ground(_wdef()).z + 2 + BIG_N   # большой кусок уходит целиком: на его месте нужны все мелкие

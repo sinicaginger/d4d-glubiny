@@ -5,14 +5,32 @@ extends Control
 
 # части колеса: [середина дуги, ширина дуги, мест] в градусах, 0 — вправо, 90 — вниз. Места постоянные, рука их запоминает
 const PARTS := {"things": [-90.0, 180.0, 0], "camp": [135.0, 90.0, 5], "friends": [67.5, 45.0, 3], "cargo": [22.5, 45.0, 2]}
+const ASK_STEP := 17.0          # место на одного друга в части «Попроси друга», градусов
+const FULL := {"asks": "Попроси друга"}      # название части, если в wheel.tres её нет
 const POP := 0.12      # за сколько секунд раскрывается (настоящих: время в игре почти стоит)
 
 var _d: WheelDef
+var arcs := PARTS         # части с учётом того, есть ли кого просить: arcs_for
 var _items: Array[Dictionary] = []
 var _sel := -1
 var _born := 0
 var _ring := Control.new()
 var _top := Control.new()
+
+## друзья с большими умениями стоят справа, вещи сдвигаются влево. asks — сколько друзей, cargo — несёт ли герой посылку
+static func arcs_for(asks: int, cargo: bool) -> Dictionary:
+	if asks <= 0:
+		return PARTS
+	var out := PARTS.duplicate()
+	var low := 15.0 if cargo else 45.0
+	if cargo:
+		out["cargo"] = [30.0, 30.0, 2]
+	else:
+		out.erase("cargo")
+	var w := maxf(34.0, ASK_STEP * asks)
+	out["asks"] = [low - w * 0.5, w, 0]
+	out["things"] = [(-180.0 + low - w) * 0.5, 180.0 + low - w, 0]
+	return out
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -89,9 +107,9 @@ func _draw_top() -> void:
 	_top.draw_arc(c, r - b, 0.0, TAU, 128, thin, 1.2, true)
 	_top.draw_arc(c, r + b, 0.0, TAU, 128, thin, 1.2, true)
 	# границы частей ярче, между соседями бледнее
-	for part: String in PARTS:
+	for part: String in arcs:
 		for s: float in [-0.5, 0.5]:
-			var dir := Vector2.from_angle(deg_to_rad(float(PARTS[part][0]) + float(PARTS[part][1]) * s))
+			var dir := Vector2.from_angle(deg_to_rad(float(arcs[part][0]) + float(arcs[part][1]) * s))
 			_top.draw_line(c + dir * (r - b), c + dir * (r + b), Color(thin, thin.a * 0.6), 1.5, true)
 	var shown := {}
 	for e in _items:
@@ -106,7 +124,9 @@ func _draw_top() -> void:
 		var tex: Texture2D = e["icon"]
 		if tex != null:
 			var ts := tex.get_size() * s / maxf(tex.get_width(), tex.get_height())
-			_top.draw_texture_rect(tex, Rect2(at - ts * 0.5, ts), false, Color(1, 1, 1, k * (1.0 if i == _sel or _sel < 0 else 0.8)))
+			_top.draw_texture_rect(tex, Rect2(at - ts * 0.5, ts), false, Color(1, 1, 1, k * (1.0 if i == _sel or _sel < 0 else 0.8) * (0.4 if bool(e.get("dim", false)) else 1.0)))
+		if float(e.get("rest", 1.0)) < 1.0:      # ещё отдыхает: дуга показывает, сколько прошло
+			_top.draw_arc(at, _d.icon * 0.52, -PI * 0.5, -PI * 0.5 + TAU * float(e["rest"]), 28, Color(thin, thin.a * 0.8), 2.0, true)
 		if bool(e["now"]):   # в руке
 			var a := float(e["a"])
 			_top.draw_arc(c, r - b + 4.0, a - float(e["half"]) * 0.55, a + float(e["half"]) * 0.55, 12, thin, 3.0, true)
@@ -118,8 +138,8 @@ func _draw_top() -> void:
 			_top.draw_arc(c, q, float(e["a"]) - float(e["half"]), float(e["a"]) + float(e["half"]), 24, Color(_d.line, k), 3.0, true)
 	# названия частей — снаружи, на своих местах
 	for part: String in shown:
-		var name_ := String(_d.parts.get(part, ""))
-		var a := deg_to_rad(float(PARTS[part][0]))
+		var name_ := String(_d.parts.get(part, FULL.get(part, "")))
+		var a := deg_to_rad(float(arcs[part][0]))
 		var font := get_theme_font(&"font", &"Label")
 		var half := font.get_string_size(name_, HORIZONTAL_ALIGNMENT_LEFT, -1, Game.ui_px(_d.text_size)).x * 0.5
 		var dir := Vector2.from_angle(a)

@@ -24,12 +24,15 @@ const DRAWN := {
 const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob", "galewing": "raptor"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
 static var _whole := {}       # имя → одна сетка на всё, для дальних
+static var _raw := {}         # имя → [вершины частей], снятые главным потоком; из них фон склеит _whole
+static var _skin: Shader       # шейдер расписанной фигуры, см. fetch
 static var _lock := Mutex.new()
 
 static func forget() -> void:
 	_lock.lock()
 	_kits.clear()
 	_whole.clear()
+	_raw.clear()
 	_lock.unlock()
 
 static func has(id: String) -> bool:
@@ -52,25 +55,53 @@ static func is_grown(d: CreatureDef) -> bool:
 static func of(d: CreatureDef) -> String:
 	return d.id + "_big" if is_grown(d) else d.id
 
-# Замок — только на словарь. Грузить и строить под ним нельзя: фону для этого нужен главный поток, а тот может ждать этот же замок
-static func _kept(box: Dictionary, id: String, made: Variant = null) -> Variant:
+static func _kit(id: String) -> Dictionary:
 	_lock.lock()
-	if made != null and not box.has(id):
-		box[id] = made
-	var out: Variant = box.get(id)
+	if not _kits.has(id):
+		var k := {}
+		var n := (load(DIR + id + ".glb") as PackedScene).instantiate()
+		for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+			k[String(mi.name)] = [mi.mesh, mi.position]
+		n.free()
+		_kits[id] = k
+	var out: Dictionary = _kits[id]
 	_lock.unlock()
 	return out
 
-static func _kit(id: String) -> Dictionary:
-	var had: Variant = _kept(_kits, id)
-	if had != null:
-		return had
-	var k := {}
-	var n := (load(DIR + id + ".glb") as PackedScene).instantiate()
-	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
-		k[String(mi.name)] = [mi.mesh, mi.position]
-	n.free()
-	return _kept(_kits, id, k)
+## ФИГУРУ СЕЙЧАС СОБЕРЁТ ФОНОВЫЙ ПОТОК: взять для него всё, что даёт только главный. Звать из главного, пока не станет true.
+## Прочитать вершины готовой сетки или загрузить шейдер фон сам не может: и то и другое ждёт главный поток, а тот в эту минуту может ждать фон — игра зависала навсегда
+static func fetch(id: String) -> bool:
+	var path := DIR + id + ".glb"
+	if _skin == null:
+		_skin = load("res://shaders/beast.gdshader")
+	_lock.lock()
+	var known := _kits.has(id)
+	_lock.unlock()
+	if not known and not ResourceLoader.has_cached(path):
+		match ResourceLoader.load_threaded_get_status(path):
+			ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				return ResourceLoader.load_threaded_request(path) != OK       # не вышло — загрузится обычным путём
+			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				return false
+	var kit := _kit(id)
+	if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
+		ResourceLoader.load_threaded_get(path)       # отпустить: сетки уже у нас
+	_take_raw(id, kit)
+	return true
+
+# вершины всех частей; только главный поток
+static func _take_raw(id: String, kit: Dictionary) -> void:
+	_lock.lock()
+	var need := kit.size() > 1 and not _whole.has(id) and not _raw.has(id)
+	_lock.unlock()
+	if not need:
+		return
+	var l := []
+	for p: String in kit:
+		l.append((kit[p][0] as Mesh).surface_get_arrays(0))
+	_lock.lock()
+	_raw[id] = l
+	_lock.unlock()
 
 static func material(id: String, body: Color, fade := false, tex := "_c") -> ShaderMaterial:
 	var c := AnimeBody.conf()
@@ -121,28 +152,66 @@ static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
 		elif p.begins_with("Tail"):
 			mi.set_meta("prole", [3, false, 1.0])
 		root.add_child(mi)
-	if kit.size() > 1:
+	var one := _one(d.id, kit) if kit.size() > 1 else null
+	if one != null:
 		var w := MeshInstance3D.new()
 		w.name = "Whole"
-		w.mesh = _one(d.id, kit)
+		w.mesh = one
 		w.set_surface_override_material(0, mat)
 		w.scale = Vector3.ONE * H
 		w.visible = false
 		root.add_child(w)
 	return root
 
-# все части одной сеткой, со своими упрощениями вдали
+# все части одной сеткой, со своими упрощениями вдали. null — фон позвали без fetch: вдали останутся отдельные части
 static func _one(id: String, kit: Dictionary) -> Mesh:
-	var had: Variant = _kept(_whole, id)
-	if had != null:
-		return had
-	var st := SurfaceTool.new()
-	for p: String in kit:
-		st.append_from(kit[p][0], 0, Transform3D(Basis.IDENTITY, kit[p][1]))
-	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	if OS.get_thread_caller_id() == OS.get_main_thread_id():
+		_take_raw(id, kit)
+	_lock.lock()
+	var m: Mesh = _whole.get(id)
+	var l: Array = _raw.get(id, [])
+	_lock.unlock()
+	if m != null:
+		return m
+	if l.is_empty():
+		push_warning("AnimeBeast: %s собирают в фоне без fetch" % id)
+		return null
+	var im := ImporterMesh.new()       # замок не держим: другому потоку незачем ждать склейку
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _join(l, kit.values()))
 	im.generate_lods(25.0, 60.0, [])
-	return _kept(_whole, id, im.get_mesh())
+	m = im.get_mesh()
+	_lock.lock()
+	if _whole.has(id):
+		m = _whole[id]
+	_whole[id] = m
+	_raw.erase(id)
+	_lock.unlock()
+	return m
+
+# части подряд, каждая на своём месте. at — как в наборе: [сетка, где стоит]
+static func _join(l: Array, at: Array) -> Array:
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var t := PackedFloat32Array()
+	var u := PackedVector2Array()
+	var ix := PackedInt32Array()
+	for i in l.size():
+		var a: Array = l[i]
+		var from := v.size()
+		v.append_array(Transform3D(Basis.IDENTITY, at[i][1]) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		t.append_array(a[Mesh.ARRAY_TANGENT])
+		u.append_array(a[Mesh.ARRAY_TEX_UV])
+		for k: int in a[Mesh.ARRAY_INDEX]:
+			ix.append(from + k)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TANGENT] = t
+	out[Mesh.ARRAY_TEX_UV] = u
+	out[Mesh.ARRAY_INDEX] = ix
+	return out
 
 ## свой материал одному врагу: вспышка от удара, таяние
 static func tinted(m: Node3D, fade: bool) -> ShaderMaterial:

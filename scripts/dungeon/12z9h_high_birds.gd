@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9h_needs_feel.gd"
+extends "res://scripts/dungeon/12z9h_survive.gd"
 # ПТИЦЫ НА ВОЗВЫШЕНИЯХ (config/high_birds.tres, HighBirdsDef). Стая — обычная запись в _packs с полем "sky": появляется и прячется как все.
 # Враг — config/enemies/galewing.tres, вид — tools/beasts/figures/galewing*.py, взмахи — MobModel "raptor" (читает метку fly).
 # Летает не по общему коду: у птицы e["sky"] = {st, …}, и каждый кадр её ставит _hb_live. e["y"] = 0, e["gy"] — высота самой птицы,

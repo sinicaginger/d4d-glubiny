@@ -477,6 +477,9 @@ func _mob3d_warm() -> void:
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if edef == null or kind == "boss":
 		return
+	if AnimeBeast.mob_on(edef) and not AnimeBeast.fetch(edef.id):
+		_mob3d_todo.push_front(kind)       # фигура ещё читается с диска: спросить в следующий раз
+		return
 	var e := {"ghostly": false, "light": Color(0, 0, 0, 0)}
 	e.merge(edef.to_stats(), true)
 	var pic := _mob_pic(e, kind, edef)
@@ -486,6 +489,8 @@ func _mob3d_warm() -> void:
 		return
 	var job := {"key": plan[0], "kind": kind, "out": null}
 	var build: Callable = plan[2]
+	# ПРАВИЛО: в фоне ничего не спрашивать у видеокарты (surface_get_arrays, SurfaceTool.append_from, get_image, mesh.duplicate) и не
+	# загружать шейдеры впервые: ответ даёт главный поток, а он может стоять в _mob3d_take и ждать нас — игра зависнет навсегда. Нужное брать до add_task
 	job["task"] = WorkerThreadPool.add_task(func() -> void: job["out"] = build.call(), false, "модель врага")
 	_mob3d_job = job
 
@@ -493,30 +498,18 @@ func _mob3d_warm() -> void:
 func _mob3d_take(key: String, wait: bool) -> void:
 	if _mob3d_job.is_empty() or _mob3d_job["key"] != key or not (wait or WorkerThreadPool.is_task_completed(_mob3d_job["task"])):
 		return
-	_mob3d_wait()
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
 	if _mob3d_cache.has(key):
 		(_mob3d_job["out"] as Node).free()
 	else:
 		_mob3d_put(key, _mob3d_job["out"])
 	_mob3d_job = {}
 
-# фон читает картинки и сетки, а их принимает главный поток: просто ждать нельзя — оба встанут навсегда. Ждём и принимаем
-func _mob3d_wait() -> void:
-	while not WorkerThreadPool.is_task_completed(_mob3d_job["task"]):
-		RenderingServer.force_sync()
-		OS.delay_usec(200)
-	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
-
-# дождаться модели, которую сейчас собирает фон
-func _mob3d_ready_now() -> void:
-	if not _mob3d_job.is_empty():
-		_mob3d_take(_mob3d_job["key"], true)
-
 # дождаться фона и выбросить, что он собрал
 func _mob3d_stop() -> void:
 	if _mob3d_job.is_empty():
 		return
-	_mob3d_wait()
+	WorkerThreadPool.wait_for_task_completion(_mob3d_job["task"])
 	(_mob3d_job["out"] as Node).free()
 	_mob3d_todo.push_front(_mob3d_job["kind"])
 	_mob3d_job = {}
