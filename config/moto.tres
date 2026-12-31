@@ -6,6 +6,7 @@
 script = ExtResource("1_def")
 stick = 0.6
 lean = 42.0
+enabled = false
 start_dist = 11.0
 power = 2.0
 climb = 2.2

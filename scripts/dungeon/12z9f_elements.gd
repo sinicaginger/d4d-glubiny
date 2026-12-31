@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9e_yard.gd"
+extends "res://scripts/dungeon/12z9f_mob_camps.gd"
 # ЧЕТЫРЕ СТИХИИ: удар героя, одежда, друзья под ударом, значки, стихия оружию. Правило и числа — config/elements.tres (ElementsDef).
 # Удар друга — _el_k в 12n4c_friend_grow.gd: друг и его способности умножают сами, здесь их второй раз не трогаем (_el_pal).
 # ДЛЯ ДРУГИХ ФАЙЛОВ: _elm() — настройки, _el_foe(враг), _el_item(вещь), _el_land(клетка) → 0 — никакая, 1 огонь, 2 вода, 3 земля, 4 гроза.
