@@ -39,6 +39,7 @@ render_priority = 100
 
 [node name="Lantern" type="OmniLight3D" parent="Head" unique_id=292924742]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, -1.59)
+visible = false
 light_color = Color(1, 0.95, 0.88, 1)
 light_energy = 1.5
 shadow_enabled = true
@@ -48,6 +49,7 @@ omni_attenuation = 1.1
 
 [node name="Lantern2" type="OmniLight3D" parent="Head" unique_id=1438474039]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.58, 1.41)
+visible = false
 light_color = Color(1, 0.95, 0.88, 1)
 light_energy = 1.5
 shadow_enabled = true

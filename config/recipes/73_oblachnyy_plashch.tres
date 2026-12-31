@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Облачный плащ"
+description = "Шкура, клыки вместо застёжек и сердце, которому тесно на земле."
+where = 1
+basic = true
+need_1 = "heart"
+count_1 = 2
+need_2 = "hide"
+count_2 = 5
+need_3 = "fang"
+count_3 = 4
+gives = 12
+item = "04_cloak"
