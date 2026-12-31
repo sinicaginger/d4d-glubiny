@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9h_survive.gd"
+extends "res://scripts/dungeon/12z9h_high_birds.gd"
 # ОПАСНЫЙ ВОЗДУХ ЗЕМЕЛЬ (config/dangers, LandDangerDef): ядовитый туман в топях, сонная пыльца, темнота. Спасает маска, свет или друг.
 # Вид — тот же туман, купол и клочья, что у бури (12z9h_survive.gd).
 

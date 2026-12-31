@@ -1,16 +1,13 @@
 extends "res://scripts/dungeon/12z9g_hearts.gd"
-# ХОЛОД И УСТАЛОСТЬ ВИДНО (world.tres → «Усталость, холод и жара»): иней по краям экрана, пар изо рта, дрожь, слипающиеся глаза,
+# ХОЛОД И УСТАЛОСТЬ ВИДНО (world.tres → «Усталость, холод и жара»): иней по краям экрана, пар изо рта, дрожь,
 # и усталость съедает конец полоски выносливости. Сколько холодеет и что от этого бывает — в 12b_world.gd, здесь только вид.
 
 const NF_COLD := 88.0        # с этого тепла появляется иней: в тёплой одежде за ночь доходит только до него
 const NF_TIRED := 50.0       # с этой бодрости укорачивается выносливость
-const NF_SLEEPY := 25.0      # и с этой слипаются глаза
 
 var _nf_rect: ColorRect = null
 var _nf_mat: ShaderMaterial = null
 var _nf_frost := 0.0
-var _nf_blink := 6.0         # через сколько секунд моргнёт
-var _nf_lid := -1.0          # сколько секунд уже моргает; −1 — нет
 var _nf_air: CPUParticles3D = null
 var _nf_air_t := 1.0
 var _nf_shake := 0.0         # поворот от дрожи, который сейчас добавлен модели
@@ -33,30 +30,15 @@ func _needs_tick(delta: float) -> void:
 	var out := _nf_on() and surface and not _indoors(player.global_position) and not _dom_inside_any()
 	var want := clampf((NF_COLD - need_warm) / NF_COLD, 0.0, 1.0) * wd.cold_look if _nf_on() and surface else 0.0
 	_nf_frost = move_toward(_nf_frost, want, delta * 0.35)
-	_nf_draw(delta)
+	_nf_draw()
 	_nf_breath(delta, out and wd.cold_breath and _clim < 0.01 and (_is_night() or _clim < -0.2))
 	_nf_shiver(_nf_on() and wd.cold_shiver and need_warm < 30.0 and surface)
 
 func _dom_inside_any() -> bool:
 	return _tent_inside()
 
-func _nf_draw(delta: float) -> void:
-	var lids := 0.0
-	if _nf_on() and _wdef().tired_look and need_rest < NF_SLEEPY and scr == "play":
-		if _nf_lid >= 0.0:
-			_nf_lid += delta
-			lids = sin(clampf(_nf_lid / 1.3, 0.0, 1.0) * PI) * lerpf(0.85, 0.5, need_rest / NF_SLEEPY)
-			if _nf_lid > 1.3:
-				_nf_lid = -1.0
-				_nf_blink = randf_range(7.0, 12.0) + need_rest * 0.3
-		elif not _gd_foe():   # в драке не моргает
-			_nf_blink -= delta
-			if _nf_blink <= 0.0:
-				_nf_lid = 0.0
-	else:
-		_nf_lid = -1.0
-	var show := _nf_frost > 0.004 or lids > 0.004
-	if not show:
+func _nf_draw() -> void:
+	if _nf_frost <= 0.004:
 		if _nf_rect != null:
 			_nf_rect.visible = false
 		return
@@ -74,11 +56,7 @@ func _nf_draw(delta: float) -> void:
 		under.add_child(_nf_rect)
 	_nf_rect.visible = true
 	_nf_mat.set_shader_parameter("frost", _nf_frost)
-	_nf_mat.set_shader_parameter("lids", lids)
 	_nf_mat.set_shader_parameter("aspect", _nf_rect.size.x / maxf(1.0, _nf_rect.size.y))
-
-func _gd_foe() -> bool:
-	return _ds_fight(player.global_position)
 
 func _nf_breath(delta: float, on: bool) -> void:
 	if not on or not is_instance_valid(tp_root) or not tp_root.is_visible_in_tree() or driving or swimming:

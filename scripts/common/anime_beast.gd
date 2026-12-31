@@ -14,13 +14,14 @@ const DRAWN := {
 	"puhl": Color("f6e2b8"), "listouh": Color("d8b98c"), "kaplyush": Color("6fc3ea"), "kamnelob": Color("b9aa96"), "mertsun": Color("6b62a8"), "gromushek": Color("56627e"),
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
 	"ogonyok": Color(1, 0.42, 0.07), "ogonyok_big": Color(1, 0.42, 0.07), "fonarych": Color(0.36, 0.25, 0.17), "fonarych_big": Color(0.36, 0.25, 0.17),
+	"galewing": Color("f4e6cc"), "galewing_big": Color("f6ecd8"),
 	"archer": Color("7cb84e"), "archer_big": Color("7cb84e"), "thief": Color("7cb84e"), "thief_big": Color("7cb84e"), "guard": Color("f4ead6"), "guard_big": Color("f4ead6"),
 	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483"),
 	"puhl_big": Color("f6e2b8"), "kaplyush_big": Color("6fc3ea"), "mertsun_big": Color("6b62a8"), "gromushek_big": Color("56627e"), "peschen_big": Color("e8c27a"),
 	"snezhen_big": Color("f3f7fc"), "parusenok_big": Color("f6e0bd"), "ovechka_big": Color("faf4e6"), "tyulyunya_big": Color("e6edfa"),
 	"shroom_big": Color("b56bea"), "beetle_big": Color("43a985"), "spider_big": Color("5a4a96"), "rat_big": Color("9a937f"), "bat_big": Color("5f5fa8"), "ghost_big": Color("dfeefc"), "bloater_big": Color("8f9a6e"), "fire_el_big": Color("ff9632"), "wraith_big": Color("6062b4"), "golem_big": Color("9a98ac"), "skeleton_big": Color("f4ead6"), "slime_big": Color(1, 0.6, 0.66), "ember_big": Color(0.17, 0.14, 0.17)}       # взрослые
 # у кого движение своё (MobModel.animate): лапки жука, крылья, парение, сплющивание. Остальные шагают
-const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob"}
+const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob", "galewing": "raptor"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
 static var _whole := {}       # имя → одна сетка на всё, для дальних
 static var _raw := {}         # имя → [вершины частей], снятые главным потоком; из них фон склеит _whole
