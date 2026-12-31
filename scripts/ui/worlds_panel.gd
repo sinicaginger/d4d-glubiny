@@ -1,13 +1,17 @@
 extends Control
-## Окно «Миры» (scenes/ui/worlds_panel.tscn): список сохранённых миров — войти или удалить.
+## Окно «Миры» (scenes/ui/worlds_panel.tscn): список сохранённых миров — войти или удалить — и кнопка «Новый мир».
 ## Строки создаются кодом (кнопка мира + кнопка удаления), стиль — из темы.
 
 signal closed
 signal pick(slot: String)   ## выбран мир — дальше выбор героя
+signal fresh                ## «Новый мир»
+
+var hero_name := ""   # герой уже выбран: его имя в заголовке
 
 var _del := ""
 
 func _ready() -> void:
+	%New.pressed.connect(func() -> void: fresh.emit())
 	%Back.pressed.connect(func() -> void: closed.emit())
 	%Confirm.confirmed.connect(func() -> void:
 		Game.delete_world(_del)
@@ -18,6 +22,7 @@ func _ready() -> void:
 func _sync() -> void:
 	if not visible:
 		return
+	(get_node("Center/Panel/VBox/Header") as Label).text = "МИРЫ" if hero_name == "" else "ВЫБЕРИ МИР — %s" % hero_name.to_upper()
 	for c in %List.get_children():
 		c.queue_free()
 	var ws := Game.list_worlds()
@@ -42,3 +47,5 @@ func _sync() -> void:
 		%List.add_child(row)
 	if not ws.is_empty():
 		(%List.get_child(0).get_child(0) as Control).grab_focus.call_deferred()
+	else:
+		%New.grab_focus.call_deferred()

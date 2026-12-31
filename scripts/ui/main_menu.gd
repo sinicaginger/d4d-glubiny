@@ -32,6 +32,9 @@ func _ready() -> void:
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
 	_back()
+	if Game.fresh_hero != "":   # героя только что создали: сразу выбираем ему мир
+		_open_worlds(Game.fresh_hero)
+		Game.fresh_hero = ""
 
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
 # Ставится сразу над тёмной заливкой: картинка %Background (если задашь), логотипы и кнопки — поверх.
@@ -232,8 +235,9 @@ func _exit_tree() -> void:
 	if _menu_world != null and Game.world == _menu_world:
 		Game.world = load("res://config/world.tres") as WorldDef if ResourceLoader.exists("res://config/world.tres") else null
 
-# «Продолжить», «Новый мир», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
+# «Продолжить», «Миры», «Герои» — как в Minecraft / Cube World. Окна — сцены new_world_panel / worlds_panel / heroes_panel.
 # Каким будет новый мир, решает автор игры в пульте (P → «Мир» → «Записать»), здесь — прежнее окно: название, сид, размер, враги, острова, горы.
+# «Миры» — и готовые миры, и кнопка «Новый мир»; миров ещё нет — сразу окно нового.
 # Герои отдельно от миров: создал мир → выбрал (или создал) героя; любой герой входит в любой мир.
 func _world_buttons() -> void:
 	_new_world = (load("res://scenes/ui/new_world_panel.tscn") as PackedScene).instantiate()
@@ -243,22 +247,19 @@ func _world_buttons() -> void:
 		add_child(p)
 		p.hide()
 		if p.has_signal("closed"):
-			p.connect("closed", _back)
+			p.connect("closed", _close_new if p == _new_world else _back)
 		else:
 			push_error("%s: скрипт окна не загрузился — смотри ошибки в Output" % p.name)
 	var box: Control = %Buttons
 	_continue = Button.new()
 	_continue.name = "Continue"
-	var nw := Button.new()
-	nw.name = "NewWorld"
-	nw.text = "Новый мир"
 	var ld := Button.new()
 	ld.name = "Worlds"
 	ld.text = "Миры"
 	var hb := Button.new()
 	hb.name = "Heroes"
 	hb.text = "Герои"
-	for b: Button in [hb, ld, nw, _continue]:
+	for b: Button in [hb, ld, _continue]:
 		b.custom_minimum_size = Vector2(0, 46)
 		box.add_child(b)
 		box.move_child(b, 0)
@@ -275,18 +276,43 @@ func _world_buttons() -> void:
 				Game.enter_world(last)
 			else:
 				_pick_hero(last, wn))
-	nw.pressed.connect(func() -> void: _panel(_new_world))
-	ld.pressed.connect(func() -> void: _panel(_worlds))
+	ld.pressed.connect(_open_worlds)
 	hb.pressed.connect(func() -> void:
 		%Buttons.hide()
 		_heroes.call("open_for", ""))
 	_new_world.connect("made", func(slot: String) -> void:
 		_new_world.hide()
-		_pick_hero(slot, String(Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == slot)[0]["name"])))
+		_to_world(slot, String(Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == slot)[0]["name"])))
 	_worlds.connect("pick", func(slot: String) -> void:
 		_worlds.hide()
-		_pick_hero(slot, String(Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == slot)[0]["name"])))
-	ld.visible = not Game.list_worlds().is_empty()
+		_to_world(slot, String(Game.list_worlds().filter(func(x: Dictionary) -> bool: return x["slot"] == slot)[0]["name"])))
+	_worlds.connect("fresh", func() -> void:
+		_worlds.hide()
+		_new_world.show())
+
+var _hero := ""   # герой уже выбран (его только что создали): мир откроется сразу им
+
+# окно «Миры»; hid — герой, который войдёт в выбранный мир ("" — героя выберут после)
+func _open_worlds(hid := "") -> void:
+	_hero = hid
+	%Buttons.hide()
+	%Title.hide()   # вернёт _back
+	_worlds.set("hero_name", String(Game.hero_get(hid).get("name", "")))
+	(_new_world if Game.list_worlds().is_empty() else _worlds).show()
+
+# из окна нового мира — назад к списку миров, а если их нет — в меню
+func _close_new() -> void:
+	if Game.list_worlds().is_empty():
+		_back()
+		return
+	_new_world.hide()
+	_worlds.show()
+
+func _to_world(slot: String, wname: String) -> void:
+	if _hero != "":
+		Game.enter_world(slot, _hero)
+	else:
+		_pick_hero(slot, wname)
 
 # выбрать героя для мира (нет героев — сразу создание нового в этом мире)
 func _pick_hero(slot: String, wname: String) -> void:
@@ -317,7 +343,10 @@ func _back() -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("ui_cancel") and not %Buttons.visible:
-		_back()
+		if _new_world != null and _new_world.visible:
+			_close_new()
+		else:
+			_back()
 
 func _focus(c: Control) -> void:
 	if is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree():

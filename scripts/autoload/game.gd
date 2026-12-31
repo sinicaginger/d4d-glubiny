@@ -715,8 +715,9 @@ func _start_create(cls: int) -> void:
 	world = w
 	start_world(cls)
 
-## герой создан из меню: назад в меню. Мир-фон остаётся тем же, меню открывается сразу
+## герой создан из меню: дальше выбор мира для него (main_menu.gd, fresh_hero). Мир-фон остаётся тем же, меню открывается сразу
 var kept_world: Node = null
+var fresh_hero := ""       # только что созданный герой: меню сразу откроет ему выбор мира
 func create_to_menu(dg: Node) -> void:
 	var keep := nature_only() and cfg.menu_backdrop and cfg.menu_backdrop_kind == 0 and (cfg.menu_seed == 0 or world.world_seed == cfg.menu_seed)
 	hero_only = false
