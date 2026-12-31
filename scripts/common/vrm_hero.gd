@@ -12,9 +12,9 @@ const MAP := {"hips": "hips", "spine": "spine", "chest": "chest", "head": "head"
 	"rightUpperArm": "upper_arm.R", "rightLowerArm": "forearm.R", "rightHand": "hand.R",
 	"leftUpperLeg": "thigh.L", "leftLowerLeg": "shin.L", "leftFoot": "foot.L",
 	"rightUpperLeg": "thigh.R", "rightLowerLeg": "shin.R", "rightFoot": "foot.R"}
-const TALL := 1.70          # рост до макушки, м (дальше — общий размер героя)
+const SIZE := 1.06          # рост модели берётся её собственный, чуть крупнее (дальше — общий размер героя)
 const LEG_OUT := 0.045      # ноги чуть шире: сапоги не задевают друг друга
-const ARM_OUT := 0.13       # руки чуть в стороны, рад: одежда шире кубиков
+const ARM_OUT := 0.19       # руки чуть в стороны, рад: одежда шире кубиков
 
 static var _made := {}      # файл → {node, stamp, …}: разбирать модель каждый раз долго
 
@@ -147,6 +147,14 @@ static func _material(st: GLTFState, i: int, p: Dictionary) -> ShaderMaterial:
 	m.set_shader_parameter("shade", Color(0.96, 0.74, 0.72) if flesh else (Color(0.95, 0.9, 0.95) if "EYE" in up else Color(0.74, 0.64, 0.76)))
 	m.set_shader_parameter("rim", c.rim)
 	m.set_shader_parameter("soft", c.soft)
+	if c.line > 0.0 and mode != "BLEND" and not ("EYE" in up or "MOUTH" in up):     # тонкая цветная линия, как у остальных гладких
+		var l := ShaderMaterial.new()
+		l.shader = load("res://shaders/vrm_line.gdshader")
+		if main >= 0:
+			l.set_shader_parameter("tex", _pic(st, main))
+		l.set_shader_parameter("width", c.line * (0.8 if face else 1.0))
+		l.set_shader_parameter("cut", 0.5 if mode == "MASK" else 0.0)
+		m.next_pass = l
 	m.render_priority = i if mode == "BLEND" else 0      # лицо: рот, белки, ресницы, брови, радужка — слоями по порядку в файле
 	return m
 
@@ -199,7 +207,7 @@ func _build(sk: Skeleton3D, src: Dictionary) -> void:
 	var top := 0.0
 	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
 		top = maxf(top, mi.mesh.get_aabb().end.y)
-	var k := TALL / maxf(top, 0.1)
+	var k := SIZE * clampf(top, 1.2, 1.95) / maxf(top, 0.1)     # совсем крошечных и великанов — в разумный рост
 	var turn := Basis(Vector3.UP, PI if src["old"] else 0.0)
 	_my.transform = Transform3D(turn.scaled(Vector3.ONE * k), Vector3.ZERO)
 	add_child(_my)
