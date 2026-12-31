@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Лунный чай"
+description = "Шаги становятся тише. Пригодится страшной ночью."
+where = 1
+simple = true
+need_1 = "moonflower"
+count_1 = 2
+need_2 = "daisy"
+gives = 0
+minutes = 4.0
+quiet = 0.5
+regen = 0.05
