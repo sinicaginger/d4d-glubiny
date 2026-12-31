@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ScrapKindDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/scrap_kind_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Ржавая бочка"
+shape = 0
+colors = PackedColorArray(0.27, 0.42, 0.44, 1, 0.55, 0.32, 0.2, 1, 0.56, 0.48, 0.26, 1)
+rusty = 0.5
+often = 1.6
+hits = 2
+drop_1 = "09_truba"
+count_1 = Vector2i(1, 1)
+chance_1 = 0.55
+drop_2 = "08_gvozdi"
+count_2 = Vector2i(1, 2)
+chance_2 = 0.6
+drop_3 = "coal"
+count_3 = Vector2i(1, 2)
+chance_3 = 0.4
+gold = Vector2i(0, 3)
+thing = 0.03
+part = 0.35
