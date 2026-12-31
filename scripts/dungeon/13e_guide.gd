@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/13d_wheel.gd"
 # ГЛУБИНЫ · подземелье · МЫСЛИ ГЕРОЯ: чем стоит заняться, без советов
-# Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → dungeon.gd (каждый расширяет предыдущий).
+# Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → … → dungeon.gd (каждый расширяет предыдущий).
 #
 # Справа под картой, где раньше были задачи, едва заметно. Две части, у каждой своя галочка (config/guide.tres):
 # мысль героя — пара слов при входе и при перемене, через несколько секунд тает; значок — маленькая картинка без слов, пока дело не сделано.
@@ -72,6 +72,8 @@ func _gd_made(id: String) -> bool:
 	match r.gives:
 		5:
 			return torches > 0
+		7 when r.item == "":   # из металла, любого вида: такое или лучше
+			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and it.has("n") and _mng_power(it) == 0 and (int(it.get("rarity", 0)) > r.rarity or String(it.get("name", "")).begins_with(r.metal_word.left(3))))
 		7:
 			var n := _weapon_title(r.item)
 			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and String(it.get("n", "")) == n)

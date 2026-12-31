@@ -542,12 +542,13 @@ func _craft_tab_name(t: int) -> String:   # «Дом» добавляет 12x_ho
 func _craft_show(keep: bool) -> void:
 	var d := _craft()
 	var tabs := _craft_tabs()
+	var was := _craft_rows if keep else []
 	_craft_rows = []
 	var rows: Array = []
 	if _craft_tab == 0 and _camp().brew_on:
 		_craft_rows.append(BREW_ID)
 		rows.append(_brew_row())
-	var list := _recipes(_craft_tab).filter(_recipe_on)
+	var list := _craft_order(_recipes(_craft_tab).filter(_recipe_on), was)
 	for pass_i in 2:   # закрытые — в конце
 		for r: RecipeDef in list:
 			if _recipe_open(r) == (pass_i == 0):
@@ -556,6 +557,10 @@ func _craft_show(keep: bool) -> void:
 	craft_ui.look_only(_craft_look(), _craft_view)
 	craft_ui.show_rows(tabs.map(_craft_tab_name), tabs.find(_craft_tab), rows,
 		("Готовят у костра, куют у кузнеца" if _craft().menu_on else "Готовят и мастерят у костра, куют у кузнеца") if _craft_look() else "Золото %d  ·  факелов %d  ·  костров %d" % [int(sv.get("gold", 0)), torches, _mat_count(FIRE_KIT)], keep)
+
+# в каком порядке показать (13e2_next_step.gd). was — строки, пока окно открыто: порядок не меняется
+func _craft_order(list: Array, _was: Array) -> Array:
+	return list
 
 func _need_row(id: String, n: int) -> Dictionary:
 	var it := _mat_item(id)
