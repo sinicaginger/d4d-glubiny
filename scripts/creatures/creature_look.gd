@@ -132,6 +132,22 @@ func build(d: CreatureDef, rare_one := false, phase := 0.0) -> void:
 		hold_light(lamp)
 	top += d.hover
 
+## те же части с другими сетками: переключили гладкий вид (config/anime.tres → friends)
+func remesh() -> void:
+	if fig != null or not own_kit.is_empty() or def == null:
+		return
+	_open = null
+	var kit := kit_of(def, rare)
+	for p: String in kit:
+		if not parts.has(p):
+			continue
+		var mi: MeshInstance3D = parts[p]
+		mi.mesh = kit[p][0]
+		for g: Node in mi.get_children():
+			if kit[p][2] != null and g is MeshInstance3D and (g as MeshInstance3D).material_override is StandardMaterial3D:
+				(g as MeshInstance3D).mesh = kit[p][2]
+				break
+
 ## повесить свет: у фонаря — внутрь стекла, чтобы качался вместе с ним, у остальных — на высоту y
 func hold_light(l: OmniLight3D, y := -1.0) -> void:
 	if post == null:

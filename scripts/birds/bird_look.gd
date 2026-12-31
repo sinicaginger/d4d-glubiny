@@ -21,6 +21,7 @@ const STRAP := 10
 static var _kits := {}     # вид и цвета → {кусок: [сетка, сустав]}
 static var _seats := {}    # вид и цвета → [высота спины, половина ширины], м
 static var _mat: StandardMaterial3D
+static var _toon: ShaderMaterial      # гладкий вид (config/anime.tres → friends)
 static var _warned := {}
 
 static var kit_seat := {}  # вид → то же
@@ -271,9 +272,15 @@ static func _mesh(cells: Dictionary, at: Vector3i, pal: Array, s: float) -> Arra
 	for c: Vector3i in cells:
 		var r := c - lo
 		var i := (r.y * w + r.z) * w + r.x
-		g[i] = 1
+		g[i] = int(cells[c]) + 1
 		fl.append(i)
 		cc[i] = pal[int(cells[c])]
+	if AnimeMob.record != null or AnimeBody.conf().friends:
+		if _toon == null:
+			_toon = AnimeMob.material()
+		var soft := AnimeMob.mesh(g, w, ht, s, Vector3(lo - at) * s, [Color.BLACK] + pal, _toon)
+		if soft != null:
+			return soft
 	return VoxGrid.greedy(g, fl, w, ht, s, Vector3(lo - at) * s, cc, false, _mat, 0.08, 0.05, 0.35, 0.0, true)
 
 # ───── СВОЯ МОДЕЛЬ ─────

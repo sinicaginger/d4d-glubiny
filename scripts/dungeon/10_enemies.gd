@@ -580,8 +580,12 @@ var _mob_mats := {}
 # «Too many instances using shader instance variables».) Непрозрачный — без проблем сортировки;
 # полупрозрачный — только пока моб тает (alpha < 1)
 func _mob_mat(lit: bool, alpha: bool) -> ShaderMaterial:
-	var key := "%d%d" % [int(lit), int(alpha)]
+	var toon := lit and AnimeBody.conf().mobs and not CFG.mob_minimal
+	var key := "%d%d%d" % [int(lit), int(alpha), int(toon)]
 	if _mob_mats.has(key):
+		return _mob_mats[key]
+	if toon:
+		_mob_mats[key] = AnimeMob.material(alpha)
 		return _mob_mats[key]
 	var sh := Shader.new()
 	sh.code = """
