@@ -12,13 +12,14 @@ const DIR := "res://models/anime_gear/"
 const BONE := {"chest": "upperChest", "spine": "spine", "hips": "hips", "head": "head", "forearm": "LowerArm", "hand": "Hand", "shin": "LowerLeg", "foot": "Foot"}
 # вспомогательная кость: чей сустав и какая доля его поворота
 const HELP := {"pad": ["UpperArm", 0.5], "elbow": ["LowerArm", 0.5], "knee": ["LowerLeg", 0.5], "tas": ["UpperLeg", 0.75]}
-# что прячется: место тела, от, до (место по мерке: туловище, ноги, голова — высота; рука — 0…1 плечо, 1…2 предплечье), что: all — всё, body — всё, кроме ремней и шарфа, cloth — одежда и вещи, extra — рубаха и вещи
+# что прячется: место тела, от, до (место по мерке: туловище, ноги, голова — высота; рука — 0…1 плечо, 1…2 предплечье), что: all — всё, body — всё, кроме ремней и шарфа, cloth — одежда и вещи, extra — рубаха и вещи. Нога и рука уходят ВНУТРЬ вещи: прятать их ниже её края
 const COVER := {
-	"armor": [["torso", 0.925, 1.215, "all"], ["torso", 1.2, 1.265, "body"], ["torso", 1.26, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 0.42, "all"], ["arm", 1.3, 2.0, "all"], ["hand", 0.0, 1.0, "all"]],
-	"greaves": [["leg", -1.0, 0.47, "all"], ["foot", 0.0, 1.0, "all"]],
+	"armor": [["torso", 0.925, 1.215, "all"], ["torso", 1.2, 1.265, "body"], ["torso", 1.26, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 0.42, "all"], ["arm", 1.38, 2.0, "all"], ["hand", 0.0, 1.0, "all"]],
+	"greaves": [["leg", -1.0, 0.33, "all"], ["leg", 0.3, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"helmet": [["head", 1.44, 3.0, "extra"]]}
 const HELM := {"helmet": true}     # волосы приминаются под купол
 const GLOVE := {"armor": true}     # на кистях перчатки: своя сетка по руке героя
+const WIDE := {"armor": 0.16}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
 
 const HOLD := 0.115                       # где на мече держат: доля длины от навершия
 const PALM := Vector3(0.018, -0.075, 0.0)  # ладонь правой руки от запястья
@@ -30,6 +31,13 @@ static var _mats := {}
 
 static func has(nm: String) -> bool:
 	return ResourceLoader.exists(DIR + nm + ".glb")
+
+## насколько ещё отвести руки: по самой широкой вещи
+static func wide(list: Array) -> float:
+	var o := 0.0
+	for w: Dictionary in list:
+		o = maxf(o, WIDE.get(w["model"], 0.0) if has(w["model"]) else 0.0)
+	return o
 
 static func reset() -> void:
 	_files.clear()
