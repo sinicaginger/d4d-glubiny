@@ -352,6 +352,11 @@ func _throw_weapon() -> void:
 		var s := CFG.weapon_back_size / maxf(0.01, maxf(body.size.x, maxf(body.size.y, body.size.z)))
 		m.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * s), Vector3.ZERO)   # крутится плашмя к полёту, как топор
 		m.position = -(m.transform.basis * m.mesh.get_aabb().get_center())
+		if body.size != Vector3.ZERO and IconFine.on(body.path):      # в полёте та же модель, что в руке
+			var f := AnimeGear.weapon(body.path, body.ov)
+			m.mesh = f["mesh"]
+			m.material_override = f["mat"]
+			m.transform = Transform3D(m.transform.basis, Vector3.ZERO) * AnimeGear.fit(body.path, f["mesh"], body.size)
 		spin.add_child(m)
 	else:
 		spin.add_child(_sprite3d(_item_tex(it), 0.03, 0.0))

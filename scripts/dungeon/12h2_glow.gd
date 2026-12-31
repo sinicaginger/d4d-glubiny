@@ -250,7 +250,7 @@ func _glow_place(g: Dictionary) -> void:
 	(g["halo"] as Sprite3D).global_position = p + Vector3(0, 0.05, 0)
 	(g["halo"] as Sprite3D).modulate = Color(g["col"], k)
 	if g["vox"] != null:
-		(g["vox"] as VoxThing).set_instance_shader_parameter("glow", 1.7 * k)
+		(g["vox"] as VoxThing).light(1.7 * k)
 	if g["mat"] != null:
 		(g["mat"] as StandardMaterial3D).emission_energy_multiplier = 2.5 * k
 
