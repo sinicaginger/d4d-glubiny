@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z_dread.gd"
+extends "res://scripts/dungeon/12z1_dread_wave.gd"
 # НОЧЬЮ МОБЫ И НЕ ПОЙМАННЫЕ ДРУЗЬЯ СТАНОВЯТСЯ СТРАШНЫМИ. За день нужно построить дом или сделать палатку.
 # Включает всё «Страшная ночь»: _dread_on(), а страшная ли эта ночь — _dread_tonight() (12z_dread.gd). Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
 # Враг остаётся собой: меняются числа (прежние лежат в e["nt"]) и вид. Дикое существо на ночь уходит из cr_wild и становится врагом
@@ -33,7 +33,11 @@ func _nt_on() -> bool:
 
 # насколько сейчас ночь для них: 0…1
 func _nt_k() -> float:
-	return _night_dread() if _nt_on() else 0.0
+	return _dread_any() if _nt_on() else 0.0
+
+# превратилось ли место, где он стоит: идёт волна — у каждого места свой миг
+func _nt_at(e: Dictionary) -> float:
+	return _dread_here((e["node"] as Node3D).position) if _nt_on() else 0.0
 
 # ───── КАЖДЫЙ КАДР ─────
 
@@ -67,7 +71,7 @@ func _nt_swap(k: float, most: int) -> void:
 	var pp := player.global_position
 	_nt_n = 0
 	var made := 0
-	_nt_gone_back(func(e: Dictionary) -> bool: return k < _nt_turn_at(e) or not d.mobs or _nt_stays(e))
+	_nt_gone_back(func(e: Dictionary) -> bool: return not is_instance_valid(e["node"]) or _nt_at(e) < _nt_turn_at(e) or not d.mobs or _nt_stays(e))
 	for i in range(enemies.size() - 1, -1, -1):
 		var e: Dictionary = enemies[i]
 		var en: Variant = e["node"]
@@ -77,7 +81,7 @@ func _nt_swap(k: float, most: int) -> void:
 			if e.has("nt_x") and (k <= 0.0 or not _nt_can(e)):   # твари из темноты днём ни к чему
 				_nt_drop(i)
 				continue
-			if k <= 0.0 or made >= most or not (d.mobs or e.has("nt_x")) or (en as Node3D).global_position.distance_squared_to(pp) > 8100.0 or k < _nt_turn_at(e) or not _nt_can(e):
+			if k <= 0.0 or made >= most or not (d.mobs or e.has("nt_x")) or (en as Node3D).global_position.distance_squared_to(pp) > 8100.0 or _nt_at(e) < _nt_turn_at(e) or not _nt_can(e):
 				continue
 			if not e.has("nt_x") and not _nt_stays(e):
 				_nt_hide(i)
@@ -93,7 +97,7 @@ func _nt_swap(k: float, most: int) -> void:
 			(en as Node).queue_free()   # отстало далеко: вместе с ним и запись, участок заселится заново
 			enemies.remove_at(i)
 			continue
-		if k < _nt_turn_at(e) or not (d.creatures if wild else e.has("nt_x") or d.mobs and _nt_stays(e)):
+		if _nt_at(e) < _nt_turn_at(e) or not (d.creatures if wild else e.has("nt_x") or d.mobs and _nt_stays(e)):
 			_nt_back(i)
 			continue
 		_nt_n += 1
@@ -101,7 +105,7 @@ func _nt_swap(k: float, most: int) -> void:
 			_nt_lose(e)
 	if k > 0.0 and made < most and d.creatures and _crd().enabled:
 		for c: Dictionary in cr_wild:
-			if is_instance_valid(c["node"]) and k >= _nt_turn_at(c) and not c.has("nt_free") and not is_same(cr_meet.get("c"), c) \
+			if is_instance_valid(c["node"]) and not (c["def"] as CreatureDef).no_night and _nt_at(c) >= _nt_turn_at(c) and not c.has("nt_free") and not is_same(cr_meet.get("c"), c) \
 					and (c["node"] as Node3D).position.distance_squared_to(pp) < 6400.0:
 				if _nt_take(c, k):   # список сменился: остальные — в следующий раз
 					_nt_n += 1
@@ -175,7 +179,7 @@ func _nt_more(n: int, dist: Vector2) -> void:
 				_nt_drop(i)
 	for j in mini(n, d.extra - have):
 		var p := _nt_spot(dist)
-		if p == Vector3.INF:
+		if p == Vector3.INF or _dread_here(p) < 0.5:   # волна туда ещё не дошла
 			return
 		var own := _mobs_at(_cell_of(p)).filter(func(m: String) -> bool: return m != "mimic" and (Game.enemy_defs[m] as EnemyDef).brain == null)   # сила и добыча — как у местного врага; у кого свои повадки (зарывается), не зовём
 		var kind: String = own.pick_random() if not own.is_empty() else "slime"
@@ -515,11 +519,21 @@ func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 		mv = _nt_step(e, pos, mv)
 	return super(e, pos, mv)
 
+# друг со светом рядом: твари в нём вязнут (night_slow у вида)
+func _nt_light(pos: Vector3) -> float:
+	var k := 1.0
+	for f: Dictionary in _fr:
+		var d: CreatureDef = f["def"]
+		if d.night_slow > 0.0 and not _fr_out(f) and (f["node"] as Node3D).global_position.distance_to(pos) < d.night_far:
+			k = minf(k, 1.0 - d.night_slow)
+	return k
+
 # в деревни и приюты не заходят
 func _nt_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	var len := Vector2(mv.x, mv.z).length()
 	if len < 0.00001:
 		return mv
+	mv *= _nt_light(pos)
 	if _ntd().fire_holds:
 		for f: Array in _fires:
 			mv = _keep_out(e, pos, mv, len, f[0], float(f[1]))

@@ -208,7 +208,7 @@ func _ehp_k(lv: int) -> float:
 func _gap_k(elv: int, per: float, to_enemy: bool) -> float:
 	if not _lv_on():
 		return 1.0   # без уровней враг силён сам по себе, без поправки на героя
-	var d := clampi(elv - level, 0, CFG.level_gap_max)
+	var d := clampi(elv - _own_lvl(), 0, CFG.level_gap_max)
 	if d <= CFG.level_gap_free:
 		return 1.0
 	var n := float(d - CFG.level_gap_free)

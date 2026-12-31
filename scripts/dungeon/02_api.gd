@@ -86,6 +86,10 @@ func _might() -> int:
 	return int(get("level"))  # → 12z4_hero_grow.gd
 
 # то же, но без оружия: кулаки, ноша, ковка
+# уровень героя для прибавок: без уровней он ничего не даёт
+func _own_lvl() -> int:
+	return int(get("level")) if _lv_on() else 1
+
 func _body_lvl() -> int:
 	return int(get("level"))  # → 12z4_hero_grow.gd
 

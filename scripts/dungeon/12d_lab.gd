@@ -79,7 +79,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path.begins_with("res://config/worn"):
 		_hero_relook()
 		return
-	if not surface or path == INK_LAB:
+	if not surface or path == INK_LAB or path == "res://config/strike_fx.tres":
 		return
 	if path == LAB_CAR:   # слово на дверях и сзади: печатают — видно
 		call("_veh_each", func() -> void:

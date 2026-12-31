@@ -42,3 +42,5 @@ way = 3
 way_need = 4
 gift = 9
 gift_every = 10.0
+perk = 5
+perk_power = 0.06

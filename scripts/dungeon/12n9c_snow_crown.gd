@@ -258,7 +258,7 @@ func _crown_halls() -> void:
 func _land_level(c: Vector2i) -> int:
 	var lv := super(c)
 	if snow_crown.has("door") and c == snow_crown["door"]["cell"] and _crown_def().over_hero >= 0:
-		return mini(lv, level + _crown_def().over_hero)
+		return mini(lv, _might() + _crown_def().over_hero)
 	return lv
 
 func _setup_zone_biomes() -> void:
@@ -289,8 +289,8 @@ func _crown_look() -> void:
 	var ex := maxf(0.05, _surf_env.tonemap_exposure) if _surf_env != null else 1.0
 	_crown_ice.set_shader_parameter("shine", lerpf(d.shine, d.shine_night / ex * 0.4, night))
 	if is_instance_valid(_crown_ribs):
-		_crown_ribs.visible = night > 0.01 and float(get("_dread_now")) < 0.99
-		_crown_air.set_shader_parameter("power", night * d.aurora_light * 0.5 / ex * (1.0 - float(get("_dread_now"))))   # в страшную ночь сияния нет
+		_crown_ribs.visible = night > 0.01 and float(get("_dread_air")) < 0.99
+		_crown_air.set_shader_parameter("power", night * d.aurora_light * 0.5 / ex * (1.0 - float(get("_dread_air"))))   # в страшную ночь сияния нет
 
 func _crown_note() -> void:
 	var tx := _crown_def().first_note

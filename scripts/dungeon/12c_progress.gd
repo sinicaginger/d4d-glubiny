@@ -161,7 +161,7 @@ func _prog_bonus() -> Dictionary:
 	if not pd.enabled:
 		return b
 	for s: StatDef in pd.stats:
-		if s == null:
+		if s == null or not _lv_on():      # без уровней характеристик нет, вложенные очки ждут в сохранении
 			continue
 		var n := float(_st(s.id))
 		b["dmg"] += s.dmg * n

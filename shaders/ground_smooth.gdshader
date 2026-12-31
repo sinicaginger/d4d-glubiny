@@ -621,6 +621,7 @@ void fragment() {
 	if (dread.x > 0.0) {
 		vec4 dr = dread_at(wp.xz);
 		ALBEDO = dread_paint(ALBEDO, dr);
+		EMISSION = dread_edge(wp.xz);
 		float near = 1.0 - smoothstep(25.0, 60.0, distance(wp, CAMERA_POSITION_WORLD));
 		if (near > 0.0 && dread.z > 0.0) {   // корни выпуклые, сама земля остаётся как была
 			float e = 0.09;

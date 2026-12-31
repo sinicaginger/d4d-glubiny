@@ -50,3 +50,5 @@ grown_form = 21
 grown_size = 1.35
 gift = 12
 gift_every = 12.0
+perk = 3
+perk_power = 0.06

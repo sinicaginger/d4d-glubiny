@@ -38,3 +38,5 @@ rare_accent = Color(0.941, 0.561, 0.706, 1)
 way = 1
 gift = 2
 gift_every = 11.0
+perk = 8
+perk_power = 3.0

@@ -199,9 +199,13 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 	return {}
 
 # сила вещей считается от floor_level: в деревне это 1, а куём под героя
+# какой силы выходит вещь, сделанная своими руками
+func _craft_lvl() -> int:
+	return _body_lvl()
+
 func _at_hero_level(f: Callable) -> Dictionary:
 	var was := floor_level
-	floor_level = maxi(1, _body_lvl())
+	floor_level = maxi(1, _craft_lvl())
 	var it: Dictionary = f.call()
 	floor_level = was
 	return it

@@ -498,9 +498,9 @@ func _recalc() -> void:
 	stam_regen_bonus += float(pb.get("sregen", 0.0))
 	mana_b += float(pb.get("mana", 0.0))
 	armor += float(pb.get("armor", 0.0))
-	max_hp = (BASE_HP + float(level - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
+	max_hp = (BASE_HP + float(_own_lvl() - 1) * 5.0 + hp_b) * float(S.get("hpmul", 1.0))
 	player_hp = minf(player_hp, max_hp)
-	max_mana = BASE_MANA + float(level - 1) * 3.0 + mana_b
+	max_mana = BASE_MANA + float(_own_lvl() - 1) * 3.0 + mana_b
 	mana = minf(mana, max_mana)
 	_note_stats()
 	call("_worn_check")   # надетое видно на герое (05c_worn.gd)

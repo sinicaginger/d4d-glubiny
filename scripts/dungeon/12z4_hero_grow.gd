@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/12z3_death.gd"
 # НАХОДКИ ВМЕСТО УРОВНЕЙ. Настройки — config/hero_grow.tres (HeroGrowDef). Галочка снята — всё считается по уровню, как раньше.
-# level и xp без уровней не меняются: у героя, который успел вырасти, прибавки за его уровни остаются, а находки ложатся сверху.
+# level, xp и характеристики без уровней ничего не дают, но ждут в сохранении. Сила — от вещей и друзей (12z6_build.gd), находка — приятная мелочь.
 # В герое: grown — {откуда: true}. Ключ начинается с мира, поэтому в другом мире то же место даст находку снова.
 # ДЛЯ ДРУГИХ ФАЙЛОВ: _grow_find("root|x,y", где) — подарить находку; второй раз за тот же ключ не даёт. Больше ничего делать не нужно:
 # она сразу записана в сохранение, вылетает из этого места и сама летит к герою.
@@ -55,7 +55,7 @@ func _recalc() -> void:
 func _body_lvl() -> int:
 	if _lv_on():
 		return level
-	return maxi(level, 1 + int(_grow_sum().x / maxf(1.0, _hgd().hp_per_level)))
+	return 1 + int(maxf(0.0, max_hp - BASE_HP) / maxf(1.0, _hgd().hp_per_level))
 
 # оружие тянет вверх, но без здоровья далеко не уйдёшь, и наоборот: берём середину
 func _might() -> int:
@@ -63,7 +63,7 @@ func _might() -> int:
 		return level
 	if _t - _hg_mt > 0.5 or _t < _hg_mt:
 		_hg_mt = _t
-		_hg_mv = maxi(level, roundi((_thing_lvl(_rm_worn("weapon")) + float(_body_lvl())) * 0.5))
+		_hg_mv = maxi(1, roundi((_thing_lvl(_rm_worn("weapon")) + float(_body_lvl())) * 0.5))
 	return _hg_mv
 
 # из какой силы родом вещь. На старых не написано: считаем обратно по цене (05_items.gd: value = 18 × (_power + 0.22 × редкость) × …)
@@ -79,7 +79,7 @@ func _dmg_up(w: Dictionary) -> float:
 	if _lv_on():
 		return super(w)
 	var lv := _thing_lvl(w) if w.has("n") or w.has("il") else float(_body_lvl())   # кулаки растут вместе с героем
-	return maxf(float(level - 1) * 0.5, (lv - 1.0) * _hgd().weapon_damage)
+	return (lv - 1.0) * _hgd().weapon_damage
 
 func _near_lvl() -> int:
 	if _lv_on():
@@ -191,6 +191,7 @@ func _hg_got() -> void:
 	# в _grow_sum эта находка уже есть: вычитаем, чтобы назвать, сколько прибавила именно она
 	var one := (Vector2(d.hp, d.stamina) * (_hg_k(grown.size() - _hg_fly.size()) - _hg_k(maxi(0, grown.size() - _hg_fly.size() - 1)))).round()
 	_recalc()
+	stat_notes = stat_notes.filter(func(n: Dictionary) -> bool: return not String(n["text"]).ends_with(" HP"))   # то же скажет надпись
 	player_hp = minf(max_hp, player_hp + maxf(one.x, max_hp * CFG.level_up_heal))
 	stamina = MAX_STAMINA
 	_burst(player.global_position + Vector3(0, 0.3, 0), d.color, 34, 5.0)
