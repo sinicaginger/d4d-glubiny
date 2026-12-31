@@ -1,0 +1,338 @@
+@tool
+class_name VrmHero
+extends Node3D
+## ГЕРОЙ ИЗ ФАЙЛА .vrm (программа VRoid Studio и другие): models/vroid/<имя>.vrm. Какой файл — config/anime.tres → hero («» — обычная фигура).
+## Модель читается прямо из файла, без импорта: положили файл в папку — он появился в списке. Свой скелет модели повторяет движения
+## скелета героя (hero_rig), волосы и ленты качаются сами. Предметы в руках висят на костях героя, как у всех фигур.
+
+const DIR := "res://models/vroid/"
+# кость модели (имя из стандарта VRM) ← кость героя
+const MAP := {"hips": "hips", "spine": "spine", "chest": "chest", "head": "head",
+	"leftUpperArm": "upper_arm.L", "leftLowerArm": "forearm.L", "leftHand": "hand.L",
+	"rightUpperArm": "upper_arm.R", "rightLowerArm": "forearm.R", "rightHand": "hand.R",
+	"leftUpperLeg": "thigh.L", "leftLowerLeg": "shin.L", "leftFoot": "foot.L",
+	"rightUpperLeg": "thigh.R", "rightLowerLeg": "shin.R", "rightFoot": "foot.R"}
+const TALL := 1.70          # рост до макушки, м (дальше — общий размер героя)
+const LEG_OUT := 0.045      # ноги чуть шире: сапоги не задевают друг друга
+const ARM_OUT := 0.13       # руки чуть в стороны, рад: одежда шире кубиков
+
+static var _made := {}      # файл → {node, stamp, …}: разбирать модель каждый раз долго
+
+static func list() -> PackedStringArray:
+	var o := PackedStringArray()
+	for f in DirAccess.get_files_at(DIR):
+		if f.get_extension().to_lower() == "vrm":
+			o.append(f.get_basename())
+	return o
+
+## какая модель у этого человека («» — никакой). Пока — только у самого героя (мета hero_self, 05c_worn.gd)
+static func want(model: Node) -> String:
+	var nm := AnimeBody.conf().hero
+	return nm if nm != "" and model.has_meta("hero_self") and FileAccess.file_exists(DIR + nm + ".vrm") else ""
+
+static func remove(sk: Skeleton3D) -> void:
+	for ch in sk.get_children():
+		if ch is VrmHero:
+			sk.remove_child(ch)
+			ch.queue_free()
+
+## надеть модель на скелет героя. false — файл не читается
+static func dress(sk: Skeleton3D, nm: String) -> bool:
+	var src := _load(DIR + nm + ".vrm")
+	if src.is_empty():
+		return false
+	var me := VrmHero.new()
+	me.name = "VrmHero"
+	me.set_meta("hero_vox", true)
+	me._build(sk, src)
+	return true
+
+# ───── чтение файла ─────
+
+static func _load(path: String) -> Dictionary:
+	var stamp := FileAccess.get_modified_time(path)
+	var was: Dictionary = _made.get(path, {})
+	if not was.is_empty() and was["stamp"] == stamp:
+		return was
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	st.handle_binary_image_mode = GLTFState.HANDLE_BINARY_IMAGE_MODE_EMBED_AS_UNCOMPRESSED
+	if doc.append_from_buffer(FileAccess.get_file_as_bytes(path), "", st) != OK:
+		push_warning("Не читается модель героя: " + path)
+		return {}
+	var root := doc.generate_scene(st)
+	if root == null:
+		return {}
+	var ext: Dictionary = st.json.get("extensions", {})
+	var o := {"stamp": stamp, "bones": {}, "old": ext.has("VRM"), "blink": [], "springs": []}
+	var nodes: Array = st.json["nodes"]
+	var v: Dictionary = ext.get("VRM", ext.get("VRMC_vrm", {}))
+	var hb: Variant = (v.get("humanoid", {}) as Dictionary).get("humanBones", [])
+	if hb is Array:
+		for b: Dictionary in hb:
+			o["bones"][b["bone"]] = _bone(st, int(b["node"]))
+	else:
+		for k: String in hb:
+			o["bones"][k] = _bone(st, int(hb[k]["node"]))
+	if not o["bones"].has("hips") or not o["bones"].has("head"):
+		push_warning("В модели нет костей человека (это не VRM?): " + path)
+		root.free()
+		return {}
+	var mats: Array = v.get("materialProperties", [])
+	for i in (st.json.get("materials", []) as Array).size():
+		o[i] = _material(st, i, mats[i] if i < mats.size() else {})
+	_blink(st, v, o)
+	_springs(st, ext, v, o)
+	var sk: Skeleton3D = root.find_children("*", "Skeleton3D", true, false)[0]
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			mi.mesh.surface_set_material(i, o.get(st.materials.find(m), m))
+		if mi.get_parent() != sk:
+			mi.reparent(sk, false)
+			mi.skeleton = NodePath("..")
+	sk.get_parent().remove_child(sk)
+	sk.owner = null
+	root.free()
+	o["sk"] = sk
+	if was.has("sk"):
+		(was["sk"] as Node).free()
+	_made[path] = o
+	return o
+
+static func _bone(st: GLTFState, i: int) -> String:
+	return st.get_nodes()[i].resource_name if i >= 0 else ""
+
+static func _pic(st: GLTFState, i: int) -> Texture2D:
+	var im: Texture2D = st.get_images()[st.get_textures()[i].src_image]
+	if im is ImageTexture and not (im as ImageTexture).get_image().has_mipmaps():
+		var p := (im as ImageTexture).get_image()
+		p.generate_mipmaps()
+		im = ImageTexture.create_from_image(p)
+		st.get_images()[st.get_textures()[i].src_image] = im
+	return im
+
+static func _material(st: GLTFState, i: int, p: Dictionary) -> ShaderMaterial:
+	var j: Dictionary = st.json["materials"][i]
+	var nm := String(j.get("name", ""))
+	var up := nm.to_upper()
+	var pbr: Dictionary = j.get("pbrMetallicRoughness", {})
+	var tone: Dictionary = (j.get("extensions", {}) as Dictionary).get("VRMC_materials_mtoon", {})
+	var c := AnimeBody.conf()
+	var m := ShaderMaterial.new()
+	m.resource_name = nm
+	var mode := String(j.get("alphaMode", "OPAQUE"))
+	m.shader = load("res://shaders/vrm_toon_blend.gdshader" if mode == "BLEND" else "res://shaders/vrm_toon.gdshader")
+	var tx: Dictionary = p.get("textureProperties", {})
+	var main := int(tx.get("_MainTex", (pbr.get("baseColorTexture", {}) as Dictionary).get("index", -1)))
+	if main >= 0:
+		m.set_shader_parameter("tex", _pic(st, main))
+		m.set_shader_parameter("shade_tex", _pic(st, main))
+	var sh := int((tone.get("shadeMultiplyTexture", {}) as Dictionary).get("index", tx.get("_ShadeTexture", -1)))
+	if sh >= 0:
+		m.set_shader_parameter("shade_tex", _pic(st, sh))
+	var nt := int((j.get("normalTexture", {}) as Dictionary).get("index", -1))
+	if nt >= 0:
+		m.set_shader_parameter("bump", _pic(st, nt))
+	var mk := int((pbr.get("metallicRoughnessTexture", {}) as Dictionary).get("index", -1))
+	if mk >= 0:
+		m.set_shader_parameter("mask", _pic(st, mk))
+	var cf: Array = pbr.get("baseColorFactor", [1, 1, 1, 1])
+	m.set_shader_parameter("color", Color(cf[0], cf[1], cf[2], cf[3]).linear_to_srgb())
+	m.set_shader_parameter("cut", float(j.get("alphaCutoff", 0.5)) if mode == "MASK" else 0.0)
+	var flesh := "SKIN" in up
+	var face := "FACE" in up or "EYE" in up
+	m.set_shader_parameter("skin", 1.0 if flesh else 0.0)
+	m.set_shader_parameter("is_face", 1.0 if face else 0.0)
+	m.set_shader_parameter("shade", Color(0.96, 0.74, 0.72) if flesh else (Color(0.95, 0.9, 0.95) if "EYE" in up else Color(0.74, 0.64, 0.76)))
+	m.set_shader_parameter("rim", c.rim)
+	m.set_shader_parameter("soft", c.soft)
+	m.render_priority = i if mode == "BLEND" else 0      # лицо: рот, белки, ресницы, брови, радужка — слоями по порядку в файле
+	return m
+
+static func _blink(st: GLTFState, v: Dictionary, o: Dictionary) -> void:
+	var binds: Array = []
+	for g: Dictionary in (v.get("blendShapeMaster", {}) as Dictionary).get("blendShapeGroups", []):
+		if g.get("presetName", "") == "blink":
+			binds = g.get("binds", [])
+	if binds.is_empty():
+		binds = (((v.get("expressions", {}) as Dictionary).get("preset", {}) as Dictionary).get("blink", {}) as Dictionary).get("morphTargetBinds", [])
+	for b: Dictionary in binds:
+		o["blink"].append([st.get_meshes()[int(b["mesh"])].mesh.resource_name if b.has("mesh") else _bone(st, int(b["node"])), int(b["index"])])
+
+# качающиеся цепочки: корень, конец, упругость, вес, сопротивление, толщина
+static func _springs(st: GLTFState, ext: Dictionary, v: Dictionary, o: Dictionary) -> void:
+	var nodes: Array = st.json["nodes"]
+	for g: Dictionary in (v.get("secondaryAnimation", {}) as Dictionary).get("boneGroups", []):
+		if String(g.get("comment", "")) == "Bust":
+			continue
+		for r in g.get("bones", []):
+			var e := int(r)
+			while not (nodes[e].get("children", []) as Array).is_empty():
+				e = int(nodes[e]["children"][0])
+			o["springs"].append([_bone(st, int(r)), _bone(st, e), float(g.get("stiffiness", 1.0)), float(g.get("gravityPower", 0.0)), float(g.get("dragForce", 0.4)), float(g.get("hitRadius", 0.01))])
+	for g: Dictionary in (ext.get("VRMC_springBone", {}) as Dictionary).get("springs", []):
+		var js: Array = g.get("joints", [])
+		if js.size() < 2:
+			continue
+		var a: Dictionary = js[0]
+		o["springs"].append([_bone(st, int(a["node"])), _bone(st, int(js[-1]["node"])), float(a.get("stiffness", 1.0)), float(a.get("gravityPower", 0.0)), float(a.get("dragForce", 0.5)), float(a.get("hitRadius", 0.01))])
+
+# ───── сборка на герое ─────
+
+var _sk: Skeleton3D                 # скелет героя
+var _my: Skeleton3D                 # скелет модели
+var _pairs: Array = []              # [кость модели, кость героя, поворот покоя, родитель]
+var _head := -1
+var _neck := -1
+var _chest := -1
+var _faces: Array[MeshInstance3D] = []
+var _lids: Array = []               # [сетка, номер формы]
+var _t := 0.0
+
+func _build(sk: Skeleton3D, src: Dictionary) -> void:
+	_sk = sk
+	_my = (src["sk"] as Skeleton3D).duplicate()
+	var bones: Dictionary = src["bones"]
+	var at := func(k: String) -> int: return _my.find_bone(bones.get(k, ""))
+	# размер — по росту, лицом туда же, куда герой
+	var top := 0.0
+	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
+		top = maxf(top, mi.mesh.get_aabb().end.y)
+	var k := TALL / maxf(top, 0.1)
+	var turn := Basis(Vector3.UP, PI if src["old"] else 0.0)
+	_my.transform = Transform3D(turn.scaled(Vector3.ONE * k), Vector3.ZERO)
+	add_child(_my)
+	var rest := func(i: int) -> Vector3: return turn * _my.get_bone_global_rest(i).origin * k
+	# кости героя встают на места костей модели: руки держат предметы там, где видна ладонь
+	var spot := {}
+	for b: String in MAP:
+		var i: int = at.call(b)
+		if i >= 0:
+			spot[MAP[b]] = rest.call(i)
+	for s in [".L", ".R"]:
+		if spot.has("upper_arm" + s):
+			var a: Vector3 = spot["upper_arm" + s]
+			var l1: float = a.distance_to(spot["forearm" + s])
+			var l2: float = (spot["forearm" + s] as Vector3).distance_to(spot["hand" + s])
+			spot["forearm" + s] = a - Vector3(0, l1, 0)
+			spot["hand" + s] = a - Vector3(0, l1 + l2, 0)
+	var h: Vector3 = spot["hips"]
+	spot["hips"] = Vector3(0, h.y, h.z)
+	for i in sk.get_bone_count():
+		var nm := sk.get_bone_name(i)
+		if not spot.has(nm):
+			continue
+		var p := sk.get_bone_parent(i)
+		var up: Vector3 = spot.get(sk.get_bone_name(p), Vector3.ZERO) if p >= 0 else Vector3.ZERO
+		sk.set_bone_rest(i, Transform3D(sk.get_bone_rest(i).basis, spot[nm] - up))
+	sk.reset_bone_poses()
+	for b: String in MAP:
+		var i: int = at.call(b)
+		var j := sk.find_bone(MAP[b])
+		if i < 0 or j < 0:
+			continue
+		var d := Basis.IDENTITY
+		if b.contains("Arm") or b.contains("Hand"):    # из позы «руки в стороны» — вниз
+			var side := 1.0 if (spot[MAP[b]] as Vector3).x > 0.0 else -1.0
+			d = Basis(Vector3.BACK, side * (-PI / 2.0 + ARM_OUT))
+		elif b.contains("Leg"):
+			d = Basis(Vector3.BACK, LEG_OUT if (spot[MAP[b]] as Vector3).x > 0.0 else -LEG_OUT)
+		_pairs.append([i, j, d * turn * _my.get_bone_global_rest(i).basis.orthonormalized()])
+	_pairs.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	_head = at.call("head")
+	_neck = at.call("neck")
+	_chest = at.call("upperChest")
+	for mi: MeshInstance3D in _my.find_children("*", "MeshInstance3D", false, false):
+		_faces.append(mi)
+		mi.set_meta("hero_vox", true)
+		var hair := false
+		for i in mi.mesh.get_surface_count():
+			hair = hair or "HAIR" in mi.mesh.surface_get_material(i).resource_name.to_upper()
+		if hair or mi.mesh.get_blend_shape_count() > 0:   # волосы и лицо сами на себя тень не бросают
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.extra_cull_margin = 0.3
+		for b: Array in src["blink"]:
+			if (b[0] == mi.mesh.resource_name or b[0] == String(mi.name)) and int(b[1]) < mi.mesh.get_blend_shape_count():
+				_lids.append([mi, int(b[1])])
+	_fingers(bones, turn)
+	_shake(src["springs"])
+	sk.add_child(self)
+	if not sk.skeleton_updated.is_connected(_follow):
+		sk.skeleton_updated.connect(_follow)
+	_follow()
+
+# пальцы чуть согнуты: прямые выглядят куклой
+func _fingers(bones: Dictionary, turn: Basis) -> void:
+	for s in ["left", "right"]:
+		var z := 1.0 if s == "left" else -1.0
+		for f in ["Index", "Middle", "Ring", "Little"]:
+			var n := 0
+			for q in ["Proximal", "Intermediate", "Distal"]:
+				var i := _my.find_bone(bones.get(s + f + q, ""))
+				if i >= 0:
+					var g := _my.get_bone_global_rest(i).basis.orthonormalized()
+					var ax := (turn * g).inverse() * Vector3.BACK
+					var bend: float = [0.25, 0.45, 0.3][n] + {"Index": -0.08, "Middle": 0.0, "Ring": 0.06, "Little": 0.12}[f]
+					_my.set_bone_pose_rotation(i, _my.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(ax.normalized(), -z * bend))
+				n += 1
+
+func _shake(list: Array) -> void:
+	if list.is_empty():
+		return
+	var sp := SpringBoneSimulator3D.new()
+	sp.name = "Spring"
+	_my.add_child(sp)
+	sp.setting_count = list.size()
+	for i in list.size():
+		var q: Array = list[i]
+		sp.set_root_bone_name(i, q[0])
+		sp.set_end_bone_name(i, q[1])
+		sp.set_stiffness(i, q[2] * 1.6)
+		sp.set_gravity(i, q[3])
+		sp.set_drag(i, q[4])
+		sp.set_radius(i, q[5])
+	for c: Array in [[_head, Vector3(0, 0.075, 0), 0.085], [_neck, Vector3(0, 0.02, 0), 0.045], [_chest, Vector3(0, 0.03, 0), 0.085]]:
+		if c[0] < 0:
+			continue
+		var s := SpringBoneCollisionSphere3D.new()
+		s.radius = c[2]
+		sp.add_child(s)
+		s.bone = c[0]
+		s.position_offset = c[1]
+
+# после каждого шага скелета героя — та же поза у модели
+func _follow() -> void:
+	if not is_inside_tree() and get_parent() == null:
+		return
+	var inv := _my.transform.basis.orthonormalized().inverse()
+	var hp := _sk.find_bone("hips")
+	for p: Array in _pairs:
+		var i: int = p[0]
+		var g := inv * _sk.get_bone_global_pose(p[1]).basis.orthonormalized() * (p[2] as Basis)
+		var up := _my.get_bone_parent(i)
+		if i == _head and _neck >= 0:      # шея — на полпути от груди к голове
+			var nb := _my.get_bone_global_pose(_my.get_bone_parent(_neck)).basis.orthonormalized() * _my.get_bone_rest(_neck).basis.orthonormalized()
+			var hb := g * _my.get_bone_rest(_head).basis.orthonormalized().inverse()
+			var mid := nb.slerp(hb, 0.5)
+			_my.set_bone_pose_rotation(_neck, (_my.get_bone_global_pose(_my.get_bone_parent(_neck)).basis.orthonormalized().inverse() * mid).get_rotation_quaternion())
+		var ub := _my.get_bone_global_pose(up).basis.orthonormalized() if up >= 0 else Basis.IDENTITY
+		_my.set_bone_pose_rotation(i, (ub.inverse() * g).get_rotation_quaternion())
+		if p[1] == hp:
+			var w := _my.transform.affine_inverse() * _sk.get_bone_global_pose(hp).origin
+			_my.set_bone_pose_position(i, _my.get_bone_global_pose(up).affine_inverse() * w if up >= 0 else w)
+
+func _process(dt: float) -> void:
+	if _head < 0 or not is_visible_in_tree():
+		return
+	var h := _sk.find_bone("head")
+	var f := (_sk.global_basis * _sk.get_bone_global_pose(h).basis).z.normalized()
+	for m in _faces:
+		m.set_instance_shader_parameter("ahead", f)
+	_t += dt
+	var s := fposmod(_t, 4.3)
+	var v := 1.0 - clampf(absf(s - 0.1) / 0.1, 0.0, 1.0)
+	if fposmod(_t, 12.9) > 8.6:            # иногда моргает дважды
+		v = maxf(v, 1.0 - clampf(absf(s - 0.42) / 0.1, 0.0, 1.0))
+	for l: Array in _lids:
+		(l[0] as MeshInstance3D).set_blend_shape_value(l[1], v)

@@ -121,6 +121,10 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 				(ch as MeshInstance3D).visible = d == null or not d.enabled
 	if d == null or not d.enabled:
 		return
+	VrmHero.remove(sk)
+	var doll := VrmHero.want(model)      # модель из файла .vrm
+	if doll != "" and not sprites and VrmHero.dress(sk, doll):
+		return
 	if d.figure >= AnimeBody.FIGURE and not sprites:
 		AnimeBody.dress(sk, d)
 		return

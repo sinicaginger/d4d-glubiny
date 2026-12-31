@@ -86,7 +86,7 @@ const SWITCHES := [
 	["Иконки вещей из кубиков (без галочки — пиксельные картинки)", "res://config/icons.tres", "enabled"], ["Окошко с крутящейся моделью при наведении на вещь", "res://config/icons.tres", "card_on"], ["Настоящий огонь у костров (без галочки — из кубиков)", "res://config/fire.tres", "fire"], ["Настоящий дым у костров (без галочки — из кубиков)", "res://config/fire.tres", "smoke"],
 	["Бой"], ["Новый бой: снять — всё точно как раньше, все пять новинок разом", "res://config/fight.tres", "on"],
 	["Заряженный удар: попадания наполняют синюю полоску, держи левую кнопку и отпусти", "res://config/fight.tres", "charge_on"], ["Удары почти не тратят выносливость", "res://config/fight.tres", "light_on"], ["Каждое оружие дерётся по-своему", "res://config/fight.tres", "styles_on"], ["Счётчик попаданий: без промахов бьёшь больнее", "res://config/fight.tres", "streak_on"],
-	["Герой"], ["Фигура героя и всех людей", LOOK, "figure"], ["Гладкие аниме-враги (без галочки — из кубиков)", ANIME, "mobs"], ["Гладкие аниме-друзья и дикие существа (без галочки — из кубиков)", ANIME, "friends"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
+	["Герой"], ["Фигура героя и всех людей", LOOK, "figure"], ["Герой из файла VRoid (папка models/vroid)", ANIME, "hero"], ["Гладкие аниме-враги (без галочки — из кубиков)", ANIME, "mobs"], ["Гладкие аниме-друзья и дикие существа (без галочки — из кубиков)", ANIME, "friends"], ["Прицел из-за плеча, натяжение лука, метание оружия", "res://config/physical.tres", "enabled"],
 	["Транспорт"], ["Транспорт с самого начала (без галочки начинаешь пешком)", "res://config/transport.tres", "from_start"], ["После смерти транспорт перемещается к тебе", "res://config/transport.tres", "after_death"],
 	["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"],
 	["Птица летает", W, "mount_fly"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"],
@@ -1786,7 +1786,7 @@ func _editor(path: String, p: Dictionary, set_v: Callable) -> Control:
 				var o := _options()
 				var opts := hs.split(",")
 				for s in opts:
-					o.add_item(s)
+					o.add_item(s if s != "" else "нет")
 				o.selected = opts.find(String(v))
 				o.item_selected.connect(func(k: int) -> void: set_v.call(opts[k]))
 				return o
