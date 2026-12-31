@@ -185,6 +185,7 @@ func _mng_find(d: MiningDef) -> Dictionary:
 		var t := spots[q]
 		spots[q] = spots[w]
 		spots[w] = t
+	spots = _plat_first(spots)   # часть жил — на площадках посреди стен плато: есть зачем туда лезть
 	var used: Array[Vector2i] = []
 	var out := {"at": {}, "grots": []}
 	var easy := func(c: Vector2i) -> float: return Vector2(c - start).length() + 20.0 * float(_land_level(c))   # недалеко и не в пасти у сильных

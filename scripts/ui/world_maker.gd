@@ -50,7 +50,7 @@ const ROWS := [
 	["plateaus", "Высокие плато: подняться можно только по верёвке", "basins,big_lands"],
 	["plateau_biomes", "Какие биомы лежат наверху", "basins,big_lands,plateaus"],
 	["plateau_height", "Насколько плато выше земли вокруг, м", "basins,big_lands,plateaus"],
-	["plateau_step", "Высота одной стены, м: между стенами уступы", "basins,big_lands,plateaus"],
+	["plateau_shelf", "Сколько стены с широкими площадками на полпути (остальное отвесно)", "basins,big_lands,plateaus"],
 	["Поверх: кратер у начала"],
 	["start_crater", "Начало на дне огромного кратера"],
 	["Дороги (на превью не видны)"],

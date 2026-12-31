@@ -30,7 +30,8 @@ func make(w: WorldDef) -> Dictionary:
 	var led_c := w.cliff_height
 	var snow := w.peak_snow
 	var led_m := w.mountain_ledge
-	var led_w := w.plateau_step
+	var plat := _plat_e
+	var ph := w.plateau_height
 	var col := PackedColorArray()
 	var cliff := PackedColorArray()
 	for b: SurfaceBiomeDef in bs:
@@ -49,8 +50,11 @@ func make(w: WorldDef) -> Dictionary:
 			var q := y0 * MAP_W + i
 			var r := rock[q]
 			var c := col[bm[q]]
-			if r > 0.0:
-				var tier := led_w if r > 7.0 else led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
+			if not plat.is_empty() and plat[q] > -PLAT_EDGE:
+				var p := _plat_at((i % MAP_W + 0.5) * CELL, (q / MAP_W + 0.5) * CELL)
+				h[i] += ph * ((p.w if plat[q] > p.y else 0.0) + (1.0 - p.w if plat[q] > p.z else 0.0))
+			if r > 0.0 and r < 7.0:
+				var tier := led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
 				if h[i] > wl + 0.5 + tier:
 					h[i] = lerpf(h[i], floorf(h[i] / tier) * tier, minf(r, 1.0))
 			if snow > 0.0 and r > 3.0 and r < 7.0 and h[i] > snow:

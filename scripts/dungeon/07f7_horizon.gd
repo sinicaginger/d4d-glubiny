@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07f6c_basins.gd"
+extends "res://scripts/dungeon/07f6d_plat_wall.gd"
 # ГЛУБИНЫ · НАДМИР · ГОРИЗОНТ: горы и холмы видны сквозь дымку дальше, чем стоит вся остальная земля.
 # Настройки — config/world.tres → «Вид и даль» → horizon*. Шейдер — shaders/horizon.gdshader.
 # Это один меш на весь мир: та же земля шагом 8 м. Рисуется только то, что дальше конца обычной дымки (view_far), поэтому видеокарте

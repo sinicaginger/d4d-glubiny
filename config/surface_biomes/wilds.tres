@@ -7,7 +7,7 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
+enabled = true
 id = "wilds"
 title = "Сияющее безбрежье"
 patches = true

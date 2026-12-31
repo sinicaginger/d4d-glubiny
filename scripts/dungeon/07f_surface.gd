@@ -564,6 +564,7 @@ func _build_surface() -> void:
 	Loading.step("rocks")
 	await _breath()
 	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
+	_plat_blocks()   # каменные глыбы на стенах плато (07f6d_plat_wall.gd)
 	Loading.step("props")
 	await _breath()
 	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
@@ -955,7 +956,6 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 	var led_p := wd.peak_ledge
 	var led_c := wd.cliff_height
 	var led_m := wd.mountain_ledge
-	var led_w := wd.plateau_step
 	surf_hm = _join_f(_par(ny, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o0 := y0 * k * surf_hn
 		var o := hml.slice(o0, y1 * k * surf_hn)
@@ -965,6 +965,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 			_coast_smooth(o, hml, y0, y1, k)   # на пляже ряби нет
 		if not dunes.is_empty():
 			_dunes_add(dunes, o, hml, y0, y1, k)   # до уступов: скала из песка встаёт как обычно
+		_plat_lift(o, y0, y1, k)   # стены высоких плато (07f6c_basins.gd)
 		var cx := -1
 		var cy := y0
 		for ci in range(y0 * MAP_W, y1 * MAP_W):
@@ -984,10 +985,9 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 				r1 = minf(rock[ci + right], 1.0)
 				r2 = minf(rock[ci + down], 1.0)
 				r3 = minf(rock[ci + right + down], 1.0)
-			if r <= 0.0 and r1 + r2 + r3 <= 0.0:
+			if r <= 0.0 and r1 + r2 + r3 <= 0.0 or r > 7.0:   # больше 7 — стена плато, она уже готова
 				continue
-			var tier := led_w if r > 7.0 else led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
-			var calm := 0.3 if r > 7.0 else 1.0   # уступы плато ровные, по ним можно пройти
+			var tier := led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
 			r = minf(r, 1.0)
 			for jj in k:
 				var row := (cy * k + jj) * surf_hn + cx * k - o0
@@ -996,7 +996,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 					var h := o[q]
 					if h < wl2 + tier:
 						continue
-					var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier * calm
+					var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier
 					var base := floorf((h + off) / tier) * tier - off
 					var t := base + (h - base) * 0.04   # уступы почти ровные: меньше граней, стены чётче
 					o[q] = lerpf(h, t, r if not soft else lerpf(lerpf(r, r1, float(ii) / k), lerpf(r2, r3, float(ii) / k), float(jj) / k))
@@ -1028,6 +1028,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 				o[i] = surf_hm[(y * k + k2h) * surf_hn + x * k + k2h]   # = _surf_raw середины клетки: там как раз точка карты
 				i += 1
 		return o))
+	_plat_shelves()
 	var wet := wd.water_level - 0.1
 	for i in n:
 		if floor_h[i] < wet:
@@ -1886,7 +1887,7 @@ func _surf_flatten(r: Rect2, h: float, blend: float) -> void:
 	var per := surf_hn / MAP_W
 	for j in range(j0, j1 + 1):
 		for i in range(i0, i1 + 1):
-			if not plat.is_empty() and plat[mini(j / per, MAP_H - 1) * MAP_W + mini(i / per, MAP_W - 1)] == 1:
+			if not plat.is_empty() and plat[mini(j / per, MAP_H - 1) * MAP_W + mini(i / per, MAP_W - 1)] % 2 == 1:
 				continue      # стену плато ровнять нельзя: получился бы пологий вход
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var dx := maxf(0.0, maxf(r.position.x - p.x, p.x - r.end.x))
@@ -6095,6 +6096,15 @@ func _surf_reach_fill() -> void:
 
 func _plat_reach() -> void:
 	pass       # → 07f6c_basins.gd
+
+func _plat_lift(_o: PackedFloat32Array, _y0: int, _y1: int, _k: int) -> void:
+	pass
+
+func _plat_shelves() -> void:
+	pass
+
+func _plat_blocks() -> void:
+	pass       # → 07f6d_plat_wall.gd
 
 func _plat_walls() -> PackedByteArray:
 	return PackedByteArray()
