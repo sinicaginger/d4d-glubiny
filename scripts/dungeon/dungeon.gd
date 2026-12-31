@@ -633,7 +633,7 @@ func _physics_process(delta: float) -> void:
 		if stamina <= 0.0:
 			_swim_drown()
 	elif not sprinting and (attack_cd <= 0.0 or _tire_free()) and _flap_t <= 0.0 and not wall_on and not (rope_on and (_rope_up or not _rope_def().rest_on_rope)):   # пока птица машет крыльями или герой висит на скале — не восстанавливается
-		stamina = minf(MAX_STAMINA, stamina + regen * delta)
+		stamina = minf(_st_cap(), stamina + regen * delta)
 	var mr := (MANA_REGEN + float(S.get("mregen", 0.0)) * 3.0) * _mana_own() + (8.0 if timed.has("mana") else 0.0)
 	mana = minf(max_mana, mana + mr * delta)
 	var bfov := float(sv.get("fov", 78.0))
@@ -1441,6 +1441,13 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	var fit := _hand_fit(body, tex, is_wpn, mir, String(w.get("icon", "")) == "bow") if body != null else Transform3D.IDENTITY
 	# герой из файла: у меча своя нарисованная модель (AnimeGear), того же размера и на том же месте
 	var fine := AnimeGear.weapon(_anime_name(w)) if is_wpn and body != null and body.size != Vector3.ZERO and VrmHero.on(sk) else {}
+	# прочие вещи — те же, что на иконке (icon_fine.gd)
+	var thing := not is_wpn and body != null and body.size != Vector3.ZERO and IconFine.on(body.path)
+	if thing:
+		if not IconFine.loaded(body.path):
+			mi.visible = false      # читается в фоне: кадр-другой рука пустая
+			return true
+		fine = AnimeGear.weapon(body.path, body.ov)
 	var key := "%d|%d|%s" % [tex.get_rid().get_id(), CFG.weapon_back_depth, mir] if body == null else "b%d%s" % [body.mesh.get_rid().get_id(), "" if fine.is_empty() else "a"]
 	if String(mi.get_meta("key", "")) != key:
 		mi.set_meta("key", key)
@@ -1448,7 +1455,7 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.material_override = fine["mat"] if not fine.is_empty() else _vs_material(true)
 		mi.set_meta("pv_name", _vs_name(tex))   # «Всё в пикселях»: свой рисунок sprites/pixel_view/<иконка>.aseprite
 	if not fine.is_empty():
-		fit = fit * AnimeGear.fit(_anime_name(w), fine["mesh"], body.size)
+		fit = fit * (IconFine.seat(fine["mesh"], body.size) if thing else AnimeGear.fit(_anime_name(w), fine["mesh"], body.size))
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out() or _motion_armed(model))) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back

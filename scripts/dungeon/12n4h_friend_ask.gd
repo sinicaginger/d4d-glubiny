@@ -846,8 +846,8 @@ func _ask_carry(g: Dictionary, lk: CreatureLook, dir: Vector3, real: float, delt
 				g["next"] = 0.16
 				_ask_motes(feet - dir * 0.4 + Vector3(0, 0.1, 0), 0.9, 0.6, Color(1.0, 0.98, 0.9), 1, 0.25)
 		AK_LEAP when AnimeBeast.friend_on(g["f"]["def"]) and AnimeBeast.is_grown(g["f"]["def"]):      # взрослый зверь несёт на спине, а не над головой
-			up = lk.back_y() * 0.95
-			lk.global_position = feet
+			up = lk.back_y() * 0.56      # спина ниже головы и паруса, герой сидит позади паруса
+			lk.global_position = feet + dir * 0.35
 			lk.rotation = Vector3(clampf(player.velocity.y * 0.04, -0.4, 0.4), yaw, 0)
 			lk.thrill = 1.0
 			lk.step(delta, 6.0)

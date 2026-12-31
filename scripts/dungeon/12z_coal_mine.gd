@@ -161,6 +161,18 @@ func _mine_show(nd: Node3D, m: Mesh, xf: Transform3D, hard := false) -> void:
 		body.add_child(cs)
 		nd.add_child(body)
 
+var _mine_styled := []      # [сетка или копии, имя формы, как собрать, столкновение] — у чего есть вид из кубиков и рисованный
+
+# камни переключили на ходу (config/anime.tres → rocks)
+func _mine_restyle() -> void:
+	_mine_styled = _mine_styled.filter(func(e: Array) -> bool: return is_instance_valid(e[0]))
+	for e: Array in _mine_styled:
+		_mine_forms.erase(e[1])
+	for e: Array in _mine_styled:
+		e[0].mesh = _mine_form(e[1], e[2])
+		if is_instance_valid(e[3]):
+			(e[3] as CollisionShape3D).shape = _mine_shape(e[0].mesh)
+
 func _mine_shape(m: Mesh) -> Shape3D:
 	if not m.has_meta("hard"):
 		m.set_meta("hard", m.create_trimesh_shape())
@@ -183,7 +195,11 @@ func _mine_put(d: CoalMineDef, c: Vector2i, i: int) -> void:
 	var cols := MineMesh.colors(d)
 	var mat := _own_mat()
 	var hk := i % 2
-	_mine_show(nd, _mine_form("hill%d" % hk, func() -> ArrayMesh: return MineMesh.hill(hk).mesh(cols, mat, 0.14, false)), Transform3D.IDENTITY, true)
+	var hill_mesh := func() -> ArrayMesh:
+		return MineMesh.hill_smooth(hk, cols) if AnimeRock.on() else MineMesh.hill(hk).mesh(cols, mat, 0.14, false)
+	var hn := nd.get_child_count()
+	_mine_show(nd, _mine_form("hill%d" % hk, hill_mesh), Transform3D.IDENTITY, true)
+	_mine_styled.append([nd.get_child(hn), "hill%d" % hk, hill_mesh, (nd.get_child(hn + 1).get_child(0))])
 	# всё, что лежит перед входом, ложится по земле
 	var on_land := func(x: float, z: float, tilt := false) -> Transform3D:
 		var y := func(zz: float) -> float:
@@ -220,7 +236,10 @@ func _mine_put(d: CoalMineDef, c: Vector2i, i: int) -> void:
 			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _mine_form("lump%d" % k, func() -> ArrayMesh: return MineMesh.lump(k).mesh(cols, mat, 0.2, false))
+		var lump := func() -> ArrayMesh:
+			return MineMesh.lump_smooth(k, cols) if AnimeRock.on() else MineMesh.lump(k).mesh(cols, mat, 0.2, false)
+		mm.mesh = _mine_form("lump%d" % k, lump)
+		_mine_styled.append([mm, "lump%d" % k, lump, null])
 		mm.instance_count = (lie[k] as Array).size()
 		for j in mm.instance_count:
 			mm.set_instance_transform(j, lie[k][j])

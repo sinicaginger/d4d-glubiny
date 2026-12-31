@@ -76,6 +76,37 @@ func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana
 	_bar_note(%Mana, "MP", "%d / %d" % [int(mana), int(max_mana)])
 	_bar_note(%Xp, "XP", xp_text)
 
+## Усталость съела часть выносливости: конец полоски ST заштрихован. k — какая доля, 0..1
+var _tired_k := 0.0
+var _tired_cv: Control = null
+func set_tired(k: float) -> void:
+	k = snappedf(clampf(k, 0.0, 1.0), 0.01)
+	if k == _tired_k:
+		return
+	_tired_k = k
+	if _tired_cv == null:
+		_tired_cv = Control.new()
+		_tired_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_tired_cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tired_cv.clip_contents = true
+		_tired_cv.draw.connect(func() -> void:
+			var s := _tired_cv.size
+			var x := s.x * (1.0 - _tired_k)
+			if _tired_k <= 0.0:
+				return
+			_tired_cv.draw_rect(Rect2(x, 0, s.x - x, s.y), Color(0.06, 0.06, 0.09, 0.6))
+			var i := x - s.y
+			while i < s.x:   # косая штриховка, срезанная по левому краю
+				var a := maxf(i, x)
+				if i + s.y > x:
+					_tired_cv.draw_line(Vector2(a, s.y - (a - i)), Vector2(i + s.y, 0), Color(1.0, 0.85, 0.55, 0.35), 1.0)
+				i += 6.0
+			_tired_cv.draw_line(Vector2(x, 0), Vector2(x, s.y), Color(1.0, 0.85, 0.55, 0.7), 1.0))
+		_tired_cv.resized.connect(_tired_cv.queue_redraw)
+		%Stamina.add_child(_tired_cv)
+		%Stamina.move_child(_tired_cv, 0)   # под цифрами
+	_tired_cv.queue_redraw()
+
 ## Без уровней (config/hero_grow.tres): полоски опыта нет, а полоски HP и ST удлиняются от находок.
 ## grow — сколько HP и выносливости прибавили находки; grow_px — на сколько пикселей длиннее за единицу, не больше grow_max
 var xp_on := true
