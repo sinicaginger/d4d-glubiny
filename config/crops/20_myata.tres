@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="CropDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/crop_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+seed = "seed_mint"
+crop = "mint"
+minutes = 7.0
+gives = Vector2i(3, 5)

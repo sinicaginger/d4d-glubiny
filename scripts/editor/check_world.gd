@@ -151,6 +151,8 @@ func _run() -> void:
 			src.append("с врагов (%d%%)" % int(float(m.get("drop_chance")) * 100.0))
 		if int(m.get("gather_count")) > 0:
 			src.append("на земле ×%d" % int(m.get("gather_count")))
+		if src.is_empty() and String(m.get("where_text")) != "":   # делают сами, растёт на грядке, прячется в кустах
+			src.append(String(m.get("where_text")))
 		print("%s: %s%s" % [mn, ", ".join(src) if not src.is_empty() else "НИОТКУДА", ", в заданиях" if bool(m.get("quests")) else ""])
 		if src.is_empty():
 			(_e if bool(m.get("quests")) else _w).call("%s: не падает с врагов и не лежит на земле%s" % [mn, " — а задания его просят!" if bool(m.get("quests")) else ""])
@@ -478,8 +480,17 @@ func _recipes(mats: Array, wild: bool) -> void:
 	var src := {}
 	for m: Resource in mats:
 		src[String(m.get("id"))] = not (m.get("drop_from") as Array).is_empty() or (int(m.get("gather_count")) > 0 and (wild or not bool(m.get("for_craft"))))
+	var gar := load("res://config/garden.tres")
+	for c: Resource in _load_dir("res://config/crops/"):   # сад
+		for k: String in ["seed", "crop"]:
+			if not src.has(String(c.get(k))):
+				_e("%s: %s «%s» — нет такого материала в config/materials" % [c.resource_path.get_file(), k, c.get(k)])
+		if bool(c.get("enabled")) and (bool(gar.get("enabled")) or bool(gar.get("berries")) and bool(c.get("wild"))):
+			src[String(c.get("crop"))] = true
 	for k: Resource in _load_dir("res://config/litter/"):   # мусор и еда тоже идут в дело
 		src[k.resource_path.get_file().get_basename()] = bool(k.get("enabled")) and float(k.get("often")) > 0.0
+		if float(k.get("in_water")) > 0.0 and bool(k.get("enabled")):   # ловится удочкой
+			src[k.resource_path.get_file().get_basename()] = true
 		if String(k.get("food")) != "" and not ResourceLoader.exists("res://config/recipes/%s.tres" % k.get("food")):
 			_e("%s: food «%s» — такого файла нет в config/recipes" % [k.resource_path.get_file(), k.get("food")])
 	for r: Resource in _load_dir("res://config/recipes/"):

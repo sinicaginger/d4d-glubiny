@@ -997,20 +997,21 @@ func _surf_gather() -> void:
 	_plant_meshes.clear()
 	_gather_put(false)
 
-func _gather_put(newer: bool) -> void:
+# only — расставить только эти материалы, своим броском кубика (дикие ягоды, 12z9_garden.gd)
+func _gather_put(newer: bool, only: Array = []) -> void:
 	if not _wdef().on_gather:
 		return
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("gather_newer" if newer else "gather") + int(surf_loc.get("seed", 1))
+	rng.seed = hash("gather_only" if not only.is_empty() else ("gather_newer" if newer else "gather")) + int(surf_loc.get("seed", 1))
 	var home := Vector2(village_cell)
 	var edge := Vector2(MAP_W, MAP_H).length() * 0.5
 	# сперва прежние, потом то, что растёт для рецептов: цветы остаются на своих местах
 	var all: Array = _materials().values()
 	var off_road: Array = []   # кому выпало место на дороге или у обрыва: [материал, точка, вариант, поворот]
 	# newer — добавленное позже: его зовут отдельно, когда всё уже стоит, и прежнее не сдвигается
-	all = all.filter(func(m: MaterialDef) -> bool: return m.newer == newer)
+	all = all.filter(func(m: MaterialDef) -> bool: return m.newer == newer) if only.is_empty() else only
 	for md: MaterialDef in all.filter(func(m: MaterialDef) -> bool: return not m.for_craft) + all.filter(func(m: MaterialDef) -> bool: return m.for_craft):
-		if md.for_craft and not bool(call("_wild_food")):
+		if only.is_empty() and md.for_craft and not bool(call("_wild_food")):
 			continue
 		Loading.tick()
 		var placed := 0
@@ -2744,10 +2745,18 @@ func _needs_tick(delta: float) -> void:
 			"frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	if need_rest < 50.0:
 		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "поспи или посиди (X)" if need_rest < 25.0 else "",
-			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55)})
+			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
 	_climate_items(items)
+	# холод и жара — одна полоска от середины, под последней из таких строк
+	var line := true
+	for j in range(items.size() - 1, -1, -1):
+		if not items[j].has("rest"):
+			items[j]["mid"] = true
+			items[j]["frac"] = _temp_now()
+			items[j]["line"] = line
+			line = false
 	var key := ""
 	for i2: Dictionary in items:
 		key += "%s|%s|%d;" % [i2["text"], i2["hint"], int(float(i2["frac"]) * 20.0)]

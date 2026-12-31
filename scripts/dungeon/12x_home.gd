@@ -1106,7 +1106,7 @@ func _dom_try(c: Vector2i, s: int) -> Dictionary:
 			why = "Перед дверью нет места"
 	return {"ok": why == "", "why": why, "h": h, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
 
-const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка"}
+const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка", "bed": "грядка"}
 
 # почему на этой земле не построить комнату с углом в клетке c. own — дом, к которому пристраивают
 func _dom_land_bad(c: Vector2i, own: Dictionary, n := HM_N) -> String:

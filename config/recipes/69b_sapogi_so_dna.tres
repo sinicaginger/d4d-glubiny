@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сапоги со дна"
+description = "Оба левые. Зато высохли."
+junk = true
+where = 1
+need_1 = "15_sapog"
+count_1 = 2
+need_2 = "10_izolenta"
+gives = 8
+item = "feet"
+item_name = "Сапоги со дна"
+rarity = 0

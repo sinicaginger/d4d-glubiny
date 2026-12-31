@@ -32,6 +32,7 @@ func _crumpled(d: LitterKindDef, c: Color) -> ArrayMesh:
 		11: _full_can(c, d.color2)
 		12: _chocolate(c, d.color2)
 		13: _tin(c, d.color2)
+		14: _boot(c, d.color2)
 		_: _vial(c, d.color2)
 	var low := INF
 	for k: String in _st:
@@ -305,6 +306,17 @@ func _tin(c: Color, label: Color) -> void:
 	var tin := Color(0.78, 0.78, 0.8)
 	_turned([[-0.05, 0.036, "metal", tin], [-0.048, 0.042, "metal", tin], [-0.036, 0.042, "metal", tin], [-0.034, 0.041, "matte", c], [-0.016, 0.0415, "glow", label], [0.012, 0.041, "matte", c], [0.034, 0.042, "metal", tin], [0.05, 0.042, "metal", tin]], 16, _flat)
 
+# старый сапог: стоит, голенище примято, подошва отстаёт
+func _boot(c: Color, sole: Color) -> void:
+	var lean := _rng.randf_range(-0.05, 0.05)
+	var up := func(p: Vector3) -> Vector3: return Vector3(p.y * 1.05 - 0.06 + lean * maxf(0.0, p.x - 0.1), p.x, p.z * 0.9) + _shake(0.003)
+	var dark := c.darkened(0.6)
+	_turned([[0.03, 0.055, "matte", c], [0.1, 0.05, "matte", c.darkened(0.08)], [0.17, 0.056, "matte", c], [0.235, 0.062, "matte", c.lightened(0.12)], [0.262, 0.066, "matte", c.lightened(0.12)], [0.262, 0.05, "matte", dark], [0.2, 0.044, "matte", dark], [0.199, 0.002, "matte", dark]], 12, up, false, false)
+	var toe := func(p: Vector3) -> Vector3: return Vector3(p.x, 0.025 + maxf(-0.012, p.y) * 1.25, p.z)
+	_turned([[-0.115, 0.03, "matte", c], [-0.08, 0.052, "matte", c], [0.0, 0.054, "matte", c.darkened(0.1)], [0.07, 0.052, "matte", c], [0.115, 0.04, "matte", c.lightened(0.08)], [0.135, 0.016, "matte", c]], 12, toe)
+	var flat := func(p: Vector3) -> Vector3: return Vector3(p.x, 0.012 + clampf(p.y, -0.012, 0.012) - maxf(0.0, p.x - 0.06) * 0.14, p.z)
+	_turned([[-0.122, 0.034, "matte", sole], [-0.08, 0.058, "matte", sole], [0.07, 0.058, "matte", sole], [0.125, 0.042, "matte", sole], [0.148, 0.014, "matte", sole]], 12, flat)
+
 # ───── ИЗ КУБИКОВ ─────
 
 func _blocky(d: LitterKindDef, c: Color) -> ArrayMesh:
@@ -403,6 +415,14 @@ func _blocky(d: LitterKindDef, c: Color) -> ArrayMesh:
 			_box("a", -0.06, 0.06, 0.02, 0.04, -0.06, 0.06)
 			_box("glow" if d.glow > 0.0 else "b", -0.06, 0.06, 0.04, 0.06, -0.06, 0.06)
 			_box("a", -0.06, 0.06, 0.06, 0.10, -0.06, 0.06)
+		14:
+			_box("b", -0.12, 0.14, 0.0, 0.02, -0.06, 0.06)
+			_box("b", -0.12, -0.04, 0.02, 0.04, -0.04, 0.04)
+			_box("a", -0.12, 0.12, 0.04, 0.10, -0.06, 0.06)
+			_box("light", 0.12, 0.14, 0.02, 0.08, -0.04, 0.04)
+			_box("a", -0.12, 0.0, 0.10, 0.24, -0.06, 0.06)
+			_box("light", -0.14, 0.02, 0.24, 0.28, -0.06, 0.06)
+			_box("b", -0.10, -0.02, 0.27, 0.285, -0.04, 0.04)
 		_:
 			_box("b", -0.10, -0.06, 0.0, 0.06, -0.03, 0.03)
 			_box("glow" if d.glow > 0.0 else "a", -0.06, 0.0, 0.0, 0.04, -0.02, 0.02)

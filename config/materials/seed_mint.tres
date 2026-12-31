@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "seed_mint"
+title = "Семена мяты"
+description = "Пахнут утром."
+quests = false
+icon_name = "coin"
+drop_from = Array[String](["slime"])
+drop_chance = 0.12

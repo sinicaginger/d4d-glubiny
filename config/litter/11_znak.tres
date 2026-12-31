@@ -12,3 +12,4 @@ often = 0.25
 gold = 0
 far_more = 2.0
 keep = true
+in_water = 0.4

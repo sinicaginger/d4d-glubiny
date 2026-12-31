@@ -2146,7 +2146,7 @@ func _enemy_chase(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: f
 		e["state"] = "windup"
 		e["tt"] = float(e["windup"]) * CFG.enemy_windup_mult
 		# тяжёлый удар: долгий красный замах, щитом не отбить — уворачивайся
-		e["heavy"] = ai != "swarm" and randf() < (float(e["heavy_k"]) if float(e["heavy_k"]) >= 0.0 else CFG.heavy_chance)
+		e["heavy"] = ai != "swarm" and not bool(call("_mv_plain", e)) and randf() < (float(e["heavy_k"]) if float(e["heavy_k"]) >= 0.0 else CFG.heavy_chance)
 		if bool(e["heavy"]):
 			e["tt"] = float(e["windup"]) * 1.7 * CFG.enemy_windup_mult
 			Audio.play("enemy_windup", (e["node"] as Node3D).global_position)
