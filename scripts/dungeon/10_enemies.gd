@@ -197,6 +197,7 @@ func _make_elite(el: Dictionary) -> void:
 	(el["node"] as Node3D).scale = Vector3.ONE * 1.3
 	(el["spr"] as Sprite3D).modulate = Color(1.0, 0.85, 0.5, (el["base_mod"] as Color).a)
 	el["base_mod"] = (el["spr"] as Sprite3D).modulate
+	_mob3d_grow(el)
 
 # рост врагов с уровнем (game_config «Сложность»): здоровье — растёт вслед за уроном героя (оружие + сила),
 # урон — вслед за его здоровьем; так моб своего уровня всегда падает примерно с одинакового числа ударов
@@ -294,6 +295,8 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 			e["hp"] = float(e["hp"]) * k
 			e["max_hp"] = float(e["max_hp"]) * k
 			e["dmg"] = float(e["dmg"]) * kd
+	if AnimeBody.conf().grown_level > 0 and int(e["lvl"]) >= AnimeBody.conf().grown_level:
+		_mob3d_grow(e)
 	_plate_make(e)
 	var bc := Color(0.7, 0.15, 0.15)
 	match kind:
@@ -421,7 +424,7 @@ func _mob3d_plan(spr: Sprite3D, edef: EnemyDef, kind: String, h: float) -> Array
 	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
 	if edef == null or edef.model3d == 0 or (edef.model3d == 1 and not CFG.mob_models):
 		return []
-	var shape: String = MobModel.auto_shape(kind) if edef.model3d == 1 else MobModel.SHAPES[edef.model3d]
+	var shape: String = MobModel.auto_shape(kind.trim_suffix("_big")) if edef.model3d == 1 else MobModel.SHAPES[edef.model3d]
 	if shape == "":
 		return []
 	var H := edef.model_height if edef.model_height > 0.0 else h
@@ -512,7 +515,35 @@ func _mob3d_forget() -> void:
 	_mob3d_cache.clear()
 	_mob3d_asked = false
 
+# взрослая фигура вместо детёныша (tools/beasts, config/anime.tres → grown_level): другая модель, повадки и рост врага те же
+func _mob3d_grow(e: Dictionary) -> void:
+	if bool(e.get("grown", false)) or String(e["kind"]) == "boss" or not AnimeBeast.mob_grows(Game.enemy_defs.get(e["kind"])):
+		return
+	e["grown"] = true
+	_mob3d_redo(e)
+
+const GROWN_K := 1.25        # взрослый выше детёныша во столько раз
+var _grown_defs := {}
+
+func _grown_def(d: EnemyDef) -> EnemyDef:
+	if not _grown_defs.has(d.id):
+		_grown_defs[d.id] = [null, null]
+	var q: Array = _grown_defs[d.id]
+	if q[0] != d:
+		var g: EnemyDef = d.duplicate()
+		g.id = d.id + "_big"
+		g.model_height = d.model_height * GROWN_K
+		q[0] = d
+		q[1] = g
+	(q[1] as EnemyDef).model_body = d.model_body       # цвет могли поменять в пульте
+	(q[1] as EnemyDef).model_auto_colors = d.model_auto_colors
+	return q[1]
+
 func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, kind: String, h: float, by: float) -> void:
+	if bool(e.get("grown", false)) and AnimeBeast.mob_grows(edef):
+		edef = _grown_def(edef)
+		h *= GROWN_K
+		kind += "_big"
 	# форма выбрана у врага явно (не «Авто») — модель всегда; «Авто» — по общей галочке game_config mob_models
 	var plan := _mob3d_plan(spr, edef, kind, h)
 	if plan.is_empty():

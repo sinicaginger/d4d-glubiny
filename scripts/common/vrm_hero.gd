@@ -215,6 +215,14 @@ var _chest := -1
 var _faces: Array[MeshInstance3D] = []
 var _lids: Array = []               # [сетка, номер формы]
 var _t := 0.0
+var _spring: SpringBoneSimulator3D   # волосы, шарф, подол
+var _locks: Array = []
+var _hair := -1.0
+var _woke := false
+var _gust := 7.0
+var _was := Vector3.INF
+var _mid: Node3D
+const RUN := 0.3                  # доля скорости бега, что достаётся волосам, при живости 1
 
 func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	_sk = sk
@@ -339,9 +347,6 @@ func _shake(list: Array) -> void:
 		var q: Array = list[i]
 		sp.set_root_bone_name(i, q[0])
 		sp.set_end_bone_name(i, q[1])
-		sp.set_stiffness(i, q[2] * 1.6)
-		sp.set_gravity(i, q[3])
-		sp.set_drag(i, q[4])
 		sp.set_radius(i, q[5])
 	for c: Array in [[_head, Vector3(0, 0.075, 0), 0.085], [_neck, Vector3(0, 0.02, 0), 0.045], [_chest, Vector3(0, 0.03, 0), 0.085]]:
 		if c[0] < 0:
@@ -351,6 +356,50 @@ func _shake(list: Array) -> void:
 		sp.add_child(s)
 		s.bone = c[0]
 		s.position_offset = c[1]
+	_mid = Node3D.new()
+	_mid.name = "HairMid"
+	_mid.top_level = true
+	add_child(_mid)
+	for i in list.size():
+		sp.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)
+		sp.set_center_node(i, sp.get_path_to(_mid))
+	_spring = sp
+	_locks = list
+	_sway(0.0)
+
+# живость волос и ветер (config/anime.tres → hair, wind): мягче пружина, меньше трение, чуть тяжелее пряди
+func _sway(dt: float) -> void:
+	if _spring == null:
+		return
+	var c := AnimeBody.conf()
+	if _hair != c.hair:
+		_hair = c.hair
+		_spring.active = _hair > 0.0
+		for i in _locks.size():
+			var q: Array = _locks[i]
+			_spring.set_stiffness(i, float(q[2]) * 1.6 / (1.0 + (0.6 if "SKIRT" in String(q[0]).to_upper() else 3.0) * _hair))       # подол держится крепче прядей
+			_spring.set_gravity(i, float(q[3]) + 0.12 * _hair)
+			_spring.set_drag(i, float(q[4]) * (1.0 - 0.3 * _hair))
+		if dt > 0.0:
+			_woke = false
+	if not _woke and dt > 0.0:       # без этого движок держит пряди застывшими: он готовит их раньше, чем они получили настройки
+		_woke = true
+		_spring.reset()
+	_gust += dt
+	var g := 0.55 + 0.45 * sin(_gust * 0.7) * sin(_gust * 0.31 + 1.0)       # порывы: то сильнее, то стихает
+	_spring.external_force = Vector3(0.8, 0.12 * sin(_gust * 2.3), 0.6 + 0.25 * sin(_gust * 1.7)) * c.wind * g * 0.4
+	# бег сам по себе раздувает волосы слишком сильно: волосы живут вокруг точки, которая едет почти вместе с героем
+	var at := _my.global_position if _my.is_inside_tree() else Vector3.INF
+	if at.is_finite() and _was.is_finite():
+		var go := at - _was
+		if go.length() > 40.0 * maxf(dt, 0.016):       # перенесли на другое место: не мотать волосы через весь мир
+			_mid.global_position += go
+			_woke = false
+		else:
+			_mid.global_position += go * (1.0 - RUN * _hair)
+	elif at.is_finite():
+		_mid.global_position = at
+	_was = at
 
 # опущенная рука отводится от бока; поднятая (удар, бег, щит) остаётся где была. {кость героя: добавочный поворот}
 func _arms() -> Dictionary:
@@ -423,6 +472,7 @@ func _process(dt: float) -> void:
 	for m in _faces:
 		m.set_instance_shader_parameter("ahead", f)
 	_t += dt
+	_sway(dt)
 	var s := fposmod(_t, 4.3)
 	var v := 1.0 - clampf(absf(s - 0.1) / 0.1, 0.0, 1.0)
 	if fposmod(_t, 12.9) > 8.6:            # иногда моргает дважды

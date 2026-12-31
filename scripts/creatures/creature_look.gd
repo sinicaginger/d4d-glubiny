@@ -138,6 +138,7 @@ func remesh() -> void:
 			continue
 		var mi: MeshInstance3D = parts[p]
 		mi.mesh = kit[p][0]
+		mi.position = kit[p][1]       # у взрослых суставы свои
 		var g: MeshInstance3D = null
 		for ch: Node in mi.get_children():
 			if ch is MeshInstance3D and (ch as MeshInstance3D).material_override is StandardMaterial3D:

@@ -47,3 +47,14 @@ def nose(m, p, y, z, r=.8, x=0.0): m.add("nose", ell(p, (x, y, z), (r, r * .68, 
 def mouthline(b, y, z0, k=.08, col="2a211f", w=.15): b.over(rgb(col), (1 - st(w * .4, w, np.abs(b.p[:, 1] - y - k * (b.p[:, 2] - z0)))) * (b.p[:, 2] > z0) * (np.abs(b.n[:, 0]) > .2))
 def inner(b, col, k=.15): area(b, b.on("ear") * st(.03, -.05, b.cv) * (b.n[:, 2] > 0), col, k)
 def icy(b, y0, y1, nm="ice"): w = b.on(nm); t = st(y0, y1, b.p[:, 1]); c = mix(np.ones_like(b.c) * rgb("5ea4e0"), rgb("a8e6fb"), st(0, .55, t)); c = mix(c, rgb("effcff"), np.maximum(st(.6, 1, t), .7 * st(.15, .4, b.cv))); b.c[w] = c[w]; b.g[w] = .7; b.lit[w] = .14; b.body[w] = 0
+# ── взрослые враги ──
+def rock(p, c, r, seed, cut=.86):
+    q = (p - V(*c)) / V(*r); g = np.random.RandomState(seed).randn(16, 3); g /= np.linalg.norm(g, axis=1, keepdims=True); d = np.linalg.norm(q, axis=1) - 1
+    for u in g: d = smax(d, q @ u - cut, .10)
+    return d * min(r) * .9
+def pits(m, p, x, y, z, r, k=.35):          # пустые глазницы, внутри огонёк: pits лепит, glowpits красит
+    for s in (-1, 1): m.d = smax(m.d, -ell(p, (s * x, y, z), r), k)
+def glowpits(b, x, y, z, r, col, hot, dark="1a1420", size=.42, lit=.7):
+    for s in (-1, 1):
+        q = np.linalg.norm((b.p - V(s * x, y, z)) / V(*r), axis=1); k = 1 - st(1.02, 1.14, q); b.over(rgb(dark), k); b.g[k > .5] = 0; b.body *= 1 - k
+        h = np.hypot((b.p[:, 0] - s * x) / r[0], (b.p[:, 1] - y) / r[1]) / size; i = k * (1 - st(.75, 1.1, h)); b.over(rgb(col), i); b.over(rgb(hot), k * (1 - st(.35, .7, h))); b.over(rgb(col), .30 * k * st(2.2, 1.0, h)); b.lit = np.maximum(b.lit, lit * i)

@@ -15,7 +15,8 @@ const DRAWN := {
 	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc"),
 	"listouh_big": Color("d8b98c"), "molnenok_big": Color("8f86dc"), "stump_big": Color(0.7, 0.48, 0.31), "kamnelob_big": Color("b9aa96"), "hound_big": Color("8d7483"),
 	"puhl_big": Color("f6e2b8"), "kaplyush_big": Color("6fc3ea"), "mertsun_big": Color("6b62a8"), "gromushek_big": Color("56627e"), "peschen_big": Color("e8c27a"),
-	"snezhen_big": Color("f3f7fc"), "parusenok_big": Color("f6e0bd"), "ovechka_big": Color("faf4e6"), "tyulyunya_big": Color("e6edfa")}       # взрослые
+	"snezhen_big": Color("f3f7fc"), "parusenok_big": Color("f6e0bd"), "ovechka_big": Color("faf4e6"), "tyulyunya_big": Color("e6edfa"),
+	"shroom_big": Color("b56bea"), "beetle_big": Color("43a985"), "spider_big": Color("5a4a96"), "rat_big": Color("9a937f"), "bat_big": Color("5f5fa8"), "ghost_big": Color("dfeefc"), "bloater_big": Color("8f9a6e"), "fire_el_big": Color("ff9632"), "wraith_big": Color("6062b4"), "golem_big": Color("9a98ac"), "skeleton_big": Color("f4ead6"), "slime_big": Color(1, 0.6, 0.66), "ember_big": Color(0.17, 0.14, 0.17)}       # взрослые
 # у кого движение своё (MobModel.animate): лапки жука, крылья, парение, сплющивание. Остальные шагают
 const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
@@ -33,6 +34,10 @@ static func has(id: String) -> bool:
 
 static func mob_on(d: EnemyDef) -> bool:
 	return d != null and AnimeBody.conf().mobs and AnimeMob.record == null and has(d.id)
+
+## есть ли у врага взрослая фигура
+static func mob_grows(d: EnemyDef) -> bool:
+	return mob_on(d) and has(d.id + "_big")
 
 static func friend_on(d: CreatureDef) -> bool:
 	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and (d.form < CreatureLook.FLAME_BIG or is_grown(d)) and has(of(d))
@@ -80,7 +85,7 @@ static func material(id: String, body: Color, fade := false, tex := "_c") -> Sha
 static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Mob3D"
-	root.set_meta("shape", MOVES.get(d.id, "custom"))
+	root.set_meta("shape", MOVES.get(d.id.trim_suffix("_big"), "custom"))
 	var body: Color = DRAWN[d.id] if d.model_auto_colors else cols[1]       # цвета «с картинки» — значит, как нарисован
 	root.set_meta("beast", [d.id, body])
 	if d.model_hop:
