@@ -76,6 +76,8 @@ def blush(b, cx, cy, r, front, col=rgb("ff7f86"), k=.6, hatch=True):
 def disc(b, x, y, rx, ry, tilt=0.0):
     dx, dy = b.p[:, 0] - x, b.p[:, 1] - y; a = np.radians(tilt); u, v = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a); r = np.sqrt((u / rx) ** 2 + (v / ry) ** 2); w = 1.3 / (b.ppm * min(rx, ry)); return 1 - st(1 - w, 1 + w, r)
 def bead(b, cx, cy, rx, ry, front, col=rgb("0d090f"), ring=None, side=1):
+    if getattr(b, 'shut', False):       # закрытый глаз — дужка
+        u, v = (b.p[:, 0] - cx) / (rx * 1.15), (b.p[:, 1] - cy) / ry; e = 1.3 / (b.ppm * ry); b.over(col, (1 - st(.13 - e, .13 + e, np.abs(v + .30 - .42 * np.minimum(u * u, 1.2)))) * (np.abs(u) < 1) * front); return
     if ring is not None: k = disc(b, cx, cy, rx * 1.42, ry * 1.38) * front; b.over(ring, k); b.g = b.g * (1 - k) + .8 * k; b.body *= 1 - k; b.lit *= 1 - k
     k = disc(b, cx, cy, rx, ry) * front; b.over(col, k); b.over(col + (1 - col) * .12, k * st(-.1, -1.0, (b.p[:, 1] - cy) / ry) * .7)
     b.over(np.ones(3), disc(b, cx - rx * .28, cy + ry * .40, rx * .36, ry * .32) * front); b.g = b.g * (1 - k) + .5 * k; b.body *= 1 - k; b.lit *= 1 - k
@@ -117,7 +119,8 @@ def build(fig, out, size=1536, tris=9000, step=None):
     ii = distance_transform_edt(~done, return_distances=False, return_indices=True); fill = lambda a: a[ii[0], ii[1]]; C, H, K = fill(C), fill(H), fill(K)
     L = C @ V(.3, .59, .11); L = L - gaussian_filter(L, 9); hh = gaussian_filter(L * .8 * (1 - K[..., 2]) + H, .7); gx, gy = np.gradient(hh, axis=1), np.gradient(hh, axis=0); k = fig.BUMP; N = np.dstack([-gx * k, gy * k, np.ones_like(hh)]); N /= np.linalg.norm(N, axis=2, keepdims=True)
     os.makedirs(os.path.dirname(out), exist_ok=True); sv = lambda a, s: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(out + s)
-    sv(C, "_c.png"); sv(N * .5 + .5, "_n.png"); sv(K, "_m.png")
+    sv(C, "_c.png"); sv(K, "_m.png")
+    if fig.BUMP: sv(N * .5 + .5, "_n.png")
     if C2 is not None: sv(fill(C2), "_shut.png")
     glb(meshes, out + ".glb", fig)
 def grad(f, v, e):

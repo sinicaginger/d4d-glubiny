@@ -7,8 +7,14 @@ extends RefCounted
 
 const DIR := "res://models/anime/beasts/"
 # цвет тела, каким он нарисован: выбранный другой — краска сдвигается во столько же раз
-const DRAWN := {"slime": Color(1, 0.6, 0.66), "stump": Color(0.7, 0.48, 0.31), "ember": Color(0.17, 0.14, 0.17), "molnenok": Color(0.561, 0.525, 0.863)}
-const ANIME := ["molnenok"]   # расписан по-аниме, остальные — гладкие виниловые игрушки (shaders/beast.gdshaderinc: toy)
+const DRAWN := {
+	"slime": Color(1, 0.6, 0.66), "stump": Color(0.7, 0.48, 0.31), "ember": Color(0.17, 0.14, 0.17),
+	"shroom": Color("b56bea"), "beetle": Color("43a985"), "spider": Color("5a4a96"), "hound": Color("8d7483"), "rat": Color("9a937f"), "bat": Color("5f5fa8"),
+	"ghost": Color("dfeefc"), "bloater": Color("8f9a6e"), "fire_el": Color("ff9632"), "wraith": Color("6062b4"), "golem": Color("9a98ac"), "skeleton": Color("f4ead6"),
+	"puhl": Color("f6e2b8"), "listouh": Color("d8b98c"), "kaplyush": Color("6fc3ea"), "kamnelob": Color("b9aa96"), "mertsun": Color("6b62a8"), "gromushek": Color("56627e"),
+	"peschen": Color("e8c27a"), "snezhen": Color("f3f7fc"), "parusenok": Color("f6e0bd"), "ovechka": Color("faf4e6"), "tyulyunya": Color("e6edfa"), "molnenok": Color("8f86dc")}
+# у кого движение своё (MobModel.animate): лапки жука, крылья, парение, сплющивание. Остальные шагают
+const MOVES := {"beetle": "bug", "spider": "bug", "bat": "flyer", "ghost": "ghost", "wraith": "ghost", "shroom": "blob", "bloater": "blob", "fire_el": "blob"}
 static var _kits := {}        # имя → {часть: [сетка, где стоит]}
 static var _whole := {}       # имя → одна сетка на всё, для дальних
 static var _lock := Mutex.new()
@@ -46,12 +52,13 @@ static func material(id: String, body: Color, fade := false, tex := "_c") -> Sha
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/beast_fade.gdshader" if fade else "res://shaders/beast.gdshader")
 	m.set_shader_parameter("tex", load(DIR + id + tex + ".png"))
-	m.set_shader_parameter("bump", load(DIR + id + "_n.png"))
+	if ResourceLoader.exists(DIR + id + "_n.png"):       # гладкой игрушке рельеф не нужен
+		m.set_shader_parameter("bump", load(DIR + id + "_n.png"))
 	m.set_shader_parameter("mask", load(DIR + id + "_m.png"))
 	var a := (DRAWN[id] as Color).srgb_to_linear()
 	var b := body.srgb_to_linear()
 	m.set_shader_parameter("dye", Vector3(b.r / a.r, b.g / a.g, b.b / a.b).clamp(Vector3.ZERO, Vector3.ONE * 6.0))
-	m.set_shader_parameter("toy", 0.0 if id in ANIME else 1.0)
+	m.set_shader_parameter("toy", 1.0)
 	m.set_shader_parameter("look", c.look)
 	m.set_shader_parameter("rim", c.rim)
 	m.set_shader_parameter("soft", c.soft)
@@ -63,11 +70,12 @@ static func material(id: String, body: Color, fade := false, tex := "_c") -> Sha
 static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Mob3D"
-	root.set_meta("shape", "custom")
-	root.set_meta("beast", [d.id, cols[1]])
+	root.set_meta("shape", MOVES.get(d.id, "custom"))
+	var body: Color = DRAWN[d.id] if d.model_auto_colors else cols[1]       # цвета «с картинки» — значит, как нарисован
+	root.set_meta("beast", [d.id, body])
 	if d.model_hop:
 		root.set_meta("hop", true)
-	var mat := material(d.id, cols[1])
+	var mat := material(d.id, body)
 	var kit := _kit(d.id)
 	for p: String in kit:
 		var mi := MeshInstance3D.new()
@@ -81,6 +89,8 @@ static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
 			mi.set_meta("prole", [1, (side < 0.0) != (mi.position.z < 0.0), side])
 		elif p.begins_with("Arm"):
 			mi.set_meta("prole", [2, false, side])
+		elif p.begins_with("Tail"):
+			mi.set_meta("prole", [3, false, 1.0])
 		root.add_child(mi)
 	if kit.size() > 1:
 		var w := MeshInstance3D.new()
