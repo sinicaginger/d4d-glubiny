@@ -10,7 +10,6 @@ const GAR_DIR := "res://config/crops/"
 const GAR_ITEM := "gryadka"
 const GAR_SIZE := Vector2(2.0, 1.2)      # ширина и глубина грядки, м
 const GAR_HIGH := 0.26
-const GAR_STAGES := [0.3, 0.55, 0.8, 1.0]    # рост кустиков: доля взрослого
 
 var _gar_d: GardenDef = null
 var _gar_crops_a: Array = []
@@ -291,7 +290,7 @@ func _gar_raise(h: Dictionary) -> Dictionary:
 	box.mesh = _gar_box(lay.y - lay.x)
 	root.add_child(box)
 	var it := {"kind": "gbed", "pos": p + Vector3(0, 0.5, 0), "node": root}
-	var b := {"h": h, "root": root, "it": it, "stage": -1, "plants": []}
+	var b := {"h": h, "root": root, "it": it, "stage": -1, "plants": [], "box": box, "deep": lay.y - lay.x}
 	it["bed"] = b
 	interacts.append(it)
 	surf_props[_cell_of(p)] = "bed"
@@ -300,7 +299,7 @@ func _gar_raise(h: Dictionary) -> Dictionary:
 	return b
 
 # ящик: доски по краю, внутри рыхлая земля. deep — на сколько доски уходят вниз на склоне
-func _gar_box(deep: float) -> ArrayMesh:
+func _gar_box(deep: float, damp := false) -> ArrayMesh:
 	var s := 0.08
 	var hx := GAR_SIZE.x * 0.5
 	var hz := GAR_SIZE.y * 0.5
@@ -318,7 +317,8 @@ func _gar_box(deep: float) -> ArrayMesh:
 				if vg.pos(ix, iy, iz).y < high:
 					vg.vset(ix, iy, iz, 3 if post else ((1 if (iy / 2) % 2 == 0 else 4) if rim else (2 if absi(hash(Vector3i(ix, iy, iz))) % 4 else 5)))
 	var d := _gar()
-	return vg.mesh([Color.BLACK, d.wood, d.soil, d.wood.darkened(0.22), d.wood.lightened(0.09), d.soil.lightened(0.1)], _own_mat(), 0.1, false)
+	var soil := d.soil.darkened(0.45) if damp else d.soil
+	return vg.mesh([Color.BLACK, d.wood, soil, d.wood.darkened(0.22), d.wood.lightened(0.09), soil.lightened(0.1)], _own_mat(), 0.1, false)
 
 func _gar_left(h: Dictionary) -> float:
 	return float(h.get("left", 0.0))
@@ -334,9 +334,24 @@ func _gar_stage(b: Dictionary) -> int:
 		return 4
 	return 1 + clampi(int((1.0 - _gar_left(b["h"]) / maxf(0.01, c.minutes * _gar().grow_time)) * 3.0), 0, 2)
 
+# насколько вырос, доля взрослого
+func _gar_grown(b: Dictionary) -> float:
+	var c := _gar_crop(String(b["h"]["crop"]))
+	return lerpf(0.2, 0.95, 1.0 - clampf(_gar_left(b["h"]) / maxf(0.01, c.minutes * _gar().grow_time), 0.0, 1.0)) if c != null else 0.2
+
 func _gar_show(b: Dictionary) -> void:
 	var st := _gar_stage(b)
-	if st == int(b["stage"]) or not is_instance_valid(b["root"]):
+	if not is_instance_valid(b["root"]):
+		return
+	var damp := float(b["h"].get("wet", 0.0)) > 0.0
+	if damp != bool(b.get("damp", false)):     # политая земля темнее
+		b["damp"] = damp
+		(b["box"] as MeshInstance3D).mesh = _gar_box(b["deep"], damp)
+	if st == int(b["stage"]) or st > 0 and st < 4 and int(b["stage"]) > 0 and int(b["stage"]) < 4:
+		if st > 0 and st < 4:      # растёт на глазах, понемногу
+			for n: Node3D in b["plants"]:
+				n.scale = Vector3.ONE * float(n.get_meta("k")) * _gar_grown(b)
+		b["stage"] = st
 		return
 	var up := int(b["stage"]) > 0 and st > int(b["stage"])
 	b["stage"] = st
@@ -354,7 +369,9 @@ func _gar_show(b: Dictionary) -> void:
 		mi.position = Vector3((float(i) - float(c.plants - 1) * 0.5) * step, GAR_HIGH - 0.06, 0.1 if i % 2 == 0 else -0.1)
 		mi.rotation.y = float(i) * 2.1
 		# соседям не тесно: куст не шире своего места
-		var k: float = GAR_STAGES[st - 1] * minf(1.0, step * 1.25 / maxf(0.1, md.plant_size))
+		var fit := minf(1.0, step * 1.25 / maxf(0.1, md.plant_size))
+		var k: float = fit * (1.0 if st == 4 else _gar_grown(b))
+		mi.set_meta("k", fit)
 		mi.scale = Vector3.ONE * k
 		mi.visibility_range_end = 120.0
 		(b["root"] as Node3D).add_child(mi)
@@ -505,13 +522,17 @@ func _cr_food(k: CreatureDef) -> String:
 func _cr_k(id: String) -> float:
 	return super(id) * (1.0 + (_gar().feed_power if _gar_fed(id) else 0.0))
 
+# кого можно угостить: кто идёт рядом (и кто живёт во дворе, 12z9e_yard.gd)
+func _gar_eaters() -> Array:
+	return _fr
+
 func _find_interact() -> Dictionary:
 	var best := super()
 	var id := _gar_hand()
 	if not _gar().feed_on or not _crd().enabled or driving or riding or swimming or not _gar_treat(id) or not String(best.get("kind", "")) in ["", "friend", "rope_plan", "plant", "litter"]:
 		return best
 	var near := 2.7
-	for f: Dictionary in _fr:
+	for f: Dictionary in _gar_eaters():
 		if f.has("sit") or not is_instance_valid(f["node"]) or _gar_fed(f["id"]):
 			continue
 		var far := (f["node"] as Node3D).global_position.distance_to(player.global_position - Vector3(0, 0.9, 0))
@@ -623,7 +644,10 @@ func _prog_load(h: Dictionary) -> void:
 func _gar_pass(minutes: float) -> void:
 	for h: Dictionary in _gar_saved():
 		if String(h["crop"]) != "" and float(h["left"]) > 0.0:
-			h["left"] = maxf(0.0, float(h["left"]) - minutes)
+			var wet := minf(float(h.get("wet", 0.0)), minutes)
+			h["left"] = maxf(0.0, float(h["left"]) - minutes - wet * _gar().water_fast)
+		if float(h.get("wet", 0.0)) > 0.0:
+			h["wet"] = maxf(0.0, float(h["wet"]) - minutes)
 	for b: Dictionary in _gar_bare:
 		b["left"] = float(b["left"]) - minutes
 	if not surface:       # в пещере надмир снят со сцены: догонит, когда выйдешь
@@ -683,18 +707,20 @@ func _gar_hot(delta: float) -> void:
 		_lit_grass()
 
 func _recipe_on(r: RecipeDef) -> bool:
-	return super(r) and (r.gives != 10 or r.item != GAR_ITEM or _gar().enabled)
+	return super(r)
 
 # ───── КНОПКИ В P ─────
 
 func _gar_trial() -> String:
-	var ok := _add_to_inv(_mat_item(GAR_ITEM, 4))
+	var ok := _add_to_inv(_mat_item("leika"))
+	for m: Array in [["wood", 40], ["coal", 4]]:
+		ok = _add_to_inv(_mat_item(m[0], m[1])) and ok
 	for c: CropDef in _gar_crops():
 		ok = _add_to_inv(_mat_item(c.seed, 3)) and ok
 		ok = _add_to_inv(_mat_item(c.crop, 3)) and ok
 	_recalc()
 	_hero_save()
-	return "В рюкзаке четыре грядки, семена и по три готовых плода" if ok else "В рюкзаке не хватило места на всё"
+	return "В рюкзаке 40 поленьев, уголь, лейка, семена и плоды. Строят в «Крафте» на вкладке «Дом»" if ok else "В рюкзаке не хватило места на всё"
 
 func _gar_all_ripe() -> String:
 	_gar_pass(1.0e6)
