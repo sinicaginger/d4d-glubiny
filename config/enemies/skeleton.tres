@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_jgc0s")
+nature = 3
 id = "skeleton"
 title = "Скелет"
 hp = 16.0

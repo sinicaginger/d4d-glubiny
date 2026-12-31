@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_1lla7")
+nature = 3
 id = "shroom"
 title = "Гриб-пыхтун"
 hp = 9.0
@@ -18,5 +19,3 @@ on_death = "spores"
 tame_help = 9
 tame_power = 0.4
 tame_fight = 0.2
-tame_element = 3
-nature = 4

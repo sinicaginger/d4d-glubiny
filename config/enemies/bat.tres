@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_bpuqc")
+nature = 4
 id = "bat"
 title = "Нетопырь"
 hp = 5.0

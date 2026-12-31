@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_jv3au")
+nature = 2
 id = "necro"
 title = "Некромант"
 hp = 20.0

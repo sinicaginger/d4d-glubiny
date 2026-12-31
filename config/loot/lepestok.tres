@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 3
 title = "Щит-лепесток"
 description = "Пахнет утром. Лёгкий, как и должен быть."
 icon = "lt_lepestok"

@@ -141,6 +141,7 @@ color = 3
 
 [resource]
 script = ExtResource("1")
+nature = 1
 id = "keep_candle"
 title = "Свечник"
 hp = 14.0
@@ -160,7 +161,6 @@ tame_likes = Array[String](["bilberry", "treat", "herb"])
 tame_help = 6
 tame_power = 0.6
 tame_fight = 0.2
-tame_element = 1
 tame_size = 0.9
 model_body = Color(0.74, 0.64, 0.46, 1)
 model_belly = Color(0.84, 0.75, 0.57, 1)
@@ -173,4 +173,3 @@ brain = SubResource("brain")
 model3d = 9
 model_auto_colors = false
 model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12")])
-nature = 1

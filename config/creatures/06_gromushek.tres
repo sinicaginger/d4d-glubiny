@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 id = "gromushek"
 title = "Громушек"
 about = "Приходит с дождём. Говорят, если его погладить, целый день пахнет грозой."
@@ -24,7 +25,6 @@ help = 3
 help_power = 0.4
 fight = 0.5
 fight_every = 3.0
-element = 4
 stun = 1.0
 form = 5
 size = 0.95

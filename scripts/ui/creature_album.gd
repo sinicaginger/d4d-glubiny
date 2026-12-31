@@ -48,6 +48,8 @@ func fill() -> void:
 		tb.toggle_mode = true
 		tb.button_pressed = tab == i
 		tabs.add_child(tb)
+	if g._elm().enabled:
+		vb.add_child(_circle())
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(sc)
@@ -77,6 +79,46 @@ func fill() -> void:
 	position = (scr - size) * 0.5
 	position.y = maxf(position.y, top)
 
+# круг стихий: каждая сильнее той, что после стрелки
+func _circle() -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 7)
+	for i: int in [1, 3, 4, 2, 1]:
+		if row.get_child_count() > 0:
+			var a := _label("сильнее", 13)
+			a.modulate.a = 0.6
+			row.add_child(a)
+		row.add_child(_el_pic(i, 26))
+		if row.get_child_count() < 13:
+			row.add_child(_label(g._elm().title(i), 15))
+	return row
+
+func _el_pic(i: int, px: int) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = g._elm().icon(i)
+	t.custom_minimum_size = Vector2(px, px)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+# значок стихии в углу портрета
+func _mark(pic: Control, i: int) -> Control:
+	if i > 0 and g._elm().enabled:
+		var t := _el_pic(i, 32)
+		t.position = Vector2(CARD.x - 50.0, 2)
+		t.size = Vector2(32, 32)
+		var box := Control.new()
+		box.custom_minimum_size = pic.custom_minimum_size
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.size = pic.custom_minimum_size
+		box.add_child(pic)
+		box.add_child(t)
+		return box
+	return pic
+
 func _label(t: String, px: int, wrap := false) -> Label:
 	var l := Label.new()
 	l.text = t
@@ -99,7 +141,7 @@ func _card(d: CreatureDef) -> Control:
 	var form: CreatureDef = g._fr_form(d.id) if mine else d      # вырос — и на портрете взрослый
 	lk.build(form, bool(b.get("rare", false)) and bool(b.get("shiny", false)))
 	lk.rotation.y = 0.5
-	vb.add_child(_portrait(lk, maxf(0.7, lk.top + 0.1), (maxf(0.7, lk.top + 0.1) + form.hover) * 0.5, seen))
+	vb.add_child(_mark(_portrait(lk, maxf(0.7, lk.top + 0.1), (maxf(0.7, lk.top + 0.1) + form.hover) * 0.5, seen), d.element if seen else 0))
 	lk.step(0.01, 0.0)
 	_fresh(vb, [d.id])
 	if mine:
@@ -227,7 +269,7 @@ func _foe(f: Dictionary) -> Control:
 	if fig.get_meta("model"):
 		fig.rotation.y = PI + 0.5
 	var h := maxf(0.5, float(fig.get_meta("h")))
-	vb.add_child(_portrait(fig, h, h * 0.5, known))
+	vb.add_child(_mark(_portrait(fig, h, h * 0.5, known), d.nature if known else 0))
 	_fresh(vb, [f["key"]] if lord else [d.id, pal])
 	if mine:
 		vb.add_child(_name_edit(pal, d.title))
