@@ -1640,7 +1640,7 @@ func _update_enemies(delta: float) -> void:
 			if float(e["think"]) <= 0.0 and not invis:
 				e["think"] = 0.35
 				if dist < float(e["sight"]) * CFG.enemy_sight_mult * _seen_k() * _night_seen_k(e) * (0.12 if e.has("calm") else 1.0) * _lure_k(e) and _los(pos + Vector3(0, 1, 0), pp):
-					var sneaky := dist > 5.0 and _look_flat().dot(-dir) < 0.0
+					var sneaky := dist > 5.0 and not e.has("roam") and _look_flat().dot(-dir) < 0.0
 					if not sneaky or dist < 7.0 * _seen_k():
 						_alert(e)
 			e["wander_t"] = float(e["wander_t"]) - delta

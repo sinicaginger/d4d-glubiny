@@ -16,6 +16,7 @@ var _cn_hot := 0.0
 var _cn_nd: NightMobDef = null      # посыльный: им пользуется и сон в палатке (12b3_night.gd)
 var _cn_t := 0.0                    # через сколько секунд выйдет следующий
 var _cn_think := 0.0
+var _cn_roam_t := 0.0
 var _cn_quiet := true               # герой сейчас в безопасности (или день)
 var _cn_told := false
 var _cn_calm := false               # идёт обычная ночь (раз в полсекунды)
@@ -119,6 +120,14 @@ func _cn_prowl_tick(delta: float) -> void:
 	for e: Dictionary in enemies:   # не заметил — идёт к герою. Герой у огня — бродит вокруг, в круг света не входит
 		if e.has("prowl") and not bool(e["aggro"]) and is_instance_valid(e["node"]):
 			var ep := (e["node"] as Node3D).global_position
+			if e.has("roam"):   # бродит сам по себе, пока не заметит. Рядом зажгли огонь — отходит
+				if _in_firelight(ep, 0.5):
+					e["home"] = ep + Vector3(ep.x - pp.x, 0, ep.z - pp.z).normalized() * 8.0
+					e["wander"] = e["home"]
+					e["wander_t"] = 1.0
+				elif randf() < delta * 0.12:   # не топчется на месте: иногда уходит дальше
+					e["home"] = ep + Vector3(randf_range(4.0, 9.0), 0, 0).rotated(Vector3.UP, randf() * TAU)
+				continue
 			e["wander"] = e["home"] if _cn_quiet else pp
 			if _cn_bold and _in_firelight(ep, -0.5):   # костёр зажгли прямо рядом с ним: отходит из света
 				e["wander"] = ep + Vector3(ep.x - pp.x, 0, ep.z - pp.z).normalized() * 8.0
@@ -136,6 +145,7 @@ func _cn_prowl_tick(delta: float) -> void:
 	_cn_shine()
 	_cn_brave_tick(pp, rest)
 	_cn_hush(pp)
+	_cn_roam_tick(pp)
 	if rest:
 		_cn_quiet = true
 		return
@@ -166,9 +176,35 @@ func _cn_prowl_tick(delta: float) -> void:
 		if d.thought != "" and has_method("_tip_say"):
 			call("_tip_say", d.thought)
 
+# сколько их сейчас бродит вокруг
+func _cn_roam_most() -> int:
+	var d := _cnd()
+	var n := roundi(lerpf(d.roam_alive.x, maxi(d.roam_alive.x, d.roam_alive.y), _cn_deep()))
+	return mini(n, d.tide_first + maxi(0, _cn_nights - 1)) if d.tide_first > 0 else n
+
+# ночные враги вокруг: появляются, где бы герой ни был, и когда он сидит дома тоже — их видно из окна
+func _cn_roam_tick(pp: Vector3) -> void:
+	var d := _cnd()
+	_cn_roam_t -= 0.5
+	if _cn_roam_t > 0.0 or not d.roam or not d.prowl or not _cn_now() or lab_still or CFG.test_on and CFG.god_unseen:
+		return
+	var n := 0
+	for e: Dictionary in enemies:
+		n += int(e.has("roam") and float(e["hp"]) > 0.0)
+	if n >= _cn_roam_most():
+		return
+	_cn_roam_t = 1.5
+	var e := _beast_spawn(_cn_pick(_cell_of(pp)), pp, d.roam_dist)
+	if e.is_empty():
+		return
+	e["roam"] = true
+	e["sight"] = maxf(float(e["sight"]), d.roam_sight / maxf(0.1, CFG.enemy_sight_mult))
+	e["leash"] = maxf(CFG.aggro_leash, d.roam_sight * 1.6)
+
 # сколько их рядом. Отставшие, застрявшие и ненужные днём исчезают, но не на глазах
 func _cn_sweep(pp: Vector3, rest: bool) -> int:
 	var n := 0
+	var d_far := maxf(48.0, _cnd().roam_dist.y + 15.0)
 	for i in range(enemies.size() - 1, -1, -1):
 		var e: Dictionary = enemies[i]
 		if not e.has("prowl") or not is_instance_valid(e["node"]) or float(e["hp"]) <= 0.0:
@@ -191,13 +227,15 @@ func _cn_sweep(pp: Vector3, rest: bool) -> int:
 			e["pw_t"] = 0.0
 			e["pw_s"] = not bool(e["aggro"]) and p.distance_to(e.get("pw_p", Vector3.INF)) < 1.5
 			e["pw_p"] = p
-		if far > 48.0 or not seen and far > 14.0 and (not _is_night() or bool(e.get("pw_s", false))):
+		if e.has("roam"):
+			e["pw_s"] = false   # этот может и постоять
+		if far > (d_far if e.has("roam") else 48.0) or not seen and far > 14.0 and (not _is_night() or bool(e.get("pw_s", false))):
 			if is_same(lock_e, e):
 				_lock_clear()
 			en.queue_free()
 			enemies.remove_at(i)
 			continue
-		n += 1
+		n += int(not e.has("roam"))
 	return n
 
 func _cn_drop_enemy(e: Dictionary) -> void:
@@ -264,9 +302,13 @@ func _lt_from_mob(e: Dictionary, at: Vector3) -> void:
 	if randf() < _cnd().petal and _materials().has(_cnd().flower):
 		_drop_item(at + Vector3(0.3, 0, 0.2), _mat_item(_cnd().flower, 1))
 
-# кто из здешних выйдет. null — здесь никто не водится
+# кто выйдет: ночной или здешний. null — здесь никто не водится
 func _cn_pick(c: Vector2i) -> NightMobDef:
 	var pool := _mobs_at(c)
+	if _cnd().roam:
+		var own := _cnd().night_kinds.filter(func(k: String) -> bool: return Game.enemy_defs.has(k) and (Game.enemy_defs[k] as EnemyDef).enabled)
+		if not own.is_empty() and (pool.is_empty() or randf() < _cnd().night_share):
+			pool = own
 	if pool.is_empty():
 		return null
 	if _cn_nd == null:
@@ -278,16 +320,25 @@ func _cn_pick(c: Vector2i) -> NightMobDef:
 	return _cn_nd
 
 func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
+	if nd == null:
+		return {}
 	var e := super(nd, at, dist)
 	if e.is_empty() or nd != _cn_nd:
 		return e
 	for k: String in ["night", "beast", "leash", "born"]:   # это обычный здешний враг, а не ночное чудище
 		e.erase(k)
 	var d := _cnd()
-	if _ds_safe((e["node"] as Node3D).global_position, d.home_safe) and dist == d.dist:
+	if _ds_safe((e["node"] as Node3D).global_position, d.home_safe) and (dist == d.dist or dist == d.roam_dist):
 		_cn_drop_enemy(e)
 		return {}
 	e["prowl"] = true
+	var lv := maxi(1, _cn_nights)
+	if int(e["lvl"]) > lv and _es_near((e["node"] as Node3D).global_position):   # у начала пути крепчают с каждой ночью, а не сразу
+		var hk := _ehp_k(lv) / _ehp_k(int(e["lvl"]))
+		e["hp"] = float(e["hp"]) * hk
+		e["max_hp"] = float(e["max_hp"]) * hk
+		e["dmg"] = float(e["dmg"]) * _edmg_k(lv) / _edmg_k(int(e["lvl"]))
+		e["lvl"] = lv
 	e["dmg"] = float(e["dmg"]) * d.dmg_k
 	e["speed"] = float(e["speed"]) * d.speed_k
 	return e
@@ -541,7 +592,7 @@ func _cn_fire_tick(delta: float) -> void:
 func _sleep_pass() -> void:
 	var home := _dom_sleeping and _cn_on() and _cnd().home
 	super()
-	if not home or _is_night():
+	if not home or _is_night() or _napped:   # днём переждали дождь — это не ночь дома
 		return
 	cn_fresh = _cnd().home_minutes * 60.0
 	_gr_all(_cnd().home_xp)
