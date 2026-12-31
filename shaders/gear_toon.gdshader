@@ -1,6 +1,6 @@
 shader_type spatial;
 // Аниме-вещи героя (AnimeGear): та же рисовка, что у героя из файла (vrm_toon), плюс металл с нарисованным отражением неба и земли.
-// Цвет вершины — тень в углублениях. Маска: R — ткань, G — блеск, B — металл.
+// Цвет вершины — тень в углублениях; его прозрачность 0 — место светится само. Маска: R — ткань, G — блеск, B — металл.
 render_mode cull_disabled, specular_disabled;
 
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
@@ -33,7 +33,7 @@ void fragment() {
 	t *= mix(vec3(1.0), env * 1.10, k.b * 0.85);
 	ALBEDO = t * mod.rgb * 0.86;
 	float fr = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = ALBEDO * (lift + glow) + ALBEDO * smoothstep(0.35, 0.6, fr) * rim * mix(0.5, 0.9, k.b);
+	EMISSION = ALBEDO * (lift + glow) + ALBEDO * smoothstep(0.35, 0.6, fr) * rim * mix(0.5, 0.9, k.b) + t * (1.0 - COLOR.a) * 0.9;
 	ROUGHNESS = 1.0;
 }
 

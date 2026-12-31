@@ -213,5 +213,10 @@ def mech():
         q = np.linspace(0, 1, 16); k.tube("blade", np.stack([.014 + l * q, .170 - .011 * j + up * q ** 2.2 - .012 * np.sin(q * pi) * (j == 0), .0 * q], 1), r * (1 - q ** 2.5) ** .7 + .0008, "gold", n=8, up=(0, 0, 1))
         if j < 2: 
             for q in (.42, .62, .82): b = np.array((.014 + l * q, .172 - .011 * j + up * q ** 2.2, 0)); k.tube("blade", [b, b + (.012, .014, 0), b + (.028, .020, 0)], [.0045, .0036, .0006], "gold", n=6, flat=1, up=(0, 0, 1))
-    n = len(k.parts); k.mirror(s0); k.ao(far=.04); k.save(os.path.join(OUT, "mech.glb"))
-for n in sys.argv[1:] or ["armor", "helmet", "greaves", "mech"]: globals()[n]()
+    n = len(k.parts); k.mirror(s0)
+    for p in k.parts: p[1] = p[1] - (0, .099, 0)      # начало координат — ладонь
+    k.ao(far=.04); k.save(os.path.join(OUT, "mech.glb"))
+if __name__ == "__main__":
+    import clothes, weapons
+    A = {"armor": armor, "helmet": helmet, "greaves": greaves, "mech": mech, **clothes.ALL, **weapons.ALL}
+    for n in sys.argv[1:] or A: A[n]()
