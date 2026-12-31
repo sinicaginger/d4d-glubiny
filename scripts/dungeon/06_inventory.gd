@@ -145,41 +145,19 @@ func _inv_rows() -> Array:
 		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
 		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
 	if world_on and bool(call("_wdef").needs_enabled):
-		# число вместо строки — полоска (сколько осталось, 0..1): _need_bar
+		# число вместо строки — тонкая полоска: scripts/ui/need_line.gd
 		rows.append(["Бодрость", need_rest / 100.0])
-		rows.append(["Тепло", need_warm / 100.0])
-		rows.append(["Прохлада", need_cool / 100.0])
+		rows.append(["Температура", _temp_now()])
 	if not surface:
 		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
 	rows.append(["Убито", str(kills)])
 	return rows
 
-# бодрость, тепло и прохлада в окне героя — полосками; цвета те же, что у строк слева внизу (_needs_tick)
-const NEED_COL := {"Бодрость": Color(1.0, 0.85, 0.55), "Тепло": Color(1.0, 0.6, 0.35), "Прохлада": Color(0.55, 0.85, 0.95)}
-const NEED_LOW := Color(1.0, 0.35, 0.28)   # меньше четверти
+const NeedLine := preload("res://scripts/ui/need_line.gd")
 
-func _need_bar(what: String, frac: float) -> ProgressBar:
-	var b := ProgressBar.new()
-	b.show_percentage = false
-	b.max_value = 1.0
-	b.step = 0.0
-	b.custom_minimum_size = Vector2(240, 9)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(1, 1, 1, 0.14)
-	back.set_corner_radius_all(4)
-	b.add_theme_stylebox_override("background", back)
-	var fill := StyleBoxFlat.new()
-	fill.set_corner_radius_all(4)
-	b.add_theme_stylebox_override("fill", fill)
-	stats_grid.add_child(b)
-	_need_bar_set(b, what, frac)
-	return b
-
-func _need_bar_set(b: ProgressBar, what: String, frac: float) -> void:
-	b.value = frac
-	(b.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = NEED_LOW if frac < 0.25 else NEED_COL[what]
+# тепло и прохлада одним числом: −1 замёрзла … 0 хорошо … 1 перегрелась
+func _temp_now() -> float:
+	return (need_warm - 100.0) / 100.0 if need_warm <= need_cool else (100.0 - need_cool) / 100.0
 
 var _inv_live_t := 0.0
 # игра под инвентарём идёт: здоровье, мана, тепло и бодрость в окне героя меняются на глазах
@@ -196,7 +174,7 @@ func _inv_live_tick(delta: float) -> void:
 		return
 	for i in rows.size():
 		if rows[i][1] is float:
-			_need_bar_set(ls[i * 2 + 1] as ProgressBar, String(rows[i][0]), float(rows[i][1]))
+			(ls[i * 2 + 1] as NeedLine).put(float(rows[i][1]), String(rows[i][0]) == "Температура")
 			continue
 		var v := ls[i * 2 + 1] as Label
 		var low := String(rows[i][0]) == "HP" and player_hp < max_hp * 0.3
@@ -255,7 +233,9 @@ func _refresh_inv() -> void:
 		var k := _mk_label(Vector2.ZERO, 14, stats_grid, Color(1, 1, 1, 0.6), false)
 		k.text = String(r[0])
 		if r[1] is float:
-			_need_bar(String(r[0]), float(r[1]))
+			var nl := NeedLine.new()
+			nl.put(float(r[1]), String(r[0]) == "Температура")
+			stats_grid.add_child(nl)
 			continue
 		var v := _mk_label(Vector2.ZERO, 14, stats_grid, Color(0.95, 0.95, 0.95), false)
 		v.text = String(r[1])
