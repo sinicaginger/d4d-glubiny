@@ -97,12 +97,15 @@ var _c := PackedColorArray()
 var _u := PackedVector2Array()
 var _w := PackedVector2Array()
 var _i := PackedInt32Array()
+var _q := PackedFloat32Array()        # кора: откуда от оси ветви эта точка и путь вдоль неё
 
 func one(g: FairyGen, lod: int) -> ArrayMesh:
 	_g = g
 	_f = g.f
 	_rn.seed = g.seed_k + lod
 	var out := ArrayMesh.new()
+	if lod < 2:
+		_body(lod)
 	for t: Array in g.tubes:
 		if lod < 2 and int(t[2]) != 3 or lod == 0 or int(t[2]) in [0, 2]:
 			_tube(t, lod)
@@ -129,10 +132,14 @@ func _flush(m: ArrayMesh, kind: String) -> void:
 		a[Mesh.ARRAY_NORMAL] = _n
 		a[Mesh.ARRAY_COLOR] = _c
 		a[Mesh.ARRAY_TEX_UV] = _u
-		if kind != "wood":
+		if _w.size() == _v.size():
 			a[Mesh.ARRAY_TEX_UV2] = _w
 		a[Mesh.ARRAY_INDEX] = _i
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		var extra := 0
+		if _q.size() == _v.size() * 4:
+			a[Mesh.ARRAY_CUSTOM0] = _q
+			extra = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, extra)
 		m.surface_set_material(m.get_surface_count() - 1, _mat(_f, kind))
 	_v = PackedVector3Array()
 	_n = PackedVector3Array()
@@ -140,8 +147,12 @@ func _flush(m: ArrayMesh, kind: String) -> void:
 	_u = PackedVector2Array()
 	_w = PackedVector2Array()
 	_i = PackedInt32Array()
+	_q = PackedFloat32Array()
 
 func _tube(t: Array, lod: int) -> void:
+	if int(t[2]) < 2:
+		_skin(t, lod)
+		return
 	var pts: PackedVector3Array = t[0]
 	var rr: PackedFloat32Array = t[1]
 	var kind: int = t[2]
@@ -178,11 +189,313 @@ func _tube(t: Array, lod: int) -> void:
 			_n.append(n)
 			_c.append(Color(col, 1.0 if kind < 2 else 0.35 if kind == 2 else 0.1))
 			_u.append(Vector2(float(s) / float(sides), run))
+			_w.append(Vector2.ZERO)
+			_q.append_array([n.x * rr[i], n.y * rr[i], n.z * rr[i], run])
 	for q in ids.size() - 1:
 		for s in sides:
 			var a := base + q * (sides + 1) + s
 			var b := a + sides + 1
 			_i.append_array([a, a + 1, b, a + 1, b + 1, b])
+
+# ───── дерево одним телом ─────
+# Жилы, корни и ветви складываются в одно поле «расстояние до коры» с плавным слиянием, и с него снимается одна общая кожа:
+# стыков нет, развилки перетекают сами. Совсем тонкое (кончики, веточки) сетке не по зубам — это обычные трубки.
+
+const BODY := [0.2, 0.42]            # сторона клетки в толщинах ствола: вблизи, подальше
+
+func _body(lod: int) -> void:
+	var r0: float = _g.r0
+	var h: float = maxf(0.02, r0 * float(BODY[lod]))
+	var k := 0.12 * r0
+	var pad := 2.7 * h + k * 0.3
+	# что войдёт в тело: [от, до, радиусы, направление, путь от начала трубки, номер трубки]
+	var segs: Array = []
+	var box := AABB()
+	for ti in _g.tubes.size():
+		var t: Array = _g.tubes[ti]
+		if int(t[2]) > 1:
+			continue
+		var pts: PackedVector3Array = t[0]
+		var rr: PackedFloat32Array = t[1]
+		var run := 0.0
+		for i in pts.size() - 1:
+			var L := pts[i].distance_to(pts[i + 1])
+			if maxf(rr[i], rr[i + 1]) > 0.95 * h and L > 1e-4:
+				segs.append([pts[i], pts[i + 1], rr[i] * lerpf(0.4, 1.0, smoothstep(1.0 * h, 1.75 * h, rr[i])), rr[i + 1] * lerpf(0.4, 1.0, smoothstep(1.0 * h, 1.75 * h, rr[i + 1])), L, run, ti])
+				var bb := AABB(pts[i], Vector3.ZERO).expand(pts[i + 1]).grow(maxf(rr[i], rr[i + 1]) + pad + h * 2.0)
+				box = bb if segs.size() == 1 else box.merge(bb)
+			run += L
+	if segs.is_empty():
+		return
+	var o := box.position
+	var nx := ceili(box.size.x / h) + 1
+	var ny := ceili(box.size.y / h) + 1
+	var nz := ceili(box.size.z / h) + 1
+	var sy := nx
+	var sz := nx * ny
+	var n := sz * nz
+	const FAR := 1e3
+	var F := PackedFloat32Array()      # поле всех законченных трубок
+	F.resize(n)
+	F.fill(FAR)
+	var C := PackedFloat32Array()      # поле текущей
+	C.resize(n)
+	C.fill(FAR)
+	var T := PackedInt32Array()        # чья она
+	T.resize(n)
+	T.fill(-1)
+	var B := PackedFloat32Array()      # самое близкое и какой это отрезок: по нему кладётся рисунок коры
+	B.resize(n)
+	B.fill(FAR)
+	var S := PackedInt32Array()
+	S.resize(n)
+	var W := PackedFloat32Array()      # рисунок коры: среднее по ближним жилам, чтобы на стыках он не рвался
+	W.resize(n)
+	var A := PackedVector3Array()
+	A.resize(n)
+	var P := PackedFloat32Array()
+	P.resize(n)
+	# путь вдоль трубки считается от основания ствола
+	var zero := PackedFloat32Array()
+	for t: Array in _g.tubes:
+		var best := INF
+		var run := 0.0
+		var got := 0.0
+		for i in t[0].size():
+			if i > 0:
+				run += (t[0][i] as Vector3).distance_to(t[0][i - 1])
+			var far: float = (t[0][i] as Vector3).distance_squared_to(Vector3(0, r0, 0))
+			if far < best:
+				best = far
+				got = run
+		zero.append(got)
+	var seen := PackedInt32Array()
+	for si in segs.size():
+		var g: Array = segs[si]
+		var p0: Vector3 = (g[0] as Vector3 - o) / h
+		var ab: Vector3 = (g[1] as Vector3 - g[0] as Vector3) / h
+		var ra: float = g[2] / h
+		var rd: float = (g[3] - g[2]) / h
+		var ti: int = g[6]
+		var inv := 1.0 / ab.length_squared()
+		var m := maxf(ra, ra + rd) + pad / h
+		var lo := (p0.min(p0 + ab) - Vector3.ONE * m).ceil()
+		var hi := (p0.max(p0 + ab) + Vector3.ONE * m).floor()
+		var x0 := maxi(0, int(lo.x))
+		var x1 := mini(nx - 1, int(hi.x))
+		for z in range(maxi(0, int(lo.z)), mini(nz - 1, int(hi.z)) + 1):
+			for y in range(maxi(0, int(lo.y)), mini(ny - 1, int(hi.y)) + 1):
+				var at := z * sz + y * sy + x0
+				var v := Vector3(x0, y, z) - p0
+				for x in range(x0, x1 + 1):
+					var u := clampf(v.dot(ab) * inv, 0.0, 1.0)
+					var d := (v - ab * u).length() - ra - rd * u
+					if d < m - ra:
+						if T[at] != ti:
+							if T[at] < 0:
+								seen.append(at)
+							else:
+								F[at] = _melt(F[at], C[at], k / h)
+							T[at] = ti
+							C[at] = d
+						elif d < C[at]:
+							C[at] = d
+						var w := (m - ra) - maxf(d, -1.0)
+						w = w * w
+						w = w * w
+						W[at] += w
+						A[at] += (v - ab * u) * w
+						P[at] += (g[5] + u * g[4] - zero[ti]) * w
+						if d < B[at]:
+							B[at] = d
+							S[at] = si
+					at += 1
+					v.x += 1.0
+	for at in seen:
+		F[at] = _melt(F[at], C[at], k / h)
+	# кожа: по точке в каждой клетке, где поле меняет знак
+	var id := PackedInt32Array()
+	id.resize(n)
+	id.fill(-1)
+	var cells := PackedInt32Array()
+	var off := PackedInt32Array([0, 1, sy, sy + 1, sz, sz + 1, sz + sy, sz + sy + 1])
+	var base := _v.size()
+	for at0 in seen:
+		# клетка — та, у которой эта точка дальний угол нуля: так каждая встретится, ведь вся полоса вокруг кожи пройдена
+		var f0 := F[at0]
+		if absf(f0) > 1.8:
+			continue
+		var ix := at0 % nx
+		var iy := (at0 / nx) % ny
+		var iz := at0 / sz
+		if ix < 1 or iy < 1 or iz < 1 or ix >= nx - 2 or iy >= ny - 2 or iz >= nz - 2:
+			continue
+		var f1 := F[at0 + 1]
+		var f2 := F[at0 + sy]
+		var f3 := F[at0 + sy + 1]
+		var f4 := F[at0 + sz]
+		var f5 := F[at0 + sz + 1]
+		var f6 := F[at0 + sz + sy]
+		var f7 := F[at0 + sz + sy + 1]
+		var ins := int(f0 < 0.0) + int(f1 < 0.0) + int(f2 < 0.0) + int(f3 < 0.0) + int(f4 < 0.0) + int(f5 < 0.0) + int(f6 < 0.0) + int(f7 < 0.0)
+		if ins == 0 or ins == 8:
+			continue
+		f1 = minf(f1, 2.0); f2 = minf(f2, 2.0); f3 = minf(f3, 2.0); f4 = minf(f4, 2.0); f5 = minf(f5, 2.0); f6 = minf(f6, 2.0); f7 = minf(f7, 2.0)
+		var gx := f1 + f3 + f5 + f7 - f0 - f2 - f4 - f6
+		var gy := f2 + f3 + f6 + f7 - f0 - f1 - f4 - f5
+		var gz := f4 + f5 + f6 + f7 - f0 - f1 - f2 - f3
+		var gr := Vector3(gx, gy, gz) * 0.25
+		var val := (f0 + f1 + f2 + f3 + f4 + f5 + f6 + f7) * 0.125
+		var q := Vector3(0.5, 0.5, 0.5) - gr * clampf(val / maxf(gr.length_squared(), 0.05), -1.2, 1.2)
+		q = q.clamp(Vector3(-0.1, -0.1, -0.1), Vector3(1.1, 1.1, 1.1))
+		var pos := o + (Vector3(ix, iy, iz) + q) * h
+		# вогнуто — складка между жилами, выпукло — ребро
+		var lap := minf(F[at0 - 1], 2.5) + minf(F[at0 + 2], 2.5) + minf(F[at0 - sy], 2.5) + minf(F[at0 + 2 * sy], 2.5) + minf(F[at0 - sz], 2.5) + minf(F[at0 + 2 * sz], 2.5) - 6.0 * val
+		var g: Array = segs[S[at0]]
+		var bend := lap * lerpf(g[2], g[3], 0.5) / h * 0.44      # у свободной ветви здесь единица
+		var fold := smoothstep(0.8, -0.15, bend)
+		var a: Vector3 = g[0]
+		var ab := (g[1] as Vector3) - a
+		var along := ab.normalized().dot(q) * h
+		var away := A[at0] / W[at0] * h + q * h - ab.normalized() * along
+		id[at0] = _v.size()
+		cells.append(at0)
+		_v.append(pos)
+		_n.append(gr.normalized())
+		_c.append(Color.WHITE)
+		_u.append(Vector2.ZERO)
+		_w.append(Vector2(fold, 1.0))
+		_q.append_array([away.x, away.y, away.z, P[at0] / W[at0] + along])
+	# между соседними клетками — по четырёхугольнику на каждое ребро, где меняется знак
+	var i_from := _i.size()
+	for at in cells:
+		var s0 := F[at] < 0.0
+		for ax in 3:
+			var d: int = [1, sy, sz][ax]
+			var s1 := F[at + d] < 0.0
+			if s0 == s1:
+				continue
+			var e1: int = [sy, sz, 1][ax]
+			var e2: int = [sz, 1, sy][ax]
+			var i0 := id[at]
+			var i1 := id[at - e1]
+			var i2 := id[at - e1 - e2]
+			var i3 := id[at - e2]
+			if i1 < 0 or i2 < 0 or i3 < 0:
+				continue
+			if s0:
+				_i.append_array([i0, i2, i1, i0, i3, i2])
+			else:
+				_i.append_array([i0, i1, i2, i0, i2, i3])
+	_relax(base, i_from)
+
+# сетка по клеткам чуть рябит: вершины подтягиваются к соседям, нормали берутся с готовой поверхности
+func _relax(base: int, from: int) -> void:
+	var n := _v.size() - base
+	for turn in 2:
+		var sum := PackedVector3Array()
+		sum.resize(n)
+		var num := PackedInt32Array()
+		num.resize(n)
+		for i in range(from, _i.size(), 6):
+			var a := _i[i] - base
+			var c := _i[i + 5] - base if _i[i + 1] == _i[i + 5] else _i[i + 2] - base
+			var q := PackedInt32Array([a, _i[i + 1] - base, _i[i + 2] - base, (_i[i + 4] - base) if (_i[i + 4] != _i[i + 1] and _i[i + 4] != _i[i + 2]) else c])
+			var mid := (_v[base + q[0]] + _v[base + q[1]] + _v[base + q[2]] + _v[base + q[3]]) * 0.25
+			for p in q:
+				sum[p] += mid
+				num[p] += 1
+		for p in n:
+			if num[p] > 0:
+				var to := sum[p] / float(num[p])
+				# первый проход сглаживает, второй возвращает толщину
+				_v[base + p] = _v[base + p].lerp(to, 0.62 if turn == 0 else -0.3)
+	var nn := PackedVector3Array()
+	nn.resize(n)
+	for i in range(from, _i.size(), 3):
+		var a := _i[i]
+		var b := _i[i + 1]
+		var c := _i[i + 2]
+		var f := (_v[c] - _v[a]).cross(_v[b] - _v[a])
+		nn[a - base] += f
+		nn[b - base] += f
+		nn[c - base] += f
+	# по две соседние вершины на ребро: свет ложится мягко, без ряби
+	for turn in 2:
+		var sum := nn.duplicate()
+		for i in range(from, _i.size(), 3):
+			var f := nn[_i[i] - base] + nn[_i[i + 1] - base] + nn[_i[i + 2] - base]
+			for e in 3:
+				sum[_i[i + e] - base] += f * 0.3
+		nn = sum
+	# складки и рёбра тоже без зубцов
+	for turn in 2:
+		var sum := PackedVector2Array()
+		sum.resize(n)
+		for i in range(from, _i.size(), 3):
+			var f := _w[_i[i]].x + _w[_i[i + 1]].x + _w[_i[i + 2]].x
+			for e in 3:
+				sum[_i[i + e] - base] += Vector2(f, 3.0)
+		for p in n:
+			if sum[p].y > 0.0:
+				_w[base + p].x = sum[p].x / sum[p].y
+	for p in n:
+		_c[base + p] = _wood(_v[base + p], _w[base + p].x)
+	for p in n:
+		if nn[p].dot(_n[base + p]) < 0.0:
+			nn[p] = -nn[p]
+		_n[base + p] = nn[p].normalized()
+
+static func _melt(a: float, b: float, k: float) -> float:
+	var h := maxf(k - absf(a - b), 0.0) / k
+	return minf(a, b) - h * h * k * 0.25
+
+func _wood(p: Vector3, fold: float) -> Color:
+	var dark := 0.35 * smoothstep(0.0, 0.3, (p.y - _g.crown_y0) / maxf(_g.H, 0.1)) if p.y > _g.crown_y0 else 0.0
+	var c := _f.bark_a.lerp(_f.bark_b, clampf(fold * 0.8 + dark, 0.0, 1.0))
+	return Color(c, 1.0)
+
+# простая трубка; вблизи — только там, где тело уже слишком тонкое для общей кожи
+func _skin(t: Array, lod: int) -> void:
+	var pts: PackedVector3Array = t[0]
+	var rr: PackedFloat32Array = t[1]
+	var thin := 1.7 * maxf(0.02, _g.r0 * float(BODY[lod])) if lod < 2 else INF
+	var sides: int = [7, 4, 4][lod]
+	var step: int = [1, 2, 4][lod]
+	var ids := PackedInt32Array()
+	var runs := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()):
+		runs.append(runs[i - 1] + pts[i].distance_to(pts[i - 1]))
+	for i in pts.size():
+		if (i % step == 0 or i == pts.size() - 1) and (minf(rr[i], rr[mini(i + 1, pts.size() - 1)]) < thin):
+			ids.append(i)
+	if ids.size() < 2:
+		return
+	var x := Vector3.ZERO
+	var base := _v.size()
+	for q in ids.size():
+		var i := ids[q]
+		var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		if q == 0:
+			x = d.cross(Vector3.RIGHT if absf(d.x) < 0.8 else Vector3.FORWARD)
+		x = (x - d * x.dot(d)).normalized()
+		var y := d.cross(x)
+		for s in sides:
+			var a := TAU * float(s) / float(sides)
+			var n := x * cos(a) + y * sin(a)
+			_v.append(pts[i] + n * rr[i])
+			_n.append(n)
+			_c.append(_wood(pts[i], 0.0))
+			_u.append(Vector2.ZERO)
+			_w.append(Vector2(0.0, 1.0))
+			_q.append_array([n.x * rr[i], n.y * rr[i], n.z * rr[i], runs[i]])
+	for q in ids.size() - 1:
+		if ids[q + 1] - ids[q] > step:      # между двумя тонкими концами — толстая середина
+			continue
+		for s in sides:
+			var a := base + q * sides + s
+			var a2 := base + q * sides + (s + 1) % sides
+			_i.append_array([a, a2, a + sides, a2, a2 + sides, a + sides])
 
 # ───── листва ─────
 
