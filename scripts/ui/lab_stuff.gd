@@ -177,6 +177,9 @@ const LIST := [
 	["·", "res://config/veins/", "enabled", ""],
 	["· Заваленные пещерки", "res://config/mining.tres", "grots", "Скалы с заваленным входом, внутри сундук. Нужна кирка по цвету породы"],
 	["Брёвна на траве", "res://config/logs.tres", "enabled", "Большие упавшие стволы на лугах, несколько рядом с началом игры. Топор раскалывает бревно на поленья. Сколько их — «Выживание» → «Брёвна на траве»"],
+	["Старый хлам и сетчатые заборы", "res://config/scrap.tres", "enabled", "Брошенные места: ржавые бочки, ящики, холодильники, машины, куски забора. Днём всё это разбивают чем угодно и собирают детали для крафта"],
+	["·", "res://config/scrap/", "enabled", ""],
+	["· Поделки из деталей", "res://config/scrap.tres", "crafts", "Нашёл доску, трубу или гвозди, и в «Крафте» видно, что из них мастерят"],
 	["Рубка деревьев", "res://config/axe.tres", "enabled", "Топором можно свалить дерево и расчистить место. Полено с него падает редко, дерево добывают с пеньков"],
 	["Рыбалка на хлам", "res://config/fishing.tres", "enabled", "Удочкой достают из воды банки, доски, сапоги. Рыбы нет"],
 	["· Поделки из улова", "res://config/fishing.tres", "crafts", "Выловил хлам, и в «Крафте» видно, что из него мастерят. Остальной хлам для этого не нужен"],
@@ -197,6 +200,8 @@ const LIST := [
 	["Погода меняется", W, "weather_on", "Дождь, гроза, туман. Выключено — всегда ясно"],
 ]
 const TELL := {
+	"scrap/10_bochka": "Труба, гвозди, уголь", "scrap/20_yashchiki": "Доски, гвозди, изолента", "scrap/30_holodilnik": "Трубы, медь, кола и персики", "scrap/40_televizor": "Медь и изолента",
+	"scrap/50_stiralka": "Труба, медь, иногда сапог", "scrap/60_avtomat": "Кола, шоколадки, монеты", "scrap/70_mashina": "Трубы, железо, иногда дорожный знак",
 	"crops/10_chernika": "Лечит", "crops/20_myata": "Снимает усталость", "crops/30_opunciya": "Спасает от жары", "crops/40_snezhnaya": "Спасает от мороза", "crops/50_tykva": "Любимая еда всех друзей",
 	"veins/01_med": "Рыжие самородки в сером камне, берёт простая кирка", "veins/02_zhelezo": "Белый металл в рыжем камне, нужна медная кирка", "veins/03_zvezda": "Светится в синем камне у логов, нужна железная кирка", "veins/04_ugol": "Чёрный камень у угольных шахт",
 	"finds/01_ogonek": "Огонёк, который манит за собой", "finds/02_kamni": "Круг камней, который гудит", "finds/03_valun": "Огромный валун, который оживает",
@@ -267,9 +272,9 @@ static func turn_on(w: Control, path: String, nm: String) -> void:
 
 ## строки списка, где есть это слово: номера в items()
 # у чего есть «сколько»: ползунок на другой вкладке → как назвать переход к нему
-const MANY := {"res://config/night_root.tres|count": "Сколько корней", "res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
+const MANY := {"res://config/scrap.tres|per_km": "Сколько мест с хламом", "res://config/night_root.tres|count": "Сколько корней", "res://config/day_slimes.tres|every": "Как часто слизни", "res://config/creatures.tres|density": "Густота друзей", "res://config/glades.tres|count": "Сколько полян", "res://config/castles.tres|many": "Сколько замков", "res://config/coal_mine.tres|count": "Сколько шахт",
 	"res://config/world.tres|mob_density": "Сколько стай", "res://config/world.tres|finds_density": "Сколько находок"}
-const MANY_AT := {"res://config/night_root.tres|enabled": "res://config/night_root.tres|count", "res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
+const MANY_AT := {"res://config/scrap.tres|enabled": "res://config/scrap.tres|per_km", "res://config/night_root.tres|enabled": "res://config/night_root.tres|count", "res://config/day_slimes.tres|enabled": "res://config/day_slimes.tres|every", "res://config/coal_mine.tres|enabled": "res://config/coal_mine.tres|count", "res://config/creatures.tres|enabled": "res://config/creatures.tres|density", "res://config/glades.tres|enabled": "res://config/glades.tres|count",
 	"res://config/castles.tres|enabled": "res://config/castles.tres|many", "res://config/world.tres|on_packs": "res://config/world.tres|mob_density", "res://config/world.tres|on_finds": "res://config/world.tres|finds_density"}
 
 static func search(w: Control, what: String) -> Array:
