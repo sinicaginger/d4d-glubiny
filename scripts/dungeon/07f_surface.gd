@@ -232,7 +232,7 @@ func _surf_h(p: Vector3) -> float:
 const STAGE_VARS := {
 	"land": ["surf_hm", "surf_hn", "_zone_cache", "_land_noise", "_jmap", "grid", "ceil_h", "cave_map", "corr_map", "pool_map", "feats", "floor_h",
 		"liquid_lvl", "surf_bmap", "surf_bedge", "surf_props", "village_cell", "tower_cell", "mount_roads",
-		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way", "valley", "valley_home", "bsn_sites"],
+		"hill_r", "hill_y", "hill_dir", "hill_look", "hill_path", "start_cell", "coast_s", "_coast_k", "glades", "peaks", "glade_k", "_glade_y", "link_way", "valley", "valley_home", "bsn_sites", "plat_b"],
 	"reach": ["surf_reach"],
 	"roads": ["_road_seed", "_road_kind", "_road_exits", "_hw_dots", "_hw_calm", "_hw_map", "surf_hm", "surf_road", "surf_road_pts", "surf_road_hw", "surf_rmask",
 		"surf_rkind", "surf_rmid", "surf_rdash", "surf_rside", "surf_highway", "surf_highway_hw", "_road_rn", "floor_h", "pool_map", "liquid_lvl",
@@ -694,7 +694,8 @@ func _gen_surface_cells() -> PackedFloat32Array:
 	ln.frequency = wd.land_freq
 	ln.fractal_octaves = 2
 	gen_rng.randi()   # лишний бросок: без него у того же сида будет другой мир
-	village_cell = Vector2i(clampi(int(wd.home_pos.x * float(MAP_W)), 14, MAP_W - 15), clampi(int(wd.home_pos.y * float(MAP_H)), 14, MAP_H - 15))
+	var hp: Vector2 = call("_land_home")   # home_pos, а в мире больших земель — в стороне от середины (07f6c_basins.gd)
+	village_cell = Vector2i(clampi(int(hp.x * float(MAP_W)), 14, MAP_W - 15), clampi(int(hp.y * float(MAP_H)), 14, MAP_H - 15))
 	tower_cell = Vector2i(-1, -1)
 	_hill_prep()
 	_coast_prep()   # пляж и океан по краям мира (07f2_coast.gd)
@@ -954,6 +955,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 	var led_p := wd.peak_ledge
 	var led_c := wd.cliff_height
 	var led_m := wd.mountain_ledge
+	var led_w := wd.plateau_step
 	surf_hm = _join_f(_par(ny, func(y0: int, y1: int) -> PackedFloat32Array:
 		var o0 := y0 * k * surf_hn
 		var o := hml.slice(o0, y1 * k * surf_hn)
@@ -984,7 +986,8 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 				r3 = minf(rock[ci + right + down], 1.0)
 			if r <= 0.0 and r1 + r2 + r3 <= 0.0:
 				continue
-			var tier := led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
+			var tier := led_w if r > 7.0 else led_p if r > 3.0 else led_c * (led_m if r > 1.0 else 1.0)
+			var calm := 0.3 if r > 7.0 else 1.0   # уступы плато ровные, по ним можно пройти
 			r = minf(r, 1.0)
 			for jj in k:
 				var row := (cy * k + jj) * surf_hn + cx * k - o0
@@ -993,7 +996,7 @@ func _gen_surface_hm(rock: PackedFloat32Array) -> void:
 					var h := o[q]
 					if h < wl2 + tier:
 						continue
-					var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier
+					var off := (on.get_noise_2d(float(cx * k + ii), float(cy * k + jj)) + 1.0) * 0.5 * tier * calm
 					var base := floorf((h + off) / tier) * tier - off
 					var t := base + (h - base) * 0.04   # уступы почти ровные: меньше граней, стены чётче
 					o[q] = lerpf(h, t, r if not soft else lerpf(lerpf(r, r1, float(ii) / k), lerpf(r2, r3, float(ii) / k), float(jj) / k))
@@ -1429,7 +1432,7 @@ func _fog_full(thick: float, cur: float) -> float:
 
 # низ облаков: над кратером у старта — выше его гребней
 func _cloud_low() -> float:
-	return maxf(_wdef().cloud_height, float(call("_valley_over")) + 22.0)
+	return maxf(maxf(_wdef().cloud_height, float(call("_valley_over")) + 22.0), 0.0 if (get("plat_b") as PackedByteArray).is_empty() else _wdef().plateau_height + 45.0)
 
 var _fog_own := -1.0      # дымку отодвинул кратер (07f6b_valley.gd): столько метров было без него; землю и деревья рисуем по-прежнему до сюда
 var _surf_env: Environment
@@ -1879,8 +1882,12 @@ func _surf_flatten(r: Rect2, h: float, blend: float) -> void:
 	var i1 := mini(surf_hn - 1, int((r.end.x + blend) / HM_RES) + 1)
 	var j0 := maxi(0, int((r.position.y - blend) / HM_RES))
 	var j1 := mini(surf_hn - 1, int((r.end.y + blend) / HM_RES) + 1)
+	var plat := get("plat_b") as PackedByteArray
+	var per := surf_hn / MAP_W
 	for j in range(j0, j1 + 1):
 		for i in range(i0, i1 + 1):
+			if not plat.is_empty() and plat[mini(j / per, MAP_H - 1) * MAP_W + mini(i / per, MAP_W - 1)] == 1:
+				continue      # стену плато ровнять нельзя: получился бы пологий вход
 			var p := Vector2(float(i) * HM_RES, float(j) * HM_RES)
 			var dx := maxf(0.0, maxf(r.position.x - p.x, p.x - r.end.x))
 			var dz := maxf(0.0, maxf(r.position.y - p.y, p.y - r.end.y))
@@ -6083,7 +6090,14 @@ func _surf_reach_fill() -> void:
 			for x in range(maxi(0, village_cell.x - int(hill_r) - 2), mini(MAP_W, village_cell.x + int(hill_r) + 3)):
 				if _on_hill(Vector2i(x, y)):
 					surf_reach[_idx(x, y)] = 0
+	_plat_reach()    # и на высоких плато: туда ведёт верёвка
 	_coast_reach()   # и на пляже, если он спокойный
+
+func _plat_reach() -> void:
+	pass       # → 07f6c_basins.gd
+
+func _plat_walls() -> PackedByteArray:
+	return PackedByteArray()
 
 func _reach(c: Vector2i) -> bool:
 	return surf_reach.size() == MAP_W * MAP_H and surf_reach[_idx(c.x, c.y)] == 1

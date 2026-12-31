@@ -69,6 +69,10 @@ func _surf_roads() -> void:
 	solid.resize(MAP_W * MAP_H)
 	for i in solid.size():
 		solid[i] = 1 if grid[i] != FLOOR or pool_map[i] == 1 else 0
+	var walls := _plat_walls()   # стены плато: дороги не идут ни сквозь них, ни вплотную
+	for i in walls.size():
+		if walls[i] == 1:
+			solid[i] = 1
 	for q: Vector2i in surf_props:
 		if q.x >= 0 and q.y >= 0 and q.x < MAP_W and q.y < MAP_H:
 			solid[q.y * MAP_W + q.x] = 1

@@ -5,6 +5,9 @@ extends "res://scripts/dungeon/07f6b_valley.gd"
 # поэтому в старых мирах всё прежнее. Своё зерно, не gen_rng.
 
 var bsn_sites: Array = []   # места: [середина (клетка, Vector2), номер биома в _surf_biomes(), насколько выше дома, м]. Нулевое — дом
+var plat_b := PackedByteArray()   # большие земли на плато: 0 — внизу, 1 — стена, 2 — наверху. Пусто — плато в мире нет
+const PLAT_ROCK := 9.0      # метка в карте скал: стены плато, уступы высотой plateau_step
+const PLAT_EDGE := 9.0      # половина ширины склона, который станет стенами, клеток
 const BSN_STEP := 4         # клеток в шаге грубой карты: гряды плавные, точнее не нужно
 
 func _bsn_on() -> bool:
@@ -30,6 +33,7 @@ func _bsn_prep() -> void:
 		if sc > best:
 			best = sc
 			home = c.round()
+	plat_b = PackedByteArray()
 	bsn_sites = [[home, 0, 0.0]]
 	var band := _coast_band() / CELL if _coast_on() else 0.0
 	var far := int(ceil(float(MAP_W) / s)) + 1
@@ -43,6 +47,9 @@ func _bsn_prep() -> void:
 			if minf(minf(c.x, c.y), minf(MAP_W - c.x, MAP_H - c.y)) > band * 0.6:
 				bsn_sites.append([c.round(), 0, up * wd.basin_levels])
 	bsn_sites.sort_custom(func(a: Array, b: Array) -> bool: return home.distance_squared_to(a[0]) < home.distance_squared_to(b[0]))
+	if wd.big_lands:
+		_land_split(rng)
+		return
 	# биомы: от дома наружу. Соседи разные, чаще — те, что ещё не встречались; жара и мороз рядом не лежат
 	var bs := _surf_biomes()
 	var kinds: Array = _sb_patch.duplicate()
@@ -70,6 +77,116 @@ func _bsn_prep() -> void:
 				top = b
 		used[top] = int(used.get(top, 0)) + 1
 		bsn_sites[i][1] = bs.find(top)
+
+# БОЛЬШИЕ ЗЕМЛИ: соседние места складываются в столько земель, сколько биомов, примерно поровну. Четвёртым в bsn_sites — номер земли,
+# пятым — 1, если она на плато. Земля старта — нулевая
+func _land_split(rng: RandomNumberGenerator) -> void:
+	var wd := _wdef()
+	var bs := _surf_biomes()
+	var s := wd.basin_size * _bsn_k() / CELL * 1.45
+	var n := bsn_sites.size()
+	var kinds: Array = _sb_patch.duplicate()
+	# биом деревни не отмечен — вокруг неё лежит первый спокойный из отмеченных, и это одна земля с деревней
+	var base: SurfaceBiomeDef = bs[0]
+	if not wd.biomes_on.has(base.id):
+		for b: SurfaceBiomeDef in kinds:
+			if absf(b.climate) < 0.3 and not _land_high(b):
+				base = b
+				break
+	kinds.erase(base)
+	# ближе к дому — земли внизу, плато — после них
+	var low := kinds.filter(func(b: SurfaceBiomeDef) -> bool: return not _land_high(b))
+	kinds = low + kinds.filter(func(b: SurfaceBiomeDef) -> bool: return _land_high(b))
+	var m := mini(kinds.size() + 1, n)
+	var by: Array = []       # место → его соседи
+	for i in n:
+		by.append(range(n).filter(func(j: int) -> bool: return j != i and (bsn_sites[i][0] as Vector2).distance_to(bsn_sites[j][0]) < s))
+	# несколько раскладов, берётся тот, где земли круглее: у каждой должна быть глубина
+	var best := PackedInt32Array()
+	var bs_s := INF
+	for t in 80:
+		var own := PackedInt32Array()
+		own.resize(n)
+		own.fill(-1)
+		var mid: Array[Vector2] = []
+		var num := PackedInt32Array()
+		for k in m:
+			var i := 0
+			if k > 0:
+				var far := -1.0
+				for q in 4:       # из нескольких случайных — самое далёкое от уже выбранных
+					var j := rng.randi_range(1, n - 1)
+					var d := INF
+					for o in mid:
+						d = minf(d, o.distance_to(bsn_sites[j][0]))
+					if own[j] < 0 and d > far:
+						far = d
+						i = j
+				if i == 0:
+					i = range(1, n).filter(func(j: int) -> bool: return own[j] < 0)[0]
+			own[i] = k
+			mid.append(bsn_sites[i][0])
+			num.append(1)
+		var stuck := {}
+		while stuck.size() < m:
+			var k := -1
+			for j in m:
+				if not stuck.has(j) and (k < 0 or num[j] < num[k]):
+					k = j
+			var at := -1
+			var ad := INF
+			for i in n:
+				if own[i] < 0 and by[i].any(func(j: int) -> bool: return own[j] == k):
+					var d := mid[k].distance_to(bsn_sites[i][0])
+					if d < ad:
+						ad = d
+						at = i
+			if at < 0:
+				stuck[k] = true
+				continue
+			own[at] = k
+			mid[k] = (mid[k] * num[k] + (bsn_sites[at][0] as Vector2)) / float(num[k] + 1)
+			num[k] += 1
+		var sum := 0.0
+		for i in n:
+			sum += mid[maxi(own[i], 0)].distance_squared_to(bsn_sites[i][0])
+		for k in m:
+			sum += absf(float(num[k]) - float(n) / m) * s * s
+		for j: int in by[0]:      # вокруг деревни — своя земля, до чужой не рукой подать
+			if own[j] != 0:
+				sum += s * s * 2.0
+		if sum < bs_s:
+			bs_s = sum
+			best = own
+	# чем длиннее граница с домом, тем раньше очередь: первая земля должна начинаться прямо за лугами
+	var touch := PackedInt32Array()
+	touch.resize(m)
+	for i in n:
+		best[i] = maxi(best[i], 0)
+		if best[i] == 0:
+			for j: int in by[i]:
+				touch[maxi(best[j], 0)] += 1
+	var order := range(1, m)
+	order.sort_custom(func(a: int, b: int) -> bool: return touch[a] > touch[b] or touch[a] == touch[b] and a < b)
+	for i in n:
+		var b: SurfaceBiomeDef = base if best[i] == 0 else kinds[order.find(best[i])]
+		bsn_sites[i][1] = 0 if i == 0 else bs.find(b)
+		bsn_sites[i].append_array([best[i], 1 if best[i] > 0 and _land_high(b) else 0])
+
+func _land_high(b: SurfaceBiomeDef) -> bool:
+	return _wdef().plateaus and _wdef().plateau_biomes.has(b.id)
+
+## стоит ли клетка на высоком плато или на его стене
+func _on_plateau(c: Vector2i) -> bool:
+	return plat_b.size() == MAP_W * MAP_H and _inb(c.x, c.y) and plat_b[_idx(c.x, c.y)] > 0
+
+## в большом мире деревня не в самой середине: иначе остальные земли лежали бы узким кольцом вокруг неё
+func _land_home() -> Vector2:
+	var wd := _wdef()
+	if not wd.big_lands or not _bsn_on():
+		return wd.home_pos
+	var a := float(absi(hash([int(surf_loc.get("seed", 1)), "big lands"])) % 1000) * 0.001 * TAU
+	return wd.home_pos + Vector2.from_angle(a) * 0.17
 
 func _bsn_field_r() -> float:
 	var wd := _wdef()
@@ -141,6 +258,7 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 		return rock
 	var wd := _wdef()
 	var kk := _bsn_k()
+	var lands := wd.big_lands and bsn_sites.size() > 0 and (bsn_sites[0] as Array).size() > 4
 	var s := wd.basin_size * kk / CELL
 	var amp := s * 0.22
 	var wide := minf(wd.basin_wide * kk / CELL, s * 0.42)
@@ -154,10 +272,16 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var px := PackedFloat32Array()
 	var py := PackedFloat32Array()
 	var lv := PackedFloat32Array()
+	var la := PackedInt32Array()      # чья земля и на плато ли она
+	var hi := PackedByteArray()
 	for t: Array in bsn_sites:
 		px.append(t[0].x)
 		py.append(t[0].y)
 		lv.append(t[2])
+		la.append(t[3] if lands else px.size())
+		hi.append(t[4] if lands else 0)
+	var plat := lands and hi.has(1)
+	var inner := wd.land_inner
 	var soft := wide * 0.3
 	var gw := MAP_W / BSN_STEP
 	var gh := MAP_H / BSN_STEP
@@ -165,6 +289,7 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 	var parts := _par(gh, func(y0: int, y1: int) -> Array:
 		var up := PackedFloat32Array()
 		var ro := PackedFloat32Array()
+		var pl := PackedFloat32Array()
 		for gy in range(y0, y1):
 			for gx in gw:
 				var x := (float(gx) + 0.5) * BSN_STEP
@@ -173,6 +298,7 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 				var wy := y + wn.get_noise_2d(x + 5000.0, y) * amp
 				var d1 := INF
 				var d2 := INF
+				var j1 := 0
 				var ds := PackedFloat32Array()
 				for j in px.size():
 					var dx := wx - px[j]
@@ -182,6 +308,7 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 					if d < d1:
 						d2 = d1
 						d1 = d
+						j1 = j
 					elif d < d2:
 						d2 = d
 				# высота места: рядом с границей — среднее между соседями
@@ -195,28 +322,56 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 						w += q
 				var k := clampf(1.0 - (d2 - d1) * 0.5 / wide, 0.0, 1.0) if d2 < INF else 0.0
 				k = k * k * (3.0 - 2.0 * k)
+				var wall := 1.0       # высокая гряда — только между разными землями; у подножия плато и на его краю её нет
+				if lands:
+					var df := INF     # до ближайшего места чужой земли, до ближайшего внизу и на плато
+					var dl := INF
+					var dh := INF
+					for j in ds.size():
+						if la[j] != la[j1]:
+							df = minf(df, ds[j])
+						if hi[j] == 1:
+							dh = minf(dh, ds[j])
+						else:
+							dl = minf(dl, ds[j])
+					var kf := smoothstep(0.0, 1.0, clampf(1.0 - (df - d1) * 0.5 / wide, 0.0, 1.0)) if df < INF else 0.0
+					k = maxf(k * inner, kf)
+					wall = clampf(kf * 1.6, 0.0, 1.0)
+					if plat:
+						var sd2 := clampf((dl - dh) * 0.5, -60.0, 60.0) + rib.get_noise_2d(x + 900.0, y) * 7.0   # мысы и заливы стены
+						pl.append(sd2)
+						k *= smoothstep(14.0, 40.0, absf(sd2))
+						wall *= smoothstep(14.0, 40.0, absf(sd2))
 				var f := clampf(0.5 + hn.get_noise_2d(x, y) * 1.3, 0.0, 1.0)
 				var h := high * k * (1.0 + vary * (f * 1.15 - 0.75)) * (1.0 + 0.35 * rib.get_noise_2d(x, y) * (0.3 + 0.7 * f))
 				up.append(sum / w + maxf(h, 0.0))
-				ro.append(smoothstep(0.3, 0.55, k) * smoothstep(0.36, 0.5, f) * clampf(0.5 + stone.get_noise_2d(x, y) * 1.4, 0.0, 1.0) - (2.0 if f < 0.34 and k > 0.05 else 0.0))
-		return [up, ro], 4)
+				ro.append(smoothstep(0.3, 0.55, k) * smoothstep(0.36, 0.5, f) * clampf(0.5 + stone.get_noise_2d(x, y) * 1.4, 0.0, 1.0) * wall - (2.0 if f < 0.34 and k > 0.05 else 0.0))
+		return [up, ro, pl], 4)
 	var g_up := PackedFloat32Array()
 	var g_ro := PackedFloat32Array()
+	var g_pl := PackedFloat32Array()
 	for p: Array in parts:
 		g_up.append_array(p[0])
 		g_ro.append_array(p[1])
+		g_pl.append_array(p[2])
+	var ps := _bsn_big(g_pl, gw, gh) if plat else PackedFloat32Array()
+	var ph := wd.plateau_height
+	plat_b = PackedByteArray()
 	var up := _bsn_big(g_up, gw, gh)
 	var ro := _bsn_big(g_ro, gw, gh)
 	var fh := floor_h
 	var vc := Vector2(village_cell)
 	var calm := float(wd.village_radius) + 6.0
 	var sea0 := wd.beach_width * _coast_k
-	var sea1 := wd.beach_blend * _coast_k * 2.0
+	var sea1 := wd.beach_blend * _coast_k * (1.0 if lands else 2.0)   # дальше полосы берега расстояния до моря не знает никто: с 2 по этой черте шла ступенька
 	var share := 1.0 - wd.basin_rocks
 	var wl := wd.water_level
 	var out := _par(MAP_H, func(y0: int, y1: int) -> Array:
 		var h := fh.slice(y0 * MAP_W, y1 * MAP_W)
 		var r := rock.slice(y0 * MAP_W, y1 * MAP_W)
+		var pb := PackedByteArray()
+		if plat:
+			pb.resize(h.size())
 		var cx := -1
 		var cy := y0
 		for i in h.size():
@@ -236,12 +391,24 @@ func _valley_shape(rock: PackedFloat32Array) -> PackedFloat32Array:
 				r[i] = 0.0       # перевал: ни одной стены
 			elif share < 1.0 and ro[q] > share and r[i] < 2.0:
 				r[i] = 2.0
-		return [h, r])
+			if plat:
+				# и к морю плато обрывается стеной, а не сходит в пляж
+				var e := ps[q] if coast_s.is_empty() else minf(ps[q], (coast_s[q] - sea0 - sea1 + 2.0) / CELL + PLAT_EDGE)
+				if e > -PLAT_EDGE:
+					h[i] = maxf(h[i], wl + 1.5) + ph * smoothstep(-PLAT_EDGE, PLAT_EDGE, e)
+				if e >= PLAT_EDGE:
+					pb[i] = 2
+					h[i] = maxf(h[i], wl + ph + 1.5)
+				elif e > -PLAT_EDGE:
+					pb[i] = 1
+					r[i] = PLAT_ROCK
+		return [h, r, pb])
 	fh = PackedFloat32Array()
 	rock = PackedFloat32Array()
 	for p: Array in out:
 		fh.append_array(p[0])
 		rock.append_array(p[1])
+		plat_b.append_array(p[2])
 	floor_h = fh
 	return rock
 
@@ -249,3 +416,42 @@ func _bsn_big(a: PackedFloat32Array, w: int, h: int) -> PackedFloat32Array:
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_RF, a.to_byte_array())
 	img.resize(MAP_W, MAP_H, Image.INTERPOLATE_CUBIC)
 	return img.get_data().to_float32_array()
+
+# до плато пешком не дойти, но жизнь там есть: места, мобы и находки ставятся и наверху
+func _plat_reach() -> void:
+	if plat_b.is_empty():
+		return
+	var st := PackedInt32Array()
+	for s: Array in bsn_sites:
+		var i := _idx(int(s[0].x), int(s[0].y))
+		if plat_b[i] == 2 and pool_map[i] == 0:
+			surf_reach[i] = 1
+			st.append(i)
+	var at := 0
+	while at < st.size():
+		if at & 16383 == 0:
+			Loading.tick()
+		var i := st[at]
+		at += 1
+		for nb: int in [i - 1, i + 1, i - MAP_W, i + MAP_W]:
+			if plat_b[nb] == 2 and surf_reach[nb] == 0 and pool_map[nb] == 0 and floor_h[nb] - floor_h[i] <= 1.3:
+				surf_reach[nb] = 1
+				st.append(nb)
+
+# 1 — стена плато или ближе PLAT_GAP клеток к ней. Пусто — плато нет
+const PLAT_GAP := 5
+func _plat_walls() -> PackedByteArray:
+	if plat_b.is_empty():
+		return plat_b
+	var o := PackedByteArray()
+	o.resize(plat_b.size())
+	for y in range(PLAT_GAP, MAP_H - PLAT_GAP):
+		for x in range(PLAT_GAP, MAP_W - PLAT_GAP):
+			var i := y * MAP_W + x
+			if plat_b[i] == 1 and (plat_b[i - 1] != 1 or plat_b[i + 1] != 1 or plat_b[i - MAP_W] != 1 or plat_b[i + MAP_W] != 1):
+				for dy in range(-PLAT_GAP, PLAT_GAP + 1):
+					for dx in range(-PLAT_GAP, PLAT_GAP + 1):
+						o[i + dy * MAP_W + dx] = 1
+			elif plat_b[i] == 1:
+				o[i] = 1
+	return o

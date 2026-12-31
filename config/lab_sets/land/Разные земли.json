@@ -7,6 +7,8 @@
 	"basin_wide": 110.0,
 	"basins": true,
 	"beach_width": 40.0,
+	"big_lands": false,
+	"plateaus": false,
 	"big_hills": 11.5,
 	"big_hills_on": true,
 	"big_hills_size": 410.0,
