@@ -235,6 +235,7 @@ mirror = true
 
 [resource]
 script = ExtResource("1")
+nature = 1
 id = "ember"
 title = "Уголёк"
 hp = 9.0
@@ -252,7 +253,6 @@ tame_likes = Array[String](["meat"])
 tame_help = 7
 tame_power = 0.3
 tame_fight = 0.25
-tame_element = 1
 model_body = Color(0.17, 0.14, 0.17, 1)
 model_belly = Color(1, 0.5, 0.14, 1)
 model_accent = Color(1, 0.8, 0.3, 1)
@@ -263,4 +263,3 @@ eyes_glow = 0.0
 model3d = 9
 model_auto_colors = false
 model_parts = Array[ExtResource("2")]([SubResource("p0"), SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11"), SubResource("p12"), SubResource("p13"), SubResource("p14"), SubResource("p15"), SubResource("p16"), SubResource("p17"), SubResource("p18"), SubResource("p19"), SubResource("p20")])
-nature = 1

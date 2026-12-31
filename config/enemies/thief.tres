@@ -12,6 +12,7 @@ help_count = 2
 
 [resource]
 script = ExtResource("1_def")
+nature = 4
 id = "thief"
 title = "Воришка"
 hp = 9.0

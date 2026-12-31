@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 2
 title = "Шлем инерога"
 description = "Рога настоящие, инерог жив и отрастил новые."
 icon = "lt_roga"

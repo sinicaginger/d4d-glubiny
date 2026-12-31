@@ -305,7 +305,7 @@ func _gf_tick(q: Dictionary, delta: float) -> bool:
 			rn.scale = Vector3.ONE * clampf(float(q["t"]) / 0.5, 0.05, 1.0)
 			(q["light"] as OmniLight3D).light_energy = 1.8 * rn.scale.x + 0.3 * sin(_t * 19.0)
 			for e: Dictionary in _gf_foes(rn.global_position, GF_RING_R + 0.7):
-				if _el_nature(e) != EL_OF[1] and not _el_wet(e):
+				if _el_foe(e) != 1 and not _el_wet(e):
 					e["burn_t"] = maxf(float(e["burn_t"]), 1.2)
 	return true
 

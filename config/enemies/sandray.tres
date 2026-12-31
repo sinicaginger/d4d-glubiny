@@ -108,6 +108,7 @@ joint = Vector3(0, 0.5, -1.1)
 
 [resource]
 script = ExtResource("1")
+nature = 1
 id = "sandray"
 title = "Песчаный скат"
 hp = 22.0

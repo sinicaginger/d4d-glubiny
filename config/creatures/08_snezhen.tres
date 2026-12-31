@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 2
 biomes = Array[ExtResource("2")]([ExtResource("3")])
 id = "snezhen"
 title = "Снежень"
@@ -27,7 +28,6 @@ help = 7
 help_power = 0.5
 fight = 0.4
 fight_every = 3.0
-element = 2
 form = 7
 size = 1.1
 coat = Color(0.953, 0.969, 0.988, 1)

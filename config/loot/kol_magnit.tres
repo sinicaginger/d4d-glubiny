@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 4
 title = "Кольцо-магнит"
 description = "Монеты сами находят дорогу."
 icon = "lt_kol_magnit"

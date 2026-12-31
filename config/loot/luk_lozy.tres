@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1")
+element = 3
 title = "Лук из живой лозы"
 description = "Весной цветёт. Поливать не надо."
 icon = "lt_luk_lozy"
@@ -12,4 +13,3 @@ rarity = 1
 places = Array[String](["forest", "mire", "wilds"])
 mobs = Array[String](["archer"])
 base = "korotkiy_luk"
-element = 3
