@@ -90,7 +90,7 @@ static func crest() -> ArrayMesh:
 		for j in n:
 			var k := float(j) / (n - 1)
 			var p := c.sample_baked(k * c.get_baked_length())
-			row.append(Vector3(u, p.y * (1.0 - 0.55 * u * u), p.z + u * u * 0.9))
+			row.append(Vector3(u, p.y * (1.0 - 0.45 * pow(absf(u), 3.0)) * (1.0 + 0.05 * sin(u * 9.0)), p.z + u * u * 0.7 + 0.08 * sin(u * 7.0 + 1.0)))
 			uv.append(Vector2(u, k))
 		rows.append(row)
 		uvs.append(uv)
@@ -267,12 +267,14 @@ static func hold(root: Node3D, k: int, w: float, h: float, col: Color) -> void:
 	match k:
 		0:
 			var m := mat("shell", {"tint": Color(0.7, 0.92, 1.0), "core": 0.22, "glow": 0.25})
-			put(root, ball(), m, Vector3(0, h * 0.5, 0), Vector3(w * 1.15, h * 0.62, w * 1.15))
-			for i in 7:
-				var a := i * TAU / 7.0
-				var t := h * (0.45 + 0.35 * float((i * 3) % 5) / 4.0)
-				var s := put(root, shard(), m, Vector3(cos(a), 0, sin(a)) * w * 1.05 + Vector3(0, t * 0.4, 0), Vector3(0.38, t, 0.38))
-				s.rotation = Vector3(sin(a) * 0.4, a, -cos(a) * 0.4)
+			for i in 11:
+				var a := i * TAU / 11.0
+				var t := h * (0.75 + 0.6 * float((i * 4) % 11) / 10.0)
+				var out := w * (0.95 if i % 2 == 0 else 1.25)
+				var s := put(root, shard(), m, Vector3(cos(a), 0, sin(a)) * out + Vector3(0, t * 0.42, 0), Vector3(w * 0.75, t, w * 0.75))
+				s.rotation = Vector3(sin(a) * -0.22, a, cos(a) * 0.22)
+			var im := mat("ice", {"seed": w * 37.0, "show": 1.0})
+			put(root, disc(), im, Vector3(0, 0.06, 0), Vector3.ONE * w * 2.4)
 		1:
 			var m := green(col.darkened(0.3))
 			for i in 6:

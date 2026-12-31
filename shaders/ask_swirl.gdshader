@@ -18,7 +18,7 @@ void fragment() {
 	float x = fract(UV.x + UV.y * 1.3 - TIME * speed);
 	float a = pow(ringn(x, 14.0, 1.0), 3.0) + pow(ringn(fract(x * 1.0 + 0.37), 37.0, 5.0), 5.0) * 0.8;
 	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.5);
-	float ends = smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.45, 1.0, UV.y));
+	float ends = smoothstep(0.0, 0.12, UV.y) * (1.0 - smoothstep(0.3, 0.92, UV.y));
 	ALBEDO = mix(tint, vec3(1.0), clamp(a, 0.0, 1.0) * 0.7);
-	ALPHA = clamp(a * 0.6 + rim * 0.12, 0.0, 0.8) * ends * show;
+	ALPHA = clamp(a * 0.6 + rim * 0.03, 0.0, 0.8) * ends * show;
 }

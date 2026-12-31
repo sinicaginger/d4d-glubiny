@@ -91,6 +91,15 @@ func _ftree_sum(id: String, what: String) -> float:
 func _ftree_help(id: String) -> float:
 	return 1.0 + _ftree_sum(id, "help")
 
+# бережёт ли от беды кто-то из друзей рядом: 0 — нет, 1 и больше — полностью. Беды — FriendTreeDef.guards, холод и жара — _fr_help(7), _fr_help(8)
+func _fr_guard(what: String) -> float:
+	var best := 0.0
+	for f: Dictionary in _fr:
+		var t := _ftree(f["id"])
+		if t != null and t.guards.has(what) and _crd().help and not _fr_out(f):
+			best = maxf(best, float(t.guards[what]) * _cr_k(f["id"]) * _ftree_help(f["id"]))
+	return best
+
 func _gr_add(id: String, x: float) -> void:
 	var was := _ftree_can_any(id)
 	super(id, x)

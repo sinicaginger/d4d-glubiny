@@ -16,6 +16,7 @@ var _ask_n := {}                 # id → сколько раз ещё можн�
 var _ask_ride := {}              # везёт героя: {k, f, t, time, dir, …}
 var _ask_up := 0.0               # насколько герой поднят на спине, м
 var _ask_things: Array = []      # стоит в мире: {k, node, t, …} — росток, облако, гроза, льдины
+var _ask_nodes: Array = []
 var _ask_soon: Array = []        # [через сколько, Callable]
 var _ask_ice_t := 0.0            # вода замерзает под ногами ещё столько
 var _ask_ice_at := Vector3.INF
@@ -216,6 +217,13 @@ func _ask_trail(n: Node3D, width: float, length: float, col: Color) -> void:
 	if call("_sfx_on"):
 		get("_sfx").trail(n, width, length, col.lerp(Color.WHITE, 0.4))
 
+# узел умения: уйдёт вместе с друзьями, даже если умение не доиграло
+func _ask_node(at: Vector3) -> Node3D:
+	var n := _gf_node(at)
+	_ask_nodes = _ask_nodes.filter(func(x: Variant) -> bool: return is_instance_valid(x))
+	_ask_nodes.append(n)
+	return n
+
 func _ask_later(t: float, act: Callable) -> void:
 	_ask_soon.append([t, act])
 
@@ -254,9 +262,9 @@ func _ask_comet(f: Dictionary, at: Vector3, k: float, up := 9.0) -> void:
 	var lk: CreatureLook = f["node"]
 	var from := lk.global_position
 	var top := from.lerp(at, 0.45) + Vector3(0, up, 0)
-	var root := _gf_node(from)
-	var m := AskFx.mat("shell", {"tint": Color(1.0, 0.7, 0.35), "core": 0.12, "glow": 1.4, "show": 0.0})
-	AskFx.put(root, AskFx.ball(), m, Vector3.ZERO, Vector3.ONE * maxf(0.5, lk.top * 0.75))
+	var root := _ask_node(from)
+	var m := AskFx.mat("shell", {"tint": Color(1.0, 0.7, 0.35), "core": 0.1, "glow": 1.1, "soft": 1.0, "show": 0.0})
+	AskFx.put(root, AskFx.ball(), m, Vector3.ZERO, Vector3.ONE * maxf(0.7, lk.top * 1.1))
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.65, 0.3)
 	l.omni_range = 9.0
@@ -300,7 +308,7 @@ func _ask_whirl_up(f: Dictionary) -> void:
 	var r := _ask_wide(f)
 	var h := _ask_far(f, "high")
 	var base := _fr_floor(p) if p.y - _fr_floor(p).y < 3.0 else p - Vector3(0, 1.0, 0)
-	var root := _gf_node(base)
+	var root := _ask_node(base)
 	var m := AskFx.swirl(root, minf(2.4, r * 0.5), h * 0.8, Color(1.0, 0.86, 0.62))
 	AskFx.show(root, m, 1.0, 0.2)
 	_ask_later(0.9, func() -> void:
@@ -326,7 +334,7 @@ func _ask_light(f: Dictionary) -> void:
 	var lk: CreatureLook = f["node"]
 	var p := lk.global_position + Vector3(0, lk.top * 0.8, 0)
 	var r := _ask_wide(f)
-	_ask_flash(p, r * 0.9, 0.9, Color(1.0, 0.93, 0.75), 1.0, 1.0, 1.5)
+	_ask_flash(p, r * 0.6, 0.9, Color(1.0, 0.93, 0.75), 0.7, 1.0, 1.0)
 	_ask_flash(p, r * 0.35, 0.4, Color.WHITE, 0.0, 1.0)
 	_ask_ring(p, r, 1.4, 0.9, Color(1.0, 0.95, 0.8))
 	_ask_motes(p, r * 0.6, 1.6, Color(1.0, 0.92, 0.7), 1, 1.0)
@@ -391,7 +399,7 @@ func _ask_hold(k: int, who: Array, time: float, col: Color) -> void:
 		var t := _gf_hold(e, time)
 		var p := (e["node"] as Node3D).global_position
 		var box := _gf_body(e)
-		var n := _gf_node(p)
+		var n := _ask_node(p)
 		AskFx.hold(n, k, box.x, box.y, col)
 		if k == 2:
 			n.global_position = p + Vector3(0, 0.15, 0)
@@ -414,7 +422,7 @@ func _ask_grow(f: Dictionary) -> bool:
 		if int(q["k"]) == AK_SPROUT:
 			q["t"] = minf(float(q["t"]), 0.0)
 	var d: CreatureDef = f["def"]
-	var root := _gf_node(base)
+	var root := _ask_node(base)
 	AskFx.sprout(root, h, 1.7, Color(0.5, 0.78, 0.36).lerp(d.accent, 0.25))
 	root.scale = Vector3(0.5, 0.03, 0.5)
 	var body := StaticBody3D.new()
@@ -509,7 +517,7 @@ func _ask_wool(f: Dictionary) -> void:
 	var at := _fr_floor(p + _look_flat() * 2.6)
 	if not _fr_can(at) or absf(at.y - p.y + 0.9) > 2.5:
 		at = _fr_floor(p)
-	var root := _gf_node(at + Vector3(0, 0.55, 0))
+	var root := _ask_node(at + Vector3(0, 0.55, 0))
 	var d: CreatureDef = f["def"]
 	var m := AskFx.cloud(root, 1.9, Color(1.0, 0.98, 0.96), Color(0.86, 0.84, 0.96).lerp(d.accent, 0.1))
 	root.scale = Vector3.ONE * 0.1
@@ -524,7 +532,7 @@ func _ask_wool(f: Dictionary) -> void:
 # ГРОЗА: молнии по всем впереди
 func _ask_storm(f: Dictionary) -> void:
 	var at := _ask_aim(_ask_far(f), 6.0)
-	var root := _gf_node(_fr_floor(at) + Vector3(0, 7.5, 0))
+	var root := _ask_node(_fr_floor(at) + Vector3(0, 5.6, 0))
 	var r := _ask_wide(f)
 	var m := AskFx.cloud(root, r * 0.55, Color(0.72, 0.74, 0.86), Color(0.4, 0.42, 0.58), 0.8)
 	m.set_shader_parameter("show", 0.0)
@@ -611,7 +619,7 @@ func _ask_mount(f: Dictionary, dir: Vector3) -> void:
 	swimming = false
 	match t.ask:
 		AK_WAVE:
-			var root := _gf_node(p)
+			var root := _ask_node(p)
 			root.rotation.y = atan2(-dir.x, -dir.z)
 			var m := AskFx.wave(root, _ask_wide(f), 1.55, (f["def"] as CreatureDef).coat.lerp(Color(0.5, 0.8, 0.97), 0.6))
 			AskFx.show(root, m, 1.0, 0.25)
@@ -700,7 +708,7 @@ func _ask_ride_end() -> void:
 
 # вторая волна катится дальше сама
 func _ask_wave_next(f: Dictionary, dir: Vector3, k: float) -> void:
-	var root := _gf_node(player.global_position - dir * 1.5)
+	var root := _ask_node(player.global_position - dir * 1.5)
 	root.rotation.y = atan2(-dir.x, -dir.z)
 	var m := AskFx.wave(root, _ask_wide(f), 1.5, (f["def"] as CreatureDef).coat.lerp(Color(0.5, 0.8, 0.97), 0.6))
 	AskFx.show(root, m, 1.0, 0.25)
@@ -813,7 +821,7 @@ func _ask_carry(g: Dictionary, lk: CreatureLook, dir: Vector3, real: float, delt
 			var big := maxf(1.2, _ask_wide(g["f"]) * 0.72) * smoothstep(0.0, 0.3, float(g["t"]))
 			var r := maxf(0.2, lk.top * 0.5)
 			var s := lerpf(1.0, big / r, smoothstep(0.0, 0.3, float(g["t"])))
-			up = r * s * 2.0 - 0.06
+			up = r * s * 1.72
 			g["roll"] = float(g.get("roll", 0.0)) - real / (r * s)
 			var bs := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, float(g["roll"]))
 			lk.global_transform = Transform3D(bs.scaled(Vector3.ONE * s), feet + Vector3(0, r * s, 0) - bs * Vector3(0, r * s, 0))
@@ -858,8 +866,8 @@ func _ask_star(f: Dictionary) -> void:
 	if near.is_empty():
 		return
 	var e: Dictionary = near[randi() % near.size()]
-	var n := _gf_node(p + Vector3(0, 1.4, 0))
-	var m := AskFx.mat("shell", {"tint": Color(0.9, 0.88, 1.0), "core": 0.8, "glow": 1.6})
+	var n := _ask_node(p + Vector3(0, 1.4, 0))
+	var m := AskFx.mat("shell", {"tint": Color(0.9, 0.88, 1.0), "core": 0.6, "glow": 1.6, "soft": 1.0})
 	AskFx.put(n, AskFx.ball(), m, Vector3.ZERO, Vector3.ONE * 0.13)
 	_ask_trail(n, 0.22, 3.5, Color(0.9, 0.9, 1.0))
 	var to := (e["node"] as Node3D).global_position + Vector3(0, float(e["h"]) * 0.5, 0)
@@ -1015,7 +1023,7 @@ func _ask_ice() -> void:
 		return
 	_ask_ice_at = at
 	var v := Vector3(player.velocity.x, 0, player.velocity.z)
-	var n := _gf_node(at + v.normalized() * minf(0.9, v.length() * 0.15) + Vector3(0, randf() * 0.02, 0))
+	var n := _ask_node(at + v.normalized() * minf(0.9, v.length() * 0.15) + Vector3(0, randf() * 0.02, 0))
 	n.rotation.y = randf() * TAU
 	var m := AskFx.mat("ice", {"seed": randf() * 50.0, "show": 0.15})
 	AskFx.put(n, AskFx.disc(), m, Vector3.ZERO, Vector3.ONE * randf_range(1.5, 1.9))
@@ -1034,6 +1042,9 @@ func _fr_clear() -> void:
 	for q: Dictionary in _ask_things:
 		_gf_free(q["node"])
 		_gf_free(q.get("body"))
+	for n: Variant in _ask_nodes:
+		_gf_free(n)
+	_ask_nodes.clear()
 	_ask_things.clear()
 	_ask_soon.clear()
 	_ask_cd.clear()

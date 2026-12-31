@@ -59,6 +59,7 @@ far = 0.0
 time = 2.6
 speed = 0.0
 stun = 0.0
+guards = Dictionary[String, float]({"dark": 0.7})
 left_name = "Огонь"
 left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
 right_name = "Фонарь"

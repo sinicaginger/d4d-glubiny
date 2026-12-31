@@ -27,9 +27,9 @@ gives = Dictionary[String, float]({"wide": 0.5, "echo": 1.0})
 [sub_resource type="Resource" id="right1"]
 script = ExtResource("2")
 title = "Дальше"
-text = "Прыжок длиннее на 35%"
+text = "Прыжок длиннее на 35%, и пыль он сдувает лучше"
 cost = 1
-gives = Dictionary[String, float]({"far": 0.35})
+gives = Dictionary[String, float]({"far": 0.35, "help": 0.4})
 
 [sub_resource type="Resource" id="right2"]
 script = ExtResource("2")
@@ -59,6 +59,7 @@ far = 22.0
 time = 0.0
 speed = 0.0
 stun = 0.4
+guards = Dictionary[String, float]({"dust": 0.6})
 left_name = "Шквал"
 left = Array[ExtResource("2")]([SubResource("left1"), SubResource("left2"), SubResource("left3")])
 right_name = "Парус"

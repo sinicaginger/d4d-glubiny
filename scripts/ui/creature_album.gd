@@ -204,9 +204,9 @@ func _grown_btn(row: Control, id: String) -> void:
 		g._fr_young(id, not small)
 		fill()))
 
-func _team_row(vb: Control, id: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+func _team_row(vb: Control, id: String) -> HFlowContainer:
+	var row := HFlowContainer.new()      # не влезло — кнопки переходят на вторую строку, карточка не шире других
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	vb.add_child(row)
 	row.add_child(_btn("Пусть погуляет" if g.cr_team.has(id) else "Взять с собой", func() -> void:
 		g._cr_take(id)
