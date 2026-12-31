@@ -673,6 +673,7 @@ func _drink(it: Dictionary) -> void:
 	else:
 		return
 	Audio.play("potion", player.global_position)
+	Audio.voice("heal", player.global_position)
 	it["count"] = int(it["count"]) - 1
 	if int(it["count"]) <= 0:
 		for i in inv.size():

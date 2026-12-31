@@ -71,6 +71,20 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var step_sneak := 0.35       ## громкость шага, когда крадёшься
 @export_range(0.5, 4.0, 0.1) var step_every := 1.8         ## верхом: шаг звучит каждые N метров
 
+# Свой голос: sounds/voice/attack.wav, jump.wav, hurt.wav, heal.wav (варианты — attack_2.wav…), он важнее готовых
+@export_group("Голос героя")
+@export var voice := true                                  ## герой вскрикивает при ударе, прыжке, боли и от зелья
+## Какая запись у героя-девушки и какая у парня. Кто он — «Голос» при создании героя (config/hero_look.tres → voice)
+@export_enum("1 Нежный:1", "2 Спокойный:2", "3 Взрослый:3") var voice_girl := 2
+@export_enum("1 Нежный:1", "2 Спокойный:2", "3 Взрослый:3") var voice_boy := 3
+@export_range(0.0, 2.0, 0.05) var voice_volume := 0.8      ## громкость голоса
+@export_range(0.7, 1.4, 0.01) var voice_pitch := 1.0       ## выше или ниже: 1 — как записано
+@export_range(0.0, 1.0, 0.05) var voice_attack := 0.5      ## как часто вскрикивает при ударе: 0.5 — через раз. Последний удар серии и сильный удар — всегда
+@export_range(0.0, 1.0, 0.05) var voice_jump := 0.5        ## как часто при прыжке
+@export_range(0.0, 1.0, 0.05) var voice_hurt := 0.9        ## как часто, когда ударили
+@export_range(0.0, 1.0, 0.05) var voice_heal := 1.0        ## как часто, когда выпил зелье
+@export_range(0.0, 5.0, 0.1) var voice_pause := 0.7        ## один и тот же вскрик не чаще, с (от боли — вдвое реже)
+
 @export_group("Герой")
 @export var jump: Array[AudioStream] = []
 @export var land: Array[AudioStream] = []                  ## приземление

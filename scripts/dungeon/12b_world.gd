@@ -2941,8 +2941,11 @@ func _open_create() -> void:
 					bx.set_meta("no_glass", true)
 		pause_ui.get_parent().add_child(create_ui)
 		create_ui.changed.connect(func(d: Dictionary) -> void:
+			var said: int = hero_look_d.get("voice", 0)
 			hero_look_d = d
-			_hero_relook())
+			_hero_relook()
+			if int(d.get("voice", 0)) != said and Audio.voice_who > 0:   # выбрали голос — сразу слышно какой
+				Audio.voice_try(Audio.voice_set()))
 		create_ui.done.connect(_close_create)
 		create_ui.turn.connect(func(a: float) -> void:
 			player.rotation.y += a

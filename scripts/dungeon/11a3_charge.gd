@@ -298,6 +298,7 @@ func _chg_strike(k: float) -> void:
 	attack_cd = maxf(0.45, float(w["cd"]) * 0.9)
 	swing_t = 1.0
 	Audio.play("swing", player.global_position, 2.0, 0.75)
+	Audio.voice("attack", player.global_position, true)
 	if kind == DASH:
 		knock += _chg_dir * sqrt(2.0 * 14.0 * s.charge_reach * 0.75)
 		iframes = maxf(iframes, 0.3)
