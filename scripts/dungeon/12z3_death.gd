@@ -76,7 +76,7 @@ func _death_relics() -> void:
 	for k: String in surf_bless:
 		S[k] = float(S.get(k, 0.0)) + float(surf_bless[k])
 
-# ночь и вечер пережидает без сознания: с пустыми руками нужен целый день
+# по галочке morning: ночь и вечер пережидает без сознания. Без неё смерть часы не трогает
 func _death_morning() -> void:
 	var d := _death()
 	var dc := _cycle()

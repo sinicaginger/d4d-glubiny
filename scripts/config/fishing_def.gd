@@ -3,7 +3,7 @@ class_name FishingDef
 extends Resource
 ## РЫБАЛКА НА ХЛАМ (config/fishing.tres): удочкой из воды достают мусор. Рыбы в игре нет, и никому не больно.
 ## Что ловится и как часто — поле in_water в config/litter/*.tres. Удочка — config/weapons/udochka.tres, рецепт — config/recipes/28g_udochka.tres.
-## Код — scripts/dungeon/12z7_fishing.gd. Всё действует сразу.
+## Код — scripts/dungeon/12z8_fishing.gd. Всё действует сразу.
 
 @export var enabled := true                                 ## рыбалка есть. Выключить — удочку не сделать, готовая воду не замечает
 

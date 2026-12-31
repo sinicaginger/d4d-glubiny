@@ -29,6 +29,8 @@ extends Resource
 
 @export_group("Приёмы врагов")
 @export var moves_on := true                               ## у каждого вида врагов свой приём, у хозяев логов и полян — по два-три. На земле видно, куда он придётся
+@export var moves_small := false                           ## супер-удары у самых простых врагов: слизней, пеньков и угольков. Выкл — только обычные удары, и тяжёлых красных тоже нет. Хозяев полян и логов не касается
+@export var moves_small_who: Array[String] = ["slime", "stump", "ember"]   ## кто эти простые враги (id из config/enemies)
 @export_range(0.2, 4.0, 0.1) var moves_often := 1.0        ## как часто (1 — обычно, 2 — вдвое чаще)
 @export_range(0.2, 3.0, 0.05) var moves_damage := 1.0      ## урон приёмов (×)
 @export_range(0.5, 3.0, 0.05) var moves_warn := 1.0        ## сколько времени на реакцию (×): больше — легче увернуться

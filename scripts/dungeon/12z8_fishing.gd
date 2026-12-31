@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z6_build.gd"
+extends "res://scripts/dungeon/12z7_easy_start.gd"
 # РЫБАЛКА НА ХЛАМ: удочка (оружие с галочкой fish) у воды. Левая кнопка — забросить; поплавок нырнул — ещё раз.
 # Рыбы нет: ловится только то, у чего in_water больше нуля в config/litter. Настройки — config/fishing.tres (FishingDef).
 # Улов ложится в мешок для мусора (lit_bag), сколько чего выловлено — у героя, "fished": {вид → штук}.
