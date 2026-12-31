@@ -13,6 +13,7 @@ extends TreeDef
 @export_enum("Прямой", "Изогнутый", "Штопор", "Косичка", "Развилка", "Несколько стволов") var trunk := 1
 @export_range(0.0, 3.0, 0.05) var trunk_bend := 0.6         ## как сильно изогнут
 @export_range(0.3, 3.0, 0.05) var trunk_thick := 1.0        ## толщина
+@export_range(0.0, 1.0, 0.05) var veins := 0.5              ## борозды: 0 — ствол гладкий, 1 — свит из толстых жил
 @export_range(0.0, 3.0, 0.05) var root_big := 1.0           ## корни: 0 — нет, 3 — огромные
 @export_range(0, 4) var boughs := 0                          ## толстых голых сучьев под кроной
 @export var bark_a := Color(0.62, 0.44, 0.33)               ## кора на свету

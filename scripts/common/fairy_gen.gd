@@ -170,7 +170,7 @@ func _tree() -> void:
 				forks.append([pts[4], thick * 0.6])
 
 # гладкая линия через точки [место, радиус]
-func _smooth(k: Array, kind := 0) -> void:
+func _smooth(k: Array, kind := 0, vein := false) -> void:
 	var pts := PackedVector3Array()
 	var rr := PackedFloat32Array()
 	var n := k.size()
@@ -183,10 +183,10 @@ func _smooth(k: Array, kind := 0) -> void:
 		for q in parts:
 			var t := float(q) / float(parts)
 			pts.append(p1.cubic_interpolate(p2, p0, p3, t))
-			rr.append(lerpf(k[i][1], k[i + 1][1], smoothstep(0.0, 1.0, t)))
+			rr.append(lerpf(k[i][1], k[i + 1][1], t))
 	pts.append(k[n - 1][0])
 	rr.append(k[n - 1][1])
-	tubes.append([pts, rr, kind])
+	tubes.append([pts, rr, kind, vein])      # vein — жила ствола: между жилами FairyMesh прорезает борозды
 
 # Ствол — несколько толстых жил, скрученных вместе. Каждая внизу уходит корнем в землю, а вверху — ветвью в крону; FairyMesh сплавляет их в одно тело.
 func _strands(spine: PackedVector3Array) -> void:
@@ -215,7 +215,7 @@ func _strands(spine: PackedVector3Array) -> void:
 	var core: Array = []
 	for i in range(1, m + 1, 2):
 		var t := float(i) / float(m)
-		core.append([spine[i], fat.call(t) * 0.5])
+		core.append([spine[i], fat.call(t) * lerpf(0.8, 0.5, f.veins)])
 	_smooth(core)
 	for i in n:
 		var a := az + TAU * float(i) / float(n) + _r.randf_range(-0.22, 0.22)
@@ -229,23 +229,24 @@ func _strands(spine: PackedVector3Array) -> void:
 			var hump := _r.randf_range(0.1, 0.45)
 			var way := func(q: float) -> Vector3:
 				return o.rotated(Vector3.UP, sw * q * q + 0.32 * sin(q * 6.5 + ph + a) * q)
-			k.append([way.call(1.0) * far_ + Vector3(0, -0.14 - r0 * 0.1, 0), r0 * 0.07])
-			k.append([way.call(0.82) * lerpf(r0, far_, 0.8) + Vector3(0, r0 * 0.10, 0), r0 * 0.2 * big])
-			k.append([way.call(0.55) * lerpf(r0, far_, 0.48) + Vector3(0, r0 * (0.16 + hump * 0.5), 0), r0 * 0.3 * big])
+			k.append([way.call(1.0) * far_ + Vector3(0, -r0 * 0.02, 0), r0 * 0.07])
+			k.append([way.call(0.8) * lerpf(r0, far_, 0.76) + Vector3(0, r0 * 0.1, 0), r0 * 0.21 * big])
+			k.append([way.call(0.55) * lerpf(r0, far_, 0.48) + Vector3(0, r0 * (0.16 + hump * 0.5), 0), r0 * 0.28 * big])
 			k.append([way.call(0.25) * lerpf(r0, far_, 0.2) + Vector3(0, r0 * (0.34 + hump), 0), r0 * 0.4 * big])
 			var path := PackedVector3Array()
-			for q in k:
-				path.append(q[0])
+			for q in 3:
+				for u in 3:
+					path.append((k[q][0] as Vector3).lerp(k[q + 1][0], u / 3.0))
 			roots.append(path)
 			if big > 0.98 and f.root_big > 0.5:            # раздваивается
 				var sd := 1.0 if _r.randf() < 0.5 else -1.0
 				var c0: Vector3 = k[2][0]
 				var side_ := o.rotated(Vector3.UP, 0.9 * sd)
-				var L := (far_ - r0) * 0.5
-				var tip := c0 + side_ * L
-				tip.y = -0.14 - r0 * 0.1
-				_smooth([[(k[3][0] as Vector3).lerp(c0, 0.5), r0 * 0.24], [c0 + side_ * L * 0.2, r0 * 0.22], [c0 + side_.rotated(Vector3.UP, -0.25 * sd) * L * 0.6 + Vector3(0, -c0.y * 0.4, 0), r0 * 0.15], [tip, r0 * 0.06]])
-				roots.append(PackedVector3Array([c0, c0 + side_ * L * 0.4, tip]))
+				var L := (far_ - r0) * 0.62
+				var tip := c0 + side_.rotated(Vector3.UP, -0.2 * sd) * L
+				tip.y = -r0 * 0.02
+				_smooth([[(k[3][0] as Vector3).lerp(c0, 0.5), r0 * 0.24], [c0 + side_ * L * 0.2 - Vector3(0, c0.y * 0.25, 0), r0 * 0.23], [c0 + side_.rotated(Vector3.UP, 0.12 * sd) * L * 0.62 - Vector3(0, c0.y * 0.8, 0), r0 * 0.15], [tip, r0 * 0.05]])
+				roots.append(PackedVector3Array([c0 + side_ * L * 0.25, c0 + side_ * L * 0.5, c0 + side_ * L * 0.75, tip]))
 		else:
 			k.append([Vector3(o.x * r0 * 0.6, -0.3, o.z * r0 * 0.6), r0 * 0.5])
 		# по стволу, обвивая ось
@@ -263,7 +264,7 @@ func _strands(spine: PackedVector3Array) -> void:
 			var aa := a + twist * (t - float(i0) / float(m))
 			outward = xs[q] * cos(aa) + ys[q] * sin(aa)
 			var R: float = fat.call(t)
-			at = spine[q] + outward * R * 0.63
+			at = spine[q] + outward * R * lerpf(0.42, 0.68, f.veins)
 			k.append([at, R * 0.47 * lerpf(1.0, big, 0.8)])
 			up_dir = (spine[mini(q + 1, m)] - spine[maxi(q - 1, 0)]).normalized()
 		# ветвь: выходит вбок, локтем поворачивает вверх и уходит в комок листвы
@@ -284,12 +285,12 @@ func _strands(spine: PackedVector3Array) -> void:
 			# развилка: от локтя вбок отходит ветка покороче
 			var fk: Array = limbs[-2]
 			var sd := (fk[2] as Vector3).cross(Vector3.UP).normalized() * (1.0 if _r.randf() < 0.5 else -1.0)
-			var L := e.distance_to(at) * _r.randf_range(0.3, 0.42)
+			var L := e.distance_to(at) * _r.randf_range(0.2, 0.3)
 			var go := ((fk[2] as Vector3) * 0.5 + sd * 0.8 + Vector3(0, 0.25, 0)).normalized()
-			_smooth([[fk[0], fk[1] * 0.8], [fk[0] + go * L * 0.35, fk[1] * 0.6], [fk[0] + go * L * 0.7 + Vector3(0, L * 0.16, 0), fk[1] * 0.4], [fk[0] + go * L + Vector3(0, L * 0.42, 0), r0 * 0.04]])
+			_smooth([[(fk[0] as Vector3) - (fk[2] as Vector3) * fk[1] * 2.0, fk[1] * 0.7], [fk[0] + go * L * 0.35, fk[1] * 0.6], [fk[0] + go * L * 0.7 + Vector3(0, L * 0.16, 0), fk[1] * 0.4], [fk[0] + go * L + Vector3(0, L * 0.42, 0), r0 * 0.04]])
 		else:
 			k.append([spine[m] + up_dir * r0 * 0.3, r0 * 0.12])
-		_smooth(k)
+		_smooth(k, 0, true)
 	if not free:
 		return
 	# голые сучья
@@ -315,7 +316,7 @@ func _strands(spine: PackedVector3Array) -> void:
 				from = l
 		if e.distance_to(from[0]) < (balls[j][1] as Vector3).y * 0.8 or e.y < (from[0] as Vector3).y - 0.1 * size.y:
 			continue
-		var k: Array = [[from[0], from[1] * 0.75]]
+		var k: Array = [[(from[0] as Vector3) - (from[2] as Vector3) * from[1] * 2.2, from[1] * 0.55]]
 		_limb(k, from[0], from[2], e, from[1] * 0.7, [])
 		_smooth(k, 1)
 

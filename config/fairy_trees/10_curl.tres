@@ -5,8 +5,6 @@
 [resource]
 script = ExtResource("1")
 title = "Завиток"
-trunk = 2
-trunk_bend = 0.8
 crown_form = 8
 crown_wide = 0.72
 crown_tall = 0.8
@@ -24,3 +22,8 @@ lands = PackedStringArray("wastes", "desert")
 often = 0.8
 tall = 10.5
 ragged = 0.25
+trunk = 2
+trunk_bend = 0.8
+trunk_thick = 1.0
+veins = 0.7
+root_big = 1.0

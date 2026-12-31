@@ -5,8 +5,6 @@
 [resource]
 script = ExtResource("1")
 title = "Сакура"
-trunk = 4
-trunk_thick = 1.1
 leaf_form = 5
 leaf_two_part = 0.3
 moss = 0.1
@@ -25,8 +23,11 @@ puffs = 11
 twigs = 0.5
 crown_wide = 1.2
 crown_tall = 0.64
-trunk_bend = 1.4
-root_big = 1.6
 clumps = 0.5
 airy = 0.3
 boughs = 1
+trunk = 4
+trunk_bend = 0.9
+trunk_thick = 1.0
+veins = 0.5
+root_big = 0.8

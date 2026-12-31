@@ -10,14 +10,21 @@ const L := "res://config/fairy_look.tres"
 const BLANK := "res://scripts/config/fairy_tree_def.gd"
 # раздел → поля. «дерево:», «гриб:» и так далее — только у них
 const PARTS := {
-	"Форма": ["plant", "tall", "vary", "дерево:Ствол", "дерево:trunk", "дерево:trunk_bend", "trunk_thick", "дерево:root_big", "дерево:boughs", "гриб:trunk_bend",
-		"лист:Крона", "дерево:crown_form", "crown_wide", "не куст:crown_tall", "puffs", "лист:puff_big", "лист:clumps", "лист:airy", "лист:twigs", "ragged", "дерево:hang"],
+	"Ствол и корни": ["plant", "tall", "vary", "дерево:Ствол", "дерево:trunk", "дерево:trunk_bend", "trunk_thick", "дерево:veins", "дерево:Корни", "дерево:root_big", "гриб:trunk_bend"],
+	"Ветви и крона": ["дерево:Ветви", "дерево:boughs", "лист:twigs", "лист:Крона", "дерево:crown_form", "crown_wide", "не куст:crown_tall", "puffs", "лист:puff_big", "лист:clumps", "лист:airy", "ragged", "дерево:hang"],
 	"Листья": ["лист:leaf_form", "лист:leaf_big", "лист:fluffy", "гриб:spots"],
 	"Цвета": ["leaf_light", "leaf_mid", "leaf_dark", "лист:leaf_glow", "лист:Второй цвет", "лист:leaf_two_part", "лист:leaf_two", "лист:leaf_two_how", "не куст:Ствол", "не куст:bark_a", "не куст:bark_b",
 		"дерево:moss", "дерево:moss_color", "лист:twig_color", "гриб:spots_color"],
 	"Украшения": ["decor", "есть:decor_many", "есть:decor_big", "есть:decor_color", "есть:decor_glow"],
 	"Где растёт": [],
 	"Общее": [],
+}
+# кубики внутри раздела: [кнопка, у кого она есть, что меняет]
+const DICE := {
+	"Ствол и корни": [["Случайный ствол", "дерево", ["trunk", "trunk_bend", "trunk_thick", "veins"]], ["Случайные корни", "дерево", ["root_big"]]],
+	"Ветви и крона": [["Случайные ветви", "лист", ["boughs", "twigs"]], ["Случайная крона", "лист", ["crown_form", "crown_wide", "crown_tall", "puffs", "puff_big", "clumps", "airy", "ragged", "hang"]]],
+	"Листья": [["Случайные листья", "лист", ["leaf_form", "leaf_big", "fluffy"]]],
+	"Украшения": [["Случайные украшения", "лист", ["decor", "decor_many", "decor_big"]]],
 }
 const CAPS := {"plant": "Что это", "tall": "Высота, м (герой чуть ниже двух)", "trunk": "Какой ствол", "crown_form": "Форма кроны", "leaf_form": "Какие листья", "puffs": "Из скольких комков собрано",
 	"decor": "Что на нём растёт", "leaf_two_how": "Как лежит второй цвет", "crown_wide": "Ширина: 1 — такая же, как высота", "crown_tall": "Какую часть высоты занимает крона"}
@@ -95,7 +102,9 @@ static func fill(w: Control, rows: Control) -> void:
 	_pick(w, rows, path)
 	_name_row(w, rows, path)
 	_dice(w, rows, path)
-	var cur: String = ui.sub_open.get(KEY, "Форма")
+	var cur: String = ui.sub_open.get(KEY, "Ствол и корни")
+	if not PARTS.has(cur):
+		cur = "Ствол и корни"
 	w._sub = ui._strip(PARTS.keys(), func(n: String) -> void:
 		ui.sub_open[KEY] = n
 		w.fill(), func(n: String) -> bool: return _hot(w, path, n))
@@ -103,6 +112,7 @@ static func fill(w: Control, rows: Control) -> void:
 	rows.add_child(w._sub)
 	var pl := int(w.val(path, "plant"))
 	var dc := int(w.val(path, "decor"))
+	_part_dice(w, rows, path, cur, pl)
 	for s: String in PARTS[cur]:
 		var nm := s.get_slice(":", s.get_slice_count(":") - 1)
 		if s.contains(":") and not fits(s.get_slice(":", 0), pl, dc):
@@ -183,6 +193,22 @@ static func _dice(w: Control, rows: Control, path: String) -> void:
 		b.tooltip_text = it[3]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
+
+static func _part_dice(w: Control, rows: Control, path: String, part: String, pl: int) -> void:
+	var h := HBoxContainer.new()
+	for it: Array in DICE.get(part, []):
+		if not fits(it[1], pl, 0):
+			continue
+		var b: Button = w.ui._button(it[0], func() -> void:
+			roll_part(w, path, it[2])
+			w.fill.call_deferred())
+		b.tooltip_text = "Остальное останется как есть"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+	if h.get_child_count() > 0:
+		rows.add_child(h)
+	else:
+		h.free()
 
 static func _own_pic(w: Control, rows: Control, path: String) -> void:
 	rows.add_child(w.ui._label("Свой рисунок листьев", 17))
@@ -284,6 +310,22 @@ static func roll(w: Control, path: String, form: bool, color: bool) -> void:
 		var nb: Array = NAME_B[pl]
 		var a: String = NAME_A.pick_random()
 		v["title"] = a + ("ий" if a in ["Тих", "Шепчущ", "Зимн"] else nb[0]) + " " + nb[1 + randi() % (nb.size() - 1)]
+	_put(w, path, v)
+
+# случайной станет только эта часть
+static func roll_part(w: Control, path: String, only: Array) -> void:
+	var v := {}
+	_roll_form(v, int(w.val(path, "plant")))
+	for nm: String in v.keys():
+		if not only.has(nm):
+			v.erase(nm)
+	# сердце, месяц, завиток и ёлка держатся на одном стволе
+	var c := int(v.get("crown_form", w.val(path, "crown_form")))
+	if c in [2, 6, 7, 8] and int(v.get("trunk", w.val(path, "trunk"))) > 2:
+		v["trunk"] = 1
+	_put(w, path, v)
+
+static func _put(w: Control, path: String, v: Dictionary) -> void:
 	var ps := {}
 	for nm: String in v:
 		ps[nm] = snappedf(v[nm], 0.05) if v[nm] is float else v[nm]
@@ -313,11 +355,13 @@ static func _roll_form(v: Dictionary, pl: int) -> void:
 	v["crown_form"] = c
 	v["trunk"] = randi_range(0, 5) if not c in [2, 6, 7, 8] else [0, 1, 2].pick_random()
 	v["tall"] = rf.call(6.0, 15.0)
-	v["trunk_bend"] = rf.call(0.3, 2.8) if v["trunk"] == 1 else rf.call(0.3, 1.5)
 	v["boughs"] = [0, 0, 1, 2, 3].pick_random() if not c in [2, 6, 7, 8] else 0
 	v["twigs"] = rf.call(0.3, 1.0) if c == 10 or randf() < 0.4 else 0.0
-	v["trunk_thick"] = rf.call(0.8, 1.9)
-	v["root_big"] = rf.call(0.5, 2.8)
+	if randf() < 0.55:          # обычное: ровный ствол, небольшие корни
+		v["trunk"] = 0 if c in [2, 6, 7, 8] or randf() < 0.5 else [1, 4].pick_random()
+		v.merge({"trunk_bend": rf.call(0.1, 0.7), "trunk_thick": rf.call(0.7, 1.2), "veins": rf.call(0.1, 0.5), "root_big": rf.call(0.2, 0.9)})
+	else:                       # старое и чудное
+		v.merge({"trunk_bend": rf.call(0.8, 2.9) if v["trunk"] == 1 else rf.call(0.5, 1.8), "trunk_thick": rf.call(1.0, 1.9), "veins": rf.call(0.6, 1.0), "root_big": rf.call(1.2, 2.6)})
 	# у каждой формы свои удачные пропорции: [ширина от и до, доля кроны от и до, комков от и до]
 	var ok: Array = [[0.8, 1.2, 0.6, 0.74, 14, 22], [0.7, 1.0, 0.6, 0.8, 8, 14], [0.4, 0.65, 0.8, 0.9, 6, 10], [0.9, 1.3, 0.25, 0.4, 7, 11], [0.95, 1.25, 0.45, 0.6, 13, 19],
 		[0.95, 1.3, 0.55, 0.7, 5, 9], [0.85, 1.0, 0.62, 0.72, 15, 18], [0.7, 0.9, 0.7, 0.8, 16, 20], [0.65, 0.8, 0.75, 0.85, 15, 18],

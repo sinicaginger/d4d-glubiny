@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-trunk = 1
 lands = PackedStringArray("home", "meadow")
 often = 1.6
 tall = 13.0
@@ -20,13 +19,15 @@ crown_wide = 1.05
 ragged = 0.35
 clumps = 0.4
 airy = 0.25
-root_big = 1.8
 boughs = 2
-trunk_thick = 1.3
-trunk_bend = 0.9
 leaf_two_part = 0.0
 moss = 0.25
 title = "Облачный дуб"
 crown_tall = 0.7
 bark_a = Color(0.76, 0.62, 0.45, 1)
 bark_b = Color(0.46, 0.33, 0.27, 1)
+trunk = 1
+trunk_bend = 0.5
+trunk_thick = 1.3
+veins = 0.6
+root_big = 1.3

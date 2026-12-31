@@ -5,9 +5,6 @@
 [resource]
 script = ExtResource("1")
 title = "Фонариковое дерево"
-trunk = 5
-trunk_bend = 0.6
-trunk_thick = 1.3
 leaf_form = 1
 leaf_light = Color(0.659, 0.878, 0.541, 1)
 leaf_mid = Color(0.247, 0.604, 0.455, 1)
@@ -27,7 +24,11 @@ crown_form = 9
 puffs = 10
 crown_wide = 1.25
 crown_tall = 0.5
-root_big = 1.8
 clumps = 0.5
 airy = 0.25
 boughs = 2
+trunk = 5
+trunk_bend = 0.6
+trunk_thick = 1.3
+veins = 0.5
+root_big = 1.2

@@ -9,6 +9,7 @@ uniform float wind = 0.6;
 varying vec3 wpos;
 varying vec3 shade;
 varying vec4 along;                // откуда от оси ветви эта точка и путь вдоль неё: рисунок коры течёт по изгибу
+varying float groove;              // борозда между жилами ствола
 varying float fold;                // складка между жилами: темнее, и мох в ней
 
 float h21(vec2 p) {
@@ -42,6 +43,7 @@ void vertex() {
 	vec3 o = vec3(sin(TIME * 0.9 + ph), 0.0, cos(TIME * 0.7 + ph * 1.3)) * 0.16 * wind * (1.0 - dread_wave.w) * min(up * sqrt(up), 2.5);
 	VERTEX += (inverse(MODEL_MATRIX) * vec4(o, 0.0)).xyz;
 	fold = UV2.x;
+	groove = UV2.y;
 	along = CUSTOM0;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -62,15 +64,15 @@ void fragment() {
 	b *= mix(1.0, 0.72 + 0.56 * s, bark);
 	b *= mix(1.0, 0.84 + 0.32 * s2, bark * near);
 	b = mix(b, b * vec3(0.55, 0.47, 0.44), line * 0.45 * bark * near);
-	b *= mix(1.0, 0.5, fold * fold * bark);
+	b *= mix(1.0, 0.42, fold * fold * bark);
 	float m = COLOR.a * moss * step(0.001, moss);
 	float patch_ = cloudy(wpos.xz * 1.6 + wpos.y * 0.7) * 0.6 + cloudy(wpos.xz * 5.0 - wpos.y * 3.0) * 0.25;
-	b = mix(b, moss_color * (0.75 + 0.5 * s2), 0.75 * smoothstep(0.0, 0.3, (ny * 0.3 + fold * 1.3 + 0.15) * m - patch_));
+	b = mix(b, moss_color * (0.75 + 0.5 * s2), 0.75 * smoothstep(0.0, 0.3, (ny * 0.3 + 0.1 + fold * 0.5 + groove * 1.6) * m - patch_));
 	ALBEDO = max(blighted(b, wpos.xz), vec3(0.004));
-	shade = ALBEDO * vec3(0.66, 0.6, 0.62);
+	shade = ALBEDO * vec3(0.92, 0.85, 0.86);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	AO = mix(0.8, 0.5, COLOR.a);                     // под кроной неба почти не видно
+	AO = 0.85;                     // под кроной неба почти не видно
 }
 
 void light() {

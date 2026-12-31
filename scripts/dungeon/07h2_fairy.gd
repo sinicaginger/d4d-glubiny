@@ -10,6 +10,7 @@ const FY_DIR := "res://config/fairy_trees"
 var fy_kit: FairyMesh
 var _fy_lands := {}      # биом (id) → {trees: [[порода, вес], …], sum, wood: есть ли среди них дерево}
 var _fy_made := {}       # порода и вариант → [ближняя сетка, средняя, дальняя]
+var _fy_gens := {}      # порода и вариант → форма, только пока строится мир
 var _fy_sig := ""        # что посажено в этом мире: иначе посаженное — мир строить заново
 
 func _fy_conf() -> FairyLookDef:
@@ -57,9 +58,43 @@ func _fy_ready() -> void:
 			if f.plant == 0:
 				_fy_lands[id]["wood"] = true
 
+# сетки всех пород, чьи земли есть в этом мире, — сразу во всех потоках: по одной загрузка мира ждала бы их по очереди
+func _fy_warm() -> void:
+	_fy_gens.clear()
+	if fy_kit == null:
+		return
+	var sbs := _surf_biomes()
+	var here := {}
+	for i in surf_bmap:
+		here[i] = true
+	var todo: Array = []
+	var known := {}
+	for i: int in here:
+		var b: SurfaceBiomeDef = sbs[mini(i, sbs.size() - 1)]
+		for t: Array in _fy_lands.get(b.id, {}).get("trees", []):
+			var f := t[0] as FairyTreeDef
+			if known.has(f):
+				continue
+			known[f] = true
+			fy_kit.ready_mats(f)
+			for k in maxi(1, int(_wdef().tree_variants)):
+				todo.append([f, "%s#%d" % [f.resource_path, k]])
+	if todo.is_empty():
+		return
+	var made: Array = []
+	made.resize(todo.size())
+	Loading.wait_group(WorkerThreadPool.add_group_task(func(i: int) -> void:
+		var g := _tree_shape(todo[i][0], todo[i][1]) as FairyGen
+		made[i] = [g, fy_kit.helper().trio(g)], todo.size(), -1, true))
+	for i in todo.size():
+		_fy_gens[todo[i][1]] = made[i][0]
+		_fy_made[todo[i][1]] = made[i][1]
+
 func _surf_trees() -> void:
 	_fy_ready()
+	_fy_warm()
 	super()
+	_fy_gens.clear()
 
 # корни лежат на земле, и трава их не прячет. Зовёт 12s3_loot.gd, когда вытаптывает под сундуками
 func _fairy_bare(img: Image) -> void:
@@ -74,7 +109,7 @@ func _fairy_bare_one(img: Image, m: Mesh, xf: Transform3D) -> void:
 	if m == null or not m.has_meta("roots"):
 		return
 	for pts: PackedVector3Array in m.get_meta("roots"):
-		for i in range(4, pts.size() - 1):
+		for i in pts.size():
 			call("_angel_bare", img, xf * pts[i], 0.42)      # 12p_angel.gd
 
 # где есть сказочное дерево, прежние не растут; один куст или гриб их не вытесняет
@@ -104,6 +139,8 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 func _tree_shape(td: TreeDef, skey: String) -> TreeGen:
 	if not td is FairyTreeDef:
 		return super(td, skey)
+	if _fy_gens.has(skey):
+		return _fy_gens[skey]
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("fairy" + skey) + int(surf_loc.get("seed", 1))
 	var g := FairyGen.new()

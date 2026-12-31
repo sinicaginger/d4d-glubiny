@@ -6,8 +6,6 @@
 script = ExtResource("1")
 title = "Лунное дерево"
 vary = 0.1
-trunk = 1
-trunk_bend = 0.8
 crown_form = 7
 crown_wide = 0.8
 crown_tall = 0.74
@@ -28,3 +26,8 @@ lands = PackedStringArray("wastes", "snow")
 often = 1.0
 tall = 11.0
 ragged = 0.25
+trunk = 1
+trunk_bend = 0.8
+trunk_thick = 1.0
+veins = 0.6
+root_big = 1.0

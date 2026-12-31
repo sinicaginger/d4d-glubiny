@@ -5,9 +5,6 @@
 [resource]
 script = ExtResource("1")
 title = "Зонтик ветров"
-trunk = 1
-trunk_bend = 1.1
-trunk_thick = 0.8
 crown_form = 3
 crown_wide = 1.05
 crown_tall = 0.3
@@ -21,3 +18,8 @@ lands = PackedStringArray("desert")
 often = 1.5
 puffs = 12
 tall = 14.0
+trunk = 1
+trunk_bend = 0.8
+trunk_thick = 0.8
+veins = 0.4
+root_big = 0.6
