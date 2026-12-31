@@ -151,7 +151,7 @@ func _news_tick(delta: float) -> void:
 	else:
 		_news_box.position = hud_ui.size - _news_box.size - Vector2(20.0, 24.0)
 
-# куда открыть меню по Tab: туда, о чём только что сказала плашка ("" — как обычно)
+# куда открыть меню по Tab: туда, о чём только что сказала плашка ("" — как обычно); только с галочкой tab_opens
 func _news_goto() -> String:
 	return _news_tab if _newsd().enabled and _newsd().tab_opens and _news_tab_t > 0.0 and menu_new.has(_news_tab) else ""
 
