@@ -48,6 +48,8 @@ const WIDE := {"armor": 0.16, "mail": 0.08, "padded": 0.05, "tulup": 0.16, "lt_d
 
 # мелкое оружие: из кубиков оно было великовато
 const SMALL := {"metatelnye_nozhi": 0.42, "prascha": 0.6, "lt_rogatka": 0.5, "knut": 0.75, "kinzhal": 0.8, "lt_led_klyk": 0.8, "kisten": 0.8, "lt_slizkisten": 0.8}
+# что перекрашивается целиком (красное в маске ≥ 0.8): вещь → буква краски, как у иконок
+const DYE := {"potion": "L", "glowstick": "O"}
 const PALM := Vector3(0.018, -0.075, 0.0)  # ладонь правой руки от запястья
 
 static var _files := {}      # имя → {stamp, nodes, tex, mask}
@@ -94,7 +96,8 @@ static func _file(nm: String) -> Dictionary:
 	return o
 
 static func material(nm: String, ov := {}) -> ShaderMaterial:
-	var key := "%s|%s" % [nm, ov.get("W", "")]
+	var dye: Variant = ov.get(DYE[nm]) if DYE.has(nm) else null
+	var key := "%s|%s|%s" % [nm, ov.get("W", ""), dye if dye != null else ""]
 	if not _mats.has(key):
 		var f := _file(nm)
 		var m := ShaderMaterial.new()
@@ -108,6 +111,9 @@ static func material(nm: String, ov := {}) -> ShaderMaterial:
 		if ov.has("W"):      # редкость: сталь чуть окрашена
 			var w: Color = ov["W"]
 			m.set_shader_parameter("steel", Color.WHITE.lerp(w / maxf(w.v, 0.01), 0.4))
+		if dye != null:
+			var c2: Color = dye
+			m.set_shader_parameter("dye", Color(c2.r, c2.g, c2.b, 1.0))
 		_mats[key] = m
 	return _mats[key]
 
@@ -120,11 +126,11 @@ static func relight() -> void:
 		m.set_shader_parameter("look", c.look)
 
 ## оружие или щит в руке: сетка и материал; пусто — такой аниме-модели нет. Начало координат сетки — ладонь
-static func weapon(nm: String) -> Dictionary:
+static func weapon(nm: String, ov := {}) -> Dictionary:
 	if nm == "" or not has(nm):
 		return {}
 	var f := _file(nm)
-	return {"mesh": f["nodes"].values()[0], "mat": material(nm)}
+	return {"mesh": f["nodes"].values()[0], "mat": material(nm, ov)}
 
 ## сетка вещи → место и размер прежней модели из кубиков (size — её размер)
 static func fit(nm: String, mesh: Mesh, size: Vector3) -> Transform3D:

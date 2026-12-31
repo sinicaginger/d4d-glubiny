@@ -71,6 +71,12 @@ static func fill(to: Node3D, nm: String, ov: Dictionary, glow := 0.0) -> Vector3
 	to.add_child(root)
 	return box.size * k
 
+## фигура в руке: сетка модели → место и размер прежней фигуры из кубиков (size — её размер)
+static func seat(mesh: Mesh, size: Vector3) -> Transform3D:
+	var b := mesh.get_aabb()
+	var k := maxf(size.x, maxf(size.y, size.z)) / maxf(maxf(b.size.x, maxf(b.size.y, b.size.z)), 0.001)
+	return Transform3D(Basis.from_scale(Vector3.ONE * k), -b.get_center() * k)
+
 static func clear(to: Node3D) -> void:
 	var was := to.get_node_or_null("Fine")
 	if was != null:

@@ -22,7 +22,7 @@ func _rl_plants_on() -> bool:
 	return _rl_on and rl_def.plants
 
 func _rl_rocks_on() -> bool:
-	return _rl_on and rl_def.rocks
+	return _rl_on and rl_def.rocks or AnimeRock.on()
 
 # начало сборки мира
 func _rl_begin() -> void:
@@ -69,12 +69,15 @@ func _rl_tree_pair(tg: TreeGen, cl: Array, far: bool) -> Array:
 	return rl_kit.tree(tg, cl[0], cl[1], cl[2], far)
 
 func _rl_rock(rd: RockDef, make: Callable, cols: Array) -> ArrayMesh:
+	if AnimeRock.on():
+		var vg: VoxGrid = make.call(maxf(rd.size.x, rd.size.y) / 16.0 / maxf(rd.voxel_mul, 0.05))
+		return AnimeRock.build(vg, cols, AnimeRock.pieces(rd), AnimeRock.mat(), rd.moss)
 	return rl_kit.rock(rd, make, cols)
 
 # простой валун биома (boulder_chance)
 func _rl_boulder(rad: Vector3, stone: Color, moss: Color, root := 0.0) -> ArrayMesh:
 	var vg := VoxGrid.new()
-	var s := maxf(rad.x, rad.z) * 2.0 / float(rl_def.rock_detail)
+	var s := maxf(rad.x, rad.z) * 2.0 / (14.0 if AnimeRock.on() else float(rl_def.rock_detail))
 	vg.setup(maxf(rad.x, rad.z) + s, rad.y * 1.4 + s, maxf(rad.y * 0.6, root) + s, s)
 	# не шар: основная глыба, плечо сбоку и срезанная макушка
 	vg.blob(Vector3(0, rad.y * 0.25, 0), rad * Vector3(0.95, 0.85, 0.95), 1)
@@ -82,6 +85,8 @@ func _rl_boulder(rad: Vector3, stone: Color, moss: Color, root := 0.0) -> ArrayM
 	vg.blob(Vector3(-rad.x * 0.4, rad.y * 0.1, rad.z * 0.35), rad * Vector3(0.6, 0.55, 0.6), 1)
 	vg.lip = maxf(0.2, rad.y * 0.35)
 	vg.grow_root(root)
+	if AnimeRock.on():
+		return AnimeRock.build(vg, [Color.BLACK, stone, stone.darkened(0.15), moss], 2, AnimeRock.mat(), 0.35)
 	return rl_kit.stone(vg, [Color.BLACK, stone, stone.darkened(0.15), moss])
 
 # ───── ВХОД В ПЕЩЕРУ ─────
@@ -91,7 +96,7 @@ const CAVE_STEP := 0.25   # подробность скалы над входо�
 # гладкая скала с тоннелем вместо столбиков. Только вместе с гладкой землёй: снаружи на скале лежит её материал.
 # again — собрать заново (поменялись настройки камней)
 func _rl_caves(again := false) -> void:
-	var on := sg_on and _rl_rocks_on() and _sg_cube <= 0.0   # в скале из кубиков и вход из кубиков
+	var on := sg_on and _rl_on and rl_def.rocks and _sg_cube <= 0.0   # в скале из кубиков и вход из кубиков
 	for cv: Dictionary in surf_caves:
 		if not cv.has("skin"):
 			continue
@@ -238,10 +243,14 @@ func _rl_build_show(e: Dictionary) -> void:
 		(e["real"] as Node3D).visible = on
 
 # собрать всё заново в нынешнем виде и подставить в уже стоящие копии
-func _rl_swap() -> void:
+# stones — только камни (галочка rocks в config/anime.tres): растения не трогать, так быстрее
+func _rl_swap(stones := false) -> void:
 	_prop_meshes.clear()
-	_plant_forget()
+	if not stones:
+		_plant_forget()
 	for key: String in _rl_items:
+		if stones and key.begins_with("plant|"):
+			continue
 		var e: Dictionary = _rl_items[key]
 		var meshes: Array = (e["make"] as Callable).call()
 		for i in 3:
