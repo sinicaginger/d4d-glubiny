@@ -245,7 +245,7 @@ func _strands(spine: PackedVector3Array) -> void:
 				var L := (far_ - r0) * 0.62
 				var tip := c0 + side_.rotated(Vector3.UP, -0.2 * sd) * L
 				tip.y = -r0 * 0.02
-				_smooth([[(k[3][0] as Vector3).lerp(c0, 0.5), r0 * 0.24], [c0 + side_ * L * 0.2 - Vector3(0, c0.y * 0.25, 0), r0 * 0.23], [c0 + side_.rotated(Vector3.UP, 0.12 * sd) * L * 0.62 - Vector3(0, c0.y * 0.8, 0), r0 * 0.15], [tip, r0 * 0.05]])
+				_smooth([[(k[3][0] as Vector3).lerp(c0, 0.5), r0 * 0.24], [c0 + side_ * L * 0.2 - Vector3(0, c0.y * 0.25, 0), r0 * 0.23], [c0 + side_.rotated(Vector3.UP, 0.12 * sd) * L * 0.62 - Vector3(0, c0.y * 0.6, 0), r0 * 0.17], [tip, r0 * 0.05]])
 				roots.append(PackedVector3Array([c0 + side_ * L * 0.25, c0 + side_ * L * 0.5, c0 + side_ * L * 0.75, tip]))
 		else:
 			k.append([Vector3(o.x * r0 * 0.6, -0.3, o.z * r0 * 0.6), r0 * 0.5])

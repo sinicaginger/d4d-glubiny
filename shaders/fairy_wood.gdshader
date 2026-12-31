@@ -53,17 +53,20 @@ void fragment() {
 	float ny = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	// кора: широкие мягкие мазки вдоль ствола, между ними тонкие тёмные чёрточки
 	float bark = COLOR.a;
-	float near = 1.0 - smoothstep(30.0, 80.0, -VERTEX.z);
+	float near = 1.0 - smoothstep(20.0, 50.0, -VERTEX.z);
 	vec3 flow = along.w * vec3(0.3, 0.24, 0.17);
 	float s = mist(along.xyz * 3.2 + flow + 9.0);
-	float s2 = mist(along.xyz * 13.0 + flow * 2.6 + s * 1.5 + 30.0);
-	float line = smoothstep(0.6, 0.74, mist(along.xyz * 12.0 + flow * 1.6 + s * 1.6 + 60.0));
-	// волокна: тонкие длинные линии по ходу ветви
-	float grain = mist(along.xyz * 30.0 + flow * 5.0 + s * 3.0 + 90.0);
-	b *= mix(1.0, 0.78 + 0.4 * smoothstep(0.25, 0.7, grain), bark * near);
 	b *= mix(1.0, 0.72 + 0.56 * s, bark);
-	b *= mix(1.0, 0.84 + 0.32 * s2, bark * near);
-	b = mix(b, b * vec3(0.55, 0.47, 0.44), line * 0.45 * bark * near);
+	float s2 = 0.5;
+	if (near > 0.0) {            // вдали этих волокон всё равно не видно
+		s2 = mist(along.xyz * 13.0 + flow * 2.6 + s * 1.5 + 30.0);
+		float line = smoothstep(0.6, 0.74, mist(along.xyz * 12.0 + flow * 1.6 + s * 1.6 + 60.0));
+		// волокна: тонкие длинные линии по ходу ветви
+		float grain = mist(along.xyz * 30.0 + flow * 5.0 + s * 3.0 + 90.0);
+		b *= mix(1.0, 0.78 + 0.4 * smoothstep(0.25, 0.7, grain), bark * near);
+		b *= mix(1.0, 0.84 + 0.32 * s2, bark * near);
+		b = mix(b, b * vec3(0.55, 0.47, 0.44), line * 0.45 * bark * near);
+	}
 	b *= mix(1.0, 0.42, fold * fold * bark);
 	float m = COLOR.a * moss * step(0.001, moss);
 	float patch_ = cloudy(wpos.xz * 1.6 + wpos.y * 0.7) * 0.6 + cloudy(wpos.xz * 5.0 - wpos.y * 3.0) * 0.25;
