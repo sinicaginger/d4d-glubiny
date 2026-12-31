@@ -29,6 +29,8 @@ var _gd_died := false
 var _gd_who := ""
 var _gd_hearts := 0                # сколько сердец было, когда герой уже смотрел, что из них выходит
 
+var _gd_lands := {}                # земля → клетка в её середине; (-1, -1) — такой в мире нет
+
 var _gd_def: GuideDef = null       # держим, иначе файл читался бы каждый кадр
 
 func _guided() -> GuideDef:
@@ -47,6 +49,7 @@ func _gd_top() -> float:   # где под картой свободно
 func _world_begin() -> void:
 	super()
 	_gd_read = false
+	_gd_lands.clear()
 	_gd_t = 0.0
 	_gd_calm = _guided().first
 	_gd_told = ""
@@ -79,6 +82,13 @@ func _gd_made(id: String) -> bool:
 	if r == null:
 		return false
 	match r.gives:
+		4:
+			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "rope")
+		13:
+			var nm := _lt_def(r.item).title if _lt_def(r.item) != null else r.title
+			return (inv + equip.values()).any(func(it: Variant) -> bool: return it is Dictionary and String((it as Dictionary).get("name", "")) == nm)
+		14:
+			return _sv_umb_lvl() >= int(r.item)
 		5:
 			return torches > 0
 		7 when r.item == "":   # из металла, любого вида: такое или лучше
@@ -94,13 +104,55 @@ func _gd_made(id: String) -> bool:
 			if r.item == FIRE_KIT and placed_lights.any(func(l: Array) -> bool: return String(l[0]) == "fire"):
 				return true
 			return _mat_count(r.item) > 0
-	return inv.any(func(it: Dictionary) -> bool: return String(it.get("name", "")) == r.title) or r.gives == 8 and equip.has(r.item)
+	return (inv + equip.values()).any(func(it: Variant) -> bool: return it is Dictionary and String((it as Dictionary).get("name", "")) == r.title) or r.gives == 8 and equip.has(r.item)
+
+# середина ближайшей такой земли
+func _gd_land(id: String) -> Vector2i:
+	if _gd_lands.has(id):
+		return _gd_lands[id]
+	var best := Vector2i(-1, -1)
+	if surf_bmap.size() == MAP_W * MAP_H:
+		var here := _cell_of(player.global_position)
+		var bd := INF
+		var r := maxi(2, roundi(_svd().deep_m * 0.5 / CELL))
+		for y in range(12, MAP_H - 12, 8):
+			for x in range(12, MAP_W - 12, 8):
+				var c := Vector2i(x, y)
+				if _surf_biome_at(c).id != id or not _walk(c) or _in_water(c):
+					continue
+				var far := Vector2(c - here).length()
+				for v: Vector2i in [Vector2i(r, 0), Vector2i(-r, 0), Vector2i(0, r), Vector2i(0, -r)]:
+					var q := c + v
+					if q.x < 0 or q.y < 0 or q.x >= MAP_W or q.y >= MAP_H or _surf_biome_at(q).id != id:
+						far += 400.0
+				if far < bd:
+					bd = far
+					best = c
+	_gd_lands[id] = best
+	return best
+
+func _gd_helped(what: String) -> bool:
+	match what:
+		"cool": return _fr_help(8) > 0.0
+		"warm": return _fr_help(7) > 0.0
+		"dust", "dark": return has_method("_fr_guard") and float(call("_fr_guard", what)) > 0.0
+	return false
 
 # ждёт ли это дело; нет — сделано или в игре такого нет
 func _gd_open(s: GuideStepDef) -> bool:
 	if not s.enabled or s.or_home and _gd_home():
 		return false
+	if s.friend != "" and _gd_helped(s.friend):
+		return false
+	if s.kind == 5 and (surf_found.has(s.land) or not _sv_on()):
+		return false
+	if s.land != "":
+		var at := _gd_land(s.land)
+		if at.x < 0 or s.only_high and not (has_method("_on_plateau") and bool(call("_on_plateau", at))):
+			return false
 	match s.kind:
+		5:
+			return true
 		0:
 			var r := _recipe(s.recipe)
 			return r != null and r.enabled and _recipe_on(r) and _recipe_open(r) and not (s.any_weapon and _gd_weapon()) and not _gd_made(s.recipe) and not s.also.any(_gd_made)
@@ -109,7 +161,7 @@ func _gd_open(s: GuideStepDef) -> bool:
 		2:
 			return _dom_on() and not _gd_home()
 		3:
-			return not _gd_lair().is_empty()
+			return not _gd_lair().is_empty() and (s.lairs <= 0 or realms.filter(func(r: Dictionary) -> bool: return not bool(r["tiny"]) and _rm_clear_done(r)).size() < s.lairs)
 		4:
 			_gd_hearts = mini(_gd_hearts, _mat_count(HRT_MAT))   # потратил — следующее снова новость
 			return _hrt().on_goal and _hrt_can() and _mat_count(HRT_MAT) > _gd_hearts

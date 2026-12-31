@@ -9,6 +9,7 @@ material = "star"
 need = 3
 amount = Vector2i(4, 6)
 where = 1
+land = "snow"
 from_level = 7
 boss_drop = Vector2i(1, 2)
 color = Color(0.5, 0.85, 1, 1)
