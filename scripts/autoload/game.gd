@@ -398,7 +398,7 @@ func world_remake(opts: Dictionary) -> void:
 		o[k] = opts[k]
 	o["realms"] = _start_realms()
 	sv["world"]["opts"] = o
-	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways", "felled", "coal_mines", "veins"]:
+	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways", "felled", "coal_mines", "veins", "mob_camps"]:
 		sv.erase(k)
 	# где стояли герой, машина и птица — место на прежней земле: теперь там может быть озеро или скала. Все встают в начало
 	if sv.get("heroes") is Dictionary:
