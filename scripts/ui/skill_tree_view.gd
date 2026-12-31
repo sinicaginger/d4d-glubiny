@@ -62,7 +62,7 @@ func _draw() -> void:
 		by[d["id"]] = d
 	for i in mini(_tr.branches.size(), _tr.branch_x.size()):
 		var x := _org.x + _tr.branch_x[i] * _pd.tree_cell.x
-		draw_string(font, Vector2(x - 150.0, 18.0), _tr.branches[i], HORIZONTAL_ALIGNMENT_CENTER, 300.0, Game.ui_px(15), Color(1, 0.88, 0.6))
+		draw_string(font, Vector2(x - 150.0, 18.0), tr(_tr.branches[i]), HORIZONTAL_ALIGNMENT_CENTER, 300.0, Game.ui_px(15), Color(1, 0.88, 0.6))
 	# линии уголком: вниз, вбок, вниз — без сглаживания, под пиксельные значки
 	for pass_ in 2:
 		for d: Dictionary in _n:
@@ -89,7 +89,7 @@ func _draw() -> void:
 		if tex != null:
 			draw_texture_rect(tex, r.grow(-4.0), false, mod)
 		else:
-			draw_string(font, Vector2(r.position.x, c.y + 8.0), String(d["name"]).left(2), HORIZONTAL_ALIGNMENT_CENTER, sz, Game.ui_px(18), mod)
+			draw_string(font, Vector2(r.position.x, c.y + 8.0), tr(String(d["name"])).left(2), HORIZONTAL_ALIGNMENT_CENTER, sz, Game.ui_px(18), mod)
 		var col := _pd.tree_can if bool(d["can"]) else (_pd.tree_line_on if known else _pd.tree_line)
 		draw_rect(r, col, false, 2.0 if bool(d["active"]) else 1.0)
 		if bool(d["active"]):
@@ -99,7 +99,7 @@ func _draw() -> void:
 		if String(d["key"]) != "":
 			_label(font, r.position + Vector2(4, fs), d["key"], fs, Color.WHITE)
 		# ранг (или нужный уровень) — на плашке в нижнем углу узла, чтобы не спорил с линиями
-		var low := "%d/%d" % [rank, int(d["max"])] if int(d["lvl"]) == 0 else "ур.%d" % int(d["lvl"])
+		var low := "%d/%d" % [rank, int(d["max"])] if int(d["lvl"]) == 0 else tr("ур.%d" % int(d["lvl"]))
 		var w := font.get_string_size(low, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var pl := Rect2(r.end - Vector2(w + 6.0, fs + 1.0), Vector2(w + 5.0, fs))
 		draw_rect(pl, Color(0.05, 0.05, 0.08, 0.85))

@@ -645,7 +645,7 @@ func _rm_map(origin: Vector2, cell_px: float, clip: Rect2) -> void:
 		if explored[_idx(int(mid.x), int(mid.y))] == 0 and not known.has(r["i"]):
 			continue
 		var done := _rm_clear_done(r)
-		var t := ("✓ " if done else "") + String(r["name"])
+		var t := ("✓ " if done else "") + tr(String(r["name"]))
 		var sz := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
 		var p := Vector2.INF
 		for k: float in [0.0, -1.0, 1.0, -2.0, 2.0, -3.0, 3.0]:   # занято — чуть выше или ниже

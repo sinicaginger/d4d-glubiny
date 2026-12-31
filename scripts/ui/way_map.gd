@@ -84,7 +84,7 @@ func _draw() -> void:
 	draw_circle(b, 6.0, gold)
 	draw_arc(b, 13.0, 0.0, TAU, 40, Color(0, 0, 0, 0.6), 4.5, true)
 	draw_arc(b, 13.0, 0.0, TAU, 40, gold, 2.5, true)
-	_word(b + Vector2(8, 0), String(_d["title"]), gold, 16)
+	_word(b + Vector2(8, 0), tr(String(_d["title"])), gold, 16)
 
 # где встанет подпись: справа от точки, а не влезает — слева
 func _word_at(p: Vector2, t: String, px: int) -> Rect2:

@@ -606,6 +606,6 @@ func _streak_draw() -> void:
 		_streak_cv.draw_string(font, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(col, a))
 		var small := Game.ui_px(15)
 		var p2 := at + Vector2(2, small * 1.35)
-		var t2 := "урон +%d%%" % roundi((_streak_k() - 1.0) * 100.0)
+		var t2 := tr("урон +%d%%" % roundi((_streak_k() - 1.0) * 100.0))
 		_streak_cv.draw_string_outline(font, p2, t2, HORIZONTAL_ALIGNMENT_LEFT, -1, small, 5, Color(0, 0, 0, 0.45 * a))
 		_streak_cv.draw_string(font, p2, t2, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(1, 1, 1, 0.9 * a))

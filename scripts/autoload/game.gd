@@ -227,7 +227,7 @@ func is_open(l: LocationDef) -> bool:
 
 func default_save() -> Dictionary:
 	return {"gold": cfg.start_gold if cfg else 40, "perks": {}, "best": 0, "runs": 0, "wins": 0, "kills": 0, "sens": 1.0, "fov": 78.0,
-		"full": false, "gfx": {}, "seen": {}, "cleared": {}}
+		"full": false, "lang": "ru", "gfx": {}, "seen": {}, "cleared": {}}
 
 func load_game() -> void:
 	sv = default_save()
@@ -269,7 +269,7 @@ func save_game() -> void:
 # Файл мира — user://worlds/<имя>.save (всё сохранение: герои, золото, открытые сундуки, карта).
 # В общем файле SAVE — настройки (мышь, обзор, экран, графика) и имя последнего мира для «Продолжить».
 const WORLDS_DIR := "user://worlds"
-const GLOBAL_KEYS := ["sens", "fov", "full", "gfx"]
+const GLOBAL_KEYS := ["sens", "fov", "full", "gfx", "lang"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
 var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
 var menu_slow := false        # …и строится по частям, пока меню уже на экране (game_config menu_instant)
@@ -896,12 +896,29 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
 
 func reset_progress() -> void:
-	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "hints": sv.get("hints", true), "gfx": sv.get("gfx", {})}
+	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "hints": sv.get("hints", true), "gfx": sv.get("gfx", {}), "lang": sv.get("lang", "ru")}
 	sv = default_save()
 	sv.merge(keep, true)
 	save_game()
 
+## язык игры: "ru" — как написано, "en" — через словарь lang/en (scripts/common/lang_en.gd). Меняется на ходу
+var lang_en: LangEn
+func apply_language() -> void:
+	var en := String(sv.get("lang", "ru")) == "en"
+	if en == (lang_en != null):
+		return
+	if en:
+		lang_en = LangEn.new()
+		TranslationServer.add_translation(lang_en)
+		TranslationServer.set_locale("en")
+	else:
+		TranslationServer.remove_translation(lang_en)
+		lang_en = null
+		TranslationServer.set_locale("ru")
+	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+
 func apply_settings() -> void:
+	apply_language()
 	if DisplayServer.get_name() != "headless":
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(sv.get("full", false)) else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_WINDOWED and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
