@@ -567,6 +567,8 @@ func _mob3d_redo(e: Dictionary) -> void:
 	if edef.model_one_color:
 		e["base_color"] = edef.model_body
 	e.erase("m3d_mod")
+	e.erase("m3d_mat0")   # материалы вспышки и таяния были от прежней фигуры
+	e.erase("m3d_mat1")
 	e.erase("body")
 	if lod:
 		e["m3d_lod"] = false
@@ -612,7 +614,7 @@ func _mob3d_tint(e: Dictionary, m: Node3D, md: Color, lit: bool) -> void:
 		var alpha := md.a < 0.99
 		var k := "m3d_mat%d" % int(alpha)
 		if not e.has(k):
-			e[k] = _mob_mat(lit, alpha).duplicate()
+			e[k] = AnimeBeast.tinted(m, alpha) if m.has_meta("beast") else _mob_mat(lit, alpha).duplicate()
 		mat = e[k]
 		mat.set_shader_parameter("mod", md)
 	for ch in m.get_children():
