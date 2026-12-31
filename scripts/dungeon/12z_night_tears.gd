@@ -1,5 +1,5 @@
 extends "res://scripts/dungeon/12z_night_turn.gd"
-# СЛЁЗЫ: летающие глаза страшной ночи. Большой глаз в небе (12z1b_dread_eye.gd) роняет их, они плывут над землёй закрытыми и СЛУШАЮТ.
+# ЛЕТАЮЩИЕ ГЛАЗА страшной ночи: младшие братья глаза в небе (12z1b_dread_eye.gd). Спускаются с его стороны и плывут над землёй закрытыми и СЛУШАЮТ.
 # Услышала шаги — открывается tear_open секунд, поворачиваясь к герою. Успел победить её или уйти — тихо. Открылась — просыпаются остальные вокруг,
 # слетаются, окружают и по одной бросаются. Потеряли героя — закрываются и плывут дальше.
 # Это обычные враги (enemies) с пометкой e["tear"] = {st, look, …}: закрытая — dormant, открытая — aggro. В config/enemies их нет.
@@ -16,10 +16,11 @@ var _tear_next := 0.0              # раньше этого мига никто
 var _tear_n := 0                   # сколько их сейчас
 var _tear_dirty := false           # в пульте крутят вид или числа
 
-func _tear_kit() -> Dictionary:
+# цвета — на всех сразу
+func _tear_paint() -> void:
 	var dd := _dreadd()
 	var c := func(nm: String, own: Color) -> Color: return dd.get(nm) if nm in dd else own
-	return TearEye.kit(_ntd(), c.call("eye_white", TEAR_WHITE), c.call("eye_color", TEAR_IRIS), c.call("eye_rim", TEAR_RIM))
+	TearEye.paint(_ntd(), c.call("eye_white", TEAR_WHITE), c.call("eye_color", TEAR_IRIS), c.call("eye_rim", TEAR_RIM))
 
 # ───── КАЖДЫЙ КАДР ─────
 
@@ -35,7 +36,7 @@ func _tear_tick(delta: float) -> void:
 		return
 	_tear_wait -= delta
 	if k >= 0.5 and _tear_wait <= 0.0:
-		_tear_wait = 0.5      # первые слёзы капают одна за другой
+		_tear_wait = 0.5      # первые спускаются один за другим
 		_tear_more(1, Vector2(16.0, 40.0), TEAR_SKY)
 	_tear_all(delta, k)
 
@@ -65,14 +66,11 @@ func _tear_more(n: int, dist: Vector2, from: float) -> void:
 				_nt_puff(enemies[i]["node"])
 				_nt_drop(i)
 	for j in mini(n, d.tear_count - have):
-		var kit := _tear_kit()
-		if kit.is_empty():
-			return   # ещё собирается
 		var p := _tear_spot(dist)
 		if p != Vector3.INF and _dread_here(p) >= 0.5:
-			_tear_make(p, kit, from)
+			_tear_make(p, from)
 
-# падают с той стороны, где большой глаз
+# спускаются с той стороны, где большой глаз
 func _tear_spot(dist: Vector2) -> Vector3:
 	var eye: Array = call("_dread_eye") if has_method("_dread_eye") else []
 	var best := Vector3.INF
@@ -87,7 +85,7 @@ func _tear_spot(dist: Vector2) -> Vector3:
 			best = p
 	return best
 
-func _tear_make(p: Vector3, kit: Dictionary, from: float) -> Dictionary:
+func _tear_make(p: Vector3, from: float) -> Dictionary:
 	var d := _ntd()
 	var ed := EnemyDef.new()      # враг на одну ночь: в списках врагов его нет
 	ed.id = "tear"
@@ -121,13 +119,13 @@ func _tear_make(p: Vector3, kit: Dictionary, from: float) -> Dictionary:
 	if sh != null:
 		sh.visible = false
 		e["shadow"] = null
+	_tear_paint()
 	var look := TearEye.new()
 	root.add_child(look)
-	look.wear(kit)
 	look.rotation.y = randf() * TAU
 	e["ai"] = "tear"
 	e["flying"] = true
-	e["base_color"] = d.tear_lid.lightened(0.2)
+	e["base_color"] = d.tear_lid.lightened(0.12)
 	e["dormant"] = true
 	e["sleeper"] = true      # шум боя рядом тоже будит: _noise_at → _wake
 	e["leash"] = maxf(d.tear_gather, d.tear_hear * 2.0) + 8.0
@@ -141,12 +139,13 @@ func _tear_make(p: Vector3, kit: Dictionary, from: float) -> Dictionary:
 
 func _tear_size(e: Dictionary) -> void:
 	var d := _ntd()
-	var s := d.tear_size / (TearEye.TALL * TearEye.S)
-	(e["tear"]["look"] as TearEye).scale = Vector3.ONE * s
+	var look: TearEye = e["tear"]["look"]
+	look.scale = Vector3.ONE * d.tear_size * 0.46      # веки чуть толще самого глаза
+	look.position.y = d.tear_size * 0.5
 	e["h"] = d.tear_size
-	e["rad"] = clampf(9.0 * TearEye.S * s, 0.3, 0.8)
+	e["rad"] = clampf(d.tear_size * 0.5, 0.3, 0.9)
 
-# ───── ОДНА СЛЕЗА ─────
+# ───── ОДИН ГЛАЗ ─────
 
 func _tear_blind() -> bool:
 	return _nt_safe or timed.has("invis") or CFG.test_on and CFG.god_unseen
@@ -222,7 +221,7 @@ func _tear_live(e: Dictionary, pp: Vector3, delta: float) -> void:
 	t["prev"] = p
 	t["v"] = lerpf(float(t["v"]), minf(Vector2(p.x - was.x, p.z - was.z).length() / maxf(delta, 0.001), 12.0), minf(1.0, delta * 8.0))
 	var look: TearEye = t["look"]
-	var to := pp + Vector3(0, 0.3, 0) - root.global_position - Vector3(0, float(e["h"]) * 0.35, 0)
+	var to := pp + Vector3(0, 0.3, 0) - root.global_position - Vector3(0, float(e["h"]) * 0.5, 0)
 	var see := st != "drift"
 	var yaw := atan2(-to.x, -to.z) if see else float(t["way"]) + PI
 	look.rotation.y = lerp_angle(look.rotation.y, yaw, minf(1.0, delta * (7.0 if see else 1.2)))
@@ -334,16 +333,12 @@ func _kill_enemy(i: int) -> void:
 # ───── КРУТЯТ В ПУЛЬТЕ ─────
 
 func _tear_again() -> void:
-	var kit := _tear_kit()
-	_tear_dirty = kit.is_empty()
-	if _tear_dirty:
-		return
-	var d := _ntd()
+	_tear_dirty = false
+	_tear_paint()
 	for e: Dictionary in enemies:
 		if e.has("tear") and float(e["hp"]) > 0.0:
-			(e["tear"]["look"] as TearEye).wear(kit)
 			_tear_size(e)
-			e["name"] = d.tear_name
+			e["name"] = _ntd().tear_name
 
 func _lab_look(path: String, nm: String, v: Variant) -> void:
 	super(path, nm, v)
