@@ -27,9 +27,6 @@ void fragment() {
 	vec4 t = texture(tex, UV) * color;
 	if (t.a < cut) discard;
 	dark = texture(shade_tex, UV).rgb * color.rgb * shade.rgb;
-	float cl = mix(0.80, 1.0, max(skin, is_face));      // ткань, кожа ремней и волосы светлее: цвета в игре гуще, чем на рисунке
-	t.rgb = pow(t.rgb, vec3(cl));
-	dark = pow(dark, vec3(cl));
 	gloss = texture(mask, UV).gb;
 	NORMAL_MAP = texture(bump, UV).xyz;
 	NORMAL_MAP_DEPTH = bump_k;
@@ -49,7 +46,7 @@ void light() {
 	float w = soft + is_face * 0.12;
 	float e = smoothstep(-w, w, d - 0.02) * a;
 	float edge = (1.0 - abs(e * 2.0 - 1.0)) * skin;
-	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? dark * 0.58 : vec3(0.0), vec3(1.0), e);
+	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? dark * 0.50 : vec3(0.0), vec3(1.0), e);
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (c + vec3(0.20, 0.03, 0.0) * edge) * 0.74;
 	vec3 h = normalize(LIGHT + VIEW);
 	float s = pow(max(dot(NORMAL, h), 0.0), mix(12.0, 90.0, gloss.x)) * gloss.x * e;

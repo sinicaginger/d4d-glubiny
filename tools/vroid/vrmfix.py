@@ -14,8 +14,6 @@ for g in sa["boneGroups"]:
     if g["comment"] in ("Bust", "Hood", "HoodString"): continue
     g["bones"] = [m(i) for i in g["bones"]]; g["center"] = -1; g["colliderGroups"] = []; gs.append(g)
 gs.append({"comment": "Scarf", "stiffiness": 0.35, "gravityPower": 0.12, "gravityDir": {"x": 0, "y": -1, "z": 0}, "dragForce": 0.45, "center": -1, "hitRadius": 0.02, "bones": [nm["ScarfA1"], nm["ScarfB1"]], "colliderGroups": []})
-for c, st, gr, bs in (("Braid", 0.55, 0.10, ["Braid1"]), ("Panel", 0.55, 0.10, ["PanelL1", "PanelR1"])):
-    gs.append({"comment": c, "stiffiness": st, "gravityPower": gr, "gravityDir": {"x": 0, "y": -1, "z": 0}, "dragForce": 0.45, "center": -1, "hitRadius": 0.02, "bones": [nm[q] for q in bs], "colliderGroups": []})
 sa["boneGroups"] = gs
 old = {q["name"]: (q, p) for q, p in zip(a["materials"], v["materialProperties"])}; pr = []
 for q in j["materials"]:
