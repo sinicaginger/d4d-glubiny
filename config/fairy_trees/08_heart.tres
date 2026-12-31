@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Дерево-сердце"
+vary = 0.1
+crown_form = 6
+crown_wide = 0.95
+crown_tall = 0.68
+puffs = 16
+leaf_form = 4
+leaf_light = Color(1.000, 0.788, 0.788, 1)
+leaf_mid = Color(1.000, 0.435, 0.569, 1)
+leaf_dark = Color(0.659, 0.227, 0.525, 1)
+leaf_two = Color(1.000, 0.620, 0.722, 1)
+leaf_two_part = 0.25
+bark_a = Color(0.604, 0.424, 0.424, 1)
+bark_b = Color(0.329, 0.196, 0.290, 1)
+lands = PackedStringArray("wilds", "meadow")
+often = 0.2
+tall = 9.0
+ragged = 0.25
+trunk = 1
+trunk_bend = 0.5
+trunk_thick = 0.9
+veins = 0.3
+root_big = 0.6
