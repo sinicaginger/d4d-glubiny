@@ -9,7 +9,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paint as P
 
 SRC, TEX, OUT = sys.argv[1:4]
-CHIBI = len(sys.argv) > 4 and sys.argv[4] == "chibi"      # пропорции поменьше: крупная голова, короткие ноги
 TMP = os.path.join(os.path.dirname(OUT), "work"); os.makedirs(TMP, exist_ok=True)
 HEAD = 1.13           # голова крупнее, чем у основы
 AT = 2048             # сторона общей картинки вещей
@@ -37,7 +36,7 @@ if sm:
         for q, e in zip(k.data, dl): q.co = q.co + e
     for v, e in zip(face.data.vertices, dl): v.co = v.co + e
 # ── глаза крупнее: кожа вокруг подтягивается плавно ──
-ir = {v for p in face.data.polygons if "EyeIris" in face.data.materials[p.material_index].name for v in p.vertices}; EYE = 1.20 if CHIBI else 1.13
+ir = {v for p in face.data.polygons if "EyeIris" in face.data.materials[p.material_index].name for v in p.vertices}; EYE = 1.13
 for s in (-1, 1):
     ps = [face.data.vertices[i].co for i in ir if face.data.vertices[i].co.x * s > 0]; ec = sum(ps, Vector()) / len(ps)
     def big(p):
@@ -584,30 +583,6 @@ for ob in (hair, face):
             a = gaussian_filter(bake(face, "Face_00_SKIN", q.shape[0]), 5); q = P.shade(q, a, 0.55, True)
         put(m, q, None, m.name)
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
-if CHIBI:        # ── пропорции: крупная голова, короткие ноги, большие кисти и обувь ──
-    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(max(0.0, min(1.0, (x - a) / (b - a)))); KL, KA, KH, HP = 0.70, 0.80, 1.30, 0.86; dz = -HP * (1 - KL)
-    def warp(p, head=0.0):
-        x, y, z = p; s = 1 if x >= 0 else -1
-        if z < 0.90 and abs(x) < 0.30:           # ноги: короче и плотнее
-            k = ss(0.80, 0.55, z) * 0.14 + ss(0.42, 0.30, z) * 0.20; c = 0.040 + 0.02 * ss(0.3, 0.8, z); x = s * (c + (abs(x) - c) * (1 + k) + 0.012 * ss(0.8, 0.4, z)) if abs(x) < 0.16 else x; y = -0.008 + (y + 0.008) * (1 + k)
-        arm_ = ss(1.10, 1.16, z)
-        if abs(x) > 0.13 and arm_ > 0:
-            w = ss(0.34, 0.45, abs(x)) * 0.22 + ss(0.535, 0.565, abs(x)) * 0.16; a = abs(x); a2 = 0.13 + (min(a, 0.556) - 0.13) * KA + max(0, a - 0.556) * 1.22; x = s * (a + (a2 - a) * arm_); y += (y - 0.008) * w * arm_; z += (z - 1.238) * w * arm_
-        z = z * KL if z < HP else z + dz
-        q = Vector((x, y, z)); h = hj + Z * dz; return q + (q - h) * ((KH - 1) * head)
-    hs = {"J_Bip_C_Head"} | {b.name for b in kids(arm.data.bones["J_Bip_C_Head"])} - {"Braid2", "Braid3", "Braid4", "Braid_end"}
-    for o in (face, hair, body, of):
-        ids = {i.index for i in o.vertex_groups if i.name in hs}; hd = [min(1.0, sum(q.weight for q in v.groups if q.group in ids)) for v in o.data.vertices]
-        if o.data.shape_keys:
-            for kb in o.data.shape_keys.key_blocks:
-                for q, h in zip(kb.data, hd): q.co = warp(q.co, h)
-        for v, h in zip(o.data.vertices, hd): v.co = warp(v.co, h)
-        o.data.update()
-    bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode='EDIT')
-    for b in arm.data.edit_bones: b.use_connect = False
-    for b in arm.data.edit_bones:
-        h = 1.0 if b.name in hs else 0.0; a_, t_ = warp(b.head, h), warp(b.tail, h); b.head = a_; b.tail = t_ if (t_ - a_).length > 0.002 else a_ + Z * 0.01
-    bpy.ops.object.mode_set(mode='OBJECT')
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(TMP, "hero.blend"))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_morph=True, export_morph_normal=False, export_tangents=False, export_skins=True, export_yup=True, export_all_influences=False, export_def_bones=False)
 print("DONE", os.path.getsize(OUT) // 1024, "KB")
