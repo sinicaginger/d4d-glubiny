@@ -52,6 +52,12 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 		e["on_death"] = "none"
 	return e
 
+func _ds_come(pp: Vector3) -> Dictionary:
+	var e := super(pp)
+	if not e.is_empty() and _es_near((e["node"] as Node3D).global_position):
+		e["dmg"] = float(e["dmg"]) * _esd().day_dmg_k
+	return e
+
 # ───── ДЕРЕВО ─────
 
 func _mat_drop(kind: String, pos: Vector3) -> void:
