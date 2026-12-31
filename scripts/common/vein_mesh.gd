@@ -124,12 +124,10 @@ static func grot(k: int, moss := false) -> VoxGrid:
 
 ## часть скалы с нишей, чтобы гладкие глыбы (anime_rock.gd) не закрыли проём: пол, левый бок, правый, задняя стена, верх
 static func grot_part(p: Vector3) -> int:
-	if p.y < 0.05:
-		return 0
 	if p.z < -G_DEEP:
 		return 3
 	if absf(p.x) < G_DOOR.x:
-		return 4
+		return 0 if p.y < 0.05 else 4
 	return 1 if p.x < 0.0 else 2
 
 ## завал во входе: глыбы от пола до потолка

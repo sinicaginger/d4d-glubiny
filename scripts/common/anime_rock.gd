@@ -143,7 +143,7 @@ static func _body(o: Dictionary, pts: PackedVector3Array, s: float, low: float, 
 			h = maxf(h, q.dot(p))
 			if ground and p.y < s * 2.0:
 				h = maxf(h, q.dot(Vector3(lerpf(p.x, c.x, 0.12), low, lerpf(p.z, c.z, 0.12))))
-		pl.append(Plane(q, h + s * 0.2))
+		pl.append(Plane(q, h + s * 0.2 + (rng.randf() * 0.06 if axes and sides > 0 else 0.0)))      # чуть вразнобой: ровные грани соседних глыб не должны совпасть
 	for i in (0 if axes else 2):      # сколы
 		var d := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.1, 0.9), rng.randf_range(-1, 1)).normalized()
 		var h := -INF
@@ -151,7 +151,7 @@ static func _body(o: Dictionary, pts: PackedVector3Array, s: float, low: float, 
 			h = maxf(h, d.dot(p))
 		var h0 := d.dot(c)
 		pl.append(Plane(d, h0 + (h - h0) * rng.randf_range(0.72, 0.88)))
-	pl.append(Plane(Vector3.DOWN, -(low if ground else mn.y - s * 0.5)))
+	pl.append(Plane(Vector3.DOWN, -(low if ground else mn.y - s * (0.5 if axes else 1.5))))
 	# мелкие грани выбросить: остаются крупные
 	var face := {}
 	var whole := pl.duplicate()

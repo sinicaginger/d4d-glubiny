@@ -43,6 +43,10 @@ void fragment() {
 	float fine = 1.0 - smoothstep(25.0, 60.0, far);
 	paint = (a - 0.5) * 0.7 + (b - 0.5) * 0.45 * fine;
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	if (gem > 0.5) {      // металл мягче чистой краски: медь — медная, а не оранжевая
+		c = mix(c, COLOR.rgb, 0.18);
+		c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), 0.14);
+	}
 	c *= 1.0 + 0.10 * smoothstep(0.04, 0.14, paint) - 0.10 * smoothstep(0.06, 0.18, -paint);      // три ровных тона вместо шума
 	float up = normalize(nl).y;
 	c *= mix(vec3(0.84, 0.82, 0.98), vec3(1.08, 1.05, 0.98), smoothstep(-0.4, 0.7, up));          // верх теплее, бока холоднее
