@@ -120,6 +120,7 @@ var sit_mouse := false    # сидя повернул камеру мышью �
 var lock_cam_k := 0.0   # 0..1: насколько камера в режиме захвата цели
 var _flurry_fx: ColorRect
 var face_t := 0.0   # после удара при свободной камере герой смотрит туда же, куда камера
+var face_own := NAN  # удар «куда стоит герой» (game_config hit_own_way): этот разворот держим, пока идёт взмах
 var anim_tick := true   # кадр, когда позы обновляются (game_config anim_fps — «рывками»)
 var _anim_acc := 0.0
 var time_frozen := false   # F8 на надмире: время суток стоит

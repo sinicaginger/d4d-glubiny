@@ -23,7 +23,14 @@ func _attack() -> void:
 		return
 	if attack_cd > 0.0 or blocking or guard_break > 0.0:
 		return
-	if _orbit_on() and (CFG.tp_face_on_attack or ro_on):
+	var hand: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
+	var use := String(hand.get("slot", ""))
+	face_own = NAN
+	if _own_way() and use in ["heal", "potion", "food"]:
+		face_own = player.rotation.y   # пьёт и ест, как стоял
+	elif _own_way() and use != "bomb" and use != "rope" and String(_weapon().get("type", "melee")) == "melee":
+		_turn_to_hit(float(_weapon().get("reach", 2.0)) * CFG.hero_reach)
+	elif _orbit_on() and (CFG.tp_face_on_attack or ro_on):
 		player.rotation.y = _face_yaw()   # свободная камера: бьём туда, куда смотрит камера
 		face_t = 0.6   # и ещё немного держим этот разворот (иначе на бегу герой отворачивается до удара)
 	# в руке не оружие: зелье — выпить, бомба — бросить, верёвка — спустить
@@ -229,6 +236,8 @@ func _do_melee_hit() -> void:
 		if tl == ROCK:
 			# удар по стене выбивает воксели там, куда смотрит камера
 			var cf := _aim_dir()
+			if _own_way() and Vector3(cf.x, 0.0, cf.z).normalized().dot(look) < 0.5:
+				cf = look   # камера смотрит в другую сторону — долбим то, что перед героем
 			var hp3 := _ray_solid(_eye(), cf, reach + 0.8)
 			var dr := CFG.melee_dig_radius * clampf(dmg / 8.0, 0.7, 1.8) * sqrt(float(w.get("dig", 1.0)))
 			if hp3 != Vector3.INF and _dig(hp3 + cf * 0.15, dr):
