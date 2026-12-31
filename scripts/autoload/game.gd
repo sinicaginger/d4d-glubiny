@@ -474,7 +474,7 @@ const LAND := {"fable": true, "glades": 26, "glade_size": 75.0, "peaks": 14, "pe
 # Появились позже: в мирах, где этого не записано, их нет
 const LAND_NEW := {"basins": false, "basin_size": 420.0, "basin_ridge": 42.0, "basin_wide": 95.0, "basin_vary": 0.6, "basin_rocks": 0.4, "basin_levels": 14.0,
 	"basin_biomes": [], "biome_hills": 1.0, "wild_land": false, "glade_soft": 0.28, "hill_soft": 0.0, "peaks_on": true, "big_hills_on": true, "hills_on": true, "biomes_on": [], "road_bank": 0.0, "start_biome": "",
-	"big_lands": false, "land_inner": 0.35, "plateaus": false, "plateau_biomes": [], "plateau_height": 40.0, "plateau_shelf": 0.5}
+	"big_lands": false, "land_inner": 0.35, "plateaus": false, "plateau_biomes": [], "plateau_height": 36.0, "plateau_shelf": 0.5}
 # Какие биомы в мире, где это не записано: такие были отмечены до 30 декабря, когда включили пустыню, снега и Сияющее безбрежье
 const BIOMES_OLD: PackedStringArray = ["beach", "meadow"]
 # Тоже записываются. Здесь — как было в world.tres до 30 декабря: на этом стоят миры, где не записано

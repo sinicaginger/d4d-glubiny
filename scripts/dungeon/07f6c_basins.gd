@@ -431,11 +431,11 @@ func _bsn_big(a: PackedFloat32Array, w: int, h: int) -> PackedFloat32Array:
 # Либо отвесная скала во всю высоту, либо две скалы и широкая площадка между ними (plateau_shelf): на ней растут деревья,
 # лежит руда и стоят сундуки. Узких уступов нет. Край стены изрезан: мысы и щели.
 const PLAT_CUT := 2.6       # на сколько клеток уходят вглубь щели
-const SHELF_MIN := 6.0      # уже этого площадки не бывает, клеток
+const SHELF_MIN := 9.0      # уже этого площадки не бывает, клеток
 
 func _plat_prep() -> void:
 	_plat_n.clear()
-	for f: float in [1.0 / 170.0, 1.0 / 17.0, 1.0 / 23.0, 1.0 / 90.0]:     # площадки; мысы; щели; высота площадки
+	for f: float in [1.0 / 240.0, 1.0 / 17.0, 1.0 / 23.0, 1.0 / 90.0]:     # площадки; мысы; щели; высота площадки
 		var n := FastNoiseLite.new()
 		n.seed = hash("plateau") + int(surf_loc.get("seed", 1)) + _plat_n.size() * 71
 		n.frequency = f
@@ -448,9 +448,10 @@ func _plat_at(x: float, z: float) -> Vector4:
 	var share := _wdef().plateau_shelf
 	var w := 0.0
 	if s > 1.0 - lerpf(0.2, 0.8, share) and share > 0.0:
-		w = lerpf(SHELF_MIN, 14.0, clampf((s - 1.0 + lerpf(0.2, 0.8, share)) / 0.22, 0.0, 1.0))
+		w = lerpf(SHELF_MIN, 15.0, clampf((s - 1.0 + lerpf(0.2, 0.8, share)) / 0.22, 0.0, 1.0))
 	var a := _plat_n[1].get_noise_2d(x, z) * 1.5 - PLAT_CUT * smoothstep(0.86, 0.97, 1.0 - absf(_plat_n[2].get_noise_2d(x, z)))
 	var b := _plat_n[1].get_noise_2d(x + 700.0, z) * 1.3 - PLAT_CUT * smoothstep(0.86, 0.97, 1.0 - absf(_plat_n[2].get_noise_2d(x, z + 700.0)))
+	a = a if w <= 0.0 else a * 0.6      # широкую площадку щели не рвут на куски
 	if w <= 0.0:
 		b = a      # одна скала — один край
 	return Vector4(w, -w * 0.5 - a, w * 0.5 - b, 0.5 + _plat_n[3].get_noise_2d(x, z) * 0.06)

@@ -3,10 +3,10 @@ extends "res://scripts/dungeon/07f6c_basins.gd"
 # Глыбы стоят стопками вдоль стены: одни выступают, другие утоплены, между ними щели. Герой и верёвка о них упираются.
 # Сами стены поднимает 07f6c_basins.gd, вид камня — тот же, что у валунов (scripts/common/anime_rock.gd).
 
-const PW_KINDS := 7         # разных глыб
+const PW_KINDS := 9         # разных глыб
 const PW_GROUP := 48.0      # м: сколько стены в одной кучке копий
 const PW_W := 4.6           # средняя глыба: ширина, высота, толщина
-const PW_H := 7.0
+const PW_H := 10.0
 const PW_D := 4.2
 
 var _pw_made := {}          # глыба и цвет налёта → [сетка, точки для столкновений]
@@ -23,6 +23,7 @@ func _plat_blocks() -> void:
 	var groups := {}
 	var taken := {}          # где столбы уже стоят: по квадратам в 3 м
 	var n := 0
+	var spots := PackedVector2Array()
 	for i in plat_b.size():
 		if i & 65535 == 0:
 			Loading.tick()
@@ -30,19 +31,28 @@ func _plat_blocks() -> void:
 			continue
 		for a: Vector2 in [Vector2(0.5, 0.5), Vector2(1.5, 0.5), Vector2(0.5, 1.5), Vector2(1.5, 1.5)]:
 			var p := Vector2(i % MAP_W, i / MAP_W) * CELL + a
-			# стена там, где земля на полуметре взлетает: по склону видно, куда она смотрит
-			var g := Vector2(_surf_raw(p.x + 0.5, p.y) - _surf_raw(p.x - 0.5, p.y), _surf_raw(p.x, p.y + 0.5) - _surf_raw(p.x, p.y - 0.5))
-			if g.length() < 6.0:
-				continue
+			# стена там, где земля на полуметре взлетает
+			if Vector2(_surf_raw(p.x + 0.5, p.y) - _surf_raw(p.x - 0.5, p.y), _surf_raw(p.x, p.y + 0.5) - _surf_raw(p.x, p.y - 0.5)).length() >= 6.0:
+				spots.append(p)
+	# сначала столбы: тонкие вперемешку с широкими. Потом утопленные глыбы между ними — дно вырезов
+	for back: bool in [false, true]:
+		for q in spots.size():
+			if q & 8191 == 0:
+				Loading.tick()
+			var p := spots[q]
 			var key := Vector2i((p / 3.0).floor())
 			var near := false
-			for y in range(-1, 2):
-				for x in range(-1, 2):
-					near = near or taken.has(key + Vector2i(x, y)) and (taken[key + Vector2i(x, y)] as Vector2).distance_to(p) < 2.9
+			for y in range(-2, 3):
+				for x in range(-2, 3):
+					for t: Vector3 in taken.get(key + Vector2i(x, y), []):
+						near = near or Vector2(t.x, t.y).distance_to(p) < (minf(t.z * 0.6, 2.6) if back else t.z)
 			if near:
 				continue
-			taken[key] = p
-			n += _pw_column(p, rng, groups, body)
+			var wide := rng.randf_range(0.7, 0.95) if back else rng.randf_range(0.75, 1.15) if rng.randf() < 0.6 else rng.randf_range(1.15, 1.75)
+			if not taken.has(key):
+				taken[key] = []
+			(taken[key] as Array).append(Vector3(p.x, p.y, clampf(wide * PW_W * 0.78, 2.8, 5.4)))
+			n += _pw_column(p, wide, back, rng, groups, body)
 	for k: Array in groups:
 		var xs: Array = groups[k]
 		var mm := MultiMesh.new()
@@ -69,7 +79,7 @@ func _pw_out(p: Vector2) -> Vector2:
 	return v.normalized()
 
 # стопка глыб от подножия до края. Чем выше, тем глубже утоплена: крюку сверху ничего не мешает, и встать на глыбу нельзя
-func _pw_column(p: Vector2, rng: RandomNumberGenerator, groups: Dictionary, body: StaticBody3D) -> int:
+func _pw_column(p: Vector2, wide: float, back: bool, rng: RandomNumberGenerator, groups: Dictionary, body: StaticBody3D) -> int:
 	var out := _pw_out(p)
 	if out == Vector2.ZERO:
 		return 0
@@ -82,23 +92,23 @@ func _pw_column(p: Vector2, rng: RandomNumberGenerator, groups: Dictionary, body
 	var c := Vector2i((hi / CELL).floor())
 	var under := _surf_biome_at(Vector2i((lo / CELL).floor()))
 	var over := _surf_biome_at(c)
-	var stick := rng.randf_range(0.5, 2.3)      # насколько столб выходит из стены: отсюда выступы и вырезы
+	var stick := rng.randf_range(0.0, 0.5) if back else rng.randf_range(0.5, 2.4) + wide * 0.7      # насколько столб выходит из стены: отсюда выступы и вырезы
 	var y := y0 - 1.6
 	var made := 0
-	var turn := atan2(out.x, out.y)
+	var turn := atan2(out.x, out.y) + rng.randf_range(-0.3, 0.3)
+	var tone := rng.randf_range(0.92, 1.08)
 	while y < y1 - 1.0:
 		var left := y1 - y
-		var h := minf(PW_H * rng.randf_range(0.72, 1.3), left)
-		if left - h < 3.0:
+		var h := minf(PW_H * rng.randf_range(0.6, 1.5), left)
+		if left - h < 4.0:
 			h = left      # последняя достаёт до края
-		var s := Vector3(rng.randf_range(0.85, 1.25), h / PW_H, rng.randf_range(0.9, 1.15))
+		var s := Vector3(wide * rng.randf_range(0.9, 1.1), h / PW_H, clampf(wide, 0.9, 1.4))
 		var top := y + h >= y1 - 0.1
 		var at := p + out * (stick - PW_D * s.z * 0.5) + out.orthogonal() * rng.randf_range(-0.5, 0.5)
-		var b := Basis(Vector3.UP, turn + rng.randf_range(-0.22, 0.22)).scaled_local(s)
+		var b := Basis(Vector3.UP, turn + rng.randf_range(-0.12, 0.12)).scaled_local(s)
 		var xf := Transform3D(b, Vector3(at.x, y - (0.25 if top else 0.0), at.y))
-		var k := clampf((y - y0) / maxf(y1 - y0, 1.0) + rng.randf_range(-0.15, 0.15), 0.0, 1.0)
+		var k := 0.5 + 0.5 * clampf((y + h - y0) / _wdef().plateau_height, 0.0, 1.0)
 		var stone := _pw_stone(under).lerp(_pw_stone(over), k)
-		var tone := rng.randf_range(0.9, 1.1)
 		var cap := over if top else under
 		var gi: Array = [Vector2i((at / PW_GROUP).floor()), rng.randi() % PW_KINDS, _pw_cap(cap)]
 		if not groups.has(gi):
@@ -123,13 +133,22 @@ func _pw_column(p: Vector2, rng: RandomNumberGenerator, groups: Dictionary, body
 # цвет камня земли: из породы её скал, для глыб чуть светлее
 func _pw_stone(b: SurfaceBiomeDef) -> Color:
 	if b.climate < 0.0:
-		return Color(0.56, 0.61, 0.72)
+		return Color(0.60, 0.64, 0.72)
 	if b.climate > 0.0:
-		return Color(0.80, 0.58, 0.40)
-	return Color(0.60, 0.57, 0.54).lerp(b.cliff_color, 0.35)
+		return Color(0.76, 0.60, 0.45)
+	return Color(0.60, 0.59, 0.60)
 
 func _pw_cap(b: SurfaceBiomeDef) -> Color:
 	return b.grass_color.darkened(0.05)
+
+static func _pw_mat() -> ShaderMaterial:
+	if not AnimeRock._mats.has("wall"):
+		var m := AnimeRock.mat().duplicate() as ShaderMaterial
+		m.set_shader_parameter("pic", load("res://sprites/cliffs/paint_facets.png"))
+		m.set_shader_parameter("pic_on", 0.5)
+		m.set_shader_parameter("pic_m", 19.0)
+		AnimeRock._mats["wall"] = m      # там же, где остальной камень: relight() меняет свет и ей
+	return AnimeRock._mats["wall"]
 
 func _pw_block(kind: int, cap: Color) -> Array:
 	var key := [kind, cap]
@@ -156,13 +175,22 @@ static func pw_mesh(kind: int, cap: Color) -> Array:
 	# верх круто скошен наружу: стоять на нём нельзя
 	face.call(Vector3(rng.randf_range(-0.25, 0.25), 1.0, 0.12), PW_H * 0.5)
 	face.call(Vector3(rng.randf_range(-0.3, 0.3), 1.0, 1.5), PW_H * 0.5 * rng.randf_range(0.80, 0.90))
-	for j in 3:      # сколы на лице
+	for j in 7:      # сколы: косые грани по всему лицу, у каждой глыбы свои
 		var side := -1.0 if j % 2 == 0 else 1.0
-		face.call(Vector3(side * rng.randf_range(0.4, 1.0), rng.randf_range(-0.7, 0.7), 1.0), PW_D * rng.randf_range(0.56, 0.70))
+		var d := Vector3(side * rng.randf_range(0.15, 1.1), rng.randf_range(-0.55, 0.55), 1.0).normalized()
+		var at := Vector3(side * PW_W * rng.randf_range(0.1, 0.42), PW_H * rng.randf_range(0.12, 0.88), PW_D * rng.randf_range(0.34, 0.50))
+		pl.append(Plane(d, d.dot(at)))
 	pl.append(Plane(Vector3.DOWN, 0.0))
 	var faces := AnimeRock._faces(pl)
 	var o := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "e": PackedVector2Array()}
 	AnimeRock._bevel(o, pl, faces, 0.2, rng, Color(1, 1, 1), 1.0)
+	# грани, повёрнутые в разные стороны, разного тона: и в тени видно, что скала объёмная
+	var cs: PackedColorArray = o["c"]
+	for i in cs.size():
+		var nn: Vector3 = o["n"][i]
+		var k := 1.0 + nn.x * 0.42 + nn.y * 0.25
+		cs[i] = Color(cs[i].r * k, cs[i].g * k, cs[i].b * k, cs[i].a)
+	o["c"] = cs
 	var u1 := PackedVector2Array()
 	u1.resize((o["v"] as PackedVector3Array).size())
 	u1.fill(Vector2(cap.r, cap.g))
@@ -180,7 +208,7 @@ static func pw_mesh(kind: int, cap: Color) -> Array:
 	st.create_from_arrays(arr)
 	st.index()
 	var m := st.commit()
-	m.surface_set_material(0, AnimeRock.mat())
+	m.surface_set_material(0, _pw_mat())
 	var pts := {}
 	for i: int in faces:
 		for e: Array in faces[i]:
