@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сапоги водомерки"
+description = "Сердце легче воды, а слизь к ней липнет."
+where = 1
+basic = true
+need_1 = "heart"
+need_2 = "goo"
+count_2 = 8
+need_3 = "copper"
+count_3 = 4
+gives = 12
+item = "03_striders"
