@@ -100,7 +100,7 @@ const SWITCHES := [
 	["Обводка персонажей"], ["Чёрная обводка у героя, жителей, врагов, существ и друзей", INK, "enabled"], ["Толщина обводки, м (0.012 — как у машины)", INK, "width"],
 	["Эффекты ударов"], ["Вид следа", HITFX, "look"], ["Сколько искр", HITFX, "motes"],
 	["Карта"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
-	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"],
+	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"], ["Голос героя: вскрики в бою и прыжке", SOUND, "voice"], ["Чей голос, если при создании не выбран", LOOK, "voice"],
 ]
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
@@ -929,7 +929,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, HITFX, ANIME] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm == "figure" or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, HITFX, ANIME] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm in ["figure", "voice"] or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 

@@ -36,6 +36,15 @@ func _worn_put(model: Node) -> void:
 	_worn_sig = hash(l)
 	model.set_meta("worn", l)
 	model.set_meta("hero_self", true)   # это сам герой: ему можно модель из файла (VrmHero)
+	Audio.voice_who = _voice_who(call("_hero_look"), VrmHero.want(model))
+
+# чей голос у героя: 0 — молчит, 1 — девушка, 2 — парень. Выбранный при создании важнее вида; doll — модель из файла .vrm
+func _voice_who(d: HeroLookDef, doll: String) -> int:
+	if d != null and d.voice > 0:
+		return d.voice % 3
+	if doll != "":
+		return 2 if AnimeBody.conf().men.has(doll) else 1
+	return 1 if d != null and (d.skirt or d.hair_style in [2, 3, 4, 5, 6, 8]) else 2
 
 # надели, сняли, нашли: переодеть, если видимое поменялось (зовёт _recalc; за кадр — один раз)
 func _worn_check() -> void:

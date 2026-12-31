@@ -106,7 +106,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 func _anime_show(nm: String) -> void:
 	AnimeBody.forget()
 	AnimeBeast.forget()
-	if nm in ["mouth", "line", "rim", "soft", "hero"]:
+	if nm in ["mouth", "line", "rim", "soft", "hero", "men"]:
 		_figure_show()
 	if nm in ["mobs", "rim", "soft"]:
 		_mob_mats.clear()

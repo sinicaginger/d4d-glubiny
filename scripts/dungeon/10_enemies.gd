@@ -1234,6 +1234,7 @@ func _hurt_player(amount: float, from_pos: Vector3, src: Dictionary = {}, blocka
 	hurt_flash = 0.6
 	shake = maxf(shake, 0.3)
 	Audio.play("hurt", player.global_position)
+	Audio.voice("hurt", player.global_position, player_hp <= 0.0)
 	var kb := player.global_position - from_pos
 	kb.y = 0.0
 	knock += kb.normalized() * CFG.hurt_knock

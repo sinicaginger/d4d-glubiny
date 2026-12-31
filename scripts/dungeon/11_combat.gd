@@ -105,6 +105,7 @@ func _attack() -> void:
 			swing_pending = true
 			_hero_lunge(float(w.get("reach", 2.0)) * CFG.hero_reach)
 			Audio.play("swing", player.global_position)
+			Audio.voice("attack", player.global_position, combo_step == 2)
 
 func _fire(from: Vector3, dir: Vector3, spd: float, dmg: float, col: Color, size: float, elem: String, pierce: int, spread: float, n: int, extra: Dictionary = {}) -> void:
 	for k in range(n):
