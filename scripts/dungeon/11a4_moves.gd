@@ -23,6 +23,10 @@ func _moves() -> Array[MoveDef]:
 func _mv_host(e: Dictionary) -> bool:
 	return e.has("gboss") or e.has("fboss") or e.has("host") or String(e["kind"]) == "boss"
 
+# простой враг без супер-ударов (fight.tres → moves_small)
+func _mv_plain(e: Dictionary) -> bool:
+	return not _fd().moves_small and _fd().moves_small_who.has(String(e["kind"])) and not _mv_host(e)
+
 # что умеет этот враг. Список короткий и собирается заново каждый раз: правки из P видны сразу
 func _mv_of(e: Dictionary) -> Array[MoveDef]:
 	var out: Array[MoveDef] = []
@@ -49,7 +53,7 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 	if st == "move":
 		_mv_tick(e, en, pos, dir, dist, delta)
 		return
-	if _fd().moves_on and not bool(e.get("under", false)) and not e.has("small"):
+	if _fd().moves_on and not _mv_plain(e) and not bool(e.get("under", false)) and not e.has("small"):
 		var cd := float(e.get("mv_cd", randf_range(1.5, 4.5))) - delta
 		if cd <= 0.0 and (st == "chase" or st == "idle"):
 			cd = 0.4

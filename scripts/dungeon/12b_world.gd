@@ -2745,10 +2745,18 @@ func _needs_tick(delta: float) -> void:
 			"frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	if need_rest < 50.0:
 		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "поспи или посиди (X)" if need_rest < 25.0 else "",
-			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55)})
+			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
 	_climate_items(items)
+	# холод и жара — одна полоска от середины, под последней из таких строк
+	var line := true
+	for j in range(items.size() - 1, -1, -1):
+		if not items[j].has("rest"):
+			items[j]["mid"] = true
+			items[j]["frac"] = _temp_now()
+			items[j]["line"] = line
+			line = false
 	var key := ""
 	for i2: Dictionary in items:
 		key += "%s|%s|%d;" % [i2["text"], i2["hint"], int(float(i2["frac"]) * 20.0)]

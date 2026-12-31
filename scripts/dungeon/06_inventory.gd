@@ -145,14 +145,19 @@ func _inv_rows() -> Array:
 		["Скорость", "%+d%%" % int(round(speed_bonus * 100.0))],
 		["Вампиризм", "%d%%" % int(round(lifesteal * 100.0))]]
 	if world_on and bool(call("_wdef").needs_enabled):
-		rows.append(["Бодрость", "%d / 100%s" % [int(need_rest), "  · нет сил" if need_rest < 25.0 else ""]])
-		rows.append(["Тепло", "%d / 100%s" % [int(need_warm), "  · холодно" if need_warm < 25.0 else ""]])
-		if need_cool < 99.0:
-			rows.append(["Прохлада", "%d / 100%s" % [int(need_cool), "  · жарко" if need_cool < 25.0 else ""]])
+		# число вместо строки — тонкая полоска: scripts/ui/need_line.gd
+		rows.append(["Бодрость", need_rest / 100.0])
+		rows.append(["Температура", _temp_now()])
 	if not surface:
 		rows.append(["Место", "%s · этаж %d/%d" % [String(biome["name"]), run_floor, last_floor]])
 	rows.append(["Убито", str(kills)])
 	return rows
+
+const NeedLine := preload("res://scripts/ui/need_line.gd")
+
+# тепло и прохлада одним числом: −1 замёрзла … 0 хорошо … 1 перегрелась
+func _temp_now() -> float:
+	return (need_warm - 100.0) / 100.0 if need_warm <= need_cool else (100.0 - need_cool) / 100.0
 
 var _inv_live_t := 0.0
 # игра под инвентарём идёт: здоровье, мана, тепло и бодрость в окне героя меняются на глазах
@@ -165,11 +170,14 @@ func _inv_live_tick(delta: float) -> void:
 	var ls := stats_grid.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion())
 	if ls.size() != rows.size() * 2 or range(rows.size()).any(func(i: int) -> bool: return (ls[i * 2] as Label).text != String(rows[i][0])):
 		if held.is_empty() and _win_drag_off.x < 0.0:
-			_refresh_inv()   # появилась или ушла строка («Прохлада»)
+			_refresh_inv()   # появилась или ушла строка
 		return
 	for i in rows.size():
+		if rows[i][1] is float:
+			(ls[i * 2 + 1] as NeedLine).put(float(rows[i][1]), String(rows[i][0]) == "Температура")
+			continue
 		var v := ls[i * 2 + 1] as Label
-		var low := String(rows[i][0]) in ["Бодрость", "Тепло", "Прохлада"] and String(rows[i][1]).to_int() < 25 or String(rows[i][0]) == "HP" and player_hp < max_hp * 0.3
+		var low := String(rows[i][0]) == "HP" and player_hp < max_hp * 0.3
 		v.text = String(rows[i][1])
 		v.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if low else Color(0.95, 0.95, 0.95))
 
@@ -224,6 +232,11 @@ func _refresh_inv() -> void:
 	for r: Array in rows:
 		var k := _mk_label(Vector2.ZERO, 14, stats_grid, Color(1, 1, 1, 0.6), false)
 		k.text = String(r[0])
+		if r[1] is float:
+			var nl := NeedLine.new()
+			nl.put(float(r[1]), String(r[0]) == "Температура")
+			stats_grid.add_child(nl)
+			continue
 		var v := _mk_label(Vector2.ZERO, 14, stats_grid, Color(0.95, 0.95, 0.95), false)
 		v.text = String(r[1])
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
