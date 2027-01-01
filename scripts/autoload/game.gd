@@ -34,6 +34,7 @@ func _ready() -> void:
 	apply_settings()
 	get_tree().node_added.connect(_glass_node)
 	get_tree().node_added.connect(_light_node)
+	add_child(UiLook.new())   # светлый вид меню и окон (config/ui_look.tres); после _glass_node: он решает последним
 	_apply_ui_font()
 	_plain_checks()
 
