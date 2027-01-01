@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Руки из-под земли"
-about = "Некромант поднимает руки из земли, они хватают"
+about = "Усыпитель поднимает руки из земли, они хватают"
 mobs = Array[String](["necro"])
 hosts = Array[String](["skeleton"])
 shape = 1

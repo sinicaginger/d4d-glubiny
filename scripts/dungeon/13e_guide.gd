@@ -48,7 +48,7 @@ func _gd_top() -> float:   # где под картой свободно
 	return 18.0 + CFG.minimap_size + 12.0 + 26.0 * ceilf(relics.size() / float(row))
 
 func _world_begin() -> void:
-	super()
+	await super()
 	_gd_read = false
 	_gd_lands.clear()
 	_gd_t = 0.0
