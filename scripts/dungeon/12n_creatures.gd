@@ -523,7 +523,17 @@ func _cr_go(c: Dictionary, goal: Vector3, sp: float, delta: float, stop: float) 
 	var q := p - lk.basis.z * go * delta
 	lk.step(delta, go)
 	if _find_free(_cell_of(q)) or not _find_free(_cell_of(p)):
-		lk.position = _bird_ground(q)
+		q = _bird_ground(q)
+		if _in_rock(q, 0.3) and not _in_rock(p, 0.3):      # камень: боком вдоль него
+			var s := float(c.get("side", 1.0))
+			for a: float in [0.8 * s, 1.5 * s, -0.8 * s, -1.5 * s]:
+				var o := _bird_ground(p + (q - p).rotated(Vector3.UP, a))
+				if not _in_rock(o, 0.3) and _find_free(_cell_of(o)):
+					c["side"] = signf(a)
+					lk.position = o
+					return false
+			return true
+		lk.position = q
 		return false
 	return true
 

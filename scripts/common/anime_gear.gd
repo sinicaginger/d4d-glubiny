@@ -596,7 +596,7 @@ static func _fit(p: Vector3, zone: String, b: Dictionary, half := 0.0) -> Vector
 					q.y = c[4] + (q.y - a[4]) * _rate(a[4] - rj["head"][1], c[4] - j["head"][1])
 				else:
 					q[i] = (c[i] + c[i + 3]) * 0.5 + (q[i] - (a[i] + a[i + 3]) * 0.5) * k
-			q.x = p.x * side * _rate(a[3], c[3])
+			q.x = p.x * side * minf(_rate(a[3], c[3]), _rate(a[5] - a[2], c[5] - c[2]) * 1.1)      # острые уши — не ширина головы
 	return Vector3(q.x * side, q.y, q.z)
 
 static func _limb(p: Vector3, a: String, b: String, k: String, rj: Dictionary, rm: Dictionary, j: Dictionary, m: Dictionary) -> Vector3:

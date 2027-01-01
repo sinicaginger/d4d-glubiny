@@ -1413,6 +1413,79 @@ func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 		# под землёй камни и уступы не мешают, мешает только вода
 		var uc := _cell_of(pos + mv)
 		return pos + mv if _inb(uc.x, uc.y) and pool_map[_idx(uc.x, uc.y)] == 0 else pos
+	return _round_rock(e, pos, _estep(e, pos, mv), mv)
+
+const ROCK_SEE := 0.35      # м: на столько вперёд враг видит камень
+const ROCK_TIRED := 4.0     # с: столько топчется у камня на месте, потом протискивается, а не стоит вечно
+
+# камень на пути: обходит боком и держится выбранной стороны, пока путь прямо не откроется
+func _round_rock(e: Dictionary, pos: Vector3, np: Vector3, mv: Vector3) -> Vector3:
+	var len := Vector2(mv.x, mv.z).length()
+	if not surface or len < 0.00001 or float(e.get("rock_go", 0.0)) > _t or e.has("sky"):
+		return np
+	var r := float(e["rad"]) * 0.8
+	if float(e.get("rock_way", 0.0)) > _t and bool(e["aggro"]) and not bool(e.get("nudged", false)) and (e["vel"] as Vector3).length_squared() < 1.0 \
+			and mv.dot(player.global_position - pos) > 0.0:      # сбоку не обойти: идёт к герою по карте, где камни уже отмечены
+		var pd := _path_dir(pos)
+		if pd != Vector3.ZERO:
+			mv = pd * len
+			np = _estep(e, pos, mv)
+	var fwd := Vector3(mv.x, 0.0, mv.z) / len
+	var see := maxf(ROCK_SEE, len)
+	if not _in_rock(pos + fwd * see, r) and (np == pos or not _in_rock(np, r)):
+		return np
+	if _in_rock(pos, r):      # уже в камне: появился в нём или его туда втолкнули — выходит к ближайшему свободному месту
+		if not e.has("rock_out") or (e["rock_out"] as Vector3).distance_squared_to(pos) < 0.02 or (e["rock_out"] as Vector3).distance_squared_to(pos) > 40.0:
+			e["rock_out"] = _rock_exit(pos, r)
+		var to: Vector3 = (e["rock_out"] as Vector3) - pos
+		to.y = 0.0
+		return pos + to.limit_length(len)
+	e.erase("rock_out")
+	if bool(e.get("nudged", false)) or (e["vel"] as Vector3).length_squared() > 1.0:      # толкнули: сам он никуда не шёл
+		return pos if _in_rock(np, r) else np
+	# топчется на месте
+	if not e.has("rock_at") or (e["rock_at"] as Vector3).distance_squared_to(pos) > 4.0 or _t - float(e["rock_last"]) > 2.0:
+		e["rock_at"] = pos
+		e["rock_t"] = _t
+	e["rock_last"] = _t
+	if _t - float(e["rock_t"]) > 0.8:
+		e["rock_way"] = _t + 3.0
+	if _t - float(e["rock_t"]) > ROCK_TIRED:
+		e.erase("rock_at")
+		e["rock_go"] = _t + 1.5
+		return np
+	var side := float(e.get("rock_side", 0.0))
+	if side == 0.0 or float(e.get("rock_hold", 0.0)) < _t:
+		side = 0.0
+		for a: float in [0.5, 1.0, 1.5]:      # с какой стороны камень кончается раньше
+			var left := not _in_rock(pos + fwd.rotated(Vector3.UP, a) * 1.2, r)
+			if left != not _in_rock(pos + fwd.rotated(Vector3.UP, -a) * 1.2, r):
+				side = 1.0 if left else -1.0
+				break
+		if side == 0.0:
+			side = 1.0 if randf() < 0.5 else -1.0
+	e["rock_hold"] = _t + 3.0
+	for s: float in [side, -side]:
+		for a: float in [0.4, 0.8, 1.2, 1.6, 2.0, 2.5]:
+			var v := fwd.rotated(Vector3.UP, a * s)
+			if _in_rock(pos + v * see, r):
+				continue
+			var q := _estep(e, pos, v * len)
+			if (q - pos).length_squared() > len * len * 0.1 and not _in_rock(q, r):
+				e["rock_side"] = s
+				return q
+	return pos
+
+func _rock_exit(pos: Vector3, r: float) -> Vector3:
+	for far: float in [0.5, 1.0, 1.6, 2.4, 3.5, 5.0]:
+		for i in 10:
+			var q := pos + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * i / 10.0)
+			if _free_at(q, 0.2) and not nomob_cells.has(_cell_of(q)) and not _in_rock(Vector3(q.x, _surf_raw(q.x, q.z), q.z), r):
+				return q
+	return pos + Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU) * 3.0
+
+# шаг по карте клеток: стены, обрывы, лестницы
+func _estep(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	if bool(e["flying"]):
 		return _slide(pos, mv, float(e["rad"]))
 	var drop := 99.0 if float(e.get("kicked", 0.0)) > 0.0 else 4.6
