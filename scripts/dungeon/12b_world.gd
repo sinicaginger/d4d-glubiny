@@ -333,10 +333,10 @@ func _explore_tick(delta: float) -> void:
 		var zi := _land_index(pc)
 		if zi != _cur_land and not _rm_on():   # в мире с зонами о новой земле говорит 12w_realms.gd
 			if _cur_land >= 0:
-				_title("%s\n%s" % [_surf_biome_at(pc).title, call("_rm_words", _land_levels(zi).x)], 4.0)
+				call("_land_say", _surf_biome_at(pc).title, _land_levels(zi).x, "land%d" % zi, false)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
-					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", _surf_biome_at(pc).title)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", _surf_biome_at(pc).title, call("_rmd").big_title)
 			_cur_land = zi
 	if not surf_found.has("skyway") and _sw_on(player.global_position):
 		surf_found.append("skyway")
