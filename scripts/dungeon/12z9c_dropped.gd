@@ -161,7 +161,7 @@ func _drop_show(p: Dictionary) -> void:
 		_drop_spots(p)
 	for t: Dictionary in th:
 		_drop_node(p, t)
-	if _death().leave_on_map and not th.is_empty():
+	if _death().leave_on_map and not th.is_empty() and not p.has("thrown"):   # брошенное рукой (12z9k_throw_things.gd) на карте не метим
 		surf_marks.append({"cell": _cell_of(Vector3(float(p["at"][0]), 0, float(p["at"][2]))), "kind": "my_things", "always": true, "pile": p})
 
 # как она выглядит и зовётся

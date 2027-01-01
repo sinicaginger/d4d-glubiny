@@ -261,5 +261,8 @@ func _debris(pos: Vector3, col: Color, sz: float) -> void:
 	b.tree_exiting.connect(func(): debris_nodes.erase(b), CONNECT_ONE_SHOT)
 	var tw := b.create_tween()
 	tw.tween_interval(randf_range(2.5, 4.0))
+	if Vanish.on():
+		tw.tween_callback(Vanish.lie.bind(b))
+		return
 	tw.tween_property(m, "scale", Vector3(0.01, 0.01, 0.01), 0.5)
 	tw.tween_callback(b.queue_free)

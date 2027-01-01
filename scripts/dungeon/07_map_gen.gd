@@ -1440,6 +1440,10 @@ func _burst(pos: Vector3, col: Color, n: int, spd := 4.0) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = col
+	if Vanish.on():
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_fx_add(pos, mat, fx_mesh, n, spd, 0.75, 0.0)
+		return
 	for i in range(n):
 		var m := MeshInstance3D.new()
 		m.mesh = fx_mesh
@@ -1448,6 +1452,58 @@ func _burst(pos: Vector3, col: Color, n: int, spd := 4.0) -> void:
 		world_root.add_child(m)
 		fx.append({"node": m, "life": 0.55, "max": 0.55,
 			"vel": Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * spd})
+
+# крошки, которые не сжимаются, а гаснут: размер у каждой свой и до конца один. spin — кувыркаются (щепки)
+func _fx_add(pos: Vector3, mat: StandardMaterial3D, mesh: Mesh, n: int, spd: float, life: float, spin: float) -> void:
+	for i in range(n):
+		var m := MeshInstance3D.new()
+		m.mesh = mesh
+		m.material_override = mat
+		m.position = pos
+		m.scale = Vector3.ONE * (randf_range(0.6, 1.2) if spin > 0.0 else randf_range(0.25, 0.65))
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world_root.add_child(m)
+		var f := {"node": m, "life": life, "max": life, "mat": mat,
+			"vel": Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * spd}
+		if spin > 0.0:
+			m.rotation = Vector3(randf(), randf(), randf()) * TAU
+			f["spin"] = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * spin
+		fx.append(f)
+
+# щепки: плоские лучины летят, кувыркаются, ложатся на землю и ещё лежат
+var _chip_mesh: BoxMesh
+func _chips(pos: Vector3, col: Color, n: int, spd := 3.0) -> void:
+	if not Vanish.on():
+		_burst(pos, col, n, spd)
+		return
+	if fx.size() > 240:
+		return
+	if _chip_mesh == null:
+		_chip_mesh = BoxMesh.new()
+		_chip_mesh.size = Vector3(0.05, 0.018, 0.2)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = 1.0
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	_fx_add(pos, mat, _chip_mesh, n, spd, randf_range(3.0, 4.5), 14.0)
+
+# искра живого огня: поднимается, качается и гаснет
+func _spark_up(pos: Vector3, col: Color) -> void:
+	if not Vanish.on():
+		_burst(pos, col, 1, 0.8)
+		return
+	if fx.size() > 240:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col.r * 1.6, col.g * 1.6, col.b * 1.6)
+	_fx_add(pos, mat, fx_mesh, 1, 0.25, 1.1, 0.0)
+	var f: Dictionary = fx.back()
+	f["up"] = true
+	(f["node"] as Node3D).scale *= 0.35
+	f["vel"] = Vector3(randf_range(-0.2, 0.2), randf_range(0.5, 0.9), randf_range(-0.2, 0.2))
 
 func _update_fx(delta: float) -> void:
 	for i in range(fx.size() - 1, -1, -1):
@@ -1464,13 +1520,24 @@ func _update_fx(delta: float) -> void:
 			fx.remove_at(i)
 			continue
 		var v: Vector3 = f["vel"]
-		v.y -= 9.0 * delta
+		if f.has("up"):
+			v.x += sin(_t * 9.0 + n.position.y * 6.0) * delta * 1.5
+		else:
+			v.y -= 9.0 * delta
 		f["vel"] = v
 		n.position += v * delta
 		var gy := _fh(_cell_of(n.position)) + 0.05
 		if n.position.y < gy and n.position.y > gy - 0.6:
 			n.position.y = gy
 			f["vel"] = Vector3(v.x * 0.5, 0, v.z * 0.5)
+			if f.has("spin"):      # легла плашмя
+				f.erase("spin")
+				n.rotation = Vector3(randf_range(-0.15, 0.15), n.rotation.y, randf_range(-0.15, 0.15))
+		if f.has("mat"):
+			if f.has("spin"):
+				n.rotation += (f["spin"] as Vector3) * delta
+			(f["mat"] as StandardMaterial3D).albedo_color.a = smoothstep(0.0, 0.45 if float(f["max"]) < 2.0 else 0.2, float(f["life"]) / float(f["max"]))
+			continue
 		n.scale = Vector3.ONE * (float(f["life"]) / float(f["max"]))
 
 # сцена из res://scenes/entities (кэшируется)

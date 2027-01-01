@@ -48,7 +48,9 @@ func _update_fx(delta: float) -> void:
 # ───── СЛЕД КЛИНКА ─────
 
 func _sfx_kind() -> String:
-	var form := int(get("_fg_form")) if get("_fg_form") != null else -1
+	if swing_what == "fist":
+		return "wide" if combo_step == 2 else "stab"
+	var form := int(get("_fg_form")) if get("_fg_form") != null and swing_what == "" else -1
 	match form:
 		0: return "cut"
 		1: return "stab"
@@ -132,6 +134,8 @@ func _sfx_start() -> void:
 	var col := _sfx_col(w)
 	_sfx_at = player.global_position
 	if kind == "stab":
+		if swing_what == "fist":   # кулак идёт на высоте плеча: первый левый, второй правый
+			at += up * 0.36 - right * (0.3 if combo_step == 0 else 0.1)
 		_sfx_cut = _sfx.stab(at + fwd * 0.3 + right * 0.15, fwd, reach * 1.1, 0.8 if last else 0.6, col)
 		_sfx.motes(Transform3D(Basis.IDENTITY, at + fwd * reach), 1, 0.6, 0.6, 0.7, col)
 		return

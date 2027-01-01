@@ -12,7 +12,7 @@ const STAY := 3       # кадров после последней вещи
 
 static var _by_name := {}   # имя → общий шейдер
 static var _keep := []      # готовые материалы: пусть живут
-static var _todo := []      # [материал или путь к .gdshader, сетка или null]
+static var _todo := []      # [материал или путь к .gdshader, сетка или null, прозрачность узла — если нужна]
 static var _asked := false
 static var _out: Array[Node] = []
 static var _left := 0
@@ -70,6 +70,8 @@ static func _put(cam: Camera3D, it: Array) -> void:
 	mi.material_override = m
 	mi.scale = Vector3.ONE * 0.001
 	mi.position = Vector3(0, 0, -1)
+	if it.size() > 2:      # прозрачность узла — отдельная подготовка (Vanish: вещь тает)
+		mi.transparency = it[2]
 	mi.ignore_occlusion_culling = true
 	cam.add_child(mi)
 	_out.append(mi)

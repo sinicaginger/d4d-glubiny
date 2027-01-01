@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 19
+times = 2
+gap = 10.0
+text = "Вещь в руке может полететь ({throw})"
+topic = "Бой"
+title = "Бросок"
+note = "Всё, что в руке, может полететь: пока {throw} нажата, видна дуга, отпущена — вещь в воздухе. На еду приходят звери, руда звенит, уголь разгорается, слизь липнет. Остальное ложится в траву и ждёт."
+pics = PackedStringArray("ore", "coal", "goo", "bilberry")

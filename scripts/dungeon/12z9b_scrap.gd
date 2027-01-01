@@ -410,7 +410,7 @@ func _scr_hit(s: Dictionary, at: Vector3, power: float) -> void:
 	_near_n = -1
 	_hero_save()
 
-# разваливается на куски: разлетаются, кувыркаются и пропадают
+# разваливается на куски: разлетаются, кувыркаются и лежат, пока на них смотрят
 func _scr_crash(s: Dictionary, away: Vector3) -> void:
 	var k: ScrapKindDef = s["kind"]
 	var h: Vector3 = s["half"]
@@ -436,6 +436,9 @@ func _scr_crash(s: Dictionary, away: Vector3) -> void:
 		move.call(0.0)
 		var tw := mi.create_tween()
 		tw.tween_method(move, 0.0, 1.0, randf_range(0.4, 0.65))
+		if Vanish.on():
+			tw.tween_callback(Vanish.lie.bind(mi))
+			continue
 		tw.tween_interval(randf_range(1.6, 2.6))
 		tw.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.3)
 		tw.tween_callback(mi.queue_free)
