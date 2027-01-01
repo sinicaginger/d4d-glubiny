@@ -74,7 +74,7 @@ func _rope_prompt() -> Dictionary:
 	if not t.is_empty():
 		return {"kind": "torch", "pos": t["pos"], "light": t}
 	var f := _fire_near() if r.is_empty() else {}
-	return {"kind": "campfire", "pos": (f["pos"] as Vector3) + Vector3(0, 0.6, 0)} if not f.is_empty() else r
+	return {"kind": "campfire", "pos": (f["pos"] as Vector3) + Vector3(0, 0.6, 0), "back": true} if not f.is_empty() else r
 
 func _interact_text(it: Dictionary) -> String:
 	match String(it.get("kind", "")):
