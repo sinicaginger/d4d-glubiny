@@ -502,7 +502,7 @@ func _cr_glow(lk: CreatureLook, k: CreatureDef, delta: float) -> void:
 		lk.lamp_k = move_toward(lk.lamp_k, (1.0 if not surface or _is_night() else 0.35) * (1.25 if _clim < -0.01 else 1.0), delta * 0.5)
 	if CreatureLook.is_flame(k.form) and randf() < delta * (2.2 - 1.8 * lk.doze):
 		var a := randf() * TAU
-		_burst(lk.global_position + Vector3(cos(a) * 0.2, lk.top * randf_range(0.5, 0.95), sin(a) * 0.2), k.glow.lerp(k.belly, randf()), 1, 0.8)
+		_spark_up(lk.global_position + Vector3(cos(a) * 0.2, lk.top * randf_range(0.5, 0.95), sin(a) * 0.2), k.glow.lerp(k.belly, randf()))
 	elif CreatureLook.is_bolt(k.form) and randf() < delta * (1.2 - lk.doze):
 		_burst(lk.global_position + Vector3(0, lk.top * randf_range(0.3, 0.8), 0), k.glow, 1, 2.2)
 
@@ -616,7 +616,7 @@ func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 		_log("Новое существо: %s%s. Альбом — %s" % [k.title, ", да ещё редкого окраса" if rare else "", _crd().key_album], Color(0.8, 1.0, 0.75))
 	if not _cr_told and cr_team.is_empty() and not cr_book.values().any(func(b: Dictionary) -> bool: return int(b.get("n", 0)) > 0):
 		_cr_told = true
-		_say("Подкрадись (%s) и угости. %s — бросить угощение издалека" % [CFG.key_sneak, _crd().key_lure], 5.0)
+		_say("Тихие шаги (%s) его не пугают, угощение радует. %s бросает его издалека" % [CFG.key_sneak, _crd().key_lure], 5.0)
 
 # ───── УГОЩЕНИЕ ─────
 

@@ -58,7 +58,7 @@ func _glow_give() -> void:
 	elif not _add_to_inv(_make_glow(n)):
 		_glow_given = false
 		return
-	_log("Светящиеся палочки ×%d: возьми в руку и брось в темноту (или клавиша «%s»)" % [n, _glow_def().key], Color(0.6, 1.0, 0.65))
+	_log("Светящиеся палочки ×%d: летят в темноту из руки или клавишей «%s»" % [n, _glow_def().key], Color(0.6, 1.0, 0.65))
 
 func _prog_save(h: Dictionary) -> void:
 	super(h)
@@ -100,7 +100,7 @@ func _glow_throw() -> void:
 	if not surface and not gd.in_caves:
 		return
 	if not _take_one("glow"):
-		_say("Светящихся палочек нет: сделай у костра или купи у торговца", 1.8)
+		_say("Светящиеся палочки кончились. Новые делают у костра, есть они и у торговца", 1.8)
 		return
 	_recalc()
 	_glow_cd = 0.35
@@ -109,7 +109,8 @@ func _glow_throw() -> void:
 		if _orbit_on():
 			player.rotation.y = _face_yaw()
 			face_t = 0.6
-		swing_t = maxf(swing_t, 0.35)
+		swing_t = maxf(swing_t, 0.7)
+		swing_what = "throw"
 	var dir := _aim_dir()
 	var from := _eye()
 	var hit := _rope_ray(from, from + dir * 0.9)   # вплотную к стене — не сквозь неё

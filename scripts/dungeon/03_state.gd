@@ -4,7 +4,11 @@ extends "res://scripts/dungeon/02_api.gd"
 
 # ───────────────────────── СОСТОЯНИЕ ─────────────────────────
 
-var scr := "play"
+var scr := "play":
+	set(v):
+		if v != "play":
+			Rec.widen()   # рилс «чётче»: вернуть обычное окно раньше, чем меню разложит свои окна
+		scr = v
 var sv: Dictionary = {}
 var cls := 0          # номер класса (Game.classes); вещи и бонусы — через Game.hero_def(cls)
 var biome: Dictionary = {}
@@ -86,6 +90,7 @@ var torch_lights: Array[OmniLight3D] = []
 # игрок
 var attack_cd := 0.0
 var swing_t := 0.0
+var swing_what := ""       # чем этот взмах, если не оружием: "fist" кулак, "item" вещь в руке, "throw" бросок (11a_aim.gd)
 # бой: уворот, шквал, серия, захват (11_combat.gd, конец)
 var dodge_t := 0.0
 var dodge_age := 9.0

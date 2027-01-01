@@ -12,5 +12,5 @@ places = Array[String](["home", "trakt", "keep"])
 mobs = Array[String](["mimic"])
 mob_chance = 0.5
 block = 0.78
-angle = 95
+angle = 130
 armor = 1

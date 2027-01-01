@@ -410,7 +410,10 @@ func _fish_tick(delta: float) -> void:
 			el = 0.8
 			var k := minf(1.0, _fish_t / 0.28)
 			_fish_thing.global_position = _fish_from.lerp(player.global_position + Vector3(0, 0.1, 0), k)
-			_fish_thing.scale = Vector3.ONE * (1.0 - 0.75 * k)
+			if Vanish.on():
+				Vanish.dim(_fish_thing, smoothstep(0.6, 1.0, k))
+			else:
+				_fish_thing.scale = Vector3.ONE * (1.0 - 0.75 * k)
 			if k >= 1.0:
 				_fish_stop()
 				return

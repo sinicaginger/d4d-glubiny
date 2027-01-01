@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9i_dangers.gd"
+extends "res://scripts/dungeon/12z9i2_home_worth.gd"
 # БОЛЬШИЕ ГРИБЫ (config/fairy_trees, plant = Гриб): у них своё здоровье (hp). Бьют чем угодно, гриб качается и рассыпается на обычные (gives).
 # Прячет и возвращает их то же, что и деревья (12y_axe.gd). Сбитые помнит мир: sv["mushrooms"] = {"x,y" → рассветов прошло}.
 
@@ -120,14 +120,24 @@ func _bgm_fall(c: Vector2i, r: Array, nd: Node3D, away: Vector3) -> void:
 	_noise_at(nd.position, 6.0)
 	shake = maxf(shake, 0.16)
 	var tw := nd.create_tween()
-	tw.tween_property(nd, "scale", Vector3(1.25, 0.06, 1.25), 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(nd, "scale", Vector3.ONE * 0.01, 0.12)
-	tw.tween_callback(nd.queue_free)
+	if Vanish.on():      # валится набок и тает
+		var ax := Vector3.UP.cross(away).normalized()
+		tw.tween_method(func(v: float) -> void: nd.basis = Basis(ax, v), 0.0, 1.35, 0.32 * sqrt(tall)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_interval(0.8)
+		tw.tween_callback(Vanish.melt.bind(nd, 1.6))
+	else:
+		_bgm_flat(tw, nd)
 	if _materials().has(f.gives):
 		var s := {"o": nd.position, "half": Vector3(0.3, tall * 0.35, 0.3)}
 		for i in randi_range(mini(f.gives_count.x, f.gives_count.y), maxi(f.gives_count.x, f.gives_count.y)):
 			_scr_throw(s, [f.gives, 1], away)
 	_hero_save()
+
+# прежний вид: сплющивается и сжимается
+func _bgm_flat(tw: Tween, nd: Node3D) -> void:
+	tw.tween_property(nd, "scale", Vector3(1.25, 0.06, 1.25), 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(nd, "scale", Vector3.ONE * 0.01, 0.12)
+	tw.tween_callback(nd.queue_free)
 
 # ───── ГДЕ ИСКАТЬ ─────
 

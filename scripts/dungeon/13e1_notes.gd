@@ -36,7 +36,7 @@ func _nt_explain() -> void:
 		if silent:
 			continue
 		var by := _elm().title(ElementsDef.beaten_by(_nt_el)).to_lower() if _nt_el > 0 else ""
-		_log(t.text.format({"name": _gd_who, "el": _elm().title(_nt_el).to_lower(), "by": by, "sit": CFG.key_sit}), Color(1.0, 0.95, 0.8))
+		_log(t.text.format({"name": _gd_who, "el": _elm().title(_nt_el).to_lower(), "by": by, "sit": CFG.key_sit, "throw": _phys().key_throw}), Color(1.0, 0.95, 0.8))
 		_nt_wait = CFG.hint_time
 		return
 
@@ -71,6 +71,8 @@ func _nt_fits(t: GuideTipDef) -> bool:
 					return false
 				var q := (e["node"] as Node3D).global_position
 				return q.distance_squared_to(p) < 196.0 and not _in_firelight(q) and _in_firelight(q, 3.0))
+		19:
+			return _throw_hint_now()
 	return false
 
 # ───── ВКЛАДКА ─────
@@ -88,7 +90,7 @@ func _nt_list() -> Array:
 			return t.note != "" and t.enabled and t.topic == topic and _nt_seen(t.resource_path.get_file().get_basename()))
 		if not ts.is_empty():
 			out.append([topic, ts.map(func(t: GuideTipDef) -> Dictionary:
-				return {"title": t.title, "text": t.note.replace("{sit}", CFG.key_sit), "chain": t.chain,
+				return {"title": t.title, "text": t.note.replace("{sit}", CFG.key_sit).replace("{throw}", _phys().key_throw), "chain": t.chain,
 					"new": _news_fresh("notes").has(t.resource_path.get_file().get_basename()),
 					"pics": Array(t.pics).map(func(p: String) -> Texture2D: return load(p) if p.begins_with("res://") else _wheel_icon(p))})])
 	return out

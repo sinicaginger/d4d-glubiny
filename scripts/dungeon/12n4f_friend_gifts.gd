@@ -80,6 +80,9 @@ func _gf_pop(n: Node3D, stay: float) -> void:
 	var tw := n.create_tween()
 	tw.tween_property(n, "scale", s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(stay)
+	if Vanish.on():
+		tw.tween_callback(Vanish.melt.bind(n, 0.5))
+		return
 	tw.tween_property(n, "scale", s * 0.05, 0.25)
 	tw.tween_callback(n.queue_free)
 
@@ -302,8 +305,9 @@ func _gf_tick(q: Dictionary, delta: float) -> bool:
 			if not is_instance_valid(n):
 				return false
 			var rn: Node3D = n
-			rn.scale = Vector3.ONE * clampf(float(q["t"]) / 0.5, 0.05, 1.0)
-			(q["light"] as OmniLight3D).light_energy = 1.8 * rn.scale.x + 0.3 * sin(_t * 19.0)
+			var rk := clampf(float(q["t"]) / (FIRE_DIE if Vanish.on() else 0.5), 0.0, 1.0)
+			_flame_life(rn, rk)
+			(q["light"] as OmniLight3D).light_energy = 1.8 * rk + 0.3 * rk * sin(_t * 19.0)
 			for e: Dictionary in _gf_foes(rn.global_position, GF_RING_R + 0.7):
 				if _el_foe(e) != 1 and not _el_wet(e):
 					e["burn_t"] = maxf(float(e["burn_t"]), 1.2)
@@ -408,7 +412,10 @@ func _gf_gust(d: CreatureDef, pw: float, dmg: float) -> void:
 		n.rotation.y = atan2(dir.x, dir.z) + 0.35
 		var tw := n.create_tween()
 		tw.tween_property(n, "position", n.position + dir.rotated(Vector3.UP, 0.35) * randf_range(4.5, 7.5), 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-		tw.parallel().tween_property(n, "scale", Vector3(0.02, 0.02, 0.3), 0.55).set_ease(Tween.EASE_IN)
+		if Vanish.on():
+			tw.parallel().tween_property(n, "transparency", 1.0, 0.55).set_ease(Tween.EASE_IN)
+		else:
+			tw.parallel().tween_property(n, "scale", Vector3(0.02, 0.02, 0.3), 0.55).set_ease(Tween.EASE_IN)
 		tw.tween_callback(n.queue_free)
 	for e: Dictionary in _gf_foes(p, 7.0):
 		var v := (e["node"] as Node3D).global_position - p

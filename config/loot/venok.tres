@@ -11,4 +11,4 @@ icon = "lt_venok"
 kind = 2
 places = Array[String](["meadow", "home", "wilds"])
 armor = 0.5
-regen = 0.5
+pal = 0.2

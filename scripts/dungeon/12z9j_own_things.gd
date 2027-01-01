@@ -38,9 +38,12 @@ func _own_hide(delta: float) -> void:
 	elif is_instance_valid(_own_bush):
 		var n := _own_bush
 		_own_bush = null
-		var tw := n.create_tween()
-		tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.16)
-		tw.tween_callback(n.queue_free)
+		if Vanish.on():
+			Vanish.melt(n, 0.3)
+		else:
+			var tw := n.create_tween()
+			tw.tween_property(n, "scale", Vector3.ONE * 0.05, 0.16)
+			tw.tween_callback(n.queue_free)
 		_burst(n.global_position + Vector3(0, 0.6, 0), Color(0.42, 0.55, 0.25), 10, 2.5)
 
 func _own_grow(at: Vector3) -> Node3D:

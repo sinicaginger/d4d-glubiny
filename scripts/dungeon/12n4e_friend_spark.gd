@@ -93,8 +93,34 @@ func _spark_fire(at: Vector3, size: float, time: float, who: Dictionary) -> void
 	var l := _flame_light(root, 1.0)
 	var s := {"node": root, "light": l, "t": time, "k": 0.05}
 	s.merge(who)
-	root.scale = Vector3.ONE * 0.05
+	_flame_life(root, 0.05)
 	_sparks.append(s)
+
+# сколько в огне жизни, 0…1. Языки не сжимаются: оседают и рвутся, остаются редкие искры (shaders/campfire.gdshader → life)
+const FIRE_DIE := 2.2            # угасает столько секунд
+func _flame_life(root: Node3D, k: float) -> void:
+	if not Vanish.on():
+		root.scale = Vector3.ONE * maxf(k, 0.05)
+		return
+	for n: Node in root.get_children():
+		if n is MultiMeshInstance3D and (n as MultiMeshInstance3D).material_override is ShaderMaterial and n.has_meta("flame"):
+			((n as MultiMeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("life", k)
+		elif n.has_meta("flame"):
+			Vanish.dim(n, 1.0 - k)
+
+# погасло: над местом ещё недолго тянется дымок
+func _flame_smoke(at: Vector3) -> void:
+	var d := _fire_def()
+	if not Vanish.on() or not d.smoke:
+		return
+	var s := _smoke_node(_fr_root)
+	s.global_position = at
+	_smoke_shape(s, d, 3.2, 0.0, 60.0, false, d.smoke_color)
+	var tw := s.create_tween()
+	var show := func(x: float) -> void: s.set_instance_shader_parameter("shape", Vector4(3.2, 0.22 * x, 60.0, 0.0))
+	tw.tween_method(show, 0.0, 1.0, 0.8)
+	tw.tween_method(show, 1.0, 0.0, 3.0)
+	tw.tween_callback(s.queue_free)
 
 func _flame_light(root: Node3D, y: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -120,6 +146,7 @@ func _flame(root: Node3D, at: Vector3, size: float) -> Node3D:
 		mi.custom_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 8, 6))
 		mi.visibility_range_end = 90.0
 		n = mi
+		n.set_meta("flame", true)
 		root.add_child(n)
 	else:
 		n = Node3D.new()
@@ -128,17 +155,20 @@ func _flame(root: Node3D, at: Vector3, size: float) -> Node3D:
 		_vox_box(Vector3(-0.25, 0.0, -0.25), Vector3(0.25, 0.6, 0.25), Color(1.0, 0.55, 0.15))
 		_vox_box(Vector3(-0.12, 0.6, -0.12), Vector3(0.12, 0.95, 0.12), Color(1.0, 0.85, 0.3))
 		_vox_flush(n)
+		n.set_meta("flame", true)
 	n.position = at
 	n.scale = Vector3.ONE * size
 	return n
 
 func _spark_out(i: int) -> void:
 	if is_instance_valid(_sparks[i]["node"]):
+		_flame_smoke((_sparks[i]["node"] as Node3D).global_position + Vector3(0, 0.5, 0))
 		(_sparks[i]["node"] as Node3D).queue_free()
 	_sparks.remove_at(i)
 
 func _fr_tick(delta: float) -> void:
 	super(delta)
+	var die := FIRE_DIE if Vanish.on() else 0.6
 	for i in range(_sparks.size() - 1, -1, -1):
 		var s: Dictionary = _sparks[i]
 		if not is_instance_valid(s["node"]):
@@ -149,17 +179,17 @@ func _fr_tick(delta: float) -> void:
 		if s.has("e"):
 			var e: Dictionary = s["e"]
 			if not is_instance_valid(e["node"]) or float(e["hp"]) <= 0.0:
-				s["t"] = minf(float(s["t"]), 0.4)      # догорает на месте
+				s["t"] = minf(float(s["t"]), die * 0.7)      # догорает на месте
 			else:
 				if _el_wet(e):      # забежал в воду — потух
 					e["burn_t"] = 0.0
-					s["t"] = minf(float(s["t"]), 0.3)
+					s["t"] = minf(float(s["t"]), 0.4)
 				root.global_position = (e["node"] as Node3D).global_position
 		elif _spark_felled(s["tree"]):
-			s["t"] = minf(float(s["t"]), 0.4)
+			s["t"] = minf(float(s["t"]), die * 0.7)
 		if float(s["t"]) <= 0.0:
 			_spark_out(i)
 			continue
-		s["k"] = move_toward(float(s["k"]), clampf(float(s["t"]) / 0.8, 0.05, 1.0), delta * 3.0)
-		root.scale = Vector3.ONE * float(s["k"])
+		s["k"] = move_toward(float(s["k"]), clampf(float(s["t"]) / (FIRE_DIE if Vanish.on() else 0.8), 0.0 if Vanish.on() else 0.05, 1.0), delta * 3.0)
+		_flame_life(root, float(s["k"]))
 		(s["light"] as OmniLight3D).light_energy = float(s["k"]) * (1.5 + 0.35 * sin(_t * 17.0 + float(i)) + 0.2 * sin(_t * 29.0))

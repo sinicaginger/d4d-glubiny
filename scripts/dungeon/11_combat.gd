@@ -82,7 +82,7 @@ func _attack() -> void:
 				return
 			var needs_ammo := not w.has("noammo")
 			if needs_ammo and not _take_one("ammo"):
-				_say("Нет стрел! Подбери выпущенные — они лежат там, куда попали.", 1.6)
+				_say("Стрелы кончились. Выпущенные лежат там, куда попали", 1.6)
 				attack_cd = 0.5
 				return
 			if not bool(S.get("quiver", false)):
@@ -110,6 +110,7 @@ func _attack() -> void:
 				combo_last = now + int((attack_cd / _hero_k() + CFG.combo_window) * 1000.0)
 			swing_t = 1.0
 			swing_pending = true
+			swing_what = "fist" if hand.is_empty() else "" if use == "weapon" else "item"
 			_hero_lunge(float(w.get("reach", 2.0)) * CFG.hero_reach)
 			Audio.play("swing", player.global_position)
 			Audio.voice("attack", player.global_position, combo_step == 2)

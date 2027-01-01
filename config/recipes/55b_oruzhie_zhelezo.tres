@@ -8,6 +8,7 @@ title = "Оружие из железа"
 description = "Тяжёлое, холодное, надёжное."
 where = 1
 basic = true
+at_home = true
 need_1 = "ore"
 count_1 = 6
 need_2 = "wood"

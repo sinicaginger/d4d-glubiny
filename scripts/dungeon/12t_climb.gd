@@ -398,7 +398,7 @@ func _clb_fall(high: bool) -> void:
 	Audio.play("shield_surf", p, -8.0)
 	if high and _t - _clb_said > 40.0 and _rope_def().enabled:
 		_clb_said = _t
-		_say("Высоко, руками не выйдет: тут нужна верёвка" if _rope_count() == 0 else "Высоко, руками не выйдет: закинь верёвку (E)", 2.5)
+		_say("Высоко для рук. Сюда достанет верёвка" if _rope_count() == 0 else "Высоко для рук. Верёвка достанет (E)", 2.5)
 
 func _clb_slip(on_floor: bool, delta: float) -> bool:
 	var d := _clb_def()
