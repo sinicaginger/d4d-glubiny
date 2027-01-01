@@ -4,7 +4,8 @@ extends Node3D
 ## Все вещи созданы заранее и берутся по кругу: в бою ничего не создаётся.
 ## Шейдеры видеокарта готовит под экраном загрузки (warm_list → _fx_list в 13f → ShaderWarm), а не во время первого удара.
 
-const COUNT := {"slash": 8, "streak": 28, "flash": 14, "wave": 6, "motes": 12}
+const COUNT := {"slash": 8, "streak": 28, "flash": 14, "wave": 6, "motes": 12, "flakes": 6}
+const FLAKES := 300   # чешуек с одного побеждённого
 const MOTES := 56   # огоньков в одной сетке
 ## виды (StrikeFxDef.look): кромка, вуаль, нити, ширина вуали, искры
 const LOOKS := [
@@ -41,7 +42,7 @@ func _init(d: StrikeFxDef) -> void:
 		_next[k] = 0
 
 static func _mesh(k: String) -> ArrayMesh:
-	return _dots() if k == "motes" else _strip(48 if k == "slash" or k == "wave" else (12 if k == "streak" else 1))
+	return _dots(MOTES) if k == "motes" else _dots(FLAKES) if k == "flakes" else _strip(48 if k == "slash" or k == "wave" else (12 if k == "streak" else 1))
 
 ## всё, что надо подготовить до первого удара: [шейдер, сетка]
 static func warm_list() -> Array:
@@ -69,16 +70,16 @@ static func _strip(n: int) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
-static func _dots() -> ArrayMesh:
+static func _dots(n: int) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for i in MOTES:
+	for i in n:
 		for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 			v.append(Vector3(c.x - 0.5, c.y - 0.5, 0))
 			uv.append(c)
-			uv2.append(Vector2((float(i) + 0.5) / MOTES, 0))
+			uv2.append(Vector2((float(i) + 0.5) / n, 0))
 		ix.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -203,6 +204,14 @@ func wave(at: Vector3, radius: float, tall: float, life: float, col: Color) -> v
 	m.set_shader_parameter("tall", tall)
 	m.set_shader_parameter("age", 0.0)
 
+## чешуйки с побеждённого: style 0 — лепестки, 1 — пепел. at — подошва, body — половина ширины и рост, melt — за сколько секунд тает тело (MeltAway)
+func flakes(at: Vector3, body: Vector2, melt: float, wind: Vector3, style: int, col: Color) -> void:
+	var f := _take("flakes", melt + 1.4, col)
+	(f["n"] as Node3D).global_position = at
+	var m: ShaderMaterial = f["m"]
+	for p: Array in [["style", style], ["body", body], ["melt", melt], ["wind", wind], ["t", 0.0]]:
+		m.set_shader_parameter(p[0], p[1])
+
 ## хвост за летящим: держится за node, пока тот жив, потом тает
 func trail(node: Node3D, width: float, length: float, col: Color) -> void:
 	var f := _take("streak", 999.0, col)
@@ -251,7 +260,7 @@ func tick(delta: float) -> void:
 			"slash", "streak":
 				if f.has("melt"):
 					m.set_shader_parameter("melt", k)
-			"motes":
+			"motes", "flakes":
 				m.set_shader_parameter("t", f["t"])
 			"wave", "flash":
 				m.set_shader_parameter("age", k)

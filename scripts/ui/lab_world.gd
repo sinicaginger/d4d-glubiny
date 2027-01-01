@@ -32,7 +32,7 @@ const UNDO_MAX := 20
 # раздел → файл или папка. Группы world.tres добавляются сами
 const PAGES := [
 	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Кольца вокруг старта: уровни, деревни, боссы", "res://config/zones/"],
-	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
+	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Камни на траве", LabRocks.DIR], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
 	["Дорога с передышками: где тихо, где враги", "res://config/rhythm.tres"], ["Неожиданное в дороге: как часто", "res://config/way_events.tres"], ["Неожиданное в дороге: что бывает", WAY],
 	["Доставка и приюты: правила", "res://config/delivery.tres"], ["Первые посылки: друг, мотоцикл, скала, погоня", "res://config/first_parcels.tres"], ["Приюты", "res://config/shelters/"], ["Грузы", "res://config/cargo/"], ["Места оживают от доставок", "res://config/growth.tres"], ["Чем полезно расцветшее место", "res://config/place_perks/"], ["Новые жители оживших мест", "res://config/newcomers/"],
 	["Город в песках: мираж в небе и вход", "res://config/sand_city.tres"], ["Песчаная доска", "res://config/board.tres"], ["Мельница, рожь и овечки у начала пути", "res://config/mill.tres"], ["Ледяная корона: кристаллы, сияние, залы", "res://config/snow_crown.tres"], ["Тёплый фонарь и льдины", "res://config/warm_lantern.tres"], ["Гороступ: великан с ёлками на спине", "res://config/snow_giant.tres"], ["Великие деревья: сколько, где, кто вокруг", "res://config/great_tree.tres"], ["Угольные шахты: сколько, где, сколько угольков", "res://config/coal_mine.tres"], ["Чудеса: луч, слухи, обычная добыча", "res://config/wonders.tres"], ["Чудеса: что умеют и где лежат", "res://config/wonders/"], ["Сердца логов: сколько с хозяина, слова", "res://config/hearts.tres"], ["Опасные земли: жара, мороз, пыльные бури", "res://config/survive.tres"], ["Опасный воздух: туман, пыльца, темнота", "res://config/dangers/"],
@@ -99,14 +99,14 @@ const SWITCHES := [
 	["Шоссе от деревни, м", W, "highway_home"], ["Шоссе не видно из деревни", W, "highway_hidden"],
 	["Экран"], ["Кнопка «Сохранить» на паузе", GC, "save_button"], ["«Продолжить» возвращает на то же место (без галочки — в деревню)", GC, "save_place"], ["Главное меню: «Редактор уровней»", GC, "menu_editor"], ["Главное меню: «Как играть»", GC, "menu_help"], ["Настройки: кнопка «Создатели»", GC, "menu_credits"], ["Колесо действий: держать C", WHEEL, "enabled"], ["Меню с вкладками на Tab", GC, "menu_on"], ["Мышь крутит камеру при открытом инвентаре", GC, "inv_mouse_look"], ["Оповещения о новом: плашка и точка на вкладке", "res://config/news.tres", "enabled"], ["Короткие подсказки справа внизу вместо журнала", GC, "hint_on"], ["Подсказка держится, с", GC, "hint_time"], ["Температура и бодрость слева внизу", GC, "state_bars"], ["Объяснять непонятное, когда случилось впервые", "res://config/guide.tres", "explain"], ["Сообщений в журнале слева внизу", GC, "log_lines"], ["Журнал пишет, за что опыт", "res://config/xp.tres", "enabled"], ["Подписи и цифры на полосках: HP, ST, MP, XP", GC, "bar_text"], ["Полоска HP вспыхивает при потере", GC, "hp_flash"], ["Журнал гаснет через, с (0 — не гаснет)", GC, "log_time"], ["Время, погода, биом и место наверху", GC, "place_on"], ["Погода в строке наверху", GC, "place_weather"], ["Портрет героя рядом с полосками", GC, "hero_portrait"], ["Портреты жителей в разговоре", W, "npc_portrait"],
 	["Обводка персонажей"], ["Чёрная обводка у героя, жителей, врагов, существ и друзей", INK, "enabled"], ["Толщина обводки, м (0.012 — как у машины)", INK, "width"],
-	["Эффекты ударов"], ["Вид следа", HITFX, "look"], ["Сколько искр", HITFX, "motes"],
+	["Эффекты ударов"], ["Вид следа", HITFX, "look"], ["Как исчезает побеждённый враг", HITFX, "gone"], ["Сколько искр", HITFX, "motes"],
 	["Карта"], ["Карта открывается по мере пути", W, "fog_of_war"], ["Контур суши виден и на неоткрытой карте", GC, "map_coast"],
 	["Звук"], ["Готовые звуки (без галочки слышны только твои файлы)", SOUND, "stock"], ["Голос героя: вскрики в бою и прыжке", SOUND, "voice"], ["Чей голос, если при создании не выбран", LOOK, "voice"],
 ]
 # вкладки «Мира»: [название, заголовки из SWITCHES, страницы (путь из PAGES или название)]. Новая галочка под знакомым заголовком
 # сама попадёт на его вкладку; заголовок или страница, которых здесь нет, соберутся на вкладке «Остальное»
 const TABS := [
-	["Земля", [], [LAND, LabGround.PAGE, LabShore.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, CLIFFS, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
+	["Земля", [], [LAND, LabGround.PAGE, LabRocks.PAGE, LabShore.PAGE, LabFairy.PAGE, "★ Биомы", BIOMES, "★ Текстуры: размер и расположение", GROUND, REAL, "res://config/water.tres", "Мир: Основное", "Мир: Карта: размер и земля", "Мир: Скалы и горы",
 		"Мир: Сказочный рельеф", "Мир: Край мира: пляж и океан", "Мир: Биомы и земли"]],
 	["Что есть в игре", [], [LabStuff.PAGE]],
 	["Страшная ночь", [], [LabDread.PAGE]],
@@ -158,7 +158,7 @@ const BUILD_PROPS := {
 	"res://config/hero_motion.tres": [], "res://config/worn.tres": [], "res://config/worn/": [],
 	"res://config/car.tres": ["enabled"], "res://config/car_big.tres": [], "res://config/moto.tres": ["enabled"], "res://config/fuel.tres": ["enabled", "stations", "from_village"],
 	"res://config/keep.tres": [], "res://config/loot.tres": ["more_chests", "chest_gap", "chest_model", "chest_size", "chest_plain", "chest_iron", "chest_gold"], "res://config/mill.tres": ["rye_size"], "res://config/sand_city.tres": [], "res://config/snow_crown.tres": [], "res://config/warm_lantern.tres": ["count"], "res://config/snow_giant.tres": [], "res://config/great_tree.tres": [], "res://config/coal_mine.tres": [], "res://config/mob_camps.tres": [], "res://config/mining.tres": [], "res://config/night_root.tres": [], "res://config/dead_tower.tres": [], "res://config/scrap.tres": [], "res://config/scrap/": [], "res://config/veins/": [], "res://config/realms.tres": [], "res://config/lairs/": [],
-	"res://config/enemies/": ["enabled"], "res://config/fairy_trees/": ["lands", "often", "plant", "tall", "vary", "crown_wide"], "res://config/fairy_look.tres": ["enabled", "many"],
+	"res://config/enemies/": ["enabled"], LabRocks.DIR: ["space", "collision"], "res://config/fairy_trees/": ["lands", "often", "plant", "tall", "vary", "crown_wide"], "res://config/fairy_look.tres": ["enabled", "many"],
 	"res://config/castles.tres": ["enabled", "many", "from_home", "gap"], "res://config/castles/": ["enabled", "count", "plan", "high", "biomes"],
 	"res://config/tower_path.tres": ["enabled", "first_far", "last_share", "heart_share", "spread", "home_clean"],
 	"res://config/transport.tres": ["shed", "shed_from", "shed_band", "parts", "parts_from", "parts_to", "car_where"],
@@ -208,6 +208,11 @@ var _shore_view: ShorePreview     # её превью
 var _fairy_file := ""            # какое растение открыто на странице «★ Деревья и кусты»
 var _fairy_kind := ""
 var _fairy_view: FairyView       # его превью
+var _rock_view: RockView         # превью страницы «★ Камни»
+var _rock_file := ""             # какой камень на ней открыт,
+var _rock_biome := ""            # чьи камни
+var _cliff_file := ""            # и какая порода склонов
+var _rock_style := 0
 var _sky_file := ""              # чьё небо крутим на странице «★ Небо и туман биомов»
 var _sky_ph := "day"            # и в какое время суток
 var _hour: HSlider             # «который час» на странице «★ Главные настройки»
@@ -230,11 +235,11 @@ func setup() -> void:
 	var u: Variant = JSON.parse_string(FileAccess.get_file_as_string(UNDO)) if FileAccess.file_exists(UNDO) else null
 	if u is Array:
 		_undo = u
-	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabShore.PAGE, "", LabShore.KEY], [LabFairy.PAGE, "", LabFairy.KEY], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
+	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabShore.PAGE, "", LabShore.KEY], [LabFairy.PAGE, "", LabFairy.KEY], [LabRocks.PAGE, "", LabRocks.KEY], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
 	_topics.append([LabDread.PAGE, "", LabDread.KEY])
 	_topics.append([LabStart.PAGE, "", LabStart.KEY])
 	for pg: Array in PAGES:
-		if not LabDread.mine(pg[1]) and pg[1] != LabStart.HERO and (String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1])):
+		if not LabDread.mine(pg[1]) and not pg[1] in [LabStart.HERO, CLIFFS, LabRocks.DIR] and (String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1])):
 			_topics.append([pg[0], pg[1], ""])
 	var seen := {}
 	for p: Dictionary in props(W):
@@ -296,6 +301,10 @@ func setup() -> void:
 	_fairy_view.hide()
 	add_child(_fairy_view)
 	_fairy_view.setup(g, ui)
+	_rock_view = RockView.new()
+	_rock_view.hide()
+	add_child(_rock_view)
+	_rock_view.setup(g, ui)
 	_dialogs()
 	_msg = ui._note("")
 	add_child(_msg)
@@ -420,7 +429,7 @@ func _tab_hot(tab: String) -> bool:
 					return true
 			for i: int in pages:
 				var t: Array = _topics[i]
-				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == LabShore.KEY and LabShore.has(path, nm) or t[2] == LabFairy.KEY and LabFairy.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm) or t[2] == LabDread.KEY and LabDread.has(path, nm) or t[2] == LabStart.KEY and LabStart.has(path, nm):
+				if t[2] == "stuff" and LabStuff.has(path, nm) or t[2] == "look" and LabGround.has(path, nm) or t[2] == LabShore.KEY and LabShore.has(path, nm) or t[2] == LabFairy.KEY and LabFairy.has(path, nm) or t[2] == LabRocks.KEY and LabRocks.has(path, nm) or t[2] == "mobs" and LabMobs.has(path, nm) or t[2] == LabDread.KEY and LabDread.has(path, nm) or t[2] == LabStart.KEY and LabStart.has(path, nm):
 					return true
 				if i > 0 and has.call(t[1], path) and (path != W or _prop(path, nm).get("top", "") == t[2]):
 					return true
@@ -460,8 +469,11 @@ func fill() -> void:
 	var on_shore: bool = t[2] == LabShore.KEY and _find == "" and g.surface and g.sg_on
 	if not on_shore:
 		_shore_view.hide()
+	var on_rock: bool = t[2] == LabRocks.KEY and _find == "" and g.surface and g.sg_on and LabRocks.views(self)
 	if not on_fairy:
 		_fairy_view.hide()
+	if not on_rock:
+		_rock_view.hide()
 	if not on_look:
 		_look_view.hide()        # раньше «Земли»: кто показан последним, тот и прячет игру
 	if on_land and _maker.visible:
@@ -470,11 +482,12 @@ func fill() -> void:
 	_look_view.visible = on_look
 	_shore_view.visible = on_shore
 	_fairy_view.visible = on_fairy and LabFairy.current(self) != ""
+	_rock_view.visible = on_rock
 	_head = ui._note("")         # листается вместе со строками
 	_rows.add_child(_head)
 	if g.try_biome != null:
 		_rows.add_child(_try_bar())
-	if g.sky_show != null and (_find != "" or not t[2] in ["sky", "look", LabShore.KEY, LabFairy.KEY]):
+	if g.sky_show != null and (_find != "" or not t[2] in ["sky", "look", LabShore.KEY, LabFairy.KEY] and not on_rock):
 		g._sky_preview(null)   # ушли со страницы неба — вернуть настоящее
 	if _find != "":
 		_fill_find()
@@ -522,6 +535,8 @@ func fill() -> void:
 		LabShore.fill(self, _rows)
 	elif t[2] == LabFairy.KEY:
 		LabFairy.fill(self, _rows)
+	elif t[2] == LabRocks.KEY:
+		LabRocks.fill(self, _rows)
 	elif t[2] == "walk":
 		LabFriends.fill(self, _rows)
 	elif t[2] == "where":
@@ -1036,9 +1051,12 @@ func _fill_tex() -> void:
 	var look: CliffLookDef = null
 	if look_nm != "":
 		look = val(path, look_nm)
-		_rows.add_child(_row(path, _prop(path, look_nm), "Порода: из какого камня скалы"))
+		var br: Button = ui._button("Порода: «%s». Сменить, цвет, рельеф, глыбы → Камни" % (_title(look.resource_path) if look != null else "нет"), func() -> void:
+			_cliff_file = look.resource_path if look != null else ""
+			LabRocks.open_tab(self, "Порода"))
+		br.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # длинное название не раздвигает пульт
+		_rows.add_child(br)
 		if look != null:
-			_rows.add_child(ui._button("Рельеф, размер и цвет этой породы →", func() -> void: _open(_find_page(CLIFFS), look.resource_path)))
 			pic = look.rock_tex
 	if own and pic == null:
 		_rows.add_child(ui._note("Своей картинки у биома нет, лежит общая. Здесь её можно положить иначе только в этом биоме."))
@@ -1059,10 +1077,7 @@ func _fill_tex() -> void:
 		if not p.is_empty():
 			_rows.add_child(_row(path, p, c[1]))
 	if path == GROUND and pre == "rock":
-		for nm: String in ["rock_voxels", "rock_voxel_size", "rock_voxel_pic", "rock_voxel_grass"]:
-			_rows.add_child(_row(path, _prop(path, nm)))
-		_rows.add_child(_row(path, _prop(path, "rock_relief")))
-		_rows.add_child(_row(path, _prop(path, "rock_detail")))
+		_rows.add_child(_way_to(LabRocks.KEY, GROUND, "rock_blocks"))
 	if path == GROUND and pre == "rock" and look == null:
 		_rows.add_child(_row(path, _prop(path, "rock_big"), "Крупный рисунок поверх мелкого: 0 — картинка ровно как нарисована"))
 	elif path == GROUND and pre == "grass":
@@ -1247,7 +1262,9 @@ func owner_of(path: String, nm: String) -> String:
 		return "look"
 	if LabFairy.has(path, nm):
 		return LabFairy.KEY
-	if _is_tex(path, nm) and not path.begins_with(CLIFFS):
+	if LabRocks.has(path, nm):
+		return LabRocks.KEY
+	if _is_tex(path, nm):
 		return "tex"
 	if path.begins_with("res://config/creatures/") and nm in ["biomes", "often"]:
 		return "where"
@@ -1298,6 +1315,10 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 			_shore_file = path if path.begins_with(BIOMES) else _shore_file
 			_open(_find_page(LabShore.KEY), ""))
 		LabFairy.KEY: return ui._button("Собрать дерево, куст или гриб → Деревья и кусты", func() -> void: _open(_find_page(LabFairy.KEY), ""))
+		LabRocks.KEY: return ui._button("Камень в склонах, породы скал, камни на траве → Камни", func() -> void:
+			if path.begins_with(BIOMES):
+				_rock_biome = path
+			LabRocks.open_tab(self, LabRocks.where(path, nm)))
 		"look": return ui._button("Песок, снег, цвет земли, пятна, дюны и сугробы → Вид земли", func() -> void:
 			_look_file = path if path.begins_with(BIOMES) else _look_file
 			_open(_find_page("look"), ""))
@@ -1441,6 +1462,9 @@ func _fill_find() -> void:
 	if found(LabFairy.PAGE + " дерево куст гриб листва сакура лес цветы ягоды аниме genshin растение", _find):
 		_rows.add_child(_way_to(LabFairy.KEY))
 		n += 1
+	if found(LabRocks.PAGE + " камень валун скала скалы порода глыба обрыв утёс мох", _find):
+		_rows.add_child(_way_to(LabRocks.KEY))
+		n += 1
 	if found(LabStart.PAGE + " старт стартовые предметы снаряжение герой", _find):
 		_rows.add_child(_way_to(LabStart.KEY))
 		n += 1
@@ -1548,6 +1572,8 @@ func count() -> void:
 		LabShore.show(self)
 	if _fairy_view != null and _fairy_view.visible:
 		LabFairy.show(self)
+	if _rock_view != null and _rock_view.visible:
+		LabRocks.show(self)
 	ui._pick_mark(_strip)
 	if _sub != null:
 		ui._strip_mark(_sub)
@@ -1610,6 +1636,8 @@ func put(path: String, nm: String, v: Variant) -> void:
 		g._lab_look(path, nm, v)
 	elif path == SOUND:
 		Audio.try_out(nm, v)   # слышно сразу
+	if LabRocks.live(path, nm):
+		g._lab_rock(path, nm, v)
 	if path == DAY and nm == "hold_time" and v == true:
 		put(DAY, "hold_hour", snappedf(g.day_time * 24.0, 0.25))   # останавливается на том часе, что сейчас
 	if path == DAY and is_instance_valid(_hour):
@@ -1652,6 +1680,8 @@ func _show_now(path: String, nm: String, x: Variant) -> void:
 		g._lab_look(path, nm, x)
 	elif path == SOUND:
 		Audio.try_out(nm, x)
+	if LabRocks.live(path, nm):
+		g._lab_rock(path, nm, x)
 
 static func _same(a: Variant, b: Variant) -> bool:
 	if (a is float or a is int) and (b is float or b is int):

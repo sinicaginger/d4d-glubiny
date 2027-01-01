@@ -133,6 +133,13 @@ static func _material(f: String, fade: bool) -> ShaderMaterial:
 	m.set_shader_parameter("lift", 0.15)      # тёмная кожа в тени не проваливается в черноту
 	return m
 
+## что показать видеокарте под экраном загрузки: [материал, сетка]
+static func warm_list() -> Array:
+	if not AnimeBody.conf().lunatics or not ResourceLoader.exists(DIR + "thief.res"):
+		return []
+	_take("thief")
+	return [[_mats["thief"], _kit["thief"]], [_web_look(), _web_mesh()]]
+
 static func forget() -> void:
 	_mats.clear()
 	_kit.clear()

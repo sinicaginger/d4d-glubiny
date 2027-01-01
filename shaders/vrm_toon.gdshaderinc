@@ -37,6 +37,7 @@ uniform vec4 dye_a : source_color = vec4(1.0);      // основной цвет
 uniform vec4 dye_b : source_color = vec4(0.5, 0.5, 0.5, 1.0);      // тень / второй цвет
 uniform vec4 dye_c : source_color = vec4(1.0);      // светлое / третий цвет
 uniform vec4 dye_d : source_color = vec4(1.0);      // блик
+uniform float pale = 0.0;           // холодная кожа: румянец и розовые тени уходят, 0..1
 uniform vec4 tip : source_color = vec4(1.0, 1.0, 1.0, 0.0);        // кончики волос (a — сколько) или второй глаз (a = 1)
 uniform vec4 tip_b : source_color = vec4(0.5, 0.5, 0.5, 1.0);
 uniform vec4 tip_c : source_color = vec4(1.0);
@@ -46,6 +47,11 @@ varying vec2 gloss;
 varying vec3 obj;
 varying float ring;                 // кольцо на волосах
 varying float up;
+
+vec3 unblush(vec3 c) {
+	vec3 s = pow(c, vec3(0.4545));
+	return pow(vec3(s.r, mix(s.gb, s.rr, pale)), vec3(2.2));
+}
 
 #ifdef ATLAS
 vec4 paint(vec2 uv, float lod) {
@@ -62,6 +68,7 @@ vec4 paint(vec2 uv, float lod) {
 		return vec4(mix(a, b, k) + dye_d.rgb * z.b, z.a);
 	}
 	vec4 t = lod < 0.0 ? texture(tex, uv) : textureLod(tex, uv, lod);
+	if (pale > 0.0) t.rgb = unblush(t.rgb);
 	if (dye == 2) {
 		vec3 z = pow((lod < 0.0 ? texture(zones, uv) : textureLod(zones, uv, lod)).rgb, vec3(2.2)) * 3.1;      // запас яркости: tools/vroid/maker/dye.py (GAIN)
 		t.rgb += dye_a.rgb * z.r + dye_b.rgb * z.g + dye_c.rgb * z.b;
@@ -102,7 +109,7 @@ void fragment() {
 	dark = t.rgb * mix(vec3(0.84, 0.78, 0.92), vec3(0.90, 0.76, 0.82), skin);
 	gloss = texture(mask, UV).gb;
 #else
-	dark = (dye > 0 ? t.rgb : texture(shade_tex, UV).rgb * color.rgb) * shade.rgb;
+	dark = (dye > 0 || pale > 0.0 ? t.rgb : texture(shade_tex, UV).rgb * color.rgb) * shade.rgb;
 	gloss = texture(mask, UV).gb;
 	NORMAL_MAP = texture(bump, UV).xyz;
 	NORMAL_MAP_DEPTH = bump_k;

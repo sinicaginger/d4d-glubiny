@@ -358,6 +358,17 @@ func grip(on_: bool, r := 0.0) -> void:
 	for i: int in _fist:
 		_my.set_bone_pose_rotation(i, (_fist[i] as Quaternion).slerp(_open[i], c) if on_ else _open[i])
 
+## свободные пальцы согнуты сильнее: 0 — как обычно, 1 — почти обхватили (руки скрещены)
+var _soft := 0.0
+func relax(k: float) -> void:
+	k = snappedf(k, 0.02)
+	if k == _soft:
+		return
+	_soft = k
+	for i: int in _open:
+		if not (_held and _fist.has(i)):
+			_my.set_bone_pose_rotation(i, (_open[i] as Quaternion).slerp(_box[i], k))
+
 ## бьёт кулаками: обе руки плавно сжимаются и раскрываются. Зовётся каждый кадр после grip(false)
 func fists(on_: bool, delta: float) -> void:
 	var k := move_toward(_box_k, 1.0 if on_ else 0.0, delta * (20.0 if on_ else 4.0))

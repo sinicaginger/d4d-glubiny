@@ -946,7 +946,7 @@ func _kill_enemy(i: int) -> void:
 	var fell := bool(e.get("fell", false))
 	var sleeps := not fell and e.get("m3d") is SleepRig      # лунатик не гибнет: нити рвутся, и он засыпает
 	if not sleeps:
-		_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+		_death_bits(pos, e)
 	var g: int = int(e["gold"])
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
@@ -1048,6 +1048,7 @@ func _fall_asleep(e: Dictionary) -> void:
 	at.basis = at.basis.orthonormalized()
 	hold.global_transform = at
 	hold.show()
+	en.hide()
 	# ложится на левый бок вдоль своего +x; земля под ним бывает с уклоном
 	var a := _ground(at.origin + at.basis.x * 0.7)
 	var b := _ground(at.origin - at.basis.x * 0.7)
@@ -1056,6 +1057,13 @@ func _fall_asleep(e: Dictionary) -> void:
 	var up := (c - d).cross(a - b).normalized()
 	(e["m3d"] as SleepRig).asleep(up if up.y > 0.6 else Vector3.UP)
 	Vanish.lie(hold, SLEEPS)
+# кубики, на которые он рассыпается (если он рассыпается по-новому, 13f_strike_fx.gd, их нет)
+func _death_bits(pos: Vector3, e: Dictionary) -> void:
+	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+
+# побеждённый рассыпается в своём размере (13f_strike_fx.gd), а не сжимается
+func _death_soft() -> bool:
+	return false
 
 # побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
 const PUFF_AT := 0.2

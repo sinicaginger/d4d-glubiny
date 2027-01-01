@@ -9,6 +9,12 @@ extends RefCounted
 const DIR := "res://models/hero_maker/"
 const NAME := "Свой герой"          ## так он зовётся в списке героев (HeroLookDef.doll, config/anime.tres → hero)
 
+## что меняет раса (поле mk_race): ушки, глаза, кожа и краски. Остальное — причёска, одежда, рост — остаётся своим
+const RACES := [
+	{"mk_race": 0, "mk_ears": 4},
+	{"mk_race": 1, "mk_ears": 5, "mk_eye_shape": 6, "mk_brow": 5, "mk_iris": 4, "mk_smile": -0.35, "mk_face": -0.7, "mk_skin": Color("8d93bd"), "mk_eyes": Color("e0324a"), "mk_hair": Color("e6e8f4"),
+		"mk_cloth": Color("33204a"), "mk_cloth2": Color("6d6f8c"), "mk_low": Color("1e1a28"), "mk_legs": Color("1d1826"), "mk_leather": Color("33293a"), "mk_scarf": Color("5a2140")}]
+
 const FRONT := ["soft", "wild", "tails", "bob", "round", "long"]                 # чёлки: файл hair_<имя>, сетка front
 const BACK := ["bob", "round", "soft", "wild", "tails", "long"]                  # затылок: сетка back
 const EXTRA := ["", "tails", "long", "round"]                                    # добавка: сетка extra
@@ -525,20 +531,6 @@ static func _elf(sk: Skeleton3D, base: Dictionary, fit: Dictionary, mats: Dictio
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
 
-static func _pale(t: Texture2D) -> Texture2D:
-	if not t.has_meta("pale"):
-		var im := t.get_image()
-		im.clear_mipmaps()
-		im.convert(Image.FORMAT_RGBA8)
-		var b := im.get_data()
-		for i in range(0, b.size(), 4):
-			b[i + 1] = int(lerpf(b[i + 1], b[i], 0.72))
-			b[i + 2] = int(lerpf(b[i + 2], b[i], 0.72))
-		im = Image.create_from_data(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8, b)
-		im.generate_mipmaps()
-		t.set_meta("pale", ImageTexture.create_from_image(im))
-	return t.get_meta("pale")
-
 static var _ear: ImageTexture
 static func _ear_tex() -> ImageTexture:
 	if _ear == null:
@@ -589,6 +581,8 @@ static func _paint(mats: Dictionary, d: HeroLookDef) -> void:
 	for nm: String in mats:
 		var m: ShaderMaterial = mats[nm]
 		var up := nm.to_upper()
+		if "SKIN" in up and not "ELFEAR" in up:      # холодная кожа — без румянца
+			m.set_shader_parameter("pale", 0.72 if d.mk_race == 1 or d.mk_skin.b > d.mk_skin.r else 0.0)
 		if nm == "HAIR":
 			m.set_shader_parameter("dye", 1)
 			m.set_shader_parameter("zones", tex("hair"))
@@ -616,14 +610,6 @@ static func _paint(mats: Dictionary, d: HeroLookDef) -> void:
 			m.set_shader_parameter("dye_b", Color(d.mk_legs, 1.0 if d.mk_socks == 2 else 0.0))
 		elif "SKIN" in up:
 			m.set_shader_parameter("color", d.mk_skin)
-			if "FACE" in up:      # холодная кожа — без румянца
-				if not m.has_meta("blush"):
-					m.set_meta("blush", m.get_shader_parameter("tex"))
-				var t: Texture2D = m.get_meta("blush")
-				if d.mk_skin.b > d.mk_skin.r:
-					t = _pale(t)
-				m.set_shader_parameter("tex", t)
-				m.set_shader_parameter("shade_tex", t)
 		elif "FACEBROW" in up:
 			m.set_shader_parameter("color", _dark(d.mk_hair, 0.62))
 		elif "_CLOTH" in up:

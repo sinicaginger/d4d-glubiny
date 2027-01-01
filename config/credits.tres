@@ -4,11 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-people = "[b]Автор игры[/b]
-Fockx
-
-[b]Помощь с кодом, картинками и звуками[/b]
-Claude (Anthropic)"
+people = "[center]Created by [b]Fockx[/b], dreamed up with [b]Claude[/b][/center]"
 used = "[b]Движок[/b]
 Godot Engine · godotengine.org · лицензия MIT
 Juan Linietsky, Ariel Manzur и участники Godot Engine
