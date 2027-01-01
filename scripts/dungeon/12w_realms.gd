@@ -46,6 +46,9 @@ func _rm_prep() -> void:
 	_rm_was = -1
 	_rm_cave = -1
 	_rm_say = []
+	_land_left = {}
+	_land_wait = []
+	_land_last = []
 	var wd := _wdef()
 	if not wd.realms_now or Game.nature_only() or try_biome != null:
 		return
@@ -558,17 +561,49 @@ func _item_desc(it: Dictionary) -> String:
 
 # ───── КАЖДЫЙ КАДР ─────
 
-func _rm_how(r: Dictionary) -> String:
-	return _rmd().how_free if _rm_clear_done(r) else _rm_words(int(r["lvl"]))
-
-# настроение места по тому, насколько здешние сильнее героя: намёком, без угроз и чисел
-func _rm_words(lvl: int) -> String:
-	var d := _rmd()
+# насколько здешние сильнее героя: 0 — намного слабее, 1 — по силам, 2 — сильнее, 3 — намного сильнее
+func _rm_danger(lvl: int) -> int:
 	var up := lvl - _might()
-	return d.how_easy if up <= -4 else d.how_even if up <= 1 else d.how_hard if up <= 4 else d.how_deadly
+	return 0 if up <= -4 else 1 if up <= 1 else 2 if up <= 4 else 3
+
+# ───── НАЗВАНИЕ ЗЕМЛИ ПРИ ВХОДЕ: опасность — лёгким оттенком, без слов (scripts/ui/land_title.gd) ─────
+
+var _land_left := {}              # земля → когда герой был в ней последний раз
+var _land_last: Array = []
+var _land_wait: Array = []        # [имя, цвет]: ждёт, пока погаснет другая надпись
+
+func _land_say(title: String, lvl: int, key: String, free: bool) -> void:
+	var d := _rmd()
+	var now := _t
+	var was := float(_land_left.get(key, -INF))
+	_land_left[key] = now
+	if was <= now and now - was < d.title_again:   # топчется на границе или забежал ненадолго
+		return
+	if not d.big_title or not hud_ui.has_method("land_title"):
+		_title(title, 4.0)
+		return
+	var k := 0 if free else _rm_danger(lvl)
+	_land_wait = [title, d.tint_calm if k < 2 else d.tint_hard if k == 2 else d.tint_deadly]
+	_land_tick()
+
+func _land_tick() -> void:
+	if _land_wait.is_empty() or banner_t > 0.0 and banner_text != "":
+		return
+	var d := _rmd()
+	hud_ui.land_title(_land_wait[0], _land_wait[1], d.title_size, d.title_time, d.title_high)
+	_land_last = _land_wait
+	_land_wait = []
+
+# другая крупная надпись важнее: название земли уходит, а если его не успели прочитать — вернётся после неё
+func _title(text: String, t := 3.0) -> void:
+	super(text, t)
+	if text != "" and hud_ui != null and hud_ui.has_method("land_leave") and hud_ui.land_leave() and _land_wait.is_empty():
+		_land_wait = _land_last
 
 func _car_frame(delta: float) -> void:
 	super(delta)
+	if scr == "play":
+		_land_tick()
 	if realms.is_empty() or scr != "play" or player == null:
 		return
 	if not _rm_say.is_empty():
@@ -585,6 +620,8 @@ func _car_frame(delta: float) -> void:
 	if i != _rm_was:   # на границе туда-сюда: новая зона, только если не вышел сразу
 		_rm_was = i
 		return
+	if i == _rm_now:
+		_land_left[String(realms[i]["key"])] = _t
 	if i == _rm_now or bool(realms[i]["tiny"]):
 		return
 	var first := _rm_now < 0
@@ -595,9 +632,9 @@ func _car_frame(delta: float) -> void:
 		surf_found.append(String(r["key"]))
 	if first and i == 0:   # начало игры и так полно слов
 		return
-	_title(_rmd().enter.replace("{name}", String(r["name"])).replace("{how}", _rm_how(r)), 4.0)
+	_land_say(String(r["name"]), int(r["lvl"]), String(r["key"]), _rm_clear_done(r))
 	if not seen and _wdef().discover_xp > 0 and i != 0:
-		_gain_xp(_wdef().discover_xp * 2, "land", String(r["name"]))
+		_gain_xp(_wdef().discover_xp * 2, "land", String(r["name"]), _rmd().big_title)   # имя и так крупно на экране
 
 # правка файла на ходу: сила, логова и имена — сразу, и у стай, которые ещё не проснулись
 func _rm_hot(delta: float) -> void:
