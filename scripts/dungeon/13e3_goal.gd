@@ -185,6 +185,8 @@ func _bgl_do() -> void:
 		"make":
 			var r := _nx_recipe()
 			var was := inv.duplicate()
+			if r != null and r.gives == EL_GIVE:
+				_el_to_plain()
 			if r == null or not _recipe_do(r):
 				_say(_craft().no_room, 1.6)
 				return

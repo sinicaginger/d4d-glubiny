@@ -22,6 +22,13 @@ extends Resource
 @export var icons_items := true                             ## значок в углу вещи: сумка, хотбар, окошко вещи
 @export var icons_friends := true                           ## значок у полоски друга
 
+@export var hot_hint := true                                ## цель выбрана (Z): в хотбаре значок подходящего оружия больше, неподходящего бледнее
+
+@export_group("Первые находки")
+## простое оружие разных стихий: по одному из первых сундуков и из первых больших вещей в хламе, по порядку. Имена файлов из config/loot. Пусто — не даём
+@export var first_finds: Array[String] = ["truba_groza", "kocherga", "slizkisten"]
+@export var first_wire := true                              ## пока у героя не было оружия Грозы, в любом хламе есть медь на него
+
 @export_group("Стихия оружию")
 ## Поделки «… оружию» в меню: оружие в руке получает стихию, прежняя уходит. Сами рецепты — config/recipes/57*.tres
 @export var imbue := true                                   ## можно дать стихию своему оружию

@@ -99,6 +99,8 @@ func _gd_made(id: String) -> bool:
 			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and String(it.get("n", "")) == n)
 		12:
 			return _wd_has(r.item)
+		EL_GIVE:
+			return _el_was(int(r.item))
 		10:
 			if r.item == "tent" and not tent_at.is_empty():
 				return true
