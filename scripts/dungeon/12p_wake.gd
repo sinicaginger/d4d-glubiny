@@ -71,7 +71,7 @@ func _wake_up() -> void:
 	_wk_reset()
 	_wk_place()
 	_set_scr("play")
-	_title("Надмир", 3.0)
+	call("_title_where", 3.0)
 	_quest_hud()
 	_hero_save()
 

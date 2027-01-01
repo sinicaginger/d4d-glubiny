@@ -81,6 +81,7 @@ var _threads: MeshInstance3D
 var _was_done := false      # поза уже перетекла: удар продолжает замах без остановки
 
 func _ready() -> void:
+	set_process(_lay >= 0.0)      # Godot сам включает _process при появлении в мире, а он здесь только для засыпания
 	if sk == null:
 		dress(randi() % 1000)
 
@@ -519,6 +520,9 @@ func asleep(slope := Vector3.UP) -> void:
 	set_process(true)
 
 func _process(dt: float) -> void:
+	if _lay < 0.0:
+		set_process(false)
+		return
 	_lay += dt
 	var u := clampf(_lay / LAY, 0.0, 1.0)
 	_threads.visible = _lay < 0.7
