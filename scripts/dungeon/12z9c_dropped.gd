@@ -186,6 +186,13 @@ func _drop_node(p: Dictionary, t: Dictionary) -> void:
 	var look := _drop_item_of(t)
 	var relic := String(t["w"]) == "relic"
 	_item_look(n.get_node("Sprite") as Sprite3D, _relic_tex(t["id"]) if relic else _item_tex(look), _relic_icon(t["id"]) if relic else _item_icon(look))
+	if String(t["w"]) == "gold" and AnimeBuild.on():   # золото — та же монета, что падает с врагов
+		n.scale = Vector3.ONE
+		(n.get_node("Sprite") as Sprite3D).hide()
+		(n.get_node("Shadow") as Sprite3D).pixel_size *= 0.35
+		var coin := _gold_look()
+		coin.position.y = GOLD_UP
+		n.add_child(coin)
 	for s: Node in n.get_children():
 		if s is GeometryInstance3D:
 			(s as GeometryInstance3D).visibility_range_end = DROP_FAR

@@ -468,7 +468,7 @@ func _scr_throw(s: Dictionary, e: Array, away: Vector3) -> void:
 			continue
 		var from := o + Vector3(0, h.y * 1.2, 0)
 		var to := nd.position
-		var sc := _ltc().mob_size
+		var sc := _pick_k(nd)
 		pickups[j]["hop"] = true
 		pickups[j]["t"] = maxf(float(pickups[j].get("t", 0.0)), 0.7)
 		nd.position = from
