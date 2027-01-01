@@ -88,6 +88,12 @@ func _ready() -> void:
 	cb.button_pressed = spin == 1
 	cb.toggled.connect(func(on: bool) -> void: spin = 1 if on else 0)
 	%Scroll.get_parent().add_child(cb)
+	var dice := NameDice.new()
+	%Name.get_parent().add_child(dice)
+	dice.pressed.connect(func() -> void:
+		var mine := _doll() == HeroMaker.NAME
+		dice.roll(int(_val("mk_race")) if mine else 0, int(_val("mk_sex")) if mine else randi() % 2))
+	dice.rolled.connect(func(who: String) -> void: %Name.text = who)
 	%Go.pressed.connect(func() -> void: done.emit(_look.duplicate(), String(%Name.text).strip_edges()))
 	%Random.pressed.connect(_random)
 	%Reset.pressed.connect(func() -> void:

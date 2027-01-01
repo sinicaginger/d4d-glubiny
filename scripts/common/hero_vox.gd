@@ -106,6 +106,8 @@ static func apply(model: Node, d: HeroLookDef, mat: Material, sprites := false, 
 	var worn: Array = model.get_meta("worn", []) if d != null and d.enabled and not sprites else []
 	if not worn.is_empty():
 		d = WornVox.under(d, worn) if d.figure < AnimeBody.FIGURE else AnimeBody.worn(d, worn)
+	if d != null and d.enabled and not sprites and VrmHero.change(sk, VrmHero.want(model), worn, model.get_meta("look")):
+		return
 	skeleton(sk, d)
 	model.add_to_group(CharInk.PEOPLE)
 	for ch in sk.get_children():
