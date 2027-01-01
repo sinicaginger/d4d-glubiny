@@ -10,6 +10,8 @@ signal closed
 enum {CARDS, SHOW, CELLS}
 const OK := Color(0.75, 1.0, 0.75)
 const NO := Color(1.0, 0.72, 0.6)
+const WARM := Color(1, 0.88, 0.62)
+const PIC := 120.0        # картинка вещи на её странице
 const WIDE := 1240.0      # больше окно не бывает
 const TALL := 760.0
 
@@ -33,7 +35,7 @@ func _ready() -> void:
 		if not visible:
 			_open = false)
 
-## rows — [{title, icon, desc, effect, can, now, do, gold, closed, needs: [{icon, name, have, need, where}]}]
+## rows — [{title, icon, desc, effect, can, now, do, gold, closed, props: ["Урон 12.6"], needs: [{icon, name, have, need, where}]}]
 func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool) -> void:
 	_tabs = tabs
 	_tab = tab
@@ -160,6 +162,10 @@ func _pic(tex: Texture2D, px: float, dim := false) -> TextureRect:
 		t.modulate = Color(0.75, 0.78, 0.85, 0.6)
 	return t
 
+# крупнее своих точек картинка мыльная: на большом экране показываем её меньше
+func _sharp(tex: Texture2D, px: float) -> float:
+	return minf(px, tex.get_width() / clampf(get_viewport().get_screen_transform().get_scale().x, 0.5, 3.0)) if tex != null and tex.has_meta("vox_icon") else px
+
 func _name_of(r: Dictionary) -> String:
 	return String(r["title"]).trim_suffix(" · новое")
 
@@ -229,7 +235,7 @@ func _card(i: int) -> Control:
 		b.size_flags_horizontal = SIZE_SHRINK_CENTER
 		vb.add_child(b)
 	elif _can_do(r) and not can and String(r.get("effect", "")) != "" and (r["needs"] as Array).all(func(n: Dictionary) -> bool: return int(n["have"]) >= int(n["need"])):
-		var why := CardDeck.label(String(r["effect"]).get_slice(". ", 0).get_slice(":", 0), 14)      # всё есть, но пока нельзя: почему
+		var why := CardDeck.label(String(r["effect"]).get_slice("\n", 0).get_slice(". ", 0).get_slice(":", 0), 14)      # всё есть, но пока нельзя: почему
 		why.modulate = NO
 		why.clip_text = true
 		why.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -272,7 +278,10 @@ func _one(area: Vector2) -> void:
 	frame.set_meta("no_glass", true)
 	frame.custom_minimum_size.x = area.x * 0.42
 	frame.add_theme_stylebox_override("panel", CardDeck.style(Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.22), 1, 40.0))
-	frame.add_child(_pic(_rows[_sel].get("icon"), 100.0))
+	var p := _pic(_rows[_sel].get("icon"), _sharp(_rows[_sel].get("icon"), 200.0))
+	p.size_flags_horizontal = SIZE_SHRINK_CENTER
+	p.size_flags_vertical = SIZE_SHRINK_CENTER
+	frame.add_child(p)
 	row.add_child(frame)
 	row.add_child(_page_of(_sel, false, area.x * 0.58 - 28.0))
 
@@ -283,29 +292,97 @@ func _page_of(i: int, pic: bool, w: float) -> Control:
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 10)
-	if pic:
-		var p := _pic(r.get("icon"), 120.0)
-		p.size_flags_vertical = SIZE_EXPAND_FILL
-		vb.add_child(p)
-	vb.add_child(_wrap(_name_of(r), 28, 1.0, w))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 16)
+	vb.add_child(head)
+	var tw := w
+	if pic and r.get("icon") != null:
+		var px := _sharp(r["icon"], PIC)
+		head.add_child(_pic(r["icon"], px))
+		tw -= px + 16.0
+	var words := VBoxContainer.new()
+	words.size_flags_vertical = SIZE_SHRINK_CENTER
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	head.add_child(words)
+	words.add_child(_wrap(_name_of(r), 28, 1.0, tw))
 	if String(r.get("desc", "")) != "":
-		vb.add_child(_wrap(String(r["desc"]), 16, 0.85, w))
+		words.add_child(_wrap(String(r["desc"]), 16, 0.85, tw))
+	_props(vb, r, w)
 	for n: Dictionary in r.get("needs", []):
 		vb.add_child(_need(n, w))
 	var gold := int(r.get("gold", 0))
 	if gold > 0:
 		vb.add_child(_wrap("Кузнецу за работу: %d золота" % gold, 17, 0.9, w))
-	if String(r.get("effect", "")) != "":
-		var e := _wrap(String(r["effect"]), 16, 1.0, w)
-		e.modulate = Color(1, 0.88, 0.62)
-		vb.add_child(e)
-	if not pic:
-		var sp := Control.new()
-		sp.size_flags_vertical = SIZE_EXPAND_FILL
-		vb.add_child(sp)
+	var sp := Control.new()
+	sp.size_flags_vertical = SIZE_EXPAND_FILL
+	vb.add_child(sp)
 	if _can_do(r):
 		vb.add_child(_buttons(i))
 	return vb
+
+# свойства по одному в строке: слева что, справа сколько. Слова без числа — своей строкой
+func _props(vb: Control, r: Dictionary, w: float) -> void:
+	var rows: Array = (r.get("props", []) as Array) + Array(String(r.get("effect", "")).replace("  ·  ", "\n").split("\n", false))
+	if rows.is_empty():
+		return
+	var box := GridContainer.new()
+	box.columns = 2 if kind == SHOW and rows.size() > 2 else 1      # под витриной высоты мало
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("h_separation", 28)
+	box.add_theme_constant_override("v_separation", 2)
+	vb.add_child(box)
+	for t: String in rows:
+		var said := PackedStringArray()      # фразы без чисел, идущие подряд, остаются одной строкой
+		for s: String in t.split(". ", false):
+			var p := _split(s)
+			if p.is_empty():
+				said.append(s)
+				continue
+			_said(box, said, w)
+			box.add_child(_prop(p[0], p[1], w))
+		_said(box, said, w)
+
+func _said(box: Control, said: PackedStringArray, w: float) -> void:
+	if not said.is_empty():
+		var l := _wrap(". ".join(said), 17, 1.0, w)
+		l.modulate = WARM
+		box.add_child(l)
+		said.clear()
+
+## «Урон 12.6» → [Урон, 12.6]; «Слизень: 3 удара вместо 5» → [Слизень, 3 удара вместо 5]. Не свойство — []
+static func _split(s: String) -> PackedStringArray:
+	if _num == null:
+		_num = RegEx.create_from_string("^([^\\d,:—(]{2,26}?)(?:: | — | )((?:на )?[+x−-]?\\d[^,:]{0,24}|\\[[^\\]]+\\])$")
+		_one_word = RegEx.create_from_string("^(\\S{3,18}): ([^,:]{2,34})$")
+	for e: RegEx in [_num, _one_word]:
+		var m := e.search(s)
+		if m != null:
+			return [m.get_string(1), m.get_string(2)]
+	return []
+
+static var _num: RegEx
+static var _one_word: RegEx
+
+func _prop(nm: String, val: String, w: float) -> Control:
+	var p := PanelContainer.new()
+	p.set_meta("no_glass", true)
+	p.mouse_filter = MOUSE_FILTER_IGNORE
+	p.custom_minimum_size.x = w
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0)
+	st.border_color = Color(1, 1, 1, 0.14)
+	st.border_width_bottom = 1
+	p.add_theme_stylebox_override("panel", st)
+	var h := HBoxContainer.new()
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var a := CardDeck.label(nm, 17, 0.75, false)
+	a.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(a)
+	var b := CardDeck.label(val, 19, 1.0, false)
+	b.modulate = WARM
+	h.add_child(b)
+	return p
 
 func _buttons(i: int) -> Control:
 	var h := HBoxContainer.new()
@@ -377,16 +454,16 @@ func _stage(i: int) -> Control:
 	frame.set_meta("no_glass", true)
 	frame.mouse_filter = MOUSE_FILTER_IGNORE
 	frame.add_theme_stylebox_override("panel", CardDeck.style(Color(CardDeck.GOLD, 0.12) if r.get("can", false) else Color(1, 1, 1, 0.08), Color(CardDeck.GOLD, 0.9) if r.get("can", false) else Color(1, 1, 1, 0.5), 2, 0.0, 20))
-	frame.size = Vector2(300, 300)
-	frame.position = Vector2(mid - 150.0, 0)
+	frame.size = Vector2(200, 200)
+	frame.position = Vector2(mid - 100.0, 40)
 	all.add_child(frame)
 	var big := _pic(r.get("icon"), 0.0)
-	big.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 24)
+	big.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 20)
 	frame.add_child(big)
 	var vb := VBoxContainer.new()
 	vb.mouse_filter = MOUSE_FILTER_IGNORE
 	vb.add_theme_constant_override("separation", 8)
-	vb.position = Vector2(mid - 380.0, 308)
+	vb.position = Vector2(mid - 380.0, 256)
 	vb.size = Vector2(760, 0)
 	all.add_child(vb)
 	vb.add_child(CardDeck.label(_name_of(r), 28))
@@ -418,12 +495,12 @@ func _stage(i: int) -> Control:
 		c.modulate = OK if full else NO
 		v.add_child(c)
 		row.add_child(t)
-	if String(r.get("effect", "")) != "":
-		var e := CardDeck.label(String(r["effect"]), 16)
-		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		e.modulate = Color(1, 0.88, 0.62)
-		e.add_theme_constant_override("line_spacing", -3)
-		vb.add_child(e)
+	var mid_box := CenterContainer.new()
+	mid_box.mouse_filter = MOUSE_FILTER_IGNORE
+	vb.add_child(mid_box)
+	var list := VBoxContainer.new()
+	mid_box.add_child(list)
+	_props(list, r, 340.0)
 	if _can_do(r):
 		var bs := _buttons(i) as HBoxContainer
 		bs.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -439,22 +516,26 @@ func _cells(area: Vector2) -> void:
 	var d := CardDeck.new()
 	row.add_child(d)
 	d.turned.connect(func(p: int) -> void: _page = p)
-	d.setup(Vector2(area.x * 0.56, area.y), 4, 4, _rows.size(), _page, _cell)
+	d.gap = 8.0
+	d.setup(Vector2(area.x * 0.58, area.y), 6, 6, _rows.size(), _page, _cell)
 	_page = d.page
 	var side := PanelContainer.new()
 	side.set_meta("no_glass", true)
 	side.size_flags_horizontal = SIZE_EXPAND_FILL
 	side.add_theme_stylebox_override("panel", CardDeck.style(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.22), 1, 20.0))
-	side.add_child(_page_of(_sel, true, area.x * 0.44 - 60.0))
+	side.add_child(_page_of(_sel, true, area.x * 0.42 - 60.0))
 	row.add_child(side)
 
 func _cell(i: int) -> Control:
 	var r: Dictionary = _rows[i]
 	var can: bool = r.get("can", false)
 	var c := CardDeck.card(i == _sel, CardDeck.GOLD if can else Color.WHITE)
-	var p := _pic(r.get("icon"), 40.0, not can)
+	var vb: VBoxContainer = c[1]
+	for s: String in ["left", "top", "right", "bottom"]:
+		vb.set("offset_" + s, 6 if s in ["left", "top"] else -6)
+	var p := _pic(r.get("icon"), 30.0, not can)
 	p.size_flags_vertical = SIZE_EXPAND_FILL
-	(c[1] as VBoxContainer).add_child(p)
+	vb.add_child(p)
 	(c[0] as Button).pressed.connect(func() -> void:
 		_sel = i
 		_build())
