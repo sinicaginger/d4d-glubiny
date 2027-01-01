@@ -121,7 +121,7 @@ void vertex() {
 			float f = float(l);
 			Sides s = rock_sides(l, wall);
 			vec3 q = at / par.x;
-			float lod = max(log2(rock_detail * (1.0 + smoothstep(12.0, 24.0, far)) / par.x * float(textureSize(rock_hgt, 0).x)) + 0.7, 0.0);
+			float lod = max(log2(rock_detail * (1.0 + smoothstep(12.0, 24.0, far)) / par.x * float(textureSize(rock_hgt, 0).x)) + 1.7, 0.0);      // мягче сетки: SG_SOFT в 07g_smooth_ground.gd
 			bvec3 see = rock_seen(wall);
 			vec3 h = vec3(0.0);
 			if (see.x) {

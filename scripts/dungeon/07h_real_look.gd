@@ -71,7 +71,7 @@ func _rl_tree_pair(tg: TreeGen, cl: Array, far: bool) -> Array:
 func _rl_rock(rd: RockDef, make: Callable, cols: Array) -> ArrayMesh:
 	if AnimeRock.on():
 		var vg: VoxGrid = make.call(maxf(rd.size.x, rd.size.y) / 16.0 / maxf(rd.voxel_mul, 0.05))
-		return AnimeRock.build(vg, cols, AnimeRock.pieces(rd), AnimeRock.mat(), rd.moss)
+		return AnimeRock.rock(vg, rd, cols, AnimeRock.mat())
 	return rl_kit.rock(rd, make, cols)
 
 # простой валун биома (boulder_chance)
@@ -319,7 +319,10 @@ func _rl_remake(keys: Array) -> void:
 
 # перелепить только камни этих пород
 func _rl_swap_rocks(paths: Array) -> void:
-	_rl_remake(_rl_items.keys().filter(func(k: String) -> bool: return k.begins_with("rock|") and paths.any(func(p: String) -> bool: return k.contains(p + "#"))))
+	var plain := paths.has(ROCK_PLAIN)
+	if plain:
+		_prop_meshes.clear()
+	_rl_remake(_rl_items.keys().filter(func(k: String) -> bool: return plain and k.begins_with("prop|") or k.begins_with("rock|") and paths.any(func(p: String) -> bool: return k.contains(p + "#"))))
 
 # галочка — на ходу
 func _rl_switch() -> void:
