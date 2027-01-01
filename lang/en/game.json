@@ -103,7 +103,9 @@
 	"Все вышки погасли": "All the towers went dark",
 	"Всё, что было с собой, пропало. Друзья, дом и сундук в нём на месте": "Everything you carried is gone. Your friends, your house and the chest in it are safe",
 	"Твои вещи лежат там, где тебя убили. Место отмечено на карте": "Your things lie where you were killed. The spot is marked on the map",
-	"Забрать свои вещи": "Take your things",
+	"золото, %d": "gold, %d",
+	"факелы, %d": "torches, %d",
+	"мешок с мусором": "bag of litter",
 	"Начни с пеньков: их можно и кулаками. Из двух полен выходит бита (Tab, «Крафт»)": "Start with stumps: fists are enough for them. Two logs make a bat (Tab, “Craft”)",
 	"Дорога": "Road",
 	"Встречающий": "Greeter",
@@ -1725,8 +1727,6 @@
 	"Всё созрело": "Everything is ripe",
 	"внутри старого хлама": "inside old junk",
 	"; ловится удочкой": "; caught with a fishing rod",
-	"Рюкзак полон! Осталось лежать: %d": "The backpack is full! Left lying: %d",
-	"Свои вещи снова с тобой: %d": "You have your things back: %d",
 	"Встаёт на край клетки 2 на 2 м, секции смыкаются": "Goes on the edge of a 2 by 2 m square, sections join up",
 	"Встаёт на край клетки или вместо секции забора": "Goes on the edge of a square or in place of a fence section",
 	"Клетка 2 на 2 м": "A 2 by 2 m square",
@@ -1933,5 +1933,8 @@
 	"Держит жару и в глубине песков": "Keeps the heat off even deep in the sands",
 	"Держит жару у края песков": "Keeps the heat off at the edge of the sands",
 	"В пыльную бурю видно и не больно": "In a dust storm you can see and it doesn't hurt",
-	"Над кроватью нет крыши": "There is no roof over the bed"
+	"Над кроватью нет крыши": "There is no roof over the bed",
+	"Мокнешь": "Getting wet",
+	"под крышу, к огню или под зонтик": "get under a roof, to a fire or under an umbrella",
+	"Под дождём сухо": "Stays dry in the rain"
 }

@@ -51,6 +51,7 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var cool := 0.0                ## спасает от жары, доля
 @export_range(0.0, 1.0, 0.05) var air := 0.0                 ## чистый воздух: спасает от ядовитого тумана и пыльцы, доля
 @export_range(0.0, 1.0, 0.05) var dust := 0.0                ## спасает в пыльную бурю, доля
+@export_range(0.0, 1.0, 0.05) var rain := 0.0                ## в нём не мокнешь под дождём, доля
 @export_range(0.0, 1.0, 0.05) var light := 0.0               ## светит вокруг героя
 @export_range(0.0, 3.0, 0.1) var regen := 0.0                ## здоровье возвращается само, в секунду
 @export_range(0.0, 20.0, 0.5) var thorns := 0.0              ## кто ударил — ранится сам
@@ -61,7 +62,7 @@ extends Resource
 const SLOTS: Array[String] = ["weapon", "shield", "head", "body", "feet", "ring", "amulet", "stack"]
 const TRICKS: Array[String] = ["", "heavy", "quick", "vamp", "boom", "chain", "long", "sharp", "push", "digger", "multi", "pierce"]
 const ELEMS: Array[String] = ["", "fire", "ice", "poison", "bolt"]
-const FX: Array[String] = ["jump", "fall", "swim", "climb", "cool", "dust", "air", "light", "regen", "thorns", "gold", "luck"]
+const FX: Array[String] = ["jump", "fall", "swim", "climb", "cool", "dust", "air", "rain", "light", "regen", "thorns", "gold", "luck"]
 
 func slot() -> String:
 	return SLOTS[kind]

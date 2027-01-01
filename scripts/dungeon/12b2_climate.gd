@@ -277,9 +277,10 @@ func _in_shade() -> bool:
 	q.exclude = [player.get_rid()]
 	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
-# зонтик над головой сам, пока жарко: выбран в хотбаре и рук ничем не занимает
+# зонтик над головой сам, пока жарко или идёт дождь: выбран в хотбаре и рук ничем не занимает
 func _parasol_on() -> bool:
-	if _clim <= 0.01 or not _wdef().umbrella_auto or not CFG.umbrella or not _climate_on() or climbing or get("swimming") == true or get("wall_on") == true or get("rope_on") == true:   # объявлены ниже, в dungeon.gd
+	var rain := _wdef().rain_cold > 0.0 and _wx_active() and _wx_f("rain", 0.0) > 0.05 and not _rain_roof(player.global_position)
+	if _clim <= 0.01 and not rain or not _wdef().umbrella_auto or not CFG.umbrella or not _climate_on() or climbing or get("swimming") == true or get("wall_on") == true or get("rope_on") == true:   # объявлены ниже, в dungeon.gd
 		return false
 	return hot_sel < inv.size() and String((inv[hot_sel] as Dictionary).get("slot", "")) == "umbrella"
 
@@ -330,7 +331,7 @@ func _climate_items(items: Array) -> void:
 		items.append({"text": "Остываешь", "hint": "", "frac": need_cool / 100.0, "col": Color(0.7, 0.92, 0.95)})
 	if _clim < -0.01 and need_warm < 90.0 and _warm_worn() < 0.99:
 		for i in range(items.size() - 1, -1, -1):
-			if String(items[i]["text"]) in ["Холодно", "Прохладно"]:
+			if String(items[i]["text"]) in ["Холодно", "Прохладно", "Мокнешь"]:
 				items.remove_at(i)
 		if not items.any(func(q: Dictionary) -> bool: return String(q["text"]) == "Греешься"):
 			items.append({"text": "Замерзаешь" if need_warm <= 0.0 else "Мороз", "hint": "к огню или одеться теплее", "frac": need_warm / 100.0, "col": cold})
