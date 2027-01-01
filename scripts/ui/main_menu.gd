@@ -215,7 +215,7 @@ func _world_backdrop() -> Control:
 		w.world_seed = Game.cfg.menu_seed
 	Game.world = w
 	_menu_world = w
-	Game.run_loc = {"id": "surface", "name": "Надмир", "surface": true, "biome": String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt", "floors": 1, "tier": 0, "levels": []}
+	Game.run_loc = {"id": "surface", "name": "", "surface": true, "biome": String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt", "floors": 1, "tier": 0, "levels": []}
 	Game.run_cls = 0
 	Game.menu_bg = true
 	var box := SubViewportContainer.new()

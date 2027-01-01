@@ -15,7 +15,7 @@ var _autosave_t := 0.0
 
 func _world_loc() -> Dictionary:
 	var first := String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt"
-	return {"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}
+	return {"id": "surface", "name": "", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}
 
 func _is_surface_loc() -> bool:
 	return bool(loc.get("surface", false))
@@ -286,7 +286,7 @@ func _world_begin() -> void:
 	if not is_inside_tree():
 		return
 	var wd0 := _wdef()
-	_title("Надмир", 3.5)
+	call("_title_where", 3.5)
 	if bool(call("_intro_on")):
 		pass   # сейчас всё расскажут (12o_intro.gd)
 	elif back:
@@ -582,7 +582,7 @@ func _back_to_surface() -> void:
 	floor_level = 1
 	_build_floor()
 	_set_scr("play")
-	_title("Надмир", 3.0)
+	call("_title_where", 3.0)
 	_quest_hud()
 	_hero_save()
 
@@ -764,7 +764,7 @@ func _quest_desc(q: Dictionary) -> String:
 			var where := ""
 			if md != null:
 				if md.gather_count > 0:
-					where = "Лежит на земле надмира" + (" подальше от дома." if md.gather_from > 0.05 else ".")
+					where = "Лежит на земле" + (" подальше от дома." if md.gather_from > 0.05 else ".")
 				if not md.drop_from.is_empty():
 					var names: Array[String] = []
 					for e: String in md.drop_from:
