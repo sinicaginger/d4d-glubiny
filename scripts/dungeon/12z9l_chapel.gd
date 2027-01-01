@@ -49,17 +49,21 @@ func _chp_cells(r: Rect2) -> Array[Vector2i]:
 			out.append(Vector2i(x, y))
 	return out
 
+# своя ли земля: биом из настроек
+func _chp_land(c: Vector2i) -> bool:
+	return _chpd().biome == "" or _surf_biome_at(c).id == _chpd().biome
+
 # перепад земли под стенами; INF — здесь не встать
 func _chp_flat(c: Vector2i, k: int, most: float) -> float:
 	var o := _cc(c)
 	var site := _chp_cells(_chp_rect(CHP_SITE, o, k))
 	for i: int in [0, site.size() - 1, site.size() / 2, site.size() / 4, site.size() * 3 / 4]:   # сначала быстро
-		if not _find_free(site[i]):
+		if not _chp_land(site[i]) or not _find_free(site[i]):
 			return INF
 	var lo := INF
 	var hi := -INF
 	for q in site:
-		if not _find_free(q):
+		if not _chp_land(q) or not _find_free(q) or _on_build(_cc(q)):
 			return INF
 		lo = minf(lo, _fh(q))
 		hi = maxf(hi, _fh(q))
@@ -70,7 +74,9 @@ func _chp_flat(c: Vector2i, k: int, most: float) -> float:
 	for q in _chp_cells(_chp_rect(CHP_BOX[0], o, k)):
 		lo = minf(lo, _fh(q))
 		hi = maxf(hi, _fh(q))
-	return hi - lo if hi - lo < most else INF
+	var fr := o + _chp_turn(k) * Vector3(0, 0, ChapelMesh.ZF + 4.5)
+	var down := maxf(0.0, hi - _surf_raw(fr.x, fr.z))      # перед дверью обрывается — лестница выйдет длинной
+	return hi - lo + down * 0.5 if hi - lo < most and down < 2.6 else INF
 
 func _chp_find(d: ChapelDef) -> Array:      # [x, y, поворот]
 	var start := wild_cell if wild_cell.x >= 0 else village_cell
@@ -90,7 +96,7 @@ func _chp_find(d: ChapelDef) -> Array:      # [x, y, поворот]
 		for x in range(18, MAP_W - 18, 3):
 			var c := Vector2i(x, y)
 			var l := Vector2(c - start).length()
-			if l >= home and Vector2(c - village_cell).length() >= home:
+			if l >= home and _chp_land(c) and Vector2(c - village_cell).length() >= home:
 				spots.append([l, c])
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	var best := _chp_pick(spots, taken, start, 1.7, 1.0)
@@ -142,12 +148,12 @@ func _chp_build() -> void:
 	var d := _chpd()
 	if not d.enabled or Game.nature_only() or try_biome != null:
 		return
-	var key := str([MAP_W, d.from_home])
+	var key := str([MAP_W, d.from_home, d.biome])
 	var was: Dictionary = sv.get("chapel", {})
 	var at: Array = was["at"] if String(was.get("key", "")) == key else _chp_find(d)
 	sv["chapel"] = {"key": key, "at": at}
 	if at.size() < 3:
-		print("Храм: ровного места не нашлось")
+		print("Храм: не встал — в мире нет земли «%s» или ровного места на ней" % d.biome)
 		return
 	Loading.tick()
 	_chp_put(d, Vector2i(int(at[0]), int(at[1])), int(at[2]))
@@ -168,8 +174,12 @@ func _chp_put(d: ChapelDef, c: Vector2i, k: int) -> void:
 				hi = maxf(hi, g)
 	o.y = hi + 0.12
 	var deep := o.y - lo + 0.5
-	var fr := o + b * Vector3(0, 0, ChapelMesh.ZF + 2.2)
-	var steps := clampi(ceili((o.y - _surf_raw(fr.x, fr.z)) / 0.18), 1, 16)
+	var steps := 1      # лестница идёт вниз, пока не дойдёт до земли
+	while steps < 24:
+		var e := o + b * Vector3(0, 0, ChapelMesh.ZF + 0.65 + 0.42 * steps)
+		if _surf_raw(e.x, e.z) >= o.y - 0.18 * steps - 0.1:
+			break
+		steps += 1
 	var nd := Node3D.new()
 	nd.name = "Chapel"
 	nd.transform = Transform3D(b, o)
