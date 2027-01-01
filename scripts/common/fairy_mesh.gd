@@ -107,6 +107,7 @@ var _c := PackedColorArray()
 var _u := PackedVector2Array()
 var _w := PackedVector2Array()
 var _i := PackedInt32Array()
+var _at := PackedVector3Array()       # середины веточек этой сетки
 var _q := PackedFloat32Array()        # кора: откуда от оси ветви эта точка и путь вдоль неё
 
 func one(g: FairyGen, lod: int) -> ArrayMesh:
@@ -124,6 +125,8 @@ func one(g: FairyGen, lod: int) -> ArrayMesh:
 	_flush(out, "wood")
 	_leaves(lod)
 	_flush(out, "leaf")
+	if lod == 0:
+		g.leaf_at = _at.duplicate()
 	if not g.ropes.is_empty():
 		_ropes(lod)
 		_flush(out, "rope")
@@ -579,6 +582,7 @@ func _two(p: Vector3, k: float) -> float:
 	return smoothstep(-0.18, 0.18, t - 1.0 + _f.leaf_two_part * 1.1 + _rn.randf_range(-0.08, 0.08))
 
 func _leaves(lod: int) -> void:
+	_at.clear()
 	if _g.balls.is_empty():
 		return
 	var card := _card() * float(LOD[lod][1])
@@ -640,6 +644,7 @@ func _leaves(lod: int) -> void:
 				dir = Vector3(cos(a) * k, 0.75 - 0.4 * k, sin(a) * k).normalized()
 			if p.y < 0.06 or _hidden(p, bi):
 				continue
+			_at.append(p)
 			var from_mid := ((p - _g.mid) / _g.size).limit_length(1.0)
 			var nn := (dir * lerpf(0.22, 0.8, _f.clumps) + from_mid.normalized() * lerpf(0.9, 0.4, _f.clumps) + Vector3(0, 0.12, 0)).normalized()
 			var h := clampf((p.y - _g.crown_y0) / maxf(_g.crown_y1 - _g.crown_y0, 0.1), 0.0, 1.0)
@@ -665,7 +670,61 @@ func _ropes(lod: int) -> void:
 		var h := clampf((p.y - _g.crown_y0) / maxf(_g.crown_y1 - _g.crown_y0, 0.1), 0.0, 1.0)
 		_quad(p, ((r[3] as Vector3) + Vector3(0, 0.25, 0)).normalized(), w, len_, 0.0, Color(0.42 + h * 0.12 + _rn.randf_range(-0.06, 0.06), _two(p - Vector3(0, len_ * 0.5, 0), 0.0), 1.0, 1.0), 0.5)
 
+# украшения держатся за настоящие веточки: комки листвы мнутся, и по самим комкам плоды висели бы в воздухе
+func _decor_leaves(lod: int) -> void:
+	var own := _at
+	if _g.leaf_at.is_empty():                                     # ближней сетки ещё не было: веточки те же, сами листья не нужны
+		_rn.seed = _g.seed_k
+		_leaves(0)
+		_g.leaf_at = _at.duplicate()
+		for a: Variant in [_v, _n, _c, _u, _w, _i]:
+			a.clear()
+	var at := _g.leaf_at
+	if at.is_empty():
+		return
+	_rn.seed = _g.seed_k + 77                                     # во всех сетках на одних местах
+	var card := _card()
+	var hangs := _f.decor >= 2
+	var lamp := _f.decor in [4, 5]
+	var s := [0.0, 0.34, 0.42, 0.3, 0.62, 0.42][_f.decor] * _f.decor_big * clampf(pow(_g.H / 6.0, 0.35), 0.45, 1.6) as float
+	var reach := pow(card * float(LOD[lod][1]) * 0.3, 2.0)
+	var put := PackedVector3Array()
+	for t in _f.decor_many * 30:
+		if put.size() >= _f.decor_many:
+			break
+		var p := at[_rn.randi() % at.size()]
+		var k := _rn.randf_range(0.8, 1.2)
+		var turn := _rn.randf_range(-0.4, 0.4)
+		var from_mid := (p - _g.mid) / _g.size
+		var h := (p.y - _g.crown_y0) / maxf(_g.crown_y1 - _g.crown_y0, 0.1)
+		if from_mid.length() < 0.68 or p.y < s * 1.0 or h > (0.4 if lamp else 0.9 if hangs else 2.0):
+			continue
+		var close := false
+		for o in put:
+			close = close or o.distance_squared_to(p) < s * s * 1.2
+		if close:
+			continue
+		put.append(p)
+		if lod == 2 and put.size() % 3 != 0:
+			continue
+		var held := lod == 0
+		for o in own:
+			if held:
+				break
+			held = o.distance_squared_to(p) < reach
+		if not held:                                              # издали листвы меньше: без веточки и плода нет
+			continue
+		var dir := from_mid.normalized()
+		var big := s * k * (1.0 if lod < 2 else 1.5)
+		p += Vector3(dir.x, 0.0 if hangs else dir.y, dir.z) * card * 0.12      # черешок в листьях, к глазу плод выдвигает шейдер
+		if lamp:
+			p.y -= card * 0.3
+		_quad(p, dir, big, big, 0.0 if hangs else turn, Color(0.5, 0, 0.6, 1.0 if hangs else 0.0), 0.5 if hangs else 0.0)
+
 func _decor(lod: int) -> void:
+	if not _g.balls.is_empty():
+		_decor_leaves(lod)
+		return
 	_rn.seed = _g.seed_k + 77                                     # во всех сетках на одних местах
 	var hangs := _f.decor >= 2
 	var s := [0.0, 0.34, 0.42, 0.3, 0.62, 0.42][_f.decor] * _f.decor_big * clampf(pow(_g.H / 6.0, 0.35), 0.45, 1.6) as float
