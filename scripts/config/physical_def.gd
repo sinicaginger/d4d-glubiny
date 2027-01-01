@@ -64,7 +64,10 @@ extends Resource
 @export_range(1.0, 60.0, 1.0) var glue_stay := 10.0           ## сколько секунд пятно лежит
 
 @export_group("Бросок: видно на экране")
-@export var throw_mark := true                                ## у вещи в руке внизу — клавиша броска
+@export var throw_mark := true                                ## у вещи в руке внизу — клавиша броска; только пока герой не привык
+@export_range(0, 50, 1) var throw_mark_takes := 5             ## сколько раз она появится, когда герой берёт вещь в руку; 0 — всегда, на каждой вещи
+@export_range(1, 20, 1) var throw_mark_throws := 3            ## после стольких бросков больше не появляется
+@export_range(1.0, 30.0, 0.5) var throw_mark_time := 6.0      ## сколько секунд видна каждый раз
 @export var throw_arc := true                                 ## держишь клавишу — видно дугой, куда упадёт
 
 @export_group("Бомбы и палочки")
