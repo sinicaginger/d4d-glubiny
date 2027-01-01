@@ -14,7 +14,8 @@ const BACK := ["bob", "round", "soft", "wild", "tails", "long"]                 
 const EXTRA := ["", "tails", "long", "round"]                                    # добавка: сетка extra
 const IRIS := ["clear", "deep", "star", "ring", "cat"]
 # форма глаз: ширина, высота, наклон (внешний угол вверх), прищур сверху, опущенный внешний угол
-const EYES := [[1.0, 1.0, 0.0, 0.0, 0.0], [1.04, 0.94, 0.10, 0.10, 0.0], [1.06, 0.88, 0.22, 0.16, 0.0], [1.02, 1.0, -0.10, 0.04, 0.12], [1.05, 0.80, 0.04, 0.34, 0.0], [0.96, 1.10, 0.0, 0.0, 0.0]]
+const EYES := [[1.0, 1.0, 0.0, 0.0, 0.0], [1.04, 0.94, 0.10, 0.10, 0.0], [1.06, 0.88, 0.22, 0.16, 0.0], [1.02, 1.0, -0.10, 0.04, 0.12], [1.05, 0.80, 0.04, 0.34, 0.0], [0.96, 1.10, 0.0, 0.0, 0.0],
+	[1.20, 0.62, 0.38, 0.50, 0.0, 0.76], [1.14, 0.78, 0.30, 0.44, 0.0, 0.82]]      # последние две — злодейские; шестое число — радужка мельче глаза
 # одежда: файл <пол>_<имя>. Верх, низ, обувь
 const TOPS := {"girl": ["", "corset", "vest", "dress"], "boy": ["", "shirt", "jacket", "robe"]}
 const LOWS := {"girl": ["", "shorts", "skirt"], "boy": ["", "pants", "breeches"]}
@@ -22,11 +23,13 @@ const FEET := {"girl": ["", "boots", "loafers", "shoes"], "boy": ["", "boots", "
 # что из тела закрыто вещью: там кожа чуть утоплена, чтобы не проступала
 const UNDER := {"corset": ["torso"], "vest": ["torso", "uparm"], "dress": ["torso", "uparm", "loarm"], "shirt": ["torso", "uparm", "loarm"], "jacket": ["torso", "uparm", "loarm"], "robe": ["torso", "uparm", "loarm"],
 	"shorts": ["torso"], "skirt": [], "pants": ["torso", "thigh", "shin"], "breeches": ["torso"], "boots": ["shin"], "loafers": [], "shoes": []}
+# острые уши: длина, вверх, назад, ширина — светлые и тёмные
+const ELF := {4: [0.150, 0.50, 0.42, 0.034], 5: [0.205, 0.36, 0.55, 0.034]}
 const TUCK := 0.007
 # до какой высоты вещь закрывает торс: от плечевого сустава (верх) или от поясницы (низ), м. Выше кожа голая — её не трогаем
 const NECKLINE := {"corset": -0.105, "vest": -0.03}
 # брови: толщина, наклон (внутренний край вниз), выше, длина
-const BROWS := [[1.0, 0.0, 0.0, 1.0], [0.65, 0.0, 0.001, 1.0], [2.1, 0.04, 0.0, 0.94], [1.1, -0.22, 0.002, 0.92], [1.5, 0.20, -0.002, 1.0]]
+const BROWS := [[1.0, 0.0, 0.0, 1.0], [0.65, 0.0, 0.001, 1.0], [2.1, 0.04, 0.0, 0.94], [1.1, -0.22, 0.002, 0.92], [1.5, 0.20, -0.002, 1.0], [1.35, 0.36, -0.004, 1.06]]
 
 static var _files := {}      # файл → разобранный
 static var _tex := {}
@@ -155,7 +158,7 @@ static func _assemble(d: HeroLookDef, sex: String) -> Dictionary:
 		wear.append([sex + "_bracers", "Bracers", PackedStringArray()])
 	if d.mk_tail > 0:
 		wear.append([sex + "_tail" + str(d.mk_tail), "Tail", PackedStringArray()])
-	if d.mk_ears > 0:
+	if d.mk_ears in [1, 2, 3]:
 		wear.append([sex + "_ears" + str(d.mk_ears), "Ears", PackedStringArray()])
 	# подошва стоит на земле
 	var y := 9.0
@@ -186,6 +189,8 @@ static func _assemble(d: HeroLookDef, sex: String) -> Dictionary:
 		if nm.begins_with("Face"):
 			_put(sk, "Face", _face(base["mesh"][nm], d), base["rest"], fit, mats, "", {})
 			o["blink"].append(["Face", 0])
+			if ELF.has(d.mk_ears):
+				_elf(sk, base, fit, mats, ELF[d.mk_ears])
 		else:
 			var body: Array = (base["mesh"][nm] as Array).filter(func(s: Dictionary) -> bool: return foot != "boots" or not "foot" in s["n"])
 			_put(sk, "Body", body, base["rest"], fit, mats, "", hid, seam)
@@ -415,12 +420,15 @@ static func _face(list: Array, d: HeroLookDef) -> Array:
 				else:
 					var k := exp(-pow(pow(x / 0.034, 2.0) + pow(y / 0.029, 2.0), 1.6))
 					if iris:
-						r.x += s * x * (size - 1.0) * 0.9
-						r.y += y * (size - 1.0)
+						var ir: float = size * (e[5] if e.size() > 5 else 1.0)
+						r.x += s * x * (ir - 1.0) * 0.9
+						r.y += y * (ir - 1.0) - (0.0022 if e.size() > 5 else 0.0)
 					else:
 						r.x += s * x * k * (e[0] * lerpf(1.0, size, 0.8) - 1.0)
 						var up := maxf(y, 0.0)
 						r.y += k * (y * (e[1] * size - 1.0) + x * e[2] * 0.55 - up * e[3] * 0.8 - maxf(x, 0.0) * e[4])
+			if ELF.has(d.mk_ears) and absf(p.x) > 0.086 and p.z > eye.z + 0.055 and p.y < eye.y + 0.03:      # человеческое ухо прижато: на его месте острое
+				r.x = s * (0.086 + (absf(p.x) - 0.086) * 0.10)
 			# овал лица: ниже глаз уже или круглее
 			var low := smoothstep(eye.y + 0.01, eye.y - 0.075, p.y)
 			r.x *= 1.0 + d.mk_face * 0.10 * low * smoothstep(eye.z + 0.12, eye.z, p.z)
@@ -438,6 +446,117 @@ static func _face(list: Array, d: HeroLookDef) -> Array:
 			t[Mesh.ARRAY_VERTEX] = v
 		out.append(n)
 	return out
+
+# острое ухо: лист, свёрнутый желобом вперёд, растёт на месте человеческого
+static func _elf(sk: Skeleton3D, base: Dictionary, fit: Dictionary, mats: Dictionary, e: Array) -> void:
+	var h: Vector3 = (base["rest"]["J_Bip_C_Head"][2] as Transform3D).origin
+	var to := _of(fit, base["rest"], "J_Bip_C_Head")
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var ix := PackedInt32Array()
+	const N := 18
+	const W := 17
+	for s: float in [1.0, -1.0]:
+		var at := Vector3(s * 0.082, h.y + 0.044, h.z + 0.010)
+		var go := Vector3(s, e[1], e[2]).normalized()
+		var wide := Vector3(0, 1, 0.25 * e[2]).slide(go).normalized()
+		var front := go.cross(wide) * s
+		if front.z > 0.0:      # лицо модели смотрит в −Z
+			front = -front
+		var k0 := v.size()
+		for y in N:
+			var t := y / (N - 1.0)
+			var w: float = e[3] * (pow(1.0 - t, 0.80) * (0.80 + 1.1 * t * (1.0 - t)) * smoothstep(-0.25, 0.18, t)) + 0.0004
+			var mid: Vector3 = at + go * (e[0] * t) + Vector3(0, 0.020 * sin(t * PI) - 0.012 * t * t, 0.018 * t * t)
+			for x in W * 2:
+				var inn := x < W
+				var a := (float(x % W) / (W - 1)) * 2.0 - 1.0
+				if not inn:
+					a = -a
+				var cup := (1.0 - a * a) * w
+				v.append(to * (mid + wide * a * w + front * (-cup * 0.75 if inn else -cup * 0.95 - 0.004 * (1.0 - a * a) * (1.0 - t))))
+				uv.append(Vector2((a * 0.5 + 0.5) * 0.5 + (0.0 if inn else 0.5), t))
+		for y in N - 1:
+			for x in W * 2 - 1:
+				if x == W - 1:
+					continue
+				var q := k0 + y * W * 2 + x
+				var w2 := W * 2
+				ix.append_array([q, q + w2, q + 1, q + 1, q + w2, q + w2 + 1] if s > 0.0 else [q, q + 1, q + w2, q + 1, q + w2 + 1, q + w2])
+	# нормали; лицевая сторона смотрит вперёд
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	for i in range(0, ix.size(), 3):
+		var nn := (v[ix[i + 2]] - v[ix[i]]).cross(v[ix[i + 1]] - v[ix[i]])
+		for q in 3:
+			n[ix[i + q]] += nn
+	var bones := PackedInt32Array()
+	var ws := PackedFloat32Array()
+	var b := sk.find_bone("J_Bip_C_Head")
+	for i in v.size():
+		n[i] = n[i].normalized()
+		bones.append_array([b, 0, 0, 0])
+		ws.append_array([1.0, 0.0, 0.0, 0.0])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_INDEX] = ix
+	a[Mesh.ARRAY_BONES] = bones
+	a[Mesh.ARRAY_WEIGHTS] = ws
+	var mesh := ArrayMesh.new()
+	mesh.resource_name = "ElfEars"
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var c := AnimeBody.conf()
+	var m := ShaderMaterial.new()
+	m.resource_name = "ElfEar_SKIN"
+	m.shader = load("res://shaders/vrm_toon.gdshader")
+	m.set_shader_parameter("tex", _ear_tex())
+	m.set_shader_parameter("shade_tex", _ear_tex())
+	for q: Array in [["cut", 0.0], ["skin", 1.0], ["is_face", 0.6], ["shade", Color(0.96, 0.74, 0.72)], ["rim", c.rim], ["look", c.look], ["soft", c.soft]]:
+		m.set_shader_parameter(q[0], q[1])
+	VrmHero._mats.append(m)
+	mats["ElfEar_SKIN"] = m
+	mesh.surface_set_material(0, m)
+	var mi := MeshInstance3D.new()
+	mi.name = "ElfEars"
+	mi.mesh = mesh
+	sk.add_child(mi)
+	mi.skeleton = NodePath("..")
+
+static func _pale(t: Texture2D) -> Texture2D:
+	if not t.has_meta("pale"):
+		var im := t.get_image()
+		im.clear_mipmaps()
+		im.convert(Image.FORMAT_RGBA8)
+		var b := im.get_data()
+		for i in range(0, b.size(), 4):
+			b[i + 1] = int(lerpf(b[i + 1], b[i], 0.72))
+			b[i + 2] = int(lerpf(b[i + 2], b[i], 0.72))
+		im = Image.create_from_data(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8, b)
+		im.generate_mipmaps()
+		t.set_meta("pale", ImageTexture.create_from_image(im))
+	return t.get_meta("pale")
+
+static var _ear: ImageTexture
+static func _ear_tex() -> ImageTexture:
+	if _ear == null:
+		var im := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in 128:
+			for x in 128:
+				var u := (x + 0.5) / 64.0
+				var t := (y + 0.5) / 128.0
+				var col := Color(1.0, 0.965, 0.95)
+				if u < 1.0:
+					var a := absf(u - 0.5) * 2.0
+					var deep := smoothstep(0.80, 0.35, a) * smoothstep(0.95, 0.55, t)
+					col = col.lerp(Color(0.90, 0.66, 0.64), deep * 0.75)
+				col = col.lerp(Color(0.97, 0.80, 0.78), smoothstep(0.6, 1.0, t) * 0.5)
+				im.set_pixel(x, y, col)
+		im.generate_mipmaps()
+		_ear = ImageTexture.create_from_image(im)
+	return _ear
 
 # ───── краска ─────
 
@@ -497,6 +616,14 @@ static func _paint(mats: Dictionary, d: HeroLookDef) -> void:
 			m.set_shader_parameter("dye_b", Color(d.mk_legs, 1.0 if d.mk_socks == 2 else 0.0))
 		elif "SKIN" in up:
 			m.set_shader_parameter("color", d.mk_skin)
+			if "FACE" in up:      # холодная кожа — без румянца
+				if not m.has_meta("blush"):
+					m.set_meta("blush", m.get_shader_parameter("tex"))
+				var t: Texture2D = m.get_meta("blush")
+				if d.mk_skin.b > d.mk_skin.r:
+					t = _pale(t)
+				m.set_shader_parameter("tex", t)
+				m.set_shader_parameter("shade_tex", t)
 		elif "FACEBROW" in up:
 			m.set_shader_parameter("color", _dark(d.mk_hair, 0.62))
 		elif "_CLOTH" in up:
