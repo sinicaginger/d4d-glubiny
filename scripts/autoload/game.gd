@@ -202,8 +202,10 @@ func reread(path: String) -> Resource:
 	if old == null or fresh == null or old.get_script() != fresh.get_script():
 		return fresh if fresh != null else old
 	for p: Dictionary in fresh.get_property_list():
-		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			old.set(p["name"], fresh.get(p["name"]))
+		var nm := String(p["name"])
+		# у ресурса без скрипта (surface_env.tres — Environment) все поля свои, движка
+		if int(p["usage"]) & PROPERTY_USAGE_STORAGE and (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE or fresh.get_script() == null and nm != "script" and not nm.begins_with("resource_")):
+			old.set(nm, fresh.get(nm))
 	return old
 
 func biome(id: String) -> Dictionary:
