@@ -47,7 +47,7 @@ static func start(node: Node3D, set_up: Dictionary) -> Array[ShaderMaterial]:
 	var done := {}
 	var out: Array[ShaderMaterial] = []
 	for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-		if mi.mesh == null:
+		if mi.mesh == null or mi.name == "HpBar":
 			continue
 		if mi.name == "Ink":
 			mi.hide()

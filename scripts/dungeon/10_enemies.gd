@@ -1000,11 +1000,11 @@ func _kill_enemy(i: int) -> void:
 	if kind == "boss":
 		_on_boss_dead(pos)
 
-# кубики, на которые он рассыпается (со светлым облачком из 13f_strike_fx.gd их нет)
+# кубики, на которые он рассыпается (если он рассыпается по-новому, 13f_strike_fx.gd, их нет)
 func _death_bits(pos: Vector3, e: Dictionary) -> void:
 	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
 
-# побеждённый тает светом в своём размере (13f_strike_fx.gd), а не сжимается
+# побеждённый рассыпается в своём размере (13f_strike_fx.gd), а не сжимается
 func _death_soft() -> bool:
 	return false
 

@@ -233,13 +233,13 @@ func _parry_ring() -> void:
 # ───── ВРАГ ПОБЕЖДЁН ─────
 
 func _death_soft() -> bool:
-	return CFG.death_puff and _sfxd().puff < 2 and _sfx_on()
+	return CFG.death_puff and _sfxd().gone < 2 and _sfx_on()
 
 func _death_bits(pos: Vector3, e: Dictionary) -> void:
 	if bool(e.get("fell", false)) or not _death_soft():
 		super(pos, e)
 
-# белеет и растворяется в своём размере, не сжимаясь, а вокруг расходится свет. Миг тот же, что у круглого облачка: по PUFF_AT из него вылетает добыча
+# тело исчезает чешуйка за чешуйкой в своём размере, а чешуйки подхватывает ветер
 func _death_pop(e: Dictionary) -> void:
 	if not _death_soft():
 		super(e)
@@ -247,37 +247,23 @@ func _death_pop(e: Dictionary) -> void:
 	var d := _sfxd()
 	var en: Node3D = e["node"]
 	var h := float(e["h"]) * en.scale.y
-	var up := float(e.get("y", 0.0)) + h * 0.5
-	var col := d.tint.lerp(e["base_color"], d.puff_tint)
-	var white := ShaderMaterial.new()
-	white.shader = load(StrikeFx.WHITE)
-	white.set_shader_parameter("tint", col)
-	var parts := en.find_children("*", "MeshInstance3D", true, false)
-	for mi: MeshInstance3D in parts:
-		mi.material_overlay = white
-	var paint := func(k: float) -> void: white.set_shader_parameter("k", k)
+	var feet := Vector3(0, float(e.get("y", 0.0)), 0)
+	var wide := clampf(float(e.get("rad", 0.4)) * en.scale.x, h * 0.3, h * 0.7)
+	var turn := randf() * TAU
+	var wind := Vector3(cos(turn), 0.0, sin(turn))
+	var style := 1 - d.gone   # в шейдерах: 0 — лепестки, 1 — пепел
+	var mats: Array[ShaderMaterial] = MeltAway.start(en, {"mlt_style": style, "mlt_size": Vector2(wide, h), "mlt_wind": wind, "mlt_at": en.global_position + feet})
+	for k: String in ["plate", "hpbar"]:
+		if is_instance_valid(e.get(k)):
+			(e[k] as Node3D).hide()
 	var tw := en.create_tween()
-	tw.tween_method(paint, 0.0, 1.0, PUFF_AT)
-	tw.tween_callback(func() -> void:
-		for mi: Variant in parts:   # дальше от него остаётся один свет
-			if is_instance_valid(mi):
-				mi.material_overlay = null
-				mi.material_override = white
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if mi.name == "Ink":
-					mi.hide()
-		(e["spr"] as Node3D).hide()
-		_sfx_gone(en.global_position + Vector3(0, up, 0), h, col))
-	tw.tween_method(paint, 1.0, 0.0, 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(k: float) -> void:
+		for m in mats:
+			m.set_shader_parameter("mlt_k", k)
+			m.set_shader_parameter("mlt_at", en.global_position + feet), 0.0, 1.01, d.gone_time)
 	tw.tween_callback(en.hide)
-
-func _sfx_gone(at: Vector3, h: float, col: Color) -> void:
-	if not _sfx_on() or at.distance_squared_to(player.global_position) > 80.0 * 80.0:
-		return
-	var d := _sfxd()
-	var s := clampf(h, 0.6, 5.0) * d.puff_size
-	_sfx.puff(at, s * 1.05, d.puff_time, col, d.puff)
-	_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, s * 1.0, 1.6, d.puff_time * 1.5, col, 0.06 * sqrt(s))
+	if en.global_position.distance_squared_to(player.global_position) < 80.0 * 80.0:
+		_sfx.flakes(en.global_position + feet, Vector2(wide, h), d.gone_time, wind * d.gone_wind, style, e["base_color"])
 
 # ───── ЛЕТЯЩЕЕ И ВЗРЫВЫ ─────
 
@@ -318,4 +304,19 @@ func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 
 # шейдеры эффектов — под экраном загрузки, вместе со всеми
 func _fx_list() -> Array:
-	return super() + StrikeFx.warm_list() + AskFx.warm_list()
+	return super() + StrikeFx.warm_list() + AskFx.warm_list() + _sfx_melt_list()
+
+# тающие двойники шейдеров, которыми нарисованы враги
+func _sfx_melt_list() -> Array:
+	var quad := QuadMesh.new()
+	var out := []
+	for lit: bool in [true, false]:
+		out.append([_mob_mat(lit, false), null])
+	for f: String in ["anime_mob", "night_beast", "tear_eye"]:
+		out.append([load("res://shaders/%s.gdshader" % f), null])
+	if AnimeBody.conf().mobs:
+		out.append([load("res://shaders/beast.gdshader"), quad])
+	return out.map(func(it: Array) -> Array:
+		var m := ShaderMaterial.new()
+		m.shader = MeltAway.shader_of(it[0] if it[0] is Shader else (it[0] as ShaderMaterial).shader)
+		return [m, it[1]])
