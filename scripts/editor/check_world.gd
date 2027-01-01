@@ -328,6 +328,8 @@ func _busy_keys(cfg: Resource) -> Dictionary:
 		"F8": "остановка времени", "F9": "построить мир", "F10": "поза удара"}
 	var own := [["key_kick", "пинок"], ["key_torch", "факел"], ["key_fire", "костёр"], ["key_tent", "палатка"], ["key_sit", "сесть"], ["key_sneak", "красться"], ["key_hide_ui", "спрятать интерфейс"], ["key_rec", "запись видео"],
 		["lab_key", "пульт"], ["lab_repeat_key", "повтор боя в пульте"]]
+	if not bool(cfg.get("kick_on")):   # пинок выключен: его клавиша свободна
+		own.remove_at(0)
 	for h: String in String(cfg.get("hotbar_keys")).split(" ", false):
 		own.append([h, "хотбар"])
 	for o: Array in own:

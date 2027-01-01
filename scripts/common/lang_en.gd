@@ -35,7 +35,7 @@ func _init() -> void:
 	for f in ResourceLoader.list_directory(DIR):
 		if not f.ends_with(".json"):
 			continue
-		var js := load(DIR.path_join(f)) as JSON
+		var js := ResourceLoader.load(DIR.path_join(f), "", ResourceLoader.CACHE_MODE_IGNORE) as JSON
 		if js == null or not (js.data is Dictionary):
 			push_warning("Словарь %s не читается: проверь запятые и кавычки" % f)
 			continue

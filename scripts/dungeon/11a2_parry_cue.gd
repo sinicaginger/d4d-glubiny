@@ -11,6 +11,7 @@ var lesson_on := false         # мир замер и ждёт нажатия (1
 var _told := 0                 # сколько раз объяснили; LESSON_SHOWS — больше не надо
 var _parried := 0              # сколько раз герой парировал (хранится у героя)
 var _cues: Array[MeshInstance3D] = []
+const CUE_STEP := 1.2             # м: запас на шаг героя к врагу
 var _cue_ui: Control
 var _cue_dim: ColorRect
 var _cue_box: PanelContainer
@@ -48,17 +49,53 @@ func _cue_eta(e: Dictionary) -> float:
 	match String(e["state"]):
 		"windup":
 			var ai := String(e["ai"])
-			if bool(e.get("heavy", false)) or bool(e.get("pending_charge", false)) or bool(e.get("pending_leap", false)) or ai == "ranged" or ai == "caster" or ai == "exploder":
+			var tt := maxf(0.0, float(e["tt"]))
+			if bool(e.get("pending_leap", false)):   # прыгнуть может и в упор: тогда удар придёт сразу после замаха
+				return tt + _cue_leap(e, 0.0)
+			if bool(e.get("pending_charge", false)):
+				return tt + _cue_charge(e, dist) if not e.has("sky") else INF   # у хищной птицы замах свой, её звезда горит в броске
+			if bool(e.get("heavy", false)) or ai == "ranged" or ai == "caster" or ai == "exploder":
 				return INF
+			# CUE_STEP: герой может шагнуть под удар в последний миг, звезда должна гореть и тогда
 			var dy := player.global_position.y - 0.9 - float(e["gy"])
-			return float(e["tt"]) if dist - _lunge_of(e) < float(e["reach"]) + float(e["hit_extra"]) and absf(dy) < 1.4 else INF
+			return tt if dist - _lunge_of(e) < float(e["reach"]) + float(e["hit_extra"]) + CUE_STEP and absf(dy) < _dy_reach(1.4, dy, dist) + 0.5 else INF
 		"charge":
-			if bool(e.get("hit", false)) or (e["cdir"] as Vector3).dot(to.normalized()) < 0.8:
+			if bool(e.get("hit", false)) or (e["cdir"] as Vector3).dot(to.normalized()) < 0.8 and dist > float(e["rad"]) + 0.9 + CUE_STEP:
 				return INF
-			return maxf(0.0, dist - float(e["rad"]) - 0.9) / 11.0
+			return _cue_charge(e, dist)
 		"leap":
-			return maxf(0.0, 0.5 - float(e["tt"])) if not bool(e.get("hit", false)) and dist < 6.0 else INF
+			return _cue_leap(e, float(e["tt"])) if not bool(e.get("hit", false)) else INF
+		"move":
+			return float(e.get("cue_t", INF))   # приём, который можно отбить: 11a4_moves.gd
 	return INF
+
+func _cue_charge(e: Dictionary, dist: float) -> float:
+	return maxf(0.0, dist - float(e["rad"]) - 0.9) / maxf(1.0, float(e["charge_v"]))
+
+# через сколько прыжок достанет героя: идём по той же дуге, что в _enemy_ai → "leap"
+func _cue_leap(e: Dictionary, from: float) -> float:
+	var pp := player.global_position
+	var a: Vector3 = (e["node"] as Node3D).global_position
+	a.y = float(e["gy"])
+	var b := Vector3(pp.x, pp.y - 0.9, pp.z)
+	if String(e["state"]) == "leap":
+		a = e["leap_a"]
+		b = e["leap_b"]
+	var v := Vector3(player.velocity.x, 0.0, player.velocity.z)
+	var near := INF
+	for i in 12:
+		var x := from + 0.05 * i
+		var t := minf(x / 0.55, 1.0)
+		var at := a.lerp(b, t)
+		at.y += sin(t * PI) * 1.6
+		var h := pp + v * (x - from)
+		var far := Vector2(at.x - h.x, at.z - h.z).length()
+		near = minf(near, far)
+		if far < 1.0 and absf(at.y - (pp.y - 0.9)) < 1.2:
+			return x - from
+		if t >= 1.0:
+			break
+	return maxf(0.0, 0.5 - from) if near < 1.0 + CUE_STEP else INF
 
 func _cue_frame(_delta: float) -> void:
 	var live := scr == "play" and _live()
@@ -74,7 +111,7 @@ func _cue_frame(_delta: float) -> void:
 		var lead := CFG.parry_window * 0.95
 		for e: Dictionary in enemies:
 			var st := String(e["state"])
-			if st != "windup" and st != "charge" and st != "leap":
+			if st != "windup" and st != "charge" and st != "leap" and not (st == "move" and e.has("cue_t")):
 				continue
 			var en: Variant = e["node"]
 			if not is_instance_valid(en) or (en as Node3D).global_position.distance_to(player.global_position) > CUE_NEAR:
