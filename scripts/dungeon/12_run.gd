@@ -362,6 +362,7 @@ func _build_floor_now() -> void:
 		return
 	if surface:
 		surface = false
+		call("_cast_set", null)   # под землёй солнца нет
 		_surface_env(false)
 		_surf_wait_all()   # фоновые куски надмира больше не нужны
 	MAP_W = 64

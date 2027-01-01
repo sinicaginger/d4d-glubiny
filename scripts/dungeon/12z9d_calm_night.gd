@@ -621,7 +621,7 @@ func _needs_tick(delta: float) -> void:
 func _climate_items(items: Array) -> void:
 	super(items)
 	if cn_fresh > 0.0 and _cnd().home_text != "":
-		items.append({"text": _cnd().home_text, "hint": "", "frac": cn_fresh / maxf(1.0, _cnd().home_minutes * 60.0), "col": Color(1.0, 0.88, 0.6), "rest": true})
+		items.append({"text": _cnd().home_text, "frac": cn_fresh / maxf(1.0, _cnd().home_minutes * 60.0), "col": Color(1.0, 0.88, 0.6), "rest": true})
 
 func _night_save(h: Dictionary) -> void:
 	super(h)

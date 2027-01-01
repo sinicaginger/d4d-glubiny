@@ -48,6 +48,7 @@ func _draw_overlay() -> void:
 				if wr.end.y > s.y - 280.0:
 					wall = minf(wall, wr.position.x)
 		hud_ui.log_avoid(hot_r, wall)
+		hud_ui.log_notes = 20.0 * stat_notes.size()
 		hud_ui.hp_flash = CFG.hp_flash
 		hud_ui.log_lines = CFG.log_lines
 		hud_ui.log_time = CFG.log_time

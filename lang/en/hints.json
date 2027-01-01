@@ -1,4 +1,9 @@
 {
+"Дождь уносит тепло. Сухо под крышей, под зонтиком и в дождевике": "Rain carries warmth away. It is dry under a roof, an umbrella and in a raincoat",
+"Тепло понемногу уходит. Оно возвращается у огня и дома": "Warmth is slipping away. It comes back by a fire and at home",
+"Солнце печёт. Прохладно в тени, в воде и под зонтиком": "The sun is scorching. It is cool in shade, in water and under an umbrella",
+"Мороз щиплет. Тепло у огня и в тёплой одежде": "The frost bites. It is warm by a fire and in warm clothes",
+"Силы на исходе. Их возвращают сон и отдых ({sit})": "Strength is running out. Sleep and rest bring it back ({sit})",
 "отдохнёт у огня": "rests by a fire",
 "отдохнёт дома": "rests at home",
 "отдыхает": "resting",
@@ -32,7 +37,7 @@
 "Бросок": "Throwing",
 "Всё, что в руке, может полететь: пока {throw} нажата, видна дуга, отпущена — вещь в воздухе. На еду приходят звери, руда звенит, уголь разгорается, слизь липнет. Остальное ложится в траву и ждёт.": "Anything in the hand can fly: while {throw} is down an arc shows, once it is up the thing is in the air. Animals come to food, ore rings out, coal flares up, slime sticks. The rest settles in the grass and waits.",
 "Раненый друг поправляется у костра, в палатке, дома и пока герой сидит, быстрее всего во сне. Если HP кончилось, друг устал: он идёт рядом, не дерётся и приходит в себя только дома, понемногу у стен или сразу за ночь. Друзья не погибают.": "A hurt friend mends by a campfire, in a tent, at home and while the hero sits, fastest in sleep. When its HP runs out, the friend is tired: it walks beside you, does not fight and comes round only at home, little by little near the walls or at once overnight. Friends never die.",
-"Бодрость тихо тает за день, на бегу быстрее. Когда сидишь, она возвращается чуть больше чем до половины, у огня втрое скорее. Сон в палатке приносит почти всё остальное, сон дома возвращает её целиком.": "Energy melts quietly through the day, faster on the run. Sitting brings back a little over half, three times quicker by a fire. Sleep in a tent brings most of the rest, and sleep at home restores it all.",
+"Бодрость тихо тает за день, на бегу быстрее. Когда сидишь, она возвращается чуть больше чем до половины, у огня втрое скорее. Сон в палатке приносит почти всё остальное, сон дома возвращает её целиком, и ещё долго она тает медленнее.": "Energy melts quietly through the day, faster on the run. Sitting brings back a little over half, three times quicker by a fire. Sleep in a tent brings most of the rest, and sleep at home restores it all, and for a long while it fades more slowly.",
 "Когда сидишь, HP понемногу возвращается ({sit})": "HP drifts back while you sit ({sit})",
 "Тихий отдых": "A quiet rest",
 "Когда герой сидит, HP понемногу возвращается само, в любом месте. {sit} усаживает, ещё раз {sit} или просто шаг поднимает. Ягоды и зелья действуют сразу, а после сна всё как новое.": "While the hero sits, HP drifts back by itself, anywhere. {sit} sits down, {sit} again or simply a step stands up. Berries and potions work at once, and after sleep everything is as good as new.",

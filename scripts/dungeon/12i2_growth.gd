@@ -146,7 +146,7 @@ func _shelter_rest(vi: int) -> void:
 func _climate_items(items: Array) -> void:
 	super(items)
 	if vigor_t > 0.0:
-		items.append({"text": "Бодрость", "hint": "", "frac": clampf(vigor_t / ((_vigor.minutes if _vigor != null else 15.0) * 60.0), 0.0, 1.0), "col": Color(0.65, 0.95, 0.7)})
+		items.append({"text": "Бодрость", "frac": clampf(vigor_t / ((_vigor.minutes if _vigor != null else 15.0) * 60.0), 0.0, 1.0), "col": Color(0.65, 0.95, 0.7)})
 
 # ───── РАЗГОВОР: просьбы, лавка ─────
 

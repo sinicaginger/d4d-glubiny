@@ -454,6 +454,7 @@ func _lab_look_tick(delta: float) -> void:
 
 func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set("dread", Vector4.ZERO)   # параметр общий: меню и другие сцены чистые
+	RenderingServer.global_shader_parameter_set("sun_cast", Vector4.ZERO)
 
 # ───── КНОПКИ В P ─────
 

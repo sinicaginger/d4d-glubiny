@@ -142,7 +142,7 @@ func _climate_items(items: Array) -> void:
 		for i in range(items.size() - 1, -1, -1):
 			if String(items[i]["text"]) in ["Холодно", "Прохладно", "Мороз", "Греешься"]:
 				items.remove_at(i)
-		items.append({"text": "%s греет" % _cr_name(f["id"]), "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+		items.append({"text": "%s греет" % _cr_name(f["id"]), "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
 
 # ───── СОХРАНЕНИЕ ─────
 

@@ -4,6 +4,7 @@ shader_type spatial;
 // 0 гладкое с бликом (ягода, шляпка), 1 лист с жилкой, 2 лепесток, 3 кристалл, 4 матовое (корни, мох). UV2.y — светится ли само.
 #include "res://shaders/blight.gdshaderinc"
 render_mode cull_disabled, specular_disabled;
+#include "res://shaders/sun_cast.gdshaderinc"
 uniform float wind = 0.5;
 uniform int look = 1;
 uniform float glow = 1.0;
@@ -52,9 +53,11 @@ void fragment() {
 	ALBEDO = max(blighted(c, at), vec3(0.003));
 	EMISSION = c * UV2.y * glow;
 	ROUGHNESS = 1.0;
+	LIGHT_VERTEX = VERTEX + cast_step(VIEW_MATRIX, 0.9, 0.9);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float d = dot(NORMAL, LIGHT);
 	// листья и лепестки просвечивают: с изнанки не чёрные
 	if (kind == 1 || kind == 2) {
@@ -68,5 +71,5 @@ void light() {
 		float s = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
 		q += vec3(0.55) * smoothstep(0.955, 0.965, s) * a * (LIGHT_IS_DIRECTIONAL ? 1.0 : 0.4);
 	}
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.8;
+	DIFFUSE_LIGHT += sunny / PI * q * 0.8;
 }
