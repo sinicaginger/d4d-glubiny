@@ -272,7 +272,7 @@ vec3 ground_layer(int l, vec2 p, vec2 dx, vec2 dy, vec3 base, float nz, out vec3
 	vec4 par = ground_par[l];
 	vec4 lay = ground_lay[l];
 	float f = float(l);
-	vec2 wpos = p;   // пятна луга от картинки не зависят
+	vec2 wpos = wp.xz;   // пятна луга от картинки не зависят
 	p = lay_at(p, lay, par.w);
 	dx = lay_dir(dx, lay, par.w);
 	dy = lay_dir(dy, lay, par.w);
@@ -296,6 +296,25 @@ vec3 ground_layer(int l, vec2 p, vec2 dx, vec2 dy, vec3 base, float nz, out vec3
 	}
 	// голая земля (пустыня, снег): без своей доли цвета от картинки только рябь, иначе снег желтеет
 	return mix(base * px.g / max(mean.g, 0.01), px, max(par.y, 0.0));
+}
+
+// на крутом картинка земли ложится сбоку, а не сверху: иначе трава тянулась бы полосами вниз
+vec3 ground_side(int l, vec2 p, vec2 dx, vec2 dy, vec3 base, float nz, vec3 n, out vec3 bump) {
+	float side = 1.0 - smoothstep(0.62, 0.76, n.y + nz * 0.1);
+	vec3 g = vec3(0.0);
+	bump = vec3(0.0, 0.0, 1.0);
+	if (side < 0.99) {
+		g = ground_layer(l, p, dx, dy, base, nz, bump);
+	}
+	if (side > 0.01) {
+		bool x = abs(n.x) + nz * 0.3 > abs(n.z);
+		vec3 wx = dFdx(wp);
+		vec3 wy = dFdy(wp);
+		vec3 no;
+		g = mix(g, ground_layer(l, x ? wp.zy : wp.xy, x ? wx.zy : wx.xy, x ? wy.zy : wy.xy, base, nz, no), side);
+		bump = mix(bump, vec3(0.0, 0.0, 1.0), side);
+	}
+	return g;
 }
 
 // скала из кубиков: у каждого кубика свой оттенок. top — камень ли верх столбика, down — сколько метров до верха
@@ -373,13 +392,13 @@ void fragment() {
 				snowy += lm.b * w[k];
 			}
 			if (id[0] == id[1] && id[0] == id[2] && id[0] == id[3]) {
-				g = ground_layer(id[0], p, dx, dy, ba.rgb, nz, bump);
+				g = ground_side(id[0], p, dx, dy, ba.rgb, nz, n, bump);
 			} else {
 				bump = vec3(0.0);
 				for (int k = 0; k < 4; k++) {
 					if (w[k] > 0.01) {
 						vec3 bk;
-						g += ground_layer(id[k], p, dx, dy, ba.rgb, nz, bk) * w[k];
+						g += ground_side(id[k], p, dx, dy, ba.rgb, nz, n, bk) * w[k];
 						bump += bk * w[k];
 					}
 				}
@@ -405,6 +424,14 @@ void fragment() {
 			vec2 sdx = lay_dir(dx, sand_lay, sand_stretch) / sand_size;
 			vec2 sdy = lay_dir(dy, sand_lay, sand_stretch) / sand_size;
 			vec3 s = textureGrad(sand_tex, sp, sdx, sdy).rgb;
+			float side = 1.0 - smoothstep(0.62, 0.76, n.y + nz * 0.1);      // крутой берег: картинка сбоку, не тянется вниз
+			if (side > 0.01) {
+				bool x = abs(n.x) + nz * 0.3 > abs(n.z);
+				vec3 wx = dFdx(wp);
+				vec3 wy = dFdy(wp);
+				s = mix(s, textureGrad(sand_tex, lay_at(x ? wp.zy : wp.xy, sand_lay, sand_stretch) / sand_size, lay_dir(x ? wx.zy : wx.xy, sand_lay, sand_stretch) / sand_size,
+					lay_dir(x ? wy.zy : wy.xy, sand_lay, sand_stretch) / sand_size).rgb, side);
+			}
 			vec3 sc = tint(s, textureLod(sand_tex, vec2(0.5), 12.0).rgb, shore.rgb, sand_own_color) * sand_tint;
 			// мокрая кромка у воды
 			sc *= 1.0 - wet * (1.0 - smoothstep(0.0, max(wet_height, 0.01), wp.y - water_y));
@@ -412,7 +439,7 @@ void fragment() {
 			if (bumpy) {
 				vec3 sb = textureGrad(sand_nrm, sp, sdx, sdy).xyz * 2.0 - 1.0;
 				sb.xy = lay_bump(sb.xy, sand_lay * vec4(1.0, -1.0, 1.0, 1.0));
-				bump = mix(bump, sb, sand);
+				bump = mix(bump, mix(sb, vec3(0.0, 0.0, 1.0), side), sand);
 			}
 		}
 		// вид дороги меняется пятнами: место чуть сдвинуто шумом
