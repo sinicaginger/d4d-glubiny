@@ -20,6 +20,7 @@ const HINTS := {
 	"Lang": "Язык всех надписей и разговоров. Меняется сразу. / Language of all texts, changes at once.",
 	"Fullscreen": "Игра на весь экран или в окне.",
 	"Hints": "Справа под картой видно, что делать дальше, а над нужным стоит значок.",
+	"RecMode": "«Рилс» — вертикальное видео, герой в середине, края кадра видны линиями. «Рилс, чётче» — на время записи экран сужается до кадра, зато картинка в видео резче.",
 	"Videos": "Здесь лежат записи экрана. Начать и остановить запись — F2 (клавиша key_rec в game_config).",
 	"Preset": "«Как задумано» — полная картинка. Остальные легче для компьютера.",
 	"Sharpness": "Разрешение 3D. Ниже — мягче картинка и заметно меньше работы видеокарте. Интерфейс остаётся чётким.",
@@ -52,6 +53,9 @@ func _ready() -> void:
 		Game.save_game()
 		_sync())
 	%Hints.toggled.connect(func(on: bool) -> void: Game.sv["hints"] = on)
+	for t: String in ["Рилс 9:16", "Рилс 9:16, чётче", "Весь экран"]:   # порядок — как Rec.MODES
+		%RecMode.add_item(t)
+	%RecMode.item_selected.connect(func(i: int) -> void: Game.sv["rec_mode"] = Rec.MODES[i])
 	%Videos.pressed.connect(Rec.open_folder)
 	%Credits.visible = Game.cfg.menu_credits
 	%Credits.text = %CreditsPanel.button_text()
@@ -140,6 +144,8 @@ func _sync() -> void:
 	%SensValue.text = "%.2f" % float(Game.sv.get("sens", 1.0))
 	%Fullscreen.set_pressed_no_signal(bool(Game.sv.get("full", false)))
 	%Hints.set_pressed_no_signal(bool(Game.sv.get("hints", true)))
+	%RecMode.select(Rec.MODES.find(Rec.mode()))
+	%RecMode.disabled = Rec.recording()
 	var p := Gfx.current_preset()
 	%Preset.select(p if p >= 0 else %Preset.item_count - 1)
 	for key: String in LISTS:

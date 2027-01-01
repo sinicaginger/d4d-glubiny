@@ -4,7 +4,11 @@ extends "res://scripts/dungeon/02_api.gd"
 
 # ───────────────────────── СОСТОЯНИЕ ─────────────────────────
 
-var scr := "play"
+var scr := "play":
+	set(v):
+		if v != "play":
+			Rec.widen()   # рилс «чётче»: вернуть обычное окно раньше, чем меню разложит свои окна
+		scr = v
 var sv: Dictionary = {}
 var cls := 0          # номер класса (Game.classes); вещи и бонусы — через Game.hero_def(cls)
 var biome: Dictionary = {}
