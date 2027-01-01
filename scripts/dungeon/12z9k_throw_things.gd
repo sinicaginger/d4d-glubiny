@@ -7,6 +7,11 @@ var _th_food: Array[Dictionary] = []    # еда на земле: {bait, item, a
 var _th_fire: Array[Dictionary] = []    # {pos, node, light, t}
 var _th_glue: Array[Dictionary] = []    # {pos, node, t}
 var _th_mark: Control = null            # клавиша у вещи в руке
+var _th_threw := 0                      # сколько раз герой бросал и сколько раз видел клавишу (хранится у героя)
+var _th_seen := 0
+var _th_took := ""                      # что в руке: взял другое — клавиша появится снова
+var _th_show := false                   # эту вещь клавиша сопровождает
+var _th_took_t := 0.0                   # сколько секунд это в руке
 var _th_key := ""                       # что на ней нарисовано
 
 # ───── УПАЛО ─────
@@ -261,8 +266,43 @@ func _fly_tick(delta: float) -> void:
 # ───── ВИДНО, ЧТО МОЖНО КИНУТЬ ─────
 # У имени вещи над хотбаром — клавиша и летящая дуга. Держишь — светится. Зовёт _layout_hud (13_hud.gd).
 
+func _cue_save(h: Dictionary) -> void:
+	super(h)
+	h["throws"] = _th_threw
+	h["throw_seen"] = _th_seen
+
+func _cue_load(h: Dictionary) -> void:
+	super(h)
+	_th_threw = int(h.get("throws", 0))
+	_th_seen = int(h.get("throw_seen", 0))
+
+# показать ли клавишу: первые несколько раз, когда вещь оказалась в руке, по несколько секунд. Привык бросать — больше не нужна, остаются «Заметки»
+func _th_mark_new() -> bool:
+	var d := _phys()
+	if d.throw_mark_takes == 0:
+		return true
+	var it := String((inv[hot_sel] as Dictionary).get("name", ""))      # _can_throw уже проверил: вещь есть
+	if it != _th_took:
+		_th_took = it
+		_th_took_t = 0.0
+		_th_show = _th_seen < d.throw_mark_takes
+	if not _th_show or _th_took_t >= d.throw_mark_time or maxi(_th_threw, int(sv.get("throws", 0))) >= d.throw_mark_throws:
+		return false
+	if scr != "play" or _throw_t >= 0.0:
+		return true      # замахнулся — клавиша не гаснет под рукой
+	var was := _th_took_t
+	_th_took_t += get_process_delta_time()
+	if was < 1.0 and _th_took_t >= 1.0:      # мелькнула, пока листал вещи, — не в счёт
+		_th_seen += 1
+		_throw_known()
+	return true
+
+# герой узнал про бросок → запись в «Заметках» (13e1_notes.gd)
+func _throw_known() -> void:
+	pass
+
 func _th_mark_put() -> void:
-	var on := _phys().throw_mark and hot_sel < hot_slots.size() and (hot_slots[hot_sel]["p"] as Control).visible and _can_throw() and not driving and not riding and not swimming
+	var on := _phys().throw_mark and hot_sel < hot_slots.size() and (hot_slots[hot_sel]["p"] as Control).visible and _can_throw() and not driving and not riding and not swimming and _th_mark_new()
 	if not is_instance_valid(_th_mark):
 		if not on:
 			return
@@ -316,3 +356,5 @@ func _throw_hint_now() -> bool:
 func _throw_weapon() -> void:
 	super()
 	sv["throws"] = int(sv.get("throws", 0)) + 1
+	_th_threw += 1
+	_throw_known()
