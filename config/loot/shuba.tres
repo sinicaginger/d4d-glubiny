@@ -6,6 +6,7 @@
 script = ExtResource("1")
 element = 2
 title = "Шуба сугробника"
+made = 3
 description = "Сугробник линяет каждую весну."
 icon = "lt_shuba"
 kind = 3

@@ -196,6 +196,7 @@ swing = 0.4
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 4
 id = "frostbride"
 title = "Стужа"
 hp = 13.0

@@ -69,6 +69,7 @@ color = 1
 [resource]
 script = ExtResource("1")
 nature = 3
+made = 3
 id = "keep_knight"
 title = "Каменный Рыцарь"
 hp = 34.0

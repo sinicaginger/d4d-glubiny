@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Кастрюля"
+made = 2
 description = "На три литра. Почти по размеру."
 icon = "lt_kastryulya"
 kind = 2

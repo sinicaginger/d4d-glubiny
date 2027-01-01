@@ -10,7 +10,7 @@ const STEP := 0.5
 const LEVEL := 8.0            # на столько выше воды лежит клочок, м
 const EDGE := 18.0            # к краю он выравнивается, м
 const FAR := 6000.0           # дальше края — ровная земля до горизонта
-const OWN := ["biome_a", "biome_b", "beach", "layer_map", "roads", "road_px", "map_m", "fields", "heights", "no_grass", "blade_map", "eye", "hero", "critter_n"]
+const OWN := ["biome_a", "biome_b", "beach", "layer_map", "roads", "road_px", "map_m", "fields", "heights", "no_grass", "burn_t", "burn_at", "blade_map", "eye", "hero", "critter_n"]
 const HOURS := [["Утро", 7.5], ["День", 14.5], ["Закат", 17.7], ["Ночь", 0.0]]
 const NEAR_FAR := {"Вблизи": [5.0, 0.42], "Издали": [48.0, 0.3]}
 

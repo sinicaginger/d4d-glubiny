@@ -248,6 +248,7 @@ joint = Vector3(0.2, 0.72, 0)
 [resource]
 script = ExtResource("1")
 nature = 4
+made = 2
 id = "keep_giant"
 title = "Пустой Доспех"
 hp = 110.0

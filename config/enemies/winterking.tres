@@ -434,6 +434,7 @@ joint = Vector3(0, 0.74, -0.48)
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 4
 id = "winterking"
 title = "Эльдрим, Корона Зимы"
 hp = 340.0
