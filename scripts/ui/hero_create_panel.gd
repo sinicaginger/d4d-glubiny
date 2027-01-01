@@ -432,12 +432,13 @@ func _paints(f: String) -> Control:
 	for h: String in _pal(f):
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(28, 28)
+		b.set_meta("look_self", false)      # краска — как есть, светлый вид меню её не перекрашивает
 		for st: String in ["normal", "hover", "pressed", "focus"]:
 			var s := StyleBoxFlat.new()
 			s.bg_color = Color(h)
 			s.set_corner_radius_all(14)
 			s.set_border_width_all(2)
-			s.border_color = Color(1, 1, 1, 0.35 if st == "normal" else 0.9)
+			s.border_color = Color(0.45, 0.47, 0.6, 0.55 if st == "normal" else 1.0)
 			b.add_theme_stylebox_override(st, s)
 		b.pressed.connect(func() -> void:
 			cp.color = Color(h)

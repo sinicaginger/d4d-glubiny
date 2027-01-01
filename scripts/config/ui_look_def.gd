@@ -33,11 +33,13 @@ extends Resource
 @export_range(0, 12, 1) var feathers := 3             ## перья, штук
 
 @export_group("Полоски HP, ST и MP")
+## СТИЛЬ полосок (рисует scripts/ui/bar_styles.gd)
+@export_enum("Ровные с огоньком", "Градиент с первого рисунка", "Яркий градиент", "Перелив в соседний цвет", "Из прозрачного", "Стеклянная капсула", "Скошенные", "Дольки", "Тонкая нить с ромбиком") var bar_style := 0
 @export var hp := Color(0.93, 0.24, 0.4)              ## HP
 @export var st := Color(0.95, 0.63, 0.1)              ## ST
 @export var mp := Color(0.2, 0.5, 0.98)               ## MP
 @export var xp := Color(0.35, 0.75, 0.35)             ## XP
-@export_range(1.0, 14.0, 0.5) var bar := 5.0          ## толщина полосок, px
+@export_range(1.0, 14.0, 0.5) var bar := 5.0          ## толщина полосок, px (у каждого стиля своя доля от неё)
 @export_range(12, 30, 1) var bar_font := 18           ## размер букв и цифр
 
 @export_group("Главное меню: расстояния")
