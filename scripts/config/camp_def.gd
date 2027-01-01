@@ -54,7 +54,8 @@ extends Resource
 @export var twigs := true
 @export_range(15.0, 100.0, 1.0) var twigs_gap := 30.0        ## одна кучка на участок с такой стороной, м: больше — реже
 @export var twigs_group := Vector2i(2, 3)                    ## сколько веток в кучке: от и до
-@export_range(0.3, 2.0, 0.05) var twigs_size := 0.8          ## длина ветки, м
+@export_range(0.3, 2.0, 0.05) var twigs_size := 1.0          ## длина ветки, м
+@export_range(0.0, 3.0, 0.1) var twigs_bare := 1.1          ## на сколько метров вокруг ветки примята трава, чтобы её было видно
 @export var twigs_goal := true                               ## страшная ночь, а укрыться негде — цель под картой зовёт к веткам
 @export var twigs_why := "В круге света тихо"                ## строчка под этой целью
 

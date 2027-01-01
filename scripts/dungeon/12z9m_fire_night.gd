@@ -6,6 +6,7 @@ extends "res://scripts/dungeon/12z9l_chapel.gd"
 
 const TW_MAT := "twig"
 const TW_SEE := 42.0                    # ветки появляются в этом круге, м
+const TW_BARE := 20.0                   # ближе этого трава вокруг ветки примята, м
 const TW_FIRE := "29_koster"            # рецепт костра
 const TW_OLD := {"wood": 2, "coal": 1}  # из чего костёр, когда веток в мире нет
 
@@ -14,6 +15,7 @@ const FN_BUSY := "Рядом кто-то есть, не до сна"
 
 var _tw_spots := {}      # участок → [вещи на нём]
 var _tw_got := {}        # участок → сколько веток с него уже взяли сегодня
+var _tw_near: Array[Vector3] = []   # ближние ветки: над ними трава ниже
 var _tw_t := 0.0
 var _tw_dark := false
 var _fn_sleeping := false   # спит у костра
@@ -40,6 +42,7 @@ func _night_tick(delta: float) -> void:
 			if (_tw_spots[land] as Array).is_empty():
 				_tw_spots.erase(land)
 	_tw_dark = dark
+	_tw_near_find()
 	var on := _tw_on()
 	var step := maxf(10.0, _camp().twigs_gap)
 	var pp := Vector2(player.global_position.x, player.global_position.z)
@@ -59,6 +62,26 @@ func _night_tick(delta: float) -> void:
 			var land := o + Vector2i(x, y)
 			if not _tw_spots.has(land) and ((Vector2(land) + Vector2.ONE * 0.5) * step).distance_to(pp) < TW_SEE:
 				_tw_spots[land] = _tw_lay(land, step)
+
+func _tw_near_find() -> void:
+	_tw_near.clear()
+	var pp := player.global_position
+	for l: Array in _tw_spots.values():
+		for it: Dictionary in l:
+			if (it["pos"] as Vector3).distance_to(pp) < TW_BARE + 4.0:
+				_tw_near.append((it["pos"] as Vector3) - Vector3(0, 0.5, 0))
+	_tw_near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(pp) < b.distance_squared_to(pp))
+
+# трава вокруг ближних веток примята, иначе их не видно
+func _cr_tramplers() -> PackedVector4Array:
+	var out := super()
+	for p: Vector3 in _tw_near:
+		if out.size() >= 8:
+			break
+		var r := _camp().twigs_bare * clampf((TW_BARE - p.distance_to(player.global_position)) * 0.25, 0.0, 1.0)
+		if r > 0.0:
+			out.append(Vector4(p.x, p.y, p.z, r))
+	return out
 
 # ветки одного участка: лежат рядом, всегда на том же месте
 func _tw_lay(land: Vector2i, step: float) -> Array:
@@ -163,7 +186,7 @@ func _craft_first(rows: Array) -> void:
 		return
 	var quiet := _fn_quiet()
 	_craft_rows.append(FN_ID)
-	rows.append({"title": "Уснуть до утра", "icon": _item_icon(_mat_item(FIRE_KIT)), "desc": "Ночь пройдёт у огня. В палатке спится крепче, дома крепче всего.", "can": quiet, "now": false,
+	rows.append({"title": "Уснуть до утра", "icon": _wheel_icon("home_2"), "desc": "Ночь пройдёт у огня. В палатке спится крепче, дома крепче всего.", "can": quiet, "now": false,
 		"effect": "Бодрость вернётся до %d%%" % int(_camp().fire_rest) if quiet else FN_BUSY, "needs": [], "do": "Уснуть"})
 
 func _craft_make(i: int, now: bool) -> void:
@@ -171,7 +194,7 @@ func _craft_make(i: int, now: bool) -> void:
 		super(i, now)
 		return
 	if _craft_view:
-		_menu_close()
+		call("_menu_close")   # 13c_menu.gd
 	else:
 		_craft_close()
 	if _fn_can():
