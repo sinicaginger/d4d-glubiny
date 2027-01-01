@@ -4,7 +4,7 @@ extends Control
 
 signal closed
 
-const TOPICS: Array[String] = ["Погода", "Силы", "Друзья", "Бой"]
+const TOPICS: Array[String] = ["Погода", "Силы", "Друзья", "Бой", "Места"]
 const RECENT := "Недавнее"
 const LINES := 13          # сколько последних сообщений помещается
 const PER_PAGE := 4

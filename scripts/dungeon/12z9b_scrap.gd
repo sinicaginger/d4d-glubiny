@@ -359,8 +359,13 @@ func _scr_fill(k: ScrapKindDef) -> Array:
 	if g > 0:
 		out.append(["gold", g])
 	out.shuffle()
-	if _materials().has(SCR_PART) and randf() < k.part:
-		out.push_front([SCR_PART, 1])
+	if _materials().has(SCR_PART) and k.part > 0.0:
+		var s := _scr_sv()
+		var dry := int(s.get("dry", 0))   # сколько вещей подряд без детали
+		var has := randf() < k.part or _scrd().part_sure > 0 and dry >= _scrd().part_sure
+		s["dry"] = 0 if has else dry + 1
+		if has:
+			out.push_front([SCR_PART, 1])
 	if randf() < k.thing * (1.0 + _lt_fx("luck")):
 		out.push_front(["thing", 1])   # вылетает последней: берём с конца
 	return out

@@ -74,6 +74,8 @@ func _nt_fits(t: GuideTipDef) -> bool:
 				return q.distance_squared_to(p) < 196.0 and not _in_firelight(q) and _in_firelight(q, 3.0))
 		19:
 			return _throw_hint_now()
+		20:
+			return _dt_short_near()
 	return false
 
 # про бросок сказала клавиша у вещи, а не строчка: запись всё равно есть
