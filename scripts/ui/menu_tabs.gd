@@ -6,11 +6,26 @@ signal picked(id: String)
 
 var _was := []   # что уже нарисовано: полоса обновляется каждый кадр, кнопки пересобираются только при переменах
 
+func _ready() -> void:
+	draw.connect(func() -> void:
+		if UiLook.mode("win") == UiLook.GLASS:
+			var s: Vector2 = %Row.get_combined_minimum_size()
+			draw_style_box(UiLook.pane(30.0, UiLook.def().paper_solid), Rect2(%Row.position + Vector2((%Row.size.x - s.x) * 0.5, 0), s).grow_individual(24, 2, 24, 4)))
+	set_meta("look_self", false)
+	UiLook.me.changed.connect(func() -> void:
+		_was = []
+		queue_redraw())
+	%Row.resized.connect(queue_redraw)
+	%Row.minimum_size_changed.connect(queue_redraw)
+
 func put(ids: Array, names: Dictionary, now: String, prev: String, next: String, fresh := [], dot := Color.WHITE) -> void:
 	var want := [ids, ids.map(func(id: String) -> String: return names[id]), now, prev, next, fresh, dot]
 	if want == _was:
 		return
 	_was = want
+	%Row.set_meta("look_glass", UiLook.mode("win") == UiLook.GLASS)
+	UiLook.me.again(%Row)
+	queue_redraw()
 	%Prev.text = prev
 	%Next.text = next
 	for c in %Tabs.get_children():
@@ -27,6 +42,9 @@ func put(ids: Array, names: Dictionary, now: String, prev: String, next: String,
 		b.pressed.connect(func() -> void:
 			b.set_pressed_no_signal(true)   # открытая вкладка не «отжимается»
 			picked.emit(id))
+		if UiLook.mode("win") != UiLook.OLD:
+			FlatButton.put(b, "win", true)
+			b.self_modulate.a = 1.0
 		%Tabs.add_child(b)
 		if fresh.has(id):   # на вкладке есть новое
 			var p := Panel.new()
