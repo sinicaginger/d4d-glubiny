@@ -418,6 +418,16 @@ var lent := {}                   # файл → {поле: каким было}
 var lab_tried := ""              # с какими правками построен пробный мир
 var lab_keep := {}               # несохранённое в пульте: переживает переход из мира в мир (lab_world.gd)
 
+var lab_unsaved: Array = []      # то же для ползунков боя и героя: [[путь, поле], …] (lab_panel.gd)
+var lab_again := ""              # перестраивают фон меню из пульта: открыть пульт на этой странице снова
+var lab_late := {}               # сохранено из меню или из создания героя, а мир за окном стоит по-старому: взять перед следующим миром
+
+func lab_take() -> void:
+	for path: String in lab_late:
+		if ResourceLoader.exists(path) and ResourceLoader.has_cached(path):
+			reread(path)
+	lab_late = {}
+
 func lend(edits: Dictionary) -> void:
 	take_back()
 	for path: String in edits:
@@ -569,6 +579,7 @@ func enter_world(slot: String, hid := "?") -> void:
 	var d := _read(_world_path(slot))
 	if d.is_empty():
 		return
+	lab_take()
 	var keep := {}
 	for k: String in GLOBAL_KEYS:
 		keep[k] = sv.get(k)
@@ -714,6 +725,11 @@ func _start_create(cls: int) -> void:
 			menu_bg = false
 			dg.call("menu_to_create")
 			return
+	if not lab_late.is_empty():
+		var sd := w.world_seed
+		lab_take()
+		w = (load("res://config/world.tres") as WorldDef).duplicate() as WorldDef
+		w.world_seed = sd
 	world = w
 	start_world(cls)
 
@@ -982,7 +998,7 @@ func start_run(loc: Dictionary, cls: int, room := "") -> void:
 ## надмир (config/world.tres): деревня, таверна, входы в пещеры; герой класса cls — постоянный
 func start_world(cls: int) -> void:
 	var first := String(biomes.keys()[0]) if not biomes.is_empty() else "crypt"
-	start_run({"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}, cls)
+	start_run({"id": "surface", "name": "", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}, cls)
 
 func world_enabled() -> bool:
 	return world != null and world.enabled

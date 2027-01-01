@@ -160,6 +160,25 @@ func _place_look() -> void:
 	else:
 		_place_name = _rm_name_at(pc) if _rm_on() and not _biome_named(_rm_name_at(pc)) else ""   # имя зоны (config/realms.tres)
 
+# где герой сейчас: место, а если рядом его нет — биом, теми же словами, что в строке сверху ("" — ещё неизвестно)
+func _where_now() -> String:
+	if player == null:
+		return ""
+	if surface:
+		_marks_about(_cell_of(player.global_position))
+	_place_look()
+	return _place_name if _place_name != "" else _place_biome
+
+# отметки рядом с клеткой pc — для мини-карты и строки с местом
+func _marks_about(pc: Vector2i) -> void:
+	_marks_ms = Time.get_ticks_msec()
+	_marks_n = surf_marks.size()
+	_marks_pc = pc
+	_marks_near.clear()
+	for mk: Dictionary in surf_marks:
+		if (mk["cell"] as Vector2i).distance_squared_to(pc) < pow(float(CFG.minimap_cells + 9), 2.0):
+			_marks_near.append(mk)
+
 # ближайшее место с именем, внутри которого стоит герой ("" — вокруг просто поле)
 func _place_near(pc: Vector2i) -> String:
 	var was := _place_cell
@@ -872,13 +891,7 @@ func _draw_map(s: Vector2) -> void:
 	if surface:
 		# надмир: входы в пещеры, вышки, святилища, руины (открытые на карте)
 		if not big_map and (Time.get_ticks_msec() - _marks_ms > 250 or _marks_n != surf_marks.size() or pc.distance_squared_to(_marks_pc) > 9):
-			_marks_ms = Time.get_ticks_msec()
-			_marks_n = surf_marks.size()
-			_marks_pc = pc
-			_marks_near.clear()
-			for mk: Dictionary in surf_marks:
-				if (mk["cell"] as Vector2i).distance_squared_to(pc) < pow(float(CFG.minimap_cells + 9), 2.0):
-					_marks_near.append(mk)
+			_marks_about(pc)
 		for mk: Dictionary in (_big_mk if big_map else _marks_near):
 			var mc: Vector2i = mk["cell"]
 			if bool(mk.get("hide", false)):   # ещё не замечено

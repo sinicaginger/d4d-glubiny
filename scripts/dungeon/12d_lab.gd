@@ -139,6 +139,8 @@ func _lab_rainbow() -> void:
 
 # повернуть камеру к радуге. "" — вышло, иначе почему её нет
 func _lab_to_rainbow() -> String:
+	if lab_at != "":
+		return "Это видно только в самой игре."
 	if not surface:
 		return "Радуга бывает только под открытым небом."
 	if _is_night():
@@ -222,7 +224,7 @@ func _lab_people() -> void:
 	_quest_hud()   # заметки «что вокруг» и список дел
 
 func _lab_can() -> bool:
-	return CFG.lab_on and OS.has_feature("editor") and not Game.menu_bg
+	return CFG.lab_on and OS.has_feature("editor")
 
 # ───── значения ─────
 
@@ -496,7 +498,7 @@ func _lab_watch() -> void:
 			continue
 		_lab_put(vals)
 		_log("Обновлено из %s: %s" % [path.get_file(), ", ".join(vals.slice(0, 4).map(func(v: Array) -> String: return v[1]))], Color(0.7, 0.9, 1.0))
-		if lab_ui != null and scr == "lab":
+		if lab_ui != null and (scr == "lab" or lab_at != ""):
 			lab_ui.call("refresh")
 
 # ───── наборы: вся группа «Бой» целиком ─────
@@ -566,6 +568,18 @@ func _lab_key(k: Key) -> bool:
 			_set_scr("play")
 			return true
 		return false
+	if scr == "create":
+		var nf := get_viewport().gui_get_focus_owner()
+		if lab_at != "" and k == KEY_ESCAPE:
+			_lab_close()
+		elif k == OS.find_keycode_from_string(CFG.lab_key) and not (nf is LineEdit or nf is TextEdit):   # печатают имя — буквы ему
+			if lab_at != "":
+				_lab_close()
+			else:
+				_lab_open("create")
+		else:
+			return false
+		return true
 	if scr != "play":
 		return false
 	if k == OS.find_keycode_from_string(CFG.lab_key):
@@ -576,17 +590,101 @@ func _lab_key(k: Key) -> bool:
 		return true
 	return false
 
-func _lab_open() -> void:
+# at: "" — в игре, "create" — поверх окна создания героя, "menu" — поверх главного меню: host — его слой (main_menu.gd).
+# Поверх окон игра своего состояния не меняет: кнопки, облёт камеры и герой живут как жили
+var lab_at := ""
+func _lab_open(at := "", host: Node = null) -> void:
 	_lab_init()
+	if host == null:
+		host = create_ui.get_parent() if at == "create" else hud_layer      # окно создания — на своём слое, выше
+	if lab_ui != null and lab_ui.get_parent() != host:
+		_lab_drop()
 	if lab_ui == null:
 		lab_ui = (load("res://scripts/ui/lab_panel.gd") as GDScript).new()
 		lab_ui.set("g", self)
 		lab_ui.set_meta("look", "off")   # пульт всегда прежний: читается при любых цветах из ui_look.tres
-		hud_layer.add_child(lab_ui)
-	_set_scr("lab")
-	lab_ui.call("refresh")
+		host.add_child(lab_ui)
+	host.move_child(lab_ui, -1)
+	lab_at = at
+	if at == "":
+		_set_scr("lab")
+	else:
+		lab_ui.show()
+	if at == "create":
+		_lab_create_room(true)
+		if not create_ui.has_meta("lab"):
+			create_ui.set_meta("lab", true)
+			create_ui.changed.connect(func(_l: Dictionary) -> void:
+				if lab_at == "create":
+					lab_ui.call("race_changed"))
+	lab_ui.call("stand", at)
+
+func _lab_close() -> void:
+	if lab_at == "create":
+		_lab_create_room(false)
+	lab_at = ""
+	if lab_ui != null:
+		lab_ui.hide()
+	_lab_state_save()
+
+# окно пульта насовсем: меню закрывается или мир переезжает. Несохранённое ждёт в Game.lab_keep
+func _lab_drop() -> void:
+	if lab_at != "":
+		_lab_close()
+	if lab_ui != null:
+		lab_ui.get_parent().remove_child(lab_ui)
+		lab_ui.queue_free()
+		lab_ui = null
+
+var _lab_over_t := 0.0
+func _lab_over_tick(delta: float) -> void:
+	if lab_at == "":
+		return
+	_lab_over_t -= delta
+	if _lab_over_t <= 0.0:
+		_lab_over_t = 0.3
+		_lab_watch()
+
+# «Сохранить» поверх меню или создания: что можно — сразу, постройку мира возьмёт следующий мир. false — всё уже действует
+func _lab_wrote_over(paths: Array) -> bool:
+	var late := false
+	for path: String in paths:
+		if lab_file.has(path) or not ResourceLoader.exists(path):
+			continue   # за этими следит _lab_watch
+		if LAB_LATER.any(func(d: String) -> bool: return path.begins_with(d)):
+			Game.lab_late[path] = true
+			late = true
+		elif ResourceLoader.has_cached(path):
+			Game.reread(path)
+	return late
+
+# пульт закрывает правую треть: название и нижние кнопки окна — посередине того, что осталось
+var _lab_cam := 0.0
+func _lab_side() -> float:
+	return ((create_ui.get_node("%Box") as Control).get_rect().end.x + lab_ui.offset_left) * 0.5
+
+func _lab_create_room(on: bool) -> void:
+	if create_ui == null:
+		return   # героя создали: окна уже нет
+	for nm: String in ["Title", "Bottom"]:
+		var c := create_ui.get_node_or_null(nm) as Control
+		if c == null:
+			continue
+		var was: float = c.get_meta("lab_x", 0.0)
+		var x := _lab_side() if on else 0.0
+		c.offset_left += x - was
+		c.offset_right += x - was
+		c.set_meta("lab_x", x)
+
+# и герой там же: сдвигается картинка, а не камера
+func _lab_create_cam(dist: float, dt: float) -> void:
+	var to := -_lab_side() / maxf(1.0, create_ui.size.y) if lab_at == "create" else 0.0
+	_lab_cam = lerpf(_lab_cam, to, 1.0 - exp(-10.0 * dt))
+	cam.h_offset = _lab_cam * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5)
 
 func _lab_shown(on: bool) -> void:
+	if not on and lab_at != "":
+		_lab_close()
 	if _try_lbl != null:
 		_try_lbl.visible = try_biome != null and not on
 	if lab_ui != null:
@@ -598,6 +696,12 @@ func _lab_init() -> void:
 	_lab_ready = true
 	for path in _lab_paths():
 		_lab_snap(path)
+	# крутили в меню и не сохранили: значение уже действует, но в файле его нет
+	for c: Array in Game.lab_unsaved:
+		var fr := ResourceLoader.load(c[0], "", ResourceLoader.CACHE_MODE_IGNORE)
+		if fr != null and lab_file.has(c[0]):
+			lab_file[c[0]][c[1]] = fr.get(c[1])
+	Game.lab_unsaved = []
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(LAB_STATE)) if FileAccess.file_exists(LAB_STATE) else null
 	if d is Dictionary:
 		for k: String in d:
@@ -841,6 +945,8 @@ func _try_clear() -> void:
 
 # почему сейчас нельзя ("" — можно)
 func _try_no() -> String:
+	if lab_at != "":
+		return "Биомы смотрят из самой игры: зайди в мир и открой пульт там."
 	if not surface:
 		return "Сначала выйди из пещеры."
 	return "Сначала слезь: пешком." if driving or riding else ""

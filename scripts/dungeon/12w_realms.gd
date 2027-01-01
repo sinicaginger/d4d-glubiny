@@ -594,6 +594,16 @@ func _land_tick() -> void:
 	_land_last = _land_wait
 	_land_wait = []
 
+# крупно, где герой очнулся или вышел из пещеры; если земля вот-вот назовёт себя сама — дважды не пишется
+func _title_where(t: float) -> void:
+	var nm := String(call("_where_now"))
+	if surface and _rm_on() and not realms.is_empty():
+		var i := _rm_id(_cell_of(player.global_position))
+		if i != _rm_now and not (_rm_now < 0 and i == 0) and nm == String(realms[i]["name"]):
+			return
+	if nm != "":
+		_title(nm, t)
+
 # другая крупная надпись важнее: название земли уходит, а если его не успели прочитать — вернётся после неё
 func _title(text: String, t := 3.0) -> void:
 	super(text, t)

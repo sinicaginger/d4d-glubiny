@@ -15,7 +15,7 @@ var _autosave_t := 0.0
 
 func _world_loc() -> Dictionary:
 	var first := String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt"
-	return {"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}
+	return {"id": "surface", "name": "", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}
 
 func _is_surface_loc() -> bool:
 	return bool(loc.get("surface", false))
@@ -286,7 +286,7 @@ func _world_begin() -> void:
 	if not is_inside_tree():
 		return
 	var wd0 := _wdef()
-	_title("Надмир", 3.5)
+	call("_title_where", 3.5)
 	if bool(call("_intro_on")):
 		pass   # сейчас всё расскажут (12o_intro.gd)
 	elif back:
@@ -582,7 +582,7 @@ func _back_to_surface() -> void:
 	floor_level = 1
 	_build_floor()
 	_set_scr("play")
-	_title("Надмир", 3.0)
+	call("_title_where", 3.0)
 	_quest_hud()
 	_hero_save()
 
@@ -764,7 +764,7 @@ func _quest_desc(q: Dictionary) -> String:
 			var where := ""
 			if md != null:
 				if md.gather_count > 0:
-					where = "Лежит на земле надмира" + (" подальше от дома." if md.gather_from > 0.05 else ".")
+					where = "Лежит на земле" + (" подальше от дома." if md.gather_from > 0.05 else ".")
 				if not md.drop_from.is_empty():
 					var names: Array[String] = []
 					for e: String in md.drop_from:
@@ -3010,6 +3010,9 @@ func _open_create() -> void:
 			if int(d.get("voice", 0)) != said and Audio.voice_who > 0:   # выбрали голос — сразу слышно какой
 				Audio.voice_try(Audio.voice_set()))
 		create_ui.done.connect(_close_create)
+		(create_ui.get_node("%Turn") as Control).gui_input.connect(func(ev: InputEvent) -> void:
+			if ev is InputEventMouseButton and ev.pressed:
+				get_viewport().gui_release_focus())   # щёлкнули по герою — имя дописано, клавиши снова не ему
 		create_ui.turn.connect(func(a: float) -> void:
 			player.rotation.y += a
 			_create_idle = CFG.char_create_spin_pause)
@@ -3037,6 +3040,8 @@ func _open_create() -> void:
 
 # пульт: окно создания для героя, который уже играет. "" — открылось, иначе почему нельзя
 func _lab_to_create() -> String:
+	if get("lab_at") != "":
+		return "Внешность выбирают в окне создания героя."
 	if Game.hero_id == "" or not surface:
 		return "Внешность меняется в мире, под открытым небом."
 	if get("driving") == true or get("riding") == true or not player.is_on_floor():
@@ -3074,6 +3079,7 @@ func _close_create(d: Dictionary, nm: String) -> void:
 		w0["hero"] = hid
 		sv["world"] = w0
 	create_ui.hide()
+	cam.h_offset = 0.0
 	if _create_lamp != null and is_instance_valid(_create_lamp):
 		_create_lamp.queue_free()
 	tp_on = _create_tp
@@ -3087,8 +3093,9 @@ func _close_create(d: Dictionary, nm: String) -> void:
 # в пульте (P → «Мир» → «Герой») выбрали другую фигуру или правят её пропорции: герой и все люди рядом переодеваются сразу.
 # Своё значение, выбранное при создании героя, при этом уступает пульту
 func _figure_show() -> void:
-	hero_look_d.erase("figure")
-	if AnimeBody.conf().hero != "":
+	if scr != "create":   # а в окне создания собирают своего: выбор в нём главнее
+		hero_look_d.erase("figure")
+	if AnimeBody.conf().hero != "" and scr != "create":
 		hero_look_d.erase("doll")
 	_hero_relook()
 	var base := CFG.hero_look if CFG.hero_look != null else _look_base
@@ -3186,6 +3193,7 @@ func _create_camera() -> void:
 		cam.global_transform = Transform3D(Basis(), cp).looking_at(look.lerp(feet + Vector3.UP * top * 0.42, u), Vector3.UP)
 	if n > 0.0:
 		cam.fov = lerpf(cam.fov, 26.0, n)
+	call("_lab_create_cam", cp.distance_to(feet + Vector3.UP * look.y), dt)   # открыт пульт — герой левее (12d_lab.gd)
 	if CFG.char_create_hour >= 0.0:
 		day_time = fposmod(CFG.char_create_hour / 24.0, 1.0)
 		_day_tick(0.0)

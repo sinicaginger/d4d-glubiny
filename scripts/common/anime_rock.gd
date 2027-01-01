@@ -344,6 +344,14 @@ static func mat(gem := false, glow := 0.0) -> ShaderMaterial:
 		_mats[key] = m
 	return _mats[key]
 
+## камень, пустой внутри: вход в пещеру
+static func hollow_mat() -> ShaderMaterial:
+	if not _mats.has("hollow"):
+		var m := mat().duplicate() as ShaderMaterial
+		m.set_shader_parameter("hollow", true)
+		_mats["hollow"] = m
+	return _mats["hollow"]
+
 static func relight() -> void:
 	for m: ShaderMaterial in _mats.values():
 		m.set_shader_parameter("look", AnimeBody.conf().look)

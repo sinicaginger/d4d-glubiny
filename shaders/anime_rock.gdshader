@@ -31,6 +31,7 @@ uniform bool cap_own = false;   // цвет мха — свой у каждой 
 varying vec3 cap;
 varying vec3 wpos;
 varying float out_by;          // м к солнцу, чтобы выйти из камня: он считается шаром вокруг своей середины
+uniform bool hollow = false;   // пустой внутри (вход в пещеру): тень в самой точке, иначе солнце светило бы в тоннель
 varying vec3 wnl;
 varying vec3 pos;
 varying vec3 nl;
@@ -67,7 +68,8 @@ void vertex() {
 	shift = fract(MODEL_MATRIX[3].xyz * 0.137) * 17.0;      // у копий одного камня мазки разные
 	pos = VERTEX;
 	vec3 from = wpos - MODEL_MATRIX[3].xyz;
-	out_by = length(from) * 1.15 - dot(from, sun_cast.xyz);
+	// сетка в координатах мира (середина за сотни метров) — не шар: точка ушла бы так далеко, что её закрасил бы туман
+	out_by = hollow || length(from) > 30.0 ? 0.0 : length(from) * 1.15 - dot(from, sun_cast.xyz);
 	nl = NORMAL;
 	if (kinds) {
 		mark = INSTANCE_CUSTOM.a;

@@ -3818,7 +3818,7 @@ func _surf_hot(delta: float, force := false) -> void:
 		if ls != null:
 			wd.look_scene = ls
 		_surf_look_reset()
-		_log("Вид надмира обновлён", Color(0.7, 0.9, 1.0))
+		_log("Вид мира обновлён", Color(0.7, 0.9, 1.0))
 	if not w_changed:
 		return
 	hot_waits = false
@@ -3869,7 +3869,7 @@ func _surf_hot(delta: float, force := false) -> void:
 			_surf_redo.append(key)
 		_surf_redo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 			return (a - pc).length_squared() < (b - pc).length_squared())
-		_log("Цвета надмира обновлены", Color(0.7, 0.9, 1.0))
+		_log("Цвета мира обновлены", Color(0.7, 0.9, 1.0))
 		return
 	# рельеф и прочее: заново, герой остаётся где стоял
 	var pp := player.global_position
@@ -3886,7 +3886,7 @@ func _surf_hot(delta: float, force := false) -> void:
 	orb_yaw = oy
 	vel_y = 0.0
 	fall_peak = player.global_position.y
-	_log("Надмир перестроен по world.tres", Color(0.7, 0.9, 1.0))
+	_log("Мир перестроен по world.tres", Color(0.7, 0.9, 1.0))
 
 func _surf_look_reset() -> void:
 	if is_instance_valid(_surf_look):
