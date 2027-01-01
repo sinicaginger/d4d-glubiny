@@ -28,8 +28,7 @@ func _recipe_id(r: RecipeDef) -> String:
 	return r.resource_path.get_file().get_basename()
 
 func _recipe(id: String) -> RecipeDef:
-	var p := RECIPE_DIR + id + ".tres"
-	return load(p) as RecipeDef if id != "" and ResourceLoader.exists(p) else null
+	return _res_at(RECIPE_DIR + id + ".tres") as RecipeDef if id != "" else null
 
 func _recipes(where := -1) -> Array:
 	return _dir_res(RECIPE_DIR).filter(func(r: Resource) -> bool: return r is RecipeDef and (r as RecipeDef).enabled and (_craft().junk_on or not (r as RecipeDef).junk) and (where < 0 or (r as RecipeDef).where == where))
@@ -512,7 +511,7 @@ func _craft_by_fire() -> bool:
 func _craft_look() -> bool:
 	return _craft_view and not (_craft_tab == 1 and _craft().menu_on or _craft_tab == 0 and _craft_by_fire())
 
-func _craft_open(forge: bool, view := false) -> void:
+func _craft_ui_make() -> void:
 	if craft_ui == null:
 		craft_ui = (load("res://scenes/ui/craft_panel.tscn") as PackedScene).instantiate()
 		pause_ui.get_parent().add_child(craft_ui)
@@ -523,6 +522,9 @@ func _craft_open(forge: bool, view := false) -> void:
 			_craft_note("")
 			_craft_show(false))
 		craft_ui.closed.connect(_craft_close)
+
+func _craft_open(forge: bool, view := false) -> void:
+	_craft_ui_make()
 	_craft_forge = forge
 	_craft_view = view
 	var tabs := _craft_tabs()

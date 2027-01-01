@@ -40,7 +40,17 @@ func _air() -> void:
 	t.anchor_bottom = t.anchor_top
 	t.offset_top = -89.0 if on else 36.0
 	t.offset_bottom = 89.0 if on else 182.0
-	($Center as Control).anchor_top = 0.28 if on else 0.0
+	var c := $Center as Control
+	c.anchor_top = 0.28 if on else 0.0
+	if on:
+		t.offset_top += d.pause_title.y
+		t.offset_bottom += d.pause_title.y
+	t.offset_left = float(d.pause_title.x) if on else 0.0
+	t.offset_right = t.offset_left
+	c.offset_left = float(d.pause_move.x) if on else 0.0
+	c.offset_right = c.offset_left
+	c.offset_top = float(d.pause_move.y) if on else 0.0
+	c.offset_bottom = c.offset_top
 	if on:   # прямо на мире полупрозрачные буквы не читаются
 		%Info.add_theme_color_override("font_color", Color.WHITE)
 	else:

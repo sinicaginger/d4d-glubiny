@@ -4,14 +4,15 @@ extends Control
 
 signal closed
 
-const TOPICS: Array[String] = ["Погода", "Силы", "Друзья", "Бой"]
+const TOPICS: Array[String] = ["Погода", "Силы", "Друзья", "Бой", "Места"]
 const RECENT := "Недавнее"
 const LINES := 13          # сколько последних сообщений помещается
 const PER_PAGE := 4
-const SIZE := Vector2(1120, 610)
-const CARD := Vector2(426, 196)
 
 var _list: Array = []
+var _box: PanelContainer
+var _row: HBoxContainer
+var _card_size := Vector2(426, 196)
 var _recent: Array = []
 var _topic := ""
 var _page := 0
@@ -31,7 +32,7 @@ func _ready() -> void:
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(mid)
 	var box := PanelContainer.new()
-	box.custom_minimum_size = SIZE
+	_box = box
 	mid.add_child(box)
 	var all := VBoxContainer.new()
 	all.add_theme_constant_override("separation", 12)
@@ -43,16 +44,13 @@ func _ready() -> void:
 	all.add_child(head)
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 22)
+	_row = row
 	all.add_child(row)
 	_tabs = VBoxContainer.new()
 	_tabs.custom_minimum_size.x = 170.0
-	_tabs.add_theme_constant_override("separation", 8)
 	row.add_child(_tabs)
 	_body = GridContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("h_separation", 14)
-	_body.add_theme_constant_override("v_separation", 14)
 	row.add_child(_body)
 	_foot = HBoxContainer.new()
 	_foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -89,7 +87,19 @@ func _button(text: String, act: Callable) -> Button:
 	b.pressed.connect(act)
 	return b
 
+# размеры и расстояния — config/ui_look.tres; карточки делят то, что осталось
+func _sizes() -> void:
+	var d := UiLook.def()
+	var s := Vector2(d.notes_wide, d.notes_tall).min(get_viewport_rect().size - Vector2(40.0, 2.0 * (d.tabs_top + d.tabs_under + 35.0)))   # посередине, но не на вкладках
+	_box.custom_minimum_size = s
+	_row.add_theme_constant_override("separation", d.notes_side)
+	_tabs.add_theme_constant_override("separation", d.notes_rows)
+	_body.add_theme_constant_override("h_separation", d.notes_gap)
+	_body.add_theme_constant_override("v_separation", d.notes_gap)
+	_card_size = ((s - Vector2(232.0 + d.notes_side + d.notes_gap, 204.0 + d.notes_gap)) * 0.5).floor()
+
 func _fill() -> void:
+	_sizes()
 	_clear(_tabs)
 	_clear(_body)
 	_clear(_foot)
@@ -108,7 +118,7 @@ func _fill() -> void:
 			var t := _text(String(l[0]), 19)
 			t.autowrap_mode = TextServer.AUTOWRAP_OFF
 			t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			t.custom_minimum_size.x = CARD.x * 2.0
+			t.custom_minimum_size.x = _card_size.x * 2.0
 			t.add_theme_color_override("font_color", (l[1] as Color).lerp(Color(1.0, 0.97, 0.9), 0.5))
 			_body.add_child(t)
 		if _recent.is_empty():
@@ -145,7 +155,7 @@ func _text(text: String, px: int) -> Label:
 
 func _card(n: Dictionary) -> Control:
 	var p := PanelContainer.new()
-	p.custom_minimum_size = CARD
+	p.custom_minimum_size = _card_size
 	p.set_meta("no_glass", true)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(1, 1, 1, 0.07)

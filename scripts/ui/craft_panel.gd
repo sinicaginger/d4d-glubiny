@@ -12,8 +12,6 @@ const OK := Color(0.75, 1.0, 0.75)
 const NO := Color(1.0, 0.72, 0.6)
 const WARM := Color(1, 0.88, 0.62)
 const PIC := 120.0        # картинка вещи на её странице
-const WIDE := 1240.0      # больше окно не бывает
-const TALL := 760.0
 
 var kind := CARDS
 var top := 0.0            # докуда сверху вкладки меню
@@ -88,12 +86,15 @@ func _go(step: int) -> void:
 func _build() -> void:
 	var scr := get_viewport_rect().size
 	var gap := maxf(top, 16.0)
+	var d := UiLook.def()   # расстояния — config/ui_look.tres
+	var low := float(d.cards_bottom)
+	var pad := float(d.cards_pad)
 	var box: PanelContainer = %Box
-	box.add_theme_stylebox_override("panel", CardDeck.style(Color(0.04, 0.05, 0.09, 0.5), Color(1, 1, 1, 0.55), 1, 16.0, 18))
-	var area := Vector2(minf(scr.x - 40.0, WIDE), minf(scr.y - gap - 18.0, TALL)).floor()
+	box.add_theme_stylebox_override("panel", CardDeck.style(Color(0.04, 0.05, 0.09, 0.5), Color(1, 1, 1, 0.55), 1, pad, 18))
+	var area := Vector2(minf(scr.x - d.cards_side * 2.0, d.cards_wide), minf(scr.y - gap - low, d.cards_tall)).floor()
 	box.custom_minimum_size = area
 	box.size = area
-	box.position = Vector2((scr.x - area.x) * 0.5, gap + (scr.y - gap - 18.0 - area.y) * 0.5).round()
+	box.position = Vector2((scr.x - area.x) * 0.5, gap + (scr.y - gap - low - area.y) * 0.5).round()
 	for p: Control in [%Head, %Body]:
 		for c: Node in p.get_children():
 			p.remove_child(c)
@@ -113,8 +114,8 @@ func _build() -> void:
 	right.add_child(_flat("×", 34, func() -> void: closed.emit()))
 	if _rows.is_empty():
 		return
-	var in_h: float = area.y - 32.0 - maxf(46.0, %Head.get_combined_minimum_size().y) - 10.0
-	var inner := Vector2(area.x - 32.0, in_h)
+	var in_h: float = area.y - pad * 2.0 - maxf(46.0, %Head.get_combined_minimum_size().y) - 10.0
+	var inner := Vector2(area.x - pad * 2.0, in_h)
 	match kind:
 		CARDS:
 			if _open:
@@ -429,7 +430,7 @@ func _need(n: Dictionary, w: float) -> Control:
 func _stage(i: int) -> Control:
 	var all := Control.new()
 	all.mouse_filter = MOUSE_FILTER_IGNORE
-	var area := Vector2(%Box.size.x - 32.0 - CardDeck.ARROW * 2.0, 0.0)
+	var area := Vector2(%Box.size.x - UiLook.def().cards_pad * 2.0 - CardDeck.ARROW * 2.0, 0.0)
 	var mid := area.x * 0.5
 	for k: int in [-2, 2, -1, 1]:
 		if i + k < 0 or i + k >= _rows.size():
@@ -516,7 +517,7 @@ func _cells(area: Vector2) -> void:
 	var d := CardDeck.new()
 	row.add_child(d)
 	d.turned.connect(func(p: int) -> void: _page = p)
-	d.gap = 8.0
+	d.gap = maxf(0.0, d.gap - 6.0)
 	d.setup(Vector2(area.x * 0.58, area.y), 6, 6, _rows.size(), _page, _cell)
 	_page = d.page
 	var side := PanelContainer.new()

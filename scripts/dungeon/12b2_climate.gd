@@ -5,17 +5,44 @@ extends "res://scripts/dungeon/12b_world.gd"
 
 # ───── ФАЙЛЫ ─────
 
+# Файлы держатся в памяти: эти списки спрашивают сотни раз подряд (крафт, «чего не хватает»), и без этого каждый раз читался диск.
+# Поправленный и новый файл всё равно подхватываются на ходу — за папкой следит FileWatch
 func _dir_res(dir: String) -> Array:
 	var out := []
-	if not DirAccess.dir_exists_absolute(dir):
-		return out
-	var fs := Array(DirAccess.get_files_at(dir))
+	var main := OS.get_thread_caller_id() == OS.get_main_thread_id()   # FileWatch — только для главного потока
+	var fs := Array(FileWatch.files(dir) if main else DirAccess.get_files_at(dir))
 	fs.sort()
 	for f: String in fs:
 		var fn := f.trim_suffix(".remap")
 		if fn.ends_with(".tres"):
-			out.append(load(dir + fn))
+			var r := _res_at(dir + fn) if main else load(dir + fn)
+			if r != null:
+				out.append(r)
 	return out
+
+static var _res_kept := {}   # путь → [ресурс, время правки]
+
+# ресурс по пути или null, если такого файла нет
+func _res_at(path: String) -> Resource:
+	var tm := FileWatch.time(path) if OS.has_feature("editor") else 0
+	var k: Array = _res_kept.get(path, [])
+	if not k.is_empty():
+		if k[1] == tm:
+			return k[0]
+		_res_kept.erase(path)
+		if tm == 0:
+			return null      # файл удалили
+		Game.reread(path)
+		_res_kept[path] = [k[0], tm]
+		return k[0]
+	var fs := FileWatch.files(path.get_base_dir() + "/")
+	var fn := path.get_file()
+	if not fs.has(fn) and not fs.has(fn + ".remap"):
+		return null
+	var r := load(path)
+	if r != null:
+		_res_kept[path] = [r, tm]
+	return r
 
 func _climate_defs() -> Array[SurfaceBiomeDef]:
 	_surf_biomes()   # кто лежит пятнами, решает _sb_plan (07f_surface.gd)

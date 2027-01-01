@@ -16,8 +16,7 @@ var cols := 4
 var rows := 2
 var count := 0
 var page := 0
-const GAP := 14.0
-var gap := GAP               # между карточками; менять до setup
+var gap := float(UiLook.def().cards_gap)   # между карточками; менять до setup
 var make: Callable           # (номер) -> Control
 
 var _grid := Control.new()
@@ -225,7 +224,7 @@ static func label(t: String, px: int, a := 1.0, center := true) -> Label:
 static func sections(names: Array, now: int, go: Callable) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 34)
+	row.add_theme_constant_override("separation", UiLook.def().cards_tabs)
 	for i in names.size():
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE

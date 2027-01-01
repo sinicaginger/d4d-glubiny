@@ -58,7 +58,7 @@ extends Resource
 @export var wake_text := "Вдалеке загорелась вышка"          ## мысль героя, когда она ожила
 @export var day_text := "Старая вышка молчит"                ## рядом с ней днём
 @export var start_text := "Отключить вышку"                  ## после [E]
-@export var parts_text := "Нужны детали: %d из %d"           ## рядом с ней, пока деталей мало
+@export var parts_text := "Детали из старого хлама: %d из %d"   ## рядом с ней, пока деталей мало
 @export var ice_text := "Лёд тает"                          ## пока тает лёд на вышке в снегах
 @export var hold_text := "Вышка гаснет"                      ## пока стоишь в круге
 @export var out_text := "Вышка разгорается"                  ## вышел из круга
