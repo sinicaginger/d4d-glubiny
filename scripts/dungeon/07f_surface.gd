@@ -44,6 +44,9 @@ func _big_k() -> float:
 # ВНУТРИ fn, В ЦИКЛЕ ПО КЛЕТКАМ: ни вызовов своих функций, ни полей ресурсов (wd.x, биом.x), ни целых «%» и «/».
 # На каждом из них потоки ждут друг друга, и вчетвером выходит медленнее, чем в одиночку. Всё нужное — заранее в локальные
 # переменные и плоские массивы (_of); массивы читать, static func без массивов, Vector2, maxf, smoothstep — можно
+# И ВО ВСЁМ, ЧТО ИДЁТ В НЕСКОЛЬКО ПОТОКОВ: никаких + - * / < == над значением без типа (list[i] * 2.0, fn.call(x) + y).
+# Godot запоминает такое действие при первом проходе; если первый проход у двух потоков совпал, игра вылетает (signal 11).
+# Сначала тип: float(list[i]) * 2.0, (fn.call(x) as Vector3) + y. Где типов не расставить — первый раз посчитать в одном потоке
 func _par(n: int, fn: Callable, grain := 16) -> Array:   # grain — меньше скольких строк на задачу не давать
 	var bands := clampi(n / grain, 1, 32)
 	var out := []
@@ -4119,7 +4122,7 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				if in_house or _road_at(ox + mid[i + 1], oz + mid[j + 1]):
 					continue
 				var gx := (g0 + i) * step
-				var gz := int(floor(oz / cs + 0.0001) + j) * step
+				var gz := int(floorf(oz / cs + 0.0001) + j) * step
 				var hv := absi(hash(Vector2i(gx, gz))) % 1000
 				var px := ox + mid[i + 1]
 				var pz := oz + mid[j + 1]
@@ -5496,7 +5499,7 @@ func _surf_pois() -> void:
 				if m > h + 0.01 or h - sm / 49.0 <= 0.8:
 					continue
 				var c := Vector2i(x, y)
-				if Vector2(c).distance_to(Vector2(village_cell)) < vr or not free.call(c):
+				if Vector2(c).distance_to(Vector2(village_cell)) < vr or not (free.call(c) as bool):
 					continue
 				o.append([h - sm / 49.0, c])
 		return o):

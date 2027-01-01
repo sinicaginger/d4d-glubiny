@@ -8,6 +8,7 @@ title = "Доспех из меди"
 description = "Звенит на бегу."
 where = 1
 basic = true
+at_home = true
 need_1 = "copper"
 count_1 = 6
 gives = 8

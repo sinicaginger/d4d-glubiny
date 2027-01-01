@@ -422,7 +422,7 @@ func _mill_grind() -> void:
 	var d := _mill_def()
 	var n := _mat_count("rye") / d.grind_rye
 	if n <= 0:
-		_say("Нужна рожь: %d на раз. Она растёт рядом" % d.grind_rye, 2.2)
+		_say("Мельнице нужна рожь, %d за раз. Она растёт рядом" % d.grind_rye, 2.2)
 		return
 	_mat_take("rye", n * d.grind_rye)
 	if not _add_to_inv(_mat_item("flour", n * d.grind_flour)):

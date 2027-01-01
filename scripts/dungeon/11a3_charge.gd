@@ -148,7 +148,7 @@ func _fill(k: float) -> void:
 	mana = minf(max_mana, mana + k * max_mana)
 	if not _chg_told and was < _fd().charge_from and mana / maxf(1.0, max_mana) >= _fd().charge_from and _phys().hints:
 		_chg_told = true
-		_say("Синяя полоска набралась: зажми левую кнопку, подержи и отпусти. Сильный удар оглушит врага", 5.0)
+		_say("Синяя полоска полна. Долгое нажатие левой кнопки: сильный удар, он оглушает", 5.0)
 
 # ───── ВВОД ─────
 

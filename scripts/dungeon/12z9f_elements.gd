@@ -156,8 +156,15 @@ func _plate_update(e: Dictionary, pp: Vector3, delta: float) -> void:
 		s.offset = Vector2(0, up / px)
 	s.show()
 
+# треугольник над целью встаёт над значками, а не поверх них
+func _lock_tick(delta: float) -> void:
+	super(delta)
+	var s: Variant = lock_e.get("el_pic")
+	if is_instance_valid(s) and (s as Sprite3D).visible and lock_mark != null and is_instance_valid(lock_mark):
+		lock_mark.offset.y += (_elm().icon_size + 6.0) * PLATE_PX / 0.004
+
 # значок в углу. box — ячейка или картинка вещи
-func _el_corner(box: Control, el: int, part: float) -> void:
+func _el_corner(box: Control, el: int, part: float, seen := 1.0) -> void:
 	var t := box.get_node_or_null("El") as TextureRect
 	if el == 0:
 		if t != null:
@@ -175,11 +182,16 @@ func _el_corner(box: Control, el: int, part: float) -> void:
 	t.size = Vector2(px, px)
 	t.position = Vector2(box.size.x - px - 3.0, 3.0)
 	t.texture = _elm().icon(el)
+	t.modulate.a = seen
 	t.show()
 
 func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	super(w, it, sel)
-	_el_corner(w["p"], _el_item(it) if _elm().icons_items else 0, 0.38)
+	var el := _el_item(it) if _elm().icons_items else 0
+	var k := 1.0
+	if _elm().hot_hint and scr == "play" and not lock_e.is_empty() and String(it.get("slot", "")) == "weapon":   # цель выбрана: видно, чем её бить
+		k = _el_k(el, lock_e)
+	_el_corner(w["p"], el, 0.6 if k > 1.0 else 0.38, 0.45 if k < 1.0 else 1.0)
 
 func _card_tick() -> void:
 	super()
@@ -211,10 +223,24 @@ func _fr_bars() -> Array:
 func _recipe_on(r: RecipeDef) -> bool:
 	return super(r) and (r.gives != EL_GIVE or _elm().enabled and _elm().imbue)
 
+func _el_takes(it: Dictionary) -> bool:
+	return String(it.get("slot", "")) == "weapon" and String(it.get("type", "melee")) in ["melee", "bow"] and not it.has("keep")
+
 # оружие в руке, которому можно дать стихию
 func _el_blade() -> Dictionary:
 	var it: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
-	return it if String(it.get("slot", "")) == "weapon" and String(it.get("type", "melee")) in ["melee", "bow"] and not it.has("keep") else {}
+	return it if _el_takes(it) else {}
+
+# карточка цели: стихию получает оружие без стихии, в руке или первое в хотбаре
+func _el_to_plain() -> void:
+	if not _el_blade().is_empty() and _el_item(_el_blade()) == 0:
+		return
+	for plain: bool in [true, false]:
+		for i in mini(HOTBAR, inv.size()):
+			if _el_takes(inv[i]) and (_el_item(inv[i]) == 0 or not plain):
+				hot_sel = i
+				_recalc()
+				return
 
 func _recipe_can(r: RecipeDef) -> bool:
 	if r.gives == EL_GIVE:
@@ -264,3 +290,71 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 
 func _recipe_icon(r: RecipeDef) -> Texture2D:
 	return _elm().icon(int(r.item)) if r.gives == EL_GIVE else super(r)
+
+# ───── ПЕРВЫЕ НАХОДКИ ─────
+# Чтобы стихию можно было выбирать с первых минут: первые сундуки и большие вещи в хламе дают простое оружие разных стихий (first_finds).
+
+var _el_had := {}      # стихия → у героя уже было такое оружие
+var _el_gifts := 0     # сколько первых находок уже отдано
+var _el_gift: LootThingDef = null
+
+func _prog_save(h: Dictionary) -> void:
+	super(h)
+	h["el_had"] = _el_had.keys()
+	h["el_gifts"] = _el_gifts
+
+func _prog_load(h: Dictionary) -> void:
+	super(h)
+	_el_had = {}
+	for i: Variant in h.get("el_had", []):
+		_el_had[int(i)] = true
+	_el_gifts = int(h.get("el_gifts", 0))
+	_el_gift = null
+
+func _el_was(el: int) -> bool:
+	for it: Dictionary in inv:
+		if String(it.get("slot", "")) == "weapon" and _el_item(it) > 0:
+			_el_had[_el_item(it)] = true
+	return _el_had.has(el)
+
+func _el_next() -> LootThingDef:
+	var l := _elm().first_finds
+	while _elm().enabled and _lt_on() and _el_gifts < l.size():
+		var d := _lt_def(l[_el_gifts])
+		_el_gifts += 1
+		if d != null and d.kind == 0 and not _el_was(d.element):
+			return d
+	return null
+
+func _lt_pick(here: Array[String], q: int, supply: bool, skip: Array) -> LootThingDef:
+	if _el_gift != null and not supply:
+		var d := _el_gift
+		_el_gift = null
+		return d
+	return super(here, q, supply, skip)
+
+func _lt_chest(it: Dictionary, at: Vector3, q: int) -> bool:
+	_el_gift = _el_next()
+	var done := super(it, at, q)
+	if _el_gift != null:      # вещи выпали случайные, а находка ещё ждёт
+		_drop_item(at, _lt_make(_el_gift))
+		_el_gift = null
+	return done
+
+func _scr_crash(s: Dictionary, away: Vector3) -> void:
+	super(s, away)
+	if (s["kind"] as ScrapKindDef).main:
+		_el_gift = _el_next()
+		if _el_gift != null:
+			_scr_throw(s, ["thing", 1], away)
+			_el_gift = null
+
+# пока грозы у героя не было, провод есть в любом хламе: первую стихию собирают без кирки
+func _el_wire() -> bool:
+	return _elm().enabled and _elm().imbue and _elm().first_wire and not _el_was(4)
+
+func _scr_fill(k: ScrapKindDef) -> Array:
+	var out := super(k)
+	if _el_wire() and not out.any(func(e: Array) -> bool: return e[0] == "copper"):
+		out.push_front(["copper", 1])
+	return out

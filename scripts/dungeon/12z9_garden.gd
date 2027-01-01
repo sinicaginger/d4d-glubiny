@@ -99,7 +99,7 @@ func _drink(it: Dictionary) -> void:
 	var r := _gar_dish(String(it["id"]))
 	var lasts := _food_lasts(r)
 	if not lasts and (r.heal <= 0.0 or player_hp >= max_hp) and (r.rest <= 0.0 or need_rest >= 99.0):
-		_say("HP и так полное" if r.heal > 0.0 else "Ты и так не устал", 1.0)
+		_say("HP и так полное" if r.heal > 0.0 else "Сил и так хватает", 1.0)
 		return
 	_gar_eat_t = _t + _gar().eat_pause
 	it["count"] = int(it["count"]) - 1

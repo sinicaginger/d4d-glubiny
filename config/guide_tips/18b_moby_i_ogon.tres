@@ -7,5 +7,5 @@ script = ExtResource("1")
 moment = 18
 times = 2
 gap = 5.0
-text = "К огню он не идёт: в круге света спокойно"
+text = "Он не любит огонь. В круге света тихо"
 opens = "18_koster"

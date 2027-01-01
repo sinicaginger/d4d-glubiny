@@ -317,7 +317,7 @@ func _rope_use(pl: Dictionary) -> void:
 		_say(String(pl["why"]), 1.8)
 		return
 	if not _take_one("rope"):
-		_say("Верёвок нет: купи у торговца или забери повешенную", 1.8)
+		_say("Верёвки кончились. Они есть у торговца, а повешенную можно забрать", 1.8)
 		return
 	_recalc()
 	var out: Vector3 = pl["out"]
@@ -391,7 +391,7 @@ func _rope_give() -> void:
 		return
 	_rope_given = true
 	if _rope_count() == 0 and _rope_def().start_count > 0 and _add_to_inv(_make_rope(_rope_def().start_count)):
-		_log("В рюкзаке верёвки (%d): подойди к обрыву или скале и нажми E" % _rope_def().start_count, Color(0.9, 0.8, 0.55))
+		_log("В рюкзаке верёвки (%d): у обрыва или скалы их вешает E" % _rope_def().start_count, Color(0.9, 0.8, 0.55))
 
 # ───── ПОДСКАЗКИ И КЛАВИШИ ─────
 
@@ -475,7 +475,7 @@ func _use_rope() -> void:
 		return
 	var pl := _rope_scan(player.global_position, _look_flat(), _rope_def().throw_dist, _rope_def().near + 1.0)
 	if pl.is_empty():
-		_say("Встань у обрыва или лицом к скале (от %.1f м высотой)" % _rope_def().min_height, 1.6)
+		_say("Верёвке нужен обрыв или скала (от %.1f м высотой)" % _rope_def().min_height, 1.6)
 		return
 	_rope_use(pl)
 
