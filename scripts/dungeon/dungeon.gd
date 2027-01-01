@@ -1875,6 +1875,7 @@ func _orbit_camera(delta: float) -> void:
 	var dist := want
 	if not hit.is_empty():
 		dist = maxf(0.3, orb_pos.distance_to(hit["position"]) - 0.25)
+	dist = _cam_inside(orb_pos, off, dist)   # в пещере — не за стену и не за потолок (07d2_cave_look.gd)
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
 	var cp := orb_pos + off * (tp_dist / maxf(0.01, want))
 	cam.global_transform = Transform3D(b, cp)
@@ -2013,6 +2014,7 @@ func _tp_update(delta: float) -> void:
 	var dist := want
 	if not hit.is_empty():
 		dist = maxf(0.3, hp.distance_to(hit["position"]) - 0.25)
+	dist = _cam_inside(hp, target - hp, dist)
 	tp_dist = dist if tp_dist <= 0.0 or dist < tp_dist else lerpf(tp_dist, dist, minf(1.0, delta * 4.0))
 	var k := tp_dist / maxf(0.01, want)
 	cam.position = head.global_transform.basis.inverse() * ((back * want + Vector3(0, CFG.tp_height, 0) + side * CFG.tp_side) * k + _ride_shift())

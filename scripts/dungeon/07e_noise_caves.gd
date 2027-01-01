@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07d_voxel_look.gd"
+extends "res://scripts/dungeon/07d2_cave_look.gd"
 # ГЛУБИНЫ · подземелье · «ШУМОВЫЕ ПЕЩЕРЫ» (game_config → gen_style = «Шумовые пещеры»)
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 #
