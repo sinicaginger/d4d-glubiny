@@ -304,10 +304,10 @@ func _any(arr: Array) -> AudioStream:
 
 var _mouth: AudioStreamPlayer3D   # рот один: новый вскрик обрывает прежний
 var _voice_at := {}               # что крикнул → когда
-var voice_who := 2                # кто герой: 0 — молчит, 1 — девушка, 2 — парень (ставит 05c_worn.gd)
+var voice_who := 2                # кто герой: 0 — молчит, 1 — девушка, 2 — парень, 3 — писклявый аниме (ставит 05c_worn.gd)
 
 func voice_set() -> int:
-	return def.voice_girl if voice_who == 1 else def.voice_boy
+	return 1 if voice_who == 3 else def.voice_girl if voice_who == 1 else def.voice_boy
 
 ## вскрик героя: attack, jump, hurt, heal. sure — обязательно (сильный удар), иначе с частотой из audio.tres → «Голос героя»
 func voice(kind: String, pos: Vector3, sure := false) -> void:
