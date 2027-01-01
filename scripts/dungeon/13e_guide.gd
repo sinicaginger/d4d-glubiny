@@ -77,6 +77,9 @@ func _gd_home() -> bool:
 func _gd_weapon() -> bool:
 	return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and it.has("n"))
 
+func _gd_evening() -> bool:   # пора думать о ночлеге
+	return _is_night() or _wdef().day_night and not _time_held() and day_time > _cycle().dusk_start - 0.05 and day_time < 1.0
+
 # сделана ли вещь по этому рецепту: лежит у героя, надета или стоит в мире
 func _gd_made(id: String) -> bool:
 	var r := _recipe(id)
@@ -99,6 +102,8 @@ func _gd_made(id: String) -> bool:
 			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and String(it.get("n", "")) == n)
 		12:
 			return _wd_has(r.item)
+		EL_GIVE:
+			return _el_was(int(r.item))
 		10:
 			if r.item == "tent" and not tent_at.is_empty():
 				return true
@@ -160,7 +165,9 @@ func _gd_open(s: GuideStepDef) -> bool:
 		1:
 			return _crd().enabled and cr_team.is_empty() and not cr_book.keys().any(_cr_friend) and _cr_all().any(func(k: CreatureDef) -> bool: return k.enabled)
 		2:
-			return _dom_on() and not _gd_home()
+			return _dom_on() and (not _gd_home() and (_hw_why() != "" or _dom_saved().any(func(h: Dictionary) -> bool: return h.has("tiles"))) or _gd_home() and not _hw_bed() and _dom_parts().any(func(p: HomePartDef) -> bool: return p.kind == 2))
+		6:
+			return not hw_slept and _camp().tent_on and surface and (not tent_at.is_empty() or _mat_count("tent") > 0) and _gd_evening()
 		3:
 			return not _gd_lair().is_empty() and (s.lairs <= 0 or realms.filter(func(r: Dictionary) -> bool: return not bool(r["tiny"]) and _rm_clear_done(r)).size() < s.lairs)
 		4:

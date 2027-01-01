@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9i_dangers.gd"
+extends "res://scripts/dungeon/12z9i2_home_worth.gd"
 # БОЛЬШИЕ ГРИБЫ (config/fairy_trees, plant = Гриб): у них своё здоровье (hp). Бьют чем угодно, гриб качается и рассыпается на обычные (gives).
 # Прячет и возвращает их то же, что и деревья (12y_axe.gd). Сбитые помнит мир: sv["mushrooms"] = {"x,y" → рассветов прошло}.
 

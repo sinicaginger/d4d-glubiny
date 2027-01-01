@@ -8,6 +8,7 @@ title = "Оружие из звёздной руды"
 description = "В темноте видно, куда бьёшь."
 where = 1
 basic = true
+at_home = true
 need_1 = "star"
 count_1 = 5
 need_2 = "wood"
