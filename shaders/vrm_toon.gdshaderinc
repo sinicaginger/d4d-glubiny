@@ -1,5 +1,6 @@
 // Нарисованная модель (VrmHero): картинки модели, тень своей краской, блеск металла и кожи по маске, кольцо на волосах, светлый край.
 // Вырез по прозрачности — для кончиков волос и кружев.
+#include "res://shaders/sun_cast.gdshaderinc"
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform sampler2D shade_tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform sampler2D bump : hint_normal, filter_linear_mipmap_anisotropic;
@@ -151,16 +152,18 @@ void fragment() {
 	ALPHA = t.a;
 #endif
 	ROUGHNESS = 1.0;
+	LIGHT_VERTEX = VERTEX + cast_step(VIEW_MATRIX, 0.7, 1.9);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	vec3 f = normalize((VIEW_MATRIX * vec4(ahead, 0.0)).xyz);
 	if (look > 0) {
 		float sun = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
 		vec3 m = normalize(mix(NORMAL, f, is_face * 0.86));      // лицо светится целиком, без пятен
 		float dd = dot(m, LIGHT);
 		float at = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
-		at = mix(at, mix(0.55, 1.0, at), is_face * sun);
+		at = mix(at, mix(0.55, 1.0, at), is_face * sun * (1.0 - sun_cast.w));
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 		vec3 hv = normalize(LIGHT + VIEW);
 		float hh = max(dot(NORMAL, hv), 0.0);
@@ -171,33 +174,33 @@ void light() {
 			lit = smoothstep(-0.02, 0.02, dd - 0.16 + is_face * 0.20) * at;
 			vec3 q = mix(sh * 0.95, vec3(0.92), lit) + vec3(0.10) * smoothstep(-0.03, 0.03, dd - 0.55) * at;
 			q += vec3(0.34, 0.05, 0.05) * (0.25 + skin) * smoothstep(-0.09, 0.0, dd - 0.16 + is_face * 0.20) * (1.0 - smoothstep(0.0, 0.10, dd - 0.16 + is_face * 0.20)) * at;
-			DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.76;
+			DIFFUSE_LIGHT += sunny / PI * q * 0.76;
 		} else if (look == 2) {     // мягкая граница с тёплой каймой, как кистью
 			lit = smoothstep(-0.12, 0.55, dd + is_face * 0.22) * at;
 			vec3 q = mix(sh, vec3(1.0), lit) + mix(vec3(0.20, 0.04, 0.08), vec3(0.34, 0.09, 0.03), skin) * 4.0 * lit * (1.0 - lit) * 0.75;
 			q += vec3(0.10, 0.07, 0.02) * smoothstep(0.55, 0.95, dd) * at;
-			DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.76;
+			DIFFUSE_LIGHT += sunny / PI * q * 0.76;
 		} else {                    // мягкий объём, как у фигурки под лампами
 			lit = clamp((dd + 0.25) / 1.25, 0.0, 1.0);
 			lit = lit * lit * (3.0 - 2.0 * lit) * at;
-			DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(sh, vec3(1.0), lit) + vec3(0.22, 0.05, 0.03) * skin * lit * (1.0 - lit) * 2.5) * 0.80;
+			DIFFUSE_LIGHT += sunny / PI * (mix(sh, vec3(1.0), lit) + vec3(0.22, 0.05, 0.03) * skin * lit * (1.0 - lit) * 2.5) * 0.80;
 		}
 		// светлый край со стороны солнца
 		float edge_ = (1.0 - nv) * smoothstep(-0.6, 0.3, dot(NORMAL, LIGHT)) * (1.0 - is_face * 0.7);
 		float k = look == 1 ? smoothstep(0.62, 0.68, edge_) * 0.34 : (look == 2 ? smoothstep(0.45, 0.85, edge_) * 0.52 : pow(1.0 - nv, 4.0) * 0.30);
 #ifdef ATLAS
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
+		SPECULAR_LIGHT += sunny / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
 #else
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
+		SPECULAR_LIGHT += sunny / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, at);
 #endif
 		// волосы, кожа ремней и металл
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * ring * mix(vec3(1.0, 0.97, 0.92), ALBEDO * 1.8, 0.45) * mix(0.30, 1.0, lit);
+		SPECULAR_LIGHT += sunny / PI * sun * ring * mix(vec3(1.0, 0.97, 0.92), ALBEDO * 1.8, 0.45) * mix(0.30, 1.0, lit);
 		vec3 tone = mix(vec3(0.55), ALBEDO * 2.4 + 0.10, gloss.y);
 		float lamp = smoothstep(0.08, 0.2, r.x + 0.62) * smoothstep(-0.20, -0.32, r.x) * smoothstep(-0.10, 0.05, r.y) * smoothstep(0.85, 0.70, r.y) + 0.5 * smoothstep(0.25, 0.75, r.y);
 		float amount = look == 3 ? 0.55 : (look == 2 ? 0.34 : 0.22);
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * lamp * gloss.x * amount * tone * mix(0.35, 1.0, at) * (1.0 + gloss.y);
+		SPECULAR_LIGHT += sunny / PI * sun * lamp * gloss.x * amount * tone * mix(0.35, 1.0, at) * (1.0 + gloss.y);
 		float sp = look == 1 ? smoothstep(0.93, 0.95, hh) * 0.5 : pow(hh, mix(12.0, 90.0, gloss.x));
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sp * gloss.x * at * tone;
+		SPECULAR_LIGHT += sunny / PI * sp * gloss.x * at * tone;
 	} else {
 	vec3 n = normalize(mix(NORMAL, f, is_face * 0.75));
 	float d = dot(n, LIGHT);
@@ -206,9 +209,9 @@ void light() {
 	float e = smoothstep(-w, w, d - 0.02) * a;
 	float edge = (1.0 - abs(e * 2.0 - 1.0)) * skin;
 	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? dark * 0.50 : vec3(0.0), vec3(1.0), e);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (c + vec3(0.20, 0.03, 0.0) * edge) * 0.74;
+	DIFFUSE_LIGHT += sunny / PI * (c + vec3(0.20, 0.03, 0.0) * edge) * 0.74;
 	vec3 h = normalize(LIGHT + VIEW);
 	float s = pow(max(dot(NORMAL, h), 0.0), mix(12.0, 90.0, gloss.x)) * gloss.x * e;
-	SPECULAR_LIGHT += LIGHT_COLOR / PI * s * mix(vec3(0.5), ALBEDO * 2.2, gloss.y);
+	SPECULAR_LIGHT += sunny / PI * s * mix(vec3(0.5), ALBEDO * 2.2, gloss.y);
 	}
 }

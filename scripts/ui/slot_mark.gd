@@ -1,9 +1,11 @@
 class_name SlotMark
 extends Control
 ## Ячейка в светлом виде вместо рамки: пустая — точка, выбранная — ромбик под вещью, редкая — цветная черта.
-## round_ — ячейка одежды: светлый круг.
+## cell — ячейка рюкзака и одежды: скруглённый квадрат с тонкой рамкой, у редкой вещи рамка её цвета.
 
-var round_ := false
+const CORNER := 9
+
+var cell := false
 var place := "win"
 var _empty := true
 var _sel := false
@@ -21,7 +23,7 @@ static func put(p: Control, place_: String, empty: bool, sel: bool, rare: Color)
 		m.show_behind_parent = true
 		p.add_child(m)
 		p.move_child(m, 0)
-	m.round_ = p.get_meta("look_round", false)
+	m.cell = p.get_meta("look_cell", false)
 	m._empty = empty
 	m._sel = sel
 	m._col = rare
@@ -37,18 +39,15 @@ func _draw() -> void:
 		return
 	var c := size * 0.5
 	var ink := UiLook.ink(place)
-	if round_:
-		var r := size.x * 0.5
-		if md == UiLook.GLASS:
-			for i in 4:
-				draw_circle(c, r + 2.0 + i * 2.5, Color(UiLook.paper(), 0.11 * UiLook.def().glow), true, -1.0, true)
-			draw_circle(c, r, Color(UiLook.paper(), UiLook.def().paper_solid), true, -1.0, true)
-			draw_arc(c, r, 0.0, TAU, 64, Color.WHITE, 1.5, true)
-		else:
-			draw_circle(c, r, Color(UiLook.def().air_shadow, 0.16), true, -1.0, true)
-			draw_arc(c, r, 0.0, TAU, 64, Color(ink, 0.45 if _empty else 0.95), 1.3, true)
-		if _col.a > 0.0:
-			draw_arc(c, r + 3.0, PI * 0.2, PI * 0.8, 32, _col, 2.5, true)
+	if cell:
+		var st := StyleBoxFlat.new()
+		st.set_corner_radius_all(CORNER)
+		st.corner_detail = 8
+		st.anti_aliasing_size = 0.8
+		st.bg_color = Color(ink if md == UiLook.GLASS else UiLook.def().air_shadow, 0.05 if _empty else 0.1)
+		st.border_color = UiLook.accent(place) if _sel else _col if _col.a > 0.0 else Color(ink, 0.22 if _empty else 0.45)
+		st.set_border_width_all(2 if _sel or _col.a > 0.0 else 1)
+		draw_style_box(st, Rect2(Vector2.ZERO, size))
 		return
 	if _empty:
 		draw_circle(c, 2.6, Color(UiLook.accent(place), 0.9), true, -1.0, true)

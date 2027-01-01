@@ -248,7 +248,7 @@ func _climate_cold(night_rate: float, cloth: int, dt: float) -> float:
 func _climate_items(items: Array) -> void:
 	super(items)
 	if brew_t > 0.0:
-		items.append({"text": "Отвар греет", "hint": "", "frac": brew_t / maxf(1.0, _camp().brew_minutes * 60.0), "col": Color(1.0, 0.72, 0.42)})
+		items.append({"text": "Отвар греет", "frac": brew_t / maxf(1.0, _camp().brew_minutes * 60.0), "col": Color(1.0, 0.72, 0.42)})
 
 func _chill_hero(amount: float) -> float:
 	if brew_t > 0.0 or not _wdef().needs_enabled:
@@ -605,7 +605,7 @@ func _fx_list() -> Array:
 	for alpha: bool in [false, true]:
 		for lit: bool in [true, false]:
 			out.append([_mob_mat(lit, alpha), null])
-	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "tear_eye", "vein_crack", "old_yard", "anime_toon", "anime_line", "anime_mob", "anime_mob_fade"]:
+	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "chapel_stone", "chapel_window", "chapel_beam", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "tear_eye", "vein_crack", "old_yard", "anime_toon", "anime_line", "anime_mob", "anime_mob_fade"]:
 		out.append(["res://shaders/%s.gdshader" % f, null])
 	if AnimeBody.conf().mobs or AnimeBody.conf().friends:
 		for f: String in ["beast", "beast_fade"]:

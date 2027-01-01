@@ -4,6 +4,7 @@ shader_type spatial;
 #include "res://shaders/blight.gdshaderinc"
 #include "res://shaders/texture_lay.gdshaderinc"
 render_mode specular_disabled;
+#include "res://shaders/sun_cast.gdshaderinc"
 
 uniform int look = 1;          // как у вещей и героя (config/anime.tres)
 uniform float gem = 0.0;       // самородок: блики и отсвет
@@ -29,6 +30,7 @@ varying flat vec3 big;         // во сколько раз растянута 
 uniform bool cap_own = false;   // цвет мха — свой у каждой копии (INSTANCE_CUSTOM): глыбы в склонах
 varying vec3 cap;
 varying vec3 wpos;
+varying float out_by;          // м к солнцу, чтобы выйти из камня: он считается шаром вокруг своей середины
 varying vec3 wnl;
 varying vec3 pos;
 varying vec3 nl;
@@ -64,6 +66,8 @@ void vertex() {
 	wnl = NORMAL * mat3(inverse(MODEL_MATRIX));
 	shift = fract(MODEL_MATRIX[3].xyz * 0.137) * 17.0;      // у копий одного камня мазки разные
 	pos = VERTEX;
+	vec3 from = wpos - MODEL_MATRIX[3].xyz;
+	out_by = length(from) * 1.15 - dot(from, sun_cast.xyz);
 	nl = NORMAL;
 	if (kinds) {
 		mark = INSTANCE_CUSTOM.a;
@@ -183,9 +187,11 @@ void fragment() {
 	ALBEDO = blighted(c, wpos.xz);
 	EMISSION = ALBEDO * (gem * 0.03 + glow);
 	ROUGHNESS = 1.0;
+	if (sun_cast.w > 0.0) LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(sun_cast.xyz * max(out_by, 0.0), 0.0)).xyz;
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float sun = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
 	float d = dot(NORMAL, LIGHT) + paint * (look == 1 || look == 0 ? 0.35 : 0.2);
@@ -195,9 +201,9 @@ void light() {
 	vec3 q = mix(shade.rgb * sun * 0.50, vec3(0.92), lit) + vec3(0.14, 0.12, 0.08) * top;
 	q = mix(q, vec3(max(dot(NORMAL, LIGHT), 0.0) * ATTENUATION), shade.a);
 	q *= 1.0 - gem * 0.22;
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.92;
+	DIFFUSE_LIGHT += sunny / PI * q * 0.92;
 	if (gem > 0.5) {
 		float hh = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * (smoothstep(0.90, 0.92, hh) * 0.9 + smoothstep(0.72, 0.75, hh) * 0.22) * a * (ALBEDO + 0.35);
+		SPECULAR_LIGHT += sunny / PI * (smoothstep(0.90, 0.92, hh) * 0.9 + smoothstep(0.72, 0.75, hh) * 0.22) * a * (ALBEDO + 0.35);
 	}
 }

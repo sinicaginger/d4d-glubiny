@@ -8,7 +8,7 @@ uniform bool rim = true;
 void fragment() {
 	vec4 c = COLOR;
 	if (c.r > 0.9 && c.g < 0.35 && c.b > 0.9) {
-		COLOR = air ? vec4(0.0) : vec4(paper.rgb, c.a);
+		COLOR = air ? vec4(0.0) : vec4(glow_color(), c.a * (dark_paper() ? 0.35 : 1.0));
 	} else if (air) {
 		float y = dot(c.rgb, vec3(0.333));
 		COLOR = y > 0.6 ? vec4(air_ink.rgb, c.a * 0.3) : vec4(air_shadow.rgb, c.a * 0.55);
@@ -21,7 +21,7 @@ void fragment() {
 			f.a = solid * smoothstep(0.0, 0.3, c.a);
 			f.rgb = mix(paper.rgb, gold.rgb, clamp((chroma - 0.06) * 1.2, 0.0, 0.25));
 		} else if (rim && chroma < 0.2 && c.a > 0.3) {
-			f = vec4(mix(paper.rgb, vec3(1.0), 0.8), c.a);
+			f = vec4(mix(paper.rgb, vec3(1.0), 0.8), c.a * (dark_paper() ? 0.45 : 1.0));
 		}
 		COLOR = f;
 	}

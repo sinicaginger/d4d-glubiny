@@ -4,6 +4,8 @@ extends Control
 ## тонкие полоски с цифрой справа. Лежит под остальным экраном (первым ребёнком hud.tscn), сам экран о нём почти не знает:
 ## значения берёт у тех же узлов, что и раньше, а они в это время прозрачны. Здесь же сдвиги частей экрана (…_move).
 
+const BarStyles := preload("res://scripts/ui/bar_styles.gd")
+
 var hud: Control
 var map_at := Rect2()       # мини-карта на экране; пусто — её нет
 var hot_at := Rect2()       # нижний ряд
@@ -130,16 +132,7 @@ func _bar(b: ProgressBar, word: String, num: String, c: Color, ink: Color, glass
 	var x1 := r.end.x - 54.0
 	var w := x1 - x0
 	var k := clampf(b.value / maxf(0.001, b.max_value), 0.0, 1.0)
-	_line(x0, x1, y, d.bar, Color(ink, 0.2) if glass else Color(d.air_shadow, 0.4))
-	if ghost > k:
-		_line(x0 + w * k, x0 + w * ghost, y, d.bar, Color(1.0, 0.72, 0.45, 0.95))
-	if k > 0.0:
-		_line(x0, x0 + w * k, y, d.bar, c)
-		draw_line(Vector2(x0 + 1.0, y - d.bar * 0.22), Vector2(x0 + w * k, y - d.bar * 0.22), Color(1, 1, 1, 0.35), maxf(1.0, d.bar * 0.25), true)
-		for i in 3:   # огонёк на конце
-			draw_circle(Vector2(x0 + w * k, y), d.bar * (0.75 + i * 0.5), Color(c.lerp(Color.WHITE, 0.55), 0.3 - i * 0.08), true, -1.0, true)
-		draw_circle(Vector2(x0 + w * k, y), d.bar * 0.72, Color.WHITE, true, -1.0, true)
-		draw_arc(Vector2(x0 + w * k, y), d.bar * 0.72, 0.0, TAU, 20, c, 1.2, true)
+	BarStyles.draw(self, d.bar_style, x0, x1, y, d.bar, k, ghost, c, Color(ink, 0.2) if glass else Color(d.air_shadow, 0.4), not glass)
 	if asleep > 0.0:
 		var xs := x1 - w * asleep
 		var i := xs
@@ -148,13 +141,6 @@ func _bar(b: ProgressBar, word: String, num: String, c: Color, ink: Color, glass
 			i += 6.0
 		if w * asleep > 22.0:
 			preload("res://scripts/ui/state_bars.gd").zz(self, Vector2(x1 - 16.0, y - d.bar - 11.0), 11.0, ink)
-
-func _line(x0: float, x1: float, y: float, w: float, c: Color) -> void:
-	if x1 - x0 < 0.5:
-		return
-	draw_line(Vector2(x0, y), Vector2(x1, y), c, w, true)
-	if c.a > 0.9:
-		draw_circle(Vector2(x0, y), w * 0.5, c, true, -1.0, true)
 
 # ───── ВРЕМЯ И МЕСТО ─────
 
@@ -194,7 +180,7 @@ func _place(glass: bool) -> void:
 			UiLook.fade_line(self, Vector2(c.x, y + 7.0), w * 0.75, ink)
 			y += 5.0
 		y += 3.0
-	_text(Vector2(c.x - w * 0.5 - 10.0, y + small * 0.95), l[1], small, Color(0.8, 0.12, 0.2) if alarm and glass else Color(1.0, 0.6, 0.55) if alarm else ink, HORIZONTAL_ALIGNMENT_CENTER, w + 20.0)
+	_text(Vector2(c.x - w * 0.5 - 10.0, y + small * 0.95), l[1], small, Color(0.8, 0.12, 0.2) if alarm and glass and not UiLook.dark() else Color(1.0, 0.6, 0.55) if alarm else ink, HORIZONTAL_ALIGNMENT_CENTER, w + 20.0)
 
 # ───── КАРТА ─────
 
@@ -205,7 +191,7 @@ func _map(glass: bool) -> void:
 	var r := map_at.size.x * 0.5 - 2.0
 	var p := UiLook.paper() if glass else UiLook.def().air_ink
 	for i in 4:
-		draw_arc(c, r + 5.0 + i * 2.5, 0.0, TAU, 96, Color(p, 0.1 * UiLook.def().glow), 3.0, true)
+		draw_arc(c, r + 5.0 + i * 2.5, 0.0, TAU, 96, UiLook.glow(0.1 * UiLook.def().glow) if glass else Color(p, 0.1 * UiLook.def().glow), 3.0, true)
 	if glass:
 		draw_arc(c, r, 0.0, TAU, 96, Color(p, 0.95), 7.0, true)
 		draw_arc(c, r - 4.0, 0.0, TAU, 96, Color(UiLook.def().ink, 0.3), 1.0, true)

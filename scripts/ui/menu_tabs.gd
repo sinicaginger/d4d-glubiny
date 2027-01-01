@@ -12,6 +12,7 @@ func _ready() -> void:
 			var s: Vector2 = %Row.get_combined_minimum_size()
 			draw_style_box(UiLook.pane(30.0, UiLook.def().paper_solid), Rect2(%Row.position + Vector2((%Row.size.x - s.x) * 0.5, 0), s).grow_individual(24, 2, 24, 4)))
 	set_meta("look_self", false)
+	material = null
 	UiLook.me.changed.connect(func() -> void:
 		_was = []
 		queue_redraw())

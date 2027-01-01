@@ -7,6 +7,16 @@ uniform vec4 air_ink : source_color = vec4(1.0);
 uniform vec4 air_shadow : source_color = vec4(0.1, 0.16, 0.4, 0.75);
 uniform bool air = false;
 
+// окна темнее букв (выбран чёрный фон и белые буквы): цветное темнить не надо, наоборот
+bool dark_paper() {
+	vec3 k = vec3(0.299, 0.587, 0.114);
+	return dot(ink.rgb, k) > dot(paper.rgb, k);
+}
+
+vec3 glow_color() {
+	return dark_paper() ? mix(paper.rgb, vec3(0.86, 0.92, 1.0), 0.85) : paper.rgb;
+}
+
 vec4 light_flip(vec4 c) {
 	float hi = max(c.r, max(c.g, c.b));
 	float chroma = hi - min(c.r, min(c.g, c.b));
@@ -20,6 +30,10 @@ vec4 light_flip(vec4 c) {
 	float a = mix(c.a, pow(c.a, 0.55), smoothstep(0.15, 0.5, c.a));
 	vec3 n = mix(paper.rgb, ink.rgb, lit);
 	vec3 own = c.rgb * min(1.0, 0.36 / max(y, 0.01));
+	if (dark_paper()) {
+		own = min(vec3(1.0), c.rgb * max(1.0, 0.45 / max(y, 0.01)));
+		return vec4(mix(n, own, col), c.a);   // тонкие белые рамки остаются тонкими
+	}
 	// жёлтое на белом выцветает: у него свой цвет
 	float yel = smoothstep(0.1, 0.3, min(c.r, c.g) - c.b) * smoothstep(0.55, 0.8, c.g / max(c.r, 0.01)) * step(c.g, c.r * 1.02);
 	own = mix(own, gold.rgb, yel * smoothstep(0.3, 0.6, y));
