@@ -108,7 +108,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 
 func _bd_need(r: RecipeDef) -> int:
 	var at := _gear().foe_level
-	return 0 if _lv_on() or at.is_empty() or r.basic and r.metal_word == "" else at[clampi(r.rarity, 0, at.size() - 1)]
+	return 0 if _lv_on() or at.is_empty() or r.basic and r.metal_word == "" and r.gives != 8 else at[clampi(r.rarity, 0, at.size() - 1)]
 
 func _craft_lvl() -> int:
 	return maxi(super(), _bd_least)

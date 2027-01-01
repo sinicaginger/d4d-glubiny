@@ -13,4 +13,5 @@ places = Array[String](["keep", "home", "wilds", "tower"])
 mobs = Array[String](["mimic"])
 mob_chance = 0.3
 armor = 0.5
+warm = 0.25
 fall = 0.5

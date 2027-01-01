@@ -90,6 +90,7 @@ var torch_lights: Array[OmniLight3D] = []
 # игрок
 var attack_cd := 0.0
 var swing_t := 0.0
+var swing_what := ""       # чем этот взмах, если не оружием: "fist" кулак, "item" вещь в руке, "throw" бросок (11a_aim.gd)
 # бой: уворот, шквал, серия, захват (11_combat.gd, конец)
 var dodge_t := 0.0
 var dodge_age := 9.0

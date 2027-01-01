@@ -711,6 +711,8 @@ func _physics_process(delta: float) -> void:
 		swing_pending = false
 		_do_melee_hit()
 	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _swing_k() * _hero_k())
+	if swing_t <= 0.0:
+		swing_what = ""
 
 	_q = Time.get_ticks_usec()
 	_update_flow(delta)
@@ -1443,6 +1445,8 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.visible = false
 		if VrmHero.on(sk):
 			(sk.get_node("VrmHero") as VrmHero).grip(float(model.get("hold_k")) > 0.0, VrmHero.UMB)      # держит зонт
+			if held.is_empty():
+				(sk.get_node("VrmHero") as VrmHero).fists(swing_what == "fist", get_process_delta_time())
 		return true
 	w = held
 	mi.visible = true
@@ -1486,9 +1490,17 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		if vh != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:      # у героя из файла есть пальцы: берёт вещь за тонкое место
 			var nk := AnimeGear.neck(mi.mesh, false)
 			var r := float(nk["r"]) * mi.global_transform.basis.get_scale().x
-			var wide := r > VrmHero.REACH      # в кулак не лезет — берёт сверху
-			vh.grip(true, r)
-			vh.hold(mi, true, 0.0 if wide else r, nk["top"] if wide else nk["at"])
+			var sz := mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale().x
+			var box := mi.mesh.get_aabb()
+			var mid := (((nk["at"] as Vector3) - box.get_center()) / box.size.max(Vector3.ONE * 0.001)).abs()
+			# палку, кость, склянку — за тонкое место; сучок на полене с краю, за него не берут
+			var thin := sz[sz.min_axis_index()] < 0.1 or mid[mid.max_axis_index()] < 0.25 or String(w.get("slot", "")) in ["potion", "heal"]
+			if r <= VrmHero.REACH and thin:
+				vh.grip(true, r)
+				vh.hold(mi, true, r, nk["at"])
+			else:      # камень, полено, ягоды — в ладони
+				vh.grip(true, 0.05)
+				vh.lay(mi)
 		return true
 	var px2 := CFG.weapon_back_size * (gr.size if gr != null else 1.0) / maxf(1.0, tw * 1.41)
 	var rot: Vector3
@@ -1556,10 +1568,11 @@ func _tp_strike(model: Node) -> void:
 	st.power = CFG.strike_finisher if combo_step == 2 and CFG.combo_enabled and CFG.combo_window > 0.0 else 1.0
 	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
 	if not held.is_empty() and String(held["slot"]) != "weapon":
-		st.kind = 0   # выпить, бросить — старый взмах рукой
+		st.kind = HeroStrike.SLASH if swing_what != "" else 0   # бьёт тем, что в руке, или бросает; выпить — старый взмах рукой
 	else:
 		st.kind = HeroStrike.SLASH if String(_weapon().get("type", "melee")) == "melee" else HeroStrike.SHOT
 	_fight_pose(st)   # вид взмаха и заряд (11a3_charge.gd)
+	_bare_pose(st)    # кулаки, вещь в руке и бросок (11a_aim.gd)
 
 const SHIELD_HAND := 0.02      # от запястья до ремня на изнанке щита, м: кисть — под ремнём
 

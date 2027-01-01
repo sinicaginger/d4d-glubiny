@@ -294,6 +294,9 @@ func _mv_fall(z: Dictionary) -> void:
 		var tw := node.create_tween()
 		tw.tween_property(node, "global_position:y", p.y + b.size.y * 0.3, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD).set_delay(randf() * 0.05)
 		tw.tween_interval(0.5 + randf() * 0.4)
+		if Vanish.on():
+			tw.tween_callback(Vanish.melt.bind(node, 0.8))
+			continue
 		tw.tween_property(node, "scale", Vector3.ONE * 0.01, 0.25)
 		tw.tween_callback(node.queue_free)
 

@@ -109,7 +109,8 @@ func _glow_throw() -> void:
 		if _orbit_on():
 			player.rotation.y = _face_yaw()
 			face_t = 0.6
-		swing_t = maxf(swing_t, 0.35)
+		swing_t = maxf(swing_t, 0.7)
+		swing_what = "throw"
 	var dir := _aim_dir()
 	var from := _eye()
 	var hit := _rope_ray(from, from + dir * 0.9)   # вплотную к стене — не сквозь неё
