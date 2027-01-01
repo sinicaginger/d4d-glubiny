@@ -190,7 +190,7 @@ func _craft_first(rows: Array) -> void:
 		"effect": "Бодрость вернётся до %d%%" % int(_camp().fire_rest) if quiet else FN_BUSY, "needs": [], "do": "Уснуть"})
 
 func _craft_make(i: int, now: bool) -> void:
-	if i < 0 or i >= _craft_rows.size() or String(_craft_rows[i]) != FN_ID:
+	if i < 0 or i >= _craft_rows.size() or str(_craft_rows[i]) != FN_ID:
 		super(i, now)
 		return
 	if _craft_view:
