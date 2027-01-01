@@ -47,6 +47,7 @@ func tick(delta: float) -> void:
 	var open: bool = g.world_on and g.surface
 	var inside: bool = open and g._indoors(pp)
 	_place(ad, pp, open)
+	_cover = 0
 	if open:
 		_around(ad, pp)
 		_weather(ad, pp, inside)
@@ -54,7 +55,12 @@ func tick(delta: float) -> void:
 	var on := not open and ad.cave_echo > 0.0
 	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("SFX"), _slot("SFX", _echo), on)
 	_echo.wet = ad.cave_echo * 0.6
-	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, 900.0 if inside and g._rain_roof(pp) else 20500.0, 0.5)
+	var clear := 20500.0
+	if inside and g._rain_roof(pp):
+		clear = 900.0
+	elif _cover > 0 and ad.rain_cover < 1.0:   # дождь снаружи, а тут сухо
+		clear = [20500.0, 4500.0, 2500.0, 900.0][_cover]
+	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, clear, 0.5)
 	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Ambient"), _slot("Ambient", _muffle), _muffle.cutoff_hz < 19000.0)
 
 func _slot(bus: String, e: AudioEffect) -> int:
@@ -191,6 +197,8 @@ func _water_near(c: Vector2i, pp: Vector3) -> Vector3:
 				out = q
 	return out
 
+var _cover := 0   # идёт дождь, и герой под: 1 — кроной, 2 — скалой, 3 — крышей (_rain_cover)
+
 func _weather(ad: AudioDef, pp: Vector3, inside: bool) -> void:
 	var rain := 0.0
 	var wind := 0.0
@@ -201,7 +209,8 @@ func _weather(ad: AudioDef, pp: Vector3, inside: bool) -> void:
 	wind += smoothstep(22.0, 70.0, pp.y) * 0.5
 	wind += smoothstep(9.0, 30.0, _speed) * 0.6
 	var k := ad.weather_volume * (0.35 if inside else 1.0)
-	var rk := ad.weather_volume * (0.35 if inside and g._rain_roof(pp) else 1.0)
+	_cover = g._rain_cover(pp) if rain > 0.02 else 0
+	var rk: float = ad.weather_volume * [1.0, ad.rain_cover, ad.rain_cover * 0.85, 0.35][_cover]
 	Audio.hold("rain", sqrt(rain) * rk if rain > 0.02 else 0.0)
 	Audio.hold("wind", clampf(wind, 0.0, 1.0) * k)
 
