@@ -80,7 +80,8 @@ func _menu_sync() -> void:
 	menu_ui.call("put", _menu_ids(), names, at, CFG.key_menu_prev, CFG.key_menu_next,
 		menu_new.keys() if _newsd().enabled and _newsd().dots else [], _newsd().dot_color)
 	menu_ui.show()
-	hud_ui.offset_top = _menu_top() - 10.0   # полоски и строка с местом — под вкладками
+	var bars := hud_ui.get_node("%Bars") as Control
+	hud_ui.offset_top = 0.0 if menu_ui.call("clear_of", bars.position.x + bars.size.x) else _menu_top() - 10.0   # полоски там же, где в игре; тесно — под вкладками
 	if at != "map":
 		hud_ui.modulate.a = 1.0 if at == "inv" else 0.0   # с рюкзаком игра может идти — здоровье видно; остальным окнам полоски мешают
 
