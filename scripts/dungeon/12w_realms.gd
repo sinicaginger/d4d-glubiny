@@ -559,9 +559,13 @@ func _item_desc(it: Dictionary) -> String:
 # ───── КАЖДЫЙ КАДР ─────
 
 func _rm_how(r: Dictionary) -> String:
+	return _rmd().how_free if _rm_clear_done(r) else _rm_words(int(r["lvl"]))
+
+# настроение места по тому, насколько здешние сильнее героя: намёком, без угроз и чисел
+func _rm_words(lvl: int) -> String:
 	var d := _rmd()
-	var up := int(r["lvl"]) - _might()
-	return d.how_free if _rm_clear_done(r) else d.how_easy if up <= -4 else d.how_even if up <= 1 else d.how_hard if up <= 4 else d.how_deadly
+	var up := lvl - _might()
+	return d.how_easy if up <= -4 else d.how_even if up <= 1 else d.how_hard if up <= 4 else d.how_deadly
 
 func _car_frame(delta: float) -> void:
 	super(delta)

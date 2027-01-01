@@ -123,6 +123,8 @@ func _nt_turn_at(e: Dictionary) -> float:
 	return e["nt_at"]
 
 func _nt_can(e: Dictionary) -> bool:
+	if e.get("m3d") is SleepRig:      # люди, которых ведут во сне, ночью бродят как бродили
+		return false
 	for k: String in NT_NOT:
 		if e.has(k) and (not e[k] is bool or e[k]):
 			return false
@@ -499,7 +501,7 @@ func _kill_enemy(i: int) -> void:
 		return
 	if e.has("nt_x"):
 		_nt_x_t = _ntd().extra_every
-	if e.has("nt") and is_instance_valid(e["nt"].get("rig")):   # тело тает само, а куски — нет: сжимаются вместе с ним
+	if not _death_soft() and e.has("nt") and is_instance_valid(e["nt"].get("rig")):   # тело тает само, а куски — нет: сжимаются вместе с ним
 		var box: Node3D = e["nt"]["box"]
 		box.create_tween().tween_property(box, "scale", Vector3.ONE * 0.05, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	super(i)

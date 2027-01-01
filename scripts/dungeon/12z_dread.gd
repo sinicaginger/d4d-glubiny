@@ -79,8 +79,10 @@ func _dread_count() -> void:
 	if _dread_told or not surface or scr != "play" or _is_night() or _dreadd().every <= 1 or not _dread_tonight() or Game.nature_only():
 		return
 	_dread_told = true
-	if _dreadd().warn_title != "":
-		_title(_dreadd().warn_title, 8.0)
+	var blind: bool = not _dreadd().eye or has_method("_towers_off") and call("_towers_off")
+	var warn := _dreadd().warn_title_blind if blind else _dreadd().warn_title
+	if warn != "":
+		_title(warn, 8.0)
 	if _dreadd().warn_text != "":
 		_say(_dreadd().warn_text, 7.0, Color(1.0, 0.6, 0.5))
 

@@ -44,7 +44,10 @@ static func _fade(k: float, parts: Array, lamps: Array) -> void:
 	for p: Array in parts:
 		if is_instance_valid(p[0]):
 			var g: GeometryInstance3D = p[0]
-			g.transparency = lerpf(p[1], 1.0, k)
+			if g.has_meta("dots"):      # свой шейдер пропадает точками (лунатик)
+				g.set_instance_shader_parameter("gone", k)
+			else:
+				g.transparency = lerpf(p[1], 1.0, k)
 			if k > 0.35:      # тень уходит раньше вещи: у почти невидимой её быть не должно
 				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for l: Array in lamps:

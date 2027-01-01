@@ -10,7 +10,7 @@ const NAMES := {
 	"step_mire": "Шаг: топь", "step_wood": "Шаг: доски", "step_water": "Шаг: по воде", "step_gear": "Ремни и одежда на бегу",
 	"shield_surf": "Катание на щите", "tent": "Палатка", "night_tall": "Ночью: Долговязый", "night_listener": "Ночью: Слухач", "night_burrower": "Ночью: Подпесочник",
 	"night_frostbride": "Ночью: Стужа", "enemy_alert_rat": "Заметила крыса", "enemy_alert_slime": "Заметил слизень", "enemy_alert_skeleton": "Заметил скелет", "enemy_alert_ghost": "Заметил призрак",
-	"enemy_alert_wraith": "Заметил дух", "enemy_alert_necro": "Заметил некромант", "enemy_alert_watcher": "Заметил наблюдатель", "enemy_alert_guard": "Заметил охранник", "enemy_alert_iron_dog": "Заметил железный пёс",
+	"enemy_alert_wraith": "Заметил дух", "enemy_alert_necro": "Заметил усыпитель", "enemy_alert_watcher": "Заметил наблюдатель", "enemy_alert_guard": "Заметил охранник", "enemy_alert_iron_dog": "Заметил железный пёс",
 	"cr_friend": "Существо подружилось", "cr_puhl": "Голос: Пухль", "cr_listouh": "Голос: Листоух", "cr_kaplyush": "Голос: Каплюш", "cr_kamnelob": "Голос: Камнелоб",
 	"cr_mertsun": "Голос: Мерцун", "cr_gromushek": "Голос: Громушек", "cr_peschen": "Голос: Песчень", "cr_snezhen": "Голос: Снежень", "cr_ogonyok": "Голос: Огонёк", "cr_molnenok": "Голос: Молнёнок", "cr_fonarych": "Голос: Фонарыч", "friend_zap": "Друг бьёт током",
 	"day": "Поле днём", "night": "Поле ночью", "village": "Деревня днём", "village_night": "Деревня ночью", "desert": "Пустыня", "snow": "Снега", "wastes": "Пустоши", "snow_night": "Снега ночью", "wastes_night": "Пустоши ночью", "mire": "Топь", "beach": "Берег",

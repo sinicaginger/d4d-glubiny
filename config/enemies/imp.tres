@@ -6,7 +6,7 @@
 script = ExtResource("1_1vhn8")
 nature = 1
 id = "imp"
-title = "Бес"
+title = "Прислужник Глаза"
 hp = 10.0
 damage = 5.0
 speed = 3.8

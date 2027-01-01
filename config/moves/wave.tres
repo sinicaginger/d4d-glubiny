@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Волна"
-about = "Утопленник гонит волну веером, отбрасывает и замедляет"
+about = "Утонувший сон гонит волну веером, отбрасывает и замедляет"
 mobs = Array[String](["drowned"])
 hosts = Array[String]([])
 shape = 3
