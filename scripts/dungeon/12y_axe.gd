@@ -138,8 +138,13 @@ func _do_melee_hit() -> void:
 		if c.x >= 0:
 			_axe_hit(c, k)
 
-# ближайшее дерево перед героем
-func _axe_find(reach: float) -> Vector2i:
+# большие грибы не рубят, а сбивают (12z9j_big_mushroom.gd)
+func _bgm_is(r: Array) -> bool:
+	var f := r[0].get("td") as FairyTreeDef
+	return f != null and f.plant == 2 and f.hp > 0.0 and _fy_conf().mush_hit
+
+# ближайшее дерево перед героем, а с mush — большой гриб
+func _axe_find(reach: float, mush := false) -> Vector2i:
 	var pp := player.global_position
 	var look := _look_flat()
 	var o := _cell_of(pp)
@@ -152,6 +157,8 @@ func _axe_find(reach: float) -> Vector2i:
 			if not tree_at.has(c) or _axe_off.has(c):
 				continue
 			var r: Array = tree_at[c]
+			if _bgm_is(r) != mush:
+				continue
 			if (r[0]["mm"] as Array).is_empty() or not (r[3] as Array).is_empty() and (r[3][0] as CollisionShape3D).disabled:
 				continue   # её место уже занято (лёд короны)
 			var at: Vector3 = (r[0]["xs"][int(r[1])] as Transform3D).origin
