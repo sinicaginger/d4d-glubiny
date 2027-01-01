@@ -40,6 +40,7 @@ func _sr_looks() -> Array:
 		var i := _surf_biomes().find(b)
 		var cap := _sr_cap(b)
 		cap.a = float((_sg_cl[i] >> 8) & 255) if i < _sg_cl.size() else 0.0      # слой картинки
+		cap.a += 0.5 * maxf(_sg_sandy(b), _sg_snowy(b))      # и сыпучая ли земля вокруг
 		return [_sr_stone(b), cap, l.block_wide if l != null else 1.0, l.block_tall if l != null else 1.0])
 
 # настройки поменялись на ходу
@@ -53,6 +54,7 @@ func _sr_refresh() -> void:
 func _sr_pic() -> void:
 	_sr_skin_now()
 	_sg_both("rock_cos", _sr_cos())
+	_sg_both("rock_cos_sand", cos(deg_to_rad(sg_def.rock_angle)))
 
 # картинки пород — те же, что на земле: щели, сколы и светлые рёбра
 func _sr_skin_now() -> void:
@@ -60,6 +62,8 @@ func _sr_skin_now() -> void:
 	m.set_shader_parameter("pic_on", sg_def.rock_blocks_pic)
 	m.set_shader_parameter("deep", sg_def.rock_blocks_deep)
 	m.set_shader_parameter("pic_k", sg_def.rock_blocks_pic_size)
+	m.set_shader_parameter("drift", sg_def.rock_blocks_drift)
+	m.set_shader_parameter("heights", _sg_blade_mat.get_shader_parameter("heights") if _sg_blade_mat != null else null)
 	m.set_shader_parameter("kinds", sg_mat != null)
 	if sg_mat != null:
 		for key in ["rock_tex", "rock_nrm", "rock_hgt", "rock_par", "rock_lay"]:

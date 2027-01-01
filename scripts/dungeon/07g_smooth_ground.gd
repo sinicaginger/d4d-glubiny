@@ -283,6 +283,7 @@ func _sg_params() -> void:
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
 	m.set_shader_parameter("water_y", wd.water_level)
 	_sg_both("rock_cos", _sr_cos())
+	_sg_both("rock_cos_sand", cos(deg_to_rad(sg_def.rock_angle)))
 	var far := _sg_far()
 	m.set_shader_parameter("ground_dark", d.ground_dark if far > 0.0 else 0.0)
 	m.set_shader_parameter("blade_far", maxf(far, 1.0) * 0.8)

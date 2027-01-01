@@ -341,7 +341,7 @@ void fragment() {
 	vec4 ba = texture(biome_a, p / map_m);
 	vec4 bb = texture(biome_b, p / map_m);
 	vec4 shore = texture(beach, p / map_m);   // цвет берега; a — песок ли сама земля
-	float stone = rock_cos - 0.14 * shore.a;   // песок держится и на склонах покруче, чем трава
+	float stone = mix(rock_cos, rock_cos_sand, shore.a) - 0.14 * shore.a;   // песок держится и на склонах покруче, чем трава
 	float rock = 1.0 - smoothstep(stone - rock_edge_soft * 0.58, stone + rock_edge_soft * 0.42 + 0.001, n.y + nz * rock_edge_soft * 1.17);
 	vec3 col = vec3(0.0);
 	float rough = 1.0 - gloss;
