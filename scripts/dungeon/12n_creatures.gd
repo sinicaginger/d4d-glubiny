@@ -103,7 +103,7 @@ func _cr_near_water(c: Vector2i, r: int) -> bool:
 
 func _cr_place_ok(d: CreatureDef, c: Vector2i) -> bool:
 	if d.biomes.is_empty():
-		if _surf_biome_at(c).patches:      # пески, снега: туда — только кому они записаны
+		if _surf_biome_at(c).climate != 0.0:   # пески, снега: туда — только кому они записаны
 			return false
 	elif not d.biomes.has(_surf_biome_at(c)):
 		return false
