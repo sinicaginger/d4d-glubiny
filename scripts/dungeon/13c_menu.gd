@@ -54,7 +54,33 @@ func _menu_ids() -> Array:
 
 # докуда сверху занято вкладками: окна встают ниже
 func _menu_top() -> float:
-	return menu_ui.call("bottom") if menu_ui != null and _menu_now() != "" else 0.0
+	return menu_ui.call("bottom") if menu_ui != null and (_menu_now() != "" or _menu_warming) else 0.0
+
+var _menu_warming := false
+var _menu_warm_done := false
+
+# окна меню собираются заранее, пока на экране загрузка: первое открытие такое же быстрое, как остальные
+func _menu_warm() -> void:
+	if _menu_warm_done or not surface or not CFG.menu_on or Game.nature_only() or try_biome != null or player == null:
+		return
+	_menu_warm_done = true
+	_menu_make("inv")
+	menu_ui.hide()
+	_menu_warming = true
+	if _li_on() and tp_on:
+		if tp_root == null or not is_instance_valid(tp_root) or tp_root.get_parent() != world_root:
+			call("_tp_build")   # сам герой: кадр всё равно собрал бы его следующим
+		_li_layout(true)
+		_li_hero()
+		if _li_vp != null:
+			_li_vp.render_target_update_mode = SubViewport.UPDATE_ONCE   # видеокарта готовит краски героя тоже сейчас
+	if _menu_has("craft"):
+		_craft_ui_make()
+	if _menu_has("album"):
+		_album_make()
+		album_ui.hide()
+		album_ui.call("fill")
+	_menu_warming = false
 
 # полоса видна ровно тогда, когда открыто меню; зовётся после смены окна и каждый кадр (карта открывается без смены окна)
 func _menu_sync() -> void:
@@ -65,6 +91,15 @@ func _menu_sync() -> void:
 			menu_ui.hide()
 		hud_ui.offset_top = 0.0
 		return
+	_menu_make(at)
+	_menu_last = at
+	menu_ui.show()
+	var bars := hud_ui.get_node("%Bars") as Control
+	hud_ui.offset_top = 0.0 if menu_ui.call("clear_of", bars.position.x + bars.size.x) else _menu_top() - 10.0   # полоски там же, где в игре; тесно — под вкладками
+	if at != "map":
+		hud_ui.modulate.a = 1.0 if at == "inv" else 0.0   # с рюкзаком игра может идти — здоровье видно; остальным окнам полоски мешают
+
+func _menu_make(at: String) -> void:
 	if menu_ui == null:
 		var top := CanvasLayer.new()
 		top.layer = 11   # выше окон (Menus — 10)
@@ -72,18 +107,12 @@ func _menu_sync() -> void:
 		menu_ui = (load(MENU_UI) as PackedScene).instantiate()
 		top.add_child(menu_ui)
 		menu_ui.connect("picked", _menu_go)
-	_menu_last = at
 	var names := CFG.menu_tabs
 	if _craft().menu_on and names.has("craft"):
 		names = names.duplicate()
 		names["craft"] = _craft().menu_title
 	menu_ui.call("put", _menu_ids(), names, at, CFG.key_menu_prev, CFG.key_menu_next,
 		menu_new.keys() if _newsd().enabled and _newsd().dots else [], _newsd().dot_color)
-	menu_ui.show()
-	var bars := hud_ui.get_node("%Bars") as Control
-	hud_ui.offset_top = 0.0 if menu_ui.call("clear_of", bars.position.x + bars.size.x) else _menu_top() - 10.0   # полоски там же, где в игре; тесно — под вкладками
-	if at != "map":
-		hud_ui.modulate.a = 1.0 if at == "inv" else 0.0   # с рюкзаком игра может идти — здоровье видно; остальным окнам полоски мешают
 
 # ───── ПЕРЕКЛЮЧЕНИЕ ─────
 

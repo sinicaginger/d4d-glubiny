@@ -352,6 +352,7 @@ func _build_floor() -> void:
 		return
 	Loading.begin(_load_kind(), get_viewport())
 	await _build_floor_now()
+	call("_menu_warm")   # окна меню — под экраном загрузки (13c_menu.gd)
 	Loading.finish()
 	if Loading.is_open():
 		iframes = maxf(iframes, 3.0)   # пока экран загрузки тает, героя не ранят

@@ -136,11 +136,10 @@ func _beast_home(d: EnemyDef) -> String:
 		if (bm.get("mobs", []) as Array).has(d.id) or d.appears_in.has(bk):
 			out.append("пещеры")
 			break
-	for f in ResourceLoader.list_directory("res://config/night_mobs"):
-		if f.get_extension() == "tres":
-			var n: NightMobDef = load("res://config/night_mobs/" + f)
-			if n != null and n.enabled and n.enemy == d.id:
-				out.append("ночь")
+	for r: Resource in _dir_res("res://config/night_mobs/"):
+		var n := r as NightMobDef
+		if n != null and n.enabled and n.enemy == d.id:
+			out.append("ночь")
 	return ", ".join(out)
 
 const BEAST_AI := {"melee": "подходит и бьёт", "swarm": "окружает и кусает с боков", "ranged": "держится поодаль и стреляет", "leaper": "прыгает издалека",
