@@ -71,11 +71,11 @@ func _nx_part() -> HomePartDef:
 	for p: HomePartDef in _dom_parts():
 		if not n.is_empty() and p.kind == int(n[0]):
 			return p
-	return null
+	return _nx_bed() if n.is_empty() else null
 
 # дом с одной плитой крыши уже дом, но начатую по цели крышу докладываем
 func _gd_open(s: GuideStepDef) -> bool:
-	return super(s) or _bgl_house and s.enabled and s.kind == 2 and _dom_on() and not _gl_house_need().is_empty()
+	return super(s) or _bgl_house and s.enabled and s.kind == 2 and _dom_on() and _nx_part() != null
 
 func _bgl_build() -> void:
 	if not _bgl_house or _dom_mode != "place" or _dom_part == null or not _dom_from.is_empty():
@@ -114,15 +114,18 @@ func _bgl_look() -> Dictionary:
 		return {"key": "put_" + kit, "title": _mat_title(kit), "pic": _item_icon(_mat_item(kit)), "needs": [], "act": "put", "id": kit, "word": "Поставить"}
 	if _gd_goal == null:
 		return {}
-	var g := {"key": _gd_goal.resource_path, "needs": [], "act": "", "word": "", "title": "", "pic": null}
+	var g := {"key": _gd_goal.resource_path, "needs": [], "act": "", "word": "", "title": "", "pic": null, "why": ""}
 	match _gd_goal.kind:
 		0:
 			var r := _nx_recipe()
 			g["title"] = r.title
 			g["pic"] = _recipe_icon(r)
 			g["needs"] = _bgl_needs(_recipe_needs(r))
-			g["act"] = "make"
-			g["word"] = "Сделать"
+			if _hw_forge(r):
+				g["why"] = _domd().craft_text
+			else:
+				g["act"] = "make"
+				g["word"] = "Сделать"
 		1:
 			g["title"] = "Подружиться"
 			g["pic"] = _wheel_icon(_gd_goal.icon)
@@ -131,17 +134,33 @@ func _bgl_look() -> Dictionary:
 			if p == null:
 				return {}
 			g["key"] += str(p.kind)
-			g["title"] = p.title
+			g["title"] = _domd().goal_title
 			g["pic"] = _wheel_icon("home_%d" % p.kind)
+			g["why"] = p.title
 			if p.kind > 5:
 				var n := _gl_house_need()
-				g["title"] = "%s  %d / %d" % [p.title, n[1], n[2]] if int(n[2]) > 1 else p.title
+				if int(n[2]) > 1:
+					g["why"] = "%s  %d / %d" % [p.title, n[1], n[2]]
+			if _dom_saved().is_empty() and _dom_mode == "":   # ещё не начат: зачем он
+				g["why"] = _hw_why()
+				g["pic"] = _wheel_icon("do_home")
 			g["needs"] = [] if _dom_left(p) > 0 or _dom_mode != "" else _bgl_needs(_dom_needs(p))
 			g["act"] = "" if _dom_mode != "" else "build"
 			g["word"] = "" if _dom_mode != "" else "Построить"
 		3:
 			g["title"] = String(_gd_lair().get("name", ""))
 			g["pic"] = _wheel_icon("heart" if _hrt_on() and _hrt().on_goal else _gd_goal.icon)
+		6:
+			g["title"] = "Ночь в палатке"
+			g["pic"] = _wheel_icon(_gd_goal.icon)
+			if tent_at.is_empty():
+				g["act"] = "put"
+				g["id"] = "tent"
+				g["word"] = "Поставить"
+			elif not _sleep_ok():
+				g["why"] = "Скоро стемнеет"
+			elif not _fire_by(_tent_pos(), _camp().ambush_fire):
+				g["why"] = "У костра спокойнее"
 		5:
 			g["title"] = _surf_biome_at(_gd_land(_gd_goal.land)).title
 			g["pic"] = _wheel_icon(_gd_goal.icon)

@@ -14,6 +14,8 @@ extends Resource
 @export var simple := false                                 ## простая вещь из полена, слизи и цветов: видна в «Крафте» из меню, пока включено simple_on (config/craft.tres)
 @export var junk := false                                   ## из хлама: есть, только пока в config/craft.tres включено junk_on
 
+@export var at_home := false                                ## делают только у себя дома, пока в config/home.tres включено craft_only
+
 @export_group("Из чего")
 ## id материала (config/materials), имя файла мусора (config/litter, например 01_banka) или имя файла еды из этой папки (например kola)
 @export var need_1 := "herb"
