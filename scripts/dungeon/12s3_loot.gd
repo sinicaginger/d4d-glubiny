@@ -8,7 +8,8 @@ const LT_FILE := "res://config/loot.tres"
 const LT_DIR := "res://config/loot/"
 const LT_ODDS := [[1.0, 0.5, 0.15, 0.04], [0.7, 0.9, 0.4, 0.12], [0.3, 0.8, 0.9, 0.4]]   # какой сундук → какая редкость
 const LT_FX := {"jump": "Прыжок выше", "fall": "Падать мягче", "swim": "Плывёшь быстрее", "climb": "Карабкаться легче", "cool": "Спасает от жары", "dust": "В пыльную бурю видно и не больно", "air": "Дышать можно и в ядовитом тумане",
-	"rain": "Под дождём сухо", "light": "Светит вокруг", "regen": "Раны затягиваются сами", "thorns": "Кто ударил, поранится сам", "gold": "Золота больше", "luck": "Вещи попадаются чаще", "magnet": "Монеты летят к тебе"}
+	"rain": "Под дождём сухо", "light": "Светит вокруг", "regen": "Раны затягиваются сами", "thorns": "Кто ударил, поранится сам", "gold": "Золота больше", "luck": "Вещи попадаются чаще", "magnet": "Монеты летят к тебе",
+	"hide": "Постоишь не шевелясь, и враги тебя теряют", "blink": "Уворот переносит сквозь врагов", "pal": "Выбранный друг сильнее и отдыхает меньше"}
 
 var _lt_c: LootDef
 var _lt_list: Array[LootThingDef] = []
@@ -156,13 +157,17 @@ func _lt_fits(places: Array[String], here: Array[String]) -> bool:
 	var w := _lt_world()
 	return not w.is_empty() and not places.any(func(p: String) -> bool: return w.has(p))
 
+# вещь одной земли: больше нигде её нет
+func _lt_home(d: LootThingDef, here: Array[String]) -> bool:
+	return here.any(func(p: String) -> bool: return d.places.has(p))
+
 # выбрать из вещей этих мест; skip — что уже положено
 func _lt_pick(here: Array[String], q: int, supply: bool, skip: Array) -> LootThingDef:
 	var pool: Array = []
 	var sum := 0.0
 	var luck := _lt_fx("luck") + float(S.get("luck", 0.0))
 	for d in _lt_things():
-		if (d.kind == 7) != supply or d.weight <= 0.0 or skip.has(d) or not _lt_fits(d.places, here):
+		if (d.kind == 7) != supply or d.weight <= 0.0 or skip.has(d) or not _lt_fits(d.places, here) or d.only_here and not _lt_home(d, here):
 			continue
 		var w := d.weight
 		if not supply:
@@ -563,7 +568,8 @@ func _lt_from_mob(e: Dictionary, at: Vector3) -> void:
 	var kind := String(e["kind"])
 	var k := c.mob_k * (1.0 + _lt_fx("luck"))
 	var got := false
-	var pool := _lt_things().filter(func(d: LootThingDef) -> bool: return d.mobs.has(kind))
+	var here := _lt_place(at)
+	var pool := _lt_things().filter(func(d: LootThingDef) -> bool: return d.mobs.has(kind) and (not d.only_here or _lt_home(d, here)))
 	pool.shuffle()
 	for d: LootThingDef in pool:
 		if randf() < d.mob_chance * k * (c.again if d.kind != 7 and _lt_owned(d.id()) else 1.0):

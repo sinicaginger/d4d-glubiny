@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 13
+times = 1
+gap = 0.0
+topic = "Погода"
+title = "Мороз"
+note = "В снегах холодно даже днём. Тёплые шапка, тулуп и валенки хранят тепло, костёр его возвращает, а рядом с огненным другом мороз отступает."
+pics = PackedStringArray("ushanka", "tulup", "valenki", "campfire")
+state = "Мороз,Замерзаешь"

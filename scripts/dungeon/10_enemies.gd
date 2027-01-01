@@ -1813,14 +1813,18 @@ func _update_enemies(delta: float) -> void:
 		if push != Vector2.ZERO:
 			e["push"] = Vector2.ZERO
 			var was := pos
+			e["nudged"] = true
 			pos = _emove(e, pos, Vector3(push.x, 0, push.y))
+			e["nudged"] = false
 			# упёрся в камень или обрыв — пусть подвинется сосед
 			e["pin"] = 20 if Vector2(pos.x - was.x, pos.z - was.z).length_squared() < push.length_squared() * 0.25 else maxi(0, int(e.get("pin", 0)) - 1)
 		# и на героя
 		var dp := pos - pp
 		dp.y = 0.0
 		if dp.length() < rad + 0.35 and dp.length() > 0.001 and absf(en.global_position.y - pfeet) < 1.5:
+			e["nudged"] = true
 			pos = _emove(e, pos, dp.normalized() * (rad + 0.35 - dp.length()))
+			e["nudged"] = false
 		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
 		_ground_enemy(e, en, en.global_position, delta)
 		if e.has("hop"):

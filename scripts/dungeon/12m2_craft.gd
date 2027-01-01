@@ -518,6 +518,8 @@ func _craft_open(forge: bool, view := false) -> void:
 			if not _recipe_open(r) and r.where in tabs and (not view or r.where == 1) and _recipe_on(r) and _recipe_can(r):
 				_recipe_learn(_recipe_id(r))
 	_set_scr("craft")
+	craft_ui.kind = _craft().look
+	craft_ui.top = float(call("_menu_top"))
 	_craft_note("")
 	_craft_show(false)
 	craft_ui.show()

@@ -616,7 +616,7 @@ func _cr_first_look(k: CreatureDef, rare: bool) -> void:
 		_log("Новое существо: %s%s. Альбом — %s" % [k.title, ", да ещё редкого окраса" if rare else "", _crd().key_album], Color(0.8, 1.0, 0.75))
 	if not _cr_told and cr_team.is_empty() and not cr_book.values().any(func(b: Dictionary) -> bool: return int(b.get("n", 0)) > 0):
 		_cr_told = true
-		_say("Подкрадись (%s) и угости. %s — бросить угощение издалека" % [CFG.key_sneak, _crd().key_lure], 5.0)
+		_say("Тихие шаги (%s) его не пугают, угощение радует. %s бросает его издалека" % [CFG.key_sneak, _crd().key_lure], 5.0)
 
 # ───── УГОЩЕНИЕ ─────
 

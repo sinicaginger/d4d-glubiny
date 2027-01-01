@@ -110,7 +110,7 @@ func _tent_text() -> String:
 func _tent_use() -> void:
 	var cd := _camp()
 	if not _sleep_ok():
-		_say("Ещё светло. Палатка дождётся ночи%s" % (" или дождя" if cd.sleep_rain and _wx_active() else ""), 2.0)
+		_say("Ещё светло. Палатка ждёт ночи%s" % (" или дождя" if cd.sleep_rain and _wx_active() else ""), 2.0)
 		return
 	for e: Dictionary in enemies:
 		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0 and (e["node"] as Node3D).global_position.distance_to(player.global_position) < cd.tent_enemy_dist:
@@ -288,6 +288,8 @@ func _in_firelight(p: Vector3, add := 0.0) -> bool:
 			return true
 	return false
 
+const EDGE_IN := 0.6   # м: насколько можно оказаться внутри круга, прежде чем отходить
+
 # (так же ходят дневные слизни, 12z2_day_slimes.gd)
 # шаг ночной твари: в круг огня и в деревню не заходит — обходит по краю; копатель не выходит со своей земли
 func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
@@ -306,21 +308,43 @@ func _night_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 			return Vector3.ZERO
 	return mv
 
+# край круга: сторона обхода держится несколько секунд. Раньше её выбирали каждый кадр заново, шаг внутрь
+# сменялся шагом наружу, и у костра твари дёргались на месте. Цель внутри круга — постоит, посмотрит и пройдётся вдоль края
 func _keep_out(e: Dictionary, pos: Vector3, mv: Vector3, len: float, at: Vector3, r: float) -> Vector3:
 	var out := Vector3(pos.x - at.x, 0, pos.z - at.z)
 	var d := out.length()
 	if r <= 0.0 or d > r + len + 0.5:
 		return mv
 	out = out / d if d > 0.01 else Vector3.RIGHT
-	if d < r:
-		return out * len   # огонь зажгли прямо под ним — пятится
+	if d < r - EDGE_IN:
+		e["edge_out"] = at
+	elif d >= r and e.has("edge_out") and (e["edge_out"] as Vector3).distance_squared_to(at) < 0.01:
+		e.erase("edge_out")
+	if e.has("edge_out") and (e["edge_out"] as Vector3).distance_squared_to(at) < 0.01:
+		return out * len   # огонь зажгли прямо под ним — пятится до самого края
 	var into := -mv.dot(out)
+	var along := out.cross(Vector3.UP)
+	if bool(e.get("nudged", false)):   # подвинул сосед, сам он никуда не шёл: не бодается с ним, а отходит в ту же сторону
+		var nk := mv.dot(along)
+		if nk * float(e.get("edge_k", 0.0)) < 0.0:
+			e["edge_k"] = signf(nk) * 0.6
+			e["edge_t"] = _t + randf_range(1.0, 2.0)
+		return mv + out * into if into > 0.0 and d - into <= r else mv
 	if into <= 0.0 or d - into > r:
 		return mv
 	var side := mv + out * into
-	if side.length() < len * 0.4:
-		side = out.cross(Vector3.UP) * (len * 0.6 * (1.0 if float(e["slot"]) > 0.0 else -1.0))
-	return side
+	if _t > float(e.get("edge_t", -1.0)):
+		var k := side.dot(along) / len
+		if absf(k) > 0.45:   # цель дальше по краю: идёт к ней
+			e["edge_k"] = signf(k)
+			e["edge_t"] = _t + randf_range(0.8, 1.6)
+		elif float(e.get("edge_k", 0.0)) != 0.0:
+			e["edge_k"] = 0.0
+			e["edge_t"] = _t + randf_range(1.2, 3.5)
+		else:
+			e["edge_k"] = 0.6 if randf() < 0.5 else -0.6
+			e["edge_t"] = _t + randf_range(1.0, 2.5)
+	return along * len * float(e["edge_k"])
 
 # ───── ЧТО СЛЫШНО И ВИДНО ─────
 

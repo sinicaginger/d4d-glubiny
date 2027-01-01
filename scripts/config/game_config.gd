@@ -8,6 +8,7 @@ extends Resource
 @export var move_speed := 4.3                    ## скорость ходьбы, м/с
 @export var sprint_mult := 1.55                  ## во сколько раз быстрее бег
 @export var sprint_cost := 20.0                  ## выносливость в секунду бега (100 выносливости — 5 с бега)
+@export_range(0.0, 1.0, 0.05) var sprint_back := 0.4         ## выдохся на бегу — идёт шагом, пока не вернётся такая доля выносливости, потом бежит сам, если Shift ещё зажат (0 — бежать сразу)
 @export var base_hp := 30.0                      ## здоровье героя на старте
 @export var max_stamina := 100.0                 ## запас выносливости
 @export var stamina_regen := 15.0                ## выносливости возвращается в секунду
@@ -188,8 +189,8 @@ extends Resource
 @export_range(1.0, 20.0, 0.5) var lock_cam_speed := 6.0     ## как быстро камера переходит в режим захвата и обратно
 @export var lock_next := true                              ## захваченный враг пал — цель сама переходит на ближайшего
 @export_range(0.0, 1.0, 0.05) var lock_mouse := 0.0          ## мышь при захвате цели: 0 — камера стоит на цели, мышь её не сдвигает; 1 — крутится как обычно
-@export_range(12, 96) var lock_mark_size := 30                ## треугольник над целью: размер
-@export_range(0, 16) var lock_mark_outline := 3               ## его обводка (0 — без обводки)
+@export_range(12, 96) var lock_mark_size := 16                ## треугольник над целью: размер
+@export_range(0, 16) var lock_mark_outline := 2               ## его обводка (0 — без обводки)
 @export var lock_mark_color := Color(1.0, 0.45, 0.35) ## цвет метки захвата
 @export var lock_outline := true                           ## обводка вокруг захваченного врага
 @export_range(0.5, 8.0, 0.25) var lock_outline_width := 2.5 ## толщина обводки, пикселей (на экране высотой 1080)
@@ -502,7 +503,7 @@ extends Resource
 @export_enum("На бок", "На живот", "Как придётся") var death_side := 2   ## куда валится
 @export_range(0.0, 5.0, 0.1) var death_push := 2.4          ## с какой силой его валит (больше — дальше отлетает)
 @export var death_cam := true                                ## камера подъезжает к упавшему, трава под ним приминается
-@export var death_title := "Ты пала"
+@export var death_title := "Герой пал"
 @export var death_killer := "Тебя убил: %s"
 @export var death_respawn_text := "Возродиться"
 @export var death_exit_text := "Выйти в меню"
@@ -547,7 +548,7 @@ extends Resource
 @export var menu_on := true
 ## вкладки по порядку: слева слово для игры (не менять), справа название — любое. Лишнюю строку можно удалить.
 ## inv — вещи, cargo — посылки, quests — задания, prog — умения и характеристики, album — бестиарий, craft — рецепты, map — карта
-@export var menu_tabs: Dictionary[String, String] = {"inv": "Инвентарь", "craft": "Рецепты", "cargo": "Посылки", "quests": "Квесты", "prog": "Навыки", "album": "Бестиарий", "map": "Карта"}
+@export var menu_tabs: Dictionary[String, String] = {"inv": "Инвентарь", "craft": "Рецепты", "cargo": "Посылки", "quests": "Квесты", "prog": "Навыки", "album": "Бестиарий", "notes": "Заметки", "map": "Карта"}
 @export var menu_remember := false                ## Tab открывает вкладку, на которой меню закрыли (выкл — всегда инвентарь)
 @export var key_menu_prev := "Q"                  ## пока меню открыто: вкладка левее
 @export var key_menu_next := "E"                  ## и правее
@@ -599,6 +600,14 @@ extends Resource
 @export_enum("По центру", "Слева от мини-карты") var place_side := 0
 @export_range(12, 48, 1) var place_size := 24     ## размер букв, px
 @export var place_color := Color(1.0, 0.97, 0.88)
+
+@export_subgroup("Подсказки справа внизу")
+@export var hint_on := true                       ## короткие подсказки вместо журнала: прямоугольник справа внизу на несколько секунд. Всё сказанное — в меню, «Заметки» → «Недавнее», и на Y. Без галочки — прежний журнал слева
+@export_range(2.0, 20.0, 0.5) var hint_time := 5.0  ## сколько держится подсказка, с (длинная — дольше, чтобы успеть дочитать)
+@export_range(1, 5) var hint_most := 2            ## сколько их видно сразу
+@export_range(0.0, 1.0, 0.05) var hint_dark := 0.45 ## насколько тёмный прямоугольник
+## Температура и бодрость слева внизу
+@export_enum("Когда меняется или опасно", "Полоски всегда", "Словами", "Не показывать") var state_bars := 2
 
 @export_subgroup("Журнал слева внизу")
 @export_range(1, 12) var log_lines := 5           ## сколько последних сообщений видно слева внизу

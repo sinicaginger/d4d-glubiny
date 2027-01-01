@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Молот упавшей звезды"
+description = "Ещё тёплый."
+element = 1
+icon = "lt_molot_zv"
+kind = 0
+rarity = 2
+places = Array[String](["wastes"])
+mobs = Array[String](["golem", "ogre"])
+mob_chance = 0.08
+base = "molot"
+trick = 14
+only_here = true
+weight = 3.0

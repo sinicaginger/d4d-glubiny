@@ -193,6 +193,9 @@ const WEAPON_MODS := {
 	"digger": ["Шахтёрский", "рушит стены втрое лучше"],
 	"multi": ["Многозарядный", "+2 снаряда веером"],
 	"pierce": ["Пронзающий", "пробивает врагов насквозь"],
+	"glue": ["Смоляной", "стрела приклеивает врага к земле"],
+	"nap": ["Сонный", "каждый 4-й удар усыпляет"],
+	"star": ["Звёздный", "каждый 4-й удар роняет звезду"],
 }
 
 func _weapon_mod(it: Dictionary, g: String, want := "") -> void:
@@ -228,6 +231,9 @@ func _weapon_mod(it: Dictionary, g: String, want := "") -> void:
 		"digger": it["dig"] = float(it.get("dig", 1.0)) * 3.0
 		"multi": it["fan"] = int(it.get("fan", 1)) + 2
 		"pierce": it["pierce"] = int(it.get("pierce", 0)) + 1
+		"glue": it["glue"] = 2.5
+		"nap": it["nap"] = 4
+		"star": it["star"] = 4
 	it["name"] = _adj(String(WEAPON_MODS[mid][0]), g) + " " + String(it["name"]).to_lower()
 
 func _make_arrows(n := 10) -> Dictionary:

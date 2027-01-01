@@ -367,7 +367,7 @@ func _sack_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
 			if dist < d.see * (0.5 if sneaking else 1.0):
 				ev["mood"] = "run"
 				ev["mt"] = d.run_time
-				_say("Мешок увидел тебя и дал дёру. Догоняй!", 2.5, Color(1.0, 0.85, 0.5))
+				_say("Мешок увидел тебя и дал дёру", 2.5, Color(1.0, 0.85, 0.5))
 			elif float(ev["t"]) > 120.0:
 				_wev_end(false, true)
 				return

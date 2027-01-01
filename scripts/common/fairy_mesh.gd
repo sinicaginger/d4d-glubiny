@@ -297,9 +297,11 @@ func _body(lod: int) -> void:
 		var g: Array = segs[si]
 		var p0: Vector3 = (g[0] as Vector3 - o) / h
 		var ab: Vector3 = (g[1] as Vector3 - g[0] as Vector3) / h
-		var ra: float = g[2] / h
-		var rd: float = (g[3] - g[2]) / h
+		var ra: float = float(g[2]) / h
+		var rd: float = (float(g[3]) - float(g[2])) / h
 		var ti: int = g[6]
+		var long: float = g[4]
+		var from: float = float(g[5]) - zero[ti]
 		var vein: bool = _g.tubes[ti].size() > 3 and _g.tubes[ti][3]
 		var inv := 1.0 / ab.length_squared()
 		var m := maxf(ra, ra + rd) + pad / h
@@ -329,7 +331,7 @@ func _body(lod: int) -> void:
 						w = w * w
 						W[at] += w
 						A[at] += (v - ab * u) * w
-						P[at] += (g[5] + u * g[4] - zero[ti]) * w
+						P[at] += (from + u * long) * w
 						if vein:
 							if one[at] == ti:
 								D1[at] = minf(D1[at], d)
@@ -686,7 +688,7 @@ func _decor_leaves(lod: int) -> void:
 	var card := _card()
 	var hangs := _f.decor >= 2
 	var lamp := _f.decor in [4, 5]
-	var s := [0.0, 0.34, 0.42, 0.3, 0.62, 0.42][_f.decor] * _f.decor_big * clampf(pow(_g.H / 6.0, 0.35), 0.45, 1.6) as float
+	var s := float([0.0, 0.34, 0.42, 0.3, 0.62, 0.42][_f.decor]) * _f.decor_big * clampf(pow(_g.H / 6.0, 0.35), 0.45, 1.6)
 	var reach := pow(card * float(LOD[lod][1]) * 0.3, 2.0)
 	var put := PackedVector3Array()
 	for t in _f.decor_many * 30:
@@ -727,7 +729,7 @@ func _decor(lod: int) -> void:
 		return
 	_rn.seed = _g.seed_k + 77                                     # во всех сетках на одних местах
 	var hangs := _f.decor >= 2
-	var s := [0.0, 0.34, 0.42, 0.3, 0.62, 0.42][_f.decor] * _f.decor_big * clampf(pow(_g.H / 6.0, 0.35), 0.45, 1.6) as float
+	var s := float([0.0, 0.34, 0.42, 0.3, 0.62, 0.42][_f.decor]) * _f.decor_big * clampf(pow(_g.H / 6.0, 0.35), 0.45, 1.6)
 	var many := _f.decor_many
 	var src: Array = _g.balls if not _g.balls.is_empty() else _g.caps
 	if src.is_empty():

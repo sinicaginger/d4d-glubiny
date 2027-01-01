@@ -8,6 +8,7 @@ title = "Доспех из звёздной руды"
 description = "Лёгкий, будто его и нет."
 where = 1
 basic = true
+at_home = true
 need_1 = "star"
 count_1 = 6
 gives = 8

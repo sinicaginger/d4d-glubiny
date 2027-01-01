@@ -231,7 +231,7 @@ func _dom_land_bad(c: Vector2i, own: Dictionary, n := HM_N) -> String:
 	var r := Rect2(Vector2(c) * CELL, Vector2.ONE * CELL * float(n)).grow(-0.1)
 	for b: Dictionary in _yd_all:
 		if r.has_point(Vector2((b["at"] as Vector3).x, (b["at"] as Vector3).z)):
-			return "Мешает то, что ты здесь построил"
+			return "Мешает твоя постройка"
 	return ""
 
 func _tent_bad(p: Vector3) -> String:
@@ -239,7 +239,7 @@ func _tent_bad(p: Vector3) -> String:
 	if why == "":
 		for b: Dictionary in _yd_all:
 			if int(b["h"]["k"]) != YD_PATH and Vector2((b["at"] as Vector3).x - p.x, (b["at"] as Vector3).z - p.z).length() < TentLook.R * _camp().tent_size + 0.8:
-				return "Мешает то, что ты здесь построил"
+				return "Мешает твоя постройка"
 	return why
 
 # ───── ВИД ─────
