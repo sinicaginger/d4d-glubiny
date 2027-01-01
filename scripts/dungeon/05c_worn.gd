@@ -6,7 +6,6 @@ extends "res://scripts/dungeon/05b_icons.gd"
 # Новой вещи ничего писать не надо: какая модель у неё на иконке, та и на герое. Как рисовать — ВЕЩИ_НА_ГЕРОЕ.md.
 
 const WORN_SLOTS := ["head", "body", "feet", "amulet"]
-var _worn_sig := 0
 var _worn_wait := false
 
 ## что сейчас видно на герое: [{"slot", "model", "ov"}] — для HeroVox.apply (мета "worn" у модели)
@@ -33,8 +32,8 @@ func _worn_list() -> Array:
 # перед HeroVox.apply: сказать модели, что надето
 func _worn_put(model: Node) -> void:
 	var l := _worn_list()
-	_worn_sig = hash(l)
 	model.set_meta("worn", l)
+	model.set_meta("worn_sig", hash(l))   # отметка у каждой модели своя: кукла в инвентаре переодевается раньше героя
 	model.set_meta("hero_self", true)   # это сам герой: ему можно модель из файла (VrmHero)
 	model.set_meta("look", call("_hero_look"))
 	Audio.voice_who = _voice_who(call("_hero_look"), VrmHero.want(model))
@@ -56,7 +55,8 @@ func _worn_check() -> void:
 	_worn_wait = true
 	(func() -> void:
 		_worn_wait = false
-		if hash(_worn_list()) != _worn_sig:
+		var model := tp_root.get_node_or_null("Model") if tp_root != null and is_instance_valid(tp_root) else null
+		if model != null and hash(_worn_list()) != int(model.get_meta("worn_sig", 0)):
 			call("_hero_relook")).call_deferred()
 
 # имя аниме-модели вещи (models/anime_gear), «» — нет
