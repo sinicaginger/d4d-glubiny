@@ -23,6 +23,19 @@ var _spin: Node3D = null # кто крутится на своей страни�
 var _card_w := 250.0
 var _pic_h := 150.0
 
+var _sig := 0      # что было на странице, когда её собирали
+
+## ничего не изменилось с прошлого раза — страница уже готова: портреты зверей заново не снимаются
+func open() -> void:
+	if get_child_count() > 0 and page == "" and at < 0 and _sig == _state():
+		_center()
+		return
+	fill()
+
+func _state() -> int:
+	return [tab, page, at, _pages, _area(), get_viewport().get_screen_transform().get_scale(), g.cr_book, g.cr_team, g.beast_met, g.beast_kills, g.menu_fresh.get("album", {}),
+		g.surface, Game.sv.get("lang"), g.get("_lab_times"), g.cr_book.keys().map(func(id: String) -> Dictionary: return g._gr_view(id))].hash()
+
 func fill() -> void:
 	for ch: Node in get_children():
 		remove_child(ch)
@@ -45,6 +58,7 @@ func fill() -> void:
 		tab = 0
 	_list = all if tab == 0 else foes
 	at = clampi(at, -1, _list.size() - 1)
+	_sig = _state()
 	var area := _area()
 	var m := MarginContainer.new()
 	for s: String in ["left", "right", "top", "bottom"]:
@@ -486,7 +500,7 @@ func _portrait(fig: Node3D, h: float, mid: float, seen: bool, far := 1.0) -> Con
 	vc.texture = v.get_texture()
 	vc.resized.connect(func() -> void:
 		v.size = Vector2i((vc.size * clampf(vc.get_viewport().get_screen_transform().get_scale().x, 0.5, 3.0)).round()).max(Vector2i(2, 2))
-		if v.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		if v.render_target_update_mode in [SubViewport.UPDATE_DISABLED, SubViewport.UPDATE_ONCE]:   # снятый раньше портрет другого размера — переснять
 			v.render_target_update_mode = SubViewport.UPDATE_ONCE)
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
