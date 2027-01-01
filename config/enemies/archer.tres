@@ -6,7 +6,7 @@
 script = ExtResource("1_uh0ia")
 nature = 4
 id = "archer"
-title = "Гоблин-лучник"
+title = "Лунатик-лучник"
 hp = 11.0
 damage = 5.0
 speed = 2.2
@@ -19,6 +19,7 @@ shot_speed = 13.0
 shot_size = 0.6
 shot_effect = "arrow"
 threat = 3
+tameable = false
 tame_help = 5
 tame_power = 0.25
 tame_fight = 0.35

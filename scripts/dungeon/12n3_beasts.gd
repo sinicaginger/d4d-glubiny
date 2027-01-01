@@ -169,7 +169,9 @@ func _beast_figure(d: EnemyDef) -> Node3D:
 	_mob3d_attach(e, root, spr, d, d.id, h, 0.0)
 	if e.has("m3d"):
 		root.set_meta("m3d", e["m3d"])
-		if d.eyes_glow > 0.0:
+		if e["m3d"] is SleepRig:
+			h = float((e["m3d"] as Node).get_meta("tall"))
+		elif d.eyes_glow > 0.0:
 			_beast_eyes(e, d)
 	root.set_meta("model", e.has("m3d"))
 	root.set_meta("h", d.model_height if e.has("m3d") and d.model_height > 0.0 else h)
