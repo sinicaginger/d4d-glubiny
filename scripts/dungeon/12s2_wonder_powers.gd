@@ -142,7 +142,7 @@ var _wr_t := 0.0
 
 func _water_run(pc: Vector2i, _pool: bool, pn: String, lvl: float, wish: Vector3) -> bool:
 	var ice := _ask_ice_on()      # Снежень проложил ледяную дорогу (12n4h_friend_ask.gd): и стоять можно, и сапоги не нужны
-	if not ice and (not Input.is_physical_key_pressed(KEY_SHIFT) or wish.length() < 0.1 or stamina <= 1.0):
+	if not ice and (not Input.is_physical_key_pressed(KEY_SHIFT) or wish.length() < 0.1 or stamina <= 1.0 or winded):
 		return false
 	if not _inb(pc.x, pc.y) or pool_map.is_empty() or pool_map[_idx(pc.x, pc.y)] != 1 or not (pn == "вода" or pn == "чернила"):
 		return false
