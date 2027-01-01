@@ -853,6 +853,8 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
+		if CFG.map_own and ik == "tent" and surface:   # её рисует _map_own
+			continue
 		if ik == "door" or ik == "my_things" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "bird" or ik == "way" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
@@ -895,6 +897,8 @@ func _draw_map(s: Vector2) -> void:
 		for mk: Dictionary in (_big_mk if big_map else _marks_near):
 			var mc: Vector2i = mk["cell"]
 			if bool(mk.get("hide", false)):   # ещё не замечено
+				continue
+			if CFG.map_own and String(mk["kind"]) == "home":   # его рисует _map_own
 				continue
 			if Vector2(mc - pc).length_squared() * CELL * CELL > see or afar and mk.has("find"):
 				continue
@@ -960,6 +964,8 @@ func _draw_map(s: Vector2) -> void:
 		if big_map and st != null:
 			_map_spot_goal(ps, _story_fmt(st.title))
 	_delivery_map(origin, cell_px, clip)   # путь и место, куда нести груз (12g)
+	if surface and CFG.map_own:
+		_map_own(origin, cell_px, clip)   # после цели: её кружок крупнее и закрыл бы их
 	if big_map and surface and _dlv_on():
 		for c: Dictionary in cargo_more + ([cargo] if _dlv_calls(cargo) else []):
 			_map_spot_goal(origin + (Vector2(_dlv_cell(c)) + Vector2(0.5, 0.5)) * cell_px, "Отнести сюда: %s" % _cargo_def(c).title)
@@ -1002,7 +1008,7 @@ func _map_look() -> Dictionary:
 const MAP_ICONS := {
 	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
-	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "my_things": ["Твои вещи", Color(1.0, 0.45, 0.4)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "home": ["Твой дом", Color(1.0, 0.72, 0.42)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
+	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "my_things": ["Твои вещи", Color(1.0, 0.45, 0.4)], "tent": ["Твоя палатка", Color(0.4, 0.92, 0.9)], "home": ["Твой дом", Color(0.4, 0.92, 0.9)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)], "glade": ["Поляна монстров", Color(1.0, 0.5, 0.35)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
@@ -1292,6 +1298,10 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 		big.append(c0 + (q - c0) * 1.0 + (q - c0).normalized() * maxf(1.2, r * 0.3))
 	overlay.draw_colored_polygon(big, ol)
 	overlay.draw_colored_polygon(poly, col)
+	if k == "home":   # дверь
+		overlay.draw_rect(Rect2(p + Vector2(-r * 0.25, r * 0.2), Vector2(r * 0.5, r * 0.8)), ol)
+	elif k == "tent":   # вход
+		overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 0.1), p + Vector2(r * 0.4, r * 0.8), p + Vector2(-r * 0.4, r * 0.8)]), ol)
 
 func _map_mark_name(mk: Dictionary) -> String:
 	match String(mk["kind"]):
@@ -1375,6 +1385,39 @@ func _map_tops(tops: Array[Array], clip: Rect2) -> void:
 		if not busy.any(func(b: Rect2) -> bool: return b.intersects(r)):
 			busy.append(r)
 			_txt(r.position, String(t[4]), CFG.map_label_size, Color(1, 1, 1, 0.95))
+
+# свой дом и палатка, если стоят: поверх остальных мест, крупнее их и не прячутся под туманом.
+# На мини-карте далёкая палатка и ближайший из далёких домов стоят у края, в той стороне, куда до них идти
+func _map_own(origin: Vector2, cell_px: float, clip: Rect2) -> void:
+	var mid := clip.get_center()
+	var lim := INF if big_map else clip.size.x * 0.5 - CFG.map_icon_mini * CFG.map_own_size
+	var own: Array[Array] = []   # [вид, где на карте]
+	var far := Vector2.INF       # ближайший дом за краем мини-карты
+	for b: Dictionary in _dom_all:
+		var box: Rect2 = b["rects"][0]
+		for q: Rect2 in b["rects"]:
+			box = box.merge(q)
+		var p := origin + box.get_center() / CELL * cell_px
+		if p.distance_to(mid) <= lim:
+			own.append(["home", p])
+		elif p.distance_squared_to(mid) < far.distance_squared_to(mid):
+			far = p
+	if far.is_finite():
+		own.append(["home", far])
+	if not tent_at.is_empty() and is_instance_valid(tent_node):
+		own.append(["tent", origin + Vector2(float(tent_at[0]), float(tent_at[2])) / CELL * cell_px])
+	var r := (_map_ic_big() if big_map else CFG.map_icon_mini) * CFG.map_own_size
+	for o: Array in own:
+		var p: Vector2 = o[1]
+		if big_map and not clip.has_point(p):
+			continue
+		var edge := p.distance_to(mid) > lim
+		if edge:
+			p = mid + (p - mid).limit_length(lim)
+		_map_icon(p, o[0], r * (0.75 if edge else 1.0))
+		if big_map:
+			_map_spots.append([p, o[0], ""])
+		_icons_seen[o[0]] = true
 
 # где встанет подпись места: справа от значка, а у правого края — слева
 func _map_word(p: Vector2, r: float, t: String, clip: Rect2) -> Rect2:
