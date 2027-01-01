@@ -237,8 +237,8 @@ func _log_hit(l: Dictionary, at: Vector3, power: float) -> void:
 	var last := float(l["left"]) <= 0.01
 	var part := clampf(1.0 - float(l["left"]) / float(d.hits), 0.0, 1.0)
 	var chip := at - away * LogMesh.R * d.size * 0.8 + Vector3(0, 0.75 * d.size, 0)
-	_burst(chip, d.cut, 8 + roundi(8.0 * part), 3.0)
-	_burst(chip, l["col"], 5, 2.2)
+	_chips(chip, d.cut, 8 + roundi(8.0 * part), 3.0)
+	_chips(chip, l["col"], 5, 2.2)
 	Audio.play("crate", chip, -4.0 + 3.0 * part, 1.15 - 0.2 * part)
 	shake = maxf(shake, 0.07 + 0.06 * part)
 	var due := int(l["full"]) if last else int(float(l["full"]) * part * 0.6)
@@ -266,7 +266,7 @@ func _log_hit(l: Dictionary, at: Vector3, power: float) -> void:
 	_near_n = -1
 	_hero_save()
 
-# бревно распадается на чурбаки: они раскатываются и пропадают
+# бревно распадается на чурбаки: они раскатываются и лежат, пока на них смотрят
 func _log_split(l: Dictionary, away: Vector3) -> void:
 	var d := _logd()
 	var nm := "chunk %s" % l["col"]
@@ -282,17 +282,22 @@ func _log_split(l: Dictionary, away: Vector3) -> void:
 		var r := LogMesh.R * d.size
 		var from := (l["o"] as Vector3) + dir * float(l["half"]) * (float(i) * 0.5 - 0.75) + Vector3(0, r * 0.9, 0)
 		var go := (away * randf_range(0.5, 1.3) + side * randf_range(-0.7, 0.7)) * d.size
+		if Vanish.on():      # теперь лежат долго: раскатываются врозь, чтобы не торчали друг из друга
+			go = (away * (0.35 + 0.95 * float(i % 2)) * randf_range(0.9, 1.2) + dir * (float(i) - 1.5) * 0.34) * d.size
 		var to := from + go
 		to.y = _surf_raw(to.x, to.z) + r * 0.8
-		var turn := randf_range(-0.5, 0.5)
+		var turn := randf_range(-0.5, 0.5) * (0.7 if Vanish.on() else 1.0)
 		var roll := signf(go.dot(side)) * go.length() / r
 		var b := Basis(dir, side.cross(dir), side)
 		var move := func(t: float) -> void:
 			mi.transform = Transform3D(Basis(Vector3.UP, turn * t) * Basis(dir, roll * t) * b, from.lerp(to, t) + Vector3(0, sin(t * PI) * 0.35, 0))
 		move.call(0.0)
-		_burst(from, d.cut, 6, 3.0)
+		_chips(from, d.cut, 6, 3.0)
 		var tw := mi.create_tween()
 		tw.tween_method(move, 0.0, 1.0, 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		if Vanish.on():
+			tw.tween_callback(Vanish.lie.bind(mi))
+			continue
 		tw.tween_interval(1.2 + 0.15 * float(i))
 		tw.tween_property(mi, "scale", Vector3.ONE * 0.01, 0.35).set_ease(Tween.EASE_IN)
 		tw.tween_callback(mi.queue_free)

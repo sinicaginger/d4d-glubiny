@@ -547,7 +547,10 @@ func _lit_fly(n: Node3D, wait: float) -> void:
 	tw.tween_method(func(k: float) -> void:
 		var to := player.global_position + Vector3(0, 0.1, 0)
 		n.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * 0.7, 0)
-		n.scale = sc * (1.0 - 0.7 * k), 0.0, 1.0, 0.32)
+		if Vanish.on():
+			Vanish.dim(n, smoothstep(0.6, 1.0, k))
+		else:
+			n.scale = sc * (1.0 - 0.7 * k), 0.0, 1.0, 0.32)
 	tw.tween_callback(n.queue_free)
 
 func _lit_clean(s: Dictionary) -> void:
