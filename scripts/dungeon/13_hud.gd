@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9k_throw_things.gd"
+extends "res://scripts/dungeon/12z9l_folk.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 

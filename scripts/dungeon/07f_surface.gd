@@ -4243,16 +4243,17 @@ func _people_near(delta: float) -> void:
 			_people_live = people.filter(func(o: Dictionary) -> bool: return o["model"] != null)
 			continue
 		var dist := pp.distance_to(h["pos"])
+		var see: float = h.get("see", 0.0)      # у кого своя дальность (12z9l_folk.gd)
 		if h["model"] != null:
-			if dist > far + 40.0:
+			if dist > (far + 40.0 if see <= 0.0 else see + 15.0):
 				(h["model"] as Node3D).queue_free()
 				h["model"] = null
 				_people_live = people.filter(func(o: Dictionary) -> bool: return o["model"] != null)
-		elif dist < nd:   # по одному за раз, ближние вперёд: сборка не должна дёргать кадр
+		elif dist < nd and (see <= 0.0 or dist < see):   # по одному за раз, ближние вперёд: сборка не должна дёргать кадр
 			nd = dist
 			next = h
 	if not next.is_empty():
-		if next["look"] != null and not HeroAnime.ahead(next["look"], call("_vs_material", true)):   # собирается в фоне
+		if next["look"] != null and not next.has("see") and not HeroAnime.ahead(next["look"], call("_vs_material", true)):   # собирается в фоне
 			_person_t = 0.03
 			return
 		_person_build(next)
