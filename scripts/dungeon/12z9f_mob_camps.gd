@@ -296,7 +296,7 @@ func _camp_left(m: Dictionary) -> int:
 	if not rec.has("on"):
 		return (rec["m"] as Array).size()
 	var n := 0 if (rec["live"] as Array).size() > 0 and not rec.has("next") else maxi(0, (rec["m"] as Array).size() - int(rec.get("next", 0)))
-	for e: Dictionary in enemies:
+	for e: Dictionary in enemies + _nt_gone:   # спрятанные на страшную ночь вернутся на рассвете
 		if e.has("camp") and is_same(e["camp"], m) and float(e["hp"]) > 0.0:
 			n += 1
 	return n
@@ -326,9 +326,9 @@ func _alert(e: Dictionary) -> void:
 		if o.has("camp") and is_same(o["camp"], e["camp"]) and not bool(o["aggro"]) and not o.has("calm") and not bool(o.get("dormant", false)):
 			o["aggro"] = true
 
-# в страшную ночь часть стай прячется, а охрана остаётся вся: иначе сундук не открыть
+# в страшную ночь часть стай прячется, а охрана остаётся вся: иначе сундук не открыть. Страшные тела выключены — прячется и она, сундук ждёт рассвета
 func _nt_stays(e: Dictionary) -> bool:
-	return e.has("camp") or super(e)
+	return e.has("camp") and _ntd().beasts or super(e)
 
 func _interact_text(it: Dictionary) -> String:
 	return _campd().locked_text if String(it.get("kind", "")) == "chest" and _camp_shut(it) else super(it)
