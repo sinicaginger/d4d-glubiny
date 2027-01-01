@@ -154,6 +154,10 @@ func _nx_spots(id: String) -> Array[Vector3]:
 		var k: VeinDef = v["def"]
 		if k.material == id and int(v["left"]) > 0 and inv.any(func(it: Dictionary) -> bool: return _mng_power(it) >= k.need):
 			out.append(v["o"])
+	if id == "copper" and _el_wire():
+		for s: Dictionary in scraps:
+			if not (_scr_sv()["out"] as Dictionary).has(s["key"]):   # ещё не разбит
+				out.append(s["o"])
 	if not md.drop_from.is_empty() and (out.is_empty() or md.drop_chance >= 0.3):   # редко падает, а жила есть — зовём к жиле
 		for e: Dictionary in enemies:
 			if md.drop_from.has(String(e.get("kind", ""))) and float(e["hp"]) > 0.0 and is_instance_valid(e["node"]) and not e.has("hid"):
