@@ -603,7 +603,7 @@ func _fx_list() -> Array:
 	for alpha: bool in [false, true]:
 		for lit: bool in [true, false]:
 			out.append([_mob_mat(lit, alpha), null])
-	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "tear_eye", "vein_crack", "old_yard", "anime_toon", "anime_line", "anime_mob", "anime_mob_fade"]:
+	for f: String in ["flame_friend", "castle", "castle_glass", "castle_cloth", "great_tree", "chapel_stone", "chapel_window", "chapel_beam", "watch_cone", "chain_link", "ice", "ice_block", "rope", "oil_life", "dread_stalk", "night_beast", "tear_eye", "vein_crack", "old_yard", "anime_toon", "anime_line", "anime_mob", "anime_mob_fade"]:
 		out.append(["res://shaders/%s.gdshader" % f, null])
 	if AnimeBody.conf().mobs or AnimeBody.conf().friends:
 		for f: String in ["beast", "beast_fade"]:
