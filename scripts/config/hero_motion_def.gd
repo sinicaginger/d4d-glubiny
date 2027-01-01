@@ -20,7 +20,11 @@ const LIB := "res://animations/hero_motion.res"
 	"a": ["cut_a", 0.12, 0.235, 1.35, 1.0, 1.0],
 	"b": ["cut_b", 0.14, 0.255, 1.4, 1.0, -1.0],
 	"c": ["cut_c", 0.47, 0.64, 1.9, 1.0, 1.0],
-	"down": ["cut_down", 0.24, 0.39, 1.4, 1.0, 1.0]}
+	"down": ["cut_down", 0.24, 0.39, 1.4, 1.0, 1.0],
+	"jab": ["cut_jab", 0.11, 0.2, 0.8, 1.0, 1.0],
+	"cross": ["cut_cross", 0.12, 0.27, 0.95, 1.0, 1.0],
+	"hook": ["cut_hook", 0.08, 0.26, 1.05, 1.0, 1.0],
+	"throw": ["cut_throw", 0.18, 0.35, 1.3, 1.0, 1.0]}
 @export_range(0.0, 1.0, 0.05) var look := 0.6                ## в ударе голова смотрит вперёд, на врага (0 — как в записи)
 @export_range(0.0, 6.0, 0.1) var hold := 1.5                ## сколько держит оружие в руке после удара, прежде чем убрать за спину, с
 @export_group("Прыжок")
@@ -36,11 +40,12 @@ const LIB := "res://animations/hero_motion.res"
 @export_group("Ступни")
 @export var contact := 0.6         ## ниже скольких высот щиколотки ступня считается стоящей
 
-## какой удар играть: form — вид взмаха (hero_strike.gd: −1 обычный, 0 наискось, 1 укол, 2 сверху, 3 вбок, 4 с оборотом), side — чья очередь
+## какой удар играть: form — вид взмаха (hero_strike.gd: −1 обычный, 0 наискось, 1 укол, 2 сверху, 3 вбок, 4 с оборотом, 5–7 кулаки, 8 бросок), side — чья очередь
 func cut(form: int, side: float) -> Dictionary:
 	if form == 1:
 		return {}
-	var c: Array = cuts.get("down" if form == 2 else "c" if form in [3, 4] else ("a" if side > 0.0 else "b"), [])
+	var own: String = {HeroStrike.JAB: "jab", HeroStrike.CROSS: "cross", HeroStrike.HOOK: "hook", HeroStrike.THROW: "throw"}.get(form, "")
+	var c: Array = cuts.get(own if own != "" else "down" if form == 2 else "c" if form in [3, 4] else ("a" if side > 0.0 else "b"), [])
 	if c.size() < 6:
 		return {}
 	return {"clip": c[0], "from": c[1], "hit": c[2], "end": c[3], "rate": c[4], "side": c[5]}

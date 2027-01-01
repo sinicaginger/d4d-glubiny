@@ -279,7 +279,9 @@ func _layers() -> void:
 	if guard > 0.001 and not climbing and _sit_k <= 0.001:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
-		_aim_pose(aim * aim * (3.0 - 2.0 * aim))
+		# бросает: замах уступает самому броску
+		var out := 1.0 - smoothstep(0.0, strike.hit * 0.7, 1.0 - _swing) if _swing > 0.0 and strike.form == HeroStrike.THROW else 1.0
+		_aim_pose(aim * aim * (3.0 - 2.0 * aim) * out)
 	if (_swing > 0.0 or strike.charge > 0.0) and not climbing and _sit_k <= 0.001 and (aim <= 0.001 or aim_kind == 3) and not motion.own_swing:
 		strike.apply()
 
