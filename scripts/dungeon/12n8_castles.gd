@@ -314,16 +314,28 @@ func _castle_mark(p: Dictionary) -> Dictionary:
 
 # ───── ПОСТРОЙКА ─────
 
+static var _cst_known := {}   # замки каких видов уже собирали с запуска игры
+
 func _castles_make(list: Array) -> void:
 	if list.is_empty():
 		return
 	if _cst_look == null:
 		_cst_look = CastleLook.new(_castles_cfg())
-	# сама форма считается во всех потоках сразу
+	# сама форма считается во всех потоках сразу, но первый замок каждого вида — в одном: так надёжно (почему — у _par в 07f_surface.gd)
 	var made := []
 	made.resize(list.size())
-	var id := WorkerThreadPool.add_group_task(func(i: int) -> void: made[i] = _castle_form(list[i]), list.size(), -1, true)
-	Loading.wait_group(id)
+	var rest: Array[int] = []
+	for i in list.size():
+		var p: Dictionary = list[i]
+		var kind := "%d %s" % [(p["def"] as CastleDef).plan, p.has("kp")]
+		if _cst_known.has(kind):
+			rest.append(i)
+			continue
+		_cst_known[kind] = true
+		Loading.tick()
+		made[i] = _castle_form(p)
+	if not rest.is_empty():
+		Loading.wait_group(WorkerThreadPool.add_group_task(func(q: int) -> void: made[rest[q]] = _castle_form(list[rest[q]]), rest.size(), -1, true))
 	for i in list.size():
 		Loading.tick()
 		var p: Dictionary = list[i]
