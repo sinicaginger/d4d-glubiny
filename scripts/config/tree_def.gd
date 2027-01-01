@@ -18,6 +18,8 @@ extends Resource
 @export_range(0.3, 1.2, 0.05) var collision_crown_size := 0.8   ## ширина цилиндра кроны × ширины листвы
 @export_range(0.3, 1.2, 0.05) var collision_roots_size := 0.75  ## ширина цилиндра корней × размаха корней
 
+@export var rain_dry := true                                ## под кроной сухо в дождь, если она шире полутора метров от середины (погода → tree_drip)
+
 @export_group("Ствол")
 @export_range(0.005, 0.15, 0.001) var trunk_thickness := 0.042   ## радиус ствола = доля высоты…
 @export var trunk_radius_limits := Vector2(0.45, 1.1)       ## …но не тоньше и не толще, м

@@ -3512,7 +3512,7 @@ const HOT_LIVE := ["xp_level_step", "xp_gray_gap", "plate_level_colors",
 	"night_shadows", "night_max", "night_every", "night_dist", "night_hp", "night_dmg", "night_speed", "night_xp", "night_lvl", "night_color", "night_eyes", "night_kinds",
 	"rest_cost", "smith_cost", "smith_growth", "smith_dmg", "smith_max", "tower_reveal", "shards_needed",
 	"highway_title", "highway_text", "name_tower", "name_shrine", "name_ruin", "name_birds", "reveal_radius", "discover_xp", "cloud_speed", "day_night", "torch_color", "torch_energy", "torch_range", "campfire_cost",
-	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
+	"weather_on", "weather_fade", "rain_drops", "rain_area", "rain_speed", "rain_drop", "rain_shelter", "lightning_dist", "lightning_damage", "lightning_warn", "metal_weapons", "lightning_flash",
 	"needs_enabled", "cold_rate", "cold_rate_dusk", "rain_cold", "cloth_warm", "warm_day", "warm_fire", "warm_radius", "tired_minutes", "rest_sit", "rest_sit_to", "tired_stamina", "cold_look", "cold_breath", "cold_shiver", "needs_slow", "needs_stamina",
 	"heat_rate", "cool_rate", "umbrella_shade", "umbrella_auto", "shade_works", "warm_in_heat", "frost_rate", "plain_warm", "climate_damage", "climate_min_hp",
 	"quests_offered", "quests_active", "quest_weight_hunt", "quest_weight_gather", "quest_weight_clear", "quest_weight_delve", "hunt_min", "hunt_max",
@@ -6939,7 +6939,7 @@ func _tree_colors(t: TreeDef, b: SurfaceBiomeDef) -> Array:
 	return [t.bark, t.leaf, t.leaf2]
 
 var tree_foot := {}   # клетка сетки 8 м → [[центр xz, радиус кроны]] — чтобы кроны не налезали
-var tree_tops := {}   # та же сетка → [[середина кроны xz, радиус кроны, радиус корней, земля, низ кроны, верх]] — для камеры
+var tree_tops := {}   # та же сетка → [[середина кроны xz, радиус кроны, радиус корней, земля, низ кроны, верх, порода]] — для камеры и дождя
 var tree_top_r := 0.0  # самая широкая крона в мире
 # клетка → дерево, которое в ней стоит (рубка — 12y_axe.gd): [кучка {xs, mm, far, cols}, номер в ней, space, столкновения, радиус ствола, до каких пор не подойти, верх, радиус кроны, её середина]
 var tree_at := {}
@@ -6988,7 +6988,8 @@ func _tree_pick(b: SurfaceBiomeDef, rng: RandomNumberGenerator) -> TreeDef:
 func _tree_turn(_td: TreeDef, rng: RandomNumberGenerator) -> Basis:
 	return Basis(Vector3.UP, float(rng.randi() % 4) * PI * 0.5)
 
-var tree_crowns: StaticBody3D   # столкновения крон и корней (стволы — отдельно, тело Trees)
+var tree_crowns: StaticBody3D   # столкновения крон и корней
+var tree_trunks: StaticBody3D   # столкновения стволов
 
 func _surf_trees() -> void:
 	big_tree_cells.clear()
@@ -7014,6 +7015,7 @@ func _surf_trees() -> void:
 	var per_type := {}
 	var body := StaticBody3D.new()
 	body.name = "Trees"
+	tree_trunks = body
 	# кроны и корни — грубые цилиндры, шире самих веток: по ним ходит герой, а машина сквозь листву проезжает
 	var soft := StaticBody3D.new()
 	soft.name = "TreeCrowns"
@@ -7121,7 +7123,7 @@ func _surf_trees() -> void:
 			var tk := Vector2i(floori(top.x / 8.0), floori(top.z / 8.0))
 			if not tree_tops.has(tk):
 				tree_tops[tk] = []
-			(tree_tops[tk] as Array).append([Vector2(top.x, top.z), tg.crown_r, tg.root_r, p.y, p.y + tg.crown_y0, p.y + tg.crown_y1])
+			(tree_tops[tk] as Array).append([Vector2(top.x, top.z), tg.crown_r, tg.root_r, p.y, p.y + tg.crown_y0, p.y + tg.crown_y1, td])
 			tree_top_r = maxf(tree_top_r, maxf(tg.crown_r, tg.root_r))
 			big_tree_cells.append(c)
 			tree_at[c] = [buckets[bkey][3], (buckets[bkey][1] as Array).size() - 1, sp, solid, tg.r0,

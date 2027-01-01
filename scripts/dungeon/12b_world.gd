@@ -2772,7 +2772,10 @@ func _needs_tick(delta: float) -> void:
 			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
-	if _wet > 0.0 and need_warm < 90.0 and not warm_src:
+	# слово гаснет, когда стало сухо, но от шага до шага между кронами не мигает
+	_wet_word = move_toward(_wet_word, float(_wet > 0.0), dt / 0.8)
+	_wet_said = _wet_word >= 1.0 or _wet_said and _wet_word > 0.0
+	if _wet_said and need_warm < 90.0 and not warm_src:
 		for q: Dictionary in items:
 			if String(q["text"]) in ["Холодно", "Прохладно"]:
 				items.erase(q)
@@ -2806,8 +2809,10 @@ func _needs_tick(delta: float) -> void:
 			hud_ui.set_needs(items)
 
 var _wet := 0.0   # как сильно герой мокнет прямо сейчас, 0…1
+var _wet_word := 0.0
+var _wet_said := false   # слово «Мокнешь» на экране
 
-# дождь достаёт героя: 0 — сухо. Крыша, скала или мост над головой, машина, раскрытый зонтик и дождевик спасают
+# дождь достаёт героя: 0 — сухо. Крыша, скала или мост над головой, густая крона, машина, раскрытый зонтик и дождевик спасают
 func _rain_wet() -> float:
 	var wd := _wdef()
 	if wd.rain_cold <= 0.0 or not surface or not _wx_active():
@@ -2817,15 +2822,53 @@ func _rain_wet() -> float:
 	if k < 0.05 or _rain_roof(p) or get("swimming") == true or _parasol_on() or _umbrella_open() or driving and get("_veh_drv") != 1:   # 1 — мотоцикл, он без крыши
 		return 0.0
 	k *= 1.0 - minf(1.0, _lt_fx("rain"))
-	if k > 0.0:
-		var from := p + Vector3(0, 1.9, 0)
-		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 25, 0))
-		q.exclude = [player.get_rid()]
-		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+	match _rain_cover(p):
+		2, 3:
 			return 0.0
-		if _tree_crowded(tree_foot, Vector2(p.x, p.z), 0.0):
-			k *= 0.4
+		1:
+			return k * _wx_f("tree_drip", 0.0)
 	return k
+
+# что укрывает от дождя: 0 — ничего, 1 — густая крона (в грозу капает: tree_drip погоды), 2 — скала или мост над головой, 3 — крыша
+func _rain_cover(p: Vector3) -> int:
+	if _rain_roof(p):
+		return 3
+	var from := p + Vector3(0, 1.9, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 25, 0))
+	q.exclude = _rain_soft()
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty() and hit["collider"] is StaticBody3D:
+		return 2
+	for t: Array in _rain_crowns(Vector2(p.x, p.z), 0.0):
+		if Vector2(p.x, p.z).distance_to(t[0]) < float(t[1]) * RAIN_CROWN and _crown_mid(t) > p.y + 1.0:
+			return 1
+	return 0
+
+const RAIN_CROWN := 0.9    # сухо под такой долей ширины кроны: самый край редкий
+const RAIN_TREE := 1.5     # кроны уже этого (м от середины) дождь не держат: куст, молодое деревце
+
+# не потолок: герой, стволы и кроны. Кроны считаются отдельно — _rain_crowns
+func _rain_soft() -> Array[RID]:
+	var out: Array[RID] = [player.get_rid()]
+	for b: Variant in [tree_crowns, tree_trunks]:
+		if is_instance_valid(b):
+			out.append((b as StaticBody3D).get_rid())
+	return out
+
+# густые кроны не дальше r от точки — записи tree_tops
+func _rain_crowns(p: Vector2, r: float) -> Array:
+	var out: Array = []
+	var from := ((p - Vector2.ONE * (r + tree_top_r)) / 8.0).floor()
+	var to := ((p + Vector2.ONE * (r + tree_top_r)) / 8.0).floor()
+	for y in range(int(from.y), int(to.y) + 1):
+		for x in range(int(from.x), int(to.x) + 1):
+			for t: Array in tree_tops.get(Vector2i(x, y), []):
+				if float(t[1]) >= RAIN_TREE and (t[6] as TreeDef).rain_dry:
+					out.append(t)
+	return out
+
+func _crown_mid(t: Array) -> float:
+	return (float(t[4]) + float(t[5])) * 0.5
 
 # без слов: полоски слева внизу
 var _needs_now := {}    # надпись → когда была верна (заметки: 13e1_notes.gd)
@@ -3718,6 +3761,76 @@ func _rain_off(p: Vector3) -> bool:
 func _rain_roof(p: Vector3) -> bool:
 	return _indoors(p)
 
+# ── карта укрытий для капель (rain_drop.gdshader): высота, ниже которой сухо, вокруг камеры. Считается по кусочку за кадр
+const RC_N := 40           # клеток в стороне
+const RC_RAYS := 160       # лучей за кадр
+var _rc_tex: ImageTexture = null
+var _rc_at := Vector2.INF  # середина готовой карты
+var _rc_t := 0.0           # когда она сделана
+var _rc_job := {}
+
+func _rain_map_tick(wd: WorldDef, mat: ShaderMaterial) -> void:
+	if not wd.rain_shelter:
+		mat.set_shader_parameter("cover_size", 0.0)
+		_rc_at = Vector2.INF
+		_rc_job = {}
+		return
+	mat.set_shader_parameter("drip", _wx_f("tree_drip", 0.0))
+	var cp := cam.global_position
+	var me := Vector2(cp.x, cp.z)
+	if _rc_job.is_empty():
+		if me.distance_to(_rc_at) < 2.0 and _t - _rc_t < 4.0 and _t >= _rc_t:   # раз в 4 с — заново: дерево срубили, крышу положили
+			return
+		var side := wd.rain_area + 8.0
+		var d := PackedFloat32Array()
+		d.resize(RC_N * RC_N * 2)
+		d.fill(cp.y - 20.0)
+		_rc_job = {"me": me, "side": side, "y": cp.y, "d": d, "i": 0}
+	var job := _rc_job
+	var data: PackedFloat32Array = job["d"]
+	var at: Vector2 = (job["me"] as Vector2) - Vector2.ONE * float(job["side"]) * 0.5
+	var step := float(job["side"]) / RC_N
+	var y0 := float(job["y"])
+	var i := int(job["i"])
+	var end := mini(RC_N * RC_N, i + RC_RAYS)
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.new()
+	q.exclude = _rain_soft()
+	while i < end:
+		var x := at.x + (i % RC_N + 0.5) * step
+		@warning_ignore("integer_division")
+		var z := at.y + (i / RC_N + 0.5) * step
+		q.from = Vector3(x, y0 + 30.0, z)
+		q.to = Vector3(x, y0 - 20.0, z)
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty() and hit["collider"] is StaticBody3D:
+			data[i * 2] = (hit["position"] as Vector3).y
+		i += 1
+	job["d"] = data
+	job["i"] = i
+	if i < RC_N * RC_N:
+		return
+	for t: Array in _rain_crowns(job["me"], float(job["side"]) * 0.71):
+		var c: Vector2 = ((t[0] as Vector2) - at) / step - Vector2.ONE * 0.5
+		var r := float(t[1]) * RAIN_CROWN / step
+		var h := _crown_mid(t)
+		for gz in range(maxi(0, ceili(c.y - r)), mini(RC_N - 1, floori(c.y + r)) + 1):
+			for gx in range(maxi(0, ceili(c.x - r)), mini(RC_N - 1, floori(c.x + r)) + 1):
+				var k := (gz * RC_N + gx) * 2 + 1
+				if c.distance_to(Vector2(gx, gz)) <= r and h > data[k]:
+					data[k] = h
+	var img := Image.create_from_data(RC_N, RC_N, false, Image.FORMAT_RGF, data.to_byte_array())
+	if _rc_tex == null:
+		_rc_tex = ImageTexture.create_from_image(img)
+	else:
+		_rc_tex.update(img)
+	mat.set_shader_parameter("cover", _rc_tex)
+	mat.set_shader_parameter("cover_at", at)
+	mat.set_shader_parameter("cover_size", float(job["side"]))
+	_rc_at = job["me"]
+	_rc_t = _t
+	_rc_job = {}
+
 func _wx_rain_tick(wd: WorldDef) -> void:
 	var rain := _wx_f("rain", 0.0)
 	var inside := _rain_off(player.global_position)
@@ -3738,16 +3851,10 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 		_wx_rain.process_material = pm
 		var bx := BoxMesh.new()
 		bx.size = wd.rain_drop
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.vertex_color_use_as_albedo = true
-		m.disable_receive_shadows = true
-		m.no_depth_test = false
-		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # капля у самой камеры не встаёт толстой палкой
-		m.distance_fade_min_distance = 0.6
-		m.distance_fade_max_distance = 3.5
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://shaders/rain_drop.gdshader")
 		bx.material = m
+		_rc_at = Vector2.INF
 		_wx_rain.draw_pass_1 = bx
 		_wx_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_wx_rain.amount = wd.rain_drops
@@ -3755,6 +3862,7 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 	var bx2 := _wx_rain.draw_pass_1 as BoxMesh
 	if bx2 != null and bx2.size != wd.rain_drop:
 		bx2.size = wd.rain_drop
+	_rain_map_tick(wd, bx2.material as ShaderMaterial)
 	if _wx_rain.amount != wd.rain_drops:
 		_wx_rain.amount = wd.rain_drops
 	var pm2 := _wx_rain.process_material as ParticleProcessMaterial
