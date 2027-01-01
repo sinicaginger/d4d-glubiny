@@ -6,7 +6,7 @@ extends "res://scripts/dungeon/12m_birds.gd"
 
 const CRAFT_FILE := "res://config/craft.tres"
 const RECIPE_DIR := "res://config/recipes/"
-const BREW_ID := "*brew"          # отвар из config/camp.tres — первой строкой котелка
+const BREW_ID := "*brew"          # отвар из config/camp.tres — первой строкой котелка, а без котелка — после поделок
 
 var craft_ui: Control = null
 var food := {}                    # что действует: {id, t — секунд осталось}
@@ -481,12 +481,14 @@ func _craft_tab_on(where: int) -> bool:
 	return where < 3 and bool([d.cook_on, d.craft_on or d.menu_on, d.smith_on][where])
 
 func _fire_tabs() -> Array:
-	return [0, 1].filter(func(t: int) -> bool: return _craft_tab_on(t) and not (t == 1 and _craft().menu_on))   # поделки — в меню
+	return [0, 1].filter(func(t: int) -> bool: return _craft_tab_on(t))
 
 func _campfire_text() -> String:
 	if not sitting or _fire_tabs().is_empty():
 		return super()
-	return "[E] %s  ·  [%s] Встать" % [_craft().tab_cook if _craft().menu_on else _craft().fire_text, CFG.key_sit]
+	var d := _craft()
+	var t := d.fire_text if _fire_tabs().size() > 1 else (d.tab_cook if _fire_tabs()[0] == 0 else d.menu_title)
+	return "[E] %s  ·  [%s] Встать" % [t, CFG.key_sit]
 
 func _campfire_rest() -> void:
 	if not sitting or _fire_tabs().is_empty():
@@ -502,9 +504,13 @@ func _forge_rows(rows: Array) -> void:
 
 var _craft_view := false   # открыто вкладкой меню
 
-# в меню мастерят только поделки и только с галочкой menu_on; еда и ковка там — посмотреть
+# рядом с костром котелок и отвар работают и из меню на Tab
+func _craft_by_fire() -> bool:
+	return _fire_by(player.global_position, 4.0)
+
+# в меню мастерят только поделки и только с галочкой menu_on; еда — если рядом костёр; остальное там посмотреть
 func _craft_look() -> bool:
-	return _craft_view and not (_craft_tab == 1 and _craft().menu_on)
+	return _craft_view and not (_craft_tab == 1 and _craft().menu_on or _craft_tab == 0 and _craft_by_fire())
 
 func _craft_open(forge: bool, view := false) -> void:
 	if craft_ui == null:
@@ -558,9 +564,8 @@ func _craft_show(keep: bool) -> void:
 	var was := _craft_rows if keep else []
 	_craft_rows = []
 	var rows: Array = []
-	if _craft_tab == 0 and _camp().brew_on:
-		_craft_rows.append(BREW_ID)
-		rows.append(_brew_row())
+	if _craft_tab == 0:
+		_brew_add(rows)
 	var list := _craft_order(_recipes(_craft_tab).filter(_recipe_on), was)
 	for pass_i in 2:   # закрытые — в конце
 		for r: RecipeDef in list:
@@ -569,6 +574,8 @@ func _craft_show(keep: bool) -> void:
 				var row := _craft_row(r)
 				row["props"] = _craft_props(r)
 				rows.append(row)
+		if pass_i == 0 and _craft_tab == 1 and (not _craft_view or _craft_by_fire()) and not tabs.has(0):   # у костра без котелка отвар — среди поделок
+			_brew_add(rows)
 	craft_ui.look_only(_craft_look(), _craft_view)
 	craft_ui.show_rows(tabs.map(_craft_tab_name), tabs.find(_craft_tab), rows,
 		("Готовят у костра, куют у кузнеца" if _craft().menu_on else "Готовят и мастерят у костра, куют у кузнеца") if _craft_look() else "Золото %d  ·  факелов %d  ·  костров %d" % [int(sv.get("gold", 0)), torches, _mat_count(FIRE_KIT)], keep)
@@ -700,6 +707,11 @@ func _recipe_icon(r: RecipeDef) -> Texture2D:
 		8: return _item_icon({"slot": r.item, "name": r.item_name, "icon": {"shield": "shield", "head": "helmet", "body": "chest", "feet": "boots"}.get(r.item, "shield")})
 		9: return IconVox.icon(["cargo"], {}, _tex("crate"), IconVox.redrawn(_tex("crate")))
 	return _item_icon(_recipe_make(r))
+
+func _brew_add(rows: Array) -> void:
+	if _camp().brew_on:
+		_craft_rows.append(BREW_ID)
+		rows.append(_brew_row())
 
 func _brew_row() -> Dictionary:
 	var cd := _camp()
