@@ -144,9 +144,18 @@ func _board_pose(root: Node3D, model: Node3D, _delta: float) -> void:
 		root.add_child(bd)
 		bd.material_override = _vs_material(true)
 	bd.visible = true
-	if (bd as MeshInstance3D).mesh == null or not is_equal_approx(float(bd.get_meta("len", 0.0)), d.length):
-		bd.set_meta("len", d.length)
-		(bd as MeshInstance3D).mesh = _board_mesh(d.length)
+	var want := d.length * (1.0 if AnimeBuild.on() else -1.0)
+	if (bd as MeshInstance3D).mesh == null or not is_equal_approx(float(bd.get_meta("len", 0.0)), want):
+		bd.set_meta("len", want)
+		var mi := bd as MeshInstance3D
+		if want > 0.0:       # та же модель, что у вещи в сумке: стоит вдоль Y лицом к +Z — кладём носом к +Z
+			mi.mesh = (AnimeGear._file("sand_board")["nodes"] as Dictionary).values()[0]
+			mi.material_override = AnimeGear.material("sand_board")
+			mi.transform = Transform3D(Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP).scaled(Vector3.ONE * d.length / 0.28), Vector3(0, 0.05, 0))
+		else:
+			mi.mesh = _board_mesh(d.length)
+			mi.material_override = _vs_material(true)
+			mi.transform = Transform3D.IDENTITY
 	model.rotation.y = deg_to_rad(d.side_on)
 	model.set("ride_board", Vector3(0, 0, d.length * 0.25).rotated(Vector3.UP, -model.rotation.y))
 	model.set("ride_sway", _board_turn)

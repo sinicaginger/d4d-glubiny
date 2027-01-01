@@ -231,7 +231,7 @@ func _gar_mesh(md: MaterialDef, variant: int, ripe: bool) -> Mesh:
 	return _plant_meshes[memo]
 
 func _plant_mesh(md: MaterialDef, key: String) -> ArrayMesh:
-	if md.plant != 7:
+	if md.plant != 7 or AnimeBuild.on():
 		return super(md, key)
 	var r2 := RandomNumberGenerator.new()     # тыква только из кубиков
 	r2.seed = hash("plant" + key)
@@ -300,6 +300,8 @@ func _gar_raise(h: Dictionary) -> Dictionary:
 
 # ящик: доски по краю, внутри рыхлая земля. deep — на сколько доски уходят вниз на склоне
 func _gar_box(deep: float, damp := false) -> ArrayMesh:
+	if AnimeBuild.on():
+		return AnimePlant.bed(GAR_SIZE, GAR_HIGH, deep, _gar().wood, _gar().soil.darkened(0.45) if damp else _gar().soil)
 	var s := 0.08
 	var hx := GAR_SIZE.x * 0.5
 	var hz := GAR_SIZE.y * 0.5

@@ -499,7 +499,7 @@ func _find_sleeper(f: Dictionary, rng: RandomNumberGenerator) -> void:
 	_vox_blob(o + Vector3(-0.2 * s, 2.35 * s, 0), Vector3(1.0, 0.4, 0.9) * s, moss.darkened(0.1), rng)
 	var mi := _vox_flush(root)
 	if mi != null:
-		mi.material_override = _own_mat()   # пестрота по сетке мира поползла бы, когда камень дышит
+		_rl_own(mi)   # пестрота по сетке мира поползла бы, когда камень дышит
 	f["body"] = mi
 	var sb := _static_box((f["pos"] as Vector3) + o + Vector3(0, 1.2 * s, 0), Vector3(3.2, 2.4, 2.8) * s)
 	f["solid"] = sb
@@ -809,8 +809,7 @@ func _find_smoke_cubes(high: float, col: Color) -> GPUParticles3D:
 	gt.gradient = g
 	pm.color_ramp = gt
 	ps.process_material = pm
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * 0.9
+	var bm := AnimeBuild.dot(0.9)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true

@@ -285,6 +285,17 @@ func _yd_build(root: Node3D, h: Dictionary, ghost: bool) -> Dictionary:
 				var y: float = hy.call(x, 0.0)
 				_vox_box(Vector3(x - 0.09, y - 0.4, -0.09), Vector3(x + 0.09, y + g.fence_high, 0.09), dark)
 				_vox_box(Vector3(x - 0.12, y + g.fence_high, -0.12), Vector3(x + 0.12, y + g.fence_high + 0.08, 0.12), w.lightened(0.12))
+			if AnimeBuild.on():
+				for r: float in [0.3, 0.68]:
+					var line := PackedVector3Array()
+					for i in 7:
+						var x := lerpf(-0.98, 0.98, float(i) / 6.0)
+						line.append(Vector3(x, float(hy.call(x, 0.0)) + g.fence_high * r, -0.01))
+					_rl_part(["strip", line, 0.1, 0.06, dark])
+				for i in 5:
+					var x := -0.68 + 0.34 * float(i)
+					_rl_part(["picket", Vector3(x, float(hy.call(x, 0.0)) + 0.08, 0), 0.09, g.fence_high * (0.84 + 0.06 * float(i % 2)) + 0.02, w.lightened(0.05 * float((i * 3) % 4))])
+				_rl_as("-")
 			for i in 5:
 				var x := -0.68 + 0.34 * float(i)
 				var y: float = hy.call(x, 0.0)
@@ -308,7 +319,11 @@ func _yd_build(root: Node3D, h: Dictionary, ghost: bool) -> Dictionary:
 			for i in 6:
 				var x := 0.14 + 0.285 * float(i)
 				var tall := g.fence_high * (0.72 + 0.06 * absf(float(i) - 2.5))
+				_rl_as("-" if AnimeBuild.on() else "wood")
+				if AnimeBuild.on():
+					_rl_part(["picket", Vector3(x, 0.1, 0), 0.1, tall - 0.06, w.lightened(0.05 * float((i * 3) % 4))])
 				_vox_box(Vector3(x - 0.1, 0.1, 0.02), Vector3(x + 0.1, tall, 0.07), w.lightened(0.05 * float((i * 3) % 4)))
+			_rl_as("wood")
 			for r: float in [0.26, 0.6]:
 				_vox_box(Vector3(0.02, g.fence_high * r - 0.05, -0.04), Vector3(1.68, g.fence_high * r + 0.05, 0.02), dark)
 			_vox_box(Vector3(1.5, g.fence_high * 0.46, -0.1), Vector3(1.6, g.fence_high * 0.56, 0.12), Color(0.92, 0.74, 0.34))
@@ -321,6 +336,9 @@ func _yd_build(root: Node3D, h: Dictionary, ghost: bool) -> Dictionary:
 				var c := Vector2(sp.x + rng.randf_range(-0.05, 0.05), sp.y + rng.randf_range(-0.05, 0.05))
 				var y: float = hy.call(c.x, c.y)
 				var tone := w.lightened(rng.randf_range(0.02, 0.2))
+				if AnimeBuild.on():
+					_rl_part(["path", [[Vector3(c.x, y, c.y), sp.z, tone.lerp(_domd().stone_color, 0.6)]]])
+					_rl_as("-")
 				for ring: Array in [[1.0, 0.05, dark.darkened(0.1)], [0.84, 0.065, tone], [0.5, 0.075, tone.darkened(0.12)], [0.24, 0.085, tone.lightened(0.05)]]:
 					var r: float = sp.z * float(ring[0])      # кругляш из трёх полос
 					for b: Vector2 in [Vector2(1.0, 0.42), Vector2(0.76, 0.76), Vector2(0.42, 1.0)]:
@@ -347,6 +365,9 @@ func _yd_build(root: Node3D, h: Dictionary, ghost: bool) -> Dictionary:
 			mt.emission = _domd().lamp_color
 			bm.material = mt
 			fl.mesh = bm
+			if AnimeBuild.on():
+				fl.mesh = AnimeBuild.soft_box(bm.size)
+				fl.material_override = mt
 			fl.position = Vector3(0, 1.29, 0.34)
 			root.add_child(fl)
 			out["glow"] = mt
@@ -374,6 +395,9 @@ func _yd_build(root: Node3D, h: Dictionary, ghost: bool) -> Dictionary:
 		YD_SCARE:
 			var straw := Color(0.93, 0.78, 0.42)
 			var shirt := Color(0.36, 0.5, 0.72)
+			if AnimeBuild.on():
+				_rl_part(["scarecrow", w, shirt, straw])
+				_rl_as("-")
 			_vox_box(Vector3(-0.06, -0.4, -0.06), Vector3(0.06, 1.5, 0.06), dark)
 			_vox_box(Vector3(-0.72, 1.06, -0.05), Vector3(0.72, 1.16, 0.05), dark)
 			_vox_box(Vector3(-0.24, 0.62, -0.15), Vector3(0.24, 1.22, 0.15), shirt)
@@ -407,6 +431,36 @@ func _surf_stations_build() -> void:
 		for h: Dictionary in _yd_saved():
 			_yd_raise(h)
 		_yd_find()
+
+# галочку things (config/anime.tres) переключили на ходу: всё, что уже стоит, — в новом виде. swap — форма, иначе только свет
+func _things_show(swap: bool) -> void:
+	AnimePlant.mat()
+	if not swap:
+		return
+	_rl_swap()                             # растения и постройки из коробок
+	_cn_mesh.clear()
+	_mine_restyle()
+	_lt_mesh.clear()
+	_lt_redress(true)
+	_log_forms.clear()
+	for l: Dictionary in logs:
+		if is_instance_valid(l["node"]):
+			(l["node"] as Node).queue_free()
+			var had := [l["left"], l["given"], l["full"]]
+			_log_show(l)
+			l["left"] = had[0]
+			l["given"] = had[1]
+			l["full"] = had[2]
+	for b: Dictionary in _gar_all:
+		(b["box"] as MeshInstance3D).mesh = _gar_box(b["deep"], bool(b.get("damp", false)))
+		b["stage"] = -1
+		_gar_show(b)
+	for b: Dictionary in _yd_all.duplicate():
+		_yd_drop(b)
+		_yd_raise(b["h"])
+	for n: Node in find_children("*", "Node3D", true, false):
+		if n is UmbrellaLook:
+			n.set_meta("key", "")
 
 func _yd_raise(h: Dictionary) -> Dictionary:
 	var k := int(h["k"])

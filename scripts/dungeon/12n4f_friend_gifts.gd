@@ -14,7 +14,7 @@ var _gf: Array = []              # {k, t, node, …}
 var _gf_shots: Array = []        # {node, e, from, t, time, up, hit}
 var _gf_shell := {}              # шар на герое, один за раз — пузырь или грозовой: {k, node, mat, drops, t — сколько ещё может держаться, calm — сколько уже спокойно, show}
 var _gf_mats := {}
-var _gf_box: BoxMesh
+var _gf_box: Mesh
 
 func _gf_text(k: CreatureDef) -> String:
 	return "Умеет: " + GF_NAME[k.gift] if _crd().gifts and _gf_can(k) else ""
@@ -57,7 +57,7 @@ func _gf_mat(col: Color, glow: bool) -> StandardMaterial3D:
 
 func _gf_cube(root: Node3D, at: Vector3, size: Vector3, col: Color, glow := false) -> MeshInstance3D:
 	if _gf_box == null:
-		_gf_box = BoxMesh.new()
+		_gf_box = AnimeBuild.small(Vector3.ONE, 0.22)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _gf_box
 	mi.material_override = _gf_mat(col, glow)

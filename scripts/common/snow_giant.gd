@@ -71,7 +71,7 @@ func build(d: SnowGiantDef, size: float, seed_: int) -> void:
 			g.blob(foot + Vector3(0, y, 0), Vector3(1.0 - r * 0.24, 0.3, 1.0 - r * 0.24), 5, true)
 			g.blob(foot + Vector3(0, y + 0.22, 0), Vector3(0.75 - r * 0.2, 0.14, 0.75 - r * 0.2), 4, true)
 	g.line(Vector3(0, 0.8, -4.3), Vector3(0, -1.3, -5.2), 0.4, 0.2, 2)
-	_put(_hull, g.mesh(cols, mt, 0.1, false, false, true), Vector3.ZERO)
+	_put(_hull, AnimeBuild.grid(g, cols, mt, 0.1, false, true), Vector3.ZERO)
 	# голова: низко, под шерстяной чёлкой; рога загнуты вперёд полумесяцем
 	_head = Node3D.new()
 	_head.position = Vector3(0, 0.7, 4.0)
@@ -92,7 +92,7 @@ func build(d: SnowGiantDef, size: float, seed_: int) -> void:
 		for i in 4:
 			hg.line(pts[i] * Vector3(s, 1, 1), pts[i + 1] * Vector3(s, 1, 1), 0.46 - i * 0.1, 0.38 - i * 0.1, 3)
 		hg.line(Vector3(1.2 * s, 0.3, 0.1), Vector3(2.1 * s, -0.4, -0.1), 0.34, 0.2, 1)
-	_put(_head, hg.mesh(cols, mt, 0.1, false, false, true), Vector3.ZERO)
+	_put(_head, AnimeBuild.grid(hg, cols, mt, 0.1, false, true), Vector3.ZERO)
 	var em := StandardMaterial3D.new()
 	em.albedo_color = d.eyes
 	em.emission_enabled = true
@@ -100,9 +100,7 @@ func build(d: SnowGiantDef, size: float, seed_: int) -> void:
 	em.emission_energy_multiplier = 0.9
 	for s: float in [-1.0, 1.0]:
 		var eye := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.14, 0.4, 0.44)
-		eye.mesh = bm
+		eye.mesh = AnimeBuild.small(Vector3(0.14, 0.4, 0.44), 0.12)
 		eye.material_override = em
 		eye.position = Vector3(1.0 * s, -0.42, 1.75)
 		eye.rotation.y = 0.25 * s
@@ -125,8 +123,8 @@ func build(d: SnowGiantDef, size: float, seed_: int) -> void:
 		var lo := Node3D.new()
 		add_child(up)
 		add_child(lo)
-		_put(up, a.mesh(cols, mt, 0.1, false, false, true), Vector3.ZERO)
-		_put(lo, b.mesh(cols, mt, 0.1, false, false, true), Vector3.ZERO)
+		_put(up, AnimeBuild.grid(a, cols, mt, 0.1, false, true), Vector3.ZERO)
+		_put(lo, AnimeBuild.grid(b, cols, mt, 0.1, false, true), Vector3.ZERO)
 		_legs.append([up, lo])
 	# твёрдое: спина-горб, бока и голова. На ней стоят, её не толкают
 	back = AnimatableBody3D.new()

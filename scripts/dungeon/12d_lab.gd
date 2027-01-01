@@ -115,6 +115,8 @@ func _anime_show(nm: String) -> void:
 		_rl_swap(true)
 		call("_mng_restyle")
 		call("_mine_restyle")
+	if nm in ["things", "look"]:
+		call("_things_show", nm == "things")
 	if nm in ["mouth", "line", "rim", "soft", "look", "hero", "men"]:
 		_figure_show()
 	if nm in ["mobs", "look", "rim", "soft"]:

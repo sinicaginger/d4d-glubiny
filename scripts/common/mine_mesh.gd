@@ -148,3 +148,76 @@ static func lump(k: int) -> VoxGrid:
 				if q.length() < 1.0 and cuts.all(func(c: Plane) -> bool: return c.distance_to(q) < 0.0):
 					vg.vset(ix, iy, iz, GLINT if cuts[0].distance_to(q) > -0.3 or rng.randf() < 0.06 else SEAM)
 	return vg
+
+# ───── АНИМЕ-ВИД (галочка things в config/anime.tres) ─────
+
+## кусок пути 0.8 м: шпала и два рельса с подошвой и головкой
+static func rail_smooth(cols: Array) -> ArrayMesh:
+	var h := HomeLook.new(HomeDef.new())
+	h._r.seed = 4
+	var wood: Color = (cols[BEAM] as Color).lerp(cols[DARK], 0.45)
+	var iron: Color = (cols[IRON] as Color).lerp(Color(0.62, 0.6, 0.62), 0.35)
+	h.bar(Vector3(-0.78, -0.1, -0.14), Vector3(0.78, 0.045, 0.1), HomeLook.WOOD, wood, 0.03, 0.012)
+	for s: float in [-0.5, 0.5]:
+		h.bar(Vector3(s - 0.075, 0.04, -0.41), Vector3(s + 0.075, 0.07, 0.41), HomeLook.STONE, iron.darkened(0.25), 0.01)
+		h.bar(Vector3(s - 0.022, 0.06, -0.41), Vector3(s + 0.022, 0.13, 0.41), HomeLook.STONE, iron.darkened(0.15), 0.006)
+		h.bar(Vector3(s - 0.045, 0.12, -0.41), Vector3(s + 0.045, 0.165, 0.41), HomeLook.STONE, iron.lightened(0.18), 0.015)
+		for e: float in [-0.1, 0.1]:         # костыли
+			h.box(Transform3D(Basis(Vector3.UP, 0.3), Vector3(s + e, 0.065, -0.02)), Vector3(0.045, 0.05, 0.045), HomeLook.STONE, iron.darkened(0.1), 0.012)
+	return LogMesh._done(h)
+
+## вагонетка: дощатый кузов в железных полосах, круглые колёса, уголь горкой
+static func cart_smooth(cols: Array) -> ArrayMesh:
+	var h := HomeLook.new(HomeDef.new())
+	h._r.seed = 9
+	var iron: Color = (cols[IRON] as Color).lerp(Color(0.55, 0.54, 0.58), 0.3)
+	var wood: Color = cols[BEAM]
+	var b := AnimeBuild.new()
+	b.h = h
+	for s: float in [-1.0, 1.0]:
+		for z: float in [-0.45, 0.45]:
+			var o := Vector3(s * 0.44, 0.31, z)
+			b._lathe("metal", o, [Vector2(0.0, -0.02), Vector2(0.07, -0.02), Vector2(0.075, 0.02), Vector2(0.17, 0.02), Vector2(0.18, -0.0), Vector2(0.235, 0.0), Vector2(0.24, 0.02), Vector2(0.21, 0.05), Vector2(0.205, 0.11), Vector2(0.16, 0.12), Vector2(0.15, 0.08), Vector2(0.07, 0.08), Vector2(0.06, 0.15), Vector2(0.0, 0.155)], 22, [iron.darkened(0.1), iron, iron.darkened(0.2)], Vector3(s, 0, 0))
+			for i in 5:
+				var a := TAU * float(i) / 5.0
+				h.box(Transform3D(Basis(Vector3.RIGHT, a), o + Vector3(s * 0.085, cos(a) * 0.11, sin(a) * 0.11)), Vector3(0.03, 0.12, 0.04), HomeLook.STONE, iron.lightened(0.05), 0.01)
+	for z: float in [-0.45, 0.45]:
+		h.bar(Vector3(-0.5, 0.28, z - 0.03), Vector3(0.5, 0.34, z + 0.03), HomeLook.STONE, iron.darkened(0.25), 0.012)
+	h.bar(Vector3(-0.42, 0.33, -0.72), Vector3(0.42, 0.43, 0.72), HomeLook.WOOD, wood.darkened(0.3), 0.03)
+	# стенки: доски, расходятся кверху
+	var y0 := 0.42
+	var y1 := 1.02
+	var w0 := Vector2(0.58, 0.7)
+	var w1 := Vector2(0.78, 0.9)
+	for side in 4:
+		var long := side < 2
+		var s := 1.0 if side % 2 == 0 else -1.0
+		for i in 3:
+			var t0 := float(i) / 3.0
+			var t1 := float(i + 1) / 3.0
+			var m := (t0 + t1) * 0.5
+			var e := w0.lerp(w1, m)
+			var tilt := atan2(w1.x - w0.x, y1 - y0)
+			var hh := (y1 - y0) / 3.0 / cos(tilt) - 0.012
+			var y := lerpf(y0, y1, m)
+			if long:
+				h.box(Transform3D(Basis(Vector3(0, 0, 1), -tilt * s), Vector3(e.x * s, y, 0)), Vector3(0.06, hh, e.y * 2.0), HomeLook.WOOD, h._vary(wood, 0.14), 0.018, 0.005)
+			else:
+				h.box(Transform3D(Basis(Vector3(1, 0, 0), tilt * s), Vector3(0, y, e.y * s)), Vector3(e.x * 2.0, hh, 0.06), HomeLook.WOOD, h._vary(wood, 0.14), 0.018, 0.005)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			h.sweep(PackedVector3Array([Vector3(w0.x * sx, y0 - 0.02, w0.y * sz), Vector3(w1.x * sx, y1 + 0.02, w1.y * sz)]), Vector3(sx, 0, -sz).normalized(), 0.16, 0.13, HomeLook.STONE, iron)
+	for q: Array in [[0.44, 0.0], [1.0, 0.97]]:
+		var e := w0.lerp(w1, q[1]) + Vector2.ONE * 0.035
+		for s: float in [-1.0, 1.0]:
+			h.bar(Vector3(s * e.x - 0.035, float(q[0]) - 0.04, -e.y - 0.03), Vector3(s * e.x + 0.035, float(q[0]) + 0.04, e.y + 0.03), HomeLook.STONE, iron, 0.015)
+			h.bar(Vector3(-e.x - 0.03, float(q[0]) - 0.04, s * e.y - 0.035), Vector3(e.x + 0.03, float(q[0]) + 0.04, s * e.y + 0.035), HomeLook.STONE, iron, 0.015)
+	for i in 5:         # заклёпки
+		for s: float in [-1.0, 1.0]:
+			h.box(Transform3D(Basis.IDENTITY, Vector3(s * (w1.x + 0.07), 1.0, -0.72 + 0.36 * float(i))), Vector3(0.03, 0.045, 0.045), HomeLook.STONE, iron.lightened(0.25), 0.012)
+	var out := LogMesh._done(h)
+	var coal := AnimeRock.build(AnimeRock.pick(cart(), [SEAM, GLINT]), [cols[SEAM], cols[GLINT], cols[SEAM], cols[SEAM]], 9, AnimeRock.mat(true))
+	if coal != null:
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, coal.surface_get_arrays(0))
+		out.surface_set_material(out.get_surface_count() - 1, coal.surface_get_material(0))
+	return out

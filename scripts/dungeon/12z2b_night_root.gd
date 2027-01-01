@@ -197,12 +197,12 @@ func _nr_show(r: Dictionary) -> void:
 		ch.queue_free()
 	match look:
 		"dry":
-			_nr_add(nd, _nr_form("dry", func() -> Mesh: return NightRootMesh.dry().mesh(NightRootMesh.cols(d.root_color.lightened(0.12)), _own_mat(), 0.14)), true)
+			_nr_add(nd, _nr_form("dry", func() -> Mesh: return AnimeBuild.grid(NightRootMesh.dry(), NightRootMesh.cols(d.root_color.lightened(0.12)), _own_mat(), 0.14)), true)
 		"awake":
 			var f: Array = _nr_form("awake", func() -> Array:
 				var two := NightRootMesh.awake()
-				return [(two[0] as VoxGrid).mesh(NightRootMesh.cols(d.root_color), _own_mat(), 0.14),
-					(two[1] as VoxGrid).mesh([Color.BLACK, d.glow_color, d.glow_color, Color.WHITE], _nr_glow_mat(), 0.05)])
+				return [AnimeBuild.grid(two[0], NightRootMesh.cols(d.root_color), _own_mat(), 0.14),
+					AnimeBuild.grid(two[1], [Color.BLACK, d.glow_color, d.glow_color, Color.WHITE], _nr_glow_mat(), 0.05, true, false, true)])
 			_nr_add(nd, f[0], true)
 			r["heart"] = _nr_add(nd, f[1], false)
 			r["light"] = _nr_lamp(nd, d.glow_color, 3.0, 18.0)
@@ -232,7 +232,7 @@ func _nr_show(r: Dictionary) -> void:
 			r["up"] = 0.0
 		"bloom":
 			if _nr_tree():
-				_nr_add(nd, _nr_form("bloom", func() -> Mesh: return NightRootMesh.bloom().mesh(NightRootMesh.cols(d.wood_color, d.petal_1, d.petal_2), _own_mat(), 0.1)), true)
+				_nr_add(nd, _nr_form("bloom", func() -> Mesh: return AnimeBuild.grid(NightRootMesh.bloom(), NightRootMesh.cols(d.wood_color, d.petal_1, d.petal_2), _own_mat(), 0.1)), true)
 			r["light"] = _nr_lamp(nd, d.petal_1.lerp(Color(1.0, 0.85, 0.6), 0.5), 0.0, 16.0)
 			_nr_garden(r)
 			if d.petals_fall:
@@ -268,6 +268,11 @@ func _nr_garden(r: Dictionary) -> void:
 			var fr := RandomNumberGenerator.new()
 			fr.seed = 5 + k
 			var p: Color = [d.petal_1, d.petal_2, d.petal_1.lerp(d.glow_color, 0.6)][k]
+			if AnimeBuild.on():
+				md.plant_color = p
+				md.plant_color2 = Color(0.33, 0.56, 0.26)
+				md.real_flower = 3
+				return AnimePlant.make(md, fr)
 			return PlantGen.build(md, fr, 0.09).mesh([Color.BLACK, Color(0.33, 0.52, 0.24), p, Color(1.0, 0.85, 0.4)], _own_mat(), 0.1))
 		if m == null:
 			continue

@@ -445,7 +445,7 @@ func _cap_tower(p: Dictionary) -> void:
 	_rl_as()
 	var hm := _vox_flush(head)
 	if hm != null:
-		hm.material_override = _own_mat() if not _rl_buildings_on() else hm.material_override
+		_rl_own(hm)
 	p["head"] = head
 	p["eye"] = _mesh_box(head, Vector3(0, 0, 0.85), Vector3(1.15, 0.8, 0.12), d.glow, 3.0)
 	p["blink"] = _mesh_box(head, Vector3(0, 4.3, 0), Vector3.ONE * 0.45, d.glow, 3.0)

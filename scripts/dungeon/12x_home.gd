@@ -415,7 +415,9 @@ func _dom_flush(root: Node3D, ghost := false) -> void:
 	var parts := _rl_parts
 	_rl_parts = []
 	var mi := _vox_flush(root)
-	if mi != null and not ghost and _rl_buildings_real():
+	if mi != null and AnimeBuild.on() and _domd().look == 1:
+		mi.mesh = AnimeBuild.make(parts, rl_kit)
+	elif mi != null and not ghost and _rl_buildings_real():
 		mi.visible = false
 		root.add_child(RealBuild.build(parts, rl_kit))
 

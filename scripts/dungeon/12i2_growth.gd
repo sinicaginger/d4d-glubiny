@@ -550,8 +550,7 @@ func _grow_far(n: Node, m: float) -> void:
 func _grow_glow(root: Node3D, at: Array[Transform3D]) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.24, 0.3, 0.24)
+	var bm := AnimeBuild.small(Vector3(0.24, 0.3, 0.24))
 	mm.mesh = bm
 	mm.instance_count = at.size()
 	for i in at.size():

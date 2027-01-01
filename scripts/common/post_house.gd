@@ -110,7 +110,7 @@ static func _mesh(g: VoxGrid, cols: Dictionary, mat: Material, shade: float) -> 
 	for i in range(1, cols.size() + 1):
 		list.append(cols[i])
 	g.root = g.below   # ниже земли тоже рисуется: на склоне пень не висит
-	return g.mesh(list, mat, shade)
+	return AnimeBuild.grid(g, list, mat, shade, true, false, false, [], 1 if g.s < 0.1 else 2)
 
 # посылки на прилавке и полках, письма, вывеска, сова
 static func things(wood: Color, owl: bool, mat: Material) -> ArrayMesh:

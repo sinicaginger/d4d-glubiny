@@ -235,7 +235,7 @@ func _scr_show(s: Dictionary) -> void:
 	s["node"] = nd
 	_dt_add(nd, _scr_form("%d %d %s %s" % [k.shape, v, s["col"], k.rusty], func() -> Mesh: return ScrapMesh.build(k.shape, v, s["col"], k.rusty)), s["mats"][0], SCR_SEE)
 	if t.moss > 0.0:
-		_dt_add(nd, _scr_form("moss %d %d" % [k.shape, v], func() -> Mesh: return ScrapMesh.moss(k.shape, v).mesh(DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), null, 0.2, false)), s["mats"][1], 90.0)
+		_dt_add(nd, _scr_form("moss %d %d" % [k.shape, v], func() -> Mesh: return AnimeBuild.grid(ScrapMesh.moss(k.shape, v), DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), s["mats"][1], 0.2, false, false, true)), s["mats"][1], 90.0)
 	var size: Vector3 = ScrapMesh.SIZE[k.shape]
 	_dt_solid(nd, Vector3(0, size.y * 0.5 - 0.2, 0), size + Vector3(0, 0.4, 0))
 	for q: Vector2i in s["cells"]:

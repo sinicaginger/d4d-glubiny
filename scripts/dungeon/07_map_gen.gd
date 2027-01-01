@@ -995,9 +995,7 @@ func _mat(col: Color, glow := 0.0) -> StandardMaterial3D:
 
 func _mesh_box(parent: Node3D, pos: Vector3, size: Vector3, col: Color, glow := 0.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	m.mesh = bm
+	m.mesh = AnimeBuild.small(size, 0.12)
 	m.material_override = _mat(col, glow)
 	m.position = pos
 	parent.add_child(m)

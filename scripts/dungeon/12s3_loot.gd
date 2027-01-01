@@ -258,12 +258,22 @@ func _lt_open(it: Dictionary, n: int) -> void:
 # ───── ВИД СУНДУКА ─────
 
 func _lt_chest_file(q: int) -> String:
+	if AnimeBuild.on() and AnimeGear.has("chest_%d" % (clampi(q, 0, 2) + 1)):
+		return "anime:chest_%d" % (clampi(q, 0, 2) + 1)
 	return [_ltc().chest_plain, _ltc().chest_iron, _ltc().chest_gold][clampi(q, 0, 2)]
 
 func _lt_chest_mesh(path: String) -> Dictionary:
 	if _lt_mesh.has(path):
 		return _lt_mesh[path]
 	_lt_mesh[path] = {}
+	if path.begins_with("anime:"):        # рисованный сундук: петля крышки — в мерке модели (tools/anime_gear/chests.py)
+		var nm := path.trim_prefix("anime:")
+		var g := {"k": _ltc().chest_size / 0.22, "hinge": Vector3(0, 0.078, -0.068), "mat": AnimeGear.material(nm)}
+		var nodes: Dictionary = AnimeGear._file(nm)["nodes"]
+		for part: String in nodes:
+			g[part] = [nodes[part], Vector3.ZERO]
+		_lt_mesh[path] = g
+		return g
 	var v := VoxFile.read(path) if path != "" and FileAccess.file_exists(path) else {"error": "нет файла"}
 	if v.has("error"):
 		push_warning("Сундук %s: %s" % [path, v["error"]])
@@ -327,7 +337,7 @@ func _lt_dress(root: Node3D, q: int, yaw: float) -> bool:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.mesh = g[nm][0]
-		mi.material_override = _vs_material(true)
+		mi.material_override = g.get("mat", _vs_material(true))
 		mi.visibility_range_end = 140.0
 		mi.position = g[nm][1]
 		if nm == "lid":

@@ -5810,9 +5810,17 @@ func _surf_shrine(c: Vector2i) -> void:
 	_vox_flush()
 	_static_box(p + Vector3(0, 0.55, 0), Vector3(1.0, 0.7, 1.0))
 	var gem := MeshInstance3D.new()
-	var gm := BoxMesh.new()
-	gm.size = Vector3(0.35, 0.55, 0.35)
-	gem.mesh = gm
+	if AnimeBuild.on():   # гранёный кристалл
+		var cr := SphereMesh.new()
+		cr.radius = 0.24
+		cr.height = 0.8
+		cr.radial_segments = 6
+		cr.rings = 1
+		gem.mesh = cr
+	else:
+		var gm := BoxMesh.new()
+		gm.size = Vector3(0.35, 0.55, 0.35)
+		gem.mesh = gm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.4, 0.95, 1.0) if not used else Color(0.35, 0.38, 0.4)
 	mat.emission_enabled = not used
@@ -6960,6 +6968,8 @@ func _tree_pair(tg: TreeGen, b: SurfaceBiomeDef, far: bool) -> Array:
 	var cl := _tree_colors(tg.d, b)
 	if _rl_trees_on():
 		return _rl_tree_pair(tg, cl, far) + [null]
+	if AnimeBuild.on() and not tg.real_fronds.is_empty():   # пальмы
+		return [AnimePlant.palm(tg, cl[0], cl[1], cl[2]), AnimePlant.palm(tg, cl[0], cl[1], cl[2], true) if far else null, null]
 	return [tg.mesh(cl[0], cl[1], cl[2], _tree_mat(), true), tg.far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far else null,
 		tg.far().far().mesh(cl[0], cl[1], cl[2], _own_mat()) if far and _wdef().far_rough else null]
 

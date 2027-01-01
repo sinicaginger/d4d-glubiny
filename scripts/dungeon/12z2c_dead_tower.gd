@@ -18,6 +18,7 @@ var _dt_root: NightRootDef = null    # настройки корня со сло
 var _dt_built := false
 var _dt_sum := ""
 var _dt_forms := {}
+var _dt_soon := [-1, null]   # цветущий мох вышки: задание и готовая сетка
 var _dt_say := 0.0
 
 func _dtd() -> DeadTowerDef:
@@ -178,6 +179,7 @@ func _nr_clear() -> void:
 func _nr_build() -> void:
 	_dt_built = _dtd().enabled
 	_dt_sum = FileWatch.md5(DT_FILE)
+	_dt_soon_drop()
 	_dt_forms.clear()
 	super()
 
@@ -203,6 +205,7 @@ func _dt_mats() -> Array:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://shaders/old_yard.gdshader")
 		m.set_shader_parameter("part", i)
+		m.set_shader_parameter("soft", AnimeBuild.on())
 		m.set_shader_parameter("rust", t.rust)
 		m.set_shader_parameter("moss_color", t.moss_color)
 		m.set_shader_parameter("moss", t.moss)
@@ -316,7 +319,7 @@ func _dt_make(r: Dictionary) -> void:
 	far.visibility_range_begin = DT_FAR
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r["moss_mi"] = _dt_add(tw, null, mats[1], 110.0)
-	var cl := _dt_add(tw, _dt_form("climb", func() -> Mesh: return DeadTowerMesh.climbers().mesh(NightRootMesh.cols(_nrd().root_color.darkened(0.45)), null, 0.14)), mats[2], DT_FAR)
+	var cl := _dt_add(tw, _dt_form("climb", func() -> Mesh: return AnimeBuild.grid(DeadTowerMesh.climbers(), NightRootMesh.cols(_nrd().root_color.darkened(0.45)), mats[2], 0.14, true, false, true)), mats[2], DT_FAR)
 	(r["night"] as Array).append(cl)
 	for i in 4:
 		var a := DeadTowerMesh.corner(i, 0.0)
@@ -476,7 +479,7 @@ func _dt_boxes(r: Dictionary) -> void:
 		if open:
 			(r["night"] as Array).append(_dt_add(nd, _dt_form("stares", func() -> Mesh: return DeadTowerMesh.stares()), mats[2], 90.0))
 		if t.moss > 0.0:
-			_dt_add(nd, _dt_form("bmoss%d" % i, func() -> Mesh: return DeadTowerMesh.box_moss(i).mesh(DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), null, 0.2, false)), mats[1], 110.0)
+			_dt_add(nd, _dt_form("bmoss%d" % i, func() -> Mesh: return AnimeBuild.grid(DeadTowerMesh.box_moss(i), DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), mats[1], 0.2, false, false, true)), mats[1], 110.0)
 		_dt_solid(nd, Vector3(0, DeadTowerMesh.BOX.y * 0.5 - 0.3, 0), DeadTowerMesh.BOX + Vector3(0, 0.6, 0))
 
 func _dt_fence(r: Dictionary) -> void:
@@ -522,7 +525,7 @@ func _dt_panel(to: Node3D, xf: Transform3D, v: int, hard: bool, mats: Array, lin
 	var nt := _dt_add(nd, _dt_form("net", func() -> Mesh: return DeadTowerMesh.net()), link, 110.0)
 	nt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if t.moss > 0.0:
-		_dt_add(nd, _dt_form("fmoss%d" % v, func() -> Mesh: return DeadTowerMesh.fence_moss(v).mesh(DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), null, 0.2, false)), mats[1], 90.0)
+		_dt_add(nd, _dt_form("fmoss%d" % v, func() -> Mesh: return AnimeBuild.grid(DeadTowerMesh.fence_moss(v), DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color), mats[1], 0.2, false, false, true)), mats[1], 90.0)
 	if hard:
 		_dt_solid(nd, Vector3(DeadTowerMesh.PANEL * 0.5, DeadTowerMesh.FENCE_H * 0.5, 0), Vector3(DeadTowerMesh.PANEL, DeadTowerMesh.FENCE_H + 0.8, 0.12), CAP_FENCE)
 
@@ -582,7 +585,7 @@ func _dt_eye_make(e: Dictionary, r: Dictionary) -> void:
 	(e["tw"] as Node3D).add_child(head)
 	_dt_add(head, _dt_form("lamp", func() -> Mesh: return DeadTowerMesh.lamp(t.metal.darkened(0.12), t.rusty)), mats[0], DT_FAR)
 	var ball := _dt_add(head, _dt_form("ball", func() -> Mesh:
-		return _dt_lit(DeadTowerMesh.eyeball().mesh([Color.BLACK, Color(0.6, 0.55, 0.56), Color(0.45, 0.06, 0.05), t.glow_color, Color(0.01, 0.01, 0.01)], null, 0.1, false), t.glow_color)), mats[2], DT_FAR)
+		return _dt_lit(AnimeBuild.grid(DeadTowerMesh.eyeball(), [Color.BLACK, Color(0.6, 0.55, 0.56), Color(0.45, 0.06, 0.05), t.glow_color, Color(0.01, 0.01, 0.01)], mats[2], 0.1, false, true, true), t.glow_color)), mats[2], DT_FAR)
 	ball.position.z = -0.45
 	var sp := SpotLight3D.new()
 	sp.position.z = -1.6
@@ -666,9 +669,29 @@ func _dt_show(r: Dictionary) -> void:
 	r["moss"] = look
 	var t := _dtd()
 	var d := _nrd()
+	var mats1: Material = r["mats"][1]
+	if look == "bloom" and _dt_soon[0] >= 0:   # цветущий мох уже готовится в стороне
+		WorkerThreadPool.wait_for_task_completion(_dt_soon[0])
+		_dt_soon[0] = -1
+		_dt_forms["tmoss_bloom"] = _dt_soon[1]
+	var vg: VoxGrid = _dt_form("tmoss", func() -> VoxGrid: return DeadTowerMesh.pylon_moss())
 	(r["moss_mi"] as MeshInstance3D).mesh = _dt_form("tmoss_" + look, func() -> Mesh:
 		var cols := DeadTowerMesh.moss_cols(t.moss_color, d.petal_1, d.petal_2) if look == "bloom" else DeadTowerMesh.moss_cols(t.moss_color, t.moss_color, t.moss_color.lightened(0.05))
-		return (_dt_form("tmoss", func() -> VoxGrid: return DeadTowerMesh.pylon_moss()) as VoxGrid).mesh(cols, null, 0.2, false))
+		return AnimeBuild.grid(vg, cols, mats1, 0.2, false, false, true))
+	if AnimeBuild.on() and look == "moss" and _dt_soon[0] < 0 and not _dt_forms.has("tmoss_bloom"):   # иначе игра замерла бы на секунду, когда вышка оживает
+		var out := [-1, null]
+		var bloom := DeadTowerMesh.moss_cols(t.moss_color, d.petal_1, d.petal_2)
+		_dt_soon = out
+		out[0] = WorkerThreadPool.add_task(func() -> void: out[1] = AnimeBuild.soften(vg, bloom, [], 2, mats1))
+
+func _exit_tree() -> void:
+	_dt_soon_drop()
+	super()
+
+func _dt_soon_drop() -> void:
+	if _dt_soon[0] >= 0:
+		WorkerThreadPool.wait_for_task_completion(_dt_soon[0])
+	_dt_soon = [-1, null]
 
 # во сколько раз труднее вышка номер i
 func _dt_mul(i: int, k := 1.0) -> float:

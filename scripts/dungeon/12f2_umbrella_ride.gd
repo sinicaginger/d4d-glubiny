@@ -312,8 +312,7 @@ func _ur_spray(on: bool) -> void:
 		p.gravity = Vector3(0, -9.0, 0)
 		p.scale_amount_min = 0.4
 		p.scale_amount_max = 1.1
-		var bx := BoxMesh.new()
-		bx.size = Vector3.ONE * 0.075
+		var bx := AnimeBuild.dot(0.075)
 		var m := StandardMaterial3D.new()
 		m.albedo_color = Color(0.86, 0.95, 1.0, 0.8)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
