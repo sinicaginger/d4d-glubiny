@@ -2717,6 +2717,7 @@ func _needs_tick(delta: float) -> void:
 			if Vector3(float(pl[1]), float(pl[2]), float(pl[3])).distance_to(pp) < wd.warm_radius * (1.0 if String(pl[0]) == "fire" else 0.6):
 				warm_src = true
 				break
+	_wet = _rain_wet()
 	_climate_heat_tick(dt)   # жара биома и зонтик (12b2_climate.gd)
 	# тепло
 	if not surface:
@@ -2732,6 +2733,8 @@ func _needs_tick(delta: float) -> void:
 		for sl: String in ["head", "body", "feet"]:
 			if not (equip.get(sl, {}) as Dictionary).is_empty():
 				cloth += 1
+		if _wet > 0.0:   # дождь: солнце не греет, холод сверху ночного
+			rate = maxf(rate, 0.0) + wd.rain_cold * _wet
 		rate = _climate_cold(rate, cloth, dt)   # одежда и мороз биома
 		if rate > 0.0 and riding and not driving:
 			rate *= 1.3   # ветер в полёте
@@ -2755,6 +2758,12 @@ func _needs_tick(delta: float) -> void:
 			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+	if _wet > 0.0 and need_warm < 90.0 and not warm_src:
+		for q: Dictionary in items:
+			if String(q["text"]) in ["Холодно", "Прохладно"]:
+				items.erase(q)
+				break
+		items.append({"text": "Мокнешь", "hint": "под крышу, к огню или под зонтик", "frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	_climate_items(items)
 	# холод и жара — одна полоска от середины, под последней из таких строк
 	var line := true
@@ -2771,6 +2780,28 @@ func _needs_tick(delta: float) -> void:
 		_needs_shown = key
 		if hud_ui.has_method("set_needs"):
 			hud_ui.set_needs(items)
+
+var _wet := 0.0   # как сильно герой мокнет прямо сейчас, 0…1
+
+# дождь достаёт героя: 0 — сухо. Крыша, скала или мост над головой, машина, раскрытый зонтик и дождевик спасают
+func _rain_wet() -> float:
+	var wd := _wdef()
+	if wd.rain_cold <= 0.0 or not surface or not _wx_active():
+		return 0.0
+	var k := clampf(_wx_f("rain", 0.0), 0.0, 1.0)
+	var p := player.global_position
+	if k < 0.05 or _rain_roof(p) or get("swimming") == true or _parasol_on() or _umbrella_open() or driving and get("_veh_drv") != 1:   # 1 — мотоцикл, он без крыши
+		return 0.0
+	k *= 1.0 - minf(1.0, _lt_fx("rain"))
+	if k > 0.0:
+		var from := p + Vector3(0, 1.9, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 25, 0))
+		q.exclude = [player.get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return 0.0
+		if _tree_crowded(tree_foot, Vector2(p.x, p.z), 0.0):
+			k *= 0.4
+	return k
 
 # в доме или таверне (под крышей): пол домов — _surf_cut
 func _indoors(p: Vector3) -> bool:
