@@ -22,6 +22,7 @@ func _plat_blocks() -> void:
 	rng.seed = hash("plateau wall") + int(surf_loc.get("seed", 1))
 	var body := StaticBody3D.new()
 	body.name = "PlateauWall"
+	body.collision_layer = 1 | ROCK_LAYER
 	var groups := {}
 	var taken := {}          # где столбы уже стоят: по квадратам в 3 м
 	var n := 0
