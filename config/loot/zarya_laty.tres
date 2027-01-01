@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Рассветные латы"
+description = "Тёплые с утра, даже в тени."
+icon = "lt_zarya_laty"
+kind = 3
+rarity = 2
+weight = 0.5
+places = Array[String](["meadow", "keep", "tower"])
+mobs = Array[String](["keep_knight"])
+mob_chance = 0.05
+armor = 3.5
+stamina = 2.0
