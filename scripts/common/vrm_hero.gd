@@ -41,9 +41,9 @@ static func list() -> PackedStringArray:
 
 ## какая модель у этого человека («» — никакой). Пока — только у самого героя (мета hero_self, 05c_worn.gd)
 static func want(model: Node) -> String:
-	var look: Variant = model.get_meta("look") if model.has_meta("look") else null
-	if not model.has_meta("hero_self") and not (look is HeroLookDef and (look as HeroLookDef).has_meta("folk")):      # житель своей расы — тоже собран из частей
+	if not model.has_meta("hero_self"):
 		return ""
+	var look: Variant = model.get_meta("look") if model.has_meta("look") else null
 	var nm := pick(look as HeroLookDef)
 	if nm == HeroMaker.NAME:
 		return nm if HeroMaker.ready() else ""

@@ -27,7 +27,7 @@ const COVER := {
 	"greaves": [["leg", -1.0, 0.33, "all"], ["leg", 0.3, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"helmet": [["head", 1.44, 3.0, "extra"]],
 	# одежда с рукавами: низ куртки — по длине вещи
-	"padded": JACKET, "tulup": COAT, "lt_dozhdevik": COAT, "lt_mantiya": COAT, "lt_mundir": JACKET, "lt_pancir": JACKET, "lt_shuba": COAT, "lt_kurtka": CROP, "lt_pustota": COAT,
+	"padded": JACKET, "tulup": COAT, "lt_dozhdevik": COAT, "lt_mantiya": COAT, "lt_mundir": JACKET, "lt_pancir": JACKET, "lt_shuba": COAT, "lt_kurtka": CROP, "lt_pustota": COAT, "lt_zarya_laty": JACKET, "lt_zarya_plashch": [],
 	"mail": [["torso", 0.80, 1.255, "all"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 0.9, "all"]],
 	"nakidka": [["torso", 1.02, 1.5, "extra"], ["torso", 0.6, 0.945, "extra"], ["leg", 0.8, 1.0, "extra"], ["torso", 1.13, 1.5, "top"], ["torso", 1.12, 1.29, "body"], ["arm", -1.0, 0.42, "all"]],
 	"lt_tina": [["torso", 1.02, 1.5, "extra"], ["torso", 0.6, 0.945, "extra"], ["leg", 0.8, 1.0, "extra"], ["torso", 1.13, 1.5, "top"], ["torso", 1.12, 1.29, "body"], ["arm", -1.0, 0.42, "all"]],
@@ -36,17 +36,19 @@ const COVER := {
 	"swift_boots": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_motylek": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"valenki": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"lt_zarya_sapogi": [["leg", -1.0, 0.36, "all"], ["leg", 0.28, 0.52, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_galoshi": [["leg", -1.0, 0.20, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_koshki": [["leg", -1.0, 0.24, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_kedy": LOW, "lt_lasty": LOW, "lt_tapki": LOW,
 	# шапки: прячется заколка и прочее в волосах
 	"hood": HAT, "kettle_hat": HAT, "ushanka": HAT, "lt_kaska": HAT, "lt_kastryulya": HAT, "lt_ochki": HAT, "lt_protivogaz": HAT, "lt_roga": HAT, "lt_solomennaya": HAT, "lt_venok": [], "lt_maska": []}
-const NECK := {"tulup": true, "nakidka": true, "lt_tina": true, "lt_pustota": true, "lt_dozhdevik": true, "lt_mantiya": true, "lt_mundir": true, "lt_shuba": true}      # свой воротник: шарф героя убирается
+const NECK := {"lt_zarya_laty": true, "tulup": true, "nakidka": true, "lt_tina": true, "lt_pustota": true, "lt_dozhdevik": true, "lt_mantiya": true, "lt_mundir": true, "lt_shuba": true}      # свой воротник: шарф героя убирается
 # волосы приминаются под купол: край шапки спереди, сбоку, сзади (высота по мерке)
 const HELM := {"helmet": [], "hood": [1.545, 1.28, 1.26], "kettle_hat": [1.515, 1.515, 1.515], "ushanka": [1.507, 1.46, 1.46], "lt_kaska": [1.51, 1.51, 1.51], "lt_kastryulya": [1.514, 1.514, 1.514],
 	"lt_ochki": [1.515, 1.37, 1.41], "lt_roga": [1.515, 1.445, 1.435], "lt_solomennaya": [1.518, 1.518, 1.518]}
+const CALM := {"lt_zarya_plashch": true}     # глубокие складки: без светлого края, иначе по ним идут белые полосы
 const GLOVE := {"armor": true}     # на кистях перчатки: своя сетка по руке героя
-const WIDE := {"armor": 0.16, "mail": 0.08, "padded": 0.05, "tulup": 0.16, "lt_dozhdevik": 0.14, "lt_mantiya": 0.16, "lt_mundir": 0.14, "lt_pancir": 0.12, "lt_shuba": 0.2, "lt_kurtka": 0.03, "nakidka": 0.05, "lt_tina": 0.07, "lt_pustota": 0.16}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
+const WIDE := {"lt_zarya_laty": 0.14, "armor": 0.16, "mail": 0.08, "padded": 0.05, "tulup": 0.16, "lt_dozhdevik": 0.14, "lt_mantiya": 0.16, "lt_mundir": 0.14, "lt_pancir": 0.12, "lt_shuba": 0.2, "lt_kurtka": 0.03, "nakidka": 0.05, "lt_tina": 0.07, "lt_pustota": 0.16}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
 
 # мелкое оружие: из кубиков оно было великовато
 const SMALL := {"metatelnye_nozhi": 0.42, "prascha": 0.6, "lt_rogatka": 0.5, "knut": 0.75, "kinzhal": 0.8, "lt_piyavka": 0.8, "lt_led_klyk": 0.8, "kisten": 0.8, "lt_slizkisten": 0.8}
@@ -116,6 +118,8 @@ static func material(nm: String, ov := {}) -> ShaderMaterial:
 		if ov.has("W"):      # редкость: сталь чуть окрашена
 			var w: Color = ov["W"]
 			m.set_shader_parameter("steel", Color.WHITE.lerp(w / maxf(w.v, 0.01), 0.4))
+		if CALM.has(nm):
+			m.set_shader_parameter("border", 0.0)
 		if dye != null:
 			var c2: Color = dye
 			m.set_shader_parameter("dye", Color(c2.r, c2.g, c2.b, 1.0))

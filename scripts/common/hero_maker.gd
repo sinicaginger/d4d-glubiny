@@ -118,7 +118,7 @@ static func _pick(l: Array, i: int) -> Variant:
 ## собрать по внешности. Ответ — как у VrmHero._load
 static func src(d: HeroLookDef) -> Dictionary:
 	var sex := "girl" if d.mk_sex == 0 else "boy"
-	var geo := [d.get_meta("folk", ""), sex, d.mk_build, d.mk_head, d.mk_front, d.mk_back, d.mk_extra, d.mk_ears, d.mk_tail, d.mk_eye_shape, d.mk_eye_size, d.mk_brow, d.mk_face, d.mk_smile,
+	var geo := [sex, d.mk_build, d.mk_head, d.mk_front, d.mk_back, d.mk_extra, d.mk_ears, d.mk_tail, d.mk_eye_shape, d.mk_eye_size, d.mk_brow, d.mk_face, d.mk_smile,
 		d.mk_top, d.mk_bottom, d.mk_shoes, d.mk_neck, d.mk_belts, d.mk_bracers]
 	var key := str(geo)
 	if not _made.has(key):
@@ -128,7 +128,7 @@ static func src(d: HeroLookDef) -> Dictionary:
 		o["stamp"] = hash(key)
 		_made[key] = o
 		_order.append(key)
-		if _order.size() > 14:
+		if _order.size() > 6:
 			var old: Dictionary = _made[_order[0]]
 			_made.erase(_order[0])
 			_order.remove_at(0)
