@@ -285,7 +285,7 @@ func _input(event: InputEvent) -> void:
 		_car_key(k)   # фары; перевернулась — на колёса
 	elif k == KEY_F and _rope_key_take():
 		pass   # верёвка рядом — снова в рюкзаке
-	elif k == _key_code(CFG.key_kick):
+	elif CFG.kick_on and k == _key_code(CFG.key_kick):
 		if _ro_on():
 			player.rotation.y = _face_yaw()   # пинок — к курсору
 		_kick()

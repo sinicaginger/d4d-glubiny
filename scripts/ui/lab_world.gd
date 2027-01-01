@@ -92,7 +92,7 @@ const SWITCHES := [
 	["Машина с большими колёсами (без галочки — прежний внедорожник)", "res://config/transport.tres", "car_big"],
 	["Птица летает", W, "mount_fly"], ["Птиц надо приручать", "res://config/bird_fields.tres", "tame"],
 	["Как двигаться"], ["Прежнее лазание по скалам (когда карабканье выключено)", GC, "wall_climb"],
-	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Кувырок", GC, "dodge_enabled"],
+	["Плавание", GC, "swim_enabled"], ["Красться", GC, "sneak_on"], ["Кувырок", GC, "dodge_enabled"], ["Пинок ногой", GC, "kick_on"],
 	["Вещи и сундуки"], ["Сундук — модель с крышкой (без галочки — картинка)", "res://config/loot.tres", "chest_model"], ["Одинокие сундуки, на квадратный километр (при лагерях убраны)", "res://config/loot.tres", "more_chests"], ["Шансы выпасть с врага: множитель", "res://config/loot.tres", "mob_k"], ["С хозяев полян и пещер всегда что-нибудь падает", "res://config/loot.tres", "boss_sure"], ["Вещи выпрыгивают из побеждённых врагов", "res://config/loot.tres", "mob_hop"], ["Размер того, что выпало с врага", "res://config/loot.tres", "mob_size"], ["Случайные «+5» вместо вещи из списка, доля", "res://config/loot.tres", "random_share"], ["Редкие вещи на земле светятся", "res://config/loot.tres", "shine"], ["", "res://config/loot/", "enabled"],
 	["Чудеса"], ["Все чудеса сразу (попробовать)", "res://config/wonders.tres", "start_all"], ["Где находятся", "res://config/wonders.tres", "way"], ["Луч света над чудом", "res://config/wonders.tres", "beam"], ["Жители рассказывают, где искать", "res://config/wonders.tres", "rumors"], ["Вместо колец и сапог «+5» чаще полезное, доля", "res://config/wonders.tres", "fewer_plain"],
 	["Дороги"],
