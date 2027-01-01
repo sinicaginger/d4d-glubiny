@@ -131,6 +131,7 @@ func _mv_start(e: Dictionary, m: MoveDef, dir: Vector3) -> void:
 	e["mv_dir"] = dir
 	e["face"] = dir
 	e["hit"] = false
+	e.erase("cue_t")
 	e.erase("mv_from")
 	e["mv_cd"] = m.cooldown * randf_range(0.8, 1.25) / maxf(0.1, _fd().moves_often * CFG.enemy_aggression) * (0.55 if _mv_host(e) else 1.0) \
 			* (0.7 if _mv_host(e) and float(e["hp"]) < float(e["max_hp"]) * 0.5 else 1.0)
@@ -256,7 +257,10 @@ func _update_enemies(delta: float) -> void:
 		if not bool(z["fell"]) and float(z["t"]) > warn - 0.32 and m.look in [1, 2, 3, 4]:
 			z["fell"] = true
 			_mv_fall(z)
+		if m.block and m.damage > 0.0:   # можно отбить: звезда парирования (11a2_parry_cue.gd)
+			e["cue_t"] = maxf(0.0, warn - float(z["t"])) if GroundMark.inside(z["s"], player.global_position, 0.6) else INF
 		if float(z["t"]) >= warn:
+			e.erase("cue_t")
 			_mv_zones.remove_at(i)
 			GroundMark.flash(node)
 			_mv_hit(z)

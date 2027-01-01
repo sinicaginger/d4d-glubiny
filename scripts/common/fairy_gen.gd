@@ -11,6 +11,7 @@ var roots: Array = []            # корни по точкам: под ними
 var ropes: Array = []            # пряди: [верх, длина, ширина, наружу]
 var mid := Vector3.ZERO          # середина кроны
 var size := Vector3.ONE          # её полуоси
+var leaf_at := PackedVector3Array()   # где на самом деле выросли веточки (пишет FairyMesh): на них висят плоды и фонарики
 var caps: Array = []             # шляпки: [середина низа, радиус, высота, наклон]
 var _r: RandomNumberGenerator
 

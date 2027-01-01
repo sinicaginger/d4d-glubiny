@@ -1,0 +1,15 @@
+{
+	"Существа": "Creatures",
+	"Враги": "Enemies",
+	"Каждая стихия сильнее той, что после стрелки": "Each element beats the one after the arrow",
+	"сильнее": "beats",
+	"слабее": "loses to",
+	"Помогает": "Helps",
+	"Где искать": "Where to look",
+	"Нрав": "Temper",
+	"Любит": "Loves",
+	"Где встречен": "Where you met it",
+	"Повадки": "Habits",
+	"Добыча": "Loot",
+	"Кузнецу за работу: %d золота": "Smith's fee: %d gold"
+}
