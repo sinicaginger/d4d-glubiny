@@ -13,6 +13,7 @@ extends "res://scripts/dungeon/07c_prefabs.gd"
 var _lk_n := 8                         # столбиков на клетку
 var _lk_vs := 0.25                     # размер кубика, м
 var _lk_ins := 0.0                     # на сколько стены коридора выступают внутрь, м
+var _lk_soft := false                  # столбики для гладких стен
 var _lk_grid := false                  # ровная сетка (grid_cubes): без шума, стены по клеткам
 var _lk_w := 0                         # ширина карт шума в столбиках
 var _lk_h := 0
@@ -56,7 +57,8 @@ func _lk_noise(src: FastNoiseLite, seed_add: int) -> PackedByteArray:
 func _lk_prepare() -> void:
 	_lk_cg = _cave_gen()
 	_lk_grid = CFG.grid_cubes
-	_lk_n = maxi(1, int(round(CELL / (CFG.grid_cube if _lk_grid else CFG.look_voxel))))
+	_lk_soft = bool(call("_cv_smooth"))   # рисованные стены (07d2_cave_look.gd): столбики крупнее, высоты без ступенек
+	_lk_n = maxi(1, int(round(CELL / (CFG.grid_cube if _lk_grid else float(call("_cv").get("detail")) if _lk_soft else CFG.look_voxel))))
 	_lk_vs = CELL / float(_lk_n)
 	_lk_ins = _corr_inset()
 	_lk_w = MAP_W * _lk_n
@@ -338,10 +340,7 @@ func _lk_open_main(gx: int, gz: int, ref: Vector2i, sd: float, lx := 0.0, lz := 
 	var pi := clampi(gz, 0, _lk_h - 1) * _lk_w + clampi(gx, 0, _lk_w - 1)
 	# пол: кочки по шуму (±floor_relief кубиков) и осыпь у стен; в яме — дно без рельефа
 	if lo >= fh - 0.01:
-		var bump := int(round((float(_lk_floor[pi]) / 255.0 * 2.0 - 1.0) * float(cg.floor_relief) * 1.4))
-		bump = clampi(bump, -cg.floor_relief, cg.floor_relief)
-		var scree := cg.floor_scree * clampf((sd + 0.9) / 0.9, 0.0, 1.0)
-		lo = fh + float(bump) * vs + floorf(scree / vs) * vs
+		lo = fh + _lk_bump(pi, sd)
 	# потолок: неровный, сосульки; над полом остаётся не меньше 2.6 м
 	var drop := cg.ceiling_relief * float(_lk_ceil[pi]) / 255.0
 	var sp := float(_lk_spike[pi]) / 255.0
@@ -349,7 +348,7 @@ func _lk_open_main(gx: int, gz: int, ref: Vector2i, sd: float, lx := 0.0, lz := 
 		drop += (cg.stalactite_threshold - sp) / cg.stalactite_threshold * cg.stalactite_length
 	drop = minf(drop, maxf(0.0, hi - fh - 2.6))
 	if hi - fh >= 2.6:
-		hi = maxf(fh + 2.6, floorf((hi - drop) / vs + 0.001) * vs)
+		hi = maxf(fh + 2.6, hi - drop if _lk_soft else floorf((hi - drop) / vs + 0.001) * vs)
 	var pi_w := float(_lk_edge[pi]) / 255.0
 	# обрывы: край верхней площадки осыпается, с соседнего нижнего потолка свисает неровный край
 	var ups: Array = []
@@ -439,8 +438,6 @@ func _vis_floor(p: Vector3) -> float:
 	var gx := floori(p.x / _lk_vs)
 	var gz := floori(p.z / _lk_vs)
 	var pi := clampi(gz, 0, _lk_h - 1) * _lk_w + clampi(gx, 0, _lk_w - 1)
-	var bump := int(round((float(_lk_floor[pi]) / 255.0 * 2.0 - 1.0) * float(_lk_cg.floor_relief) * 1.4))
-	bump = clampi(bump, -_lk_cg.floor_relief, _lk_cg.floor_relief)
 	var lx := p.x - float(c.x) * CELL
 	var lz := p.z - float(c.y) * CELL
 	var dmin := 9.0
@@ -448,8 +445,16 @@ func _vis_floor(p: Vector3) -> float:
 		if _lk_t(c + d) == ROCK:
 			dmin = minf(dmin, _lk_dist(lx, lz, d))
 	var sd := -dmin + (_lk_ins if _lk_ins > 0.0 and _is_corr(c) else 0.0)
+	return fh + _lk_bump(pi, sd)
+
+# кочка и осыпь у стены, м над полом клетки. sd — сколько до стены (меньше нуля — в проходе)
+func _lk_bump(pi: int, sd: float) -> float:
+	var k := float(_lk_floor[pi]) / 255.0 * 2.0 - 1.0
 	var scree := _lk_cg.floor_scree * clampf((sd + 0.9) / 0.9, 0.0, 1.0)
-	return fh + float(bump) * _lk_vs + floorf(scree / _lk_vs) * _lk_vs
+	if _lk_soft:
+		return k * float(call("_cv").get("floor_bumps")) + scree * 0.7
+	var bump := clampi(int(round(k * float(_lk_cg.floor_relief) * 1.4)), -_lk_cg.floor_relief, _lk_cg.floor_relief)
+	return float(bump) * _lk_vs + floorf(scree / _lk_vs) * _lk_vs
 
 # Боковая грань растёт только вниз (под землю/в пол), верх и пол — только вбок. Раньше боковые грани
 # росли во все стороны и торчали на 6 мм над верхом кубика и за его угол — на каждом ребре было «двойное ребро».

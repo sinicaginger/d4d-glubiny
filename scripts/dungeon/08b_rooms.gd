@@ -921,7 +921,7 @@ func _spawn_flights() -> void:
 		var mid := Vector3(start.x, top, start.z) + slope * 0.5
 		body.transform = Transform3D(Basis(side, nrm, z), mid - nrm * 0.2)
 		world_root.add_child(body)
-		if _vox_walls() and _lk_mat != null:
+		if _vox_walls() and _lk_mat != null and not bool(call("_cv_on")):
 			_flight_voxels(fl, stone)
 			continue
 		var per := 4

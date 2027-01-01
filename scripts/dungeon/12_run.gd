@@ -285,6 +285,7 @@ func _biome_air() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if lit > 0.0 else _air_was["as"]
 	env.ambient_light_color = (biome["light"] as Color).lerp(Color.WHITE, 0.45) if lit > 0.0 else _air_was["ac"]
 	env.ambient_light_energy = lit if lit > 0.0 else float(_air_was["ae"])
+	call("_cv_air")   # рисованные пещеры: темнота вместо яркого тумана (07d2_cave_look.gd)
 
 func _theme_of(b: Dictionary, extra_dark := 0.0) -> Dictionary:
 	var wall: Color = b["wall"]
