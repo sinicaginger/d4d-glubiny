@@ -151,7 +151,7 @@ func _own_glue(e: Dictionary, time: float) -> void:
 	var p := (e["node"] as Node3D).global_position
 	var box := _gf_body(e)
 	var n := _ask_node(p)
-	AskFx.resin(n, box.x, box.y, AMBER)
+	AskFx.resin(n, box.x, box.y)
 	_gf_pop(n, maxf(0.1, t - 0.4))
 	_gf.append({"k": GF_ROOTS, "t": t, "node": n, "e": e, "at": p, "hp": float(e["hp"]), "next": 0.2})
 	_burst(p + Vector3(0, 0.5, 0), AMBER, 10, 2.5)

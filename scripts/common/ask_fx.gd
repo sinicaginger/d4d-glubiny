@@ -264,22 +264,18 @@ static func sprout(root: Node3D, tall: float, r: float, leaf_col: Color) -> void
 
 ## что держит врага: 0 — лёд, 1 — корни, 2 — сон
 # враг застыл в янтаре: прозрачная глыба выше травы, внизу натёкшая лужа
-static func resin(root: Node3D, w: float, h: float, col: Color) -> void:
+static func resin(root: Node3D, w: float, h: float) -> void:
+	# без света: небо красит прозрачное в розовое
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(col, 0.5)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.roughness = 0.05
-	m.metallic_specular = 0.9
-	m.rim_enabled = true
-	m.rim = 1.0
-	m.rim_tint = 0.3
-	m.emission_enabled = true
-	m.emission = col.darkened(0.2)
-	m.emission_energy_multiplier = 0.45
+	m.albedo_color = Color(1.0, 0.55, 0.03, 0.55)
 	var thick := m.duplicate() as StandardMaterial3D
-	thick.albedo_color = Color(col.darkened(0.08), 0.92)
+	thick.albedo_color = Color(0.95, 0.45, 0.02, 0.9)
+	var rim := mat("shell", {"tint": Color(1.0, 0.8, 0.35), "core": 0.05, "glow": 0.5})
 	var t := maxf(h * 0.62, 0.95)
 	put(root, ball(), m, Vector3(0, t * 0.42, 0), Vector3(w + 0.28, t * 0.62, w + 0.24))
+	put(root, ball(), rim, Vector3(0, t * 0.42, 0), Vector3(w + 0.31, t * 0.65, w + 0.27))
 	put(root, ball(), thick, Vector3(0, 0.02, 0), Vector3(w + 0.6, 0.12, w + 0.55))
 	for i in 7:
 		var a := i * TAU / 7.0
