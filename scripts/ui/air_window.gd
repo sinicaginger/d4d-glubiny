@@ -1,19 +1,36 @@
-extends RefCounted
+extends Node
 ## ОКНО БЕЗ РАМКИ для вида «Воздух» (config/ui_look.tres → windows): пауза, настройки и «Создатели» как главное меню.
 ## Рамки нет, буквы белые прямо на мире, кнопки без рамок (flat_button.gd), под буквами — тающая тень. В других видах окно прежнее.
 
 const SHADE := 0.42     # густота тени под буквами
 const FADE := 420.0     # на сколько пикселей она тает вбок
 
-## shade: "" — без тени (мир и так размыт), "right" — от окна до правого края экрана, "both" — тает в обе стороны
+var _panel: PanelContainer
+var _shade_kind := ""
+var _hidden: Array[Control] = []
+
+## shade: "" — без тени (мир и так размыт), "right" — от окна до правого края экрана, "both" — тает в обе стороны.
+## Помощник живёт внутри окна и уходит вместе с ним: сцену сменили — менять вид уже некому
 static func make(panel: PanelContainer, shade := "", hidden: Array[Control] = []) -> void:
-	panel.draw.connect(func() -> void:
-		if panel.has_meta("air_win") and shade != "":
-			_shade(panel, shade))
-	panel.item_rect_changed.connect(panel.queue_redraw)   # окно сдвинулось — тень остаётся у краёв экрана
-	var put := func() -> void: _put(panel, hidden, shade)
-	panel.ready.connect(put, CONNECT_ONE_SHOT) if not panel.is_node_ready() else put.call()
-	UiLook.me.changed.connect(put)
+	var w := (load("res://scripts/ui/air_window.gd") as GDScript).new() as Node
+	w.name = "AirWindow"
+	w._panel = panel
+	w._shade_kind = shade
+	w._hidden = hidden
+	panel.add_child(w)
+
+func _ready() -> void:
+	_panel.draw.connect(_draw_shade)
+	_panel.item_rect_changed.connect(_panel.queue_redraw)   # окно сдвинулось — тень остаётся у краёв экрана
+	UiLook.me.changed.connect(_look)
+	_look()
+
+func _look() -> void:
+	_put(_panel, _hidden, _shade_kind)
+
+func _draw_shade() -> void:
+	if _panel.has_meta("air_win") and _shade_kind != "":
+		_shade(_panel, _shade_kind)
 
 static func _put(panel: PanelContainer, hidden: Array[Control], shade: String) -> void:
 	var on := UiLook.mode("win") == UiLook.AIR
