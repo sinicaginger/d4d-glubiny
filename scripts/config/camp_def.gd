@@ -59,7 +59,7 @@ extends Resource
 @export var twigs_why := "В круге света тихо"                ## строчка под этой целью
 
 @export_group("Сон у костра")
-@export var fire_sleep := true                               ## ночью у своего костра E — уснуть до утра. Мобы в круг огня не заходят
+@export var fire_sleep := true                               ## ночью у своего костра в окне крафта есть строка «Уснуть до утра». Мобы в круг огня не заходят
 @export_range(0.0, 100.0, 5.0) var fire_rest := 60.0         ## до скольких возвращается бодрость (из 100). В палатке — tent_rest, дома — полностью
 
 @export_group("Костёр и факел: убрать")
@@ -70,6 +70,7 @@ extends Resource
 @export_range(1.0, 5.0, 0.1) var take_reach := 2.6           ## с какого расстояния, м
 
 @export_group("Костёр: отдых и отвар")
+## E у костра — присесть; E ещё раз — окно крафта, отвар в нём отдельной строкой, ночью там же «Уснуть до утра»
 @export_range(0.0, 0.2, 0.005) var fire_heal := 0.03         ## сидя у огня: доля здоровья в секунду
 @export var brew_on := true
 @export var brew_from: Array[String] = ["herb", "bilberry", "mushroom", "daisy", "bluebell"]   ## из чего варят (id из config/materials)

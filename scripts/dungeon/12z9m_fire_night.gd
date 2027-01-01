@@ -1,13 +1,16 @@
 extends "res://scripts/dungeon/12z9l_chapel.gd"
 # НОЧЬ С ПУСТЫМИ РУКАМИ. Настройки — config/camp.tres: «Костёр из веток», «Сон у костра».
 # Ветки лежат в траве днём и ночью, их поднимают голыми руками; из пары выходит костёр (рецепт 29_koster). Что взяли, к утру нападает снова.
-# У своего костра ночью E — уснуть до утра. Бодрость возвращается хуже, чем в палатке и дома, а место, где герой приходит в себя после гибели, не меняется.
+# У своего костра ночью первая строка окна крафта — уснуть до утра. Бодрость возвращается хуже, чем в палатке и дома, а место, где герой приходит в себя после гибели, не меняется.
 # Цель под картой в страшную ночь — 13e4_night_goal.gd.
 
 const TW_MAT := "twig"
 const TW_SEE := 42.0                    # ветки появляются в этом круге, м
 const TW_FIRE := "29_koster"            # рецепт костра
 const TW_OLD := {"wood": 2, "coal": 1}  # из чего костёр, когда веток в мире нет
+
+const FN_ID := "*sleep"                # строка сна в окне крафта
+const FN_BUSY := "Рядом кто-то есть, не до сна"
 
 var _tw_spots := {}      # участок → [вещи на нём]
 var _tw_got := {}        # участок → сколько веток с него уже взяли сегодня
@@ -140,21 +143,56 @@ func _fn_can() -> bool:
 	return _camp().fire_sleep and surface and world_on and _is_night() and not _time_held() and not _light_near("fire").is_empty()
 
 func _campfire_text() -> String:
-	return "[E] Уснуть до утра" if _fn_can() else super()
+	var t := super()
+	if not _fn_can():
+		return t
+	if not sitting:
+		return "[E] Присесть к огню, там и сон"
+	return "[E] Уснуть до утра  ·  [%s] Встать" % CFG.key_sit if _fire_tabs().is_empty() else "[E] Крафт и сон  ·  [%s] Встать" % CFG.key_sit
 
 func _campfire_rest() -> void:
-	if _fn_can():
+	if sitting and _fn_can() and _fire_tabs().is_empty():   # окна крафта у костра нет вовсе
 		_fn_use()
 	else:
 		super()
 
-func _fn_use() -> void:
+# первая строка окна крафта у костра
+func _craft_first(rows: Array) -> void:
+	super(rows)
+	if _craft_forge or _craft_look() or not _fn_can():
+		return
+	var quiet := _fn_quiet()
+	_craft_rows.append(FN_ID)
+	rows.append({"title": "Уснуть до утра", "icon": _item_icon(_mat_item(FIRE_KIT)), "desc": "Ночь пройдёт у огня. В палатке спится крепче, дома крепче всего.", "can": quiet, "now": false,
+		"effect": "Бодрость вернётся до %d%%" % int(_camp().fire_rest) if quiet else FN_BUSY, "needs": [], "do": "Уснуть"})
+
+func _craft_make(i: int, now: bool) -> void:
+	if i < 0 or i >= _craft_rows.size() or String(_craft_rows[i]) != FN_ID:
+		super(i, now)
+		return
+	if _craft_view:
+		_menu_close()
+	else:
+		_craft_close()
+	if _fn_can():
+		_fn_use()
+
+# за краем света бродят всю ночь, и спать это не мешает. Мешает тот, кто уже зашёл в круг
+func _fn_quiet() -> bool:
 	var at: Vector3 = _light_near("fire")["pos"]
 	var r := _camp().fire_safe + 0.5
-	for e: Dictionary in enemies:   # за краем света бродят всю ночь, и спать это не мешает. Мешает тот, кто уже зашёл
-		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0 and not e.has("hid") and (e["node"] as Node3D).visible and Vector2((e["node"] as Node3D).global_position.x - at.x, (e["node"] as Node3D).global_position.z - at.z).length() < r:
-			_say("Рядом кто-то есть, не до сна", 2.0)
-			return
+	for e: Dictionary in enemies:
+		if not is_instance_valid(e["node"]) or float(e["hp"]) <= 0.0 or e.has("hid") or not (e["node"] as Node3D).visible:
+			continue
+		var p: Vector3 = (e["node"] as Node3D).global_position
+		if Vector2(p.x - at.x, p.z - at.z).length() < r:
+			return false
+	return true
+
+func _fn_use() -> void:
+	if not _fn_quiet():
+		_say(FN_BUSY, 2.0)
+		return
 	_fn_sleeping = true
 	var dist := _camp().tent_enemy_dist
 	_camp().tent_enemy_dist = 0.0

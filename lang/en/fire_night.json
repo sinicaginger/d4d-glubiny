@@ -6,6 +6,11 @@
 "В круге света тихо": "It is quiet in the circle of light",
 "Из веток, что в рюкзаке": "From the twigs in your backpack",
 "Веток пока мало: %d из %d. Они лежат в траве": "Not enough twigs yet: %d of %d. They lie in the grass",
-"[E] Уснуть до утра": "[E] Sleep until morning",
-"[E] Уснуть до утра  ·  [%s] Сложить костёр": "[E] Sleep until morning  ·  [%s] Pack up the campfire"
+"[E] Уснуть до утра  ·  [%s] Встать": "[E] Sleep until morning  ·  [%s] Stand up",
+"[E] Присесть к огню, там и сон": "[E] Sit by the fire, to rest or sleep",
+"[E] Крафт и сон  ·  [%s] Встать": "[E] Craft and sleep  ·  [%s] Stand up",
+"Уснуть до утра": "Sleep until morning",
+"Уснуть": "Sleep",
+"Ночь пройдёт у огня. В палатке спится крепче, дома крепче всего.": "The night passes by the fire. Sleep is deeper in the tent, and deepest at home.",
+"Бодрость вернётся до %d%%": "Energy comes back up to %d%%"
 }
