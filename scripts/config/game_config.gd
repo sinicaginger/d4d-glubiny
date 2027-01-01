@@ -500,7 +500,7 @@ extends Resource
 @export_enum("На бок", "На живот", "Как придётся") var death_side := 2   ## куда валится
 @export_range(0.0, 5.0, 0.1) var death_push := 2.4          ## с какой силой его валит (больше — дальше отлетает)
 @export var death_cam := true                                ## камера подъезжает к упавшему, трава под ним приминается
-@export var death_title := "Ты пала"
+@export var death_title := "Герой пал"
 @export var death_killer := "Тебя убил: %s"
 @export var death_respawn_text := "Возродиться"
 @export var death_exit_text := "Выйти в меню"
