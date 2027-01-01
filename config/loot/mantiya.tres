@@ -14,4 +14,5 @@ places = Array[String](["tower", "wizard", "abyss", "wilds"])
 mobs = Array[String](["cultist", "necro"])
 mob_chance = 0.06
 armor = 2
+crit = 0.08
 mana = 40

@@ -5,6 +5,7 @@ extends "res://scripts/dungeon/12z4_hero_grow.gd"
 # В самой вещи число прежнее (it["dmg"], it["armor"]), множитель добавляется при счёте: старые вещи тоже становятся разными.
 # ДЛЯ ДРУГИХ ФАЙЛОВ: _gear_tier(вещь) — ступень 0..3, _gear_dmg(оружие) — урон одного удара со всем вместе.
 
+const GEAR_ROW := {"head": 1, "body": 1, "feet": 1, "shield": 2}   # какая строка GEAR куётся из руды
 const GEAR_FILE := "res://config/gear.tres"
 const GEAR_WORDS: Array[String] = ["Простой", "Медный", "Железный", "Звёздный"]
 const GEAR_METAL := [Color(0.62, 0.5, 0.42), Color(0.95, 0.52, 0.28), Color(0.78, 0.82, 0.9), Color(0.42, 0.72, 1.0)]   # как в рецептах 55a…55c
@@ -13,6 +14,7 @@ var _gear_d: GearDef = null
 var _gear_md := ""
 var _gear_hot := 0.0
 var _gear_pal := false      # сейчас бьют друзья
+var _gear_junk := false
 var _gear_gift := false     # собирается награда логова
 var _gear_foe := "slime"    # с кем дрались последним: по нему сравниваем вещи
 
@@ -114,11 +116,13 @@ func _gear_name(it: Dictionary, rar: int, from := -1) -> void:
 	if it.get("ov") is Dictionary and not it.has("ench"):
 		(it["ov"] as Dictionary).merge({"W": (GEAR_METAL[rar] as Color).lightened(0.35), "B": GEAR_METAL[rar]}, true)
 
-# топор из полена — простая ступень; доспех из металла всегда кольчуга, а щит железный: без везения
+# топор из полена — простая ступень; доспех из металла всегда кольчуга, щит железный, шлем и сапоги тяжёлые: без везения
 func _recipe_make(r: RecipeDef) -> Dictionary:
 	if not _gear().enabled:
 		return super(r)
+	_gear_junk = r.junk      # сапоги из хлама остаются какими выйдут
 	var it := super(r)
+	_gear_junk = false
 	if r.gives == 7 and r.basic and r.metal_word == "" and not it.is_empty() and _mng_power(it) == 0:
 		it["tier"] = 0
 		if _gear().metals and int(it["rarity"]) > 0:
@@ -126,9 +130,9 @@ func _recipe_make(r: RecipeDef) -> Dictionary:
 	return it
 
 func _forge_armor(slot: String, rar: int) -> Dictionary:
-	if not _gear().enabled or not slot in ["body", "shield"]:
+	if not _gear().enabled or not slot in GEAR_ROW or _gear_junk and slot in ["head", "feet"]:
 		return super(slot, rar)
-	return _make_gear(slot, GEAR[slot][1 if slot == "body" else 2], rar)
+	return _make_gear(slot, GEAR[slot][GEAR_ROW[slot]], rar)
 
 # ───── ДРУЗЬЯ ─────
 
