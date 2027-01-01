@@ -96,7 +96,7 @@ func _open_inv(shop: bool) -> void:
 	blocking = false
 	held = {}
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	detail_label.text = "Наведи на вещь, чтобы рассмотреть её."
+	detail_label.text = "Наведи на вещь, чтобы рассмотреть её." if shop else ""
 	_refresh_inv()
 
 func _close_inv() -> void:
@@ -207,8 +207,10 @@ func _refresh_inv() -> void:
 	(inv_root.get_node("eqwin") as Control).size.y = (500.0 if shop else 480.0) if surface else 570.0   # на поверхности нет реликвий забега
 	# под ячейками рюкзака: описание вещи, а если оно в своём окошке (06b_item_card.gd) — только короткие сообщения
 	var bag := inv_root.get_node("win") as Control
-	bag.size.y = detail_label.position.y + (116.0 if bool(call("_card_on")) else 190.0)
-	detail_label.size = Vector2(336, bag.size.y - detail_label.position.y - 64.0)
+	var foot := 64.0 if shop else 12.0   # кнопки мыши подписаны только у торговца
+	inv_hint.visible = shop
+	bag.size.y = detail_label.position.y + (52.0 if bool(call("_card_on")) else 126.0) + foot
+	detail_label.size = Vector2(336, bag.size.y - detail_label.position.y - foot)
 	inv_hint.position.y = bag.size.y - 60.0
 	_place_windows()
 	var hn := String(get("hero_name")) if get("hero_name") != null else ""
@@ -274,8 +276,6 @@ func _refresh_inv() -> void:
 		relic_box.add_child(tr)
 	if shop:
 		inv_hint.text = "Клик по товару — купить. ПКМ по своей вещи — продать за полцены. Tab/Esc — закрыть."
-	else:
-		inv_hint.text = "ЛКМ — взять/положить · Shift+ЛКМ — переложить · ПКМ — надеть/выпить · за окно — выбросить · окна тянутся за заголовок · Tab — закрыть"
 	IconVox.put(held_icon, _item_icon(held))
 	held_icon.visible = not held.is_empty()
 

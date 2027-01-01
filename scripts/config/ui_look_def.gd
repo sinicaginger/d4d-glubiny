@@ -30,7 +30,7 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var veil := 0.22        ## светлая дымка на мире под окнами
 @export_range(0, 200, 1) var motes := 46              ## точки света в меню и инвентаре, штук
 @export_range(0.3, 3.0, 0.1) var mote_size := 1.0     ## их размер
-@export_range(0, 12, 1) var feathers := 3             ## перья, штук
+@export_range(0, 12, 1) var feathers := 0             ## перья, штук
 
 @export_group("Полоски HP, ST и MP")
 ## СТИЛЬ полосок (рисует scripts/ui/bar_styles.gd)
@@ -48,7 +48,7 @@ extends Resource
 @export_range(240, 600, 10) var menu_width := 340     ## ширина окна с кнопками, px
 
 @export_group("Инвентарь")
-@export var hero_center := true                       ## герой посередине, вещи вокруг, вместо таблицы три числа (без галочки — прежние ячейки и таблица)
+@export var hero_center := true                       ## герой в своём окне, вещи по бокам, характеристики под рюкзаком (без галочки — прежние ячейки)
 
 @export_group("Подвинуть части экрана (вправо, вниз), px")
 @export var bars_move := Vector2i.ZERO                ## полоски и друзья

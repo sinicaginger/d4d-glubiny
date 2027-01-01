@@ -39,6 +39,8 @@ var _fg_spin := 0.0         # сколько оборотов сделать з�
 var streak := 0
 var _streak_t := 0.0
 var _streak_pop := 0.0
+var _streak_ago := 9.0    # сколько прошло с последнего попадания
+var _streak_a := 0.0      # насколько счёт виден
 var _streak_lost := 0.0
 var _streak_cv: Control
 var _glow_m: StandardMaterial3D
@@ -268,6 +270,8 @@ func _streak_up() -> void:
 	streak += 1
 	_streak_t = _fd().streak_time
 	_streak_pop = 1.0
+	_streak_ago = 0.0
+	_streak_a = 1.0
 
 func _streak_miss() -> void:
 	if streak > 1:
@@ -567,6 +571,10 @@ func _aim_frame(delta: float) -> void:
 	_glow_frame()
 	_streak_pop = maxf(0.0, _streak_pop - delta * 5.0)
 	_streak_lost = maxf(0.0, _streak_lost - delta * 2.0)
+	# надпись гаснет раньше, чем забывается сам счёт: вскоре после удара, а если врагов рядом не осталось — сразу
+	_streak_ago += delta
+	if _streak_ago > 0.4 and _streak_a > 0.0 and (_streak_ago > _fd().streak_seen or not _foe_near(14.0)):
+		_streak_a = maxf(0.0, _streak_a - delta * 4.0)
 	if hud_layer == null:
 		return
 	if _streak_cv == null:
@@ -575,7 +583,7 @@ func _aim_frame(delta: float) -> void:
 		_streak_cv.set_anchors_preset(Control.PRESET_FULL_RECT)
 		_streak_cv.draw.connect(_streak_draw)
 		hud_layer.add_child(_streak_cv)
-	var show_it := scr == "play" and not ui_hidden and ((streak > 1 and _fd().streak_show and _fd().streak_on) or chg_on)
+	var show_it := scr == "play" and not ui_hidden and ((streak > 1 and _streak_a > 0.0 and _fd().streak_show and _fd().streak_on) or chg_on)
 	_streak_cv.visible = show_it
 	if show_it:
 		_streak_cv.queue_redraw()
@@ -594,9 +602,9 @@ func _streak_draw() -> void:
 		var col := Color(0.6, 0.86, 1.0, 0.95) if not full else Color(1.0, 0.96, 0.75, 0.8 + 0.2 * sin(_t * 18.0))
 		_streak_cv.draw_arc(c, r, -PI * 0.5, PI * 1.5, 56, Color(0, 0, 0, 0.22), 5.0, true)
 		_streak_cv.draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * chg_k, 56, col, 3.0 + _full_t * 3.0, true)
-	if streak > 1 and _fd().streak_show and _fd().streak_on:
+	if streak > 1 and _streak_a > 0.0 and _fd().streak_show and _fd().streak_on:
 		var font := _streak_cv.get_theme_default_font()
-		var a := clampf(_streak_t / 1.0, 0.0, 1.0)
+		var a := minf(_streak_a, clampf(_streak_t, 0.0, 1.0))
 		var big := int(Game.ui_px(34) * (1.0 + 0.35 * _streak_pop))
 		var at := Vector2(sz.x * 0.63, sz.y * 0.4)
 		var warm := clampf((_streak_k() - 1.0) / maxf(0.01, _fd().streak_max), 0.0, 1.0)

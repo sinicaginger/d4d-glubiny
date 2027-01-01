@@ -60,6 +60,14 @@ static func _lit(c: Color) -> Color:
 static func paper() -> Color:
 	return _lit(def().paper)
 
+## окна темнее букв: выбран чёрный фон и белые буквы
+static func dark() -> bool:
+	return def().ink.get_luminance() > def().paper.get_luminance()
+
+## свечение и тонкие линии на стекле: у тёмных окон — светлые, но слабее
+static func glow(a: float) -> Color:
+	return Color(0.86, 0.92, 1.0, a * 0.4) if dark() else Color(paper(), a)
+
 ## буквы этого места
 static func ink(place: String) -> Color:
 	return def().air_ink if mode(place) == AIR else def().ink
@@ -68,12 +76,12 @@ static func ink(place: String) -> Color:
 static func pane(radius := 16.0, solid := -1.0, glow_px := 14.0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(paper(), def().hud_solid if solid < 0.0 else solid)
-	s.border_color = Color(1, 1, 1, 0.95)
+	s.border_color = Color(1, 1, 1, 0.4 if dark() else 0.95)
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(int(radius))
 	s.corner_detail = 12
 	s.anti_aliasing_size = 0.8
-	s.shadow_color = Color(paper(), 0.3 * def().glow)
+	s.shadow_color = glow(0.3 * def().glow)
 	s.shadow_size = int(glow_px)
 	return s
 
