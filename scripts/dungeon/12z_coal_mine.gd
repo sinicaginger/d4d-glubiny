@@ -200,6 +200,15 @@ func _mine_put(d: CoalMineDef, c: Vector2i, i: int) -> void:
 	var hn := nd.get_child_count()
 	_mine_show(nd, _mine_form("hill%d" % hk, hill_mesh), Transform3D.IDENTITY, true)
 	_mine_styled.append([nd.get_child(hn), "hill%d" % hk, hill_mesh, (nd.get_child(hn + 1).get_child(0))])
+	# завал угля в глубине — стена до свода без метки "climb": герой забирался на кучу и застревал между ней и потолком
+	var stop := StaticBody3D.new()
+	var stop_cs := CollisionShape3D.new()
+	var stop_box := BoxShape3D.new()
+	stop_box.size = Vector3(MineMesh.DOOR.x * 2.0 + 0.6, MineMesh.DOOR.y + 1.2, 1.6)
+	stop_cs.shape = stop_box
+	stop.position = Vector3(0, MineMesh.DOOR.y * 0.5, -3.05)   # передняя грань — у подножия кучи, 2.25 м от порога
+	stop.add_child(stop_cs)
+	nd.add_child(stop)
 	# всё, что лежит перед входом, ложится по земле
 	var on_land := func(x: float, z: float, tilt := false) -> Transform3D:
 		var y := func(zz: float) -> float:
