@@ -404,6 +404,7 @@ func _sg_textures() -> void:
 	m.set_shader_parameter("rock_cover", rk.cover)
 	rk.crumb.resize(SG_LAYERS)
 	m.set_shader_parameter("rock_crumb", rk.crumb)
+	call("_sr_skin_now")      # глыбам в склонах — те же картинки
 	m.set_shader_parameter("relief_far", _sg_relief_far())
 	m.set_shader_parameter("rock_detail", d.rock_detail)
 	_sg_push_prep(rk, cl)

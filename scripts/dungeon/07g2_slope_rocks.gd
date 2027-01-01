@@ -37,7 +37,10 @@ func _sr_now() -> String:
 func _sr_looks() -> Array:
 	return _surf_biomes().map(func(b: SurfaceBiomeDef) -> Array:
 		var l := b.cliff_look if b.cliff_look != null else sg_def.rock_look
-		return [_sr_stone(b), _sr_cap(b), l.block_wide if l != null else 1.0, l.block_tall if l != null else 1.0])
+		var i := _surf_biomes().find(b)
+		var cap := _sr_cap(b)
+		cap.a = float((_sg_cl[i] >> 8) & 255) if i < _sg_cl.size() else 0.0      # слой картинки
+		return [_sr_stone(b), cap, l.block_wide if l != null else 1.0, l.block_tall if l != null else 1.0])
 
 # настройки поменялись на ходу
 func _sr_refresh() -> void:
@@ -48,8 +51,19 @@ func _sr_refresh() -> void:
 		_slope_rocks()
 
 func _sr_pic() -> void:
-	_sr_mat().set_shader_parameter("pic_on", sg_def.rock_blocks_pic)
+	_sr_skin_now()
 	_sg_both("rock_cos", _sr_cos())
+
+# картинки пород — те же, что на земле: щели, сколы и светлые рёбра
+func _sr_skin_now() -> void:
+	var m := _sr_mat()
+	m.set_shader_parameter("pic_on", sg_def.rock_blocks_pic)
+	m.set_shader_parameter("deep", sg_def.rock_blocks_deep)
+	m.set_shader_parameter("pic_k", sg_def.rock_blocks_pic_size)
+	m.set_shader_parameter("kinds", sg_mat != null)
+	if sg_mat != null:
+		for key in ["rock_tex", "rock_nrm", "rock_hgt", "rock_par", "rock_lay"]:
+			m.set_shader_parameter(key, sg_mat.get_shader_parameter(key))
 
 # где из склона торчат глыбы, между ними растёт трава; голый камень — только на отвесном
 func _sr_cos() -> float:
@@ -148,7 +162,7 @@ func _slope_rocks(only := {}) -> void:
 		var nd: Node3D = _sr_cells[c]
 		if nd.get_parent() == null:
 			_sr_root.add_child(nd)      # со всеми столкновениями сразу
-	_sr_mat().set_shader_parameter("pic_on", d.rock_blocks_pic)
+	_sr_skin_now()
 	_sr_busy = {}
 	print("Камень в склонах: крутых мест %d, глыб %d, кучек %d, треугольников в глыбе %d и %d, %d мс" % [spots.size(), n, groups.size(), (_sr_mesh(0)[0] as ArrayMesh).surface_get_array_index_len(0) / 3, (_sr_mesh(0)[2] as ArrayMesh).surface_get_array_index_len(0) / 3, Time.get_ticks_msec() - t0])
 

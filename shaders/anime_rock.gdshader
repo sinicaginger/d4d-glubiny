@@ -2,6 +2,7 @@ shader_type spatial;
 // Камень в аниме-стиле (scripts/common/anime_rock.gd): ровные грани, светлые рёбра, две краски света, сверху мох.
 // COLOR — цвет камня, a — сколько мха; UV и UV2.x — цвет мха; UV2.y — 1 на ребре.
 #include "res://shaders/blight.gdshaderinc"
+#include "res://shaders/texture_lay.gdshaderinc"
 render_mode specular_disabled;
 
 uniform int look = 1;          // как у вещей и героя (config/anime.tres)
@@ -10,6 +11,18 @@ uniform float glow = 0.0;
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // рисунок сколов: стены плато
 uniform float pic_on = 0.0;    // сколько его видно
 uniform float pic_m = 9.0;     // метров на картинку, одинаково во все стороны: камень не тянется
+// глыбы в склонах: у каждой картинка породы своего биома с её неровностями и щелями — те же стопки, что у земли (ground_smooth)
+uniform bool kinds = false;
+uniform sampler2DArray rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray rock_nrm : filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray rock_hgt : filter_linear_mipmap, repeat_enable;
+uniform vec4 rock_par[32];     // x — метров на картинку, z — вытянута
+uniform vec4 rock_lay[32];
+uniform float deep = 1.0;      // глубина трещин и сколов
+uniform float pic_k = 1.0;     // крупность рисунка
+varying flat float kind;
+varying flat mat3 turn;        // как повёрнута глыба
+varying flat vec3 big;         // во сколько раз растянута заготовка
 uniform bool cap_own = false;   // цвет мха — свой у каждой копии (INSTANCE_CUSTOM): глыбы в склонах
 varying vec3 cap;
 varying vec3 wpos;
@@ -43,6 +56,11 @@ void vertex() {
 	shift = fract(MODEL_MATRIX[3].xyz * 0.137) * 17.0;      // у копий одного камня мазки разные
 	pos = VERTEX;
 	nl = NORMAL;
+	if (kinds) {
+		kind = INSTANCE_CUSTOM.a;
+		big = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+		turn = mat3(MODEL_MATRIX[0].xyz / big.x, MODEL_MATRIX[1].xyz / big.y, MODEL_MATRIX[2].xyz / big.z);
+	}
 }
 
 void fragment() {
@@ -58,13 +76,48 @@ void fragment() {
 		c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), 0.14);
 	}
 	c *= 1.0 + 0.10 * smoothstep(0.04, 0.14, paint) - 0.10 * smoothstep(0.06, 0.18, -paint);      // три ровных тона вместо шума
-	if (pic_on > 0.0) {
+	if (pic_on > 0.0 && !kinds) {
 		vec3 w = pow(abs(normalize(wnl)), vec3(6.0));
 		w /= w.x + w.y + w.z;
 		vec3 g = (wpos + shift * 3.0) / pic_m;
 		vec3 s = texture(pic, vec2(g.z, -g.y)).rgb * w.x + texture(pic, g.xz).rgb * w.y + texture(pic, vec2(g.x, -g.y)).rgb * w.z;
 		vec3 mean = textureLod(pic, vec2(0.5), 12.0).rgb;
 		c *= mix(vec3(1.0), pow(s / max(mean, vec3(0.02)), vec3(0.9)), pic_on);
+	}
+	if (kinds && pic_on > 0.0) {
+		// картинка лежит по самой глыбе, а не по миру: не тянется, и у каждой глыбы свой кусок
+		float f = floor(kind + 0.5);
+		int k = int(f);
+		vec3 ln = normalize(nl / big);
+		vec3 m = (pos * big) / (rock_par[k].x * pic_k) + shift;
+		vec3 mx = dFdx(pos * big) / (rock_par[k].x * pic_k);
+		vec3 my = dFdy(pos * big) / (rock_par[k].x * pic_k);
+		vec4 l = rock_lay[k];
+		float st = rock_par[k].z;
+		vec3 w = pow(abs(ln), vec3(8.0));
+		w /= w.x + w.y + w.z;
+		vec3 s = vec3(0.0);
+		vec3 d = vec3(0.0);
+		float h = 0.0;
+		for (int i = 0; i < 3; i++) {
+			if (w[i] < 0.02) {
+				continue;
+			}
+			float way = i == 1 ? 1.0 : (i == 0 ? -sign(ln.x) : sign(ln.z));
+			vec4 ly = i == 1 ? l : lay_wall(l, way);
+			vec2 u = lay_at(i == 0 ? m.zy : i == 1 ? m.xz : m.xy, ly, st);
+			vec2 ux = lay_dir(i == 0 ? mx.zy : i == 1 ? mx.xz : mx.xy, ly, st);
+			vec2 uy = lay_dir(i == 0 ? my.zy : i == 1 ? my.xz : my.xy, ly, st);
+			s += textureGrad(rock_tex, vec3(u, f), ux, uy).rgb * w[i];
+			h += textureGrad(rock_hgt, vec3(u, f), ux, uy).r * w[i];
+			vec2 t = lay_bump(textureGrad(rock_nrm, vec3(u, f), ux, uy).xy * 2.0 - 1.0, ly) * w[i];
+			d += i == 0 ? vec3(0.0, t.y, t.x) : i == 1 ? vec3(t.x, 0.0, t.y) : vec3(t, 0.0);
+		}
+		vec3 mean = max(textureLod(rock_tex, vec3(0.5, 0.5, f), 12.0).rgb, vec3(0.02));
+		c *= mix(vec3(1.0), s / mean, pic_on);
+		c *= 1.0 - 0.6 * clamp(deep, 0.0, 1.5) * (1.0 - smoothstep(0.02, 0.34, h)) * pic_on;
+		c *= mix(0.68, 1.0, smoothstep(0.08, 0.5, pos.y * 0.25));      // ниже, в щели между глыбами, темнее
+		NORMAL = normalize((VIEW_MATRIX * vec4(turn * normalize(ln + d * deep * 1.3), 0.0)).xyz);
 	}
 	float up = normalize(nl).y;
 	c *= mix(vec3(0.84, 0.82, 0.98), vec3(1.08, 1.05, 0.98), smoothstep(-0.4, 0.7, up));          // верх теплее, бока холоднее
