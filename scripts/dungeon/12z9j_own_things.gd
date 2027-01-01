@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9i_dangers.gd"
+extends "res://scripts/dungeon/12z9j_big_mushroom.gd"
 # ВЕЩИ ОДНОЙ ЗЕМЛИ: что умеют вещи, которые есть только в топях, янтаре, лиловых полях и пустошах.
 # Сами вещи — config/loot/*.tres с галочкой only_here. Особенности оружия (смола, сон, звезда) — WEAPON_MODS в 05_items.gd,
 # свойства надетого (hide, blink, pal) — LootThingDef «Что даёт».

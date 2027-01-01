@@ -7079,7 +7079,7 @@ func _surf_trees() -> void:
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
 				var bx: Array = []
-				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b)}]
+				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b), "td": td}]
 			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
 			var solid: Array[CollisionShape3D] = []
 			if td.collision:

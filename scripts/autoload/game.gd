@@ -398,7 +398,7 @@ func world_remake(opts: Dictionary) -> void:
 		o[k] = opts[k]
 	o["realms"] = _start_realms()
 	sv["world"]["opts"] = o
-	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways", "felled", "coal_mines", "veins", "mob_camps", "high_birds"]:
+	for k: String in ["realms", "castles", "sand_city", "snow_crown", "ice_blocks", "ice_gone", "giant", "keep_near", "ridge", "wonders", "ways", "felled", "mushrooms", "coal_mines", "veins", "mob_camps", "high_birds"]:
 		sv.erase(k)
 	# где стояли герой, машина и птица — место на прежней земле: теперь там может быть озеро или скала. Все встают в начало
 	if sv.get("heroes") is Dictionary:
@@ -918,6 +918,14 @@ func apply_language() -> void:
 		lang_en = null
 		TranslationServer.set_locale("ru")
 	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
+
+## словарь поменяли в пульте: взять новый сразу
+func reload_language() -> void:
+	if lang_en == null:
+		return
+	TranslationServer.remove_translation(lang_en)
+	lang_en = null
+	apply_language()
 
 func apply_settings() -> void:
 	apply_language()

@@ -169,7 +169,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if scr == "craft":
 		if k == KEY_ESCAPE or k == KEY_E:
-			_craft_close()
+			if k != KEY_ESCAPE or not craft_ui.back():
+				_craft_close()
 			get_viewport().set_input_as_handled()
 		return
 	if scr == "talk":
@@ -197,7 +198,8 @@ func _input(event: InputEvent) -> void:
 	if scr == "album":
 		# пока пишут имя, буквы — ему
 		if k == KEY_ESCAPE or (k == _key_code(_crd().key_album) and not get_viewport().gui_get_focus_owner() is LineEdit):
-			_close_album()
+			if k != KEY_ESCAPE or not album_ui.call("back"):
+				_close_album()
 			get_viewport().set_input_as_handled()
 		return
 	if scr == "tavern":
@@ -283,7 +285,7 @@ func _input(event: InputEvent) -> void:
 		_car_key(k)   # фары; перевернулась — на колёса
 	elif k == KEY_F and _rope_key_take():
 		pass   # верёвка рядом — снова в рюкзаке
-	elif k == _key_code(CFG.key_kick):
+	elif CFG.kick_on and k == _key_code(CFG.key_kick):
 		if _ro_on():
 			player.rotation.y = _face_yaw()   # пинок — к курсору
 		_kick()
