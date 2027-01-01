@@ -55,6 +55,13 @@ func _climate_damage(dt: float) -> void:
 		return
 	_sv_harm(_dg_now.hurt * bad * dt, _dg_now.title)
 
+# погиб в тумане или в буре: там, где очнулся, они не догоняют. Если и тут так же — соберутся заново
+func _death_calm() -> void:
+	super()
+	_dg_k = 0.0
+	_dg_now = null
+	_sv_k = 0.0
+
 func _sv_storm_tick(delta: float) -> void:
 	_dg_md -= delta if _dg_md > 0.0 else 0.0
 	var d: LandDangerDef = null

@@ -52,6 +52,9 @@ void vertex() {
 			q = vec2(q.x * d.y + q.y * d.x, q.y * d.y - q.x * d.x);
 		}
 	}
+	if (deco > 0.5) {      // плод чуть ближе к глазу, чем его веточка: соседние листья не закрывают, а вбок он не сдвигается
+		c *= max(1.0 - length(UV2) * s * 3.0 / max(length(c), 0.1), 0.5);
+	}
 	VERTEX = c + x * q.x + y * q.y;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) + normalize(vec3(q, 1e-4)) * (COLOR.a > 0.5 ? 0.1 : mix(0.16, 0.55, clumps));
 	base_tone = COLOR.r;

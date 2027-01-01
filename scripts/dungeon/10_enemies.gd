@@ -2492,14 +2492,28 @@ func _dodge(dir: Vector3) -> void:
 	Audio.play("dodge", player.global_position)
 	_burst(player.global_position - Vector3(0, 0.7, 0), Color(0.85, 0.8, 0.7), 6, 2.5)
 
+# можно ли снова замедлить мир на ms: между замедлениями — отдых (game_config slow_rest), иначе они идут подряд без конца
+func _slow_take(ms: int) -> bool:
+	var now := Time.get_ticks_msec()
+	if now < _slow_free:
+		return false
+	_slow_free = now + ms + int(ms * CFG.slow_rest)
+	return true
+
 func _flurry_start(src: Dictionary) -> void:
-	flurry_until = Time.get_ticks_msec() + int(CFG.flurry_time * 1000.0)
-	Engine.time_scale = CFG.flurry_speed
+	var ms := int(CFG.flurry_time * 1000.0)
+	var slow := _slow_take(ms)
+	if slow:
+		flurry_until = Time.get_ticks_msec() + ms
+		if hitstop_until == 0:
+			Engine.time_scale = _time_base()
 	_lab_note("dodge", src)
 	Audio.play("dodge_perfect", player.global_position)
 	_log("Идеальный уворот!", Color(0.6, 0.9, 1.0))
 	if not src.is_empty():
 		src["stg"] = float(src.get("stg", 0.0)) + 0.35
+	if not slow:
+		return
 	if _flurry_fx == null or not is_instance_valid(_flurry_fx):
 		_flurry_fx = ColorRect.new()
 		_flurry_fx.color = Color(0.45, 0.7, 1.0, 0.1)
@@ -2600,8 +2614,9 @@ func _parry_ring() -> void:
 	iframes = maxf(iframes, 0.35)
 	_parry_a = CFG.parry_flash
 	_hitstop(0.06)
-	if CFG.parry_slow_time > 0.0:
-		parry_until = maxi(hitstop_until, Time.get_ticks_msec()) + int(CFG.parry_slow_time * 1000.0)
+	var ms := int(CFG.parry_slow_time * 1000.0)
+	if ms > 0 and _slow_take(ms):
+		parry_until = maxi(hitstop_until, Time.get_ticks_msec()) + ms
 		if hitstop_until == 0:
 			Engine.time_scale = _time_base()
 
