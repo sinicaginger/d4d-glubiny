@@ -10,6 +10,6 @@ description = "Весной цветёт. Поливать не надо."
 icon = "lt_luk_lozy"
 kind = 0
 rarity = 1
-places = Array[String](["forest", "mire", "wilds", "amber"])
+places = Array[String](["forest", "mire", "wilds", "amber", "snow"])
 mobs = Array[String](["archer"])
 base = "korotkiy_luk"

@@ -13,5 +13,4 @@ places = Array[String](["mire", "home", "beach"])
 mobs = Array[String](["slime"])
 mob_chance = 0.03
 armor = 1
-jump = 0.1
-swim = 0.3
+jump = 0.3
