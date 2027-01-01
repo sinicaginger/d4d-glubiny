@@ -235,11 +235,13 @@ func _tick(delta: float) -> void:
 			_acc = fmod(_acc, 1.0 / anim_fps)
 		if grip.size() == 4:
 			_pose_grip()
+			_knees()
 			_ease(delta, true)
 			_ldt = 0.0
 		else:
 			_pose_climb()
 			_layers()
+			_knees()
 		return
 	var st := steps
 	_feet(delta)
@@ -252,6 +254,8 @@ func _tick(delta: float) -> void:
 		_acc = fmod(_acc, 1.0 / anim_fps)
 	_pose()
 	_layers()
+	if ride_board == Vector3.ZERO:
+		_knees()
 	_ease(delta, false)
 
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
@@ -320,7 +324,10 @@ func _sneak_pose(k: float) -> void:
 	var feet: Array[Vector3] = []
 	for leg: Dictionary in _legs:
 		feet.append(skel.get_bone_global_pose(int(leg["foot"])).origin)
-	skel.set_bone_pose_position(hips, skel.get_bone_pose_position(hips) + Vector3(0, -sneak_crouch / sc, 0) * k - fwd * 0.06 / sc * k)
+	# удар сам приседает: вместе с ним ниже не садится, иначе пятка уходит под таз
+	var hp := skel.get_bone_pose_position(hips)
+	var deep := clampf(hp.y - skel.get_bone_rest(hips).origin.y * KNEE_LOW, 0.0, sneak_crouch / sc)
+	skel.set_bone_pose_position(hips, hp - Vector3(0, deep, 0) * k - fwd * 0.06 / sc * k)
 	var side := Vector3.UP.cross(fwd)
 	for r: Array in [["spine", sneak_lean], ["head", -sneak_lean * 0.8]]:
 		var i: int = _b[r[0]]
@@ -904,7 +911,9 @@ func _pose_grip() -> void:
 		var rx := skel.get_bone_global_rest(int(leg["foot"])).origin
 		var i := 2 if (pts[2].x > pts[3].x) == (rx.x > 0.0) else 3
 		var tgt := (pts[i] - fwd * 0.1 / sc + Vector3(0, _ankle(leg) * 0.5 / sc, 0)).lerp(rx, grip_free)
-		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, (fwd + Vector3(signf(rx.x) * 0.55, 0.25, 0)).normalized())
+		if knees_on:
+			tgt = _foothold(leg, tgt, fwd)
+		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, (fwd + Vector3(signf(rx.x) * 0.35, 0.1, 0)).normalized())
 	for side in ["l", "r"]:
 		var arm: int = _b["arm_" + side]
 		var fa: int = _b["forearm_" + side]
@@ -914,6 +923,22 @@ func _pose_grip() -> void:
 		var i := 0 if (pts[0].x > pts[1].x) == (ra.origin.x > 0.0) else 1
 		var rest := _gp(arm).origin + Vector3(signf(ra.origin.x) * 0.1, -0.5, 0) / sc
 		_reach_arm(arm, fa, ra, skel.get_bone_global_rest(fa), pts[i].lerp(rest, grip_free))
+
+# опора, до которой нога дотянется по-человечески. Камень бывает и на высоте таза, и уже позади (перевалил через выступ):
+# тогда колено складывалось до конца и нога уходила за спину. Такая ступня ищет опору ниже, под собой
+func _foothold(leg: Dictionary, to: Vector3, fwd: Vector3) -> Vector3:
+	var a := _gp(int(leg["thigh"])).origin
+	var full := skel.get_bone_rest(int(leg["shin"])).origin.length() + skel.get_bone_rest(int(leg["foot"])).origin.length()
+	var v := to - a
+	v.y = minf(v.y, -0.3 * full)
+	var ahead := v.dot(fwd)
+	v += fwd * (clampf(ahead, 0.08 * full, 0.6 * full) - ahead)
+	var out := signf(skel.get_bone_global_rest(int(leg["foot"])).origin.x)
+	v.x = clampf(v.x * out, -0.05 * full, 0.3 * full) * out      # ноги не перекрещиваются
+	var flat := v.x * v.x + v.z * v.z
+	var least := 0.56 * full      # ближе — пятка прижата к бедру
+	v.y = minf(v.y, -sqrt(maxf(0.0, least * least - flat)))
+	return a + v
 
 # поза не перескакивает, когда герой хватается за камень и встаёт на ноги: 0.16 с одно перетекает в другое
 func _ease(delta: float, on: bool) -> void:
@@ -1012,6 +1037,80 @@ func _two_bone(t: int, s: int, f: int, target: Vector3, pole: Vector3) -> void:
 		var yaw := _gp(hips).basis * skel.get_bone_global_rest(hips).basis.inverse()
 		gf.basis = yaw * gf.basis
 	_set_g(f, gf)
+
+# ───── КОЛЕНИ ─────
+
+var knees_on := true                      # выключает только проверка «до и после»
+const KNEE_LOW := 0.66                    # ниже этой доли своей высоты таз от щита и подкрадывания не опускается
+const KNEE_OUT := deg_to_rad(38.0)        # насколько колено может уйти наружу от «прямо перед тазом»
+const KNEE_IN := deg_to_rad(20.0)         # и внутрь
+const TOE_MAX := deg_to_rad(32.0)         # и насколько носок — в сторону от колена
+
+## последнее слово о ногах, после всех поз и клипов: колено гнётся только вперёд, чашечка — на сгибе, носок — за коленом.
+## Таз и щиколотки остаются на местах. Без этого выпад, щит и поворот таза, сложившись, выворачивали ногу назад
+func _knees() -> void:
+	var hips: int = _b["hips"]
+	if hips < 0 or not knees_on or not has_meta("hero_self"):
+		return
+	var hb := (skel.get_bone_global_pose(hips).basis * skel.get_bone_global_rest(hips).basis.inverse()).orthonormalized()
+	var face := hb * Vector3(0, 0, 1.0 if front_z else -1.0)
+	for leg: Dictionary in _legs:
+		var t: int = leg["thigh"]
+		var s: int = leg["shin"]
+		var f: int = leg["foot"]
+		var gt := skel.get_bone_global_pose(t)
+		var gs := skel.get_bone_global_pose(s)
+		var gf := skel.get_bone_global_pose(f)
+		var to := gf.origin - gt.origin
+		if to.length() < 0.01:
+			continue
+		var n := to.normalized()
+		# «вперёд» для этой ноги: перёд таза, повёрнутый вместе с ней
+		var ahead := Quaternion(-hb.y, n) * face if n.dot(hb.y) < 0.98 else hb.y
+		ahead = (ahead - n * ahead.dot(n)).normalized()
+		var kn := gs.origin - gt.origin
+		var b := kn - n * kn.dot(n)
+		var far := b.length() / maxf(kn.length(), 0.001)
+		# у почти прямой ноги сгиб смотрит куда попало — берём «вперёд»
+		var ang := ahead.signed_angle_to(b.normalized(), n) * smoothstep(0.04, 0.16, far) if far > 0.01 else 0.0
+		var out := signf(skel.get_bone_global_rest(t).origin.x) * (1.0 if front_z else -1.0)
+		ang = clampf(ang * -out, -KNEE_IN, KNEE_OUT) * -out
+		var pole := ahead.rotated(n, ang)
+		var l1 := skel.get_bone_rest(s).origin.length()
+		var l2 := skel.get_bone_rest(f).origin.length()
+		var d := clampf(to.length(), absf(l1 - l2) + 0.001, (l1 + l2) * 0.999)
+		var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+		var knee := gt.origin + n * l1 * ca + pole * l1 * sqrt(1.0 - ca * ca)
+		var ax := pole.cross(n).normalized()      # ось сустава: одна у бедра и голени
+		_hinge(t, s, knee - gt.origin, ax)
+		_hinge(s, f, gt.origin + n * d - knee, ax)
+		# носок
+		var fr := skel.get_bone_global_rest(f).basis.orthonormalized()
+		var fb := gf.basis.orthonormalized()
+		var toe := fb * (fr.inverse() * Vector3(0, 0, 1.0 if front_z else -1.0))
+		var off := asin(clampf(toe.dot(ax), -1.0, 1.0))
+		if absf(off) > TOE_MAX:
+			var up := fb * (fr.inverse() * Vector3.UP)
+			var turn := absf(off) - TOE_MAX
+			var q := Basis(up, turn)
+			if absf(asin(clampf((q * toe).dot(ax), -1.0, 1.0))) > absf(off):
+				q = Basis(up, -turn)
+			fb = q * fb
+		var pb := skel.get_bone_global_pose(s).basis.orthonormalized()
+		skel.set_bone_pose_rotation(f, (pb.inverse() * fb).get_rotation_quaternion())
+
+# кость i смотрит вдоль dir (к кости next), ось колена — ax
+func _hinge(i: int, next: int, dir: Vector3, ax: Vector3) -> void:
+	var r := skel.get_bone_global_rest(i).basis.orthonormalized()
+	var y := (r * skel.get_bone_rest(next).origin).normalized()
+	var x := Vector3(0, 0, 1.0 if front_z else -1.0).cross(y).normalized()      # та же ось в покое, колено вперёд
+	var rest := Basis(x, y, x.cross(y))
+	var yy := dir.normalized()
+	var xx := (ax - yy * ax.dot(yy)).normalized()
+	var g := Basis(xx, yy, xx.cross(yy)) * rest.transposed() * r
+	var p := skel.get_bone_parent(i)
+	var pb := skel.get_bone_global_pose(p).basis.orthonormalized() if p >= 0 else Basis.IDENTITY
+	skel.set_bone_pose_rotation(i, (pb.inverse() * g).get_rotation_quaternion())
 
 func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	var c := a.cross(b)
