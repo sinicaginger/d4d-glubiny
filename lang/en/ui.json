@@ -1,4 +1,13 @@
 {
+	"Кадров в секунду сейчас: %d  ·  видеокарта %.1f мс на кадр": "Frames per second now: %d  \u00b7  graphics card %.1f ms per frame",
+	"В игре примерно %d кадров в секунду  ·  видеокарта %.1f мс на кадр": "About %d frames per second in the game  \u00b7  graphics card %.1f ms per frame",
+	"Игра": "Game",
+	"Видео": "Video",
+	"Звук": "Sound",
+	"Общая громкость": "Master Volume",
+	"Музыка": "Music",
+	"Звуки": "Effects",
+	"Природа": "Nature",
 	"(плато)": "(plateau)",
 	"Играть": "Play",
 	"Редактор уровней": "Level Editor",
