@@ -6,6 +6,7 @@
 script = ExtResource("1")
 title = "Пальма"
 space = 1
+rain_dry = false
 height = Vector2(6.5, 11)
 collision_crown = false
 collision_roots = false
