@@ -590,7 +590,9 @@ func _beast_spawn(nd: NightMobDef, at: Vector3, dist: Vector2) -> Dictionary:
 func _fx_list() -> Array:
 	var quad := QuadMesh.new()
 	var ball := SphereMesh.new()
-	var out := []
+	var leaves := LeafFall.new()   # листопад: сами частицы, у них ещё и своё движение
+	leaves.emitting = true
+	var out := [[leaves]]
 	for it: Array in [["cue", CUE_SHADER, quad], ["eyes", EYES_SHADER, ball], ["stars", STARS_SHADER, ball]]:
 		var m := ShaderMaterial.new()
 		m.shader = ShaderWarm.shader(it[0], it[1])
