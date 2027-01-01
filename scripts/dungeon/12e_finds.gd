@@ -317,7 +317,7 @@ func _wisp_caught(f: Dictionary) -> void:
 		_find_solved(f)
 		return
 	if at == 0:
-		_say("Огонёк зовёт за собой. Догоняй!", 2.5, d.color)
+		_say("Огонёк зовёт за собой", 2.5, d.color)
 	f["left"] = d.time_limit
 	_wisp_go(f, at + 1)
 
@@ -469,7 +469,7 @@ func _stones_touch(f: Dictionary, s: Dictionary) -> void:
 		return
 	if not any:
 		f["left"] = d.time_limit   # время идёт от первого камня
-		_say("Камень запел! Успей зажечь остальные" if d.time_limit > 0.0 else "Камень запел. Зажги остальные", 2.5, d.color)
+		_say("Камень запел! Остальные ждут, но недолго" if d.time_limit > 0.0 else "Камень запел. Остальные ещё молчат", 2.5, d.color)
 
 func _stones_tick(f: Dictionary, delta: float) -> void:
 	var d: FindDef = f["def"]

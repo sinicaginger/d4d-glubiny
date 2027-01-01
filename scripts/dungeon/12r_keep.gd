@@ -853,7 +853,7 @@ func _interact() -> void:
 			_kp_take(act, at)
 			_recalc()
 			_title("Крюк-кошка", 3.0)
-			_say("Возьми в руку, зажми левую кнопку, прицелься в камень и отпусти. Подтянет, куда попадёшь", 7.0)
+			_say("Левая кнопка держит прицел, отпущенная бросает крюк в камень. Он тянет туда, куда попал", 7.0)
 			if not _kp_boss.is_empty() and bool(_kp_boss.get("dormant", false)):
 				_wake(_kp_boss)      # в зале за спиной загорелись глаза
 		_:
@@ -1197,7 +1197,7 @@ func _rope_move(move_in: Vector2, delta: float) -> bool:
 					_hk["from"] = player.global_position
 				elif near and (_hk["n"] as Vector3).y < 0.6:
 					_hk["do"] = "hang"
-					_say("Пробел — отпустить. Или бросай крюк дальше", 2.0)
+					_say("Пробел отпускает, а крюк летит и дальше", 2.0)
 				else:
 					_hook_free(Vector3.ZERO)
 		"up":

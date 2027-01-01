@@ -8,6 +8,7 @@ title = "Доспех из железа"
 description = "Держит удар, от которого другой бы упал."
 where = 1
 basic = true
+at_home = true
 need_1 = "ore"
 count_1 = 8
 gives = 8

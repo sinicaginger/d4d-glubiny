@@ -110,7 +110,7 @@ func _tent_text() -> String:
 func _tent_use() -> void:
 	var cd := _camp()
 	if not _sleep_ok():
-		_say("Ещё светло. Палатка дождётся ночи%s" % (" или дождя" if cd.sleep_rain and _wx_active() else ""), 2.0)
+		_say("Ещё светло. Палатка ждёт ночи%s" % (" или дождя" if cd.sleep_rain and _wx_active() else ""), 2.0)
 		return
 	for e: Dictionary in enemies:
 		if is_instance_valid(e["node"]) and float(e["hp"]) > 0.0 and (e["node"] as Node3D).global_position.distance_to(player.global_position) < cd.tent_enemy_dist:

@@ -1,5 +1,5 @@
 extends Control
-## Цель справа под мини-картой (13e3_goal.gd): картинка, слово, чего не хватает со счётчиком. Подобранное прилетает сюда.
+## Цель справа под мини-картой (13e3_goal.gd): картинка, слово, чего не хватает со счётчиком. Подобрал — растёт число.
 ## Собрано всё — карточка светится, и на ней клавиша. Над нужным в мире — значок; не видно его — он у края экрана, в ту сторону и идти.
 
 const INK := Color(1.0, 0.97, 0.9)
@@ -11,12 +11,12 @@ var _card: PanelContainer
 var _style: StyleBoxFlat
 var _pic: TextureRect
 var _title: Label
+var _why: Label          # мелкой строкой: зачем или где
 var _needs: HBoxContainer
 var _key: Label
 var _word: Label
 var _go: HBoxContainer
 var _rows := {}          # id → {box, pic, num, have}
-var _air := {}           # id → сколько летит
 var _shape := ""
 var _ready_now := false
 var _mark_at := Vector2.INF
@@ -52,6 +52,9 @@ func _ready() -> void:
 	row.add_child(col)
 	_title = _label(18)
 	col.add_child(_title)
+	_why = _label(14)
+	_why.modulate.a = 0.75
+	col.add_child(_why)
 	_needs = _box(10)
 	col.add_child(_needs)
 	_go = _box(6)
@@ -99,19 +102,17 @@ func _set_pic(t: TextureRect, tex: Texture2D) -> void:
 	if t.texture != tex and tex != null:
 		IconVox.put(t, tex)
 
-## g: {key, title, pic, needs: [{id, pic, have, n}], word, cap}; пусто — цели нет
+## g: {key, title, why, pic, needs: [{id, pic, have, n}], word, cap}; пусто — цели нет
 func show_goal(g: Dictionary) -> void:
 	if g.is_empty():
 		_card.hide()
 		_shape = ""
-		_air.clear()
 		return
 	var fresh := not _card.visible
 	_card.show()
 	var shape := "%s|%s" % [g["key"], (g["needs"] as Array).map(func(n: Dictionary) -> String: return n["id"])]
 	if shape != _shape:
 		_shape = shape
-		_air.clear()
 		_rows.clear()
 		for c in _needs.get_children():
 			_needs.remove_child(c)
@@ -129,14 +130,16 @@ func show_goal(g: Dictionary) -> void:
 			_pop(_pic, 1.45)
 	_set_pic(_pic, g["pic"])
 	_title.text = g["title"]
+	_why.text = String(g.get("why", ""))
+	_why.visible = _why.text != ""
 	var full := true
 	for n: Dictionary in g["needs"]:
 		var r: Dictionary = _rows[n["id"]]
-		var have := clampi(int(n["have"]) - int(_air.get(n["id"], 0)), 0, int(n["n"]))
+		var have := clampi(int(n["have"]), 0, int(n["n"]))
 		full = full and have >= int(n["n"])
 		if have != int(r["have"]):
 			if int(r["have"]) >= 0 and have > int(r["have"]):
-				_pop(r["pic"], 1.6)
+				_pop(r["pic"], 1.25)
 			r["have"] = have
 			(r["num"] as Label).text = "%d / %d" % [have, n["n"]]
 			(r["num"] as Label).add_theme_color_override("font_color", GOLD if have >= int(n["n"]) else INK)
@@ -150,35 +153,6 @@ func show_goal(g: Dictionary) -> void:
 func _pop(c: Control, k: float) -> void:
 	c.scale = Vector2.ONE * k
 	create_tween().tween_property(c, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-## подобранное летит из мира в свою ячейку
-func fly_in(id: String, from: Vector2, tex: Texture2D) -> void:
-	if not _rows.has(id):
-		return
-	_air[id] = int(_air.get(id, 0)) + 1
-	var shape := _shape
-	_fly(from, ((_rows[id] as Dictionary)["pic"] as Control).get_global_rect().get_center() - global_position, tex, 32.0, func() -> void:
-		if shape == _shape:
-			_air[id] = maxi(0, int(_air.get(id, 0)) - 1))
-
-## сделанное летит с карточки туда, где теперь лежит
-func fly_out(to: Vector2, tex: Texture2D) -> void:
-	_fly(_pic.get_global_rect().get_center() - global_position, to, tex, 38.0, Callable())
-
-func _fly(a: Vector2, b: Vector2, tex: Texture2D, px: float, done: Callable) -> void:
-	var t := _image(px)
-	_set_pic(t, tex)
-	add_child(t)
-	t.size = Vector2(px, px)
-	var mid := (a + b) * 0.5 + Vector2(0.0, -70.0)
-	var tw := create_tween()
-	tw.tween_property(t, "scale", Vector2.ONE, 0.2).from(Vector2.ONE * 0.4)
-	tw.parallel().tween_method(func(k: float) -> void:
-		t.position = a.lerp(mid, k).lerp(mid.lerp(b, k), k) - t.size * 0.5, 0.0, 1.0, 0.85).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_callback(func() -> void:
-		if done.is_valid():
-			done.call()
-		t.queue_free())
 
 ## сколько места карточка заняла под картой
 func height() -> float:

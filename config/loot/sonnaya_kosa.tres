@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Сонная коса"
+description = "Ею косили здешнюю траву, пока не уснули."
+icon = "lt_son_kosa"
+kind = 0
+rarity = 2
+places = Array[String](["wilds"])
+mobs = Array[String](["wraith", "necro"])
+mob_chance = 0.06
+base = "kosa"
+trick = 13
+only_here = true
+weight = 3.0

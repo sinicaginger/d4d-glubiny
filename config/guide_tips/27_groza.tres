@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 14
+times = 1
+gap = 0.0
+topic = "Погода"
+title = "Гроза и металл"
+note = "Молния тянется к металлическому оружию в руках, одежду и рюкзак она не замечает. Перед ударом металл пару секунд искрит. Когда в руке дерево или пусто, молния проходит мимо."
+pics = PackedStringArray("sablya", "wood")

@@ -10,6 +10,7 @@ extends "res://scripts/dungeon/13d_wheel.gd"
 const GD_FILE := "res://config/guide.tres"
 const GD_STEPS := "res://config/guide_steps/"
 const GD_TIPS := "res://config/guide_tips/"
+const GD_EXPLAIN := 10             # с этого номера moment — объяснения, а не мысли
 
 var _gd_steps: Array = []
 var _gd_tips: Array = []
@@ -76,6 +77,9 @@ func _gd_home() -> bool:
 func _gd_weapon() -> bool:
 	return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and it.has("n"))
 
+func _gd_evening() -> bool:   # пора думать о ночлеге
+	return _is_night() or _wdef().day_night and not _time_held() and day_time > _cycle().dusk_start - 0.05 and day_time < 1.0
+
 # сделана ли вещь по этому рецепту: лежит у героя, надета или стоит в мире
 func _gd_made(id: String) -> bool:
 	var r := _recipe(id)
@@ -98,6 +102,8 @@ func _gd_made(id: String) -> bool:
 			return inv.any(func(it: Dictionary) -> bool: return String(it.get("slot", "")) == "weapon" and String(it.get("n", "")) == n)
 		12:
 			return _wd_has(r.item)
+		EL_GIVE:
+			return _el_was(int(r.item))
 		10:
 			if r.item == "tent" and not tent_at.is_empty():
 				return true
@@ -159,7 +165,9 @@ func _gd_open(s: GuideStepDef) -> bool:
 		1:
 			return _crd().enabled and cr_team.is_empty() and not cr_book.keys().any(_cr_friend) and _cr_all().any(func(k: CreatureDef) -> bool: return k.enabled)
 		2:
-			return _dom_on() and not _gd_home()
+			return _dom_on() and (not _gd_home() and (_hw_why() != "" or _dom_saved().any(func(h: Dictionary) -> bool: return h.has("tiles"))) or _gd_home() and not _hw_bed() and _dom_parts().any(func(p: HomePartDef) -> bool: return p.kind == 2))
+		6:
+			return not hw_slept and _camp().tent_on and surface and (not tent_at.is_empty() or _mat_count("tent") > 0) and _gd_evening()
 		3:
 			return not _gd_lair().is_empty() and (s.lairs <= 0 or realms.filter(func(r: Dictionary) -> bool: return not bool(r["tiny"]) and _rm_clear_done(r)).size() < s.lairs)
 		4:
@@ -208,6 +216,8 @@ func _gd_fight() -> bool:
 		return bool(e.get("aggro", false)) and is_instance_valid(e.get("node")) and (e["node"] as Node3D).global_position.distance_squared_to(p) < 400.0)
 
 func _gd_fits(t: GuideTipDef) -> bool:
+	if CFG.hint_on and CFG.state_bars != 2 and t.moment in [2, 3, 4]:   # об этом скажут полоски
+		return false
 	match t.moment:
 		0:
 			var dc := _cycle()
@@ -261,7 +271,7 @@ func _gd_pick(d: GuideDef) -> void:
 		return
 	for t: GuideTipDef in _gd_tips:
 		var id := t.resource_path.get_file().get_basename()
-		if not t.enabled or t.text == "" or float(_gd_after.get(id, 0.0)) > 0.0 or t.times > 0 and int(_gd_seen.get(id, 0)) >= t.times or not _gd_fits(t):
+		if not t.enabled or t.text == "" or t.moment >= GD_EXPLAIN or float(_gd_after.get(id, 0.0)) > 0.0 or t.times > 0 and int(_gd_seen.get(id, 0)) >= t.times or not _gd_fits(t):
 			continue
 		_gd_seen[id] = int(_gd_seen.get(id, 0)) + 1
 		_gd_after[id] = t.gap * 60.0
@@ -298,9 +308,11 @@ func _guide_tick(delta: float) -> void:
 		_gd_tip_len = _gd_line[0][1]
 		_gd_line.pop_front()
 		_gd_tip_t = 0.0
+		if CFG.hint_on and hud_ui.has_method("hint") and _hints():   # все надписи в одном месте, справа внизу
+			hud_ui.hint(_gd_tip, d.color, "", _gd_tip_len)
 	var a := clampf(minf(_gd_tip_t / 0.8, (_gd_tip_len - _gd_tip_t) / 1.6), 0.0, 1.0) if _gd_tip != "" else 0.0
 	var pic: Texture2D = _wheel_icon(_gd_goal.icon) if d.icon and _hints() and _gd_goal != null and _gd_goal.icon != "" else null
-	hud_ui.set_guide(d, _gd_tip if d.thoughts and _hints() else "", a, pic, _gd_top())
+	hud_ui.set_guide(d, _gd_tip if d.thoughts and _hints() and not CFG.hint_on else "", a, pic, _gd_top())
 
 func _gd_look(d: GuideDef) -> void:
 	if not _gd_read:
