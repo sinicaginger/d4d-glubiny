@@ -59,7 +59,7 @@ func _nt_fits(t: GuideTipDef) -> bool:
 		14:
 			return _wx_warn_t >= 0.0
 		15:
-			return _fr.any(_fr_out)
+			return not _fr.is_empty()   # текста нет, только запись: её ищут раньше, чем друг выдохнется
 		16:
 			return CFG.sit_enabled and CFG.sit_regen > 0.0 and not sitting and not driving and not riding and player_hp > 0.0 and player_hp < max_hp * 0.5 and _nt_calm > 3.0
 		17:

@@ -53,6 +53,9 @@ func _fr_hurt(f: Dictionary, amount: float, from: Vector3, lvl: int) -> void:
 func _fh_tired_text() -> String:   # где отдыхать → 12z9i2_home_worth.gd
 	return _crd().tired_text
 
+func _fh_rest_word() -> String:   # то же коротко, на полоске уставшего друга
+	return _crd().resting_word if _fh_rest else _crd().rest_word
+
 # друзья, до которых достаёт удар из точки p в сторону dir
 func _fh_sweep(p: Vector3, dir: Vector3, reach: float, dmg: float, lvl: int) -> void:
 	for f: Dictionary in _fr:
@@ -229,7 +232,7 @@ func _fr_bars() -> Array:
 			if _crd().hp_bars_hurt and float(r["k"]) >= 1.0:
 				break
 			var m := _fh_max(f)
-			out.append({"id": id, "name": _cr_name(id), "hp": float(r["k"]) * m, "max": m, "face": _fh_face(f), "out": bool(r["out"])})
+			out.append({"id": id, "name": _cr_name(id), "hp": float(r["k"]) * m, "max": m, "face": _fh_face(f), "out": bool(r["out"]), "rest": _fh_rest_word() if bool(r["out"]) else ""})
 			break
 	return out
 
