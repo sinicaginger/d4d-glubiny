@@ -423,7 +423,7 @@ func _nr_friend(r: Dictionary) -> void:
 	var o: Vector3 = r["o"]
 	if _nr_gift(r).x == 0 or (_nr_sv()["got"] as Array).has(r["key"]) or o.distance_to(player.global_position) > CR_AWAKE:
 		return
-	if cr_wild.any(func(c: Dictionary) -> bool: return String(c.get("nr", "")) == String(r["key"])) or enemies.any(func(e: Dictionary) -> bool: return e.has("nt_c") and String(e["nt_c"].get("nr", "")) == String(r["key"])):
+	if cr_wild.any(func(c: Dictionary) -> bool: return String(c.get("nr", "")) == String(r["key"])) or enemies.any(func(e: Dictionary) -> bool: return e.has("nt_c") and String(e["nt_c"].get("nr", "")) == String(r["key"])) or _nt_shy.any(func(c: Dictionary) -> bool: return String(c.get("nr", "")) == String(r["key"])):
 		return
 	var w := _cr_when()
 	var c: Vector2i = r["cell"]
@@ -604,8 +604,9 @@ func _nr_lull_tick(delta: float) -> void:
 
 # твари идут защищать корень. Это обычные враги, ночь тут же превращает их (12z_night_turn.gd)
 func _nr_wave(o: Vector3) -> void:
+	var eyes := not _ntd().beasts and _ntd().tears   # страшные тела выключены: слетаются глаза
 	var kinds: Array = ["slime", "stump", "ember"].filter(func(k: String) -> bool: return Game.enemy_defs.has(k))
-	if kinds.is_empty():
+	if kinds.is_empty() and not eyes:
 		return
 	Audio.play("enemy_alert", o, 0.0, 0.55)
 	shake = maxf(shake, 0.12)
@@ -617,6 +618,14 @@ func _nr_wave(o: Vector3) -> void:
 			if not _find_free(_cell_of(p)):
 				continue
 			p.y = _surf_h(p)
+			if eyes:
+				var eye := _tear_make(p, 6.0)
+				if eye.is_empty():
+					continue
+				eye["nr"] = true
+				eye["tear"]["fast"] = true
+				_tear_wide(eye)
+				break
 			var e := _spawn_enemy(p, kinds.pick_random(), mini(mini(_land_level(_cell_of(o)), _wild_cap(o)), _might() + _nrd().wave_over))
 			e["nr"] = true
 			e["nt_at"] = 0.0
