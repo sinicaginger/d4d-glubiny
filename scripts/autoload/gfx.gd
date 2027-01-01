@@ -171,7 +171,10 @@ func _view(vp: Viewport) -> void:
 		# режим плавности снизил чёткость: картинку увеличивает умный фильтр (на Mac — MetalFX), и она почти не мягче
 		var smart := def.steady_smart and steady_k < 0.999 and vp.scaling_3d_scale < 0.999
 		vp.scaling_3d_mode = (Viewport.SCALING_3D_MODE_METALFX_SPATIAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR) if smart else _mode0
-		vp.msaa_3d = int(value("msaa")) as Viewport.MSAA
+	var aa := int(value("msaa"))
+	if not main and aa > 0:   # мир за меню: камера стоит в самой траве, ей сглаживания нужно больше. «Выкл» выключает и здесь
+		aa = maxi(aa, Game.cfg.menu_msaa)
+	vp.msaa_3d = aa as Viewport.MSAA
 	# лампы и фонари: размер их карты теней, 0 — теней от них нет
 	vp.positional_shadow_atlas_size = [0, _pos0 / 2, _pos0][int(value("shadows"))]
 

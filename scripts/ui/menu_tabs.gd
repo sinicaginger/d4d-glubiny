@@ -66,3 +66,12 @@ func put(ids: Array, names: Dictionary, now: String, prev: String, next: String,
 ## нижний край полосы с зазором, px
 func bottom() -> float:
 	return %Row.offset_top + %Row.get_combined_minimum_size().y + 10.0
+
+## полоски героя слева сверху стоят на своём месте: вкладки по центру, а если заходят на них — встают правее.
+## x — докуда полоски. false — места нет ни там, ни там
+func clear_of(x: float) -> bool:
+	var w: float = %Row.get_combined_minimum_size().x
+	var free := size.x - x - 24.0
+	var fits := free >= w
+	%Row.offset_left = maxf(0.0, 2.0 * (x + 12.0) + w - size.x) if fits else 0.0   # строка по центру остатка: сдвиг вдвое меньше отступа
+	return fits
