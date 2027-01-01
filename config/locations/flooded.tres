@@ -6,7 +6,7 @@
 script = ExtResource("1_re6b1")
 id = "flooded"
 title = "Чертоги Утонувшей Луны"
-description = "Залы под водой. Утопленники и призраки, а на дне — Тоска Глубины."
+description = "Залы под водой. Утонувшие и забытые сны, а на дне — Тоска Глубины."
 biome = "flooded"
 tier = 2
 requires = Array[String](["forest", "shroom"])
