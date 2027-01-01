@@ -927,7 +927,7 @@ func _rope_gift() -> void:
 	var it := _make_rope(n)
 	if not _add_to_inv(it):
 		_drop_item(player.global_position + _look_flat(), it)   # рюкзак полон — ляжет рядом
-	_log("Верёвка ×%d: подойди к обрыву или скале и нажми E" % n, Color(0.9, 0.8, 0.55))
+	_log("Верёвка ×%d: у обрыва или скалы её вешает E" % n, Color(0.9, 0.8, 0.55))
 	Audio.play("quest_take")
 	_hero_save()
 

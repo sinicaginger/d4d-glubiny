@@ -101,7 +101,10 @@ func set_tired(k: float) -> void:
 				if i + s.y > x:
 					_tired_cv.draw_line(Vector2(a, s.y - (a - i)), Vector2(i + s.y, 0), Color(1.0, 0.85, 0.55, 0.35), 1.0)
 				i += 6.0
-			_tired_cv.draw_line(Vector2(x, 0), Vector2(x, s.y), Color(1.0, 0.85, 0.55, 0.7), 1.0))
+			_tired_cv.draw_line(Vector2(x, 0), Vector2(x, s.y), Color(1.0, 0.85, 0.55, 0.7), 1.0)
+			var h := minf(s.y - 3.0, 13.0)   # знак сна: эту часть вернёт сон
+			if h >= 7.0:
+				StateBars.zz(_tired_cv, Vector2(clampf(x + 5.0, 0.0, s.x - h * 1.1 - 5.0), (s.y - h) * 0.5), h, Color(1.0, 0.93, 0.75)))
 		_tired_cv.resized.connect(_tired_cv.queue_redraw)
 		%Stamina.add_child(_tired_cv)
 		%Stamina.move_child(_tired_cv, 0)   # под цифрами
@@ -479,7 +482,39 @@ var log_wrap := 2   ## на сколько строк экрана перено�
 var log_bg := Color(0, 0, 0, 0)
 var _log_quiet := 0.0   # сколько секунд нет новых сообщений
 
-func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
+## Вместо журнала — подсказка справа внизу (scripts/ui/hint_box.gd); всё сказанное остаётся в полном журнале на Y
+const HintBox := preload("res://scripts/ui/hint_box.gd")
+var hint_on := false
+var hints: HintBox = null
+func hint(text: String, col := Color.WHITE, key := "", at_least := 0.0) -> void:
+	if hints == null:
+		hints = HintBox.new()
+		add_child(hints)
+	hints.say(text, col, key, at_least)
+
+func set_hints(on: bool, secs: float, most: int, dark: float) -> void:
+	if on and not hint_on:
+		for c in %Log.get_children():
+			c.queue_free()
+	hint_on = on
+	if hints != null:
+		hints.secs = secs
+		hints.most = most
+		hints.dark = dark
+		if not on:
+			hints.wipe()
+	elif on:
+		hints = HintBox.new()
+		add_child(hints)
+		set_hints(on, secs, most, dark)
+
+# quiet — только в журнал
+func add_log(text: String, col := Color.WHITE, merge_key := "", quiet := false) -> void:
+	if hint_on:
+		_remember(text, col, merge_key)
+		if not quiet:
+			hint(text, col, merge_key)
+		return
 	var box := get_node_or_null("%Log") as VBoxContainer
 	if box == null:
 		return
@@ -492,12 +527,8 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 			_log_quiet = 0.0
 			_log_fade()
 			return
+	_remember(text, col, merge_key)
 	for line in text.split("\n", false):
-		_log_hist.append([line, col])
-		if _log_hist.size() > log_history:
-			_log_hist.pop_front()
-		if _log_full != null and _log_full.visible:
-			_log_full_add(line, col)
 		var l := Label.new()
 		l.theme_type_variation = &"SmallLabel"
 		l.text = line
@@ -530,8 +561,27 @@ func add_log(text: String, col := Color.WHITE, merge_key := "") -> void:
 	_log_quiet = 0.0
 	_log_fade()
 
+## последние n сообщений: [[строка, цвет]…]
+func recent(n: int) -> Array:
+	return _log_hist.slice(maxi(0, _log_hist.size() - n))
+
+func _remember(text: String, col: Color, key: String) -> void:
+	if key != "" and not _log_hist.is_empty() and String(_log_hist[-1][2]) == key:   # «Золото: +5» выросло до «+8» — строка одна
+		_log_hist[-1] = [text, col, key]
+		if log_full_open() and _log_full_box.get_child_count() > 1:
+			(_log_full_box.get_child(-1) as Label).text = text
+		return
+	for line in text.split("\n", false):
+		_log_hist.append([line, col, key])
+		if _log_hist.size() > log_history:
+			_log_hist.pop_front()
+		if log_full_open():
+			_log_full_add(line, col)
+
 # ключ последней строки: в неё ещё можно дописать (merge_key), пока под ней не появилась новая
 func log_last_key() -> String:
+	if hint_on:
+		return hints.last_key() if hints != null else ""
 	var box := get_node_or_null("%Log") as VBoxContainer
 	return String(box.get_child(-1).get_meta("mk", "")) if box != null and box.get_child_count() > 0 else ""
 
@@ -631,6 +681,8 @@ func log_avoid(hot: Rect2, wall := INF) -> void:
 	lg.offset_top = lg.offset_bottom - _log_h0
 
 func clear_log() -> void:
+	if hints != null:
+		hints.wipe()
 	var box := get_node_or_null("%Log") as VBoxContainer
 	if box == null:
 		return
@@ -827,6 +879,18 @@ func _ql(text: String, col: Color, kind: String, st: int) -> Label:
 
 ## Усталость и холод — тихая строка слева внизу над логом: [{text, hint, frac 0..1, col, mid — frac от середины −1..1, line — рисовать ли полоску}]; пусто — плавно исчезает
 const NeedLine := preload("res://scripts/ui/need_line.gd")
+const StateBars := preload("res://scripts/ui/state_bars.gd")
+var _states: StateBars = null
+## полоски без слов (scripts/ui/state_bars.gd); mode < 0 — не показывать
+func set_states(list: Array, mode: int) -> void:
+	if _states == null:
+		if mode < 0:
+			return
+		_states = StateBars.new()
+		add_child(_states)
+	_states.mode = mode
+	_states.put(list if mode >= 0 else [])
+
 var _nbox: VBoxContainer = null
 var _ntw: Tween = null
 func set_needs(items: Array) -> void:
@@ -946,6 +1010,10 @@ func set_play_visible(on: bool) -> void:
 		lg.visible = on and not log_full_open()
 	if not on and log_full_open():
 		_log_full.hide()
+	if hints != null:
+		hints.visible = on and hint_on
+	if _states != null:
+		_states.modulate.a = 1.0 if on and not log_full_open() else 0.0
 	if not on:
 		%Interact.visible = false
 		%Boss.visible = false

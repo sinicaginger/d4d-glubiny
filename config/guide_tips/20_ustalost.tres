@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 10
+times = 2
+gap = 60.0
+text = "Часть сил уснула. Она вернётся вместе со сном"
+topic = "Силы"
+title = "Уснувшие силы"
+note = "Штрихи на конце полосы ST появляются без сна: эта часть сил дремлет, иногда до 40%. У костра просыпается половина, а после ночи в палатке или дома полоса снова целая."
+pics = PackedStringArray("tent", "do_home", "campfire")

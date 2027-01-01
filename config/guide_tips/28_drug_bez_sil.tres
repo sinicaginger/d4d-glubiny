@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 15
+times = 1
+gap = 0.0
+topic = "Друзья"
+title = "Друг без сил"
+note = "Друзья не погибают. Без HP друг просто идёт рядом и не дерётся, а с половиной HP снова бодр. Быстрее всего силы возвращаются во сне, у костра и дома."
+pics = PackedStringArray("heart", "campfire")

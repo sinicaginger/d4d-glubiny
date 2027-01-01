@@ -254,12 +254,12 @@ func _cue_done() -> void:
 	_told = LESSON_SHOWS
 	_hit_ms = -9999
 	if CFG.parry_hints > 0 and _parried <= CFG.parry_hints:
-		_cue_say("Получилось! Враг открыт: бей левой кнопкой")
+		_cue_say("Получилось! Враг на миг открыт")
 
 # герой пропустил удар, который можно было отбить (_hurt_player)
 func _cue_missed() -> void:
 	if parry_age < 1.5 or blocking:
-		_cue_say("Рано. Жми, когда на враге вспыхнет звезда")
+		_cue_say("Чуть рано. Звезда на враге ещё не вспыхнула")
 	else:
 		_hit_ms = Time.get_ticks_msec()
 
@@ -267,7 +267,7 @@ func _cue_hint(live: bool, how: String, wind: bool, red: bool, flare: bool) -> v
 	var now := Time.get_ticks_msec()
 	if parry_age < 0.2 and now - _hit_ms < 400:
 		_hit_ms = -9999
-		_cue_say("Чуть поздно. Жми сразу, как вспыхнет звезда")
+		_cue_say("Чуть поздно. Звезда уже погасла")
 	var small := ""
 	var fresh := _note != "" and now - _note_ms < 2200
 	if live and not ui_hidden and not lesson_on and CFG.parry_hints > 0 and (_parried < CFG.parry_hints or fresh):
@@ -290,7 +290,7 @@ func _cue_hint(live: bool, how: String, wind: bool, red: bool, flare: bool) -> v
 	_cue_big.visible = lesson_on
 	if lesson_on:
 		_cue_big.text = "Сейчас ударит. Отбей!"
-		small = ("Отпусти щит и нажми ещё раз: %s" if _cue_held != 0 else "Нажми %s") % _cue_keys() \
+		small = ("Отбивает свежее нажатие: %s" if _cue_held != 0 else "Нажми %s") % _cue_keys() \
 				+ "\nТак всегда: на враге вспыхнула звезда — сразу жми.\nКрасный замах не отбить, от него уворачивайся: Alt"
 	_cue_small.text = small
 

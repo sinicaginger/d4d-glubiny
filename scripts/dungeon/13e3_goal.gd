@@ -3,7 +3,7 @@ extends "res://scripts/dungeon/13e2_next_step.gd"
 # Цепочка файлов: 01_data → … → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
 # Дело — то же, что у мысли героя (_gd_goal, config/guide_steps): набрать → сделать → поставить → следующее.
-# Подобранное летит в цель, счётчик растёт. Всё есть — E делает сразу (если рядом нет ничего, что тоже ждёт E).
+# Подобрал нужное — счётчик растёт. Всё есть — E делает сразу (если рядом нет ничего, что тоже ждёт E).
 # Вид — scripts/ui/goal_card.gd. Галочки — config/guide.tres → «Что дальше»: next_goal, next_mark.
 # Игрок выключил «Подсказки» в настройках — карточки, значков и «E делает» нет; нужное всё равно выпадает и тянется к герою.
 
@@ -11,9 +11,6 @@ const GOAL_CARD := preload("res://scripts/ui/goal_card.gd")
 
 var _bgl_ui: Control = null
 var _bgl := {}                  # что сейчас на карточке, см. _bgl_look
-var _bgl_have := {}             # материал → сколько было в прошлый раз
-var _bgl_from := Vector3.INF    # где подняли последнее
-var _gl_from_t := 0.0
 var _bgl_t := 0.0
 var _bgl_put := {}              # что герой уже хоть раз ставил: "campfire", "tent"
 var _bgl_house := false         # дом строят по цели: части меняются сами
@@ -33,7 +30,6 @@ func _prog_load(h: Dictionary) -> void:
 	_bgl_put = {}
 	for id: String in h.get("goal_put", []):
 		_bgl_put[id] = true
-	_bgl_have = {}
 
 func _death_loss() -> String:
 	_bgl_put = {}
@@ -188,8 +184,9 @@ func _bgl_do() -> void:
 	match String(_bgl["act"]):
 		"make":
 			var r := _nx_recipe()
-			var pic: Texture2D = _bgl["pic"]
 			var was := inv.duplicate()
+			if r != null and r.gives == EL_GIVE:
+				_el_to_plain()
 			if r == null or not _recipe_do(r):
 				_say(_craft().no_room, 1.6)
 				return
@@ -203,7 +200,6 @@ func _bgl_do() -> void:
 						equip[sl] = inv[i]
 						inv[i] = {}
 						_recalc()
-					_bgl_ui.fly_out((hot_slots[i]["p"] as Control).get_global_rect().get_center() if i < hot_slots.size() else _bgl_ui.size * 0.5, pic)
 					break
 		"put":
 			if String(_bgl["id"]) == "tent":
@@ -223,14 +219,6 @@ func _bgl_do() -> void:
 	_gd_look(_guided())
 
 # ───── ПОДОБРАЛ ─────
-
-func _take_item(pk: Dictionary) -> bool:
-	var at := (pk["node"] as Node3D).global_position if is_instance_valid(pk["node"]) else Vector3.INF
-	var ok := super(pk)
-	if ok:
-		_bgl_from = at
-		_gl_from_t = 0.3
-	return ok
 
 # нужное для цели выпадает всегда: иначе побил пенёк, а он просто исчез
 func _mat_drop(kind: String, pos: Vector3) -> void:
@@ -260,15 +248,7 @@ func _bgl_screen(p: Vector3) -> Vector2:
 
 func _bgl_count() -> void:
 	for n: Dictionary in _bgl["needs"]:
-		var id: String = n["id"]
-		var have := _mat_count(id)
-		n["have"] = have
-		var more := have - int(_bgl_have.get(id, have))
-		_bgl_have[id] = have
-		var from := _bgl_from if _gl_from_t > 0.0 and _bgl_from.is_finite() else player.global_position
-		for i in mini(more, 3):
-			var at := _bgl_screen(from) if not cam.is_position_behind(from) else _bgl_ui.size * 0.5
-			_bgl_ui.fly_in(id, at + Vector2(26.0 * i, -12.0 * i), n["pic"])
+		n["have"] = _mat_count(n["id"])
 
 # ───── ГДЕ ВЗЯТЬ ─────
 
@@ -311,7 +291,6 @@ func _guide_tick(delta: float) -> void:
 	_bgl_ui.visible = on and _hints()
 	if not on:
 		return
-	_gl_from_t = maxf(0.0, _gl_from_t - delta)
 	_bgl_t -= delta
 	if _bgl_t <= 0.0:
 		_bgl_t = 0.15
