@@ -6,7 +6,7 @@
 script = ExtResource("1_csfsg")
 nature = 1
 id = "cultist"
-title = "Культист"
+title = "Сборщик гавваха"
 hp = 15.0
 damage = 6.0
 speed = 2.1
