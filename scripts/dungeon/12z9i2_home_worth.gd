@@ -98,7 +98,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	var row := super(r)
 	if _recipe_open(r) and _hw_forge(r):
 		row["can"] = false
-		row["effect"] = (_domd().craft_text + ". " + String(row["effect"])).trim_suffix(". ")
+		row["effect"] = (_domd().craft_text + "\n" + String(row["effect"])).trim_suffix("\n")
 	return row
 
 # ───── ЗАЧЕМ ДОМ ПРЯМО СЕЙЧАС (цель под картой, 13e3_goal.gd) ─────

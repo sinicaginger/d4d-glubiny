@@ -994,6 +994,13 @@ func _dom_stock() -> Array:
 			ids[id] = true
 	return ids.keys().map(func(id: String) -> String: return "%s: %d" % [_mat_title(id).to_lower(), _mat_count(id)])
 
+func _craft_warm_list() -> Array[Callable]:
+	var out := super()
+	if _dom_on():
+		for p: HomePartDef in _dom_parts():
+			out.append(_wheel_icon.bind("home_%d" % p.kind))
+	return out
+
 func _wheel_icon(nm: String) -> Texture2D:
 	return IconVox.icon([nm], {}, null)
 

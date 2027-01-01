@@ -471,8 +471,9 @@ func _btn(t: String, f: Callable) -> Button:
 
 # снимок модели: один кадр в своём маленьком мире
 func _portrait(fig: Node3D, h: float, mid: float, seen: bool, far := 1.0) -> Control:
-	var vc := SubViewportContainer.new()
-	vc.stretch = true
+	var vc := TextureRect.new()      # не SubViewportContainer: тот рисует в точках окна, и на Retina модель мыльная
+	vc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vc.stretch_mode = TextureRect.STRETCH_SCALE
 	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not seen:
 		vc.modulate = Color(0, 0, 0, 0.55)
@@ -482,6 +483,11 @@ func _portrait(fig: Node3D, h: float, mid: float, seen: bool, far := 1.0) -> Con
 	v.msaa_3d = Viewport.MSAA_4X
 	v.render_target_update_mode = SubViewport.UPDATE_ONCE
 	vc.add_child(v)
+	vc.texture = v.get_texture()
+	vc.resized.connect(func() -> void:
+		v.size = Vector2i((vc.size * clampf(vc.get_viewport().get_screen_transform().get_scale().x, 0.5, 3.0)).round()).max(Vector2i(2, 2))
+		if v.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+			v.render_target_update_mode = SubViewport.UPDATE_ONCE)
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
