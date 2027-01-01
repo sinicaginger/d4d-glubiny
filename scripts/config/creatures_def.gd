@@ -56,6 +56,8 @@ extends Resource
 @export var hp_bars := true                                 ## полоски друзей слева под полосками героя
 @export var hp_bars_hurt := false                           ## показывать только тех, кто ранен
 @export var tired_text := "%s: нет сил. Они вернутся у костра, в палатке или дома"
+@export var rest_word := "отдохнёт у огня"                   ## на полоске уставшего друга: где он отдыхает (свой дом с галочкой heal_only говорит своё)
+@export var resting_word := "отдыхает"                       ## и когда уже отдыхает
 @export var rested_text := "%s: отдых помог, снова в строю"
 
 @export_group("Друг растёт с тобой")

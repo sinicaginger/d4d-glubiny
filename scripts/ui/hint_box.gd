@@ -30,6 +30,12 @@ func _ready() -> void:
 	offset_left = -EDGE.x - W
 	offset_top = -EDGE.y - 10.0
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	UiLook.me.changed.connect(_move)
+	_move()
+
+# сдвиг из config/ui_look.tres
+func _move() -> void:
+	HudLight.shift(self, UiLook.def().hints_move if UiLook.mode("hud") != UiLook.OLD else Vector2i.ZERO)
 
 func say(text: String, col := INK, key := "", at_least := 0.0) -> void:
 	text = text.strip_edges()

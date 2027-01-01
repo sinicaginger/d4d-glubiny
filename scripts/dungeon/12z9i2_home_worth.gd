@@ -86,6 +86,11 @@ func _ask_gifts(f: Dictionary) -> void:
 func _fh_tired_text() -> String:
 	return _domd().heal_text if _hw_heal() else super()
 
+func _fh_rest_word() -> String:
+	if not _hw_heal():
+		return super()
+	return _crd().resting_word if _hw_home() and _fh_rest else _domd().heal_word
+
 # ───── МЕТАЛЛ КУЮТ ДОМА ─────
 
 func _hw_forge(r: RecipeDef) -> bool:   # сейчас это не сделать: герой не дома

@@ -28,13 +28,17 @@ extends Resource
 @export_range(0.0, 5.0, 0.1) var xp_clear := 1.0             ## опыт за зачистку: доля того, что нужно до следующего уровня
 @export var item_level := true                               ## писать на вещи, из какой силы она родом
 
+@export_group("Название на экране")
+@export var big_title := true                                ## название земли при входе тонкими белыми буквами. Без галочки — прежняя маленькая надпись
+@export_range(20, 140, 1) var title_size := 46               ## размер букв, px
+@export_range(1.0, 10.0, 0.5) var title_time := 3.0          ## сколько секунд надпись стоит, не считая появления и ухода
+@export_range(0.1, 0.6, 0.01) var title_high := 0.2          ## где по высоте экрана: 0.1 — у верха, 0.5 — посередине
+@export_range(0.0, 600.0, 10.0) var title_again := 90.0      ## вернулся в землю раньше, чем через столько секунд, — название не повторяется
+@export var tint_calm := Color(1.0, 1.0, 1.0)                ## цвет линии там, где по силам; буквы тронуты им слегка
+@export var tint_hard := Color(1.0, 0.82, 0.5)              ## здешние сильнее героя
+@export var tint_deadly := Color(1.0, 0.58, 0.6)              ## намного сильнее
+
 @export_group("Слова")
-@export_multiline var enter := "{name}\n{how}"               ## при входе в зону: {name} — имя, {how} — настроение места: одна из строк ниже, чем опаснее, тем тревожнее
-@export var how_easy := "Даже ветер здесь ступает мягко"
-@export var how_even := "Здесь легко дышится"
-@export var how_hard := "Тени здесь длиннее, чем должны быть"
-@export var how_deadly := "Здесь молчат даже птицы"
-@export var how_free := "Здесь снова спокойно"               ## зона уже зачищена
 @export_multiline var cleared := "{name}: логово пусто!"
 @export var next := "Дальше лежат {next}"                    ## вторая строка: ближайшая незачищенная зона посильнее. Пусто — не подсказывать
 @export var item_line := "Сила вещи: {level}"

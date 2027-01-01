@@ -31,10 +31,60 @@ func _ready() -> void:
 	%Quit.pressed.connect(func() -> void: get_tree().quit())
 	%HelpPanel.closed.connect(_back)
 	%SettingsPanel.closed.connect(_back)
+	_light()
 	_back()
 	if Game.fresh_hero != "":   # героя только что создали: сразу выбираем ему мир
 		_open_worlds(Game.fresh_hero)
 		Game.fresh_hero = ""
+
+# ───── СВЕТЛЫЙ ВИД (config/ui_look.tres → menu) ─────
+# Кнопки без рамок на одном стекле (или прямо на мире), у выбранной — тонкая линия и ромбик; точки света и перья.
+func _light() -> void:
+	for n: Control in [%Title, %Buttons, %Subtitle, %Stats]:
+		n.set_meta("look", "menu")
+	var motes := LightMotes.new("menu")
+	add_child(motes)
+	move_child(motes, $Margin.get_index())
+	var box := %Buttons as VBoxContainer
+	box.set_meta("look_self", false)
+	box.draw.connect(func() -> void:
+		if UiLook.mode("menu") == UiLook.GLASS:
+			box.draw_style_box(UiLook.pane(18.0, UiLook.def().paper_solid, 22.0), Rect2(Vector2.ZERO, box.size).grow_individual(0, 14, 0, 14)))
+	box.sort_children.connect(_light_move)
+	($Margin/Column as Container).sort_children.connect(_light_move)
+	UiLook.me.changed.connect(_light_on)
+	_light_on()
+
+func _light_on() -> void:
+	var d := UiLook.def()
+	var md := UiLook.mode("menu")
+	var on := md != UiLook.OLD
+	var box := %Buttons as VBoxContainer
+	box.set_meta("look_glass", md == UiLook.GLASS)
+	box.add_theme_constant_override("separation", d.menu_gap if on else 10)
+	box.custom_minimum_size.x = d.menu_width if on else 420
+	for c in box.get_children():
+		if c is Button:
+			FlatButton.put(c as Button, "menu", on)
+			(c as Button).custom_minimum_size.y = d.menu_row if on else 46
+	for n: Control in [%Title, box, %Subtitle, %Stats]:
+		UiLook.me.again(n)
+	box.queue_redraw()
+	($Margin/Column as Container).queue_sort()
+
+# сдвиги из настроек: столбец каждый раз ставит название и кнопки на свои места заново
+func _light_move() -> void:
+	if UiLook.mode("menu") == UiLook.OLD or is_queued_for_deletion():
+		return
+	_light_shift.call_deferred()
+
+func _light_shift() -> void:
+	var d := UiLook.def()
+	for p: Array in [[%Title, d.title_move], [%Buttons, d.buttons_move]]:
+		var c := p[0] as Control
+		if c.get_meta("look_at", Vector2.INF) != c.position:
+			c.position += Vector2(p[1] as Vector2i)
+			c.set_meta("look_at", c.position)
 
 # живая поляна за меню (game_config → menu_backdrop; вид — scenes/ui/menu_backdrop.tscn).
 # Ставится сразу над тёмной заливкой: картинка %Background (если задашь), логотипы и кнопки — поверх.

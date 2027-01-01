@@ -57,7 +57,7 @@ func _ask_ready(id: String) -> float:
 func _ask_no(f: Dictionary) -> String:
 	var id: String = f["id"]
 	if _fr_out(f):
-		return "устал"
+		return "устал, " + tr(_fh_rest_word())
 	if _ask_left(id) <= 0:
 		return "ещё %d с" % ceili(float(_ask_cd.get(id, 0.0)))
 	if driving or riding:
