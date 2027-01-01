@@ -37,12 +37,61 @@ func _death_loss() -> String:
 
 # ───── ДОМ ПО ЧАСТЯМ: пол 2 на 2 плиты → стены → дверь → крыша ─────
 
-# какой части не хватает: [вид, сколько стоит, сколько надо]; пусто — дом готов
-func _gl_house_need() -> Array:
+# какой дом строят по цели: под крышей уже есть — он, иначе последний начатый
+func _gl_house() -> Dictionary:
 	var h := {}
 	for x: Dictionary in _dom_saved():
-		if x.has("tiles") and ((x["roof"] as Array).size() < (x["tiles"] as Array).size() or h.is_empty()):
+		if x.has("tiles"):
 			h = x
+			if not (x["tiles"] as Array).is_empty() and (x["roof"] as Array).size() >= (x["tiles"] as Array).size():
+				return x
+	return h
+
+# по цели части кладут в этот дом, а не в соседний
+func _dom_near(r: float, kind := "") -> Dictionary:
+	if not _bgl_house or kind != "part":
+		return super(r, kind)
+	var h := _gl_house()
+	for b: Dictionary in _dom_all:
+		if is_same(b["h"], h):
+			var bx: Rect2 = b["box"]
+			var p := _dom_here(b)
+			return b if p.distance_to(p.clamp(bx.position, bx.end)) < r else {}
+	return {}
+
+# начатый дом рядом — следующая плита ложится к нему, куда бы герой ни смотрел: сначала квадратом, занятые места мимо
+func _dom_plan_floor() -> Dictionary:
+	var b := _dom_near(12.0, "part") if _bgl_house else {}
+	if b.is_empty():
+		return super()
+	var tiles := _dom_rooms(b["h"])
+	var at := _dom_here(b) + Vector2(_dom_look().x, _dom_look().z) * 2.4
+	var c0 := Vector2i(int(b["h"]["cell"][0]), int(b["h"]["cell"][1]))
+	var out := {}
+	var bd := INF
+	for r: Vector2i in tiles:
+		for d: Vector2i in HM_SIDES:
+			var t := r + d
+			if tiles.has(t):
+				continue
+			var box := Rect2i(t, Vector2i.ONE)
+			for q: Vector2i in tiles:
+				box = box.merge(Rect2i(q, Vector2i.ONE))
+			var far := ((Vector2(t) + Vector2.ONE * 0.5) * CELL).distance_to(at) + 20.0 * float(maxi(0, maxi(box.size.x, box.size.y) - 2))
+			if far >= bd or _dom_land_bad(c0 + t, b, 1) != "":
+				continue
+			var g := _dom_ground(_dom_rect(_dom_o(b), t, CELL))
+			var hi := maxf(g.y, float(b["hi"]))
+			if hi - minf(g.x, float(b["lo"])) > _domd().slope + 1.2:
+				continue
+			bd = far
+			var o := Vector3(_dom_o(b).x, hi + HM_UP, _dom_o(b).z)
+			out = {"ok": true, "why": "", "b": b, "tile": t, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
+	return super() if out.is_empty() else out
+
+# какой части не хватает: [вид, сколько стоит, сколько надо]; пусто — дом готов
+func _gl_house_need() -> Array:
+	var h := _gl_house()
 	var tiles := _dom_cells(h.get("tiles", []))
 	if tiles.size() < 4 and (h.get("roof", []) as Array).is_empty() and (h.get("walls", []) as Array).is_empty():
 		return [6, tiles.size(), 4]
@@ -64,6 +113,30 @@ func _gl_house_need() -> Array:
 	var roof := (h.get("roof", []) as Array).size()
 	return [10, roof, tiles.size()] if roof < tiles.size() else []
 
+# по цели стена и дверь встают на ближайший свободный наружный край, куда бы герой ни смотрел,
+# и уже поставленное не заменяют. Стен полно, а двери нет — дверь встаёт вместо ближайшей стены
+func _dom_wall_edge(b: Dictionary, kind: int, pp: Vector2, fw: Vector2) -> Array[Vector3i]:
+	if not _bgl_house:
+		return super(b, kind, pp, fw)
+	var on := _dom_edge_map(b["h"])
+	var tiles := _dom_rooms(b["h"])
+	var rim: Array[Vector3i] = []
+	for r: Vector2i in tiles:
+		for s in 4:
+			if not tiles.has(r + HM_SIDES[s]):
+				rim.append(_dom_edges(r)[s])
+	var free := rim.filter(func(e: Vector3i) -> bool: return not on.has(e))
+	if free.is_empty() and kind == 9 and not on.values().has(9):
+		free = rim
+	var out: Array[Vector3i] = []
+	var bd := INF
+	for e: Vector3i in free:
+		var far := _dom_edge_mid(e).distance_to(pp + fw * 1.4)
+		if far < bd:
+			bd = far
+			out = [e]
+	return out
+
 func _nx_part() -> HomePartDef:
 	if not _bgl_on() or not _dom_parts().any(func(p: HomePartDef) -> bool: return p.kind == 6):
 		return super()
@@ -78,6 +151,8 @@ func _gd_open(s: GuideStepDef) -> bool:
 	return super(s) or _bgl_house and s.enabled and s.kind == 2 and _dom_on() and _nx_part() != null
 
 func _bgl_build() -> void:
+	if _bgl_house and _dom_mode == "" and _nx_part() == null:
+		_bgl_house = false   # дом готов: дальше части ставят руками, как обычно
 	if not _bgl_house or _dom_mode != "place" or _dom_part == null or not _dom_from.is_empty():
 		return
 	var p := _nx_part() if _gd_goal != null and _gd_goal.kind == 2 else null

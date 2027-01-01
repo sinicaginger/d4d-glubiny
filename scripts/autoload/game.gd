@@ -227,7 +227,7 @@ func is_open(l: LocationDef) -> bool:
 
 func default_save() -> Dictionary:
 	return {"gold": cfg.start_gold if cfg else 40, "perks": {}, "best": 0, "runs": 0, "wins": 0, "kills": 0, "sens": 1.0, "fov": 78.0,
-		"full": false, "lang": "ru", "gfx": {}, "seen": {}, "cleared": {}}
+		"full": false, "lang": "ru", "rec_mode": "reel", "gfx": {}, "seen": {}, "cleared": {}}
 
 func load_game() -> void:
 	sv = default_save()
@@ -269,7 +269,7 @@ func save_game() -> void:
 # Файл мира — user://worlds/<имя>.save (всё сохранение: герои, золото, открытые сундуки, карта).
 # В общем файле SAVE — настройки (мышь, обзор, экран, графика) и имя последнего мира для «Продолжить».
 const WORLDS_DIR := "user://worlds"
-const GLOBAL_KEYS := ["sens", "fov", "full", "gfx", "lang"]
+const GLOBAL_KEYS := ["sens", "fov", "full", "gfx", "lang", "rec_mode"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
 var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
 var menu_slow := false        # …и строится по частям, пока меню уже на экране (game_config menu_instant)
@@ -898,7 +898,7 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 	wd.fable = true   # поляны, поле у старта, кратер и насыпи через воду делает тот же код, они нужны и без высоких гор
 
 func reset_progress() -> void:
-	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "hints": sv.get("hints", true), "gfx": sv.get("gfx", {}), "lang": sv.get("lang", "ru")}
+	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "hints": sv.get("hints", true), "gfx": sv.get("gfx", {}), "lang": sv.get("lang", "ru"), "rec_mode": sv.get("rec_mode", "reel")}
 	sv = default_save()
 	sv.merge(keep, true)
 	save_game()

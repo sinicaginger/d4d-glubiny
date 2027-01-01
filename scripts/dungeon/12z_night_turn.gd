@@ -3,7 +3,8 @@ extends "res://scripts/dungeon/12z1c_dread_sleepers.gd"
 # Включает всё «Страшная ночь»: _dread_on(), а страшная ли эта ночь — _dread_tonight() (12z_dread.gd). Настройки — config/night_turn.tres (NightTurnDef), вид — scripts/common/night_look.gd (NightLook), который час — _night_dread() (12b_world.gd).
 # Враг остаётся собой: меняются числа (прежние лежат в e["nt"]) и вид. Дикое существо на ночь уходит из cr_wild и становится врагом
 # (e["nt_c"] — его запись), на рассвете или побеждённое возвращается, каким было.
-# В дом и в палатку не заходят: их клетки уже закрыты (nomob_cells), а героя под крышей не видят и бродят вокруг.
+# Туда, где трава осталась живой (_dread_calm: дом, палатка, огонь), не заходят. Героя под крышей не видят и бродят вокруг.
+# Страшные тела выключены (beasts) — враги и дикие существа на ночь прячутся (_nt_gone, _nt_shy), остаются летающие глаза (12z_night_tears.gd).
 
 const NT_FILE := "res://config/night_turn.tres"
 const NT_TENT := "tent"            # материал из config/materials: палатка в рюкзаке
@@ -18,6 +19,7 @@ var _nt_think := 0.0
 var _nt_was := 0.0                 # который час был в прошлом кадре
 var _nt_safe := false              # герой под крышей
 var _nt_gone: Array = []           # кого на ночь спрятали (share меньше 1): из enemies вынуты, узлы ждут рассвета
+var _nt_shy: Array = []            # и дикие существа, спрятанные до рассвета: из cr_wild вынуты
 var _nt_x_t := 0.0                 # через сколько секунд придёт следующая из extra
 var _nt_dirty := 0.0               # в пульте крутят: через столько секунд переодеть всех
 var _nt_n := 0                     # сколько превращённых сейчас
@@ -51,7 +53,7 @@ func _nt_tick(delta: float) -> void:
 	var d := _ntd()
 	var k := _nt_k()
 	_nt_words()
-	if k <= 0.0 and _nt_n == 0 and _nt_gone.is_empty():
+	if k <= 0.0 and _nt_n == 0 and _nt_gone.is_empty() and _nt_shy.is_empty():
 		return
 	var pp := player.global_position
 	_nt_safe = _indoors(pp)
@@ -72,6 +74,7 @@ func _nt_swap(k: float, most: int) -> void:
 	_nt_n = 0
 	var made := 0
 	_nt_gone_back(func(e: Dictionary) -> bool: return not is_instance_valid(e["node"]) or _nt_at(e) < _nt_turn_at(e) or not d.mobs or _nt_stays(e))
+	_nt_shy_back(func(c: Dictionary) -> bool: return _nt_at(c) < _nt_turn_at(c) or d.beasts or not d.creatures)
 	for i in range(enemies.size() - 1, -1, -1):
 		var e: Dictionary = enemies[i]
 		var en: Variant = e["node"]
@@ -82,6 +85,8 @@ func _nt_swap(k: float, most: int) -> void:
 				_nt_drop(i)
 				continue
 			if k <= 0.0 or made >= most or not (d.mobs or e.has("nt_x")) or (en as Node3D).global_position.distance_squared_to(pp) > 8100.0 or _nt_at(e) < _nt_turn_at(e) or not _nt_can(e):
+				continue
+			if e.has("nr") and not d.beasts:   # защитник корня: глаза выключены, и он выходит как есть
 				continue
 			if not e.has("nt_x") and not _nt_stays(e):
 				_nt_hide(i)
@@ -97,7 +102,7 @@ func _nt_swap(k: float, most: int) -> void:
 			(en as Node).queue_free()   # отстало далеко: вместе с ним и запись, участок заселится заново
 			enemies.remove_at(i)
 			continue
-		if _nt_at(e) < _nt_turn_at(e) or not (d.creatures if wild else e.has("nt_x") or d.mobs and _nt_stays(e)):
+		if _nt_at(e) < _nt_turn_at(e) or not (d.creatures and d.beasts if wild else e.has("nt_x") or d.mobs and _nt_stays(e)):
 			_nt_back(i)
 			continue
 		_nt_n += 1
@@ -108,7 +113,7 @@ func _nt_swap(k: float, most: int) -> void:
 			if is_instance_valid(c["node"]) and not (c["def"] as CreatureDef).no_night and _nt_at(c) >= _nt_turn_at(c) and not c.has("nt_free") and not is_same(cr_meet.get("c"), c) \
 					and (c["node"] as Node3D).position.distance_squared_to(pp) < 6400.0:
 				if _nt_take(c, k):   # список сменился: остальные — в следующий раз
-					_nt_n += 1
+					_nt_n += int(d.beasts)
 					break
 
 # у каждого свой миг: превращаются не разом
@@ -121,12 +126,16 @@ func _nt_can(e: Dictionary) -> bool:
 	for k: String in NT_NOT:
 		if e.has(k) and (not e[k] is bool or e[k]):
 			return false
+	if not _ntd().beasts:   # прячутся и те, кто спит или закопался
+		return not String(e["kind"]) in ["boss", "mimic"]
 	return not String(e["kind"]) in ["boss", "mimic"] and not bool(e.get("dormant", false)) and not bool(e.get("under", false)) and float(e.get("sunk", 0.0)) <= 0.0
 
 # ───── СКОЛЬКО ИХ ─────
 
 # у каждого свой жребий, один на всю жизнь: крутят share — добавляются и прячутся одни и те же
 func _nt_stays(e: Dictionary) -> bool:
+	if not _ntd().beasts:
+		return false
 	if not e.has("nt_r"):
 		e["nt_r"] = randf()
 	return float(e["nt_r"]) < _ntd().share or _ntd().share >= 1.0
@@ -136,6 +145,7 @@ func _nt_hide(i: int) -> void:
 	_nt_lose(e)
 	_nt_puff(e["node"])
 	_nt_unlock(e)
+	e["nt_vis"] = (e["node"] as Node3D).visible
 	(e["node"] as Node3D).visible = false
 	enemies.remove_at(i)
 	_nt_gone.append(e)
@@ -147,12 +157,39 @@ func _nt_gone_back(who: Callable) -> void:
 			_nt_gone.remove_at(i)
 		elif who.call(e):
 			_nt_gone.remove_at(i)
-			(e["node"] as Node3D).visible = true
+			(e["node"] as Node3D).visible = bool(e.get("nt_vis", true))
 			enemies.append(e)
 			_nt_puff(e["node"])
 
+# дикое существо — в укрытие до рассвета
+func _nt_shy_put(c: Dictionary) -> void:
+	for i in range(cr_wild.size() - 1, -1, -1):
+		if is_same(cr_wild[i], c):
+			cr_wild.remove_at(i)
+	if c["mark"] != null and is_instance_valid(c["mark"]):
+		(c["mark"] as Node).queue_free()
+	c["mark"] = null
+	_nt_puff(c["node"])
+	(c["node"] as Node3D).visible = false
+	_nt_shy.append(c)
+
+func _nt_shy_back(who: Callable) -> void:
+	for i in range(_nt_shy.size() - 1, -1, -1):
+		var c: Dictionary = _nt_shy[i]
+		if not _cr_alive(c):   # мир построен заново
+			_nt_shy.remove_at(i)
+		elif (c["node"] as Node3D).position.distance_to(player.global_position) > CR_AWAKE + 60.0:   # герой ушёл далеко: участок заселится заново
+			_nt_shy.remove_at(i)
+			(c["node"] as Node).queue_free()
+		elif who.call(c):
+			_nt_shy.remove_at(i)
+			(c["node"] as Node3D).visible = true
+			cr_wild.append(c)
+			_nt_puff(c["node"])
+
 # герой погиб, и всё встаёт по местам: спрятанные тоже
 func _wk_mobs_back() -> void:
+	_nt_shy_back(func(_c: Dictionary) -> bool: return true)
 	_nt_gone_back(func(_e: Dictionary) -> bool: return true)
 	super()
 
@@ -170,14 +207,15 @@ func _nt_drop(i: int) -> void:
 # твари сверх дневных врагов (extra): n штук за раз, на таком расстоянии от героя. Лишние уходят
 func _nt_more(n: int, dist: Vector2) -> void:
 	var d := _ntd()
+	var most := d.extra if d.beasts else 0
 	var have := 0
 	for i in range(enemies.size() - 1, -1, -1):
 		if (enemies[i] as Dictionary).has("nt_x") and float(enemies[i]["hp"]) > 0.0 and is_instance_valid(enemies[i]["node"]):
 			have += 1
-			if have > d.extra:
+			if have > most:
 				_nt_puff(enemies[i]["node"])
 				_nt_drop(i)
-	for j in mini(n, d.extra - have):
+	for j in mini(n, most - have):
 		var p := _nt_spot(dist)
 		if p == Vector3.INF or _dread_here(p) < 0.5:   # волна туда ещё не дошла
 			return
@@ -206,7 +244,7 @@ func _nt_spot(dist: Vector2) -> Vector3:
 	for t in 30:
 		var p := pp + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(dist.x, dist.y)
 		var c := _cell_of(p)
-		if not _inb(c.x, c.y) or not _reach(c) or surf_props.has(c) or pool_map[_idx(c.x, c.y)] == 1 or _village_near(c, 12.0) or _on_build(p):
+		if not _inb(c.x, c.y) or not _reach(c) or surf_props.has(c) or pool_map[_idx(c.x, c.y)] == 1 or _nt_lived() and _village_near(c, 12.0) or _on_build(p) or _nt_green(p, 1.0) != Vector2.ZERO:
 			continue
 		var near := func(o: Vector3, r: float) -> bool: return Vector2(o.x - p.x, o.z - p.z).length() < r
 		if shelters.any(func(s: Dictionary) -> bool: return near.call(s["pos"], 14.0)) or _dom_all.any(func(b: Dictionary) -> bool: return near.call(b["o"], 14.0)) \
@@ -303,6 +341,9 @@ func _nt_show(e: Dictionary, k: float) -> void:
 
 func _nt_take(c: Dictionary, k: float) -> bool:
 	var d := _ntd()
+	if not d.beasts:
+		_nt_shy_put(c)
+		return true
 	var cd: CreatureDef = c["def"]
 	var lk: CreatureLook = c["node"]
 	var kit := NightLook.kit_wild(cd, lk)
@@ -531,21 +572,49 @@ func _nt_light(pos: Vector3) -> float:
 			k = minf(k, 1.0 - d.night_slow)
 	return k
 
-# в деревни и приюты не заходят
+# в деревне кто-то живёт. Дома и жители выключены — это просто поле
+func _nt_lived() -> bool:
+	return _wdef().on_houses or _wdef().village_npcs
+
+# точка там, где трава осталась живой (12z_dread.gd, _dread_calm): куда из неё наружу. Ноль — не там
+func _nt_green(p: Vector3, add := 0.0) -> Vector2:
+	var out := Vector2.ZERO
+	for c: Array in _dread_calm.values():
+		var v := Vector2(p.x - float(c[0]), p.z - float(c[1]))
+		if float(c[2]) > 0.0 and v.length() < float(c[2]) + add:
+			out += v.normalized() if v.length() > 0.01 else Vector2.RIGHT
+	return out if out == Vector2.ZERO or out.length() > 0.05 else Vector2.RIGHT
+
+# огня не боятся — и земля у него не оживает: живая трава всегда значит «сюда не зайдут»
+func _dread_calm_find() -> void:
+	super()
+	if not _ntd().fire_holds:
+		for key: String in _dread_calm:
+			if key.begins_with("f"):
+				_dread_calm[key][3] = 0.0
+
+# в деревни, приюты и туда, где трава живая, не заходят
 func _nt_step(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	var len := Vector2(mv.x, mv.z).length()
 	if len < 0.00001:
 		return mv
 	mv *= _nt_light(pos)
+	var out := _nt_green(pos, -EDGE_IN)
+	if out != Vector2.ZERO:   # палатку или костёр поставили прямо под ним: отходит, пока трава не кончится
+		out = out.normalized() * len * (5.0 if bool(e.get("dormant", false)) else 1.0)
+		return Vector3(out.x, mv.y, out.y)
+	for c: Array in _dread_calm.values():
+		mv = _keep_out(e, pos, mv, len, Vector3(c[0], 0.0, c[1]), float(c[2]))
 	if _ntd().fire_holds:
 		for f: Array in _fires:
 			mv = _keep_out(e, pos, mv, len, f[0], float(f[1]))
 	if not tent_at.is_empty() and is_instance_valid(tent_node):   # клетки по 2 м, а палатка круглая: без этого задевали бы стенку
 		mv = _keep_out(e, pos, mv, len, tent_node.global_position, TentLook.R * _tent_inv.basis.inverse().get_scale().x * 1.08 + 0.8)
 	var vr := float(_wdef().village_radius) * 2.0 * CELL + 6.0
-	mv = _keep_out(e, pos, mv, len, _cc(village_cell), vr)
-	for vz: Dictionary in surf_villages:
-		mv = _keep_out(e, pos, mv, len, _cc(vz["cell"]), vr)
+	if _nt_lived():
+		mv = _keep_out(e, pos, mv, len, _cc(village_cell), vr)
+		for vz: Dictionary in surf_villages:
+			mv = _keep_out(e, pos, mv, len, _cc(vz["cell"]), vr)
 	for s: Dictionary in shelters:
 		mv = _keep_out(e, pos, mv, len, s["pos"], 11.0)
 	return mv
@@ -555,12 +624,12 @@ func _tame_ok(e: Dictionary) -> bool:
 
 # участок, чей житель сейчас бродит страшным, не пустует
 func _cr_settle(land: Vector2i, w: String) -> void:
-	if enemies.any(func(e: Dictionary) -> bool: return e.has("nt_c") and e["nt_c"]["land"] == land):
+	if enemies.any(func(e: Dictionary) -> bool: return e.has("nt_c") and e["nt_c"]["land"] == land) or _nt_shy.any(func(c: Dictionary) -> bool: return c["land"] == land):
 		return
 	super(land, w)
 
 func _herd_tick(delta: float) -> void:
-	if not enemies.any(func(e: Dictionary) -> bool: return e.has("nt_c") and (e["nt_c"] as Dictionary).has("herd")):
+	if not enemies.any(func(e: Dictionary) -> bool: return e.has("nt_c") and (e["nt_c"] as Dictionary).has("herd")) and not _nt_shy.any(func(c: Dictionary) -> bool: return c.has("herd")):
 		super(delta)
 
 # в палатке спят и тогда, когда они бродят у самых стенок
@@ -612,13 +681,13 @@ func _nt_words() -> void:
 	for c: Dictionary in cr_wild:   # наступил день: следующей страшной ночью снова может превратиться
 		if c.has("nt_free") and day_time > dc.dawn and day_time < dc.dusk:
 			c.erase("nt_free")
-	if not _nt_on() or not (_ntd().mobs or _ntd().creatures):
+	if not _nt_on() or not (_ntd().mobs or _ntd().creatures or _ntd().tears):
 		return
 	if was < dc.dusk_start and day_time >= dc.dusk_start and day_time < dc.dusk and was > 0.0 and day_time - was < 0.1:
-		_say(_ntd().soon_ready_text if _nt_ready() else _ntd().soon_text, 6.0, Color(1.0, 0.75, 0.55))
+		_say(_ntd().soon_ready_text if _nt_ready() else _ntd().soon_text if _ntd().beasts else _ntd().soon_eyes_text, 6.0, Color(1.0, 0.75, 0.55))
 
 func _dusk_text() -> String:
-	return _ntd().dusk_text if _nt_on() and (_ntd().mobs or _ntd().creatures) else super()
+	return _ntd().dusk_text if _nt_on() and (_ntd().mobs or _ntd().creatures or _ntd().tears) else super()
 
 # ───── ПАЛАТКУ СНАЧАЛА МАСТЕРЯТ ─────
 
@@ -690,7 +759,7 @@ func _lab_look(path: String, nm: String, v: Variant) -> void:
 	if path != NT_FILE:
 		return
 	NightLook.look(_ntd())
-	if _nt_n > 0 and not nm.begins_with("tear") and not nm in ["share", "extra", "extra_every", "hunters", "fire_holds", "beast_glow", "beast_color", "puff", "tent_craft"] and (nm == "name_text" or not nm.ends_with("_text")):
+	if _nt_n > 0 and nm != "beasts" and not nm.begins_with("tear") and not nm in ["share", "extra", "extra_every", "hunters", "fire_holds", "beast_glow", "beast_color", "puff", "tent_craft"] and (nm == "name_text" or not nm.ends_with("_text")):
 		_nt_dirty = 0.25
 
 func _lab_look_tick(delta: float) -> void:
@@ -702,7 +771,7 @@ func _lab_look_tick(delta: float) -> void:
 		if _nt_dirty <= 0.0:
 			_nt_again()
 	var k := _nt_k()
-	if k <= 0.0 and _nt_n == 0 and _nt_gone.is_empty():
+	if k <= 0.0 and _nt_n == 0 and _nt_gone.is_empty() and _nt_shy.is_empty():
 		return
 	_nt_swap(k, 6)
 	if k >= 0.5:
