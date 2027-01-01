@@ -92,7 +92,7 @@ func _attack() -> void:
 			Audio.play("shoot", player.global_position)
 			var knives := String(w["n"]) == "Метательные ножи" if w.has("n") else w.has("fan")
 			var extra := {"ammo": needs_ammo, "wstun": float(w.get("stun", 0.0)), "wpoison": bool(w.get("poison", false)),
-				"chain": bool(w.get("chain", false)), "wboom": int(w.get("boom", 0))}
+				"chain": bool(w.get("chain", false)), "wboom": int(w.get("boom", 0)), "glue": float(w.get("glue", 0.0))}
 			_fire(from, dir, float(w["speed"]), dmg, Color(0.85, 0.88, 0.95) if knives else Color(0.95, 0.9, 0.7), 0.6, "arrow",
 				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)), extra)
 		_:
@@ -193,6 +193,7 @@ func _do_melee_hit() -> void:
 				_chain_bolt(e, dmg * 0.5, 2)
 			if boom_every > 0 and swing_count % boom_every == 0:
 				_blast(en.global_position + Vector3(0, 0.6, 0), dmg * 0.6, 2.2, Color(1.0, 0.55, 0.15))
+			_own_strike(e, w, dmg)
 			if randf() < float(S.get("double", 0.0)):
 				_hit_enemy(e, dmg * 0.7, look, 2.0, 0.0, ench)
 			hit_any = true
@@ -249,6 +250,9 @@ func _do_melee_hit() -> void:
 	if hit_any:
 		shake = maxf(shake, 0.08)
 	_noise_at(pp, 5.0)
+
+func _own_strike(_e: Dictionary, _w: Dictionary, _dmg: float) -> void:
+	pass   # → 12z9j_own_things.gd
 
 func _blast(pos: Vector3, dmg: float, rad: float, col: Color) -> void:
 	# взрыв игрока: ранит только врагов

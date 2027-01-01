@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Янтарь с пушинкой"
+description = "Кто-то очень маленький обронил её тысячу лет назад."
+icon = "lt_yantar"
+kind = 6
+rarity = 2
+places = Array[String](["amber"])
+mobs = Array[String](["shroom", "hound"])
+mob_chance = 0.04
+pal = 0.35
+only_here = true
+weight = 3.0

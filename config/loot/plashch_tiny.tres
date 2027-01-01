@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Плащ из тины"
+description = "В нём поселилась одна улитка."
+icon = "lt_tina"
+kind = 3
+rarity = 2
+places = Array[String](["mire"])
+mobs = Array[String](["drowned"])
+mob_chance = 0.06
+armor = 2
+hide = 1.0
+only_here = true
+weight = 3.0
