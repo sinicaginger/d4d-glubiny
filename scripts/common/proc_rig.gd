@@ -234,9 +234,13 @@ func _tick(delta: float) -> void:
 				return
 			_acc = fmod(_acc, 1.0 / anim_fps)
 		if grip.size() == 4:
+			if not _ease_on:
+				motion.forget()
+				_grip_was.clear()
+			_grip_dt = delta
 			_pose_grip()
-			_knees()
 			_ease(delta, true)
+			_knees()
 			_ldt = 0.0
 		else:
 			_pose_climb()
@@ -255,8 +259,11 @@ func _tick(delta: float) -> void:
 	_pose()
 	_layers()
 	if ride_board == Vector3.ZERO:
-		_knees()
+		_knees_due = true
 	_ease(delta, false)
+	if _knees_due:
+		_knees_due = false
+		_knees()      # после перехода тоже: между двумя верными позами колено могло пройти боком
 
 # клипы и «живость» поверх позы (config/hero_anim.tres). Нет галочек — поза остаётся как есть
 var layers: AnimLayers = null
@@ -274,7 +281,10 @@ func _layers() -> void:
 	_ldt = 0.0
 	if sneak > 0.001 and not climbing and _sit_k <= 0.001:
 		_sneak_pose(sneak * sneak * (3.0 - 2.0 * sneak))
-	if (skid > 0.001 or trip > 0.001 or uphill > 0.01) and not climbing and _sit_k <= 0.001:
+	if climbing:
+		_skid_k = 0.0
+		_trip_k = 0.0
+	if (skid > 0.001 or _skid_k > 0.004 or trip > 0.001 or _trip_k > 0.004 or uphill > 0.01) and not climbing and _sit_k <= 0.001:
 		_slope_pose()
 	if ride_board != Vector3.ZERO and not climbing and _sit_k <= 0.001:
 		_board_stand()
@@ -869,6 +879,9 @@ func _pose_climb() -> void:
 
 # карабкается: кисти и ступни на самих камнях (точки мира даёт игра, 12t_climb.gd)
 var grip: Array[Vector3] = []   # две кисти, две ступни; пусто — общая поза лазания
+var _knees_due := false
+var _grip_dt := 0.016
+var _grip_was := {}             # конечность → [где её цель была, насколько показанное от неё отстало], в осях модели
 var grip_free := 0.0            # 0 — держится, 1 — уже встал
 var _ease_t := 0.0
 var _ease_on := false
@@ -912,7 +925,7 @@ func _pose_grip() -> void:
 		var i := 2 if (pts[2].x > pts[3].x) == (rx.x > 0.0) else 3
 		var tgt := (pts[i] - fwd * 0.1 / sc + Vector3(0, _ankle(leg) * 0.5 / sc, 0)).lerp(rx, grip_free)
 		if knees_on:
-			tgt = _foothold(leg, tgt, fwd)
+			tgt = _grip_soft(leg["side"], _foothold(leg, tgt, fwd), sc)
 		_two_bone(int(leg["thigh"]), int(leg["shin"]), int(leg["foot"]), tgt, (fwd + Vector3(signf(rx.x) * 0.35, 0.1, 0)).normalized())
 	for side in ["l", "r"]:
 		var arm: int = _b["arm_" + side]
@@ -922,7 +935,18 @@ func _pose_grip() -> void:
 		var ra := skel.get_bone_global_rest(arm)
 		var i := 0 if (pts[0].x > pts[1].x) == (ra.origin.x > 0.0) else 1
 		var rest := _gp(arm).origin + Vector3(signf(ra.origin.x) * 0.1, -0.5, 0) / sc
-		_reach_arm(arm, fa, ra, skel.get_bone_global_rest(fa), pts[i].lerp(rest, grip_free))
+		_reach_arm(arm, fa, ra, skel.get_bone_global_rest(fa), _grip_soft("h" + String(side), pts[i].lerp(rest, grip_free), sc))
+
+# опора сменилась рывком (сорвался — все четыре сразу): рука и нога доезжают до новой, а не перескакивают за кадр
+func _grip_soft(k: String, to: Vector3, sc: float) -> Vector3:
+	var w: Array = _grip_was.get(k, [to, Vector3.ZERO])
+	var off: Vector3 = w[1]
+	var jump: Vector3 = (w[0] as Vector3) - to
+	if jump.length() * sc > 0.1:
+		off += jump
+	off *= exp(-_grip_dt * 13.0)
+	_grip_was[k] = [to, off]
+	return to + off
 
 # опора, до которой нога дотянется по-человечески. Камень бывает и на высоте таза, и уже позади (перевалил через выступ):
 # тогда колено складывалось до конца и нога уходила за спину. Такая ступня ищет опору ниже, под собой
@@ -963,12 +987,14 @@ var skid := 0.0     # съезжает по крутому на ногах: пр
 var trip := 0.0     # споткнулся: клюнул вперёд, руки ловят равновесие
 var uphill := 0.0   # идёт в крутую гору: наклонился вперёд
 var _skid_k := 0.0
+var _trip_k := 0.0
 func _slope_pose() -> void:
 	var hips: int = _b["hips"]
 	if hips < 0:
 		return
 	_skid_k = lerpf(_skid_k, skid, 0.2)
-	var tk := sin(PI * sqrt(trip))
+	_trip_k = lerpf(_trip_k, sin(PI * sqrt(trip)), 0.25)      # сам по себе обрывался: поза исчезала за кадр
+	var tk := _trip_k
 	var sc := maxf(skel.global_transform.basis.get_scale().y, 0.001)
 	var fwd := Vector3(0, 0, 1.0 if front_z else -1.0)
 	var right := Vector3.UP.cross(fwd)
@@ -998,8 +1024,14 @@ func _slope_pose() -> void:
 	_g.clear()
 	for i in skel.get_bone_count():
 		_g[i] = skel.get_bone_global_pose(i)
+	# входит и выходит постепенно: раньше колени и ступни в начале и в конце перескакивали за один кадр
+	var w := clampf(maxf(_skid_k, tk) * 4.0, 0.0, 1.0)
 	for i in _legs.size():
-		_two_bone(int(_legs[i]["thigh"]), int(_legs[i]["shin"]), int(_legs[i]["foot"]), feet[i], fwd)
+		var ids := [int(_legs[i]["thigh"]), int(_legs[i]["shin"]), int(_legs[i]["foot"])]
+		var old := ids.map(func(b: int) -> Quaternion: return skel.get_bone_pose_rotation(b))
+		_two_bone(ids[0], ids[1], ids[2], feet[i], fwd)
+		for j in 3:
+			skel.set_bone_pose_rotation(ids[j], (old[j] as Quaternion).slerp(skel.get_bone_pose_rotation(ids[j]), w))
 
 func _two_bone(t: int, s: int, f: int, target: Vector3, pole: Vector3) -> void:
 	var gt0 := _gp(t)
@@ -1044,6 +1076,7 @@ var knees_on := true                      # выключает только пр
 const KNEE_LOW := 0.66                    # ниже этой доли своей высоты таз от щита и подкрадывания не опускается
 const KNEE_OUT := deg_to_rad(38.0)        # насколько колено может уйти наружу от «прямо перед тазом»
 const KNEE_IN := deg_to_rad(20.0)         # и внутрь
+const KNEE_FOLD := deg_to_rad(138.0)      # предел сгиба
 const TOE_MAX := deg_to_rad(32.0)         # и насколько носок — в сторону от колена
 
 ## последнее слово о ногах, после всех поз и клипов: колено гнётся только вперёд, чашечка — на сгибе, носок — за коленом.
@@ -1074,11 +1107,13 @@ func _knees() -> void:
 		# у почти прямой ноги сгиб смотрит куда попало — берём «вперёд»
 		var ang := ahead.signed_angle_to(b.normalized(), n) * smoothstep(0.04, 0.16, far) if far > 0.01 else 0.0
 		var out := signf(skel.get_bone_global_rest(t).origin.x) * (1.0 if front_z else -1.0)
-		ang = clampf(ang * -out, -KNEE_IN, KNEE_OUT) * -out
+		# синус: колено, смотревшее назад, выходит вперёд плавно, а не прыгает с одного бока на другой
+		ang = clampf(sin(ang) * -out, -KNEE_IN, KNEE_OUT) * -out
 		var pole := ahead.rotated(n, ang)
 		var l1 := skel.get_bone_rest(s).origin.length()
 		var l2 := skel.get_bone_rest(f).origin.length()
-		var d := clampf(to.length(), absf(l1 - l2) + 0.001, (l1 + l2) * 0.999)
+		var near := sqrt(l1 * l1 + l2 * l2 - 2.0 * l1 * l2 * cos(PI - KNEE_FOLD))      # сильнее колено не складывается
+		var d := clampf(to.length(), near, (l1 + l2) * 0.999)
 		var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
 		var knee := gt.origin + n * l1 * ca + pole * l1 * sqrt(1.0 - ca * ca)
 		var ax := pole.cross(n).normalized()      # ось сустава: одна у бедра и голени
