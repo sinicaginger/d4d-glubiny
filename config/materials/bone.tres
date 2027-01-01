@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "bone"
 title = "Старая кость"
-description = "С нежити. Некроманты платят, но лучше не спрашивать зачем."
+description = "Осталась от чьего-то старого сна."
 icon_name = "skull"
 value = 4
 drop_from = Array[String](["skeleton", "necro", "ghost", "drowned"])

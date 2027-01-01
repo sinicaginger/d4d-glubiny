@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "heart"
 title = "Сердце логова"
-description = "Тёплое. Бьётся, когда рядом что-то необычное."
+description = "Тёплое. Внутри спит настоящий сон."
 icon_name = "heart"
 value = 0
 quests = false

@@ -234,6 +234,41 @@ func _parry_ring() -> void:
 		_sfx.flash(at, _sfxd().hit_size * 1.5, 0.5, _sfxd().tint, 0.0, 1.0)
 		_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, 1.6, 1.0, 1.0, _sfxd().tint)
 
+# ───── ВРАГ ПОБЕЖДЁН ─────
+
+func _death_soft() -> bool:
+	return CFG.death_puff and _sfxd().gone < 2 and _sfx_on()
+
+func _death_bits(pos: Vector3, e: Dictionary) -> void:
+	if bool(e.get("fell", false)) or not _death_soft():
+		super(pos, e)
+
+# тело исчезает чешуйка за чешуйкой в своём размере, а чешуйки подхватывает ветер
+func _death_pop(e: Dictionary) -> void:
+	if not _death_soft():
+		super(e)
+		return
+	var d := _sfxd()
+	var en: Node3D = e["node"]
+	var h := float(e["h"]) * en.scale.y
+	var feet := Vector3(0, float(e.get("y", 0.0)), 0)
+	var wide := clampf(float(e.get("rad", 0.4)) * en.scale.x, h * 0.3, h * 0.7)
+	var turn := randf() * TAU
+	var wind := Vector3(cos(turn), 0.0, sin(turn))
+	var style := 1 - d.gone   # в шейдерах: 0 — лепестки, 1 — пепел
+	var mats: Array[ShaderMaterial] = MeltAway.start(en, {"mlt_style": style, "mlt_size": Vector2(wide, h), "mlt_wind": wind, "mlt_at": en.global_position + feet})
+	for k: String in ["plate", "hpbar"]:
+		if is_instance_valid(e.get(k)):
+			(e[k] as Node3D).hide()
+	var tw := en.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		for m in mats:
+			m.set_shader_parameter("mlt_k", k)
+			m.set_shader_parameter("mlt_at", en.global_position + feet), 0.0, 1.01, d.gone_time)
+	tw.tween_callback(en.hide)
+	if en.global_position.distance_squared_to(player.global_position) < 80.0 * 80.0:
+		_sfx.flakes(en.global_position + feet, Vector2(wide, h), d.gone_time, wind * d.gone_wind, style, e["base_color"])
+
 # ───── ЛЕТЯЩЕЕ И ВЗРЫВЫ ─────
 
 func _spawn_proj(pos: Vector3, dir: Vector3, spd: float, fp: bool, dmg: float, col: Color, big := 1.0, ex: Dictionary = {}) -> void:
@@ -273,4 +308,19 @@ func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 
 # шейдеры эффектов — под экраном загрузки, вместе со всеми
 func _fx_list() -> Array:
-	return super() + StrikeFx.warm_list() + AskFx.warm_list()
+	return super() + StrikeFx.warm_list() + AskFx.warm_list() + _sfx_melt_list() + SleepRig.warm_list()
+
+# тающие двойники шейдеров, которыми нарисованы враги
+func _sfx_melt_list() -> Array:
+	var quad := QuadMesh.new()
+	var out := []
+	for lit: bool in [true, false]:
+		out.append([_mob_mat(lit, false), null])
+	for f: String in ["anime_mob", "night_beast", "tear_eye"]:
+		out.append([load("res://shaders/%s.gdshader" % f), null])
+	if AnimeBody.conf().mobs:
+		out.append([load("res://shaders/beast.gdshader"), quad])
+	return out.map(func(it: Array) -> Array:
+		var m := ShaderMaterial.new()
+		m.shader = MeltAway.shader_of(it[0] if it[0] is Shader else (it[0] as ShaderMaterial).shader)
+		return [m, it[1]])
