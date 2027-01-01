@@ -48,7 +48,10 @@ func _fr_hurt(f: Dictionary, amount: float, from: Vector3, lvl: int) -> void:
 		r["out"] = true
 		f["find"] = {}
 		_burst(at, Color(0.8, 0.85, 1.0), 14, 2.5)
-		_log(_crd().tired_text % _cr_name(f["id"]), Color(1.0, 0.7, 0.55))
+		_log(_fh_tired_text() % _cr_name(f["id"]), Color(1.0, 0.7, 0.55))
+
+func _fh_tired_text() -> String:   # где отдыхать → 12z9i2_home_worth.gd
+	return _crd().tired_text
 
 # друзья, до которых достаёт удар из точки p в сторону dir
 func _fh_sweep(p: Vector3, dir: Vector3, reach: float, dmg: float, lvl: int) -> void:
