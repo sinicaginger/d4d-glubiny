@@ -59,15 +59,16 @@ func _nt_fits(t: GuideTipDef) -> bool:
 		14:
 			return _wx_warn_t >= 0.0
 		15:
-			return _fr.any(_fr_out)
+			return not _fr.is_empty()   # текста нет, только запись: её ищут раньше, чем друг выдохнется
 		16:
 			return CFG.sit_enabled and CFG.sit_regen > 0.0 and not sitting and not driving and not riding and player_hp > 0.0 and player_hp < max_hp * 0.5 and _nt_calm > 3.0
 		17:
 			return surface and world_on and (_is_night() or need_warm < 50.0) and not _in_firelight(player.global_position, 4.0) and _wdef().warm_fire > 0.0 and not _indoors(player.global_position) and _dom_near(1.0).is_empty()
 		18:
 			var p := player.global_position
+			# ночная тварь (prowl, в жуткую ночь nt_x) у края света уже не нападает, а стоит и ждёт
 			return surface and _is_night() and _in_firelight(p) and enemies.any(func(e: Dictionary) -> bool:
-				if not bool(e.get("aggro", false)) or not is_instance_valid(e.get("node")) or e.has("brave") or String(e["kind"]) == "boss":
+				if not (bool(e.get("aggro", false)) or e.has("prowl") or e.has("nt_x")) or not is_instance_valid(e.get("node")) or e.has("brave") or String(e["kind"]) == "boss":
 					return false
 				var q := (e["node"] as Node3D).global_position
 				return q.distance_squared_to(p) < 196.0 and not _in_firelight(q) and _in_firelight(q, 3.0))

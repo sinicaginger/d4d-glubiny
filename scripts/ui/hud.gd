@@ -271,7 +271,7 @@ func set_friends(list: Array) -> void:
 		var el := row.get_node("El") as TextureRect      # стихия друга (12z9f_elements.gd)
 		if el.texture != f.get("el"):
 			el.texture = f.get("el")
-		_put_text(bar.get_node("Num"), "устал  %d / %d" % [int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
+		_put_text(bar.get_node("Num"), "%s  %d / %d" % [tr(String(f.get("rest", "устал"))), int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
 
 func _put_text(l: Label, t: String) -> void:
 	if l.text != t:
