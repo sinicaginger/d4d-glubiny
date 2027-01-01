@@ -23,6 +23,7 @@ extends Resource
 @export var craft_only := true                              ## оружие и доспехи из металла куют только дома (галочка at_home у рецепта)
 @export var craft_text := "Куётся дома"
 @export var heal_only := true                               ## друг, у которого кончилось HP, приходит в себя только дома: за ночь сразу, у стен понемногу
+@export var heal_word := "отдохнёт дома"                    ## то же коротко, на полоске уставшего друга
 @export var heal_text := "%s: совсем без сил. Дома станет легче"
 ## почему под картой появилась цель «Свой дом»
 @export var goal_title := "Свой дом"
