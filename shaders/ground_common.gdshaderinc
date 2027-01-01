@@ -8,6 +8,8 @@ uniform float map_m = 640.0;      // сторона карты, м
 uniform vec2 road_px;             // x — сторона карты дорог, м
 uniform float sand_y = -2.0;      // ниже — пляж
 uniform float sand_edge_rough = 0.5;
+uniform float sand_edge_size = 11.0;
+uniform float sand_edge_soft = 0.3;
 uniform vec3 dry_color : source_color;
 uniform float dry_amount = 0.4;
 uniform float dry_size = 45.0;
@@ -46,7 +48,8 @@ float road_bare(vec2 p, int kind, float n1, float n2, out float rut) {
 	return bare * (1.0 - max(middle, wild) * (1.0 - keep));
 }
 float sand_at(float y, vec2 p) {
-	return 1.0 - smoothstep(-0.12, 0.18, y - sand_y + (texture(noise_t, p / 11.0).r - 0.5) * sand_edge_rough);
+	float s = max(sand_edge_soft, 0.01) * 0.5;
+	return 1.0 - smoothstep(0.03 - s, 0.03 + s, y - sand_y + (texture(noise_t, p / max(sand_edge_size, 0.5)).r - 0.5) * sand_edge_rough);
 }
 uniform vec4 fields;              // поля в кратере у старта (07f6b_valley.gd): угол и сторона картинки, м; w — сила
 uniform sampler2D field_map : source_color, filter_linear, repeat_disable;

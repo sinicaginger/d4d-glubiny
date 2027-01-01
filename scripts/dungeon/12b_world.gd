@@ -2699,6 +2699,7 @@ func _needs_tick(delta: float) -> void:
 			_needs_shown = ""
 			if hud_ui.has_method("set_needs"):
 				hud_ui.set_needs([])
+				hud_ui.set_states([], -1)
 		return
 	_needs_t += delta
 	if _needs_t < 0.25:
@@ -2717,6 +2718,7 @@ func _needs_tick(delta: float) -> void:
 			if Vector3(float(pl[1]), float(pl[2]), float(pl[3])).distance_to(pp) < wd.warm_radius * (1.0 if String(pl[0]) == "fire" else 0.6):
 				warm_src = true
 				break
+	_wet = _rain_wet()
 	_climate_heat_tick(dt)   # жара биома и зонтик (12b2_climate.gd)
 	# тепло
 	if not surface:
@@ -2732,6 +2734,8 @@ func _needs_tick(delta: float) -> void:
 		for sl: String in ["head", "body", "feet"]:
 			if not (equip.get(sl, {}) as Dictionary).is_empty():
 				cloth += 1
+		if _wet > 0.0:   # дождь: солнце не греет, холод сверху ночного
+			rate = maxf(rate, 0.0) + wd.rain_cold * _wet
 		rate = _climate_cold(rate, cloth, dt)   # одежда и мороз биома
 		if rate > 0.0 and riding and not driving:
 			rate *= 1.3   # ветер в полёте
@@ -2751,11 +2755,27 @@ func _needs_tick(delta: float) -> void:
 		items.append({"text": "Холодно" if need_warm < 25.0 else "Прохладно", "hint": "к огню или в дом" if need_warm < 25.0 else "",
 			"frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	if need_rest < 50.0:
-		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "поспи или посиди (X)" if need_rest < 25.0 else "",
+		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "поспи или посиди (%s)" % CFG.key_sit if need_rest < 25.0 else "",
 			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+	if _wet > 0.0 and need_warm < 90.0 and not warm_src:
+		for q: Dictionary in items:
+			if String(q["text"]) in ["Холодно", "Прохладно"]:
+				items.erase(q)
+				break
+		items.append({"text": "Мокнешь", "hint": "под крышу, к огню, под зонтик или в дождевик", "frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	_climate_items(items)
+	for it: Dictionary in items:
+		_needs_now[String(it["text"])] = _t
+	if CFG.state_bars != 2 and hud_ui.has_method("set_states"):
+		if _needs_shown != "bars":
+			_needs_shown = "bars"
+			hud_ui.set_needs([])
+		_needs_bars(items)
+		return
+	elif hud_ui.has_method("set_states"):
+		hud_ui.set_states([], -1)
 	# холод и жара — одна полоска от середины, под последней из таких строк
 	var line := true
 	for j in range(items.size() - 1, -1, -1):
@@ -2771,6 +2791,43 @@ func _needs_tick(delta: float) -> void:
 		_needs_shown = key
 		if hud_ui.has_method("set_needs"):
 			hud_ui.set_needs(items)
+
+var _wet := 0.0   # как сильно герой мокнет прямо сейчас, 0…1
+
+# дождь достаёт героя: 0 — сухо. Крыша, скала или мост над головой, машина, раскрытый зонтик и дождевик спасают
+func _rain_wet() -> float:
+	var wd := _wdef()
+	if wd.rain_cold <= 0.0 or not surface or not _wx_active():
+		return 0.0
+	var k := clampf(_wx_f("rain", 0.0), 0.0, 1.0)
+	var p := player.global_position
+	if k < 0.05 or _rain_roof(p) or get("swimming") == true or _parasol_on() or _umbrella_open() or driving and get("_veh_drv") != 1:   # 1 — мотоцикл, он без крыши
+		return 0.0
+	k *= 1.0 - minf(1.0, _lt_fx("rain"))
+	if k > 0.0:
+		var from := p + Vector3(0, 1.9, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, 25, 0))
+		q.exclude = [player.get_rid()]
+		if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return 0.0
+		if _tree_crowded(tree_foot, Vector2(p.x, p.z), 0.0):
+			k *= 0.4
+	return k
+
+# без слов: полоски слева внизу, а что с этим делать — один раз подсказкой справа
+var _needs_told := {}   # надпись → когда сказана
+var _needs_now := {}    # надпись → когда была верна (заметки: 13e1_notes.gd)
+func _needs_bars(items: Array) -> void:
+	var list: Array = [{"key": "temp", "v": _temp_now()}, {"key": "rest", "v": need_rest / 100.0}]
+	for it: Dictionary in items:
+		var t := String(it["text"])
+		if String(it["hint"]) != "":
+			if _t - float(_needs_told.get(t, -999.0)) > 90.0:
+				_log("%s: %s" % [t, it["hint"]], it["col"])
+			_needs_told[t] = _t   # пока плохо, молчим: полоска и так видна
+		elif not t in ["Прохладно", "Холодно", "Усталость", "Греешься", "Остываешь", "Жарко"]:
+			list.append({"key": t, "v": float(it["frac"]), "text": t, "col": it["col"]})
+	hud_ui.set_states(list, [0, 1, -1, -1][CFG.state_bars])
 
 # в доме или таверне (под крышей): пол домов — _surf_cut
 func _indoors(p: Vector3) -> bool:
@@ -3697,7 +3754,12 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 
 func _wx_metal() -> bool:
 	var w := _weapon()
-	return _wdef().metal_weapons.has(String(w.get("icon", ""))) and not _indoors(player.global_position)
+	if not _wdef().metal_weapons.has(String(w.get("icon", ""))) or _indoors(player.global_position):
+		return false
+	for d: WeaponDef in _weapon_defs():   # картинка у деревянной биты та же, что у булавы
+		if d.title == String(w.get("n", "")):
+			return not d.no_metal
+	return true
 
 func _wx_lightning_tick(delta: float, wd: WorldDef) -> void:
 	if _wx_cur == null or _wx_cur.lightning.y <= 0.0 or _wx_k < 0.6:
@@ -3713,7 +3775,10 @@ func _wx_lightning_tick(delta: float, wd: WorldDef) -> void:
 			if _wx_metal():
 				_wx_strike(player.global_position + Vector3(0, -0.9, 0), true)
 			else:
-				_wx_strike(player.global_position + Vector3(randf_range(-6, 6), -0.9, randf_range(-6, 6)), false)
+				# убрал вовремя: бьёт рядом, но мимо (ближе 3 м молния ранит)
+				var miss := player.global_position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(7.0, 12.0)
+				miss.y = _surf_h(miss)
+				_wx_strike(miss, false)
 		return
 	_wx_bolt_t -= delta
 	if _wx_bolt_t > 0.0:

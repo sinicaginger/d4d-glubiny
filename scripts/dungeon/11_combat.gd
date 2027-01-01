@@ -92,7 +92,7 @@ func _attack() -> void:
 			Audio.play("shoot", player.global_position)
 			var knives := String(w["n"]) == "Метательные ножи" if w.has("n") else w.has("fan")
 			var extra := {"ammo": needs_ammo, "wstun": float(w.get("stun", 0.0)), "wpoison": bool(w.get("poison", false)),
-				"chain": bool(w.get("chain", false)), "wboom": int(w.get("boom", 0))}
+				"chain": bool(w.get("chain", false)), "wboom": int(w.get("boom", 0)), "glue": float(w.get("glue", 0.0))}
 			_fire(from, dir, float(w["speed"]), dmg, Color(0.85, 0.88, 0.95) if knives else Color(0.95, 0.9, 0.7), 0.6, "arrow",
 				int(w.get("pierce", 0)) + int(S.get("pierce", 0)), 0.12 if knives else 0.08, int(w.get("fan", 1)) + int(S.get("pel", 0)), extra)
 		_:
@@ -193,6 +193,7 @@ func _do_melee_hit() -> void:
 				_chain_bolt(e, dmg * 0.5, 2)
 			if boom_every > 0 and swing_count % boom_every == 0:
 				_blast(en.global_position + Vector3(0, 0.6, 0), dmg * 0.6, 2.2, Color(1.0, 0.55, 0.15))
+			_own_strike(e, w, dmg)
 			if randf() < float(S.get("double", 0.0)):
 				_hit_enemy(e, dmg * 0.7, look, 2.0, 0.0, ench)
 			hit_any = true
@@ -249,6 +250,9 @@ func _do_melee_hit() -> void:
 	if hit_any:
 		shake = maxf(shake, 0.08)
 	_noise_at(pp, 5.0)
+
+func _own_strike(_e: Dictionary, _w: Dictionary, _dmg: float) -> void:
+	pass   # → 12z9j_own_things.gd
 
 func _blast(pos: Vector3, dmg: float, rad: float, col: Color) -> void:
 	# взрыв игрока: ранит только врагов
@@ -520,6 +524,7 @@ func _drop_gold(pos: Vector3, amount: int) -> void:
 	if gs != null and AnimeBuild.on():       # монета моделью: стоит на ребре и крутится (_update_pickups)
 		coin = _gold_look()
 		coin.position = gs.position
+		coin.position.y = GOLD_UP
 		coin.rotation.y = randf() * TAU
 		root.add_child(coin)
 		gs.queue_free()
@@ -680,7 +685,8 @@ func _add_to_inv_check(it: Dictionary) -> bool:
 
 # вещей в большом мире тысячи, а нужны те, что рядом: списки обновляются четыре раза в секунду, при телепорте
 # и как только вещь появилась или пропала
-const GOLD_BIG := 3.4          # монета на земле крупнее настоящей: её видно в траве
+const GOLD_BIG := 2.2          # монета на земле крупнее настоящей (26 см): её видно в траве
+const GOLD_UP := 0.6           # м: висит над травой, внизу её не найти
 const NEAR_IT := 14.0
 var _near_it: Array[Dictionary] = []    # до них можно дойти за четверть секунды
 var _near_map: Array[Dictionary] = []   # то, что влезает в мини-карту
@@ -792,7 +798,7 @@ func _interact_text(it: Dictionary) -> String:
 		"find": return call("_find_text", it)
 		"captured": return call("_cap_text", it)
 		"wtower": return "[E] Войти в башню колдуна" + (" (осколков %d из %d)" % [_shards(), _shards_need()] if _shards_need() > 0 else "")
-		"door": return "[E] Открыть дверь  ·  [V] выбить пинком"
+		"door": return "[E] Открыть дверь"
 		"tavern":
 			var kn: Dictionary = call("_npc_by_id", String(it.get("npc", ""))) if it.has("inn") else call("_npc_of_role", "keeper")
 			if not kn.is_empty() and (it.has("inn") or String(kn["at"]) == ""):

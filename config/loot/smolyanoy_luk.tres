@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Смоляной лук"
+description = "Тетива липнет к пальцам."
+icon = "lt_smol_luk"
+kind = 0
+rarity = 2
+places = Array[String](["amber"])
+mobs = Array[String](["archer", "spider"])
+mob_chance = 0.06
+base = "korotkiy_luk"
+trick = 12
+only_here = true
+weight = 3.0

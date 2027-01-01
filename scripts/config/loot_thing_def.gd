@@ -19,6 +19,7 @@ extends Resource
 @export_range(0.0, 5.0, 0.1) var weight := 1.0               ## как часто среди вещей этих мест (0 — в сундуках не лежит, 2 — вдвое чаще)
 @export var mobs: Array[String] = []                         ## с каких врагов падает
 @export_range(0.0, 1.0, 0.01) var mob_chance := 0.08         ## шанс с одного такого врага
+@export var only_here := false                               ## есть только на землях из «places»: и в сундуках, и с врагов
 
 @export_group("Припасы")
 @export var stack := ""                                      ## что именно: arrows, bomb, rope, glow, heal, potion или имя материала и еды (ore, kola…)
@@ -28,7 +29,7 @@ extends Resource
 @export var base := ""                                       ## как бьёт: имя файла из config/weapons (mech, bulava, korotkiy_luk…)
 @export_range(0.3, 3.0, 0.05) var power := 1.0               ## урон, во сколько раз от того оружия
 @export_range(0.3, 3.0, 0.05) var pause := 1.0               ## время между ударами, во сколько раз (меньше — быстрее)
-@export_enum("Нет", "Тяжёлый и отбрасывает", "Быстрый но слабее", "Возвращает здоровье", "Каждый 4-й удар взрывается", "Молния перескакивает на соседей", "Длинный", "Острый", "Отшвыривает", "Рушит стены", "Два лишних снаряда", "Пробивает насквозь") var trick := 0   ## особенность
+@export_enum("Нет", "Тяжёлый и отбрасывает", "Быстрый но слабее", "Возвращает здоровье", "Каждый 4-й удар взрывается", "Молния перескакивает на соседей", "Длинный", "Острый", "Отшвыривает", "Рушит стены", "Два лишних снаряда", "Пробивает насквозь", "Приклеивает к земле (лук)", "Каждый 4-й удар усыпляет", "Каждый 4-й удар роняет звезду") var trick := 0   ## особенность
 @export_range(0.0, 1.0, 0.01) var block := 0.0               ## щит: какую долю урона держит
 @export_range(30.0, 180.0, 5.0) var angle := 80.0            ## щит: насколько широко закрывает, градусов
 
@@ -51,17 +52,21 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var cool := 0.0                ## спасает от жары, доля
 @export_range(0.0, 1.0, 0.05) var air := 0.0                 ## чистый воздух: спасает от ядовитого тумана и пыльцы, доля
 @export_range(0.0, 1.0, 0.05) var dust := 0.0                ## спасает в пыльную бурю, доля
+@export_range(0.0, 1.0, 0.05) var rain := 0.0                ## в нём не мокнешь под дождём, доля
 @export_range(0.0, 1.0, 0.05) var light := 0.0               ## светит вокруг героя
 @export_range(0.0, 3.0, 0.1) var regen := 0.0                ## здоровье возвращается само, в секунду
 @export_range(0.0, 20.0, 0.5) var thorns := 0.0              ## кто ударил — ранится сам
 @export_range(0.0, 2.0, 0.05) var gold := 0.0                ## больше золота, доля
 @export var magnet := false                                  ## золото летит к тебе издалека
 @export_range(0.0, 1.0, 0.05) var luck := 0.0                ## чаще выпадают вещи, доля
+@export_range(0.0, 1.0, 1.0) var hide := 0.0                 ## постоишь не шевелясь — враги теряют тебя из виду
+@export_range(0.0, 12.0, 0.5) var blink := 0.0               ## уворот переносит на столько метров сквозь врагов (0 — обычный)
+@export_range(0.0, 0.8, 0.05) var pal := 0.0                 ## умение выбранного друга готово быстрее и бьёт сильнее, доля
 
 const SLOTS: Array[String] = ["weapon", "shield", "head", "body", "feet", "ring", "amulet", "stack"]
-const TRICKS: Array[String] = ["", "heavy", "quick", "vamp", "boom", "chain", "long", "sharp", "push", "digger", "multi", "pierce"]
+const TRICKS: Array[String] = ["", "heavy", "quick", "vamp", "boom", "chain", "long", "sharp", "push", "digger", "multi", "pierce", "glue", "nap", "star"]
 const ELEMS: Array[String] = ["", "fire", "ice", "poison", "bolt"]
-const FX: Array[String] = ["jump", "fall", "swim", "climb", "cool", "dust", "air", "light", "regen", "thorns", "gold", "luck"]
+const FX: Array[String] = ["jump", "fall", "swim", "climb", "cool", "dust", "air", "rain", "light", "regen", "thorns", "gold", "luck", "hide", "blink", "pal"]
 
 func slot() -> String:
 	return SLOTS[kind]

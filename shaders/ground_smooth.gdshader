@@ -44,6 +44,8 @@ uniform float grass_mix = 0.45;
 uniform float rock_edge_soft = 0.12;
 uniform float ground_bumps = 1.0;
 uniform float wet = 0.28;
+uniform float wet_height = 0.35;
+uniform float water_y = -2.6;       // уровень воды
 uniform float gloss = 0.05;
 uniform float ground_dark = 0.32;   // под травинками земля темнее
 uniform float blade_far = 56.0;
@@ -405,7 +407,7 @@ void fragment() {
 			vec3 s = textureGrad(sand_tex, sp, sdx, sdy).rgb;
 			vec3 sc = tint(s, textureLod(sand_tex, vec2(0.5), 12.0).rgb, shore.rgb, sand_own_color) * sand_tint;
 			// мокрая кромка у воды
-			sc *= 1.0 - wet * (1.0 - smoothstep(0.0, 0.35, wp.y - sand_y + 0.6));
+			sc *= 1.0 - wet * (1.0 - smoothstep(0.0, max(wet_height, 0.01), wp.y - water_y));
 			g = mix(g, sc, sand);
 			if (bumpy) {
 				vec3 sb = textureGrad(sand_nrm, sp, sdx, sdy).xyz * 2.0 - 1.0;

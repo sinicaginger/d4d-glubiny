@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 10
+times = 2
+gap = 60.0
+text = "Не выспался: заштрихованные силы вернёт только сон"
+topic = "Силы"
+title = "Заштрихованные силы"
+note = "Полоса ST в конце заштрихована, когда герой не выспался: этих сил пока нет, до 40% полосы. Посидеть у костра помогает наполовину, полностью их вернёт сон в палатке или дома."
+pics = PackedStringArray("tent", "do_home", "campfire")
