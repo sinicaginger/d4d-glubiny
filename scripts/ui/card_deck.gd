@@ -7,7 +7,6 @@ extends VBoxContainer
 signal turned(page: int)
 
 const GOLD := Color(1.0, 0.86, 0.5)
-const GAP := 14.0
 const ARROW := 46.0          # место под стрелку сбоку
 const DOTS := 26.0
 const SWIPE := 2.5           # сколько нужно провести двумя пальцами, чтобы перелистнуть
@@ -17,6 +16,8 @@ var cols := 4
 var rows := 2
 var count := 0
 var page := 0
+const GAP := 14.0
+var gap := GAP               # между карточками; менять до setup
 var make: Callable           # (номер) -> Control
 
 var _grid := Control.new()
@@ -53,7 +54,7 @@ func setup(area: Vector2, c: int, r: int, n: int, at: int, maker: Callable) -> v
 	make = maker
 	page = clampi(at, 0, pages() - 1)
 	var inner := area - Vector2(ARROW * 2.0, DOTS + 6.0)
-	_card = ((inner - Vector2(GAP * (cols - 1), GAP * (rows - 1))) / Vector2(cols, rows)).floor()
+	_card = ((inner - Vector2(gap * (cols - 1), gap * (rows - 1))) / Vector2(cols, rows)).floor()
 	_grid.custom_minimum_size = inner
 	_fill(0)
 
@@ -83,7 +84,7 @@ func _fill(step: int) -> void:
 		var c: Control = make.call(from + i)
 		c.custom_minimum_size = _card
 		c.size = _card
-		c.position = Vector2(i % cols, i / cols) * (_card + Vector2(GAP, GAP))
+		c.position = Vector2(i % cols, i / cols) * (_card + Vector2(gap, gap))
 		sheet.add_child(c)
 	for b: Button in [_prev, _next]:
 		var on := page > 0 if b == _prev else page < pages() - 1

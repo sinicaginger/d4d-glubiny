@@ -3503,6 +3503,7 @@ const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
 	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "snowy", "beach_color", "grass_color", "cliff_color", "sand_color", "beach_height", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+	"air", "air_color", "air_color2", "air_size", "air_fall", "air_wind", "air_leaves", "air_leaf",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]

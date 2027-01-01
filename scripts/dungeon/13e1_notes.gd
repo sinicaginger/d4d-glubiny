@@ -75,6 +75,17 @@ func _nt_fits(t: GuideTipDef) -> bool:
 			return _throw_hint_now()
 	return false
 
+# про бросок сказала клавиша у вещи, а не строчка: запись всё равно есть
+func _throw_known() -> void:
+	super()
+	if not _gd_read:
+		_gd_look(_guided())
+	for t: GuideTipDef in _gd_tips:
+		var id := t.resource_path.get_file().get_basename()
+		if t.moment == 19 and t.enabled and t.note != "" and not _nt_seen(id):
+			_gd_seen[id] = 1
+			_news_mark("notes", id)
+
 # ───── ВКЛАДКА ─────
 
 # открыта ли запись: увидел её подсказку или ту, что на неё ссылается (opens)

@@ -101,17 +101,18 @@ func _mng_alike() -> String:
 			top = it
 	return String(top.get("n", "Меч"))
 
+func _craft_alike() -> String:
+	var like := _mng_alike()
+	return like if like != "" else String(_weapon().get("n", "Меч"))
+
 func _craft_row(r: RecipeDef) -> Dictionary:
 	var row := super(r)
 	if r.gives != 7 or not _recipe_open(r):
 		return row
 	if r.item == "":
-		var like := _mng_alike()
-		if like == "":
-			like = String(_weapon().get("n", "Меч"))
-		row["effect"] = "Выйдет %s: «%s». Возьми в руку другое оружие, и новое будет того же вида" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], like]
+		row["effect"] = "Выйдет %s: «%s». Возьми в руку другое оружие, и новое будет того же вида" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], _craft_alike()]
 	elif _weapon_by_file(r.item) != null and _weapon_by_file(r.item).mine > 0:
-		row["effect"] = MNG_TELL[_weapon_by_file(r.item).mine - 1] + " " + String(row["effect"])
+		row["effect"] = MNG_TELL[_weapon_by_file(r.item).mine - 1] + "\n" + String(row["effect"])
 	return row
 
 # оружие из металла в списке — таким, каким выйдет
