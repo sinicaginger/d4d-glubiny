@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/13e3_goal.gd"
+extends "res://scripts/dungeon/13e4_night_goal.gd"
 # ГЛУБИНЫ · подземелье · ЭФФЕКТЫ УДАРОВ (config/strike_fx.tres, StrikeFxDef): когда и где вспыхивает. Рисует scripts/common/strike_fx.gd.
 # Цепочка файлов: 01_data → … → 13c_menu → 13d_wheel → 13e_guide → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #

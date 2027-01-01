@@ -1,0 +1,16 @@
+{
+"Ветка": "Twig",
+"Сухая, лежала в траве. Из пары выходит костёр.": "Dry, found in the grass. A couple of them make a campfire.",
+"лежат в траве, и ночью тоже": "lie in the grass, at night too",
+"Греет, лечит, пока сидишь рядом, и отпугивает ночных чудищ. Ночью у него можно уснуть.": "Keeps you warm, heals while you sit nearby and scares off night monsters. At night you can fall asleep by it.",
+"В круге света тихо": "It is quiet in the circle of light",
+"Из веток, что в рюкзаке": "From the twigs in your backpack",
+"Веток пока мало: %d из %d. Они лежат в траве": "Not enough twigs yet: %d of %d. They lie in the grass",
+"[E] Уснуть до утра  ·  [%s] Встать": "[E] Sleep until morning  ·  [%s] Stand up",
+"[E] Присесть к огню, там и сон": "[E] Sit by the fire, to rest or sleep",
+"[E] Крафт и сон  ·  [%s] Встать": "[E] Craft and sleep  ·  [%s] Stand up",
+"Уснуть до утра": "Sleep until morning",
+"Уснуть": "Sleep",
+"Ночь пройдёт у огня. В палатке спится крепче, дома крепче всего.": "The night passes by the fire. Sleep is deeper in the tent, and deepest at home.",
+"Бодрость вернётся до %d%%": "Energy comes back up to %d%%"
+}

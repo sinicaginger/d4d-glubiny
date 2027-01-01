@@ -725,7 +725,8 @@ func _near_things() -> void:
 		var at: Vector3 = it["pos"]
 		var d := maxf(absf(at.x - pp.x), absf(at.z - pp.z))
 		if d < far:
-			_near_map.append(it)
+			if not it.has("twig"):   # ветки лежат повсюду, на карте от них только рябит
+				_near_map.append(it)
 			if d < NEAR_IT:
 				_near_it.append(it)
 

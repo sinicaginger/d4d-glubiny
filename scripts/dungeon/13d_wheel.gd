@@ -201,6 +201,8 @@ func _wheel_camp() -> Array[Dictionary]:
 		out.append(_wheel_do("camp", 2, "Сложить костёр", "Погасить и забрать с собой", _wheel_pic("do_fire"), _fire_key))
 	elif world_on and _mat_count(FIRE_KIT) > 0:
 		out.append(_wheel_do("camp", 2, "Костёр", "Поставить перед собой", _wheel_pic("do_fire"), _fire_key, _mat_count(FIRE_KIT)))
+	elif world_on and _tw_ready():
+		out.append(_wheel_do("camp", 2, "Костёр", "Из веток, что в рюкзаке", _wheel_pic("do_fire"), _fire_key))
 	elif world_on and torches >= cost:
 		out.append(_wheel_do("camp", 2, "Костёр", "Уйдёт факелов: %d из %d" % [cost, torches], _wheel_pic("do_fire"), _fire_key))
 	if world_on and surface and _camp().tent_on:

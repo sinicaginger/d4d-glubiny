@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9l_chapel.gd"
+extends "res://scripts/dungeon/12z9m_fire_night.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -635,7 +635,7 @@ func _map_lists(afar: bool, plain: bool) -> void:
 	_big_ms = Time.get_ticks_msec()
 	_big_it.clear()
 	for it: Dictionary in interacts:
-		if not afar or String(it["kind"]) in MAP_AFAR:
+		if (not afar or String(it["kind"]) in MAP_AFAR) and not it.has("twig"):   # веток много, на карте им не место
 			_big_it.append(it)
 	_big_mk.clear()
 	for mk: Dictionary in surf_marks:

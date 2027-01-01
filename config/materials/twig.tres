@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="MaterialDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/material_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "twig"
+title = "Ветка"
+description = "Сухая, лежала в траве. Из пары выходит костёр."
+icon_name = "horn"
+tint = Color(0.6, 0.42, 0.26, 1)
+value = 1
+where_text = "лежат в траве, и ночью тоже"
+plant_color = Color(0.6, 0.42, 0.26, 1)
+plant_yield = Vector2i(1, 1)
+quests = false

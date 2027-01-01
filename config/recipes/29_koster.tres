@@ -5,11 +5,10 @@
 [resource]
 script = ExtResource("1")
 title = "Костёр"
-description = "Греет, лечит, пока сидишь рядом, и отпугивает ночных чудищ."
+description = "Греет, лечит, пока сидишь рядом, и отпугивает ночных чудищ. Ночью у него можно уснуть."
 where = 1
 basic = true
-need_1 = "wood"
+need_1 = "twig"
 count_1 = 2
-need_2 = "coal"
 gives = 10
 item = "campfire"
