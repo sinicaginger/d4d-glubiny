@@ -3,6 +3,7 @@ shader_type spatial;
 // тень с чёткой границей своей краской, как у героя (look из config/anime.tres).
 // COLOR.a — слой / 8. UV — метры вдоль мазков. UV2.x — кромка (светлее), UV2.y — насколько глубоко место (тень в щелях).
 // render_mode cull_disabled нужен листьям и лепесткам.
+#include "res://shaders/sun_cast.gdshaderinc"
 #include "res://shaders/blight.gdshaderinc"
 render_mode cull_disabled, specular_disabled;
 uniform sampler2DArray paint : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -47,9 +48,11 @@ void fragment() {
 		ALBEDO = max(blighted(t, wpos.xz), vec3(0.003));
 	}
 	ROUGHNESS = 1.0;
+	LIGHT_VERTEX = VERTEX + cast_step_big(VIEW_MATRIX, 9.0, 7.0);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left_big(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float d = dot(NORMAL, LIGHT);
 	float sun = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
@@ -59,5 +62,5 @@ void light() {
 		q += vec3(0.10, 0.09, 0.06) * smoothstep(0.66, 0.72, d) * a;
 		q += vec3(0.16, 0.05, 0.03) * smoothstep(-0.02, 0.03, d) * (1.0 - smoothstep(0.05, 0.14, d)) * a;   // тёплая кайма
 	}
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.8;
+	DIFFUSE_LIGHT += sunny / PI * q * 0.8;
 }

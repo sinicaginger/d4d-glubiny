@@ -1,5 +1,7 @@
 // Расписанные мобы и друзья (AnimeBeast): картинка, мягкая граница света и тени, тень своей краской, блеск, светящиеся места.
 // Маска: R — где красится в цвет из настроек, G — блеск, B — светится само.
+#include "res://shaders/sun_cast.gdshaderinc"
+uniform vec2 body = vec2(1.0, 1.2);      // поперечник и рост, м: откуда спрашивать чужую тень
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform sampler2D bump : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D mask : filter_linear_mipmap, hint_default_black;
@@ -82,9 +84,11 @@ void fragment() {
 #ifdef FADE
 	ALPHA = clamp(mod.a, 0.0, 1.0);
 #endif
+	LIGHT_VERTEX = VERTEX + cast_step(VIEW_MATRIX, body.x, body.y);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float d = dot(NORMAL, LIGHT);
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
 	if (toy > 0.5 && look > 0) {
@@ -95,46 +99,46 @@ void light() {
 		vec3 shade = dark * sun;
 		if (look == 3) {              // лак: в боках отражаются студийные лампы
 			float v = clamp((d + 0.15) / 1.15, 0.0, 1.0) * a;
-			DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(shade * 0.42, vec3(1.0), v) * 0.80;
+			DIFFUSE_LIGHT += sunny / PI * mix(shade * 0.42, vec3(1.0), v) * 0.80;
 			float f = 0.05 + 0.60 * pow(1.0 - nv, 4.0);
 			float boxes = smoothstep(0.10, 0.16, r.x + 0.62) * smoothstep(-0.24, -0.30, r.x) * smoothstep(-0.05, 0.03, r.y) * smoothstep(0.80, 0.72, r.y);
 			boxes += 0.55 * smoothstep(0.62, 0.68, r.x) * smoothstep(0.92, 0.86, r.x) * smoothstep(-0.35, -0.2, r.y) * smoothstep(0.60, 0.45, r.y);
 			float sky = smoothstep(-0.15, 0.5, r.y);
-			SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * (boxes * (0.13 + f) + sky * f * 0.7) * (0.35 + gloss) * mix(0.35, 1.0, a) * shine * shine;
-			SPECULAR_LIGHT += LIGHT_COLOR / PI * pow(h, 220.0) * 1.1 * a * gloss;
+			SPECULAR_LIGHT += sunny / PI * sun * (boxes * (0.13 + f) + sky * f * 0.7) * (0.35 + gloss) * mix(0.35, 1.0, a) * shine * shine;
+			SPECULAR_LIGHT += sunny / PI * pow(h, 220.0) * 1.1 * a * gloss;
 		} else if (look == 1) {       // аниме: два тона, чёткий блик и светлый край
 			float v = smoothstep(-0.03, 0.03, d - 0.05) * a;
 			float half_ = smoothstep(-0.03, 0.03, d - 0.42) * a;
 			vec3 c = mix(shade * 0.66, vec3(0.90), v) + vec3(0.12) * half_;
 			c += vec3(0.42, 0.10, 0.06) * (smoothstep(-0.10, 0.02, d - 0.05) - smoothstep(0.0, 0.12, d - 0.05)) * a * 0.55;      // тёплая кромка
-			DIFFUSE_LIGHT += LIGHT_COLOR / PI * c * 0.84;
-			SPECULAR_LIGHT += LIGHT_COLOR / PI * smoothstep(0.976, 0.982, h) * 0.55 * a * gloss * shine;
-			SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * smoothstep(0.66, 0.72, (1.0 - nv) * smoothstep(-0.5, 0.4, d)) * 0.42;
+			DIFFUSE_LIGHT += sunny / PI * c * 0.84;
+			SPECULAR_LIGHT += sunny / PI * smoothstep(0.976, 0.982, h) * 0.55 * a * gloss * shine;
+			SPECULAR_LIGHT += sunny / PI * sun * smoothstep(0.66, 0.72, (1.0 - nv) * smoothstep(-0.5, 0.4, d)) * 0.42;
 		} else {                      // рисованный: мягкая граница мазком, тёплая кайма тени, солнечный край
 			float n = d + stroke * 0.22;
 			float v = smoothstep(-0.26, 0.36, n) * a;
 			vec3 c = mix(shade * 0.60, vec3(1.0), v) + vec3(0.34, 0.07, 0.08) * 4.0 * v * (1.0 - v) * 0.55;
 			c += vec3(0.10, 0.07, 0.02) * smoothstep(0.55, 0.95, n) * a;
-			DIFFUSE_LIGHT += LIGHT_COLOR / PI * c * 0.82;
-			SPECULAR_LIGHT += LIGHT_COLOR / PI * (smoothstep(0.955, 0.985, h + stroke * 0.02) * 0.38 * gloss + pow(h, 20.0) * 0.10) * a * shine * shine;
+			DIFFUSE_LIGHT += sunny / PI * c * 0.82;
+			SPECULAR_LIGHT += sunny / PI * (smoothstep(0.955, 0.985, h + stroke * 0.02) * 0.38 * gloss + pow(h, 20.0) * 0.10) * a * shine * shine;
 			float side = (1.0 - nv) * smoothstep(-0.6, 0.3, d);
-			SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * smoothstep(0.45, 0.85, side) * 0.50 * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, a);
+			SPECULAR_LIGHT += sunny / PI * sun * smoothstep(0.45, 0.85, side) * 0.50 * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, a);
 		}
 	} else if (toy > 0.5) {
 		float v = clamp((d + 0.30) / 1.30, 0.0, 1.0);
 		v = v * v * (3.0 - 2.0 * v) * a;
 		vec3 q = mix(LIGHT_IS_DIRECTIONAL ? dark * 0.60 : vec3(0.0), vec3(1.0), v);
 		q += dark * vec3(0.30, 0.06, 0.08) * v * (1.0 - v) * 2.2;     // тёплая кромка тени, как у мягкого винила
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.86;
+		DIFFUSE_LIGHT += sunny / PI * q * 0.86;
 		float h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * (pow(h, 18.0) * 0.16 + smoothstep(0.965, 0.995, h) * 0.34 * gloss) * (0.3 + gloss) * shine * smoothstep(0.0, 0.3, d) * a;
+		SPECULAR_LIGHT += sunny / PI * (pow(h, 18.0) * 0.16 + smoothstep(0.965, 0.995, h) * 0.34 * gloss) * (0.3 + gloss) * shine * smoothstep(0.0, 0.3, d) * a;
 	} else {
 	float w = soft + jelly * 0.25;
 	float e = smoothstep(-w, w, d - 0.02 + jelly * 0.10) * a;
 	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? dark * (0.62 + jelly * 0.16) : vec3(0.0), vec3(1.0), e);
 	c += dark * jelly * 0.45 * pow(clamp(dot(-LIGHT, VIEW) * 0.5 + 0.5, 0.0, 1.0), 2.0) * a;
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * c * 0.78;
+	DIFFUSE_LIGHT += sunny / PI * c * 0.78;
 	float s = pow(max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), mix(14.0, 110.0, gloss)) * gloss * e;
-	SPECULAR_LIGHT += LIGHT_COLOR / PI * s * 0.7;
+	SPECULAR_LIGHT += sunny / PI * s * 0.7;
 	}
 }

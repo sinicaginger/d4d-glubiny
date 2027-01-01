@@ -38,6 +38,8 @@ func _mat(f: FairyTreeDef, kind: String) -> ShaderMaterial:
 func _paint(m: ShaderMaterial, f: FairyTreeDef, kind: String) -> void:
 	m.set_shader_parameter("wind", look.wind)
 	m.set_shader_parameter("soft", lerpf(0.5, 0.03, look.crisp))
+	# где спрашивать чужую тень (sun_cast.gdshaderinc): крона — за кроной, ствол — сразу за стволом, на нём лежит тень и своей кроны
+	m.set_shader_parameter("body", Vector2(maxf(0.5, f.tall * 0.12), f.tall) if kind == "wood" and f.plant == 0 else Vector2(maxf(0.6, f.tall * f.crown_wide), f.tall))
 	if kind == "wood":
 		m.set_shader_parameter("moss", f.moss if f.plant == 0 else 0.0)
 		m.set_shader_parameter("moss_color", f.moss_color)

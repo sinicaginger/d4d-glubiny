@@ -2455,6 +2455,17 @@ func _sun_place(delta: float) -> void:
 	var want := Basis.from_euler(Vector3(-deg_to_rad(maxf(2.0, _sun_elev)), br.y + (_sun_u() - 0.5) * 1.6, br.z))
 	var step := _shadow_grid(sn)
 	sn.basis = _sun_still(sn.basis.orthonormalized(), want, step) if step > 0.0 else want
+	_cast_set(sn)
+
+# чужая тень на рисованных фигурах, камнях и растениях (shaders/sun_cast.gdshaderinc): им надо знать, где солнце.
+# Без солнца (пещера, меню) — ноль: шейдеры красят как раньше
+func _cast_set(sn: DirectionalLight3D) -> void:
+	var z := sn.global_basis.z if sn != null else Vector3.ZERO
+	var k := AnimeBody.conf().cast_dark if sn != null and sn.shadow_enabled and sn.is_visible_in_tree() else 0.0
+	RenderingServer.global_shader_parameter_set("sun_cast", Vector4(z.x, z.y, z.z, k))
+	var dc := _cycle()
+	var t := _sky_t()
+	RenderingServer.global_shader_parameter_set("sun_cast_day", clampf(minf(t - dc.dawn, dc.dusk - t) / 0.02, 0.0, 1.0))   # на заре и в сумерках — плавно
 
 # Тени солнца — картинка из клеток (вдали до 12 см), и движок считает клетки от начала координат. Солнце чуть повернулось —
 # за километр от начала сетка сдвигается на полклетки каждый кадр, и края теней дрожат. Поэтому солнце идёт так, чтобы сетка

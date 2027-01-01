@@ -138,6 +138,9 @@ static func mob(d: EnemyDef, H: float, cols: Array) -> Node3D:
 	if d.model_hop:
 		root.set_meta("hop", true)
 	var mat := material(d.id, body)
+	var size := Vector2(maxf(1.0, H * 1.1), maxf(1.2, H * 1.2))
+	mat.set_shader_parameter("body", size)
+	(root.get_meta("beast") as Array).append(size)
 	var kit := _kit(d.id)
 	for p: String in kit:
 		var mi := MeshInstance3D.new()
@@ -218,7 +221,9 @@ static func _join(l: Array, at: Array) -> Array:
 ## свой материал одному врагу: вспышка от удара, таяние
 static func tinted(m: Node3D, fade: bool) -> ShaderMaterial:
 	var q: Array = m.get_meta("beast")
-	return material(q[0], q[1], fade)
+	var out := material(q[0], q[1], fade)
+	out.set_shader_parameter("body", q[2] if q.size() > 2 else Vector2(1.0, 1.2))
+	return out
 
 # ───── СУЩЕСТВО ─────
 
