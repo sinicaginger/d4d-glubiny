@@ -17,6 +17,16 @@ const LISTS := {
 	"detail": ["Detail", [["Полная", 2], ["Средняя", 1], ["Низкая", 0]]],
 	"clouds": ["Clouds", [["Все", 2], ["Меньше", 1], ["Выкл", 0]]],
 }
+# разделы, как обычно в играх: [название, строки списка]
+const TABS := [
+	["Игра", ["LangRow", "SensRow", "Hints", "Credits", "Reset"]],
+	["Видео", ["Fullscreen", "PresetRow", "SharpnessRow", "FpsRow", "Steady"]],
+	["Графика", ["ShadowsRow", "MsaaRow", "DetailRow", "GrassRow", "CloudsRow", "Ground", "Real", "Glow", "Rays", "Blur"]],
+	["Звук", ["MasterRow", "MusicRow", "SfxRow", "AmbientRow"]],
+	["Запись", ["RecRow", "Videos"]],
+]
+# громкость: [имя узла и ключ в сохранении, надпись]. Это доля от громкости из config/audio.tres
+const VOLUMES := [["Master", "Общая громкость"], ["Music", "Музыка"], ["Sfx", "Звуки"], ["Ambient", "Природа"]]
 const HINTS := {
 	"Sens": "Как быстро поворачивается камера от движения мыши.",
 	"Lang": "Язык всех надписей и разговоров. Меняется сразу. / Language of all texts, changes at once.",
@@ -40,6 +50,8 @@ const HINTS := {
 	"Blur": "Без него окна темнее и плотнее, а ячейки внизу просто полупрозрачные.",
 }
 
+static var _tab := 0   # раздел помнится, пока игра запущена
+var _tabs: Array[Button] = []
 var _t := 0   # когда обновили строку замера, мс
 
 func _ready() -> void:
@@ -97,6 +109,8 @@ func _ready() -> void:
 	%Back.pressed.connect(func() -> void:
 		hide()
 		closed.emit())
+	_volumes()
+	_sections()
 	for n: String in HINTS:
 		var c := _node(n)
 		c.mouse_entered.connect(_hint.bind(n))
@@ -116,6 +130,62 @@ func back() -> bool:
 
 func _node(n: String) -> Control:
 	return get_node("%" + n) as Control
+
+# ───── РАЗДЕЛЫ ─────
+
+func _list() -> VBoxContainer:
+	return $Margin/Panel/VBox/Scroll/Pad/List
+
+func _sections() -> void:
+	var row := HBoxContainer.new()
+	row.name = "Tabs"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 0)
+	var box := $Margin/Panel/VBox
+	box.add_child(row)
+	box.move_child(row, 1)
+	var group := ButtonGroup.new()
+	for i in TABS.size():
+		var b := Button.new()
+		b.text = TABS[i][0]
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size.y = 42
+		b.pressed.connect(_open_tab.bind(i))
+		row.add_child(b)
+		_tabs.append(b)
+	for n: String in ["Line1", "GraphicsTitle", "Line2"]:
+		(_list().get_node(n) as Control).hide()
+
+func _open_tab(i: int) -> void:
+	_tab = i
+	for k in TABS.size():
+		for n: String in TABS[k][1]:
+			(_list().get_node(n) as Control).visible = k == i and (n != "Reset" or allow_reset) and (n != "Credits" or Game.cfg.menu_credits)
+	%Load.modulate.a = 1.0 if TABS[i][0] in ["Видео", "Графика"] else 0.0   # скорость нужна там, где её меняют; место под строку остаётся
+	%Hint.text = ""
+	($Margin/Panel/VBox/Scroll as ScrollContainer).scroll_vertical = 0
+	for k in _tabs.size():
+		_tabs[k].set_pressed_no_signal(k == i)
+		_tabs[k].queue_redraw()
+
+# строки громкости — такие же, как «Чувствительность мыши»
+func _volumes() -> void:
+	for v: Array in VOLUMES:
+		var row := _list().get_node("SensRow").duplicate(0) as Control
+		row.name = v[0] + "Row"
+		(row.get_node("Label") as Label).text = v[1]
+		var sl := row.get_node("Sens") as HSlider
+		sl.name = "Vol"
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		(row.get_node("SensValue") as Label).name = "Value"
+		_list().add_child(row)
+		sl.value_changed.connect(func(x: float) -> void:
+			Game.sv["vol_" + String(v[0]).to_lower()] = x
+			Audio.apply_volumes()
+			_sync())
 
 # под описание всегда занято место самого длинного: окно не прыгает, на что ни наведи. Список на столько же ниже
 func _hint_room() -> void:
@@ -159,13 +229,18 @@ func _shown() -> void:
 	%Load.text = "Замер…"
 	Gfx.look()
 	_sync()
-	%Hint.text = ""
+	_open_tab(_tab)
 	_focus.call_deferred(%Back)
 
 func _sync() -> void:
 	%Lang.select(1 if String(Game.sv.get("lang", "ru")) == "en" else 0)
 	%Sens.set_value_no_signal(float(Game.sv.get("sens", 1.0)))
 	%SensValue.text = "%.2f" % float(Game.sv.get("sens", 1.0))
+	for v: Array in VOLUMES:
+		var row := _list().get_node(v[0] + "Row")
+		var x := float(Game.sv.get("vol_" + String(v[0]).to_lower(), 1.0))
+		(row.get_node("Vol") as HSlider).set_value_no_signal(x)
+		(row.get_node("Value") as Label).text = "%d%%" % roundi(x * 100.0)
 	%Fullscreen.set_pressed_no_signal(bool(Game.sv.get("full", false)))
 	%Hints.set_pressed_no_signal(bool(Game.sv.get("hints", true)))
 	%RecMode.select(Rec.MODES.find(Rec.mode()))
@@ -207,12 +282,13 @@ func _process(_delta: float) -> void:
 	# мир за окном стоит: показываем, с какой скоростью он рисовался, пока был живым, а не скорость самого меню
 	var still := Gfx.holding()
 	var ms := Gfx.live_ms if still else Gfx.gpu_ms()
-	var gpu := "  ·  видеокарта %.1f мс на кадр" % ms if ms > 0.01 else ""
 	if not still:
-		%Load.text = "Кадров в секунду сейчас: %d" % Engine.get_frames_per_second() + gpu
+		var n := Engine.get_frames_per_second()
+		%Load.text = "Кадров в секунду сейчас: %d  ·  видеокарта %.1f мс на кадр" % [n, ms] if ms > 0.01 else "Кадров в секунду сейчас: %d" % n
 	elif Gfx.live_fps > 0.0:
 		var top := float(Gfx.value("fps"))
-		%Load.text = "В игре примерно %d кадров в секунду" % roundi(minf(Gfx.live_fps, top) if top > 0.0 else Gfx.live_fps) + gpu
+		var n := roundi(minf(Gfx.live_fps, top) if top > 0.0 else Gfx.live_fps)
+		%Load.text = "В игре примерно %d кадров в секунду  ·  видеокарта %.1f мс на кадр" % [n, ms] if ms > 0.01 else "В игре примерно %d кадров в секунду" % n
 	else:
 		%Load.text = "Замер…"
 

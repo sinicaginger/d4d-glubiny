@@ -109,6 +109,7 @@ func hush(k: float) -> void:
 	_bus_vol("Ambient", def.ambient_volume * (1.0 - k))
 
 func _bus_vol(b: String, v: float) -> void:
+	v *= float(Game.sv.get("vol_" + b.to_lower(), 1.0))   # «Настройки» → «Звук»
 	var i := AudioServer.get_bus_index(b)
 	if i >= 0:
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))

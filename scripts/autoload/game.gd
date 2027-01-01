@@ -227,7 +227,7 @@ func is_open(l: LocationDef) -> bool:
 	return false
 
 func default_save() -> Dictionary:
-	return {"gold": cfg.start_gold if cfg else 40, "perks": {}, "best": 0, "runs": 0, "wins": 0, "kills": 0, "sens": 1.0, "fov": 78.0,
+	return {"gold": cfg.start_gold if cfg else 40, "perks": {}, "best": 0, "runs": 0, "wins": 0, "kills": 0, "sens": 1.0, "vol_master": 1.0, "vol_music": 1.0, "vol_sfx": 1.0, "vol_ambient": 1.0, "fov": 78.0,
 		"full": false, "lang": "ru", "rec_mode": "reel", "gfx": {}, "seen": {}, "cleared": {}}
 
 func load_game() -> void:
@@ -270,7 +270,7 @@ func save_game() -> void:
 # Файл мира — user://worlds/<имя>.save (всё сохранение: герои, золото, открытые сундуки, карта).
 # В общем файле SAVE — настройки (мышь, обзор, экран, графика) и имя последнего мира для «Продолжить».
 const WORLDS_DIR := "user://worlds"
-const GLOBAL_KEYS := ["sens", "fov", "full", "gfx", "lang", "rec_mode"]
+const GLOBAL_KEYS := ["vol_master", "vol_music", "vol_sfx", "vol_ambient", "sens", "fov", "full", "gfx", "lang", "rec_mode"]
 var world_slot := ""          # имя файла текущего мира ("" — не в мире)
 var menu_bg := false          # мир строится как фон главного меню (scripts/ui/main_menu.gd): без героя, сохранений, домов и мобов
 var menu_slow := false        # …и строится по частям, пока меню уже на экране (game_config menu_instant)
@@ -900,6 +900,9 @@ func land_apply(wd: WorldDef, land: Dictionary) -> void:
 
 func reset_progress() -> void:
 	var keep := {"sens": sv.get("sens", 1.0), "fov": sv.get("fov", 78.0), "full": sv.get("full", false), "hints": sv.get("hints", true), "gfx": sv.get("gfx", {}), "lang": sv.get("lang", "ru"), "rec_mode": sv.get("rec_mode", "reel")}
+	for k: String in ["vol_master", "vol_music", "vol_sfx", "vol_ambient"]:
+		if sv.has(k):
+			keep[k] = sv[k]
 	sv = default_save()
 	sv.merge(keep, true)
 	save_game()
