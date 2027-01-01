@@ -117,16 +117,25 @@ func _fill_slot(w: Dictionary, it: Dictionary, sel := false) -> void:
 	var tex := _item_icon(it)
 	var cnt := str(int(it["count"])) if (not it.is_empty() and it.has("count") and int(it["count"]) > 1) else ""
 	# хотбар зовёт это каждый кадр: та же вещь в той же ячейке — рамку заново не делаем
-	var now := [tex, cnt, sel, int(it.get("rarity", 0))]
+	var p: Panel = w["p"]
+	var place := "hud" if overlay.is_ancestor_of(p) else "win"
+	var light := UiLook.mode(place) != UiLook.OLD
+	var now := [tex, cnt, sel, int(it.get("rarity", 0)), light, p.size]
 	if w.get("was") == now:
 		return
 	w["was"] = now
 	IconVox.put(ic, tex)
 	var pad := 2.0 if tex != null and tex.has_meta("vox_icon") else 5.0   # у иконки из кубиков поля уже внутри картинки
 	ic.position = Vector2(pad, pad)
-	ic.size = (w["p"] as Control).size - Vector2(pad, pad) * 2.0
+	ic.size = p.size - Vector2(pad, pad) * 2.0
 	lb.text = cnt
-	var p: Panel = w["p"]
+	(w["hint"] as Label).modulate.a = 0.0 if light else 1.0
+	if light:   # светлый вид: рамок нет, пустая ячейка — точка (scripts/ui/slot_mark.gd)
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		SlotMark.put(p, place, it.is_empty(), sel, Color(RARITY_COLORS[int(it["rarity"])], 0.9) if int(it.get("rarity", 0)) >= 1 else Color(0, 0, 0, 0))
+		return
+	if p.has_node("Mark"):
+		(p.get_node("Mark") as Control).hide()
 	var st := _slot_style(sel)
 	if not it.is_empty() and int(it.get("rarity", 0)) >= 1 and not sel:
 		st.border_color = (RARITY_COLORS[int(it["rarity"])] as Color).darkened(0.25)
@@ -422,7 +431,7 @@ func _place_windows() -> void:
 	var saved: Dictionary = sv.get("ui_win", {}) if sv.get("ui_win") is Dictionary else {}
 	var hb := inv_root.get_node("hotbar") as Control
 	hb.size = Vector2(54.0 * HOTBAR - 4.0, 50.0)
-	hb.position = Vector2(floorf(vp.x * 0.5 - 54.0 * HOTBAR * 0.5), vp.y - 50.0 - 18.0)   # как хотбар в игре (_layout_hud)
+	hb.position = Vector2(floorf(vp.x * 0.5 - 54.0 * HOTBAR * 0.5), vp.y - 50.0 - 18.0) + HudLight.moved(UiLook.def().hotbar_move)   # как хотбар в игре (_layout_hud)
 	y0 = minf(y0, hb.position.y - 12.0 - maxf(eqw.size.y, win.size.y))
 	var top := float(call("_menu_top"))   # сверху — вкладки меню
 	y0 = maxf(y0, maxf(8.0, top))

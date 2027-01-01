@@ -55,6 +55,9 @@ func _draw_overlay() -> void:
 		hud_ui.log_bg = Color(0, 0, 0, CFG.log_bg)
 		if hud_ui.has_method("set_hints"):
 			hud_ui.set_hints(CFG.hint_on, CFG.hint_time, CFG.hint_most, CFG.hint_dark)
+	hud_ui.light.hot_at = hot_r if not inv_root.visible else Rect2()
+	hud_ui.light.quiet = inv_root.visible and UiLook.mode("win") != UiLook.OLD
+	hud_ui.light.map_at = Rect2()
 	if in_run:
 		_draw_hud(s)
 
@@ -80,7 +83,7 @@ func _update_hud_ui() -> void:
 		hud_ui.set_tired(1.0 - _st_cap() / maxf(1.0, MAX_STAMINA))
 	hud_ui.set_friends(call("_fr_bars"))
 	if surface:
-		hud_ui.set_info("%sЗолото %d" % [_lvl_word(), int(sv["gold"])])   # открытый мир — этажей нет
+		hud_ui.set_info("%sЗолото %d" % [_lvl_word(), int(sv["gold"])] if not hud_ui.light.on() else _lvl_word().strip_edges())   # открытый мир — этажей нет
 	else:
 		hud_ui.set_info("%sЗолото %d   Этаж %d/%d" % [_lvl_word(), int(sv["gold"]), run_floor, last_floor])
 	var eff: Array = []
@@ -395,7 +398,7 @@ func _layout_hud() -> void:
 	var x0 := s.x * 0.5 - (sz + 4.0) * HOTBAR * 0.5
 	for i in hot_slots.size():
 		var hs: Dictionary = hot_slots[i]
-		(hs["p"] as Control).position = Vector2(x0 + float(i) * (sz + 4.0), s.y - sz - 18.0)
+		(hs["p"] as Control).position = Vector2(x0 + float(i) * (sz + 4.0), s.y - sz - 18.0) + HudLight.moved(UiLook.def().hotbar_move)
 		_fill_slot(hs, inv[i] if i < inv.size() else {}, i == hot_sel)
 		(hs["hint"] as Label).text = _hot_label(i)
 	_th_mark_put()
@@ -675,7 +678,8 @@ func _draw_map(s: Vector2) -> void:
 	var x1 := MAP_W
 	var y1 := MAP_H
 	var msz := CFG.minimap_size
-	var clip := Rect2(Vector2(s.x - msz - 18.0, 18.0), Vector2(msz, msz))
+	var by := HudLight.moved(UiLook.def().map_move)   # сдвиг мини-карты (config/ui_look.tres)
+	var clip := Rect2(Vector2(s.x - msz - 18.0, 18.0) + by, Vector2(msz, msz))
 	if big_map:
 		# большая карта — кусок мира вокруг героя (колесо мыши — ближе/дальше), а не весь мир в 1 пиксель на клетку
 		var whole := float(maxi(MAP_W, MAP_H))
@@ -717,7 +721,7 @@ func _draw_map(s: Vector2) -> void:
 		y0 = maxi(0, pc.y - rad)
 		x1 = mini(MAP_W, pc.x + rad + 1)
 		y1 = mini(MAP_H, pc.y + rad + 1)
-		var center := Vector2(s.x - msz * 0.5 - 18.0, msz * 0.5 + 18.0)
+		var center := Vector2(s.x - msz * 0.5 - 18.0, msz * 0.5 + 18.0) + by
 		origin = center - (Vector2(pc) + Vector2(0.5, 0.5)) * cell_px
 		_map_bg = [Rect2(center - Vector2(msz, msz) * 0.5, Vector2(msz, msz)), true]
 	# клетки — одна картинка (пиксель = клетка), обновляется только там, где карта открылась; раньше каждая клетка
@@ -946,6 +950,8 @@ func _draw_map(s: Vector2) -> void:
 		for c: Dictionary in cargo_more + ([cargo] if _dlv_calls(cargo) else []):
 			_map_spot_goal(origin + (Vector2(_dlv_cell(c)) + Vector2(0.5, 0.5)) * cell_px, "Отнести сюда: %s" % _cargo_def(c).title)
 	var pp := origin + Vector2(player.global_position.x, player.global_position.z) / CELL * cell_px
+	if not big_map:
+		hud_ui.light.map_at = Rect2(overlay.global_position + clip.position, clip.size)
 	if not big_map and _map_sil and CFG.minimap_ring.a > 0.01 and CFG.minimap_ring_width > 0.0:
 		overlay.draw_arc(clip.get_center(), clip.size.x * 0.5 - CFG.minimap_ring_width * 0.5, 0.0, TAU, 96, CFG.minimap_ring, CFG.minimap_ring_width, true)
 	# стрелка — куда повёрнут герой; за рулём — нос машины (от первого лица голова крутится отдельно);
@@ -1439,5 +1445,8 @@ func _set_menu(labels: Array, ids: Array) -> void:
 func _txt(p: Vector2, s: String, sz: int = 18, col: Color = Color.WHITE, w: float = -1.0, al: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	var f := ThemeDB.fallback_font
 	s = tr(s)
-	overlay.draw_multiline_string(f, p + Vector2(1.5, float(sz) + 1.5), s, al, w, sz, -1, Color(0, 0, 0, 0.85))
+	if UiLook.mode("hud") != UiLook.OLD:
+		overlay.draw_multiline_string_outline(f, p + Vector2(0, float(sz)), s, al, w, sz, -1, 5, UiLook.def().air_shadow)
+	else:
+		overlay.draw_multiline_string(f, p + Vector2(1.5, float(sz) + 1.5), s, al, w, sz, -1, Color(0, 0, 0, 0.85))
 	overlay.draw_multiline_string(f, p + Vector2(0, float(sz)), s, al, w, sz, -1, col)

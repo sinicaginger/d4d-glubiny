@@ -13,6 +13,7 @@ const SKYWAY := "res://config/skyway.tres"
 const DAY := "res://config/day_cycle.tres"
 const FOG_ROWS := ["fog_color", "fog_amount", "fog_near", "fog_far", "fog_curve", "fog_energy", "fog_sky_affect", "fog_low", "fog_low_top"]
 const SMOG := "res://config/smog.tres"
+const LOOKS := "res://config/ui_look.tres"   # светлый вид меню, окон и игрового экрана
 const INK := "res://config/ink.tres"
 const HITFX := "res://config/strike_fx.tres"
 const LOOK := "res://config/hero_look.tres"
@@ -31,6 +32,7 @@ const UNDO_MAX := 20
 
 # раздел → файл или папка. Группы world.tres добавляются сами
 const PAGES := [
+	["★ Вид меню и окон: цвета, яркость, подвинуть", LOOKS],
 	["Жители", "res://config/villagers/"], ["Свои задания", "res://config/quests/"], ["Кольца вокруг старта: уровни, деревни, боссы", "res://config/zones/"],
 	["Биомы: рельеф, деревья, цвета, мобы", "res://config/surface_biomes/"], ["Гладкая земля: трава, картинки, цветы", GROUND], ["Породы скал: картинки, рельеф, мох", CLIFFS], ["Камни на траве", LabRocks.DIR], ["Реалистичный вид: деревья, дома, камни", REAL], ["Находки и загадки", "res://config/finds/"],
 	["Дорога с передышками: где тихо, где враги", "res://config/rhythm.tres"], ["Неожиданное в дороге: как часто", "res://config/way_events.tres"], ["Неожиданное в дороге: что бывает", WAY],
@@ -126,7 +128,7 @@ const TABS := [
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
 	["Небо", ["Время суток"], ["★ Небо и туман биомов", DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
-	["Экран и звук", ["Экран", "Обводка персонажей", "Эффекты ударов", "Карта", "Звук"], [WHEEL, INK, HITFX, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
+	["Экран и звук", ["Экран", "Обводка персонажей", "Эффекты ударов", "Карта", "Звук"], [LOOKS, WHEEL, INK, HITFX, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
 ]
 const REST := "Остальное"
@@ -983,7 +985,7 @@ func _is_look(path: String, nm: String) -> bool:
 		return g.HOT_LOOK.has(nm) and (nm.begins_with("cloud_") or nm.begins_with("cirrus_") or nm.begins_with("sky_cloud"))
 	if path == g.LAB_CAR:
 		return nm in ["door_text", "tail_text"]
-	return path in ["res://config/water.tres", "res://config/fire.tres", SMOG, INK, HITFX, ANIME, "res://config/hero_motion.tres"] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm in ["figure", "voice"] or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
+	return path in ["res://config/water.tres", "res://config/fire.tres", LOOKS, SMOG, INK, HITFX, ANIME, "res://config/hero_motion.tres"] or LabDread.has(path, nm) or path == LabDread.D or path == LabDread.R or path == LabDread.T or path == LOOK and nm in ["figure", "voice"] or path.begins_with(FIGURES) or path.begins_with("res://config/worn") or path.begins_with("res://config/weather/")
 
 # ───── текстуры: размер и расположение ─────
 

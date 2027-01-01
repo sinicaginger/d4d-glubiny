@@ -252,6 +252,8 @@ func _init_hud() -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	overlay.draw.connect(_draw_overlay)
+	overlay.set_meta("look", "hud")
+	overlay.set_meta("look_self", false)   # карта и метки рисуются как были
 	hud_layer.add_child(overlay)
 	_relic_cv = Control.new()
 	_relic_cv.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -20,6 +20,10 @@ var _lt_here := {}         # какие места есть в этом мире
 var _lt_lamp: OmniLight3D
 var _lt_mesh := {}         # файл сундука → {box, lid, coins: [сетка, где стоит], hinge, k}
 
+# во сколько раз крупнее выпавшее с врага и из хлама (mob_size в config/loot.tres). Монета моделью везде одна и та же, 13 см
+func _pick_k(nd: Node3D) -> float:
+	return 1.0 if nd.has_meta("spin") else float(_ltc().mob_size)
+
 func _ltc() -> LootDef:
 	if _lt_c == null:
 		_lt_c = load(LT_FILE) as LootDef if ResourceLoader.exists(LT_FILE) else null
@@ -522,7 +526,8 @@ func _lt_hop(n: int, at: Vector3, up: float) -> void:
 		if pk.has("hop") or not is_instance_valid(nd) or Vector2(nd.position.x - at.x, nd.position.z - at.z).length() > 4.0:
 			continue   # уже летит с другого врага или это награда в другом месте
 		pk["hop"] = true
-		nd.scale = Vector3.ONE * c.mob_size
+		var sc := _pick_k(nd)
+		nd.scale = Vector3.ONE * sc
 		if not c.mob_hop:
 			continue
 		var to := _lt_land(at, nd.position, turn + float(k) * 2.4)   # 2.4 — золотой угол: вещи не ложатся в кучу
@@ -545,7 +550,7 @@ func _lt_hop(n: int, at: Vector3, up: float) -> void:
 		tw.tween_callback(nd.show)
 		tw.tween_method(func(q: float) -> void:
 			nd.position = from.lerp(to, q) + Vector3(0, sin(q * PI) * c.mob_hop_height, 0)
-			nd.scale = Vector3.ONE * c.mob_size * minf(1.0, 0.4 + q * 2.0), 0.0, 1.0, c.mob_hop_time)
+			nd.scale = Vector3.ONE * sc * minf(1.0, 0.4 + q * 2.0), 0.0, 1.0, c.mob_hop_time)
 		tw.tween_callback(func() -> void:
 			if shade != null:
 				shade.show()

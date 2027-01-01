@@ -530,6 +530,9 @@ func _drop_gold(pos: Vector3, amount: int) -> void:
 		root.add_child(coin)
 		gs.queue_free()
 		root.set_meta("spin", coin)
+		var shade := root.get_node_or_null("Shadow") as Sprite3D
+		if shade != null:
+			shade.pixel_size *= 0.35   # тень по монете, а не по прежней картинке
 	pickups.append({"node": root, "kind": "gold", "amount": amount, "t": 0.4, "spr": coin, "sy": coin.position.y if coin else 0.3})
 
 # монета на земле — та же модель, что у иконки
@@ -686,7 +689,7 @@ func _add_to_inv_check(it: Dictionary) -> bool:
 
 # вещей в большом мире тысячи, а нужны те, что рядом: списки обновляются четыре раза в секунду, при телепорте
 # и как только вещь появилась или пропала
-const GOLD_BIG := 2.2          # монета на земле крупнее настоящей (26 см): её видно в траве
+const GOLD_BIG := 1.1          # во сколько раз монета на земле крупнее настоящей (выходит 13 см)
 const GOLD_UP := 0.6           # м: висит над травой, внизу её не найти
 const NEAR_IT := 14.0
 var _near_it: Array[Dictionary] = []    # до них можно дойти за четверть секунды
