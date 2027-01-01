@@ -801,6 +801,7 @@ func _process(_d: float) -> void:
 	if Game.menu_bg:
 		if menu_ready:
 			_menu_bg_tick(_d)
+			call("_lab_over_tick", _d)
 		return
 	anim_tick = true
 	if CFG.anim_fps > 0:
@@ -908,11 +909,14 @@ var _step_cd := 0.0
 
 # ───── ФОН ГЛАВНОГО МЕНЮ: настоящий мир (сид game_config menu_seed) у стартовой точки, без героя и интерфейса ─────
 var _mb_ang := 0.0
-var _mb_center := Vector3.ZERO
+var _mb_home := Vector3.ZERO        # стартовая точка
+var _mb_from := INF                 # откуда начинали облёт
 var menu_ready := false             # мир за меню построен целиком
 var _mb_hidden: Array[CanvasLayer] = []
 var _mb_cam := {}                   # какой была камера до меню
 func _menu_bg_start() -> void:
+	call("_lab_drop")
+	cam.h_offset = 0.0
 	scr = "menu"
 	_mb_hidden.clear()
 	for cl: Node in find_children("*", "CanvasLayer", true, false):
@@ -926,10 +930,9 @@ func _menu_bg_start() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Audio.set_context("menu", "")
 	cam.top_level = true
-	cam.fov = CFG.menu_cam_fov
 	cam.far = maxf(cam.far, 1500.0)
-	_mb_center = player.global_position + CFG.menu_cam_center
-	_mb_ang = deg_to_rad(CFG.menu_cam_start)
+	_mb_home = player.global_position
+	_mb_from = INF
 	if surface:
 		day_time = fmod(CFG.menu_hour / 24.0, 1.0)
 		_dn_t = 0.0
@@ -938,6 +941,7 @@ func _menu_bg_start() -> void:
 
 ## тот же мир становится фоном создания героя: ничего не строится заново (Game._start_create)
 func menu_to_create() -> void:
+	call("_lab_drop")
 	menu_ready = false
 	sv = Game.sv
 	for cl in _mb_hidden:
@@ -983,12 +987,18 @@ func _create_place() -> void:
 	fall_peak = player.global_position.y
 
 func _menu_bg_tick(d: float) -> void:
+	# всё читается каждый кадр: эти настройки крутят в пульте прямо в меню
+	if _mb_from != CFG.menu_cam_start:
+		_mb_from = CFG.menu_cam_start
+		_mb_ang = deg_to_rad(_mb_from)
+	cam.fov = CFG.menu_cam_fov
+	var mid := _mb_home + CFG.menu_cam_center
 	_mb_ang += deg_to_rad(CFG.menu_cam_speed) * d
 	var off := Vector3(cos(_mb_ang), 0.0, sin(_mb_ang)) * CFG.menu_cam_radius
-	var p := _mb_center + off
+	var p := mid + off
 	var gy := _surf_raw(p.x, p.z) if surface else p.y
-	p.y = maxf(gy, _mb_center.y) + CFG.menu_cam_height
-	var look := _mb_center + Vector3(0, CFG.menu_cam_height * 0.6, 0)
+	p.y = maxf(gy, mid.y) + CFG.menu_cam_height
+	var look := mid + Vector3(0, CFG.menu_cam_height * 0.6, 0)
 	if CFG.menu_cam_outward:
 		look = p + off.normalized() * 30.0 + Vector3(0, CFG.menu_cam_tilt * 0.5, 0)
 	else:

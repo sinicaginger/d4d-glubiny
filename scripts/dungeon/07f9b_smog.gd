@@ -185,6 +185,8 @@ func _smog_mesh(tall: float) -> void:
 
 # пульт: повернуть камеру к серому небу. "" — вышло, иначе почему его нет
 func _lab_to_smog() -> String:
+	if get("lab_at") != "":
+		return "Это видно только в самой игре."
 	var no := _smog_why()
 	if no != "":
 		return no

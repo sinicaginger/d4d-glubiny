@@ -12,6 +12,7 @@ var _continue: Button
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Game.lab_take()
 	Game.leave_world()   # вернулись из мира — он сохранён
 	Game.hero_id = ""
 	Game.hero_only = false
@@ -36,6 +37,88 @@ func _ready() -> void:
 	if Game.fresh_hero != "":   # героя только что создали: сразу выбираем ему мир
 		_open_worlds(Game.fresh_hero)
 		Game.fresh_hero = ""
+	if Game.lab_again != "":    # фон перестроили из пульта: он вернётся вместе с миром
+		_lab_ask()
+
+# ───── ПУЛЬТ АВТОРА ПОВЕРХ МЕНЮ (клавиша lab_key, только из редактора) ─────
+# Сам пульт — scripts/ui/lab_panel.gd, его ведёт мир за кнопками (scripts/dungeon/12d_lab.gd). Кнопки меню при этом работают
+var _lab_layer: CanvasLayer
+var _lab_note: Label
+var _lab_soon := false          # попросили раньше, чем мир готов
+
+func _lab_on() -> bool:
+	return is_instance_valid(_dungeon) and _dungeon.get("lab_at") == "menu"
+
+func _lab_key(ev: InputEvent) -> bool:
+	var k := ev as InputEventKey
+	if k == null or not k.pressed or k.echo or not Game.cfg.lab_on or not OS.has_feature("editor"):
+		return false
+	if k.physical_keycode == KEY_ESCAPE and _lab_on():
+		_lab_shut()
+		return true
+	if k.physical_keycode != OS.find_keycode_from_string(Game.cfg.lab_key) or get_viewport().gui_get_focus_owner() is LineEdit:
+		return false
+	if _lab_on():
+		_lab_shut()
+	else:
+		_lab_ask()
+	return true
+
+func _lab_ask() -> void:
+	if _lab_soon:
+		return
+	if _menu_world == null:
+		_lab_say("Пульту нужен живой мир за меню. Включить его: пульт в игре → «Бой и герой» → «Камера и экран» → «Главное меню: фон»")
+		get_tree().create_timer(6.0).timeout.connect(_lab_say.bind(""))
+		return
+	_lab_soon = true
+	if not _grown():
+		_lab_say("Пульт откроется, как только построится мир за меню")
+	while not _grown():
+		await _frame()
+		if _asked:
+			return
+	_lab_soon = false
+	_lab_say("")
+	if _lab_layer == null:
+		_lab_layer = CanvasLayer.new()
+		_lab_layer.layer = 5
+		add_child(_lab_layer)
+	_dungeon.call("_lab_open", "menu", _lab_layer)
+	_lab_room(-(_dungeon.get("lab_ui") as Control).offset_left)
+	if Game.lab_again != "":
+		(_dungeon.get("lab_ui") as Control).call("go_spot", Game.lab_again)
+		Game.lab_again = ""
+
+func _lab_shut() -> void:
+	if _lab_on():
+		_dungeon.call("_lab_close")
+	_lab_room(0.0)
+
+# пульт закрывает правый край: меню и его окна встают посередине того, что осталось
+func _lab_room(w: float) -> void:
+	for c: Control in [$Margin, %Subtitle, %Stats, %SettingsPanel, %HelpPanel, _new_world, _worlds, _heroes]:
+		if not c.has_meta("lab_right"):
+			c.set_meta("lab_right", c.offset_right)
+		c.offset_right = float(c.get_meta("lab_right")) - w
+
+func _lab_say(t: String) -> void:
+	if _lab_note == null:
+		_lab_note = Label.new()
+		_lab_note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 24)
+		_lab_note.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_lab_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_lab_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_lab_note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED   # как и сам пульт, по-русски
+		_lab_note.set_meta("look", "menu")
+		add_child(_lab_note)
+	_lab_note.text = t
+	_lab_note.visible = t != ""
+
+func _process(_d: float) -> void:
+	if _lab_on():   # эти две кнопки включают галочками
+		%Editor.visible = Game.cfg.menu_editor
+		%Help.visible = Game.cfg.menu_help
 
 # ───── СВЕТЛЫЙ ВИД (config/ui_look.tres → menu) ─────
 # Кнопки без рамок на одном стекле (или прямо на мире), у выбранной — тонкая линия и ромбик; точки света и перья.
@@ -115,7 +198,7 @@ func _backdrop() -> void:
 func _backdrop_busy(_dt: float, vp: SubViewport) -> bool:
 	if _menu_world == null:
 		return false
-	return not _grown() or bool(_dungeon.call("_surf_busy"))
+	return _lab_on() or not _grown() or bool(_dungeon.call("_surf_busy"))
 
 # настоящий мир по сиду game_config.menu_seed: строится в своём окне (SubViewport) под кнопками.
 # Без героя, интерфейса, домов, жителей и мобов; камера облетает стартовую точку (game_config menu_cam_*).
@@ -266,6 +349,7 @@ func give_world(world_seed: int) -> Node:
 	if _menu_world == null or _menu_world.world_seed != world_seed or _asked:
 		return null
 	_asked = true
+	_lab_shut()
 	if not _grown():
 		Loading.begin("menu")
 		Game.menu_slow = false   # дальше без передышек
@@ -273,6 +357,7 @@ func give_world(world_seed: int) -> Node:
 			await _frame()
 		Loading.finish()
 	var dg := _dungeon
+	dg.call("_lab_drop")
 	_dungeon = null
 	Game.world = _menu_world
 	_menu_world = null   # мир ушёл вместе с окном: при закрытии меню его не трогать
@@ -393,6 +478,9 @@ func _back() -> void:
 	_focus.call_deferred(_continue if _continue != null and _continue.visible else %Buttons.get_child(0))
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if _lab_key(ev):
+		get_viewport().set_input_as_handled()
+		return
 	if ev.is_action_pressed("ui_cancel") and not %Buttons.visible:
 		if _new_world != null and _new_world.visible:
 			_close_new()
