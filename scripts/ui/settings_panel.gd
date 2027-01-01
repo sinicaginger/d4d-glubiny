@@ -103,6 +103,7 @@ func _ready() -> void:
 		c.focus_entered.connect(_hint.bind(n))
 	AirWindow.make($Margin/Panel, "right")
 	AirWindow.make(%CreditsPanel.get_node("Center/Panel"), "both")
+	$Margin/Panel/VBox.resized.connect(_hint_room)
 	visibility_changed.connect(_shown)
 	_shown()
 
@@ -115,6 +116,25 @@ func back() -> bool:
 
 func _node(n: String) -> Control:
 	return get_node("%" + n) as Control
+
+# под описание всегда занято место самого длинного: окно не прыгает, на что ни наведи. Список на столько же ниже
+func _hint_room() -> void:
+	var l := %Hint as Label
+	var f := l.get_theme_font("font")
+	var px := l.get_theme_font_size("font_size")
+	var w := ($Margin/Panel/VBox as Control).size.x
+	if w < 50.0:
+		return
+	var h := 52.0
+	for n: String in HINTS:
+		var lines := ceilf(f.get_multiline_string_size(tr(HINTS[n]), HORIZONTAL_ALIGNMENT_LEFT, w, px).y / f.get_height(px) - 0.01)
+		h = maxf(h, lines * l.get_line_height() + (lines - 1.0) * l.get_theme_constant("line_spacing"))
+	l.custom_minimum_size.y = ceilf(h)
+	($Margin/Panel/VBox/Scroll as Control).custom_minimum_size.y = 532.0 - ceilf(h)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_hint_room.call_deferred()
 
 func _hint(n: String) -> void:
 	%Hint.text = HINTS[n]

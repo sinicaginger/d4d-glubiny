@@ -10,6 +10,7 @@ static func make(panel: PanelContainer, shade := "", hidden: Array[Control] = []
 	panel.draw.connect(func() -> void:
 		if panel.has_meta("air_win") and shade != "":
 			_shade(panel, shade))
+	panel.item_rect_changed.connect(panel.queue_redraw)   # окно сдвинулось — тень остаётся у краёв экрана
 	var put := func() -> void: _put(panel, hidden, shade)
 	panel.ready.connect(put, CONNECT_ONE_SHOT) if not panel.is_node_ready() else put.call()
 	UiLook.me.changed.connect(put)
