@@ -170,6 +170,10 @@ func _reel_tick() -> void:
 	_narrow(mode() == "sharp" and game and sc.ui_hidden and sc.scr == "play" and not sc.big_map)
 	_lines_put()
 
+# открывается меню: не ждать своего кадра
+func widen() -> void:
+	_narrow(false)
+
 func _reel_off() -> void:
 	_narrow(false)
 	_lines_off()
