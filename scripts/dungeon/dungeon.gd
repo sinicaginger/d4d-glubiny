@@ -1490,9 +1490,17 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		if vh != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:      # у героя из файла есть пальцы: берёт вещь за тонкое место
 			var nk := AnimeGear.neck(mi.mesh, false)
 			var r := float(nk["r"]) * mi.global_transform.basis.get_scale().x
-			var wide := r > VrmHero.REACH      # в кулак не лезет — берёт сверху
-			vh.grip(true, r)
-			vh.hold(mi, true, 0.0 if wide else r, nk["top"] if wide else nk["at"])
+			var sz := mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale().x
+			var box := mi.mesh.get_aabb()
+			var mid := (((nk["at"] as Vector3) - box.get_center()) / box.size.max(Vector3.ONE * 0.001)).abs()
+			# палку, кость, склянку — за тонкое место; сучок на полене с краю, за него не берут
+			var thin := sz[sz.min_axis_index()] < 0.1 or mid[mid.max_axis_index()] < 0.25 or String(w.get("slot", "")) in ["potion", "heal"]
+			if r <= VrmHero.REACH and thin:
+				vh.grip(true, r)
+				vh.hold(mi, true, r, nk["at"])
+			else:      # камень, полено, ягоды — в ладони
+				vh.grip(true, 0.05)
+				vh.lay(mi)
 		return true
 	var px2 := CFG.weapon_back_size * (gr.size if gr != null else 1.0) / maxf(1.0, tw * 1.41)
 	var rot: Vector3
