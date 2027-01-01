@@ -329,7 +329,7 @@ func _car_toggle() -> void:
 		return
 	if driving:
 		if car.linear_velocity.length() > 6.0 and car.global_basis.y.y > 0.6:   # из перевёрнутой выйти можно всегда
-			_say("Сначала притормози", 1.0)
+			_say("Скорость ещё велика", 1.0)
 			return
 		_car_exit()
 		return
@@ -807,7 +807,7 @@ func _car_key(k: Key) -> void:
 	if k == KEY_F and driving:
 		# F работает всегда, а не только когда машина сама решила, что застряла
 		if car.linear_velocity.length() > 6.0 and car.global_basis.y.y > 0.6:
-			_say("Сначала притормози", 1.0)
+			_say("Скорость ещё велика", 1.0)
 		else:
 			_car_fix()
 	if k == KEY_L and driving:

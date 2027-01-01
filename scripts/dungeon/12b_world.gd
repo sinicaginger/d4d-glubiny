@@ -212,7 +212,7 @@ func _bow_give() -> void:
 		var n := CFG.start_arrows - _arrow_count()
 		if n > 0:
 			_add_to_inv(_make_arrows(n))
-		_log("У тебя теперь есть лук и стрелы: возьми в руку, держи левую кнопку и отпусти", Color(1.0, 0.85, 0.6))
+		_log("Теперь с тобой лук и стрелы. Левая кнопка натягивает, отпущенная стреляет", Color(1.0, 0.85, 0.6))
 		return
 
 # ───── НАЧАЛО: из _new_run, когда локация — надмир ─────
@@ -231,7 +231,7 @@ func _world_begin() -> void:
 			if not it.is_empty() and String(it["slot"]) == "umbrella":
 				has_u = true
 		if not has_u and _add_to_inv(_make_umbrella()):
-			_log("В рюкзаке зонтик: возьми в руку и держи правую кнопку", Color(1.0, 0.8, 0.9))
+			_log("В рюкзаке зонтик. В руке его раскрывает правая кнопка", Color(1.0, 0.8, 0.9))
 		_umb_given = true
 	call("_umb_gift")    # или зонтик подарят за доставки (12g_delivery.gd)
 	call("_rope_give")   # верёвки (config/rope.tres start_count)
@@ -616,13 +616,13 @@ func _world_end_run(won: bool) -> bool:
 	var who := last_hit_by if last_hit_by != "" else "что-то"
 	_wake_up()
 	var at_tent := _tent_wake()
-	_say(("Тебя убил: %s. Очнулась у своей палатки." if at_tent else _wake_said()) % who, 3.0, Color(1.0, 0.6, 0.55))
+	_say(("Тебя убил: %s. Рядом снова своя палатка." if at_tent else _wake_said()) % who, 3.0, Color(1.0, 0.6, 0.55))
 	if lost != "":
 		_log(lost, Color(1.0, 0.6, 0.55))
 	return true
 
 func _wake_said() -> String:
-	return "Тебя убил: %s. Тебя выходили в деревне." if _circle_on() else "Тебя убил: %s. Очнулась в таверне."
+	return "Тебя убил: %s. Тебя выходили в деревне." if _circle_on() else "Тебя убил: %s. Вокруг снова таверна."
 
 # ───── ЭКРАН СМЕРТИ ─────
 var death_t := 0.0
@@ -2752,10 +2752,10 @@ func _needs_tick(delta: float) -> void:
 	# надпись слева внизу — только когда есть что сказать
 	var items: Array = []
 	if need_warm < 50.0:
-		items.append({"text": "Холодно" if need_warm < 25.0 else "Прохладно", "hint": "к огню или в дом" if need_warm < 25.0 else "",
+		items.append({"text": "Холодно" if need_warm < 25.0 else "Прохладно", "hint": "тепло у огня и дома" if need_warm < 25.0 else "",
 			"frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	if need_rest < 50.0:
-		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "поспи или посиди (%s)" % CFG.key_sit if need_rest < 25.0 else "",
+		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "силы возвращают сон и отдых (%s)" % CFG.key_sit if need_rest < 25.0 else "",
 			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
 		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
@@ -2764,7 +2764,7 @@ func _needs_tick(delta: float) -> void:
 			if String(q["text"]) in ["Холодно", "Прохладно"]:
 				items.erase(q)
 				break
-		items.append({"text": "Мокнешь", "hint": "под крышу, к огню, под зонтик или в дождевик", "frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
+		items.append({"text": "Мокнешь", "hint": "сухо под крышей, под зонтиком и в дождевике, тепло у огня", "frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	_climate_items(items)
 	for it: Dictionary in items:
 		_needs_now[String(it["text"])] = _t
@@ -3786,7 +3786,7 @@ func _wx_lightning_tick(delta: float, wd: WorldDef) -> void:
 	_wx_bolt_t = randf_range(_wx_cur.lightning.x, maxf(_wx_cur.lightning.x, _wx_cur.lightning.y))
 	if _wx_metal() and randf() < _wx_cur.metal_strike:
 		_wx_warn_t = wd.lightning_warn
-		_log("Металл в руках искрит — убери оружие!", Color(1.0, 0.85, 0.4))
+		_log("Металл в руках искрит, молния совсем рядом", Color(1.0, 0.85, 0.4))
 		Audio.play("spark", player.global_position)
 		return
 	var a := randf() * TAU

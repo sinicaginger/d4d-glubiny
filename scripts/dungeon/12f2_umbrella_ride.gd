@@ -163,7 +163,7 @@ func _car_toggle() -> void:
 			_say("Сначала приземлись", 1.0)
 			return
 		if car.linear_velocity.length() > 6.0:
-			_say("Сначала притормози", 1.0)
+			_say("Скорость ещё велика", 1.0)
 			return
 		var xf := _ur_land_spot(false)
 		if xf.is_empty():
