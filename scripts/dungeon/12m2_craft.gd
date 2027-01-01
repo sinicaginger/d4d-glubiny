@@ -654,6 +654,41 @@ func _craft_sample(r: RecipeDef) -> Dictionary:
 func _craft_alike() -> String:
 	return String(_weapon().get("n", ""))
 
+# ───── ИКОНКИ ЗАРАНЕЕ: по одной, пока игрок гуляет, чтобы окно открывалось уже с картинками ─────
+
+const WARM_GAP := 0.25      # секунд между иконками
+
+var _warm_list: Array[Callable] = []
+var _warm_at := 0
+var _warm_t := 3.0
+
+func _card_tick() -> void:
+	super()
+	if scr != "play" or not IconVox.def().enabled:
+		return
+	_warm_t -= get_process_delta_time()
+	if _warm_t > 0.0 or not IconFine.idle():
+		return
+	_warm_t = WARM_GAP
+	if _warm_at >= _warm_list.size():      # круг пройден: через минуту ещё раз, могли открыться новые рецепты
+		_warm_t = 60.0 if not _warm_list.is_empty() else WARM_GAP
+		_warm_list = _craft_warm_list()
+		_warm_at = 0
+		return
+	_warm_list[_warm_at].call()
+	_warm_at += 1
+
+func _craft_warm_list() -> Array[Callable]:
+	var out: Array[Callable] = []
+	var mats := {}
+	for r: RecipeDef in _recipes():
+		if _recipe_open(r) and _recipe_on(r):
+			out.append(_recipe_icon.bind(r))
+			mats.merge(_recipe_needs(r))
+	for id: String in mats:
+		out.append(func() -> void: _item_icon(_mat_item(id)))
+	return out
+
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид
 func _recipe_icon(r: RecipeDef) -> Texture2D:
 	if r.icon != null:
