@@ -172,6 +172,7 @@ const NEW_WORLD := ["biomes_far", "size_cells", "world_seed", "start_field", "st
 const NEXT_FILES := ["res://config/quests/", "res://config/way_events/", "res://config/cargo/", "res://config/night_mobs/"]
 const NEW_HERO := ["start_time", "torches_start"]
 const CAVE_GROUPS := ["Генератор", "Этажи", "Биомы на этаже", "Наполнение этажа", "Ловушки", "Большая пещера", "Пещеры:", "Разрушаемые"]
+const LabLang := preload("res://scripts/ui/lab_lang.gd")
 const LabMobs := preload("res://scripts/ui/lab_mobs.gd")
 # что значит пустой список: как у _res_list
 const MOB_EMPTY := {"field_mobs": ["", "врага", "никого: врагов на полях нет", true], "camp_kinds": ["", "врага", "те же, что на полях этого биома", true], "night_kinds": ["", "врага", "те же, что водятся в этом биоме", true], "hosts": ["", "хозяина", "никто из хозяев", false]}
@@ -186,6 +187,7 @@ const WHEN := {"live": "сразу", "build": "на прогулке и в но�
 
 var g: Node = null
 var ui: Control = null          # lab_panel.gd: его ползунки и кнопки
+var en := {}                    # «путь|поле» → английские строки: изменено, но ещё не записано (lab_lang.gd)
 var pend := {}                  # путь → {поле: значение}: изменено, но ещё не записано
 var _cur := {}                  # путь → [md5, ресурс из файла]
 var _props := {}                # скрипт → список полей
@@ -323,12 +325,13 @@ const MORE := [["Забыть несохранённое", "Все правки,
 # несохранённое переживает переход в другой мир: попробовал, вернулся — всё на месте
 func _exit_tree() -> void:
 	var e := _maker.edited()
-	Game.lab_keep = {} if pend.is_empty() and e.is_empty() else {"pend": pend, "land": e}
+	Game.lab_keep = {} if pend.is_empty() and en.is_empty() and e.is_empty() else {"pend": pend, "land": e, "en": en}
 
 func _recall() -> void:
 	if Game.lab_keep.is_empty():
 		return
 	pend = Game.lab_keep["pend"]
+	en = Game.lab_keep.get("en", {})
 	_maker.v.merge(Game.lab_keep["land"], true)
 	Game.lab_keep = {}
 	for path: String in pend:
@@ -596,7 +599,7 @@ func _ask_this() -> void:
 
 # правок, которых в файлах ещё нет, и нужна ли им постройка мира
 func _count() -> int:
-	var n := _maker.edits()
+	var n := _maker.edits() + en.size()
 	for path: String in pend:
 		n += (pend[path] as Dictionary).size()
 	return n
@@ -1095,7 +1098,7 @@ func _tex_note(path: String, pre: String) -> String:
 
 # все названия мест одной страницей; файлов папки, где поле пустое, тут нет
 func _fill_names() -> void:
-	_head.text = "Название меняется везде: на карте, на указателях, в посылках. Взятые задания и посылки не теряются."
+	_head.text = "Название меняется везде: на карте, на указателях, в посылках. Взятые задания и посылки не теряются. Под русским — английское, для игры на английском."
 	for s: Array in NAMES:
 		if s.size() == 1:
 			_rows.add_child(ui._label(s[0], 17))
@@ -1271,7 +1274,7 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 		"where": return ui._button("В каком биоме какие друзья →", func() -> void: _open(_find_page("where"), ""))
 		LabDread.KEY: return ui._button("Как она выглядит, кто приходит, как часто → Страшная ночь", func() -> void: _open(_find_page(LabDread.KEY), ""))
 		LabStart.KEY: return ui._button("С чем герой начинает игру → Вещи в начале игры", func() -> void: _open(_find_page(LabStart.KEY), ""))
-		"names": return ui._button("Название → Названия мест", func() -> void: _open(_find_page("names"), ""))
+		"names": return ui._button("Название, русское и английское → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
 		"tex": return ui._button("Картинки: размер, поворот, порода → Текстуры", func() -> void: _open(_find_page("tex"), ""))
 		LabFairy.KEY: return ui._button("Собрать дерево, куст или гриб → Деревья и кусты", func() -> void: _open(_find_page(LabFairy.KEY), ""))
@@ -1612,6 +1615,7 @@ func _forget() -> void:
 	Game.take_back()
 	var was := pend
 	pend = {}
+	en = {}
 	for path: String in was:
 		for nm: String in was[path]:
 			_show_now(path, nm, _file_val(path, nm))
@@ -1783,6 +1787,8 @@ func _row(path: String, p: Dictionary, caption := "") -> Control:
 	var set_v := func(v: Variant) -> void:
 		put(path, nm, v)
 		mark.call()
+		if vb.has_meta("en"):
+			(vb.get_meta("en").get_meta("show") as Callable).call()
 	var w := _editor(path, p, set_v)
 	w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if w is BaseButton:
@@ -1800,6 +1806,10 @@ func _row(path: String, p: Dictionary, caption := "") -> Control:
 		var fresh := _row(path, p, caption)
 		vb.add_sibling(fresh)
 		vb.queue_free())
+	if LabLang.has(self, path, p):
+		var le := LabLang.row(self, path, nm)
+		vb.set_meta("en", le)
+		vb.add_child(le)
 	if not one:
 		vb.add_child(info)
 	mark.call()
@@ -2097,6 +2107,16 @@ func write() -> void:
 	var bad: Array[String] = []
 	var n := 0
 	var sky: bool = pend.get(SKYWAY, {}).has("enabled")
+	var words := LabLang.changes(self)
+	if not words.is_empty():
+		var was_en := LabLang.write(self, words)
+		if was_en.has(""):
+			bad.append(String(was_en[""]).get_file())
+			was_en.erase("")
+		before.merge(was_en)
+		n += en.size()
+	if bad.is_empty():
+		en = {}
 	for path: String in pend.keys():
 		var text := FileAccess.get_file_as_string(path)
 		var t := text
@@ -2130,6 +2150,12 @@ func write() -> void:
 
 # файлы на диске новые: пусть игра их возьмёт
 func _apply(paths: Array) -> void:
+	if paths.any(func(p: String) -> bool: return p.begins_with(LabLang.DIR)):
+		LabLang.forget()
+		Game.reload_language()
+		paths = paths.filter(func(p: String) -> bool: return not p.begins_with(LabLang.DIR))
+		if paths.is_empty():
+			return
 	if not g.surface:
 		g._lab_wrote(paths)
 		return
