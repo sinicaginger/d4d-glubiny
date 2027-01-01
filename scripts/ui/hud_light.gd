@@ -180,7 +180,7 @@ func _place(glass: bool) -> void:
 			UiLook.fade_line(self, Vector2(c.x, y + 7.0), w * 0.75, ink)
 			y += 5.0
 		y += 3.0
-	_text(Vector2(c.x - w * 0.5 - 10.0, y + small * 0.95), l[1], small, Color(0.8, 0.12, 0.2) if alarm and glass else Color(1.0, 0.6, 0.55) if alarm else ink, HORIZONTAL_ALIGNMENT_CENTER, w + 20.0)
+	_text(Vector2(c.x - w * 0.5 - 10.0, y + small * 0.95), l[1], small, Color(0.8, 0.12, 0.2) if alarm and glass and not UiLook.dark() else Color(1.0, 0.6, 0.55) if alarm else ink, HORIZONTAL_ALIGNMENT_CENTER, w + 20.0)
 
 # ───── КАРТА ─────
 
@@ -191,7 +191,7 @@ func _map(glass: bool) -> void:
 	var r := map_at.size.x * 0.5 - 2.0
 	var p := UiLook.paper() if glass else UiLook.def().air_ink
 	for i in 4:
-		draw_arc(c, r + 5.0 + i * 2.5, 0.0, TAU, 96, Color(p, 0.1 * UiLook.def().glow), 3.0, true)
+		draw_arc(c, r + 5.0 + i * 2.5, 0.0, TAU, 96, UiLook.glow(0.1 * UiLook.def().glow) if glass else Color(p, 0.1 * UiLook.def().glow), 3.0, true)
 	if glass:
 		draw_arc(c, r, 0.0, TAU, 96, Color(p, 0.95), 7.0, true)
 		draw_arc(c, r - 4.0, 0.0, TAU, 96, Color(UiLook.def().ink, 0.3), 1.0, true)

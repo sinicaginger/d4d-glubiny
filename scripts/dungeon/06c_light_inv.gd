@@ -3,13 +3,15 @@ extends "res://scripts/dungeon/06b_item_card.gd"
 # Цепочка файлов: … → 06_inventory → 06b_item_card → 06c_light_inv → 07_map_gen → … → dungeon.gd (каждый расширяет предыдущий).
 #
 # Ячейки и окна те же, что в прежнем виде (04_init_art.gd): здесь они только переставляются и возвращаются обратно.
-# Слева — сам герой в одежде (своя копия в маленьком мире, живёт, пока окно открыто), вокруг надетое; справа рюкзак и три числа.
+# Слева — сам герой в одежде (своя копия в маленьком мире, живёт, пока окно открыто), вокруг надетое; справа рюкзак и характеристики списком.
 
 const LI_LEFT := ["head", "body", "feet"]
 const LI_RIGHT := ["shield", "ring", "amulet", "pet"]
-const LI_EQ := Vector2(440, 566)
-const LI_BAG := Vector2(440, 532)
-const LI_SLOT := 66.0
+const LI_EQ := Vector2(440, 552)
+const LI_BAG := 440.0
+const LI_HEAD := 46.0         # черта под заголовком
+const LI_STATS := 276.0       # отсюда список характеристик
+const LI_SLOT := 58.0
 
 var _li_was := false
 var _li_old := {}            # узел → [position, size] прежнего вида
@@ -17,10 +19,11 @@ var _li_caps := {}           # слот → подпись
 var _li_pic: TextureRect
 var _li_vp: SubViewport
 var _li_key := 0
+var _li_yaw := 0.0           # на сколько героя повернули мышью
 var _li_deco: Control
-var _li_nums := {}           # "HP" → Label
-var _li_bars := {}           # "Бодрость" → NeedLine
-var _li_low: Control         # низ рюкзака: числа и полоски
+var _li_low: Control         # черты и строки под списком характеристик
+var _li_rows := 0
+var _li_rh := 22.0           # высота строки списка
 
 func _li_on() -> bool:
 	return scr != "shop" and UiLook.mode("win") != UiLook.OLD and UiLook.def().hero_center
@@ -30,8 +33,17 @@ func _init_inventory() -> void:
 	UiLook.me.changed.connect(func() -> void:
 		if inv_root.visible and (scr == "inv" or scr == "shop"):
 			_refresh_inv())
+	inv_root.visibility_changed.connect(func() -> void:   # имя оружия под хотбаром лезло под нижний край окон
+		if hud_ui != null:
+			(hud_ui.get_node("Bottom/Weapon") as Label).self_modulate.a = 0.0 if inv_root.visible and _li_on() else 1.0)
+	for k: String in slot_w:
+		if not k.begins_with("inv:") or int(k.substr(4)) >= HOTBAR:
+			(slot_w[k]["p"] as Control).set_meta("look_cell", true)
+	for w: Dictionary in shop_slots:
+		(w["p"] as Control).set_meta("look_cell", true)
 	var hb := inv_root.get_node("hotbar") as Control
 	hb.set_meta("look_self", false)
+	hb.material = null
 	hb.draw.connect(func() -> void:
 		if UiLook.mode("win") == UiLook.GLASS:
 			hb.draw_style_box(UiLook.pane(30.0), Rect2(Vector2.ZERO, hb.size).grow_individual(18, 7, 18, 9))
@@ -75,42 +87,29 @@ func _li_build() -> void:
 	var win := inv_root.get_node("win") as Panel
 	_li_deco = Control.new()
 	_li_deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_li_deco.set_meta("look_self", false)
-	_li_deco.draw.connect(_li_draw_deco)
+	_li_deco.draw.connect(func() -> void: _li_rule(_li_deco, LI_HEAD))
 	eqw.add_child(_li_deco)
 	eqw.move_child(_li_deco, 0)
 	_li_pic = TextureRect.new()
-	_li_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_li_pic.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	_li_pic.gui_input.connect(_li_turn)
 	_li_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_li_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_li_pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_li_pic.position = Vector2(80, 22)
-	_li_pic.size = Vector2(280, 524)
+	_li_pic.position = Vector2(82, 52)
+	_li_pic.size = Vector2(276, 490)
 	eqw.add_child(_li_pic)
 	eqw.move_child(_li_pic, 1)
 	_li_pic.visibility_changed.connect(_li_sleep)
 	_li_low = Control.new()
 	_li_low.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(_li_low)
+	win.move_child(_li_low, 0)
 	_li_low.draw.connect(func() -> void:
-		for y: float in [0.0, 76.0]:
-			UiLook.fade_line(_li_low, Vector2(190, y), 196.0, Color(1, 1, 1, 0.6), 1.5))
-	for i in 3:
-		var k: String = ["HP", "Урон", "Броня"][i]
-		var v := _mk_label(Vector2(i * 130.0, 4), 27, _li_low, Color.WHITE, false)
-		v.add_theme_font_override("font", hud_ui.call("_bar_font"))
-		var n := _mk_label(Vector2(i * 130.0, 42), 14, _li_low, Color(1, 1, 1, 0.8), false)
-		n.text = k
-		_li_nums[k] = v
-	for i in 2:
-		var k: String = ["Бодрость", "Температура"][i]
-		var n := _mk_label(Vector2(i * 196.0, 82), 14, _li_low, Color(1, 1, 1, 0.8), false)
-		n.text = k
-		var b := NeedLine.new()
-		b.position = Vector2(i * 196.0, 108)
-		b.size = b.custom_minimum_size
-		_li_low.add_child(b)
-		_li_bars[k] = [n, b]
+		_li_rule(_li_low, LI_HEAD)
+		_li_rule(_li_low, LI_STATS - 7.0)
+		for i in range(0, _li_rows, 2):   # строки через одну чуть светлее: глаз не теряет строку
+			_li_low.draw_rect(Rect2(20, LI_STATS - 1.0 + i * _li_rh, LI_BAG - 40.0, _li_rh), Color(1, 1, 1, 0.055)))
 
 # переставить всё в светлый вид или вернуть
 func _li_layout(on: bool) -> void:
@@ -130,60 +129,34 @@ func _li_layout(on: bool) -> void:
 	if on:
 		for s: String in _li_caps:
 			_li_put(_li_caps[s], (_li_caps[s] as Label).position)
-		# рамка без свечения: светящуюся копию ставит сам UiLook
-		var own: Array = eqw.get_meta("look_sb") if eqw.has_meta("look_sb") else ([eqw.get_theme_stylebox("panel")] if eqw.has_theme_stylebox_override("panel") else [])
-		eqw.remove_meta("look_sb")
-		eqw.set_meta("look_sb0", own)
-		eqw.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-		eqw.set_meta("look_glass", false)
 		for side in 2:
 			var names: Array = [LI_LEFT, LI_RIGHT][side]
 			for i in names.size():
 				if not slot_w.has("eq:" + String(names[i])):
 					continue
 				var p := slot_w["eq:" + String(names[i])]["p"] as Control
-				p.set_meta("look_round", true)
-				_li_put(p, Vector2(18.0 if side == 0 else LI_EQ.x - 18.0 - LI_SLOT, 62.0 + i * 118.0), Vector2(LI_SLOT, LI_SLOT))
+				_li_put(p, Vector2(24.0 if side == 0 else LI_EQ.x - 24.0 - LI_SLOT, 62.0 + i * 118.0), Vector2(LI_SLOT, LI_SLOT))
 		for i in range(HOTBAR, INV_SIZE):
 			var k := i - HOTBAR
-			_li_put(slot_w["inv:%d" % i]["p"], Vector2(27 + (k % 6) * 66, 66 + (k / 6) * 64))
-		_li_put(eq_title, Vector2(0, 0), Vector2(LI_EQ.x, 30))
-		eq_title.add_theme_constant_override("outline_size", 5)
-		eq_title.add_theme_color_override("font_outline_color", Color.BLACK)
-		eq_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_li_put(slot_w["inv:%d" % i]["p"], Vector2(24 + (k % 6) * 67, 58 + (k / 6) * 64), Vector2(57, 57))
+		_li_put(eq_title, Vector2(24, 12))
 		eq_gold.reparent(win, false)
-		_li_put(eq_gold, Vector2(210, 20), Vector2(204, 22))
-		_li_put(inv_title, Vector2(28, 12))
-		_li_put(detail_label, Vector2(28, 262), Vector2(384, 46))
-		_li_put(inv_hint, Vector2(28, 440), Vector2(384, 50))
-		_li_low.position = Vector2(28, 312)
-		inv_hint.add_theme_font_size_override("font_size", Game.ui_px(12))
-		inv_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+		_li_put(eq_gold, Vector2(212, 20), Vector2(204, 22))
+		_li_put(inv_title, Vector2(24, 12))
+		_li_put(detail_label, Vector2(24, 246), Vector2(392, 24))
+		stats_grid.reparent(win, false)
+		_li_put(stats_grid, Vector2(28, LI_STATS), Vector2(384, 200))
 		detail_label.add_theme_font_size_override("font_size", Game.ui_px(15))
 	else:
-		if eqw.has_meta("look_sb0"):
-			var own: Array = eqw.get_meta("look_sb0")
-			if own.is_empty():
-				eqw.remove_theme_stylebox_override("panel")
-			else:
-				eqw.add_theme_stylebox_override("panel", own[0])
-		eqw.remove_meta("look_glass")
-		inv_hint.add_theme_font_size_override("font_size", Game.ui_px(11))
-		inv_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
 		detail_label.add_theme_font_size_override("font_size", Game.ui_px(14))
-		eq_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		eq_title.add_theme_constant_override("outline_size", 0)
 		eq_gold.reparent(eqw, false)
+		stats_grid.reparent(eqw, false)
 		for c: Control in _li_old:
 			c.position = _li_old[c][0]
 			c.size = _li_old[c][1]
 		for s: String in _li_caps:
-			(_li_caps[s] as Label).material = null
-			(_li_caps[s] as Label).add_theme_constant_override("outline_size", 0)
 			(_li_caps[s] as Label).add_theme_font_size_override("font_size", Game.ui_px(11))
-			(_li_caps[s] as Label).add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
-		for k: String in slot_w:
-			(slot_w[k]["p"] as Control).remove_meta("look_round")
+			(_li_caps[s] as Label).add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	UiLook.me.again(eqw)
 	UiLook.me.again(win)
 
@@ -195,78 +168,31 @@ func _refresh_inv() -> void:
 		return
 	var eqw := inv_root.get_node("eqwin") as Control
 	var win := inv_root.get_node("win") as Control
-	var lines := world_on and bool(call("_wdef").needs_enabled)
-	eqw.size = LI_EQ
-	win.size = LI_BAG if lines else LI_BAG - Vector2(0, 40)
-	detail_label.size = Vector2(384, 46)
-	inv_hint.position = Vector2(28, win.size.y - 84.0)
-	inv_hint.size = Vector2(384, 50)
-	stats_grid.hide()
+	var rows := stats_grid.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()).size() / 2
+	var row := _mk_label(Vector2.ZERO, 14, stats_grid, Color.WHITE, false)
+	_li_rows = rows
+	_li_rh = row.get_combined_minimum_size().y + 2.0
+	stats_grid.remove_child(row)
+	row.free()
+	win.size = Vector2(LI_BAG, maxf(LI_EQ.y, LI_STATS + _li_rh * rows + 12.0))
+	eqw.size = Vector2(LI_EQ.x, win.size.y)
+	detail_label.size = Vector2(392, 24)
 	lvl_label.visible = _lv_on()
 	lvl_label.position = Vector2(14, LI_EQ.y - 74.0)
 	_place_windows()
-	for s: String in _li_caps:   # подпись: у пустой ячейки — внутри круга, у занятой — под ней
-		var p := slot_w["eq:" + s]["p"] as Control
+	for s: String in _li_caps:
 		var c := _li_caps[s] as Label
-		var empty: bool = (equip.get(s, {}) as Dictionary).is_empty()
 		c.size = Vector2(LI_SLOT + 30.0, 20)
-		c.position = p.position + Vector2(-15.0, LI_SLOT * 0.5 - 11.0 if empty else LI_SLOT + 4.0)
-		c.add_theme_color_override("font_color", Color.WHITE)
-		c.add_theme_color_override("font_outline_color", Color.BLACK)
-		c.add_theme_constant_override("outline_size", 0 if empty else 4)
-		c.add_theme_font_size_override("font_size", Game.ui_px(12 if empty else 14))
-		c.material = UiLook.me.mat("ink", UiLook.mode("win") == UiLook.AIR or not empty, "win")
-		p.move_to_front()
-		c.move_to_front()
-	_li_numbers()
+		c.position = (slot_w["eq:" + s]["p"] as Control).position + Vector2(-15.0, LI_SLOT + 2.0)
+		c.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+		c.add_theme_font_size_override("font_size", Game.ui_px(13))
 	_li_deco.queue_redraw()
 	_li_low.queue_redraw()
 	_li_hero()
 
-func _inv_live_tick(delta: float) -> void:
-	if not _li_was:
-		super(delta)
-		return
-	_inv_live_t -= delta
-	if _inv_live_t <= 0.0:
-		_inv_live_t = 0.2
-		_li_numbers()
-
-func _li_numbers() -> void:
-	var w := _weapon()
-	var vals := {"HP": str(int(ceil(player_hp))), "Урон": ("%.1f" % float(w["dmg"])).trim_suffix(".0"), "Броня": ("%.1f" % armor).trim_suffix(".0")}
-	for k: String in vals:
-		var l := _li_nums[k] as Label
-		if l.text != vals[k]:
-			l.text = vals[k]
-	(_li_nums["HP"] as Label).add_theme_color_override("font_color", Color(1.0, 0.35, 0.35) if player_hp < max_hp * 0.3 else Color.WHITE)
-	var lines := world_on and bool(call("_wdef").needs_enabled)
-	for k: String in _li_bars:
-		for c: Control in _li_bars[k]:
-			c.visible = lines
-	if lines:
-		(_li_bars["Бодрость"][1] as NeedLine).put(need_rest / 100.0, false)
-		(_li_bars["Температура"][1] as NeedLine).put(_temp_now(), true)
-
-# сияющий круг под ногами и тонкие линии от надетых вещей к герою
-func _li_draw_deco() -> void:
-	if UiLook.mode("win") == UiLook.OLD:
-		return
-	var c := Vector2(LI_EQ.x * 0.5, LI_EQ.y - 46.0)
-	var col := UiLook.paper() if UiLook.mode("win") == UiLook.GLASS else UiLook.def().air_ink
-	_li_deco.draw_set_transform(c, 0.0, Vector2(1.0, 0.13))
-	_li_deco.draw_circle(Vector2.ZERO, 128.0, Color(col, 0.2), true, -1.0, true)
-	for i in 4:
-		_li_deco.draw_arc(Vector2.ZERO, 128.0 + i * 3.0, 0.0, TAU, 96, Color(col, 0.9 - i * 0.24), 9.0, true)
-	_li_deco.draw_set_transform(Vector2.ZERO)
-	for s: String in _li_caps:
-		if (equip.get(s, {}) as Dictionary).is_empty():
-			continue
-		var p := slot_w["eq:" + s]["p"] as Control
-		var left := p.position.x < LI_EQ.x * 0.5
-		var a := p.position + Vector2(LI_SLOT + 5.0 if left else -5.0, LI_SLOT * 0.5)
-		var b := a + Vector2(42.0 if left else -42.0, 0)
-		_li_deco.draw_polygon(PackedVector2Array([a, b, b + Vector2(0, 1.5), a + Vector2(0, 1.5)]), PackedColorArray([col, Color(col, 0), Color(col, 0), col]))
+# черта во всю ширину окна
+func _li_rule(c: Control, y: float) -> void:
+	c.draw_line(Vector2(20, y), Vector2(LI_BAG - 20.0, y), Color(1, 1, 1, 0.35), 1.0)
 
 # ───── ГЕРОЙ ─────
 
@@ -274,8 +200,23 @@ func _li_sleep() -> void:
 	if _li_vp == null:
 		return
 	var on := _li_pic.is_visible_in_tree()
+	if not on:
+		_li_yaw = 0.0   # в следующий раз снова лицом
+		_li_pose()
 	_li_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 	_li_vp.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_DISABLED
+
+# герой поворачивается, пока левая кнопка зажата и мышь ведут вбок
+func _li_turn(ev: InputEvent) -> void:
+	var mm := ev as InputEventMouseMotion
+	if mm != null and mm.button_mask & MOUSE_BUTTON_MASK_LEFT and held.is_empty():
+		_li_yaw = wrapf(_li_yaw + mm.relative.x * 0.012, -PI, PI)
+		_li_pose()
+
+func _li_pose() -> void:
+	var m := _li_vp.get_node_or_null("Model") as Node3D if _li_vp != null else null
+	if m != null:
+		m.rotation.y = _li_yaw + (0.0 if m.get("front_z") != false else PI)
 
 func _li_hero() -> void:
 	var src := tp_root.get_node_or_null("Model") as Node3D if tp_root != null and is_instance_valid(tp_root) else null
@@ -305,7 +246,7 @@ func _li_hero() -> void:
 	if m.has_method("drive") and look != null and CFG.hero_model == null:
 		call("_worn_put", m)
 		HeroVox.apply(m, look, call("_vs_material", true), CFG.hero_spr(), CFG.hero_sprites_pixel_folder if CFG.hero_sprites_pixel_art else CFG.hero_sprites_folder, CFG.hero_sprites_vertical, CFG.hero_sprites_pixel if CFG.hero_sprites_pixel_art else 0.0, call("_hero_ase"))
-	m.rotation.y = 0.0 if m.get("front_z") != false else PI
+	_li_pose()
 	_li_sleep()
 
 func _li_room() -> SubViewport:
@@ -320,12 +261,13 @@ func _li_room() -> SubViewport:
 	e.background_color = Color(0, 0, 0, 0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.86, 0.9, 1.0)
-	e.ambient_light_energy = 0.8
+	e.ambient_light_energy = 0.5   # светлее — и лицо выгорает в белое
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	we.environment = e
 	v.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 32, 0)
+	sun.light_energy = 0.6
 	v.add_child(sun)
 	var body := StaticBody3D.new()   # пол: стоящий герой ищет его лучом
 	var sh := CollisionShape3D.new()
