@@ -29,11 +29,11 @@ extends Resource
 @export var item_level := true                               ## писать на вещи, из какой силы она родом
 
 @export_group("Слова")
-@export_multiline var enter := "{name}\n{how}"               ## при входе в зону: {name} — имя, {how} — одна из строк ниже
-@export var how_easy := "Здесь тебя уже побаиваются"
-@export var how_even := "Здесь всё по силам"
-@export var how_hard := "Здешние сильнее тебя"
-@export var how_deadly := "Здесь пока верная гибель"
+@export_multiline var enter := "{name}\n{how}"               ## при входе в зону: {name} — имя, {how} — настроение места: одна из строк ниже, чем опаснее, тем тревожнее
+@export var how_easy := "Даже ветер здесь ступает мягко"
+@export var how_even := "Здесь легко дышится"
+@export var how_hard := "Тени здесь длиннее, чем должны быть"
+@export var how_deadly := "Здесь молчат даже птицы"
 @export var how_free := "Здесь снова спокойно"               ## зона уже зачищена
 @export_multiline var cleared := "{name}: логово пусто!"
 @export var next := "Дальше лежат {next}"                    ## вторая строка: ближайшая незачищенная зона посильнее. Пусто — не подсказывать
