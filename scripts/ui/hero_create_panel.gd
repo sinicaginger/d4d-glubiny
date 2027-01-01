@@ -36,11 +36,11 @@ signal turn(radians: float)               ## повернуть героя (тя
 
 # разделы сборки своего героя: [поля слева, цвета справа, насколько близко камера]
 const SECT := {
-	"Тело": [["mk_sex", "mk_height", "mk_build", "mk_head", "mk_ears", "mk_tail", "voice"], ["mk_skin"], 0.0],
+	"Тело": [["mk_race", "mk_sex", "mk_height", "mk_build", "mk_head", "mk_ears", "mk_tail", "voice"], ["mk_skin"], 0.0],
 	"Лицо": [["mk_eye_shape", "mk_eye_size", "mk_iris", "mk_brow", "mk_face", "mk_smile", "mk_odd_eyes"], ["mk_eyes", "mk_eye2", "mk_skin"], 1.0],
 	"Волосы": [["mk_front", "mk_back", "mk_extra", "mk_tips_on"], ["mk_hair", "mk_tips"], 0.8],
 	"Одежда": [["mk_top", "mk_bottom", "mk_shoes", "mk_socks", "mk_neck", "mk_belts", "mk_bracers"], ["mk_cloth", "mk_cloth2", "mk_low", "mk_legs", "mk_leather", "mk_scarf"], 0.0]}
-const MK_TITLES := {"mk_sex": "Кто", "mk_height": "Рост", "mk_build": "Телосложение", "mk_head": "Голова", "mk_ears": "Ушки", "mk_tail": "Хвост", "mk_eye_shape": "Форма глаз", "mk_eye_size": "Размер глаз",
+const MK_TITLES := {"mk_race": "Раса", "mk_sex": "Кто", "mk_height": "Рост", "mk_build": "Телосложение", "mk_head": "Голова", "mk_ears": "Ушки", "mk_tail": "Хвост", "mk_eye_shape": "Форма глаз", "mk_eye_size": "Размер глаз",
 	"mk_iris": "Радужка", "mk_brow": "Брови", "mk_face": "Овал лица", "mk_smile": "Улыбка", "mk_odd_eyes": "Разные глаза", "mk_front": "Чёлка", "mk_back": "Сзади", "mk_extra": "Хвосты", "mk_tips_on": "Цветные кончики",
 	"mk_top": "Верх", "mk_bottom": "Низ", "mk_shoes": "Обувь", "mk_socks": "Чулки", "mk_neck": "На шее", "mk_belts": "Ремни и сумки", "mk_bracers": "Наручи", "mk_skin": "Кожа", "mk_eyes": "Глаза", "mk_eye2": "Второй глаз",
 	"mk_hair": "Волосы", "mk_tips": "Кончики", "mk_cloth": "Одежда", "mk_cloth2": "Рубашка", "mk_low": "Низ", "mk_legs": "Чулки", "mk_leather": "Сапоги и ремни", "mk_scarf": "Шарф"}
@@ -58,6 +58,15 @@ const MK_COLORS := {
 	"mk_legs": ["3d2b38", "f4f0f6", "2a2a3a", "7a2f3a", "3f5a7a", "6b5546"],
 	"mk_leather": ["854f29", "5a3422", "3a2a2a", "a8743c", "7a2a26", "4a4f5a", "e6dccb"],
 	"mk_scarf": ["29618c", "b8452f", "4a7a48", "c9962f", "7a4a96", "f0e6d6", "3a3644"]}
+const MK_RACE_SAY := ["Живут на светлых полянах. Когда-то дружили с тёмными", "Живут в мрачных землях. Когда-то дружили со светлыми"]
+# краски тёмной расы; чего тут нет — как у светлых
+const MK_DARK := {
+	"mk_skin": ["8d93bd", "7f88b4", "a6a8c8", "9a93b4", "8f9aa8", "6d7599"],
+	"mk_hair": ["e6e8f4", "c9cfe6", "b9a6ee", "8a86a0", "3a3550", "1f1c2a", "7a2f4a", "5f86b8"],
+	"mk_eyes": ["e0324a", "b06cff", "ffc02e", "ff7a2a", "6fd8ff", "d8dcf0"],
+	"mk_cloth": ["33204a", "231b33", "1c1f3a", "4a1626", "1f3a3c", "3a3644", "5a5f78"],
+	"mk_cloth2": ["6d6f8c", "5a2140", "4a1f3e", "2a2f4a", "c9cbe0", "2a2630"]}
+var _races := {}                          # раса → каким герой был в ней: вернулись — ничего не потеряно
 var _sect := "Тело"
 var full := 0.0                           # 1 — герой крупно и целиком (читает игра)
 var near := 0.0                           # куда смотрит камера: 0 — весь герой, 1 — лицо (читает игра)
@@ -76,6 +85,9 @@ func _ready() -> void:
 		_look.clear()
 		if doll != "":
 			_look["doll"] = doll
+		if doll == HeroMaker.NAME:
+			_look["mk_ears"] = HeroMaker.RACES[0]["mk_ears"]
+		_races.clear()
 		_build()
 		changed.emit(_look.duplicate()))
 	%Turn.gui_input.connect(_turn_input)
@@ -86,8 +98,10 @@ func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String)
 	_look = look.duplicate()
 	if _look.is_empty() and HeroMaker.ready():      # новый герой: сразу собираем своего
 		_look["doll"] = HeroMaker.NAME
+		_look["mk_ears"] = HeroMaker.RACES[0]["mk_ears"]
 		(func() -> void: changed.emit(_look.duplicate())).call_deferred()
 	_sect = "Тело"
+	_races.clear()
 	%Name.text = hero_name
 	%Class.text = "Класс: " + cls_name if cls_name != "" else ""
 	%Class.visible = cls_name != ""
@@ -339,6 +353,9 @@ func _build_mine() -> void:
 			c = cb
 		elif int(p["type"]) == TYPE_INT:
 			c = _stepper(_names(f), int(_val(f)), func(i: int) -> void:
+				if f == "mk_race":
+					_race(i)
+					return
 				_put(f, i)
 				if f in ["mk_sex", "mk_top", "mk_socks", "mk_neck"]:
 					_build.call_deferred())
@@ -353,11 +370,34 @@ func _build_mine() -> void:
 			sl.value_changed.connect(func(v: float) -> void: _put(f, v))
 			c = sl
 		_line(MK_TITLES.get(f, titles.get(f, f)), c, %Rows)
+		if f == "mk_race":
+			var say := Label.new()
+			say.text = MK_RACE_SAY[clampi(int(_val(f)), 0, 1)]
+			say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			say.modulate = Color(1, 1, 1, 0.7)
+			%Rows.add_child(say)
 	for f: String in SECT[_sect][1]:
 		if f == "mk_eye2" and not _val("mk_odd_eyes") or f == "mk_tips" and not _val("mk_tips_on") or f == "mk_legs" and int(_val("mk_socks")) == 0 or f == "mk_scarf" and int(_val("mk_neck")) != 1:
 			continue
 		%Colors.add_child(_paints(f))
 	_fit.call_deferred()
+
+# другая раса: ставит её ушки, глаза и краски, причёска и одежда остаются. Прежние краски помнятся до закрытия окна
+func _race(i: int) -> void:
+	var was := {}
+	for f: String in HeroMaker.RACES[1]:
+		was[f] = _val(f)
+	_races[int(_val("mk_race"))] = was
+	var to := {}
+	for f: String in HeroMaker.RACES[1]:
+		to[f] = _base.get(f)
+	to.merge(_races.get(i, HeroMaker.RACES[i]), true)
+	_put_all(to)
+	_build.call_deferred()
+
+func _pal(f: String) -> Array:
+	var k := "mk_eyes" if f == "mk_eye2" else f
+	return MK_DARK[k] if int(_val("mk_race")) == 1 and MK_DARK.has(k) else MK_COLORS[k]
 
 func _names(f: String) -> Array:
 	if MK_NAMES.has(f):
@@ -375,7 +415,7 @@ func _paints(f: String) -> Control:
 	v.add_child(lab)
 	var fl := HFlowContainer.new()
 	var cp := ColorPickerButton.new()
-	for h: String in MK_COLORS["mk_eyes" if f == "mk_eye2" else f]:
+	for h: String in _pal(f):
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(28, 28)
 		for st: String in ["normal", "hover", "pressed", "focus"]:
@@ -404,9 +444,11 @@ func _random_mine() -> void:
 		if was.has(f):
 			_look[f] = was[f]
 	_look["mk_sex"] = randi() % 2
+	var dark := int(was.get("mk_race", 0)) == 1      # раса остаётся выбранной
+	_look["mk_race"] = 1 if dark else 0
 	for s: String in SECT:
 		for f: String in SECT[s][0]:
-			if f == "voice" or f == "mk_sex":
+			if f in ["voice", "mk_sex", "mk_race"]:
 				continue
 			var p := _prop(f)
 			var v: Variant
@@ -417,14 +459,20 @@ func _random_mine() -> void:
 				v = randi() % n
 				if f in ["mk_top", "mk_bottom", "mk_shoes"]:      # одетым
 					v = randi_range(1, n - 1)
-				elif f in ["mk_ears", "mk_tail", "mk_extra"] and randf() < 0.6:
+				elif f == "mk_ears" and (dark or randf() < 0.75):
+					v = HeroMaker.RACES[1 if dark else 0]["mk_ears"]
+				elif f in ["mk_tail", "mk_extra"] and (randf() < 0.6 or dark and f == "mk_tail"):
 					v = 0
+				elif f == "mk_eye_shape":      # злодейский взгляд — у тёмных
+					v = randi_range(6, 7) if dark else randi() % 6
+				elif f == "mk_brow":
+					v = [1, 4, 5][randi() % 3] if dark else randi() % 5
 			else:
 				var hs := String(p["hint_string"]).split(",")      # ближе к середине: крайности — руками
 				v = snappedf(clampf(randfn(float(_base.get(f)), (float(hs[1]) - float(hs[0])) * 0.16), float(hs[0]), float(hs[1])), float(hs[2]))
 			_look[f] = v
 		for f: String in SECT[s][1]:
-			var pal: Array = MK_COLORS["mk_eyes" if f == "mk_eye2" else f]
+			var pal := _pal(f)
 			_look[f] = Color(String(pal[randi() % pal.size()]))
 	if _look["mk_ears"] > 0 and _look["mk_ears"] < 3 and _look["mk_tail"] == 0:      # к ушкам — свой хвост
 		_look["mk_tail"] = _look["mk_ears"]
