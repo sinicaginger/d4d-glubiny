@@ -100,6 +100,7 @@ void fragment() {
 		vec3 mean = textureLod(pic, vec2(0.5), 12.0).rgb;
 		c *= mix(vec3(1.0), pow(s / max(mean, vec3(0.02)), vec3(0.9)), pic_on);
 	}
+	float crack = 0.0;
 	if (kinds && pic_on > 0.0) {
 		// картинка лежит по самой глыбе, а не по миру: не тянется, и у каждой глыбы свой кусок
 		float f = kind;
@@ -132,6 +133,7 @@ void fragment() {
 		vec3 mean = max(textureLod(rock_tex, vec3(0.5, 0.5, f), 12.0).rgb, vec3(0.02));
 		c *= mix(vec3(1.0), s / mean, pic_on);
 		c *= 1.0 - 0.6 * clamp(deep, 0.0, 1.5) * (1.0 - smoothstep(0.02, 0.34, h)) * pic_on;
+		crack = 1.0 - smoothstep(0.05, 0.40, h);
 		c *= mix(0.68, 1.0, smoothstep(0.08, 0.5, pos.y * 0.25));      // ниже, в щели между глыбами, темнее
 		vec3 o = normalize(ln + d * deep * 1.3);
 		o += 2.0 * cross(turn.xyz, cross(turn.xyz, o) + turn.w * o);
@@ -143,23 +145,32 @@ void fragment() {
 	// ребро: светлая черта, местами стёртая
 	float edge = smoothstep(0.52, 0.66, UV2.y + (b - 0.5) * 0.4 + (a - 0.58) * 0.9) * (1.0 - smoothstep(60.0, 140.0, far) * 0.6);
 	c = mix(c, c * 1.35 + vec3(0.055, 0.05, 0.045), edge * (gem > 0.5 ? 1.0 : 0.85));
-	// мох: ровное пятно на верхних гранях, край рваный, под ним тёмная черта
-	float mo = COLOR.a > 0.01 ? up - mix(1.02, 0.42, COLOR.a) + (n3((cap_own ? wpos * 1.1 : q * 0.8) + 5.0) - 0.5) * (cap_own ? 0.5 : pic_on > 0.0 ? 0.35 : 0.9) + (b - 0.5) * 0.16 : -1.0;
-	float rimline = smoothstep(-0.09, -0.03, mo);
-	c *= mix(1.0, 0.66, rimline);
-	float ms = smoothstep(0.0, 0.03, mo);
+	// мох: пятнами, а не ровной крышкой. Гуще в щелях, у земли и с северного бока, на ребре стёрт, и камень между пятнами виден
+	float mo = -1.0;
+	if (COLOR.a > 0.01) {
+		vec3 mp = cap_own ? wpos : q;
+		float spot = n3(mp * 0.9 + 5.0) * 0.42 + n3(mp * 2.7 + 9.0) * 0.28 + n3(mp * 9.0) * 0.18 + n3(mp * 23.0) * 0.12;
+		float lean = up - 0.30 * normalize(wnl).z;
+		mo = smoothstep(mix(0.95, 0.25, COLOR.a), 1.0, lean) * mix(0.26, 0.66, COLOR.a);
+		mo += 0.20 * crack * smoothstep(0.1, 0.7, up) - 0.16 * UV2.y;
+		mo += kinds ? 0.20 * (1.0 - smoothstep(0.0, 1.1, above)) * smoothstep(0.3, 0.8, up) + 0.15 * loose * smoothstep(0.5, 0.9, up) : 0.0;
+		mo -= spot;
+	}
+	c *= mix(1.0, 0.80, smoothstep(-0.07, 0.0, mo));
+	float ms = smoothstep(0.0, 0.09, mo) * 0.94;
 	vec3 mc = pow(cap, vec3(2.2)) * (pic_on > 0.0 ? 0.96 + 0.12 * b : 0.86 + 0.34 * smoothstep(0.45, 0.55, b));
 	if (cap_own) {      // трава на глыбе не ровной краской, а кочками и штрихами, как вокруг неё
-		float tuft = n3(wpos * vec3(2.2, 1.0, 2.2));
-		float blade = n3(wpos * vec3(19.0, 5.0, 19.0));
+		float tuft = n3(wpos * 2.2);
+		float blade = n3(wpos * 15.0);
 		mc *= 0.74 + 0.34 * smoothstep(0.30, 0.70, tuft) + 0.30 * (blade - 0.4) * (1.0 - smoothstep(20.0, 45.0, far));
 	}
 	c = mix(c, mc, ms);
 	if (kinds && drift > 0.0) {      // где глыба выходит из склона, песок и снег лежат на ней и редеют рваным краем, земля и трава — чуть-чуть
 		float reach = drift * mix(0.35, 1.0, loose);
-		float n = n3(wpos * vec3(0.9, 1.4, 0.9)) * 0.5 + n3(wpos * vec3(5.0, 1.6, 5.0)) * 0.3 + n3(wpos * vec3(17.0, 5.0, 17.0)) * 0.2;
+		vec3 run = vec3(1.0, mix(1.0, 0.32, loose), 1.0);      // песок стекает струйками, трава и мох по бокам не тянутся
+		float n = n3(wpos * 0.9) * 0.5 + n3(wpos * 5.0 * run) * 0.3 + n3(wpos * 17.0 * run) * 0.2;
 		float dust = 1.0 - smoothstep(0.15, 0.85, above / reach - (up - 0.1) * 0.5 - (n - 0.5) * 2.2 + 0.05);
-		dust *= mix(0.55, 1.0, loose);
+		dust *= mix(0.55 * (1.0 - smoothstep(0.45, 0.85, up)), 1.0, loose);      // верх зарастает мхом выше, не сплошь
 		c = mix(c, pow(cap, vec3(2.2)) * mix(0.55, 1.0, loose), dust);
 		NORMAL = normalize(mix(NORMAL, normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.5)), dust * loose));
 		ms = max(ms, dust);
