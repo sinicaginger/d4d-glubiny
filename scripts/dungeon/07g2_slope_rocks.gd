@@ -113,6 +113,7 @@ func _slope_rocks(only := {}) -> void:
 	else:
 		_sr_drop(only.keys())
 	_sr_stale = not only.is_empty()
+	_rock_map.clear()      # враги ощупают глыбы заново
 	_sr_sig = _sr_now()
 	_far_now = -1.0e9      # новым кучкам тоже нужна дальность
 	if not _sr_on() or surf_hm.is_empty():
@@ -188,6 +189,7 @@ func _sr_cell(c: Vector2i) -> Node3D:
 		var nd := Node3D.new()
 		var body := StaticBody3D.new()
 		body.name = "Body"
+		body.collision_layer = 1 | ROCK_LAYER
 		body.set_meta("climb", true)
 		nd.add_child(body)
 		_sr_cells[c] = nd
@@ -221,14 +223,18 @@ func _sr_group(k: Array, xs: Array) -> void:
 			mi.visibility_range_end = edge
 		_sr_cell(k[0]).add_child(mi)
 
-# из пульта: встать лицом к ближайшему обрыву
-func _sr_trial() -> String:
+# из пульта: встать лицом к ближайшему обрыву. bios — номера биомов, пусто — любой
+func _sr_trial(bios: Array = []) -> String:
 	if not surface:
 		return "Обрывы — снаружи, выйди из пещеры."
 	if _sr_big.is_empty():
 		return "В этом мире нет ни одного склона круче 44°, или глыбы выключены."
 	var me := Vector2(player.global_position.x, player.global_position.z)
 	var list := Array(_sr_big)
+	if not bios.is_empty():
+		list = list.filter(func(b: Vector4) -> bool: return bios.has(_stone_bio(Vector2(b.x, b.y))))
+		if list.is_empty():
+			return "В этом мире таких обрывов нет: посмотри «Погулять» или возьми породу биома, где стоишь."
 	list.sort_custom(func(a: Vector4, b: Vector4) -> bool: return Vector2(a.x, a.y).distance_squared_to(me) < Vector2(b.x, b.y).distance_squared_to(me))
 	for b: Vector4 in list.slice(0, 400):
 		var o := Vector2(b.z, b.w)
@@ -248,26 +254,122 @@ func _lab_rock(path: String, nm: String, v: Variant) -> void:
 	if path.begins_with("res://config/rocks/"):
 		load(path).set(nm, v)
 		_sr_stones[path] = true
+		_stones_lay = _stones_lay or nm in STONE_LAY
 		_sr_redo()
+	elif nm.get_file() in ["rocks", "rock_chance", "boulder_chance"]:
+		var r: Resource = load(path)
+		for part in nm.split("/").slice(0, -1):
+			r = r.get(part) if r != null else null
+		if r != null:
+			r.set(nm.get_file(), v)
+			_stones_lay = true
+			_sr_redo()
 	elif surface and sg_def != null:
 		if path == SG_CONFIG:
 			sg_def.set(nm, v)
 		_sr_lab()
 
+const STONE_LAY := ["space", "collision", "root", "sink", "size", "height_ratio", "stretch", "lean"]      # от них зависит, где и как глубоко камень лежит
 var _sr_stones := {}        # какие камни на траве перелепить
+var _stones_lay := false    # не только перелепить, но и разложить заново
 var _sr_stones_ask := 0
 
+# ползунок отпустили: камни вокруг меняются сразу, пульт открыт
 func _sr_redo() -> void:
 	_sr_stones_ask += 1
 	var mine := _sr_stones_ask
-	while true:       # страницу камня обычно закрывает превью: мир за ним подождёт, пока пульт не закроют
-		await get_tree().create_timer(0.4, true, false, true).timeout
+	await get_tree().create_timer(0.35, true, false, true).timeout
+	if mine != _sr_stones_ask or not is_instance_valid(world_root):
+		return
+	if not surface or _stone_kids.is_empty() or not is_instance_valid(_stone_kids[0]):       # в пещере их нет, новые лягут при выходе
+		_sr_stones = {}
+		_stones_lay = false
+		return
+	while _stones_root != null:      # прошлая раскладка ещё идёт
+		await get_tree().process_frame
 		if mine != _sr_stones_ask:
 			return
-		if scr != "lab":
-			break
-	_rl_swap_rocks(_sr_stones.keys())
+	if not is_instance_valid(_stone_kids[0]):
+		return
+	if not _sr_stones.is_empty():
+		_rl_swap_rocks(_sr_stones.keys())
+	var lay := _stones_lay
+	var shaped := _sr_stones.keys()
 	_sr_stones = {}
+	_stones_lay = false
+	_rock_map.clear()
+	if lay:
+		await _stones_again(shaped)
+
+# камни на траве разложить заново по нынешним настройкам. Остальной мир на месте: камень ложится только на свободное.
+# Считает понемногу, прежние камни лежат, пока не готовы новые. shaped — у каких пород другая форма
+func _stones_again(shaped: Array = []) -> void:
+	var root := world_root
+	_stones_root = root
+	_stones_us = Time.get_ticks_usec()
+	var old := _stone_kids.duplicate()
+	for k: String in _rl_items.keys():
+		if k.begins_with("rock|") or k.begins_with("prop|"):
+			_stone_keep[k] = _rl_items[k]["made"]
+			_rl_items.erase(k)
+	for k: String in _stone_feet.keys():
+		if shaped.any(func(p: String) -> bool: return k.contains(p + "#")):
+			_stone_feet.erase(k)
+	for c in _stone_cells:
+		if surf_props.has(c) and surf_props[c] is String and String(surf_props[c]) in ["rock", "near_rock"]:
+			surf_props.erase(c)
+	var me := _cell_of(player.global_position)      # не на голову герою
+	var held: Array[Vector2i] = []
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if not surf_props.has(me + Vector2i(x, y)):
+				held.append(me + Vector2i(x, y))
+				surf_props[me + Vector2i(x, y)] = "path"
+	_stone_at = []
+	var kids0 := root.get_child_count()
+	await _surf_rocks()
+	if world_root == root:
+		await _surf_props(true)
+	_stones_root = null
+	_stone_keep = {}
+	if world_root != root or not is_instance_valid(root):
+		return
+	for c in held:
+		surf_props.erase(c)
+	_edge_free()
+	_stones_note(kids0)
+	for n: Variant in old:
+		if is_instance_valid(n):
+			_far_mmi.erase(n)
+			(n as Node).queue_free()
+	_rock_map.clear()
+	_far_now = -1.0e9
+
+func _stone_bio(p: Vector2) -> int:
+	return mini(surf_bmap[clampi(int(p.y / CELL), 0, MAP_H - 1) * MAP_W + clampi(int(p.x / CELL), 0, MAP_W - 1)], _surf_biomes().size() - 1)
+
+# из пульта: встать перед ближайшим камнем. who — порода ("" — любой камень), bio — номер биома (-1 — любой)
+func _stone_trial(who: String, bio := -1) -> String:
+	if not surface:
+		return "Камни снаружи, выйди из пещеры."
+	var me := player.global_position
+	var list := _stone_at.filter(func(s: Array) -> bool: return (who == "" or s[0] == who) and (bio < 0 or s[1] == bio))
+	list.sort_custom(func(a: Array, b: Array) -> bool: return (a[2] as Vector3).distance_squared_to(me) < (b[2] as Vector3).distance_squared_to(me))
+	for s: Array in list.slice(0, 60):
+		var at: Vector3 = s[2]
+		for far: float in [5.0, 7.0, 10.0]:
+			for i in 8:
+				var o := Vector3(0, 0, far).rotated(Vector3.UP, TAU * i / 8.0)
+				var p := at + o
+				if not bool(call("_find_free", _cell_of(p))) or _in_rock(Vector3(p.x, 0.0, p.z), 0.7) or _surf_raw(p.x, p.z) < _wdef().water_level or absf(_surf_raw(p.x, p.z) - at.y) > 2.5:
+					continue
+				player.global_position = Vector3(p.x, _surf_raw(p.x, p.z) + 1.0, p.z)
+				player.velocity = Vector3.ZERO
+				player.rotation.y = atan2(o.x, o.z)
+				orb_yaw = player.rotation.y
+				_surf_near_now(_cell_of(player.global_position))
+				return "Камень перед тобой, %d м от прежнего места. Крути и смотри." % roundi(me.distance_to(p))
+	return "В этом мире такого камня нет. Он появится, если добавить его биому, где ты стоишь." if list.is_empty() else "К таким камням здесь не подойти."
 
 # крутые места: x, y — точка, z, w — куда и как сильно поднимается земля
 func _sr_spots() -> PackedVector4Array:

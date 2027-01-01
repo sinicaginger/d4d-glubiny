@@ -566,10 +566,16 @@ func _build_surface() -> void:
 	_surf_trees()   # деревья из файлов пород — до камней: под кроной камней не будет
 	Loading.step("rocks")
 	await _breath()
-	_surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
+	_stones_root = null      # раскладка прошлого мира, если шла, бросается
+	_stone_keep = {}
+	_stone_at = []
+	_stone_feet = {}
+	var kids0 := world_root.get_child_count()
+	await _surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
 	Loading.step("props")
 	await _breath()
-	_surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
+	await _surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
+	_stones_note(kids0)
 	if not mb:
 		call("_castles_land")   # замки и башни: места выбраны ещё до деревьев, а земля ровняется теперь (12n8_castles.gd)
 	if cave_from.x >= 0:
@@ -1671,8 +1677,8 @@ var _prop_meshes := {}   # ключ варианта → [ArrayMesh, разме�
 var _rl_items := {}
 
 func _rl_item(key: String, make: Callable, title := "") -> Array:
-	var meshes: Array = make.call()
-	_rl_items[key] = {"make": make, "sets": [[], [], []], "shades": [], "shape": null, "title": title}
+	var meshes: Array = _stone_keep[key] if _stone_keep.has(key) else make.call()
+	_rl_items[key] = {"made": meshes, "make": make, "sets": [[], [], []], "shades": [], "shape": null, "title": title}
 	return meshes
 
 func _vox_take() -> ArrayMesh:
@@ -1790,14 +1796,42 @@ func _edge_aside(c: Vector2i, r: float) -> Vector2i:
 				best = q
 	return best
 
-func _surf_props() -> void:
-	_prop_meshes.clear()
+# камни, что лежат в траве: чтобы пульт мог разложить их заново (_stones_again в 07g2_slope_rocks.gd)
+var _stone_at: Array = []             # [порода или "" у простого валуна, номер биома, место]
+var _stone_kids: Array[Node] = []     # их узлы
+var _stone_cells: Array[Vector2i] = []
+var _boulder_seed := 0
+var _stone_keep := {}                 # готовые сетки: раскладываем заново, а лепить их незачем
+var _stone_feet := {}                 # "порода#вариант" → [подошва, глубина корня, ширина]
+
+var _stones_root: Node3D = null       # не пусто — раскладываем на ходу, по кусочку за кадр
+var _stones_us := 0
+
+# передышка между рядами клеток, чтобы игра не замирала; true — мир уже другой, бросаем
+func _stones_rest() -> bool:
+	if Time.get_ticks_usec() - _stones_us > 9000:
+		await get_tree().process_frame
+		_stones_us = Time.get_ticks_usec()
+	return world_root != _stones_root
+
+func _stones_note(kids0: int) -> void:
+	_stone_kids.assign(world_root.get_children().slice(kids0))
+	_stone_cells.clear()
+	for c: Vector2i in surf_props:
+		if surf_props[c] is String and String(surf_props[c]) in ["rock", "near_rock"]:
+			_stone_cells.append(c)
+
+func _surf_props(again := false) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = gen_rng.randi()
+	if not again:
+		_prop_meshes.clear()
+		_boulder_seed = gen_rng.randi()
+	rng.seed = _boulder_seed
 	var vr := maxi(_wdef().village_radius + 3, 11)   # дома стоят до ~9 клеток от колодца
 	var wl := _wdef().water_level
 	var buckets := {}   # "вариант|кусок" → [вариант, Array[Transform3D]]
 	var body := StaticBody3D.new()
+	body.collision_layer = 1 | ROCK_LAYER
 	body.set_meta("climb", true)
 	var shapes := {}
 	var sbs := _surf_biomes()
@@ -1806,6 +1840,8 @@ func _surf_props() -> void:
 	var early := MAP_W > 512
 	for y in range(2, MAP_H - 2 if any else 2):
 		Loading.tick()
+		if _stones_root != null and await _stones_rest():
+			return
 		for x in range(2, MAP_W - 2):
 			var c := Vector2i(x, y)
 			var bi := mini(surf_bmap[y * MAP_W + x], sbs.size() - 1)
@@ -1847,6 +1883,7 @@ func _surf_props() -> void:
 			cs.position = p + Vector3(0, float(v[2]), 0)
 			body.add_child(cs)
 			surf_props[c] = "rock"
+			_stone_at.append(["", bi, p])
 	world_root.add_child(body)   # со всеми коробками сразу: по одной физика пересобирала бы тело каждый раз
 	for key: String in buckets:
 		Loading.tick()
@@ -6822,12 +6859,13 @@ func _surf_rocks() -> void:
 	var wl := wd.water_level
 	var nvar := maxi(1, int(wd.tree_variants))
 	var shapes := {}    # "порода#вариант" → ConcavePolygonShape3D
-	var feet := {}      # "порода#вариант" → [подошва, глубина корня]
+	var feet := _stone_feet
 	var meshes := {}    # "биом|порода#вариант" → [ArrayMesh, —, для самой дали]
 	var buckets := {}
 	var per_type := {}
 	var body := StaticBody3D.new()
 	body.name = "Rocks"
+	body.collision_layer = 1 | ROCK_LAYER
 	body.set_meta("climb", true)
 	var total := 0
 	var sbs := _surf_biomes()
@@ -6837,6 +6875,8 @@ func _surf_rocks() -> void:
 		chance.append(maxf(0.0, b.rock_chance) if not b.rocks.is_empty() else -1.0)
 	for y in range(2, MAP_H - 2):
 		Loading.tick()
+		if _stones_root != null and await _stones_rest():
+			return
 		for x in range(2, MAP_W - 2):
 			var b_i := mini(bmap[y * MAP_W + x], sbs.size() - 1)
 			if chance[b_i] < 0.0 or rng.randf() >= chance[b_i]:
@@ -6896,6 +6936,7 @@ func _surf_rocks() -> void:
 				cs.transform = Transform3D(rot, p)
 				body.add_child(cs)
 			total += 1
+			_stone_at.append([rkey, bi, p])
 			per_type[rd.title] = int(per_type.get(rd.title, 0)) + 1
 			for dy in range(-sp, sp + 1):
 				for dx in range(-sp, sp + 1):

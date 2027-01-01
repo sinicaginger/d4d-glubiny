@@ -300,6 +300,7 @@ func _rl_remake(keys: Array) -> void:
 	for key: String in keys:
 		var e: Dictionary = _rl_items[key]
 		var meshes: Array = (e["make"] as Callable).call()
+		e["made"] = meshes
 		for i in 3:
 			for mm: Variant in e["sets"][i]:   # MultiMesh или отдельный MeshInstance3D (его могли уже сорвать)
 				if not is_instance_valid(mm):

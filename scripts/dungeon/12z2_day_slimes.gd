@@ -198,7 +198,9 @@ func _ds_come(pp: Vector3) -> Dictionary:
 func _emove(e: Dictionary, pos: Vector3, mv: Vector3) -> Vector3:
 	var np := super(e, pos, mv)
 	if e.has("stroll") and np == pos and mv.length_squared() > 0.00001:
-		return _slide(pos, _night_step(e, pos, mv), 0.05, _e_climb(e), 4.6)
+		np = _slide(pos, _night_step(e, pos, mv), 0.05, _e_climb(e), 4.6)
+		if _in_rock(np, float(e["rad"]) * 0.8) and float(e.get("rock_go", 0.0)) < _t and not _in_rock(pos, float(e["rad"]) * 0.8):
+			return pos
 	return np
 
 # к приюту, своему дому и палатке не подходят. Огонь и деревни — в 12b3_night.gd

@@ -1,7 +1,7 @@
 class_name LabRocks
 extends RefCounted
 ## Пульт → «Мир» → «Земля» → «★ Камни»: весь камень игры на одной странице. Глыбы в склонах, порода каждого биома, камни на траве
-## и форма каждого из них. Склоны видно слева прямо в мире, камни на траве — на превью (rock_view.gd). Новое поле: допиши в список ниже.
+## и форма каждого из них. Всё меняется сразу в мире, форму камня видно ещё и на превью (rock_view.gd). Новое поле: допиши в список ниже.
 
 const PAGE := "★ Камни: в склонах и на траве"
 const KEY := "rocks"
@@ -43,7 +43,7 @@ static func has(path: String, nm: String) -> bool:
 
 # правка видна сразу, без сохранения
 static func live(path: String, nm: String) -> bool:
-	return has(path, nm) and path != ANIME and not LIE.has(nm.get_file()) and not nm in ["space", "collision", "title"]
+	return has(path, nm) and path != ANIME and nm != "title"
 
 static func _pre(it: Array) -> String:
 	return "" if it[1] == "enabled" else "biome/"
@@ -80,7 +80,7 @@ static func tab(w: Control) -> String:
 
 # превью вместо мира: только там, где крутят отдельный камень
 static func views(w: Control) -> bool:
-	return tab(w) == TABS[3] and current(w) != ""
+	return tab(w) == TABS[3] and current(w) != "" and not w._rock_world
 
 static func open_tab(w: Control, t: String) -> void:
 	w.ui.sub_open[KEY] = t
@@ -162,6 +162,14 @@ static func _breed(w: Control, rows: Control) -> void:
 		if v != null and v.resource_path == path:
 			lies.append(w._title(b[0]))
 	rows.add_child(ui._note("Из неё склоны: " + ", ".join(lies) if not lies.is_empty() else "Сейчас её нет ни в одном биоме. Выбрать можно внизу страницы."))
+	if w.g.surface:
+		var here := _here(w)
+		if not lies.has(here):
+			rows.add_child(ui._note("Ты стоишь в биоме «%s», там другая порода: здесь её правок не видно." % here))
+		var go: Button = ui._button("Встать перед обрывом из этой породы", func() -> void: w._msg.text = w.g._sr_trial(_bios(w, func(b: SurfaceBiomeDef) -> bool:
+			var v: Resource = b.cliff_look if b.cliff_look != null else w.g.sg_def.rock_look
+			return v != null and v.resource_path == path)))
+		rows.add_child(go)
 	rows.add_child(ui._label("Глыбы этой породы", 17))
 	var add := func(nm: String, cap := "") -> void: rows.add_child(w._row(path, w._prop(path, nm), cap))
 	add.call("title", "Название")
@@ -176,12 +184,21 @@ static func _breed(w: Control, rows: Control) -> void:
 			continue
 		if p["group"] != grp:
 			grp = p["group"]
-			rows.add_child(ui._label({"Картинки": "Картинка: на плато и на ровных стенах", "Рельеф": "Рельеф ровных стен", "Налёт сверху": "Мох и снег на ровных стенах"}.get(grp, grp), 17))
+			rows.add_child(ui._label({"Картинки": "Картинка: и на глыбах, и на ровных стенах", "Рельеф": "Только ровные стены: рельеф. Глыбы его не слушают", "Налёт сверху": "Только ровные стены: мох и снег. Мох на глыбах — на вкладке «Склоны»"}.get(grp, grp), 17))
 		rows.add_child(w._row(path, p))
 	rows.add_child(ui._label("Какая порода в каком биоме", 17))
 	rows.add_child(w._row(GROUND, w._prop(GROUND, "rock_look"), "Общая: там, где своей нет"))
 	for b: Array in w._biome_list():
 		rows.add_child(w._row(b[0], w._prop(b[0], _pre(b) + "cliff_look"), w._title(b[0])))
+
+# биом, где стоит герой
+static func _here(w: Control) -> String:
+	return (w.g._surf_biome_at(w.g._cell_of(w.g.player.global_position)) as SurfaceBiomeDef).title
+
+# номера биомов этого мира, которые подходят
+static func _bios(w: Control, fits: Callable) -> Array:
+	var all: Array = w.g._surf_biomes()
+	return range(all.size()).filter(func(i: int) -> bool: return fits.call(all[i]))
 
 static func _choose(w: Control, fs: Array, path: String, go: Callable) -> Control:
 	var ui: Control = w.ui
@@ -214,6 +231,14 @@ static func _lie(w: Control, rows: Control) -> void:
 		w.fill()))
 	if it[1] == "enabled" and not w._maker.has_biome(it[0]):
 		rows.add_child(ui._note("Этого биома в новых мирах нет."))
+	if w.g.surface:
+		var n: int = w.g._surf_biomes().find(it[2])
+		if n < 0:
+			rows.add_child(ui._note("В этом мире такого биома нет, правки будут видны в новом мире или на прогулке."))
+		else:
+			if _here(w) != (it[2] as SurfaceBiomeDef).title:
+				rows.add_child(ui._note("Ты стоишь в биоме «%s», а это настройки другого: рядом с тобой ничего не изменится." % _here(w)))
+			rows.add_child(ui._button("Встать перед камнем этого биома", func() -> void: w._msg.text = w.g._stone_trial("", n)))
 	var pre := _pre(it)
 	rows.add_child(w._row(it[0], w._prop(it[0], pre + "rocks"), "Какие: один и тот же дважды — попадается чаще"))
 	rows.add_child(w._row(it[0], w._prop(it[0], pre + "rock_chance"), "Сколько их: доля мест, где лежит камень. 0.01 — примерно 25 на поле 100 на 100 метров"))
@@ -222,7 +247,7 @@ static func _lie(w: Control, rows: Control) -> void:
 		rows.add_child(ui._button("Форма, размер и мох: «%s» →" % w._title(r.resource_path), func() -> void:
 			w._rock_file = r.resource_path
 			open_tab(w, TABS[3])))
-	rows.add_child(ui._note("Чтобы увидеть, нажми «Погулять»: камни разложатся заново."))
+	rows.add_child(ui._note("Камни вокруг разложатся заново через несколько секунд после того, как отпустишь ползунок (чем больше мир, тем дольше)." if w.g.surface else "Ты в пещере: камни разложатся, когда выйдешь."))
 
 # ───── форма одного камня ─────
 
@@ -246,6 +271,20 @@ static func _form(w: Control, rows: Control) -> void:
 		if rocks_of(w, b).any(func(r: RockDef) -> bool: return r.resource_path == path):
 			lies.append(w._title(b[0]))
 	rows.add_child(ui._note("Лежит: " + ", ".join(lies) if not lies.is_empty() else "Пока нигде не лежит: добавь его биому на вкладке «Камни на траве»."))
+	if g.surface:
+		var eye := HBoxContainer.new()
+		rows.add_child(eye)
+		if g.sg_on:
+			eye.add_child(ui._button("Показать на превью" if w._rock_world else "Показать в мире", func() -> void:
+				w._rock_world = not w._rock_world
+				w.fill()
+				w.count()))
+		eye.add_child(ui._button("Встать перед таким камнем", func() -> void:
+			w._rock_world = true
+			var said: String = g._stone_trial(path)
+			w.fill()
+			w._msg.text = said))
+		rows.add_child(ui._note("В мире все такие камни меняются сразу, как отпустишь ползунок. После размера и посадки они ещё и перекладываются, это несколько секунд."))
 	var h := HBoxContainer.new()
 	h.set_meta("field", path + "|title")
 	rows.add_child(h)
