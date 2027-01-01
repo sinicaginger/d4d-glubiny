@@ -572,10 +572,12 @@ func _build_surface() -> void:
 	_stone_feet = {}
 	var kids0 := world_root.get_child_count()
 	await _surf_rocks()   # камни из файлов пород config/rocks (биом → «Камни»)
+	_stones_note(kids0)
 	Loading.step("props")
 	await _breath()
+	var kids1 := world_root.get_child_count()
 	await _surf_props()   # деревья — после дорог и деревень: не встают на дорогу и у входов
-	_stones_note(kids0)
+	_boulder_kids.assign(world_root.get_children().slice(kids1))
 	if not mb:
 		call("_castles_land")   # замки и башни: места выбраны ещё до деревьев, а земля ровняется теперь (12n8_castles.gd)
 	if cave_from.x >= 0:
@@ -1800,6 +1802,7 @@ func _edge_aside(c: Vector2i, r: float) -> Vector2i:
 var _stone_at: Array = []             # [порода или "" у простого валуна, номер биома, место]
 var _stone_kids: Array[Node] = []     # их узлы
 var _stone_cells: Array[Vector2i] = []
+var _boulder_kids: Array[Node] = []   # то же у простых валунов: их перекладываем, только если просили их
 var _boulder_seed := 0
 var _stone_keep := {}                 # готовые сетки: раскладываем заново, а лепить их незачем
 var _stone_feet := {}                 # "порода#вариант" → [подошва, глубина корня, ширина]
@@ -1809,7 +1812,7 @@ var _stones_us := 0
 
 # передышка между рядами клеток, чтобы игра не замирала; true — мир уже другой, бросаем
 func _stones_rest() -> bool:
-	if Time.get_ticks_usec() - _stones_us > 9000:
+	if Time.get_ticks_usec() - _stones_us > 25000:
 		await get_tree().process_frame
 		_stones_us = Time.get_ticks_usec()
 	return world_root != _stones_root
@@ -1817,8 +1820,12 @@ func _stones_rest() -> bool:
 func _stones_note(kids0: int) -> void:
 	_stone_kids.assign(world_root.get_children().slice(kids0))
 	_stone_cells.clear()
+	var lie := {}
+	for s: Array in _stone_at:
+		if s[0] == "":
+			lie[_cell_of(s[2])] = true
 	for c: Vector2i in surf_props:
-		if surf_props[c] is String and String(surf_props[c]) in ["rock", "near_rock"]:
+		if surf_props[c] is String and String(surf_props[c]) in ["rock", "near_rock"] and not lie.has(c):
 			_stone_cells.append(c)
 
 func _surf_props(again := false) -> void:

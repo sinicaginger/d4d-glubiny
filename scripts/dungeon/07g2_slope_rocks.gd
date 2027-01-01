@@ -263,6 +263,7 @@ func _lab_rock(path: String, nm: String, v: Variant) -> void:
 		if r != null:
 			r.set(nm.get_file(), v)
 			_stones_lay = true
+			_boulders_lay = _boulders_lay or nm.get_file() == "boulder_chance"
 			_sr_redo()
 	elif surface and sg_def != null:
 		if path == SG_CONFIG:
@@ -272,6 +273,7 @@ func _lab_rock(path: String, nm: String, v: Variant) -> void:
 const STONE_LAY := ["space", "collision", "root", "sink", "size", "height_ratio", "stretch", "lean"]      # от них зависит, где и как глубоко камень лежит
 var _sr_stones := {}        # какие камни на траве перелепить
 var _stones_lay := false    # не только перелепить, но и разложить заново
+var _boulders_lay := false
 var _sr_stones_ask := 0
 
 # ползунок отпустили: камни вокруг меняются сразу, пульт открыт
@@ -308,8 +310,12 @@ func _stones_again(shaped: Array = []) -> void:
 	_stones_root = root
 	_stones_us = Time.get_ticks_usec()
 	var old := _stone_kids.duplicate()
+	var big := _boulders_lay
+	_boulders_lay = false
+	if big:
+		old.append_array(_boulder_kids)
 	for k: String in _rl_items.keys():
-		if k.begins_with("rock|") or k.begins_with("prop|"):
+		if k.begins_with("rock|") or big and k.begins_with("prop|"):
 			_stone_keep[k] = _rl_items[k]["made"]
 			_rl_items.erase(k)
 	for k: String in _stone_feet.keys():
@@ -318,6 +324,12 @@ func _stones_again(shaped: Array = []) -> void:
 	for c in _stone_cells:
 		if surf_props.has(c) and surf_props[c] is String and String(surf_props[c]) in ["rock", "near_rock"]:
 			surf_props.erase(c)
+	var lie := _stone_at.filter(func(s: Array) -> bool: return s[0] == "")
+	if big:
+		for s: Array in lie:
+			if String(surf_props.get(_cell_of(s[2]), "")) == "rock":
+				surf_props.erase(_cell_of(s[2]))
+		lie = []
 	var me := _cell_of(player.global_position)      # не на голову герою
 	var held: Array[Vector2i] = []
 	for y in range(-1, 2):
@@ -325,11 +337,16 @@ func _stones_again(shaped: Array = []) -> void:
 			if not surf_props.has(me + Vector2i(x, y)):
 				held.append(me + Vector2i(x, y))
 				surf_props[me + Vector2i(x, y)] = "path"
-	_stone_at = []
+	_stone_at = lie
 	var kids0 := root.get_child_count()
 	await _surf_rocks()
 	if world_root == root:
-		await _surf_props(true)
+		_stones_note(kids0)
+		if big:
+			var kids1 := root.get_child_count()
+			await _surf_props(true)
+			if world_root == root:
+				_boulder_kids.assign(root.get_children().slice(kids1))
 	_stones_root = null
 	_stone_keep = {}
 	if world_root != root or not is_instance_valid(root):
@@ -337,7 +354,6 @@ func _stones_again(shaped: Array = []) -> void:
 	for c in held:
 		surf_props.erase(c)
 	_edge_free()
-	_stones_note(kids0)
 	for n: Variant in old:
 		if is_instance_valid(n):
 			_far_mmi.erase(n)
