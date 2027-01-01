@@ -700,6 +700,25 @@ def _():
     return m.box(-1, -1, 5, 1, 1, 6, "#c4c8d8")
 
 
+# ───── ВЕЩИ ОДНОЙ ЗЕМЛИ: та же форма, что у похожей вещи, свои краски (тёмная, средняя, светлая) ─────
+def like(src, dark, mid, lite, keep=()):
+    def f():
+        m = I.ALL[src]() if src in I.ALL else None
+        cs = {c: sum(I.rgb(c if c[0] == "#" else m.pal[c[0]])) / 765 for c in set(m.v.values())}
+        lo, hi = min(cs.values()), max(cs.values())
+        for p, c in m.v.items():
+            if c not in keep:
+                t = (cs[c] - lo) / max(hi - lo, .01)
+                a, b, t = (I.rgb(dark), I.rgb(mid), t * 2) if t < .5 else (I.rgb(mid), I.rgb(lite), t * 2 - 1)
+                m.v[p] = "#%02x%02x%02x" % tuple(int(x + (y - x) * t) for x, y in zip(a, b))
+        return m
+    return f
+for name, src, *c in (("lt_smol_luk", "lt_luk_lozy", "#4f2f20", "#c8741c", "#ffc85a"), ("lt_yantar", "lt_glaz", "#8a4a12", "#ff9c24", "#fff0c0"), ("lt_tina", "lt_dozhdevik", "#2c4426", "#5f8038", "#a8c460"),
+        ("lt_piyavka", "lt_led_klyk", "#4a1424", "#8a2a40", "#f0a878"), ("lt_son_kosa", "lt_serp", "#4a3470", "#a98ae0", "#fff0ff"), ("lt_motylek", "lt_kedy", "#5c3a9c", "#a67be0", "#fff2fb"),
+        ("lt_pustota", "lt_mantiya", "#120e24", "#3a2a78", "#b49aff"), ("lt_molot_zv", "lt_grib", "#2c2640", "#6a6288", "#ffb45a")):
+    I.ALL[name] = like(src, *c)
+
+
 if __name__ == "__main__":
     import os
     force = "--force" in sys.argv

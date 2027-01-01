@@ -110,6 +110,18 @@ func _views(h: HBoxContainer) -> void:
 		h.add_child(ui._button(nm, func() -> void: look(NEAR_FAR[nm][0], NEAR_FAR[nm][1])))
 
 # где стоит герой и куда смотрит камера
+# на сколько выше воды лежит ровная земля вокруг
+func _level() -> float:
+	return LEVEL
+
+# форма рельефа: h — высота в месте p, какой она вышла из дюн и холмиков (shore_preview.gd роет здесь пруд)
+func _form(_p: Vector2, h: float) -> float:
+	return h
+
+# ниже этого камера не опускается
+func _floor(p: Vector2) -> float:
+	return _h(p) + 0.4
+
 func _hero_at() -> Vector2:
 	return Vector2(SIDE, SIDE) * 0.5
 
@@ -183,8 +195,8 @@ func _exit_tree() -> void:
 func _build() -> void:
 	if _gen == null:
 		_gen = GEN.new()
-	var y0: float = g._wdef().water_level + LEVEL
-	_hm = _gen.make(g._wdef(), _bio, LEVEL)
+	var y0: float = g._wdef().water_level + _level()
+	_hm = _gen.make(g._wdef(), _bio, _level())
 	_hn = _gen.surf_hn
 	var fn := FastNoiseLite.new()
 	fn.seed = 4
@@ -195,7 +207,7 @@ func _build() -> void:
 		for i in _hn:
 			var e := smoothstep(0.0, EDGE, minf(ez, minf(float(i), float(_hn - 1 - i)) * STEP))
 			var q := j * _hn + i
-			_hm[q] = y0 + (_hm[q] - y0 + fn.get_noise_2d(float(i) * STEP, float(j) * STEP) * 1.6) * e   # чуть холмисто: на ровном свет не играет
+			_hm[q] = _form(Vector2(i, j) * STEP, y0 + (_hm[q] - y0 + fn.get_noise_2d(float(i) * STEP, float(j) * STEP) * 1.6) * e)   # чуть холмисто: на ровном свет не играет
 	var vv := PackedVector3Array()
 	var nn := PackedVector3Array()
 	vv.resize(_hn * _hn)
@@ -273,7 +285,7 @@ func _redraw() -> void:
 		_hero.global_position = Vector3(mid.x, _h(mid), mid.y)
 	var at := _look_at()
 	var eye := at + Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _dist
-	eye.y = maxf(eye.y, _h(Vector2(eye.x, eye.z)) + 0.4)
+	eye.y = maxf(eye.y, _floor(Vector2(eye.x, eye.z)))
 	_cam.look_at_from_position(eye, at)
 	_grass(eye)
 

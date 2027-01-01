@@ -8,6 +8,7 @@ extends Resource
 @export var move_speed := 4.3                    ## скорость ходьбы, м/с
 @export var sprint_mult := 1.55                  ## во сколько раз быстрее бег
 @export var sprint_cost := 20.0                  ## выносливость в секунду бега (100 выносливости — 5 с бега)
+@export_range(0.0, 1.0, 0.05) var sprint_back := 0.4         ## выдохся на бегу — идёт шагом, пока не вернётся такая доля выносливости, потом бежит сам, если Shift ещё зажат (0 — бежать сразу)
 @export var base_hp := 30.0                      ## здоровье героя на старте
 @export var max_stamina := 100.0                 ## запас выносливости
 @export var stamina_regen := 15.0                ## выносливости возвращается в секунду
@@ -544,7 +545,7 @@ extends Resource
 @export var menu_on := true
 ## вкладки по порядку: слева слово для игры (не менять), справа название — любое. Лишнюю строку можно удалить.
 ## inv — вещи, cargo — посылки, quests — задания, prog — умения и характеристики, album — бестиарий, craft — рецепты, map — карта
-@export var menu_tabs: Dictionary[String, String] = {"inv": "Инвентарь", "craft": "Рецепты", "cargo": "Посылки", "quests": "Квесты", "prog": "Навыки", "album": "Бестиарий", "map": "Карта"}
+@export var menu_tabs: Dictionary[String, String] = {"inv": "Инвентарь", "craft": "Рецепты", "cargo": "Посылки", "quests": "Квесты", "prog": "Навыки", "album": "Бестиарий", "notes": "Заметки", "map": "Карта"}
 @export var menu_remember := false                ## Tab открывает вкладку, на которой меню закрыли (выкл — всегда инвентарь)
 @export var key_menu_prev := "Q"                  ## пока меню открыто: вкладка левее
 @export var key_menu_next := "E"                  ## и правее
@@ -596,6 +597,14 @@ extends Resource
 @export_enum("По центру", "Слева от мини-карты") var place_side := 0
 @export_range(12, 48, 1) var place_size := 24     ## размер букв, px
 @export var place_color := Color(1.0, 0.97, 0.88)
+
+@export_subgroup("Подсказки справа внизу")
+@export var hint_on := true                       ## короткие подсказки вместо журнала: прямоугольник справа внизу на несколько секунд. Всё сказанное — в меню, «Заметки» → «Недавнее», и на Y. Без галочки — прежний журнал слева
+@export_range(2.0, 20.0, 0.5) var hint_time := 5.0  ## сколько держится подсказка, с (длинная — дольше, чтобы успеть дочитать)
+@export_range(1, 5) var hint_most := 2            ## сколько их видно сразу
+@export_range(0.0, 1.0, 0.05) var hint_dark := 0.45 ## насколько тёмный прямоугольник
+## Температура и бодрость слева внизу
+@export_enum("Когда меняется или опасно", "Полоски всегда", "Словами", "Не показывать") var state_bars := 2
 
 @export_subgroup("Журнал слева внизу")
 @export_range(1, 12) var log_lines := 5           ## сколько последних сообщений видно слева внизу
