@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AUTHOR = re.compile(r"^(scripts/editor/|scripts/ui/(lab_|world_maker|maker_)|scripts/dungeon/12d_lab|scripts/common/lang_en|prototypes/|addons/|scenes/level_editor)")
+AUTHOR = re.compile(r"^(scripts/editor/|scripts/ui/(lab_|world_maker|maker_|rock_view|fairy_view|ground_preview)|scripts/dungeon/12d_lab|scripts/common/lang_en|prototypes/|addons/|scenes/level_editor)")
 NOT_SHOWN = re.compile(r"@export_|@tool|push_(warning|error)|\bprint|\bassert|class_name|create_from_string|ends_with|\bstem\b|const LETTERS|auto_translate")
 CYR = re.compile("[А-Яа-яЁё]")
 STR = re.compile(r'"((?:[^"\\]|\\.)*)"', re.S)

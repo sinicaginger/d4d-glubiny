@@ -627,6 +627,7 @@ func _build_surface() -> void:
 	await _breath()
 	_surf_gather()  # материалы на земле (config/materials) — последними: не внутри домов, пещер, лагерей и мест на карте
 	_plat_blocks()   # каменные глыбы на стенах плато — после всех вещей: у сундуков и трав прижимаются к стене (07f6d_plat_wall.gd)
+	_slope_rocks()   # и глыбы на обычных крутых склонах (07g2_slope_rocks.gd)
 	if not mb:
 		_respawn_lights()
 		call("_respawn_ropes")   # повешенные верёвки (12h_rope.gd)
