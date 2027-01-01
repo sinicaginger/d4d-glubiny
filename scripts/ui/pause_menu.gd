@@ -7,6 +7,8 @@ signal leave_requested      ## «Сдаться / в таверну»
 signal menu_requested       ## «Главное меню»
 signal save_requested       ## «Сохранить»
 
+const AirWindow := preload("res://scripts/ui/air_window.gd")
+
 @export var show_inventory := true
 @export var leave_text := "Сдаться (вернуться в таверну)"
 
@@ -23,6 +25,28 @@ func _ready() -> void:
 	visibility_changed.connect(func() -> void:
 		if visible:
 			_main())
+	AirWindow.make(%Box, "", [$Center/Box/VBox/Header as Control])
+	UiLook.me.changed.connect(_air)
+	_air()
+
+# в «Воздухе» название и кнопки стоят там же и так же тесно, как в главном меню
+func _air() -> void:
+	var d := UiLook.def()
+	var on := UiLook.mode("win") == UiLook.AIR
+	var t := %Title as Label
+	t.add_theme_font_size_override("font_size", 147 if on else 94)
+	t.anchor_top = 0.36 if on else 0.0
+	t.anchor_bottom = t.anchor_top
+	t.offset_top = -89.0 if on else 36.0
+	t.offset_bottom = 89.0 if on else 182.0
+	($Center as Control).anchor_top = 0.28 if on else 0.0
+	var box := $Center/Box/VBox as VBoxContainer
+	box.add_theme_constant_override("separation", d.menu_gap if on else 10)
+	for b in box.get_children():
+		if b is Button:
+			if not b.has_meta("row"):
+				b.set_meta("row", (b as Button).custom_minimum_size.y)
+			(b as Button).custom_minimum_size.y = float(d.menu_row) if on else float(b.get_meta("row"))
 
 ## info — строка под заголовком (класс, локация, этаж)
 func open(info := "") -> void:
