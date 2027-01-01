@@ -329,10 +329,7 @@ func _kill_enemy(i: int) -> void:
 	if e.has("tear"):
 		_tear_wait = _ntd().tear_every
 		var look: TearEye = e["tear"]["look"]
-		if Vanish.on():
-			Vanish.melt(look, 0.7)
-		else:
-			look.create_tween().tween_property(look, "scale", Vector3.ONE * 0.05, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		look.create_tween().tween_property(look, "scale", Vector3.ONE * 0.05, 0.35).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	super(i)
 
 # ───── КРУТЯТ В ПУЛЬТЕ ─────

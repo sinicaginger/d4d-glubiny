@@ -912,11 +912,7 @@ func _kill_enemy(i: int) -> void:
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
-	var dd: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
-	if dd != null and dd.wooden:
-		_chips(pos + Vector3(0, 0.6, 0), (e["base_color"] as Color).darkened(0.15), 16, 3.4)
-	else:
-		_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
 	var g: int = int(e["gold"])
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
@@ -995,58 +991,14 @@ func _kill_enemy(i: int) -> void:
 		tw.tween_property(en, "position:z", dst.z, 0.35).set_ease(Tween.EASE_OUT)
 		tw.tween_property(spr, "rotation:z", (1.4 if randf() < 0.5 else -1.4), 0.3)
 		tw.tween_property(spr, "position:y", float(e["h"]) * 0.2, 0.3)
-		# упал, миг полежал и растаял
-		tw.tween_property(spr, "modulate:a", 0.0, 0.9 if Vanish.on() else 0.6).set_delay(0.55 if Vanish.on() else 0.3)
-	if Vanish.on() and not fell:
-		_foe_fall(e, tw, vel)
-	elif CFG.death_puff and not fell:
+		tw.tween_property(spr, "modulate:a", 0.0, 0.6).set_delay(0.3)
+	if CFG.death_puff and not fell:
 		_death_pop(e)
 	tw.chain().tween_callback(en.queue_free)
 	if kind != "rat" and kind != "bat" and kind != "spider":
 		_hitstop(0.035)
 	if kind == "boss":
 		_on_boss_dead(pos)
-
-# побеждённый падает от удара, миг лежит и тает, не меняя размера. Прыгучий (слизень) растекается, летун сначала падает вниз
-const FALL_T := 0.42
-const FALL_LIE := 0.55
-const FALL_MELT := 1.0
-func _foe_fall(e: Dictionary, tw: Tween, vel: Vector3) -> void:
-	var en: Node3D = e["node"]
-	for k: String in ["plate", "el_pic"]:      # имя, полоска и значок — только у живых
-		if is_instance_valid(e.get(k)):
-			(e[k] as Node3D).hide()
-	var h := float(e["h"]) * en.scale.y
-	var up := float(e.get("y", 0.0))
-	var dust := func() -> void: _puff(en.global_position + Vector3(0, 0.2, 0), h * 0.5, Color(0.6, 0.53, 0.42))
-	if not is_instance_valid(e.get("m3d_h")):
-		tw.tween_callback(dust).set_delay(0.28)
-		return
-	var hold: Node3D = e["m3d_h"]
-	var m: Node3D = e["m3d"]
-	var xf := hold.transform
-	var to := Vector3(vel.x, 0, vel.z)
-	if to.length() < 0.3:
-		to = en.global_position - player.global_position
-		to.y = 0.0
-	var ax := Vector3.UP.cross(to.normalized() if to.length() > 0.05 else Vector3.FORWARD).normalized()
-	if h < float(e.get("rad", 0.4)) * 3.2:      # низкий и длинный валится на бок, а не садится на хвост
-		ax = xf.basis.z.normalized() * (1.0 if ax.dot(xf.basis.z) >= 0.0 else -1.0)
-	var soft := e.has("hop")
-	var wide := clampf(float(e.get("rad", 0.4)) * 1.0, 0.15, 1.5) * en.scale.y
-	var down := FALL_T + 0.12 * sqrt(up)
-	var fall := func(k: float) -> void:
-		if soft:
-			hold.transform = Transform3D(xf.basis.scaled(Vector3(1.0 + 0.3 * k, 1.0 - 0.62 * k, 1.0 + 0.3 * k)), xf.origin - Vector3(0, up * k * k, 0))
-		else:
-			hold.transform = Transform3D(Basis(ax, 1.4 * k) * xf.basis, xf.origin + Vector3(0, wide * k - up * k * k, 0))   # лежит на боку, а не по пояс в земле
-	tw.tween_method(fall, 0.0, 1.0, down).set_ease(Tween.EASE_OUT if soft else Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	tw.tween_callback(dust).set_delay(down * 0.95)
-	var lit: bool = (e["spr"] as Sprite3D).shaded
-	var melt := func(k: float) -> void:
-		_mob3d_tint(e, m, Color(1, 1, 1, 1.0 - k), lit)
-		Vanish.dim(hold, k)
-	tw.tween_method(melt, 0.0, 1.0, FALL_MELT).set_delay(down + FALL_LIE)
 
 # побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
 const PUFF_AT := 0.2

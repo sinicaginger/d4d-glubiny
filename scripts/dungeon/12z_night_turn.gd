@@ -501,10 +501,7 @@ func _kill_enemy(i: int) -> void:
 		_nt_x_t = _ntd().extra_every
 	if e.has("nt") and is_instance_valid(e["nt"].get("rig")):   # тело тает само, а куски — нет: сжимаются вместе с ним
 		var box: Node3D = e["nt"]["box"]
-		if Vanish.on():
-			Vanish.melt(box, 0.9)
-		else:
-			box.create_tween().tween_property(box, "scale", Vector3.ONE * 0.05, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		box.create_tween().tween_property(box, "scale", Vector3.ONE * 0.05, 0.55).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	super(i)
 
 # ───── ПОВЕДЕНИЕ ─────
