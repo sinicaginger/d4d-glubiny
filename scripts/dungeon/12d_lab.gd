@@ -120,7 +120,7 @@ func _anime_show(nm: String) -> void:
 		call("_things_show", nm == "things")
 	if nm in ["mouth", "line", "rim", "soft", "look", "hero", "men"]:
 		_figure_show()
-	if nm in ["mobs", "lunatics", "look", "rim", "soft"]:
+	if nm in ["mobs", "mobs_grown", "lunatics", "look", "rim", "soft"]:
 		_mob_mats.clear()
 		_mob3d_forget()
 		for e: Dictionary in enemies:

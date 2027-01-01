@@ -304,6 +304,20 @@ func _vend_give(it: Dictionary) -> String:
 
 # что даёт блюдо, словами
 func _food_text(r: RecipeDef) -> String:
+	var p := _food_parts(r)
+	var n: int = p.find_custom(func(s: String) -> bool: return s.begins_with("хватает на "))
+	var out := ", ".join(p if n < 0 else p.slice(0, n))
+	if n >= 0:
+		out += ("; " if out != "" else "") + p[n].trim_prefix("хватает на ") + ": " + ", ".join(p.slice(n + 1))
+	if r.lure:
+		out += ("; " if out != "" else "") + "любят все существа"
+	return _up_first(out)
+
+func _up_first(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+# то же по одному свойству: сразу, потом «хватает на … мин» и что всё это время действует
+func _food_parts(r: RecipeDef) -> Array[String]:
 	var k := _craft().power
 	var now: Array[String] = []
 	if r.heal > 0.0:
@@ -331,12 +345,9 @@ func _food_text(r: RecipeDef) -> String:
 		w.append("жара не страшна")
 	if r.quiet > 0.0:
 		w.append("тебя труднее заметить")
-	var out := ", ".join(now)
 	if not w.is_empty():
-		out += ("; " if out != "" else "") + "%s мин: %s" % [str(snappedf(r.minutes * _craft().last, 0.1)).trim_suffix(".0"), ", ".join(w)]
-	if r.lure:
-		out += ("; " if out != "" else "") + "любят все существа"
-	return out.left(1).to_upper() + out.substr(1)
+		now.append("хватает на %s мин" % str(snappedf(r.minutes * _craft().last, 0.1)).trim_suffix(".0"))
+	return now + w
 
 func _eat(r: RecipeDef) -> void:
 	player_hp = minf(max_hp, player_hp + max_hp * r.heal * _craft().power)
@@ -555,7 +566,9 @@ func _craft_show(keep: bool) -> void:
 		for r: RecipeDef in list:
 			if _recipe_open(r) == (pass_i == 0):
 				_craft_rows.append(_recipe_id(r))
-				rows.append(_craft_row(r))
+				var row := _craft_row(r)
+				row["props"] = _craft_props(r)
+				rows.append(row)
 	craft_ui.look_only(_craft_look(), _craft_view)
 	craft_ui.show_rows(tabs.map(_craft_tab_name), tabs.find(_craft_tab), rows,
 		("Готовят у костра, куют у кузнеца" if _craft().menu_on else "Готовят и мастерят у костра, куют у кузнеца") if _craft_look() else "Золото %d  ·  факелов %d  ·  костров %d" % [int(sv.get("gold", 0)), torches, _mat_count(FIRE_KIT)], keep)
@@ -577,7 +590,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	row["icon"] = _recipe_icon(r)
 	match r.gives:
 		0:
-			row["effect"] = _food_text(r)
+			row["effect"] = "\n".join(_food_parts(r).map(_up_first))
 		5:
 			row["effect"] = "Сейчас факелов: %d. Два факела — это костёр" % torches if _wdef().campfire_cost == 2 else "Сейчас факелов: %d" % torches
 		10 when r.item == FIRE_KIT:
@@ -585,7 +598,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 		7:
 			var w := _weapon()
 			var wd := _weapon_by_file(r.item)
-			row["effect"] = _weapon_text(wd, r.rarity) if wd != null else "Выйдет %s: «%s»" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], String(w["n"])] if w.has("n") else "Какое выйдет, такое выйдет. Возьми в руку оружие, и новое будет того же вида"
+			row["effect"] = _weapon_text(wd) if wd != null else "Выйдет %s: «%s»" % [["обычное", "добротное", "редкое", "легендарное"][r.rarity], String(w["n"])] if w.has("n") else "Какое выйдет, такое выйдет. Возьми в руку оружие, и новое будет того же вида"
 		9:
 			row["effect"] = "Целость посылки +%d%%" % r.amount
 			var worst := _cargo_worst()
@@ -596,19 +609,85 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 		row["title"] = String(row["title"]) + " · новое"
 	return row
 
-# чем это оружие отличается: по числам из его файла
-func _weapon_text(d: WeaponDef, rar: int) -> String:
-	var it := _at_hero_level(_make_weapon.bind(rar, d.title, true))
-	var w: Array[String] = ["урон %s" % str(it["dmg"]).trim_suffix(".0")]
+# чем это оружие отличается, словами из его файла; числа — _craft_props
+func _weapon_text(d: WeaponDef) -> String:
+	var w: Array[String] = []
 	if d.kind == "magic":
-		w.append("%s, MP %d" % [ELEM_DESC[it["elem"]], int(d.mana)])
+		w.append(_up_first(ELEM_DESC[_make_weapon(0, d.title, true)["elem"]]))
+		w.append("MP %d" % int(d.mana))
 	if d.push >= 2.0:
-		w.append("враги улетают")
+		w.append("Враги улетают")
 	if d.stun >= 0.3:
-		w.append("оглушает")
+		w.append("Оглушает")
 	if d.crit > 0.0:
-		w.append("чаще бьёт в больное место")
-	return "%s: %s. Сила — под %s" % [String(it["name"]), ", ".join(w), "твой уровень" if _lv_on() else "твои силы"]
+		w.append("Чаще бьёт в больное место")
+	return "\n".join(w)
+
+# числа вещи (урон, броня, блок…) по одному: те же, что потом в рюкзаке. Случайное у вещи не показываем: в двух образцах оно разное
+func _craft_props(r: RecipeDef) -> Array[String]:
+	var out: Array[String] = []
+	if not _recipe_open(r):
+		return out
+	var it := _craft_sample(r)
+	if it.is_empty():
+		return out
+	var twin := _item_desc(_craft_sample(r)).replace(" | ", "\n").split("\n")
+	var rows := _item_desc(it).replace(" | ", "\n").split("\n")
+	for s: String in rows.slice(1):
+		if s in twin and not s.begins_with("Цена") and _craft_num.search(s) != null:
+			out.append(s)
+	return out
+
+var _craft_num := RegEx.create_from_string("^[^\\d,.:—(]{2,26} [+x−-]?\\d[^,.]*(?:\\.\\d+[^,.]*)?$")
+
+# вещь, какой она выйдет (пусто — чисел у неё нет)
+func _craft_sample(r: RecipeDef) -> Dictionary:
+	match r.gives:
+		6, 8, 13:
+			return _recipe_make(r)
+		7:
+			var kind := _weapon_title(r.item) if r.item != "" else _craft_alike()
+			return _at_hero_level(_make_weapon.bind(r.rarity, kind, true)) if kind != "" else {}
+	return {}
+
+# какого вида выйдет оружие без своего файла
+func _craft_alike() -> String:
+	return String(_weapon().get("n", ""))
+
+# ───── ИКОНКИ ЗАРАНЕЕ: по одной, пока игрок гуляет, чтобы окно открывалось уже с картинками ─────
+
+const WARM_GAP := 0.25      # секунд между иконками
+
+var _warm_list: Array[Callable] = []
+var _warm_at := 0
+var _warm_t := 3.0
+
+func _card_tick() -> void:
+	super()
+	if scr != "play" or not IconVox.def().enabled:
+		return
+	_warm_t -= get_process_delta_time()
+	if _warm_t > 0.0 or not IconFine.idle():
+		return
+	_warm_t = WARM_GAP
+	if _warm_at >= _warm_list.size():      # круг пройден: через минуту ещё раз, могли открыться новые рецепты
+		_warm_t = 60.0 if not _warm_list.is_empty() else WARM_GAP
+		_warm_list = _craft_warm_list()
+		_warm_at = 0
+		return
+	_warm_list[_warm_at].call()
+	_warm_at += 1
+
+func _craft_warm_list() -> Array[Callable]:
+	var out: Array[Callable] = []
+	var mats := {}
+	for r: RecipeDef in _recipes():
+		if _recipe_open(r) and _recipe_on(r):
+			out.append(_recipe_icon.bind(r))
+			mats.merge(_recipe_needs(r))
+	for id: String in mats:
+		out.append(func() -> void: _item_icon(_mat_item(id)))
+	return out
 
 # картинка вещи, которую не жалко показать: сама вещь случайная, поэтому только вид
 func _recipe_icon(r: RecipeDef) -> Texture2D:

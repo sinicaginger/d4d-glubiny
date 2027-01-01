@@ -527,10 +527,11 @@ func _mob3d_forget() -> void:
 
 # взрослая фигура вместо детёныша (tools/beasts, config/anime.tres → grown_level): другая модель, повадки и рост врага те же
 func _mob3d_grow(e: Dictionary) -> void:
-	if bool(e.get("grown", false)) or String(e["kind"]) == "boss" or not AnimeBeast.mob_grows(Game.enemy_defs.get(e["kind"])):
+	if bool(e.get("grown", false)) or String(e["kind"]) == "boss":
 		return
-	e["grown"] = true
-	_mob3d_redo(e)
+	e["grown"] = true      # помним и при выключенной галочке: включат — вырастет на глазах
+	if AnimeBeast.mob_grows(Game.enemy_defs.get(e["kind"])):
+		_mob3d_redo(e)
 
 # полоска жизни и метки — над головой лунатика, а не картинки, по которой он был ростом раньше
 func _luna_h(e: Dictionary) -> void:
