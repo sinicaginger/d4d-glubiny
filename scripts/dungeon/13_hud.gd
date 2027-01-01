@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9j_big_mushroom.gd"
+extends "res://scripts/dungeon/12z9k_throw_things.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -396,6 +396,7 @@ func _layout_hud() -> void:
 		(hs["p"] as Control).position = Vector2(x0 + float(i) * (sz + 4.0), s.y - sz - 18.0)
 		_fill_slot(hs, inv[i] if i < inv.size() else {}, i == hot_sel)
 		(hs["hint"] as Label).text = _hot_label(i)
+	_th_mark_put()
 
 var _map_cv: Control = null      # рисует картинку карты под метками
 var _map_dim: Control = null     # затемнение под большой картой

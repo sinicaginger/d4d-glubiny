@@ -24,7 +24,9 @@ var _shot_k := -1.0         # сила вылетающей стрелы; −1 �
 var _throw_t := -1.0        # сколько держит клавишу броска; −1 — не держит
 var _aim_slot := -1
 var _aim_hit := ""          # что под прицелом: "", "body", "head"
-var _flying: Array[Dictionary] = []   # брошенное оружие: {node, mesh, vel, item, dmg, way, hit}
+var _throw_wait := {}       # отпустил клавишу: рука пошла вперёд, вещь вылетит через миг — {item, slot}
+var _throw_n := 0           # сколько раз герой уже бросал (до выхода из игры)
+var _flying: Array[Dictionary] = []   # брошенное: {node, spin, vel, item, dmg, way, hit, line, safe, slot}
 var _stuck: Array[Node3D] = []
 var _phys_d: PhysicalDef
 var _phys_md := ""
@@ -81,9 +83,12 @@ func _throw_key() -> bool:
 	var id: String = call("_skill_key", k)
 	return id == "" or int(call("_sk", id)) <= 0
 
+# оружие ближнего боя — всегда, остальное — с галочкой throw_any. Лук и посох этой клавишей стреляют
 func _can_throw() -> bool:
 	var it: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
-	return _phys().throw_on and not it.is_empty() and String(it["slot"]) == "weapon" and String(it.get("type", "melee")) == "melee" and not it.has("keep")
+	if not _phys().throw_on or it.is_empty() or it.has("keep") or String(it["slot"]) in ["bomb", "glow", "hook"]:
+		return false
+	return String(it.get("type", "melee")) == "melee" if String(it["slot"]) == "weapon" else _phys().throw_any
 
 # ввод и полёт. lmb, rmb — кнопки мыши в игре, f — щит на клавише. true — правая кнопка занята прицелом (щит на ней не поднимать)
 func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
@@ -156,15 +161,20 @@ func _aim_tick(delta: float, lmb: bool, rmb: bool, f: bool) -> bool:
 		if _throw_key():
 			if _throw_t >= 0.0:
 				_throw_t += delta * hk
-			elif attack_cd <= 0.0 and swing_t <= 0.0:
+			elif _throw_wait.is_empty() and attack_cd <= 0.0 and swing_t <= 0.0:
 				_throw_t = 0.0
 		elif _throw_t >= 0.0:
 			if _throw_t > 0.08:
-				_throw_weapon()
+				_throw_go()
 			_throw_t = -1.0
 	else:
 		_throw_t = -1.0
-	var kind := "throw" if _throw_t >= 0.0 else (what if rmb or _drawing or _arming or aim_keep else "")
+	if not _throw_wait.is_empty() and (swing_what != "throw" or swing_t <= 1.0 - CFG.hero_hit_moment):
+		var w := _throw_wait
+		_throw_wait = {}
+		if swing_what == "throw" and free and hot_sel == int(w["slot"]) and is_same(inv[hot_sel], w["item"]):
+			_throw_weapon()
+	var kind := "throw" if _throw_t >= 0.0 or not _throw_wait.is_empty() else (what if rmb or _drawing or _arming or aim_keep else "")
 	aim_on = kind != ""
 	if aim_on:
 		aim_kind = kind
@@ -323,21 +333,47 @@ func _stick_arrow(p: Dictionary, pos: Vector3, vel: Vector3) -> void:
 		_arrow_stay(pos, vel)
 	super(p, pos, vel)
 
-# ───── МЕТНУТЬ ОРУЖИЕ ─────
+# ───── БРОСИТЬ ТО, ЧТО В РУКЕ ─────
+# Что делает вещь, упав, и где она потом лежит — 12z9k_throw_things.gd.
+
+func _is_weapon(it: Dictionary) -> bool:
+	return String(it.get("slot", "")) == "weapon"
+
+# отпустил клавишу: замах переходит в бросок, вещь вылетает, когда рука впереди
+func _throw_go() -> void:
+	var pd := _phys()
+	var it: Dictionary = inv[hot_sel]
+	if stamina < (pd.throw_cost if _is_weapon(it) else pd.item_cost) * 0.5:
+		_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
+		return
+	_throw_wait = {"item": it, "slot": hot_sel}
+	swing_t = 1.0
+	swing_pending = false
+	swing_what = "throw"
+	attack_cd = maxf(attack_cd, 0.5)
+
+# с какой скоростью полетит вещь
+func _throw_vel(it: Dictionary, dir: Vector3) -> Vector3:
+	return dir * _phys().throw_speed if _is_weapon(it) else dir * _phys().item_speed + Vector3(0, _phys().item_up, 0)
+
+# сколько метров летит прямо, дальше падает
+func _throw_line(it: Dictionary) -> float:
+	return _phys().throw_straight if _is_weapon(it) else 0.0
 
 func _throw_weapon() -> void:
 	var pd := _phys()
-	if stamina < pd.throw_cost * 0.5:
-		_popup(player.global_position + _look_flat() * 1.5 + Vector3(0, 0.6, 0), "нет сил", Color(1.0, 0.9, 0.4))
-		return
-	stamina = maxf(0.0, stamina - pd.throw_cost)
 	var it: Dictionary = inv[hot_sel]
+	var arm := _is_weapon(it)
+	stamina = maxf(0.0, stamina - (pd.throw_cost if arm else pd.item_cost))
 	var dir := _aim_dir()
-	var dmg := (float(it["dmg"]) + _dmg_up(it)) * CFG.hero_damage * pd.throw_damage * (1.0 + float(S.get("melee", 0.0)))
-	inv[hot_sel] = {}
-	attack_cd = maxf(attack_cd, 0.4)
-	swing_t = 0.6
-	swing_pending = false
+	var dmg := (float(it["dmg"]) + _dmg_up(it)) * CFG.hero_damage * pd.throw_damage * (1.0 + float(S.get("melee", 0.0))) if arm else pd.item_damage * CFG.hero_damage
+	if int(it.get("count", 1)) > 1:   # из стопки — одну
+		it["count"] = int(it["count"]) - 1
+		it = it.duplicate(true)
+		it["count"] = 1
+	else:
+		inv[hot_sel] = {}
+	_throw_n += 1
 	var n := Node3D.new()
 	world_root.add_child(n)
 	n.global_position = _eye() + dir * 0.6
@@ -349,18 +385,18 @@ func _throw_weapon() -> void:
 		var m := MeshInstance3D.new()
 		m.mesh = body.mesh
 		m.material_override = _vs_material(true)
-		var s := CFG.weapon_back_size / maxf(0.01, maxf(body.size.x, maxf(body.size.y, body.size.z)))
+		var s := (CFG.weapon_back_size if arm else CFG.item_hand_size) / maxf(0.01, maxf(body.size.x, maxf(body.size.y, body.size.z)))
 		m.transform = Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * s), Vector3.ZERO)   # крутится плашмя к полёту, как топор
 		m.position = -(m.transform.basis * m.mesh.get_aabb().get_center())
 		if body.size != Vector3.ZERO and IconFine.on(body.path):      # в полёте та же модель, что в руке
 			var f := AnimeGear.weapon(body.path, body.ov)
 			m.mesh = f["mesh"]
 			m.material_override = f["mat"]
-			m.transform = Transform3D(m.transform.basis, Vector3.ZERO) * AnimeGear.fit(body.path, f["mesh"], body.size)
+			m.transform = Transform3D(m.transform.basis, Vector3.ZERO) * (AnimeGear.fit(body.path, f["mesh"], body.size) if arm else IconFine.seat(f["mesh"], body.size))
 		spin.add_child(m)
 	else:
 		spin.add_child(_sprite3d(_item_tex(it), 0.03, 0.0))
-	_flying.append({"node": n, "spin": spin, "vel": dir * pd.throw_speed, "item": it, "dmg": dmg, "way": 0.0, "hit": [], "safe": player.global_position, "slot": hot_sel})
+	_flying.append({"node": n, "spin": spin, "vel": _throw_vel(it, dir), "item": it, "dmg": dmg, "way": 0.0, "hit": [], "line": _throw_line(it), "safe": player.global_position, "slot": hot_sel})
 	Audio.play("swing", player.global_position)
 	Audio.voice("attack", player.global_position)
 	_recalc()
@@ -381,7 +417,7 @@ func _fly_tick(delta: float) -> void:
 		var n: Node3D = f["node"]
 		var vel: Vector3 = f["vel"]
 		f["way"] = float(f["way"]) + vel.length() * delta
-		if float(f["way"]) > _phys().throw_straight:
+		if float(f["way"]) > float(f["line"]):
 			vel.y -= 14.0 * delta
 			f["vel"] = vel
 		(f["spin"] as Node3D).rotate_x(-delta * 17.0)
@@ -412,8 +448,10 @@ func _fly_tick(delta: float) -> void:
 			if at == Vector3.INF:
 				continue
 			var head := _is_head(e, at)
-			_hit_enemy(e, float(f["dmg"]) * (1.3 if head else 1.0), vel, _phys().throw_push, _phys().throw_stun, String((f["item"] as Dictionary).get("ench", "")))
-			_hitstop(0.08)
+			var arm := _is_weapon(f["item"])
+			_hit_enemy(e, float(f["dmg"]) * (1.3 if head else 1.0), vel, _phys().throw_push if arm else _phys().item_push, _phys().throw_stun if arm else 0.0, String((f["item"] as Dictionary).get("ench", "")))
+			f["foe"] = e
+			_hitstop(0.08 if arm else 0.03)
 			shake = maxf(shake, 0.18)
 			end = at
 			stop = true
@@ -424,10 +462,10 @@ func _fly_tick(delta: float) -> void:
 					_break_barrel(bi)
 					stop = true
 					break
-		if _walk(_cell_of(end)):
+		if _throw_safe(end):
 			f["safe"] = end
 		n.global_position = end
-		if stop and _thread_turn(f):
+		if stop and _is_weapon(f["item"]) and _thread_turn(f):
 			Audio.play("block", end)
 			continue
 		if stop:
@@ -435,7 +473,24 @@ func _fly_tick(delta: float) -> void:
 			n.queue_free()
 			_burst(end, Color(0.85, 0.85, 0.8), 6, 3.0)
 			Audio.play("block", end)
-			_drop_item(_ground(f["safe"]), f["item"])   # лежит там, где упало: подойди и подбери
+			_throw_land(f, end)
+
+# можно ли оттуда потом забрать вещь → 12z9k_throw_things.gd
+func _throw_safe(p: Vector3) -> bool:
+	return _walk(_cell_of(p))
+
+# упало: at — где ударилось, f.safe — последнее место пути, куда можно дойти → 12z9k_throw_things.gd
+func _throw_land(f: Dictionary, _at: Vector3) -> void:
+	_drop_item(_ground(f["safe"]), f["item"])   # лежит там, где упало: подойди и подбери
+
+# чем бьёт герой, когда оружия в руке нет: кулаки — прямой, второй прямой, боковой; вещью — как палкой; бросок — из-за головы (зовёт dungeon.gd)
+func _bare_pose(st: HeroStrike) -> void:
+	if swing_t <= 0.0:
+		return
+	match swing_what:
+		"fist": st.form = [HeroStrike.JAB, HeroStrike.CROSS, HeroStrike.HOOK][clampi(combo_step, 0, 2)]
+		"item": st.form = -1
+		"throw": st.form = HeroStrike.THROW
 
 # ───── ВИД: прицел, дуга, стрела на тетиве ─────
 
@@ -486,7 +541,8 @@ func _aim_draw() -> void:
 		_aim_cv.draw_arc(c, r + 6.0, -PI * 0.5, -PI * 0.5 + TAU * draw_k, 40, Color(col, 0.75 * aim_k), 2.0, true)
 
 func _arc_frame() -> void:
-	var on := aim_on and (aim_kind == "bomb" or aim_kind == "glow") and scr == "play"
+	var thr := aim_kind == "throw" and _phys().throw_arc and _throw_t >= 0.0
+	var on := aim_on and (aim_kind == "bomb" or aim_kind == "glow" or thr) and scr == "play"
 	if not is_instance_valid(_arc):
 		if not on:
 			return
@@ -521,6 +577,9 @@ func _arc_frame() -> void:
 		var gd: GlowDef = call("_glow_def")
 		v = dir * gd.speed + Vector3(0, gd.up, 0)
 	v += player.velocity * 0.5
+	if thr:
+		_arc_throw(dir)
+		return
 	var g := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 	var damp := float(ProjectSettings.get_setting("physics/3d/default_linear_damp", 0.1))   # воздух чуть тормозит брошенное
 	var p := _eye() + dir * 0.6
@@ -537,6 +596,31 @@ func _arc_frame() -> void:
 			end = true
 		pts.append(nx)
 		p = nx
+	_arc_put(pts)
+
+# дуга вещи из руки: те же шаги, что в _fly_tick
+func _arc_throw(dir: Vector3) -> void:
+	var it: Dictionary = inv[hot_sel]
+	var v := _throw_vel(it, dir)
+	var line := _throw_line(it)
+	var p := _eye() + dir * 0.6
+	var pts: Array[Vector3] = [p]
+	var way := 0.0
+	var space := player.get_world_3d().direct_space_state
+	while pts.size() < 300 and way < 90.0:
+		way += v.length() / 60.0
+		if way > line:
+			v.y -= 14.0 / 60.0
+		var nx := p + v / 60.0
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, nx, SEE_MASK, [player.get_rid()]))
+		if not h.is_empty() and not h["collider"] is CharacterBody3D:
+			pts.append(h["position"])
+			break
+		pts.append(nx)
+		p = nx
+	_arc_put(pts)
+
+func _arc_put(pts: Array[Vector3]) -> void:
 	var mm := _arc.multimesh
 	for i in ARC_DOTS:
 		var last := i == ARC_DOTS - 1

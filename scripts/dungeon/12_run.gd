@@ -150,6 +150,7 @@ func _new_run(c: int) -> void:
 	iframes = 0.0
 	attack_cd = 0.0
 	swing_t = 0.0
+	swing_what = ""
 	swing_pending = false
 	blocking = false
 	guard_break = 0.0

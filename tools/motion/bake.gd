@@ -17,6 +17,10 @@ const LIST := [
 	["UAL2", "Sword_Regular_C", "cut_c", false],
 	["UAL1", "Sword_Attack", "cut_down", false],
 	["UAL1", "Roll", "roll", false],
+	["UAL1", "Punch_Jab", "cut_jab", false],
+	["UAL1", "Punch_Cross", "cut_cross", false],
+	["UAL2", "Melee_Hook+Melee_Hook_Rec", "cut_hook", false],
+	["UAL2", "OverhandThrow", "cut_throw", false],
 ]
 # наша кость → имена в файлах
 const NAMES := {

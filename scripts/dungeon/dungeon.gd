@@ -702,6 +702,8 @@ func _physics_process(delta: float) -> void:
 		swing_pending = false
 		_do_melee_hit()
 	swing_t = maxf(0.0, swing_t - delta * CFG.hero_swing_speed * _swing_k() * _hero_k())
+	if swing_t <= 0.0:
+		swing_what = ""
 
 	_q = Time.get_ticks_usec()
 	_update_flow(delta)
@@ -1547,10 +1549,11 @@ func _tp_strike(model: Node) -> void:
 	st.power = CFG.strike_finisher if combo_step == 2 and CFG.combo_enabled and CFG.combo_window > 0.0 else 1.0
 	var held: Dictionary = inv[hot_sel] if inv.size() > hot_sel else {}
 	if not held.is_empty() and String(held["slot"]) != "weapon":
-		st.kind = 0   # выпить, бросить — старый взмах рукой
+		st.kind = HeroStrike.SLASH if swing_what != "" else 0   # бьёт тем, что в руке, или бросает; выпить — старый взмах рукой
 	else:
 		st.kind = HeroStrike.SLASH if String(_weapon().get("type", "melee")) == "melee" else HeroStrike.SHOT
 	_fight_pose(st)   # вид взмаха и заряд (11a3_charge.gd)
+	_bare_pose(st)    # кулаки, вещь в руке и бросок (11a_aim.gd)
 
 const SHIELD_HAND := 0.02      # от запястья до ремня на изнанке щита, м: кисть — под ремнём
 
