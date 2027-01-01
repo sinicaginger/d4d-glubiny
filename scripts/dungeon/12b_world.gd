@@ -2751,22 +2751,22 @@ func _needs_tick(delta: float) -> void:
 	else:
 		var run := Vector2(player.velocity.x, player.velocity.z).length() > MOVE_SPEED * 0.8
 		need_rest = maxf(0.0, need_rest - tire * (1.5 if run else 1.0) * dt)
-	# надпись слева внизу — только когда есть что сказать
+	# надпись слева внизу — только когда есть что сказать, и одним словом. Что с этим делать, говорят подсказки справа внизу и «Заметки» (config/guide_tips, state)
 	var items: Array = []
 	if need_warm < 50.0:
-		items.append({"text": "Холодно" if need_warm < 25.0 else "Прохладно", "hint": "тепло у огня и дома" if need_warm < 25.0 else "",
+		items.append({"text": "Холодно" if need_warm < 25.0 else "Прохладно",
 			"frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	if need_rest < 50.0:
-		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость", "hint": "силы возвращают сон и отдых (%s)" % CFG.key_sit if need_rest < 25.0 else "",
+		items.append({"text": "Нет сил" if need_rest < 25.0 else "Усталость",
 			"frac": need_rest / 100.0, "col": Color(1.0, 0.85, 0.55), "rest": true})
 	if warm_src and need_warm < 99.0 and (need_warm < 60.0 or sitting):
-		items.append({"text": "Греешься", "hint": "", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
+		items.append({"text": "Греешься", "frac": need_warm / 100.0, "col": Color(1.0, 0.6, 0.35)})
 	if _wet > 0.0 and need_warm < 90.0 and not warm_src:
 		for q: Dictionary in items:
 			if String(q["text"]) in ["Холодно", "Прохладно"]:
 				items.erase(q)
 				break
-		items.append({"text": "Мокнешь", "hint": "сухо под крышей, под зонтиком и в дождевике, тепло у огня", "frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
+		items.append({"text": "Мокнешь", "frac": need_warm / 100.0, "col": Color(0.62, 0.8, 1.0)})
 	_climate_items(items)
 	for it: Dictionary in items:
 		_needs_now[String(it["text"])] = _t
@@ -2788,7 +2788,7 @@ func _needs_tick(delta: float) -> void:
 			line = false
 	var key := ""
 	for i2: Dictionary in items:
-		key += "%s|%s|%d;" % [i2["text"], i2["hint"], int(float(i2["frac"]) * 20.0)]
+		key += "%s|%d;" % [i2["text"], int(float(i2["frac"]) * 20.0)]
 	if key != _needs_shown:
 		_needs_shown = key
 		if hud_ui.has_method("set_needs"):
@@ -2816,18 +2816,13 @@ func _rain_wet() -> float:
 			k *= 0.4
 	return k
 
-# без слов: полоски слева внизу, а что с этим делать — один раз подсказкой справа
-var _needs_told := {}   # надпись → когда сказана
+# без слов: полоски слева внизу
 var _needs_now := {}    # надпись → когда была верна (заметки: 13e1_notes.gd)
 func _needs_bars(items: Array) -> void:
 	var list: Array = [{"key": "temp", "v": _temp_now()}, {"key": "rest", "v": need_rest / 100.0}]
 	for it: Dictionary in items:
 		var t := String(it["text"])
-		if String(it["hint"]) != "":
-			if _t - float(_needs_told.get(t, -999.0)) > 90.0:
-				_log("%s: %s" % [t, it["hint"]], it["col"])
-			_needs_told[t] = _t   # пока плохо, молчим: полоска и так видна
-		elif not t in ["Прохладно", "Холодно", "Усталость", "Греешься", "Остываешь", "Жарко"]:
+		if not t in ["Прохладно", "Холодно", "Мокнешь", "Мороз", "Замерзаешь", "Усталость", "Нет сил", "Греешься", "Остываешь", "Жарко", "Тепловой удар"]:
 			list.append({"key": t, "v": float(it["frac"]), "text": t, "col": it["col"]})
 	hud_ui.set_states(list, [0, 1, -1, -1][CFG.state_bars])
 

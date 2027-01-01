@@ -326,15 +326,15 @@ func _climate_items(items: Array) -> void:
 	var cold := Color(0.62, 0.8, 1.0)
 	if _clim > 0.01 and not _clim_cover and need_cool < 90.0:
 		var t := "Тепловой удар" if need_cool <= 0.0 else "Жарко"
-		items.append({"text": t, "hint": "прохладно под зонтиком и в тени" if _has_umbrella() else "прохладно в тени и в воде", "frac": need_cool / 100.0, "col": hot if need_cool > 25.0 else Color(1.0, 0.4, 0.25)})
+		items.append({"text": t, "frac": need_cool / 100.0, "col": hot if need_cool > 25.0 else Color(1.0, 0.4, 0.25)})
 	elif need_cool < 70.0:
-		items.append({"text": "Остываешь", "hint": "", "frac": need_cool / 100.0, "col": Color(0.7, 0.92, 0.95)})
+		items.append({"text": "Остываешь", "frac": need_cool / 100.0, "col": Color(0.7, 0.92, 0.95)})
 	if _clim < -0.01 and need_warm < 90.0 and _warm_worn() < 0.99:
 		for i in range(items.size() - 1, -1, -1):
 			if String(items[i]["text"]) in ["Холодно", "Прохладно", "Мокнешь"]:
 				items.remove_at(i)
 		if not items.any(func(q: Dictionary) -> bool: return String(q["text"]) == "Греешься"):
-			items.append({"text": "Замерзаешь" if need_warm <= 0.0 else "Мороз", "hint": "тепло у огня и в тёплой одежде", "frac": need_warm / 100.0, "col": cold})
+			items.append({"text": "Замерзаешь" if need_warm <= 0.0 else "Мороз", "frac": need_warm / 100.0, "col": cold})
 
 # полоска на нуле в опасном климате — здоровье уходит понемногу, мимо брони и щита
 func _climate_damage(dt: float) -> void:
