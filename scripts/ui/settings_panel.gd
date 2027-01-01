@@ -5,6 +5,8 @@ extends Control
 
 signal closed
 
+const AirWindow := preload("res://scripts/ui/air_window.gd")
+
 @export var allow_reset := true   ## показывать кнопку «Сбросить прогресс»
 
 # списки: ключ Gfx → [узел, [[надпись, значение], …]]
@@ -99,6 +101,8 @@ func _ready() -> void:
 		var c := _node(n)
 		c.mouse_entered.connect(_hint.bind(n))
 		c.focus_entered.connect(_hint.bind(n))
+	AirWindow.make($Margin/Panel, "right")
+	AirWindow.make(%CreditsPanel.get_node("Center/Panel"), "both")
 	visibility_changed.connect(_shown)
 	_shown()
 
