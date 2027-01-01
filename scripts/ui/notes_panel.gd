@@ -90,7 +90,7 @@ func _button(text: String, act: Callable) -> Button:
 # размеры и расстояния — config/ui_look.tres; карточки делят то, что осталось
 func _sizes() -> void:
 	var d := UiLook.def()
-	var s := Vector2(d.notes_wide, d.notes_tall).min(get_viewport_rect().size - Vector2(40, 110))
+	var s := Vector2(d.notes_wide, d.notes_tall).min(get_viewport_rect().size - Vector2(40.0, 2.0 * (d.tabs_top + d.tabs_under + 35.0)))   # посередине, но не на вкладках
 	_box.custom_minimum_size = s
 	_row.add_theme_constant_override("separation", d.notes_side)
 	_tabs.add_theme_constant_override("separation", d.notes_rows)
