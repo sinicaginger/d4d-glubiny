@@ -31,7 +31,7 @@ func _needs_tick(delta: float) -> void:
 	var want := clampf((NF_COLD - need_warm) / NF_COLD, 0.0, 1.0) * wd.cold_look if _nf_on() and surface else 0.0
 	_nf_frost = move_toward(_nf_frost, want, delta * 0.35)
 	_nf_draw()
-	_nf_breath(delta, out and wd.cold_breath and _clim < 0.01 and (_is_night() or _clim < -0.2))
+	_nf_breath(delta, out and wd.cold_breath and _clim < 0.01 and (_is_night() or _clim < -0.2 or _wet > 0.2))
 	_nf_shiver(_nf_on() and wd.cold_shiver and need_warm < 30.0 and surface)
 
 func _dom_inside_any() -> bool:
