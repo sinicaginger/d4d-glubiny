@@ -13,7 +13,7 @@ var _nx_t := 0.0
 var _nx_at := Vector3.INF      # куда идти за тем, чего не хватает; INF — некуда или незачем
 var _nx_pic: Texture2D = null
 var _nx_for := ""              # чего не хватает: материал или имя файла дела
-var _nx_junk := Vector3.INF    # ближайший ржавый хлам, пока вышке не хватает деталей
+var _nx_junk := Vector3.INF    # ближайший старый хлам, пока вышке не хватает деталей
 var _nx_home := false          # плашка позвала на вкладку «Дом»
 
 # ───── ЧТО ГЕРОЙ УЖЕ ДЕРЖАЛ ─────
@@ -231,7 +231,7 @@ func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 	if _nx_junk.is_finite():
 		var at := _nx_badge(_nx_junk, _item_icon(_mat_item(DT_PART)), origin, px, clip)
 		if big_map and at.is_finite():
-			_map_spot_goal(at, "Ржавый хлам, в нём бывают детали")
+			_map_spot_goal(at, "Старый хлам, в нём бывают детали")
 	if _nx_at.is_finite() and _nx_pic != null and _guided().next_map:
 		_nx_badge(_nx_at, _nx_pic, origin, px, clip)
 
