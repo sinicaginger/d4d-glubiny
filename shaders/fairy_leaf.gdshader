@@ -3,6 +3,8 @@ shader_type spatial;
 // Точка — середина карточки, UV2 — угол карточки в метрах; COLOR: r — светлее или темнее, g — второй цвет, b — треплет ветер, a — 1: висит отвесно
 render_mode cull_disabled, skip_vertex_transform;
 #include "res://shaders/blight.gdshaderinc"
+#include "res://shaders/sun_cast.gdshaderinc"
+uniform vec2 body = vec2(6.0, 8.0);      // поперечник и рост того, что само себя не затеняет, м
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 c_light : source_color = vec3(0.8, 0.9, 0.4);
 uniform vec3 c_mid : source_color = vec3(0.4, 0.7, 0.3);
@@ -99,10 +101,12 @@ void fragment() {
 	shade = mix(ALBEDO * dot(shade, vec3(0.333)) / dot(was, vec3(0.333)), shade, same);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	LIGHT_VERTEX = VERTEX + NORMAL * 1.2;            // тень от соседних карточек не пестрит по кроне
+	// тень от соседних карточек не пестрит по кроне, а чужую спрашиваем уже за кроной
+	LIGHT_VERTEX = VERTEX + (sun_cast.w * sun_cast_day > 0.0 ? cast_step_big(VIEW_MATRIX, body.x, body.y) : NORMAL * 1.2);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left_big(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float n = dot(NORMAL, LIGHT) * 0.8 + tone;
 	float a = LIGHT_IS_DIRECTIONAL ? mix(0.25, 1.0, ATTENUATION) : ATTENUATION;
 	float k = smoothstep(-soft, soft, n + 0.02) * a;
@@ -111,7 +115,7 @@ void light() {
 	float back = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 3.0) * through * a;
 	c += top * back * (0.6 + tone);
 	// тёплое солнце не красит всё в жёлтый: половина его цвета уходит в белый
-	vec3 lc = mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.55, 0.15))), LIGHT_COLOR, LIGHT_IS_DIRECTIONAL ? 0.35 : 1.0);
+	vec3 lc = mix(vec3(dot(sunny, vec3(0.3, 0.55, 0.15))), sunny, LIGHT_IS_DIRECTIONAL ? 0.35 : 1.0);
 	// край комка светится против неба
 	c += mix(lit, top, 0.6) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * 0.45 * k * (1.0 - deco) * mix(0.35, 1.0, clumps);
 	DIFFUSE_LIGHT += lc / PI * c / ALBEDO * (LIGHT_IS_DIRECTIONAL ? 0.62 : 0.8);

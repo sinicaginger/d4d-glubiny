@@ -2,6 +2,8 @@ shader_type spatial;
 // Стволы сказочных деревьев и грибы (scripts/common/fairy_mesh.gd): цвет в вершинах, нарисованные полосы коры, мох сверху, свет в два тона.
 // COLOR.a — сколько полос; UV: x — вокруг ствола, y — метры вдоль
 #include "res://shaders/blight.gdshaderinc"
+#include "res://shaders/sun_cast.gdshaderinc"
+uniform vec2 body = vec2(1.2, 9.0);      // поперечник и рост того, что само себя не затеняет, м
 uniform float moss = 0.0;
 uniform vec3 moss_color : source_color = vec3(0.4, 0.6, 0.2);
 uniform float soft = 0.38;
@@ -76,9 +78,11 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	AO = 0.85;                     // под кроной неба почти не видно
+	LIGHT_VERTEX = VERTEX + cast_step(VIEW_MATRIX, body.x, body.y);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float n = dot(NORMAL, LIGHT);
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.1, 0.7, ATTENUATION) : ATTENUATION;
 	// у самой границы света тень от собственных граней рябит — там её заменяет сам поворот к солнцу
@@ -86,6 +90,6 @@ void light() {
 	float k = smoothstep(0.0, soft * 1.6, n) * a;
 	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? shade * (0.95 + 0.25 * n) : vec3(0.0), ALBEDO, k);
 	c *= 1.0 + 0.16 * smoothstep(-soft, soft, n - 0.6) * a;
-	vec3 lc = mix(vec3(dot(LIGHT_COLOR, vec3(0.3, 0.55, 0.15))), LIGHT_COLOR, LIGHT_IS_DIRECTIONAL ? 0.35 : 1.0);   // тёплое солнце не красит кору в рыжий
+	vec3 lc = mix(vec3(dot(sunny, vec3(0.3, 0.55, 0.15))), sunny, LIGHT_IS_DIRECTIONAL ? 0.35 : 1.0);   // тёплое солнце не красит кору в рыжий
 	DIFFUSE_LIGHT += lc / PI * c / ALBEDO * 0.8;
 }

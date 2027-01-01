@@ -2,6 +2,7 @@ shader_type spatial;
 // Аниме-вещи героя (AnimeGear): та же рисовка, что у героя из файла (vrm_toon), плюс металл с нарисованным отражением неба и земли.
 // Цвет вершины — тень в углублениях; его прозрачность 0 — место светится само. Маска: R — ткань, G — блеск, B — металл.
 render_mode cull_disabled, specular_disabled;
+#include "res://shaders/sun_cast.gdshaderinc"
 
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
 uniform sampler2D mask : filter_linear_mipmap_anisotropic, hint_default_black;
@@ -73,9 +74,11 @@ void fragment() {
 	float fr = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
 	EMISSION = ALBEDO * (lift + glow) + ALBEDO * smoothstep(0.35, 0.6, fr) * rim * mix(0.5, 0.9, k.b) * (look == 0 ? 1.0 : 0.3) + t * (1.0 - COLOR.a) * 0.9;
 	ROUGHNESS = 1.0;
+	LIGHT_VERTEX = VERTEX + cast_step(VIEW_MATRIX, 0.7, 1.9);
 }
 
 void light() {
+	vec3 sunny = LIGHT_COLOR * cast_left(ATTENUATION, LIGHT, VIEW_MATRIX, LIGHT_IS_DIRECTIONAL);
 	float d = dot(NORMAL, LIGHT);
 	float a = LIGHT_IS_DIRECTIONAL ? smoothstep(0.15, 0.7, ATTENUATION) : ATTENUATION;
 	if (look > 0) {
@@ -98,21 +101,21 @@ void light() {
 			lit = lit * lit * (3.0 - 2.0 * lit) * a;
 			q = mix(sh * 0.87, vec3(1.0), lit);
 		}
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * q * 0.76;
+		DIFFUSE_LIGHT += sunny / PI * q * 0.76;
 		vec3 tone = mix(vec3(0.45), ALBEDO * 2.0 + 0.12, gloss.y);
 		float sp = look == 1 ? smoothstep(mix(0.965, 0.90, gloss.y), mix(0.972, 0.915, gloss.y), hh) * 0.6 : pow(hh, mix(12.0, 130.0, gloss.x)) * (look == 3 ? 1.4 : 0.9);
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sp * gloss.x * lit * tone;
+		SPECULAR_LIGHT += sunny / PI * sp * gloss.x * lit * tone;
 		// светлый край со стороны солнца
 		float edge = (1.0 - nv) * smoothstep(-0.6, 0.3, d);
 		float k = look == 1 ? smoothstep(0.54, 0.60, edge) * 0.60 + smoothstep(0.70, 0.76, 1.0 - nv) * 0.14 : (look == 2 ? smoothstep(0.45, 0.85, edge) * 0.50 : pow(1.0 - nv, 4.0) * 0.40);
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * border * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, a) * (1.0 - deep);
+		SPECULAR_LIGHT += sunny / PI * sun * k * border * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, a) * (1.0 - deep);
 	} else {
 	float e = smoothstep(-soft, soft, d - 0.02) * a;
 	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? vec3(0.60, 0.53, 0.68) * 0.72 : vec3(0.0), vec3(1.0), e);
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * c * 0.74;
+	DIFFUSE_LIGHT += sunny / PI * c * 0.74;
 	vec3 h = normalize(LIGHT + VIEW);
 	float s = pow(max(dot(NORMAL, h), 0.0), mix(12.0, 130.0, gloss.x));
 	s = mix(s, smoothstep(0.35, 0.55, s), 0.6) * gloss.x * e;
-	SPECULAR_LIGHT += LIGHT_COLOR / PI * s * mix(vec3(0.35), ALBEDO * 1.9 + 0.12, gloss.y);
+	SPECULAR_LIGHT += sunny / PI * s * mix(vec3(0.35), ALBEDO * 1.9 + 0.12, gloss.y);
 	}
 }
