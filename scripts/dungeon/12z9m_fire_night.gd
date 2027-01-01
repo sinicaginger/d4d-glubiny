@@ -203,7 +203,7 @@ func _craft_make(i: int, now: bool) -> void:
 # за краем света бродят всю ночь, и спать это не мешает. Мешает тот, кто уже зашёл в круг
 func _fn_quiet() -> bool:
 	var at: Vector3 = _light_near("fire")["pos"]
-	var r := _camp().fire_safe + 0.5
+	var r := maxf(1.5, _camp().fire_safe - 1.5)   # глаза толпятся у самого края и чуть заходят за него
 	for e: Dictionary in enemies:
 		if not is_instance_valid(e["node"]) or float(e["hp"]) <= 0.0 or e.has("hid") or not (e["node"] as Node3D).visible:
 			continue
