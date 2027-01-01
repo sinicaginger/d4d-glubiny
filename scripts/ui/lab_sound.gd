@@ -33,7 +33,7 @@ static func fill(w: Control, rows: Control) -> void:
 	rows.add_child(w.ui._label("Голос героя: послушать и сравнить", 17))
 	var hv := HBoxContainer.new()
 	for k in 3:
-		var bv: Button = w.ui._button(["▶ нежный", "▶ спокойный", "▶ взрослый"][k], func() -> void: Audio.voice_try(k + 1))
+		var bv: Button = w.ui._button(["▶ писклявый аниме", "▶ спокойный", "▶ взрослый"][k], func() -> void: Audio.voice_try(k + 1))
 		bv.set_meta("no_click", true)
 		hv.add_child(bv)
 	rows.add_child(hv)

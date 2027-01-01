@@ -144,7 +144,7 @@ func _beast_home(d: EnemyDef) -> String:
 	return ", ".join(out)
 
 const BEAST_AI := {"melee": "подходит и бьёт", "swarm": "окружает и кусает с боков", "ranged": "держится поодаль и стреляет", "leaper": "прыгает издалека",
-	"exploder": "подкрадывается и взрывается", "guard": "закрыт щитом спереди, бей сбоку или пинком", "charger": "бьёт с разбега", "caster": "колдует и зовёт подмогу", "ambusher": "прячется и ждёт"}
+	"exploder": "подкрадывается и взрывается", "guard": "закрыт щитом спереди, бей сбоку", "charger": "бьёт с разбега", "caster": "колдует и зовёт подмогу", "ambusher": "прячется и ждёт"}
 
 func _beast_habit(d: EnemyDef) -> String:
 	return BEAST_AI.get(d.ai if d.ai != "auto" else _auto_ai(d.id), "")
