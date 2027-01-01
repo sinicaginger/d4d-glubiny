@@ -119,7 +119,8 @@ func _go_pause() -> void:
 	pause_ui.can_save(world_on and CFG.save_button)
 	# этаж — только там, где их несколько: в открытом мире этажей нет
 	var fl := " · этаж %d/%d" % [run_floor, last_floor] if not surface and last_floor > 1 else ""
-	pause_ui.open("%s · %s%s" % [_hero_title(), loc["name"], fl])
+	var at := String(call("_where_now"))   # настоящее место, как в строке сверху
+	pause_ui.open(_hero_title() + (" · " + at if at != "" else "") + fl)
 
 func _menu_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).physical_keycode == KEY_ESCAPE:

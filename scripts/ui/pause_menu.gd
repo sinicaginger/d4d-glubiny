@@ -41,6 +41,10 @@ func _air() -> void:
 	t.offset_top = -89.0 if on else 36.0
 	t.offset_bottom = 89.0 if on else 182.0
 	($Center as Control).anchor_top = 0.28 if on else 0.0
+	if on:   # прямо на мире полупрозрачные буквы не читаются
+		%Info.add_theme_color_override("font_color", Color.WHITE)
+	else:
+		%Info.remove_theme_color_override("font_color")
 	var box := $Center/Box/VBox as VBoxContainer
 	box.add_theme_constant_override("separation", d.menu_gap if on else 10)
 	for b in box.get_children():
