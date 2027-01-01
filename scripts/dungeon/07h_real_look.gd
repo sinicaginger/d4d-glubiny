@@ -216,7 +216,7 @@ func _rl_cave(cv: Dictionary) -> Node3D:
 	var uv := PackedVector2Array()
 	uv.resize(v.size())
 	var mesh := ArrayMesh.new()
-	for part: Array in [[out_i, sg_mat], [in_i, AnimeRock.mat() if AnimeRock.on() else rl_kit.stone_mat()]]:
+	for part: Array in [[out_i, sg_mat], [in_i, AnimeRock.hollow_mat() if AnimeRock.on() else rl_kit.stone_mat()]]:
 		if (part[0] as PackedInt32Array).is_empty():
 			continue
 		var arr := []
