@@ -230,6 +230,48 @@ func _parry_ring() -> void:
 		_sfx.flash(at, _sfxd().hit_size * 1.5, 0.5, _sfxd().tint, 0.0, 1.0)
 		_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, 1.6, 1.0, 1.0, _sfxd().tint)
 
+# ───── ВРАГ ПОБЕЖДЁН ─────
+
+func _sfx_puff() -> bool:
+	return CFG.death_puff and _sfxd().puff < 2 and _sfx_on()
+
+func _death_bits(pos: Vector3, e: Dictionary) -> void:
+	if bool(e.get("fell", false)) or not _sfx_puff():
+		super(pos, e)
+
+# белеет, вытягивается вверх и расходится светом. Миг тот же, что у круглого облачка: по PUFF_AT из него вылетает добыча
+func _death_pop(e: Dictionary) -> void:
+	if not _sfx_puff():
+		super(e)
+		return
+	var d := _sfxd()
+	var en: Node3D = e["node"]
+	var body: Node3D = e["m3d_h"] if is_instance_valid(e.get("m3d_h")) else e["spr"]
+	var full := body.scale
+	var h := float(e["h"]) * en.scale.y
+	var up := float(e.get("y", 0.0)) + h * 0.5
+	var col := d.tint.lerp(e["base_color"], d.puff_tint)
+	var white := ShaderMaterial.new()
+	white.shader = load(StrikeFx.WHITE)
+	white.set_shader_parameter("tint", col)
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		mi.material_overlay = white
+	var tw := en.create_tween()
+	tw.set_parallel(true)
+	tw.tween_method(func(k: float) -> void: white.set_shader_parameter("k", k), 0.0, 1.0, PUFF_AT * 0.6)
+	tw.tween_property(body, "scale", full * Vector3(0.72, 1.14, 0.72), PUFF_AT).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.chain().tween_callback(func() -> void:
+		en.hide()
+		_sfx_gone(en.global_position + Vector3(0, up, 0), h, col))
+
+func _sfx_gone(at: Vector3, h: float, col: Color) -> void:
+	if not _sfx_on() or at.distance_squared_to(player.global_position) > 80.0 * 80.0:
+		return
+	var d := _sfxd()
+	var s := clampf(h, 0.6, 5.0) * d.puff_size
+	_sfx.puff(at, s * 1.05, d.puff_time, col, d.puff)
+	_sfx.motes(Transform3D(Basis.IDENTITY, at), 1, s * 1.0, 1.6, d.puff_time * 1.5, col, 0.06 * sqrt(s))
+
 # ───── ЛЕТЯЩЕЕ И ВЗРЫВЫ ─────
 
 func _spawn_proj(pos: Vector3, dir: Vector3, spd: float, fp: bool, dmg: float, col: Color, big := 1.0, ex: Dictionary = {}) -> void:

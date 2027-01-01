@@ -4,7 +4,8 @@ extends Node3D
 ## Все вещи созданы заранее и берутся по кругу: в бою ничего не создаётся.
 ## Шейдеры видеокарта готовит под экраном загрузки (warm_list → _fx_list в 13f → ShaderWarm), а не во время первого удара.
 
-const COUNT := {"slash": 8, "streak": 28, "flash": 14, "wave": 6, "motes": 12}
+const COUNT := {"slash": 8, "streak": 28, "flash": 14, "wave": 6, "motes": 12, "puff": 8}
+const WHITE := "res://shaders/fx_white.gdshader"   # побеждённый белеет
 const MOTES := 56   # огоньков в одной сетке
 ## виды (StrikeFxDef.look): кромка, вуаль, нити, ширина вуали, искры
 const LOOKS := [
@@ -28,7 +29,7 @@ func _init(d: StrikeFxDef) -> void:
 			var n := MeshInstance3D.new()
 			var m := ShaderMaterial.new()
 			m.shader = sh
-			m.render_priority = 2 if k == "flash" or k == "motes" else 1
+			m.render_priority = 2 if k == "flash" or k == "motes" or k == "puff" else 1
 			n.mesh = mesh
 			n.material_override = m
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -45,7 +46,7 @@ static func _mesh(k: String) -> ArrayMesh:
 
 ## всё, что надо подготовить до первого удара: [шейдер, сетка]
 static func warm_list() -> Array:
-	return COUNT.keys().map(func(k: String) -> Array: return ["res://shaders/fx_%s.gdshader" % k, _mesh(k)])
+	return COUNT.keys().map(func(k: String) -> Array: return ["res://shaders/fx_%s.gdshader" % k, _mesh(k)]) + [[WHITE, _strip(1)]]
 
 # полоска из n кусков, вся форма — в шейдере
 static func _strip(n: int) -> ArrayMesh:
@@ -203,6 +204,16 @@ func wave(at: Vector3, radius: float, tall: float, life: float, col: Color) -> v
 	m.set_shader_parameter("tall", tall)
 	m.set_shader_parameter("age", 0.0)
 
+## побеждённый растаял: белый росчерк. style: 0 — вихрь лент, 1 — дымка полумесяцами (fx_puff.gdshader)
+func puff(at: Vector3, size: float, life: float, col: Color, style: int) -> void:
+	var f := _take("puff", life, col)
+	(f["n"] as Node3D).global_position = at
+	var m: ShaderMaterial = f["m"]
+	m.set_shader_parameter("size", size)
+	m.set_shader_parameter("near", minf(1.2, size * 0.6))
+	m.set_shader_parameter("style", style)
+	m.set_shader_parameter("age", 0.0)
+
 ## хвост за летящим: держится за node, пока тот жив, потом тает
 func trail(node: Node3D, width: float, length: float, col: Color) -> void:
 	var f := _take("streak", 999.0, col)
@@ -253,7 +264,7 @@ func tick(delta: float) -> void:
 					m.set_shader_parameter("melt", k)
 			"motes":
 				m.set_shader_parameter("t", f["t"])
-			"wave", "flash":
+			"wave", "flash", "puff":
 				m.set_shader_parameter("age", k)
 
 func clear() -> void:
