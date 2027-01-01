@@ -912,7 +912,7 @@ func _kill_enemy(i: int) -> void:
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
-	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+	_death_bits(pos, e)
 	var g: int = int(e["gold"])
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
@@ -999,6 +999,14 @@ func _kill_enemy(i: int) -> void:
 		_hitstop(0.035)
 	if kind == "boss":
 		_on_boss_dead(pos)
+
+# кубики, на которые он рассыпается (если он рассыпается по-новому, 13f_strike_fx.gd, их нет)
+func _death_bits(pos: Vector3, e: Dictionary) -> void:
+	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+
+# побеждённый рассыпается в своём размере (13f_strike_fx.gd), а не сжимается
+func _death_soft() -> bool:
+	return false
 
 # побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
 const PUFF_AT := 0.2
