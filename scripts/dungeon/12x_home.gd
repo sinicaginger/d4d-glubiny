@@ -183,6 +183,7 @@ func _surf_stations_build() -> void:
 	_dom_all = []
 	_dom_chest = {}
 	_dom_was_on = _dom_on()
+	_dom_was_roof = _domd().roof_shelter
 	if _dom_was_on:
 		for h: Dictionary in _dom_saved():
 			_dom_all.append(_dom_raise(h))
@@ -245,7 +246,8 @@ func _dom_raise(h: Dictionary) -> Dictionary:
 				if pool_map.size() > 0 and pool_map[_idx(n.x, n.y)] == 1:
 					hi = maxf(hi, float(liquid_lvl.get(n, hi)))   # землю пересоздали, и тут теперь вода
 				surf_props[n] = "home"
-				nomob_cells[n] = true
+				if _dom_shuts(h, r):
+					nomob_cells[n] = true
 	var rects := _dom_rects(o, rooms, R)
 	var mc := _cell_of(_dom_mid(o, rooms[0], R))
 	o.y = hi + HM_UP
@@ -258,6 +260,7 @@ func _dom_raise(h: Dictionary) -> Dictionary:
 	world_root.add_child(root)
 	b["root"] = root
 	_dom_shell(root, b, false)
+	_dom_rain(b)
 	for i in (h["items"] as Array).size():
 		_dom_item_show(b, h["items"][i])
 	for r: Rect2 in rects:
@@ -1898,6 +1901,46 @@ func _dom_inside() -> Dictionary:
 	var y := player.global_position.y - _dom_o(b).y
 	return b if y > 0.3 and y < _domd().wall_height else {}
 
+# ── дождь ──
+
+# где над плитами крыша: у готового дома — над всеми комнатами
+func _dom_roofed(h: Dictionary) -> Array[Vector2i]:
+	return _dom_cells(h["roof"]) if h.has("roof") else _dom_rooms(h)
+
+# сюда врагам хода нет. Плита под открытым небом — проходной двор
+func _dom_shuts(h: Dictionary, r: Vector2i) -> bool:
+	return not _domd().roof_shelter or not h.has("roof") or _dom_cells(h["roof"]).has(r)
+
+# дом считается домом: над ним есть хоть кусок крыши
+func _dom_shelter(b: Dictionary) -> bool:
+	return not _domd().roof_shelter or not _dom_roofed(b["h"]).is_empty()
+
+func _indoors(p: Vector3) -> bool:
+	if not super(p):
+		return false
+	var b := _dom_at(p)
+	return b.is_empty() or _dom_shuts(b["h"], _dom_room_at(b, p))
+
+func _on_build(p: Vector3) -> bool:
+	return super(p) or not _dom_at(p).is_empty()
+
+func _rain_off(p: Vector3) -> bool:
+	return super(p) and _dom_at(p).is_empty()
+
+func _rain_roof(p: Vector3) -> bool:
+	var b := _dom_at(p)
+	return super(p) if b.is_empty() else _dom_roofed(b["h"]).has(_dom_room_at(b, p))
+
+# под каждой крышей — невидимая коробка, капли в ней исчезают. Нет крыши — льёт на пол, стены ни при чём
+func _dom_rain(b: Dictionary) -> void:
+	var h: Dictionary = b["h"]
+	var top := _domd().wall_height + 0.3
+	for r: Rect2 in _dom_rects(Vector3.ZERO, _dom_roofed(h), b["R"]):
+		var c := GPUParticlesCollisionBox3D.new()
+		c.size = Vector3(r.size.x + 0.8, top + 0.5, r.size.y + 0.8)
+		c.position = Vector3(r.get_center().x, (top - 0.5) * 0.5, r.get_center().y)
+		(b["root"] as Node3D).add_child(c)
+
 func _house_through() -> Array[RID]:
 	var b := _dom_inside() if _domd().open_inside else {}
 	var out := super()
@@ -2012,6 +2055,9 @@ func _dom_sleep(it: Dictionary) -> void:
 			_say("Рядом кто-то есть, не до сна", 2.0)
 			return
 	var b: Dictionary = it["hm"]
+	if not _dom_shuts(b["h"], _dom_room_at(b, it["pos"])):
+		_say("Над кроватью нет крыши", 2.0)
+		return
 	_dom_bed = [int(b["h"]["cell"][0]), int(b["h"]["cell"][1]), float(it["it"]["x"]), float(it["it"]["z"])]
 	_dom_sleeping = true
 	var dist := _camp().tent_enemy_dist
@@ -2300,6 +2346,8 @@ func _dom_stop_show() -> void:
 	_dom_stop()
 
 # галочку сняли или вернули, поменяли цвета и размеры — дома перестраиваются на ходу
+var _dom_was_roof := true
+
 func _dom_hot(delta: float) -> void:
 	_dom_hot_t += delta
 	if _dom_hot_t < 0.7:
@@ -2318,8 +2366,9 @@ func _dom_hot(delta: float) -> void:
 			_dom_parts_a = []
 			_dom_was_on = not _dom_on()
 	_dom_md = md
-	if surface and _dom_was_on != _dom_on() and (scr == "play" or scr == "lab"):
+	if surface and (_dom_was_on != _dom_on() or _dom_was_roof != _domd().roof_shelter) and (scr == "play" or scr == "lab"):
 		_dom_was_on = _dom_on()
+		_dom_was_roof = _domd().roof_shelter
 		_dom_rebuild()
 
 func _dom_rebuild() -> void:

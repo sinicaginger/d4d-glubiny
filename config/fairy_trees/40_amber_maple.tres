@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="FairyTreeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/fairy_tree_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Янтарный клён"
+crown_tall = 0.62
+puff_big = 1.1
+leaf_form = 2
+leaf_light = Color(1.000, 0.698, 0.369, 1)
+leaf_mid = Color(0.933, 0.353, 0.235, 1)
+leaf_dark = Color(0.557, 0.145, 0.314, 1)
+leaf_two = Color(1.000, 0.604, 0.235, 1)
+leaf_two_part = 0.25
+bark_a = Color(0.76, 0.62, 0.45, 1)
+bark_b = Color(0.46, 0.33, 0.27, 1)
+lands = PackedStringArray("amber")
+often = 14.0
+tall = 9.0
+ragged = 0.45
+crown_form = 10
+puffs = 9
+twigs = 0.4
+crown_wide = 1.3
+clumps = 0.55
+airy = 0.2
+moss = 0.2
+trunk = 1
+trunk_bend = 2.4
+trunk_thick = 1.2
+veins = 1.0
+root_big = 2.0

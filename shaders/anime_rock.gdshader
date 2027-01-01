@@ -7,6 +7,11 @@ render_mode specular_disabled;
 uniform int look = 1;          // как у вещей и героя (config/anime.tres)
 uniform float gem = 0.0;       // самородок: блики и отсвет
 uniform float glow = 0.0;
+uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // рисунок сколов: стены плато
+uniform float pic_on = 0.0;    // сколько его видно
+uniform float pic_m = 9.0;     // метров на картинку, одинаково во все стороны: камень не тянется
+varying vec3 wpos;
+varying vec3 wnl;
 varying vec2 bl_xz;
 varying vec3 pos;
 varying vec3 nl;
@@ -29,6 +34,8 @@ float n3(vec3 p) {
 }
 
 void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnl = NORMAL * mat3(inverse(MODEL_MATRIX));
 	bl_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	shift = fract(MODEL_MATRIX[3].xyz * 0.137) * 17.0;      // у копий одного камня мазки разные
 	pos = VERTEX;
@@ -48,6 +55,14 @@ void fragment() {
 		c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))), 0.14);
 	}
 	c *= 1.0 + 0.10 * smoothstep(0.04, 0.14, paint) - 0.10 * smoothstep(0.06, 0.18, -paint);      // три ровных тона вместо шума
+	if (pic_on > 0.0) {
+		vec3 w = pow(abs(normalize(wnl)), vec3(6.0));
+		w /= w.x + w.y + w.z;
+		vec3 g = (wpos + shift * 3.0) / pic_m;
+		vec3 s = texture(pic, vec2(g.z, -g.y)).rgb * w.x + texture(pic, g.xz).rgb * w.y + texture(pic, vec2(g.x, -g.y)).rgb * w.z;
+		vec3 mean = textureLod(pic, vec2(0.5), 12.0).rgb;
+		c *= mix(vec3(1.0), pow(s / max(mean, vec3(0.02)), vec3(0.9)), pic_on);
+	}
 	float up = normalize(nl).y;
 	c *= mix(vec3(0.84, 0.82, 0.98), vec3(1.08, 1.05, 0.98), smoothstep(-0.4, 0.7, up));          // верх теплее, бока холоднее
 	c *= mix(0.62, 1.0, smoothstep(-0.05, 0.45, pos.y + (a - 0.5) * 0.3));                        // у земли темнее
@@ -55,11 +70,11 @@ void fragment() {
 	edge = smoothstep(0.52, 0.66, UV2.y + (b - 0.5) * 0.4 + (a - 0.58) * 0.9) * (1.0 - smoothstep(60.0, 140.0, far) * 0.6);
 	c = mix(c, c * 1.35 + vec3(0.055, 0.05, 0.045), edge * (gem > 0.5 ? 1.0 : 0.85));
 	// мох: ровное пятно на верхних гранях, край рваный, под ним тёмная черта
-	float mo = COLOR.a > 0.01 ? up - mix(1.02, 0.42, COLOR.a) + (n3(q * 0.8 + 5.0) - 0.5) * 0.9 + (b - 0.5) * 0.16 : -1.0;
+	float mo = COLOR.a > 0.01 ? up - mix(1.02, 0.42, COLOR.a) + (n3(q * 0.8 + 5.0) - 0.5) * (pic_on > 0.0 ? 0.35 : 0.9) + (b - 0.5) * 0.16 : -1.0;
 	float rimline = smoothstep(-0.09, -0.03, mo);
 	c *= mix(1.0, 0.66, rimline);
 	float ms = smoothstep(0.0, 0.03, mo);
-	vec3 mc = pow(vec3(UV, UV2.x), vec3(2.2)) * (0.86 + 0.34 * smoothstep(0.45, 0.55, b));
+	vec3 mc = pow(vec3(UV, UV2.x), vec3(2.2)) * (pic_on > 0.0 ? 0.96 + 0.12 * b : 0.86 + 0.34 * smoothstep(0.45, 0.55, b));
 	c = mix(c, mc, ms);
 	edge *= 1.0 - ms;
 	float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
