@@ -1021,6 +1021,16 @@ func set_needs(items: Array) -> void:
 
 ## Время, погода, биом и место — одна строка вверху экрана (узел создаётся сам). Пустые части пропускаются.
 ## side: 0 — по центру, 1 — слева от мини-карты шириной map_w. Полоска босса при строке по центру съезжает ниже
+## Градусы среди частей строки: word — та самая часть, way — стрелка (−1 холодает, 1 теплеет), bad — во вред, цифра цветная. Звать перед set_place
+var _air_way := 0
+var _air_word := ""
+func set_air(word: String, way: int, bad: bool) -> void:
+	_air_word = word
+	_air_way = way
+	light.air = word
+	light.air_way = way
+	light.air_bad = bad
+
 var _pl: Label = null
 var _boss_top := -1.0
 func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Color) -> void:
@@ -1039,7 +1049,7 @@ func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Colo
 	var text := ""
 	for p in parts:
 		if p != "":
-			text += ("   ·   " if text != "" else "") + p
+			text += ("   ·   " if text != "" else "") + p + (["↓", "", "↑"][_air_way + 1] if p == _air_word else "")
 	if _pl == null:
 		if text == "":
 			return
