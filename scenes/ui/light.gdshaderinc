@@ -32,7 +32,7 @@ vec4 light_flip(vec4 c) {
 	vec3 own = c.rgb * min(1.0, 0.36 / max(y, 0.01));
 	if (dark_paper()) {
 		own = min(vec3(1.0), c.rgb * max(1.0, 0.45 / max(y, 0.01)));
-		return vec4(mix(n, own, col), mix(mix(c.a, a, lit), a, col));
+		return vec4(mix(n, own, col), c.a);   // тонкие белые рамки остаются тонкими
 	}
 	// жёлтое на белом выцветает: у него свой цвет
 	float yel = smoothstep(0.1, 0.3, min(c.r, c.g) - c.b) * smoothstep(0.55, 0.8, c.g / max(c.r, 0.01)) * step(c.g, c.r * 1.02);

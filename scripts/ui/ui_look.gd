@@ -215,6 +215,8 @@ func _dress(c: CanvasItem) -> void:
 	if kind == "panel" and (w[0] == "hud" or w[2] or not Game._glass_on or Game.cfg == null or not Game.cfg.ui_glass):
 		kind = "flat"   # размытие под игровым экраном каждый кадр — дорого; внутри отдельного окна размывать нечего
 	c.material = mat(kind, m == AIR or not is_panel and not w[1], w[0])
+	if c is CheckBox or c is CheckButton:
+		_pill(c as Button, true)
 	if is_panel and (not c.has_meta("no_glass") or w[0] == "hud") and not c.has_meta("glass_slot"):
 		if _late.is_empty():
 			_shine.call_deferred()
@@ -241,9 +243,37 @@ func _shine() -> void:
 		sb.shadow_color = Color(1, 0, 1, 0.32 * def().glow)
 		sb.shadow_size = 14
 
+static var _pills := {}   # картинки выключателя: включён, выключен
+
+# один выключатель на все окна, и вместо галочек-квадратиков: пилюля с тонкой рамкой, видна и выключенной
+func _pill(b: Button, on: bool) -> void:
+	if b is CheckBox and (b as CheckBox).button_group != null or b.has_meta("look_pill") == on:
+		return
+	if _pills.is_empty():
+		for k: bool in [true, false]:
+			var body := '<path fill="#fff" fill-opacity=".9" fill-rule="evenodd" d="M10 2h18a8 8 0 0 1 0 16H10a8 8 0 0 1 0-16zM28 5a5 5 0 1 0 0 10a5 5 0 0 0 0-10z"/>' if k \
+				else '<rect x="2.6" y="2.6" width="32.8" height="14.8" rx="7.4" fill="#fff" fill-opacity=".06" stroke="#fff" stroke-opacity=".6" stroke-width="1.2"/><circle cx="10" cy="10" r="4.4" fill="#fff" fill-opacity=".75"/>'
+			var im := Image.new()
+			im.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="38" height="20">%s</svg>' % body, 3.0)
+			im.generate_mipmaps()
+			var t := ImageTexture.create_from_image(im)
+			t.set_size_override(Vector2i(38, 20))
+			_pills[k] = t
+	for nm: String in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+		if on:
+			b.add_theme_icon_override(nm, _pills[not nm.begins_with("un")])
+		else:
+			b.remove_theme_icon_override(nm)
+	if on:
+		b.set_meta("look_pill", true)
+	else:
+		b.remove_meta("look_pill")
+
 func _undress(c: CanvasItem) -> void:
 	if not c.has_meta("look_on"):
 		return
+	if c is CheckBox or c is CheckButton:
+		_pill(c as Button, false)
 	c.remove_meta("look_on")
 	c.material = null
 	if c.has_meta("look_c"):

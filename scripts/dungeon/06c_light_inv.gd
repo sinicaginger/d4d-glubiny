@@ -33,6 +33,9 @@ func _init_inventory() -> void:
 	UiLook.me.changed.connect(func() -> void:
 		if inv_root.visible and (scr == "inv" or scr == "shop"):
 			_refresh_inv())
+	inv_root.visibility_changed.connect(func() -> void:   # имя оружия под хотбаром лезло под нижний край окон
+		if hud_ui != null:
+			(hud_ui.get_node("Bottom/Weapon") as Label).self_modulate.a = 0.0 if inv_root.visible and _li_on() else 1.0)
 	for k: String in slot_w:
 		if not k.begins_with("inv:") or int(k.substr(4)) >= HOTBAR:
 			(slot_w[k]["p"] as Control).set_meta("look_cell", true)
@@ -153,7 +156,7 @@ func _li_layout(on: bool) -> void:
 			c.size = _li_old[c][1]
 		for s: String in _li_caps:
 			(_li_caps[s] as Label).add_theme_font_size_override("font_size", Game.ui_px(11))
-			(_li_caps[s] as Label).add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+			(_li_caps[s] as Label).add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
 	UiLook.me.again(eqw)
 	UiLook.me.again(win)
 
@@ -258,12 +261,13 @@ func _li_room() -> SubViewport:
 	e.background_color = Color(0, 0, 0, 0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.86, 0.9, 1.0)
-	e.ambient_light_energy = 0.8
+	e.ambient_light_energy = 0.5   # светлее — и лицо выгорает в белое
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	we.environment = e
 	v.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 32, 0)
+	sun.light_energy = 0.6
 	v.add_child(sun)
 	var body := StaticBody3D.new()   # пол: стоящий герой ищет его лучом
 	var sh := CollisionShape3D.new()
