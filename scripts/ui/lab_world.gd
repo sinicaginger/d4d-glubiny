@@ -126,7 +126,7 @@ const TABS := [
 	["Транспорт", ["Транспорт"], ["res://config/transport.tres", "res://config/car_big.tres", "res://config/car.tres", "res://config/moto.tres", "res://config/umbrella_ride.tres", "res://config/fuel.tres",
 		"Мир: Ездовая птица", "res://config/bird_fields.tres", "res://config/birds/"]],
 	["Дороги", ["Дороги"], ["res://config/roads/", "Мир: Дороги", SKYWAY, "res://config/roadside.tres", "res://config/vending/", "res://config/litter.tres", "res://config/litter/"]],
-	["Небо", ["Время суток"], ["★ Небо и туман биомов", DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
+	["Небо", ["Время суток"], ["★ Небо и туман биомов", LabGlow.PAGE, DAY, SMOG, "res://config/weather/", "Мир: Погода", "Мир: Облака", "Мир: День и ночь, факелы", "Мир: Вид и даль"]],
 	["Пещеры", [], ["res://config/cave_look.tres", "Мир: Пещеры", "res://config/locations/", "res://config/biomes/"]],
 	["Экран и звук", ["Экран", "Обводка персонажей", "Эффекты ударов", "Карта", "Звук"], [LOOKS, WHEEL, INK, HITFX, SOUND, "res://config/news.tres", "res://config/xp.tres", "res://config/credits.tres", "res://config/icons.tres", "Мир: Карта (M): что открыто"]],
 	["Наборы и отмена", [], ["★ Наборы мира и отмена"]],
@@ -242,6 +242,7 @@ func setup() -> void:
 	_topics = [["★ Главные настройки", "", ""], ["★ Биомы", BIOMES, "list"], ["★ Наборы мира и отмена", "", ""], [LAND, "", "land"], ["★ Текстуры: размер и расположение", GROUND, "tex"], ["★ Небо и туман биомов", BIOMES, "sky"], [LabGround.PAGE, "", "look"], [LabShore.PAGE, "", LabShore.KEY], [LabFairy.PAGE, "", LabFairy.KEY], [LabRocks.PAGE, "", LabRocks.KEY], [LabFriends.PAGE, "", "walk"], [LabFriends.WHERE, "", "where"], [LabMobs.PAGE, "", "mobs"], [NAMES_PAGE, "", "names"], [LabStuff.PAGE, "", "stuff"]]
 	_topics.append([LabDread.PAGE, "", LabDread.KEY])
 	_topics.append([LabStart.PAGE, "", LabStart.KEY])
+	_topics.append([LabGlow.PAGE, LabGlow.ENV, LabGlow.KEY])
 	for pg: Array in PAGES:
 		if not LabDread.mine(pg[1]) and not pg[1] in [LabStart.HERO, CLIFFS, LabRocks.DIR] and (String(pg[1]).ends_with("/") or FileAccess.file_exists(pg[1])):
 			_topics.append([pg[0], pg[1], ""])
@@ -551,6 +552,8 @@ func fill() -> void:
 		LabDread.fill(self, _rows)
 	elif t[2] == LabStart.KEY:
 		LabStart.fill(self, _rows)
+	elif t[2] == LabGlow.KEY:
+		LabGlow.fill(self, _rows)
 	elif t[2] == "names":
 		_fill_names()
 	elif t[2] == "land":
@@ -951,6 +954,7 @@ func _fill_sky() -> void:
 		for nm: String in FOG_ROWS:
 			_rows.add_child(_row(DAY, _prop(DAY, day + "/" + nm)))
 		_rows.add_child(ui._button("Дальше чем на %d м туман не отодвинуть: насколько видно мир →" % int(val(W, "view_far")), func() -> void: _open(_find_page("Мир: Вид и даль"), "")))
+	_rows.add_child(_way_to(LabGlow.KEY))
 	_rows.add_child(ui._label("Свет биома, весь день и всю ночь", 17))
 	for nm in ["light_tint", "light_mul"]:
 		_rows.add_child(_row(path, _prop(path, pre + nm)))
@@ -1280,6 +1284,8 @@ func owner_of(path: String, nm: String) -> String:
 		return LabDread.KEY
 	if LabStart.has(path, nm):
 		return LabStart.KEY
+	if LabGlow.has(path, nm):
+		return LabGlow.KEY
 	var head := ""
 	for s: Array in SWITCHES:
 		if s.size() == 1:
@@ -1314,6 +1320,7 @@ func _way_to(o: String, path := "", nm := "") -> Control:
 		"where": return ui._button("В каком биоме какие друзья →", func() -> void: _open(_find_page("where"), ""))
 		LabDread.KEY: return ui._button("Как она выглядит, кто приходит, как часто → Страшная ночь", func() -> void: _open(_find_page(LabDread.KEY), ""))
 		LabStart.KEY: return ui._button("С чем герой начинает игру → Вещи в начале игры", func() -> void: _open(_find_page(LabStart.KEY), ""))
+		LabGlow.KEY: return ui._button("Свечение (глоу): ореолы вокруг яркого →", func() -> void: _open(_find_page(LabGlow.KEY), ""))
 		"names": return ui._button("Название, русское и английское → Названия мест", func() -> void: _open(_find_page("names"), ""))
 		"sky": return ui._button("Небо и туман по времени суток →", func() -> void: _open_sky(path if path.begins_with(BIOMES) else _sky_file))
 		"tex": return ui._button("Картинки: размер, поворот, порода → Текстуры", func() -> void: _open(_find_page("tex"), ""))
@@ -1474,6 +1481,9 @@ func _fill_find() -> void:
 	if found(LabStart.PAGE + " старт стартовые предметы снаряжение герой", _find):
 		_rows.add_child(_way_to(LabStart.KEY))
 		n += 1
+	if found(LabGlow.PAGE + " glow bloom блум ореол сияние светится environment энвайронмент окружение", _find):
+		_rows.add_child(_way_to(LabGlow.KEY))
+		n += 1
 	if found(LabFriends.WHERE + " существа компаньоны друг", _find):
 		where = true
 		_rows.add_child(_way_to("where"))
@@ -1569,7 +1579,7 @@ func _title(path: String) -> String:
 	for pg: Array in PAGES:
 		if pg[1] == path:
 			return pg[0]
-	return {W: "Мир", GC: "Герой, бой, интерфейс"}.get(path, path.get_file().get_basename())
+	return {LabGlow.ENV: "Свечение (глоу)", W: "Мир", GC: "Герой, бой, интерфейс"}.get(path, path.get_file().get_basename())
 
 func count() -> void:
 	if _look_view != null and _look_view.visible:
@@ -1641,6 +1651,8 @@ func put(path: String, nm: String, v: Variant) -> void:
 		g._lab_tex(path, nm, v)   # видно сразу, ещё до записи
 	elif _is_sky(path, nm):
 		g._lab_sky(path, nm, v)
+	elif LabGlow.has(path, nm):
+		g._lab_glow(nm, v)
 	elif _is_look(path, nm):
 		g._lab_look(path, nm, v)
 	elif path == SOUND:
@@ -1685,6 +1697,8 @@ func _show_now(path: String, nm: String, x: Variant) -> void:
 		g._lab_tex(path, nm, x)
 	elif _is_sky(path, nm):
 		g._lab_sky(path, nm, x)
+	elif LabGlow.has(path, nm):
+		g._lab_glow(nm, x)
 	elif _is_look(path, nm):
 		g._lab_look(path, nm, x)
 	elif path == SOUND:
@@ -1699,6 +1713,8 @@ static func _same(a: Variant, b: Variant) -> bool:
 
 # поля ресурса: {name, top (группа), group (с подгруппой), desc, type, hint, hint_string, def}
 func props(path: String) -> Array:
+	if path == LabGlow.ENV:
+		return LabGlow.props()
 	var r := res(path)
 	return _script_props(r) if r != null and r.get_script() != null else []
 
@@ -2235,7 +2251,7 @@ func _apply(paths: Array) -> void:
 	if paths.has(REAL):
 		g._rl_mtime = 0
 		g._rl_tick(2.0)
-	if paths.has(DAY):
+	if paths.has(DAY) or paths.has(LabGlow.ENV):
 		g._sky_now()   # игра на паузе, а небо уже новое
 	g._lab_wrote(paths)
 
@@ -2311,7 +2327,7 @@ static func patch(text: String, r: Resource, nm: String, v: Variant) -> String:
 			parts.append("ExtResource(\"%s\")" % id)
 		v = "" if (v as Array).is_empty() else "Array[%s]([%s])" % [parts[0], ", ".join(parts.slice(1))]
 	else:
-		v = "" if _same(v, (r.get_script() as Script).get_property_default_value(nm)) else var_to_str(v)
+		v = "" if _same(v, (r.get_script() as Script).get_property_default_value(nm) if r.get_script() != null else ClassDB.class_get_property_default_value(r.get_class(), nm)) else var_to_str(v)
 	var a := text.find("\n" + head)
 	if a < 0:
 		return ""

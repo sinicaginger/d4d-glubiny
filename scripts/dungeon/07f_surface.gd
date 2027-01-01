@@ -3642,12 +3642,18 @@ func _hot_look_md5(lp: String) -> String:
 	var out := _hot_mtime(lp)
 	if not _hot_deps.has(out):   # из чего состоит сцена, спрашиваем, только когда она поменялась: для этого её надо читать целиком
 		_hot_deps = {out: ResourceLoader.get_dependencies(lp)}
-	for d: String in _hot_deps[out]:
+	for pth in _hot_look_files(lp):
+		out += _hot_mtime(pth)
+	return out
+
+func _hot_look_files(lp: String) -> Array[String]:
+	var out: Array[String] = []
+	for d: String in _hot_deps.get(_hot_mtime(lp), []):
 		var pth := d.get_slice("::", d.get_slice_count("::") - 1)
 		if pth.begins_with("uid://"):
 			pth = ResourceUID.uid_to_path(pth)
 		if pth.ends_with(".tres") and FileAccess.file_exists(pth):
-			out += _hot_mtime(pth)
+			out.append(pth)
 	return out
 
 func _hot_dir_files() -> Array:
@@ -3822,6 +3828,9 @@ func _surf_hot(delta: float, force := false) -> void:
 	_hot_mt = {"w": mw, "l": ml, "dc": mdc, "zt": mz}
 	if l_changed and lp != "":
 		var ls := ResourceLoader.load(lp, "", ResourceLoader.CACHE_MODE_REPLACE_DEEP) as PackedScene
+		# чего в файле нет (поле вернули к исходному), то Godot при перечитывании не трогает: остаётся старое число
+		for pth in _hot_look_files(lp):
+			Game.reread(pth)
 		if ls != null:
 			wd.look_scene = ls
 		_surf_look_reset()
