@@ -8,6 +8,7 @@ title = "Оружие из меди"
 description = "Тёплого цвета, бьёт честно."
 where = 1
 basic = true
+at_home = true
 need_1 = "copper"
 count_1 = 5
 need_2 = "wood"
