@@ -9,7 +9,7 @@ extends Control
 
 ##
 ## АНИМЕ-ГЕРОЙ: верхняя строка «Герой» — «Свой герой» (собрать из частей, поля mk_*, разделы SECT ниже), готовый герой из models/vroid
-## или «Кубики» (обычная фигура, строки fields). Новый герой начинает со своего. Собирает его scripts/common/hero_maker.gd
+## или «Кубики» (обычная фигура, строки fields). Строка видна с галочкой char_create_ready в game_config. Новый герой начинает со своего. Собирает его scripts/common/hero_maker.gd
 
 signal changed(look: Dictionary)          ## что поменяно относительно config/hero_look.tres
 signal done(look: Dictionary, hero_name: String)
@@ -70,6 +70,8 @@ var _races := {}                          # раса → каким герой �
 var _sect := "Тело"
 var full := 0.0                           # 1 — герой крупно и целиком (читает игра)
 var near := 0.0                           # куда смотрит камера: 0 — весь герой, 1 — лицо (читает игра)
+static var spin := -1                     # галочка «Крутить камеру»: 1 — да (читает игра); помнится, пока игра открыта
+var _was := ""                            # кем герой был, когда окно открыли
 var _top: Control                         # строка «Герой» и кнопки разделов
 
 var _base: Resource                       # config/hero_look.tres — от него считаются изменения
@@ -78,6 +80,14 @@ var _ctl := {}                            # поле → контрол
 var _drag := false
 
 func _ready() -> void:
+	if spin < 0:
+		spin = 1 if Game.cfg.char_create_turning else 0
+	var cb := CheckBox.new()
+	cb.name = "Spin"
+	cb.text = "Крутить камеру"
+	cb.button_pressed = spin == 1
+	cb.toggled.connect(func(on: bool) -> void: spin = 1 if on else 0)
+	%Scroll.get_parent().add_child(cb)
 	%Go.pressed.connect(func() -> void: done.emit(_look.duplicate(), String(%Name.text).strip_edges()))
 	%Random.pressed.connect(_random)
 	%Reset.pressed.connect(func() -> void:
@@ -101,6 +111,7 @@ func open(base: Resource, look: Dictionary, hero_name: String, cls_name: String)
 		_look["mk_ears"] = HeroMaker.RACES[0]["mk_ears"]
 		(func() -> void: changed.emit(_look.duplicate())).call_deferred()
 	_sect = "Тело"
+	_was = _doll()
 	_races.clear()
 	%Name.text = hero_name
 	%Class.text = "Класс: " + cls_name if cls_name != "" else ""
@@ -314,9 +325,12 @@ func _head() -> void:
 	if HeroMaker.ready():
 		all.push_front(HeroMaker.NAME)
 	all.append("Кубики")
-	_line("Герой", _stepper(all, all.find(_doll()), func(i: int) -> void:
-		_put("doll", all[i])
-		_build.call_deferred()), _top)
+	if HeroMaker.ready() and not Game.cfg.char_create_ready:      # готовых не предлагаем; кто уже такой — может остаться или собрать своего
+		all = [HeroMaker.NAME] if _was == HeroMaker.NAME else [HeroMaker.NAME, _was]
+	if all.size() > 1:
+		_line("Герой", _stepper(all, all.find(_doll()), func(i: int) -> void:
+			_put("doll", all[i])
+			_build.call_deferred()), _top)
 	if _doll() != HeroMaker.NAME:
 		return
 	var tabs := HBoxContainer.new()

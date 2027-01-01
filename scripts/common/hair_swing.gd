@@ -29,6 +29,7 @@ var _calm := 3
 var _open := false            # под открытым небом — есть ветер
 var _look_t := 0.0
 var _wind := Vector3.ZERO
+var _soft := -1.0          # сила ветра в окне создания героя; меньше нуля — мы не в нём
 static var _ground: Resource
 
 static func hang(sk: Skeleton3D, chains: Array, body := {}) -> HairSwing:
@@ -152,7 +153,7 @@ func _process(delta: float) -> void:
 		_look()
 	_t += delta
 	var gust := 0.45 + 0.35 * sin(_t * 0.9 + p.x * 0.1) + 0.3 * sin(_t * 2.3 + p.z * 0.13) + 0.12 * sin(_t * 5.3)
-	_sp.external_force = (push.limit_length(JOLT) + (_wind * c.hair_wind * maxf(gust, 0.0) - air) * AIR) * delta
+	_sp.external_force = (push.limit_length(JOLT) + (_wind * (c.hair_wind if _soft < 0.0 else _soft) * maxf(gust, 0.0) - air) * AIR) * delta
 	_mean = lerpf(_mean, clampf(delta, 0.004, 0.05), 0.05)
 	if _dt == 0.0 or absf(_mean / _dt - 1.0) > 0.15:
 		_tune(c)
@@ -169,6 +170,7 @@ func _tune(c: AnimeDef) -> void:
 func _look() -> void:
 	var g := get_tree().current_scene
 	_open = g != null and g.get("surface") == true and not (g.has_method("_indoors") and g.call("_indoors", global_position))
+	_soft = g.get("CFG").char_create_wind if g != null and g.get("scr") == "create" else -1.0
 	if _ground == null:
 		_ground = load("res://config/ground.tres")
 	var d := Vector2.from_angle(deg_to_rad(_ground.wind_turn)) * clampf(_ground.wind, 0.0, 1.0)
