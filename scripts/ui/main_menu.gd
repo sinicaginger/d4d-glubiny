@@ -407,7 +407,7 @@ func _world_buttons() -> void:
 		var wn := String(w[0]["name"]) if not w.is_empty() else last
 		var hid := String(w[0].get("hero", "")) if not w.is_empty() else ""
 		var hn := String(Game.hero_get(hid).get("name", ""))
-		_continue.text = "Продолжить — %s" % (wn + ("  ·  " + hn if hn != "" else ""))
+		_continue.text = "Продолжить — %s" % ((hn + "  ·  " if hn != "" else "") + wn)
 		_continue.pressed.connect(func() -> void:
 			if hn != "":
 				Game.enter_world(last)

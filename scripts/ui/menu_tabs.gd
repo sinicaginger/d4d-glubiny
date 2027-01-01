@@ -13,11 +13,16 @@ func _ready() -> void:
 			draw_style_box(UiLook.pane(30.0, UiLook.def().paper_solid), Rect2(%Row.position + Vector2((%Row.size.x - s.x) * 0.5, 0), s).grow_individual(24, 2, 24, 4)))
 	set_meta("look_self", false)
 	material = null
-	UiLook.me.changed.connect(func() -> void:
-		_was = []
-		queue_redraw())
+	UiLook.me.changed.connect(_look)
+	_look()
 	%Row.resized.connect(queue_redraw)
 	%Row.minimum_size_changed.connect(queue_redraw)
+
+func _look() -> void:
+	_was = []
+	%Row.offset_top = float(UiLook.def().tabs_top)
+	%Tabs.add_theme_constant_override("separation", UiLook.def().tabs_gap)
+	queue_redraw()
 
 func put(ids: Array, names: Dictionary, now: String, prev: String, next: String, fresh := [], dot := Color.WHITE) -> void:
 	var want := [ids, ids.map(func(id: String) -> String: return names[id]), now, prev, next, fresh, dot]
@@ -65,7 +70,7 @@ func put(ids: Array, names: Dictionary, now: String, prev: String, next: String,
 
 ## нижний край полосы с зазором, px
 func bottom() -> float:
-	return %Row.offset_top + %Row.get_combined_minimum_size().y + 10.0
+	return %Row.offset_top + %Row.get_combined_minimum_size().y + UiLook.def().tabs_under
 
 ## полоски героя слева сверху стоят на своём месте: вкладки по центру, а если заходят на них — встают правее.
 ## x — докуда полоски. false — места нет ни там, ни там

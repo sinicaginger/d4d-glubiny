@@ -424,7 +424,7 @@ func _place_windows() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var eqw := inv_root.get_node("eqwin") as Control
 	var win := inv_root.get_node("win") as Control
-	var gap := 16.0
+	var gap := float(UiLook.def().inv_gap)
 	var total := eqw.size.x + gap + win.size.x
 	var x0 := floorf((vp.x - total) * 0.5)
 	var y0 := floorf((vp.y - maxf(eqw.size.y, win.size.y)) * 0.5)
