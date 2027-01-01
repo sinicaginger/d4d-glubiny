@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 16
+times = 4
+gap = 10.0
+text = "Посиди ({sit}), и HP вернётся"
+topic = "Силы"
+title = "Вернуть HP"
+note = "Сидя HP понемногу возвращается само, где угодно: нажми {sit}. Ещё раз {sit} или шаг, и герой встанет. Ягоды и зелья лечат сразу, сон возвращает всё."
+pics = PackedStringArray("do_sit", "bilberry", "heal")

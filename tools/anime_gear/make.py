@@ -217,6 +217,6 @@ def mech():
     for p in k.parts: p[1] = p[1] - (0, .099, 0)      # начало координат — ладонь
     k.ao(far=.04); k.save(os.path.join(OUT, "mech.glb"))
 if __name__ == "__main__":
-    import clothes, weapons, things
-    A = {"armor": armor, "helmet": helmet, "greaves": greaves, "mech": mech, **clothes.ALL, **weapons.ALL, **things.ALL}
+    import clothes, weapons, things, lands
+    A = {"armor": armor, "helmet": helmet, "greaves": greaves, "mech": mech, **clothes.ALL, **weapons.ALL, **things.ALL, **lands.ALL}
     for n in sys.argv[1:] or A: A[n]()

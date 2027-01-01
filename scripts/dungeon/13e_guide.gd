@@ -10,6 +10,7 @@ extends "res://scripts/dungeon/13d_wheel.gd"
 const GD_FILE := "res://config/guide.tres"
 const GD_STEPS := "res://config/guide_steps/"
 const GD_TIPS := "res://config/guide_tips/"
+const GD_EXPLAIN := 10             # с этого номера moment — объяснения, а не мысли
 
 var _gd_steps: Array = []
 var _gd_tips: Array = []
@@ -210,6 +211,8 @@ func _gd_fight() -> bool:
 		return bool(e.get("aggro", false)) and is_instance_valid(e.get("node")) and (e["node"] as Node3D).global_position.distance_squared_to(p) < 400.0)
 
 func _gd_fits(t: GuideTipDef) -> bool:
+	if CFG.hint_on and CFG.state_bars != 2 and t.moment in [2, 3, 4]:   # об этом скажут полоски
+		return false
 	match t.moment:
 		0:
 			var dc := _cycle()
@@ -263,7 +266,7 @@ func _gd_pick(d: GuideDef) -> void:
 		return
 	for t: GuideTipDef in _gd_tips:
 		var id := t.resource_path.get_file().get_basename()
-		if not t.enabled or t.text == "" or float(_gd_after.get(id, 0.0)) > 0.0 or t.times > 0 and int(_gd_seen.get(id, 0)) >= t.times or not _gd_fits(t):
+		if not t.enabled or t.text == "" or t.moment >= GD_EXPLAIN or float(_gd_after.get(id, 0.0)) > 0.0 or t.times > 0 and int(_gd_seen.get(id, 0)) >= t.times or not _gd_fits(t):
 			continue
 		_gd_seen[id] = int(_gd_seen.get(id, 0)) + 1
 		_gd_after[id] = t.gap * 60.0
@@ -300,9 +303,11 @@ func _guide_tick(delta: float) -> void:
 		_gd_tip_len = _gd_line[0][1]
 		_gd_line.pop_front()
 		_gd_tip_t = 0.0
+		if CFG.hint_on and hud_ui.has_method("hint") and _hints():   # все надписи в одном месте, справа внизу
+			hud_ui.hint(_gd_tip, d.color, "", _gd_tip_len)
 	var a := clampf(minf(_gd_tip_t / 0.8, (_gd_tip_len - _gd_tip_t) / 1.6), 0.0, 1.0) if _gd_tip != "" else 0.0
 	var pic: Texture2D = _wheel_icon(_gd_goal.icon) if d.icon and _hints() and _gd_goal != null and _gd_goal.icon != "" else null
-	hud_ui.set_guide(d, _gd_tip if d.thoughts and _hints() else "", a, pic, _gd_top())
+	hud_ui.set_guide(d, _gd_tip if d.thoughts and _hints() and not CFG.hint_on else "", a, pic, _gd_top())
 
 func _gd_look(d: GuideDef) -> void:
 	if not _gd_read:

@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/13e_guide.gd"
+extends "res://scripts/dungeon/13e1_notes.gd"
 # ГЛУБИНЫ · подземелье · ЧТО ДАЛЬШЕ: следующий шаг подсказывают сами вещи, а не слова
 # Цепочка файлов: 01_data → … → 13e_guide → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Плащ пустоты"
+description = "Изнутри больше, чем снаружи."
+icon = "lt_pustota"
+kind = 3
+rarity = 2
+places = Array[String](["wastes"])
+mobs = Array[String](["cultist", "skeleton"])
+mob_chance = 0.05
+armor = 2
+blink = 6.0
+only_here = true
+weight = 3.0
