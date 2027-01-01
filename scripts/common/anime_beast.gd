@@ -41,9 +41,11 @@ static func has(id: String) -> bool:
 static func mob_on(d: EnemyDef) -> bool:
 	return d != null and AnimeBody.conf().mobs and AnimeMob.record == null and has(d.id)
 
-## есть ли у врага взрослая фигура
+## есть ли у врага взрослая фигура и включена ли она (config/anime.tres → mobs_grown). Вожаков лунатиков галочка не касается
 static func mob_grows(d: EnemyDef) -> bool:
-	return mob_on(d) and has(d.id + "_big")
+	if SleepRig.has(d):
+		return SleepRig.FORMS.has(d.id + "_big")
+	return AnimeBody.conf().mobs_grown and mob_on(d) and has(d.id + "_big")
 
 static func friend_on(d: CreatureDef) -> bool:
 	return AnimeBody.conf().friends and AnimeMob.record == null and d.own_vox == "" and d.form != LampLook.STREET and (d.form < CreatureLook.FLAME_BIG or is_grown(d)) and has(of(d))

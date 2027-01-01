@@ -6,7 +6,7 @@
 script = ExtResource("1_ug6y7")
 nature = 2
 id = "drowned"
-title = "Утопленник"
+title = "Утонувший сон"
 hp = 26.0
 damage = 7.0
 speed = 1.8

@@ -308,7 +308,7 @@ func _sfx_boom(at: Vector3, r: float, col: Color) -> void:
 
 # шейдеры эффектов — под экраном загрузки, вместе со всеми
 func _fx_list() -> Array:
-	return super() + StrikeFx.warm_list() + AskFx.warm_list() + _sfx_melt_list()
+	return super() + StrikeFx.warm_list() + AskFx.warm_list() + _sfx_melt_list() + SleepRig.warm_list()
 
 # тающие двойники шейдеров, которыми нарисованы враги
 func _sfx_melt_list() -> Array:

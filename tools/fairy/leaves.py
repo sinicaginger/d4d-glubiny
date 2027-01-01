@@ -219,6 +219,23 @@ def stars(name):
     st(S*.5, S*.56, S*.33, .12)
     done(im, name)
 
+# отдельные листья в ряд: клён, гинкго, берёза, узкий (листопад, scripts/common/leaf_fall.gd). Низ картинки — черешок
+def falling(name):
+    q = 128
+    im = Image.new("RGBA", (q*4*K, q*K), (128, 128, 128, 0)); d = ImageDraw.Draw(im)
+    for i, (form, wide) in enumerate((("maple", 1.0), ("gingko", 1.0), ("heart", .78), ("sharp", 1.15))):
+        x, y, sz = q*(i + .5), q*.80, q*.70
+        d.line([(x*K, y*K), ((x + 4)*K, q*.96*K)], fill=tone(92), width=4*K)
+        leaf(d, form, x, y, sz, 0, 134, True, wide)
+        if form in ("heart", "sharp", "maple"):
+            for k in (.28, .46, .62):
+                for sd in (-1, 1):
+                    d.line(put([(0, k - .08), (sd * .24 * wide * (1.1 - k), k + .10)], x, y, sz, 0), fill=tone(150), width=2*K)
+    a = im.resize((q*4, q), Image.LANCZOS).getchannel("A")
+    flat = Image.new("RGB", im.size, (124, 124, 124)); flat.paste(im.convert("RGB"), mask=im.getchannel("A"))   # без тёмной каймы
+    out = flat.resize((q*4, q), Image.LANCZOS).convert("RGBA"); out.putalpha(a)
+    out.save(os.path.join(OUT, name + ".png"), optimize=True)
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     sprig("round", "round", .130, 1, .9, 12, 9, 6)
@@ -231,3 +248,4 @@ if __name__ == "__main__":
     strand("strand", "sharp", 8, 1.0)
     strand("strand_petal", "petal", 9, 1.0)
     flowers("d_flower", 10); berries("d_berry"); apple("d_apple"); lantern("d_lantern"); stars("d_star")
+    falling("fall")

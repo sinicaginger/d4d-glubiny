@@ -9,11 +9,11 @@ extends RefCounted
 
 const DIR := "res://models/anime_gear/"
 # узел → кость человека
-const BONE := {"chest": "upperChest", "spine": "spine", "hips": "hips", "head": "head", "forearm": "LowerArm", "hand": "Hand", "shin": "LowerLeg", "foot": "Foot"}
+const BONE := {"chest": "upperChest", "spine": "spine", "hips": "hips", "head": "head", "mane": "head", "forearm": "LowerArm", "hand": "Hand", "shin": "LowerLeg", "foot": "Foot"}
 # вспомогательная кость: чей сустав и какая доля его поворота
 const HELP := {"pad": ["UpperArm", 0.5], "elbow": ["LowerArm", 0.5], "knee": ["LowerLeg", 0.5], "tas": ["UpperLeg", 0.75]}
 # мягкие узлы: гнутся по телу сразу за несколькими костями. coat — туловище и полы, cape — накидка, sleeve_L — рукав, boot_L — сапог
-const SOFT := {"coat": true, "cape": true, "sleeve": true, "boot": true}
+const SOFT := {"coat": true, "cape": true, "mantle": true, "sleeve": true, "boot": true}
 # что прячется: место тела, от, до (место по мерке: туловище, ноги, голова — высота; рука — 0…1 плечо, 1…2 предплечье), что: all — всё, body — всё, кроме ремней и шарфа, cloth — одежда и вещи, extra — рубаха и вещи. Нога и рука уходят ВНУТРЬ вещи: прятать их ниже её края
 const COAT := [["torso", 0.80, 1.255, "all"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.74, 0.95, "all"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 1.8, "all"], ["arm", 1.7, 2.0, "cloth"], ["arm", 1.7, 2.0, "extra"], ["hand", 0.0, 1.0, "extra"]]
 # короткая куртка: штаны из-под неё видны
@@ -27,7 +27,7 @@ const COVER := {
 	"greaves": [["leg", -1.0, 0.33, "all"], ["leg", 0.3, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"helmet": [["head", 1.44, 3.0, "extra"]],
 	# одежда с рукавами: низ куртки — по длине вещи
-	"padded": JACKET, "tulup": COAT, "lt_dozhdevik": COAT, "lt_mantiya": COAT, "lt_mundir": JACKET, "lt_pancir": JACKET, "lt_shuba": COAT, "lt_kurtka": CROP, "lt_pustota": COAT,
+	"padded": JACKET, "tulup": COAT, "lt_dozhdevik": COAT, "lt_mantiya": COAT, "lt_mundir": JACKET, "lt_pancir": JACKET, "lt_shuba": COAT, "lt_kurtka": CROP, "lt_pustota": COAT, "lt_zarya_laty": JACKET, "lt_zarya_plashch": [],
 	"mail": [["torso", 0.80, 1.255, "all"], ["torso", 1.25, 1.5, "top"], ["torso", 0.6, 0.93, "cloth"], ["leg", 0.6, 0.95, "extra"], ["arm", -1.0, 0.9, "all"]],
 	"nakidka": [["torso", 1.02, 1.5, "extra"], ["torso", 0.6, 0.945, "extra"], ["leg", 0.8, 1.0, "extra"], ["torso", 1.13, 1.5, "top"], ["torso", 1.12, 1.29, "body"], ["arm", -1.0, 0.42, "all"]],
 	"lt_tina": [["torso", 1.02, 1.5, "extra"], ["torso", 0.6, 0.945, "extra"], ["leg", 0.8, 1.0, "extra"], ["torso", 1.13, 1.5, "top"], ["torso", 1.12, 1.29, "body"], ["arm", -1.0, 0.42, "all"]],
@@ -36,17 +36,19 @@ const COVER := {
 	"swift_boots": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_motylek": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"valenki": [["leg", -1.0, 0.30, "all"], ["leg", 0.28, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
+	"lt_zarya_sapogi": [["leg", -1.0, 0.36, "all"], ["leg", 0.28, 0.52, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_galoshi": [["leg", -1.0, 0.20, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_koshki": [["leg", -1.0, 0.24, "all"], ["leg", 0.0, 0.47, "cloth"], ["foot", 0.0, 1.0, "all"]],
 	"lt_kedy": LOW, "lt_lasty": LOW, "lt_tapki": LOW,
 	# шапки: прячется заколка и прочее в волосах
 	"hood": HAT, "kettle_hat": HAT, "ushanka": HAT, "lt_kaska": HAT, "lt_kastryulya": HAT, "lt_ochki": HAT, "lt_protivogaz": HAT, "lt_roga": HAT, "lt_solomennaya": HAT, "lt_venok": [], "lt_maska": []}
-const NECK := {"tulup": true, "nakidka": true, "lt_tina": true, "lt_pustota": true, "lt_dozhdevik": true, "lt_mantiya": true, "lt_mundir": true, "lt_shuba": true}      # свой воротник: шарф героя убирается
+const NECK := {"lt_zarya_laty": true, "tulup": true, "nakidka": true, "lt_tina": true, "lt_pustota": true, "lt_dozhdevik": true, "lt_mantiya": true, "lt_mundir": true, "lt_shuba": true}      # свой воротник: шарф героя убирается
 # волосы приминаются под купол: край шапки спереди, сбоку, сзади (высота по мерке)
 const HELM := {"helmet": [], "hood": [1.545, 1.28, 1.26], "kettle_hat": [1.515, 1.515, 1.515], "ushanka": [1.507, 1.46, 1.46], "lt_kaska": [1.51, 1.51, 1.51], "lt_kastryulya": [1.514, 1.514, 1.514],
 	"lt_ochki": [1.515, 1.37, 1.41], "lt_roga": [1.515, 1.445, 1.435], "lt_solomennaya": [1.518, 1.518, 1.518]}
+const CALM := {"lt_zarya_plashch": true}     # глубокие складки: без светлого края, иначе по ним идут белые полосы
 const GLOVE := {"armor": true}     # на кистях перчатки: своя сетка по руке героя
-const WIDE := {"armor": 0.16, "mail": 0.08, "padded": 0.05, "tulup": 0.16, "lt_dozhdevik": 0.14, "lt_mantiya": 0.16, "lt_mundir": 0.14, "lt_pancir": 0.12, "lt_shuba": 0.2, "lt_kurtka": 0.03, "nakidka": 0.05, "lt_tina": 0.07, "lt_pustota": 0.16}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
+const WIDE := {"lt_zarya_laty": 0.14, "armor": 0.16, "mail": 0.08, "padded": 0.05, "tulup": 0.16, "lt_dozhdevik": 0.14, "lt_mantiya": 0.16, "lt_mundir": 0.14, "lt_pancir": 0.12, "lt_shuba": 0.2, "lt_kurtka": 0.03, "nakidka": 0.05, "lt_tina": 0.07, "lt_pustota": 0.16}      # юбка и пластины широкие: опущенные руки дальше от бока, рад
 
 # мелкое оружие: из кубиков оно было великовато
 const SMALL := {"metatelnye_nozhi": 0.42, "prascha": 0.6, "lt_rogatka": 0.5, "knut": 0.75, "kinzhal": 0.8, "lt_piyavka": 0.8, "lt_led_klyk": 0.8, "kisten": 0.8, "lt_slizkisten": 0.8}
@@ -116,6 +118,8 @@ static func material(nm: String, ov := {}) -> ShaderMaterial:
 		if ov.has("W"):      # редкость: сталь чуть окрашена
 			var w: Color = ov["W"]
 			m.set_shader_parameter("steel", Color.WHITE.lerp(w / maxf(w.v, 0.01), 0.4))
+		if CALM.has(nm):
+			m.set_shader_parameter("border", 0.0)
 		if dye != null:
 			var c2: Color = dye
 			m.set_shader_parameter("dye", Color(c2.r, c2.g, c2.b, 1.0))
@@ -553,6 +557,18 @@ static func _fit(p: Vector3, zone: String, b: Dictionary, half := 0.0) -> Vector
 			q = Vector3(q.x * _rate(_pick(rm["torso"], TY, p.y, 0), _pick(m["torso"], TY, p.y, 0)), y, c1 + (q.z - c0) * _rate(h0, h1))
 		"coat", "cape":
 			return _fit(p, "chest", b)
+		"mantle":      # плащ до пят: ровный, изгибы спины не повторяет — только шире и дальше от неё, где герой крупнее
+			var kx := 0.0
+			var kz := 0.0
+			for i in TY.size():
+				kx = maxf(kx, _rate(rm["torso"][i][0], m["torso"][i][0]))
+				kz = minf(kz, float(m["torso"][i][2]) - float(rm["torso"][i][2]))
+			q = Vector3(q.x * kx, _climb(p.y, rj, j), q.z + clampf(kz, -0.05, 0.0) * smoothstep(0.0, -0.06, p.z))
+		"mane":      # волосы и венец: ширина головы — по её глубине, длинные уши в мерку не входят
+			q = _fit(p, "head", b)
+			var hr: Array = rm["head"]
+			var hm: Array = m["head"]
+			q.x = p.x * side * _rate(hr[5] - hr[2], hm[5] - hm[2])
 		"sleeve":
 			q = _limb(q, "leftUpperArm", "leftLowerArm", "arm", rj, rm, j, m).lerp(_limb(q, "leftLowerArm", "leftHand", "fore", rj, rm, j, m), smoothstep(-0.04, 0.04, q.x - rj["leftLowerArm"][0]))
 		"boot":

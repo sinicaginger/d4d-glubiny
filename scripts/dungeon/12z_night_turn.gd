@@ -123,6 +123,8 @@ func _nt_turn_at(e: Dictionary) -> float:
 	return e["nt_at"]
 
 func _nt_can(e: Dictionary) -> bool:
+	if e.get("m3d") is SleepRig:      # люди, которых ведут во сне, ночью бродят как бродили
+		return false
 	for k: String in NT_NOT:
 		if e.has(k) and (not e[k] is bool or e[k]):
 			return false
@@ -721,7 +723,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	if r.item == NT_TENT:
 		row["effect"] = "Стоит на карте: поставлена" if not tent_at.is_empty() else "Сейчас палаток: %d. Поставить перед собой — [%s]" % [_mat_count(NT_TENT), CFG.key_tent]
 	elif r.item == FIRE_KIT and _dread_on() and not _ntd().fire_holds:
-		row["effect"] = String(row["effect"]) + ". Кошмаров огонь не остановит"
+		row["effect"] = String(row["effect"]) + "\nКошмаров огонь не остановит"
 	return row
 
 # ───── ПРАВКА НА ХОДУ ─────

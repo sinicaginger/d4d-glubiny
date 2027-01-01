@@ -9,6 +9,7 @@ uniform vec4 steel : source_color = vec4(1.0);      // оттенок стали
 uniform vec4 dye : source_color = vec4(0.0);         // краска вещи (зелье, светящаяся палочка); прозрачность 0 — своя
 uniform float soft = 0.06;
 uniform float rim = 0.35;
+uniform float border = 1.0;         // светлый край со стороны солнца: у широких складок плаща слабее
 uniform float lift = 0.06;
 uniform int look = 0;               // тот же выбор, что у героя: 0 как было, 1 аниме, 2 рисованный свет, 3 студийный глянец
 instance uniform vec4 mod = vec4(1.0);
@@ -104,7 +105,7 @@ void light() {
 		// светлый край со стороны солнца
 		float edge = (1.0 - nv) * smoothstep(-0.6, 0.3, d);
 		float k = look == 1 ? smoothstep(0.54, 0.60, edge) * 0.60 + smoothstep(0.70, 0.76, 1.0 - nv) * 0.14 : (look == 2 ? smoothstep(0.45, 0.85, edge) * 0.50 : pow(1.0 - nv, 4.0) * 0.40);
-		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, a) * (1.0 - deep);
+		SPECULAR_LIGHT += LIGHT_COLOR / PI * sun * k * border * mix(vec3(1.0, 0.90, 0.74), ALBEDO * 1.6, 0.45) * mix(0.35, 1.0, a) * (1.0 - deep);
 	} else {
 	float e = smoothstep(-soft, soft, d - 0.02) * a;
 	vec3 c = mix(LIGHT_IS_DIRECTIONAL ? vec3(0.60, 0.53, 0.68) * 0.72 : vec3(0.0), vec3(1.0), e);

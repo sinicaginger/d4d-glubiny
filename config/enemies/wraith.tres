@@ -6,7 +6,7 @@
 script = ExtResource("1_4n6nx")
 nature = 4
 id = "wraith"
-title = "Призрачный жнец"
+title = "Жнец гавваха"
 hp = 18.0
 damage = 8.0
 reach = 1.8

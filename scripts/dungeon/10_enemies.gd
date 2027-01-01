@@ -277,6 +277,7 @@ func _spawn_enemy(pos: Vector3, kind: String, lvl := 0) -> Dictionary:
 	e["shadow"] = root.get_node_or_null("Shadow")
 	e["base_mod"] = spr.modulate
 	e["h"] = hpx * px
+	_luna_h(e)
 	e["y"] = by
 	var g := _fh(_cell_of(pos))
 	e["gy"] = g
@@ -477,7 +478,11 @@ func _mob3d_warm() -> void:
 	var edef: EnemyDef = Game.enemy_defs.get(kind)
 	if edef == null or kind == "boss":
 		return
-	if AnimeBeast.mob_on(edef) and not AnimeBeast.fetch(edef.id):
+	if SleepRig.has(edef):
+		if not SleepRig.fetch(edef.id):
+			_mob3d_todo.push_front(kind)
+			return
+	elif AnimeBeast.mob_on(edef) and not AnimeBeast.fetch(edef.id):
 		_mob3d_todo.push_front(kind)       # фигура ещё читается с диска: спросить в следующий раз
 		return
 	var e := {"ghostly": false, "light": Color(0, 0, 0, 0)}
@@ -522,10 +527,23 @@ func _mob3d_forget() -> void:
 
 # взрослая фигура вместо детёныша (tools/beasts, config/anime.tres → grown_level): другая модель, повадки и рост врага те же
 func _mob3d_grow(e: Dictionary) -> void:
-	if bool(e.get("grown", false)) or String(e["kind"]) == "boss" or not AnimeBeast.mob_grows(Game.enemy_defs.get(e["kind"])):
+	if bool(e.get("grown", false)) or String(e["kind"]) == "boss":
 		return
-	e["grown"] = true
-	_mob3d_redo(e)
+	e["grown"] = true      # помним и при выключенной галочке: включат — вырастет на глазах
+	if AnimeBeast.mob_grows(Game.enemy_defs.get(e["kind"])):
+		_mob3d_redo(e)
+
+# полоска жизни и метки — над головой лунатика, а не картинки, по которой он был ростом раньше
+func _luna_h(e: Dictionary) -> void:
+	var h := _luna_base(e)
+	var k := 1.0
+	if e.has("m3d") and e["m3d"] is SleepRig:
+		k = maxf(1.0, float((e["m3d"] as Node).get_meta("tall")) * 0.95 / maxf(h, 0.1))
+	e["h"] = h * k
+	e["luna_k"] = k
+
+func _luna_base(e: Dictionary) -> float:
+	return float(e["h"]) / float(e.get("luna_k", 1.0))
 
 const GROWN_K := 1.25        # взрослый выше детёныша во столько раз
 var _grown_defs := {}
@@ -562,6 +580,10 @@ func _mob3d_attach(e: Dictionary, root: Node3D, spr: Sprite3D, edef: EnemyDef, k
 	var m: Node3D = (_mob3d_cache[key] as Node3D).duplicate()
 	if String(m.get_meta("shape", "")) != "raptor":   # у хищной птицы взмахи свои
 		m.set_meta("shape", shape)
+	if m is SleepRig:
+		if not e.has("luna"):
+			e["luna"] = randi() % 1000      # кто из двоих и в какой миг дышит
+		(m as SleepRig).dress(e["luna"])
 	var holder := Node3D.new()
 	holder.name = "Mob3DHolder"
 	holder.position.y = -by if shape != "flyer" and shape != "ghost" else 0.0
@@ -594,7 +616,8 @@ func _mob3d_redo(e: Dictionary) -> void:
 		return
 	var root: Node3D = e["node"]
 	var lod := bool(e.get("m3d_lod", false))
-	_mob3d_attach(e, root, spr, edef, e["kind"], float(e["h"]), 0.0)
+	_mob3d_attach(e, root, spr, edef, e["kind"], _luna_base(e), 0.0)
+	_luna_h(e)
 	var now: Node3D = e["m3d_h"]
 	if now == old:
 		return
@@ -645,6 +668,11 @@ void fragment() {
 
 # вспышка/окраска моба: белый — общий материал модели; иначе — свой материал этого моба
 func _mob3d_tint(e: Dictionary, m: Node3D, md: Color, lit: bool) -> void:
+	if m is SleepRig:
+		(m as SleepRig).tint(md)
+		if CFG.pixel_view:
+			PixelView.tint(m, md)
+		return
 	var plain := md.is_equal_approx(Color.WHITE)
 	var mat: ShaderMaterial = null
 	if not plain:
@@ -732,6 +760,11 @@ func _mob3d_update(delta: float) -> void:
 		if bool(e.get("m3d_lod", false)):
 			pass   # кусок целиком: только поворот и масштаб (ниже)
 		else:
+			if m is SleepRig:
+				var g := m as SleepRig
+				g.left = float(e["tt"]) if st == "windup" else -1.0
+				g.total = float(e["windup"]) * CFG.enemy_windup_mult
+				g.hurt = float(e.get("stun", 0.0)) > 0.0
 			MobModel.animate(m, float(e["m3d_ph"]), spd if not e.has("hop") else 0.0, att, t + float(e.get("ph", 0.0)), bool(e.get("flying", false)))
 			if e.has("sunk"):   # врыт в землю (EnemyHandle.sink)
 				m.position.y -= float(e["sunk"])
@@ -912,7 +945,9 @@ func _kill_enemy(i: int) -> void:
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
-	_death_bits(pos, e)
+	var sleeps := not fell and e.get("m3d") is SleepRig      # лунатик не гибнет: нити рвутся, и он засыпает
+	if not sleeps:
+		_death_bits(pos, e)
 	var g: int = int(e["gold"])
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
@@ -977,6 +1012,8 @@ func _kill_enemy(i: int) -> void:
 	# тело отлетает по инерции удара и тает (или падает в пропасть)
 	var spr: Sprite3D = e["spr"]
 	var vel: Vector3 = e["vel"]
+	if sleeps:
+		_fall_asleep(e)
 	var tw := en.create_tween()
 	tw.set_parallel(true)
 	if fell:
@@ -992,7 +1029,7 @@ func _kill_enemy(i: int) -> void:
 		tw.tween_property(spr, "rotation:z", (1.4 if randf() < 0.5 else -1.4), 0.3)
 		tw.tween_property(spr, "position:y", float(e["h"]) * 0.2, 0.3)
 		tw.tween_property(spr, "modulate:a", 0.0, 0.6).set_delay(0.3)
-	if CFG.death_puff and not fell:
+	if CFG.death_puff and not fell and not sleeps:
 		_death_pop(e)
 	tw.chain().tween_callback(en.queue_free)
 	if kind != "rat" and kind != "bat" and kind != "spider":
@@ -1000,6 +1037,27 @@ func _kill_enemy(i: int) -> void:
 	if kind == "boss":
 		_on_boss_dead(pos)
 
+# лунатик остаётся в мире сам по себе: опускается в траву, спит и пропадает, когда на него не смотрят
+const SLEEPS := 14.0
+func _fall_asleep(e: Dictionary) -> void:
+	var en: Node3D = e["node"]
+	var hold: Node3D = e["m3d_h"]
+	var at := hold.global_transform
+	en.remove_child(hold)
+	en.get_parent().add_child(hold)
+	at.origin.y = _ground(at.origin).y
+	at.basis = at.basis.orthonormalized()
+	hold.global_transform = at
+	hold.show()
+	en.hide()
+	# ложится на левый бок вдоль своего +x; земля под ним бывает с уклоном
+	var a := _ground(at.origin + at.basis.x * 0.7)
+	var b := _ground(at.origin - at.basis.x * 0.7)
+	var c := _ground(at.origin + at.basis.z * 0.4)
+	var d := _ground(at.origin - at.basis.z * 0.4)
+	var up := (c - d).cross(a - b).normalized()
+	(e["m3d"] as SleepRig).asleep(up if up.y > 0.6 else Vector3.UP)
+	Vanish.lie(hold, SLEEPS)
 # кубики, на которые он рассыпается (если он рассыпается по-новому, 13f_strike_fx.gd, их нет)
 func _death_bits(pos: Vector3, e: Dictionary) -> void:
 	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
@@ -1838,6 +1896,8 @@ func _body_of(e: Dictionary) -> float:
 
 # половина ширины модели: у длинных (зверь, жук) — ближе к длинной стороне
 func _model_body(m: Node3D) -> float:
+	if m is SleepRig:
+		return (m as SleepRig).body()
 	var bb := AABB()
 	for ch in m.get_children():
 		if ch is VisualInstance3D and ch.name != "Whole":

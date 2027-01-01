@@ -333,11 +333,10 @@ func _explore_tick(delta: float) -> void:
 		var zi := _land_index(pc)
 		if zi != _cur_land and not _rm_on():   # в мире с зонами о новой земле говорит 12w_realms.gd
 			if _cur_land >= 0:
-				var lv := _land_levels(zi)
-				_title("%s\nуровень врагов %d–%d%s" % [_surf_biome_at(pc).title, lv.x, lv.y, _land_advice(lv.x, lv.y)], 4.0)
+				call("_land_say", _surf_biome_at(pc).title, _land_levels(zi).x, "land%d" % zi, false)
 				if not surf_found.has("land%d" % zi) and wd.discover_xp > 0:
 					surf_found.append("land%d" % zi)
-					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", _surf_biome_at(pc).title)
+					_gain_xp(wd.discover_xp * (1 + zi) * 2, "land", _surf_biome_at(pc).title, call("_rmd").big_title)
 			_cur_land = zi
 	if not surf_found.has("skyway") and _sw_on(player.global_position):
 		surf_found.append("skyway")
@@ -2960,17 +2959,6 @@ func _wizard_door(it: Dictionary) -> void:
 		_say("Дверь держит печать колдуна. Осколков: %d из %d — их хранят боссы земель." % [_shards(), need], 4.0)
 		return
 	_enter_cave(it)
-
-# совет при входе в землю: по силам ли она герою (уровень героя против уровня врагов)
-func _land_advice(lv0: int, lv1: int) -> String:
-	if _might() >= lv1 + 3:
-		return "\nтебе здесь уже легко — %s" % ("опыта мало, иди дальше" if _lv_on() else "иди дальше")
-	if _might() >= lv0:
-		return ""
-	if _might() >= lv0 - 2:
-		return "\nвраги чуть сильнее тебя — осторожно"
-	return "\nопасно: враги сильнее тебя на %d ур. Сначала задания и пещеры поближе" % (lv0 - _might())
-
 
 # ───── СОЗДАНИЕ ГЕРОЯ: окно scenes/ui/hero_create_panel.tscn на фоне домашней зоны ─────
 # Открывается само у нового героя (game_config «Создание героя» → char_create). Внешность хранится у героя

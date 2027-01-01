@@ -715,7 +715,8 @@ def like(src, dark, mid, lite, keep=()):
     return f
 for name, src, *c in (("lt_smol_luk", "lt_luk_lozy", "#4f2f20", "#c8741c", "#ffc85a"), ("lt_yantar", "lt_glaz", "#8a4a12", "#ff9c24", "#fff0c0"), ("lt_tina", "lt_dozhdevik", "#2c4426", "#5f8038", "#a8c460"),
         ("lt_piyavka", "lt_led_klyk", "#4a1424", "#8a2a40", "#f0a878"), ("lt_son_kosa", "lt_serp", "#4a3470", "#a98ae0", "#fff0ff"), ("lt_motylek", "lt_kedy", "#5c3a9c", "#a67be0", "#fff2fb"),
-        ("lt_pustota", "lt_mantiya", "#120e24", "#3a2a78", "#b49aff"), ("lt_molot_zv", "lt_grib", "#2c2640", "#6a6288", "#ffb45a")):
+        ("lt_pustota", "lt_mantiya", "#120e24", "#3a2a78", "#b49aff"), ("lt_molot_zv", "lt_grib", "#2c2640", "#6a6288", "#ffb45a"),
+        ("lt_zarya_laty", "lt_mundir", "#8492b8", "#cfd6e6", "#ffffff"), ("lt_zarya_plashch", "lt_mantiya", "#5a0f1e", "#b3202c", "#cfa65c"), ("lt_zarya_sapogi", "lt_motylek", "#beb6ca", "#e9e6ee", "#ffffff"), ("lt_zarya_klinok", "lt_oskolok", "#8a94ac", "#d3dcea", "#ffffff")):
     I.ALL[name] = like(src, *c)
 
 

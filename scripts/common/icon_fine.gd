@@ -16,6 +16,10 @@ static var _asked := {}     # файлы, которые сейчас читаю
 static func on(nm: String) -> bool:
 	return nm != "" and IconVox.def().fine and AnimeGear.has(nm) and DisplayServer.get_name() != "headless"
 
+## все заказанные иконки уже сняты
+static func idle() -> bool:
+	return _busy == 0 and _queue.is_empty()
+
 ## модель прочитана? Нет — начинает читать в фоне, чтобы игра не дёргалась
 static func loaded(nm: String) -> bool:
 	if AnimeGear._files.has(nm):

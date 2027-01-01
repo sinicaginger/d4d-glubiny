@@ -364,10 +364,11 @@ func _climate_damage(dt: float) -> void:
 	_end_run(false)
 
 # ───── СНЕГ И ПЫЛЬ В ВОЗДУХЕ ─────
-# Кубики вокруг камеры; сколько и какие — поля air_* биома, где герой.
+# Точки вокруг камеры или листья (air_leaves, scripts/common/leaf_fall.gd); сколько и какие — поля air_* биома, где герой.
 var _air: GPUParticles3D = null
 var _air_k := 0.0
 var _air_b: SurfaceBiomeDef = null
+var _leaves: LeafFall = null   # листопад: у биома включено air_leaves
 
 func _climate_air_tick(delta: float) -> void:
 	var wd := _wdef()
@@ -381,7 +382,19 @@ func _climate_air_tick(delta: float) -> void:
 	if _air_k <= 0.0 or _air_b == null:
 		if is_instance_valid(_air):
 			_air.emitting = false
+		if is_instance_valid(_leaves):
+			_leaves.emitting = false
 		return
+	if _air_b.air_leaves:
+		if is_instance_valid(_air):
+			_air.emitting = false
+		if not is_instance_valid(_leaves):
+			_leaves = LeafFall.new()
+			world_root.add_child(_leaves)
+		_leaves.follow(cam.global_position, _air_b, wd.air_count, _air_k, surf_hm, surf_hn, HM_RES, wd.water_level)
+		return
+	if is_instance_valid(_leaves):
+		_leaves.emitting = false
 	var box := 26.0
 	if not is_instance_valid(_air):
 		_air = GPUParticles3D.new()
