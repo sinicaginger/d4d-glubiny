@@ -3135,7 +3135,7 @@ func _create_camera() -> void:
 	# с галочкой «Крутить камеру» медленно кружит (char_create_spin); повернули героя мышью — пауза char_create_spin_pause
 	var dt := get_process_delta_time()
 	# лицо и волосы (разделы окна) — ближе. Камера при этом не облетает героя: она только подъезжает, а лицом к ней
-	# поворачивается он сам; у лица она стоит
+	# поворачивается он сам
 	var want: float = float(create_ui.get("near")) if create_ui != null else 0.0
 	var n0 := smoothstep(0.0, 1.0, _create_near)
 	if want > 0.5 and _create_want <= 0.5:
@@ -3147,8 +3147,8 @@ func _create_camera() -> void:
 		player.rotation.y += _create_turn * (n - n0)
 	if _create_idle > 0.0:
 		_create_idle -= dt
-	elif want <= 0.5 and create_ui != null and create_ui.get("spin") == 1:
-		_create_orbit += deg_to_rad(CFG.char_create_spin) * dt * (1.0 - n)
+	elif create_ui != null and create_ui.get("spin") == 1:
+		_create_orbit += deg_to_rad(CFG.char_create_spin) * dt
 	var yaw := _create_yaw + PI + deg_to_rad(CFG.char_create_yaw) + _create_orbit
 	var fw := Basis(Vector3.UP, yaw) * Vector3(0, 0, 1)
 	var model := tp_root.get_node_or_null("Model") as Node3D
