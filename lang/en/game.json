@@ -960,7 +960,7 @@
 	"Тень:": "Shade:",
 	"к огню или в дом": "get to a fire or a house",
 	"Нет сил": "No Strength",
-	"поспи или посиди (X)": "sleep or sit down (X)",
+	"поспи или посиди (%s)": "sleep or sit down (%s)",
 	"Староста: «%s»\n%s бродит дальше по этим землям (★ на карте).": "Elder: “%s”\n%s roams farther across these lands (★ on the map).",
 	"Староста: «%s»": "Elder: “%s”",
 	"Староста, %s": "Elder, %s",
@@ -1862,7 +1862,7 @@
 	"Чутьё подсказывает дорогу: стрелка вверху показывает путь к выходу.": "Your senses show the way: the arrow at the top points to the exit.",
 	"Осторожно: %s жжётся!": "Careful: %s burns!",
 	"Эта стена выглядит хрупкой... может, её получится разбить?": "This wall looks fragile... maybe it can be broken?",
-	"Сидишь, отдыхаешь (X — встать)": "You're sitting and resting (X to get up)",
+	"Сидишь, отдыхаешь (%s — встать)": "You're sitting and resting (%s to get up)",
 	"утонула": "drowned",
 	"Не хватило сил плыть — тебя вынесло на берег": "You ran out of strength to swim and were washed ashore",
 	"падение с высоты %d м": "a fall from %d m",
@@ -1935,6 +1935,6 @@
 	"В пыльную бурю видно и не больно": "In a dust storm you can see and it doesn't hurt",
 	"Над кроватью нет крыши": "There is no roof over the bed",
 	"Мокнешь": "Getting wet",
-	"под крышу, к огню или под зонтик": "get under a roof, to a fire or under an umbrella",
+	"под крышу, к огню, под зонтик или в дождевик": "get under a roof, to a fire, under an umbrella or into a raincoat",
 	"Под дождём сухо": "Stays dry in the rain"
 }

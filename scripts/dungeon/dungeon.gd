@@ -25,7 +25,7 @@ func _connect_ui() -> void:
 	end_ui.editor_requested.connect(func() -> void: _leave_to(String(loc.get("return", Game.SCENE_HUB))))
 
 func _set_scr(s: String) -> void:
-	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "hchest", "frname"]
+	const WIN := ["inv", "shop", "quests", "pause", "prog", "talk", "lab", "craft", "album", "cargo", "notes", "hchest", "frname"]
 	if s != scr:
 		if WIN.has(s) and not WIN.has(scr):
 			Audio.play("ui_open")
@@ -49,6 +49,8 @@ func _set_scr(s: String) -> void:
 		album_ui.hide()
 	if s != "cargo" and cargo_ui != null:
 		cargo_ui.hide()
+	if s != "notes" and notes_ui != null:
+		notes_ui.hide()
 	if s != "craft" and craft_ui != null and craft_ui.visible:
 		craft_ui.hide()
 	if s != "frname" and _fh_name_ui != null:
@@ -56,7 +58,7 @@ func _set_scr(s: String) -> void:
 	if s != "hchest" and hchest_ui != null:
 		hchest_ui.hide()
 	end_ui.visible = s == "end"
-	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "hchest" or s == "frname"
+	hud_ui.visible = s == "play" or s == "pause" or s == "inv" or s == "shop" or s == "quests" or s == "prog" or s == "lab" or s == "craft" or s == "album" or s == "cargo" or s == "notes" or s == "hchest" or s == "frname"
 	call("_lab_shown", s == "lab")
 	if s != "play":
 		hud_ui.set_banner("", 0.0)   # надпись этажа не просвечивает сквозь окна
@@ -155,7 +157,7 @@ func _input(event: InputEvent) -> void:
 	if _menu_key(k):
 		get_viewport().set_input_as_handled()
 		return
-	if scr == "cargo":
+	if scr == "cargo" or scr == "notes":
 		return
 	if scr == "hchest":   # сундук в своём доме (12x_home.gd)
 		if k == KEY_ESCAPE or k == KEY_E:
@@ -766,7 +768,7 @@ func _sit_toggle() -> void:
 	sit_mouse = false
 	player.velocity = Vector3(0, player.velocity.y, 0)
 	if not tp_on:
-		_say("Сидишь, отдыхаешь (X — встать)", 1.5)
+		_say("Сидишь, отдыхаешь (%s — встать)" % CFG.key_sit, 1.5)
 
 func _wish_dir() -> Vector3:
 	var mi := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),

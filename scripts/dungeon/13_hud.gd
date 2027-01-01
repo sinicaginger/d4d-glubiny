@@ -53,6 +53,8 @@ func _draw_overlay() -> void:
 		hud_ui.log_time = CFG.log_time
 		hud_ui.log_wrap = CFG.log_wrap
 		hud_ui.log_bg = Color(0, 0, 0, CFG.log_bg)
+		if hud_ui.has_method("set_hints"):
+			hud_ui.set_hints(CFG.hint_on, CFG.hint_time, CFG.hint_most, CFG.hint_dark)
 	if in_run:
 		_draw_hud(s)
 

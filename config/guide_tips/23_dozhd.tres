@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 13
+times = 1
+gap = 0.0
+topic = "Погода"
+title = "Дождь"
+note = "Под дождём промокаешь, и тепло уходит: в одежде медленно, без неё вчетверо быстрее. Сухо под крышей, в машине, под зонтиком и в дождевике, под деревом капает меньше. У костра согреешься. От самого дождя не умирают."
+pics = PackedStringArray("do_home", "campfire", "umbrella", "lt_dozhdevik")
+state = "Мокнешь"
