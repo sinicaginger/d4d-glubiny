@@ -1636,7 +1636,7 @@ func _update_enemies(delta: float) -> void:
 				e["burn_tick"] = 0.5
 				e["hp"] = float(e["hp"]) - 1.5 * _power()
 				if Vanish.on():
-					for i in 3:
+					for sp in 3:
 						_spark_up(en.global_position + Vector3(randf_range(-0.3, 0.3), 0.6, randf_range(-0.3, 0.3)), Color(1.0, 0.5, 0.1))
 				else:
 					_burst(en.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), 2, 2.0)
