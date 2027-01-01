@@ -51,6 +51,9 @@ static func build(vg: VoxGrid, cols: Array, n: int, mat: Material, moss := -1.0,
 			if rng.randf() < 0.3 and cols.size() > 2:
 				col = col.lerp(cols[2], 0.45)
 			_body(o, body, vg.s, low, rng, col * tone, m, sides, group.is_valid())
+	return _done(o, cols, mat)
+
+static func _done(o: Dictionary, cols: Array, mat: Material) -> ArrayMesh:
 	if (o["v"] as PackedVector3Array).is_empty():
 		return null
 	var mc: Color = cols[3] if cols.size() > 3 else cols[1]
@@ -73,6 +76,126 @@ static func build(vg: VoxGrid, cols: Array, n: int, mat: Material, moss := -1.0,
 	var out := st.commit()
 	out.surface_set_material(0, mat)
 	return out
+
+## камень породы RockDef по плану из RockGen: каждая настройка формы и цвета видна. Глыба — эллипсоид, срезанный плоскостями;
+## у гранёного это его же грани и сколы, у бугристого — грани, сдвинутые шумом
+static func rock(vg: VoxGrid, rd: RockDef, cols: Array, mat: Material) -> ArrayMesh:
+	var plan := vg.plan
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(plan["seed"]) + 7
+	var o := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "e": PackedVector2Array()}
+	var low := -maxf(float(plan["root"]), 0.15)
+	var lean: float = plan["lean"]
+	var spread := rd.shade * 0.45
+	for body: Dictionary in plan["bodies"]:
+		var c: Vector3 = body["c"]
+		var r: Vector3 = body["r"]
+		var bs := Basis(Vector3.UP, float(body["yaw"])).transposed()
+		var unit: Array = body["faces"]
+		if unit.is_empty():
+			unit = _bumps(rd, rng)
+		# слои: пласты один на другом, через один — второго цвета
+		var top: float = body["top"]
+		var n := clampi(ceili((top + 0.05) / rd.layers), 1, 8) if rd.layers > 0.0 else 1
+		var step := maxf(rd.layers, (top + 0.05) / float(n)) if n > 1 else 0.0
+		var tone := rng.randf_range(0.95, 1.05)
+		for i in n:
+			var k := 1.0 - 0.15 * rd.layer_step * float(i % 3) - (0.05 if i % 2 == 1 else 0.0)
+			var pl: Array[Plane] = []
+			for f: Array in unit:
+				var u: Vector3 = f[0]
+				if u.y < -0.1:      # ниже пояса камень идёт в землю: чем ровнее дно, тем отвеснее бока
+					if Vector2(u.x, u.z).length() < 0.45:
+						continue
+					u = Vector3(u.x, -0.16 * (1.0 - rd.flat_bottom) * u.length(), u.z).normalized()
+				var m := bs * Vector3(u.x / r.x, u.y / r.y, u.z / r.z)
+				var w := Vector3(m.x, m.y - lean * m.x, m.z)
+				var far := float(f[1]) * k + m.dot(c) + m.x * lean * float(plan["from"])
+				pl.append(Plane(w.normalized(), far / w.length()))
+			var tilt := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)) * (0.25 * rd.layer_wobble if n > 1 else 0.06)
+			var y := minf(top, step * float(i + 1)) if n > 1 else top
+			var up := (Vector3.UP + tilt).normalized()
+			pl.append(Plane(up, up.dot(Vector3(c.x + lean * (y + float(plan["from"])), y, c.z))))
+			if i > 0:
+				pl.append(Plane(Vector3.DOWN, -(step * float(i) - maxf(0.12, step * rd.layer_wobble * 0.3))))
+				pl.append(Plane(Vector3.DOWN, -low + 1.0))      # у верхних пластов дно видно
+			else:
+				pl.append(Plane(Vector3.DOWN, -low))
+			var col: Color = cols[1]
+			if i % 2 == 1:
+				col = col.lerp(cols[2], 0.5)
+			var size := minf(r.x, minf(r.y, r.z)) if n == 1 else minf(r.x, step * 0.5)
+			if n > 1 or maxf(r.x, r.z) < 0.6:
+				_shaped(o, pl, size, rng, col * tone, rd, spread, cols[2], n > 1)      # у соседних слоёв грани те же
+				continue
+			# большой камень расколот на две глыбы: одна чуть меньше и ниже, между ними щель
+			var a := rng.randf_range(-0.5, 0.5)
+			var cut := (bs * Vector3(cos(a) / r.x, rng.randf_range(-0.25, 0.25) / r.x, sin(a) / r.x)).normalized()
+			var at := cut.dot(c) + rng.randf_range(-0.3, 0.3) * r.x
+			for side: float in [1.0, -1.0]:
+				var half: Array[Plane] = []
+				for q: Plane in pl:
+					half.append(q if side > 0.0 or q == pl[-1] else Plane(q.normal, q.d - size * rng.randf_range(0.04, 0.2)))
+				half.insert(0, Plane(cut * side, at * side + size * 0.03))
+				_shaped(o, half, size, rng, col * tone * (1.0 if side > 0.0 else rng.randf_range(0.92, 1.04)), rd, spread, cols[2])
+	for sp: Array in plan["spikes"]:
+		var a: Vector3 = sp[0]
+		var ax: Vector3 = ((sp[1] as Vector3) - a)
+		var tall := ax.length()
+		ax /= tall
+		var side := ax.cross(Vector3.RIGHT if absf(ax.x) < 0.8 else Vector3.BACK).normalized()
+		var wide: float = sp[2]
+		var pl: Array[Plane] = []
+		var spin := rng.randf() * TAU
+		for i in 6:
+			var d := side.rotated(ax, spin + TAU * (i + rng.randf_range(-0.25, 0.25)) / 6.0)
+			var q := (d * tall + ax * wide * 0.6).normalized()      # кверху тоньше, но не в иглу
+			pl.append(Plane(q, q.dot(a + d * wide)))
+			var f := Vector3(d.x, 0.0, d.z).normalized()      # под основанием — столб того же размера
+			if d.y < 0.5 and d.y > -0.5:
+				pl.append(Plane(f, f.dot(a) + wide * 1.02))
+		var cap := (ax + side.rotated(ax, rng.randf() * TAU) * 0.45).normalized()
+		pl.append(Plane(cap, cap.dot(sp[1])))
+		pl.append(Plane(Vector3.DOWN, -minf(a.y, low)))
+		_shaped(o, pl, wide, rng, (cols[1] as Color) * rng.randf_range(0.95, 1.05), rd, spread, cols[2], true)
+	return _done(o, cols, mat)
+
+# грани бугристого камня: чем мельче бугры (noise_scale), тем их больше, чем бугристее — тем дальше каждая от ровного круга
+static func _bumps(rd: RockDef, rng: RandomNumberGenerator) -> Array:
+	var n := clampi(roundi(9.0 + rd.noise_scale * 9.0), 10, 36)
+	var out := []
+	var spin := rng.randf() * TAU
+	for i in n:
+		var y := lerpf(0.97, -0.35, (float(i) + 0.3) / float(n))
+		var a := spin + float(i) * 2.39996 + rng.randf_range(-0.25, 0.25)
+		var d := Vector3(cos(a) * sqrt(1.0 - y * y), y + rng.randf_range(-0.1, 0.1), sin(a) * sqrt(1.0 - y * y)).normalized()
+		out.append([d, 0.95 + rd.roughness * rng.randf_range(-0.55, 0.25)])
+	return out
+
+# срезать по плоскостям; последняя — дно, его не видно
+static func _shaped(o: Dictionary, pl: Array[Plane], size: float, rng: RandomNumberGenerator, col: Color, rd: RockDef, spread: float, spot: Color, all := false) -> void:
+	var face := _faces(pl)
+	var area := {}
+	var sum := 0.0
+	for i: int in face:
+		area[i] = _area(face[i])
+		sum += area[i]
+	# крошечные грани выбросить, пока камень от этого не раскрывается
+	var big: Array[Plane] = []
+	for i in pl.size():
+		if all or i == pl.size() - 1 or face.has(i) and area[i] > sum * 0.006:
+			big.append(pl[i])
+	var less := _faces(big)
+	var whole := not less.is_empty()
+	for i: int in less:
+		for e: Array in less[i]:
+			whole = whole and int(e[1]) >= 0 and (e[0] as Vector3).length() < 30.0
+	if whole:
+		pl = big
+		face = less
+	if face.size() < 4 or sum > 4000.0:
+		return
+	_bevel(o, pl, face, clampf(size * 0.10, 0.012, 0.10), rng, col, rd.moss, spread, rd.spots, spot)
 
 # поделить точки на k глыб: середины подальше друг от друга, потом несколько шагов k-средних
 static func _split(pts: PackedVector3Array, k: int) -> Array:
@@ -217,7 +340,7 @@ static func _area(poly: Array) -> float:
 		s += ((poly[a][0] as Vector3) - poly[0][0]).cross((poly[a + 1][0] as Vector3) - poly[0][0])
 	return s.length() * 0.5
 
-static func _bevel(o: Dictionary, pl: Array[Plane], face: Dictionary, bev: float, rng: RandomNumberGenerator, col: Color, moss: float) -> void:
+static func _bevel(o: Dictionary, pl: Array[Plane], face: Dictionary, bev: float, rng: RandomNumberGenerator, col: Color, moss: float, spread := 0.065, spots := 0.0, spot := Color.BLACK) -> void:
 	var bottom := pl.size() - 1
 	var inn := {}       # [плоскость, угол] → точка грани, отступившая от угла
 	var ends := {}      # ребро [i, j] → его углы
@@ -229,9 +352,9 @@ static func _bevel(o: Dictionary, pl: Array[Plane], face: Dictionary, bev: float
 		for e: Array in poly:
 			mid += e[0]
 		mid /= float(poly.size())
-		tint[i] = Color(col.r, col.g, col.b, moss) * Color(1, 1, 1, 1)
-		var k := rng.randf_range(0.93, 1.06)
-		tint[i] = Color(col.r * k, col.g * k, col.b * k, moss)
+		var k := rng.randf_range(1.0 - spread, 1.0 + spread)
+		var own := col.lerp(spot, clampf(spots * rng.randf_range(0.1, 1.9), 0.0, 1.0)) if spots > 0.0 else col      # у каждой грани второго цвета по-разному
+		tint[i] = Color(own.r * k, own.g * k, own.b * k, moss)
 		var ring: Array[Vector3] = []
 		for a in poly.size():
 			var p: Vector3 = poly[a][0]
@@ -261,6 +384,8 @@ static func _bevel(o: Dictionary, pl: Array[Plane], face: Dictionary, bev: float
 		var ks: Array = (ends[ek] as Dictionary).keys()
 		var nn := (pl[ek.x].normal + pl[ek.y].normal).normalized()
 		var tc: Color = (tint[ek.x] as Color).lerp(tint[ek.y], 0.5)
+		if ks.any(func(key: String) -> bool: return not inn.has("%d|%s" % [ek.x, key]) or not inn.has("%d|%s" % [ek.y, key])):
+			continue      # в одной точке сошлось больше трёх граней
 		for key: String in ks:
 			var a: Vector3 = inn["%d|%s" % [ek.x, key]]
 			var b: Vector3 = inn["%d|%s" % [ek.y, key]]
@@ -355,7 +480,3 @@ static func hollow_mat() -> ShaderMaterial:
 static func relight() -> void:
 	for m: ShaderMaterial in _mats.values():
 		m.set_shader_parameter("look", AnimeBody.conf().look)
-
-## на сколько глыб делить камень породы
-static func pieces(rd: RockDef) -> int:
-	return clampi(1 + (rd.pieces.x + rd.pieces.y) / 2 + rd.spikes.y, 2, 9)

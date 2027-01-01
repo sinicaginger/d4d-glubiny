@@ -25,10 +25,13 @@ const PARTS := {
 	"Форма": ["style", "flat_top", "flat_bottom", "roughness", "noise_scale", "facet_sides", "facet_rings", "facet_jitter", "cuts", "cut_depth"],
 	"Груда": ["pieces", "piece_spread", "piece_shrink"],
 	"Шпили и слои": ["spikes", "spike_height", "spike_width", "layers", "layer_wobble", "layer_step"],
-	"Цвет и мох": ["biome_colors", "stone", "stone2", "spots", "moss", "moss_color"],
+	"Цвет и мох": ["biome_colors", "stone", "stone2", "spots", "shade", "moss", "moss_color"],
 	"Как лежит": ["space", "collision"],
-	"Если камни из кубиков или реалистичные": ["voxel_mul", "moss_depth", "shade", "real_tex", "real_model"],
+	"Если камни из кубиков или реалистичные": ["voxel_mul", "moss_depth", "real_tex", "real_model"],
 }
+# что сначала включить, чтобы остальные поля раздела заработали
+const NEED := {"Груда": "Разброс и размер остальных видны, когда камней в груде больше одного.", "Шпили и слои": "Высота и толщина шпиля видны, когда шпилей больше нуля, а волны и ступени — когда высота слоя больше нуля.",
+	"Если камни из кубиков или реалистичные": "Гладкие рисованные камни эти поля не слушают."}
 const ROUND := ["roughness", "noise_scale"]                                            # только у бугристого
 const FACET := ["facet_sides", "facet_rings", "facet_jitter", "cuts", "cut_depth"]      # только у гранёного
 
@@ -200,14 +203,16 @@ static func _bios(w: Control, fits: Callable) -> Array:
 	var all: Array = w.g._surf_biomes()
 	return range(all.size()).filter(func(i: int) -> bool: return fits.call(all[i]))
 
-static func _choose(w: Control, fs: Array, path: String, go: Callable) -> Control:
+static func _choose(w: Control, fs: Array, path: String, go: Callable, where_lies := {}) -> Control:
 	var ui: Control = w.ui
 	var h := HBoxContainer.new()
 	var o: OptionButton = w._options()
 	o.focus_mode = Control.FOCUS_NONE
 	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.fit_to_longest_item = false
+	o.clip_text = true
 	for f: String in fs:
-		o.add_item(w._title(f) + ("  •" if w.pend.has(f) else ""))
+		o.add_item(w._title(f) + String(where_lies.get(f, "")) + ("  •" if w.pend.has(f) else ""))
 		o.set_item_metadata(o.item_count - 1, f)
 		if f == path:
 			o.selected = o.item_count - 1
@@ -243,6 +248,10 @@ static func _lie(w: Control, rows: Control) -> void:
 	rows.add_child(w._row(it[0], w._prop(it[0], pre + "rocks"), "Какие: один и тот же дважды — попадается чаще"))
 	rows.add_child(w._row(it[0], w._prop(it[0], pre + "rock_chance"), "Сколько их: доля мест, где лежит камень. 0.01 — примерно 25 на поле 100 на 100 метров"))
 	rows.add_child(w._row(it[0], w._prop(it[0], pre + "boulder_chance"), "Простые валуны цвета скал, так же по доле мест"))
+	if ResourceLoader.exists(w.g.ROCK_PLAIN):
+		rows.add_child(ui._button("Форма, размер и мох простых валунов →", func() -> void:
+			w._rock_file = w.g.ROCK_PLAIN
+			open_tab(w, TABS[3])))
 	for r: RockDef in rocks_of(w, it):
 		rows.add_child(ui._button("Форма, размер и мох: «%s» →" % w._title(r.resource_path), func() -> void:
 			w._rock_file = r.resource_path
@@ -250,6 +259,14 @@ static func _lie(w: Control, rows: Control) -> void:
 	rows.add_child(ui._note("Камни вокруг разложатся заново через несколько секунд после того, как отпустишь ползунок (чем больше мир, тем дольше)." if w.g.surface else "Ты в пещере: камни разложатся, когда выйдешь."))
 
 # ───── форма одного камня ─────
+
+# в каких биомах лежит этот камень
+static func _lies(w: Control, path: String) -> Array:
+	var out: Array = []
+	for b: Array in w._biome_list():
+		if rocks_of(w, b).any(func(r: RockDef) -> bool: return r.resource_path == path) or path == w.g.ROCK_PLAIN and float(w.val(b[0], _pre(b) + "boulder_chance")) > 0.0:
+			out.append(w._title(b[0]))
+	return out
 
 static func _form(w: Control, rows: Control) -> void:
 	var ui: Control = w.ui
@@ -263,14 +280,22 @@ static func _form(w: Control, rows: Control) -> void:
 	w._rock_file = path
 	if path == "":
 		return
+	# у каждого камня сразу видно, где он лежит: правка камня, которого рядом нет, вокруг ничего не меняет
+	var spots := {}
+	for f: String in fs:
+		var at := _lies(w, f)
+		spots[f] = " — " + (", ".join(at) if not at.is_empty() else "нигде не лежит")
 	rows.add_child(_choose(w, fs, path, func(f: String) -> void:
 		w._rock_file = f
-		w.fill()))
-	var lies: Array = []
-	for b: Array in w._biome_list():
-		if rocks_of(w, b).any(func(r: RockDef) -> bool: return r.resource_path == path):
-			lies.append(w._title(b[0]))
-	rows.add_child(ui._note("Лежит: " + ", ".join(lies) if not lies.is_empty() else "Пока нигде не лежит: добавь его биому на вкладке «Камни на траве»."))
+		w.fill(), spots))
+	var lies := _lies(w, path)
+	rows.add_child(ui._note("Лежит: " + ", ".join(lies) if not lies.is_empty() else "Пока нигде не лежит: добавь его биому на вкладке «Камни на траве»." if path != g.ROCK_PLAIN else "Пока нигде не лежат: прибавь простых валунов на вкладке «Камни на траве»."))
+	if g.surface and not lies.is_empty() and not lies.has(_here(w)):
+		var near: Array = []
+		for r: RockDef in (g._surf_biome_at(g._cell_of(g.player.global_position)) as SurfaceBiomeDef).rocks:
+			if r != null and not near.has(w._title(r.resource_path)):
+				near.append(w._title(r.resource_path))
+		rows.add_child(ui._note("Рядом с тобой этого камня нет: ты в биоме «%s». %s" % [_here(w), "Там лежат: " + ", ".join(near) + "." if not near.is_empty() else "Там камней пока нет, добавь их на вкладке «Камни на траве»."]))
 	if g.surface:
 		var eye := HBoxContainer.new()
 		rows.add_child(eye)
@@ -299,6 +324,8 @@ static func _form(w: Control, rows: Control) -> void:
 	w._rock_style = int(w.val(path, "style"))
 	for part: String in PARTS:
 		rows.add_child(ui._label(part, 17))
+		if NEED.has(part):
+			rows.add_child(ui._note(NEED[part]))
 		for nm: String in PARTS[part]:
 			if (FACET if w._rock_style == 0 else ROUND).has(nm):
 				continue

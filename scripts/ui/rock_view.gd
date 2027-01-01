@@ -14,6 +14,7 @@ var _first := 1
 
 func _init() -> void:
 	far_max = 60.0
+	grassy = false      # в высокой траве форму камня не видно
 
 func _views(h: HBoxContainer) -> void:
 	h.add_child(ui._button("Целиком", func() -> void: _fit()))
@@ -23,6 +24,9 @@ func _views(h: HBoxContainer) -> void:
 		_make = 0.0)
 	o.tooltip_text = "Те же настройки, но камни чуть иные: в мире они все немного разные"
 	h.add_child(o)
+	h.add_child(ui._button("Трава", func() -> void:
+		grassy = not grassy
+		_dirty = true))
 
 func show_rock(v: Dictionary, who: String) -> void:
 	for nm: String in v:

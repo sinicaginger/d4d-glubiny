@@ -22,6 +22,7 @@ var _cam: Camera3D
 var _sun: DirectionalLight3D
 var _land: MeshInstance3D
 var _mat := ShaderMaterial.new()
+var grassy := true      # показывать траву
 var _blade := ShaderMaterial.new()
 var _tiles: Array[MeshInstance3D] = []
 var _hero: Node3D
@@ -303,7 +304,7 @@ func _figure() -> Node3D:
 
 # травинки: те же плитки, что в игре
 func _grass(eye: Vector3) -> void:
-	var on: bool = g._sg_blades(_bio) > 0.005 and g._sg_far() > 0.0 and not g._sg_meshes.is_empty()
+	var on: bool = grassy and g._sg_blades(_bio) > 0.005 and g._sg_far() > 0.0 and not g._sg_meshes.is_empty()
 	if not on:
 		for t in _tiles:
 			t.visible = false

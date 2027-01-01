@@ -1670,6 +1670,7 @@ func _vox_blob(c: Vector3, r: Vector3, col: Color, rng: RandomNumberGenerator, f
 # Деревья и валуны: на биом по PROP_VARIANTS готовых мешей, ставятся копиями (MultiMesh кусками по 32 м) —
 # так 2000 деревьев собираются за доли секунды; столкновения — коробки в одном теле.
 const PROP_VARIANTS := 6
+const ROCK_PLAIN := "res://config/rocks/08_plain.tres"   # форма простых валунов (boulder_chance)
 const PROP_ROOT := 1.4    # корень простого валуна, м: на склоне нижний край не висит
 const PROP_GROUP := 16   # клеток в куске копий (32 м): невидимые куски отсекаются целиком
 var _prop_meshes := {}   # ключ варианта → [ArrayMesh, размер коробки столкновения, её высота центра]
@@ -1712,6 +1713,15 @@ func _prop_variant(bi: int, k: int, b: SurfaceBiomeDef) -> Array:
 	var rad := Vector3(w, h, w * rng.randf_range(0.8, 1.2))
 	var bm: ArrayMesh
 	var fm: ArrayMesh = null   # для самой дали
+	if _rl_rocks_on() and AnimeRock.on() and ResourceLoader.exists(ROCK_PLAIN):
+		# форма — своим файлом породы: её крутят на странице «★ Камни», как у остальных камней
+		var rd: RockDef = load(ROCK_PLAIN)
+		bm = _rock_mesh(rd, "%s#%s" % [ROCK_PLAIN, key], b)
+		if bm != null:
+			var ab := bm.get_aabb()
+			var made := [bm, Vector3(ab.size.x * 0.8, ab.size.y, ab.size.z * 0.8), ab.get_center().y, null]
+			_prop_meshes[key] = made
+			return made
 	if _rl_rocks_on():
 		bm = _rl_boulder(rad, bc, b.grass_color, PROP_ROOT)
 	else:
