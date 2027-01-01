@@ -62,6 +62,16 @@ func _lab_sky(path: String, nm: String, v: Variant) -> void:
 	if surface:
 		_sky_now()
 
+# свечение (LabGlow): окружение наверху — копия surface_env.tres, поэтому меняется она
+func _lab_glow(nm: String, v: Variant) -> void:
+	if _surf_env == null:
+		return
+	if nm == "glow_enabled":
+		_surf_env.set_meta("gfx0", v)   # как настроено; сверху — галочка игрока в «Настройках»
+		Gfx.environment(_surf_env, null)
+	else:
+		_surf_env.set(nm, v)
+
 # вода, костры, погода, сутки и облака: ползунок двигают — видно сразу, файл пока прежний
 func _lab_look(path: String, nm: String, v: Variant) -> void:
 	var clouds := path == LAB_WORLD
