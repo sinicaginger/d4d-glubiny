@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/07g_smooth_ground.gd"
+extends "res://scripts/dungeon/07g2_slope_rocks.gd"
 # ГЛУБИНЫ · РЕАЛИСТИЧНЫЙ ВИД надмира: деревья с корой и листвой, гладкие камни — вместо кубиков.
 # Галочка (real) и настройки — res://config/real_look.tres (RealLookDef); та же галочка — в окне «Настройки» (Gfx, ключ real).
 # Меши собирает RealMesh (scripts/common/real_mesh.gd). Где что стоит, размеры и столкновения — те же, что у кубиков:
@@ -286,9 +286,18 @@ func _rl_swap(stones := false) -> void:
 	_prop_meshes.clear()
 	if not stones:
 		_plant_forget()
-	for key: String in _rl_items:
-		if stones and key.begins_with("plant|"):
-			continue
+	_rl_remake(_rl_items.keys().filter(func(k: String) -> bool: return not (stones and k.begins_with("plant|"))))
+	_rl_caves(true)
+	_rl_builds = _rl_builds.filter(func(e: Dictionary) -> bool: return is_instance_valid(e["vox"]))
+	for e: Dictionary in _rl_builds:
+		if is_instance_valid(e["real"]):
+			(e["real"] as Node3D).queue_free()
+		e["real"] = null
+		_rl_build_show(e)
+
+# собрать сетки заново и раздать их всем, кто с ними стоит
+func _rl_remake(keys: Array) -> void:
+	for key: String in keys:
 		var e: Dictionary = _rl_items[key]
 		var meshes: Array = (e["make"] as Callable).call()
 		for i in 3:
@@ -306,13 +315,10 @@ func _rl_swap(stones := false) -> void:
 		var sh := e["shape"] as ConcavePolygonShape3D
 		if sh != null and meshes[0] != null:
 			sh.set_faces((meshes[0] as ArrayMesh).get_faces())
-	_rl_caves(true)
-	_rl_builds = _rl_builds.filter(func(e: Dictionary) -> bool: return is_instance_valid(e["vox"]))
-	for e: Dictionary in _rl_builds:
-		if is_instance_valid(e["real"]):
-			(e["real"] as Node3D).queue_free()
-		e["real"] = null
-		_rl_build_show(e)
+
+# перелепить только камни этих пород
+func _rl_swap_rocks(paths: Array) -> void:
+	_rl_remake(_rl_items.keys().filter(func(k: String) -> bool: return k.begins_with("rock|") and paths.any(func(p: String) -> bool: return k.contains(p + "#"))))
 
 # галочка — на ходу
 func _rl_switch() -> void:

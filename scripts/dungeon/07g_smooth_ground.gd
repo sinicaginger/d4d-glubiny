@@ -282,7 +282,8 @@ func _sg_params() -> void:
 	_sg_textures()
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
 	m.set_shader_parameter("water_y", wd.water_level)
-	_sg_both("rock_cos", cos(deg_to_rad(d.rock_angle)))
+	_sg_both("rock_cos", _sr_cos())
+	_sg_both("rock_cos_sand", cos(deg_to_rad(sg_def.rock_angle)))
 	var far := _sg_far()
 	m.set_shader_parameter("ground_dark", d.ground_dark if far > 0.0 else 0.0)
 	m.set_shader_parameter("blade_far", maxf(far, 1.0) * 0.8)
@@ -296,6 +297,7 @@ func _sg_params() -> void:
 	g.set_shader_parameter("flower_tex", _sg_pics.mips(d.flower_tex, grey) if d.flower_tex != null else null)
 	if d.flower_tex != null:
 		g.set_shader_parameter("flower_tex_ratio", float(d.flower_tex.get_width()) / maxf(1.0, float(d.flower_tex.get_height())))
+	_sr_refresh()
 
 # песок и снег: рябь, тени, блеск → шейдер. Имена полей — SG_SAND и SG_SNOW, порядок в них важен
 func _sg_loose() -> void:
@@ -403,6 +405,7 @@ func _sg_textures() -> void:
 	m.set_shader_parameter("rock_cover", rk.cover)
 	rk.crumb.resize(SG_LAYERS)
 	m.set_shader_parameter("rock_crumb", rk.crumb)
+	call("_sr_skin_now")      # глыбам в склонах — те же картинки
 	m.set_shader_parameter("relief_far", _sg_relief_far())
 	m.set_shader_parameter("rock_detail", d.rock_detail)
 	_sg_push_prep(rk, cl)
