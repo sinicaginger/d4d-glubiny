@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="LootThingDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/loot_thing_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Пиявка"
+description = "Сыта только на рассвете."
+element = 2
+icon = "lt_piyavka"
+kind = 0
+rarity = 1
+places = Array[String](["mire"])
+mobs = Array[String](["bloater", "drowned"])
+mob_chance = 0.06
+base = "kinzhal"
+trick = 3
+only_here = true
+weight = 3.0
