@@ -225,6 +225,8 @@ var _pairs: Array = []              # [кость модели, кость ге�
 var _help: Array = []               # кости вещей: [кость, за чьим поворотом, доля] — AnimeGear
 var _fist := {}                     # кость пальца → поворот: кулак и свободная рука
 var _open := {}
+var _box := {}                      # обе руки сжаты: бьёт кулаками
+var _box_k := 0.0
 var _held := false
 var _more := {}                     # кости, которых у героя нет или они грубее: кость модели → [номер в HeroMotion, поворот покоя]
 var _hold := {}                     # рука → [вещь, её место от ладони, полутолщина ручки (−1 — место задано само), за что держит]
@@ -336,6 +338,7 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 func _fingers(bones: Dictionary, turn: Basis) -> void:
 	_fist = _bend(bones, turn, ["right"], true)
 	_open = _bend(bones, turn, ["left", "right"], false)
+	_box = _bend(bones, turn, ["left", "right"], true)
 	for i: int in _open:
 		_my.set_bone_pose_rotation(i, _open[i])
 
@@ -348,6 +351,16 @@ func grip(on_: bool, r := 0.0) -> void:
 	_curl = c
 	for i: int in _fist:
 		_my.set_bone_pose_rotation(i, (_fist[i] as Quaternion).slerp(_open[i], c) if on_ else _open[i])
+
+## бьёт кулаками: обе руки плавно сжимаются и раскрываются. Зовётся каждый кадр после grip(false)
+func fists(on_: bool, delta: float) -> void:
+	var k := move_toward(_box_k, 1.0 if on_ else 0.0, delta * (20.0 if on_ else 4.0))
+	if k <= 0.0 and _box_k <= 0.0:
+		return
+	_box_k = k
+	_curl = -1.0   # пальцы стоят не так, как их оставил grip
+	for i: int in _box:
+		_my.set_bone_pose_rotation(i, (_open[i] as Quaternion).slerp(_box[i], k))
 
 # где в сжатом кулаке ручка: посередине между косточками и кончиками среднего и безымянного пальцев
 func _tubes(bones: Dictionary) -> void:

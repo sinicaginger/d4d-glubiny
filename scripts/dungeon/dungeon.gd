@@ -1445,6 +1445,8 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 		mi.visible = false
 		if VrmHero.on(sk):
 			(sk.get_node("VrmHero") as VrmHero).grip(float(model.get("hold_k")) > 0.0, VrmHero.UMB)      # держит зонт
+			if held.is_empty():
+				(sk.get_node("VrmHero") as VrmHero).fists(swing_what == "fist", get_process_delta_time())
 		return true
 	w = held
 	mi.visible = true
