@@ -35,6 +35,7 @@ static func bad(key: String, v: float) -> bool:
 
 func _init() -> void:
 	name = "StateBars"
+	set_meta("look_glass", true)   # рисует свою подложку
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anchor_top = 1.0
 	anchor_bottom = 1.0

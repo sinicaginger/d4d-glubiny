@@ -581,6 +581,7 @@ func _lab_open() -> void:
 	if lab_ui == null:
 		lab_ui = (load("res://scripts/ui/lab_panel.gd") as GDScript).new()
 		lab_ui.set("g", self)
+		lab_ui.set_meta("look", "off")   # пульт всегда прежний: читается при любых цветах из ui_look.tres
 		hud_layer.add_child(lab_ui)
 	_set_scr("lab")
 	lab_ui.call("refresh")

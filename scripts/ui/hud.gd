@@ -24,8 +24,14 @@ func _glass_copy() -> void:
 	box.item_rect_changed.connect(fit)
 	fit.call()
 
+var light: HudLight = null   # светлый вид (config/ui_look.tres); прежний — он ничего не рисует
+var spent := false           # выносливость вышла вся
+
 func _ready() -> void:
 	_glass_copy()
+	light = HudLight.new(self)
+	add_child(light)
+	move_child(light, 0)
 	%HealthText.add_theme_font_override("font", _bar_font())
 	if bar_outline:
 		for bar: ProgressBar in [%Health, %Stamina, %Mana, %Xp]:
@@ -64,7 +70,8 @@ func set_bars(hp: float, max_hp: float, stamina: float, max_stamina: float, mana
 	%HealthText.text = "HP  %d / %d" % [int(ceil(hp)), int(max_hp)]
 	%Stamina.max_value = max_stamina
 	%Stamina.value = stamina
-	%Stamina.modulate = Color(0.6, 0.55, 0.5) if tired else Color.WHITE
+	spent = tired
+	%Stamina.modulate = Color(Color(0.6, 0.55, 0.5) if tired else Color.WHITE, %Mana.modulate.a)
 	%Mana.max_value = max_mana
 	%Mana.value = mana
 	%Xp.value = xp_ratio * 100.0
@@ -423,7 +430,7 @@ func _friend_deny(row: Control) -> void:
 
 ## где кончается всё, что под полосками героя
 func bars_end() -> float:
-	return %Bars.position.y + %Bars.get_combined_minimum_size().y if %Bars.visible else 0.0
+	return %Bars.position.y + %Bars.get_combined_minimum_size().y + (10.0 if light.on() else 0.0) if %Bars.visible else 0.0
 
 ## Потеря здоровья видна сразу: полоска вспыхивает, а потерянный кусок светится и стекает (hp_flash — включить)
 var hp_flash := true
@@ -461,6 +468,7 @@ func _hp_ghost_tick(delta: float) -> void:
 
 func set_info(text: String) -> void:
 	%Info.text = text
+	%Info.visible = text != ""
 
 func set_weapon(text: String, col: Color, blocking: bool) -> void:
 	%Weapon.text = text
@@ -944,6 +952,16 @@ var _boss_top := -1.0
 func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Color) -> void:
 	if _boss_top < 0.0:
 		_boss_top = %Boss.offset_top
+	light.place_on = light.on() and side == 0
+	if light.place_on:   # в светлом виде строку рисует hud_light.gd: место крупно, время и погода под ним
+		light.parts = parts
+		light.place_px = px
+		light.alarm = col.r - col.b > 0.4
+		if _pl != null:
+			_pl.visible = false
+		%Boss.offset_bottom += _boss_top + place_height() - %Boss.offset_top
+		%Boss.offset_top = _boss_top + place_height()
+		return
 	var text := ""
 	for p in parts:
 		if p != "":
@@ -978,6 +996,8 @@ func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Colo
 
 ## сколько места сверху по центру заняла строка (0 — её там нет)
 func place_height() -> float:
+	if light.place_on:
+		return light.place_height()
 	return _pl.get_minimum_size().y if _pl != null and _pl.visible and _pl.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0
 
 func set_banner(text: String, alpha: float) -> void:
@@ -1005,6 +1025,9 @@ func set_play_visible(on: bool) -> void:
 	%Bottom.visible = on
 	if _pl != null and not on:
 		_pl.visible = false
+	light.visible = on
+	if not on:
+		light.place_on = false
 	var lg := get_node_or_null("%Log")
 	if lg != null:
 		lg.visible = on and not log_full_open()
@@ -1035,4 +1058,4 @@ func show_portrait(on: bool) -> void:
 		return
 	box.visible = on
 	($PortraitBack as CanvasItem).visible = on   # нет стекла — незачем копировать экран под ним
-	bars.position.x = _bars_x if on else box.position.x
+	bars.position.x = (_bars_x if on else box.position.x) + float((bars.get_meta("look_by", Vector2i.ZERO) as Vector2i).x)

@@ -39,6 +39,7 @@ anchor_bottom = 1.0
 mouse_filter = 2
 theme = ExtResource("1_bo48s")
 script = ExtResource("2_8qguk")
+metadata/look = "hud"
 
 [node name="PortraitBox" type="PanelContainer" parent="." unique_id=2095546059]
 layout_mode = 0

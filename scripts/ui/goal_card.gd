@@ -172,7 +172,7 @@ func set_mark(at: Vector2, dir: Vector2, tex: Texture2D, text: String) -> void:
 func _process(_d: float) -> void:
 	if _card.visible:
 		_card.reset_size()
-		_card.position = Vector2(size.x - 18.0 - maxf(_card.size.x, (map_w + _card.size.x) * 0.5), top)
+		_card.position = Vector2(size.x - 18.0 - maxf(_card.size.x, (map_w + _card.size.x) * 0.5), top) + HudLight.moved(UiLook.def().map_move + UiLook.def().goal_move)
 		var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)
 		_style.border_color = Color(GOLD, 0.55 + 0.45 * k) if _ready_now else Color(INK, 0.22)
 		_style.bg_color = Color(0.22, 0.15, 0.05, 0.72) if _ready_now else Color(0.05, 0.05, 0.08, 0.62)
