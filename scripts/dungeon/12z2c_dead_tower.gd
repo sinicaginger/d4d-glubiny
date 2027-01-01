@@ -774,6 +774,15 @@ func _interact_text(it: Dictionary) -> String:
 		return _dtd().ice_text
 	return super(it)
 
+# вышка, которую герой уже видел и которой не хватает деталей
+func _dt_short(r: Dictionary) -> bool:
+	return _nr_state(r) == 0 and (_nr_sv()["seen"] as Array).has(r["key"]) and _mat_count(DT_PART) < _dt_need(r)
+
+# и она рядом, во дворе
+func _dt_short_near() -> bool:
+	var p := player.global_position
+	return surface and night_roots.any(func(r: Dictionary) -> bool: return (r["o"] as Vector3).distance_squared_to(p) < DT_YARD * DT_YARD and _dt_short(r))
+
 func _nr_start(r: Dictionary) -> void:
 	if _mat_count(DT_PART) < _dt_need(r):
 		return

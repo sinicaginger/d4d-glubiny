@@ -26,6 +26,8 @@ extends Resource
 @export var next_list := true
 ## ЗНАЧОК НА МИНИ-КАРТЕ: чего не хватает для дела и в какой это стороне
 @export var next_map := true
+## ГДЕ ДЕТАЛИ: герой видел вышку, а деталей мало — на картах значок детали у ближайшего целого ржавого хлама
+@export var next_parts := true
 @export_range(12.0, 48.0, 1.0) var next_size := 22.0      ## размер этого значка, пикс.
 
 @export_group("Мысль героя")

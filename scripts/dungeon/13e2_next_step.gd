@@ -13,6 +13,7 @@ var _nx_t := 0.0
 var _nx_at := Vector3.INF      # куда идти за тем, чего не хватает; INF — некуда или незачем
 var _nx_pic: Texture2D = null
 var _nx_for := ""              # чего не хватает: материал или имя файла дела
+var _nx_junk := Vector3.INF    # ближайший ржавый хлам, пока вышке не хватает деталей
 var _nx_home := false          # плашка позвала на вкладку «Дом»
 
 # ───── ЧТО ГЕРОЙ УЖЕ ДЕРЖАЛ ─────
@@ -185,6 +186,23 @@ func _nx_spots(id: String) -> Array[Vector3]:
 					out.append(rec["at"])
 	return out
 
+# ближайший целый хлам, в котором бывают детали
+func _nx_junk_find(d: GuideDef) -> void:
+	var old := _nx_junk
+	_nx_junk = Vector3.INF
+	if not d.next_parts or not surface or not night_roots.any(_dt_short):
+		return
+	var pp := player.global_position
+	var bd := INF
+	for s: Dictionary in scraps:
+		if (s["kind"] as ScrapKindDef).part <= 0.0 or float(s["left"]) <= 0.01:
+			continue
+		var o: Vector3 = s["o"]
+		var far := Vector2(o.x - pp.x, o.z - pp.z).length() * (0.6 if o.is_equal_approx(old) else 1.0)   # уже идём туда: не дёргаться к другому
+		if far < bd:
+			bd = far
+			_nx_junk = o
+
 # ───── КАЖДЫЙ КАДР ─────
 
 func _guide_tick(delta: float) -> void:
@@ -192,6 +210,7 @@ func _guide_tick(delta: float) -> void:
 	var d := _guided()
 	if not d.enabled or not world_on or player == null or Game.menu_bg or try_biome != null:
 		_nx_at = Vector3.INF
+		_nx_junk = Vector3.INF
 		return
 	if scr != "play":
 		return
@@ -202,22 +221,33 @@ func _guide_tick(delta: float) -> void:
 	_nx_look_bag(d)
 	_nx_ready(d)
 	_nx_find(d)
+	_nx_junk_find(d)
 
 # картинка на мини-карте: далеко — у самого края, в ту сторону и идти
 func _delivery_map(origin: Vector2, px: float, clip: Rect2) -> void:
 	super(origin, px, clip)
-	if not _nx_at.is_finite() or _nx_pic == null or not surface or not _guided().next_map or not _hints():
+	if not surface or not _hints():
 		return
-	var p := origin + Vector2(_nx_at.x, _nx_at.z) / CELL * px
+	if _nx_junk.is_finite():
+		var at := _nx_badge(_nx_junk, _item_icon(_mat_item(DT_PART)), origin, px, clip)
+		if big_map and at.is_finite():
+			_map_spot_goal(at, "Ржавый хлам, в нём бывают детали")
+	if _nx_at.is_finite() and _nx_pic != null and _guided().next_map:
+		_nx_badge(_nx_at, _nx_pic, origin, px, clip)
+
+# где нарисован; INF — за краем большой карты
+func _nx_badge(to: Vector3, pic: Texture2D, origin: Vector2, px: float, clip: Rect2) -> Vector2:
+	var p := origin + Vector2(to.x, to.z) / CELL * px
 	var s := _guided().next_size
 	if not big_map:
 		var c := clip.get_center()
 		p = c + (p - c).limit_length(clip.size.x * 0.5 - s * 0.35)
 	elif not clip.has_point(p):
-		return
+		return Vector2.INF
 	overlay.draw_circle(p, s * 0.62, Color(0.99, 0.95, 0.84, 0.95))
 	overlay.draw_arc(p, s * 0.62, 0.0, TAU, 40, Color(0.36, 0.25, 0.12, 0.9), 1.8, true)
-	overlay.draw_texture_rect(_nx_pic, Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), false)
+	overlay.draw_texture_rect(pic, Rect2(p - Vector2(s, s) * 0.5, Vector2(s, s)), false)
+	return p
 
 # ───── ОКНО «КРАФТ» ─────
 
