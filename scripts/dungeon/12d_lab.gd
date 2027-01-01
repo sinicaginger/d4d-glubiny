@@ -682,7 +682,10 @@ func _lab_create_cam(dist: float, dt: float) -> void:
 	_lab_cam = lerpf(_lab_cam, to, 1.0 - exp(-10.0 * dt))
 	cam.h_offset = _lab_cam * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5)
 
+var _lab_times := 0   # сколько раз открывали пульт: после него готовые окна собираются заново
+
 func _lab_shown(on: bool) -> void:
+	_lab_times += int(on)
 	if not on and lab_at != "":
 		_lab_close()
 	if _try_lbl != null:

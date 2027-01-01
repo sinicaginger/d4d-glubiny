@@ -339,7 +339,7 @@ extends Resource
 @export_range(1.0, 8.0, 0.1) var hero_sleep_damage := 2.5     ## урон по спящему (×)
 @export_range(0.0, 8.0, 0.1) var block_cost := 2.4            ## выносливости за блок (× урона удара)
 @export_range(0.0, 4.0, 0.1) var guard_break_time := 1.0      ## щит пробит (кончились силы): столько секунд не поднять, с
-@export_range(0.0, 2.0, 0.05) var hurt_iframes := 0.3         ## после полученного удара неуязвим, с
+@export_range(0.0, 2.0, 0.05) var hurt_iframes := 0.6         ## после полученного удара неуязвим, с
 @export_range(0.0, 15.0, 0.5) var hurt_knock := 4.0           ## насколько героя отбрасывает от удара
 @export var kick_on := false                                 ## пинок ногой на клавишу key_kick. Выкл — клавиша свободна
 @export_range(0.1, 3.0, 0.05) var kick_cooldown := 0.7        ## пинок (клавиша key_kick): пауза, с

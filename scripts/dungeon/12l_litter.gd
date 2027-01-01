@@ -39,8 +39,7 @@ func _lit_kept(k: LitterKindDef) -> bool:
 	return k != null and (k.keep or k.food != "")
 
 func _lit_kind(id: String) -> LitterKindDef:
-	var p := LIT_DIR + id + ".tres"
-	return load(p) as LitterKindDef if ResourceLoader.exists(p) else null
+	return _res_at(LIT_DIR + id + ".tres") as LitterKindDef
 
 func _lit_id(k: LitterKindDef) -> String:
 	return k.resource_path.get_file().get_basename()

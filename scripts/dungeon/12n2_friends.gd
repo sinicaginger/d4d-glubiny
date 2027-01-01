@@ -340,7 +340,10 @@ func _fr_floor(p: Vector3) -> Vector3:
 
 func _fr_can(p: Vector3) -> bool:
 	var c := _cell_of(p)
-	return _inb(c.x, c.y) and _walk(c) and absf(_fr_floor(p).y - (player.global_position.y - 0.9)) < 6.0
+	if not _inb(c.x, c.y) or not _walk(c):
+		return false
+	var g := _fr_floor(p)
+	return absf(g.y - (player.global_position.y - 0.9)) < 6.0 and not _in_rock(g, 0.3)
 
 func _car_frame(delta: float) -> void:
 	super(delta)
@@ -740,15 +743,18 @@ func _cr_key(k: int) -> bool:
 		return true
 	return false
 
-func _open_album() -> void:
+func _album_make() -> void:
 	if album_ui == null:
 		album_ui = CreatureAlbum.new()
 		album_ui.set("g", self)
 		hud_layer.add_child(album_ui)
+
+func _open_album() -> void:
+	_album_make()
 	_cr_meet_end()
 	_set_scr("album")
 	album_ui.show()
-	album_ui.call("fill")
+	album_ui.call("open")
 
 func _close_album() -> void:
 	if album_ui != null:

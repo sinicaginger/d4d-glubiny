@@ -118,6 +118,8 @@ func _ready() -> void:
 	AirWindow.make($Margin/Panel, "right")
 	AirWindow.make(%CreditsPanel.get_node("Center/Panel"), "both")
 	$Margin/Panel/VBox.resized.connect(_hint_room)
+	UiLook.me.changed.connect(_space)
+	_space()
 	visibility_changed.connect(_shown)
 	_shown()
 
@@ -135,6 +137,16 @@ func _node(n: String) -> Control:
 
 func _list() -> VBoxContainer:
 	return $Margin/Panel/VBox/Scroll/Pad/List
+
+# расстояния — config/ui_look.tres
+func _space() -> void:
+	var d := UiLook.def()
+	%Margin.add_theme_constant_override("margin_right", d.set_side)
+	%Margin.offset_top = d.set_down
+	%Margin.offset_bottom = d.set_down
+	($Margin/Panel as Control).custom_minimum_size.x = d.set_wide
+	_list().add_theme_constant_override("separation", d.set_rows)
+	$Margin/Panel/VBox/Tabs.add_theme_constant_override("separation", d.set_tabs)
 
 func _sections() -> void:
 	var row := HBoxContainer.new()

@@ -220,6 +220,8 @@ func _bar_label(px: int) -> Label:
 @export var friend_ask := Color(1.0, 0.93, 0.7)
 var friend_key := "C"
 var _frs: GridContainer = null
+var _frs_at: Control = null      # место под друзей в столбце полосок; сами они могут стоять со сдвигом
+var _fr_k := 1.0                 # во сколько раз увеличены
 func set_friends(list: Array) -> void:
 	if _frs == null:
 		if list.is_empty():
@@ -227,11 +229,17 @@ func set_friends(list: Array) -> void:
 		_frs = GridContainer.new()
 		_frs.name = "Friends"
 		_frs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_frs.add_theme_constant_override("v_separation", 4)
 		_frs.add_theme_constant_override("h_separation", 14)
-		%Bars.add_child(_frs)
-		%Bars.move_child(_frs, %Effects.get_index())
-	_frs.visible = not list.is_empty()
+		_frs_at = Control.new()
+		_frs_at.name = "FriendsAt"
+		_frs_at.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_frs_at.add_child(_frs)
+		%Bars.add_child(_frs_at)
+		%Bars.move_child(_frs_at, %Effects.get_index())
+		_frs.minimum_size_changed.connect(_friends_fit)
+		UiLook.me.changed.connect(_friends_look)
+		_friends_look()
+	_frs_at.visible = not list.is_empty()
 	_frs.columns = 1 if list.size() <= friend_rows else 2
 	while _frs.get_child_count() < list.size():
 		_frs.add_child(_friend_row())
@@ -273,6 +281,30 @@ func set_friends(list: Array) -> void:
 			el.texture = f.get("el")
 		_put_text(bar.get_node("Num"), "%s  %d / %d" % [tr(String(f.get("rest", "устал"))), int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
 
+# сдвиг, размер и просвет — config/ui_look.tres, «Полоски друзей»
+func _friends_look() -> void:
+	var d := UiLook.def()
+	_frs.add_theme_constant_override("v_separation", d.friends_gap)
+	if not is_equal_approx(d.friends_size, _fr_k):
+		var k := d.friends_size / _fr_k
+		_fr_k = d.friends_size
+		friend_bar *= k
+		friend_face = roundi(friend_face * k)
+		friend_name_font = roundi(friend_name_font * k)
+		friend_font = roundi(friend_font * k)
+		friend_xp_tall = roundi(friend_xp_tall * k)
+		for row in _frs.get_children():   # строки соберутся заново в новом размере
+			_frs.remove_child(row)
+			row.queue_free()
+	_friends_fit()
+
+func _friends_fit() -> void:
+	var by := UiLook.def().friends_move
+	var s := _frs.get_combined_minimum_size()
+	_frs.size = s
+	_frs.position = Vector2(by)
+	_frs_at.custom_minimum_size = (s + Vector2(by)).max(Vector2.ZERO)
+
 func _put_text(l: Label, t: String) -> void:
 	if l.text != t:
 		l.text = t
@@ -298,7 +330,7 @@ func _friend_row() -> Control:
 	a.name = "Name"
 	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	a.position = Vector2(friend_face + 10.0, 2)
-	a.size = Vector2(friend_bar.x - friend_face - 10.0 - 48.0, bar_y - 3.0)
+	a.size = Vector2(friend_bar.x - friend_face - 10.0 - 48.0 * _fr_k, bar_y - 3.0)
 	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	a.clip_text = true
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -306,8 +338,8 @@ func _friend_row() -> Control:
 	var lv := _bar_label(friend_font)
 	lv.name = "Lvl"
 	lv.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	lv.position = Vector2(friend_bar.x - 80.0, 2)
-	lv.size = Vector2(59.0, bar_y - 4.0)
+	lv.position = Vector2(friend_bar.x - 80.0 * _fr_k, 2)
+	lv.size = Vector2(59.0 * _fr_k, bar_y - 4.0)
 	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	lv.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	lv.modulate = friend_xp.lightened(0.35)
@@ -318,8 +350,8 @@ func _friend_row() -> Control:
 	el.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	el.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	el.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	el.size = Vector2(18, 18)
-	el.position = Vector2(friend_bar.x - 18.0, bar_y - 20.0)
+	el.size = Vector2(18, 18) * _fr_k
+	el.position = Vector2(friend_bar.x - 18.0 * _fr_k, bar_y - 2.0 - 18.0 * _fr_k)
 	row.add_child(el)
 	var bar := Control.new()
 	bar.name = "Bar"
