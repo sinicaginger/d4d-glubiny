@@ -42,6 +42,7 @@ func _ready() -> void:
 func _light() -> void:
 	for n: Control in [%Title, %Buttons, %Subtitle, %Stats]:
 		n.set_meta("look", "menu")
+	UiLook.title_line(%Title, "menu")
 	var motes := LightMotes.new("menu")
 	add_child(motes)
 	move_child(motes, $Margin.get_index())
