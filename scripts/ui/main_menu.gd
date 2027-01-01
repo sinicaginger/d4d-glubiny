@@ -215,7 +215,7 @@ func _world_backdrop() -> Control:
 		w.world_seed = Game.cfg.menu_seed
 	Game.world = w
 	_menu_world = w
-	Game.run_loc = {"id": "surface", "name": "Надмир", "surface": true, "biome": String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt", "floors": 1, "tier": 0, "levels": []}
+	Game.run_loc = {"id": "surface", "name": "", "surface": true, "biome": String(Game.biomes.keys()[0]) if not Game.biomes.is_empty() else "crypt", "floors": 1, "tier": 0, "levels": []}
 	Game.run_cls = 0
 	Game.menu_bg = true
 	var box := SubViewportContainer.new()
@@ -269,8 +269,8 @@ func _picture_path() -> String:
 	var c: GameConfig = Game.cfg
 	var dc := load("res://config/day_cycle.tres") as DayCycleDef if ResourceLoader.exists("res://config/day_cycle.tres") else null
 	var hour: float = dc.hold_hour if dc != null and dc.hold_time else c.menu_hour
-	# 2 — номер снимка: с 30 декабря по 1 января камера стояла в углу карты, у воды, и такие снимки больше не годятся
-	return PICTURE % str(hash([2, c.menu_seed, c.menu_cam_center, c.menu_cam_radius, c.menu_cam_height, c.menu_cam_tilt,
+	# 3 — номер снимка: изменился вид меню (камера, сглаживание) — увеличь, и прежние снимки больше не покажутся
+	return PICTURE % str(hash([3, c.menu_seed, c.menu_cam_center, c.menu_cam_radius, c.menu_cam_height, c.menu_cam_tilt,
 		c.menu_cam_start, c.menu_cam_outward, c.menu_cam_fov, hour]))
 
 func _picture() -> Texture2D:
@@ -407,7 +407,7 @@ func _world_buttons() -> void:
 		var wn := String(w[0]["name"]) if not w.is_empty() else last
 		var hid := String(w[0].get("hero", "")) if not w.is_empty() else ""
 		var hn := String(Game.hero_get(hid).get("name", ""))
-		_continue.text = "Продолжить — %s" % (wn + ("  ·  " + hn if hn != "" else ""))
+		_continue.text = "Продолжить — %s" % ((hn + "  ·  " if hn != "" else "") + wn)
 		_continue.pressed.connect(func() -> void:
 			if hn != "":
 				Game.enter_world(last)

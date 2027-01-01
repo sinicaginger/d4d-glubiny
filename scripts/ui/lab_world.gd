@@ -213,6 +213,7 @@ var _fairy_kind := ""
 var _fairy_view: FairyView       # его превью
 var _rock_view: RockView         # превью страницы «★ Камни»
 var _rock_file := ""             # какой камень на ней открыт,
+var _rock_world := false         # форму камня смотрят в мире, а не на превью
 var _rock_biome := ""            # чьи камни
 var _cliff_file := ""            # и какая порода склонов
 var _rock_style := 0

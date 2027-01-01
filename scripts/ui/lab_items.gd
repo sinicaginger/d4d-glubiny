@@ -38,7 +38,7 @@ static func build(page: Control, ui: Control) -> void:
 	n_pick.selected = COUNTS.find(_n)
 	n_pick.item_selected.connect(func(i: int) -> void: _n = COUNTS[i])
 	var r_pick := OptionButton.new()
-	r_pick.tooltip_text = "Каким выйдет оружие, щит, броня и украшение. Сила — по уровню героя"
+	r_pick.tooltip_text = "Каким выйдет оружие, щит, броня и украшение. Сила — под врагов там, где стоит герой, а у меди, железа и звёздного — не ниже их земель"
 	for t: String in RARITY:
 		r_pick.add_item(t)
 	r_pick.selected = _rar
@@ -67,15 +67,15 @@ static func list(g: Node) -> Array:
 		if not it.is_empty():
 			out.append({"tab": tab, "it": it, "make": make, "to": to})
 	for w: Resource in g._weapon_defs():
-		add.call("Оружие", func(_k: int) -> Dictionary: return g._at_hero_level(g._make_weapon.bind(_rar, w.get("title"), true)))
+		add.call("Оружие", func(_k: int) -> Dictionary: return _for_land(g, _rar, g._make_weapon.bind(_rar, w.get("title"), true)))
 	for slot: String in g.GEAR:
 		for row: Dictionary in g.GEAR[slot]:
-			add.call("Броня", func(_k: int) -> Dictionary: return g._at_hero_level(g._make_gear.bind(slot, row, _rar)))
+			add.call("Броня", func(_k: int) -> Dictionary: return _for_land(g, _rar, g._make_gear.bind(slot, row, _rar)))
 	for d: ClothDef in g._cloth_defs():
-		add.call("Броня", func(_k: int) -> Dictionary: return g._at_hero_level(g._make_cloth.bind(d)))
+		add.call("Броня", func(_k: int) -> Dictionary: return _for_land(g, 0, g._make_cloth.bind(d)))
 	for d: LootThingDef in g._lt_things():   # config/loot: у каждой своя редкость, выбор сверху на них не действует
 		if d.kind != 7:
-			add.call("Оружие" if d.kind == 0 else "Броня", func(_k: int) -> Dictionary: return g._at_hero_level(g._lt_make.bind(d)))
+			add.call("Оружие" if d.kind == 0 else "Броня", func(_k: int) -> Dictionary: return _for_land(g, d.rarity, g._lt_make.bind(d)))
 	_gear(g, add)
 	add.call("Зелья", g._make_heal)
 	for pc: int in g.POTION_COLORS.size():
@@ -93,6 +93,17 @@ static func list(g: Node) -> Array:
 		if l.food == "":   # кола и шоколадки — уже в «Еде»
 			add.call("Мусор", func(k: int) -> Dictionary: return g._mat_item(g._lit_id(l), k), "bag")
 	return out
+
+# сила вещи — под врагов вокруг: вещь первого уровня в дальней земле почти не спасает
+static func _for_land(g: Node, tier: int, f: Callable) -> Dictionary:
+	var lv: int = maxi(g._craft_lvl(), g._near_lvl())
+	if not g._lv_on() and g._gear().enabled and tier < g._gear().foe_level.size():
+		lv = maxi(lv, g._gear().foe_level[tier])
+	var was: int = g.floor_level
+	g.floor_level = maxi(1, lv)
+	var it: Dictionary = f.call()
+	g.floor_level = was
+	return it
 
 static func _gear(g: Node, add: Callable) -> void:
 	for f: Callable in [g._make_arrows, g._make_bombs, g._make_rope, g._make_glow]:

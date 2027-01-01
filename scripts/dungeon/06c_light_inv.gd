@@ -7,11 +7,15 @@ extends "res://scripts/dungeon/06b_item_card.gd"
 
 const LI_LEFT := ["head", "body", "feet"]
 const LI_RIGHT := ["shield", "ring", "amulet", "pet"]
-const LI_EQ := Vector2(440, 552)
-const LI_BAG := 440.0
 const LI_HEAD := 46.0         # черта под заголовком
-const LI_STATS := 276.0       # отсюда список характеристик
 const LI_SLOT := 58.0
+
+# размеры окон: складываются из расстояний config/ui_look.tres (_li_measure)
+var _li_eq := Vector2(440, 552)
+var _li_bag := 440.0
+var _li_stats := 276.0       # отсюда список характеристик
+var _li_pad := 24.0
+var _li_sum := 0             # для каких расстояний всё расставлено
 
 var _li_was := false
 var _li_old := {}            # узел → [position, size] прежнего вида
@@ -87,7 +91,7 @@ func _li_build() -> void:
 	var win := inv_root.get_node("win") as Panel
 	_li_deco = Control.new()
 	_li_deco.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_li_deco.draw.connect(func() -> void: _li_rule(_li_deco, LI_HEAD))
+	_li_deco.draw.connect(func() -> void: _li_rule(_li_deco, LI_HEAD, _li_eq.x))
 	eqw.add_child(_li_deco)
 	eqw.move_child(_li_deco, 0)
 	_li_pic = TextureRect.new()
@@ -96,8 +100,6 @@ func _li_build() -> void:
 	_li_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_li_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_li_pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_li_pic.position = Vector2(82, 52)
-	_li_pic.size = Vector2(276, 490)
 	eqw.add_child(_li_pic)
 	eqw.move_child(_li_pic, 1)
 	_li_pic.visibility_changed.connect(_li_sleep)
@@ -106,10 +108,23 @@ func _li_build() -> void:
 	win.add_child(_li_low)
 	win.move_child(_li_low, 0)
 	_li_low.draw.connect(func() -> void:
-		_li_rule(_li_low, LI_HEAD)
-		_li_rule(_li_low, LI_STATS - 7.0)
+		_li_rule(_li_low, LI_HEAD, _li_bag)
+		_li_rule(_li_low, _li_stats - 7.0, _li_bag)
 		for i in range(0, _li_rows, 2):   # строки через одну чуть светлее: глаз не теряет строку
-			_li_low.draw_rect(Rect2(20, LI_STATS - 1.0 + i * _li_rh, LI_BAG - 40.0, _li_rh), Color(1, 1, 1, 0.055)))
+			_li_low.draw_rect(Rect2(_li_pad - 4.0, _li_stats - 1.0 + i * _li_rh, _li_bag - _li_pad * 2.0 + 8.0, _li_rh), Color(1, 1, 1, 0.055)))
+
+# true — расстояния поменялись
+func _li_measure() -> bool:
+	var d := UiLook.def()
+	var sum := [d.inv_pad, d.inv_cells, d.inv_cells_down, d.inv_worn, d.inv_rows].hash()
+	if sum == _li_sum:
+		return false
+	_li_sum = sum
+	_li_pad = float(d.inv_pad)
+	_li_eq = Vector2(392.0 + _li_pad * 2.0, 62.0 + LI_SLOT * 4.0 + d.inv_worn * 3.0 + 78.0)
+	_li_bag = 57.0 * 6.0 + d.inv_cells * 5.0 + _li_pad * 2.0
+	_li_stats = 262.0 + d.inv_cells_down * 2.0
+	return true
 
 # переставить всё в светлый вид или вернуть
 func _li_layout(on: bool) -> void:
@@ -121,33 +136,20 @@ func _li_layout(on: bool) -> void:
 	var win := inv_root.get_node("win") as Panel
 	for c: Control in [_li_deco, _li_pic, _li_low]:
 		c.visible = on
+	if on and _li_measure() and _li_was:
+		_li_spread()
 	if on == _li_was:
 		return
 	_li_was = on
 	for k: String in slot_w:
 		(slot_w[k] as Dictionary).erase("was")
 	if on:
-		for s: String in _li_caps:
-			_li_put(_li_caps[s], (_li_caps[s] as Label).position)
-		for side in 2:
-			var names: Array = [LI_LEFT, LI_RIGHT][side]
-			for i in names.size():
-				if not slot_w.has("eq:" + String(names[i])):
-					continue
-				var p := slot_w["eq:" + String(names[i])]["p"] as Control
-				_li_put(p, Vector2(24.0 if side == 0 else LI_EQ.x - 24.0 - LI_SLOT, 62.0 + i * 118.0), Vector2(LI_SLOT, LI_SLOT))
-		for i in range(HOTBAR, INV_SIZE):
-			var k := i - HOTBAR
-			_li_put(slot_w["inv:%d" % i]["p"], Vector2(24 + (k % 6) * 67, 58 + (k / 6) * 64), Vector2(57, 57))
-		_li_put(eq_title, Vector2(24, 12))
 		eq_gold.reparent(win, false)
-		_li_put(eq_gold, Vector2(212, 20), Vector2(204, 22))
-		_li_put(inv_title, Vector2(24, 12))
-		_li_put(detail_label, Vector2(24, 246), Vector2(392, 24))
 		stats_grid.reparent(win, false)
-		_li_put(stats_grid, Vector2(28, LI_STATS), Vector2(384, 200))
+		_li_spread()
 		detail_label.add_theme_font_size_override("font_size", Game.ui_px(15))
 	else:
+		stats_grid.add_theme_constant_override("v_separation", 2)
 		detail_label.add_theme_font_size_override("font_size", Game.ui_px(14))
 		eq_gold.reparent(eqw, false)
 		stats_grid.reparent(eqw, false)
@@ -160,6 +162,28 @@ func _li_layout(on: bool) -> void:
 	UiLook.me.again(eqw)
 	UiLook.me.again(win)
 
+# места ячеек, надписей и списка
+func _li_spread() -> void:
+	var d := UiLook.def()
+	for s: String in _li_caps:
+		_li_put(_li_caps[s], (_li_caps[s] as Label).position)
+	for side in 2:
+		var names: Array = [LI_LEFT, LI_RIGHT][side]
+		for i in names.size():
+			if slot_w.has("eq:" + String(names[i])):
+				_li_put(slot_w["eq:" + String(names[i])]["p"], Vector2(_li_pad if side == 0 else _li_eq.x - _li_pad - LI_SLOT, 62.0 + i * (LI_SLOT + d.inv_worn)), Vector2(LI_SLOT, LI_SLOT))
+	for i in range(HOTBAR, INV_SIZE):
+		var k := i - HOTBAR
+		_li_put(slot_w["inv:%d" % i]["p"], Vector2(_li_pad + (k % 6) * (57 + d.inv_cells), 58 + (k / 6) * (57 + d.inv_cells_down)), Vector2(57, 57))
+	_li_put(eq_title, Vector2(_li_pad, 12))
+	_li_put(eq_gold, Vector2(_li_bag - _li_pad - 204.0, 20), Vector2(204, 22))
+	_li_put(inv_title, Vector2(_li_pad, 12))
+	_li_put(detail_label, Vector2(_li_pad, _li_stats - 30.0), Vector2(_li_bag - _li_pad * 2.0, 24))
+	_li_put(stats_grid, Vector2(_li_pad + 4.0, _li_stats), Vector2(_li_bag - _li_pad * 2.0 - 8.0, 200))
+	stats_grid.add_theme_constant_override("v_separation", d.inv_rows)
+	_li_pic.position = Vector2(_li_pad + 58.0, 52)
+	_li_pic.size = _li_eq - Vector2(_li_pad * 2.0 + 116.0, 62)
+
 func _refresh_inv() -> void:
 	var on := _li_on()
 	_li_layout(on)
@@ -171,14 +195,14 @@ func _refresh_inv() -> void:
 	var rows := stats_grid.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion()).size() / 2
 	var row := _mk_label(Vector2.ZERO, 14, stats_grid, Color.WHITE, false)
 	_li_rows = rows
-	_li_rh = row.get_combined_minimum_size().y + 2.0
+	_li_rh = row.get_combined_minimum_size().y + UiLook.def().inv_rows
 	stats_grid.remove_child(row)
 	row.free()
-	win.size = Vector2(LI_BAG, maxf(LI_EQ.y, LI_STATS + _li_rh * rows + 12.0))
-	eqw.size = Vector2(LI_EQ.x, win.size.y)
-	detail_label.size = Vector2(392, 24)
+	win.size = Vector2(_li_bag, maxf(_li_eq.y, _li_stats + _li_rh * rows + 12.0))
+	eqw.size = Vector2(_li_eq.x, win.size.y)
+	detail_label.size = Vector2(_li_bag - _li_pad * 2.0, 24)
 	lvl_label.visible = _lv_on()
-	lvl_label.position = Vector2(14, LI_EQ.y - 74.0)
+	lvl_label.position = Vector2(14, _li_eq.y - 74.0)
 	_place_windows()
 	for s: String in _li_caps:
 		var c := _li_caps[s] as Label
@@ -191,8 +215,8 @@ func _refresh_inv() -> void:
 	_li_hero()
 
 # черта во всю ширину окна
-func _li_rule(c: Control, y: float) -> void:
-	c.draw_line(Vector2(20, y), Vector2(LI_BAG - 20.0, y), Color(1, 1, 1, 0.35), 1.0)
+func _li_rule(c: Control, y: float, w: float) -> void:
+	c.draw_line(Vector2(_li_pad - 4.0, y), Vector2(w - _li_pad + 4.0, y), Color(1, 1, 1, 0.35), 1.0)
 
 # ───── ГЕРОЙ ─────
 

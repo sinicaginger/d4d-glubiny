@@ -195,10 +195,10 @@ func _win_off_bars(pos: Vector2, sz: Vector2, vp: Vector2) -> Vector2:
 	var bars := hud_ui.get_node_or_null("%Bars") as Control if hud_ui != null else null
 	if bars == null or not CFG.inv_live or scr != "inv":
 		return pos
-	var r := Rect2(bars.position + Vector2(0, maxf(0.0, float(call("_menu_top")) - 10.0)), bars.size)
+	var r := Rect2(bars.position + Vector2(0, hud_ui.offset_top), Vector2(bars.size.x, bars.get_combined_minimum_size().y))   # сама коробка полосок после ушедших строк не сжимается
 	if not r.intersects(Rect2(pos, sz)):
 		return pos
-	if r.end.x + 8.0 - pos.x <= r.end.y + 8.0 - pos.y or r.end.y + 8.0 + sz.y > vp.y:
+	if r.end.x + 8.0 - pos.x <= r.end.y + 8.0 - pos.y or r.end.y + 8.0 + sz.y > vp.y - 74.0:   # внизу — ряд вещей
 		return Vector2(minf(r.end.x + 8.0, vp.x - sz.x), pos.y)
 	return Vector2(pos.x, r.end.y + 8.0)
 
@@ -424,7 +424,7 @@ func _place_windows() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var eqw := inv_root.get_node("eqwin") as Control
 	var win := inv_root.get_node("win") as Control
-	var gap := 16.0
+	var gap := float(UiLook.def().inv_gap)
 	var total := eqw.size.x + gap + win.size.x
 	var x0 := floorf((vp.x - total) * 0.5)
 	var y0 := floorf((vp.y - maxf(eqw.size.y, win.size.y)) * 0.5)
@@ -435,7 +435,9 @@ func _place_windows() -> void:
 	y0 = minf(y0, hb.position.y - 12.0 - maxf(eqw.size.y, win.size.y))
 	var top := float(call("_menu_top"))   # сверху — вкладки меню
 	y0 = maxf(y0, maxf(8.0, top))
-	x0 = maxf(x0, minf(_win_off_bars(Vector2(x0, y0), eqw.size, vp).x, vp.x - total))
+	var off := _win_off_bars(Vector2(x0, y0), eqw.size, vp)   # оба окна сдвигаются вместе
+	x0 = maxf(x0, minf(off.x, vp.x - total))
+	y0 = off.y
 	for p: Array in [[eqw, Vector2(x0, y0)], [win, Vector2(x0 + eqw.size.x + gap, y0)]]:
 		var c: Control = p[0]
 		var pos: Vector2 = saved.get(String(c.name), p[1])

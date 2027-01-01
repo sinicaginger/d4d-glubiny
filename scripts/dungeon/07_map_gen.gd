@@ -555,6 +555,8 @@ func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32
 	var has_fh := fh.size() == w * h
 	var links := not climb_links.is_empty()
 	var fenced := toward and not nomob_cells.is_empty()
+	var rk := _rock_map
+	var stones := toward and rk.size() == w * h
 	var down := 4.6
 	var q := PackedInt32Array()
 	q.resize(mini(w * h, (2 * maxd + 1) * (2 * maxd + 1)))
@@ -588,7 +590,7 @@ func _bfs(from: Vector2i, maxd: int, toward := false, up := 1.05) -> PackedInt32
 			var ni := ny * w + nx
 			if d[ni] >= 0 or gr[ni] != FLOOR:
 				continue
-			if fenced and nomob_cells.has(Vector2i(nx, ny)):
+			if fenced and nomob_cells.has(Vector2i(nx, ny)) or stones and rk[ni] == 2:
 				continue
 			var nh := fh[ni] if has_fh else 0.0
 			var dh := (ch - nh) if toward else (nh - ch)
@@ -1334,11 +1336,59 @@ func _slide(p: Vector3, mv: Vector3, rad: float, climb := 99.0, drop := 99.0) ->
 		p = nz
 	return p
 
+# КАМНИ. В карте клеток их нет, поэтому враги, друзья и зверьки щупают сам камень: шар на высоте пояса.
+# Новому большому камню дай слой: body.collision_layer = 1 | ROCK_LAYER, и его начнут обходить.
+# Камень ниже ROCK_STEP им не помеха — перешагивают
+const ROCK_STEP := 0.45
+var _rock_ball: SphereShape3D
+var _rock_q: PhysicsShapeQueryParameters3D
+
+func _in_rock(p: Vector3, r: float) -> bool:
+	if not surface or player == null:
+		return false
+	if _rock_q == null:
+		_rock_ball = SphereShape3D.new()
+		_rock_q = PhysicsShapeQueryParameters3D.new()
+		_rock_q.shape = _rock_ball
+		_rock_q.collision_mask = ROCK_LAYER
+	r = clampf(r, 0.2, 0.7)
+	_rock_ball.radius = r
+	var h := _surf_raw(p.x, p.z)      # на склоне высота ног запаздывает: считаем от земли, пока он не в прыжке и не на мосту
+	_rock_q.transform.origin = Vector3(p.x, (p.y if p.y > h + 1.2 else h) + ROCK_STEP + r, p.z)
+	return not player.get_world_3d().direct_space_state.intersect_shape(_rock_q, 1).is_empty()
+
+# клетки, занятые камнем: 0 — ещё не щупали, 1 — свободно, 2 — камень. Щупает понемногу вокруг героя, кольцами от него
+var _rock_map := PackedByteArray()
+var _rock_i := 0
+const ROCK_FAR := 20       # клеток
+const ROCK_PER := 24       # проб за кадр: около 0.1 мс
+
+func _rock_tick(pc: Vector2i) -> void:
+	if not surface:
+		return
+	if _rock_map.size() != MAP_W * MAP_H:
+		_rock_map.resize(MAP_W * MAP_H)
+		_rock_map.fill(0)
+	var left := ROCK_PER
+	var side := ROCK_FAR * 2 + 1
+	for k in 240:      # уже известные пролистывает быстро
+		_rock_i = (_rock_i + 1) % (side * side)
+		var x := pc.x - ROCK_FAR + _rock_i % side
+		var y := pc.y - ROCK_FAR + _rock_i / side
+		if x < 0 or y < 0 or x >= MAP_W or y >= MAP_H or _rock_map[y * MAP_W + x] != 0:
+			continue
+		_rock_map[y * MAP_W + x] = 2 if _in_rock(Vector3((x + 0.5) * CELL, 0.0, (y + 0.5) * CELL), 0.35) else 1
+		left -= 1
+		if left == 0:
+			break
+
 func _update_flow(delta: float) -> void:
 	flow_t -= delta
 	var pc := _cell_of(player.global_position)
 	if flow_from.x == -999:
 		_slope_memo.clear()   # мир другой или землю меняли
+		_rock_map.clear()
+	_rock_tick(pc)
 	if pc != flow_from or flow_t <= 0.0:
 		flow_from = pc
 		flow_t = 0.6

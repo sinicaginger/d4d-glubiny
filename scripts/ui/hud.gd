@@ -220,6 +220,8 @@ func _bar_label(px: int) -> Label:
 @export var friend_ask := Color(1.0, 0.93, 0.7)
 var friend_key := "C"
 var _frs: GridContainer = null
+var _frs_at: Control = null      # место под друзей в столбце полосок; сами они могут стоять со сдвигом
+var _fr_k := 1.0                 # во сколько раз увеличены
 func set_friends(list: Array) -> void:
 	if _frs == null:
 		if list.is_empty():
@@ -227,11 +229,17 @@ func set_friends(list: Array) -> void:
 		_frs = GridContainer.new()
 		_frs.name = "Friends"
 		_frs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_frs.add_theme_constant_override("v_separation", 4)
 		_frs.add_theme_constant_override("h_separation", 14)
-		%Bars.add_child(_frs)
-		%Bars.move_child(_frs, %Effects.get_index())
-	_frs.visible = not list.is_empty()
+		_frs_at = Control.new()
+		_frs_at.name = "FriendsAt"
+		_frs_at.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_frs_at.add_child(_frs)
+		%Bars.add_child(_frs_at)
+		%Bars.move_child(_frs_at, %Effects.get_index())
+		_frs.minimum_size_changed.connect(_friends_fit)
+		UiLook.me.changed.connect(_friends_look)
+		_friends_look()
+	_frs_at.visible = not list.is_empty()
 	_frs.columns = 1 if list.size() <= friend_rows else 2
 	while _frs.get_child_count() < list.size():
 		_frs.add_child(_friend_row())
@@ -273,6 +281,30 @@ func set_friends(list: Array) -> void:
 			el.texture = f.get("el")
 		_put_text(bar.get_node("Num"), "%s  %d / %d" % [tr(String(f.get("rest", "устал"))), int(f["hp"]), roundi(float(f["max"]))] if out else "%d / %d" % [mini(ceili(float(f["hp"])), roundi(float(f["max"]))), roundi(float(f["max"]))])
 
+# сдвиг, размер и просвет — config/ui_look.tres, «Полоски друзей»
+func _friends_look() -> void:
+	var d := UiLook.def()
+	_frs.add_theme_constant_override("v_separation", d.friends_gap)
+	if not is_equal_approx(d.friends_size, _fr_k):
+		var k := d.friends_size / _fr_k
+		_fr_k = d.friends_size
+		friend_bar *= k
+		friend_face = roundi(friend_face * k)
+		friend_name_font = roundi(friend_name_font * k)
+		friend_font = roundi(friend_font * k)
+		friend_xp_tall = roundi(friend_xp_tall * k)
+		for row in _frs.get_children():   # строки соберутся заново в новом размере
+			_frs.remove_child(row)
+			row.queue_free()
+	_friends_fit()
+
+func _friends_fit() -> void:
+	var by := UiLook.def().friends_move
+	var s := _frs.get_combined_minimum_size()
+	_frs.size = s
+	_frs.position = Vector2(by)
+	_frs_at.custom_minimum_size = (s + Vector2(by)).max(Vector2.ZERO)
+
 func _put_text(l: Label, t: String) -> void:
 	if l.text != t:
 		l.text = t
@@ -298,7 +330,7 @@ func _friend_row() -> Control:
 	a.name = "Name"
 	a.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	a.position = Vector2(friend_face + 10.0, 2)
-	a.size = Vector2(friend_bar.x - friend_face - 10.0 - 48.0, bar_y - 3.0)
+	a.size = Vector2(friend_bar.x - friend_face - 10.0 - 48.0 * _fr_k, bar_y - 3.0)
 	a.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	a.clip_text = true
 	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -306,8 +338,8 @@ func _friend_row() -> Control:
 	var lv := _bar_label(friend_font)
 	lv.name = "Lvl"
 	lv.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	lv.position = Vector2(friend_bar.x - 80.0, 2)
-	lv.size = Vector2(59.0, bar_y - 4.0)
+	lv.position = Vector2(friend_bar.x - 80.0 * _fr_k, 2)
+	lv.size = Vector2(59.0 * _fr_k, bar_y - 4.0)
 	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	lv.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	lv.modulate = friend_xp.lightened(0.35)
@@ -318,8 +350,8 @@ func _friend_row() -> Control:
 	el.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	el.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	el.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	el.size = Vector2(18, 18)
-	el.position = Vector2(friend_bar.x - 18.0, bar_y - 20.0)
+	el.size = Vector2(18, 18) * _fr_k
+	el.position = Vector2(friend_bar.x - 18.0 * _fr_k, bar_y - 2.0 - 18.0 * _fr_k)
 	row.add_child(el)
 	var bar := Control.new()
 	bar.name = "Bar"
@@ -702,6 +734,7 @@ func _log_full_add(line: String, col: Color) -> void:
 var _log_r0 := -1.0
 var _log_b0 := 0.0
 var _log_h0 := 0.0
+var _log_at := 0.0        # низ лога, пока слов состояния под ним нет
 var _log_hot := Rect2()   # нижний ряд: раскрытый лог его обходит
 func log_avoid(hot: Rect2, wall := INF) -> void:
 	var lg := get_node_or_null("%Log") as Control
@@ -714,8 +747,8 @@ func log_avoid(hot: Rect2, wall := INF) -> void:
 		_log_h0 = lg.offset_bottom - lg.offset_top
 	if hot.size.x <= 0.0:
 		lg.offset_right = _log_r0
-		lg.offset_bottom = _log_b0
-		lg.offset_top = _log_b0 - _log_h0
+		_log_at = _log_b0
+		_needs_put()
 		return
 	var room := hot.position.x - 16.0 - lg.offset_left
 	if room >= 260.0:
@@ -725,7 +758,8 @@ func log_avoid(hot: Rect2, wall := INF) -> void:
 		lg.offset_right = _log_r0
 		lg.offset_bottom = minf(_log_b0, hot.position.y - size.y - 8.0)
 	lg.offset_right = minf(lg.offset_right, maxf(lg.offset_left + 220.0, wall - 12.0))
-	lg.offset_top = lg.offset_bottom - _log_h0
+	_log_at = lg.offset_bottom
+	_needs_put()
 
 func clear_log() -> void:
 	if hints != null:
@@ -747,31 +781,31 @@ func _log_fade() -> void:
 		var from_bottom := n - 1 - i
 		var a := (1.0 - float(from_bottom) / float(maxi(1, log_lines)) * 0.4) * k   # снизу 1.0, сверху ~0.7
 		var l := box.get_child(i) as Control
-		if from_bottom > 0 and box.position.y + l.position.y < log_ceil + _needs_h():
+		if from_bottom > 0 and box.position.y + l.position.y < log_ceil:
 			a = 0.0   # выше — плашки оповещений: старые строки уступают им место
 		l.modulate.a = a
 
 ## ниже этой высоты начинается место журнала: выше — плашки оповещений (0 — их нет)
 var log_ceil := 0.0
-func _needs_h() -> float:
-	return _nbox.get_combined_minimum_size().y + 16.0 if _nbox != null and _nbox.modulate.a > 0.01 and log_ceil > 0.0 else 0.0
-
-# верх самой высокой видимой строки
-func _log_y() -> float:
-	var box := get_node_or_null("%Log") as VBoxContainer
-	if box == null or not box.visible:
-		return INF
-	for c: Control in box.get_children():
-		if c.modulate.a > 0.0:
-			return box.position.y + c.position.y
-	return INF
+# слова состояния — в самом левом нижнем углу, лог стоит над ними. Экран узкий и нижний ряд доходит до угла — слова над ним
+func _needs_put() -> void:
+	var h := 0.0
+	if _nbox != null and _nbox.modulate.a > 0.01:
+		var ms := _nbox.get_combined_minimum_size()
+		var low := size.y - 16.0
+		if _log_hot.size.x > 0.0 and Rect2(_nbox.offset_left, low - ms.y, ms.x + 12.0, ms.y).intersects(_log_hot):
+			low = _log_hot.position.y - 12.0
+		_nbox.offset_bottom = low - size.y
+		_nbox.offset_top = low - size.y - ms.y
+		h = size.y - 16.0 - low + ms.y + 8.0
+	var lg := get_node_or_null("%Log") as Control
+	if lg != null and _log_r0 >= 0.0:   # строки прежнего лога (hint_on выключен)
+		lg.offset_bottom = minf(_log_at, _log_b0 - h)
+		lg.offset_top = lg.offset_bottom - _log_h0
 
 func _process(delta: float) -> void:
 	_hp_ghost_tick(delta)
-	if _nbox != null:   # усталость и холод — над логом, сколько бы строк в нём ни было
-		var up := minf(-158.0, _log_y() - size.y - 8.0)
-		_nbox.offset_bottom = up
-		_nbox.offset_top = up - 72.0
+	_needs_put()
 	if log_full_open():
 		_log_full_put()
 	if log_time <= 0.0 or _log_quiet > log_time:
@@ -950,8 +984,8 @@ func set_needs(items: Array) -> void:
 		_nbox.anchor_bottom = 1.0
 		_nbox.offset_left = 18.0
 		_nbox.offset_right = 360.0
-		_nbox.offset_top = -230.0
-		_nbox.offset_bottom = -158.0
+		_nbox.offset_top = -16.0
+		_nbox.offset_bottom = -16.0
 		_nbox.alignment = BoxContainer.ALIGNMENT_END
 		_nbox.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		_nbox.add_theme_constant_override("separation", 4)

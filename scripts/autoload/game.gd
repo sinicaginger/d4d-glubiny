@@ -998,7 +998,7 @@ func start_run(loc: Dictionary, cls: int, room := "") -> void:
 ## надмир (config/world.tres): деревня, таверна, входы в пещеры; герой класса cls — постоянный
 func start_world(cls: int) -> void:
 	var first := String(biomes.keys()[0]) if not biomes.is_empty() else "crypt"
-	start_run({"id": "surface", "name": "Надмир", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}, cls)
+	start_run({"id": "surface", "name": "", "surface": true, "biome": first, "floors": 1, "tier": 0, "levels": []}, cls)
 
 func world_enabled() -> bool:
 	return world != null and world.enabled
