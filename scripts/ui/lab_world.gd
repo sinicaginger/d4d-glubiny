@@ -1051,9 +1051,11 @@ func _fill_tex() -> void:
 	var look: CliffLookDef = null
 	if look_nm != "":
 		look = val(path, look_nm)
-		_rows.add_child(ui._button("Порода: «%s». Сменить, цвет, рельеф, глыбы → Камни" % (_title(look.resource_path) if look != null else "нет"), func() -> void:
+		var br: Button = ui._button("Порода: «%s». Сменить, цвет, рельеф, глыбы → Камни" % (_title(look.resource_path) if look != null else "нет"), func() -> void:
 			_cliff_file = look.resource_path if look != null else ""
-			LabRocks.open_tab(self, "Порода")))
+			LabRocks.open_tab(self, "Порода"))
+		br.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # длинное название не раздвигает пульт
+		_rows.add_child(br)
 		if look != null:
 			pic = look.rock_tex
 	if own and pic == null:

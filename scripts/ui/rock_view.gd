@@ -8,7 +8,7 @@ const MANY := 3
 var rock := RockDef.new()      # порода вместе с несохранёнными правками
 var _stones: Array[MeshInstance3D] = []
 var _wide: Array[float] = []
-var _form := ""
+var _rock_sig := ""
 var _make := -1.0               # через сколько секунд перелепить (−1 — не нужно)
 var _first := 1
 
@@ -28,10 +28,10 @@ func show_rock(v: Dictionary, who: String) -> void:
 	for nm: String in v:
 		rock.set(nm, v[nm])
 	var f := who + str(v)
-	if f != _form:
-		if _form.get_slice("|", 0) != who:
+	if f != _rock_sig:
+		if _rock_sig.get_slice("|", 0) != who:
 			_wide.clear()
-		_form = f
+		_rock_sig = f
 		_make = 0.15
 	_dirty = true
 
