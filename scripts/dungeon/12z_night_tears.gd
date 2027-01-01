@@ -60,7 +60,7 @@ func _tear_more(n: int, dist: Vector2, from: float) -> void:
 	var d := _ntd()
 	var have := 0
 	for i in range(enemies.size() - 1, -1, -1):
-		if enemies[i].has("tear"):
+		if enemies[i].has("tear") and not enemies[i].has("nr"):   # защитники корня — сверх счёта
 			have += 1
 			if have > d.tear_count:
 				_nt_puff(enemies[i]["node"])
@@ -169,7 +169,7 @@ func _tear_live(e: Dictionary, pp: Vector3, delta: float) -> void:
 			t["open"] = move_toward(float(t["open"]), 0.0, delta * 1.5)
 			t["turn"] = clampf(float(t["turn"]) + randf_range(-1.0, 1.0) * delta, -0.35, 0.35)
 			t["way"] = float(t["way"]) + float(t["turn"]) * delta
-			if far > 45.0:   # не теряется: сносит обратно к герою
+			if far > 20.0:   # не теряется: сносит обратно к герою
 				t["way"] = lerp_angle(float(t["way"]), atan2(pp.x - p.x, pp.z - p.z), delta * 0.5)
 			if think:   # куда можно, проверяет раз в think, а плывёт каждый кадр
 				var mv := Vector3(sin(t["way"]), 0.0, cos(t["way"])) * 0.55
@@ -289,6 +289,8 @@ func _enemy_ai(e: Dictionary, en: Node3D, pos: Vector3, dir: Vector3, dist: floa
 	if far > 0.05:
 		pos = _emove(e, pos, mv / far * minf(float(e["speed"]) * clampf(far / 1.5, 0.25, 1.0) * delta, far))
 		en.global_position = Vector3(pos.x, en.global_position.y, pos.z)
+	if _nt_green(pp) != Vector2.ZERO:   # герой там, где трава живая: висят у края и смотрят
+		return
 	if float(e["cd"]) <= 0.0 and _t >= _tear_next and dist < d.tear_ring + 2.5 and _attackers() < maxi(1, CFG.max_attackers) \
 			and not enemies.any(func(o: Dictionary) -> bool: return o.has("tear") and String(o["state"]) in ["windup", "charge"]) and _los(pos + Vector3(0, 0.5, 0), pp):
 		e["state"] = "windup"

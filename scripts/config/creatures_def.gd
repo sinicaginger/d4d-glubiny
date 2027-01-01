@@ -55,7 +55,7 @@ extends Resource
 @export_range(0.05, 1.0, 0.05) var hp_back := 0.5           ## уставший снова помогает, когда HP вернулось до этой доли
 @export var hp_bars := true                                 ## полоски друзей слева под полосками героя
 @export var hp_bars_hurt := false                           ## показывать только тех, кто ранен
-@export var tired_text := "%s: нет сил. Отдохните у костра, в палатке или дома"
+@export var tired_text := "%s: нет сил. Они вернутся у костра, в палатке или дома"
 @export var rested_text := "%s: отдых помог, снова в строю"
 
 @export_group("Друг растёт с тобой")
@@ -120,7 +120,7 @@ extends Resource
 @export_range(1, 5) var tame_hits := 3                      ## сколько раз поймать момент
 @export_range(0.4, 3.0, 0.05) var tame_ring := 1.2          ## за сколько секунд сходится кольцо
 @export_range(0.04, 0.4, 0.01) var tame_band := 0.16        ## ширина золотого кольца (доля)
-@export var weak_text := "%s ослаб! Подойди и угости (E)"
+@export var weak_text := "%s ослаб и ждёт угощения (E)"
 @export var angry_text := "%s снова злится"
 
 @export_group("Слова")

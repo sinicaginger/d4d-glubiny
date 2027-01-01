@@ -7,7 +7,7 @@ signal menu_requested
 signal editor_requested
 
 @export var win_title := "ПОБЕДА! ТЫ ВЫБРАЛСЯ ИЗ ГЛУБИН"
-@export var lose_title := "ТЫ ПОГИБ"
+@export var lose_title := "ГЕРОЙ ПАЛ"
 @export var win_color := Color(1.0, 0.85, 0.35)
 @export var lose_color := Color(0.9, 0.25, 0.25)
 

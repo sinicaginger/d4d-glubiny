@@ -754,6 +754,7 @@ func _close_album() -> void:
 	if album_ui != null:
 		album_ui.hide()
 		album_ui.set("page", "")
+		album_ui.set("at", -1)
 	_set_scr("play")
 	_hero_save()
 

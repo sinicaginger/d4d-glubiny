@@ -1174,7 +1174,7 @@ func _dom_try(c: Vector2i, s: int) -> Dictionary:
 			why = "Перед дверью нет места"
 	return {"ok": why == "", "why": why, "h": h, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
 
-const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "yard": "то, что ты здесь построил", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка", "bed": "грядка"}
+const HM_WHAT := {"tree": "дерево", "under_tree": "дерево", "rock": "камень", "near_rock": "камень", "path": "тропа", "yard": "твоя постройка", "home": "твой дом", "house": "дом", "chest": "сундук", "camp": "лагерь", "tent": "палатка", "bed": "грядка"}
 
 # почему на этой земле не построить комнату с углом в клетке c. own — дом, к которому пристраивают
 func _dom_land_bad(c: Vector2i, own: Dictionary, n := HM_N) -> String:
@@ -1678,24 +1678,30 @@ func _dom_edge_map(h: Dictionary) -> Dictionary:   # край → вид сте�
 func _dom_here(b: Dictionary) -> Vector2:   # герой от угла дома
 	return Vector2(player.global_position.x - _dom_o(b).x, player.global_position.z - _dom_o(b).z)
 
-func _dom_plan_wall(kind: int) -> Dictionary:
-	var b := _dom_near(4.0, "part")
-	if b.is_empty():
-		return {"ok": false, "why": "Подойди к полу своего дома"}
-	var fw := Vector2(_dom_look().x, _dom_look().z)
-	var pp := _dom_here(b)
+# на какой край встанет стена: перед героем; другая стена там заменяется. Пусто — края рядом нет
+func _dom_wall_edge(b: Dictionary, kind: int, pp: Vector2, fw: Vector2) -> Array[Vector3i]:
 	var on := _dom_edge_map(b["h"])
-	var best := Vector3i.ZERO
-	var bd := INF
+	var out: Array[Vector3i] = []
+	var bd := 2.6
 	for r: Vector2i in _dom_rooms(b["h"]):
 		for e: Vector3i in _dom_edges(r):
 			var m := _dom_edge_mid(e)
 			var far := m.distance_to(pp + fw * 1.4)
 			if far < bd and int(on.get(e, 0)) != kind and (m - pp).dot(fw) > -0.1:
 				bd = far
-				best = e
-	if bd > 2.6:
+				out = [e]
+	return out
+
+func _dom_plan_wall(kind: int) -> Dictionary:
+	var b := _dom_near(4.0, "part")
+	if b.is_empty():
+		return {"ok": false, "why": "Подойди к полу своего дома"}
+	var fw := Vector2(_dom_look().x, _dom_look().z)
+	var pp := _dom_here(b)
+	var at := _dom_wall_edge(b, kind, pp, fw)
+	if at.is_empty():
 		return {"ok": false, "why": "Встань лицом к краю пола", "b": b}
+	var best: Vector3i = at[0]
 	var why := ""
 	var q := _dom_edge_rect(best)
 	for it: Dictionary in b["h"]["items"]:

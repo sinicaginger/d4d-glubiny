@@ -19,7 +19,7 @@ const PARTS := {
 		["Крошки и пыль"], [D, "wave_cubes", "wave_size", "wave_life", "wave_lift", "wave_glow", "wave_mist", "wave_edge", "wave_edge_dawn"]],
 	"Глаз в небе": [[D, "eye", "eye_look", "eye_size", "eye_high", "eye_follow", "eye_glow"], ["Цвета"], [D, "eye_color", "eye_rim", "eye_white", "eye_moon", "eye_star"]],
 	"Спящие в небе": [[D, "sleepers", "sleepers_count", "sleepers_low", "sleepers_high", "sleepers_size", "sleepers_sway", "sleepers_color", "sleepers_light"]],
-	"Твари": [["Сколько"], [N, "mobs", "share", "extra", "extra_every"], ["Кто приходит"], [N, "lash", "longarm", "gazer", "spore", "masked", "gulp"],
+	"Твари": [[N, "beasts"], ["Сколько"], [N, "mobs", "share", "extra", "extra_every"], ["Кто приходит"], [N, "lash", "longarm", "gazer", "spore", "masked", "gulp"],
 		["Насколько опасны"], [N, "hp", "damage", "speed", "sight", "hunt", "hunters", "reward", "fire_holds"], ["Вид"], [N, "beast_color", "beast_glow", "puff", "tint"]],
 	"Летающие глаза": [[N, "tears", "tear_count", "tear_every"], ["Как просыпаются"], [N, "tear_hear", "tear_open", "tear_gather"], ["Насколько опасны"], [N, "tear_hp", "tear_damage", "tear_speed", "tear_ring"],
 		["Вид"], [N, "tear_size", "tear_height", "tear_lid", "tear_glow", "tear_name"]],
@@ -36,7 +36,7 @@ const PARTS := {
 		["Корни и лианы"], [V, "vine", "vine_color", "vine_size", "stalks", "stalk_tall", "stalk_thick", "stalk_move"], ["Остальной мир"], [V, "fade", "water_color", "water"]],
 	"Споры и зарницы": [["Споры и пепел в воздухе"], [V, "ash", "ash_color", "ash_size", "ash_fall", "ash_drift"], ["Зарницы"], [V, "storm", "storm_color", "storm_power", "storm_bolt"]],
 	"Укрытие": [[N, "tent_craft", "no_tent_text"], ["Где земля остаётся спокойной"], [D, "calm_home", "calm_tent", "calm_fire", "calm_village", "calm_speed"],
-		["Слова на закате"], [N, "soon_text", "soon_ready_text", "dusk_text"]],
+		["Слова на закате"], [N, "soon_text", "soon_eyes_text", "soon_ready_text", "dusk_text"]],
 }
 const MORE := "Ещё"
 const ALL := "Всё"
@@ -114,7 +114,7 @@ static func fill(w: Control, rows: Control) -> void:
 				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				hw.add_child(b)
 		elif n == "Твари":
-			rows.add_child(ui._note("Чтобы их стало больше, крути «Ещё твари вокруг тебя». Дневных врагов в биомах настраивает вкладка «Враги»."))
+			rows.add_child(ui._note("Чтобы их стало больше, крути «Ещё твари вокруг тебя». Дневных врагов в биомах настраивает вкладка «Враги»." if w.val(N, "beasts") else "Страшные тела выключены: мобы и не пойманные друзья на ночь прячутся, остаются летающие глаза. Поставь галочку — вернутся твари и злые друзья."))
 		elif n == "Летающие глаза":
 			rows.add_child(ui._note("Плывут закрытыми и слушают: крадёшься или стоишь — не слышат. Белок и радужка у них как у большого глаза в небе."))
 		elif n == "Корень кошмара":
@@ -132,6 +132,8 @@ static func fill(w: Control, rows: Control) -> void:
 			rows.add_child(ui._button("Показать: утро, вышка погасла", func() -> void: w._msg.text = g._nr_bloom_now()))
 			rows.add_child(ui._button("Начать сначала: вышка снова ждёт ночи", func() -> void: w._msg.text = g._nr_again()))
 		elif n == "Злые друзья":
+			if not w.val(N, "beasts"):
+				w._off_boxes([[N, "beasts"]], "страшные тела выключены, дикие друзья на ночь прячутся")
 			rows.add_child(ui._note("Здоровье, урон и скорость отсюда ещё умножаются на «Насколько опасны» из раздела «Твари»."))
 		for s: Array in parts[n]:
 			if s.size() == 1:

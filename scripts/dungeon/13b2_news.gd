@@ -157,7 +157,7 @@ func _news_goto() -> String:
 
 # сменилось окно: новое на открытой вкладке теперь увидено. Зовётся до того, как окно заполнится
 func _news_look() -> void:
-	var at := scr if ["inv", "cargo", "quests", "prog", "album", "craft"].has(scr) else ("map" if scr == "play" and big_map else "")
+	var at := scr if ["inv", "cargo", "quests", "prog", "album", "craft", "notes"].has(scr) else ("map" if scr == "play" and big_map else "")
 	if at == _news_at:
 		return
 	menu_fresh.erase(_news_at)

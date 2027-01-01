@@ -44,6 +44,9 @@ func _big_k() -> float:
 # ВНУТРИ fn, В ЦИКЛЕ ПО КЛЕТКАМ: ни вызовов своих функций, ни полей ресурсов (wd.x, биом.x), ни целых «%» и «/».
 # На каждом из них потоки ждут друг друга, и вчетвером выходит медленнее, чем в одиночку. Всё нужное — заранее в локальные
 # переменные и плоские массивы (_of); массивы читать, static func без массивов, Vector2, maxf, smoothstep — можно
+# И ВО ВСЁМ, ЧТО ИДЁТ В НЕСКОЛЬКО ПОТОКОВ: никаких + - * / < == над значением без типа (list[i] * 2.0, fn.call(x) + y).
+# Godot запоминает такое действие при первом проходе; если первый проход у двух потоков совпал, игра вылетает (signal 11).
+# Сначала тип: float(list[i]) * 2.0, (fn.call(x) as Vector3) + y. Где типов не расставить — первый раз посчитать в одном потоке
 func _par(n: int, fn: Callable, grain := 16) -> Array:   # grain — меньше скольких строк на задачу не давать
 	var bands := clampi(n / grain, 1, 32)
 	var out := []
@@ -3498,7 +3501,7 @@ func _gfx_trees() -> void:
 const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
-	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "snowy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "snowy", "beach_color", "grass_color", "cliff_color", "sand_color", "beach_height", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
@@ -4118,7 +4121,7 @@ func _surf_chunk_data(key: Vector2i, step: int, bs: Array[SurfaceBiomeDef] = [])
 				if in_house or _road_at(ox + mid[i + 1], oz + mid[j + 1]):
 					continue
 				var gx := (g0 + i) * step
-				var gz := int(floor(oz / cs + 0.0001) + j) * step
+				var gz := int(floorf(oz / cs + 0.0001) + j) * step
 				var hv := absi(hash(Vector2i(gx, gz))) % 1000
 				var px := ox + mid[i + 1]
 				var pz := oz + mid[j + 1]
@@ -5495,7 +5498,7 @@ func _surf_pois() -> void:
 				if m > h + 0.01 or h - sm / 49.0 <= 0.8:
 					continue
 				var c := Vector2i(x, y)
-				if Vector2(c).distance_to(Vector2(village_cell)) < vr or not free.call(c):
+				if Vector2(c).distance_to(Vector2(village_cell)) < vr or not (free.call(c) as bool):
 					continue
 				o.append([h - sm / 49.0, c])
 		return o):
@@ -7079,7 +7082,7 @@ func _surf_trees() -> void:
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
 				var bx: Array = []
-				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b)}]
+				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b), "td": td}]
 			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
 			var solid: Array[CollisionShape3D] = []
 			if td.collision:

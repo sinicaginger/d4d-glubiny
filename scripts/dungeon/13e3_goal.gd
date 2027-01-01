@@ -3,7 +3,7 @@ extends "res://scripts/dungeon/13e2_next_step.gd"
 # Цепочка файлов: 01_data → … → 13e2_next_step → 13e3_goal → 13f_strike_fx → dungeon.gd (каждый расширяет предыдущий).
 #
 # Дело — то же, что у мысли героя (_gd_goal, config/guide_steps): набрать → сделать → поставить → следующее.
-# Подобранное летит в цель, счётчик растёт. Всё есть — E делает сразу (если рядом нет ничего, что тоже ждёт E).
+# Подобрал нужное — счётчик растёт. Всё есть — E делает сразу (если рядом нет ничего, что тоже ждёт E).
 # Вид — scripts/ui/goal_card.gd. Галочки — config/guide.tres → «Что дальше»: next_goal, next_mark.
 # Игрок выключил «Подсказки» в настройках — карточки, значков и «E делает» нет; нужное всё равно выпадает и тянется к герою.
 
@@ -11,9 +11,6 @@ const GOAL_CARD := preload("res://scripts/ui/goal_card.gd")
 
 var _bgl_ui: Control = null
 var _bgl := {}                  # что сейчас на карточке, см. _bgl_look
-var _bgl_have := {}             # материал → сколько было в прошлый раз
-var _bgl_from := Vector3.INF    # где подняли последнее
-var _gl_from_t := 0.0
 var _bgl_t := 0.0
 var _bgl_put := {}              # что герой уже хоть раз ставил: "campfire", "tent"
 var _bgl_house := false         # дом строят по цели: части меняются сами
@@ -33,7 +30,6 @@ func _prog_load(h: Dictionary) -> void:
 	_bgl_put = {}
 	for id: String in h.get("goal_put", []):
 		_bgl_put[id] = true
-	_bgl_have = {}
 
 func _death_loss() -> String:
 	_bgl_put = {}
@@ -41,12 +37,61 @@ func _death_loss() -> String:
 
 # ───── ДОМ ПО ЧАСТЯМ: пол 2 на 2 плиты → стены → дверь → крыша ─────
 
-# какой части не хватает: [вид, сколько стоит, сколько надо]; пусто — дом готов
-func _gl_house_need() -> Array:
+# какой дом строят по цели: под крышей уже есть — он, иначе последний начатый
+func _gl_house() -> Dictionary:
 	var h := {}
 	for x: Dictionary in _dom_saved():
-		if x.has("tiles") and ((x["roof"] as Array).size() < (x["tiles"] as Array).size() or h.is_empty()):
+		if x.has("tiles"):
 			h = x
+			if not (x["tiles"] as Array).is_empty() and (x["roof"] as Array).size() >= (x["tiles"] as Array).size():
+				return x
+	return h
+
+# по цели части кладут в этот дом, а не в соседний
+func _dom_near(r: float, kind := "") -> Dictionary:
+	if not _bgl_house or kind != "part":
+		return super(r, kind)
+	var h := _gl_house()
+	for b: Dictionary in _dom_all:
+		if is_same(b["h"], h):
+			var bx: Rect2 = b["box"]
+			var p := _dom_here(b)
+			return b if p.distance_to(p.clamp(bx.position, bx.end)) < r else {}
+	return {}
+
+# начатый дом рядом — следующая плита ложится к нему, куда бы герой ни смотрел: сначала квадратом, занятые места мимо
+func _dom_plan_floor() -> Dictionary:
+	var b := _dom_near(12.0, "part") if _bgl_house else {}
+	if b.is_empty():
+		return super()
+	var tiles := _dom_rooms(b["h"])
+	var at := _dom_here(b) + Vector2(_dom_look().x, _dom_look().z) * 2.4
+	var c0 := Vector2i(int(b["h"]["cell"][0]), int(b["h"]["cell"][1]))
+	var out := {}
+	var bd := INF
+	for r: Vector2i in tiles:
+		for d: Vector2i in HM_SIDES:
+			var t := r + d
+			if tiles.has(t):
+				continue
+			var box := Rect2i(t, Vector2i.ONE)
+			for q: Vector2i in tiles:
+				box = box.merge(Rect2i(q, Vector2i.ONE))
+			var far := ((Vector2(t) + Vector2.ONE * 0.5) * CELL).distance_to(at) + 20.0 * float(maxi(0, maxi(box.size.x, box.size.y) - 2))
+			if far >= bd or _dom_land_bad(c0 + t, b, 1) != "":
+				continue
+			var g := _dom_ground(_dom_rect(_dom_o(b), t, CELL))
+			var hi := maxf(g.y, float(b["hi"]))
+			if hi - minf(g.x, float(b["lo"])) > _domd().slope + 1.2:
+				continue
+			bd = far
+			var o := Vector3(_dom_o(b).x, hi + HM_UP, _dom_o(b).z)
+			out = {"ok": true, "why": "", "b": b, "tile": t, "o": o, "y": o.y, "deep": o.y - g.x + 0.4}
+	return super() if out.is_empty() else out
+
+# какой части не хватает: [вид, сколько стоит, сколько надо]; пусто — дом готов
+func _gl_house_need() -> Array:
+	var h := _gl_house()
 	var tiles := _dom_cells(h.get("tiles", []))
 	if tiles.size() < 4 and (h.get("roof", []) as Array).is_empty() and (h.get("walls", []) as Array).is_empty():
 		return [6, tiles.size(), 4]
@@ -68,6 +113,30 @@ func _gl_house_need() -> Array:
 	var roof := (h.get("roof", []) as Array).size()
 	return [10, roof, tiles.size()] if roof < tiles.size() else []
 
+# по цели стена и дверь встают на ближайший свободный наружный край, куда бы герой ни смотрел,
+# и уже поставленное не заменяют. Стен полно, а двери нет — дверь встаёт вместо ближайшей стены
+func _dom_wall_edge(b: Dictionary, kind: int, pp: Vector2, fw: Vector2) -> Array[Vector3i]:
+	if not _bgl_house:
+		return super(b, kind, pp, fw)
+	var on := _dom_edge_map(b["h"])
+	var tiles := _dom_rooms(b["h"])
+	var rim: Array[Vector3i] = []
+	for r: Vector2i in tiles:
+		for s in 4:
+			if not tiles.has(r + HM_SIDES[s]):
+				rim.append(_dom_edges(r)[s])
+	var free := rim.filter(func(e: Vector3i) -> bool: return not on.has(e))
+	if free.is_empty() and kind == 9 and not on.values().has(9):
+		free = rim
+	var out: Array[Vector3i] = []
+	var bd := INF
+	for e: Vector3i in free:
+		var far := _dom_edge_mid(e).distance_to(pp + fw * 1.4)
+		if far < bd:
+			bd = far
+			out = [e]
+	return out
+
 func _nx_part() -> HomePartDef:
 	if not _bgl_on() or not _dom_parts().any(func(p: HomePartDef) -> bool: return p.kind == 6):
 		return super()
@@ -75,13 +144,15 @@ func _nx_part() -> HomePartDef:
 	for p: HomePartDef in _dom_parts():
 		if not n.is_empty() and p.kind == int(n[0]):
 			return p
-	return null
+	return _nx_bed() if n.is_empty() else null
 
 # дом с одной плитой крыши уже дом, но начатую по цели крышу докладываем
 func _gd_open(s: GuideStepDef) -> bool:
-	return super(s) or _bgl_house and s.enabled and s.kind == 2 and _dom_on() and not _gl_house_need().is_empty()
+	return super(s) or _bgl_house and s.enabled and s.kind == 2 and _dom_on() and _nx_part() != null
 
 func _bgl_build() -> void:
+	if _bgl_house and _dom_mode == "" and _nx_part() == null:
+		_bgl_house = false   # дом готов: дальше части ставят руками, как обычно
 	if not _bgl_house or _dom_mode != "place" or _dom_part == null or not _dom_from.is_empty():
 		return
 	var p := _nx_part() if _gd_goal != null and _gd_goal.kind == 2 else null
@@ -118,15 +189,18 @@ func _bgl_look() -> Dictionary:
 		return {"key": "put_" + kit, "title": _mat_title(kit), "pic": _item_icon(_mat_item(kit)), "needs": [], "act": "put", "id": kit, "word": "Поставить"}
 	if _gd_goal == null:
 		return {}
-	var g := {"key": _gd_goal.resource_path, "needs": [], "act": "", "word": "", "title": "", "pic": null}
+	var g := {"key": _gd_goal.resource_path, "needs": [], "act": "", "word": "", "title": "", "pic": null, "why": ""}
 	match _gd_goal.kind:
 		0:
 			var r := _nx_recipe()
 			g["title"] = r.title
 			g["pic"] = _recipe_icon(r)
 			g["needs"] = _bgl_needs(_recipe_needs(r))
-			g["act"] = "make"
-			g["word"] = "Сделать"
+			if _hw_forge(r):
+				g["why"] = _domd().craft_text
+			else:
+				g["act"] = "make"
+				g["word"] = "Сделать"
 		1:
 			g["title"] = "Подружиться"
 			g["pic"] = _wheel_icon(_gd_goal.icon)
@@ -135,17 +209,33 @@ func _bgl_look() -> Dictionary:
 			if p == null:
 				return {}
 			g["key"] += str(p.kind)
-			g["title"] = p.title
+			g["title"] = _domd().goal_title
 			g["pic"] = _wheel_icon("home_%d" % p.kind)
+			g["why"] = p.title
 			if p.kind > 5:
 				var n := _gl_house_need()
-				g["title"] = "%s  %d / %d" % [p.title, n[1], n[2]] if int(n[2]) > 1 else p.title
+				if int(n[2]) > 1:
+					g["why"] = "%s  %d / %d" % [p.title, n[1], n[2]]
+			if _dom_saved().is_empty() and _dom_mode == "":   # ещё не начат: зачем он
+				g["why"] = _hw_why()
+				g["pic"] = _wheel_icon("do_home")
 			g["needs"] = [] if _dom_left(p) > 0 or _dom_mode != "" else _bgl_needs(_dom_needs(p))
 			g["act"] = "" if _dom_mode != "" else "build"
 			g["word"] = "" if _dom_mode != "" else "Построить"
 		3:
 			g["title"] = String(_gd_lair().get("name", ""))
 			g["pic"] = _wheel_icon("heart" if _hrt_on() and _hrt().on_goal else _gd_goal.icon)
+		6:
+			g["title"] = "Ночь в палатке"
+			g["pic"] = _wheel_icon(_gd_goal.icon)
+			if tent_at.is_empty():
+				g["act"] = "put"
+				g["id"] = "tent"
+				g["word"] = "Поставить"
+			elif not _sleep_ok():
+				g["why"] = "Скоро стемнеет"
+			elif not _fire_by(_tent_pos(), _camp().ambush_fire):
+				g["why"] = "У костра спокойнее"
 		5:
 			g["title"] = _surf_biome_at(_gd_land(_gd_goal.land)).title
 			g["pic"] = _wheel_icon(_gd_goal.icon)
@@ -188,8 +278,9 @@ func _bgl_do() -> void:
 	match String(_bgl["act"]):
 		"make":
 			var r := _nx_recipe()
-			var pic: Texture2D = _bgl["pic"]
 			var was := inv.duplicate()
+			if r != null and r.gives == EL_GIVE:
+				_el_to_plain()
 			if r == null or not _recipe_do(r):
 				_say(_craft().no_room, 1.6)
 				return
@@ -203,7 +294,6 @@ func _bgl_do() -> void:
 						equip[sl] = inv[i]
 						inv[i] = {}
 						_recalc()
-					_bgl_ui.fly_out((hot_slots[i]["p"] as Control).get_global_rect().get_center() if i < hot_slots.size() else _bgl_ui.size * 0.5, pic)
 					break
 		"put":
 			if String(_bgl["id"]) == "tent":
@@ -223,14 +313,6 @@ func _bgl_do() -> void:
 	_gd_look(_guided())
 
 # ───── ПОДОБРАЛ ─────
-
-func _take_item(pk: Dictionary) -> bool:
-	var at := (pk["node"] as Node3D).global_position if is_instance_valid(pk["node"]) else Vector3.INF
-	var ok := super(pk)
-	if ok:
-		_bgl_from = at
-		_gl_from_t = 0.3
-	return ok
 
 # нужное для цели выпадает всегда: иначе побил пенёк, а он просто исчез
 func _mat_drop(kind: String, pos: Vector3) -> void:
@@ -260,15 +342,7 @@ func _bgl_screen(p: Vector3) -> Vector2:
 
 func _bgl_count() -> void:
 	for n: Dictionary in _bgl["needs"]:
-		var id: String = n["id"]
-		var have := _mat_count(id)
-		n["have"] = have
-		var more := have - int(_bgl_have.get(id, have))
-		_bgl_have[id] = have
-		var from := _bgl_from if _gl_from_t > 0.0 and _bgl_from.is_finite() else player.global_position
-		for i in mini(more, 3):
-			var at := _bgl_screen(from) if not cam.is_position_behind(from) else _bgl_ui.size * 0.5
-			_bgl_ui.fly_in(id, at + Vector2(26.0 * i, -12.0 * i), n["pic"])
+		n["have"] = _mat_count(n["id"])
 
 # ───── ГДЕ ВЗЯТЬ ─────
 
@@ -311,7 +385,6 @@ func _guide_tick(delta: float) -> void:
 	_bgl_ui.visible = on and _hints()
 	if not on:
 		return
-	_gl_from_t = maxf(0.0, _gl_from_t - delta)
 	_bgl_t -= delta
 	if _bgl_t <= 0.0:
 		_bgl_t = 0.15

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 12
+times = 4
+gap = 3.0
+text = "{name}: {el}. Его слабость: {by}"
+topic = "Бой"
+title = "Четыре стихии"
+note = "Стихии ходят по кругу: огонь сильнее земли, земля сильнее грозы, гроза сильнее воды, вода сильнее огня. Сильная бьёт в полтора раза больнее, слабая почти вдвое мягче, и у оружия, и у друзей. Над врагом светится его значок, а под прицелом Z рядом видна его слабость."
+pics = PackedStringArray("res://sprites/elements/fire.svg", "res://sprites/elements/earth.svg", "res://sprites/elements/storm.svg", "res://sprites/elements/water.svg")
+chain = true

@@ -152,6 +152,8 @@ func _menu_key(k: int) -> bool:
 			id = ids[0]
 		_menu_go(id)
 		return true
+	if k == KEY_ESCAPE and (at == "album" and album_ui.call("back") or at == "craft" and craft_ui.back()):
+		return true   # со страницы зверя или вещи — назад к карточкам
 	if k == KEY_TAB or k == KEY_ESCAPE:
 		_menu_close()
 		return true

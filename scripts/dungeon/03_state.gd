@@ -4,7 +4,11 @@ extends "res://scripts/dungeon/02_api.gd"
 
 # ───────────────────────── СОСТОЯНИЕ ─────────────────────────
 
-var scr := "play"
+var scr := "play":
+	set(v):
+		if v != "play":
+			Rec.widen()   # рилс «чётче»: вернуть обычное окно раньше, чем меню разложит свои окна
+		scr = v
 var sv: Dictionary = {}
 var cls := 0          # номер класса (Game.classes); вещи и бонусы — через Game.hero_def(cls)
 var biome: Dictionary = {}
@@ -102,6 +106,7 @@ var need_warm := 100.0   # тепло 0..100 (world «Усталость, хол
 var need_cool := 100.0   # прохлада 0..100 (world «Усталость, холод и жара»)
 var need_rest := 100.0   # бодрость 0..100
 var sneaking := false  # крадётся (клавиша key_sneak)
+var winded := false    # выдохся на бегу, пока идёт шагом
 var run_now := false   # бежит (Shift)
 var swimming := false         # герой плывёт
 var wall_on := false          # герой висит на стене

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 16
+times = 4
+gap = 10.0
+text = "Когда сидишь, HP понемногу возвращается ({sit})"
+topic = "Силы"
+title = "Тихий отдых"
+note = "Когда герой сидит, HP понемногу возвращается само, в любом месте. {sit} усаживает, ещё раз {sit} или просто шаг поднимает. Ягоды и зелья действуют сразу, а после сна всё как новое."
+pics = PackedStringArray("do_sit", "bilberry", "heal")

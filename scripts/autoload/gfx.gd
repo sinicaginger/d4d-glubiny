@@ -157,10 +157,16 @@ func base_scale() -> float:
 		sc = 1.0 / maxf(1.0, DisplayServer.screen_get_scale())
 	return clampf(sc, 0.25, 1.0)
 
+## рилс рисует только узкий кадр (Rec): точек в нём мало, и каждую можно нарисовать чётче
+var reel_k := 1.0
+func view_again() -> void:
+	_steady_clear()
+	_view(get_tree().root)
+
 func _view(vp: Viewport) -> void:
 	var k := float(value("sharpness"))
 	var main := vp == get_tree().root
-	vp.scaling_3d_scale = clampf((base_scale() * steady_k if main else 1.0) * k, 0.25, 1.0)
+	vp.scaling_3d_scale = clampf((base_scale() * steady_k * reel_k if main else 1.0) * k, 0.25, 1.0)
 	if main:
 		# режим плавности снизил чёткость: картинку увеличивает умный фильтр (на Mac — MetalFX), и она почти не мягче
 		var smart := def.steady_smart and steady_k < 0.999 and vp.scaling_3d_scale < 0.999
