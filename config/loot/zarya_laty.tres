@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Рассветные латы"
+made = 2
 description = "Тёплые с утра, даже в тени."
 icon = "lt_zarya_laty"
 kind = 3

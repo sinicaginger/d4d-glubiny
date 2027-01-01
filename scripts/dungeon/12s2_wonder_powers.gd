@@ -107,7 +107,7 @@ func _ff_tick(delta: float) -> void:
 var bell_t := 0.0
 
 func _bell_guests() -> Array:
-	return cr_book.keys().filter(func(id: String) -> bool: return int((cr_book[id] as Dictionary).get("n", 0)) > 0 and not cr_team.slice(0, _crd().team).has(id) and _cr_def(id) != null)
+	return cr_book.keys().filter(func(id: String) -> bool: return int((cr_book[id] as Dictionary).get("n", 0)) > 0 and not cr_team.slice(0, _cr_slots()).has(id) and _cr_def(id) != null)
 
 func _fr_ids() -> Array:
 	var out := super()

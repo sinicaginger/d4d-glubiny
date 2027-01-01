@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 5.0
+text = "Рядом есть место для ещё одного друга"
+topic = "Друзья"
+title = "Места рядом"
+note = "Сначала рядом идёт один друг. Новые друзья, крепкая дружба и найденные связки открывают второе и третье место."
+state = "slot"

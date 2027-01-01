@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 5.0
+text = "Трава горит и бежит дальше"
+topic = "Бой"
+title = "Горящая трава"
+note = "Сухая трава занимается от огня. Дождь, дорога и вода его останавливают. Над пламенем поднимается тёплый воздух, и раскрытый зонтик летит вверх. Стрела сквозь огонь загорается."
+state = "grass"

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 5.0
+text = "Вода и железо проводят ток"
+topic = "Бой"
+title = "Ток"
+note = "Ток расходится по воде и перескакивает между мокрыми и железными. Камень его гасит. Кто стоит в той же воде, тоже его почувствует, а резиновые сапоги не пропускают."
+pics = PackedStringArray("galoshi")
+state = "current,shock"

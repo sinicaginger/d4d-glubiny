@@ -859,7 +859,7 @@ func _cr_befriend(c: Dictionary) -> void:
 		_title(_crd().friend_text % k.title, 3.0)
 		if not _news("creature_friend", "album", k.title, k.id, int(k.id.begins_with("m:"))):
 			_log("%s — %s" % [_crd().friend_text % k.title, _cr_help_text(k, 0)], Color(1.0, 0.9, 0.6))
-		if cr_team.size() < _crd().team:
+		if cr_team.size() < _cr_slots():
 			cr_team.append(k.id)
 	else:
 		_cr_making = true
@@ -876,6 +876,10 @@ func _cr_befriend(c: Dictionary) -> void:
 	_hero_save()
 
 # → 12n2_friends.gd
+# сколько друзей может идти рядом → 12z9n2_pals.gd
+func _cr_slots() -> int:
+	return _crd().team
+
 func _cr_hearts(_id: String, _n: int) -> void:
 	pass
 

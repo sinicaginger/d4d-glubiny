@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GuideTipDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/guide_tip_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+moment = 21
+times = 2
+gap = 5.0
+text = "Огонь и вода оставили пар"
+topic = "Бой"
+title = "Огонь и вода"
+note = "Вода гасит горящего, мокрый не загорается. Огненные звери от воды шипят и слабеют, а в пруду гаснут совсем."
+state = "steam"

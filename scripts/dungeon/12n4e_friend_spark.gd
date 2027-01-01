@@ -1,6 +1,6 @@
 extends "res://scripts/dungeon/12n4d_friend_paths.gd"
 # МОЛНИЯ ПОДЖИГАЕТ ДЕРЕВЯННОЕ: пенька, в которого ударил друг с молнией, и дерево рядом с ним.
-# Настройки — config/creatures.tres → «Молния поджигает» (spark_*), деревянный ли враг — поле wooden в config/enemies.
+# Настройки — config/creatures.tres → «Молния поджигает» (spark_*), деревянный ли враг — поле made в config/enemies.
 # Деревья берутся только из tree_at (растущие в мире), поэтому дома, палатка и мебель не загорятся. Дерево просто горит и гаснет.
 
 const SPARK_FIRES := 8           # столько огней сразу, больше не надо
@@ -14,7 +14,7 @@ func _fr_shock(from: Vector3, e: Dictionary) -> void:
 		return
 	var en: Node3D = e["node"]
 	var def: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
-	if def != null and def.wooden and not e.has("lab_dummy") and not _el_wet(e) and randf() < d.spark_chance:
+	if def != null and def.made == MixDef.WOOD and not e.has("lab_dummy") and not _el_wet(e) and randf() < d.spark_chance:
 		_spark_enemy(e)
 	var c := _spark_tree(from, en.global_position)
 	if c.x >= 0 and randf() < d.spark_chance:
@@ -81,7 +81,7 @@ func _spark_fire(at: Vector3, size: float, time: float, who: Dictionary) -> void
 		var e: Dictionary = who["e"]
 		var h := float(e["h"])
 		var w := maxf(0.3, float(e.get("rad", 0.4)))
-		_flame(root, Vector3(0, h * 0.8, 0), size)
+		_flame(root, Vector3(0, h * 0.55, 0), size)
 		for k in 3:
 			_flame(root, Vector3(0, h * 0.1, w * 1.25).rotated(Vector3.UP, k * TAU / 3.0 + 0.5), size * 0.6)
 	else:                 # дерево: языки вокруг ствола и выше по нему

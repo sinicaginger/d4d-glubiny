@@ -95,6 +95,7 @@ mirror = true
 [resource]
 script = ExtResource("1")
 nature = 1
+made = 3
 id = "glassling"
 title = "Осколыш"
 hp = 13.0

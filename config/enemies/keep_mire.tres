@@ -134,6 +134,7 @@ color = 0
 [resource]
 script = ExtResource("1")
 nature = 2
+made = 5
 id = "keep_mire"
 title = "Тинник"
 hp = 26.0

@@ -140,9 +140,16 @@ func _head(all: Array, foes: Array) -> Control:
 			ids.append(i)
 			names.append(["Существа", "%d / %d" % [got, all.size()]] if i == 0 else ["Враги", "%d / %d" % [won, foes.size()]])
 	var row := HBoxContainer.new()
-	var left := Control.new()
+	var left := HBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 8)
 	row.add_child(left)
+	if tab == 0:
+		left.add_child(_gap(CardDeck.ARROW - 8.0))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		left.add_child(col)
+		_team_line(col)
 	row.add_child(CardDeck.sections(names, ids.find(tab), func(i: int) -> void:
 		tab = ids[i]
 		fill()))
@@ -160,6 +167,45 @@ func _head(all: Array, foes: Array) -> Control:
 		right.tooltip_text = "Каждая стихия сильнее той, что после стрелки"
 		right.mouse_filter = Control.MOUSE_FILTER_PASS
 	return row
+
+# сколько друзей идёт рядом, когда откроется ещё место и какие связки собрались
+func _team_line(col: VBoxContainer) -> void:
+	var t: Array = g._cr_slots_line()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	row.add_child(CardDeck.label(tr("Рядом") + " " + String(t[0]), 18, 1.0))
+	if String(t[1]) != "":
+		row.add_child(CardDeck.label(String(t[1]), 15, 0.65))
+	row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	for k: int in g._mx_pairs_of(g._cr_els()):
+		var l := CardDeck.label("«%s»" % tr(MixDef.PAIRS[k][0]), 16, 1.0)
+		l.add_theme_color_override("font_color", g._mx_pair_col(k))
+		l.tooltip_text = tr(MixDef.PAIRS[k][1])
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(l)
+
+# что этот друг даёт вместе с каждым из своих
+func _pair_rows(id: String, el: int) -> Array:
+	var out := []
+	if el <= 0 or not g._mix().enabled or not g._mix().pairs or not g._elm().enabled:
+		return out
+	for o: String in g.cr_book:
+		if o == id or not g._cr_friend(o):
+			continue
+		var d: CreatureDef = g._cr_def(o)
+		if d == null or d.element <= 0:
+			continue
+		var k := mini(el, d.element) * 10 + maxi(el, d.element)
+		var i := out.find_custom(func(x: Array) -> bool: return x[0] == k)
+		if i < 0:
+			out.append([k, [g._cr_name(o)]])
+		else:
+			out[i][1].append(g._cr_name(o))
+	return out.map(func(x: Array) -> Array:
+		return ["«%s»" % tr(MixDef.PAIRS[x[0]][0]), "%s: %s" % [", ".join(x[1].slice(0, 3)), tr(MixDef.PAIRS[x[0]][1])], g._mx_pair_col(x[0])])
 
 func _gap(w: float) -> Control:
 	var c := Control.new()
@@ -386,6 +432,7 @@ func _facts(w: Dictionary) -> Array:
 			out.append(["Помогает", _up(g._cr_help_text(d, g._cr_step(d.id))), green])
 			if String(g._gf_text(d)) != "":
 				out.append(["", g._gf_text(d), green])
+			out.append_array(_pair_rows(d.id, d.element))
 			if g._crd().rare and not bool((g.cr_book.get(d.id, {}) as Dictionary).get("rare", false)):
 				out.append(["", "Редкий окрас: ещё не встречен", Color(1, 1, 1, 0.6)])
 			return out

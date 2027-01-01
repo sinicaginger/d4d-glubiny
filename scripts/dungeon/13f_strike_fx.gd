@@ -69,6 +69,8 @@ func _sfx_charge() -> float:
 
 func _sfx_col(w: Dictionary) -> Color:
 	var el := String(w.get("ench", ""))
+	if el == "" and _mx_lent("") > 0:      # друг поделился стихией (12z9n2_pals.gd)
+		el = EL_HIT[_mx_lent("")]
 	return _sfx_soft(ELEM[el]) if _sfxd().slash_element and ELEM.has(el) else _sfxd().tint
 
 # цвет стихии — только оттенок, свет остаётся белым
