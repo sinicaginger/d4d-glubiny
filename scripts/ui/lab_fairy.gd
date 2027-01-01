@@ -17,6 +17,7 @@ const PARTS := {
 		"дерево:moss", "дерево:moss_color", "лист:twig_color", "гриб:spots_color"],
 	"Украшения": ["decor", "есть:decor_many", "есть:decor_big", "есть:decor_color", "есть:decor_glow"],
 	"Где растёт": [],
+	"Сбить гриб": ["гриб:hp", "гриб:gives", "гриб:gives_count", "гриб:regrow"],
 	"Общее": [],
 }
 # кубики внутри раздела: [кнопка, у кого она есть, что меняет]
@@ -29,7 +30,7 @@ const DICE := {
 const CAPS := {"plant": "Что это", "tall": "Высота, м (герой чуть ниже двух)", "trunk": "Какой ствол", "crown_form": "Форма кроны", "leaf_form": "Какие листья", "puffs": "Из скольких комков собрано",
 	"decor": "Что на нём растёт", "leaf_two_how": "Как лежит второй цвет", "crown_wide": "Ширина: 1 — такая же, как высота", "crown_tall": "Какую часть высоты занимает крона"}
 const MUSH := {"leaf_light": "Макушка шляпки", "leaf_mid": "Шляпка", "leaf_dark": "Край шляпки", "bark_a": "Ножка на свету", "bark_b": "Ножка внизу", "puffs": "Сколько грибов вместе", "trunk_thick": "Толщина ножки", "trunk_bend": "Как сильно изогнута ножка", "crown_wide": "Ширина шляпки", "crown_tall": "Вытянутая: больше — шляпка как колокольчик", "ragged": "Шляпка неровная"}
-const LOOKS := ["many", "wind", "crisp", "sun_through", "amount"]
+const LOOKS := ["many", "wind", "crisp", "sun_through", "amount", "mush_hit"]
 # красивые сочетания для «Случайного»: свет, основной, тень, второй, кора, кора в тени
 const PALETTES := [
 	["d6ec6a", "6fbf4e", "23756a", "f2d667", "a87a5c", "5c3a40"], ["ffe6ee", "ffa9c6", "b565a8", "ffd0dc", "8f6468", "4a2f44"],
@@ -125,6 +126,8 @@ static func fill(w: Control, rows: Control) -> void:
 		_own_pic(w, rows, path)
 	elif cur == "Где растёт":
 		_lands(w, rows, path)
+	elif cur == "Сбить гриб" and pl != 2:
+		rows.add_child(ui._note("Это только для грибов. Деревья рубят топором."))
 	elif cur == "Общее":
 		rows.add_child(ui._note("Для всех сказочных растений сразу."))
 		for nm: String in LOOKS:

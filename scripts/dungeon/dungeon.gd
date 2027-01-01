@@ -171,7 +171,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if scr == "craft":
 		if k == KEY_ESCAPE or k == KEY_E:
-			_craft_close()
+			if k != KEY_ESCAPE or not craft_ui.back():
+				_craft_close()
 			get_viewport().set_input_as_handled()
 		return
 	if scr == "talk":
@@ -199,7 +200,8 @@ func _input(event: InputEvent) -> void:
 	if scr == "album":
 		# пока пишут имя, буквы — ему
 		if k == KEY_ESCAPE or (k == _key_code(_crd().key_album) and not get_viewport().gui_get_focus_owner() is LineEdit):
-			_close_album()
+			if k != KEY_ESCAPE or not album_ui.call("back"):
+				_close_album()
 			get_viewport().set_input_as_handled()
 		return
 	if scr == "tavern":
@@ -600,9 +602,16 @@ func _physics_process(delta: float) -> void:
 	_sneak_tick(delta)
 	if sneaking:
 		spd *= CFG.sneak_speed
+	# выдохся на бегу: пока не отдышится (game_config sprint_back), бег не включается — иначе он мигал бы каждый кадр и дёргал камеру
+	if winded and stamina >= _st_cap() * CFG.sprint_back:
+		winded = false
 	# бег — в любую сторону; только на стене и верёвке вбок Shift не ускоряет, поэтому и силы там не тратит
 	var sprinting := Input.is_physical_key_pressed(KEY_SHIFT) and not sneaking and not (wall_on and _clb_on()) and wish.length() > 0.1 and stamina > 1.0 and not blocking and not aim_on \
 			and (move_in.y != 0.0 or not (wall_on or rope_on))
+	if stamina <= 1.0 and Input.is_physical_key_pressed(KEY_SHIFT) and wish.length() > 0.1 and not riding:
+		winded = true
+	elif winded and not riding:   # птица бежит сама, ей чужая усталость не мешает
+		sprinting = false
 	# в воздухе бег не включить: скорость — какая была при отрыве от земли (game_config air_sprint)
 	var grounded := player.is_on_floor() or swimming or water_run or climbing or wall_on or rope_on or riding
 	if not grounded and not CFG.air_sprint:

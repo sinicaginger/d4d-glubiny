@@ -8,6 +8,7 @@ extends Resource
 @export var move_speed := 4.3                    ## скорость ходьбы, м/с
 @export var sprint_mult := 1.55                  ## во сколько раз быстрее бег
 @export var sprint_cost := 20.0                  ## выносливость в секунду бега (100 выносливости — 5 с бега)
+@export_range(0.0, 1.0, 0.05) var sprint_back := 0.4         ## выдохся на бегу — идёт шагом, пока не вернётся такая доля выносливости, потом бежит сам, если Shift ещё зажат (0 — бежать сразу)
 @export var base_hp := 30.0                      ## здоровье героя на старте
 @export var max_stamina := 100.0                 ## запас выносливости
 @export var stamina_regen := 15.0                ## выносливости возвращается в секунду

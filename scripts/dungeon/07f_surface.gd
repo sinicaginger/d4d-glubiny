@@ -3498,7 +3498,7 @@ func _gfx_trees() -> void:
 const HOT_LOOK := ["cliff_look", "cliff_scale", "ground_stretch", "ground_turn", "ground_shift", "cliff_stretch", "cliff_turn", "cliff_shift", "road_stretch", "road_turn", "road_shift", "cracks", "lines", "line_color", "side_color", "road_tex", "road_normal", "road_size", "road_own_color", "road_color", "road_tint", "road_edge_soft", "road_edge_rough",
 	"ruts", "rut_gap", "rut_width", "grass_middle", "grass_patches", "title",
 	"blades", "blade_height", "blade_color", "ground_tex", "ground_normal", "ground_size", "ground_own_color",
-	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "snowy", "beach_color", "grass_color", "cliff_color", "sand_color", "flower_color", "flower_color_2", "flowers", "grass_tufts",
+	"cliff_tex", "cliff_normal", "cliff_size", "cliff_own_color", "sandy", "snowy", "beach_color", "grass_color", "cliff_color", "sand_color", "beach_height", "flower_color", "flower_color_2", "flowers", "grass_tufts",
 	"lod_near", "lod_mid", "lod_far", "voxel_relief", "relief_noise", "hill_view", "hill_haze", "view_far", "find_see", "finds_on_map", "finds_map_far", "cloud_lit", "cloud_shade", "cloud_soft", "cloud_sun_tint", "cloud_warm", "cloud_warm_amount", "cloud_bright", "cirrus_alpha",
 	"cloud_realism", "cloud_puff", "cloud_puff_scale", "cloud_erode", "cloud_rim", "cloud_under", "sky_clouds", "sky_cloud_scale", "sky_cloud_speed",
 	"sky_cloud_wind", "sky_cloud_soft", "sky_cloud_alpha", "sky_cloud_shadow", "sky_cloud_stretch"]
@@ -7079,7 +7079,7 @@ func _surf_trees() -> void:
 			var bkey := "%s|%d,%d" % [mkey, x / PROP_GROUP, y / PROP_GROUP]
 			if not buckets.has(bkey):
 				var bx: Array = []
-				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b)}]
+				buckets[bkey] = [meshes[mkey], bx, mkey, {"xs": bx, "mm": [], "far": [], "cols": _tree_colors(td, b), "td": td}]
 			(buckets[bkey][1] as Array).append(Transform3D(rot, p))
 			var solid: Array[CollisionShape3D] = []
 			if td.collision:

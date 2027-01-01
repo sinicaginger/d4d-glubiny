@@ -61,6 +61,12 @@ extends TreeDef
 @export var spots := true                                   ## пятнышки на шляпке
 @export var spots_color := Color(1.0, 0.96, 0.88)
 
+@export_group("Сбить гриб")
+@export_range(0.0, 300.0, 1.0) var hp := 20.0              ## здоровье: бьют чем угодно, хоть кулаками. 0 — просто украшение
+@export var gives := "mushroom"                             ## что высыпается: id из config/materials. Пусто — ничего
+@export var gives_count := Vector2i(2, 4)                   ## сколько, от и до
+@export_range(0, 100) var regrow := 3                       ## через сколько рассветов вырастет снова (0 — никогда)
+
 @export_group("Где растёт")
 @export var lands: PackedStringArray = []                   ## биомы (id из config/surface_biomes). Пусто — нигде, только в редакторе
 @export_range(0.0, 60.0, 0.1) var often := 4.0              ## сколько на гектар (100×100 м)
