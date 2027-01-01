@@ -3754,7 +3754,12 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 
 func _wx_metal() -> bool:
 	var w := _weapon()
-	return _wdef().metal_weapons.has(String(w.get("icon", ""))) and not _indoors(player.global_position)
+	if not _wdef().metal_weapons.has(String(w.get("icon", ""))) or _indoors(player.global_position):
+		return false
+	for d: WeaponDef in _weapon_defs():   # картинка у деревянной биты та же, что у булавы
+		if d.title == String(w.get("n", "")):
+			return not d.no_metal
+	return true
 
 func _wx_lightning_tick(delta: float, wd: WorldDef) -> void:
 	if _wx_cur == null or _wx_cur.lightning.y <= 0.0 or _wx_k < 0.6:
@@ -3770,7 +3775,10 @@ func _wx_lightning_tick(delta: float, wd: WorldDef) -> void:
 			if _wx_metal():
 				_wx_strike(player.global_position + Vector3(0, -0.9, 0), true)
 			else:
-				_wx_strike(player.global_position + Vector3(randf_range(-6, 6), -0.9, randf_range(-6, 6)), false)
+				# убрал вовремя: бьёт рядом, но мимо (ближе 3 м молния ранит)
+				var miss := player.global_position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(7.0, 12.0)
+				miss.y = _surf_h(miss)
+				_wx_strike(miss, false)
 		return
 	_wx_bolt_t -= delta
 	if _wx_bolt_t > 0.0:

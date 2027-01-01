@@ -285,7 +285,7 @@ func _input(event: InputEvent) -> void:
 		_car_key(k)   # фары; перевернулась — на колёса
 	elif k == KEY_F and _rope_key_take():
 		pass   # верёвка рядом — снова в рюкзаке
-	elif k == _key_code(CFG.key_kick):
+	elif CFG.kick_on and k == _key_code(CFG.key_kick):
 		if _ro_on():
 			player.rotation.y = _face_yaw()   # пинок — к курсору
 		_kick()
@@ -490,7 +490,11 @@ func _physics_process(delta: float) -> void:
 	want_block = want_block and not driving and not sh.is_empty() and guard_break <= 0.0 and swing_t < 0.3 and not _bld_active()
 	# лук в прыжке (как в BotW): в воздухе держишь ПКМ с луком — время замедляется, тратится выносливость
 	var aim := false
-	if CFG.bow_air_slowmo and (rmb or _drawing or (key_f and _ro_on())) and String(_weapon().get("type", "")) == "bow" \
+	if player.is_on_floor():
+		_air_spent = false
+	elif air_aim and stamina <= 0.5:
+		_air_spent = true   # силы кончились: до земли больше не замедляем, иначе мир дёргался бы туда-сюда
+	if CFG.bow_air_slowmo and not _air_spent and (rmb or _drawing or (key_f and _ro_on())) and String(_weapon().get("type", "")) == "bow" \
 			and not player.is_on_floor() and not climbing and not wall_on and not rope_on and not swimming and not riding and stamina > 0.5:
 		var gnd := _surf_raw(player.global_position.x, player.global_position.z) if surface else _fh(_cell_of(player.global_position))
 		aim = player.global_position.y - 0.9 - gnd > CFG.bow_air_height or air_aim

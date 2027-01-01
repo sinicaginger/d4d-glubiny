@@ -73,7 +73,6 @@ ro_distance = 24.0
 ro_fov = 51.0
 hero_model_scale = 1.2
 weapon_hand_rot = Vector3(-90, 0, -45)
-flurry_time = 5.0
 min_enemies = 20
 pet_on = false
 pet_start = false
