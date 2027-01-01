@@ -12,7 +12,7 @@ const STAY := 3       # кадров после последней вещи
 
 static var _by_name := {}   # имя → общий шейдер
 static var _keep := []      # готовые материалы: пусть живут
-static var _todo := []      # [материал или путь к .gdshader, сетка или null, прозрачность узла — если нужна]
+static var _todo := []      # [материал, путь к .gdshader или готовый узел, сетка или null, прозрачность узла — если нужна]
 static var _asked := false
 static var _out: Array[Node] = []
 static var _left := 0
@@ -57,6 +57,11 @@ static func busy(vp: Viewport) -> bool:
 	return true
 
 static func _put(cam: Camera3D, it: Array) -> void:
+	if it[0] is Node3D:    # готовый узел, например частицы: сам стоит перед камерой
+		cam.add_child(it[0])
+		(it[0] as Node3D).global_position = cam.to_global(Vector3(0, 0, -1))
+		_out.append(it[0])
+		return
 	var m: Material = null
 	if it[0] is String:
 		var sm := ShaderMaterial.new()
