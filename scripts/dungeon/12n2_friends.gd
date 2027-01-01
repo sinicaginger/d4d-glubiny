@@ -340,7 +340,10 @@ func _fr_floor(p: Vector3) -> Vector3:
 
 func _fr_can(p: Vector3) -> bool:
 	var c := _cell_of(p)
-	return _inb(c.x, c.y) and _walk(c) and absf(_fr_floor(p).y - (player.global_position.y - 0.9)) < 6.0
+	if not _inb(c.x, c.y) or not _walk(c):
+		return false
+	var g := _fr_floor(p)
+	return absf(g.y - (player.global_position.y - 0.9)) < 6.0 and not _in_rock(g, 0.3)
 
 func _car_frame(delta: float) -> void:
 	super(delta)
