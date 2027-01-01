@@ -216,6 +216,9 @@ static func _springs(st: GLTFState, ext: Dictionary, v: Dictionary, o: Dictionar
 
 # ───── сборка на герое ─────
 
+const UMB := 0.05                   # полутолщина ручки зонта, м
+const REACH := 0.06                 # дальше этого от ладони ручка не отходит, м: толстая вещь пальцами не обхватится
+
 var _sk: Skeleton3D                 # скелет героя
 var _my: Skeleton3D                 # скелет модели
 var _pairs: Array = []              # [кость модели, кость героя, поворот покоя, родитель]
@@ -224,7 +227,10 @@ var _fist := {}                     # кость пальца → поворот
 var _open := {}
 var _held := false
 var _more := {}                     # кости, которых у героя нет или они грубее: кость модели → [номер в HeroMotion, поворот покоя]
-var _hold := {}                     # рука → [вещь, её место от ладони]
+var _hold := {}                     # рука → [вещь, её место от ладони, полутолщина ручки (−1 — место задано само), за что держит]
+var _tube := {}                     # рука → где в кулаке ручка: [между пальцами, от ладони], в осях кисти модели
+var _palm := Vector3.ZERO
+var _curl := 0.0                    # насколько кулак раскрыт под толщину ручки
 var _hands := {}                    # рука → кость кисти модели
 var _wide := ARM_WIDE              # насколько отведены опущенные руки
 var _head := -1
@@ -316,6 +322,7 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 		if at.call(q + "Hand") >= 0:
 			_hands[q] = at.call(q + "Hand")
 	_fingers(bones, turn)
+	_tubes(bones)
 	for q: Array in src["springs"]:
 		if not String(q[0]).contains("Skirt"):      # полы одежды держатся ног, им качаться нельзя
 			_chains.append(q)
@@ -332,13 +339,43 @@ func _fingers(bones: Dictionary, turn: Basis) -> void:
 	for i: int in _open:
 		_my.set_bone_pose_rotation(i, _open[i])
 
-## рукоять в правой руке: кулак сжат
-func grip(on_: bool) -> void:
-	if on_ == _held:
+## рукоять в правой руке: кулак сжат. r — полутолщина ручки, м: под толстую пальцы раскрыты
+func grip(on_: bool, r := 0.0) -> void:
+	var c := snappedf(clampf(inverse_lerp(0.016, 0.075, r), 0.0, 1.0) * 0.62, 0.02) if on_ else 0.0
+	if on_ == _held and c == _curl:
 		return
 	_held = on_
+	_curl = c
 	for i: int in _fist:
-		_my.set_bone_pose_rotation(i, _fist[i] if on_ else _open[i])
+		_my.set_bone_pose_rotation(i, (_fist[i] as Quaternion).slerp(_open[i], c) if on_ else _open[i])
+
+# где в сжатом кулаке ручка: посередине между косточками и кончиками среднего и безымянного пальцев
+func _tubes(bones: Dictionary) -> void:
+	for s: String in _hands:
+		var h: int = _hands[s]
+		var k := Vector3.ZERO
+		var tip := Vector3.ZERO
+		var n := 0
+		var fist := _bend(bones, _my.transform.basis.orthonormalized(), [s], true)
+		for f in ["Middle", "Ring"]:
+			var ids := []
+			for q in ["Proximal", "Intermediate", "Distal"]:
+				ids.append(_my.find_bone(bones.get(s + f + q, "")))
+			if ids.has(-1) or _my.get_bone_parent(ids[0]) != h:
+				continue
+			var at := _my.get_bone_rest(ids[0])
+			k += at.origin
+			at.basis = Basis(fist[ids[0]])
+			for i in [1, 2]:
+				at = at * Transform3D(Basis(fist[ids[i]]), _my.get_bone_rest(ids[i]).origin)
+			tip += at.origin
+			n += 1
+		if n > 0:
+			k /= n
+			tip /= n
+			var out := tip - k
+			out = (out - k.normalized() * out.dot(k.normalized())).normalized()      # из ладони наружу
+			_tube[s] = [k.lerp(tip, 0.5), out, k]
 
 func _bend(bones: Dictionary, turn: Basis, sides: Array, fist: bool) -> Dictionary:
 	var o := {}
@@ -422,14 +459,29 @@ func _follow() -> void:
 	for h: Array in _help:
 		_my.set_bone_pose_rotation(h[0], _my.get_bone_rest(h[1]).basis.get_rotation_quaternion().slerp(_my.get_bone_pose_rotation(h[1]), h[2]))
 
+	if _tube.has("right"):
+		var b := _sk.global_transform * _my.transform * (_my.get_bone_global_pose(_hands["right"]) * _seat("right", UMB))
+		_palm = b - _sk.global_transform * _sk.get_bone_global_pose(_sk.find_bone("hand.R")).origin
 	for k: String in _hold:
 		_put(k)
 
-## вещь в руке (узел на кости героя): ладонь модели чуть в стороне от кости, вещь едет за ладонью. right — правая рука
-func hold(n: Node3D, right := true) -> void:
+## вещь в руке (узел на кости героя): ладонь модели чуть в стороне от кости, вещь едет за ладонью. right — правая рука.
+## r ≥ 0 — вещь лежит в самом кулаке точкой at (в её осях), r — полутолщина ручки, м (в мире)
+func hold(n: Node3D, right := true, r := -1.0, at := Vector3.ZERO) -> void:
 	var k := "right" if right else "left"
-	_hold[k] = [n, n.position]
+	_hold[k] = [n, n.position, r, at]
 	_put(k)
+
+## от запястья героя до середины правого кулака, в мире: чтобы ручка зонта шла через кулак, а не через запястье. Снято, когда обе позы были одного кадра
+func palm() -> Vector3:
+	return _palm
+
+# где в кулаке середина ручки полутолщиной r, в осях кисти модели: толстая ложится на ладонь боком, а не внутрь неё
+func _seat(k: String, r: float) -> Vector3:
+	var t: Array = _tube[k]
+	var m := maxf(_sk.global_transform.basis.get_scale().y * _my.transform.basis.get_scale().y, 0.001)      # метров мира в одном метре модели
+	var at: Vector3 = t[0]
+	return at + (t[1] as Vector3) * maxf(0.0, minf(r, REACH) / m - (at - (t[2] as Vector3)).dot(t[1]))
 
 func _put(k: String) -> void:
 	var n: Variant = _hold[k][0]
@@ -438,7 +490,13 @@ func _put(k: String) -> void:
 	var b := _sk.find_bone("hand.R" if k == "right" else "hand.L")
 	if ((n as Node3D).get_parent() as BoneAttachment3D).bone_name != _sk.get_bone_name(b) or not _hands.has(k):
 		return
-	(n as Node3D).position = _hold[k][1] + _sk.get_bone_global_pose(b).affine_inverse() * (_my.transform * _my.get_bone_global_pose(_hands[k]).origin)
+	var to := _sk.get_bone_global_pose(b).affine_inverse() * _my.transform
+	var hand := _my.get_bone_global_pose(_hands[k])
+	var r: float = _hold[k][2]
+	if r >= 0.0 and _tube.has(k):
+		(n as Node3D).position = to * (hand * _seat(k, r)) - (n as Node3D).basis * (_hold[k][3] as Vector3)
+		return
+	(n as Node3D).position = _hold[k][1] + to * hand.origin
 
 func _process(dt: float) -> void:
 	if _head < 0 or not is_visible_in_tree():

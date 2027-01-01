@@ -1426,6 +1426,8 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	var is_wpn := not held.is_empty() and String(held.get("slot", "")) == "weapon"
 	if held.is_empty() or String(held.get("slot", "")) == "umbrella" or (not is_wpn and not held.has("icon") and not held.has("tex")):
 		mi.visible = false
+		if VrmHero.on(sk):
+			(sk.get_node("VrmHero") as VrmHero).grip(float(model.get("hold_k")) > 0.0, VrmHero.UMB)      # держит зонт
 		return true
 	w = held
 	mi.visible = true
@@ -1457,17 +1459,21 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	var tw := float(maxi(tex.get_width(), tex.get_height()))
 	var in_hand := (CFG.weapon_hand_attack and (swing_t > 0.0 or _weapon_out() or _motion_armed(model))) or aim_k > 0.0 or not is_wpn
 	var holder: Node3D = hand if in_hand else back
-	if VrmHero.on(sk):
-		(sk.get_node("VrmHero") as VrmHero).grip(in_hand)
+	var vh := sk.get_node("VrmHero") as VrmHero if VrmHero.on(sk) else null
 	if mi.get_parent() != holder:
 		mi.reparent(holder, false)
 	if not is_wpn:
-		# вещь: стоит в кулаке, серединой картинки в руке
+		# вещь: стоит в кулаке. Сетка — с серединой в начале координат
 		var px := CFG.item_hand_size / maxf(1.0, tw)
 		var ri := CFG.item_hand_rot
 		var bi := Basis.from_euler(Vector3(deg_to_rad(ri.x), deg_to_rad(ri.y), deg_to_rad(ri.z))).scaled(Vector3.ONE * px)
-		var mid := Vector3(float(tex.get_width()) * 0.5, float(tex.get_height()) * 0.5, float(CFG.weapon_back_depth) * 0.5)
-		mi.transform = Transform3D(bi, CFG.item_hand_offset - bi * mid) * fit
+		mi.transform = Transform3D(bi, CFG.item_hand_offset) * fit
+		if vh != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:      # у героя из файла есть пальцы: берёт вещь за тонкое место
+			var nk := AnimeGear.neck(mi.mesh, false)
+			var r := float(nk["r"]) * mi.global_transform.basis.get_scale().x
+			var wide := r > VrmHero.REACH      # в кулак не лезет — берёт сверху
+			vh.grip(true, r)
+			vh.hold(mi, true, 0.0 if wide else r, nk["top"] if wide else nk["at"])
 		return true
 	var px2 := CFG.weapon_back_size * (gr.size if gr != null else 1.0) / maxf(1.0, tw * 1.41)
 	var rot: Vector3
@@ -1490,16 +1496,30 @@ func _tp_weapon3d(model: Node, w: Dictionary) -> bool:
 	if in_hand and _motion_armed(model):      # записанный удар: меч лежит в кулаке, как у человека, а не продолжает руку
 		b = HeroMotion.GRIP * Basis(Vector3.BACK, PI * (-0.25 if mir else 0.25))
 	mi.transform = Transform3D(b.scaled(Vector3.ONE * px2), off) * fit
+	var wk := mi.global_transform.basis.get_scale().x
+	if not fine.is_empty():      # древко толще кулака — с перехватом под руку
+		var sm := AnimeGear.slim(fine["mesh"], wk)
+		if mi.mesh != sm:
+			mi.mesh = sm
 	if in_hand:
 		_grip_own = false
 		_aim_grip(mi, hand, fit, px2, mir, String(w.get("icon", "")) == "bow")
+		var r2 := -1.0
 		if not fine.is_empty() and not _grip_own:      # рукоять — в ладони, а не середина клинка
 			mi.position = AnimeGear.PALM
-		if VrmHero.on(sk) and (aim_k <= 0.0 or not fine.is_empty()):
+			r2 = minf(float(AnimeGear.neck(fine["mesh"], true)["r"]) * wk, AnimeGear.THICK)
+		if vh != null:
+			vh.grip(true, maxf(r2, 0.0))
+		if vh != null and (aim_k <= 0.0 or not fine.is_empty()):
 			var was := mi.global_position
-			(sk.get_node("VrmHero") as VrmHero).hold(mi)
+			if _grip_own:      # удочка: та её точка, что пришлась на запястье, — в кулаке
+				vh.hold(mi, true, 0.0, mi.global_transform.affine_inverse() * _rod_at)
+			else:
+				vh.hold(mi, true, r2)
 			if _grip_own:
 				_fish_tip += mi.global_position - was      # леска — от кончика удочки
+	elif vh != null:
+		vh.grip(float(model.get("hold_k")) > 0.0, VrmHero.UMB)
 	return true
 
 # бьёт записанным движением (hero_motion.gd) или только что ударил — оружие ещё в руке
@@ -1525,6 +1545,8 @@ func _tp_strike(model: Node) -> void:
 	else:
 		st.kind = HeroStrike.SLASH if String(_weapon().get("type", "melee")) == "melee" else HeroStrike.SHOT
 	_fight_pose(st)   # вид взмаха и заряд (11a3_charge.gd)
+
+const SHIELD_HAND := 0.02      # от запястья до ремня на изнанке щита, м: кисть — под ремнём
 
 # щит из кубиков (по картинке щита): за спиной (кость chest), в блоке — в левой руке (hand.L). game_config «Герой: модель и вещи на нём» → «Щит»
 func _tp_shield3d(model: Node) -> void:
@@ -1586,6 +1608,9 @@ func _tp_shield3d(model: Node) -> void:
 	var b := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))).scaled(Vector3.ONE * px)
 	mi.transform = Transform3D(b, off) * fit   # сетка уже с серединой в начале координат
 	if in_hand and holder == hand and VrmHero.on(sk):
+		if not fine.is_empty():      # изнанкой — к самой кисти: у плоских щитов была щель. shield_hand_offset по-прежнему сдвигает
+			var gap := (fit * Vector3(0, 0, AnimeGear.back(fine["mesh"]))).z * px
+			mi.position += b.orthonormalized().z * (SHIELD_HAND - 0.1 - gap)
 		(sk.get_node("VrmHero") as VrmHero).hold(mi, false)
 
 # хват оружия: config/weapon_grips/*.tres (WeaponGripDef); файл со списком icons важнее общего
@@ -2235,6 +2260,13 @@ const UMB_HAND := Vector3(-0.30, 1.20, 0.30)   # где кулак, в осях 
 const UMB_TILT := Vector3(-0.09, 0.0, -0.10)   # купол чуть назад и к голове
 var _umb_k := 0.0
 
+# от запястья до кулака у героя с пальцами; у остальных — ноль
+func _palm_off(model: Node) -> Vector3:
+	var sk: Skeleton3D = model.get("skel")
+	if sk == null or not VrmHero.on(sk):
+		return Vector3.ZERO
+	return (sk.get_node("VrmHero") as VrmHero).palm()
+
 func _tp_umbrella(delta: float) -> void:
 	var u := tp_root.get_node_or_null("Umbrella") as UmbrellaLook
 	if _umb_riding():
@@ -2247,7 +2279,7 @@ func _tp_umbrella(delta: float) -> void:
 			var at := _umb_hand_at()
 			rider.set("hold_k", 1.0 if at != Vector3.INF else 0.0)
 			if at != Vector3.INF:
-				rider.set("hold_at", at)
+				rider.set("hold_at", at - _palm_off(rider))
 		return
 	var open := _umbrella_open() or _parasol_on()   # в жару раскрыт и просто в руке
 	_umb_k = move_toward(_umb_k, 1.0 if open else 0.0, delta / 0.2)
@@ -2282,5 +2314,5 @@ func _tp_umbrella(delta: float) -> void:
 	u.basis = Basis(Vector3.RIGHT, bow) * Basis.from_euler(UMB_TILT)
 	u.pose(_umb_k)
 	if model != null:
-		model.set("hold_at", u.global_position)
+		model.set("hold_at", u.global_position - _palm_off(model))
 		model.set("hold_k", _umb_k)

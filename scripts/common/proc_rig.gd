@@ -274,6 +274,8 @@ func _layers() -> void:
 		_slope_pose()
 	if ride_board != Vector3.ZERO and not climbing and _sit_k <= 0.001:
 		_board_stand()
+	if motion.on and hold_k > 0.0 and _swing <= 0.0 and not climbing and _sit_k <= 0.001:
+		_hold_pose(hold_k)      # записанные движения не знают про зонт и удочку: рука висела, а зонт — в воздухе
 	if guard > 0.001 and not climbing and _sit_k <= 0.001:
 		_guard_pose(guard * guard * (3.0 - 2.0 * guard))
 	if aim > 0.001 and aim_kind > 0 and not climbing and _sit_k <= 0.001:
@@ -381,6 +383,28 @@ func _aim_pose(k: float) -> void:
 			_reach_arm(al, fl, skel.get_bone_global_rest(al), skel.get_bone_global_rest(fl), cheek)
 	for i in was.size():
 		skel.set_bone_pose_rotation(i, was[i].slerp(skel.get_bone_pose_rotation(i), k))
+
+# правая кисть держит вещь в точке hold_at поверх любой позы: ладонь внутрь, большой палец вверх
+func _hold_pose(k: float) -> void:
+	var arm: int = _b["arm_r"]
+	var fa: int = _b["forearm_r"]
+	if arm < 0 or fa < 0:
+		return
+	var bones: Array[int] = [arm, fa]
+	var hand := skel.find_bone("hand.R")
+	if hand >= 0:
+		bones.append(hand)
+	var was: Array[Quaternion] = []
+	for i in bones:
+		was.append(skel.get_bone_pose_rotation(i))
+		skel.set_bone_pose_rotation(i, skel.get_bone_rest(i).basis.get_rotation_quaternion())
+	_g.clear()
+	for i in skel.get_bone_count():
+		_g[i] = skel.get_bone_global_pose(i)
+	_g.erase(fa)      # локоть — уже от новой руки
+	_reach_arm(arm, fa, skel.get_bone_global_rest(arm), skel.get_bone_global_rest(fa), skel.global_transform.affine_inverse() * hold_at)
+	for i in bones.size():
+		skel.set_bone_pose_rotation(bones[i], was[i].slerp(skel.get_bone_pose_rotation(bones[i]), k))
 
 # щит перед собой поверх любой позы: левая кисть впереди плеча, повёрнута как в покое — щит смотрит вперёд при любом наклоне спины
 func _guard_pose(k: float) -> void:
