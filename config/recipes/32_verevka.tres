@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1")
 title = "Верёвка"
-description = "Сплести из луговой травы, крепко и терпеливо."
+description = "Сплести из стеблей колокольчика, крепко и терпеливо."
 where = 1
 basic = true
+need_1 = "bluebell"
 count_1 = 6
 gives = 4

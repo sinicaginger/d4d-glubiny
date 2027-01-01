@@ -10,6 +10,7 @@
 
 [resource]
 script = ExtResource("1")
+foes = Vector2i(7, 10)
 id = "snow"
 title = "Хрустальные снега"
 grass_color = Color(0.85, 0.88, 0.95, 1)

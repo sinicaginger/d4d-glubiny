@@ -8,6 +8,6 @@ title = "Рогатка"
 description = "Школьная. На рукояти чьи-то буквы."
 icon = "lt_rogatka"
 kind = 0
-places = Array[String](["home", "meadow", "trakt", "wilds"])
+places = Array[String](["home", "meadow", "trakt", "wilds", "amber"])
 base = "prascha"
 trick = 2

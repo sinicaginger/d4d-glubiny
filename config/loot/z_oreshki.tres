@@ -6,7 +6,7 @@
 script = ExtResource("1")
 title = "Орешки"
 kind = 7
-places = Array[String](["forest", "meadow", "wilds", "snow"])
+places = Array[String](["forest", "meadow", "wilds", "snow", "amber"])
 weight = 0.7
 stack = "oreshki"
 count = Vector2i(1, 2)
