@@ -329,7 +329,6 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 	for q: String in ["left", "right"]:
 		if at.call(q + "Hand") >= 0:
 			_hands[q] = at.call(q + "Hand")
-	_names = bones
 	_fingers(bones, turn)
 	_tubes(bones)
 	for q: Array in src["springs"]:
@@ -366,13 +365,9 @@ func relax(k: float) -> void:
 	if k == _soft:
 		return
 	_soft = k
-	if _full.is_empty():
-		_full = _bend(_names, _my.transform.basis.orthonormalized(), ["left", "right"], true)
 	for i: int in _open:
 		if not (_held and _fist.has(i)):
-			_my.set_bone_pose_rotation(i, (_open[i] as Quaternion).slerp(_full[i], k))
-var _full := {}
-var _names := {}
+			_my.set_bone_pose_rotation(i, (_open[i] as Quaternion).slerp(_box[i], k))
 
 ## бьёт кулаками: обе руки плавно сжимаются и раскрываются. Зовётся каждый кадр после grip(false)
 func fists(on_: bool, delta: float) -> void:
