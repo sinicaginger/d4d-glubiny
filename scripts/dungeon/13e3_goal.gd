@@ -21,8 +21,8 @@ var _bgl_house := false         # дом строят по цели: части 
 func _bgl_on() -> bool:
 	return _guided().enabled and _guided().next_goal
 
-func _bgl_seen() -> bool:   # и видна игроку
-	return _bgl_on() and _hints()
+func _bgl_seen() -> bool:   # и видна игроку: в пещере карточки нет, и E там ничего не делает
+	return _bgl_on() and _hints() and world_on and try_biome == null
 
 func _prog_save(h: Dictionary) -> void:
 	super(h)
@@ -162,12 +162,15 @@ func _bgl_can() -> bool:
 func _bgl_free() -> bool:   # E ничем не занята
 	return cur_interact.is_empty() and not driving and not riding and not swimming and not climbing and not sitting
 
-# собрано всё — E сначала делает, а сорвать цветок или взяться за свой костёр можно и потом
+# собрано всё — E сначала делает, а сорвать цветок можно и потом. Костёр перед героем цель не перебивает: E — присесть.
+# Уступает только свой костёр за спиной ("back", 12m3_take_light.gd)
 const BGL_LATER := ["campfire", "torch", "plant", "litter", "tent", "friend", "rope_plan", "ybench"]
 
 func _find_interact() -> Dictionary:
 	var it := super()
 	if String(it.get("kind", "")) == "tent" and (_sleep_ok() or _tent_inside()):   # спать важнее цели
+		return it
+	if String(it.get("kind", "")) == "campfire" and not it.has("back"):
 		return it
 	return {} if BGL_LATER.has(String(it.get("kind", ""))) and scr == "play" and not sitting and _bgl_seen() and _bgl_can() else it
 
