@@ -169,7 +169,7 @@ func _move() -> void:
 	_lean += _lean_v * _dt
 	# удар
 	var st := rig.strike
-	var slash: bool = st.on and st.kind == HeroStrike.SLASH and not st.hold and rig.aim <= 0.001
+	var slash: bool = st.on and st.kind == HeroStrike.SLASH and not st.hold and (rig.aim <= 0.001 or st.form == HeroStrike.THROW)
 	if _began and slash:
 		_swing_start(st)
 	_began = false

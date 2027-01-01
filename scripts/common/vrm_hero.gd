@@ -216,6 +216,12 @@ static func _springs(st: GLTFState, ext: Dictionary, v: Dictionary, o: Dictionar
 
 # ───── сборка на герое ─────
 
+const LAY_OUT := 0.45               # куда от руки ложится крупная вещь: в сторону ладони и вдоль пальцев
+const LAY_DOWN := 0.9
+const LAY_SOFT := 12.0              # как быстро вещь ложится заново, когда кисть повернулась
+var _lay_id := 0
+var _lay_at := Vector3.ZERO
+static var _lays := {}              # [сетка, направление] → точка вещи у ладони
 const UMB := 0.05                   # полутолщина ручки зонта, м
 const REACH := 0.06                 # дальше этого от ладони ручка не отходит, м: толстая вещь пальцами не обхватится
 
@@ -225,6 +231,8 @@ var _pairs: Array = []              # [кость модели, кость ге�
 var _help: Array = []               # кости вещей: [кость, за чьим поворотом, доля] — AnimeGear
 var _fist := {}                     # кость пальца → поворот: кулак и свободная рука
 var _open := {}
+var _box := {}                      # обе руки сжаты: бьёт кулаками
+var _box_k := 0.0
 var _held := false
 var _more := {}                     # кости, которых у героя нет или они грубее: кость модели → [номер в HeroMotion, поворот покоя]
 var _hold := {}                     # рука → [вещь, её место от ладони, полутолщина ручки (−1 — место задано само), за что держит]
@@ -336,6 +344,7 @@ func _build(sk: Skeleton3D, src: Dictionary, worn := [], file := "") -> void:
 func _fingers(bones: Dictionary, turn: Basis) -> void:
 	_fist = _bend(bones, turn, ["right"], true)
 	_open = _bend(bones, turn, ["left", "right"], false)
+	_box = _bend(bones, turn, ["left", "right"], true)
 	for i: int in _open:
 		_my.set_bone_pose_rotation(i, _open[i])
 
@@ -348,6 +357,16 @@ func grip(on_: bool, r := 0.0) -> void:
 	_curl = c
 	for i: int in _fist:
 		_my.set_bone_pose_rotation(i, (_fist[i] as Quaternion).slerp(_open[i], c) if on_ else _open[i])
+
+## бьёт кулаками: обе руки плавно сжимаются и раскрываются. Зовётся каждый кадр после grip(false)
+func fists(on_: bool, delta: float) -> void:
+	var k := move_toward(_box_k, 1.0 if on_ else 0.0, delta * (20.0 if on_ else 4.0))
+	if k <= 0.0 and _box_k <= 0.0:
+		return
+	_box_k = k
+	_curl = -1.0   # пальцы стоят не так, как их оставил grip
+	for i: int in _box:
+		_my.set_bone_pose_rotation(i, (_open[i] as Quaternion).slerp(_box[i], k))
 
 # где в сжатом кулаке ручка: посередине между косточками и кончиками среднего и безымянного пальцев
 func _tubes(bones: Dictionary) -> void:
@@ -471,6 +490,26 @@ func hold(n: Node3D, right := true, r := -1.0, at := Vector3.ZERO) -> void:
 	var k := "right" if right else "left"
 	_hold[k] = [n, n.position, r, at]
 	_put(k)
+
+## крупная вещь, которую кулаком не обхватить: лежит боком в правой ладони, пальцы поверх. Касается ладони та точка вещи, что к ней ближе
+func lay(n: MeshInstance3D) -> void:
+	var t: Array = _tube.get("right", [])
+	var bone := _sk.find_bone("hand.R")
+	if t.is_empty() or n.mesh == null or bone < 0:
+		return
+	var fingers := ((t[0] as Vector3) - (t[1] as Vector3) * ((t[0] as Vector3) - (t[2] as Vector3)).dot(t[1])).normalized()      # вдоль кисти
+	var to := _sk.get_bone_global_pose(bone).affine_inverse() * _my.transform * _my.get_bone_global_pose(_hands["right"])
+	var dir := (n.basis.inverse() * (to.basis * ((t[1] as Vector3) * LAY_OUT + fingers * LAY_DOWN))).normalized()
+	var id := [n.mesh.get_rid().get_id(), dir.snappedf(0.1)]
+	if not _lays.has(id):
+		var b := n.mesh.get_aabb()
+		var hit := n.mesh.generate_triangle_mesh().intersect_ray(b.get_center() - dir * b.size.length(), dir)
+		_lays[id] = hit["position"] if not hit.is_empty() else b.get_center()
+	if _lay_id != id[0]:
+		_lay_id = id[0]
+		_lay_at = _lays[id]
+	_lay_at = _lay_at.lerp(_lays[id], minf(1.0, get_process_delta_time() * LAY_SOFT))      # кисть гнётся — вещь перекатывается плавно, без рывка
+	hold(n, true, 0.0, _lay_at)
 
 ## от запястья героя до середины правого кулака, в мире: чтобы ручка зонта шла через кулак, а не через запястье. Снято, когда обе позы были одного кадра
 func palm() -> Vector3:

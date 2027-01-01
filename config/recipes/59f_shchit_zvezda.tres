@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RecipeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/recipe_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Щит из звёздной руды"
+description = "Удар гаснет в нём, как искра в воде."
+where = 1
+basic = true
+at_home = true
+need_1 = "star"
+count_1 = 4
+need_2 = "wood"
+gives = 8
+item = "shield"
+item_name = "Щит из звёздной руды"
+rarity = 3

@@ -240,6 +240,7 @@ static var _necks := {}      # сетка → за что её берут
 
 ## за что вещь берут рукой: {"at": точка в осях сетки, "r": полутолщина там}. Оружие — у начала координат (там ладонь),
 ## прочее — за самое тонкое место в верхней половине: склянку — за горлышко, палку — за середину. top — верх: за него берут то, что в кулак не лезет
+const FEW := 0.06
 static func neck(mesh: Mesh, weapon_: bool) -> Dictionary:
 	var b := mesh.get_aabb()
 	var id := [mesh.get_rid().get_id(), b.size]      # модель из кубиков наполняется заново в той же сетке
@@ -253,6 +254,9 @@ static func neck(mesh: Mesh, weapon_: bool) -> Dictionary:
 	lo.fill(Vector2.INF)
 	hi.fill(-Vector2.INF)
 	var near := 0.03 * b.size.y
+	var much := PackedFloat32Array()      # сколько поверхности в полосе: искра над углём и капля над слизью — ещё не вещь
+	much.resize(N)
+	var pts := PackedVector3Array()
 	var mid := b.get_center()
 	var top := Vector3.INF
 	var wl := Vector2.INF
@@ -271,8 +275,8 @@ static func neck(mesh: Mesh, weapon_: bool) -> Dictionary:
 			var p1 := -Vector2.INF
 			for j in 3:
 				var p := v[ix[i + j] if not ix.is_empty() else i + j]
-				if p.y > b.end.y - b.size.y * 0.12 and Vector2(p.x - mid.x, p.z - mid.z).length_squared() < Vector2(top.x - mid.x, top.z - mid.z).length_squared():
-					top = p
+				if p.y > b.end.y - b.size.y * 0.5:
+					pts.append(p)
 				y0 = minf(y0, p.y)
 				y1 = maxf(y1, p.y)
 				p0 = p0.min(Vector2(p.x, p.z))
@@ -284,7 +288,10 @@ static func neck(mesh: Mesh, weapon_: bool) -> Dictionary:
 				continue
 			var k0 := clampi(int((y0 - b.position.y) / b.size.y * N), 0, N - 1)
 			var k1 := clampi(int((y1 - b.position.y) / b.size.y * N), 0, N - 1)
+			var t0 := v[ix[i] if not ix.is_empty() else i]
+			var sq := (v[ix[i + 1] if not ix.is_empty() else i + 1] - t0).cross(v[ix[i + 2] if not ix.is_empty() else i + 2] - t0).length() / float(k1 - k0 + 1)
 			for k in range(k0, k1 + 1):
+				much[k] += sq
 				lo[k] = lo[k].min(p0)
 				hi[k] = hi[k].max(p1)
 	var o := {"at": Vector3.ZERO, "r": 0.0}
@@ -293,8 +300,18 @@ static func neck(mesh: Mesh, weapon_: bool) -> Dictionary:
 			o["r"] = minf(wh.x - wl.x, wh.y - wl.y) * 0.5
 	else:
 		var best := INF
-		for k in range(N / 2 - 1, N - 1):
-			if lo[k].x == INF:
+		var few := 0.0
+		for k in N:
+			few += much[k] * FEW / N
+		var head := N - 1
+		while head > N / 2 and much[head] < few:
+			head -= 1
+		var high := b.position.y + b.size.y * (head + 1.0) / N
+		for p in pts:
+			if p.y <= high and p.y > high - b.size.y * 0.12 and Vector2(p.x - mid.x, p.z - mid.z).length_squared() < Vector2(top.x - mid.x, top.z - mid.z).length_squared():
+				top = p
+		for k in range(N / 2 - 1, mini(head + 1, N - 1)):
+			if lo[k].x == INF or much[k] < few:
 				continue
 			var w := maxf(hi[k].x - lo[k].x, hi[k].y - lo[k].y) * 0.5
 			if w < best * 0.85:      # чуть тоньше — не повод браться за край
