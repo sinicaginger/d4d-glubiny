@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_pyx2m")
+title = "Домашний валун"
 size = Vector2(3, 4)
 stretch = 0.61
 sink = 0.49

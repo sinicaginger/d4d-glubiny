@@ -206,7 +206,10 @@ static func pw_mesh(kind: int, cap: Color) -> Array:
 		var side := -1.0 if j % 2 == 0 else 1.0
 		var d := Vector3(side * rng.randf_range(0.15, 1.1), rng.randf_range(-0.55, 0.55), 1.0).normalized()
 		var at := Vector3(side * PW_W * rng.randf_range(0.1, 0.42), PW_H * rng.randf_range(0.12, 0.88), PW_D * rng.randf_range(0.34, 0.50))
-		pl.append(Plane(d, d.dot(at)))
+		var far := d.dot(at)
+		for x: float in [-0.40, 0.40]:      # угол макушки скол не срезает: вышел бы острый пик
+			far = maxf(far, d.dot(Vector3(x * PW_W, PW_H * 0.97, -PW_D * 0.15)) + 0.05 * float(j))
+		pl.append(Plane(d, far))
 	pl.append(Plane(Vector3.DOWN, 0.0))
 	var faces := AnimeRock._faces(pl)
 	var o := {"v": PackedVector3Array(), "n": PackedVector3Array(), "c": PackedColorArray(), "e": PackedVector2Array()}
