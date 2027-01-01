@@ -527,7 +527,7 @@ func _lt_hop(n: int, at: Vector3, up: float) -> void:
 				it["pos"] = to + Vector3(0, 0.5, 0)
 				break
 		var from := at + Vector3(0, up, 0)
-		var wait := 0.07 * float(k) + (PUFF_AT if CFG.death_puff else 0.0)   # вещи вылетают из облачка
+		var wait := 0.07 * float(k) + (PUFF_AT if CFG.death_puff and not Vanish.on() else 0.0)   # вещи вылетают из облачка
 		pk["t"] = wait + c.mob_hop_time + 0.2 + c.mob_lie
 		k += 1
 		var shade := nd.get_node_or_null("Shadow") as Node3D   # тень живёт на земле: в полёте её не видно

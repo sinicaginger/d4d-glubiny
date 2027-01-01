@@ -912,7 +912,11 @@ func _kill_enemy(i: int) -> void:
 	if String(e["on_death"]) == "explode" and not bool(e.get("fell", false)):
 		_explode(pos, String(e["name"]))
 	var fell := bool(e.get("fell", false))
-	_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
+	var dd: EnemyDef = Game.enemy_defs.get(String(e["kind"]))
+	if dd != null and dd.wooden:
+		_chips(pos + Vector3(0, 0.6, 0), (e["base_color"] as Color).darkened(0.15), 16, 3.4)
+	else:
+		_burst(pos + Vector3(0, 0.6, 0), e["base_color"], 16, 5.0)
 	var g: int = int(e["gold"])
 	if g > 0 and randf() < 0.75 and not fell:
 		_drop_gold(pos, randi_range(g, g * 2 + floor_level))
@@ -991,14 +995,58 @@ func _kill_enemy(i: int) -> void:
 		tw.tween_property(en, "position:z", dst.z, 0.35).set_ease(Tween.EASE_OUT)
 		tw.tween_property(spr, "rotation:z", (1.4 if randf() < 0.5 else -1.4), 0.3)
 		tw.tween_property(spr, "position:y", float(e["h"]) * 0.2, 0.3)
-		tw.tween_property(spr, "modulate:a", 0.0, 0.6).set_delay(0.3)
-	if CFG.death_puff and not fell:
+		# упал, миг полежал и растаял
+		tw.tween_property(spr, "modulate:a", 0.0, 0.9 if Vanish.on() else 0.6).set_delay(0.55 if Vanish.on() else 0.3)
+	if Vanish.on() and not fell:
+		_foe_fall(e, tw, vel)
+	elif CFG.death_puff and not fell:
 		_death_pop(e)
 	tw.chain().tween_callback(en.queue_free)
 	if kind != "rat" and kind != "bat" and kind != "spider":
 		_hitstop(0.035)
 	if kind == "boss":
 		_on_boss_dead(pos)
+
+# побеждённый падает от удара, миг лежит и тает, не меняя размера. Прыгучий (слизень) растекается, летун сначала падает вниз
+const FALL_T := 0.42
+const FALL_LIE := 0.55
+const FALL_MELT := 1.0
+func _foe_fall(e: Dictionary, tw: Tween, vel: Vector3) -> void:
+	var en: Node3D = e["node"]
+	for k: String in ["plate", "el_pic"]:      # имя, полоска и значок — только у живых
+		if is_instance_valid(e.get(k)):
+			(e[k] as Node3D).hide()
+	var h := float(e["h"]) * en.scale.y
+	var up := float(e.get("y", 0.0))
+	var dust := func() -> void: _puff(en.global_position + Vector3(0, 0.2, 0), h * 0.5, Color(0.6, 0.53, 0.42))
+	if not is_instance_valid(e.get("m3d_h")):
+		tw.tween_callback(dust).set_delay(0.28)
+		return
+	var hold: Node3D = e["m3d_h"]
+	var m: Node3D = e["m3d"]
+	var xf := hold.transform
+	var to := Vector3(vel.x, 0, vel.z)
+	if to.length() < 0.3:
+		to = en.global_position - player.global_position
+		to.y = 0.0
+	var ax := Vector3.UP.cross(to.normalized() if to.length() > 0.05 else Vector3.FORWARD).normalized()
+	if h < float(e.get("rad", 0.4)) * 3.2:      # низкий и длинный валится на бок, а не садится на хвост
+		ax = xf.basis.z.normalized() * (1.0 if ax.dot(xf.basis.z) >= 0.0 else -1.0)
+	var soft := e.has("hop")
+	var wide := clampf(float(e.get("rad", 0.4)) * 1.0, 0.15, 1.5) * en.scale.y
+	var down := FALL_T + 0.12 * sqrt(up)
+	var fall := func(k: float) -> void:
+		if soft:
+			hold.transform = Transform3D(xf.basis.scaled(Vector3(1.0 + 0.3 * k, 1.0 - 0.62 * k, 1.0 + 0.3 * k)), xf.origin - Vector3(0, up * k * k, 0))
+		else:
+			hold.transform = Transform3D(Basis(ax, 1.4 * k) * xf.basis, xf.origin + Vector3(0, wide * k - up * k * k, 0))   # лежит на боку, а не по пояс в земле
+	tw.tween_method(fall, 0.0, 1.0, down).set_ease(Tween.EASE_OUT if soft else Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_callback(dust).set_delay(down * 0.95)
+	var lit: bool = (e["spr"] as Sprite3D).shaded
+	var melt := func(k: float) -> void:
+		_mob3d_tint(e, m, Color(1, 1, 1, 1.0 - k), lit)
+		Vanish.dim(hold, k)
+	tw.tween_method(melt, 0.0, 1.0, FALL_MELT).set_delay(down + FALL_LIE)
 
 # побеждённый на миг раздувается, съёживается и лопается облачком; сам узел живёт, сколько и жил, только не виден
 const PUFF_AT := 0.2
@@ -1020,6 +1068,9 @@ func _death_pop(e: Dictionary) -> void:
 # облачко из круглых клубов: разлетаются, набухают и тают. h — рост того, кто лопнул
 func _puff(at: Vector3, h: float, col: Color) -> void:
 	if at.distance_squared_to(player.global_position) > 80.0 * 80.0:
+		return
+	if Vanish.on():
+		_dust(at, h, col)
 		return
 	if _puff_mesh == null:
 		_puff_mesh = SphereMesh.new()
@@ -1066,6 +1117,52 @@ func _puff(at: Vector3, h: float, col: Color) -> void:
 	world_root.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.emitting = true
+
+# пыль вместо облачка: прозрачные клубы расходятся, растут и тают
+var _dust_mesh: QuadMesh
+func _dust(at: Vector3, h: float, col: Color) -> void:
+	if _dust_mesh == null:
+		_dust_mesh = QuadMesh.new()
+		_dust_mesh.material = _dust_mat()
+	var k := clampf(h, 0.5, 5.0) * CFG.death_puff_size
+	var p := CPUParticles3D.new()
+	p.mesh = _dust_mesh
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.amount = clampi(int(8.0 + h * 2.0), 8, 16)
+	p.lifetime = 1.5
+	p.lifetime_randomness = 0.35
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = k * 0.55
+	p.direction = Vector3.UP
+	p.spread = 95.0
+	p.initial_velocity_min = k * 0.5
+	p.initial_velocity_max = k * 1.5
+	p.damping_min = k * 0.5
+	p.damping_max = k * 0.9
+	p.gravity = Vector3(0, 0.12, 0)
+	p.scale_amount_min = k * 0.75
+	p.scale_amount_max = k * 1.15
+	var cv := Curve.new()      # только растёт
+	cv.add_point(Vector2(0.0, 0.45))
+	cv.add_point(Vector2(0.3, 0.8))
+	cv.add_point(Vector2(1.0, 1.0))
+	p.scale_amount_curve = cv
+	var gr := Gradient.new()
+	gr.offsets = PackedFloat32Array([0.0, 0.12, 0.4, 1.0])
+	gr.colors = PackedColorArray([Color(col, 0.0), Color(col, 0.26), Color(col, 0.16), Color(col, 0.0)])
+	p.color_ramp = gr
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = at
+	world_root.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.emitting = true
+
+func _dust_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/soft_dust.gdshader")
+	m.set_shader_parameter("smoke_t", _fire_pics.mips(_fire_def().smoke_tex, Color(1, 1, 1, 0)))
+	return m
 
 func _on_boss_dead(pos: Vector3) -> void:
 	boss_alive = false
@@ -1538,7 +1635,11 @@ func _update_enemies(delta: float) -> void:
 			if float(e["burn_tick"]) <= 0.0:
 				e["burn_tick"] = 0.5
 				e["hp"] = float(e["hp"]) - 1.5 * _power()
-				_burst(en.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), 2, 2.0)
+				if Vanish.on():
+					for i in 3:
+						_spark_up(en.global_position + Vector3(randf_range(-0.3, 0.3), 0.6, randf_range(-0.3, 0.3)), Color(1.0, 0.5, 0.1))
+				else:
+					_burst(en.global_position + Vector3(0, 0.6, 0), Color(1.0, 0.5, 0.1), 2, 2.0)
 		if float(e["poison_t"]) > 0.0:
 			e["poison_t"] = float(e["poison_t"]) - delta
 			if fmod(float(e["poison_t"]), 0.7) < delta:

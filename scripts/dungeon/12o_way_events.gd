@@ -249,6 +249,9 @@ func _wev_end(won: bool, hush := false) -> void:
 func _wev_fade(n: Node3D) -> void:
 	for b: Node in n.find_children("*", "CollisionObject3D", true, false):
 		b.queue_free()
+	if Vanish.on():
+		Vanish.melt(n, 1.0)
+		return
 	var tw := n.create_tween()
 	tw.tween_property(n, "scale", Vector3.ONE * 0.01, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(n.queue_free)
@@ -717,7 +720,10 @@ func _shards_tick(ev: Dictionary, delta: float, pp: Vector3) -> bool:
 		s["live"] = float(s["live"]) - delta
 		n.position.y = to.y + 0.8 + 0.12 * sin(_t * 2.2 + to.x)
 		if float(s["live"]) < 8.0:   # догорает
-			n.scale = Vector3.ONE * maxf(0.05, float(s["live"]) / 8.0)
+			if Vanish.on():
+				Vanish.dim(n, 1.0 - float(s["live"]) / 8.0)
+			else:
+				n.scale = Vector3.ONE * maxf(0.05, float(s["live"]) / 8.0)
 		if Vector2(pp.x - to.x, pp.z - to.z).length() < (3.2 if _wev_wheels() else 1.7) and absf(pp.y - to.y) < 3.5:
 			s["over"] = true
 			ev["got"] = int(ev.get("got", 0)) + 1
@@ -763,7 +769,10 @@ func _stars_tick(ev: Dictionary, delta: float, pp: Vector3) -> void:
 		m.look_at_from_position(m.position, m.position + go, Vector3.UP)
 		var tw := m.create_tween()
 		tw.tween_property(m, "position", m.position + go, 0.9)
-		tw.parallel().tween_property(m, "scale", Vector3(0.1, 0.1, 0.3), 0.9).set_ease(Tween.EASE_IN)
+		if Vanish.on():
+			tw.parallel().tween_property(m, "transparency", 1.0, 0.9).set_ease(Tween.EASE_IN)
+		else:
+			tw.parallel().tween_property(m, "scale", Vector3(0.1, 0.1, 0.3), 0.9).set_ease(Tween.EASE_IN)
 		tw.tween_callback(m.queue_free)
 	if _shards_tick(ev, delta, pp):
 		var won := int(ev["n"]) > 0 and int(ev.get("got", 0)) >= int(ev["n"])

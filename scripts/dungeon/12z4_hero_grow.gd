@@ -180,7 +180,10 @@ func _hg_tick(delta: float) -> void:
 		elif t < HG_FLY:
 			var k := pow((t - HG_HANG) / (HG_FLY - HG_HANG), 2.0)
 			n.global_position = up.lerp(player.global_position + Vector3(0, 0.2, 0), k)
-			n.scale = Vector3.ONE * lerpf(1.0, 0.35, k)
+			if Vanish.on():
+				Vanish.dim(n, smoothstep(0.5, 1.0, k))
+			else:
+				n.scale = Vector3.ONE * lerpf(1.0, 0.35, k)
 		else:
 			_hg_fly.remove_at(i)
 			n.queue_free()

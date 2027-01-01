@@ -187,8 +187,8 @@ func _axe_hit(c: Vector2i, power: float) -> void:
 	away = away.normalized() if away.length() > 0.2 else _look_flat()
 	var chip := nd.position - away * float(r[4])
 	chip.y = player.global_position.y + 0.1
-	_burst(chip, (r[0]["cols"][0] as Color).lightened(0.35), 7, 2.6)
-	_burst(chip, r[0]["cols"][0], 4, 2.0)
+	_chips(chip, (r[0]["cols"][0] as Color).lightened(0.35), 7, 2.6)
+	_chips(chip, r[0]["cols"][0], 4, 2.0)
 	Audio.play("crate", chip, -5.0, 1.25)
 	shake = maxf(shake, 0.07)
 	if l["tw"] is Tween:
@@ -239,9 +239,12 @@ func _axe_fell(c: Vector2i, r: Array, nd: Node3D, away: Vector3) -> void:
 	tw.tween_callback(_axe_thud.bind(nd.position, away, tall, r[0]["cols"], luck))
 	tw.tween_method(turn, lay, lay - 0.05, 0.12).set_ease(Tween.EASE_OUT)
 	tw.tween_method(turn, lay - 0.05, lay, 0.14).set_ease(Tween.EASE_IN)
-	tw.tween_interval(d.lie)
-	tw.tween_property(nd, "scale", Vector3.ONE * 0.01, 0.45).set_ease(Tween.EASE_IN)
-	tw.tween_callback(nd.queue_free)
+	if Vanish.on():
+		tw.tween_callback(Vanish.lie.bind(nd, maxf(4.0, d.lie)))
+	else:
+		tw.tween_interval(d.lie)
+		tw.tween_property(nd, "scale", Vector3.ONE * 0.01, 0.45).set_ease(Tween.EASE_IN)
+		tw.tween_callback(nd.queue_free)
 	_hero_save()
 
 func _axe_thud(at: Vector3, away: Vector3, tall: float, cols: Array, luck: bool) -> void:

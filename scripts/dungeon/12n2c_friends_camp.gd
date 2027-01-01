@@ -304,7 +304,10 @@ func _fc_eat(f: Dictionary, delta: float) -> void:
 		c["bite"] = 0.7
 		_burst(lk.position - lk.global_basis.z.normalized() * (_fr_wide(f) + 0.1) + Vector3(0, 0.2, 0), Color(0.75, 0.55, 0.6), 2, 0.8)
 	if c["food"] != null and is_instance_valid(c["food"]):
-		(c["food"] as Node3D).scale = Vector3.ONE * clampf(float(c["t"]) / 5.0, 0.25, 1.0)
+		if Vanish.on():
+			Vanish.dim(c["food"], 1.0 - clampf(float(c["t"]), 0.0, 1.0))
+		else:
+			(c["food"] as Node3D).scale = Vector3.ONE * clampf(float(c["t"]) / 5.0, 0.25, 1.0)
 
 func _fc_food_end(c: Dictionary) -> void:
 	if c.get("food") != null and is_instance_valid(c["food"]):
