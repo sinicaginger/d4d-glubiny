@@ -520,6 +520,7 @@ func _drop_gold(pos: Vector3, amount: int) -> void:
 	if gs != null and AnimeBuild.on():       # монета моделью: стоит на ребре и крутится (_update_pickups)
 		coin = _gold_look()
 		coin.position = gs.position
+		coin.position.y = GOLD_UP
 		coin.rotation.y = randf() * TAU
 		root.add_child(coin)
 		gs.queue_free()
@@ -680,7 +681,8 @@ func _add_to_inv_check(it: Dictionary) -> bool:
 
 # вещей в большом мире тысячи, а нужны те, что рядом: списки обновляются четыре раза в секунду, при телепорте
 # и как только вещь появилась или пропала
-const GOLD_BIG := 2.0          # монета на земле крупнее настоящей: её видно в траве
+const GOLD_BIG := 2.2          # монета на земле крупнее настоящей (26 см): её видно в траве
+const GOLD_UP := 0.6           # м: висит над травой, внизу её не найти
 const NEAR_IT := 14.0
 var _near_it: Array[Dictionary] = []    # до них можно дойти за четверть секунды
 var _near_map: Array[Dictionary] = []   # то, что влезает в мини-карту
