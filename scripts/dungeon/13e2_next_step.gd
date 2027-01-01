@@ -58,7 +58,16 @@ func _nx_look_bag(d: GuideDef) -> void:
 func _nx_recipe() -> RecipeDef:
 	return _recipe(_gd_goal.recipe) if _gd_goal != null and _gd_goal.kind == 0 else null
 
+func _nx_bed() -> HomePartDef:   # дом стоит, а спать в нём не на чем
+	if _gd_home() and not _hw_bed():
+		for p: HomePartDef in _dom_parts():
+			if p.kind == 2:
+				return p
+	return null
+
 func _nx_part() -> HomePartDef:   # сначала пол, потом крыша
+	if _nx_bed() != null:
+		return _nx_bed()
 	var floored := _dom_saved().any(func(h: Dictionary) -> bool: return not (h.get("tiles", []) as Array).is_empty())
 	var ps := _dom_parts()
 	for k: int in ([10] if floored else [6, 0]):
@@ -111,6 +120,14 @@ func _nx_find(d: GuideDef) -> void:
 		spots = _nx_spots(lack)
 		if spots.is_empty() and _gd_goal.land != "" and _surf_biome_at(_cell_of(player.global_position)).id != _gd_goal.land:   # ничего такого поблизости: оно в той земле
 			spots.append(_cc(_gd_land(_gd_goal.land)))
+	elif r != null and _hw_forge(r):   # всё собрано, осталось дойти до дома
+		_nx_for = "do_home"
+		for b: Dictionary in _dom_all:
+			var c: Vector2 = (b["box"] as Rect2).get_center()
+			spots.append(_dom_o(b) + Vector3(c.x, 0.0, c.y))
+	elif _gd_goal.kind == 6 and not tent_at.is_empty():
+		_nx_for = _gd_goal.icon
+		spots.append(_tent_pos())
 	elif _gd_goal.kind == 1:
 		_nx_for = _gd_goal.icon
 		for c: Dictionary in cr_wild:
@@ -154,6 +171,10 @@ func _nx_spots(id: String) -> Array[Vector3]:
 		var k: VeinDef = v["def"]
 		if k.material == id and int(v["left"]) > 0 and inv.any(func(it: Dictionary) -> bool: return _mng_power(it) >= k.need):
 			out.append(v["o"])
+	if id == "copper" and _el_wire():
+		for s: Dictionary in scraps:
+			if not (_scr_sv()["out"] as Dictionary).has(s["key"]):   # ещё не разбит
+				out.append(s["o"])
 	if not md.drop_from.is_empty() and (out.is_empty() or md.drop_chance >= 0.3):   # редко падает, а жила есть — зовём к жиле
 		for e: Dictionary in enemies:
 			if md.drop_from.has(String(e.get("kind", ""))) and float(e["hp"]) > 0.0 and is_instance_valid(e["node"]) and not e.has("hid"):

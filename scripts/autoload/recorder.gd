@@ -2,7 +2,9 @@ extends Node
 ## ЗАПИСЬ ВИДЕО (F2, game_config → «Интерфейс» → «Запись видео»). Работает везде: в мире, на паузе, в меню; интерфейс спрятан (F1) — его нет и в видео.
 ## Почему не тормозит: снимается уже готовый кадр игры, видеокарта сама уменьшает его и отдаёт, когда ей удобно (ждать её не нужно),
 ## сжимают кадры отдельные потоки (RecJob). После остановки система Mac сама переводит запись в обычный .mp4 в фоне.
-## Метка записи и сообщение видны только на экране: они кладутся поверх окна отдельно и в видео не попадают.
+## РИЛС (окно «Настройки» → «Запись», хранится в Game.sv["rec_mode"]): в видео идёт середина окна 9:16, герой посередине, интерфейс прячется сам.
+## reel — играешь во весь экран, границы кадра видны двумя линиями; sharp — игра сама рисует только этот кадр, и вся чёткость достаётся ему; wide — весь экран.
+## Метка записи, линии и сообщение видны только на экране: они кладутся поверх окна отдельно и в видео не попадают.
 
 const GLSL := "res://shaders/rec_frame.glsl"
 const FOLDER := "Dreamfields"
@@ -24,6 +26,15 @@ var _pipe := RID()
 var _buf := RID()
 var _samp := RID()
 var _buf_size := 0
+# рилс
+const REEL := 9.0 / 16.0
+const MODES := ["reel", "sharp", "wide"]
+var reel := false                   # идущая запись — вертикальная
+var _sharp := false                 # и окно на это время сужено до кадра
+var _own := 0                       # сцена, где интерфейс спрятали мы
+var _was_hidden := false
+var _win0 := []                     # каким было окно до сужения
+var _lines: Array[SubViewport] = []
 # метка
 var _vp: SubViewport
 var _lbl: Label
@@ -40,6 +51,10 @@ func _ready() -> void:
 	_rd = RenderingServer.get_rendering_device()
 	if _rd != null:
 		RenderingServer.call_on_render_thread(_warm)
+
+static func mode() -> String:
+	var m := String(Game.sv.get("rec_mode", MODES[0]))
+	return m if m in MODES else MODES[0]
 
 func recording() -> bool:
 	return job != null
@@ -87,6 +102,9 @@ func start() -> bool:
 	var win := get_tree().root.size
 	var h := mini(Game.cfg.rec_height, win.y)
 	var size := Vector2i(roundi(float(h) * win.x / win.y / 4.0) * 4, h & ~1)
+	reel = mode() != "wide"
+	if reel:   # ровно столько, сколько ждут Reels, TikTok и Shorts: 1080×1920
+		size = Vector2i(Game.cfg.rec_height, Game.cfg.rec_height * 16 / 9)
 	if size.x < 16 or size.y < 16:
 		return false
 	if Game.cfg.rec_sound:
@@ -95,16 +113,17 @@ func start() -> bool:
 		AudioServer.add_bus_effect(0, _cap)
 	var j := RecJob.new()
 	var stamp := Time.get_datetime_string_from_system().replace("T", " ").replace(":", "-")
-	if not j.start(dir.path_join(stamp + ".mov"), size, Game.cfg.rec_quality, _cap):
+	if not j.start(dir.path_join(stamp + (" 9x16" if reel else "") + ".mov"), size, Game.cfg.rec_quality, _cap):
 		_sound_off()
 		_say("Не получилось создать файл в папке %s" % dir, 6.0)
 		return false
 	job = j
-	_next = 0.0
+	_next = 0.15 if reel else 0.0   # интерфейс прячется к следующему кадру
 	_sent = 0
 	_check = 0
 	_note = ""
 	RenderingServer.frame_post_draw.connect(_shot)
+	_reel_tick()
 	set_process(true)
 	return true
 
@@ -117,6 +136,7 @@ func stop(note := "") -> void:
 	job.set_meta("note", note)
 	_old.append(job)
 	job = null
+	_reel_off()
 	_sound_off()
 	_say("Сохраняю видео…", 600.0)
 
@@ -134,6 +154,82 @@ func _low_disk(dir: String) -> bool:
 	var left := d.get_space_left() if d != null else 0
 	return left > 0 and left < MIN_FREE
 
+# ───── РИЛС ─────
+
+# каждый кадр: сцену могли сменить, открыть меню или карту, нажать F1
+func _reel_tick() -> void:
+	if job == null or not reel:
+		return
+	var sc := get_tree().current_scene
+	var game := sc != null and "ui_hidden" in sc and "scr" in sc
+	if game and (Game.cfg.rec_reel_clean or mode() == "sharp") and _own != sc.get_instance_id():
+		_own = sc.get_instance_id()
+		_was_hidden = sc.ui_hidden
+		sc.ui_hidden = true   # F1 посреди записи вернёт
+	# в узкое окно интерфейс не поместится: с ним, в меню и на карте окно обычное, а в видео идёт его середина
+	_narrow(mode() == "sharp" and game and sc.ui_hidden and sc.scr == "play" and not sc.big_map)
+	_lines_put()
+
+# открывается меню: не ждать своего кадра
+func widen() -> void:
+	_narrow(false)
+
+func _reel_off() -> void:
+	_narrow(false)
+	_lines_off()
+	var sc := instance_from_id(_own) if _own != 0 else null
+	if is_instance_valid(sc) and not _was_hidden:
+		sc.ui_hidden = false
+	_own = 0
+
+func _narrow(on: bool) -> void:
+	if on == _sharp:
+		return
+	_sharp = on
+	var w := get_tree().root
+	if on:
+		_win0 = [w.content_scale_aspect, w.content_scale_size]
+		# точек в кадре втрое меньше, чем в окне, — на столько же чётче его можно нарисовать, видеокарте не тяжелее
+		Gfx.reel_k = sqrt(maxf(float(w.size.x) / w.size.y / REEL, 1.0)) * 0.95
+		w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+		w.content_scale_size = Vector2i(roundi(w.content_scale_size.y * REEL), w.content_scale_size.y)
+	else:
+		Gfx.reel_k = 1.0
+		w.content_scale_aspect = _win0[0]
+		w.content_scale_size = _win0[1]
+	Gfx.view_again()
+
+# две тонкие линии сразу за краями кадра: тоже поверх окна, в видео их нет
+func _lines_put() -> void:
+	var win := get_tree().root.size
+	var part := roundi(win.y * REEL)
+	if not Game.cfg.rec_reel_lines or _sharp or part >= win.x:
+		_lines_off()
+		return
+	var wide := maxi(2, roundi(win.y / 600.0))
+	if _lines.is_empty():
+		for i in 2:
+			var v := SubViewport.new()
+			v.disable_3d = true
+			v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			var c := ColorRect.new()
+			c.color = Color(0.93, 0.95, 1.0)
+			c.set_anchors_preset(Control.PRESET_FULL_RECT)
+			v.add_child(c)
+			add_child(v)
+			RenderingServer.viewport_set_parent_viewport(v.get_viewport_rid(), RID())
+			_lines.append(v)
+	var left := (win.x - part) / 2
+	for i in 2:
+		_lines[i].size = Vector2i(wide, win.y)
+		RenderingServer.viewport_attach_to_screen(_lines[i].get_viewport_rid(), Rect2(left - wide if i == 0 else left + part, 0, wide, win.y), get_tree().root.get_window_id())
+
+func _lines_off() -> void:
+	for v in _lines:
+		RenderingServer.viewport_attach_to_screen(v.get_viewport_rid(), Rect2(), DisplayServer.INVALID_WINDOW_ID)
+		v.queue_free()
+	_lines.clear()
+
 # ───── КАДР ─────
 
 func _shot() -> void:
@@ -149,7 +245,7 @@ func _shot() -> void:
 		return
 	_sent += 1
 	var tex := get_tree().root.get_texture().get_rid()
-	RenderingServer.call_on_render_thread(_grab.bind(job, tex, get_tree().root.size, t))
+	RenderingServer.call_on_render_thread(_grab.bind(job, tex, reel, t))
 
 func _warm() -> void:
 	if _pipe.is_valid():
@@ -161,11 +257,13 @@ func _warm() -> void:
 	st.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
 	_samp = _rd.sampler_create(st)
 
-func _grab(j: RecJob, tex: RID, win: Vector2i, t: float) -> void:
+func _grab(j: RecJob, tex: RID, fill: bool, t: float) -> void:
 	var src := RenderingServer.texture_get_rd_texture(tex)
-	if not src.is_valid() or win.x < 1 or win.y < 1:
+	if not src.is_valid():
 		_sent -= 1
 		return
+	var fmt := _rd.texture_get_format(src)
+	var win := Vector2i(fmt.width, fmt.height)
 	_warm()
 	var need := j.size.x * j.size.y * 3
 	if _buf_size != need:
@@ -185,6 +283,8 @@ func _grab(j: RecJob, tex: RID, win: Vector2i, t: float) -> void:
 	var uset := UniformSetCacheRD.get_cache(_shader, 0, [u0, u1])
 	# окно поменяло форму посреди записи — картинка вписывается целиком
 	var zoom := minf(float(j.size.x) / win.x, float(j.size.y) / win.y)
+	if fill:   # рилс: картинка закрывает кадр целиком, лишнее по бокам отрезано
+		zoom = maxf(float(j.size.x) / win.x, float(j.size.y) / win.y)
 	var part := Vector2(win) * zoom / Vector2(j.size)
 	if absf(part.x - 1.0) < 0.004 and absf(part.y - 1.0) < 0.004:
 		part = Vector2.ONE
@@ -223,6 +323,7 @@ func _process(_d: float) -> void:
 			_packs.erase(p)
 			var fine := FileAccess.file_exists(p["dst"])
 			_say(_where(p["dst"] if fine else p["src"], p["note"]), 7.0)
+	_reel_tick()
 	_mark(ms)
 	if job == null and _old.is_empty() and _packs.is_empty() and ms > _note_till:
 		_mark_off()
@@ -279,7 +380,7 @@ func _mark(ms: int) -> void:
 	var text := ""
 	if job != null and Game.cfg.rec_mark:
 		var s := int(job.now())
-		text = "%d:%02d" % [s / 60, s % 60]
+		text = ("9:16   " if reel else "") + "%d:%02d" % [s / 60, s % 60]
 	elif job == null and ms < _note_till:
 		text = _note
 	if text == "":

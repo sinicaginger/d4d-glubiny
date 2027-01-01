@@ -42,11 +42,11 @@ func _cr_way_say(c: Dictionary) -> String:
 	if _way_done(c) or not cr_meet.is_empty():
 		return ""
 	match _way_of(k):
-		WAY_SIT: return "%s ещё не доверяет. Постой или посиди рядом" % k.title
+		WAY_SIT: return "%s ещё не доверяет. Ему нравится, когда рядом тихо сидят" % k.title
 		WAY_TAG: return "%s хочет играть. Догони: %d из %d" % [k.title, int(c.get("way", 0.0)), k.way_need]
 		WAY_NIGHT: return "%s уважает смелых. Победи его в страшную ночь" % k.title
 		WAY_STORM: return "%s ждёт грозу. Постой рядом" % k.title if _way_storm() else "%s подпустит только %s" % [k.title, "в дождь" if _wdef().weather_on else "на рассвете и закате"]
-		WAY_BUTT: return "%s упрямый. Дай ему разбежаться и увернись или закройся щитом" % k.title
+		WAY_BUTT: return "%s упрямый. Ему по душе ловкий уворот и крепкий щит" % k.title
 	return ""
 
 # для бестиария: чем его взять

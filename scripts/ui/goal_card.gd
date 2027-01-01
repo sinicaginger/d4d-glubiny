@@ -11,6 +11,7 @@ var _card: PanelContainer
 var _style: StyleBoxFlat
 var _pic: TextureRect
 var _title: Label
+var _why: Label          # мелкой строкой: зачем или где
 var _needs: HBoxContainer
 var _key: Label
 var _word: Label
@@ -51,6 +52,9 @@ func _ready() -> void:
 	row.add_child(col)
 	_title = _label(18)
 	col.add_child(_title)
+	_why = _label(14)
+	_why.modulate.a = 0.75
+	col.add_child(_why)
 	_needs = _box(10)
 	col.add_child(_needs)
 	_go = _box(6)
@@ -98,7 +102,7 @@ func _set_pic(t: TextureRect, tex: Texture2D) -> void:
 	if t.texture != tex and tex != null:
 		IconVox.put(t, tex)
 
-## g: {key, title, pic, needs: [{id, pic, have, n}], word, cap}; пусто — цели нет
+## g: {key, title, why, pic, needs: [{id, pic, have, n}], word, cap}; пусто — цели нет
 func show_goal(g: Dictionary) -> void:
 	if g.is_empty():
 		_card.hide()
@@ -126,6 +130,8 @@ func show_goal(g: Dictionary) -> void:
 			_pop(_pic, 1.45)
 	_set_pic(_pic, g["pic"])
 	_title.text = g["title"]
+	_why.text = String(g.get("why", ""))
+	_why.visible = _why.text != ""
 	var full := true
 	for n: Dictionary in g["needs"]:
 		var r: Dictionary = _rows[n["id"]]

@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 kind = 2
-text = "Красивое место для дома"
+text = "Хочется под свою крышу"
 icon = "home_0"
