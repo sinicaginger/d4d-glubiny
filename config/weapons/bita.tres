@@ -8,6 +8,7 @@ title = "Бейсбольная бита"
 gender = "f"
 icon = "mace"
 junk = true
+no_metal = true
 ranks = PackedStringArray("Треснутый", "Крепкий", "Дворовый", "Легендарный")
 damage = 8.5
 cooldown = 0.8

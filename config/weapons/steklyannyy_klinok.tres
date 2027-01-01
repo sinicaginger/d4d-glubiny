@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 title = "Стеклянный клинок"
+no_metal = true
 tint = Color(0.86, 0.72, 0.5, 1)
 weight = 0
 ranks = PackedStringArray("Мутный", "Прозрачный", "Звонкий", "Миражный")

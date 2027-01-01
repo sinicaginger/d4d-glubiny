@@ -919,6 +919,14 @@ func apply_language() -> void:
 		TranslationServer.set_locale("ru")
 	get_tree().root.propagate_notification(NOTIFICATION_TRANSLATION_CHANGED)
 
+## словарь поменяли в пульте: взять новый сразу
+func reload_language() -> void:
+	if lang_en == null:
+		return
+	TranslationServer.remove_translation(lang_en)
+	lang_en = null
+	apply_language()
+
 func apply_settings() -> void:
 	apply_language()
 	if DisplayServer.get_name() != "headless":
