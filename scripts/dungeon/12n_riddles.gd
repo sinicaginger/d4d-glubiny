@@ -262,7 +262,7 @@ func _song_touch(f: Dictionary, it: Dictionary) -> void:
 		f["next"] = 0
 		if not f.has("heard"):
 			f["heard"] = true
-			_say("Камень поёт. Повтори за ним", 3.0, (f["def"] as FindDef).color)
+			_say("Камень поёт и ждёт ответа", 3.0, (f["def"] as FindDef).color)
 		return
 	var i := int(it["stone"])
 	_song_note(f, i)
@@ -272,7 +272,7 @@ func _song_touch(f: Dictionary, it: Dictionary) -> void:
 	var song: Array = f["song"]
 	if int(song[int(f["got"])]) != i:
 		f["got"] = 0
-		_say("Не та песня. Послушай ещё раз", 2.0)
+		_say("Песня чуть другая", 2.0)
 		return
 	f["got"] = int(f["got"]) + 1
 	if int(f["got"]) >= song.size():

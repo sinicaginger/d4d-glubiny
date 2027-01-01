@@ -82,7 +82,7 @@ func _attack() -> void:
 				return
 			var needs_ammo := not w.has("noammo")
 			if needs_ammo and not _take_one("ammo"):
-				_say("Нет стрел! Подбери выпущенные — они лежат там, куда попали.", 1.6)
+				_say("Стрелы кончились. Выпущенные лежат там, куда попали", 1.6)
 				attack_cd = 0.5
 				return
 			if not bool(S.get("quiver", false)):
