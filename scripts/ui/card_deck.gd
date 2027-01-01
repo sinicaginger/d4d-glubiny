@@ -11,7 +11,7 @@ const GAP := 14.0
 const ARROW := 46.0          # место под стрелку сбоку
 const DOTS := 26.0
 const SWIPE := 2.5           # сколько нужно провести двумя пальцами, чтобы перелистнуть
-const REST_MS := 160         # столько тишины — и жест закончен: один взмах листает одну страницу
+const REST := 0.16           # секунд: столько тишины — и жест закончен: один взмах листает одну страницу
 
 var cols := 4
 var rows := 2
@@ -25,7 +25,7 @@ var _prev: Button
 var _next: Button
 var _card := Vector2.ZERO
 var _swipe := 0.0
-var _swipe_ms := 0
+var _quiet := 1.0        # сколько секунд пальцы молчат
 var _swiped := false
 var _tween: Tween
 
@@ -154,13 +154,16 @@ func _input(ev: InputEvent) -> void:
 			_flip(step)
 			get_viewport().set_input_as_handled()
 
+# долгий кадр (страница собирается) за тишину не считается, иначе один взмах листал бы дважды
+func _process(dt: float) -> void:
+	_quiet += minf(dt, 0.04)
+
 # пальцы уже убраны, а тачпад ещё шлёт инерцию: до тишины второй раз не листаем
 func _swipe_by(d: float) -> void:
-	var now := Time.get_ticks_msec()
-	if now - _swipe_ms > REST_MS:
+	if _quiet > REST:
 		_swipe = 0.0
 		_swiped = false
-	_swipe_ms = now
+	_quiet = 0.0
 	if _swiped:
 		return
 	_swipe += d
