@@ -980,6 +980,18 @@ func set_place(parts: Array[String], side: int, map_w: float, px: int, col: Colo
 func place_height() -> float:
 	return _pl.get_minimum_size().y if _pl != null and _pl.visible and _pl.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER else 0.0
 
+## Крупное название земли (scripts/ui/land_title.gd)
+const LandTitle := preload("res://scripts/ui/land_title.gd")
+var _land: LandTitle = null
+func land_title(title: String, mood: String, glow: Color, power: float, px: int, secs: float, high: float) -> void:
+	if _land == null:
+		_land = LandTitle.new()
+		add_child(_land)
+	_land.put(title, mood, glow, power, px, secs, high)
+
+func land_leave() -> bool:
+	return _land != null and _land.leave()
+
 func set_banner(text: String, alpha: float) -> void:
 	%Banner.text = text
 	%Banner.modulate.a = clampf(alpha, 0.0, 1.0)
@@ -1005,6 +1017,8 @@ func set_play_visible(on: bool) -> void:
 	%Bottom.visible = on
 	if _pl != null and not on:
 		_pl.visible = false
+	if _land != null:
+		_land.modulate.a = 1.0 if on else 0.0
 	var lg := get_node_or_null("%Log")
 	if lg != null:
 		lg.visible = on and not log_full_open()
