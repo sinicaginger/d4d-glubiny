@@ -281,7 +281,7 @@ func _sg_params() -> void:
 	_sg_cl = PackedInt32Array()   # биомы могли лечь иначе
 	_sg_textures()
 	_sg_both("sand_y", wd.water_level + wd.beach_height)
-	_sg_both("rock_cos", cos(deg_to_rad(d.rock_angle)))
+	_sg_both("rock_cos", cos(deg_to_rad(maxf(d.rock_angle, d.rock_blocks_bare) if d.rock_blocks and not d.rock_voxels else d.rock_angle)))   # где из склона торчат глыбы, между ними трава
 	var far := _sg_far()
 	m.set_shader_parameter("ground_dark", d.ground_dark if far > 0.0 else 0.0)
 	m.set_shader_parameter("blade_far", maxf(far, 1.0) * 0.8)
@@ -295,6 +295,7 @@ func _sg_params() -> void:
 	g.set_shader_parameter("flower_tex", _sg_pics.mips(d.flower_tex, grey) if d.flower_tex != null else null)
 	if d.flower_tex != null:
 		g.set_shader_parameter("flower_tex_ratio", float(d.flower_tex.get_width()) / maxf(1.0, float(d.flower_tex.get_height())))
+	_sr_refresh()
 
 # песок и снег: рябь, тени, блеск → шейдер. Имена полей — SG_SAND и SG_SNOW, порядок в них важен
 func _sg_loose() -> void:

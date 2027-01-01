@@ -10,6 +10,8 @@ uniform float glow = 0.0;
 uniform sampler2D pic : source_color, filter_linear_mipmap_anisotropic, repeat_enable;   // рисунок сколов: стены плато
 uniform float pic_on = 0.0;    // сколько его видно
 uniform float pic_m = 9.0;     // метров на картинку, одинаково во все стороны: камень не тянется
+uniform bool cap_own = false;   // цвет мха — свой у каждой копии (INSTANCE_CUSTOM): глыбы в склонах
+varying vec3 cap;
 varying vec3 wpos;
 varying vec3 wnl;
 varying vec2 bl_xz;
@@ -34,6 +36,7 @@ float n3(vec3 p) {
 }
 
 void vertex() {
+	cap = cap_own ? INSTANCE_CUSTOM.rgb : vec3(UV, UV2.x);
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnl = NORMAL * mat3(inverse(MODEL_MATRIX));
 	bl_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
@@ -74,7 +77,7 @@ void fragment() {
 	float rimline = smoothstep(-0.09, -0.03, mo);
 	c *= mix(1.0, 0.66, rimline);
 	float ms = smoothstep(0.0, 0.03, mo);
-	vec3 mc = pow(vec3(UV, UV2.x), vec3(2.2)) * (pic_on > 0.0 ? 0.96 + 0.12 * b : 0.86 + 0.34 * smoothstep(0.45, 0.55, b));
+	vec3 mc = pow(cap, vec3(2.2)) * (pic_on > 0.0 ? 0.96 + 0.12 * b : 0.86 + 0.34 * smoothstep(0.45, 0.55, b));
 	c = mix(c, mc, ms);
 	edge *= 1.0 - ms;
 	float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));

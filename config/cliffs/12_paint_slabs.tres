@@ -17,3 +17,5 @@ relief = 1.0
 cavity = 0.0
 spots = 0.15
 crumb = 0.2
+block_wide = 0.8
+block_tall = 1.25

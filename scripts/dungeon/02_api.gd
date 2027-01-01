@@ -563,6 +563,12 @@ func _sg_switch() -> void:
 func _sw_look() -> void:
 	return  # → 07j_skyway.gd
 
+func _slope_rocks() -> void:
+	pass       # → 07g2_slope_rocks.gd
+
+func _sr_refresh() -> void:
+	pass
+
 func _sg_params() -> void:
 	pass
 

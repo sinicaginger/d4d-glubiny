@@ -18,3 +18,5 @@ cavity = 0.0
 spots = 0.15
 crumb = 0.2
 rock_tint = Color(1.12, 1.03, 0.88, 1)
+block_wide = 0.85
+block_tall = 1.2
