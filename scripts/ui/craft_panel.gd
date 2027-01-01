@@ -1,114 +1,461 @@
 extends Control
-## ОКНО КОТЕЛКА, ПОДЕЛОК И НАКОВАЛЬНИ (scenes/ui/craft_panel.tscn). Слева рецепты, справа — из чего и что даст.
-## Само ничего не решает: кнопки дают сигнал make, делает подземелье (12m2_craft.gd).
+## ОКНО КОТЕЛКА, ПОДЕЛОК И НАКОВАЛЬНИ (scenes/ui/craft_panel.tscn). Само ничего не решает: кнопки дают сигнал make, делает подземелье (12m2_craft.gd).
+## Три вида, config/craft.tres → look: «Карточки» — по 8 на странице, нажатие открывает вещь крупно; «Витрина» — одна вещь посередине, соседние по бокам;
+## «Значки» — слева ячейки со значками, справа выбранная вещь. Полосы прокрутки нет ни в одном: листается (card_deck.gd).
 
 signal make(index: int, now: bool)   # now — сразу съесть
 signal tab_changed(tab: int)
 signal closed
 
+enum {CARDS, SHOW, CELLS}
 const OK := Color(0.75, 1.0, 0.75)
 const NO := Color(1.0, 0.72, 0.6)
+const WIDE := 1240.0      # больше окно не бывает
+const TALL := 760.0
+
+var kind := CARDS
+var top := 0.0            # докуда сверху вкладки меню
 var _rows: Array = []
-var _sel := -1
-var _look := false   # вкладка меню: только смотреть
+var _tabs: Array = []
+var _tab := 0
+var _info := ""
+var _note := ""
+var _sel := 0
+var _open := false        # «Карточки»: вещь открыта крупно
+var _look := false        # вкладка меню: только смотреть
+var _page := 0
 
 func _ready() -> void:
-	%Tabs.tab_changed.connect(func(t: int) -> void: tab_changed.emit(t))
-	%List.item_selected.connect(_select)
-	%List.item_activated.connect(func(i: int) -> void:
-		if bool(_rows[i].get("can", false)) and not _look:
-			make.emit(i, false))
-	%Make.pressed.connect(func() -> void: make.emit(_sel, false))
-	%Now.pressed.connect(func() -> void: make.emit(_sel, true))
-	%Close.pressed.connect(func() -> void: closed.emit())
+	get_viewport().size_changed.connect(func() -> void:
+		if is_visible_in_tree():
+			_build())
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			_open = false)
 
 ## rows — [{title, icon, desc, effect, can, now, do, gold, closed, needs: [{icon, name, have, need, where}]}]
 func show_rows(tabs: Array, tab: int, rows: Array, info: String, keep_sel: bool) -> void:
-	%Tabs.set_block_signals(true)
-	%Tabs.clear_tabs()
-	for t: String in tabs:
-		%Tabs.add_tab(t)
-	%Tabs.current_tab = tab
-	%Tabs.set_block_signals(false)
-	%Header.text = tabs[tab]
-	%Tabs.visible = tabs.size() > 1
-	%Header.visible = tabs.size() == 1
+	_tabs = tabs
+	_tab = tab
 	_rows = rows
-	%Info.text = info
-	var old := _sel
-	var at: float = %List.get_v_scroll_bar().value
-	%List.clear()
-	for r: Dictionary in rows:
-		var i: int = %List.add_item(String(r["title"]), r.get("icon"))
-		if r.get("icon") != null:
-			%List.texture_filter = IconVox.filter(r["icon"])
-		if not bool(r.get("can", false)):
-			%List.set_item_custom_fg_color(i, Color(1, 1, 1, 0.3 if r.has("closed") else 0.55))
-			%List.set_item_icon_modulate(i, Color(1, 1, 1, 0.5))
-	if rows.is_empty():
-		_sel = -1
-		_select(-1)
-		return
-	_sel = clampi(old, 0, rows.size() - 1) if keep_sel and old >= 0 else 0
-	%List.select(_sel)
-	_select(_sel)
-	if keep_sel:
-		%List.get_v_scroll_bar().set_deferred("value", at)
+	_info = info
+	if not keep_sel:
+		_sel = 0
+		_page = 0
+		_open = false
+	_sel = clampi(_sel, 0, maxi(0, rows.size() - 1))
+	_build()
 
 ## true — кнопок «сделать» нет: рецепты открыты из меню, а не у костра
-func look_only(on: bool, menu := false) -> void:
+func look_only(on: bool, _menu := false) -> void:
 	_look = on
-	%Close.text = "Закрыть (Esc)" if menu else "Закрыть (E)"
 
 func note(t: String) -> void:
-	%Note.text = t
+	_note = t
+	_left_text()
 
-func _select(i: int) -> void:
-	_sel = i
-	for c in %Needs.get_children():
-		%Needs.remove_child(c)
-		c.queue_free()
-	var r: Dictionary = _rows[i] if i >= 0 and i < _rows.size() else {}
-	%Title.text = String(r.get("title", ""))
-	%Desc.text = String(r.get("desc", ""))
-	%Effect.text = String(r.get("effect", ""))
+# слева вверху: что сейчас сделано, а пока ничего — сколько чего есть
+func _left_text() -> void:
+	if %Head.get_child_count() > 0:
+		var l: Label = %Head.get_child(0)
+		l.text = _note if _note != "" else _info
+		l.modulate = OK if _note != "" else Color(1, 1, 1, 0.7)
+
+## Esc на открытой вещи возвращает к карточкам. false — возвращаться некуда
+func back() -> bool:
+	if kind != CARDS or not _open:
+		return false
+	_open = false
+	_build()
+	return true
+
+func _input(ev: InputEvent) -> void:
+	if kind != CARDS or not _open or not is_visible_in_tree() or not ev is InputEventKey or not ev.is_pressed():
+		return
+	var k := (ev as InputEventKey).physical_keycode
+	var step := int(k == KEY_RIGHT or k == KEY_D) - int(k == KEY_LEFT or k == KEY_A)
+	if step != 0:
+		_go(step)
+		get_viewport().set_input_as_handled()
+
+func _go(step: int) -> void:
+	_sel = posmod(_sel + step, _rows.size())
+	_page = _sel / 8
+	_build()
+
+func _build() -> void:
+	var scr := get_viewport_rect().size
+	var gap := maxf(top, 16.0)
+	var box: PanelContainer = %Box
+	box.add_theme_stylebox_override("panel", CardDeck.style(Color(0.04, 0.05, 0.09, 0.5), Color(1, 1, 1, 0.55), 1, 16.0, 18))
+	var area := Vector2(minf(scr.x - 40.0, WIDE), minf(scr.y - gap - 18.0, TALL)).floor()
+	box.custom_minimum_size = area
+	box.size = area
+	box.position = Vector2((scr.x - area.x) * 0.5, gap + (scr.y - gap - 18.0 - area.y) * 0.5).round()
+	for p: Control in [%Head, %Body]:
+		for c: Node in p.get_children():
+			p.remove_child(c)
+			c.queue_free()
+	var left := CardDeck.label(_info, 16, 0.65, false)
+	left.size_flags_horizontal = SIZE_EXPAND_FILL
+	left.size_flags_stretch_ratio = 1.0
+	left.clip_text = true
+	left.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	%Head.add_child(left)
+	_left_text()
+	%Head.add_child(CardDeck.sections(_tabs.map(func(t: String) -> Array: return [t, ""]), _tab, func(i: int) -> void: tab_changed.emit(i)))
+	var right := HBoxContainer.new()
+	right.size_flags_horizontal = SIZE_EXPAND_FILL
+	right.alignment = BoxContainer.ALIGNMENT_END
+	%Head.add_child(right)
+	right.add_child(_flat("×", 34, func() -> void: closed.emit()))
+	if _rows.is_empty():
+		return
+	var in_h: float = area.y - 32.0 - maxf(46.0, %Head.get_combined_minimum_size().y) - 10.0
+	var inner := Vector2(area.x - 32.0, in_h)
+	match kind:
+		CARDS:
+			if _open:
+				_one(inner)
+			else:
+				_deck(inner, 4, 2, _card)
+		SHOW:
+			_deck(inner, 1, 1, _stage)
+		_:
+			_cells(inner)
+
+func _deck(area: Vector2, c: int, r: int, maker: Callable) -> CardDeck:
+	var d := CardDeck.new()
+	%Body.add_child(d)
+	d.turned.connect(func(p: int) -> void:
+		_page = p
+		if kind == SHOW:
+			_sel = p)
+	d.setup(area, c, r, _rows.size(), _sel if kind == SHOW else _page, maker)
+	_page = d.page
+	return d
+
+# ───── КУСОЧКИ ─────
+
+func _flat(t: String, px: int, f: Callable) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.focus_mode = FOCUS_NONE
+	b.add_theme_font_size_override("font_size", px)
+	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.65))
+	for s: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	b.pressed.connect(f)
+	return b
+
+func _pic(tex: Texture2D, px: float, dim := false) -> TextureRect:
+	var t := TextureRect.new()
+	if tex != null:
+		IconVox.put(t, tex)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(px, px)
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	if dim:
+		t.modulate = Color(0.75, 0.78, 0.85, 0.6)
+	return t
+
+func _name_of(r: Dictionary) -> String:
+	return String(r["title"]).trim_suffix(" · новое")
+
+func _fresh(r: Dictionary) -> bool:
+	return String(r["title"]).ends_with(" · новое")
+
+# чего и сколько: значок и «3/2»
+func _chip(n: Dictionary, px: float) -> Control:
+	var h := HBoxContainer.new()
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 3)
+	if n["icon"] != null:
+		h.add_child(_pic(n["icon"], px))
+	var l := CardDeck.label("%d/%d" % [int(n["have"]), int(n["need"])], 15)
+	l.modulate = OK if int(n["have"]) >= int(n["need"]) else NO
+	h.add_child(l)
+	return h
+
+func _do(i: int, wide := 0.0, px := 20) -> Button:
+	var r: Dictionary = _rows[i]
+	var b := Button.new()
+	b.text = String(r.get("do", "Сделать"))
+	b.focus_mode = FOCUS_NONE
+	b.disabled = not bool(r.get("can", false))
+	b.custom_minimum_size = Vector2(wide, 0)
+	b.add_theme_font_size_override("font_size", px)
+	b.add_theme_stylebox_override("normal", CardDeck.style(Color(CardDeck.GOLD, 0.26), Color(CardDeck.GOLD, 0.95), 1, 6.0, 10))
+	b.add_theme_stylebox_override("hover", CardDeck.style(Color(CardDeck.GOLD, 0.44), CardDeck.GOLD, 2, 6.0, 10))
+	b.add_theme_stylebox_override("pressed", CardDeck.style(Color(CardDeck.GOLD, 0.6), CardDeck.GOLD, 2, 6.0, 10))
+	b.add_theme_stylebox_override("disabled", CardDeck.style(Color(0, 0, 0, 0.2), Color(1, 1, 1, 0.2), 1, 6.0, 10))
+	b.pressed.connect(func() -> void:
+		_sel = i
+		make.emit(i, false))
+	return b
+
+func _can_do(r: Dictionary) -> bool:
+	return not _look and not r.has("closed")
+
+# ───── «КАРТОЧКИ» ─────
+
+func _card(i: int) -> Control:
+	var r: Dictionary = _rows[i]
+	var can: bool = r.get("can", false)
+	var c := CardDeck.card(false, CardDeck.GOLD if can else Color.WHITE)
+	var vb: VBoxContainer = c[1]
+	var p := _pic(r.get("icon"), 60.0, not can)
+	p.size_flags_vertical = SIZE_EXPAND_FILL
+	vb.add_child(p)
+	var nm := CardDeck.label(_name_of(r), 19, 1.0 if can else 0.8)
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	nm.max_lines_visible = 2
+	nm.add_theme_constant_override("line_spacing", -5)
+	vb.add_child(nm)
+	if r.has("closed"):
+		var h := CardDeck.label(String(r["desc"]), 14, 0.6)
+		h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(h)
+	var chips := HBoxContainer.new()
+	chips.alignment = BoxContainer.ALIGNMENT_CENTER
+	chips.mouse_filter = MOUSE_FILTER_IGNORE
+	chips.add_theme_constant_override("separation", 10)
 	for n: Dictionary in r.get("needs", []):
-		%Needs.add_child(_need(n))
+		chips.add_child(_chip(n, 30.0))
+	vb.add_child(chips)
+	if can and _can_do(r):
+		var b := _do(i, 150.0, 18)
+		b.size_flags_horizontal = SIZE_SHRINK_CENTER
+		vb.add_child(b)
+	elif _can_do(r) and not can and String(r.get("effect", "")) != "" and (r["needs"] as Array).all(func(n: Dictionary) -> bool: return int(n["have"]) >= int(n["need"])):
+		var why := CardDeck.label(String(r["effect"]).get_slice(". ", 0).get_slice(":", 0), 14)      # всё есть, но пока нельзя: почему
+		why.modulate = NO
+		why.clip_text = true
+		why.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		vb.add_child(why)
+	if _fresh(r):
+		var l := CardDeck.label("новое", 15)
+		l.modulate = CardDeck.GOLD
+		l.position = Vector2(14, 10)
+		(c[0] as Button).add_child(l)
+	(c[0] as Button).pressed.connect(func() -> void:
+		_sel = i
+		_open = true
+		_build())
+	return c[0]
+
+func _one(area: Vector2) -> void:
+	var vb := VBoxContainer.new()
+	vb.custom_minimum_size = area
+	vb.add_theme_constant_override("separation", 12)
+	%Body.add_child(vb)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 12)
+	vb.add_child(bar)
+	var all := Button.new()
+	all.text = "← Все"
+	all.focus_mode = FOCUS_NONE
+	all.pressed.connect(back)
+	bar.add_child(all)
+	var sp := Control.new()
+	sp.size_flags_horizontal = SIZE_EXPAND_FILL
+	bar.add_child(sp)
+	bar.add_child(_flat("‹", 40, _go.bind(-1)))
+	bar.add_child(CardDeck.label("%d / %d" % [_sel + 1, _rows.size()], 16, 0.7))
+	bar.add_child(_flat("›", 40, _go.bind(1)))
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 28)
+	vb.add_child(row)
+	var frame := PanelContainer.new()
+	frame.set_meta("no_glass", true)
+	frame.custom_minimum_size.x = area.x * 0.42
+	frame.add_theme_stylebox_override("panel", CardDeck.style(Color(1, 1, 1, 0.07), Color(1, 1, 1, 0.22), 1, 40.0))
+	frame.add_child(_pic(_rows[_sel].get("icon"), 100.0))
+	row.add_child(frame)
+	row.add_child(_page_of(_sel, false, area.x * 0.58 - 28.0))
+
+# ───── СТРАНИЦА ВЕЩИ: название, слова, из чего, кнопки ─────
+
+func _page_of(i: int, pic: bool, w: float) -> Control:
+	var r: Dictionary = _rows[i]
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 10)
+	if pic:
+		var p := _pic(r.get("icon"), 120.0)
+		p.size_flags_vertical = SIZE_EXPAND_FILL
+		vb.add_child(p)
+	vb.add_child(_wrap(_name_of(r), 28, 1.0, w))
+	if String(r.get("desc", "")) != "":
+		vb.add_child(_wrap(String(r["desc"]), 16, 0.85, w))
+	for n: Dictionary in r.get("needs", []):
+		vb.add_child(_need(n, w))
 	var gold := int(r.get("gold", 0))
 	if gold > 0:
-		%Needs.add_child(_need({"icon": null, "name": "Кузнецу за работу: %d золота" % gold, "have": -1, "need": 0, "where": ""}))
-	%Make.visible = not _look and not r.is_empty() and not r.has("closed")
-	%Make.text = String(r.get("do", "Сделать"))
-	%Make.disabled = not bool(r.get("can", false))
-	%Now.visible = not _look and bool(r.get("now", false))
-	%Now.disabled = %Make.disabled
+		vb.add_child(_wrap("Кузнецу за работу: %d золота" % gold, 17, 0.9, w))
+	if String(r.get("effect", "")) != "":
+		var e := _wrap(String(r["effect"]), 16, 1.0, w)
+		e.modulate = Color(1, 0.88, 0.62)
+		vb.add_child(e)
+	if not pic:
+		var sp := Control.new()
+		sp.size_flags_vertical = SIZE_EXPAND_FILL
+		vb.add_child(sp)
+	if _can_do(r):
+		vb.add_child(_buttons(i))
+	return vb
 
-func _need(n: Dictionary) -> Control:
+func _buttons(i: int) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
-	var ic := TextureRect.new()
-	IconVox.put(ic, n["icon"])
-	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ic.custom_minimum_size = Vector2(40, 40)
-	h.add_child(ic)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", -2)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(v)
-	var l := Label.new()
-	l.text = String(n["name"])
-	v.add_child(l)
-	if String(n["where"]) != "":
-		var w := Label.new()
-		w.theme_type_variation = &"SmallLabel"
-		w.text = String(n["where"])
-		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		w.modulate.a = 0.7
-		v.add_child(w)
-	if int(n["have"]) >= 0:
-		var c := Label.new()
-		c.text = "%d из %d" % [int(n["have"]), int(n["need"])]
-		c.modulate = OK if int(n["have"]) >= int(n["need"]) else NO
-		h.add_child(c)
+	h.add_child(_do(i, 200.0, 24))
+	if bool(_rows[i].get("now", false)):
+		var b := Button.new()
+		b.text = "Приготовить и съесть"
+		b.focus_mode = FOCUS_NONE
+		b.disabled = not bool(_rows[i].get("can", false))
+		b.pressed.connect(func() -> void:
+			_sel = i
+			make.emit(i, true))
+		h.add_child(b)
 	return h
+
+# w — ширина: без неё надпись в первый кадр считает себя очень высокой и распирает окно
+func _wrap(t: String, px: int, a: float, w: float) -> Label:
+	var l := CardDeck.label(t, px, a, false)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = w
+	l.add_theme_constant_override("line_spacing", -3)
+	return l
+
+func _need(n: Dictionary, w: float) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.add_child(_pic(n["icon"], 44.0))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -4)
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.size_flags_vertical = SIZE_SHRINK_CENTER
+	h.add_child(v)
+	v.add_child(CardDeck.label(String(n["name"]), 18, 1.0, false))
+	if String(n["where"]) != "":
+		v.add_child(_wrap(String(n["where"]), 14, 0.6, w - 130.0))
+	var c := CardDeck.label("%d/%d" % [int(n["have"]), int(n["need"])], 20)
+	c.modulate = OK if int(n["have"]) >= int(n["need"]) else NO
+	h.add_child(c)
+	return h
+
+# ───── «ВИТРИНА»: выбранная вещь посередине, по две соседних с боков ─────
+
+func _stage(i: int) -> Control:
+	var all := Control.new()
+	all.mouse_filter = MOUSE_FILTER_IGNORE
+	var area := Vector2(%Box.size.x - 32.0 - CardDeck.ARROW * 2.0, 0.0)
+	var mid := area.x * 0.5
+	for k: int in [-2, 2, -1, 1]:
+		if i + k < 0 or i + k >= _rows.size():
+			continue
+		var r: Dictionary = _rows[i + k]
+		var s := 170.0 if absi(k) == 1 else 120.0
+		var b := Button.new()
+		b.focus_mode = FOCUS_NONE
+		b.add_theme_stylebox_override("normal", CardDeck.style(Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.16)))
+		b.add_theme_stylebox_override("hover", CardDeck.style(Color(1, 1, 1, 0.14), Color(1, 1, 1, 0.7)))
+		b.add_theme_stylebox_override("pressed", CardDeck.style(Color(1, 1, 1, 0.2), CardDeck.GOLD))
+		b.size = Vector2(s, s)
+		b.position = Vector2(mid + signf(k) * (270.0 if absi(k) == 1 else 440.0) - s * 0.5, 150.0 - s * 0.5)
+		b.modulate.a = 0.85 if absi(k) == 1 else 0.5
+		var p := _pic(r.get("icon"), 0.0, not bool(r.get("can", false)))
+		p.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 18)
+		b.add_child(p)
+		b.pressed.connect(func() -> void: (%Body.get_child(0) as CardDeck).turn(k))
+		all.add_child(b)
+	var r: Dictionary = _rows[i]
+	var frame := Panel.new()
+	frame.set_meta("no_glass", true)
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", CardDeck.style(Color(CardDeck.GOLD, 0.12) if r.get("can", false) else Color(1, 1, 1, 0.08), Color(CardDeck.GOLD, 0.9) if r.get("can", false) else Color(1, 1, 1, 0.5), 2, 0.0, 20))
+	frame.size = Vector2(300, 300)
+	frame.position = Vector2(mid - 150.0, 0)
+	all.add_child(frame)
+	var big := _pic(r.get("icon"), 0.0)
+	big.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 24)
+	frame.add_child(big)
+	var vb := VBoxContainer.new()
+	vb.mouse_filter = MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 8)
+	vb.position = Vector2(mid - 380.0, 308)
+	vb.size = Vector2(760, 0)
+	all.add_child(vb)
+	vb.add_child(CardDeck.label(_name_of(r), 28))
+	var words := String(r.get("desc", ""))
+	if words != "":
+		var d := CardDeck.label(words, 16, 0.85)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.add_theme_constant_override("line_spacing", -3)
+		vb.add_child(d)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	vb.add_child(row)
+	for n: Dictionary in r.get("needs", []):
+		var t := PanelContainer.new()
+		t.set_meta("no_glass", true)
+		t.tooltip_text = String(n["where"])
+		var full := int(n["have"]) >= int(n["need"])
+		t.add_theme_stylebox_override("panel", CardDeck.style(Color(1, 1, 1, 0.07), Color(OK if full else NO, 0.6), 1, 8.0, 12))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		t.add_child(h)
+		h.add_child(_pic(n["icon"], 46.0))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", -5)
+		h.add_child(v)
+		v.add_child(CardDeck.label(String(n["name"]), 16, 0.9, false))
+		var c := CardDeck.label("%d/%d" % [int(n["have"]), int(n["need"])], 18, 1.0, false)
+		c.modulate = OK if full else NO
+		v.add_child(c)
+		row.add_child(t)
+	if String(r.get("effect", "")) != "":
+		var e := CardDeck.label(String(r["effect"]), 16)
+		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		e.modulate = Color(1, 0.88, 0.62)
+		e.add_theme_constant_override("line_spacing", -3)
+		vb.add_child(e)
+	if _can_do(r):
+		var bs := _buttons(i) as HBoxContainer
+		bs.alignment = BoxContainer.ALIGNMENT_CENTER
+		vb.add_child(bs)
+	return all
+
+# ───── «ЗНАЧКИ»: ячейки слева, вещь справа ─────
+
+func _cells(area: Vector2) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	%Body.add_child(row)
+	var d := CardDeck.new()
+	row.add_child(d)
+	d.turned.connect(func(p: int) -> void: _page = p)
+	d.setup(Vector2(area.x * 0.56, area.y), 4, 4, _rows.size(), _page, _cell)
+	_page = d.page
+	var side := PanelContainer.new()
+	side.set_meta("no_glass", true)
+	side.size_flags_horizontal = SIZE_EXPAND_FILL
+	side.add_theme_stylebox_override("panel", CardDeck.style(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.22), 1, 20.0))
+	side.add_child(_page_of(_sel, true, area.x * 0.44 - 60.0))
+	row.add_child(side)
+
+func _cell(i: int) -> Control:
+	var r: Dictionary = _rows[i]
+	var can: bool = r.get("can", false)
+	var c := CardDeck.card(i == _sel, CardDeck.GOLD if can else Color.WHITE)
+	var p := _pic(r.get("icon"), 40.0, not can)
+	p.size_flags_vertical = SIZE_EXPAND_FILL
+	(c[1] as VBoxContainer).add_child(p)
+	(c[0] as Button).pressed.connect(func() -> void:
+		_sel = i
+		_build())
+	return c[0]
