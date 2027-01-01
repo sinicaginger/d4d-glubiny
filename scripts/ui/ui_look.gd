@@ -109,9 +109,10 @@ static func accent(place: String) -> Color:
 	return def().air_ink if mode(place) == AIR else def().accent
 
 # kind: "ink", "all", "panel", "flat"
-func mat(kind: String, air: bool, place: String) -> ShaderMaterial:
+# soft — буквы «Воздуха» внутри окна: фон под ними уже приглушён, густая тень только мылит
+func mat(kind: String, air: bool, place: String, soft := false) -> ShaderMaterial:
 	var hud := place == "hud"
-	var key := "%s%s%s" % [kind, "|air" if air else "", "|hud" if hud and kind in ["panel", "flat"] else ""]
+	var key := "%s%s%s%s" % [kind, "|air" if air else "", "|hud" if hud and kind in ["panel", "flat"] else "", "|soft" if soft else ""]
 	if not _mats.has(key):
 		var m := ShaderMaterial.new()
 		var f := {"ink": "light_ink", "all": "light_ink", "panel": "light_glass", "flat": "light_panel"}[kind] as String
@@ -119,6 +120,8 @@ func mat(kind: String, air: bool, place: String) -> ShaderMaterial:
 		m.set_shader_parameter("air", air)
 		if kind == "all":
 			m.set_shader_parameter("everything", true)
+		if soft:
+			m.set_shader_parameter("soft", true)
 		_mats[key] = m
 		_paint(key, m)
 	return _mats[key]
@@ -214,7 +217,7 @@ func _dress(c: CanvasItem) -> void:
 		return
 	if kind == "panel" and (w[0] == "hud" or w[2] or not Game._glass_on or Game.cfg == null or not Game.cfg.ui_glass):
 		kind = "flat"   # размытие под игровым экраном каждый кадр — дорого; внутри отдельного окна размывать нечего
-	c.material = mat(kind, m == AIR or not is_panel and not w[1], w[0])
+	c.material = mat(kind, m == AIR or not is_panel and not w[1], w[0], m == AIR and w[1] and w[0] != "hud" and not is_panel)
 	if c is CheckBox or c is CheckButton:
 		_pill(c as Button, true)
 	if is_panel and (not c.has_meta("no_glass") or w[0] == "hud") and not c.has_meta("glass_slot"):
@@ -308,15 +311,19 @@ func _dress_window(w: Window) -> void:
 				w.remove_theme_color_override(k)
 		return
 	w.set_meta("look_on", true)
+	var airy := mode(at[0]) == AIR
 	var s := pane(8.0, 1.0, 0.0)
+	if airy:   # список поверх букв окна: цвет тени «Воздуха», почти плотный
+		s.bg_color = Color(def().air_shadow, 0.9)
+		s.border_color = Color(def().air_ink, 0.5)
 	s.set_content_margin_all(8.0)
 	w.add_theme_stylebox_override("panel", s)
 	var h := StyleBoxFlat.new()
 	h.bg_color = Color(def().accent, 0.25)
 	h.set_corner_radius_all(5)
 	w.add_theme_stylebox_override("hover", h)
-	w.add_theme_color_override("font_color", def().ink)
-	w.add_theme_color_override("font_hover_color", def().ink)
+	w.add_theme_color_override("font_color", ink(at[0]))
+	w.add_theme_color_override("font_hover_color", ink(at[0]))
 	w.add_theme_color_override("font_outline_color", Color(1, 1, 1, 0))
 
 ## узел переехал или сменил метки: пересмотреть его и всё внутри
