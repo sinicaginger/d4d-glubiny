@@ -615,10 +615,20 @@ func _kick() -> void:
 
 # Хитстоп: на долю секунды замедляем игру при попадании, чтобы удар ощущался.
 # Скорость возвращает _end_hitstop() каждый кадр (dungeon.gd → _process). Настройки — game_config → «Бой: попадания и приёмы врагов».
+const HITSTOP_MAX := 350   # мс
+
 func _hitstop(t: float) -> void:
 	if not CFG.hitstop or t <= 0.0:
 		return
-	var until := Time.get_ticks_msec() + int(t * CFG.hitstop_length * 1000.0)
+	var now := Time.get_ticks_msec()
+	if now < _hitstop_rest:
+		return
+	if hitstop_until == 0:
+		_hitstop_from = now
+	# удары со всех сторон не складываются в долгую остановку: не дольше HITSTOP_MAX подряд, потом столько же без неё
+	var until := mini(now + int(t * CFG.hitstop_length * 1000.0), _hitstop_from + HITSTOP_MAX)
+	if until >= _hitstop_from + HITSTOP_MAX:
+		_hitstop_rest = until + HITSTOP_MAX
 	if until <= hitstop_until:
 		return
 	hitstop_until = until
@@ -628,6 +638,11 @@ func _end_hitstop() -> void:
 	if hitstop_until > 0 and Time.get_ticks_msec() >= hitstop_until:
 		hitstop_until = 0
 		Engine.time_scale = float(call("_time_base"))
+	# предохранитель: мир медленнее, чем должен быть сейчас, — значит, замедление кто-то забыл снять
+	if hitstop_until == 0 and scr != "dead" and scr != "end" and not get_tree().paused:
+		var base := float(call("_time_base"))
+		if Engine.time_scale < base - 0.001:
+			Engine.time_scale = base
 
 func _fall_through() -> void:
 	falling = 0.0

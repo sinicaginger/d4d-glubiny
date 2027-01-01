@@ -12,3 +12,4 @@ kind = 3
 places = Array[String](["mire", "beach", "home", "trakt"])
 armor = 3
 swim = 0.2
+rain = 1.0

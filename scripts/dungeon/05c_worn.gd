@@ -39,10 +39,10 @@ func _worn_put(model: Node) -> void:
 	model.set_meta("look", call("_hero_look"))
 	Audio.voice_who = _voice_who(call("_hero_look"), VrmHero.want(model))
 
-# чей голос у героя: 0 — молчит, 1 — девушка, 2 — парень. Выбранный при создании важнее вида; doll — модель из файла .vrm
+# чей голос у героя: 0 — молчит, 1 — девушка, 2 — парень, 3 — писклявый аниме. Выбранный при создании важнее вида; doll — модель из файла .vrm
 func _voice_who(d: HeroLookDef, doll: String) -> int:
 	if d != null and d.voice > 0:
-		return d.voice % 3
+		return [0, 1, 2, 0, 3][clampi(d.voice, 0, 4)]   # по порядку списка в HeroLookDef.voice
 	if doll == HeroMaker.NAME:
 		return 1 + d.mk_sex
 	if doll != "":

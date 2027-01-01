@@ -27,8 +27,16 @@ func _world_begin() -> void:
 	_death_fresh()
 	super()
 
+# новая жизнь — с чистого листа: тепло, прохлада, бодрость, всё, что действовало на героя. Новое состояние героя добавляй сюда
+# (или в такую же функцию ниже по цепочке). Отравление, ожог и прочее из timed снимает _world_end_run в 12b_world.gd
+func _death_calm() -> void:
+	_needs_full()
+	_wet = 0.0
+	knock = Vector3.ZERO
+
 func _death_loss() -> String:
 	_death_fresh()
+	_death_calm()
 	var d := _death()
 	var gold := roundi(float(int(sv.get("gold", 0))) * (d.lose_gold if d.enabled else d.soft_gold))
 	sv["gold"] = int(sv.get("gold", 0)) - gold
