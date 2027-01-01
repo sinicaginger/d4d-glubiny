@@ -119,6 +119,12 @@ func _rope_scan(p: Vector3, d: Vector3, reach_up: float, reach_down: float) -> D
 			var j := i
 			while j < i + 160 and y.call(j + 4) - y.call(j) > 0.9:
 				j += 1
+				# щель между глыбами в стене плато — не край: стена продолжается за ней
+				if j < i + 150 and y.call(j + 4) - y.call(j) <= 0.9 and _on_plateau(_cell_of(at.call(j))):
+					for k in range(12, 2, -1):
+						if y.call(j + k) > y.call(j) + 0.9 or y.call(j + k) > y.call(j) - 0.4 and y.call(j + 2) < y.call(j) - 0.8:
+							j += k
+							break
 			var h: float = y.call(j) - feet
 			if h < rd.min_height:
 				return {}
@@ -128,6 +134,8 @@ func _rope_scan(p: Vector3, d: Vector3, reach_up: float, reach_down: float) -> D
 			var a: Vector3 = at.call(j + 2) + Vector3(0, 0.05, 0)
 			var out := {"ok": true, "up": true, "anchor": a, "lip": lip, "out": -d, "h": h, "why": "",
 				"terrain": not surface or _surf_raw(a.x, a.z) > a.y - 1.5}
+			if surface and _on_plateau(_cell_of(a)) and minf(_surf_raw(a.x, a.z), _surf_raw(a.x + d.x, a.z + d.z)) < a.y - 1.5:
+				return {}      # макушка глыбы, а не край: стоять там негде
 			if h > rd.throw_height:
 				out["ok"] = false
 				out["why"] = "Слишком высоко: %.0f м, крюк летит до %.0f" % [h, rd.throw_height]

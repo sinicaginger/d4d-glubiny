@@ -511,7 +511,9 @@ func _link_pass() -> int:
 					label[nb] = id
 					st.append(nb)
 		parts.append(st)
-	var order := range(1, parts.size())
+	# на плато пологой насыпи не бывает: его кусков здесь нет, а стены непроходимы
+	var plat := get("plat_b") as PackedByteArray
+	var order := range(1, parts.size()).filter(func(id: int) -> bool: return plat.is_empty() or plat[parts[id][0]] == 0)
 	order.sort_custom(func(a: int, b: int) -> bool: return (parts[a] as PackedInt32Array).size() > (parts[b] as PackedInt32Array).size())
 	if order.is_empty():
 		return 0
@@ -533,6 +535,7 @@ func _link_pass() -> int:
 
 # кратчайшая насыпь от куска суши до уже связанных: очередь по корзинам цены
 func _link_path(cells: PackedInt32Array, label: PackedInt32Array, free: PackedByteArray, joined: Dictionary) -> PackedVector2Array:
+	var plat := get("plat_b") as PackedByteArray
 	var far := 1 << 30
 	var cost := PackedInt32Array()
 	cost.resize(MAP_W * MAP_H)
@@ -564,6 +567,8 @@ func _link_path(cells: PackedInt32Array, label: PackedInt32Array, free: PackedBy
 				var nx := nb % MAP_W
 				var ny := nb / MAP_W
 				if nx < 3 or ny < 3 or nx > MAP_W - 4 or ny > MAP_H - 4 or (not coast_s.is_empty() and coast_s[nb] < 4.0):
+					continue
+				if not plat.is_empty() and plat[nb] > 0:
 					continue
 				var c := b + (1 if free[nb] == 1 else LINK_COST)
 				if c < cost[nb]:

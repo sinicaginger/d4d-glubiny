@@ -189,7 +189,7 @@ func _yd_item_bad(kind: int, h: Dictionary) -> String:
 			var bad := _yd_cell_bad(_cell_of(Vector3(q.x, 0, q.y)))
 			if bad != "":
 				return bad
-			if _indoors(Vector3(q.x, _surf_raw(q.x, q.y), q.y)):
+			if _on_build(Vector3(q.x, _surf_raw(q.x, q.y), q.y)):
 				return "Это ставят под открытым небом"
 			lo = minf(lo, _surf_raw(q.x, q.y))
 			hi = maxf(hi, _surf_raw(q.x, q.y))

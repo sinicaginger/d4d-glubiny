@@ -596,6 +596,9 @@ func _sg_far() -> float:
 
 # ───── ЗЕМЛЯ ─────
 
+const SG_SUNK: Array[Vector2i] = [Vector2i(3, 0), Vector2i(-3, 0), Vector2i(0, 3), Vector2i(0, -3), Vector2i(2, 2), Vector2i(-2, 2), Vector2i(2, -2), Vector2i(-2, -2),
+	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
 # высота гладкой земли; под полом домов и пещер чуть ниже, чтобы не торчала сквозь доски
 func _sg_h(px: float, pz: float) -> float:
 	var h := _surf_raw(px, pz)
@@ -603,6 +606,13 @@ func _sg_h(px: float, pz: float) -> float:
 		if r.has_point(Vector2(px, pz)):
 			return h - _lk_vs
 	return h
+
+# стена плато: видимая земля отступает вглубь на полтора метра, за глыбы. Иначе вдали, где сетка крупнее, она торчала бы между ними
+func _sg_sunk(x: int, z: int, h: float) -> float:
+	var low := h
+	for o: Vector2i in SG_SUNK:
+		low = minf(low, surf_hm[clampi(z + o.y, 0, surf_hn - 1) * surf_hn + clampi(x + o.x, 0, surf_hn - 1)])
+	return low if h - low > 3.0 else h
 
 # кусок 16×16 м. Зовётся из потоков: карту высот только читает
 func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
@@ -627,6 +637,7 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 	var ii := PackedInt32Array()
 	vv.resize(w * w)
 	nn.resize(w * w)
+	var walls := not plat_b.is_empty()
 	for j in w:
 		var z := mini(gz + j * st, hn - 1)
 		var zr := z * hn
@@ -636,6 +647,8 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 			var x := mini(gx + i * st, hn - 1)
 			var h := hm[zr + x]
 			var p := Vector3(ox + float(i) * cs, h, oz + float(j) * cs)
+			if walls and plat_b[mini(z / k, MAP_H - 1) * MAP_W + mini(x / k, MAP_W - 1)] % 2 == 1:
+				p.y = _sg_sunk(x, z, h)
 			for r: Rect2 in cuts:
 				if r.has_point(Vector2(p.x, p.z)):
 					p.y -= _lk_vs
@@ -643,6 +656,8 @@ func _sg_chunk(key: Vector2i, step: int, sb: RefCounted) -> void:
 			vv[j * w + i] = p
 			# наклон — по соседям на карте, а не по граням куска: на стыках кусков свет одинаковый
 			nn[j * w + i] = Vector3(hm[zr + maxi(x - st, 0)] - hm[zr + mini(x + st, hn - 1)], 2.0 * cs, hm[zu + x] - hm[zd + x]).normalized()
+			if walls and p.y < h - 3.0 and plat_b[mini(z / k, MAP_H - 1) * MAP_W + mini(x / k, MAP_W - 1)] % 2 == 1:   # утоплена: это камень, а не трава
+				nn[j * w + i] = Vector3(hm[zr + maxi(x - 4, 0)] - hm[zr + mini(x + 4, hn - 1)], 0.5, hm[maxi(z - 4, 0) * hn + x] - hm[mini(z + 4, hn - 1) * hn + x]).normalized()
 	var cube := _sg_cube
 	var fine := _sg_fine(nn, w, key) if step <= 2 and cube <= 0.0 else PackedByteArray()
 	var vox := _sg_vox_cells(key, n, st) if cube > 0.0 else PackedByteArray()
@@ -714,8 +729,8 @@ func _sg_fine(nn: PackedVector3Array, w: int, key: Vector2i) -> PackedByteArray:
 			if nn[j * w + i].y >= edge:
 				continue
 			var c := mini(key.y + j / k, MAP_H - 1) * MAP_W + mini(key.x + i / k, MAP_W - 1)
-			if _sg_steep[mini(surf_bmap[c], _sg_steep.size() - 1)] == 0:
-				continue
+			if _sg_steep[mini(surf_bmap[c], _sg_steep.size() - 1)] == 0 or not plat_b.is_empty() and plat_b[c] % 2 == 1:
+				continue      # стены плато сложены из глыб (07f6d_plat_wall.gd): земля под ними не выпирает
 			any = true
 			for q: Vector2i in SG_AROUND:
 				var x := i + q.x

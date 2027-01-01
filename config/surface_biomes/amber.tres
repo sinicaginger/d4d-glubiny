@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="SurfaceBiomeDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/config/tree_def.gd" id="td"]
+[ext_resource type="Resource" path="res://config/trees/07_birch.tres" id="nt0"]
+[ext_resource type="Resource" path="res://config/cliffs/10_paint_facets.tres" id="cl"]
+[ext_resource type="Script" path="res://scripts/config/surface_biome_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+foes = Vector2i(4, 7)
+id = "amber"
+title = "Янтарный лес"
+patches = true
+share = 0.18
+from_start = 350.0
+grass_color = Color(0.74, 0.50, 0.20, 1)
+sandy = 0.0
+blades = 1.0
+blade_color = Color(0.86, 0.62, 0.26, 0.9)
+cliff_color = Color(0.55, 0.42, 0.32, 1)
+base_height = 2.0
+hill_height = 9.0
+terrace = 1.5
+flowers = 0.02
+grass_tufts = 0.08
+tree_chance = 0.03
+tree_recolor = true
+tree_leaf = Color(0.88, 0.42, 0.12, 1)
+tree_leaf2 = Color(0.97, 0.70, 0.22, 1)
+air = 0.35
+air_color = Color(0.95, 0.55, 0.18, 1)
+air_size = 0.07
+air_fall = 0.7
+air_wind = 1.2
+fog_tint = Color(1.05, 0.96, 0.84, 1)
+light_tint = Color(1.05, 0.98, 0.88, 1)
+cliff_look = ExtResource("cl")
+trees = Array[ExtResource("td")]([ExtResource("nt0")])
+field_mobs = Array[String](["spider", "hound", "shroom", "archer"])
+day_own = true
+day_sky_top = Color(0.18, 0.42, 0.86, 1)
+day_sky_horizon = Color(1, 0.83, 0.58, 1)
+day_ground_horizon = Color(1, 0.83, 0.58, 1)
+day_fog_color = Color(0.98, 0.78, 0.52, 1)

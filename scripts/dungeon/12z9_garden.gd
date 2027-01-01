@@ -432,7 +432,7 @@ func _gar_bad(p: Vector3, yaw: float) -> String:
 				return "Здесь грядку не поставить"
 			if _on_road(q, 0.1):
 				return "Мешает дорога"
-			if _indoors(q):
+			if _on_build(q):
 				return "Под крышей ничего не вырастет"
 			var what := String(surf_props.get(c, ""))
 			if what != "" and not what in ["mat", "bed", "under_tree", "near_rock", "path"]:

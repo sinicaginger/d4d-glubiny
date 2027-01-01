@@ -72,6 +72,9 @@ static func reset() -> void:
 	_body.clear()
 	_cut.clear()
 	_mats.clear()
+	_necks.clear()
+	_slim.clear()
+	_backs.clear()
 
 ## выбросить из памяти: надетому это не мешает, понадобится — прочитается снова
 static func forget(nm: String) -> void:
@@ -137,6 +140,170 @@ static func fit(nm: String, mesh: Mesh, size: Vector3) -> Transform3D:
 	var b := mesh.get_aabb()
 	var k := maxf(size.x, size.y) / maxf(maxf(b.size.x, b.size.y), 0.001) * float(SMALL.get(nm, 1.0))
 	return Transform3D(Basis.from_scale(Vector3.ONE * k), -b.get_center() * k)
+
+const THICK := 0.022      # толще (полутолщина, м) рукоять в кулак не помещается: под рукой она уже
+static var _slim := {}
+
+## оружие с толстым древком: сетка, у которой под ладонью перехват по руке. k — метров мира в единице сетки
+static func slim(mesh: Mesh, k: float) -> Mesh:
+	var r := float(neck(mesh, true)["r"]) * k
+	if r <= THICK:
+		return mesh
+	var key := "%d|%.3f" % [mesh.get_rid().get_id(), k]
+	if _slim.has(key):
+		return _slim[key]
+	var out := ArrayMesh.new()
+	out.resource_name = mesh.resource_name
+	var thin := THICK / r
+	for s in mesh.get_surface_count():
+		var arr := _finer(mesh.surface_get_arrays(s), 0.2 / k, 0.035 / k)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in v.size():
+			var p := v[i]
+			var w := 1.0 - smoothstep(0.07, 0.2, absf(p.y) * k)      # полностью — под ладонью, дальше плавно сходит на нет
+			w *= 1.0 - smoothstep(1.6, 2.6, Vector2(p.x, p.z).length() * k / r)      # гарда и прочее в стороне — как были
+			var q := lerpf(1.0, thin, w)
+			v[i] = Vector3(p.x * q, p.y, p.z * q)
+		arr[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		out.surface_set_material(s, mesh.surface_get_material(s))
+	_slim[key] = out
+	return out
+
+# длинные грани древка режутся поперёк (около ладони, |y| < zone, куски не длиннее step): иначе сужать нечего — точки только на концах
+static func _finer(arr: Array, zone: float, step: float) -> Array:
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uv := PackedVector2Array()
+	if arr[Mesh.ARRAY_TEX_UV] != null:
+		uv = arr[Mesh.ARRAY_TEX_UV]
+	uv.resize(v.size())
+	var todo := PackedInt32Array()
+	if arr[Mesh.ARRAY_INDEX] != null:
+		todo = arr[Mesh.ARRAY_INDEX]
+	else:
+		todo = PackedInt32Array(range(v.size()))
+	var done := PackedInt32Array()
+	var mids := {}      # ребро → его середина, одна на обе грани
+	while not todo.is_empty():
+		var t := [todo[-3], todo[-2], todo[-1]]
+		todo.resize(todo.size() - 3)
+		var worst := -1
+		var far := step
+		for e in 3:
+			var a := v[t[e]].y
+			var b := v[t[(e + 1) % 3]].y
+			if absf(a - b) > far and minf(a, b) < zone and maxf(a, b) > -zone:
+				far = absf(a - b)
+				worst = e
+		if worst < 0:
+			done.append_array(t)
+			continue
+		var i: int = t[worst]
+		var j: int = t[(worst + 1) % 3]
+		var o: int = t[(worst + 2) % 3]
+		var key := Vector2i(mini(i, j), maxi(i, j))
+		if not mids.has(key):
+			mids[key] = v.size()
+			v.append((v[i] + v[j]) * 0.5)
+			n.append((n[i] + n[j]).normalized())
+			uv.append((uv[i] + uv[j]) * 0.5)
+		var m: int = mids[key]
+		todo.append_array([i, m, o, m, j, o])
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = v
+	out[Mesh.ARRAY_NORMAL] = n
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = done
+	return out
+
+static var _backs := {}
+
+## изнанка щита посередине, где рука: насколько она позади начала координат (в единицах сетки, со знаком)
+static func back(mesh: Mesh) -> float:
+	var id := mesh.get_rid().get_id()
+	if not _backs.has(id):
+		var b := mesh.get_aabb()
+		var c := b.get_center()
+		var z := INF
+		for s in mesh.get_surface_count():
+			for p: Vector3 in mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				if absf(p.x - c.x) < b.size.x * 0.22 and absf(p.y - c.y) < b.size.y * 0.22:
+					z = minf(z, p.z)
+		_backs[id] = z if z < INF else b.position.z
+	return _backs[id]
+
+static var _necks := {}      # сетка → за что её берут
+
+## за что вещь берут рукой: {"at": точка в осях сетки, "r": полутолщина там}. Оружие — у начала координат (там ладонь),
+## прочее — за самое тонкое место в верхней половине: склянку — за горлышко, палку — за середину. top — верх: за него берут то, что в кулак не лезет
+static func neck(mesh: Mesh, weapon_: bool) -> Dictionary:
+	var b := mesh.get_aabb()
+	var id := [mesh.get_rid().get_id(), b.size]      # модель из кубиков наполняется заново в той же сетке
+	if _necks.has(id):
+		return _necks[id]
+	const N := 12
+	var lo: Array[Vector2] = []
+	var hi: Array[Vector2] = []
+	lo.resize(N)
+	hi.resize(N)
+	lo.fill(Vector2.INF)
+	hi.fill(-Vector2.INF)
+	var near := 0.03 * b.size.y
+	var mid := b.get_center()
+	var top := Vector3.INF
+	var wl := Vector2.INF
+	var wh := -Vector2.INF
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ix := PackedInt32Array()
+		if arr[Mesh.ARRAY_INDEX] != null:
+			ix = arr[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size() if not ix.is_empty() else v.size(), 3):
+			# грань бывает длиннее полосы: берём её всю, от нижней точки до верхней
+			var y0 := INF
+			var y1 := -INF
+			var p0 := Vector2.INF
+			var p1 := -Vector2.INF
+			for j in 3:
+				var p := v[ix[i + j] if not ix.is_empty() else i + j]
+				if p.y > b.end.y - b.size.y * 0.12 and Vector2(p.x - mid.x, p.z - mid.z).length_squared() < Vector2(top.x - mid.x, top.z - mid.z).length_squared():
+					top = p
+				y0 = minf(y0, p.y)
+				y1 = maxf(y1, p.y)
+				p0 = p0.min(Vector2(p.x, p.z))
+				p1 = p1.max(Vector2(p.x, p.z))
+			if weapon_:
+				if y0 < near and y1 > -near:
+					wl = wl.min(p0)
+					wh = wh.max(p1)
+				continue
+			var k0 := clampi(int((y0 - b.position.y) / b.size.y * N), 0, N - 1)
+			var k1 := clampi(int((y1 - b.position.y) / b.size.y * N), 0, N - 1)
+			for k in range(k0, k1 + 1):
+				lo[k] = lo[k].min(p0)
+				hi[k] = hi[k].max(p1)
+	var o := {"at": Vector3.ZERO, "r": 0.0}
+	if weapon_:
+		if wl.x < INF:
+			o["r"] = minf(wh.x - wl.x, wh.y - wl.y) * 0.5
+	else:
+		var best := INF
+		for k in range(N / 2 - 1, N - 1):
+			if lo[k].x == INF:
+				continue
+			var w := maxf(hi[k].x - lo[k].x, hi[k].y - lo[k].y) * 0.5
+			if w < best * 0.85:      # чуть тоньше — не повод браться за край
+				best = w
+				var c := (lo[k] + hi[k]) * 0.5
+				o = {"at": Vector3(c.x, b.position.y + (k + 0.5) / N * b.size.y, c.y), "r": w}
+		if best == INF:
+			o["at"] = mid
+		o["top"] = top if top.x < INF else mid
+	_necks[id] = o
+	return o
 
 # ───── мерка ─────
 # Всё ниже — в месте модели, лицом к +z, без общего размера.

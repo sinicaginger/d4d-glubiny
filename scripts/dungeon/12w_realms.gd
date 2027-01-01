@@ -145,6 +145,9 @@ func _rm_levels() -> void:
 			up = false
 			calm = true
 		r["lvl"] = d.first + d.step * (h + (1 if up and h > 0 else 0))
+		var b := _surf_biome_at(Vector2i(r["mid"])) if h > 0 and _wdef().big_lands and not bool(r["tiny"]) else null
+		if b != null and b.foes != Vector2i.ZERO:
+			r["lvl"] = clampi(int(r["lvl"]), b.foes.x, b.foes.y)
 
 func _rm_names() -> void:
 	var d := _rmd()

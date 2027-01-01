@@ -2779,6 +2779,10 @@ func _indoors(p: Vector3) -> bool:
 			return true
 	return false
 
+# тут уже стоит постройка, хоть и без крыши: ни палатку, ни грядку не поставить
+func _on_build(p: Vector3) -> bool:
+	return _indoors(p)
+
 func _needs_full() -> void:
 	need_warm = 100.0
 	need_cool = 100.0
@@ -3662,6 +3666,9 @@ func _wx_rain_tick(wd: WorldDef) -> void:
 		m.vertex_color_use_as_albedo = true
 		m.disable_receive_shadows = true
 		m.no_depth_test = false
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # капля у самой камеры не встаёт толстой палкой
+		m.distance_fade_min_distance = 0.6
+		m.distance_fade_max_distance = 3.5
 		bx.material = m
 		_wx_rain.draw_pass_1 = bx
 		_wx_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

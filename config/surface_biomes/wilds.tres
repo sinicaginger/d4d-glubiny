@@ -7,7 +7,8 @@
 
 [resource]
 script = ExtResource("1")
-enabled = false
+foes = Vector2i(7, 10)
+enabled = true
 id = "wilds"
 title = "Сияющее безбрежье"
 patches = true
