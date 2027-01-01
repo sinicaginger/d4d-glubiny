@@ -566,6 +566,7 @@ func _craft_show(keep: bool) -> void:
 	var was := _craft_rows if keep else []
 	_craft_rows = []
 	var rows: Array = []
+	_craft_first(rows)
 	if _craft_tab == 0:
 		_brew_add(rows)
 	var list := _craft_order(_recipes(_craft_tab).filter(_recipe_on), was)
@@ -709,6 +710,10 @@ func _recipe_icon(r: RecipeDef) -> Texture2D:
 		8: return _item_icon({"slot": r.item, "name": r.item_name, "icon": {"shield": "shield", "head": "helmet", "body": "chest", "feet": "boots"}.get(r.item, "shield")})
 		9: return IconVox.icon(["cargo"], {}, _tex("crate"), IconVox.redrawn(_tex("crate")))
 	return _item_icon(_recipe_make(r))
+
+# строки раньше всех рецептов: сон у костра (12z9m_fire_night.gd)
+func _craft_first(_rows: Array) -> void:
+	pass
 
 func _brew_add(rows: Array) -> void:
 	if _camp().brew_on:

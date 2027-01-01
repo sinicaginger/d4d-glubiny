@@ -1,4 +1,4 @@
-extends "res://scripts/dungeon/12z9l_chapel.gd"
+extends "res://scripts/dungeon/12z9m_fire_night.gd"
 # ГЛУБИНЫ · подземелье · интерфейс: полоски, карта, компас, меню паузы и конца
 # Цепочка файлов: 01_data → 02_api → … → 13_hud → dungeon.gd (каждый расширяет предыдущий).
 
@@ -137,11 +137,83 @@ func _place_tick() -> void:
 		parts.append(_dread_line())
 		if CFG.place_weather:
 			parts.append(_wx_title())
+		_deg_tick(get_process_delta_time())
+		if CFG.place_temp and world_on:
+			parts.append(_deg_word())
 		if CFG.place_biome:
 			parts.append(_place_biome)
 		if CFG.place_where and _place_name != _place_biome:
 			parts.append(_place_name)
+	hud_ui.set_air(_deg_word() if CFG.place_temp and world_on else "", _deg_way, _deg_bad)
 	hud_ui.set_place(parts, CFG.place_side, CFG.minimap_size, CFG.place_size, CFG.place_color if _dread_line() == "" else Color(1.0, 0.55, 0.45))   # днём перед страшной ночью строка краснеет
+
+# ───── ГРАДУСЫ ─────
+# Цифра — воздух вокруг героя: час, дождь, биом, огонь, крыша (world.tres → «Градусы наверху экрана»).
+# Стрелка — что с самим героем, и меряется по его теплу и прохладе: одежда, зонтик, друзья и еда учтены сами.
+const AIR_DAY := [[0.0, 0.0], [0.22, 0.0], [0.25, 0.2], [0.29, 0.44], [0.4, 0.85], [0.5, 1.0], [0.64, 1.0], [0.71, 0.44], [0.75, 0.25], [0.88, 0.0], [1.0, 0.0]]   # час → доля дневного тепла при рассвете 0.25 и закате 0.75
+var _deg := 999.0        # градусы на экране, подтягиваются к настоящим плавно
+var _deg_way := 0        # −1 — холодает, 1 — теплеет, 0 — ровно
+var _deg_bad := false    # во вред: замерзает или перегревается
+var _deg_t := 0.0
+var _deg_top := Vector2(-1, -1)   # больше всего тепла и прохлады за этот отрезок
+var _deg_was := Vector2(-1, -1)   # и за прошлый
+
+func _deg_word() -> String:
+	var n := roundi(_deg)
+	return "%s%d°" % ["+" if n > 0 else ("−" if n < 0 else ""), absi(n)]
+
+# доля дневного тепла: 0 — глубокая ночь, 1 — полдень
+func _deg_sun() -> float:
+	var dc := _cycle()
+	var t := day_time
+	if t < dc.dawn:   # свой час рассвета и заката в day_cycle.tres — кривая сдвигается за ним
+		t = t / maxf(0.01, dc.dawn) * 0.25
+	elif t > dc.dusk:
+		t = 1.0 - (1.0 - t) / maxf(0.01, 1.0 - dc.dusk) * 0.25
+	else:
+		t = clampf(t, dc.dawn, 0.5) - dc.dawn + 0.25 if t < 0.5 else 0.75 - (dc.dusk - t)
+	for i in range(1, AIR_DAY.size()):
+		if t <= AIR_DAY[i][0]:
+			return lerpf(AIR_DAY[i - 1][1], AIR_DAY[i][1], smoothstep(AIR_DAY[i - 1][0], AIR_DAY[i][0], t))
+	return 0.0
+
+func _deg_want() -> float:
+	var wd := _wdef()
+	if not surface:
+		return wd.air_cave
+	var sun := _deg_sun() if wd.day_night else 1.0
+	var t := lerpf(wd.air_night, wd.air_day, sun)
+	if _wx_active():
+		t -= wd.air_rain * clampf(_wx_f("rain", 0.0), 0.0, 1.0) * lerpf(0.3, 1.0, sun)
+	if _clim < 0.0:
+		t = lerpf(t, lerpf(wd.air_frost_night, wd.air_frost_day, sun), sqrt(minf(1.0, -_clim)))
+	elif _clim > 0.0:
+		t = lerpf(t, wd.air_heat, sqrt(minf(1.0, _clim)))
+	if _warm_now and (t < wd.air_fire or _indoors(player.global_position)):
+		t = lerpf(t, wd.air_fire, 0.75)
+	return t
+
+func _deg_tick(delta: float) -> void:
+	var want := _deg_want()
+	_deg = want if absf(_deg) > 200.0 else lerpf(_deg, want, 1.0 - exp(-delta * 1.2))
+	if not _wdef().needs_enabled:
+		_deg_way = 0
+		_deg_bad = false
+		return
+	var now := Vector2(need_warm, need_cool)
+	_deg_top = _deg_top.max(now)
+	_deg_t += delta
+	if _deg_t < 0.8:
+		return
+	var by := (_deg_top - _deg_was) / _deg_t if _deg_was.x >= 0.0 else Vector2.ZERO
+	_deg_t = 0.0
+	_deg_was = _deg_top
+	_deg_top = now
+	# на нуле тепло уже не убывает, но мороз и жара никуда не делись
+	var cold := by.x < -0.02 or need_warm <= 0.0 and _cold_now > 0.0 and by.x <= 0.0
+	var hot := by.y < -0.02 or need_cool <= 0.0 and _clim > 0.01 and not _clim_cover and by.y <= 0.0
+	_deg_bad = hot or cold
+	_deg_way = 1 if hot else (-1 if cold else (1 if by.x > 0.02 else (-1 if by.y > 0.02 else 0)))
 
 func _place_look() -> void:
 	if not surface:
@@ -635,7 +707,7 @@ func _map_lists(afar: bool, plain: bool) -> void:
 	_big_ms = Time.get_ticks_msec()
 	_big_it.clear()
 	for it: Dictionary in interacts:
-		if not afar or String(it["kind"]) in MAP_AFAR:
+		if (not afar or String(it["kind"]) in MAP_AFAR) and not it.has("twig"):   # веток много, на карте им не место
 			_big_it.append(it)
 	_big_mk.clear()
 	for mk: Dictionary in surf_marks:
@@ -853,6 +925,8 @@ func _draw_map(s: Vector2) -> void:
 		if not clip.has_point(p2) or (not big_map and p2.distance_to(clip.get_center()) > clip.size.x * 0.5):
 			continue
 		var ik := String(it["kind"])
+		if CFG.map_own and ik == "tent" and surface:   # её рисует _map_own
+			continue
 		if ik == "door" or ik == "my_things" or ik == "find" or ik == "fuel" or ik == "shelter" or ik == "captured" or ik == "oil" or ik == "vending" or ik == "bird" or ik == "way" or ik == "transport" or (ik == "cargo" and (it["cargo"] as Dictionary).has("drop")):   # находки рисуются ниже, своим значком
 			continue
 		if ik == "car" and not bool(it.get("on_map", true)):   # config/car.tres, moto.tres → on_map
@@ -895,6 +969,8 @@ func _draw_map(s: Vector2) -> void:
 		for mk: Dictionary in (_big_mk if big_map else _marks_near):
 			var mc: Vector2i = mk["cell"]
 			if bool(mk.get("hide", false)):   # ещё не замечено
+				continue
+			if CFG.map_own and String(mk["kind"]) == "home":   # его рисует _map_own
 				continue
 			if Vector2(mc - pc).length_squared() * CELL * CELL > see or afar and mk.has("find"):
 				continue
@@ -960,6 +1036,8 @@ func _draw_map(s: Vector2) -> void:
 		if big_map and st != null:
 			_map_spot_goal(ps, _story_fmt(st.title))
 	_delivery_map(origin, cell_px, clip)   # путь и место, куда нести груз (12g)
+	if surface and CFG.map_own:
+		_map_own(origin, cell_px, clip)   # после цели: её кружок крупнее и закрыл бы их
 	if big_map and surface and _dlv_on():
 		for c: Dictionary in cargo_more + ([cargo] if _dlv_calls(cargo) else []):
 			_map_spot_goal(origin + (Vector2(_dlv_cell(c)) + Vector2(0.5, 0.5)) * cell_px, "Отнести сюда: %s" % _cargo_def(c).title)
@@ -1002,7 +1080,7 @@ func _map_look() -> Dictionary:
 const MAP_ICONS := {
 	"chest": ["Сундук", Color(1.0, 0.8, 0.25)], "plant": ["Растение для сбора", Color(0.75, 0.5, 1.0)],
 	"npc": ["Житель", Color(0.55, 0.85, 1.0)], "merchant": ["Торговец", Color(0.45, 0.7, 1.0)],
-	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "my_things": ["Твои вещи", Color(1.0, 0.45, 0.4)], "tent": ["Твоя палатка", Color(1.0, 0.8, 0.4)], "home": ["Твой дом", Color(1.0, 0.72, 0.42)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
+	"campfire": ["Костёр", Color(1.0, 0.55, 0.2)], "my_things": ["Твои вещи", Color(1.0, 0.45, 0.4)], "tent": ["Твоя палатка", Color(0.4, 0.92, 0.9)], "home": ["Твой дом", Color(0.4, 0.92, 0.9)], "tavern": ["Таверна, кровать", Color(0.95, 0.75, 0.5)],
 	"elder": ["Старейшина", Color(1.0, 0.95, 0.5)], "mount": ["Птица", Color(0.6, 1.0, 0.7)], "car": ["Машина", Color(0.75, 1.0, 0.45)],
 	"birds": ["Поляна топотунов", Color(0.95, 0.62, 0.4)], "glade": ["Поляна монстров", Color(1.0, 0.5, 0.35)],
 	"moto": ["Мотоцикл", Color(1.0, 0.62, 0.35)], "fuel": ["Заправка", Color(1.0, 0.55, 0.3)],
@@ -1292,6 +1370,10 @@ func _map_icon(p: Vector2, kind: String, r: float, done := false) -> void:
 		big.append(c0 + (q - c0) * 1.0 + (q - c0).normalized() * maxf(1.2, r * 0.3))
 	overlay.draw_colored_polygon(big, ol)
 	overlay.draw_colored_polygon(poly, col)
+	if k == "home":   # дверь
+		overlay.draw_rect(Rect2(p + Vector2(-r * 0.25, r * 0.2), Vector2(r * 0.5, r * 0.8)), ol)
+	elif k == "tent":   # вход
+		overlay.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r * 0.1), p + Vector2(r * 0.4, r * 0.8), p + Vector2(-r * 0.4, r * 0.8)]), ol)
 
 func _map_mark_name(mk: Dictionary) -> String:
 	match String(mk["kind"]):
@@ -1375,6 +1457,39 @@ func _map_tops(tops: Array[Array], clip: Rect2) -> void:
 		if not busy.any(func(b: Rect2) -> bool: return b.intersects(r)):
 			busy.append(r)
 			_txt(r.position, String(t[4]), CFG.map_label_size, Color(1, 1, 1, 0.95))
+
+# свой дом и палатка, если стоят: поверх остальных мест, крупнее их и не прячутся под туманом.
+# На мини-карте далёкая палатка и ближайший из далёких домов стоят у края, в той стороне, куда до них идти
+func _map_own(origin: Vector2, cell_px: float, clip: Rect2) -> void:
+	var mid := clip.get_center()
+	var lim := INF if big_map else clip.size.x * 0.5 - CFG.map_icon_mini * CFG.map_own_size
+	var own: Array[Array] = []   # [вид, где на карте]
+	var far := Vector2.INF       # ближайший дом за краем мини-карты
+	for b: Dictionary in _dom_all:
+		var box: Rect2 = b["rects"][0]
+		for q: Rect2 in b["rects"]:
+			box = box.merge(q)
+		var p := origin + box.get_center() / CELL * cell_px
+		if p.distance_to(mid) <= lim:
+			own.append(["home", p])
+		elif p.distance_squared_to(mid) < far.distance_squared_to(mid):
+			far = p
+	if far.is_finite():
+		own.append(["home", far])
+	if not tent_at.is_empty() and is_instance_valid(tent_node):
+		own.append(["tent", origin + Vector2(float(tent_at[0]), float(tent_at[2])) / CELL * cell_px])
+	var r := (_map_ic_big() if big_map else CFG.map_icon_mini) * CFG.map_own_size
+	for o: Array in own:
+		var p: Vector2 = o[1]
+		if big_map and not clip.has_point(p):
+			continue
+		var edge := p.distance_to(mid) > lim
+		if edge:
+			p = mid + (p - mid).limit_length(lim)
+		_map_icon(p, o[0], r * (0.75 if edge else 1.0))
+		if big_map:
+			_map_spots.append([p, o[0], ""])
+		_icons_seen[o[0]] = true
 
 # где встанет подпись места: справа от значка, а у правого края — слева
 func _map_word(p: Vector2, r: float, t: String, clip: Rect2) -> Rect2:

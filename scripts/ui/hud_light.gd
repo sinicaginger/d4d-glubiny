@@ -10,6 +10,9 @@ var hud: Control
 var map_at := Rect2()       # мини-карта на экране; пусто — её нет
 var hot_at := Rect2()       # нижний ряд
 var parts: Array[String] = []   # время, погода, биом, место
+var air := ""                   # какая из частей — градусы
+var air_way := 0                # стрелка за ними: −1 — герой теряет тепло, 1 — теплеет, 0 — нет её
+var air_bad := false            # во вред: и цифра цветная
 var alarm := false              # строка места краснеет перед страшной ночью
 var place_on := false
 var place_px := 20
@@ -180,7 +183,46 @@ func _place(glass: bool) -> void:
 			UiLook.fade_line(self, Vector2(c.x, y + 7.0), w * 0.75, ink)
 			y += 5.0
 		y += 3.0
-	_text(Vector2(c.x - w * 0.5 - 10.0, y + small * 0.95), l[1], small, Color(0.8, 0.12, 0.2) if alarm and glass and not UiLook.dark() else Color(1.0, 0.6, 0.55) if alarm else ink, HORIZONTAL_ALIGNMENT_CENTER, w + 20.0)
+	var col := Color(0.8, 0.12, 0.2) if alarm and glass and not UiLook.dark() else Color(1.0, 0.6, 0.55) if alarm else ink
+	var line: String = l[1]
+	var at := line.find(air) if air != "" and air_way != 0 else -1
+	if at < 0:
+		_text(Vector2(c.x - w * 0.5 - 10.0, y + small * 0.95), l[1], small, col, HORIZONTAL_ALIGNMENT_CENTER, w + 20.0)
+		return
+	# строка по кускам: до градусов, сами градусы, стрелка, остальное
+	var f := hud.call("_bar_font") as Font
+	var tint := _air_tint(glass)
+	var gap := small * 0.62
+	var x := c.x - (w1 + gap) * 0.5
+	y += small * 0.95
+	for q: Array in [[line.substr(0, at), col], [air, tint if air_bad else col], [line.substr(at + air.length()), col]]:
+		if q[0] == "":
+			continue
+		_text(Vector2(x, y), q[0], small, q[1])
+		x += f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, small).x
+		if q[0] == air:
+			_air_arrow(Vector2(x + gap * 0.55, y - small * 0.32), small * 0.27, tint)
+			x += gap
+
+func _air_tint(glass: bool) -> Color:
+	var light_bg := glass and not UiLook.dark()
+	if air_way < 0:
+		return Color(0.1, 0.42, 0.8) if light_bg else Color(0.62, 0.84, 1.0)
+	return Color(0.85, 0.36, 0.05) if light_bg else Color(1.0, 0.7, 0.36)
+
+# тонкая стрелка: вниз — тепло уходит, вверх — прибывает
+func _air_arrow(c: Vector2, r: float, col: Color) -> void:
+	var tip := c + Vector2(0, -r * air_way)
+	var back := Vector2(0, r * 0.85 * air_way)
+	var wing := PackedVector2Array([tip + back + Vector2(-r * 0.7, 0), tip, tip + back + Vector2(r * 0.7, 0)])
+	var tail := c + Vector2(0, r * air_way)
+	if UiLook.mode("hud") == UiLook.AIR:
+		var sh := UiLook.def().air_shadow
+		for k: Array in [[6.0, 0.35], [4.0, 0.7]]:
+			draw_polyline(wing, Color(sh, sh.a * k[1]), k[0], true)
+			draw_line(tip, tail, Color(sh, sh.a * k[1]), k[0], true)
+	draw_polyline(wing, col, 1.8, true)
+	draw_line(tip, tail, col, 1.8, true)
 
 # ───── КАРТА ─────
 

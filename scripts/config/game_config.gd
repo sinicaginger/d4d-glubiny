@@ -597,6 +597,7 @@ extends Resource
 @export var place_on := true
 @export var place_time := true                    ## писать время
 @export var place_weather := true                 ## писать погоду (название — title в config/weather; world.tres weather_on выключен — всегда «Ясно»)
+@export var place_temp := true                    ## писать градусы (сколько — world.tres → «Градусы наверху экрана»). Стрелка вниз — герой теряет тепло, вверх — теплеет, нет стрелки — всё ровно. Цифра голубая — замерзает, оранжевая — перегревается
 @export var place_biome := true                   ## писать биом (название — title в config/surface_biomes)
 @export var place_where := true                   ## писать место; рядом ничего нет — название земли, если оно не такое же, как у биома
 @export_range(1, 60, 1) var place_minutes := 1   ## часы идут шагами по столько минут (1 — каждую минуту)
@@ -682,6 +683,8 @@ extends Resource
 @export var map_pixel_snap := true                       ## стиль «Клетки» и пещеры: весь мир — целое число пикселей на клетку (чётче, но карта может быть чуть меньше экрана)
 @export_range(0.0, 24.0, 0.5) var map_icon_big := 0.0     ## размер значков на большой карте, px (0 — как раньше, по размеру клетки)
 @export_range(2.0, 16.0, 0.5) var map_icon_mini := 4.5    ## размер значков на мини-карте, px
+@export var map_own := true   ## свой дом и палатка, если стоят, всегда видны на обеих картах, а на мини-карте издалека — у её края. Выкл — дома на карте нет, палатка мелким значком
+@export_range(1.0, 3.0, 0.1) var map_own_size := 1.6      ## их размер: во сколько раз крупнее обычного значка
 @export_range(9, 32, 1) var map_label_size := 16          ## подписи деревень и пещер на большой карте, px
 
 @export_subgroup("Как нарисована карта мира")
