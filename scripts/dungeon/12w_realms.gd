@@ -566,11 +566,11 @@ func _rm_danger(lvl: int) -> int:
 	var up := lvl - _might()
 	return 0 if up <= -4 else 1 if up <= 1 else 2 if up <= 4 else 3
 
-# ───── НАЗВАНИЕ ЗЕМЛИ ПРИ ВХОДЕ: имя, строка настроения, опасность — цветом свечения (scripts/ui/land_title.gd) ─────
+# ───── НАЗВАНИЕ ЗЕМЛИ ПРИ ВХОДЕ: опасность — лёгким оттенком, без слов (scripts/ui/land_title.gd) ─────
 
 var _land_left := {}              # земля → когда герой был в ней последний раз
 var _land_last: Array = []
-var _land_wait: Array = []        # [имя, настроение, цвет]: ждёт, пока погаснет другая надпись
+var _land_wait: Array = []        # [имя, цвет]: ждёт, пока погаснет другая надпись
 
 func _land_say(title: String, lvl: int, key: String, free: bool) -> void:
 	var d := _rmd()
@@ -579,20 +579,18 @@ func _land_say(title: String, lvl: int, key: String, free: bool) -> void:
 	_land_left[key] = now
 	if was <= now and now - was < d.title_again:   # топчется на границе или забежал ненадолго
 		return
-	var k := 0 if free else _rm_danger(lvl)
-	var lines: PackedStringArray = (d.how_free if free else [d.how_easy, d.how_even, d.how_hard, d.how_deadly][k]).split("\n", false)
-	var mood := "" if lines.is_empty() else lines[absi(hash(key)) % lines.size()]
 	if not d.big_title or not hud_ui.has_method("land_title"):
-		_title(d.enter.replace("{name}", title).replace("{how}", mood), 4.0)
+		_title(title, 4.0)
 		return
-	_land_wait = [title, mood, d.glow_calm if k < 2 else d.glow_hard if k == 2 else d.glow_deadly]
+	var k := 0 if free else _rm_danger(lvl)
+	_land_wait = [title, d.tint_calm if k < 2 else d.tint_hard if k == 2 else d.tint_deadly]
 	_land_tick()
 
 func _land_tick() -> void:
 	if _land_wait.is_empty() or banner_t > 0.0 and banner_text != "":
 		return
 	var d := _rmd()
-	hud_ui.land_title(_land_wait[0], _land_wait[1], _land_wait[2], d.glow_power, d.title_size, d.title_time, d.title_high)
+	hud_ui.land_title(_land_wait[0], _land_wait[1], d.title_size, d.title_time, d.title_high)
 	_land_last = _land_wait
 	_land_wait = []
 
