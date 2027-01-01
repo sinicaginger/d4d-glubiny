@@ -4,7 +4,16 @@ extends RefCounted
 
 const KINDS := ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]
 
-static func put(b: Button, place: String, on: bool) -> void:
+## px — размер букв, 0 — как в теме
+static func put(b: Button, place: String, on: bool, px := 0) -> void:
+	if on and px > 0:
+		b.add_theme_font_size_override("font_size", px)
+	elif b.has_meta("flat_px"):
+		b.remove_theme_font_size_override("font_size")
+	if on and px > 0:
+		b.set_meta("flat_px", true)
+	else:
+		b.remove_meta("flat_px")
 	if not on:
 		if b.has_meta("flat_look"):
 			for k: String in KINDS:

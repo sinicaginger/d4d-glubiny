@@ -46,6 +46,7 @@ func _air() -> void:
 		if b is Button:
 			if not b.has_meta("row"):
 				b.set_meta("row", (b as Button).custom_minimum_size.y)
+			FlatButton.put(b as Button, "win", on, d.menu_font)
 			(b as Button).custom_minimum_size.y = float(d.menu_row) if on else float(b.get_meta("row"))
 
 ## info — строка под заголовком (класс, локация, этаж)

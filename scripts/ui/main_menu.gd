@@ -65,7 +65,7 @@ func _light_on() -> void:
 	box.custom_minimum_size.x = d.menu_width if on else 420
 	for c in box.get_children():
 		if c is Button:
-			FlatButton.put(c as Button, "menu", on)
+			FlatButton.put(c as Button, "menu", on, d.menu_font)
 			(c as Button).custom_minimum_size.y = d.menu_row if on else 46
 	for n: Control in [%Title, box, %Subtitle, %Stats]:
 		UiLook.me.again(n)
