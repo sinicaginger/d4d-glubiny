@@ -79,7 +79,7 @@ static func icon(names: Array, ov: Dictionary, pic: Texture2D, own := false) -> 
 			if img.is_compressed():
 				img.decompress()
 			img.convert(Image.FORMAT_RGBA8)
-	var tex := ImageTexture.create_from_image(_stub(img, d.pixels))
+	var tex := ImageTexture.create_from_image(_stub(null, d.pixels))      # пусто, пока рисуется: прежняя пиксельная картинка мелькала бы
 	tex.set_meta("vox_icon", true)
 	if pic != null:   # имя прежней картинки: по нему ищется свой рисунок для «Всё в пикселях»
 		tex.resource_name = pic.resource_path.get_file().get_basename() if pic.resource_path != "" else pic.resource_name
@@ -202,8 +202,12 @@ static func _order(key: String) -> void:
 
 static func _ready(key: String, n: int, img: Image, id: Array) -> void:
 	WorkerThreadPool.wait_for_task_completion(int(id[0]))
-	if img == null or not _made.has(key) or int(_made[key]["n"]) != n:
+	if not _made.has(key) or int(_made[key]["n"]) != n:
 		return
+	if img == null:      # не нарисовалась: лучше прежняя картинка, чем пустая ячейка
+		if _made[key]["pic"] == null:
+			return
+		img = _stub(_made[key]["pic"], def().pixels)
 	var tex: ImageTexture = _made[key]["tex"]
 	if tex.get_width() == img.get_width():
 		tex.update(img)

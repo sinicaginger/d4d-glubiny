@@ -723,7 +723,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 	if r.item == NT_TENT:
 		row["effect"] = "Стоит на карте: поставлена" if not tent_at.is_empty() else "Сейчас палаток: %d. Поставить перед собой — [%s]" % [_mat_count(NT_TENT), CFG.key_tent]
 	elif r.item == FIRE_KIT and _dread_on() and not _ntd().fire_holds:
-		row["effect"] = String(row["effect"]) + ". Кошмаров огонь не остановит"
+		row["effect"] = String(row["effect"]) + "\nКошмаров огонь не остановит"
 	return row
 
 # ───── ПРАВКА НА ХОДУ ─────

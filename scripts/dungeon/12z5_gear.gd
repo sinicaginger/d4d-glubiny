@@ -240,14 +240,11 @@ func _inv_rows() -> Array:
 				r[1] = "%.1f  (+%d%%)" % [float(_gear_shown(_weapon())["dmg"]), int(dmg_bonus * 100.0)]
 	return rows
 
-func _weapon_text(d: WeaponDef, rar: int) -> String:
-	var t := super(d, rar)
-	if not _gear().enabled:
-		return t
-	var it := _at_hero_level(_make_weapon.bind(rar, d.title, true))
-	if d.mine == 0:
+func _craft_sample(r: RecipeDef) -> Dictionary:
+	var it := super(r)
+	if _gear().enabled and r.gives == 7 and r.item != "" and not it.is_empty() and _mng_power(it) == 0:
 		it["tier"] = 0      # оружие по своему файлу — из простых рецептов
-	return t.replace("урон " + str(it["dmg"]).trim_suffix(".0"), "урон " + str(_gear_shown(it)["dmg"]).trim_suffix(".0"))
+	return it
 
 # урон одного удара по врагу такого уровня
 func _gear_dmg(w: Dictionary, lv: int) -> float:
@@ -343,7 +340,7 @@ func _craft_row(r: RecipeDef) -> Dictionary:
 		it = _recipe_make(r)
 	var s := _gear_line(it) if not it.is_empty() else ""
 	if s != "":
-		row["effect"] = (s + ". " + String(row["effect"])).trim_suffix(". ")
+		row["effect"] = (s + "\n" + String(row["effect"])).trim_suffix("\n")
 	return row
 
 # ───── ПРАВКА НА ХОДУ ─────
